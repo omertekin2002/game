@@ -1,9 +1,11 @@
-// Act I in-page suite (registered by js/debug/tests.js; only loaded with ?debug=1): the Catchers' handover (S-005, S-006)
-// and Shellby's myth instalments (S-008).
+// Act I in-page suite (registered by js/debug/tests.js; only loaded with ?debug=1): the Catchers' handover (S-005, S-006),
+// Shellby's myth instalments (S-008) and the Great Tree's seed boughs (S-009).
 //   act1   each Catcher's first win (Grumble Shroom, Captain Pinch, Frostbun): it sits down, says its three lines, holds
 //          its Starseed out and the shipped item-get gives it; skipping leaves the same save; Talk until the bloom;
 //          Continue keeps him sitting; a save written mid-scene replays it; the bloom shows the three as watchers at their
-//          plaza marks (S-006) and then sends them to nap for the shipped rematch; Shellby tells inst:1 once (S-008)
+//          plaza marks (S-006) and then sends them to nap for the shipped rematch; Shellby tells inst:1 once (S-008);
+//          one bough blossoms per placed seed, at once on Continue and within 10 s of a Place beat, each cluster shows
+//          from the plaza, and the boughs add at most 4 main-pass draw calls to the four WP7 views (S-009)
 // The saves come from tests/fixtures/saves/ (act1-fresh, act1-1seed, act1-3carried), loaded with G.debug.loadSave.
 import { SAVE_KEY, HANDOVER, CATCHER_TALK, SEEDS, BOSSES, SEED_ORDER, INSTALMENTS, NPCS } from '../../data.js';
 import { WATCH, watchPose } from '../../cutscenes.js';
@@ -11,6 +13,8 @@ import { store } from '../../core.js';
 import { combat as TC } from '../../tune.js';
 import { yawOf } from '../../util.js';
 import { objective } from '../../hud/nav.js';
+import { BOUGHS, BOUGH } from '../../scatter.js';
+import { perfLocations } from '../debug.js';
 
 const FIX = {};
 /** a save fixture by name (fetched once from the served repo) → a fresh copy */
@@ -125,6 +129,58 @@ async function handover(t, id) {
   const r = game.renderer;
   game.render(1, 0); r.info.autoReset = false; r.info.reset(); r.render(game.scene, game.camera); r.info.autoReset = true;
   t.note('arenaAfterWin', { calls: r.info.render.calls, tris: r.info.render.triangles });
+}
+
+// ---------------------------------------------------------------- S-009 seed boughs
+const BOUGH_NAMES = BOUGHS.map((b) => b.name);
+/** the bough cards of `name` in world space (centres) and the instance scales of its leaf and blossom cards */
+function boughCards(game, name) {
+  const Bo = game.scenery.boughs, M = new t3.Matrix4();
+  const out = [];
+  Bo.group.updateWorldMatrix(true, true);
+  for (const c of Bo.cards) {
+    if (c.b.name !== name) continue;
+    // the scale is the first column's length (Matrix4.decompose reads a zero-scale matrix as scale 1)
+    const sc = (m) => { m.getMatrixAt(c.slot, M); const e = M.elements; return Math.hypot(e[0], e[1], e[2]); };
+    const sb = sc(Bo.bloom), sl = sc(Bo.leaf);
+    out.push({ p: Bo.group.localToWorld(c.p.clone()), bloom: sb / c.s, leaf: sl / c.s });
+  }
+  return out;
+}
+let t3 = null;
+let G_ = null;
+/** fraction of `name`'s card centres in clear sight of the camera: a ray to each one hits nothing of the Tree group (the
+ *  GLB or procedural tree, wp9's crown lobes and moss; wp9's alpha leaf curtains and the boughs themselves left out) */
+function sight(game, name) {
+  const T = game.scenery.greatTree, Bo = game.scenery.boughs, cam = game.camera, rc = new t3.Raycaster(), d = new t3.Vector3();
+  const wp9 = G_.debug.wp9 && G_.debug.wp9.objects(), curtains = wp9 && wp9.crown && wp9.crown.cards;
+  const occ = [];
+  T.group.updateWorldMatrix(true, true);
+  T.group.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh) return;
+    let vis = true;
+    for (let q = o; q && q !== T.group.parent; q = q.parent) if (!q.visible || q === Bo.group) { vis = false; break; }
+    if (vis && o !== curtains) occ.push(o);
+  });
+  const cards = boughCards(game, name);
+  let seen = 0;
+  for (const c of cards) {
+    d.copy(c.p).sub(cam.position);
+    const L = d.length();
+    rc.set(cam.position, d.normalize()); rc.far = L - 0.35;
+    if (!rc.intersectObjects(occ, false).length) seen++;
+  }
+  return seen / cards.length;
+}
+/** main-pass draw calls of the current view (the shadow map not redrawn) */
+function mainCalls(game) {
+  const r = game.renderer;
+  game.render(1, 0);
+  const au = r.shadowMap.autoUpdate;
+  r.shadowMap.autoUpdate = false; r.info.autoReset = false; r.info.reset();
+  r.render(game.scene, game.camera);
+  r.info.autoReset = true; r.shadowMap.autoUpdate = au;
+  return r.info.render.calls;
 }
 
 export default function register(suite) {
@@ -361,6 +417,93 @@ export default function register(suite) {
       t.ok(!Object.values(game.bosses).some((q) => q.sat), 'no Catcher sits after the bloom');
       D.setView('fp', { instant: true });
     }],
+    ['boughs per fixture: none, north, north + east, three; west never', async (t) => {
+      const { game, G } = t;
+      t3 = t.THREE;
+      t.ok(G.debug.tree && typeof G.debug.tree.boughs === 'function', 'G.debug.tree.boughs()');
+      const Bo = game.scenery.boughs;
+      t.ok(Bo && Bo.leaf.isInstancedMesh && Bo.bloom.isInstancedMesh && Bo.leaf.count === 56 && Bo.bloom.count === 56, 'two instanced card meshes of 56 (14 per bough)', Bo && { leaf: Bo.leaf.count, bloom: Bo.bloom.count });
+      t.ok(Bo.group.parent === game.scenery.greatTree.group, 'the boughs are children of the Tree group');
+      t.ok(!Bo.leaf.castShadow && !Bo.bloom.castShadow, 'cards cast no shadow');
+      t.note('tris', Bo.tris); t.note('H', Bo.H);
+      t.note('radius', Object.fromEntries(Bo.list.map((b) => [b.name, +b.R.toFixed(2)])));
+      const want = {
+        'act1-fresh': [], 'act1-1seed': ['north'], 'act1-2seed': ['north', 'east'], 'act1-bloomed': ['north', 'east', 'south'],
+      };
+      for (const [fx, on] of Object.entries(want)) {
+        load(t, await fixture(fx));
+        const got = G.debug.tree.boughs();
+        t.eq(JSON.stringify(got), JSON.stringify(Object.fromEntries(BOUGH_NAMES.map((n) => [n, on.includes(n)]))), fx + ': blossomed boughs');
+        for (const n of BOUGH_NAMES) {
+          const cs = boughCards(game, n), b = on.includes(n);
+          t.ok(cs.every((c) => Math.abs(c.bloom - (b ? 1 : 0)) < 1e-4 && Math.abs(c.leaf - (b ? 0 : 1)) < 1e-4), fx + ': ' + n + (b ? ' in blossom' : ' in leaf') + ' at once (Continue)', cs.slice(0, 2));
+        }
+      }
+    }],
+    ['a placement blossoms within 10 s', async (t) => {
+      const { game, G, D } = t;
+      t3 = t.THREE;
+      load(t, await fixture('act1-3carried'));
+      t.eq(JSON.stringify(G.debug.tree.boughs()), JSON.stringify({ north: true, east: true, south: false, west: false }), 'act1-3carried: north and east');
+      D.clearEvents();
+      t.ok(D.cutscene('place'), 'the Place beat starts');
+      const n = until(t, () => G.debug.tree.boughs().south, 10 * 60);
+      t.ok(n >= 0 && n <= 10 * 60, 'the south bough blossoms within 10 s of the Place beat', { frames: n });
+      t.ok(t.events('cutsceneEnd').some((p) => p.type === 'place'), 'on CUTSCENE_END place');
+      const p0 = boughCards(game, 'south');
+      t.ok(p0.every((c) => c.bloom < 0.2), 'it grows from nothing', p0.slice(0, 2));
+      t.frames(Math.round(0.75 * 60));
+      const mid = boughCards(game, 'south');
+      t.ok(mid.every((c) => c.bloom > 0.3 && c.leaf < 0.8 && c.leaf > 0.2), 'half way: blossom growing, leaf shrinking', mid.slice(0, 2));
+      t.frames(Math.round(0.8 * 60));
+      const end = boughCards(game, 'south');
+      t.ok(end.every((c) => Math.abs(c.bloom - 1) < 1e-4 && c.leaf < 1e-4), 'after 1.5 s: in full blossom', end.slice(0, 2));
+      t.ok(G.debug.tree.boughs().west === false, 'west stays in leaf');
+      t.ok(until(t, () => game.cutscene && game.cutscene.type === 'ending' && game.cutscene.stage >= 1, 20 * 60) >= 0, 'the bloom follows');
+      t.eq(JSON.stringify(G.debug.tree.boughs()), JSON.stringify({ north: true, east: true, south: true, west: false }), 'the three stay blossomed through the bloom');
+      t.ok(game.scenery.boughs.bloom.visible && game.scenery.boughs.group.visible, 'and drawn');
+    }],
+    ['each cluster shows from the plaza (FP at (0, 9); the north one from (0, −12))', async (t) => {
+      const { game, D } = t, W = game.world, T = W.greatTree;
+      t3 = t.THREE; G_ = t.G;
+      load(t, await fixture('act1-bloomed'));
+      const rows = {};
+      for (const b of game.scenery.boughs.list) {
+        const c = game.scenery.greatTree.group.localToWorld(b.c.clone()), [ex, ez] = b.eye;
+        D.teleport(ex, ez, yawOf(c.x - ex, c.z - ez), 0);
+        t.frames(2);
+        D.lookAt(c.x, c.y, c.z); t.frames(2);
+        game.render(1, 0);
+        rows[b.name] = +sight(game, b.name).toFixed(2);
+      }
+      t.note('sight', rows);
+      for (const b of BOUGHS) t.ok(rows[b.name] >= 0.5, b.name + ': at least half its cards in clear sight from (' + b.eye.join(', ') + ')', rows);
+      t.ok(BOUGHS.filter((b) => b.name !== 'north').every((b) => b.eye[0] === 0 && b.eye[1] === 9), 'all but the north one from (0, 9)');
+      t.ok(T && Math.abs(T.z + 1.5) < 1e-6, 'the Tree at z −1.5');
+    }],
+    ['budgets: the boughs add at most 4 main-pass draw calls to the four WP7 views', async (t) => {
+      const { game, D } = t;
+      t3 = t.THREE;
+      load(t, await fixture('act1-2seed'));    // a bough in blossom and two in leaf: both card meshes drawn
+      const Bo = game.scenery.boughs, rows = [];
+      D.setTime(12); D.freezeTime(true); D.freezeAI(true);
+      try {
+        for (const L of perfLocations(game.world).filter((l) => l.name === 'village' || l.arena)) {
+          D.teleport(L.x, L.z, L.yaw ?? Math.PI, 0); t.clearEnemies(); t.frames(10);   // the culler settles a few frames after a jump
+          for (const [dir, yaw] of [['S', 0], ['E', Math.PI / 2], ['N', Math.PI], ['W', -Math.PI / 2]]) {
+            D.look(yaw, 0); t.frames(3);
+            const withB = mainCalls(game);
+            Bo.group.visible = false;
+            const without = mainCalls(game);
+            Bo.group.visible = true;
+            rows.push({ view: L.name + '-' + dir, with: withB, without, d: withB - without });
+          }
+        }
+      } finally { Bo.group.visible = true; D.freezeTime(false); D.freezeAI(false); if (game.fight) game.endFight(true); }
+      t.note('views', rows);
+      t.ok(rows.length === 16 && rows.every((r) => r.d <= 4), 'every view: ≤ +4 main-pass calls', rows.filter((r) => r.d > 4));
+      t.ok(rows.filter((r) => !r.view.startsWith('village')).every((r) => r.d === 0), 'the arenas (102-136 m out): the boughs culled (BOUGH.cull ' + BOUGH.cull + ' m to their bounds)', rows.filter((r) => !r.view.startsWith('village') && r.d));
+    }],
     ['instalment once: Shellby tells inst:1 on the first Talk, never again', async (t) => {
       const { game, D, ui } = t;
       load(t, await fixture('act1-1seed'));
@@ -381,5 +524,5 @@ export default function register(suite) {
       const second = talk();
       t.eq(JSON.stringify(second), JSON.stringify(sh.lines(game.S)), 'a second Talk: no instalment box');
     }],
-  ], { desc: 'Act I: the Catchers\' handover, the bloom watchers and Shellby\'s instalments (S-005, S-006, S-008)', prepare: { view: 'fp', pose: 'spawn', god: true } });
+  ], { desc: 'Act I: the Catchers\' handover, the bloom watchers, Shellby\'s instalments and the seed boughs (S-005, S-006, S-008, S-009)', prepare: { view: 'fp', pose: 'spawn', god: true } });
 }
