@@ -119,6 +119,7 @@ window.ASSET_MANIFEST = {
     fx_crack: { src: 'assets/sprites/fx_crack.webp' },
     reason_tally: { src: 'assets/sprites/reason_tally.webp' },             // S-004: the chalk tally on the lighthouse door (drawn on a 0.5 × 0.7 m quad: authored 1.4× wide)
     decal_snow_cradle: { src: 'assets/sprites/decal_snow_cradle.webp' },   // S-004: the hollow of Frostbun's snow cradle (seen from above)
+    tree_blossom_cluster: { src: 'assets/sprites/tree_blossom_cluster.webp' },   // S-009: the blossom card of the Great Tree's seed boughs
   },
   models: {
     hero: { src: 'assets/models/hero.glb', height: 1.0 },
@@ -134,6 +135,8 @@ window.ASSET_MANIFEST = {
     // reason_spyglass: { src: 'assets/models/reason_spyglass.glb', height: 0.7 },
     // reason_scarf: { src: 'assets/models/reason_scarf.glb', height: 0.45 },
     // reason_cradle: { src: 'assets/models/reason_cradle.glb', height: 0.25 },
+    // S-009 seed bough (code-built in js/scatter.js buildBoughs until a GLB from the ART BRIEF lands here):
+    // tree_bough: { src: 'assets/models/tree_bough.glb', height: 3.6 },
   },
   ui: {
     title: { src: 'assets/ui/title.jpg' },

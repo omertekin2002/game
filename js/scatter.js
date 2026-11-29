@@ -14,10 +14,11 @@
 // Stable ids: p._inst = { L, k } never changes; hide(p) zeroes the item's current slots at once, show(p) re-packs.
 import * as THREE from 'three';
 import { HALF, CHUNK, NCH } from './world.js';
-import { toonMat, sharedOutline, outlineMat, meshWithOutline, outlineGeometry, radialProfile, setHullProfile } from './toon.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { toonMat, sharedOutline, outlineMat, meshWithOutline, outlineGeometry, radialProfile, setHullProfile, GB } from './toon.js';
 import { makeModel, Assets } from './assets.js';
 import { propModel, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, chestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE } from './props.js';
-import { hash2 } from './util.js';
+import { hash2, Ease } from './util.js';
 import { perf as TP } from './tune.js';
 import { proxyGeometry } from './perf/lod.js';
 
@@ -25,6 +26,61 @@ export const LAYER_SHADOW = 4;   // WP7: shadow-only casters (enabled on the sun
 const TAU_ = Math.PI * 2;
 const REASON_GLB = { nightlight: 'reason_nightlight', spyglass: 'reason_spyglass', scarf: 'reason_scarf', cradle: 'reason_cradle' };   // S-004 model slots
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
+
+/** S-009: the Great Tree's four seed boughs (atlas-home #great-tree). `bearing` θ in degrees (0 north, 90 east), tree-local
+ *  azimuth az = π − θ·π/180 (az 0 = +z, the face); `seed` the Starseed whose placing blossoms it (west: side story 14,
+ *  S-291); `tint` the blossom cards' per-instance colour (BOUGH.mix of it over white). The cluster centre sits at radius
+ *  BOUGH.r·H + `steps` × 0.5 m: at the atlas's 0.36 H (7.1 m) the GLB tree and wp9's crown lobes hid the north, east
+ *  and west clusters from the plaza, so each moved out along its bearing in 0.5 m steps until at least half its cards
+ *  were in clear sight from the plaza's FP eye: east 10.1 m and west 9.6 m from (0, 9); the north one sits behind the
+ *  trunk and crown from (0, 9) at any radius (none of its cards in sight out to 16 m), so it is judged from its own
+ *  side of the plaza, (0, −12), the mirror of (0, 9) about the trunk: 9.1 m (act1 suite) */
+export const BOUGHS = [
+  { name: 'north', seed: 'woods', bearing: 0, tint: 0xffb0c8, steps: 4, eye: [0, -12] },
+  { name: 'east', seed: 'peaks', bearing: 90, tint: 0xdff2ff, steps: 6, eye: [0, 9] },
+  { name: 'south', seed: 'shores', bearing: 180, tint: 0xffb2a2, steps: 0, eye: [0, 9] },
+  { name: 'west', seed: null, bearing: 270, tint: 0xffe9a8, steps: 5, eye: [0, 9] },
+];
+/** bough shape (H = the tree's built height): the cluster centre at radius r·H (+ the bough's steps), height y1·H; the
+ *  branch, len·H long (3.6 m), runs in to the cluster centre rising from y0·H to y1·H, `tube` m thick at its base and
+ *  `taper` of that at the tip, so the puff caps the branch's end (the ART BRIEF's "a stout curving branch ending in a
+ *  round puff"); `cards` crossed pairs of `card` m quads per bough in a `ball` m ball; blossoming takes `grow` s.
+ *  `cull` m: the boughs are hidden past it (C10; their bounds reach ≈ 14 m round the trunk, so WP7's culler measures to
+ *  their nearest point: hidden past ≈ 90 m from the trunk). The village is within 25 m of the Tree and the arenas' WP7
+ *  views 102-136 m out, where a 1.4 m cluster is under 1° and FP arena-peaks-W is already at its 200 calls */
+export const BOUGH = { r: 0.36, len: 0.18, step: 0.5, y0: 0.58, y1: 0.64, tube: 0.32, taper: 0.6, bark: 0x8a5a32, cards: 14, card: 0.7, ball: 1.4, mix: 0.35, grow: 1.5, petals: 12, cull: 75 };
+const boughAz = (b) => Math.PI - (b.bearing * Math.PI) / 180;
+/** a canvas texture (null without a DOM: bun tests) */
+function canvasCard(draw) {
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const x = c.getContext('2d');
+    if (!x) return null;
+    draw(x);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  } catch (e) { return null; }
+}
+/** F-canvas fallback of tree_blossom_cluster (art-audio #home): three overlapping #f6c6d8 circles with #fff1e6 centres */
+function blossomFallback() {
+  return canvasCard((x) => {
+    for (const [cx, cy] of [[100, 104], [158, 112], [128, 160]]) {
+      x.fillStyle = '#f6c6d8'; x.beginPath(); x.arc(cx, cy, 62, 0, TAU_); x.fill();
+      x.fillStyle = '#fff1e6'; x.beginPath(); x.arc(cx, cy, 22, 0, TAU_); x.fill();
+    }
+  });
+}
+/** fallback of the leaf card (no gt_foliage_card_b): a round tuft of painted leaves */
+function leafFallback() {
+  return canvasCard((x) => {
+    for (let k = 0; k < 22; k++) {
+      const a = k * 2.4, r = 20 + (k % 5) * 14;
+      x.fillStyle = k % 2 ? '#7cbc48' : '#5e9e36';
+      x.beginPath(); x.ellipse(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 34, 20, a, 0, TAU_); x.fill();
+    }
+  });
+}
 
 // material kinds: toon options, outline (shared kind name or px options), shadow casting
 const OLC = {   // outline configs (the named ones are the shared outline kinds of toon.js)
@@ -426,6 +482,118 @@ export class Scenery {
       T.branchEnds = [0, 1, 2, 3, 4, 5].map((i) => { const a = (i / 6) * Math.PI * 2 + 0.5; return [Math.sin(a) * h * 0.33, h * 0.62, Math.cos(a) * h * 0.33]; });
       T.footprint = footprintRadius(glbA.group, h);
     }
+    this.buildBoughs();
+  }
+  /** S-009: the four seed boughs on the Tree group (they follow the GLB or the procedural tree; no collider): one merged
+   *  branch geometry with its outline (2 draws) and two instanced card meshes, leaf and blossom (2 draws). A bough in
+   *  leaf shows its leaf cards (scale 1) and hides its blossom cards (scale 0), and the reverse once it has blossomed */
+  buildBoughs() {
+    const T = this.greatTree, W = this.W;
+    if (!T) return;
+    // the procedural tree is built at the world's scale height (props.js greatTreeParts), whatever T.height says yet
+    const H = T.glb ? T.height : (W.greatTree.scaleHeight || T.height), B = BOUGH;
+    const g = new THREE.Group();
+    g.name = 'boughs';
+    g.userData.cull = { dist: BOUGH.cull, fade: 0 };
+    const gb = new GB();
+    const list = BOUGHS.map((b, bi) => {
+      const az = boughAz(b), sx = Math.sin(az), sz = Math.cos(az), R = B.r * H + b.steps * B.step, r0 = R - B.len * H;
+      const at = (r, y) => new THREE.Vector3(sx * r, y, sz * r);
+      // a gentle curve out and up (the mid point sags a little below the straight line), tapered toward the tip
+      const curve = new THREE.CatmullRomCurve3([at(r0, B.y0 * H), at((r0 + R) / 2, ((B.y0 + B.y1) / 2) * H - 0.25), at(R, B.y1 * H)]);
+      const tseg = 8, rs = 6, tube = new THREE.TubeGeometry(curve, tseg, B.tube, rs, false), pos = tube.attributes.position;
+      for (let i = 0; i <= tseg; i++) {
+        const c = curve.getPointAt(i / tseg), k = 1 - (1 - B.taper) * (i / tseg);
+        for (let j = 0; j <= rs; j++) { const v = i * (rs + 1) + j; pos.setXYZ(v, c.x + (pos.getX(v) - c.x) * k, c.y + (pos.getY(v) - c.y) * k, c.z + (pos.getZ(v) - c.z) * k); }
+      }
+      tube.computeVertexNormals();
+      gb.add(tube, B.bark);
+      return { ...b, i: bi, az, R, c: at(R, B.y1 * H), on: false, t: B.grow };
+    });
+    const built = gb.build();
+    const bark = mats().big;
+    const branch = meshWithOutline(built, bark.m, bark.ol, { cast: false });
+    g.add(branch);
+    // the cards: a crossed pair of card × card quads (uv: the whole texture, or for the leaf card its leafy top half)
+    const card = (v0) => {
+      const q1 = new THREE.PlaneGeometry(B.card, B.card), q2 = q1.clone();
+      q2.rotateY(Math.PI / 2);
+      const geo = mergeGeometries([q1, q2]);
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setY(i, v0 + uv.getY(i) * (1 - v0));
+      return geo;
+    };
+    const leafTex = Assets.billboards.gt_foliage_card_b ? Assets.tex('gt_foliage_card_b') : leafFallback();
+    const bloomTex = Assets.billboards.tree_blossom_cluster ? Assets.tex('tree_blossom_cluster') : blossomFallback();
+    const cardMat = (map) => { const m = toonMat({ map, vc: false, side: THREE.DoubleSide }); m.alphaTest = 0.5; return m; };
+    const n = BOUGHS.length * B.cards;
+    const leaf = new THREE.InstancedMesh(card(Assets.billboards.gt_foliage_card_b ? 0.5 : 0), cardMat(leafTex), n);
+    const bloom = new THREE.InstancedMesh(card(0), cardMat(bloomTex), n);
+    leaf.name = 'boughLeaf'; bloom.name = 'boughBlossom';
+    // per card: an offset inside the ball and an orientation, from hash2(bough, k, 7…) (no RNG)
+    const cards = [];
+    for (const b of list) {
+      for (let k = 0; k < B.cards; k++) {
+        const h = (j) => hash2(b.i, k, 7 + j);
+        const u = h(0) * 2 - 1, th = h(1) * TAU_, rr = (B.ball / 2 - B.card * 0.25) * Math.cbrt(h(2)), sq = Math.sqrt(1 - u * u);
+        const off = new THREE.Vector3(Math.cos(th) * sq * rr, u * rr, Math.sin(th) * sq * rr);
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler((h(3) - 0.5) * 0.9, h(4) * TAU_, (h(5) - 0.5) * 0.9));
+        const s = 0.85 + 0.3 * h(6);
+        cards.push({ b, slot: b.i * B.cards + k, p: b.c.clone().add(off), q, s });
+      }
+    }
+    const white = new THREE.Color(1, 1, 1);
+    for (const c of cards) {
+      _m.compose(c.p, c.q, _s.setScalar(c.s));
+      leaf.setMatrixAt(c.slot, _m); bloom.setMatrixAt(c.slot, _m);
+      leaf.setColorAt(c.slot, _c.setRGB(0.8, 0.98, 0.62));
+      bloom.setColorAt(c.slot, _c.copy(white).lerp(new THREE.Color(c.b.tint), B.mix));
+    }
+    leaf.computeBoundingSphere(); bloom.computeBoundingSphere();   // with every card at full size: culling stays right
+    for (const m of [leaf, bloom]) { m.castShadow = false; m.receiveShadow = false; m.instanceColor.needsUpdate = true; }
+    g.add(leaf, bloom);
+    T.group.add(g);
+    this.boughs = { group: g, branch, leaf, bloom, list, cards, H, tris: triCount(built.geo) };
+    for (const b of list) this.poseBough(b);
+  }
+  /** write one bough's cards for its state: leaf scale 1 − e and blossom scale e (e eased by Ease.outBack while
+   *  blossoming); a mesh with nothing to show is hidden (no draw call) */
+  poseBough(b) {
+    const Bo = this.boughs, B = BOUGH;
+    const k = Math.min(1, b.t / B.grow), e = b.on ? Ease.outBack(k) : 1 - k, l = b.on ? 1 - k : k;
+    for (const c of Bo.cards) {
+      if (c.b !== b) continue;
+      _m.compose(c.p, c.q, _s.setScalar(Math.max(0, e) * c.s)); Bo.bloom.setMatrixAt(c.slot, _m);
+      _m.compose(c.p, c.q, _s.setScalar(Math.max(0, l) * c.s)); Bo.leaf.setMatrixAt(c.slot, _m);
+    }
+    Bo.bloom.instanceMatrix.needsUpdate = true; Bo.leaf.instanceMatrix.needsUpdate = true;
+    const busy = (x) => x.t < B.grow;
+    Bo.bloom.visible = Bo.list.some((x) => x.on || busy(x));
+    Bo.leaf.visible = Bo.list.some((x) => !x.on || busy(x));
+  }
+  /** blossom (on) or return to leaf one bough by name (north, east, south, west): `instant` swaps at once, otherwise
+   *  the blossom cards grow 0 → 1 over BOUGH.grow s (Ease.outBack) while the leaf cards shrink, and this.fx (set by the
+   *  act1 module) drops BOUGH.petals petals from the cluster. Unknown name → false */
+  setBough(name, on, instant = false) {
+    const Bo = this.boughs, b = Bo && Bo.list.find((x) => x.name === name);
+    if (!b) return false;
+    on = !!on;
+    if (b.on === on) { if (instant && b.t < BOUGH.grow) { b.t = BOUGH.grow; this.poseBough(b); } return true; }
+    b.on = on;
+    b.t = instant ? BOUGH.grow : 0;
+    this.poseBough(b);
+    if (!instant && on && this.fx && this.fx.petals) {
+      const p = this.greatTree.group.localToWorld(_p.copy(b.c));
+      this.fx.petals(p.x, p.y - 2, p.z, BOUGH.petals, BOUGH.ball / 2);
+    }
+    return true;
+  }
+  /** { north, east, south, west }: blossomed (the target state, so a bough growing in counts) */
+  boughState() {
+    const out = {};
+    for (const b of BOUGHS) out[b.name] = false;
+    if (this.boughs) for (const b of this.boughs.list) out[b.name] = b.on;
+    return out;
   }
   setBloom(on) {
     const t = this.greatTree;
@@ -662,6 +830,7 @@ export class Scenery {
   }
   update(dt) {
     const t = (this._t = (this._t || 0) + dt);
+    if (this.boughs) for (const b of this.boughs.list) if (b.t < BOUGH.grow) { b.t = Math.min(BOUGH.grow, b.t + dt); this.poseBough(b); }
     for (const s of this.shells.values()) {
       if (!s.group.visible) continue;
       s.spin.rotation.y = t * 0.9 + s.ph;
