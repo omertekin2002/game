@@ -6,15 +6,22 @@
 //          plaza marks (S-006) and then sends them to nap for the shipped rematch; Shellby tells inst:1 once (S-008);
 //          one bough blossoms per placed seed, at once on Continue and within 10 s of a Place beat, each cluster shows
 //          from the plaza, and the boughs add at most 4 main-pass draw calls to the four WP7 views (S-009); the village
-//          theme's layer level reads 0, 1, 2, 2, 3 across the five fixtures and 3 after the third Place beat (S-010)
-// The saves come from tests/fixtures/saves/ (act1-fresh, act1-1seed, act1-3carried), loaded with G.debug.loadSave.
+//          theme's layer level reads 0, 1, 2, 2, 3 across the five fixtures and 3 after the third Place beat (S-010); the
+//          healed states per fixture (at once on Continue), a placement healing within 10 s with its one sound, the
+//          lighthouse back to shipped at nellHome, the Cairn's night pulse and hum, the heal parts picked by their glow,
+//          and the main-pass draw calls of the Woods arena, Peaks arena and Peaks Summit views with everything healed (S-011)
+// The saves come from tests/fixtures/saves/ (act1-fresh, act1-1seed, act1-2seed, act1-3carried, act1-bloomed), loaded
+// with G.debug.loadSave.
 import { SAVE_KEY, HANDOVER, CATCHER_TALK, SEEDS, BOSSES, SEED_ORDER, INSTALMENTS, NPCS } from '../../data.js';
 import { WATCH, watchPose } from '../../cutscenes.js';
 import { store } from '../../core.js';
 import { combat as TC } from '../../tune.js';
 import { yawOf } from '../../util.js';
 import { objective } from '../../hud/nav.js';
-import { BOUGHS, BOUGH } from '../../scatter.js';
+import { BOUGHS, BOUGH, HEAL_SC } from '../../scatter.js';
+import { HEAL as WP9_HEAL } from '../../world-mod.js';
+import { HEAL as ACT1_HEAL, HEAL_SOUND, healFor } from '../../act1-mod.js';
+import { landmarkParts } from '../../props.js';
 import { perfLocations } from '../debug.js';
 
 const FIX = {};
@@ -182,6 +189,34 @@ function mainCalls(game) {
   r.render(game.scene, game.camera);
   r.info.autoReset = true; r.shadowMap.autoUpdate = au;
   return r.info.render.calls;
+}
+
+// ---------------------------------------------------------------- S-011 healed states
+const wp9Mod = (game) => game.modules.find((m) => m && m.name === 'wp9-world');
+/** the healed-state uniforms as drawn: the rings' glow terms, the lighthouse heal add, the beam's day term, the crystal
+ *  multiplier, and what is shown */
+function healGpu(game) {
+  const sc = game.scenery, w = wp9Mod(game), R = sc.rings;
+  return {
+    ring: R ? [+R.mat.userData.glowK.value.x.toFixed(4), +R.mat.userData.glowK.value.y.toFixed(4)] : null,
+    lampAdd: +w.mats.lmShores.userData.heal.add.value.toFixed(4), beamDay: +w.beamDay.value.toFixed(4),
+    crystalMul: +w.mats.lmPeaks.userData.heal.mul.value.toFixed(4),
+    // the owners' state (group.visible also reads false while WP7's distance culler hides a far group)
+    moss: !!(w.moss && w.moss.shown), spring: !!(sc.spring && sc.spring.on),
+  };
+}
+/** the main-pass draw calls of the current view with the S-011 parts drawn and with them hidden */
+function healCalls(game) {
+  const sc = game.scenery, w = wp9Mod(game);
+  // [name, object, the owner's visibility]: restored to the owner's state (reading `visible` back would bake WP7's
+  // distance culling into it)
+  const parts = [['rings', sc.rings && sc.rings.mesh, true], ['moss', w.moss && w.moss.group, !!(w.moss && w.moss.shown)], ['spring', sc.spring && sc.spring.group, !!(sc.spring && sc.spring.on)]].filter((q) => q[1]);
+  const withH = mainCalls(game), by = {};
+  for (const [n, o, own] of parts) { o.visible = false; by[n] = withH - mainCalls(game); o.visible = own; }
+  for (const q of parts) q[1].visible = false;
+  const without = mainCalls(game);
+  for (const [, o, own] of parts) o.visible = own;
+  return { with: withH, without, d: withH - without, by };
 }
 
 export default function register(suite) {
@@ -573,5 +608,158 @@ export default function register(suite) {
       const second = talk();
       t.eq(JSON.stringify(second), JSON.stringify(sh.lines(game.S)), 'a second Talk: no instalment box');
     }],
-  ], { desc: 'Act I: the Catchers\' handover, the bloom watchers, Shellby\'s instalments, the seed boughs and the village layers (S-005, S-006, S-008, S-009, S-010)', prepare: { view: 'fp', pose: 'spawn', god: true } });
+    ['healed states per fixture: nothing before its seed, each region at once on Continue (S-011)', async (t) => {
+      const { game, G, D } = t;
+      t.ok(typeof G.debug.heal === 'function', 'G.debug.heal()');
+      const sc = game.scenery, rings = game.world.reasons.find((r) => r.id === 'home:reason-rings').rings.flat();
+      t.ok(sc.rings && sc.rings.mesh.isInstancedMesh && sc.rings.n === rings.length && sc.rings.mesh.count === rings.length, 'the fairy rings: one InstancedMesh of their ' + rings.length + ' glowshrooms', sc.rings && sc.rings.n);
+      const glowL = sc.layers.find((L) => L.type === 'glowshroom'), ringSet = new Set(rings.map((i) => game.world.deco[i]));
+      t.ok(glowL && !glowL.items.some((p) => ringSet.has(p)), 'and out of the regular glowshroom layer');
+      t.eq(glowL.n + rings.length, game.world.deco.filter((d) => d.type === 'glowshroom').length, 'every glowshroom drawn once');
+      const wm = wp9Mod(game);
+      t.ok(wm.moss.group.userData.warm && sc.spring.group.userData.warm, 'the hidden parts are compiled by the boot warm-up (userData.warm)');
+      t.ok(wm.moss.tris <= 600, 'glow-moss ≤ 600 tris (ART BRIEF)', wm.moss.tris);
+      const want = {
+        'act1-fresh': { woods: { ringGlow: HEAL_SC.ring, moss: false }, shores: { dayLamp: false }, peaks: { spring: false } },
+        'act1-1seed': { woods: { ringGlow: HEAL_SC.ringHealed, moss: true }, shores: { dayLamp: false }, peaks: { spring: false } },
+        'act1-2seed': { woods: { ringGlow: HEAL_SC.ringHealed, moss: true }, shores: { dayLamp: false }, peaks: { spring: true } },
+        'act1-3carried': { woods: { ringGlow: HEAL_SC.ringHealed, moss: true }, shores: { dayLamp: false }, peaks: { spring: true } },
+        'act1-bloomed': { woods: { ringGlow: HEAL_SC.ringHealed, moss: true }, shores: { dayLamp: true }, peaks: { spring: true } },
+      };
+      for (const [fx, w] of Object.entries(want)) {
+        load(t, await fixture(fx));
+        t.eq(JSON.stringify(G.debug.heal()), JSON.stringify(w), fx + ': G.debug.heal()');
+        const gpu = healGpu(game), day = w.shores.dayLamp;
+        t.note(fx, gpu);
+        t.eq(JSON.stringify(gpu.ring), JSON.stringify([w.woods.ringGlow, w.woods.ringGlow]), fx + ': the ring material\'s glow terms');
+        t.ok(gpu.moss === w.woods.moss && gpu.spring === w.peaks.spring, fx + ': moss and spring drawn as healed', gpu);
+        t.near(gpu.lampAdd, day ? WP9_HEAL.lampDay / WP9_HEAL.lampGlow - 0.3 : 0, 1e-4, fx + ': the lamp\'s day glow ' + (day ? 'on' : 'off (shipped)'));
+        t.near(gpu.beamDay, day ? 1 : 0, 1e-4, fx + ': the day beam ' + (day ? 'on' : 'off (shipped)'));
+        t.near(gpu.crystalMul, 1, 1e-4, fx + ': the crystal as shipped by day');
+        if (w.peaks.spring) t.near(sc.spring.group.scale.x, 1, 1e-6, fx + ': the spring at full size at once');
+      }
+      // the lamp by day: glow × (glowBase + add) = 0.8; the beam sweeps by day at 35 % of its night opacity
+      t.near(WP9_HEAL.lampGlow * (0.3 + healGpu(game).lampAdd), 0.8, 1e-3, 'the lamp glows 0.8 by day');
+      const w = wp9Mod(game);
+      D.setTime(12); t.frames(2);
+      t.ok(w.beam.visible, 'by day the beam sweeps (healed)');
+      // nellHome (I.6, S-066): exactly the shipped behaviour again
+      G.debug.flags.set('nellHome', true);
+      t.ok(G.debug.heal().shores.dayLamp === false, 'nellHome: dayLamp false at once');
+      t.frames(Math.ceil(ACT1_HEAL.lamp * 60) + 5);
+      const back = healGpu(game);
+      t.ok(back.lampAdd === 0 && back.beamDay === 0, 'nellHome: the lamp and the beam back to shipped', back);
+      t.ok(!w.beam.visible, 'nellHome: no beam by day');
+      D.setTime(23); t.frames(2);
+      t.ok(w.beam.visible, 'nellHome: the beam still sweeps at night');
+      G.debug.flags.set('nellHome', null);
+      t.ok(healFor({ seeds: { shores: 2 }, flags: { nellHome: true } }).dayLamp === false && healFor({ seeds: { shores: 2 }, flags: {} }).dayLamp === true, 'healFor: dayLamp is shores && !nellHome');
+    }],
+    ['a placement heals within 10 s, with its one sound and no camera (S-011)', async (t) => {
+      const { game, G, D } = t;
+      load(t, await fixture('act1-3carried'));
+      t.ok(G.debug.heal().shores.dayLamp === false, 'act1-3carried: the lamp is dark by day');
+      D.clearEvents();
+      let n = -1;
+      const log = await sounds(t, async () => {
+        t.ok(D.cutscene('place'), 'the Place beat starts');
+        n = until(t, () => G.debug.heal().shores.dayLamp, 10 * 60);
+        t.frames(Math.ceil(ACT1_HEAL.lamp * 60) + 5);
+      });
+      t.note('sfx', log);
+      t.ok(n >= 0 && n <= 10 * 60, 'dayLamp within 10 s of the Place beat', { frames: n });
+      t.ok(t.events('cutsceneEnd').some((p) => p.type === 'place'), 'on CUTSCENE_END place');
+      const gpu = healGpu(game);
+      t.near(gpu.lampAdd, WP9_HEAL.lampDay / WP9_HEAL.lampGlow - 0.3, 1e-4, 'the lamp\'s day glow is on');
+      t.near(gpu.beamDay, 1, 1e-4, 'and the day beam');
+      t.eq(log.filter((x) => x === HEAL_SOUND.shores).length, 1, HEAL_SOUND.shores + ' once');
+      t.ok(!log.includes(HEAL_SOUND.woods) && !log.includes(HEAL_SOUND.peaks), 'the regions healed before stay silent', log);
+      t.ok(!t.events('cutsceneStart').some((p) => p.type !== 'place' && p.type !== 'ending'), 'no camera scene of its own', t.events('cutsceneStart'));
+      // the Woods change eases: from a fresh save the first Place beat brightens the rings over 3 s
+      const s = await fixture('act1-fresh');
+      s.seeds.woods = 1;
+      load(t, s);
+      t.near(G.debug.heal().woods.ringGlow, HEAL_SC.ring, 1e-6, 'carrying the Woods seed: the rings still dark');
+      t.ok(!G.debug.heal().woods.moss, 'and no moss');
+      const log2 = await sounds(t, async () => {
+        t.ok(D.cutscene('place'), 'the Woods Place beat');
+        n = until(t, () => G.debug.heal().woods.moss, 10 * 60);
+        t.frames(Math.round(1.5 * 60));
+      });
+      t.ok(n >= 0 && n <= 10 * 60, 'the moss shows within 10 s', { frames: n });
+      const mid = G.debug.heal().woods.ringGlow;
+      t.ok(mid > HEAL_SC.ring + 0.2 && mid < HEAL_SC.ringHealed - 0.2, 'half way: the rings brightening', mid);
+      t.frames(Math.round(1.6 * 60));
+      t.near(G.debug.heal().woods.ringGlow, HEAL_SC.ringHealed, 1e-4, 'after 3 s: the rings at 1.6');
+      t.eq(log2.filter((x) => x === HEAL_SOUND.woods).length, 1, HEAL_SOUND.woods + ' once');
+    }],
+    ['the Cairn crystal pulses and hums at night only, within 40 m, once the Frost Starseed is home (S-011)', async (t) => {
+      const { game, G, D } = t, w = wp9Mod(game), c = w.heal.cairn;
+      t.ok(c && Number.isFinite(c.x) && Number.isFinite(c.y), 'the crystal point', c);
+      const run = async (fx, hour, dist, secs) => {
+        load(t, await fixture(fx));
+        D.setTime(hour); D.freezeTime(true);
+        const a = Math.PI * 0.3;
+        D.teleport(c.x + Math.sin(a) * dist, c.z + Math.cos(a) * dist, a + Math.PI, 0); t.frames(2);
+        let lo = Infinity, hi = -Infinity;
+        const log = await sounds(t, async () => { for (let i = 0; i < secs * 60; i++) { t.frames(1); const m = w.mats.lmPeaks.userData.heal.mul.value; lo = Math.min(lo, m); hi = Math.max(hi, m); } });
+        D.freezeTime(false);
+        return { lo: +lo.toFixed(4), hi: +hi.toFixed(4), hums: log.filter((x) => x === 'cairnHum').length };
+      };
+      const top = WP9_HEAL.crystalTop / WP9_HEAL.crystalGlow;
+      const night = await run('act1-2seed', 23, 30, 9);
+      t.note('night', night);
+      t.ok(night.lo < 1.01 && night.hi > top - 0.01 && night.hi <= top + 1e-3, 'at night the glow pulses 0.7-1.0 (× 1 … ' + top.toFixed(3) + ')', night);
+      t.ok(night.hums >= 2 && night.hums <= 3, 'the hum every 4 s within 40 m', night);
+      const far = await run('act1-2seed', 23, 48, 5);
+      t.eq(far.hums, 0, 'no hum beyond 40 m');
+      const day = await run('act1-2seed', 12, 30, 5);
+      t.ok(day.hi <= 1 + 1e-6 && day.hums === 0, 'by day: as shipped, silent', day);
+      const before = await run('act1-1seed', 23, 30, 5);
+      t.ok(before.hi <= 1 + 1e-6 && before.hums === 0, 'before the Frost Starseed: as shipped at night, silent', before);
+    }],
+    ['the heal parts are picked by their own glow: the lamp room and the Cairn crystals, nothing else (S-011)', (t) => {
+      const W = t.game.world, row = {};
+      for (const [id, lo] of [['shores', WP9_HEAL.lampLo], ['peaks', WP9_HEAL.crystalLo]]) {
+        const L = W.landmarks.find((l) => l.id === id), parts = landmarkParts(id, L.height), g = parts.main.geo, gl = g.attributes.glow, p = g.attributes.position;
+        let n = 0, minY = Infinity, maxY = -Infinity, maxR = 0;
+        for (let i = 0; i < gl.count; i++) if (gl.getX(i) >= lo) { n++; minY = Math.min(minY, p.getY(i)); maxY = Math.max(maxY, p.getY(i)); maxR = Math.max(maxR, Math.hypot(p.getX(i), p.getZ(i))); }
+        row[id] = { n, minY: +minY.toFixed(2), maxY: +maxY.toFixed(2), maxR: +maxR.toFixed(2), lamp: parts.lamp.map((v) => +v.toFixed(2)) };
+      }
+      t.note('parts', row);
+      const k = W.landmarks.find((l) => l.id === 'shores').height / 16, S = row.shores, P = row.peaks;
+      // the lamp room: a 0.8 m-radius cylinder 1.35 m tall round the lamp point (16 m model units × k)
+      t.ok(S.n > 0 && S.maxR <= 0.8 * k + 0.02 && Math.abs((S.minY + S.maxY) / 2 - S.lamp[1]) < 0.05 && S.maxY - S.minY <= 1.35 * k + 0.02, 'lighthouse: only the lamp room', { ...S, k });
+      // the crystals: above the stone stack (≥ 7.6 u − their own half height), round the axis
+      const u = W.landmarks.find((l) => l.id === 'peaks').height / 15;
+      t.ok(P.n > 0 && P.minY > 7.6 * u - 1.5 * u && P.maxR < 2 * u, 'Cairn: only the crystals', P);
+    }],
+    ['budgets: the Woods arena, Peaks arena and Peaks Summit views with every region healed stay ≤ 200 main-pass calls (S-011)', async (t) => {
+      const { game, D } = t;
+      load(t, await fixture('act1-bloomed'));
+      const rows = [], W = game.world, locs = perfLocations(W).filter((l) => l.name === 'arena-woods' || l.name === 'arena-peaks' || l.name === 'hilltop');
+      const cairn = W.landmarks.find((l) => l.id === 'peaks');
+      D.setTime(12); D.freezeTime(true); D.freezeAI(true);
+      try {
+        for (const L of locs) {
+          D.teleport(L.x, L.z, L.yaw ?? Math.PI, 0); t.clearEnemies(); t.frames(10);
+          for (const [dir, yaw] of [['S', 0], ['E', Math.PI / 2], ['N', Math.PI], ['W', -Math.PI / 2]]) {
+            D.look(yaw, 0); t.frames(3);
+            rows.push({ view: L.name + '-' + dir, ...healCalls(game) });
+          }
+        }
+        // the Peaks Summit view: from the Cairn's foot, facing it and away (the crystal and the spring's side)
+        const sp = game.scenery.spring.data, a = Math.atan2(sp.x - cairn.x, sp.z - cairn.z), r = 6;
+        D.teleport(cairn.x + Math.sin(a) * r, cairn.z + Math.cos(a) * r, a, 0); t.clearEnemies(); t.frames(10);
+        D.look(a + Math.PI, 0); t.frames(3); rows.push({ view: 'summit-cairn', ...healCalls(game) });
+        D.lookAt(sp.x, sp.y + 0.5, sp.z); t.frames(3); rows.push({ view: 'summit-spring', ...healCalls(game) });
+      } finally { D.freezeTime(false); D.freezeAI(false); if (game.fight) game.endFight(true); }
+      t.note('views', rows);
+      // FP arena-peaks-W already sits above the ceiling without them in this fixture (S-007, S-009): there they add nothing
+      t.ok(rows.length === 14 && rows.every((r) => r.with <= 200 || r.d === 0), 'every view ≤ 200 main-pass calls with the healed parts (or none of them drawn where the view was over before)', rows.filter((r) => r.with > 200 && r.d));
+      t.ok(rows.every((r) => r.d <= 4), 'the healed parts add at most 4 calls to a view', rows.filter((r) => r.d > 4));
+      const ss = rows.find((r) => r.view === 'summit-spring');
+      t.ok(ss.by.spring === 2, 'the Summit view of the spring draws it in 2 calls (body + steam)', ss);
+    }],
+  ], { desc: 'Act I: the Catchers\' handover, the bloom watchers, Shellby\'s instalments, the seed boughs, the village layers and the healed regions (S-005, S-006, S-008, S-009, S-010, S-011)', prepare: { view: 'fp', pose: 'spawn', god: true } });
 }

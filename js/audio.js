@@ -543,6 +543,12 @@
     bossPop: function (t) { var p = rv(0.1); T({ t: t, f: 520 * p, f1: 150, d: 0.26, v: 0.18 }); N({ t: t, d: 0.2, v: 0.16, type: 'lowpass', f: 1600, f1: 280 }); return 0.3; },
     // the handover sit (S-005): a soft low thump, then a descending "phew"
     bossSit: function (t) { T({ t: t, f: 110, f1: 70, d: 0.25, v: 0.22 }); T({ t: t + 0.15, f: 520, f1: 260, d: 0.4, v: 0.05, type: 'triangle' }); return 0.6; },
+    // ---- healed regions (S-011, story.md #healed-regions): played once on the Place beat (non-positional), except the
+    // Cairn's night hum (positional, every 4 s within 40 m: module act1)
+    glowUp: function (t) { T({ t: t, f: 523, f1: 784, d: 0.5, v: 0.06, type: 'triangle' }); SFX.sparkle(t + 0.1); return 0.65; },
+    lampOn: function (t) { bell(t, 659, 1.0, 0.4); T({ t: t, f: 330, d: 0.3, v: 0.05 }); return 1.0; },
+    springBubble: function (t) { for (var i = 0; i < 3; i++) T({ t: t + i * 0.09, f: 400 + 120 * i, f1: 900, d: 0.08, v: 0.05 }); return 0.3; },
+    cairnHum: function (t) { T({ t: t, f: 110, d: 2.5, a: 0.6, v: 0.05 }); T({ t: t, f: 165, d: 2.5, a: 0.6, v: 0.05 }); return 2.5; },
     bossIntro: function (t) { T({ t: t, f: 98, f1: 60, d: 0.3, v: 0.32 }); T({ t: t + 0.05, f: 196, d: 0.4, h: 0.3, v: 0.08, type: 'triangle', lp: 900 }); T({ t: t + 0.5, f: 262, d: 0.7, h: 0.5, v: 0.09, type: 'triangle', lp: 1200, rev: 0.3 }); T({ t: t + 0.5, f: 392, d: 0.7, h: 0.5, v: 0.05, type: 'triangle', rev: 0.3 }); return 1.3; },
     // ---- player / pickups / UI names other packages may call (C8)
     pickupGem: function (t, o) { var p = rv(0.03); T({ t: t, f: 1318.5 * p, d: 0.09, v: 0.2, type: 'triangle', a: 0.002 }); T({ t: t + 0.06, f: 1975.5 * p, d: 0.26, v: 0.2, type: 'triangle', a: 0.002, rev: 0.12 }); if ((o.value || 1) > 1) T({ t: t + 0.12, f: 2637 * p, d: 0.3, v: 0.12, type: 'triangle', a: 0.002, rev: 0.15 }); return 0.4; },
@@ -590,7 +596,8 @@
     step_grass: [2, 0.07], step_dirt: [2, 0.07], step_sand: [2, 0.07], step_snow: [2, 0.07], step_wood: [2, 0.07], step_stone: [2, 0.07], step_wade: [2, 0.07],
     swingA: [2, 0.05], swingB: [2, 0.05], swingC: [2, 0.05], clink: [2, 0.05], squish: [3, 0.04], pop: [4, 0.03], tink: [3, 0.05],
     alert: [3, 0.08], announce: [2, 0.12], heartbeat: [1, 0.3], uiMove: [2, 0.03], uiTick: [2, 0.02], uiSlider: [2, 0.03],
-    ambBird: [3, 0.2], ambCricket: [4, 0.05], ambGull: [2, 0.5], ambOwl: [1, 1], ambChime: [1, 2], ambTinkle: [2, 0.4], rumble: [3, 0.1], whistle: [3, 0.05]
+    ambBird: [3, 0.2], ambCricket: [4, 0.05], ambGull: [2, 0.5], ambOwl: [1, 1], ambChime: [1, 2], ambTinkle: [2, 0.4], rumble: [3, 0.1], whistle: [3, 0.05],
+    cairnHum: [1, 3]
   };
   var DEF_LIM = [6, 0.02];
   var LOW_PRI = { step: 1, talk: 1, swing: 1, menu: 1, bubble: 1, snow: 1, bush: 1, tink: 1, ambBird: 1, ambCricket: 1, ambGull: 1, ambTinkle: 1, ambChime: 1, ambOwl: 1,

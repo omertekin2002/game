@@ -137,6 +137,10 @@ window.ASSET_MANIFEST = {
     // reason_cradle: { src: 'assets/models/reason_cradle.glb', height: 0.25 },
     // S-009 seed bough (code-built in js/scatter.js buildBoughs until a GLB from the ART BRIEF lands here):
     // tree_bough: { src: 'assets/models/tree_bough.glb', height: 3.6 },
+    // S-011 healed states (code-built in js/props.js healMossModel / healSpringModel until a GLB from the ART BRIEF in
+    // docs/roadmap/bible/atlas-home.md #healed-states lands here):
+    // heal_glowmoss: { src: 'assets/models/heal_glowmoss.glb', height: 1.1 },
+    // heal_spring: { src: 'assets/models/heal_spring.glb', height: 0.4 },
   },
   ui: {
     title: { src: 'assets/ui/title.jpg' },

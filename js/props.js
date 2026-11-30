@@ -1,7 +1,7 @@
 // Procedural prop models (instanced nature + village buildings + Great Tree + bridges + chests).
 import * as THREE from 'three';
 import { GB } from './toon.js';
-import { TAU } from './util.js';
+import { TAU, hash2 } from './util.js';
 import { world as TW } from './tune.js';
 
 // WP9: canopy undersides darken 18 % where the normal points down (sells volume when you look up from under a tree)
@@ -398,6 +398,66 @@ export function tallyCanvas(size = 256) {
   for (const k of [-1, 1]) { g.beginPath(); g.arc(cx + k * 5, cy - 4, 1.8, 0, TAU); g.fill(); }
   return c;
 }
+
+// ---------------------------------------------------------------- healed states (S-011, atlas-home #healed-states)
+// Code-built fallbacks for the heal_glowmoss and heal_spring model slots (assets/manifest.js); no outlines (one draw
+// each). ART BRIEFs: docs/roadmap/bible/atlas-home.md #healed-states
+/** the glow-moss on Grumble's Crown at landmark height H, in the landmark's local frame (props.js landmarkParts 'woods':
+ *  the group sits 0.25 m into the ground, so ground level is local y 0.25): 12 flattened-sphere cushions 0.4-1.1 m,
+ *  8 on the stem's root flare and 4 under the cap rim, from hash2 (no RNG): half-domes sitting on the surface, darker toward
+ *  their rim. { built, patches: [{ p, n, s }] }, p the
+ *  cushion's centre, n its outward normal, s its size (m): the spore cards sit on them. ≤ 600 tris */
+export const MOSS = { color: 0x7aa63a, glow: 0x9be86a, day: 0.3, night: 0.8, flare: 8, rim: 4, size: [0.4, 1.1], seed: 113 };
+function healMoss(H) {
+  const b = new GB(), w = H / 15, sh = H * 0.7, cr = H * 0.36, cy = sh - 0.2, patches = [];
+  // the stem's lathe profile (landmarkParts): radius at local height y on the flare
+  const prof = [[2.3 * w, 0], [1.9 * w, 0.35], [1.55 * w, 1.5], [1.35 * w, sh * 0.45]];
+  const rAt = (y) => { for (let i = 0; i + 1 < prof.length; i++) { const [r0, y0] = prof[i], [r1, y1] = prof[i + 1]; if (y <= y1) return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0); } return prof[prof.length - 1][0]; };
+  const h = (i, k) => hash2(i, k, MOSS.seed);
+  // a cushion: MOSS.color on its crown, a touch darker toward its rim (the dome's normal against the surface it sits on)
+  const base = new THREE.Color(MOSS.color), dark = new THREE.Color(MOSS.color).multiplyScalar(0.72), mc = new THREE.Color();
+  let up = [0, 0, 1];
+  const moss = (x, y, z, nx, ny, nz) => mc.copy(dark).lerp(base, Math.min(1, Math.max(0, nx * up[0] + ny * up[1] + nz * up[2]) * 1.4)).getHex();
+  const size = (i) => MOSS.size[0] + (MOSS.size[1] - MOSS.size[0]) * h(i, 2);
+  for (let i = 0; i < MOSS.flare; i++) {
+    // round the flare in eight sectors (a jittered angle each), 0.4-1.4 m up the stem, hugging its surface
+    const a = ((i + 0.2 + 0.6 * h(i, 0)) / MOSS.flare) * TAU, y = 0.4 + 1.0 * h(i, 1), s = size(i), r = rAt(y);
+    const sa = Math.sin(a), ca = Math.cos(a);
+    up = [sa, 0, ca];
+    b.sphere(s / 2, 0, { x: sa * (r - 0.03), y, z: ca * (r - 0.03), sx: 1, sy: 0.4, sz: 0.75, rx: Math.PI / 2, ry: a, order: 'YXZ', t1: Math.PI / 2, ws: 9, hs: 3, outline: false, colorFn: moss });
+    patches.push({ p: [sa * (r + 0.08), y, ca * (r + 0.08)], n: [sa, 0, ca], s });
+  }
+  for (let i = 0; i < MOSS.rim; i++) {
+    // under the cap rim (the gills' lathe starts at cr × 0.97, cy − 0.1), hanging flat: seen from below
+    const j = MOSS.flare + i, a = ((i + 0.5 * h(j, 0)) / MOSS.rim) * TAU + 0.4, rr = cr * (0.78 + 0.1 * h(j, 1)), s = size(j);
+    const sa = Math.sin(a), ca = Math.cos(a), y = cy - 0.1 + 0.35 * ((cr * 0.97 - rr) / (cr * 0.27)) - 0.06;
+    up = [0, -1, 0];
+    b.sphere(s / 2, 0, { x: sa * rr, y: y + 0.03, z: ca * rr, sx: 1, sy: 0.4, sz: 0.8, rx: Math.PI, ry: a, order: 'YXZ', t1: Math.PI / 2, ws: 9, hs: 3, outline: false, colorFn: moss });
+    patches.push({ p: [sa * rr, y - 0.05, ca * rr], n: [0, -1, 0], s });
+  }
+  return { built: b.build(), patches };
+}
+export function healMossModel(H) { const k = 'healMoss' + H; return cache[k] || (cache[k] = healMoss(H)); }
+/** the warm spring by the Peaks (standing on the origin): a 1.2 m water disc 0.2 m above the ground in the shipped water
+ *  material's colours (terrain.js uShallow at the rim, uDeep toward the middle), 7 dark rim stones (ico, #5a5a66) round
+ *  r 1.4 m and six snow-melt crocuses (#c9a6ff, #fff3a0) just outside them. ≤ 400 tris */
+export const SPRING = { r: 1.2, y: 0.2, rim: 1.4, stones: 7, stone: 0x5a5a66, crocus: [0xc9a6ff, 0xfff3a0], shallow: 0x46dcd2, deep: 0x1b86c8, steam: 24, rise: 1.5 };
+function healSpring() {
+  const b = new GB(), S = SPRING, sh = new THREE.Color(S.shallow), dp = new THREE.Color(S.deep), c = new THREE.Color();
+  // the disc (a flat cylinder, so its edge is a short wall down to the ground); the middle a third of the way to deep
+  b.cyl(S.r, S.r, S.y, 0, { y: S.y / 2, seg: 16, outline: false, glow: 0.15, colorFn: (x, y, z) => c.copy(sh).lerp(dp, 0.35 * (1 - Math.min(1, Math.hypot(x, z) / S.r))).getHex() });
+  for (let i = 0; i < S.stones; i++) {
+    const a = ((i + 0.3 * hash2(i, 1, 59)) / S.stones) * TAU, r = 0.2 + 0.12 * hash2(i, 2, 59);
+    b.ico(r, S.stone, { x: Math.sin(a) * S.rim, y: r * 0.45, z: Math.cos(a) * S.rim, sy: 0.7, detail: 0, jitter: 0.25, seed: i + 3, outline: false });
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = ((i + 0.5) / 6) * TAU + 0.25 * hash2(i, 3, 59), r = S.rim + 0.35 + 0.15 * hash2(i, 4, 59), x = Math.sin(a) * r, z = Math.cos(a) * r;
+    b.cyl(0.012, 0.015, 0.12, 0x6aae3a, { x, y: 0.06, z, seg: 3, outline: false });                                       // the stalk
+    b.cone(0.05, 0.11, S.crocus[i % 2], { x, y: 0.17, z, rx: Math.PI, seg: 5, outline: false, glow: 0.1 });                 // the cup (open side up)
+  }
+  return b.build();
+}
+export function healSpringModel() { return cache.healSpring || (cache.healSpring = healSpring()); }
 function crystal() {
   const b = new GB();
   b.add(new THREE.OctahedronGeometry(0.16, 0), 0xa8e4ff, { y: 0.22, sy: 1.8, glow: 0.35, flat: true, outline: false });

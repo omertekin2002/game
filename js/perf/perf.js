@@ -382,7 +382,8 @@ const perf = {
     this.scanLights(true);
     const counts = new Map(), forced = [], culled = [];
     scene.traverse((o) => {
-      if ((o.isInstancedMesh || o.userData.grass) && !o.visible) { forced.push(o); o.visible = true; }
+      // hidden instanced meshes, the near grass and objects their owner shows later (userData.warm: S-011's healed parts)
+      if ((o.isInstancedMesh || o.userData.grass || o.userData.warm) && !o.visible) { forced.push(o); o.visible = true; }
       if (o.isInstancedMesh) { counts.set(o, o.count); o.count = 1; }
       else if (o.geometry && o.geometry.isInstancedBufferGeometry) { counts.set(o, o.geometry.instanceCount); o.geometry.instanceCount = 1; }
       if ((o.isMesh || o.isPoints || o.isLine) && o.frustumCulled) { culled.push(o); o.frustumCulled = false; }
