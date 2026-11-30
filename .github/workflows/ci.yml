@@ -26,9 +26,16 @@ jobs:
       - run: bun test
 
   smoke:
-    name: Smoke test (headless Chromium)
+    # tests/smoke.mjs in its three parts, one job each so the critical path stays short and a failure names its part:
+    # core (New Game, completion tracker, saves and stored settings, no service worker), keys (rebound keys) and pad
+    # (rebound controller buttons). All three in one job took 12-15 min here and outgrew the timeout (#90).
+    name: Smoke test (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [core, keys, pad]
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
@@ -36,12 +43,12 @@ jobs:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
-      - run: bun run test:smoke
+      - run: node tests/smoke.mjs ${{ matrix.part }}
       - name: Upload failure screenshot
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: smoke-failure
+          name: smoke-failure-${{ matrix.part }}
           path: test-results/
           if-no-files-found: ignore
 
