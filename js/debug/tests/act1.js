@@ -11,10 +11,11 @@
 //          lighthouse back to shipped at nellHome, the Cairn's night pulse and hum, the heal parts picked by their glow,
 //          and the main-pass draw calls of the Woods arena, Peaks arena and Peaks Summit views with everything healed (S-011);
 //          Mote's light on the sky isle: shown and moving on night 0, hidden on night 1 and by day, in the one sky-sprite
-//          draw; Hoot notices it once, at night, with a seed home (S-011b)
+//          draw; Hoot notices it once, at night, with a seed home (S-011b); each villager's Act I memory line once, after
+//          an instalment or the star box and never with one in the same Talk (S-012)
 // The saves come from tests/fixtures/saves/ (act1-fresh, act1-1seed, act1-2seed, act1-3carried, act1-bloomed), loaded
 // with G.debug.loadSave.
-import { SAVE_KEY, HANDOVER, CATCHER_TALK, SEEDS, BOSSES, SEED_ORDER, INSTALMENTS, NPCS, HOOT_STAR } from '../../data.js';
+import { SAVE_KEY, HANDOVER, CATCHER_TALK, SEEDS, BOSSES, SEED_ORDER, INSTALMENTS, NPCS, HOOT_STAR, MEMORY_LINES } from '../../data.js';
 import { WATCH, watchPose } from '../../cutscenes.js';
 import { store } from '../../core.js';
 import { combat as TC } from '../../tune.js';
@@ -639,6 +640,7 @@ export default function register(suite) {
       t.ok(game.S.flags['inst:1'] === true, 'S.flags[inst:1] set', game.S.flags);
       t.ok(store.get(SAVE_KEY).flags['inst:1'] === true, 'saved');
       t.frames(10);
+      game.S.flags['mem:shellby:1'] = true;   // his memory line (S-012) has its own test: "memory line once"
       const second = talk();
       t.eq(JSON.stringify(second), JSON.stringify(sh.lines(game.S)), 'a second Talk: no instalment box');
     }],
@@ -865,6 +867,7 @@ export default function register(suite) {
         t.ok(ui.dlg && ui.dlg.name === 'Professor Hoot', 'his dialogue box');
         return readLines(t);
       };
+      game.S.flags['mem:hoot:1'] = true;   // his memory line (S-012) has its own test: "memory line once"
       try {
         D.freezeTime(true);
         D.setTime(12);
@@ -883,5 +886,63 @@ export default function register(suite) {
         t.eq(JSON.stringify(second), JSON.stringify(hoot.lines(game.S)), 'a second Talk at night: no star box');
       } finally { D.freezeTime(false); }
     }],
-  ], { desc: 'Act I: the Catchers\' handover, the bloom watchers, Shellby\'s instalments, the seed boughs, the village layers, the healed regions and the sky isle light (S-005, S-006, S-008, S-009, S-010, S-011, S-011b)', prepare: { view: 'fp', pose: 'spawn', god: true } });
+    ['memory line once: each villager names one thing Pip did, once, never in the same Talk as an instalment (S-012)', async (t) => {
+      const { game, D, ui } = t;
+      load(t, await fixture('act1-1seed'));
+      t.ok(!Object.keys(game.S.flags).some((k) => k.startsWith('mem:')), 'act1-1seed: no memory line said yet', game.S.flags);
+      const talk = (id) => {
+        const npc = NPCS.find((n) => n.id === id);
+        D.standAt(id); t.frames(3);
+        t.eq(game.target && game.target.label, (npc.shop ? 'Shop · ' : 'Talk · ') + npc.name, 'the prompt');
+        t.press('interact'); t.frames(2);
+        t.ok(ui.dlg && ui.dlg.name === npc.name, npc.name + '\'s dialogue box');
+        const lines = readLines(t);
+        if (ui.shop) { ui.closeShop(); t.frames(2); }   // Miso: close her shop
+        t.frames(10);
+        return { lines, shipped: npc.lines(game.S) };
+      };
+      // Shellby: the instalment first, the memory line on the next Talk, then neither
+      const grumble = MEMORY_LINES[1].shellby[1].text;
+      t.ok(grumble.startsWith('Grumble first!'), 'calm:woods 1 picks the Grumble row');
+      const a = talk('shellby');
+      t.eq(a.lines[0], INSTALMENTS[0].text, 'first Talk: inst:1');
+      t.ok(!a.lines.includes(grumble) && !game.S.flags['mem:shellby:1'], 'and no memory line with it');
+      const b = talk('shellby');
+      t.eq(JSON.stringify(b.lines), JSON.stringify([grumble, ...b.shipped]), 'second Talk: the memory line, then his shipped lines');
+      t.ok(game.S.flags['mem:shellby:1'] === true, 'S.flags[mem:shellby:1] set', game.S.flags);
+      t.ok(store.get(SAVE_KEY).flags['mem:shellby:1'] === true, 'saved');
+      const c = talk('shellby');
+      t.eq(JSON.stringify(c.lines), JSON.stringify(c.shipped), 'third Talk: neither');
+      // the other five: the first fact that holds for act1-1seed (Grumble calmed, nothing else), once each
+      const want = { ribbit: 2, miso: 2, clover: 2, hoot: 0, digby: 2 };
+      try {
+        D.freezeTime(true);
+        D.setTime(12);   // by day: Hoot's star box stays out of it
+        for (const [id, n] of Object.entries(want)) {
+          const row = MEMORY_LINES[1][id][n].text, coins = game.S.coins;
+          const x = talk(id);
+          t.eq(JSON.stringify(x.lines), JSON.stringify([row, ...x.shipped]), id + ': the memory line, then the shipped lines');
+          t.ok(game.S.flags['mem:' + id + ':1'] === true && store.get(SAVE_KEY).flags['mem:' + id + ':1'] === true, id + ': marked and saved');
+          t.eq(game.S.coins, coins, id + ': no gems');
+          const y = talk(id);
+          t.eq(JSON.stringify(y.lines), JSON.stringify(y.shipped), id + ': once');
+        }
+        // Hoot at night: the star box wins, his memory line waits for the next Talk
+        load(t, await fixture('act1-1seed'));
+        D.freezeTime(true);
+        D.setTime(22);
+        const hootRow = MEMORY_LINES[1].hoot[0].text;
+        const s1 = talk('hoot');
+        t.eq(s1.lines[0], HOOT_STAR.text, 'Hoot at night: the star box first');
+        t.ok(!s1.lines.includes(hootRow) && !game.S.flags['mem:hoot:1'], 'and no memory line with it');
+        const s2 = talk('hoot');
+        t.eq(JSON.stringify(s2.lines), JSON.stringify([hootRow, ...s2.shipped]), 'the next Talk: his memory line');
+      } finally { D.freezeTime(false); }
+      // before any guardian is calmed: nobody has a memory line
+      load(t, await fixture('act1-fresh'));
+      const f = talk('digby');
+      t.eq(JSON.stringify(f.lines), JSON.stringify(f.shipped), 'act1-fresh: no memory line');
+      t.ok(!game.S.flags['mem:digby:1'], 'nothing marked');
+    }],
+  ], { desc: 'Act I: the Catchers\' handover, the bloom watchers, Shellby\'s instalments, the seed boughs, the village layers, the healed regions, the sky isle light and the villagers\' memory lines (S-005, S-006, S-008, S-009, S-010, S-011, S-011b, S-012)', prepare: { view: 'fp', pose: 'spawn', god: true } });
 }
