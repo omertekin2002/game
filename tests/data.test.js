@@ -1,6 +1,6 @@
 // Sanity checks for the content tables in js/data.js. Run with `bun test`.
 import { expect, test } from 'bun:test';
-import { BOSSES, CATCHER_TALK, CFG, ENEMY, ERRANDS, HANDOVER, HOOT_STAR, INSTALMENTS, MEMORY_LINES, NPCS, REASONS, REGIONS, SECRETS, SEED_ORDER, SEEDS, SHOP, errands, reasonFor, shellbyInstalment, hootStar, memoryLine } from '../js/data.js';
+import { BOSSES, CATCHER_TALK, CFG, ENEMY, ERRANDS, HANDOVER, HOOT_STAR, INSTALMENTS, MEMORY_LINES, MISO_THORN, NPCS, REASONS, REGIONS, SECRETS, SEED_ORDER, SEEDS, SHOP, errands, reasonFor, shellbyInstalment, hootStar, memoryLine } from '../js/data.js';
 import { freshState } from '../js/save.js';
 
 test('every enemy in a region spawn table exists in ENEMY', () => {
@@ -459,4 +459,26 @@ test('memoryLine: the first Act I fact that holds, once, after the first guardia
   const p = st({ ...beaten, swordLevel: 2 }), snap = JSON.stringify(p);
   memoryLine('miso', p);
   expect(JSON.stringify(p)).toBe(snap);
+});
+
+test('Miso\'s thornvine hint (MISO_THORN, S-013): one line ≤ 220 characters with its text id and her "~", last, with the Shiny Sword while a ring is uncut', () => {
+  expect(MISO_THORN.t).toBe('home.npc.miso.thorn');
+  expect(MISO_THORN.text).toBe('That Shiny Sword cuts thornvine, you know. Those purple brambles out in the wilds are hiding something~');
+  expect(MISO_THORN.text.length).toBeLessThanOrEqual(220);
+  expect(MISO_THORN.text).toContain('~');
+  const miso = NPCS.find((n) => n.id === 'miso'), st = (patch = {}) => save({ flags: {}, ...patch });
+  const ids = ['home:thorn-woods', 'home:thorn-peaks', 'home:thorn-shores', 'home:thorn-meadow'];
+  expect(miso.lines(st())).not.toContain(MISO_THORN.text);                          // the starter sword: no hint
+  const sword = st({ swordLevel: 2 });
+  expect(miso.lines(sword).at(-1)).toBe(MISO_THORN.text);                          // last, after her shipped lines
+  expect(miso.lines(sword).slice(0, -1)).toEqual(miso.lines(st()));
+  const three = Object.fromEntries(ids.slice(0, 3).map((id) => ['gate:' + id, true]));
+  expect(miso.lines(st({ swordLevel: 2, flags: three })).at(-1)).toBe(MISO_THORN.text);   // one ring still uncut
+  const all = Object.fromEntries(ids.map((id) => ['gate:' + id, true]));
+  expect(miso.lines(st({ swordLevel: 2, flags: all }))).not.toContain(MISO_THORN.text);   // every ring cut
+  // a plushie line keeps its place before it
+  const plush = miso.lines(st({ swordLevel: 2, shopHeart: true, bosses: { woods: true }, plushies: { woods: true } }));
+  expect(plush.length).toBe(3);
+  expect(plush[1]).toContain('plushies');
+  expect(plush[2]).toBe(MISO_THORN.text);
 });

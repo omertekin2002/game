@@ -141,6 +141,10 @@ window.ASSET_MANIFEST = {
     // docs/roadmap/bible/atlas-home.md #healed-states lands here):
     // heal_glowmoss: { src: 'assets/models/heal_glowmoss.glb', height: 1.1 },
     // heal_spring: { src: 'assets/models/heal_spring.glb', height: 0.4 },
+    // S-013 thornvine (code-built in js/props.js thornRingModel / gemPouchModel until a GLB from the ART BRIEFs in
+    // docs/roadmap/bible/atlas-home.md #placeThorns and the S-013 PR lands here; the ring keeps its 1.9 m collider):
+    // thornvine_ring: { src: 'assets/models/thornvine_ring.glb', height: 1.1 },
+    // home_gem_pouch: { src: 'assets/models/home_gem_pouch.glb', height: 0.5 },
   },
   ui: {
     title: { src: 'assets/ui/title.jpg' },
