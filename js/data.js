@@ -1,4 +1,6 @@
 // Tunables + content tables: regions, enemies, bosses, NPC dialogue, shop, signs.
+import { THORNS, thornCut } from './gates.js';
+
 export const CFG = {
   seed: 7151,
   playerSpeed: 4.4,            // base run (RULINGS); the movement numbers live in TUNE.move (WP3)
@@ -281,6 +283,8 @@ export function shellbyInstalment(S) {
 // Once, at night (the dusk-to-dawn window of nightAmount: 19.8 h to 4.6 h) once a Starseed is home, a Talk with Hoot starts
 // with this box (prepended in interact.js talkTo, like Shellby's instalments) and marks it seen in S.flags[key]. Nothing
 // explains the light (story.md #act-I-sky): II.M names Mote later.
+/** Miso's thornvine hint (S-013): her last line while Pip has the Shiny Sword and a thornvine ring is still uncut */
+export const MISO_THORN = { t: 'home.npc.miso.thorn', text: 'That Shiny Sword cuts thornvine, you know. Those purple brambles out in the wilds are hiding something~' };
 export const HOOT_STAR = { key: 'seen:hoot.star', t: 'home.npc.hoot.star.1', text: 'Hoo. A star that moves. Stars do not move. I have written to myself about it.' };
 /** Hoot's star box for a Talk at `hour` → HOOT_STAR or null. Pure */
 export function hootStar(S, hour) {
@@ -481,7 +485,8 @@ export const NPCS = [
   {
     id: 'miso', name: 'Miso', key: 'npc_cat', wander: 0, shop: true,
     // after the bloom or before, her first line; once the shop is bought out, a line about her guardian plushies
-    // (PLUSHIES): in stock, some bought, all three bought. Without plushie news her lines are unchanged
+    // (PLUSHIES): in stock, some bought, all three bought. Without plushie news her lines are unchanged. Last, with the
+    // Shiny Sword while a thornvine ring is still uncut (S-013), her thornvine hint (MISO_THORN)
     lines(S) {
       const out = [S.ending ? 'Mrrow~ The whole isle smells like blossoms now. Business is blooming too!' : 'Mrrow~ Welcome to Miso\'s! Everything on the counter is shiny and nothing is refundable.'];
       const got = shop.plushies(S), stock = shop.inStock(S);
@@ -489,6 +494,7 @@ export const NPCS = [
       else if (stock > 0 && got === 0) out.push('Psst... I stitched little plushies of the guardians you calmed down. Soft as a sunny nap, and only 80 gems each~');
       else if (stock > 0) out.push('Your plushies are keeping my counter company. I have another one ready if you want it~');
       else if (got > 0) out.push('I keep your plushies right here on the counter, so the whole village can wave at them. Calm another guardian and I will stitch one more~');
+      if (S.swordLevel >= 2 && THORNS.some((t) => !thornCut(S, t.id))) out.push(MISO_THORN.text);
       return out;
     },
   },

@@ -1,6 +1,7 @@
 // Miso's shop stock rules (js/data.js `shop`, PLUSHIES) and her plushie lines. Run with `bun test`.
 import { expect, test } from 'bun:test';
-import { BOSSES, CFG, NPCS, PLUSHIES, SHOP, shop } from '../js/data.js';
+import { BOSSES, CFG, MISO_THORN, NPCS, PLUSHIES, SHOP, shop } from '../js/data.js';
+import { THORNS, gateFlag } from '../js/gates.js';
 import { freshState } from '../js/save.js';
 
 const miso = NPCS.find((n) => n.id === 'miso');
@@ -8,6 +9,8 @@ const save = (patch = {}) => ({ ...freshState(CFG.seed), ...patch });
 const ALL = { woods: true, shores: true, peaks: true };
 // the heart and the sword sold: the shop is bought out
 const boughtOut = (patch = {}) => save({ shopHeart: true, swordLevel: 2, maxHp: CFG.startHp + 2, ...patch });
+// every thornvine ring cut: Miso's thornvine hint (S-013) is out of the way of her plushie lines
+const CUT = Object.fromEntries(THORNS.map((t) => [gateFlag(t.id), true]));
 const ids = (S) => shop.items(S).map((it) => it.id);
 const BASE = ['potion', 'heart', 'sword'];
 
@@ -104,18 +107,20 @@ test("Miso's lines are unchanged without plushie news", () => {
   const after = ['Mrrow~ The whole isle smells like blossoms now. Business is blooming too!'];
   expect(miso.lines(save())).toEqual(before);
   expect(miso.lines(save({ bosses: ALL, shopHeart: true }))).toEqual(before);          // the sword not sold yet
-  expect(miso.lines(boughtOut())).toEqual(before);                                     // bought out, no guardian beaten
+  expect(miso.lines(boughtOut({ flags: CUT }))).toEqual(before);                      // bought out, no guardian beaten
   expect(miso.lines(save({ ending: true, bosses: ALL }))).toEqual(after);
-  expect(miso.lines(save({ ending: true, bosses: ALL, swordLevel: 2 }))).toEqual(after);
+  expect(miso.lines(save({ ending: true, bosses: ALL, swordLevel: 2, flags: CUT }))).toEqual(after);
+  // with the Shiny Sword and a ring still uncut, her thornvine hint comes last (S-013)
+  expect(miso.lines(boughtOut())).toEqual([...before, MISO_THORN.text]);
 });
 
 test('Miso has a plushie line for in stock, some bought and all three bought', () => {
   const lines = (S) => miso.lines(S);
   const states = {
-    stock: boughtOut({ bosses: { woods: true } }),
-    some: boughtOut({ bosses: ALL, plushies: { woods: true } }),
-    keeping: boughtOut({ bosses: { woods: true }, plushies: { woods: true } }),   // bought the only one in stock
-    all: boughtOut({ bosses: ALL, plushies: ALL, ending: true }),
+    stock: boughtOut({ bosses: { woods: true }, flags: CUT }),
+    some: boughtOut({ bosses: ALL, plushies: { woods: true }, flags: CUT }),
+    keeping: boughtOut({ bosses: { woods: true }, plushies: { woods: true }, flags: CUT }),   // bought the only one in stock
+    all: boughtOut({ bosses: ALL, plushies: ALL, ending: true, flags: CUT }),
   };
   const seen = new Set();
   for (const S of Object.values(states)) {
