@@ -66,7 +66,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/combat.js`, `js/targeting.js`, `js/interact.js`, `js/spawn.js` | sword hit test, damage, kills, hurt, dizzy; module `wp4-targeting` (lock-on, aim friction, crosshair interaction); gameplay input, talk, shop, chests, pedestal, sim-time scheduler; spawner | §10, [WP4](wp/WP4.md) |
 | `js/entities.js`, `js/bosses.js`, `js/fight.js`, `js/npcs.js`, `js/fx-ground.js`, `js/actors-mod.js`, `js/audio-bus.js`, `js/audio.js` | enemies and projectiles, bosses, boss fights, villagers, ground telegraphs, module `wp5-actors`, event-driven audio, the sound engine | §10, §14.4, [WP5](wp/WP5.md) |
 | `js/cutscenes.js` | pedestal, handover and ending cutscenes (the Catchers' handover, the bloom watchers), world anchors | §7.5, [WP1](wp/WP1.md) |
-| `js/act1-mod.js` | module `act1` (Act I deepened): when the Great Tree's seed boughs blossom (S-009; the boughs are built by `Scenery.buildBoughs` in `js/scatter.js`), `G.debug.tree` | §6 |
+| `js/act1-mod.js` | module `act1` (Act I deepened): when the Great Tree's seed boughs blossom (S-009; the boughs are built by `Scenery.buildBoughs` in `js/scatter.js`), `G.debug.tree`; the music refresh on the Place beat (S-010) | §6 |
 | `js/input.js`, `js/input-lock.js`, `js/touch.js`, `js/keybinds.js`, `js/padbinds.js` | input, pointer lock, touch controls; keyboard bindings and controller buttons (pure; unit-tested in `tests/keys.test.js`, `tests/padbinds.test.js`) | §11, [WP6](wp/WP6.md) |
 | `js/ui.js`, `js/hud/*.js`, `styles.css`, `index.html` | HUD, menus, dialogue, title, module `wp6-hud` | §15, [WP6](wp/WP6.md) |
 | `js/toon.js`, `js/scatter.js`, `js/fx.js`, `js/perf/perf.js`, `js/perf/lod.js`, `js/perf/grass.js` | materials, instanced scenery, particles, module `wp7-perf` (culling, LOD, cutaway, lights, warm-up, resolution), tree proxies, near grass | §14.2, [WP7](wp/WP7.md) |
@@ -852,10 +852,14 @@ no code change.
   never within 1.5 m), gulls over the shores, morning light shafts under woods crowns.
 
 **14.4 Audio** (`js/audio.js`, `js/audio-bus.js`) — detail: [WP5](wp/WP5.md). `core.js` wraps every call: `sfx(name,
-opts)`, `music(track)`, `audioInit()`, `toggleMute()`, `isMuted()`; `?noaudio=1` makes them no-ops. `G.audio.sfx(name,
+opts)`, `music(track)`, `musicLayer(n)`, `audioInit()`, `toggleMute()`, `isMuted()`; `?noaudio=1` makes them no-ops. `G.audio.sfx(name,
 { x, y, z, vol, rate, pan, dur, bus, at })`: a world point gives pan, distance gain (ref 2.5 m, silent by 45 m) and a
 low-pass behind the listener. Also `play, listener, place, emitter (≤ 6 live), ambience, heartbeat, duck, claim, defer,
-config, setVolumes, render (offline), info`. `audio-bus.js` plays sounds from events (steps per surface, jump, land, the
+config, setVolumes, render (offline), info, layer`. Music layers (S-010, art-audio `#music-format`): a track may add a
+`counter` melody, an `arp2` line and `layers { part: minLevel }` (+ `startLayer`, default 9); `G.audio.layer(n)` sets the
+level 0-9, taken at the next bar. `game.updateMusic()` sets it to the Starseeds placed (3 after the bloom), so the
+village theme gains comp, harp arpeggio, then flute counter and sparkle; module `act1` refreshes it on the Place beat.
+`audio-bus.js` plays sounds from events (steps per surface, jump, land, the
 three swings, hits, clink, kills, hurt, dizzy, dash, pickups, potion, item-get fanfare, chests, view switch, lock on /
 off, every telegraph, shockwave rumble, boss intro, region ambience beds, music ducking in dialogue and the shop) and
 claims the old direct-call names for that frame so nothing plays twice. The low-health heartbeat follows the HUD's beat
@@ -976,7 +980,7 @@ Namespaces added by modules:
 | `G.debug.phys` | `state()`, `jumpTrace({ hold, run, sprint, frames, warm })`, `near(x, z, d)`, `warpSafe()`, `prints()` |
 | `G.debug.lockOn(target?)`, `lockInfo()`, `lockCandidates()` | lock-on |
 | `G.debug.actors` | `tokens()`, `telegraphs(n)`, `attack(e)`, `boss(name)` (woods `stomp\|spores\|summon`, shores `charge\|bubbles\|snap`, peaks `leap\|throw\|slide`), `ring(speed)`, `stage(type, o)` |
-| `G.debug.audio` | `info()`, `place(x, y, z)`, `render(…)`, `last()`, `clear()`, `names()` |
+| `G.debug.audio` | `info()`, `place(x, y, z)`, `render(…)`, `last()`, `clear()`, `names()`, `layer()` (the music layer level, S-010) |
 | `G.debug.hud` | `state()`, `audit()` (overlapping HUD, touch and card rectangles now), `petal(relDeg, dist)`, `telegraph(relDeg, dist, t, y)`, `hint(id, text)`, `fmt(text, device)`, `coach(step)`, `layout()` |
 | `G.debug.perf.*` | `state()`, `cull(on)` (false = everything at full detail), `dyn(k?)`, `lights(on?)`, `grass(on)`, `repack()` |
 | `G.debug.atmo` | `info()`, `caps()`, `applyCaps()`, `fogCap(obj, cap)`, `ripple(x, z, k)`, `snapFog()`, `features(patch)` (switch fog, caps, terrain layers incl. `terrainGrain`, sprites, water, gulls, shafts) |
@@ -1025,7 +1029,7 @@ await G.debug.test.list()                // [{ name, desc, tests, heavy }]
 
 | Suites | |
 |---|---|
-| in `'all'` | `smoke` (boot contracts, viewmodel composition and night lighting, extension points, collider / touch / projector / heart contracts, the debug-key gate), `look`, `feel-basic`, `combat-basic`, `interact-basic`, `save-migrate` (v6 → v7 through `loadSave`, the backup key, `flags.set / get`), one per area: `wp1` … `wp9`, and `act1` (`js/debug/tests/act1.js`, S-005 / S-006 / S-008 / S-009: each Catcher's handover played, a skip giving the same save state, a mid-scene save replaying it on Talk, Talk until the bloom, Continue keeps it sitting, the bloom sends it to nap, the bloom watchers, Shellby's first instalment, one seed bough blossomed per placed seed (at once on Continue, within 10 s of a Place beat), each cluster in sight from the plaza, the boughs' draw calls in the four WP7 views; starts from the `tests/fixtures/saves/act1-*.json` fixtures through `G.debug.loadSave`) |
+| in `'all'` | `smoke` (boot contracts, viewmodel composition and night lighting, extension points, collider / touch / projector / heart contracts, the debug-key gate), `look`, `feel-basic`, `combat-basic`, `interact-basic`, `save-migrate` (v6 → v7 through `loadSave`, the backup key, `flags.set / get`), one per area: `wp1` … `wp9`, and `act1` (`js/debug/tests/act1.js`, S-005 / S-006 / S-008 / S-009 / S-010: each Catcher's handover played, a skip giving the same save state, a mid-scene save replaying it on Talk, Talk until the bloom, Continue keeps it sitting, the bloom sends it to nap, the bloom watchers, Shellby's first instalment, one seed bough blossomed per placed seed (at once on Continue, within 10 s of a Place beat), each cluster in sight from the plaza, the boughs' draw calls in the four WP7 views; S-010: the village theme's layer level per fixture and after the Place beat; starts from the `tests/fixtures/saves/act1-*.json` fixtures through `G.debug.loadSave`) |
 | heavy (run by name) | `probe` (TP arm vs colliders, `{ n }`), `sweep` (perf sweep: 9 locations × 4 directions per view, `{ modes, ms, settle, time }`), `wp1-heavy`, `wp2-heavy` (vm GPU; run at 1920×1080), `wp3-heavy` (`{ n, walks, per, tree }`), `wp4-matrix`, `wp5-heavy` (boss masher check, audio levels), `wp6-heavy` (overlap audit), `wp7-hitch` (run first in a fresh page), `wp7-sweep` (budget gate; `{ modes, locs, dirs, ms, reps, settle, time, gate }`), `wp8-perf`, `wp9-heavy` |
 
 Each test starts from a deterministic state: manual clock, `Math.random` seeded, play with no modal, cutscene or fight,

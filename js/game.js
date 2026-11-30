@@ -2,8 +2,8 @@
 // orchestration, the module host (modules.js) and the event bus (events.js). Features are prototype mixins:
 // combat.js, targeting.js, interact.js, fight.js, cutscenes.js, ambient.js, spawn.js and debug/debug.js.
 import * as THREE from 'three';
-import { G, music, audioInit, store } from './core.js';
-import { CFG, SAVE_KEY, SAVE_BAK_KEY, REGIONS, NPCS, SEED_ORDER, SEEDS, HANDOVER } from './data.js';
+import { G, music, musicLayer, audioInit, store } from './core.js';
+import { CFG, SAVE_KEY, SAVE_BAK_KEY, REGIONS, NPCS, SEED_ORDER, SEEDS, HANDOVER, progress } from './data.js';
 import { SAVE_VERSION, freshState, loadSave } from './save.js';
 import { Player } from './player.js';
 import { NPC } from './npcs.js';
@@ -446,6 +446,9 @@ export class Game {
     }
   }
   updateMusic(force) {
+    // S-010: the village theme gains a layer per Starseed placed (0-3), 3 for good after the bloom; set first, so the
+    // level is right whichever track plays next (tracks without `layers` ignore it)
+    if (this.S) musicLayer(this.S.ending ? 3 : progress.placed(this.S));
     if (this.fight && this.fight.phase !== 'won') return;
     const R = REGIONS[this.curRegion < 0 ? this.world.regionAt(this.player.pos.x, this.player.pos.z) : this.curRegion];
     if (this.S && this.S.ending && R.id === 'village') { music('ending'); return; }

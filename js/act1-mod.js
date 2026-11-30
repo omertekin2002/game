@@ -4,6 +4,7 @@
 //   onSession: every bough from S.seeds at once (a seed placed = 2); the Meadow (west) bough stays in leaf (S-291)
 //   attach:    on EV.CUTSCENE_END { type: 'place' }, each bough whose seed is now placed and not yet shown blossoms
 //   G.debug.tree.boughs() → { north, east, south, west } (blossomed or not)
+// S-010: the Place beat also refreshes the music, so the village theme takes its new layer (game.js updateMusic).
 import { EV } from './events.js';
 import { BOUGHS } from './scatter.js';
 
@@ -20,7 +21,11 @@ export default {
     this.game = game;
     const sc = game.scenery;
     if (sc) sc.fx = game.fx;   // the petals of a bough blossoming
-    game.events.on(EV.CUTSCENE_END, (p) => { if (p && p.type === 'place') this.sync(false); });
+    game.events.on(EV.CUTSCENE_END, (p) => {
+      if (!p || p.type !== 'place') return;
+      this.sync(false);
+      if (game.updateMusic) game.updateMusic(true);   // S-010: the village theme's new layer joins at the next bar
+    });
     if (game.registerDebug) {
       game.registerDebug('tree', {
         /** { north, east, south, west }: blossomed or not */
