@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { G, music, musicLayer, audioInit, store } from './core.js';
 import { CFG, SAVE_KEY, SAVE_BAK_KEY, REGIONS, NPCS, SEED_ORDER, SEEDS, HANDOVER, progress } from './data.js';
 import { SAVE_VERSION, freshState, loadSave } from './save.js';
+import { rollDay } from './sky-home.js';
 import { Player } from './player.js';
 import { NPC } from './npcs.js';
 import { Projectile, Pickup, Blobs } from './entities.js';
@@ -383,7 +384,11 @@ export class Game {
     const worldRuns = !this.ui.menu && !this.ui.shop;
     if (!worldRuns) return;
     this._call('beforeStep', dt);
-    if (!this.cutscene && !this.todFrozen) S.tod = (S.tod + dt / CFG.dayLength) % 1;   // todFrozen: G.debug.freezeTime
+    if (!this.cutscene && !this.todFrozen) {   // todFrozen: G.debug.freezeTime
+      const h0 = S.tod * 24;
+      S.tod = (S.tod + dt / CFG.dayLength) % 1;
+      rollDay(S, h0, S.tod * 24);              // S.flags['clock.day'] +1 at each 05:00 (sky-home.js)
+    }
     S.playTime += dt;
     pl.update(dt, this.buildIntent(canAct), canAct);
     this.clearPresses(); // delivered to the first step after the press
@@ -486,6 +491,7 @@ export class Game {
     // sky & lights
     const h = this.S.tod * 24;
     this.sky.update(h, pl.root.position, this.camera, this.world.lamps, dt, t, this.view.shadowFocus());
+    this.sky.updateMote(this.S, h, this.clock.hold || this.ui.menu || this.ui.shop ? 0 : dt);   // S-011b: holds with the world
     // WP8: the water's light / reflections / glints moved to the wp8-atmo module (afterCamera)
     U.uPip.value.copy(pl.root.position);
     this.frustum.setFromProjectionMatrix(_m.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));

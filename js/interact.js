@@ -3,7 +3,7 @@
 // freeze) run on sim time (later / tickLater), so they hold while a menu or the shop pauses the world.
 import * as THREE from 'three';
 import { sfx } from './core.js';
-import { BOSSES, CFG, SEED_ORDER, SEEDS, ERRANDS, SECRETS, HANDOVER, CATCHER_TALK, progress, errands, secrets, reasonFor, shellbyInstalment } from './data.js';
+import { BOSSES, CFG, SEED_ORDER, SEEDS, ERRANDS, SECRETS, HANDOVER, CATCHER_TALK, progress, errands, secrets, reasonFor, shellbyInstalment, hootStar } from './data.js';
 import { NPC } from './npcs.js';
 import { Boss } from './bosses.js';
 import { Pickup } from './entities.js';
@@ -168,8 +168,9 @@ export const InteractMixin = {
     npc.talkStart();
     this.events.emit(EV.TALK_START, { npc });
     const S = this.S;
-    // Shellby tells one myth instalment per Talk at most, before his lines, and marks it heard (data.js INSTALMENTS)
-    const inst = npc.id === 'shellby' ? shellbyInstalment(S) : null;
+    // a box before the lines, told once and marked in S.flags[key]: Shellby's myth instalments, one per Talk at most
+    // (data.js INSTALMENTS), and Hoot noticing the moving light at night (data.js HOOT_STAR, S-011b)
+    const inst = npc.id === 'shellby' ? shellbyInstalment(S) : npc.id === 'hoot' ? hootStar(S, S.tod * 24) : null;
     const lines = inst ? [inst.text, ...npc.def.lines(S)] : npc.def.lines(S);
     this.ui.say(lines, {
       name: npc.name, portrait: npc.key,

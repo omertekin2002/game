@@ -277,6 +277,18 @@ export function shellbyInstalment(S) {
   return null;
 }
 
+// ---------------------------------------------------------------- Hoot notices the moving light (S-011b)
+// Once, at night (the dusk-to-dawn window of nightAmount: 19.8 h to 4.6 h) once a Starseed is home, a Talk with Hoot starts
+// with this box (prepended in interact.js talkTo, like Shellby's instalments) and marks it seen in S.flags[key]. Nothing
+// explains the light (story.md #act-I-sky): II.M names Mote later.
+export const HOOT_STAR = { key: 'seen:hoot.star', t: 'home.npc.hoot.star.1', text: 'Hoo. A star that moves. Stars do not move. I have written to myself about it.' };
+/** Hoot's star box for a Talk at `hour` → HOOT_STAR or null. Pure */
+export function hootStar(S, hour) {
+  if (!S || (isObj(S.flags) && S.flags[HOOT_STAR.key])) return null;
+  if (!(hour >= 19.8 || hour < 4.6)) return null;
+  return placed(S) >= 1 ? HOOT_STAR : null;
+}
+
 // ---------------------------------------------------------------- villager errands
 // One small favour per villager, unlocked by progress. State lives in the save (js/save.js, v3): S.errands[id] is
 // 0 (not started), 1 (started) or 2 (done); each item is a flag in S.shells (the save's errand item flags) under its
