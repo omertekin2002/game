@@ -108,7 +108,7 @@ function atRing(t, id, dist = 3) {
     t.frames(2);
     return ring;
   }
-  t.ok(false, 'open ground 3 m from ' + id);
+  t.ok(false, 'no open ground round ' + id);
   return ring;
 }
 /** one swing (a press, then frames until it is over and the combo has lapsed) */
