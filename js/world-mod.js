@@ -5,6 +5,8 @@
 // entrance segment that rises during a fight), the altar's pulsing socket glows and the well frog. Colliders and
 // anchors (W.pedestal, W.greatTree, W.landmarks, W.shots…) are made in world.js. Old saves: onSession moves a saved
 // position that now lies inside a prop to the nearest free spot. Every art key has a procedural fallback.
+// S-011 (healed states): the glow-moss on Grumble's Crown, the lighthouse lamp's day glow and day beam and the Cairn
+// crystal's night pulse are built here, idle until module act1 (act1-mod.js) drives them through `mod.heal`.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G } from './core.js';
@@ -14,12 +16,17 @@ import { GB, toonMat, sharedOutline, outlineMat, U } from './toon.js';
 import { Assets } from './assets.js';
 import { Halos } from './fx.js';
 import { SIGNS, SEED_ORDER } from './data.js';
-import { HOUSE_WINDOWS, SIGN_BOARD, WAYMARK_PLAQUE, ALTAR, WELL, starShape, landmarkParts, waymarkerModel, propModel, PROP_KIND } from './props.js';
+import { HOUSE_WINDOWS, SIGN_BOARD, WAYMARK_PLAQUE, ALTAR, WELL, starShape, landmarkParts, waymarkerModel, propModel, PROP_KIND, healMossModel, MOSS } from './props.js';
 import { len2, TAU, angDiff, yawOf } from './util.js';
 
 const _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 const _near = [];
 const frac = (v) => v - Math.floor(v);
+/** S-011 healed states (atlas-home #healed-states): the lamp room's per-vertex glow (props.js) and the day glow it takes
+ *  (lampDay, the effective day factor: glow × glowBase), the beam's day opacity (of its night one), the crystals' glow and
+ *  its pulse top; *Lo: the per-vertex glow from which healMask picks the part; the glow-moss's cull distance (m) */
+export const HEAL = { lampGlow: 0.8, lampDay: 0.8, lampLo: 0.75, beamDay: 0.35, crystalGlow: 0.7, crystalTop: 1.0, crystalLo: 0.65, mossCull: 90 };
+const TW_LM = { glowBase: 0.3 };   // the landmark material's day glow (lmOpts below)
 const REGION_ICON = { woods: 'icon_woods', peaks: 'icon_peaks', shores: 'icon_shores', meadow: 'icon_meadow', village: 'icon_village', tree: 'icon_tree' };
 
 // ------------------------------------------------------------------ small geometry helpers
@@ -83,6 +90,25 @@ function capFog(mat, cap) {
   mat.userData.fogCap = u;
   return mat;
 }
+/** S-011: a landmark material whose glow on one part answers two uniforms. The part is picked by its per-vertex glow
+ *  (`lo` and up: the lighthouse lamp room is the only 0.8 vertex of its landmark, the Cairn crystals the only 0.7 ones of
+ *  theirs, props.js landmarkParts), so the merged mesh stays one draw. userData.heal = { add, mul }: `add` is extra day
+ *  glow on that part (× (1 − uNight), so night stays as shipped), `mul` scales its glow (1 = shipped). With add 0 and
+ *  mul 1 the picture is exactly the shipped one. Wraps the toon program before capFog does */
+function healMask(mat, lo) {
+  const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey, H = { lo: { value: lo }, add: { value: 0 }, mul: { value: 1 } };
+  mat.onBeforeCompile = function (sh, r) {
+    if (prev) prev.call(this, sh, r);
+    const line = 'totalEmissiveRadiance += diffuseColor.rgb * vGlow * (uGlowK.x + uNight * uGlowK.y);';
+    if (!sh.fragmentShader.includes(line)) return;
+    Object.assign(sh.uniforms, { uHealLo: H.lo, uHealAdd: H.add, uHealMul: H.mul });
+    sh.fragmentShader = 'uniform float uHealLo; uniform float uHealAdd; uniform float uHealMul;\n' + sh.fragmentShader.replace(line, line
+      + '\n        { float hm = step(uHealLo, vGlow); totalEmissiveRadiance += diffuseColor.rgb * vGlow * hm * (uHealAdd * (1.0 - uNight) + (uHealMul - 1.0) * (uGlowK.x + uNight * uGlowK.y)); }');
+  };
+  mat.customProgramCacheKey = function () { return (key ? key.call(this) : '') + '|heal'; };
+  mat.userData.heal = H;
+  return mat;
+}
 /** C10 tag for an object that stands at its own origin (a group placed where it stands: arena rings, the frog). WP7's
  *  culler measures from the object's origin, so only `o` carries the distance: its children ride on its visibility and
  *  fade and are tagged { dist: Infinity } (never tracked on their own), and an instanced mesh is never put in the generic
@@ -133,13 +159,16 @@ const mod = {
     this.root.name = 'wp9';
     game.scene.add(this.root);
     this.anim = [];               // per-frame animators fn(t, dt)
+    this.heal = { lamp: 0, crystal: 0, cairn: null };   // S-011 state (healSet); cairn: the crystal's world point
     this.spans = [];              // island-wide world-space meshes the module culls itself (spanCull)
     this.stats = {};
     const tryBuild = (k, f) => { try { f.call(this, game); } catch (e) { this.stats[k + 'Error'] = String(e && e.message || e); if (G.debugOn) console.error('[Starseed] wp9 ' + k, e); } };
-    const lmOpts = { glow: true, nightGlow: true, glowBase: 0.3, nightGlowAmt: 2.2, occ: true, nearFade: true };
+    const lmOpts = { glow: true, nightGlow: true, glowBase: TW_LM.glowBase, nightGlowAmt: 2.2, occ: true, nearFade: true };
     this.mats = {
       solid: toonMat({ glow: true }), ring: toonMat(lmOpts),
       lm: capFog(toonMat(lmOpts), TW.landmarkFogCap), olLm: capFog(outlineMat({ width: 0.05, occ: true }), TW.landmarkFogCap),
+      // S-011: the lighthouse and the Cairn have their own copy of the landmark material (same program) for their heal part
+      lmShores: capFog(healMask(toonMat(lmOpts), HEAL.lampLo), TW.landmarkFogCap), lmPeaks: capFog(healMask(toonMat(lmOpts), HEAL.crystalLo), TW.landmarkFogCap),
       olProp: sharedOutline('prop'), olBig: sharedOutline('big'),
     };
     tryBuild('lamps', this.buildLamps);
@@ -417,8 +446,11 @@ const mod = {
       const g = new THREE.Group();
       g.position.set(L.x, L.y - 0.25, L.z);
       g.rotation.y = L.rot || 0;
-      g.add(meshPair(parts.main, this.mats.lm, this.mats.olLm, { receive: true }));
+      const mat = L.id === 'shores' ? this.mats.lmShores : L.id === 'peaks' ? this.mats.lmPeaks : this.mats.lm;
+      g.add(meshPair(parts.main, mat, this.mats.olLm, { receive: true }));
       g.userData.landmark = L.id;
+      if (L.id === 'woods') g.add(this.buildMoss(L.height));
+      if (L.id === 'peaks' && parts.lamp) this.heal.cairn = { x: L.x, y: L.y - 0.25 + parts.lamp[1], z: L.z };
       if (parts.spin) {
         const sp = meshPair(parts.spin.built, this.mats.lm, this.mats.olLm);
         const piv = new THREE.Group();
@@ -433,7 +465,79 @@ const mod = {
       this.landmarkObjs[L.id] = g;
     }
   },
-  /** the lighthouse's sweeping night beam: two long additive cones from the lamp room, uNight-scaled */
+  /** S-011: the glow-moss on Grumble's Crown (props.js healMossModel, code-built until a heal_glowmoss GLB from its ART
+   *  BRIEF lands in the commented manifest slot) and its 24 spore cards (card_fx_glowmoss, one InstancedMesh, two per cushion), hidden until heal.moss(true). Colour
+   *  MOSS.color, emissive MOSS.glow at MOSS.day by day and MOSS.night at night (uNight); no outline, no shadow */
+  buildMoss(H) {
+    const g = new THREE.Group();
+    g.name = 'healMoss';
+    g.visible = false;
+    g.userData.warm = true;   // hidden until healed: WP7's boot warm-up still compiles its programs
+    const M = healMossModel(H), mat = capFog(toonMat({ nearFade: true }), TW.landmarkFogCap);
+    mat.emissive.setHex(MOSS.glow);
+    const moss = new THREE.Mesh(M.built.geo, mat);
+    moss.castShadow = false; moss.receiveShadow = true;
+    moss.name = 'healMossPatches';
+    g.add(moss);
+    let tex = Assets.billboards.card_fx_glowmoss ? Assets.tex('card_fx_glowmoss') : null;
+    if (!tex) {   // F-canvas: a #7be0c8 ellipse on transparency
+      const cv = canvas(256, 128);
+      if (cv) { cv.x.fillStyle = '#7be0c8'; cv.x.beginPath(); cv.x.ellipse(128, 76, 112, 44, 0, 0, TAU); cv.x.fill(); tex = canvasTex(cv.c); }
+    }
+    const cm = toonMat({ map: tex, vc: false, side: THREE.DoubleSide, nearFade: true });
+    cm.alphaTest = 0.5; cm.emissive.setHex(0xffffff); cm.emissiveMap = tex;
+    const q = new THREE.PlaneGeometry(1, 0.5);
+    q.translate(0, 0.25, 0);   // the tuft stands on its bottom edge
+    const cards = new THREE.InstancedMesh(q, cm, M.patches.length * 2);
+    cards.name = 'healMossSpores';
+    const n = new THREE.Vector3(), p = new THREE.Vector3();
+    M.patches.forEach((c, i) => {
+      for (let k = 0; k < 2; k++) {
+        const w = c.s * (0.28 + 0.08 * k), side = (k ? 1 : -1) * c.s * 0.3;   // two small tufts on the cushion's lower rim
+        n.set(...c.n);
+        if (c.n[1] < -0.5) {   // under the cap rim: hanging down, facing out from the stem
+          n.set(c.p[0], 0, c.p[2]).normalize();
+          _q.setFromUnitVectors(_s.set(0, 0, 1), n).premultiply(new THREE.Quaternion().setFromAxisAngle(_v.set(-n.z, 0, n.x), Math.PI));
+        } else _q.setFromUnitVectors(_s.set(0, 0, 1), n);
+        p.set(c.p[0] + n.z * side, c.p[1] - (c.n[1] < -0.5 ? 0 : c.s * 0.3), c.p[2] - n.x * side);
+        _m.compose(p, _q, _s.set(w, w, w));
+        cards.setMatrixAt(i * 2 + k, _m);
+      }
+    });
+    cards.computeBoundingSphere();
+    cards.castShadow = false; cards.receiveShadow = false;
+    g.add(cards);
+    // C10: the moss group is culled on its own (HEAL.mossCull m, by its nearest point: it spans the stem and the cap rim);
+    // its two meshes ride on it
+    g.userData.cull = { dist: HEAL.mossCull, fade: 0 };
+    g.traverse((o) => { if (!o.userData.cull) o.userData.cull = { dist: Infinity, fade: 0 }; });
+    this.moss = { group: g, shown: false, mesh: moss, mat, cards, cardMat: cm, patches: M.patches, tris: M.built.geo.attributes.position.count / 3 };
+    this.anim.push(() => { if (!g.visible) return; mat.emissiveIntensity = cm.emissiveIntensity = MOSS.day + (MOSS.night - MOSS.day) * U.uNight.value; });
+    return g;
+  },
+  /** S-011 controls (module act1 calls them): moss(on) shows the glow-moss; lamp(k) the lighthouse lamp's extra day glow
+   *  and day beam (0 = shipped, 1 = HEAL.lampDay by day and the beam at HEAL.beamDay of its night opacity); crystal(k)
+   *  the Cairn crystals' glow × (1 + k · (1 / 0.7 − 1)), so 0 → 0.7 (shipped) and 1 → 1.0 */
+  healSet(part, v) {
+    const H = this.heal;
+    if (part === 'moss') { if (this.moss) this.moss.group.visible = this.moss.shown = !!v; return !!(this.moss && this.moss.shown); }
+    if (part === 'lamp') {
+      H.lamp = Math.max(0, Math.min(1, +v || 0));
+      const h = this.mats.lmShores.userData.heal;
+      h.add.value = H.lamp * (HEAL.lampDay / HEAL.lampGlow - TW_LM.glowBase);
+      if (this.beamDay) this.beamDay.value = H.lamp;
+      return H.lamp;
+    }
+    if (part === 'crystal') {
+      H.crystal = Math.max(0, Math.min(1, +v || 0));
+      this.mats.lmPeaks.userData.heal.mul.value = 1 + H.crystal * (HEAL.crystalTop / HEAL.crystalGlow - 1);
+      return H.crystal;
+    }
+    return null;
+  },
+  /** the lighthouse's sweeping night beam: two long additive cones from the lamp room, uNight-scaled. S-011: uDay (the
+   *  lamp's day state, 0-1) also lets it sweep by day at HEAL.beamDay of its night opacity; at 0 the shader and the
+   *  visibility test are exactly the shipped ones */
   makeBeam(at) {
     const len = 70, one = new THREE.ConeGeometry(6, len, 16, 1, true);
     one.translate(0, -len / 2, 0); one.rotateZ(Math.PI / 2);
@@ -441,14 +545,14 @@ const mod = {
     const geo = mergeGeometries([one, two], false);
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-      uniforms: { uNight: U.uNight, uCol: { value: new THREE.Color(0xfff0b0) } },
+      uniforms: { uNight: U.uNight, uDay: this.beamDay = { value: 0 }, uDayK: { value: HEAL.beamDay }, uCol: { value: new THREE.Color(0xfff0b0) } },
       vertexShader: 'varying float vD; void main(){ vD = clamp(abs(position.x) / 70.0, 0.0, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform float uNight; uniform vec3 uCol; varying float vD; void main(){ float a = 0.32 * smoothstep(0.25, 0.75, uNight) * (1.0 - vD) * smoothstep(0.0, 0.04, vD); if (a < 0.003) discard; gl_FragColor = vec4(uCol * a, a); }',
+      fragmentShader: 'uniform float uNight; uniform float uDay; uniform float uDayK; uniform vec3 uCol; varying float vD; void main(){ float a = 0.32 * max(smoothstep(0.25, 0.75, uNight), uDayK * uDay) * (1.0 - vD) * smoothstep(0.0, 0.04, vD); if (a < 0.003) discard; gl_FragColor = vec4(uCol * a, a); }',
     });
     const piv = new THREE.Group();
     piv.position.set(...at);
     const m = new THREE.Mesh(geo, mat); m.renderOrder = 7; m.frustumCulled = false; piv.add(m);
-    this.anim.push((t) => { piv.rotation.y = t * TW.beamSpin; piv.visible = U.uNight.value > 0.2; });
+    this.anim.push((t) => { piv.rotation.y = t * TW.beamSpin; piv.visible = U.uNight.value > 0.2 || this.beamDay.value > 0.001; });
     this.beam = piv;
     return piv;
   },

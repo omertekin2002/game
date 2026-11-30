@@ -52,7 +52,7 @@ No edit outside these files.
   (hysteresis 0.012); both light sets are compiled and drawn at boot.
 - **Warm-up of every shader variant** (`perf.warmup`, called from `main.js`): each mesh is drawn once per light set with
   frustum culling off and every layer on (proxies, hulls, near grass, shadow-only casters, bosses in their arenas, the
-  ground telegraphs), so programs, shadow-depth variants and every geometry / texture upload exist before the title;
+  ground telegraphs, and hidden objects tagged `userData.warm`, such as S-011's healed parts), so programs, shadow-depth variants and every geometry / texture upload exist before the title;
   plus the dynamic-resolution quad. Instanced meshes draw one instance and the view a 16 px corner (programs and uploads
   do not depend on either), so the GPU is not left chewing on full-island frames when the title comes up (title → first
   measured fps: 0.55 s, was 5–11 s); the loading bar moves between the two light sets. The LOD side and the instance

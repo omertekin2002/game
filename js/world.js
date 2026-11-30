@@ -1755,7 +1755,8 @@ export class World {
    *  2.2 m), off bridges, outside every arena and its 5 m ring, ≥ 1 m from solids and colliders, ≥ 2.5 m from chests,
    *  interactables and NPC spots, ≥ 2 m from every shell, parade lantern, keepsake and earlier reason item (the three
    *  night-lights stand 1.2 m apart in their row), and reachable from the spawn. The lighthouse items are attached to
-   *  the landmark (no draws, no ok): their world positions go through its model transform (props.js LIGHTHOUSE) */
+   *  the landmark (no draws, no ok): their world positions go through its model transform (props.js LIGHTHOUSE). Entry 9,
+   *  `home:heal-spring`, is no reason but the Peaks' healed state (S-011): the same pass and rules, appended last */
   placeReasons() {
     const R = new RNG(this.seed * 67 + 13), keep = [this.walk, this.reach];
     const reach = this.bfs(this.buildWalk());
@@ -1852,6 +1853,10 @@ export class World {
     if (scarf) out.push(item('home:reason-frost-scarf', 'scarf', scarf.x, scarf.z, { rot: turn(scarf), solid: { r: 0.5 } }));
     const cradle = near(a.x - 21, a.z + 6, 1.5, 6, (x, z) => far(x, z) && (!ps || len2(x - ps.x, z - ps.z) >= 2.5) && ok(x, z, 'cradle'));
     if (cradle) out.push(item('home:reason-frost-cradle', 'cradle', cradle.x, cradle.z, { rot: turn(cradle) }));
+    // 9 (S-011, appended: entries 1-8 and their draws stay as they were): the warm spring that steams once the Frost
+    // Starseed is placed (atlas-home #healed-states), ≥ 20 m from the Peaks arena centre (the anchor is (96, −6) on 7151)
+    const spring = near(a.x - 18, a.z + 13, 0, 8, (x, z) => far(x, z) && ok(x, z, 'spring'));
+    if (spring) out.push(item('home:heal-spring', 'spring', spring.x, spring.z, { rot: turn(spring) }));
     this.reasons = out;
   }
 

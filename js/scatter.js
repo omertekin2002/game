@@ -15,9 +15,9 @@
 import * as THREE from 'three';
 import { HALF, CHUNK, NCH } from './world.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { toonMat, sharedOutline, outlineMat, meshWithOutline, outlineGeometry, radialProfile, setHullProfile, GB } from './toon.js';
+import { toonMat, sharedOutline, outlineMat, meshWithOutline, outlineGeometry, radialProfile, setHullProfile, GB, U } from './toon.js';
 import { makeModel, Assets } from './assets.js';
-import { propModel, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, chestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE } from './props.js';
+import { propModel, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, chestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE, healSpringModel, SPRING } from './props.js';
 import { hash2, Ease } from './util.js';
 import { perf as TP } from './tune.js';
 import { proxyGeometry } from './perf/lod.js';
@@ -80,6 +80,52 @@ function leafFallback() {
       x.beginPath(); x.ellipse(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 34, 20, a, 0, TAU_); x.fill();
     }
   });
+}
+
+/** S-011 healed states (atlas-home #healed-states), the parts Scenery draws: the fairy rings' glow strength (`ring` before
+ *  the Woods Starseed, `ringHealed` after, eased over `ringEase` s; one value drives the ring material's day and night
+ *  glow terms), their cull (the glowing deco class: dithered out over 50-60 m) and the warm spring's growth (`grow` s)
+ *  and cull distance */
+export const HEAL_SC = { ring: 0.15, ringHealed: 1.6, ringEase: 3, ringFade: [50, 60], ringCull: 64, grow: 1.5, springCull: 90 };
+
+/** the warm spring's steam: SPRING.steam soft puffs as camera-facing quads in one mesh (one draw). Each rises
+ *  SPRING.rise m over its own 2.6-3.6 s loop (phase from hash2), drifts and widens, and fades in and out; greyer at night.
+ *  No texture: a round soft falloff in the fragment shader */
+function springSteam() {
+  const n = SPRING.steam, pos = [], cor = [], seed = [];
+  for (let i = 0; i < n; i++) {
+    const a = hash2(i, 1, 83) * TAU_, r = Math.sqrt(hash2(i, 2, 83)) * SPRING.r * 0.75;
+    for (const [cx, cy] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
+      pos.push(Math.sin(a) * r, SPRING.y, Math.cos(a) * r); cor.push(cx, cy); seed.push(hash2(i, 3, 83), 2.6 + hash2(i, 4, 83));
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('corner', new THREE.Float32BufferAttribute(cor, 2));
+  geo.setAttribute('seed', new THREE.Float32BufferAttribute(seed, 2));
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, SPRING.rise / 2, 0), SPRING.r + SPRING.rise);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: false,
+    uniforms: { uTime: U.uTime, uNight: U.uNight, uRise: { value: SPRING.rise } },
+    vertexShader: /* glsl */ `
+      attribute vec2 corner; attribute vec2 seed; uniform float uTime; uniform float uRise; varying vec2 vC; varying float vA;
+      void main() {
+        float f = fract(uTime / seed.y + seed.x);
+        vec3 c = position * (1.0 + 0.5 * f) + vec3(sin(uTime * 0.7 + seed.x * 6.28) * 0.15 * f, uRise * f, cos(uTime * 0.6 + seed.x * 9.0) * 0.15 * f);
+        vec4 mv = modelViewMatrix * vec4(c, 1.0);
+        float s = 0.18 + 0.32 * f;
+        mv.xy += corner * s;
+        vC = corner; vA = sin(3.14159 * f) * 0.4;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float uNight; varying vec2 vC; varying float vA;
+      void main() { float a = vA * (1.0 - smoothstep(0.2, 1.0, length(vC))); if (a < 0.004) discard; gl_FragColor = vec4(mix(vec3(1.0, 0.99, 0.97), vec3(0.62, 0.68, 0.8), uNight), a); }`,
+  });
+  const m = new THREE.Mesh(geo, mat);
+  m.name = 'healSpringSteam';
+  m.renderOrder = 3;
+  return m;
 }
 
 // material kinds: toon options, outline (shared kind name or px options), shadow casting
@@ -183,7 +229,9 @@ export class Scenery {
   build() {
     const W = this.W;
     this.buildInstanced(W.props.filter((p) => !p.removed && PROP_KIND[p.type]));
-    this.buildInstanced(W.deco);
+    // S-011: the fairy rings' glowshrooms (W.reasons home:reason-rings) have their own mesh (buildRings); W.deco is unchanged
+    const ringIds = new Set(this.ringIds());
+    this.buildInstanced(ringIds.size ? W.deco.filter((d, i) => !ringIds.has(i)) : W.deco);
     this.buildBuildings();
     this.buildGreatTree();
     this.buildBridges();
@@ -193,6 +241,74 @@ export class Scenery {
     this.buildPlushies();
     this.buildSecrets();
     this.buildReasons();
+    this.buildRings();
+    this.buildSpring();
+  }
+  /** the W.deco indices of the three fairy rings' glowshrooms (W.reasons home:reason-rings, S-004), flat */
+  ringIds() {
+    const it = (this.W.reasons || []).find((r) => r.id === 'home:reason-rings');
+    return it && it.rings ? it.rings.flat() : [];
+  }
+  /** S-011: the fairy rings' glowshrooms in one InstancedMesh of their own (the glowshroom geometry, each item's own
+   *  transform), out of the regular glowshroom layer. Its toon material's glow is one value, ringGlow: day term = night
+   *  term = ringGlow (HEAL_SC.ring dark before the Woods Starseed, ringHealed after). Dithered out like the glowing
+   *  deco class (50-60 m) and culled by its nearest instance (C10) */
+  buildRings() {
+    const ids = this.ringIds(), model = propModel('glowshroom');
+    if (!ids.length || !model || !model.geo) return;
+    const mat = toonMat({ ...KIND.decoGlow.mat, instFade: HEAL_SC.ringFade });
+    const m = new THREE.InstancedMesh(model.geo, mat, ids.length);
+    ids.forEach((i, k) => m.setMatrixAt(k, this.composeFor(this.W.deco[i])));
+    m.computeBoundingSphere();
+    m.name = 'fairyRings';
+    m.castShadow = false; m.receiveShadow = true;
+    m.userData.cull = { dist: HEAL_SC.ringCull, fade: 0 };
+    this.root.add(m);
+    this.rings = { mesh: m, mat, n: ids.length, glow: HEAL_SC.ring, from: HEAL_SC.ring, to: HEAL_SC.ring, t: HEAL_SC.ringEase };
+    this.setRingGlow(HEAL_SC.ring, true);
+  }
+  /** the rings' glow strength: `instant` sets it, otherwise it eases (smoothstep) from the current value over
+   *  HEAL_SC.ringEase s. → the target */
+  setRingGlow(v, instant = false) {
+    const R = this.rings;
+    if (!R) return null;
+    R.to = v;
+    if (instant) { R.glow = R.from = v; R.t = HEAL_SC.ringEase; } else { R.from = R.glow; R.t = 0; }
+    R.mat.userData.glowK.value.set(R.glow, R.glow);
+    return v;
+  }
+  /** S-011: the warm spring (W.reasons home:heal-spring) and its steam, hidden until setSpring(true): one merged mesh
+   *  (props.js healSpringModel; disc, rim stones, crocuses) lying on the slope like the snow cradle, and 24 steam puffs in
+   *  one mesh (camera-facing quads moved in the vertex shader: they rise SPRING.rise m and fade, on U.uTime) */
+  buildSpring() {
+    const it = (this.W.reasons || []).find((r) => r.id === 'home:heal-spring');
+    if (!it || it.x == null) return;
+    const W = this.W, g = new THREE.Group();
+    g.name = 'healSpring';
+    const body = new THREE.Mesh(healSpringModel().geo, toonMat({ glow: true }));
+    body.castShadow = false; body.receiveShadow = true;
+    body.name = 'healSpringBody';
+    g.add(body);
+    const steam = springSteam();
+    g.add(steam);
+    g.position.set(it.x, it.y - 0.02, it.z);
+    const e = 0.6, n = _p.set(W.hAt(it.x - e, it.z) - W.hAt(it.x + e, it.z), 2 * e, W.hAt(it.x, it.z - e) - W.hAt(it.x, it.z + e)).normalize();
+    g.quaternion.setFromUnitVectors(_s.set(0, 1, 0), n).multiply(_q.setFromAxisAngle(_s.set(0, 1, 0), it.rot || 0));
+    g.userData.cull = { dist: HEAL_SC.springCull };
+    g.userData.warm = true;   // hidden until healed: WP7's boot warm-up still compiles its programs
+    g.visible = false;
+    this.root.add(g);
+    this.spring = { group: g, body, steam, data: it, on: false, t: HEAL_SC.grow };
+  }
+  /** show (grow in over HEAL_SC.grow s, Ease.outBack; `instant` at once) or hide the warm spring → its state */
+  setSpring(on, instant = false) {
+    const P = this.spring;
+    if (!P) return false;
+    P.on = !!on;
+    P.t = instant || !on ? HEAL_SC.grow : 0;
+    P.group.visible = P.on;
+    P.group.scale.setScalar(P.on ? (instant ? 1 : 1e-3) : 1);
+    return P.on;
   }
   buildInstanced(list) {
     const byType = new Map();
@@ -831,6 +947,15 @@ export class Scenery {
   update(dt) {
     const t = (this._t = (this._t || 0) + dt);
     if (this.boughs) for (const b of this.boughs.list) if (b.t < BOUGH.grow) { b.t = Math.min(BOUGH.grow, b.t + dt); this.poseBough(b); }
+    const R = this.rings;
+    if (R && R.t < HEAL_SC.ringEase) {
+      R.t = Math.min(HEAL_SC.ringEase, R.t + dt);
+      const k = R.t / HEAL_SC.ringEase;
+      R.glow = R.from + (R.to - R.from) * k * k * (3 - 2 * k);
+      R.mat.userData.glowK.value.set(R.glow, R.glow);
+    }
+    const P = this.spring;
+    if (P && P.on && P.t < HEAL_SC.grow) { P.t = Math.min(HEAL_SC.grow, P.t + dt); P.group.scale.setScalar(Math.max(1e-3, Ease.outBack(P.t / HEAL_SC.grow))); }
     for (const s of this.shells.values()) {
       if (!s.group.visible) continue;
       s.spin.rotation.y = t * 0.9 + s.ph;

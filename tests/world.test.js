@@ -6,7 +6,7 @@ import { shapeDist } from '../js/world-collide.js';
 import { world as TW } from '../js/tune.js';
 import { placementPrint } from './lib/world-print.js';
 import { worldAll } from './lib/world-cache.js';
-import { LIGHTHOUSE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel } from '../js/props.js';
+import { LIGHTHOUSE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, healMossModel, healSpringModel, MOSS, SPRING } from '../js/props.js';
 import PRINTS from './fixtures/world-prints.json';
 
 const HEART_IDS = ['hc_meadow', 'hc_shores', 'hc_peaks', 'hc_woods'];
@@ -84,7 +84,17 @@ const world = worldAll;   // one generation per seed per process, shared with th
 // bridges, outside every arena and its 5 m ring, ≥ 1 m from solids and colliders, ≥ 2.5 m from chests, interactables and
 // NPC spots, ≥ 2 m from shells, parade lanterns, keepsakes and the other reason items (but the night-lights of the row),
 // reachable. Returns the broken rules (empty when valid)
-const REASON_IDS = ['home:reason-grumble-2', 'home:reason-grumble-1', 'home:reason-grumble-3', 'home:reason-rings', 'home:reason-pinch-spyglass', 'home:reason-pinch-tally', 'home:reason-frost-scarf', 'home:reason-frost-cradle'];
+// Entry 9, home:heal-spring (S-011), is appended to the same pass and obeys the same rule
+const REASON_IDS = ['home:reason-grumble-2', 'home:reason-grumble-1', 'home:reason-grumble-3', 'home:reason-rings', 'home:reason-pinch-spyglass', 'home:reason-pinch-tally', 'home:reason-frost-scarf', 'home:reason-frost-cradle', 'home:heal-spring'];
+/** the warm spring's own rule (atlas-home #healed-states): ≥ 20 m from the Peaks arena centre, within the doubled ring
+ *  of near(a.x − 18, a.z + 13, 0, 8) (r1 × 2 + 4 = 20 m) */
+function springFaults(w, it) {
+  const a = w.arenas.peaks, bad = [];
+  if (it.kind !== 'spring') bad.push('kind');
+  if (Math.hypot(it.x - a.x, it.z - a.z) < 20) bad.push('arena centre');
+  if (Math.hypot(it.x - (a.x - 18), it.z - (a.z + 13)) > 20 + 1e-6) bad.push('anchor');
+  return bad;
+}
 function reasonFaults(w, it, reach) {
   const bad = [], d = (p) => Math.hypot(p.x - it.x, p.z - it.z), { x, z } = it;
   if (!(w.hAt(x, z) > 0.3)) bad.push('wet');
@@ -279,7 +289,7 @@ describe.each(SEEDS)('seed %p', (seed) => {
     expect(generateWorld(seed).reasons).toEqual(w.reasons);   // deterministic per seed
   }, SLOW);
 
-  test('eight reason items, in order, each obeying its rule', () => {
+  test('nine reason-pass items (eight reasons, then the warm spring), in order, each obeying its rule', () => {
     const w = world(seed), reach = reachOf(w), R = w.reasons, by = (id) => R.find((r) => r.id === id);
     expect(R.map((r) => r.id)).toEqual(REASON_IDS);
     // the night-lights: 1.2 m apart in a line beside the Woods arena sign, the middle one on the side away from the path
@@ -319,6 +329,11 @@ describe.each(SEEDS)('seed %p', (seed) => {
     expect(d(cradle, ps)).toBeGreaterThanOrEqual(2.5);
     expect(scarf.solid).toEqual({ r: 0.5 });
     expect(cradle.solid).toBeUndefined();
+    // the warm spring (S-011): entry 9, ≥ 20 m from the arena centre, no solid (Pip walks over it)
+    const spring = by('home:heal-spring');
+    expect(R.indexOf(spring)).toBe(8);
+    expect(springFaults(w, spring)).toEqual([]);
+    expect(spring.solid).toBeUndefined();
     // every item on the ground obeys the rule, as stored (rounded to the millimetre, y on the ground)
     for (const it of R) {
       if (it.x == null || it.attach) continue;
@@ -396,9 +411,9 @@ test('on seeds 1–150 every landmark has its keepsake on valid reachable ground
   expect(off).toEqual([]);
 }, 300_000);
 
-// every island has the Catchers' reasons: the eight ids in order, every item on the ground valid and reachable from the
+// every island has the Catchers' reasons and the warm spring: the nine ids in order, every item on the ground valid and reachable from the
 // spawn (seeds 1–40, from the shared world cache)
-test('on seeds 1–40 every reason item exists, obeys its rule and is reachable', () => {
+test('on seeds 1–40 every reason item and the warm spring exist, obey their rules and are reachable', () => {
   const off = [];
   for (let seed = 1; seed <= 40; seed++) {
     const w = worldAll(seed), ids = w.reasons.map((r) => r.id);
@@ -407,7 +422,7 @@ test('on seeds 1–40 every reason item exists, obeys its rule and is reachable'
     for (const it of w.reasons) {
       if (it.kind === 'rings') { if (it.rings.length !== 3 || it.rings.some((r) => r.length < 7)) off.push([seed, it.id, it.rings.map((r) => r.length)]); continue; }
       if (it.attach) continue;
-      const bad = reasonFaults(w, it, reach);
+      const bad = reasonFaults(w, it, reach).concat(it.kind === 'spring' ? springFaults(w, it) : []);
       if (bad.length) off.push([seed, it.id, bad]);
     }
     const [n2, n1, n3] = w.reasons, d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -428,4 +443,22 @@ test('the reason props stay within their triangle budgets', () => {
   expect(top(nightLightModel(false).geo)).toBeCloseTo(0.42, 2);
   expect(Math.abs(top(spyglassModel().geo) - 0.7)).toBeLessThan(0.03);
   expect(top(cr.nest.geo)).toBeCloseTo(0.25, 2);
+});
+
+// the healed-state props (S-011) are code-built within their ART BRIEF budgets (atlas-home.md #healed-states)
+test('the glow-moss and the warm spring stay within their triangle budgets and sizes', () => {
+  const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
+  const moss = healMossModel(15), spring = healSpringModel();
+  expect(tris(moss.built.geo)).toBeLessThanOrEqual(600);
+  expect(tris(spring.geo)).toBeLessThanOrEqual(400);
+  expect(moss.built.ol).toBeNull();   // no outline: one draw
+  expect(moss.patches.length).toBe(MOSS.flare + MOSS.rim);
+  expect(moss.patches.filter((p) => p.n[1] < -0.5).length).toBe(MOSS.rim);
+  for (const p of moss.patches) { expect(p.s).toBeGreaterThanOrEqual(MOSS.size[0]); expect(p.s).toBeLessThanOrEqual(MOSS.size[1]); }
+  expect(healMossModel(15)).toBe(moss);   // cached per height
+  spring.geo.computeBoundingBox();
+  const b = spring.geo.boundingBox;
+  expect(b.max.y).toBeGreaterThanOrEqual(SPRING.y);   // the disc 0.2 m above the ground, the rim stones a little higher
+  expect(b.max.y).toBeLessThanOrEqual(0.4);           // the heal_spring slot's height
+  expect(Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z)).toBeLessThan(2.1);   // rim stones at 1.4 m, crocuses just outside
 });

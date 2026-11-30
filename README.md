@@ -134,6 +134,10 @@ Open Settings from the pause menu or the title.
   a brass spyglass on the lighthouse gallery pointing out to sea and a chalk tally of nights on its door, a tiny knitted
   scarf on a rock and a snow cradle near the Peaks arena. Look (Use) at the night-lights, the chalk marks or the snow
   cradle for one line each; reading gives nothing and sets nothing.
+- Healed regions: each Starseed placed on the pedestal changes its region for good, with a soft sound and no camera.
+  The Woods' three fairy rings glow bright and glow-moss covers Grumble's Crown; Pinch's Lighthouse lamp burns and its
+  beam sweeps by day as well as by night; a warm spring steams beside the Peaks arena, and at night the Summit Cairn's
+  crystal pulses and hums when Pip is near.
 - A completion tracker on the pause menu and the map card: chests opened, heart containers (the four heart chests and
   Miso's shop heart), guardians beaten, regions visited, Starseeds home, errands done, Miso's guardian plushies bought, guardian rematches won and landmark secrets found (0/4), each as found /
   total with a ✓ when full,
