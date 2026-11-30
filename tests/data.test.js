@@ -1,6 +1,6 @@
 // Sanity checks for the content tables in js/data.js. Run with `bun test`.
 import { expect, test } from 'bun:test';
-import { BOSSES, CATCHER_TALK, CFG, ENEMY, ERRANDS, HANDOVER, INSTALMENTS, NPCS, REASONS, REGIONS, SEED_ORDER, SEEDS, SHOP, errands, reasonFor, shellbyInstalment } from '../js/data.js';
+import { BOSSES, CATCHER_TALK, CFG, ENEMY, ERRANDS, HANDOVER, HOOT_STAR, INSTALMENTS, NPCS, REASONS, REGIONS, SEED_ORDER, SEEDS, SHOP, errands, reasonFor, shellbyInstalment, hootStar } from '../js/data.js';
 import { freshState } from '../js/save.js';
 
 test('every enemy in a region spawn table exists in ENEMY', () => {
@@ -340,4 +340,37 @@ test('shellbyInstalment: keyed to how many seeds are home, once each; missed one
   const snap = JSON.stringify(partial);
   shellbyInstalment(partial);
   expect(JSON.stringify(partial)).toBe(snap);
+});
+
+test('Hoot\'s star line (HOOT_STAR, S-011b): one box ≤ 220 characters with its text id, no tokens or markup', () => {
+  expect(HOOT_STAR.key).toBe('seen:hoot.star');
+  expect(HOOT_STAR.t).toBe('home.npc.hoot.star.1');
+  expect(HOOT_STAR.text).toBe('Hoo. A star that moves. Stars do not move. I have written to myself about it.');
+  expect(HOOT_STAR.text.length).toBeLessThanOrEqual(220);
+  expect(HOOT_STAR.text).not.toMatch(/[{}~*]/);
+  expect(HOOT_STAR.text).not.toMatch(/\bMote\b/);   // nothing is explained (II.M names Mote)
+});
+
+test('hootStar: once, at night (19.8 h to 4.6 h), after the first seed is home', () => {
+  const st = (seeds, flags = {}) => save({ seeds: { woods: 0, peaks: 0, shores: 0, ...seeds }, flags });
+  expect(hootStar(st({}), 23)).toBeNull();                       // no seed home
+  expect(hootStar(st({ woods: 1 }), 23)).toBeNull();             // carried, not placed
+  const one = st({ shores: 2 });
+  expect(hootStar(one, 12)).toBeNull();                          // by day
+  expect(hootStar(one, 19.7)).toBeNull();
+  expect(hootStar(one, 4.6)).toBeNull();
+  for (const h of [19.8, 22, 0, 4.5]) expect(hootStar(one, h)).toBe(HOOT_STAR);
+  for (const k of SEED_ORDER) expect(hootStar(st({ [k]: 2 }), 23)).toBe(HOOT_STAR);   // any seed
+  expect(hootStar(st({ woods: 2, peaks: 2, shores: 2 }), 23)).toBe(HOOT_STAR);
+  // shown once: the Talk marks it seen
+  one.flags[HOOT_STAR.key] = true;
+  expect(hootStar(one, 23)).toBeNull();
+  // pure: no change to S; Shellby's instalments are unchanged by it
+  const two = st({ woods: 2 }), snap = JSON.stringify(two);
+  hootStar(two, 23);
+  expect(JSON.stringify(two)).toBe(snap);
+  expect(shellbyInstalment(two).key).toBe('inst:1');
+  // Hoot's own lines stay as shipped
+  const hoot = NPCS.find((n) => n.id === 'hoot');
+  expect(hoot.lines(two).some((l) => l === HOOT_STAR.text)).toBe(false);
 });

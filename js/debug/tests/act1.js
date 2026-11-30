@@ -9,10 +9,12 @@
 //          theme's layer level reads 0, 1, 2, 2, 3 across the five fixtures and 3 after the third Place beat (S-010); the
 //          healed states per fixture (at once on Continue), a placement healing within 10 s with its one sound, the
 //          lighthouse back to shipped at nellHome, the Cairn's night pulse and hum, the heal parts picked by their glow,
-//          and the main-pass draw calls of the Woods arena, Peaks arena and Peaks Summit views with everything healed (S-011)
+//          and the main-pass draw calls of the Woods arena, Peaks arena and Peaks Summit views with everything healed (S-011);
+//          Mote's light on the sky isle: shown and moving on night 0, hidden on night 1 and by day, in the one sky-sprite
+//          draw; Hoot notices it once, at night, with a seed home (S-011b)
 // The saves come from tests/fixtures/saves/ (act1-fresh, act1-1seed, act1-2seed, act1-3carried, act1-bloomed), loaded
 // with G.debug.loadSave.
-import { SAVE_KEY, HANDOVER, CATCHER_TALK, SEEDS, BOSSES, SEED_ORDER, INSTALMENTS, NPCS } from '../../data.js';
+import { SAVE_KEY, HANDOVER, CATCHER_TALK, SEEDS, BOSSES, SEED_ORDER, INSTALMENTS, NPCS, HOOT_STAR } from '../../data.js';
 import { WATCH, watchPose } from '../../cutscenes.js';
 import { store } from '../../core.js';
 import { combat as TC } from '../../tune.js';
@@ -23,6 +25,7 @@ import { HEAL as WP9_HEAL } from '../../world-mod.js';
 import { HEAL as ACT1_HEAL, HEAL_SOUND, healFor } from '../../act1-mod.js';
 import { landmarkParts } from '../../props.js';
 import { perfLocations } from '../debug.js';
+import { KIND as SKY_KIND } from '../../sky.js';
 
 const FIX = {};
 /** a save fixture by name (fetched once from the served repo) → a fresh copy */
@@ -217,6 +220,37 @@ function healCalls(game) {
   const without = mainCalls(game);
   for (const [, o, own] of parts) o.visible = own;
   return { with: withH, without, d: withH - without, by };
+}
+
+// ---------------------------------------------------------------- S-011b Mote's light
+/** the light's centre relative to the camera, as the sprite shader places it (sky.js SPRITE_VS, kind moteLight) */
+function motePoint(game) {
+  const isle = game.sky.sprites.isle, u = game.sky.sprites.u.uMote.value, az = isle.az, camY = game.camera.position.y;
+  const rx = -Math.cos(az), rz = Math.sin(az);
+  return { x: Math.sin(az) * isle.R + rx * u.x, y: isle.y - camY + u.y, z: Math.cos(az) * isle.R + rz * u.x };
+}
+/** the drawn frame (buffer pixels, bottom row first) */
+function grab(game) {
+  const R = game.renderer, gl = R.getContext();
+  R.render(game.scene, game.camera);
+  const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  return { w, h, px };
+}
+/** what the light adds to the frame: the pixels that change with its alpha set to 0 → { n, cx, cy } (count, centroid) */
+function moteDiff(game) {
+  const u = game.sky.sprites.u.uMote.value, a0 = u.z;
+  game.render(1, 0);
+  u.z = a0;
+  const on = grab(game);
+  u.z = 0;
+  const off = grab(game);
+  u.z = a0;
+  let n = 0, sx = 0, sy = 0;
+  for (let i = 0; i < on.px.length; i += 4) {
+    if (Math.abs(on.px[i] - off.px[i]) + Math.abs(on.px[i + 1] - off.px[i + 1]) + Math.abs(on.px[i + 2] - off.px[i + 2]) > 6) { n++; sx += (i / 4) % on.w; sy += Math.floor(i / 4 / on.w); }
+  }
+  return { n, cx: n ? +(sx / n).toFixed(2) : null, cy: n ? +(sy / n).toFixed(2) : null };
 }
 
 export default function register(suite) {
@@ -761,5 +795,93 @@ export default function register(suite) {
       const ss = rows.find((r) => r.view === 'summit-spring');
       t.ok(ss.by.spring === 2, 'the Summit view of the spring draws it in 2 calls (body + steam)', ss);
     }],
-  ], { desc: 'Act I: the Catchers\' handover, the bloom watchers, Shellby\'s instalments, the seed boughs, the village layers and the healed regions (S-005, S-006, S-008, S-009, S-010, S-011)', prepare: { view: 'fp', pose: 'spawn', god: true } });
+    ['the sky isle light: on night 0 it shows and moves, on night 1 and by day it is hidden, in the one sky-sprite draw (S-011b)', async (t) => {
+      const { game, D } = t, sky = game.sky, SP = sky.sprites;
+      // like wp8's horizon isles: with no painted sky isle the light has nothing to sit on and is not added
+      if (!SP.isle) { t.ok(SP.count(SKY_KIND.moteLight) === 0, 'no sky_isle art: no light quad'); t.note('skipped', 'no sky_isle art'); return; }
+      const i = SP.list.findIndex((q) => q.kind === SKY_KIND.moteLight);
+      t.ok(SP.count(SKY_KIND.moteLight) === 1 && SP.list[i - 1].key === 'sky_isle', 'one light quad, right after the sky isle in the sprite buffer', i);
+      load(t, await fixture('act1-fresh'));
+      const day0 = D.day();
+      try {
+        D.freezeTime(true); D.setTime(23); D.day(0); D.sky.moteLight(null);
+        t.frames(150);                                                   // past the 2 s fade-in
+        const M = sky.mote;
+        t.ok(M.on && M.alpha === 1 && SP.u.uMote.value.z === 1, 'night 0 at 23:00: on, faded in', { ...M });
+        const cam = game.camera.position, p0 = motePoint(game);
+        D.lookAt(cam.x + p0.x, cam.y + p0.y, cam.z + p0.z); t.frames(2);
+        const look = motePoint(game);
+        D.lookAt(cam.x + look.x, cam.y + look.y, cam.z + look.z); t.frames(1);
+        const a = moteDiff(game), pa = [M.x, M.y];
+        t.frames(60);                                                    // 1 s later
+        const b = moteDiff(game), pb = [M.x, M.y];
+        t.note('frames', { a, b, pa, pb });
+        t.ok(a.n > 0 && b.n > 0, 'the light is drawn (pixels it adds)', { a, b });
+        t.ok(Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) > 0.02, 'it moves along the card (≈ 0.03 card widths a second)', { pa, pb });
+        t.ok(Math.hypot(b.cx - a.cx, b.cy - a.cy) >= 1, 'it moves on screen between two frames 1 s apart', { a, b });
+        // draw calls: the light is in the sky-sprite mesh (one draw), on or off
+        const withL = mainCalls(game);
+        SP.u.uMote.value.z = 0; const offL = mainCalls(game);
+        SP.mesh.visible = false; const noSky = mainCalls(game); SP.mesh.visible = true;
+        t.note('calls', { withL, offL, noSky });
+        t.ok(withL === offL && withL - noSky === 1, 'no new draw call: SkySprites stays one draw', { withL, offL, noSky });
+        // night 1: hidden (fades out over 2 s)
+        D.day(1); t.frames(150);
+        t.ok(!M.on && M.alpha === 0 && SP.u.uMote.value.z === 0 && moteDiff(game).n === 0, 'night 1: hidden', { ...M });
+        // night 3 again shows; by day never
+        D.day(3); t.frames(150);
+        t.ok(M.on && M.alpha === 1, 'night 3: on', { ...M });
+        D.setTime(12); t.frames(150);
+        t.ok(!M.on && M.alpha === 0, 'day 3 at 12:00: hidden', { ...M });
+        // the debug force, then back to the rule
+        D.sky.moteLight(true); t.frames(150);
+        t.ok(M.on && M.alpha === 1, 'G.debug.sky.moteLight(true) forces it by day');
+        D.sky.moteLight(null); t.frames(150);
+        t.ok(!M.on && M.alpha === 0, 'moteLight(null): the rule again');
+      } finally { D.sky.moteLight(null); D.day(day0); D.freezeTime(false); }
+    }],
+    ['the running clock adds a day at 05:00 (S-011b)', async (t) => {
+      const { D } = t;
+      load(t, await fixture('act1-fresh'));
+      const d0 = D.day();
+      try {
+        D.setTime(4.95); t.frames(2);
+        t.eq(D.day(), d0, 'no day yet at 04:57');
+        t.frames(60 * 3);                                                // 3 s ≈ 0.15 h: past 05:00
+        t.eq(D.day(), d0 + 1, 'one day added at 05:00');
+        t.frames(60 * 3);
+        t.eq(D.day(), d0 + 1, 'only once');
+        D.setTime(4.9); D.setTime(5.5); t.frames(1);
+        t.eq(D.day(), d0 + 1, 'a setTime jump across 05:00 does not count');
+      } finally { D.day(d0); }
+    }],
+    ['Hoot notices the moving light once, at night, after the first seed is home (S-011b)', async (t) => {
+      const { game, D, ui } = t;
+      load(t, await fixture('act1-1seed'));
+      const hoot = NPCS.find((n) => n.id === 'hoot'), talk = () => {
+        D.standAt('hoot'); t.frames(3);
+        t.eq(game.target && game.target.label, 'Talk · Professor Hoot', 'the prompt');
+        t.press('interact'); t.frames(2);
+        t.ok(ui.dlg && ui.dlg.name === 'Professor Hoot', 'his dialogue box');
+        return readLines(t);
+      };
+      try {
+        D.freezeTime(true);
+        D.setTime(12);
+        const day = talk();
+        t.eq(JSON.stringify(day), JSON.stringify(hoot.lines(game.S)), 'by day: his shipped lines only');
+        t.ok(!game.S.flags[HOOT_STAR.key], 'not seen by day');
+        t.frames(10);
+        D.setTime(22);
+        const first = talk();
+        t.eq(first[0], HOOT_STAR.text, 'at night the first box is the star line');
+        t.eq(JSON.stringify(first.slice(1)), JSON.stringify(hoot.lines(game.S)), 'then his shipped lines');
+        t.ok(game.S.flags[HOOT_STAR.key] === true, 'S.flags[seen:hoot.star] set');
+        t.ok(store.get(SAVE_KEY).flags[HOOT_STAR.key] === true, 'saved');
+        t.frames(10);
+        const second = talk();
+        t.eq(JSON.stringify(second), JSON.stringify(hoot.lines(game.S)), 'a second Talk at night: no star box');
+      } finally { D.freezeTime(false); }
+    }],
+  ], { desc: 'Act I: the Catchers\' handover, the bloom watchers, Shellby\'s instalments, the seed boughs, the village layers, the healed regions and the sky isle light (S-005, S-006, S-008, S-009, S-010, S-011, S-011b)', prepare: { view: 'fp', pose: 'spawn', god: true } });
 }
