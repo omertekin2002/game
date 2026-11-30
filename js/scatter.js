@@ -17,13 +17,16 @@ import { HALF, CHUNK, NCH } from './world.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonMat, sharedOutline, outlineMat, meshWithOutline, outlineGeometry, radialProfile, setHullProfile, GB, U } from './toon.js';
 import { makeModel, Assets } from './assets.js';
-import { propModel, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, chestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE, healSpringModel, SPRING } from './props.js';
+import { propModel, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, chestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE, healSpringModel, SPRING, thornRingModel, gemPouchModel } from './props.js';
 import { hash2, Ease } from './util.js';
+import { GATES } from './gates.js';
 import { perf as TP } from './tune.js';
 import { proxyGeometry } from './perf/lod.js';
 
 export const LAYER_SHADOW = 4;   // WP7: shadow-only casters (enabled on the sun's shadow camera by the perf module)
 const TAU_ = Math.PI * 2;
+const THORN_GLB = { ring: 'thornvine_ring', pouch: 'home_gem_pouch' };   // S-013 model slots
+export const THORN_CULL = { ring: 45, fade: 5, pouch: 25 };               // S-013 cull distances (m)
 const REASON_GLB = { nightlight: 'reason_nightlight', spyglass: 'reason_spyglass', scarf: 'reason_scarf', cradle: 'reason_cradle' };   // S-004 model slots
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
 
@@ -222,6 +225,7 @@ export class Scenery {
     this.plushies = new Map();       // Miso's guardian plushies on her counter (guardian id → mesh): hidden until bought
     this.secrets = new Map();        // the landmark keepsakes (W.secrets): shown until found (an opened bottle stays)
     this.reasons = new Map();        // the Catchers' reasons by their arenas (W.reasons, S-004): always shown
+    this.thorns = new Map();         // the thornvine rings and their gem pouches (W.thorns, S-013): a cut ring withers away
     this.cullOff = false;            // G.debug.perf.cull(false): everything packed, full models only (base for A/B)
     this.packs = 0; this.packMs = 0; // stats
     this._v = null; this.dirty = true;
@@ -243,6 +247,7 @@ export class Scenery {
     this.buildReasons();
     this.buildRings();
     this.buildSpring();
+    this.buildThorns();
   }
   /** the W.deco indices of the three fairy rings' glowshrooms (W.reasons home:reason-rings, S-004), flat */
   ringIds() {
@@ -309,6 +314,61 @@ export class Scenery {
     P.group.visible = P.on;
     P.group.scale.setScalar(P.on ? (instant ? 1 : 1e-3) : 1);
     return P.on;
+  }
+  /** S-013: each W.thorns ring (props.js thornRingModel, one shared geometry, swaying 0.02 m in the wind like a bush) and
+   *  the gem pouch on its stump at the centre (gemPouchModel closed and open: one shown). An owner GLB in its slot
+   *  (THORN_GLB) replaces a code model. A ring is a knee-high thing: it shrinks away over 40-45 m (THORN_CULL; the Woods
+   *  arena view, 50 m from its ring on 7151, is at the 200-call budget without it) and its pouch past 25 m */
+  buildThorns() {
+    const list = (this.W.thorns || []).filter((it) => it.x != null);
+    if (!list.length) return;
+    const ringMat = toonMat({ glow: true, sway: 0.02, swayBase: 0.1 }), ringOl = outlineMat({ ...OLC.bush, sway: 0.02, swayBase: 0.1 });
+    const mat = toonMat({ glow: true }), ol = mats().solid.ol;
+    const glb = (k) => (Assets.has('models', THORN_GLB[k]) ? makeModel(THORN_GLB[k], { outline: 'prop' }) : null);
+    for (const it of list) {
+      const g = new THREE.Group(), rg = glb('ring'), pg = glb('pouch');
+      g.name = 'thorn_' + it.id;
+      const ring = rg ? rg.group : meshWithOutline(thornRingModel(), ringMat, ringOl, { cast: true });
+      ring.name = 'thornRing';
+      g.add(ring);
+      const pouch = new THREE.Group();
+      pouch.name = 'gemPouch';
+      const closed = pg ? pg.group : meshWithOutline(gemPouchModel(false), mat, ol, { cast: false });
+      const open = pg ? null : meshWithOutline(gemPouchModel(true), mat, ol, { cast: false });
+      pouch.add(closed);
+      if (open) { open.visible = false; pouch.add(open); }
+      pouch.rotation.y = (hash2(Math.round(it.x * 10), Math.round(it.z * 10), 71) - 0.5) * TAU_;
+      pouch.userData.cull = { dist: THORN_CULL.pouch };
+      g.add(pouch);
+      g.position.set(it.x, it.y - 0.02, it.z);
+      g.userData.cull = { dist: THORN_CULL.ring, fade: THORN_CULL.fade };
+      g.userData.thorn = it.id;
+      this.root.add(g);
+      this.thorns.set(it.id, { group: g, ring, pouch, closed, open, data: it, cut: false, t: GATES.thornvine.wither, opened: false });
+    }
+  }
+  /** a ring cut: it withers (scale Y 1 → 0 over GATES.thornvine.wither s, easing in), then hides; instant: hidden at once (a
+   *  session from a save). cut = false shows it whole again (a new session) */
+  witherThorn(id, instant = false, cut = true) {
+    const T = this.thorns.get(id);
+    if (!T) return;
+    T.cut = !!cut;
+    T.t = cut && !instant ? 0 : GATES.thornvine.wither;
+    T.ring.visible = !cut || !instant;
+    T.ring.scale.y = cut && instant ? 1e-3 : 1;
+  }
+  /** a pouch opened (its flap folded, the gems showing) or closed */
+  setPouch(id, open) {
+    const T = this.thorns.get(id);
+    if (!T) return;
+    T.opened = !!open;
+    if (T.open) { T.open.visible = T.opened; T.closed.visible = !T.opened; }
+  }
+  /** G.debug: { id: { cut, ringShown, scaleY, opened } } */
+  thornState() {
+    const out = {};
+    for (const [id, T] of this.thorns) out[id] = { cut: T.cut, ringShown: T.ring.visible, scaleY: +T.ring.scale.y.toFixed(3), opened: T.opened };
+    return out;
   }
   buildInstanced(list) {
     const byType = new Map();
@@ -956,6 +1016,13 @@ export class Scenery {
     }
     const P = this.spring;
     if (P && P.on && P.t < HEAL_SC.grow) { P.t = Math.min(HEAL_SC.grow, P.t + dt); P.group.scale.setScalar(Math.max(1e-3, Ease.outBack(P.t / HEAL_SC.grow))); }
+    for (const T of this.thorns.values()) {   // a cut ring withering away
+      if (!T.cut || T.t >= GATES.thornvine.wither) continue;
+      T.t = Math.min(GATES.thornvine.wither, T.t + dt);
+      const k = T.t / GATES.thornvine.wither;
+      T.ring.scale.y = Math.max(1e-3, 1 - k * k);
+      if (k >= 1) T.ring.visible = false;
+    }
     for (const s of this.shells.values()) {
       if (!s.group.visible) continue;
       s.spin.rotation.y = t * 0.9 + s.ph;

@@ -33,10 +33,11 @@ import { STEP } from './clock.js';
 import { clamp, angDiff, yawOf, dir3 } from './util.js';
 import { hudFields } from './combat.js';
 import { MOUSE_K } from './view/view.js';
+import { thornCut } from './gates.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
-const VERB = { sign: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake' };
-const NAME = { sign: 'Sign', door: 'Door', chest: 'Chest', pedestal: 'Starseed Pedestal', well: 'Well', shell: 'Rainbow shell' };
+const VERB = { sign: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open' };
+const NAME = { sign: 'Sign', door: 'Door', chest: 'Chest', pedestal: 'Starseed Pedestal', well: 'Well', shell: 'Rainbow shell', pouch: 'Gem pouch' };
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Vector3(), _ce = new THREE.Vector3(), _se = new THREE.Vector3(), _hb = {}, _probe = {};
 /** signs are read (from the viewer's side) and chests opened (from Pip's side) from the front hemisphere only: a chest's
  *  lid hinges at its back, so opened from behind it swings up into the FP eye and hides the reward */
@@ -94,6 +95,13 @@ export const TargetingMixin = {
       if (it.x == null || Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5 || !reasonFor(it)) continue;
       const py = it.kind === 'tally' ? it.y : it.y + 0.3;
       out.push({ o: it, kind: 'reason', px: it.x, py, pz: it.z, R: 0.4, range: 1.6, x: it.x, y: it.y, z: it.z, h: it.kind === 'tally' ? 0.6 : 0.8 });
+    }
+    // the gem pouch at the centre of a thornvine ring (W.thorns, S-013): offered once its ring is cut, until it is opened
+    // (S.chests[id]). Aimed at the pouch on its stump
+    if (S) for (const it of this.world.thorns || []) {
+      if (Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5 || !thornCut(S, it.id) || S.chests[it.id]) continue;
+      const a = A.pouch || [0.42, 0.35];
+      out.push({ o: it, kind: 'pouch', px: it.x, py: it.y + a[0], pz: it.z, R: a[1], range: TC.pouchRange || 1.6, x: it.x, y: it.y, z: it.z, h: 0.8 });
     }
     return out;
   },

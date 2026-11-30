@@ -16,10 +16,15 @@
 //   Peaks  (S.seeds.peaks === 2): the warm spring grows in; at night (nightAmount > 0.5) the Cairn crystal pulses
 //          0.7-1.0 at 0.25 Hz and hums (sfx cairnHum at the crystal, every 4 s while Pip is within 40 m)
 //   G.debug.heal() → { woods: { ringGlow, moss }, shores: { dayLamp }, peaks: { spring } }
+// S-013: the thornvine rings (W.thorns, gates.js; combat.js cuts them, interact.js opens their pouches). onSession sets
+// every ring from the save at once (a cut one hidden and not blocking, an opened pouch shown open); afterStep plays the
+// first-person cue, a dry rustle at the nearest uncut ring within GATES.thornvine.cue.r m, every cue.every s.
+//   G.debug.thorns() → { id: { cut, hits, blocks, ringShown, scaleY, opened, x, z } }
 import { EV } from './events.js';
 import { sfx } from './core.js';
 import { nightAmount } from './sky.js';
 import { BOUGHS, HEAL_SC } from './scatter.js';
+import { GATES, thornCut } from './gates.js';
 
 /** S-011 timings: the lamp's day state eases over `lamp` s, the crystal pulse fades in / out over `pulseFade` s at
  *  night; pulse `hz`; the hum every `hum` s within `humR` m of the crystal while nightAmount > `night` */
@@ -48,7 +53,7 @@ export default {
   attach(game) {
     this.game = game;
     this.healed = { woods: false, shores: false, peaks: false };
-    this.lamp = 0; this.pulse = 0; this.humT = 0; this.t = 0;
+    this.lamp = 0; this.pulse = 0; this.humT = 0; this.t = 0; this.rustleT = 0;
     const sc = game.scenery;
     if (sc) sc.fx = game.fx;   // the petals of a bough blossoming
     game.events.on(EV.CUTSCENE_END, (p) => {
@@ -64,6 +69,15 @@ export default {
       });
       /** { woods: { ringGlow, moss }, shores: { dayLamp }, peaks: { spring } }: the healed states shown now (ringGlow the
        *  rings' current glow; dayLamp the lamp's day state, true while it is on or turning on) */
+      /** { id: { cut, hits, blocks (its collider active), ringShown, scaleY, opened, x, z } } for every W.thorns ring */
+      game.registerDebug('thorns', () => {
+        const out = {}, st = sc && sc.thornState ? sc.thornState() : {};
+        for (const T of game.thornState ? game.thornState() : []) {
+          const v = st[T.ring.id] || {};
+          out[T.ring.id] = { cut: T.cut, hits: T.hits, blocks: !!(T.col && T.col.active), ringShown: !!v.ringShown, scaleY: v.scaleY, opened: !!v.opened, x: T.ring.x, z: T.ring.z };
+        }
+        return out;
+      });
       game.registerDebug('heal', () => {
         const w = wp9Of(game), S = game.S;
         return {
@@ -74,7 +88,25 @@ export default {
       });
     }
   },
-  onSession() { this.sync(true); this.heal(true); },
+  onSession() { this.sync(true); this.heal(true); this.thorns(); },
+  /** S-013: every thornvine ring from the save, at once: cut (hidden, its collider inactive) or whole and blocking, and
+   *  each pouch open once taken (S.chests[id]). Runtime hit counts start again */
+  thorns() {
+    const g = this.game, S = g && g.S, sc = g && g.scenery;
+    if (!S || !g.thornState) return;
+    this.rustleT = 0;
+    for (const T of g.thornState()) {
+      const id = T.ring.id;
+      T.hits = 0; T.hitT = -Infinity; T.lastSwing = -1;
+      if (thornCut(S, id)) g.cutThorn(T, true);
+      else {
+        T.cut = false;
+        if (T.col) T.col.active = true;
+        if (sc && sc.witherThorn) sc.witherThorn(id, true, false);
+      }
+      if (sc && sc.setPouch) sc.setPouch(id, !!(S.chests && S.chests[id]));
+    }
+  },
   /** blossom every bough whose seed is placed and not yet shown (instant: also return the others to leaf at once) */
   sync(instant) {
     const g = this.game, sc = g && g.scenery;
@@ -110,6 +142,7 @@ export default {
   /** the states that move every step: the lamp's day state (toward dayLamp, so setting nellHome turns it back off), the
    *  Cairn crystal's night pulse and its hum */
   afterStep(dt) {
+    this.rustle(dt);
     const g = this.game, S = g && g.S, w = wp9Of(g);
     if (!S || !w || !w.healSet || !(dt > 0)) return;
     this.t += dt;
@@ -127,5 +160,20 @@ export default {
       this.humT -= dt;
       if (this.humT <= 0) { this.humT = HEAL.hum; sfx('cairnHum', { x: c.x, y: c.y, z: c.z }); }
     } else this.humT = 0;
+  },
+  /** S-013: the thornvine cue: a dry rustle at the nearest uncut ring within cue.r m, the first at once, then every
+   *  cue.every s while one stays in range */
+  rustle(dt) {
+    const g = this.game, p = g && g.S && g.player && g.player.pos, cue = GATES.thornvine.cue;
+    if (!p || !g.thornState || !(dt > 0)) return;
+    let best = null, bd = cue.r;
+    for (const T of g.thornState()) {
+      if (T.cut) continue;
+      const d = Math.hypot(T.ring.x - p.x, T.ring.z - p.z);
+      if (d <= bd) { bd = d; best = T.ring; }
+    }
+    if (!best) { this.rustleT = 0; return; }
+    this.rustleT -= dt;
+    if (this.rustleT <= 0) { this.rustleT = cue.every; sfx(cue.sfx, { x: best.x, y: best.y + 0.6, z: best.z }); }
   },
 };

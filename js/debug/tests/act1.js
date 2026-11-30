@@ -12,7 +12,9 @@
 //          and the main-pass draw calls of the Woods arena, Peaks arena and Peaks Summit views with everything healed (S-011);
 //          Mote's light on the sky isle: shown and moving on night 0, hidden on night 1 and by day, in the one sky-sprite
 //          draw; Hoot notices it once, at night, with a seed home (S-011b); each villager's Act I memory line once, after
-//          an instalment or the star box and never with one in the same Talk (S-012)
+//          an instalment or the star box and never with one in the same Talk (S-012); the thornvine rings: the starter
+//          sword bounces with its line and the ring's rustle plays within 8 m; the Shiny Sword cuts one in three hits (a
+//          hit count resets after 4 s), the gem pouch inside opens once for 15 gems, and Continue keeps both (S-013)
 // The saves come from tests/fixtures/saves/ (act1-fresh, act1-1seed, act1-2seed, act1-3carried, act1-bloomed), loaded
 // with G.debug.loadSave.
 import { SAVE_KEY, HANDOVER, CATCHER_TALK, SEEDS, BOSSES, SEED_ORDER, INSTALMENTS, NPCS, HOOT_STAR, MEMORY_LINES } from '../../data.js';
@@ -27,6 +29,8 @@ import { HEAL as ACT1_HEAL, HEAL_SOUND, healFor } from '../../act1-mod.js';
 import { landmarkParts } from '../../props.js';
 import { perfLocations } from '../debug.js';
 import { KIND as SKY_KIND } from '../../sky.js';
+import { shapeDist } from '../../world-collide.js';
+import { GATES, gateFlag } from '../../gates.js';
 
 const FIX = {};
 /** a save fixture by name (fetched once from the served repo) → a fresh copy */
@@ -92,6 +96,37 @@ async function sounds(t, fn) {
   try { await fn(log); } finally { A.sfx = orig; }
   return log;
 }
+
+/** S-013: stand `dist` m from thornvine ring `id`'s centre on open ground, facing it, enemies cleared → the ring */
+function atRing(t, id, dist = 3) {
+  const { game, D } = t, W = game.world, ring = W.thorns.find((r) => r.id === id);
+  t.clearEnemies(); t.resetPlayer();
+  for (let k = 0; k < 24; k++) {
+    const a = (k / 24) * Math.PI * 2, x = ring.x + Math.sin(a) * dist, z = ring.z + Math.cos(a) * dist;
+    if (!W.walkable(x, z) || W.colliders.some((c) => c.active !== false && c.post !== id && shapeDist(c, x, z) < 0.8)) continue;
+    D.teleport(x, z, yawOf(ring.x - x, ring.z - z), 0);
+    t.frames(2);
+    return ring;
+  }
+  t.ok(false, 'open ground 3 m from ' + id);
+  return ring;
+}
+/** one swing (a press, then frames until it is over and the combo has lapsed) */
+function swingOnce(t) {
+  const pl = t.game.player;
+  t.press('attack'); t.frames(2);
+  until(t, () => pl.state !== 'attack', 60);
+  t.frames(30);
+}
+/** the main-pass draw calls of the current view with the thornvine groups drawn and hidden (restored to shown) */
+function thornCalls(game) {
+  const gs = [...game.scenery.thorns.values()].map((T) => T.group), withT = mainCalls(game);
+  for (const g of gs) g.visible = false;
+  const without = mainCalls(game);
+  for (const g of gs) g.visible = true;
+  return { with: withT, without, d: withT - without };
+}
+const feedLines = (game) => game.ui.feed.lines.filter((l) => !l.out).map((l) => l.e.textContent);
 
 /** a Catcher's first win from act1-fresh, watched through (story.md #I.2): the sit, its three lines with its name and
  *  portrait, the Starseed held out, the shipped item-get, the flags and the save; it stays sat */
@@ -944,5 +979,114 @@ export default function register(suite) {
       t.eq(JSON.stringify(f.lines), JSON.stringify(f.shipped), 'act1-fresh: no memory line');
       t.ok(!game.S.flags['mem:digby:1'], 'nothing marked');
     }],
-  ], { desc: 'Act I: the Catchers\' handover, the bloom watchers, Shellby\'s instalments, the seed boughs, the village layers, the healed regions, the sky isle light and the villagers\' memory lines (S-005, S-006, S-008, S-009, S-010, S-011, S-011b, S-012)', prepare: { view: 'fp', pose: 'spawn', god: true } });
+    ['starter sword bounces off thornvine with its line, and the ring rustles within 8 m (S-013)', async (t) => {
+      const { game, G, D } = t, id = 'home:thorn-woods';
+      load(t, await fixture('act1-fresh'));
+      t.eq(game.S.swordLevel, 1, 'act1-fresh: the starter sword');
+      D.freezeAI(true);
+      let ring;
+      try {
+        const log = await sounds(t, async () => {
+          ring = atRing(t, id);
+          game.ui.feed.clear();
+          for (let i = 0; i < 3; i++) swingOnce(t);
+        });
+        t.note('sfx', log);
+        t.ok(feedLines(game).includes(GATES.thornvine.say), 'the feed reads "Too tough for this sword."', feedLines(game));
+        t.eq(feedLines(game).filter((l) => l === GATES.thornvine.say).length, 1, 'once (at most every 3 s)');
+        t.eq(log.filter((x) => x === 'clink').length, 3, 'a clink per swing');
+        t.ok(!log.includes('thornWither'), 'no wither');
+        t.ok(log.includes('thornRustle'), 'the rustle cue plays within 8 m');
+        const st = G.debug.thorns()[id];
+        t.ok(!game.S.flags[gateFlag(id)], 'no gate flag', game.S.flags);
+        t.ok(st && !st.cut && st.hits === 0 && st.blocks && st.ringShown, 'the ring stands, whole and blocking', st);
+        const p = game.player.pos;
+        t.ok(Math.hypot(p.x - ring.x, p.z - ring.z) >= ring.solid.r, 'Pip is still outside it');
+        // out of range: no cue
+        const quiet = await sounds(t, async () => { D.teleport(ring.x + 12, ring.z, 0, 0); t.frames(6 * 60); });
+        t.ok(!quiet.includes('thornRustle'), 'no rustle at 12 m', quiet);
+      } finally { D.freezeAI(false); }
+    }],
+    ['Shiny Sword cuts thornvine in 3 hits, the pouch gives 15 gems once, Continue keeps both (S-013)', async (t) => {
+      const { game, G, D, ui } = t, id = 'home:thorn-woods';
+      load(t, await fixture('act1-2seed'));
+      t.eq(game.S.swordLevel, 2, 'act1-2seed: the Shiny Sword');
+      D.freezeAI(true);
+      try {
+        // two hits, then 4 s without one: the count starts again
+        atRing(t, id);
+        swingOnce(t); swingOnce(t);
+        t.eq(G.debug.thorns()[id].hits, 2, 'two hits counted');
+        t.frames(Math.ceil((GATES.thornvine.reset + 0.3) * 60));
+        swingOnce(t);
+        t.ok(G.debug.thorns()[id].hits === 1 && !G.debug.thorns()[id].cut, 'after 4 s without a hit the count starts again', G.debug.thorns()[id]);
+        // three hits in a row cut it
+        load(t, await fixture('act1-2seed'));
+        D.freezeAI(true);
+        const ring = atRing(t, id), coins = game.S.coins;
+        const log = await sounds(t, async () => { for (let i = 0; i < 3; i++) swingOnce(t); });
+        t.note('sfx', log);
+        let st = G.debug.thorns()[id];
+        t.ok(game.S.flags[gateFlag(id)] === true, 'flag gate:home:thorn-woods set', game.S.flags);
+        t.ok(store.get(SAVE_KEY).flags[gateFlag(id)] === true, 'and saved');
+        t.ok(st.cut && !st.blocks, 'the ring is cut and its collider inactive', st);
+        t.eq(log.filter((x) => x === 'thornWither').length, 1, 'thornWither once');
+        t.ok(log.filter((x) => x === 'hit').length >= 3 && !log.includes('clink'), 'a soft hit per swing, no clink', log);
+        t.frames(Math.ceil(GATES.thornvine.wither * 60) + 5);
+        st = G.debug.thorns()[id];
+        t.ok(!st.ringShown, 'withered away after 0.8 s', st);
+        // walk in to the pouch and Use it
+        D.move(0, 1);
+        const n = until(t, () => { const p = game.player.pos; D.look(yawOf(ring.x - p.x, ring.z - p.z), 0); return Math.hypot(p.x - ring.x, p.z - ring.z) < 1.0; }, 6 * 60);
+        D.move(0, 0);
+        t.ok(n >= 0, 'Pip walks in where the ring stood', { n });
+        D.aimAt(ring.x, ring.y + 0.42, ring.z); t.frames(3);
+        t.eq(game.target && game.target.label, 'Open · Gem pouch', 'the prompt');
+        const got = await sounds(t, async () => { t.press('interact'); t.frames(10); });
+        t.eq(game.S.coins, coins + 15, '+15 gems');
+        t.ok(game.S.chests[id] === true && store.get(SAVE_KEY).chests[id] === true, 'S.chests[home:thorn-woods] set and saved');
+        t.ok(got.includes('chest'), 'the chest sound', got);
+        t.ok(G.debug.thorns()[id].opened, 'the pouch shows open');
+        t.frames(3);
+        t.ok(!(game.target && game.target.kind === 'pouch'), 'no longer offered');
+        t.press('interact'); t.frames(5);
+        t.eq(game.S.coins, coins + 15, 'once only');
+        t.eq(game.world.chests.length, 14, 'no W.chests entry (the shipped 14)');
+        // Continue
+        load(t, store.get(SAVE_KEY));
+        st = G.debug.thorns()[id];
+        t.ok(st.cut && !st.blocks && !st.ringShown && st.opened, 'Continue: still cut, not blocking, the pouch open', st);
+        const others = Object.entries(G.debug.thorns()).filter(([k]) => k !== id);
+        t.ok(others.length === 3 && others.every(([, v]) => !v.cut && v.blocks && v.ringShown && !v.opened), 'the other three rings stand', others);
+        // a fresh save: the ring stands again
+        load(t, await fixture('act1-2seed'));
+        st = G.debug.thorns()[id];
+        t.ok(!st.cut && st.blocks && st.ringShown && !st.opened, 'a save without the flag: whole again', st);
+      } finally { D.freezeAI(false); }
+    }],
+    ['budgets: the thornvine rings in the Woods and Shores views (paths and arenas) stay ≤ 200 main-pass calls, ≤ 4 added (S-013)', async (t) => {
+      const { game, D } = t;
+      load(t, await fixture('act1-2seed'));
+      const rows = [], W = game.world, locs = perfLocations(W).filter((l) => ['woods', 'shores', 'arena-woods', 'arena-shores'].includes(l.name));
+      D.setTime(12); D.freezeTime(true); D.freezeAI(true);
+      try {
+        for (const L of locs) {
+          D.teleport(L.x, L.z, L.yaw ?? Math.PI, 0); t.clearEnemies(); t.frames(10);
+          for (const [dir, yaw] of [['S', 0], ['E', Math.PI / 2], ['N', Math.PI], ['W', -Math.PI / 2]]) {
+            D.look(yaw, 0); t.frames(3);
+            rows.push({ view: L.name + '-' + dir, ...thornCalls(game) });
+          }
+        }
+        // beside the Woods ring, facing it: the ring and its pouch drawn
+        const ring = W.thorns.find((r) => r.id === 'home:thorn-woods');
+        atRing(t, ring.id, 6); D.freezeAI(true); t.frames(10);
+        rows.push({ view: 'thorn-woods', ...thornCalls(game) });
+      } finally { D.freezeTime(false); D.freezeAI(false); }
+      t.note('views', rows);
+      t.eq(rows.length, 17, 'four views × four directions and the ring close up');
+      t.ok(rows.every((r) => r.with <= 200 || r.d === 0), 'every view ≤ 200 main-pass calls with the rings (or none drawn where it was over before)', rows.filter((r) => r.with > 200 && r.d));
+      t.ok(rows.every((r) => r.d <= 4), 'the rings add at most 4 calls to a view', rows.filter((r) => r.d > 4));
+      t.ok(rows.at(-1).d >= 2 && rows.at(-1).d <= 4, 'close up: ring and pouch drawn in 2-4 calls', rows.at(-1));
+    }],
+  ], { desc: 'Act I: the Catchers\' handover, the bloom watchers, Shellby\'s instalments, the seed boughs, the village layers, the healed regions, the sky isle light, the villagers\' memory lines and the thornvine rings (S-005, S-006, S-008, S-009, S-010, S-011, S-011b, S-012, S-013)', prepare: { view: 'fp', pose: 'spawn', god: true } });
 }
