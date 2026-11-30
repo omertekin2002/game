@@ -53,6 +53,7 @@ export const COLLIDER_H = {
   tree: { h: 9.0, eyeAdd: 0.3 },                                  // Great Tree trunk + roots: the built model's height
   rail: { h: 1.5 },                                               // bridge rails: their own heights from the deck (railShapes)
   post: { h: 0.67, eye: 0.6, stand: true },                       // post-pass solids (world-post.js): the reasons' scarf rock
+  thornvine: { h: 1.1, eyeAdd: 0.1 },                             // the thornvine rings (world-post.js; heights from their record)
 };
 const HOUSE_H = { house_a: 4.86, house_b: 4.55, shop: 4.89 };
 // fitted footprints (see the header). Measured by triangle-sampling each prop mesh in 24 sectors (WP3 doc §fit)
