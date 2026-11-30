@@ -134,6 +134,10 @@ Open Settings from the pause menu or the title.
   a brass spyglass on the lighthouse gallery pointing out to sea and a chalk tally of nights on its door, a tiny knitted
   scarf on a rock and a snow cradle near the Peaks arena. Look (Use) at the night-lights, the chalk marks or the snow
   cradle for one line each; reading gives nothing and sets nothing.
+- Thornvine: four knee-high rings of purple bramble, one in each wild region, each closed round a little gem pouch on a
+  stump. The starter sword bounces off ("Too tough for this sword."); the Shiny Sword cuts one in three hits and it
+  withers away for good. Walk in and Use the pouch for 15 gems, once. A dry rustle plays when one is near, and Miso drops
+  a hint once you own the Shiny Sword.
 - Healed regions: each Starseed placed on the pedestal changes its region for good, with a soft sound and no camera.
   The Woods' three fairy rings glow bright and glow-moss covers Grumble's Crown; Pinch's Lighthouse lamp burns and its
   beam sweeps by day as well as by night; a warm spring steams beside the Peaks arena, and at night the Summit Cairn's
@@ -195,6 +199,7 @@ Console helpers live on `G.debug` (full list in `docs/ARCHITECTURE.md` §17), fo
 `standAt('secret', i)` puts Pip in front of keepsake `i` of `G.world.secrets` (0 acorn, 1 stone, 2 bottle, 3 pouch) aimed
 at it, so Use reads it; `G.game.S.secrets` holds the ones found (the tracker's Secrets chip counts them).
 `standAt('reason', id)` does the same for a guardian's reason (`G.world.reasons`, e.g. `'home:reason-grumble-2'`).
+`thorns()` lists each thornvine ring of `G.world.thorns` (cut, hits, blocking, pouch opened, position).
 
 In-page tests (`docs/ARCHITECTURE.md` §18) run in the page itself, with `?debug=1`, from the browser console:
 
