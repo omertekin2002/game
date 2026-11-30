@@ -16,6 +16,7 @@ function A(name, ...args) {
 }
 export const sfx = (n, o) => A('sfx', n, o); // opts ({ x, y, z, vol, rate }) are ignored until positional audio lands
 export const music = (t) => A('music', t);
+export const musicLayer = (n) => A('layer', n);   // the music layer level 0-9 (S-010: the village theme's layers)
 export const audioInit = () => A('init');
 export const toggleMute = () => A('toggleMute');
 export function isMuted() { try { return !!(G.audio && G.audio.muted); } catch (e) { return false; } }

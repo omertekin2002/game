@@ -50,6 +50,8 @@ export default {
       last: () => audioState(),
       clear: () => clearAudioLog(),
       names: () => (G.audio && G.audio.sfxNames ? G.audio.sfxNames.slice() : []),
+      /** the music layer level (S-010: the village theme's instrument layers, 0-9) */
+      layer: () => (G.audio && G.audio.layer ? G.audio.layer() : null),
     });
   },
   afterStep(dt) { stepAudio(this.game, dt); },

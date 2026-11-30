@@ -1,11 +1,12 @@
 // Act I in-page suite (registered by js/debug/tests.js; only loaded with ?debug=1): the Catchers' handover (S-005, S-006),
-// Shellby's myth instalments (S-008) and the Great Tree's seed boughs (S-009).
+// Shellby's myth instalments (S-008), the Great Tree's seed boughs (S-009) and the village theme's layers (S-010).
 //   act1   each Catcher's first win (Grumble Shroom, Captain Pinch, Frostbun): it sits down, says its three lines, holds
 //          its Starseed out and the shipped item-get gives it; skipping leaves the same save; Talk until the bloom;
 //          Continue keeps him sitting; a save written mid-scene replays it; the bloom shows the three as watchers at their
 //          plaza marks (S-006) and then sends them to nap for the shipped rematch; Shellby tells inst:1 once (S-008);
 //          one bough blossoms per placed seed, at once on Continue and within 10 s of a Place beat, each cluster shows
-//          from the plaza, and the boughs add at most 4 main-pass draw calls to the four WP7 views (S-009)
+//          from the plaza, and the boughs add at most 4 main-pass draw calls to the four WP7 views (S-009); the village
+//          theme's layer level reads 0, 1, 2, 2, 3 across the five fixtures and 3 after the third Place beat (S-010)
 // The saves come from tests/fixtures/saves/ (act1-fresh, act1-1seed, act1-3carried), loaded with G.debug.loadSave.
 import { SAVE_KEY, HANDOVER, CATCHER_TALK, SEEDS, BOSSES, SEED_ORDER, INSTALMENTS, NPCS } from '../../data.js';
 import { WATCH, watchPose } from '../../cutscenes.js';
@@ -504,6 +505,54 @@ export default function register(suite) {
       t.ok(rows.length === 16 && rows.every((r) => r.d <= 4), 'every view: ≤ +4 main-pass calls', rows.filter((r) => r.d > 4));
       t.ok(rows.filter((r) => !r.view.startsWith('village')).every((r) => r.d === 0), 'the arenas (102-136 m out): the boughs culled (BOUGH.cull ' + BOUGH.cull + ' m to their bounds)', rows.filter((r) => !r.view.startsWith('village') && r.d));
     }],
+    ['village layers: the theme gains one instrument layer per Starseed placed (S-010)', async (t) => {
+      const { G, D } = t, A = G.audio;
+      t.ok(G.debug.audio && typeof G.debug.audio.layer === 'function', 'G.debug.audio.layer()');
+      if (A && !A.stub && A._compile) {
+        // the village compiles with its new parts (the runner fails on any console error), each event tagged with its part
+        const V = A._tracks.village, c = A._compile(V), parts = {};
+        for (const list of c.ev) for (const e of list) parts[e.p] = (parts[e.p] || 0) + 1;
+        t.note('parts', parts);
+        t.eq(JSON.stringify(V.layers), JSON.stringify({ comp: 1, arp2: 2, counter: 3, sparkle: 3 }), 'village layers');
+        t.ok(['lead', 'sparkle', 'bass', 'comp', 'arp2', 'counter', 'perc'].every((p) => parts[p] > 0) && !parts.lead2 && !parts.pad, 'village parts: lead, sparkle, bass, comp, arp2, counter, perc', parts);
+        t.ok(c.ev.every((list) => list.every((e) => typeof e.p === 'string')), 'every event carries its part');
+        t.eq(V.counter.melody.length, V.melody.length, 'the counter melody has the melody\'s 16 bars');
+        const steps = (bar) => bar.split(/\s+/).reduce((n, tok) => n + (+(tok.split(':')[1] || 1)), 0);
+        t.ok(V.counter.melody.every((bar) => steps(bar) === V.sp), 'every counter bar fills its ' + V.sp + ' steps');
+        const counter = [];
+        for (const list of c.ev) for (const e of list) if (e.p === 'counter') counter.push(e.m);
+        t.eq(counter[0], 67, 'the counter opens on G4');
+        // tracks without layers keep exactly their shipped parts
+        for (const name of ['woods', 'boss']) {
+          const T = A._tracks[name];
+          t.ok(T && !T.layers && !T.counter && !T.arp2, name + ': no layers, counter or arp2');
+        }
+      } else t.note('audio', 'stubbed: compile checks skipped');
+      const want = { 'act1-fresh': 0, 'act1-1seed': 1, 'act1-2seed': 2, 'act1-3carried': 2, 'act1-bloomed': 3 }, got = {};
+      for (const [fx, n] of Object.entries(want)) {
+        if (A && A.layer) A.layer(9);             // a stale level, so the read below is what updateMusic set
+        load(t, await fixture(fx));
+        D.teleport(0, 9, Math.PI, 0);
+        t.frames(60);                              // the region settles (0.75 s debounce) and the music follows
+        got[fx] = G.debug.audio.layer();
+        t.eq(got[fx], A && A.stub ? 0 : n, fx + ': layer level');
+        if (A && !A.stub) t.eq(A.current, fx === 'act1-bloomed' ? 'ending' : 'village', fx + ': the village plays its theme');
+      }
+      // a Place beat raises the level without restarting the track
+      if (A && !A.stub) {
+        load(t, await fixture('act1-3carried'));
+        D.clearEvents();
+        t.ok(D.cutscene('place'), 'the Place beat starts');
+        const n = until(t, () => t.events('cutsceneEnd').some((p) => p.type === 'place'), 20 * 60);
+        t.ok(n >= 0, 'the Place beat ends', { frames: n });
+        t.eq(G.debug.audio.layer(), 3, 'after the third seed: level 3');
+        if (A.ready && A.current === 'village') {
+          // the running track takes the new level at its next bar line (a village bar is 60 / 112 × 4 ≈ 2.1 s)
+          await new Promise((r) => setTimeout(r, 2600));
+          t.eq(A.info().playingLayer, 3, 'the village plays level 3 from the next bar');
+        } else t.note('playing', 'audio context not running (or the bloom took over): the bar-line check skipped');
+      }
+    }],
     ['instalment once: Shellby tells inst:1 on the first Talk, never again', async (t) => {
       const { game, D, ui } = t;
       load(t, await fixture('act1-1seed'));
@@ -524,5 +573,5 @@ export default function register(suite) {
       const second = talk();
       t.eq(JSON.stringify(second), JSON.stringify(sh.lines(game.S)), 'a second Talk: no instalment box');
     }],
-  ], { desc: 'Act I: the Catchers\' handover, the bloom watchers, Shellby\'s instalments and the seed boughs (S-005, S-006, S-008, S-009)', prepare: { view: 'fp', pose: 'spawn', god: true } });
+  ], { desc: 'Act I: the Catchers\' handover, the bloom watchers, Shellby\'s instalments, the seed boughs and the village layers (S-005, S-006, S-008, S-009, S-010)', prepare: { view: 'fp', pose: 'spawn', god: true } });
 }
