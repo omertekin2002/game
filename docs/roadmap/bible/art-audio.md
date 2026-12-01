@@ -821,7 +821,7 @@ placements). All rows here are core.
 
 | Key | What | Size / format | Prompt subject (preamble + kind suffix first) | Processing | Fallback | Step |
 |---|---|---|---|---|---|---|
-| `tree_blossom_cluster` | one blossom cluster card, instanced on the three seed boughs (12 cards per bough, crossed pairs) | 256² webp alpha ≤ 30 KB | `card`: "A round cluster of soft pink and cream five-petal blossoms with a few fresh green leaves, painted loosely, glowing faintly at the centre. Palette: #f6c6d8 #fff1e6 #9cb84a #ffe9a8." | white-key → slice → export 252 px | `F-canvas`: three overlapping `#f6c6d8` circles with `#fff1e6` centres | S-009 |
+| `tree_blossom_cluster` | one blossom cluster card, instanced on the three seed boughs (14 cards per bough, crossed pairs) | 256² webp alpha ≤ 30 KB | `card`: "A round cluster of soft pink and cream five-petal blossoms with a few fresh green leaves, painted loosely, glowing faintly at the centre. Palette: #f6c6d8 #fff1e6 #9cb84a #ffe9a8." | white-key → slice → export 252 px | `F-canvas`: three overlapping `#f6c6d8` circles with `#fff1e6` centres | S-009 |
 | `card_fx_glowmoss` | glow-moss tuft on Grumble's Crown and the fairy rings (night emissive) | 256×128 webp alpha ≤ 20 KB | `card`: "A low tuft of soft moss with tiny glowing teal-green specks, seen from the side. Palette: #7be0c8 #4a7a5a #c8ffe8." | as above, 124 px | `F-canvas`: `#7be0c8` ellipse | S-011 |
 | `decal_snow_cradle` | the hollow in Frostbun's snow nest | 256² webp alpha ≤ 20 KB | `decal`: "A small round hollow pressed in soft snow shaped like a cradle, blue shadows inside. Palette: #ffffff #cfe6ff #9fdcff." | white-key on light blue: generate on `#ff00ff` magenta instead of white and key magenta | `F-mesh` | S-004 |
 | `card_fx_crown_lantern` | the glow sprite of each crown lantern when lit | 128² webp alpha ≤ 8 KB | `card`: "A soft round glow of warm golden light with a brighter core, no object, just light. Palette: #ffe9a8 #f2b45a." | white-key, additive | `F-canvas`: radial gradient `#ffe9a8` → 0 | S-095 |
@@ -832,9 +832,10 @@ placements). All rows here are core.
 | `prop_home_hoots_board` texture | the board's cork face | 512×256 webp ≤ 40 KB | `tile`-like: "A cork pinboard surface with a few brass pins and paper corners, flat." | make_seamless 512 | `F-flat:#c98b4b` | S-076 |
 | `ui_wenna_glow` | soft-gold full-screen vignette when Wenna speaks | 1024×576 webp alpha ≤ 40 KB | `card`: "A soft golden light vignette: transparent centre, warm gold glow toward the edges and corners." | white-key inverted (key the centre) | CSS radial gradient | S-065 |
 
-**The four boughs** (S-009) are code: each bough is a child mesh of the Great Tree with 12 crossed blossom cards
-(`tree_blossom_cluster`, instanced, one draw call for all 36 cards). The Meadow bough's cards use `gt_foliage_card_b`
-(always in leaf). **Crown lanterns** (S-095): 8 code-built paper lanterns (sphere 0.5 m, `#fff1e6` paper, emissive
+**The four boughs** (S-009) are code: each bough is a child mesh of the Great Tree with 14 crossed card pairs
+(`./atlas-home.md#great-tree` owns the count). All four boughs share 2 instanced meshes, one for the leaf state
+(`gt_foliage_card_b`) and one for the blossom state (`tree_blossom_cluster`), so 2 draw calls for all 56 cards: a bough in
+leaf shows its leaf cards and a blossomed one its blossom cards. The Meadow bough stays in leaf until S-291. **Crown lanterns** (S-095): 8 code-built paper lanterns (sphere 0.5 m, `#fff1e6` paper, emissive
 `#ffe9a8` at 0 unlit / 2.2 lit) hung under the crown at the bearings in `./atlas-home.md#great-tree`, each with one
 `card_fx_crown_lantern` additive card; one instanced draw for all 8 bodies.
 

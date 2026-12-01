@@ -247,8 +247,9 @@ storybook style" · Fallback: `lathe` rim + disc + `ico` stones.
 <a id="placeThorns"></a>
 ### placeThorns: thornvine brambles the Shiny Sword cuts (S-013)
 
-Pass row 2, `new RNG(7151 * 71 + 17)`. Four rings of purple **thornvine** each hide a small gem cache. A cut is a
-flag `thorn:home:<id>` and never regrows.
+Pass row 2, `new RNG(7151 * 71 + 17)`. Four rings of purple **thornvine** each hide a small gem cache. A cut is the
+gate flag `gate:home:thorn-<region>` (`gate:` + the ring's id, [systems.md#gates](./systems.md#gates)) and never
+regrows; the pouch, once opened, is `S.chests['home:thorn-<region>']`.
 
 | id | Region | Anchor `near(a, 0, 14)` | Cache | Note |
 |---|---|---|---|---|
@@ -258,13 +259,13 @@ flag `thorn:home:<id>` and never regrows.
 | `home:thorn-meadow` | Bloom Meadow | (−80, 40) | 15 gems | by the hedge of bushes |
 
 Rules: `ok()` plus a clear disc of r 2.4 m (the ring) and ≥ 6 m from chests. The ring is `solid: { r: 1.9 }` with the
-cache (a small cloth pouch on a stump, interactable `[E] Open · Gem pouch`) at its centre. A hit with `swordLevel ≥ 2`
-withers the ring in 0.6 s (purple petals puff, no "poof" sound) and sets the flag; with the starter sword the hit
-bounces and the feed says "Too tough for this sword." Economy +60 ([systems.md#economy](./systems.md#economy)).
+cache (a small cloth pouch on a stump, interactable `[E] Open · Gem pouch`) at its centre. With `swordLevel ≥ 2`, 3 hits
+(the count resets after 4 s without one) wither the ring in 0.8 s (purple petals puff and a dry wither sound, no
+"poof") and set the flag; with the starter sword the hit bounces and the feed says "Too tough for this sword." Economy +60 ([systems.md#economy](./systems.md#economy)).
 
 **ART BRIEF `thornvine_ring`** · a knee-high ring of twisting purple bramble with curled thorns and a few dusky
 flowers, a clear gap of nothing (it is closed all round) · outer r 1.9 m, 1.1 m tall · `#5a2a6a` stems, `#b05ab8`
-thorns, `#e8a8f0` flowers, `#3a6a2a` leaves · toon · idle sway 0.02 m; wither: scale Y 1 → 0 in 0.6 s · ≤ 700 tris ·
+thorns, `#e8a8f0` flowers, `#3a6a2a` leaves · toon · idle sway 0.02 m; wither: scale Y 1 → 0 in 0.8 s · ≤ 700 tris ·
 Prompt: "a ring of twisting purple bramble with curly thorns and a few dusky pink flowers, magical but friendly, cosy
 storybook style, isolated" · 3D: "low-poly circular bramble hedge, purple vines with curled thorns, 700 tris" ·
 Fallback: 18 `tube` arcs with `cone` thorns. The same prop (one geometry) is the thornvine gate in every land
@@ -1041,7 +1042,7 @@ three steps · ≤ 600 tris · Fallback: `box` slab (transparent blue) in `ico` 
 | `home:thornglass-meadow` | `near((−118, 20), 0, 12)`, Meadow region (the west coast) | 30 gems |
 
 A thicket ring like thornvine (`solid: { r: 1.9 }`) of glassy blue-violet thorn crystals; only `swordLevel 3` cuts it
-(it shatters into sparkles that fade; flag `thorn:home:<id>`); lower swords: "Too tough for this sword." Prop look
+(it shatters into sparkles that fade; flag `gate:<id>`, as for thornvine); lower swords: "Too tough for this sword." Prop look
 in [systems.md#gates](./systems.md#gates).
 
 <a id="ivy-finds"></a>
