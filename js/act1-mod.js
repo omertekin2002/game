@@ -16,7 +16,7 @@
 //   Peaks  (S.seeds.peaks === 2): the warm spring grows in; at night (nightAmount > 0.5) the Cairn crystal pulses
 //          0.7-1.0 at 0.25 Hz and hums (sfx cairnHum at the crystal, every 4 s while Pip is within 40 m)
 //   G.debug.heal() → { woods: { ringGlow, moss }, shores: { dayLamp }, peaks: { spring } }
-// S-013: the thornvine rings (W.thorns, gates.js; combat.js cuts them, interact.js opens their pouches). onSession sets
+// S-013: the thornvine rings (W.thorns, gates.js; combat.js cuts them, interact.js opens their pouches). EV.SESSION sets
 // every ring from the save at once (a cut one hidden and not blocking, an opened pouch shown open); afterStep plays the
 // first-person cue, a dry rustle at the nearest uncut ring within GATES.thornvine.cue.r m, every cue.every s.
 //   G.debug.thorns() → { id: { cut, hits, blocks, ringShown, scaleY, opened, x, z } }
@@ -56,6 +56,9 @@ export default {
     this.lamp = 0; this.pulse = 0; this.humT = 0; this.t = 0; this.rustleT = 0;
     const sc = game.scenery;
     if (sc) sc.fx = game.fx;   // the petals of a bough blossoming
+    // the thornvine rings from the save on EV.SESSION, before the modules' onSession: wp9-world's onSession checks the
+    // saved position against the colliders, and Pip saved inside a cut ring must not be pushed out by its old collider
+    game.events.on(EV.SESSION, () => this.thorns());
     game.events.on(EV.CUTSCENE_END, (p) => {
       if (!p || p.type !== 'place') return;
       this.sync(false);
@@ -88,7 +91,7 @@ export default {
       });
     }
   },
-  onSession() { this.sync(true); this.heal(true); this.thorns(); },
+  onSession() { this.sync(true); this.heal(true); },
   /** S-013: every thornvine ring from the save, at once: cut (hidden, its collider inactive) or whole and blocking, and
    *  each pouch open once taken (S.chests[id]). Runtime hit counts start again */
   thorns() {

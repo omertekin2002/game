@@ -397,7 +397,7 @@ export const CombatMixin = {
     if (hit) this.hitPunch(s.kind, boss);
   },
   /** S-013: the runtime state of each W.thorns ring: { ring, col (its post collider, world-post.js), hits, hitT, cut,
-   *  lastSwing }, built once per world. `cut` mirrors the save flag (act1-mod.js onSession syncs it) */
+   *  lastSwing }, built once per world. `cut` mirrors the save flag (act1-mod.js syncs it on EV.SESSION) */
   thornState() {
     const W = this.world;
     if (this._thorns && this._thorns.W === W) return this._thorns.list;

@@ -1053,7 +1053,9 @@ export default function register(suite) {
         t.eq(game.S.coins, coins + 15, 'once only');
         t.eq(game.world.chests.length, 14, 'no W.chests entry (the shipped 14)');
         // Continue
-        load(t, store.get(SAVE_KEY));
+        const saved = store.get(SAVE_KEY);
+        t.ok(Math.hypot(saved.px - ring.x, saved.pz - ring.z) < ring.solid.r, 'saved standing inside the cut ring', { px: saved.px, pz: saved.pz });
+        load(t, saved);
         st = G.debug.thorns()[id];
         t.ok(st.cut && !st.blocks && !st.ringShown && st.opened, 'Continue: still cut, not blocking, the pouch open', st);
         const others = Object.entries(G.debug.thorns()).filter(([k]) => k !== id);
@@ -1062,6 +1064,11 @@ export default function register(suite) {
         load(t, await fixture('act1-2seed'));
         st = G.debug.thorns()[id];
         t.ok(!st.cut && st.blocks && st.ringShown && !st.opened, 'a save without the flag: whole again', st);
+        // Continue while the ring's collider still stands (as on a fresh page): Pip stays where he saved, not pushed out
+        D.loadSave(saved);
+        const off = Math.hypot(game.player.pos.x - saved.px, game.player.pos.z - saved.pz);
+        for (let i = 0; i < 200 && (game.trans || game.ui.dlg); i++) { if (game.ui.dlg) t.dlgDone(); t.frames(3); }
+        t.ok(off < 0.01, 'Continue from inside the cut ring keeps Pip where he saved', { off });
       } finally { D.freezeAI(false); }
     }],
     ['budgets: the thornvine rings in the Woods and Shores views (paths and arenas) stay ≤ 200 main-pass calls, ≤ 4 added (S-013)', async (t) => {
