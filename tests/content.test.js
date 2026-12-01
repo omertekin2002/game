@@ -20,7 +20,9 @@ const BOSS_IDS = (k) => SEED_ORDER.includes(k) || BOSS_KEYS.has(k);   // the thr
 function atoms(cond) {
   if (cond == null) return [];
   if (Array.isArray(cond)) return cond.flatMap(atoms);
-  if (cond && typeof cond === 'object' && Array.isArray(cond.any)) return cond.any.flatMap(atoms);
+  if (cond && typeof cond === 'object') {   // only { any: [...] }, as test() accepts; anything else fails to parse
+    return Array.isArray(cond.any) && Object.keys(cond).length === 1 ? cond.any.flatMap(atoms) : [JSON.stringify(cond)];
+  }
   return [cond];
 }
 const tryParse = (fn, s) => { try { return [fn(s), null]; } catch (e) { return [null, e.message]; } };
@@ -99,6 +101,8 @@ describe('the lint catches a planted typo', () => {
   test('conditions', () => {
     expect(lintCond(['flag:wennaAwake', { any: ['met:nell', 'seen:hoot.star'] }, 'in:home.village', 'realm:home.visited', 'boss:woods', 'tod:dusk|night'])).toEqual(['cond: unknown atom seen:hoot.star']);
     expect(lintCond('flag:wenaAwake')).toEqual(['flag:wenaAwake: unknown flag wenaAwake']);
+    expect(lintCond({ any: ['ending'], all: [] })).toEqual(['cond: unknown atom {"any":["ending"],"all":[]}']);   // test() throws on it
+    expect(lintCond([{ all: ['ending'] }, { any: 'ending' }])).toEqual(['cond: unknown atom {"all":["ending"]}', 'cond: unknown atom {"any":"ending"}']);
     expect(lintCond('flag:ins:1')).toEqual(['flag:ins:1: unknown flag ins:1']);
     expect(lintCond(['item:lantern', 'quest:mq-ch8>=2', 'ability:glide'])).toEqual(['item:lantern: unknown item lantern', 'quest:mq-ch8>=2: unknown quest mq-ch8', 'ability:glide: unknown ability glide']);
     expect(lintCond(['boss:whistlehollow:mosmantle', 'in:kettle', 'realm:kettle.visited', 'in:home.vilage'])).toEqual([

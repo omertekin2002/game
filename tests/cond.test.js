@@ -16,6 +16,8 @@ const ATOMS = {
   'flag:<key>>=<n>': [['flag:starCount>=2', withFlags({ starCount: 2 })], ['flag:starCount>=3', withFlags({ starCount: 2 })]],
   'flag:<key><=<n>': [['flag:starCount<=0', save()], ['flag:bloom<=0', withFlags({ bloom: true })]],
   'flag:<key>=<n>': [['flag:tide:archwater=1', withFlags({ 'tide:archwater': 1 })], ['flag:tide:archwater=1', withFlags({ 'tide:archwater': 0 })]],
+  'flag:<key>=<n> (an unset tide reads its registry value)': [['flag:tide:home=1', save()], ['flag:tide:archwater=1', save()]],
+  'flag:<key>=<n> (tide:archwater high after its beacon)': [['flag:tide:archwater=1', withFlags({ 'beacon:archwater': 1 })], ['flag:tide:glassway=0', save()]],
   'flag:<key>=<n> (true counts 1)': [['flag:bloom=1', withFlags({ bloom: true })], ['flag:bloom=1', save()]],
   'item:<id>': [['item:lantern', save({ items: { lantern: 1 } })], ['item:lantern', save()]],
   'item:<id>>=<n>': [['item:spoon>=5', save({ items: { spoon: 5 } })], ['item:spoon>=5', save({ items: { spoon: 4 } })]],
@@ -150,6 +152,11 @@ describe('apply(S, effects): each effect does its thing and returns its event', 
     expect(S.flags).toEqual({ 'tide:glassway': 1, 'tide:archwater': 0 });
     const B = withFlags({ 'beacon:archwater': 2 });
     expect(apply(B, 'toggle:tide:archwater')).toEqual([{ ev: 'flag', key: 'tide:archwater', value: 0 }]);   // high after it
+    // conditions read the same value the toggle flips
+    const T = save();
+    expect(holds(T, 'flag:tide:home')).toBe(true);
+    apply(T, 'toggle:tide:home');
+    expect([holds(T, 'flag:tide:home'), holds(T, 'flag:tide:home=0')]).toEqual([false, true]);
   });
   test('give:<item> / give:<item>*<n>, capped at its stack', () => {
     ITEM_IDS.set('test_bun', { stack: 3 });

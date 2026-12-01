@@ -2,6 +2,7 @@
 // docs/roadmap/bible/systems.md#conditions). Pure: no Three.js, DOM or storage, so `bun test` covers it.
 //  test(S, cond, ctx) → does the condition hold. A condition is an atom string, an array (all hold), { any: [...] }
 //    (one holds), or null / [] (holds). ctx = { realm, region, hour } for the runtime atoms in:, tod: and hour.
+//    A flag reads true as 1 and an unset one as 0, or as its registry `absent` value (an unset tide is high).
 //  apply(S, effects, ctx) → events[]: runs the effect strings in order on S and returns what the runtime turns into the
 //    shipped beats ({ ev: 'itemGet', id, n }, { ev: 'gems', n }, { ev: 'scene', id } ...). Nothing earned is taken back:
 //    no effect clears or lowers a flag (only a `rewritable` one may change), takes a tool, or removes gems but `gems:-n`.
@@ -18,7 +19,15 @@ const unknown = (what, s) => { throw new Error(`cond: unknown ${what} ${s}`); };
 // ---------------------------------------------------------------- derived counts (story.md#flags), never stored
 /** a flag's number: true counts 1, absent (or anything else) 0 */
 export const flagNum = (v) => (v === true ? 1 : typeof v === 'number' && Number.isFinite(v) ? v : 0);
-const flagOn = (S, k) => flagNum(obj(S.flags)[k]) !== 0;
+/** a flag's number in save S; an unset flag reads its registry `absent` value (the tides), else 0 */
+export function flagValue(S, k) {
+  const F = obj(S.flags);
+  if (Object.hasOwn(F, k)) return flagNum(F[k]);
+  const entry = matchFlag(k);
+  if (!entry || entry.absent === undefined) return 0;
+  return flagNum(typeof entry.absent === 'function' ? entry.absent(S) : entry.absent);
+}
+const flagOn = (S, k) => flagValue(S, k) !== 0;
 const countPrefix = (S, p) => Object.entries(obj(S.flags)).filter(([k, v]) => k.startsWith(p) && flagNum(v) !== 0).length;
 export const seedsPlaced = (S) => SEED_ORDER.filter((k) => obj(S.seeds)[k] === 2).length;
 export const seedsHome = (S) => SEED_ORDER.filter((k) => obj(S.seeds)[k] >= 1).length;
@@ -135,7 +144,7 @@ function realmVisited(S, id) {
 function holds(S, p, ctx) {
   switch (p.kind) {
     case 'flag': {
-      const v = flagNum(obj(S.flags)[p.key]);
+      const v = flagValue(S, p.key);
       return p.op ? cmp(v, p.op, p.n) : (v !== 0) !== p.neg;
     }
     case 'item': { const have = obj(S.items)[p.id] || 0; return p.neg ? have < 1 : have >= p.n; }
@@ -195,9 +204,7 @@ export function apply(S, effects, ctx = {}) {
       }
       case 'inc': F[p.key] = flagNum(F[p.key]) + 1; ev({ ev: 'flag', key: p.key, value: F[p.key] }); break;
       case 'toggle': {
-        const entry = matchFlag(p.key), prev = F[p.key];
-        const absent = entry && entry.absent !== undefined ? (typeof entry.absent === 'function' ? entry.absent(S) : entry.absent) : 0;
-        F[p.key] = flagNum(prev === undefined ? absent : prev) ? 0 : 1;
+        F[p.key] = flagValue(S, p.key) ? 0 : 1;
         ev({ ev: 'flag', key: p.key, value: F[p.key] });
         break;
       }
