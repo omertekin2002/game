@@ -14,6 +14,7 @@ import { heartContainerBuilt } from '../models.js';
 import { RigTP } from '../view/rig-tp.js';
 import { vFovFor } from '../view/view.js';
 import { GpuTimer, pct } from './gpu-timer.js';
+import { t } from '../text/index.js';
 
 const _rand = Math.random;
 const r4 = (v) => +(+v).toFixed(4);
@@ -386,6 +387,8 @@ export const DebugMixin = {
         },
         all() { return { ...((game.S && game.S.flags) || {}) }; },
       },
+      /** a line from the text tables (S-032a): t(id, vars) → the text with vars filled in, or the id when it is missing */
+      text(id, vars) { return t(id, vars); },
       /** the home sky (S-011b): moteLight(true | false) forces Mote's light on the sky isle on / off, null hands it back to
        *  the rule (sky-home.js moteLightOn), no argument reads it → { force, on, alpha, t, x, y } */
       sky: {
