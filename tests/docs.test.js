@@ -496,7 +496,6 @@ test('brief batches: every ART BRIEF fills every template field, names a manifes
   const fields = briefTemplateFields();
   expect(fields.length).toBe(12);
   const models = manifestModels();
-  expect(models.slots.size).toBeGreaterThanOrEqual(BATCH_01.length);
   const files = mdFiles(BRIEFS);
   expect(files).toContain('batch-01.md');
   const bad = [];
@@ -511,12 +510,12 @@ test('brief batches: every ART BRIEF fills every template field, names a manifes
   expect(bad).toEqual([]);
 });
 
-test('brief batch 01 (S-014): the nine M01-M02 models in order, each a commented slot, and the four images already generated', () => {
+test('brief batch 01 (S-014): the nine M01-M02 models in order, each a models slot (commented until its GLB lands, then live), and the four images already generated', () => {
   const text = read(join(BRIEFS, 'batch-01.md'));
   expect(parseBriefs(text).map((b) => b.key)).toEqual(BATCH_01);
   expect(text.match(/^### ART BRIEF:/gm).length).toBe(9);
-  const { slots } = manifestModels();
-  expect(BATCH_01.filter((k) => !slots.has(k))).toEqual([]);
+  const { live, slots } = manifestModels();
+  expect(BATCH_01.filter((k) => !slots.has(k) && !live.has(k))).toEqual([]);
   const images = text.slice(text.indexOf('## Images already generated in M01-M02'));
   for (const k of ['reason_tally', 'decal_snow_cradle', 'tree_blossom_cluster', 'card_fx_glowmoss']) expect(images).toContain(`| \`${k}\` |`);
 });
