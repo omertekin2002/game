@@ -1,0 +1,262 @@
+// The condition and effect language every content table uses for "when" and "then" (S-025;
+// docs/roadmap/bible/systems.md#conditions). Pure: no Three.js, DOM or storage, so `bun test` covers it.
+//  test(S, cond, ctx) → does the condition hold. A condition is an atom string, an array (all hold), { any: [...] }
+//    (one holds), or null / [] (holds). ctx = { realm, region, hour } for the runtime atoms in:, tod: and hour.
+//    A flag reads true as 1 and an unset one as 0, or as its registry `absent` value (an unset tide is high).
+//  apply(S, effects, ctx) → events[]: runs the effect strings in order on S and returns what the runtime turns into the
+//    shipped beats ({ ev: 'itemGet', id, n }, { ev: 'gems', n }, { ev: 'scene', id } ...). Nothing earned is taken back:
+//    no effect clears or lowers a flag (only a `rewritable` one may change), takes a tool, or removes gems but `gems:-n`.
+//    Which rows may carry which effect ("allowed on", systems.md) is the content lint's job, not apply's.
+//  parse(atom) / parseEffect(effect) → the parsed form the lint checks ids on. An unknown atom or effect throws.
+import { CFG, REGIONS, SEED_ORDER } from './data.js';
+import { ITEM_IDS, TRAVEL_KEY } from './content/registry.js';
+import { matchFlag } from './content/flags.js';
+
+const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+const obj = (x) => (isObj(x) ? x : {});
+const unknown = (what, s) => { throw new Error(`cond: unknown ${what} ${s}`); };
+
+// ---------------------------------------------------------------- derived counts (story.md#flags), never stored
+/** a flag's number: true counts 1, absent (or anything else) 0 */
+export const flagNum = (v) => (v === true ? 1 : typeof v === 'number' && Number.isFinite(v) ? v : 0);
+/** a flag's number in save S; an unset flag reads its registry `absent` value (the tides), else 0 */
+export function flagValue(S, k) {
+  const F = obj(S.flags);
+  if (Object.hasOwn(F, k)) return flagNum(F[k]);
+  const entry = matchFlag(k);
+  if (!entry || entry.absent === undefined) return 0;
+  return flagNum(typeof entry.absent === 'function' ? entry.absent(S) : entry.absent);
+}
+const flagOn = (S, k) => flagValue(S, k) !== 0;
+const countPrefix = (S, p) => Object.entries(obj(S.flags)).filter(([k, v]) => k.startsWith(p) && flagNum(v) !== 0).length;
+export const seedsPlaced = (S) => SEED_ORDER.filter((k) => obj(S.seeds)[k] === 2).length;
+export const seedsHome = (S) => SEED_ORDER.filter((k) => obj(S.seeds)[k] >= 1).length;
+export const beacons = (S) => countPrefix(S, 'beacon:');
+export const stones = (S) => countPrefix(S, 'stone:');
+export const lanterns = (S) => beacons(S) + stones(S) + (flagOn(S, 'mainEnding') ? 1 : 0);
+/** the act (systems.md#conditions): 1 until ch7, 2 until act2done, 3 until act3done, 4 until mainEnding, 5 after */
+export function act(S) {
+  return flagOn(S, 'mainEnding') ? 5 : flagOn(S, 'act3done') ? 4 : flagOn(S, 'act2done') ? 3 : flagOn(S, 'ch7') ? 2 : 1;
+}
+/** the act memory lines key on (story.md#flags): the Interlude counts inside act 2 from lanternGot, inside act 1 before */
+export function storyAct(S) {
+  return flagOn(S, 'mainEnding') ? 5 : flagOn(S, 'act3done') ? 4 : flagOn(S, 'act2done') ? 3 : flagOn(S, 'lanternGot') ? 2 : 1;
+}
+
+// The time-of-day bands, edged where js/sky.js nightAmount(h) turns (07:12 day, 17:24 dusk, 19:48 night, 04:36 dawn)
+export const TOD_EDGES = { dawn: 4.6, day: 7.2, dusk: 17.4, night: 19.8 };
+export const TOD_BANDS = Object.keys(TOD_EDGES);
+/** the band of game hour h (0-24) */
+export function todBand(h) {
+  const E = TOD_EDGES;
+  if (h >= E.day && h < E.dusk) return 'day';
+  if (h >= E.dusk && h < E.night) return 'dusk';
+  if (h >= E.dawn && h < E.day) return 'dawn';
+  return 'night';
+}
+
+const COUNTS = {
+  seeds: seedsPlaced, seedsHome, beacons, stones, lanterns, act,
+  secrets: (S) => Object.values(obj(S.secrets)).filter((v) => v === true).length,
+  sword: (S) => S.swordLevel || 1,
+  gems: (S) => S.coins || 0,
+};
+
+// ---------------------------------------------------------------- parsing
+const KEY = '([A-Za-z0-9:_.-]+)';                    // a FLAG_KEY
+const ID = '([a-z0-9_-]+(?::[a-z0-9_.-]+)*)';        // an ID_RE id
+const BARE = '([a-z0-9_-]+)';                        // a bare global id (quests, abilities, NPCs)
+const NUM = '(-?\\d+(?:\\.\\d+)?)';
+const INT = '(\\d+)';
+// [regex, (match) → parsed], tried in order
+const ATOMS = [
+  [new RegExp(`^(!?)flag:${KEY}$`), (m) => ({ kind: 'flag', key: m[2], neg: !!m[1] })],
+  [new RegExp(`^flag:${KEY}(>=|<=|=)${NUM}$`), (m) => ({ kind: 'flag', key: m[1], op: m[2], n: +m[3] })],
+  [new RegExp(`^(!?)item:${ID}$`), (m) => ({ kind: 'item', id: m[2], neg: !!m[1], n: 1 })],
+  [new RegExp(`^item:${ID}>=${INT}$`), (m) => ({ kind: 'item', id: m[1], n: +m[2] })],
+  [new RegExp(`^ability:${BARE}$`), (m) => ({ kind: 'ability', id: m[1] })],
+  [new RegExp(`^quest:${BARE}>=${INT}$`), (m) => ({ kind: 'quest', id: m[1], op: '>=', n: +m[2] })],
+  [new RegExp(`^quest:${BARE}=done$`), (m) => ({ kind: 'quest', id: m[1], op: 'done' })],
+  [new RegExp(`^quest:${BARE}\\.active$`), (m) => ({ kind: 'quest', id: m[1], op: 'active' })],
+  [new RegExp(`^(${Object.keys(COUNTS).join('|')})>=${INT}$`), (m) => ({ kind: 'count', name: m[1], n: +m[2] })],
+  [new RegExp(`^boss:${ID}$`), (m) => ({ kind: 'boss', key: m[1] })],
+  [new RegExp(`^collect:([a-z_]+)>=${INT}$`), (m) => ({ kind: 'collect', collect: m[1], n: +m[2] })],
+  [/^realm:([a-z_]+)\.visited$/, (m) => ({ kind: 'realm', realm: m[1] })],
+  [/^in:([a-z_]+)(?:\.([a-z0-9_-]+))?$/, (m) => ({ kind: 'in', realm: m[1], region: m[2] || null })],
+  [new RegExp(`^met:${BARE}$`), (m) => ({ kind: 'flag', key: 'met:' + m[1], neg: false })],
+  [/^tod:([a-z]+(?:\|[a-z]+)*)$/, (m) => ({ kind: 'tod', bands: m[1].split('|') })],
+  [new RegExp(`^hour(>=|<)${NUM}$`), (m) => ({ kind: 'hour', op: m[1], n: +m[2] })],
+  [/^ending$/, () => ({ kind: 'ending' })],
+  [/^(mainEnding|trueEnding)$/, (m) => ({ kind: 'flag', key: m[1], neg: false })],
+];
+
+/** a condition atom → its parsed form { atom, kind, ... }; throws `cond: unknown atom <atom>` */
+export function parse(atom) {
+  if (typeof atom === 'string') {
+    for (const [re, f] of ATOMS) {
+      const m = atom.match(re);
+      if (!m) continue;
+      const p = { atom, ...f(m) };
+      if (p.kind === 'tod' && !p.bands.every((b) => TOD_BANDS.includes(b))) break;
+      return p;
+    }
+  }
+  return unknown('atom', atom);
+}
+
+const EFFECTS = [
+  [new RegExp(`^set:${KEY}(?:=${NUM})?$`), (m) => ({ kind: 'set', key: m[1], n: m[2] === undefined ? null : +m[2] })],
+  [new RegExp(`^inc:${KEY}$`), (m) => ({ kind: 'inc', key: m[1] })],
+  [new RegExp(`^toggle:${KEY}$`), (m) => ({ kind: 'toggle', key: m[1] })],
+  [new RegExp(`^(give|take):${ID}(?:\\*${INT})?$`), (m) => ({ kind: m[1], id: m[2], n: m[3] === undefined ? 1 : +m[3] })],
+  [new RegExp(`^gems:([+-])${INT}$`), (m) => ({ kind: 'gems', n: (m[1] === '-' ? -1 : 1) * m[2] })],
+  [/^heart$/, () => ({ kind: 'heart' })],
+  [new RegExp(`^ability:${BARE}$`), (m) => ({ kind: 'ability', id: m[1] })],
+  [new RegExp(`^quest:${BARE}\\.(start|next|done)$`), (m) => ({ kind: 'quest', id: m[1], step: m[2] })],
+  [new RegExp(`^collect:([a-z_]+):${ID}$`), (m) => ({ kind: 'collect', collect: m[1], key: m[2] })],
+  [/^travel:(.+)$/, (m) => (TRAVEL_KEY.test(m[1]) ? { kind: 'travel', key: m[1] } : null)],
+  [/^scene:([A-Za-z0-9_.-]+)$/, (m) => ({ kind: 'scene', id: m[1] })],
+  [/^toast:([A-Za-z0-9_.:-]+)$/, (m) => ({ kind: 'toast', id: m[1] })],
+];
+
+/** an effect string → its parsed form { effect, kind, ... }; throws `cond: unknown effect <effect>` */
+export function parseEffect(effect) {
+  if (typeof effect === 'string') {
+    for (const [re, f] of EFFECTS) {
+      const m = effect.match(re);
+      const p = m && f(m);
+      if (p) return { effect, ...p };
+    }
+  }
+  return unknown('effect', effect);
+}
+
+// ---------------------------------------------------------------- test
+const cmp = (a, op, b) => (op === '>=' ? a >= b : op === '<=' ? a <= b : op === '<' ? a < b : a === b);
+
+function realmVisited(S, id) {
+  if (obj(S.realm).id === id || obj(S.travel)['chart:' + id] === true) return true;
+  const mine = id === 'home' ? (k) => /^[0-4]$/.test(k) : (k) => k.startsWith(id + ':');
+  return Object.entries(obj(S.visited)).some(([k, v]) => mine(k) && v);
+}
+
+function holds(S, p, ctx) {
+  switch (p.kind) {
+    case 'flag': {
+      const v = flagValue(S, p.key);
+      return p.op ? cmp(v, p.op, p.n) : (v !== 0) !== p.neg;
+    }
+    case 'item': { const have = obj(S.items)[p.id] || 0; return p.neg ? have < 1 : have >= p.n; }
+    case 'ability': return obj(S.abilities)[p.id] === true;
+    case 'quest': {
+      const q = obj(S.quests)[p.id];
+      if (p.op === 'done') return q === 'done';
+      if (p.op === 'active') return Number.isInteger(q);
+      return q === 'done' || (Number.isInteger(q) && q >= p.n);
+    }
+    case 'count': return COUNTS[p.name](S) >= p.n;
+    case 'boss': return !!obj(S.bosses)[p.key];
+    case 'collect': return Object.keys(obj(obj(S.collect)[p.collect])).length >= p.n;   // S.collect arrives in v9
+    case 'realm': return realmVisited(S, p.realm);
+    case 'in': {
+      const realm = ctx.realm || obj(S.realm).id || 'home';
+      if (realm !== p.realm) return false;
+      if (!p.region) return true;
+      const r = typeof ctx.region === 'number' && realm === 'home' ? REGIONS[ctx.region] && REGIONS[ctx.region].id : ctx.region;
+      return r === p.region;
+    }
+    case 'tod': return p.bands.includes(todBand(hourOf(S, ctx)));
+    case 'hour': return cmp(hourOf(S, ctx), p.op, p.n);
+    case 'ending': return S.ending === true;
+  }
+  return unknown('atom', p.atom);
+}
+const hourOf = (S, ctx) => (typeof ctx.hour === 'number' ? ctx.hour : (S.tod || 0) * 24);
+
+/** does condition `cond` hold for save S (ctx = { realm, region, hour } for in:, tod: and hour)? Pure */
+export function test(S, cond, ctx = {}) {
+  if (cond === null || cond === undefined) return true;
+  if (Array.isArray(cond)) return cond.every((c) => test(S, c, ctx));
+  if (isObj(cond) && Array.isArray(cond.any) && Object.keys(cond).length === 1) return cond.any.some((c) => test(S, c, ctx));
+  return holds(S || {}, parse(cond), ctx || {});
+}
+
+// ---------------------------------------------------------------- apply
+const ITEM_MAX = 999;   // the v8 container's count cap (js/save.js)
+const QUEST_MAX = 63;
+
+/** run `effects` (an effect string or an array of them, in order) on save S → the events to emit. Mutates S */
+export function apply(S, effects, ctx = {}) {
+  const out = [];
+  for (const e of effects == null ? [] : [].concat(effects)) {
+    const p = parseEffect(e);
+    const ev = (o) => out.push(o);
+    const F = S.flags = obj(S.flags);
+    switch (p.kind) {
+      case 'set': {
+        const entry = matchFlag(p.key), prev = F[p.key], had = flagNum(prev) !== 0;
+        const value = p.n === null ? true : p.n;
+        // never clears or lowers a flag: once set, only a rewritable one changes, and a counter only rises
+        const write = !had || (p.n !== null && entry && (entry.rewritable || (entry.kind === 'counter' && p.n > flagNum(prev))));
+        if (write && prev !== value) { F[p.key] = value; ev({ ev: 'flag', key: p.key, value }); }
+        break;
+      }
+      case 'inc': F[p.key] = flagNum(F[p.key]) + 1; ev({ ev: 'flag', key: p.key, value: F[p.key] }); break;
+      case 'toggle': {
+        F[p.key] = flagValue(S, p.key) ? 0 : 1;
+        ev({ ev: 'flag', key: p.key, value: F[p.key] });
+        break;
+      }
+      case 'give': {
+        const I = S.items = obj(S.items), had = I[p.id] || 0;
+        const reg = ITEM_IDS.get(p.id), cap = Math.min(ITEM_MAX, (reg && reg.stack) || ITEM_MAX);
+        const now = Math.max(had, Math.min(cap, had + p.n));
+        if (now >= 1) I[p.id] = now;
+        ev({ ev: 'itemGet', id: p.id, n: now - had });
+        break;
+      }
+      case 'take': {
+        const I = S.items = obj(S.items), had = I[p.id] || 0, reg = ITEM_IDS.get(p.id);
+        if (reg && reg.kind === 'tool') break;   // a tool is never taken
+        const now = Math.max(0, had - p.n);
+        if (now >= 1) I[p.id] = now; else delete I[p.id];
+        ev({ ev: 'itemTake', id: p.id, n: had - now });
+        break;
+      }
+      case 'gems': {
+        const had = S.coins || 0;
+        S.coins = Math.max(0, had + p.n);
+        ev({ ev: 'gems', n: S.coins - had });
+        break;
+      }
+      case 'heart':
+        S.maxHp = Math.min(CFG.maxHp, (S.maxHp || CFG.startHp) + 2);
+        S.hp = S.maxHp;
+        ev({ ev: 'heart', maxHp: S.maxHp });
+        break;
+      case 'ability': {
+        const A = S.abilities = obj(S.abilities);
+        if (A[p.id] !== true) { A[p.id] = true; ev({ ev: 'ability', id: p.id }); }
+        break;
+      }
+      case 'quest': {
+        const Q = S.quests = obj(S.quests), q = Q[p.id];
+        let next = q;
+        if (p.step === 'start') next = q === undefined ? 0 : q;
+        else if (p.step === 'next') next = q === 'done' ? q : Math.min(QUEST_MAX, (Number.isInteger(q) ? q : 0) + 1);
+        else next = 'done';
+        if (next !== q) { Q[p.id] = next; ev({ ev: 'quest', id: p.id, step: next }); }
+        break;
+      }
+      case 'collect': ev({ ev: 'collect', kind: p.collect, key: p.key }); break;   // a no-op until save v9 (S-071)
+      case 'travel': {
+        const T = S.travel = obj(S.travel);
+        if (T[p.key] !== true) { T[p.key] = true; ev({ ev: 'travel', key: p.key }); }
+        break;
+      }
+      case 'scene': ev({ ev: 'scene', id: p.id }); break;
+      case 'toast': ev({ ev: 'toast', id: p.id }); break;
+    }
+  }
+  return out;
+}
