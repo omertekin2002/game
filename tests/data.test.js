@@ -2,6 +2,7 @@
 import { expect, test } from 'bun:test';
 import { BOSSES, CATCHER_TALK, CFG, ENEMY, ERRANDS, HANDOVER, HOOT_STAR, INSTALMENTS, MEMORY_LINES, MISO_THORN, NPCS, REASONS, REGIONS, SECRETS, SEED_ORDER, SEEDS, SHOP, errands, reasonFor, shellbyInstalment, hootStar, memoryLine } from '../js/data.js';
 import { freshState } from '../js/save.js';
+import { KEY_TOKENS } from '../js/text/tokens.js';   // the key tokens a player-facing line may carry (js/hud/keys.js, contract C7)
 
 test('every enemy in a region spawn table exists in ENEMY', () => {
   for (const r of REGIONS) {
@@ -253,8 +254,6 @@ test('the Catchers\' reasons (REASONS): three Look lines, one per Catcher, each 
   for (const kind of ['rings', 'spyglass', 'scarf']) expect(reasonFor({ id: 'x', kind })).toBeNull();
 });
 
-// the key tokens a player-facing line may carry (js/hud/keys.js header, contract C7)
-const KEY_TOKENS = ['move', 'look', 'attack', 'jump', 'dash', 'sprint', 'interact', 'potion', 'view', 'shoulder', 'lock', 'map', 'pause', 'roll', 'lockon', 'use', 'swing', 'hop', 'zoom', 'camera', 'ok', 'back', 'tabPrev', 'tabNext'];
 test('the Catchers\' handover (HANDOVER, CATCHER_TALK): three lines and the Talk lines per Catcher, each ≤ 220 characters with its text id and known tokens only', () => {
   // all three Catchers hand their Starseed over (S-005 Grumble, S-006 Pinch and Frostbun)
   expect(Object.keys(HANDOVER).sort()).toEqual([...SEED_ORDER].sort());

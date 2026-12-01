@@ -10,6 +10,8 @@ import { freshState, loadSave } from '../js/save.js';
 import { ABILITY_IDS, BOSS_KEYS, ITEM_IDS, QUEST_IDS } from '../js/content/registry.js';
 import { FLAGS, matchFlag } from '../js/content/flags.js';
 import { parse, parseEffect } from '../js/cond.js';
+import { KEY_TOKENS, TEXT_ID, TEXT_PREFIXES, TEXT_VARS } from '../js/text/tokens.js';
+import { allText } from '../js/text/index.js';
 
 // ---------------------------------------------------------------- the lint
 // The realms the lint knows: only home until the realm registry lands (S-018, INDEX §1.8). Its regions are REGIONS.
@@ -199,8 +201,6 @@ test('every flag in tests/fixtures/saves/*.json is registered, as saved and afte
 });
 
 // ---------------------------------------------------------------- text
-// the key tokens a player-facing line may carry (js/hud/keys.js header, contract C7; tests/data.test.js has the same list)
-const KEY_TOKENS = ['move', 'look', 'attack', 'jump', 'dash', 'sprint', 'interact', 'potion', 'view', 'shoulder', 'lock', 'map', 'pause', 'roll', 'lockon', 'use', 'swing', 'hop', 'zoom', 'camera', 'ok', 'back', 'tabPrev', 'tabNext'];
 
 // The saves NPCS lines(S) is read in: every branch of the shipped M01-M02 dialogue
 function talkStates() {
@@ -257,4 +257,108 @@ test('every NPCS line and every M01-M02 table line: ≤ 220 characters, known {t
   }
   expect(bad).toEqual([]);
   expect(lines.some(([t, who]) => who === 'miso' && t.includes('~'))).toBe(true);
+});
+
+// ---------------------------------------------------------------- text tables (S-032a, rules 7a-7e)
+// Every table in js/text/en/*.js: `// text ids: <prefix>.*, ...` on its first line, then `export default { id: 'text' }`.
+const TOKEN_CHARS = 8;   // a {token} or {var} counts as 8 characters (charter decision 7: the longest glyph label)
+const BUILD_IMPORT = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["']/;   // what tools/build-pages.mjs reads as an import
+
+/** the prefixes a table's header comment lists → [] when it has none */
+const headerPrefixes = (src) => ((src.match(/^\/\/ text ids: (.*)$/m) || [])[1] || '').split(',').map((s) => s.trim().replace(/\.\*$/, '')).filter(Boolean);
+
+/** lint text tables [{ file, table, src }] → problems, each `<file>: <id>: 7<rule> <what>` */
+function lintText(tables) {
+  const out = [], seen = new Map();
+  for (const { file, table, src } of tables) {
+    const bad = (id, rule) => out.push(`${file}: ${id}: ${rule}`);
+    const listed = headerPrefixes(src);
+    if (!listed.length) bad('(header)', '7a no "// text ids: <prefix>.*" header');
+    // 7a: an object literal keeps the last of two equal keys, so a duplicate inside one table shows only in its source
+    const keys = [...src.matchAll(/^\s*(['"])([^'"\n]+)\1\s*:/gm)].map((m) => m[2]);
+    for (const id of new Set(keys.filter((k, i) => keys.indexOf(k) !== i))) bad(id, '7a duplicate id in this table');
+    for (const [id, text] of Object.entries(table)) {
+      const prefix = id.split('.')[0];
+      if (!TEXT_ID.test(id)) bad(id, '7a id does not match TEXT_ID');
+      else if (!TEXT_PREFIXES.includes(prefix)) bad(id, '7a unknown prefix ' + prefix);
+      else if (listed.length && !listed.includes(prefix)) bad(id, '7a prefix ' + prefix + ' is not in the table\'s header');
+      if (seen.has(id)) bad(id, '7a duplicate id, also in ' + seen.get(id));
+      else seen.set(id, file);
+      if (typeof text !== 'string' || !text.length) { bad(id, '7b empty or not a string'); continue; }
+      const len = text.replace(/\{[A-Za-z]+\}/g, 'x'.repeat(TOKEN_CHARS)).length;
+      if (len > 220) bad(id, `7b length ${len} (each {token} counts ${TOKEN_CHARS})`);
+      for (const m of text.matchAll(/\{([A-Za-z]+)\}/g)) if (!KEY_TOKENS.includes(m[1]) && !TEXT_VARS.includes(m[1])) bad(id, '7c unknown ' + m[0]);
+      if (/[{}]/.test(text.replace(/\{[A-Za-z]+\}/g, ''))) bad(id, '7c stray brace');
+      if (BUILD_IMPORT.test(text)) bad(id, '7d reads as an import to tools/build-pages.mjs');
+      if (text.includes('…')) bad(id, '7d "…" (write three dots)');
+      if (text.includes('~') && !id.includes('.miso.')) bad(id, '7e "~" is Miso\'s');
+      if (text.includes('!!') && !id.includes('.kinako.')) bad(id, '7e "!!" is Kinako\'s');
+      if (/\.pip\./.test(id)) bad(id, '7e Pip never speaks');
+    }
+  }
+  return out;
+}
+
+const TEXT_DIR = new URL('../js/text/en/', import.meta.url);
+const textTables = async () => Promise.all(readdirSync(TEXT_DIR).filter((f) => f.endsWith('.js')).sort().map(async (f) => {
+  const url = new URL(f, TEXT_DIR);
+  return { file: 'js/text/en/' + f, table: (await import(url.href)).default, src: readFileSync(url, 'utf8') };
+}));
+
+describe('the content lint on the text tables (rules 7a-7e)', () => {
+  test('7a-7e: every table in js/text/en passes', async () => {
+    const tables = await textTables();
+    expect(tables.map((t) => t.file)).toEqual(['home', 'items', 'lore', 'quests', 'ui'].map((s) => `js/text/en/${s}.js`));
+    expect(lintText(tables)).toEqual([]);
+  });
+  test('the core tables are loaded with js/text/index.js, and no source in js/text reads as a stray import to the Pages build', async () => {
+    const all = allText();
+    for (const { table } of await textTables()) for (const [id, text] of Object.entries(table)) expect({ id, text: all[id] }).toEqual({ id, text });
+    for (const f of jsFiles('js/text')) {
+      const src = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+      const specs = [...src.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["']([^"']+)["']/g)].map((m) => m[1]);
+      expect({ f, bad: specs.filter((s) => !/^\.\.?\//.test(s)) }).toEqual({ f, bad: [] });
+    }
+  });
+});
+
+describe('the text lint catches a bad table (tests/fixtures/text/bad.js)', () => {
+  const file = 'tests/fixtures/text/bad.js';
+  const bad = async () => {
+    const url = new URL('./fixtures/text/bad.js', import.meta.url);
+    return { file, table: (await import(url.href)).default, src: readFileSync(url, 'utf8') };
+  };
+  test('every rule fires on its row, and only there', async () => {
+    expect(lintText([await bad()])).toEqual([
+      `${file}: home.ok.line: 7a duplicate id in this table`,
+      `${file}: Home.7a.case: 7a id does not match TEXT_ID`,
+      `${file}: zz.7a.prefix: 7a unknown prefix zz`,
+      `${file}: lore.7a.header: 7a prefix lore is not in the table's header`,
+      `${file}: home.7b.long: 7b length 236 (each {token} counts 8)`,
+      `${file}: home.7b.tokens: 7b length 225 (each {token} counts 8)`,
+      `${file}: home.7c.token: 7c unknown {intreact}`,
+      `${file}: home.7c.brace: 7c stray brace`,
+      `${file}: home.7d.from: 7d reads as an import to tools/build-pages.mjs`,
+      `${file}: home.7d.import: 7d reads as an import to tools/build-pages.mjs`,
+      `${file}: home.7d.ellipsis: 7d "…" (write three dots)`,
+      `${file}: home.7e.tilde: 7e "~" is Miso's`,
+      `${file}: home.7e.bang: 7e "!!" is Kinako's`,
+      `${file}: home.npc.pip.hello: 7e Pip never speaks`,
+    ]);
+  });
+  test('7a: a duplicate id across tables, and a table with no header', () => {
+    const a = { file: 'a.js', table: { 'ui.x.one': 'One.' }, src: "// text ids: ui.*\nexport default { 'ui.x.one': 'One.' };" };
+    const b = { file: 'b.js', table: { 'ui.x.one': 'One again.' }, src: "export default { 'ui.x.one': 'One again.' };" };
+    expect(lintText([a, b])).toEqual(['b.js: (header): 7a no "// text ids: <prefix>.*" header', 'b.js: ui.x.one: 7a duplicate id, also in a.js']);
+  });
+  test('7b-7d at the edges: 220 characters pass, a text variable is known, from without a quote is fine', () => {
+    const ok = (id, text) => ({ file: 'ok.js', table: { [id]: text }, src: '// text ids: ui.*' });
+    expect(lintText([ok('ui.x.edge', 'x'.repeat(220))])).toEqual([]);
+    expect(lintText([ok('ui.x.edge', 'x'.repeat(221))])).toEqual(['ok.js: ui.x.edge: 7b length 221 (each {token} counts 8)']);
+    expect(lintText([ok('ui.x.tok', 'x'.repeat(212) + '{n}')])).toEqual([]);
+    expect(lintText([ok('ui.x.tok', 'x'.repeat(213) + '{n}')])).toHaveLength(1);
+    expect(lintText([ok('ui.x.vars', TEXT_VARS.map((v) => `{${v}}`).join(' ') + ' {tabNext}')])).toEqual([]);
+    expect(lintText([ok('ui.x.from', 'A gift from Wenna, from the "old" days... imported goods.')])).toEqual([]);
+    expect(lintText([ok('ui.x.from', 'From "here" on.')])).toEqual([]);   // \bfrom is case-sensitive, as the build's regex is
+  });
 });
