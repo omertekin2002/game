@@ -134,6 +134,14 @@ Open Settings from the pause menu or the title.
   a brass spyglass on the lighthouse gallery pointing out to sea and a chalk tally of nights on its door, a tiny knitted
   scarf on a rock and a snow cradle near the Peaks arena. Look (Use) at the night-lights, the chalk marks or the snow
   cradle for one line each; reading gives nothing and sets nothing.
+- Thornvine: four knee-high rings of purple bramble, one in each wild region, each closed round a little gem pouch on a
+  stump. The starter sword bounces off ("Too tough for this sword."); the Shiny Sword cuts one in three hits and it
+  withers away for good. Walk in and Use the pouch for 15 gems, once. A dry rustle plays when one is near, and Miso drops
+  a hint once you own the Shiny Sword.
+- Healed regions: each Starseed placed on the pedestal changes its region for good, with a soft sound and no camera.
+  The Woods' three fairy rings glow bright and glow-moss covers Grumble's Crown; Pinch's Lighthouse lamp burns and its
+  beam sweeps by day as well as by night; a warm spring steams beside the Peaks arena, and at night the Summit Cairn's
+  crystal pulses and hums when Pip is near.
 - A completion tracker on the pause menu and the map card: chests opened, heart containers (the four heart chests and
   Miso's shop heart), guardians beaten, regions visited, Starseeds home, errands done, Miso's guardian plushies bought, guardian rematches won and landmark secrets found (0/4), each as found /
   total with a ✓ when full,
@@ -151,6 +159,7 @@ Roadmap and game bible: docs/roadmap/README.md.
 bun install
 bun test             # unit tests: world generation, content tables, shop stock, save schema, completion tally, settings, key bindings, dynamic resolution
 bun run test:smoke   # headless Chromium: New Game, completion tracker, Continue a valid / corrupt / newer save, stored settings, rebound keys and controller buttons (a stubbed pad), no service worker; fails on any error
+                     # (three parts, each runnable alone and a CI job of its own: bun run test:smoke -- core|keys|pad)
 bun run test:pwa     # headless Chromium on the Pages build under /game/: install, offline play (and ?seed=7), an update, ?nosw=1
 bun run test:opening # headless Chromium, real input only: New Game, Shellby's intro, then look, walk and swing until the first-run coach marks are done; desktop (keyboard + mouse) and a portrait phone (taps, swipe, stick, Swing); checks the portrait objective line keeps "N m" whole; fails on any error
 bun run test:playthrough  # headless Chromium: New Game → three guardians (Clover's shell errand after Captain Pinch) → Starseeds on the pedestal → ending → free roam → Ribbit's lantern parade → Miso's plushies bought through the shop → a guardian rematch (Wake with Use, win, dizzy reset, repeat win) → the four landmark keepsakes (one before the bloom) → Save & Quit, reload and Continue; fails on any error
@@ -190,6 +199,7 @@ Console helpers live on `G.debug` (full list in `docs/ARCHITECTURE.md` §17), fo
 `standAt('secret', i)` puts Pip in front of keepsake `i` of `G.world.secrets` (0 acorn, 1 stone, 2 bottle, 3 pouch) aimed
 at it, so Use reads it; `G.game.S.secrets` holds the ones found (the tracker's Secrets chip counts them).
 `standAt('reason', id)` does the same for a guardian's reason (`G.world.reasons`, e.g. `'home:reason-grumble-2'`).
+`thorns()` lists each thornvine ring of `G.world.thorns` (cut, hits, blocking, pouch opened, position).
 
 In-page tests (`docs/ARCHITECTURE.md` §18) run in the page itself, with `?debug=1`, from the browser console:
 

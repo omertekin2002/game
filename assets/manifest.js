@@ -119,6 +119,7 @@ window.ASSET_MANIFEST = {
     fx_crack: { src: 'assets/sprites/fx_crack.webp' },
     reason_tally: { src: 'assets/sprites/reason_tally.webp' },             // S-004: the chalk tally on the lighthouse door (drawn on a 0.5 × 0.7 m quad: authored 1.4× wide)
     decal_snow_cradle: { src: 'assets/sprites/decal_snow_cradle.webp' },   // S-004: the hollow of Frostbun's snow cradle (seen from above)
+    tree_blossom_cluster: { src: 'assets/sprites/tree_blossom_cluster.webp' },   // S-009: the blossom card of the Great Tree's seed boughs
   },
   models: {
     hero: { src: 'assets/models/hero.glb', height: 1.0 },
@@ -134,6 +135,16 @@ window.ASSET_MANIFEST = {
     // reason_spyglass: { src: 'assets/models/reason_spyglass.glb', height: 0.7 },
     // reason_scarf: { src: 'assets/models/reason_scarf.glb', height: 0.45 },
     // reason_cradle: { src: 'assets/models/reason_cradle.glb', height: 0.25 },
+    // S-009 seed bough (code-built in js/scatter.js buildBoughs until a GLB from the ART BRIEF lands here):
+    // tree_bough: { src: 'assets/models/tree_bough.glb', height: 3.6 },
+    // S-011 healed states (code-built in js/props.js healMossModel / healSpringModel until a GLB from the ART BRIEF in
+    // docs/roadmap/bible/atlas-home.md #healed-states lands here):
+    // heal_glowmoss: { src: 'assets/models/heal_glowmoss.glb', height: 1.1 },
+    // heal_spring: { src: 'assets/models/heal_spring.glb', height: 0.4 },
+    // S-013 thornvine (code-built in js/props.js thornRingModel / gemPouchModel until a GLB from the ART BRIEFs in
+    // docs/roadmap/bible/atlas-home.md #placeThorns and the S-013 PR lands here; the ring keeps its 1.9 m collider):
+    // thornvine_ring: { src: 'assets/models/thornvine_ring.glb', height: 1.1 },
+    // home_gem_pouch: { src: 'assets/models/home_gem_pouch.glb', height: 0.5 },
   },
   ui: {
     title: { src: 'assets/ui/title.jpg' },

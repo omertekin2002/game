@@ -14,17 +14,122 @@
 // Stable ids: p._inst = { L, k } never changes; hide(p) zeroes the item's current slots at once, show(p) re-packs.
 import * as THREE from 'three';
 import { HALF, CHUNK, NCH } from './world.js';
-import { toonMat, sharedOutline, outlineMat, meshWithOutline, outlineGeometry, radialProfile, setHullProfile } from './toon.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { toonMat, sharedOutline, outlineMat, meshWithOutline, outlineGeometry, radialProfile, setHullProfile, GB, U } from './toon.js';
 import { makeModel, Assets } from './assets.js';
-import { propModel, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, chestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE } from './props.js';
-import { hash2 } from './util.js';
+import { propModel, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, chestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE, healSpringModel, SPRING, thornRingModel, gemPouchModel } from './props.js';
+import { hash2, Ease } from './util.js';
+import { GATES } from './gates.js';
 import { perf as TP } from './tune.js';
 import { proxyGeometry } from './perf/lod.js';
 
 export const LAYER_SHADOW = 4;   // WP7: shadow-only casters (enabled on the sun's shadow camera by the perf module)
 const TAU_ = Math.PI * 2;
+const THORN_GLB = { ring: 'thornvine_ring', pouch: 'home_gem_pouch' };   // S-013 model slots
+export const THORN_CULL = { ring: 45, fade: 5, pouch: 25 };               // S-013 cull distances (m)
 const REASON_GLB = { nightlight: 'reason_nightlight', spyglass: 'reason_spyglass', scarf: 'reason_scarf', cradle: 'reason_cradle' };   // S-004 model slots
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
+
+/** S-009: the Great Tree's four seed boughs (atlas-home #great-tree). `bearing` θ in degrees (0 north, 90 east), tree-local
+ *  azimuth az = π − θ·π/180 (az 0 = +z, the face); `seed` the Starseed whose placing blossoms it (west: side story 14,
+ *  S-291); `tint` the blossom cards' per-instance colour (BOUGH.mix of it over white). The cluster centre sits at radius
+ *  BOUGH.r·H + `steps` × 0.5 m: at the atlas's 0.36 H (7.1 m) the GLB tree and wp9's crown lobes hid the north, east
+ *  and west clusters from the plaza, so each moved out along its bearing in 0.5 m steps until at least half its cards
+ *  were in clear sight from the plaza's FP eye: east 10.1 m and west 9.6 m from (0, 9); the north one sits behind the
+ *  trunk and crown from (0, 9) at any radius (none of its cards in sight out to 16 m), so it is judged from its own
+ *  side of the plaza, (0, −12), the mirror of (0, 9) about the trunk: 9.1 m (act1 suite) */
+export const BOUGHS = [
+  { name: 'north', seed: 'woods', bearing: 0, tint: 0xffb0c8, steps: 4, eye: [0, -12] },
+  { name: 'east', seed: 'peaks', bearing: 90, tint: 0xdff2ff, steps: 6, eye: [0, 9] },
+  { name: 'south', seed: 'shores', bearing: 180, tint: 0xffb2a2, steps: 0, eye: [0, 9] },
+  { name: 'west', seed: null, bearing: 270, tint: 0xffe9a8, steps: 5, eye: [0, 9] },
+];
+/** bough shape (H = the tree's built height): the cluster centre at radius r·H (+ the bough's steps), height y1·H; the
+ *  branch, len·H long (3.6 m), runs in to the cluster centre rising from y0·H to y1·H, `tube` m thick at its base and
+ *  `taper` of that at the tip, so the puff caps the branch's end (the ART BRIEF's "a stout curving branch ending in a
+ *  round puff"); `cards` crossed pairs of `card` m quads per bough in a `ball` m ball; blossoming takes `grow` s.
+ *  `cull` m: the boughs are hidden past it (C10; their bounds reach ≈ 14 m round the trunk, so WP7's culler measures to
+ *  their nearest point: hidden past ≈ 90 m from the trunk). The village is within 25 m of the Tree and the arenas' WP7
+ *  views 102-136 m out, where a 1.4 m cluster is under 1° and FP arena-peaks-W is already at its 200 calls */
+export const BOUGH = { r: 0.36, len: 0.18, step: 0.5, y0: 0.58, y1: 0.64, tube: 0.32, taper: 0.6, bark: 0x8a5a32, cards: 14, card: 0.7, ball: 1.4, mix: 0.35, grow: 1.5, petals: 12, cull: 75 };
+const boughAz = (b) => Math.PI - (b.bearing * Math.PI) / 180;
+/** a canvas texture (null without a DOM: bun tests) */
+function canvasCard(draw) {
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const x = c.getContext('2d');
+    if (!x) return null;
+    draw(x);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  } catch (e) { return null; }
+}
+/** F-canvas fallback of tree_blossom_cluster (art-audio #home): three overlapping #f6c6d8 circles with #fff1e6 centres */
+function blossomFallback() {
+  return canvasCard((x) => {
+    for (const [cx, cy] of [[100, 104], [158, 112], [128, 160]]) {
+      x.fillStyle = '#f6c6d8'; x.beginPath(); x.arc(cx, cy, 62, 0, TAU_); x.fill();
+      x.fillStyle = '#fff1e6'; x.beginPath(); x.arc(cx, cy, 22, 0, TAU_); x.fill();
+    }
+  });
+}
+/** fallback of the leaf card (no gt_foliage_card_b): a round tuft of painted leaves */
+function leafFallback() {
+  return canvasCard((x) => {
+    for (let k = 0; k < 22; k++) {
+      const a = k * 2.4, r = 20 + (k % 5) * 14;
+      x.fillStyle = k % 2 ? '#7cbc48' : '#5e9e36';
+      x.beginPath(); x.ellipse(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 34, 20, a, 0, TAU_); x.fill();
+    }
+  });
+}
+
+/** S-011 healed states (atlas-home #healed-states), the parts Scenery draws: the fairy rings' glow strength (`ring` before
+ *  the Woods Starseed, `ringHealed` after, eased over `ringEase` s; one value drives the ring material's day and night
+ *  glow terms), their cull (the glowing deco class: dithered out over 50-60 m) and the warm spring's growth (`grow` s)
+ *  and cull distance */
+export const HEAL_SC = { ring: 0.15, ringHealed: 1.6, ringEase: 3, ringFade: [50, 60], ringCull: 64, grow: 1.5, springCull: 90 };
+
+/** the warm spring's steam: SPRING.steam soft puffs as camera-facing quads in one mesh (one draw). Each rises
+ *  SPRING.rise m over its own 2.6-3.6 s loop (phase from hash2), drifts and widens, and fades in and out; greyer at night.
+ *  No texture: a round soft falloff in the fragment shader */
+function springSteam() {
+  const n = SPRING.steam, pos = [], cor = [], seed = [];
+  for (let i = 0; i < n; i++) {
+    const a = hash2(i, 1, 83) * TAU_, r = Math.sqrt(hash2(i, 2, 83)) * SPRING.r * 0.75;
+    for (const [cx, cy] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
+      pos.push(Math.sin(a) * r, SPRING.y, Math.cos(a) * r); cor.push(cx, cy); seed.push(hash2(i, 3, 83), 2.6 + hash2(i, 4, 83));
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('corner', new THREE.Float32BufferAttribute(cor, 2));
+  geo.setAttribute('seed', new THREE.Float32BufferAttribute(seed, 2));
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, SPRING.rise / 2, 0), SPRING.r + SPRING.rise);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: false,
+    uniforms: { uTime: U.uTime, uNight: U.uNight, uRise: { value: SPRING.rise } },
+    vertexShader: /* glsl */ `
+      attribute vec2 corner; attribute vec2 seed; uniform float uTime; uniform float uRise; varying vec2 vC; varying float vA;
+      void main() {
+        float f = fract(uTime / seed.y + seed.x);
+        vec3 c = position * (1.0 + 0.5 * f) + vec3(sin(uTime * 0.7 + seed.x * 6.28) * 0.15 * f, uRise * f, cos(uTime * 0.6 + seed.x * 9.0) * 0.15 * f);
+        vec4 mv = modelViewMatrix * vec4(c, 1.0);
+        float s = 0.18 + 0.32 * f;
+        mv.xy += corner * s;
+        vC = corner; vA = sin(3.14159 * f) * 0.4;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float uNight; varying vec2 vC; varying float vA;
+      void main() { float a = vA * (1.0 - smoothstep(0.2, 1.0, length(vC))); if (a < 0.004) discard; gl_FragColor = vec4(mix(vec3(1.0, 0.99, 0.97), vec3(0.62, 0.68, 0.8), uNight), a); }`,
+  });
+  const m = new THREE.Mesh(geo, mat);
+  m.name = 'healSpringSteam';
+  m.renderOrder = 3;
+  return m;
+}
 
 // material kinds: toon options, outline (shared kind name or px options), shadow casting
 const OLC = {   // outline configs (the named ones are the shared outline kinds of toon.js)
@@ -120,6 +225,7 @@ export class Scenery {
     this.plushies = new Map();       // Miso's guardian plushies on her counter (guardian id → mesh): hidden until bought
     this.secrets = new Map();        // the landmark keepsakes (W.secrets): shown until found (an opened bottle stays)
     this.reasons = new Map();        // the Catchers' reasons by their arenas (W.reasons, S-004): always shown
+    this.thorns = new Map();         // the thornvine rings and their gem pouches (W.thorns, S-013): a cut ring withers away
     this.cullOff = false;            // G.debug.perf.cull(false): everything packed, full models only (base for A/B)
     this.packs = 0; this.packMs = 0; // stats
     this._v = null; this.dirty = true;
@@ -127,7 +233,9 @@ export class Scenery {
   build() {
     const W = this.W;
     this.buildInstanced(W.props.filter((p) => !p.removed && PROP_KIND[p.type]));
-    this.buildInstanced(W.deco);
+    // S-011: the fairy rings' glowshrooms (W.reasons home:reason-rings) have their own mesh (buildRings); W.deco is unchanged
+    const ringIds = new Set(this.ringIds());
+    this.buildInstanced(ringIds.size ? W.deco.filter((d, i) => !ringIds.has(i)) : W.deco);
     this.buildBuildings();
     this.buildGreatTree();
     this.buildBridges();
@@ -137,6 +245,130 @@ export class Scenery {
     this.buildPlushies();
     this.buildSecrets();
     this.buildReasons();
+    this.buildRings();
+    this.buildSpring();
+    this.buildThorns();
+  }
+  /** the W.deco indices of the three fairy rings' glowshrooms (W.reasons home:reason-rings, S-004), flat */
+  ringIds() {
+    const it = (this.W.reasons || []).find((r) => r.id === 'home:reason-rings');
+    return it && it.rings ? it.rings.flat() : [];
+  }
+  /** S-011: the fairy rings' glowshrooms in one InstancedMesh of their own (the glowshroom geometry, each item's own
+   *  transform), out of the regular glowshroom layer. Its toon material's glow is one value, ringGlow: day term = night
+   *  term = ringGlow (HEAL_SC.ring dark before the Woods Starseed, ringHealed after). Dithered out like the glowing
+   *  deco class (50-60 m) and culled by its nearest instance (C10) */
+  buildRings() {
+    const ids = this.ringIds(), model = propModel('glowshroom');
+    if (!ids.length || !model || !model.geo) return;
+    const mat = toonMat({ ...KIND.decoGlow.mat, instFade: HEAL_SC.ringFade });
+    const m = new THREE.InstancedMesh(model.geo, mat, ids.length);
+    ids.forEach((i, k) => m.setMatrixAt(k, this.composeFor(this.W.deco[i])));
+    m.computeBoundingSphere();
+    m.name = 'fairyRings';
+    m.castShadow = false; m.receiveShadow = true;
+    m.userData.cull = { dist: HEAL_SC.ringCull, fade: 0 };
+    this.root.add(m);
+    this.rings = { mesh: m, mat, n: ids.length, glow: HEAL_SC.ring, from: HEAL_SC.ring, to: HEAL_SC.ring, t: HEAL_SC.ringEase };
+    this.setRingGlow(HEAL_SC.ring, true);
+  }
+  /** the rings' glow strength: `instant` sets it, otherwise it eases (smoothstep) from the current value over
+   *  HEAL_SC.ringEase s. → the target */
+  setRingGlow(v, instant = false) {
+    const R = this.rings;
+    if (!R) return null;
+    R.to = v;
+    if (instant) { R.glow = R.from = v; R.t = HEAL_SC.ringEase; } else { R.from = R.glow; R.t = 0; }
+    R.mat.userData.glowK.value.set(R.glow, R.glow);
+    return v;
+  }
+  /** S-011: the warm spring (W.reasons home:heal-spring) and its steam, hidden until setSpring(true): one merged mesh
+   *  (props.js healSpringModel; disc, rim stones, crocuses) lying on the slope like the snow cradle, and 24 steam puffs in
+   *  one mesh (camera-facing quads moved in the vertex shader: they rise SPRING.rise m and fade, on U.uTime) */
+  buildSpring() {
+    const it = (this.W.reasons || []).find((r) => r.id === 'home:heal-spring');
+    if (!it || it.x == null) return;
+    const W = this.W, g = new THREE.Group();
+    g.name = 'healSpring';
+    const body = new THREE.Mesh(healSpringModel().geo, toonMat({ glow: true }));
+    body.castShadow = false; body.receiveShadow = true;
+    body.name = 'healSpringBody';
+    g.add(body);
+    const steam = springSteam();
+    g.add(steam);
+    g.position.set(it.x, it.y - 0.02, it.z);
+    const e = 0.6, n = _p.set(W.hAt(it.x - e, it.z) - W.hAt(it.x + e, it.z), 2 * e, W.hAt(it.x, it.z - e) - W.hAt(it.x, it.z + e)).normalize();
+    g.quaternion.setFromUnitVectors(_s.set(0, 1, 0), n).multiply(_q.setFromAxisAngle(_s.set(0, 1, 0), it.rot || 0));
+    g.userData.cull = { dist: HEAL_SC.springCull };
+    g.userData.warm = true;   // hidden until healed: WP7's boot warm-up still compiles its programs
+    g.visible = false;
+    this.root.add(g);
+    this.spring = { group: g, body, steam, data: it, on: false, t: HEAL_SC.grow };
+  }
+  /** show (grow in over HEAL_SC.grow s, Ease.outBack; `instant` at once) or hide the warm spring → its state */
+  setSpring(on, instant = false) {
+    const P = this.spring;
+    if (!P) return false;
+    P.on = !!on;
+    P.t = instant || !on ? HEAL_SC.grow : 0;
+    P.group.visible = P.on;
+    P.group.scale.setScalar(P.on ? (instant ? 1 : 1e-3) : 1);
+    return P.on;
+  }
+  /** S-013: each W.thorns ring (props.js thornRingModel, one shared geometry, swaying 0.02 m in the wind like a bush) and
+   *  the gem pouch on its stump at the centre (gemPouchModel closed and open: one shown). An owner GLB in its slot
+   *  (THORN_GLB) replaces a code model. A ring is a knee-high thing: it shrinks away over 40-45 m (THORN_CULL; the Woods
+   *  arena view, 50 m from its ring on 7151, is at the 200-call budget without it) and its pouch past 25 m */
+  buildThorns() {
+    const list = (this.W.thorns || []).filter((it) => it.x != null);
+    if (!list.length) return;
+    const ringMat = toonMat({ glow: true, sway: 0.02, swayBase: 0.1 }), ringOl = outlineMat({ ...OLC.bush, sway: 0.02, swayBase: 0.1 });
+    const mat = toonMat({ glow: true }), ol = mats().solid.ol;
+    const glb = (k) => (Assets.has('models', THORN_GLB[k]) ? makeModel(THORN_GLB[k], { outline: 'prop' }) : null);
+    for (const it of list) {
+      const g = new THREE.Group(), rg = glb('ring'), pg = glb('pouch');
+      g.name = 'thorn_' + it.id;
+      const ring = rg ? rg.group : meshWithOutline(thornRingModel(), ringMat, ringOl, { cast: true });
+      ring.name = 'thornRing';
+      g.add(ring);
+      const pouch = new THREE.Group();
+      pouch.name = 'gemPouch';
+      const closed = pg ? pg.group : meshWithOutline(gemPouchModel(false), mat, ol, { cast: false });
+      const open = pg ? null : meshWithOutline(gemPouchModel(true), mat, ol, { cast: false });
+      pouch.add(closed);
+      if (open) { open.visible = false; pouch.add(open); }
+      pouch.rotation.y = (hash2(Math.round(it.x * 10), Math.round(it.z * 10), 71) - 0.5) * TAU_;
+      pouch.userData.cull = { dist: THORN_CULL.pouch };
+      g.add(pouch);
+      g.position.set(it.x, it.y - 0.02, it.z);
+      g.userData.cull = { dist: THORN_CULL.ring, fade: THORN_CULL.fade };
+      g.userData.thorn = it.id;
+      this.root.add(g);
+      this.thorns.set(it.id, { group: g, ring, pouch, closed, open, data: it, cut: false, t: GATES.thornvine.wither, opened: false });
+    }
+  }
+  /** a ring cut: it withers (scale Y 1 → 0 over GATES.thornvine.wither s, easing in), then hides; instant: hidden at once (a
+   *  session from a save). cut = false shows it whole again (a new session) */
+  witherThorn(id, instant = false, cut = true) {
+    const T = this.thorns.get(id);
+    if (!T) return;
+    T.cut = !!cut;
+    T.t = cut && !instant ? 0 : GATES.thornvine.wither;
+    T.ring.visible = !cut || !instant;
+    T.ring.scale.y = cut && instant ? 1e-3 : 1;
+  }
+  /** a pouch opened (its flap folded, the gems showing) or closed */
+  setPouch(id, open) {
+    const T = this.thorns.get(id);
+    if (!T) return;
+    T.opened = !!open;
+    if (T.open) { T.open.visible = T.opened; T.closed.visible = !T.opened; }
+  }
+  /** G.debug: { id: { cut, ringShown, scaleY, opened } } */
+  thornState() {
+    const out = {};
+    for (const [id, T] of this.thorns) out[id] = { cut: T.cut, ringShown: T.ring.visible, scaleY: +T.ring.scale.y.toFixed(3), opened: T.opened };
+    return out;
   }
   buildInstanced(list) {
     const byType = new Map();
@@ -426,6 +658,118 @@ export class Scenery {
       T.branchEnds = [0, 1, 2, 3, 4, 5].map((i) => { const a = (i / 6) * Math.PI * 2 + 0.5; return [Math.sin(a) * h * 0.33, h * 0.62, Math.cos(a) * h * 0.33]; });
       T.footprint = footprintRadius(glbA.group, h);
     }
+    this.buildBoughs();
+  }
+  /** S-009: the four seed boughs on the Tree group (they follow the GLB or the procedural tree; no collider): one merged
+   *  branch geometry with its outline (2 draws) and two instanced card meshes, leaf and blossom (2 draws). A bough in
+   *  leaf shows its leaf cards (scale 1) and hides its blossom cards (scale 0), and the reverse once it has blossomed */
+  buildBoughs() {
+    const T = this.greatTree, W = this.W;
+    if (!T) return;
+    // the procedural tree is built at the world's scale height (props.js greatTreeParts), whatever T.height says yet
+    const H = T.glb ? T.height : (W.greatTree.scaleHeight || T.height), B = BOUGH;
+    const g = new THREE.Group();
+    g.name = 'boughs';
+    g.userData.cull = { dist: BOUGH.cull, fade: 0 };
+    const gb = new GB();
+    const list = BOUGHS.map((b, bi) => {
+      const az = boughAz(b), sx = Math.sin(az), sz = Math.cos(az), R = B.r * H + b.steps * B.step, r0 = R - B.len * H;
+      const at = (r, y) => new THREE.Vector3(sx * r, y, sz * r);
+      // a gentle curve out and up (the mid point sags a little below the straight line), tapered toward the tip
+      const curve = new THREE.CatmullRomCurve3([at(r0, B.y0 * H), at((r0 + R) / 2, ((B.y0 + B.y1) / 2) * H - 0.25), at(R, B.y1 * H)]);
+      const tseg = 8, rs = 6, tube = new THREE.TubeGeometry(curve, tseg, B.tube, rs, false), pos = tube.attributes.position;
+      for (let i = 0; i <= tseg; i++) {
+        const c = curve.getPointAt(i / tseg), k = 1 - (1 - B.taper) * (i / tseg);
+        for (let j = 0; j <= rs; j++) { const v = i * (rs + 1) + j; pos.setXYZ(v, c.x + (pos.getX(v) - c.x) * k, c.y + (pos.getY(v) - c.y) * k, c.z + (pos.getZ(v) - c.z) * k); }
+      }
+      tube.computeVertexNormals();
+      gb.add(tube, B.bark);
+      return { ...b, i: bi, az, R, c: at(R, B.y1 * H), on: false, t: B.grow };
+    });
+    const built = gb.build();
+    const bark = mats().big;
+    const branch = meshWithOutline(built, bark.m, bark.ol, { cast: false });
+    g.add(branch);
+    // the cards: a crossed pair of card × card quads (uv: the whole texture, or for the leaf card its leafy top half)
+    const card = (v0) => {
+      const q1 = new THREE.PlaneGeometry(B.card, B.card), q2 = q1.clone();
+      q2.rotateY(Math.PI / 2);
+      const geo = mergeGeometries([q1, q2]);
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setY(i, v0 + uv.getY(i) * (1 - v0));
+      return geo;
+    };
+    const leafTex = Assets.billboards.gt_foliage_card_b ? Assets.tex('gt_foliage_card_b') : leafFallback();
+    const bloomTex = Assets.billboards.tree_blossom_cluster ? Assets.tex('tree_blossom_cluster') : blossomFallback();
+    const cardMat = (map) => { const m = toonMat({ map, vc: false, side: THREE.DoubleSide }); m.alphaTest = 0.5; return m; };
+    const n = BOUGHS.length * B.cards;
+    const leaf = new THREE.InstancedMesh(card(Assets.billboards.gt_foliage_card_b ? 0.5 : 0), cardMat(leafTex), n);
+    const bloom = new THREE.InstancedMesh(card(0), cardMat(bloomTex), n);
+    leaf.name = 'boughLeaf'; bloom.name = 'boughBlossom';
+    // per card: an offset inside the ball and an orientation, from hash2(bough, k, 7…) (no RNG)
+    const cards = [];
+    for (const b of list) {
+      for (let k = 0; k < B.cards; k++) {
+        const h = (j) => hash2(b.i, k, 7 + j);
+        const u = h(0) * 2 - 1, th = h(1) * TAU_, rr = (B.ball / 2 - B.card * 0.25) * Math.cbrt(h(2)), sq = Math.sqrt(1 - u * u);
+        const off = new THREE.Vector3(Math.cos(th) * sq * rr, u * rr, Math.sin(th) * sq * rr);
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler((h(3) - 0.5) * 0.9, h(4) * TAU_, (h(5) - 0.5) * 0.9));
+        const s = 0.85 + 0.3 * h(6);
+        cards.push({ b, slot: b.i * B.cards + k, p: b.c.clone().add(off), q, s });
+      }
+    }
+    const white = new THREE.Color(1, 1, 1);
+    for (const c of cards) {
+      _m.compose(c.p, c.q, _s.setScalar(c.s));
+      leaf.setMatrixAt(c.slot, _m); bloom.setMatrixAt(c.slot, _m);
+      leaf.setColorAt(c.slot, _c.setRGB(0.8, 0.98, 0.62));
+      bloom.setColorAt(c.slot, _c.copy(white).lerp(new THREE.Color(c.b.tint), B.mix));
+    }
+    leaf.computeBoundingSphere(); bloom.computeBoundingSphere();   // with every card at full size: culling stays right
+    for (const m of [leaf, bloom]) { m.castShadow = false; m.receiveShadow = false; m.instanceColor.needsUpdate = true; }
+    g.add(leaf, bloom);
+    T.group.add(g);
+    this.boughs = { group: g, branch, leaf, bloom, list, cards, H, tris: triCount(built.geo) };
+    for (const b of list) this.poseBough(b);
+  }
+  /** write one bough's cards for its state: leaf scale 1 − e and blossom scale e (e eased by Ease.outBack while
+   *  blossoming); a mesh with nothing to show is hidden (no draw call) */
+  poseBough(b) {
+    const Bo = this.boughs, B = BOUGH;
+    const k = Math.min(1, b.t / B.grow), e = b.on ? Ease.outBack(k) : 1 - k, l = b.on ? 1 - k : k;
+    for (const c of Bo.cards) {
+      if (c.b !== b) continue;
+      _m.compose(c.p, c.q, _s.setScalar(Math.max(0, e) * c.s)); Bo.bloom.setMatrixAt(c.slot, _m);
+      _m.compose(c.p, c.q, _s.setScalar(Math.max(0, l) * c.s)); Bo.leaf.setMatrixAt(c.slot, _m);
+    }
+    Bo.bloom.instanceMatrix.needsUpdate = true; Bo.leaf.instanceMatrix.needsUpdate = true;
+    const busy = (x) => x.t < B.grow;
+    Bo.bloom.visible = Bo.list.some((x) => x.on || busy(x));
+    Bo.leaf.visible = Bo.list.some((x) => !x.on || busy(x));
+  }
+  /** blossom (on) or return to leaf one bough by name (north, east, south, west): `instant` swaps at once, otherwise
+   *  the blossom cards grow 0 → 1 over BOUGH.grow s (Ease.outBack) while the leaf cards shrink, and this.fx (set by the
+   *  act1 module) drops BOUGH.petals petals from the cluster. Unknown name → false */
+  setBough(name, on, instant = false) {
+    const Bo = this.boughs, b = Bo && Bo.list.find((x) => x.name === name);
+    if (!b) return false;
+    on = !!on;
+    if (b.on === on) { if (instant && b.t < BOUGH.grow) { b.t = BOUGH.grow; this.poseBough(b); } return true; }
+    b.on = on;
+    b.t = instant ? BOUGH.grow : 0;
+    this.poseBough(b);
+    if (!instant && on && this.fx && this.fx.petals) {
+      const p = this.greatTree.group.localToWorld(_p.copy(b.c));
+      this.fx.petals(p.x, p.y - 2, p.z, BOUGH.petals, BOUGH.ball / 2);
+    }
+    return true;
+  }
+  /** { north, east, south, west }: blossomed (the target state, so a bough growing in counts) */
+  boughState() {
+    const out = {};
+    for (const b of BOUGHS) out[b.name] = false;
+    if (this.boughs) for (const b of this.boughs.list) out[b.name] = b.on;
+    return out;
   }
   setBloom(on) {
     const t = this.greatTree;
@@ -662,6 +1006,23 @@ export class Scenery {
   }
   update(dt) {
     const t = (this._t = (this._t || 0) + dt);
+    if (this.boughs) for (const b of this.boughs.list) if (b.t < BOUGH.grow) { b.t = Math.min(BOUGH.grow, b.t + dt); this.poseBough(b); }
+    const R = this.rings;
+    if (R && R.t < HEAL_SC.ringEase) {
+      R.t = Math.min(HEAL_SC.ringEase, R.t + dt);
+      const k = R.t / HEAL_SC.ringEase;
+      R.glow = R.from + (R.to - R.from) * k * k * (3 - 2 * k);
+      R.mat.userData.glowK.value.set(R.glow, R.glow);
+    }
+    const P = this.spring;
+    if (P && P.on && P.t < HEAL_SC.grow) { P.t = Math.min(HEAL_SC.grow, P.t + dt); P.group.scale.setScalar(Math.max(1e-3, Ease.outBack(P.t / HEAL_SC.grow))); }
+    for (const T of this.thorns.values()) {   // a cut ring withering away
+      if (!T.cut || T.t >= GATES.thornvine.wither) continue;
+      T.t = Math.min(GATES.thornvine.wither, T.t + dt);
+      const k = T.t / GATES.thornvine.wither;
+      T.ring.scale.y = Math.max(1e-3, 1 - k * k);
+      if (k >= 1) T.ring.visible = false;
+    }
     for (const s of this.shells.values()) {
       if (!s.group.visible) continue;
       s.spin.rotation.y = t * 0.9 + s.ph;

@@ -50,7 +50,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 |---|---|---|
 | `js/main.js` | boot (renderer, assets, world, scene, warm-up, title), the frame loop `runFrame` | §3 |
 | `js/clock.js`, `js/events.js` | fixed-step clock and hit-stop; event bus and `EV` names | §4, §5 |
-| `js/modules.js` | the module registry (nine modules) | §6 |
+| `js/modules.js` | the module registry (ten modules) | §6 |
 | `js/core.js`, `js/util.js` | `G`, guarded audio calls, `store`, `spriteUrl`; maths, RNG, noise, easing, conventions, `LAYER` | §1 |
 | `js/tune.js`, `js/settings.js` | `TUNE` groups; settings schema and persistence | §16, §12 |
 | `js/game.js` | session, save, transitions, input routing, step and render orchestration, module host | §3, §6 |
@@ -63,15 +63,18 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/phys.js`, `js/world-collide.js` | movement collision; colliders, ground, probes, eye keep-out (World mixin) | §9, [WP3](wp/WP3.md) |
 | `js/world.js`, `js/world-const.js`, `js/props.js`, `js/models.js`, `js/world-mod.js` | world generation, prop and character models, module `wp9-world` (landmarks, signs, lamps, animation, culling of world-space meshes) | §9, [WP9](wp/WP9.md) |
 | `js/world-post.js` | `attachPost(W)`: post-pass solids become colliders after generation (`POST_LISTS`) | §9.5 |
+| `js/gates.js` | gate objects as pure data (S-013): `GATES` (the thornvine row: tool, hits, wither, line, cue), `gateFlag(id)` → `gate:<id>`, the home rings `THORNS` and `THORN_RING`, `thornCut(S, id)` | §9.5, §10 |
 | `js/combat.js`, `js/targeting.js`, `js/interact.js`, `js/spawn.js` | sword hit test, damage, kills, hurt, dizzy; module `wp4-targeting` (lock-on, aim friction, crosshair interaction); gameplay input, talk, shop, chests, pedestal, sim-time scheduler; spawner | §10, [WP4](wp/WP4.md) |
 | `js/entities.js`, `js/bosses.js`, `js/fight.js`, `js/npcs.js`, `js/fx-ground.js`, `js/actors-mod.js`, `js/audio-bus.js`, `js/audio.js` | enemies and projectiles, bosses, boss fights, villagers, ground telegraphs, module `wp5-actors`, event-driven audio, the sound engine | §10, §14.4, [WP5](wp/WP5.md) |
 | `js/cutscenes.js` | pedestal, handover and ending cutscenes (the Catchers' handover, the bloom watchers), world anchors | §7.5, [WP1](wp/WP1.md) |
+| `js/act1-mod.js` | module `act1` (Act I deepened): when the Great Tree's seed boughs blossom (S-009; the boughs are built by `Scenery.buildBoughs` in `js/scatter.js`), `G.debug.tree`; the music refresh on the Place beat (S-010); the healed regions (S-011: when each region heals and its sound, the lighthouse lamp's day state until `nellHome`, the Cairn crystal's night pulse and hum; Scenery draws the fairy rings and the warm spring, `Scenery.buildRings` / `buildSpring`, wp9-world the glow-moss, the lamp room's day glow, the day beam and the crystal pulse, `healSet`), `G.debug.heal`; the thornvine rings (S-013: each ring from the save on a session, the first-person rustle cue; `combat.js` `swingThorns` / `cutThorn` cut them, `interact.js` `openPouch` opens the gem pouch, `Scenery.buildThorns` draws them), `G.debug.thorns` | §6 |
 | `js/input.js`, `js/input-lock.js`, `js/touch.js`, `js/keybinds.js`, `js/padbinds.js` | input, pointer lock, touch controls; keyboard bindings and controller buttons (pure; unit-tested in `tests/keys.test.js`, `tests/padbinds.test.js`) | §11, [WP6](wp/WP6.md) |
 | `js/ui.js`, `js/hud/*.js`, `styles.css`, `index.html` | HUD, menus, dialogue, title, module `wp6-hud` | §15, [WP6](wp/WP6.md) |
 | `js/toon.js`, `js/scatter.js`, `js/fx.js`, `js/perf/perf.js`, `js/perf/lod.js`, `js/perf/grass.js` | materials, instanced scenery, particles, module `wp7-perf` (culling, LOD, cutaway, lights, warm-up, resolution), tree proxies, near grass | §14.2, [WP7](wp/WP7.md) |
 | `js/perf/dynres.js` | the dynamic-resolution decisions: `dynDecide`, `dynPause`, `titlePace`, `clampDyn` (pure; unit-tested in `tests/dynres.test.js`) | §14.2 |
 | `js/sky.js`, `js/terrain.js`, `js/atmo.js`, `js/ambient.js`, `js/assets.js`, `assets/manifest.js` | sky and fog, terrain and water, module `wp8-atmo`, ambient particles, asset loader, manifest | §14, [WP8](wp/WP8.md) |
 | `js/debug/debug.js`, `js/debug/gpu-timer.js`, `js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js` | `G.debug`, GPU timer, test runner and suites | §17, §18 |
+| `js/sky-home.js` | what the home sky shows by save and hour: the day counter (`dayIndex`, `rollDay`: `S.flags['clock.day']` +1 at each 05:00 of the running clock) and Mote's light on the sky isle (`moteLightOn`, `MOTE_LIGHT`, `motePos`) (pure; unit-tested in `tests/sky.test.js`) | §14.3 |
 | `js/pwa.js`, `manifest.webmanifest`, `assets/ui/app-icon-*.png` | service-worker registration for the Pages build only (`swPlan`, `registerServiceWorker`; unit-tested in `tests/pwa.test.js`); the web manifest and its icons | §14.5 |
 | `tools/build-pages.mjs`, `tools/sw-template.js`, `tools/make-app-icons.mjs` | the Pages build and its checks (`buildPages`, `checkPwa`), the service worker's code, the icon generator | §14.5 |
 
@@ -195,7 +198,7 @@ export default {
 
 The registry, in call order: `wp1-feel` (`view/feel.js`), `wp2-viewmodel` (`view/viewmodel.js`), `wp3-player-fx`
 (`player-fx.js`), `wp4-targeting` (`targeting.js`), `wp5-actors` (`actors-mod.js`), `wp6-hud` (`hud/hud.js`), `wp7-perf`
-(`perf/perf.js`), `wp8-atmo` (`atmo.js`), `wp9-world` (`world-mod.js`).
+(`perf/perf.js`), `wp8-atmo` (`atmo.js`), `wp9-world` (`world-mod.js`), `act1` (`act1-mod.js`).
 
 - `game._call(hook, a, b, c)` wraps every call in try/catch; errors are counted in `game.modErrs` (`'name.hook'`) and the
   first 5 per hook are logged while `G.debugOn`. A broken module never stops the loop. `game.addModule(m)` adds one at
@@ -388,6 +391,7 @@ streams, so the main stream (and with it the scatter) of a seed stays stable.
 | `W.lanterns [{ id: 'lantern1'…'lantern4', kind: 'lantern', x, y, z, rot, paper: { x, y, z }, at }]` | Mayor Ribbit's parade lanterns (`at`: `altar`, `signpost`, `shop`, `meadow`). `placeLanterns()` runs last in `generate()`, after `placeShells()`, on its own RNG (`seed × 53 + 7`) with the same guarantees: nothing added to any other list (a lantern has no collider), `W.walk` / `W.reach` restored. Each spot is inside `TUNE.world.paradeR − 6` of the plaza centre, flat (slope < 0.45), ≥ 2.2 m off the paths and off the z = 9 test line, clear of solids, colliders, bridges, chests, interactables, NPC spots and the spawn, ≥ 8 m from the others and reachable; 160 random tries per centre, then a 0.5 m scan (the Meadow spot tries four points along its path). `generateWorld(seed, { lanterns: false })` skips the pass. Not interactables: `tickErrands` lights them |
 | `W.secrets [{ id, landmark, kind: 'secret', x, y, z, rot, at }]` | The landmark keepsakes (`SECRETS` in `js/data.js`: `acorn` woods, `stone` peaks, `bottle` shores, `pouch` meadow; none at the Great Tree). `placeSecrets()` runs last in `generate()`, after `placeLanterns()`, as a pure scan with no RNG draws and the same guarantees: nothing added to any other list (a keepsake has no collider), `W.walk` / `W.reach` restored. Each spot is on rings 0.6–3 m outside its landmark's collider (`prop.r`), every 5°: dry, walkable (slope < 0.7), off bridges and arenas, clear of every solid and collider but its own landmark's (by 0.5 m), of chests, interactables, NPC spots, rainbow shells and parade lanterns, and reachable. The lowest cost wins: the angle (`at`, rad) off the side away from the region's path (the lighthouse: toward the nearest sea), then 0.35 per metre out. Only with nothing valid within 3 m (the cairn's needle summit, unreachable on most seeds) does it widen out to 40 m (`SECRET_RING`), so the stone lies as close below the cairn as Pip can stand. `rot`: facing out from the landmark. `generateWorld(seed, { secrets: false })` skips the pass. Not in `W.interact`: `interactables()` offers the ones not found |
 | `W.reasons [{ id, kind, x, y, z, rot, attach?, local?, solid?, rings? }]` | The Catchers' kind reasons (S-004, `docs/roadmap/bible/atlas-home.md#placeReasons`), in this save-stable order: `home:reason-grumble-2`, `-1`, `-3` (`nightlight`: three unlit night-lights 1.2 m apart along the Woods arena sign's facing, the middle one 1.5–3.5 m from the sign on its side away from the path), `home:reason-rings` (`rings`: per woods clearing, the indices of the `glowshroom` deco within 2.2 m of its fairy ring; data only until S-011), `home:reason-pinch-spyglass` and `-tally` (`attach: 'shores'`: on the lighthouse gallery at r 1.3 m, bearing 200°, and on its door; positions go through the landmark's model transform, `LIGHTHOUSE` in `js/props.js`), `home:reason-frost-scarf` (`solid: { r: 0.5 }`) and `-cradle`, ≥ 20 m from the Peaks arena centre. `placeReasons()` runs after `placeSecrets()` on its own stream `RNG(seed × 67 + 13)` with the atlas default rule (dry, walkable, slope < 0.5, off the path band, off bridges and arenas, clear of solids, colliders, chests, interactables, NPC spots and every earlier pass item, reachable); nothing added to any other list, `W.walk` / `W.reach` restored. `generateWorld(seed, { reasons: false })` skips it. `attachPost(W)` (`js/world-post.js`, called by `main.js` only) adds the scarf rock's circle collider (kind `post`) after generation, so prints and walk are unchanged. The middle night-light, the tally and the cradle are interactables of kind `reason` (`Look`, `REASONS` in `js/data.js`) |
+| `W.thorns [{ id, region, kind: 'thornvine', x, y, z, solid: { r: 1.9, h: 1.1 }, cache: { gems: 15 } }]` | The thornvine rings the Shiny Sword cuts (S-013, `docs/roadmap/bible/atlas-home.md#placeThorns`), in this save-stable order: `home:thorn-woods`, `-peaks`, `-shores`, `-meadow` (`THORNS` in `js/gates.js`: anchors (−22, −60), (85, 30), (30, 95), (−80, 40)). `placeThorns()` runs after `placeReasons()` on its own stream `RNG(seed × 71 + 17)`: `postNear(anchor, 0, 14)` (the ring doubled when nothing is valid) where the default rule (`postOk`) holds in the anchor's region, every 1 m cell centre within 2.4 m is walkable, reached and clear of solids and colliders (1 m), interactables and NPC spots (2.5 m), ≥ 6 m from chests and ≥ 2 m from every earlier pass item. Its reach is `postReach(['reasons'])`: the walk grid with the scarf rock stamped in. `generateWorld(seed, { thorns: false })` skips it. `attachPost` gives each ring a circle collider of kind `thornvine` from the highest ground under it to 1.1 m above; a cut ring's collider goes inactive. The pouch at the centre is an interactable of kind `pouch` (`Open · Gem pouch`) once the ring is cut, until `S.chests[id]`; it is no `W.chests` entry |
 
 **9.3 Colliders.** `W.colliders`, hashed in 4 m cells: `{ x, z, r (bounding), kind, shape: 'circle'|'obb'|'star', hx, hz,
 rot, y0, y1, camTop, rEye, stand, over, canopy, body, … }`. Heights are baked from `COLLIDER_H` (per kind) unless a prop
@@ -430,12 +434,16 @@ writes only its own list. The rules:
   `generateWorld(seed, { <pass>: false })` builds the world without it (the "changes nothing else" tests).
 - **Touches nothing it does not own.** No additions to `props`, `deco`, `colliders`, `reserved`, `interact`,
   `chests`, `npcSpots`, `bridges` or any other generator list; it saves `[W.walk, W.reach]`, computes its own reach
-  (`this.bfs(this.buildWalk())`, the `placeShells` pattern) and restores them. Its `ok(x, z)` keeps clear of every
+  (`this.bfs(this.buildWalk())`, the `placeShells` pattern; `postReach(lists)` also stamps the earlier passes' solids in)
+  and restores them. The shared helpers are `postOk(x, z, reach, pd)` (the atlas default rule) and `postNear(R, ax, az,
+  r0, r1, valid)` (160 tries in the ring, a 0.5 m scan, then the ring doubled). Its `ok(x, z)` keeps clear of every
   earlier pass's items, never the other way round. Positions are rounded to 0.001 m. Placement never reads the save:
   what shows is decided at runtime from `S.flags`.
-- **`attachPost` rule.** An item that must block Pip declares `solid: { r }` in its own record instead of adding a
-  collider. `attachPost(W)` (`js/world-post.js`) walks every list in `POST_LISTS` (today `['reasons']`) and adds one
-  circle collider of kind `post` (`COLLIDER_H.post`: h 0.67) per solid item with `W.addDynamicCollider`; it runs once
+- **`attachPost` rule.** An item that must block Pip declares `solid: { r, h? }` in its own record instead of adding a
+  collider. `attachPost(W)` (`js/world-post.js`) walks every list in `POST_LISTS` (today `['reasons', 'thorns']`) and adds
+  one circle collider per solid item with `W.addDynamicCollider`: kind `post` (`COLLIDER_H.post`: h 0.67) or the item's
+  own kind where `POST_KIND` names one (`thornvine`), `h` m above the highest ground under it when `solid.h` is given; a
+  gate that opens sets the collider's `active` to false. It runs once
   (`W._postAttached`). Only `main.js` calls it, right after `generateWorld(seed)`; tests and the prints never do, so
   `tests/fixtures/world-prints.json`, `walk` and `reach` stay byte-identical.
 - **Tests.** In `tests/world.test.js`: with and without the pass equal on `placementPrint`, `fingerprint`, `walk`,
@@ -453,9 +461,10 @@ writes only its own list. The rules:
 | g7 | `placeLanterns` (guard `lanterns`) | 53, 7 | shipped | `lanterns` |
 | g8 | `placeSecrets` (guard `secrets`) | none (scan) | shipped | `secrets` |
 | 1 | `placeReasons` (guard `reasons`) | 67, 13 (`7151 × 67 + 13` on the home seed) | S-004 | `reasons` |
+| 2 | `placeThorns` (guard `thorns`) | 71, 17 | S-013 | `thorns` |
 
 g1–g5 are the generator's own streams; g6–g8 and row 1 are post-passes. A new pass takes the next row of the atlas
-table (row 2 `placeThorns` 71, 17 is S-013); append, never renumber. No two streams collide on seeds 1–200 except the
+table; append, never renumber. No two streams collide on seeds 1–200 except the
 generator's own pair at seed 1 (g2 and g5, shipped). To add one: a `place<Name>()` method with the rules above, its
 guard line after the last pass in `generate()`, its list in §9.2, its key in `POST_LISTS` if it has solids, and the
 tests above.
@@ -831,7 +840,11 @@ no code change.
 [WP8](wp/WP8.md).
 
 - Camera far plane 300 m. The sky lives in the main scene at depth 1: a gradient dome drawn after the opaque world, then
-  one sprite draw for the painted sun, moon, clouds, horizon isles and sky isle; stars only on a darkened sky.
+  one sprite draw for the painted sun, moon, clouds, horizon isles and sky isle; stars only on a darkened sky. One more
+  quad in that draw is Mote's light (S-011b): additive, on the sky-isle card right after it (atlas key `horizon_window`,
+  a canvas gradient until S-064's sprite), placed by the `uMote` uniform each frame (`Sky.updateMote`); on one night in
+  three (`sky-home.js moteLightOn`), fading over 2 s, crossing the card in ≈ 22 s and back after a 60 s pause. Not added
+  without the painted sky isle.
 - Fog: `sky.js` replaces three.js's fog chunks at import: radial distance, coloured by the dome in the fragment's own
   direction (no seam at the horizon), per region near / far and tint (`TUNE.atmo.fog`), closer at dusk, night and in
   arenas, full before 270 m. The Great Tree and every `W.landmarks` entry are capped (0.30 / 0.45) so they read across the
@@ -851,10 +864,14 @@ no code change.
   never within 1.5 m), gulls over the shores, morning light shafts under woods crowns.
 
 **14.4 Audio** (`js/audio.js`, `js/audio-bus.js`) — detail: [WP5](wp/WP5.md). `core.js` wraps every call: `sfx(name,
-opts)`, `music(track)`, `audioInit()`, `toggleMute()`, `isMuted()`; `?noaudio=1` makes them no-ops. `G.audio.sfx(name,
+opts)`, `music(track)`, `musicLayer(n)`, `audioInit()`, `toggleMute()`, `isMuted()`; `?noaudio=1` makes them no-ops. `G.audio.sfx(name,
 { x, y, z, vol, rate, pan, dur, bus, at })`: a world point gives pan, distance gain (ref 2.5 m, silent by 45 m) and a
 low-pass behind the listener. Also `play, listener, place, emitter (≤ 6 live), ambience, heartbeat, duck, claim, defer,
-config, setVolumes, render (offline), info`. `audio-bus.js` plays sounds from events (steps per surface, jump, land, the
+config, setVolumes, render (offline), info, layer`. Music layers (S-010, art-audio `#music-format`): a track may add a
+`counter` melody, an `arp2` line and `layers { part: minLevel }` (+ `startLayer`, default 9); `G.audio.layer(n)` sets the
+level 0-9, taken at the next bar. `game.updateMusic()` sets it to the Starseeds placed (3 after the bloom), so the
+village theme gains comp, harp arpeggio, then flute counter and sparkle; module `act1` refreshes it on the Place beat.
+`audio-bus.js` plays sounds from events (steps per surface, jump, land, the
 three swings, hits, clink, kills, hurt, dizzy, dash, pickups, potion, item-get fanfare, chests, view switch, lock on /
 off, every telegraph, shockwave rumble, boss intro, region ambience beds, music ducking in dialogue and the shop) and
 claims the old direct-call names for that frame so nothing plays twice. The low-health heartbeat follows the HUD's beat
@@ -963,6 +980,7 @@ comparison only).
 | `info()`, `cam()`, `player()`, `lock()`, `game()`, `world()` | snapshots |
 | `loadSave(obj) → S.v` | stores a save object and Continues it (migrate + normalize; an older one leaves its backup), from the title or in play |
 | `flags.get(k)`, `flags.set(k, v)`, `flags.all()` | the story flags (`S.flags`): `set` → the new value, `false` for a key that fails `FLAG_KEY` or a value that is not `true` / a finite number; `v === null` deletes (debug only) |
+| `sky.moteLight(true \| false \| null)`, `day(n?)` | Mote's light forced on / off, `null` = the rule (→ `{ force, on, alpha, t, x, y }`); the day counter `S.flags['clock.day']` (sets it, → the day). `setTime` jumps do not add a day |
 | `scene.skip() → bool` | calls `game.skipScene` (null by default; a skippable running scene registers it) and returns `true`, else `false` |
 | `test.run(name = 'all', opts)`, `test.list()` | §18 |
 
@@ -975,11 +993,14 @@ Namespaces added by modules:
 | `G.debug.phys` | `state()`, `jumpTrace({ hold, run, sprint, frames, warm })`, `near(x, z, d)`, `warpSafe()`, `prints()` |
 | `G.debug.lockOn(target?)`, `lockInfo()`, `lockCandidates()` | lock-on |
 | `G.debug.actors` | `tokens()`, `telegraphs(n)`, `attack(e)`, `boss(name)` (woods `stomp\|spores\|summon`, shores `charge\|bubbles\|snap`, peaks `leap\|throw\|slide`), `ring(speed)`, `stage(type, o)` |
-| `G.debug.audio` | `info()`, `place(x, y, z)`, `render(…)`, `last()`, `clear()`, `names()` |
+| `G.debug.audio` | `info()`, `place(x, y, z)`, `render(…)`, `last()`, `clear()`, `names()`, `layer()` (the music layer level, S-010) |
 | `G.debug.hud` | `state()`, `audit()` (overlapping HUD, touch and card rectangles now), `petal(relDeg, dist)`, `telegraph(relDeg, dist, t, y)`, `hint(id, text)`, `fmt(text, device)`, `coach(step)`, `layout()` |
 | `G.debug.perf.*` | `state()`, `cull(on)` (false = everything at full detail), `dyn(k?)`, `lights(on?)`, `grass(on)`, `repack()` |
 | `G.debug.atmo` | `info()`, `caps()`, `applyCaps()`, `fogCap(obj, cap)`, `ripple(x, z, k)`, `snapFog()`, `features(patch)` (switch fog, caps, terrain layers incl. `terrainGrain`, sprites, water, gulls, shafts) |
 | `G.debug.wp9` | `info()`, `objects()`, `signInk()`, `losCrown(o)`, `losLandmarks(o)` |
+| `G.debug.tree` | `boughs()` → `{ north, east, south, west }`, each blossomed or not (S-009, module `act1`) |
+| `G.debug.heal` | `heal()` → `{ woods: { ringGlow, moss }, shores: { dayLamp }, peaks: { spring } }`: the healed states shown now (S-011, module `act1`) |
+| `G.debug.thorns` | `thorns()` → `{ id: { cut, hits, blocks, ringShown, scaleY, opened, x, z } }` for every thornvine ring (S-013, module `act1`) |
 
 ## 18. In-page tests (`js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`)
 
@@ -988,7 +1009,8 @@ entry each: `wp1`, `wp2:1/3`–`wp2:3/3`, `wp3`–`wp7`, `wp8:1/3`–`wp8:3/3`, 
 feel-basic combat-basic interact-basic save-migrate`); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
 tables, save schema, the settings store, the dynamic-resolution controller against simulated displays, the service-worker
 registration and the PWA build checks), `tests/smoke.mjs` (headless Chromium with software WebGL: New Game, then Continue a valid, a
-corrupt and a newer-version save, each load with stored settings: valid, wrong-typed, unreadable; no service worker),
+corrupt and a newer-version save, each load with stored settings: valid, wrong-typed, unreadable; no service worker;
+rebound keys and controller buttons; job `smoke`, one matrix entry per part: `core`, `keys`, `pad`),
 `tests/pwa.mjs` (the Pages build under `/game/`: install, offline play, an update, `?nosw=1`; §14.5) and
 `tests/playthrough.mjs` (a whole game from a clean `localStorage`: New Game, Shellby's intro, each guardian's arena walked
 into, beaten with `G.debug.killBoss()`, its handover played (three lines and the item-get, no Starseed dropped, the
@@ -1023,7 +1045,12 @@ await G.debug.test.list()                // [{ name, desc, tests, heavy }]
 
 | Suites | |
 |---|---|
-| in `'all'` | `smoke` (boot contracts, viewmodel composition and night lighting, extension points, collider / touch / projector / heart contracts, the debug-key gate), `look`, `feel-basic`, `combat-basic`, `interact-basic`, `save-migrate` (v6 → v7 through `loadSave`, the backup key, `flags.set / get`), one per area: `wp1` … `wp9`, and `act1` (`js/debug/tests/act1.js`, S-005 / S-006: each Catcher's handover played, a skip giving the same save state, a mid-scene save replaying it on Talk, Talk until the bloom, Continue keeps it sitting, the bloom sends it to nap, the bloom watchers; starts from the `tests/fixtures/saves/act1-*.json` fixtures through `G.debug.loadSave`) |
+| in `'all'` | `smoke` (boot contracts, viewmodel composition and night lighting, extension points, collider / touch / projector / heart contracts, the debug-key gate), `look`, `feel-basic`, `combat-basic`, `interact-basic`, `save-migrate` (v6 → v7 through `loadSave`, the backup key, `flags.set / get`), one per area: `wp1` … `wp9`, and `act1` (`js/debug/tests/act1.js`, S-005 / S-006 / S-008 / S-009 / S-010 / S-011 / S-011b / S-012: each Catcher's handover played, a skip giving the same save state, a mid-scene save replaying it on Talk, Talk until the bloom, Continue keeps it sitting, the bloom sends it to nap, the bloom watchers, Shellby's first instalment, one seed bough blossomed per placed seed (at once on Continue, within 10 s of a Place beat), each cluster in sight from the plaza, the boughs' draw calls in the four WP7 views; S-010: the village theme's layer level per fixture and after the Place beat; S-011: the healed states per fixture (at once on Continue), a placement healing within 10 s with its one sound, the lighthouse back to shipped at `nellHome`, the Cairn's night pulse and hum, the heal parts picked by their glow, the main-pass calls of the Woods arena, Peaks arena and Peaks Summit views with every region healed; S-011b: Mote's light
+shown and moving on night 0, hidden on night 1 and by day, inside the one sky-sprite draw, the 05:00 day rollover, Hoot's
+star line once at night; S-012: each villager's Act I memory line once, never in the same Talk as Shellby's instalment or
+Hoot's star line, none before a guardian is calmed; S-013: the starter sword bouncing off a thornvine ring with its line
+and the rustle within 8 m, the Shiny Sword cutting it in three hits (the count resetting after 4 s), the gem pouch's 15
+gems once, Continue keeping both, and the rings' main-pass calls in the Woods and Shores views; starts from the `tests/fixtures/saves/act1-*.json` fixtures through `G.debug.loadSave`) |
 | heavy (run by name) | `probe` (TP arm vs colliders, `{ n }`), `sweep` (perf sweep: 9 locations × 4 directions per view, `{ modes, ms, settle, time }`), `wp1-heavy`, `wp2-heavy` (vm GPU; run at 1920×1080), `wp3-heavy` (`{ n, walks, per, tree }`), `wp4-matrix`, `wp5-heavy` (boss masher check, audio levels), `wp6-heavy` (overlap audit), `wp7-hitch` (run first in a fresh page), `wp7-sweep` (budget gate; `{ modes, locs, dirs, ms, reps, settle, time, gate }`), `wp8-perf`, `wp9-heavy` |
 
 Each test starts from a deterministic state: manual clock, `Math.random` seeded, play with no modal, cutscene or fight,

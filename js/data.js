@@ -1,4 +1,6 @@
 // Tunables + content tables: regions, enemies, bosses, NPC dialogue, shop, signs.
+import { THORNS, thornCut } from './gates.js';
+
 export const CFG = {
   seed: 7151,
   playerSpeed: 4.4,            // base run (RULINGS); the movement numbers live in TUNE.move (WP3)
@@ -277,6 +279,76 @@ export function shellbyInstalment(S) {
   return null;
 }
 
+// ---------------------------------------------------------------- Hoot notices the moving light (S-011b)
+// Once, at night (the dusk-to-dawn window of nightAmount: 19.8 h to 4.6 h) once a Starseed is home, a Talk with Hoot starts
+// with this box (prepended in interact.js talkTo, like Shellby's instalments) and marks it seen in S.flags[key]. Nothing
+// explains the light (story.md #act-I-sky): II.M names Mote later.
+/** Miso's thornvine hint (S-013): her last line while Pip has the Shiny Sword and a thornvine ring is still uncut */
+export const MISO_THORN = { t: 'home.npc.miso.thorn', text: 'That Shiny Sword cuts thornvine, you know. Those purple brambles out in the wilds are hiding something~' };
+export const HOOT_STAR = { key: 'seen:hoot.star', t: 'home.npc.hoot.star.1', text: 'Hoo. A star that moves. Stars do not move. I have written to myself about it.' };
+/** Hoot's star box for a Talk at `hour` → HOOT_STAR or null. Pure */
+export function hootStar(S, hour) {
+  if (!S || (isObj(S.flags) && S.flags[HOOT_STAR.key])) return null;
+  if (!(hour >= 19.8 || hour < 4.6)) return null;
+  return placed(S) >= 1 ? HOOT_STAR : null;
+}
+
+// ---------------------------------------------------------------- villager memory lines (story.md #memory-lines, S-012)
+// Tone rule A10: once per act each villager names one specific thing this player did. Per act and villager, an ordered
+// list of save facts; the first that holds is spoken once, as a box before the villager's lines on a Talk (interact.js
+// talkTo, after an instalment / the star box, which win: the memory line waits for the next Talk), and marked in
+// S.flags['mem:<npc>:<act>']. The last row always holds. Only Act I ships here (S-170, S-260, S-291 add the others).
+const memRows = (npc, rows) => rows.map(([when, text], i) => ({ when, t: `home.npc.${npc}.mem.1.${i + 1}`, text }));
+const always = () => true;
+const beat = (S, id) => !!(isObj(S && S.bosses) && S.bosses[id]);
+const firstCalm = (S, id) => isObj(S && S.flags) && S.flags['calm:' + id] === 1;
+export const MEMORY_LINES = {
+  1: {
+    shellby: memRows('shellby', [
+      [(S) => firstCalm(S, 'peaks'), 'You went to Frostbun first? Brave. I\'d have started with the one that doesn\'t sit on you.'],
+      [(S) => firstCalm(S, 'woods'), 'Grumble first! Good thinking. Get the grumpiest one out of the way, that\'s what I always say.'],
+      [(S) => firstCalm(S, 'shores'), 'Pinch first? He\'ll be proud. He likes being first. Don\'t tell the others.'],
+      [always, 'You\'re getting brown from all that sun, little sprout. It suits you.'],
+    ]),
+    ribbit: memRows('ribbit', [
+      [(S) => errands.state(S, 'clover') === 2, 'Clover tells me you found all five rainbow shells. I\'m having a certificate made. On a leaf.'],
+      [(S) => secrets.count(S) >= 2, 'Hoot says you\'ve been poking round the backs of things. Very civic. Very nosy. I approve.'],
+      [always, 'You calmed a guardian before lunch! I\'ve never calmed anything before lunch. Not even myself.'],
+    ]),
+    miso: memRows('miso', [
+      [(S) => shop.plushies(S) >= 1, 'How\'s your plushie? Have you named it? You should name it. Not something silly~'],
+      [(S) => S.swordLevel === 2, 'That Shiny Sword suits you. Swish swish~ Still no refunds, though.'],
+      [always, 'You\'re my best customer. You\'re also my only customer under a metre tall~'],
+    ]),
+    clover: memRows('clover', [
+      [(S) => errands.state(S, 'clover') === 2, 'My shells glow every sunset now. Every single one. Because of you!'],
+      [(S) => beat(S, 'shores'), 'You beat Captain Pinch! Was his hat too small? Tell me his hat was too small.'],
+      [always, 'You\'re an explorer now. Real explorers write things down. I\'ll lend you a pencil.'],
+    ]),
+    hoot: memRows('hoot', [
+      [(S) => beat(S, 'woods'), 'My paper on your gentle defeat of Grumble Shroom has been very well received. By me.'],
+      [(S) => secrets.count(S) >= 2, 'You\'ve found some of the old keepsakes! Each one\'s a footnote to history. I adore a footnote.'],
+      [always, 'I\'ve started a notebook just about you. It\'s mostly question marks. Good ones.'],
+    ]),
+    digby: memRows('digby', [
+      [(S) => secrets.count(S) >= 1, 'Found one of the round-the-back things, did you? Told you. Tall things keep secrets.'],
+      [(S) => beat(S, 'peaks'), 'Frostbun sat on my roof again. Said you hop well. High praise, from a bun.'],
+      [always, 'You walk like somebody with somewhere to be. I can hear it. Good for you.'],
+    ]),
+  },
+};
+/** the memory line `npcId` says on this Talk → { key: 'mem:<npc>:1', t, text } (the first Act I row that holds) or null:
+ *  Act I is over (S.flags.wennaAwake), no guardian beaten yet, already said, or no list for this villager. Pure */
+export function memoryLine(npcId, S) {
+  if (!S) return null;
+  const flags = isObj(S.flags) ? S.flags : {};
+  if (flags.wennaAwake || !SEED_ORDER.some((id) => beat(S, id))) return null;
+  const rows = Object.hasOwn(MEMORY_LINES[1], npcId) ? MEMORY_LINES[1][npcId] : null, key = 'mem:' + npcId + ':1';
+  if (!rows || flags[key]) return null;
+  const row = rows.find((r) => r.when(S));
+  return row ? { key, t: row.t, text: row.text } : null;
+}
+
 // ---------------------------------------------------------------- villager errands
 // One small favour per villager, unlocked by progress. State lives in the save (js/save.js, v3): S.errands[id] is
 // 0 (not started), 1 (started) or 2 (done); each item is a flag in S.shells (the save's errand item flags) under its
@@ -413,7 +485,8 @@ export const NPCS = [
   {
     id: 'miso', name: 'Miso', key: 'npc_cat', wander: 0, shop: true,
     // after the bloom or before, her first line; once the shop is bought out, a line about her guardian plushies
-    // (PLUSHIES): in stock, some bought, all three bought. Without plushie news her lines are unchanged
+    // (PLUSHIES): in stock, some bought, all three bought. Without plushie news her lines are unchanged. Last, with the
+    // Shiny Sword while a thornvine ring is still uncut (S-013), her thornvine hint (MISO_THORN)
     lines(S) {
       const out = [S.ending ? 'Mrrow~ The whole isle smells like blossoms now. Business is blooming too!' : 'Mrrow~ Welcome to Miso\'s! Everything on the counter is shiny and nothing is refundable.'];
       const got = shop.plushies(S), stock = shop.inStock(S);
@@ -421,6 +494,7 @@ export const NPCS = [
       else if (stock > 0 && got === 0) out.push('Psst... I stitched little plushies of the guardians you calmed down. Soft as a sunny nap, and only 80 gems each~');
       else if (stock > 0) out.push('Your plushies are keeping my counter company. I have another one ready if you want it~');
       else if (got > 0) out.push('I keep your plushies right here on the counter, so the whole village can wave at them. Calm another guardian and I will stitch one more~');
+      if (S.swordLevel >= 2 && THORNS.some((t) => !thornCut(S, t.id))) out.push(MISO_THORN.text);
       return out;
     },
   },

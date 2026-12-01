@@ -3,6 +3,7 @@
 // the walk grid and the collider hash live in world-collide.js.
 import { RNG, makeNoise, clamp, lerp, smoothstep, sampleSpline, distToSeg, len2, angDiff, TAU, hash2 } from './util.js';
 import { REGION, SIGNS, DOOR_LINES, SECRETS } from './data.js';
+import { THORNS, THORN_RING } from './gates.js';
 import { world as TW } from './tune.js';
 import { WorldCollide, shapeDist } from './world-collide.js';
 import { SIZE, HALF, N, CHUNK, NCH } from './world-const.js';
@@ -58,6 +59,7 @@ export class World {
     this.lanterns = [];   // paper lanterns for Mayor Ribbit's parade (placeLanterns, a post-pass)
     this.secrets = [];    // the landmark keepsakes (placeSecrets, a post-pass)
     this.reasons = [];    // the Catchers' kind reasons by their arenas (placeReasons, a post-pass)
+    this.thorns = [];     // thornvine rings round small gem caches (placeThorns, a post-pass)
     this.carved = 0;
     // WP9 foundation shadow (scatter()): what the foundation had and WP9 does not (ghost solids and colliders, reservations
     // tagged t = 2) and its terrain before WP9's own edits, so the main stream draws exactly what the foundation drew
@@ -97,7 +99,8 @@ export class World {
 
   // ------------------------------------------------------------------ generation
   /** o.shells = false skips the rainbow-shell post-pass, o.lanterns = false the parade-lantern one, o.secrets = false
-   *  the landmark-keepsake one and o.reasons = false the Catchers' reasons (tests compare the island with and without them) */
+   *  the landmark-keepsake one, o.reasons = false the Catchers' reasons and o.thorns = false the thornvine rings (tests
+   *  compare the island with and without them) */
   generate(o = {}) {
     const t0 = performance.now();
     const T = (this.genT = {});
@@ -132,6 +135,7 @@ export class World {
     if (o.lanterns !== false) { this.placeLanterns(); lap('lanterns'); }
     if (o.secrets !== false) { this.placeSecrets(); lap('secrets'); }
     if (o.reasons !== false) { this.placeReasons(); lap('reasons'); }
+    if (o.thorns !== false) { this.placeThorns(); lap('thorns'); }
     this.genMs = performance.now() - t0;
   }
 
@@ -1755,42 +1759,18 @@ export class World {
    *  2.2 m), off bridges, outside every arena and its 5 m ring, ≥ 1 m from solids and colliders, ≥ 2.5 m from chests,
    *  interactables and NPC spots, ≥ 2 m from every shell, parade lantern, keepsake and earlier reason item (the three
    *  night-lights stand 1.2 m apart in their row), and reachable from the spawn. The lighthouse items are attached to
-   *  the landmark (no draws, no ok): their world positions go through its model transform (props.js LIGHTHOUSE) */
+   *  the landmark (no draws, no ok): their world positions go through its model transform (props.js LIGHTHOUSE). Entry 9,
+   *  `home:heal-spring`, is no reason but the Peaks' healed state (S-011): the same pass and rules, appended last */
   placeReasons() {
     const R = new RNG(this.seed * 67 + 13), keep = [this.walk, this.reach];
     const reach = this.bfs(this.buildWalk());
     this.walk = keep[0]; this.reach = keep[1];
     const out = [], earlier = (this.shells || []).concat(this.lanterns || [], this.secrets || []);
     const row = new Set(['nightlight']);   // items of one row may stand closer than 2 m to each other
-    const ok = (x, z, kind, pd = 2.2) => this.hAt(x, z) > 0.3 && this.walkable(x, z) && this.slopeAt(x, z) < 0.5 && this.pathDAt(x, z) >= pd
-      && this.bridgeAt(x, z) === null && !this.inArena(x, z, 5) && !this.solidNear(x, z, 1.0) && !this.colliders.some((c) => shapeDist(c, x, z) < 1.0)
-      && !this.chests.some((c) => len2(c.x - x, c.z - z) < 2.5) && !this.interact.some((it) => len2(it.x - x, it.z - z) < 2.5)
-      && !Object.values(this.npcSpots).some((q) => len2(q.x - x, q.z - z) < 2.5) && !earlier.some((q) => len2(q.x - x, q.z - z) < 2)
-      && !out.some((q) => q.x != null && !(row.has(kind) && q.kind === kind) && len2(q.x - x, q.z - z) < 2) && this.isReached(reach, x, z, false);
+    const ok = (x, z, kind, pd = 2.2) => this.postOk(x, z, reach, pd) && !earlier.some((q) => len2(q.x - x, q.z - z) < 2)
+      && !out.some((q) => q.x != null && !(row.has(kind) && q.kind === kind) && len2(q.x - x, q.z - z) < 2);
     const r3 = (v) => +v.toFixed(3);
-    // nearest valid to (ax, az) in the ring r0..r1: 160 random tries, a 0.5 m scan nearest the centre, then the ring
-    // doubled (r1 * 2 + 4) the same way. Positions are checked as stored (rounded to 0.001 m)
-    const near = (ax, az, r0, r1, valid) => {
-      const scan = (lo, hi) => {
-        let best = null, bd = Infinity;
-        for (let dz = -hi; dz <= hi; dz += 0.5) for (let dx = -hi; dx <= hi; dx += 0.5) {
-          const d = Math.hypot(dx, dz), x = r3(ax + dx), z = r3(az + dz);
-          if (d < lo || d > hi || d >= bd || !valid(x, z)) continue;
-          best = { x, z }; bd = d;
-        }
-        return best;
-      };
-      for (const hi of [r1, r1 * 2 + 4]) {
-        for (let t = 0; t < 160; t++) {
-          const ang = R.range(0, TAU), d = Math.sqrt(R.range(r0 * r0, hi * hi));
-          const x = r3(ax + Math.sin(ang) * d), z = r3(az + Math.cos(ang) * d);
-          if (valid(x, z)) return { x, z };
-        }
-        const q = scan(r0, hi);
-        if (q) return q;
-      }
-      return null;
-    };
+    const near = (ax, az, r0, r1, valid) => this.postNear(R, ax, az, r0, r1, valid);
     // the nearest valid point within 0.6 m of (x, z) on a 0.1 m grid (draws nothing)
     const nudge = (x, z, valid) => {
       let best = null, bd = Infinity;
@@ -1852,7 +1832,101 @@ export class World {
     if (scarf) out.push(item('home:reason-frost-scarf', 'scarf', scarf.x, scarf.z, { rot: turn(scarf), solid: { r: 0.5 } }));
     const cradle = near(a.x - 21, a.z + 6, 1.5, 6, (x, z) => far(x, z) && (!ps || len2(x - ps.x, z - ps.z) >= 2.5) && ok(x, z, 'cradle'));
     if (cradle) out.push(item('home:reason-frost-cradle', 'cradle', cradle.x, cradle.z, { rot: turn(cradle) }));
+    // 9 (S-011, appended: entries 1-8 and their draws stay as they were): the warm spring that steams once the Frost
+    // Starseed is placed (atlas-home #healed-states), ≥ 20 m from the Peaks arena centre (the anchor is (96, −6) on 7151)
+    const spring = near(a.x - 18, a.z + 13, 0, 8, (x, z) => far(x, z) && ok(x, z, 'spring'));
+    if (spring) out.push(item('home:heal-spring', 'spring', spring.x, spring.z, { rot: turn(spring) }));
     this.reasons = out;
+  }
+
+  /** the atlas default rule for a post-pass spot (atlas-home.md 1.3; S-004, shared since S-013): dry, walkable, slope
+   *  < 0.5, off the path band (pd m), off bridges, outside every arena and its 5 m ring, ≥ 1 m from solids and colliders,
+   *  ≥ 2.5 m from chests, interactables and NPC spots, and reached in `reach`. Each pass adds its own margins to earlier
+   *  pass items */
+  postOk(x, z, reach, pd = 2.2) {
+    return this.hAt(x, z) > 0.3 && this.walkable(x, z) && this.slopeAt(x, z) < 0.5 && this.pathDAt(x, z) >= pd
+      && this.bridgeAt(x, z) === null && !this.inArena(x, z, 5) && !this.solidNear(x, z, 1.0) && !this.colliders.some((c) => shapeDist(c, x, z) < 1.0)
+      && !this.chests.some((c) => len2(c.x - x, c.z - z) < 2.5) && !this.interact.some((it) => len2(it.x - x, it.z - z) < 2.5)
+      && !Object.values(this.npcSpots).some((q) => len2(q.x - x, q.z - z) < 2.5) && this.isReached(reach, x, z, false);
+  }
+  /** a post-pass's placement (atlas-home.md 1.1 rule 5): the nearest valid spot to (ax, az) in the ring r0..r1, drawn
+   *  from the pass's own stream R: 160 random tries, a 0.5 m scan nearest the centre, then the ring doubled (r1 * 2 + 4)
+   *  the same way. Positions are checked as stored (rounded to 0.001 m). null when nothing is valid */
+  postNear(R, ax, az, r0, r1, valid) {
+    const r3 = (v) => +v.toFixed(3);
+    const scan = (lo, hi) => {
+      let best = null, bd = Infinity;
+      for (let dz = -hi; dz <= hi; dz += 0.5) for (let dx = -hi; dx <= hi; dx += 0.5) {
+        const d = Math.hypot(dx, dz), x = r3(ax + dx), z = r3(az + dz);
+        if (d < lo || d > hi || d >= bd || !valid(x, z)) continue;
+        best = { x, z }; bd = d;
+      }
+      return best;
+    };
+    for (const hi of [r1, r1 * 2 + 4]) {
+      for (let t = 0; t < 160; t++) {
+        const ang = R.range(0, TAU), d = Math.sqrt(R.range(r0 * r0, hi * hi));
+        const x = r3(ax + Math.sin(ang) * d), z = r3(az + Math.cos(ang) * d);
+        if (valid(x, z)) return { x, z };
+      }
+      const q = scan(r0, hi);
+      if (q) return q;
+    }
+    return null;
+  }
+  /** the reach grid a post-pass proves its spots against (atlas-home.md 1.1 rule 7): the generator's walk grid with every
+   *  earlier pass's `solid: { r }` stamped in (the cells buildWalk would close round a collider of that radius), BFS from
+   *  the spawn. W.walk and W.reach are put back */
+  postReach(lists) {
+    const keep = [this.walk, this.reach], W = this.buildWalk();
+    for (const key of lists) for (const it of this[key] || []) {
+      if (!it.solid || !(it.solid.r > 0) || it.x == null) continue;
+      const R = Math.ceil(it.solid.r + 1.25), ci = Math.floor(it.x + HALF), cj = Math.floor(it.z + HALF);
+      for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
+        const i = ci + di, j = cj + dj;
+        if (i < 0 || j < 0 || i >= SIZE || j >= SIZE) continue;
+        if (len2(i - HALF + 0.5 - it.x, j - HALF + 0.5 - it.z) - it.solid.r < 0.25) W[j * SIZE + i] = 0;
+      }
+    }
+    const reach = this.bfs(W);
+    this.walk = keep[0]; this.reach = keep[1];
+    return reach;
+  }
+
+  /** thornvine brambles the Shiny Sword cuts (S-013; docs/roadmap/bible/atlas-home.md #placeThorns, pass row 2):
+   *  W.thorns = [{ id, region, kind: 'thornvine', x, y, z, solid: { r, h }, cache: { gems } }] in gates.js THORNS order
+   *  (ids are save-stable). A post-pass like placeReasons: its own RNG stream, nothing added to the world's lists (the
+   *  ring's collider is added at runtime by world-post.js attachPost), W.walk / W.reach put back. A spot is the nearest
+   *  valid to its anchor (near(anchor, 0, 14), the ring doubled when nothing is valid) where: the default rule holds
+   *  (postOk) in the anchor's region; every 1 m cell centre within 2.4 m (the clear disc round the ring) is walkable,
+   *  reached and ≥ 1 m from solids and colliders, ≥ 2.5 m from interactables and NPC spots; ≥ 6 m from every chest; ≥ 2 m
+   *  from every shell, parade lantern, keepsake, reason item and earlier ring. Reach: the walk grid with the earlier
+   *  passes' solids stamped in (the scarf rock) */
+  placeThorns() {
+    const R = new RNG(this.seed * 71 + 17), reach = this.postReach(['reasons']);
+    const out = [], earlier = (this.shells || []).concat(this.lanterns || [], this.secrets || [], (this.reasons || []).filter((q) => q.x != null));
+    const disc = THORN_RING.disc, cells = [];
+    for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) cells.push([di, dj]);
+    // every 1 m cell centre within the disc round (x, z) obeys the cell rule; colliders far enough off never matter
+    const clear = (x, z) => {
+      const cs = this.colliders.filter((c) => shapeDist(c, x, z) < disc + 2.0);
+      const ci = Math.floor(x + HALF), cj = Math.floor(z + HALF);
+      for (const [di, dj] of cells) {
+        const cx = ci + di - HALF + 0.5, cz = cj + dj - HALF + 0.5;
+        if (len2(cx - x, cz - z) > disc) continue;
+        if (!this.walkable(cx, cz) || !this.isReached(reach, cx, cz, false) || this.solidNear(cx, cz, 1.0) || cs.some((c) => shapeDist(c, cx, cz) < 1.0)
+          || this.interact.some((it) => len2(it.x - cx, it.z - cz) < 2.5) || Object.values(this.npcSpots).some((q) => len2(q.x - cx, q.z - cz) < 2.5)) return false;
+      }
+      return true;
+    };
+    for (const T of THORNS) {
+      const reg = REGION[T.region.toUpperCase()];
+      const ok = (x, z) => this.regionAt(x, z) === reg && this.postOk(x, z, reach) && !this.chests.some((c) => len2(c.x - x, c.z - z) < 6)
+        && !earlier.some((q) => len2(q.x - x, q.z - z) < 2) && !out.some((q) => len2(q.x - x, q.z - z) < 2) && clear(x, z);
+      const p = this.postNear(R, T.anchor[0], T.anchor[1], 0, 14, ok);
+      if (p) out.push({ id: T.id, region: T.region, kind: 'thornvine', x: p.x, y: this.hAt(p.x, p.z), z: p.z, solid: { r: THORN_RING.r, h: THORN_RING.h }, cache: { gems: T.gems } });
+    }
+    this.thorns = out;
   }
 
   // ------------------------------------------------------------------ reachability

@@ -1,7 +1,7 @@
 // Procedural prop models (instanced nature + village buildings + Great Tree + bridges + chests).
 import * as THREE from 'three';
 import { GB } from './toon.js';
-import { TAU } from './util.js';
+import { TAU, hash2 } from './util.js';
 import { world as TW } from './tune.js';
 
 // WP9: canopy undersides darken 18 % where the normal points down (sells volume when you look up from under a tree)
@@ -145,7 +145,7 @@ function rock(big) {
   }
   return b.build();
 }
-function stump() {
+function stumpGB() {
   const b = new GB();
   b.lathe([[0, 0], [0.55, 0], [0.47, 0.1], [0.42, 0.45], [0.44, 0.52], [0, 0.53]], 0x8a5a32, { seg: 12 });
   b.cyl(0.4, 0.4, 0.02, 0xe8b878, { y: 0.535, seg: 14 });
@@ -155,8 +155,9 @@ function stump() {
     const a = (i / 4) * TAU + 0.6;
     b.sphere(0.18, 0x7a4b2a, { x: Math.sin(a) * 0.45, y: 0.08, z: Math.cos(a) * 0.45, sx: 0.9, sy: 0.55, sz: 1.5, ry: a, ws: 8, hs: 6 });
   }
-  return b.build();
+  return b;
 }
+function stump() { return stumpGB().build(); }
 function flowers() {
   const b = new GB();
   const heads = [[0xff8fa8, 0.0, 0.0], [0xffd85a, 0.14, 0.09], [0xffffff, -0.12, 0.1]];
@@ -398,6 +399,126 @@ export function tallyCanvas(size = 256) {
   for (const k of [-1, 1]) { g.beginPath(); g.arc(cx + k * 5, cy - 4, 1.8, 0, TAU); g.fill(); }
   return c;
 }
+
+// ---------------------------------------------------------------- healed states (S-011, atlas-home #healed-states)
+// Code-built fallbacks for the heal_glowmoss and heal_spring model slots (assets/manifest.js); no outlines (one draw
+// each). ART BRIEFs: docs/roadmap/bible/atlas-home.md #healed-states
+/** the glow-moss on Grumble's Crown at landmark height H, in the landmark's local frame (props.js landmarkParts 'woods':
+ *  the group sits 0.25 m into the ground, so ground level is local y 0.25): 12 flattened-sphere cushions 0.4-1.1 m,
+ *  8 on the stem's root flare and 4 under the cap rim, from hash2 (no RNG): half-domes sitting on the surface, darker toward
+ *  their rim. { built, patches: [{ p, n, s }] }, p the
+ *  cushion's centre, n its outward normal, s its size (m): the spore cards sit on them. ≤ 600 tris */
+export const MOSS = { color: 0x7aa63a, glow: 0x9be86a, day: 0.3, night: 0.8, flare: 8, rim: 4, size: [0.4, 1.1], seed: 113 };
+function healMoss(H) {
+  const b = new GB(), w = H / 15, sh = H * 0.7, cr = H * 0.36, cy = sh - 0.2, patches = [];
+  // the stem's lathe profile (landmarkParts): radius at local height y on the flare
+  const prof = [[2.3 * w, 0], [1.9 * w, 0.35], [1.55 * w, 1.5], [1.35 * w, sh * 0.45]];
+  const rAt = (y) => { for (let i = 0; i + 1 < prof.length; i++) { const [r0, y0] = prof[i], [r1, y1] = prof[i + 1]; if (y <= y1) return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0); } return prof[prof.length - 1][0]; };
+  const h = (i, k) => hash2(i, k, MOSS.seed);
+  // a cushion: MOSS.color on its crown, a touch darker toward its rim (the dome's normal against the surface it sits on)
+  const base = new THREE.Color(MOSS.color), dark = new THREE.Color(MOSS.color).multiplyScalar(0.72), mc = new THREE.Color();
+  let up = [0, 0, 1];
+  const moss = (x, y, z, nx, ny, nz) => mc.copy(dark).lerp(base, Math.min(1, Math.max(0, nx * up[0] + ny * up[1] + nz * up[2]) * 1.4)).getHex();
+  const size = (i) => MOSS.size[0] + (MOSS.size[1] - MOSS.size[0]) * h(i, 2);
+  for (let i = 0; i < MOSS.flare; i++) {
+    // round the flare in eight sectors (a jittered angle each), 0.4-1.4 m up the stem, hugging its surface
+    const a = ((i + 0.2 + 0.6 * h(i, 0)) / MOSS.flare) * TAU, y = 0.4 + 1.0 * h(i, 1), s = size(i), r = rAt(y);
+    const sa = Math.sin(a), ca = Math.cos(a);
+    up = [sa, 0, ca];
+    b.sphere(s / 2, 0, { x: sa * (r - 0.03), y, z: ca * (r - 0.03), sx: 1, sy: 0.4, sz: 0.75, rx: Math.PI / 2, ry: a, order: 'YXZ', t1: Math.PI / 2, ws: 9, hs: 3, outline: false, colorFn: moss });
+    patches.push({ p: [sa * (r + 0.08), y, ca * (r + 0.08)], n: [sa, 0, ca], s });
+  }
+  for (let i = 0; i < MOSS.rim; i++) {
+    // under the cap rim (the gills' lathe starts at cr × 0.97, cy − 0.1), hanging flat: seen from below
+    const j = MOSS.flare + i, a = ((i + 0.5 * h(j, 0)) / MOSS.rim) * TAU + 0.4, rr = cr * (0.78 + 0.1 * h(j, 1)), s = size(j);
+    const sa = Math.sin(a), ca = Math.cos(a), y = cy - 0.1 + 0.35 * ((cr * 0.97 - rr) / (cr * 0.27)) - 0.06;
+    up = [0, -1, 0];
+    b.sphere(s / 2, 0, { x: sa * rr, y: y + 0.03, z: ca * rr, sx: 1, sy: 0.4, sz: 0.8, rx: Math.PI, ry: a, order: 'YXZ', t1: Math.PI / 2, ws: 9, hs: 3, outline: false, colorFn: moss });
+    patches.push({ p: [sa * rr, y - 0.05, ca * rr], n: [0, -1, 0], s });
+  }
+  return { built: b.build(), patches };
+}
+export function healMossModel(H) { const k = 'healMoss' + H; return cache[k] || (cache[k] = healMoss(H)); }
+/** the warm spring by the Peaks (standing on the origin): a 1.2 m water disc 0.2 m above the ground in the shipped water
+ *  material's colours (terrain.js uShallow at the rim, uDeep toward the middle), 7 dark rim stones (ico, #5a5a66) round
+ *  r 1.4 m and six snow-melt crocuses (#c9a6ff, #fff3a0) just outside them. ≤ 400 tris */
+export const SPRING = { r: 1.2, y: 0.2, rim: 1.4, stones: 7, stone: 0x5a5a66, crocus: [0xc9a6ff, 0xfff3a0], shallow: 0x46dcd2, deep: 0x1b86c8, steam: 24, rise: 1.5 };
+function healSpring() {
+  const b = new GB(), S = SPRING, sh = new THREE.Color(S.shallow), dp = new THREE.Color(S.deep), c = new THREE.Color();
+  // the disc (a flat cylinder, so its edge is a short wall down to the ground); the middle a third of the way to deep
+  b.cyl(S.r, S.r, S.y, 0, { y: S.y / 2, seg: 16, outline: false, glow: 0.15, colorFn: (x, y, z) => c.copy(sh).lerp(dp, 0.35 * (1 - Math.min(1, Math.hypot(x, z) / S.r))).getHex() });
+  for (let i = 0; i < S.stones; i++) {
+    const a = ((i + 0.3 * hash2(i, 1, 59)) / S.stones) * TAU, r = 0.2 + 0.12 * hash2(i, 2, 59);
+    b.ico(r, S.stone, { x: Math.sin(a) * S.rim, y: r * 0.45, z: Math.cos(a) * S.rim, sy: 0.7, detail: 0, jitter: 0.25, seed: i + 3, outline: false });
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = ((i + 0.5) / 6) * TAU + 0.25 * hash2(i, 3, 59), r = S.rim + 0.35 + 0.15 * hash2(i, 4, 59), x = Math.sin(a) * r, z = Math.cos(a) * r;
+    b.cyl(0.012, 0.015, 0.12, 0x6aae3a, { x, y: 0.06, z, seg: 3, outline: false });                                       // the stalk
+    b.cone(0.05, 0.11, S.crocus[i % 2], { x, y: 0.17, z, rx: Math.PI, seg: 5, outline: false, glow: 0.1 });                 // the cup (open side up)
+  }
+  return b.build();
+}
+export function healSpringModel() { return cache.healSpring || (cache.healSpring = healSpring()); }
+
+// ---------------------------------------------------------------- thornvine (S-013, world.js placeThorns, gates.js)
+// Code-built fallbacks for the thornvine_ring and home_gem_pouch model slots (assets/manifest.js); model units ≈ m,
+// standing on the origin. ART BRIEFs: docs/roadmap/bible/atlas-home.md #placeThorns and the S-013 PR
+/** the thornvine look: stems, thorns, flowers, leaves; the ring's arcs reach r 1.9 and 1.1 m up; the gem pouch's cloth,
+ *  drawstring and gem tip */
+export const THORN = { r: 1.9, h: 1.1, arcs: 18, stem: 0x5a2a6a, thorn: 0xb05ab8, flower: 0xe8a8f0, leaf: 0x3a6a2a, petal: 0xb05ab8,
+  cloth: 0xc98b4b, string: 0x7a4a2e, gem: 0x8ff0e8, stumpS: 0.6, pouchY: 0.32 };
+/** a knee-high closed ring of twisting purple bramble: 18 tube arcs round the centre (each rises from the ground, arches
+ *  up to 0.55-1.1 m and comes down 40-55° further on, alternately inside and outside so they cross), curled cone thorns,
+ *  a few dusky flowers and leaves. One geometry shared by every ring (cached). ≤ 700 tris, outer radius ≤ 1.9 m */
+function thornRing() {
+  const b = new GB(), T = THORN, n = T.arcs, tr = 0.075;
+  for (let i = 0; i < n; i++) {
+    const a0 = (i / n) * TAU + hash2(i, 1, 71) * 0.12, span = (40 + hash2(i, 2, 71) * 15) * (Math.PI / 180);
+    const top = i % 3 === 0 ? T.h - tr : 0.55 + hash2(i, 3, 71) * 0.4, r0 = (i % 2 ? 1.68 : 1.5) + hash2(i, 4, 71) * 0.06;
+    const pts = [];
+    for (let k = 0; k <= 4; k++) {
+      const u = k / 4, a = a0 + span * u, rr = r0 + Math.sin(u * Math.PI * 2 + i) * 0.06, y = Math.sin(u * Math.PI) * top + (k === 0 || k === 4 ? -0.05 : 0);
+      pts.push([Math.sin(a) * rr, y, Math.cos(a) * rr]);
+    }
+    b.tube(pts, tr * (i % 3 === 0 ? 1 : 0.8), T.stem, { tseg: 4, rs: 3 });
+  }
+  // curled thorns: short cones leaning out of the arcs, pointing outward and up
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU + 0.2, y = 0.35 + hash2(i, 5, 71) * 0.55, r = 1.62 + hash2(i, 6, 71) * 0.12;
+    b.cone(0.05, 0.16, T.thorn, { x: Math.sin(a) * r, y, z: Math.cos(a) * r, rx: Math.cos(a) * 1.2, rz: -Math.sin(a) * 1.2, seg: 3, outline: false });
+  }
+  for (let i = 0; i < 5; i++) {   // dusky flowers on the arcs' tops
+    const a = (i / 5) * TAU + 0.5, r = 1.58, y = 0.7 + hash2(i, 7, 71) * 0.3;
+    b.add(new THREE.OctahedronGeometry(0.08, 0), T.flower, { x: Math.sin(a) * r, y, z: Math.cos(a) * r, sy: 0.6, ry: a, outline: false, glow: 0.15 });
+  }
+  for (let i = 0; i < 8; i++) {   // leaves
+    const a = (i / 8) * TAU + 0.9, r = 1.6 + (i % 2 ? 0.1 : -0.1), y = 0.25 + hash2(i, 8, 71) * 0.5;
+    b.add(new THREE.OctahedronGeometry(0.1, 0), T.leaf, { x: Math.sin(a) * r, y, z: Math.cos(a) * r, sx: 0.5, sy: 0.25, sz: 1.2, ry: a + 0.6, outline: false });
+  }
+  return b.build();
+}
+export function thornRingModel() { return cache.thornRing || (cache.thornRing = thornRing()); }
+/** the cache inside a ring: a small tied cloth gem pouch on a tree stump (the shipped stump at 0.6), one pale-blue gem
+ *  peeking out. open: the drawstring loose, the flap folded back and the gem showing. One geometry each (cached); the
+ *  pouch's own parts ≤ 300 tris */
+function gemPouch(open) {
+  const b = new GB(), T = THORN, y = T.pouchY;
+  b.merge(stumpGB(), { s: T.stumpS });
+  b.sphere(0.115, T.cloth, { y: y + 0.075, sy: 0.75, ws: 10, hs: 6 });                           // the pouch body
+  if (open) {
+    b.cyl(0.07, 0.085, 0.04, T.cloth, { y: y + 0.155, seg: 8 });                                 // the open neck
+    b.cone(0.09, 0.09, T.cloth, { x: 0.07, y: y + 0.15, rz: -2.2, seg: 6, sy: 0.4 });            // the flap folded back
+    b.torus(0.09, 0.01, T.string, { y: y + 0.14, rx: Math.PI / 2, ts: 10, rs: 3, outline: false });   // the loose drawstring
+    for (const [x, z, k] of [[0, 0, 1], [-0.03, 0.02, 0.7], [0.02, -0.03, 0.6]]) b.add(new THREE.OctahedronGeometry(0.04 * k, 0), T.gem, { x, y: y + 0.18, z, sy: 1.4, outline: false, glow: 0.6 });
+  } else {
+    b.cyl(0.03, 0.05, 0.06, T.cloth, { y: y + 0.16, seg: 8 });                                   // the gathered neck
+    b.cone(0.05, 0.05, T.cloth, { y: y + 0.21, seg: 6, rx: Math.PI });                           // the frill above the knot
+    b.torus(0.036, 0.01, T.string, { y: y + 0.16, rx: Math.PI / 2, ts: 10, rs: 3, outline: false });   // the drawstring
+    b.add(new THREE.OctahedronGeometry(0.03, 0), T.gem, { x: 0.015, y: y + 0.215, sy: 1.4, outline: false, glow: 0.6 });   // the gem tip
+  }
+  return b.build();
+}
+export function gemPouchModel(open = false) { const k = 'gemPouch' + (open ? 1 : 0); return cache[k] || (cache[k] = gemPouch(open)); }
 function crystal() {
   const b = new GB();
   b.add(new THREE.OctahedronGeometry(0.16, 0), 0xa8e4ff, { y: 0.22, sy: 1.8, glow: 0.35, flat: true, outline: false });

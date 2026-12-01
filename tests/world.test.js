@@ -6,7 +6,8 @@ import { shapeDist } from '../js/world-collide.js';
 import { world as TW } from '../js/tune.js';
 import { placementPrint } from './lib/world-print.js';
 import { worldAll } from './lib/world-cache.js';
-import { LIGHTHOUSE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel } from '../js/props.js';
+import { LIGHTHOUSE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, healMossModel, healSpringModel, MOSS, SPRING, thornRingModel, gemPouchModel, propModel } from '../js/props.js';
+import { THORNS, THORN_RING, GATES, gateFlag } from '../js/gates.js';
 import PRINTS from './fixtures/world-prints.json';
 
 const HEART_IDS = ['hc_meadow', 'hc_shores', 'hc_peaks', 'hc_woods'];
@@ -84,7 +85,17 @@ const world = worldAll;   // one generation per seed per process, shared with th
 // bridges, outside every arena and its 5 m ring, ≥ 1 m from solids and colliders, ≥ 2.5 m from chests, interactables and
 // NPC spots, ≥ 2 m from shells, parade lanterns, keepsakes and the other reason items (but the night-lights of the row),
 // reachable. Returns the broken rules (empty when valid)
-const REASON_IDS = ['home:reason-grumble-2', 'home:reason-grumble-1', 'home:reason-grumble-3', 'home:reason-rings', 'home:reason-pinch-spyglass', 'home:reason-pinch-tally', 'home:reason-frost-scarf', 'home:reason-frost-cradle'];
+// Entry 9, home:heal-spring (S-011), is appended to the same pass and obeys the same rule
+const REASON_IDS = ['home:reason-grumble-2', 'home:reason-grumble-1', 'home:reason-grumble-3', 'home:reason-rings', 'home:reason-pinch-spyglass', 'home:reason-pinch-tally', 'home:reason-frost-scarf', 'home:reason-frost-cradle', 'home:heal-spring'];
+/** the warm spring's own rule (atlas-home #healed-states): ≥ 20 m from the Peaks arena centre, within the doubled ring
+ *  of near(a.x − 18, a.z + 13, 0, 8) (r1 × 2 + 4 = 20 m) */
+function springFaults(w, it) {
+  const a = w.arenas.peaks, bad = [];
+  if (it.kind !== 'spring') bad.push('kind');
+  if (Math.hypot(it.x - a.x, it.z - a.z) < 20) bad.push('arena centre');
+  if (Math.hypot(it.x - (a.x - 18), it.z - (a.z + 13)) > 20 + 1e-6) bad.push('anchor');
+  return bad;
+}
 function reasonFaults(w, it, reach) {
   const bad = [], d = (p) => Math.hypot(p.x - it.x, p.z - it.z), { x, z } = it;
   if (!(w.hAt(x, z) > 0.3)) bad.push('wet');
@@ -103,6 +114,29 @@ function reasonFaults(w, it, reach) {
   return bad;
 }
 const reachOf = (w) => { const keep = [w.walk, w.reach], R = w.bfs(w.buildWalk()); w.walk = keep[0]; w.reach = keep[1]; return R; };
+
+// the thornvine rings (World.placeThorns, S-013): ids in order, and their rule (atlas-home.md #placeThorns): the default
+// rule in the anchor's region; every 1 m cell centre within 2.4 m walkable, reached and clear of solids, colliders (1 m),
+// interactables and NPC spots (2.5 m); ≥ 6 m from chests; ≥ 2 m from every shell, parade lantern, keepsake, reason item
+// and other ring. Reach: the walk grid with the earlier passes' solids stamped in (World.postReach). Broken rules, or []
+const THORN_IDS = THORNS.map((t) => t.id);
+const REG_OF = { woods: REGION.WOODS, peaks: REGION.PEAKS, shores: REGION.SHORES, meadow: REGION.MEADOW };
+function thornFaults(w, it, reach) {
+  const bad = [], d = (p) => Math.hypot(p.x - it.x, p.z - it.z), { x, z } = it;
+  if (w.regionAt(x, z) !== REG_OF[it.region]) bad.push('region');
+  if (!w.postOk(x, z, reach)) bad.push('default rule');
+  if (w.chests.some((c) => d(c) < 6)) bad.push('chest');
+  if (w.shells.concat(w.lanterns, w.secrets, w.reasons.filter((q) => q.x != null)).some((q) => d(q) < 2)) bad.push('earlier pass item');
+  if (w.thorns.some((q) => q !== it && d(q) < 2)) bad.push('ring');
+  const H = 150;   // half the island grid (world-const HALF): cell i's centre is i − H + 0.5
+  for (let cj = Math.floor(z + H) - 3; cj <= Math.floor(z + H) + 3; cj++) for (let ci = Math.floor(x + H) - 3; ci <= Math.floor(x + H) + 3; ci++) {
+    const cx = ci - H + 0.5, cz = cj - H + 0.5;
+    if (Math.hypot(cx - x, cz - z) > THORN_RING.disc) continue;
+    if (!w.walkable(cx, cz) || !w.isReached(reach, cx, cz, false) || w.solidNear(cx, cz, 1.0) || w.colliders.some((c) => shapeDist(c, cx, cz) < 1.0)
+      || w.interact.some((q) => Math.hypot(q.x - cx, q.z - cz) < 2.5) || Object.values(w.npcSpots).some((q) => Math.hypot(q.x - cx, q.z - cz) < 2.5)) { bad.push('disc'); return bad; }
+  }
+  return bad;
+}
 
 describe('generateWorld determinism', () => {
   test('same seed gives the same island', () => {
@@ -279,7 +313,7 @@ describe.each(SEEDS)('seed %p', (seed) => {
     expect(generateWorld(seed).reasons).toEqual(w.reasons);   // deterministic per seed
   }, SLOW);
 
-  test('eight reason items, in order, each obeying its rule', () => {
+  test('nine reason-pass items (eight reasons, then the warm spring), in order, each obeying its rule', () => {
     const w = world(seed), reach = reachOf(w), R = w.reasons, by = (id) => R.find((r) => r.id === id);
     expect(R.map((r) => r.id)).toEqual(REASON_IDS);
     // the night-lights: 1.2 m apart in a line beside the Woods arena sign, the middle one on the side away from the path
@@ -319,6 +353,11 @@ describe.each(SEEDS)('seed %p', (seed) => {
     expect(d(cradle, ps)).toBeGreaterThanOrEqual(2.5);
     expect(scarf.solid).toEqual({ r: 0.5 });
     expect(cradle.solid).toBeUndefined();
+    // the warm spring (S-011): entry 9, ≥ 20 m from the arena centre, no solid (Pip walks over it)
+    const spring = by('home:heal-spring');
+    expect(R.indexOf(spring)).toBe(8);
+    expect(springFaults(w, spring)).toEqual([]);
+    expect(spring.solid).toBeUndefined();
     // every item on the ground obeys the rule, as stored (rounded to the millimetre, y on the ground)
     for (const it of R) {
       if (it.x == null || it.attach) continue;
@@ -326,6 +365,41 @@ describe.each(SEEDS)('seed %p', (seed) => {
       expect(it.x).toBe(+it.x.toFixed(3));
       expect(it.z).toBe(+it.z.toFixed(3));
       expect(it.y).toBeCloseTo(w.hAt(it.x, it.z), 6);
+    }
+  }, SLOW);
+
+  test('the thornvine pass changes nothing else in the world', () => {
+    const w = world(seed), bare = generateWorld(seed, { thorns: false });
+    expect(bare.thorns).toEqual([]);
+    expect(bare.shells).toEqual(w.shells);         // its own RNG stream: every earlier pass stays where it was
+    expect(bare.lanterns).toEqual(w.lanterns);
+    expect(bare.secrets).toEqual(w.secrets);
+    expect(bare.reasons).toEqual(w.reasons);
+    expect(placementPrint(w)).toEqual(placementPrint(bare));
+    expect(fingerprint(w)).toEqual(fingerprint(bare));
+    expect(fnv(w.walk)).toBe(fnv(bare.walk));
+    expect(fnv(w.reach)).toBe(fnv(bare.reach));
+    expect(w.unreachable).toEqual(bare.unreachable);
+    expect(bare.props.length).toBe(w.props.length);
+    expect(bare.deco.length).toBe(w.deco.length);
+    expect(bare.colliders.length).toBe(w.colliders.length);
+    expect(bare.interact.length).toBe(w.interact.length);
+    expect(bare.chests).toEqual(w.chests);
+    expect(bare.reserved).toEqual(w.reserved);
+    expect(bare.npcSpots).toEqual(w.npcSpots);
+    expect(generateWorld(seed).thorns).toEqual(w.thorns);   // deterministic per seed
+  }, SLOW);
+
+  test('four thornvine rings, in order, in their regions, with a clear disc and ≥ 6 m from chests', () => {
+    const w = world(seed), reach = w.postReach(['reasons']);
+    expect(w.thorns.map((t) => t.id)).toEqual(THORN_IDS);
+    for (const it of w.thorns) {
+      const T = THORNS.find((t) => t.id === it.id);
+      expect({ id: it.id, bad: thornFaults(w, it, reach) }).toEqual({ id: it.id, bad: [] });
+      expect(it).toEqual({ id: T.id, region: T.region, kind: 'thornvine', x: it.x, y: w.hAt(it.x, it.z), z: it.z, solid: { r: 1.9, h: 1.1 }, cache: { gems: 15 } });
+      expect(it.x).toBe(+it.x.toFixed(3));
+      expect(it.z).toBe(+it.z.toFixed(3));
+      expect(Math.hypot(it.x - T.anchor[0], it.z - T.anchor[1])).toBeLessThanOrEqual(14 * 2 + 4);   // near(anchor, 0, 14), the ring doubled at most
     }
   }, SLOW);
 
@@ -378,7 +452,7 @@ test('on seeds 1–40 there are four parade lanterns, each at the spot Ribbit na
 test('on seeds 1–150 every landmark has its keepsake on valid reachable ground by it', () => {
   const off = [];
   for (let seed = 1; seed <= 150; seed++) {
-    const w = generateWorld(seed, { shells: true, lanterns: true });
+    const w = generateWorld(seed, { reasons: false, thorns: false });   // the passes after the keepsakes are not needed here
     if (w.secrets.map((s) => s.id).join() !== SECRETS.map((s) => s.id).join()) { off.push([seed, 'ids', w.secrets.map((s) => s.id)]); continue; }
     const reach = w.bfs(w.buildWalk());
     for (const s of w.secrets) {
@@ -396,9 +470,9 @@ test('on seeds 1–150 every landmark has its keepsake on valid reachable ground
   expect(off).toEqual([]);
 }, 300_000);
 
-// every island has the Catchers' reasons: the eight ids in order, every item on the ground valid and reachable from the
+// every island has the Catchers' reasons and the warm spring: the nine ids in order, every item on the ground valid and reachable from the
 // spawn (seeds 1–40, from the shared world cache)
-test('on seeds 1–40 every reason item exists, obeys its rule and is reachable', () => {
+test('on seeds 1–40 every reason item and the warm spring exist, obey their rules and are reachable', () => {
   const off = [];
   for (let seed = 1; seed <= 40; seed++) {
     const w = worldAll(seed), ids = w.reasons.map((r) => r.id);
@@ -407,7 +481,7 @@ test('on seeds 1–40 every reason item exists, obeys its rule and is reachable'
     for (const it of w.reasons) {
       if (it.kind === 'rings') { if (it.rings.length !== 3 || it.rings.some((r) => r.length < 7)) off.push([seed, it.id, it.rings.map((r) => r.length)]); continue; }
       if (it.attach) continue;
-      const bad = reasonFaults(w, it, reach);
+      const bad = reasonFaults(w, it, reach).concat(it.kind === 'spring' ? springFaults(w, it) : []);
       if (bad.length) off.push([seed, it.id, bad]);
     }
     const [n2, n1, n3] = w.reasons, d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -428,4 +502,60 @@ test('the reason props stay within their triangle budgets', () => {
   expect(top(nightLightModel(false).geo)).toBeCloseTo(0.42, 2);
   expect(Math.abs(top(spyglassModel().geo) - 0.7)).toBeLessThan(0.03);
   expect(top(cr.nest.geo)).toBeCloseTo(0.25, 2);
+});
+
+// the healed-state props (S-011) are code-built within their ART BRIEF budgets (atlas-home.md #healed-states)
+test('the glow-moss and the warm spring stay within their triangle budgets and sizes', () => {
+  const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
+  const moss = healMossModel(15), spring = healSpringModel();
+  expect(tris(moss.built.geo)).toBeLessThanOrEqual(600);
+  expect(tris(spring.geo)).toBeLessThanOrEqual(400);
+  expect(moss.built.ol).toBeNull();   // no outline: one draw
+  expect(moss.patches.length).toBe(MOSS.flare + MOSS.rim);
+  expect(moss.patches.filter((p) => p.n[1] < -0.5).length).toBe(MOSS.rim);
+  for (const p of moss.patches) { expect(p.s).toBeGreaterThanOrEqual(MOSS.size[0]); expect(p.s).toBeLessThanOrEqual(MOSS.size[1]); }
+  expect(healMossModel(15)).toBe(moss);   // cached per height
+  spring.geo.computeBoundingBox();
+  const b = spring.geo.boundingBox;
+  expect(b.max.y).toBeGreaterThanOrEqual(SPRING.y);   // the disc 0.2 m above the ground, the rim stones a little higher
+  expect(b.max.y).toBeLessThanOrEqual(0.4);           // the heal_spring slot's height
+  expect(Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z)).toBeLessThan(2.1);   // rim stones at 1.4 m, crocuses just outside
+});
+
+// every island has its four thornvine rings, each obeying its rule, and Pip reaches the pouch once its ring is gone: the
+// centre cell is reached on the generator's walk grid (seeds 1–40, from the shared world cache)
+test('on seeds 1–40 all four thornvine rings exist, obey their rule and have a reachable centre', () => {
+  const off = [];
+  for (let seed = 1; seed <= 40; seed++) {
+    const w = worldAll(seed), ids = w.thorns.map((t) => t.id);
+    if (ids.join() !== THORN_IDS.join()) { off.push([seed, 'ids', ids]); continue; }
+    const reach = w.postReach(['reasons']), base = reachOf(w);
+    for (const it of w.thorns) {
+      const bad = thornFaults(w, it, reach);
+      if (!w.isReached(base, it.x, it.z, false)) bad.push('centre unreachable');
+      if (bad.length) off.push([seed, it.id, bad]);
+    }
+  }
+  expect(off).toEqual([]);
+}, 240_000);
+
+// the thornvine gate (gates.js) and its code-built props within their ART BRIEF budgets (atlas-home.md #placeThorns)
+test('the thornvine gate data and props: GATES row, gate flags, ring ≤ 700 tris inside r 1.9 × 1.1 m, pouch parts ≤ 300 tris', () => {
+  expect(GATES.thornvine).toMatchObject({ needs: 'sword2', hits: 3, wither: 0.8, say: 'Too tough for this sword.', cue: { sfx: 'thornRustle', r: 8, every: 5 } });
+  expect(gateFlag('home:thorn-woods')).toBe('gate:home:thorn-woods');
+  expect(THORNS.map((t) => t.gems).reduce((a, b) => a + b, 0)).toBe(60);   // economy: +60 gems of fixed sources (S-078's ledger)
+  const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
+  const ring = thornRingModel().geo, p = ring.attributes.position;
+  let r = 0;
+  for (let i = 0; i < p.count; i++) r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i)));
+  ring.computeBoundingBox();
+  expect(tris(ring)).toBeLessThanOrEqual(700);
+  expect(r).toBeLessThanOrEqual(1.9);
+  expect(ring.boundingBox.max.y).toBeCloseTo(1.1, 2);
+  expect(thornRingModel()).toBe(thornRingModel());   // one shared geometry for every ring
+  const stump = tris(propModel('stump').geo);
+  for (const open of [false, true]) {
+    const own = tris(gemPouchModel(open).geo) - stump;
+    expect({ open, own, ok: own <= 300 }).toEqual({ open, own, ok: true });
+  }
 });

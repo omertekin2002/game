@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { G, store } from '../core.js';
 import { REGIONS, SAVE_KEY, SEED_ORDER } from '../data.js';
 import { FLAG_KEY } from '../save.js';
+import { DAY_FLAG, dayIndex } from '../sky-home.js';
 import { Enemy } from '../entities.js';
 import { EV } from '../events.js';
 import { TAU, len2, mulberry32, yawOf, wrapAngle, dir3, rightXZ, clamp } from '../util.js';
@@ -384,6 +385,17 @@ export const DebugMixin = {
           return v;
         },
         all() { return { ...((game.S && game.S.flags) || {}) }; },
+      },
+      /** the home sky (S-011b): moteLight(true | false) forces Mote's light on the sky isle on / off, null hands it back to
+       *  the rule (sky-home.js moteLightOn), no argument reads it → { force, on, alpha, t, x, y } */
+      sky: {
+        moteLight(v) { const M = game.sky.mote; if (v !== undefined) M.force = v === null ? null : !!v; return { ...M }; },
+      },
+      /** the day counter S.flags['clock.day'] (S-011b; +1 at each 05:00 of the running clock, setTime jumps do not
+       *  count): day(n) sets it (a whole number ≥ 0) → the day; day() reads it */
+      day(n) {
+        if (n !== undefined && game.S && game.S.flags) game.S.flags[DAY_FLAG] = Math.max(0, Math.floor(+n || 0));
+        return dayIndex(game.S);
       },
       /** the running scene: skip() calls game.skipScene (registered by a cutscene that can be skipped) → true, else false */
       scene: {

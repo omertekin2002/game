@@ -1,6 +1,6 @@
 // Sanity checks for the content tables in js/data.js. Run with `bun test`.
 import { expect, test } from 'bun:test';
-import { BOSSES, CATCHER_TALK, CFG, ENEMY, ERRANDS, HANDOVER, INSTALMENTS, NPCS, REASONS, REGIONS, SEED_ORDER, SEEDS, SHOP, errands, reasonFor, shellbyInstalment } from '../js/data.js';
+import { BOSSES, CATCHER_TALK, CFG, ENEMY, ERRANDS, HANDOVER, HOOT_STAR, INSTALMENTS, MEMORY_LINES, MISO_THORN, NPCS, REASONS, REGIONS, SECRETS, SEED_ORDER, SEEDS, SHOP, errands, reasonFor, shellbyInstalment, hootStar, memoryLine } from '../js/data.js';
 import { freshState } from '../js/save.js';
 
 test('every enemy in a region spawn table exists in ENEMY', () => {
@@ -340,4 +340,145 @@ test('shellbyInstalment: keyed to how many seeds are home, once each; missed one
   const snap = JSON.stringify(partial);
   shellbyInstalment(partial);
   expect(JSON.stringify(partial)).toBe(snap);
+});
+
+test('Hoot\'s star line (HOOT_STAR, S-011b): one box ≤ 220 characters with its text id, no tokens or markup', () => {
+  expect(HOOT_STAR.key).toBe('seen:hoot.star');
+  expect(HOOT_STAR.t).toBe('home.npc.hoot.star.1');
+  expect(HOOT_STAR.text).toBe('Hoo. A star that moves. Stars do not move. I have written to myself about it.');
+  expect(HOOT_STAR.text.length).toBeLessThanOrEqual(220);
+  expect(HOOT_STAR.text).not.toMatch(/[{}~*]/);
+  expect(HOOT_STAR.text).not.toMatch(/\bMote\b/);   // nothing is explained (II.M names Mote)
+});
+
+test('hootStar: once, at night (19.8 h to 4.6 h), after the first seed is home', () => {
+  const st = (seeds, flags = {}) => save({ seeds: { woods: 0, peaks: 0, shores: 0, ...seeds }, flags });
+  expect(hootStar(st({}), 23)).toBeNull();                       // no seed home
+  expect(hootStar(st({ woods: 1 }), 23)).toBeNull();             // carried, not placed
+  const one = st({ shores: 2 });
+  expect(hootStar(one, 12)).toBeNull();                          // by day
+  expect(hootStar(one, 19.7)).toBeNull();
+  expect(hootStar(one, 4.6)).toBeNull();
+  for (const h of [19.8, 22, 0, 4.5]) expect(hootStar(one, h)).toBe(HOOT_STAR);
+  for (const k of SEED_ORDER) expect(hootStar(st({ [k]: 2 }), 23)).toBe(HOOT_STAR);   // any seed
+  expect(hootStar(st({ woods: 2, peaks: 2, shores: 2 }), 23)).toBe(HOOT_STAR);
+  // shown once: the Talk marks it seen
+  one.flags[HOOT_STAR.key] = true;
+  expect(hootStar(one, 23)).toBeNull();
+  // pure: no change to S; Shellby's instalments are unchanged by it
+  const two = st({ woods: 2 }), snap = JSON.stringify(two);
+  hootStar(two, 23);
+  expect(JSON.stringify(two)).toBe(snap);
+  expect(shellbyInstalment(two).key).toBe('inst:1');
+  // Hoot's own lines stay as shipped
+  const hoot = NPCS.find((n) => n.id === 'hoot');
+  expect(hoot.lines(two).some((l) => l === HOOT_STAR.text)).toBe(false);
+});
+
+test('the villagers\' Act I memory lines (MEMORY_LINES, S-012): six lists of story rows, each ≤ 220 characters with its text id; "~" only for Miso', () => {
+  const VILLAGERS = ['shellby', 'ribbit', 'miso', 'clover', 'hoot', 'digby'];
+  expect(Object.keys(MEMORY_LINES)).toEqual(['1']);
+  expect(Object.keys(MEMORY_LINES[1]).sort()).toEqual([...VILLAGERS].sort());
+  for (const id of VILLAGERS) expect(NPCS.some((n) => n.id === id)).toBe(true);
+  const ids = [];
+  for (const [npc, rows] of Object.entries(MEMORY_LINES[1])) {
+    expect(rows.length).toBeGreaterThanOrEqual(2);
+    expect(rows.length).toBeLessThanOrEqual(4);   // at most four save facts per list (charter #memory-line-rules)
+    expect(rows.map((r) => r.t)).toEqual(rows.map((_, i) => `home.npc.${npc}.mem.1.${i + 1}`));
+    // the last row is the default: it holds for any save
+    expect(rows.at(-1).when(save())).toBe(true);
+    expect(rows.at(-1).when({})).toBe(true);
+    for (const r of rows) {
+      ids.push(r.t);
+      expect(typeof r.when).toBe('function');
+      expect(typeof r.text === 'string' && r.text.length > 0).toBe(true);
+      expect(r.text.length).toBeLessThanOrEqual(220);
+      for (const m of r.text.matchAll(/\{([a-zA-Z]*)\}/g)) expect(KEY_TOKENS).toContain(m[1]);
+      expect(r.text.replace(/\{[a-zA-Z]+\}/g, '')).not.toMatch(/[{}]/);
+      expect(r.text).not.toContain('*');   // the dialogue box has no italic markup
+      if (npc !== 'miso') expect(r.text).not.toContain('~');
+    }
+  }
+  expect(new Set(ids).size).toBe(ids.length);
+  // "~" is Miso's: every one of her rows carries it
+  for (const r of MEMORY_LINES[1].miso) expect(r.text).toContain('~');
+  // word for word from story.md #memory-lines (spot checks: the first and last row of each list)
+  expect(MEMORY_LINES[1].shellby[1].text).toBe('Grumble first! Good thinking. Get the grumpiest one out of the way, that\'s what I always say.');
+  expect(MEMORY_LINES[1].hoot[0].text).toBe('My paper on your gentle defeat of Grumble Shroom has been very well received. By me.');   // "gentle defeat" is allow-listed (charter)
+  expect(MEMORY_LINES[1].digby.at(-1).text).toBe('You walk like somebody with somewhere to be. I can hear it. Good for you.');
+});
+
+test('memoryLine: the first Act I fact that holds, once, after the first guardian is calmed and before Wenna wakes', () => {
+  const st = (patch = {}) => save({ flags: {}, ...patch });
+  const text = (npc, S) => { const m = memoryLine(npc, S); return m && m.text; };
+  const row = (npc, n) => MEMORY_LINES[1][npc][n].text;
+  // no guardian beaten yet → nothing, for every villager (R8)
+  for (const npc of Object.keys(MEMORY_LINES[1])) expect(memoryLine(npc, st())).toBeNull();
+  expect(memoryLine('shellby', st({ flags: { 'calm:woods': 1 } }))).toBeNull();   // a flag alone is not a calmed guardian
+  // woods beaten, calmed first → Shellby's Grumble row, with its key and text id
+  const woods = st({ bosses: { woods: true }, flags: { 'calm:woods': 1 } });
+  expect(memoryLine('shellby', woods)).toEqual({ key: 'mem:shellby:1', t: 'home.npc.shellby.mem.1.2', text: row('shellby', 1) });
+  expect(text('shellby', st({ bosses: { peaks: true }, flags: { 'calm:peaks': 1 } }))).toBe(row('shellby', 0));
+  expect(text('shellby', st({ bosses: { shores: true, woods: true }, flags: { 'calm:shores': 1, 'calm:woods': 2 } }))).toBe(row('shellby', 2));
+  // calm:peaks 1 wins over a later calm:woods (row order)
+  expect(text('shellby', st({ bosses: { peaks: true, woods: true }, flags: { 'calm:woods': 2, 'calm:peaks': 1 } }))).toBe(row('shellby', 0));
+  expect(text('shellby', st({ bosses: { woods: true } }))).toBe(row('shellby', 3));   // no calm order (migrated): the default
+  // said once
+  woods.flags['mem:shellby:1'] = true;
+  expect(memoryLine('shellby', woods)).toBeNull();
+  expect(memoryLine('hoot', woods)).not.toBeNull();   // per villager
+  // Act I is over
+  expect(memoryLine('shellby', st({ bosses: { woods: true }, flags: { 'calm:woods': 1, wennaAwake: true } }))).toBeNull();
+  // no list for this villager (or not a villager)
+  expect(memoryLine('wenna', woods)).toBeNull();
+  expect(memoryLine('constructor', woods)).toBeNull();
+  expect(memoryLine('shellby', null)).toBeNull();
+  // Miso: the sword with no plushie → the sword row; a plushie wins; else the default
+  const beaten = { bosses: { woods: true }, flags: { 'calm:woods': 1 } };
+  expect(text('miso', st({ ...beaten, swordLevel: 2 }))).toBe(row('miso', 1));
+  expect(text('miso', st({ ...beaten, swordLevel: 2, plushies: { woods: true } }))).toBe(row('miso', 0));
+  expect(text('miso', st(beaten))).toBe(row('miso', 2));
+  // Ribbit and Clover: the shells errand done; keepsakes
+  const keeps = (n) => Object.fromEntries(SECRETS.slice(0, n).map((k) => [k.id, true]));
+  const pinch = { bosses: { shores: true }, flags: { 'calm:shores': 1 } };
+  expect(text('ribbit', st({ ...pinch, errands: { clover: 2 }, secrets: keeps(2) }))).toBe(row('ribbit', 0));
+  expect(text('ribbit', st({ ...pinch, errands: { clover: 1 }, secrets: keeps(2) }))).toBe(row('ribbit', 1));
+  expect(text('ribbit', st({ ...pinch, secrets: keeps(1) }))).toBe(row('ribbit', 2));
+  expect(text('clover', st({ ...pinch, errands: { clover: 2 } }))).toBe(row('clover', 0));
+  expect(text('clover', st(pinch))).toBe(row('clover', 1));
+  expect(text('clover', st(beaten))).toBe(row('clover', 2));
+  // Hoot: Grumble beaten; else keepsakes ≥ 2; else the default
+  expect(text('hoot', st(beaten))).toBe(row('hoot', 0));
+  expect(text('hoot', st({ ...pinch, secrets: keeps(2) }))).toBe(row('hoot', 1));
+  expect(text('hoot', st(pinch))).toBe(row('hoot', 2));
+  // Digby: a keepsake; else Frostbun beaten; else the default
+  expect(text('digby', st({ ...pinch, secrets: keeps(1) }))).toBe(row('digby', 0));
+  expect(text('digby', st({ bosses: { peaks: true }, flags: { 'calm:peaks': 1 } }))).toBe(row('digby', 1));
+  expect(text('digby', st(pinch))).toBe(row('digby', 2));
+  // pure: no change to S
+  const p = st({ ...beaten, swordLevel: 2 }), snap = JSON.stringify(p);
+  memoryLine('miso', p);
+  expect(JSON.stringify(p)).toBe(snap);
+});
+
+test('Miso\'s thornvine hint (MISO_THORN, S-013): one line ≤ 220 characters with its text id and her "~", last, with the Shiny Sword while a ring is uncut', () => {
+  expect(MISO_THORN.t).toBe('home.npc.miso.thorn');
+  expect(MISO_THORN.text).toBe('That Shiny Sword cuts thornvine, you know. Those purple brambles out in the wilds are hiding something~');
+  expect(MISO_THORN.text.length).toBeLessThanOrEqual(220);
+  expect(MISO_THORN.text).toContain('~');
+  const miso = NPCS.find((n) => n.id === 'miso'), st = (patch = {}) => save({ flags: {}, ...patch });
+  const ids = ['home:thorn-woods', 'home:thorn-peaks', 'home:thorn-shores', 'home:thorn-meadow'];
+  expect(miso.lines(st())).not.toContain(MISO_THORN.text);                          // the starter sword: no hint
+  const sword = st({ swordLevel: 2 });
+  expect(miso.lines(sword).at(-1)).toBe(MISO_THORN.text);                          // last, after her shipped lines
+  expect(miso.lines(sword).slice(0, -1)).toEqual(miso.lines(st()));
+  const three = Object.fromEntries(ids.slice(0, 3).map((id) => ['gate:' + id, true]));
+  expect(miso.lines(st({ swordLevel: 2, flags: three })).at(-1)).toBe(MISO_THORN.text);   // one ring still uncut
+  const all = Object.fromEntries(ids.map((id) => ['gate:' + id, true]));
+  expect(miso.lines(st({ swordLevel: 2, flags: all }))).not.toContain(MISO_THORN.text);   // every ring cut
+  // a plushie line keeps its place before it
+  const plush = miso.lines(st({ swordLevel: 2, shopHeart: true, bosses: { woods: true }, plushies: { woods: true } }));
+  expect(plush.length).toBe(3);
+  expect(plush[1]).toContain('plushies');
+  expect(plush[2]).toBe(MISO_THORN.text);
 });

@@ -16,6 +16,9 @@
  *   G.audio.duck(k)                     music gain multiplier, eased (dialogue ducking)
  *   G.audio.claim(names) / defer(names) event layer: claimed names drop direct calls; deferred ones wait for this task
  *   G.audio.config(o) / setVolumes({ music, sfx, amb })   TUNE.actors.audio / settings multipliers (0..1)
+ *   G.audio.layer(n?)                   music layer level 0-9 (a track's `layers` parts play while level ≥ their minLevel),
+ *                                       applied from the next bar; no argument → the level. A track starts at its
+ *                                       startLayer (default 9) unless layer(n) was called since the last track started
  *   G.audio.music(track), setMuted, toggleMute, setMusicVolume, setSfxVolume, muted, current, ready, tracks, sfxNames
  *   G.audio.render(name | [[name, o], …] | null, o, { sec, sr, listener, bed }) → Promise<{ peak, rmsL, rmsR, hf, … }> offline
  *   G.audio.info()                      → { state, listener, voices, emitters, bed, duck, heart, volumes }
@@ -33,7 +36,7 @@
     root.G.audio = {
       init: function () { return false; }, sfx: noop, play: noop, music: noop, listener: noop, place: function () { return null; },
       emitter: function () { return DEAD; }, ambience: noop, heartbeat: noop, duck: noop, claim: noop, defer: noop, config: noop,
-      setVolumes: noop, setMuted: function (m) { return !!m; }, toggleMute: function () { return false; }, setMusicVolume: noop,
+      setVolumes: noop, setMuted: function (m) { return !!m; }, toggleMute: function () { return false; }, setMusicVolume: noop, layer: function () { return 0; },
       setSfxVolume: noop, muted: false, current: null, ready: false, tracks: [], sfxNames: [], stub: true,
       render: function () { return Promise.resolve(null); }, info: function () { return { stub: true }; }
     };
@@ -53,6 +56,7 @@
   var timer = null;
   var cur = null;                 // current music instance
   var wanted = null;              // last requested track (so music() before init() works)
+  var level = 9, levelSet = false; // music layer level (layer()); levelSet: layer(n) called since the last track start
   var muted = false;
   var musicVol = 0.35, sfxVol = 0.7, AMB_VOL = 0.6;
   var volK = { music: 1, sfx: 1, amb: 1 }, duckK = 1;
@@ -539,6 +543,16 @@
     bossPop: function (t) { var p = rv(0.1); T({ t: t, f: 520 * p, f1: 150, d: 0.26, v: 0.18 }); N({ t: t, d: 0.2, v: 0.16, type: 'lowpass', f: 1600, f1: 280 }); return 0.3; },
     // the handover sit (S-005): a soft low thump, then a descending "phew"
     bossSit: function (t) { T({ t: t, f: 110, f1: 70, d: 0.25, v: 0.22 }); T({ t: t + 0.15, f: 520, f1: 260, d: 0.4, v: 0.05, type: 'triangle' }); return 0.6; },
+    // ---- healed regions (S-011, story.md #healed-regions): played once on the Place beat (non-positional), except the
+    // Cairn's night hum (positional, every 4 s within 40 m: module act1)
+    glowUp: function (t) { T({ t: t, f: 523, f1: 784, d: 0.5, v: 0.06, type: 'triangle' }); SFX.sparkle(t + 0.1); return 0.65; },
+    lampOn: function (t) { bell(t, 659, 1.0, 0.4); T({ t: t, f: 330, d: 0.3, v: 0.05 }); return 1.0; },
+    springBubble: function (t) { for (var i = 0; i < 3; i++) T({ t: t + i * 0.09, f: 400 + 120 * i, f1: 900, d: 0.08, v: 0.05 }); return 0.3; },
+    cairnHum: function (t) { T({ t: t, f: 110, d: 2.5, a: 0.6, v: 0.05 }); T({ t: t, f: 165, d: 2.5, a: 0.6, v: 0.05 }); return 2.5; },
+    // ---- thornvine (S-013, gates.js): a ring withering away (a soft dry sigh, no "poof") and its first-person cue, a dry
+    // rustle played at the ring every 5 s while Pip is within 8 m of an uncut one (module act1)
+    thornWither: function (t) { N({ t: t, d: 0.5, v: 0.08, type: 'bandpass', f: 2400, f1: 900 }); T({ t: t, f: 300, f1: 200, d: 0.3, v: 0.04 }); return 0.55; },
+    thornRustle: function (t) { N({ t: t, d: 0.35, v: 0.04, type: 'bandpass', f: 3000, f1: 1800 }); return 0.4; },
     bossIntro: function (t) { T({ t: t, f: 98, f1: 60, d: 0.3, v: 0.32 }); T({ t: t + 0.05, f: 196, d: 0.4, h: 0.3, v: 0.08, type: 'triangle', lp: 900 }); T({ t: t + 0.5, f: 262, d: 0.7, h: 0.5, v: 0.09, type: 'triangle', lp: 1200, rev: 0.3 }); T({ t: t + 0.5, f: 392, d: 0.7, h: 0.5, v: 0.05, type: 'triangle', rev: 0.3 }); return 1.3; },
     // ---- player / pickups / UI names other packages may call (C8)
     pickupGem: function (t, o) { var p = rv(0.03); T({ t: t, f: 1318.5 * p, d: 0.09, v: 0.2, type: 'triangle', a: 0.002 }); T({ t: t + 0.06, f: 1975.5 * p, d: 0.26, v: 0.2, type: 'triangle', a: 0.002, rev: 0.12 }); if ((o.value || 1) > 1) T({ t: t + 0.12, f: 2637 * p, d: 0.3, v: 0.12, type: 'triangle', a: 0.002, rev: 0.15 }); return 0.4; },
@@ -586,7 +600,8 @@
     step_grass: [2, 0.07], step_dirt: [2, 0.07], step_sand: [2, 0.07], step_snow: [2, 0.07], step_wood: [2, 0.07], step_stone: [2, 0.07], step_wade: [2, 0.07],
     swingA: [2, 0.05], swingB: [2, 0.05], swingC: [2, 0.05], clink: [2, 0.05], squish: [3, 0.04], pop: [4, 0.03], tink: [3, 0.05],
     alert: [3, 0.08], announce: [2, 0.12], heartbeat: [1, 0.3], uiMove: [2, 0.03], uiTick: [2, 0.02], uiSlider: [2, 0.03],
-    ambBird: [3, 0.2], ambCricket: [4, 0.05], ambGull: [2, 0.5], ambOwl: [1, 1], ambChime: [1, 2], ambTinkle: [2, 0.4], rumble: [3, 0.1], whistle: [3, 0.05]
+    ambBird: [3, 0.2], ambCricket: [4, 0.05], ambGull: [2, 0.5], ambOwl: [1, 1], ambChime: [1, 2], ambTinkle: [2, 0.4], rumble: [3, 0.1], whistle: [3, 0.05],
+    cairnHum: [1, 3], thornRustle: [1, 2]
   };
   var DEF_LIM = [6, 0.02];
   var LOW_PRI = { step: 1, talk: 1, swing: 1, menu: 1, bubble: 1, snow: 1, bush: 1, tink: 1, ambBird: 1, ambCricket: 1, ambGull: 1, ambTinkle: 1, ambChime: 1, ambOwl: 1,
@@ -905,6 +920,9 @@
   // Bass pattern: r root, t third, f fifth, o octave, . rest.
   // Comp pattern: 1..5 chord-tone index (1 root,2 third,3 fifth,4 octave/7th,5 ...), c = whole chord, . rest.
   // Perc pattern: k kick, s snare, h hat, x shaker, t tick, . rest.  Patterns tile across the bar.
+  // S-010 extensions (art-audio #music-format): counter { voice, vol, melody } a second melody line (its own bars, cycling);
+  // arp2 { pat, voice, vol, oct } a second line in the comp grammar; layers { <part>: minLevel } + startLayer (default 9):
+  // a listed part (lead, lead2, sparkle, bass, comp, arp2, counter, pad, perc) plays only while G.audio.layer() ≥ minLevel.
   var TRACKS = {
     title: {
       bpm: 72, bpb: 4, sp: 8, swing: 0, rev: 0.34,
@@ -939,7 +957,19 @@
       bass: { pat: 'r . f . r . f .', voice: 'bassSoft', vol: 0.9 },
       comp: { pat: '. c . c . c . c', voice: 'stab', vol: 0.8, oct: 1 },
       perc: [{ pat: 'k . x . t . x .', vol: 0.5 }],
-      sparkle: true
+      sparkle: true,
+      // S-010 (art-audio #music-home): one layer per Starseed placed (game.js updateMusic sets the level)
+      layers: { comp: 1, arp2: 2, counter: 3, sparkle: 3 },
+      arp2: { pat: '1 3 2 4 3 2 1 3', voice: 'harp', vol: 0.32, oct: 1 },
+      counter: {
+        voice: 'flute', vol: 0.55,
+        melody: [
+          'G4:6 E4:2', 'D5:4 B4:4', 'C5:6 A4:2', 'A4:4 C5:4',
+          'G4:4 C5:4', 'B4:6 D5:2', 'C5:4 A4:4', 'B4:4 D5:2 G4:2',
+          'E5:4 C5:4', 'B4:6 G4:2', 'A4:4 C5:2 F5:2', 'E5:4 G4:4',
+          'F4:4 A4:4', 'G4:6 E4:2', 'F4:4 A4:2 D5:2', 'D5:4 B4:2 G4:2'
+        ]
+      }
     },
     meadow: {
       bpm: 88, bpb: 3, sp: 6, swing: 0, rev: 0.36,
@@ -1090,25 +1120,52 @@
     return j - i;
   }
 
+  // every event carries p, its part (the `layers` key that gates it)
+  function line(bar, s0, end, fn) {          // a melody bar's tokens → fn(step, midi, steps) per note
+    var toks = bar.split(/\s+/), s = s0;
+    for (var i = 0; i < toks.length && s < end; i++) {
+      var sd = splitDur(toks[i]), d = Math.min(sd[1], end - s);
+      if (sd[0] !== '-') {
+        var m = parseNote(sd[0]);
+        if (m != null) fn(s, m, d);
+      }
+      s += sd[1];
+    }
+  }
+  function accomp(ev, o, part, ch, s0, sp) {     // comp grammar (arp notes or block chords) for part 'comp' / 'arp2'
+    var cp = tiled(o.pat, sp), croot = 48 + ch.pc + 12 * (o.oct || 0);
+    for (var i = 0; i < sp; i++) {
+      var ct = cp[i];
+      if (ct === '.') continue;
+      var cd = o.dur || runLen(cp, i);
+      if (ct === 'c') {
+        var ms = [];
+        for (var q = 0; q < ch.iv.length; q++) ms.push(croot + ch.iv[q]);
+        ev[s0 + i].push({ k: 'C', p: part, ms: ms, d: cd });
+      } else {
+        var idx = parseInt(ct, 10);
+        if (idx > 0) ev[s0 + i].push({ k: 'A', p: part, m: chordTone(ch, idx, croot), d: cd });
+      }
+    }
+  }
+
   function compile(cfg) {
     var sp = cfg.sp, bars = cfg.melody.length, total = sp * bars, ev = [], i, b;
     for (i = 0; i < total; i++) ev.push([]);
     var chords = cfg.chords.split(/\s+/).map(parseChord);
     for (b = 0; b < bars; b++) {
-      var ch = chords[b % chords.length], s0 = b * sp, s = s0, end = s0 + sp;
+      var ch = chords[b % chords.length], s0 = b * sp, end = s0 + sp;
       // melody
-      var toks = cfg.melody[b].split(/\s+/);
-      for (i = 0; i < toks.length && s < end; i++) {
-        var sd = splitDur(toks[i]), d = Math.min(sd[1], end - s);
-        if (sd[0] !== '-') {
-          var m = parseNote(sd[0]);
-          if (m != null) {
-            ev[s].push({ k: 'L', m: m, d: d });
-            if (cfg.lead2) ev[s].push({ k: 'L2', m: m, d: d });
-            if (cfg.sparkle !== false && m + 12 < 104) ev[s].push({ k: 'S', m: m + 12, d: d });
-          }
-        }
-        s += sd[1];
+      line(cfg.melody[b], s0, end, function (s, m, d) {
+        ev[s].push({ k: 'L', p: 'lead', m: m, d: d });
+        if (cfg.lead2) ev[s].push({ k: 'L2', p: 'lead2', m: m, d: d });
+        if (cfg.sparkle !== false && m + 12 < 104) ev[s].push({ k: 'S', p: 'sparkle', m: m + 12, d: d });
+      });
+      // countermelody (its own bars, cycling)
+      if (cfg.counter && cfg.counter.melody && cfg.counter.melody.length) {
+        line(cfg.counter.melody[b % cfg.counter.melody.length], s0, end, function (s, m, d) {
+          ev[s].push({ k: 'K', p: 'counter', m: m, d: d });
+        });
       }
       // bass
       if (cfg.bass) {
@@ -1117,37 +1174,23 @@
           var bt = bp[i];
           if (bt === '.') continue;
           var off = bt === 'r' ? 0 : bt === 't' ? ch.iv[1] : bt === 'f' ? (ch.iv[2] == null ? 7 : ch.iv[2]) : bt === 'o' ? 12 : 0;
-          ev[s0 + i].push({ k: 'B', m: broot + off, d: runLen(bp, i) });
+          ev[s0 + i].push({ k: 'B', p: 'bass', m: broot + off, d: runLen(bp, i) });
         }
       }
-      // accompaniment (arp notes or block chords)
-      if (cfg.comp) {
-        var cp = tiled(cfg.comp.pat, sp), croot = 48 + ch.pc + 12 * (cfg.comp.oct || 0);
-        for (i = 0; i < sp; i++) {
-          var ct = cp[i];
-          if (ct === '.') continue;
-          var cd = cfg.comp.dur || runLen(cp, i);
-          if (ct === 'c') {
-            var ms = [];
-            for (var q = 0; q < ch.iv.length; q++) ms.push(croot + ch.iv[q]);
-            ev[s0 + i].push({ k: 'C', ms: ms, d: cd });
-          } else {
-            var idx = parseInt(ct, 10);
-            if (idx > 0) ev[s0 + i].push({ k: 'A', m: chordTone(ch, idx, croot), d: cd });
-          }
-        }
-      }
+      // accompaniment lines
+      if (cfg.comp) accomp(ev, cfg.comp, 'comp', ch, s0, sp);
+      if (cfg.arp2) accomp(ev, cfg.arp2, 'arp2', ch, s0, sp);
       // pad (one sustained chord per bar)
       if (cfg.pad) {
         var proot = 48 + ch.pc, pms = [];
         for (var r = 0; r < ch.iv.length; r++) pms.push(proot + ch.iv[r]);
-        ev[s0].push({ k: 'P', ms: pms, d: sp });
+        ev[s0].push({ k: 'P', p: 'pad', ms: pms, d: sp });
       }
       // percussion layers
       if (cfg.perc) {
         for (var li = 0; li < cfg.perc.length; li++) {
           var pp = tiled(cfg.perc[li].pat, sp);
-          for (i = 0; i < sp; i++) if (pp[i] !== '.' && PERC[pp[i]]) ev[s0 + i].push({ k: 'D', n: pp[i], v: cfg.perc[li].vol });
+          for (i = 0; i < sp; i++) if (pp[i] !== '.' && PERC[pp[i]]) ev[s0 + i].push({ k: 'D', p: 'perc', n: pp[i], v: cfg.perc[li].vol });
         }
       }
     }
@@ -1156,19 +1199,23 @@
 
   /* ------------------------------------------------------ music: scheduling */
   function playStep(inst, s, t) {
-    var cfg = inst.cfg, list = inst.c.ev[s], sd = inst.stepDur, D = inst.tg;
+    var cfg = inst.cfg, list = inst.c.ev[s], sd = inst.stepDur, D = inst.tg, Ly = cfg.layers;
     var accent = (s % 2 === 0) ? 1 : 0.86;
     for (var i = 0; i < list.length; i++) {
-      var e = list[i], vel = accent * (0.94 + rnd() * 0.12);
+      var e = list[i];
+      if (Ly && Ly[e.p] > inst.level) continue;       // a layer above the current level stays silent
+      var vel = accent * (0.94 + rnd() * 0.12), o;
       switch (e.k) {
         case 'L': V[cfg.lead](inst.lead, t, mtof(e.m), e.d * sd, vel * (cfg.leadVol || 1)); break;
         case 'L2': V[cfg.lead2](inst.lead, t, mtof(e.m), e.d * sd, vel * (cfg.lead2Vol || 0.5)); break;
         case 'S': if (inst.pass % 2 === 1) V.glock(inst.lead, t, mtof(e.m), e.d * sd, 0.3 * vel); break;
         case 'B': V[cfg.bass.voice](D, t, mtof(e.m), e.d * sd, vel * (cfg.bass.vol || 1)); break;
-        case 'A': V[cfg.comp.voice](D, t, mtof(e.m), e.d * sd, vel * (cfg.comp.vol || 1)); break;
+        case 'K': V[cfg.counter.voice](inst.lead, t, mtof(e.m), e.d * sd, vel * (cfg.counter.vol || 1)); break;
+        case 'A': o = cfg[e.p]; V[o.voice](D, t, mtof(e.m), e.d * sd, vel * (o.vol || 1)); break;
         case 'C':
+          o = cfg[e.p];
           for (var j = 0; j < e.ms.length; j++)
-            V[cfg.comp.voice](D, t + j * (cfg.comp.strum || 0), mtof(e.ms[j]), e.d * sd, vel * (cfg.comp.vol || 1));
+            V[o.voice](D, t + j * (o.strum || 0), mtof(e.ms[j]), e.d * sd, vel * (o.vol || 1));
           break;
         case 'P':
           for (var k = 0; k < e.ms.length; k++)
@@ -1187,6 +1234,7 @@
       var guard = 0;
       while (inst.next < now + LOOKAHEAD && guard++ < 64) {
         var t = inst.next + ((inst.step % 2) ? inst.cfg.swing * inst.stepDur : 0);
+        if (inst.step % inst.cfg.sp === 0) inst.level = level;   // a new layer level joins at the bar line
         if (!muted) playStep(inst, inst.step, t);
         inst.next += inst.stepDur;
         if (++inst.step >= inst.c.total) { inst.step = 0; inst.pass++; }
@@ -1198,6 +1246,8 @@
     var cfg = TRACKS[name];
     if (!cfg) return null;
     if (!cfg._c) cfg._c = compile(cfg);
+    if (!levelSet) level = cfg.startLayer == null ? 9 : cfg.startLayer;
+    levelSet = false;
     var now = ctx.currentTime;
     var tg = ctx.createGain();
     tg.gain.setValueAtTime(0, now);
@@ -1221,7 +1271,7 @@
     }
     return {
       name: name, cfg: cfg, c: cfg._c, tg: tg, lead: lead, nodes: nodes,
-      step: 0, pass: 0, next: now + 0.08,
+      step: 0, pass: 0, next: now + 0.08, level: level,
       stepDur: 60 / cfg.bpm * cfg.bpb / cfg.sp
     };
   }
@@ -1244,6 +1294,18 @@
     cur = null;
     retire(old);
     if (track) cur = startTrack(track);
+  }
+
+  // the music layer level: layer(n) sets it (an integer 0-9; the running track takes it at its next bar), layer() reads it
+  function layer(n) {
+    try {
+      if (n === undefined) return level;
+      n = Math.round(+n);
+      if (n !== n) return level;
+      level = clamp(n, 0, 9);
+      levelSet = true;
+    } catch (e) { /* never throw */ }
+    return level;
   }
 
   function music(track) {
@@ -1349,7 +1411,7 @@
     return {
       state: ctx ? ctx.state : 'none', now: ctx ? ctx.currentTime : null, listener: { x: +lis.x.toFixed(3), y: +lis.y.toFixed(3), z: +lis.z.toFixed(3), yaw: +lis.yaw.toFixed(4), set: lis.set },
       voices: lv, emitters: emitters.length, bed: bedId, night: night, duck: duckK, duckGain: duckG ? +duckG.gain.value.toFixed(3) : null,
-      heart: hbK, heartBeat: { period: hbPer, lead: hbLead, last: hbLog.slice() }, volumes: { music: volK.music, sfx: volK.sfx, amb: volK.amb }, muted: muted, music: cur ? cur.name : (wanted || null), cfg: CFG
+      heart: hbK, heartBeat: { period: hbPer, lead: hbLead, last: hbLog.slice() }, layer: level, playingLayer: cur ? cur.level : null, volumes: { music: volK.music, sfx: volK.sfx, amb: volK.amb }, muted: muted, music: cur ? cur.name : (wanted || null), cfg: CFG
     };
   }
 
@@ -1358,6 +1420,7 @@
     sfx: sfx,
     play: play,
     music: music,
+    layer: layer,
     listener: listener,
     place: function (x, y, z) { try { return place(x, y, z); } catch (e) { return null; } },
     emitter: emitter,

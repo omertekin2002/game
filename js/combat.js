@@ -20,6 +20,9 @@
 //   bubble use the current eye. Anything inside the close bubble at body height is hit in any direction.
 // Each target once per swingId. Enemy.hit gets Pip's position as the source (so the crab's guard keeps its meaning); the
 // knockback is then re-aimed along the aim (blended with away-from-Pip; behind Pip: straight away).
+// Thornvine rings (S-013, gates.js): a swing whose arc covers a ring's centre bearing within reach of its edge bounces
+// off it with the starter sword ("Too tough for this sword.") and cuts it in GATES.thornvine.hits hits with the Shiny
+// Sword (swingThorns below).
 import * as THREE from 'three';
 import { sfx } from './core.js';
 import { CFG } from './data.js';
@@ -28,6 +31,7 @@ import { EV } from './events.js';
 import { rand, pick, clamp, wrapAngle, yawOf, angDiff, Ease } from './util.js';
 import { combat as TC, view as TV } from './tune.js';
 import { STEP } from './clock.js';
+import { GATES, gateFlag } from './gates.js';
 
 const _v = new THREE.Vector3(), _q = new THREE.Vector3(), _hb = {}, _aim = {}, _probe = {}, _kd = { x: 0, z: 0 }, _near = [];
 const D2R = Math.PI / 180;
@@ -388,8 +392,67 @@ export const CombatMixin = {
       this.events.emit(EV.HIT, { kind: 'cut', swing: s.kind, swingId: pl.swingId, x: o.x, y, z: o.z, dmg, target: o, killed: true, contactT: s.contactT });
       this.cutObject(o);
     }
+    this.swingThorns(s);
     if (stop) this.clock.hitStopFor(stop);                    // whole steps; simultaneous hits take the max
     if (hit) this.hitPunch(s.kind, boss);
+  },
+  /** S-013: the runtime state of each W.thorns ring: { ring, col (its post collider, world-post.js), hits, hitT, cut,
+   *  lastSwing }, built once per world. `cut` mirrors the save flag (act1-mod.js syncs it on EV.SESSION) */
+  thornState() {
+    const W = this.world;
+    if (this._thorns && this._thorns.W === W) return this._thorns.list;
+    const list = (W.thorns || []).map((ring) => ({ ring, col: W.colliders.find((c) => c.post === ring.id) || null, hits: 0, hitT: -Infinity, cut: false, lastSwing: -1 }));
+    this._thorns = { W, list };
+    return list;
+  },
+  /** S-013 thornvine (gates.js GATES.thornvine; atlas-home #placeThorns): every uncut ring within 6 m whose centre bearing
+   *  this step of the swing covers (the A / B sweep between its bearings at t0 and t1; the chop within ±arcC) and whose
+   *  edge is within reach (dist(Pip, centre) − r ≤ Pip's reach: CFG.reachShiny 2.0 or reachWood 1.6), once per swing.
+   *  Starter sword: a clink and a white spark at the contact point, the feed's "Too tough for this sword." (at most once
+   *  per sayEvery s), nothing else. Shiny Sword: one hit (runtime only, back to 0 after `reset` s without one), a puff of
+   *  6 purple petals and a soft hit; the 3rd withers the ring for good (scenery.witherThorn), its collider goes inactive,
+   *  S.flags[gate:<id>] is set and saved */
+  swingThorns(s) {
+    const list = this.thornState();
+    if (!list.length) return;
+    const pl = this.player, S = this.S, g = GATES.thornvine, C = s.kind === 'C';
+    if (!S || s.t0 >= (C ? TC.sweepC : TC.sweepAB)[1]) return;
+    const a0 = C ? -TC.arcC * D2R : sweepAt(s.kind, s.t0), a1 = C ? TC.arcC * D2R : sweepAt(s.kind, s.t1);
+    for (const T of list) {
+      const o = T.ring;
+      if (T.cut || T.lastSwing === pl.swingId) continue;
+      const d = Math.hypot(o.x - pl.pos.x, o.z - pl.pos.z);
+      if (d > 6 || d - o.solid.r > pl.reach) continue;
+      const th = wrapAngle(yawOf(o.x - (s.ox ?? s.ex), o.z - (s.oz ?? s.ez)) - s.yaw);
+      if (th < Math.min(a0, a1) || th > Math.max(a0, a1)) continue;
+      T.lastSwing = pl.swingId;
+      _hb.x = o.x; _hb.z = o.z; _hb.r = o.solid.r; _hb.y0 = T.col ? T.col.y0 : o.y; _hb.y1 = T.col ? T.col.y1 : o.y + o.solid.h;
+      const p = this.fxPoint(s, contact(_hb, s, _v));
+      if (S.swordLevel < 2) {
+        sfx('clink', { x: p.x, y: p.y, z: p.z });
+        this.fx.sparks(p.x, p.y, p.z, 6, 0xffffff);
+        if (!(this.time - (this._thornSayT ?? -Infinity) < g.sayEvery)) { this._thornSayT = this.time; this.ui.feed.push(g.say, { kind: 'note', key: 'thorn-tough' }); }
+        continue;
+      }
+      if (this.time - T.hitT > g.reset) T.hits = 0;
+      T.hits++; T.hitT = this.time;
+      this.fx.leaves(p.x, p.y - 0.2, p.z, 6, [0xb05ab8, 0xc77ad0, 0x9a4aa6]);
+      sfx('hit', { x: p.x, y: p.y, z: p.z, vol: 0.6 });
+      if (T.hits >= g.hits) this.cutThorn(T);
+    }
+  },
+  /** a ring cut for good: it withers (scenery), stops blocking, and the gate flag is saved. instant: from the save (no
+   *  petals, no sound, no save) */
+  cutThorn(T, instant = false) {
+    T.cut = true; T.hits = 0;
+    if (T.col) T.col.active = false;
+    if (this.scenery && this.scenery.witherThorn) this.scenery.witherThorn(T.ring.id, instant);
+    if (instant) return;
+    const o = T.ring;
+    this.fx.leaves(o.x, o.y + 0.5, o.z, 20, [0xb05ab8, 0xc77ad0, 0xe8a8f0]);
+    sfx('thornWither', { x: o.x, y: o.y + 0.5, z: o.z });
+    this.S.flags[gateFlag(o.id)] = true;
+    this.save(true);
   },
   cutObject(o) {
     o.cut = true;

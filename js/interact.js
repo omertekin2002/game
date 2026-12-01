@@ -3,7 +3,7 @@
 // freeze) run on sim time (later / tickLater), so they hold while a menu or the shop pauses the world.
 import * as THREE from 'three';
 import { sfx } from './core.js';
-import { BOSSES, CFG, SEED_ORDER, SEEDS, ERRANDS, SECRETS, HANDOVER, CATCHER_TALK, progress, errands, secrets, reasonFor, shellbyInstalment } from './data.js';
+import { BOSSES, CFG, SEED_ORDER, SEEDS, ERRANDS, SECRETS, HANDOVER, CATCHER_TALK, progress, errands, secrets, reasonFor, shellbyInstalment, hootStar, memoryLine } from './data.js';
 import { NPC } from './npcs.js';
 import { Boss } from './bosses.js';
 import { Pickup } from './entities.js';
@@ -11,6 +11,7 @@ import { toonMat, sharedOutline, meshWithOutline } from './toon.js';
 import { seedBuilt, heartContainerBuilt } from './models.js';
 import { rand, pick, len2, LAYER, setLayer } from './util.js';
 import { EV } from './events.js';
+import { thornCut } from './gates.js';
 import { combat as TC, actors as TA } from './tune.js';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3();
@@ -149,10 +150,10 @@ export const InteractMixin = {
     pl.endSwing();          // E mid-swing: the swing stops here (talking pauses the world; no hits during it)
     pl.vel.set(0, 0);
     this.faceSubject(t.px ?? t.x, t.py ?? (t.y ?? pl.pos.y) + 0.8, t.pz ?? t.z); // FP eases onto the aim point (NPC face, sign board, lid…)
-    this.events.emit(EV.INTERACT, { kind: o instanceof NPC ? (o.def.shop ? 'shop' : 'npc') : o instanceof Boss ? 'guardian' : t.kind === 'reason' ? 'reason' : o.kind, target: o });
+    this.events.emit(EV.INTERACT, { kind: o instanceof NPC ? (o.def.shop ? 'shop' : 'npc') : o instanceof Boss ? 'guardian' : t.kind === 'reason' || t.kind === 'pouch' ? t.kind : o.kind, target: o });
     if (o instanceof NPC) return this.talkTo(o);
     if (o instanceof Boss) return o.sat ? this.talkCatcher(o) : this.wakeRematch(o);   // a sat Catcher, or a napping rematch guardian (fight.js)
-    switch (t.kind === 'reason' ? 'reason' : o.kind) {
+    switch (t.kind === 'reason' || t.kind === 'pouch' ? t.kind : o.kind) {
       case 'reason': { const r = reasonFor(o); if (r) { sfx('talk'); this.ui.say([r.text], {}); } break; }   // a Catcher's reason: no flag, no gems
       case 'sign': sfx('talk'); this.ui.say(o.lines, { name: 'Sign' }); break;
       case 'door': sfx('door'); this.ui.say(o.lines, {}); break;
@@ -160,6 +161,7 @@ export const InteractMixin = {
       case 'chest': this.openChest(o.chest); break;
       case 'pedestal': this.usePedestal(); break;
       case 'secret': this.findSecret(o); break;   // a landmark keepsake
+      case 'pouch': this.openPouch(o); break;     // the gem pouch in a cut thornvine ring (S-013)
       default: { const e = errands.forItem(o.kind); if (e && e.how === 'use') this.findErrandItem(e, o); }   // a rainbow shell
     }
   },
@@ -168,8 +170,11 @@ export const InteractMixin = {
     npc.talkStart();
     this.events.emit(EV.TALK_START, { npc });
     const S = this.S;
-    // Shellby tells one myth instalment per Talk at most, before his lines, and marks it heard (data.js INSTALMENTS)
-    const inst = npc.id === 'shellby' ? shellbyInstalment(S) : null;
+    // a box before the lines, told once and marked in S.flags[key]: Shellby's myth instalments, one per Talk at most
+    // (data.js INSTALMENTS), and Hoot noticing the moving light at night (data.js HOOT_STAR, S-011b); else the
+    // villager's memory line for this act (data.js MEMORY_LINES, S-012). At most one such box per Talk: an instalment
+    // or the star wins and the memory line waits for the next Talk
+    const inst = (npc.id === 'shellby' ? shellbyInstalment(S) : npc.id === 'hoot' ? hootStar(S, S.tod * 24) : null) || memoryLine(npc.id, S);
     const lines = inst ? [inst.text, ...npc.def.lines(S)] : npc.def.lines(S);
     this.ui.say(lines, {
       name: npc.name, portrait: npc.key,
@@ -312,6 +317,24 @@ export const InteractMixin = {
     for (let i = 0; i < k; i++) this.fx.sparkle(it.x + rand(-0.15, 0.15), it.y + rand(0.15, 0.45), it.z + rand(-0.15, 0.15), pick([0xfff4a0, 0xb8fff0, 0xffc8f0]), 1, 0.5);
     this.events.emit(EV.COLLECT, { kind: 'gem', value: gems });   // the feed's "+25 gems" line and the gem sound
     this.ui.selfFloater('Secret found ' + secrets.count(S) + '/' + SECRETS.length, '#c8fbff');   // the gems are the feed's (EV.COLLECT)
+    this.ui.updateHud(S);
+    this.save(true);
+    return true;
+  },
+  /** S-013: Pip opens the gem pouch in a cut thornvine ring (W.thorns) with Use: its gems once (S.chests[id], like a
+   *  chest, though it is no W.chests entry), the chest sound, the usual gem feedback (the feed's line from EV.COLLECT;
+   *  in TP a floater over the pouch) and a save. The pouch then shows open */
+  openPouch(it) {
+    const S = this.S, gems = (it && it.cache && it.cache.gems) || 0;
+    if (!S || !it || S.chests[it.id] || !thornCut(S, it.id)) return false;
+    S.chests[it.id] = true;
+    S.coins = (S.coins || 0) + gems;
+    sfx('chest');
+    if (this.scenery.setPouch) this.scenery.setPouch(it.id, true);
+    this.fx.burst(it.x, it.y + 0.5, it.z, 0xbff6ff, 10, 2.5);
+    if (this.view.bodyOut) this.ui.floater(_v.set(it.x, it.y + 0.8, it.z), '+' + gems + ' gems!', '#bff6ff', 22);
+    else this.ui.selfFloater('+' + gems + ' gems!', '#bff6ff', 22);
+    this.events.emit(EV.COLLECT, { kind: 'gem', value: gems });   // the feed's "+15 gems" line and the gem sound
     this.ui.updateHud(S);
     this.save(true);
     return true;
