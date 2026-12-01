@@ -1,0 +1,239 @@
+// The condition and effect language (js/cond.js, S-025; docs/roadmap/bible/systems.md#conditions). Run with `bun test`.
+import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { CFG } from '../js/data.js';
+import { freshState } from '../js/save.js';
+import { ITEM_IDS } from '../js/content/registry.js';
+import { TOD_EDGES, act, apply, lanterns, parse, parseEffect, storyAct, test as holds, todBand } from '../js/cond.js';
+
+const save = (patch = {}) => ({ ...freshState(CFG.seed), ...patch });
+const withFlags = (flags, patch = {}) => save({ flags, ...patch });
+// [condition, save, ctx]: one that holds and one that does not, per atom of the systems table
+const ATOMS = {
+  'flag:<key>': [['flag:wennaAwake', withFlags({ wennaAwake: true })], ['flag:wennaAwake', save()]],
+  'flag:<key> (a number)': [['flag:starCount', withFlags({ starCount: 2 })], ['flag:tide:home', withFlags({ 'tide:home': 0 })]],
+  '!flag:<key>': [['!flag:moteNamed', save()], ['!flag:moteNamed', withFlags({ moteNamed: true })]],
+  'flag:<key>>=<n>': [['flag:starCount>=2', withFlags({ starCount: 2 })], ['flag:starCount>=3', withFlags({ starCount: 2 })]],
+  'flag:<key><=<n>': [['flag:starCount<=0', save()], ['flag:bloom<=0', withFlags({ bloom: true })]],
+  'flag:<key>=<n>': [['flag:tide:archwater=1', withFlags({ 'tide:archwater': 1 })], ['flag:tide:archwater=1', withFlags({ 'tide:archwater': 0 })]],
+  'flag:<key>=<n> (true counts 1)': [['flag:bloom=1', withFlags({ bloom: true })], ['flag:bloom=1', save()]],
+  'item:<id>': [['item:lantern', save({ items: { lantern: 1 } })], ['item:lantern', save()]],
+  'item:<id>>=<n>': [['item:spoon>=5', save({ items: { spoon: 5 } })], ['item:spoon>=5', save({ items: { spoon: 4 } })]],
+  '!item:<id>': [['!item:chart', save()], ['!item:chart', save({ items: { chart: 1 } })]],
+  'ability:<id>': [['ability:glide', save({ abilities: { glide: true } })], ['ability:glide', save()]],
+  'quest:<id>>=<n>': [['quest:mq-ch8>=2', save({ quests: { 'mq-ch8': 3 } })], ['quest:mq-ch8>=2', save({ quests: { 'mq-ch8': 1 } })]],
+  'quest:<id>>=<n> (done)': [['quest:mq-ch8>=2', save({ quests: { 'mq-ch8': 'done' } })], ['quest:mq-ch8>=0', save()]],
+  'quest:<id>=done': [['quest:ss-07=done', save({ quests: { 'ss-07': 'done' } })], ['quest:ss-07=done', save({ quests: { 'ss-07': 4 } })]],
+  'quest:<id>.active': [['quest:ss-10.active', save({ quests: { 'ss-10': 0 } })], ['quest:ss-10.active', save({ quests: { 'ss-10': 'done' } })]],
+  'seeds>=<n> (placed)': [['seeds>=1', save({ seeds: { woods: 2, peaks: 0, shores: 0 } })], ['seeds>=1', save({ seeds: { woods: 1, peaks: 1, shores: 1 } })]],
+  'seedsHome>=<n> (carried or placed)': [['seedsHome>=2', save({ seeds: { woods: 1, peaks: 2, shores: 0 } })], ['seedsHome>=2', save({ seeds: { woods: 1, peaks: 0, shores: 0 } })]],
+  'beacons>=<n>': [['beacons>=2', withFlags({ 'beacon:pinewhistle': 1, 'beacon:archwater': 2, 'beat:beacon1': true })], ['beacons>=2', withFlags({ 'beacon:pinewhistle': 1, 'beat:beacon1': true })]],
+  'stones>=<n>': [['stones>=1', withFlags({ 'stone:bell': 1 })], ['stones>=1', withFlags({ 'stoneHeld:bell': true })]],
+  'lanterns>=<n>': [['lanterns>=8', withFlags({ 'beacon:pinewhistle': 1, 'beacon:archwater': 2, 'beacon:threemills': 3, 'beacon:duskwick': 4, 'stone:bell': 1, 'stone:kettle': 2, 'stone:saltglass': 3, mainEnding: true })], ['lanterns>=1', save()]],
+  'boss:<key>': [['boss:whistlehollow:mossmantle', save({ bosses: { 'whistlehollow:mossmantle': true } })], ['boss:woods', save()]],
+  'collect:<kind>>=<n>': [['collect:acorn>=1', save({ collect: { acorn: { 'saltglass:a7': true } } })], ['collect:acorn>=1', save()]],
+  'secrets>=<n>': [['secrets>=2', save({ secrets: { acorn: true, 'pinewhistle:k2': true } })], ['secrets>=2', save({ secrets: { acorn: true } })]],
+  'realm:<id>.visited': [['realm:home.visited', save()], ['realm:kettle.visited', save()]],
+  'realm:<id>.visited (a visited key, a chart node)': [['realm:kettle.visited', save({ visited: { 'kettle:rim': true } })], ['realm:kettle.visited', save({ visited: { 'saltglass:rim': true } })]],
+  'realm:<id>.visited (chart)': [['realm:kettle.visited', save({ travel: { 'chart:kettle': true } })], ['realm:home.visited', save({ realm: { id: 'kettle', spawn: null } })]],
+  'in:<realm>': [['in:home', save()], ['in:kettle', save()]],
+  'in:<realm>.<region>': [['in:home.village', save(), { region: 'village' }], ['in:home.village', save(), { region: 'woods' }]],
+  'in:<realm>.<region> (region index, ctx.realm)': [['in:home.peaks', save(), { region: 2 }], ['in:home.peaks', save(), { realm: 'kettle', region: 'peaks' }]],
+  'met:<npc>': [['met:nell', withFlags({ 'met:nell': true })], ['met:nell', withFlags({ 'met:granny_wick': true })]],
+  'tod:<band>': [['tod:day', save({ tod: 0.5 })], ['tod:night', save({ tod: 0.5 })]],
+  'tod:<band>|<band>': [['tod:dusk|night', save(), { hour: 23 }], ['tod:dusk|night', save(), { hour: 6 }]],
+  'hour>=<h>': [['hour>=21', save(), { hour: 21 }], ['hour>=21', save(), { hour: 20.9 }]],
+  'hour<<h>': [['hour<23', save({ tod: 0.5 })], ['hour<23', save(), { hour: 23.5 }]],
+  'sword>=<n>': [['sword>=2', save({ swordLevel: 2 })], ['sword>=2', save()]],
+  'gems>=<n>': [['gems>=250', save({ coins: 250 })], ['gems>=250', save({ coins: 249 })]],
+  'ending': [['ending', save({ ending: true })], ['ending', withFlags({ bloom: true })]],
+  'mainEnding': [['mainEnding', withFlags({ mainEnding: true })], ['mainEnding', save({ ending: true })]],
+  'trueEnding': [['trueEnding', withFlags({ trueEnding: true })], ['trueEnding', withFlags({ mainEnding: true })]],
+  'act>=<n>': [['act>=2', withFlags({ ch7: true })], ['act>=2', withFlags({ lanternGot: true, wennaAwake: true })]],
+};
+
+describe('test(S, cond): every atom of the systems table holds and fails', () => {
+  for (const [name, [[yes, S1, c1], [no, S2, c2]]] of Object.entries(ATOMS)) {
+    test(name, () => {
+      expect(holds(S1, yes, c1)).toBe(true);
+      expect(holds(S2, no, c2)).toBe(false);
+    });
+  }
+});
+
+test('null and [] hold; an array needs all; { any } needs one; they nest', () => {
+  const S = withFlags({ wennaAwake: true });
+  expect(holds(S, null)).toBe(true);
+  expect(holds(S, undefined)).toBe(true);
+  expect(holds(S, [])).toBe(true);
+  expect(holds(S, ['flag:wennaAwake', '!flag:moteNamed'])).toBe(true);
+  expect(holds(S, ['flag:wennaAwake', 'flag:moteNamed'])).toBe(false);
+  expect(holds(S, { any: ['flag:moteNamed', 'flag:wennaAwake'] })).toBe(true);
+  expect(holds(S, { any: ['flag:moteNamed', 'ending'] })).toBe(false);
+  expect(holds(S, { any: [] })).toBe(false);
+  expect(holds(S, ['flag:wennaAwake', { any: ['ending', ['sword>=1', 'gems>=0']] }])).toBe(true);
+});
+
+test('an unknown atom throws `cond: unknown atom <atom>`; parse is exported for the lint', () => {
+  for (const bad of ['flag:', 'wennaAwake', 'flag: wennaAwake', 'tod:noon', 'tod:day|', 'hour>21', 'seeds>3', 'quest:ss-07=4',
+    '!flag:starCount>=1', '!item:spoon>=2', 'item:Lantern', 'lanterns<=2', 'realm:home', 'in:', 'endings', 'flag:a b']) {
+    expect(() => holds(save(), bad)).toThrow(`cond: unknown atom ${bad}`);
+    expect(() => parse(bad)).toThrow('cond: unknown atom');
+  }
+  expect(() => holds(save(), { any: ['ending'], all: [] })).toThrow('cond: unknown atom');
+  expect(() => holds(save(), 42)).toThrow('cond: unknown atom 42');
+  expect(() => holds(save(), [{ any: ['ending', 'nope'] }])).toThrow('cond: unknown atom nope');   // even when another one holds
+  expect(parse('flag:tide:archwater>=1')).toEqual({ atom: 'flag:tide:archwater>=1', kind: 'flag', key: 'tide:archwater', op: '>=', n: 1 });
+  expect(parse('met:nell')).toEqual({ atom: 'met:nell', kind: 'flag', key: 'met:nell', neg: false });
+  expect(parse('item:pinewhistle:spoon')).toMatchObject({ kind: 'item', id: 'pinewhistle:spoon' });
+});
+
+test('lanterns = beacons + stones + (mainEnding ? 1 : 0)', () => {
+  expect(lanterns(save())).toBe(0);
+  expect(lanterns(withFlags({ 'beacon:archwater': 1, 'beacon:duskwick': 4 }))).toBe(2);
+  expect(lanterns(withFlags({ 'beacon:archwater': 1, 'stone:bell': 1, 'stone:kettle': 2 }))).toBe(3);
+  expect(lanterns(withFlags({ 'beacon:archwater': 1, mainEnding: true, 'beat:beacon1': true, 'stoneHeld:bell': true }))).toBe(2);
+  expect(holds(withFlags({ 'stone:bell': 1, mainEnding: true }), 'lanterns>=2')).toBe(true);
+});
+
+test('act (systems) and storyAct (story.md#flags) derive the act from the milestones', () => {
+  const steps = [[{}, 1, 1], [{ wennaAwake: true }, 1, 1], [{ lanternGot: true }, 1, 2], [{ ch7: true }, 2, 2], [{ act2done: true }, 3, 3],
+    [{ act3done: true }, 4, 4], [{ mainEnding: true }, 5, 5]];
+  let F = {};
+  for (const [add, sys, st] of steps) {
+    F = { ...F, ...add };
+    expect([act(withFlags(F)), storyAct(withFlags(F))]).toEqual([sys, st]);
+  }
+  expect(act(withFlags({ act2done: true }))).toBe(3);   // each milestone alone
+  expect(storyAct(withFlags({ lanternGot: true }))).toBe(2);
+  expect(holds(withFlags({ act3done: true }), 'act>=4')).toBe(true);
+  expect(holds(withFlags({ act3done: true }), 'act>=5')).toBe(false);
+});
+
+test('tod bands at 06:00, 12:00, 18:00 and 23:00, edged where js/sky.js nightAmount turns', () => {
+  expect([6, 12, 18, 23].map(todBand)).toEqual(['dawn', 'day', 'dusk', 'night']);
+  expect([4.59, 4.6, 7.19, 7.2, 17.39, 17.4, 19.79, 19.8, 0].map(todBand)).toEqual(['night', 'dawn', 'dawn', 'day', 'day', 'dusk', 'dusk', 'night', 'night']);
+  expect(holds(save({ tod: 0.75 }), 'tod:dusk')).toBe(true);     // the hour defaults to S.tod * 24 (18:00)
+  expect(holds(save({ tod: 0.75 }), 'tod:dusk', { hour: 12 })).toBe(false);
+  // the same numbers as nightAmount's (js/sky.js imports three, so its source is read)
+  const src = readFileSync(new URL('../js/sky.js', import.meta.url), 'utf8');
+  const body = src.slice(src.indexOf('export function nightAmount'), src.indexOf('\n}', src.indexOf('export function nightAmount')));
+  expect([...new Set(body.match(/\d+\.\d+/g).map(Number))].sort((a, b) => a - b)).toEqual(Object.values(TOD_EDGES).sort((a, b) => a - b));
+});
+
+// ---------------------------------------------------------------- apply
+describe('apply(S, effects): each effect does its thing and returns its event', () => {
+  test('set:<key> / set:<key>=<n>', () => {
+    const S = save();
+    expect(apply(S, ['set:wennaAwake', 'set:planting=2'])).toEqual([{ ev: 'flag', key: 'wennaAwake', value: true }, { ev: 'flag', key: 'planting', value: 2 }]);
+    expect(S.flags).toEqual({ wennaAwake: true, planting: 2 });
+    expect(apply(S, ['set:wennaAwake', 'set:planting=3'])).toEqual([]);   // set once: no change, no event
+    expect(S.flags).toEqual({ wennaAwake: true, planting: 2 });   // a choice is picked once
+  });
+  test('set:<key>=<n> rewrites only a rewritable flag, and a counter only rises', () => {
+    const S = withFlags({ track: 4, crownShow: 3 });
+    apply(S, ['set:track=0', 'set:crownShow=2']);
+    expect(S.flags).toEqual({ track: 0, crownShow: 3 });
+    apply(S, ['set:crownShow=5']);
+    expect(S.flags.crownShow).toBe(5);
+  });
+  test('inc:<key>', () => {
+    const S = withFlags({ starCount: 2 });
+    expect(apply(S, ['inc:starCount', 'inc:wennaLine'])).toEqual([{ ev: 'flag', key: 'starCount', value: 3 }, { ev: 'flag', key: 'wennaLine', value: 1 }]);
+    expect(S.flags).toEqual({ starCount: 3, wennaLine: 1 });
+  });
+  test('toggle:<key>: 0 ↔ 1, from the registry\'s absent value', () => {
+    const S = save();
+    apply(S, ['toggle:tide:glassway', 'toggle:tide:archwater']);   // absent: glassway high, archwater low before its beacon
+    expect(S.flags).toEqual({ 'tide:glassway': 0, 'tide:archwater': 1 });
+    apply(S, ['toggle:tide:glassway', 'toggle:tide:archwater']);
+    expect(S.flags).toEqual({ 'tide:glassway': 1, 'tide:archwater': 0 });
+    const B = withFlags({ 'beacon:archwater': 2 });
+    expect(apply(B, 'toggle:tide:archwater')).toEqual([{ ev: 'flag', key: 'tide:archwater', value: 0 }]);   // high after it
+  });
+  test('give:<item> / give:<item>*<n>, capped at its stack', () => {
+    ITEM_IDS.set('test_bun', { stack: 3 });
+    try {
+      const S = save();
+      expect(apply(S, ['give:test_bun', 'give:test_bun*5'])).toEqual([{ ev: 'itemGet', id: 'test_bun', n: 1 }, { ev: 'itemGet', id: 'test_bun', n: 2 }]);
+      expect(S.items.test_bun).toBe(3);
+      expect(apply(S, 'give:test_bun')).toEqual([{ ev: 'itemGet', id: 'test_bun', n: 0 }]);
+      expect(S.items.test_bun).toBe(3);
+      apply(S, 'give:spoon*1200');   // an unregistered item: the save's 999 cap
+      expect(S.items.spoon).toBe(999);
+    } finally { ITEM_IDS.delete('test_bun'); }
+  });
+  test('take:<item> / take:<item>*<n>; never a tool', () => {
+    ITEM_IDS.set('test_tool', { stack: 1, kind: 'tool' });
+    try {
+      const S = save({ items: { bun: 3, test_tool: 1 } });
+      expect(apply(S, ['take:bun*2'])).toEqual([{ ev: 'itemTake', id: 'bun', n: 2 }]);
+      expect(apply(S, ['take:bun*5'])).toEqual([{ ev: 'itemTake', id: 'bun', n: 1 }]);
+      expect(S.items).toEqual({ test_tool: 1 });   // a count of 0 is no entry (the v8 container holds 1-999)
+      expect(apply(S, ['take:test_tool', 'take:bun'])).toEqual([{ ev: 'itemTake', id: 'bun', n: 0 }]);
+      expect(S.items).toEqual({ test_tool: 1 });
+    } finally { ITEM_IDS.delete('test_tool'); }
+  });
+  test('gems:+<n> / gems:-<n>', () => {
+    const S = save({ coins: 10 });
+    expect(apply(S, ['gems:+25', 'gems:-30'])).toEqual([{ ev: 'gems', n: 25 }, { ev: 'gems', n: -30 }]);
+    expect(S.coins).toBe(5);
+    expect(apply(S, 'gems:-9')).toEqual([{ ev: 'gems', n: -5 }]);   // never below 0
+    expect(S.coins).toBe(0);
+  });
+  test('heart: maxHp += 2, hp = maxHp, capped at CFG.maxHp', () => {
+    const S = save({ hp: 3, maxHp: 6 });
+    expect(apply(S, 'heart')).toEqual([{ ev: 'heart', maxHp: 8 }]);
+    expect([S.hp, S.maxHp]).toEqual([8, 8]);
+    const full = save({ hp: 1, maxHp: CFG.maxHp });
+    apply(full, 'heart');
+    expect([full.hp, full.maxHp]).toEqual([CFG.maxHp, CFG.maxHp]);
+  });
+  test('ability:<id>', () => {
+    const S = save();
+    expect(apply(S, ['ability:glide', 'ability:glide'])).toEqual([{ ev: 'ability', id: 'glide' }]);
+    expect(S.abilities).toEqual({ glide: true });
+  });
+  test('quest:<id>.start / .next / .done', () => {
+    const S = save();
+    expect(apply(S, ['quest:ss-07.start', 'quest:ss-07.start', 'quest:ss-07.next', 'quest:ss-07.next'])).toEqual([
+      { ev: 'quest', id: 'ss-07', step: 0 }, { ev: 'quest', id: 'ss-07', step: 1 }, { ev: 'quest', id: 'ss-07', step: 2 }]);
+    expect(apply(S, ['quest:ss-07.done', 'quest:ss-07.next', 'quest:ss-07.start'])).toEqual([{ ev: 'quest', id: 'ss-07', step: 'done' }]);
+    expect(S.quests).toEqual({ 'ss-07': 'done' });   // done stays done
+    apply(S, 'quest:mq-ch8.next');
+    expect(S.quests['mq-ch8']).toBe(1);
+  });
+  test('collect:<kind>:<key> is a no-op with an event until save v9', () => {
+    const S = save(), snap = JSON.stringify(S);
+    expect(apply(S, 'collect:acorn:saltglass:a7')).toEqual([{ ev: 'collect', kind: 'acorn', key: 'saltglass:a7' }]);
+    expect(JSON.stringify(S)).toBe(snap);
+  });
+  test('travel:<key>', () => {
+    const S = save();
+    expect(apply(S, ['travel:bench:kettle:b2', 'travel:bench:kettle:b2'])).toEqual([{ ev: 'travel', key: 'bench:kettle:b2' }]);
+    expect(S.travel).toEqual({ 'bench:kettle:b2': true });
+    expect(() => apply(S, 'travel:bench')).toThrow('cond: unknown effect travel:bench');
+  });
+  test('scene:<id> and toast:<textId> only emit', () => {
+    const S = save(), snap = JSON.stringify(S);
+    expect(apply(S, ['scene:i6-wenna-wakes', 'toast:home.toast.lantern'])).toEqual([{ ev: 'scene', id: 'i6-wenna-wakes' }, { ev: 'toast', id: 'home.toast.lantern' }]);
+    expect(JSON.stringify(S)).toBe(snap);
+  });
+});
+
+test('an unknown effect throws `cond: unknown effect <effect>`; parseEffect is exported for the lint', () => {
+  for (const bad of ['clear:wennaAwake', 'unset:bloom', 'set:', 'give:Spoon', 'give:spoon*', 'gems:5', 'heart:2', 'quest:ss-07.undo', 'travel:nowhere:x', 'scene:', 'take:']) {
+    expect(() => apply(save(), [bad])).toThrow(`cond: unknown effect ${bad}`);
+  }
+  expect(parseEffect('give:pinewhistle:spoon*3')).toEqual({ effect: 'give:pinewhistle:spoon*3', kind: 'give', id: 'pinewhistle:spoon', n: 3 });
+  expect(parseEffect('set:tide:archwater=1')).toEqual({ effect: 'set:tide:archwater=1', kind: 'set', key: 'tide:archwater', n: 1 });
+  expect(apply(save(), null)).toEqual([]);
+});
+
+test('apply never removes a flag, whatever it is given (Tone: nothing earned is taken back)', () => {
+  const F = { wennaAwake: true, 'gate:home:thorn-woods': true, 'seen:hoot.star': true, 'calm:woods': 1, starCount: 4, 'beacon:archwater': 2, planting: 3 };
+  const S = withFlags({ ...F });
+  apply(S, ['set:wennaAwake=0', 'set:gate:home:thorn-woods=0', 'set:seen:hoot.star=0', 'set:calm:woods=0', 'set:starCount=1', 'set:beacon:archwater=0',
+    'set:planting=1', 'set:wennaAwake', 'set:starCount', 'take:gate*1', 'gems:-0', 'quest:a.done', 'inc:starCount']);
+  for (const [k, v] of Object.entries(F)) expect(S.flags[k]).toBe(k === 'starCount' ? 5 : v);
+});
