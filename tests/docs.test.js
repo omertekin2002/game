@@ -3,8 +3,9 @@
 // files and from the step files must reach an anchor GitHub renders: an explicit `<a id>` or a heading slug; every row of
 // charter.md's glossary tables links to its defining file; every `### S-xxx · ` step heading is unique and carries the
 // header line the step-index generator reads; the generator's own check passes and regenerating INDEX.md from the step
-// files reproduces the committed one; and every CANON / CANON-NOW section reference in the roadmap docs must name a real
-// section. Run with `bun test`.
+// files reproduces the committed one; every CANON / CANON-NOW section reference in the roadmap docs must name a real
+// section; and every owner GLB brief in docs/roadmap/briefs/ fills the ART BRIEF template, names a manifest models slot
+// and links only to anchors that exist (S-014). Run with `bun test`.
 import { expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -407,6 +408,146 @@ test('glossary: every row of charter.md\'s glossary tables links its defining fi
   const bad = rows.flatMap((r) => glossaryRowProblems(r, anchorsOf).map((p) => `charter.md:${r.line}: ${r.name}: ${p}`));
   expect(bad).toEqual([]);
   expect(GLOSSARY_WITHOUT_ANCHOR.filter((n) => !rows.some((r) => r.name === n))).toEqual([]);   // no stale names
+});
+
+const BRIEFS = join(ROOT, 'briefs');
+const MANIFEST = join(import.meta.dir, '..', 'assets', 'manifest.js');
+/** The fixed last sentence of every 3D prompt (art-audio.md §6, "Rules for briefs"); group 1 is the triangle cap. */
+const PROMPT_END = /Original design\. Single mesh, game-ready, under ([\d,]+) triangles, feet at the origin, facing forward, no base plate, no text\."$/;
+const num = (s) => Number(s.replace(/,/g, ''));
+
+/** The ART BRIEF template's field names in order, read from its fenced block in art-audio.md §6 (`- **Name:** ...`). */
+function briefTemplateFields(text = read(join(BIBLE, 'art-audio.md'))) {
+  const start = text.indexOf('### ART BRIEF: <Display name>');
+  if (start < 0) return [];
+  return [...text.slice(start, text.indexOf('```', start)).matchAll(/^- \*\*([^*]+):\*\*/gm)].map((m) => m[1]);
+}
+
+/**
+ * The `### ART BRIEF: <name> (`key`)` blocks of a brief batch outside code fences, as { key, line, fields }: key is null
+ * when the heading names none; fields is [name, text] in order, a field's text running on over its indented
+ * continuation lines. A block ends at the next heading or `---`.
+ */
+function parseBriefs(text) {
+  const out = [];
+  let cur = null, field = null, fence = false;
+  lines(text).forEach((line, i) => {
+    if (/^\s*(```|~~~)/.test(line)) { fence = !fence; return; }
+    if (fence) return;
+    if (/^### ART BRIEF:/.test(line)) {
+      cur = { key: line.match(/\(`([^`]+)`\)\s*$/)?.[1] ?? null, line: i + 1, fields: [] };
+      out.push(cur);
+      field = null;
+      return;
+    }
+    if (!cur) return;
+    if (isHeading(line) || /^---\s*$/.test(line)) { cur = field = null; return; }
+    const f = line.match(/^- \*\*([^*]+):\*\*(.*)$/);
+    if (f) { field = [f[1], f[2].trim()]; cur.fields.push(field); return; }
+    if (field && /^\s+\S/.test(line)) field[1] = `${field[1]} ${line.trim()}`.trim();
+    else field = null;
+  });
+  return out;
+}
+
+/** The manifest's `models` keys: { live: Map(key → height), slots: Map(key → height) } (slots: commented-out lines). */
+function manifestModels(text = read(MANIFEST)) {
+  const live = new Map(), slots = new Map();
+  for (const m of text.matchAll(/^\s*(\/\/\s*)?([a-z0-9_]+): \{ src: 'assets\/models\/[^']+', height: ([\d.]+) \}/gm)) {
+    (m[1] ? slots : live).set(m[2], Number(m[3]));
+  }
+  return { live, slots };
+}
+
+/**
+ * What is wrong with one parsed brief: the template's fields in its order, each filled (no `<placeholder>` left); a
+ * key that is a `models` slot (commented, or live once its GLB landed) and is not Pip's; the Size field's manifest
+ * height equal to the slot's; the 3D prompt ending with the fixed sentence, its triangle cap the Poly budget's.
+ */
+function briefProblems(b, fields, models) {
+  const out = [];
+  const names = b.fields.map(([n]) => n);
+  if (names.join('|') !== fields.join('|')) out.push(`fields are [${names.join(', ')}], not the template's [${fields.join(', ')}]`);
+  for (const [n, t] of b.fields) {
+    if (!t) out.push(`${n} is empty`);
+    else if (/<[A-Za-z][^>]*>/.test(t)) out.push(`${n} still holds a template placeholder`);
+  }
+  const get = (n) => b.fields.find(([x]) => x === n)?.[1] ?? '';
+  if (!b.key) out.push('the heading names no (`key`)');
+  else if (b.key === 'hero') out.push("Pip's GLB (hero) is never re-briefed");
+  else {
+    const height = models.slots.get(b.key) ?? models.live.get(b.key);
+    if (height === undefined) out.push(`${b.key} is not a models slot in assets/manifest.js`);
+    const said = get('Size').match(/manifest `height: ([\d.]+)`/);
+    if (!said) out.push('Size gives no manifest `height: <m>`');
+    else if (height !== undefined && Number(said[1]) !== height) out.push(`Size says height ${said[1]}, the slot ${height}`);
+  }
+  const end = get('3D prompt').match(PROMPT_END);
+  const budget = get('Poly budget').match(/^([\d,]+)/);
+  if (!end) out.push('the 3D prompt does not end with the fixed sentence');
+  else if (!budget || num(budget[1]) !== num(end[1])) out.push(`the 3D prompt's cap ${end[1]} is not the Poly budget's ${budget ? budget[1] : '(none)'}`);
+  return out;
+}
+
+const BATCH_01 = ['reason_nightlight', 'reason_spyglass', 'reason_scarf', 'reason_cradle', 'tree_bough', 'heal_glowmoss',
+  'heal_spring', 'thornvine_ring', 'home_gem_pouch'];
+
+test('brief batches: every ART BRIEF fills every template field, names a manifest models slot at its height, and ends its 3D prompt with the fixed sentence', () => {
+  const fields = briefTemplateFields();
+  expect(fields.length).toBe(12);
+  const models = manifestModels();
+  const files = mdFiles(BRIEFS);
+  expect(files).toContain('batch-01.md');
+  const bad = [];
+  const seen = new Map();
+  for (const f of files) {
+    for (const b of parseBriefs(read(join(BRIEFS, f)))) {
+      bad.push(...briefProblems(b, fields, models).map((p) => `${f}:${b.line}: ${p}`));
+      if (b.key && seen.has(b.key)) bad.push(`${f}:${b.line}: ${b.key} is briefed again (first at ${seen.get(b.key)})`);
+      if (b.key) seen.set(b.key, `${f}:${b.line}`);
+    }
+  }
+  expect(bad).toEqual([]);
+});
+
+test('brief batch 01 (S-014): the nine M01-M02 models in order, each a models slot (commented until its GLB lands, then live), and the four images already generated', () => {
+  const text = read(join(BRIEFS, 'batch-01.md'));
+  expect(parseBriefs(text).map((b) => b.key)).toEqual(BATCH_01);
+  expect(text.match(/^### ART BRIEF:/gm).length).toBe(9);
+  const { live, slots } = manifestModels();
+  expect(BATCH_01.filter((k) => !slots.has(k) && !live.has(k))).toEqual([]);
+  const images = text.slice(text.indexOf('## Images already generated in M01-M02'));
+  for (const k of ['reason_tally', 'decal_snow_cradle', 'tree_blossom_cluster', 'card_fx_glowmoss']) expect(images).toContain(`| \`${k}\` |`);
+});
+
+test('brief batches: every link resolves (the bible, the prompt log and its row anchors)', () => {
+  const links = mdFiles(BRIEFS).reduce((n, f) => n + anchorLinks(read(join(BRIEFS, f))).filter((l) => !l.bare).length, 0);
+  expect(links).toBeGreaterThan(5);
+  expect(brokenLinks(BRIEFS, anchorsOf, read, stepTarget).map((b) => `${b.at}: ${b.key}`)).toEqual([]);
+});
+
+test('helpers: brief parsing and brief problems', () => {
+  const fields = ['A', 'Size', 'Poly budget', '3D prompt'];
+  const end = 'Original design. Single mesh, game-ready, under 1,200 triangles, feet at the origin, facing forward, no base plate, no text."';
+  const text = [
+    '# Batch', '### ART BRIEF: Lamp (`lamp`)', '- **A:** one', '  two', '- **Size:** 1 m; manifest `height: 0.5`',
+    '- **Poly budget:** 1,200 tris', `- **3D prompt:** "a lamp. ${end}`, '', '```md', '### ART BRIEF: fenced (`x`)', '```',
+    '---', '### ART BRIEF: Pip', '- **A:** <one line>', '- **Size:**', '- **3D prompt:** "a kid. Single mesh."',
+  ].join('\n');
+  const briefs = parseBriefs(text);
+  expect(briefs.map((b) => [b.key, b.line])).toEqual([['lamp', 2], [null, 13]]);
+  expect(briefs[0].fields).toEqual([['A', 'one two'], ['Size', '1 m; manifest `height: 0.5`'], ['Poly budget', '1,200 tris'], ['3D prompt', `"a lamp. ${end}`]]);
+  const models = { live: new Map([['hero', 1]]), slots: new Map([['lamp', 0.5]]) };
+  expect(briefProblems(briefs[0], fields, models)).toEqual([]);
+  expect(briefProblems(briefs[0], fields, { live: new Map(), slots: new Map([['lamp', 0.42]]) })).toEqual(['Size says height 0.5, the slot 0.42']);
+  expect(briefProblems(briefs[1], fields, models)).toEqual([
+    "fields are [A, Size, 3D prompt], not the template's [A, Size, Poly budget, 3D prompt]",
+    'A still holds a template placeholder', 'Size is empty', 'the heading names no (`key`)',
+    'the 3D prompt does not end with the fixed sentence',
+  ]);
+  expect(briefProblems({ ...briefs[0], key: 'hero' }, fields, models)).toEqual(["Pip's GLB (hero) is never re-briefed"]);
+  expect(manifestModels("models: {\n  hero: { src: 'assets/models/hero.glb', height: 1.0 },\n  // lamp: { src: 'assets/models/lamp.glb', height: 0.42 },\n}"))
+    .toEqual({ live: new Map([['hero', 1]]), slots: new Map([['lamp', 0.42]]) });
 });
 
 test('bible: every <a id> is unique within its file', () => {
