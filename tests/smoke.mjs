@@ -2,7 +2,8 @@
 // Headless-browser smoke test: serve the repo, boot the game in Chromium (software WebGL via SwiftShader) and check
 // it in three parts, each runnable on its own (CI runs them as parallel jobs):
 // - core: start a New Game (checking the completion tracker on the pause menu and the map), then continue a valid, a
-//   corrupt and a newer-version save from localStorage, and the v6 bloomed fixture (migrated to v7, backed up first).
+//   corrupt and a newer-version save from localStorage, the v6 bloomed fixture and the v7-act1 fixture (migrated to v8,
+//   backed up first), and a v8 save from a realm this build lacks (Pip at the Tree in home, the realm kept in the save).
 //   The same loads carry stored settings (valid, wrong-typed, not JSON at all) and check that they are applied,
 //   repaired and saved. Running from the repo registers no service worker.
 // - keys: rebound keys in play, rebinding in Settings with real key presses, and the bindings across a reload.
@@ -236,15 +237,15 @@ async function main(parts) {
       if (Math.hypot(resumed.pos.x - save.px, resumed.pos.z - save.pz) > 0.5) fail(`resumed at ${JSON.stringify(resumed.pos)}, saved at ${save.px}, ${save.pz}`);
       // the beaten Grumble Shroom sits in his arena after his handover until the bloom (S-005); the other two sleep
       if (resumed.liveBosses.length !== 3 || resumed.sat.join() !== 'woods') fail(`unexpected live bosses after continue: ${resumed.liveBosses} (sat: ${resumed.sat})`);
-      // migrated to v7 on load (MIGRATIONS[2]–[6] in js/save.js): no errand started, no rainbow shell out, no plushie, no
+      // migrated to v8 on load (MIGRATIONS[2]–[7] in js/save.js): no errand started, no rainbow shell out, no plushie, no
       // rematch won, no keepsake found (all four still in the world); the Woods guardian beaten gives calm:woods and its handover
       const v7flags = JSON.stringify({ 'calm:woods': 1, 'handover:woods': true });
-      if (resumed.S.v !== 7 || JSON.stringify(resumed.S.errands) !== '{}' || JSON.stringify(resumed.S.shells) !== '{}' || JSON.stringify(resumed.S.plushies) !== '{}' || JSON.stringify(resumed.S.rematches) !== '{}' || JSON.stringify(resumed.S.secrets) !== '{}' || JSON.stringify(resumed.S.flags) !== v7flags) fail(`the v2 save was not migrated to v7: ${JSON.stringify({ v: resumed.S.v, errands: resumed.S.errands, shells: resumed.S.shells, plushies: resumed.S.plushies, rematches: resumed.S.rematches, secrets: resumed.S.secrets, flags: resumed.S.flags })}`);
+      if (resumed.S.v !== 8 || JSON.stringify(resumed.S.realm) !== '{"id":"home","spawn":null}' || JSON.stringify(resumed.S.items) !== '{}' || JSON.stringify(resumed.S.errands) !== '{}' || JSON.stringify(resumed.S.shells) !== '{}' || JSON.stringify(resumed.S.plushies) !== '{}' || JSON.stringify(resumed.S.rematches) !== '{}' || JSON.stringify(resumed.S.secrets) !== '{}' || JSON.stringify(resumed.S.flags) !== v7flags) fail(`the v2 save was not migrated to v8: ${JSON.stringify({ v: resumed.S.v, realm: resumed.S.realm, items: resumed.S.items, errands: resumed.S.errands, shells: resumed.S.shells, plushies: resumed.S.plushies, rematches: resumed.S.rematches, secrets: resumed.S.secrets, flags: resumed.S.flags })}`);
       if (JSON.parse(await page.evaluate((k) => localStorage.getItem(k), SAVE_BAK_KEY) || 'null')?.v !== 2) fail('Continue of the v2 save did not back it up first');
       if (await page.evaluate(() => [...window.G.game.scenery.secrets.values()].filter((o) => o.shown).length) !== 4) fail('the four landmark keepsakes are not in the world after continuing a save without any found');
       if (await page.evaluate(() => [...window.G.game.scenery.plushies.values()].some((o) => o.visible))) fail('plushies on Miso\'s counter after continuing a save without any');
       if (problems.length) fail('errors after continuing a valid save');
-      step('valid v2 save continued (migrated to v7, backed up) with the same chests, bosses, seeds and position');
+      step('valid v2 save continued (migrated to v8, backed up) with the same chests, bosses, seeds and position');
 
       // 2b. The stored settings are in effect (Low: the small shadow map; motion comfort: the calm HUD), and a change
       // made now is written back next to the ones that were there, the unknown key included.
@@ -307,7 +308,7 @@ async function main(parts) {
       if (problems.length) fail('errors with a newer-version save');
       step('newer-version save ignored, unreadable settings replaced by the defaults');
 
-      // 4b. The v6 bloomed fixture: Continue migrates it to v7 (S.flags, the bloom kept) and first backs up the v6 string.
+      // 4b. The v6 bloomed fixture: Continue migrates it to v8 (S.flags, the bloom kept) and first backs up the v6 string.
       const v6Bloomed = JSON.parse(readFileSync(new URL('./fixtures/saves/v6-bloomed.json', import.meta.url), 'utf8'));
       await openGame(v6Bloomed);
       if (!(await continueVisible())) fail('Continue is hidden for the v6 bloomed fixture');
@@ -319,13 +320,53 @@ async function main(parts) {
         const bloom = T.glb ? (T.glb.b ? T.glb.b.visible && !T.glb.a.visible : null) : T.bloom.visible && !T.canopy.visible;
         return { v: g.S.v, flags: g.S.flags, ending: g.S.ending, bloom, treeSeeds: g.treeSeedsWanted() ? g.treeSeeds.every((m) => m.visible) : null, bak: localStorage.getItem(k) };
       }, SAVE_BAK_KEY);
-      if (bloomed.v !== 7 || bloomed.flags.bloom !== true || bloomed.ending !== true) fail(`the v6 bloomed fixture did not migrate to v7 with the bloom flag: ${JSON.stringify(bloomed)}`);
+      if (bloomed.v !== 8 || bloomed.flags.bloom !== true || bloomed.ending !== true) fail(`the v6 bloomed fixture did not migrate to v8 with the bloom flag: ${JSON.stringify(bloomed)}`);
       if (bloomed.bloom === false || (bloomed.bloom === null && bloomed.treeSeeds !== true)) fail(`the Great Tree is not bloomed after continuing the v6 bloomed fixture: ${JSON.stringify(bloomed)}`);
       let bak = null;
       try { bak = JSON.parse(bloomed.bak); } catch (e) { /* reported below */ }
       if (!bak || bak.v !== 6 || bloomed.bak !== JSON.stringify(v6Bloomed)) fail(`the v6 save was not backed up untouched: ${bloomed.bak}`);
       if (problems.length) fail('errors after continuing the v6 bloomed fixture');
-      step('v6 bloomed fixture continued: v7, flags.bloom, the tree in bloom, the v6 string backed up');
+      step('v6 bloomed fixture continued: v8, flags.bloom, the tree in bloom, the v6 string backed up');
+
+      // 4c. The v7-act1 fixture (a v7 copy of act1-2seed): Continue migrates it to v8 and first backs up the v7 string.
+      const v7Act1 = JSON.parse(readFileSync(new URL('./fixtures/saves/v7-act1.json', import.meta.url), 'utf8'));
+      await openGame(v7Act1);
+      if (!(await continueVisible())) fail('Continue is hidden for the v7-act1 fixture');
+      await page.keyboard.press('Enter');
+      await waitFor("G.game.state === 'play' after Continue on the v7-act1 fixture", () => window.G.game.state === 'play', STEP_TIMEOUT);
+      const act1 = await page.evaluate((k) => {
+        const g = window.G.game;
+        return { v: g.S.v, realm: g.S.realm, items: g.S.items, flags: g.S.flags, px: g.S.px, pz: g.S.pz, bak: localStorage.getItem(k) };
+      }, SAVE_BAK_KEY);
+      if (act1.v !== 8 || JSON.stringify(act1.realm) !== '{"id":"home","spawn":null}' || JSON.stringify(act1.items) !== '{}') fail(`the v7-act1 fixture did not migrate to v8 in home: ${JSON.stringify(act1)}`);
+      if (JSON.stringify(act1.flags) !== JSON.stringify(v7Act1.flags)) fail(`the v7-act1 fixture lost its flags: ${JSON.stringify(act1.flags)}`);
+      let bak7 = null;
+      try { bak7 = JSON.parse(act1.bak); } catch (e) { /* reported below */ }
+      if (!bak7 || bak7.v !== 7 || act1.bak !== JSON.stringify(v7Act1)) fail(`the v7 save was not backed up untouched: ${act1.bak}`);
+      if (problems.length) fail('errors after continuing the v7-act1 fixture');
+      step('v7-act1 fixture continued: v8, in home, flags kept, the v7 string backed up');
+
+      // 4d. A v8 save from a realm this build lacks, with unknown content ids: Continue starts Pip at the Tree in home,
+      // and saving keeps the realm, its spot and the unknown ids.
+      const future = { ...JSON.parse(readFileSync(new URL('./fixtures/saves/act1-2seed.json', import.meta.url), 'utf8')),
+        realm: { id: 'zz_future_realm', spawn: 'dock' }, px: 40, pz: -60,
+        items: { zz_future_item: 2 }, quests: { 'zz:future_quest': 3 }, dungeons: { zz_future_dungeon: { keys: 1 } } };
+      await openGame(future);
+      if (!(await continueVisible())) fail('Continue is hidden for a save from an unknown realm');
+      await page.keyboard.press('Enter');
+      await waitFor("G.game.state === 'play' after Continue on a save from an unknown realm", () => window.G.game.state === 'play', STEP_TIMEOUT);
+      const away = await page.evaluate((k) => {
+        const g = window.G.game, W = g.world, p = g.player.pos;
+        const atTree = Math.hypot(p.x - W.spawn.x, p.z - W.spawn.z);
+        g.save(true);
+        const stored = JSON.parse(localStorage.getItem(k));
+        return { atTree, S: { realm: g.S.realm, items: g.S.items, quests: g.S.quests, dungeons: g.S.dungeons }, stored: { v: stored.v, realm: stored.realm, px: stored.px, pz: stored.pz, items: stored.items, quests: stored.quests, dungeons: stored.dungeons } };
+      }, SAVE_KEY);
+      if (!(away.atTree < 1.5)) fail(`Continue in an unknown realm did not start at the Tree: ${JSON.stringify(away)}`);
+      const futureKept = { v: 8, realm: future.realm, px: 40, pz: -60, items: future.items, quests: future.quests, dungeons: future.dungeons };
+      if (JSON.stringify(away.stored) !== JSON.stringify(futureKept)) fail(`saving rewrote the unknown realm or ids: ${JSON.stringify(away.stored)}`);
+      if (problems.length) fail('errors after continuing a save from an unknown realm');
+      step('unknown-realm save continued at the Tree in home; the realm, its spot and the unknown ids kept on save');
 
       // no service worker from the repo: the Pages build would have registered one by 10 s after the title (js/pwa.js)
       await page.waitForTimeout(Math.max(0, 11_000 - (Date.now() - titleAt)));

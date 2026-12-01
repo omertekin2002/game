@@ -1,5 +1,5 @@
 {
-  "v": 7,
+  "v": 8,
   "seed": 7151,
   "hp": 6,
   "maxHp": 6,
@@ -37,5 +37,15 @@
     "handover:woods": true,
     "handover:peaks": true
   },
+  "realm": {
+    "id": "home",
+    "spawn": null
+  },
+  "items": {},
+  "quests": {},
+  "abilities": {},
+  "travel": {},
+  "bestiary": {},
+  "dungeons": {},
   "controlsV": 2
 }

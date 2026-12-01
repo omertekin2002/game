@@ -20,6 +20,7 @@
 import { SAVE_KEY, HANDOVER, CATCHER_TALK, SEEDS, BOSSES, SEED_ORDER, INSTALMENTS, NPCS, HOOT_STAR, MEMORY_LINES } from '../../data.js';
 import { WATCH, watchPose } from '../../cutscenes.js';
 import { store } from '../../core.js';
+import { SAVE_VERSION } from '../../save.js';
 import { combat as TC } from '../../tune.js';
 import { yawOf } from '../../util.js';
 import { objective } from '../../hud/nav.js';
@@ -408,7 +409,7 @@ export default function register(suite) {
       s.v = 6; delete s.flags;
       s.bosses.woods = true;   // beaten in v6, seed not picked up yet: v7Flags marks handover:woods while seeds.woods stays 0
       load(t, s);
-      t.ok(game.S.v === 7 && game.S.flags['handover:woods'] === true && game.S.flags['calm:woods'] === 1 && !game.S.seeds.woods, 'migrated with handover:woods and no seed', game.S.flags);
+      t.ok(game.S.v === SAVE_VERSION && game.S.flags['handover:woods'] === true && game.S.flags['calm:woods'] === 1 && !game.S.seeds.woods, 'migrated with handover:woods and no seed', game.S.flags);
       const b = game.bosses.woods;
       t.ok(b && b.sat && !game.pickups.some((p) => p.kind === 'seed'), 'he sits; no seed pickup');
       const a = b.arena, ang = yawOf(a.outside.x - b.pos.x, a.outside.z - b.pos.z), d = b.r + 1.0;
