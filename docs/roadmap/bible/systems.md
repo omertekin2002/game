@@ -359,7 +359,7 @@ to 3, `swordLevel` to 1 or 2, and keeps only `BOSSES` ids in `plushies`/`rematch
 `MIGRATIONS[7]` adds:
 
 `normalize` is **shape-only** (review 2026-11-22, M01-M04 Index changes 0b): every key matching
-`ID_RE = /^[a-z0-9_]+(:[a-z0-9_.-]+)*$/` (≤ 64 characters) is kept and only the value's shape is checked; it never
+`ID_RE = /^[a-z0-9_-]+(:[a-z0-9_.-]+)*$/` (≤ 64 characters; `-` in the first part too, as quest ids are `mq-act1`, `ss-07`) is kept and only the value's shape is checked; it never
 consults a content registry (those serve the S-025 lint), so an unknown, renamed or lazily loaded id never deletes a
 player's progress. `js/save.js` imports nothing from `js/content/` or `js/realms/`.
 

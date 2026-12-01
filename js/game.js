@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { G, music, musicLayer, audioInit, store } from './core.js';
 import { CFG, SAVE_KEY, SAVE_BAK_KEY, REGIONS, NPCS, SEED_ORDER, SEEDS, HANDOVER, progress } from './data.js';
-import { SAVE_VERSION, freshState, loadSave } from './save.js';
+import { HOME_REALM, SAVE_VERSION, freshState, loadSave } from './save.js';
 import { rollDay } from './sky-home.js';
 import { Player } from './player.js';
 import { NPC } from './npcs.js';
@@ -195,9 +195,11 @@ export class Game {
     this.spawnMissingSeeds();
     // player + look (facing = look yaw, facing convention; pitch is an optional save field). A corrupted optional field
     // (non-numeric facing / pitch) falls back to the default instead of turning the view NaN
+    // The saved spot belongs to S.realm.id (save v8). This build has only home: a save from another realm (a newer
+    // build's) starts at the Tree for this session, and keeps its realm and spot in the save (saveData)
     let px = W.spawn.x, pz = W.spawn.z, f = Math.PI, pitch = this.defaultPitch();
     const num = (v) => (v != null && v !== '' && Number.isFinite(+v) ? +v : null);
-    if (!isNew && num(S.px) != null && num(S.pz) != null && W.walkable(+S.px, +S.pz) && !W.inArena(+S.px, +S.pz, 1)) {
+    if (!isNew && this.inSavedRealm() && num(S.px) != null && num(S.pz) != null && W.walkable(+S.px, +S.pz) && !W.inArena(+S.px, +S.pz, 1)) {
       px = +S.px; pz = +S.pz; f = num(S.facing) ?? Math.PI; pitch = clamp(num(S.pitch) ?? pitch, -0.6, 0.6);
     }
     this.player.place(px, pz, f);
@@ -254,8 +256,14 @@ export class Game {
       }
     }
   }
+  /** the save's position is in the realm Pip is playing in (home: the only realm this build has) */
+  inSavedRealm() { const r = this.S && this.S.realm; return !r || r.id === HOME_REALM; }
   saveData() {
     const S = this.S;
+    // a save from a realm this build lacks keeps that realm and its spot untouched: Pip plays this session in home, and a
+    // build that has the realm Continues there (S-021 saves the realm Pip is in)
+    if (!this.inSavedRealm()) return S;
+    S.realm = { id: HOME_REALM, spawn: null };
     S.px = this.player.pos.x; S.pz = this.player.pos.z; S.facing = this.view.yaw; S.pitch = +this.view.pitch.toFixed(4);
     if (this.fight && this.fight.phase !== 'won') { S.px = this.world.arenas[this.fight.id].outside.x; S.pz = this.world.arenas[this.fight.id].outside.z; }
     return S;

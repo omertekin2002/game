@@ -972,6 +972,25 @@ suite('save-migrate', [
     t.eq(threw, null, 'save threw');
     t.ok(typeof store.get(SAVE_KEY).pitch === 'number', 'numeric pitch saved');
   }],
+  ['a save from a realm this build lacks starts at the Tree in home; saving keeps that realm and its spot (S-024)', (t) => {
+    const { game, D } = t, W = game.world;
+    store.set(SAVE_KEY, { ...game.S, realm: { id: 'zz_future_realm', spawn: 'dock' }, px: 2, pz: 12, controlsSeen: true, controlsV: 2, introDone: true });
+    game.continueGame(); t.frames(FADE);
+    let p = game.player.pos;
+    t.ok(Math.hypot(p.x - W.spawn.x, p.z - W.spawn.z) <= 1, 'at the Tree', [p.x, p.z]);
+    game.save(true);
+    let s = store.get(SAVE_KEY);
+    t.ok(s.v === SAVE_VERSION && s.realm.id === 'zz_future_realm' && s.realm.spawn === 'dock' && s.px === 2 && s.pz === 12, 'the realm and its spot kept', { realm: s.realm, px: s.px, pz: s.pz });
+    // the same save back in home: Continue resumes at the spot, and saving writes home and the position
+    store.set(SAVE_KEY, { ...s, realm: { id: 'home', spawn: null } });
+    game.continueGame(); t.frames(FADE);
+    p = game.player.pos;
+    t.ok(Math.hypot(p.x - 2, p.z - 12) <= 0.01, 'home: resumed at the spot', [p.x, p.z]);
+    D.teleport(3, 12, 0, 0); t.frames(2);
+    game.save(true);
+    s = store.get(SAVE_KEY);
+    t.ok(s.realm.id === 'home' && s.realm.spawn === null && Math.abs(s.px - 3) < 0.01, 'home: realm and position written', { realm: s.realm, px: s.px });
+  }],
   ['settings persist; values equal to the default are not stored', (t) => {
     const { settings: S } = t;
     S.set('fovFP', 105); S.flush();

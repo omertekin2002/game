@@ -459,7 +459,7 @@ the guardian rematches won, the landmark secrets found, the story flags (`flags`
 arena. Continue resumes there; Save & Quit returns to the title.
 
 The schema lives in `js/save.js` (pure, unit-tested in `tests/save.test.js`). Every save carries a `v` field,
-`SAVE_VERSION` (currently 7); the version comes from `v`, not from the storage key, which stays
+`SAVE_VERSION` (currently 8); the version comes from `v`, not from the storage key, which stays
 `starseed-isle-save-v2`. Loading runs `loadSave(raw, seed)`: `migrate` applies the `MIGRATIONS[n]` steps
 (version n → n + 1) up to `SAVE_VERSION` and rejects non-objects, saves without `seed`, saves newer than
 `SAVE_VERSION` or with no migration path; then `normalize` fills missing fields from `freshState` and
@@ -491,6 +491,18 @@ finishes, and the Act I beats of §9a: `inst:1`–`inst:3`, `mem:<npc>:1`, `seen
 `starseed-isle-save-v2-bak` (overwriting any older backup), so a bad migration never loses the only copy; nothing reads
 the backup yet. A build from before v7 treats a v7 save as newer, so as no save: do not revert v7 once released, ship
 a fix forward.
+`MIGRATIONS[7]` (v7 → v8, S-024; docs/roadmap/bible/systems.md#save-v8) keeps every v7 field and adds the realm Pip
+is in, `realm: { id: 'home', spawn: null }` (`px`/`pz`/`facing` belong to `realm.id`), and the generic content
+containers every later system stores its state in: `items` (id → count 1-999), `quests` (id → step 0-63 or `'done'`),
+`abilities` (id → true), `travel` (`bench:<realm>:<id>`, `gate:<realm>`, `chart:<realm>` → true), `bestiary` (id →
+times 0-9999) and `dungeons` (id → `{ keys, bigKey, map, compass, flip, stage, open, plates, levers, blocks }`).
+`normalize` checks only shapes: every key matching `ID_RE` (`/^[a-z0-9_-]+(:[a-z0-9_.-]+)*$/`, at most 64 characters)
+is kept, whether or not this build knows the id, so an unknown, renamed or lazily loaded id never deletes progress; it
+never consults the content registries (`js/content/registry.js`, which serve the content lint). `bosses`, `plushies`,
+`rematches` and `secrets` accept any `ID_RE` key beside the bare v6 ids; `visited` keeps `"0"`-`"4"` and
+`"<realm>:<regionId>"`. A malformed realm becomes home with no saved spot (Pip lands at the Tree). This build has only
+home: a save from another realm (a newer build's) starts at the Tree for that session and keeps its realm and spot in
+the save. Do not revert v8 once released either.
 
 The first-person build adds two optional fields without a version bump (`normalize` keeps unknown fields): `pitch`,
 the look angle, which `Game.startSession` restores clamped; and `controlsV`, the version of the controls card the
