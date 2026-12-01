@@ -1,0 +1,255 @@
+// The content lint (S-025; docs/roadmap/bible/systems.md#test-harness "Content lint"). Run with `bun test`.
+// The skeleton every later content step extends: each step that adds a content table adds its conditions and effects
+// to CONTENT below, its ids to js/content/registry.js and its flags to js/content/flags.js.
+import { describe, expect, test } from 'bun:test';
+import { readFileSync, readdirSync } from 'node:fs';
+import { CATCHER_TALK, CFG, DOOR_LINES, ERRANDS, HANDOVER, HOOT_STAR, INSTALMENTS, MEMORY_LINES, MISO_THORN, NPCS, PLUSHIES, REASONS, REGIONS, SECRETS, SEED_ORDER, SHOP, SIGNS } from '../js/data.js';
+import { GATES, THORNS, gateFlag } from '../js/gates.js';
+import { DAY_FLAG } from '../js/sky-home.js';
+import { freshState, loadSave } from '../js/save.js';
+import { ABILITY_IDS, BOSS_KEYS, ITEM_IDS, QUEST_IDS } from '../js/content/registry.js';
+import { FLAGS, matchFlag } from '../js/content/flags.js';
+import { parse, parseEffect } from '../js/cond.js';
+
+// ---------------------------------------------------------------- the lint
+// The realms the lint knows: only home until the realm registry lands (S-018, INDEX §1.8). Its regions are REGIONS.
+const REALM_REGIONS = { home: REGIONS.map((r) => r.id) };
+const BOSS_IDS = (k) => SEED_ORDER.includes(k) || BOSS_KEYS.has(k);   // the three guardians keep their v6 keys
+
+/** the atoms of a condition (string, array, { any }, null) */
+function atoms(cond) {
+  if (cond == null) return [];
+  if (Array.isArray(cond)) return cond.flatMap(atoms);
+  if (cond && typeof cond === 'object' && Array.isArray(cond.any)) return cond.any.flatMap(atoms);
+  return [cond];
+}
+const tryParse = (fn, s) => { try { return [fn(s), null]; } catch (e) { return [null, e.message]; } };
+
+/** the problems with one condition → [] when it parses and names only known ids */
+function lintCond(cond) {
+  const out = [];
+  for (const a of atoms(cond)) {
+    const [p, err] = tryParse(parse, a);
+    if (err) { out.push(err); continue; }
+    const miss = (what, id) => out.push(`${a}: unknown ${what} ${id}`);
+    if (p.kind === 'flag' && !matchFlag(p.key)) miss('flag', p.key);
+    if (p.kind === 'item' && !ITEM_IDS.has(p.id)) miss('item', p.id);
+    if (p.kind === 'quest' && !QUEST_IDS.has(p.id)) miss('quest', p.id);
+    if (p.kind === 'ability' && !ABILITY_IDS.has(p.id)) miss('ability', p.id);
+    if (p.kind === 'boss' && !BOSS_IDS(p.key)) miss('boss', p.key);
+    if ((p.kind === 'realm' || p.kind === 'in') && !REALM_REGIONS[p.realm]) miss('realm', p.realm);
+    if (p.kind === 'in' && p.region && REALM_REGIONS[p.realm] && !REALM_REGIONS[p.realm].includes(p.region)) miss('region', p.region);
+  }
+  return out;
+}
+
+/** the problems with one effect on a row (`where`: { src, kind: 'container' | 'tool' | 'collectible' | 'travel', shop })
+ *  → [] when it parses, names known ids and is allowed on that row (the systems.md "Allowed on" column) */
+function lintEffect(effect, where = {}) {
+  const [p, err] = tryParse(parseEffect, effect);
+  if (err) return [err];
+  const out = [], bad = (why) => out.push(`${effect}: ${why}`);
+  const flag = p.key !== undefined && (p.kind === 'set' || p.kind === 'inc' || p.kind === 'toggle') ? matchFlag(p.key) : null;
+  const item = p.id !== undefined ? ITEM_IDS.get(p.id) : null;
+  switch (p.kind) {
+    case 'set': if (!flag) bad('unknown flag ' + p.key); else if (p.n === 0 && !flag.rewritable) bad('would clear an earned flag'); break;
+    case 'inc': if (!flag || flag.kind !== 'counter') bad('inc: is for counter flags only'); break;
+    case 'toggle': if (!flag || flag.kind !== 'toggle') bad('toggle: is for toggle flags only'); break;
+    case 'give': if (!item) bad('unknown item ' + p.id); break;
+    case 'take': if (!item || !['consumable', 'delivery'].includes(item.kind)) bad('take: is for consumable and delivery items only'); break;
+    case 'gems': if (p.n < 0 && !where.shop) bad('gems are taken only by a shop'); break;
+    case 'heart': if (where.kind !== 'container') bad('heart is for containers only'); break;
+    case 'ability': if (!ABILITY_IDS.has(p.id)) bad('unknown ability ' + p.id); else if (where.kind !== 'tool') bad('abilities come from tools only'); break;
+    case 'quest': if (!QUEST_IDS.has(p.id)) bad('unknown quest ' + p.id); break;
+    case 'collect': if (where.kind !== 'collectible') bad('collect: is for the collectible\'s own pickup'); break;
+    case 'travel': if (where.kind !== 'travel') bad('travel: is for travel anchors'); break;
+  }
+  return out;
+}
+
+/** every `set:` of a story flag must have exactly one source: [[effect, src]] → the problems */
+function lintStorySources(rows) {
+  const by = new Map(), out = [];
+  for (const [effect, src] of rows) {
+    const [p] = tryParse(parseEffect, effect);
+    if (!p || p.kind !== 'set' || (matchFlag(p.key) || {}).kind !== 'story') continue;
+    if (!by.has(p.key)) by.set(p.key, new Set());
+    by.get(p.key).add(src);
+  }
+  for (const [k, srcs] of by) if (srcs.size > 1) out.push(`story flag ${k} is set from ${[...srcs].join(', ')}`);
+  return out;
+}
+
+// ---------------------------------------------------------------- the content on this branch
+// Every condition and effect string the content tables carry: REALMS[*].open (once S-018 lands) and js/content/**
+// (from S-032). None exist yet, so both lists are empty; the lint itself is tested on planted rows below.
+const CONTENT = { conditions: [], effects: [] };   // conditions: [cond, src]; effects: [effect, src, where]
+
+describe('the content lint on today\'s content', () => {
+  test('every condition parses and names known flags, items, quests, abilities, bosses and realms', () => {
+    expect(CONTENT.conditions.flatMap(([c, src]) => lintCond(c).map((e) => `${src}: ${e}`))).toEqual([]);
+  });
+  test('every effect parses, names known ids, is allowed on its row, and a story flag is set from one place only', () => {
+    expect(CONTENT.effects.flatMap(([e, src, where]) => lintEffect(e, where).map((x) => `${src}: ${x}`))).toEqual([]);
+    expect(lintStorySources(CONTENT.effects)).toEqual([]);
+  });
+});
+
+describe('the lint catches a planted typo', () => {
+  test('conditions', () => {
+    expect(lintCond(['flag:wennaAwake', { any: ['met:nell', 'seen:hoot.star'] }, 'in:home.village', 'realm:home.visited', 'boss:woods', 'tod:dusk|night'])).toEqual(['cond: unknown atom seen:hoot.star']);
+    expect(lintCond('flag:wenaAwake')).toEqual(['flag:wenaAwake: unknown flag wenaAwake']);
+    expect(lintCond('flag:ins:1')).toEqual(['flag:ins:1: unknown flag ins:1']);
+    expect(lintCond(['item:lantern', 'quest:mq-ch8>=2', 'ability:glide'])).toEqual(['item:lantern: unknown item lantern', 'quest:mq-ch8>=2: unknown quest mq-ch8', 'ability:glide: unknown ability glide']);
+    expect(lintCond(['boss:whistlehollow:mosmantle', 'in:kettle', 'realm:kettle.visited', 'in:home.vilage'])).toEqual([
+      'boss:whistlehollow:mosmantle: unknown boss whistlehollow:mosmantle', 'in:kettle: unknown realm kettle', 'realm:kettle.visited: unknown realm kettle', 'in:home.vilage: unknown region vilage']);
+    ITEM_IDS.set('test_lantern', { stack: 1 });
+    try { expect(lintCond('item:test_lantern')).toEqual([]); } finally { ITEM_IDS.delete('test_lantern'); }
+  });
+  test('effects and their "allowed on" rules (systems.md#conditions)', () => {
+    expect(['set:wennaAwake', 'inc:starCount', 'toggle:tide:home', 'set:track=0', 'gems:+5', 'scene:i6-wenna-wakes', 'toast:home.toast.x'].flatMap((e) => lintEffect(e))).toEqual([]);
+    expect(lintEffect('set:wenaAwake')).toEqual(['set:wenaAwake: unknown flag wenaAwake']);
+    expect(lintEffect('set:wennaAwake=0')).toEqual(['set:wennaAwake=0: would clear an earned flag']);
+    expect(lintEffect('inc:wennaAwake')).toEqual(['inc:wennaAwake: inc: is for counter flags only']);
+    expect(lintEffect('toggle:starCount')).toEqual(['toggle:starCount: toggle: is for toggle flags only']);
+    expect(lintEffect('clear:wennaAwake')).toEqual(['cond: unknown effect clear:wennaAwake']);   // no clearing effect exists
+    expect(lintEffect('gems:-80')).toEqual(['gems:-80: gems are taken only by a shop']);
+    expect(lintEffect('gems:-80', { shop: true })).toEqual([]);
+    expect(lintEffect('heart')).toEqual(['heart: heart is for containers only']);
+    expect(lintEffect('heart', { kind: 'container' })).toEqual([]);
+    expect(lintEffect('collect:acorn:home:a1')).toHaveLength(1);
+    expect(lintEffect('travel:bench:kettle:b2', { kind: 'travel' })).toEqual([]);
+    expect(lintEffect('quest:ss-07.start')).toEqual(['quest:ss-07.start: unknown quest ss-07']);
+    ITEM_IDS.set('test_bun', { stack: 9, kind: 'consumable' }).set('test_glider', { stack: 1, kind: 'tool' });
+    ABILITY_IDS.add('test_glide');
+    try {
+      expect(['give:test_bun*3', 'take:test_bun', 'give:test_glider'].flatMap((e) => lintEffect(e))).toEqual([]);
+      expect(lintEffect('take:test_glider')).toEqual(['take:test_glider: take: is for consumable and delivery items only']);   // never a tool
+      expect(lintEffect('give:test_bunn')).toEqual(['give:test_bunn: unknown item test_bunn']);
+      expect(lintEffect('ability:test_glide')).toEqual(['ability:test_glide: abilities come from tools only']);
+      expect(lintEffect('ability:test_glide', { kind: 'tool' })).toEqual([]);
+    } finally { ITEM_IDS.delete('test_bun'); ITEM_IDS.delete('test_glider'); ABILITY_IDS.delete('test_glide'); }
+  });
+  test('a story flag set from two places', () => {
+    expect(lintStorySources([['set:wennaAwake', 'scene i6'], ['set:wennaAwake', 'scene i6'], ['inc:starCount', 'a'], ['inc:starCount', 'b']])).toEqual([]);
+    expect(lintStorySources([['set:wennaAwake', 'scene i6'], ['set:wennaAwake', 'quest ch7']])).toEqual(['story flag wennaAwake is set from scene i6, quest ch7']);
+  });
+});
+
+// ---------------------------------------------------------------- the flag registry against the code and the saves
+test('the registry: every entry is well formed, no key is registered twice, and matchFlag finds the shipped flags', () => {
+  const KINDS = ['story', 'family', 'seen', 'counter', 'toggle', 'choice', 'debug'];
+  for (const f of FLAGS) {
+    expect({ f, ok: (typeof f.key === 'string') !== (typeof f.pattern === 'string') && KINDS.includes(f.kind) && !!f.setBy && !!f.doc }).toEqual({ f, ok: true });
+  }
+  const keys = FLAGS.filter((f) => f.key).map((f) => f.key), patterns = FLAGS.filter((f) => f.pattern).map((f) => f.pattern);
+  expect(keys.length).toBe(new Set(keys).size);           // no story (or other) key twice
+  expect(patterns.length).toBe(new Set(patterns).size);
+  for (const k of ['bloom', 'calm:woods', 'handover:shores', 'inst:3', 'mem:hoot:1', 'gate:home:thorn-meadow', 'nellHome', 'debug:x', 'seen:hoot.star', 'clock.day',
+    'mem:12', 'memory:12', 'letter:1', 'letter.3', 'beacon:duskwick', 'stone:saltglass', 'met:granny_wick', 'scene:I.6', 'tide:archwater', 'mapMarker.z']) {
+    expect({ k, entry: !!matchFlag(k) }).toEqual({ k, entry: true });
+  }
+  for (const k of ['ins:1', 'inst:4', 'mem:13', 'gate:thorn', 'wenaAwake', 'beacon:nowhere', '', 'seen:', 'calm:']) expect({ k, entry: matchFlag(k) }).toEqual({ k, entry: null });
+  expect(matchFlag('beacon:archwater').kind).toBe('story');
+  expect(matchFlag('calm:peaks').kind).toBe('choice');
+});
+
+// Every flag key the code names. The grep is the spec's regex over js/**, minus js/toon.js (its `flags.*` are shader
+// define options, not save flags), method calls (`G.debug.flags.set(...)`) and module paths (`./content/flags.js`);
+// comments are skipped. Keys built
+// from a prefix (`F['calm:' + id]`) must use a prefix listed here, and the keyed tables are checked by their keys.
+const ALLOWED_DYNAMIC = ['calm:', 'handover:', 'mem:', 'gate:', 'inst:'];
+const jsFiles = (dir) => readdirSync(new URL(`../${dir}`, import.meta.url), { withFileTypes: true })
+  .flatMap((d) => (d.isDirectory() ? jsFiles(`${dir}/${d.name}`) : d.name.endsWith('.js') ? [`${dir}/${d.name}`] : []));
+const source = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\\])\/\/.*$/gm, '$1');
+
+test('every literal flag key the code reads or writes is registered; dynamic keys use an allowed prefix', () => {
+  const found = [], prefixes = [];
+  for (const f of jsFiles('js').filter((f) => f !== 'js/toon.js')) {
+    const src = source(f);
+    for (const m of src.matchAll(/(?<!\/)(?:flags\[['"]([^'"]+)['"]\]|flags\.([A-Za-z_]\w*)\b(?!\s*\())/g)) found.push([f, m[1] || m[2]]);
+    for (const m of src.matchAll(/\b(?:flags|F)\[['"]([^'"]+)['"]\s*\+/g)) prefixes.push([f, m[1]]);
+  }
+  expect(found.length).toBeGreaterThan(10);
+  expect(found.filter(([, k]) => !matchFlag(k))).toEqual([]);
+  expect(prefixes.map(([, p]) => p)).toContain('calm:');
+  expect(prefixes.filter(([, p]) => !ALLOWED_DYNAMIC.includes(p))).toEqual([]);
+  for (const p of ALLOWED_DYNAMIC) expect({ p, entry: !!matchFlag(p + (p === 'gate:' ? 'home:x' : p === 'mem:' ? 'x:1' : p === 'inst:' ? '1' : 'x')) }).toEqual({ p, entry: true });
+});
+
+test('every keyed table\'s flag key is registered (INSTALMENTS, HOOT_STAR, the gates, memory lines, the day counter)', () => {
+  const keys = [...INSTALMENTS.map((e) => e.key), HOOT_STAR.key, ...THORNS.map((t) => gateFlag(t.id)), DAY_FLAG,
+    ...Object.entries(MEMORY_LINES).flatMap(([n, byNpc]) => Object.keys(byNpc).map((npc) => `mem:${npc}:${n}`)),
+    ...SEED_ORDER.flatMap((id) => ['calm:' + id, 'handover:' + id])];
+  expect(keys.filter((k) => !matchFlag(k))).toEqual([]);
+});
+
+test('every flag in tests/fixtures/saves/*.json is registered, as saved and after loading', () => {
+  const dir = new URL('./fixtures/saves/', import.meta.url), files = readdirSync(dir).filter((f) => f.endsWith('.json'));
+  expect(files.length).toBeGreaterThan(0);
+  for (const f of files) {
+    const raw = JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
+    for (const k of [...Object.keys(raw.flags || {}), ...Object.keys(loadSave(raw, CFG.seed).flags)]) expect({ f, k, entry: !!matchFlag(k) }).toEqual({ f, k, entry: true });
+  }
+});
+
+// ---------------------------------------------------------------- text
+// the key tokens a player-facing line may carry (js/hud/keys.js header, contract C7; tests/data.test.js has the same list)
+const KEY_TOKENS = ['move', 'look', 'attack', 'jump', 'dash', 'sprint', 'interact', 'potion', 'view', 'shoulder', 'lock', 'map', 'pause', 'roll', 'lockon', 'use', 'swing', 'hop', 'zoom', 'camera', 'ok', 'back', 'tabPrev', 'tabNext'];
+
+// The saves NPCS lines(S) is read in: every branch of the shipped M01-M02 dialogue
+function talkStates() {
+  const base = freshState(CFG.seed), out = [];
+  const st = (p) => out.push({ ...base, ...p, flags: { ...(p.flags || {}) } });
+  const seeds = (w, p, s) => ({ woods: w, peaks: p, shores: s });
+  const all = { woods: true, peaks: true, shores: true };
+  st({});
+  for (const [w, p, s] of [[1, 0, 0], [2, 0, 0], [2, 1, 0], [2, 2, 0], [2, 2, 1], [1, 1, 1]]) st({ seeds: seeds(w, p, s), bosses: { woods: w > 0, peaks: p > 0, shores: s > 0 } });
+  for (const st2 of [0, 1, 2]) for (const n of [0, 2, 5]) st({ bosses: { shores: true }, errands: { clover: st2 }, shells: Object.fromEntries([1, 2, 3, 4, 5].slice(0, n).map((i) => ['shell' + i, true])) });
+  for (const st2 of [0, 1, 2]) for (const n of [0, 1, 3, 4]) st({ ending: true, seeds: seeds(2, 2, 2), bosses: all, errands: { ribbit: st2, clover: 2 }, shells: Object.fromEntries([1, 2, 3, 4].slice(0, n).map((i) => ['lantern' + i, true])) });
+  st({ ending: true, seeds: seeds(2, 2, 2), bosses: all, rematches: all, errands: { clover: 2 } });
+  st({ swordLevel: 2, shopHeart: true, bosses: { woods: true } });
+  st({ swordLevel: 2, shopHeart: true, bosses: all, plushies: { woods: true } });
+  st({ swordLevel: 2, shopHeart: true, bosses: all, plushies: all });
+  st({ swordLevel: 2, shopHeart: true, bosses: { woods: true }, plushies: { woods: true } });
+  st({ chests: { hc_meadow: true, hc_shores: true, hc_peaks: true, hc_woods: true }, secrets: Object.fromEntries(SECRETS.map((s) => [s.id, true])), seeds: seeds(2, 0, 0) });
+  return out;
+}
+
+/** every shipped M01-M02 line → [text, speaker id or null, where] */
+function allLines() {
+  const out = [], add = (who, where, texts) => { for (const t of texts) out.push([t, who, where]); };
+  for (const n of NPCS) {
+    if (n.intro) add(n.id, `NPCS.${n.id}.intro`, n.intro);
+    add(n.id, `NPCS.${n.id}.lines`, new Set(talkStates().flatMap((S) => n.lines(S))));
+  }
+  for (const id of SEED_ORDER) add(id, `HANDOVER/CATCHER_TALK.${id}`, [...HANDOVER[id], ...CATCHER_TALK[id].placed, ...CATCHER_TALK[id].before].map((l) => l.text));
+  add('shellby', 'INSTALMENTS', INSTALMENTS.flatMap((e) => [e.text, e.bloomText].filter(Boolean)));
+  add('hoot', 'HOOT_STAR', [HOOT_STAR.text]);
+  add('miso', 'MISO_THORN', [MISO_THORN.text]);
+  for (const [n, byNpc] of Object.entries(MEMORY_LINES)) for (const [npc, rows] of Object.entries(byNpc)) add(npc, `MEMORY_LINES.${n}.${npc}`, rows.map((r) => r.text));
+  add(null, 'REASONS', REASONS.map((r) => r.text));
+  add(null, 'SECRETS', SECRETS.flatMap((s) => s.lines));
+  add(null, 'DOOR_LINES', DOOR_LINES);
+  add(null, 'SIGNS', Object.values(SIGNS).flat());
+  add(null, 'ERRANDS', ERRANDS.flatMap((e) => [e.hint, e.startToast, e.allToast]));
+  add(null, 'SHOP', [...SHOP, ...PLUSHIES].map((s) => s.desc));
+  add('miso', 'PLUSHIES.got', PLUSHIES.map((p) => p.got));
+  add(null, 'GATES', Object.values(GATES).map((g) => g.say));
+  return out;
+}
+
+test('every NPCS line and every M01-M02 table line: ≤ 220 characters, known {tokens} only, "~" only in Miso\'s lines', () => {
+  const lines = allLines();
+  expect(lines.length).toBeGreaterThan(100);
+  const bad = [];
+  for (const [t, who, where] of lines) {
+    if (typeof t !== 'string' || !t.length) { bad.push([where, 'empty', t]); continue; }
+    if (t.length > 220) bad.push([where, 'length ' + t.length, t]);
+    for (const m of t.matchAll(/\{([a-zA-Z]*)\}/g)) if (!KEY_TOKENS.includes(m[1])) bad.push([where, 'token ' + m[0], t]);
+    if (/[{}]/.test(t.replace(/\{[a-zA-Z]+\}/g, ''))) bad.push([where, 'stray brace', t]);
+    if (t.includes('~') && who !== 'miso') bad.push([where, '"~" is Miso\'s', t]);
+  }
+  expect(bad).toEqual([]);
+  expect(lines.some(([t, who]) => who === 'miso' && t.includes('~'))).toBe(true);
+});
