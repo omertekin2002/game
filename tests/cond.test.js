@@ -38,6 +38,7 @@ const ATOMS = {
   'realm:<id>.visited': [['realm:home.visited', save()], ['realm:kettle.visited', save()]],
   'realm:<id>.visited (a visited key, a chart node)': [['realm:kettle.visited', save({ visited: { 'kettle:rim': true } })], ['realm:kettle.visited', save({ visited: { 'saltglass:rim': true } })]],
   'realm:<id>.visited (chart)': [['realm:kettle.visited', save({ travel: { 'chart:kettle': true } })], ['realm:home.visited', save({ realm: { id: 'kettle', spawn: null } })]],
+  'realm:home.visited (away, by a visited key or the chart)': [['realm:home.visited', save({ realm: { id: 'kettle', spawn: null }, travel: { 'chart:home': true } })], ['realm:home.visited', save({ realm: { id: 'kettle', spawn: null }, visited: { 'kettle:rim': true } })]],
   'in:<realm>': [['in:home', save()], ['in:kettle', save()]],
   'in:<realm>.<region>': [['in:home.village', save(), { region: 'village' }], ['in:home.village', save(), { region: 'woods' }]],
   'in:<realm>.<region> (region index, ctx.realm)': [['in:home.peaks', save(), { region: 2 }], ['in:home.peaks', save(), { realm: 'kettle', region: 'peaks' }]],

@@ -135,10 +135,9 @@ export function parseEffect(effect) {
 const cmp = (a, op, b) => (op === '>=' ? a >= b : op === '<=' ? a <= b : op === '<' ? a < b : a === b);
 
 function realmVisited(S, id) {
-  if (obj(S.realm).id === id) return true;
-  const v = obj(S.visited);
-  if (id === 'home') return Object.keys(v).some((k) => /^[0-4]$/.test(k) && v[k]);
-  return Object.keys(v).some((k) => k.startsWith(id + ':') && v[k]) || obj(S.travel)['chart:' + id] === true;
+  if (obj(S.realm).id === id || obj(S.travel)['chart:' + id] === true) return true;
+  const mine = id === 'home' ? (k) => /^[0-4]$/.test(k) : (k) => k.startsWith(id + ':');
+  return Object.entries(obj(S.visited)).some(([k, v]) => mine(k) && v);
 }
 
 function holds(S, p, ctx) {

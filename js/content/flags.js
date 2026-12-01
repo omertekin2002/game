@@ -6,6 +6,8 @@
 //        that only increases) · toggle (0/1) · choice (a number picked once) · debug (G.debug only)
 //  rewritable: the value may change after it is first set (systems.md: track, mapMarker.*, the tides)
 //  absent: a toggle's value while unset (a number, or (S) → number)
+import { FLAG_KEY } from '../save.js';
+
 const story = (key, setBy, doc, more) => ({ key, kind: 'story', setBy, doc, ...more });
 const n = (k, a, b) => Array.from({ length: b - a + 1 }, (_, i) => k + (a + i));
 
@@ -85,9 +87,10 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const BY_KEY = new Map(FLAGS.filter((f) => f.key).map((f) => [f.key, f]));
 const PATTERNS = FLAGS.filter((f) => f.pattern).map((f) => [new RegExp('^' + f.pattern.split('*').map(esc).join(SEG) + '$'), f]);
 
-/** the FLAGS entry for this key (an exact key wins over a family) → the entry or null */
+/** the FLAGS entry for this key (an exact key wins over a family) → the entry, or null (also for a key that is not a
+ *  save FLAG_KEY, such as one longer than 48 characters) */
 export function matchFlag(key) {
-  if (typeof key !== 'string') return null;
+  if (typeof key !== 'string' || !FLAG_KEY.test(key)) return null;   // a key the save would drop (js/save.js normalize)
   if (BY_KEY.has(key)) return BY_KEY.get(key);
   for (const [re, f] of PATTERNS) if (re.test(key)) return f;
   return null;
