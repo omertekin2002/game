@@ -219,7 +219,7 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
 - **Dialogue** pauses the world. In first person the view eases onto the speaker's face and the portrait hides (their real
   face is in view; a speaker more than 3.5 m away, like Elder Shellby at the wake-up, keeps it); in third person the
   camera cuts to a two-shot that keeps the speaker's face clear of Pip, and the portrait shows. Lines use the device's keys.
-- **Villagers**: Elder Shellby (turtle, by the pedestal; the three-page intro and hints), Mayor Ribbit (frog; names the landmarks, then his parade),
+- **Villagers**: Elder Shellby (turtle, by the pedestal; the four-page intro, the myth instalments of §9a and hints), Mayor Ribbit (frog; names the landmarks, then his parade),
   Miso (cat; runs the shop), Clover (bunny; Captain Pinch tips, then her errand), Professor Hoot (owl; Grumble Shroom tips), Digby (mole;
   Frostbun tips, hidden heart chests and, once the first Starseed is home, a hint at the landmark secrets). They look at Pip, wave when he comes close and step back if he stands too
   close (Miso stays behind her counter).
@@ -270,6 +270,10 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   behind the peaks boulders, a hidden glade in the woods) and 10 gem chests hidden 8–40 m off the paths. A gem chest
   spills gems; a heart container (like a Starseed) is raised in Pip's paws in first person or over his head in third
   person while its line plays.
+- **Gem economy** (home island, seed 7151): the fixed one-time sources are the 10 gem chests 150 (each chest holds
+  10–30 gems, so 100–300 on other seeds), the four keepsakes 100, the two errands 100, the three rematches 120 and the
+  four thornvine pouches 4 × 15 = 60 (§9a, S-013): 470 → **530** with the thornvine. On top come drops and cuttables.
+  The one-time sinks are 120 (heart) + 150 (sword) + 240 (plushies) = 510, plus potions.
 - **Pickups**: gems (worth 1, 3 or 5) and hearts (one heart) pop out, drift to Pip within 2.5 m and vanish after 12 s.
   In first person they pop out away from Pip and low, and drift in at his feet, never up past the eye.
   Bushes, pots and tall grass can be cut and sometimes hide them; they grow back out of view.
@@ -279,6 +283,58 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
 - **After the ending**: the three guardians nap in their arenas again for an opt-in, harder rematch (§8); Elder Shellby
   says so ("Wake one if you fancy a friendly rematch!"), and each guardian's tip-giver (Hoot, Clover, Digby) has one
   short line once its rematch is won. The arenas keep their ✓ on the map and the compass shows no rematch markers.
+
+## 9a. Act I
+
+Act I deepened (milestone M02, S-008 – S-014) makes the first act read as a story. Every beat is keyed to save state
+(`S.seeds`, `S.bosses`, `S.flags`), works in any guardian order and comes back as it was on Continue. Text is in
+`js/data.js`; the timings are in the modules named below.
+
+- **Reasons** (S-004, §8): one kind reason per Catcher beside its arena (the three unlit night-lights, the spyglass and
+  door tally, the scarf and snow cradle), read with `Look`, nothing set. The night-lights stay unlit through Act I; they
+  light in side story ss-11 (S-195).
+- **Handovers** (S-005, S-006, §8): the first win is a sit-down, three lines and the item-get; it sets `calm:<id>` (1–3
+  in calming order) and `handover:<id>`. The Catcher then sits 3 m from its arena centre, and Talk says its two `before`
+  lines in turn until its seed is placed, then its one `placed` line (`CATCHER_TALK`). At the bloom the three watch from
+  the plaza, then nap for the rematches.
+- **Shellby's instalments** (S-008, `INSTALMENTS`): the intro has 4 boxes (the fourth: "The guardians are older than
+  they look…"; `tests/opening.mjs` allows 4 pages, reconciliation R9). Then the myth comes in three boxes keyed to how
+  many seeds are home, never which: `inst:1` once 1 is placed, `inst:2` once 2 are, `inst:3` once all 3 are carried or
+  placed but fewer than 3 placed. One box per Talk, before his usual lines, flagged `inst:<n>` when the Talk ends. After
+  the bloom any unheard one is told in order, `inst:3` with its post-bloom wording ("...Well. Never mind me.").
+- **Boughs** (S-009, module `act1`, `Scenery.buildBoughs`): four boughs ring the Great Tree's crown; one blossoms per
+  Starseed placed: north (Woods, pink `#ffb0c8`), east (Peaks, ice `#dff2ff`), south (Shores, coral `#ffb2a2`); the west
+  bough (Meadow) stays in leaf until side story 14 (S-291). Each bough is a curved branch with 14 crossed card pairs in a
+  1.4 m ball; all four share 2 instanced meshes, leaf and blossom. Blossoming takes 1.5 s with 12 petals; the boughs are
+  hidden past about 90 m from the trunk. `G.debug.tree.boughs()` reads them.
+- **Music layers** (S-010, `js/audio.js`): the village theme gains one layer per seed placed, at the next bar line:
+  level 1 the comp stabs, 2 a harp arpeggio (`arp2`), 3 the flute counter-melody (`counter`) and the sparkle. The level
+  is the seeds placed (0–3) and 3 for good after the bloom (`game.updateMusic`, refreshed on the Place beat;
+  `G.audio.layer()`). Other tracks have no `layers` and play as before.
+- **Healed regions** (S-011, module `act1`): each region heals for good when its seed is placed, with its sound once
+  (`glowUp`, `lampOn`, `springBubble`) and no camera.
+  - Woods: the fairy rings' glow eases from 0.15 to 1.6 over 3 s, and glow-moss covers Grumble's Crown.
+  - Shores: the lighthouse lamp burns by day too (easing over 1.5 s) and its beam sweeps by day, until `nellHome`
+    (I.6, S-066) brings back the night-only lamp.
+  - Peaks: a warm spring with steam grows in over 1.5 s by the Peaks arena (≥ 20 m from it; `home:heal-spring`), and at
+    night (night amount > 0.5) the Summit Cairn crystal pulses 0.7–1.0 at 0.25 Hz and hums every 4 s within 40 m.
+  `G.debug.heal()` reads them.
+- **The sky-isle light** (S-011b, `js/sky-home.js`): a small moving light on the sky isle on night 0 and every third
+  night, 21:00–04:00, counted by the `clock.day` flag (+1 at 05:00 of the running clock). Once a seed is home, a Talk
+  with Hoot at night starts with his star line, once (`seen:hoot.star`). Nothing explains it in Act I.
+- **Memory lines** (S-012, `MEMORY_LINES`): once per act each of the six villagers names one specific thing this player
+  did: the first row of their list that holds (Shellby: which guardian was calmed first; Ribbit: Clover's errand or two
+  keepsakes; Miso: a plushie or the Shiny Sword; Clover: her errand or Pinch beaten; Hoot: Grumble beaten or two
+  keepsakes; Digby: a keepsake or Frostbun beaten; each list ends with a line that always holds). It is offered only once
+  at least one guardian is calmed, as one box before the villager's lines, flagged `mem:<npc>:1`; an instalment or the
+  star line on the same Talk goes first and the memory line waits for the next Talk. `wennaAwake` ends Act I's lines.
+- **Thornvine** (S-013, `js/gates.js` `GATES.thornvine`, `THORNS`): four purple thornvine rings (outer radius 1.9 m,
+  1.1 m high, solid), one each in the Woods, Peaks, Shores and Meadow, guard a 15-gem pouch. The starter sword
+  bounces off ("Too tough for this sword.", in the feed at most every 3 s); the Shiny Sword cuts one in 3 hits (the count
+  resets after 4 s without a hit), and it withers over 0.8 s and stops blocking. That sets `gate:home:thorn-<region>`.
+  The pouch inside (`Open · Gem pouch`) gives 15 gems once (`S.chests[id]`). In first person a dry rustle plays at the
+  nearest uncut ring within 8 m every 5 s, and Miso hints at them while Pip has the Shiny Sword and a ring is uncut.
+  Rings are hidden past 45 m and pouches past 25 m. The economy gains 60 gems (§9).
 
 ## 10. HUD and menus
 
@@ -429,8 +485,9 @@ save: to roll the secrets back, keep the v5 → v6 step and drop only the gamepl
 already beaten. `normalize` keeps a flag only when its key matches `FLAG_KEY` (`/^[A-Za-z0-9:_.-]{1,48}$/`, upper
 case allowed for camelCase story flags) and its value is `true` or a finite number (0 kept); anything else is dropped.
 The flags map is the one store every later story beat, seen line, gate and choice writes into, so they need no version
-bump of their own; so far the game sets `calm:<id>` and `handover:<id>` at each handover (§8) and `bloom` when the ending
-finishes. Before migrating an older save, Continue copies its raw string, byte for byte, to a second key,
+bump of their own; so far the game sets `calm:<id>` and `handover:<id>` at each handover (§8), `bloom` when the ending
+finishes, and the Act I beats of §9a: `inst:1`–`inst:3`, `mem:<npc>:1`, `seen:hoot.star`, the counter `clock.day` and
+`gate:home:thorn-<region>`. Before migrating an older save, Continue copies its raw string, byte for byte, to a second key,
 `starseed-isle-save-v2-bak` (overwriting any older backup), so a bad migration never loses the only copy; nothing reads
 the backup yet. A build from before v7 treats a v7 save as newer, so as no save: do not revert v7 once released, ship
 a fix forward.

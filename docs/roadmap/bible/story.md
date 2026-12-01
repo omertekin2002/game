@@ -317,7 +317,7 @@ At the bloom they go back to napping in their arenas and the shipped rematch flo
 
 | Seed placed | Change in its region | Sound |
 |---|---|---|
-| Woods | the three fairy rings glow brighter for good; glow-moss creeps over Grumble's Crown's root flare; the three night-lights light | `sfx.glowUp` (soft rising chime) |
+| Woods | the three fairy rings glow brighter for good; glow-moss creeps over Grumble's Crown's root flare; the three night-lights stay unlit (they light in side story 11, S-195, [atlas-home.md#placeReasons](./atlas-home.md#placeReasons)) | `sfx.glowUp` (soft rising chime) |
 | Sea | the lighthouse lamp burns by day as well as by night until `nellHome` | `sfx.lampOn` |
 | Frost | a warm spring steams beside the Summit (steam card, pond prop); the Cairn crystal hums at night (`sfx.cairnHum`, audible within 40 m) | `sfx.springBubble` |
 
@@ -325,8 +325,9 @@ At the pedestal, on each placement (count-keyed, any order):
 - **Boughs.** The Great Tree's bough facing that seed's region blossoms (Woods bough north, Peaks bough east, Shores
   bough south; the Meadow bough, west, stays in leaf until side story 14, [side-content.md#ss-14](./side-content.md#ss-14)).
   Visual only, child meshes, no collider ([atlas-home.md#great-tree](./atlas-home.md#great-tree)).
-- **Music.** The village theme gains one instrument layer per seed placed (1: a plucked harp line, 2: a soft flute
-  countermelody, 3: a hand-drum heartbeat); [art-audio.md#music-home](./art-audio.md#music-home) holds the notes.
+- **Music.** The village theme gains one instrument layer per seed placed (1: soft chord stabs, 2: a harp arpeggio,
+  3: a flute countermelody and the sparkle), joining at the next bar; [art-audio.md#music-home](./art-audio.md#music-home)
+  holds the notes and owns the layer contents.
 - **Ribbit** keeps his shipped count lines (1 "I hereby declare a holiday! ...Right after the other two.", 2 "I have
   been practising my victory croak. RIBBIT! ...It needs work.", 3 "I want to see the Tree bloom before my nap.").
 
@@ -1507,6 +1508,10 @@ fact that holds is spoken once and flags `mem:<npc>:<act>`. The last row of each
 so every villager says exactly one memory line per act. Act numbers: [#flags](#flags). S-012 ships the Act I rows
 (P0, before the act counter exists: Act I = `!wennaAwake`); later rows ship with S-170 (Act II), S-260 (Act III) and
 S-291 (act 5, the epilogue). Act IV (the sky chapters) has no villager memory lines; Pip is not home.
+In Act I the memory line is offered only from the first guardian calmed (`S.bosses` has one beaten): before that there
+is nothing specific to remember, and Ribbit's default ("You calmed a guardian…") would not be true. On a Talk that
+also brings one of Shellby's instalments or Hoot's star line, that box goes first and the memory line waits for the
+next Talk (one such box per Talk).
 
 **Act I** (facts: `calm:<id>==1` first Catcher calmed; `shells` errand done; keepsakes found; plushies; Shiny Sword)
 
