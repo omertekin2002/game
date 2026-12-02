@@ -562,6 +562,19 @@ export function heartContainerBuilt() {
     return b.build();
   });
 }
+/** the item-get stand-in for an item with no model of its own yet (js/tool-run.js builtFor; S-035b): a cream gift box
+ *  with a green ribbon */
+export function giftBoxBuilt() {
+  return cached('giftbox', () => {
+    const b = new GB();
+    b.box(0.42, 0.34, 0.42, 0xfff1d6, { glow: 0.3 });
+    b.box(0.1, 0.35, 0.43, 0x7cc35a, { outline: false });
+    b.box(0.43, 0.35, 0.1, 0x7cc35a, { outline: false });
+    b.sphere(0.08, 0x8fd14f, { x: 0.07, y: 0.22, sx: 1.4, sy: 0.6, rz: 0.5, ws: 8, hs: 5 });
+    b.sphere(0.08, 0x8fd14f, { x: -0.07, y: 0.22, sx: 1.4, sy: 0.6, rz: -0.5, ws: 8, hs: 5 });
+    return b.build();
+  });
+}
 export function projectileBuilt(kind) {
   return cached('proj_' + kind, () => {
     const b = new GB();

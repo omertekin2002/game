@@ -9,6 +9,10 @@
 //           name the lint knows has a runtime handler.
 //           The items (S-035a): G.debug.give / items / equip on the live save, and a given tool survives a save and
 //           Continue.
+//           The tool action (S-035b): with no tool a press of `tool` changes nothing; with the Lantern and a planted
+//           handler it uses it (EV.TOOL, hold while held, release once), the HUD slot and the touch Tool button show, and
+//           the HUD audit stays clean. A give: of a beat item in a scene's `after`, an emit: item, and a skip each show
+//           the item-get once.
 // Later story steps add their tests here (systems.md#test-harness: journal, species and the rest get their own suites).
 import { NPCS, SAVE_KEY, SEEDS } from '../../data.js';
 import { addDialogue, entriesFor, removeDialogue } from '../../dialogue.js';
@@ -18,6 +22,9 @@ import { sceneEvent } from '../../cutscenes.js';
 import { store } from '../../core.js';
 import { Pickup } from '../../entities.js';
 import { yawOf } from '../../util.js';
+import { EV } from '../../events.js';
+import { audit } from '../../hud/hud.js';
+import { registerTool, unregisterTool, TOOL_USE } from '../../tool-run.js';
 
 let fresh = null;
 /** the act1-fresh save fixture (fetched once from the served repo) → a fresh copy */
@@ -290,9 +297,93 @@ export default function register(suite) {
       t.eq(D.equip(), 'lantern', 'still equipped after Continue');
       t.eq(JSON.stringify(D.items()), JSON.stringify(['lantern', 'sword']), 'and still owned');
     }],
+    ['tool action: no tool does nothing; the Lantern with a test handler emits EV.TOOL, holds and releases; the slot and the touch button show; audit clean (S-035b)', async (t) => {
+      const { game, D, ui } = t, input = game.input;
+      load(t, await freshSave());
+      const seen = [], off = game.events.on(EV.TOOL, (p) => seen.push(p.id));
+      const was = input.touchVisible, calls = { use: 0, hold: 0, release: 0 };
+      const keep = TOOL_USE.lantern;
+      try {
+        // no tool: the press does nothing (no event, no toast, no save change)
+        const before = core(game.S), feed = ui.feedEl.children.length;
+        t.press('tool'); t.frames(3);
+        t.eq(seen.length, 0, 'no tool: no EV.TOOL');
+        t.ok(core(game.S) === before && ui.feedEl.children.length === feed, 'no tool: the save and the feed are unchanged');
+        t.ok(ui.toolEl.classList.contains('hidden'), 'no tool: the HUD slot is hidden');
+        input.showTouch(); t.frames(2);
+        t.ok(input.toolBtn.classList.contains('hidden'), 'no tool: the touch Tool button is hidden');
+        // the Lantern, no handler yet (S-057 brings its own): still nothing
+        D.give('lantern'); t.frames(2);
+        t.eq(D.equip(), 'lantern', 'the Lantern is equipped');
+        t.ok(!input.toolBtn.classList.contains('hidden'), 'touch: the Tool button shows once a tool is equipped');
+        input.setDevice('keyboard'); input.touchVisible = false; input.setTouchVisible(false); input.touchRoot.classList.add('hidden'); t.frames(2);
+        t.ok(!ui.toolEl.classList.contains('hidden') && ui.toolEl.getBoundingClientRect().width > 8, 'the HUD slot shows', ui.toolEl.getBoundingClientRect().toJSON());
+        if (!keep) { t.press('tool'); t.frames(2); t.eq(seen.length, 0, 'a tool with no handler: no EV.TOOL'); }
+        registerTool('lantern', { use: () => { calls.use++; }, hold: () => { calls.hold++; }, release: () => { calls.release++; } });
+        t.hold('tool'); t.frames(5);
+        t.eq(JSON.stringify(seen), JSON.stringify(['lantern']), 'the press emits EV.TOOL { id: lantern }');
+        t.ok(calls.use === 1 && calls.hold >= 3 && calls.release === 0, 'use once, then hold each frame while held', calls);
+        t.release('tool'); t.frames(2);
+        t.eq(calls.release, 1, 'release once when the button comes up');
+        t.eq(game.toolHeld, null, 'nothing held after the release');
+        // context first: a gate object needing an owned tool leads the pill with {tool}
+        game.toolTarget = { verb: 'Light', name: 'Glowbud door', needs: 'lantern', x: game.player.pos.x, y: game.player.pos.y, z: game.player.pos.z + 2, h: 1 };
+        t.frames(2);
+        t.ok(!ui.promptHidden && ui.promptEl.querySelector('.pk').textContent === 'T' && ui.promptEl.querySelector('.pv').textContent === 'Light', 'the pill reads [T] Light · Glowbud door', ui.promptEl.textContent);
+        game.toolTarget = null; t.frames(2);
+        // the HUD audit stays clean with the slot shown (and here, the prompt pill)
+        D.standAt('sign'); t.frames(4);
+        await t.wait(300); await t.nextFrame(); t.settle();
+        const a = audit();
+        t.ok(!!a.rects.toolslot, 'the slot is in the audit', a.rects);
+        t.eq(a.count, 0, 'no forbidden overlaps at ' + innerWidth + '×' + innerHeight + ' with the slot shown', a.list);
+      } finally {
+        off();
+        if (keep) TOOL_USE.lantern = keep; else unregisterTool('lantern');
+        game.toolTarget = null;
+        if (!was) { input.touchVisible = false; input.touchRoot.classList.add('hidden'); }
+        input.setDevice('keyboard'); t.frames(1);
+      }
+    }],
+    ['item-get beats: a give: of the Lantern in a scene\'s after, an emit: item, and a skip each show it once (S-035b)', async (t) => {
+      const { game, D, ui } = t;
+      load(t, await freshSave());
+      const gets = [], lines = [], off = game.events.on(EV.ITEM_GET, (p) => gets.push(p.portrait));
+      const scene = (id, steps, after) => ({ id, realm: 'home', title: 'T', start: 'call', when: null, cast: {}, skippable: true, replay: true, steps, after });
+      addScenes([
+        scene('test.give', [{ wait: 0.05 }], ['give:lantern']),
+        scene('test.both', [{ emit: 'item', id: 'lantern' }, { wait: 0.05 }], ['give:lantern']),
+        scene('test.skip', [{ wait: 0.3 }, { emit: 'item', id: 'lantern' }, { wait: 0.3 }], ['give:lantern']),
+      ]);
+      const run = (id, skip) => {
+        delete game.S.items.lantern; delete game.S.flags.equip; gets.length = 0;
+        t.ok(D.scene.play(id), id + ' starts');
+        t.ok(until(t, () => game.cutscene && game.cutscene.id === id, 60) >= 0, id + ' runs');
+        if (skip) { t.frames(2); t.ok(D.scene.skip(), id + ' skipped'); }
+      };
+      const drain = (id) => {
+        for (let i = 0; i < 400 && (game.cutscene || ui.dlg || game.player.state === 'item'); i++) { if (ui.dlg) { lines.push(...ui.dlg.lines); t.dlgDone(); } t.frames(2); }
+        t.ok(!game.cutscene && !ui.dlg, id + ' and its item-gets are over');
+      };
+      try {
+        lines.length = 0; run('test.give'); drain('test.give');
+        t.eq(gets.length, 1, 'after: give:lantern shows one item-get');
+        t.eq(game.S.items.lantern, 1, 'and gives the Lantern');
+        t.ok(lines.includes(text('item.get.lantern.1')) && lines.includes(text('item.get.lantern.2')), 'with its two lines', lines);
+        run('test.both'); drain('test.both');
+        t.eq(gets.length, 1, 'an emit: item and a give: of the same item in one scene: one item-get');
+        run('test.skip', true); drain('test.skip');
+        t.eq(gets.length, 1, 'a skip before the emit: one item-get');
+        t.eq(game.S.items.lantern, 1, 'the Lantern is owned after the skip');
+      } finally {
+        off();
+        removeScenes('test.give', 'test.both', 'test.skip');
+        for (const k of ['scene:test.give', 'scene:test.both', 'scene:test.skip']) delete game.S.flags[k];
+      }
+    }],
     ['every scene event the lint knows has a runtime handler (S-034)', (t) => {
       for (const n of [...SCENE_EVENT_NAMES, 'sfx.bossSit']) t.ok(typeof sceneEvent(n) === 'function', 'SCENE_EVENTS handles ' + n);
       t.ok(sceneEvent('fx.nope') === null && sceneEvent('nope') === null, 'an unknown name has none');
     }],
-  ], { desc: 'Story systems: the dialogue tables (S-032b, S-033b), the scene scripts (S-034), the items (S-035a)', prepare: { view: 'fp', pose: 'spawn', god: true } });
+  ], { desc: 'Story systems: the dialogue tables (S-032b, S-033b), the scene scripts (S-034), the items (S-035a), the tool action (S-035b)', prepare: { view: 'fp', pose: 'spawn', god: true } });
 }

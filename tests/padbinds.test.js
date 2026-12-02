@@ -15,6 +15,7 @@ describe('defaults', () => {
     expect(PAD_ACTIONS.map(([a]) => a)).not.toContain('pause');
     expect({ ...DEFAULT_PAD }).toEqual({
       jump: 0, dash: 1, attack: 2, interact: 3, potion: 4, view: 5, shoulder: 14, lockOn: 11, lockHold: 6, sprintToggle: 10, map: 8,
+      tool: 12,
     });
   });
 
@@ -27,7 +28,7 @@ describe('defaults', () => {
 
 describe('sanitizePad: a stored value', () => {
   test('a valid one is kept as is', () => {
-    expect(sanitizePad({ jump: 7, map: 12 })).toEqual({ jump: 7, map: 12 });
+    expect(sanitizePad({ jump: 7, map: 15 })).toEqual({ jump: 7, map: 15 });
   });
 
   test('anything that is no plain object gives no bindings', () => {
@@ -47,7 +48,7 @@ describe('sanitizePad: a stored value', () => {
   });
 
   test('two actions on one button both fall back to their defaults (repeated until nothing is shared)', () => {
-    expect(sanitizePad({ jump: 7, attack: 7, map: 12 })).toEqual({ map: 12 });
+    expect(sanitizePad({ jump: 7, attack: 7, map: 15 })).toEqual({ map: 15 });
     expect(sanitizePad({ jump: 3 })).toEqual({});                          // Y is interact's default
     expect(sanitizePad({ jump: 3, interact: 0 })).toEqual({ jump: 3, interact: 0 });   // a swap stored whole is fine
     expect(sanitizePad({ jump: 4, interact: 0 })).toEqual({});              // jump drops (LB is potion's), then interact clashes on A
@@ -76,7 +77,7 @@ describe('bindPad', () => {
   });
 
   test('binding an action back to its own default drops it from storage; its own button again changes nothing', () => {
-    expect(bindPad({ jump: 7, map: 12 }, 'jump', 0).pad).toEqual({ map: 12 });
+    expect(bindPad({ jump: 7, map: 15 }, 'jump', 0).pad).toEqual({ map: 15 });
     expect(bindPad({ jump: 7 }, 'jump', 7)).toEqual({ pad: { jump: 7 }, swapped: null, error: null });
   });
 
@@ -89,11 +90,11 @@ describe('bindPad', () => {
 
 describe('buildPadmap', () => {
   const at = (map) => Object.fromEntries(map.map((a, i) => [i, a]).filter(([, a]) => a));
-  test('defaults: the old fixed map (X / RT attack, LB / D↓ potion, RB / D↑ view, D← / D→ shoulder), sprint on B, lock hold on LT', () => {
+  test('defaults: X / RT attack, LB / D↓ potion, RB view, D↑ tool, D← / D→ shoulder, sprint on B, lock hold on LT', () => {
     const { map, held } = buildPadmap({});
     expect(map.length).toBe(PAD_BUTTONS);
     expect(at(map)).toEqual({
-      0: 'jump', 1: 'dash', 2: 'attack', 7: 'attack', 3: 'interact', 4: 'potion', 13: 'potion', 5: 'view', 12: 'view',
+      0: 'jump', 1: 'dash', 2: 'attack', 7: 'attack', 3: 'interact', 4: 'potion', 13: 'potion', 5: 'view', 12: 'tool',
       11: 'lockOn', 10: 'sprintToggle', 14: 'shoulder', 15: 'shoulder', 8: 'map', 9: 'pause',
     });
     expect(held[1]).toEqual(['sprint']);
@@ -103,8 +104,8 @@ describe('buildPadmap', () => {
   });
 
   test('a rebound action leaves its old button and its extra buttons; Start stays pause', () => {
-    const { map, held } = buildPadmap({ attack: 12, dash: 3, interact: 1 });
-    expect(map[12]).toBe('attack');
+    const { map, held } = buildPadmap({ attack: 13, dash: 3, interact: 1 });
+    expect(map[13]).toBe('attack');
     expect(map[2]).toBeNull();
     expect(map[7]).toBeNull();                               // RT went with the default X
     expect(map[3]).toBe('dash');
@@ -112,14 +113,36 @@ describe('buildPadmap', () => {
     expect(held[3]).toEqual(['sprint']);
     expect(held[1]).toEqual([]);
     expect(map[9]).toBe('pause');
-    expect(activePadSecondary({ attack: 12, dash: 3, interact: 1 })).toEqual({ attack: [], potion: [13], view: [], shoulder: [15] });
+    expect(activePadSecondary({ attack: 13, dash: 3, interact: 1 })).toEqual({ attack: [], potion: [], view: [], shoulder: [15] });
   });
 
   test('a button bound to an action wins over another action\'s extra button', () => {
     const p = { jump: 7, map: 13 };
-    expect(activePadSecondary(p)).toEqual({ attack: [], potion: [], view: [12], shoulder: [15] });
+    expect(activePadSecondary(p)).toEqual({ attack: [], potion: [], view: [], shoulder: [15] });
     const { map } = buildPadmap(p);
     expect([map[7], map[13], map[0], map[8]]).toEqual(['jump', 'map', null, null]);
+  });
+
+  test('S-035b: D-pad ↑ is the tool, so the view keeps RB only; the view gets D-pad ↑ back once the tool moves', () => {
+    expect(activePadSecondary({}).view).toEqual([]);
+    expect(buildPadmap({}).map[12]).toBe('tool');
+    const moved = { tool: 7 };                                // the tool on RT (attack's extra goes with it)
+    expect(sanitizePad(moved)).toEqual({ tool: 7 });
+    expect(activePadSecondary(moved)).toEqual({ attack: [], potion: [13], view: [12], shoulder: [15] });
+    const { map } = buildPadmap(moved);
+    expect([map[7], map[12], map[5]]).toEqual(['tool', 'view', 'view']);
+  });
+
+  test('S-035b: the tool rebinds, swaps and sanitizes like any action', () => {
+    expect(bindPad({}, 'tool', 15)).toEqual({ pad: { tool: 15 }, swapped: null, error: null });
+    const r = bindPad({}, 'tool', 5);                        // RB: the view's button swaps onto D-pad ↑
+    expect(r).toEqual({ pad: { tool: 5, view: 12 }, swapped: 'view', error: null });
+    expect(buildPadmap(r.pad).map[12]).toBe('view');
+    expect(bindPad(r.pad, 'view', 5)).toEqual({ pad: {}, swapped: 'tool', error: null });   // back to the defaults
+    expect(sanitizePad({ map: 12 })).toEqual({});           // D-pad ↑ is the tool's default
+    expect(sanitizePad({ tool: 9 })).toEqual({});           // Start stays pause
+    expect(sanitizePad({ tool: 12 })).toEqual({});          // its own default is not stored
+    expect(bindPad({}, 'tool', 16).error).toBe('reserved');
   });
 
   test('lock hold moved: the new button only holds it (no press edge), the old LT is free', () => {

@@ -30,7 +30,7 @@ export function audit() {
   const ui = G.ui, q = (s) => [...document.querySelectorAll(s)];
   const named = (list) => list.map(([n, e]) => [n, e, visRect(e)]).filter((x) => x[2]);
   const hud = named([['hearts', ui.hearts], ['counters', ui.counters], ['feed', ui.feedEl], ['compass', ui.compassEl], ['objective', ui.objEl], ['bossbar', ui.bossbar],
-    ['banner', ui.banner], ['minimap', ui.mini], ['coach', ui.coachEl], ['keyhints', ui.keyHintsEl], ['prompt', ui.promptEl], ['bosscard', ui.bosscard], ['dizzy', ui.dizzyEl.querySelector('.dt')], ['crosshair', ui.crossEl.querySelector('.xdot')]]);
+    ['banner', ui.banner], ['minimap', ui.mini], ['coach', ui.coachEl], ['keyhints', ui.keyHintsEl], ['toolslot', ui.toolEl], ['prompt', ui.promptEl], ['bosscard', ui.bosscard], ['dizzy', ui.dizzyEl.querySelector('.dt')], ['crosshair', ui.crossEl.querySelector('.xdot')]]);
   const touch = named(q('#touch .tb, #touch .stick').map((e) => ['touch.' + (e.dataset.a || e.className.split(' ').join('.')), e]));
   const dlg = named([['dialogue', ui.dlgEl]]);
   const cards = named([['shop', ui.shopEl], ['pause', ui.pauseEl.querySelector('.card')], ['settings', ui.settingsEl.querySelector('.card')], ['controls', ui.controlsEl.querySelector('.card')],

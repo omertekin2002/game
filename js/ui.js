@@ -21,6 +21,9 @@ import { Feed, Notices, Coach, KeyHints, hudMem } from './hud/notify.js';
 import { Compass, Minimap, MapCard, navMarkers, objective } from './hud/nav.js';
 import { MenuList, SettingsCard, ControlsCard, Nav } from './hud/menus.js';
 import { trackerHtml } from './hud/tracker.js';
+import { equipped, item as itemDef, itemText } from './items.js';
+import { iconKey } from './tool-run.js';
+import { t as text } from './text/index.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 function el(tag, cls, html, parent) {
@@ -73,7 +76,7 @@ export class UI {
     this.dlg = null;
     this.shop = null;
     this.menu = null; // 'pause' | 'settings' | 'controls' | 'map' | 'ending' | null
-    this.shown = { hp: -1, maxHp: -1, coins: -1, potions: -1, seeds: -1 };
+    this.shown = { hp: -1, maxHp: -1, coins: -1, potions: -1, seeds: -1, tool: -1 };
     this.vw = window.innerWidth; this.vh = window.innerHeight;
     this.frameMs = []; this.markers = [];
     this.build();
@@ -102,6 +105,8 @@ export class UI {
     this.minimap = new Minimap(this.mini);
     this.coachEl = el('div', '', null, this.hud); this.coachEl.id = 'coach';
     this.keyHintsEl = el('div', '', null, this.hud); this.keyHintsEl.id = 'keyhints';
+    // the equipped-tool slot (S-035b): bottom right above the key hints; hidden with no tool owned (updateHud)
+    this.toolEl = el('div', 'hidden', null, this.hud); this.toolEl.id = 'toolslot';
     // ---- world-anchored + overlays (DOM order = stacking, ARCHITECTURE §6)
     this.promptEl = el('div', 'prompt hidden', '<span class="pk"></span><span class="pv"></span><span class="pn"></span>', R);
     this.promptEl.id = 'prompt';
@@ -381,7 +386,9 @@ export class UI {
     const tg = g.target, cam = g.camera, v = g.view, S = g.S;
     try { this.fx.frame(g, dt); } catch (e) { this.err(e); }
     const busy = !!(this.dlg || this.menu || this.shop || g.cutscene || g.trans || v.shotW > 0.5);
-    if (tg && !busy) this.setPrompt(_v.set(tg.x, tg.y + Math.min(tg.h, 1.6), tg.z), tg, cam, v.bodyOut ? 'world' : 'fp');
+    // context first (S-035b): a targeted gate object that needs an owned tool shows [{tool}] Verb · Object
+    const tt = g.toolTarget, pt = tt || tg;
+    if (pt && !busy) this.setPrompt(_v.set(pt.x, pt.y + Math.min(pt.h, 1.6), pt.z), pt, cam, v.bodyOut ? 'world' : 'fp', tt ? 'tool' : 'interact');
     else this.setPrompt(null);
     this.updateHud(S);
     this.feed.frame();
@@ -467,6 +474,19 @@ export class UI {
       if (sh.coins !== -1 && c.animate) c.animate([{ transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'cubic-bezier(.3,1.8,.6,1)' });
       sh.coins = S.coins;
     }
+    const tool = equipped(S);
+    if (force || sh.tool !== tool) {
+      const it = tool && itemDef(tool), name = it ? text(itemText(S, tool, 'name')) : '';
+      this.toolEl.classList.toggle('hidden', !it);
+      this.toolEl.innerHTML = it ? iconHtml(iconKey(it.icon), name, 'tico') : '';
+      this.toolEl.title = name;
+      sh.tool = tool;
+    }
+    // the slot steps aside while a line is open (the dialogue box spans the bottom on phones), and above the touch
+    // thumb cluster on a desktop-size touch screen
+    const I = G.input, tq = !!this.dlg, tt = !!(I && I.touchVisible && I.touchOn);   // touch controls on screen
+    if (tq !== this.toolQuiet) { this.toolQuiet = tq; this.toolEl.classList.toggle('quiet', tq); }
+    if (tt !== this.toolTouch) { this.toolTouch = tt; this.toolEl.classList.toggle('touch', tt); }
     if (force || sh.potions !== S.potions) {
       const c = $('.pots', this.counters);
       $('b', c).textContent = S.potions + '/' + CFG.potionMax;
@@ -543,17 +563,17 @@ export class UI {
    *  the pill under the crosshair. Third person (mode 'world', arch §10): it sits on the target marker above the
    *  target's head (feedback.js projects it), above the crosshair when the target is off screen, and never on Pip (his
    *  projected box: above his hood, else beside him). pos / camera are kept for callers; label: a string or the target
-   *  ({ verb, name, label }) */
-  setPrompt(pos, label, camera, mode = 'world') {
+   *  ({ verb, name, label }); key: the action whose glyph leads it ('interact', or 'tool' for game.toolTarget) */
+  setPrompt(pos, label, camera, mode = 'world', key = 'interact') {
     const P = this.promptEl;
     if (!label) { if (!this.promptHidden) { this.promptHidden = true; P.classList.add('hidden'); this.root.classList.remove('prompting'); } return; }
     if (this.promptHidden !== false) { this.promptHidden = false; P.classList.remove('hidden'); this.root.classList.add('prompting'); }
     const dev = deviceKind();
     const str = typeof label === 'string', verb = str ? label : label.verb || label.label || '', name = str ? '' : label.verb ? label.name || '' : '';
     const anch = mode !== 'fp';
-    if (this.pDev !== dev || this.pVerb !== verb || this.pName !== name || this.pAnch !== anch || this.promptKey !== 'set') {
-      this.pDev = dev; this.pVerb = verb; this.pName = name; this.pAnch = anch; this.promptKey = 'set';
-      $('.pk', P).innerHTML = fmtKeys('{interact}', { html: true });
+    if (this.pDev !== dev || this.pVerb !== verb || this.pName !== name || this.pAnch !== anch || this.pAct !== key || this.promptKey !== 'set') {
+      this.pDev = dev; this.pVerb = verb; this.pName = name; this.pAnch = anch; this.pAct = key; this.promptKey = 'set';
+      $('.pk', P).innerHTML = fmtKeys('{' + key + '}', { html: true });
       $('.pv', P).textContent = fmtKeys(verb);
       $('.pn', P).textContent = name ? fmtKeys(name) : '';
       P.classList.toggle('noname', !name);

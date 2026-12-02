@@ -24,6 +24,7 @@ import { sfx, music, musicLayer } from './core.js';
 import { SEED_ORDER, SEEDS, BOSSES, NPCS, progress } from './data.js';
 import { toonMat, sharedOutline, meshWithOutline } from './toon.js';
 import { seedBuilt } from './models.js';
+import { item as itemDef, give as giveItem } from './items.js';
 import { bossBody } from './bosses.js';
 import { rand, pick, Ease, clamp, lerp, len2, yawOf, angDiff, dampAngle, fwdXZ, rightXZ } from './util.js';
 import { EV } from './events.js';
@@ -425,11 +426,14 @@ const SCENES_MOD = { name: 'scenes' };   // the modError key for a scene's bad s
 /** what a scene's `emit` steps can do: name → (game, step, c). Any `sfx.<id>` plays that sound (the 'sfx.*' row). The
  *  names are js/scenes.js SCENE_EVENT_NAMES (the content lint checks every emit against them) */
 export const SCENE_EVENTS = {
-  /** the shipped item-get: 'seed:<id>' is S-005's Starseed item-get (interact.js giveSeed) */
-  item(game, step) {
-    const m = /^seed:([a-z]+)$/.exec(step.id || '');
-    if (!m || !SEEDS[m[1]]) throw new Error('scenes: no item-get for ' + step.id);
-    game.giveSeed(m[1]);
+  /** the item-get: 'seed:<id>' is S-005's Starseed item-get (interact.js giveSeed); a js/items.js id gives one of it
+   *  and plays its beat (tool-run.js itemGetFor, S-035b; once per scene, whatever gave it) */
+  item(game, step, c) {
+    const id = step.id || '', m = /^seed:([a-z]+)$/.exec(id);
+    if (m && SEEDS[m[1]]) { game.giveSeed(m[1]); return; }
+    if (m || !itemDef(id)) throw new Error('scenes: no item-get for ' + id);
+    giveItem(game.S, id);
+    game.sceneBeats(c, [{ ev: 'ITEM_BEAT', id }]);
   },
   /** five dizzy stars circling over the anchor (story.md #I.2) */
   'fx.dizzyStars'(game, step, c) {
@@ -642,7 +646,7 @@ export const SceneMixin = {
       return b;
     }
     if (kind === 'wait') return { kind: 'wait', t: Math.max(0, +step.wait || 0) };
-    if (kind === 'flag') { apply(this.S, c.run.effects(step, this.S)); return null; }
+    if (kind === 'flag') { this.sceneBeats(c, apply(this.S, c.run.effects(step, this.S))); return null; }
     if (kind === 'emit') { this.sceneEmit(c, step); return null; }
     if (kind === 'fade') return this.sceneFade(c, step);
     if (kind === 'pose') return this.scenePose(c, step);
@@ -841,8 +845,9 @@ export const SceneMixin = {
     if (c.ended) return;
     c.ended = true;
     const S = this.S, view = this.view, pl = this.player, replay = c.run.replay, id = c.id;
+    let beats = null;
     if (!replay) {
-      if (!c.afterDone) apply(S, [].concat(c.def.after ?? []));
+      if (!c.afterDone) beats = apply(S, [].concat(c.def.after ?? []));
       apply(S, ['set:scene:' + id]);
     }
     this.clearSceneParts(c);
@@ -862,6 +867,15 @@ export const SceneMixin = {
     this.events.emit(EV.SCENE_END, { id, skipped, replay });
     this.events.emit(EV.CUTSCENE_END, { type: 'scene', id });
     if (!replay) this.save(true);
+    if (beats) this.sceneBeats(c, beats);   // a give: in `after` shows its item-get once the scene is over
+  },
+  /** the events a scene's effects returned → their item-get beats (tool-run.js itemBeats), each item at most once per
+   *  scene: a skip that applies the unrun steps, or a give: and an emit: item of the same item, never shows it twice */
+  sceneBeats(c, evs) {
+    const seen = c ? (c.beats || (c.beats = new Set())) : new Set();
+    const list = (evs || []).filter((e) => e && e.ev === 'ITEM_BEAT' && !seen.has(e.id));
+    for (const e of list) seen.add(e.id);
+    return list.length ? this.itemBeats(list) : 0;
   },
   /** skip (Use held, G.debug.scene.skip): close the open line, apply every unrun flag step and `after` in order, give the
    *  item-gets still pending, then the same end as a watched scene: the save state matches → skipped */
@@ -871,7 +885,7 @@ export const SceneMixin = {
     this.ui.closeDialogue();
     const rest = c.run.rest(), effects = c.run.skipRest(this.S);
     if (!c.run.replay) {
-      apply(this.S, effects);
+      this.sceneBeats(c, apply(this.S, effects));
       c.afterDone = true;
       for (const s of rest) if (stepKind(s) === 'emit' && s.emit === 'item') this.sceneEmit(c, s);
     }

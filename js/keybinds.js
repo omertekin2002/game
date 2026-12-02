@@ -9,6 +9,7 @@ export const KEY_ACTIONS = [
   ['up', 'KeyW'], ['down', 'KeyS'], ['left', 'KeyA'], ['right', 'KeyD'],
   ['attack', 'KeyJ'], ['jump', 'Space'], ['dash', 'ShiftLeft'], ['interact', 'KeyE'],
   ['potion', 'KeyR'], ['view', 'KeyV'], ['shoulder', 'KeyX'], ['lockOn', 'KeyQ'], ['map', 'KeyM'],
+  ['tool', 'KeyT'],
 ];
 export const DEFAULT_KEYS = Object.freeze(Object.fromEntries(KEY_ACTIONS));
 const ACTIONS = new Set(KEY_ACTIONS.map((a) => a[0]));

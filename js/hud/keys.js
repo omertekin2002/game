@@ -1,5 +1,5 @@
 // Key tokens → the current device's glyph (contract C7). Any player-facing string may carry
-// {move} {look} {attack} {jump} {dash} {sprint} {interact} {potion} {view} {shoulder} {lock} {map} {pause} (aliases {roll},
+// {move} {look} {attack} {jump} {dash} {sprint} {interact} {potion} {view} {shoulder} {lock} {map} {tool} {pause} (aliases {roll},
 // {lockon}, {use}, {swing}, {hop}, {zoom}). Menu hints use {ok} {back} {tabPrev} {tabNext}: the menus' own buttons, which on
 // a pad stay A / B / LB / RB whatever the gameplay bindings are (input.menuPressed). ui.js formats every dialogue / sign / toast / banner / prompt / card line
 // at display time; other packages that draw text themselves call fmtKeys(text). A token the device has no control for
@@ -36,7 +36,7 @@ export const GLYPHS = {
   touch: {
     move: ['the stick', 'word'], look: ['swipe the screen', 'word'], attack: ['Swing', 'icon act_swing'], jump: ['Hop', 'icon act_hop'],
     dash: ['Roll', 'icon act_roll'], sprint: ['hold Roll', 'icon act_roll'], interact: ['Use', 'icon act_use'], potion: ['Potion', 'icon potion'],
-    view: ['View', 'icon act_view'], shoulder: ['', 'word'], lock: ['Lock', 'icon act_lock'], map: ['Map', 'icon act_map'], pause: ['Pause', 'icon pause'],
+    view: ['View', 'icon act_view'], shoulder: ['', 'word'], lock: ['Lock', 'icon act_lock'], map: ['Map', 'icon act_map'], tool: ['Tool', 'icon act_tool'], pause: ['Pause', 'icon pause'],
     zoom: ['pinch', 'word'], ok: ['tap', 'word'], back: ['', 'word'], tabPrev: ['', 'word'], tabNext: ['', 'word'],
   },
 };
@@ -45,7 +45,7 @@ export const ALL = {
   kbm: null,
   pad: null,
   touch: { move: ['stick'], look: ['swipe the screen'], attack: ['Swing'], jump: ['Hop'], dash: ['Roll'], interact: ['Use', 'tap'],
-    lock: ['Lock'], potion: ['Potion'], view: ['View'], map: ['Map'], pause: ['Pause'] },
+    lock: ['Lock'], potion: ['Potion'], view: ['View'], map: ['Map'], tool: ['Tool'], pause: ['Pause'] },
 };
 /** the move keys as one keycap: 'WASD' for single characters, else spaced ('I J K L', 'Num 8 Num 4 …') */
 export function moveLabel(e, sep = '') {
@@ -59,13 +59,13 @@ export function setKbmKeys(k = settings.get('keys')) {
   GLYPHS.kbm = {
     move: [moveLabel(e), 'key'], look: ['Mouse', 'key'], attack: ['LMB', 'key'], jump: [L(e.jump), 'key'], dash: [L(e.dash), 'key'],
     sprint: ['hold ' + L(e.dash), 'key'], interact: [L(e.interact), 'key'], potion: [L(e.potion), 'key'], view: [L(e.view), 'key'],
-    shoulder: [L(e.shoulder), 'key'], lock: [L(e.lockOn), 'key'], map: [L(e.map), 'key'], pause: ['Esc', 'key'], zoom: ['Wheel', 'key'],
+    shoulder: [L(e.shoulder), 'key'], lock: [L(e.lockOn), 'key'], map: [L(e.map), 'key'], tool: [L(e.tool), 'key'], pause: ['Esc', 'key'], zoom: ['Wheel', 'key'],
     ok: [L(e.interact), 'key'], back: ['Esc', 'key'], tabPrev: [L(e.potion), 'key'], tabNext: [L(e.view), 'key'],
   };
   ALL.kbm = {
     move: [moveLabel(e, ' '), '← ↑ → ↓'], look: ['Mouse'], attack: ['LMB', L(e.attack)], jump: [L(e.jump)], dash: [L(e.dash), ...alt('dash')],
     interact: [L(e.interact), ...alt('interact'), 'Enter'], lock: [L(e.lockOn), 'MMB', 'hold RMB'], potion: [L(e.potion)], view: [L(e.view)],
-    shoulder: [L(e.shoulder)], zoom: ['Wheel'], map: [L(e.map), ...alt('map')], pause: ['Esc', 'P'],
+    shoulder: [L(e.shoulder)], zoom: ['Wheel'], map: [L(e.map), ...alt('map')], tool: [L(e.tool)], pause: ['Esc', 'P'],
   };
 }
 setKbmKeys();
@@ -82,13 +82,13 @@ export function setPadButtons(p = settings.get('pad')) {
   GLYPHS.pad = {
     move: ['L-stick', 'key'], look: ['R-stick', 'key'], attack: g('attack'), jump: g('jump'), dash: g('dash'),
     sprint: ['hold ' + L(e.dash), padStyle(L(e.dash))], interact: g('interact'), potion: g('potion'), view: g('view'), shoulder: [sh, 'key'],
-    lock: g('lockOn'), map: g('map'), pause: ['Start', 'key'], zoom: ['', 'word'],
+    lock: g('lockOn'), map: g('map'), tool: g('tool'), pause: ['Start', 'key'], zoom: ['', 'word'],
     ok: ['A', 'pad a'], back: ['B', 'pad b'], tabPrev: ['LB', 'key'], tabNext: ['RB', 'key'],   // the menus' fixed layout
   };
   ALL.pad = {
     move: ['L-stick'], look: ['R-stick'], attack: [L(e.attack), ...sec('attack')], jump: [L(e.jump)], dash: [L(e.dash)], interact: [L(e.interact)],
     lock: [L(e.lockOn), 'hold ' + L(e.lockHold)], potion: [L(e.potion), ...sec('potion')], view: [L(e.view), ...sec('view')], shoulder: [sh],
-    map: [L(e.map)], pause: ['Start'],
+    map: [L(e.map)], tool: [L(e.tool)], pause: ['Start'],
   };
 }
 setPadButtons();
