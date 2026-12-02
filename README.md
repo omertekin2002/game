@@ -68,9 +68,10 @@ the device you used last.
 | Talk / read / open (look at it first) | E / F / Enter | Y | Use (shows the verb) or a quick tap |
 | Lock on | Q / middle click, or hold the right button | R3, or hold LT | Lock (near enemies) |
 | Potion | R | LB / D-pad ↓ | Potion |
-| First ↔ third person | V | RB / D-pad ↑ | View |
+| First ↔ third person | V | RB | View |
 | Shoulder swap · camera distance (third person) | X · mouse wheel | D-pad ← → | — |
 | Map (click it to drop a marker for the compass) | M / Tab | Back | Map |
+| Tool (use the equipped tool, shown in the slot at the bottom right) | T | D-pad ↑ | Tool (once you have a tool) |
 | Pause (Resume, Settings, Controls, Map, Chat log, Save & Quit) | Esc / P | Start | Pause |
 | Menus | ↑↓ choose · ←→ change · Enter / E / Space confirm · Esc back | stick / D-pad · A · B · LB / RB tabs | tap |
 
@@ -80,12 +81,13 @@ P and the mouse buttons always keep working; K, F, Tab and Right Shift work only
 key. Hints, prompts and the controls card show the keys you chose, and Reset on the Controls tab restores the defaults.
 
 The gamepad buttons above are the defaults too. **Settings → Controls → Buttons** rebinds the button of every gameplay
-action (Hop, Roll, Swing, Use, Potion, View, Swap shoulder, Lock on, Lock on while held, Sprint on / off, Map): confirm a
+action (Hop, Roll, Swing, Use, Potion, View, Swap shoulder, Lock on, Lock on while held, Sprint on / off, Map, Tool): confirm a
 row, then press the new button (B or Start cancels, and so does Esc; a button another action uses swaps the two, so to
 put an action on B, rebind the action that has B now; once no action has B, B simply binds). Start always pauses, and the menus, dialogue, the shop and the
 map keep the standard layout whatever you bind: stick / D-pad move, A confirms, B goes back, LB / RB switch tabs. RT,
-D-pad ↓, D-pad ↑ and D-pad → work only while Swing, Potion, View and Swap shoulder keep their default button. Reset on
-the Controls tab restores the default buttons as well.
+D-pad ↓ and D-pad → work only while Swing, Potion and Swap shoulder keep their default button; D-pad ↑ is the Tool, and
+becomes View's second button again if you move the Tool elsewhere. Reset on the Controls tab restores the default buttons
+as well.
 
 The compass at the top points at the next guardian (over the bridge first while the river lies between, or at the altar
 by the Great Tree while you carry a Starseed), with the distance; that goal, your map marker and the Great Tree stay pinned at its edge while they are behind you. Red

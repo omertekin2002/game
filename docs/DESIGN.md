@@ -82,9 +82,10 @@ Every on-screen text shows the keys of the device you used last.
 | Talk, read, open | E / F / Enter | Y | Use (shows the verb) or a quick tap |
 | Lock-on | Q / middle button toggle, hold right button | R3 toggle, hold LT | Lock (shown near enemies) |
 | Potion | R | LB / D-pad ↓ | Potion |
-| First ↔ third person | V | RB / D-pad ↑ | View |
+| First ↔ third person | V | RB | View |
 | Shoulder swap · camera distance (third person) | X · mouse wheel | D-pad ← → | — |
 | Map | M / Tab | Back | Map |
+| Tool | T | D-pad ↑ | Tool (once a tool is equipped) |
 | Pause | Esc / P | Start | Pause |
 | Menus | ↑↓ choose, ←→ change, Enter / E / Space confirm, Esc back | stick / D-pad, A confirm, B back, LB / RB tabs | tap |
 | Dialogue | left button, E / F / Enter, Space advance | A, X or Y advance | tap anywhere |
