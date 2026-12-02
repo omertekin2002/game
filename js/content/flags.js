@@ -6,6 +6,8 @@
 //        that only increases) · toggle (0/1) · choice (a number picked once) · debug (G.debug only)
 //  rewritable: the value may change after it is first set (systems.md: track, mapMarker.*, the tides)
 //  absent: a toggle's value while unset (a number, or (S) → number)
+//  debug: true for a family only debug code and the in-page tests write (test:*); like kind 'debug', the content lint
+//        forbids it in content tables
 import { FLAG_KEY } from '../save.js';
 
 const story = (key, setBy, doc, more) => ({ key, kind: 'story', setBy, doc, ...more });
@@ -80,6 +82,7 @@ export const FLAGS = [
   { key: 'mapMarker.x', kind: 'choice', setBy: 'the map', doc: 'the dropped map marker (m)', rewritable: true },
   { key: 'mapMarker.z', kind: 'choice', setBy: 'the map', doc: 'the dropped map marker (m)', rewritable: true },
   { pattern: 'debug:*', kind: 'debug', setBy: 'G.debug', doc: 'debug-only state; never read by content', rewritable: true },
+  { pattern: 'test:*', kind: 'seen', debug: true, setBy: 'in-page tests (js/debug/tests/story.js, S-032b)', doc: 'a flag a test entry keys on; never in content' },
 ];
 
 const SEG = '[A-Za-z0-9_.-]+';
