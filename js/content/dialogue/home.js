@@ -1,12 +1,16 @@
-// Sprout Village's dialogue (S-033a; docs/roadmap/bible/systems.md#dialogue): Elder Shellby, Mayor Ribbit and Miso,
-// ported word for word from their js/data.js NPCS lines(S) (`port: true`; tests/dialogue-port.test.js replays both).
+// Sprout Village's dialogue (docs/roadmap/bible/systems.md#dialogue): all six villagers, ported word for word from their
+// js/data.js NPCS lines(S) (`port: true`; tests/dialogue-port.test.js replays both). Elder Shellby, Mayor Ribbit and
+// Miso came in S-033a; Clover, Professor Hoot, Digby, Hoot's star box (S-011b) and the memory lines (S-012) in S-033b.
 // js/dialogue.js registers this table at import. The text is js/text/en/home.js.
 // Priorities sit in the PLACE band (20-29) and mirror the old `if` order, the first branch highest. Shellby's myth
 // instalments (S-008, js/data.js INSTALMENTS) are prepend entries in the COUNT band (60-69): before the bloom the first
 // unheard one whose seed count holds, after it the first unheard one, with the post-bloom wording for the third. Their
 // `when` carries the inst:N flag, because saves from S-008 hold only inst:N, not seen:<entry id>.
 const S = (k) => 'home.npc.shellby.' + k, R = (k) => 'home.npc.ribbit.' + k, M = (k) => 'home.npc.miso.' + k;
-const RIBBIT_HINT = 'home.errand.ribbit.hint';
+const C = (k) => 'home.npc.clover.' + k, H = (k) => 'home.npc.hoot.' + k, D = (k) => 'home.npc.digby.' + k;
+const RIBBIT_HINT = 'home.errand.ribbit.hint', CLOVER_HINT = 'home.errand.clover.hint';
+/** Digby's four heart chests (js/world.js, S.chests) */
+const HEARTS = ['hc_meadow', 'hc_shores', 'hc_peaks', 'hc_woods'];
 /** a thornvine ring is still uncut (js/gates.js THORNS, gateFlag) */
 const THORN_LEFT = { any: ['!flag:gate:home:thorn-woods', '!flag:gate:home:thorn-peaks', '!flag:gate:home:thorn-shores', '!flag:gate:home:thorn-meadow'] };
 
@@ -72,4 +76,77 @@ export default [
       { t: M('thorn'), when: ['sword>=2', THORN_LEFT] },
     ],
   },
+
+  // ---- Clover: after Captain Pinch, the rainbow shells (ERRANDS 'clover'), as they stand before the Talk advances them
+  {
+    id: 'home.clover.shellsDone', npc: 'clover', when: ['boss:shores', 'errand:clover=2'], port: true, priority: 25,
+    lines: [C('done.1'), C('done.2'), { t: C('done.bloom'), when: 'ending' }, { t: C('done.rematch'), when: 'rematch:shores' }],
+  },
+  { id: 'home.clover.shellsFinish', npc: 'clover', when: ['boss:shores', 'errand:clover=1', 'errandItems:clover>=5'], port: true, priority: 24, lines: [C('finish.1'), C('finish.2')] },
+  {
+    id: 'home.clover.shellsGoing', npc: 'clover', when: ['boss:shores', 'errand:clover=1'], port: true, priority: 23, vars: ['shellsFound', 'shellsTotal'],
+    lines: [
+      { t: C('going.none'), when: '!errandItems:clover>=1' },
+      { t: C('going.one'), when: 'errandItems:clover>=4' },
+      { t: C('going.some'), when: ['errandItems:clover>=1', '!errandItems:clover>=4'] },
+      CLOVER_HINT,
+    ],
+  },
+  { id: 'home.clover.shellsOffer', npc: 'clover', when: 'boss:shores', port: true, priority: 22, lines: [C('offer.1'), C('offer.2'), C('offer.3'), C('offer.4')] },
+  // before Captain Pinch: her Shores tips
+  { id: 'home.clover.tips', npc: 'clover', when: null, port: true, priority: 20, lines: [C('tips.1'), C('tips.2'), C('tips.3')] },
+
+  // ---- Professor Hoot: his paper on Grumble Shroom (and its sequel after the rematch), else his Woods tips
+  { id: 'home.hoot.sequel', npc: 'hoot', when: 'rematch:woods', port: true, priority: 22, lines: [H('paper.1'), H('paper.2')] },
+  { id: 'home.hoot.paper', npc: 'hoot', when: 'boss:woods', port: true, priority: 21, lines: [H('paper.1')] },
+  { id: 'home.hoot.tips', npc: 'hoot', when: null, port: true, priority: 20, lines: [H('tips.1'), H('tips.2'), H('tips.3')] },
+  // the moving light (S-011b, js/data.js HOOT_STAR): once, at night (19.8 h to 4.6 h, sky.js nightAmount) once a
+  // Starseed is home, one box before his lines. A COUNT-band prepend, so it outranks his memory line, which waits for
+  // the next Talk. The id keeps S-011b's flag: seen:hoot.star
+  {
+    id: 'hoot.star', npc: 'hoot', prepend: true, once: true, port: true, priority: 60,
+    when: [{ any: ['hour>=19.8', 'hour<4.6'] }, 'seeds>=1'], lines: [H('star.1')],
+  },
+
+  // ---- Digby: his hello, Frostbun's tips and rematch, the heart chests and the landmark keepsakes (SECRETS), his digs
+  {
+    id: 'home.digby.talk', npc: 'digby', when: null, port: true, priority: 20,
+    lines: [
+      D('hello'),
+      { t: D('rematch'), when: 'rematch:peaks' },
+      { t: D('frost'), when: '!boss:peaks' },
+      { t: D('hearts'), when: { any: HEARTS.map((k) => '!chest:' + k) } },
+      { t: D('heartsAll'), when: HEARTS.map((k) => 'chest:' + k) },
+      { t: D('keepAll'), when: 'secrets>=4' },
+      { t: D('keep'), when: ['!secrets>=4', 'seeds>=1'] },
+      D('chests'),
+      D('bushes'),
+    ],
+  },
+
+  // ---- the villagers' Act I memory lines (story.md #memory-lines, S-012): MEMORY-band prepends, one box before the
+  // lines, said once and marked in mem:<npc>:1. Act I is !wennaAwake, and a line is offered only once a guardian is
+  // beaten. A COUNT-band prepend (Shellby's instalments, Hoot's star) wins the Talk and the memory line waits
+  ...[
+    ['shellby', ['flag:calm:peaks=1', 'flag:calm:woods=1', 'flag:calm:shores=1']],
+    ['ribbit', ['errand:clover=2', 'secrets>=2']],
+    ['miso', ['plushies>=1', 'sword>=2']],
+    ['clover', ['errand:clover=2', 'boss:shores']],
+    ['hoot', ['boss:woods', 'secrets>=2']],
+    ['digby', ['secrets>=1', 'boss:peaks']],
+  ].map(([npc, facts]) => memoryEntry(npc, facts)),
 ];
+
+/** a villager's Act I memory line: one row per fact in S-012's order, then the default row. Each row's `when` also says
+ *  no earlier fact holds, so exactly one row is said (the first fact that holds, as MEMORY_LINES picks) */
+function memoryEntry(npc, facts) {
+  const rows = [...facts, null].map((f, i) => ({
+    t: `home.npc.${npc}.mem.1.${i + 1}`,
+    when: [...facts.slice(0, i).map((x) => '!' + x), ...(f ? [f] : [])],
+  }));
+  return {
+    id: `home.${npc}.mem1`, npc, prepend: true, port: true, priority: 30,
+    when: ['!flag:wennaAwake', { any: ['boss:woods', 'boss:peaks', 'boss:shores'] }, `!flag:mem:${npc}:1`],
+    set: [`set:mem:${npc}:1`], lines: rows,
+  };
+}

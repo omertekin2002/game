@@ -26,7 +26,8 @@
 //     resets it (napping again, Pip by the Great Tree); a third win gives nothing more; the tracker reads 1/3 rematches;
 //     the landmark keepsakes: the acorn before the bloom (after Clover's errand), the other three after the rematch:
 //     G.debug.standAt('secret', i), Use shows its lines, +25 gems once, saved; a second Use gives nothing; the twinkle
-//     shows only within 6 m, calmer with Motion comfort; the tracker reads 4/4 secrets;
+//     shows only within 6 m, calmer with Motion comfort; the tracker reads 4/4 secrets; no Talk fell back to a lines(S)
+//     branch (G.debug.dialogue.fallbacks() === 0, S-033b);
 //  4. Save & Quit, reload the page, Continue: the bloomed tree, the placed seeds, the finished errands, the plushies
 //     on Miso's counter, the rematch flag and the found keepsakes come back, with the three guardians napping again.
 // PLAYTHROUGH_SHOTS=1 also saves screenshots of the Wake prompt and the rematch name card to test-results/.
@@ -769,6 +770,12 @@ async function main() {
     if (!tally.rematches || tally.rematches.text !== '1/3' || tally.rematches.full) fail(`pause tracker rematches: ${JSON.stringify(tally.rematches)}, expected 1/3`);
     if (!tally.secrets || tally.secrets.text !== '4/4' || !tally.secrets.full) fail(`pause tracker secrets: ${JSON.stringify(tally.secrets)}, expected 4/4`);
     step(`pause tracker: guardians ${tally.guardians.text}, Starseeds ${tally.seeds.text}, errands ${tally.errands.text}, plushies ${tally.plushies.text}, rematches ${tally.rematches.text}, secrets ${tally.secrets.text}`);
+
+    // S-033b: every villager spoke from the dialogue tables; no Talk fell back to a lines(S) branch (before the reload
+    // resets the page's counter)
+    const fallbacks = await page.evaluate(() => window.G.debug.dialogue.fallbacks());
+    if (fallbacks !== 0) fail(`${fallbacks} Talk(s) fell back to lines(S): G.debug.dialogue.fallbacks() should stay 0`);
+    step('G.debug.dialogue.fallbacks() === 0: every Talk came from the dialogue tables');
 
     // ---- 4. Save & Quit (from the pause menu), reload, Continue: the bloom comes back
     await page.evaluate(() => window.G.ui.onPauseChoice(5));

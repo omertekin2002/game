@@ -90,7 +90,7 @@ describe('addText, has, allText, loadText', () => {
     expect(t('ui.spec.plain')).toBe('Hoo! A plain line.');
   });
   test('loadText(\'home\') resolves and ui.test.dialogue is there afterwards', async () => {
-    expect(await loadText('home')).toBe(43);   // S-033a: Shellby, Ribbit and Miso
+    expect(await loadText('home')).toBe(94);   // S-033a: Shellby, Ribbit and Miso (43); S-033b: Clover, Hoot, Digby, the star, the memory lines (51)
     expect(has('ui.test.dialogue')).toBe(true);
     expect(await loadText('ui')).toBe(1);
     expect(t('ui.test.dialogue')).toBe('Hoo! This line came from a table.');

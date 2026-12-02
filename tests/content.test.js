@@ -133,6 +133,32 @@ const CONTENT = { conditions: [], effects: [] };   // conditions: [cond, src]; e
 // The dialogue tables: js/content/dialogue/<realm>.js, each `export default [entries]` (systems.md#dialogue). home.js
 // ships from S-033a (Shellby, Ribbit, Miso); 7f is also tested on planted entries below.
 const DIALOGUE_DIR = new URL('../js/content/dialogue/', import.meta.url);
+// S-033b: every home villager (NPCS) speaks from the home table: `talk: 'home'` and at least one `port` entry
+function lintTalkers(npcs, entries) {
+  const out = [];
+  for (const n of npcs) {
+    if (n.talk !== 'home') out.push(`${n.id}: talk is ${JSON.stringify(n.talk)}, not 'home'`);
+    if (!entries.some((e) => e.npc === n.id && e.port === true)) out.push(`${n.id}: no port entry`);
+  }
+  return out;
+}
+// The charter rule "every villager has one memory line per shipped act" (story.md#memory-lines; S-033b checks act 1):
+// one MEMORY-band prepend entry per villager and act that sets mem:<npc>:<act>, with Act I's two guards (before Wenna
+// wakes, after a guardian is beaten) and the flag it sets keeping it to once
+function lintMemoryLines(npcs, entries, acts) {
+  const out = [], band = [PRI.MEMORY, Math.min(...Object.values(PRI).filter((p) => p > PRI.MEMORY))];
+  for (const act of acts) for (const n of npcs) {
+    const key = `mem:${n.id}:${act}`, mine = entries.filter((e) => e.npc === n.id && [].concat(e.set ?? []).includes('set:' + key));
+    if (mine.length !== 1) { out.push(`${n.id}: ${mine.length} act ${act} memory lines, not 1`); continue; }
+    const e = mine[0], when = [].concat(e.when ?? []);
+    if (!e.prepend || e.append) out.push(`${e.id}: a memory line is a prepend entry`);
+    if (!(e.priority >= band[0] && e.priority < band[1])) out.push(`${e.id}: priority ${e.priority} outside the MEMORY band`);
+    if (!when.includes('!flag:' + key)) out.push(`${e.id}: when lacks !flag:${key}`);
+    if (act === 1 && !when.includes('!flag:wennaAwake')) out.push(`${e.id}: when lacks !flag:wennaAwake (Act I)`);
+    if (!Array.isArray(e.lines) || !e.lines.length) out.push(`${e.id}: no lines`);
+  }
+  return out;
+}
 const dialogueTables = async () => (existsSync(DIALOGUE_DIR) ? Promise.all(readdirSync(DIALOGUE_DIR).filter((f) => f.endsWith('.js')).sort()
   .map(async (f) => ({ file: 'js/content/dialogue/' + f, entries: (await import(new URL(f, DIALOGUE_DIR).href)).default }))) : []);
 
@@ -152,9 +178,29 @@ describe('the content lint on today\'s content', () => {
     const story = tables.flatMap((x) => x.entries).flatMap((e) => [].concat(e.set ?? []).map((f) => [f, 'dialogue ' + e.id]));
     expect(lintStorySources(story)).toEqual([]);
   });
+  test('S-033b: every home NPC in NPCS has talk: \'home\' and at least one port entry', async () => {
+    const entries = (await dialogueTables()).flatMap((x) => x.entries);
+    expect(NPCS.length).toBe(6);
+    expect(lintTalkers(NPCS, entries)).toEqual([]);
+  });
+  test('charter: every villager has one memory line per shipped act (act 1)', async () => {
+    const entries = (await dialogueTables()).flatMap((x) => x.entries);
+    expect(Object.keys(MEMORY_LINES)).toEqual(['1']);   // the shipped acts: Act I (S-012); S-170, S-260, S-291 add the rest
+    expect(lintMemoryLines(NPCS, entries, [1])).toEqual([]);
+  });
 });
 
 describe('the lint catches a planted typo', () => {
+  test('S-033b: a villager without talk or port entries, a memory line missing, doubled or out of its band', () => {
+    const npcs = [{ id: 'a', talk: 'home' }, { id: 'b' }];
+    const mem = (npc, p) => ({ id: `t.${npc}.mem1`, npc, prepend: true, port: true, priority: 30, when: ['!flag:wennaAwake', `!flag:mem:${npc}:1`], set: [`set:mem:${npc}:1`], lines: ['x'], ...p });
+    expect(lintTalkers(npcs, [mem('a')])).toEqual(['b: talk is undefined, not \'home\'', 'b: no port entry']);
+    expect(lintMemoryLines(npcs, [mem('a')], [1])).toEqual(['b: 0 act 1 memory lines, not 1']);
+    expect(lintMemoryLines(npcs.slice(0, 1), [mem('a'), mem('a', { id: 't.a.mem1b' })], [1])).toEqual(['a: 2 act 1 memory lines, not 1']);
+    expect(lintMemoryLines(npcs.slice(0, 1), [mem('a', { priority: 40, prepend: false, when: null })], [1])).toEqual([
+      't.a.mem1: a memory line is a prepend entry', 't.a.mem1: priority 40 outside the MEMORY band',
+      't.a.mem1: when lacks !flag:mem:a:1', 't.a.mem1: when lacks !flag:wennaAwake (Act I)']);
+  });
   test('conditions', () => {
     expect(lintCond(['flag:wennaAwake', { any: ['met:nell', 'seen:hoot.star'] }, 'in:home.village', 'realm:home.visited', 'boss:woods', 'tod:dusk|night'])).toEqual(['cond: unknown atom seen:hoot.star']);
     expect(lintCond('flag:wenaAwake')).toEqual(['flag:wenaAwake: unknown flag wenaAwake']);

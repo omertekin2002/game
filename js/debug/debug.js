@@ -391,12 +391,14 @@ export const DebugMixin = {
       /** a line from the text tables (S-032a): t(id, vars) → the text with vars filled in, or the id when it is missing */
       text(id, vars) { return t(id, vars); },
       /** the dialogue tables (S-032b): pick(npcId) → the entry ids js/dialogue.js picks for the current save and place,
-       *  { main, pre, post, lines } (main null and lines [] when no entry holds) */
+       *  { main, pre, post, lines } (main null and lines [] when no entry holds); fallbacks() → how many Talks this page
+       *  by an NPC with `talk` found no entry and fell back to its lines(S) (S-033b: 0 in normal play) */
       dialogue: {
         pick(npcId) {
           const p = game.S ? pickDialogue(npcId, game.S, game.talkCtx()) : null, id = (e) => (e ? e.id : null);
           return p ? { main: id(p.main), pre: id(p.pre), post: id(p.post), lines: p.lines.slice() } : { main: null, pre: null, post: null, lines: [] };
         },
+        fallbacks() { return game.dlgFallbacks || 0; },
       },
       /** the home sky (S-011b): moteLight(true | false) forces Mote's light on the sky isle on / off, null hands it back to
        *  the rule (sky-home.js moteLightOn), no argument reads it → { force, on, alpha, t, x, y } */

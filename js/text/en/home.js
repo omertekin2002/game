@@ -1,6 +1,8 @@
 // text ids: home.*
-// Sprout Village's villagers (S-033a): Elder Shellby, Mayor Ribbit and Miso, copied word for word from js/data.js NPCS,
-// INSTALMENTS, MISO_THORN and ERRANDS. Their dialogue entries are js/content/dialogue/home.js.
+// Sprout Village's villagers, copied word for word from js/data.js: Elder Shellby, Mayor Ribbit and Miso from NPCS,
+// INSTALMENTS, MISO_THORN and ERRANDS (S-033a); Clover, Professor Hoot and Digby from NPCS, ERRANDS and HOOT_STAR, and
+// every villager's Act I memory line from MEMORY_LINES under its S-012 id (S-033b). Their dialogue entries are
+// js/content/dialogue/home.js.
 export default {
   // ---- Elder Shellby: the opening (interact.js sessionIntro, introLines), three pages and a fourth box (S-008)
   'home.npc.shellby.intro.1': 'Oh! Little Pip, there you are. Last night the Great Tree sneezed. A big, sad, leafy sneeze... and its three Starseeds went flying!',
@@ -53,4 +55,63 @@ export default {
   'home.npc.miso.plush.more': 'Your plushies are keeping my counter company. I have another one ready if you want it~',
   'home.npc.miso.plush.kept': 'I keep your plushies right here on the counter, so the whole village can wave at them. Calm another guardian and I will stitch one more~',
   'home.npc.miso.thorn': 'That Shiny Sword cuts thornvine, you know. Those purple brambles out in the wilds are hiding something~',
+
+  // ---- Clover
+  'home.npc.clover.done.1': 'My rainbow shells are lined up on my windowsill. They glow pink when the sun goes down!',
+  'home.npc.clover.done.2': 'Shell hunting is more fun with a friend. Thanks again, Pip!',
+  'home.npc.clover.done.bloom': 'And now the Great Tree is blooming too. Best. Summer. Ever!',
+  'home.npc.clover.done.rematch': 'You beat Captain Pinch AGAIN? He says it was a friendly match. He is already practising for the next one!',
+  'home.npc.clover.finish.1': 'All five rainbow shells! They are even prettier up close.',
+  'home.npc.clover.finish.2': 'I found these gems by my sandcastle. They are yours, Pip. Thank you!',
+  'home.npc.clover.going.none': 'No rainbow shells yet? Look for a little sparkle on the sand!',
+  'home.npc.clover.going.one': '{n} of {total} rainbow shells! Just one more!',
+  'home.npc.clover.going.some': '{n} of {total} rainbow shells! Keep looking, Pip!',
+  'home.errand.clover.hint': 'One by the striped lighthouse, one on each little islet, one outside Captain Pinch\'s cove and one beside the beach path.',
+  'home.npc.clover.offer.1': 'You beat Captain Pinch?! I knew it! I bet he is only grumpy because his hat is too small.',
+  'home.npc.clover.offer.2': 'The beach is so peaceful now. Want to collect shells with me?',
+  'home.npc.clover.offer.3': 'After the last big storm, five rainbow shells washed up on the Shores. Could you find them for me?',
+  'home.npc.clover.offer.4': 'One by the striped lighthouse, one on each little islet, one outside Captain Pinch\'s cove and one beside the beach path. They sparkle!',
+  'home.npc.clover.tips.1': 'Going to the Sunny Shores? Follow this path south to the sea. Captain Pinch\'s cove is at its very end, just past the striped lighthouse on the beach, and he charges in a straight line like a runaway cart!',
+  'home.npc.clover.tips.2': 'When a glowing stripe runs across the sand in front of him, that is where he will charge. Sidestep out of it, or {dash} sideways, and he bonks the arena wall. Dizzy crab, free hits!',
+  'home.npc.clover.tips.3': 'Little crabs raise their claws before they charge. Step aside, then bonk them while they catch their breath. A big third swing knocks their claws right open!',
+
+  // ---- Professor Hoot
+  'home.npc.hoot.paper.1': 'Remarkable! Simply remarkable! I shall write a paper: "On the Gentle Defeat of Grumble Shroom", by Pip.',
+  'home.npc.hoot.paper.2': 'And now a sequel: "Grumble Shroom, Once More, With Feeling". He asked me to mention he was only warming up. Hoo!',
+  'home.npc.hoot.tips.1': 'Hoo-hoo! Professor Hoot, scholar of the Whispering Woods. Grumble Shroom lurks at the north end, under that giant purple mushroom.',
+  'home.npc.hoot.tips.2': 'When he stomps, a glowing ring rolls outward along the ground. Do not run from it. HOP right over it with {jump}, or roll straight through with {dash}! Hoo!',
+  'home.npc.hoot.tips.3': 'Mushrooms puff slow, wobbly spores. Swing with {attack} when one floats up to your nose and POP! Hoo-hoo.',
+  'home.npc.hoot.star.1': 'Hoo. A star that moves. Stars do not move. I have written to myself about it.',
+
+  // ---- Digby
+  'home.npc.digby.hello': 'Oh! Did not see you there. Did not see much of anything, honestly. Digby\'s the name, digging\'s the game.',
+  'home.npc.digby.rematch': 'Frostbun hopped by my tunnels to say you won your rematch fair and square. Then he sat on my roof for a while. Comfy, I suppose.',
+  'home.npc.digby.frost': 'Frostbun loves to hop. When a pillar of light shoots up around you and something whistles overhead, LOOK UP! Then roll out of the glowing circle with {dash}, quick!',
+  'home.npc.digby.hearts': 'Psst... my tunnels rumble near four heart-shaped treasures: a ring of tall sunflowers here in the Meadow, the little islet off the western beach, a nook behind the Peaks boulders, and a hidden glade in the Woods.',
+  'home.npc.digby.heartsAll': 'You found all four heart treasures? My tunnels feel so empty now. In a good way!',
+  'home.npc.digby.keepAll': 'You found what every tall thing on this isle was keeping? Thank you, Pip. Some of those have been waiting a long, long time for somebody.',
+  'home.npc.digby.keep': 'Every tall thing on this isle keeps something tucked round its back. Digby\'s dug near all of them.',
+  'home.npc.digby.chests': 'Little treasure chests like to hide where the paths cannot see them. Behind houses, behind boulders... I would look there. If I could see.',
+  'home.npc.digby.bushes': 'Bushes hide gems sometimes. And sometimes they just hide more bushes.',
+
+  // ---- the villagers' Act I memory lines (story.md #memory-lines, S-012)
+  'home.npc.shellby.mem.1.1': 'You went to Frostbun first? Brave. I\'d have started with the one that doesn\'t sit on you.',
+  'home.npc.shellby.mem.1.2': 'Grumble first! Good thinking. Get the grumpiest one out of the way, that\'s what I always say.',
+  'home.npc.shellby.mem.1.3': 'Pinch first? He\'ll be proud. He likes being first. Don\'t tell the others.',
+  'home.npc.shellby.mem.1.4': 'You\'re getting brown from all that sun, little sprout. It suits you.',
+  'home.npc.ribbit.mem.1.1': 'Clover tells me you found all five rainbow shells. I\'m having a certificate made. On a leaf.',
+  'home.npc.ribbit.mem.1.2': 'Hoot says you\'ve been poking round the backs of things. Very civic. Very nosy. I approve.',
+  'home.npc.ribbit.mem.1.3': 'You calmed a guardian before lunch! I\'ve never calmed anything before lunch. Not even myself.',
+  'home.npc.miso.mem.1.1': 'How\'s your plushie? Have you named it? You should name it. Not something silly~',
+  'home.npc.miso.mem.1.2': 'That Shiny Sword suits you. Swish swish~ Still no refunds, though.',
+  'home.npc.miso.mem.1.3': 'You\'re my best customer. You\'re also my only customer under a metre tall~',
+  'home.npc.clover.mem.1.1': 'My shells glow every sunset now. Every single one. Because of you!',
+  'home.npc.clover.mem.1.2': 'You beat Captain Pinch! Was his hat too small? Tell me his hat was too small.',
+  'home.npc.clover.mem.1.3': 'You\'re an explorer now. Real explorers write things down. I\'ll lend you a pencil.',
+  'home.npc.hoot.mem.1.1': 'My paper on your gentle defeat of Grumble Shroom has been very well received. By me.',
+  'home.npc.hoot.mem.1.2': 'You\'ve found some of the old keepsakes! Each one\'s a footnote to history. I adore a footnote.',
+  'home.npc.hoot.mem.1.3': 'I\'ve started a notebook just about you. It\'s mostly question marks. Good ones.',
+  'home.npc.digby.mem.1.1': 'Found one of the round-the-back things, did you? Told you. Tall things keep secrets.',
+  'home.npc.digby.mem.1.2': 'Frostbun sat on my roof again. Said you hop well. High praise, from a bun.',
+  'home.npc.digby.mem.1.3': 'You walk like somebody with somewhere to be. I can hear it. Good for you.',
 };
