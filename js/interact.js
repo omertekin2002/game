@@ -14,6 +14,7 @@ import { EV } from './events.js';
 import { thornCut } from './gates.js';
 import { HOME_REALM } from './save.js';
 import { afterTalk, introLines, pick as pickDialogue, textOf } from './dialogue.js';
+import { t as text } from './text/index.js';
 import { combat as TC, actors as TA } from './tune.js';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3();
@@ -82,16 +83,17 @@ export const InteractMixin = {
   },
   /** Talk to a Catcher sitting after its handover (S-005): the placed line once its seed is in the pedestal, else the
    *  `before` lines in turn. A save with a beaten Catcher and no seed (written mid-handover, or migrated from v2–v6
-   *  before the seed was picked up) replays the scene from its first line instead, so the Starseed is never missed */
+   *  before the seed was picked up) plays its handover scene from its first line instead, so the Starseed is never
+   *  missed. The lines are text ids (js/text/en/home.js, S-034) */
   talkCatcher(b) {
     const S = this.S, id = b.id, T = CATCHER_TALK[id];
-    if (S.bosses[id] && !S.seeds[id] && HANDOVER[id]) return this.startHandover(b, { replay: true });
+    if (S.bosses[id] && !S.seeds[id] && HANDOVER[id]) return this.startHandover(b, { resume: true });
     if (!T) return false;
     const n = (this.catcherTalks || (this.catcherTalks = {}))[id] || 0;
     const line = S.seeds[id] === 2 ? T.placed[0] : T.before[n % T.before.length];
     if (S.seeds[id] !== 2) this.catcherTalks[id] = n + 1;
     sfx('talk');
-    this.ui.say([line.text], { name: BOSSES[id].name, portrait: BOSSES[id].key });
+    this.ui.say([text(line.t)], { name: BOSSES[id].name, portrait: BOSSES[id].key });
     return true;
   },
   /** item-get: Pip holds the item up. FP never turns the view: the item is presented in front of the eye (viewmodel.js);

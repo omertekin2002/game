@@ -1,7 +1,8 @@
 // The condition and effect language every content table uses for "when" and "then" (S-025;
 // docs/roadmap/bible/systems.md#conditions). Pure: no Three.js, DOM or storage, so `bun test` covers it.
 //  test(S, cond, ctx) → does the condition hold. A condition is an atom string, an array (all hold), { any: [...] }
-//    (one holds), or null / [] (holds). ctx = { realm, region, hour } for the runtime atoms in:, tod: and hour.
+//    (one holds), or null / [] (holds). ctx = { realm, region, hour, calm } for the runtime atoms in:, tod:, hour and
+//    calm (S-034: the scene runtime's "nothing is going on" test, js/cutscenes.js sceneCtx).
 //    A flag reads true as 1 and an unset one as 0, or as its registry `absent` value (an unset tide is high).
 //  apply(S, effects, ctx) → events[]: runs the effect strings in order on S and returns what the runtime turns into the
 //    shipped beats ({ ev: 'itemGet', id, n }, { ev: 'gems', n }, { ev: 'scene', id } ...). Nothing earned is taken back:
@@ -101,6 +102,9 @@ const ATOMS = [
   [new RegExp(`^errand:${BARE}=([012])$`), (m) => ({ kind: 'errand', id: m[1], n: +m[2] })],
   [new RegExp(`^errandItems:${BARE}>=${INT}$`), (m) => ({ kind: 'errandItems', id: m[1], n: +m[2] })],
   [/^shopOut$/, () => ({ kind: 'shopOut' })],
+  // S-034: the world is calm enough for a scene (no fight, boss intro, modal or realm swap, Pip grounded and in control,
+  // no enemy alive within 24 m); the runtime fills ctx.calm
+  [/^calm$/, () => ({ kind: 'calm' })],
 ];
 
 /** a condition atom → its parsed form { atom, kind, ..., neg }; throws `cond: unknown atom <atom>`. One leading `!`
@@ -195,12 +199,13 @@ function holdsAtom(S, p, ctx) {
     case 'errand': return errands.state(S, p.id) === p.n;
     case 'errandItems': { const e = errands.get(p.id); return !!e && errands.found(S, e) >= p.n; }
     case 'shopOut': return shop.boughtOut(S);
+    case 'calm': return ctx.calm === true;
   }
   return unknown('atom', p.atom);
 }
 const hourOf = (S, ctx) => (typeof ctx.hour === 'number' ? ctx.hour : (S.tod || 0) * 24);
 
-/** does condition `cond` hold for save S (ctx = { realm, region, hour } for in:, tod: and hour)? Pure */
+/** does condition `cond` hold for save S (ctx = { realm, region, hour, calm } for in:, tod:, hour and calm)? Pure */
 export function test(S, cond, ctx = {}) {
   if (cond === null || cond === undefined) return true;
   if (Array.isArray(cond)) return cond.every((c) => test(S, c, ctx));

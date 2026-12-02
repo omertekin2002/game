@@ -70,7 +70,8 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/gates.js` | gate objects as pure data (S-013): `GATES` (the thornvine row: tool, hits, wither, line, cue), `gateFlag(id)` → `gate:<id>`, the home rings `THORNS` and `THORN_RING`, `thornCut(S, id)` | §9.5, §10 |
 | `js/combat.js`, `js/targeting.js`, `js/interact.js`, `js/spawn.js` | sword hit test, damage, kills, hurt, dizzy; module `wp4-targeting` (lock-on, aim friction, crosshair interaction); gameplay input, talk, shop, chests, pedestal, sim-time scheduler; spawner | §10, [WP4](wp/WP4.md) |
 | `js/entities.js`, `js/bosses.js`, `js/fight.js`, `js/npcs.js`, `js/fx-ground.js`, `js/actors-mod.js`, `js/audio-bus.js`, `js/audio.js` | enemies and projectiles, bosses, boss fights, villagers, ground telegraphs, module `wp5-actors`, event-driven audio, the sound engine | §10, §14.4, [WP5](wp/WP5.md) |
-| `js/cutscenes.js` | pedestal, handover and ending cutscenes (the Catchers' handover, the bloom watchers), world anchors | §7.5, [WP1](wp/WP1.md) |
+| `js/cutscenes.js` | pedestal and ending cutscenes (the bloom watchers), world anchors, and the scene runtime (S-034, `SceneMixin`): `playScene` / `replayScene` with a queue of 2 that waits for `calm`, the shot presets, `say` boxes (one box per speaker run), poses, fades, `SCENE_EVENTS`, skip to the same save state, `EV.SCENE_END` | §7.5, [WP1](wp/WP1.md) |
+| `js/scenes.js` | scene scripts (S-034, `docs/roadmap/bible/systems.md#scenes`): `addScenes` / `getScene` / `allScenes`, `SceneRun` (step order, `skipRest`, replay drops flags, `after` and save-changing emits), `stepEffects` ('next' numbering), `canStart` (`when` + `calm`), `NO_REPLAY`; the scripts are `js/content/scenes/<realm>.js` (the Catchers' handovers since S-034) (pure; unit-tested in `tests/scenes.test.js`, the scene lint in `tests/content.test.js`) | §12 |
 | `js/act1-mod.js` | module `act1` (Act I deepened): when the Great Tree's seed boughs blossom (S-009; the boughs are built by `Scenery.buildBoughs` in `js/scatter.js`), `G.debug.tree`; the music refresh on the Place beat (S-010); the healed regions (S-011: when each region heals and its sound, the lighthouse lamp's day state until `nellHome`, the Cairn crystal's night pulse and hum; Scenery draws the fairy rings and the warm spring, `Scenery.buildRings` / `buildSpring`, wp9-world the glow-moss, the lamp room's day glow, the day beam and the crystal pulse, `healSet`), `G.debug.heal`; the thornvine rings (S-013: each ring from the save on a session, the first-person rustle cue; `combat.js` `swingThorns` / `cutThorn` cut them, `interact.js` `openPouch` opens the gem pouch, `Scenery.buildThorns` draws them), `G.debug.thorns` | §6 |
 | `js/input.js`, `js/input-lock.js`, `js/touch.js`, `js/keybinds.js`, `js/padbinds.js` | input, pointer lock, touch controls; keyboard bindings and controller buttons (pure; unit-tested in `tests/keys.test.js`, `tests/padbinds.test.js`) | §11, [WP6](wp/WP6.md) |
 | `js/ui.js`, `js/hud/*.js`, `styles.css`, `index.html` | HUD, menus, dialogue, title, module `wp6-hud` | §15, [WP6](wp/WP6.md) |
@@ -542,12 +543,13 @@ locked), then `EV.BOSS_FIGHT`; defeat → `EV.BOSS_DEFEATED`, the Starseed drops
 resets an unbeaten boss (`endFight(true)`). The Catchers' handover (S-005): a first win over a guardian with a
 `data.js HANDOVER` entry (all three since S-006) sits it down instead (`updateSitting`: 1.0 s, lowered 0.35 m and tilted back,
 dizzy stars, `bossSit`), then `onBossDefeated` keeps it in `game.bosses` (`sat`, state `'sat'`, `dying` kept true so
-no fight path touches it, its collider kept), drops no seed and calls `startHandover(b)` (`cutscenes.js`, steps
-`HANDOVER_STEPS`: wide shot, the sit, a two shot, its lines with the seed held out, the pov hand-back, the flags
-`calm:<id>` / `handover:<id>`, then `giveSeed(id)`, the shipped item-get). `game.skipScene` (or Use held 0.8 s) skips to
-the same save state. Until the bloom a sat Catcher is a Use target (`Talk`, `interact` → `talkCatcher`: `CATCHER_TALK`),
+no fight path touches it, its collider kept), drops no seed and calls `startHandover(b)`, which plays the scene script
+`handover-<id>` (S-034, `js/content/scenes/home.js`; also started by `BOSS_DEFEATED`, its `start`): wide shot, the hold,
+a two shot, its lines with the seed held out (pose `holdOut`), the pov hand-back, the flag `calm:<id>` ('next'), the
+item-get emit (`giveSeed(id)`, the shipped item-get), then `after` `handover:<id>` and `scene:<id>`. `game.skipScene`
+(or Use held 0.8 s) skips to the same save state. Until the bloom a sat Catcher is a Use target (`Talk`, `interact` → `talkCatcher`: `CATCHER_TALK`),
 a Continue rebuilds it sitting 3 m from the arena centre toward its entrance, a save with a beaten Catcher and no seed
-(mid-scene or migrated from v2–v6) replays the scene on Talk, and `finishEnding` removes it before the rematch nap. The bloom watchers
+(mid-scene or migrated from v2–v6) plays the scene again from its first line on Talk (`startHandover(b, { resume })`), and `finishEnding` removes it before the rematch nap. The bloom watchers
 (S-006): `startEnding` spawns the three Catchers as scene actors (`spawnWatchers` → `game.watchers`; `bosses.js
 bossBody`, the GLB else the procedural rig, at `WATCH.scale` 0.6) at `WATCH.marks`, each moved to the nearest walkable
 spot ≥ 3 m from every collider (`watchMark`), facing the Tree; `renderCutscene` poses them after the bloom (`watchPose`)

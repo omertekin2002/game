@@ -2,7 +2,8 @@
 // Sprout Village's villagers, copied word for word from js/data.js: Elder Shellby, Mayor Ribbit and Miso from NPCS,
 // INSTALMENTS, MISO_THORN and ERRANDS (S-033a); Clover, Professor Hoot and Digby from NPCS, ERRANDS and HOOT_STAR, and
 // every villager's Act I memory line from MEMORY_LINES under its S-012 id (S-033b). Their dialogue entries are
-// js/content/dialogue/home.js.
+// js/content/dialogue/home.js. The Catchers' handover lines (HANDOVER, said by js/content/scenes/home.js) and their
+// Talk lines (CATCHER_TALK) came in S-034.
 export default {
   // ---- Elder Shellby: the opening (interact.js sessionIntro, introLines), three pages and a fourth box (S-008)
   'home.npc.shellby.intro.1': 'Oh! Little Pip, there you are. Last night the Great Tree sneezed. A big, sad, leafy sneeze... and its three Starseeds went flying!',
@@ -114,4 +115,26 @@ export default {
   'home.npc.digby.mem.1.1': 'Found one of the round-the-back things, did you? Told you. Tall things keep secrets.',
   'home.npc.digby.mem.1.2': 'Frostbun sat on my roof again. Said you hop well. High praise, from a bun.',
   'home.npc.digby.mem.1.3': 'You walk like somebody with somewhere to be. I can hear it. Good for you.',
+
+  // ---- the Catchers' handovers (story.md #I.2-I.4, S-005): their three lines, said by the scenes in
+  // js/content/scenes/home.js (S-034; js/data.js HANDOVER stays as the word-for-word reference)
+  'home.handover.woods.1': 'Hmph. Fine. FINE. Take it.',
+  'home.handover.woods.2': 'The little ones were scared of the dark, you know. Since she went droopy, the woods stopped glowing. That seed lit them right up.',
+  'home.handover.woods.3': 'Bring it home. Tell her Grumble kept it warm.',
+  'home.handover.peaks.1': 'Brrr-rrr... no. Mine.',
+  'home.handover.peaks.2': 'It was shivering when it landed. Seeds catch cold. Everyone knows that. I hugged it all night.',
+  'home.handover.peaks.3': 'You will keep it warm? Promise? ...Hop to it, then.',
+  'home.handover.shores.1': 'Belay that! ...Aye, aye. Ye\'ve a kind hand, I\'ll give ye that.',
+  'home.handover.shores.2': 'My lamp went dark the night she wilted, and Nell Pelliwick\'s boat is still out past the reef. A skipper doesn\'t let a lamp go out with a boat at sea.',
+  'home.handover.shores.3': 'Take it to the Tree. She\'ll want a light to come home by.',
+  // ---- what a sitting Catcher says to Talk until the bloom (interact.js talkCatcher; js/data.js CATCHER_TALK)
+  'home.catcher.woods.placed': 'Look. They glow on their own again. I am still grumpy. On principle.',
+  'home.catcher.woods.before.1': 'Still here. Don\'t make a thing of it.',
+  'home.catcher.woods.before.2': 'The little ones keep asking where the glow went. I told them a kind hand has it. Hmph.',
+  'home.catcher.peaks.placed': 'Can feel the spring from up here. Warrrm. Good seed.',
+  'home.catcher.peaks.before.1': 'Mmm. Sleepy now.',
+  'home.catcher.peaks.before.2': 'You are keeping it warm? Good. Good little bun.',
+  'home.catcher.shores.placed': 'The lamp\'s burnin\' by day an\' all now. Won\'t stop till Nell\'s home, an\' neither will I.',
+  'home.catcher.shores.before.1': 'I\'m restin\' me claws, is all. Ye go on.',
+  'home.catcher.shores.before.2': 'Keep an eye on the sea for me, would ye? Look for a little lantern.',
 };

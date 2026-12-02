@@ -140,6 +140,7 @@ async function prepare(t, o = {}) {
     else if (ui.menu && ui.menu !== 'ending') ui.closeMenu(true);
     if (!game.trans && !ui.dlg && !ui.shop && !ui.menu) break;
   }
+  game.dropScenes();   // a running scene's parts (the held-out seed, actors, a fade) and the queue (S-034)
   if (game.cutscene) { game.view.clearShot(); game.cutscene = null; game.skipScene = null; }
   if (game.watchers) game.clearWatchers();   // the bloom watchers (S-006) go with a dropped ending
   if (game.fight) game.endFight(true);

@@ -9,23 +9,31 @@
 // height }, W.shots.{ place, endingCrane }) with today's fields as the fallback, never from literals; a cutscene reads them once.
 // The moving parts (a seed's flight, the crane) advance in the sim but are posed per render frame (renderCutscene, called
 // by the wp1-feel module before the camera): the seed from its interpolated flight time, the crane from render time.
-// - handover (S-005, story.md #I.2 'handover-woods'): a Catcher's first win ends with it sitting down (bosses.js); this
-//   cutscene runs the script's steps in order (HANDOVER_STEPS, so S-034 can port it to the scene runner): wide shot,
-//   the sit, a two shot over Pip's shoulder, its lines with the Starseed held out, the pov hand-back, the calm flags and
-//   the shipped seed item-get. Skippable (G.debug.scene.skip, or {interact} held 0.8 s) to the same save state.
+// - scene scripts (S-034, systems.md#scenes; SceneMixin below): js/scenes.js runs a script's steps (pure), this runtime
+//   drives the camera presets, the dialogue, the actors and the events. A scene waits in a queue (at most 2) until the
+//   world is calm, skips to the same save state (G.debug.scene.skip, or {interact} held 0.8 s) and replays from the
+//   journal changing nothing. The Catchers' handovers (S-005, story.md #I.2) are the first scripts
+//   (js/content/scenes/home.js): a Catcher's first win ends with it sitting down (bosses.js), then its scene plays: the
+//   wide shot, the hold, a two shot over Pip's shoulder, its lines with the Starseed held out, the pov hand-back, the
+//   calm flag and the shipped seed item-get.
 // - the bloom watchers (S-006, story.md #I.5): the ending spawns the three Catchers as scene actors at the plaza edge
 //   (WATCH.marks, each moved to a clear walkable spot), 0.6 × their size, facing the Tree; each strikes a small pose at the
 //   bloom and they go (meshes disposed) in finishEnding. The real bosses stay in their arenas.
 import * as THREE from 'three';
-import { sfx, music } from './core.js';
-import { SEED_ORDER, SEEDS, BOSSES, HANDOVER, progress } from './data.js';
+import { sfx, music, musicLayer } from './core.js';
+import { SEED_ORDER, SEEDS, BOSSES, NPCS, progress } from './data.js';
 import { toonMat, sharedOutline, meshWithOutline } from './toon.js';
 import { seedBuilt } from './models.js';
 import { bossBody } from './bosses.js';
-import { rand, pick, Ease, clamp, lerp, yawOf, wrapAngle, angDiff, dampAngle, fwdXZ, rightXZ } from './util.js';
+import { rand, pick, Ease, clamp, lerp, len2, yawOf, angDiff, dampAngle, fwdXZ, rightXZ } from './util.js';
 import { EV } from './events.js';
 import { view as TV } from './tune.js';
 import { STEP } from './clock.js';
+import { apply, test } from './cond.js';
+import { t } from './text/index.js';
+import { makeModel } from './assets.js';
+import { shotIn, shotOut } from './view/shots.js';
+import { MAX_RUN, NO_REPLAY, SceneRun, allScenes, blocks, canStart, firstLineAt, getScene, isSceneEvent, stepKind } from './scenes.js';
 
 const D2R = Math.PI / 180;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3();
@@ -50,12 +58,9 @@ function socket(A, i, out) {
   if (s && Number.isFinite(s.x)) return out.set(s.x, (s.y ?? A.ped.y + A.ped.top) + TV.place.seat, s.z);
   return out.set(A.ped.x + (i - 1) * 0.58, A.ped.y + A.ped.top + TV.place.seat, A.ped.z + 0.05);
 }
-/** the handover's staging (S-005): the wide shot from `wide` m back toward Pip and `wideUp` m up; the two shot over Pip's
- *  shoulder (`twoBack` m behind him, `twoUp` m up, `twoSide` m to his right); the seed held out `seedOut` m in front of
- *  the Catcher at `seedH` m over its floor, risen over `seedT` s; Use held `skipHold` s skips */
-const HO = { sit: 1.0, wide: 6, wideUp: 3, wideIn: 0.6, wideFovH: 62, two: 2.4, twoUp: 1.4, twoSide: 0.55, twoIn: 0.5, twoFovH: 56, povOut: 0.4, seedOut: 0.6, seedH: 1.4, seedT: 0.6, skipHold: 0.8 };
-/** the handover script's step names, in order (story.md #I.2 'handover-woods'); c.step is the index of the running one */
-export const HANDOVER_STEPS = ['wide', 'sit', 'two', 'say12', 'holdOut', 'say3', 'pov', 'flags', 'item'];
+/** the handover's Starseed (S-005): held out `seedOut` m in front of the Catcher at `seedH` m over its floor, risen over
+ *  `seedT` s (the scene's holdOut pose); Use held `skipHold` s skips a scene */
+const HO = { seedOut: 0.6, seedH: 1.4, seedT: 0.6, skipHold: 0.8 };
 /** the bloom watchers (S-006, story.md #I.5): each Catcher's mark (x, z) at the plaza edge, moved to the nearest walkable
  *  spot at least `clear` m from every collider (a `step` m grid out to `reach` m), at `scale` × its in-game height */
 export const WATCH = { marks: { woods: [-9, -2], peaks: [11, 4], shores: [-8, 18] }, clear: 3, step: 0.5, reach: 4, scale: 0.6 };
@@ -165,7 +170,7 @@ export const CutsceneMixin = {
       cu.mesh.rotation.y = t * 8;
       cu.mesh.scale.setScalar(K.seedScale + (cu.s0 - K.seedScale) * Math.exp(-3 * t));
     } else if (c.type === 'ending' && c.shot) this.moveCrane(dt);
-    else if (c.type === 'handover' && c.seed) {
+    else if (c.type === 'scene' && c.seed) {
       const t = clamp(c.seedT - (1 - clamp(alpha, 0, 1)) * STEP, 0, HO.seedT);
       this.handoverSeedAt(c, t, c.seed.position);
       c.seed.rotation.y = this.time * 1.2;
@@ -221,126 +226,22 @@ export const CutsceneMixin = {
         }
       }
     } else if (c.type === 'ending') this.updateEnding(dt);
-    else if (c.type === 'handover') this.updateHandover(dt);
+    else if (c.type === 'scene') this.updateScene(dt);
   },
-  // ------------------------------------------------------------------ the Catchers' handover (S-005)
-  /** start the handover of Catcher `b` (sat, fight.js onBossDefeated); `replay`: a Talk on a save with a beaten Catcher
-   *  and no seed (mid-scene or migrated from v2–v6) starts it at the two shot and its first line */
-  startHandover(b, { replay = false } = {}) {
-    const id = b.id;
-    if (!HANDOVER[id] || this.cutscene || this.player.state === 'dizzy') return false;
-    const pl = this.player, view = this.view;
-    const c = (this.cutscene = { type: 'handover', id, b, t: 0, step: 0, shot: 0, mode: view.mode, seed: null, seedT: 0, holdT: 0, done: false });
-    pl.state = 'frozen'; pl.vel.set(0, 0); pl.autoMove = null; pl.endSwing();
-    this.skipScene = () => this.skipHandover();
-    this.events.emit(EV.CUTSCENE_START, { type: 'handover', id });
-    // 1 wide: TP a shot from wide m back toward Pip and wideUp m up, looking at the Catcher; FP the eye eases onto it
-    const face = this.bossFace(b);
-    if (c.mode === 'fp') view.faceTo(face.x, face.y, face.z, { dur: 0.6, lock: true, hold: 99 });
-    else if (!replay) c.shot = view.setShot(this.handoverShot(c, 'wide'));
-    if (replay) this.handoverStep(c, 2);   // straight to the two shot and the lines
-    else c.step = 1;                       // 2 sit: hold on the wide shot / FP look for HO.sit s before the two shot
-    return true;
-  },
-  /** the handover's camera shots (TP): 'wide' or 'two' → setShot options */
-  handoverShot(c, kind) {
-    const b = c.b, P = this.player.pos, a = b.arena, cine = this.view.feel && this.view.feel.cine;
-    let ux = P.x - b.pos.x, uz = P.z - b.pos.z;
-    const l = Math.hypot(ux, uz) || 1;
-    ux /= l; uz /= l;
-    const look = new THREE.Vector3(b.pos.x, a.h + b.height * (kind === 'wide' ? 0.45 : 0.55), b.pos.z);
-    let pos, from;
-    if (kind === 'wide') {
-      pos = new THREE.Vector3(b.pos.x + ux * HO.wide, a.h + HO.wideUp, b.pos.z + uz * HO.wide);
-      from = new THREE.Vector3(b.pos.x + ux * (b.r + 0.5), a.h + HO.wideUp, b.pos.z + uz * (b.r + 0.5));
-    } else {
-      // over Pip's shoulder: behind him (away from the Catcher), up, a little to his right
-      pos = new THREE.Vector3(P.x + ux * HO.two - uz * HO.twoSide, P.y + HO.twoUp, P.z + uz * HO.two + ux * HO.twoSide);
-      from = new THREE.Vector3(P.x, P.y + HO.twoUp, P.z);
-    }
-    if (cine && cine.safe) cine.safe(from, pos.clone(), pos);   // never through a tree, a rock or the vine wall
-    const fov = cine ? cine.shotFov(kind === 'wide' ? HO.wideFovH : HO.twoFovH) : 50;
-    return { pos, look, fov, speed: 1 / (0.6 * (kind === 'wide' ? HO.wideIn : HO.twoIn)), priority: 3 };
+  // ------------------------------------------------------------------ the Catchers' handover (S-005, a scene since S-034)
+  /** play Catcher `b`'s handover scene (handover-<id>, js/content/scenes/home.js) once it has sat down (fight.js
+   *  onBossDefeated); `resume`: a Talk on a save with a beaten Catcher and no seed (mid-scene, or migrated from v2–v6)
+   *  plays it from the two shot and its first line, whatever its `when` says → started (or queued) */
+  startHandover(b, { resume = false } = {}) {
+    const def = getScene('handover-' + b.id);
+    if (!def || this.cutscene || this.player.state === 'dizzy') return false;
+    return resume ? this.playScene(def.id, { force: true, at: firstLineAt(def) }) : this.playScene(def.id);
   },
   /** where the held-out seed is t s into its rise: from the Catcher's centre to seedOut m in front of it at seedH m */
   handoverSeedAt(c, t, out) {
     const b = c.b, k = Ease.outCubic(clamp(t / HO.seedT, 0, 1)), f = fwdXZ(b.facing), h = b.arena.h;
     const x0 = b.pos.x, y0 = h + b.height * 0.5, z0 = b.pos.z, x1 = b.pos.x + f.x * (b.r + HO.seedOut), z1 = b.pos.z + f.z * (b.r + HO.seedOut);
     return out.set(lerp(x0, x1, k), lerp(y0, h + HO.seedH, k), lerp(z0, z1, k));
-  },
-  /** run handover step i (HANDOVER_STEPS[i]) */
-  handoverStep(c, i) {
-    c.step = i;
-    const id = c.id, lines = HANDOVER[id], who = { name: BOSSES[id].name, portrait: BOSSES[id].key }, view = this.view;
-    const then = (j) => () => { if (this.cutscene === c && !c.done) this.handoverStep(c, j); };
-    const name = HANDOVER_STEPS[i];
-    if (name === 'two') {
-      // 3 two: TP over Pip's shoulder; FP unchanged
-      if (c.mode === 'tp') c.shot = view.setShot(this.handoverShot(c, 'two'));
-      return this.handoverStep(c, 3);
-    }
-    if (name === 'say12') { this.ui.say([lines[0].text, lines[1].text], { ...who, onDone: then(4) }); return; }
-    if (name === 'holdOut') {
-      // 5 holdOut: the Starseed rises out of the Catcher and is held out in front of it (posed in renderCutscene)
-      const mesh = meshWithOutline(seedBuilt(SEEDS[id].color), toonMat({ glow: true }), sharedOutline('char'));
-      this.handoverSeedAt(c, 0, mesh.position);
-      this.scene.add(mesh);
-      c.seed = mesh; c.seedT = 0;
-      return;                              // updateHandover moves on to say3 once it is held out
-    }
-    if (name === 'say3') { this.ui.say([lines[2].text], { ...who, onDone: then(6) }); return; }
-    if (name === 'pov') return this.finishHandover(c);
-  },
-  updateHandover(dt) {
-    const c = this.cutscene;   // (c.t is advanced by updateCutscene)
-    // the Catcher turns (slowly) to face Pip while it talks (its own update rests while it is sat)
-    const b = c.b;
-    b.prevFacing = b.facing;
-    b.facing = dampAngle(b.facing, yawOf(this.player.pos.x - b.pos.x, this.player.pos.z - b.pos.z), 3, dt);
-    // {interact} held for HO.skipHold s skips the scene (a press still reads the lines)
-    c.holdT = this.input.held('interact') ? c.holdT + dt : 0;
-    if (c.holdT >= HO.skipHold) return this.skipHandover();
-    if (c.step === 1 && c.t >= HO.sit) return this.handoverStep(c, 2);
-    if (c.step === 4 && c.seed) {
-      c.seedT += dt;
-      if (Math.random() < 0.5) { const q = this.handoverSeedAt(c, c.seedT, _v); this.fx.sparkle(q.x, q.y, q.z, SEEDS[c.id].glow, 1, 0.2); }
-      if (c.seedT >= HO.seedT) this.handoverStep(c, 5);
-    }
-  },
-  /** skip: close the open line, then the same end as a watched handover (flags, the item-get), so the save state matches */
-  skipHandover() {
-    const c = this.cutscene;
-    if (!c || c.type !== 'handover' || c.done) return false;
-    this.ui.closeDialogue();
-    this.finishHandover(c);
-    return true;
-  },
-  /** 7 pov: drop the shot (FP: the locked look); 8 flags; 9 the shipped seed item-get; 10 on its close, control back */
-  finishHandover(c) {
-    if (c.done) return;
-    c.done = true;
-    const id = c.id, view = this.view, b = c.b;
-    this.cutscene = null;
-    this.skipScene = null;
-    if (c.seed) { this.scene.remove(c.seed); c.seed = null; }
-    c.step = 6;
-    const face = this.bossFace(b);
-    if (c.shot) view.clearShot(c.shot, { face, speed: 1 / (0.8 * HO.povOut) });
-    else view.setLook(view.yaw, view.pitch);   // FP: drop the locked look assist where it is (on the Catcher)
-    c.step = 7;
-    this.calmFlags(id);
-    c.step = 8;
-    this.giveSeed(id, () => {
-      this.player.state = 'normal';
-      this.events.emit(EV.CUTSCENE_END, { type: 'handover', id });
-      this.save(true);
-    });
-  },
-  /** the handover's flags (story.md flag table): calm:<id> = the order this Catcher was calmed in (1-3), handover:<id> */
-  calmFlags(id) {
-    const F = this.S.flags;
-    if (!Number.isFinite(F['calm:' + id])) F['calm:' + id] = 1 + Object.keys(F).filter((k) => k.startsWith('calm:')).length;
-    F['handover:' + id] = true;
   },
   // ------------------------------------------------------------------ the bloom watchers (S-006)
   /** the three Catchers as scene actors watching the bloom (story.md #I.5): their bodies (bossBody: the shipped GLB, else
@@ -510,5 +411,468 @@ export const CutsceneMixin = {
     const cine = view.feel && view.feel.cine;
     if (cine) cine.lids.play([[1, 0.2, Ease.inOutSine]], () => { back(); cine.lids.blink(); });
     else { view.clearShot(c ? c.shot : undefined, { face: { x: Tr.x, y: this.player.pos.y + 3, z: Tr.z } }); }
+  },
+};
+
+// ------------------------------------------------------------------ scene scripts (S-034)
+/** the runtime's staging: the shot presets (two: `two` m behind Pip, `twoUp` m up, `twoSide` m to his right; over:
+ *  `over` m behind the speaker, `overUp` m over its anchor; wide: `wide` m back toward Pip, `wideUp` m up; crane: `crane`
+ *  m over the target) and their horizontal FOVs; actors walk at `walk` m/s; an enemy alive within `calmR` m keeps a
+ *  scene waiting; {interact} held `skipHold` s skips */
+export const SC = { two: 2.4, twoUp: 1.4, twoSide: 0.55, over: 2.4, overUp: 0.4, wide: 14, wideUp: 6, crane: 15, fovH: 56, wideFovH: 62, walk: 1.6, calmR: 24, skipHold: HO.skipHold, endOut: 0.4 };
+const SCENES_MOD = { name: 'scenes' };   // the modError key for a scene's bad step or event
+
+/** what a scene's `emit` steps can do: name → (game, step, c). Any `sfx.<id>` plays that sound (the 'sfx.*' row). The
+ *  names are js/scenes.js SCENE_EVENT_NAMES (the content lint checks every emit against them) */
+export const SCENE_EVENTS = {
+  /** the shipped item-get: 'seed:<id>' is S-005's Starseed item-get (interact.js giveSeed) */
+  item(game, step) {
+    const m = /^seed:([a-z]+)$/.exec(step.id || '');
+    if (!m || !SEEDS[m[1]]) throw new Error('scenes: no item-get for ' + step.id);
+    game.giveSeed(m[1]);
+  },
+  /** five dizzy stars circling over the anchor (story.md #I.2) */
+  'fx.dizzyStars'(game, step, c) {
+    const p = game.sceneAnchor(c, step.at || 'pip', _u);
+    if (!p) return;
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; game.fx.sparkle(p.x + Math.sin(a) * 0.45, p.y + 0.6, p.z + Math.cos(a) * 0.45, 0xfff4a0, 1, 0.02); }
+  },
+  'sfx.*'(game, step) { sfx(step.emit.slice(4)); },
+  music(game, step) {
+    if (Number.isFinite(step.layer)) musicLayer(step.layer);
+    if (step.track) music(step.track);
+  },
+  toast(game, step) { game.ui.toast(t(step.t)); },
+  /** a scene actor: makeModel(model) at the anchor (an empty marker when the model is missing), gone at the scene's end */
+  spawn(game, step, c) {
+    const id = step.actor, at = game.sceneAnchor(c, step.at || 'pip', new THREE.Vector3());
+    if (!id || !at) return;
+    if (c.actors[id]) game.dropActor(c, id);
+    const m = step.model ? makeModel(step.model) : null, root = m ? m.group : new THREE.Group();
+    root.position.set(at.x, game.world.ground(at.x, at.z), at.z);
+    game.scene.add(root);
+    c.actors[id] = { root, mats: m ? m.materials : [], height: m ? m.height : 1 };
+  },
+  despawn(game, step, c) { if (step.actor) game.dropActor(c, step.actor); },
+  /** Wenna's face (S-065): a no-op until then */
+  face() {},
+  /** a quest step (S-036): a no-op until the quest runtime exists */
+  quest(game, step) { const q = game.quests; if (q && typeof q.set === 'function') q.set(step.id, step.step); },
+};
+/** the handler of an emit name, or null */
+export const sceneEvent = (name) => (isSceneEvent(name) ? SCENE_EVENTS[name] || (name.startsWith('sfx.') ? SCENE_EVENTS['sfx.*'] : null) : null) || null;
+
+export const SceneMixin = {
+  /** the scene runtime's start-up (Game constructor): the queue, the `event:<EV>` starts, a respawn drops the queue */
+  setupScenes() {
+    this.sceneQueue = [];
+    this.autoSceneT = 0;
+    const names = new Set();
+    for (const s of allScenes()) { const m = /^event:(.+)$/.exec(s.start || ''); if (m) names.add(m[1]); }
+    for (const n of names) if (EV[n]) this.events.on(EV[n], () => this.sceneTrigger('event:' + n));
+    // a scene queued before Pip went dizzy belongs to where he was (a Catcher's sit): it never plays after the respawn
+    this.events.on(EV.RESPAWN, () => { this.sceneQueue = []; });
+  },
+  /** the runtime atoms for a scene's `when` (cond.js ctx), with calm: no fight (a won one winding down is over), no boss
+   *  intro, no modal, Pip on the ground and in control, no enemy alive within SC.calmR m, no realm swap (a fade) */
+  sceneCtx() {
+    const pl = this.player, ui = this.ui, f = this.fight, S = this.S;
+    const near = this.enemies.some((e) => e.alive && !e.removed && len2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < SC.calmR);
+    const calm = !(f && f.phase !== 'won') && !ui.dlg && !ui.shop && !ui.menu && pl.grounded !== false &&
+      pl.state !== 'dizzy' && pl.state !== 'item' && pl.state !== 'frozen' && !near && !this.trans && !this.cutscene;
+    return { calm, realm: 'home', region: this.curRegion, hour: S ? (S.tod || 0) * 24 : 12 };
+  },
+  /** a start fired (event:<EV name>): queue every scene with that start whose `when` holds */
+  sceneTrigger(start) {
+    if (this.state !== 'play' || !this.S) return;
+    const ctx = { ...this.sceneCtx(), calm: true };
+    for (const def of allScenes()) if (def.start === start && test(this.S, def.when ?? null, ctx)) this.playScene(def.id);
+  },
+  /** play scene `id`: queued (at most 2 waiting) until it can start, at once when it can. `replay`: from the journal,
+   *  changing nothing; `force` (with `at`, the step to start from): a Catcher's Talk resuming its handover, whatever
+   *  its `when` says → true when started or queued */
+  playScene(id, { replay = false, at = 0, force = false } = {}) {
+    const def = getScene(id);
+    if (!def) return false;
+    if (replay && (def.replay === false || NO_REPLAY.includes(id))) return false;
+    const c = this.cutscene;
+    if (c && c.type === 'scene' && c.id === id && !c.ended) return true;
+    const Q = this.sceneQueue || (this.sceneQueue = []), q = Q.find((x) => x.id === id);
+    if (q) { if (force) Object.assign(q, { force: true, at, replay: !!replay }); }
+    else if (Q.length >= 2) return false;
+    else Q.push({ id, replay: !!replay, at, force: !!force });
+    this.pumpScenes(0);
+    return true;
+  },
+  replayScene(id) { return this.playScene(id, { replay: true }); },
+  /** each fixed step with no cutscene running: start the first queued scene that can start (a queued scene whose `when`
+   *  stopped holding is dropped); every 0.5 s, queue the `auto` scenes not seen yet whose `when` holds */
+  pumpScenes(dt) {
+    if (this.state !== 'play' || this.cutscene || !this.S) return;
+    const S = this.S, Q = this.sceneQueue || (this.sceneQueue = []);
+    if ((this.autoSceneT -= dt) <= 0) {
+      this.autoSceneT = 0.5;
+      const ctx = this.sceneCtx();
+      if (ctx.calm) for (const def of allScenes()) if (def.start === 'auto' && !test(S, 'flag:scene:' + def.id) && canStart(def, S, ctx)) this.playScene(def.id);
+      if (this.cutscene) return;
+    }
+    if (!Q.length) return;
+    const ctx = this.sceneCtx(), ui = this.ui;
+    for (let i = 0; i < Q.length; i++) {
+      const q = Q[i], def = getScene(q.id);
+      if (!def || (!q.force && !q.replay && !test(S, def.when ?? null, { ...ctx, calm: true }))) { Q.splice(i--, 1); continue; }
+      const ok = q.force ? !ui.dlg && !ui.shop && !ui.menu && !this.trans && this.player.state !== 'dizzy' : q.replay ? ctx.calm : canStart(def, S, ctx);
+      if (!ok) continue;
+      Q.splice(i, 1);
+      this.startScene(def, q);
+      return;
+    }
+  },
+  /** start scene `def` (queue entry q): Pip freezes; the view mode, Pip's spot and look are kept for the end */
+  startScene(def, q = {}) {
+    const pl = this.player, view = this.view;
+    const run = new SceneRun(def, { replay: q.replay, at: q.at });
+    const c = (this.cutscene = {
+      type: 'scene', id: def.id, def, run, t: 0, shot: 0, move: null, mode: view.mode, looked: false,
+      pip: { x: pl.pos.x, z: pl.pos.z, facing: pl.facing, yaw: view.yaw, pitch: view.pitch },
+      block: null, holdT: 0, actors: {}, walks: [], seed: null, seedT: 0, b: null, fade: null, fadeA: 0, faded: false,
+      ended: false, afterDone: false,
+    });
+    pl.state = 'frozen'; pl.vel.set(0, 0); pl.autoMove = null; pl.endSwing();
+    this.skipScene = def.skippable ? () => this.skipCurrentScene() : null;
+    this.events.emit(EV.CUTSCENE_START, { type: 'scene', id: def.id });
+    this.advanceScene(c, 0);
+    return c;
+  },
+  /** one fixed step of the running scene (updateCutscene) */
+  updateScene(dt) {
+    const c = this.cutscene;   // (c.t is advanced by updateCutscene)
+    if (c.ended) return;
+    // a sat Catcher in the cast turns (slowly) to face Pip while it talks (its own update rests while it is sat)
+    for (const ref of Object.values(c.def.cast || {})) {
+      const b = /^boss:/.test(ref) ? this.bosses[ref.slice(5)] : null;
+      if (b && b.sat) { b.prevFacing = b.facing; b.facing = dampAngle(b.facing, yawOf(this.player.pos.x - b.pos.x, this.player.pos.z - b.pos.z), 3, dt); }
+    }
+    // {interact} held for SC.skipHold s skips the scene (a press still reads the lines); a ring fills while it is held
+    if (c.def.skippable) {
+      c.holdT = this.input.held('interact') ? c.holdT + dt : 0;
+      this.skipRing(c.holdT / SC.skipHold);
+      if (c.holdT >= SC.skipHold) { this.skipCurrentScene(); return; }
+    }
+    this.tickScene(c, dt);
+    this.advanceScene(c, dt);
+  },
+  /** the moving parts: the held-out seed's rise, actors walking, a crane or orbit shot, a fade */
+  tickScene(c, dt) {
+    if (c.seed) {
+      c.seedT += dt;
+      if (Math.random() < 0.5) { const q = this.handoverSeedAt(c, c.seedT, _v); this.fx.sparkle(q.x, q.y, q.z, SEEDS[c.b.id].glow, 1, 0.2); }
+    }
+    for (const w of c.walks) {
+      if (w.done) continue;
+      const p = w.actor.pos, dx = w.to.x - p.x, dz = w.to.z - p.z, d = Math.hypot(dx, dz), s = SC.walk * dt;
+      if (w.actor.prev) w.actor.prev.copy(p);
+      w.actor.face(yawOf(dx, dz));
+      if (d <= s) { p.x = w.to.x; p.z = w.to.z; w.done = true; } else { p.x += (dx / d) * s; p.z += (dz / d) * s; }
+    }
+    const m = c.move;
+    if (m && c.shot) {
+      m.t += dt;
+      const k = Ease.inOutSine(clamp(m.t / Math.max(0.05, m.dur), 0, 1));
+      if (m.kind === 'crane') _w.lerpVectors(m.a, m.b, k);
+      else { const a = m.a0 + (m.a1 - m.a0) * k; _w.set(m.at.x + Math.sin(a) * m.r, m.y, m.at.z + Math.cos(a) * m.r); }
+      this.view.shots.move(c.shot, _w, m.at);
+      if (m.t >= m.dur) c.move = null;
+    }
+    const f = c.fade;
+    if (f) {
+      f.t += dt;
+      c.fadeA = lerp(f.from, f.to, clamp(f.t / Math.max(0.01, f.dur), 0, 1));
+      this.ui.setFade(c.fadeA);
+      if (f.t >= f.dur) { c.fade = null; if (f.to === 0) this.ui.fadeEl.style.background = ''; }
+    }
+  },
+  /** run steps until one blocks (go: true never does), or end the scene after its last */
+  advanceScene(c, dt) {
+    if (c.block && !this.sceneBlockDone(c, c.block, dt)) return;
+    c.block = null;
+    for (let n = 0; n < 256; n++) {
+      if (this.cutscene !== c || c.ended) return;
+      const step = c.run.next();
+      if (!step) { this.endScene(c); return; }
+      const block = this.sceneStep(c, step);
+      if (block && (blocks(step) || (block.kind === 'say' && !block.opened))) { c.block = block; return; }
+    }
+  },
+  /** has blocking step `b` finished? (a line waiting for a free dialogue box opens here) */
+  sceneBlockDone(c, b, dt) {
+    if (b.kind === 'wait') return (b.t -= dt) <= 0;
+    if (b.kind === 'move') return b.walk.done;
+    if (b.kind === 'say') {
+      if (!b.opened) { if (this.ui.dlg) return false; this.openSceneSay(c, b); return b.go; }
+      if (b.go) return true;
+      if (b.t != null && (b.t -= dt) <= 0) { if (this.ui.dlg === b.dlg) this.ui.closeDialogue(); return true; }
+      return b.done;
+    }
+    return true;
+  },
+  /** run one step → what it blocks on ({ kind: 'wait' | 'say' | 'move' }) or null */
+  sceneStep(c, step) {
+    const kind = stepKind(step);
+    if (kind === 'shot') { const d = this.sceneShot(c, step); return d > 0 ? { kind: 'wait', t: d } : null; }
+    if (kind === 'say') {
+      // lines one speaker says in a row (same frame, each waiting for a confirm) share one box, a page each
+      const steps = [step];
+      while (typeof step.wait !== 'number' && !step.go && steps.length < MAX_RUN) {
+        const nx = c.run.peek();
+        if (!nx || stepKind(nx) !== 'say' || nx.say !== step.say || (nx.frame || 'default') !== (step.frame || 'default') || typeof nx.wait === 'number' || nx.go) break;
+        steps.push(c.run.next());
+      }
+      const b = { kind: 'say', steps, opened: false, done: false, go: !!step.go, t: typeof step.wait === 'number' ? step.wait : null, dlg: null };
+      if (!this.ui.dlg) this.openSceneSay(c, b);
+      return b;
+    }
+    if (kind === 'wait') return { kind: 'wait', t: Math.max(0, +step.wait || 0) };
+    if (kind === 'flag') { apply(this.S, c.run.effects(step, this.S)); return null; }
+    if (kind === 'emit') { this.sceneEmit(c, step); return null; }
+    if (kind === 'fade') return this.sceneFade(c, step);
+    if (kind === 'pose') return this.scenePose(c, step);
+    this.modError(SCENES_MOD, 'step', new Error('scenes: ' + c.id + ' has a step of no known kind'));
+    return null;
+  },
+  /** open a say block's box: its lines through t(), the speaker's name and portrait, its frame */
+  openSceneSay(c, b) {
+    const s0 = b.steps[0];
+    this.ui.say(b.steps.map((s) => t(s.t)), { ...this.sceneSpeaker(c, s0.say), frame: s0.frame, onDone: () => { b.done = true; } });
+    b.dlg = this.ui.dlg;
+    b.opened = true;
+  },
+  /** a speaker id (a cast id, an anchor, or 'card') → { name, portrait } */
+  sceneSpeaker(c, who) {
+    const ref = c.def.cast && Object.hasOwn(c.def.cast, who) ? c.def.cast[who] : who;
+    const m = /^(boss|npc):(.+)$/.exec(ref || '');
+    if (m && m[1] === 'boss' && BOSSES[m[2]]) return { name: BOSSES[m[2]].name, portrait: BOSSES[m[2]].key };
+    const n = m && m[1] === 'npc' ? NPCS.find((x) => x.id === m[2]) : null;
+    return n ? { name: n.name, portrait: n.key } : {};
+  },
+  /** an emit step: SCENE_EVENTS[name](game, step, c). An unknown name is a modError (the content lint catches it first) */
+  sceneEmit(c, step) {
+    const fn = sceneEvent(step.emit);
+    if (!fn) { this.modError(SCENES_MOD, 'emit', new Error('scenes: unknown event ' + step.emit + ' in ' + c.id)); return; }
+    try { fn(this, step, c); } catch (e) { this.modError(SCENES_MOD, 'emit', e); }
+  },
+  /** where anchor `ref` (or cast id) is → out (a THREE.Vector3), or null */
+  sceneAnchor(c, ref, out = new THREE.Vector3()) {
+    if (c && c.def.cast && Object.hasOwn(c.def.cast, ref)) ref = c.def.cast[ref];
+    const pl = this.player, W = this.world;
+    if (ref === 'pip') return out.set(pl.pos.x, pl.pos.y + 0.9, pl.pos.z);
+    if (ref === 'pip.head') return this.view.simEye(out);
+    const i = typeof ref === 'string' ? ref.indexOf(':') : -1;
+    if (i < 0) return null;
+    const kind = ref.slice(0, i), id = ref.slice(i + 1);
+    if (kind === 'boss') {
+      const b = this.bosses[id], a = W.arenas && W.arenas[id];
+      if (b) return out.set(b.pos.x, b.arena.h + b.height * 0.55, b.pos.z);
+      return a ? out.set(a.x, a.h + 1.5, a.z) : null;
+    }
+    if (kind === 'npc') { const n = this.npcs.find((x) => x.id === id); return n ? out.set(n.pos.x, n.pos.y + n.height * 0.8, n.pos.z) : null; }
+    if (kind === 'actor') { const a = c && c.actors[id]; return a ? out.set(a.root.position.x, a.root.position.y + a.height * 0.6, a.root.position.z) : null; }
+    if (kind === 'xyz') { const v = id.split(',').map(Number); return v.length === 3 && v.every(Number.isFinite) ? out.set(v[0], v[1], v[2]) : null; }
+    if (kind === 'w') {
+      const A = anchors(this);
+      if (id === 'pedestal') return out.set(A.ped.x, A.ped.y + A.ped.top, A.ped.z);
+      if (id === 'greatTree') return out.set(A.tree.x, A.tree.y, A.tree.z);
+      if (id === 'greatTree.face') return out.set(A.tree.x, A.tree.y + 7.5, A.tree.z);
+      if (id === 'greatTree.crown') return out.set(A.tree.x, A.tree.y + 15, A.tree.z);
+      const o = id.split('.').reduce((v, k) => (v && typeof v === 'object' ? v[k] : undefined), W);
+      if (o && Number.isFinite(o.x) && Number.isFinite(o.z)) return out.set(o.x, Number.isFinite(o.y) ? o.y : W.ground(o.x, o.z), o.z);
+    }
+    return null;   // sky:<card> arrives with the sky events (S-064)
+  },
+  /** a pose step's actor (a cast id or an anchor) → { kind, o, pos, prev, face(yaw) } or null */
+  sceneActor(c, who) {
+    const ref = c.def.cast && Object.hasOwn(c.def.cast, who) ? c.def.cast[who] : who;
+    const m = /^(boss|npc|actor):(.+)$/.exec(ref || '');
+    if (!m) return null;
+    if (m[1] === 'boss') { const b = this.bosses[m[2]]; return b ? { kind: 'boss', o: b, pos: b.pos, prev: b.prev, face: (y) => { b.prevFacing = b.facing = y; } } : null; }
+    if (m[1] === 'npc') { const n = this.npcs.find((x) => x.id === m[2]); return n ? { kind: 'npc', o: n, pos: n.pos, prev: n.prev, face: (y) => { n.prevFacing = n.facing = y; } } : null; }
+    const a = c.actors[m[2]];
+    return a ? { kind: 'actor', o: a, pos: a.root.position, prev: null, face: (y) => { a.root.rotation.y = y; } } : null;
+  },
+  /** a pose step: the actor's anim (an NPC's pose(anim), a Catcher's sit / holdOut), `face` turns it, `move` walks it
+   *  straight to the anchor at SC.walk m/s (blocks until it arrives) */
+  scenePose(c, step) {
+    const actor = this.sceneActor(c, step.pose);
+    if (!actor) return null;
+    if (step.anim) {
+      if (actor.kind === 'boss') this.bossPose(c, actor.o, step.anim);
+      else if (actor.kind === 'npc' && typeof actor.o.pose === 'function') actor.o.pose(step.anim);
+    }
+    if (step.face) { const f = this.sceneAnchor(c, step.face, _w); if (f) actor.face(yawOf(f.x - actor.pos.x, f.z - actor.pos.z)); }
+    if (step.move) {
+      const to = this.sceneAnchor(c, step.move, new THREE.Vector3());
+      if (to) { const walk = { actor, to, done: false }; c.walks.push(walk); return { kind: 'move', walk }; }
+    }
+    return null;
+  },
+  /** a Catcher's poses (S-005): `sitDizzy` / `sit` is its own sit (bosses.js updateSitting, played before BOSS_DEFEATED:
+   *  a sat Catcher stays sat); `holdOut` raises its Starseed out of it and holds it out to Pip (posed in renderCutscene) */
+  bossPose(c, b, anim) {
+    if (anim !== 'holdOut' || !SEEDS[b.id]) return;
+    if (c.seed) this.scene.remove(c.seed);
+    const mesh = meshWithOutline(seedBuilt(SEEDS[b.id].color), toonMat({ glow: true }), sharedOutline('char'));
+    c.b = b; c.seedT = 0;
+    this.handoverSeedAt(c, 0, mesh.position);
+    this.scene.add(mesh);
+    c.seed = mesh;
+  },
+  /** a shot step → how long it blocks (s): its preset framed on `at` (and Pip), blended in over `dur` s */
+  sceneShot(c, step) {
+    const view = this.view, preset = step.shot, dur = Math.max(0, +step.dur || 0), cine = view.feel && view.feel.cine;
+    c.move = null;
+    if (preset === 'hold') return 0;
+    if (preset === 'pov') { this.sceneClearShot(c, dur); return dur; }
+    if (preset === 'look') {
+      // from Pip's eye, the body hidden: first person (a TP view comes back at the end)
+      if (c.shot) { view.clearShot(c.shot, { speed: shotOut(dur) }); c.shot = 0; }
+      if (view.mode === 'tp') view.setMode('fp');
+      c.looked = true;
+      const a = this.sceneAnchor(c, step.at || 'pip', _w);
+      if (a) view.faceTo(a.x, a.y, a.z, { dur: Math.max(0.05, dur), lock: true, hold: 99 });
+      return dur;
+    }
+    const at = this.sceneAnchor(c, step.at || 'pip', new THREE.Vector3());
+    if (!at) return 0;
+    const P = this.player.pos, cam = this.camera.position;
+    let ux = P.x - at.x, uz = P.z - at.z;
+    const l = Math.hypot(ux, uz) || 1;
+    ux /= l; uz /= l;                      // from the target toward Pip
+    let pos, look = at, from = null;
+    if (preset === 'two') {
+      pos = new THREE.Vector3(P.x + ux * SC.two - uz * SC.twoSide, P.y + SC.twoUp, P.z + uz * SC.two + ux * SC.twoSide);
+      from = new THREE.Vector3(P.x, P.y + SC.twoUp, P.z);
+    } else if (preset === 'over') {
+      pos = new THREE.Vector3(at.x - ux * SC.over + uz * SC.twoSide, at.y + SC.overUp, at.z - uz * SC.over - ux * SC.twoSide);
+      look = new THREE.Vector3(P.x, P.y + 0.9, P.z);
+      from = at.clone();
+    } else if (preset === 'wide') {
+      pos = new THREE.Vector3(at.x + ux * SC.wide, P.y + SC.wideUp, at.z + uz * SC.wide);
+      look = new THREE.Vector3((at.x + P.x) / 2, (at.y + P.y + 0.9) / 2, (at.z + P.z) / 2);   // both in frame
+      from = at.clone();
+    } else if (preset === 'crane') {
+      const a = step.from ? this.sceneAnchor(c, step.from, new THREE.Vector3()) : cam.clone();
+      if (!a) return 0;
+      // up over the target (a quarter of the way in from where it starts, so it never looks straight down)
+      const b = new THREE.Vector3(at.x + (a.x - at.x) * 0.25, at.y + SC.crane, at.z + (a.z - at.z) * 0.25);
+      pos = a.clone();
+      c.move = { kind: 'crane', t: 0, dur, a, b, at };
+    } else if (preset === 'orbit') {
+      const r = Math.max(1, Math.hypot(cam.x - at.x, cam.z - at.z)), a0 = Math.atan2(cam.x - at.x, cam.z - at.z);
+      pos = cam.clone();
+      c.move = { kind: 'orbit', t: 0, dur, at, r, a0, a1: a0 + (Number.isFinite(step.deg) ? step.deg : 90) * D2R, y: cam.y };
+    } else return 0;
+    if (from && cine && cine.safe) cine.safe(from, pos.clone(), pos);   // never through a tree, a rock or the vine wall
+    const fovH = Number.isFinite(step.fov) ? step.fov : preset === 'wide' ? SC.wideFovH : SC.fovH;
+    c.shot = view.setShot({ pos, look, fov: cine ? cine.shotFov(fovH) : 50, speed: shotIn(dur), priority: 2 });
+    return dur;
+  },
+  /** the pov preset / the end: the shot blends out over `dur` s, handed back facing the main speaker */
+  sceneClearShot(c, dur) {
+    const view = this.view;
+    c.move = null;
+    if (c.shot) view.clearShot(c.shot, { face: c.run.replay ? null : this.sceneEndFace(c), speed: shotOut(dur) });
+    c.shot = 0;
+  },
+  /** what Pip faces at the end: the scene's endFace anchor, else its main speaker (the first cast entry) */
+  sceneEndFace(c) {
+    const ref = c.def.endFace || Object.keys(c.def.cast || {})[0];
+    return ref ? this.sceneAnchor(c, ref, new THREE.Vector3()) : null;
+  },
+  /** a fade step: 'out' to black, 'white', or 'in' back to the world, over dur s (blocks for it) */
+  sceneFade(c, step) {
+    const dur = Math.max(0, +step.dur || 0), to = step.fade === 'in' ? 0 : 1;
+    if (step.fade === 'white') this.ui.fadeEl.style.background = '#fff';
+    c.faded = true;
+    c.fade = { from: c.fadeA, to, t: 0, dur };
+    if (dur > 0) return { kind: 'wait', t: dur };
+    c.fade = null; c.fadeA = to;
+    this.ui.setFade(to);
+    if (to === 0) this.ui.fadeEl.style.background = '';
+    return null;
+  },
+  /** a scene actor goes: out of the scene, its own materials disposed */
+  dropActor(c, id) {
+    const a = c.actors[id];
+    if (!a) return;
+    this.scene.remove(a.root);
+    for (const m of a.mats || []) m.dispose();
+    delete c.actors[id];
+  },
+  /** the scene's own parts go: the held-out seed, its actors, a fade it left, the skip ring */
+  clearSceneParts(c) {
+    if (c.seed) { this.scene.remove(c.seed); c.seed = null; }
+    for (const id of Object.keys(c.actors)) this.dropActor(c, id);
+    c.walks = []; c.move = null; c.fade = null;
+    if (c.faded) { this.ui.setFade(0); this.ui.fadeEl.style.background = ''; c.faded = false; }
+    this.skipRing(0);
+  },
+  /** the end (the last step ran, or a skip): `after` and scene:<id> (not in replay), the shot cleared, the view mode
+   *  restored, Pip facing the main speaker (in replay: back where he stood, as he looked), control back, SCENE_END and
+   *  CUTSCENE_END, then a save (not in replay) */
+  endScene(c, { skipped = false } = {}) {
+    if (c.ended) return;
+    c.ended = true;
+    const S = this.S, view = this.view, pl = this.player, replay = c.run.replay, id = c.id;
+    if (!replay) {
+      if (!c.afterDone) apply(S, [].concat(c.def.after ?? []));
+      apply(S, ['set:scene:' + id]);
+    }
+    this.clearSceneParts(c);
+    const face = replay ? null : this.sceneEndFace(c);
+    this.sceneClearShot(c, SC.endOut);
+    if (view.mode !== c.mode) view.setMode(c.mode);
+    if (replay) { pl.place(c.pip.x, c.pip.z, c.pip.facing); view.setLook(c.pip.yaw, c.pip.pitch); }
+    else if (face) view.lookAtPoint(face.x, face.y, face.z, 0.5);   // also drops a locked look ('look', FP)
+    else view.setLook(view.yaw, view.pitch);
+    if (pl.state === 'frozen') pl.state = 'normal';   // an item-get the scene opened keeps Pip holding it up
+    this.cutscene = null;
+    this.skipScene = null;
+    this.events.emit(EV.SCENE_END, { id, skipped, replay });
+    this.events.emit(EV.CUTSCENE_END, { type: 'scene', id });
+    if (!replay) this.save(true);
+  },
+  /** skip (Use held, G.debug.scene.skip): close the open line, apply every unrun flag step and `after` in order, give the
+   *  item-gets still pending, then the same end as a watched scene: the save state matches → skipped */
+  skipCurrentScene() {
+    const c = this.cutscene;
+    if (!c || c.type !== 'scene' || c.ended || !c.def.skippable) return false;
+    this.ui.closeDialogue();
+    const rest = c.run.rest(), effects = c.run.skipRest(this.S);
+    if (!c.run.replay) {
+      apply(this.S, effects);
+      c.afterDone = true;
+      for (const s of rest) if (stepKind(s) === 'emit' && s.emit === 'item') this.sceneEmit(c, s);
+    }
+    this.endScene(c, { skipped: true });
+    return true;
+  },
+  /** drop the running scene and the queue at once (a session reset, a test's clean start): its parts go, no effects */
+  dropScenes() {
+    const c = this.cutscene;
+    if (c && c.type === 'scene') { this.clearSceneParts(c); c.ended = true; }
+    this.sceneQueue = [];
+  },
+  /** the skip ring: k (0-1) of the hold; hidden at 0 */
+  skipRing(k) {
+    let el = this.skipEl;
+    if (!el) {
+      if (!(k > 0) || typeof document === 'undefined') return;
+      el = this.skipEl = document.createElement('div');
+      el.id = 'skip-ring';
+      el.innerHTML = '<i></i><span>Skip</span>';
+      document.body.appendChild(el);
+    }
+    el.classList.toggle('show', k > 0.02);
+    el.style.setProperty('--k', clamp(k, 0, 1).toFixed(3));
   },
 };

@@ -11,8 +11,10 @@ import { ABILITY_IDS, BOSS_KEYS, ITEM_IDS, QUEST_IDS } from '../js/content/regis
 import { FLAGS, matchFlag } from '../js/content/flags.js';
 import { parse, parseEffect } from '../js/cond.js';
 import { KEY_TOKENS, TEXT_ID, TEXT_PREFIXES, TEXT_VARS } from '../js/text/tokens.js';
-import { allText, has } from '../js/text/index.js';
+import { allText, has, t as text } from '../js/text/index.js';
 import { FRAMES, PRI, VARS, introLines, seenKey } from '../js/dialogue.js';
+import { ANCHOR_RE, FADES, MAX_RUN, NO_REPLAY, SHOT_PRESETS, START_RE, STEP_KINDS, allScenes, isSceneEvent, stepEffects, stepKind } from '../js/scenes.js';
+import { EV } from '../js/events.js';
 
 // ---------------------------------------------------------------- the lint
 // The realms the lint knows: only home until the realm registry lands (S-018, INDEX §1.8). Its regions are REGIONS.
@@ -162,6 +164,65 @@ function lintMemoryLines(npcs, entries, acts) {
 const dialogueTables = async () => (existsSync(DIALOGUE_DIR) ? Promise.all(readdirSync(DIALOGUE_DIR).filter((f) => f.endsWith('.js')).sort()
   .map(async (f) => ({ file: 'js/content/dialogue/' + f, entries: (await import(new URL(f, DIALOGUE_DIR).href)).default }))) : []);
 
+// The scene scripts (S-034): js/content/scenes/<realm>.js, each `export default [scenes]` (story.md#scene-format),
+// registered by js/scenes.js at import.
+const SCENE_DIR = new URL('../js/content/scenes/', import.meta.url);
+const sceneTables = async () => Promise.all(readdirSync(SCENE_DIR).filter((f) => f.endsWith('.js')).sort()
+  .map(async (f) => ({ file: 'js/content/scenes/' + f, scenes: (await import(new URL(f, SCENE_DIR).href)).default })));
+/** the scene lint (systems.md#scenes, story.md#scene-format) → problems, each `<id>: <what>`: ids unique, a known start
+ *  (an event: start names an EV), `when` and `after` pass the condition and effect lint, an auto scene's `when` has calm,
+ *  replay: true unless the id is on NO_REPLAY, a title, every step one of the seven kinds with its fields known (shot
+ *  presets, anchors or cast ids, text ids that exist, frames, fades, flag effects, emit names in SCENE_EVENT_NAMES) and
+ *  at most MAX_RUN say steps in a row by one speaker (story rule 8) */
+function lintScenes(scenes) {
+  const out = [], ids = new Set();
+  for (const s of scenes) {
+    const id = s && typeof s.id === 'string' ? s.id : JSON.stringify(s && s.id), bad = (what) => out.push(`${id}: ${what}`);
+    if (!s || typeof s.id !== 'string' || !s.id) { bad('no id'); continue; }
+    if (ids.has(s.id)) bad('duplicate id');
+    ids.add(s.id);
+    const cast = s.cast || {}, anchorOk = (a) => typeof a === 'string' && (ANCHOR_RE.test(a) || Object.hasOwn(cast, a));
+    if (typeof s.start !== 'string' || !START_RE.test(s.start)) bad('bad start ' + s.start);
+    else if (s.start.startsWith('event:') && !EV[s.start.slice(6)]) bad('unknown event in start ' + s.start);
+    for (const x of lintCond(s.when ?? null)) bad('when ' + x);
+    if (s.start === 'auto' && !atoms(s.when).includes('calm')) bad('an auto scene\'s when lacks calm');
+    if (s.replay !== true && !NO_REPLAY.includes(s.id)) bad('replay is not true and the id is not on NO_REPLAY');
+    if (typeof s.title !== 'string' || !s.title) bad('no title');
+    for (const x of [].concat(s.after ?? []).flatMap((e) => lintEffect(e))) bad('after ' + x);
+    for (const [k, a] of Object.entries(cast)) if (!ANCHOR_RE.test(a)) bad(`cast ${k}: bad anchor ${a}`);
+    if (s.endFace !== undefined && !anchorOk(s.endFace)) bad('bad endFace ' + s.endFace);
+    if (!Array.isArray(s.steps) || !s.steps.length) { bad('no steps'); continue; }
+    let run = 0, who = null;
+    s.steps.forEach((st, i) => {
+      const k = stepKind(st), at = 'step ' + i;
+      if (!k) { bad(at + ': not one of the seven step kinds'); run = 0; who = null; return; }
+      // a say step's `wait` is its timeout ('confirm' or seconds), not a second step kind
+      if (STEP_KINDS.filter((x) => st[x] !== undefined && !(k === 'say' && x === 'wait')).length > 1) bad(at + ': more than one step kind');
+      if (k === 'say') {
+        if (!has(st.t)) bad(`${at}: unknown text id ${st.t}`);
+        if (st.say !== 'card' && !anchorOk(st.say)) bad(`${at}: unknown speaker ${st.say}`);
+        if (st.frame !== undefined && !FRAMES.includes(st.frame)) bad(`${at}: unknown frame ${st.frame}`);
+        if (st.wait !== undefined && st.wait !== 'confirm' && !(typeof st.wait === 'number' && st.wait >= 0)) bad(`${at}: a line waits for 'confirm' or seconds`);
+        run = st.say === who ? run + 1 : 1;
+        who = st.say;
+        if (run > MAX_RUN) bad(`${at}: more than ${MAX_RUN} say steps in a row by ${st.say}`);
+      } else { run = 0; who = null; }
+      if (k === 'shot' && !SHOT_PRESETS.includes(st.shot)) bad(`${at}: unknown shot preset ${st.shot}`);
+      if (k === 'emit' && !isSceneEvent(st.emit)) bad(`${at}: unknown event ${st.emit}`);
+      if (k === 'fade' && !FADES.includes(st.fade)) bad(`${at}: unknown fade ${st.fade}`);
+      if (k === 'wait' && !(typeof st.wait === 'number' && st.wait >= 0)) bad(`${at}: wait is not seconds`);
+      if (k === 'pose' && !anchorOk(st.pose)) bad(`${at}: unknown actor ${st.pose}`);
+      if (k === 'flag') {
+        const fx = stepEffects(st, { flags: {} });
+        if (!fx.length) bad(`${at}: a flag step sets nothing`);
+        for (const x of fx.flatMap((e) => lintEffect(e))) bad(`${at}: ${x}`);
+      }
+      for (const f of ['at', 'from', 'face', 'move']) if (st[f] !== undefined && !anchorOk(st[f])) bad(`${at}: bad anchor ${f}: ${st[f]}`);
+    });
+  }
+  return out;
+}
+
 describe('the content lint on today\'s content', () => {
   test('every condition parses and names known flags, items, quests, abilities, bosses and realms', () => {
     expect(CONTENT.conditions.flatMap(([c, src]) => lintCond(c).map((e) => `${src}: ${e}`))).toEqual([]);
@@ -183,6 +244,21 @@ describe('the content lint on today\'s content', () => {
     expect(NPCS.length).toBe(6);
     expect(lintTalkers(NPCS, entries)).toEqual([]);
   });
+  test('S-034: every scene script passes the scene lint, and every table in js/content/scenes is registered', async () => {
+    const tables = await sceneTables();
+    expect(tables.map((x) => x.file)).toContain('js/content/scenes/home.js');
+    const scenes = tables.flatMap((x) => x.scenes);
+    expect(lintScenes(scenes)).toEqual([]);
+    expect(scenes.map((s) => s.id).sort()).toEqual(allScenes().map((s) => s.id).sort());
+    expect(lintStorySources(scenes.flatMap((s) => [].concat(s.after ?? []).map((e) => [e, 'scene ' + s.id])))).toEqual([]);
+  });
+  test('S-034: the handovers and the Catchers\' Talk say their js/data.js text word for word through t()', () => {
+    for (const id of SEED_ORDER) {
+      for (const l of [...HANDOVER[id], ...CATCHER_TALK[id].placed, ...CATCHER_TALK[id].before]) expect({ id: l.t, text: text(l.t) }).toEqual({ id: l.t, text: l.text });
+      const say = allScenes().find((s) => s.id === 'handover-' + id).steps.filter((s) => s.say).map((s) => s.t);
+      expect(say).toEqual(HANDOVER[id].map((l) => l.t));
+    }
+  });
   test('charter: every villager has one memory line per shipped act (act 1)', async () => {
     const entries = (await dialogueTables()).flatMap((x) => x.entries);
     expect(Object.keys(MEMORY_LINES)).toEqual(['1']);   // the shipped acts: Act I (S-012); S-170, S-260, S-291 add the rest
@@ -200,6 +276,27 @@ describe('the lint catches a planted typo', () => {
     expect(lintMemoryLines(npcs.slice(0, 1), [mem('a', { priority: 40, prepend: false, when: null })], [1])).toEqual([
       't.a.mem1: a memory line is a prepend entry', 't.a.mem1: priority 40 outside the MEMORY band',
       't.a.mem1: when lacks !flag:mem:a:1', 't.a.mem1: when lacks !flag:wennaAwake (Act I)']);
+  });
+  test('S-034: the scene lint fires on each planted mistake, and passes a good scene', () => {
+    const good = { id: 't.good', realm: 'home', title: 'Good', start: 'call', when: null, cast: { hoot: 'npc:hoot' }, skippable: true, replay: true, steps: [{ shot: 'two', at: 'hoot' }, { say: 'hoot', t: 'home.npc.hoot.star.1' }, { flag: { 'calm:woods': 'next' } }, { emit: 'sfx.bossSit' }], after: ['set:scene:t.good'] };
+    expect(lintScenes([good])).toEqual([]);
+    const say = { say: 'hoot', t: 'home.npc.hoot.star.1' };
+    expect(lintScenes([good, { ...good, start: 'whenever', replay: false, title: '', when: 'flag:nope:x', after: ['give:nope'] }])).toEqual([
+      't.good: duplicate id', 't.good: bad start whenever', 't.good: when flag:nope:x: unknown flag nope:x', 't.good: replay is not true and the id is not on NO_REPLAY', 't.good: no title', 't.good: after give:nope: unknown item nope']);
+    expect(lintScenes([{ ...good, id: 't.auto', start: 'auto' }, { ...good, id: 't.ev', start: 'event:NOT_AN_EVENT' }])).toEqual(['t.auto: an auto scene\'s when lacks calm', 't.ev: unknown event in start event:NOT_AN_EVENT']);
+    expect(lintScenes([{ ...good, id: 't.auto', start: 'auto', when: ['calm', 'introDone'] }])).toEqual([]);
+    // a line's own wait (its timeout) is a field of the say step, not a second kind
+    expect(lintScenes([{ ...good, id: 't.timed', steps: [{ say: 'card', t: 'ui.test.dialogue', wait: 2.5 }, { say: 'hoot', t: 'home.npc.hoot.star.1', wait: 'confirm' }] }])).toEqual([]);
+    expect(lintScenes([{ ...good, id: 't.badwait', steps: [{ say: 'hoot', t: 'home.npc.hoot.star.1', wait: 'soon' }] }])).toEqual(['t.badwait: step 0: a line waits for \'confirm\' or seconds']);
+    expect(lintScenes([{ ...good, id: 't.steps', steps: [
+      { say: 'hoot', t: 'home.nope.1' }, { shot: 'zoom', at: 'nowhere' }, { emit: 'fx.nope' }, { fade: 'grey' }, { wait: 'soon' }, { pose: 'wenna' }, { hop: true }, { shot: 'two', say: 'hoot', t: 'home.npc.hoot.star.1' }, { flag: { 'nope:x': 1 } },
+    ] }])).toEqual([
+      't.steps: step 0: unknown text id home.nope.1', 't.steps: step 1: unknown shot preset zoom', 't.steps: step 1: bad anchor at: nowhere', 't.steps: step 2: unknown event fx.nope',
+      't.steps: step 3: unknown fade grey', 't.steps: step 4: wait is not seconds', 't.steps: step 5: unknown actor wenna', 't.steps: step 6: not one of the seven step kinds', 't.steps: step 7: more than one step kind',
+      't.steps: step 8: set:nope:x=1: unknown flag nope:x']);
+    // story rule 8: four lines in a row by one speaker pass, a fifth fails; another speaker or step starts a new run
+    expect(lintScenes([{ ...good, id: 't.four', steps: [say, say, say, say, { wait: 0 }, say] }])).toEqual([]);
+    expect(lintScenes([{ ...good, id: 't.five', steps: [say, say, say, say, say] }])).toEqual(['t.five: step 4: more than 4 say steps in a row by hoot']);
   });
   test('conditions', () => {
     expect(lintCond(['flag:wennaAwake', { any: ['met:nell', 'seen:hoot.star'] }, 'in:home.village', 'realm:home.visited', 'boss:woods', 'tod:dusk|night'])).toEqual(['cond: unknown atom seen:hoot.star']);
