@@ -21,7 +21,7 @@ import { CombatMixin } from './combat.js';
 import { TargetingMixin } from './targeting.js';
 import { InteractMixin } from './interact.js';
 import { FightMixin } from './fight.js';
-import { CutsceneMixin } from './cutscenes.js';
+import { CutsceneMixin, SceneMixin } from './cutscenes.js';
 import { AmbientMixin } from './ambient.js';
 import { SpawnMixin } from './spawn.js';
 import { DebugMixin, frozenTick } from './debug/debug.js';
@@ -80,6 +80,7 @@ export class Game {
       this.ui.onVeilClick = () => this.lock.request(true);
     }
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.playing && this.player.state !== 'dizzy') this.ui.openPause(); });
+    this.setupScenes();      // scene scripts (S-034, cutscenes.js SceneMixin): the queue and the event: starts
     this.setupDebug();
     this._call('attach', this);
   }
@@ -230,6 +231,7 @@ export class Game {
     for (const id in this.bosses) this.bosses[id].remove();
     this.enemies = []; this.projectiles = []; this.pickups = []; this.bosses = {};
     if (this.fight) this.endFight(true);
+    this.dropScenes();   // a running scene's parts and the queue go (no effects)
     this.fight = null; this.cutscene = null; this.skipScene = null;
     this.fx.ground.clear();
     this.clearHeldItem();
@@ -425,6 +427,7 @@ export class Game {
     for (const n of this.npcs) n.update(dt);
     this.tickErrands();   // parade lanterns Pip walks past with Ribbit close behind (interact.js)
     if (this.cutscene) this.updateCutscene(dt);
+    else this.pumpScenes(dt);   // a queued scene starts once the world is calm (cutscenes.js SceneMixin)
     this.updateSpawning(dt);
     this.updateRegrowth(dt);
     this.updateRegion(dt);
@@ -511,7 +514,7 @@ export class Game {
   }
 }
 
-Object.assign(Game.prototype, CombatMixin, TargetingMixin, InteractMixin, FightMixin, CutsceneMixin, AmbientMixin, SpawnMixin, DebugMixin);
+Object.assign(Game.prototype, CombatMixin, TargetingMixin, InteractMixin, FightMixin, CutsceneMixin, SceneMixin, AmbientMixin, SpawnMixin, DebugMixin);
 
 const _m = new THREE.Matrix4();
 const _blob = { x: 0, y: 0, z: 0, r: 0 };

@@ -27,6 +27,8 @@ const ATOMS = {
   'quest:<id>>=<n> (done)': [['quest:mq-ch8>=2', save({ quests: { 'mq-ch8': 'done' } })], ['quest:mq-ch8>=0', save()]],
   'quest:<id>=done': [['quest:ss-07=done', save({ quests: { 'ss-07': 'done' } })], ['quest:ss-07=done', save({ quests: { 'ss-07': 4 } })]],
   'quest:<id>.active': [['quest:ss-10.active', save({ quests: { 'ss-10': 0 } })], ['quest:ss-10.active', save({ quests: { 'ss-10': 'done' } })]],
+  // S-034: the scene runtime's calm (js/cutscenes.js sceneCtx fills ctx.calm)
+  'calm': [['calm', save(), { calm: true }], ['calm', save(), { calm: false }]],
   'seeds>=<n> (placed)': [['seeds>=1', save({ seeds: { woods: 2, peaks: 0, shores: 0 } })], ['seeds>=1', save({ seeds: { woods: 1, peaks: 1, shores: 1 } })]],
   'seedsHome>=<n> (carried or placed)': [['seedsHome>=2', save({ seeds: { woods: 1, peaks: 2, shores: 0 } })], ['seedsHome>=2', save({ seeds: { woods: 1, peaks: 0, shores: 0 } })]],
   'beacons>=<n>': [['beacons>=2', withFlags({ 'beacon:pinewhistle': 1, 'beacon:archwater': 2, 'beat:beacon1': true })], ['beacons>=2', withFlags({ 'beacon:pinewhistle': 1, 'beat:beacon1': true })]],

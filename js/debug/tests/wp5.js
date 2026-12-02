@@ -461,7 +461,7 @@ export default function register(suite) {
         rows[id] = { min: +min.toFixed(3), room: b.room, keepOut: b.keepOut, coll, n };
         t.ok(min > b.room - 0.15, id + ': held at its room while it dies (was 0.04 m: inside the body)', rows[id]);
         t.eq(coll, n, id + ': its body collider stays while it dies');
-        if (b.sat) { t.ok(game.cutscene && game.cutscene.type === 'handover', id + ': sat down, the handover started'); D.scene.skip(); t.dlgDone(); }
+        if (b.sat) { t.ok(game.cutscene && game.cutscene.type === 'scene' && game.cutscene.id === 'handover-' + id, id + ': sat down, the handover started'); D.scene.skip(); t.dlgDone(); }
         game.endFight(true); D.pose('spawn'); t.frames(2);
       }
       t.note('dying', rows);

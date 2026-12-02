@@ -69,8 +69,9 @@ export const BOSSES = {
 };
 
 // The Catchers' handover (S-005, S-006; story.md #I.2): a guardian with an entry here sits down after its first win
-// instead of bursting, says these lines and hands its Starseed over (cutscenes.js startHandover); `t` is the text id.
-// All three Catchers have one, so no guardian's first win drops a Starseed pick-up any more
+// instead of bursting, says these lines and hands its Starseed over; `t` is the text id. All three Catchers have one, so
+// no guardian's first win drops a Starseed pick-up any more. Since S-034 the scenes handover-<id>
+// (js/content/scenes/home.js) say them from js/text/en/home.js; the texts here stay as the word-for-word reference
 export const HANDOVER = {
   woods: [
     { t: 'home.handover.woods.1', text: 'Hmph. Fine. FINE. Take it.' },
@@ -88,8 +89,8 @@ export const HANDOVER = {
     { t: 'home.handover.peaks.3', text: 'You will keep it warm? Promise? ...Hop to it, then.' },
   ],
 };
-// What a sitting Catcher says to Talk until the bloom (interact.js talkCatcher): `placed` once its seed is in the
-// pedestal, else the `before` lines in turn (a runtime counter, not saved)
+// What a sitting Catcher says to Talk until the bloom (interact.js talkCatcher, through t(), S-034): `placed` once its
+// seed is in the pedestal, else the `before` lines in turn (a runtime counter, not saved)
 export const CATCHER_TALK = {
   woods: {
     placed: [{ t: 'home.catcher.woods.placed', text: 'Look. They glow on their own again. I am still grumpy. On principle.' }],

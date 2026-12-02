@@ -411,9 +411,16 @@ export const DebugMixin = {
         if (n !== undefined && game.S && game.S.flags) game.S.flags[DAY_FLAG] = Math.max(0, Math.floor(+n || 0));
         return dayIndex(game.S);
       },
-      /** the running scene: skip() calls game.skipScene (registered by a cutscene that can be skipped) → true, else false */
+      /** scenes (S-034): skip() calls game.skipScene (registered by a cutscene that can be skipped) → true, else false;
+       *  play(id) queues scene id (it starts once the world is calm) and replay(id) plays it from the journal, changing
+       *  nothing → true when started or queued; queue() → the waiting scenes [{ id, replay, force }]; current() → the
+       *  running scene { id, replay, step (steps run), steps } or null */
       scene: {
         skip() { if (typeof game.skipScene !== 'function') return false; game.skipScene(); return true; },
+        play(id) { return game.playScene(id); },
+        replay(id) { return game.replayScene(id); },
+        queue() { return (game.sceneQueue || []).map((q) => ({ id: q.id, replay: q.replay, force: q.force })); },
+        current() { const c = game.cutscene; return c && c.type === 'scene' ? { id: c.id, replay: c.run.replay, step: c.run.i, steps: c.run.steps.length } : null; },
       },
     };
     this.gpuT = null;

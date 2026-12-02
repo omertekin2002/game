@@ -682,7 +682,7 @@ async function main() {
       if (!(await page.evaluate(() => window.G.debug.killBoss()))) fail(`G.debug.killBoss() found no ${id} boss to beat`);
       await framesUntil(`the ${id} guardian to be beaten`, `S.bosses['${id}'] === true`, 20);
       // the handover (S-005, S-006): no Starseed drops; the cutscene's three lines, then the shipped item-get
-      if ((await state()).cutscene !== 'handover') fail(`the ${id} win did not start the handover: ${JSON.stringify(await state())}`);
+      if ((await state()).cutscene !== 'scene' || await page.evaluate(() => window.G.game.cutscene.id) !== 'handover-' + id) fail(`the ${id} win did not start the handover: ${JSON.stringify(await state())}`);
       if (await page.evaluate((id) => window.G.game.pickups.some((q) => q.kind === 'seed' && q.seedId === id), id)) fail(`a ${id} Starseed dropped at the handover`);
       const lines = [];
       for (let k = 0; k < 2; k++) {
