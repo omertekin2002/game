@@ -3,7 +3,7 @@
 // freeze) run on sim time (later / tickLater), so they hold while a menu or the shop pauses the world.
 import * as THREE from 'three';
 import { sfx } from './core.js';
-import { BOSSES, CFG, SEED_ORDER, SEEDS, ERRANDS, SECRETS, HANDOVER, CATCHER_TALK, progress, errands, secrets, reasonFor, hootStar, memoryLine } from './data.js';
+import { BOSSES, CFG, SEED_ORDER, SEEDS, ERRANDS, SECRETS, HANDOVER, CATCHER_TALK, progress, errands, secrets, reasonFor } from './data.js';
 import { NPC } from './npcs.js';
 import { Boss } from './bosses.js';
 import { Pickup } from './entities.js';
@@ -188,37 +188,24 @@ export const InteractMixin = {
       if (e && this.state === 'play' && !this.leaving) this.errandTalk(npc, e);
     };
     // an NPC with `talk` (a realm short) speaks from the dialogue tables (js/dialogue.js, S-032b): the picked entry's
-    // lines, then its effects. With no entry that holds it falls back to its shipped lines(S) below. A prepend entry
-    // (Shellby's myth instalments, S-008/S-033a) is the one box before the lines; without one, the villager's memory
-    // line for this act (data.js MEMORY_LINES, S-012) takes that place, so an instalment wins and the memory line
-    // waits for the next Talk
+    // lines, then its effects. A prepend entry is the one box before the lines: Shellby's myth instalments (S-008) or
+    // Hoot's star (S-011b) in the COUNT band, else the villager's memory line for this act (S-012) in the MEMORY band,
+    // so an instalment or the star wins and the memory line waits for the next Talk (S-033a/b)
     const picked = npc.def.talk ? pickDialogue(npc.id, S, this.talkCtx()) : null;
     if (picked && picked.lines.length) {
-      const mem = picked.pre ? null : memoryLine(npc.id, S);
-      const lines = textOf(picked);
-      this.ui.say(mem ? [mem.text, ...lines] : lines, {
+      this.ui.say(textOf(picked), {
         name: npc.name, portrait: npc.key, frame: picked.main.frame,
         onDone: () => {
-          let dirty = afterTalk(picked, S).length > 0;
-          if (mem) { S.flags[mem.key] = true; dirty = true; }
-          if (dirty) this.save(true);
+          if (afterTalk(picked, S).length) this.save(true);
           after();
         },
       });
       return;
     }
-    // a box before the lines, told once and marked in S.flags[key]: Hoot noticing the moving light at night (data.js
-    // HOOT_STAR, S-011b); else the villager's memory line for this act (data.js MEMORY_LINES, S-012). At most one such
-    // box per Talk: the star wins and the memory line waits for the next Talk
-    const inst = (npc.id === 'hoot' ? hootStar(S, S.tod * 24) : null) || memoryLine(npc.id, S);
-    const lines = inst ? [inst.text, ...npc.def.lines(S)] : npc.def.lines(S);
-    this.ui.say(lines, {
-      name: npc.name, portrait: npc.key,
-      onDone: () => {
-        if (inst) { S.flags[inst.key] = true; this.save(true); }
-        after();
-      },
-    });
+    // no entry holds: the shipped lines(S). Every home villager has a catch-all entry, so in normal play an NPC with
+    // `talk` never gets here; G.debug.dialogue.fallbacks() counts the Talks that do
+    if (npc.def.talk) this.dlgFallbacks = (this.dlgFallbacks || 0) + 1;
+    this.ui.say(npc.def.lines(S), { name: npc.name, portrait: npc.key, onDone: after });
   },
   /** a talk with an errand's villager ended: start the errand (its items appear) or finish it (the reward, once). A
    *  `follow` errand under way sets the villager following Pip (again after a Continue, which sends him home) */
