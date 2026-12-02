@@ -1,12 +1,26 @@
 // Save schema: version, fresh state, migration and load-time validation.
 // Pure module (no Three.js, DOM or localStorage) so `bun test` can import it. js/game.js does the storage.
-import { BOSSES, CFG, SECRETS, SEED_ORDER } from './data.js';
+import { CFG, SEED_ORDER } from './data.js';
 
 // Bump when the save layout changes, and add a MIGRATIONS step from the previous version.
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 // A story flag key (S.flags): letters (camelCase milestones like `wennaAwake`), digits and `:_.-`, 1-48 characters
 export const FLAG_KEY = /^[A-Za-z0-9:_.-]{1,48}$/;
+
+// A content id (v8, docs/roadmap/bible/systems.md#save-v8): items, quests, abilities, dungeons, realms, keepsakes, boss
+// and plushie keys. Lower case, digits, `_` and `-` (quest ids are `mq-act1`, `ss-07`), then any `:`-separated parts
+// (`.` also allowed there); at most ID_MAX characters. normalize checks only this shape, never a content registry (js/content/registry.js serves the
+// content lint), so an unknown, renamed or lazily loaded id never deletes progress.
+export const ID_RE = /^[a-z0-9_-]+(:[a-z0-9_.-]+)*$/;
+export const ID_MAX = 64;
+export const isId = (k) => typeof k === 'string' && k.length <= ID_MAX && ID_RE.test(k);
+// A travel key (v8 `travel`): `bench:<realm>:<id>`, `gate:<realm>`, `chart:<realm>`. js/content/registry.js re-exports it
+export const TRAVEL_KEY = /^(bench|gate|chart):[a-z_]{1,16}(:[a-z0-9_]{1,16})?$/;
+// A visited key (v8): home's region index "0".."4", or "<realm>:<regionId>" for any other realm
+const isVisitedKey = (k) => /^[0-4]$/.test(k) || (isId(k) && k.includes(':'));
+// The realm a save without a usable one is in: home, at its saved spot (or the Tree)
+export const HOME_REALM = 'home';
 
 export function freshState(seed) {
   return {
@@ -18,7 +32,13 @@ export function freshState(seed) {
     rematches: {},             // v5: guardian rematches won after the bloom: guardian id (BOSSES key) → true (data.js REMATCH)
     secrets: {},               // v6: landmark keepsakes found: keepsake id (data.js SECRETS) → true
     flags: {},                 // v7: story flags, seen lines, gates and choices: key → true | finite number (docs/roadmap/bible/systems.md#flags)
+    ...v8Fields(),             // v8: the realm Pip is in and the content containers (docs/roadmap/bible/systems.md#save-v8)
   };
+}
+
+// The fields v8 adds, empty: Pip in home (px/pz/facing belong to realm.id), and nothing in any container yet
+export function v8Fields() {
+  return { realm: { id: HOME_REALM, spawn: null }, items: {}, quests: {}, abilities: {}, travel: {}, bestiary: {}, dungeons: {} };
 }
 
 // MIGRATIONS[n] turns a version-n save into a version-(n + 1) save. Steps run in order up to SAVE_VERSION.
@@ -34,6 +54,8 @@ export const MIGRATIONS = {
   5: (s) => ({ ...s, secrets: {} }),
   // v6 → v7: the generic story flags map. Every v6 field is kept; the flags a v6 save already earned are derived (v7Flags)
   6: (s) => ({ ...s, flags: v7Flags(s) }),
+  // v7 → v8: the realm position and the generic content containers. Every v7 field (flags included) is kept; Pip is in home
+  7: (s) => ({ ...s, ...v8Fields() }),
 };
 
 // The flags a v6 save has already earned: `bloom` mirrors the shipped `ending`, and each guardian beaten gets its calm
@@ -56,6 +78,29 @@ const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
 const clampNum = (x, lo, hi, dflt) => { const n = num(x); return n === null ? dflt : Math.min(hi, Math.max(lo, n)); };
 const wrap01 = (x) => { let t = x % 1; if (t < 0) t += 1; return t >= 1 || t === 0 ? 0 : t; }; // keeps in-range values exact
 const flags = (x) => { const o = {}; if (isObj(x)) for (const k of Object.keys(x)) if (x[k]) o[k] = true; return o; };
+const isInt = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
+// A map whose keys pass `key` and whose values `val` maps to a kept value (undefined drops the entry). A JSON
+// `__proto__` key is an own property that ID_RE accepts; assigning it would set the result's prototype, so it is skipped
+function idMap(x, val, key = isId) {
+  const o = {};
+  if (isObj(x)) for (const [k, v] of Object.entries(x)) { if (k === '__proto__' || !key(k)) continue; const w = val(v); if (w !== undefined) o[k] = w; }
+  return o;
+}
+const onlyTrue = (v) => (v === true ? true : undefined);
+const truthy = (v) => (v ? true : undefined);
+
+// One dungeon's state (v8): only the known fields with the right shape are kept, so a sparse entry stays sparse
+// (a dungeon never entered stores nothing). blocks cells are bounded to 0..255; the dungeon checks its own grid on load.
+function dungeon(x) {
+  if (!isObj(x)) return undefined;
+  const o = {};
+  if (isInt(x.keys, 0, 9)) o.keys = x.keys;
+  for (const k of ['bigKey', 'map', 'compass', 'flip']) if (typeof x[k] === 'boolean') o[k] = x[k];
+  if (isInt(x.stage, 0, 2)) o.stage = x.stage;
+  for (const k of ['open', 'plates', 'levers']) if (isObj(x[k])) o[k] = idMap(x[k], onlyTrue);
+  if (isObj(x.blocks)) o.blocks = idMap(x.blocks, (c) => (Array.isArray(c) && c.length === 2 && isInt(c[0], 0, 255) && isInt(c[1], 0, 255) ? [c[0], c[1]] : undefined));
+  return o;
+}
 
 // Bring a raw save up to SAVE_VERSION. Returns a new object, or null for anything unusable:
 // not an object, no integer `v`, `v` newer than SAVE_VERSION, a missing step, or no `seed`.
@@ -92,15 +137,21 @@ export function normalize(s, seed) {
   out.seeds = { ...f.seeds };
   if (isObj(s.seeds)) for (const id of SEED_ORDER) out.seeds[id] = Math.round(clampNum(s.seeds[id], 0, 2, 0));
   out.chests = flags(s.chests);
-  out.bosses = flags(s.bosses);
-  out.visited = flags(s.visited);
   out.shells = flags(s.shells);
-  out.plushies = {};
-  if (isObj(s.plushies)) for (const id of Object.keys(BOSSES)) if (s.plushies[id] === true) out.plushies[id] = true;   // guardian ids, true only
-  out.rematches = {};
-  if (isObj(s.rematches)) for (const id of Object.keys(BOSSES)) if (s.rematches[id]) out.rematches[id] = true;   // guardian ids, as flags
-  out.secrets = {};
-  if (isObj(s.secrets)) for (const { id } of SECRETS) if (s.secrets[id] === true) out.secrets[id] = true;   // keepsake ids, true only
+  // v8: the guardian and keepsake maps keep the bare v6 ids (all of them ID_RE ids) and any other ID_RE key, so new
+  // realms' bosses (`<arena realm>:<boss>`), plushies (`plush:mote`) and keepsakes (`<realm>:k<n>`) survive
+  out.bosses = idMap(s.bosses, truthy);         // as flags
+  out.plushies = idMap(s.plushies, onlyTrue);   // true only
+  out.rematches = idMap(s.rematches, truthy);   // as flags
+  out.secrets = idMap(s.secrets, onlyTrue);     // true only
+  out.visited = idMap(s.visited, truthy, isVisitedKey);   // home's "0".."4" and "<realm>:<regionId>", as flags
+  // v8 containers: shape-only (docs/roadmap/bible/systems.md#save-v8)
+  out.items = idMap(s.items, (v) => (Number.isInteger(v) && v >= 1 ? Math.min(v, 999) : undefined));   // count 1-999
+  out.quests = idMap(s.quests, (v) => (v === 'done' || isInt(v, 0, 63) ? v : undefined));            // step 0-63 or 'done'
+  out.abilities = idMap(s.abilities, onlyTrue);
+  out.travel = idMap(s.travel, onlyTrue, (k) => TRAVEL_KEY.test(k));
+  out.bestiary = idMap(s.bestiary, (v) => (Number.isInteger(v) && v >= 0 ? Math.min(v, 9999) : undefined));   // times poofed / calmed
+  out.dungeons = idMap(s.dungeons, dungeon);
   out.flags = {};
   if (isObj(s.flags)) {   // valid keys only, each true or a finite number (0 included); anything else is dropped
     for (const [k, v] of Object.entries(s.flags)) if (FLAG_KEY.test(k) && (v === true || (typeof v === 'number' && Number.isFinite(v)))) out.flags[k] = v;
@@ -114,6 +165,16 @@ export function normalize(s, seed) {
   out.px = px !== null && pz !== null ? px : null;
   out.pz = px !== null && pz !== null ? pz : null;
   out.facing = s.facing === null ? null : num(s.facing) ?? f.facing;
+  // v8: px/pz/facing belong to realm.id. A well-formed id is kept even when this build has no such realm (Continue
+  // starts at the Tree in home for that session; js/game.js). A malformed or missing realm → home, and the position,
+  // which belongs to no known realm, is dropped so Pip lands at the Tree.
+  const r = s.realm;
+  if (isObj(r) && isId(r.id)) {
+    out.realm = { id: r.id, spawn: typeof r.spawn === 'string' && r.spawn.length >= 1 && r.spawn.length <= 24 ? r.spawn : null };
+  } else {
+    out.realm = { id: HOME_REALM, spawn: null };
+    out.px = out.pz = null;
+  }
   return out;
 }
 

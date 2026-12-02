@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { CFG, SECRETS, SEED_ORDER } from '../js/data.js';
-import { FLAG_KEY, MIGRATIONS, SAVE_VERSION, freshState, loadSave, migrate, normalize, v7Flags } from '../js/save.js';
+import { FLAG_KEY, ID_RE, MIGRATIONS, SAVE_VERSION, TRAVEL_KEY, freshState, isId, loadSave, migrate, normalize, v7Flags, v8Fields } from '../js/save.js';
 
 const SEED = 7151;
 const roundTrip = (s) => JSON.parse(JSON.stringify(s));
@@ -19,7 +19,7 @@ function midGame() {
     chests: { c0: true, c5: true, c11: true },
     bosses: { woods: true, peaks: true },
     shopHeart: true, ending: false, tod: 0.8125,
-    visited: { village: true, woods: true, peaks: true },
+    visited: { 0: true, 1: true, 2: true },
     introDone: true, controlsSeen: true, playTime: 1834.25,
     px: 12.5, pz: -40.25, facing: -1.25,
     errands: { clover: 1 }, shells: { shell2: true, shell4: true },
@@ -27,12 +27,28 @@ function midGame() {
     rematches: {},
     secrets: { acorn: true },
     flags: { ...MID_FLAGS, wennaAwake: true, 'planting': 0 },
+    // v8: in home, with something in every container (the ids are the bible's examples, unknown to this build)
+    realm: { id: 'home', spawn: null },
+    items: { hook: 1, bun: 4, potion_belt: 2 },
+    quests: { 'ss-07': 'done', 'mq-ch8': 2, first_step: 0 },
+    abilities: { glide: true },
+    travel: { 'bench:kettle:b2': true, 'gate:home': true, 'chart:duskwick': true },
+    bestiary: { slime: 12, bat: 0, 'whistlehollow:mossmantle': 1 },
+    dungeons: { under_roots: { keys: 2, bigKey: true, map: true, compass: false, flip: false, stage: 1, open: { d1: true }, plates: { p2: true }, levers: {}, blocks: { b1: [3, 4], b2: [0, 255] } } },
   };
+}
+
+const V8_KEYS = Object.keys(v8Fields());
+const without = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
+
+// A v7 save as main wrote it (SAVE_VERSION 7: no realm or content containers yet)
+function v7Save() {
+  return { ...without(midGame(), V8_KEYS), v: 7 };
 }
 
 // A v6 save as main wrote it (SAVE_VERSION 6: no flags yet)
 function v6Save() {
-  const { flags, ...s } = midGame();
+  const { flags, ...s } = v7Save();
   return { ...s, v: 6 };
 }
 
@@ -60,15 +76,21 @@ function expectPlayable(s) {
   expect(s.potions).toBeGreaterThanOrEqual(0);
   expect(s.potions).toBeLessThanOrEqual(CFG.potionMax);
   expect([1, 2]).toContain(s.swordLevel);
-  for (const k of ['seeds', 'chests', 'bosses', 'visited', 'errands', 'shells', 'plushies', 'rematches', 'secrets', 'flags']) {
+  for (const k of ['seeds', 'chests', 'bosses', 'visited', 'errands', 'shells', 'plushies', 'rematches', 'secrets', 'flags', ...V8_KEYS]) {
     expect(s[k] !== null && typeof s[k] === 'object' && !Array.isArray(s[k])).toBe(true);
   }
   for (const id of SEED_ORDER) expect([0, 1, 2]).toContain(s.seeds[id]);
   for (const k of Object.keys(s.errands)) expect([1, 2]).toContain(s.errands[k]);
   for (const k of Object.keys(s.shells)) expect(s.shells[k]).toBe(true);
-  for (const k of Object.keys(s.plushies)) { expect(['woods', 'shores', 'peaks']).toContain(k); expect(s.plushies[k]).toBe(true); }
-  for (const k of Object.keys(s.rematches)) { expect(['woods', 'shores', 'peaks']).toContain(k); expect(s.rematches[k]).toBe(true); }
-  for (const k of Object.keys(s.secrets)) { expect(SECRETS.map((q) => q.id)).toContain(k); expect(s.secrets[k]).toBe(true); }
+  for (const m of ['bosses', 'plushies', 'rematches', 'secrets', 'items', 'quests', 'abilities', 'bestiary', 'dungeons']) for (const k of Object.keys(s[m])) expect(isId(k)).toBe(true);
+  for (const m of ['bosses', 'plushies', 'rematches', 'secrets', 'abilities', 'travel']) for (const v of Object.values(s[m])) expect(v).toBe(true);
+  for (const k of Object.keys(s.visited)) expect(/^[0-4]$/.test(k) || (isId(k) && k.includes(':'))).toBe(true);
+  for (const k of Object.keys(s.travel)) expect(TRAVEL_KEY.test(k)).toBe(true);
+  for (const v of Object.values(s.items)) expect(Number.isInteger(v) && v >= 1 && v <= 999).toBe(true);
+  for (const v of Object.values(s.quests)) expect(v === 'done' || (Number.isInteger(v) && v >= 0 && v <= 63)).toBe(true);
+  for (const v of Object.values(s.bestiary)) expect(Number.isInteger(v) && v >= 0 && v <= 9999).toBe(true);
+  expect(isId(s.realm.id)).toBe(true);
+  expect(s.realm.spawn === null || (typeof s.realm.spawn === 'string' && s.realm.spawn.length >= 1 && s.realm.spawn.length <= 24)).toBe(true);
   for (const [k, v] of Object.entries(s.flags)) { expect(FLAG_KEY.test(k)).toBe(true); expect(v === true || (typeof v === 'number' && Number.isFinite(v))).toBe(true); }
   for (const k of ['shopHeart', 'ending', 'introDone', 'controlsSeen']) expect(typeof s[k]).toBe('boolean');
   expect(s.tod).toBeGreaterThanOrEqual(0);
@@ -120,23 +142,23 @@ describe('round trip', () => {
 
 describe('migrate', () => {
   test('the current version needs no steps', () => {
-    expect(SAVE_VERSION).toBe(7);
-    expect(Object.keys(MIGRATIONS)).toEqual(['2', '3', '4', '5', '6']);
+    expect(SAVE_VERSION).toBe(8);
+    expect(Object.keys(MIGRATIONS)).toEqual(['2', '3', '4', '5', '6', '7']);
     expect(migrate(roundTrip(midGame()))).toEqual(midGame());
   });
 
-  test.each([['mid-game', false], ['after the ending', true]])('a v2 save (%s) migrates to v7 with every field kept', (_name, ending) => {
+  test.each([['mid-game', false], ['after the ending', true]])('a v2 save (%s) migrates to v8 with every field kept', (_name, ending) => {
     const v2 = roundTrip(v2Save(ending));
     const flags = ending ? END_FLAGS : MID_FLAGS;
     const m = migrate(v2);
-    expect(m).toEqual({ ...v2, v: 7, errands: {}, shells: {}, plushies: {}, rematches: {}, secrets: {}, flags });
+    expect(m).toEqual({ ...v2, v: 8, ...v8Fields(), errands: {}, shells: {}, plushies: {}, rematches: {}, secrets: {}, flags });
     expect(v2.v).toBe(2); // input untouched
     const s = loadSave(roundTrip(v2Save(ending)), SEED);
     expectPlayable(s);
-    expect(s).toEqual({ ...v2, v: 7, errands: {}, shells: {}, plushies: {}, rematches: {}, secrets: {}, flags });   // normalize keeps every v2 field as it was
+    expect(s).toEqual({ ...v2, v: 8, ...v8Fields(), errands: {}, shells: {}, plushies: {}, rematches: {}, secrets: {}, flags });   // normalize keeps every v2 field as it was
   });
 
-  test.each([['mid-game', false], ['after the ending with both errands done', true]])('a v3 save (%s) migrates to v7 with every field kept and no plushies', (_name, ending) => {
+  test.each([['mid-game', false], ['after the ending with both errands done', true]])('a v3 save (%s) migrates to v8 with every field kept and no plushies', (_name, ending) => {
     const { plushies, rematches, secrets, ...base } = v6Save();
     const flags = ending ? END_FLAGS : MID_FLAGS;
     const v3 = roundTrip(ending
@@ -144,18 +166,18 @@ describe('migrate', () => {
         errands: { clover: 2, ribbit: 2 }, shells: { shell1: true, shell2: true, shell3: true, shell4: true, shell5: true, lantern1: true, lantern2: true, lantern3: true, lantern4: true } }
       : { ...base, v: 3 });
     const m = migrate(v3);
-    expect(m).toEqual({ ...v3, v: 7, plushies: {}, rematches: {}, secrets: {}, flags });
+    expect(m).toEqual({ ...v3, v: 8, ...v8Fields(), plushies: {}, rematches: {}, secrets: {}, flags });
     expect(v3.v).toBe(3); // input untouched
     const s = loadSave(roundTrip(v3), SEED);
     expectPlayable(s);
-    expect(s).toEqual({ ...v3, v: 7, plushies: {}, rematches: {}, secrets: {}, flags });   // normalize keeps every v3 field (errands and shells included)
+    expect(s).toEqual({ ...v3, v: 8, ...v8Fields(), plushies: {}, rematches: {}, secrets: {}, flags });   // normalize keeps every v3 field (errands and shells included)
   });
 
   test('a v3 save that already carries a plushies field still starts it empty', () => {
-    expect(migrate({ ...roundTrip(midGame()), v: 3, plushies: { woods: true } })).toMatchObject({ v: 7, plushies: {}, rematches: {}, secrets: {} });
+    expect(migrate({ ...roundTrip(midGame()), v: 3, plushies: { woods: true } })).toMatchObject({ v: 8, plushies: {}, rematches: {}, secrets: {} });
   });
 
-  test.each([['mid-game', false], ['after the ending, everything bought and done', true]])('a v4 save (%s) migrates to v7 with every field kept and no rematches', (_name, ending) => {
+  test.each([['mid-game', false], ['after the ending, everything bought and done', true]])('a v4 save (%s) migrates to v8 with every field kept and no rematches', (_name, ending) => {
     const { rematches, secrets, ...base } = v6Save();
     const flags = ending ? END_FLAGS : MID_FLAGS;
     const v4 = roundTrip(ending
@@ -164,18 +186,18 @@ describe('migrate', () => {
         plushies: { woods: true, shores: true, peaks: true } }
       : { ...base, v: 4 });
     const m = migrate(v4);
-    expect(m).toEqual({ ...v4, v: 7, rematches: {}, secrets: {}, flags });
+    expect(m).toEqual({ ...v4, v: 8, ...v8Fields(), rematches: {}, secrets: {}, flags });
     expect(v4.v).toBe(4); // input untouched
     const s = loadSave(roundTrip(v4), SEED);
     expectPlayable(s);
-    expect(s).toEqual({ ...v4, v: 7, rematches: {}, secrets: {}, flags });   // normalize keeps every v4 field (plushies, errands and shells included)
+    expect(s).toEqual({ ...v4, v: 8, ...v8Fields(), rematches: {}, secrets: {}, flags });   // normalize keeps every v4 field (plushies, errands and shells included)
   });
 
   test('a v4 save that already carries a rematches field still starts it empty', () => {
-    expect(migrate({ ...roundTrip(midGame()), v: 4, rematches: { woods: true } })).toMatchObject({ v: 7, rematches: {}, secrets: {} });
+    expect(migrate({ ...roundTrip(midGame()), v: 4, rematches: { woods: true } })).toMatchObject({ v: 8, rematches: {}, secrets: {} });
   });
 
-  test.each([['mid-game', false], ['after the ending, every rematch won', true]])('a v5 save (%s) migrates to v7 with every field kept and no secrets', (_name, ending) => {
+  test.each([['mid-game', false], ['after the ending, every rematch won', true]])('a v5 save (%s) migrates to v8 with every field kept and no secrets', (_name, ending) => {
     const { secrets, ...base } = v6Save();
     const flags = ending ? END_FLAGS : MID_FLAGS;
     const v5 = roundTrip(ending
@@ -184,15 +206,15 @@ describe('migrate', () => {
         plushies: { woods: true, shores: true, peaks: true }, rematches: { woods: true, shores: true, peaks: true } }
       : { ...base, v: 5 });
     const m = migrate(v5);
-    expect(m).toEqual({ ...v5, v: 7, secrets: {}, flags });
+    expect(m).toEqual({ ...v5, v: 8, ...v8Fields(), secrets: {}, flags });
     expect(v5.v).toBe(5); // input untouched
     const s = loadSave(roundTrip(v5), SEED);
     expectPlayable(s);
-    expect(s).toEqual({ ...v5, v: 7, secrets: {}, flags });   // normalize keeps every v5 field (rematches, plushies, errands and shells included)
+    expect(s).toEqual({ ...v5, v: 8, ...v8Fields(), secrets: {}, flags });   // normalize keeps every v5 field (rematches, plushies, errands and shells included)
   });
 
   test('a v5 save that already carries a secrets field still starts it empty', () => {
-    expect(migrate({ ...roundTrip(midGame()), v: 5, secrets: { acorn: true } })).toMatchObject({ v: 7, secrets: {} });
+    expect(migrate({ ...roundTrip(midGame()), v: 5, secrets: { acorn: true } })).toMatchObject({ v: 8, secrets: {} });
   });
 
   test('a v6 save with every keepsake found round-trips losslessly', () => {
@@ -209,13 +231,13 @@ describe('migrate', () => {
     expect(loadSave(roundTrip(back), SEED)).toEqual(s);
   });
 
-  test('a migrated v2 save round-trips as v7', () => {
+  test('a migrated v2 save round-trips as v8', () => {
     const s = loadSave(roundTrip(v2Save(true)), SEED);
     expect(loadSave(roundTrip(s), SEED)).toEqual(s);
   });
 
   test('a v2 save that already carries errand fields still starts them empty', () => {
-    expect(migrate({ ...roundTrip(v2Save()), errands: { clover: 2 }, shells: { shell1: true } })).toMatchObject({ v: 7, errands: {}, shells: {}, plushies: {}, rematches: {}, secrets: {} });
+    expect(migrate({ ...roundTrip(v2Save()), errands: { clover: 2 }, shells: { shell1: true } })).toMatchObject({ v: 8, errands: {}, shells: {}, plushies: {}, rematches: {}, secrets: {} });
   });
 
   test('runs an older-version step and stamps the current version', () => {
@@ -233,7 +255,7 @@ describe('migrate', () => {
     const m = migrate(v1, steps);
     expect(calls).toEqual([1]);
     expect(m.v).toBe(SAVE_VERSION);
-    expect(m.errands).toEqual({}); // then the real v2 → v3, v3 → v4, v4 → v5, v5 → v6 and v6 → v7 steps
+    expect(m.errands).toEqual({}); // then the real v2 → v3, v3 → v4, v4 → v5, v5 → v6, v6 → v7 and v7 → v8 steps
     expect(m.plushies).toEqual({});
     expect(m.rematches).toEqual({});
     expect(m.secrets).toEqual({});
@@ -272,7 +294,7 @@ describe('migrate', () => {
     ['a string v', { v: '2', seed: SEED }],
     ['v of 0', { v: 0, seed: SEED }],
     ['a newer v', { ...freshState(SEED), v: SAVE_VERSION + 1 }],
-    ['a v8 save', { ...freshState(SEED), v: 8 }],
+    ['a v9 save', { ...freshState(SEED), v: 9 }],
     ['no seed', { ...freshState(SEED), seed: undefined }],
     ['a null seed', { ...freshState(SEED), seed: null }],
   ])('returns null for %s', (_name, raw) => {
@@ -289,7 +311,7 @@ describe('normalize', () => {
     return s;
   };
 
-  test.each(['chests', 'bosses', 'visited', 'shells', 'errands', 'plushies', 'rematches', 'secrets', 'flags'])('null, array or string %s becomes an empty object', (k) => {
+  test.each(['chests', 'bosses', 'visited', 'shells', 'errands', 'plushies', 'rematches', 'secrets', 'flags', 'items', 'quests', 'abilities', 'travel', 'bestiary', 'dungeons'])('null, array or string %s becomes an empty object', (k) => {
     for (const bad of [null, [true, true], 'x', 3]) expect(load({ [k]: bad })[k]).toEqual({});
   });
 
@@ -302,20 +324,20 @@ describe('normalize', () => {
     expect(load({ shells: { shell1: 1, shell2: 'yes', shell3: false, shell4: 0 } }).shells).toEqual({ shell1: true, shell2: true });
   });
 
-  test('rematches keep only guardian ids, as flags (truthy → true; unknown ids and falsy values dropped)', () => {
-    expect(load({ rematches: { woods: 1, shores: 'yes', peaks: false, kraken: true, constructor: true } }).rematches).toEqual({ woods: true, shores: true });
+  test('rematches keep any id, as flags (truthy → true; malformed ids and falsy values dropped)', () => {
+    expect(load({ rematches: { woods: 1, shores: 'yes', peaks: false, kraken: true, 'whistlehollow:mossmantle': true, 'Bad Key!': true } }).rematches).toEqual({ woods: true, shores: true, kraken: true, 'whistlehollow:mossmantle': true });
     expect(load({ rematches: { woods: 0, shores: null, peaks: true } }).rematches).toEqual({ peaks: true });
     expect(load({ rematches: undefined }).rematches).toEqual({});
   });
 
-  test('secrets keep only keepsake ids set to true (unknown ids and non-true values dropped)', () => {
-    expect(load({ secrets: { acorn: true, stone: 1, bottle: 'yes', pouch: false, kraken: true, constructor: true } }).secrets).toEqual({ acorn: true });
+  test('secrets keep any id set to true (malformed ids and non-true values dropped)', () => {
+    expect(load({ secrets: { acorn: true, stone: 1, bottle: 'yes', pouch: false, kraken: true, 'pinewhistle:k2': true, 'Acorn': true } }).secrets).toEqual({ acorn: true, kraken: true, 'pinewhistle:k2': true });
     expect(load({ secrets: { acorn: null, pouch: true, bottle: true } }).secrets).toEqual({ bottle: true, pouch: true });
     expect(load({ secrets: undefined }).secrets).toEqual({});
   });
 
-  test('plushies keep only guardian ids set to true (unknown ids and non-true values dropped)', () => {
-    expect(load({ plushies: { woods: true, shores: 1, peaks: 'yes', kraken: true, constructor: true, __proto__x: true } }).plushies).toEqual({ woods: true });
+  test('plushies keep any id set to true (malformed ids and non-true values dropped)', () => {
+    expect(load({ plushies: { woods: true, shores: 1, peaks: 'yes', kraken: true, 'plush:mote': true, __proto__x: true, 'a b': true } }).plushies).toEqual({ woods: true, kraken: true, 'plush:mote': true, __proto__x: true });
     expect(load({ plushies: { woods: false, shores: null, peaks: true } }).plushies).toEqual({ peaks: true });
     expect(load({ plushies: undefined }).plushies).toEqual({});
   });
@@ -394,14 +416,14 @@ describe('normalize', () => {
 });
 
 describe('v7: story flags', () => {
-  test('a v6 save migrates to v7 with every v6 field deep-equal, plus the flags it earned', () => {
+  test('a v6 save migrates to v8 with every v6 field deep-equal, plus the flags it earned', () => {
     const v6 = roundTrip(v6Save());
     const m = migrate(v6);
-    expect(m).toEqual({ ...v6, v: 7, flags: MID_FLAGS });
+    expect(m).toEqual({ ...v6, v: 8, ...v8Fields(), flags: MID_FLAGS });
     expect(v6.v).toBe(6); // input untouched
     const s = loadSave(roundTrip(v6), SEED);
     expectPlayable(s);
-    expect(s).toEqual({ ...v6, v: 7, flags: MID_FLAGS });
+    expect(s).toEqual({ ...v6, v: 8, ...v8Fields(), flags: MID_FLAGS });
     for (const k of Object.keys(v6)) if (k !== 'v') expect(s[k]).toEqual(v6[k]);
   });
 
@@ -433,9 +455,9 @@ describe('v7: story flags', () => {
     for (const k of Object.keys(v6)) if (k !== 'v') expect(s[k]).toEqual(v6[k]);
   });
 
-  test.each(['act1-fresh', 'act1-1seed', 'act1-2seed', 'act1-3carried', 'act1-bloomed'])('the %s fixture is a valid v7 save that loads unchanged', (name) => {
+  test.each(['act1-fresh', 'act1-1seed', 'act1-2seed', 'act1-3carried', 'act1-bloomed'])('the %s fixture is a valid v8 save that loads unchanged', (name) => {
     const raw = fixture(name);
-    expect(raw.v).toBe(7);
+    expect(raw.v).toBe(8);
     expect(raw.seed).toBe(SEED);
     const s = loadSave(roundTrip(raw), SEED);
     expectPlayable(s);
@@ -477,7 +499,197 @@ describe('v7: story flags', () => {
     for (const k of ['', 'a b', 'é', 'a/b', 'Z'.repeat(49), 'a\n']) expect(FLAG_KEY.test(k)).toBe(false);
   });
 
-  test('a v8 save is newer than this build and is rejected', () => {
-    expect(loadSave({ ...freshState(SEED), v: 8 }, SEED)).toBeNull();
+  test('a v9 save is newer than this build and is rejected', () => {
+    expect(loadSave({ ...freshState(SEED), v: 9 }, SEED)).toBeNull();
+  });
+});
+
+describe('v8: realm position and content containers', () => {
+  const EMPTY = v8Fields();
+  // a v8 save holding ids this build has never heard of (a newer build's content)
+  const future = () => ({
+    ...roundTrip(midGame()),
+    realm: { id: 'zz_future_realm', spawn: 'dock' },
+    items: { hook: 1, zz_future_item: 2 },
+    quests: { 'zz:future_quest': 3 },
+    dungeons: { zz_future_dungeon: { keys: 1 } },
+  });
+
+  test('freshState carries the realm and the seven containers, empty', () => {
+    expect(EMPTY).toEqual({ realm: { id: 'home', spawn: null }, items: {}, quests: {}, abilities: {}, travel: {}, bestiary: {}, dungeons: {} });
+    expect(freshState(SEED)).toMatchObject(EMPTY);
+  });
+
+  test('a v7 save migrates to v8 with every v7 field (flags included) kept and the containers added', () => {
+    const v7 = roundTrip(v7Save());
+    expect(v7.flags).toEqual({ ...MID_FLAGS, wennaAwake: true, planting: 0 });
+    const m = migrate(v7);
+    expect(m).toEqual({ ...v7, v: 8, ...EMPTY });
+    expect(v7.v).toBe(7);   // input untouched
+    const s = loadSave(roundTrip(v7), SEED);
+    expectPlayable(s);
+    expect(s).toEqual({ ...v7, v: 8, ...EMPTY });
+    for (const k of Object.keys(v7)) if (k !== 'v') expect(s[k]).toEqual(v7[k]);
+  });
+
+  test('a v7 save that already carries v8 fields still starts them empty, in home', () => {
+    expect(migrate({ ...roundTrip(v7Save()), realm: { id: 'sandbox', spawn: 'x' }, items: { hook: 1 }, dungeons: { d: {} } })).toEqual({ ...roundTrip(v7Save()), v: 8, ...EMPTY });
+  });
+
+  test.each([2, 3, 4, 5, 6])('a v%i save migrates to v8 with the containers empty and Pip in home', (v) => {
+    const s = loadSave({ ...roundTrip(v6Save()), v }, SEED);
+    expectPlayable(s);
+    expect(s.v).toBe(8);
+    expect(s.flags).toEqual(MID_FLAGS);
+    for (const k of V8_KEYS) expect(s[k]).toEqual(EMPTY[k]);
+    expect([s.px, s.pz]).toEqual([12.5, -40.25]);   // a home position stays where it was
+  });
+
+  test('the v7-act1 fixture is the v7 copy of act1-2seed, and migrates to it', () => {
+    const v7 = fixture('v7-act1');
+    expect(v7.v).toBe(7);
+    for (const k of V8_KEYS) expect(k in v7).toBe(false);
+    expect(loadSave(roundTrip(v7), SEED)).toEqual({ ...v7, v: 8, ...EMPTY });
+    expect(loadSave(roundTrip(v7), SEED)).toEqual(fixture('act1-2seed'));
+  });
+
+  test('a mid-game v8 save with every container filled round-trips losslessly', () => {
+    const s = midGame();
+    const back = loadSave(roundTrip(s), SEED);
+    expectPlayable(back);
+    expect(back).toEqual(s);
+    expect(loadSave(roundTrip(back), SEED)).toEqual(s);
+  });
+
+  test('unknown item, quest, dungeon and realm ids survive loadSave unchanged', () => {
+    const s = future();
+    const back = loadSave(roundTrip(s), SEED);
+    expectPlayable(back);
+    expect(back).toEqual(s);
+    expect(back.items.zz_future_item).toBe(2);
+    expect(back.quests['zz:future_quest']).toBe(3);
+    expect(back.dungeons.zz_future_dungeon).toEqual({ keys: 1 });
+    expect(back.realm).toEqual({ id: 'zz_future_realm', spawn: 'dock' });
+    expect([back.px, back.pz]).toEqual([12.5, -40.25]);   // the spot belongs to that realm and is kept with it
+    expect(loadSave(roundTrip(back), SEED)).toEqual(s);
+  });
+
+  test('malformed keys are dropped from every id map', () => {
+    const bad = { 'Bad Key!': 1, ['a'.repeat(70)]: 1, '': 1, 'a:': 1, ':a': 1, 'é': 1, 'A': 1, ok: 1 };
+    const s = loadSave({ ...roundTrip(midGame()), items: bad, quests: bad, bestiary: bad, abilities: { ...bad, ok: true }, bosses: bad, secrets: { ...bad, ok: true } }, SEED);
+    expectPlayable(s);
+    for (const k of ['items', 'quests', 'bestiary', 'abilities', 'bosses', 'secrets']) expect(Object.keys(s[k])).toEqual(['ok']);
+    expect(isId('a'.repeat(64))).toBe(true);
+    expect(isId('a'.repeat(65))).toBe(false);
+  });
+
+  test('ID_RE: lower-case parts separated by colons; - in any part, . after the first', () => {
+    for (const k of ['hook', 'potion_belt', 'mq-act1', 'ss-07', 'zz:future_quest', 'pinewhistle:k2', 'whistlehollow:mossmantle', 'home:thorn-woods', 'a:b.c:d-e', '0']) expect(ID_RE.test(k)).toBe(true);
+    for (const k of ['', 'Bad Key!', 'Hook', 'a.b', 'a:', ':a', 'a::b', 'a b', 'é', 'a/b']) expect(ID_RE.test(k)).toBe(false);
+  });
+
+  test("a malformed realm lands Pip in home at the Tree (no saved spot); a missing one too", () => {
+    for (const realm of [{ id: 'Bad Realm', spawn: 'x' }, { id: '' }, { id: 7 }, { spawn: 'x' }, 'home', null, [], undefined]) {
+      const s = loadSave({ ...roundTrip(midGame()), realm }, SEED);
+      expectPlayable(s);
+      expect(s.realm).toEqual({ id: 'home', spawn: null });
+      expect([s.px, s.pz]).toEqual([null, null]);
+    }
+  });
+
+  test('realm.spawn is a 1-24 character string or null; a bad spawn alone keeps the realm and the spot', () => {
+    const spawnOf = (spawn) => loadSave({ ...roundTrip(midGame()), realm: { id: 'sandbox', spawn } }, SEED);
+    expect(spawnOf('d'.repeat(24)).realm).toEqual({ id: 'sandbox', spawn: 'd'.repeat(24) });
+    for (const bad of ['', 'd'.repeat(25), 3, true, {}]) {
+      const s = spawnOf(bad);
+      expect(s.realm).toEqual({ id: 'sandbox', spawn: null });
+      expect([s.px, s.pz]).toEqual([12.5, -40.25]);
+    }
+  });
+
+  test('items: integer counts from 1 (0, negatives and fractions dropped; above 999 held at 999)', () => {
+    expect(loadSave({ ...roundTrip(midGame()), items: { a: 0, b: -1, c: 1.5, d: '2', e: null, f: true, g: 1, h: 999, i: 1200 } }, SEED).items).toEqual({ g: 1, h: 999, i: 999 });
+  });
+
+  test("quests: a step 0-63 or 'done'", () => {
+    expect(loadSave({ ...roundTrip(midGame()), quests: { a: -1, b: 99, c: 64, d: 1.5, e: 'DONE', f: true, g: 0, h: 63, i: 'done' } }, SEED).quests).toEqual({ g: 0, h: 63, i: 'done' });
+  });
+
+  test('abilities: true only', () => {
+    expect(loadSave({ ...roundTrip(midGame()), abilities: { a: 'yes', b: 1, c: false, d: true } }, SEED).abilities).toEqual({ d: true });
+  });
+
+  test('travel: bench:<realm>:<id>, gate:<realm>, chart:<realm> keys, true only', () => {
+    const travel = { 'bench:': true, 'bench:kettle:b2': true, 'gate:home': true, 'chart:duskwick': true, 'boat:home': true,
+      'bench:Kettle:b2': true, 'chart:duskwick:a:b': true, ['bench:' + 'a'.repeat(17)]: true, 'gate:sandbox': 1 };
+    expect(loadSave({ ...roundTrip(midGame()), travel }, SEED).travel).toEqual({ 'bench:kettle:b2': true, 'gate:home': true, 'chart:duskwick': true });
+    for (const k of ['bench:kettle:b2', 'gate:home', 'chart:a_b', 'bench:' + 'a'.repeat(16) + ':' + 'b'.repeat(16)]) expect(TRAVEL_KEY.test(k)).toBe(true);
+    for (const k of ['bench:', 'gate:', 'bench:1:b', 'warp:home', 'gate:home:b2:c']) expect(TRAVEL_KEY.test(k)).toBe(false);
+  });
+
+  test('bestiary: integer counts 0-9999 (negatives and fractions dropped; above 9999 held at 9999)', () => {
+    expect(loadSave({ ...roundTrip(midGame()), bestiary: { a: -3, b: 1.5, c: '4', d: 0, e: 9999, f: 10000 } }, SEED).bestiary).toEqual({ d: 0, e: 9999, f: 9999 });
+  });
+
+  test('dungeons: only well-shaped known fields are kept; unknown inner fields dropped; the dungeon id kept', () => {
+    const dungeons = {
+      zz_future_dungeon: { keys: 1 },
+      empty: {},
+      junk: 'x', arr: [1], nul: null,
+      d: {
+        keys: 10, bigKey: 1, map: true, compass: 'yes', flip: false, stage: 3, extra: 5,
+        open: { door1: true, door2: 1, 'Bad!': true }, plates: [], levers: { l1: true },
+        blocks: { b1: [3, 4], b2: [300, 1], b3: [1, -1], b4: [1.5, 2], b5: [1, 2, 3], b6: 'x', b7: [255, 0] },
+      },
+      e: { keys: 9, stage: 2, bigKey: false },
+    };
+    expect(loadSave({ ...roundTrip(midGame()), dungeons }, SEED).dungeons).toEqual({
+      zz_future_dungeon: { keys: 1 },
+      empty: {},
+      d: { map: true, flip: false, open: { door1: true }, levers: { l1: true }, blocks: { b1: [3, 4], b7: [255, 0] } },
+      e: { keys: 9, stage: 2, bigKey: false },
+    });
+  });
+
+  test('a JSON __proto__ key never reaches a prototype', () => {
+    const raw = JSON.parse('{"__proto__": {"keys": 1}, "a": {"keys": 2}}');
+    const s = loadSave({ ...roundTrip(midGame()), dungeons: raw, items: JSON.parse('{"__proto__": 3, "b": 1}') }, SEED);
+    expect(Object.getPrototypeOf(s.dungeons)).toBe(Object.prototype);
+    expect(s.dungeons).toEqual({ a: { keys: 2 } });
+    expect(s.items).toEqual({ b: 1 });
+  });
+
+  test('the guardian, plushie, rematch and keepsake maps keep bare v6 ids and namespaced new ones', () => {
+    const s = loadSave({ ...roundTrip(midGame()),
+      bosses: { woods: true, 'whistlehollow:mossmantle': true, 'under_roots:rollo': 1, 'x:': true },
+      plushies: { woods: true, 'plush:mote': true, 'under_roots:rollo': true },
+      rematches: { peaks: true, 'whistlehollow:mossmantle': true },
+      secrets: { acorn: true, 'pinewhistle:k2': true },
+    }, SEED);
+    expectPlayable(s);
+    expect(s.bosses).toEqual({ woods: true, 'whistlehollow:mossmantle': true, 'under_roots:rollo': true });
+    expect(s.plushies).toEqual({ woods: true, 'plush:mote': true, 'under_roots:rollo': true });
+    expect(s.rematches).toEqual({ peaks: true, 'whistlehollow:mossmantle': true });
+    expect(s.secrets).toEqual({ acorn: true, 'pinewhistle:k2': true });
+    for (const { id } of SECRETS) expect(isId(id)).toBe(true);   // every shipped keepsake id is an ID_RE id
+  });
+
+  test('visited keeps home\'s "0".."4" and "<realm>:<regionId>"', () => {
+    const s = loadSave({ ...roundTrip(midGame()), visited: { 0: true, 4: 1, 5: true, village: true, 'sandbox:sandbox': true, 'duskwick:market-row': true, 'Sandbox:x': true, 'sandbox:': true, 3: false } }, SEED);
+    expect(s.visited).toEqual({ 0: true, 4: true, 'sandbox:sandbox': true, 'duskwick:market-row': true });
+  });
+
+  test('js/save.js imports nothing from js/content/ or js/realms/; the registry is pure', () => {
+    const src = readFileSync(new URL('../js/save.js', import.meta.url), 'utf8');
+    const imports = [...src.matchAll(/^\s*(?:import|export)[^;]*?from\s+['"]([^'"]+)['"]/gm)].map((m) => m[1]);
+    expect(imports).toEqual(['./data.js']);
+    expect(/import\(/.test(src)).toBe(false);
+  });
+
+  test('js/content/registry.js: the id sets the content lint validates against, empty until their steps fill them', async () => {
+    const R = await import('../js/content/registry.js');
+    for (const k of ['ITEM_IDS', 'QUEST_IDS', 'DUNGEON_IDS']) expect(R[k]).toBeInstanceOf(Map);
+    for (const k of ['ABILITY_IDS', 'SECRET_IDS', 'BOSS_KEYS', 'PLUSH_IDS']) expect(R[k]).toBeInstanceOf(Set);
+    expect(R.TRAVEL_KEY).toBe(TRAVEL_KEY);
   });
 });

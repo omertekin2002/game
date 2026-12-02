@@ -629,7 +629,12 @@ export class UI {
 
   // ---------------------------------------------------------------- dialogue
   say(lines, o = {}) {
-    this.dlg = { lines: lines.slice(), i: 0, chars: 0, t: 0, blip: 0, onDone: o.onDone || null, name: o.name || null, portrait: o.portrait || null, shown: -1, parts: null, dev: '' };
+    const frame = typeof o.frame === 'string' && /^[a-z]+$/.test(o.frame) ? o.frame : 'default';
+    this.dlg = { lines: lines.slice(), i: 0, chars: 0, t: 0, blip: 0, onDone: o.onDone || null, name: o.name || null, portrait: o.portrait || null, frame, shown: -1, parts: null, dev: '' };
+    // a dialogue frame (S-032b; systems.md#dialogue): any but default adds frame-<name> to #dialogue, and the last
+    // box's frame never carries over to the next
+    for (const c of [...this.dlgEl.classList]) if (c.startsWith('frame-')) this.dlgEl.classList.remove(c);
+    if (frame !== 'default') this.dlgEl.classList.add('frame-' + frame);
     const P = $('.portrait', this.dlgEl);
     const u = o.portrait ? spriteUrl(o.portrait) : null;
     P.innerHTML = u ? `<img src="${u}" alt="" onerror="this.parentNode.parentNode.classList.add('noportrait')">` : '';

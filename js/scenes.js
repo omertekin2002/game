@@ -1,0 +1,153 @@
+// Scene scripts (S-034; docs/roadmap/bible/systems.md#scenes, story.md#scene-format). Pure: no Three.js, DOM or storage,
+// so `bun test` covers it. The runtime that drives the camera, the dialogue and the actors is js/cutscenes.js
+// (SceneMixin). The shipped scripts (js/content/scenes/<realm>.js) are registered at import: home's since S-034.
+//  Scene: { id, realm, title, start, when, cast, skippable, replay, steps, after, endFace }
+//    start: 'auto' | 'call' | 'talk:<npc>' | 'event:<EV name>' | 'enter:<anchor>' · when: a js/cond.js condition
+//    cast: { actor id: anchor } · steps: the seven step kinds (STEP_KINDS), each may carry go: true (non-blocking)
+//    after: effects applied when the scene ends (not in replay) · endFace: the anchor Pip faces at the end (default:
+//    the main speaker, the first cast entry)
+//  addScenes(list), removeScenes(...ids), getScene(id), allScenes().
+//  class SceneRun(def, { replay, at }): next() → the next step or null (then done), peek(), rest() (the steps not run
+//    yet), effects(step, S) (a flag step's effects, [] in replay), skipRest(S) (every unrun flag step's effects, then
+//    `after`; [] in replay), done.
+//  stepEffects(step, S, { replay }) → the effect strings of a flag step; 'next' numbers by prefix (story decision 2).
+//  blocks(step): does the step hold the scene until it finishes (go: true never does).
+//  canStart(def, S, ctx): the scene's `when` holds and ctx.calm (systems.md#scenes "Rules").
+//  firstLineAt(def): where a scene cut short resumes (the shot right before its first line, else that line).
+import { test } from './cond.js';
+import home from './content/scenes/home.js';
+
+/** the seven step kinds (story.md#scene-format); a step is the one of these it carries */
+export const STEP_KINDS = ['shot', 'say', 'wait', 'flag', 'emit', 'fade', 'pose'];
+/** the camera presets of a shot step */
+export const SHOT_PRESETS = ['two', 'over', 'look', 'wide', 'crane', 'orbit', 'pov', 'hold'];
+/** the fade kinds */
+export const FADES = ['out', 'white', 'in'];
+/** what starts a scene */
+export const START_RE = /^(auto|call|talk:[a-z0-9_]+|event:[A-Z][A-Z0-9_]*|enter:[A-Za-z0-9_.:-]+)$/;
+/** the anchors a step may name (story.md#scene-format "Anchors"), or a cast id */
+export const ANCHOR_RE = /^(pip|pip\.head|(npc|boss|actor):[a-z0-9_-]+|w:[A-Za-z0-9_.:-]+|sky:[A-Za-z0-9_]+|xyz:-?\d+(\.\d+)?,-?\d+(\.\d+)?,-?\d+(\.\d+)?)$/;
+/** the events the runtime handles (js/cutscenes.js SCENE_EVENTS); any `sfx.<id>` is one too. The lint checks every
+ *  emit against this list, and the in-page story suite checks the runtime handles each */
+export const SCENE_EVENT_NAMES = ['item', 'fx.dizzyStars', 'music', 'toast', 'spawn', 'despawn', 'face', 'quest'];
+export const isSceneEvent = (name) => typeof name === 'string' && (SCENE_EVENT_NAMES.includes(name) || /^sfx\.[A-Za-z0-9_]+$/.test(name));
+/** events that change the save (the item-get, a quest step): replay drops them, as it drops every emit marked persist */
+export const PERSIST_EVENTS = ['item', 'quest'];
+/** interactive scenes that cannot be replayed from the journal (tone rule 8: every other scene can); empty today */
+export const NO_REPLAY = [];
+/** the most lines one speaker says in a row (story rule 8) */
+export const MAX_RUN = 4;
+
+const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+/** the kind of a step: the first STEP_KINDS key it carries, or null */
+export const stepKind = (step) => (isObj(step) ? STEP_KINDS.find((k) => step[k] !== undefined) || null : null);
+/** a step replay never runs: an emit that changes the save */
+const persists = (step) => stepKind(step) === 'emit' && (step.persist === true || PERSIST_EVENTS.includes(step.emit));
+
+const SCENES = new Map();
+
+/** register scenes (an array) → how many. A scene needs an id and a steps array; a duplicate id throws */
+export function addScenes(list) {
+  if (!Array.isArray(list)) throw new TypeError('scenes: addScenes takes an array of scenes');
+  for (const s of list) {
+    if (!isObj(s) || typeof s.id !== 'string' || !s.id || !Array.isArray(s.steps)) throw new TypeError('scenes: a scene needs an id and a steps array');
+    if (SCENES.has(s.id) || list.filter((x) => x.id === s.id).length > 1) throw new Error(`scenes: duplicate scene id ${s.id}`);
+  }
+  for (const s of list) SCENES.set(s.id, s);
+  return list.length;
+}
+/** remove the scenes with these ids (in-page tests) → how many were removed */
+export function removeScenes(...ids) {
+  let n = 0;
+  for (const id of ids) if (SCENES.delete(id)) n++;
+  return n;
+}
+export const getScene = (id) => SCENES.get(id) || null;
+export const allScenes = () => [...SCENES.values()];
+addScenes(home);
+
+/** the effect strings of a flag step on save S: { flag: 'name' } → ['set:name']; { flag: { name: value } } →
+ *  ['set:name=value'] (true → 'set:name'); the value 'next' is 1 + the number of keys already in S.flags with the
+ *  name's prefix up to and including its last ':' (calm:woods → calm:*). [] for any other step, and in replay */
+export function stepEffects(step, S, { replay = false } = {}) {
+  if (replay || stepKind(step) !== 'flag') return [];
+  const f = step.flag, flags = isObj(S && S.flags) ? S.flags : {};
+  if (typeof f === 'string') return ['set:' + f];
+  if (!isObj(f)) return [];
+  return Object.entries(f).map(([k, v]) => {
+    if (v === 'next') {
+      const p = k.slice(0, k.lastIndexOf(':') + 1);
+      return `set:${k}=${1 + Object.keys(flags).filter((q) => q.startsWith(p)).length}`;
+    }
+    return v === true ? 'set:' + k : `set:${k}=${v}`;
+  });
+}
+
+/** does scene `def` start now? Its `when` holds and the world is calm (ctx.calm: no fight, boss intro, modal or realm
+ *  swap, Pip on the ground and in control, no enemy alive within 24 m) */
+export function canStart(def, S, ctx = {}) {
+  return !!def && ctx.calm === true && test(S, def.when ?? null, ctx);
+}
+
+/** does `step` hold the scene until it finishes? A line (until confirmed or its seconds), a wait, a shot or a fade with a
+ *  duration, a pose that walks; never a flag or an emit, and never a step with go: true */
+export function blocks(step) {
+  if (!isObj(step) || step.go) return false;
+  switch (stepKind(step)) {
+    case 'say': return true;
+    case 'wait': return step.wait > 0;
+    case 'shot': return step.shot !== 'hold' && step.dur > 0;
+    case 'fade': return step.dur > 0;
+    case 'pose': return step.move !== undefined;
+  }
+  return false;
+}
+
+/** where a scene cut short resumes (a Talk with a Catcher whose handover was cut short): the shot step right before
+ *  its first line, else that line; 0 for a scene without lines */
+export function firstLineAt(def) {
+  const i = def.steps.findIndex((s) => stepKind(s) === 'say');
+  if (i < 0) return 0;
+  return i > 0 && stepKind(def.steps[i - 1]) === 'shot' ? i - 1 : i;
+}
+
+/** one run of a scene: hands out its steps in order. In replay the steps that change the save are dropped (every emit
+ *  marked persist: true, the item-get, a quest step) and flag steps and `after` have no effects */
+export class SceneRun {
+  constructor(def, { replay = false, at = 0 } = {}) {
+    this.def = def;
+    this.replay = !!replay;
+    const steps = def.steps.slice(Math.max(0, at | 0));
+    this.steps = this.replay ? steps.filter((s) => !persists(s)) : steps;
+    this.i = 0;
+    this.done = false;
+  }
+  /** the next step (and it counts as run), or null once every step has run (then done) */
+  next() {
+    if (this.i >= this.steps.length) { this.done = true; return null; }
+    return this.steps[this.i++];
+  }
+  /** the step next() would hand out, without running it */
+  peek() { return this.steps[this.i] || null; }
+  /** the steps not run yet */
+  rest() { return this.steps.slice(this.i); }
+  /** a flag step's effects on S ([] in replay) */
+  effects(step, S) { return stepEffects(step, S, { replay: this.replay }); }
+  /** skip: every unrun flag step's effects in order, then `after` ([] in replay); every step counts as run. 'next'
+   *  numbers count the flags the earlier skipped steps set */
+  skipRest(S = {}) {
+    const rest = this.rest();
+    this.i = this.steps.length;
+    this.done = true;
+    if (this.replay) return [];
+    const flags = { ...(isObj(S.flags) ? S.flags : {}) }, out = [];
+    for (const s of rest) {
+      for (const e of stepEffects(s, { flags })) {
+        out.push(e);
+        const k = e.slice(4).replace(/=.*$/, '');
+        if (!Object.hasOwn(flags, k)) flags[k] = true;
+      }
+    }
+    return [...out, ...[].concat(this.def.after ?? [])];
+  }
+}

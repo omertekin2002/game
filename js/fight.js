@@ -202,9 +202,8 @@ export const FightMixin = {
       this.ui.toast('✿ Rematch won: ' + b.name + '!');
       this.ui.updateHud(S);
     } else if (b.sat) {
-      // the handover: no seed pickup; the cutscene gives the Starseed with the shipped item-get (cutscenes.js)
+      // the handover: no seed pickup; the scene (event:BOSS_DEFEATED, cutscenes.js) gives the Starseed with the shipped item-get
       this.save(true);
-      this.startHandover(b);
       return;
     } else this.pickups.push(new Pickup('seed', b.pos.x, b.pos.z, { seedId: b.id, color: SEEDS[b.id].color, vy: 7, spread: 0, y0: 1.2 }));
     this.save(true);

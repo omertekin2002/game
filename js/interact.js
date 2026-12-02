@@ -3,7 +3,7 @@
 // freeze) run on sim time (later / tickLater), so they hold while a menu or the shop pauses the world.
 import * as THREE from 'three';
 import { sfx } from './core.js';
-import { BOSSES, CFG, SEED_ORDER, SEEDS, ERRANDS, SECRETS, HANDOVER, CATCHER_TALK, progress, errands, secrets, reasonFor, shellbyInstalment, hootStar, memoryLine } from './data.js';
+import { BOSSES, CFG, SEED_ORDER, SEEDS, ERRANDS, SECRETS, HANDOVER, CATCHER_TALK, progress, errands, secrets, reasonFor } from './data.js';
 import { NPC } from './npcs.js';
 import { Boss } from './bosses.js';
 import { Pickup } from './entities.js';
@@ -12,6 +12,9 @@ import { seedBuilt, heartContainerBuilt } from './models.js';
 import { rand, pick, len2, LAYER, setLayer } from './util.js';
 import { EV } from './events.js';
 import { thornCut } from './gates.js';
+import { HOME_REALM } from './save.js';
+import { afterTalk, introLines, pick as pickDialogue, textOf } from './dialogue.js';
+import { t as text } from './text/index.js';
 import { combat as TC, actors as TA } from './tune.js';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3();
@@ -80,16 +83,17 @@ export const InteractMixin = {
   },
   /** Talk to a Catcher sitting after its handover (S-005): the placed line once its seed is in the pedestal, else the
    *  `before` lines in turn. A save with a beaten Catcher and no seed (written mid-handover, or migrated from v2–v6
-   *  before the seed was picked up) replays the scene from its first line instead, so the Starseed is never missed */
+   *  before the seed was picked up) plays its handover scene from its first line instead, so the Starseed is never
+   *  missed. The lines are text ids (js/text/en/home.js, S-034) */
   talkCatcher(b) {
     const S = this.S, id = b.id, T = CATCHER_TALK[id];
-    if (S.bosses[id] && !S.seeds[id] && HANDOVER[id]) return this.startHandover(b, { replay: true });
+    if (S.bosses[id] && !S.seeds[id] && HANDOVER[id]) return this.startHandover(b, { resume: true });
     if (!T) return false;
     const n = (this.catcherTalks || (this.catcherTalks = {}))[id] || 0;
     const line = S.seeds[id] === 2 ? T.placed[0] : T.before[n % T.before.length];
     if (S.seeds[id] !== 2) this.catcherTalks[id] = n + 1;
     sfx('talk');
-    this.ui.say([line.text], { name: BOSSES[id].name, portrait: BOSSES[id].key });
+    this.ui.say([text(line.t)], { name: BOSSES[id].name, portrait: BOSSES[id].key });
     return true;
   },
   /** item-get: Pip holds the item up. FP never turns the view: the item is presented in front of the eye (viewmodel.js);
@@ -123,7 +127,7 @@ export const InteractMixin = {
       sh.talkStart();
       this.events.emit(EV.TALK_START, { npc: sh });
       this.faceSubject(sh.pos.x, sh.pos.y + TC.aimPts.npc[0] * sh.height, sh.pos.z, 0.6);
-      this.ui.say(sh.def.intro, { name: sh.name, portrait: sh.key, onDone: () => { sh.talkEnd(); this.events.emit(EV.TALK_END, { npc: sh }); S.introDone = true; this.save(true); if (!S.controlsSeen) this.ui.openControls(false); } });
+      this.ui.say(introLines(sh.def), { name: sh.name, portrait: sh.key, onDone: () => { sh.talkEnd(); this.events.emit(EV.TALK_END, { npc: sh }); S.introDone = true; this.save(true); if (!S.controlsSeen) this.ui.openControls(false); } });
     } else if (!S.controlsSeen) this.ui.openControls(false);
     else this.ui.toast('Welcome back, Pip!');
   },
@@ -165,29 +169,45 @@ export const InteractMixin = {
       default: { const e = errands.forItem(o.kind); if (e && e.how === 'use') this.findErrandItem(e, o); }   // a rainbow shell
     }
   },
+  /** the ctx dialogue conditions read (js/cond.js in:, tod:, hour): the save's realm, the current region (a REGIONS
+   *  index, -1 before the first region check) and the game hour */
+  talkCtx() {
+    const S = this.S, r = S && S.realm;
+    return { realm: (r && r.id) || HOME_REALM, region: this.curRegion, hour: ((S && S.tod) || 0) * 24 };
+  },
   talkTo(npc) {
     sfx('talk');
     npc.talkStart();
     this.events.emit(EV.TALK_START, { npc });
     const S = this.S;
-    // a box before the lines, told once and marked in S.flags[key]: Shellby's myth instalments, one per Talk at most
-    // (data.js INSTALMENTS), and Hoot noticing the moving light at night (data.js HOOT_STAR, S-011b); else the
-    // villager's memory line for this act (data.js MEMORY_LINES, S-012). At most one such box per Talk: an instalment
-    // or the star wins and the memory line waits for the next Talk
-    const inst = (npc.id === 'shellby' ? shellbyInstalment(S) : npc.id === 'hoot' ? hootStar(S, S.tod * 24) : null) || memoryLine(npc.id, S);
-    const lines = inst ? [inst.text, ...npc.def.lines(S)] : npc.def.lines(S);
-    this.ui.say(lines, {
-      name: npc.name, portrait: npc.key,
-      onDone: () => {
-        if (inst) { S.flags[inst.key] = true; this.save(true); }
-        if (npc.def.shop) {
-          this.ui.openShop(S, (it) => this.buy(it), () => { npc.talkEnd(); this.events.emit(EV.SHOP_CLOSE, {}); this.events.emit(EV.TALK_END, { npc }); this.ui.updateHud(S); this.save(true); });
-          this.events.emit(EV.SHOP_OPEN, {});
-        } else { npc.talkEnd(); this.events.emit(EV.TALK_END, { npc }); }
-        const e = errands.forNpc(npc.id);
-        if (e && this.state === 'play' && !this.leaving) this.errandTalk(npc, e);
-      },
-    });
+    // after the last box: Miso's shop opens, or the talk ends; then an errand's villager starts or finishes it
+    const after = () => {
+      if (npc.def.shop) {
+        this.ui.openShop(S, (it) => this.buy(it), () => { npc.talkEnd(); this.events.emit(EV.SHOP_CLOSE, {}); this.events.emit(EV.TALK_END, { npc }); this.ui.updateHud(S); this.save(true); });
+        this.events.emit(EV.SHOP_OPEN, {});
+      } else { npc.talkEnd(); this.events.emit(EV.TALK_END, { npc }); }
+      const e = errands.forNpc(npc.id);
+      if (e && this.state === 'play' && !this.leaving) this.errandTalk(npc, e);
+    };
+    // an NPC with `talk` (a realm short) speaks from the dialogue tables (js/dialogue.js, S-032b): the picked entry's
+    // lines, then its effects. A prepend entry is the one box before the lines: Shellby's myth instalments (S-008) or
+    // Hoot's star (S-011b) in the COUNT band, else the villager's memory line for this act (S-012) in the MEMORY band,
+    // so an instalment or the star wins and the memory line waits for the next Talk (S-033a/b)
+    const picked = npc.def.talk ? pickDialogue(npc.id, S, this.talkCtx()) : null;
+    if (picked && picked.lines.length) {
+      this.ui.say(textOf(picked), {
+        name: npc.name, portrait: npc.key, frame: picked.main.frame,
+        onDone: () => {
+          if (afterTalk(picked, S).length) this.save(true);
+          after();
+        },
+      });
+      return;
+    }
+    // no entry holds: the shipped lines(S). Every home villager has a catch-all entry, so in normal play an NPC with
+    // `talk` never gets here; G.debug.dialogue.fallbacks() counts the Talks that do
+    if (npc.def.talk) this.dlgFallbacks = (this.dlgFallbacks || 0) + 1;
+    this.ui.say(npc.def.lines(S), { name: npc.name, portrait: npc.key, onDone: after });
   },
   /** a talk with an errand's villager ended: start the errand (its items appear) or finish it (the reward, once). A
    *  `follow` errand under way sets the villager following Pip (again after a Continue, which sends him home) */

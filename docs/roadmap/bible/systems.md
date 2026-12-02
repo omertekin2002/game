@@ -359,7 +359,7 @@ to 3, `swordLevel` to 1 or 2, and keeps only `BOSSES` ids in `plushies`/`rematch
 `MIGRATIONS[7]` adds:
 
 `normalize` is **shape-only** (review 2026-11-22, M01-M04 Index changes 0b): every key matching
-`ID_RE = /^[a-z0-9_]+(:[a-z0-9_.-]+)*$/` (≤ 64 characters) is kept and only the value's shape is checked; it never
+`ID_RE = /^[a-z0-9_-]+(:[a-z0-9_.-]+)*$/` (≤ 64 characters; `-` in the first part too, as quest ids are `mq-act1`, `ss-07`) is kept and only the value's shape is checked; it never
 consults a content registry (those serve the S-025 lint), so an unknown, renamed or lazily loaded id never deletes a
 player's progress. `js/save.js` imports nothing from `js/content/` or `js/realms/`.
 
@@ -430,13 +430,13 @@ normalize test.
 | State | Store | Example key |
 |---|---|---|
 | a story beat happened | `flags` | `moteNamed: true` |
-| a line or scene was seen | `flags` | `seen:shellby.inst1`, `scene:I.6` |
-| a gate was opened (cut, dug, melted, rung) | `flags` | `gate:home:thorn1`, `gate:home:icewall` |
+| a line or scene was seen | `flags` | `inst:1`, `scene:I.6` |
+| a gate was opened (cut, dug, melted, rung) | `flags` | `gate:home:thorn-woods`, `gate:home:icewall` |
 | a choice | `flags` (number) | `planting: 3`, `letter.1: 7` |
 | a toggle the player controls | `flags` (0/1) | `tide:archwater: 1` |
 | tools, key items, upgrades, furnishings, trims, consumables | `items` | `hook: 1`, `bun: 4`, `potion_belt: 2` |
 | quest progress | `quests` | `ss-07: 'done'`, `mq-ch8: 2` |
-| chests, caches, buried chests, dungeon chests | `chests` | `duskwick:c3`, `under_roots:c1`, `home:thorn1` |
+| chests, caches, buried chests, dungeon chests | `chests` | `duskwick:c3`, `under_roots:c1`, `home:thorn-woods` |
 | keepsakes | `secrets` | `pinewhistle:k2` |
 | bosses calmed, plushies, rematches | `bosses`, `plushies`, `rematches` | `whistlehollow:mossmantle` |
 | benches, root-gates, chart nodes | `travel` | `bench:kettle:b2` |
@@ -564,9 +564,10 @@ entry, and on any `set:` of a `story` flag from two different places.
 | Pattern | Set when | Example |
 |---|---|---|
 | `met:<npc>` | the first Talk with that NPC ends | `met:granny_wick` |
-| `seen:<lineId>` | a `once` dialogue entry or count-keyed instalment is shown | `seen:shellby.inst2` |
+| `seen:<lineId>` | a `once` dialogue entry is shown | `seen:hoot.star` |
+| `inst:<n>` | Shellby's myth instalment n is told (story owns beat flags, [story.md#shellby-instalments](./story.md#shellby-instalments)) | `inst:2` |
 | `scene:<sceneId>` | a scene finishes the first time (replay is listed in the journal from then on) | `scene:I.6` |
-| `gate:<realm>:<id>` | a gate object is opened for good (thornvine cut, soft earth dug, ice melted, star door opened, ivy found, receiver lit) | `gate:home:thorn2` |
+| `gate:<realm>:<id>` | a gate object is opened for good (thornvine cut, soft earth dug, ice melted, star door opened, ivy found, receiver lit) | `gate:home:thorn-peaks` |
 | `bells:<realm>` | all bell targets of a land rung | `bells:home` |
 | `memory:<n>` | memory n (1-12) watched to its end | `memory:7` |
 | `visit:<land>` | that land's islander now visits the plaza | `visit:threemills` |

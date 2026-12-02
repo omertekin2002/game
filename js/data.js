@@ -69,8 +69,9 @@ export const BOSSES = {
 };
 
 // The Catchers' handover (S-005, S-006; story.md #I.2): a guardian with an entry here sits down after its first win
-// instead of bursting, says these lines and hands its Starseed over (cutscenes.js startHandover); `t` is the text id.
-// All three Catchers have one, so no guardian's first win drops a Starseed pick-up any more
+// instead of bursting, says these lines and hands its Starseed over; `t` is the text id. All three Catchers have one, so
+// no guardian's first win drops a Starseed pick-up any more. Since S-034 the scenes handover-<id>
+// (js/content/scenes/home.js) say them from js/text/en/home.js; the texts here stay as the word-for-word reference
 export const HANDOVER = {
   woods: [
     { t: 'home.handover.woods.1', text: 'Hmph. Fine. FINE. Take it.' },
@@ -88,8 +89,8 @@ export const HANDOVER = {
     { t: 'home.handover.peaks.3', text: 'You will keep it warm? Promise? ...Hop to it, then.' },
   ],
 };
-// What a sitting Catcher says to Talk until the bloom (interact.js talkCatcher): `placed` once its seed is in the
-// pedestal, else the `before` lines in turn (a runtime counter, not saved)
+// What a sitting Catcher says to Talk until the bloom (interact.js talkCatcher, through t(), S-034): `placed` once its
+// seed is in the pedestal, else the `before` lines in turn (a runtime counter, not saved)
 export const CATCHER_TALK = {
   woods: {
     placed: [{ t: 'home.catcher.woods.placed', text: 'Look. They glow on their own again. I am still grumpy. On principle.' }],
@@ -247,8 +248,10 @@ export const progress = { found, placed, carried: (S) => found(S) - placed(S) };
 
 // ---------------------------------------------------------------- Shellby's instalments (story.md #shellby-instalments)
 // The myth, told in pieces keyed to how many Starseeds are home, never to which (every order works). One box, prepended
-// once to Shellby's lines on a Talk (interact.js talkTo) and marked heard in S.flags[key]. `when(S)` is the condition
-// before the bloom; after it, every unheard one is told in key order, one per Talk, with `bloomText` where one exists.
+// once to Shellby's lines on a Talk and marked heard in S.flags[key]. `when(S)` is the condition before the bloom; after
+// it, every unheard one is told in key order, one per Talk, with `bloomText` where one exists. Since S-033a the game
+// tells them through the prepend entries home.shellby.inst* (js/content/dialogue/home.js); this table and
+// shellbyInstalment stay as the reference tests/dialogue-port.test.js replays.
 // The dialogue box has no italic markup, so "Still here," ships without the bible's *asterisks*.
 export const INSTALMENTS = [
   {
@@ -281,8 +284,9 @@ export function shellbyInstalment(S) {
 
 // ---------------------------------------------------------------- Hoot notices the moving light (S-011b)
 // Once, at night (the dusk-to-dawn window of nightAmount: 19.8 h to 4.6 h) once a Starseed is home, a Talk with Hoot starts
-// with this box (prepended in interact.js talkTo, like Shellby's instalments) and marks it seen in S.flags[key]. Nothing
-// explains the light (story.md #act-I-sky): II.M names Mote later.
+// with this box and marks it seen in S.flags[key]. Nothing explains the light (story.md #act-I-sky): II.M names Mote
+// later. Since S-033b the game tells it through the prepend entry hoot.star (js/content/dialogue/home.js); HOOT_STAR and
+// hootStar stay as the reference tests/dialogue-port.test.js replays.
 /** Miso's thornvine hint (S-013): her last line while Pip has the Shiny Sword and a thornvine ring is still uncut */
 export const MISO_THORN = { t: 'home.npc.miso.thorn', text: 'That Shiny Sword cuts thornvine, you know. Those purple brambles out in the wilds are hiding something~' };
 export const HOOT_STAR = { key: 'seen:hoot.star', t: 'home.npc.hoot.star.1', text: 'Hoo. A star that moves. Stars do not move. I have written to myself about it.' };
@@ -295,9 +299,11 @@ export function hootStar(S, hour) {
 
 // ---------------------------------------------------------------- villager memory lines (story.md #memory-lines, S-012)
 // Tone rule A10: once per act each villager names one specific thing this player did. Per act and villager, an ordered
-// list of save facts; the first that holds is spoken once, as a box before the villager's lines on a Talk (interact.js
-// talkTo, after an instalment / the star box, which win: the memory line waits for the next Talk), and marked in
-// S.flags['mem:<npc>:<act>']. The last row always holds. Only Act I ships here (S-170, S-260, S-291 add the others).
+// list of save facts; the first that holds is spoken once, as a box before the villager's lines on a Talk (an instalment
+// or the star box wins: the memory line waits for the next Talk), and marked in S.flags['mem:<npc>:<act>']. The last row
+// always holds. Only Act I ships here (S-170, S-260, S-291 add the others). Since S-033b the game says them through the
+// MEMORY-band prepend entries home.<npc>.mem1 (js/content/dialogue/home.js); MEMORY_LINES and memoryLine stay as the
+// reference tests/dialogue-port.test.js replays.
 const memRows = (npc, rows) => rows.map(([when, text], i) => ({ when, t: `home.npc.${npc}.mem.1.${i + 1}`, text }));
 const always = () => true;
 const beat = (S, id) => !!(isObj(S && S.bosses) && S.bosses[id]);
@@ -424,16 +430,13 @@ export const errands = {
 // current device at display time; a copy without WP6 shows the raw token).
 export const NPCS = [
   {
-    id: 'shellby', name: 'Elder Shellby', key: 'npc_turtle', wander: 0.6,
-    // the opening (interact.js sessionIntro): three pages and a fourth box (story.md #I.1, S-008), then the coach marks.
-    // What the cut pages said lives on in lines(S) below (the compass, the signpost, Miso's potions), on the compass and
-    // the controls card
-    intro: [
-      'Oh! Little Pip, there you are. Last night the Great Tree sneezed. A big, sad, leafy sneeze... and its three Starseeds went flying!',
-      'Three grumpy guardians scooped them up: Grumble Shroom in the Whispering Woods up north, Frostbun in the Frostcap Peaks to the east, and Captain Pinch on the Sunny Shores to the south.',
-      'Without its Starseeds the Tree is wilting. Bring them home to this old pedestal, in any order you like. Off you sprout!',
-      'The guardians are older than they look. Be gentle, and they\'ll be gentle back.',   // home.npc.shellby.intro.4
-    ],
+    id: 'shellby', name: 'Elder Shellby', key: 'npc_turtle', wander: 0.6, talk: 'home',
+    // the opening (interact.js sessionIntro, dialogue.js introLines): three pages and a fourth box (story.md #I.1,
+    // S-008), as text ids in js/text/en/home.js, then the coach marks. What the cut pages said lives on in his Talk
+    // (the compass, the signpost, Miso's potions), on the compass and the controls card.
+    // S-033a/b: every villager speaks from js/content/dialogue/home.js (`talk: 'home'`); each lines(S) below stays as
+    // the word-for-word reference tests/dialogue-port.test.js replays, and the fallback when no entry holds
+    intro: [1, 2, 3, 4].map((n) => 'home.npc.shellby.intro.' + n),
     lines(S) {
       // after the bloom: a pointer to the guardian rematches (REMATCH), and a thank-you once all three are won
       if (S.ending) return ['Look at her bloom... Thank you, Pip. You are the bravest little sprout on the whole isle.', 'Take your time and explore. The isle is yours to enjoy now.',
@@ -448,7 +451,7 @@ export const NPCS = [
     },
   },
   {
-    id: 'ribbit', name: 'Mayor Ribbit', key: 'npc_frog', wander: 2.2,
+    id: 'ribbit', name: 'Mayor Ribbit', key: 'npc_frog', wander: 2.2, talk: 'home',
     lines(S) {
       const n = found(S);
       // after the bloom: the parade (ERRANDS 'ribbit'). These lines show the state before the talk; interact.js
@@ -483,7 +486,7 @@ export const NPCS = [
     },
   },
   {
-    id: 'miso', name: 'Miso', key: 'npc_cat', wander: 0, shop: true,
+    id: 'miso', name: 'Miso', key: 'npc_cat', wander: 0, shop: true, talk: 'home',
     // after the bloom or before, her first line; once the shop is bought out, a line about her guardian plushies
     // (PLUSHIES): in stock, some bought, all three bought. Without plushie news her lines are unchanged. Last, with the
     // Shiny Sword while a thornvine ring is still uncut (S-013), her thornvine hint (MISO_THORN)
@@ -499,7 +502,7 @@ export const NPCS = [
     },
   },
   {
-    id: 'clover', name: 'Clover', key: 'npc_bunny', wander: 1.4,
+    id: 'clover', name: 'Clover', key: 'npc_bunny', wander: 1.4, talk: 'home',
     // after Captain Pinch: the rainbow-shell errand (ERRANDS 'clover'). These lines show the state before the talk;
     // interact.js advances it (errands.talk) when the talk ends
     lines(S) {
@@ -528,7 +531,7 @@ export const NPCS = [
     },
   },
   {
-    id: 'hoot', name: 'Professor Hoot', key: 'npc_owl', wander: 0.9,
+    id: 'hoot', name: 'Professor Hoot', key: 'npc_owl', wander: 0.9, talk: 'home',
     lines(S) {
       if (rematch.won(S, 'woods')) return ['Remarkable! Simply remarkable! I shall write a paper: "On the Gentle Defeat of Grumble Shroom", by Pip.', 'And now a sequel: "Grumble Shroom, Once More, With Feeling". He asked me to mention he was only warming up. Hoo!'];
       if (S.bosses.woods) return ['Remarkable! Simply remarkable! I shall write a paper: "On the Gentle Defeat of Grumble Shroom", by Pip.'];
@@ -540,7 +543,7 @@ export const NPCS = [
     },
   },
   {
-    id: 'digby', name: 'Digby', key: 'npc_mole', wander: 1.2,
+    id: 'digby', name: 'Digby', key: 'npc_mole', wander: 1.2, talk: 'home',
     lines(S) {
       const hc = ['hc_meadow', 'hc_shores', 'hc_peaks', 'hc_woods'].filter((k) => S.chests[k]).length;
       const out = ['Oh! Did not see you there. Did not see much of anything, honestly. Digby\'s the name, digging\'s the game.'];

@@ -24,8 +24,9 @@ export const EV = {
   SHOP_OPEN: 'shopOpen',        // talkTo (Miso)        {}
   SHOP_CLOSE: 'shopClose',      // shop close           {}
   CHEST_OPEN: 'chestOpen',      // openChest            { chest }
-  CUTSCENE_START: 'cutsceneStart', // cutscenes / fight   { type: 'place'|'ending'|'bossIntro' }
-  CUTSCENE_END: 'cutsceneEnd',  // cutscenes / fight    { type }
+  CUTSCENE_START: 'cutsceneStart', // cutscenes / fight   { type: 'place'|'ending'|'bossIntro'|'scene', id (scene) }
+  CUTSCENE_END: 'cutsceneEnd',  // cutscenes / fight    { type, id (scene) }
+  SCENE_END: 'sceneEnd',        // a scene script ended (S-034)  { id, skipped, replay }
   BOSS_INTRO: 'bossIntro',      // startFight           { id, boss }
   BOSS_FIGHT: 'bossFight',      // intro → fight        { id }
   BOSS_HIT: 'bossHit',          // combat               { id, hp }

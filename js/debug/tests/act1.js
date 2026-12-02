@@ -20,6 +20,7 @@
 import { SAVE_KEY, HANDOVER, CATCHER_TALK, SEEDS, BOSSES, SEED_ORDER, INSTALMENTS, NPCS, HOOT_STAR, MEMORY_LINES } from '../../data.js';
 import { WATCH, watchPose } from '../../cutscenes.js';
 import { store } from '../../core.js';
+import { SAVE_VERSION } from '../../save.js';
 import { combat as TC } from '../../tune.js';
 import { yawOf } from '../../util.js';
 import { objective } from '../../hud/nav.js';
@@ -54,6 +55,8 @@ function until(t, cond, max) {
   for (let i = 0; i < max; i++) { if (cond()) return i; t.frames(1); }
   return cond() ? max : -1;
 }
+/** the cutscene c is Catcher id's handover scene (S-034: the scene handover-<id>, js/content/scenes/home.js) */
+const handing = (c, id = null) => !!c && c.type === 'scene' && (id ? c.id === 'handover-' + id : /^handover-/.test(c.id));
 /** the part of a save the handover decides (no clocks, position or look) */
 function core(s) {
   return s && JSON.stringify({ seeds: s.seeds, bosses: s.bosses, flags: s.flags, coins: s.coins, hp: s.hp, ending: s.ending, rematches: s.rematches, v: s.v });
@@ -76,7 +79,7 @@ async function toHandover(t, id = 'woods') {
   t.ok(D.killBoss(), 'killBoss');
   t.frames(1);
   t.ok(b.sitting && b.dying && !b.dead, name + ' sits down (no burst)', { sitting: b.sitting, dead: b.dead });
-  const n = until(t, () => game.cutscene && game.cutscene.type === 'handover', 3 * 60);
+  const n = until(t, () => handing(game.cutscene, id), 3 * 60);
   t.ok(n >= 55 && n <= 75, 'the sit takes 1.0 s, then the handover starts', { n });
   return { b, frames: n };
 }
@@ -139,7 +142,7 @@ async function handover(t, id) {
   t.ok(b.root.parent === game.scene && game.bosses[id] === b && b.state === 'sat', name + ' stays on the island, sat (the root not removed)', { state: b.state });
   t.ok(t.events('bossDefeated').some((p) => p.id === id), 'BOSS_DEFEATED for ' + id);
   t.ok(!game.pickups.some((p) => p.kind === 'seed'), 'no Starseed pickup');
-  t.ok(game.player.state === 'frozen' && t.events('cutsceneStart').some((p) => p.type === 'handover' && p.id === id), 'Pip frozen, CUTSCENE_START handover');
+  t.ok(game.player.state === 'frozen' && t.events('cutsceneStart').some((p) => p.type === 'scene' && p.id === 'handover-' + id), 'Pip frozen, CUTSCENE_START handover');
   t.ok(typeof game.skipScene === 'function', 'the handover can be skipped (game.skipScene)');
   // wait 1.0 s, then lines 1 and 2 with the Catcher's name and portrait
   const hold = until(t, () => !!ui.dlg, 90);
@@ -150,7 +153,7 @@ async function handover(t, id) {
   t.eq(JSON.stringify(shown), JSON.stringify(say.slice(0, 2)), 'lines 1 and 2');
   // the seed rises out of the Catcher and is held out in front of it at 1.4 m
   const c = game.cutscene;
-  t.ok(c && c.type === 'handover' && c.seed, 'the Starseed rises out of ' + name);
+  t.ok(handing(c, id) && c.seed, 'the Starseed rises out of ' + name);
   t.ok(until(t, () => !!ui.dlg, 60) >= 30, 'held out over 0.6 s, then line 3');
   const sp = c.seed.position, f = { x: Math.sin(b.facing), z: Math.cos(b.facing) };
   t.near(sp.y - b.arena.h, 1.4, 0.05, 'held at 1.4 m');
@@ -163,7 +166,7 @@ async function handover(t, id) {
   t.eq(item[0], 'You got the ' + SEEDS[id].name + '!', 'the shipped item-get text');
   t.ok(/^Bring it to the pedestal by the Great Tree\. 2 more to find!$/.test(item[1]), 'the shipped second line', item);
   t.ok(t.events('itemGet').length === 1 && t.events('collect').some((p) => p.kind === 'seed'), 'ITEM_GET and COLLECT seed once');
-  t.ok(game.player.state === 'normal' && t.events('cutsceneEnd').some((p) => p.type === 'handover' && p.id === id), 'control back, CUTSCENE_END handover');
+  t.ok(game.player.state === 'normal' && t.events('cutsceneEnd').some((p) => p.type === 'scene' && p.id === 'handover-' + id), 'control back, CUTSCENE_END handover');
   t.ok(![...shown, ...item].some((l) => /defeat/i.test(l)), 'no "defeat" in what is shown');
   t.eq(S().seeds[id], 1, 'S.seeds.' + id); t.eq(S().flags['calm:' + id], 1, 'calm:' + id + ' (the first one calmed)'); t.eq(S().flags['handover:' + id], true, 'handover:' + id);
   t.ok(game.bosses[id] === b && b.state === 'sat', 'still sat');
@@ -394,7 +397,7 @@ export default function register(suite) {
       D.lookAt(b.pos.x, a.h + TC.aimPts.guardian[0] * b.height, b.pos.z); t.frames(3);
       t.eq(game.target && game.target.label, 'Talk · Grumble Shroom', 'the prompt');
       t.press('interact'); t.frames(2);
-      t.ok(game.cutscene && game.cutscene.type === 'handover' && ui.dlg, 'Talk replays the handover from its lines');
+      t.ok(handing(game.cutscene, 'woods') && ui.dlg, 'Talk replays the handover from its lines');
       const say = HANDOVER.woods.map((l) => l.text), shown = [...readLines(t)];
       until(t, () => !!ui.dlg, 60); shown.push(...readLines(t));
       t.eq(JSON.stringify(shown), JSON.stringify(say), 'the three lines');
@@ -408,14 +411,14 @@ export default function register(suite) {
       s.v = 6; delete s.flags;
       s.bosses.woods = true;   // beaten in v6, seed not picked up yet: v7Flags marks handover:woods while seeds.woods stays 0
       load(t, s);
-      t.ok(game.S.v === 7 && game.S.flags['handover:woods'] === true && game.S.flags['calm:woods'] === 1 && !game.S.seeds.woods, 'migrated with handover:woods and no seed', game.S.flags);
+      t.ok(game.S.v === SAVE_VERSION && game.S.flags['handover:woods'] === true && game.S.flags['calm:woods'] === 1 && !game.S.seeds.woods, 'migrated with handover:woods and no seed', game.S.flags);
       const b = game.bosses.woods;
       t.ok(b && b.sat && !game.pickups.some((p) => p.kind === 'seed'), 'he sits; no seed pickup');
       const a = b.arena, ang = yawOf(a.outside.x - b.pos.x, a.outside.z - b.pos.z), d = b.r + 1.0;
       D.teleport(b.pos.x + Math.sin(ang) * d, b.pos.z + Math.cos(ang) * d, ang + Math.PI, 0);
       D.lookAt(b.pos.x, a.h + TC.aimPts.guardian[0] * b.height, b.pos.z); t.frames(3);
       t.press('interact'); t.frames(2);
-      t.ok(game.cutscene && game.cutscene.type === 'handover' && ui.dlg, 'Talk replays the handover despite migrated handover:woods');
+      t.ok(handing(game.cutscene, 'woods') && ui.dlg, 'Talk replays the handover despite migrated handover:woods');
       t.ok(D.scene.skip(), 'skip to the item-get');
       t.ok(ui.dlg && ui.dlg.lines[0] === 'You got the ' + SEEDS.woods.name + '!', 'the item-get gives the seed');
       t.dlgDone();
@@ -448,7 +451,7 @@ export default function register(suite) {
         D.teleport(b.pos.x + Math.sin(ang) * d, b.pos.z + Math.cos(ang) * d, ang + Math.PI, 0);
         D.lookAt(b.pos.x, a.h + TC.aimPts.guardian[0] * b.height, b.pos.z); t.frames(3);
         t.press('interact'); t.frames(2);
-        t.ok(game.cutscene && game.cutscene.type === 'handover' && ui.dlg, 'Talk replays handover after respawn');
+        t.ok(handing(game.cutscene, 'woods') && ui.dlg, 'Talk replays handover after respawn');
         t.ok(D.scene.skip(), 'skip to item-get');
         t.dlgDone();
         t.eq(game.S.seeds.woods, 1, 'seed recovered after respawn');

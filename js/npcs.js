@@ -34,6 +34,7 @@ export class NPC {
     this.r = 0.38;
     this.state = 'idle'; this.st = rand(1, 3);
     this.talking = false;
+    this.scenePose = null;                  // scene script pose (S-034, cutscenes.js scenePose)
     this.hop = 0; this.hopV = 0;
     this.ph = rand(0, TAU);
     this.look = 0; this.lookYaw = 0;      // eye contact: 0..1 and the head's turn relative to the body (rad)
@@ -81,11 +82,20 @@ export class NPC {
   goHome() { this.follow = false; this.homing = true; this.stuckT = 0; }
   /** back on his spot at once, not following (a new session: Continue puts him home) */
   resetHome() {
-    this.follow = false; this.homing = false; this.backHop = null; this.talking = false; this.stuckT = 0;
+    this.follow = false; this.homing = false; this.backHop = null; this.talking = false; this.scenePose = null; this.stuckT = 0;
     this.pos.set(this.home.x, G.world.ground(this.home.x, this.home.z), this.home.z);
     this.prev.copy(this.pos);
     this.facing = this.prevFacing = this.homeRot;
     this.hop = 0; this.hopV = 0; this.state = 'idle'; this.st = rand(1, 3);
+  }
+  /** a scene script's pose step (S-034, cutscenes.js scenePose): hold a pose until pose(null) / scene end */
+  pose(anim) {
+    this.scenePose = anim || null;
+    this.talking = anim === 'talk';
+    this.state = anim === 'walk' ? 'walk' : 'idle';
+    this.waveT = anim === 'wave' ? 1.3 : 0;
+    if (anim === 'wave') this.waved = true;
+    else if (anim === 'hop' || anim === 'startle' || anim === 'cheer') this.bounce(2.6);
   }
   /** a small hop up (only from the ground) */
   bounce(v) { if (this.hop === 0 && this.hopV <= 0) this.hopV = v; }
@@ -174,6 +184,7 @@ export class NPC {
     this.hop = Math.max(0, this.hop + this.hopV * dt);
     if (this.hop === 0 && this.hopV < 0) this.hopV = 0;
     this.waveT = Math.max(0, this.waveT - dt);
+    if (this.scenePose) return;   // scene script directs pose and facing until clearSceneParts
     const pl = G.player;
     const d = len2(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z), toP = Math.atan2(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z);
     // eye contact within npcLook: the head turns to Pip (clamped ±60°), the rest of the turn is the body's job
@@ -254,7 +265,7 @@ export class NPC {
     if (this.glbGroup) {
       const g = this.glbGroup;
       g.rotation.z = walking ? Math.sin(ph) * 0.07 : Math.sin(time * 1.2 + this.ph) * 0.025 + wave * Math.sin(time * 14) * 0.08;
-      g.rotation.x = this.talking ? Math.sin(time * 8) * 0.04 : 0;
+      g.rotation.x = this.scenePose === 'lookUp' ? -0.15 : this.talking ? Math.sin(time * 8) * 0.04 : 0;
       g.position.y = walking ? Math.abs(Math.sin(ph)) * 0.05 : wave * Math.abs(Math.sin(time * 9)) * 0.06;
       g.scale.set(1 - Math.sin(time * 2.4 + this.ph) * 0.01, 1 + Math.sin(time * 2.4 + this.ph) * 0.02, 1);
     }
@@ -264,7 +275,7 @@ export class NPC {
       n.body.scale.y = 1 + Math.sin(time * 2.4 + this.ph) * 0.02;
     }
     // eye contact: the head turns toward Pip (and tilts a little while listening)
-    if (n.head) n.head.rotation.set(this.talking ? Math.sin(time * 8) * 0.06 : 0, this.lookYaw * this.look, this.talking ? Math.sin(time * 3) * 0.08 : Math.sin(time * 0.9 + this.ph) * 0.05 + wave * 0.12);
+    if (n.head) n.head.rotation.set(this.scenePose === 'lookUp' ? -0.35 : this.talking ? Math.sin(time * 8) * 0.06 : 0, this.lookYaw * this.look, this.talking ? Math.sin(time * 3) * 0.08 : Math.sin(time * 0.9 + this.ph) * 0.05 + wave * 0.12);
     if (n.armL) {
       n.armL.rotation.x = walking ? -Math.sin(ph) * 0.5 : 0;
       n.armR.rotation.x = walking ? Math.sin(ph) * 0.5 : 0;

@@ -844,3 +844,8 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
    under the objective line, where the region card and the prompt pill win while they are up */
 #ui #coach.ctop { top: var(--ctop, 120px); bottom: auto; transform: translateX(-50%); }
 #ui #coach.ctop.wait, #ui.prompting #coach.ctop { opacity: 0; }
+
+/* the scene skip ring (S-034, js/cutscenes.js skipRing): fills while {interact} is held on a skippable scene */
+#skip-ring { position: fixed; right: calc(18px + env(safe-area-inset-right, 0px)); top: calc(18px + env(safe-area-inset-top, 0px)); z-index: 60; display: none; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; background: rgba(42, 26, 18, 0.55); color: #fff8ea; font: 600 14px/1 system-ui, sans-serif; pointer-events: none; }
+#skip-ring.show { display: flex; }
+#skip-ring i { width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(#fff8ea calc(var(--k, 0) * 360deg), rgba(255, 248, 234, 0.25) 0); -webkit-mask: radial-gradient(circle, transparent 6px, #000 7px); mask: radial-gradient(circle, transparent 6px, #000 7px); }

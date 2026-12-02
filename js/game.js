@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { G, music, musicLayer, audioInit, store } from './core.js';
 import { CFG, SAVE_KEY, SAVE_BAK_KEY, REGIONS, NPCS, SEED_ORDER, SEEDS, HANDOVER, progress } from './data.js';
-import { SAVE_VERSION, freshState, loadSave } from './save.js';
+import { HOME_REALM, SAVE_VERSION, freshState, loadSave } from './save.js';
 import { rollDay } from './sky-home.js';
 import { Player } from './player.js';
 import { NPC } from './npcs.js';
@@ -21,7 +21,7 @@ import { CombatMixin } from './combat.js';
 import { TargetingMixin } from './targeting.js';
 import { InteractMixin } from './interact.js';
 import { FightMixin } from './fight.js';
-import { CutsceneMixin } from './cutscenes.js';
+import { CutsceneMixin, SceneMixin } from './cutscenes.js';
 import { AmbientMixin } from './ambient.js';
 import { SpawnMixin } from './spawn.js';
 import { DebugMixin, frozenTick } from './debug/debug.js';
@@ -80,6 +80,7 @@ export class Game {
       this.ui.onVeilClick = () => this.lock.request(true);
     }
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.playing && this.player.state !== 'dizzy') this.ui.openPause(); });
+    this.setupScenes();      // scene scripts (S-034, cutscenes.js SceneMixin): the queue and the event: starts
     this.setupDebug();
     this._call('attach', this);
   }
@@ -195,9 +196,11 @@ export class Game {
     this.spawnMissingSeeds();
     // player + look (facing = look yaw, facing convention; pitch is an optional save field). A corrupted optional field
     // (non-numeric facing / pitch) falls back to the default instead of turning the view NaN
+    // The saved spot belongs to S.realm.id (save v8). This build has only home: a save from another realm (a newer
+    // build's) starts at the Tree for this session, and keeps its realm and spot in the save (saveData)
     let px = W.spawn.x, pz = W.spawn.z, f = Math.PI, pitch = this.defaultPitch();
     const num = (v) => (v != null && v !== '' && Number.isFinite(+v) ? +v : null);
-    if (!isNew && num(S.px) != null && num(S.pz) != null && W.walkable(+S.px, +S.pz) && !W.inArena(+S.px, +S.pz, 1)) {
+    if (!isNew && this.inSavedRealm() && num(S.px) != null && num(S.pz) != null && W.walkable(+S.px, +S.pz) && !W.inArena(+S.px, +S.pz, 1)) {
       px = +S.px; pz = +S.pz; f = num(S.facing) ?? Math.PI; pitch = clamp(num(S.pitch) ?? pitch, -0.6, 0.6);
     }
     this.player.place(px, pz, f);
@@ -228,6 +231,7 @@ export class Game {
     for (const id in this.bosses) this.bosses[id].remove();
     this.enemies = []; this.projectiles = []; this.pickups = []; this.bosses = {};
     if (this.fight) this.endFight(true);
+    this.dropScenes();   // a running scene's parts and the queue go (no effects)
     this.fight = null; this.cutscene = null; this.skipScene = null;
     this.fx.ground.clear();
     this.clearHeldItem();
@@ -254,8 +258,14 @@ export class Game {
       }
     }
   }
+  /** the save's position is in the realm Pip is playing in (home: the only realm this build has) */
+  inSavedRealm() { const r = this.S && this.S.realm; return !r || r.id === HOME_REALM; }
   saveData() {
     const S = this.S;
+    // a save from a realm this build lacks keeps that realm and its spot untouched: Pip plays this session in home, and a
+    // build that has the realm Continues there (S-021 saves the realm Pip is in)
+    if (!this.inSavedRealm()) return S;
+    S.realm = { id: HOME_REALM, spawn: null };
     S.px = this.player.pos.x; S.pz = this.player.pos.z; S.facing = this.view.yaw; S.pitch = +this.view.pitch.toFixed(4);
     if (this.fight && this.fight.phase !== 'won') { S.px = this.world.arenas[this.fight.id].outside.x; S.pz = this.world.arenas[this.fight.id].outside.z; }
     return S;
@@ -380,6 +390,7 @@ export class Game {
     if (this.state !== 'play') return;
     const S = this.S;
     const pl = this.player;
+    const replaying = !!(this.cutscene && this.cutscene.type === 'scene' && this.cutscene.run.replay);
     const canAct = this.playing && pl.state !== 'dizzy' && !(this.fight && this.fight.phase === 'intro');
     const worldRuns = !this.ui.menu && !this.ui.shop;
     if (!worldRuns) return;
@@ -389,15 +400,20 @@ export class Game {
       S.tod = (S.tod + dt / CFG.dayLength) % 1;
       rollDay(S, h0, S.tod * 24);              // S.flags['clock.day'] +1 at each 05:00 (sky-home.js)
     }
-    S.playTime += dt;
-    pl.update(dt, this.buildIntent(canAct), canAct);
-    this.clearPresses(); // delivered to the first step after the press
-    if (pl.state === 'dizzy') this.updateDizzy(dt);
-    if (pl.attackActive && !this.ui.dlg) this.resolveSword(dt); // talking pauses the world: no free hits on it
+    if (!replaying) {
+      S.playTime += dt;
+      pl.update(dt, this.buildIntent(canAct), canAct);
+      this.clearPresses(); // delivered to the first step after the press
+      if (pl.state === 'dizzy') this.updateDizzy(dt);
+      if (pl.attackActive && !this.ui.dlg) this.resolveSword(dt); // talking pauses the world: no free hits on it
+    } else {
+      settle(pl);
+      this.clearPresses();
+    }
     this.redFlash = Math.max(0, this.redFlash - dt * 2.2);
     this.whiteFlash = Math.max(0, this.whiteFlash - dt * 2.5);
     // entities (G.debug.freezeAI: enemies hold still, only their timers run)
-    const talking = !!this.ui.dlg;
+    const talking = !!this.ui.dlg || replaying;
     if (!talking) {
       for (const e of this.enemies) if (e.alive) { if (this.aiFrozen) frozenTick(e, dt); else e.update(dt); }
       for (const e of this.enemies) if (!e.alive && !e.removed) this.killEnemy(e);
@@ -408,7 +424,7 @@ export class Game {
       this.pickups = this.pickups.filter((p) => p.alive);
       this.updateFight(dt);
     } else {
-      // talking pauses these actors: settle their interpolation so they don't shimmer between prev and pos
+      // talking / replay pauses these actors: settle their interpolation so they don't shimmer between prev and pos
       for (const e of this.enemies) settle(e);
       for (const p of this.projectiles) settle(p);
       for (const p of this.pickups) settle(p);
@@ -417,12 +433,15 @@ export class Game {
     for (const n of this.npcs) n.update(dt);
     this.tickErrands();   // parade lanterns Pip walks past with Ribbit close behind (interact.js)
     if (this.cutscene) this.updateCutscene(dt);
-    this.updateSpawning(dt);
-    this.updateRegrowth(dt);
-    this.updateRegion(dt);
+    else this.pumpScenes(dt);   // a queued scene starts once the world is calm (cutscenes.js SceneMixin)
+    if (!replaying) {
+      this.updateSpawning(dt);
+      this.updateRegrowth(dt);
+      this.updateRegion(dt);
+      this.autosaveT += dt;
+      if (this.autosaveT > CFG.autosave && this.playing && !this.fight) { this.autosaveT = 0; this.save(true); }
+    }
     this.updateAmbient(dt);
-    this.autosaveT += dt;
-    if (this.autosaveT > CFG.autosave && this.playing && !this.fight) { this.autosaveT = 0; this.save(true); }
     this._call('afterStep', dt);
   }
   addEnemy(e) { this.enemies.push(e); }
@@ -503,7 +522,7 @@ export class Game {
   }
 }
 
-Object.assign(Game.prototype, CombatMixin, TargetingMixin, InteractMixin, FightMixin, CutsceneMixin, AmbientMixin, SpawnMixin, DebugMixin);
+Object.assign(Game.prototype, CombatMixin, TargetingMixin, InteractMixin, FightMixin, CutsceneMixin, SceneMixin, AmbientMixin, SpawnMixin, DebugMixin);
 
 const _m = new THREE.Matrix4();
 const _blob = { x: 0, y: 0, z: 0, r: 0 };

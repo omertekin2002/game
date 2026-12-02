@@ -14,6 +14,8 @@ import { heartContainerBuilt } from '../models.js';
 import { RigTP } from '../view/rig-tp.js';
 import { vFovFor } from '../view/view.js';
 import { GpuTimer, pct } from './gpu-timer.js';
+import { t } from '../text/index.js';
+import { pick as pickDialogue } from '../dialogue.js';
 
 const _rand = Math.random;
 const r4 = (v) => +(+v).toFixed(4);
@@ -386,6 +388,18 @@ export const DebugMixin = {
         },
         all() { return { ...((game.S && game.S.flags) || {}) }; },
       },
+      /** a line from the text tables (S-032a): t(id, vars) → the text with vars filled in, or the id when it is missing */
+      text(id, vars) { return t(id, vars); },
+      /** the dialogue tables (S-032b): pick(npcId) → the entry ids js/dialogue.js picks for the current save and place,
+       *  { main, pre, post, lines } (main null and lines [] when no entry holds); fallbacks() → how many Talks this page
+       *  by an NPC with `talk` found no entry and fell back to its lines(S) (S-033b: 0 in normal play) */
+      dialogue: {
+        pick(npcId) {
+          const p = game.S ? pickDialogue(npcId, game.S, game.talkCtx()) : null, id = (e) => (e ? e.id : null);
+          return p ? { main: id(p.main), pre: id(p.pre), post: id(p.post), lines: p.lines.slice() } : { main: null, pre: null, post: null, lines: [] };
+        },
+        fallbacks() { return game.dlgFallbacks || 0; },
+      },
       /** the home sky (S-011b): moteLight(true | false) forces Mote's light on the sky isle on / off, null hands it back to
        *  the rule (sky-home.js moteLightOn), no argument reads it → { force, on, alpha, t, x, y } */
       sky: {
@@ -397,9 +411,16 @@ export const DebugMixin = {
         if (n !== undefined && game.S && game.S.flags) game.S.flags[DAY_FLAG] = Math.max(0, Math.floor(+n || 0));
         return dayIndex(game.S);
       },
-      /** the running scene: skip() calls game.skipScene (registered by a cutscene that can be skipped) → true, else false */
+      /** scenes (S-034): skip() calls game.skipScene (registered by a cutscene that can be skipped) → true, else false;
+       *  play(id) queues scene id (it starts once the world is calm) and replay(id) plays it from the journal, changing
+       *  nothing → true when started or queued; queue() → the waiting scenes [{ id, replay, force }]; current() → the
+       *  running scene { id, replay, step (steps run), steps } or null */
       scene: {
         skip() { if (typeof game.skipScene !== 'function') return false; game.skipScene(); return true; },
+        play(id) { return game.playScene(id); },
+        replay(id) { return game.replayScene(id); },
+        queue() { return (game.sceneQueue || []).map((q) => ({ id: q.id, replay: q.replay, force: q.force })); },
+        current() { const c = game.cutscene; return c && c.type === 'scene' ? { id: c.id, replay: c.run.replay, step: c.run.i, steps: c.run.steps.length } : null; },
       },
     };
     this.gpuT = null;
