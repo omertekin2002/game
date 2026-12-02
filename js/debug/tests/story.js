@@ -14,6 +14,7 @@ import { t as text } from '../../text/index.js';
 import { SCENE_EVENT_NAMES, addScenes, getScene, removeScenes } from '../../scenes.js';
 import { sceneEvent } from '../../cutscenes.js';
 import { store } from '../../core.js';
+import { Pickup } from '../../entities.js';
 import { yawOf } from '../../util.js';
 
 let fresh = null;
@@ -144,19 +145,41 @@ export default function register(suite) {
       for (const mode of ['fp', 'tp']) {
         await toHandover(t);
         D.scene.skip(); t.dlgDone(); t.frames(30);
+        // back in the village (far from Grumble's arena), elevated as on a standable rock, with a gem pickup at Pip's feet
+        D.teleport(game.world.spawn.x, game.world.spawn.z);
         D.setView(mode, { instant: true }); t.frames(5);
-        const saved = JSON.stringify(store.get(SAVE_KEY)), S0 = core(game.S), pl = game.player;
-        const spot = { x: pl.pos.x, z: pl.pos.z, facing: pl.facing, yaw: game.view.yaw };
+        const pl = game.player;
+        pl.pos.y += 0.5; pl.prev.copy(pl.pos); pl._sim.copy(pl.pos); pl.dashCD = 0.4;
+        const gem = new Pickup('gem', pl.pos.x, pl.pos.z, { value: 5, vy: 0, spread: 0 });
+        game.pickups.push(gem);
+        const saved = JSON.stringify(store.get(SAVE_KEY)), S0 = JSON.stringify(game.S);
+        const spot = { x: pl.pos.x, y: pl.pos.y, z: pl.pos.z, facing: pl.facing, yaw: game.view.yaw };
+        game.autosaveT = 999;   // an already-due autosave must not fire on the final replay step
         D.clearEvents();
         t.ok(D.scene.replay('handover-woods'), mode + ': G.debug.scene.replay');
         t.ok(handing(game.cutscene) && game.cutscene.run.replay, mode + ': it plays as a replay', D.scene.current());
-        const boxes = confirmAll(t);
+        // wait for the first dialogue box (two shot) and verify the camera is staged near Grumble, not back in the village
+        t.ok(until(t, () => !!ui.dlg, 120) >= 0, mode + ': first box opens');
+        t.frames(20);
+        const a = game.world.arenas.woods, camD = Math.hypot(game.camera.position.x - a.x, game.camera.position.z - a.z);
+        t.ok(camD < 20, mode + ': replay shot staged at Grumble\'s arena, not the village', { camD });
+        // count every box that opens while stepping one frame at a time until the replay ends
+        const boxes = [];
+        let lastDlg = null;
+        t.ok(until(t, () => {
+          if (ui.dlg && ui.dlg !== lastDlg) { lastDlg = ui.dlg; boxes.push(ui.dlg.lines.slice()); }
+          if (ui.dlg) D.press('interact', 0);
+          return !game.cutscene;
+        }, 300) >= 0 && !ui.dlg, mode + ': over');
         t.eq(boxes.length, 2, mode + ': his lines, no item-get', boxes);
-        t.ok(until(t, () => !game.cutscene, 60) >= 0 && !ui.dlg, mode + ': over');
+        t.eq(JSON.stringify(boxes.flat()), JSON.stringify([1, 2, 3].map((n) => text('home.handover.woods.' + n))), mode + ': his three lines');
         t.eq(JSON.stringify(store.get(SAVE_KEY)), saved, mode + ': the stored save is the same object');
-        t.eq(core(game.S), S0, mode + ': the live save too');
+        t.eq(JSON.stringify(game.S), S0, mode + ': the full live save (playTime and coins included) is unchanged');
+        t.ok(gem.alive, mode + ': nearby pickup was not collected during replay');
+        gem.remove(); game.pickups = game.pickups.filter((p) => p !== gem);
         t.ok(!t.events('itemGet').length && !t.events('save').length, mode + ': no item-get, no save');
-        t.near(pl.pos.x, spot.x, 1e-6, mode + ': Pip back where he stood (x)'); t.near(pl.pos.z, spot.z, 1e-6, mode + ': (z)');
+        t.near(pl.pos.x, spot.x, 1e-6, mode + ': Pip back where he stood (x)'); t.near(pl.pos.y, spot.y, 1e-6, mode + ': (y, standable height kept)'); t.near(pl.pos.z, spot.z, 1e-6, mode + ': (z)');
+        t.near(pl.dashCD, 0.4, 1e-6, mode + ': combat timers preserved');
         t.near(game.view.yaw, spot.yaw, 1e-6, mode + ': looking where he looked');
         t.eq(game.view.mode, mode, mode + ': the view mode is what it was');
         const end = t.events('sceneEnd').filter((p) => p.id === 'handover-woods').pop();
@@ -211,6 +234,40 @@ export default function register(suite) {
       } finally {
         removeScenes('test.wait');
         if (game.S && game.S.flags) delete game.S.flags['scene:test.wait'];
+      }
+    }],
+    ['BOSS_DEFEATED matches the defeated boss and NPC pose works (S-034)', async (t) => {
+      const { game, D } = t;
+      const s = await freshSave();
+      s.bosses.woods = true;   // interrupted Grumble handover: beaten, no handover:woods flag
+      load(t, s);
+      // a rematch defeat queues no handover; beating Pinch queues only handover-shores, never handover-woods
+      game.sceneTrigger('event:BOSS_DEFEATED', { id: 'shores', rematch: true });
+      t.eq(D.scene.current(), null, 'rematch BOSS_DEFEATED starts no handover');
+      t.eq(D.scene.queue().length, 0, 'rematch BOSS_DEFEATED queues nothing');
+      game.S.bosses.shores = true;
+      game.sceneTrigger('event:BOSS_DEFEATED', { id: 'shores', rematch: false });
+      t.eq(D.scene.current() && D.scene.current().id, 'handover-shores', 'only the defeated boss\'s handover starts');
+      t.eq(D.scene.queue().length, 0, 'Grumble\'s unfinished handover was not queued');
+      D.scene.skip(); t.dlgDone(); t.frames(10);
+      // NPC pose step drives NPC.pose transitions (talk -> walk -> idle -> scene end) without leaking state
+      const hoot = game.npcs.find((n) => n.id === 'hoot');
+      addScenes([{
+        id: 'test.pose', realm: 'home', title: 'Pose', start: 'call', when: null, cast: { hoot: 'npc:hoot' }, skippable: true, replay: true,
+        steps: [{ pose: 'hoot', anim: 'talk' }, { wait: 0.05 }, { pose: 'hoot', anim: 'walk' }, { wait: 0.05 }, { pose: 'hoot', anim: 'idle' }, { wait: 0.05 }], after: [],
+      }]);
+      try {
+        t.ok(D.scene.play('test.pose'), 'pose scene starts');
+        t.ok(hoot.scenePose === 'talk' && hoot.talking, 'NPC talk pose applied');
+        t.ok(until(t, () => hoot.scenePose === 'walk', 30) >= 0, 'transitions to walk');
+        t.ok(!hoot.talking && hoot.state === 'walk', 'walk clears talking and sets walk state');
+        t.ok(until(t, () => hoot.scenePose === 'idle', 30) >= 0, 'idle keeps scenePose held during the scene');
+        t.ok(hoot.state === 'idle' && !hoot.talking, 'idle state set');
+        t.ok(until(t, () => !game.cutscene, 60) >= 0, 'pose scene finishes');
+        t.eq(hoot.scenePose, null, 'NPC pose released on scene end');
+      } finally {
+        removeScenes('test.pose');
+        if (game.S && game.S.flags) delete game.S.flags['scene:test.pose'];
       }
     }],
     ['every scene event the lint knows has a runtime handler (S-034)', (t) => {

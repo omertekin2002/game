@@ -390,6 +390,7 @@ export class Game {
     if (this.state !== 'play') return;
     const S = this.S;
     const pl = this.player;
+    const replaying = !!(this.cutscene && this.cutscene.type === 'scene' && this.cutscene.run.replay);
     const canAct = this.playing && pl.state !== 'dizzy' && !(this.fight && this.fight.phase === 'intro');
     const worldRuns = !this.ui.menu && !this.ui.shop;
     if (!worldRuns) return;
@@ -399,15 +400,20 @@ export class Game {
       S.tod = (S.tod + dt / CFG.dayLength) % 1;
       rollDay(S, h0, S.tod * 24);              // S.flags['clock.day'] +1 at each 05:00 (sky-home.js)
     }
-    S.playTime += dt;
-    pl.update(dt, this.buildIntent(canAct), canAct);
-    this.clearPresses(); // delivered to the first step after the press
-    if (pl.state === 'dizzy') this.updateDizzy(dt);
-    if (pl.attackActive && !this.ui.dlg) this.resolveSword(dt); // talking pauses the world: no free hits on it
+    if (!replaying) {
+      S.playTime += dt;
+      pl.update(dt, this.buildIntent(canAct), canAct);
+      this.clearPresses(); // delivered to the first step after the press
+      if (pl.state === 'dizzy') this.updateDizzy(dt);
+      if (pl.attackActive && !this.ui.dlg) this.resolveSword(dt); // talking pauses the world: no free hits on it
+    } else {
+      settle(pl);
+      this.clearPresses();
+    }
     this.redFlash = Math.max(0, this.redFlash - dt * 2.2);
     this.whiteFlash = Math.max(0, this.whiteFlash - dt * 2.5);
     // entities (G.debug.freezeAI: enemies hold still, only their timers run)
-    const talking = !!this.ui.dlg;
+    const talking = !!this.ui.dlg || replaying;
     if (!talking) {
       for (const e of this.enemies) if (e.alive) { if (this.aiFrozen) frozenTick(e, dt); else e.update(dt); }
       for (const e of this.enemies) if (!e.alive && !e.removed) this.killEnemy(e);
@@ -418,7 +424,7 @@ export class Game {
       this.pickups = this.pickups.filter((p) => p.alive);
       this.updateFight(dt);
     } else {
-      // talking pauses these actors: settle their interpolation so they don't shimmer between prev and pos
+      // talking / replay pauses these actors: settle their interpolation so they don't shimmer between prev and pos
       for (const e of this.enemies) settle(e);
       for (const p of this.projectiles) settle(p);
       for (const p of this.pickups) settle(p);
@@ -428,12 +434,14 @@ export class Game {
     this.tickErrands();   // parade lanterns Pip walks past with Ribbit close behind (interact.js)
     if (this.cutscene) this.updateCutscene(dt);
     else this.pumpScenes(dt);   // a queued scene starts once the world is calm (cutscenes.js SceneMixin)
-    this.updateSpawning(dt);
-    this.updateRegrowth(dt);
-    this.updateRegion(dt);
+    if (!replaying) {
+      this.updateSpawning(dt);
+      this.updateRegrowth(dt);
+      this.updateRegion(dt);
+      this.autosaveT += dt;
+      if (this.autosaveT > CFG.autosave && this.playing && !this.fight) { this.autosaveT = 0; this.save(true); }
+    }
     this.updateAmbient(dt);
-    this.autosaveT += dt;
-    if (this.autosaveT > CFG.autosave && this.playing && !this.fight) { this.autosaveT = 0; this.save(true); }
     this._call('afterStep', dt);
   }
   addEnemy(e) { this.enemies.push(e); }

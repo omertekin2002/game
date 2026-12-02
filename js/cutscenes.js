@@ -469,7 +469,7 @@ export const SceneMixin = {
     this.autoSceneT = 0;
     const names = new Set();
     for (const s of allScenes()) { const m = /^event:(.+)$/.exec(s.start || ''); if (m) names.add(m[1]); }
-    for (const n of names) if (EV[n]) this.events.on(EV[n], () => this.sceneTrigger('event:' + n));
+    for (const n of names) if (EV[n]) this.events.on(EV[n], (p) => this.sceneTrigger('event:' + n, p));
     // a scene queued before Pip went dizzy belongs to where he was (a Catcher's sit): it never plays after the respawn
     this.events.on(EV.RESPAWN, () => { this.sceneQueue = []; });
   },
@@ -482,11 +482,20 @@ export const SceneMixin = {
       pl.state !== 'dizzy' && pl.state !== 'item' && pl.state !== 'frozen' && !near && !this.trans && !this.cutscene;
     return { calm, realm: 'home', region: this.curRegion, hour: S ? (S.tod || 0) * 24 : 12 };
   },
-  /** a start fired (event:<EV name>): queue every scene with that start whose `when` holds */
-  sceneTrigger(start) {
+  /** a start fired (event:<EV name>): queue every scene with that start whose `when` holds (for BOSS_DEFEATED: ignore
+   *  rematches and match the defeated boss so another Catcher's unfinished handover never plays in this arena) */
+  sceneTrigger(start, payload) {
     if (this.state !== 'play' || !this.S) return;
+    if (start === 'event:BOSS_DEFEATED' && payload && payload.rematch) return;
     const ctx = { ...this.sceneCtx(), calm: true };
-    for (const def of allScenes()) if (def.start === start && test(this.S, def.when ?? null, ctx)) this.playScene(def.id);
+    for (const def of allScenes()) {
+      if (def.start !== start) continue;
+      if (start === 'event:BOSS_DEFEATED' && payload && payload.id) {
+        const bosses = Object.values(def.cast || {}).filter((v) => v.startsWith('boss:'));
+        if (bosses.length && !bosses.includes('boss:' + payload.id)) continue;
+      }
+      if (test(this.S, def.when ?? null, ctx)) this.playScene(def.id);
+    }
   },
   /** play scene `id`: queued (at most 2 waiting) until it can start, at once when it can. `replay`: from the journal,
    *  changing nothing; `force` (with `at`, the step to start from): a Catcher's Talk resuming its handover, whatever
@@ -534,8 +543,8 @@ export const SceneMixin = {
     const run = new SceneRun(def, { replay: q.replay, at: q.at });
     const c = (this.cutscene = {
       type: 'scene', id: def.id, def, run, t: 0, shot: 0, move: null, mode: view.mode, looked: false,
-      pip: { x: pl.pos.x, z: pl.pos.z, facing: pl.facing, yaw: view.yaw, pitch: view.pitch },
-      block: null, holdT: 0, actors: {}, walks: [], seed: null, seedT: 0, b: null, fade: null, fadeA: 0, faded: false,
+      pip: { x: pl.pos.x, y: pl.pos.y, z: pl.pos.z, facing: pl.facing, yaw: view.yaw, pitch: view.pitch },
+      block: null, holdT: 0, actors: {}, posed: new Set(), walks: [], seed: null, seedT: 0, b: null, fade: null, fadeA: 0, faded: false,
       ended: false, afterDone: false,
     });
     pl.state = 'frozen'; pl.vel.set(0, 0); pl.autoMove = null; pl.endSwing();
@@ -548,8 +557,8 @@ export const SceneMixin = {
   updateScene(dt) {
     const c = this.cutscene;   // (c.t is advanced by updateCutscene)
     if (c.ended) return;
-    // a sat Catcher in the cast turns (slowly) to face Pip while it talks (its own update rests while it is sat)
-    for (const ref of Object.values(c.def.cast || {})) {
+    // a sat Catcher in the cast turns (slowly) to face Pip while it talks (its own update rests while it is sat); replay leaves it alone
+    if (!c.run.replay) for (const ref of Object.values(c.def.cast || {})) {
       const b = /^boss:/.test(ref) ? this.bosses[ref.slice(5)] : null;
       if (b && b.sat) { b.prevFacing = b.facing; b.facing = dampAngle(b.facing, yawOf(this.player.pos.x - b.pos.x, this.player.pos.z - b.pos.z), 3, dt); }
     }
@@ -706,7 +715,7 @@ export const SceneMixin = {
     if (!actor) return null;
     if (step.anim) {
       if (actor.kind === 'boss') this.bossPose(c, actor.o, step.anim);
-      else if (actor.kind === 'npc' && typeof actor.o.pose === 'function') actor.o.pose(step.anim);
+      else if (actor.kind === 'npc' && typeof actor.o.pose === 'function') { actor.o.pose(step.anim); c.posed.add(actor.o); }
     }
     if (step.face) { const f = this.sceneAnchor(c, step.face, _w); if (f) actor.face(yawOf(f.x - actor.pos.x, f.z - actor.pos.z)); }
     if (step.move) {
@@ -743,10 +752,18 @@ export const SceneMixin = {
     }
     const at = this.sceneAnchor(c, step.at || 'pip', new THREE.Vector3());
     if (!at) return 0;
-    const P = this.player.pos, cam = this.camera.position;
+    const cam = this.camera.position;
+    let P = this.player.pos;
     let ux = P.x - at.x, uz = P.z - at.z;
     const l = Math.hypot(ux, uz) || 1;
     ux /= l; uz /= l;                      // from the target toward Pip
+    // replay from afar (e.g. the journal in the village): stage the shot in front of the target without moving Pip
+    if (c.run.replay && l > 10) {
+      const a = this.sceneActor(c, step.at);
+      if (a && a.o && Number.isFinite(a.o.facing)) { const f = fwdXZ(a.o.facing); ux = f.x; uz = f.z; }
+      const sx = at.x + ux * 5, sz = at.z + uz * 5;
+      P = _v.set(sx, this.world.ground(sx, sz), sz);
+    }
     let pos, look = at, from = null;
     if (preset === 'two') {
       pos = new THREE.Vector3(P.x + ux * SC.two - uz * SC.twoSide, P.y + SC.twoUp, P.z + uz * SC.two + ux * SC.twoSide);
@@ -812,6 +829,7 @@ export const SceneMixin = {
   clearSceneParts(c) {
     if (c.seed) { this.scene.remove(c.seed); c.seed = null; }
     for (const id of Object.keys(c.actors)) this.dropActor(c, id);
+    if (c.posed) { for (const n of c.posed) n.pose(null); c.posed.clear(); }
     c.walks = []; c.move = null; c.fade = null;
     if (c.faded) { this.ui.setFade(0); this.ui.fadeEl.style.background = ''; c.faded = false; }
     this.skipRing(0);
@@ -831,7 +849,11 @@ export const SceneMixin = {
     const face = replay ? null : this.sceneEndFace(c);
     this.sceneClearShot(c, SC.endOut);
     if (view.mode !== c.mode) view.setMode(c.mode);
-    if (replay) { pl.place(c.pip.x, c.pip.z, c.pip.facing); view.setLook(c.pip.yaw, c.pip.pitch); }
+    if (replay) {
+      pl.pos.set(c.pip.x, c.pip.y, c.pip.z); pl.prev.copy(pl.pos); pl._sim.copy(pl.pos);
+      pl.facing = pl.prevFacing = c.pip.facing;
+      view.setLook(c.pip.yaw, c.pip.pitch);
+    }
     else if (face) view.lookAtPoint(face.x, face.y, face.z, 0.5);   // also drops a locked look ('look', FP)
     else view.setLook(view.yaw, view.pitch);
     if (pl.state === 'frozen') pl.state = 'normal';   // an item-get the scene opened keeps Pip holding it up

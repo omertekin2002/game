@@ -223,21 +223,32 @@ function lintScenes(scenes) {
   return out;
 }
 
+/** every effect from dialogue tables and scene scripts (both `flag` steps and `after`), tagged with its source */
+function storyEffects(entries, scenes) {
+  return [
+    ...entries.flatMap((e) => [].concat(e.set ?? []).map((f) => [f, 'dialogue ' + e.id])),
+    ...scenes.flatMap((s) => [
+      ...(s.steps || []).flatMap((st, i) => (stepKind(st) === 'flag' ? stepEffects(st, { flags: {} }).map((e) => [e, `scene ${s.id} step ${i}`]) : [])),
+      ...[].concat(s.after ?? []).map((e) => [e, 'scene ' + s.id]),
+    ]),
+  ];
+}
+
 describe('the content lint on today\'s content', () => {
   test('every condition parses and names known flags, items, quests, abilities, bosses and realms', () => {
     expect(CONTENT.conditions.flatMap(([c, src]) => lintCond(c).map((e) => `${src}: ${e}`))).toEqual([]);
   });
-  test('every effect parses, names known ids, is allowed on its row, and a story flag is set from one place only', () => {
+  test('every effect parses, names known ids, is allowed on its row, and a story flag is set from one place only', async () => {
     expect(CONTENT.effects.flatMap(([e, src, where]) => lintEffect(e, where).map((x) => `${src}: ${x}`))).toEqual([]);
-    expect(lintStorySources(CONTENT.effects)).toEqual([]);
+    const entries = (await dialogueTables()).flatMap((x) => x.entries);
+    const scenes = (await sceneTables()).flatMap((x) => x.scenes);
+    expect(lintStorySources([...CONTENT.effects, ...storyEffects(entries, scenes)])).toEqual([]);
   });
   test('7f: every dialogue table entry passes the dialogue rule', async () => {
     const tables = await dialogueTables();
     expect(tables.map((x) => x.file)).toContain('js/content/dialogue/home.js');
     for (const { file, entries } of tables) expect({ file, array: Array.isArray(entries) }).toEqual({ file, array: true });
     expect(lintDialogue(tables.flatMap((x) => x.entries))).toEqual([]);
-    const story = tables.flatMap((x) => x.entries).flatMap((e) => [].concat(e.set ?? []).map((f) => [f, 'dialogue ' + e.id]));
-    expect(lintStorySources(story)).toEqual([]);
   });
   test('S-033b: every home NPC in NPCS has talk: \'home\' and at least one port entry', async () => {
     const entries = (await dialogueTables()).flatMap((x) => x.entries);
@@ -250,7 +261,6 @@ describe('the content lint on today\'s content', () => {
     const scenes = tables.flatMap((x) => x.scenes);
     expect(lintScenes(scenes)).toEqual([]);
     expect(scenes.map((s) => s.id).sort()).toEqual(allScenes().map((s) => s.id).sort());
-    expect(lintStorySources(scenes.flatMap((s) => [].concat(s.after ?? []).map((e) => [e, 'scene ' + s.id])))).toEqual([]);
   });
   test('S-034: the handovers and the Catchers\' Talk say their js/data.js text word for word through t()', () => {
     for (const id of SEED_ORDER) {
@@ -386,6 +396,8 @@ describe('the lint catches a planted typo', () => {
   test('a story flag set from two places', () => {
     expect(lintStorySources([['set:wennaAwake', 'scene i6'], ['set:wennaAwake', 'scene i6'], ['inc:starCount', 'a'], ['inc:starCount', 'b']])).toEqual([]);
     expect(lintStorySources([['set:wennaAwake', 'scene i6'], ['set:wennaAwake', 'quest ch7']])).toEqual(['story flag wennaAwake is set from scene i6, quest ch7']);
+    const mixed = storyEffects([{ id: 'd.1', set: ['set:wennaAwake'] }], [{ id: 's.1', steps: [{ flag: 'wennaAwake' }], after: [] }]);
+    expect(lintStorySources(mixed)).toEqual(['story flag wennaAwake is set from dialogue d.1, scene s.1 step 0']);
   });
 });
 
