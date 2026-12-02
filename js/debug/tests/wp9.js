@@ -5,6 +5,7 @@
 //              and warm), carving on other seeds, the package's draw calls / triangles per view (module objects on vs off)
 //              and the whole scene against the foundation's numbers per view
 import { NPCS, SIGNS, DOOR_LINES, SAVE_KEY, REASONS } from '../../data.js';
+import { introLines } from '../../dialogue.js';
 import { world as TW } from '../../tune.js';
 import { propModel, ALTAR, WELL, HOUSE_WINDOWS, SHOP_COUNTER, landmarkParts, shopModel } from '../../props.js';
 import { store } from '../../core.js';
@@ -106,7 +107,7 @@ function allText(W) {
     { seeds: { woods: 2, peaks: 1, shores: 0 }, bosses: { woods: true, peaks: true }, chests: { hc_meadow: true }, ending: false },
     { seeds: { woods: 2, peaks: 2, shores: 2 }, bosses: { woods: true, peaks: true, shores: true }, chests: {}, ending: true },
   ];
-  for (const n of NPCS) { if (n.intro) out.push(...n.intro); for (const S of states) out.push(...n.lines(S)); }
+  for (const n of NPCS) { if (n.intro) out.push(...introLines(n)); for (const S of states) out.push(...n.lines(S)); }
   for (const k in SIGNS) out.push(...SIGNS[k]);
   out.push(...DOOR_LINES);
   for (const it of W.interact) if (it.lines) out.push(...it.lines);
@@ -421,7 +422,7 @@ export default function register(suite) {
       t.ok(toks.length >= 4 && toks.every((k) => TOKENS.includes(k)), 'tokens ' + [...new Set(toks)].join(','));
       // #36 cut the intro to three pages and moved the compass and the tree landmark ("over the treetops", was "the
       // tallest thing") into his first lines, which a fresh save hears on the next talk
-      const shellby = NPCS.find((n) => n.id === 'shellby'), sh = shellby.intro.concat(shellby.lines({ seeds: { woods: 0, peaks: 0, shores: 0 }, bosses: {}, chests: {}, ending: false })).join(' ');
+      const shellby = NPCS.find((n) => n.id === 'shellby'), sh = introLines(shellby).concat(shellby.lines({ seeds: { woods: 0, peaks: 0, shores: 0 }, bosses: {}, chests: {}, ending: false })).join(' ');
       t.ok(/compass/i.test(sh) && /Great Tree/.test(sh) && /tallest|over the treetops/i.test(sh), 'Shellby teaches the compass and the tree landmark');
       const all = txt.join(' ');
       t.ok(/\{jump\}/.test(all) && /ring/i.test(all), 'jump the shockwave'); t.ok(/stripe/i.test(all) && /sidestep/i.test(all), 'sidestep Pinch'); t.ok(/LOOK UP/i.test(all) && /pillar/i.test(all), 'watch the sky pillar (Frostbun)');

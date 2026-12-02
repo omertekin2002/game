@@ -14,7 +14,10 @@ addText({
   'ui.test.dlg.left': '{left} to go, {n} home.', 'ui.test.dlg.shells': 'Shells {n} of {total}, {left} left.',
 });
 const ids = (p) => (p ? { main: p.main.id, pre: p.pre ? p.pre.id : null, post: p.post ? p.post.id : null, lines: p.lines } : null);
-afterEach(() => { removeDialogue(...allDialogue().map((e) => e.id)); });
+// the shipped tables (js/content/dialogue/*.js, registered at import) stay; each test removes only its own entries
+const SHIPPED = new Set(allDialogue().map((e) => e.id));
+const planted = () => allDialogue().filter((e) => !SHIPPED.has(e.id));
+afterEach(() => { removeDialogue(...planted().map((e) => e.id)); });
 
 test('PRI: the seven bands of systems.md#dialogue', () => {
   expect(PRI).toEqual({ SCENE: 100, MAIN: 80, COUNT: 60, SIDE: 40, MEMORY: 30, PLACE: 20, IDLE: 10 });
@@ -173,7 +176,7 @@ describe('afterTalk and the table', () => {
     expect(() => addDialogue([{ id: 't.a', npc: 'x', lines: [], priority: 10 }])).toThrow('dialogue: duplicate entry id t.a');
     expect(() => addDialogue([{ npc: 'x' }])).toThrow('dialogue: an entry needs an id and an npc');
     expect(() => addDialogue({ id: 't.b' })).toThrow('addDialogue takes an array');
-    expect(allDialogue().map((e) => e.id)).toEqual(['t.a']);
+    expect(planted().map((e) => e.id)).toEqual(['t.a']);
     expect(removeDialogue('t.a', 't.none')).toBe(1);
     expect(pick('tnpc', save())).toBeNull();
   });
