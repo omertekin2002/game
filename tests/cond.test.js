@@ -53,6 +53,30 @@ const ATOMS = {
   'mainEnding': [['mainEnding', withFlags({ mainEnding: true })], ['mainEnding', save({ ending: true })]],
   'trueEnding': [['trueEnding', withFlags({ trueEnding: true })], ['trueEnding', withFlags({ mainEnding: true })]],
   'act>=<n>': [['act>=2', withFlags({ ch7: true })], ['act>=2', withFlags({ lanternGot: true, wennaAwake: true })]],
+  // S-032b: the atoms Act I's lines need, over the v6 fields and the shipped helpers
+  'carried>=<n> (seeds carried, not placed)': [['carried>=2', save({ seeds: { woods: 1, peaks: 1, shores: 2 } })], ['carried>=1', save({ seeds: { woods: 2, peaks: 2, shores: 0 } })]],
+  'introDone': [['introDone', save({ introDone: true })], ['introDone', save()]],
+  'chest:<id>': [['chest:hc_meadow', save({ chests: { hc_meadow: true } })], ['chest:hc_meadow', save({ chests: { hc_woods: true } })]],
+  'rematch:<id>': [['rematch:peaks', save({ rematches: { peaks: true } })], ['rematch:peaks', save({ rematches: { woods: true } })]],
+  'rematches>=<n>': [['rematches>=2', save({ rematches: { peaks: true, shores: true } })], ['rematches>=2', save({ rematches: { peaks: true, nobody: true } })]],
+  'errand:<id>=0 (not started)': [['errand:clover=0', save()], ['errand:clover=0', save({ errands: { clover: 1 } })]],
+  'errand:<id>=<n>': [['errand:ribbit=2', save({ errands: { ribbit: 2 } })], ['errand:ribbit=1', save({ errands: { ribbit: 2 } })]],
+  'errandItems:<id>>=<n>': [['errandItems:clover>=2', save({ shells: { shell1: true, shell5: true } })], ['errandItems:clover>=2', save({ shells: { shell1: true, lantern2: true } })]],
+  'errandItems:<id>>=<n> (an unknown errand)': [['errandItems:clover>=0', save()], ['errandItems:nobody>=0', save()]],
+  'plushies>=<n>': [['plushies>=1', save({ plushies: { woods: true } })], ['plushies>=1', save({ plushies: { woods: false } })]],
+  'plushStock>=<n>': [['plushStock>=1', save({ shopHeart: true, swordLevel: 2, bosses: { woods: true, peaks: true }, plushies: { woods: true } })], ['plushStock>=1', save({ shopHeart: true, swordLevel: 2, bosses: { woods: true }, plushies: { woods: true } })]],
+  'shopOut': [['shopOut', save({ shopHeart: true, swordLevel: 2 })], ['shopOut', save({ shopHeart: true })]],
+  // the general `!`: before any atom, not only flag: and item:
+  '!<atom>': [['!ending', save()], ['!ending', save({ ending: true })]],
+  '!<count>>=<n>': [['!seeds>=2', save({ seeds: { woods: 2, peaks: 0, shores: 0 } })], ['!seeds>=1', save({ seeds: { woods: 2, peaks: 0, shores: 0 } })]],
+  '!flag:<key>>=<n>': [['!flag:starCount>=3', withFlags({ starCount: 2 })], ['!flag:starCount>=1', withFlags({ starCount: 2 })]],
+  '!item:<id>>=<n>': [['!item:spoon>=2', save({ items: { spoon: 1 } })], ['!item:spoon>=2', save({ items: { spoon: 2 } })]],
+  '!in:<realm>.<region>': [['!in:home.village', save(), { region: 1 }], ['!in:home.village', save(), { region: 0 }]],
+  '!tod:<band>': [['!tod:night', save(), { hour: 12 }], ['!tod:night', save(), { hour: 23 }]],
+  '!met:<npc>': [['!met:nell', save()], ['!met:nell', withFlags({ 'met:nell': true })]],
+  '!rematch:<id>': [['!rematch:woods', save()], ['!rematch:woods', save({ rematches: { woods: true } })]],
+  '!errand:<id>=<n>': [['!errand:clover=2', save({ errands: { clover: 1 } })], ['!errand:clover=2', save({ errands: { clover: 2 } })]],
+  '!shopOut': [['!shopOut', save()], ['!shopOut', save({ shopHeart: true, swordLevel: 2 })]],
 };
 
 describe('test(S, cond): every atom of the systems table holds and fails', () => {
@@ -79,7 +103,10 @@ test('null and [] hold; an array needs all; { any } needs one; they nest', () =>
 
 test('an unknown atom throws `cond: unknown atom <atom>`; parse is exported for the lint', () => {
   for (const bad of ['flag:', 'wennaAwake', 'flag: wennaAwake', 'tod:noon', 'tod:day|', 'hour>21', 'seeds>3', 'quest:ss-07=4',
-    '!flag:starCount>=1', '!item:spoon>=2', 'item:Lantern', 'lanterns<=2', 'realm:home', 'in:', 'endings', 'flag:a b']) {
+    'item:Lantern', 'lanterns<=2', 'realm:home', 'in:', 'endings', 'flag:a b',
+    // the general `!` (S-032b): one, before a known atom; and the new atoms' shapes
+    '!', '!!ending', '!!flag:bloom', 'ending!', '! ending', '!tod:noon', 'errand:clover=3', 'errand:clover', 'errandItems:clover>2',
+    'chest:', 'rematch:Woods', 'carried>1', 'shopOut:1', 'introDone=1', 'plushStock<=1']) {
     expect(() => holds(save(), bad)).toThrow(`cond: unknown atom ${bad}`);
     expect(() => parse(bad)).toThrow('cond: unknown atom');
   }
@@ -89,6 +116,14 @@ test('an unknown atom throws `cond: unknown atom <atom>`; parse is exported for 
   expect(parse('flag:tide:archwater>=1')).toEqual({ atom: 'flag:tide:archwater>=1', kind: 'flag', key: 'tide:archwater', op: '>=', n: 1 });
   expect(parse('met:nell')).toEqual({ atom: 'met:nell', kind: 'flag', key: 'met:nell', neg: false });
   expect(parse('item:pinewhistle:spoon')).toMatchObject({ kind: 'item', id: 'pinewhistle:spoon' });
+  // one leading `!` negates any atom: the same parsed form with neg set
+  expect(parse('!flag:starCount>=1')).toEqual({ atom: '!flag:starCount>=1', kind: 'flag', key: 'starCount', op: '>=', n: 1, neg: true });
+  expect(parse('!flag:moteNamed')).toEqual({ atom: '!flag:moteNamed', kind: 'flag', key: 'moteNamed', neg: true });
+  expect(parse('!item:spoon>=2')).toEqual({ atom: '!item:spoon>=2', kind: 'item', id: 'spoon', n: 2, neg: true });
+  expect(parse('!errandItems:clover>=3')).toEqual({ atom: '!errandItems:clover>=3', kind: 'errandItems', id: 'clover', n: 3, neg: true });
+  expect(parse('errand:ribbit=1')).toEqual({ atom: 'errand:ribbit=1', kind: 'errand', id: 'ribbit', n: 1 });
+  expect(['carried>=1', 'rematches>=3', 'plushies>=3', 'plushStock>=1'].map((a) => parse(a).kind)).toEqual(['count', 'count', 'count', 'count']);
+  expect(['introDone', 'chest:hc_woods', 'rematch:woods', 'shopOut'].map((a) => parse(a).kind)).toEqual(['introDone', 'chest', 'rematch', 'shopOut']);
 });
 
 test('lanterns = beacons + stones + (mainEnding ? 1 : 0)', () => {

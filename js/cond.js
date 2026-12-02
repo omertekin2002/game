@@ -8,7 +8,8 @@
 //    no effect clears or lowers a flag (only a `rewritable` one may change), takes a tool, or removes gems but `gems:-n`.
 //    Which rows may carry which effect ("allowed on", systems.md) is the content lint's job, not apply's.
 //  parse(atom) / parseEffect(effect) → the parsed form the lint checks ids on. An unknown atom or effect throws.
-import { CFG, REGIONS, SEED_ORDER } from './data.js';
+//    One leading `!` negates any atom (S-032b): parse sets `neg` and test inverts it. `!!x` is an unknown atom.
+import { CFG, REGIONS, SEED_ORDER, errands, progress, rematch, shop } from './data.js';
 import { ITEM_IDS, TRAVEL_KEY } from './content/registry.js';
 import { matchFlag } from './content/flags.js';
 
@@ -60,6 +61,11 @@ const COUNTS = {
   secrets: (S) => Object.values(obj(S.secrets)).filter((v) => v === true).length,
   sword: (S) => S.swordLevel || 1,
   gems: (S) => S.coins || 0,
+  // S-032b: the shipped helpers (js/data.js), read the same way the tracker and the shop read them
+  carried: (S) => (isObj(S.seeds) ? progress.carried(S) : 0),   // Starseeds carried, not yet placed (S.seeds[x] === 1)
+  rematches: (S) => rematch.count(S),
+  plushies: (S) => shop.plushies(S),
+  plushStock: (S) => shop.inStock(S),
 };
 
 // ---------------------------------------------------------------- parsing
@@ -70,9 +76,9 @@ const NUM = '(-?\\d+(?:\\.\\d+)?)';
 const INT = '(\\d+)';
 // [regex, (match) → parsed], tried in order
 const ATOMS = [
-  [new RegExp(`^(!?)flag:${KEY}$`), (m) => ({ kind: 'flag', key: m[2], neg: !!m[1] })],
+  [new RegExp(`^flag:${KEY}$`), (m) => ({ kind: 'flag', key: m[1], neg: false })],
   [new RegExp(`^flag:${KEY}(>=|<=|=)${NUM}$`), (m) => ({ kind: 'flag', key: m[1], op: m[2], n: +m[3] })],
-  [new RegExp(`^(!?)item:${ID}$`), (m) => ({ kind: 'item', id: m[2], neg: !!m[1], n: 1 })],
+  [new RegExp(`^item:${ID}$`), (m) => ({ kind: 'item', id: m[1], neg: false, n: 1 })],
   [new RegExp(`^item:${ID}>=${INT}$`), (m) => ({ kind: 'item', id: m[1], n: +m[2] })],
   [new RegExp(`^ability:${BARE}$`), (m) => ({ kind: 'ability', id: m[1] })],
   [new RegExp(`^quest:${BARE}>=${INT}$`), (m) => ({ kind: 'quest', id: m[1], op: '>=', n: +m[2] })],
@@ -88,17 +94,29 @@ const ATOMS = [
   [new RegExp(`^hour(>=|<)${NUM}$`), (m) => ({ kind: 'hour', op: m[1], n: +m[2] })],
   [/^ending$/, () => ({ kind: 'ending' })],
   [/^(mainEnding|trueEnding)$/, (m) => ({ kind: 'flag', key: m[1], neg: false })],
+  // S-032b: the v6 fields and the shipped errand, rematch and shop helpers
+  [/^introDone$/, () => ({ kind: 'introDone' })],
+  [new RegExp(`^chest:${BARE}$`), (m) => ({ kind: 'chest', id: m[1] })],
+  [new RegExp(`^rematch:${BARE}$`), (m) => ({ kind: 'rematch', id: m[1] })],
+  [new RegExp(`^errand:${BARE}=([012])$`), (m) => ({ kind: 'errand', id: m[1], n: +m[2] })],
+  [new RegExp(`^errandItems:${BARE}>=${INT}$`), (m) => ({ kind: 'errandItems', id: m[1], n: +m[2] })],
+  [/^shopOut$/, () => ({ kind: 'shopOut' })],
 ];
 
-/** a condition atom → its parsed form { atom, kind, ... }; throws `cond: unknown atom <atom>` */
+/** a condition atom → its parsed form { atom, kind, ..., neg }; throws `cond: unknown atom <atom>`. One leading `!`
+ *  negates any atom (neg: true); a second `!` is unknown */
 export function parse(atom) {
   if (typeof atom === 'string') {
-    for (const [re, f] of ATOMS) {
-      const m = atom.match(re);
-      if (!m) continue;
-      const p = { atom, ...f(m) };
-      if (p.kind === 'tod' && !p.bands.every((b) => TOD_BANDS.includes(b))) break;
-      return p;
+    const neg = atom.startsWith('!'), body = neg ? atom.slice(1) : atom;
+    if (!body.startsWith('!')) {
+      for (const [re, f] of ATOMS) {
+        const m = body.match(re);
+        if (!m) continue;
+        const p = { atom, ...f(m) };
+        if (p.kind === 'tod' && !p.bands.every((b) => TOD_BANDS.includes(b))) break;
+        if (neg) p.neg = true;
+        return p;
+      }
     }
   }
   return unknown('atom', atom);
@@ -140,13 +158,16 @@ function realmVisited(S, id) {
   return Object.entries(obj(S.visited)).some(([k, v]) => mine(k) && v);
 }
 
-function holds(S, p, ctx) {
+/** a parsed atom holds; a negated one (`!`) holds when its atom does not */
+const holds = (S, p, ctx) => holdsAtom(S, p, ctx) !== !!p.neg;
+
+function holdsAtom(S, p, ctx) {
   switch (p.kind) {
     case 'flag': {
       const v = flagValue(S, p.key);
-      return p.op ? cmp(v, p.op, p.n) : (v !== 0) !== p.neg;
+      return p.op ? cmp(v, p.op, p.n) : v !== 0;
     }
-    case 'item': { const have = obj(S.items)[p.id] || 0; return p.neg ? have < 1 : have >= p.n; }
+    case 'item': return (obj(S.items)[p.id] || 0) >= p.n;
     case 'ability': return obj(S.abilities)[p.id] === true;
     case 'quest': {
       const q = obj(S.quests)[p.id];
@@ -168,6 +189,12 @@ function holds(S, p, ctx) {
     case 'tod': return p.bands.includes(todBand(hourOf(S, ctx)));
     case 'hour': return cmp(hourOf(S, ctx), p.op, p.n);
     case 'ending': return S.ending === true;
+    case 'introDone': return S.introDone === true;
+    case 'chest': return !!obj(S.chests)[p.id];
+    case 'rematch': return rematch.won(S, p.id);
+    case 'errand': return errands.state(S, p.id) === p.n;
+    case 'errandItems': { const e = errands.get(p.id); return !!e && errands.found(S, e) >= p.n; }
+    case 'shopOut': return shop.boughtOut(S);
   }
   return unknown('atom', p.atom);
 }
