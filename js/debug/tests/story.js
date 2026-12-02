@@ -354,6 +354,7 @@ export default function register(suite) {
         scene('test.give', [{ wait: 0.05 }], ['give:lantern']),
         scene('test.both', [{ emit: 'item', id: 'lantern' }, { wait: 0.05 }], ['give:lantern']),
         scene('test.skip', [{ wait: 0.3 }, { emit: 'item', id: 'lantern' }, { wait: 0.3 }], ['give:lantern']),
+        scene('test.open', [{ emit: 'item', id: 'lantern' }, { wait: 5 }], []),
       ]);
       const run = (id, skip) => {
         delete game.S.items.lantern; delete game.S.flags.equip; gets.length = 0;
@@ -375,10 +376,18 @@ export default function register(suite) {
         run('test.skip', true); drain('test.skip');
         t.eq(gets.length, 1, 'a skip before the emit: one item-get');
         t.eq(game.S.items.lantern, 1, 'the Lantern is owned after the skip');
+        // a skip while the scene's item-get box is open: the beat ends properly, Pip is not left holding it up
+        run('test.open');
+        t.ok(until(t, () => !!ui.dlg && game.player.state === 'item', 60) >= 0, 'the item-get is open mid-scene');
+        t.ok(D.scene.skip(), 'skipped with the beat open');
+        t.frames(2);
+        t.ok(!game.cutscene && !ui.dlg && game.player.state === 'normal' && !game.heldItem, 'the beat closed with the scene: Pip is back to normal', { state: game.player.state, dlg: !!ui.dlg, held: !!game.heldItem });
+        t.ok(!game.beatOn && !(game.beatQ || []).length, 'the beat queue is empty');
+        t.eq(gets.length, 1, 'one item-get');
       } finally {
         off();
-        removeScenes('test.give', 'test.both', 'test.skip');
-        for (const k of ['scene:test.give', 'scene:test.both', 'scene:test.skip']) delete game.S.flags[k];
+        removeScenes('test.give', 'test.both', 'test.skip', 'test.open');
+        for (const k of ['scene:test.give', 'scene:test.both', 'scene:test.skip', 'scene:test.open']) delete game.S.flags[k];
       }
     }],
     ['every scene event the lint knows has a runtime handler (S-034)', (t) => {

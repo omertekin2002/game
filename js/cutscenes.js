@@ -882,7 +882,11 @@ export const SceneMixin = {
   skipCurrentScene() {
     const c = this.cutscene;
     if (!c || c.type !== 'scene' || c.ended || !c.def.skippable) return false;
+    // an item-get the scene opened ends properly (its onDone: the held item goes, Pip is back to normal, the next
+    // queued beat follows); the scene's own lines just close
+    const d = this.ui.dlg, beatDone = d && this.player.state === 'item' ? d.onDone : null;
     this.ui.closeDialogue();
+    if (beatDone) beatDone();
     const rest = c.run.rest(), effects = c.run.skipRest(this.S);
     if (!c.run.replay) {
       this.sceneBeats(c, apply(this.S, effects));
