@@ -6,7 +6,7 @@
 // must never delete a player's progress.
 export { TRAVEL_KEY } from '../save.js';   // bench:<realm>:<id>, gate:<realm>, chart:<realm>
 
-export const ITEM_IDS = new Map();      // id → { stack } (S-035 fills it from js/items.js ITEMS)
+export const ITEM_IDS = new Map();      // id → { stack, kind } (js/items.js addItems fills it from ITEMS, S-035a)
 export const QUEST_IDS = new Map();     // id → { steps } (S-036 fills it from js/quests.js)
 export const ABILITY_IDS = new Set();   // (S-048)
 export const DUNGEON_IDS = new Map();   // id → { cols, rows } (S-050)

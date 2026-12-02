@@ -7,6 +7,8 @@
 //           state, scene:handover-woods); a replay from the journal changes nothing (the save, Pip's spot, the view
 //           mode); a skip at any point leaves the save of the watched scene; a scene waits out a fight; every event
 //           name the lint knows has a runtime handler.
+//           The items (S-035a): G.debug.give / items / equip on the live save, and a given tool survives a save and
+//           Continue.
 // Later story steps add their tests here (systems.md#test-harness: journal, species and the rest get their own suites).
 import { NPCS, SAVE_KEY, SEEDS } from '../../data.js';
 import { addDialogue, entriesFor, removeDialogue } from '../../dialogue.js';
@@ -270,9 +272,27 @@ export default function register(suite) {
         if (game.S && game.S.flags) delete game.S.flags['scene:test.pose'];
       }
     }],
+    ['items: G.debug.give / items / equip, and the item survives a save and Continue (S-035a)', async (t) => {
+      const { game, D } = t;
+      load(t, await freshSave());
+      t.eq(JSON.stringify(D.items()), JSON.stringify(['sword']), 'a fresh save owns the starter sword only');
+      t.eq(D.equip(), null, 'no tool equipped');
+      t.eq(D.equip('lantern'), false, 'an unowned tool is not equipped');
+      t.eq(JSON.stringify(D.give('potion')), JSON.stringify({ added: 0, beat: false }), 'a view item is never given');
+      t.eq(JSON.stringify(D.give('lantern')), JSON.stringify({ added: 1, beat: true }), 'the Lantern is given, with its beat');
+      t.eq(JSON.stringify(D.give('lantern')), JSON.stringify({ added: 0, beat: false }), 'a second one is capped at its stack of 1');
+      t.eq(D.equip(), 'lantern', 'the first tool is equipped');
+      t.eq(game.S.flags.equip, 1, 'as the flag equip = 1');
+      t.eq(JSON.stringify(D.items()), JSON.stringify(['lantern', 'sword']), 'owned lists it first');
+      game.save(true);
+      t.eq(store.get(SAVE_KEY).items.lantern, 1, 'saved in S.items');
+      load(t, structuredClone(store.get(SAVE_KEY)));
+      t.eq(D.equip(), 'lantern', 'still equipped after Continue');
+      t.eq(JSON.stringify(D.items()), JSON.stringify(['lantern', 'sword']), 'and still owned');
+    }],
     ['every scene event the lint knows has a runtime handler (S-034)', (t) => {
       for (const n of [...SCENE_EVENT_NAMES, 'sfx.bossSit']) t.ok(typeof sceneEvent(n) === 'function', 'SCENE_EVENTS handles ' + n);
       t.ok(sceneEvent('fx.nope') === null && sceneEvent('nope') === null, 'an unknown name has none');
     }],
-  ], { desc: 'Story systems: the dialogue tables (S-032b, S-033b), the scene scripts (S-034)', prepare: { view: 'fp', pose: 'spawn', god: true } });
+  ], { desc: 'Story systems: the dialogue tables (S-032b, S-033b), the scene scripts (S-034), the items (S-035a)', prepare: { view: 'fp', pose: 'spawn', god: true } });
 }

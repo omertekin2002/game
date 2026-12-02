@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { CFG } from '../js/data.js';
 import { freshState } from '../js/save.js';
-import { ITEM_IDS } from '../js/content/registry.js';
+import { addItems, removeItems } from '../js/items.js';
 import { TOD_EDGES, act, apply, lanterns, parse, parseEffect, storyAct, test as holds, todBand } from '../js/cond.js';
 
 const save = (patch = {}) => ({ ...freshState(CFG.seed), ...patch });
@@ -196,8 +196,8 @@ describe('apply(S, effects): each effect does its thing and returns its event', 
     apply(T, 'toggle:tide:home');
     expect([holds(T, 'flag:tide:home'), holds(T, 'flag:tide:home=0')]).toEqual([false, true]);
   });
-  test('give:<item> / give:<item>*<n>, capped at its stack', () => {
-    ITEM_IDS.set('test_bun', { stack: 3 });
+  test('give:<item> / give:<item>*<n>, capped at its stack (js/items.js give)', () => {
+    addItems([{ id: 'test_bun', kind: 'consumable', stack: 3 }]);
     try {
       const S = save();
       expect(apply(S, ['give:test_bun', 'give:test_bun*5'])).toEqual([{ ev: 'itemGet', id: 'test_bun', n: 1 }, { ev: 'itemGet', id: 'test_bun', n: 2 }]);
@@ -206,18 +206,36 @@ describe('apply(S, effects): each effect does its thing and returns its event', 
       expect(S.items.test_bun).toBe(3);
       apply(S, 'give:spoon*1200');   // an unregistered item: the save's 999 cap
       expect(S.items.spoon).toBe(999);
-    } finally { ITEM_IDS.delete('test_bun'); }
+    } finally { removeItems(['test_bun']); }
   });
-  test('take:<item> / take:<item>*<n>; never a tool', () => {
-    ITEM_IDS.set('test_tool', { stack: 1, kind: 'tool' });
+  test('give: of a beat item also pushes ITEM_BEAT, once; the first tool is equipped', () => {
+    const S = save();
+    expect(apply(S, 'give:lantern')).toEqual([{ ev: 'itemGet', id: 'lantern', n: 1 }, { ev: 'ITEM_BEAT', id: 'lantern' }]);
+    expect(apply(S, 'give:lantern')).toEqual([{ ev: 'itemGet', id: 'lantern', n: 0 }]);   // already owned: no beat
+    expect([S.items.lantern, S.flags.equip, holds(S, 'item:lantern')]).toEqual([1, 1, true]);
+  });
+  test('give: of a view item stores nothing: potions and the sword stay in their v6 fields', () => {
+    const S = save({ potions: 2 });
+    expect(apply(S, ['give:potion', 'give:sword'])).toEqual([{ ev: 'itemGet', id: 'potion', n: 0 }, { ev: 'itemGet', id: 'sword', n: 0 }]);
+    expect([S.items, S.potions, holds(S, 'item:potion>=2'), holds(S, 'item:potion>=3')]).toEqual([{}, 2, true, false]);
+  });
+  test('take:<item> / take:<item>*<n>; only consumable and delivery items, never a tool, key, view or unknown item', () => {
+    addItems([{ id: 'test_tool', kind: 'tool' }, { id: 'test_key', kind: 'key' }, { id: 'bun', kind: 'consumable', stack: 9 }, { id: 'test_parcel', kind: 'delivery' }]);
     try {
-      const S = save({ items: { bun: 3, test_tool: 1 } });
+      const S = save({ potions: 2, items: { bun: 3, test_tool: 1, test_key: 1, test_parcel: 1, spoon: 4 } });
       expect(apply(S, ['take:bun*2'])).toEqual([{ ev: 'itemTake', id: 'bun', n: 2 }]);
       expect(apply(S, ['take:bun*5'])).toEqual([{ ev: 'itemTake', id: 'bun', n: 1 }]);
-      expect(S.items).toEqual({ test_tool: 1 });   // a count of 0 is no entry (the v8 container holds 1-999)
-      expect(apply(S, ['take:test_tool', 'take:bun'])).toEqual([{ ev: 'itemTake', id: 'bun', n: 0 }]);
-      expect(S.items).toEqual({ test_tool: 1 });
-    } finally { ITEM_IDS.delete('test_tool'); }
+      expect(S.items).toEqual({ test_tool: 1, test_key: 1, test_parcel: 1, spoon: 4 });   // a count of 0 is no entry (the v8 container holds 1-999)
+      expect(apply(S, ['take:test_tool', 'take:test_key', 'take:potion', 'take:spoon', 'take:bun', 'take:test_parcel']))
+        .toEqual([{ ev: 'itemTake', id: 'bun', n: 0 }, { ev: 'itemTake', id: 'test_parcel', n: 1 }]);
+      expect([S.items, S.potions]).toEqual([{ test_tool: 1, test_key: 1, spoon: 4 }, 2]);
+    } finally { removeItems(['test_tool', 'test_key', 'bun', 'test_parcel']); }
+  });
+  test('carried:<seed>: that one Starseed is carried, not placed', () => {
+    const S = save({ seeds: { woods: 1, peaks: 2, shores: 0 } });
+    expect(['carried:woods', 'carried:peaks', 'carried:shores', '!carried:shores'].map((c) => holds(S, c))).toEqual([true, false, false, true]);
+    expect(parse('carried:woods')).toEqual({ atom: 'carried:woods', kind: 'carriedSeed', id: 'woods' });
+    expect(parse('carried>=1').kind).toBe('count');   // the count atom stays
   });
   test('gems:+<n> / gems:-<n>', () => {
     const S = save({ coins: 10 });

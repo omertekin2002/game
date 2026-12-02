@@ -5,14 +5,17 @@
 //    calm (S-034: the scene runtime's "nothing is going on" test, js/cutscenes.js sceneCtx).
 //    A flag reads true as 1 and an unset one as 0, or as its registry `absent` value (an unset tide is high).
 //  apply(S, effects, ctx) → events[]: runs the effect strings in order on S and returns what the runtime turns into the
-//    shipped beats ({ ev: 'itemGet', id, n }, { ev: 'gems', n }, { ev: 'scene', id } ...). Nothing earned is taken back:
-//    no effect clears or lowers a flag (only a `rewritable` one may change), takes a tool, or removes gems but `gems:-n`.
+//    shipped beats ({ ev: 'itemGet', id, n }, { ev: 'ITEM_BEAT', id }, { ev: 'gems', n }, { ev: 'scene', id } ...).
+//    give: / take: go through js/items.js (S-035a: the stack cap, the view and kind rules, the first tool equipped).
+//    Nothing earned is taken back: no effect clears or lowers a flag (only a `rewritable` one may change), takes anything
+//    but a consumable or delivery item, or removes gems but `gems:-n`.
 //    Which rows may carry which effect ("allowed on", systems.md) is the content lint's job, not apply's.
 //  parse(atom) / parseEffect(effect) → the parsed form the lint checks ids on. An unknown atom or effect throws.
 //    One leading `!` negates any atom (S-032b): parse sets `neg` and test inverts it. `!!x` is an unknown atom.
 import { CFG, REGIONS, SEED_ORDER, errands, progress, rematch, shop } from './data.js';
-import { ITEM_IDS, TRAVEL_KEY } from './content/registry.js';
+import { TRAVEL_KEY } from './content/registry.js';
 import { matchFlag } from './content/flags.js';
+import { count as itemCount, give as giveItem, take as takeItem, takeable } from './items.js';
 
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const obj = (x) => (isObj(x) ? x : {});
@@ -102,6 +105,8 @@ const ATOMS = [
   [new RegExp(`^errand:${BARE}=([012])$`), (m) => ({ kind: 'errand', id: m[1], n: +m[2] })],
   [new RegExp(`^errandItems:${BARE}>=${INT}$`), (m) => ({ kind: 'errandItems', id: m[1], n: +m[2] })],
   [/^shopOut$/, () => ({ kind: 'shopOut' })],
+  // S-035a: that one Starseed is carried (S.seeds[id] === 1); the seed's id (woods, peaks, shores)
+  [/^carried:([a-z]+)$/, (m) => ({ kind: 'carriedSeed', id: m[1] })],
   // S-034: the world is calm enough for a scene (no fight, boss intro, modal or realm swap, Pip grounded and in control,
   // no enemy alive within 24 m); the runtime fills ctx.calm
   [/^calm$/, () => ({ kind: 'calm' })],
@@ -171,7 +176,7 @@ function holdsAtom(S, p, ctx) {
       const v = flagValue(S, p.key);
       return p.op ? cmp(v, p.op, p.n) : v !== 0;
     }
-    case 'item': return (obj(S.items)[p.id] || 0) >= p.n;
+    case 'item': return itemCount(S, p.id) >= p.n;   // js/items.js count: capped at the stack; a view item reads its field
     case 'ability': return obj(S.abilities)[p.id] === true;
     case 'quest': {
       const q = obj(S.quests)[p.id];
@@ -199,6 +204,7 @@ function holdsAtom(S, p, ctx) {
     case 'errand': return errands.state(S, p.id) === p.n;
     case 'errandItems': { const e = errands.get(p.id); return !!e && errands.found(S, e) >= p.n; }
     case 'shopOut': return shop.boughtOut(S);
+    case 'carriedSeed': return obj(S.seeds)[p.id] === 1;
     case 'calm': return ctx.calm === true;
   }
   return unknown('atom', p.atom);
@@ -214,7 +220,6 @@ export function test(S, cond, ctx = {}) {
 }
 
 // ---------------------------------------------------------------- apply
-const ITEM_MAX = 999;   // the v8 container's count cap (js/save.js)
 const QUEST_MAX = 63;
 
 /** run `effects` (an effect string or an array of them, in order) on save S → the events to emit. Mutates S */
@@ -240,21 +245,14 @@ export function apply(S, effects, ctx = {}) {
         break;
       }
       case 'give': {
-        const I = S.items = obj(S.items), had = I[p.id] || 0;
-        const reg = ITEM_IDS.get(p.id), cap = Math.min(ITEM_MAX, (reg && reg.stack) || ITEM_MAX);
-        const now = Math.max(had, Math.min(cap, had + p.n));
-        if (now >= 1) I[p.id] = now;
-        ev({ ev: 'itemGet', id: p.id, n: now - had });
+        const r = giveItem(S, p.id, p.n);
+        ev({ ev: 'itemGet', id: p.id, n: r.added });
+        if (r.beat) ev({ ev: 'ITEM_BEAT', id: p.id });   // the item-get beat (S-035b: game.itemGetFor), not the bus's EV.ITEM_GET
         break;
       }
-      case 'take': {
-        const I = S.items = obj(S.items), had = I[p.id] || 0, reg = ITEM_IDS.get(p.id);
-        if (reg && reg.kind === 'tool') break;   // a tool is never taken
-        const now = Math.max(0, had - p.n);
-        if (now >= 1) I[p.id] = now; else delete I[p.id];
-        ev({ ev: 'itemTake', id: p.id, n: had - now });
+      case 'take':
+        if (takeable(p.id)) ev({ ev: 'itemTake', id: p.id, n: takeItem(S, p.id, p.n) });   // a tool, key or view item: never
         break;
-      }
       case 'gems': {
         const had = S.coins || 0;
         S.coins = Math.max(0, had + p.n);
