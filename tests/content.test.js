@@ -196,11 +196,13 @@ function lintScenes(scenes) {
     s.steps.forEach((st, i) => {
       const k = stepKind(st), at = 'step ' + i;
       if (!k) { bad(at + ': not one of the seven step kinds'); run = 0; who = null; return; }
-      if (STEP_KINDS.filter((x) => st[x] !== undefined).length > 1) bad(at + ': more than one step kind');
+      // a say step's `wait` is its timeout ('confirm' or seconds), not a second step kind
+      if (STEP_KINDS.filter((x) => st[x] !== undefined && !(k === 'say' && x === 'wait')).length > 1) bad(at + ': more than one step kind');
       if (k === 'say') {
         if (!has(st.t)) bad(`${at}: unknown text id ${st.t}`);
         if (st.say !== 'card' && !anchorOk(st.say)) bad(`${at}: unknown speaker ${st.say}`);
         if (st.frame !== undefined && !FRAMES.includes(st.frame)) bad(`${at}: unknown frame ${st.frame}`);
+        if (st.wait !== undefined && st.wait !== 'confirm' && !(typeof st.wait === 'number' && st.wait >= 0)) bad(`${at}: a line waits for 'confirm' or seconds`);
         run = st.say === who ? run + 1 : 1;
         who = st.say;
         if (run > MAX_RUN) bad(`${at}: more than ${MAX_RUN} say steps in a row by ${st.say}`);
@@ -283,6 +285,9 @@ describe('the lint catches a planted typo', () => {
       't.good: duplicate id', 't.good: bad start whenever', 't.good: when flag:nope:x: unknown flag nope:x', 't.good: replay is not true and the id is not on NO_REPLAY', 't.good: no title', 't.good: after give:nope: unknown item nope']);
     expect(lintScenes([{ ...good, id: 't.auto', start: 'auto' }, { ...good, id: 't.ev', start: 'event:NOT_AN_EVENT' }])).toEqual(['t.auto: an auto scene\'s when lacks calm', 't.ev: unknown event in start event:NOT_AN_EVENT']);
     expect(lintScenes([{ ...good, id: 't.auto', start: 'auto', when: ['calm', 'introDone'] }])).toEqual([]);
+    // a line's own wait (its timeout) is a field of the say step, not a second kind
+    expect(lintScenes([{ ...good, id: 't.timed', steps: [{ say: 'card', t: 'ui.test.dialogue', wait: 2.5 }, { say: 'hoot', t: 'home.npc.hoot.star.1', wait: 'confirm' }] }])).toEqual([]);
+    expect(lintScenes([{ ...good, id: 't.badwait', steps: [{ say: 'hoot', t: 'home.npc.hoot.star.1', wait: 'soon' }] }])).toEqual(['t.badwait: step 0: a line waits for \'confirm\' or seconds']);
     expect(lintScenes([{ ...good, id: 't.steps', steps: [
       { say: 'hoot', t: 'home.nope.1' }, { shot: 'zoom', at: 'nowhere' }, { emit: 'fx.nope' }, { fade: 'grey' }, { wait: 'soon' }, { pose: 'wenna' }, { hop: true }, { shot: 'two', say: 'hoot', t: 'home.npc.hoot.star.1' }, { flag: { 'nope:x': 1 } },
     ] }])).toEqual([
