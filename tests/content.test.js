@@ -45,6 +45,7 @@ function lintCond(cond) {
     if (p.kind === 'flag' && debugFlag(matchFlag(p.key))) out.push(`${a}: debug flag ${p.key} in content`);
     if ((p.kind === 'errand' || p.kind === 'errandItems') && !ERRANDS.some((e) => e.id === p.id)) miss('errand', p.id);
     if (p.kind === 'rematch' && !SEED_ORDER.includes(p.id)) miss('guardian', p.id);
+    if (p.kind === 'carriedSeed' && !SEED_ORDER.includes(p.id)) miss('seed', p.id);
     if (p.kind === 'item' && !ITEM_IDS.has(p.id)) miss('item', p.id);
     if (p.kind === 'quest' && !QUEST_IDS.has(p.id)) miss('quest', p.id);
     if (p.kind === 'ability' && !ABILITY_IDS.has(p.id)) miss('ability', p.id);
@@ -68,7 +69,7 @@ function lintEffect(effect, where = {}) {
     case 'set': if (!flag) bad('unknown flag ' + p.key); else if (p.n === 0 && !flag.rewritable) bad('would clear an earned flag'); break;
     case 'inc': if (!flag || flag.kind !== 'counter') bad('inc: is for counter flags only'); break;
     case 'toggle': if (!flag || flag.kind !== 'toggle') bad('toggle: is for toggle flags only'); break;
-    case 'give': if (!item) bad('unknown item ' + p.id); break;
+    case 'give': if (!item) bad('unknown item ' + p.id); else if (item.kind === 'view') bad('a view item mirrors a save field and is never given'); break;
     case 'take': if (!item || !['consumable', 'delivery'].includes(item.kind)) bad('take: is for consumable and delivery items only'); break;
     case 'gems': if (p.n < 0 && !where.shop) bad('gems are taken only by a shop'); break;
     case 'heart': if (where.kind !== 'container') bad('heart is for containers only'); break;
@@ -314,7 +315,7 @@ describe('the lint catches a planted typo', () => {
     expect(lintCond({ any: ['ending'], all: [] })).toEqual(['cond: unknown atom {"any":["ending"],"all":[]}']);   // test() throws on it
     expect(lintCond([{ all: ['ending'] }, { any: 'ending' }])).toEqual(['cond: unknown atom {"all":["ending"]}', 'cond: unknown atom {"any":"ending"}']);
     expect(lintCond('flag:ins:1')).toEqual(['flag:ins:1: unknown flag ins:1']);
-    expect(lintCond(['item:lantern', 'quest:mq-ch8>=2', 'ability:glide'])).toEqual(['item:lantern: unknown item lantern', 'quest:mq-ch8>=2: unknown quest mq-ch8', 'ability:glide: unknown ability glide']);
+    expect(lintCond(['item:lanturn', 'quest:mq-ch8>=2', 'ability:glide'])).toEqual(['item:lanturn: unknown item lanturn', 'quest:mq-ch8>=2: unknown quest mq-ch8', 'ability:glide: unknown ability glide']);
     expect(lintCond(['boss:whistlehollow:mosmantle', 'in:kettle', 'realm:kettle.visited', 'in:home.vilage'])).toEqual([
       'boss:whistlehollow:mosmantle: unknown boss whistlehollow:mosmantle', 'in:kettle: unknown realm kettle', 'realm:kettle.visited: unknown realm kettle', 'in:home.vilage: unknown region vilage']);
     ITEM_IDS.set('test_lantern', { stack: 1 });
@@ -343,6 +344,21 @@ describe('the lint catches a planted typo', () => {
       expect(lintEffect('ability:test_glide')).toEqual(['ability:test_glide: abilities come from tools only']);
       expect(lintEffect('ability:test_glide', { kind: 'tool' })).toEqual([]);
     } finally { ITEM_IDS.delete('test_bun'); ITEM_IDS.delete('test_glider'); ABILITY_IDS.delete('test_glide'); }
+  });
+  test('S-035a: js/items.js fills ITEM_IDS; a view item is never given or taken, a tool or key never taken; carried:<seed>', () => {
+    expect(Object.fromEntries(['lantern', 'potion', 'sword', 'seed_woods'].map((id) => [id, ITEM_IDS.get(id)]))).toEqual({
+      lantern: { stack: 1, kind: 'tool' }, potion: { stack: 3, kind: 'view' }, sword: { stack: 2, kind: 'view' }, seed_woods: { stack: 1, kind: 'view' } });
+    expect(lintCond(['item:lantern', 'item:potion>=2', 'carried:woods', '!carried:shores', 'flag:equip=1'])).toEqual([]);
+    expect(lintCond(['carried:forest'])).toEqual(['carried:forest: unknown seed forest']);
+    expect(lintEffect('give:lantern')).toEqual([]);
+    expect(['give:potion', 'give:sword*2', 'give:seed_woods'].flatMap((e) => lintEffect(e))).toEqual([
+      'give:potion: a view item mirrors a save field and is never given', 'give:sword*2: a view item mirrors a save field and is never given',
+      'give:seed_woods: a view item mirrors a save field and is never given']);
+    expect(['take:lantern', 'take:potion'].flatMap((e) => lintEffect(e))).toEqual([
+      'take:lantern: take: is for consumable and delivery items only', 'take:potion: take: is for consumable and delivery items only']);
+    ITEM_IDS.set('test_key', { stack: 1, kind: 'key' });
+    try { expect(lintEffect('take:test_key')).toEqual(['take:test_key: take: is for consumable and delivery items only']); } finally { ITEM_IDS.delete('test_key'); }
+    expect(lintEffect('set:equip=3')).toEqual([]);   // rewritable choice
   });
   test('a debug flag (debug:*, test:*) is never in content, in a condition or an effect', () => {
     expect(lintCond(['flag:test:dlg', '!flag:debug:x'])).toEqual(['flag:test:dlg: debug flag test:dlg in content', '!flag:debug:x: debug flag debug:x in content']);

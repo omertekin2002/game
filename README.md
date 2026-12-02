@@ -195,7 +195,7 @@ Without `?debug=1` these keys do nothing.
 
 Console helpers live on `G.debug` (full list in `docs/ARCHITECTURE.md` §17), for example `teleport(x, z, yaw?, pitch?)`,
 `pose('woods')`, `spawn('slime', 4, 0)`, `setTime(21)`, `toBoss('peaks')`, `killBoss()`, `giveSeeds()`,
-`setView('tp')`, `cutscene('ending')`, `hud(false)`, `await perf()`, `info()`. To test the landmark secrets,
+`setView('tp')`, `cutscene('ending')`, `hud(false)`, `await perf()`, `info()`, `give('lantern')`, `items()`, `equip('lantern')`. To test the landmark secrets,
 `standAt('secret', i)` puts Pip in front of keepsake `i` of `G.world.secrets` (0 acorn, 1 stone, 2 bottle, 3 pouch) aimed
 at it, so Use reads it; `G.game.S.secrets` holds the ones found (the tracker's Secrets chip counts them).
 `standAt('reason', id)` does the same for a guardian's reason (`G.world.reasons`, e.g. `'home:reason-grumble-2'`).

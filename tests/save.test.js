@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { CFG, SECRETS, SEED_ORDER } from '../js/data.js';
+import { count as itemCount } from '../js/items.js';
 import { FLAG_KEY, ID_RE, MIGRATIONS, SAVE_VERSION, TRAVEL_KEY, freshState, isId, loadSave, migrate, normalize, v7Flags, v8Fields } from '../js/save.js';
 
 const SEED = 7151;
@@ -315,6 +316,13 @@ describe('normalize', () => {
     for (const bad of [null, [true, true], 'x', 3]) expect(load({ [k]: bad })[k]).toEqual({});
   });
 
+  test('S-035a: items stay shape-only: a lantern: 3 reads as 1 through js/items.js and keeps 3 on disk; an unknown id stays', () => {
+    const raw = { ...freshState(SEED), items: { lantern: 3, spoon_of_tomorrow: 7 } };
+    const s = loadSave(roundTrip(raw), SEED);
+    expect(s.items).toEqual({ lantern: 3, spoon_of_tomorrow: 7 });
+    expect([itemCount(s, 'lantern'), itemCount(s, 'spoon_of_tomorrow')]).toEqual([1, 7]);
+    expect(loadSave(roundTrip(s), SEED).items).toEqual({ lantern: 3, spoon_of_tomorrow: 7 });   // saved again: still 3
+  });
   test('flag maps keep truthy entries as true and drop falsy ones', () => {
     expect(load({ chests: { c1: true, c2: 1, c3: false, c4: null } }).chests).toEqual({ c1: true, c2: true });
   });
