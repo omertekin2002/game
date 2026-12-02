@@ -2,7 +2,7 @@
 // The skeleton every later content step extends: each step that adds a content table adds its conditions and effects
 // to CONTENT below, its ids to js/content/registry.js and its flags to js/content/flags.js.
 import { describe, expect, test } from 'bun:test';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { CATCHER_TALK, CFG, DOOR_LINES, ERRANDS, HANDOVER, HOOT_STAR, INSTALMENTS, MEMORY_LINES, MISO_THORN, NPCS, PLUSHIES, REASONS, REGIONS, SECRETS, SEED_ORDER, SHOP, SIGNS } from '../js/data.js';
 import { GATES, THORNS, gateFlag } from '../js/gates.js';
 import { DAY_FLAG } from '../js/sky-home.js';
@@ -11,12 +11,15 @@ import { ABILITY_IDS, BOSS_KEYS, ITEM_IDS, QUEST_IDS } from '../js/content/regis
 import { FLAGS, matchFlag } from '../js/content/flags.js';
 import { parse, parseEffect } from '../js/cond.js';
 import { KEY_TOKENS, TEXT_ID, TEXT_PREFIXES, TEXT_VARS } from '../js/text/tokens.js';
-import { allText } from '../js/text/index.js';
+import { allText, has } from '../js/text/index.js';
+import { FRAMES, PRI, VARS, seenKey } from '../js/dialogue.js';
 
 // ---------------------------------------------------------------- the lint
 // The realms the lint knows: only home until the realm registry lands (S-018, INDEX §1.8). Its regions are REGIONS.
 const REALM_REGIONS = { home: REGIONS.map((r) => r.id) };
 const BOSS_IDS = (k) => SEED_ORDER.includes(k) || BOSS_KEYS.has(k);   // the three guardians keep their v6 keys
+/** a debug-only flag (kind debug, or a family marked debug: test:*): never in a content table */
+const debugFlag = (entry) => !!entry && (entry.kind === 'debug' || entry.debug === true);
 
 /** the atoms of a condition (string, array, { any }, null) */
 function atoms(cond) {
@@ -37,6 +40,9 @@ function lintCond(cond) {
     if (err) { out.push(err); continue; }
     const miss = (what, id) => out.push(`${a}: unknown ${what} ${id}`);
     if (p.kind === 'flag' && !matchFlag(p.key)) miss('flag', p.key);
+    if (p.kind === 'flag' && debugFlag(matchFlag(p.key))) out.push(`${a}: debug flag ${p.key} in content`);
+    if ((p.kind === 'errand' || p.kind === 'errandItems') && !ERRANDS.some((e) => e.id === p.id)) miss('errand', p.id);
+    if (p.kind === 'rematch' && !SEED_ORDER.includes(p.id)) miss('guardian', p.id);
     if (p.kind === 'item' && !ITEM_IDS.has(p.id)) miss('item', p.id);
     if (p.kind === 'quest' && !QUEST_IDS.has(p.id)) miss('quest', p.id);
     if (p.kind === 'ability' && !ABILITY_IDS.has(p.id)) miss('ability', p.id);
@@ -55,6 +61,7 @@ function lintEffect(effect, where = {}) {
   const out = [], bad = (why) => out.push(`${effect}: ${why}`);
   const flag = p.key !== undefined && (p.kind === 'set' || p.kind === 'inc' || p.kind === 'toggle') ? matchFlag(p.key) : null;
   const item = p.id !== undefined ? ITEM_IDS.get(p.id) : null;
+  if (debugFlag(flag)) bad('debug flag ' + p.key + ' in content');
   switch (p.kind) {
     case 'set': if (!flag) bad('unknown flag ' + p.key); else if (p.n === 0 && !flag.rewritable) bad('would clear an earned flag'); break;
     case 'inc': if (!flag || flag.kind !== 'counter') bad('inc: is for counter flags only'); break;
@@ -84,10 +91,50 @@ function lintStorySources(rows) {
   return out;
 }
 
+/** content lint rule 7f, the dialogue entries (S-032b) → problems, each `<id>: 7f <what>`: line ids exist, conditions
+ *  parse with known atoms and ids, `set` effects pass lintEffect (registered flags, none debug), priority is inside
+ *  PRI's range, vars name VARS providers, the frame is a FRAMES name, and a `once` entry's seen:<id> is a save FLAG_KEY
+ *  the registry knows (≤ 48 characters) */
+function lintDialogue(entries) {
+  const out = [], ids = new Set(), lo = Math.min(...Object.values(PRI)), hi = Math.max(...Object.values(PRI));
+  for (const e of entries) {
+    const id = e && typeof e.id === 'string' ? e.id : JSON.stringify(e && e.id), bad = (what) => out.push(`${id}: 7f ${what}`);
+    if (!e || typeof e.id !== 'string' || !e.id) { bad('no id'); continue; }
+    if (ids.has(e.id)) bad('duplicate id');
+    ids.add(e.id);
+    if (typeof e.npc !== 'string' || !e.npc) bad('no npc');
+    for (const x of lintCond(e.when ?? null)) bad('when ' + x);
+    const sets = e.idle ? (Array.isArray(e.lines) ? e.lines : []) : [e.lines];
+    if (!sets.length || !sets.every((L) => Array.isArray(L) && L.length)) bad(e.idle ? 'idle lines are a list of non-empty sets' : 'lines are a non-empty list');
+    for (const L of sets) {
+      if (!Array.isArray(L)) continue;
+      for (const l of L) {
+        const tid = typeof l === 'string' ? l : l && typeof l === 'object' ? l.t : undefined;
+        if (typeof tid !== 'string') { bad('a line is a text id or { t, when }'); continue; }
+        if (!has(tid)) bad('unknown text id ' + tid);
+        if (l && typeof l === 'object') for (const x of lintCond(l.when ?? null)) bad(`line ${tid} when ${x}`);
+      }
+    }
+    for (const x of [].concat(e.set ?? []).flatMap((f) => lintEffect(f))) bad('set ' + x);
+    if (typeof e.priority !== 'number' || !(e.priority >= lo && e.priority <= hi)) bad(`priority ${e.priority} outside ${lo}-${hi}`);
+    for (const v of e.vars ?? []) if (!Object.hasOwn(VARS, v)) bad('unknown var ' + v);
+    if (e.frame !== undefined && !FRAMES.includes(e.frame)) bad('unknown frame ' + e.frame);
+    if (e.prepend && e.append) bad('both prepend and append');
+    if (e.once && !matchFlag(seenKey(e))) bad(`once: ${seenKey(e)} is not a registered save flag (≤ 48 characters)`);
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- the content on this branch
 // Every condition and effect string the content tables carry: REALMS[*].open (once S-018 lands) and js/content/**
 // (from S-032). None exist yet, so both lists are empty; the lint itself is tested on planted rows below.
 const CONTENT = { conditions: [], effects: [] };   // conditions: [cond, src]; effects: [effect, src, where]
+
+// The dialogue tables: js/content/dialogue/<realm>.js, each `export default [entries]` (systems.md#dialogue). None ship
+// in S-032b (S-033 ports the villagers), so the list is empty until then; 7f is tested on planted entries below.
+const DIALOGUE_DIR = new URL('../js/content/dialogue/', import.meta.url);
+const dialogueTables = async () => (existsSync(DIALOGUE_DIR) ? Promise.all(readdirSync(DIALOGUE_DIR).filter((f) => f.endsWith('.js')).sort()
+  .map(async (f) => ({ file: 'js/content/dialogue/' + f, entries: (await import(new URL(f, DIALOGUE_DIR).href)).default }))) : []);
 
 describe('the content lint on today\'s content', () => {
   test('every condition parses and names known flags, items, quests, abilities, bosses and realms', () => {
@@ -96,6 +143,13 @@ describe('the content lint on today\'s content', () => {
   test('every effect parses, names known ids, is allowed on its row, and a story flag is set from one place only', () => {
     expect(CONTENT.effects.flatMap(([e, src, where]) => lintEffect(e, where).map((x) => `${src}: ${x}`))).toEqual([]);
     expect(lintStorySources(CONTENT.effects)).toEqual([]);
+  });
+  test('7f: every dialogue table entry passes the dialogue rule', async () => {
+    const tables = await dialogueTables();
+    for (const { file, entries } of tables) expect({ file, array: Array.isArray(entries) }).toEqual({ file, array: true });
+    expect(lintDialogue(tables.flatMap((x) => x.entries))).toEqual([]);
+    const story = tables.flatMap((x) => x.entries).flatMap((e) => [].concat(e.set ?? []).map((f) => [f, 'dialogue ' + e.id]));
+    expect(lintStorySources(story)).toEqual([]);
   });
 });
 
@@ -135,6 +189,55 @@ describe('the lint catches a planted typo', () => {
       expect(lintEffect('ability:test_glide')).toEqual(['ability:test_glide: abilities come from tools only']);
       expect(lintEffect('ability:test_glide', { kind: 'tool' })).toEqual([]);
     } finally { ITEM_IDS.delete('test_bun'); ITEM_IDS.delete('test_glider'); ABILITY_IDS.delete('test_glide'); }
+  });
+  test('a debug flag (debug:*, test:*) is never in content, in a condition or an effect', () => {
+    expect(lintCond(['flag:test:dlg', '!flag:debug:x'])).toEqual(['flag:test:dlg: debug flag test:dlg in content', '!flag:debug:x: debug flag debug:x in content']);
+    expect(lintEffect('set:test:dlg')).toEqual(['set:test:dlg: debug flag test:dlg in content']);
+    expect(lintEffect('set:debug:x')).toEqual(['set:debug:x: debug flag debug:x in content']);
+    expect(matchFlag('test:dlg')).toMatchObject({ kind: 'seen', debug: true });
+  });
+  test('the S-032b atoms: unknown errands and guardians', () => {
+    expect(lintCond(['carried>=1', 'introDone', 'chest:hc_meadow', 'rematch:woods', '!rematches>=2', 'errand:clover=2', 'errandItems:ribbit>=4', 'plushies>=1', 'plushStock>=1', 'shopOut'])).toEqual([]);
+    expect(lintCond(['errand:clovr=1', 'errandItems:ribit>=1', 'rematch:grumble'])).toEqual([
+      'errand:clovr=1: unknown errand clovr', 'errandItems:ribit>=1: unknown errand ribit', 'rematch:grumble: unknown guardian grumble']);
+  });
+  test('7f: the dialogue rule fires on each planted mistake, and passes a good entry', () => {
+    const ok = { id: 'home.hoot.ok', npc: 'hoot', when: ['boss:woods', '!flag:moteNamed'], lines: ['ui.test.dialogue', { t: 'ui.test.dialogue', when: 'rematch:woods' }],
+      vars: ['seedsLeft'], frame: 'default', set: ['set:met:hoot'], once: true, prepend: true, priority: PRI.COUNT, port: false };
+    expect(lintDialogue([ok, { id: 'home.hoot.idle', npc: 'hoot', idle: true, lines: [['ui.test.dialogue'], ['ui.test.dialogue']], priority: PRI.IDLE }])).toEqual([]);
+    const row = (more) => ({ ...ok, ...more });
+    expect(lintDialogue([
+      row({ id: 'a.lines', lines: ['ui.test.dialog', { t: 'ui.test.dialogue', when: 'flag:wenaAwake' }, 7] }),
+      row({ id: 'a.when', when: ['flag:wennaAwake', 'seen:x', 'flag:test:dlg'] }),
+      row({ id: 'a.set', set: ['set:wenaAwake', 'clear:bloom', 'set:test:dlg'] }),
+      row({ id: 'a.pri', priority: 120 }),
+      row({ id: 'a.pri0', priority: undefined }),
+      row({ id: 'a.vars', vars: ['seedsleft'], frame: 'fancy', append: true }),
+      row({ id: 'a.once.' + 'x'.repeat(40) }),
+      row({ id: 'a.idle', idle: true, lines: ['ui.test.dialogue'] }),
+      row({ id: 'a.empty', lines: [] }),
+      row({ id: 'a.when', npc: '' }),
+    ])).toEqual([
+      'a.lines: 7f unknown text id ui.test.dialog',
+      'a.lines: 7f line ui.test.dialogue when flag:wenaAwake: unknown flag wenaAwake',
+      'a.lines: 7f a line is a text id or { t, when }',
+      'a.when: 7f when cond: unknown atom seen:x',
+      'a.when: 7f when flag:test:dlg: debug flag test:dlg in content',
+      'a.set: 7f set set:wenaAwake: unknown flag wenaAwake',
+      'a.set: 7f set cond: unknown effect clear:bloom',
+      'a.set: 7f set set:test:dlg: debug flag test:dlg in content',
+      'a.pri: 7f priority 120 outside 10-100',
+      'a.pri0: 7f priority undefined outside 10-100',
+      'a.vars: 7f unknown var seedsleft',
+      'a.vars: 7f unknown frame fancy',
+      'a.vars: 7f both prepend and append',
+      `a.once.${'x'.repeat(40)}: 7f once: seen:a.once.${'x'.repeat(40)} is not a registered save flag (≤ 48 characters)`,
+      'a.idle: 7f idle lines are a list of non-empty sets',
+      'a.empty: 7f lines are a non-empty list',
+      'a.when: 7f duplicate id',
+      'a.when: 7f no npc',
+    ]);
+    expect(lintDialogue([{ npc: 'hoot' }])).toEqual(['undefined: 7f no id']);
   });
   test('a story flag set from two places', () => {
     expect(lintStorySources([['set:wennaAwake', 'scene i6'], ['set:wennaAwake', 'scene i6'], ['inc:starCount', 'a'], ['inc:starCount', 'b']])).toEqual([]);

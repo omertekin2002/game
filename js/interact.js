@@ -12,6 +12,8 @@ import { seedBuilt, heartContainerBuilt } from './models.js';
 import { rand, pick, len2, LAYER, setLayer } from './util.js';
 import { EV } from './events.js';
 import { thornCut } from './gates.js';
+import { HOME_REALM } from './save.js';
+import { afterTalk, pick as pickDialogue, textOf } from './dialogue.js';
 import { combat as TC, actors as TA } from './tune.js';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3();
@@ -165,11 +167,39 @@ export const InteractMixin = {
       default: { const e = errands.forItem(o.kind); if (e && e.how === 'use') this.findErrandItem(e, o); }   // a rainbow shell
     }
   },
+  /** the ctx dialogue conditions read (js/cond.js in:, tod:, hour): the save's realm, the current region (a REGIONS
+   *  index, -1 before the first region check) and the game hour */
+  talkCtx() {
+    const S = this.S, r = S && S.realm;
+    return { realm: (r && r.id) || HOME_REALM, region: this.curRegion, hour: ((S && S.tod) || 0) * 24 };
+  },
   talkTo(npc) {
     sfx('talk');
     npc.talkStart();
     this.events.emit(EV.TALK_START, { npc });
     const S = this.S;
+    // after the last box: Miso's shop opens, or the talk ends; then an errand's villager starts or finishes it
+    const after = () => {
+      if (npc.def.shop) {
+        this.ui.openShop(S, (it) => this.buy(it), () => { npc.talkEnd(); this.events.emit(EV.SHOP_CLOSE, {}); this.events.emit(EV.TALK_END, { npc }); this.ui.updateHud(S); this.save(true); });
+        this.events.emit(EV.SHOP_OPEN, {});
+      } else { npc.talkEnd(); this.events.emit(EV.TALK_END, { npc }); }
+      const e = errands.forNpc(npc.id);
+      if (e && this.state === 'play' && !this.leaving) this.errandTalk(npc, e);
+    };
+    // an NPC with `talk` (a realm short) speaks from the dialogue tables (js/dialogue.js, S-032b): the picked entry's
+    // lines, then its effects. With no entry that holds it falls back to its shipped lines(S) below
+    const picked = npc.def.talk ? pickDialogue(npc.id, S, this.talkCtx()) : null;
+    if (picked && picked.lines.length) {
+      this.ui.say(textOf(picked), {
+        name: npc.name, portrait: npc.key, frame: picked.main.frame,
+        onDone: () => {
+          if (afterTalk(picked, S).length) this.save(true);
+          after();
+        },
+      });
+      return;
+    }
     // a box before the lines, told once and marked in S.flags[key]: Shellby's myth instalments, one per Talk at most
     // (data.js INSTALMENTS), and Hoot noticing the moving light at night (data.js HOOT_STAR, S-011b); else the
     // villager's memory line for this act (data.js MEMORY_LINES, S-012). At most one such box per Talk: an instalment
@@ -180,12 +210,7 @@ export const InteractMixin = {
       name: npc.name, portrait: npc.key,
       onDone: () => {
         if (inst) { S.flags[inst.key] = true; this.save(true); }
-        if (npc.def.shop) {
-          this.ui.openShop(S, (it) => this.buy(it), () => { npc.talkEnd(); this.events.emit(EV.SHOP_CLOSE, {}); this.events.emit(EV.TALK_END, { npc }); this.ui.updateHud(S); this.save(true); });
-          this.events.emit(EV.SHOP_OPEN, {});
-        } else { npc.talkEnd(); this.events.emit(EV.TALK_END, { npc }); }
-        const e = errands.forNpc(npc.id);
-        if (e && this.state === 'play' && !this.leaving) this.errandTalk(npc, e);
+        after();
       },
     });
   },

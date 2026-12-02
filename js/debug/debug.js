@@ -15,6 +15,7 @@ import { RigTP } from '../view/rig-tp.js';
 import { vFovFor } from '../view/view.js';
 import { GpuTimer, pct } from './gpu-timer.js';
 import { t } from '../text/index.js';
+import { pick as pickDialogue } from '../dialogue.js';
 
 const _rand = Math.random;
 const r4 = (v) => +(+v).toFixed(4);
@@ -389,6 +390,14 @@ export const DebugMixin = {
       },
       /** a line from the text tables (S-032a): t(id, vars) → the text with vars filled in, or the id when it is missing */
       text(id, vars) { return t(id, vars); },
+      /** the dialogue tables (S-032b): pick(npcId) → the entry ids js/dialogue.js picks for the current save and place,
+       *  { main, pre, post, lines } (main null and lines [] when no entry holds) */
+      dialogue: {
+        pick(npcId) {
+          const p = game.S ? pickDialogue(npcId, game.S, game.talkCtx()) : null, id = (e) => (e ? e.id : null);
+          return p ? { main: id(p.main), pre: id(p.pre), post: id(p.post), lines: p.lines.slice() } : { main: null, pre: null, post: null, lines: [] };
+        },
+      },
       /** the home sky (S-011b): moteLight(true | false) forces Mote's light on the sky isle on / off, null hands it back to
        *  the rule (sky-home.js moteLightOn), no argument reads it → { force, on, alpha, t, x, y } */
       sky: {
