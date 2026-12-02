@@ -1,6 +1,7 @@
 // Data-driven dialogue (S-032b; docs/roadmap/bible/systems.md#dialogue). Pure: no Three.js, DOM or storage, so
 // `bun test` covers it. Entries are registered with addDialogue; an NPC whose def has `talk` (a realm short) speaks
-// from them (interact.js talkTo), every other NPC keeps its shipped lines(S) until S-033 ports it.
+// from them (interact.js talkTo), every other NPC keeps its shipped lines(S) until S-033 ports it. The shipped tables
+// (js/content/dialogue/<realm>.js) are registered at import: home's since S-033a (Shellby, Ribbit, Miso).
 //  Entry: { id, npc, when, lines, vars, frame, set, once, prepend, append, priority, port, idle }
 //    when: a js/cond.js condition (null holds) · lines: text ids, one box each; a line may be { t, when } with its own
 //    condition · idle: true makes lines a list of sets ([[...], [...]]): the set shown is the game day mod their count
@@ -11,9 +12,11 @@
 //    hour, only } (only: 'port' considers port entries alone).
 //  talkLines(npcId, S, ctx) → the picked lines as strings (t(id, vars)), or null. afterTalk(picked, S) → events: runs
 //    each picked entry's `set` and, for a `once` entry, set:seen:<id>.
+//  introLines(def) → an NPC's opening pages (def.intro, text ids) as strings.
 import { CFG, ERRANDS, SEED_ORDER, errands } from './data.js';
 import { apply, seedsPlaced, test } from './cond.js';
 import { t } from './text/index.js';
+import home from './content/dialogue/home.js';
 
 /** the priority bands (systems.md#dialogue): an entry's priority sits inside one, 10-100 */
 export const PRI = { SCENE: 100, MAIN: 80, COUNT: 60, SIDE: 40, MEMORY: 30, PLACE: 20, IDLE: 10 };
@@ -49,6 +52,8 @@ export function addDialogue(entries) {
   TABLE.push(...entries);
   return entries.length;
 }
+addDialogue(home);
+
 /** remove the entries with these ids (in-page tests) → how many were removed */
 export function removeDialogue(...ids) {
   let n = 0;
@@ -133,3 +138,6 @@ export function afterTalk(picked, S) {
   }
   return out;
 }
+
+/** an NPC def's opening pages (def.intro: text ids, interact.js sessionIntro) → the strings to show */
+export const introLines = (def) => (def && Array.isArray(def.intro) ? def.intro.map((id) => t(id)) : []);

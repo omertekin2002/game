@@ -3,7 +3,7 @@
 // freeze) run on sim time (later / tickLater), so they hold while a menu or the shop pauses the world.
 import * as THREE from 'three';
 import { sfx } from './core.js';
-import { BOSSES, CFG, SEED_ORDER, SEEDS, ERRANDS, SECRETS, HANDOVER, CATCHER_TALK, progress, errands, secrets, reasonFor, shellbyInstalment, hootStar, memoryLine } from './data.js';
+import { BOSSES, CFG, SEED_ORDER, SEEDS, ERRANDS, SECRETS, HANDOVER, CATCHER_TALK, progress, errands, secrets, reasonFor, hootStar, memoryLine } from './data.js';
 import { NPC } from './npcs.js';
 import { Boss } from './bosses.js';
 import { Pickup } from './entities.js';
@@ -13,7 +13,7 @@ import { rand, pick, len2, LAYER, setLayer } from './util.js';
 import { EV } from './events.js';
 import { thornCut } from './gates.js';
 import { HOME_REALM } from './save.js';
-import { afterTalk, pick as pickDialogue, textOf } from './dialogue.js';
+import { afterTalk, introLines, pick as pickDialogue, textOf } from './dialogue.js';
 import { combat as TC, actors as TA } from './tune.js';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3();
@@ -125,7 +125,7 @@ export const InteractMixin = {
       sh.talkStart();
       this.events.emit(EV.TALK_START, { npc: sh });
       this.faceSubject(sh.pos.x, sh.pos.y + TC.aimPts.npc[0] * sh.height, sh.pos.z, 0.6);
-      this.ui.say(sh.def.intro, { name: sh.name, portrait: sh.key, onDone: () => { sh.talkEnd(); this.events.emit(EV.TALK_END, { npc: sh }); S.introDone = true; this.save(true); if (!S.controlsSeen) this.ui.openControls(false); } });
+      this.ui.say(introLines(sh.def), { name: sh.name, portrait: sh.key, onDone: () => { sh.talkEnd(); this.events.emit(EV.TALK_END, { npc: sh }); S.introDone = true; this.save(true); if (!S.controlsSeen) this.ui.openControls(false); } });
     } else if (!S.controlsSeen) this.ui.openControls(false);
     else this.ui.toast('Welcome back, Pip!');
   },
@@ -188,23 +188,29 @@ export const InteractMixin = {
       if (e && this.state === 'play' && !this.leaving) this.errandTalk(npc, e);
     };
     // an NPC with `talk` (a realm short) speaks from the dialogue tables (js/dialogue.js, S-032b): the picked entry's
-    // lines, then its effects. With no entry that holds it falls back to its shipped lines(S) below
+    // lines, then its effects. With no entry that holds it falls back to its shipped lines(S) below. A prepend entry
+    // (Shellby's myth instalments, S-008/S-033a) is the one box before the lines; without one, the villager's memory
+    // line for this act (data.js MEMORY_LINES, S-012) takes that place, so an instalment wins and the memory line
+    // waits for the next Talk
     const picked = npc.def.talk ? pickDialogue(npc.id, S, this.talkCtx()) : null;
     if (picked && picked.lines.length) {
-      this.ui.say(textOf(picked), {
+      const mem = picked.pre ? null : memoryLine(npc.id, S);
+      const lines = textOf(picked);
+      this.ui.say(mem ? [mem.text, ...lines] : lines, {
         name: npc.name, portrait: npc.key, frame: picked.main.frame,
         onDone: () => {
-          if (afterTalk(picked, S).length) this.save(true);
+          let dirty = afterTalk(picked, S).length > 0;
+          if (mem) { S.flags[mem.key] = true; dirty = true; }
+          if (dirty) this.save(true);
           after();
         },
       });
       return;
     }
-    // a box before the lines, told once and marked in S.flags[key]: Shellby's myth instalments, one per Talk at most
-    // (data.js INSTALMENTS), and Hoot noticing the moving light at night (data.js HOOT_STAR, S-011b); else the
-    // villager's memory line for this act (data.js MEMORY_LINES, S-012). At most one such box per Talk: an instalment
-    // or the star wins and the memory line waits for the next Talk
-    const inst = (npc.id === 'shellby' ? shellbyInstalment(S) : npc.id === 'hoot' ? hootStar(S, S.tod * 24) : null) || memoryLine(npc.id, S);
+    // a box before the lines, told once and marked in S.flags[key]: Hoot noticing the moving light at night (data.js
+    // HOOT_STAR, S-011b); else the villager's memory line for this act (data.js MEMORY_LINES, S-012). At most one such
+    // box per Talk: the star wins and the memory line waits for the next Talk
+    const inst = (npc.id === 'hoot' ? hootStar(S, S.tod * 24) : null) || memoryLine(npc.id, S);
     const lines = inst ? [inst.text, ...npc.def.lines(S)] : npc.def.lines(S);
     this.ui.say(lines, {
       name: npc.name, portrait: npc.key,

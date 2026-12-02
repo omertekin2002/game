@@ -2,6 +2,7 @@
 import { expect, test } from 'bun:test';
 import { BOSSES, CATCHER_TALK, CFG, ENEMY, ERRANDS, HANDOVER, HOOT_STAR, INSTALMENTS, MEMORY_LINES, MISO_THORN, NPCS, REASONS, REGIONS, SECRETS, SEED_ORDER, SEEDS, SHOP, errands, reasonFor, shellbyInstalment, hootStar, memoryLine } from '../js/data.js';
 import { freshState } from '../js/save.js';
+import { introLines } from '../js/dialogue.js';
 import { KEY_TOKENS } from '../js/text/tokens.js';   // the key tokens a player-facing line may carry (js/hud/keys.js, contract C7)
 
 test('every enemy in a region spawn table exists in ENEMY', () => {
@@ -220,18 +221,18 @@ test("Ribbit's parade: unlocked by the bloom, he follows while lanterns are left
 });
 
 test("Elder Shellby's intro is short and keeps its story; his first hints keep what the cut pages taught", () => {
-  const sh = NPCS.find((n) => n.id === 'shellby');
-  const intro = sh.intro.join(' ');
-  expect(sh.intro.length).toBeGreaterThan(0);
-  expect(sh.intro.length).toBeLessThanOrEqual(4);   // story.md #I.1: three pages and a fourth box (S-008)
+  const sh = NPCS.find((n) => n.id === 'shellby'), pages = introLines(sh);   // S-033a: the intro is text ids
+  const intro = pages.join(' ');
+  expect(pages.length).toBeGreaterThan(0);
+  expect(pages.length).toBeLessThanOrEqual(4);   // story.md #I.1: three pages and a fourth box (S-008)
   expect(intro).toContain('sneeze');
   for (const [boss, region, dir] of [['Grumble Shroom', 'Whispering Woods', 'north'], ['Frostbun', 'Frostcap Peaks', 'east'], ['Captain Pinch', 'Sunny Shores', 'south']]) {
     expect(intro).toContain(boss);
     expect(intro).toContain(region);
     expect(intro).toContain(dir);
   }
-  expect(sh.intro[2]).toEndWith('Off you sprout!');
-  expect(sh.intro[3]).toBe('The guardians are older than they look. Be gentle, and they\'ll be gentle back.');   // home.npc.shellby.intro.4
+  expect(pages[2]).toEndWith('Off you sprout!');
+  expect(pages[3]).toBe('The guardians are older than they look. Be gentle, and they\'ll be gentle back.');   // home.npc.shellby.intro.4
   // the cut pages' facts, in his lines before any Starseed is found: the Great Tree to steer by, the compass, the
   // signpost, Miso's potions
   const first = sh.lines(freshState(CFG.seed)).join(' ');

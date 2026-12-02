@@ -12,7 +12,7 @@ import { FLAGS, matchFlag } from '../js/content/flags.js';
 import { parse, parseEffect } from '../js/cond.js';
 import { KEY_TOKENS, TEXT_ID, TEXT_PREFIXES, TEXT_VARS } from '../js/text/tokens.js';
 import { allText, has } from '../js/text/index.js';
-import { FRAMES, PRI, VARS, seenKey } from '../js/dialogue.js';
+import { FRAMES, PRI, VARS, introLines, seenKey } from '../js/dialogue.js';
 
 // ---------------------------------------------------------------- the lint
 // The realms the lint knows: only home until the realm registry lands (S-018, INDEX §1.8). Its regions are REGIONS.
@@ -130,8 +130,8 @@ function lintDialogue(entries) {
 // (from S-032). None exist yet, so both lists are empty; the lint itself is tested on planted rows below.
 const CONTENT = { conditions: [], effects: [] };   // conditions: [cond, src]; effects: [effect, src, where]
 
-// The dialogue tables: js/content/dialogue/<realm>.js, each `export default [entries]` (systems.md#dialogue). None ship
-// in S-032b (S-033 ports the villagers), so the list is empty until then; 7f is tested on planted entries below.
+// The dialogue tables: js/content/dialogue/<realm>.js, each `export default [entries]` (systems.md#dialogue). home.js
+// ships from S-033a (Shellby, Ribbit, Miso); 7f is also tested on planted entries below.
 const DIALOGUE_DIR = new URL('../js/content/dialogue/', import.meta.url);
 const dialogueTables = async () => (existsSync(DIALOGUE_DIR) ? Promise.all(readdirSync(DIALOGUE_DIR).filter((f) => f.endsWith('.js')).sort()
   .map(async (f) => ({ file: 'js/content/dialogue/' + f, entries: (await import(new URL(f, DIALOGUE_DIR).href)).default }))) : []);
@@ -146,6 +146,7 @@ describe('the content lint on today\'s content', () => {
   });
   test('7f: every dialogue table entry passes the dialogue rule', async () => {
     const tables = await dialogueTables();
+    expect(tables.map((x) => x.file)).toContain('js/content/dialogue/home.js');
     for (const { file, entries } of tables) expect({ file, array: Array.isArray(entries) }).toEqual({ file, array: true });
     expect(lintDialogue(tables.flatMap((x) => x.entries))).toEqual([]);
     const story = tables.flatMap((x) => x.entries).flatMap((e) => [].concat(e.set ?? []).map((f) => [f, 'dialogue ' + e.id]));
@@ -328,7 +329,7 @@ function talkStates() {
 function allLines() {
   const out = [], add = (who, where, texts) => { for (const t of texts) out.push([t, who, where]); };
   for (const n of NPCS) {
-    if (n.intro) add(n.id, `NPCS.${n.id}.intro`, n.intro);
+    if (n.intro) add(n.id, `NPCS.${n.id}.intro`, introLines(n));
     add(n.id, `NPCS.${n.id}.lines`, new Set(talkStates().flatMap((S) => n.lines(S))));
   }
   for (const id of SEED_ORDER) add(id, `HANDOVER/CATCHER_TALK.${id}`, [...HANDOVER[id], ...CATCHER_TALK[id].placed, ...CATCHER_TALK[id].before].map((l) => l.text));

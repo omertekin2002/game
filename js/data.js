@@ -247,8 +247,10 @@ export const progress = { found, placed, carried: (S) => found(S) - placed(S) };
 
 // ---------------------------------------------------------------- Shellby's instalments (story.md #shellby-instalments)
 // The myth, told in pieces keyed to how many Starseeds are home, never to which (every order works). One box, prepended
-// once to Shellby's lines on a Talk (interact.js talkTo) and marked heard in S.flags[key]. `when(S)` is the condition
-// before the bloom; after it, every unheard one is told in key order, one per Talk, with `bloomText` where one exists.
+// once to Shellby's lines on a Talk and marked heard in S.flags[key]. `when(S)` is the condition before the bloom; after
+// it, every unheard one is told in key order, one per Talk, with `bloomText` where one exists. Since S-033a the game
+// tells them through the prepend entries home.shellby.inst* (js/content/dialogue/home.js); this table and
+// shellbyInstalment stay as the reference tests/dialogue-port.test.js replays.
 // The dialogue box has no italic markup, so "Still here," ships without the bible's *asterisks*.
 export const INSTALMENTS = [
   {
@@ -424,16 +426,13 @@ export const errands = {
 // current device at display time; a copy without WP6 shows the raw token).
 export const NPCS = [
   {
-    id: 'shellby', name: 'Elder Shellby', key: 'npc_turtle', wander: 0.6,
-    // the opening (interact.js sessionIntro): three pages and a fourth box (story.md #I.1, S-008), then the coach marks.
-    // What the cut pages said lives on in lines(S) below (the compass, the signpost, Miso's potions), on the compass and
-    // the controls card
-    intro: [
-      'Oh! Little Pip, there you are. Last night the Great Tree sneezed. A big, sad, leafy sneeze... and its three Starseeds went flying!',
-      'Three grumpy guardians scooped them up: Grumble Shroom in the Whispering Woods up north, Frostbun in the Frostcap Peaks to the east, and Captain Pinch on the Sunny Shores to the south.',
-      'Without its Starseeds the Tree is wilting. Bring them home to this old pedestal, in any order you like. Off you sprout!',
-      'The guardians are older than they look. Be gentle, and they\'ll be gentle back.',   // home.npc.shellby.intro.4
-    ],
+    id: 'shellby', name: 'Elder Shellby', key: 'npc_turtle', wander: 0.6, talk: 'home',
+    // the opening (interact.js sessionIntro, dialogue.js introLines): three pages and a fourth box (story.md #I.1,
+    // S-008), as text ids in js/text/en/home.js, then the coach marks. What the cut pages said lives on in his Talk
+    // (the compass, the signpost, Miso's potions), on the compass and the controls card.
+    // S-033a: Shellby, Ribbit and Miso speak from js/content/dialogue/home.js (`talk: 'home'`); each lines(S) below
+    // stays as the word-for-word reference tests/dialogue-port.test.js replays, and the fallback when no entry holds
+    intro: [1, 2, 3, 4].map((n) => 'home.npc.shellby.intro.' + n),
     lines(S) {
       // after the bloom: a pointer to the guardian rematches (REMATCH), and a thank-you once all three are won
       if (S.ending) return ['Look at her bloom... Thank you, Pip. You are the bravest little sprout on the whole isle.', 'Take your time and explore. The isle is yours to enjoy now.',
@@ -448,7 +447,7 @@ export const NPCS = [
     },
   },
   {
-    id: 'ribbit', name: 'Mayor Ribbit', key: 'npc_frog', wander: 2.2,
+    id: 'ribbit', name: 'Mayor Ribbit', key: 'npc_frog', wander: 2.2, talk: 'home',
     lines(S) {
       const n = found(S);
       // after the bloom: the parade (ERRANDS 'ribbit'). These lines show the state before the talk; interact.js
@@ -483,7 +482,7 @@ export const NPCS = [
     },
   },
   {
-    id: 'miso', name: 'Miso', key: 'npc_cat', wander: 0, shop: true,
+    id: 'miso', name: 'Miso', key: 'npc_cat', wander: 0, shop: true, talk: 'home',
     // after the bloom or before, her first line; once the shop is bought out, a line about her guardian plushies
     // (PLUSHIES): in stock, some bought, all three bought. Without plushie news her lines are unchanged. Last, with the
     // Shiny Sword while a thornvine ring is still uncut (S-013), her thornvine hint (MISO_THORN)
