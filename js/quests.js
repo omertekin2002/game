@@ -1,0 +1,199 @@
+// Quests (S-036; docs/roadmap/bible/systems.md#quests). Pure: no Three.js, DOM or storage, so `bun test` covers it.
+// One model for main quests, side stories, activities and errands: steps with a text, a target, a `done` condition and a
+// two-part hint, advanced by events, never failed.
+//  A quest: { id, n, kind: 'main'|'side'|'activity'|'errand', realm, title, owner, start, steps: [
+//      { id, text, obj, short, vars, target, done, on, hint: [nudgeId, answerId] } ], reward, set, journal, adapter }
+//    text / obj (the objective line, ≤ 32 characters) / short (the compass label, ≤ 14) / title / hint are text ids
+//    (js/text/en/quests.js); vars names js/dialogue.js VARS providers that fill their {tokens}. target: null, { npc },
+//    { spawn }, [x, z] or { realm } (S-080), with an optional realm. on: an EV key name ('TALK_END' ...), or omitted (any).
+//  adapter: null for a data quest (its step lives in S.quests[id]: an integer step, 'done', or absent = not started), or
+//    'act1' / 'errand:<id>' for a read-only quest derived from v6 fields: not started while `start` fails, else the
+//    number of leading steps whose `done` holds, 'done' when all do. Adapters never write S.quests.
+//  addQuests(list) registers quests (and fills js/content/registry.js QUEST_IDS); QUESTS by id; byN(n); quest(id).
+//  stepOf(S, id) → the step (integer), 'done' or undefined. js/cond.js's quest: atoms read it (setQuestStep below).
+//  start(S, id, ctx) → true when a data quest starts (its start holds and it was not started).
+//  advance(S, ev, ctx) → [{ type: 'QUEST', id, step, done, effects }]: every started, not-done data quest moves on while
+//    its step's `on` matches ev.type (or is omitted) and its `done` holds; past the last step it applies `reward`, then
+//    `set` (effects: what cond.apply returned), and is 'done'. Never backwards, no fail state.
+//  active(S) → the started, not-done quests: main by n, then side, activities, errands.
+//  objective(S, realm, ctx) → { legacy: true, id, step } (Act I: the HUD keeps its own rules), a step view
+//    { quest, id, n, step, def, vars, target }, or null. Order: the active main quest whose step's target is in `realm`
+//    (or ctx.reachable(realm) says it can be reached); then the quest whose n is the `track` flag; then null.
+//  hudObjective(S, realm, ctx) → what js/hud/nav.js shows: 'legacy', null, or { id: 'quest-<id>', text, short, x, z,
+//    quest } (x / z absent when the step has no target Pip can be pointed at; ctx.W / ctx.npcs resolve a target).
+//  questMarker(obj) → the compass / minimap marker of such an objective with x / z, or null.
+import { apply, flagValue, setQuestStep, test } from './cond.js';
+import { QUEST_IDS } from './content/registry.js';
+import { VARS, VAR_TOKENS } from './dialogue.js';
+import { t } from './text/index.js';
+import home from './content/quests/home.js';
+
+export const KINDS = ['main', 'side', 'activity', 'errand'];
+/** systems.md#quests "Numbers n": the range of each kind */
+export const N_RANGE = { main: [1, 99], side: [101, 153], activity: [201, 212], errand: [301, 302] };
+/** the flag that holds the tracked quest's n (0 = none) */
+export const TRACK_FLAG = 'track';
+const ID_RE = /^[a-z0-9_-]+$/;   // cond.js BARE: what a quest: atom can name
+
+export const QUESTS = {};
+const BY_N = new Map();
+const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+
+/** register quests → the number added. A bad entry, a duplicate id or a duplicate n throws */
+export function addQuests(list) {
+  for (const q of list) {
+    if (!isObj(q) || typeof q.id !== 'string' || !ID_RE.test(q.id)) throw new Error('quests: bad entry ' + JSON.stringify(q && q.id));
+    if (!KINDS.includes(q.kind)) throw new Error(`quests: ${q.id} has an unknown kind ${q.kind}`);
+    if (!Number.isInteger(q.n) || q.n < 1) throw new Error(`quests: ${q.id} has no number n`);
+    if (Object.hasOwn(QUESTS, q.id)) throw new Error('quests: duplicate id ' + q.id);
+    if (BY_N.has(q.n)) throw new Error(`quests: ${q.id} reuses n ${q.n} of ${BY_N.get(q.n).id}`);
+    if (!Array.isArray(q.steps) || !q.steps.length || !q.steps.every((s) => isObj(s) && typeof s.id === 'string')) throw new Error(`quests: ${q.id} needs steps with ids`);
+    const steps = Object.freeze(q.steps.map((s) => Object.freeze({ target: null, ...s })));
+    const e = Object.freeze({ realm: 'home', title: `qt.${q.id}.title`, owner: null, start: null, reward: [], set: [], journal: null, adapter: null, ...q, steps });
+    QUESTS[q.id] = e;
+    BY_N.set(q.n, e);
+    QUEST_IDS.set(q.id, { steps: steps.length, adapter: !!e.adapter });
+  }
+  return list.length;
+}
+
+/** unregister quest ids (the unit tests' planted quests) */
+export function removeQuests(ids) {
+  for (const id of ids) {
+    const q = QUESTS[id];
+    if (!q) continue;
+    delete QUESTS[id]; BY_N.delete(q.n); QUEST_IDS.delete(id);
+  }
+}
+
+/** the quest with this id, or null */
+export const quest = (id) => (typeof id === 'string' && Object.hasOwn(QUESTS, id) ? QUESTS[id] : null);
+/** the quest with number n, or null */
+export const byN = (n) => BY_N.get(n) || null;
+
+// ---------------------------------------------------------------- state
+const deriving = new Set();   // an adapter whose conditions named itself would recurse; the lint forbids quest: atoms there
+/** an adapter quest's step from the v6 fields its conditions read */
+function derive(S, q) {
+  if (deriving.has(q.id)) return undefined;
+  deriving.add(q.id);
+  try {
+    if (!test(S, q.start)) return undefined;
+    let i = 0;
+    while (i < q.steps.length && test(S, q.steps[i].done)) i++;
+    return i >= q.steps.length ? 'done' : i;
+  } finally { deriving.delete(q.id); }
+}
+
+/** quest id's step in save S: an integer step, 'done', or undefined (not started) */
+export function stepOf(S, id) {
+  const q = quest(id);
+  if (q && q.adapter) return derive(S || {}, q);
+  const v = S && isObj(S.quests) ? S.quests[id] : undefined;
+  return v === 'done' || (Number.isInteger(v) && v >= 0) ? v : undefined;
+}
+setQuestStep(stepOf);
+
+/** start data quest id → true when it starts now (its `start` holds, it is not started); an adapter never starts here */
+export function start(S, id, ctx = {}) {
+  const q = quest(id);
+  if (!q || q.adapter || stepOf(S, id) !== undefined || !test(S, q.start, ctx)) return false;
+  S.quests = isObj(S.quests) ? S.quests : {};
+  S.quests[id] = 0;
+  return true;
+}
+
+/** an event { type: EV key name, ...payload } moves every started data quest on → [{ type: 'QUEST', id, step, done, effects }] */
+export function advance(S, ev, ctx = {}) {
+  const out = [], type = ev && ev.type;
+  for (const q of Object.values(QUESTS)) {
+    if (q.adapter) continue;
+    let i = stepOf(S, q.id);
+    if (!Number.isInteger(i)) continue;
+    const from = i;
+    let done = false, effects = [];
+    while (i < q.steps.length) {
+      const st = q.steps[i];
+      if (st.on && st.on !== type) break;
+      if (!test(S, st.done, ctx)) break;
+      i++;
+      if (i >= q.steps.length) {
+        effects = [...apply(S, q.reward, ctx), ...apply(S, q.set, ctx)];
+        done = true;
+      }
+    }
+    if (i === from) continue;
+    S.quests = isObj(S.quests) ? S.quests : {};
+    S.quests[q.id] = done ? 'done' : i;
+    out.push({ type: 'QUEST', id: q.id, step: done ? 'done' : i, done, effects });
+  }
+  return out;
+}
+
+/** the started, not-done quests: main first by n, then side, activities and errands */
+export function active(S) {
+  return Object.values(QUESTS).filter((q) => Number.isInteger(stepOf(S, q.id)))
+    .sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || a.n - b.n);
+}
+
+/** the values of a step's vars as { token: value } */
+export function stepVars(S, st) {
+  const v = {};
+  for (const name of (st && st.vars) || []) if (VARS[name]) v[VAR_TOKENS[name]] = VARS[name](S);
+  return v;
+}
+
+// ---------------------------------------------------------------- the objective line
+/** the realm a step's target is in */
+const targetRealm = (q, st) => (isObj(st.target) && typeof st.target.realm === 'string' ? st.target.realm : q.realm);
+
+function view(S, q, i) {
+  if (q.adapter === 'act1') return { legacy: true, id: q.id, step: i };
+  const def = q.steps[i];
+  return { quest: q, id: q.id, n: q.n, step: i, def, vars: stepVars(S, def), target: def.target || null };
+}
+
+/** what the objective line follows (see the header): { legacy }, a step view, or null */
+export function objective(S, realm = 'home', ctx = {}) {
+  const here = (q, st) => { const r = targetRealm(q, st); return r === realm || (typeof ctx.reachable === 'function' && !!ctx.reachable(r)); };
+  for (const q of active(S)) {
+    if (q.kind !== 'main') break;
+    const i = stepOf(S, q.id), st = q.steps[i];
+    if (st && here(q, st)) return view(S, q, i);
+  }
+  const n = flagValue(S, TRACK_FLAG), q = n ? byN(n) : null, i = q ? stepOf(S, q.id) : undefined;
+  if (q && Number.isInteger(i) && q.steps[i]) return view(S, q, i);
+  return null;
+}
+
+/** a step target → { x, z } Pip can be pointed at, or null: an npc at its current spot (ctx.npcs [{ id, pos }]), a spawn
+ *  (ctx.W.spawns[id]), a literal [x, z]; a realm waits for S-080 */
+export function targetPos(target, ctx = {}) {
+  const ok = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.z) ? { x: p.x, z: p.z } : null);
+  if (Array.isArray(target)) return target.length === 2 ? ok({ x: target[0], z: target[1] }) : null;
+  if (!isObj(target)) return null;
+  if (typeof target.npc === 'string') { const n = (ctx.npcs || []).find((m) => m && m.id === target.npc); return ok(n && n.pos); }
+  if (typeof target.spawn === 'string') { const W = ctx.W, s = W && isObj(W.spawns) ? W.spawns[target.spawn] : null; return ok(s); }
+  return null;
+}
+
+/** the objective line's quest answer for the HUD: 'legacy' (today's rules), null (today's rules too: nothing tracked), or
+ *  { id: 'quest-<id>', text, short, x, z, quest } (no x / z when there is nothing to point at) */
+export function hudObjective(S, realm = 'home', ctx = {}) {
+  const o = objective(S, realm, ctx);
+  if (!o) return null;
+  if (o.legacy) return 'legacy';
+  const st = o.def, out = { id: 'quest-' + o.id, quest: o.id, text: t(st.obj || st.text, o.vars), short: st.short ? t(st.short, o.vars) : '' };
+  const p = targetPos(o.target, ctx);
+  if (p) { out.x = p.x; out.z = p.z; }
+  return out;
+}
+
+/** the way-finding marker of a quest objective with a target (js/hud/nav.js navMarkers adds it, so the compass and the
+ *  minimap ring it as the objective), or null */
+export function questMarker(obj) {
+  if (!obj || typeof obj.id !== 'string' || !obj.id.startsWith('quest-') || !Number.isFinite(obj.x) || !Number.isFinite(obj.z)) return null;
+  return { id: obj.id, kind: 'quest', icon: 'icon_waypoint', x: obj.x, z: obj.z, name: obj.short || obj.text || '' };
+}
+
+addQuests(home);

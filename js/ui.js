@@ -397,7 +397,7 @@ export class UI {
     const pl = g.player.root.position;
     if (this.markersDirty || (this.mkT = (this.mkT || 0) + dt) > 0.5) {
       this.markersDirty = false; this.mkT = 0;
-      const o = objective(g.world, S, g.player.pos);
+      const o = objective(g.world, S, g.player.pos, g.npcs);
       if ((o && o.id) !== (this.obj && this.obj.id)) this.objT = 1;     // the line follows the compass at once
       this.obj = o;
       navMarkers(g.world, S, this.markers, o);
@@ -438,7 +438,9 @@ export class UI {
     if (this.fightOn !== fight) { this.fightOn = fight; this.objEl.classList.toggle('infight', fight); }
     const o = this.obj, pl = g.player.pos;
     // no-break spaces: the distance stays whole ("117 m"), on the line of its "·" (the portrait line wraps: a lone "m" did)
-    const txt = !o ? (g.S.ending ? 'The isle is blooming ✿' : '') : o.text + '\u00a0· ' + Math.round(Math.hypot(o.x - pl.x, o.z - pl.z)) + '\u00a0m';
+    // a quest step with no target (S-036): its text alone, no distance
+    const far = o && Number.isFinite(o.x) && Number.isFinite(o.z);
+    const txt = !o ? (g.S.ending ? 'The isle is blooming ✿' : '') : !far ? o.text : o.text + '\u00a0· ' + Math.round(Math.hypot(o.x - pl.x, o.z - pl.z)) + '\u00a0m';
     if (txt !== this.objShown) { this.objShown = txt; this.objText.textContent = txt; }
   }
   showHud(on) { this.hud.classList.toggle('off', !on); if (on) this.markersDirty = true; }
@@ -532,7 +534,7 @@ export class UI {
     this.menu = 'map';
     this.showOverlay(this.mapEl, true);
     const g = G.game, v = G.view;
-    this.obj = objective(this.W, S, pl);
+    this.obj = objective(this.W, S, pl, g && g.npcs);
     navMarkers(this.W, S, this.markers, this.obj);
     this.mapCard.open({ mapImg: this.mapImg, labels: this.regionLabels, W: this.W, S, pl: { x: pl.x, z: pl.z }, facing: g ? g.player.facing : facing, viewYaw: facing, halfFov: v ? (v.fovH * Math.PI) / 360 : 0.8, list: this.markers.slice(), obj: this.obj });
     const L = [['icon_tree', '✿', 'Great Tree'], ['icon_woods', '!', 'Guardian'], ['icon_shop', '$', 'Miso\'s shop'], ['icon_chest', '▣', 'Chest found'], ['icon_waypoint', '★', 'Your marker']];

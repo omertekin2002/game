@@ -6,17 +6,24 @@ import { SEED_ORDER, SEEDS, BOSSES, REGIONS, HANDOVER } from '../data.js';
 import { HALF, SIZE } from '../world-const.js';
 import { hud as TH } from '../tune.js';
 import { drawIcon, iconImg, iconUrl } from './icons.js';
+import { hudObjective, questMarker } from '../quests.js';
 
 const TAU = Math.PI * 2, D2R = Math.PI / 180;
 const wrap = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
 const C = { cream: '#fff6e2', brown: '#7a4b2a', brownD: '#4a2c1a', tick: '#b48a5a', north: '#e0607a', gold: '#f5c040', coral: '#ff7a6a', green: '#5fae3e', ink: '#5a3a24' };
 const ARENA_ICON = { woods: 'icon_woods', peaks: 'icon_peaks', shores: 'icon_shores' };
-const FB = { tree: '✿', altar: '✿', arena: '!', shop: '$', waypoint: '★', landmark: '◆', chest: '▣', via: '!' };
+const FB = { tree: '✿', altar: '✿', arena: '!', shop: '$', waypoint: '★', landmark: '◆', chest: '▣', via: '!', quest: '!' };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-/** the next thing to do as { id (marker id), x, z, text, short } or null (the isle is blooming) */
-export function objective(W, S, pl) {
-  if (!W || !S || S.ending) return null;
+/** the next thing to do as { id (marker id), x, z, text, short } or null (the isle is blooming). S-036: a quest answers
+ *  first (js/quests.js hudObjective: the active main quest, then the tracked one) as { id: 'quest-<id>', text, short, x,
+ *  z } (no x / z: nothing to point at); Act I ('legacy') and nothing tracked keep the rules below, word for word.
+ *  npcs: the live NPCs ([{ id, pos }]) a quest target may name */
+export function objective(W, S, pl, npcs = null) {
+  if (!W || !S) return null;
+  const q = hudObjective(S, (S.realm && S.realm.id) || 'home', { W, npcs, pl });
+  if (q && q !== 'legacy') return q;
+  if (S.ending) return null;
   // carrying a seed: the altar (its own marker, so the compass badge, its pill, the minimap ring and the map all point
   // where the objective line counts to); a world without one falls back to the Great Tree
   const home = W.pedestal || W.greatTree || W.treePos;
@@ -68,6 +75,9 @@ export function navMarkers(W, S, out = [], obj = null) {
   out.length = 0;
   if (!W) return out;
   if (obj && obj.via) out.push({ id: obj.id, kind: 'via', icon: ARENA_ICON[obj.via], x: obj.x, z: obj.z, name: 'Bridge to ' + BOSSES[obj.via].name });
+  // S-036: a quest step with a target has its own marker (the compass and minimap ring the one whose id is obj.id)
+  const qm = questMarker(obj);
+  if (qm) out.push(qm);
   const lm = Array.isArray(W.landmarks) ? W.landmarks.filter((l) => l && Number.isFinite(l.x) && Number.isFinite(l.z)) : null;
   const tl = lm && lm.find((l) => /tree/i.test(String(l.id || '')) || /great tree/i.test(String(l.name || '')));
   const tree = tl || W.greatTree || W.treePos;
