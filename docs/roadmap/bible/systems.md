@@ -1872,3 +1872,7 @@ CANON left these open; this file decides them. A later writer who needs a differ
     fights, with a swinging HUD icon. The Chime Bell (30 m) also finds sleeping acorns, bottles and Lamp Logs, and
     Digby's Acorn Ear (20 m, from `act2done`) finds acorns only; this widens the CANON §2 glossary's "chest or keepsake" line
     (playtime review: the ch22 thresholds need guided acorns and bottles).
+31. **Items S-035a left open** (2026-12-02): a Starseed's view item counts only while it is carried (`S.seeds[id] === 1`;
+    a placed seed is in the pedestal, not in Pip's pocket); `take` refuses an id the registry does not know (only a
+    registered `consumable` or `delivery` item is ever taken), while `give` of an unknown id stores it under the save's
+    999 cap (the content lint refuses both); `G.debug.give` stores without the item-get beat.

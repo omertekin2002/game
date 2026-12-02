@@ -374,7 +374,7 @@ test('step files: all eleven are present, README.md lists exactly them, and ever
   expect(present).toEqual(STEP_FILES);
   expect(listedStepFiles()).toEqual(STEP_FILES);
   const files = Object.fromEntries(present.map((f) => [f, read(join(STEPS, f))]));
-  expect(Object.values(files).reduce((n, t) => n + stepHeadings(t).length, 0)).toBe(415);
+  expect(Object.values(files).reduce((n, t) => n + stepHeadings(t).length, 0)).toBe(416);
   expect(stepHeadingProblems(files)).toEqual([]);
 });
 
