@@ -22,6 +22,7 @@ import { TargetingMixin } from './targeting.js';
 import { InteractMixin } from './interact.js';
 import { FightMixin } from './fight.js';
 import { CutsceneMixin, SceneMixin } from './cutscenes.js';
+import { ToolMixin } from './tool-run.js';
 import { AmbientMixin } from './ambient.js';
 import { SpawnMixin } from './spawn.js';
 import { DebugMixin, frozenTick } from './debug/debug.js';
@@ -81,6 +82,10 @@ export class Game {
     }
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.playing && this.player.state !== 'dizzy') this.ui.openPause(); });
     this.setupScenes();      // scene scripts (S-034, cutscenes.js SceneMixin): the queue and the event: starts
+    // the tool action (S-035b, tool-run.js): the targeted gate object whose `needs` names an owned tool (S-048's gates
+    // fill it; null until then), and the tool whose hold / release is running
+    this.toolTarget = null;
+    this.toolHeld = null;
     this.setupDebug();
     this._call('attach', this);
   }
@@ -189,6 +194,7 @@ export class Game {
     this.treeSeeds.forEach((g) => (g.visible = !!S.ending && this.treeSeedsWanted()));
     this.pedSeeds.forEach((g, i) => (g.visible = S.seeds[SEED_ORDER[i]] === 2));
     this.resetEntities();
+    this.toolHeld = null; this.toolTarget = null; this.beatQ = []; this.beatOn = false;   // tool-run.js: nothing carries over
     for (const id of SEED_ORDER) if (!S.bosses[id]) this.bosses[id] = new Boss(id, W.arenas[id]);
     // a Catcher beaten before the bloom sits in its arena after its handover (S-005), 3 m from the centre toward the entrance
     for (const id of SEED_ORDER) if (S.bosses[id] && !S.ending && HANDOVER[id]) this.bosses[id] = this.satBoss(id);
@@ -356,6 +362,7 @@ export class Game {
     // r4: the press that closes a card is the card's (V or RB on the ending's "any button" also switched the view)
     else if (ui.menu) { ui.menuInput(input); if (!ui.menu) input.consumeAll(); }
     else if (!this.cutscene && !this.trans && this.player.state !== 'dizzy') this.gameplayInput(input);
+    this.toolFrame(input, dt);   // a held tool's hold / release (tool-run.js)
     // view toggle (also during dialogue), TP shoulder swap and boom zoom
     const free = !ui.shop && !ui.menu;
     if (free && input.framePressed('view')) view.toggleMode();
@@ -522,7 +529,7 @@ export class Game {
   }
 }
 
-Object.assign(Game.prototype, CombatMixin, TargetingMixin, InteractMixin, FightMixin, CutsceneMixin, SceneMixin, AmbientMixin, SpawnMixin, DebugMixin);
+Object.assign(Game.prototype, CombatMixin, TargetingMixin, InteractMixin, FightMixin, CutsceneMixin, SceneMixin, ToolMixin, AmbientMixin, SpawnMixin, DebugMixin);
 
 const _m = new THREE.Matrix4();
 const _blob = { x: 0, y: 0, z: 0, r: 0 };

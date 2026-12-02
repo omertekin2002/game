@@ -1,10 +1,13 @@
 // text ids: item.*, best.*
 // item.<id>.name / .desc / .stat (js/items.js ITEMS, S-035a); the sword's level 2 reads the `.2` ids (items.js itemText).
+// item.get.<id>.1 / .2: the two boxes of a beat item's item-get (js/tool-run.js itemGetFor, S-035b).
 // The potion's and the Shiny Sword's lines are Miso's shop lines (js/data.js SHOP); the seed names are js/data.js SEEDS.
 export default {
   'item.lantern.name': 'Glowbud Lantern',
   'item.lantern.desc': 'A little bud with the Great Tree\'s light inside. It lights the dark, opens glowbud doors and Kindles lanterns.',
   'item.lantern.stat': 'Light: 6 m',
+  'item.get.lantern.1': 'You got the Glowbud Lantern!',
+  'item.get.lantern.2': 'The Great Tree\'s light glows inside it. Hold it up with {tool} to light the dark.',
   'item.potion.name': 'Potion',
   'item.potion.desc': 'Heals every heart. Carry up to 3.',
   'item.potion.stat': 'Carried: {n}',

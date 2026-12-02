@@ -247,17 +247,17 @@ describe('set and reset', () => {
 
 describe('key bindings (the one object-valued setting)', () => {
   test('a stored binding comes back; a corrupt one falls back per action and is cleaned on the next write', () => {
-    put({ v: 1, keys: { jump: 'KeyT', attack: 7, map: 'Escape', potion: 'KeyV', nope: 'KeyZ' }, quality: 'low' });
+    put({ v: 1, keys: { jump: 'KeyO', attack: 7, map: 'Escape', potion: 'KeyV', nope: 'KeyZ' }, quality: 'low' });
     const s = new Settings();
-    expect(s.get('keys')).toEqual({ jump: 'KeyT' });       // potion on V clashed with view: back to R
+    expect(s.get('keys')).toEqual({ jump: 'KeyO' });       // potion on V clashed with view: back to R
     expect(s.get('quality')).toBe('low');
     s.set('sens', 2);
     s.flush();
-    expect(stored()).toEqual({ v: 1, keys: { jump: 'KeyT' }, quality: 'low', sens: 2 });
+    expect(stored()).toEqual({ v: 1, keys: { jump: 'KeyO' }, quality: 'low', sens: 2 });
   });
 
   test('whatever is no object, or holds nothing usable, gives the default keys and is not kept', () => {
-    for (const junk of ['KeyT', 7, [], ['KeyT'], null, true, { jump: 'Escape' }, { jump: 'Space' }]) {
+    for (const junk of ['KeyO', 7, [], ['KeyO'], null, true, { jump: 'Escape' }, { jump: 'Space' }]) {
       put({ v: 1, keys: junk });
       const s = new Settings();
       expect(s.get('keys'), JSON.stringify(junk)).toEqual({});
@@ -270,22 +270,22 @@ describe('key bindings (the one object-valued setting)', () => {
   test('set stores only the changed actions, tells the listeners once, and a set to the same bindings is silent', () => {
     const s = new Settings(), heard = [];
     s.on('keys', (v) => heard.push(v));
-    expect(s.set('keys', { jump: 'KeyT', map: 'Tab' })).toEqual({ jump: 'KeyT' });   // Tab is reserved
-    expect(s.set('keys', { jump: 'KeyT' })).toEqual({ jump: 'KeyT' });
-    expect(heard).toEqual([{ jump: 'KeyT' }]);
-    expect(s.set('keys', 'KeyT')).toEqual({ jump: 'KeyT' });                          // refused: the bindings stay
+    expect(s.set('keys', { jump: 'KeyO', map: 'Tab' })).toEqual({ jump: 'KeyO' });   // Tab is reserved
+    expect(s.set('keys', { jump: 'KeyO' })).toEqual({ jump: 'KeyO' });
+    expect(heard).toEqual([{ jump: 'KeyO' }]);
+    expect(s.set('keys', 'KeyO')).toEqual({ jump: 'KeyO' });                          // refused: the bindings stay
     s.flush();
-    expect(stored()).toEqual({ v: 1, keys: { jump: 'KeyT' } });
-    expect(new Settings().get('keys')).toEqual({ jump: 'KeyT' });
+    expect(stored()).toEqual({ v: 1, keys: { jump: 'KeyO' } });
+    expect(new Settings().get('keys')).toEqual({ jump: 'KeyO' });
     s.set('keys', {});
     s.flush();
     expect(stored()).toEqual({ v: 1 });
-    expect(heard).toEqual([{ jump: 'KeyT' }, {}]);
+    expect(heard).toEqual([{ jump: 'KeyO' }, {}]);
   });
 
   test('reset brings the default keys back and tells the listeners', () => {
     const s = new Settings(), heard = [];
-    s.set('keys', { jump: 'KeyT' });
+    s.set('keys', { jump: 'KeyO' });
     s.on('*', (v, k) => heard.push([k, v]));
     s.reset('keys');
     expect(s.get('keys')).toEqual({});
@@ -323,9 +323,9 @@ describe('controller buttons (object-valued setting `pad`)', () => {
     expect(s.set('pad', { jump: 7, map: 9 })).toEqual({ jump: 7 });                 // Start is reserved
     expect(s.set('pad', { jump: 7 })).toEqual({ jump: 7 });
     expect(heard).toEqual([{ jump: 7 }]);
-    s.set('keys', { jump: 'KeyT' });
+    s.set('keys', { jump: 'KeyO' });
     s.flush();
-    expect(stored()).toEqual({ v: 1, pad: { jump: 7 }, keys: { jump: 'KeyT' } });
+    expect(stored()).toEqual({ v: 1, pad: { jump: 7 }, keys: { jump: 'KeyO' } });
     expect(new Settings().get('pad')).toEqual({ jump: 7 });
     s.reset('pad'); s.reset('keys');
     expect([s.get('pad'), s.get('keys')]).toEqual([{}, {}]);

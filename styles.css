@@ -370,6 +370,14 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
   background: rgba(255,246,226,0.85); border: calc(2px * var(--u)) solid var(--brown); border-radius: calc(14px * var(--u)); font-size: calc(15px * var(--u)); font-weight: 600; opacity: 0; transition: opacity 1.2s; }
 #keyhints.show { opacity: 0.92; transition: opacity 0.4s; }
 #keyhints.quick { transition: opacity 0.12s; }
+/* ---- the equipped-tool slot (S-035b): the tool's icon (else its name) in a cream ring, bottom right above the key hints */
+#toolslot { position: absolute; right: calc(24px * var(--u) + var(--sr)); bottom: calc(68px * var(--u) + var(--sb)); width: calc(64px * var(--u)); height: calc(64px * var(--u));
+  box-sizing: border-box; border-radius: 50%; background: rgba(255,246,226,0.9); border: calc(4px * var(--u)) solid var(--cream); display: grid; place-items: center; overflow: hidden;
+  box-shadow: 0 0 0 calc(2px * var(--u)) var(--brown), 0 calc(4px * var(--u)) 0 calc(2px * var(--u)) rgba(74,44,26,0.35); transition: opacity 0.25s; }
+#toolslot .ico { width: 74%; height: 74%; }
+#toolslot .ifb { font-size: calc(11px * var(--u)); line-height: 1.05; text-align: center; }
+#toolslot.quiet { opacity: 0; }
+#ui.lay-desk #toolslot.touch { bottom: calc(222px + var(--sb)); }   /* a touch screen: above the thumb cluster */
 
 /* ---- world floaters ('Clink!', TP chest gems) */
 .floater { position: absolute; font-weight: 700; font-size: 20px; white-space: nowrap; transform: translate(-50%, -50%); text-shadow: 0 2px 0 var(--brown-d), 0 0 4px var(--brown-d), 0 0 2px var(--brown-d); }
@@ -668,6 +676,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #touch .tb.view { right: calc(14px + var(--sr)); top: calc(56px + var(--st)); }
 #touch .tb.pot { right: calc(60px + var(--sr)); top: calc(56px + var(--st)); }
 #touch .tb.lock { right: calc(106px + var(--sr)); top: calc(8px + var(--st)); }
+#touch .tb.tool { right: calc(106px + var(--sr)); top: calc(56px + var(--st)); }   /* S-035b: beside the potion, under Lock */
 /* desktop-size touch screens (tablets): the small buttons go under the minimap */
 #ui.lay-desk #touch .tops .tb { margin-top: calc(196px * var(--u)); }
 
@@ -698,6 +707,8 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #ui.lay-land #coach .pic { width: 30px; height: 30px; }
 #ui.lay-land #coach .ct { font-size: 14px; }
 #ui.lay-land #keyhints, #ui.lay-port #keyhints { display: none; }
+#ui.lay-land #toolslot { right: calc(14px + var(--sr)); bottom: auto; top: calc(104px + var(--st)); width: 44px; height: 44px; border-width: 3px; }
+#ui.lay-land #toolslot .ifb, #ui.lay-port #toolslot .ifb { font-size: 8px; }
 #ui.lay-land #prompt { top: calc(50% + 22px); padding: 2px 10px 2px 4px; border-width: 2px; }
 #ui.lay-land #prompt .pv { font-size: 14px; } #ui.lay-land #prompt .pn { font-size: 13px; } #ui.lay-land #prompt .pk kbd { font-size: 12px; }
 #ui.lay-land #bosscard { left: 50%; top: auto; bottom: calc(14px + var(--sb)); transform: translateX(-50%); gap: 10px; max-width: 340px; }
@@ -833,6 +844,9 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #ui.lay-port #touch .tb.view { right: calc(14px + var(--sr)); top: auto; bottom: calc(238px + var(--sb)); }
 #ui.lay-port #touch .tb.pot { right: calc(60px + var(--sr)); top: auto; bottom: calc(238px + var(--sb)); }
 #ui.lay-port #touch .tb.lock { right: calc(106px + var(--sr)); top: auto; bottom: calc(238px + var(--sb)); }
+#ui.lay-port #touch .tb.tool { right: calc(152px + var(--sr)); top: auto; bottom: calc(238px + var(--sb)); }   /* the small row, beside Lock: above it the coach line */
+/* the tool slot: the top row, left of Map (Lock sits low in portrait), clear of the hearts and the counters */
+#ui.lay-port #toolslot { right: calc(106px + var(--sr)); bottom: auto; top: calc(12px + var(--st)); width: 40px; height: 40px; border-width: 3px; }
 
 /* motion comfort (setting or prefers-reduced-motion): no bobbing chrome */
 #ui.calm .seed-slot.got img, #ui.calm #dialogue .portrait img, #ui.calm #dialogue .arrow, #ui.calm #title .bg, #ui.calm #title .logo .l1, #ui.calm .tmark i,

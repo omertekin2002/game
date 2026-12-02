@@ -11,10 +11,10 @@ import { buildPadmap, effectivePad, activePadSecondary, padLabel, MENU_PADMAP, D
 
 // Keyboard: the map is built from the bindings (setting `keys`, js/keybinds.js) and rebuilt when they change:
 // W/A/S/D move, J attack, Space jump, Shift (+ K, Right Shift) roll, held = sprint, E (+ F) interact, R potion, V view,
-// X shoulder, Q lock, M (+ Tab) map; fixed: the arrows move, Enter / NumpadEnter interact, Esc / P pause.
+// X shoulder, Q lock, M (+ Tab) map, T tool; fixed: the arrows move, Enter / NumpadEnter interact, Esc / P pause.
 // Standard-mapping pad (feel §14.2), built from the bindings (setting `pad`, js/padbinds.js) and rebuilt when they change:
-// A jump, B roll / held sprint, X (+ RT) attack, Y interact, LB (+ D↓) potion, RB (+ D↑) view, D← (+ D→) shoulder,
-// R3 lock toggle, LT lock hold, L3 sprint toggle, Back map; fixed: Start pause. Menus, dialogue, the shop and the map
+// A jump, B roll / held sprint, X (+ RT) attack, Y interact, LB (+ D↓) potion, RB view, D← (+ D→) shoulder,
+// R3 lock toggle, LT lock hold, L3 sprint toggle, Back map, D↑ tool (RB's D↑ extra when the tool is moved); fixed: Start pause. Menus, dialogue, the shop and the map
 // read the pad in that default layout whatever the bindings are (MENU_PADMAP → menuPressed); D-pad / stick navigate them.
 let KEYMAP = {}, KEY_HELD = {};    // code → action / code → 'sprint' (buildKeys)
 let PADMAP = [], PAD_HELD = [];    // button → action / button → [held-only actions] (buildPad)
@@ -22,7 +22,7 @@ let PADMAP = [], PAD_HELD = [];    // button → action / button → [held-only 
 export const BINDINGS = {
   kbm: kbmBindings(buildKeys()),
   pad: padBindings(buildPad()),
-  touch: { move: 'left stick', look: 'drag right side', attack: 'A', jump: 'Jump', dash: 'B', interact: 'Use', potion: '🧪', view: '👁', map: '🗺', pause: 'II' },
+  touch: { move: 'left stick', look: 'drag right side', attack: 'A', jump: 'Jump', dash: 'B', interact: 'Use', potion: '🧪', view: '👁', map: '🗺', tool: 'Tool', pause: 'II' },
 };
 /** (re)build the keyboard maps and BINDINGS.kbm from the stored bindings (at load, and on every change of `keys`) */
 function buildKeys() {
@@ -37,7 +37,7 @@ function kbmBindings(k) {
     move: [e.up, e.left, e.down, e.right].map(L).join(' '), look: 'Mouse', attack: 'LMB / ' + L(e.attack), jump: L(e.jump),
     dash: [L(e.dash), ...alt('dash')].join(' / '), interact: [L(e.interact), ...alt('interact'), 'Enter'].join(' / '),
     lockOn: L(e.lockOn) + ' / MMB / RMB hold', potion: L(e.potion), view: L(e.view), shoulder: L(e.shoulder), zoom: 'Wheel',
-    map: [L(e.map), ...alt('map')].join(' / '), pause: 'Esc / P',
+    map: [L(e.map), ...alt('map')].join(' / '), tool: L(e.tool), pause: 'Esc / P',
   };
 }
 settings.on('keys', () => { BINDINGS.kbm = kbmBindings(buildKeys()); });
@@ -53,7 +53,7 @@ function padBindings(p) {
   const shoulder = e.shoulder === DEFAULT_PAD.shoulder && s.shoulder.length ? 'D-pad ← →' : L(e.shoulder);
   return {
     move: 'L stick', look: 'R stick', attack: w('attack'), jump: L(e.jump), dash: L(e.dash), interact: L(e.interact),
-    lockOn: L(e.lockHold) + ' / ' + L(e.lockOn), potion: L(e.potion), view: L(e.view), shoulder, map: L(e.map), pause: 'Start',
+    lockOn: L(e.lockHold) + ' / ' + L(e.lockOn), potion: L(e.potion), view: w('view'), shoulder, map: L(e.map), tool: L(e.tool), pause: 'Start',
   };
 }
 settings.on('pad', () => { BINDINGS.pad = padBindings(buildPad()); });

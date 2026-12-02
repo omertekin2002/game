@@ -381,8 +381,8 @@ async function main(parts) {
 
     const keys = async () => {
       if (!save) { await openGame(); await makeSave(); }
-      // 5. Rebound keys. Continue with Hop stored on T: the controls card shows T, T hops and Space no longer does.
-      await openGame(save, { v: 1, keys: { jump: 'KeyT' } });
+      // 5. Rebound keys. Continue with Hop stored on O: the controls card shows O, O hops and Space no longer does.
+      await openGame(save, { v: 1, keys: { jump: 'KeyO' } });
       await page.keyboard.press('Enter');
       await waitFor("G.game.state === 'play' after Continue with rebound keys", () => window.G.game.state === 'play', STEP_TIMEOUT);
       await waitFor('the view to take look input (play is live)', () => window.G.game.view.lookAllowed === true, STEP_TIMEOUT);
@@ -393,7 +393,7 @@ async function main(parts) {
         ui.closeMenu(true);
         return rows;
       });
-      if (card.Hop !== 'T') fail(`the controls card does not show Hop on T: ${JSON.stringify(card)}`);
+      if (card.Hop !== 'O') fail(`the controls card does not show Hop on O: ${JSON.stringify(card)}`);
       // count hops (EV.JUMP) and input frames: a software-rendered frame can take a second, so a check waits for frames
       await page.evaluate(() => {
         const I = window.G.input, up = I.update.bind(I);
@@ -410,10 +410,10 @@ async function main(parts) {
         await waitFor('six frames after the key press', (f) => window.__frames >= f + 6, STEP_TIMEOUT, f0);
         return (await page.evaluate(() => window.__jumps)) - before;
       };
-      if ((await hops('KeyT')) < 1) fail('T (Hop rebound to T) did not hop');
-      if ((await hops('Space')) !== 0) fail('Space still hops after Hop moved to T');
+      if ((await hops('KeyO')) < 1) fail('O (Hop rebound to O) did not hop');
+      if ((await hops('Space')) !== 0) fail('Space still hops after Hop moved to O');
       if (problems.length) fail('errors with rebound keys in play');
-      step('stored binding in effect: the controls card shows T, T hops, Space does not');
+      step('stored binding in effect: the controls card shows O, O hops, Space does not');
 
       // ... rebind with real key presses in Settings → Controls: keys move to the Map row, Enter waits, Esc cancels, P is
       // refused, E (Use's key) swaps Map and Use; then the bindings are saved and come back on the next load
@@ -433,15 +433,15 @@ async function main(parts) {
       await waitRow('the Map row to wait for a key', () => document.querySelector('#ui .srow[data-k="keys"][data-a="map"]').classList.contains('waiting'));
       await page.keyboard.press('Escape');
       let row = await keyRow();
-      if (row.waiting || row.key !== 'M' || row.menu !== 'settings' || JSON.stringify(row.keys) !== '{"jump":"KeyT"}') fail(`Esc did not just cancel the rebind: ${JSON.stringify(row)}`);
+      if (row.waiting || row.key !== 'M' || row.menu !== 'settings' || JSON.stringify(row.keys) !== '{"jump":"KeyO"}') fail(`Esc did not just cancel the rebind: ${JSON.stringify(row)}`);
       await page.keyboard.press('Enter');
       await waitRow('the Map row to wait for a key again', () => document.querySelector('#ui .srow[data-k="keys"][data-a="map"]').classList.contains('waiting'));
       await page.keyboard.press('KeyP');
       row = await keyRow();
-      if (!row.waiting || !/stay as they are/.test(row.note) || JSON.stringify(row.keys) !== '{"jump":"KeyT"}') fail(`P (pause) was not refused: ${JSON.stringify(row)}`);
+      if (!row.waiting || !/stay as they are/.test(row.note) || JSON.stringify(row.keys) !== '{"jump":"KeyO"}') fail(`P (pause) was not refused: ${JSON.stringify(row)}`);
       await page.keyboard.press('KeyE');
       row = await keyRow();
-      const swapped = { jump: 'KeyT', interact: 'KeyM', map: 'KeyE' };
+      const swapped = { jump: 'KeyO', interact: 'KeyM', map: 'KeyE' };
       if (row.waiting || row.key !== 'E' || !/Swapped with Use/.test(row.note) || JSON.stringify(row.keys) !== JSON.stringify(swapped)) fail(`E did not swap Map and Use: ${JSON.stringify(row)}`);
       await waitFor('the new bindings to reach localStorage', (k) => {
         try { const v = JSON.parse(localStorage.getItem(k)).keys; return !!v && v.map === 'KeyE'; } catch (e) { return false; }

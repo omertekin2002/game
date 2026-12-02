@@ -58,6 +58,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/content/registry.js` | the content id sets (`ITEM_IDS`, `QUEST_IDS`, `ABILITY_IDS`, `DUNGEON_IDS`, `SECRET_IDS`, `BOSS_KEYS`, `PLUSH_IDS`) the content lint validates against; pure, and never imported by `js/save.js` | §12 |
 | `js/cond.js` | the condition and effect language every content table uses (S-025, `docs/roadmap/bible/systems.md#conditions`): `test(S, cond, ctx)`, `apply(S, effects, ctx)` → events (`give:` also `{ ev: 'ITEM_BEAT', id }` for a new item whose `beat` is on), `parse` / `parseEffect` for the lint, the derived counts (`lanterns`, `act`, `storyAct`, `todBand`); no effect clears a flag (pure; unit-tested in `tests/cond.test.js`) | §12 |
 | `js/items.js` | items and tools (S-035a, `docs/roadmap/bible/systems.md#items-tools`): the `ITEMS` registry (`addItems` also fills `ITEM_IDS`; this build registers the Glowbud Lantern and the view items potion, sword and the three Starseeds), `KINDS`, `TOOL_ORDER`, `EQUIPPABLE`; `give` / `take` / `has` / `count` / `owned` over the v8 container `S.items`, `equip` / `equipped` (the rewritable choice flag `equip` = the tool's number). A `view` item mirrors a v6 field (`S.potions`, `S.swordLevel`, a carried `S.seeds[id]`) and is never stored; the stack cap applies when read or given, never by rewriting the save; only `consumable` and `delivery` items are ever taken. `js/cond.js` `give:` / `take:` call it (pure; unit-tested in `tests/items.test.js`) | §12 |
+| `js/tool-run.js` | the tool action and the item-get beat (S-035b, Game mixin `ToolMixin`): `TOOL_USE` / `registerTool(id, { use, hold?, release? })`; `useTool()` on a press of `tool` uses the context tool (`game.toolTarget.needs`, owned; S-048's gates fill it) else the equipped one, and emits `EV.TOOL { id }` (no tool or no handler: nothing happens); `toolFrame(input, dt)` runs `hold` while the button stays down and `release` once; `itemGetFor(id)` is the shipped item-get for any registered item (`builtFor(id)`: `ITEM_MODELS`, else a gift box; lines `item.get.<id>.1/.2`, else its name and description); `itemBeats(evs)` plays the `ITEM_BEAT`s `cond.apply` returns, one at a time (the scene runner and a Talk's effects call it) | §11, §12 |
 | `js/dialogue.js` | data-driven dialogue (S-032b, `docs/roadmap/bible/systems.md#dialogue`): `addDialogue` / `entriesFor`, `pick(npcId, S, ctx)` by the `PRI` bands (`once`, line `when`, `prepend` / `append`, the idle day rotation), `talkLines`, `afterTalk`, the `VARS` providers; `talkTo` (`js/interact.js`) uses it for an NPC whose def has `talk`, every other NPC keeps `lines(S)` (pure; unit-tested in `tests/dialogue.test.js`, content lint rule 7f) | §12 |
 | `js/content/flags.js` | the flag registry `FLAGS` (story milestones, families, counters, toggles, choices, the shipped M01-M02 flags) and `matchFlag(key)`; the content lint (`tests/content.test.js`) checks conditions, effects, code-named flag keys and fixture saves against it | §12 |
 | `js/completion.js` | completion tally `completion(W, S)` for the tracker on the pause menu and map card (`js/hud/tracker.js`); pure, unit-tested in `tests/completion.test.js` | §12 |
@@ -166,6 +167,7 @@ fire from fixed steps: render-side listeners should record what happened and do 
 | `COLLECT` / `POTION` | pickups / potion | `{ kind, value }` / `{}` |
 | `ITEM_GET` / `ITEM_DONE` | item-get start / its dialogue done | the same object `{ built, portrait, kind }` |
 | `INTERACT` | `interact` | `{ kind, target }` |
+| `TOOL` | `tool` | `{ id }` (S-035b: the tool a press of `tool` used) |
 | `TALK_START` / `TALK_END` | talk, session intro | `{ npc }` |
 | `SHOP_OPEN` / `SHOP_CLOSE` / `CHEST_OPEN` | Miso / chests | `{}` / `{}` / `{ chest }` |
 | `CUTSCENE_START` / `CUTSCENE_END` | cutscenes, boss intro | `{ type: 'place'\|'ending'\|'bossIntro' }` |
@@ -230,7 +232,7 @@ The registry, in call order: `wp1-feel` (`view/feel.js`), `wp2-viewmodel` (`view
 
 Screen overlays from a module: create an absolutely positioned element with `pointer-events: none` inside `#ui`
 (`G.ui.root`). `#ui` children have no z-index and stack in DOM order: `#hud` (holding `#speedfx`, `#tl` hearts,
-counters and `#feed`, `#tc` compass, objective line, seed tray, boss bar and region banner, `#minimap`, `#keyhints`,
+counters and `#feed`, `#tc` compass, objective line, seed tray, boss bar and region banner, `#minimap`, `#keyhints`, `#toolslot` (the equipped tool, S-035b),
 petals and world marks, then `#coach` over them), `#prompt`, floaters, `#bosscard`, `#vignette`, `#dizzy`, `#flash`, `#dialogue`,
 `#shopwrap`, `#pause`, `#settings`, `#controls`, `#chatlog`, `#mapview`, `#ending`, `#fade`, `#title`, `#crosshair`,
 `#wp1-eyelids`, `#veil`, `#loading`, `#debug`, `#touch`. Insert HUD-like elements with
@@ -571,12 +573,12 @@ or anywhere beyond 70 m; cut grass, bushes and pots regrow out of view beyond 20
 
 ## 11. Input (`js/input.js`, `js/touch.js`, `js/input-lock.js`) — detail: [WP6](wp/WP6.md)
 
-Actions: `up down left right attack jump dash sprint interact potion view shoulder lockOn lockHold sprintToggle map pause
+Actions: `up down left right attack jump dash sprint interact potion view shoulder lockOn lockHold sprintToggle map tool pause
 click tap navUp navDown any`. `BINDINGS = { kbm, pad, touch }` (labels); the HUD's glyph tables are in `js/hud/keys.js`.
 
 **Keyboard bindings** (`js/keybinds.js`, setting `keys`). The player picks the primary key of each action in
 `KEY_ACTIONS` (Settings → Controls → Keys): `up down left right attack jump dash interact potion view shoulder lockOn
-map`, defaults W S A D J Space Shift(left) E R V X Q M. The held `sprint` follows the roll key. **Fixed** (`FIXED`,
+map tool`, defaults W S A D J Space Shift(left) E R V X Q M T. The held `sprint` follows the roll key. **Fixed** (`FIXED`,
 never rebindable): the arrows move (or look, with `arrowLook`), Enter / NumpadEnter interact, Esc / P pause, so the
 menu is always reachable. **Reserved** (refused as a binding): the fixed keys plus Tab and the debug `` ` ``. **Extra
 keys** (`SECONDARY`: K and Right Shift roll, F use, Tab map) work only while their action keeps its default key: rebinding
@@ -589,11 +591,12 @@ While the Settings card waits for a key, `input.keyCapture = fn(code)` takes the
 
 **Controller buttons** (`js/padbinds.js`, setting `pad`: `{ action: Gamepad button index }`, standard mapping). The
 player picks the button of each action in `PAD_ACTIONS` (Settings → Controls → Buttons): `jump dash attack interact
-potion view shoulder lockOn lockHold sprintToggle map`, defaults A B X Y LB RB D-pad ← R3 LT L3 Back. The held `sprint`
+potion view shoulder lockOn lockHold sprintToggle map tool`, defaults A B X Y LB RB D-pad ← R3 LT L3 Back D-pad ↑. The held `sprint`
 follows the roll button; `lockHold` is held-only (no press edge). The shoulder swap is one rebindable action: D-pad ←
 with D-pad → as its extra button. **Fixed**: Start pauses (`PAD_FIXED`); the sticks are not buttons. **Reserved**: Start
 (9) and Home (16). **Extra buttons** (`PAD_SECONDARY`: RT swing, D-pad ↓ potion, D-pad ↑ view, D-pad → shoulder) work only
-while their action keeps its default button, and a button bound to any action wins over them. `buildPadmap(pad)` gives
+while their action keeps its default button, and a button bound to any action wins over them: D-pad ↑ is the `tool`
+action's default (S-035b), so the view has it only once the tool is rebound elsewhere. `buildPadmap(pad)` gives
 `input.js` its button → action map (`PADMAP`) and the held-only actions (`PAD_HELD`); `input.js` (`BINDINGS.pad`) and
 `hud/keys.js` (`GLYPHS.pad`, `ALL.pad`, face buttons keep their `PADCLS` colour) rebuild on every change of the setting.
 `padLabel(i)` names a button (`0` → `A`, `6` → `LT`, `12` → `D-pad ↑`).
@@ -612,9 +615,9 @@ again); Esc and the other keyboard / mouse / touch presses stop it too.
 
 | Device | Bindings |
 |---|---|
-| Keyboard + mouse (default keys) | WASD / arrows move (with `arrowLook` the arrows look instead), mouse look, LMB / J attack, Space jump, Shift / K roll (held: sprint), E / F / Enter / NumpadEnter interact, R potion, V view, X shoulder, Q / MMB lock toggle, RMB lock hold, wheel zoom, M / Tab map, Esc / P pause |
-| Pad (standard mapping, default buttons) | L stick move, R stick look, A jump, B roll (held: sprint), X / RT attack, Y interact, LB / D-pad ↓ potion, RB / D-pad ↑ view, R3 lock toggle, LT lock hold, L3 sprint toggle, D-pad ← / → shoulder, Back map, Start pause |
-| Touch | floating move stick (left zone; right with `touchLeftHanded`), drag elsewhere to look, Swing, Roll (held: sprint), Hop, Use (only with a target, labelled with its verb), Pause, Map, View, Potion, Lock (only near enemies or in fights); a quick tap is `click` + `tap` |
+| Keyboard + mouse (default keys) | WASD / arrows move (with `arrowLook` the arrows look instead), mouse look, LMB / J attack, Space jump, Shift / K roll (held: sprint), E / F / Enter / NumpadEnter interact, R potion, V view, X shoulder, Q / MMB lock toggle, RMB lock hold, wheel zoom, M / Tab map, T tool, Esc / P pause |
+| Pad (standard mapping, default buttons) | L stick move, R stick look, A jump, B roll (held: sprint), X / RT attack, Y interact, LB / D-pad ↓ potion, RB view, D-pad ↑ tool, R3 lock toggle, LT lock hold, L3 sprint toggle, D-pad ← / → shoulder, Back map, Start pause |
+| Touch | floating move stick (left zone; right with `touchLeftHanded`), drag elsewhere to look, Swing, Roll (held: sprint), Hop, Use (only with a target, labelled with its verb), Pause, Map, View, Potion, Lock (only near enemies or in fights), Tool (only with a tool equipped); a quick tap is `click` + `tap` |
 
 | `Input` | |
 |---|---|

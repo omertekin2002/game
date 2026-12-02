@@ -25,6 +25,7 @@ export const InteractMixin = {
     if (input.pressed('pause')) { this.ui.openPause(); return; }
     if (input.pressed('map')) { this.ui.openMap(pl.pos, this.view.yaw, this.S); return; }
     if (input.pressed('potion')) this.drinkPotion();
+    if (input.pressed('tool')) this.useTool();   // S-035b (tool-run.js): the context tool, else the equipped one
     const tgt = this.target;
     // E / F / Enter, pad Y, touch Use or a tap in the look zone; attack never interacts (RULINGS)
     if (tgt && (input.pressed('interact') || input.pressed('tap'))) { this.interact(tgt); return; }
@@ -198,8 +199,10 @@ export const InteractMixin = {
       this.ui.say(textOf(picked), {
         name: npc.name, portrait: npc.key, frame: picked.main.frame,
         onDone: () => {
-          if (afterTalk(picked, S).length) this.save(true);
+          const evs = afterTalk(picked, S);
+          if (evs.length) this.save(true);
           after();
+          this.itemBeats(evs);   // a give: of a beat item shows its item-get (S-035b)
         },
       });
       return;

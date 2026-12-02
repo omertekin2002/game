@@ -9,11 +9,13 @@
 export const PAD_ACTIONS = [
   ['jump', 0], ['dash', 1], ['attack', 2], ['interact', 3], ['potion', 4], ['view', 5],
   ['shoulder', 14], ['lockOn', 11], ['lockHold', 6], ['sprintToggle', 10], ['map', 8],
+  ['tool', 12],
 ];
 export const DEFAULT_PAD = Object.freeze(Object.fromEntries(PAD_ACTIONS));
 const ACTIONS = new Set(PAD_ACTIONS.map((a) => a[0]));
 /** extra buttons an action has only while it keeps its default button (rebinding it drops them; a button another
- *  action is bound to wins over them): RT swings, D-pad ↓ / ↑ potion / view, D-pad → swaps the shoulder too */
+ *  action is bound to wins over them): RT swings, D-pad ↓ potion, D-pad → swaps the shoulder too. D-pad ↑ is the view's
+ *  extra only while the tool action (default D-pad ↑, S-035b) is bound elsewhere */
 export const PAD_SECONDARY = { attack: [7], potion: [13], view: [12], shoulder: [15] };
 /** actions a button gives only while held (no press edge): lock hold. The dash button also holds 'sprint' */
 export const PAD_HELD_ONLY = new Set(['lockHold']);
