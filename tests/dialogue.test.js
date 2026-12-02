@@ -76,6 +76,33 @@ describe('pick', () => {
     afterTalk(p, S);   // the count beat is once: the memory line is back in front next time
     expect(pick('tnpc', S).pre.id).toBe('t.mem');
   });
+  test('a once prepend or append entry with no line that holds is not picked, and not used up', () => {
+    addDialogue([
+      { id: 't.main', npc: 'tnpc', lines: ['ui.test.dlg.a'], priority: 20 },
+      { id: 't.mem', npc: 'tnpc', lines: ['ui.test.dlg.b'], prepend: true, priority: PRI.MEMORY },
+      { id: 't.beat', npc: 'tnpc', lines: [{ t: 'ui.test.dlg.pre', when: 'ending' }], prepend: true, once: true, priority: PRI.COUNT },
+      { id: 't.tail', npc: 'tnpc', lines: [{ t: 'ui.test.dlg.post', when: 'ending' }], append: true, once: true, priority: 20 },
+    ]);
+    const S = save();
+    const p = pick('tnpc', S);
+    expect(ids(p)).toEqual({ main: 't.main', pre: 't.mem', post: null, lines: ['ui.test.dlg.b', 'ui.test.dlg.a'] });
+    expect(afterTalk(p, S)).toEqual([]);
+    expect(Object.keys(S.flags)).toEqual([]);
+    S.ending = true;
+    const q = pick('tnpc', S);
+    expect(ids(q)).toEqual({ main: 't.main', pre: 't.beat', post: 't.tail', lines: ['ui.test.dlg.pre', 'ui.test.dlg.a', 'ui.test.dlg.post'] });
+    expect(afterTalk(q, S).map((e) => e.key)).toEqual(['seen:t.beat', 'seen:t.tail']);
+  });
+  test('afterTalk skips an entry that showed no line (a main whose lines all fail their when)', () => {
+    addDialogue([
+      { id: 't.main', npc: 'tnpc', lines: [{ t: 'ui.test.dlg.a', when: 'ending' }], set: ['set:met:tnpc'], once: true, priority: 20 },
+      { id: 't.pre', npc: 'tnpc', lines: ['ui.test.dlg.pre'], set: ['inc:starCount'], prepend: true, priority: 30 },
+    ]);
+    const S = save(), p = pick('tnpc', S);
+    expect(p.lines).toEqual(['ui.test.dlg.pre']);
+    expect(afterTalk(p, S)).toEqual([{ ev: 'flag', key: 'starCount', value: 1 }]);
+    expect(S.flags).toEqual({ starCount: 1 });
+  });
   test('idle: the set is the game day mod the set count, never random', () => {
     addDialogue([{ id: 't.idle', npc: 'tnpc', idle: true, lines: [['ui.test.dlg.a'], ['ui.test.dlg.b', 'ui.test.dlg.c'], [{ t: 'ui.test.dlg.pre', when: 'ending' }, 'ui.test.dlg.post']], priority: PRI.IDLE }]);
     expect(CFG.dayLength).toBe(480);

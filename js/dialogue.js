@@ -93,20 +93,23 @@ function entryVars(e, S) {
 
 /** what npcId says now in save S → { main, pre, post, lines, vars, parts }, or null when no main entry holds.
  *  main: the highest-priority entry that is neither prepend nor append; pre / post: the highest-priority prepend /
- *  append entry (at most one each). A `once` entry already seen is skipped. lines: the text ids (pre, main, post) whose
- *  own `when` holds; parts: [{ id, vars }] per line; vars: every picked entry's vars (later entries win a clash) */
+ *  append entry with at least one line that holds (at most one each). A `once` entry already seen is skipped. lines:
+ *  the text ids (pre, main, post) whose own `when` holds; parts: [{ id, vars, entry }] per line (entry: its entry's id);
+ *  vars: every picked entry's vars (later entries win a clash) */
 export function pick(npcId, S, ctx = {}) {
   const c = ctx || {};
   const live = entriesFor(npcId).filter((e) => (c.only !== 'port' || e.port === true) && !(e.once && seen(S, e)) && test(S, e.when ?? null, c));
   const main = best(live.filter((e) => !e.prepend && !e.append));
   if (!main) return null;
-  const pre = best(live.filter((e) => e.prepend && !e.append)), post = best(live.filter((e) => e.append && !e.prepend));
+  // a prepend / append entry whose lines all fail their own when says nothing, so it is not picked (and not used up)
+  const says = (e) => entryLines(e, S, c).length > 0;
+  const pre = best(live.filter((e) => e.prepend && !e.append && says(e))), post = best(live.filter((e) => e.append && !e.prepend && says(e)));
   const parts = [], vars = {};
   for (const e of [pre, main, post]) {
     if (!e) continue;
     const v = entryVars(e, S);
     Object.assign(vars, v);
-    for (const id of entryLines(e, S, c)) parts.push({ id, vars: v });
+    for (const id of entryLines(e, S, c)) parts.push({ id, vars: v, entry: e.id });
   }
   return { main, pre, post, lines: parts.map((p) => p.id), vars, parts };
 }
@@ -117,13 +120,14 @@ export const textOf = (picked) => (picked ? picked.parts.map((p) => t(p.id, p.va
 /** pick(npcId, S, ctx) resolved to strings, or null */
 export const talkLines = (npcId, S, ctx = {}) => textOf(pick(npcId, S, ctx));
 
-/** after the last box of a picked Talk: each picked entry's `set` effects, and set:seen:<id> for a `once` one → the
- *  events cond.apply returns. Mutates S */
+/** after the last box of a picked Talk: each picked entry that showed a line runs its `set` effects, and a `once` one
+ *  sets seen:<id> → the events cond.apply returns. An entry none of whose lines were shown changes nothing. Mutates S */
 export function afterTalk(picked, S) {
   const out = [];
   if (!picked) return out;
+  const shown = new Set((picked.parts || []).map((p) => p.entry));
   for (const e of [picked.pre, picked.main, picked.post]) {
-    if (!e) continue;
+    if (!e || !shown.has(e.id)) continue;
     out.push(...apply(S, e.set || []));
     if (e.once) out.push(...apply(S, 'set:' + seenKey(e)));
   }
