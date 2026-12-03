@@ -4,11 +4,12 @@ import { generateWorld } from '../js/world.js';
 import { CFG, REGION, SECRETS, SIGNS } from '../js/data.js';
 import { shapeDist } from '../js/world-collide.js';
 import { world as TW } from '../js/tune.js';
-import { placementPrint } from './lib/world-print.js';
-import { worldAll } from './lib/world-cache.js';
+import { placementPrint, postpassPrint, POST_PASSES } from './lib/world-print.js';
+import { worldAll, worldNone } from './lib/world-cache.js';
 import { LIGHTHOUSE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, healMossModel, healSpringModel, MOSS, SPRING, thornRingModel, gemPouchModel, propModel } from '../js/props.js';
 import { THORNS, THORN_RING, GATES, gateFlag } from '../js/gates.js';
 import PRINTS from './fixtures/world-prints.json';
+import POSTPASS from './fixtures/postpass-prints.json';
 
 const HEART_IDS = ['hc_meadow', 'hc_shores', 'hc_peaks', 'hc_woods'];
 const SEEDS = [CFG.seed, 1, 42, 1234];
@@ -118,7 +119,7 @@ const reachOf = (w) => { const keep = [w.walk, w.reach], R = w.bfs(w.buildWalk()
 // the thornvine rings (World.placeThorns, S-013): ids in order, and their rule (atlas-home.md #placeThorns): the default
 // rule in the anchor's region; every 1 m cell centre within 2.4 m walkable, reached and clear of solids, colliders (1 m),
 // interactables and NPC spots (2.5 m); ≥ 6 m from chests; ≥ 2 m from every shell, parade lantern, keepsake, reason item
-// and other ring. Reach: the walk grid with the earlier passes' solids stamped in (World.postReach). Broken rules, or []
+// and other ring. Reach: the walk grid with the earlier passes' solids stamped in (World.postWalkWith). Broken rules, or []
 const THORN_IDS = THORNS.map((t) => t.id);
 const REG_OF = { woods: REGION.WOODS, peaks: REGION.PEAKS, shores: REGION.SHORES, meadow: REGION.MEADOW };
 function thornFaults(w, it, reach) {
@@ -140,9 +141,9 @@ function thornFaults(w, it, reach) {
 
 describe('generateWorld determinism', () => {
   test('same seed gives the same island', () => {
-    const a = fingerprint(generateWorld(CFG.seed));
-    const b = fingerprint(world(CFG.seed));
-    expect(a).toEqual(b);
+    const fresh = generateWorld(CFG.seed), cached = world(CFG.seed);
+    expect(fingerprint(fresh)).toEqual(fingerprint(cached));
+    expect(postpassPrint(fresh)).toEqual(postpassPrint(cached));   // every post-pass list too
   }, SLOW);
 
   test('different seeds give different islands', () => {
@@ -176,21 +177,11 @@ describe.each(SEEDS)('seed %p', (seed) => {
     expect(placementPrint(world(seed))).toEqual(PRINTS[seed]);
   }, SLOW);
 
-  test('the rainbow-shell pass changes nothing else in the world', () => {
-    const w = world(seed), bare = generateWorld(seed, { shells: false });
-    expect(bare.shells).toEqual([]);
-    expect(placementPrint(w)).toEqual(placementPrint(bare));
-    expect(fingerprint(w)).toEqual(fingerprint(bare));
-    expect(fnv(w.walk)).toBe(fnv(bare.walk));
-    expect(fnv(w.reach)).toBe(fnv(bare.reach));
-    expect(w.unreachable).toEqual(bare.unreachable);
-  }, SLOW);
-
   test('five rainbow shells on dry Shores sand: flat, clear, outside the arena, reachable, at the spots Clover names', () => {
     const w = world(seed), a = w.arenas.shores;
     expect(w.shells.map((s) => s.id)).toEqual(['shell1', 'shell2', 'shell3', 'shell4', 'shell5']);
     expect(w.shells.map((s) => s.at)).toEqual(['lighthouse', 'islet1', 'islet2', 'cove', 'path']);
-    const reach = w.bfs(w.buildWalk());
+    const reach = reachOf(w);
     const lm = w.landmarks.find((l) => l.id === 'shores');
     for (const s of w.shells) {
       const isle = w.islets.find((i) => Math.hypot(s.x - i.x, s.z - i.z) < i.r);
@@ -216,25 +207,11 @@ describe.each(SEEDS)('seed %p', (seed) => {
     }
   }, SLOW);
 
-  test('the parade-lantern pass changes nothing else in the world, with or without the shell pass', () => {
-    const w = world(seed), noLanterns = generateWorld(seed, { lanterns: false }), bare = generateWorld(seed, { shells: false, lanterns: false });
-    expect(noLanterns.lanterns).toEqual([]);
-    expect(noLanterns.shells).toEqual(w.shells);   // its own RNG stream: the shells stay where they were
-    for (const o of [noLanterns, bare]) {
-      expect(placementPrint(w)).toEqual(placementPrint(o));
-      expect(fingerprint(w)).toEqual(fingerprint(o));
-      expect(fnv(w.walk)).toBe(fnv(o.walk));
-      expect(fnv(w.reach)).toBe(fnv(o.reach));
-      expect(w.unreachable).toEqual(o.unreachable);
-    }
-    expect(generateWorld(seed).lanterns).toEqual(w.lanterns);   // deterministic per seed
-  }, SLOW);
-
   test('four parade lanterns in the village: flat, clear, off the paths, reachable, at the spots Ribbit names', () => {
     const w = world(seed);
     expect(w.lanterns.map((s) => s.id)).toEqual(['lantern1', 'lantern2', 'lantern3', 'lantern4']);
     expect(w.lanterns.map((s) => s.at)).toEqual(['altar', 'signpost', 'shop', 'meadow']);
-    const reach = w.bfs(w.buildWalk());
+    const reach = reachOf(w);
     for (const s of w.lanterns) {
       expect(s.kind).toBe('lantern');
       expect(Math.hypot(s.x, s.z)).toBeLessThan(TW.paradeR - 6);   // well inside the village circle Ribbit follows in
@@ -256,29 +233,8 @@ describe.each(SEEDS)('seed %p', (seed) => {
     }
   }, SLOW);
 
-  test('the landmark-keepsake pass changes nothing else in the world, with or without the other post-passes', () => {
-    const w = world(seed), noSecrets = generateWorld(seed, { secrets: false }), bare = generateWorld(seed, { shells: false, lanterns: false, secrets: false });
-    expect(noSecrets.secrets).toEqual([]);
-    expect(noSecrets.shells).toEqual(w.shells);       // no RNG draws: the shells and lanterns stay where they were
-    expect(noSecrets.lanterns).toEqual(w.lanterns);
-    for (const o of [noSecrets, bare]) {
-      expect(placementPrint(w)).toEqual(placementPrint(o));
-      expect(fingerprint(w)).toEqual(fingerprint(o));
-      expect(fnv(w.walk)).toBe(fnv(o.walk));
-      expect(fnv(w.reach)).toBe(fnv(o.reach));
-      expect(w.unreachable).toEqual(o.unreachable);
-      expect(o.props.length).toBe(w.props.length);
-      expect(o.deco.length).toBe(w.deco.length);
-      expect(o.colliders.length).toBe(w.colliders.length);
-      expect(o.interact.length).toBe(w.interact.length);
-      expect(o.reserved).toEqual(w.reserved);
-      expect(o.npcSpots).toEqual(w.npcSpots);
-    }
-    expect(generateWorld(seed).secrets).toEqual(w.secrets);   // deterministic per seed
-  }, SLOW);
-
   test('four landmark keepsakes, one per region landmark, just outside its ring, on valid reachable ground', () => {
-    const w = world(seed), reach = w.bfs(w.buildWalk());
+    const w = world(seed), reach = reachOf(w);
     expect(w.secrets.map((s) => s.id)).toEqual(SECRETS.map((s) => s.id));
     expect(w.secrets.map((s) => s.landmark)).toEqual(['woods', 'peaks', 'shores', 'meadow']);
     for (const s of w.secrets) {
@@ -291,26 +247,6 @@ describe.each(SEEDS)('seed %p', (seed) => {
       }
       for (const t of w.secrets) if (t !== s) expect(Math.hypot(t.x - s.x, t.z - s.z)).toBeGreaterThan(20);
     }
-  }, SLOW);
-
-  test('the reasons pass changes nothing else in the world', () => {
-    const w = world(seed), bare = generateWorld(seed, { reasons: false });
-    expect(bare.reasons).toEqual([]);
-    expect(bare.shells).toEqual(w.shells);         // its own RNG stream: every earlier pass stays where it was
-    expect(bare.lanterns).toEqual(w.lanterns);
-    expect(bare.secrets).toEqual(w.secrets);
-    expect(placementPrint(w)).toEqual(placementPrint(bare));
-    expect(fingerprint(w)).toEqual(fingerprint(bare));
-    expect(fnv(w.walk)).toBe(fnv(bare.walk));
-    expect(fnv(w.reach)).toBe(fnv(bare.reach));
-    expect(w.unreachable).toEqual(bare.unreachable);
-    expect(bare.props.length).toBe(w.props.length);
-    expect(bare.deco.length).toBe(w.deco.length);
-    expect(bare.colliders.length).toBe(w.colliders.length);
-    expect(bare.interact.length).toBe(w.interact.length);
-    expect(bare.reserved).toEqual(w.reserved);
-    expect(bare.npcSpots).toEqual(w.npcSpots);
-    expect(generateWorld(seed).reasons).toEqual(w.reasons);   // deterministic per seed
   }, SLOW);
 
   test('nine reason-pass items (eight reasons, then the warm spring), in order, each obeying its rule', () => {
@@ -368,30 +304,8 @@ describe.each(SEEDS)('seed %p', (seed) => {
     }
   }, SLOW);
 
-  test('the thornvine pass changes nothing else in the world', () => {
-    const w = world(seed), bare = generateWorld(seed, { thorns: false });
-    expect(bare.thorns).toEqual([]);
-    expect(bare.shells).toEqual(w.shells);         // its own RNG stream: every earlier pass stays where it was
-    expect(bare.lanterns).toEqual(w.lanterns);
-    expect(bare.secrets).toEqual(w.secrets);
-    expect(bare.reasons).toEqual(w.reasons);
-    expect(placementPrint(w)).toEqual(placementPrint(bare));
-    expect(fingerprint(w)).toEqual(fingerprint(bare));
-    expect(fnv(w.walk)).toBe(fnv(bare.walk));
-    expect(fnv(w.reach)).toBe(fnv(bare.reach));
-    expect(w.unreachable).toEqual(bare.unreachable);
-    expect(bare.props.length).toBe(w.props.length);
-    expect(bare.deco.length).toBe(w.deco.length);
-    expect(bare.colliders.length).toBe(w.colliders.length);
-    expect(bare.interact.length).toBe(w.interact.length);
-    expect(bare.chests).toEqual(w.chests);
-    expect(bare.reserved).toEqual(w.reserved);
-    expect(bare.npcSpots).toEqual(w.npcSpots);
-    expect(generateWorld(seed).thorns).toEqual(w.thorns);   // deterministic per seed
-  }, SLOW);
-
   test('four thornvine rings, in order, in their regions, with a clear disc and ≥ 6 m from chests', () => {
-    const w = world(seed), reach = w.postReach(['reasons']);
+    const w = world(seed), reach = w.postWalkWith(w.postSolids(['reasons']));
     expect(w.thorns.map((t) => t.id)).toEqual(THORN_IDS);
     for (const it of w.thorns) {
       const T = THORNS.find((t) => t.id === it.id);
@@ -406,6 +320,96 @@ describe.each(SEEDS)('seed %p', (seed) => {
   test('spawn point is on dry land', () => {
     const w = world(seed);
     expect(w.hAt(w.spawn.x, w.spawn.z)).toBeGreaterThan(0);
+  }, SLOW);
+});
+
+// the generator's own output and lists: what no post-pass may change (atlas-home.md #passes rule 2)
+function sameIsland(w, o) {
+  expect(placementPrint(o)).toEqual(placementPrint(w));
+  expect(fingerprint(o)).toEqual(fingerprint(w));
+  expect(fnv(o.walk)).toBe(fnv(w.walk));
+  expect(fnv(o.reach)).toBe(fnv(w.reach));
+  expect(o.unreachable).toEqual(w.unreachable);
+  expect(o.props.length).toBe(w.props.length);
+  expect(o.deco.length).toBe(w.deco.length);
+  expect(o.colliders.length).toBe(w.colliders.length);
+  expect(o.interact.length).toBe(w.interact.length);
+  expect(o.chests).toEqual(w.chests);
+  expect(o.reserved).toEqual(w.reserved);
+  expect(o.npcSpots).toEqual(w.npcSpots);
+}
+
+// each post-pass on and off (generateWorld(seed, { <pass>: false })), on five seeds only (atlas-home.md #passes rule
+// 9a, S-016): the pass changes nothing else in the world, and every earlier pass's list (its own RNG stream, or none)
+// stays where it was. Every pass at once is compared on seeds 1–40 below (worldNone)
+const PASS_SEEDS = [CFG.seed, 1, 2, 3, 42];
+describe.each(PASS_SEEDS)('seed %p, each post-pass on and off', (seed) => {
+  test.each(POST_PASSES)('the %s pass changes nothing else in the world', (pass) => {
+    const w = world(seed), bare = generateWorld(seed, { [pass]: false });
+    expect(bare[pass]).toEqual([]);
+    for (const k of POST_PASSES.slice(0, POST_PASSES.indexOf(pass))) expect({ k, list: bare[k] }).toEqual({ k, list: w[k] });
+    sameIsland(w, bare);
+  }, SLOW);
+});
+
+// every post-pass at once leaves the generator's output untouched: the shared worlds with and without them (seeds 1–40)
+test('on seeds 1–40 the post-passes together change nothing else in the world', () => {
+  const off = [];
+  const of = (w) => JSON.stringify({ print: placementPrint(w), fp: fingerprint(w), walk: fnv(w.walk), reach: fnv(w.reach), unreachable: w.unreachable,
+    n: [w.props.length, w.deco.length, w.colliders.length, w.interact.length], chests: w.chests, reserved: w.reserved, npcSpots: w.npcSpots });
+  for (let seed = 1; seed <= 40; seed++) {
+    const w = worldAll(seed), o = worldNone(seed);
+    for (const k of POST_PASSES) if (o[k].length) off.push([seed, k, 'placed with postPasses: false']);
+    if (of(w) !== of(o)) off.push([seed, 'changed']);
+  }
+  expect(off).toEqual([]);
+}, 240_000);
+
+// seeds 1–150, each generated once: 1–40 from the shared cache, 41–150 generated, checked and dropped (never cached;
+// 150 cached worlds would not fit in memory). Two checks read it: the post-pass prints and the landmark keepsakes
+let sweep = null;
+function sweep150() {
+  if (sweep) return sweep;
+  sweep = { prints: [], keepsakes: [] };
+  for (let seed = 1; seed <= 150; seed++) {
+    const w = seed <= 40 ? worldAll(seed) : generateWorld(seed);
+    const got = postpassPrint(w);
+    if (JSON.stringify(got) !== JSON.stringify(POSTPASS[seed])) sweep.prints.push([seed, got, POSTPASS[seed]]);
+    sweep.keepsakes.push(...keepsakeFaults(w, seed));
+  }
+  return sweep;
+}
+
+// tests/fixtures/postpass-prints.json (tools/postpass-print.mjs, taken before S-016): each post-pass list hashes to its
+// entry. A new pass adds its key in the PR that adds it; an earlier pass's hash never changes
+test('post-pass outputs are unchanged on seeds 1–150', () => {
+  expect(Object.keys(POSTPASS).length).toBe(150);
+  expect(sweep150().prints).toEqual([]);
+}, 300_000);
+
+// S-016: the generation-only arrays are dropped at the end of generate(), and no post-pass reads them: on fresh worlds
+// (the shared ones are read-only), each pass run again after generate() gives the same list
+describe('generation-only arrays (S-016)', () => {
+  let fresh = null;
+  const worlds = () => fresh || (fresh = [generateWorld(CFG.seed), generateWorld(42)]);
+  test('the dropped arrays are null after generate(), the kept ones are not, and every pass laps in genT', () => {
+    for (const w of worlds()) {
+      expect({ RW: w.RW, pathH: w.pathH, flatF: w.flatF, trailD: w.trailD, D: w.D, _post: w._post }).toEqual({ RW: null, pathH: null, flatF: null, trailD: null, D: null, _post: null });
+      for (const k of ['riverF', 'pathD', 'splatA', 'splatB', 'plazaMask', 'S', 'H', 'reg', 'walk', 'reach']) expect({ k, kept: w[k] instanceof Object }).toEqual({ k, kept: true });
+      expect(Object.keys(w.genT)).toEqual(expect.arrayContaining(['postReach', ...POST_PASSES]));
+    }
+  }, SLOW);
+  test('post-passes do not read dropped arrays: each pass run again gives the same list', () => {
+    for (const w of worlds()) {
+      const first = Object.fromEntries(POST_PASSES.map((k) => [k, w[k]])), walk = w.walk, reach = w.reach;
+      w.postReach();
+      for (const k of POST_PASSES) {
+        w['place' + k[0].toUpperCase() + k.slice(1)]();
+        expect(w[k]).not.toBe(first[k]);   // it ran again
+        expect({ seed: w.seed, k, list: w[k] }).toEqual({ seed: w.seed, k, list: first[k] });
+      }
+      expect([w.walk, w.reach]).toEqual([walk, reach]);
+    }
   }, SLOW);
 });
 
@@ -449,25 +453,25 @@ test('on seeds 1–40 there are four parade lanterns, each at the spot Ribbit na
 // every island has its four keepsakes, each on valid reachable ground by its landmark: within 3 m of the ring, on the
 // half away from the path for every landmark but the cairn. The cairn's needle summit has no reachable ground within
 // 3 m of its ring on most seeds; there the stone is as close as Pip can stand (seeds 1–150: median 7 m, at most 28 m)
-test('on seeds 1–150 every landmark has its keepsake on valid reachable ground by it', () => {
+function keepsakeFaults(w, seed) {
   const off = [];
-  for (let seed = 1; seed <= 150; seed++) {
-    const w = generateWorld(seed, { reasons: false, thorns: false });   // the passes after the keepsakes are not needed here
-    if (w.secrets.map((s) => s.id).join() !== SECRETS.map((s) => s.id).join()) { off.push([seed, 'ids', w.secrets.map((s) => s.id)]); continue; }
-    const reach = w.bfs(w.buildWalk());
-    for (const s of w.secrets) {
-      const bad = secretFaults(w, s, reach), gap = ringGap(w, s);
-      if (bad.length) off.push([seed, s.id, bad]);
-      if (s.landmark === 'peaks') {
-        if (gap > 3 + 1e-6 && cairnNearValid(w, reach)) off.push([seed, s.id, 'far although a spot by the ring is valid', gap]);
-        if (gap > 40) off.push([seed, s.id, 'too far', gap]);
-      } else {
-        if (gap > 3 + 1e-6) off.push([seed, s.id, 'far', gap]);
-        if (!(s.at < Math.PI / 2)) off.push([seed, s.id, 'on the path side', s.at]);
-      }
+  if (w.secrets.map((s) => s.id).join() !== SECRETS.map((s) => s.id).join()) return [[seed, 'ids', w.secrets.map((s) => s.id)]];
+  const reach = reachOf(w);
+  for (const s of w.secrets) {
+    const bad = secretFaults(w, s, reach), gap = ringGap(w, s);
+    if (bad.length) off.push([seed, s.id, bad]);
+    if (s.landmark === 'peaks') {
+      if (gap > 3 + 1e-6 && cairnNearValid(w, reach)) off.push([seed, s.id, 'far although a spot by the ring is valid', gap]);
+      if (gap > 40) off.push([seed, s.id, 'too far', gap]);
+    } else {
+      if (gap > 3 + 1e-6) off.push([seed, s.id, 'far', gap]);
+      if (!(s.at < Math.PI / 2)) off.push([seed, s.id, 'on the path side', s.at]);
     }
   }
-  expect(off).toEqual([]);
+  return off;
+}
+test('on seeds 1–150 every landmark has its keepsake on valid reachable ground by it', () => {
+  expect(sweep150().keepsakes).toEqual([]);
 }, 300_000);
 
 // every island has the Catchers' reasons and the warm spring: the nine ids in order, every item on the ground valid and reachable from the
@@ -529,7 +533,7 @@ test('on seeds 1–40 all four thornvine rings exist, obey their rule and have a
   for (let seed = 1; seed <= 40; seed++) {
     const w = worldAll(seed), ids = w.thorns.map((t) => t.id);
     if (ids.join() !== THORN_IDS.join()) { off.push([seed, 'ids', ids]); continue; }
-    const reach = w.postReach(['reasons']), base = reachOf(w);
+    const reach = w.postWalkWith(w.postSolids(['reasons'])), base = reachOf(w);
     for (const it of w.thorns) {
       const bad = thornFaults(w, it, reach);
       if (!w.isReached(base, it.x, it.z, false)) bad.push('centre unreachable');

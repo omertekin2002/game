@@ -125,7 +125,7 @@ was fixed in a third sitting; §8 lists what changed and why.
 | `W.skyScore(x, z, y0, H, pts)`, `W.introOff(arena)` | the skyline score and the boss-intro angle rule both placement and tests use |
 | `W.edgeStones` | `[{ x, y, z, s, rot, k }]` (drawn instanced by world-mod.js; no collision) |
 | `W.coinPicks` | `[{ id, pathD, visible }]` (placement record) |
-| `W.genT` | per-phase generation ms (`terrain, shape, pathField, places, scatter, coins (skyline landmarks, coins, path dressing), reach, splat`) |
+| `W.genT` | per-phase generation ms (`terrain, shape, pathField, places, scatter, coins (skyline landmarks, coins, path dressing), reach, splat`, then `postReach` and one lap per post-pass: `shells, lanterns, secrets, reasons, thorns`) |
 | `W.rootRAt(ang)` | root-mound radius toward a bearing (0 = +Z), from `TUNE.world.rootR` |
 | `W.nookOk(p, side)` | generation only (r3): would the peaks heart-chest nook at path point `p` on `side` stay open without a carved corridor (§10). Draws nothing, leaves the terrain as it found it |
 | unchanged shapes | `W.arenas` (+`entAng`, `entrance`, `outside`), `W.shop { x, z, y, rot }`, `W.spawn`, `W.plaza { x, z, r, h }` (r is now 16), `W.lamps` (props with `rot`), `W.npcSpots`, `W.houses` (+`n`), `W.chests` |
