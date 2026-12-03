@@ -100,7 +100,9 @@ export class World {
   // ------------------------------------------------------------------ generation
   /** o.shells = false skips the rainbow-shell post-pass, o.lanterns = false the parade-lantern one, o.secrets = false
    *  the landmark-keepsake one, o.reasons = false the Catchers' reasons and o.thorns = false the thornvine rings (tests
-   *  compare the island with and without them) */
+   *  compare the island with and without them); o.postPasses = false skips every post-pass. The post-passes share one
+   *  walk grid and BFS (postReach, S-016). The generation-only arrays (RW, pathH, flatF, trailD, D) are dropped at the
+   *  end: nothing reads them after generate() */
   generate(o = {}) {
     const t0 = performance.now();
     const T = (this.genT = {});
@@ -131,11 +133,16 @@ export class World {
     this.computeSplat();
     this.buildColliderHash();
     this.publishAnchors(); lap('splat');
-    if (o.shells !== false) { this.placeShells(); lap('shells'); }
-    if (o.lanterns !== false) { this.placeLanterns(); lap('lanterns'); }
-    if (o.secrets !== false) { this.placeSecrets(); lap('secrets'); }
-    if (o.reasons !== false) { this.placeReasons(); lap('reasons'); }
-    if (o.thorns !== false) { this.placeThorns(); lap('thorns'); }
+    if (o.postPasses !== false) {
+      this.postReach(); lap('postReach');
+      if (o.shells !== false) { this.placeShells(); lap('shells'); }
+      if (o.lanterns !== false) { this.placeLanterns(); lap('lanterns'); }
+      if (o.secrets !== false) { this.placeSecrets(); lap('secrets'); }
+      if (o.reasons !== false) { this.placeReasons(); lap('reasons'); }
+      if (o.thorns !== false) { this.placeThorns(); lap('thorns'); }
+    }
+    this.RW = this.pathH = this.flatF = this.trailD = this.D = null;   // generation-only (S-016): no reader after this
+    this._post = null;
     this.genMs = performance.now() - t0;
   }
 
@@ -1585,9 +1592,7 @@ export class World {
    *  is the same as without it for every seed. A spot is dry Shores sand (not a bridge), flat, clear of solids,
    *  colliders, reservations, chests and NPC spots, outside the arena and its ring, and reachable from the spawn. */
   placeShells() {
-    const R = new RNG(this.seed * 41 + 29), keep = [this.walk, this.reach];
-    const reach = this.bfs(this.buildWalk());
-    this.walk = keep[0]; this.reach = keep[1];
+    const R = new RNG(this.seed * 41 + 29), reach = this.postReach();
     const shells = [], a = this.arenas.shores, lm = this.landmarks.find((l) => l.id === 'shores');
     // reservations: the path band, every reserved circle except the islets' own blankets (they keep scatter off the
     // islets; the islets are where Clover sends Pip) and a margin round every bridge deck
@@ -1648,9 +1653,7 @@ export class World {
    *  the path band and the z = 9 test line, clear of solids, colliders, chests, interactables and NPC spots, and
    *  reachable from the spawn. */
   placeLanterns() {
-    const R = new RNG(this.seed * 53 + 7), keep = [this.walk, this.reach];
-    const reach = this.bfs(this.buildWalk());
-    this.walk = keep[0]; this.reach = keep[1];
+    const R = new RNG(this.seed * 53 + 7), reach = this.postReach();
     const out = [], P = this.pedestal, sp = this.signpost, sh = this.shop;
     const ok = (x, z) => len2(x, z) < TW.paradeR - 6 && !(Math.abs(z - 9) < 1.2 && Math.abs(x) < 14) && this.hAt(x, z) > 0.6 && this.slopeAt(x, z) < 0.45 && this.bridgeAt(x, z) === null
       && this.pathDAt(x, z) >= 2.2 && !this.solidNear(x, z, 1.2) && !this.colliders.some((c) => len2(c.x - x, c.z - z) < c.r + 0.9)
@@ -1708,9 +1711,7 @@ export class World {
    *  when nothing within 3 m is valid (the cairn's needle summit) does it look further out (SECRET_RING), as close as
    *  Pip can stand. `at`: the angle (rad) between the spot and that side. rot: the keepsake faces out from its landmark */
   placeSecrets() {
-    const keep = [this.walk, this.reach];
-    const reach = this.bfs(this.buildWalk());
-    this.walk = keep[0]; this.reach = keep[1];
+    const reach = this.postReach();
     const out = [], extra = (this.shells || []).concat(this.lanterns || []);
     for (const s of SECRETS) {
       const lm = this.landmarks.find((l) => l.id === s.landmark);
@@ -1762,9 +1763,7 @@ export class World {
    *  the landmark (no draws, no ok): their world positions go through its model transform (props.js LIGHTHOUSE). Entry 9,
    *  `home:heal-spring`, is no reason but the Peaks' healed state (S-011): the same pass and rules, appended last */
   placeReasons() {
-    const R = new RNG(this.seed * 67 + 13), keep = [this.walk, this.reach];
-    const reach = this.bfs(this.buildWalk());
-    this.walk = keep[0]; this.reach = keep[1];
+    const R = new RNG(this.seed * 67 + 13), reach = this.postReach();
     const out = [], earlier = (this.shells || []).concat(this.lanterns || [], this.secrets || []);
     const row = new Set(['nightlight']);   // items of one row may stand closer than 2 m to each other
     const ok = (x, z, kind, pd = 2.2) => this.postOk(x, z, reach, pd) && !earlier.some((q) => len2(q.x - x, q.z - z) < 2)
@@ -1874,23 +1873,42 @@ export class World {
     }
     return null;
   }
-  /** the reach grid a post-pass proves its spots against (atlas-home.md 1.1 rule 7): the generator's walk grid with every
-   *  earlier pass's `solid: { r }` stamped in (the cells buildWalk would close round a collider of that radius), BFS from
-   *  the spawn. W.walk and W.reach are put back */
-  postReach(lists) {
-    const keep = [this.walk, this.reach], W = this.buildWalk();
-    for (const key of lists) for (const it of this[key] || []) {
-      if (!it.solid || !(it.solid.r > 0) || it.x == null) continue;
-      const R = Math.ceil(it.solid.r + 1.25), ci = Math.floor(it.x + HALF), cj = Math.floor(it.z + HALF);
+  /** the reach grid every post-pass proves its spots against (atlas-home.md #passes rule 3, S-016): the generator's walk
+   *  grid (buildWalk) and its BFS from the spawn, computed once and shared (no post-pass adds a collider, so it is the
+   *  same for every pass). generate() computes it right after publishAnchors() and drops it at the end; called after
+   *  that it computes it again. W.walk and W.reach are put back */
+  postReach() {
+    if (!this._post) {
+      const keep = [this.walk, this.reach];
+      const walk = this.buildWalk(), reach = this.bfs(walk);
+      this.walk = keep[0]; this.reach = keep[1];
+      this._post = { walk, reach };
+    }
+    return this._post.reach;
+  }
+  /** the reach grid of a pass that must see earlier passes' solids (atlas-home.md #passes rule 7; placeThorns): a copy of
+   *  the shared walk grid (postReach) with each circle { x, z, r } closed where buildWalk would close a collider of that
+   *  radius (a cell whose centre is < 0.25 m outside it), BFS from the spawn. Outside generate() (no shared grid) it
+   *  starts from a fresh buildWalk(), which is the same grid. W.walk and W.reach are put back */
+  postWalkWith(solids) {
+    const keep = [this.walk, this.reach], W = this._post ? this._post.walk.slice() : this.buildWalk();
+    for (const c of solids) {
+      const R = Math.ceil(c.r + 1.25), ci = Math.floor(c.x + HALF), cj = Math.floor(c.z + HALF);
       for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
         const i = ci + di, j = cj + dj;
         if (i < 0 || j < 0 || i >= SIZE || j >= SIZE) continue;
-        if (len2(i - HALF + 0.5 - it.x, j - HALF + 0.5 - it.z) - it.solid.r < 0.25) W[j * SIZE + i] = 0;
+        if (len2(i - HALF + 0.5 - c.x, j - HALF + 0.5 - c.z) - c.r < 0.25) W[j * SIZE + i] = 0;
       }
     }
     const reach = this.bfs(W);
     this.walk = keep[0]; this.reach = keep[1];
     return reach;
+  }
+  /** the solid circles { x, z, r } of the items in the named post-pass lists (their `solid: { r }`), for postWalkWith */
+  postSolids(lists) {
+    const out = [];
+    for (const key of lists) for (const it of this[key] || []) if (it.solid && it.solid.r > 0 && it.x != null) out.push({ x: it.x, z: it.z, r: it.solid.r });
+    return out;
   }
 
   /** thornvine brambles the Shiny Sword cuts (S-013; docs/roadmap/bible/atlas-home.md #placeThorns, pass row 2):
@@ -1901,9 +1919,9 @@ export class World {
    *  (postOk) in the anchor's region; every 1 m cell centre within 2.4 m (the clear disc round the ring) is walkable,
    *  reached and ≥ 1 m from solids and colliders, ≥ 2.5 m from interactables and NPC spots; ≥ 6 m from every chest; ≥ 2 m
    *  from every shell, parade lantern, keepsake, reason item and earlier ring. Reach: the walk grid with the earlier
-   *  passes' solids stamped in (the scarf rock) */
+   *  passes' solids stamped in (the scarf rock; postWalkWith) */
   placeThorns() {
-    const R = new RNG(this.seed * 71 + 17), reach = this.postReach(['reasons']);
+    const R = new RNG(this.seed * 71 + 17), reach = this.postWalkWith(this.postSolids(['reasons']));
     const out = [], earlier = (this.shells || []).concat(this.lanterns || [], this.secrets || [], (this.reasons || []).filter((q) => q.x != null));
     const disc = THORN_RING.disc, cells = [];
     for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) cells.push([di, dj]);
