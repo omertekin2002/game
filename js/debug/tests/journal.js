@@ -12,11 +12,17 @@
 //            tool slots; with the Lantern, picking it ({ok}, a click, Equip) sets equip = 1 and the HUD slot shows it; the
 //            tab icons are icons_journal cells and the card wears ui_journal_cover, or (?noassets, via INPAGE_QUERY) the
 //            glyphs and the CSS spread.
+//            S-038a: the Lore tab lists the keepsakes (found: the shipped name and lines word for word in the letter
+//            frame, with the landmark; unfound: "Keepsake n · ???"), the myth instalments whose flags are set (.3b when
+//            the post-bloom wording was heard), and on act1-bloomed the three handovers under Scenes; Watch again replays
+//            each with the save deep-equal and reopens the journal on its row (the same way back); the button is
+//            disabled when the world is not calm; hud.audit() flags a .frame-* element under 4.5:1 contrast.
 import { Assets } from '../../assets.js';
 import { EV } from '../../events.js';
-import { audit } from '../../hud/hud.js';
+import { audit, frameContrast } from '../../hud/hud.js';
 import { sheetReady } from '../../hud/icons.js';
 import { addQuests, removeQuests, start as startQuest } from '../../quests.js';
+import { SECRETS } from '../../data.js';
 import { t as text } from '../../text/index.js';
 
 /** a save fixture by name (fetched from the served repo) → a fresh copy */
@@ -76,6 +82,31 @@ function lanternUnequipped(t) {
 const dropLantern = (t) => { const S = t.game.S; delete S.items.lantern; delete S.flags.equip; t.ui.updateHud(S, true); };
 /** is a ui key in the manifest (not dropped by ?noassets, not failed)? */
 const art = (key) => !!Assets.url('ui', key);
+/** the Lore tab: the rows by section and the detail */
+function readLore(ui) {
+  const L = ui.journalEl.querySelector('.jlist'), D = ui.journalEl.querySelector('.jdbody');
+  const rows = [];
+  let sec = '';
+  for (const e of L.children) {
+    if (e.classList.contains('jsec')) sec = e.textContent;
+    else if (e.classList.contains('jrow')) rows.push({ title: e.querySelector('.jtt').textContent, sec, chips: [...e.querySelectorAll('.jchip')].map((c) => c.textContent), i: +e.dataset.i });
+  }
+  const letter = D.querySelector('.frame-letter'), btn = D.querySelector('button.btn');
+  return {
+    rows, secs: [...L.querySelectorAll('.jsec')].map((e) => e.textContent), title: (D.querySelector('.jdt') || {}).textContent || '',
+    told: (D.querySelector('.jtold') || {}).textContent || '', myth: (D.querySelector('.jmyth') || {}).textContent || '',
+    letter: letter ? [...letter.querySelectorAll('p:not(.jlm)')].map((p) => p.textContent) : null, landmark: letter ? (letter.querySelector('.jlm') || {}).textContent || '' : '',
+    btn: btn ? (btn.querySelector('.jbl') || btn).textContent : '', disabled: !!(btn && btn.disabled), busy: (D.querySelector('.jbusy') || {}).textContent || '',
+    margin: ui.journalEl.querySelector('.jmargin').textContent,
+  };
+}
+/** open the journal on Lore */
+function openLore(t) { t.D.press('journal', 0); t.frames(2); J(t.ui).setTab('lore'); t.frames(1); }
+/** run frames until cond() (at most max) → frames run, or -1 */
+function until(t, cond, max) {
+  for (let i = 0; i < max; i++) { if (cond()) return i; t.frames(1); }
+  return cond() ? max : -1;
+}
 const objLine = (t) => { const ui = t.ui; ui.markersDirty = true; ui.objT = 1; t.frames(2); return ui.objEl.textContent; };
 
 export default function register(suite) {
@@ -88,7 +119,7 @@ export default function register(suite) {
       t.ok(game.clock.hold, 'the world pauses like under any menu');
       t.eq(ui.journalEl.querySelector('h2').textContent, 'Hoot\'s Field Notes', 'the title');
       let r = read(ui);
-      t.eq(r.tabs.join(), 'quests*,items', 'Quests (on), then Items');
+      t.eq(r.tabs.join(), 'quests*,items,lore', 'Quests (on), then Items and Lore (its keepsake slots)');
       t.eq(JSON.stringify(r.rows.map((x) => [x.title, x.sec, x.chips.join('+')])), JSON.stringify([['The Sneeze', 'Main', 'Starseed Isle']]), 'Act I under Main with its realm chip', r.rows);
       t.eq(r.step, 'Bring the three Starseeds home to the pedestal (0 of 3).', 'act1-fresh (intro done): the seeds step');
       t.eq(r.margin, 'Every quest ends somewhere. I have checked most of them.', 'Hoot\'s margin note for act 1');
@@ -293,7 +324,7 @@ export default function register(suite) {
         const ico = b.querySelector('.ico.jtico'), cell = ico && ico.querySelector('.icell');
         return { t: b.dataset.t, img: !!cell && !ico.classList.contains('noimg'), glyph: ico ? ico.querySelector('.ifb').textContent : '', shown: ico ? getComputedStyle(ico.querySelector('.ifb')).display !== 'none' : false, bg: cell ? cell.style.backgroundImage : '' };
       });
-      t.eq(tabs.map((x) => x.t + ':' + x.glyph).join(), 'quests:✎,items:▣', 'each tab has its icon box with its fallback glyph', tabs);
+      t.eq(tabs.map((x) => x.t + ':' + x.glyph).join(), 'quests:✎,items:▣,lore:❦', 'each tab has its icon box with its fallback glyph', tabs);
       if (icons) {
         t.ok(tabs.every((x) => x.img && !x.shown && /icons_journal\.webp/.test(x.bg)), 'the icons_journal cells show; the glyphs hide', tabs);
         const pos = ui.journalEl.querySelector('.jtab[data-t="items"] .icell').style.backgroundPosition;
@@ -354,6 +385,127 @@ export default function register(suite) {
         ui.journalEl.querySelector('[data-close]').click(); t.frames(2);
         t.eq(ui.menu, null, 'Back closes it to play');
       } finally { if (ui.menu) ui.closeMenu(true); if (!was) { input.touchVisible = false; input.touchRoot.classList.add('hidden'); } input.setDevice('keyboard'); t.frames(1); }
+    }],
+    ['lore lists keepsakes found', async (t) => {
+      const { game, ui } = t;
+      load(t, await fixture('act1-fresh'));
+      const S = game.S;
+      S.secrets = { acorn: true, bottle: true };
+      try {
+        openLore(t);
+        let r = readLore(ui);
+        t.eq(r.secs.join('|'), 'Keepsakes', 'act1-fresh: no myth heard, no scene seen, only the keepsakes');
+        t.eq(JSON.stringify(r.rows.map((x) => x.title)), JSON.stringify(['Glowing acorn', 'Keepsake 2 · ???', 'Message in a bottle', 'Keepsake 4 · ???']), 'found ones by their shipped name, the others by slot', r.rows);
+        t.eq(r.margin, 'History is just yesterday with better handwriting.', 'Hoot\'s margin note');
+        for (const [i, s] of [[0, SECRETS[0]], [2, SECRETS[2]]]) {
+          J(ui).select(i); t.frames(1);
+          r = readLore(ui);
+          t.eq(r.title, s.name, s.id + ': its name');
+          t.eq(JSON.stringify(r.letter), JSON.stringify(s.lines), s.id + ': its shipped lines, word for word', r.letter);
+          t.eq(r.landmark, { woods: 'Whispering Woods', shores: 'Sunny Shores' }[s.landmark], s.id + ': the landmark under them');
+        }
+        const el = ui.journalEl.querySelector('.jdbody .frame-letter'), cs = getComputedStyle(el);
+        t.ok(cs.backgroundColor === 'rgb(243, 231, 201)' && cs.color === 'rgb(61, 47, 34)' && cs.paddingTop === '32px' && cs.borderTopStyle === 'none', 'the letter frame: aged paper, brown ink, 32 px margins, no border', [cs.backgroundColor, cs.color, cs.paddingTop, cs.borderTopStyle]);
+        J(ui).select(1); t.frames(1);
+        r = readLore(ui);
+        t.ok(r.title === 'Keepsake 2 · ???' && r.letter === null, 'an unfound keepsake shows its slot and nothing else', r);
+        J(ui).select(0); t.frames(1);
+        await t.wait(380); await t.nextFrame(); t.settle();   // the card has scaled in (the audit sees only shown elements)
+        const fc = frameContrast();
+        t.ok(fc.length === 1 && fc[0][1] >= 4.5, 'the letter frame passes the 4.5:1 contrast check', fc);
+        const a = audit();
+        t.eq(a.count, 0, 'hud.audit() is clean with a keepsake open', a.list);
+        ui.closeMenu(true); t.frames(1);
+        // ui.say with frame: 'letter' wears it too, and the audit checks its contrast; a planted pale frame fails it
+        ui.say(['A test letter.'], { frame: 'letter' }); t.frames(2);
+        await t.wait(380); await t.nextFrame(); t.settle();   // the box has faded in
+        t.ok(ui.dlgEl.classList.contains('frame-letter') && getComputedStyle(ui.dlgEl).backgroundColor === 'rgb(243, 231, 201)', 'the dialogue box in the letter frame');
+        t.ok(frameContrast().some(([n, k]) => n === 'dialogue.frame-letter' && k >= 4.5), 'its contrast is checked and passes', frameContrast());
+        t.dlgDone(); t.frames(1);
+        const bad = document.createElement('div');
+        bad.className = 'frame-test'; bad.textContent = 'pale'; bad.style.cssText = 'position:fixed;left:10px;top:10px;width:80px;height:20px;background:#fff;color:#ccc;z-index:99';
+        document.body.appendChild(bad);
+        try {
+          const b = audit().list.find((x) => x[1] === 'contrast');
+          t.ok(b && b[0] === 'frame-test.frame-test' && b[2] < 4.5, 'a .frame-* under 4.5:1 is an audit finding', b);
+        } finally { bad.remove(); }
+      } finally { if (ui.menu) ui.closeMenu(true); S.secrets = {}; t.frames(1); }
+    }],
+    ['myth lists heard instalments', async (t) => {
+      const { game, ui } = t;
+      load(t, await fixture('act1-fresh'));
+      const S = game.S, keys = ['inst:1', 'inst:3', 'seen:home.shellby.inst3b'];
+      try {
+        S.flags['inst:1'] = true; S.flags['inst:3'] = true;
+        openLore(t);
+        let r = readLore(ui);
+        t.eq(r.secs.join('|'), 'The Myth|Keepsakes', 'The Myth first, then the keepsakes');
+        t.eq(JSON.stringify(r.rows.filter((x) => x.sec === 'The Myth').map((x) => x.title)), JSON.stringify([`The sky she came from`, 'Someone very small']), 'exactly the instalments whose flags are set', r.rows);
+        t.eq([r.title, r.told, r.myth].join('|'), [`The sky she came from`, 'Elder Shellby told you', text('home.npc.shellby.inst.1')].join('|'), 'the first: its title, "Elder Shellby told you" and its text');
+        J(ui).select(1); t.frames(1);
+        t.eq(readLore(ui).myth, text('home.npc.shellby.inst.3'), 'the third, as told before the bloom');
+        S.flags['seen:home.shellby.inst3b'] = true;
+        J(ui).render(); J(ui).select(1); t.frames(1);
+        t.eq(readLore(ui).myth, text('home.npc.shellby.inst.3b'), 'the post-bloom wording when that one played');
+        ui.closeMenu(true); t.frames(1);
+        delete S.flags['inst:1']; delete S.flags['inst:3'];
+        openLore(t);
+        t.ok(!readLore(ui).secs.includes('The Myth'), 'no instalment heard: no Myth section');
+      } finally { if (ui.menu) ui.closeMenu(true); for (const k of keys) delete S.flags[k]; t.frames(1); }
+    }],
+    ['lore replays a handover with no save change', async (t) => {
+      const { game, ui, D } = t;
+      load(t, await fixture('act1-bloomed'));
+      const S = game.S, titles = ['Grumble Kept It Warm', 'A Light to Come Home By', 'Keep It Warm'];
+      openLore(t);
+      let r = readLore(ui);
+      const scenes = r.rows.filter((x) => x.sec === 'Scenes');
+      t.eq(JSON.stringify(scenes.map((x) => [x.title, x.chips.join()])), JSON.stringify(titles.map((x) => [x, 'Starseed Isle'])), 'every handover seen (handover:* on this pre-S-034 fixture), with its realm chip', r.rows);
+      // not calm (Pip is not in control): the button is disabled with Hoot's line
+      const st = game.player.state;
+      game.player.state = 'dizzy';
+      try {
+        J(ui).select(scenes[0].i); t.frames(1);
+        r = readLore(ui);
+        t.ok(r.disabled && r.busy === 'Not right now. Somewhere quieter?', 'busy: disabled, with the reason', r);
+        ui.journalEl.querySelector('.jdbody [data-a="replay"]').click(); t.frames(1);
+        t.eq(ui.menu, 'journal', 'a press on the disabled button does nothing');
+      } finally { game.player.state = st; }
+      ui.closeMenu(true); t.frames(1);
+      for (const [k, title] of titles.entries()) {
+        const from = k === 1 ? 'pause' : 'play';
+        if (from === 'pause') { ui.openPause(); ui.onPauseChoice(4); t.frames(1); J(ui).setTab('lore'); t.frames(1); } else openLore(t);
+        const row = readLore(ui).rows.find((x) => x.title === title);
+        J(ui).select(row.i); t.frames(1);
+        r = readLore(ui);
+        t.ok(r.btn === 'Watch again' && !r.disabled && !r.busy, title + ': Watch again, enabled', r);
+        game.autosaveT = 999;
+        const S0 = JSON.stringify(S), id = J(ui).rows[row.i].id;
+        D.clearEvents();
+        ui.journalEl.querySelector('.jdbody [data-a="replay"]').click();
+        t.eq(ui.menu, null, title + ': the journal closed');
+        t.ok(until(t, () => !!(game.cutscene && game.cutscene.type === 'scene'), 30) >= 0 && game.cutscene.id === id && game.cutscene.run.replay, title + ': it plays as a replay', D.scene.current());
+        let boxes = 0, last = null;
+        t.ok(until(t, () => {
+          if (ui.dlg && ui.dlg !== last) { last = ui.dlg; boxes++; }
+          if (ui.dlg) D.press('interact', 0);
+          return !game.cutscene;
+        }, 600) >= 0, title + ': over');
+        t.frames(1);
+        t.eq(boxes, 2, title + ': its lines, no item-get');
+        t.eq(JSON.stringify(S), S0, title + ': the save is deep-equal');
+        t.eq(t.events('save').length, 0, title + ': no save written');
+        t.eq(ui.menu, 'journal', title + ': the journal reopened');
+        t.eq(J(ui).tab, 'lore', title + ': on Lore');
+        t.eq(readLore(ui).title, title, title + ': with its row selected');
+        t.eq(ui.journalFrom, from, title + ': the same way back (' + from + ')');
+        ui.closeMenu(true); t.frames(1);
+      }
+      // a replay that is not the journal's (G.debug.scene.replay) does not open it
+      t.ok(D.scene.replay('handover-woods'), 'a debug replay');
+      until(t, () => { if (ui.dlg) D.press('interact', 0); return !game.cutscene && !ui.dlg; }, 600);
+      t.frames(2);
+      t.eq(ui.menu, null, 'the journal stays closed after a replay it did not start');
     }],
     ['closing: no menu, the world runs again, and the closing press never swings', async (t) => {
       const { game, ui, D } = t;

@@ -28,6 +28,17 @@ export default {
   'ui.journal.tooluse': 'Press {tool} to use it.',
   'ui.journal.equip': 'Equip',
   'ui.journal.equipped': 'Equipped',
+  // the Lore tab (S-038a, js/hud/journal-lore.js)
+  'ui.lore.myth': 'The Myth',
+  'ui.lore.keepsakes': 'Keepsakes',
+  'ui.lore.scenes': 'Scenes',
+  'ui.lore.unfound': 'Keepsake {n} · ???',
+  'ui.lore.replay': 'Watch again',
+  'ui.lore.busy': 'Not right now. Somewhere quieter?',
+  'ui.lore.toldby': 'Elder Shellby told you',
+  'ui.lore.inst.1': `The sky she came from`,   // in backticks: a plain quote after its last word trips the Pages build's module scan
+  'ui.lore.inst.2': 'The Catchers',
+  'ui.lore.inst.3': 'Someone very small',
   'ui.pause.journal': 'Field Notes',
   'ui.map.tab.map': 'Map',
   'ui.realm.home': 'Starseed Isle',
@@ -35,4 +46,5 @@ export default {
   // Hoot's margin notes: hoot.margin.<tab>.<act> (js/cond.js act)
   'hoot.margin.quests.1': 'Every quest ends somewhere. I have checked most of them.',
   'hoot.margin.items.1': 'A satchel holds everything. Probably. I have not checked the bottom.',
+  'hoot.margin.lore.1': 'History is just yesterday with better handwriting.',
 };

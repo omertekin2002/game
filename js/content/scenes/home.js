@@ -10,6 +10,7 @@ const handover = (id, speaker, title) => ({
   id: 'handover-' + id, realm: 'home', title,
   start: 'event:BOSS_DEFEATED', when: ['boss:' + id, '!flag:handover:' + id],
   cast: { [speaker]: 'boss:' + id }, skippable: true, replay: true,
+  seen: 'flag:handover:' + id,                           // saves from before S-034 hold only handover:<id>
   steps: [
     { shot: 'wide', at: 'boss:' + id, dur: 0.6, go: true },
     { pose: speaker, anim: 'sitDizzy' },
