@@ -72,7 +72,7 @@ the device you used last.
 | Shoulder swap · camera distance (third person) | X · mouse wheel | D-pad ← → | — |
 | Map (click it to drop a marker for the compass) | M / Tab | Back | Map |
 | Tool (use the equipped tool, shown in the slot at the bottom right) | T | D-pad ↑ | Tool (once you have a tool) |
-| Hoot's Field Notes (the journal: Quests, with Track and Show on map) | L | on the map card, RB | Notes |
+| Hoot's Field Notes (the journal: Quests, with Track and Show on map; Items, where picking a tool equips it) | L | on the map card, RB | Notes |
 | Pause (Resume, Settings, Controls, Map, Field Notes, Chat log, Save & Quit) | Esc / P | Start | Pause |
 | Menus | ↑↓ choose · ←→ change · Enter / E / Space confirm · Esc back | stick / D-pad · A · B · LB / RB tabs | tap |
 
@@ -169,11 +169,14 @@ bun run test:playthrough  # headless Chromium: New Game → three guardians (Clo
 bun run test:inpage [suite[:k/n] …]  # headless Chromium: the in-page suites (next section) by name (wp8:1/3: every third test from the first), or every non-heavy one with no names; one line per test, fails on any failing test or error
 ```
 
+`tests/assets.test.js` runs the art tools, so `bun test` needs Python 3 with Pillow (`python3 -I -c 'import PIL'` must
+work; CI installs `pillow` with `actions/setup-python`).
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
 (`.github/workflows/ci.yml`) runs all of them on pushes and pull requests, the in-page suites as one job per suite
-(`wp1` … `wp9`, `wp2` and `wp8` in three shards each, `act1`, `story`, `journal` (twice: at 1280×720 and with
-`INPAGE_VIEWPORT=390x844`, a portrait phone), plus `core` for the regular suites in `js/debug/tests.js`);
+(`wp1` … `wp9`, `wp2` and `wp8` in three shards each, `act1`, `story`, `journal` (three times: at 1280×720, with
+`INPAGE_VIEWPORT=390x844`, a portrait phone, and with `INPAGE_QUERY='noassets=all'`, no art), plus `core` for the
+regular suites in `js/debug/tests.js`);
 heavy suites stay out of CI.
 
 `test:inpage` runs the in-page tests described in the next section, which also run by hand from the browser console.

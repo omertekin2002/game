@@ -6,7 +6,8 @@ import { ITEM_IDS } from '../js/content/registry.js';
 import { matchFlag } from '../js/content/flags.js';
 import { has as hasText, t } from '../js/text/index.js';
 import {
-  EQUIPPABLE, EQUIP_FLAG, ITEMS, KINDS, TOOL_ORDER, addItems, count, equip, equipped, give, has, item, itemText, owned, removeItems, take, takeable,
+  EQUIPPABLE, EQUIP_FLAG, ITEMS, ITEM_SECTIONS, KINDS, TOOL_ORDER, addItems, count, equip, equipped, give, has, item, itemText, journalItems, owned,
+  removeItems, sectionOf, take, takeable,
 } from '../js/items.js';
 
 const save = (patch = {}) => ({ ...freshState(CFG.seed), ...patch });
@@ -140,5 +141,40 @@ describe('equip / equipped (the choice flag `equip`, steps R7)', () => {
       expect(equip(S, 'lantern')).toBe(true);
       expect(equipped(S)).toBe('lantern');
     } finally { removeItems(['hook', 'glider']); }
+  });
+});
+
+describe('the journal\'s Items tab (S-037b)', () => {
+  test('sections: view items go where their field belongs; a furnishing is not listed', () => {
+    expect(ITEM_SECTIONS).toEqual(['tools', 'key', 'consumables', 'upgrades', 'keepsakes']);
+    expect(['lantern', 'potion', 'sword', 'seed_woods'].map((id) => sectionOf(item(id)))).toEqual(['tools', 'consumables', 'upgrades', 'key']);
+    expect(['key', 'delivery', 'consumable', 'upgrade', 'trim', 'furnishing'].map((kind) => sectionOf({ kind }))).toEqual(['key', 'key', 'consumables', 'upgrades', 'keepsakes', null]);
+    expect(sectionOf(null)).toBe(null);
+  });
+  test('a fresh save: ten empty tool slots, the potion (0 carried) and the sword; no seed', () => {
+    const L = journalItems(save({ potions: 0 }));
+    expect(L.tools).toEqual(Array(10).fill(null));
+    expect(L).toMatchObject({ key: [], consumables: ['potion'], upgrades: ['sword'], keepsakes: [] });
+    expect(t(itemText(save({ potions: 0 }), 'potion', 'stat'), { n: count(save({ potions: 0 }), 'potion') })).toBe('Carried: 0');
+  });
+  test('carried Starseeds are key items (placed ones are not); the Lantern fills tool slot 1', () => {
+    const S = save({ potions: 2, swordLevel: 2, seeds: { woods: 2, peaks: 1, shores: 1 } });
+    give(S, 'lantern');
+    const L = journalItems(S);
+    expect(L.tools[0]).toBe('lantern');
+    expect(L.tools.slice(1)).toEqual(Array(9).fill(null));
+    expect(L.key).toEqual(['seed_peaks', 'seed_shores']);
+    expect([count(S, 'potion'), t(itemText(S, 'sword', 'name'))]).toEqual([2, 'Shiny Sword']);
+  });
+  test('stored key, delivery, consumable, upgrade and trim items are listed once owned, in registry order', () => {
+    const ids = ['t-key', 't-parcel', 't-bun', 't-boots', 't-trim', 't-chair'];
+    addItems([{ id: 't-key', kind: 'key' }, { id: 't-parcel', kind: 'delivery' }, { id: 't-bun', kind: 'consumable' },
+      { id: 't-boots', kind: 'upgrade' }, { id: 't-trim', kind: 'trim' }, { id: 't-chair', kind: 'furnishing' }]);
+    try {
+      const S = save();
+      expect(journalItems(S)).toMatchObject({ key: [], keepsakes: [] });
+      for (const id of ids) give(S, id);
+      expect(journalItems(S)).toMatchObject({ key: ['t-key', 't-parcel'], consumables: ['potion', 't-bun'], upgrades: ['sword', 't-boots'], keepsakes: ['t-trim'] });
+    } finally { removeItems(ids); }
   });
 });

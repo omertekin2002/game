@@ -187,5 +187,9 @@ window.ASSET_MANIFEST = {
     ui_icons: { src: 'assets/textures/ui_icons.webp', atlas: 'assets/textures/ui_icons.json' },
     action_icons: { src: 'assets/textures/action_icons.webp', atlas: 'assets/textures/action_icons.json' },
     pictos: { src: 'assets/textures/pictos.webp', atlas: 'assets/textures/pictos.json' },
+    // S-037b Hoot's Field Notes: the journal's icon atlas (12 cells of 128², read as 'icons_journal:<cell>' through
+    // js/hud/icons.js; fallback: each caller's glyph) and its cover painting (js/hud/journal.js; fallback: the CSS spread)
+    icons_journal: { src: 'assets/ui/icons_journal.webp', atlas: 'assets/ui/icons_journal.json' },
+    ui_journal_cover: { src: 'assets/ui/ui_journal_cover.webp' },
   },
 };

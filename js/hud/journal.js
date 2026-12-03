@@ -3,12 +3,19 @@
 // UI.openJournal(tab, from) from play (the `journal` action, L), the pause menu (Field Notes) or the map card ({tabNext}).
 //  Frame: .jhead (the title, the tab strip .jtabs), .jbody (.jlist on the left, .jdetail on the right with Hoot's margin
 //    note .jmargin at its foot), .cfoot (key hints, Back). Two paper pages over a 2 px gutter (styles.css #journal).
-//  Tabs: registerTab({ id, order, label, icon, render(S, el, journal), select(row, el, S, journal), input?(nav, journal) }).
-//    render fills the list element and returns the rows (an array; [] shows the tab's empty state), or null when the tab
-//    has nothing to show yet: then it is hidden. select fills the detail element for one row; the buttons it puts there
-//    (button.btn) are the detail's focus stops, and a press runs their click. input, when given, sees the menu edges
-//    first and returns true to take them. Order: TAB_ORDER (Quests 10, Items 20, Bestiary 30, Lore 40, Map 50,
-//    Completion 60); only Quests ships here.
+//  Tabs: registerTab({ id, order, label, icon, glyph, render(S, el, journal), select(row, el, S, journal),
+//    pick?(row, S, journal), input?(nav, journal) }). render fills the list element and returns the rows (an array; []
+//    shows the tab's empty state), or null when the tab has nothing to show yet: then it is hidden. select fills the
+//    detail element for one row; the buttons it puts there (button.btn) are the detail's focus stops, and a press runs
+//    their click. pick, when given, runs on a pick of a list row (a click or tap, {ok} with the list focused) and returns
+//    true when it acted (then {ok} does not move the focus to the buttons). input, when given, sees the menu edges first
+//    and returns true to take them. Order: TAB_ORDER (Quests 10, Items 20, Bestiary 30, Lore 40, Map 50, Completion 60);
+//    Quests ships here, Items in js/hud/journal-items.js (S-037b).
+//  Tab icons (S-037b): `icon` is an icons_journal atlas cell ('icons_journal:tab_quests', js/hud/icons.js); `glyph` is
+//    its fallback when the sheet is absent (?noassets, a 404).
+//  Cover (S-037b): the ui_journal_cover painting is the card's background with the pages inset 64 u (class .jcover, set
+//    once the image has loaded); without it the card is the CSS two-page spread with an 18 px leaf-green border. Phones
+//    (≤ 640 px) always use the CSS spread.
 //  Navigation: up / down move the row; left / right move the focus between the list and the detail's buttons; {ok}
 //    picks (the list → the first button; a button → presses it); {back}, Esc, the journal key and pad Start close
 //    (UI.menuInput); {tabPrev} / {tabNext} switch tabs, and {tabPrev} on the first tab goes back to the map card when
@@ -21,7 +28,8 @@ import { act } from '../cond.js';
 import { JOURNAL_SECTIONS, doneSteps, journalQuests, setTracked, stepVars, targetPos, tracked } from '../quests.js';
 import { has, t } from '../text/index.js';
 import { fmtKeys, deviceKind, esc } from './keys.js';
-import { iconHtml } from './icons.js';
+import { Assets } from '../assets.js';
+import { iconHtml, loadSheet } from './icons.js';
 import { Nav } from './menus.js';
 import { uiSfx } from './sound.js';
 
@@ -34,7 +42,7 @@ export function registerTab(def) {
   if (!def || typeof def.id !== 'string' || typeof def.render !== 'function' || typeof def.select !== 'function') throw new Error('journal: a tab needs id, render and select');
   const i = TABS.findIndex((x) => x.id === def.id);
   if (i >= 0) TABS.splice(i, 1);
-  TABS.push({ order: TAB_ORDER[def.id] ?? 99, label: 'ui.journal.tab.' + def.id, icon: null, ...def });
+  TABS.push({ order: TAB_ORDER[def.id] ?? 99, label: 'ui.journal.tab.' + def.id, icon: null, glyph: '', ...def });
   TABS.sort((a, b) => a.order - b.order);
   return def.id;
 }
@@ -55,7 +63,8 @@ function portrait(owner) {
 // ------------------------------------------------------------------ the Quests tab
 registerTab({
   id: 'quests',
-  icon: 'icon_tree',
+  icon: 'icons_journal:tab_quests',
+  glyph: '✎',
   render(S, el) {
     const secs = journalQuests(S), rows = [], tr = tracked(S);
     let html = '';
@@ -101,9 +110,27 @@ export class Journal {
       const r = e.target.closest('.jrow');
       if (r && +r.dataset.i !== this.sel) { this.f = -1; this.select(+r.dataset.i); }
     });
-    this.listEl.addEventListener('click', (e) => { const r = e.target.closest('.jrow'); if (r) { this.f = -1; this.select(+r.dataset.i); uiSfx('uiMove'); } });
+    this.listEl.addEventListener('click', (e) => {
+      const r = e.target.closest('.jrow');
+      if (!r) return;
+      this.f = -1; this.select(+r.dataset.i);
+      const d = this.def;
+      if (!(d && d.pick && d.pick(this.rows[this.sel], this.S, this))) uiSfx('uiMove');
+    });
     this.detEl.addEventListener('mousemove', (e) => { const b = e.target.closest('button.btn'); const i = b ? this.btns.indexOf(b) : -1; if (i >= 0 && i !== this.f) { this.f = i; this.mark(); } });
     card.querySelector('[data-close]').addEventListener('click', () => this.ui.closeMenu());
+    loadSheet('icons_journal');   // the tab icons are ready by the first open
+    this.loadCover();
+  }
+  /** load the ui_journal_cover painting; once it arrives the card wears it (.jcover). cover: 'loading' | 'ok' | 'none' */
+  loadCover() {
+    const u = Assets.url('ui', 'ui_journal_cover');
+    this.cover = u ? 'loading' : 'none';
+    if (!u) return;
+    const im = new Image();
+    im.onload = () => { this.cover = 'ok'; this.card.style.setProperty('--jcover', `url("${u}")`); this.card.classList.add('jcover'); };
+    im.onerror = () => { this.cover = 'none'; Assets.missing.push('ui.ui_journal_cover (failed)'); };
+    im.src = u;
   }
   /** the tabs with something to show for save S (a tab whose render gives null is hidden) */
   visibleTabs(S) {
@@ -114,7 +141,7 @@ export class Journal {
   show(tab, S, from = 'play') {
     this.open = true; this.S = S; this.from = from; this.mx = this.my = null;
     this.tabs = this.visibleTabs(S);
-    this.tabsEl.innerHTML = this.tabs.map((d) => `<button class="jtab" data-t="${esc(d.id)}">${d.icon ? iconHtml(d.icon, '', 'jtico') : ''}<span>${esc(t(d.label))}</span></button>`).join('');
+    this.tabsEl.innerHTML = this.tabs.map((d) => `<button class="jtab" data-t="${esc(d.id)}">${d.icon ? iconHtml(d.icon, d.glyph || '', 'jtico') : ''}<span>${esc(t(d.label))}</span></button>`).join('');
     this.setTab(this.tabs.some((d) => d.id === tab) ? tab : (this.tabs[0] ? this.tabs[0].id : tab));
     this.foot();
   }
@@ -176,7 +203,10 @@ export class Journal {
       if (f !== this.f) { this.f = f; this.mark(); uiSfx('uiMove'); }
     }
     if (o.ok) {
-      if (this.f < 0) { if (this.btns.length) { this.f = 0; this.mark(); uiSfx('uiMove'); } } else if (this.btns[this.f]) this.btns[this.f].click();
+      if (this.f < 0) {
+        if (d && d.pick && d.pick(this.rows[this.sel], this.S, this)) return null;
+        if (this.btns.length) { this.f = 0; this.mark(); uiSfx('uiMove'); }
+      } else if (this.btns[this.f]) this.btns[this.f].click();
     }
     return null;
   }

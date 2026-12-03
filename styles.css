@@ -79,6 +79,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 .kt img { width: 1.3em; height: 1.3em; object-fit: contain; }
 .ico { display: inline-grid; place-items: center; position: relative; }
 .ico img { width: 100%; height: 100%; object-fit: contain; }
+.ico .icell { display: block; width: 100%; height: 100%; background-repeat: no-repeat; }   /* an atlas cell (js/hud/icons.js) */
 .ico .ifb { display: none; font-weight: 700; color: var(--brown); }
 .ico.noimg .ifb { display: block; }
 
@@ -569,15 +570,26 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
    leaf green), Hoot's margin note at the foot of the detail page. Its paper cover and tab icons arrive in S-037b: this is
    their fallback. At ≤ 640 px wide it fills the screen and the list sits over the detail (at most 40 % of the height) */
 #journal .card.journal { --jc: #fdf6e3; --ji: #5a3e2b; --jg: #e6d6b0; width: min(calc(1000px * var(--u)), calc(100vw - 24px)); height: min(calc(607px * var(--u)), calc(100dvh - 24px - var(--st) - var(--sb)));
-  display: flex; flex-direction: column; text-align: left; padding: 14px 20px 12px; background: var(--jc); color: var(--ji); font-family: var(--font); overflow: hidden; }
+  display: flex; flex-direction: column; text-align: left; padding: 14px 20px 12px; background: var(--jc); color: var(--ji); font-family: var(--font); overflow: hidden;
+  border: 18px solid #8aa83c; border-radius: 14px; }
+/* S-037b: the painted cover (ui_journal_cover, js/hud/journal.js loadCover) once it has loaded: the painting fills the
+   card and the pages' text sits 64 u inside its edge; the list and the detail share the spread at the painted fold */
+@media (min-width: 641px) {
+  #journal .card.journal.jcover { border: 0; border-radius: 0; background: var(--jcover) center / 100% 100% no-repeat; box-shadow: none;
+    filter: drop-shadow(0 8px 16px rgba(40, 20, 10, 0.35)); padding: calc(64px * var(--u)) calc(64px * var(--u)) calc(80px * var(--u)); }
+  #journal .card.journal.jcover .jbody { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: calc(64px * var(--u)); }
+  #journal .card.journal.jcover .jdetail { border-left: 0; padding-left: 0; }
+  #journal .card.journal.jcover .jhead { border-bottom-color: transparent; }
+  #journal .card.journal.jcover .cfoot .fkeys { max-width: calc(50% - 32px * var(--u)); }   /* the hints stay on the left page */
+}
 #journal .jhead { display: flex; align-items: flex-end; gap: 6px 14px; flex-wrap: wrap; border-bottom: 2px solid var(--jg); }
 #journal .jhead h2 { margin: 0 0 6px; font-size: 28px; color: var(--ji); }
 #journal .jtabs { display: flex; gap: 4px; margin-left: auto; align-items: flex-end; padding-top: 4px; }
 #journal .jtab { font: 600 15px var(--font); color: var(--ji); background: #f3e6c4; border: 2px solid var(--jg); border-bottom: 0; border-radius: 12px 12px 0 0; padding: 4px 14px 5px; cursor: pointer;
   display: inline-flex; align-items: center; gap: 6px; transition: transform 0.15s; }
 #journal .jtab.on { background: #8aa83c; border-color: #6f8a2e; color: #fff; transform: translateY(-4px); }
-#journal .jtico { width: 20px; height: 20px; }
-#journal .jtico.noimg { display: none; }
+#journal .jtico { width: 22px; height: 22px; }
+#journal .jtico .ifb { font-size: 16px; line-height: 1; color: inherit; }
 #journal .jbody { flex: 1; min-height: 0; display: grid; grid-template-columns: min(calc(420px * var(--u)), 42%) minmax(0, 1fr); margin-top: 8px; }
 #journal .jlist { overflow: auto; min-height: 0; padding: 2px 10px 6px 2px; scrollbar-width: thin; scrollbar-color: #d9b98a transparent; overscroll-behavior: contain; }
 #journal .jdetail { display: flex; flex-direction: column; min-height: 0; border-left: 2px solid var(--jg); padding: 2px 4px 0 18px; }
@@ -610,6 +622,31 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #journal .jtrack.on { background: linear-gradient(#f2fadf, #cfe59a); }
 #journal .jempty { padding: 24px 8px; text-align: center; color: var(--muted); font-style: italic; }
 #journal .cfoot { margin-top: 8px; }
+/* the Items tab (S-037b, js/hud/journal-items.js): the tool slots as a 5-wide grid of tiles (an empty slot is a 48 px
+   dashed leaf outline), the other sections as rows with a 40 px icon; the detail leads with a 128 px icon */
+#journal .jtools { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-bottom: 4px; }
+#journal .jslot { display: grid; place-items: center; min-height: 76px; }
+#journal .jleaf { width: 48px; height: 48px; border: 2px dashed #c8b890; border-radius: 4px 70% 4px 70%; transform: rotate(-8deg); }
+#journal .jrow.jtool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 76px; padding: 4px 2px; }
+#journal .jrow.jtool.eq { background: #eef5da; }
+#journal .jtic { width: 48px; height: 48px; }
+#journal .jtic .ifb, #journal .jiic .ifb { font-size: 24px; line-height: 1; }
+#journal .jtn { font-size: 12px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#journal .jiic { width: 40px; height: 40px; }
+#journal .jist { font-size: 13px; color: var(--muted); }
+#journal .jitop { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+#journal .jibig { width: 128px; height: 128px; flex: none; }
+#journal .jibig .ifb { font-size: 64px; line-height: 1; }
+#journal .jitxt { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+#journal .jitxt .jdt { margin: 0; }
+#journal .jchip.eqp { font-size: 13px; padding: 2px 10px; background: #8aa83c; color: #fff; }
+#journal .jstat { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
+#journal .jhint { margin: 0 0 8px; font-size: 15px; color: var(--muted); }
+@media (max-width: 640px) {
+  #journal .jibig { width: 72px; height: 72px; }
+  #journal .jibig .ifb { font-size: 40px; }
+  #journal .jslot, #journal .jrow.jtool { min-height: 64px; }
+}
 @media (max-width: 640px) {
   #journal .card.journal { width: 100vw; height: 100dvh; max-width: none; max-height: none; border-radius: 0; border-width: 0;
     padding: calc(10px + var(--st)) calc(12px + var(--sr)) calc(10px + var(--sb)) calc(12px + var(--sl)); }
