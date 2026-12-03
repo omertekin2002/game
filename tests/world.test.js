@@ -1,6 +1,7 @@
 // Unit tests for deterministic island generation (js/world.js). Run with `bun test`.
 import { describe, expect, test } from 'bun:test';
-import { generateWorld } from '../js/world.js';
+import { generateWorld, World } from '../js/world.js';
+import { hashKey } from '../js/util.js';
 import { CFG, REGION, SECRETS, SIGNS } from '../js/data.js';
 import { shapeDist } from '../js/world-collide.js';
 import { world as TW } from '../js/tune.js';
@@ -129,7 +130,7 @@ function thornFaults(w, it, reach) {
   if (w.chests.some((c) => d(c) < 6)) bad.push('chest');
   if (w.shells.concat(w.lanterns, w.secrets, w.reasons.filter((q) => q.x != null)).some((q) => d(q) < 2)) bad.push('earlier pass item');
   if (w.thorns.some((q) => q !== it && d(q) < 2)) bad.push('ring');
-  const H = 150;   // half the island grid (world-const HALF): cell i's centre is i − H + 0.5
+  const H = w.half;   // half the island grid: cell i's centre is i − H + 0.5
   for (let cj = Math.floor(z + H) - 3; cj <= Math.floor(z + H) + 3; cj++) for (let ci = Math.floor(x + H) - 3; ci <= Math.floor(x + H) + 3; ci++) {
     const cx = ci - H + 0.5, cz = cj - H + 0.5;
     if (Math.hypot(cx - x, cz - z) > THORN_RING.disc) continue;
@@ -562,4 +563,49 @@ test('the thornvine gate data and props: GATES row, gate flags, ring ≤ 700 tri
     const own = tris(gemPouchModel(open).geo) - stump;
     expect({ open, own, ok: own <= 300 }).toEqual({ open, own, ok: true });
   }
+});
+
+// S-017: the World reads its grid size from the instance (new World(seed, { size }), W.size / W.half / W.n), and every
+// spatial hash key goes through util.js hashKey, so a realm of any size (48–640 m) builds, walks and hashes
+describe('grid size from the instance (S-017)', () => {
+  test('a 640 m grid builds the same island', () => {
+    const home = world(CFG.seed), big = generateWorld(CFG.seed, { size: 640 });
+    console.log(`640 m grid: genMs ${big.genMs.toFixed(0)} (home ${home.genMs.toFixed(0)})`);
+    expect([big.size, big.half, big.n, big.H.length]).toEqual([640, 320, 641, 641 * 641]);
+    expect(big.unreachable).toEqual([]);
+    const at = (w) => Object.fromEntries(Object.entries(w.arenas).map(([k, a]) => [k, [a.x, a.z, a.r]]));
+    expect(at(big)).toEqual(at(home));
+    const land = (w) => { let c = 0; for (const h of w.H) if (h > 0) c++; return c; };
+    const a = land(home), b = land(big);
+    expect(Math.abs(b - a) / a).toBeLessThan(0.01);
+    expect([big.shells.length, big.lanterns.length, big.secrets.length]).toEqual([5, 4, 4]);
+  }, 60_000);
+
+  test('a 64 m flat world walks and hashes', () => {
+    class FlatWorld extends World {
+      generate() {
+        this.H.fill(1.0);
+        this.spawn = { x: 0, z: 0 };
+        this.props = []; this.deco = []; this.colliders = []; this.interact = []; this.bridges = []; this.houses = [];
+        this.buildColliderHash();
+      }
+    }
+    const w = new FlatWorld(1, { size: 64 });
+    w.generate();
+    expect([w.size, w.half, w.n, w.H.length]).toEqual([64, 32, 65, 65 * 65]);
+    const walk = w.buildWalk();
+    expect(walk.length).toBe(64 * 64);
+    expect(walk.every((v) => v === 1)).toBe(true);
+    const reach = w.bfs(walk);
+    expect(reach.reduce((s, v) => s + v, 0)).toBe(64 * 64);
+    const c = w.addDynamicCollider({ x: -31, z: -31, r: 0.5, kind: 'rock' });
+    expect(w.nearColliders(-31, -31, 1, [])).toContain(c);
+  });
+
+  test('hash keys do not alias', () => {
+    const keys = new Set();
+    let pairs = 0;
+    for (let a = -1024; a <= 1023; a += 7) for (let b = -1024; b <= 1023; b += 7) { keys.add(hashKey(a, b)); pairs++; }
+    expect(keys.size).toBe(pairs);
+  });
 });

@@ -8,7 +8,6 @@
 import * as THREE from 'three';
 import { G, sfx, spriteUrl, isMuted, toggleMute } from './core.js';
 import { SEED_ORDER, SEEDS, REGIONS, CFG, shop } from './data.js';
-import { HALF, N } from './world-const.js';
 import { clamp } from './util.js';
 import { project, refreshViewport } from './hud/projector.js';
 import { settings } from './settings.js';
@@ -524,14 +523,14 @@ export class UI {
   // ---------------------------------------------------------------- minimap & map
   setMap(mapCanvas, W) {
     this.mapImg = mapCanvas;
-    this.minimap.setMap(mapCanvas);
+    this.minimap.setMap(mapCanvas, W);
     this.W = W;
     // region label positions (centroids)
-    const acc = REGIONS.map(() => ({ x: 0, z: 0, n: 0 }));
-    for (let j = 0; j < N; j += 3) for (let i = 0; i < N; i += 3) {
-      const k = j * N + i;
+    const { half, n } = W, acc = REGIONS.map(() => ({ x: 0, z: 0, n: 0 }));
+    for (let j = 0; j < n; j += 3) for (let i = 0; i < n; i += 3) {
+      const k = j * n + i;
       if (W.H[k] < 0.5) continue;
-      const a = acc[W.reg[k]]; a.x += i - HALF; a.z += j - HALF; a.n++;
+      const a = acc[W.reg[k]]; a.x += i - half; a.z += j - half; a.n++;
     }
     this.regionLabels = acc.map((a, r) => ({ name: REGIONS[r].name, x: a.n ? a.x / a.n : 0, z: a.n ? a.z / a.n : 0 }));
     this.regionLabels[0].z += 14;
@@ -560,7 +559,7 @@ export class UI {
   setWaypoint(x, z) {
     const S = G.game && G.game.S;
     if (!S || !Number.isFinite(x) || !Number.isFinite(z)) return null;
-    const wp = placeWaypoint(S, x, z, false);
+    const wp = placeWaypoint(S, this.W, x, z, false);
     if (wp) this.mapCard.onChange(wp);
     return wp;
   }

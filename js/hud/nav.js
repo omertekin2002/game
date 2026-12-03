@@ -3,7 +3,6 @@
 // minimap (real horizontal-FOV wedge, N badge orbiting the rim) and the parchment map card with a click-to-place
 // waypoint (also keyboard / pad: a cursor driven by the move keys / stick). Canvas 2D only, redrawn on change.
 import { SEED_ORDER, SEEDS, BOSSES, REGIONS, HANDOVER } from '../data.js';
-import { HALF, SIZE } from '../world-const.js';
 import { hud as TH } from '../tune.js';
 import { drawIcon, iconImg, iconUrl } from './icons.js';
 import { hudObjective, questMarker } from '../quests.js';
@@ -274,22 +273,23 @@ export class Minimap {
     for (const e of this.els.values()) e._c = {};
     this.lp = null; this.qt = this.qw = this.qa = this.qn = undefined;
   }
-  setMap(canvas) {
+  /** canvas: buildMapCanvas(W), W.size px square; W: the world it shows (its grid: W.size, W.half) */
+  setMap(canvas, W) {
     if (!canvas || this.mapImg === canvas) return;
-    this.mapImg = canvas;
+    this.mapImg = canvas; this.W = W;
     canvas.className = 'mimg';
-    canvas.style.width = canvas.style.height = SIZE + 'px';     // 1 CSS px per metre inside the container
+    canvas.style.width = canvas.style.height = W.size + 'px';     // 1 CSS px per metre inside the container
     this.rot.insertBefore(canvas, this.dots);
   }
   /** ver: bumped by the caller whenever it rebuilt the marker list (beaten flags, waypoint, landmarks) */
   draw(pl, viewYaw, facing, halfFov, heading, list, obj, ver = 0) {
     let w = 0;
-    const R = this.R || this.px / 2, sc = this.px / TH.miniSpan, hd = (a) => Math.atan2(Math.sin(a), -Math.cos(a));
+    const R = this.R || this.px / 2, sc = this.px / TH.miniSpan, half = this.W.half, hd = (a) => Math.atan2(Math.sin(a), -Math.cos(a));
     const hv = hd(viewYaw), th = heading ? -hv : 0;
     const qt = Math.round(th * 2000) / 2000, qx = Math.round(pl.x * 50) / 50, qz = Math.round(pl.z * 50) / 50;
     if (qt !== this.qt || qx !== this.qx || qz !== this.qz || sc !== this.qsc || R !== this.qR) {
       this.qt = qt; this.qx = qx; this.qz = qz; this.qsc = sc; this.qR = R; w++;
-      this.rot.style.transform = 'translate(' + R + 'px,' + R + 'px) rotate(' + qt + 'rad) scale(' + sc.toFixed(4) + ') translate(' + (-(qx + HALF)).toFixed(2) + 'px,' + (-(qz + HALF)).toFixed(2) + 'px)';
+      this.rot.style.transform = 'translate(' + R + 'px,' + R + 'px) rotate(' + qt + 'rad) scale(' + sc.toFixed(4) + ') translate(' + (-(qx + half)).toFixed(2) + 'px,' + (-(qz + half)).toFixed(2) + 'px)';
     }
     const hf = (halfFov / D2R).toFixed(1) + 'deg';
     if (this.hf !== hf) { this.hf = hf; this.el.style.setProperty('--hf', hf); w++; }
@@ -314,7 +314,7 @@ export class Minimap {
         const out = l > crW;
         if (out) { dx *= crW / l; dz *= crW / l; }
         w += put(e, 'cls', 'mdot k-' + m.kind + (m.beaten ? ' beaten' : '') + (obj && obj.id === m.id ? ' obj' : ''));
-        w += put(e, 'transform', `translate(${(pl.x + dx + HALF).toFixed(1)}px,${(pl.z + dz + HALF).toFixed(1)}px)`);
+        w += put(e, 'transform', `translate(${(pl.x + dx + half).toFixed(1)}px,${(pl.z + dz + half).toFixed(1)}px)`);
         w += put(e, 'opacity', out ? '0.8' : '1');
       }
       if (this.els.size !== n) for (const [id, e] of this.els) if (e._seen !== stamp) { e.remove(); this.els.delete(id); }
@@ -327,11 +327,11 @@ export class Minimap {
 
 // ------------------------------------------------------------------ the parchment map card
 /** the waypoint code the map card's confirm runs (and UI.setWaypoint, S-037a's Show on map): a marker at (x, z) inside the
- *  island; toggle: placed on the current one (within 7 m) removes it instead → the marker in S.waypoint now, or null */
-export function placeWaypoint(S, x, z, toggle = true) {
+ *  world W's grid; toggle: placed on the current one (within 7 m) removes it instead → the marker in S.waypoint now, or null */
+export function placeWaypoint(S, W, x, z, toggle = true) {
   const wp = S.waypoint;
   if (wp && Math.hypot(wp.x - x, wp.z - z) < 7) { if (!toggle) return wp; delete S.waypoint; return null; }
-  if (Math.abs(x) < HALF && Math.abs(z) < HALF) S.waypoint = { x: +x.toFixed(1), z: +z.toFixed(1) };
+  if (Math.abs(x) < W.half && Math.abs(z) < W.half) S.waypoint = { x: +x.toFixed(1), z: +z.toFixed(1) };
   return S.waypoint || null;
 }
 export class MapCard {
@@ -348,7 +348,7 @@ export class MapCard {
     this.ctx = ctx;   // { mapImg, labels, W, S, pl, facing, halfFov, list, obj }
     this.cursor = null;
     const cw = this.cv.clientWidth || 600, d = Math.min(2, window.devicePixelRatio || 1);
-    this.cw = cw; this.d = d; this.sc = cw / (SIZE * 0.92);
+    this.cw = cw; this.d = d; this.sc = cw / (ctx.W.size * 0.92);
     this.cv.width = this.cv.height = Math.round(cw * d);
     iconImg('icon_chest');
     this.draw();
@@ -363,7 +363,7 @@ export class MapCard {
   place(x, z) {
     const S = this.ctx && this.ctx.S;
     if (!S) return;
-    const had = S.waypoint || null, wp = placeWaypoint(S, x, z);
+    const had = S.waypoint || null, wp = placeWaypoint(S, this.ctx.W, x, z);
     if (wp !== had) this.onChange && this.onChange(wp);
     this.ctx.list = navMarkers(this.ctx.W, S, [], this.ctx.obj);
     this.draw();
@@ -372,8 +372,9 @@ export class MapCard {
   nudge(ax, ay, dt) {
     if (!this.ctx) return;
     if (!this.cursor) this.cursor = { x: this.ctx.pl.x, z: this.ctx.pl.z };
-    this.cursor.x = Math.max(-HALF, Math.min(HALF, this.cursor.x + ax * 120 * dt));
-    this.cursor.z = Math.max(-HALF, Math.min(HALF, this.cursor.z - ay * 120 * dt));
+    const half = this.ctx.W.half;
+    this.cursor.x = Math.max(-half, Math.min(half, this.cursor.x + ax * 120 * dt));
+    this.cursor.z = Math.max(-half, Math.min(half, this.cursor.z - ay * 120 * dt));
     this.draw();
   }
   confirm() { if (this.cursor) this.place(this.cursor.x, this.cursor.z); else if (this.ctx) { this.cursor = { x: this.ctx.pl.x, z: this.ctx.pl.z }; this.draw(); } }
@@ -384,7 +385,7 @@ export class MapCard {
     x.setTransform(d, 0, 0, d, 0, 0);
     x.fillStyle = '#7cc3e0'; x.fillRect(0, 0, w, w);
     x.save(); x.translate(w / 2, w / 2);
-    if (c.mapImg) { x.globalAlpha = 0.96; x.drawImage(c.mapImg, -HALF * s, -HALF * s, SIZE * s, SIZE * s); x.globalAlpha = 1; }
+    if (c.mapImg) { x.globalAlpha = 0.96; x.drawImage(c.mapImg, -c.W.half * s, -c.W.half * s, c.W.size * s, c.W.size * s); x.globalAlpha = 1; }
     // region names (unvisited: ???), each moved off the marker badges (the village name sat under the tree + shop) and
     // off the names already placed (visited names first; a '???' with no free spot is left out rather than drawn over one)
     const fpx = Math.round(Math.max(13, 18 * (w / 600)));

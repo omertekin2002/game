@@ -28,7 +28,7 @@ import { sfx } from './core.js';
 import { CFG } from './data.js';
 import { Pickup } from './entities.js';
 import { EV } from './events.js';
-import { rand, pick, clamp, wrapAngle, yawOf, angDiff, Ease } from './util.js';
+import { rand, pick, clamp, wrapAngle, yawOf, angDiff, Ease, hashKey } from './util.js';
 import { combat as TC, view as TV } from './tune.js';
 import { STEP } from './clock.js';
 import { GATES, gateFlag } from './gates.js';
@@ -151,7 +151,7 @@ export const CombatMixin = {
     this.cutHash = new Map();
     const add = (o, kind) => {
       o.cutKind = kind;
-      const key = (Math.floor(o.x / 4) + 100) * 1000 + (Math.floor(o.z / 4) + 100);
+      const key = hashKey(Math.floor(o.x / 4), Math.floor(o.z / 4));
       let a = this.cutHash.get(key);
       if (!a) this.cutHash.set(key, (a = []));
       a.push(o);
@@ -168,7 +168,7 @@ export const CombatMixin = {
     out.length = 0;
     const x0 = Math.floor((x - r) / 4), x1 = Math.floor((x + r) / 4), z0 = Math.floor((z - r) / 4), z1 = Math.floor((z + r) / 4);
     for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
-      const arr = this.cutHash.get((a + 100) * 1000 + (b + 100));
+      const arr = this.cutHash.get(hashKey(a, b));
       if (arr) for (const o of arr) if (!o.cut) out.push(o);
     }
     return out;

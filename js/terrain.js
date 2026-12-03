@@ -1,7 +1,6 @@
 // Terrain chunks (splat-blended toon shading, HD swap, near detail, cliffs, plaza cobble), the sea / river water
 // (fresnel to the sky, sun / moon glints, foam lace, wading ripples), minimap image. WP8.
 import * as THREE from 'three';
-import { SIZE, HALF, N } from './world.js';
 import { gradientTex, U } from './toon.js';
 import { Assets } from './assets.js';
 import { clamp, smoothstep } from './util.js';
@@ -308,6 +307,7 @@ export function watchTerrainTextures(mat) {
 }
 
 export function buildTerrain(W, scene) {
+  const { size, half, n } = W;
   const mat = terrainMaterial(W);
   watchTerrainTextures(mat);
   const group = new THREE.Group();
@@ -323,19 +323,19 @@ export function buildTerrain(W, scene) {
   const index = new THREE.BufferAttribute(new Uint16Array(idx), 1);
   const H = W.H;
   let chunks = 0;
-  for (let cj = 0; cj < SIZE; cj += TCH) {
-    for (let ci = 0; ci < SIZE; ci += TCH) {
+  for (let cj = 0; cj < size; cj += TCH) {
+    for (let ci = 0; ci < size; ci += TCH) {
       let maxH = -99;
-      for (let j = cj; j <= cj + TCH; j++) for (let i = ci; i <= ci + TCH; i++) maxH = Math.max(maxH, H[Math.min(j, SIZE) * N + Math.min(i, SIZE)]);
+      for (let j = cj; j <= cj + TCH; j++) for (let i = ci; i <= ci + TCH; i++) maxH = Math.max(maxH, H[Math.min(j, size) * n + Math.min(i, size)]);
       if (maxH < -4.5) continue;
       const pos = new Float32Array(per * per * 3), nor = new Float32Array(per * per * 3);
       const sa = new Float32Array(per * per * 4), sb = new Float32Array(per * per * 4);
       for (let j = 0; j < per; j++) for (let i = 0; i < per; i++) {
-        const gi = Math.min(ci + i, SIZE), gj = Math.min(cj + j, SIZE);
-        const k = gj * N + gi, v = j * per + i;
-        pos[v * 3] = gi - HALF; pos[v * 3 + 1] = H[k]; pos[v * 3 + 2] = gj - HALF;
-        const hl = H[gj * N + Math.max(0, gi - 1)], hr = H[gj * N + Math.min(SIZE, gi + 1)];
-        const hd = H[Math.max(0, gj - 1) * N + gi], hu = H[Math.min(SIZE, gj + 1) * N + gi];
+        const gi = Math.min(ci + i, size), gj = Math.min(cj + j, size);
+        const k = gj * n + gi, v = j * per + i;
+        pos[v * 3] = gi - half; pos[v * 3 + 1] = H[k]; pos[v * 3 + 2] = gj - half;
+        const hl = H[gj * n + Math.max(0, gi - 1)], hr = H[gj * n + Math.min(size, gi + 1)];
+        const hd = H[Math.max(0, gj - 1) * n + gi], hu = H[Math.min(size, gj + 1) * n + gi];
         let nx = (hl - hr) * 0.5, ny = 1, nz = (hd - hu) * 0.5;
         const l = Math.sqrt(nx * nx + ny * ny + nz * nz);
         nor[v * 3] = nx / l; nor[v * 3 + 1] = ny / l; nor[v * 3 + 2] = nz / l;
@@ -370,9 +370,10 @@ export function buildTerrain(W, scene) {
 // ---------------------------------------------------------------- water
 export const HMIN = -6, HMAX = 3;
 export function heightTexture(W) {
-  const data = new Uint8Array(N * N);
-  for (let k = 0; k < N * N; k++) data[k] = clamp(((W.H[k] - HMIN) / (HMAX - HMIN)) * 255, 0, 255);
-  const t = new THREE.DataTexture(data, N, N, THREE.RedFormat, THREE.UnsignedByteType);
+  const { n } = W;
+  const data = new Uint8Array(n * n);
+  for (let k = 0; k < n * n; k++) data[k] = clamp(((W.H[k] - HMIN) / (HMAX - HMIN)) * 255, 0, 255);
+  const t = new THREE.DataTexture(data, n, n, THREE.RedFormat, THREE.UnsignedByteType);
   t.magFilter = t.minFilter = THREE.LinearFilter;
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   t.generateMipmaps = false;
@@ -381,8 +382,10 @@ export function heightTexture(W) {
 }
 
 export function buildWater(W, scene) {
-  // 10 m cells out to ±500 m: the far plane (TUNE.atmo.far) clips the rest, the dome's far-sea band continues it
-  const geo = new THREE.PlaneGeometry(1000, 1000, 100, 100);
+  // 10 m cells out to ±500 m at home (±(size / 2 + 300) m in a larger realm): the far plane (TUNE.atmo.far) clips the
+  // rest, the dome's far-sea band continues it
+  const side = Math.max(1000, W.size + 600), seg = Math.round(side / 10);
+  const geo = new THREE.PlaneGeometry(side, side, seg, seg);
   geo.rotateX(-Math.PI / 2);
   const foam = Assets.textures.fx_foam || null;
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
@@ -401,8 +404,8 @@ export function buildWater(W, scene) {
     uFres: { value: new THREE.Vector4(TA.fresnelMax, TA.glint, TA.glintPow, TA.foamTile) },
     uRip: { value: Array.from({ length: TA.ripples }, () => new THREE.Vector4(0, 0, -99, 0)) },
     uRipK: { value: new THREE.Vector2(TA.rippleLife, TA.rippleSpeed) },
-    uHalf: { value: HALF },
-    uSize: { value: SIZE },
+    uHalf: { value: W.half },
+    uSize: { value: W.size },
   }]);
   uniforms.uTime = U.uTime;
   uniforms.uNight = U.uNight;
@@ -525,13 +528,14 @@ export function buildWater(W, scene) {
 // ---------------------------------------------------------------- minimap image
 const LAYER_COL = [[140, 207, 99], [86, 146, 72], [169, 218, 120], [241, 219, 162], [238, 245, 251], [196, 147, 93], [163, 158, 152]];
 export function buildMapCanvas(W) {
+  const { size, half, n } = W;
   const c = document.createElement('canvas');
-  c.width = c.height = SIZE;
+  c.width = c.height = size;
   const x = c.getContext('2d');
-  const img = x.createImageData(SIZE, SIZE);
+  const img = x.createImageData(size, size);
   const d = img.data;
-  for (let j = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++) {
-    const k = j * N + i, o = (j * SIZE + i) * 4;
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const k = j * n + i, o = (j * size + i) * 4;
     const h = W.H[k];
     let r = 0, g = 0, b = 0;
     if (h < 0.05) {
@@ -544,23 +548,23 @@ export function buildMapCanvas(W) {
       for (let l = 0; l < 7; l++) { r += LAYER_COL[l][0] * w[l]; g += LAYER_COL[l][1] * w[l]; b += LAYER_COL[l][2] * w[l]; s += w[l]; }
       r /= s || 1; g /= s || 1; b /= s || 1;
       // hillshade
-      const hl = W.H[k - 1] ?? h, hu = W.H[k - N] ?? h;
+      const hl = W.H[k - 1] ?? h, hu = W.H[k - n] ?? h;
       const sh = clamp(1 + (hl - h) * 0.25 + (hu - h) * 0.25, 0.7, 1.25);
       const alt = 1 + Math.min(h, 20) * 0.006;
       r *= sh * alt; g *= sh * alt; b *= sh * alt;
     }
-    if (W.bridgeAt(i - HALF, j - HALF) !== null) { r = 170; g = 120; b = 70; }
+    if (W.bridgeAt(i - half, j - half) !== null) { r = 170; g = 120; b = 70; }
     d[o] = clamp(r, 0, 255); d[o + 1] = clamp(g, 0, 255); d[o + 2] = clamp(b, 0, 255); d[o + 3] = 255;
   }
   x.putImageData(img, 0, 0);
   // trees & features
   for (const p of W.props) {
     if (p.removed) continue;
-    const px = p.x + HALF, pz = p.z + HALF;
+    const px = p.x + half, pz = p.z + half;
     if (p.type.startsWith('tree')) { x.fillStyle = p.type === 'tree_snow' ? 'rgba(70,110,90,0.7)' : 'rgba(40,95,45,0.55)'; x.beginPath(); x.arc(px, pz, 1.6, 0, Math.PI * 2); x.fill(); }
     else if (p.type === 'boulder' || p.type === 'rock') { x.fillStyle = 'rgba(110,100,95,0.6)'; x.fillRect(px - 1, pz - 1, 2, 2); }
   }
-  for (const h of W.houses) { x.fillStyle = h.type === 'house_a' ? '#d8604a' : '#5a78b8'; x.fillRect(h.x + HALF - 2.5, h.z + HALF - 2.5, 5, 5); }
-  if (W.shop) { x.fillStyle = '#e08a3a'; x.fillRect(W.shop.x + HALF - 2.5, W.shop.z + HALF - 2.5, 5, 5); }
+  for (const h of W.houses) { x.fillStyle = h.type === 'house_a' ? '#d8604a' : '#5a78b8'; x.fillRect(h.x + half - 2.5, h.z + half - 2.5, 5, 5); }
+  if (W.shop) { x.fillStyle = '#e08a3a'; x.fillRect(W.shop.x + half - 2.5, W.shop.z + half - 2.5, 5, 5); }
   return c;
 }

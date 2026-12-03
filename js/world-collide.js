@@ -25,8 +25,7 @@
 // A prop declares its own shape where it is made (WP9): W.addProp(type, x, z, { s, collider: { r | hx, hz, h, cam,
 // eye | eyeS | eyeAdd, sink, stand, shape, parts: [{ x, z, r | hx, hz, h }] } }); a declared r / hx / parts replaces
 // FIT, the other fields override COLLIDER_H. A building may carry `collider: [parts]` the same way.
-import { len2, clamp, TAU } from './util.js';
-import { SIZE, HALF, N } from './world-const.js';
+import { len2, clamp, TAU, hashKey } from './util.js';
 import { move as TM, view as TV } from './tune.js';
 import { propModel } from './props.js';
 
@@ -571,7 +570,7 @@ export const WorldCollide = {
     return out;
   },
   // ---- ground surface (footstep sounds, dust colour), from the splat weights
-  splatK(x, z) { const i = clamp(Math.round(x + HALF), 0, N - 1), j = clamp(Math.round(z + HALF), 0, N - 1); return j * N + i; },
+  splatK(x, z) { const { half, n } = this, i = clamp(Math.round(x + half), 0, n - 1), j = clamp(Math.round(z + half), 0, n - 1); return j * n + i; },
   dustColor(x, z) {
     const k = this.splatK(x, z);
     if (this.splatB[k * 4] > 0.5) return 0xffffff;
@@ -592,18 +591,19 @@ export const WorldCollide = {
   /** the walk grid for reachability: walkable cells minus every body collider's footprint (+ 0.25 m) — the same shapes
    *  Pip collides with (circles, boxes, rails), cuttable bushes and breakable pots excepted */
   buildWalk() {
-    const W = new Uint8Array(SIZE * SIZE);
-    for (let j = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++) {
-      const x = i - HALF + 0.5, z = j - HALF + 0.5;
-      W[j * SIZE + i] = this.walkable(x, z) ? 1 : 0;
+    const { size, half } = this;
+    const W = new Uint8Array(size * size);
+    for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+      const x = i - half + 0.5, z = j - half + 0.5;
+      W[j * size + i] = this.walkable(x, z) ? 1 : 0;
     }
     for (const c of this.solidShapes()) {
       if (c.body === false || (c.prop && (c.prop.cuttable || c.prop.breakable)) || (c.part && c.part.y0 >= 1.0)) continue;
-      const R = Math.ceil(c.r + 1.25), ci = Math.floor(c.x + HALF), cj = Math.floor(c.z + HALF);
+      const R = Math.ceil(c.r + 1.25), ci = Math.floor(c.x + half), cj = Math.floor(c.z + half);
       for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
         const i = ci + di, j = cj + dj;
-        if (i < 0 || j < 0 || i >= SIZE || j >= SIZE) continue;
-        if (shapeDist(c, i - HALF + 0.5, j - HALF + 0.5) < 0.25) W[j * SIZE + i] = 0;
+        if (i < 0 || j < 0 || i >= size || j >= size) continue;
+        if (shapeDist(c, i - half + 0.5, j - half + 0.5) < 0.25) W[j * size + i] = 0;
       }
     }
     this.walk = W;
@@ -711,7 +711,7 @@ export const WorldCollide = {
       const x0 = Math.floor((c.x - c.r) / 4), x1 = Math.floor((c.x + c.r) / 4);
       const z0 = Math.floor((c.z - c.r) / 4), z1 = Math.floor((c.z + c.r) / 4);
       for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
-        const key = (a + 100) * 1000 + (b + 100);
+        const key = hashKey(a, b);
         let arr = this.cHash.get(key);
         if (!arr) this.cHash.set(key, (arr = []));
         arr.push(c);
@@ -725,7 +725,7 @@ export const WorldCollide = {
     const x0 = Math.floor((c.x - c.r) / 4), x1 = Math.floor((c.x + c.r) / 4);
     const z0 = Math.floor((c.z - c.r) / 4), z1 = Math.floor((c.z + c.r) / 4);
     for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
-      const key = (a + 100) * 1000 + (b + 100);
+      const key = hashKey(a, b);
       let arr = this.cHash.get(key);
       if (!arr) this.cHash.set(key, (arr = []));
       arr.push(c);
@@ -740,7 +740,7 @@ export const WorldCollide = {
     const x0 = Math.floor((x - r) / 4), x1 = Math.floor((x + r) / 4);
     const z0 = Math.floor((z - r) / 4), z1 = Math.floor((z + r) / 4);
     for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
-      const arr = this.cHash.get((a + 100) * 1000 + (b + 100));
+      const arr = this.cHash.get(hashKey(a, b));
       if (!arr) continue;
       for (const c of arr) if (c.active && c._q !== q) { c._q = q; out.push(c); }
     }

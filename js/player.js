@@ -454,8 +454,8 @@ export class Player {
   reachable(x, z) {
     const R = G.world.reach;
     if (!R) return true;
-    const ci = Math.floor(x + 180), cj = Math.floor(z + 180);
-    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const i = ci + di, j = cj + dj; if (i >= 0 && j >= 0 && i < 360 && j < 360 && R[j * 360 + i]) return true; }
+    const { size, half } = G.world, ci = Math.floor(x + half), cj = Math.floor(z + half);
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const i = ci + di, j = cj + dj; if (i >= 0 && j >= 0 && i < size && j < size && R[j * size + i]) return true; }
     return false;
   }
   /** back to the last safe spot at once (the module fades around it) */
