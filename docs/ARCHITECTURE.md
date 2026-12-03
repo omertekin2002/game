@@ -50,16 +50,20 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 |---|---|---|
 | `js/main.js` | boot (renderer, assets, world, scene, warm-up, title), the frame loop `runFrame` | §3 |
 | `js/clock.js`, `js/events.js` | fixed-step clock and hit-stop; event bus and `EV` names | §4, §5 |
-| `js/modules.js` | the module registry (ten modules) | §6 |
+| `js/modules.js` | the module registry (eleven modules) | §6 |
 | `js/core.js`, `js/util.js` | `G`, guarded audio calls, `store`, `spriteUrl`; maths, RNG, noise, easing, conventions, `LAYER` | §1 |
 | `js/tune.js`, `js/settings.js` | `TUNE` groups; settings schema and persistence | §16, §12 |
 | `js/game.js` | session, save, transitions, input routing, step and render orchestration, module host | §3, §6 |
 | `js/save.js` | save schema: `SAVE_VERSION`, `FLAG_KEY`, `ID_RE`, `TRAVEL_KEY`, `freshState`, `migrate`, `v7Flags`, `v8Fields`, `normalize`, `loadSave` (pure; unit-tested in `tests/save.test.js`) | §12 |
 | `js/content/registry.js` | the content id sets (`ITEM_IDS`, `QUEST_IDS`, `ABILITY_IDS`, `DUNGEON_IDS`, `SECRET_IDS`, `BOSS_KEYS`, `PLUSH_IDS`) the content lint validates against; pure, and never imported by `js/save.js` | §12 |
 | `js/cond.js` | the condition and effect language every content table uses (S-025, `docs/roadmap/bible/systems.md#conditions`): `test(S, cond, ctx)`, `apply(S, effects, ctx)` → events (`give:` also `{ ev: 'ITEM_BEAT', id }` for a new item whose `beat` is on), `parse` / `parseEffect` for the lint, the derived counts (`lanterns`, `act`, `storyAct`, `todBand`); no effect clears a flag (pure; unit-tested in `tests/cond.test.js`) | §12 |
-| `js/items.js` | items and tools (S-035a, `docs/roadmap/bible/systems.md#items-tools`): the `ITEMS` registry (`addItems` also fills `ITEM_IDS`; this build registers the Glowbud Lantern and the view items potion, sword and the three Starseeds), `KINDS`, `TOOL_ORDER`, `EQUIPPABLE`; `give` / `take` / `has` / `count` / `owned` over the v8 container `S.items`, `equip` / `equipped` (the rewritable choice flag `equip` = the tool's number). A `view` item mirrors a v6 field (`S.potions`, `S.swordLevel`, a carried `S.seeds[id]`) and is never stored; the stack cap applies when read or given, never by rewriting the save; only `consumable` and `delivery` items are ever taken. `js/cond.js` `give:` / `take:` call it (pure; unit-tested in `tests/items.test.js`) | §12 |
-| `js/tool-run.js` | the tool action and the item-get beat (S-035b, Game mixin `ToolMixin`): `TOOL_USE` / `registerTool(id, { use, hold?, release? })`; `useTool()` on a press of `tool` uses the context tool (`game.toolTarget.needs`, owned; S-048's gates fill it) else the equipped one, and emits `EV.TOOL { id }` (no tool or no handler: nothing happens); `toolFrame(input, dt)` runs `hold` while the button stays down and `release` once; `itemGetFor(id)` is the shipped item-get for any registered item (`builtFor(id)`: `ITEM_MODELS`, else a gift box; lines `item.get.<id>.1/.2`, else its name and description); `itemBeats(evs)` plays the `ITEM_BEAT`s `cond.apply` returns, one at a time (the scene runner and a Talk's effects call it) | §11, §12 |
-| `js/dialogue.js` | data-driven dialogue (S-032b, `docs/roadmap/bible/systems.md#dialogue`): `addDialogue` / `entriesFor`, `pick(npcId, S, ctx)` by the `PRI` bands (`once`, line `when`, `prepend` / `append`, the idle day rotation), `talkLines`, `afterTalk`, the `VARS` providers; `talkTo` (`js/interact.js`) uses it for an NPC whose def has `talk`, every other NPC keeps `lines(S)` (pure; unit-tested in `tests/dialogue.test.js`, content lint rule 7f) | §12 |
+| `js/items.js` | items and tools (S-035a, `docs/roadmap/bible/systems.md#items-tools`): the `ITEMS` registry (`addItems` also fills `ITEM_IDS`; this build registers the Glowbud Lantern and the view items potion, sword and the three Starseeds), `KINDS`, `TOOL_ORDER`, `EQUIPPABLE`; `give` / `take` / `has` / `count` / `owned` over the v8 container `S.items`, `equip` / `equipped` (the rewritable choice flag `equip` = the tool's number). A `view` item mirrors a v6 field (`S.potions`, `S.swordLevel`, a carried `S.seeds[id]`) and is never stored; the stack cap applies when read or given, never by rewriting the save; only `consumable` and `delivery` items are ever taken. `js/cond.js` `give:` / `take:` call it (pure; unit-tested in `tests/items.test.js`) | §15d |
+| `js/tool-run.js` | the tool action and the item-get beat (S-035b, Game mixin `ToolMixin`): `TOOL_USE` / `registerTool(id, { use, hold?, release? })`; `useTool()` on a press of `tool` uses the context tool (`game.toolTarget.needs`, owned; S-048's gates fill it) else the equipped one, and emits `EV.TOOL { id }` (no tool or no handler: nothing happens); `toolFrame(input, dt)` runs `hold` while the button stays down and `release` once; `itemGetFor(id)` is the shipped item-get for any registered item (`builtFor(id)`: `ITEM_MODELS`, else a gift box; lines `item.get.<id>.1/.2`, else its name and description); `itemBeats(evs)` plays the `ITEM_BEAT`s `cond.apply` returns, one at a time (the scene runner and a Talk's effects call it) | §11, §15d |
+| `js/dialogue.js` | data-driven dialogue (S-032b, `docs/roadmap/bible/systems.md#dialogue`): `addDialogue` / `entriesFor`, `pick(npcId, S, ctx)` by the `PRI` bands (`once`, line `when`, `prepend` / `append`, the idle day rotation), `talkLines`, `afterTalk`, the `VARS` providers; `talkTo` (`js/interact.js`) uses it for an NPC whose def has `talk` (all six villagers since S-033b), falling back to `lines(S)` when no entry holds (pure; unit-tested in `tests/dialogue.test.js`, content lint rule 7f) | §15b |
+| `js/text/index.js`, `js/text/tokens.js`, `js/text/en/*.js` | text tables (S-032a): `t(id, vars)`, `addText`, `has`, `allText`, `loadText`; `KEY_TOKENS`, `TEXT_VARS`, `TEXT_PREFIXES`, `TEXT_ID`; the core tables `home`, `ui`, `quests`, `items`, `lore` (pure; unit-tested in `tests/text.test.js`, content lint rules 7a-7e) | §15a |
+| `js/content/dialogue/<realm>.js`, `js/content/scenes/<realm>.js`, `js/content/quests/<realm>.js` | the content tables: dialogue entries, scene scripts and quests of a realm (home's today), registered by `dialogue.js`, `scenes.js` and `quests.js` at import | §15b, §15c, §15e |
+| `js/quests.js`, `js/quests-mod.js` | quests (S-036, `docs/roadmap/bible/systems.md#quests`): `addQuests`, `stepOf`, `advance`, `active`, `objective` / `hudObjective` / `questMarker`, `journalQuests`, `tracked` / `setTracked` (pure; unit-tested in `tests/quests.test.js`); module `quests` advances them on events and emits `EV.QUEST` | §15e |
+| `js/hints.js` | Ask the Tree (S-038b, `docs/roadmap/bible/systems.md#hints`): `askHint`, `askCtx`, `registerHintSource`, `HINT_VOICES`, `hintVoice` (pure; unit-tested in `tests/hints.test.js`) | §15f |
 | `js/content/flags.js` | the flag registry `FLAGS` (story milestones, families, counters, toggles, choices, the shipped M01-M02 flags) and `matchFlag(key)`; the content lint (`tests/content.test.js`) checks conditions, effects, code-named flag keys and fixture saves against it | §12 |
 | `js/completion.js` | completion tally `completion(W, S)` for the tracker on the pause menu and map card (`js/hud/tracker.js`); pure, unit-tested in `tests/completion.test.js` | §12 |
 | `js/view/view.js` | `ViewController`: look, camera pose, FOV, near plane, layers, shots | §7, [WP1](wp/WP1.md) |
@@ -72,8 +76,8 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/gates.js` | gate objects as pure data (S-013): `GATES` (the thornvine row: tool, hits, wither, line, cue), `gateFlag(id)` → `gate:<id>`, the home rings `THORNS` and `THORN_RING`, `thornCut(S, id)` | §9.5, §10 |
 | `js/combat.js`, `js/targeting.js`, `js/interact.js`, `js/spawn.js` | sword hit test, damage, kills, hurt, dizzy; module `wp4-targeting` (lock-on, aim friction, crosshair interaction); gameplay input, talk, shop, chests, pedestal, sim-time scheduler; spawner | §10, [WP4](wp/WP4.md) |
 | `js/entities.js`, `js/bosses.js`, `js/fight.js`, `js/npcs.js`, `js/fx-ground.js`, `js/actors-mod.js`, `js/audio-bus.js`, `js/audio.js` | enemies and projectiles, bosses, boss fights, villagers, ground telegraphs, module `wp5-actors`, event-driven audio, the sound engine | §10, §14.4, [WP5](wp/WP5.md) |
-| `js/cutscenes.js` | pedestal and ending cutscenes (the bloom watchers), world anchors, and the scene runtime (S-034, `SceneMixin`): `playScene` / `replayScene` with a queue of 2 that waits for `calm`, the shot presets, `say` boxes (one box per speaker run), poses, fades, `SCENE_EVENTS`, skip to the same save state, `EV.SCENE_END` | §7.5, [WP1](wp/WP1.md) |
-| `js/scenes.js` | scene scripts (S-034, `docs/roadmap/bible/systems.md#scenes`): `addScenes` / `getScene` / `allScenes`, `SceneRun` (step order, `skipRest`, replay drops flags, `after` and save-changing emits), `stepEffects` ('next' numbering), `canStart` (`when` + `calm`), `NO_REPLAY`; the scripts are `js/content/scenes/<realm>.js` (the Catchers' handovers since S-034) (pure; unit-tested in `tests/scenes.test.js`, the scene lint in `tests/content.test.js`) | §12 |
+| `js/cutscenes.js` | pedestal and ending cutscenes (the bloom watchers), world anchors, and the scene runtime (S-034, `SceneMixin`): `playScene` / `replayScene` with a queue of 2 that waits for `calm`, the shot presets, `say` boxes (one box per speaker run), poses, fades, `SCENE_EVENTS`, skip to the same save state, `EV.SCENE_END` | §7.5, §15c, [WP1](wp/WP1.md) |
+| `js/scenes.js` | scene scripts (S-034, `docs/roadmap/bible/systems.md#scenes`): `addScenes` / `getScene` / `allScenes`, `SceneRun` (step order, `skipRest`, replay drops flags, `after` and save-changing emits), `stepEffects` ('next' numbering), `canStart` (`when` + `calm`), `NO_REPLAY`; the scripts are `js/content/scenes/<realm>.js` (the Catchers' handovers since S-034) (pure; unit-tested in `tests/scenes.test.js`, the scene lint in `tests/content.test.js`) | §15c |
 | `js/act1-mod.js` | module `act1` (Act I deepened): when the Great Tree's seed boughs blossom (S-009; the boughs are built by `Scenery.buildBoughs` in `js/scatter.js`), `G.debug.tree`; the music refresh on the Place beat (S-010); the healed regions (S-011: when each region heals and its sound, the lighthouse lamp's day state until `nellHome`, the Cairn crystal's night pulse and hum; Scenery draws the fairy rings and the warm spring, `Scenery.buildRings` / `buildSpring`, wp9-world the glow-moss, the lamp room's day glow, the day beam and the crystal pulse, `healSet`), `G.debug.heal`; the thornvine rings (S-013: each ring from the save on a session, the first-person rustle cue; `combat.js` `swingThorns` / `cutThorn` cut them, `interact.js` `openPouch` opens the gem pouch, `Scenery.buildThorns` draws them), `G.debug.thorns` | §6 |
 | `js/input.js`, `js/input-lock.js`, `js/touch.js`, `js/keybinds.js`, `js/padbinds.js` | input, pointer lock, touch controls; keyboard bindings and controller buttons (pure; unit-tested in `tests/keys.test.js`, `tests/padbinds.test.js`) | §11, [WP6](wp/WP6.md) |
 | `js/ui.js`, `js/hud/*.js`, `styles.css`, `index.html` | HUD, menus, dialogue, title, module `wp6-hud` | §15, [WP6](wp/WP6.md) |
@@ -167,10 +171,12 @@ fire from fixed steps: render-side listeners should record what happened and do 
 | `COLLECT` / `POTION` | pickups / potion | `{ kind, value }` / `{}` |
 | `ITEM_GET` / `ITEM_DONE` | item-get start / its dialogue done | the same object `{ built, portrait, kind }` |
 | `INTERACT` | `interact` | `{ kind, target }` |
-| `TOOL` | `tool` | `{ id }` (S-035b: the tool a press of `tool` used) |
+| `TOOL` | `useTool` (S-035b, §15d) | `{ id }`: the tool a press of `tool` used (the context tool, else the equipped one) |
+| `QUEST` | module `quests` (S-036, §15e) | `{ id, step, done }`: a quest started (`step: 0`) or moved on (`step`: an integer or `'done'`) |
 | `TALK_START` / `TALK_END` | talk, session intro | `{ npc }` |
 | `SHOP_OPEN` / `SHOP_CLOSE` / `CHEST_OPEN` | Miso / chests | `{}` / `{}` / `{ chest }` |
-| `CUTSCENE_START` / `CUTSCENE_END` | cutscenes, boss intro | `{ type: 'place'\|'ending'\|'bossIntro' }` |
+| `CUTSCENE_START` / `CUTSCENE_END` | cutscenes, boss intro, scene scripts | `{ type: 'place'\|'ending'\|'bossIntro'\|'scene', id }` (`id`: the scene's, for `'scene'`) |
+| `SCENE_END` | a scene script's end (S-034, §15c), before its `CUTSCENE_END` | `{ id, skipped, replay }` |
 | `BOSS_INTRO` / `BOSS_FIGHT` / `BOSS_HIT` / `BOSS_DEFEATED` / `FIGHT_END` | fight, combat | `{ id, boss }` / `{ id }` / `{ id, hp }` / `{ id }` / `{ id, reset }` |
 | `TELEGRAPH` | an enemy or boss wind-up | `{ kind, x, y, z, t (s until it can first hurt), source }` + `announce`, `offView`, `ring` (§10.4) |
 | `SHOCKWAVE` | `addShockwave` | `{ x, y, z, ring }` |
@@ -178,7 +184,7 @@ fire from fixed steps: render-side listeners should record what happened and do 
 | `HINT` | any area asking the HUD for a hint | `{ id, text, life? }` |
 | `REGION` / `SAVE` | region change / save | `{ id, first, session }` / `{ quiet }` |
 | `VIEW_MODE` / `FOV` | view | `{ mode, prev }` / `{ v, h, px }` |
-| `MODAL` | modal tracker | `{ modal: null\|'dlg'\|'shop'\|'pause'\|'settings'\|'controls'\|'map'\|'log'\|'ending', prev }` |
+| `MODAL` | modal tracker | `{ modal: null\|'dlg'\|'shop'\|'pause'\|'settings'\|'controls'\|'map'\|'log'\|'journal'\|'ending', prev }` |
 | `POINTER_LOCK` / `DEVICE` / `SETTINGS` | lock / input / settings | `{ locked, fallback? }` / `{ device }` / `{ key, value }` |
 | `SESSION` / `TITLE` | session start / title shown | `{ isNew }` / `{}` |
 
@@ -206,7 +212,7 @@ export default {
 
 The registry, in call order: `wp1-feel` (`view/feel.js`), `wp2-viewmodel` (`view/viewmodel.js`), `wp3-player-fx`
 (`player-fx.js`), `wp4-targeting` (`targeting.js`), `wp5-actors` (`actors-mod.js`), `wp6-hud` (`hud/hud.js`), `wp7-perf`
-(`perf/perf.js`), `wp8-atmo` (`atmo.js`), `wp9-world` (`world-mod.js`), `act1` (`act1-mod.js`).
+(`perf/perf.js`), `wp8-atmo` (`atmo.js`), `wp9-world` (`world-mod.js`), `act1` (`act1-mod.js`), `quests` (`quests-mod.js`, §15e).
 
 - `game._call(hook, a, b, c)` wraps every call in try/catch; errors are counted in `game.modErrs` (`'name.hook'`) and the
   first 5 per hook are logged while `G.debugOn`. A broken module never stops the loop. `game.addModule(m)` adds one at
@@ -573,12 +579,13 @@ or anywhere beyond 70 m; cut grass, bushes and pots regrow out of view beyond 20
 
 ## 11. Input (`js/input.js`, `js/touch.js`, `js/input-lock.js`) — detail: [WP6](wp/WP6.md)
 
-Actions: `up down left right attack jump dash sprint interact potion view shoulder lockOn lockHold sprintToggle map tool pause
-click tap navUp navDown any`. `BINDINGS = { kbm, pad, touch }` (labels); the HUD's glyph tables are in `js/hud/keys.js`.
+Actions: `up down left right attack jump dash sprint interact potion view shoulder lockOn lockHold sprintToggle map tool journal
+pause click tap navUp navDown any`. `tool` (S-035b) uses the context or equipped tool (§15d); `journal` (S-037a) opens
+Hoot's Field Notes (§15f). `BINDINGS = { kbm, pad, touch }` (labels); the HUD's glyph tables are in `js/hud/keys.js`.
 
 **Keyboard bindings** (`js/keybinds.js`, setting `keys`). The player picks the primary key of each action in
 `KEY_ACTIONS` (Settings → Controls → Keys): `up down left right attack jump dash interact potion view shoulder lockOn
-map tool`, defaults W S A D J Space Shift(left) E R V X Q M T. The held `sprint` follows the roll key. **Fixed** (`FIXED`,
+map tool journal`, defaults W S A D J Space Shift(left) E R V X Q M T L. The held `sprint` follows the roll key. **Fixed** (`FIXED`,
 never rebindable): the arrows move (or look, with `arrowLook`), Enter / NumpadEnter interact, Esc / P pause, so the
 menu is always reachable. **Reserved** (refused as a binding): the fixed keys plus Tab and the debug `` ` ``. **Extra
 keys** (`SECONDARY`: K and Right Shift roll, F use, Tab map) work only while their action keeps its default key: rebinding
@@ -591,7 +598,8 @@ While the Settings card waits for a key, `input.keyCapture = fn(code)` takes the
 
 **Controller buttons** (`js/padbinds.js`, setting `pad`: `{ action: Gamepad button index }`, standard mapping). The
 player picks the button of each action in `PAD_ACTIONS` (Settings → Controls → Buttons): `jump dash attack interact
-potion view shoulder lockOn lockHold sprintToggle map tool`, defaults A B X Y LB RB D-pad ← R3 LT L3 Back D-pad ↑. The held `sprint`
+potion view shoulder lockOn lockHold sprintToggle map tool`, defaults A B X Y LB RB D-pad ← R3 LT L3 Back D-pad ↑.
+`journal` has no pad button (every one is taken): a pad opens the journal from the map card with `{tabNext}` (RB). The held `sprint`
 follows the roll button; `lockHold` is held-only (no press edge). The shoulder swap is one rebindable action: D-pad ←
 with D-pad → as its extra button. **Fixed**: Start pauses (`PAD_FIXED`); the sticks are not buttons. **Reserved**: Start
 (9) and Home (16). **Extra buttons** (`PAD_SECONDARY`: RT swing, D-pad ↓ potion, D-pad ↑ view, D-pad → shoulder) work only
@@ -615,9 +623,9 @@ again); Esc and the other keyboard / mouse / touch presses stop it too.
 
 | Device | Bindings |
 |---|---|
-| Keyboard + mouse (default keys) | WASD / arrows move (with `arrowLook` the arrows look instead), mouse look, LMB / J attack, Space jump, Shift / K roll (held: sprint), E / F / Enter / NumpadEnter interact, R potion, V view, X shoulder, Q / MMB lock toggle, RMB lock hold, wheel zoom, M / Tab map, T tool, Esc / P pause |
-| Pad (standard mapping, default buttons) | L stick move, R stick look, A jump, B roll (held: sprint), X / RT attack, Y interact, LB / D-pad ↓ potion, RB view, D-pad ↑ tool, R3 lock toggle, LT lock hold, L3 sprint toggle, D-pad ← / → shoulder, Back map, Start pause |
-| Touch | floating move stick (left zone; right with `touchLeftHanded`), drag elsewhere to look, Swing, Roll (held: sprint), Hop, Use (only with a target, labelled with its verb), Pause, Map, View, Potion, Lock (only near enemies or in fights), Tool (only with a tool equipped); a quick tap is `click` + `tap` |
+| Keyboard + mouse (default keys) | WASD / arrows move (with `arrowLook` the arrows look instead), mouse look, LMB / J attack, Space jump, Shift / K roll (held: sprint), E / F / Enter / NumpadEnter interact, R potion, V view, X shoulder, Q / MMB lock toggle, RMB lock hold, wheel zoom, M / Tab map, T tool, L journal, Esc / P pause |
+| Pad (standard mapping, default buttons) | L stick move, R stick look, A jump, B roll (held: sprint), X / RT attack, Y interact, LB / D-pad ↓ potion, RB view, D-pad ↑ tool, R3 lock toggle, LT lock hold, L3 sprint toggle, D-pad ← / → shoulder, Back map (then RB: the journal), Start pause |
+| Touch | floating move stick (left zone; right with `touchLeftHanded`), drag elsewhere to look, Swing, Roll (held: sprint), Hop, Use (only with a target, labelled with its verb), Pause, Map, View, Potion, Lock (only near enemies or in fights), Tool (only with a tool equipped), Notes (the journal); a quick tap is `click` + `tap` |
 
 | `Input` | |
 |---|---|
@@ -947,12 +955,177 @@ each only on change; its CPU time is kept in `ui.frameMs` (budget p95 ≤ 0.3 ms
 | feedback (`hud/feedback.js`) | crosshair ring on a target, coral petals with an enemy in reach, hit ticks and kill star; damage petals toward the source of `EV.HURT`; threat chevrons for `EV.TELEGRAPH` sources off the screen (behind the eye or past 0.95 of the half-width) and a "look up" caret; enemy heart pips (locked, aimed, last hit; ≤ 3); the lock reticle (an edge reticle with an arrow when off screen); speed lines from `view.speedFx` |
 | navigation (`hud/nav.js`) | `objective(W, S, pl)`, `navMarkers(W, S, out, obj)`, `Compass`, `Minimap` (heading-up or north-up), `MapCard` (a click places `S.waypoint`). Markers come from `W.landmarks`, `W.arenas`, `W.shop`, `W.pedestal` (while a seed is carried the altar is the objective); while the straight line to the next arena crosses the river, the objective is that arena's bridge (`via-<id>`: its near mouth, then its far mouth) |
 | notices (`hud/notify.js`) | `Feed` (pickup feed), `Notices` (region card and boss lower-third, never together), `Coach` (first-run coach marks: look 45°, walk 4 m, then swing, hop or roll; all three count from the start, done steps are skipped), `KeyHints`, `hudMem` (`starseed-isle-hud-v1`) |
-| journal (`hud/journal.js`, S-037a; `hud/journal-items.js`, S-037b) | Hoot's Field Notes: `Journal` (the frame: tab strip, list and detail pages, Hoot's margin note `hoot.margin.<tab>.<act>`, key hints; the `ui_journal_cover` painting as the card's background once loaded, else the CSS spread), `registerTab({ id, order, label, icon, glyph, render, select, pick?, input? })` (a tab whose `render` gives null is hidden; `TAB_ORDER`; `icon` an `icons_journal` cell with `glyph` as its fallback; `pick` runs on a click or `{ok}` on a row), the Quests tab (`quests.js journalQuests`: Main, Side with errands, Activities, Done; Track sets the `track` flag; Show on map → `ui.setWaypoint`), the Items tab (`items.js journalItems`: Tools as 10 slots, Key items, Consumables, Upgrades, Keepsakes worn; picking an owned equippable tool → `items.equip` and the HUD slot). `ui.openJournal(tab, from)` with `from` `'play'\|'pause'\|'map'`; closing returns there |
+| journal (`hud/journal.js`, S-037a; `hud/journal-items.js`, S-037b) | Hoot's Field Notes: `Journal` (the frame: tab strip, list and detail pages, Hoot's margin note `hoot.margin.<tab>.<act>`, key hints; the `ui_journal_cover` painting as the card's background once loaded, else the CSS spread), `registerTab({ id, order, label, icon, glyph, render, select, pick?, input? })` (a tab whose `render` gives null is hidden; `TAB_ORDER`; `icon` an `icons_journal` cell with `glyph` as its fallback; `pick` runs on a click or `{ok}` on a row), the Quests tab (`quests.js journalQuests`: Main, Side with errands, Activities, Done; Track sets the `track` flag; Show on map → `ui.setWaypoint`), the Items tab (`items.js journalItems`: Tools as 10 slots, Key items, Consumables, Upgrades, Keepsakes worn; picking an owned equippable tool → `items.equip` and the HUD slot). `ui.openJournal(tab, from)` with `from` `'play'\|'pause'\|'map'`; closing returns there. The Lore tab (`hud/journal-lore.js`, S-038a) and Ask the Tree (S-038b): §15f |
 | menus (`hud/menus.js`) | `Nav`, `MenuList`, `SettingsCard` (tabs View / Controls / Sound / Comfort from `SCHEMA` + `META`; the device's group first; keyboard + mouse rows hidden on a touch-only screen), `ControlsCard`, `kbmRowsHidden()` |
 | boss UI | `ui.showBossCard(name, title, on, delay)` (a lower-third; in TP it moves to the right when Pip stands in the left half; the boss intro shows it on its own clock, which holds under the pause), `ui.bossBar(boss)` (under the compass; enraged border; "Now!" while `boss.opening`) |
 | other | `ui.layout()` (`lay`: `'desk'\|'land'\|'port'`, scale unit `u`), `fitTop`, `toast`, `selfFloater`, `floater`, `collected`, `say`, `showBanner`, `openPause` (Resume, Settings, Controls, Map, Field Notes, Chat log, Save & Quit), `openLockPause`, `openSettings`, `openControls`, `openMap` (its header's Map · Field Notes strip; `{tabNext}` opens the journal), `setWaypoint(x, z)`, `openJournal`, `openLog`, `setVeil`, `setCrosshair`, `setFade`, `setDizzy`, `beatPhase()`; `ui.menu` ∈ `'pause'\|'settings'\|'controls'\|'map'\|'log'\|'journal'\|'ending'` |
 
 A missing sprite hides itself, except the hearts, which switch to drawn SVG hearts.
+
+## 15a. Text tables (`js/text/index.js`, `js/text/tokens.js`, `js/text/en/*.js`) — bible: `docs/roadmap/bible/systems.md#dialogue`
+
+Every player-facing string added since M05 lives in a text table by id and is read through `t(id, vars)` (S-032a).
+The module is pure (no Three.js, DOM or storage), so `bun test` covers it (`tests/text.test.js`).
+
+- **Tables.** `js/text/en/<name>.js`: a first line `// text ids: <prefix>.*, ...` naming the prefixes it holds, then
+  `export default { 'id': 'text', ... }`. The core tables `home`, `ui`, `quests`, `items` and `lore` load with the
+  game; `loadText(short)` imports `js/text/en/<short>.js` and adds it (a realm's table, loaded with the realm).
+  `addText(table)` merges a table into the one map; the same id with different text throws.
+- **Ids** match `TEXT_ID` (a lowercase first segment, then 1-6 dot-separated segments). The first segment is one of
+  `TEXT_PREFIXES`: a realm short (`REALM_SHORTS`: `home`, `cc`, `pw`, ... `mg`; a realm's lines are
+  `<short>.<npc>.<topic>.<n>`), `qt` (quest titles and steps), `ht` (hints), `qj` (journal entries), `ui`, `hoot`
+  (margin notes), `lore`, `side`, `item`, `best` (bestiary).
+- **Variables** (`TEXT_VARS`: `n`, `total`, `left`, `lit`, `title`, `name`, `gems`, `boss`): `t(id, vars)` fills each
+  `{name}` that `vars` has as its own key. **Key tokens** (`KEY_TOKENS`: `{interact}`, `{tool}`, `{journal}`,
+  `{tabPrev}` ...) stay in the text for `fmtKeys` (§15) to turn into the device's glyph at display time. A new
+  rebindable action appends its token to `KEY_TOKENS` in the same PR. Any other `{x}` fails the lint.
+- **Missing id**: `t()` returns the id itself and never throws; under `?debug=1` it warns once per id. `has(id)` and
+  `allText()` (a copy of the map, for the lint) read it.
+- **The Pages regex rule.** `tools/build-pages.mjs` finds imports with a regular expression over every `js/**/*.js`,
+  strings and comments included, so no text in `js/text/**` may put a quote mark right after the word `from` or
+  `import` (content lint rule 7d). A line that needs one goes in backticks (see `ui.lore.inst.1`).
+
+## 15b. Dialogue (`js/dialogue.js`, `js/content/dialogue/<realm>.js`) — bible: `docs/roadmap/bible/systems.md#dialogue`
+
+An NPC whose def (`NPCS` in `js/data.js`) has `talk: '<realm short>'` speaks from dialogue entries; `talkTo`
+(`js/interact.js`) picks them and falls back to the def's `lines(S)` only when no main entry holds
+(`G.debug.dialogue.fallbacks()` counts those Talks). All six villagers talk from `js/content/dialogue/home.js` since
+S-033b. Pure; unit-tested in `tests/dialogue.test.js` and `tests/dialogue-port.test.js`.
+
+- **Entry shape**: `{ id, npc, when, lines, vars, frame, set, once, prepend, append, priority, port, idle }`. `when` is a
+  `js/cond.js` condition (null holds). `lines` are text ids, one box each; a line may be `{ t, when }` with its own
+  condition. `idle: true` makes `lines` a list of sets, and the set shown is the game day (`dayIndex`, one per
+  `CFG.dayLength` s of play) mod their count, never random. `vars` names `VARS` providers. `frame` is one of `FRAMES`
+  (`default`, `wenna`, `mote`, `memory`, `letter`, `sign`). `set` holds effects applied after the last box. `once`
+  shows it once, then the flag `seen:<id>` blocks it.
+- **Priority bands** (`PRI`): `SCENE` 100, `MAIN` 80, `COUNT` 60, `SIDE` 40, `MEMORY` 30, `PLACE` 20, `IDLE` 10. An
+  entry's `priority` sits inside its band; `pick(npcId, S, ctx)` takes the highest-priority main entry that holds (ties:
+  table order).
+- **`prepend` / `append`**: entries shown before / after the main entry's lines (count beats such as Shellby's myth
+  instalments, memory lines): at most one of each, the highest-priority one with at least one line that holds. One
+  whose lines all fail says nothing and is not used up.
+- **`port: true`** marks an entry ported word for word from a `lines(S)` function (S-033); `ctx.only = 'port'` picks
+  among those alone, and `tests/dialogue-port.test.js` replays both over every fixture.
+- **`VARS`**: named providers `(S) → value` (`seedsLeft`, `seedsPlaced`, `paradeLit`, `paradeTotal`, `shellsFound`,
+  `shellsTotal`), each filling the text variable `VAR_TOKENS[name]`. Quest steps use the same providers.
+- **After the Talk**: `afterTalk(picked, S)` runs the `set` of each picked entry that showed a line and sets
+  `seen:<id>` for a `once` one; it returns `cond.apply`'s events, so a `give:` of a beat item plays its item-get
+  (`itemBeats`, §15d). `introLines(def)` gives an NPC's opening pages (`def.intro`).
+- **Adding lines**: write the text in the realm's table, the entries in `js/content/dialogue/<realm>.js` (registered
+  with `addDialogue` at import), new flags in `js/content/flags.js`; the content lint's rule 7f checks the entries.
+
+## 15c. Scenes (`js/scenes.js`, `js/cutscenes.js` `SceneMixin`, `js/content/scenes/<realm>.js`) — bible: `docs/roadmap/bible/systems.md#scenes`, `story.md#scene-format`
+
+`js/scenes.js` is the pure runner (step order, flags, skip; `tests/scenes.test.js`); `SceneMixin` in `js/cutscenes.js`
+is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock). The Catchers' three handovers
+(`handover-woods`, `-shores`, `-peaks`) are the shipped scripts (S-034).
+
+- **Scene**: `{ id, realm, title, start, when, cast, skippable, replay, steps, after, endFace, seen? }`. `start`
+  (`START_RE`): `auto`, `call`, `talk:<npc>`, `event:<EV name>` or `enter:<anchor>`. `cast` maps actor ids to anchors.
+  `after` holds effects applied when the scene ends. `seen` is an optional condition that also counts the scene as seen
+  (the handovers' `handover:<id>` from saves before S-034).
+- **The seven step kinds** (`STEP_KINDS`): `shot` (a preset of `SHOT_PRESETS`: `two`, `over`, `look`, `wide`, `crane`,
+  `orbit`, `pov`, `hold`), `say`, `wait`, `flag`, `emit`, `fade` (`out`, `white`, `in`) and `pose`. Any step may carry
+  `go: true` (start it and go on without waiting). A `flag` value `'next'` numbers by prefix (`calm:woods` → 1 + the
+  `calm:*` already set). Anchors match `ANCHOR_RE` (`pip`, `npc:<id>`, `boss:<id>`, `w:<anchor>`, `xyz:x,y,z` ...).
+- **Events**: everything else a scene does is an `emit`. `SCENE_EVENT_NAMES` lists the names the runtime handles
+  (`SCENE_EVENTS`: `item`, `fx.dizzyStars`, `music`, `toast`, `spawn`, `despawn`, `face`, `quest`, and any `sfx.<id>`);
+  the lint checks every emit against it, and the `story` suite checks each has a handler. `item` and `quest`
+  (`PERSIST_EVENTS`), and any emit marked `persist`, change the save.
+- **`calm`**: `canStart(def, S, ctx)` needs the scene's `when` and `ctx.calm`: no fight (a won one winding down is over),
+  no boss intro, no dialogue, shop or menu, Pip grounded and in control, no enemy alive within `SC.calmR` (24 m), no
+  fade. `playScene(id)` queues a scene (at most 2 waiting) until it can start.
+- **Skip**: `{interact}` held `SC.skipHold` (0.8 s; a ring fills) or `G.debug.scene.skip()`. `SceneRun.skipRest(S)`
+  applies every unrun `flag` step and then `after`; the runtime also plays any unrun `emit: 'item'`, so a skipped
+  scene leaves the save of a watched one.
+- **Replay**: `replayScene(id)` (the journal's Lore tab, §15f) runs with `flag` steps, `after` and save-changing emits
+  dropped, puts Pip back where he stood with his view, and saves nothing. `replayable(def)` is `replay: true` and not on
+  `NO_REPLAY`. `EV.SCENE_END { id, skipped, replay }` then `EV.CUTSCENE_END { type: 'scene', id }` end every run; a
+  watched or skipped one (not a replay) also sets `scene:<id>` and saves.
+
+## 15d. Items and tools (`js/items.js`, `js/tool-run.js` `ToolMixin`) — bible: `docs/roadmap/bible/systems.md#items-tools`
+
+- **Registry**: `ITEMS` (id → `{ id, kind, name, desc, stat, icon, stack, beat, tool, view, key, show }`; `name` /
+  `desc` / `stat` are `item.<id>.*` text ids). `addItems(list)` registers more and fills `ITEM_IDS` in
+  `js/content/registry.js` for the lint. Pure; unit-tested in `tests/items.test.js`.
+- **Kinds** (`KINDS`): `tool`, `key`, `delivery`, `consumable`, `upgrade`, `furnishing`, `trim`, `view`. A `view` item
+  mirrors a v6 field (`S.potions`, `S.swordLevel`, a carried `S.seeds[id]`) and is never stored in `S.items`; its `show`
+  condition decides whether it is listed (the Starseeds only while carried).
+- **Store**: `give` / `take` / `has` / `count` / `owned` over the v8 container `S.items` (`{ id: count 1-999 }`); the
+  stack cap applies when read or given, never by rewriting the save. Only `consumable` and `delivery` items can be
+  taken (tone rule 7). `js/cond.js` `give:` / `take:` call these; a `give:` of a new item whose `beat` is on returns
+  `{ ev: 'ITEM_BEAT', id }`.
+- **`TOOL_ORDER`**: the ten tools in systems' table order (`lantern`, `glider`, `tide_bell`, `hook`, `sunglass`,
+  `mitts`, `starsong`, `sling`, `gloves`, `cloudstep`); a tool's number is its index + 1. `EQUIPPABLE` holds the seven
+  the `tool` action uses.
+- **`equip`**: the equipped tool is the rewritable choice flag `equip` = its number (0 or absent = none). `equip(S, id)`
+  / `equipped(S)`; the first equippable tool given is equipped at once, and the journal's Items tab equips any owned one.
+  The tool ring arrives with the second equippable tool (S-122).
+- **The `tool` action** (§11; T, pad D-pad ↑, touch Tool): `useTool()` uses the context tool (`game.toolTarget.needs`,
+  owned) else the equipped one, runs its handler's `use` and emits `EV.TOOL { id }`; no tool, or a tool with no handler,
+  does nothing. `registerTool(id, { use, hold?, release? })` adds a handler (`TOOL_USE`; S-057 adds the Lantern's);
+  `toolFrame` runs `hold` while the button stays down and `release` once.
+- **Item-get**: `itemGetFor(id)` is the shipped item-get beat for any registered item (`ITEM_MODELS`, else a gift box;
+  lines `item.get.<id>.1/.2`); `itemBeats(evs)` plays the `ITEM_BEAT`s a `cond.apply` returned, one at a time (scenes,
+  Talks, quest rewards).
+
+## 15e. Quests (`js/quests.js`, module `quests` in `js/quests-mod.js`, `js/content/quests/<realm>.js`) — bible: `docs/roadmap/bible/systems.md#quests`
+
+- **Shape**: `{ id, n, kind, realm, title, owner, start, steps: [{ id, text, obj, short, vars, target, done, on,
+  hint: [nudgeId, answerId] }], reward, set, journal, adapter }`. Kinds (`KINDS`) `main`, `side`, `activity`, `errand`;
+  `n` in its kind's `N_RANGE` (main 1-99, side 101-153, activities 201-212, errands 301-302). `obj` is the objective line
+  (≤ 32 characters) and `short` the compass label (≤ 14). `target`: null, `{ npc }`, `{ spawn }`, `[x, z]` or
+  `{ realm }` (S-080). `on` is an `EV` key name, or omitted for any event. `addQuests(list)` registers them and fills
+  `QUEST_IDS`. Pure; unit-tested in `tests/quests.test.js`.
+- **Adapters**: `adapter: 'act1'` or `'errand:<id>'` makes a read-only quest derived from v6 fields: not started while
+  `start` fails, else the number of leading steps whose `done` holds, `'done'` when all do. Adapters never write
+  `S.quests`. The shipped quests are all adapters: `mq-act1` (n 1: `talk`, `seeds`, `bloom`), `errand-clover` (301) and
+  `errand-ribbit` (302). A data quest keeps its step in `S.quests[id]` (an integer, `'done'`, or absent = not started).
+- **`advance(S, ev, ctx)`**: every started, not-done data quest moves on while its step's `on` matches `ev.type` (or is
+  omitted) and its `done` holds, several steps at once if they all hold; past the last step it applies `reward`, then
+  `set`, and is `'done'`. Never backwards, no fail state. The `quests` module calls it on `TALK_END`, `ITEM_GET`,
+  `KILL`, `CHEST_OPEN`, `BOSS_DEFEATED`, `COLLECT` and `SCENE_END` (`ADVANCE_ON`; `REALM` and `PUZZLE` once those
+  events exist) and emits `EV.QUEST { id, step, done }` per moved quest, with the feed line "✿ {title}" (main) or "✿
+  Side story done: {title}" (side), the reward's item-get beats and a save. Data main quests whose `start` holds start
+  on each `EV.SAVE` and session start (`EV.QUEST { id, step: 0 }`).
+- **Objective order**: `objective(S, realm, ctx)`: (1) the active main quest whose step's target is in `realm`, or can
+  be reached from it (`ctx.reachable`); `mq-act1` answers `{ legacy: true }`, so the HUD keeps its shipped Act I rules;
+  (2) the quest whose `n` is the `track` flag; (3) null: today's rules in `hud/nav.js`. `hudObjective` turns it into the
+  objective line (`obj`, else `text`) and `questMarker` into the compass and minimap marker when the target resolves
+  (`targetPos`).
+- **`track`**: the `track` flag holds the tracked quest's `n` (0 = none); `tracked(S)` / `setTracked(S, n)`. The
+  journal's Track button sets it.
+- **Journal**: `journalQuests(S)` → `{ main, side, activities, done }` (errands sit in `side`); `doneSteps(q, step, k)`
+  → the last `k` step defs behind `step`. `G.debug.quest` lists, sets and advances quests.
+
+## 15f. Journal (`js/hud/journal.js`, `journal-items.js`, `journal-lore.js`; `js/hints.js`) — bible: `docs/roadmap/bible/systems.md#journal`, `#hints`
+
+Hoot's Field Notes (DESIGN §9.1). `ui.openJournal(tab, from)` opens it with `from` `'play'` (the `journal` action),
+`'pause'` (Field Notes) or `'map'` (the map card's `{tabNext}`); closing returns there. `ui.menu` is `'journal'` while it
+is open (`EV.MODAL { modal: 'journal' }`).
+
+- **Tabs registry**: `registerTab({ id, order, label, icon, glyph, render(S, el, journal), select(row, el, S, journal),
+  pick?(row, S, journal), input?(nav, journal) })`. `render` fills the list and returns its rows (`[]` shows the empty
+  state) or null to hide the tab; `select` fills the detail, whose `button.btn`s are its focus stops; `pick` runs on a
+  click or `{ok}` on a row; `input` sees the menu edges first. `TAB_ORDER`: Quests 10, Items 20, Bestiary 30, Lore 40,
+  Map 50, Completion 60. `icon` is an `icons_journal` atlas cell with `glyph` as its fallback (`?noassets`, a 404).
+  Shipped: Quests (`journal.js`), Items (`journal-items.js`, over `items.js journalItems`: Tools as 10 slots, Key
+  items, Consumables, Upgrades, Keepsakes worn) and Lore (`journal-lore.js`).
+- **Lore sections**: `registerLoreSection({ id, order, title, rows(S), detail(row, el, S, journal) })`; a section with no
+  rows is hidden, and the tab is hidden when every section is. Shipped: The Myth (10: the instalments heard, `inst:1-3`;
+  `.3b` when that wording was heard), Keepsakes (20: the four `SECRETS`; an unfound one is "Keepsake {n} · ???") and
+  Scenes (90: every seen, replayable scene; **Watch again** → `watchAgain(id, journal)`: the journal closes silently,
+  `game.replayScene(id)` plays it, and on its `SCENE_END` the journal reopens on that row; disabled unless
+  `game.replayCalm()`). Later steps add Bottles, Lamp Logs, Memories, Mote's Letters and Dormy's Stories as sections.
+- **Hint sources** (`js/hints.js`, pure; `tests/hints.test.js`): `askHint(S, ctx)` → `{ voice, pre, text, id, level,
+  target, source }`, level 1 the nudge and 2 the answer, from in order (1) the registered sources
+  (`registerHintSource(fn)`, `fn(S, ctx)` → `[nudgeId, answerId]` or null; a dungeon's room hints, S-059), (2) the
+  selected quest's current step `hint` (else the first active main step in reach), (3) the "nothing" line
+  `ui.ask.done.<realm>` once the land is complete, else `ui.ask.nothing.<realm>`. Never a specific collectible. The
+  voice (`HINT_VOICES`) is `shellby` while `!flag:wennaAwake`, `wenna` after (S-065 registers hers). The journal keeps
+  the reveal level per save object and `<questId>:<step>` in memory only (`askedLevel`, `forgetAsked`); asking writes
+  nothing to the save.
+- **Hoot's margin note**: `t('hoot.margin.<tab>.<act>')` (`js/cond.js` `act`), none when the id is missing.
 
 ## 16. TUNE groups (`js/tune.js`)
 
@@ -1000,6 +1173,7 @@ comparison only).
 | `flags.get(k)`, `flags.set(k, v)`, `flags.all()` | the story flags (`S.flags`): `set` → the new value, `false` for a key that fails `FLAG_KEY` or a value that is not `true` / a finite number; `v === null` deletes (debug only) |
 | `sky.moteLight(true \| false \| null)`, `day(n?)` | Mote's light forced on / off, `null` = the rule (→ `{ force, on, alpha, t, x, y }`); the day counter `S.flags['clock.day']` (sets it, → the day). `setTime` jumps do not add a day |
 | `scene.skip() → bool` | calls `game.skipScene` (null by default; a skippable running scene registers it) and returns `true`, else `false` |
+| `dialogue.pick(npcId)`, `dialogue.fallbacks()`, `hint(questId, level)` | `pick` → the entry ids `js/dialogue.js` picks now `{ main, pre, post, lines }` (§15b); `fallbacks` → how many Talks by an NPC with `talk` fell back to `lines(S)` this page (0 in normal play); `hint` → what Ask the Tree would say in the journal's context, changing nothing (§15f) |
 | `test.run(name = 'all', opts)`, `test.list()` | §18 |
 
 Namespaces added by modules:
@@ -1019,12 +1193,14 @@ Namespaces added by modules:
 | `G.debug.tree` | `boughs()` → `{ north, east, south, west }`, each blossomed or not (S-009, module `act1`) |
 | `G.debug.heal` | `heal()` → `{ woods: { ringGlow, moss }, shores: { dayLamp }, peaks: { spring } }`: the healed states shown now (S-011, module `act1`) |
 | `G.debug.thorns` | `thorns()` → `{ id: { cut, hits, blocks, ringShown, scaleY, opened, x, z } }` for every thornvine ring (S-013, module `act1`) |
+| `G.debug.quest` | `list()` → `[{ id, n, step, done }]`; `set(id, step)` a data quest's step (an integer, `'done'`, or null to clear) → the step, or `false` for an unknown or adapter quest; `advance(ev)` → the `QUEST` results of an event (an `EV` key name or `{ type, ... }`) (S-036, module `quests`, §15e) |
 
 ## 18. In-page tests (`js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js`)
 
 CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`, one matrix
-entry each: `wp1`, `wp2:1/3`–`wp2:3/3`, `wp3`–`wp7`, `wp8:1/3`–`wp8:3/3`, `wp9`, `act1`, `story`, `journal` (three times: the second with `INPAGE_VIEWPORT=390x844`, which sets the browser
-viewport; default 1280×720; the third with `INPAGE_QUERY='noassets=all'`, appended to the page URL), and `core` = `smoke look
+entry each: `wp1`, `wp2:1/3`–`wp2:3/3`, `wp3`–`wp7`, `wp8:1/3`–`wp8:3/3`, `wp9`, `act1`, `story`, `journal` three
+times (ids `journal`; `journal-phone`, with `INPAGE_VIEWPORT=390x844`, which sets the browser viewport, default
+1280×720; `journal-noassets`, with `INPAGE_QUERY='noassets=all'`, appended to the page URL), and `core` = `smoke look
 feel-basic combat-basic interact-basic save-migrate`); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
 tables, save schema, the settings store, the dynamic-resolution controller against simulated displays, the service-worker
 registration and the PWA build checks), `tests/smoke.mjs` (headless Chromium with software WebGL: New Game, then Continue a valid, a
@@ -1053,6 +1229,39 @@ in `index.html` does for the browser, because `js/world.js` reaches `js/props.js
 (`tools/build-pages.mjs`) scans every `js/**/*.js` for `from '…'` with a regular expression, comments and strings
 included, so text such as `from 'dash'` in a comment fails it: keep that pattern out of comments and messages.
 
+**The content lint** (`tests/content.test.js`, part of `bun test`, so it runs in the CI job `unit`; bible:
+`docs/roadmap/bible/systems.md#test-harness`). Each content step registers its ids in `js/content/registry.js` and its
+flags in `js/content/flags.js`, and the lint checks every table against them:
+
+- **Conditions and effects** (S-025): every condition parses (`js/cond.js` `parse`) and names known flags, errands,
+  guardians, items, quests, abilities, bosses, realms and regions; every effect parses, names known ids and is allowed
+  where it is used; a story flag is set from one place only; no debug flag (`debug:*`, `test:*`) appears in content.
+- **Flags**: every literal flag key the code reads or writes is registered (dynamic keys use an allowed prefix), and so
+  is every flag in `tests/fixtures/saves/*.json`, as saved and after loading.
+- **Text tables, rules 7a-7e** (S-032a, every `js/text/en/*.js`): 7a a `// text ids:` header, ids that match `TEXT_ID`
+  with a known prefix listed in the header, no duplicate id in or across tables; 7b a non-empty string of at most 220
+  characters, each `{token}` counting 8; 7c only `KEY_TOKENS` and `TEXT_VARS` in braces, no stray brace; 7d nothing the
+  Pages build reads as an import, `...` not `…`; 7e `~` only in Miso's lines, `!!` only in Kinako's, no line for Pip.
+  The core tables load with `js/text/index.js`.
+- **Dialogue, rule 7f** (S-032b): every entry's line ids exist, its conditions and `set` effects pass, its priority is
+  inside `PRI`, its `vars` are `VARS` providers, its frame is a `FRAMES` name, and a `once` entry's `seen:<id>` is a
+  valid flag key. Every home villager has `talk: 'home'` and port entries, and one memory line per shipped act.
+- **Scenes** (S-034): unique ids, a known `start`, `when` / `after` passing the condition and effect checks, an `auto`
+  scene's `when` with `calm`, `replay: true` unless on `NO_REPLAY`, a title, every step one of the seven kinds with known
+  fields (shot presets, anchors or cast ids, text ids, frames, fades, flag effects, emit names in
+  `SCENE_EVENT_NAMES`), at most `MAX_RUN` (4) `say` steps in a row by one speaker; every table in
+  `js/content/scenes` registered; the handovers say their shipped text word for word.
+- **Quests** (S-036, S-038b): unique ids and `n` in its kind's range, a known kind and title; every step with an id,
+  text, a two-part hint whose ids exist and a `done`; `obj` ≤ 32 and `short` ≤ 14 characters with variables filled as
+  `99`; `on` an `EV` key; `vars` `VARS` providers; no `take:` of a tool or key item; an adapter of `act1` or
+  `errand:<shipped errand>` that reads no `quest:` atom; a nudge with no key token (the answer may name one); every table
+  in `js/content/quests` registered.
+- **Legacy lines**: every `NPCS` line and M01-M02 table line is at most 220 characters with known tokens, `~` only in
+  Miso's.
+
+Each rule also has a planted-mistake test that must fail on the bad row and only there (`tests/fixtures/text/bad.js`
+for the text rules).
+
 Loaded only by `G.debug.test.run / list` (a dynamic import that needs `?debug=1`), so normal play never pays for them.
 Run them from the browser console on `http://localhost:8080/?debug=1`:
 
@@ -1070,6 +1279,7 @@ star line once at night; S-012: each villager's Act I memory line once, never in
 Hoot's star line, none before a guardian is calmed; S-013: the starter sword bouncing off a thornvine ring with its line
 and the rustle within 8 m, the Shiny Sword cutting it in three hits (the count resetting after 4 s), the gem pouch's 15
 gems once, Continue keeping both, and the rings' main-pass calls in the Woods and Shores views; starts from the `tests/fixtures/saves/act1-*.json` fixtures through `G.debug.loadSave`) |
+| in `'all'`, M05 | `story` (`js/debug/tests/story.js`, S-032b – S-036): a dialogue table entry outranks `lines(S)` and falls back to it when no entry holds; Grumble's handover as the script `handover-woods` (its boxes and end state), a replay from the journal changing nothing, a skip at any point leaving the save of the watched scene, a scene waiting out a fight, a runtime handler for every scene event name; `G.debug.give / items / equip` and a given tool surviving Continue; the `tool` action (no tool: nothing; a planted handler: `EV.TOOL`, hold, release once; the HUD slot and the touch Tool button); item-get beats from `after`, `emit: item` and a skip, once each; the quests (Track on Clover's errand puts its step on the objective line; `G.debug.quest` lists the three adapters). `journal` (`js/debug/tests/journal.js`, S-037a – S-038b; CI runs it at 1280×720, at 390×844 and with `?noassets=all`): opening from L, the pause menu, the map card's `{tabNext}` and touch Notes, and each way back; the Quests tab per fixture, Track and Show on map; the Items tab and equipping; the tab icons and the cover or their fallbacks; the Lore tab's myth, keepsakes and scenes with Watch again (save deep-equal, the journal reopened on its row, disabled when not calm); Ask the Tree's two levels, the marker, and a save left deep-equal; `hud.audit()` clean with it open |
 | heavy (run by name) | `probe` (TP arm vs colliders, `{ n }`), `sweep` (perf sweep: 9 locations × 4 directions per view, `{ modes, ms, settle, time }`), `wp1-heavy`, `wp2-heavy` (vm GPU; run at 1920×1080), `wp3-heavy` (`{ n, walks, per, tree }`), `wp4-matrix`, `wp5-heavy` (boss masher check, audio levels), `wp6-heavy` (overlap audit), `wp7-hitch` (run first in a fresh page), `wp7-sweep` (budget gate; `{ modes, locs, dirs, ms, reps, settle, time, gate }`), `wp8-perf`, `wp9-heavy` |
 
 Each test starts from a deterministic state: manual clock, `Math.random` seeded, play with no modal, cutscene or fight,
