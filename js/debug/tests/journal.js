@@ -546,6 +546,8 @@ export default function register(suite) {
         t.eq(JSON.stringify(a), JSON.stringify({ name: 'Elder Shellby', pre: 'Hmm, let me think, dear...', nudge: 'Somebody by the Tree is waiting for you, dear.', answer: '', por: true }), 'the leaf card: Shellby, his pre line and the nudge', a);
         t.eq(getComputedStyle(card().querySelector('.jpre')).fontStyle, 'italic', 'the pre line is italic');
         t.eq(read(ui).btns[1], 'Ask again', 'the button reads Ask again');
+        { const body = ui.journalEl.querySelector('.jdbody').getBoundingClientRect(), c = card().getBoundingClientRect();
+          t.ok(c.top < body.bottom - 20 && c.bottom <= body.bottom + 1, 'the card is scrolled into the detail pane\'s view', [body.top, body.bottom, c.top, c.bottom]); }
         t.eq(J(ui).btns[J(ui).f], askBtn(), 'the focus stays on it');
         const cs = getComputedStyle(card());
         if (ui.reduced) t.eq(cs.animationName, 'none', 'motion comfort: no flutter');

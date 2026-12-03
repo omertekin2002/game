@@ -135,6 +135,8 @@ registerTab({
       }
       uiSfx(next > lv ? 'uiOpen' : 'uiMove');
       J.redetail();
+      // a short page (the painted cover) shows the card below the fold: bring it up, then the answer when there is one
+      for (const e of [J.detEl.querySelector('.jask'), J.detEl.querySelector('.jask .janswer')]) if (e && e.scrollIntoView) e.scrollIntoView({ block: 'nearest' });
     });
   },
 });
