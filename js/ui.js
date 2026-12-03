@@ -23,8 +23,8 @@ import { Compass, Minimap, MapCard, navMarkers, objective, placeWaypoint } from 
 import { MenuList, SettingsCard, ControlsCard, Nav } from './hud/menus.js';
 import { trackerHtml } from './hud/tracker.js';
 import { Journal } from './hud/journal.js';
+import './hud/journal-items.js';   // registers the journal's Items tab (S-037b)
 import { equipped, item as itemDef, itemText } from './items.js';
-import { iconKey } from './tool-run.js';
 import { t as text } from './text/index.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -490,7 +490,7 @@ export class UI {
     if (force || sh.tool !== tool) {
       const it = tool && itemDef(tool), name = it ? text(itemText(S, tool, 'name')) : '';
       this.toolEl.classList.toggle('hidden', !it);
-      this.toolEl.innerHTML = it ? iconHtml(iconKey(it.icon), name, 'tico') : '';
+      this.toolEl.innerHTML = it ? iconHtml(it.icon, name, 'tico') : '';   // 'sheet:cell' (js/hud/icons.js)
       this.toolEl.title = name;
       sh.tool = tool;
     }

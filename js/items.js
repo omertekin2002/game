@@ -130,6 +130,36 @@ export function owned(S) {
   return Object.keys(ITEMS).filter((id) => has(S, id) && (!ITEMS[id].show || test(S, ITEMS[id].show)));
 }
 
+/** the journal's Items tab sections, in order (S-037b, js/hud/journal-items.js) */
+export const ITEM_SECTIONS = ['tools', 'key', 'consumables', 'upgrades', 'keepsakes'];
+const VIEW_SECTION = { potions: 'consumables', swordLevel: 'upgrades', seeds: 'key' };
+/** the Items tab section of a registry entry, or null (not listed there: furnishings) */
+export function sectionOf(it) {
+  if (!it) return null;
+  switch (it.kind) {
+    case 'tool': return 'tools';
+    case 'key': case 'delivery': return 'key';
+    case 'consumable': return 'consumables';
+    case 'upgrade': return 'upgrades';
+    case 'trim': return 'keepsakes';
+    case 'view': return VIEW_SECTION[it.view] || 'key';
+    default: return null;
+  }
+}
+/** what the journal's Items tab lists for save S → { tools: [the 10 TOOL_ORDER slots: an owned tool's id, else null],
+ *  key, consumables, upgrades, keepsakes: [ids in registry order] }. Owned items (owned(): stored ones, view items whose
+ *  `show` holds) are listed; a view item with no `show` (the potion, the sword) always is, with its count */
+export function journalItems(S) {
+  const own = new Set(owned(S));
+  const out = { tools: TOOL_ORDER.map((id) => (item(id) && own.has(id) ? id : null)), key: [], consumables: [], upgrades: [], keepsakes: [] };
+  for (const id of Object.keys(ITEMS)) {
+    const it = ITEMS[id], sec = sectionOf(it);
+    if (!sec || sec === 'tools') continue;
+    if (own.has(id) || (it.kind === 'view' && !it.show)) out[sec].push(id);
+  }
+  return out;
+}
+
 /** equip an owned equippable tool: sets the flag `equip` to its number → true, or false (nothing changes) */
 export function equip(S, id) {
   if (!EQUIPPABLE.includes(id) || !has(S, id)) return false;

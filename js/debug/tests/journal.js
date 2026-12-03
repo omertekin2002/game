@@ -8,8 +8,14 @@
 //            Show on map drops the map marker on a step's target; hud.audit() is clean with it open (at this viewport);
 //            touch: the Notes button sits among the top buttons with the audit clean, and a tap opens it;
 //            closing leaves no menu, the world running, and the closing press never swings.
+//            S-037b: the Items tab lists the carried seeds, the potion count and the sword level, with ten leaf-outline
+//            tool slots; with the Lantern, picking it ({ok}, a click, Equip) sets equip = 1 and the HUD slot shows it; the
+//            tab icons are icons_journal cells and the card wears ui_journal_cover, or (?noassets, via INPAGE_QUERY) the
+//            glyphs and the CSS spread.
+import { Assets } from '../../assets.js';
 import { EV } from '../../events.js';
 import { audit } from '../../hud/hud.js';
+import { sheetReady } from '../../hud/icons.js';
 import { addQuests, removeQuests, start as startQuest } from '../../quests.js';
 import { t as text } from '../../text/index.js';
 
@@ -42,6 +48,34 @@ function read(ui) {
     tabs: [...ui.journalEl.querySelectorAll('.jtab')].map((b) => b.dataset.t + (b.classList.contains('on') ? '*' : '')),
   };
 }
+/** the Items tab: the tool tiles, the rows by section with their stat line, and the detail */
+function readItems(ui) {
+  const L = ui.journalEl.querySelector('.jlist'), D = ui.journalEl.querySelector('.jdbody');
+  const rows = [];
+  let sec = '';
+  for (const e of L.querySelectorAll('.jsec, .jrow.jitem')) {
+    if (e.classList.contains('jsec')) sec = e.textContent;
+    else rows.push({ name: e.querySelector('.jtt').textContent, stat: (e.querySelector('.jist') || {}).textContent || '', sec, i: +e.dataset.i });
+  }
+  return {
+    tools: [...L.querySelectorAll('.jtools > *')].map((e) => (e.classList.contains('jtool') ? e.dataset.id + (e.classList.contains('eq') ? '*' : '') : (e.querySelector('.jleaf') ? 'leaf' : '?'))),
+    secs: [...L.querySelectorAll('.jsec')].map((e) => e.textContent), rows,
+    name: (D.querySelector('.jdt') || {}).textContent || '', desc: (D.querySelector('.jdesc') || {}).textContent || '',
+    stat: (D.querySelector('.jstat') || {}).textContent || '', hint: (D.querySelector('.jhint') || {}).textContent || '',
+    chip: (D.querySelector('.jchip.eqp') || {}).textContent || '', big: !!D.querySelector('.ico.jibig'),
+    btns: [...D.querySelectorAll('button.btn')].map((b) => b.textContent), margin: ui.journalEl.querySelector('.jmargin').textContent,
+  };
+}
+/** give the Lantern with nothing equipped (give equips the first tool: undo that) */
+function lanternUnequipped(t) {
+  const { game, ui, D } = t;
+  D.give('lantern');
+  delete game.S.flags.equip;
+  ui.updateHud(game.S, true);
+}
+const dropLantern = (t) => { const S = t.game.S; delete S.items.lantern; delete S.flags.equip; t.ui.updateHud(S, true); };
+/** is a ui key in the manifest (not dropped by ?noassets, not failed)? */
+const art = (key) => !!Assets.url('ui', key);
 const objLine = (t) => { const ui = t.ui; ui.markersDirty = true; ui.objT = 1; t.frames(2); return ui.objEl.textContent; };
 
 export default function register(suite) {
@@ -54,7 +88,7 @@ export default function register(suite) {
       t.ok(game.clock.hold, 'the world pauses like under any menu');
       t.eq(ui.journalEl.querySelector('h2').textContent, 'Hoot\'s Field Notes', 'the title');
       let r = read(ui);
-      t.eq(r.tabs.join(), 'quests*', 'one tab, Quests, on');
+      t.eq(r.tabs.join(), 'quests*,items', 'Quests (on), then Items');
       t.eq(JSON.stringify(r.rows.map((x) => [x.title, x.sec, x.chips.join('+')])), JSON.stringify([['The Sneeze', 'Main', 'Starseed Isle']]), 'Act I under Main with its realm chip', r.rows);
       t.eq(r.step, 'Bring the three Starseeds home to the pedestal (0 of 3).', 'act1-fresh (intro done): the seeds step');
       t.eq(r.margin, 'Every quest ends somewhere. I have checked most of them.', 'Hoot\'s margin note for act 1');
@@ -185,12 +219,105 @@ export default function register(suite) {
         t.eq(ui.menu, 'journal', 'the journal stays open');
       } finally { ui.closeMenu(true); removeQuests([id]); delete S.quests[id]; delete S.waypoint; t.frames(1); }
     }],
+    ['items tab lists potions, sword, carried seeds', async (t) => {
+      const { ui, D } = t;
+      load(t, await fixture('act1-3carried'));
+      D.press('journal', 0); t.frames(2);
+      D.press('view', 0); t.frames(2);              // {tabNext}
+      t.eq(J(ui).tab, 'items', '{tabNext} moves to Items');
+      let r = readItems(ui);
+      t.eq(r.tools.join(), Array(10).fill('leaf').join(), 'ten empty tool slots, each a leaf outline', r.tools);
+      t.eq(r.secs.join('|'), 'Tools|Key items|Consumables|Upgrades', 'the sections (no Keepsakes worn yet)');
+      t.eq(JSON.stringify(r.rows.map((x) => [x.sec, x.name, x.stat])), JSON.stringify([['Key items', 'Sea Starseed', ''], ['Consumables', 'Potion', 'Carried: 0'], ['Upgrades', 'Shiny Sword', 'Reach: 2.0 m']]),
+        'the carried Sea Starseed (the two placed seeds are not listed), the potion count and the sword level', r.rows);
+      t.eq(r.margin, 'A satchel holds everything. Probably. I have not checked the bottom.', 'Hoot\'s margin note');
+      t.eq([r.name, r.desc, r.big].join('|'), 'Sea Starseed|Bring it to the pedestal by the Great Tree.|true', 'the first row\'s detail: a big icon, name and desc');
+      const leaf = ui.journalEl.querySelector('.jleaf'), ls = getComputedStyle(leaf);
+      t.ok(leaf.offsetWidth === 48 && leaf.offsetHeight === 48 && ls.borderTopStyle === 'dashed' && ls.borderTopColor === 'rgb(200, 184, 144)', 'a 48 px dashed #c8b890 leaf outline', [leaf.offsetWidth, ls.borderTopStyle, ls.borderTopColor]);
+      J(ui).select(r.rows.find((x) => x.name === 'Potion').i); t.frames(1);
+      r = readItems(ui);
+      t.eq([r.name, r.stat, r.hint, r.btns.join()].join('|'), 'Potion|Carried: 0||', 'the potion\'s detail: its stat line, no tool hint, no buttons');
+      const ic = ui.journalEl.querySelector('.jdbody .jibig');   // layout size (the card may still be scaling in)
+      if (innerWidth > 640) t.ok(ic.offsetWidth === 128 && ic.offsetHeight === 128, 'the detail icon is 128 px', [ic.offsetWidth, ic.offsetHeight]);
+      ui.closeMenu(true); t.frames(1);
+      load(t, await fixture('act1-fresh'));
+      D.press('journal', 0); t.frames(2); J(ui).setTab('items'); t.frames(1);
+      r = readItems(ui);
+      t.eq(JSON.stringify(r.rows.map((x) => [x.name, x.stat])), JSON.stringify([['Potion', 'Carried: 0'], ['Pip\'s Sword', 'Reach: 1.6 m']]), 'act1-fresh: no seed carried, the level-1 sword', r.rows);
+      t.eq(r.secs.join('|'), 'Tools|Consumables|Upgrades', 'and no Key items section');
+      ui.closeMenu(true); t.frames(1);
+    }],
+    ['selecting a tool equips it', async (t) => {
+      const { game, ui, D } = t;
+      load(t, await fixture('act1-fresh'));
+      const S = game.S;
+      try {
+        lanternUnequipped(t);
+        t.ok(ui.toolEl.classList.contains('hidden'), 'nothing equipped: the HUD tool slot is hidden');
+        D.press('journal', 0); t.frames(2); J(ui).setTab('items'); t.frames(1);
+        let r = readItems(ui);
+        t.eq(r.tools.join(), ['lantern', ...Array(9).fill('leaf')].join(), 'the Lantern in tool slot 1, nine leaf outlines', r.tools);
+        t.eq(ui.journalEl.querySelector('.jtool .jtn').textContent, 'Glowbud Lantern', 'its tile shows its name');
+        t.eq(J(ui).sel, 0, 'the Lantern is the first row');
+        t.eq([r.name, r.stat, r.hint, r.chip, r.btns.join()].join('|'), 'Glowbud Lantern|Light: 6 m|Press T to use it.||Equip', 'its detail: stat, the tool hint, Equip');
+        D.press('interact', 0); t.frames(1);         // {ok} on the list picks it
+        t.eq(S.flags.equip, 1, 'equip = 1');
+        r = readItems(ui);
+        t.eq([r.tools[0], r.chip, r.btns.join()].join('|'), 'lantern*|Equipped|', 'the Equipped chip replaces Equip');
+        t.ok(!ui.toolEl.classList.contains('hidden') && ui.toolEl.title === 'Glowbud Lantern', 'the HUD slot shows the Lantern at once', [ui.toolEl.className, ui.toolEl.title]);
+        t.eq(ui.menu, 'journal', 'the journal stays open');
+        // a click on the tile does the same
+        ui.closeMenu(true); t.frames(1);
+        delete S.flags.equip; ui.updateHud(S, true);
+        D.press('journal', 0); t.frames(2); J(ui).setTab('items'); t.frames(1);
+        ui.journalEl.querySelector('.jtool').click(); t.frames(1);
+        t.eq(S.flags.equip, 1, 'a click on the tile equips it');
+        ui.closeMenu(true); t.frames(1);
+        // and the Equip button
+        delete S.flags.equip; ui.updateHud(S, true);
+        D.press('journal', 0); t.frames(2); J(ui).setTab('items'); t.frames(1);
+        ui.journalEl.querySelector('.jdbody [data-a="equip"]').click(); t.frames(1);
+        t.eq(S.flags.equip, 1, 'Equip equips it');
+        t.ok(!ui.toolEl.classList.contains('hidden'), 'and the HUD slot shows it');
+      } finally { if (ui.menu) ui.closeMenu(true); dropLantern(t); t.frames(1); }
+    }],
+    ['tab icons from icons_journal (glyphs without it); the painted cover (the CSS spread without it)', async (t) => {
+      const { ui, D } = t;
+      load(t, await fixture('act1-fresh'));
+      const icons = art('icons_journal'), cover = art('ui_journal_cover');
+      t.note('art', { icons, cover, noassets: Assets.noassets });
+      if (icons) t.eq(await sheetReady('icons_journal'), 'ok', 'the icon sheet loaded');
+      if (cover) for (let i = 0; i < 100 && J(ui).cover === 'loading'; i++) await t.wait(50);
+      D.press('journal', 0); t.frames(2);
+      const tabs = [...ui.journalEl.querySelectorAll('.jtab')].map((b) => {
+        const ico = b.querySelector('.ico.jtico'), cell = ico && ico.querySelector('.icell');
+        return { t: b.dataset.t, img: !!cell && !ico.classList.contains('noimg'), glyph: ico ? ico.querySelector('.ifb').textContent : '', shown: ico ? getComputedStyle(ico.querySelector('.ifb')).display !== 'none' : false, bg: cell ? cell.style.backgroundImage : '' };
+      });
+      t.eq(tabs.map((x) => x.t + ':' + x.glyph).join(), 'quests:✎,items:▣', 'each tab has its icon box with its fallback glyph', tabs);
+      if (icons) {
+        t.ok(tabs.every((x) => x.img && !x.shown && /icons_journal\.webp/.test(x.bg)), 'the icons_journal cells show; the glyphs hide', tabs);
+        const pos = ui.journalEl.querySelector('.jtab[data-t="items"] .icell').style.backgroundPosition;
+        t.eq(pos, '20% 0%', 'tab_items is the second cell of the 6-wide sheet', pos);
+      } else t.ok(tabs.every((x) => !x.img && x.shown), 'without the sheet the glyphs show', tabs);
+      const card = ui.journalEl.querySelector('.card'), cs = getComputedStyle(card);
+      if (cover && innerWidth > 640) {
+        t.ok(card.classList.contains('jcover') && /ui_journal_cover\.webp/.test(cs.backgroundImage), 'the cover painting is the card\'s background', cs.backgroundImage);
+        t.eq(cs.borderTopWidth, '0px', 'and the CSS border steps aside');
+      } else if (innerWidth > 640) {
+        t.ok(!card.classList.contains('jcover') && cs.backgroundImage === 'none', 'no cover: the CSS spread', cs.backgroundImage);
+        t.ok(cs.borderTopWidth === '18px' && cs.borderTopColor === 'rgb(138, 168, 60)' && cs.borderTopLeftRadius === '14px', 'an 18 px #8aa83c border, radius 14', [cs.borderTopWidth, cs.borderTopColor, cs.borderTopLeftRadius]);
+        t.eq(cs.backgroundColor, 'rgb(253, 246, 227)', 'cream pages');
+      } else t.ok(cs.backgroundImage === 'none' && cs.borderTopWidth === '0px', 'a phone: the full-screen CSS spread', [cs.backgroundImage, cs.borderTopWidth]);
+      ui.closeMenu(true); t.frames(1);
+    }],
     ['hud.audit() is clean with the journal open (this viewport); the card keeps its size', async (t) => {
       const { ui, D } = t;
       load(t, await fixture('act1-3carried'));
       const out = [];
       const A = async (name) => { await t.wait(380); await t.nextFrame(); t.settle(); const a = audit(); out.push([name, a.count, a.list]); };
       D.press('journal', 0); t.frames(2); await A('journal-play');
+      J(ui).setTab('items'); t.frames(1); await A('journal-items');
+      J(ui).setTab('quests'); t.frames(1);
       const r = ui.journalEl.querySelector('.card').getBoundingClientRect(), W = innerWidth, H = innerHeight;
       t.note('card', [Math.round(r.width), Math.round(r.height), W, H, ui.u]);
       if (W <= 640) t.ok(Math.abs(r.width - W) <= 1 && Math.abs(r.height - H) <= 1, 'a phone: the card fills the screen', [r.width, r.height, W, H]);

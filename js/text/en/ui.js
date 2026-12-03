@@ -19,10 +19,20 @@ export default {
   'ui.journal.tracking': 'Tracking',
   'ui.journal.showmap': 'Show on map',
   'ui.journal.empty.quests': 'Nothing to do? Hoo! Go and look at something.',
+  // the Items tab (S-037b, js/hud/journal-items.js)
+  'ui.journal.sec.tools': 'Tools',
+  'ui.journal.sec.key': 'Key items',
+  'ui.journal.sec.consumables': 'Consumables',
+  'ui.journal.sec.upgrades': 'Upgrades',
+  'ui.journal.sec.keepsakes': 'Keepsakes worn',
+  'ui.journal.tooluse': 'Press {tool} to use it.',
+  'ui.journal.equip': 'Equip',
+  'ui.journal.equipped': 'Equipped',
   'ui.pause.journal': 'Field Notes',
   'ui.map.tab.map': 'Map',
   'ui.realm.home': 'Starseed Isle',
 
   // Hoot's margin notes: hoot.margin.<tab>.<act> (js/cond.js act)
   'hoot.margin.quests.1': 'Every quest ends somewhere. I have checked most of them.',
+  'hoot.margin.items.1': 'A satchel holds everything. Probably. I have not checked the bottom.',
 };
