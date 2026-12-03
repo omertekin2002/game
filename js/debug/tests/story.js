@@ -13,6 +13,9 @@
 //           handler it uses it (EV.TOOL, hold while held, release once), the HUD slot and the touch Tool button show, and
 //           the HUD audit stays clean. A give: of a beat item in a scene's `after`, an emit: item, and a skip each show
 //           the item-get once.
+//           The quests (S-036): after the bloom with Clover's errand under way (two shells found), tracking it (flag
+//           track = 301) makes the objective line read its step ("Rainbow shells · 2 of 5", no distance); untracked,
+//           the line is today's "The isle is blooming ✿". G.debug.quest lists the three adapters.
 // Later story steps add their tests here (systems.md#test-harness: journal, species and the rest get their own suites).
 import { NPCS, SAVE_KEY, SEEDS } from '../../data.js';
 import { addDialogue, entriesFor, removeDialogue } from '../../dialogue.js';
@@ -31,6 +34,10 @@ let fresh = null;
 async function freshSave() {
   if (!fresh) fresh = await (await fetch(new URL('../../../tests/fixtures/saves/act1-fresh.json', import.meta.url))).json();
   return structuredClone(fresh);
+}
+/** a save fixture by name (fetched from the served repo) → a fresh copy */
+async function fixtureSave(name) {
+  return (await fetch(new URL(`../../../tests/fixtures/saves/${name}.json`, import.meta.url))).json();
 }
 /** Continue `obj` (G.debug.loadSave) and run the session fade-in and its greeting out */
 function load(t, obj) {
@@ -390,9 +397,27 @@ export default function register(suite) {
         for (const k of ['scene:test.give', 'scene:test.both', 'scene:test.skip', 'scene:test.open']) delete game.S.flags[k];
       }
     }],
+    ['tracked errand drives the objective line (S-036)', async (t) => {
+      const { game, D, ui } = t;
+      load(t, await fixtureSave('act1-bloomed'));
+      const S = game.S, read = () => { ui.markersDirty = true; ui.objT = 1; t.frames(2); return ui.objEl.textContent; };
+      t.eq(read(), 'The isle is blooming ✿', 'after the bloom, nothing tracked: today\'s line');
+      S.errands = { ...S.errands, clover: 1 };
+      S.shells = { ...S.shells, shell1: true, shell2: true };
+      game.syncErrands();
+      t.eq(read(), 'The isle is blooming ✿', 'Clover\'s errand under way but not tracked: the same line');
+      t.eq(D.flags.set('track', 301), 301, 'track the errand');
+      t.eq(read(), 'Rainbow shells · 2 of 5', 'the tracked errand drives the objective line, with no distance');
+      t.ok(ui.obj && ui.obj.id === 'quest-errand-clover' && !ui.markers.some((m) => m.id === ui.obj.id), 'no compass marker for a step with no target', ui.obj);
+      const list = D.quest.list();
+      t.eq(JSON.stringify(list.map((q) => [q.id, q.step])), JSON.stringify([['mq-act1', 'done'], ['errand-clover', 0], ['errand-ribbit', null]]), 'G.debug.quest.list() derives the adapters', list);
+      t.eq(D.quest.set('errand-clover', 1), false, 'an adapter is read-only');
+      D.flags.set('track', 0);
+      t.eq(read(), 'The isle is blooming ✿', 'untracked: today\'s line again');
+    }],
     ['every scene event the lint knows has a runtime handler (S-034)', (t) => {
       for (const n of [...SCENE_EVENT_NAMES, 'sfx.bossSit']) t.ok(typeof sceneEvent(n) === 'function', 'SCENE_EVENTS handles ' + n);
       t.ok(sceneEvent('fx.nope') === null && sceneEvent('nope') === null, 'an unknown name has none');
     }],
-  ], { desc: 'Story systems: the dialogue tables (S-032b, S-033b), the scene scripts (S-034), the items (S-035a), the tool action (S-035b)', prepare: { view: 'fp', pose: 'spawn', god: true } });
+  ], { desc: 'Story systems: the dialogue tables (S-032b, S-033b), the scene scripts (S-034), the items (S-035a), the tool action (S-035b), the quests (S-036)', prepare: { view: 'fp', pose: 'spawn', god: true } });
 }

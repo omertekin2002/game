@@ -13,7 +13,8 @@ import wp7 from './perf/perf.js';        // WP7 perf
 import wp8 from './atmo.js';             // WP8 atmosphere
 import wp9 from './world-mod.js';        // WP9 world content
 import act1 from './act1-mod.js';        // Act I deepened (S-009 seed boughs)
+import quests from './quests-mod.js';
 
-export const MODULES = [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1];
+export const MODULES = [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, quests];
 
 export const HOOKS = ['attach', 'onSession', 'onTitle', 'onModal', 'onResize', 'frameInput', 'beforeStep', 'intent', 'afterStep', 'beforeCamera', 'afterCamera', 'afterRender'];

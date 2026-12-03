@@ -12,6 +12,8 @@
 //    Which rows may carry which effect ("allowed on", systems.md) is the content lint's job, not apply's.
 //  parse(atom) / parseEffect(effect) → the parsed form the lint checks ids on. An unknown atom or effect throws.
 //    One leading `!` negates any atom (S-032b): parse sets `neg` and test inverts it. `!!x` is an unknown atom.
+//  setQuestStep(fn): the `quest:` atoms read a quest's step through fn(S, id) (S-036: js/quests.js stepOf, so an adapter
+//    quest's derived step counts; quests.js imports this module, so it hands the hook in rather than being imported).
 import { CFG, REGIONS, SEED_ORDER, errands, progress, rematch, shop } from './data.js';
 import { TRAVEL_KEY } from './content/registry.js';
 import { matchFlag } from './content/flags.js';
@@ -179,7 +181,7 @@ function holdsAtom(S, p, ctx) {
     case 'item': return itemCount(S, p.id) >= p.n;   // js/items.js count: capped at the stack; a view item reads its field
     case 'ability': return obj(S.abilities)[p.id] === true;
     case 'quest': {
-      const q = obj(S.quests)[p.id];
+      const q = questStep(S, p.id);
       if (p.op === 'done') return q === 'done';
       if (p.op === 'active') return Number.isInteger(q);
       return q === 'done' || (Number.isInteger(q) && q >= p.n);
@@ -209,6 +211,11 @@ function holdsAtom(S, p, ctx) {
   }
   return unknown('atom', p.atom);
 }
+/** the step the `quest:` atoms read: S.quests[id] until js/quests.js sets its stepOf (S-036) */
+const savedStep = (S, id) => obj(S.quests)[id];
+let questStep = savedStep;
+/** fn(S, id) → an integer step, 'done' or undefined (not started); null restores the plain S.quests read */
+export function setQuestStep(fn) { questStep = typeof fn === 'function' ? fn : savedStep; }
 const hourOf = (S, ctx) => (typeof ctx.hour === 'number' ? ctx.hour : (S.tod || 0) * 24);
 
 /** does condition `cond` hold for save S (ctx = { realm, region, hour, calm } for in:, tod:, hour and calm)? Pure */
