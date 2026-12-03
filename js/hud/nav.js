@@ -326,6 +326,14 @@ export class Minimap {
 }
 
 // ------------------------------------------------------------------ the parchment map card
+/** the waypoint code the map card's confirm runs (and UI.setWaypoint, S-037a's Show on map): a marker at (x, z) inside the
+ *  island; toggle: placed on the current one (within 7 m) removes it instead → the marker in S.waypoint now, or null */
+export function placeWaypoint(S, x, z, toggle = true) {
+  const wp = S.waypoint;
+  if (wp && Math.hypot(wp.x - x, wp.z - z) < 7) { if (!toggle) return wp; delete S.waypoint; return null; }
+  if (Math.abs(x) < HALF && Math.abs(z) < HALF) S.waypoint = { x: +x.toFixed(1), z: +z.toFixed(1) };
+  return S.waypoint || null;
+}
 export class MapCard {
   constructor(card) {
     this.card = card;
@@ -355,9 +363,8 @@ export class MapCard {
   place(x, z) {
     const S = this.ctx && this.ctx.S;
     if (!S) return;
-    const wp = S.waypoint;
-    if (wp && Math.hypot(wp.x - x, wp.z - z) < 7) { delete S.waypoint; this.onChange && this.onChange(null); }
-    else if (Math.abs(x) < HALF && Math.abs(z) < HALF) { S.waypoint = { x: +x.toFixed(1), z: +z.toFixed(1) }; this.onChange && this.onChange(S.waypoint); }
+    const had = S.waypoint || null, wp = placeWaypoint(S, x, z);
+    if (wp !== had) this.onChange && this.onChange(wp);
     this.ctx.list = navMarkers(this.ctx.W, S);
     this.draw();
   }

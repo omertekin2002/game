@@ -44,6 +44,7 @@ import wp8 from './tests/wp8.js';
 import wp9 from './tests/wp9.js';
 import act1 from './tests/act1.js';
 import story from './tests/story.js';
+import journal from './tests/journal.js';
 
 const D2R = Math.PI / 180;
 const SUITES = new Map();
@@ -1079,6 +1080,6 @@ suite('sweep', [
 ], { desc: 'perf sweep for baselines (WP7 extends it; ≈ 2 min)', heavy: true });
 
 // ------------------------------------------------------------------ work packages (one file each, no shared edits)
-for (const reg of [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, story]) {
+for (const reg of [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, story, journal]) {
   try { reg(suite); } catch (e) { console.error('[Starseed] test registration', e); }
 }

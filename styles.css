@@ -558,6 +558,68 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 .legend span { display: inline-flex; align-items: center; gap: 4px; }
 .lico { width: 22px; height: 22px; }
 .mhint { margin-top: 4px; }
+/* the map card's tab strip "Map · Field Notes" (S-037a): Field Notes opens the journal ({tabNext} on a pad) */
+#mapview .mhead { flex-direction: column; }
+.mtabs { display: flex; gap: 6px; justify-content: center; margin: 0 0 6px; }
+.mtab { font: 600 14px var(--font); color: var(--brown); background: #f3e6c4; border: 2px solid #d9b98a; border-radius: 12px; padding: 2px 12px; cursor: pointer; }
+.mtab.on { background: #8aa83c; border-color: #6f8a2e; color: #fff; cursor: default; }
+
+/* Hoot's Field Notes (S-037a, js/hud/journal.js): a two-page spread, 1120 × 680 px at 1080p (--u carries the HUD size),
+   the list page and the detail page over a 2 px gutter, tabs as paper tags along the top (the selected one raised 4 px,
+   leaf green), Hoot's margin note at the foot of the detail page. Its paper cover and tab icons arrive in S-037b: this is
+   their fallback. At ≤ 640 px wide it fills the screen and the list sits over the detail (at most 40 % of the height) */
+#journal .card.journal { --jc: #fdf6e3; --ji: #5a3e2b; --jg: #e6d6b0; width: min(calc(1000px * var(--u)), calc(100vw - 24px)); height: min(calc(607px * var(--u)), calc(100dvh - 24px - var(--st) - var(--sb)));
+  display: flex; flex-direction: column; text-align: left; padding: 14px 20px 12px; background: var(--jc); color: var(--ji); font-family: var(--font); overflow: hidden; }
+#journal .jhead { display: flex; align-items: flex-end; gap: 6px 14px; flex-wrap: wrap; border-bottom: 2px solid var(--jg); }
+#journal .jhead h2 { margin: 0 0 6px; font-size: 28px; color: var(--ji); }
+#journal .jtabs { display: flex; gap: 4px; margin-left: auto; align-items: flex-end; padding-top: 4px; }
+#journal .jtab { font: 600 15px var(--font); color: var(--ji); background: #f3e6c4; border: 2px solid var(--jg); border-bottom: 0; border-radius: 12px 12px 0 0; padding: 4px 14px 5px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; transition: transform 0.15s; }
+#journal .jtab.on { background: #8aa83c; border-color: #6f8a2e; color: #fff; transform: translateY(-4px); }
+#journal .jtico { width: 20px; height: 20px; }
+#journal .jtico.noimg { display: none; }
+#journal .jbody { flex: 1; min-height: 0; display: grid; grid-template-columns: min(calc(420px * var(--u)), 42%) minmax(0, 1fr); margin-top: 8px; }
+#journal .jlist { overflow: auto; min-height: 0; padding: 2px 10px 6px 2px; scrollbar-width: thin; scrollbar-color: #d9b98a transparent; overscroll-behavior: contain; }
+#journal .jdetail { display: flex; flex-direction: column; min-height: 0; border-left: 2px solid var(--jg); padding: 2px 4px 0 18px; }
+#journal .jdbody { flex: 1; min-height: 0; overflow: auto; }
+#journal .jmargin { font-style: italic; color: #7a6670; font-size: 0.85em; padding: 8px 0 2px; }
+#journal .jmargin:empty { display: none; }
+#journal .jsec { margin: 10px 0 4px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+#journal .jsec:first-child { margin-top: 2px; }
+#journal .jrow { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 5px 10px; border-radius: 14px; border: 2px solid transparent; cursor: pointer; }
+#journal .jrow.sel { background: #f3ead0; }
+#journal .jrow.foc { border-color: #8aa83c; }
+#journal .jrow.done .jtt { opacity: 0.6; }
+#journal .jpor { position: relative; width: 40px; height: 40px; border-radius: 50%; background: #fffaf0; border: 2px solid #d9b98a; display: grid; place-items: center; overflow: hidden; }
+#journal .jpor img { width: 100%; height: 100%; object-fit: contain; }
+#journal .jpor b { display: none; font-size: 18px; color: var(--ji); }
+#journal .jpor.nop { background: var(--jc); }
+#journal .jpor.nop b { display: block; }
+#journal .jrt { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+#journal .jtt { font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#journal .jchips { display: flex; gap: 4px; flex-wrap: wrap; }
+#journal .jchip { font-size: 11px; font-weight: 700; padding: 0 7px; border-radius: 8px; background: #efe2bf; color: #7a5a3a; }
+#journal .jchip.errand { background: #f6d9a8; }
+#journal .jpin { display: none; color: #8aa83c; font-style: normal; font-size: 18px; }
+#journal .jrow.tracked .jpin { display: block; }
+#journal .jdt { margin: 2px 0 8px; font-size: 24px; color: var(--ji); }
+#journal .jstep { margin: 0 0 10px; font-size: 18px; line-height: 1.4; }
+#journal .jpast { list-style: none; margin: 0 0 12px; padding: 0; }
+#journal .jpast li { text-decoration: line-through; opacity: 0.6; font-size: 15px; line-height: 1.35; margin: 0 0 4px; }
+#journal .jbtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+#journal .jtrack.on { background: linear-gradient(#f2fadf, #cfe59a); }
+#journal .jempty { padding: 24px 8px; text-align: center; color: var(--muted); font-style: italic; }
+#journal .cfoot { margin-top: 8px; }
+@media (max-width: 640px) {
+  #journal .card.journal { width: 100vw; height: 100dvh; max-width: none; max-height: none; border-radius: 0; border-width: 0;
+    padding: calc(10px + var(--st)) calc(12px + var(--sr)) calc(10px + var(--sb)) calc(12px + var(--sl)); }
+  #journal .jhead h2 { font-size: 22px; }
+  #journal .jtabs { margin-left: 0; }
+  #journal .jbody { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  #journal .jlist { max-height: 40dvh; border-bottom: 2px solid var(--jg); padding: 2px 2px 8px; }
+  #journal .jdetail { border-left: 0; padding: 8px 2px 0; }
+  #journal .jdt { font-size: 20px; } #journal .jstep { font-size: 16px; }
+}
 
 /* ending card over the ending painting */
 #ending .eart { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity 1.2s; }
@@ -675,7 +737,8 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #touch .tb.map { right: calc(60px + var(--sr)); top: calc(8px + var(--st)); }
 #touch .tb.view { right: calc(14px + var(--sr)); top: calc(56px + var(--st)); }
 #touch .tb.pot { right: calc(60px + var(--sr)); top: calc(56px + var(--st)); }
-#touch .tb.lock { right: calc(106px + var(--sr)); top: calc(8px + var(--st)); }
+#touch .tb.lock { right: calc(152px + var(--sr)); top: calc(8px + var(--st)); }
+#touch .tb.jnl { right: calc(106px + var(--sr)); top: calc(8px + var(--st)); }   /* S-037a: Notes beside Map (Lock moves one over) */
 #touch .tb.tool { right: calc(106px + var(--sr)); top: calc(56px + var(--st)); }   /* S-035b: beside the potion, under Lock */
 /* desktop-size touch screens (tablets): the small buttons go under the minimap */
 #ui.lay-desk #touch .tops .tb { margin-top: calc(196px * var(--u)); }
@@ -845,6 +908,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #ui.lay-port #touch .tb.pot { right: calc(60px + var(--sr)); top: auto; bottom: calc(238px + var(--sb)); }
 #ui.lay-port #touch .tb.lock { right: calc(106px + var(--sr)); top: auto; bottom: calc(238px + var(--sb)); }
 #ui.lay-port #touch .tb.tool { right: calc(152px + var(--sr)); top: auto; bottom: calc(238px + var(--sb)); }   /* the small row, beside Lock: above it the coach line */
+#ui.lay-port #touch .tb.jnl { right: calc(152px + var(--sr)); top: calc(12px + var(--st)); }   /* S-037a: the top row, past Map and the tool slot */
 /* the tool slot: the top row, left of Map (Lock sits low in portrait), clear of the hearts and the counters */
 #ui.lay-port #toolslot { right: calc(106px + var(--sr)); bottom: auto; top: calc(12px + var(--st)); width: 40px; height: 40px; border-width: 3px; }
 

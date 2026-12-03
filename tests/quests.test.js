@@ -1,5 +1,6 @@
 // js/quests.js (S-036): the registry, the adapters (Act I and the two errands) on every save fixture, data quests
-// (start, advance, reward once, never back, no fail), the quest: atoms through stepOf, and the objective line's order.
+// (start, advance, reward once, never back, no fail), the quest: atoms through stepOf, and the objective line's order;
+// the journal's Quests sections, done steps and the track flag (S-037a).
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { CFG } from '../js/data.js';
@@ -7,7 +8,8 @@ import { freshState, loadSave } from '../js/save.js';
 import { QUEST_IDS } from '../js/content/registry.js';
 import { apply, test as cond } from '../js/cond.js';
 import {
-  KINDS, N_RANGE, QUESTS, TRACK_FLAG, active, addQuests, advance, byN, hudObjective, objective, quest, questMarker, removeQuests, start, stepOf, targetPos,
+  JOURNAL_SECTIONS, KINDS, N_RANGE, QUESTS, TRACK_FLAG, active, addQuests, advance, byN, doneSteps, hudObjective, journalQuests, objective, quest, questMarker,
+  removeQuests, setTracked, start, stepOf, targetPos, tracked,
 } from '../js/quests.js';
 
 const FIXTURES = new URL('./fixtures/saves/', import.meta.url);
@@ -232,5 +234,54 @@ describe('the objective line', () => {
     expect(questMarker({ id: 'quest-a', x: NaN, z: 2, text: 'x' })).toBe(null);
     expect(questMarker({ id: 'quest-a', x: 1, z: 2, text: 'Go', short: '' })).toEqual({ id: 'quest-a', kind: 'quest', icon: 'icon_waypoint', x: 1, z: 2, name: 'Go' });
     expect(questMarker(null)).toBe(null);
+  });
+});
+
+describe('the journal (S-037a)', () => {
+  const rows = (sec) => sec.map((r) => [r.quest.id, r.step]);
+  test('sections: Act I in Main on every Act I fixture, started errands in Side, finished quests in Done', () => {
+    expect(JOURNAL_SECTIONS).toEqual(['main', 'side', 'activities', 'done']);
+    expect(rows(journalQuests(save()).main)).toEqual([['mq-act1', 0]]);          // a new game, before Shellby's talk
+    expect(rows(journalQuests(fixture('act1-fresh')).main)).toEqual([['mq-act1', 1]]);
+    expect(rows(journalQuests(fixture('act1-2seed')).main)).toEqual([['mq-act1', 1]]);
+    expect(rows(journalQuests(fixture('act1-3carried')).main)).toEqual([['mq-act1', 2]]);
+    const B = journalQuests(fixture('act1-bloomed'));
+    expect([B.main, B.side, B.activities]).toEqual([[], [], []]);
+    expect(rows(B.done)).toEqual([['mq-act1', 'done']]);
+    const S = fixture('act1-2seed');
+    S.errands = { ribbit: 1, clover: 2 };
+    S.shells = shells(5);
+    const J = journalQuests(S);
+    expect(rows(J.side)).toEqual([['errand-ribbit', 0]]);
+    expect(rows(J.done)).toEqual([['errand-clover', 'done']]);
+    expect(rows(journalQuests(fixture('v6-bloomed')).done)).toEqual([['mq-act1', 'done'], ['errand-clover', 'done'], ['errand-ribbit', 'done']]);
+  });
+  test('a side quest and an activity land in their own sections', () => {
+    plant({ id: 'ss-51', n: 151, kind: 'side', start: null, steps: [step('a')] }, { id: 'ac-1', n: 201, kind: 'activity', start: null, steps: [step('a')] });
+    const S = save();
+    start(S, 'ss-51'); start(S, 'ac-1');
+    const J = journalQuests(S);
+    expect(rows(J.side)).toEqual([['ss-51', 0]]);
+    expect(rows(J.activities)).toEqual([['ac-1', 0]]);
+  });
+  test('doneSteps: the last k steps behind the current one, all of them for a done quest', () => {
+    const q = quest('mq-act1');
+    expect(doneSteps(q, 0)).toEqual([]);
+    expect(doneSteps(q, 2).map((s) => s.id)).toEqual(['talk', 'seeds']);
+    expect(doneSteps(q, 'done').map((s) => s.id)).toEqual(['talk', 'seeds', 'bloom']);
+    expect(doneSteps(q, 'done', 2).map((s) => s.id)).toEqual(['seeds', 'bloom']);
+    expect(doneSteps(null, 1)).toEqual([]);
+  });
+  test('tracked / setTracked: the track flag, 0 clears it, and the objective line follows it', () => {
+    const S = fixture('act1-bloomed');
+    S.errands = { clover: 1 };
+    expect(tracked(S)).toBe(0);
+    expect(setTracked(S, 301)).toBe(301);
+    expect(tracked(S)).toBe(301);
+    expect(hudObjective(S, 'home')).toMatchObject({ id: 'quest-errand-clover', text: 'Rainbow shells · 0 of 5' });
+    expect(setTracked(S, 0)).toBe(0);
+    expect(hudObjective(S, 'home')).toBe(null);
+    expect(setTracked(S, -3)).toBe(0);
+    expect(setTracked({}, 302)).toBe(302);
   });
 });
