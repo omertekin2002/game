@@ -39,6 +39,12 @@ export default {
   'ui.lore.inst.1': `The sky she came from`,   // in backticks: a plain quote after its last word trips the Pages build's module scan
   'ui.lore.inst.2': 'The Catchers',
   'ui.lore.inst.3': 'Someone very small',
+  // Ask the Tree (S-038b, js/hints.js and the Quests detail)
+  'ui.ask.button': 'Ask the Tree',
+  'ui.ask.again': 'Ask again',
+  'ui.ask.shellby.pre': 'Hmm, let me think, dear...',
+  'ui.ask.nothing.home': 'There\'s still plenty asleep on Starseed Isle, dear.',
+  'ui.ask.done.home': 'The isle is all yours, dear. Go and enjoy it.',
   'ui.pause.journal': 'Field Notes',
   'ui.map.tab.map': 'Map',
   'ui.realm.home': 'Starseed Isle',

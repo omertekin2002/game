@@ -147,8 +147,8 @@ export function stepVars(S, st) {
 }
 
 // ---------------------------------------------------------------- the objective line
-/** the realm a step's target is in */
-const targetRealm = (q, st) => (isObj(st.target) && typeof st.target.realm === 'string' ? st.target.realm : q.realm);
+/** the realm quest q's step st has its target in (the quest's realm when the target names none) */
+export const targetRealm = (q, st) => (isObj(st.target) && typeof st.target.realm === 'string' ? st.target.realm : q.realm);
 
 function view(S, q, i) {
   if (q.adapter === 'act1') return { legacy: true, id: q.id, step: i };

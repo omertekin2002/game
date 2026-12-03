@@ -17,10 +17,17 @@
 //            the post-bloom wording was heard), and on act1-bloomed the three handovers under Scenes; Watch again replays
 //            each with the save deep-equal and reopens the journal on its row (the same way back, Pause → Map kept); the button is
 //            disabled when the world is not calm; hud.audit() flags a .frame-* element under 4.5:1 contrast.
+//            S-038b: Ask the Tree on "The Sneeze" (a new game) drops the leaf card (Elder Shellby, his pre line, the nudge "Somebody
+//            by the Tree is waiting for you, dear.", the 0.8 s flutter, none under #ui.calm), then Ask again adds the answer
+//            naming Elder Shellby; the level survives a redraw and resets when the step changes; on act1-1seed the answer
+//            drops no marker, and a planted step's answer drops it on its target; asking leaves the save deep-equal, writes
+//            no save and leaves the HUD markers alone.
 import { Assets } from '../../assets.js';
 import { EV } from '../../events.js';
 import { audit, frameContrast } from '../../hud/hud.js';
 import { sheetReady } from '../../hud/icons.js';
+import { fmtKeys } from '../../hud/keys.js';
+import { forgetAsked } from '../../hud/journal.js';
 import { addQuests, removeQuests, start as startQuest } from '../../quests.js';
 import { SECRETS } from '../../data.js';
 import { t as text } from '../../text/index.js';
@@ -50,7 +57,7 @@ function read(ui) {
   return {
     rows, empty: (L.querySelector('.jempty') || {}).textContent || '',
     step: (D.querySelector('.jstep') || {}).textContent || '', past: [...D.querySelectorAll('.jpast li')].map((l) => l.textContent),
-    btns: [...D.querySelectorAll('button.btn')].map((b) => b.textContent), margin: ui.journalEl.querySelector('.jmargin').textContent,
+    btns: [...D.querySelectorAll('button.btn')].map((b) => (b.querySelector('.jbl') || b).textContent), margin: ui.journalEl.querySelector('.jmargin').textContent,
     tabs: [...ui.journalEl.querySelectorAll('.jtab')].map((b) => b.dataset.t + (b.classList.contains('on') ? '*' : '')),
   };
 }
@@ -123,7 +130,7 @@ export default function register(suite) {
       t.eq(JSON.stringify(r.rows.map((x) => [x.title, x.sec, x.chips.join('+')])), JSON.stringify([['The Sneeze', 'Main', 'Starseed Isle']]), 'Act I under Main with its realm chip', r.rows);
       t.eq(r.step, 'Bring the three Starseeds home to the pedestal (0 of 3).', 'act1-fresh (intro done): the seeds step');
       t.eq(r.margin, 'Every quest ends somewhere. I have checked most of them.', 'Hoot\'s margin note for act 1');
-      t.eq(r.btns.join(), 'Track', 'Track, and no Show on map for a step with no target');
+      t.eq(r.btns.join(), 'Track,Ask the Tree', 'Track and Ask the Tree, and no Show on map for a step with no target');
       ui.closeMenu(true); t.frames(1);
       game.S.introDone = false;                   // a new game before Shellby's talk
       try {
@@ -242,7 +249,7 @@ export default function register(suite) {
         const row = read(ui).rows.find((x) => x.title === 'Bloom parade');
         t.ok(row && row.sec === 'Side', 'listed under Side', read(ui).rows);
         J(ui).select(row.i); t.frames(1);
-        t.eq(read(ui).btns.join(), 'Track,Show on map', 'Show on map for a step with a target');
+        t.eq(read(ui).btns.join(), 'Track,Show on map,Ask the Tree', 'Show on map for a step with a target');
         ui.journalEl.querySelector('.jdbody [data-a="showmap"]').click(); t.frames(1);
         t.ok(S.waypoint && S.waypoint.x === 20 && S.waypoint.z === -30, 'the marker sits on the target', S.waypoint);
         ui.journalEl.querySelector('.jdbody [data-a="showmap"]').click(); t.frames(1);
@@ -514,6 +521,119 @@ export default function register(suite) {
       until(t, () => { if (ui.dlg) D.press('interact', 0); return !game.cutscene && !ui.dlg; }, 600);
       t.frames(2);
       t.eq(ui.menu, null, 'the journal stays closed after a replay it did not start');
+    }],
+    ['ask twice: nudge then answer', async (t) => {
+      const { game, ui, D } = t;
+      load(t, await fixture('act1-fresh'));
+      const S = game.S, card = () => ui.journalEl.querySelector('.jdbody .jask');
+      const readAsk = () => { const c = card(); return c ? { name: c.querySelector('.jasn').textContent, pre: c.querySelector('.jpre').textContent, nudge: (c.querySelector('.jnudge .jat') || {}).textContent || '', answer: (c.querySelector('.janswer .jat') || {}).textContent || '', por: !!c.querySelector('.jpor') } : null; };
+      const askBtn = () => ui.journalEl.querySelector('.jdbody [data-a="ask"]');
+      forgetAsked();
+      S.introDone = false;                         // a new game: the talk step of The Sneeze
+      try {
+        delete S.waypoint;
+        D.press('journal', 0); t.frames(2);
+        let r = read(ui);
+        t.eq(r.rows[J(ui).sel].title, 'The Sneeze', 'The Sneeze is selected');
+        t.eq(r.btns.join(), 'Track,Ask the Tree', 'Ask the Tree sits after Track');
+        t.ok(!card(), 'no leaf card before asking');
+        const ico = askBtn().querySelector('.ico.jbico');
+        t.ok(ico && ico.querySelector('.ifb'), 'the button carries the ask_tree icon box (a glyph without the sheet)');
+        D.press('right', 0); t.frames(1); D.press('right', 0); t.frames(1);   // focus → Ask the Tree
+        t.eq(J(ui).btns[J(ui).f], askBtn(), 'the button is a focus stop');
+        D.press('interact', 0); t.frames(1);       // {ok} presses it
+        let a = readAsk();
+        t.eq(JSON.stringify(a), JSON.stringify({ name: 'Elder Shellby', pre: 'Hmm, let me think, dear...', nudge: 'Somebody by the Tree is waiting for you, dear.', answer: '', por: true }), 'the leaf card: Shellby, his pre line and the nudge', a);
+        t.eq(getComputedStyle(card().querySelector('.jpre')).fontStyle, 'italic', 'the pre line is italic');
+        t.eq(read(ui).btns[1], 'Ask again', 'the button reads Ask again');
+        t.eq(J(ui).btns[J(ui).f], askBtn(), 'the focus stays on it');
+        const cs = getComputedStyle(card());
+        if (ui.reduced) t.eq(cs.animationName, 'none', 'motion comfort: no flutter');
+        else t.ok(cs.animationName === 'jleaf' && cs.animationDuration === '0.8s', 'the 0.8 s flutter-down', [cs.animationName, cs.animationDuration]);
+        t.eq(JSON.stringify(D.hint('mq-act1', 1)), JSON.stringify({ voice: 'shellby', pre: 'Hmm, let me think, dear...', text: 'Somebody by the Tree is waiting for you, dear.', id: 'ht.mq-act1.talk.n', level: 1, target: null, source: 'quest' }), 'G.debug.hint gives the same nudge');
+        // a redraw (Track) keeps the card, without replaying the flutter
+        ui.journalEl.querySelector('.jdbody [data-a="track"]').click(); t.frames(1);
+        t.ok(card() && !card().classList.contains('fly'), 'Track redraws: the card stays, the flutter does not replay');
+        ui.journalEl.querySelector('.jdbody [data-a="track"]').click(); t.frames(1);
+        askBtn().click(); t.frames(1);
+        a = readAsk();
+        t.eq(a.nudge, 'Somebody by the Tree is waiting for you, dear.', 'the nudge stays');
+        t.eq(a.answer, fmtKeys(text('ht.mq-act1.talk.a')), 'the answer, its key token as the device\'s key', a);
+        t.ok(/Elder Shellby/.test(a.answer), 'the answer names Elder Shellby');
+        t.ok(!S.waypoint, 'no target: no marker');
+        t.eq(D.hint('mq-act1', 2).id, 'ht.mq-act1.talk.a', 'G.debug.hint level 2 is the answer');
+        // calm (motion comfort) skips the flutter
+        ui.root.classList.add('calm');
+        try {
+          forgetAsked(); J(ui).select(J(ui).sel); askBtn().click(); t.frames(1);
+          t.eq(getComputedStyle(card()).animationName, 'none', 'under #ui.calm the leaf card does not flutter');
+        } finally { ui.root.classList.toggle('calm', !!ui.reduced); }
+        ui.closeMenu(true); t.frames(1);
+        // the step changes: the level resets
+        S.introDone = true;
+        D.press('journal', 0); t.frames(2);
+        t.eq(read(ui).step, 'Bring the three Starseeds home to the pedestal (0 of 3).', 'now on the seeds step');
+        t.ok(!card() && read(ui).btns[1] === 'Ask the Tree', 'a new step: no card, Ask the Tree again');
+        ui.closeMenu(true); t.frames(1);
+        // act1-1seed: the seeds step has no target, so the answer drops no marker
+        load(t, await fixture('act1-1seed'));
+        delete game.S.waypoint;
+        D.press('journal', 0); t.frames(2);
+        askBtn().click(); t.frames(1); askBtn().click(); t.frames(1);
+        a = readAsk();
+        t.eq(a.answer, fmtKeys(text('ht.mq-act1.seeds.a')), 'act1-1seed: the seeds answer', a);
+        t.ok(!game.S.waypoint, 'and no marker');
+        t.eq(ui.menu, 'journal', 'the journal stays open');
+      } finally { if (ui.menu) ui.closeMenu(true); game.S.introDone = true; forgetAsked(); t.frames(1); }
+      // a planted step with a target: the answer drops the marker on it
+      load(t, await fixture('act1-bloomed'));
+      const S2 = game.S, id = 'test-ask';
+      addQuests([{ id, n: 152, kind: 'side', title: 'qt.errand-ribbit.title', start: null, steps: [{ id: 'go', text: 'qt.errand-ribbit.return', target: [24, -18], done: null, hint: ['ht.errand-ribbit.return.n', 'ht.errand-ribbit.return.a'] }] }]);
+      try {
+        delete S2.waypoint;
+        t.ok(startQuest(S2, id), 'a planted side quest with a target starts');
+        D.press('journal', 0); t.frames(2);
+        J(ui).select(read(ui).rows.find((x) => x.title === 'Bloom parade' && x.sec === 'Side').i); t.frames(1);
+        askBtn().click(); t.frames(1);
+        t.ok(!S2.waypoint, 'the nudge drops no marker');
+        askBtn().click(); t.frames(1);
+        t.ok(S2.waypoint && S2.waypoint.x === 24 && S2.waypoint.z === -18, 'the answer drops the marker on the target', S2.waypoint);
+        t.eq(readAsk().answer, text('ht.errand-ribbit.return.a'), 'with the answer');
+      } finally { if (ui.menu) ui.closeMenu(true); removeQuests([id]); delete S2.quests[id]; delete S2.waypoint; forgetAsked(); t.frames(1); }
+    }],
+    ['ask changes no save', async (t) => {
+      const { game, ui, D } = t;
+      load(t, await fixture('act1-bloomed'));
+      const S = game.S;
+      S.errands = { ...S.errands, clover: 1 };
+      game.syncErrands();
+      t.frames(1);
+      forgetAsked();
+      try {
+        D.press('journal', 0); t.frames(2);
+        game.autosaveT = 999;
+        const S0 = JSON.stringify(S), rows = read(ui).rows.filter((x) => x.sec !== 'Done');
+        t.ok(rows.length >= 1, 'a quest to ask about', rows);
+        D.clearEvents();
+        for (const row of rows) {
+          J(ui).select(row.i); t.frames(1);
+          for (let k = 0; k < 3; k++) {
+            ui.markersDirty = false;
+            ui.journalEl.querySelector('.jdbody [data-a="ask"]').click();
+            t.eq(ui.markersDirty, false, row.title + ': asking leaves the HUD markers alone');
+            t.frames(1);
+          }
+          t.ok(!!ui.journalEl.querySelector('.jdbody .jask .janswer'), row.title + ': the answer shows');
+        }
+        J(ui).select(read(ui).rows.find((x) => x.sec === 'Done').i); t.frames(1);
+        t.ok(!ui.journalEl.querySelector('.jdbody [data-a="ask"]'), 'the done row\'s detail has no Ask the Tree');
+        t.eq(JSON.stringify(S), S0, 'the save is deep-equal before and after');
+        t.eq(t.events('save').length, 0, 'no save written');
+        J(ui).select(rows[0].i); t.frames(1);
+        await t.wait(380); await t.nextFrame(); t.settle();
+        const au = audit();
+        t.eq(au.count, 0, 'hud.audit() is clean with the leaf card open', au);
+      } finally { if (ui.menu) ui.closeMenu(true); forgetAsked(); t.frames(1); }
     }],
     ['closing: no menu, the world runs again, and the closing press never swings', async (t) => {
       const { game, ui, D } = t;

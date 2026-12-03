@@ -72,7 +72,7 @@ the device you used last.
 | Shoulder swap · camera distance (third person) | X · mouse wheel | D-pad ← → | — |
 | Map (click it to drop a marker for the compass) | M / Tab | Back | Map |
 | Tool (use the equipped tool, shown in the slot at the bottom right) | T | D-pad ↑ | Tool (once you have a tool) |
-| Hoot's Field Notes (the journal: Quests, with Track and Show on map; Items, where picking a tool equips it) | L | on the map card, RB | Notes |
+| Hoot's Field Notes (the journal: Quests, with Track, Show on map and Ask the Tree for a nudge, then the plain answer; Items, where picking a tool equips it) | L | on the map card, RB | Notes |
 | Pause (Resume, Settings, Controls, Map, Field Notes, Chat log, Save & Quit) | Esc / P | Start | Pause |
 | Menus | ↑↓ choose · ←→ change · Enter / E / Space confirm · Esc back | stick / D-pad · A · B · LB / RB tabs | tap |
 

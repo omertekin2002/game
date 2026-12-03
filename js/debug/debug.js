@@ -17,6 +17,7 @@ import { GpuTimer, pct } from './gpu-timer.js';
 import { t } from '../text/index.js';
 import { pick as pickDialogue } from '../dialogue.js';
 import * as items from '../items.js';
+import { askCtx, askHint } from '../hints.js';
 
 const _rand = Math.random;
 const r4 = (v) => +(+v).toFixed(4);
@@ -398,6 +399,9 @@ export const DebugMixin = {
       },
       /** a line from the text tables (S-032a): t(id, vars) → the text with vars filled in, or the id when it is missing */
       text(id, vars) { return t(id, vars); },
+      /** Ask the Tree (S-038b): js/hints.js askHint for quest questId at level 1 (the nudge) or 2 (the answer), with the
+       *  journal's context → { voice, pre, text, id, level, target, source }; it changes nothing */
+      hint(questId, level = 1) { return askHint(game.S, askCtx(game.S, game.world, questId, level)); },
       /** the dialogue tables (S-032b): pick(npcId) → the entry ids js/dialogue.js picks for the current save and place,
        *  { main, pre, post, lines } (main null and lines [] when no entry holds); fallbacks() → how many Talks this page
        *  by an NPC with `talk` found no entry and fell back to its lines(S) (S-033b: 0 in normal play) */
