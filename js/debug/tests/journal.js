@@ -21,7 +21,7 @@
 //            by the Tree is waiting for you, dear.", the 0.8 s flutter, none under #ui.calm), then Ask again adds the answer
 //            naming Elder Shellby; the level survives a redraw and resets when the step changes; on act1-1seed the answer
 //            drops no marker, and a planted step's answer drops it on its target; asking leaves the save deep-equal, writes
-//            no save and leaves the HUD markers alone.
+//            no save and leaves the HUD markers alone; a load (a new save object) starts with every hint unrevealed.
 import { Assets } from '../../assets.js';
 import { EV } from '../../events.js';
 import { audit, frameContrast } from '../../hud/hud.js';
@@ -635,6 +635,15 @@ export default function register(suite) {
         await t.wait(380); await t.nextFrame(); t.settle();
         const au = audit();
         t.eq(au.count, 0, 'hud.audit() is clean with the leaf card open', au);
+        // a new session (a load replaces the save object) starts with every hint unrevealed, without a page reload
+        ui.closeMenu(true); t.frames(1);
+        load(t, await fixture('act1-bloomed'));
+        t.ok(game.S !== S, 'the load made a new save object');
+        game.S.errands = { ...game.S.errands, clover: 1 };
+        game.syncErrands(); t.frames(1);
+        D.press('journal', 0); t.frames(2);
+        J(ui).select(read(ui).rows.find((x) => x.title === 'Rainbow shells').i); t.frames(1);
+        t.ok(!ui.journalEl.querySelector('.jdbody .jask') && read(ui).btns.includes('Ask the Tree'), 'after a load: no card, Ask the Tree', read(ui).btns);
       } finally { if (ui.menu) ui.closeMenu(true); forgetAsked(); t.frames(1); }
     }],
     ['closing: no menu, the world runs again, and the closing press never swings', async (t) => {

@@ -25,8 +25,8 @@
 //  Ask the Tree (S-038b, js/hints.js): every quest row that is not done has the button. The first press drops a leaf card
 //    (.jask: the voice's portrait and name, its `pre` line, the nudge; a 0.8 s flutter-down skipped under #ui.calm) and
 //    the button reads Ask again; the second shows the answer too and drops the map marker on the step's target (when it
-//    has one). The level lives in ASKED, in memory only, keyed by <questId>:<step>: it survives redraws, resets when the
-//    step changes, and is never saved or counted. Asking writes nothing to the save.
+//    has one). The level lives in ASKED, in memory only, per save object and keyed by <questId>:<step>: it survives
+//    redraws, resets when the step changes or a new game / a load replaces the save, and is never saved or counted. Asking writes nothing to the save.
 import { G, spriteUrl } from '../core.js';
 import { NPCS } from '../data.js';
 import { act } from '../cond.js';
@@ -68,13 +68,16 @@ function portrait(owner) {
 }
 
 // ------------------------------------------------------------------ Ask the Tree (S-038b)
-/** the hint level asked per quest step, '<questId>:<step>' → 1 | 2 (in memory only: never saved or counted) */
-const ASKED = new Map();
+/** the hint levels asked per save object (a new game or a load is a new S: its hints start unrevealed), each a Map
+ *  '<questId>:<step>' → 1 | 2 (in memory only: never saved or counted) */
+let ASKED = new WeakMap();
 let fly = null;   // the key just asked: its card plays the flutter once (a redraw does not replay it)
+/** save S's asked levels */
+function asked(S) { let m = ASKED.get(S); if (!m) ASKED.set(S, (m = new Map())); return m; }
 /** forget every asked level (the in-page tests start clean) */
-export function forgetAsked() { ASKED.clear(); fly = null; }
-/** the asked level of quest q at step (0: not asked) */
-export function askedLevel(q, step) { return ASKED.get(q.id + ':' + step) || 0; }
+export function forgetAsked() { ASKED = new WeakMap(); fly = null; }
+/** the asked level of quest q at step in save S (0: not asked) */
+export function askedLevel(S, q, step) { return asked(S).get(q.id + ':' + step) || 0; }
 /** the hint voice's portrait (its sprite, else a cream disc with the initial) */
 function voicePortrait(V) {
   const ini = esc((String(V.name).split(' ').pop() || '?')[0].toUpperCase()), u = spriteUrl(V.portrait);
@@ -114,8 +117,8 @@ registerTab({
     const past = doneSteps(q, r.step, 3).map((s) => `<li>${esc(fmtKeys(t(s.text, stepVars(S, s))))}</li>`).join('');
     const pos = st && st.target ? targetPos(st.target, { W: G.world, npcs: G.game && G.game.npcs }) : null;
     const on = !done && tracked(S) === q.n;
-    const key = q.id + ':' + r.step, lv = done ? 0 : askedLevel(q, r.step);
-    for (const k of ASKED.keys()) if (k !== key && k.startsWith(q.id + ':')) ASKED.delete(k);   // the step moved on: reset
+    const key = q.id + ':' + r.step, lv = done ? 0 : askedLevel(S, q, r.step), A = asked(S);
+    for (const k of A.keys()) if (k !== key && k.startsWith(q.id + ':')) A.delete(k);   // the step moved on: reset
     const card = lv ? askCard(S, q, r.step, lv, key) : '';
     fly = null;
     el.innerHTML = `<h3 class="jdt">${esc(t(q.title))}</h3>${st ? `<p class="jstep">${esc(fmtKeys(t(st.text, stepVars(S, st))))}</p>` : ''}${past ? `<ul class="jpast">${past}</ul>` : ''}
@@ -126,8 +129,8 @@ registerTab({
     if (m) m.addEventListener('click', () => { J.ui.setWaypoint(pos.x, pos.z); });
     const a = el.querySelector('[data-a="ask"]');
     if (a) a.addEventListener('click', () => {
-      const next = Math.min(2, askedLevel(q, r.step) + 1);
-      ASKED.set(key, next);
+      const next = Math.min(2, askedLevel(S, q, r.step) + 1);
+      A.set(key, next);
       fly = next > lv ? key : null;
       if (next === 2) {
         const h = askHint(S, askCtx(S, G.world, q.id, 2)), p = h.target ? targetPos(h.target, { W: G.world, npcs: G.game && G.game.npcs }) : null;
