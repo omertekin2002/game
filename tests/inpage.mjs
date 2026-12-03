@@ -8,6 +8,9 @@
 // any failing test, unknown suite, page error, console error or failed request. Tests in SKIP below are not run (they
 // are reported as skipped, never as passed). On failure a screenshot and the JSON results land in test-results/.
 // Usage: node tests/inpage.mjs [suite[:k/n] …]   (or `bun run test:inpage …`), e.g. `node tests/inpage.mjs wp3 wp8:1/3`.
+// INPAGE_VIEWPORT=<w>x<h> sets the browser viewport (default 1280x720), e.g. `INPAGE_VIEWPORT=390x844 node tests/inpage.mjs
+// journal` runs the journal suite on a portrait phone's screen. INPAGE_QUERY=<k=v&…> is appended to the page URL (and to
+// the failure artifacts' name), e.g. `INPAGE_QUERY='noassets=all' node tests/inpage.mjs journal` runs it with no art.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -17,8 +20,16 @@ const BOOT_TIMEOUT = Number(process.env.SMOKE_BOOT_TIMEOUT || 120_000);
 // one suite in software WebGL on a two-core runner takes up to a few minutes; past this the page is taken as stuck
 const SUITE_TIMEOUT = Number(process.env.INPAGE_SUITE_TIMEOUT || 20 * 60_000);
 // nolock=1: no pointer lock (headless Chromium floods a locked page with mouse moves; see tests/smoke.mjs)
-const QUERY = '?debug=1&nolock=1';
+const EXTRA = String(process.env.INPAGE_QUERY || '').trim().replace(/^[?&]+/, '');
+const QUERY = '?debug=1&nolock=1' + (EXTRA ? '&' + EXTRA : '');
 const OUT = new URL('../test-results/', import.meta.url);
+/** INPAGE_VIEWPORT ('390x844'; unset or empty: 1280x720) → { width, height }; anything else throws */
+function viewport(v = process.env.INPAGE_VIEWPORT) {
+  if (!v) return { width: 1280, height: 720 };
+  const m = /^(\d{2,5})x(\d{2,5})$/.exec(String(v).trim());
+  if (!m) throw new Error(`bad INPAGE_VIEWPORT ${v} (want <width>x<height>, e.g. 390x844)`);
+  return { width: Number(m[1]), height: Number(m[2]) };
+}
 
 /** Tests that cannot pass in headless Chromium's software WebGL: suite → { test name: reason }. Every entry is one
  *  test by its exact name with a one-line reason; no suite is skipped whole. */
@@ -48,10 +59,12 @@ async function main() {
   const server = await startServer();
   let browser, page, failed = false;
   const report = { suites: [], pass: 0, fail: 0, skip: 0, problems };
-  const tag = asked.length ? asked.join('-').replace(/[^\w-]/g, '_') : 'all';
+  const vp = viewport();
+  const tag = (asked.length ? asked.join('-').replace(/[^\w-]/g, '_') : 'all') + (process.env.INPAGE_VIEWPORT ? '-' + vp.width + 'x' + vp.height : '') + (EXTRA ? '-' + EXTRA.replace(/[^\w-]/g, '_') : '');
   try {
     browser = await chromium.launch(LAUNCH);
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const ctx = await browser.newContext({ viewport: vp });
+    log(`viewport ${vp.width}x${vp.height}`);
     page = await ctx.newPage();
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.stack || e.message}`));
     page.on('console', (m) => {

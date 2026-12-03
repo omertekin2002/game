@@ -28,6 +28,10 @@
 //     G.debug.standAt('secret', i), Use shows its lines, +25 gems once, saved; a second Use gives nothing; the twinkle
 //     shows only within 6 m, calmer with Motion comfort; the tracker reads 4/4 secrets; no Talk fell back to a lines(S)
 //     branch (G.debug.dialogue.fallbacks() === 0, S-033b);
+//  At each checkpoint (after the intro, after each handover, after each of the first two placements, after the ending and
+//  after the Continue) the objective line and the compass label read today's texts word for word ("Find the Starseeds ·
+//  <guardian>", "Bring the Starseed home" / Altar, "<n> to go · <guardian>", "The isle is blooming ✿"): S-036 asks the
+//  quests first, and Act I keeps these rules.
 //  4. Save & Quit, reload the page, Continue: the bloomed tree, the placed seeds, the finished errands, the plushies
 //     on Miso's counter, the rematch flag and the found keepsakes come back, with the three guardians napping again.
 // PLAYTHROUGH_SHOTS=1 also saves screenshots of the Wake prompt and the rematch name card to test-results/.
@@ -260,7 +264,7 @@ async function main() {
       for (let i = 0; i < 4; i++) {
         if (i === 2) {
           // mid-parade Save & Quit → Continue: the two lit lanterns stay lit, Ribbit is home and not following
-          await page.evaluate(() => { window.G.ui.openPause(); window.G.ui.onPauseChoice(5); });
+          await page.evaluate(() => { window.G.ui.openPause(); window.G.ui.onPauseChoice(6); });
           await framesUntil('the title after Save & Quit (mid-parade)', "game.state === 'title'", 5);
           if (!(await continueVisible())) fail('Continue is hidden after Save & Quit mid-parade');
           await page.locator('[data-a="continue"]').click();
@@ -643,6 +647,22 @@ async function main() {
       step(`Use at the pedestal placed the ${ids.join(', ')} Starseed (${n} home${last ? '; the ending started' : ''}): boughs ${Object.keys(a.boughs).filter((b) => a.boughs[b]).join(', ')} blossomed, healed ${GUARDIANS.filter((id) => st.seeds[id] === 2).join(', ')}, music layer ${a.layer}`);
     };
 
+    // S-036: the objective line and the compass label at a checkpoint must read today's texts word for word. `want` is a
+    // list of [text, short] pairs (any one may match; a text of a line with a distance is followed by "\u00a0· N\u00a0m"),
+    // or null for the bloomed isle ("The isle is blooming ✿", no objective) → the line shown
+    const NAMES = { woods: 'Grumble Shroom', peaks: 'Frostbun', shores: 'Captain Pinch' };
+    const toGo = (pre, ids) => ids.flatMap((id) => [[pre + NAMES[id], NAMES[id]], ...(id === 'peaks' ? [[pre + 'Bridge to Frostbun', 'Bridge']] : [])]);
+    const checkObjective = async (where, want) => {
+      await page.evaluate(() => { const ui = window.G.ui; ui.markersDirty = true; ui.objT = 1; });
+      await frames(2);
+      const o = await page.evaluate(() => { const ui = window.G.ui; return { line: ui.objText.textContent, id: ui.obj ? ui.obj.id : null, short: ui.obj ? ui.obj.short : null }; });
+      const ok = want === null ? o.line === 'The isle is blooming ✿' && o.id === null
+        : want.some(([text, short]) => o.short === short && new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\u00a0· \\d+\u00a0m$').test(o.line));
+      if (!ok) fail(`the objective line ${where} is not today's: ${JSON.stringify(o)}, want ${JSON.stringify(want)}`);
+      return o.line.replace(/\u00a0/g, ' ');
+    };
+    const objLines = [];
+
     // ---- 1. New Game from a clean localStorage, through Shellby's intro
     step(`open ${server.url}${QUERY}`);
     await page.goto(`${server.url}${QUERY}`, { waitUntil: 'load', timeout: BOOT_TIMEOUT });
@@ -665,6 +685,7 @@ async function main() {
     if (!s.playing) fail(`not in free play after the intro: ${JSON.stringify(s)}`);
     if (!(await page.evaluate(() => window.G.game.S.introDone))) fail('the intro is not recorded as done');
     await checkAct1(0);
+    objLines.push('intro: ' + await checkObjective('after the intro', toGo('Find the Starseeds · ', GUARDIANS)));
     step(`new game started and Shellby's intro read through (${introBoxes} boxes); no bough blossomed, nothing healed, music layer 0`);
     { const e = await paradeState(); if (e.world !== 4 || e.shown.length || e.errand !== 0) fail(`parade lanterns before the bloom: ${JSON.stringify(e)}`); }
 
@@ -706,6 +727,7 @@ async function main() {
       // the handover played and is flagged (S-005); the sitting guardian says its `before` line on Talk
       const handover = await page.evaluate((id) => window.G.game.S.flags['handover:' + id], id);
       if (handover !== true) fail(`handover:${id} is ${handover} after the handover`);
+      objLines.push(`${id} handover: ` + await checkObjective(`after the ${id} handover`, [['Bring the Starseed home', 'Altar']]));
       const before = await talkToCatcher(id);
       step(`${id}: walked into the arena (${walk} frames), beaten; sat down, handed the Starseed over in ${lines.length} lines and the item-get (handover:${id}), stays sitting (calm:${id} = ${calm}); Talk: "${before}"`);
       if (id === 'shores') { await cloverErrand(); await landmarkSecrets([0], 'before the bloom'); }
@@ -713,7 +735,11 @@ async function main() {
       // layer; Shellby tells inst:1 and inst:2 after the first two, inst:3 before the third (S-008). The third starts the
       // ending
       const n = GUARDIANS.indexOf(id) + 1;
-      if (n < 3) { await placeAtPedestal([id], false); await talkToShellby(n); }
+      if (n < 3) {
+        await placeAtPedestal([id], false);
+        objLines.push(`${n} placed: ` + await checkObjective(`after placing ${n} Starseed${n > 1 ? 's' : ''}`, toGo(`${3 - n} to go · `, GUARDIANS.slice(n))));
+        await talkToShellby(n);
+      }
       else { await talkToShellby(3); await placeAtPedestal([id], true); }
     }
     s = await state();
@@ -752,6 +778,8 @@ async function main() {
     s = await state();
     if (s.state !== 'play' || !s.playing) fail(`not in free roam after the ending: ${JSON.stringify(s)}`);
     if (!(moved > 0.5)) fail(`Pip did not move after the ending (${moved.toFixed(2)} m)`);
+    await checkObjective('after the ending', null);
+    step(`objective line at each checkpoint: ${objLines.join(' | ')} | bloomed: The isle is blooming ✿`);
     step(`ending card shown (the three Catchers watching at their marks: ${watch.ws.map((w) => `${w.id} ${Math.hypot(w.x - MARKS[w.id][0], w.z - MARKS[w.id][1]).toFixed(2)} m off`).join(', ')}) and closed (the watchers gone); free roam, Pip walked ${moved.toFixed(2)} m`);
     await ribbitParade();
     await misoPlushies();
@@ -778,7 +806,7 @@ async function main() {
     step('G.debug.dialogue.fallbacks() === 0: every Talk came from the dialogue tables');
 
     // ---- 4. Save & Quit (from the pause menu), reload, Continue: the bloom comes back
-    await page.evaluate(() => window.G.ui.onPauseChoice(5));
+    await page.evaluate(() => window.G.ui.onPauseChoice(6));
     await framesUntil('the title after Save & Quit', "game.state === 'title'", 5);
     const saved = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), SAVE_KEY);
     if (!saved || saved.ending !== true || !GUARDIANS.every((id) => saved.seeds[id] === 2 && saved.bosses[id] === true)) fail(`the save does not hold the finished game: ${JSON.stringify(saved && { ending: saved.ending, seeds: saved.seeds, bosses: saved.bosses })}`);
@@ -821,6 +849,7 @@ async function main() {
     if (back.errands.ribbit !== 2 || ['lantern1', 'lantern2', 'lantern3', 'lantern4'].some((k) => back.shells[k] !== true) || back.lanternsLit !== 4 || back.ribbitFollows) fail(`Ribbit's parade not restored: ${JSON.stringify({ errands: back.errands, shells: back.shells, lit: back.lanternsLit, follows: back.ribbitFollows })}`);
     if (JSON.stringify(back.plushies) !== JSON.stringify({ woods: true, shores: true, peaks: true }) || back.plushiesShown.join() !== 'peaks,shores,woods' || back.v !== 8) fail(`Miso's plushies not restored: ${JSON.stringify({ plushies: back.plushies, shown: back.plushiesShown, v: back.v })}`);
     if (JSON.stringify(back.secrets) !== JSON.stringify({ acorn: true, stone: true, bottle: true, pouch: true }) || back.secretsShown.join() !== 'bottle' || back.secretLids !== 0) fail(`the keepsakes are not restored after Continue: ${JSON.stringify({ secrets: back.secrets, shown: back.secretsShown, lids: back.secretLids })}`);
+    await checkObjective('after the Continue', null);
     if (problems.length) fail('errors after Continue');
     step(`Continue restored the ending: bloomed tree, ${back.pedSeeds.length} seeds on the pedestal, the guardians napping for rematches (${RNAME}'s won), Clover's errand done, Ribbit's parade done with 4 lanterns lit, 3 plushies on Miso's counter, 4 keepsakes found (the bottle left opened)`);
   } catch (e) {

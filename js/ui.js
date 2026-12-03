@@ -1,8 +1,9 @@
 // HTML/CSS overlay UI (WP6): play HUD (hearts / gems / potions, pickup feed, compass + objective + seed tray, boss bar,
 // region card, heading-up minimap, crosshair + prompt pill, damage petals, threat chevrons, hit markers, lock reticle,
 // enemy pips, speed lines, low-HP beat, coach marks + hints), dialogue, shop, pause / settings / controls / map /
-// ending cards, title + loading screens, the "Click to play" veil. Parts live in js/hud/*.js; the wp6-hud module
-// (js/hud/hud.js) wires the events. Every player-facing string goes through fmtKeys (key tokens, contract C7).
+// Hoot's Field Notes (S-037a, hud/journal.js) / ending cards, title + loading screens, the "Click to play" veil. Parts
+// live in js/hud/*.js; the wp6-hud module (js/hud/hud.js) wires the events. Every player-facing string goes through
+// fmtKeys (key tokens, contract C7).
 // Layout: one scale unit --u (desktop) or the phone layouts (#ui.lay-land / .lay-port), set by layout().
 import * as THREE from 'three';
 import { G, sfx, spriteUrl, isMuted, toggleMute } from './core.js';
@@ -18,9 +19,14 @@ import { iconHtml, iconUrl, preloadIcons } from './hud/icons.js';
 import { Feedback, sty } from './hud/feedback.js';
 import { uiSfx } from './hud/sound.js';
 import { Feed, Notices, Coach, KeyHints, hudMem } from './hud/notify.js';
-import { Compass, Minimap, MapCard, navMarkers, objective } from './hud/nav.js';
+import { Compass, Minimap, MapCard, navMarkers, objective, placeWaypoint } from './hud/nav.js';
 import { MenuList, SettingsCard, ControlsCard, Nav } from './hud/menus.js';
 import { trackerHtml } from './hud/tracker.js';
+import { Journal } from './hud/journal.js';
+import './hud/journal-items.js';   // registers the journal's Items tab (S-037b)
+import './hud/journal-lore.js';    // registers the journal's Lore tab (S-038a)
+import { equipped, item as itemDef, itemText } from './items.js';
+import { t as text } from './text/index.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 function el(tag, cls, html, parent) {
@@ -72,8 +78,8 @@ export class UI {
     this.floaters = [];
     this.dlg = null;
     this.shop = null;
-    this.menu = null; // 'pause' | 'settings' | 'controls' | 'map' | 'ending' | null
-    this.shown = { hp: -1, maxHp: -1, coins: -1, potions: -1, seeds: -1 };
+    this.menu = null; // 'pause' | 'settings' | 'controls' | 'map' | 'log' | 'journal' | 'ending' | null
+    this.shown = { hp: -1, maxHp: -1, coins: -1, potions: -1, seeds: -1, tool: -1 };
     this.vw = window.innerWidth; this.vh = window.innerHeight;
     this.frameMs = []; this.markers = [];
     this.build();
@@ -102,6 +108,8 @@ export class UI {
     this.minimap = new Minimap(this.mini);
     this.coachEl = el('div', '', null, this.hud); this.coachEl.id = 'coach';
     this.keyHintsEl = el('div', '', null, this.hud); this.keyHintsEl.id = 'keyhints';
+    // the equipped-tool slot (S-035b): bottom right above the key hints; hidden with no tool owned (updateHud)
+    this.toolEl = el('div', 'hidden', null, this.hud); this.toolEl.id = 'toolslot';
     // ---- world-anchored + overlays (DOM order = stacking, ARCHITECTURE §6)
     this.promptEl = el('div', 'prompt hidden', '<span class="pk"></span><span class="pv"></span><span class="pn"></span>', R);
     this.promptEl.id = 'prompt';
@@ -120,7 +128,8 @@ export class UI {
     // overlay cards
     this.pauseEl = this.overlay('pause', `<div class="card panel"><h2>Paused</h2><div class="pseeds"></div><div class="track ptrack" aria-label="Completion"></div><div class="small sub"></div><div class="menu">
       <button class="btn" data-i="0">Resume</button><button class="btn" data-i="1">Settings</button><button class="btn" data-i="2">Controls</button>
-      <button class="btn" data-i="3">Map</button><button class="btn" data-i="4">Chat log</button><button class="btn" data-i="5">Save &amp; Quit</button></div></div>`);
+      <button class="btn" data-i="3">Map</button><button class="btn" data-i="4">${esc(text('ui.pause.journal'))}</button><button class="btn" data-i="5">Chat log</button>
+      <button class="btn" data-i="6">Save &amp; Quit</button></div></div>`);
     this.settingsEl = this.overlay('settings', `<div class="card panel wide"><div class="chead">${iconHtml('act_settings', '', 'hico')}<h2>Settings</h2></div><div class="tabs"></div>
       <div class="sbody"></div><div class="scue"><button class="smore" tabindex="-1" aria-label="More settings below">more ▾</button></div>
       <div class="cfoot"><span class="small fkeys"></span><button class="btn sm" data-reset>Reset tab</button><button class="btn sm" data-back>Back</button></div></div>`);
@@ -131,8 +140,13 @@ export class UI {
     this.logEl = this.overlay('chatlog', `<div class="card panel wide"><div class="chead">${iconHtml('icon_talk', '', 'hico')}<h2>Chat log</h2></div>
       <div class="lbody"></div><div class="cfoot"><span class="small fkeys"></span><button class="btn sm sel" data-close>Back</button></div></div>`);
     this.chatLog = [];
-    this.mapEl = this.overlay('mapview', `<div class="card panel paper"><div class="mhead"><h2>Starseed Isle</h2><button class="btn sm x" data-close aria-label="Close">✕</button></div>
+    // the map card's header: the title and a two-tab strip "Map · Field Notes" (S-037a: {tabNext} or a click opens the journal)
+    this.mapEl = this.overlay('mapview', `<div class="card panel paper"><div class="mhead"><h2>Starseed Isle</h2><div class="mtabs"><button class="mtab on" data-mt="map">${esc(text('ui.map.tab.map'))}</button><button class="mtab" data-mt="journal">${esc(text('ui.pause.journal'))}</button></div><button class="btn sm x" data-close aria-label="Close">✕</button></div>
       <div class="mframe"><canvas></canvas></div><div class="legend"></div><div class="track mtrack" aria-label="Completion"></div><div class="small mhint"></div></div>`);
+    // Hoot's Field Notes (S-037a): two pages, the list and the detail with Hoot's margin note (js/hud/journal.js)
+    this.journalEl = this.overlay('journal', `<div class="card panel journal"><div class="jhead"><h2></h2><div class="jtabs" role="tablist"></div></div>
+      <div class="jbody"><div class="jlist"></div><div class="jdetail"><div class="jdbody"></div><div class="jmargin"></div></div></div>
+      <div class="cfoot"><span class="small fkeys"></span><button class="btn sm" data-close>Back</button></div></div>`);
     this.endingEl = this.overlay('ending', `<div class="eart"></div><div class="card panel"><div class="et">✿ Starseed Isle is blooming again! ✿</div><div class="es">Thanks for playing</div>
       <div class="ex"></div></div>`);
     this.fadeEl = el('div', '', null, R); this.fadeEl.id = 'fade';
@@ -162,6 +176,8 @@ export class UI {
     this.controlsCard = new ControlsCard($('.card', this.controlsEl), this);
     this.mapCard = new MapCard($('.card', this.mapEl));
     this.mapCard.onChange = (wp) => { uiSfx(wp ? 'waypoint' : 'uiBack'); this.markersDirty = true; };
+    this.journal = new Journal($('.card', this.journalEl), this);
+    $('[data-mt="journal"]', this.mapEl).addEventListener('click', () => this.openJournal('quests', 'map'));
     this.pauseList = new MenuList([...this.pauseEl.querySelectorAll('.menu button')], (i) => this.onPauseChoice(i));
     this.menuNav = new Nav();
     $('[data-close]', this.mapEl).addEventListener('click', () => this.closeMenu());
@@ -381,7 +397,9 @@ export class UI {
     const tg = g.target, cam = g.camera, v = g.view, S = g.S;
     try { this.fx.frame(g, dt); } catch (e) { this.err(e); }
     const busy = !!(this.dlg || this.menu || this.shop || g.cutscene || g.trans || v.shotW > 0.5);
-    if (tg && !busy) this.setPrompt(_v.set(tg.x, tg.y + Math.min(tg.h, 1.6), tg.z), tg, cam, v.bodyOut ? 'world' : 'fp');
+    // context first (S-035b): a targeted gate object that needs an owned tool shows [{tool}] Verb · Object
+    const tt = g.toolTarget, pt = tt || tg;
+    if (pt && !busy) this.setPrompt(_v.set(pt.x, pt.y + Math.min(pt.h, 1.6), pt.z), pt, cam, v.bodyOut ? 'world' : 'fp', tt ? 'tool' : 'interact');
     else this.setPrompt(null);
     this.updateHud(S);
     this.feed.frame();
@@ -390,7 +408,7 @@ export class UI {
     const pl = g.player.root.position;
     if (this.markersDirty || (this.mkT = (this.mkT || 0) + dt) > 0.5) {
       this.markersDirty = false; this.mkT = 0;
-      const o = objective(g.world, S, g.player.pos);
+      const o = objective(g.world, S, g.player.pos, g.npcs);
       if ((o && o.id) !== (this.obj && this.obj.id)) this.objT = 1;     // the line follows the compass at once
       this.obj = o;
       navMarkers(g.world, S, this.markers, o);
@@ -431,7 +449,9 @@ export class UI {
     if (this.fightOn !== fight) { this.fightOn = fight; this.objEl.classList.toggle('infight', fight); }
     const o = this.obj, pl = g.player.pos;
     // no-break spaces: the distance stays whole ("117 m"), on the line of its "·" (the portrait line wraps: a lone "m" did)
-    const txt = !o ? (g.S.ending ? 'The isle is blooming ✿' : '') : o.text + '\u00a0· ' + Math.round(Math.hypot(o.x - pl.x, o.z - pl.z)) + '\u00a0m';
+    // a quest step with no target (S-036): its text alone, no distance
+    const far = o && Number.isFinite(o.x) && Number.isFinite(o.z);
+    const txt = !o ? (g.S.ending ? 'The isle is blooming ✿' : '') : !far ? o.text : o.text + '\u00a0· ' + Math.round(Math.hypot(o.x - pl.x, o.z - pl.z)) + '\u00a0m';
     if (txt !== this.objShown) { this.objShown = txt; this.objText.textContent = txt; }
   }
   showHud(on) { this.hud.classList.toggle('off', !on); if (on) this.markersDirty = true; }
@@ -467,6 +487,19 @@ export class UI {
       if (sh.coins !== -1 && c.animate) c.animate([{ transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'cubic-bezier(.3,1.8,.6,1)' });
       sh.coins = S.coins;
     }
+    const tool = equipped(S);
+    if (force || sh.tool !== tool) {
+      const it = tool && itemDef(tool), name = it ? text(itemText(S, tool, 'name')) : '';
+      this.toolEl.classList.toggle('hidden', !it);
+      this.toolEl.innerHTML = it ? iconHtml(it.icon, name, 'tico') : '';   // 'sheet:cell' (js/hud/icons.js)
+      this.toolEl.title = name;
+      sh.tool = tool;
+    }
+    // the slot steps aside while a line is open (the dialogue box spans the bottom on phones), and above the touch
+    // thumb cluster on a desktop-size touch screen
+    const I = G.input, tq = !!this.dlg, tt = !!(I && I.touchVisible && I.touchOn);   // touch controls on screen
+    if (tq !== this.toolQuiet) { this.toolQuiet = tq; this.toolEl.classList.toggle('quiet', tq); }
+    if (tt !== this.toolTouch) { this.toolTouch = tt; this.toolEl.classList.toggle('touch', tt); }
     if (force || sh.potions !== S.potions) {
       const c = $('.pots', this.counters);
       $('b', c).textContent = S.potions + '/' + CFG.potionMax;
@@ -512,15 +545,24 @@ export class UI {
     this.menu = 'map';
     this.showOverlay(this.mapEl, true);
     const g = G.game, v = G.view;
-    this.obj = objective(this.W, S, pl);
+    this.obj = objective(this.W, S, pl, g && g.npcs);
     navMarkers(this.W, S, this.markers, this.obj);
     this.mapCard.open({ mapImg: this.mapImg, labels: this.regionLabels, W: this.W, S, pl: { x: pl.x, z: pl.z }, facing: g ? g.player.facing : facing, viewYaw: facing, halfFov: v ? (v.fovH * Math.PI) / 360 : 0.8, list: this.markers.slice(), obj: this.obj });
     const L = [['icon_tree', '✿', 'Great Tree'], ['icon_woods', '!', 'Guardian'], ['icon_shop', '$', 'Miso\'s shop'], ['icon_chest', '▣', 'Chest found'], ['icon_waypoint', '★', 'Your marker']];
     $('.legend', this.mapEl).innerHTML = L.map(([k, f, n]) => `<span>${iconHtml(k, f, 'lico')}${esc(n)}</span>`).join('');
     $('.mtrack', this.mapEl).innerHTML = trackerHtml(this.W, S);
     const dev = deviceKind();
-    $('.mhint', this.mapEl).innerHTML = fmtKeys(dev === 'touch' ? 'Tap the map to drop a marker · tap it again to remove it' : dev === 'pad' ? '{move} move · {ok} drop a marker · {back} close' : 'Click to drop a marker (click it again to remove) · {map} close', { html: true });
+    $('.mhint', this.mapEl).innerHTML = fmtKeys(dev === 'touch' ? 'Tap the map to drop a marker · tap it again to remove it' : dev === 'pad' ? '{move} move · {ok} drop a marker · {tabNext} Field Notes · {back} close' : 'Click to drop a marker (click it again to remove) · {map} close', { html: true });
     uiSfx('uiOpen');
+  }
+  /** drop the map marker at (x, z) through the map card's waypoint code (placeWaypoint, as its confirm does), without
+   *  the confirm's "again on it removes it": the journal's Show on map → the marker, or null outside the island */
+  setWaypoint(x, z) {
+    const S = G.game && G.game.S;
+    if (!S || !Number.isFinite(x) || !Number.isFinite(z)) return null;
+    const wp = placeWaypoint(S, x, z, false);
+    if (wp) this.mapCard.onChange(wp);
+    return wp;
   }
 
   // ---------------------------------------------------------------- banner / toast / prompt / floaters
@@ -543,17 +585,17 @@ export class UI {
    *  the pill under the crosshair. Third person (mode 'world', arch §10): it sits on the target marker above the
    *  target's head (feedback.js projects it), above the crosshair when the target is off screen, and never on Pip (his
    *  projected box: above his hood, else beside him). pos / camera are kept for callers; label: a string or the target
-   *  ({ verb, name, label }) */
-  setPrompt(pos, label, camera, mode = 'world') {
+   *  ({ verb, name, label }); key: the action whose glyph leads it ('interact', or 'tool' for game.toolTarget) */
+  setPrompt(pos, label, camera, mode = 'world', key = 'interact') {
     const P = this.promptEl;
     if (!label) { if (!this.promptHidden) { this.promptHidden = true; P.classList.add('hidden'); this.root.classList.remove('prompting'); } return; }
     if (this.promptHidden !== false) { this.promptHidden = false; P.classList.remove('hidden'); this.root.classList.add('prompting'); }
     const dev = deviceKind();
     const str = typeof label === 'string', verb = str ? label : label.verb || label.label || '', name = str ? '' : label.verb ? label.name || '' : '';
     const anch = mode !== 'fp';
-    if (this.pDev !== dev || this.pVerb !== verb || this.pName !== name || this.pAnch !== anch || this.promptKey !== 'set') {
-      this.pDev = dev; this.pVerb = verb; this.pName = name; this.pAnch = anch; this.promptKey = 'set';
-      $('.pk', P).innerHTML = fmtKeys('{interact}', { html: true });
+    if (this.pDev !== dev || this.pVerb !== verb || this.pName !== name || this.pAnch !== anch || this.pAct !== key || this.promptKey !== 'set') {
+      this.pDev = dev; this.pVerb = verb; this.pName = name; this.pAnch = anch; this.pAct = key; this.promptKey = 'set';
+      $('.pk', P).innerHTML = fmtKeys('{' + key + '}', { html: true });
       $('.pv', P).textContent = fmtKeys(verb);
       $('.pn', P).textContent = name ? fmtKeys(name) : '';
       P.classList.toggle('noname', !name);
@@ -792,15 +834,16 @@ export class UI {
   get pauseSel() { return this.pauseList.sel; }
   set pauseSel(v) { this.pauseList.sel = v; }
   syncPause() { this.pauseList.mark(); }
-  /** 0 Resume · 1 Settings · 2 Controls · 3 Map · 4 Chat log · 5 Save & Quit */
+  /** 0 Resume · 1 Settings · 2 Controls · 3 Map · 4 Field Notes · 5 Chat log · 6 Save & Quit */
   onPauseChoice(i) {
     this.pauseList.sel = i;
     if (i === 0) { this.closeMenu(); return; }
     if (i === 1) { this.showOverlay(this.pauseEl, false); this.openSettings(false); return; }
     if (i === 2) { this.showOverlay(this.pauseEl, false); this.openControls(true); return; }
     if (i === 3) { this.showOverlay(this.pauseEl, false); const g = G.game; this.mapFromPause = true; this.openMap(g.player.pos, g.view.yaw, g.S); return; }
-    if (i === 4) { this.showOverlay(this.pauseEl, false); this.openLog(); return; }
-    if (i === 5) { this.closeMenu(true); this.onSaveQuit && this.onSaveQuit(); }
+    if (i === 4) { this.showOverlay(this.pauseEl, false); this.openJournal('quests', 'pause'); return; }
+    if (i === 5) { this.showOverlay(this.pauseEl, false); this.openLog(); return; }
+    if (i === 6) { this.closeMenu(true); this.onSaveQuit && this.onSaveQuit(); }
   }
   openSettings(fromTitle) {
     this.settingsFrom = fromTitle ? 'title' : 'pause';
@@ -860,6 +903,20 @@ export class UI {
     requestAnimationFrame(() => { body.scrollTop = body.scrollHeight; });
     uiSfx('uiOpen');
   }
+  /** Hoot's Field Notes (S-037a) on `tab`; the caller is 'play' (the journal key / touch Notes), 'pause' (Field Notes) or
+   *  'map' (the map card's {tabNext} or its Field Notes tab). The world pauses like under any menu; closing goes back
+   *  to where it was opened from (closeMenu) */
+  openJournal(tab = 'quests', from = 'play') {
+    const S = G.game && G.game.S;
+    if (!S) return;
+    if (from === 'map') this.showOverlay(this.mapEl, false);
+    if (from === 'pause') this.showOverlay(this.pauseEl, false);
+    this.menu = 'journal';
+    this.journalFrom = from === 'pause' || from === 'map' ? from : 'play';
+    this.journal.show(tab, S, this.journalFrom);
+    this.showOverlay(this.journalEl, true);
+    uiSfx('uiOpen');
+  }
   openEnding() {
     this.menu = 'ending';
     const a = $('.eart', this.endingEl), u = G.assets ? G.assets.url('ui', 'ending_art') : null;
@@ -876,8 +933,15 @@ export class UI {
   closeMenu(silent) {
     const m = this.menu;
     this.menu = null;
-    for (const o of [this.pauseEl, this.mapEl, this.settingsEl, this.controlsEl, this.logEl]) if (o.classList.contains('show') || !o.classList.contains('hidden')) this.showOverlay(o, false);
+    for (const o of [this.pauseEl, this.mapEl, this.settingsEl, this.controlsEl, this.logEl, this.journalEl]) if (o.classList.contains('show') || !o.classList.contains('hidden')) this.showOverlay(o, false);
     if (m === 'settings') this.settingsCard.hide();
+    if (m === 'journal') {
+      this.journal.hide();
+      const from = this.journalFrom; this.journalFrom = null;
+      if (from === 'pause' && !silent) { this.menu = 'pause'; this.showOverlay(this.pauseEl, true); this.syncPause(); uiSfx('uiBack'); return; }
+      // back on the map card (its own way back to the pause menu, mapFromPause, is kept)
+      if (from === 'map' && !silent && G.game) { const g = G.game; this.openMap(g.player.pos, g.view.yaw, g.S); return; }
+    }
     if (m === 'log' && !silent) { this.menu = 'pause'; this.showOverlay(this.pauseEl, true); this.syncPause(); uiSfx('uiBack'); return; }
     if (m === 'map' && this.mapFromPause && !silent) { this.mapFromPause = false; this.menu = 'pause'; this.showOverlay(this.pauseEl, true); this.syncPause(); uiSfx('uiBack'); return; }
     this.mapFromPause = false;
@@ -896,9 +960,12 @@ export class UI {
       if (performance.now() - this.controlsT > 200) this.controlsCard.input(input, dt);
     } else if (m === 'map') {
       if (input.menuPressed('map') || input.menuPressed('pause') || input.menuPressed('dash')) { this.closeMenu(); return; }
+      if (this.menuNav.read(input, dt).next) { this.openJournal('quests', 'map'); return; }   // {tabNext}: the Field Notes tab
       const a = input.axis();
       if (a.l > 0.05) this.mapCard.nudge(a.x, a.y, dt);
       if (input.menuPressed('interact') || input.menuPressed('jump') || (input.menuPressed('attack') && input.lastDevice !== 'mouse')) this.mapCard.confirm();
+    } else if (m === 'journal') {
+      if (this.journal.input(input, dt)) this.closeMenu();   // 'close', or 'map' ({tabPrev} on the first tab: back to it)
     } else if (m === 'log') {
       if (input.cancel() || input.menuPressed('interact') || input.menuPressed('jump') || input.menuPressed('pause')) { this.closeMenu(); return; }
       const nav = input.menuNav(); if (nav) $('.lbody', this.logEl).scrollTop += nav * 70;

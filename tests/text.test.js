@@ -92,7 +92,7 @@ describe('addText, has, allText, loadText', () => {
   test('loadText(\'home\') resolves and ui.test.dialogue is there afterwards', async () => {
     expect(await loadText('home')).toBe(112);   // S-033a: Shellby, Ribbit and Miso (43); S-033b: Clover, Hoot, Digby, the star, the memory lines (51); S-034: the handover and Catcher Talk lines (18)
     expect(has('ui.test.dialogue')).toBe(true);
-    expect(await loadText('ui')).toBe(1);
+    expect(await loadText('ui')).toBe(46);    // the test line (S-032b); S-037a: the journal's 20 (ui.journal.*, ui.pause.journal, ui.map.tab.map, ui.realm.home, hoot.margin.quests.1); S-037b: the Items tab's 9 (8 ui.journal.*, hoot.margin.items.1); S-038a: the Lore tab's 11 (10 ui.lore.*, hoot.margin.lore.1); S-038b: Ask the Tree's 5 (ui.ask.*)
     expect(t('ui.test.dialogue')).toBe('Hoo! This line came from a table.');
   });
   test('loadText rejects a missing table and a name that is not a bare table name', async () => {

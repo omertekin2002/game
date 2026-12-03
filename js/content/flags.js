@@ -76,6 +76,7 @@ export const FLAGS = [
   { key: 'tide:glassway', kind: 'toggle', setBy: 'Tide Bell', doc: '0 low, 1 high', rewritable: true, absent: 1 },
   { key: 'tide:home', kind: 'toggle', setBy: 'Tide Bell', doc: '0 low, 1 high', rewritable: true, absent: 1 },
   { key: 'track', kind: 'choice', setBy: 'the journal', doc: 'the pinned quest\'s n; 0 = none', rewritable: true },
+  { key: 'equip', kind: 'choice', setBy: 'js/items.js equip, S-035a', doc: 'the equipped tool\'s number 1-10 (items.js TOOL_ORDER); unset = none', rewritable: true },
   { key: 'planting', kind: 'choice', setBy: 'ss-53', doc: 'where Wenna\'s new seed was planted, 1-4' },
   // the three phrases of the 13th letter: story.md spells it letter:<n>, systems.md letter.<n>. // spelling to settle in S-031
   ...[...n('letter:', 1, 3), ...n('letter.', 1, 3)].map((key) => ({ key, kind: 'choice', setBy: 'ch22', doc: 'a phrase of the 13th letter' })),

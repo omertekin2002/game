@@ -2,9 +2,9 @@
 // charter.md#tokens). Pure, no imports: js/text/index.js, the content lint and the tests all read these lists.
 
 /** the key tokens js/hud/keys.js fmtKeys turns into the device's glyph (its header comment and ALIAS). t() leaves them
- *  in place. A new rebindable action appends its token here in the same PR (S-035 `tool`, S-037a `journal`). */
+ *  in place. A new rebindable action appends its token here in the same PR (S-035b `tool`, S-037a `journal`). */
 export const KEY_TOKENS = ['move', 'look', 'attack', 'jump', 'dash', 'sprint', 'interact', 'potion', 'view', 'shoulder',
-  'lock', 'map', 'pause', 'zoom', 'roll', 'lockon', 'use', 'swing', 'hop', 'camera', 'ok', 'back', 'tabPrev', 'tabNext'];
+  'lock', 'map', 'pause', 'zoom', 'roll', 'lockon', 'use', 'swing', 'hop', 'camera', 'ok', 'back', 'tabPrev', 'tabNext', 'tool', 'journal'];
 
 /** the variables t(id, vars) fills (steps/M05-M08.md R15); every other {x} in a text must be a key token */
 export const TEXT_VARS = ['n', 'total', 'left', 'lit', 'title', 'name', 'gems', 'boss'];

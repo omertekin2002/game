@@ -16,6 +16,8 @@ import { vFovFor } from '../view/view.js';
 import { GpuTimer, pct } from './gpu-timer.js';
 import { t } from '../text/index.js';
 import { pick as pickDialogue } from '../dialogue.js';
+import * as items from '../items.js';
+import { askCtx, askHint } from '../hints.js';
 
 const _rand = Math.random;
 const r4 = (v) => +(+v).toFixed(4);
@@ -82,6 +84,13 @@ export const DebugMixin = {
       giveSeeds() { for (const id of SEED_ORDER) { if (!game.S.seeds[id]) game.S.seeds[id] = 1; game.S.bosses[id] = true; if (game.bosses[id]) { game.bosses[id].remove(); delete game.bosses[id]; } } game.pickups.filter((p) => p.kind === 'seed').forEach((p) => p.remove()); game.ui.updateHud(game.S, true); game.ui.toast('Got all seeds (debug)'); },
       /** add n gems (the G key's +100 as a call) → the new total */
       gems(n = 100) { game.S.coins = Math.max(0, (game.S.coins || 0) + Math.floor(n)); game.ui.updateHud(game.S); return game.S.coins; },
+      /** S-035a: give n of an item through js/items.js give (stack cap, view items refused, the first tool equipped) →
+       *  { added, beat }; no item-get beat plays */
+      give(id, n = 1) { const r = items.give(game.S, id, n); game.ui.updateHud(game.S); return r; },
+      /** the owned item ids (js/items.js owned: the journal's list) */
+      items() { return items.owned(game.S); },
+      /** equip an owned equippable tool → true, or false; with no id → the equipped tool's id or null */
+      equip(id) { return id === undefined ? items.equipped(game.S) : items.equip(game.S, id); },
       setTime(h) { game.S.tod = (((h % 24) + 24) % 24) / 24; return h; },
       killBoss() { const f = game.fight; if (f && f.boss && !f.boss.dying) { if (f.phase === 'intro') { f.phase = 'fight'; game.player.autoMove = null; const face = game.bossFace(f.boss); if (f.shot) view.clearShot(f.shot, { face }); else view.lookAtPoint(face.x, face.y, face.z, 0.6); game.player.state = 'normal'; game.events.emit(EV.CUTSCENE_END, { type: 'bossIntro' }); game.events.emit(EV.BOSS_FIGHT, { id: f.id }); } f.boss.hp = 0; f.boss.startDying(); return true; } return false; },
       /** teleport outside a boss arena (id 'woods' | 'peaks' | 'shores', else the nearest unbeaten one) → id */
@@ -390,6 +399,9 @@ export const DebugMixin = {
       },
       /** a line from the text tables (S-032a): t(id, vars) → the text with vars filled in, or the id when it is missing */
       text(id, vars) { return t(id, vars); },
+      /** Ask the Tree (S-038b): js/hints.js askHint for quest questId at level 1 (the nudge) or 2 (the answer), with the
+       *  journal's context → { voice, pre, text, id, level, target, source }; it changes nothing */
+      hint(questId, level = 1) { return askHint(game.S, askCtx(game.S, game.world, questId, level)); },
       /** the dialogue tables (S-032b): pick(npcId) → the entry ids js/dialogue.js picks for the current save and place,
        *  { main, pre, post, lines } (main null and lines [] when no entry holds); fallbacks() → how many Talks this page
        *  by an NPC with `talk` found no entry and fell back to its lines(S) (S-033b: 0 in normal play) */

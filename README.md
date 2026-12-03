@@ -68,10 +68,12 @@ the device you used last.
 | Talk / read / open (look at it first) | E / F / Enter | Y | Use (shows the verb) or a quick tap |
 | Lock on | Q / middle click, or hold the right button | R3, or hold LT | Lock (near enemies) |
 | Potion | R | LB / D-pad ↓ | Potion |
-| First ↔ third person | V | RB / D-pad ↑ | View |
+| First ↔ third person | V | RB | View |
 | Shoulder swap · camera distance (third person) | X · mouse wheel | D-pad ← → | — |
 | Map (click it to drop a marker for the compass) | M / Tab | Back | Map |
-| Pause (Resume, Settings, Controls, Map, Chat log, Save & Quit) | Esc / P | Start | Pause |
+| Tool (use the equipped tool, shown in the slot at the bottom right) | T | D-pad ↑ | Tool (once you have a tool) |
+| Hoot's Field Notes (the journal: Quests, with Track, Show on map and Ask the Tree for a nudge, then the plain answer; Items, where picking a tool equips it) | L | on the map card, RB | Notes |
+| Pause (Resume, Settings, Controls, Map, Field Notes, Chat log, Save & Quit) | Esc / P | Start | Pause |
 | Menus | ↑↓ choose · ←→ change · Enter / E / Space confirm · Esc back | stick / D-pad · A · B · LB / RB tabs | tap |
 
 The keyboard keys above are the defaults. **Settings → Controls → Keys** rebinds the key of every action except Pause:
@@ -80,12 +82,13 @@ P and the mouse buttons always keep working; K, F, Tab and Right Shift work only
 key. Hints, prompts and the controls card show the keys you chose, and Reset on the Controls tab restores the defaults.
 
 The gamepad buttons above are the defaults too. **Settings → Controls → Buttons** rebinds the button of every gameplay
-action (Hop, Roll, Swing, Use, Potion, View, Swap shoulder, Lock on, Lock on while held, Sprint on / off, Map): confirm a
+action (Hop, Roll, Swing, Use, Potion, View, Swap shoulder, Lock on, Lock on while held, Sprint on / off, Map, Tool): confirm a
 row, then press the new button (B or Start cancels, and so does Esc; a button another action uses swaps the two, so to
 put an action on B, rebind the action that has B now; once no action has B, B simply binds). Start always pauses, and the menus, dialogue, the shop and the
 map keep the standard layout whatever you bind: stick / D-pad move, A confirms, B goes back, LB / RB switch tabs. RT,
-D-pad ↓, D-pad ↑ and D-pad → work only while Swing, Potion, View and Swap shoulder keep their default button. Reset on
-the Controls tab restores the default buttons as well.
+D-pad ↓ and D-pad → work only while Swing, Potion and Swap shoulder keep their default button; D-pad ↑ is the Tool, and
+becomes View's second button again if you move the Tool elsewhere. Reset on the Controls tab restores the default buttons
+as well.
 
 The compass at the top points at the next guardian (over the bridge first while the river lies between, or at the altar
 by the Great Tree while you carry a Starseed), with the distance; that goal, your map marker and the Great Tree stay pinned at its edge while they are behind you. Red
@@ -166,10 +169,14 @@ bun run test:playthrough  # headless Chromium: New Game → three guardians (Clo
 bun run test:inpage [suite[:k/n] …]  # headless Chromium: the in-page suites (next section) by name (wp8:1/3: every third test from the first), or every non-heavy one with no names; one line per test, fails on any failing test or error
 ```
 
+`tests/assets.test.js` runs the art tools, so `bun test` needs Python 3 with Pillow (`python3 -I -c 'import PIL'` must
+work; CI installs `pillow` with `actions/setup-python`).
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
 (`.github/workflows/ci.yml`) runs all of them on pushes and pull requests, the in-page suites as one job per suite
-(`wp1` … `wp9`, `wp2` and `wp8` in three shards each, `act1`, `story`, plus `core` for the regular suites in `js/debug/tests.js`);
+(`wp1` … `wp9`, `wp2` and `wp8` in three shards each, `act1`, `story`, `journal` (three times: at 1280×720, with
+`INPAGE_VIEWPORT=390x844`, a portrait phone, and with `INPAGE_QUERY='noassets=all'`, no art), plus `core` for the
+regular suites in `js/debug/tests.js`);
 heavy suites stay out of CI.
 
 `test:inpage` runs the in-page tests described in the next section, which also run by hand from the browser console.
@@ -195,7 +202,7 @@ Without `?debug=1` these keys do nothing.
 
 Console helpers live on `G.debug` (full list in `docs/ARCHITECTURE.md` §17), for example `teleport(x, z, yaw?, pitch?)`,
 `pose('woods')`, `spawn('slime', 4, 0)`, `setTime(21)`, `toBoss('peaks')`, `killBoss()`, `giveSeeds()`,
-`setView('tp')`, `cutscene('ending')`, `hud(false)`, `await perf()`, `info()`. To test the landmark secrets,
+`setView('tp')`, `cutscene('ending')`, `hud(false)`, `await perf()`, `info()`, `give('lantern')`, `items()`, `equip('lantern')`. To test the landmark secrets,
 `standAt('secret', i)` puts Pip in front of keepsake `i` of `G.world.secrets` (0 acorn, 1 stone, 2 bottle, 3 pouch) aimed
 at it, so Use reads it; `G.game.S.secrets` holds the ones found (the tracker's Secrets chip counts them).
 `standAt('reason', id)` does the same for a guardian's reason (`G.world.reasons`, e.g. `'home:reason-grumble-2'`).
@@ -209,7 +216,7 @@ await G.debug.test.run('wp6')       // one suite
 await G.debug.test.list()           // suite names, test counts, which are heavy
 ```
 
-`'all'` runs `smoke`, `look`, `feel-basic`, `combat-basic`, `interact-basic`, `save-migrate`, `wp1` … `wp9`, `act1` and `story`. Heavy
+`'all'` runs `smoke`, `look`, `feel-basic`, `combat-basic`, `interact-basic`, `save-migrate`, `wp1` … `wp9`, `act1`, `story` and `journal`. Heavy
 suites run only by name: `probe`, `sweep`, `wp1-heavy`, `wp2-heavy`, `wp3-heavy`, `wp4-matrix`, `wp5-heavy`,
 `wp6-heavy`, `wp7-hitch` (first thing in a fresh page), `wp7-sweep`, `wp8-perf`, `wp9-heavy`; the GPU ones are meant
 for a 1920×1080 window. The tests restore your save and settings when they finish. A few timing checks (HUD frame time,

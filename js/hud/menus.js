@@ -116,7 +116,7 @@ export const META = {
 export const KEY_LABEL = {
   up: 'Walk forward', down: 'Walk back', left: 'Step left', right: 'Step right', attack: 'Swing', jump: 'Hop',
   dash: 'Roll · hold to sprint', interact: 'Use (talk, read, open)', potion: 'Potion · menus: tab ◂', view: 'First ↔ third person · menus: tab ▸',
-  shoulder: 'Swap shoulder', lockOn: 'Lock on', map: 'Map',
+  shoulder: 'Swap shoulder', lockOn: 'Lock on', map: 'Map', tool: 'Tool', journal: 'Field Notes',
 };
 const FIXED_BY = {};
 for (const c in FIXED) (FIXED_BY[FIXED[c]] || (FIXED_BY[FIXED[c]] = [])).push(keyLabel(c));
@@ -127,7 +127,7 @@ const KEY_MSG = { wait: 'Press a key · Esc cancels', reserved: 'Esc, P, the arr
 export const PAD_LABEL = {
   jump: 'Hop', dash: 'Roll · hold to sprint', attack: 'Swing', interact: 'Use (talk, read, open)', potion: 'Potion',
   view: 'First ↔ third person', shoulder: 'Swap shoulder', lockOn: 'Lock on', lockHold: 'Lock on while held',
-  sprintToggle: 'Sprint on / off', map: 'Map',
+  sprintToggle: 'Sprint on / off', map: 'Map', tool: 'Tool',
 };
 const PAD_MSG = { wait: 'Press a button · B or Start cancels', waitB: 'Press a button · Start cancels', reserved: 'Start and Home stay as they are · press another button' };
 // these cancel a wait (the menus' back buttons). B only while an action has it: a B nothing is bound to binds instead,
@@ -414,7 +414,8 @@ const ROWS = [
   ['look', 'Look around', 'pic_mouse'], ['move', 'Walk', 'pic_keycap'], ['attack', 'Swing (keep going for a 3-hit combo)', 'act_swing'],
   ['jump', 'Hop', 'act_hop'], ['dash', 'Roll · keep holding to sprint', 'act_roll'], ['interact', 'Talk, read, open (look at it first)', 'act_use'],
   ['lock', 'Lock on', 'act_lock'], ['potion', 'Drink a potion', 'potion'], ['view', 'First ↔ third person', 'act_view'],
-  ['shoulder', 'Swap shoulder (third person)', 'act_view'], ['zoom', 'Camera distance (third person)', 'act_view'], ['map', 'Map', 'act_map'], ['pause', 'Pause', 'act_settings'],
+  ['shoulder', 'Swap shoulder (third person)', 'act_view'], ['zoom', 'Camera distance (third person)', 'act_view'], ['map', 'Map', 'act_map'],
+  ['tool', 'Tool', 'act_tool'], ['journal', 'Hoot\'s Field Notes', 'act_journal'], ['pause', 'Pause', 'act_settings'],
 ];
 const DEVS = [['kbm', 'Keyboard + mouse', 'pic_mouse'], ['pad', 'Controller', 'pic_controller'], ['touch', 'Touch', 'pic_phone']];
 const DEV_PIC = { pad: { look: 'pic_controller', move: 'pic_controller' }, touch: { look: 'pic_phone', move: 'pic_phone' } };

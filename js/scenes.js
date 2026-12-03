@@ -1,11 +1,12 @@
 // Scene scripts (S-034; docs/roadmap/bible/systems.md#scenes, story.md#scene-format). Pure: no Three.js, DOM or storage,
 // so `bun test` covers it. The runtime that drives the camera, the dialogue and the actors is js/cutscenes.js
 // (SceneMixin). The shipped scripts (js/content/scenes/<realm>.js) are registered at import: home's since S-034.
-//  Scene: { id, realm, title, start, when, cast, skippable, replay, steps, after, endFace }
+//  Scene: { id, realm, title, start, when, cast, skippable, replay, steps, after, endFace, seen? }
 //    start: 'auto' | 'call' | 'talk:<npc>' | 'event:<EV name>' | 'enter:<anchor>' · when: a js/cond.js condition
 //    cast: { actor id: anchor } · steps: the seven step kinds (STEP_KINDS), each may carry go: true (non-blocking)
 //    after: effects applied when the scene ends (not in replay) · endFace: the anchor Pip faces at the end (default:
-//    the main speaker, the first cast entry)
+//    the main speaker, the first cast entry) · seen: an optional condition that also counts the scene as seen (saves
+//    from before S-034 hold only the scene's old flag, e.g. handover:<id>; S-038a's Lore tab lists seen scenes)
 //  addScenes(list), removeScenes(...ids), getScene(id), allScenes().
 //  class SceneRun(def, { replay, at }): next() → the next step or null (then done), peek(), rest() (the steps not run
 //    yet), effects(step, S) (a flag step's effects, [] in replay), skipRest(S) (every unrun flag step's effects, then
@@ -13,6 +14,8 @@
 //  stepEffects(step, S, { replay }) → the effect strings of a flag step; 'next' numbers by prefix (story decision 2).
 //  blocks(step): does the step hold the scene until it finishes (go: true never does).
 //  canStart(def, S, ctx): the scene's `when` holds and ctx.calm (systems.md#scenes "Rules").
+//  sceneSeen(def, S): scene:<id> is set, or the scene's `seen` holds. replayable(def): replay is true and the id is
+//    not on NO_REPLAY (the journal's Lore tab lists the seen, replayable scenes).
 //  firstLineAt(def): where a scene cut short resumes (the shot right before its first line, else that line).
 import { test } from './cond.js';
 import home from './content/scenes/home.js';
@@ -88,6 +91,13 @@ export function stepEffects(step, S, { replay = false } = {}) {
 export function canStart(def, S, ctx = {}) {
   return !!def && ctx.calm === true && test(S, def.when ?? null, ctx);
 }
+
+/** has the player seen scene `def` on save S? Its end set scene:<id>, or its `seen` condition holds (older saves) */
+export function sceneSeen(def, S) {
+  return !!def && (test(S, 'flag:scene:' + def.id) || (def.seen != null && test(S, def.seen)));
+}
+/** can scene `def` be replayed from the journal? (replay: true and not on NO_REPLAY) */
+export const replayable = (def) => !!def && def.replay === true && !NO_REPLAY.includes(def.id);
 
 /** does `step` hold the scene until it finishes? A line (until confirmed or its seconds), a wait, a shot or a fade with a
  *  duration, a pose that walks; never a flag or an emit, and never a step with go: true */

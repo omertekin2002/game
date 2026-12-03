@@ -82,9 +82,11 @@ Every on-screen text shows the keys of the device you used last.
 | Talk, read, open | E / F / Enter | Y | Use (shows the verb) or a quick tap |
 | Lock-on | Q / middle button toggle, hold right button | R3 toggle, hold LT | Lock (shown near enemies) |
 | Potion | R | LB / D-pad ↓ | Potion |
-| First ↔ third person | V | RB / D-pad ↑ | View |
+| First ↔ third person | V | RB | View |
 | Shoulder swap · camera distance (third person) | X · mouse wheel | D-pad ← → | — |
 | Map | M / Tab | Back | Map |
+| Tool | T | D-pad ↑ | Tool (once a tool is equipped) |
+| Hoot's Field Notes (§9.1) | L | Back, then RB (the map card's Field Notes tab) | Notes |
 | Pause | Esc / P | Start | Pause |
 | Menus | ↑↓ choose, ←→ change, Enter / E / Space confirm, Esc back | stick / D-pad, A confirm, B back, LB / RB tabs | tap |
 | Dialogue | left button, E / F / Enter, Space advance | A, X or Y advance | tap anywhere |
@@ -230,9 +232,7 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   sand. Use picks one up (the prompt reads `Pick up · Rainbow shell`), a feed line counts "Rainbow shell 2/5" and it is
   saved at once. With fewer than five Clover cheers Pip on with the count and the hint; with all five she thanks him and
   gives 50 gems, once, and from then on looks back on it (and on the bloom, after the ending). The tracker's Errands
-  chip shows both errands. A journal, Professor Hoot's Field Notes (Quests, Items, Bestiary, Lore, Map and Completion
-  tabs, key L), replaces the old "no quest log" rule as the game grows past one island; see
-  docs/roadmap/bible/systems.md#journal. Until it ships the Errands chip stays the only quest UI.
+  chip shows both errands, and Hoot's Field Notes lists them as quests (§9.1).
   The second is **Mayor Ribbit's bloom parade**: after the ending, his old "This calls for a parade. You lead, I will hop
   behind" is the start of it. Talking to him puts out **4 paper lanterns** around Sprout Village (one beside the walk up
   to the Great Tree's altar, one by the plaza signpost, one in front of Miso's shop, one at the village edge on the Meadow
@@ -283,6 +283,50 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
 - **After the ending**: the three guardians nap in their arenas again for an opt-in, harder rematch (§8); Elder Shellby
   says so ("Wake one if you fancy a friendly rematch!"), and each guardian's tip-giver (Hoot, Clover, Digby) has one
   short line once its rematch is won. The arenas keep their ✓ on the map and the compass shows no rematch markers.
+
+### 9.1 Hoot's Field Notes
+
+The journal (M05, S-037a – S-038b) is **Professor Hoot's Field Notes**: Hoot writes the headings and one cheerfully
+wrong margin note per tab (`hoot.margin.<tab>.<act>`). It is a list of what Pip is doing, has and has heard, never a
+checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and #hints.
+
+- **Opening it**: the rebindable `journal` action (default **L**; Settings → Controls → Keys), the pause menu's **Field
+  Notes** (between Map and Chat log), the map card's **Field Notes** tab (`{tabNext}`, RB on a pad: the journal has no
+  pad button of its own), or the touch **Notes** button among the top buttons. It pauses the world like the pause menu.
+  `{back}`, Esc, the journal key or pad Start close it and return to where it was opened (play, the pause menu or the
+  map card, and from there the way back to the pause menu is kept).
+- **Layout**: two paper pages, a list on the left and the selected row's detail on the right with Hoot's margin note at
+  its foot, the tab strip on top and the key hints below. The painted cover (`ui_journal_cover`) frames it once loaded,
+  otherwise a CSS two-page spread; on a phone (≤ 640 px) the card fills the screen. `{tabPrev}` / `{tabNext}` (R / V, pad
+  LB / RB) or a click or tap switch tabs; `{tabPrev}` on the first tab goes back to the map card when the journal came
+  from it. Up / down move the row, left / right move between the list and the detail's buttons, `{ok}` picks.
+- **Tabs today**: **Quests**, **Items** and **Lore**. **Bestiary** (S-046), **Completion** (S-074) and **Map** (S-080)
+  come later in that order of the strip (Quests, Items, Bestiary, Lore, Map, Completion); a tab with nothing to show
+  yet is hidden.
+- **Quests**: sections Main, Side (the errands sit here), Activities and Done. Today it lists **The Sneeze** (talk,
+  seeds "(n of 3)", bloom) and Clover's and Ribbit's errands with their counts. A row's detail shows the current step
+  and the last three done steps struck through.
+  - **Track** pins a quest (the `track` flag holds its number); the objective line then shows that quest's step, for
+    example "Rainbow shells · 2 of 5", whenever no main quest step is in reach (during Act I the objective line keeps
+    its shipped rules). Pressed again it clears.
+  - **Show on map** drops the map marker on the step's target. It shows only for a step with a target; none of the
+    shipped steps has one yet.
+- **Items**: Tools (ten slots in the order they are earned; an empty slot is a leaf outline), Key items (the Starseeds
+  while carried), Consumables (potions with their count), Upgrades (the sword's level) and Keepsakes worn (shown once
+  one is owned). Picking an owned tool that the `tool` action uses equips it, and the HUD's tool slot changes at once.
+- **Lore**: The Myth (each of Elder Shellby's instalments once he has told it), Keepsakes (the four landmark keepsakes:
+  a found one shows its lines word for word in the letter frame with its landmark; an unfound one only "Keepsake n ·
+  ???") and Scenes (every scene seen, today the three handovers). **Watch again** replays a scene: the journal closes,
+  the scene plays changing nothing in the save, and the journal reopens on its row. While the world behind the journal
+  is not calm (a fight, enemies near) the button is disabled with "Not right now. Somewhere quieter?".
+- **Ask the Tree**: every quest not done has the button in its detail. The first press drops a leaf card (a 0.8 s
+  flutter, none with Motion comfort) with the nudge; the button then reads **Ask again**, and the second press adds the
+  plain answer and drops the map marker on the step's target when it has one. It is free: nothing is counted or saved,
+  and the reveal resets when the step changes or a save is loaded. The voice is Elder Shellby's ("Hmm, let me think,
+  dear...") until Wenna wakes (S-065). With no quest to help with he says "There's still plenty asleep on Starseed
+  Isle, dear.", and once the isle is complete "The isle is all yours, dear. Go and enjoy it." A nudge names a place or
+  a person, never a button; only the answer may.
+- **The Errands chip** on the completion tracker stays as shipped: errands done out of two.
 
 ## 9a. Act I
 
@@ -364,7 +408,7 @@ generated icons that each have a drawn fallback.
   order (a step already done is skipped); later hints (for example how to beat a ring) queue one at a time. In a boss
   fight only the fight's own hints show (on a phone in first person at the top, under the boss bar); others wait.
 - **Dialogue**: a box at the bottom with a typewriter, a name tag and, when it applies, a portrait.
-- **Menus** (the world pauses and the mouse is released): Pause (Resume, Settings, Controls, Map, Chat log, Save & Quit);
+- **Menus** (the world pauses and the mouse is released): Pause (Resume, Settings, Controls, Map, Field Notes, Chat log, Save & Quit);
   Settings (tabs View, Controls, Sound, Comfort, built from the settings list; the device in use first); a controls
   reference per device; a parchment map where a click or tap drops a marker the compass follows; the shop over a dimmed
   backdrop. Everything works with mouse, keyboard, gamepad and touch.

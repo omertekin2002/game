@@ -24,24 +24,68 @@ function visRect(e) {
 }
 const inter = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 
+/** a CSS color string ('rgb(…)' / 'rgba(…)') → [r, g, b, a], or null */
+function rgba(c) {
+  const m = /rgba?\(([^)]+)\)/.exec(c || '');
+  if (!m) return null;
+  const p = m[1].split(/[\s,/]+/).filter(Boolean).map(parseFloat);
+  return p.length >= 3 ? [p[0], p[1], p[2], p.length > 3 ? p[3] : 1] : null;
+}
+/** color a over opaque color b → [r, g, b] */
+const over = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3]));
+/** WCAG relative luminance of an opaque [r, g, b] */
+const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+/** WCAG contrast ratio of two opaque colors */
+export const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+/** the minimum text contrast of a dialogue / page frame (systems.md#dialogue frames, charter: readable at any size) */
+export const FRAME_CONTRAST = 4.5;
+/** the opaque background behind element e: its own background-color, composited over its ancestors' (white at the root) */
+function backdrop(e) {
+  const stack = [];
+  for (let n = e; n && n.nodeType === 1; n = n.parentElement) {
+    const c = rgba(getComputedStyle(n).backgroundColor);
+    if (c && c[3] > 0) { stack.push(c); if (c[3] >= 1) break; }
+  }
+  let bg = [255, 255, 255];
+  for (let i = stack.length - 1; i >= 0; i--) bg = over(stack[i], bg);
+  return bg;
+}
+/** the text contrast of every visible .frame-* element (S-038a): its computed color over its background →
+ *  [[name, ratio]], ratio to two decimals */
+export function frameContrast() {
+  const out = [];
+  for (const e of document.querySelectorAll('[class*="frame-"]')) {
+    const f = [...e.classList].find((c) => c.startsWith('frame-'));
+    if (!f || !visRect(e)) continue;
+    const fg = rgba(getComputedStyle(e).color);
+    if (!fg) continue;
+    const bg = backdrop(e);
+    out.push([(e.id || e.className.split(' ')[0]) + '.' + f, Math.round(contrast(over(fg, bg), bg) * 100) / 100]);
+  }
+  return out;
+}
+
 /** forbidden overlaps on screen right now: HUD widgets with each other, touch controls with anything, dialogue with
- *  HUD widgets, and any card / HUD widget leaving the viewport → { count, list: [[a, b, px²]], rects } */
+ *  HUD widgets, any card / HUD widget leaving the viewport, and any .frame-* element whose text contrast is under
+ *  FRAME_CONTRAST:1 (S-038a: [name, 'contrast', ratio]) → { count, list: [[a, b, px² | ratio]], rects, frames } */
 export function audit() {
   const ui = G.ui, q = (s) => [...document.querySelectorAll(s)];
   const named = (list) => list.map(([n, e]) => [n, e, visRect(e)]).filter((x) => x[2]);
   const hud = named([['hearts', ui.hearts], ['counters', ui.counters], ['feed', ui.feedEl], ['compass', ui.compassEl], ['objective', ui.objEl], ['bossbar', ui.bossbar],
-    ['banner', ui.banner], ['minimap', ui.mini], ['coach', ui.coachEl], ['keyhints', ui.keyHintsEl], ['prompt', ui.promptEl], ['bosscard', ui.bosscard], ['dizzy', ui.dizzyEl.querySelector('.dt')], ['crosshair', ui.crossEl.querySelector('.xdot')]]);
+    ['banner', ui.banner], ['minimap', ui.mini], ['coach', ui.coachEl], ['keyhints', ui.keyHintsEl], ['toolslot', ui.toolEl], ['prompt', ui.promptEl], ['bosscard', ui.bosscard], ['dizzy', ui.dizzyEl.querySelector('.dt')], ['crosshair', ui.crossEl.querySelector('.xdot')]]);
   const touch = named(q('#touch .tb, #touch .stick').map((e) => ['touch.' + (e.dataset.a || e.className.split(' ').join('.')), e]));
   const dlg = named([['dialogue', ui.dlgEl]]);
   const cards = named([['shop', ui.shopEl], ['pause', ui.pauseEl.querySelector('.card')], ['settings', ui.settingsEl.querySelector('.card')], ['controls', ui.controlsEl.querySelector('.card')],
-    ['map', ui.mapEl.querySelector('.card')], ['chatlog', ui.logEl.querySelector('.card')], ['ending', ui.endingEl.querySelector('.card')], ['veil', ui.veilEl.querySelector('.chip')], ['title-menu', ui.titleEl.querySelector('.menu')]]);
+    ['map', ui.mapEl.querySelector('.card')], ['chatlog', ui.logEl.querySelector('.card')], ['journal', ui.journalEl.querySelector('.card')], ['ending', ui.endingEl.querySelector('.card')], ['veil', ui.veilEl.querySelector('.chip')], ['title-menu', ui.titleEl.querySelector('.menu')]]);
   const list = [], W = innerWidth, H = innerHeight;
   const pair = (A, B, same) => { for (let i = 0; i < A.length; i++) for (let j = same ? i + 1 : 0; j < B.length; j++) { const a = inter(A[i][2], B[j][2]); if (a > 4) list.push([A[i][0], B[j][0], Math.round(a)]); } };
   pair(hud, hud, true); pair(touch, touch, true); pair(touch, hud); pair(touch, dlg); pair(touch, cards); pair(dlg, hud);
   for (const [n, , r] of [...hud, ...cards, ...dlg, ...touch]) if (r.left < -2 || r.top < -2 || r.right > W + 2 || r.bottom > H + 2) list.push([n, 'viewport', Math.round(Math.max(-r.left, -r.top, r.right - W, r.bottom - H))]);
+  const frames = frameContrast();
+  for (const [n, k] of frames) if (k < FRAME_CONTRAST) list.push([n, 'contrast', k]);
   const rects = {};
   for (const [n, , r] of [...hud, ...touch, ...dlg, ...cards]) rects[n] = [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
-  return { count: list.length, list, rects, size: [W, H] };
+  return { count: list.length, list, rects, frames, size: [W, H] };
 }
 
 export default {

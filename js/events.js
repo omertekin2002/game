@@ -19,6 +19,7 @@ export const EV = {
   ITEM_GET: 'itemGet',          // itemGet              { built, portrait, kind }
   ITEM_DONE: 'itemDone',        // itemGet onDone       the ITEM_GET payload object { built, portrait, kind }
   INTERACT: 'interact',         // interact             { kind, target }
+  TOOL: 'tool',                 // useTool (S-035b)     { id }  the tool a press of `tool` used (the context tool, else the equipped one)
   TALK_START: 'talkStart',      // talkTo / intro       { npc }
   TALK_END: 'talkEnd',          // talkTo / intro       { npc }
   SHOP_OPEN: 'shopOpen',        // talkTo (Miso)        {}
@@ -38,13 +39,14 @@ export const EV = {
   SAVE: 'save',                 // save                 { quiet }
   VIEW_MODE: 'viewMode',        // view (F2)            { mode, prev }
   FOV: 'fov',                   // view (F2)            { v, h, px }
-  MODAL: 'modal',               // game.frame tracker   { modal: null|'dlg'|'shop'|'pause'|'controls'|'map'|'ending'|'settings', prev }
+  MODAL: 'modal',               // game.frame tracker   { modal: null|'dlg'|'shop'|'pause'|'controls'|'map'|'log'|'ending'|'settings'|'journal', prev }
   POINTER_LOCK: 'pointerLock',  // lock (F2)            { locked }
   DEVICE: 'device',             // input (F2)           { device }
   SETTINGS: 'settings',         // settings.set         { key, value }
   SESSION: 'session',           // startSession         { isNew }
   TITLE: 'title',               // title shown          {}
   LOCK: 'lock',                 // lock-on change (WP4) { target, prev }  (target / prev: Enemy | Boss | null)
+  QUEST: 'quest',               // quests module (S-036)  { id, step (integer | 'done'), done }  a quest started or moved on
   HINT: 'hint',                 // ask the HUD for a hint (any package → WP6 queues it)  { id, text }
 };
 

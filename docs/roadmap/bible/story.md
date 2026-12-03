@@ -227,15 +227,17 @@ regions, boughs, music layers, memory lines and its turn (I.6). Emotional target
 
 ### Main quest data: "The Sneeze"
 
-Quest `q:sneeze` (kind `main`, realm `home`), the journal's first entry. The compass texts of today are unchanged:
-the quest engine's `objective()` returns the shipped strings while this quest is active, so `test:playthrough` reads
-the same words.
+Quest `mq-act1` (n 1, kind `main`, realm `home`; systems owns the id), the journal's first entry. The compass texts
+of today are unchanged: the quest engine's `objective()` returns the shipped strings while this quest is active, so
+`test:playthrough` reads the same words. As shipped (S-036) it is a read-only adapter over the v6 fields, so its
+`done` conditions are the shipped ones: `seeds` turns on `seeds>=3` (all three placed; while Pip carries a seed, `hintIf`
+gives pedestal-placement advice) and `bloom` on `ending`.
 
 | Step | Done when | Journal text | Hint nudge | Hint answer |
 |---|---|---|---|---|
 | 0 `talk` | `S.introDone` | Elder Shellby has news about the Great Tree. | Somebody by the Tree is waiting for you, dear. | Talk to Elder Shellby beside the pedestal. Press {interact} when you're close. |
 | 1 `seeds` | `seeds>=3` | Bring the three Starseeds home to the pedestal ({n} of 3). | Three guardians, three corners. Which corner haven't you been to? | Grumble Shroom is north in the Woods, Frostbun east past the river bridge, Captain Pinch south past the lighthouse. Your compass points to the nearest. |
-| 2 `bloom` | `flag:bloom` | Watch the Great Tree bloom. | You're holding all three. Where do they go? | Walk up to the pedestal under the Tree and press {interact} to place each Starseed. |
+| 2 `bloom` | `ending` | Watch the Great Tree bloom. | You're holding all three. Where do they go? | Walk up to the pedestal under the Tree and press {interact} to place each Starseed. |
 | 3 `dusk` | `flag:wennaAwake` | Visit the Great Tree at dusk. | She's been sleepy all day. Maybe evening suits her. | Be in Sprout Village when the sky turns orange. Wait by the Tree if you like. |
 
 Before the ch7 release ships, step 3 does not exist and the quest completes at the bloom (the shipped game).
@@ -456,7 +458,7 @@ burning the whole time, bless his shell." / "The *Dandelion*'s sound. Her lamp's
 night without a lamp, and the nights are getting darker out there."
 
 **Act I end state** (chapter fixture `act1-end`): `S.ending`, `bloom`, `wennaAwake`, `nellHome`, three `calm:*`,
-three `handover:*`, `q:sneeze` done, `q:ch7` at step 0, `lanterns == 0`.
+three `handover:*`, `mq-act1` done, `q:ch7` at step 0, `lanterns == 0`.
 
 ---
 

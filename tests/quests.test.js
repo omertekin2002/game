@@ -1,0 +1,289 @@
+// js/quests.js (S-036): the registry, the adapters (Act I and the two errands) on every save fixture, data quests
+// (start, advance, reward once, never back, no fail), the quest: atoms through stepOf, and the objective line's order;
+// the journal's Quests sections, done steps and the track flag (S-037a).
+import { afterEach, describe, expect, test } from 'bun:test';
+import { readFileSync, readdirSync } from 'node:fs';
+import { CFG } from '../js/data.js';
+import { freshState, loadSave } from '../js/save.js';
+import { QUEST_IDS } from '../js/content/registry.js';
+import { apply, test as cond } from '../js/cond.js';
+import {
+  JOURNAL_SECTIONS, KINDS, N_RANGE, QUESTS, TRACK_FLAG, active, addQuests, advance, byN, doneSteps, hudObjective, journalQuests, objective, quest, questMarker,
+  removeQuests, setTracked, start, stepOf, targetPos, tracked,
+} from '../js/quests.js';
+
+const FIXTURES = new URL('./fixtures/saves/', import.meta.url);
+const fixture = (name) => loadSave(JSON.parse(readFileSync(new URL(name + '.json', FIXTURES), 'utf8')), CFG.seed);
+const save = (patch = {}) => ({ ...freshState(CFG.seed), ...patch });
+const ids = (list) => list.map((q) => q.id);
+const shells = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => ['shell' + (i + 1), true]));
+const lanterns = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => ['lantern' + (i + 1), true]));
+
+const planted = [];
+const plant = (...qs) => { addQuests(qs); planted.push(...qs.map((q) => q.id)); };
+afterEach(() => { removeQuests(planted.splice(0)); });
+const step = (id, p = {}) => ({ id, text: 'qt.mq-act1.talk', done: null, hint: ['ht.mq-act1.talk.n', 'ht.mq-act1.talk.a'], ...p });
+
+describe('the registry', () => {
+  test('kinds and number ranges are systems.md#quests', () => {
+    expect(KINDS).toEqual(['main', 'side', 'activity', 'errand']);
+    expect(N_RANGE).toEqual({ main: [1, 99], side: [101, 153], activity: [201, 212], errand: [301, 302] });
+    expect(TRACK_FLAG).toBe('track');
+  });
+  test('this step registers Act I and the two errands, each an adapter, by id and n, and fills QUEST_IDS', () => {
+    expect(Object.keys(QUESTS)).toEqual(['mq-act1', 'errand-clover', 'errand-ribbit']);
+    expect(quest('mq-act1')).toMatchObject({ n: 1, kind: 'main', realm: 'home', title: 'qt.mq-act1.title', owner: 'shellby', start: null, adapter: 'act1' });
+    expect(quest('mq-act1').steps.map((s) => s.id)).toEqual(['talk', 'seeds', 'bloom']);
+    expect(quest('errand-clover')).toMatchObject({ n: 301, kind: 'errand', owner: 'clover', adapter: 'errand:clover' });
+    expect(quest('errand-ribbit')).toMatchObject({ n: 302, kind: 'errand', owner: 'ribbit', adapter: 'errand:ribbit' });
+    expect([byN(1), byN(301), byN(302)].map((q) => q.id)).toEqual(['mq-act1', 'errand-clover', 'errand-ribbit']);
+    expect(byN(7)).toBe(null);
+    expect(quest('nope')).toBe(null);
+    for (const q of Object.values(QUESTS)) expect(QUEST_IDS.get(q.id)).toEqual({ steps: q.steps.length, adapter: true });
+  });
+  test('a bad entry, a duplicate id or a duplicate n throws', () => {
+    expect(() => addQuests([{ id: 'Bad Id', kind: 'main', n: 40, steps: [step('a')] }])).toThrow('bad entry');
+    expect(() => addQuests([{ id: 'mq-x', kind: 'chore', n: 40, steps: [step('a')] }])).toThrow('unknown kind');
+    expect(() => addQuests([{ id: 'mq-act1', kind: 'main', n: 40, steps: [step('a')] }])).toThrow('duplicate id');
+    expect(() => addQuests([{ id: 'mq-x', kind: 'main', n: 1, steps: [step('a')] }])).toThrow('reuses n 1');
+    expect(() => addQuests([{ id: 'mq-x', kind: 'main', n: 40, steps: [] }])).toThrow('needs steps');
+    expect(quest('mq-x')).toBe(null);
+  });
+});
+
+describe('the adapters on every save fixture', () => {
+  // the fixture → mq-act1's step, and the active quests
+  const ACT1 = {
+    'act1-fresh': 1, 'act1-1seed': 1, 'act1-2seed': 1, 'v7-act1': 1,
+    'act1-3carried': 1,                 // two placed, one still carried: seeds stays active until all three are placed
+    'act1-bloomed': 'done', 'v6-bloomed': 'done',
+  };
+  test('every fixture is listed', () => {
+    expect(readdirSync(FIXTURES).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort()).toEqual(Object.keys(ACT1).sort());
+  });
+  for (const [name, want] of Object.entries(ACT1)) {
+    test(`${name}: mq-act1 is at ${want}`, () => {
+      const S = fixture(name);
+      expect(stepOf(S, 'mq-act1')).toBe(want);
+      expect(ids(active(S)).includes('mq-act1')).toBe(want !== 'done');
+      expect(S.quests).toEqual({});   // adapters never write S.quests
+    });
+  }
+  test('a new game: mq-act1 at talk until the intro is done; bloom once all three are placed', () => {
+    expect(stepOf(save(), 'mq-act1')).toBe(0);
+    expect(stepOf(save({ introDone: true }), 'mq-act1')).toBe(1);
+    expect(stepOf(save({ introDone: true, seeds: { woods: 2, peaks: 2, shores: 2 } }), 'mq-act1')).toBe(2);
+  });
+  test('the errands: not started at 0, then each step, then done (the v6 fixture has both done)', () => {
+    const S = fixture('act1-bloomed');
+    expect([stepOf(S, 'errand-clover'), stepOf(S, 'errand-ribbit')]).toEqual([undefined, undefined]);
+    expect(ids(active(S))).toEqual([]);
+    S.errands = { clover: 1, ribbit: 1 };
+    S.shells = { ...shells(2), ...lanterns(1) };
+    expect([stepOf(S, 'errand-clover'), stepOf(S, 'errand-ribbit')]).toEqual([0, 0]);
+    expect(ids(active(S))).toEqual(['errand-clover', 'errand-ribbit']);
+    S.shells = { ...shells(5), ...lanterns(4) };
+    expect([stepOf(S, 'errand-clover'), stepOf(S, 'errand-ribbit')]).toEqual([1, 1]);
+    S.errands = { clover: 2, ribbit: 1 };
+    expect([stepOf(S, 'errand-clover'), stepOf(S, 'errand-ribbit')]).toEqual(['done', 1]);
+    expect(ids(active(S))).toEqual(['errand-ribbit']);
+    const v6 = fixture('v6-bloomed');
+    expect([stepOf(v6, 'errand-clover'), stepOf(v6, 'errand-ribbit')]).toEqual(['done', 'done']);
+  });
+  test('the order of active(): main first, then errands by n', () => {
+    const S = fixture('act1-2seed');
+    S.errands = { ribbit: 1, clover: 1 };
+    expect(ids(active(S))).toEqual(['mq-act1', 'errand-clover', 'errand-ribbit']);
+  });
+  test('quest: atoms read the derived step (cond.js through stepOf)', () => {
+    const S = fixture('act1-2seed');
+    expect(['quest:mq-act1>=1', 'quest:mq-act1.active', '!quest:mq-act1>=2', '!quest:mq-act1=done', '!quest:errand-clover.active'].every((a) => cond(S, a))).toBe(true);
+    const B = fixture('v6-bloomed');
+    expect(['quest:mq-act1=done', 'quest:mq-act1>=3', 'quest:errand-clover=done', '!quest:errand-ribbit.active'].every((a) => cond(B, a))).toBe(true);
+  });
+});
+
+describe('data quests', () => {
+  const REWARD = { id: 'ss-50', n: 150, kind: 'side', title: 'qt.mq-act1.title', start: 'introDone', reward: ['gems:+7'], set: ['set:test:done'] };
+  test('start: only when its start holds and it is not started; an adapter never starts', () => {
+    plant({ ...REWARD, steps: [step('a', { done: 'flag:test:a' })] });
+    const S = save();
+    expect(start(S, 'ss-50')).toBe(false);
+    S.introDone = true;
+    expect(start(S, 'ss-50')).toBe(true);
+    expect(S.quests['ss-50']).toBe(0);
+    expect(start(S, 'ss-50')).toBe(false);
+    expect(start(S, 'mq-act1')).toBe(false);
+    expect(start(S, 'nope')).toBe(false);
+    expect(S.quests).toEqual({ 'ss-50': 0 });
+  });
+  test('advance: several steps on one event when they all hold; the reward once; never back; no fail', () => {
+    plant({ ...REWARD, steps: [step('a', { done: 'flag:test:a', on: 'TALK_END' }), step('b', { done: 'flag:test:b' }), step('c', { done: 'flag:test:c', on: 'TALK_END' })] });
+    const S = save({ introDone: true, coins: 10 });
+    expect(advance(S, { type: 'TALK_END' })).toEqual([]);   // not started
+    start(S, 'ss-50');
+    expect(advance(S, { type: 'TALK_END' })).toEqual([]);   // step a's done does not hold: nothing moves, nothing fails
+    expect(S.quests['ss-50']).toBe(0);
+    apply(S, ['set:test:a', 'set:test:b', 'set:test:c']);
+    expect(advance(S, { type: 'KILL' })).toEqual([]);       // a's `on` is TALK_END
+    const r = advance(S, { type: 'TALK_END' });
+    expect(r).toEqual([{ type: 'QUEST', id: 'ss-50', step: 'done', done: true, effects: [{ ev: 'gems', n: 7 }, { ev: 'flag', key: 'test:done', value: true }] }]);
+    expect(S.quests['ss-50']).toBe('done');
+    expect(S.coins).toBe(17);
+    expect(advance(S, { type: 'TALK_END' })).toEqual([]);   // done stays done: the reward is applied once
+    expect(S.coins).toBe(17);
+    expect(cond(S, 'quest:ss-50=done')).toBe(true);
+  });
+  test('advance stops at a step whose `on` is another event, and goes on with it later', () => {
+    plant({ ...REWARD, steps: [step('a', { done: 'flag:test:a' }), step('b', { done: 'flag:test:b', on: 'CHEST_OPEN' }), step('c', { done: 'flag:test:c' })] });
+    const S = save({ introDone: true });
+    start(S, 'ss-50');
+    apply(S, ['set:test:a', 'set:test:b']);
+    expect(advance(S, { type: 'TALK_END' })).toEqual([{ type: 'QUEST', id: 'ss-50', step: 1, done: false, effects: [] }]);
+    expect(advance(S, { type: 'CHEST_OPEN' })).toEqual([{ type: 'QUEST', id: 'ss-50', step: 2, done: false, effects: [] }]);
+    expect(cond(S, 'quest:ss-50>=2')).toBe(true);
+    // a condition that later reads false never moves it back
+    delete S.flags['test:a'];
+    expect(advance(S, { type: 'TALK_END' })).toEqual([]);
+    expect(stepOf(S, 'ss-50')).toBe(2);
+    expect(S.coins).toBe(0);
+  });
+  test('adapters are never advanced and never written', () => {
+    const S = fixture('act1-2seed');
+    expect(advance(S, { type: 'TALK_END' })).toEqual([]);
+    expect(S.quests).toEqual({});
+  });
+  test('stepOf ignores a malformed saved step', () => {
+    plant({ ...REWARD, steps: [step('a')] });
+    expect(stepOf(save({ quests: { 'ss-50': -1 } }), 'ss-50')).toBe(undefined);
+    expect(stepOf(save({ quests: { 'ss-50': 'later' } }), 'ss-50')).toBe(undefined);
+    expect(stepOf(save({ quests: { 'ss-50': 2 } }), 'ss-50')).toBe(2);
+  });
+});
+
+describe('the objective line', () => {
+  test('Act I fixtures: the HUD keeps its own rules (legacy); after the bloom, nothing tracked: null', () => {
+    for (const name of ['act1-fresh', 'act1-1seed', 'act1-2seed', 'act1-3carried', 'v7-act1']) {
+      expect(objective(fixture(name), 'home')).toEqual({ legacy: true, id: 'mq-act1', step: stepOf(fixture(name), 'mq-act1') });
+      expect(hudObjective(fixture(name), 'home')).toBe('legacy');
+    }
+    expect(objective(save(), 'home')).toMatchObject({ legacy: true, step: 0 });
+    expect(objective(fixture('act1-bloomed'), 'home')).toBe(null);
+    expect(hudObjective(fixture('act1-bloomed'), 'home')).toBe(null);
+  });
+  test('track 301 after the bloom with two shells found: "Rainbow shells · 2 of 5", no compass target', () => {
+    const S = fixture('act1-bloomed');
+    S.flags[TRACK_FLAG] = 301;
+    expect(hudObjective(S, 'home')).toBe(null);          // tracked but not started
+    S.errands = { clover: 1 };
+    S.shells = shells(2);
+    const o = hudObjective(S, 'home');
+    expect(o).toEqual({ id: 'quest-errand-clover', quest: 'errand-clover', text: 'Rainbow shells · 2 of 5', short: 'Shells' });
+    expect(questMarker(o)).toBe(null);
+    S.shells = shells(5);
+    expect(hudObjective(S, 'home')).toMatchObject({ text: 'Bring the shells to Clover', short: 'Clover' });
+    S.errands = { clover: 2 };
+    expect(hudObjective(S, 'home')).toBe(null);          // done: today's rules again
+  });
+  test('track 302: the parade counts lit lanterns', () => {
+    const S = fixture('act1-bloomed');
+    S.flags[TRACK_FLAG] = 302;
+    S.errands = { ribbit: 1 };
+    S.shells = lanterns(3);
+    expect(hudObjective(S, 'home')).toMatchObject({ text: 'Parade lanterns · 3 of 4', short: 'Lanterns' });
+    S.shells = lanterns(4);
+    expect(hudObjective(S, 'home')).toMatchObject({ text: 'Tell Mayor Ribbit', short: 'Ribbit' });
+  });
+  test('the active main quest comes before the tracked one; Act I before the bloom outranks a tracked errand', () => {
+    const S = fixture('act1-2seed');
+    S.flags[TRACK_FLAG] = 301;
+    S.errands = { clover: 1 };
+    expect(hudObjective(S, 'home')).toBe('legacy');
+  });
+  test('a data main quest: its target in this realm (or reachable) answers first, with a marker; elsewhere the tracked one', () => {
+    plant({ id: 'mq-test', n: 40, kind: 'main', realm: 'home', title: 'qt.mq-act1.title', start: 'ending', steps: [
+      step('meet', { obj: 'qt.errand-clover.return.obj', short: 'qt.errand-clover.return.short', target: { npc: 'clover' } }),
+    ] });
+    const S = fixture('act1-bloomed');
+    S.flags[TRACK_FLAG] = 301;
+    S.errands = { clover: 1 };
+    S.shells = shells(2);
+    expect(hudObjective(S, 'home').id).toBe('quest-errand-clover');   // not started yet
+    expect(start(S, 'mq-test')).toBe(true);
+    const npcs = [{ id: 'clover', pos: { x: 12, y: 0, z: -40 } }];
+    const o = hudObjective(S, 'home', { npcs });
+    expect(o).toEqual({ id: 'quest-mq-test', quest: 'mq-test', text: 'Bring the shells to Clover', short: 'Clover', x: 12, z: -40 });
+    expect(questMarker(o)).toEqual({ id: 'quest-mq-test', kind: 'quest', icon: 'icon_waypoint', x: 12, z: -40, name: 'Clover' });
+    expect(hudObjective(S, 'home', {})).toMatchObject({ id: 'quest-mq-test' });   // no live NPC: the text, no marker
+    expect(hudObjective(S, 'home', {}).x).toBe(undefined);
+    // in another realm the home quest gives way to the tracked one, unless home can be reached from there
+    expect(hudObjective(S, 'duskwick', { npcs }).id).toBe('quest-errand-clover');
+    expect(hudObjective(S, 'duskwick', { npcs, reachable: (r) => r === 'home' }).id).toBe('quest-mq-test');
+  });
+  test('targetPos: an npc, a spawn, a literal, and nothing for a realm or a missing one', () => {
+    const ctx = { npcs: [{ id: 'clover', pos: { x: 1, z: 2 } }], W: { spawns: { jetty: { x: 5, y: 1, z: 6 } } } };
+    expect(targetPos({ npc: 'clover' }, ctx)).toEqual({ x: 1, z: 2 });
+    expect(targetPos({ npc: 'nell' }, ctx)).toBe(null);
+    expect(targetPos({ spawn: 'jetty' }, ctx)).toEqual({ x: 5, z: 6 });
+    expect(targetPos({ spawn: 'jetty' }, {})).toBe(null);
+    expect(targetPos([3, -4], ctx)).toEqual({ x: 3, z: -4 });
+    expect(targetPos({ realm: 'duskwick' }, ctx)).toBe(null);
+    expect(targetPos(null, ctx)).toBe(null);
+  });
+  test('questMarker: only for a quest objective with a position', () => {
+    expect(questMarker({ id: 'arena-woods', x: 1, z: 2, text: 'x' })).toBe(null);
+    expect(questMarker({ id: 'quest-a', x: NaN, z: 2, text: 'x' })).toBe(null);
+    expect(questMarker({ id: 'quest-a', x: 1, z: 2, text: 'Go', short: '' })).toEqual({ id: 'quest-a', kind: 'quest', icon: 'icon_waypoint', x: 1, z: 2, name: 'Go' });
+    expect(questMarker(null)).toBe(null);
+  });
+});
+
+describe('the journal (S-037a)', () => {
+  const rows = (sec) => sec.map((r) => [r.quest.id, r.step]);
+  test('sections: Act I in Main on every Act I fixture, started errands in Side, finished quests in Done', () => {
+    expect(JOURNAL_SECTIONS).toEqual(['main', 'side', 'activities', 'done']);
+    expect(rows(journalQuests(save()).main)).toEqual([['mq-act1', 0]]);          // a new game, before Shellby's talk
+    expect(rows(journalQuests(fixture('act1-fresh')).main)).toEqual([['mq-act1', 1]]);
+    expect(rows(journalQuests(fixture('act1-2seed')).main)).toEqual([['mq-act1', 1]]);
+    expect(rows(journalQuests(fixture('act1-3carried')).main)).toEqual([['mq-act1', 1]]);
+    expect(rows(journalQuests({ ...fixture('act1-3carried'), seeds: { woods: 2, peaks: 2, shores: 2 } }).main)).toEqual([['mq-act1', 2]]);
+    const B = journalQuests(fixture('act1-bloomed'));
+    expect([B.main, B.side, B.activities]).toEqual([[], [], []]);
+    expect(rows(B.done)).toEqual([['mq-act1', 'done']]);
+    const S = fixture('act1-2seed');
+    S.errands = { ribbit: 1, clover: 2 };
+    S.shells = shells(5);
+    const J = journalQuests(S);
+    expect(rows(J.side)).toEqual([['errand-ribbit', 0]]);
+    expect(rows(J.done)).toEqual([['errand-clover', 'done']]);
+    expect(rows(journalQuests(fixture('v6-bloomed')).done)).toEqual([['mq-act1', 'done'], ['errand-clover', 'done'], ['errand-ribbit', 'done']]);
+  });
+  test('a side quest and an activity land in their own sections', () => {
+    plant({ id: 'ss-51', n: 151, kind: 'side', start: null, steps: [step('a')] }, { id: 'ac-1', n: 201, kind: 'activity', start: null, steps: [step('a')] });
+    const S = save();
+    start(S, 'ss-51'); start(S, 'ac-1');
+    const J = journalQuests(S);
+    expect(rows(J.side)).toEqual([['ss-51', 0]]);
+    expect(rows(J.activities)).toEqual([['ac-1', 0]]);
+  });
+  test('doneSteps: the last k steps behind the current one, all of them for a done quest', () => {
+    const q = quest('mq-act1');
+    expect(doneSteps(q, 0)).toEqual([]);
+    expect(doneSteps(q, 2).map((s) => s.id)).toEqual(['talk', 'seeds']);
+    expect(doneSteps(q, 'done').map((s) => s.id)).toEqual(['talk', 'seeds', 'bloom']);
+    expect(doneSteps(q, 'done', 2).map((s) => s.id)).toEqual(['seeds', 'bloom']);
+    expect(doneSteps(null, 1)).toEqual([]);
+  });
+  test('tracked / setTracked: the track flag, 0 clears it, and the objective line follows it', () => {
+    const S = fixture('act1-bloomed');
+    S.errands = { clover: 1 };
+    expect(tracked(S)).toBe(0);
+    expect(setTracked(S, 301)).toBe(301);
+    expect(tracked(S)).toBe(301);
+    expect(hudObjective(S, 'home')).toMatchObject({ id: 'quest-errand-clover', text: 'Rainbow shells · 0 of 5' });
+    expect(setTracked(S, 0)).toBe(0);
+    expect(hudObjective(S, 'home')).toBe(null);
+    expect(setTracked(S, -3)).toBe(0);
+    expect(setTracked({}, 302)).toBe(302);
+  });
+});

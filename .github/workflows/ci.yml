@@ -22,6 +22,12 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
+      # tests/assets.test.js runs the art tools (tools/pack_atlas.py) as `python3 -I`, which needs Pillow in the
+      # interpreter's own site-packages (isolated mode skips the user site)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install pillow==11.3.0
       - run: bun install --frozen-lockfile
       - run: bun test
 
@@ -140,6 +146,9 @@ jobs:
           - { id: wp9, args: wp9 }
           - { id: act1, args: act1 }
           - { id: story, args: story }
+          - { id: journal, args: journal }
+          - { id: journal-phone, args: journal, viewport: 390x844 }   # S-037a: the journal again on a portrait phone
+          - { id: journal-noassets, args: journal, query: 'noassets=all' }   # S-037b: with no art (glyphs, the CSS spread)
           - { id: core, args: smoke look feel-basic combat-basic interact-basic save-migrate }
     steps:
       - uses: actions/checkout@v5
@@ -149,6 +158,9 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
       - run: node tests/inpage.mjs ${{ matrix.args }}
+        env:
+          INPAGE_VIEWPORT: ${{ matrix.viewport }}   # empty (the default 1280x720) unless the row sets one
+          INPAGE_QUERY: ${{ matrix.query }}         # appended to the page URL; empty unless the row sets one
       - name: Upload failure screenshot
         if: failure()
         uses: actions/upload-artifact@v4

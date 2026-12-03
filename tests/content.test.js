@@ -15,6 +15,8 @@ import { allText, has, t as text } from '../js/text/index.js';
 import { FRAMES, PRI, VARS, introLines, seenKey } from '../js/dialogue.js';
 import { ANCHOR_RE, FADES, MAX_RUN, NO_REPLAY, SHOT_PRESETS, START_RE, STEP_KINDS, allScenes, isSceneEvent, stepEffects, stepKind } from '../js/scenes.js';
 import { EV } from '../js/events.js';
+import { KINDS as QUEST_KINDS, N_RANGE, QUESTS } from '../js/quests.js';
+import { VARS as DIALOGUE_VARS, VAR_TOKENS } from '../js/dialogue.js';
 
 // ---------------------------------------------------------------- the lint
 // The realms the lint knows: only home until the realm registry lands (S-018, INDEX §1.8). Its regions are REGIONS.
@@ -45,6 +47,7 @@ function lintCond(cond) {
     if (p.kind === 'flag' && debugFlag(matchFlag(p.key))) out.push(`${a}: debug flag ${p.key} in content`);
     if ((p.kind === 'errand' || p.kind === 'errandItems') && !ERRANDS.some((e) => e.id === p.id)) miss('errand', p.id);
     if (p.kind === 'rematch' && !SEED_ORDER.includes(p.id)) miss('guardian', p.id);
+    if (p.kind === 'carriedSeed' && !SEED_ORDER.includes(p.id)) miss('seed', p.id);
     if (p.kind === 'item' && !ITEM_IDS.has(p.id)) miss('item', p.id);
     if (p.kind === 'quest' && !QUEST_IDS.has(p.id)) miss('quest', p.id);
     if (p.kind === 'ability' && !ABILITY_IDS.has(p.id)) miss('ability', p.id);
@@ -68,12 +71,12 @@ function lintEffect(effect, where = {}) {
     case 'set': if (!flag) bad('unknown flag ' + p.key); else if (p.n === 0 && !flag.rewritable) bad('would clear an earned flag'); break;
     case 'inc': if (!flag || flag.kind !== 'counter') bad('inc: is for counter flags only'); break;
     case 'toggle': if (!flag || flag.kind !== 'toggle') bad('toggle: is for toggle flags only'); break;
-    case 'give': if (!item) bad('unknown item ' + p.id); break;
+    case 'give': if (!item) bad('unknown item ' + p.id); else if (item.kind === 'view') bad('a view item mirrors a save field and is never given'); break;
     case 'take': if (!item || !['consumable', 'delivery'].includes(item.kind)) bad('take: is for consumable and delivery items only'); break;
     case 'gems': if (p.n < 0 && !where.shop) bad('gems are taken only by a shop'); break;
     case 'heart': if (where.kind !== 'container') bad('heart is for containers only'); break;
     case 'ability': if (!ABILITY_IDS.has(p.id)) bad('unknown ability ' + p.id); else if (where.kind !== 'tool') bad('abilities come from tools only'); break;
-    case 'quest': if (!QUEST_IDS.has(p.id)) bad('unknown quest ' + p.id); break;
+    case 'quest': if (!QUEST_IDS.has(p.id)) bad('unknown quest ' + p.id); else if (QUEST_IDS.get(p.id).adapter) bad('quest ' + p.id + ' is a read-only adapter'); break;
     case 'collect': if (where.kind !== 'collectible') bad('collect: is for the collectible\'s own pickup'); break;
     case 'travel': if (where.kind !== 'travel') bad('travel: is for travel anchors'); break;
   }
@@ -185,6 +188,7 @@ function lintScenes(scenes) {
     if (typeof s.start !== 'string' || !START_RE.test(s.start)) bad('bad start ' + s.start);
     else if (s.start.startsWith('event:') && !EV[s.start.slice(6)]) bad('unknown event in start ' + s.start);
     for (const x of lintCond(s.when ?? null)) bad('when ' + x);
+    for (const x of lintCond(s.seen ?? null)) bad('seen ' + x);
     if (s.start === 'auto' && !atoms(s.when).includes('calm')) bad('an auto scene\'s when lacks calm');
     if (s.replay !== true && !NO_REPLAY.includes(s.id)) bad('replay is not true and the id is not on NO_REPLAY');
     if (typeof s.title !== 'string' || !s.title) bad('no title');
@@ -234,6 +238,78 @@ function storyEffects(entries, scenes) {
   ];
 }
 
+// The quests (S-036): js/content/quests/<realm>.js, registered by js/quests.js at import.
+const QUEST_DIR = new URL('../js/content/quests/', import.meta.url);
+const questTables = async () => Promise.all(readdirSync(QUEST_DIR).filter((f) => f.endsWith('.js')).sort()
+  .map(async (f) => ({ file: 'js/content/quests/' + f, quests: (await import(new URL(f, QUEST_DIR).href)).default })));
+/** the line limits (charter.md#line-length): the objective line and the compass label, after vars are filled with '99' */
+const QUEST_LIMITS = { obj: 32, short: 14 };
+const ADAPTER_RE = /^(act1|errand:([a-z0-9_-]+))$/;
+/** the quest lint (systems.md#quests "Lint") → problems, each `<id>: <what>`: ids unique, n unique and in its kind's range,
+ *  a known kind, a title id that exists; every step has an id (unique in the quest), a text and a two-part hint whose ids
+ *  exist, and a `done`; obj ≤ 32 and short ≤ 14 characters with every {var} filled as '99'; `on` an EV key; vars VARS
+ *  providers; start and done pass the condition lint; reward and set pass the effect lint (no take: of a tool or key
+ *  item); an adapter is 'act1' or 'errand:<a shipped errand>', and its conditions read no quest: atom (stepOf would recurse).
+ *  S-038b (systems.md#hints): a nudge names a place or a person, never a button sequence: no KEY_TOKENS token in hint[0]
+ *  (the answer may carry one) */
+function lintQuests(quests) {
+  const out = [], ids = new Set(), ns = new Map();
+  const fill = (id) => text(id, Object.fromEntries(TEXT_VARS.map((v) => [v, '99'])));
+  for (const q of quests) {
+    const id = q && typeof q.id === 'string' ? q.id : JSON.stringify(q && q.id), bad = (what) => out.push(`${id}: ${what}`);
+    if (!q || typeof q.id !== 'string' || !/^[a-z0-9_-]+$/.test(q.id)) { bad('bad id'); continue; }
+    if (ids.has(q.id)) bad('duplicate id');
+    ids.add(q.id);
+    if (!QUEST_KINDS.includes(q.kind)) bad('unknown kind ' + q.kind);
+    const range = N_RANGE[q.kind];
+    if (!Number.isInteger(q.n) || (range && (q.n < range[0] || q.n > range[1]))) bad(`n ${q.n} outside ${q.kind} ${range ? range.join('-') : ''}`);
+    else if (ns.has(q.n)) bad(`n ${q.n} also used by ${ns.get(q.n)}`);
+    else ns.set(q.n, q.id);
+    if (!has(q.title || `qt.${q.id}.title`)) bad('unknown title id ' + (q.title || `qt.${q.id}.title`));
+    const adapter = q.adapter ?? null, am = adapter === null ? null : ADAPTER_RE.exec(String(adapter));
+    if (adapter !== null && !am) bad('unknown adapter ' + adapter);
+    if (am && am[2] && !ERRANDS.some((e) => e.id === am[2])) bad('adapter names an unknown errand ' + am[2]);
+    const conds = [['start', q.start ?? null]];
+    for (const x of lintCond(q.start ?? null)) bad('start ' + x);
+    for (const x of [...[].concat(q.reward ?? []), ...[].concat(q.set ?? [])].flatMap((e) => lintEffect(e))) bad('effect ' + x);
+    if (!Array.isArray(q.steps) || !q.steps.length) { bad('no steps'); continue; }
+    const sids = new Set();
+    q.steps.forEach((st, i) => {
+      const at = 'step ' + (st && st.id ? st.id : i);
+      if (!st || typeof st.id !== 'string' || !st.id) bad(`step ${i}: no id`);
+      else if (sids.has(st.id)) bad(at + ': duplicate step id');
+      else sids.add(st.id);
+      if (!st) return;
+      if (typeof st.text !== 'string' || !has(st.text)) bad(`${at}: unknown text id ${st.text}`);
+      if (st.done === undefined) bad(at + ': no done');
+      conds.push([at + ' done', st.done ?? null]);
+      for (const x of lintCond(st.done ?? null)) bad(`${at}: done ${x}`);
+      const checkHint = (h, where) => {
+        if (!Array.isArray(h) || h.length !== 2) { bad(where + ': the hint is [nudge, answer]'); return; }
+        for (const x of h) if (!has(x)) bad(`${where}: unknown hint id ${x}`);
+        if (has(h[0])) for (const m of text(h[0]).matchAll(/\{([A-Za-z]+)\}/g)) if (KEY_TOKENS.includes(m[1])) bad(`${where}: the nudge ${h[0]} names a key {${m[1]}}`);
+      };
+      checkHint(st.hint, at);
+      for (const b of st.hintIf ?? []) {
+        if (!Array.isArray(b) || b.length !== 2) { bad(at + ': hintIf entry is [cond, [nudge, answer]]'); continue; }
+        conds.push([at + ' hintIf', b[0] ?? null]);
+        for (const x of lintCond(b[0] ?? null)) bad(`${at}: hintIf ${x}`);
+        checkHint(b[1], at + ' hintIf');
+      }
+      for (const k of ['obj', 'short']) {
+        if (st[k] === undefined) continue;
+        if (!has(st[k])) { bad(`${at}: unknown ${k} id ${st[k]}`); continue; }
+        const len = fill(st[k]).length;
+        if (len > QUEST_LIMITS[k]) bad(`${at}: ${k} is ${len} characters, over ${QUEST_LIMITS[k]}`);
+      }
+      if (st.on !== undefined && !Object.hasOwn(EV, st.on)) bad(`${at}: on names no EV key ${st.on}`);
+      for (const v of st.vars ?? []) if (!Object.hasOwn(DIALOGUE_VARS, v) || !VAR_TOKENS[v]) bad(`${at}: unknown var ${v}`);
+    });
+    if (adapter !== null) for (const [where, c] of conds) if (atoms(c).some((a) => /^!?quest:/.test(a))) bad(`${where}: an adapter reads no quest: atom`);
+  }
+  return out;
+}
+
 describe('the content lint on today\'s content', () => {
   test('every condition parses and names known flags, items, quests, abilities, bosses and realms', () => {
     expect(CONTENT.conditions.flatMap(([c, src]) => lintCond(c).map((e) => `${src}: ${e}`))).toEqual([]);
@@ -268,6 +344,14 @@ describe('the content lint on today\'s content', () => {
       const say = allScenes().find((s) => s.id === 'handover-' + id).steps.filter((s) => s.say).map((s) => s.t);
       expect(say).toEqual(HANDOVER[id].map((l) => l.t));
     }
+  });
+  test('S-036: every quest passes the quest lint, and every table in js/content/quests is registered', async () => {
+    const tables = await questTables();
+    expect(tables.map((x) => x.file)).toEqual(['js/content/quests/home.js']);
+    const quests = tables.flatMap((x) => x.quests);
+    expect(lintQuests(quests)).toEqual([]);
+    expect(quests.map((q) => q.id).sort()).toEqual(Object.keys(QUESTS).sort());
+    for (const q of quests) expect(QUEST_IDS.get(q.id)).toEqual({ steps: q.steps.length, adapter: !!q.adapter });
   });
   test('charter: every villager has one memory line per shipped act (act 1)', async () => {
     const entries = (await dialogueTables()).flatMap((x) => x.entries);
@@ -308,13 +392,38 @@ describe('the lint catches a planted typo', () => {
     expect(lintScenes([{ ...good, id: 't.four', steps: [say, say, say, say, { wait: 0 }, say] }])).toEqual([]);
     expect(lintScenes([{ ...good, id: 't.five', steps: [say, say, say, say, say] }])).toEqual(['t.five: step 4: more than 4 say steps in a row by hoot']);
   });
+  test('S-036: the quest lint fires on each planted mistake, and passes a good quest', () => {
+    const step = (p) => ({ id: 'a', text: 'qt.mq-act1.talk', obj: 'qt.mq-act1.talk.obj', done: 'introDone', hint: ['ht.mq-act1.talk.n', 'ht.mq-act1.talk.a'], ...p });
+    const good = { id: 'mq-test', n: 50, kind: 'main', realm: 'home', title: 'qt.mq-act1.title', start: 'flag:wennaAwake', steps: [step(), step({ id: 'b', on: 'TALK_END' })], reward: ['gems:+5'], set: ['set:ch7'] };
+    expect(lintQuests([good])).toEqual([]);
+    expect(lintQuests([good, { ...good, kind: 'quest', title: 'qt.nope', start: 'flag:nope:x', reward: ['take:lantern'] }])).toEqual([
+      'mq-test: duplicate id', 'mq-test: unknown kind quest', 'mq-test: n 50 also used by mq-test', 'mq-test: unknown title id qt.nope',
+      'mq-test: start flag:nope:x: unknown flag nope:x', 'mq-test: effect take:lantern: take: is for consumable and delivery items only']);
+    expect(lintQuests([{ ...good, id: 'ss-01', n: 101, kind: 'side' }, { ...good, id: 'ss-02', n: 101, kind: 'side' }, { ...good, id: 'act-x', n: 199, kind: 'activity' }])).toEqual([
+      'ss-02: n 101 also used by ss-01', 'act-x: n 199 outside activity 201-212']);
+    expect(lintQuests([{ ...good, steps: [
+      step({ text: 'qt.nope', done: undefined, hint: ['ht.mq-act1.talk.n'] }), step({ hint: ['ht.nope', 'ht.mq-act1.talk.a'], obj: 'qt.mq-act1.seeds', short: 'qt.errand-clover.find.obj', on: 'TALKEND', vars: ['nope'] }),
+      step({ id: 'b', done: 'quest:mq-nope>=1' }),
+    ] }])).toEqual([
+      'mq-test: step a: unknown text id qt.nope', 'mq-test: step a: no done', 'mq-test: step a: the hint is [nudge, answer]',
+      'mq-test: step a: duplicate step id', 'mq-test: step a: unknown hint id ht.nope', 'mq-test: step a: obj is 57 characters, over 32',
+      'mq-test: step a: short is 24 characters, over 14', 'mq-test: step a: on names no EV key TALKEND', 'mq-test: step a: unknown var nope',
+      'mq-test: step b: done quest:mq-nope>=1: unknown quest mq-nope']);
+    expect(lintQuests([{ ...good, adapter: 'errand:nope' }, { ...good, id: 'mq-t2', n: 51, adapter: 'act2' }, { ...good, id: 'mq-t3', n: 52, adapter: 'act1', start: '!quest:mq-act1.active' }])).toEqual([
+      'mq-test: adapter names an unknown errand nope', 'mq-t2: unknown adapter act2', 'mq-t3: start: an adapter reads no quest: atom']);
+    // S-038b: a main quest step without a hint fails; a nudge naming a key fails, an answer naming one passes
+    expect(lintQuests([{ ...good, steps: [step({ hint: undefined }), step({ id: 'b', hint: ['ht.mq-act1.talk.a', 'ht.mq-act1.talk.a'] }), step({ id: 'c', hint: ['ht.mq-act1.bloom.n', 'ht.mq-act1.bloom.a'] })] }])).toEqual([
+      'mq-test: step a: the hint is [nudge, answer]', 'mq-test: step b: the nudge ht.mq-act1.talk.a names a key {interact}']);
+    // an adapter quest is read-only: no quest: effect may name it
+    expect(lintEffect('quest:errand-clover.next')).toEqual(['quest:errand-clover.next: quest errand-clover is a read-only adapter']);
+  });
   test('conditions', () => {
     expect(lintCond(['flag:wennaAwake', { any: ['met:nell', 'seen:hoot.star'] }, 'in:home.village', 'realm:home.visited', 'boss:woods', 'tod:dusk|night'])).toEqual(['cond: unknown atom seen:hoot.star']);
     expect(lintCond('flag:wenaAwake')).toEqual(['flag:wenaAwake: unknown flag wenaAwake']);
     expect(lintCond({ any: ['ending'], all: [] })).toEqual(['cond: unknown atom {"any":["ending"],"all":[]}']);   // test() throws on it
     expect(lintCond([{ all: ['ending'] }, { any: 'ending' }])).toEqual(['cond: unknown atom {"all":["ending"]}', 'cond: unknown atom {"any":"ending"}']);
     expect(lintCond('flag:ins:1')).toEqual(['flag:ins:1: unknown flag ins:1']);
-    expect(lintCond(['item:lantern', 'quest:mq-ch8>=2', 'ability:glide'])).toEqual(['item:lantern: unknown item lantern', 'quest:mq-ch8>=2: unknown quest mq-ch8', 'ability:glide: unknown ability glide']);
+    expect(lintCond(['item:lanturn', 'quest:mq-ch8>=2', 'ability:glide'])).toEqual(['item:lanturn: unknown item lanturn', 'quest:mq-ch8>=2: unknown quest mq-ch8', 'ability:glide: unknown ability glide']);
     expect(lintCond(['boss:whistlehollow:mosmantle', 'in:kettle', 'realm:kettle.visited', 'in:home.vilage'])).toEqual([
       'boss:whistlehollow:mosmantle: unknown boss whistlehollow:mosmantle', 'in:kettle: unknown realm kettle', 'realm:kettle.visited: unknown realm kettle', 'in:home.vilage: unknown region vilage']);
     ITEM_IDS.set('test_lantern', { stack: 1 });
@@ -343,6 +452,21 @@ describe('the lint catches a planted typo', () => {
       expect(lintEffect('ability:test_glide')).toEqual(['ability:test_glide: abilities come from tools only']);
       expect(lintEffect('ability:test_glide', { kind: 'tool' })).toEqual([]);
     } finally { ITEM_IDS.delete('test_bun'); ITEM_IDS.delete('test_glider'); ABILITY_IDS.delete('test_glide'); }
+  });
+  test('S-035a: js/items.js fills ITEM_IDS; a view item is never given or taken, a tool or key never taken; carried:<seed>', () => {
+    expect(Object.fromEntries(['lantern', 'potion', 'sword', 'seed_woods'].map((id) => [id, ITEM_IDS.get(id)]))).toEqual({
+      lantern: { stack: 1, kind: 'tool' }, potion: { stack: 3, kind: 'view' }, sword: { stack: 2, kind: 'view' }, seed_woods: { stack: 1, kind: 'view' } });
+    expect(lintCond(['item:lantern', 'item:potion>=2', 'carried:woods', '!carried:shores', 'flag:equip=1'])).toEqual([]);
+    expect(lintCond(['carried:forest'])).toEqual(['carried:forest: unknown seed forest']);
+    expect(lintEffect('give:lantern')).toEqual([]);
+    expect(['give:potion', 'give:sword*2', 'give:seed_woods'].flatMap((e) => lintEffect(e))).toEqual([
+      'give:potion: a view item mirrors a save field and is never given', 'give:sword*2: a view item mirrors a save field and is never given',
+      'give:seed_woods: a view item mirrors a save field and is never given']);
+    expect(['take:lantern', 'take:potion'].flatMap((e) => lintEffect(e))).toEqual([
+      'take:lantern: take: is for consumable and delivery items only', 'take:potion: take: is for consumable and delivery items only']);
+    ITEM_IDS.set('test_key', { stack: 1, kind: 'key' });
+    try { expect(lintEffect('take:test_key')).toEqual(['take:test_key: take: is for consumable and delivery items only']); } finally { ITEM_IDS.delete('test_key'); }
+    expect(lintEffect('set:equip=3')).toEqual([]);   // rewritable choice
   });
   test('a debug flag (debug:*, test:*) is never in content, in a condition or an effect', () => {
     expect(lintCond(['flag:test:dlg', '!flag:debug:x'])).toEqual(['flag:test:dlg: debug flag test:dlg in content', '!flag:debug:x: debug flag debug:x in content']);
