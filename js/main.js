@@ -6,8 +6,8 @@ import { loadSave } from './save.js';
 import { loadAll, Assets } from './assets.js';
 import { generateRealm } from './realms/index.js';
 import { attachPost } from './world-post.js';
-import { buildTerrain, buildWater, buildMapCanvas } from './terrain.js';
-import { Scenery } from './scatter.js';
+import { buildMapCanvas } from './terrain.js';
+import { buildWorldView } from './world-view.js';
 import { Sky } from './sky.js';
 import { FX } from './fx.js';
 import { ViewController } from './view/view.js';
@@ -69,10 +69,7 @@ async function boot() {
   }
   ui.setLoading(0.72, 'Planting trees...');
   await nextFrame();
-  const terrain = buildTerrain(world, scene);
-  const water = buildWater(world, scene);
-  const scenery = new Scenery(world, scene);
-  scenery.build();
+  const { terrain, water, scenery } = buildWorldView(world, scene);   // each with its dispose() (S-019)
   G.scenery = scenery;
   ui.setLoading(0.85, 'Waking the villagers...');
   await nextFrame();
@@ -91,7 +88,7 @@ async function boot() {
   const clock = new Clock();
   clock.manual = /[?&]fixed=1/.test(query);
   G.clock = clock;
-  const game = new Game({ renderer, scene, camera, view, lock, input, ui, fx, sky, world, scenery, terrain, waterMat: water.material, clock });
+  const game = new Game({ renderer, scene, camera, view, lock, input, ui, fx, sky, world, scenery, terrain, water, waterMat: water.material, clock });
   // view mode: ?view=fp|tp overrides for this page load only; otherwise the setting (FP; portrait phones TP)
   const qv = query.match(/[?&]view=(fp|tp)\b/);
   view.setMode(qv ? qv[1] : settings.get('view'), { instant: true });

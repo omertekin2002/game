@@ -306,10 +306,13 @@ export function watchTerrainTextures(mat) {
   });
 }
 
+/** the terrain chunks of W in one group added to `scene` → { group, material, dispose() }. dispose() (S-019) removes the
+ *  group and frees what this build made: every chunk geometry (they share one index), the terrain material and its
+ *  texture listener. The textures the material samples are shared (Assets' splat art, the boot noise and grain) and stay */
 export function buildTerrain(W, scene) {
   const { size, half, n } = W;
   const mat = terrainMaterial(W);
-  watchTerrainTextures(mat);
+  const offTex = watchTerrainTextures(mat);
   const group = new THREE.Group();
   group.name = 'terrain';
   const per = TCH + 1;
@@ -364,7 +367,16 @@ export function buildTerrain(W, scene) {
   }
   group.userData.chunks = chunks;
   scene.add(group);
-  return { group, material: mat };
+  return {
+    group, material: mat,
+    dispose() {
+      offTex();
+      if (group.parent) group.parent.remove(group);
+      for (const m of group.children) m.geometry.dispose();
+      group.clear();
+      mat.dispose();
+    },
+  };
 }
 
 // ---------------------------------------------------------------- water
@@ -381,16 +393,19 @@ export function heightTexture(W) {
   return t;
 }
 
+/** the sea / river surface of W added to `scene` (named 'water': atmo.js finds it by name) → { mesh, material,
+ *  dispose() }. dispose() (S-019) removes the mesh and frees its plane geometry, its material, the height texture made
+ *  from W, the texture clones its uniforms hold and its water-art listener (the shared water, foam and noise textures stay) */
 export function buildWater(W, scene) {
   // 10 m cells out to ±500 m at home (±(size / 2 + 300) m in a larger realm): the far plane (TUNE.atmo.far) clips the
   // rest, the dome's far-sea band continues it
   const side = Math.max(1000, W.size + 600), seg = Math.round(side / 10);
   const geo = new THREE.PlaneGeometry(side, side, seg, seg);
   geo.rotateX(-Math.PI / 2);
-  const foam = Assets.textures.fx_foam || null;
+  const foam = Assets.textures.fx_foam || null, height = heightTexture(W);
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
     tWater: { value: Assets.tex('water') },
-    tHeight: { value: heightTexture(W) },
+    tHeight: { value: height },
     tNoise: { value: getNoiseTex() },
     tFoam: { value: foam },
     uHasFoam: { value: foam ? 1 : 0 },
@@ -409,6 +424,9 @@ export function buildWater(W, scene) {
   }]);
   uniforms.uTime = U.uTime;
   uniforms.uNight = U.uNight;
+  // merge() cloned the textures: the clones are this build's (they share the GPU upload of their source, which a clone's
+  // dispose only releases); the listener below may later put the shared Assets texture itself in tWater, never disposed
+  const clones = ['tWater', 'tHeight', 'tNoise', 'tFoam'].map((k) => uniforms[k].value).filter(Boolean);
   const mat = new THREE.ShaderMaterial({
     uniforms,
     transparent: true,
@@ -517,12 +535,22 @@ export function buildWater(W, scene) {
   mesh.name = 'water';
   scene.add(mesh);
   // the water art may arrive later (deferred water_hd): keep the slot current
-  Assets.onTex((key) => {
+  const offTex = Assets.onTex((key) => {
     if (key !== 'water_hd' && key !== 'water') return;
     const t = (uniforms.tWater.value = Assets.tex('water'));
     try { if (G.renderer && !t.userData.fallback) G.renderer.initTexture(t); } catch (e) { /* uploads on first use */ }
   });
-  return { mesh, material: mat };
+  return {
+    mesh, material: mat,
+    dispose() {
+      offTex();
+      if (mesh.parent) mesh.parent.remove(mesh);
+      geo.dispose();
+      for (const t of clones) t.dispose();
+      height.dispose();
+      mat.dispose();
+    },
+  };
 }
 
 // ---------------------------------------------------------------- minimap image

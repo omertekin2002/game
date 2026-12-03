@@ -73,6 +73,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/phys.js`, `js/world-collide.js` | movement collision; colliders, ground, probes, eye keep-out (World mixin) | §9, [WP3](wp/WP3.md) |
 | `js/world.js`, `js/world-const.js`, `js/props.js`, `js/models.js`, `js/world-mod.js` | world generation, prop and character models, module `wp9-world` (landmarks, signs, lamps, animation, culling of world-space meshes) | §9, [WP9](wp/WP9.md) |
 | `js/realms/index.js`, `js/realms/world-realm.js`, `js/realms/recipes/*.js` | the realm registry (S-018, `docs/roadmap/bible/systems.md#realm-registry`): `REALMS` (pure data), `generateRealm(id, o)` (home is `generateWorld(seed)` plus `decorateHome`'s `realm`, `spawns`, `portals`; any other realm is `new RECIPES[recipe](R, o).generate(o)`), `RealmWorld` (a `World` built by a recipe pipeline: `terrain` → `regions` → `places` → `reachability` → `splat` → `buildColliderHash` → `anchors`), `RECIPES`; the hidden 96 m debug `sandbox` recipe. Main boots through `generateRealm('home', { seed })` (unit-tested in `tests/realms.test.js`; frozen prints in `tests/fixtures/realm-prints/<id>.json`, written by `tools/realm-print.mjs`) | §9 |
+| `js/world-view.js` | the world's GPU view (S-019): `buildWorldView(W, scene)` → `{ terrain, water, scenery }` (main boots through it), `rebuildWorldView(game)`: disposes all three (`buildTerrain` / `buildWater` → `{ …, dispose() }`, `Scenery.dispose()`: what each build made, recorded with `own()`; shared materials and cached models stay) and builds them again from the same World, then the WP7 warm-up; `G.debug.world.rebuild()`. Modules that cached the old build are rebuilt in S-020 | §9 |
 | `js/world-post.js` | `attachPost(W)`: post-pass solids become colliders after generation (`POST_LISTS`) | §9.5 |
 | `js/gates.js` | gate objects as pure data (S-013): `GATES` (the thornvine row: tool, hits, wither, line, cue), `gateFlag(id)` → `gate:<id>`, the home rings `THORNS` and `THORN_RING`, `thornCut(S, id)` | §9.5, §10 |
 | `js/combat.js`, `js/targeting.js`, `js/interact.js`, `js/spawn.js` | sword hit test, damage, kills, hurt, dizzy; module `wp4-targeting` (lock-on, aim friction, crosshair interaction); gameplay input, talk, shop, chests, pedestal, sim-time scheduler; spawner | §10, [WP4](wp/WP4.md) |
@@ -86,7 +87,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/perf/dynres.js` | the dynamic-resolution decisions: `dynDecide`, `dynPause`, `titlePace`, `clampDyn` (pure; unit-tested in `tests/dynres.test.js`) | §14.2 |
 | `js/perf/locations.js` | `perfLocations(W)`: the perf sweep's nine fixed points on home (pure; `js/debug/debug.js` re-exports it; `REALMS.home.views` are four of them, checked in `tests/realms.test.js`) | §18 |
 | `js/sky.js`, `js/terrain.js`, `js/atmo.js`, `js/ambient.js`, `js/assets.js`, `assets/manifest.js` | sky and fog, terrain and water, module `wp8-atmo`, ambient particles, asset loader, manifest | §14, [WP8](wp/WP8.md) |
-| `js/debug/debug.js`, `js/debug/gpu-timer.js`, `js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js` | `G.debug`, GPU timer, test runner and suites | §17, §18 |
+| `js/debug/debug.js`, `js/debug/gpu-timer.js`, `js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js`, `realm.js` | `G.debug`, GPU timer, test runner and suites | §17, §18 |
 | `js/sky-home.js` | what the home sky shows by save and hour: the day counter (`dayIndex`, `rollDay`: `S.flags['clock.day']` +1 at each 05:00 of the running clock) and Mote's light on the sky isle (`moteLightOn`, `MOTE_LIGHT`, `motePos`) (pure; unit-tested in `tests/sky.test.js`) | §14.3 |
 | `js/pwa.js`, `manifest.webmanifest`, `assets/ui/app-icon-*.png` | service-worker registration for the Pages build only (`swPlan`, `registerServiceWorker`; unit-tested in `tests/pwa.test.js`); the web manifest and its icons | §14.5 |
 | `tools/build-pages.mjs`, `tools/sw-template.js`, `tools/make-app-icons.mjs` | the Pages build and its checks (`buildPages`, `checkPwa`), the service worker's code, the icon generator | §14.5 |
@@ -1180,6 +1181,7 @@ comparison only).
 | `armProbe(x, z, yaw, pitch)` | the TP spring arm as a pure query |
 | `perf({ ms }) → Promise<{ fps, frames, cpuMs, gpuMain, gpuVm, gpuTimer, gpuDropped, calls, tris, dpr, size, view, tod }>` | real frames, GPU per pass via `EXT_disjoint_timer_query_webgl2` (null when unavailable); pin the hour with `setTime` + `freezeTime` |
 | `info()`, `cam()`, `player()`, `lock()`, `game()`, `world()` | snapshots |
+| `world.rebuild()` | disposes the terrain, water and Scenery and builds them again from the same World (no regeneration) → `{ geometries, textures, ms }` (`renderer.info.memory` after the warm-up; S-019, `js/world-view.js`) |
 | `loadSave(obj) → S.v` | stores a save object and Continues it (migrate + normalize; an older one leaves its backup), from the title or in play |
 | `flags.get(k)`, `flags.set(k, v)`, `flags.all()` | the story flags (`S.flags`): `set` → the new value, `false` for a key that fails `FLAG_KEY` or a value that is not `true` / a finite number; `v === null` deletes (debug only) |
 | `sky.moteLight(true \| false \| null)`, `day(n?)` | Mote's light forced on / off, `null` = the rule (→ `{ force, on, alpha, t, x, y }`); the day counter `S.flags['clock.day']` (sets it, → the day). `setTime` jumps do not add a day |
@@ -1206,12 +1208,12 @@ Namespaces added by modules:
 | `G.debug.thorns` | `thorns()` → `{ id: { cut, hits, blocks, ringShown, scaleY, opened, x, z } }` for every thornvine ring (S-013, module `act1`) |
 | `G.debug.quest` | `list()` → `[{ id, n, step, done }]`; `set(id, step)` a data quest's step (an integer, `'done'`, or null to clear) → the step, or `false` for an unknown or adapter quest; `advance(ev)` → the `QUEST` results of an event (an `EV` key name or `{ type, ... }`) (S-036, module `quests`, §15e) |
 
-## 18. In-page tests (`js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js`)
+## 18. In-page tests (`js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js`, `realm.js`)
 
 CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`, one matrix
 entry each: `wp1`, `wp2:1/3`–`wp2:3/3`, `wp3`–`wp7`, `wp8:1/3`–`wp8:3/3`, `wp9`, `act1`, `story`, `journal` three
 times (ids `journal`; `journal-phone`, with `INPAGE_VIEWPORT=390x844`, which sets the browser viewport, default
-1280×720; `journal-noassets`, with `INPAGE_QUERY='noassets=all'`, appended to the page URL), and `core` = `smoke look
+1280×720; `journal-noassets`, with `INPAGE_QUERY='noassets=all'`, appended to the page URL), `realm`, and `core` = `smoke look
 feel-basic combat-basic interact-basic save-migrate`); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
 tables, save schema, the settings store, the dynamic-resolution controller against simulated displays, the service-worker
 registration and the PWA build checks), `tests/smoke.mjs` (headless Chromium with software WebGL: New Game, then Continue a valid, a
