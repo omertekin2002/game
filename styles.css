@@ -654,6 +654,22 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #journal .jreplay:disabled { opacity: 0.55; cursor: default; }
 #journal .jbico { width: 26px; height: 26px; }
 #journal .jbico .ifb { font-size: 20px; line-height: 1; }
+/* Ask the Tree (S-038b, js/hints.js): the button with the ask_tree icon, and the leaf card under the buttons: the voice's
+   portrait and name, the italic pre line, the nudge (icon nudge) and then the answer (icon answer). The card flutters down
+   once (0.8 s) when asked; #ui.calm (motion comfort) skips it */
+#journal .jaskb { display: inline-flex; align-items: center; gap: 8px; }
+#journal .jask { margin: 12px 0 6px; padding: 10px 14px 10px; background: #f2f7e2; border: 2px solid #c9dc96; border-radius: 6px 22px 6px 22px; color: var(--ji); }
+#journal .jask.fly { animation: jleaf 0.8s ease-out both; }
+#ui.calm #journal .jask.fly { animation: none; }
+@keyframes jleaf { 0% { opacity: 0; transform: translate(-6px, -28px) rotate(-5deg); } 35% { opacity: 1; transform: translate(6px, -14px) rotate(3deg); }
+  70% { transform: translate(-3px, -4px) rotate(-1.5deg); } 100% { opacity: 1; transform: none; } }
+#journal .jasph { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+#journal .jasn { font-size: 16px; }
+#journal .jpre { margin: 0 0 6px; font-style: italic; color: #6b5a48; }
+#journal .jnudge, #journal .janswer { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 6px; font-size: 16px; line-height: 1.4; }
+#journal .janswer { font-weight: 600; }
+#journal .jaico { width: 22px; height: 22px; flex: none; }
+#journal .jaico .ifb { font-size: 16px; line-height: 1; }
 /* the letter frame (S-038a; systems.md#dialogue frames): aged paper (#f3e7c9; the ui_letter_paper image once a later step
    adds it), no border, ink #3d2f22, Fredoka at 1.15 x, 32 px margins. The journal's detail pane wears it for a keepsake,
    and ui.say with frame: 'letter' puts it on #dialogue. hud.audit() checks every .frame-* element's text contrast */

@@ -22,10 +22,16 @@
 //    the journal was opened from it. Mouse: hover selects, click picks; touch taps tabs, rows and buttons, and the list
 //    scrolls natively.
 //  Hoot's margin note: t('hoot.margin.<tab>.<act>') (js/cond.js act); none when that id is missing.
+//  Ask the Tree (S-038b, js/hints.js): every quest row that is not done has the button. The first press drops a leaf card
+//    (.jask: the voice's portrait and name, its `pre` line, the nudge; a 0.8 s flutter-down skipped under #ui.calm) and
+//    the button reads Ask again; the second shows the answer too and drops the map marker on the step's target (when it
+//    has one). The level lives in ASKED, in memory only, per save object and keyed by <questId>:<step>: it survives
+//    redraws, resets when the step changes or a new game / a load replaces the save, and is never saved or counted. Asking writes nothing to the save.
 import { G, spriteUrl } from '../core.js';
 import { NPCS } from '../data.js';
 import { act } from '../cond.js';
 import { JOURNAL_SECTIONS, doneSteps, journalQuests, setTracked, stepVars, targetPos, tracked } from '../quests.js';
+import { HINT_VOICES, askCtx, askHint } from '../hints.js';
 import { has, t } from '../text/index.js';
 import { fmtKeys, deviceKind, esc } from './keys.js';
 import { Assets } from '../assets.js';
@@ -61,6 +67,31 @@ function portrait(owner) {
     : `<span class="jpor nop"><b>${ini}</b></span>`;
 }
 
+// ------------------------------------------------------------------ Ask the Tree (S-038b)
+/** the hint levels asked per save object (a new game or a load is a new S: its hints start unrevealed), each a Map
+ *  '<questId>:<step>' → 1 | 2 (in memory only: never saved or counted) */
+let ASKED = new WeakMap();
+let fly = null;   // the key just asked: its card plays the flutter once (a redraw does not replay it)
+/** save S's asked levels */
+function asked(S) { let m = ASKED.get(S); if (!m) ASKED.set(S, (m = new Map())); return m; }
+/** forget every asked level (the in-page tests start clean) */
+export function forgetAsked() { ASKED = new WeakMap(); fly = null; }
+/** the asked level of quest q at step in save S (0: not asked) */
+export function askedLevel(S, q, step) { return asked(S).get(q.id + ':' + step) || 0; }
+/** the hint voice's portrait (its sprite, else a cream disc with the initial) */
+function voicePortrait(V) {
+  const ini = esc((String(V.name).split(' ').pop() || '?')[0].toUpperCase()), u = spriteUrl(V.portrait);
+  return u ? `<span class="jpor"><img src="${u}" alt="" draggable="false" onerror="this.parentNode.classList.add('nop');this.remove()"><b>${ini}</b></span>`
+    : `<span class="jpor nop"><b>${ini}</b></span>`;
+}
+/** the leaf card for quest q at step, asked up to `level` */
+function askCard(S, q, step, level, key) {
+  const a1 = askHint(S, askCtx(S, G.world, q.id, 1)), V = HINT_VOICES[a1.voice] || HINT_VOICES.shellby;
+  const line = (h, icon, glyph, cls) => `<p class="${cls}">${iconHtml('icons_journal:' + icon, glyph, 'jaico')}<span class="jat">${esc(fmtKeys(h.text))}</span></p>`;
+  const a2 = level >= 2 ? askHint(S, askCtx(S, G.world, q.id, 2)) : null;
+  return `<div class="jask${fly === key ? ' fly' : ''}"><div class="jasph">${voicePortrait(V)}<b class="jasn">${esc(V.name)}</b></div><p class="jpre">${esc(a1.pre)}</p>${line(a1, 'nudge', '❦', 'jnudge')}${a2 ? line(a2, 'answer', '✔', 'janswer') : ''}</div>`;
+}
+
 // ------------------------------------------------------------------ the Quests tab
 registerTab({
   id: 'quests',
@@ -86,12 +117,30 @@ registerTab({
     const past = doneSteps(q, r.step, 3).map((s) => `<li>${esc(fmtKeys(t(s.text, stepVars(S, s))))}</li>`).join('');
     const pos = st && st.target ? targetPos(st.target, { W: G.world, npcs: G.game && G.game.npcs }) : null;
     const on = !done && tracked(S) === q.n;
+    const key = q.id + ':' + r.step, lv = done ? 0 : askedLevel(S, q, r.step), A = asked(S);
+    for (const k of A.keys()) if (k !== key && k.startsWith(q.id + ':')) A.delete(k);   // the step moved on: reset
+    const card = lv ? askCard(S, q, r.step, lv, key) : '';
+    fly = null;
     el.innerHTML = `<h3 class="jdt">${esc(t(q.title))}</h3>${st ? `<p class="jstep">${esc(fmtKeys(t(st.text, stepVars(S, st))))}</p>` : ''}${past ? `<ul class="jpast">${past}</ul>` : ''}
-      ${done ? '' : `<div class="jbtns"><button class="btn sm jtrack${on ? ' on' : ''}" data-a="track">${esc(t(on ? 'ui.journal.tracking' : 'ui.journal.track'))}</button>${pos ? `<button class="btn sm" data-a="showmap">${esc(t('ui.journal.showmap'))}</button>` : ''}</div>`}`;
+      ${done ? '' : `<div class="jbtns"><button class="btn sm jtrack${on ? ' on' : ''}" data-a="track">${esc(t(on ? 'ui.journal.tracking' : 'ui.journal.track'))}</button>${pos ? `<button class="btn sm" data-a="showmap">${esc(t('ui.journal.showmap'))}</button>` : ''}<button class="btn sm jaskb" data-a="ask">${iconHtml('icons_journal:ask_tree', '✿', 'jbico')}<span class="jbl">${esc(t(lv ? 'ui.ask.again' : 'ui.ask.button'))}</span></button></div>`}${card}`;
     const b = el.querySelector('[data-a="track"]');
     if (b) b.addEventListener('click', () => { setTracked(S, tracked(S) === q.n ? 0 : q.n); uiSfx(tracked(S) ? 'waypoint' : 'uiBack'); J.changed(); });
     const m = el.querySelector('[data-a="showmap"]');
     if (m) m.addEventListener('click', () => { J.ui.setWaypoint(pos.x, pos.z); });
+    const a = el.querySelector('[data-a="ask"]');
+    if (a) a.addEventListener('click', () => {
+      const next = Math.min(2, askedLevel(S, q, r.step) + 1);
+      A.set(key, next);
+      fly = next > lv ? key : null;
+      if (next === 2) {
+        const h = askHint(S, askCtx(S, G.world, q.id, 2)), p = h.target ? targetPos(h.target, { W: G.world, npcs: G.game && G.game.npcs }) : null;
+        if (p) J.ui.setWaypoint(p.x, p.z);
+      }
+      uiSfx(next > lv ? 'uiOpen' : 'uiMove');
+      J.redetail();
+      // a short page (the painted cover) shows the card below the fold: bring it up, then the answer when there is one
+      for (const e of [J.detEl.querySelector('.jask'), J.detEl.querySelector('.jask .janswer')]) if (e && e.scrollIntoView) e.scrollIntoView({ block: 'nearest' });
+    });
   },
 });
 
@@ -165,6 +214,8 @@ export class Journal {
   }
   /** a detail button changed the save (Track): redraw, keep the row and the focus, refresh the HUD's way-finding */
   changed() { const f = this.f; this.render(); this.f = Math.min(f, this.btns.length - 1); this.mark(); this.ui.markersDirty = true; }
+  /** redraw only the selected row's detail, keeping the focused button (Ask the Tree: nothing in the save changed) */
+  redetail() { const f = this.f; this.select(this.sel); this.f = Math.min(f, this.btns.length - 1); this.mark(); }
   select(i) {
     this.sel = i;
     const d = this.def, r = this.rows[i];

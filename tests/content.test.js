@@ -249,7 +249,9 @@ const ADAPTER_RE = /^(act1|errand:([a-z0-9_-]+))$/;
  *  a known kind, a title id that exists; every step has an id (unique in the quest), a text and a two-part hint whose ids
  *  exist, and a `done`; obj ≤ 32 and short ≤ 14 characters with every {var} filled as '99'; `on` an EV key; vars VARS
  *  providers; start and done pass the condition lint; reward and set pass the effect lint (no take: of a tool or key
- *  item); an adapter is 'act1' or 'errand:<a shipped errand>', and its conditions read no quest: atom (stepOf would recurse) */
+ *  item); an adapter is 'act1' or 'errand:<a shipped errand>', and its conditions read no quest: atom (stepOf would recurse).
+ *  S-038b (systems.md#hints): a nudge names a place or a person, never a button sequence: no KEY_TOKENS token in hint[0]
+ *  (the answer may carry one) */
 function lintQuests(quests) {
   const out = [], ids = new Set(), ns = new Map();
   const fill = (id) => text(id, Object.fromEntries(TEXT_VARS.map((v) => [v, '99'])));
@@ -283,7 +285,10 @@ function lintQuests(quests) {
       conds.push([at + ' done', st.done ?? null]);
       for (const x of lintCond(st.done ?? null)) bad(`${at}: done ${x}`);
       if (!Array.isArray(st.hint) || st.hint.length !== 2) bad(at + ': the hint is [nudge, answer]');
-      else for (const h of st.hint) if (!has(h)) bad(`${at}: unknown hint id ${h}`);
+      else {
+        for (const h of st.hint) if (!has(h)) bad(`${at}: unknown hint id ${h}`);
+        if (has(st.hint[0])) for (const m of text(st.hint[0]).matchAll(/\{([A-Za-z]+)\}/g)) if (KEY_TOKENS.includes(m[1])) bad(`${at}: the nudge ${st.hint[0]} names a key {${m[1]}}`);
+      }
       for (const k of ['obj', 'short']) {
         if (st[k] === undefined) continue;
         if (!has(st[k])) { bad(`${at}: unknown ${k} id ${st[k]}`); continue; }
@@ -399,6 +404,9 @@ describe('the lint catches a planted typo', () => {
       'mq-test: step b: done quest:mq-nope>=1: unknown quest mq-nope']);
     expect(lintQuests([{ ...good, adapter: 'errand:nope' }, { ...good, id: 'mq-t2', n: 51, adapter: 'act2' }, { ...good, id: 'mq-t3', n: 52, adapter: 'act1', start: '!quest:mq-act1.active' }])).toEqual([
       'mq-test: adapter names an unknown errand nope', 'mq-t2: unknown adapter act2', 'mq-t3: start: an adapter reads no quest: atom']);
+    // S-038b: a main quest step without a hint fails; a nudge naming a key fails, an answer naming one passes
+    expect(lintQuests([{ ...good, steps: [step({ hint: undefined }), step({ id: 'b', hint: ['ht.mq-act1.talk.a', 'ht.mq-act1.talk.a'] }), step({ id: 'c', hint: ['ht.mq-act1.bloom.n', 'ht.mq-act1.bloom.a'] })] }])).toEqual([
+      'mq-test: step a: the hint is [nudge, answer]', 'mq-test: step b: the nudge ht.mq-act1.talk.a names a key {interact}']);
     // an adapter quest is read-only: no quest: effect may name it
     expect(lintEffect('quest:errand-clover.next')).toEqual(['quest:errand-clover.next: quest errand-clover is a read-only adapter']);
   });

@@ -1,0 +1,82 @@
+// Ask the Tree (S-038b; docs/roadmap/bible/systems.md#hints). Pure: no Three.js, DOM or storage, so `bun test` covers it.
+// Opt-in, two strengths, no penalty: the journal's Quests detail asks once for the nudge and again for the plain answer.
+// Asking reads the save and never writes it; nothing is counted.
+//  askHint(S, ctx) → { voice, pre, text, id, level, target, source }. ctx = { questId, level, realm, room, complete,
+//    reachable }: level 1 is the nudge, 2 the answer; realm (default 'home') and reachable(realm) are objective()'s
+//    "in reach" rule; complete is true when every Completion row of the land is full (the caller passes
+//    js/completion.js completion(W, S).done: completion needs the world, this module does not).
+//    pre / text are the voice's opening line and the hint, through t() (key tokens kept for fmtKeys); id is the text id
+//    of `text`; target is the quest step's raw target (js/quests.js targetPos turns it into a point) or null; source is
+//    'source' (a registered hint source), 'quest' or 'nothing'.
+//  Sources, in order: (1) registered hint sources, registerHintSource(fn) with fn(S, ctx) → [nudgeId, answerId] or null
+//    (a dungeon's room hints, S-059: the first that answers wins); (2) the selected quest's current step hint (ctx.questId;
+//    without one, or when that quest is not active, the first active main step in reach); (3) the "nothing" line:
+//    ui.ask.done.<realm> once ctx.complete, else ui.ask.nothing.<realm> (home's when the realm has none). Never a
+//    specific collectible (systems.md#hints).
+//  askCtx(S, W, questId, level) → the ctx the game asks with: the realm Pip is in (S.realm.id, else home) and complete from
+//    completion(W, S).done (false without a world).
+//  Voice: 'shellby' while !flag:wennaAwake, 'wenna' after. HINT_VOICES[voice] = { name, portrait, frame, pre } (pre is a
+//    text id); this step registers only shellby, S-065 adds wenna. A voice with no entry speaks with shellby's.
+import { test } from './cond.js';
+import { completion } from './completion.js';
+import { active, quest, stepOf, stepVars, targetRealm } from './quests.js';
+import { has, t } from './text/index.js';
+
+/** the voices Ask the Tree speaks in (S-065 adds wenna) */
+export const HINT_VOICES = {
+  shellby: { name: 'Elder Shellby', portrait: 'npc_turtle', frame: 'default', pre: 'ui.ask.shellby.pre' },
+};
+
+const SOURCES = [];
+/** register a hint source fn(S, ctx) → [nudgeId, answerId] or null → a function that unregisters it */
+export function registerHintSource(fn) {
+  if (typeof fn !== 'function') throw new TypeError('hints: a hint source is a function');
+  SOURCES.push(fn);
+  return () => { const i = SOURCES.indexOf(fn); if (i >= 0) SOURCES.splice(i, 1); };
+}
+
+/** the voice for save S: shellby until Wenna wakes */
+export const hintVoice = (S) => (test(S || {}, '!flag:wennaAwake') ? 'shellby' : 'wenna');
+
+const pair = (h) => (Array.isArray(h) && h.length === 2 && h.every((x) => typeof x === 'string') ? h : null);
+
+/** quest q's current step when it is active and the step has a hint → { q, st } or null */
+function current(S, q) {
+  const i = q ? stepOf(S, q.id) : undefined, st = Number.isInteger(i) ? q.steps[i] : null;
+  return st && pair(st.hint) ? { q, st } : null;
+}
+
+/** the first active main quest whose current step is in reach of realm (js/quests.js objective's rule) → { q, st } or null */
+export function mainInReach(S, realm = 'home', ctx = {}) {
+  for (const q of active(S)) {
+    if (q.kind !== 'main') continue;
+    const c = current(S, q);
+    if (!c) continue;
+    const r = targetRealm(q, c.st);
+    if (r === realm || (typeof ctx.reachable === 'function' && !!ctx.reachable(r))) return c;
+  }
+  return null;
+}
+
+/** the ctx the game asks with for save S in world W (see the header) */
+export function askCtx(S, W, questId, level) {
+  const realm = (S && S.realm && typeof S.realm.id === 'string' && S.realm.id) || 'home';
+  return { questId, level, realm, complete: !!(W && completion(W, S).done) };
+}
+
+/** Ask the Tree (see the header) */
+export function askHint(S, ctx = {}) {
+  S = S || {};
+  const level = ctx.level === 2 ? 2 : 1, realm = typeof ctx.realm === 'string' && ctx.realm ? ctx.realm : 'home';
+  const voice = hintVoice(S), V = HINT_VOICES[voice] || HINT_VOICES.shellby;
+  const out = (id, source, target = null, vars) => ({ voice, pre: t(V.pre), text: t(id, vars), id, level, target, source });
+  const c = { ...ctx, level, realm };
+  for (const fn of SOURCES) {
+    const h = pair(fn(S, c));
+    if (h) return out(h[level - 1], 'source');
+  }
+  const hit = current(S, quest(c.questId)) || mainInReach(S, realm, c);
+  if (hit) return out(hit.st.hint[level - 1], 'quest', hit.st.target || null, stepVars(S, hit.st));
+  const kind = c.complete ? 'done' : 'nothing';
+  return out(has(`ui.ask.${kind}.${realm}`) ? `ui.ask.${kind}.${realm}` : `ui.ask.${kind}.home`, 'nothing');
+}
