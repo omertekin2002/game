@@ -5,7 +5,7 @@ import { hashKey } from '../js/util.js';
 import { CFG, REGION, SECRETS, SIGNS } from '../js/data.js';
 import { shapeDist } from '../js/world-collide.js';
 import { world as TW } from '../js/tune.js';
-import { placementPrint, postpassPrint, POST_PASSES } from './lib/world-print.js';
+import { fnv, placementPrint, postpassPrint, POST_PASSES } from './lib/world-print.js';
 import { worldAll, worldNone } from './lib/world-cache.js';
 import { LIGHTHOUSE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, healMossModel, healSpringModel, MOSS, SPRING, thornRingModel, gemPouchModel, propModel } from '../js/props.js';
 import { THORNS, THORN_RING, GATES, gateFlag } from '../js/gates.js';
@@ -16,13 +16,6 @@ const HEART_IDS = ['hc_meadow', 'hc_shores', 'hc_peaks', 'hc_woods'];
 const SEEDS = [CFG.seed, 1, 42, 1234];
 const SLOW = 30_000; // world gen takes ~0.2-0.3 s locally; leave headroom for slow CI runners
 
-// FNV-1a over raw bytes: a cheap fingerprint of the whole heightfield / region map.
-function fnv(typed) {
-  const bytes = new Uint8Array(typed.buffer, typed.byteOffset, typed.byteLength);
-  let h = 0x811c9dc5;
-  for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 0x01000193) >>> 0;
-  return h;
-}
 
 function fingerprint(w) {
   return {
