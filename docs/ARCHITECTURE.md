@@ -73,7 +73,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/phys.js`, `js/world-collide.js` | movement collision; colliders, ground, probes, eye keep-out (World mixin) | §9, [WP3](wp/WP3.md) |
 | `js/world.js`, `js/world-const.js`, `js/props.js`, `js/models.js`, `js/world-mod.js` | world generation, prop and character models, module `wp9-world` (landmarks, signs, lamps, animation, culling of world-space meshes) | §9, [WP9](wp/WP9.md) |
 | `js/realms/index.js`, `js/realms/world-realm.js`, `js/realms/recipes/*.js` | the realm registry (S-018, `docs/roadmap/bible/systems.md#realm-registry`): `REALMS` (pure data), `generateRealm(id, o)` (home is `generateWorld(seed)` plus `decorateHome`'s `realm`, `spawns`, `portals`; any other realm is `new RECIPES[recipe](R, o).generate(o)`), `RealmWorld` (a `World` built by a recipe pipeline: `terrain` → `regions` → `places` → `reachability` → `splat` → `buildColliderHash` → `anchors`), `RECIPES`; the hidden 96 m debug `sandbox` recipe. Main boots through `generateRealm('home', { seed })` (unit-tested in `tests/realms.test.js`; frozen prints in `tests/fixtures/realm-prints/<id>.json`, written by `tools/realm-print.mjs`) | §9 |
-| `js/world-view.js` | the world's GPU view (S-019): `buildWorldView(W, scene)` → `{ terrain, water, scenery }` (main boots through it), `rebuildWorldView(game)`: disposes all three (`buildTerrain` / `buildWater` → `{ …, dispose() }`, `Scenery.dispose()`: what each build made, recorded with `own()`; shared materials and cached models stay) and builds them again from the same World, then the WP7 warm-up; `G.debug.world.rebuild()`. Modules that cached the old build are rebuilt in S-020 | §9 |
+| `js/world-view.js` | the world's GPU view (S-019): `buildWorldView(W, scene)` → `{ terrain, water, scenery }` (main boots through it), `rebuildWorldView(game, o)`: disposes all three (`buildTerrain` / `buildWater` → `{ …, dispose() }`, `Scenery.dispose()`: what each build made, recorded with `own()`; shared materials and cached models stay), builds them again from the same World and hands them to `game.setWorld` (S-020: the core's world-bound state and, unless `o.modules === false`, every module's `onWorld` rebuild), then the WP7 warm-up; `G.debug.world.rebuild(o)` | §9 |
 | `js/world-post.js` | `attachPost(W)`: post-pass solids become colliders after generation (`POST_LISTS`) | §9.5 |
 | `js/gates.js` | gate objects as pure data (S-013): `GATES` (the thornvine row: tool, hits, wither, line, cue), `gateFlag(id)` → `gate:<id>`, the home rings `THORNS` and `THORN_RING`, `thornCut(S, id)` | §9.5, §10 |
 | `js/combat.js`, `js/targeting.js`, `js/interact.js`, `js/spawn.js` | sword hit test, damage, kills, hurt, dizzy; module `wp4-targeting` (lock-on, aim friction, crosshair interaction); gameplay input, talk, shop, chests, pedestal, sim-time scheduler; spawner | §10, [WP4](wp/WP4.md) |
@@ -210,6 +210,7 @@ export default {
   intent(it, canAct) {},        // each step, after Game built the player intent (§8): adjust it
   beforeCamera(alpha, dt) {}, afterCamera(alpha, dt) {},   // render side, around view.update (play only)
   afterRender(renderer, dt) {}, // after the main pass (play only)
+  onWorld(W, prev) {},          // S-020: game.setWorld (a rebuild, later the realm swap): rebuild what binds to the world
 };
 ```
 
@@ -217,6 +218,14 @@ The registry, in call order: `wp1-feel` (`view/feel.js`), `wp2-viewmodel` (`view
 (`player-fx.js`), `wp4-targeting` (`targeting.js`), `wp5-actors` (`actors-mod.js`), `wp6-hud` (`hud/hud.js`), `wp7-perf`
 (`perf/perf.js`), `wp8-atmo` (`atmo.js`), `wp9-world` (`world-mod.js`), `act1` (`act1-mod.js`), `quests` (`quests-mod.js`, §15e).
 
+- World-bound state (S-020): a module that builds from the world (meshes from `W`, lists or references into
+  `game.scenery`) builds it in `onWorld(W, prev)`, disposing its old build first, and calls `this.onWorld(game.world,
+  null)` from `attach`. `game.setWorld(W, parts)` points `game.world` / `G.world`, `game.scenery` / `G.scenery`,
+  `game.terrain`, `game.water` and `game.waterMat` at the new build, rebuilds the core's own world-bound state
+  (`rebuildWorldState`: tree colliders, cut hash, seeds, vine walls, lamp halos, villagers; with a session running, what
+  the view shows of the save comes back through `applyWorldState`) and then calls every module's `onWorld`. Today:
+  `wp7-perf` (near grass, culler rescan), `wp8-atmo` (water, gulls, light shafts, fog caps), `wp9-world` (everything it
+  builds) and `act1` (the Scenery's petals fx, boughs, healed states, cut rings; nothing outside home).
 - `game._call(hook, a, b, c)` wraps every call in try/catch; errors are counted in `game.modErrs` (`'name.hook'`) and the
   first 5 per hook are logged while `G.debugOn`. A broken module never stops the loop. `game.addModule(m)` adds one at
   runtime.

@@ -149,7 +149,7 @@ jobs:
           - { id: journal, args: journal }
           - { id: journal-phone, args: journal, viewport: 390x844 }   # S-037a: the journal again on a portrait phone
           - { id: journal-noassets, args: journal, query: 'noassets=all' }   # S-037b: with no art (glyphs, the CSS spread)
-          - { id: realm, args: realm }   # S-019: terrain, water and scenery rebuild with no leaks (S-022 adds the gates)
+          - { id: realm, args: realm }   # S-019 / S-020: terrain, water, scenery and the world-bound modules rebuild with no leaks (S-022 adds the gates)
           - { id: core, args: smoke look feel-basic combat-basic interact-basic save-migrate }
     steps:
       - uses: actions/checkout@v5

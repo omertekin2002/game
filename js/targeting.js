@@ -58,7 +58,7 @@ export const TargetingMixin = {
       const h = n.height || 1.2;
       out.push({ o: n, kind: 'npc', px: n.pos.x, py: n.pos.y + A.npc[0] * h, pz: n.pos.z, R: A.npc[1], range: TC.npcRange, x: n.pos.x, y: n.pos.y, z: n.pos.z, h: h + 0.3 });
     }
-    for (const it of this.world.interact) {
+    for (const it of this.world.interact || []) {
       if (Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5) continue;
       if (it.kind === 'chest' && (S.chests[it.chest.id] || it.chest._opening)) continue;   // open, or in its lid beat
       const a = A[it.kind] || [0.8, 0.5];

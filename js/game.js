@@ -12,6 +12,7 @@ import { Projectile, Pickup, Blobs } from './entities.js';
 import { Boss } from './bosses.js';
 import { U } from './toon.js';
 import { Halos } from './fx.js';
+import { buildMapCanvas } from './terrain.js';
 import { clamp, len2, Ease } from './util.js';
 import { view as TV } from './tune.js';
 import { Emitter, EV } from './events.js';
@@ -59,18 +60,9 @@ export class Game {
     this.player = new Player(this.scene);
     G.player = this.player;
     this.blobs = new Blobs(this.scene);
-    const gt = this.scenery.greatTree;
-    this.world.fitTreeColliders(gt && gt.footprint, gt && gt.height);   // trunk/root circles + their height from the built tree
-    this.buildCuttables();
-    this.buildPedestalSeeds();
-    this.buildVineWalls();
-    const lanterns = this.world.lamps.map((l) => ({ x: l.x + Math.cos(l.rot) * 0.52, y: l.y + 2.04, z: l.z - Math.sin(l.rot) * 0.52, size: 3.2, color: 0xffb860 }));
-    this.halos = new Halos(this.scene, this.fx.atlas, lanterns);
+    this.vines = {}; this.pedSeeds = []; this.treeSeeds = []; this.halos = null;
+    this.rebuildWorldState(this.world, null);   // tree colliders, cut hash, seeds, vine walls, lamp halos, villagers
     this.heldItem = null;               // item-get item (interact.js); presented by the viewmodel module (WP2)
-    for (const def of NPCS) {
-      const sp = this.world.npcSpots[def.id];
-      if (sp) this.npcs.push(new NPC(def, sp));
-    }
     this.ui.onSaveQuit = () => this.saveAndQuit();
     this.ui.onControlsClosed = () => { this.S.controlsSeen = true; this.S.controlsV = CONTROLS_V; this.save(true); };
     this.ui.onEndingClosed = () => this.finishEnding();
@@ -149,6 +141,71 @@ export class Game {
     ui.setCrosshair(this.state === 'play' && !cursor && !ui.dlg && this.view.shotW < 0.5 && !this.trans);
   }
 
+  // ------------------------------------------------------------------ world (S-020)
+  /** make W the game's world: game.world and G.world, and its built view parts = { terrain, water, scenery } (each
+   *  optional: a part left out stays as it is) in game.terrain, game.water, game.waterMat, game.scenery and G.scenery.
+   *  Then the core's world-bound state is rebuilt (rebuildWorldState), then every module's (onWorld(W, prev),
+   *  modules.js; o.modules false skips them, a debug A/B), and a different W gets the map card. The caller disposed
+   *  the old view (world-view.js rebuildWorldView) */
+  setWorld(W, parts = {}, o = {}) {
+    const prev = this.world;
+    this.world = G.world = W;
+    if (parts.terrain) this.terrain = parts.terrain;
+    if (parts.water) { this.water = parts.water; this.waterMat = parts.water.material; }
+    if (parts.scenery) this.scenery = G.scenery = parts.scenery;
+    this.rebuildWorldState(W, prev);
+    if (o.modules !== false) this._call('onWorld', W, prev);
+    if (W !== prev && this.ui && this.ui.setMap) this.ui.setMap(buildMapCanvas(W), W);
+  }
+  /** the core's world-bound state, each old part disposed first and built again from W (the constructor: prev null;
+   *  setWorld): the Great Tree's colliders from the built tree, the cut hash (combat.js), the pedestal and tree seeds
+   *  (cutscenes.js: none without W.pedestal / W.greatTree), the vine walls per arena (fight.js), the lamp halos and the
+   *  villagers (W.npcSpots). The same W again (G.debug.world.rebuild): the vines' rise and the villagers' place and
+   *  errand follow carry over; with a session running, the view shows the world state again (applyWorldState) */
+  rebuildWorldState(W, prev = null) {
+    const same = prev === W, gt = this.scenery && this.scenery.greatTree;
+    if (W.fitTreeColliders) W.fitTreeColliders(gt && gt.footprint, gt && gt.height);   // trunk/root circles + their height from the built tree
+    this.buildCuttables();
+    this.disposePedestalSeeds();
+    this.buildPedestalSeeds();
+    const vines = this.vines || {};
+    this.disposeVineWalls();
+    this.buildVineWalls();
+    if (same) for (const id in this.vines) { const o = vines[id], v = this.vines[id]; if (o) { v.k = o.k; v.target = o.target; v.g.visible = v.k > 0.02; v.g.scale.set(1, Math.max(0.01, v.k), 1); } }
+    const scale = this.halos ? this.halos.uScale.value : null;   // view.applyFov's pixel scale
+    if (this.halos) this.halos.dispose();
+    const lanterns = (W.lamps || []).map((l) => ({ x: l.x + Math.cos(l.rot) * 0.52, y: l.y + 2.04, z: l.z - Math.sin(l.rot) * 0.52, size: 3.2, color: 0xffb860 }));
+    this.halos = new Halos(this.scene, this.fx.atlas, lanterns);
+    if (scale != null) this.halos.uScale.value = scale;
+    const old = this.npcs || [];
+    this.npcs = [];
+    for (const def of NPCS) {
+      const sp = W.npcSpots && W.npcSpots[def.id];
+      if (!sp) continue;
+      const n = new NPC(def, sp), o = same && old.find((q) => q.id === def.id);
+      if (o) { n.pos.copy(o.pos); n.prev.copy(o.prev); n.facing = o.facing; n.prevFacing = o.prevFacing; n.follow = o.follow; n.homing = o.homing; n.root.position.copy(o.root.position); }
+      this.npcs.push(n);
+    }
+    for (const n of old) n.dispose();
+    this._errandNpcs = null;   // interact.js errandNpc: looked up again in the new list
+    if (this.scenery) this.scenery.calm = this.calmFx();
+    if (this.S && this.state === 'play' && prev) this.applyWorldState(true);
+  }
+  /** what the view shows of the world state, from the save and the runtime state: open chests, the errand items, the
+   *  plushies bought, the keepsakes found, the bloom and the seeds on the altar and in the tree; rebuild (setWorld): also
+   *  the props cut now (they regrow on their own timers, spawn.js) */
+  applyWorldState(rebuild = false) {
+    const S = this.S, W = this.world;
+    for (const c of W.chests || []) this.scenery.setChestOpen(c.id, !!S.chests[c.id], true);
+    this.syncErrands();      // errand items (Clover's rainbow shells that are out, Ribbit's parade lanterns; interact.js)
+    this.syncPlushies();     // Miso's counter: the guardian plushies bought (interact.js)
+    this.syncSecrets();      // the landmark keepsakes: the found ones gone, an opened bottle (interact.js)
+    this.scenery.setBloom(!!S.ending);
+    this.treeSeeds.forEach((g) => (g.visible = !!S.ending && this.treeSeedsWanted()));
+    this.pedSeeds.forEach((g, i) => (g.visible = S.seeds[SEED_ORDER[i]] === 2));
+    if (rebuild) for (const arr of this.cutHash.values()) for (const o of arr) if (o.cut) this.scenery.hide(o);
+  }
+
   // ------------------------------------------------------------------ session
   // Saves are validated and migrated by js/save.js (keyed off their `v` field, not SAVE_KEY's name).
   hasSave() { return !!loadSave(store.get(SAVE_KEY), this.world.seed); }
@@ -185,19 +242,15 @@ export class Game {
     const S = this.S;
     const W = this.world;
     // world state from save
-    for (const c of W.chests) this.scenery.setChestOpen(c.id, !!S.chests[c.id], true);
-    this.syncErrands();      // errand items (Clover's rainbow shells that are out, Ribbit's parade lanterns; interact.js)
-    this.syncPlushies();     // Miso's counter: the guardian plushies bought (interact.js)
-    this.syncSecrets();      // the landmark keepsakes: the found ones gone, an opened bottle (interact.js)
     this.resetErrandNpcs();  // a parade villager is back home, not following, until Pip talks to him again
-    this.scenery.setBloom(!!S.ending);
-    this.treeSeeds.forEach((g) => (g.visible = !!S.ending && this.treeSeedsWanted()));
-    this.pedSeeds.forEach((g, i) => (g.visible = S.seeds[SEED_ORDER[i]] === 2));
+    this.applyWorldState();
     this.resetEntities();
     this.toolHeld = null; this.toolTarget = null; this.beatQ = []; this.beatOn = false;   // tool-run.js: nothing carries over
-    for (const id of SEED_ORDER) if (!S.bosses[id]) this.bosses[id] = new Boss(id, W.arenas[id]);
+    // a world without an arena for a guardian (another realm, S-020) has no guardian there
+    const arena = (id) => !!(W.arenas && W.arenas[id]);
+    for (const id of SEED_ORDER) if (!S.bosses[id] && arena(id)) this.bosses[id] = new Boss(id, W.arenas[id]);
     // a Catcher beaten before the bloom sits in its arena after its handover (S-005), 3 m from the centre toward the entrance
-    for (const id of SEED_ORDER) if (S.bosses[id] && !S.ending && HANDOVER[id]) this.bosses[id] = this.satBoss(id);
+    for (const id of SEED_ORDER) if (S.bosses[id] && !S.ending && HANDOVER[id] && arena(id)) this.bosses[id] = this.satBoss(id);
     this.spawnRematches(true);   // after the bloom, the beaten guardians nap in their arenas for a rematch (fight.js)
     this.spawnMissingSeeds();
     // player + look (facing = look yaw, facing convention; pitch is an optional save field). A corrupted optional field
@@ -257,7 +310,7 @@ export class Game {
   spawnMissingSeeds() {
     for (const id of SEED_ORDER) {
       // a Catcher with a handover gives its seed by hand (Talk replays a handover cut short), never as a pickup
-      if (HANDOVER[id]) continue;
+      if (HANDOVER[id] || !(this.world.arenas && this.world.arenas[id])) continue;
       if (this.S.bosses[id] && !this.S.seeds[id] && !this.pickups.some((p) => p.kind === 'seed' && p.seedId === id)) {
         const a = this.world.arenas[id];
         this.pickups.push(new Pickup('seed', a.x, a.z, { seedId: id, color: SEEDS[id].color, vy: 6, spread: 0, y0: 1 }));

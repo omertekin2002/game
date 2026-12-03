@@ -231,9 +231,10 @@ export const DebugMixin = {
         if (o.touch) { input.touchLook.x += o.touch.lookDx || 0; input.touchLook.y += o.touch.lookDy || 0; }
         return o.frames ? G.debug.advance(o.frames) : null;
       },
-      /** world() → the World; world.rebuild() (S-019) disposes the terrain, water and Scenery and builds them again from
-       *  the same World (no regeneration) → { geometries, textures, ms } (renderer.info.memory after the warm-up) */
-      world: Object.assign(() => game.world, { rebuild: () => rebuildWorldView(game) }),
+      /** world() → the World; world.rebuild(o) (S-019) disposes the terrain, water and Scenery and builds them again from
+       *  the same World (no regeneration), then game.setWorld rebuilds the core's world-bound state and (o.modules, the
+       *  default; S-020) every module's onWorld → { geometries, textures, ms } (renderer.info.memory after the warm-up) */
+      world: Object.assign(() => game.world, { rebuild: (o = {}) => rebuildWorldView(game, o) }),
       game: () => game,
       /** clock control: { manual, redraw, timeScale } → clock state (manual holds the whole rAF frame, not just the steps;
        *  redraw: false also stops its redraw, so only the frames a test runs with draw = true reach the GPU) */

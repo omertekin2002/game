@@ -57,6 +57,11 @@ export class NPC {
     const h = _box.setFromObject(this.root).max.y - this.pos.y;
     this.height = h > 0.5 && h < 3 ? h : 1.2;
   }
+  /** S-020: out of the scene, its own materials freed (the rig's and the GLB's geometries are shared caches) */
+  dispose() {
+    if (this.root.parent) this.root.parent.remove(this.root);
+    for (const m of this.mats || []) m.dispose();
+  }
   hurtbox(out = {}) {
     out.x = this.pos.x; out.z = this.pos.z; out.r = this.r; out.y0 = this.pos.y; out.y1 = this.pos.y + this.height;
     return out;
