@@ -9,6 +9,13 @@ export function fnvStr(s) {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
   return h;
 }
+// FNV-1a over raw bytes: a cheap fingerprint of a whole typed array (the heightfield, the region map)
+export function fnv(typed) {
+  const bytes = new Uint8Array(typed.buffer, typed.byteOffset, typed.byteLength);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 0x01000193) >>> 0;
+  return h;
+}
 const hashRows = (rows) => fnvStr(rows.map((r) => r.join(',')).join(';'));
 
 export function placementPrint(w) {
@@ -34,4 +41,10 @@ export function postpassPrint(w) {
   const out = {};
   for (const k of POST_PASSES) if (Array.isArray(w[k])) out[k] = fnvStr(JSON.stringify(w[k]));
   return out;
+}
+
+/** a realm's frozen print (tests/fixtures/realm-prints/<id>.json, S-018): its placementPrint plus FNV-1a of the
+ *  heightfield and the region map */
+export function realmPrint(w) {
+  return { ...placementPrint(w), H: fnv(w.H), reg: fnv(w.reg) };
 }

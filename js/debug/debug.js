@@ -12,12 +12,14 @@ import { swordTest } from '../combat.js';
 import { combat as TC, view as TV } from '../tune.js';
 import { heartContainerBuilt } from '../models.js';
 import { RigTP } from '../view/rig-tp.js';
+import { perfLocations } from '../perf/locations.js';
 import { vFovFor } from '../view/view.js';
 import { GpuTimer, pct } from './gpu-timer.js';
 import { t } from '../text/index.js';
 import { pick as pickDialogue } from '../dialogue.js';
 import * as items from '../items.js';
 import { askCtx, askHint } from '../hints.js';
+export { perfLocations };   // moved to js/perf/locations.js (pure) in S-018; the in-page suites import it from here
 
 const _rand = Math.random;
 const r4 = (v) => +(+v).toFixed(4);
@@ -32,19 +34,6 @@ export function frozenTick(o, dt) {
   o.iframes = Math.max(0, o.iframes - dt);
   o.flash = Math.max(0, o.flash - dt * 7);
   o.squash *= Math.exp(-10 * dt);
-}
-/** the perf sweep's 9 locations (render map §: village spawn, four path points, the highest reachable cell, three arena
- *  interiors 4 m inside the ring on the entrance side) */
-export function perfLocations(W) {
-  if (W._perfLocs) return W._perfLocs;
-  const L = [{ name: 'village', x: W.spawn.x, z: W.spawn.z }];
-  for (const k of ['woods', 'peaks', 'shores', 'meadow']) { const pts = W.paths[k], p = pts[Math.round(pts.length * (k === 'meadow' ? 0.85 : 0.55))]; L.push({ name: k, x: p.x, z: p.z }); }
-  let best = null;
-  const { size, half } = W;
-  for (let j = 0; j < size; j += 2) for (let i = 0; i < size; i += 2) { if (W.reach && !W.reach[j * size + i]) continue; const x = i - half + 0.5, z = j - half + 0.5, h = W.hAt(x, z); if (!best || h > best.h) best = { x, z, h }; }
-  L.push({ name: 'hilltop', x: best.x, z: best.z });
-  for (const id of ['woods', 'peaks', 'shores']) { const a = W.arenas[id], dx = a.outside.x - a.x, dz = a.outside.z - a.z, l = Math.hypot(dx, dz); L.push({ name: 'arena-' + id, x: a.x + (dx / l) * (a.r - 4), z: a.z + (dz / l) * (a.r - 4), arena: id, yaw: yawOf(-dx, -dz) }); }
-  return (W._perfLocs = L);
 }
 // natural standing distance from each kind of interactable's aim point (debug standAt)
 const STAND = { npc: 1.3, sign: 1.4, door: 1.1, chest: 1.3, pedestal: 2.1, well: 2.2, shell: 1.1, secret: 1.1, reason: 1.2 };

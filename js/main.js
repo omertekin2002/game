@@ -4,7 +4,7 @@ import { G, audioInit, store } from './core.js';
 import { CFG, SAVE_KEY } from './data.js';
 import { loadSave } from './save.js';
 import { loadAll, Assets } from './assets.js';
-import { generateWorld } from './world.js';
+import { generateRealm } from './realms/index.js';
 import { attachPost } from './world-post.js';
 import { buildTerrain, buildWater, buildMapCanvas } from './terrain.js';
 import { Scenery } from './scatter.js';
@@ -60,7 +60,7 @@ async function boot() {
   const q = location.search.match(/[?&]seed=(\d+)/);
   const saved = loadSave(store.get(SAVE_KEY), CFG.seed);
   const seed = q ? +q[1] : (saved && saved.seed) || CFG.seed;
-  const world = generateWorld(seed);
+  const world = generateRealm('home', { seed });   // the realm registry (S-018): home is generateWorld(seed), unchanged
   attachPost(world);   // post-pass solids (the reasons' scarf rock) join the colliders; prints and walk are unchanged
   G.world = world;
   if (G.debugOn) {
