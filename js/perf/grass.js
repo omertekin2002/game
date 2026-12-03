@@ -199,6 +199,13 @@ export class NearGrass {
   setEnabled(on) { this.on = !!on; if (!on) this.hideAll(); else this.dirty = true; }
   hideAll() { for (const s of this.sets) s.mesh.visible = false; if (this.blades) this.blades.mesh.visible = false; }
   clear() { this.hideAll(); this.center = null; }
+  /** S-020: grow from W from now on (its splat layers, paths and bridges): the old world's tiles are dropped, their cut
+   *  cards with them, and the next frame fills the cards from W. The card meshes stay (sized by the radius, not the world) */
+  setWorld(W) {
+    this.W = W;
+    this.tiles.clear(); this.active = [];
+    this.hideAll(); this.center = null; this.dirty = true;
+  }
   info() {
     return { on: this.on, cards: this.cards, tiles: this.active.length, cached: this.tiles.size, grass: this.sets[0] ? this.sets[0].n : 0, flowers: this.sets[1] ? this.sets[1].n : 0, blades: this.blades ? this.blades.mesh.count : 0, cuts: this.cuts, sfx: this.sfxN || 0, tris: (this.sets.reduce((a, s) => a + s.n, 0) * 4) + (this.blades ? this.blades.mesh.count * 42 : 0) };
   }

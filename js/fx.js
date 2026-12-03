@@ -323,4 +323,10 @@ export class Halos {
     this.points.renderOrder = 6;
     scene.add(this.points);
   }
+  /** S-020: out of the scene, its geometry and material freed (the atlas is shared) */
+  dispose() {
+    if (this.points.parent) this.points.parent.remove(this.points);
+    this.points.geometry.dispose();
+    this.mat.dispose();
+  }
 }

@@ -192,14 +192,7 @@ const mod = {
     const cam = game.camera;
     cam.far = TA.far;
     cam.updateProjectionMatrix();
-    this.water = game.waterMat || null;
-    // built now, added to the scene (and compiled) once the title is up: lateInit
-    this.gulls = buildGulls(game.world);
-    this.shafts = buildShafts(game.world);
-    game.atmoShafts = this.shafts;                  // ambient.js drifts dust motes in them
-    this.applyCaps(true);
-    const a = game.world.arenas && game.world.arenas.peaks;
-    if (a && game.sky.sprites) game.sky.sprites.u.uPeaksAz.value = Math.atan2(a.x, a.z);
+    this.onWorld(game.world, null);
     // wading ripples: one ring per step in water (EV.STEP surface 'water'); recorded at render time (game.time)
     game.events.on(EV.STEP, (e) => { if (e && e.surface === 'water') this.ripple(game.player.pos.x, game.player.pos.z, 1); });
     game.events.on(EV.LAND, () => { const p = game.player; if (p.wading) this.ripple(p.pos.x, p.pos.z, 1.4); });
@@ -214,6 +207,27 @@ const mod = {
     });
     this.features({});
     game.settings.on('quality', () => this.features({}));
+  },
+  /** S-020: what the atmosphere takes from the world, from W: the water material it writes (game.waterMat), the gulls
+   *  over its shores and the light shafts in its woods (the old ones out of the scene and freed; built now, added to the
+   *  scene by lateInit, or at once once it has run), the fog caps (the Great Tree, W.landmarks and every newly tagged
+   *  userData.fogCap object; a null W.greatTree has no tree cap) and the sky's Peaks bearing (W.arenas.peaks) */
+  onWorld(W, prev) {
+    const game = this.game;
+    this.water = game.waterMat || null;
+    for (const o of [this.gulls, this.shafts]) {
+      if (!o) continue;
+      if (o.parent) o.parent.remove(o);
+      o.geometry.dispose(); o.material.dispose();
+      if (o.isInstancedMesh) o.dispose();
+    }
+    this.gulls = buildGulls(W);
+    this.shafts = buildShafts(W);
+    game.atmoShafts = this.shafts;                  // ambient.js drifts dust motes in them
+    if (this.lateDone) for (const o of [this.gulls, this.shafts]) if (o) game.scene.add(o);
+    this.applyCaps(true);
+    const a = W.arenas && W.arenas.peaks;
+    if (a && game.sky.sprites) game.sky.sprites.u.uPeaksAz.value = Math.atan2(a.x, a.z);
   },
   onTitle() {
     if (this.titleAt == null) this.titleAt = performance.now();   // boot title (acceptance: HD within 5 s)

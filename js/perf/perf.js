@@ -88,6 +88,14 @@ const perf = {
     this.onResize();
     game.registerDebug('perf', this.debugApi());
   },
+  /** S-020: what WP7 reads from the world: the near grass grows from W, and the object culler and the light list are
+   *  scanned again at the next frame (the new Scenery's root, and what the modules after this one build in their own
+   *  onWorld) */
+  onWorld(W) {
+    if (this.grass) this.grass.setWorld(W);
+    this._objScan = 0;
+    this.lastLightScan = -1e9;
+  },
   onResize() { const r = this.game.renderer; r.getDrawingBufferSize(_sz); setBufferSize(_sz.x, _sz.y); },
   contextLost() { this.ctxLost = true; },
   contextRestored() {
