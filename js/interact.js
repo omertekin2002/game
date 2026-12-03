@@ -56,14 +56,14 @@ export const InteractMixin = {
     if (p.kind === 'seed') return this.giveSeed(p.seedId);
     const S = this.S;
     const a = this.view.selfAnchor('chest', _a);
+    if (p.kind === 'gem') S.coins += p.value;
+    else if (p.kind === 'heart') S.hp = Math.min(S.maxHp, S.hp + 2);
     this.events.emit(EV.COLLECT, { kind: p.kind, value: p.value });
     if (p.kind === 'gem') {
-      S.coins += p.value;
       sfx('coin');
       this.fx.sparkle(a.x, a.y, a.z, 0xb8fff0, 3, 0.4);
       if (p.value > 1) this.ui.selfFloater('+' + p.value + ' gems', '#c8fbff', 18);
     } else if (p.kind === 'heart') {
-      S.hp = Math.min(S.maxHp, S.hp + 2);
       sfx('heart');
       this.fx.sparkle(a.x, a.y, a.z, 0xff9fb6, 4, 0.4);
     }
@@ -72,8 +72,9 @@ export const InteractMixin = {
    *  of a Catcher's handover (cutscenes.js); `after` runs when the item-get closes */
   giveSeed(id, after) {
     const S = this.S;
-    this.events.emit(EV.COLLECT, { kind: 'seed' });
     S.seeds[id] = 1;
+    this.player.state = 'item';   // reserve Pip's item-get before EV.COLLECT so any reward beat queues behind the seed box
+    this.events.emit(EV.COLLECT, { kind: 'seed' });
     sfx('seed'); sfx('fanfare');
     const left = 3 - progress.found(S);
     this.itemGet(seedBuilt(SEEDS[id].color), SEEDS[id].key, [
@@ -118,7 +119,7 @@ export const InteractMixin = {
     else { const e = this.view.simEye(_a), f = this.view.forward(); this.fx.burst(e.x + f.x * 1.6, e.y + 0.35, e.z + f.z * 1.6, 0xfff4a0, 18, 4); }
     const ev = { built, portrait, kind: portrait };   // itemDone carries the same payload, so overlapping item-gets stay apart
     this.events.emit(EV.ITEM_GET, ev);
-    this.ui.say(lines, { portrait, onDone: () => { this.clearHeldItem(); pl.state = 'normal'; this.ui.updateHud(this.S); this.events.emit(EV.ITEM_DONE, ev); if (after) after(); } });
+    this.ui.say(lines, { portrait, onDone: () => { this.clearHeldItem(); pl.state = 'normal'; this.ui.updateHud(this.S); this.events.emit(EV.ITEM_DONE, ev); if (after) after(); if (this.beatQ && this.beatQ.length && !this.ui.dlg && !this.ui.shop && !this.ui.menu && pl.state !== 'item') this.nextBeat(); } });
   },
   /** after the session fade-in: Shellby's intro (new game / intro not done), else the controls card once or a greeting */
   sessionIntro(isNew) {
@@ -394,7 +395,7 @@ export const InteractMixin = {
     c._opening = true;                 // in its lid beat: not offered again; S.chests is set only with the reward
     this.scenery.setChestOpen(c.id, true);
     sfx('chest');
-    this.events.emit(EV.CHEST_OPEN, { chest: c });
+    this.events.emit(EV.CHEST_OPEN, { chest: c, opening: true });
     this.fx.burst(c.x, c.y + 0.8, c.z, 0xfff4a0, 16, 3);
     this.player.frozen = true;
     // the lid's beat: 420 ms of sim time (pauses with the world), then the reward. A beat that never finishes (Save & Quit
@@ -417,6 +418,7 @@ export const InteractMixin = {
         if (this.view.bodyOut) this.ui.floater(_v.set(c.x, c.y + 0.9, c.z), '+' + n * 5 + ' gems!', '#bff6ff', 22);
         else this.ui.selfFloater('+' + n * 5 + ' gems!', '#bff6ff', 22);
       }
+      if (this.quests) this.quests.step({ type: 'CHEST_OPEN', chest: c });
       this.save(true);
     }, () => { c._opening = false; this.player.frozen = false; });
   },

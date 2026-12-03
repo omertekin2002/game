@@ -55,7 +55,7 @@ describe('the adapters on every save fixture', () => {
   // the fixture → mq-act1's step, and the active quests
   const ACT1 = {
     'act1-fresh': 1, 'act1-1seed': 1, 'act1-2seed': 1, 'v7-act1': 1,
-    'act1-3carried': 2,                 // all three home (two placed, one carried): the bloom step
+    'act1-3carried': 1,                 // two placed, one still carried: seeds stays active until all three are placed
     'act1-bloomed': 'done', 'v6-bloomed': 'done',
   };
   test('every fixture is listed', () => {
@@ -69,9 +69,10 @@ describe('the adapters on every save fixture', () => {
       expect(S.quests).toEqual({});   // adapters never write S.quests
     });
   }
-  test('a new game: mq-act1 at talk until the intro is done', () => {
+  test('a new game: mq-act1 at talk until the intro is done; bloom once all three are placed', () => {
     expect(stepOf(save(), 'mq-act1')).toBe(0);
     expect(stepOf(save({ introDone: true }), 'mq-act1')).toBe(1);
+    expect(stepOf(save({ introDone: true, seeds: { woods: 2, peaks: 2, shores: 2 } }), 'mq-act1')).toBe(2);
   });
   test('the errands: not started at 0, then each step, then done (the v6 fixture has both done)', () => {
     const S = fixture('act1-bloomed');
@@ -244,7 +245,8 @@ describe('the journal (S-037a)', () => {
     expect(rows(journalQuests(save()).main)).toEqual([['mq-act1', 0]]);          // a new game, before Shellby's talk
     expect(rows(journalQuests(fixture('act1-fresh')).main)).toEqual([['mq-act1', 1]]);
     expect(rows(journalQuests(fixture('act1-2seed')).main)).toEqual([['mq-act1', 1]]);
-    expect(rows(journalQuests(fixture('act1-3carried')).main)).toEqual([['mq-act1', 2]]);
+    expect(rows(journalQuests(fixture('act1-3carried')).main)).toEqual([['mq-act1', 1]]);
+    expect(rows(journalQuests({ ...fixture('act1-3carried'), seeds: { woods: 2, peaks: 2, shores: 2 } }).main)).toEqual([['mq-act1', 2]]);
     const B = journalQuests(fixture('act1-bloomed'));
     expect([B.main, B.side, B.activities]).toEqual([[], [], []]);
     expect(rows(B.done)).toEqual([['mq-act1', 'done']]);

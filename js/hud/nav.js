@@ -365,7 +365,7 @@ export class MapCard {
     if (!S) return;
     const had = S.waypoint || null, wp = placeWaypoint(S, x, z);
     if (wp !== had) this.onChange && this.onChange(wp);
-    this.ctx.list = navMarkers(this.ctx.W, S);
+    this.ctx.list = navMarkers(this.ctx.W, S, [], this.ctx.obj);
     this.draw();
   }
   /** keyboard / pad: move the cursor (axis in -1..1), confirm places */

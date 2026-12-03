@@ -201,7 +201,7 @@ export class Journal {
     this.tab = id; this.sel = 0; this.f = -1;
     this.tabsEl.querySelectorAll('.jtab').forEach((b) => b.classList.toggle('on', b.dataset.t === id));
     this.render();
-    this.listEl.scrollTop = 0;
+    this.listEl.scrollTop = 0; this.detEl.scrollTop = 0;
   }
   /** re-render the list and the selected row's detail (after Track: the pin moves) */
   render() {
@@ -217,9 +217,11 @@ export class Journal {
   /** redraw only the selected row's detail, keeping the focused button (Ask the Tree: nothing in the save changed) */
   redetail() { const f = this.f; this.select(this.sel); this.f = Math.min(f, this.btns.length - 1); this.mark(); }
   select(i) {
+    const moved = i !== this.sel;
     this.sel = i;
     const d = this.def, r = this.rows[i];
     this.detEl.innerHTML = '';
+    if (moved) this.detEl.scrollTop = 0;
     if (d && r) d.select(r, this.detEl, this.S, this);
     this.btns = [...this.detEl.querySelectorAll('button.btn')];
     if (this.f >= this.btns.length) this.f = this.btns.length - 1;

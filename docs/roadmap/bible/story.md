@@ -230,13 +230,13 @@ regions, boughs, music layers, memory lines and its turn (I.6). Emotional target
 Quest `mq-act1` (n 1, kind `main`, realm `home`; systems owns the id), the journal's first entry. The compass texts
 of today are unchanged: the quest engine's `objective()` returns the shipped strings while this quest is active, so
 `test:playthrough` reads the same words. As shipped (S-036) it is a read-only adapter over the v6 fields, so its
-`done` conditions are the shipped ones: `seeds` turns on `seedsHome>=3` (all three carried or placed, so the bloom
-step's hints start when the last seed is picked up) and `bloom` on `ending`.
+`done` conditions are the shipped ones: `seeds` turns on `seeds>=3` (all three placed; while Pip carries a seed, `hintIf`
+gives pedestal-placement advice) and `bloom` on `ending`.
 
 | Step | Done when | Journal text | Hint nudge | Hint answer |
 |---|---|---|---|---|
 | 0 `talk` | `S.introDone` | Elder Shellby has news about the Great Tree. | Somebody by the Tree is waiting for you, dear. | Talk to Elder Shellby beside the pedestal. Press {interact} when you're close. |
-| 1 `seeds` | `seedsHome>=3` | Bring the three Starseeds home to the pedestal ({n} of 3). | Three guardians, three corners. Which corner haven't you been to? | Grumble Shroom is north in the Woods, Frostbun east past the river bridge, Captain Pinch south past the lighthouse. Your compass points to the nearest. |
+| 1 `seeds` | `seeds>=3` | Bring the three Starseeds home to the pedestal ({n} of 3). | Three guardians, three corners. Which corner haven't you been to? | Grumble Shroom is north in the Woods, Frostbun east past the river bridge, Captain Pinch south past the lighthouse. Your compass points to the nearest. |
 | 2 `bloom` | `ending` | Watch the Great Tree bloom. | You're holding all three. Where do they go? | Walk up to the pedestal under the Tree and press {interact} to place each Starseed. |
 | 3 `dusk` | `flag:wennaAwake` | Visit the Great Tree at dusk. | She's been sleepy all day. Maybe evening suits her. | Be in Sprout Village when the sky turns orange. Wait by the Tree if you like. |
 

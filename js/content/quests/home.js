@@ -3,9 +3,9 @@
 // written to S.quests). Their text lives in js/text/en/quests.js (qt.*, ht.*); a step's `vars` names js/dialogue.js
 // VARS providers. Registered by js/quests.js at import.
 //  mq-act1 (R4): steps talk, seeds, bloom; `dusk` arrives with S-066. The objective line keeps today's rules (legacy).
-//    seeds → bloom turns on seedsHome>=3 (all three carried or placed), not seeds>=3 (placed): S.ending is set only once
-//    the ending cutscene ends, so the bloom step's hints ("You're holding all three") must start when the last seed is
-//    picked up. The journal's {n} still counts placed seeds (seedsPlaced).
+//    seeds stays active until all three Starseeds are placed (seeds>=3), counting placed seeds ({n} of 3); while Pip is
+//    carrying a Starseed (carried>=1, or carried>=3), Ask the Tree's hintIf gives pedestal-placement advice instead of
+//    pointing at the guardians.
 //  errand-clover, errand-ribbit: started once S.errands[id] leaves 0; no compass target.
 const hint = (q, s, answer) => [`ht.${q}.${s}.n`, answer || `ht.${q}.${s}.a`];
 
@@ -14,7 +14,8 @@ export default [
     id: 'mq-act1', n: 1, kind: 'main', realm: 'home', title: 'qt.mq-act1.title', owner: 'shellby', start: null, adapter: 'act1',
     steps: [
       { id: 'talk', text: 'qt.mq-act1.talk', obj: 'qt.mq-act1.talk.obj', target: null, done: 'introDone', hint: hint('mq-act1', 'talk') },
-      { id: 'seeds', text: 'qt.mq-act1.seeds', vars: ['seedsPlaced'], target: null, done: 'seedsHome>=3', hint: hint('mq-act1', 'seeds') },
+      { id: 'seeds', text: 'qt.mq-act1.seeds', vars: ['seedsPlaced'], target: null, done: 'seeds>=3', hint: hint('mq-act1', 'seeds'),
+        hintIf: [['carried>=3', hint('mq-act1', 'bloom')], ['carried>=1', ['ht.mq-act1.carry.n', 'ht.mq-act1.bloom.a']]] },
       { id: 'bloom', text: 'qt.mq-act1.bloom', target: null, done: 'ending', hint: hint('mq-act1', 'bloom') },
     ],
     reward: [], set: [], journal: null,

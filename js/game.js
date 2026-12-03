@@ -278,6 +278,7 @@ export class Game {
   }
   save(quiet) {
     if (this.state !== 'play' || !this.S) return;
+    if (this.quests) this.quests.starts();
     const ok = store.set(SAVE_KEY, this.saveData());
     if (ok && !quiet) this.ui.toast('✿ Saved');
     if (ok) this.events.emit(EV.SAVE, { quiet: !!quiet });

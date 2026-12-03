@@ -28,6 +28,7 @@ import { yawOf } from '../../util.js';
 import { EV } from '../../events.js';
 import { audit } from '../../hud/hud.js';
 import { registerTool, unregisterTool, TOOL_USE } from '../../tool-run.js';
+import { addQuests, removeQuests, start as startQuest } from '../../quests.js';
 
 let fresh = null;
 /** the act1-fresh save fixture (fetched once from the served repo) → a fresh copy */
@@ -414,6 +415,135 @@ export default function register(suite) {
       t.eq(D.quest.set('errand-clover', 1), false, 'an adapter is read-only');
       D.flags.set('track', 0);
       t.eq(read(), 'The isle is blooming ✿', 'untracked: today\'s line again');
+    }],
+    ['quest hooks: committed COLLECT/CHEST_OPEN, queued ITEM_GET rewards, scene emit:quest, pre-save starts and map marker', async (t) => {
+      const { game, D, ui } = t;
+      load(t, await freshSave());
+      const S = game.S, ids = ['test-collect', 'test-chest', 'test-itemget', 'test-emitq', 'test-skiporder', 'test-afterorder', 'test-autosave'];
+      const scIds = ['test.emitq.watch', 'test.emitq.skip', 'test.emitq.order', 'test.emitq.after', 'test.emitq.swap'];
+      const ch = game.world.chests.find((c) => c.kind !== 'heart' && !S.chests[c.id]);
+      const h = ['ht.mq-act1.talk.n', 'ht.mq-act1.talk.a'];
+      addQuests([
+        { id: 'test-collect', n: 141, kind: 'side', title: 'qt.mq-act1.title', start: null, steps: [{ id: 's', text: 'qt.mq-act1.talk', on: 'COLLECT', done: 'carried:woods', hint: h }], reward: ['give:lantern'], set: [] },
+        { id: 'test-chest', n: 142, kind: 'side', title: 'qt.mq-act1.title', start: null, steps: [{ id: 's', text: 'qt.mq-act1.talk', on: 'CHEST_OPEN', done: 'gems>=0', hint: h }], reward: [], set: [] },
+        { id: 'test-itemget', n: 143, kind: 'side', title: 'qt.mq-act1.title', start: null, steps: [{ id: 's', text: 'qt.mq-act1.talk', on: 'ITEM_GET', done: null, hint: h }], reward: ['give:lantern'], set: [] },
+        { id: 'test-emitq', n: 144, kind: 'side', title: 'qt.mq-act1.title', start: null, steps: [{ id: 'a', text: 'qt.mq-act1.talk', done: 'ending', hint: h }, { id: 'b', text: 'qt.mq-act1.talk', done: 'ending', hint: h }], reward: [], set: [] },
+        { id: 'test-skiporder', n: 145, kind: 'side', title: 'qt.mq-act1.title', start: null, steps: [{ id: 'a', text: 'qt.mq-act1.talk', on: 'ITEM_GET', done: 'item:lantern', hint: h }], reward: ['gems:+5'], set: [] },
+        { id: 'test-afterorder', n: 146, kind: 'side', title: 'qt.mq-act1.title', start: null, steps: [{ id: 'a', text: 'qt.mq-act1.talk', on: 'SCENE_END', done: null, hint: h }, { id: 'b', text: 'qt.mq-act1.talk', on: 'ITEM_GET', done: 'item:lantern', hint: h }], reward: ['gems:+5'], set: [] },
+        { id: 'test-autosave', n: 41, kind: 'main', title: 'qt.mq-act1.title', start: 'flag:test:start', steps: [{ id: 'a', text: 'qt.mq-act1.talk', obj: 'qt.errand-clover.return.obj', short: 'qt.errand-clover.return.short', target: [18, -14], done: 'flag:test:never', hint: h }], reward: [], set: [] },
+      ]);
+      const sc = (id, steps, after = []) => ({ id, realm: 'home', title: 'T', start: 'call', when: null, cast: {}, skippable: true, replay: true, steps, after });
+      addScenes([
+        sc('test.emitq.watch', [{ emit: 'quest', id: 'test-emitq', step: 1 }]),
+        sc('test.emitq.skip', [{ wait: 0.5 }, { emit: 'quest', id: 'test-emitq', step: 'done' }]),
+        sc('test.emitq.order', [{ wait: 0.5 }, { emit: 'item', id: 'seed:peaks' }, { say: 'card', t: 'ui.test.dialogue' }, { emit: 'item', id: 'lantern' }, { emit: 'quest', id: 'test-skiporder', step: 'done' }]),
+        sc('test.emitq.after', [{ wait: 0.5 }], ['give:lantern']),
+        sc('test.emitq.swap', [{ wait: 0.5 }, { emit: 'item', id: 'lantern' }, { say: 'card', t: 'ui.test.dialogue' }, { emit: 'item', id: 'seed:peaks' }]),
+      ]);
+      try {
+        // S6 + S10: giveSeed commits S.seeds before COLLECT, and a Lantern beat from COLLECT queues behind the Starseed box
+        startQuest(S, 'test-collect');
+        delete S.items.lantern; delete S.flags.equip;
+        let seedAfter = 0;
+        game.giveSeed('woods', () => { seedAfter++; });
+        t.eq(S.quests['test-collect'], 'done', 'COLLECT fires after S.seeds[id] is recorded');
+        let seedDlg = ui.dlg;
+        t.ok(seedDlg && /Woods Starseed/.test(seedDlg.lines[0]), 'Starseed item-get stays on screen when COLLECT grants a Lantern beat', seedDlg && seedDlg.lines);
+        for (let i = 0; i < 40 && ui.dlg === seedDlg; i++) { D.press('interact', 0); t.frames(3); }
+        t.eq(seedAfter, 1, 'Starseed item-get completion callback ran (COLLECT reward path)');
+        t.ok(ui.dlg && ui.dlg.lines[0] === text('item.get.lantern.1'), 'COLLECT Lantern reward beat opened right after Starseed', ui.dlg && ui.dlg.lines);
+        t.dlgDone(); t.frames(2);
+        t.ok(!ui.dlg && !game.beatOn && game.player.state === 'normal', 'COLLECT beat finished cleanly');
+
+        // S5: an ITEM_GET quest reward beat also queues behind the Starseed box without losing its after callback
+        startQuest(S, 'test-itemget');
+        delete S.items.lantern; delete S.flags.equip;
+        seedAfter = 0;
+        game.giveSeed('shores', () => { seedAfter++; });
+        t.eq(S.quests['test-itemget'], 'done', 'ITEM_GET quest completed and queued its Lantern beat');
+        seedDlg = ui.dlg;
+        t.ok(seedDlg && /Sea Starseed/.test(seedDlg.lines[0]), 'Starseed item-get stays on screen (not overwritten by ITEM_GET Lantern reward)', seedDlg && seedDlg.lines);
+        for (let i = 0; i < 40 && ui.dlg === seedDlg; i++) { D.press('interact', 0); t.frames(3); }
+        t.eq(seedAfter, 1, 'Starseed item-get completion callback ran (ITEM_GET reward path)');
+        t.ok(ui.dlg && ui.dlg.lines[0] === text('item.get.lantern.1'), 'queued ITEM_GET Lantern reward beat opened right after', ui.dlg && ui.dlg.lines);
+        t.dlgDone(); t.frames(2);
+        t.ok(!ui.dlg && !game.beatOn && game.player.state === 'normal', 'both item-gets finished cleanly');
+
+        // S6: CHEST_OPEN evaluates quests after S.chests[c.id] is committed, not on the opening lid cue
+        startQuest(S, 'test-chest');
+        let chestSeenOpen = null;
+        const offQ = game.events.on(EV.QUEST, (p) => { if (p.id === 'test-chest') chestSeenOpen = !!S.chests[ch.id]; });
+        try {
+          game.openChest(ch);
+          t.eq(S.quests['test-chest'], 0, 'opening lid cue does not prematurely advance the CHEST_OPEN quest');
+          t.ok(until(t, () => S.quests['test-chest'] === 'done', 80) >= 0, 'quest advances once the chest reward commits');
+          t.eq(chestSeenOpen, true, 'S.chests[id] was already true when the quest advanced');
+        } finally { offQ(); }
+
+        // S7: scene emit: quest works watched, skipped, and preserves step order relative to earlier emit: item on skip
+        t.ok(D.scene.play('test.emitq.watch'), 'watched emit:quest scene starts');
+        t.ok(until(t, () => !game.cutscene, 80) >= 0, 'watched scene ends');
+        t.eq(S.quests['test-emitq'], 1, 'emit:quest set step 1 when watched');
+        t.ok(D.scene.play('test.emitq.skip'), 'skipped emit:quest scene starts');
+        t.ok(until(t, () => game.cutscene && game.cutscene.id === 'test.emitq.skip', 60) >= 0, 'running');
+        t.ok(D.scene.skip(), 'skipped');
+        t.eq(S.quests['test-emitq'], 'done', 'emit:quest applied on skip too');
+        // S7: Starseed -> say -> Lantern -> emit:quest preserves beat/reward ordering on skip
+        delete S.items.lantern; delete S.flags.equip;
+        startQuest(S, 'test-skiporder');
+        let coinsBefore = S.coins;
+        t.ok(D.scene.play('test.emitq.order'), 'ordered seed-say-lantern-quest scene starts');
+        t.ok(until(t, () => game.cutscene && game.cutscene.id === 'test.emitq.order', 60) >= 0, 'running');
+        t.ok(D.scene.skip(), 'skipped ordered scene');
+        t.dlgDone(); t.frames(2);
+        t.eq(S.quests['test-skiporder'], 'done', 'skip preserved emit:item before emit:quest');
+        t.eq(S.coins, coinsBefore + 5, 'skipped dialogue completed Starseed beat so Lantern ITEM_GET ran before emit:quest');
+
+        // S11: skipping runs `after` beats in endScene after SCENE_END, matching watched execution
+        delete S.items.lantern; delete S.flags.equip;
+        startQuest(S, 'test-afterorder');
+        coinsBefore = S.coins;
+        t.ok(D.scene.play('test.emitq.after'), 'after give:lantern scene starts');
+        t.ok(until(t, () => game.cutscene && game.cutscene.id === 'test.emitq.after', 60) >= 0, 'running');
+        t.ok(D.scene.skip(), 'skipped after scene');
+        t.dlgDone(); t.frames(2);
+        t.eq(S.quests['test-afterorder'], 'done', 'SCENE_END fired before after: give:lantern ITEM_GET on skip');
+        t.eq(S.coins, coinsBefore + 5, 'and granted the two-step quest reward');
+
+        // S12: Lantern -> say -> Starseed on skip completes Lantern ITEM_DONE and leaves beatOn false
+        delete S.items.lantern; delete S.flags.equip;
+        D.clearEvents();
+        t.ok(D.scene.play('test.emitq.swap'), 'lantern-say-seed scene starts');
+        t.ok(until(t, () => game.cutscene && game.cutscene.id === 'test.emitq.swap', 60) >= 0, 'running');
+        t.ok(D.scene.skip(), 'skipped lantern-say-seed scene');
+        t.eq(t.events(EV.ITEM_DONE).filter((p) => p.portrait === 'lantern').length, 1, 'Lantern ITEM_DONE fired at skipped say step');
+        t.eq(game.beatOn, false, 'beatOn was cleared before Starseed opened');
+        t.dlgDone(); t.frames(2);
+
+        // S8: main quests eligible at save() are serialized into the written snapshot
+        S.flags['test:start'] = true;
+        game.save(true);
+        const saved = store.get(SAVE_KEY);
+        t.eq(saved && saved.quests && saved.quests['test-autosave'], 0, 'saved snapshot includes the newly started main quest');
+
+        // S9: placing and removing a waypoint on the open map keeps the tracked quest marker
+        S.seeds = { woods: 2, peaks: 2, shores: 2 }; S.ending = true; S.flags.track = 41;
+        ui.openMap(game.player.pos, game.view.yaw, S); t.frames(1);
+        t.ok(ui.mapCard.ctx.list.some((m) => m.id === 'quest-test-autosave'), 'quest marker is on the open map');
+        ui.mapCard.place(30, 30);
+        t.ok(ui.mapCard.ctx.list.some((m) => m.id === 'quest-test-autosave'), 'quest marker survives placing a waypoint');
+        ui.mapCard.place(30, 30);
+        t.ok(ui.mapCard.ctx.list.some((m) => m.id === 'quest-test-autosave'), 'quest marker survives removing the waypoint');
+        ui.closeMenu(true); t.frames(1);
+      } finally {
+        if (ui.menu) ui.closeMenu(true);
+        if (ui.dlg) t.dlgDone();
+        removeQuests(ids); removeScenes(...scIds);
+        for (const id of ids) delete S.quests[id];
+        for (const k of ['test:start', 'scene:test.emitq.watch', 'scene:test.emitq.skip', 'scene:test.emitq.order', 'scene:test.emitq.after', 'scene:test.emitq.swap', 'equip', 'track']) delete S.flags[k];
+        delete S.items.lantern; delete S.waypoint;
+        t.frames(1);
+      }
     }],
     ['every scene event the lint knows has a runtime handler (S-034)', (t) => {
       for (const n of [...SCENE_EVENT_NAMES, 'sfx.bossSit']) t.ok(typeof sceneEvent(n) === 'function', 'SCENE_EVENTS handles ' + n);

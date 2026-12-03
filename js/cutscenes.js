@@ -34,7 +34,7 @@ import { apply, test } from './cond.js';
 import { t } from './text/index.js';
 import { makeModel } from './assets.js';
 import { shotIn, shotOut } from './view/shots.js';
-import { MAX_RUN, NO_REPLAY, SceneRun, allScenes, blocks, canStart, firstLineAt, getScene, isSceneEvent, stepKind } from './scenes.js';
+import { MAX_RUN, NO_REPLAY, PERSIST_EVENTS, SceneRun, allScenes, blocks, canStart, firstLineAt, getScene, isSceneEvent, stepKind } from './scenes.js';
 
 const D2R = Math.PI / 180;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3();
@@ -460,8 +460,8 @@ export const SCENE_EVENTS = {
   despawn(game, step, c) { if (step.actor) game.dropActor(c, step.actor); },
   /** Wenna's face (S-065): a no-op until then */
   face() {},
-  /** a quest step (S-036): a no-op until the quest runtime exists */
-  quest(game, step) { const q = game.quests; if (q && typeof q.set === 'function') q.set(step.id, step.step); },
+  /** a quest step (S-036, quests-mod.js): routes through the validated setter (never clears) */
+  quest(game, step) { const q = game.quests; if (step.step !== null && q && typeof q.set === 'function') q.set(step.id, step.step); },
 };
 /** the handler of an emit name, or null */
 export const sceneEvent = (name) => (isSceneEvent(name) ? SCENE_EVENTS[name] || (name.startsWith('sfx.') ? SCENE_EVENTS['sfx.*'] : null) : null) || null;
@@ -553,7 +553,7 @@ export const SceneMixin = {
       type: 'scene', id: def.id, def, run, t: 0, shot: 0, move: null, mode: view.mode, looked: false,
       pip: { x: pl.pos.x, y: pl.pos.y, z: pl.pos.z, facing: pl.facing, yaw: view.yaw, pitch: view.pitch },
       block: null, holdT: 0, actors: {}, posed: new Set(), walks: [], seed: null, seedT: 0, b: null, fade: null, fadeA: 0, faded: false,
-      ended: false, afterDone: false,
+      ended: false,
     });
     pl.state = 'frozen'; pl.vel.set(0, 0); pl.autoMove = null; pl.endSwing();
     this.skipScene = def.skippable ? () => this.skipCurrentScene() : null;
@@ -851,7 +851,7 @@ export const SceneMixin = {
     const S = this.S, view = this.view, pl = this.player, replay = c.run.replay, id = c.id;
     let beats = null;
     if (!replay) {
-      if (!c.afterDone) beats = apply(S, [].concat(c.def.after ?? []));
+      beats = apply(S, [].concat(c.def.after ?? []));
       apply(S, ['set:scene:' + id]);
     }
     this.clearSceneParts(c);
@@ -886,16 +886,28 @@ export const SceneMixin = {
   skipCurrentScene() {
     const c = this.cutscene;
     if (!c || c.type !== 'scene' || c.ended || !c.def.skippable) return false;
-    // an item-get the scene opened ends properly (its onDone: the held item goes, Pip is back to normal, the next
-    // queued beat follows); the scene's own lines just close
-    const d = this.ui.dlg, beatDone = d && this.player.state === 'item' ? d.onDone : null;
-    this.ui.closeDialogue();
-    if (beatDone) beatDone();
-    const rest = c.run.rest(), effects = c.run.skipRest(this.S);
+    // an open item-get beat (and any queued behind it) finishes cleanly via onDone; the scene's own lines just close
+    const closeBeats = () => {
+      for (let g = 0; g < 16 && this.player.state === 'item'; g++) {
+        const d = this.ui.dlg, done = d ? d.onDone : null;
+        this.ui.closeDialogue();
+        if (done) done(); else { this.clearHeldItem(); this.player.state = 'normal'; }
+      }
+    };
+    if (this.player.state === 'item') closeBeats();
+    else this.ui.closeDialogue();
+    const rest = c.run.rest();
+    c.run.skipRest(this.S);   // mark run done; apply unrun save-changing steps in script order; endScene applies `after`
     if (!c.run.replay) {
-      this.sceneBeats(c, apply(this.S, effects));
-      c.afterDone = true;
-      for (const s of rest) if (stepKind(s) === 'emit' && s.emit === 'item') this.sceneEmit(c, s);
+      for (const s of rest) {
+        const k = stepKind(s);
+        if (k === 'say') closeBeats();
+        else if (k === 'flag') this.sceneBeats(c, apply(this.S, c.run.effects(s, this.S)));
+        else if (k === 'emit' && PERSIST_EVENTS.includes(s.emit)) {
+          if (s.emit === 'item' && /^seed:/.test(s.id || '')) closeBeats();
+          this.sceneEmit(c, s);
+        }
+      }
     }
     this.endScene(c, { skipped: true });
     return true;

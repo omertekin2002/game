@@ -63,8 +63,9 @@ export const ToolMixin = {
     this.events.emit(EV.TOOL, { id });
     return id;
   },
-  /** each frame (game.frame): the held tool's hold(dt) while `tool` stays down in play; release once it is up */
+  /** each frame (game.frame): drain any queued item-get beat once play is free; run the held tool's hold / release */
   toolFrame(input, dt) {
+    if (this.beatQ && this.beatQ.length && this.playing && this.player.state !== 'item') this.nextBeat();
     const id = this.toolHeld;
     if (!id) return;
     const h = TOOL_USE[id];
@@ -81,13 +82,13 @@ export const ToolMixin = {
     return true;
   },
   /** the events cond.apply returned → plays each { ev: 'ITEM_BEAT', id } as an item-get. Beats queue: one shows at a
-   *  time, the next when it closes (a beat left open by a quit is dropped: nothing is held up then) → the number queued */
+   *  time, waiting while another item-get, dialogue, shop or menu is open, the next when it closes → the number queued */
   itemBeats(evs) {
     const ids = (evs || []).filter((e) => e && e.ev === 'ITEM_BEAT' && items.item(e.id)).map((e) => e.id);
     if (!ids.length) return 0;
     const q = this.beatQ || (this.beatQ = []);
     q.push(...ids);
-    if (!this.beatOn || (!this.ui.dlg && this.player.state !== 'item')) this.nextBeat();
+    if (!this.ui.dlg && !this.ui.shop && !this.ui.menu && this.player.state !== 'item') this.nextBeat();
     return ids.length;
   },
   /** show the next queued item-get beat, if any */

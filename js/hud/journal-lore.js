@@ -63,8 +63,8 @@ registerLoreSection({
 });
 
 // ------------------------------------------------------------------ Keepsakes
-/** a landmark's display name (the HUD's region names) */
-const landmarkName = (id) => (REGIONS.find((r) => r.id === id) || {}).name || id;
+/** a landmark's display name (G.world.landmarks by id, else the region name) */
+const landmarkName = (id) => (((G.world && G.world.landmarks) || []).find((l) => l.id === id) || REGIONS.find((r) => r.id === id) || {}).name || id;
 registerLoreSection({
   id: 'keepsakes', order: 20, title: 'ui.lore.keepsakes',
   rows: (S) => SECRETS.map((s, i) => {

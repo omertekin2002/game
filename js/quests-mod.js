@@ -25,25 +25,30 @@ export default {
   name: 'quests',
   attach(game) {
     this.game = game;
+    game.quests = this;   // cutscenes.js SCENE_EVENTS.quest, game.save (starts before serialization), interact.js openChest
     for (const k of ADVANCE_ON) if (EV[k]) game.events.on(EV[k], (p) => this.step({ ...(p || {}), type: k, payload: p }));
     game.events.on(EV.SAVE, () => this.starts());
     if (game.registerDebug) {
       game.registerDebug('quest', {
         list: () => Object.values(QUESTS).map((q) => { const s = game.S ? stepOf(game.S, q.id) : undefined; return { id: q.id, n: q.n, step: s ?? null, done: s === 'done' }; }),
-        set: (id, step) => {
-          const q = quest(id), S = game.S;
-          if (!q || q.adapter || !S) return false;
-          if (step !== null && step !== 'done' && !(Number.isInteger(step) && step >= 0 && step < q.steps.length)) return false;
-          S.quests = S.quests || {};
-          if (step === null) delete S.quests[id]; else S.quests[id] = step;
-          return step;
-        },
+        set: (id, step) => this.set(id, step),
         advance: (ev) => this.step(typeof ev === 'string' ? { type: ev } : { ...(ev || {}) }),
       });
     }
   },
   onSession() { this.starts(); },
   ctx() { const g = this.game; return g && typeof g.talkCtx === 'function' ? g.talkCtx() : {}; },
+  /** set a data quest's step (an integer, 'done', or null to clear) → the step, or false (unknown, adapter, bad step) */
+  set(id, step) {
+    const g = this.game, q = quest(id), S = g && g.S;
+    if (!q || q.adapter || !S) return false;
+    if (step !== null && step !== 'done' && !(Number.isInteger(step) && step >= 0 && step < q.steps.length)) return false;
+    S.quests = S.quests || {};
+    if (step === null) delete S.quests[id]; else S.quests[id] = step;
+    if (g.ui) g.ui.markersDirty = true;
+    if (step !== null) g.events.emit(EV.QUEST, { id, step, done: step === 'done' });
+    return step;
+  },
   /** start every data main quest whose start holds → the ids started */
   starts() {
     const g = this.game, S = g && g.S, out = [];
@@ -53,12 +58,13 @@ export default {
       out.push(q.id);
       g.events.emit(EV.QUEST, { id: q.id, step: 0, done: false });
     }
+    if (out.length && g.ui) g.ui.markersDirty = true;
     return out;
   },
-  /** advance on one event → the QUEST results */
+  /** advance on one event → the QUEST results (replay SCENE_END and pre-commit CHEST_OPEN opening cue are ignored) */
   step(ev) {
     const g = this.game, S = g && g.S;
-    if (!S) return [];
+    if (!S || (ev && ((ev.type === 'SCENE_END' && ev.replay) || (ev.type === 'CHEST_OPEN' && ev.opening)))) return [];
     const res = advance(S, ev, this.ctx());
     for (const r of res) {
       g.events.emit(EV.QUEST, { id: r.id, step: r.step, done: r.done });

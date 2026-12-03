@@ -32,8 +32,13 @@ describe('Ask the Tree on the Act I quest', () => {
     const a = ask(fixture('act1-1seed'), 'mq-act1', 2);
     expect([a.id, a.text, a.target]).toEqual(['ht.mq-act1.seeds.a', t('ht.mq-act1.seeds.a'), null]);
   });
-  test('act1-3carried asks about the bloom step', () => {
-    expect(ask(fixture('act1-3carried'), 'mq-act1', 1).text).toBe('You\'re holding all three. Where do they go?');
+  test('act1-3carried (carrying a seed) gives placement advice; all three carried says holding all three', () => {
+    const S = fixture('act1-3carried');
+    expect(ask(S, 'mq-act1', 1)).toMatchObject({ id: 'ht.mq-act1.carry.n', text: 'That Starseed you\'re carrying wants to go home to the Tree.', source: 'quest' });
+    expect(ask(S, 'mq-act1', 2)).toMatchObject({ id: 'ht.mq-act1.bloom.a', source: 'quest' });
+    expect(ask({ ...S, seeds: { woods: 1, peaks: 1, shores: 1 } }, 'mq-act1', 1).text).toBe('You\'re holding all three. Where do they go?');
+    // selecting another quest while carrying a seed still asks about that quest
+    expect(ask({ ...S, errands: { clover: 1 } }, 'errand-clover', 1).id).toBe('ht.errand-clover.find.n');
   });
   test('a level other than 2 is the nudge', () => {
     for (const level of [undefined, 0, 1, 3, '2']) expect(ask(fixture('act1-fresh'), 'mq-act1', level)).toMatchObject({ level: 1, id: 'ht.mq-act1.seeds.n' });

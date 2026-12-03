@@ -35,7 +35,7 @@ the format of [bible/charter.md#progress-template](bible/charter.md#progress-tem
 - Art: no brief batch scheduled (the next is S-063); assets added 2 (`icons_journal` 68 KB + its JSON,
   `ui_journal_cover` 62 KB, S-037b)
 - Notes: reconciliations R3 (systems `#scenes`: story's seven step kinds, skip 0.8 s), R4 (story `#act-I` and the
-  systems quest table: `mq-act1` with `talk`, `seeds`, `bloom` and the shipped `done` conditions `seedsHome>=3` and
+  systems quest table: `mq-act1` with `talk`, `seeds`, `bloom` and the shipped `done` conditions `seeds>=3` and
   `ending`), R5 (systems `#journal`: `{tabPrev}` / `{tabNext}`) and R7 (systems `#items-tools`: the ring with the second
   equippable tool, `equip` = 1-10) folded into the bible; R6 needed no edit. DESIGN §9 gains §9.1 "Hoot's Field Notes"
   (the "no quest log" pointer is gone) and §5 the journal's controls; ARCHITECTURE gains §15a-15f (text tables,

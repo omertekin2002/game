@@ -140,19 +140,25 @@ export default function register(suite) {
         t.eq(r.past.length, 0, 'nothing done yet');
       } finally { game.S.introDone = true; ui.closeMenu(true); t.frames(1); }
     }],
-    ['act1-2seed and act1-3carried: the seeds step counts placed seeds; done steps are struck through', async (t) => {
-      const { ui, D } = t;
+    ['act1-2seed and act1-3carried: the seeds step stays active until all three are placed; done steps are struck through', async (t) => {
+      const { game, ui, D } = t;
       load(t, await fixture('act1-2seed'));
       D.press('journal', 0); t.frames(2);
       t.eq(read(ui).step, 'Bring the three Starseeds home to the pedestal (2 of 3).', 'act1-2seed: two placed');
       ui.closeMenu(true); t.frames(1);
       load(t, await fixture('act1-3carried'));
       D.press('journal', 0); t.frames(2);
-      const r = read(ui);
-      t.eq(r.step, 'Watch the Great Tree bloom.', 'act1-3carried (all three home): the bloom step');
-      t.eq(JSON.stringify(r.past), JSON.stringify(['Elder Shellby has news about the Great Tree.', 'Bring the three Starseeds home to the pedestal (2 of 3).']), 'the done steps under it', r.past);
+      let r = read(ui);
+      t.eq(r.step, 'Bring the three Starseeds home to the pedestal (2 of 3).', 'act1-3carried (two placed, one carried): seeds stays active');
+      t.eq(JSON.stringify(r.past), JSON.stringify(['Elder Shellby has news about the Great Tree.']), 'only the finished talk step is crossed out', r.past);
       const li = ui.journalEl.querySelector('.jpast li'), cs = li && getComputedStyle(li);
       t.ok(cs && /line-through/.test(cs.textDecorationLine || cs.textDecoration) && Math.abs(parseFloat(cs.opacity) - 0.6) < 0.01, 'struck through at 60 %', cs && [cs.textDecorationLine, cs.opacity]);
+      ui.closeMenu(true); t.frames(1);
+      game.S.seeds.shores = 2;
+      D.press('journal', 0); t.frames(2);
+      r = read(ui);
+      t.eq(r.step, 'Watch the Great Tree bloom.', 'all three placed: the bloom step');
+      t.eq(JSON.stringify(r.past), JSON.stringify(['Elder Shellby has news about the Great Tree.', 'Bring the three Starseeds home to the pedestal (3 of 3).']), 'seeds crossed out only at 3 of 3', r.past);
       ui.closeMenu(true); t.frames(1);
     }],
     ['pause choice 4 opens it; Esc, L and Back each return to the pause menu', async (t) => {
@@ -409,7 +415,7 @@ export default function register(suite) {
           r = readLore(ui);
           t.eq(r.title, s.name, s.id + ': its name');
           t.eq(JSON.stringify(r.letter), JSON.stringify(s.lines), s.id + ': its shipped lines, word for word', r.letter);
-          t.eq(r.landmark, { woods: 'Whispering Woods', shores: 'Sunny Shores' }[s.landmark], s.id + ': the landmark under them');
+          t.eq(r.landmark, { woods: 'Grumble\'s Crown', shores: 'Pinch\'s Lighthouse' }[s.landmark], s.id + ': the landmark under them');
         }
         const el = ui.journalEl.querySelector('.jdbody .frame-letter'), cs = getComputedStyle(el);
         t.ok(cs.backgroundColor === 'rgb(243, 231, 201)' && cs.color === 'rgb(61, 47, 34)' && cs.paddingTop === '32px' && cs.borderTopStyle === 'none', 'the letter frame: aged paper, brown ink, 32 px margins, no border', [cs.backgroundColor, cs.color, cs.paddingTop, cs.borderTopStyle]);
@@ -516,11 +522,22 @@ export default function register(suite) {
         }
         ui.closeMenu(true); t.frames(1);
       }
-      // a replay that is not the journal's (G.debug.scene.replay) does not open it
-      t.ok(D.scene.replay('handover-woods'), 'a debug replay');
-      until(t, () => { if (ui.dlg) D.press('interact', 0); return !game.cutscene && !ui.dlg; }, 600);
-      t.frames(2);
-      t.eq(ui.menu, null, 'the journal stays closed after a replay it did not start');
+      // a replay that is not the journal's (G.debug.scene.replay) does not open it, and SCENE_END from a replay never advances quests
+      const qid = 'test-replay-quest';
+      addQuests([{ id: qid, n: 151, kind: 'side', title: 'qt.errand-ribbit.title', start: null, steps: [{ id: 's', text: 'qt.errand-ribbit.return', on: 'SCENE_END', done: null, hint: ['ht.errand-ribbit.return.n', 'ht.errand-ribbit.return.a'] }], reward: ['gems:+5'], set: [] }]);
+      try {
+        t.ok(startQuest(S, qid), 'a planted quest listening on SCENE_END starts');
+        const coins0 = S.coins;
+        game.autosaveT = 0;
+        D.clearEvents();
+        t.ok(D.scene.replay('handover-woods'), 'a debug replay');
+        until(t, () => { if (ui.dlg) D.press('interact', 0); return !game.cutscene && !ui.dlg; }, 600);
+        t.frames(2);
+        t.eq(ui.menu, null, 'the journal stays closed after a replay it did not start');
+        t.eq(S.quests[qid], 0, 'a replay SCENE_END does not advance the quest');
+        t.eq(S.coins, coins0, 'and grants no reward');
+        t.eq(t.events('save').length, 0, 'and writes no save');
+      } finally { removeQuests([qid]); delete S.quests[qid]; }
     }],
     ['ask twice: nudge then answer', async (t) => {
       const { game, ui, D } = t;
@@ -601,6 +618,10 @@ export default function register(suite) {
         askBtn().click(); t.frames(1);
         t.ok(S2.waypoint && S2.waypoint.x === 24 && S2.waypoint.z === -18, 'the answer drops the marker on the target', S2.waypoint);
         t.eq(readAsk().answer, text('ht.errand-ribbit.return.a'), 'with the answer');
+        // switching tabs resets the detail pane's scroll to the top (so Ask the Tree never leaves Items scrolled past its title)
+        J(ui).detEl.scrollTop = 60;
+        J(ui).setTab('items'); t.frames(1);
+        t.eq(J(ui).detEl.scrollTop, 0, 'switching tabs resets detail scrollTop to 0');
       } finally { if (ui.menu) ui.closeMenu(true); removeQuests([id]); delete S2.quests[id]; delete S2.waypoint; forgetAsked(); t.frames(1); }
     }],
     ['ask changes no save', async (t) => {

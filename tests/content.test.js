@@ -284,10 +284,17 @@ function lintQuests(quests) {
       if (st.done === undefined) bad(at + ': no done');
       conds.push([at + ' done', st.done ?? null]);
       for (const x of lintCond(st.done ?? null)) bad(`${at}: done ${x}`);
-      if (!Array.isArray(st.hint) || st.hint.length !== 2) bad(at + ': the hint is [nudge, answer]');
-      else {
-        for (const h of st.hint) if (!has(h)) bad(`${at}: unknown hint id ${h}`);
-        if (has(st.hint[0])) for (const m of text(st.hint[0]).matchAll(/\{([A-Za-z]+)\}/g)) if (KEY_TOKENS.includes(m[1])) bad(`${at}: the nudge ${st.hint[0]} names a key {${m[1]}}`);
+      const checkHint = (h, where) => {
+        if (!Array.isArray(h) || h.length !== 2) { bad(where + ': the hint is [nudge, answer]'); return; }
+        for (const x of h) if (!has(x)) bad(`${where}: unknown hint id ${x}`);
+        if (has(h[0])) for (const m of text(h[0]).matchAll(/\{([A-Za-z]+)\}/g)) if (KEY_TOKENS.includes(m[1])) bad(`${where}: the nudge ${h[0]} names a key {${m[1]}}`);
+      };
+      checkHint(st.hint, at);
+      for (const b of st.hintIf ?? []) {
+        if (!Array.isArray(b) || b.length !== 2) { bad(at + ': hintIf entry is [cond, [nudge, answer]]'); continue; }
+        conds.push([at + ' hintIf', b[0] ?? null]);
+        for (const x of lintCond(b[0] ?? null)) bad(`${at}: hintIf ${x}`);
+        checkHint(b[1], at + ' hintIf');
       }
       for (const k of ['obj', 'short']) {
         if (st[k] === undefined) continue;

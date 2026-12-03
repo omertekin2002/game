@@ -11,6 +11,7 @@ export default {
   'ht.mq-act1.talk.a': 'Talk to Elder Shellby beside the pedestal. Press {interact} when you\'re close.',
   'ht.mq-act1.seeds.n': 'Three guardians, three corners. Which corner haven\'t you been to?',
   'ht.mq-act1.seeds.a': 'Grumble Shroom is north in the Woods, Frostbun east past the river bridge, Captain Pinch south past the lighthouse. Your compass points to the nearest.',
+  'ht.mq-act1.carry.n': 'That Starseed you\'re carrying wants to go home to the Tree.',
   'ht.mq-act1.bloom.n': 'You\'re holding all three. Where do they go?',
   'ht.mq-act1.bloom.a': 'Walk up to the pedestal under the Tree and press {interact} to place each Starseed.',
 

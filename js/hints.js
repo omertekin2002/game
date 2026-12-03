@@ -40,10 +40,16 @@ export const hintVoice = (S) => (test(S || {}, '!flag:wennaAwake') ? 'shellby' :
 
 const pair = (h) => (Array.isArray(h) && h.length === 2 && h.every((x) => typeof x === 'string') ? h : null);
 
-/** quest q's current step when it is active and the step has a hint → { q, st } or null */
+/** the [nudge, answer] ids of step st for save S (the first matching hintIf branch, else st.hint), or null */
+function stepHint(S, st) {
+  for (const [when, h] of (st && st.hintIf) || []) if (pair(h) && test(S, when)) return h;
+  return st ? pair(st.hint) : null;
+}
+
+/** quest q's current step when it is active and the step has a hint → { q, st, hint } or null */
 function current(S, q) {
-  const i = q ? stepOf(S, q.id) : undefined, st = Number.isInteger(i) ? q.steps[i] : null;
-  return st && pair(st.hint) ? { q, st } : null;
+  const i = q ? stepOf(S, q.id) : undefined, st = Number.isInteger(i) ? q.steps[i] : null, hint = stepHint(S, st);
+  return hint ? { q, st, hint } : null;
 }
 
 /** the first active main quest whose current step is in reach of realm (js/quests.js objective's rule) → { q, st } or null */
@@ -76,7 +82,7 @@ export function askHint(S, ctx = {}) {
     if (h) return out(h[level - 1], 'source');
   }
   const hit = current(S, quest(c.questId)) || mainInReach(S, realm, c);
-  if (hit) return out(hit.st.hint[level - 1], 'quest', hit.st.target || null, stepVars(S, hit.st));
+  if (hit) return out(hit.hint[level - 1], 'quest', hit.st.target || null, stepVars(S, hit.st));
   const kind = c.complete ? 'done' : 'nothing';
   return out(has(`ui.ask.${kind}.${realm}`) ? `ui.ask.${kind}.${realm}` : `ui.ask.${kind}.home`, 'nothing');
 }
