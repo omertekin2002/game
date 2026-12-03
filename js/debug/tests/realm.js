@@ -92,7 +92,7 @@ export default function register(suite, testFn) {
       t.ok(w9.crown && w9.crown !== old.crown && w9.crown.a.parent === game.scenery.greatTree.group && !old.crown.a.parent, 'the crown hangs on the rebuilt Great Tree, the old crown is gone');
       t.ok(w9.lanternHalos !== old.lanternHalos && !old.lanternHalos.points.parent && w9.lanternHalos.uScale === game.halos.uScale, 'new crown lantern halos sharing the new lamp halos\' pixel scale');
       t.ok(game.halos !== old.halos && !old.halos.points.parent && inScene(game.halos.points) && game.halos.uScale.value === old.halos.uScale.value, 'new lamp halos at the same pixel scale');
-      t.ok(game.npcs[0] !== old.npc && !old.npc.root.parent && inScene(game.npcs[0].root), 'new villagers, the old ones out of the scene');
+      t.ok(game.npcs[0] === old.npc && inScene(game.npcs[0].root), 'the same World keeps its villagers (a talk or an errand may hold one)');
       t.ok(Object.values(game.vines)[0] !== old.vine && !old.vine.g.parent && !old.seed.parent && inScene(game.pedSeeds[0]), 'new vine walls and seeds, the old ones out of the scene');
       t.ok(w8.gulls !== old.gulls && !old.gulls.parent && inScene(w8.gulls) && game.atmoShafts === w8.shafts && (!old.shafts || !old.shafts.parent), 'new gulls and light shafts in the scene (lateInit had run), game.atmoShafts the new ones');
       t.ok(w8.water === game.waterMat && w7.grass.W === W && t.G.world === W && game.world === W, 'the atmosphere writes the new water; the grass grows from the World');

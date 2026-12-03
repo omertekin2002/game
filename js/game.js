@@ -160,8 +160,8 @@ export class Game {
   /** the core's world-bound state, each old part disposed first and built again from W (the constructor: prev null;
    *  setWorld): the Great Tree's colliders from the built tree, the cut hash (combat.js), the pedestal and tree seeds
    *  (cutscenes.js: none without W.pedestal / W.greatTree), the vine walls per arena (fight.js), the lamp halos and the
-   *  villagers (W.npcSpots). The same W again (G.debug.world.rebuild): the vines' rise and the villagers' place and
-   *  errand follow carry over; with a session running, the view shows the world state again (applyWorldState) */
+   *  villagers (W.npcSpots). The same W again (G.debug.world.rebuild): the vines' rise carries over and the villagers
+   *  stay the same objects; with a session running, the view shows the world state again (applyWorldState) */
   rebuildWorldState(W, prev = null) {
     const same = prev === W, gt = this.scenery && this.scenery.greatTree;
     if (W.fitTreeColliders) W.fitTreeColliders(gt && gt.footprint, gt && gt.height);   // trunk/root circles + their height from the built tree
@@ -177,16 +177,17 @@ export class Game {
     const lanterns = (W.lamps || []).map((l) => ({ x: l.x + Math.cos(l.rot) * 0.52, y: l.y + 2.04, z: l.z - Math.sin(l.rot) * 0.52, size: 3.2, color: 0xffb860 }));
     this.halos = new Halos(this.scene, this.fx.atlas, lanterns);
     if (scale != null) this.halos.uScale.value = scale;
+    // villagers: the same W keeps each one (a talk, a scene or an errand may hold it: Ribbit's parade follow is set on the
+    // villager the open dialogue captured), a new W builds them from its W.npcSpots and frees the old ones
     const old = this.npcs || [];
     this.npcs = [];
     for (const def of NPCS) {
       const sp = W.npcSpots && W.npcSpots[def.id];
       if (!sp) continue;
-      const n = new NPC(def, sp), o = same && old.find((q) => q.id === def.id);
-      if (o) { n.pos.copy(o.pos); n.prev.copy(o.prev); n.facing = o.facing; n.prevFacing = o.prevFacing; n.follow = o.follow; n.homing = o.homing; n.root.position.copy(o.root.position); }
-      this.npcs.push(n);
+      const o = same && old.find((q) => q.id === def.id);
+      this.npcs.push(o || new NPC(def, sp));
     }
-    for (const n of old) n.dispose();
+    for (const n of old) if (!this.npcs.includes(n)) n.dispose();
     this._errandNpcs = null;   // interact.js errandNpc: looked up again in the new list
     if (this.scenery) this.scenery.calm = this.calmFx();
     if (this.S && this.state === 'play' && prev) this.applyWorldState(true);
