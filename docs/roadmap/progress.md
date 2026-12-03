@@ -4,6 +4,47 @@ Dated close-out entries, newest first: the steps a milestone closed, its measure
 save size), its hours and its test results. Each `chore: close Mxx` and `perf: checkpoint n` step appends one entry in
 the format of [bible/charter.md#progress-template](bible/charter.md#progress-template).
 
+## 2026-12-03 · M05 Story systems: dialogue, scenes, items, quests and Hoot's Field Notes closed (S-032a - S-039)
+
+- Steps: S-032a #105 (PR #106), S-032b #107 (PR #108), S-033a #109 (PR #110), S-033b #111 (PR #112), S-034 #113
+  (PR #114), S-035a #115 (PR #116), S-035b #118 (PR #119), S-036 #120 (PR #121), S-037a #122 (PR #123), S-037b #124
+  (PR #125), S-038a #126 (PR #127), S-038b #128 (PR #129), S-039 #130 (this close-out); S-032a - S-034 are on `main`
+  (umbrella #100, with the owner's scene hardening fix `c7c5824`), the rest stacked in umbrella #117; splits: S-035 →
+  S-035a/S-035b (INDEX now 416 steps); fallbacks used: none (`icons_journal` and `ui_journal_cover` were generated in
+  S-037b; their glyph and CSS-spread fallbacks are tested with `?noassets=all`)
+- Hours: +0 h this milestone (quality of life: a journal, hints and replays, no new play); cumulative 4.0 h (an
+  estimate, as before S-078b); INDEX target 4.0 h; CANON §11 bucket(s): none
+- Realms: shipped home; still hidden none (no realm engine yet: M03 and the rest of M04 come after M05)
+- Budgets: no rendering changed (the journal is a DOM card over a paused world; scenes reuse the shipped shots). HUD CPU
+  per frame with the journal open, 600 real frames on `act1-bloomed` at 1280 × 720 (software WebGL, `performance.now`
+  in 0.1 ms steps): `ui.frame` median 0.1 ms, p95 0.2 ms, the same as the same run with the journal closed (median 0.1
+  ms, p95 0.2 ms); the journal's own `ui.menuInput` median 0.0 ms, p95 0.1 ms. The `wp6` HUD budget test (p95 ≤ 0.3 ms)
+  passes. genMs and swap: not re-measured (one realm, no world passes added)
+- Precache: core 25.4 MiB (449 files; `node tools/build-pages.mjs`), +0.5 MiB since M02 (S-024 and S-025, then
+  M05's text, dialogue, scene, item, quest and journal modules and its two journal images, 130 KB); bundles none yet
+- Save: v8 (S-024; M05 writes `S.items`, the flags `equip`, `track`, `scene:<id>` and `seen:<entry id>`, and reads
+  `S.quests` for data quests, none shipped yet); fixture `act1-bloomed` after a Continue and a save: 0.7 KB (707 B, v8);
+  fixtures `tests/fixtures/saves/` unchanged by M05 (S-024 added v7-act1 and moved the act1 ones to v8): v6-bloomed
+  1.0 KB, v7-act1 0.6 KB, act1-fresh 0.6 KB, act1-1seed 0.8 KB, act1-2seed 0.8 KB, act1-3carried 0.9 KB, act1-bloomed
+  0.9 KB
+- Tests (local, one `agentctl heavy` each; wall times include waiting for the heavy slot): bun test 612 pass (75 s);
+  pwa pass (449 files precached); opening pass (desktop and a 390 × 844 touch phone); playthrough pass (206 s); smoke
+  pass (core, keys, pad; 499 s); in-page `story` 11/11, `journal` 17/17 at 1280 × 720, 17/17 at 390 × 844 and 17/17
+  with `?noassets=all`, `act1` 28/28, `wp5` 35/35, `wp6` 50/50, `wp9` 24/24; chapters n/a (S-030). The rest of the CI
+  matrix is gated by CI on the close-out PR
+- Art: no brief batch scheduled (the next is S-063); assets added 2 (`icons_journal` 68 KB + its JSON,
+  `ui_journal_cover` 62 KB, S-037b)
+- Notes: reconciliations R3 (systems `#scenes`: story's seven step kinds, skip 0.8 s), R4 (story `#act-I` and the
+  systems quest table: `mq-act1` with `talk`, `seeds`, `bloom` and the shipped `done` conditions `seedsHome>=3` and
+  `ending`), R5 (systems `#journal`: `{tabPrev}` / `{tabNext}`) and R7 (systems `#items-tools`: the ring with the second
+  equippable tool, `equip` = 1-10) folded into the bible; R6 needed no edit. DESIGN §9 gains §9.1 "Hoot's Field Notes"
+  (the "no quest log" pointer is gone) and §5 the journal's controls; ARCHITECTURE gains §15a-15f (text tables,
+  dialogue, scenes, items and tools, quests, journal), `EV.QUEST` / `EV.SCENE_END`, the `journal` action and the
+  content lint's rules. `tests/docs.test.js` `ALLOW_PENDING` unchanged (none of the four anchors was listed). The
+  content lint runs in CI's `unit` job as part of `bun test`. Story's other `q:` quest ids (`q:ch7` ...) are left for
+  their own reconciliations (M09-M12 R1, M21-M23 R2). `tests/chapter.mjs` and `tools/hours.mjs` do not exist yet; no act
+  card exists yet
+
 ## 2026-12-01 · M02 Act I deepened closed (S-008 - S-015)
 
 - Steps: S-008 #77 (PR #78), S-009 #81 (PR #82), S-010 #84 (PR #85), S-011 #86 (PR #87), S-011b #88 (PR #89),

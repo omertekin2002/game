@@ -667,25 +667,22 @@ runner's contract.
 **Scene shape:** `{ id: 'I.6', realm: 'home', when: [...], trigger: {...}, skippable: true, replay: true,
 steps: [...] }`.
 
-**Step types:**
+**Step kinds:** exactly the seven of [story.md#scene-format](./story.md#scene-format), which owns their fields:
+`shot`, `say`, `wait`, `flag`, `emit`, `fade`, `pose` (`STEP_KINDS` in `js/scenes.js`; any step may carry `go: true`).
+`flag` steps apply effects and are a **no-op in replay**; so is an `emit` that changes the save (`item`, `quest`, or
+one marked `persist`). Everything else a scene does is an `emit` event the runtime handles (`SCENE_EVENT_NAMES` in
+`js/scenes.js`, `SCENE_EVENTS` in `js/cutscenes.js`; the content lint checks every name):
 
-| Step | Fields | Does |
-|---|---|---|
-| `shot` | `cam: 'fp' \| 'orbit' \| 'fixed'`, `at: [x,y,z]`, `look: [x,y,z] \| actorId`, `fov`, `t` (blend s) | moves the camera; `fp` returns to Pip's eye |
-| `say` | `who` (npc id or `wenna`/`mote`), `line` (text id), `frame` | one dialogue box; waits for {interact} |
-| `wait` | `t` | waits t seconds |
-| `pose` | `who`, `pose` (`idle`, `sit_dizzy`, `hold_out`, `wave`, `bow`, `sleep`, `cheer`, `look_up`), `t` | plays a pose on an actor |
-| `move` | `who`, `to: spotId \| [x,z]`, `speed` (default 1.6 m/s) | walks an actor along an A* path |
-| `face` | `who`, `to` | turns an actor |
-| `spawn` / `despawn` | `who`, `at` | places or removes a scene actor (e.g. Mote) |
-| `flag` | `set: [...]` (effects) | applies effects; **no-op in replay** |
-| `emit` | `ev`, `data` | emits an event; **no-op in replay** |
-| `fade` | `to: 0 \| 1`, `t` | fades the screen |
-| `card` | `lines: [textIds]` | a full-screen card (act cards); waits for any button |
-| `music` | `track`, `fade` | switches music; `null` restores the realm's track |
-| `sfx` | `id` | plays a sound |
-| `fx` | `id`, `at` | a one-shot effect (streak, leaf fall, beacon flare) |
-| `sky` | `set: { windows, ladder, flights }` | forces sky overlay states for the shot; restored after |
+| Was a step type | Now |
+|---|---|
+| `move`, `face` (an actor) | `pose` with `move` / `face` anchors |
+| `spawn` / `despawn` | `emit: 'spawn'` / `emit: 'despawn'` |
+| `card` (act cards) | `emit: 'card'` ([story.md#act-cards](./story.md#act-cards)) |
+| `music`, `sfx`, `fx` | `emit: 'music'`, `emit: 'sfx.<id>'`, `emit: 'fx.<name>'` |
+| `sky` overlay states | `emit: 'sky.windowsOut'` and the other `sky.*` events |
+
+An event name lands in `SCENE_EVENT_NAMES` with the step that first needs it; today it holds `item`, `fx.dizzyStars`,
+`music`, `toast`, `spawn`, `despawn`, `face`, `quest` and any `sfx.<id>`.
 
 **Triggers:** `{ on: 'talk', npc }`, `{ on: 'enter', realm, region | area: [x,z,r] }`, `{ on: 'flag', key }` (a flag
 just set), `{ on: 'count', what: 'beacons', n }`, `{ on: 'tod', band, realm, area }` (e.g. I.6 at the first dusk in
@@ -693,10 +690,11 @@ the village), `{ on: 'item', id }`, `{ on: 'boss', key }`, `{ on: 'continue' }` 
 holds; I.6's "on Continue after dusk").
 
 **Rules.** A scene never starts during a fight, a boss intro, a realm swap, a modal, or while Pip is airborne or in
-the water's edge state; it waits in a queue of at most 2. Input is locked while it plays. Hold {interact} 1.0 s to skip
-(a ring fills round the prompt); skipping applies every remaining `flag`/`emit` step at once, so skipping never loses
-progress. On finish: `set:scene:<id>`. `replay(id)` plays it again from the journal's Lore tab with every `flag`,
-`emit` and `spawn` of persistent actors suppressed. Every scene is replayable (tone rule 8) except tutorials.
+the water's edge state; it waits in a queue of at most 2. Input is locked while it plays. Hold {interact} **0.8 s** to
+skip (a ring fills round the prompt); skipping applies every remaining `flag` step and then `after` at once, and gives
+any item an unrun `emit: 'item'` would have, so a skipped scene leaves the save of a watched one. On finish:
+`set:scene:<id>`. `replay(id)` plays it again from the journal's Lore tab with every `flag` step, `after` and
+save-changing `emit` dropped. Every scene is replayable (tone rule 8) except the ids on `NO_REPLAY` (tutorials).
 
 <a id="quests"></a>
 
@@ -739,7 +737,7 @@ progress. On finish: `set:scene:<id>`. `replay(id)` plays it again from the jour
 
 | Quest | n | Title | Starts | Steps (ids) | On done |
 |---|---|---|---|---|---|
-| `mq-act1` | 1 | The Sneeze | New Game | `woods`, `peaks`, `shores` (each: calm, carry home), `bloom` | `ending` (v6), I.5 |
+| `mq-act1` | 1 | The Sneeze | New Game | `talk`, `seeds`, `bloom` ([story.md#act-I](./story.md#act-I); S-066 appends `dusk`) | `ending` (v6), I.5 |
 | `mq-ch7` | 7 | Under the Roots | `flag:wennaAwake` | `nook`, `lantern`, `rollo`, `wenna` | `ch7`, `jettyOpen` |
 | `mq-ch8` | 8 | Duskwick | `flag:ch7` | `arrive`, `meet`, `chart`, `stair` | `ch8` |
 | `mq-pinewhistle` | 9 | The Whistling Pine | `flag:ch8` | `arrive`, `people` (3 region steps), `depths`, `warden`, `kindle` | `beacon:pinewhistle` |
@@ -777,8 +775,9 @@ touch: a notebook button beside the map button. Opening pauses the game like the
 
 **Layout.** A modal 1120 × 680 px at 1080p (scales with the HUD scale), full screen at phone width (≤ 640 px). Tabs
 across the top; a list on the left (420 px); detail on the right. Navigation: arrows/WASD or the left stick move,
-{interact}/Enter selects, Esc/B/pad Start closes, **Q/E** or pad **LB/RB** (buttons 4/5) switch tabs while the
-journal is open (gameplay bindings are suspended in modals). Touch: tap tabs, tap rows, swipe the list. Every
+{interact}/Enter selects, Esc/B/pad Start closes, **`{tabPrev}` / `{tabNext}`** (R / V, pad **LB/RB**, buttons 4/5:
+the menu convention the Settings card already uses; Q is Lock on and E is Interact) or a click or tap on a tab switch
+tabs while the journal is open (gameplay bindings are suspended in modals). Touch: tap tabs, tap rows, swipe the list. Every
 interactive element passes `G.debug.hud.audit()` at 1080p and 390 × 844.
 
 | Tab | Shows | Opens in |
@@ -829,10 +828,14 @@ the `view` action's extra button by the `padbinds.js` rule), touch: a tool butto
 - **Tap** uses the tool. **Context first:** when the crosshair (FP) or the facing cone (TP, 35°, 3 m) holds a gate
   object whose tool Pip owns, the prompt pill shows `[T] Verb · Object` (e.g. `[T] Hook · Hookbloom`) and the tap uses
   **that** tool, whatever is equipped. Otherwise the tap uses the equipped tool.
-- **Hold 0.35 s** opens the **tool ring**: the 7 equippable tools in a ring (Lantern, Tide Bell, Thistle Hook, Sunglass,
-  Digging Paws, Starsong, Ember Sling); move the stick or mouse to pick, release to equip. The game slows to 25 %
+- **The tool ring arrives with the second equippable tool** (the Tide Bell, S-122): from then on a hold of 0.35 s
+  opens it, the equippable tools in a ring (Lantern, Tide Bell, Thistle Hook, Sunglass, Digging Paws, Starsong, Ember
+  Sling, the owned ones); move the stick or mouse to pick, release to equip. A ring of one tool is untestable, so
+  until then the one tool is simply equipped. The game slows to 25 %
   while the ring is open (never in a scene). The Glider, Ivy Gloves and Cloudstep are passive and not in the ring.
-- The equipped tool shows as an icon in the HUD's bottom-right slot; the item-get beat for a new tool equips it.
+- **The equipped tool** is the rewritable choice flag `equip` = the tool's number 1-10 in the tool table's order
+  below (`TOOL_ORDER` in `js/items.js`; 0 or absent = none). It shows as an icon in the HUD's bottom-right slot; the
+  first equippable tool Pip gets is equipped at once, and the journal's Items tab equips any owned one.
 - **First person:** the equipped tool is held in Pip's left hand in the viewmodel (the sword stays right). The held
   models are in [ART BRIEFs](#briefs). In third person the tool hangs on Pip's belt until used.
 
@@ -1827,8 +1830,9 @@ CANON left these open; this file decides them. A later writer who needs a differ
 7. **Chart node positions**, the Glassway's "reef" node to the south, and the fog-bank lines.
 8. **The boat's numbers** (acceleration, turn rates, collision radius 1.8 m, shallow limit 0.6 m, cameras); nothing
    ever attacks the boat; the chart-stop fallback is 9 islet stops with a 3 s card.
-9. **The tool ring and context-first tool use**: hold `tool` 0.35 s for a ring of the 7 equippable tools; a tap uses the
-   tool the targeted gate needs, else the equipped one.
+9. **The tool ring and context-first tool use**: from the second equippable tool (S-122), hold `tool` 0.35 s for a
+   ring of the owned equippable tools; a tap uses the tool the targeted gate needs, else the equipped one (flag `equip`
+   = its number 1-10).
 10. **The Starsong's notes and tunes**: Roll = low, Hop = mid, Swing = high; *Dawn* low-mid-high, *Dusk* high-mid-low,
     *Calling* mid-high-mid; note colours `#5a6ad8`, `#f2c45a`, `#ff8fb0`; *Dusk* → 19:48, *Dawn* → 07:12 at a bench;
     *Calling* at a shore opens the chart; star doors open to *Dusk* at night.
@@ -1861,7 +1865,8 @@ CANON left these open; this file decides them. A later writer who needs a differ
 25. **Crown lanterns fill by count** along a spiral (slots 1-4 gold, 5-7 star-blue, 8 star-white), and the 3 s painted
     **crown card** shows the new lantern when Pip earns it away from home, so pacing rule 4 ("and in the crown")
     holds on every isle.
-26. **Hoot's Field Notes** layout (1120 × 680 at 1080p), tab order, Q/E and LB/RB tab switching, and "Field Notes"
+26. **Hoot's Field Notes** layout (1120 × 680 at 1080p), tab order, `{tabPrev}` / `{tabNext}` (R / V, LB / RB) and a
+    click or tap for tab switching, and "Field Notes"
     between Map and Chat log in the pause menu; the Errands chip also shows the tracked quest.
 27. **Dialogue priority bands** (100/80/60/40/30/20/10) and the idle rotation keyed to the day index, never random.
 28. **The coverage test's exact rule** (land cell ≥ 160 m²; a find, 12 m of path next to a find, or a landmark view
