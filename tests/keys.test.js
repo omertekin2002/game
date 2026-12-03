@@ -11,8 +11,8 @@ describe('defaults', () => {
     expect(new Set(codes).size).toBe(codes.length);
     for (const c of codes) expect(bindable(c), c).toBe(true);
     expect(KEY_ACTIONS.map(([a]) => a)).not.toContain('pause');
-    expect(DEFAULT_KEYS).toMatchObject({ up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD', jump: 'Space', dash: 'ShiftLeft', interact: 'KeyE', map: 'KeyM', tool: 'KeyT' });
-    expect(KEY_ACTIONS.at(-1)).toEqual(['tool', 'KeyT']);   // S-035b: appended after map
+    expect(DEFAULT_KEYS).toMatchObject({ up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD', jump: 'Space', dash: 'ShiftLeft', interact: 'KeyE', map: 'KeyM', tool: 'KeyT', journal: 'KeyL' });
+    expect(KEY_ACTIONS.slice(-2)).toEqual([['tool', 'KeyT'], ['journal', 'KeyL']]);   // S-035b, then S-037a: appended after map
   });
 
   test('the fixed keys are reserved', () => {
@@ -36,9 +36,9 @@ describe('sanitizeKeys: a stored value', () => {
     const k = sanitizeKeys({
       jump: 7, attack: null, dash: { code: 'KeyO' }, potion: ['KeyO'], view: '', shoulder: 'Key T', lockOn: '<script>',
       interact: 'Escape', up: 'ArrowUp', down: 'KeyP', left: 'Tab', right: 'Backquote', pause: 'KeyO', sprint: 'KeyO',
-      __proto__: { map: 'KeyZ' }, map: 'KeyL',
+      __proto__: { map: 'KeyZ' }, map: 'KeyU',
     });
-    expect(k).toEqual({ map: 'KeyL' });
+    expect(k).toEqual({ map: 'KeyU' });
     expect(sanitizeKeys({ jump: 'x'.repeat(40) })).toEqual({});
   });
 
@@ -47,13 +47,13 @@ describe('sanitizeKeys: a stored value', () => {
   });
 
   test('two actions on one key both fall back to their defaults', () => {
-    expect(sanitizeKeys({ jump: 'KeyO', attack: 'KeyO', map: 'KeyL' })).toEqual({ map: 'KeyL' });
+    expect(sanitizeKeys({ jump: 'KeyO', attack: 'KeyO', map: 'KeyU' })).toEqual({ map: 'KeyU' });
   });
 
   test('a stored key that is another action\'s default falls back, and so does what that frees up', () => {
     expect(sanitizeKeys({ jump: 'KeyE' })).toEqual({});                       // E is interact's default
     // up on J (attack's default): up falls back to W; nothing else shares a key
-    expect(sanitizeKeys({ up: 'KeyJ', map: 'KeyL' })).toEqual({ map: 'KeyL' });
+    expect(sanitizeKeys({ up: 'KeyJ', map: 'KeyU' })).toEqual({ map: 'KeyU' });
     // a swap that is stored whole is fine
     expect(sanitizeKeys({ jump: 'KeyE', interact: 'Space' })).toEqual({ jump: 'KeyE', interact: 'Space' });
     // dropping jump (back to Space) makes it clash with interact on Space: both go back
@@ -92,6 +92,26 @@ describe('S-035b: the tool action (T)', () => {
   });
 });
 
+describe('S-037a: the journal action (L, Hoot\'s Field Notes)', () => {
+  test('rebinds, swaps and sanitizes like any action', () => {
+    expect(DEFAULT_KEYS.journal).toBe('KeyL');
+    expect(bindKey({}, 'journal', 'KeyG')).toEqual({ keys: { journal: 'KeyG' }, swapped: null, error: null });
+    const r = bindKey({}, 'journal', 'KeyM');               // the map's key: the map takes L
+    expect(r).toEqual({ keys: { journal: 'KeyM', map: 'KeyL' }, swapped: 'map', error: null });
+    expect(bindKey(r.keys, 'map', 'KeyM')).toEqual({ keys: {}, swapped: 'journal', error: null });   // back to the defaults
+    expect(sanitizeKeys({ map: 'KeyL' })).toEqual({});       // L is the journal's default
+    expect(sanitizeKeys({ journal: 'KeyL' })).toEqual({});   // its own default is not stored
+    expect(sanitizeKeys({ journal: 'Escape' })).toEqual({}); // reserved
+    expect(bindKey({}, 'journal', 'Tab').error).toBe('reserved');
+  });
+
+  test('L gives journal in the keymap; a rebound journal frees it', () => {
+    expect(buildKeymap({}).map.KeyL).toBe('journal');
+    const { map } = buildKeymap({ journal: 'KeyG' });
+    expect([map.KeyG, map.KeyL]).toEqual(['journal', undefined]);
+  });
+});
+
 describe('bindKey', () => {
   test('a free key is bound', () => {
     expect(bindKey({}, 'jump', 'KeyO')).toEqual({ keys: { jump: 'KeyO' }, swapped: null, error: null });
@@ -106,7 +126,7 @@ describe('bindKey', () => {
   });
 
   test('binding an action back to its own default drops it from storage', () => {
-    expect(bindKey({ jump: 'KeyO', map: 'KeyL' }, 'jump', 'Space').keys).toEqual({ map: 'KeyL' });
+    expect(bindKey({ jump: 'KeyO', map: 'KeyU' }, 'jump', 'Space').keys).toEqual({ map: 'KeyU' });
   });
 
   test('its own key again changes nothing', () => {
@@ -129,19 +149,19 @@ describe('buildKeymap', () => {
       KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
       KeyJ: 'attack', Space: 'jump', KeyK: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash',
       KeyE: 'interact', KeyF: 'interact', Enter: 'interact', NumpadEnter: 'interact', KeyR: 'potion', KeyV: 'view', KeyX: 'shoulder', KeyQ: 'lockOn',
-      KeyM: 'map', Tab: 'map', KeyT: 'tool', Escape: 'pause', KeyP: 'pause',
+      KeyM: 'map', Tab: 'map', KeyT: 'tool', KeyL: 'journal', Escape: 'pause', KeyP: 'pause',
     });
     expect(held).toEqual({ KeyK: 'sprint', ShiftLeft: 'sprint', ShiftRight: 'sprint' });
   });
 
   test('a rebound action leaves its old key and its extra keys; the fixed keys stay', () => {
-    const { map, held } = buildKeymap({ jump: 'KeyO', dash: 'KeyG', map: 'KeyL', interact: 'KeyH' });
+    const { map, held } = buildKeymap({ jump: 'KeyO', dash: 'KeyG', map: 'KeyU', interact: 'KeyH' });
     expect(map.KeyO).toBe('jump');
     expect(map.Space).toBeUndefined();
     expect(map.KeyG).toBe('dash');
     for (const c of ['ShiftLeft', 'ShiftRight', 'KeyK', 'KeyF', 'Tab', 'KeyE', 'KeyM']) expect(map[c], c).toBeUndefined();
     expect(held).toEqual({ KeyG: 'sprint' });
-    expect(map.KeyL).toBe('map');
+    expect(map.KeyU).toBe('map');
     expect(map.KeyH).toBe('interact');
     expect([map.Enter, map.NumpadEnter, map.Escape, map.KeyP, map.ArrowUp]).toEqual(['interact', 'interact', 'pause', 'pause', 'up']);
   });

@@ -39,7 +39,7 @@ export const EV = {
   SAVE: 'save',                 // save                 { quiet }
   VIEW_MODE: 'viewMode',        // view (F2)            { mode, prev }
   FOV: 'fov',                   // view (F2)            { v, h, px }
-  MODAL: 'modal',               // game.frame tracker   { modal: null|'dlg'|'shop'|'pause'|'controls'|'map'|'ending'|'settings', prev }
+  MODAL: 'modal',               // game.frame tracker   { modal: null|'dlg'|'shop'|'pause'|'controls'|'map'|'log'|'ending'|'settings'|'journal', prev }
   POINTER_LOCK: 'pointerLock',  // lock (F2)            { locked }
   DEVICE: 'device',             // input (F2)           { device }
   SETTINGS: 'settings',         // settings.set         { key, value }

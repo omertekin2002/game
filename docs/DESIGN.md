@@ -233,7 +233,8 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   gives 50 gems, once, and from then on looks back on it (and on the bloom, after the ending). The tracker's Errands
   chip shows both errands. A journal, Professor Hoot's Field Notes (Quests, Items, Bestiary, Lore, Map and Completion
   tabs, key L), replaces the old "no quest log" rule as the game grows past one island; see
-  docs/roadmap/bible/systems.md#journal. Until it ships the Errands chip stays the only quest UI.
+  docs/roadmap/bible/systems.md#journal. Its frame and Quests tab ship (S-037a): L, the pause menu's Field Notes, the map
+  card's Field Notes tab (RB on a pad) or touch Notes open it; Track pins a quest's step to the objective line.
   The second is **Mayor Ribbit's bloom parade**: after the ending, his old "This calls for a parade. You lead, I will hop
   behind" is the start of it. Talking to him puts out **4 paper lanterns** around Sprout Village (one beside the walk up
   to the Great Tree's altar, one by the plaza signpost, one in front of Miso's shop, one at the village edge on the Meadow
@@ -365,7 +366,7 @@ generated icons that each have a drawn fallback.
   order (a step already done is skipped); later hints (for example how to beat a ring) queue one at a time. In a boss
   fight only the fight's own hints show (on a phone in first person at the top, under the boss bar); others wait.
 - **Dialogue**: a box at the bottom with a typewriter, a name tag and, when it applies, a portrait.
-- **Menus** (the world pauses and the mouse is released): Pause (Resume, Settings, Controls, Map, Chat log, Save & Quit);
+- **Menus** (the world pauses and the mouse is released): Pause (Resume, Settings, Controls, Map, Field Notes, Chat log, Save & Quit);
   Settings (tabs View, Controls, Sound, Comfort, built from the settings list; the device in use first); a controls
   reference per device; a parchment map where a click or tap drops a marker the compass follows; the shop over a dimmed
   backdrop. Everything works with mouse, keyboard, gamepad and touch.

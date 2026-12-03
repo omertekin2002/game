@@ -140,6 +140,8 @@ jobs:
           - { id: wp9, args: wp9 }
           - { id: act1, args: act1 }
           - { id: story, args: story }
+          - { id: journal, args: journal }
+          - { id: journal-phone, args: journal, viewport: 390x844 }   # S-037a: the journal again on a portrait phone
           - { id: core, args: smoke look feel-basic combat-basic interact-basic save-migrate }
     steps:
       - uses: actions/checkout@v5
@@ -149,6 +151,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
       - run: node tests/inpage.mjs ${{ matrix.args }}
+        env:
+          INPAGE_VIEWPORT: ${{ matrix.viewport }}   # empty (the default 1280x720) unless the row sets one
       - name: Upload failure screenshot
         if: failure()
         uses: actions/upload-artifact@v4

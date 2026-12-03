@@ -24,6 +24,7 @@ export const InteractMixin = {
     const pl = this.player, p = this.presses;
     if (input.pressed('pause')) { this.ui.openPause(); return; }
     if (input.pressed('map')) { this.ui.openMap(pl.pos, this.view.yaw, this.S); return; }
+    if (input.pressed('journal')) { this.ui.openJournal('quests', 'play'); return; }   // L, touch Notes (S-037a)
     if (input.pressed('potion')) this.drinkPotion();
     if (input.pressed('tool')) this.useTool();   // S-035b (tool-run.js): the context tool, else the equipped one
     const tgt = this.target;

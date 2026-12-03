@@ -2,7 +2,7 @@
 // landscape, the left half of the bottom deck in portrait; mirrored with touchLeftHanded), look drags everywhere else on
 // the canvas, the thumb cluster (Swing 76, Roll 58 (hold: sprint), Hop 58, contextual Use 62 shown only with a target and
 // labelled with its verb) and small buttons (Pause, Map, View, Potion, Lock — Lock only near enemies / in fights — and
-// Tool, S-035b, shown once a tool is equipped).
+// Tool, S-035b, shown once a tool is equipped — and Notes, S-037a: Hoot's Field Notes, beside Map).
 // A quick tap anywhere is a 'click' (advances dialogue) and a 'tap' (interacts with the crosshair target).
 // Game sends the mode every frame (setTouchMode): only 'play' shows the controls; dialogue, shop, menus, the title and
 // cinematics (cutscenes, fades, the boss intro) hide them (the old stick-over-dialogue overlap). Safe-area insets come
@@ -17,7 +17,7 @@ const BTN = [
   // [action, class, icon key, label]
   ['attack', 'atk', 'act_swing', 'Swing'], ['dash', 'roll', 'act_roll', 'Roll'], ['jump', 'jump', 'act_hop', 'Hop'], ['interact', 'use', 'act_use', 'Use'],
   ['pause', 'pause sm', '', 'Pause'], ['map', 'map sm', 'act_map', 'Map'], ['view', 'view sm', 'act_view', 'View'], ['potion', 'pot sm', 'potion', 'Potion'], ['lockOn', 'lock sm', 'act_lock', 'Lock'],
-  ['tool', 'tool sm', '', 'Tool'],
+  ['tool', 'tool sm', '', 'Tool'], ['journal', 'jnl sm', '', 'Notes'],
 ];
 const VERB_ICON = { npc: 'icon_talk', shop: 'icon_shop', chest: 'icon_chest', sign: 'act_use', pedestal: 'icon_tree' };
 const url = (k) => (k ? Assets.url('ui', k) || Assets.url('sprites', k) : null);

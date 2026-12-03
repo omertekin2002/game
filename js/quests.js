@@ -22,6 +22,9 @@
 //  hudObjective(S, realm, ctx) → what js/hud/nav.js shows: 'legacy', null, or { id: 'quest-<id>', text, short, x, z,
 //    quest } (x / z absent when the step has no target Pip can be pointed at; ctx.W / ctx.npcs resolve a target).
 //  questMarker(obj) → the compass / minimap marker of such an objective with x / z, or null.
+//  journalQuests(S) → the journal's Quests tab (S-037a): { main, side, activities, done }, each a list of { quest, step }
+//    (errands sit in side; done holds every finished quest), ordered like active(). doneSteps(q, step, k) → the last k
+//    step defs behind `step`. tracked(S) / setTracked(S, n): the `track` flag (0 = none).
 import { apply, flagValue, setQuestStep, test } from './cond.js';
 import { QUEST_IDS } from './content/registry.js';
 import { VARS, VAR_TOKENS } from './dialogue.js';
@@ -194,6 +197,40 @@ export function hudObjective(S, realm = 'home', ctx = {}) {
 export function questMarker(obj) {
   if (!obj || typeof obj.id !== 'string' || !obj.id.startsWith('quest-') || !Number.isFinite(obj.x) || !Number.isFinite(obj.z)) return null;
   return { id: obj.id, kind: 'quest', icon: 'icon_waypoint', x: obj.x, z: obj.z, name: obj.short || obj.text || '' };
+}
+
+// ---------------------------------------------------------------- the journal (S-037a)
+/** the Quests tab's sections, in order */
+export const JOURNAL_SECTIONS = ['main', 'side', 'activities', 'done'];
+const SECTION_OF = { main: 'main', side: 'side', errand: 'side', activity: 'activities' };
+
+/** the started quests by journal section → { main, side, activities, done }, each [{ quest, step }] (step: an integer or
+ *  'done'), main first by n, then side, activities and errands, as active() orders them */
+export function journalQuests(S) {
+  const out = { main: [], side: [], activities: [], done: [] };
+  const all = Object.values(QUESTS).sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || a.n - b.n);
+  for (const q of all) {
+    const step = stepOf(S, q.id);
+    if (step === undefined) continue;
+    out[step === 'done' ? 'done' : SECTION_OF[q.kind]].push({ quest: q, step });
+  }
+  return out;
+}
+
+/** quest q's last k step defs behind `step` (an integer, or 'done' for all of them), oldest first */
+export function doneSteps(q, step, k = 3) {
+  if (!q) return [];
+  const i = step === 'done' ? q.steps.length : Number.isInteger(step) ? Math.min(step, q.steps.length) : 0;
+  return q.steps.slice(Math.max(0, i - k), i);
+}
+
+/** the tracked quest's n (the `track` flag; 0 = none) */
+export const tracked = (S) => flagValue(S || {}, TRACK_FLAG);
+/** track quest number n (0 clears it): the rewritable choice flag `track` */
+export function setTracked(S, n) {
+  S.flags = isObj(S.flags) ? S.flags : {};
+  S.flags[TRACK_FLAG] = Number.isInteger(n) && n > 0 ? n : 0;
+  return S.flags[TRACK_FLAG];
 }
 
 addQuests(home);

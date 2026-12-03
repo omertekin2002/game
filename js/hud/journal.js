@@ -1,0 +1,183 @@
+// Hoot's Field Notes (S-037a; docs/roadmap/bible/systems.md#journal, art-audio.md#ui, charter.md#journal-voice): the
+// journal card's frame and its Quests tab. UI builds one Journal over #journal .card and opens it with
+// UI.openJournal(tab, from) from play (the `journal` action, L), the pause menu (Field Notes) or the map card ({tabNext}).
+//  Frame: .jhead (the title, the tab strip .jtabs), .jbody (.jlist on the left, .jdetail on the right with Hoot's margin
+//    note .jmargin at its foot), .cfoot (key hints, Back). Two paper pages over a 2 px gutter (styles.css #journal).
+//  Tabs: registerTab({ id, order, label, icon, render(S, el, journal), select(row, el, S, journal), input?(nav, journal) }).
+//    render fills the list element and returns the rows (an array; [] shows the tab's empty state), or null when the tab
+//    has nothing to show yet: then it is hidden. select fills the detail element for one row; the buttons it puts there
+//    (button.btn) are the detail's focus stops, and a press runs their click. input, when given, sees the menu edges
+//    first and returns true to take them. Order: TAB_ORDER (Quests 10, Items 20, Bestiary 30, Lore 40, Map 50,
+//    Completion 60); only Quests ships here.
+//  Navigation: up / down move the row; left / right move the focus between the list and the detail's buttons; {ok}
+//    picks (the list → the first button; a button → presses it); {back}, Esc, the journal key and pad Start close
+//    (UI.menuInput); {tabPrev} / {tabNext} switch tabs, and {tabPrev} on the first tab goes back to the map card when
+//    the journal was opened from it. Mouse: hover selects, click picks; touch taps tabs, rows and buttons, and the list
+//    scrolls natively.
+//  Hoot's margin note: t('hoot.margin.<tab>.<act>') (js/cond.js act); none when that id is missing.
+import { G, spriteUrl } from '../core.js';
+import { NPCS } from '../data.js';
+import { act } from '../cond.js';
+import { JOURNAL_SECTIONS, doneSteps, journalQuests, setTracked, stepVars, targetPos, tracked } from '../quests.js';
+import { has, t } from '../text/index.js';
+import { fmtKeys, deviceKind, esc } from './keys.js';
+import { iconHtml } from './icons.js';
+import { Nav } from './menus.js';
+import { uiSfx } from './sound.js';
+
+/** the tabs' places in the strip (steps S-037a: later steps register the others) */
+export const TAB_ORDER = { quests: 10, items: 20, bestiary: 30, lore: 40, map: 50, completion: 60 };
+const TABS = [];
+
+/** register (or replace) a journal tab → its id. A tab needs an id, render and select */
+export function registerTab(def) {
+  if (!def || typeof def.id !== 'string' || typeof def.render !== 'function' || typeof def.select !== 'function') throw new Error('journal: a tab needs id, render and select');
+  const i = TABS.findIndex((x) => x.id === def.id);
+  if (i >= 0) TABS.splice(i, 1);
+  TABS.push({ order: TAB_ORDER[def.id] ?? 99, label: 'ui.journal.tab.' + def.id, icon: null, ...def });
+  TABS.sort((a, b) => a.order - b.order);
+  return def.id;
+}
+/** the registered tabs, in order (a copy) */
+export const journalTabs = () => TABS.slice();
+
+const REALM_TEXT = (r) => (has('ui.realm.' + r) ? t('ui.realm.' + r) : r);
+/** a quest owner's portrait: the NPC's sprite (data.js NPCS key, else npc_<id>), else a cream disc with the initial */
+function portrait(owner) {
+  if (!owner) return '<span class="jpor nop"></span>';
+  const npc = NPCS.find((n) => n.id === owner), name = npc ? npc.name : owner;
+  const ini = esc((String(name).split(' ').pop() || '?')[0].toUpperCase());
+  const u = (npc && spriteUrl(npc.key)) || spriteUrl('npc_' + owner);
+  return u ? `<span class="jpor"><img src="${u}" alt="" draggable="false" onerror="this.parentNode.classList.add('nop');this.remove()"><b>${ini}</b></span>`
+    : `<span class="jpor nop"><b>${ini}</b></span>`;
+}
+
+// ------------------------------------------------------------------ the Quests tab
+registerTab({
+  id: 'quests',
+  icon: 'icon_tree',
+  render(S, el) {
+    const secs = journalQuests(S), rows = [], tr = tracked(S);
+    let html = '';
+    for (const sec of JOURNAL_SECTIONS) {
+      if (!secs[sec].length) continue;
+      html += `<div class="jsec">${esc(t('ui.journal.sec.' + sec))}</div>`;
+      for (const r of secs[sec]) {
+        const q = r.quest, i = rows.push(r) - 1;
+        const chips = (q.kind === 'errand' ? `<span class="jchip errand">${esc(t('ui.journal.errand'))}</span>` : '') + `<span class="jchip realm">${esc(REALM_TEXT(q.realm))}</span>`;
+        html += `<div class="jrow${r.step === 'done' ? ' done' : ''}${tr && tr === q.n && r.step !== 'done' ? ' tracked' : ''}" data-i="${i}" role="button">${portrait(q.owner)}<span class="jrt"><span class="jtt">${esc(t(q.title))}</span><span class="jchips">${chips}</span></span><i class="jpin" aria-hidden="true">★</i></div>`;
+      }
+    }
+    el.innerHTML = rows.length ? html : `<div class="jempty">${esc(t('ui.journal.empty.quests'))}</div>`;
+    return rows;
+  },
+  select(r, el, S, J) {
+    const q = r.quest, done = r.step === 'done', st = done ? null : q.steps[r.step];
+    const past = doneSteps(q, r.step, 3).map((s) => `<li>${esc(fmtKeys(t(s.text, stepVars(S, s))))}</li>`).join('');
+    const pos = st && st.target ? targetPos(st.target, { W: G.world, npcs: G.game && G.game.npcs }) : null;
+    const on = !done && tracked(S) === q.n;
+    el.innerHTML = `<h3 class="jdt">${esc(t(q.title))}</h3>${st ? `<p class="jstep">${esc(fmtKeys(t(st.text, stepVars(S, st))))}</p>` : ''}${past ? `<ul class="jpast">${past}</ul>` : ''}
+      ${done ? '' : `<div class="jbtns"><button class="btn sm jtrack${on ? ' on' : ''}" data-a="track">${esc(t(on ? 'ui.journal.tracking' : 'ui.journal.track'))}</button>${pos ? `<button class="btn sm" data-a="showmap">${esc(t('ui.journal.showmap'))}</button>` : ''}</div>`}`;
+    const b = el.querySelector('[data-a="track"]');
+    if (b) b.addEventListener('click', () => { setTracked(S, tracked(S) === q.n ? 0 : q.n); uiSfx(tracked(S) ? 'waypoint' : 'uiBack'); J.changed(); });
+    const m = el.querySelector('[data-a="showmap"]');
+    if (m) m.addEventListener('click', () => { J.ui.setWaypoint(pos.x, pos.z); });
+  },
+});
+
+// ------------------------------------------------------------------ the frame
+export class Journal {
+  constructor(card, ui) {
+    this.card = card; this.ui = ui; this.nav = new Nav();
+    this.tabsEl = card.querySelector('.jtabs'); this.listEl = card.querySelector('.jlist');
+    this.detEl = card.querySelector('.jdbody'); this.marginEl = card.querySelector('.jmargin'); this.footEl = card.querySelector('.fkeys');
+    card.querySelector('h2').textContent = t('ui.journal.title');
+    this.tab = 'quests'; this.sel = 0; this.f = -1; this.rows = []; this.btns = []; this.open = false; this.from = 'play';
+    this.tabsEl.addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b && b.dataset.t !== this.tab) { this.setTab(b.dataset.t); uiSfx('uiTab'); } });
+    // hover selects only when the pointer really moved (rows re-rendered under a resting cursor get synthetic events)
+    this.listEl.addEventListener('mousemove', (e) => {
+      if (e.clientX === this.mx && e.clientY === this.my) return;
+      this.mx = e.clientX; this.my = e.clientY;
+      const r = e.target.closest('.jrow');
+      if (r && +r.dataset.i !== this.sel) { this.f = -1; this.select(+r.dataset.i); }
+    });
+    this.listEl.addEventListener('click', (e) => { const r = e.target.closest('.jrow'); if (r) { this.f = -1; this.select(+r.dataset.i); uiSfx('uiMove'); } });
+    this.detEl.addEventListener('mousemove', (e) => { const b = e.target.closest('button.btn'); const i = b ? this.btns.indexOf(b) : -1; if (i >= 0 && i !== this.f) { this.f = i; this.mark(); } });
+    card.querySelector('[data-close]').addEventListener('click', () => this.ui.closeMenu());
+  }
+  /** the tabs with something to show for save S (a tab whose render gives null is hidden) */
+  visibleTabs(S) {
+    const scratch = document.createElement('div');
+    return TABS.filter((d) => { try { return d.render(S, scratch, this) != null; } catch (e) { return false; } });
+  }
+  /** open on tab (falls back to the first shown tab); from: 'play' | 'pause' | 'map' */
+  show(tab, S, from = 'play') {
+    this.open = true; this.S = S; this.from = from; this.mx = this.my = null;
+    this.tabs = this.visibleTabs(S);
+    this.tabsEl.innerHTML = this.tabs.map((d) => `<button class="jtab" data-t="${esc(d.id)}">${d.icon ? iconHtml(d.icon, '', 'jtico') : ''}<span>${esc(t(d.label))}</span></button>`).join('');
+    this.setTab(this.tabs.some((d) => d.id === tab) ? tab : (this.tabs[0] ? this.tabs[0].id : tab));
+    this.foot();
+  }
+  hide() { this.open = false; }
+  get def() { return TABS.find((d) => d.id === this.tab) || null; }
+  setTab(id) {
+    this.tab = id; this.sel = 0; this.f = -1;
+    this.tabsEl.querySelectorAll('.jtab').forEach((b) => b.classList.toggle('on', b.dataset.t === id));
+    this.render();
+    this.listEl.scrollTop = 0;
+  }
+  /** re-render the list and the selected row's detail (after Track: the pin moves) */
+  render() {
+    const d = this.def, S = this.S;
+    this.rows = d ? d.render(S, this.listEl, this) || [] : [];
+    this.select(Math.min(this.sel, Math.max(0, this.rows.length - 1)));
+    const k = `hoot.margin.${this.tab}.${act(S || {})}`;
+    this.marginEl.textContent = has(k) ? t(k) : '';
+    this.card.classList.toggle('jnone', !this.rows.length);
+  }
+  /** a detail button changed the save (Track): redraw, keep the row and the focus, refresh the HUD's way-finding */
+  changed() { const f = this.f; this.render(); this.f = Math.min(f, this.btns.length - 1); this.mark(); this.ui.markersDirty = true; }
+  select(i) {
+    this.sel = i;
+    const d = this.def, r = this.rows[i];
+    this.detEl.innerHTML = '';
+    if (d && r) d.select(r, this.detEl, this.S, this);
+    this.btns = [...this.detEl.querySelectorAll('button.btn')];
+    if (this.f >= this.btns.length) this.f = this.btns.length - 1;
+    this.mark();
+    const row = this.listEl.querySelector(`.jrow[data-i="${i}"]`);
+    if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
+  }
+  mark() {
+    this.listEl.querySelectorAll('.jrow').forEach((e) => { e.classList.toggle('sel', +e.dataset.i === this.sel); e.classList.toggle('foc', +e.dataset.i === this.sel && this.f < 0); });
+    this.btns.forEach((b, i) => b.classList.toggle('sel', i === this.f));
+  }
+  foot() {
+    const dev = deviceKind();
+    this.footEl.innerHTML = fmtKeys(dev === 'touch' ? '' : dev === 'pad' ? '↑↓ choose · ◂▸ buttons · {ok} pick · {tabPrev} {tabNext} tabs · {back} close'
+      : '↑↓ choose · ←→ buttons · {ok} pick · {tabPrev} {tabNext} tabs · {journal} close', { html: true });
+  }
+  /** one frame of menu input → 'close' (back, the journal key: UI closes it), 'map' ({tabPrev} on the first tab, opened
+   *  from the map card) or null */
+  input(input, dt) {
+    const o = this.nav.read(input, dt);
+    if (o.back || input.menuPressed('journal')) return 'close';
+    const d = this.def;
+    if (d && d.input && d.input(o, this)) return null;
+    const ti = this.tabs.findIndex((x) => x.id === this.tab);
+    if (o.prev) {
+      if (ti > 0) { this.setTab(this.tabs[ti - 1].id); uiSfx('uiTab'); } else if (this.from === 'map') return 'map';
+      return null;
+    }
+    if (o.next) { if (ti >= 0 && ti < this.tabs.length - 1) { this.setTab(this.tabs[ti + 1].id); uiSfx('uiTab'); } return null; }
+    if (o.y && this.rows.length) { const n = this.rows.length; this.select((((this.sel + o.y) % n) + n) % n); uiSfx('uiMove'); }
+    if (o.x) {
+      const f = Math.max(-1, Math.min(this.btns.length - 1, this.f + o.x));
+      if (f !== this.f) { this.f = f; this.mark(); uiSfx('uiMove'); }
+    }
+    if (o.ok) {
+      if (this.f < 0) { if (this.btns.length) { this.f = 0; this.mark(); uiSfx('uiMove'); } } else if (this.btns[this.f]) this.btns[this.f].click();
+    }
+    return null;
+  }
+}

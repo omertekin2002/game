@@ -72,7 +72,8 @@ the device you used last.
 | Shoulder swap · camera distance (third person) | X · mouse wheel | D-pad ← → | — |
 | Map (click it to drop a marker for the compass) | M / Tab | Back | Map |
 | Tool (use the equipped tool, shown in the slot at the bottom right) | T | D-pad ↑ | Tool (once you have a tool) |
-| Pause (Resume, Settings, Controls, Map, Chat log, Save & Quit) | Esc / P | Start | Pause |
+| Hoot's Field Notes (the journal: Quests, with Track and Show on map) | L | on the map card, RB | Notes |
+| Pause (Resume, Settings, Controls, Map, Field Notes, Chat log, Save & Quit) | Esc / P | Start | Pause |
 | Menus | ↑↓ choose · ←→ change · Enter / E / Space confirm · Esc back | stick / D-pad · A · B · LB / RB tabs | tap |
 
 The keyboard keys above are the defaults. **Settings → Controls → Keys** rebinds the key of every action except Pause:
@@ -171,7 +172,8 @@ bun run test:inpage [suite[:k/n] …]  # headless Chromium: the in-page suites (
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
 (`.github/workflows/ci.yml`) runs all of them on pushes and pull requests, the in-page suites as one job per suite
-(`wp1` … `wp9`, `wp2` and `wp8` in three shards each, `act1`, `story`, plus `core` for the regular suites in `js/debug/tests.js`);
+(`wp1` … `wp9`, `wp2` and `wp8` in three shards each, `act1`, `story`, `journal` (twice: at 1280×720 and with
+`INPAGE_VIEWPORT=390x844`, a portrait phone), plus `core` for the regular suites in `js/debug/tests.js`);
 heavy suites stay out of CI.
 
 `test:inpage` runs the in-page tests described in the next section, which also run by hand from the browser console.
@@ -211,7 +213,7 @@ await G.debug.test.run('wp6')       // one suite
 await G.debug.test.list()           // suite names, test counts, which are heavy
 ```
 
-`'all'` runs `smoke`, `look`, `feel-basic`, `combat-basic`, `interact-basic`, `save-migrate`, `wp1` … `wp9`, `act1` and `story`. Heavy
+`'all'` runs `smoke`, `look`, `feel-basic`, `combat-basic`, `interact-basic`, `save-migrate`, `wp1` … `wp9`, `act1`, `story` and `journal`. Heavy
 suites run only by name: `probe`, `sweep`, `wp1-heavy`, `wp2-heavy`, `wp3-heavy`, `wp4-matrix`, `wp5-heavy`,
 `wp6-heavy`, `wp7-hitch` (first thing in a fresh page), `wp7-sweep`, `wp8-perf`, `wp9-heavy`; the GPU ones are meant
 for a 1920×1080 window. The tests restore your save and settings when they finish. A few timing checks (HUD frame time,

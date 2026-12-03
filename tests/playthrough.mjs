@@ -264,7 +264,7 @@ async function main() {
       for (let i = 0; i < 4; i++) {
         if (i === 2) {
           // mid-parade Save & Quit → Continue: the two lit lanterns stay lit, Ribbit is home and not following
-          await page.evaluate(() => { window.G.ui.openPause(); window.G.ui.onPauseChoice(5); });
+          await page.evaluate(() => { window.G.ui.openPause(); window.G.ui.onPauseChoice(6); });
           await framesUntil('the title after Save & Quit (mid-parade)', "game.state === 'title'", 5);
           if (!(await continueVisible())) fail('Continue is hidden after Save & Quit mid-parade');
           await page.locator('[data-a="continue"]').click();
@@ -806,7 +806,7 @@ async function main() {
     step('G.debug.dialogue.fallbacks() === 0: every Talk came from the dialogue tables');
 
     // ---- 4. Save & Quit (from the pause menu), reload, Continue: the bloom comes back
-    await page.evaluate(() => window.G.ui.onPauseChoice(5));
+    await page.evaluate(() => window.G.ui.onPauseChoice(6));
     await framesUntil('the title after Save & Quit', "game.state === 'title'", 5);
     const saved = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), SAVE_KEY);
     if (!saved || saved.ending !== true || !GUARDIANS.every((id) => saved.seeds[id] === 2 && saved.bosses[id] === true)) fail(`the save does not hold the finished game: ${JSON.stringify(saved && { ending: saved.ending, seeds: saved.seeds, bosses: saved.bosses })}`);

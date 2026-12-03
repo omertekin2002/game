@@ -784,7 +784,7 @@ export default function register(suite) {
       t.dlgDone(); t.frames(2);
       t.eq(ui.chatLog.length, 2, 'both lines logged');
       input.setDevice('pad');
-      ui.openPause(); ui.onPauseChoice(4); t.frames(1);
+      ui.openPause(); ui.onPauseChoice(5); t.frames(1);
       t.eq(ui.menu, 'log', 'log open');
       const txt = ui.logEl.querySelector('.lbody').textContent;
       t.ok(/Mayor Ribbit/.test(txt) && /Hello, Pip!/.test(txt) && /Hop with A/.test(txt) && !/\{/.test(txt), 'lines with the pad glyph', txt);

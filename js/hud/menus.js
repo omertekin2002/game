@@ -116,7 +116,7 @@ export const META = {
 export const KEY_LABEL = {
   up: 'Walk forward', down: 'Walk back', left: 'Step left', right: 'Step right', attack: 'Swing', jump: 'Hop',
   dash: 'Roll · hold to sprint', interact: 'Use (talk, read, open)', potion: 'Potion · menus: tab ◂', view: 'First ↔ third person · menus: tab ▸',
-  shoulder: 'Swap shoulder', lockOn: 'Lock on', map: 'Map', tool: 'Tool',
+  shoulder: 'Swap shoulder', lockOn: 'Lock on', map: 'Map', tool: 'Tool', journal: 'Field Notes',
 };
 const FIXED_BY = {};
 for (const c in FIXED) (FIXED_BY[FIXED[c]] || (FIXED_BY[FIXED[c]] = [])).push(keyLabel(c));
@@ -415,7 +415,7 @@ const ROWS = [
   ['jump', 'Hop', 'act_hop'], ['dash', 'Roll · keep holding to sprint', 'act_roll'], ['interact', 'Talk, read, open (look at it first)', 'act_use'],
   ['lock', 'Lock on', 'act_lock'], ['potion', 'Drink a potion', 'potion'], ['view', 'First ↔ third person', 'act_view'],
   ['shoulder', 'Swap shoulder (third person)', 'act_view'], ['zoom', 'Camera distance (third person)', 'act_view'], ['map', 'Map', 'act_map'],
-  ['tool', 'Tool', 'act_tool'], ['pause', 'Pause', 'act_settings'],
+  ['tool', 'Tool', 'act_tool'], ['journal', 'Hoot\'s Field Notes', 'act_journal'], ['pause', 'Pause', 'act_settings'],
 ];
 const DEVS = [['kbm', 'Keyboard + mouse', 'pic_mouse'], ['pad', 'Controller', 'pic_controller'], ['touch', 'Touch', 'pic_phone']];
 const DEV_PIC = { pad: { look: 'pic_controller', move: 'pic_controller' }, touch: { look: 'pic_phone', move: 'pic_phone' } };
