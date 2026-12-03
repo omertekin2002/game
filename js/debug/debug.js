@@ -19,6 +19,7 @@ import { t } from '../text/index.js';
 import { pick as pickDialogue } from '../dialogue.js';
 import * as items from '../items.js';
 import { askCtx, askHint } from '../hints.js';
+import { rebuildWorldView } from '../world-view.js';
 export { perfLocations };   // moved to js/perf/locations.js (pure) in S-018; the in-page suites import it from here
 
 const _rand = Math.random;
@@ -230,7 +231,9 @@ export const DebugMixin = {
         if (o.touch) { input.touchLook.x += o.touch.lookDx || 0; input.touchLook.y += o.touch.lookDy || 0; }
         return o.frames ? G.debug.advance(o.frames) : null;
       },
-      world: () => game.world,
+      /** world() → the World; world.rebuild() (S-019) disposes the terrain, water and Scenery and builds them again from
+       *  the same World (no regeneration) → { geometries, textures, ms } (renderer.info.memory after the warm-up) */
+      world: Object.assign(() => game.world, { rebuild: () => rebuildWorldView(game) }),
       game: () => game,
       /** clock control: { manual, redraw, timeScale } → clock state (manual holds the whole rAF frame, not just the steps;
        *  redraw: false also stops its redraw, so only the frames a test runs with draw = true reach the GPU) */

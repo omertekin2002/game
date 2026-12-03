@@ -233,6 +233,7 @@ const mod = {
     (game.treeSeeds || []).forEach((g, i) => { const e = T.branchEnds[i * 2]; if (e) g.position.set(W.greatTree.x + e[0] * 0.8, W.greatTree.y + e[1] - T.height * 0.086, W.greatTree.z + e[2] * 0.8); });
   },
   buildCrown(game) {
+    // S-020: rebuild via onWorld (G.debug.world.rebuild() builds a new tree group without these crown lobes until then)
     const T = game.scenery.greatTree, W = game.world;
     if (!T) return;
     const H = W.greatTree.scaleHeight, sb = H * 0.6;
