@@ -12,7 +12,7 @@
 //    Scenes (90): every replayable scene the player has seen (js/scenes.js replayable, sceneSeen), in table order, with
 //      its realm chip. Its detail has Watch again: the journal closes silently, game.replayScene(id) plays it changing
 //      nothing, and on its SCENE_END (watched or skipped) the journal reopens on Lore with that scene's row selected and
-//      the same way back (journalFrom). The button is disabled with "Not right now. Somewhere quieter?" unless the world
+//      the same way back (journalFrom, and the map card's mapFromPause). The button is disabled with "Not right now. Somewhere quieter?" unless the world
 //      behind the journal is calm (game.replayCalm, the runtime's own replay gate).
 //  Later steps add Bottles, Lamp Logs, Memories, Mote's Letters and Dormy's Stories as sections of their own.
 import { G } from '../core.js';
@@ -97,10 +97,12 @@ function hook(game) {
   // a respawn or a session change drops the queued replay with the queue: nothing to reopen any more
   game.events.on(EV.RESPAWN, () => { pending = null; });
 }
-/** the journal again on Lore, the scene's row selected, with the way back it was opened with */
+/** the journal again on Lore, the scene's row selected, with the way back it was opened with (and the map card's own
+ *  way back to the pause menu, which the silent close dropped) */
 function reopen(game, w) {
   const ui = game.ui;
   if (!ui || game.state !== 'play' || ui.menu) return;
+  if (w.from === 'map') ui.mapFromPause = !!w.mapFromPause;
   ui.openJournal('lore', w.from);
   const J = ui.journal;
   if (!J || J.tab !== 'lore') return;
@@ -112,12 +114,12 @@ export function watchAgain(id, J) {
   const game = G.game, ui = J && J.ui;
   if (!game || !ui || !game.replayCalm || !game.replayCalm()) return false;
   hook(game);
-  const from = ui.journalFrom || 'play';
+  const w = { id, from: ui.journalFrom || 'play', mapFromPause: !!ui.mapFromPause };
   ui.closeMenu(true);
-  pending = { id, from };
+  pending = w;
   if (game.replayScene(id)) { uiSfx('uiSelect'); return true; }
   pending = null;
-  reopen(game, { id, from });
+  reopen(game, w);
   return false;
 }
 registerLoreSection({

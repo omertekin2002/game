@@ -15,7 +15,7 @@
 //            S-038a: the Lore tab lists the keepsakes (found: the shipped name and lines word for word in the letter
 //            frame, with the landmark; unfound: "Keepsake n · ???"), the myth instalments whose flags are set (.3b when
 //            the post-bloom wording was heard), and on act1-bloomed the three handovers under Scenes; Watch again replays
-//            each with the save deep-equal and reopens the journal on its row (the same way back); the button is
+//            each with the save deep-equal and reopens the journal on its row (the same way back, Pause → Map kept); the button is
 //            disabled when the world is not calm; hud.audit() flags a .frame-* element under 4.5:1 contrast.
 import { Assets } from '../../assets.js';
 import { EV } from '../../events.js';
@@ -473,8 +473,10 @@ export default function register(suite) {
       } finally { game.player.state = st; }
       ui.closeMenu(true); t.frames(1);
       for (const [k, title] of titles.entries()) {
-        const from = k === 1 ? 'pause' : 'play';
-        if (from === 'pause') { ui.openPause(); ui.onPauseChoice(4); t.frames(1); J(ui).setTab('lore'); t.frames(1); } else openLore(t);
+        const from = ['play', 'pause', 'map'][k];
+        if (from === 'pause') { ui.openPause(); ui.onPauseChoice(4); t.frames(1); J(ui).setTab('lore'); t.frames(1); }
+        else if (from === 'map') { ui.openPause(); ui.onPauseChoice(3); t.frames(1); ui.openJournal('lore', 'map'); t.frames(1); }   // Pause → Map → Field Notes
+        else openLore(t);
         const row = readLore(ui).rows.find((x) => x.title === title);
         J(ui).select(row.i); t.frames(1);
         r = readLore(ui);
@@ -499,6 +501,12 @@ export default function register(suite) {
         t.eq(J(ui).tab, 'lore', title + ': on Lore');
         t.eq(readLore(ui).title, title, title + ': with its row selected');
         t.eq(ui.journalFrom, from, title + ': the same way back (' + from + ')');
+        if (from === 'map') {
+          ui.closeMenu(); t.frames(1);
+          t.eq(ui.menu, 'map', title + ': Back goes to the map card');
+          ui.closeMenu(); t.frames(1);
+          t.eq(ui.menu, 'pause', title + ': and the map still returns to the pause menu');
+        }
         ui.closeMenu(true); t.frames(1);
       }
       // a replay that is not the journal's (G.debug.scene.replay) does not open it
