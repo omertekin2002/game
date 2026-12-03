@@ -93,8 +93,8 @@ export function trySpawnEnemy(game) {
     if (r2 === REGION.VILLAGE || len2(x, z) < 38) continue;
     if (W.inArena(x, z, 6)) continue;
     if (!W.walkable(x, z) || W.hAt(x, z) < 0.3) continue;
-    const ci = Math.floor(x + 180), cj = Math.floor(z + 180);
-    if (W.reach && !W.reach[cj * 360 + ci]) continue;
+    const ci = Math.floor(x + W.half), cj = Math.floor(z + W.half);
+    if (W.reach && !W.reach[cj * W.size + ci]) continue;
     // type by region table (+bats at night)
     const tbl = REGIONS[r2].enemies.length ? REGIONS[r2].enemies.slice() : R.enemies.slice();
     if (night > 0.5 && (r2 === REGION.WOODS || r2 === REGION.MEADOW)) tbl.push(['bat', r2 === REGION.WOODS ? 6 : 3]);

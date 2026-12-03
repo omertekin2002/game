@@ -1,15 +1,13 @@
 // Deterministic island generation: heightfield, regions, paths, river, ponds, arenas, bridges, props,
 // chests, NPC spots, colliders and a reachability check (BFS + corridor carving). Ground/walkable/bridge queries,
 // the walk grid and the collider hash live in world-collide.js.
-import { RNG, makeNoise, clamp, lerp, smoothstep, sampleSpline, distToSeg, len2, angDiff, TAU, hash2 } from './util.js';
+import { RNG, makeNoise, clamp, lerp, smoothstep, sampleSpline, distToSeg, len2, angDiff, TAU, hash2, hashKey } from './util.js';
 import { REGION, SIGNS, DOOR_LINES, SECRETS } from './data.js';
 import { THORNS, THORN_RING } from './gates.js';
 import { world as TW } from './tune.js';
 import { WorldCollide, shapeDist } from './world-collide.js';
-import { SIZE, HALF, N, CHUNK, NCH } from './world-const.js';
+import { SIZE } from './world-const.js';   // the home island's grid size: the default when no dims.size is given
 import { HOUSE_DRESSING, LANDMARK_R, PARADE_PAPER, LIGHTHOUSE } from './props.js';
-
-export { SIZE, HALF, N, CHUNK, NCH };
 
 // placeSecrets: how far out from a landmark's collider ring a keepsake may sit (m). The near rings (≤ 3 m) are the rule;
 // the far ones are for the Summit Crystal Cairn, whose needle summit is too steep to walk up to on most seeds, so its
@@ -30,21 +28,27 @@ const FND = { pedestalZ: 4.6, spawnZ: 8.2, treeRes: 6, plazaRes: 12, lampR: 12.4
 const WP9 = { wp9: true };
 
 export class World {
-  constructor(seed) {
+  /** dims.size: the grid's side in metres (1 m cells; default: the home island's SIZE). The grid spans
+   *  [−size / 2, size / 2] on both axes, with n = size + 1 height samples per side */
+  constructor(seed, dims = {}) {
+    this.size = dims.size ?? SIZE;
+    this.half = this.size / 2;
+    this.n = this.size + 1;
+    const { n } = this;
     this.seed = seed;
     this.noise = makeNoise(seed);
     this.rng = new RNG(seed * 7 + 3);
-    this.H = new Float32Array(N * N);
-    this.S = new Float32Array(N * N);       // slope magnitude (rise/run)
-    this.D = new Float32Array(N * N);       // signed distance inland from coast
-    this.reg = new Uint8Array(N * N);
-    this.RW = new Float32Array(N * N * 5);  // region weights village,woods,peaks,shores,meadow
-    this.pathD = new Float32Array(N * N).fill(99);
-    this.pathH = new Float32Array(N * N);
-    this.riverF = new Float32Array(N * N).fill(1);
-    this.flatF = new Float32Array(N * N);   // plaza/arena flatten weight (no detail noise)
-    this.splatA = new Float32Array(N * N * 4);
-    this.splatB = new Float32Array(N * N * 4);
+    this.H = new Float32Array(n * n);
+    this.S = new Float32Array(n * n);       // slope magnitude (rise/run)
+    this.D = new Float32Array(n * n);       // signed distance inland from coast
+    this.reg = new Uint8Array(n * n);
+    this.RW = new Float32Array(n * n * 5);  // region weights village,woods,peaks,shores,meadow
+    this.pathD = new Float32Array(n * n).fill(99);
+    this.pathH = new Float32Array(n * n);
+    this.riverF = new Float32Array(n * n).fill(1);
+    this.flatF = new Float32Array(n * n);   // plaza/arena flatten weight (no detail noise)
+    this.splatA = new Float32Array(n * n * 4);
+    this.splatB = new Float32Array(n * n * 4);
     this.props = [];      // solid & special props
     this.deco = [];       // non-colliding decoration
     this.colliders = [];
@@ -67,27 +71,30 @@ export class World {
   }
 
   // ------------------------------------------------------------------ queries
-  idx(i, j) { return j * N + i; }
+  idx(i, j) { return j * this.n + i; }
   hAt(x, z) {
-    const fx = clamp(x + HALF, 0, SIZE - 0.001), fz = clamp(z + HALF, 0, SIZE - 0.001);
+    const { size, half, n } = this;
+    const fx = clamp(x + half, 0, size - 0.001), fz = clamp(z + half, 0, size - 0.001);
     const i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j;
-    const k = j * N + i, H = this.H;
+    const k = j * n + i, H = this.H;
     const a = H[k] + (H[k + 1] - H[k]) * tx;
-    const b = H[k + N] + (H[k + N + 1] - H[k + N]) * tx;
-    if (x < -HALF || x > HALF || z < -HALF || z > HALF) return -8;
+    const b = H[k + n] + (H[k + n + 1] - H[k + n]) * tx;
+    if (x < -half || x > half || z < -half || z > half) return -8;
     return a + (b - a) * tz;
   }
   slopeAt(x, z) {
-    const fx = clamp(x + HALF, 0, SIZE - 0.001), fz = clamp(z + HALF, 0, SIZE - 0.001);
+    const { size, half, n } = this;
+    const fx = clamp(x + half, 0, size - 0.001), fz = clamp(z + half, 0, size - 0.001);
     const i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j;
-    const k = j * N + i, S = this.S;
+    const k = j * n + i, S = this.S;
     const a = S[k] + (S[k + 1] - S[k]) * tx;
-    const b = S[k + N] + (S[k + N + 1] - S[k + N]) * tx;
+    const b = S[k + n] + (S[k + n + 1] - S[k + n]) * tx;
     return a + (b - a) * tz;
   }
   regionAt(x, z) {
-    const i = clamp(Math.round(x + HALF), 0, SIZE), j = clamp(Math.round(z + HALF), 0, SIZE);
-    return this.reg[j * N + i];
+    const { size, half, n } = this;
+    const i = clamp(Math.round(x + half), 0, size), j = clamp(Math.round(z + half), 0, size);
+    return this.reg[j * n + i];
   }
   inArena(x, z, pad = 0) {
     for (const id in this.arenas) {
@@ -179,12 +186,13 @@ export class World {
   }
 
   baseTerrain() {
+    const { half, n } = this;
     const { noise, H, D, RW } = this;
     const sig2 = 2 * 0.42 * 0.42;
     const A = this.arenas, pen = this.pen;
-    for (let j = 0; j < N; j++) {
-      for (let i = 0; i < N; i++) {
-        const x = i - HALF, z = j - HALF, k = j * N + i;
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const x = i - half, z = j - half, k = j * n + i;
         const r = Math.sqrt(x * x + z * z);
         const th = Math.atan2(x, -z);
         const edge = 127 + 11 * noise.fbm(Math.cos(th) * 1.6 + 3.1, Math.sin(th) * 1.6 - 1.7, 3) + 5 * noise.noise2(x * 0.03 + 9, z * 0.03 - 4);
@@ -224,11 +232,12 @@ export class World {
   }
 
   flattenAreas() {
+    const { half, n } = this;
     const { H, flatF, noise } = this;
     const A = this.arenas;
-    for (let j = 0; j < N; j++) {
-      for (let i = 0; i < N; i++) {
-        const x = i - HALF, z = j - HALF, k = j * N + i;
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const x = i - half, z = j - half, k = j * n + i;
         const r = Math.sqrt(x * x + z * z);
         let h = H[k];
         const fv = (1 - smoothstep(14, 34, r)) * 0.85;
@@ -249,6 +258,7 @@ export class World {
   }
 
   makePaths() {
+    const { half, n } = this;
     this.paths = {};
     for (const id in this.pathDefs) {
       const pts = sampleSpline(this.pathDefs[id], 1);
@@ -257,9 +267,9 @@ export class World {
       for (let pass = 0; pass < 5; pass++) {
         const src = pts.map((p) => p.h);
         for (let i = 0; i < pts.length; i++) {
-          let s = 0, n = 0;
-          for (let o = -5; o <= 5; o++) { const q = clamp(i + o, 0, pts.length - 1); s += src[q]; n++; }
-          pts[i].h = s / n;
+          let s = 0, cnt = 0;
+          for (let o = -5; o <= 5; o++) { const q = clamp(i + o, 0, pts.length - 1); s += src[q]; cnt++; }
+          pts[i].h = s / cnt;
         }
       }
       // pin ends
@@ -285,12 +295,12 @@ export class World {
       // rasterize nearest path distance
       for (const p of pts) {
         const R = 5;
-        const ci = Math.round(p.x + HALF), cj = Math.round(p.z + HALF);
+        const ci = Math.round(p.x + half), cj = Math.round(p.z + half);
         for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
           const i = ci + di, j = cj + dj;
-          if (i < 0 || j < 0 || i >= N || j >= N) continue;
-          const k = j * N + i;
-          const d = len2(i - HALF - p.x, j - HALF - p.z);
+          if (i < 0 || j < 0 || i >= n || j >= n) continue;
+          const k = j * n + i;
+          const d = len2(i - half - p.x, j - half - p.z);
           if (d < this.pathD[k]) { this.pathD[k] = d; this.pathH[k] = p.h; }
         }
       }
@@ -308,18 +318,19 @@ export class World {
   /** WP9: the true distance (m) to the nearest path sample everywhere (pathD is only rasterised within 5 cells, 99
    *  beyond): a two-pass 5×5 chamfer transform seeded from pathD. this.pathF; pathFAt(x, z) */
   pathField() {
-    const D = new Float32Array(N * N), P = this.pathD;
-    for (let k = 0; k < N * N; k++) D[k] = P[k] < 7.5 ? P[k] : 1e9;
+    const { n } = this;
+    const D = new Float32Array(n * n), P = this.pathD;
+    for (let k = 0; k < n * n; k++) D[k] = P[k] < 7.5 ? P[k] : 1e9;
     const a = 1, b = Math.SQRT2, c = Math.sqrt(5);
     // forward-pass neighbours (already visited when scanning rows up → down, cells left → right); the backward pass
     // mirrors them. The 2-cell border (open sea) keeps its seed
-    const off = [-1, -N - 2, -N - 1, -N, -N + 1, -N + 2, -2 * N - 1, -2 * N + 1], w = [a, c, b, a, b, c, c, c];
+    const off = [-1, -n - 2, -n - 1, -n, -n + 1, -n + 2, -2 * n - 1, -2 * n + 1], w = [a, c, b, a, b, c, c, c];
     for (let pass = 0; pass < 2; pass++) {
       const s = pass ? -1 : 1;
-      for (let jj = 2; jj < N - 2; jj++) {
-        const j = pass ? N - 1 - jj : jj;
-        for (let ii = 2; ii < N - 2; ii++) {
-          const k = j * N + (pass ? N - 1 - ii : ii);
+      for (let jj = 2; jj < n - 2; jj++) {
+        const j = pass ? n - 1 - jj : jj;
+        for (let ii = 2; ii < n - 2; ii++) {
+          const k = j * n + (pass ? n - 1 - ii : ii);
           let d = D[k];
           for (let q = 0; q < 8; q++) { const v = D[k + off[q] * s] + w[q]; if (v < d) d = v; }
           D[k] = d;
@@ -329,22 +340,24 @@ export class World {
     this.pathF = D;
   }
   pathFAt(x, z) {
-    const i = clamp(Math.round(x + HALF), 0, SIZE), j = clamp(Math.round(z + HALF), 0, SIZE);
-    return this.pathF ? this.pathF[j * N + i] : this.pathDAt(x, z);
+    const { size, half, n } = this;
+    const i = clamp(Math.round(x + half), 0, size), j = clamp(Math.round(z + half), 0, size);
+    return this.pathF ? this.pathF[j * n + i] : this.pathDAt(x, z);
   }
 
   carveWater() {
+    const { half, n } = this;
     const { H, riverF } = this;
     const river = sampleSpline(this.riverDef, 1);
     this.river = river;
     const carve = (cx, cz, w, bank, bed) => {
       const R = Math.ceil(w + bank + 1);
-      const ci = Math.round(cx + HALF), cj = Math.round(cz + HALF);
+      const ci = Math.round(cx + half), cj = Math.round(cz + half);
       for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
         const i = ci + di, j = cj + dj;
-        if (i < 0 || j < 0 || i >= N || j >= N) continue;
-        const k = j * N + i;
-        const d = len2(i - HALF - cx, j - HALF - cz);
+        if (i < 0 || j < 0 || i >= n || j >= n) continue;
+        const k = j * n + i;
+        const d = len2(i - half - cx, j - half - cz);
         const f = smoothstep(w, w + bank, d);
         if (f < riverF[k]) riverF[k] = f;
       }
@@ -354,15 +367,16 @@ export class World {
       carve(p.x, p.z, lerp(2.0, 4.6, t), 6.5, -1.2);
     });
     for (const p of this.ponds) carve(p.x, p.z, p.r, 8, -1.0);
-    for (let k = 0; k < N * N; k++) {
+    for (let k = 0; k < n * n; k++) {
       const f = riverF[k];
       if (f < 1) H[k] = Math.min(H[k], lerp(-1.15, H[k], f));
     }
   }
 
   stampPaths() {
+    const { n } = this;
     const { H, pathD, pathH, riverF } = this;
-    for (let k = 0; k < N * N; k++) {
+    for (let k = 0; k < n * n; k++) {
       const d = pathD[k];
       if (d > 4.6) continue;
       let w = 1 - smoothstep(1.7, 4.4, d);
@@ -386,8 +400,9 @@ export class World {
     }
   }
   riverFAt(x, z) {
-    const i = clamp(Math.round(x + HALF), 0, SIZE), j = clamp(Math.round(z + HALF), 0, SIZE);
-    return this.riverF[j * N + i];
+    const { size, half, n } = this;
+    const i = clamp(Math.round(x + half), 0, size), j = clamp(Math.round(z + half), 0, size);
+    return this.riverF[j * n + i];
   }
   addBridge(ax, az, bx, bz, h0, h1, w, id) {
     const dx = bx - ax, dz = bz - az, len = len2(dx, dz);
@@ -397,9 +412,10 @@ export class World {
   }
 
   detail() {
+    const { half, n } = this;
     const { H, noise, pathD, flatF } = this;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const k = j * N + i, x = i - HALF, z = j - HALF;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const k = j * n + i, x = i - half, z = j - half;
       const pw = 1 - smoothstep(1.5, 4.5, pathD[k]);
       const m = (1 - pw) * (1 - flatF[k]) * smoothstep(0.3, 1.3, H[k]);
       if (m <= 0) continue;
@@ -407,20 +423,22 @@ export class World {
     }
   }
 
-  computeSlope(i0 = 0, j0 = 0, i1 = SIZE, j1 = SIZE) {
+  computeSlope(i0 = 0, j0 = 0, i1 = this.size, j1 = this.size) {
+    const { size, n } = this;
     const { H, S } = this;
-    for (let j = Math.max(0, j0); j <= Math.min(SIZE, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(SIZE, i1); i++) {
-      const k = j * N + i;
-      const hl = H[k - (i > 0 ? 1 : 0)], hr = H[k + (i < SIZE ? 1 : 0)];
-      const hd = H[k - (j > 0 ? N : 0)], hu = H[k + (j < SIZE ? N : 0)];
-      const sx = (hr - hl) / ((i > 0 && i < SIZE) ? 2 : 1), sz = (hu - hd) / ((j > 0 && j < SIZE) ? 2 : 1);
+    for (let j = Math.max(0, j0); j <= Math.min(size, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(size, i1); i++) {
+      const k = j * n + i;
+      const hl = H[k - (i > 0 ? 1 : 0)], hr = H[k + (i < size ? 1 : 0)];
+      const hd = H[k - (j > 0 ? n : 0)], hu = H[k + (j < size ? n : 0)];
+      const sx = (hr - hl) / ((i > 0 && i < size) ? 2 : 1), sz = (hu - hd) / ((j > 0 && j < size) ? 2 : 1);
       S[k] = Math.sqrt(sx * sx + sz * sz);
     }
   }
 
   computeRegions() {
+    const { n } = this;
     const { RW, reg } = this;
-    for (let k = 0; k < N * N; k++) {
+    for (let k = 0; k < n * n; k++) {
       let best = 0, bv = RW[k * 5];
       for (let r = 1; r < 5; r++) if (RW[k * 5 + r] > bv) { bv = RW[k * 5 + r]; best = r; }
       reg[k] = best;
@@ -429,11 +447,12 @@ export class World {
   }
 
   computeSplat() {
+    const { half, n } = this;
     const { H, S, RW, splatA, splatB, noise, pathD, D } = this;
-    const plazaMask = (this.plazaMask = new Float32Array(N * N)), PR = this.plaza.r - 2.5, trailD = this.trailD, CL = this.woodsGaps ? this.woodsGaps.clearings : [];
+    const plazaMask = (this.plazaMask = new Float32Array(n * n)), PR = this.plaza.r - 2.5, trailD = this.trailD, CL = this.woodsGaps ? this.woodsGaps.clearings : [];
     const A = this.arenas;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const k = j * N + i, x = i - HALF, z = j - HALF;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const k = j * n + i, x = i - half, z = j - half;
       const h = H[k];
       const vw = RW[k * 5], ww = RW[k * 5 + 1], wp = RW[k * 5 + 2], ws = RW[k * 5 + 3], wm = RW[k * 5 + 4];
       const n1 = noise.noise2(x * 0.09 + 3, z * 0.09 - 8), n2 = noise.noise2(x * 0.21 - 5, z * 0.21 + 2);
@@ -500,7 +519,7 @@ export class World {
   isReserved(x, z, pad = 0, skip = 2) {
     if (this.pathDAt(x, z) < 3.0 + pad) return true;
     const RG = pad <= 0 && this._rg;   // scatter's grid (no reservation is added while it runs)
-    const list = RG ? RG.get(((Math.floor(x / 8) + 100) * 1000) + (Math.floor(z / 8) + 100)) || [] : this.reserved || [];
+    const list = RG ? RG.get(hashKey(Math.floor(x / 8), Math.floor(z / 8))) || [] : this.reserved || [];
     for (const c of list) if (c.t !== skip && len2(x - c.x, z - c.z) < c.r + pad) return true;
     for (const b of this.bridges) if (distToSeg(x, z, b.ax, b.az, b.bx, b.bz) < b.w / 2 + 2.5 + pad) return true;
     return false;
@@ -509,7 +528,7 @@ export class World {
   fReserved(x, z, pad = 0) { return this.isReserved(x, z, pad, 1); }
   /** a solid the foundation had and WP9 does not (shadow only; never a collider) */
   ghostSolid(x, z, r) {
-    const key = ((Math.floor(x / 4) + 100) * 1000) + (Math.floor(z / 4) + 100);
+    const key = hashKey(Math.floor(x / 4), Math.floor(z / 4));
     const H = this._gh || (this._gh = new Map());
     let a = H.get(key);
     if (!a) H.set(key, (a = []));
@@ -520,7 +539,7 @@ export class World {
     let bits = 0;
     const c0 = Math.floor((x - r - 2) / 4), c1 = Math.floor((x + r + 2) / 4), d0 = Math.floor((z - r - 2) / 4), d1 = Math.floor((z + r + 2) / 4);
     for (let ci = c0; ci <= c1; ci++) for (let cj = d0; cj <= d1; cj++) {
-      const key = ((ci + 100) * 1000) + (cj + 100), a = this._ph && this._ph.get(key), g = this._gh && this._gh.get(key);
+      const key = hashKey(ci, cj), a = this._ph && this._ph.get(key), g = this._gh && this._gh.get(key);
       if (a) for (const p of a) if (!p.removed && len2(p.x - x, p.z - z) < p.r + r) bits |= p.wp9 ? 2 : 3;
       if (g) for (const p of g) if (len2(p.x - x, p.z - z) < p.r + r) bits |= 1;
       if (bits === 3) return 3;
@@ -532,7 +551,7 @@ export class World {
     let bits = 0;
     const G8 = this._cg;
     if (G8) {   // scatter's grid (8 m cells, each collider in every cell its circle + 3 m touches)
-      const a = G8.get(((Math.floor(x / 8) + 100) * 1000) + (Math.floor(z / 8) + 100));
+      const a = G8.get(hashKey(Math.floor(x / 8), Math.floor(z / 8)));
       if (a) for (const c of a) if (len2(c.x - x, c.z - z) < c.r + rad) { bits |= c.wp9 ? 2 : 3; if (bits === 3) return 3; }
     } else for (const c of this.colliders) if (len2(c.x - x, c.z - z) < c.r + rad) { bits |= c.wp9 ? 2 : 3; if (bits === 3) return 3; }
     for (const c of this.fnd.cols) if (len2(c.x - x, c.z - z) < c.r + rad) return bits | 1;
@@ -540,14 +559,16 @@ export class World {
   }
   /** bilinear sample of a terrain-sized array (hAt / slopeAt of another copy, e.g. the shadow's foundation terrain) */
   sampleA(A, x, z) {
-    const fx = clamp(x + HALF, 0, SIZE - 0.001), fz = clamp(z + HALF, 0, SIZE - 0.001);
-    const i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j, k = j * N + i;
-    const a = A[k] + (A[k + 1] - A[k]) * tx, b = A[k + N] + (A[k + N + 1] - A[k + N]) * tx;
+    const { size, half, n } = this;
+    const fx = clamp(x + half, 0, size - 0.001), fz = clamp(z + half, 0, size - 0.001);
+    const i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j, k = j * n + i;
+    const a = A[k] + (A[k + 1] - A[k]) * tx, b = A[k + n] + (A[k + n + 1] - A[k + n]) * tx;
     return a + (b - a) * tz;
   }
   pathDAt(x, z) {
-    const i = clamp(Math.round(x + HALF), 0, SIZE), j = clamp(Math.round(z + HALF), 0, SIZE);
-    return this.pathD[j * N + i];
+    const { size, half, n } = this;
+    const i = clamp(Math.round(x + half), 0, size), j = clamp(Math.round(z + half), 0, size);
+    return this.pathD[j * n + i];
   }
   /** add a prop. o: { rot, s, y, r (solid radius override), solid, extra (fields copied onto the prop), collider }.
    *  collider declares the prop's collision shape at scale 1 (× s), where the prop is made:
@@ -569,7 +590,7 @@ export class World {
   }
   spatialAdd(p) {
     if (!p.solid) return;
-    const key = ((Math.floor(p.x / 4) + 100) * 1000) + (Math.floor(p.z / 4) + 100);
+    const key = hashKey(Math.floor(p.x / 4), Math.floor(p.z / 4));
     (this._ph || (this._ph = new Map()));
     let a = this._ph.get(key);
     if (!a) this._ph.set(key, (a = []));
@@ -580,7 +601,7 @@ export class World {
     const c0 = Math.floor((x - r - 2) / 4), c1 = Math.floor((x + r + 2) / 4);
     const d0 = Math.floor((z - r - 2) / 4), d1 = Math.floor((z + r + 2) / 4);
     for (let ci = c0; ci <= c1; ci++) for (let cj = d0; cj <= d1; cj++) {
-      const a = this._ph.get(((ci + 100) * 1000) + (cj + 100));
+      const a = this._ph.get(hashKey(ci, cj));
       if (!a) continue;
       for (const p of a) if (!p.removed && len2(p.x - x, p.z - z) < p.r + r) return p;
     }
@@ -898,13 +919,14 @@ export class World {
     return this.slopeAt(x, z) < 0.5 && !this.inArena(x, z, 4);
   }
   flattenDisc(x, z, rad, falloff, h) {
+    const { half, n } = this;
     const R = Math.ceil(rad + falloff + 1);
-    const ci = Math.round(x + HALF), cj = Math.round(z + HALF);
+    const ci = Math.round(x + half), cj = Math.round(z + half);
     for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
       const i = ci + di, j = cj + dj;
-      if (i < 0 || j < 0 || i >= N || j >= N) continue;
-      const k = j * N + i;
-      const d = len2(i - HALF - x, j - HALF - z);
+      if (i < 0 || j < 0 || i >= n || j >= n) continue;
+      const k = j * n + i;
+      const d = len2(i - half - x, j - half - z);
       const f = 1 - smoothstep(rad, rad + falloff, d);
       if (f > 0) { this.H[k] = lerp(this.H[k], h, f); this.flatF[k] = Math.max(this.flatF[k], f); }
     }
@@ -929,6 +951,7 @@ export class World {
    *  dressing closed the walkway: seeds 25 / 87 / 111). Draws nothing and puts the terrain back, so a seed whose first
    *  nook passes (7151) is generated bit for bit as before */
   nookOk(p, side) {
+    const { half } = this;
     const h = p.h + 0.3, mx = p.x + p.nx * side * 5 + p.tx * 4, mz = p.z + p.nz * side * 5 + p.tz * 4;
     const bx = p.x + p.nx * side * 10, bz = p.z + p.nz * side * 10, walk = [];
     for (let t = 0; t <= 1; t += 0.08) walk.push([lerp(p.x, mx, t), lerp(p.z, mz, t)]);
@@ -937,18 +960,18 @@ export class World {
     const pts = this.paths.peaks, i0 = pts.indexOf(p), pa = pts[Math.max(0, i0 - 10)], pb = pts[Math.min(pts.length - 1, i0 + 10)];
     let x0 = Math.min(bx, mx), x1 = Math.max(bx, mx), z0 = Math.min(bz, mz), z1 = Math.max(bz, mz);
     for (let i = Math.max(0, i0 - 10); i <= Math.min(pts.length - 1, i0 + 10); i++) { x0 = Math.min(x0, pts[i].x); x1 = Math.max(x1, pts[i].x); z0 = Math.min(z0, pts[i].z); z1 = Math.max(z1, pts[i].z); }
-    const I0 = Math.floor(x0 - 5 + HALF), J0 = Math.floor(z0 - 5 + HALF), w = Math.ceil(x1 - x0 + 10), d = Math.ceil(z1 - z0 + 10);
+    const I0 = Math.floor(x0 - 5 + half), J0 = Math.floor(z0 - 5 + half), w = Math.ceil(x1 - x0 + 10), d = Math.ceil(z1 - z0 + 10);
     const H = this.H.slice(), S = this.S.slice(), F = this.flatF.slice();
     for (const [x, z] of walk) this.flattenDisc(x, z, 1.8, 2.5, h);
     this.flattenDisc(bx, bz, 3.6, 3.5, h);
     const ok = new Uint8Array(w * d), seen = new Uint8Array(w * d), q = [];
     for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) {
-      const x = I0 + i - HALF + 0.5, z = J0 + j - HALF + 0.5;
+      const x = I0 + i - half + 0.5, z = J0 + j - half + 0.5;
       const lane = this.pathDAt(x, z) < 2 || len2(x - bx, z - bz) < 4 || walk.some(([u, v]) => len2(u - x, v - z) < 2.5);   // no detour scatter may fill later
       ok[j * w + i] = lane && this.walkable(x, z) && !this.solidNear(x, z, 0.25) && wall.every(([u, v]) => len2(u - x, v - z) > 2.0) ? 1 : 0;
     }
     this.H.set(H); this.S.set(S); this.flatF.set(F);
-    const cell = (x, z) => [Math.floor(x + HALF) - I0, Math.floor(z + HALF) - J0];
+    const cell = (x, z) => [Math.floor(x + half) - I0, Math.floor(z + half) - J0];
     const [si, sj] = cell(pa.x, pa.z);
     if (ok[sj * w + si]) { seen[sj * w + si] = 1; q.push(sj * w + si); }
     while (q.length) {
@@ -1107,6 +1130,7 @@ export class World {
   /** one landmark per region, visible over the canopy (RULINGS, art §4.7); own RNG stream so the rest never reshuffles
    *  because of them. Each is a prop with a declared collider (rendered by world-mod.js) and a W.landmarks row */
   placeLandmarks() {
+    const { half, n } = this;
     const L = new RNG(this.seed * 13 + 5), H = TW.landmarkH;
     const T = this.greatTree;
     this.fnd.H = this.H.slice(); this.fnd.S = this.S.slice();   // the shadow's terrain: before WP9's summit cap
@@ -1117,9 +1141,9 @@ export class World {
     // peaks: the Summit Crystal Cairn on the highest ground of the peaks
     {
       let best = null;
-      for (let j = 0; j < N; j += 2) for (let i = 0; i < N; i += 2) {
-        const x = i - HALF, z = j - HALF;
-        const h = this.H[j * N + i];
+      for (let j = 0; j < n; j += 2) for (let i = 0; i < n; i += 2) {
+        const x = i - half, z = j - half;
+        const h = this.H[j * n + i];
         if (x < 50 || (best && h <= best.h)) continue;
         if (this.inArena(x, z, 6) || this.pathFAt(x, z) < 12 || this.chests.some((c) => len2(c.x - x, c.z - z) < 22) || this.isReserved(x, z, 7)) continue;   // off the path, clear of the heart-chest nook and its walkway
         best = { x, z, h };
@@ -1202,6 +1226,7 @@ export class World {
    *  - shores, Pinch's Lighthouse: on the coast by the cove (the path's goal), ≥ 0.6 rad off Pinch in the intro, clear of
    *    everything solid (fallback: islet 2). */
   placeSkyline() {
+    const { half, n } = this;
     {
       const a = this.arenas.woods, col = this.landmarkCol('woods', { cam: TW.landmarkH.woods * 0.55 }), R = col.r, off = this.introOff(a);
       let best = null;
@@ -1230,7 +1255,7 @@ export class World {
       const a = this.arenas.shores, col = this.landmarkCol('shores'), H = col.h, R = col.r, off = this.introOff(a);
       let best = null;
       for (let x = a.x - 60; x <= a.x + 45; x += 2.5) for (let z = a.z - 45; z <= a.z + 30; z += 2.5) {
-        const h = this.hAt(x, z), dA = len2(x - a.x, z - a.z), coast = this.D[Math.round(z + HALF) * N + Math.round(x + HALF)];
+        const h = this.hAt(x, z), dA = len2(x - a.x, z - a.z), coast = this.D[Math.round(z + half) * n + Math.round(x + half)];
         if (h < 0.6 || coast > 14 || dA < a.r + 7 || dA > 60 || this.regionAt(x, z) !== REGION.SHORES || this.slopeAt(x, z) > 0.45) continue;   // on the coast
         const pf = this.pathFAt(x, z);
         if (pf < 8 || pf > 40 || off(x, z) < 0.6 || this.isReserved(x, z, R + 1) || this.solidNear(x, z, R + 0.8) || this.colliders.some((c) => len2(c.x - x, c.z - z) < c.r + R + 0.8)) continue;
@@ -1259,6 +1284,7 @@ export class World {
   }
   /** woods game trails and clearings (art §4.5 / world map): scatter keeps solid props out of them */
   placeWoodsGaps() {
+    const { half, n } = this;
     const R = new RNG(this.seed * 17 + 3), clear = [], trails = [];
     const glade = this.glade;
     for (let t = 0; t < 240 && clear.length < 3; t++) {
@@ -1272,7 +1298,7 @@ export class World {
     // a winding game trail from each clearing to the nearest woods-path point: two bends to alternate sides, spline-sampled
     // every 0.6 m and rasterised into trailD (m to the nearest trail sample within 4 cells, 99 elsewhere), which scatter
     // (inWoodsGap) and the dirt splat read. Each clearing gets a stump ringed by glowing mushrooms (a fairy ring)
-    const pts = this.paths.woods, trailD = (this.trailD = new Float32Array(N * N).fill(99));
+    const pts = this.paths.woods, trailD = (this.trailD = new Float32Array(n * n).fill(99));
     for (const c of clear) {
       let best = pts[0], bd = 1e9;
       for (const q of pts) { const d = len2(q.x - c.x, q.z - c.z); if (d < bd && !this.inArena(q.x, q.z, 16)) { bd = d; best = q; } }   // well clear of a boss ring
@@ -1287,12 +1313,12 @@ export class World {
       }
       trails.push(t);
       for (const p of t) {
-        const ci = Math.round(p.x + HALF), cj = Math.round(p.z + HALF);
+        const ci = Math.round(p.x + half), cj = Math.round(p.z + half);
         for (let dj = -4; dj <= 4; dj++) for (let di = -4; di <= 4; di++) {
           const i = ci + di, j = cj + dj;
-          if (i < 0 || j < 0 || i >= N || j >= N) continue;
-          const d = len2(i - HALF - p.x, j - HALF - p.z);
-          if (d < trailD[j * N + i]) trailD[j * N + i] = d;
+          if (i < 0 || j < 0 || i >= n || j >= n) continue;
+          const d = len2(i - half - p.x, j - half - p.z);
+          if (d < trailD[j * n + i]) trailD[j * n + i] = d;
         }
       }
       const fx = c.x + R.range(-1.2, 1.2), fz = c.z + R.range(-1.2, 1.2);
@@ -1304,12 +1330,13 @@ export class World {
   }
   /** inside a woods clearing or within w of a trail (trailD rejects almost every cell; the exact test runs near trails) */
   inWoodsGap(x, z, w = 1.1) {
+    const { half, n } = this;
     const G2 = this.woodsGaps;
     if (!G2) return false;
     for (const c of G2.clearings) if (len2(c.x - x, c.z - z) < c.r) return true;
     if (!this.trailD) return false;
-    const i = clamp(Math.round(x + HALF), 0, N - 1), j = clamp(Math.round(z + HALF), 0, N - 1);
-    if (this.trailD[j * N + i] > w + 0.75) return false;     // a point is ≤ 0.71 m from the centre of its cell
+    const i = clamp(Math.round(x + half), 0, n - 1), j = clamp(Math.round(z + half), 0, n - 1);
+    if (this.trailD[j * n + i] > w + 0.75) return false;     // a point is ≤ 0.71 m from the centre of its cell
     for (const t of G2.trails) for (const p of t) if (len2(p.x - x, p.z - z) < w) return true;
     return false;
   }
@@ -1459,6 +1486,7 @@ export class World {
    *  props and colliders, the woods trails and clearings, the paved plaza): a rejected one becomes a ghost. WP9 never
    *  adds a prop where the foundation had none; decoration it adds gets its scale / rotation from a position hash */
   scatter() {
+    const { half } = this, last = this.n - 1;   // last: the grid's top cell index (the loops below use n for noise)
     const r = this.rng, noise = this.noise, F = this.fnd, fH = F.H || this.H, fS = F.S || this.S;
     const step = 2.1;
     // 8 m grids for collBits (each collider in every cell within r + 3 m: rad ≤ 3 m here) and isReserved with pad ≤ 0
@@ -1468,7 +1496,7 @@ export class World {
       for (const c of list) {
         const e = c.r + e0;
         for (let ci = Math.floor((c.x - e) / 8); ci <= Math.floor((c.x + e) / 8); ci++) for (let cj = Math.floor((c.z - e) / 8); cj <= Math.floor((c.z + e) / 8); cj++) {
-          const key = ((ci + 100) * 1000) + (cj + 100);
+          const key = hashKey(ci, cj);
           let a = M.get(key);
           if (!a) M.set(key, (a = []));
           a.push(c);
@@ -1477,8 +1505,8 @@ export class World {
       return M;
     };
     this._cg = grid(this.colliders, 3); this._rg = grid(this.reserved || [], 0);
-    for (let gz = -HALF + 2; gz < HALF - 2; gz += step) {
-      for (let gx = -HALF + 2; gx < HALF - 2; gx += step) {
+    for (let gz = -half + 2; gz < half - 2; gz += step) {
+      for (let gx = -half + 2; gx < half - 2; gx += step) {
         const x = gx + r.range(-0.9, 0.9), z = gz + r.range(-0.9, 0.9);
         const h = this.sampleA(fH, x, z);
         if (h < 0.55) continue;
@@ -1535,12 +1563,12 @@ export class World {
     // the paved plaza: its W.plazaMask cell (computeSplat's formula, same rounding as splatK) above 0.3
     const PR = this.plaza.r - 2.5, paved = (x, z, rr) => {
       if (rr > PR + 3) return false;
-      const cx = clamp(Math.round(x + HALF), 0, N - 1) - HALF, cz = clamp(Math.round(z + HALF), 0, N - 1) - HALF, n1 = noise.noise2(cx * 0.09 + 3, cz * 0.09 - 8);
+      const cx = clamp(Math.round(x + half), 0, last) - half, cz = clamp(Math.round(z + half), 0, last) - half, n1 = noise.noise2(cx * 0.09 + 3, cz * 0.09 - 8);
       return 1 - smoothstep(PR - 1.2 + n1 * 1.2, PR + 0.4 + n1 * 1.2, len2(cx, cz)) > 0.3;
     };
     const hs = (x, z, k) => hash2(Math.round(x * 64), Math.round(z * 64), this.seed * 7 + k);
-    for (let gz = -HALF + 1; gz < HALF - 1; gz += 1.15) {
-      for (let gx = -HALF + 1; gx < HALF - 1; gx += 1.15) {
+    for (let gz = -half + 1; gz < half - 1; gz += 1.15) {
+      for (let gx = -half + 1; gx < half - 1; gx += 1.15) {
         const x = gx + r.range(-0.5, 0.5), z = gz + r.range(-0.5, 0.5);
         const h = this.sampleA(fH, x, z);
         if (h < 0.15) continue;
@@ -1891,13 +1919,14 @@ export class World {
    *  radius (a cell whose centre is < 0.25 m outside it), BFS from the spawn. Outside generate() (no shared grid) it
    *  starts from a fresh buildWalk(), which is the same grid. W.walk and W.reach are put back */
   postWalkWith(solids) {
+    const { size, half } = this;
     const keep = [this.walk, this.reach], W = this._post ? this._post.walk.slice() : this.buildWalk();
     for (const c of solids) {
-      const R = Math.ceil(c.r + 1.25), ci = Math.floor(c.x + HALF), cj = Math.floor(c.z + HALF);
+      const R = Math.ceil(c.r + 1.25), ci = Math.floor(c.x + half), cj = Math.floor(c.z + half);
       for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
         const i = ci + di, j = cj + dj;
-        if (i < 0 || j < 0 || i >= SIZE || j >= SIZE) continue;
-        if (len2(i - HALF + 0.5 - c.x, j - HALF + 0.5 - c.z) - c.r < 0.25) W[j * SIZE + i] = 0;
+        if (i < 0 || j < 0 || i >= size || j >= size) continue;
+        if (len2(i - half + 0.5 - c.x, j - half + 0.5 - c.z) - c.r < 0.25) W[j * size + i] = 0;
       }
     }
     const reach = this.bfs(W);
@@ -1921,6 +1950,7 @@ export class World {
    *  from every shell, parade lantern, keepsake, reason item and earlier ring. Reach: the walk grid with the earlier
    *  passes' solids stamped in (the scarf rock; postWalkWith) */
   placeThorns() {
+    const { half } = this;
     const R = new RNG(this.seed * 71 + 17), reach = this.postWalkWith(this.postSolids(['reasons']));
     const out = [], earlier = (this.shells || []).concat(this.lanterns || [], this.secrets || [], (this.reasons || []).filter((q) => q.x != null));
     const disc = THORN_RING.disc, cells = [];
@@ -1928,9 +1958,9 @@ export class World {
     // every 1 m cell centre within the disc round (x, z) obeys the cell rule; colliders far enough off never matter
     const clear = (x, z) => {
       const cs = this.colliders.filter((c) => shapeDist(c, x, z) < disc + 2.0);
-      const ci = Math.floor(x + HALF), cj = Math.floor(z + HALF);
+      const ci = Math.floor(x + half), cj = Math.floor(z + half);
       for (const [di, dj] of cells) {
-        const cx = ci + di - HALF + 0.5, cz = cj + dj - HALF + 0.5;
+        const cx = ci + di - half + 0.5, cz = cj + dj - half + 0.5;
         if (len2(cx - x, cz - z) > disc) continue;
         if (!this.walkable(cx, cz) || !this.isReached(reach, cx, cz, false) || this.solidNear(cx, cz, 1.0) || cs.some((c) => shapeDist(c, cx, cz) < 1.0)
           || this.interact.some((it) => len2(it.x - cx, it.z - cz) < 2.5) || Object.values(this.npcSpots).some((q) => len2(q.x - cx, q.z - cz) < 2.5)) return false;
@@ -1949,18 +1979,19 @@ export class World {
 
   // ------------------------------------------------------------------ reachability
   bfs(W) {
-    const R = new Uint8Array(SIZE * SIZE);
-    const q = new Int32Array(SIZE * SIZE);
-    const si = Math.floor(this.spawn.x + HALF), sj = Math.floor(this.spawn.z + HALF);
+    const { size, half } = this;
+    const R = new Uint8Array(size * size);
+    const q = new Int32Array(size * size);
+    const si = Math.floor(this.spawn.x + half), sj = Math.floor(this.spawn.z + half);
     let h = 0, t = 0;
-    R[sj * SIZE + si] = 1; q[t++] = sj * SIZE + si;
+    R[sj * size + si] = 1; q[t++] = sj * size + si;
     while (h < t) {
       const c = q[h++];
-      const i = c % SIZE, j = (c / SIZE) | 0;
+      const i = c % size, j = (c / size) | 0;
       if (i > 0 && W[c - 1] && !R[c - 1]) { R[c - 1] = 1; q[t++] = c - 1; }
-      if (i < SIZE - 1 && W[c + 1] && !R[c + 1]) { R[c + 1] = 1; q[t++] = c + 1; }
-      if (j > 0 && W[c - SIZE] && !R[c - SIZE]) { R[c - SIZE] = 1; q[t++] = c - SIZE; }
-      if (j < SIZE - 1 && W[c + SIZE] && !R[c + SIZE]) { R[c + SIZE] = 1; q[t++] = c + SIZE; }
+      if (i < size - 1 && W[c + 1] && !R[c + 1]) { R[c + 1] = 1; q[t++] = c + 1; }
+      if (j > 0 && W[c - size] && !R[c - size]) { R[c - size] = 1; q[t++] = c - size; }
+      if (j < size - 1 && W[c + size] && !R[c + size]) { R[c + size] = 1; q[t++] = c + size; }
     }
     this.reach = R;
     return R;
@@ -1975,12 +2006,13 @@ export class World {
     return T;
   }
   isReached(R, x, z, adj) {
-    const ci = Math.floor(x + HALF), cj = Math.floor(z + HALF);
+    const { size, half } = this;
+    const ci = Math.floor(x + half), cj = Math.floor(z + half);
     const rad = adj ? 2 : 0;
     for (let dj = -rad; dj <= rad; dj++) for (let di = -rad; di <= rad; di++) {
       const i = ci + di, j = cj + dj;
-      if (i < 0 || j < 0 || i >= SIZE || j >= SIZE) continue;
-      if (R[j * SIZE + i]) return true;
+      if (i < 0 || j < 0 || i >= size || j >= size) continue;
+      if (R[j * size + i]) return true;
     }
     return false;
   }
@@ -2026,24 +2058,25 @@ export class World {
     return opened;
   }
   carveTo(R, t) {
+    const { size, half } = this;
     // nearest reachable cell, preferring similar height
     const th = this.hAt(t.x, t.z);
     let best = -1, bd = Infinity;
-    const ci = Math.floor(t.x + HALF), cj = Math.floor(t.z + HALF);
+    const ci = Math.floor(t.x + half), cj = Math.floor(t.z + half);
     for (let rad = 1; rad < 120 && best < 0; rad += 3) {
       for (let dj = -rad; dj <= rad; dj++) for (let di = -rad; di <= rad; di++) {
         if (Math.abs(di) !== rad && Math.abs(dj) !== rad && rad > 3) continue;
         const i = ci + di, j = cj + dj;
-        if (i < 0 || j < 0 || i >= SIZE || j >= SIZE) continue;
-        if (!R[j * SIZE + i]) continue;
-        const x = i - HALF + 0.5, z = j - HALF + 0.5;
+        if (i < 0 || j < 0 || i >= size || j >= size) continue;
+        if (!R[j * size + i]) continue;
+        const x = i - half + 0.5, z = j - half + 0.5;
         const d = len2(x - t.x, z - t.z) + Math.abs(this.hAt(x, z) - th) * 3;
-        if (d < bd) { bd = d; best = j * SIZE + i; }
+        if (d < bd) { bd = d; best = j * size + i; }
       }
       if (best >= 0) break;
     }
     if (best < 0) return;
-    const bx = (best % SIZE) - HALF + 0.5, bz = ((best / SIZE) | 0) - HALF + 0.5;
+    const bx = (best % size) - half + 0.5, bz = ((best / size) | 0) - half + 0.5;
     const h0 = this.hAt(bx, bz), h1 = Math.max(0.6, this.hAt(t.x, t.z));
     const len = len2(t.x - bx, t.z - bz);
     for (let s = 0; s <= len; s += 0.7) {
@@ -2059,8 +2092,9 @@ export class World {
 
 Object.assign(World.prototype, WorldCollide);
 
+/** o.size: the grid's side in metres (default: the home island's); the other options go to World.generate */
 export function generateWorld(seed, o = {}) {
-  const W = new World(seed);
+  const W = new World(seed, o.size != null ? { size: o.size } : {});
   W.generate(o);
   return W;
 }

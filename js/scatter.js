@@ -13,7 +13,7 @@
 // shadow into it (inside the sun's light-space box) go to the shadow-only mesh.
 // Stable ids: p._inst = { L, k } never changes; hide(p) zeroes the item's current slots at once, show(p) re-packs.
 import * as THREE from 'three';
-import { HALF, CHUNK, NCH } from './world.js';
+import { CHUNK } from './world-const.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonMat, sharedOutline, outlineMat, meshWithOutline, outlineGeometry, radialProfile, setHullProfile, GB, U } from './toon.js';
 import { makeModel, Assets } from './assets.js';
@@ -413,9 +413,9 @@ export class Scenery {
         p._inst = { L, k };
       });
       // CPU-side 40 m buckets (the world chunks) with bounding circles, so a pack only visits the chunks in range
-      const buckets = new Map();
+      const buckets = new Map(), half = this.W.half, nch = Math.ceil(this.W.size / CHUNK);   // key ci·64 + cj: to a 2,560 m grid
       items.forEach((p, k) => {
-        const ci = Math.min(NCH - 1, Math.max(0, Math.floor((p.x + HALF) / CHUNK))), cj = Math.min(NCH - 1, Math.max(0, Math.floor((p.z + HALF) / CHUNK)));
+        const ci = Math.min(nch - 1, Math.max(0, Math.floor((p.x + half) / CHUNK))), cj = Math.min(nch - 1, Math.max(0, Math.floor((p.z + half) / CHUNK)));
         const key = ci * 64 + cj; let b = buckets.get(key); if (!b) buckets.set(key, (b = [])); b.push(k);
       });
       for (const idx of buckets.values()) {
