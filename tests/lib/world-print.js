@@ -24,3 +24,14 @@ export function placementPrint(w) {
     colliders: [w.colliders.length, hashRows(w.colliders.map((c) => [c.kind ?? '', r3(c.x), r3(c.z), r3(c.r)]))],
   };
 }
+
+// the home post-passes (world.js generate(), after publishAnchors()), in pass order. S-016's fixture
+// (tests/fixtures/postpass-prints.json, tools/postpass-print.mjs) hashes each one's list
+export const POST_PASSES = ['shells', 'lanterns', 'secrets', 'reasons', 'thorns'];
+
+/** { shells, lanterns, … }: FNV-1a of JSON.stringify of each post-pass list the world has */
+export function postpassPrint(w) {
+  const out = {};
+  for (const k of POST_PASSES) if (Array.isArray(w[k])) out[k] = fnvStr(JSON.stringify(w[k]));
+  return out;
+}
