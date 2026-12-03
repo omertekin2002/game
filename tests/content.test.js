@@ -188,6 +188,7 @@ function lintScenes(scenes) {
     if (typeof s.start !== 'string' || !START_RE.test(s.start)) bad('bad start ' + s.start);
     else if (s.start.startsWith('event:') && !EV[s.start.slice(6)]) bad('unknown event in start ' + s.start);
     for (const x of lintCond(s.when ?? null)) bad('when ' + x);
+    for (const x of lintCond(s.seen ?? null)) bad('seen ' + x);
     if (s.start === 'auto' && !atoms(s.when).includes('calm')) bad('an auto scene\'s when lacks calm');
     if (s.replay !== true && !NO_REPLAY.includes(s.id)) bad('replay is not true and the id is not on NO_REPLAY');
     if (typeof s.title !== 'string' || !s.title) bad('no title');

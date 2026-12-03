@@ -642,6 +642,25 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #journal .jchip.eqp { font-size: 13px; padding: 2px 10px; background: #8aa83c; color: #fff; }
 #journal .jstat { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
 #journal .jhint { margin: 0 0 8px; font-size: 15px; color: var(--muted); }
+/* the Lore tab (S-038a, js/hud/journal-lore.js): text rows (an unfound keepsake dimmed), the myth under "Elder Shellby
+   told you", a found keepsake's lines in the letter frame, Watch again with the replay icon */
+#journal .jrow.jlore { grid-template-columns: minmax(0, 1fr); min-height: 40px; }
+#journal .jrow.jlore.dim .jtt { opacity: 0.6; font-style: italic; }
+#journal .jtold { margin: 0 0 6px; font-style: italic; }
+#journal .jletter { margin: 0 0 10px; }
+#journal .jletter p { margin: 0 0 0.8em; line-height: 1.45; }
+#journal .jletter .jlm { margin: 0; text-align: right; font-weight: 600; font-style: italic; }
+#journal .jreplay { display: inline-flex; align-items: center; gap: 8px; }
+#journal .jreplay:disabled { opacity: 0.55; cursor: default; }
+#journal .jbico { width: 26px; height: 26px; }
+#journal .jbico .ifb { font-size: 20px; line-height: 1; }
+/* the letter frame (S-038a; systems.md#dialogue frames): aged paper (#f3e7c9; the ui_letter_paper image once a later step
+   adds it), no border, ink #3d2f22, Fredoka at 1.15 x, 32 px margins. The journal's detail pane wears it for a keepsake,
+   and ui.say with frame: 'letter' puts it on #dialogue. hud.audit() checks every .frame-* element's text contrast */
+.frame-letter { background: #f3e7c9; color: #3d2f22; border: 0; font-family: var(--font); font-size: 1.15em; padding: 32px; border-radius: 6px; }
+#dialogue.frame-letter { font-size: inherit; padding: 32px; border: 0; border-radius: 6px; background: #f3e7c9; color: #3d2f22; }
+#dialogue.frame-letter .text { font-size: calc(22px * 1.15 * var(--u)); }
+#ui.lay-land #dialogue.frame-letter .text, #ui.lay-port #dialogue.frame-letter .text { font-size: calc(17px * 1.15); }
 @media (max-width: 640px) {
   #journal .jibig { width: 72px; height: 72px; }
   #journal .jibig .ifb { font-size: 40px; }

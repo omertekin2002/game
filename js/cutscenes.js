@@ -479,10 +479,11 @@ export const SceneMixin = {
   },
   /** the runtime atoms for a scene's `when` (cond.js ctx), with calm: no fight (a won one winding down is over), no boss
    *  intro, no modal, Pip on the ground and in control, no enemy alive within SC.calmR m, no realm swap (a fade) */
-  sceneCtx() {
+  //  `ignoreMenu`: that menu counts as closed (replayCalm: the journal asks for the world behind it)
+  sceneCtx({ ignoreMenu = null } = {}) {
     const pl = this.player, ui = this.ui, f = this.fight, S = this.S;
     const near = this.enemies.some((e) => e.alive && !e.removed && len2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < SC.calmR);
-    const calm = !(f && f.phase !== 'won') && !ui.dlg && !ui.shop && !ui.menu && pl.grounded !== false &&
+    const calm = !(f && f.phase !== 'won') && !ui.dlg && !ui.shop && !(ui.menu && ui.menu !== ignoreMenu) && pl.grounded !== false &&
       pl.state !== 'dizzy' && pl.state !== 'item' && pl.state !== 'frozen' && !near && !this.trans && !this.cutscene;
     return { calm, realm: 'home', region: this.curRegion, hour: S ? (S.tod || 0) * 24 : 12 };
   },
@@ -518,6 +519,9 @@ export const SceneMixin = {
     return true;
   },
   replayScene(id) { return this.playScene(id, { replay: true }); },
+  /** could a replay start now, with the journal closed? (the runtime's replay gate is ctx.calm alone, and the open
+   *  journal is a menu: it counts as closed here) */
+  replayCalm() { return this.state === 'play' && !!this.S && this.sceneCtx({ ignoreMenu: 'journal' }).calm; },
   /** each fixed step with no cutscene running: start the first queued scene that can start (a queued scene whose `when`
    *  stopped holding is dropped); every 0.5 s, queue the `auto` scenes not seen yet whose `when` holds */
   pumpScenes(dt) {
