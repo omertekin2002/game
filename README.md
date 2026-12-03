@@ -169,6 +169,8 @@ bun run test:playthrough  # headless Chromium: New Game → three guardians (Clo
 bun run test:inpage [suite[:k/n] …]  # headless Chromium: the in-page suites (next section) by name (wp8:1/3: every third test from the first), or every non-heavy one with no names; one line per test, fails on any failing test or error
 ```
 
+`tests/assets.test.js` runs the art tools, so `bun test` needs Python 3 with Pillow (`python3 -I -c 'import PIL'` must
+work; CI installs `pillow` with `actions/setup-python`).
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
 (`.github/workflows/ci.yml`) runs all of them on pushes and pull requests, the in-page suites as one job per suite

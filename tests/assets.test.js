@@ -23,6 +23,11 @@ function manifest() {
   return win.ASSET_MANIFEST;
 }
 
+test('Python 3 with Pillow runs in isolated mode (CI: actions/setup-python + pip install pillow, .github/workflows/ci.yml)', () => {
+  const r = py('-c', 'import PIL;print(PIL.__version__)');
+  expect(r.code === 0 ? 'ok' : `python3 -I cannot import PIL: ${r.err.trim().split('\n').pop()}`).toBe('ok');
+});
+
 describe('tools/pack_atlas.py', () => {
   test('three 8 px images land row by row in centred cells; the JSON is the shipped atlas format', () => {
     const dir = mkdtempSync(join(tmpdir(), 'pack-atlas-'));
