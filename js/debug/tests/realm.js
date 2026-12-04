@@ -20,13 +20,18 @@
 //          realm palette's fog tint for the region under the camera, as atmo.js fogTarget computes it. "sandbox looks like
 //          itself": lilac fog (its applied fog colour ΔE > 10 from home's village fog), sky and water, the "Sandbox" region card,
 //          the region music name `sandbox`, and slot 0's missing sandbox_lilac falling back to home's grass
+//          S-028: "realm music": the village theme at home (its layer = Starseeds placed), the sandbox's own registered
+//          track there, the village again back home with the same layer; a Continue into the sandbox plays its track
+//          too; "every track validates" (G.audio.check over every track); "bad tracks are refused" (addTrack → false).
+//          Headless Chromium may never start the audio context: the checks read the requested track (G.audio.track())
 import { store } from '../../core.js';
 import { Assets } from '../../assets.js';
 import { ATMO } from '../../sky.js';
 import { fogOf } from '../../realms/palettes.js';
-import { SAVE_KEY, SEED_ORDER } from '../../data.js';
+import { SAVE_KEY, SEED_ORDER, progress } from '../../data.js';
 import { yawOf } from '../../util.js';
 import { REALMS, generateRealm } from '../../realms/index.js';
+import { registerRealmAudio } from '../../realms/manager.js';
 
 const TOL = 2;   // renderer.info.memory geometries / textures, ± against the baseline
 // the gates every realm passes (S-022, charter.md#budgets): per view, both cameras
@@ -433,6 +438,11 @@ export default function register(suite, testFn) {
       t.ok(t.G.world.realm === 'sandbox' && game.realms.last.prev === 'home', 'Continue lands in the sandbox (G.world.realm)');
       t.ok(Math.hypot(p.x - at.x, p.z - at.z) < 0.5, `Pip within 0.5 m of where he saved (${p.x.toFixed(2)}, ${p.z.toFixed(2)} vs ${at.x.toFixed(2)}, ${at.z.toFixed(2)})`);
       t.ok(!game.realms.busy && !game.player.frozen && game.state === 'play', 'the session runs (no swap busy, Pip not frozen)');
+      const A = t.G.audio;
+      if (A && !A.stub) {
+        t.frames(20);   // the region check (every 0.25 s) starts the region's track
+        t.eq(A.track(), 'sandbox', 'a Continue into the sandbox plays its own track (S-028)');
+      }
       await D.realm('home');
       t.eq(game.world.realm, 'home', 'and back home');
     }],
@@ -578,6 +588,50 @@ export default function register(suite, testFn) {
       } finally {
         if (game.realms.id !== 'home') await D.realm('home');
       }
+    }],
+    ['realm music: the village theme at home, the sandbox\'s own track there, the village again back home (S-028)', async (t) => {
+      const { game, D } = t, A = t.G.audio;
+      if (!A || A.stub) { t.note('audio', 'stubbed (?noaudio=1): skipped'); return; }
+      try {
+        if (game.realms.id !== 'home') await D.realm('home');
+        const tree = game.world.spawns.tree;
+        D.teleport(tree.x, tree.z + 10, Math.PI, 0);
+        t.frames(60);   // the region settles (0.75 s debounce) and the music follows
+        const R0 = game.regions[game.curRegion], placed = progress.placed(game.S);
+        t.eq(R0 && R0.id, 'village', 'Pip is in the village');
+        t.eq(A.track(), 'village', 'home: G.audio.track() is village');
+        t.eq(t.G.debug.audio.layer(), placed, `home: the music layer is the Starseeds placed (${placed})`);
+        const r = await D.realm('sandbox');
+        if (!t.ok(r && r.ok !== false && game.realms.id === 'sandbox', 'entered the sandbox', r)) return;
+        t.frames(20);
+        t.ok(A.tracks.includes('sandbox') && A.check('sandbox').length === 0, 'REALMS.sandbox.tracks registered the sandbox track (and it validates)', A.check('sandbox'));
+        t.eq(A.track(), 'sandbox', 'the sandbox: G.audio.track() is sandbox');
+        await D.realm('home');
+        t.frames(20);
+        t.eq(A.track(), 'village', 'back home: village again');
+        t.eq(t.G.debug.audio.layer(), placed, 'back home: the same layer');
+      } finally {
+        if (game.realms.id !== 'home') await D.realm('home');
+      }
+    }],
+    ['every track validates (S-028)', (t) => {
+      const A = t.G.audio;
+      if (!A || A.stub) { t.note('audio', 'stubbed (?noaudio=1): skipped'); return; }
+      registerRealmAudio(REALMS.sandbox);   // a no-op once the sandbox was entered this page
+      const names = A.tracks, bad = {};
+      for (const n of names) { const p = A.check(n); if (p.length) bad[n] = p; }
+      t.note('tracks', names);
+      t.ok(['title', 'village', 'meadow', 'woods', 'peaks', 'shores', 'boss', 'ending', 'sandbox'].every((n) => names.includes(n)), 'the 8 shipped tracks and the sandbox\'s', names);
+      t.eq(JSON.stringify(bad), '{}', 'no track has a problem (G.audio.check)');
+    }],
+    ['bad tracks are refused (S-028)', (t) => {
+      const A = t.G.audio;
+      if (!A || A.stub) { t.note('audio', 'stubbed (?noaudio=1): skipped'); return; }
+      const before = A.tracks.slice();
+      t.eq(A.addTrack('bad', { from: 'nope' }), false, 'addTrack(bad, { from: nope }) → false');
+      t.eq(A.addTrack('bad', { bpm: 90, bpb: 4, sp: 8, chords: 'C', melody: ['C5:4 D5:2 E5:1'], lead: 'pluck' }), false, 'a 7-step bar in an sp 8 track → false');
+      t.eq(JSON.stringify(A.tracks), JSON.stringify(before), 'nothing was stored');
+      t.ok(A.check('bad').length > 0, 'check(bad) reports it unknown');
     }],
     ...Object.keys(REALMS).flatMap(gates),
   ], { desc: 'realm engine (S-019, S-020, S-021): terrain, water, scenery and the world-bound modules dispose and rebuild with no leaks; the realm swap; S-022: every realm\'s gates (leaks, spawns, module errors, fog, budgets at its views)', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });

@@ -589,10 +589,12 @@ export class Game {
     // level is right whichever track plays next (tracks without `layers` ignore it)
     if (this.S) musicLayer(this.S.ending ? 3 : progress.placed(this.S));
     if (this.fight && this.fight.phase !== 'won') return;
-    if (this.world.realm && this.world.realm !== HOME_REALM) return;   // per-realm music is S-028: the track plays on
-    const R = this.regions[this.curRegion < 0 ? this.world.regionAt(this.player.pos.x, this.player.pos.z) : this.curRegion];
-    if (this.S && this.S.ending && R.id === 'village') { music('ending'); return; }
-    music(R ? R.music : 'village');
+    // S-028: the region's own track (W.regions, S-027; a realm registers its tracks at load), else the realm palette's,
+    // else the village theme. The bloomed village plays the ending theme (home only)
+    const W = this.world, home = !W.realm || W.realm === HOME_REALM;
+    const R = this.regions[this.curRegion < 0 ? W.regionAt(this.player.pos.x, this.player.pos.z) : this.curRegion];
+    if (home && this.S && this.S.ending && R && R.id === 'village') { music('ending'); return; }
+    music((R && R.music) || (W.palette && W.palette.music) || 'village');
   }
 
   // ------------------------------------------------------------------ render-side update

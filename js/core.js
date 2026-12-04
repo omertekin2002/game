@@ -18,6 +18,9 @@ export const sfx = (n, o) => A('sfx', n, o); // opts ({ x, y, z, vol, rate }) ar
 export const music = (t) => A('music', t);
 export const musicLayer = (n) => A('layer', n);   // the music layer level 0-9 (S-010: the village theme's layers)
 export const audioInit = () => A('init');
+// S-028: a realm's tracks and ambience beds (art-audio #music-format): true when stored, false (with a warning) or undefined
+export const addTrack = (name, def) => A('addTrack', name, def);
+export const addAmbience = (name, bed) => A('addAmbience', name, bed);
 export const toggleMute = () => A('toggleMute');
 export function isMuted() { try { return !!(G.audio && G.audio.muted); } catch (e) { return false; } }
 
