@@ -72,9 +72,9 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/player.js`, `js/player-body.js`, `js/player-fx.js`, `js/fx-trail.js` | Pip's simulation and attack chain; body build and TP animation; module `wp3-player-fx` (dust, footprints, sprint toggle, stuck warp); TP slash trail | §8, [WP3](wp/WP3.md), [WP2](wp/WP2.md) |
 | `js/phys.js`, `js/world-collide.js` | movement collision; colliders, ground, probes, eye keep-out (World mixin) | §9, [WP3](wp/WP3.md) |
 | `js/world.js`, `js/world-const.js`, `js/props.js`, `js/models.js`, `js/world-mod.js` | world generation, prop and character models, module `wp9-world` (landmarks, signs, lamps, animation, culling of world-space meshes) | §9, [WP9](wp/WP9.md) |
-| `js/realms/index.js`, `js/realms/world-realm.js`, `js/realms/recipes/*.js` | the realm registry (S-018, `docs/roadmap/bible/systems.md#realm-registry`): `REALMS` (pure data), `generateRealm(id, o)` (home is `generateWorld(seed)` plus `decorateHome`'s `realm`, `spawns`, `portals`; any other realm is `new RECIPES[recipe](R, o).generate(o)`), `RealmWorld` (a `World` built by a recipe pipeline: `terrain` → `regions` → `places` → `reachability` → `splat` → `buildColliderHash` → `anchors`), `RECIPES`; the hidden 96 m debug `sandbox` recipe. Main boots through `generateRealm('home', { seed })` (unit-tested in `tests/realms.test.js`; frozen prints in `tests/fixtures/realm-prints/<id>.json`, written by `tools/realm-print.mjs`) | §9 |
-| `js/realms/manager.js`, `js/realms/place.js` | the realm swap (S-021, `docs/roadmap/bible/systems.md#realm-swap`): `RealmManager` (`game.realms`, `G.realms`): `enter(id, spawnId, how)` refuses (`{ ok: false, why }`) during a fight, boss intro, cutscene, modal, fade, dizzy or while airborne, else fades out, shows the loading card (`ui.showRealmCard`), saves, tears down the realm left (or keeps it, out of the scene, as the new realm's resident parent), generates the new one (or reuses the resident parent), builds its view, `game.setWorld`, warms the new view up, places Pip at the spawn on walkable ground, fades in and emits `EV.REALM`; `this.last = { id, prev, ms, genMs, buildMs }`. At most two realms resident. `afterSession` enters the saved realm (Continue) or `?realm=` (debug) under the session's opening fade; `homeNow()` goes home at once (New Game / Continue start there). `RealmManager.mode = 'reload'` (debug only). `place.js` (pure, `tests/realm-swap.test.js`): `walkableNear`, `savedRealm`, `bootRealm`, `realmSave` | §9 |
-| `js/world-view.js` | the world's GPU view (S-019): `buildWorldView(W, scene)` → `{ terrain, water, scenery }` (main boots through it), `rebuildWorldView(game, o)`: disposes all three (`buildTerrain` / `buildWater` → `{ …, dispose() }`, `Scenery.dispose()`: what each build made, recorded with `own()`; shared materials and cached models stay), builds them again from the same World and hands them to `game.setWorld` (S-020: the core's world-bound state and, unless `o.modules === false`, every module's `onWorld` rebuild), then the WP7 warm-up; `G.debug.world.rebuild(o)` | §9 |
+| `js/realms/index.js`, `js/realms/world-realm.js`, `js/realms/recipes/*.js` | the realm registry (S-018, `docs/roadmap/bible/systems.md#realm-registry`): `REALMS` (pure data), `generateRealm(id, o)`, `decorateHome`, `RealmWorld` (a `World` built by a recipe pipeline), `RECIPES`; the hidden 96 m debug `sandbox` recipe. Main boots through `generateRealm('home', { seed })` (unit-tested in `tests/realms.test.js`; frozen prints in `tests/fixtures/realm-prints/<id>.json`, written by `tools/realm-print.mjs`) | §9a |
+| `js/realms/manager.js`, `js/realms/place.js` | the realm swap (S-021, `docs/roadmap/bible/systems.md#realm-swap`): `RealmManager` (`game.realms`, `G.realms`): `enter(id, spawnId, how)` and its refusals, the resident parent, `afterSession`, `homeNow`, `last`; `place.js` (pure, `tests/realm-swap.test.js`): `walkableNear`, `savedRealm`, `bootRealm`, `realmSave` | §9a |
+| `js/world-view.js` | the world's GPU view (S-019): `buildWorldView(W, scene)` → `{ terrain, water, scenery }` (main boots through it), `rebuildWorldView(game, o)`: disposes all three (`buildTerrain` / `buildWater` → `{ …, dispose() }`, `Scenery.dispose()`: what each build made, recorded with `own()`; shared materials and cached models stay), builds them again from the same World and hands them to `game.setWorld` (S-020: the core's world-bound state and, unless `o.modules === false`, every module's `onWorld` rebuild), then the WP7 warm-up; `G.debug.world.rebuild(o)` | §9a |
 | `js/world-post.js` | `attachPost(W)`: post-pass solids become colliders after generation (`POST_LISTS`) | §9.5 |
 | `js/gates.js` | gate objects as pure data (S-013): `GATES` (the thornvine row: tool, hits, wither, line, cue), `gateFlag(id)` → `gate:<id>`, the home rings `THORNS` and `THORN_RING`, `thornCut(S, id)` | §9.5, §10 |
 | `js/combat.js`, `js/targeting.js`, `js/interact.js`, `js/spawn.js` | sword hit test, damage, kills, hurt, dizzy; module `wp4-targeting` (lock-on, aim friction, crosshair interaction); gameplay input, talk, shop, chests, pedestal, sim-time scheduler; spawner | §10, [WP4](wp/WP4.md) |
@@ -505,6 +505,136 @@ generator's own pair at seed 1 (g2 and g5, shipped). To add one: a `place<Name>(
 guard line after the last pass in `generate()`, its list in §9.2, its key in `POST_LISTS` if it has solids, and the
 tests above.
 
+## 9a. Realms (`js/realms/index.js`, `world-realm.js`, `recipes/*.js`, `manager.js`, `place.js`; `js/world-view.js`) — bible: `docs/roadmap/bible/systems.md#realms`, `#realm-registry`, `#realm-swap`
+
+Every land, dungeon, interior and variant is a **realm**: one loadable World with its own seed, grid size, recipe,
+views and spawns. One realm is active at a time, plus at most one resident parent. Home is today's island, generated by
+the untouched `generateWorld(7151)`. Built in M03 (S-016 - S-022); every land step reads this section. Numbered 9a so
+§10 - §20 keep their numbers. The other sections point here: §2 lists the files, §12 the save's `realm` field and
+Continue, §17 `G.debug.realm` and `G.debug.perf.views`, §18 the `realm` suite.
+
+**9a.1 The realm contract.** What code may read on any `W` (`game.world`), whatever the realm:
+
+| Field | Meaning |
+|---|---|
+| `W.realm` | the realm id (`'home'` from `decorateHome`; a `RealmWorld` sets it from `R.id`). Code that is home-only checks `W.realm !== 'home'` (a missing `realm` reads as home: `(W && W.realm) \|\| 'home'`) |
+| `W.size`, `W.half`, `W.n` | the grid (S-017): `size` m square, `half = size / 2`, `n = size + 1` height samples per side, from `new World(seed, { size })` (home 360, sandbox 96). Never read the module constant `SIZE` for a world: water, the minimap and hash keys follow the instance (keys are safe to ±4 km) |
+| `W.spawns { id: { x, z, facing, name?, y } }` | the named arrival points; `REALMS[id].arrive` names the default. Home has `tree` (the old `W.spawn`, facing π). `y` is filled by `anchors()`. `W.spawn` stays the reachability seed and dizzy fallback |
+| `W.portals [ … ]` | the realm's portal records, the `systems.md#portals` shape with a paired `to: { realm, spawn }`; empty everywhere until S-026 (the sandbox's debug way home is an interactable, not a portal, 9a.2) |
+| `W.regions` | **reserved, S-027**: the realm's own region table. Until then a `RealmWorld` fills `reg` with 0 and the runtime treats a non-home realm as having no regions (no region cards, no region music, `game.updateRegion` / `updateMusic` skip it) |
+| `W.palette` | **reserved, S-027**: the realm's palette (fog, sky, terrain tints). Until then every realm renders with home's palette and fog (the `realm` gate only asks that fog is applied) |
+| `W.genMs`, `W.genT` | generation time and its per-stage laps (home: one lap per pass, `postReach` included; a `RealmWorld`: `terrain`, `regions`, `places`, `reach`, `splat`, `post`) |
+| `W.reach`, `W.walk`, `W.unreachable`, `W.carved` | as on home (§9.1); a recipe must leave `unreachable` empty |
+| `W.props`, `W.deco`, `W.colliders`, `W.interact`, `W.chests`, `W.reserved`, `W.bridges`, `W.lamps`, `W.houses`, `W.npcSpots` | as on home; empty lists (`npcSpots`: `{}`) when the recipe places none |
+
+**Home-only anchors** (§9.2). A `RealmWorld` leaves these unset: `null` (`greatTree`, `pedestal`, `plaza`,
+`meadowCenter`), empty (`arenas {}`, `paths {}`, `landmarks []`, `islets []`, `woodsGaps`, and every post-pass list:
+`shells`, `lanterns`, `secrets`, `reasons`, `thorns`) or `undefined` (`shots`, `signpost`, `shop`, `treePos`, `glade`,
+`pen`, `lhFallback`, `skyPick`, `hcSpots`, `plazaMask`, `pathF`, `pathDefs`, `river`, `riverDef`, `ponds`, `waymarkers`,
+`edgeStones`, `coinPicks`). Code that reads one guards it, as S-020 / S-021 made the shipped readers do: Scenery skips
+the Great Tree, the shop and the plaza paving (`js/scatter.js`, `js/terrain.js`), `rebuildWorldState` builds no seeds,
+vines or villagers without a pedestal, tree, arena or `npcSpots` (`js/game.js`), wp9-world skips the crown, landmarks,
+plaza dressing and waymarkers it has no anchors for (`js/world-mod.js`), the minimap and compass drop the tree, altar and arena marks
+(`js/hud/nav.js`), `act1` does nothing outside home (`js/act1-mod.js`), and dizzy wakes Pip at the realm's arrive spawn
+(`wakeSpot`, `js/combat.js`). A new reader of a home anchor must do the same; the `realm` suite's "no module errors"
+gate catches one that does not.
+
+**9a.2 The registry and recipes.** `REALMS` (`js/realms/index.js`) is pure data, one entry per realm:
+
+| Field | |
+|---|---|
+| `id`, `name` | the key, and the name the loading card and the arrival banner show |
+| `kind` | `overworld`, `cavern`, `sea`, `floating`, `sky`, `crown`, `variant`, `dungeon`, `hollow`, `interior` (`systems.md#realm-kinds`: grid, far plane, time of day; `dungeon` and `hollow` save their entrance, `realmSave`) |
+| `size`, `seed` | the grid in m and the seed (`generateRealm(id, { seed })` overrides it; saves and New Game always use `game.homeSeed` for home) |
+| `recipe` | `'home'` (`generateWorld` + `decorateHome`) or a key of `RECIPES` |
+| `palette`, `music` | ids for S-027 and S-028 (no code reads them yet: home's music comes from its regions) |
+| `hidden`, `debug` | `hidden: true` until the step that makes the realm whole (the close-out checks it); a `debug: true` realm is entered by `?realm=` and Continued in only on a `?debug=1` load (`bootRealm`, `savedRealm`) |
+| `parent` | the realm kept resident while this one is active (9a.3), or `null` |
+| `arrive` | the default spawn id |
+| `views [4 × { x, z, yaw, pitch }]` | the 4 fixed views the `realm` suite's budget gate measures in both cameras (home's are four WP7 perf views, `perfLocations` in `js/perf/locations.js`) |
+| `tod` | optional: a number 0-1 renders the realm frozen at that hour (`game.realmTod`) while `S.tod` runs on |
+
+Shipped: `home` and the hidden debug `sandbox` (96 m, seed 9001, `parent: 'home'`, spawns `centre`, `north`, `east`).
+
+`generateRealm(id, o)` → a World: home is `decorateHome(generateWorld(o.seed ?? R.seed, o))` (adds `realm`, `spawns`,
+`portals`; prints byte-identical to `generateWorld(7151)`); any other realm is `new RECIPES[R.recipe](R, o)` then
+`.generate(o)`. An unknown id or recipe throws. Generation is pure data: no Three.js, no DOM.
+
+`RealmWorld extends World` (`js/realms/world-realm.js`) reuses World's grid, queries, collision and reachability and
+runs a fixed pipeline, each stage lapped in `genT`: `terrain()` (fill `H`, sea level 0) → `computeSlope` →
+`regions()` (default: region 0 everywhere) → `places()` (props, deco, interactables, chests, `spawns`; must set
+`W.spawn`, the reachability seed) → `reachability()` (BFS; targets from `reachTargets()`: every spawn, chest,
+interactable and portal) → `splat(lo, hi)` (default: grass above `hi`, sand below `lo`) → `buildColliderHash` →
+`anchors()` (each spawn's `y`) → `postPasses(o)` (none yet; skipped with `{ postPasses: false }`) → the
+generation-only arrays dropped, as on home (§9.5). A recipe draws only from `W.rng` (`RNG(seed × 7 + 3)`) and
+`W.noise` (`makeNoise(seed)`) in a fixed order.
+
+**To add a realm** (and its recipe):
+1. `js/realms/recipes/<recipe>.js`: `class <Name>World extends RealmWorld`, overriding the stages it needs (at least
+   `terrain` and `places`), then `RECIPES.<recipe> = <Name>World`. Import the file from `js/realms/index.js`.
+2. Its `REALMS` entry with every field above, `hidden: true`, and its 4 `views` on reachable land.
+3. Freeze its prints: `bun tools/realm-print.mjs <id>` writes `tests/fixtures/realm-prints/<id>.json` (`realmPrint` in
+   `tests/lib/world-print.js`); `--check` compares. Once written, only post-passes on their own RNG add to it
+   (`systems.md#realm-kinds`).
+4. Unit tests in `tests/realms.test.js`: the registry test covers the entry; add the realm's own shape, determinism,
+   prints, reachability (no `unreachable`, every spawn walked and reached) and `genMs` checks, as the sandbox's.
+5. The in-page gates come for free: the `realm` suite generates one gate set per `REALMS` entry (9a.5). Run
+   `node tests/inpage.mjs realm` and keep the budget rows for the PR.
+
+**9a.3 Teardown, rebuild and the resident set.**
+- **The view** (`js/world-view.js`): `buildWorldView(W, scene)` → `{ terrain, water, scenery }`, each with `dispose()`
+  that frees what that build made (recorded with `own()`; shared materials and the model cache stay). Every
+  world-bound object that owns GPU resources has a `dispose`; a new one must too.
+- **The core and the modules**: `game.setWorld(W, parts)` (§6) points `game.world`, `G.world`, `game.scenery`,
+  `game.terrain`, `game.water` at the new build, runs `rebuildWorldState(W, prev)` (tree colliders, cut hash, seeds,
+  vine walls, lamp halos, villagers; `applyWorldState` with a session running), then every module's
+  `onWorld(W, prev)`, and gives a new W its map card (`W.mapCanvas`, kept on the World). A module that binds to the
+  world builds that state in `onWorld`, disposing its old build first, and calls `this.onWorld(game.world, null)` from
+  `attach`. Today: `wp7-perf`, `wp8-atmo`, `wp9-world`, `act1`.
+- **Rebuild in place** (`rebuildWorldView`, `G.debug.world.rebuild()`): the same World, a new view, every `onWorld`
+  again, then the WP7 warm-up; `renderer.info.memory` must come back within ± 2 (the `realm` suite runs it 3 times).
+- **The resident set**: at most two realms, the active one and its parent. Entering a realm whose `parent` is the realm
+  Pip leaves keeps that one: its terrain group, water mesh and Scenery root are taken **out of the scene** (not hidden,
+  so no traversal sees them: the WP7 culler and light scans, the atmosphere's water lookup, warm-ups) and the World
+  stays in `game.realms.resident`. Two costly module parts also keep their build: wp9-world's dressing
+  (`stashBuild`) and the villagers (`W.keptNpcs`); the Great Tree's collider fit is not redone for the same tree.
+  Returning reuses it all with no generation (`genMs` 0); everything else rebuilds through `onWorld`. Entering any
+  other realm frees the resident (`disposeResident`). Cut props regrow per World (`W.regrowList`).
+
+**9a.4 The swap.** `game.realms` (`G.realms`, `RealmManager`) `enter(id, spawnId = R.arrive, how = 'debug')` →
+Promise of `{ ok: true, …realms.last }` once the fade in is done, or `{ ok: false, why }` at once. `why` is
+`'unknown realm <id>'` or `refuse()`'s first match, in this order: `busy` (a swap running), `not playing`
+(`game.state` ≠ `play`), `boss intro`, `fight`, `cutscene` (a cutscene or scene), `modal` (dialogue, shop or menu),
+`fade` (a transition), `beat` (a `game.later` beat pending, Pip frozen or holding an item up), `dizzy`, `airborne`.
+The steps (`systems.md#realm-swap`):
+1. Input lock (`player.frozen`), fade out 0.35 s.
+2. The loading card (`ui.showRealmCard(name, id)`: `load_<id>` art when it exists), one painted frame.
+3. Save (`S.realm = { id, spawn }` of the realm left, Pip's spot there; `realmSave`, §12).
+4. Teardown: `resetEntities`; the view disposed, or kept as the resident parent (9a.3).
+5. `Assets.loadRealm(id)` when it exists (S-029); missing keys fall back.
+6. `generateRealm(id)`, or the resident parent again (home from `game.homeSeed`, with `attachPost`).
+7. `buildWorldView` (or re-attach the resident's), `game.setWorld`, home's actors when in play, the WP7 warm-up on the
+   new view only.
+8. Pip placed at the spawn on walkable ground (`walkableNear`, ≤ 6 m), facing it (Continue: his saved spot when it is
+   walkable and outside an arena); save again, now in the new realm.
+9. Fade in 0.35 s; the arrival card (home: its region card; another realm: its name); `EV.REALM { id, prev, spawn,
+   how }` (`how`: `debug`, `boot`, `continue`, `portal`: the sandbox's debug way home now, S-026's portals later).
+
+`realms.last = { id, prev, ms, genMs, buildMs, worldMs, warmMs }`: `ms` the swap's own work (steps 3-8, not the fades
+or the card's frame), `buildMs` the build, `setWorld` and warm-up (`worldMs`, `warmMs` its parts); logged under
+`?debug=1`. A swap that throws unlocks the game, gives the realm Pip is still in its view back and fades in (`failed`). Other entries:
+`afterSession(isNew)` (the session's opening fade: `?realm=` once per debug load, else the saved realm on Continue),
+`homeNow()` (home at once, no fade, save or event: New Game, Continue, the in-page tests), `RealmManager.mode =
+'reload'` (debug only: reloads with `?realm=`). The sandbox's way home is an interactable of kind `portal-debug`
+(`SandboxWorld.debugPortals()`, added on entering, never by generation); S-026 replaces it with portal records.
+
+**9a.5 Debug hooks and gates.** `G.debug.realm(id, spawn)` → `realms.last` (hidden realms included; runs the fade
+frames itself under the manual clock); a debug load's `?realm=<id>&spawn=<id>`; `G.debug.world.rebuild()`;
+`G.debug.perf.views(id)` (the budget rows at the realm's views, §17). The in-page `realm` suite (§18; CI job `realm`)
+gives every `REALMS` entry five gates with no new test code: enter, leave, re-enter 3× with no leaks (not home);
+spawns and portal exits walkable and reached; no module errors in 60 frames; fog applied (far ≤ 300, ≤ 120 for
+`crown`, `dungeon`, `hollow` and `interior`); main ≤ 200 / total ≤ 300 calls and ≤ 1.3 M triangles at each view in both cameras.
+
 ## 10. Actors and combat — detail: [WP4](wp/WP4.md), [WP5](wp/WP5.md)
 
 **10.1 Sword hit test** (`combat.js`). `game.resolveSword(dt)` runs each step inside the hit window. `swordTest(hb, s)` is
@@ -711,7 +841,7 @@ rematches won after the bloom, guardian id → true; `REMATCH` and the `rematch`
 landmark keepsakes found, keepsake id → true; `SECRETS` and the `secrets` helpers in `js/data.js`), `flags` (v7: story
 flags, seen lines, gates and choices, key → `true` or a finite number; keys match `FLAG_KEY`
 `/^[A-Za-z0-9:_.-]{1,48}$/`; docs/roadmap/bible/systems.md#flags), `realm` (v8: `{ id, spawn }`, the realm the saved
-position belongs to; always `home` in this build) and the v8 content containers `items`, `quests`, `abilities`,
+position belongs to; always `home` in play in this build, `sandbox` only after a debug swap, §9a) and the v8 content containers `items`, `quests`, `abilities`,
 `travel`, `bestiary` and `dungeons` (docs/roadmap/bible/systems.md#save-v8; empty until their steps use them), plus the optional `pitch` (restored clamped ±0.6
 rad), `controlsV` (< 2 → the first-run coach marks once)
 and `waypoint { x, z }` (the map marker). Non-numeric optional fields fall back to defaults. Autosave every 30 s outside
@@ -732,7 +862,7 @@ and fills, clamps or coerces the known fields; unknown fields such as `pitch`, `
 `js/content/` or `js/realms/`). `Game.startSession` restores the saved spot only when `realm.id` is home
 (`Game.savedAtHome`). A save in a realm this build has (`REALMS`; a debug realm only on a `?debug=1` load) Continues
 there: the session starts at the Tree and `RealmManager.afterSession` enters the realm under the opening fade, at the
-saved spot when it is walkable (S-021). Any other id is a newer build's: Pip plays at home and `saveData` leaves the
+saved spot when it is walkable (S-021, §9a.4). Any other id is a newer build's: Pip plays at home and `saveData` leaves the
 realm and its spot as they were (`Game.inSavedRealm` false). In a known realm `saveData` writes
 `realm: { id, spawn }` (the spawn Pip last arrived at; a dungeon or Hollow: its entrance, with that spot) and Pip's spot
 (`realmSave`, `js/realms/place.js`). Saves and New Game always use home's seed (`game.homeSeed`).
@@ -1196,7 +1326,7 @@ comparison only).
 | `armProbe(x, z, yaw, pitch)` | the TP spring arm as a pure query |
 | `perf({ ms }) → Promise<{ fps, frames, cpuMs, gpuMain, gpuVm, gpuTimer, gpuDropped, calls, tris, dpr, size, view, tod }>` | real frames, GPU per pass via `EXT_disjoint_timer_query_webgl2` (null when unavailable); pin the hour with `setTime` + `freezeTime` |
 | `info()`, `cam()`, `player()`, `lock()`, `game()`, `world()` | snapshots |
-| `realm(id, spawn)` | the realm swap (S-021, `game.realms.enter(id, spawn, 'debug')`, hidden realms included) → `realms.last` (`{ id, prev, ms, genMs, buildMs }`) once the fade is in, or `{ ok: false, why }`; under the manual clock it runs the fades' frames itself. A debug load's `?realm=<id>&spawn=<id>` enters that realm at the first session |
+| `realm(id, spawn)` | the realm swap (S-021, §9a.4, `game.realms.enter(id, spawn, 'debug')`, hidden realms included) → `realms.last` (`{ id, prev, ms, genMs, buildMs }`) once the fade is in, or `{ ok: false, why }`; under the manual clock it runs the fades' frames itself. A debug load's `?realm=<id>&spawn=<id>` enters that realm at the first session |
 | `world.rebuild()` | disposes the terrain, water and Scenery and builds them again from the same World (no regeneration) → `{ geometries, textures, ms }` (`renderer.info.memory` after the warm-up; S-019, `js/world-view.js`) |
 | `loadSave(obj) → S.v` | stores a save object and Continues it (migrate + normalize; an older one leaves its backup), from the title or in play |
 | `flags.get(k)`, `flags.set(k, v)`, `flags.all()` | the story flags (`S.flags`): `set` → the new value, `false` for a key that fails `FLAG_KEY` or a value that is not `true` / a finite number; `v === null` deletes (debug only) |
@@ -1308,7 +1438,7 @@ star line once at night; S-012: each villager's Act I memory line once, never in
 Hoot's star line, none before a guardian is calmed; S-013: the starter sword bouncing off a thornvine ring with its line
 and the rustle within 8 m, the Shiny Sword cutting it in three hits (the count resetting after 4 s), the gem pouch's 15
 gems once, Continue keeping both, and the rings' main-pass calls in the Woods and Shores views; starts from the `tests/fixtures/saves/act1-*.json` fixtures through `G.debug.loadSave`) |
-| in `'all'`, M03 | `realm` (`js/debug/tests/realm.js`, S-019 – S-022; CI shards it as `realm:k/n` once it passes 15 min): terrain, water, Scenery and the world-bound modules rebuild three times with no leaks (`renderer.info.memory` ± 2, as many scene children) and the WP8 / WP9 tests still pass on the rebuilt world; the realm swap (home ↔ sandbox x3, the fast return to the resident parent, no swap during a fight or a chest's beat, dizzy, save and Continue in the sandbox, its debug way home). **The realm gates** (S-022), one set per realm in `REALMS`, generated when the suite registers (home is the baseline; debug realms included), so a realm added to `REALMS` with its 4 `views` gets them with no new test code: `<id>: enter, leave, re-enter with no leaks` (not home; from its parent, three times, memory back within ± 2 and as many scene children, nothing resident); `<id>: spawns and portal exits are walkable` (every `W.spawns` entry and the paired spawn `to: { realm, spawn }` of every `W.portals` entry: `W.walkable` and `W.isReached(W.reach, x, z, false)`); `<id>: no module errors` (no `game.modErrs` entry added in 60 frames there, counted from before entering, since earlier suites provoke one on purpose); `<id>: fog applied` (`scene.fog`, `far` ≤ 300, ≤ 120 for `crown`, `dungeon`, `hollow` and `interior`); `<id>: budgets at its 4 views` (every row of `G.debug.perf.views(id)`: main ≤ 200 calls, total ≤ 300, ≤ 1.3 M triangles; the rows go into the result data, so the CI log keeps the numbers) |
+| in `'all'`, M03 | `realm` (`js/debug/tests/realm.js`, S-019 – S-022, §9a.5; CI shards it as `realm:k/n` once it passes 15 min): terrain, water, Scenery and the world-bound modules rebuild three times with no leaks (`renderer.info.memory` ± 2, as many scene children) and the WP8 / WP9 tests still pass on the rebuilt world; the realm swap (home ↔ sandbox x3, the fast return to the resident parent, no swap during a fight or a chest's beat, dizzy, save and Continue in the sandbox, its debug way home). **The realm gates** (S-022), one set per realm in `REALMS`, generated when the suite registers (home is the baseline; debug realms included), so a realm added to `REALMS` with its 4 `views` gets them with no new test code: `<id>: enter, leave, re-enter with no leaks` (not home; from its parent, three times, memory back within ± 2 and as many scene children, nothing resident); `<id>: spawns and portal exits are walkable` (every `W.spawns` entry and the paired spawn `to: { realm, spawn }` of every `W.portals` entry: `W.walkable` and `W.isReached(W.reach, x, z, false)`); `<id>: no module errors` (no `game.modErrs` entry added in 60 frames there, counted from before entering, since earlier suites provoke one on purpose); `<id>: fog applied` (`scene.fog`, `far` ≤ 300, ≤ 120 for `crown`, `dungeon`, `hollow` and `interior`); `<id>: budgets at its 4 views` (every row of `G.debug.perf.views(id)`: main ≤ 200 calls, total ≤ 300, ≤ 1.3 M triangles; the rows go into the result data, so the CI log keeps the numbers) |
 | in `'all'`, M05 | `story` (`js/debug/tests/story.js`, S-032b – S-036): a dialogue table entry outranks `lines(S)` and falls back to it when no entry holds; Grumble's handover as the script `handover-woods` (its boxes and end state), a replay from the journal changing nothing, a skip at any point leaving the save of the watched scene, a scene waiting out a fight, a runtime handler for every scene event name; `G.debug.give / items / equip` and a given tool surviving Continue; the `tool` action (no tool: nothing; a planted handler: `EV.TOOL`, hold, release once; the HUD slot and the touch Tool button); item-get beats from `after`, `emit: item` and a skip, once each; the quests (Track on Clover's errand puts its step on the objective line; `G.debug.quest` lists the three adapters). `journal` (`js/debug/tests/journal.js`, S-037a – S-038b; CI runs it at 1280×720, at 390×844 and with `?noassets=all`): opening from L, the pause menu, the map card's `{tabNext}` and touch Notes, and each way back; the Quests tab per fixture, Track and Show on map; the Items tab and equipping; the tab icons and the cover or their fallbacks; the Lore tab's myth, keepsakes and scenes with Watch again (save deep-equal, the journal reopened on its row, disabled when not calm); Ask the Tree's two levels, the marker, and a save left deep-equal; `hud.audit()` clean with it open |
 | heavy (run by name) | `probe` (TP arm vs colliders, `{ n }`), `sweep` (perf sweep: 9 locations × 4 directions per view, `{ modes, ms, settle, time }`), `wp1-heavy`, `wp2-heavy` (vm GPU; run at 1920×1080), `wp3-heavy` (`{ n, walks, per, tree }`), `wp4-matrix`, `wp5-heavy` (boss masher check, audio levels), `wp6-heavy` (overlap audit), `wp7-hitch` (run first in a fresh page), `wp7-sweep` (budget gate; `{ modes, locs, dirs, ms, reps, settle, time, gate }`), `wp8-perf`, `wp9-heavy` |
 

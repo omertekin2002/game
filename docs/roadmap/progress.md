@@ -4,6 +4,48 @@ Dated close-out entries, newest first: the steps a milestone closed, its measure
 save size), its hours and its test results. Each `chore: close Mxx` and `perf: checkpoint n` step appends one entry in
 the format of [bible/charter.md#progress-template](bible/charter.md#progress-template).
 
+## 2026-12-04 · M03 Realm engine I: many lands, one at a time closed (S-016 - S-023)
+
+- Steps: S-016 #132 (PR #133), S-017 #135 (PR #136), S-018 #137 (PR #138), S-019 #139 (PR #140), S-020 #141
+  (PR #142), S-021 #143 (PR #144), S-022 #145 (PR #146), S-023 #147 (this close-out); all stacked in umbrella #134;
+  splits: none; fallbacks used: none (no art: the sandbox's loading card uses the boot card's backdrop, `load_sandbox`
+  does not exist)
+- Hours: +0 h this milestone (engine only: nothing changes for the player); cumulative 4.0 h (an estimate, as before
+  S-078b); INDEX target 4.0 h; CANON §11 bucket(s): none
+- Realms: shipped home; still hidden sandbox (`hidden: true, debug: true`: entered only through `G.debug.realm`,
+  `?debug=1&realm=sandbox` or its Continue on a `?debug=1` load)
+- Budgets (worst view per realm, FP / TP; `G.debug.perf.views` at noon, 1280 × 720, software WebGL, from the `realm`
+  suite's budget gates): home: calls main 171/170, total 202/197; tris main 0.87 M/0.85 M, total 0.93 M/0.91 M (all at
+  `views[2]`, the Shores path); sandbox: calls main 25/32, total 34/37; tris main 0.11 M/0.14 M, total 0.13 M/0.15 M
+  - genMs home (`generateWorld(7151)`, `bun`, median of 5 after one warm-up): before S-016 244.7 / 246.9 ms, after
+    216.2 / 210.3 ms (two back-to-back pairs, PR #133: about −33 ms); at this close-out 289 ms (runs 362, 312, 289,
+    210, 208 ms, on a loaded machine: the last two match the S-016 figure). genMs sandbox: 2.5 ms median (`bun`,
+    runs 2.5-5.8 ms); 2-18 ms in the page (`realms.last.genMs`)
+  - swap home → sandbox (`realms.last.ms`, the `realm` suite's six swaps): 1.3-17.7 s in software WebGL, of which
+    the WP7 warm-up of the new view (`warmMs`) is over 96 %; generation 2-18 ms and `setWorld` 3-21 ms. The bible's
+    step-7 budget (≤ 0.5 s on desktop) assumes a GPU; software WebGL compiles every shader on the CPU. It was not
+    measured on a GPU here, and no gate checks it; perf checkpoint 1 (S-047) should measure it on hardware
+  - swap sandbox → home (the resident parent, `genMs` 0): 55-112 ms (`return to the resident parent is fast`: < 300 ms)
+  - memory after three swaps home ↔ sandbox: 299 geometries, 53 textures, 44 scene children, equal to before the first
+    swap; the `sandbox: enter, leave, re-enter` gate 301 / 53 / 44 before and after each of its three rounds
+- Precache: core 25.5 MiB (457 files precached, 458 site files; `node tools/build-pages.mjs`), +0.1 MiB since M05 (the
+  `js/realms/` modules, `js/world-view.js` and `js/perf/locations.js`); bundles none yet
+- Save: v8 unchanged (M03 writes `S.realm = { id, spawn }` with a non-home id only after a debug swap into the
+  sandbox); fixtures `tests/fixtures/saves/` unchanged by M03
+- Tests (local, one `agentctl heavy` each; wall times include waiting for the heavy slot): bun test 653 pass (93 s);
+  pwa pass (138 s, 457 files precached); smoke pass (522 s); playthrough pass (198 s); opening pass (79 s); in-page
+  `realm` 20/20 (429 s, and 20/20 again in 462 s with the data lines), `act1` 28/28 (187 s), `core` (smoke look
+  feel-basic combat-basic interact-basic save-migrate) 54/54 (65 s), `wp4` 43/43 (469 s), `wp7` 22/22 (120 s), `wp8` 7/7 + 7/7 + 7/7 (170 s, 206 s, 115 s), `wp9` 24/24
+  (197 s); chapters n/a (S-030). The rest of the CI matrix is gated by CI on the close-out PR
+- Art: no brief batch scheduled (the next is S-063); assets added none
+- Notes: no reconciliation is due at this close-out (R10 is S-031's, R11 needed no edit). ARCHITECTURE gains §9a
+  "Realms" (numbered 9a so §10-§20 keep their numbers): the realm contract with the home-only anchors a `RealmWorld`
+  leaves unset, `REALMS` fields, `generateRealm`, how to add a recipe, teardown and the resident set, the swap's steps
+  and refusals, `EV.REALM` and the debug hooks; §2, §12, §17 and §18 point to it. DESIGN §15's save note says the
+  sandbox is debug-only. `W.regions` and `W.palette` are documented as reserved for S-027. `tests/inpage.mjs` now prints
+  a passing test's `data` too, so the CI log keeps the realm gates' budget rows and swap times (ARCHITECTURE §18 already
+  said so; only failures printed it). `tests/docs.test.js` `ALLOW_PENDING` unchanged
+
 ## 2026-12-03 · M05 Story systems: dialogue, scenes, items, quests and Hoot's Field Notes closed (S-032a - S-039)
 
 - Steps: S-032a #105 (PR #106), S-032b #107 (PR #108), S-033a #109 (PR #110), S-033b #111 (PR #112), S-034 #113

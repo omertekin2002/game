@@ -544,9 +544,10 @@ times 0-9999) and `dungeons` (id → `{ keys, bigKey, map, compass, flip, stage,
 is kept, whether or not this build knows the id, so an unknown, renamed or lazily loaded id never deletes progress; it
 never consults the content registries (`js/content/registry.js`, which serve the content lint). `bosses`, `plushies`,
 `rematches` and `secrets` accept any `ID_RE` key beside the bare v6 ids; `visited` keeps `"0"`-`"4"` and
-`"<realm>:<regionId>"`. A malformed realm becomes home with no saved spot (Pip lands at the Tree). This build has only
-home: a save from another realm (a newer build's) starts at the Tree for that session and keeps its realm and spot in
-the save. Do not revert v8 once released either.
+`"<realm>:<regionId>"`. A malformed realm becomes home with no saved spot (Pip lands at the Tree). Players reach only
+home in this build (the hidden debug sandbox, M03, is entered and Continued in only on a `?debug=1` load; elsewhere a
+sandbox save starts at the Tree): a save from any other realm (a newer build's) starts at the Tree for that session
+and keeps its realm and spot in the save. Do not revert v8 once released either.
 
 The first-person build adds two optional fields without a version bump (`normalize` keeps unknown fields): `pitch`,
 the look angle, which `Game.startSession` restores clamped; and `controlsV`, the version of the controls card the

@@ -41,7 +41,8 @@ const log = (msg) => console.log(`[inpage] ${((Date.now() - T0) / 1000).toFixed(
 const RESULT = '[inpage-result] ';   // the page logs each finished test with this prefix (run's onResult)
 const line = (r) => {
   if (r.skipped) return `  skip  ${r.suite} › ${r.name}  (${SKIP[r.suite]?.[r.name] || 'skipped'})`;
-  if (r.pass) return `  pass  ${r.suite} › ${r.name}  ${r.ms} ms`;
+  // a passing test's data (budget rows, swap times, memory) is printed too, so the CI log keeps the numbers (S-023)
+  if (r.pass) return `  pass  ${r.suite} › ${r.name}  ${r.ms} ms${r.data && Object.keys(r.data).length ? `\n        data: ${JSON.stringify(r.data).slice(0, 4000)}` : ''}`;
   return `  FAIL  ${r.suite} › ${r.name}  ${r.msg}${r.data && Object.keys(r.data).length ? `\n        data: ${JSON.stringify(r.data).slice(0, 600)}` : ''}`;
 };
 /** 'wp8:1/3' → { name: 'wp8', shard: [1, 3], label: 'wp8 (1/3)' }; 'wp8' → { name: 'wp8', shard: null, label: 'wp8' } */
