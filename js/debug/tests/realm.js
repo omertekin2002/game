@@ -113,6 +113,11 @@ function gates(id) {
     out.push([`${id}: enter, leave, re-enter with no leaks`, async (t) => {
       const { game } = t, from = R.parent || 'home';
       if (from !== game.realms.id && !(await enter(t, from))) return;
+      // one round trip first: shared textures the realm draws (Assets art its parent had not drawn yet this session) upload
+      // on its first visit and stay resident by design. Measured from a cold parent, a shard whose earlier tests never drew
+      // them read them as a leak (realm:2/2 once S-027's test moved the order: 74 vs 64, the unchanged base too). A leak
+      // per swap still shows across the three measured rounds
+      if (!(await enter(t, id)) || !(await enter(t, from))) return;
       warm(t);
       const W0 = game.world, base = memOf(game), e0 = errsOf(game), runs = [];
       for (let i = 1; i <= 3; i++) {
