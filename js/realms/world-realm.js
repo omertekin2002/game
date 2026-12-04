@@ -3,6 +3,7 @@
 // recipe pipeline in place of World.generate(). Nothing here changes how World behaves for home.
 import { World } from '../world.js';
 import { smoothstep } from '../util.js';
+import { paletteOf } from './palettes.js';
 
 /** recipe name → class extending RealmWorld; each recipe module registers itself (js/realms/recipes/<recipe>.js) */
 export const RECIPES = {};
@@ -13,6 +14,11 @@ export class RealmWorld extends World {
     super(o.seed ?? R.seed, { size: R.size });
     this.realm = R.id;
     this.R = R;
+    // S-027: the realm's look (REALMS[id].palette → js/realms/palettes.js) and its region table (W.reg holds indices into
+    // it): the recipe's static REGIONS, else one region named after the realm
+    this.palette = paletteOf(R.palette);
+    const RS = this.constructor.REGIONS;
+    this.regions = Array.isArray(RS) && RS.length ? RS : [{ id: R.id, name: R.name, sub: '', music: R.music || null, ambient: null, enemies: [], max: 0 }];
     this.spawns = {};      // id → { x, z, facing } (the recipe fills it; R.arrive names the default)
     this.portals = [];
     this.arenas = {};
@@ -35,7 +41,7 @@ export class RealmWorld extends World {
     const lap = (k) => { const n = performance.now(); T[k] = +(n - tl).toFixed(1); tl = n; };
     this.terrain();
     this.computeSlope(); lap('terrain');
-    this.regions(); lap('regions');
+    this.fillRegions(); lap('regions');
     this.places(); lap('places');
     this.reachability(); lap('reach');
     this.computeSlope();
@@ -50,9 +56,8 @@ export class RealmWorld extends World {
   // ---- stages: a recipe overrides what it needs
   /** fill H (sea level 0) */
   terrain() {}
-  /** fill reg; the default is region 0 everywhere (until S-027 gives realms their own region tables, region 0 reads as
-   *  home's village: no enemies, the village theme) */
-  regions() { this.reg.fill(0); }
+  /** fill reg with indices into this.regions (S-027: the realm's own table); the default is region 0 everywhere */
+  fillRegions() { this.reg.fill(0); }
   /** props, decoration, interactables, chests and the spawns. W.spawn must be set here: reachability() seeds from it */
   places() {}
   /** splatA / splatB from the height alone: slot 0 (grass) at h ≥ hi, slot 3 (sand) at h ≤ lo, smoothstep between */

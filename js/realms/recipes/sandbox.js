@@ -16,6 +16,9 @@ export const SANDBOX = {
 };
 
 export class SandboxWorld extends RealmWorld {
+  /** the sandbox's region table (S-027): one region, everywhere (fillRegions' default) */
+  static REGIONS = [{ id: 'sandbox', name: 'Sandbox', sub: 'Debug only', music: 'sandbox', ambient: 'fluff', enemies: [], max: 0 }];
+
   /** an island disc: 1.2 m ± 0.15 m of noise inside r 30, a smooth shelf down to −2 m between r 30 and 44 */
   terrain() {
     const { n, half, H, noise } = this, C = SANDBOX;

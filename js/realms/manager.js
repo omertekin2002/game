@@ -261,11 +261,11 @@ export class RealmManager {
     }
   }
 
-  /** the arrival region's name card: home's region under Pip (its banner rules, game.updateRegion); another realm (no
-   *  region tables until S-027) shows the realm's name */
+  /** the arrival region's name card: the region under Pip from the world's own region table (S-027; game.updateRegion's
+   *  banner rules, shown even for a region seen before); a world without a region table shows the realm's name */
   arrivalCard(R) {
-    const g = this.game;
-    if (R.id === 'home') { g.regionCard = true; return; }
+    const g = this.game, RS = g.world && g.world.regions;
+    if (R.id === 'home' || (Array.isArray(RS) && RS.length)) { g.regionCard = true; return; }
     if (g.ui.showBanner) g.ui.showBanner(R.name, '');
   }
 

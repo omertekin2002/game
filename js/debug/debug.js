@@ -1,7 +1,7 @@
 // G.debug API, debug keys, collider gizmos, overlay text (Game mixin) + registerDebug for modules.
 import * as THREE from 'three';
 import { G, store } from '../core.js';
-import { REGIONS, SAVE_KEY, SEED_ORDER } from '../data.js';
+import { SAVE_KEY, SEED_ORDER } from '../data.js';
 import { FLAG_KEY } from '../save.js';
 import { DAY_FLAG, dayIndex } from '../sky-home.js';
 import { Enemy } from '../entities.js';
@@ -276,7 +276,7 @@ export const DebugMixin = {
       },
       info() {
         const pl = game.player, v = view, c = game.camera.position;
-        return { pos: pl.pos.toArray().map((x) => +x.toFixed(2)), region: REGIONS[game.curRegion] && REGIONS[game.curRegion].id, calls: game.renderer.info.render.calls, tris: game.renderer.info.render.triangles, fps: Math.round(game.fps || 0), enemies: game.enemies.length, unreachable: game.world.unreachable.length, hitStopT: +game.clock.hitStopT.toFixed(4), alpha: +game.clock.alpha.toFixed(3), fight: game.fight ? game.fight.phase : null, modal: game.modal,
+        return { pos: pl.pos.toArray().map((x) => +x.toFixed(2)), region: game.regions[game.curRegion] && game.regions[game.curRegion].id, calls: game.renderer.info.render.calls, tris: game.renderer.info.render.triangles, fps: Math.round(game.fps || 0), enemies: game.enemies.length, unreachable: game.world.unreachable.length, hitStopT: +game.clock.hitStopT.toFixed(4), alpha: +game.clock.alpha.toFixed(3), fight: game.fight ? game.fight.phase : null, modal: game.modal,
           view: v.mode, yaw: r4(v.yaw), pitch: r4(v.pitch), facing: r4(pl.facing), fovH: +v.fovH.toFixed(2), fovV: +v.fovV.toFixed(2), eye: v.eye.toArray().map(r4), camPos: [r4(c.x), r4(c.y), r4(c.z)], armLen: +v.armLen.toFixed(3), shotW: +v.shotW.toFixed(3),
           pointerLocked: !!(game.lock && game.lock.locked), lockOn: v.lockTarget ? (v.lockTarget.id || v.lockTarget.type || true) : null, grounded: pl.grounded, vy: pl.vy, target: game.target ? game.target.label : null };
       },
@@ -572,7 +572,7 @@ export const DebugMixin = {
     if (this.gizmosOn) { this._gzT = (this._gzT || 0) - dt; if (this._gzT <= 0) { this._gzT = 0.4; this.rebuildGizmos(); } }
     const info = this.renderer.info;
     const pl = this.player.pos;
-    const R = REGIONS[this.curRegion];
+    const R = this.regions[this.curRegion];
     this.ui.setDebug([
       `FPS ${Math.round(this.fps || 0)}  frame ${(this.frameMs || 0).toFixed(1)}ms  calls ${info.render.calls}  tris ${(info.render.triangles / 1000).toFixed(0)}k  geo ${info.memory.geometries} tex ${info.memory.textures}  long ${this.clock.longFrames}`,
       `${R ? R.name : '-'}  pos ${pl.x.toFixed(1)}, ${pl.y.toFixed(1)}, ${pl.z.toFixed(1)}  slope ${this.world.slopeAt(pl.x, pl.z).toFixed(2)}  tod ${(this.S.tod * 24).toFixed(1)}h`,

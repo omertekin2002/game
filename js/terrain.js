@@ -7,6 +7,7 @@ import { clamp, smoothstep } from './util.js';
 import { atmo as TA } from './tune.js';
 import { ATMO_GLSL } from './sky.js';
 import { G } from './core.js';
+import { HOME_LAYERS, PALETTES, waterOf } from './realms/palettes.js';
 
 const TCH = 45; // cells per terrain chunk
 
@@ -105,21 +106,38 @@ export function grainTexture(size = 256) {
 let sharedGrain = null;
 export function getGrainTex() { return sharedGrain || (sharedGrain = grainTexture(256)); }
 
-// terrain layers in splat order (splatA: grass forest meadow sand, splatB: snow dirt rock); uv scale per layer
-export const TERRAIN_LAYERS = ['grass', 'forest', 'meadow', 'sand', 'snow', 'dirt', 'rock'];
+// terrain layers in splat order (splatA: grass forest meadow sand, splatB: snow dirt rock); uv scale per layer. These are
+// home's keys and each slot's role; a realm's palette (S-027, W.palette.layers) puts its own keys in the same slots
+export const TERRAIN_LAYERS = HOME_LAYERS;
 const UNI = { grass: 'tGrass', forest: 'tForest', meadow: 'tMeadow', sand: 'tSand', snow: 'tSnow', dirt: 'tDirt', rock: 'tRock', cliff: 'tCliff', cobble: 'tCobble' };
-/** the texture a terrain slot shows now: the HD file (or its lo) when loaded, else the base art, else a fallback */
-function layerTex(k) {
+/** home's texture for a slot now: the HD file (or its lo) when loaded, else the base art, else a fallback */
+function homeTex(k) {
   if (k === 'cliff') return Assets.tex('cliff', 'rock');
   if (k === 'cobble') return Assets.tex('cobble', 'dirt');
   return Assets.tex(k);
 }
 const hasArt = (k) => !!(Assets.textures[k + '_hd'] || Assets.textures[k]);
+/** slot (home key) → the texture key world W's palette puts there: W.palette.layers by slot, W.palette.cliff for the
+ *  cliff; the plaza cobble stays home's */
+export function layerKeys(W) {
+  const P = (W && W.palette) || PALETTES.home, L = Array.isArray(P.layers) ? P.layers : HOME_LAYERS, out = {};
+  HOME_LAYERS.forEach((k, i) => { out[k] = typeof L[i] === 'string' && L[i] ? L[i] : k; });
+  out.cliff = typeof P.cliff === 'string' && P.cliff ? P.cliff : 'cliff';
+  out.cobble = 'cobble';
+  return out;
+}
+/** the texture a terrain slot shows now: the palette's key when its art is resident (its HD, lo or base file), else
+ *  home's texture for that slot (S-027 Assets invariant: a missing layer key falls back to the home layer) */
+function layerTex(k, keys) {
+  const key = keys ? keys[k] : k;
+  return key !== k && hasArt(key) ? Assets.tex(key) : homeTex(k);
+}
 
 function terrainMaterial(W) {
   const m = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: gradientTex('terrain') });
   const uniforms = { tNoise: { value: getNoiseTex() }, tGrain: { value: getGrainTex() } };
-  for (const k in UNI) uniforms[UNI[k]] = { value: layerTex(k) };
+  const keys = layerKeys(W);
+  for (const k in UNI) uniforms[UNI[k]] = { value: layerTex(k, keys) };
   const pz = W.plaza || { x: 0, z: 0, r: 11 };
   // x, z, radius, cobble on (only once the cobble art is resident: a flat colour disc would read as a hole)
   uniforms.uPlaza = { value: new THREE.Vector4(pz.x, pz.z, pz.r, hasArt('cobble') ? 1 : 0) };
@@ -134,6 +152,7 @@ function terrainMaterial(W) {
   // metres per tile of the boot-generated grain texture
   uniforms.uGrain = { value: new THREE.Vector4(TA.grain.near, TA.grain.far, TA.grain.amt, TA.grain.tile) };
   m.userData.uniforms = uniforms;
+  m.userData.layerKeys = keys;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms, { uNight: U.uNight });
     sh.vertexShader = `
@@ -295,14 +314,17 @@ function terrainMaterial(W) {
 
 /** swap terrain slots to newly arrived files (deferred HD, a quality raise replacing a lo); → off() */
 export function watchTerrainTextures(mat) {
-  const u = mat.userData.uniforms;
+  const u = mat.userData.uniforms, keys = mat.userData.layerKeys || null;
   return Assets.onTex((key) => {
     const base = key.replace(/_hd$/, '');
     const touch = base === 'rock' ? ['rock', 'cliff'] : base === 'dirt' ? ['dirt', 'cobble'] : [base];
-    for (const k of touch) if (UNI[k] && u[UNI[k]]) u[UNI[k]].value = layerTex(k);
+    // a palette's own key arriving (S-027) touches the slots it fills
+    if (keys) for (const k in keys) if (keys[k] === base && !touch.includes(k)) touch.push(k);
+    for (const k of touch) if (UNI[k] && u[UNI[k]]) u[UNI[k]].value = layerTex(k, keys);
     if (base === 'cobble') u.uPlaza.value.w = 1;
     // upload now (they arrive while the title is up): the first play frame does not pay for 11 HD textures
-    if (touch.some((k) => UNI[k])) { const t = layerTex(touch[0]); try { if (G.renderer && t && !t.userData.fallback) G.renderer.initTexture(t); } catch (e) { /* uploads on first use */ } }
+    const k0 = touch.find((k) => UNI[k]);
+    if (k0) { const t = layerTex(k0, keys); try { if (G.renderer && t && !t.userData.fallback) G.renderer.initTexture(t); } catch (e) { /* uploads on first use */ } }
   });
 }
 
@@ -402,16 +424,16 @@ export function buildWater(W, scene) {
   const side = Math.max(1000, W.size + 600), seg = Math.round(side / 10);
   const geo = new THREE.PlaneGeometry(side, side, seg, seg);
   geo.rotateX(-Math.PI / 2);
-  const foam = Assets.textures.fx_foam || null, height = heightTexture(W);
+  const foam = Assets.textures.fx_foam || null, height = heightTexture(W), C = waterOf(W && W.palette);   // S-027: the palette's colours
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
     tWater: { value: Assets.tex('water') },
     tHeight: { value: height },
     tNoise: { value: getNoiseTex() },
     tFoam: { value: foam },
     uHasFoam: { value: foam ? 1 : 0 },
-    uShallow: { value: new THREE.Color(0x46dcd2) },
-    uDeep: { value: new THREE.Color(0x1b86c8) },
-    uFoam: { value: new THREE.Color(0xffffff) },
+    uShallow: { value: new THREE.Color(C.shallow) },
+    uDeep: { value: new THREE.Color(C.deep) },
+    uFoam: { value: new THREE.Color(C.foam) },
     uLight: { value: new THREE.Color(1, 1, 1) },
     uSunCol: { value: new THREE.Color(1, 0.95, 0.85) },
     uSunVis: { value: new THREE.Vector3(0, 1, 0) }, uSunGlint: { value: new THREE.Color(0, 0, 0) },
