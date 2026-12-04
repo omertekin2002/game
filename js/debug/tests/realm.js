@@ -596,6 +596,7 @@ export default function register(suite, testFn) {
         if (game.realms.id !== 'home') await D.realm('home');
         const tree = game.world.spawns.tree;
         D.teleport(tree.x, tree.z + 10, Math.PI, 0);
+        game.curRegion = game.pendRegion = -1;   // the region check runs again (an earlier test may have left another track)
         t.frames(60);   // the region settles (0.75 s debounce) and the music follows
         const R0 = game.regions[game.curRegion], placed = progress.placed(game.S);
         t.eq(R0 && R0.id, 'village', 'Pip is in the village');

@@ -1376,14 +1376,16 @@
   var SHIPPED_TRACKS = Object.keys(TRACKS);
   var PARTS = ['lead', 'lead2', 'sparkle', 'bass', 'comp', 'arp2', 'counter', 'pad', 'perc'];
   var OVERRIDES = ['bpm', 'swing', 'rev', 'delay', 'sparkle', 'leadVol', 'lead2', 'lead2Vol', 'layers', 'startLayer', 'transpose'];
-  var TRACK_FIELDS = ['bpm', 'bpb', 'sp', 'swing', 'rev', 'delay', 'chords', 'melody', 'lead', 'leadVol', 'lead2', 'lead2Vol', 'bass', 'comp', 'pad',
-    'perc', 'sparkle', 'counter', 'arp2', 'layers', 'startLayer', 'transpose', 'from'];
+  // (word lists, not quoted names: tools/build-pages.mjs scans for `from` + a quote as an import)
+  var TRACK_FIELDS = ('from bpm bpb sp swing rev delay chords melody lead leadVol lead2 lead2Vol bass comp pad perc sparkle counter arp2 ' +
+    'layers startLayer transpose').split(' ');
+  var VARIANT_ONLY = 'from drop add voices'.split(' ');
   function copy(o) { return JSON.parse(JSON.stringify(o, function (k, v) { return k === '_c' ? undefined : v; })); }
 
   /** a definition → the full track it stands for (a variant resolved against its source; P collects problems) */
   function resolve(def, P) {
     var cfg, k, i;
-    if (def.from == null) cfg = copy(def);
+    if (def.from == null) { cfg = copy(def); if (cfg.swing == null) cfg.swing = 0; }   // the scheduler reads swing every step
     else if (typeof def.from !== 'string' || !Object.prototype.hasOwnProperty.call(TRACKS, def.from)) { P.push('from: no track ' + def.from); return null; }
     else {
       cfg = copy(TRACKS[def.from]);
@@ -1415,7 +1417,7 @@
       }
       for (k in def) {
         if (OVERRIDES.indexOf(k) >= 0) cfg[k] = copy(def[k]);
-        else if (['from', 'drop', 'add', 'voices'].indexOf(k) < 0) P.push(k + ': not a variant field');
+        else if (VARIANT_ONLY.indexOf(k) < 0) P.push(k + ': not a variant field');
       }
     }
     return cfg;
@@ -1428,6 +1430,9 @@
     for (k in cfg) if (k !== '_c' && TRACK_FIELDS.indexOf(k) < 0) P.push('unknown field ' + k);
     if (!(fin(cfg.bpm) && cfg.bpm > 0)) P.push('bpm must be a number > 0');
     if (!(fin(cfg.bpb) && cfg.bpb > 0)) P.push('bpb must be a number > 0');
+    if (!(fin(cfg.swing) && cfg.swing >= 0 && cfg.swing < 1)) P.push('swing must be 0..1');
+    ['rev', 'leadVol', 'lead2Vol'].forEach(function (f) { if (cfg[f] != null && !(fin(cfg[f]) && cfg[f] >= 0)) P.push(f + ' must be a number ≥ 0'); });
+    if (cfg.delay != null && !(cfg.delay && fin(cfg.delay.beats) && cfg.delay.beats > 0 && fin(cfg.delay.fb) && fin(cfg.delay.mix))) P.push('delay must be { beats > 0, fb, mix }');
     var sp = cfg.sp;
     if (!(fin(sp) && sp > 0 && sp % 1 === 0)) P.push('sp must be a whole number > 0');
     function bars(list, what) {
@@ -1548,7 +1553,7 @@
       if (inst.next < now - 0.4) inst.next = now + 0.05;   // recover after a stall
       var guard = 0;
       while (inst.next < now + LOOKAHEAD && guard++ < 64) {
-        var t = inst.next + ((inst.step % 2) ? inst.cfg.swing * inst.stepDur : 0);
+        var t = inst.next + ((inst.step % 2) ? (inst.cfg.swing || 0) * inst.stepDur : 0);
         if (inst.step % inst.cfg.sp === 0) inst.level = level;   // a new layer level joins at the bar line
         if (!muted) playStep(inst, inst.step, t);
         inst.next += inst.stepDur;

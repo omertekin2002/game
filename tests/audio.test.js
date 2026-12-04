@@ -31,6 +31,10 @@ test('every shipped track passes the validator', () => {
   expect(A.tracks).toEqual(SHIPPED);
 });
 
+test('js/audio.js holds nothing the Pages build reads as an import (tools/build-pages.mjs)', () => {
+  expect([...SRC.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["']([^"']+)["']/g)].map((m) => m[1])).toEqual([]);
+});
+
 test('the sandbox variant: meadow up two semitones at 96 bpm, without percussion', () => {
   expect(A.addTrack('sandbox', SANDBOX)).toBe(true);
   expect(warns).toEqual([]);
@@ -99,6 +103,9 @@ test('the new voices and percussion letters exist and a track may use them', () 
   };
   expect(A.addTrack('kit', def)).toBe(true);
   expect(warns).toEqual([]);
+  // a full track may leave swing out: it is stored as 0, so the scheduler's step times stay finite
+  expect(A._tracks.kit.swing).toBe(0);
+  expect(A.check('kit')).toEqual([]);
   expect(A.addTrack('kit2', { ...def, lead: 'marimba' })).toBe(true);
 });
 
@@ -115,6 +122,8 @@ test('bad tracks are refused with a warning, never a throw', () => {
     ['vx', { from: 'meadow', voices: { lead2: 'bell' } }, /no lead2/],
     ['field', { from: 'meadow', melody: ['C5:6'] }, /melody: not a variant field/],
     ['tr', { from: 'meadow', transpose: 1.5 }, /transpose/],
+    ['sw', { from: 'meadow', swing: 'lots' }, /swing must be 0..1/],
+    ['dl', { from: 'meadow', delay: { beats: 0 } }, /delay must be/],
     ['village', { from: 'meadow' }, /shipped track/],
     ['', { from: 'meadow' }, /name/],
     ['nul', null, /not an object/],
