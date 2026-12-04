@@ -153,6 +153,10 @@ function drawIconFallback(x, id, cx, cy, r) {
   else { x.beginPath(); x.arc(cx, cy, r * 0.3, 0, TAU); x.fill(); }
 }
 
+/** what one build of the world is (S-021: kept whole for a resident parent realm, stashBuild) */
+const BUILD_KEYS = ['root', 'crown', 'lanternHalos', 'landmarkObjs', 'moss', 'beam', 'beamDay', 'signTex', 'iconTex', 'signCanvas', 'iconCanvas', 'redrawSigns', 'signBoards',
+  'waymarkIcons', 'windows', 'bunting', 'buntingStrings', 'pools', 'edgeStones', 'lampMesh', 'waymarkPosts', 'gates', 'sockets', 'frog', 'anim', 'spans', 'keep', 'stats'];
+
 // ------------------------------------------------------------------ the module
 const mod = {
   name: 'wp9-world',
@@ -180,7 +184,17 @@ const mod = {
    *  heal values stay; the glow-moss, the lamp's day state and a rising arena gate come back as they were */
   onWorld(W, prev) {
     const game = this.game, mossOn = !!(this.moss && this.moss.shown), gates = this.gates || {};
-    this.disposeWorld();
+    // S-021: a realm swap's resident parent (game.realms.resident) keeps its build, out of the scene, and gets it back on
+    // return with nothing built again; a kept build whose World is no longer resident is freed
+    const res = game.realms ? game.realms.resident : null;
+    if (this.kept && this.kept.W !== res && this.kept.W !== W) this.disposeKept();
+    if (prev && prev !== W && prev === res && this.root) { this.disposeKept(); this.stashBuild(prev); } else this.disposeWorld();
+    if (this.kept && this.kept.W === W) {
+      this.unstashBuild();
+      this.healSet('moss', !!(this.moss && this.moss.shown));
+      this.healSet('lamp', this.heal.lamp);
+      return;
+    }
     this.root = new THREE.Group();
     this.root.name = 'wp9';
     game.scene.add(this.root);
@@ -206,6 +220,34 @@ const mod = {
     if (prev === W) for (const id in this.gates) { const o = gates[id], q = this.gates[id]; if (o) { q.k = o.k; q.target = o.target; q.g.position.y = -0.55 + q.k * 0.55; q.g.visible = q.k > 0.001; } }
     this.healSet('moss', mossOn);
     this.healSet('lamp', this.heal.lamp);   // the new beam's day uniform
+  },
+  /** S-021: the current build, as it is, out of the scene into this.kept (for World W, the resident parent) */
+  stashBuild(W) {
+    const k = (this.kept = { W, cairn: this.heal.cairn, f: {} });
+    for (const key of BUILD_KEYS) { k.f[key] = this[key]; this[key] = null; }
+    for (const o of [k.f.root, k.f.lanternHalos && k.f.lanternHalos.points]) if (o && o.parent) o.parent.remove(o);
+    this.anim = []; this.spans = []; this.heal.cairn = null;
+  },
+  /** S-021: the kept build back as the current one, in the scene (the crown hangs on the kept Great Tree, which the realm
+   *  swap put back); the lantern halos share the new lamp halos' pixel scale */
+  unstashBuild() {
+    const k = this.kept, game = this.game;
+    this.kept = null;
+    for (const key of BUILD_KEYS) this[key] = k.f[key];
+    this.heal.cairn = k.cairn;
+    if (this.root) game.scene.add(this.root);
+    const lh = this.lanternHalos;
+    if (lh) { game.scene.add(lh.points); if (game.halos) { lh.uScale = game.halos.uScale; lh.mat.uniforms.uScale = game.halos.uScale; } }
+  },
+  /** S-021: free the kept build (its World is no longer resident) */
+  disposeKept() {
+    if (!this.kept) return;
+    const cur = {};
+    for (const key of BUILD_KEYS) cur[key] = this[key];
+    for (const key of BUILD_KEYS) this[key] = this.kept.f[key];
+    this.kept = null;
+    this.disposeWorld();
+    for (const key of BUILD_KEYS) this[key] = cur[key];
   },
   /** S-020: the current build out of the scene (this.root, the crown on the Great Tree's group, the lantern halos) and
    *  every geometry, material, instance buffer and canvas texture it made freed; the shared materials (this.mats, the

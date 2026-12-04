@@ -138,6 +138,7 @@ function ctx(res, opts = {}) {
 async function prepare(t, o = {}) {
   const { game, D, ui } = t;
   D.manual(true);
+  if (game.realms && game.realms.id !== 'home' && !game.realms.busy) game.realms.homeNow();   // a realm test left early (S-021)
   if (game.state !== 'play') { game.newGame(); t.frames(75); }
   for (let k = 0; k < 8; k++) {
     if (game.trans) t.frames(70);

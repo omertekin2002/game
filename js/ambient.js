@@ -75,7 +75,7 @@ export const AmbientMixin = {
       A.spawn({ x: p.x, y: p.y, z: p.z, life: rand(0.5, 1.1), size: rand(0.06, 0.12), size1: 0.01, color: 0xdfeaff, shape: SH('STAR', 1), tag: 'glint', fadeIn: 0.2 });
     }
     if (this.S.ending && reg === REGION.VILLAGE && N_.count('amb') < 40 && Math.random() < dt * 4 && (p = this.ambPoint(3, 5))) fx.petals(p.x, p.y, p.z, 1, 4);
-    // pedestal seed sparkles
-    for (let i = 0; i < 3; i++) if (this.pedSeeds[i].visible && Math.random() < dt * 3) { const q = this.pedSeeds[i].position; fx.sparkle(q.x, q.y, q.z, SEEDS[SEED_ORDER[i]].glow, 1, 0.3); }
+    // pedestal seed sparkles (none in a realm without the altar)
+    for (let i = 0; i < this.pedSeeds.length; i++) if (this.pedSeeds[i].visible && Math.random() < dt * 3) { const q = this.pedSeeds[i].position; fx.sparkle(q.x, q.y, q.z, SEEDS[SEED_ORDER[i]].glow, 1, 0.3); }
   },
 };

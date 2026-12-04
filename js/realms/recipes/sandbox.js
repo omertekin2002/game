@@ -8,6 +8,9 @@ export const SANDBOX = {
   land: 1.2, bumps: 0.15, bumpScale: 12, shore: 30, shelf: 44, floor: -2.0,
   rocks: { n: 12, r: 20, jitter: 0.07, s: [0.9, 1.2] },
   sign: { x: 0, z: 6, lines: ['Sandbox: a debug realm.', 'Nothing to see here. Probably.'] },
+  // the debug way home (S-021): a second interactable 2 m in front of the sign, added on entering (realms/manager.js),
+  // never by generation, so the frozen print is unchanged. S-026 replaces it with a real portal record
+  portalDebug: { x: 0, z: 8, name: 'Home', to: 'home', spawn: 'tree' },
   grass: { n: 300, r: 28, s: [0.8, 1.5] },      // scales: the home scatter's grass and flower ranges
   flowers: { n: 40, r: 24, s: [0.7, 1.15] },
 };
@@ -26,9 +29,9 @@ export class SandboxWorld extends RealmWorld {
   places() {
     const R = this.rng, C = SANDBOX;
     this.spawns = {
-      centre: { x: 0, z: 0, facing: Math.PI },
-      north: { x: 0, z: -24, facing: 0 },
-      east: { x: 24, z: 0, facing: -Math.PI / 2 },
+      centre: { x: 0, z: 0, facing: Math.PI, name: 'centre stone' },
+      north: { x: 0, z: -24, facing: 0, name: 'north stone' },
+      east: { x: 24, z: 0, facing: -Math.PI / 2, name: 'east stone' },
     };
     this.spawn = this.spawns.centre;
     // a ring of rocks, one every 30°
@@ -47,6 +50,9 @@ export class SandboxWorld extends RealmWorld {
       }
     }
   }
+
+  /** the debug-only ways out (RealmManager adds them as `portal-debug` interactables when Pip arrives) */
+  debugPortals() { return [{ ...SANDBOX.portalDebug }]; }
 }
 
 RECIPES.sandbox = SandboxWorld;

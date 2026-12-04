@@ -641,7 +641,7 @@ export class Scenery {
     const W = this.W;
     const big = mats().big;
     const A = this.ownBuilt(houseA()), B = this.ownBuilt(houseB()), S = W.shop ? this.ownBuilt(shopModel()) : null;
-    for (const h of W.houses) {
+    for (const h of W.houses || []) {
       const g = meshWithOutline(h.type === 'house_a' ? A : B, big.m, big.ol, { receive: true });
       g.position.set(h.x, h.y - 0.05, h.z);
       g.rotation.y = h.rot;
@@ -656,6 +656,7 @@ export class Scenery {
   }
   buildGreatTree() {
     const W = this.W;
+    if (!W.greatTree) return;   // another realm (S-021): no Great Tree, no tree, boughs or crown
     const parts = greatTreeParts();
     for (const k of ['trunk', 'canopy', 'bloom', 'sleepy', 'awake']) this.ownBuilt(parts[k]);
     const g = new THREE.Group();
@@ -813,7 +814,7 @@ export class Scenery {
   }
   buildBridges() {
     const solid = mats().solid;
-    for (const br of this.W.bridges) {
+    for (const br of this.W.bridges || []) {
       const built = this.ownBuilt(bridgeGeo(br));
       const g = meshWithOutline(built, solid.m, solid.ol, { receive: true });
       g.userData.cull = { dist: Infinity };   // built in world coordinates (origin at 0, 0): never by distance

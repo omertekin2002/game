@@ -276,6 +276,7 @@ export class Minimap {
   /** canvas: buildMapCanvas(W), W.size px square; W: the world it shows (its grid: W.size, W.half) */
   setMap(canvas, W) {
     if (!canvas || this.mapImg === canvas) return;
+    if (this.mapImg && this.mapImg.parentNode) this.mapImg.remove();   // another world's map (a realm swap, S-021)
     this.mapImg = canvas; this.W = W;
     canvas.className = 'mimg';
     canvas.style.width = canvas.style.height = W.size + 'px';     // 1 CSS px per metre inside the container

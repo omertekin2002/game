@@ -84,7 +84,7 @@ async function boot() {
   const input = new Input(canvas, uiRoot, lock);
   G.input = input;
   const view = new ViewController({ camera, renderer, settings });
-  ui.setMap(buildMapCanvas(world), world);
+  ui.setMap((world.mapCanvas = buildMapCanvas(world)), world);   // kept on the World: a realm swap back home reuses it (S-021)
   const clock = new Clock();
   clock.manual = /[?&]fixed=1/.test(query);
   G.clock = clock;
