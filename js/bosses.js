@@ -760,5 +760,5 @@ export class Boss {
       if (m.userData.flashColor) m.userData.flashColor.value.copy(c);
     }
   }
-  remove() { G.scene.remove(this.root); this.clearTells(); }
+  remove() { G.scene.remove(this.root); this.clearTells(); for (const m of this.mats || []) m.dispose(); this.mats = []; }
 }

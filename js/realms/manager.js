@@ -42,6 +42,7 @@ export class RealmManager {
     this.lastSpawn = null;       // the spawn Pip last arrived at in the active realm (the save's S.realm.spawn)
     this.last = null;            // { id, prev, ms, genMs, buildMs } of the last swap
     this.busy = false;
+    this.saveHold = false;       // true while Continue / ?realm= is still on home before its swap places Pip
     this.boot = G.debugAllowed ? bootRealm(location.search, REALMS) : null;   // ?realm=<id>&spawn=<id>, taken once
   }
   /** the active realm's id */
@@ -99,6 +100,7 @@ export class RealmManager {
     if (!want || want.id === this.id) return null;
     const tr = g.trans;
     this.busy = true;
+    this.saveHold = true;        // hold beforeunload / visibilitychange saves until swap() places Pip in want.id
     g.player.frozen = true;
     return this.run(want.id, want.spawn || REALMS[want.id].arrive, want.how, { at: want.at, save: false, resume: tr })
       .catch((e) => this.failed(e));
@@ -107,6 +109,7 @@ export class RealmManager {
   /** back home at once, with no fade, save or event (the title's New Game / Continue: the session starts at home; the
    *  in-page tests' prepare). Home's actors come back only in play (at the title, startSession spawns them) */
   homeNow() {
+    this.saveHold = false;
     if (this.id === 'home' && !this.resident) return;
     if (this.id !== 'home') this.swap('home', 'tree', { save: false });
     else this.disposeResident();
@@ -125,6 +128,7 @@ export class RealmManager {
       try { await Assets.loadRealm(id); } catch (e) { if (G.debugOn) console.warn('[Starseed] realm assets ' + id, e); }   // missing keys fall back
     }
     const r = this.swap(id, spawnId, o);   // 3, 4, 6, 7, 8
+    this.saveHold = false;
     g.ui.hideRealmCard();
     this.arrivalCard(R);
     const done = () => {
@@ -187,15 +191,16 @@ export class RealmManager {
     const tWorld = now();
     g.setWorld(W, built);
     const worldMs = now() - tWorld;
-    g.realmTod = typeof R.tod === 'number' ? R.tod : null;   // a frozen time of day renders, S.tod runs on (realm-tod)
+    g.realmTod = typeof R.tod === 'number' ? R.tod : null;   // a frozen time of day renders at it and holds S.tod (realm-tod)
     if (id === 'home' && o.actors !== false && g.state === 'play') g.spawnWorldActors();
     const tWarm = now();
     this.warm(back ? null : built);
     const warmMs = now() - tWarm;
     const buildMs = now() - tBuild;
     // 8: Pip at the spawn, on walkable ground, facing the spawn's way (Continue: his saved spot when it still is)
-    const sp = (W.spawns && W.spawns[spawnId]) || W.spawn;
-    this.lastSpawn = W.spawns && W.spawns[spawnId] ? spawnId : R.arrive;
+    const hasSpawn = !!(W.spawns && Object.hasOwn(W.spawns, spawnId));
+    const sp = hasSpawn ? W.spawns[spawnId] : W.spawn;
+    this.lastSpawn = hasSpawn ? spawnId : R.arrive;
     const at = o.at && W.walkable(o.at.x, o.at.z) && !(W.inArena && W.inArena(o.at.x, o.at.z, 1)) ? o.at : null;
     const p = at || walkableNear(W, sp.x, sp.z, 6) || sp;
     const facing = at && at.facing != null ? at.facing : sp.facing ?? Math.PI;
@@ -251,6 +256,7 @@ export class RealmManager {
     // failed between the teardown and setWorld: the realm Pip is still in gets its view back
     if (this.resident && g.world === this.resident) { this.attach(this.residentParts); this.resident = this.residentParts = null; }
     this.busy = false;
+    this.saveHold = false;
     g.player.frozen = false;
     g.ui.hideRealmCard();
     if (!g.trans || g.trans.phase === 'hold') g.fadeIn(FADE);

@@ -53,6 +53,6 @@ export function realmSave(R, W, lastSpawn, pos) {
     const s = (W.spawns && W.spawns[R.arrive]) || W.spawn;
     return { realm: { id, spawn: R.arrive }, px: s.x, pz: s.z, facing: s.facing ?? Math.PI, own: false };
   }
-  const spawn = lastSpawn && W.spawns && W.spawns[lastSpawn] ? lastSpawn : R.arrive;
+  const spawn = lastSpawn && W.spawns && Object.hasOwn(W.spawns, lastSpawn) ? lastSpawn : R.arrive;
   return { realm: { id, spawn }, px: pos.x, pz: pos.z, own: true };
 }

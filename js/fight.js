@@ -138,7 +138,8 @@ export const FightMixin = {
     if (!S || !S.ending) return;
     for (const id of SEED_ORDER) {
       if (this.bosses[id] || !rematch.available(S, id)) continue;
-      const a = this.world.arenas[id];
+      const a = this.world.arenas && this.world.arenas[id];
+      if (!a) continue;
       if (!force && len2(pl.pos.x - a.x, pl.pos.z - a.z) < 4) continue;
       this.bosses[id] = new Boss(id, a, { rematch: true });
       if (!force && this.fx) this.fx.poof(a.x, a.h + 0.6, a.z, 0xffffff, 14, 1.6);

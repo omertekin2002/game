@@ -205,13 +205,13 @@ const mod = {
       snapFog: () => { this.fog.snap = true; },
       features: (patch) => this.features(patch),
     });
-    this.features({});
     game.settings.on('quality', () => this.features({}));
   },
   /** S-020: what the atmosphere takes from the world, from W: the water material it writes (game.waterMat), the gulls
    *  over its shores and the light shafts in its woods (the old ones out of the scene and freed; built now, added to the
    *  scene by lateInit, or at once once it has run), the fog caps (the Great Tree, W.landmarks and every newly tagged
-   *  userData.fogCap object; a null W.greatTree has no tree cap) and the sky's Peaks bearing (W.arenas.peaks) */
+   *  userData.fogCap object; a null W.greatTree has no tree cap), the sky's Peaks bearing (W.arenas.peaks) and the
+   *  active features on the new terrain and water */
   onWorld(W, prev) {
     const game = this.game;
     this.water = game.waterMat || null;
@@ -228,6 +228,7 @@ const mod = {
     this.applyCaps(true);
     const a = W.arenas && W.arenas.peaks;
     if (a && game.sky.sprites) game.sky.sprites.u.uPeaksAz.value = Math.atan2(a.x, a.z);
+    this.features({});
   },
   onTitle() {
     if (this.titleAt == null) this.titleAt = performance.now();   // boot title (acceptance: HD within 5 s)
@@ -308,8 +309,8 @@ const mod = {
       // rock / snow side-projected on steep faces (r2; off on low / phones with the cliff layer: up to 3 fetches a layer)
       if (u.uSide) { const side = F.terrainSide && !low; u.uSide.value.x = side ? TA.sideNy[0] : -1; u.uSide.value.y = side ? TA.sideNy[1] : -2; }
       if (u.uGrain) u.uGrain.value.z = F.terrainGrain && !low ? TA.grain.amt : 0;   // r3 near-ground grain (off on low / phones)
-      if (!F.terrainPlaza && u.uPlaza.value.w > 0.5) { this._plazaW = 1; u.uPlaza.value.w = 0; }
-      else if (F.terrainPlaza && this._plazaW) { u.uPlaza.value.w = 1; this._plazaW = 0; }
+      if (!F.terrainPlaza && u.uPlaza.value.w > 0.5) { u._plazaW = 1; u.uPlaza.value.w = 0; }
+      else if (F.terrainPlaza && u._plazaW) { u.uPlaza.value.w = 1; u._plazaW = 0; }
     }
     if (sky.sprites) sky.sprites.mesh.visible = F.sprites;
     const wm = g.scene.getObjectByName('water');

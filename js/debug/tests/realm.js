@@ -16,7 +16,7 @@
 //          budgets at its views in both cameras (G.debug.perf.views: main ≤ 200 calls, total ≤ 300, ≤ 1.3 M tris; every
 //          row in the result data, so the CI log keeps the numbers)
 import { store } from '../../core.js';
-import { SAVE_KEY } from '../../data.js';
+import { SAVE_KEY, SEED_ORDER } from '../../data.js';
 import { yawOf } from '../../util.js';
 import { REALMS, generateRealm } from '../../realms/index.js';
 
@@ -375,6 +375,9 @@ export default function register(suite, testFn) {
       t.ok(Math.abs(saved.px - at.x) < 1e-6 && Math.abs(saved.pz - at.z) < 1e-6, 'the save holds Pip\'s spot in the sandbox');
       t.eq(saved.seed, game.homeSeed, 'the save keeps home\'s seed');
       D.loadSave(saved);
+      window.dispatchEvent(new Event('beforeunload'));
+      const mid = store.get(SAVE_KEY);
+      t.ok(mid && mid.realm && mid.realm.id === 'sandbox' && Math.abs(mid.px - at.x) < 1e-6 && Math.abs(mid.pz - at.z) < 1e-6, 'beforeunload during Continue loading card keeps the saved sandbox spot', mid);
       const n = await settleSwap(t);
       t.note('frames', n);
       t.note('last', game.realms.last);
@@ -407,6 +410,51 @@ export default function register(suite, testFn) {
       t.ok(Math.hypot(p.x - s.x, p.z - s.z) < 6.01 && game.world.walkable(p.x, p.z), 'at the Tree, on walkable ground');
       const ev = t.events('realm');
       t.ok(ev.length >= 2 && ev[ev.length - 1].how === 'portal' && ev[ev.length - 1].prev === 'sandbox' && ev[ev.length - 1].spawn === 'tree', 'EV.REALM { id, prev, spawn, how: portal }', ev);
+    }],
+    ['post-bloom swap, low-quality features, frozen tod and boss material disposal', async (t) => {
+      const { game, D } = t, S = game.S;
+      const wasEnding = S.ending, wasBosses = { ...S.bosses }, wasQ = game.settings.get('quality');
+      const wasTod = S.tod, wasDay = S.flags['clock.day'], wasFrozen = game.todFrozen, wasRealmTod = game.realmTod;
+      try {
+        S.ending = true;
+        for (const id of SEED_ORDER) S.bosses[id] = true;
+        game.resetEntities();
+        game.spawnWorldActors();
+        const bossMats = Object.values(game.bosses).flatMap((b) => b.mats || []);
+        let disposed = 0;
+        for (const m of bossMats) m.addEventListener('dispose', () => disposed++);
+        game.settings.set('quality', 'low');
+        const r = await D.realm('sandbox', 'constructor');
+        t.ok(r && r.ok !== false && game.realms.id === 'sandbox', 'post-bloom swap enters sandbox with inherited spawn fallback', r);
+        t.eq(game.realms.lastSpawn, 'centre', 'inherited spawn name falls back to arrive');
+        t.ok(Number.isFinite(game.player.pos.x) && game.world.walkable(game.player.pos.x, game.player.pos.z), 'Pip placed on walkable ground');
+        t.ok(bossMats.length > 0 && disposed === bossMats.length, `leaving home disposed all ${bossMats.length} boss materials`, { disposed, total: bossMats.length });
+        t.frames(3);   // spawnRematches() must not throw on a realm without arenas
+        t.eq(game.terrain.material.userData.uniforms.uDetail.value.z, 0, 'Low quality holds terrain detail off after realm swap');
+        D.world.rebuild();
+        t.eq(game.terrain.material.userData.uniforms.uDetail.value.z, 0, 'Low quality holds terrain detail off after rebuild');
+        game.todFrozen = false;
+        game.realmTod = 0.5;
+        S.tod = 4.99 / 24;
+        t.frames(60);
+        t.eq(S.tod, 4.99 / 24, 'frozen realmTod holds S.tod');
+        t.eq(S.flags['clock.day'], wasDay, 'frozen realmTod does not roll clock.day');
+        game.realmTod = null;
+        t.frames(60);
+        t.ok(S.tod > 4.99 / 24, 'clearing realmTod resumes S.tod');
+        await D.realm('home');
+        t.eq(game.terrain.material.userData.uniforms.uDetail.value.z, 0, 'Low quality holds terrain detail off on returning home');
+        t.eq(Object.keys(game.bosses).length, SEED_ORDER.length, 'post-bloom rematch guardians restored back home');
+      } finally {
+        game.realmTod = wasRealmTod; game.todFrozen = wasFrozen; S.tod = wasTod;
+        if (wasDay === undefined) delete S.flags['clock.day']; else S.flags['clock.day'] = wasDay;
+        S.ending = wasEnding;
+        for (const id of SEED_ORDER) S.bosses[id] = wasBosses[id];
+        game.settings.set('quality', wasQ);
+        if (game.realms.id !== 'home') await D.realm('home');
+        game.resetEntities();
+        game.spawnWorldActors();
+      }
     }],
     ...Object.keys(REALMS).flatMap(gates),
   ], { desc: 'realm engine (S-019, S-020, S-021): terrain, water, scenery and the world-bound modules dispose and rebuild with no leaks; the realm swap; S-022: every realm\'s gates (leaks, spawns, module errors, fog, budgets at its views)', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });

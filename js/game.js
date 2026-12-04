@@ -68,7 +68,7 @@ export class Game {
     // the realm swap (S-021, js/realms/manager.js): the boot world is home's; its seed (?seed= or the save's) is the one
     // every save and New Game uses, whichever realm is active
     this.homeSeed = this.world.seed;
-    this.realmTod = null;   // a realm with a frozen time of day renders at it (REALMS[id].tod); S.tod runs on
+    this.realmTod = null;   // a realm with a frozen time of day renders at it (REALMS[id].tod) and holds S.tod
     this.regionCard = false;   // the next region check shows its card even for a region seen before (a realm arrival)
     this.realms = G.realms = new RealmManager(this);
     this.heldItem = null;               // item-get item (interact.js); presented by the viewmodel module (WP2)
@@ -370,7 +370,7 @@ export class Game {
     return S;
   }
   save(quiet) {
-    if (this.state !== 'play' || !this.S) return;
+    if (this.state !== 'play' || !this.S || (this.realms && this.realms.saveHold)) return;
     if (this.quests) this.quests.starts();
     const ok = store.set(SAVE_KEY, this.saveData());
     if (ok && !quiet) this.ui.toast('✿ Saved');
@@ -499,7 +499,7 @@ export class Game {
     const worldRuns = !this.ui.menu && !this.ui.shop;
     if (!worldRuns) return;
     this._call('beforeStep', dt);
-    if (!this.cutscene && !this.todFrozen) {   // todFrozen: G.debug.freezeTime
+    if (!this.cutscene && !this.todFrozen && this.realmTod === null) {   // todFrozen: G.debug.freezeTime; realmTod: frozen-time realm
       const h0 = S.tod * 24;
       S.tod = (S.tod + dt / CFG.dayLength) % 1;
       rollDay(S, h0, S.tod * 24);              // S.flags['clock.day'] +1 at each 05:00 (sky-home.js)

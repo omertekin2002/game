@@ -65,6 +65,7 @@ describe('realmSave (game.saveData)', () => {
     expect(realmSave(REALMS.sandbox, W, 'north', pos)).toEqual({ realm: { id: 'sandbox', spawn: 'north' }, px: 3, pz: -20, own: true });
     expect(realmSave(REALMS.sandbox, W, null, pos).realm.spawn).toBe('centre');
     expect(realmSave(REALMS.sandbox, W, 'nowhere', pos).realm.spawn).toBe('centre');
+    expect(realmSave(REALMS.sandbox, W, 'constructor', pos).realm.spawn).toBe('centre');
   });
   test('a dungeon or Hollow stores its entrance spawn and that spot', () => {
     const R = { ...REALMS.sandbox, kind: 'dungeon', arrive: 'east' };
