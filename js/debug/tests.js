@@ -45,6 +45,7 @@ import wp9 from './tests/wp9.js';
 import act1 from './tests/act1.js';
 import story from './tests/story.js';
 import journal from './tests/journal.js';
+import realm from './tests/realm.js';
 
 const D2R = Math.PI / 180;
 const SUITES = new Map();
@@ -53,6 +54,11 @@ const SUITES = new Map();
 export function suite(name, tests, o = {}) {
   SUITES.set(name, { name, tests: Array.isArray(tests) ? tests : Object.entries(tests), o });
   return name;
+}
+/** a registered test's function by its suite and the start of its name (a suite running another's test) → fn | null */
+export function testFn(name, prefix) {
+  const s = SUITES.get(name), e = s && s.tests.find(([tn]) => tn.startsWith(prefix));
+  return e ? e[1] : null;
 }
 export function list() { return [...SUITES.values()].map((s) => ({ name: s.name, desc: s.o.desc || '', tests: s.tests.length, heavy: !!s.o.heavy, names: s.tests.map(([tn]) => tn) })); }
 
@@ -132,6 +138,7 @@ function ctx(res, opts = {}) {
 async function prepare(t, o = {}) {
   const { game, D, ui } = t;
   D.manual(true);
+  if (game.realms && game.realms.id !== 'home' && !game.realms.busy) game.realms.homeNow();   // a realm test left early (S-021)
   if (game.state !== 'play') { game.newGame(); t.frames(75); }
   for (let k = 0; k < 8; k++) {
     if (game.trans) t.frames(70);
@@ -1080,6 +1087,6 @@ suite('sweep', [
 ], { desc: 'perf sweep for baselines (WP7 extends it; ≈ 2 min)', heavy: true });
 
 // ------------------------------------------------------------------ work packages (one file each, no shared edits)
-for (const reg of [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, story, journal]) {
-  try { reg(suite); } catch (e) { console.error('[Starseed] test registration', e); }
+for (const reg of [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, story, journal, realm]) {
+  try { reg(suite, testFn); } catch (e) { console.error('[Starseed] test registration', e); }
 }

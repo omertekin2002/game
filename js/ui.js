@@ -8,7 +8,6 @@
 import * as THREE from 'three';
 import { G, sfx, spriteUrl, isMuted, toggleMute } from './core.js';
 import { SEED_ORDER, SEEDS, REGIONS, CFG, shop } from './data.js';
-import { HALF, N } from './world-const.js';
 import { clamp } from './util.js';
 import { project, refreshViewport } from './hud/projector.js';
 import { settings } from './settings.js';
@@ -150,6 +149,9 @@ export class UI {
     this.endingEl = this.overlay('ending', `<div class="eart"></div><div class="card panel"><div class="et">✿ Starseed Isle is blooming again! ✿</div><div class="es">Thanks for playing</div>
       <div class="ex"></div></div>`);
     this.fadeEl = el('div', '', null, R); this.fadeEl.id = 'fade';
+    // the realm loading card (S-021: showRealmCard), over the fade: the boot card's backdrop and title font
+    this.realmCardEl = el('div', '', `<div class="lbg"></div><div class="lveil"></div><div class="lstack"><div class="lt"></div></div>`, R);
+    this.realmCardEl.id = 'realmcard';
     // title + loading
     this.titleEl = el('div', 'gone', `<div class="bgw"><div class="bg"></div></div><div class="shade"></div>
       <div class="logo"><div class="l1">Starseed <span class="s">Isle</span></div><div class="l2">a cozy little adventure</div></div>
@@ -305,6 +307,18 @@ export class UI {
     if (text) $('.ls', this.loadingEl).textContent = text;
   }
   hideLoading() { this.loadingEl.classList.add('gone'); clearInterval(this.tipT); setTimeout(() => this.loadingEl.remove(), 600); }
+  /** the realm swap's loading card (S-021, realms/manager.js): the realm's name in the title font, on its painted card
+   *  (ui `load_<id>`, S-081) when the manifest has one, else on the boot's loading backdrop, else on the plain card */
+  showRealmCard(name, id = null) {
+    const C = this.realmCardEl, e = (id && Assets.entry('ui', 'load_' + id)) || Assets.entry('ui', 'loading_bg');
+    let coarse = false; try { coarse = matchMedia('(pointer: coarse)').matches; } catch (err) { /* ignore */ }
+    const u = e ? (coarse && e.lo ? e.lo : e.src) : null;
+    $('.lbg', C).style.backgroundImage = u ? `url("${u}")` : '';
+    C.classList.toggle('art', !!u);
+    $('.lt', C).textContent = name;
+    C.classList.add('show');
+  }
+  hideRealmCard() { this.realmCardEl.classList.remove('show'); }
   /** the title background: title_fp_v2, else title_fp, else title, else the drawn sky (each probed, a 404 falls through) */
   titleArt(cb) {
     const keys = ['title_fp_v2', 'title_fp', 'title'];
@@ -524,14 +538,14 @@ export class UI {
   // ---------------------------------------------------------------- minimap & map
   setMap(mapCanvas, W) {
     this.mapImg = mapCanvas;
-    this.minimap.setMap(mapCanvas);
+    this.minimap.setMap(mapCanvas, W);
     this.W = W;
     // region label positions (centroids)
-    const acc = REGIONS.map(() => ({ x: 0, z: 0, n: 0 }));
-    for (let j = 0; j < N; j += 3) for (let i = 0; i < N; i += 3) {
-      const k = j * N + i;
+    const { half, n } = W, acc = REGIONS.map(() => ({ x: 0, z: 0, n: 0 }));
+    for (let j = 0; j < n; j += 3) for (let i = 0; i < n; i += 3) {
+      const k = j * n + i;
       if (W.H[k] < 0.5) continue;
-      const a = acc[W.reg[k]]; a.x += i - HALF; a.z += j - HALF; a.n++;
+      const a = acc[W.reg[k]]; a.x += i - half; a.z += j - half; a.n++;
     }
     this.regionLabels = acc.map((a, r) => ({ name: REGIONS[r].name, x: a.n ? a.x / a.n : 0, z: a.n ? a.z / a.n : 0 }));
     this.regionLabels[0].z += 14;
@@ -560,7 +574,7 @@ export class UI {
   setWaypoint(x, z) {
     const S = G.game && G.game.S;
     if (!S || !Number.isFinite(x) || !Number.isFinite(z)) return null;
-    const wp = placeWaypoint(S, x, z, false);
+    const wp = placeWaypoint(S, this.W, x, z, false);
     if (wp) this.mapCard.onChange(wp);
     return wp;
   }

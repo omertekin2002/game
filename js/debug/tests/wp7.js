@@ -2,7 +2,7 @@
 // tests.js: suite('wp7', [['name', async (t) => { t.ok(cond, 'what failed', data); }], ...], { desc, prepare }).
 // The context t and the prepare options are documented at the top of js/debug/tests.js and in docs/ARCHITECTURE.md.
 import * as THREE from 'three';
-import { perfLocations } from '../debug.js';
+import { perfLocations, shadowCounter } from '../debug.js';
 import { toonMat, sharedOutline, outlineGeometry, punchHull, setBufferSize, U } from '../../toon.js';
 import { perf as TP } from '../../tune.js';
 import { dprFor } from '../../perf/perf.js';
@@ -61,12 +61,6 @@ function pxDiff(a, b, thr = 40) {
   return { share: +(d / n).toFixed(4), mean: +(s / n).toFixed(2) };
 }
 
-/** count the shadow pass of every rendered frame: { calls, tris } of the last frame (wraps shadowMap.render) */
-function shadowCounter(game) {
-  const sm = game.renderer.shadowMap, info = game.renderer.info, orig = sm.render, last = { calls: 0, tris: 0, frames: [] };
-  sm.render = function (...a) { const c0 = info.render.calls, t0 = info.render.triangles; orig.apply(this, a); last.calls = info.render.calls - c0; last.tris = info.render.triangles - t0; last.frames.push([last.calls, last.tris]); };
-  return { last, off() { sm.render = orig; } };
-}
 const med = (a) => (a.length ? a.slice().sort((x, y) => x - y)[a.length >> 1] : 0);
 
 const pq = (a, k) => (a.length ? a.slice().sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * k))] : null);

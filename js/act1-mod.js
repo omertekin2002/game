@@ -20,6 +20,9 @@
 // every ring from the save at once (a cut one hidden and not blocking, an opened pouch shown open); afterStep plays the
 // first-person cue, a dry rustle at the nearest uncut ring within GATES.thornvine.cue.r m, every cue.every s.
 //   G.debug.thorns() → { id: { cut, hits, blocks, ringShown, scaleY, opened, x, z } }
+// S-020: all of it is home's (the boughs, the healed regions, the thornvine rings): in a world of another realm
+// (W.realm !== 'home') the module does nothing. onWorld hands the new Scenery the petals' fx and, with a session
+// running, shows the boughs, the healed states and the cut rings again on the rebuilt view.
 import { EV } from './events.js';
 import { sfx } from './core.js';
 import { nightAmount } from './sky.js';
@@ -47,6 +50,8 @@ export function healFor(S) {
 }
 
 const wp9Of = (game) => (game.modules || []).find((m) => m && m.name === 'wp9-world') || null;
+/** the game's world is home's (a World without a realm tag is home's too) */
+const atHome = (game) => { const W = game && game.world; return !W || !W.realm || W.realm === 'home'; };
 
 export default {
   name: 'act1',
@@ -54,13 +59,13 @@ export default {
     this.game = game;
     this.healed = { woods: false, shores: false, peaks: false };
     this.lamp = 0; this.pulse = 0; this.humT = 0; this.t = 0; this.rustleT = 0;
-    const sc = game.scenery;
-    if (sc) sc.fx = game.fx;   // the petals of a bough blossoming
+    const scOf = () => game.scenery;   // read at call time: setWorld swaps it (S-020)
+    this.onWorld(game.world, null);
     // the thornvine rings from the save on EV.SESSION, before the modules' onSession: wp9-world's onSession checks the
     // saved position against the colliders, and Pip saved inside a cut ring must not be pushed out by its old collider
     game.events.on(EV.SESSION, () => this.thorns());
     game.events.on(EV.CUTSCENE_END, (p) => {
-      if (!p || p.type !== 'place') return;
+      if (!p || p.type !== 'place' || !atHome(game)) return;
       this.sync(false);
       this.heal(false);
       if (game.updateMusic) game.updateMusic(true);   // S-010: the village theme's new layer joins at the next bar
@@ -68,13 +73,13 @@ export default {
     if (game.registerDebug) {
       game.registerDebug('tree', {
         /** { north, east, south, west }: blossomed or not */
-        boughs: () => (sc && sc.boughState ? sc.boughState() : boughsFor(null)),
+        boughs: () => { const sc = scOf(); return sc && sc.boughState ? sc.boughState() : boughsFor(null); },
       });
       /** { woods: { ringGlow, moss }, shores: { dayLamp }, peaks: { spring } }: the healed states shown now (ringGlow the
        *  rings' current glow; dayLamp the lamp's day state, true while it is on or turning on) */
       /** { id: { cut, hits, blocks (its collider active), ringShown, scaleY, opened, x, z } } for every W.thorns ring */
       game.registerDebug('thorns', () => {
-        const out = {}, st = sc && sc.thornState ? sc.thornState() : {};
+        const sc = scOf(), out = {}, st = sc && sc.thornState ? sc.thornState() : {};
         for (const T of game.thornState ? game.thornState() : []) {
           const v = st[T.ring.id] || {};
           out[T.ring.id] = { cut: T.cut, hits: T.hits, blocks: !!(T.col && T.col.active), ringShown: !!v.ringShown, scaleY: v.scaleY, opened: !!v.opened, x: T.ring.x, z: T.ring.z };
@@ -82,7 +87,7 @@ export default {
         return out;
       });
       game.registerDebug('heal', () => {
-        const w = wp9Of(game), S = game.S;
+        const w = wp9Of(game), S = game.S, sc = scOf();
         return {
           woods: { ringGlow: sc && sc.rings ? +sc.rings.glow.toFixed(4) : null, moss: !!(w && w.moss && w.moss.shown) },
           shores: { dayLamp: !!(this.healed.shores && healFor(S).dayLamp) },
@@ -92,11 +97,24 @@ export default {
     }
   },
   onSession() { this.sync(true); this.heal(true); },
+  /** S-020: the new Scenery gets the petals' fx (a bough blossoming); with a session running at home, the rebuilt view
+   *  shows the boughs, the healed regions and the rings cut or opened, at once and silent (hit counts carry on) */
+  onWorld() {
+    const g = this.game, sc = g.scenery;
+    if (sc) sc.fx = g.fx;   // the petals of a bough blossoming
+    if (!g.S || g.state !== 'play' || !atHome(g)) return;
+    this.sync(true);
+    this.heal(true);
+    for (const T of g.thornState ? g.thornState() : []) {
+      if (T.cut && sc && sc.witherThorn) sc.witherThorn(T.ring.id, true);
+      if (sc && sc.setPouch) sc.setPouch(T.ring.id, !!(g.S.chests && g.S.chests[T.ring.id]));
+    }
+  },
   /** S-013: every thornvine ring from the save, at once: cut (hidden, its collider inactive) or whole and blocking, and
    *  each pouch open once taken (S.chests[id]). Runtime hit counts start again */
   thorns() {
     const g = this.game, S = g && g.S, sc = g && g.scenery;
-    if (!S || !g.thornState) return;
+    if (!S || !g.thornState || !atHome(g)) return;
     this.rustleT = 0;
     for (const T of g.thornState()) {
       const id = T.ring.id;
@@ -113,7 +131,7 @@ export default {
   /** blossom every bough whose seed is placed and not yet shown (instant: also return the others to leaf at once) */
   sync(instant) {
     const g = this.game, sc = g && g.scenery;
-    if (!sc || !sc.setBough || !g.S) return;
+    if (!sc || !sc.setBough || !g.S || !atHome(g)) return;
     const want = boughsFor(g.S), now = sc.boughState();
     for (const name in want) {
       if (instant) sc.setBough(name, want[name], true);
@@ -124,7 +142,7 @@ export default {
    *  (the Place beat): each region newly healed starts its change and plays its sound once */
   heal(instant) {
     const g = this.game, sc = g && g.scenery, w = wp9Of(g);
-    if (!g || !g.S) return;
+    if (!g || !g.S || !atHome(g)) return;
     const want = healFor(g.S);
     for (const id of ['woods', 'shores', 'peaks']) {
       if (!instant && (!want[id] || this.healed[id])) continue;
@@ -147,7 +165,7 @@ export default {
   afterStep(dt) {
     this.rustle(dt);
     const g = this.game, S = g && g.S, w = wp9Of(g);
-    if (!S || !w || !w.healSet || !(dt > 0)) return;
+    if (!S || !w || !w.healSet || !(dt > 0) || !atHome(g)) return;
     this.t += dt;
     const lampTo = this.healed.shores && !(S.flags && S.flags.nellHome) ? 1 : 0;
     if (this.lamp !== lampTo) {
@@ -168,7 +186,7 @@ export default {
    *  cue.every s while one stays in range */
   rustle(dt) {
     const g = this.game, p = g && g.S && g.player && g.player.pos, cue = GATES.thornvine.cue;
-    if (!p || !g.thornState || !(dt > 0)) return;
+    if (!p || !g.thornState || !(dt > 0) || !atHome(g)) return;
     let best = null, bd = cue.r;
     for (const T of g.thornState()) {
       if (T.cut) continue;

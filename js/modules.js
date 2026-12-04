@@ -2,7 +2,11 @@
 // A module is a plain object; every hook is optional and each call is wrapped in try/catch by Game._call:
 //   attach(game), onSession(isNew), onTitle(), onModal(modal, prev), onResize(w, h),
 //   frameInput(input, dt), beforeStep(dt), intent(it, canAct) (adjust this step's player intent), afterStep(dt),
-//   beforeCamera(alpha, dt), afterCamera(alpha, dt), afterRender(renderer, dt)
+//   beforeCamera(alpha, dt), afterCamera(alpha, dt), afterRender(renderer, dt),
+//   onWorld(W, prev) (S-020: rebuild everything the module binds to the world — meshes, lists, references into the
+//   Scenery — from W, disposing what it built for the old one; prev is the old World, or null for the first build from
+//   attach). Game.setWorld calls it after game.world, G.world, game.scenery, game.terrain and game.waterMat point at the
+//   new build; a module that binds to the world calls its own onWorld(game.world, null) from attach
 import wp1 from './view/feel.js';        // WP1 camera feel + cinematics
 import wp2 from './view/viewmodel.js';   // WP2 viewmodel
 import wp3 from './player-fx.js';        // WP3 player physics FX
@@ -17,4 +21,4 @@ import quests from './quests-mod.js';
 
 export const MODULES = [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, quests];
 
-export const HOOKS = ['attach', 'onSession', 'onTitle', 'onModal', 'onResize', 'frameInput', 'beforeStep', 'intent', 'afterStep', 'beforeCamera', 'afterCamera', 'afterRender'];
+export const HOOKS = ['attach', 'onSession', 'onTitle', 'onModal', 'onResize', 'frameInput', 'beforeStep', 'intent', 'afterStep', 'beforeCamera', 'afterCamera', 'afterRender', 'onWorld'];

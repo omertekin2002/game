@@ -4,10 +4,10 @@ import { G, audioInit, store } from './core.js';
 import { CFG, SAVE_KEY } from './data.js';
 import { loadSave } from './save.js';
 import { loadAll, Assets } from './assets.js';
-import { generateWorld } from './world.js';
+import { generateRealm } from './realms/index.js';
 import { attachPost } from './world-post.js';
-import { buildTerrain, buildWater, buildMapCanvas } from './terrain.js';
-import { Scenery } from './scatter.js';
+import { buildMapCanvas } from './terrain.js';
+import { buildWorldView } from './world-view.js';
 import { Sky } from './sky.js';
 import { FX } from './fx.js';
 import { ViewController } from './view/view.js';
@@ -60,7 +60,7 @@ async function boot() {
   const q = location.search.match(/[?&]seed=(\d+)/);
   const saved = loadSave(store.get(SAVE_KEY), CFG.seed);
   const seed = q ? +q[1] : (saved && saved.seed) || CFG.seed;
-  const world = generateWorld(seed);
+  const world = generateRealm('home', { seed });   // the realm registry (S-018): home is generateWorld(seed), unchanged
   attachPost(world);   // post-pass solids (the reasons' scarf rock) join the colliders; prints and walk are unchanged
   G.world = world;
   if (G.debugOn) {
@@ -69,10 +69,7 @@ async function boot() {
   }
   ui.setLoading(0.72, 'Planting trees...');
   await nextFrame();
-  const terrain = buildTerrain(world, scene);
-  const water = buildWater(world, scene);
-  const scenery = new Scenery(world, scene);
-  scenery.build();
+  const { terrain, water, scenery } = buildWorldView(world, scene);   // each with its dispose() (S-019)
   G.scenery = scenery;
   ui.setLoading(0.85, 'Waking the villagers...');
   await nextFrame();
@@ -87,11 +84,11 @@ async function boot() {
   const input = new Input(canvas, uiRoot, lock);
   G.input = input;
   const view = new ViewController({ camera, renderer, settings });
-  ui.setMap(buildMapCanvas(world), world);
+  ui.setMap((world.mapCanvas = buildMapCanvas(world)), world);   // kept on the World: a realm swap back home reuses it (S-021)
   const clock = new Clock();
   clock.manual = /[?&]fixed=1/.test(query);
   G.clock = clock;
-  const game = new Game({ renderer, scene, camera, view, lock, input, ui, fx, sky, world, scenery, terrain, waterMat: water.material, clock });
+  const game = new Game({ renderer, scene, camera, view, lock, input, ui, fx, sky, world, scenery, terrain, water, waterMat: water.material, clock });
   // view mode: ?view=fp|tp overrides for this page load only; otherwise the setting (FP; portrait phones TP)
   const qv = query.match(/[?&]view=(fp|tp)\b/);
   view.setMode(qv ? qv[1] : settings.get('view'), { instant: true });

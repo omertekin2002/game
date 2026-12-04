@@ -1,0 +1,53 @@
+// The realm registry (S-018, docs/roadmap/bible/systems.md#realm-registry): every land, dungeon, interior and variant
+// is a realm. REALMS is pure data; generateRealm builds one. Home is today's untouched generateWorld; every other realm
+// is built by its recipe (RECIPES, filled by js/realms/recipes/*.js). No Three.js here.
+import { generateWorld } from '../world.js';
+import { RECIPES } from './world-realm.js';
+import './recipes/sandbox.js';
+
+export { RECIPES };
+export { RealmWorld } from './world-realm.js';
+
+export const REALMS = {
+  home: {
+    id: 'home', name: 'Starseed Isle', kind: 'overworld', size: 360, seed: 7151, recipe: 'home',
+    palette: 'home', music: 'village', hidden: false, parent: null, arrive: 'tree',
+    // the four WP7 perf views (village, woods, shores, hilltop: perfLocations(generateWorld(7151)), js/perf/locations.js;
+    // tests/realms.test.js keeps them equal)
+    views: [
+      { x: 0, z: 13, yaw: Math.PI, pitch: 0 },
+      { x: -0.041292587733492425, z: -65.83406201188745, yaw: Math.PI, pitch: 0 },
+      { x: 4.086398320847746, z: 84.10943212649214, yaw: Math.PI, pitch: 0 },
+      { x: 84.5, z: 32.5, yaw: Math.PI, pitch: 0 },
+    ],
+  },
+  sandbox: {
+    id: 'sandbox', name: 'Sandbox', kind: 'overworld', size: 96, seed: 9001, recipe: 'sandbox',
+    palette: 'sandbox', music: 'sandbox', hidden: true, debug: true, parent: 'home', arrive: 'centre',
+    views: [
+      { x: 0, z: 10, yaw: Math.PI, pitch: 0 }, { x: 0, z: -24, yaw: 0, pitch: 0 },
+      { x: 24, z: 0, yaw: -Math.PI / 2, pitch: 0 }, { x: -20, z: 20, yaw: 2.4, pitch: -0.1 },
+    ],
+  },
+};
+
+/** home's realm fields on a World from generateWorld; the generated data is not touched */
+export function decorateHome(W) {
+  W.realm = 'home';
+  W.spawns = { tree: { x: W.spawn.x, z: W.spawn.z, facing: Math.PI } };
+  W.portals = W.portals || [];
+  return W;
+}
+
+/** build realm `id`. o.seed overrides the realm's seed; the other options go to its generator (generateWorld's or the
+ *  recipe's generate) */
+export function generateRealm(id, o = {}) {
+  const R = Object.hasOwn(REALMS, id) ? REALMS[id] : null;
+  if (!R) throw new Error(`unknown realm ${id}`);
+  if (R.recipe === 'home') return decorateHome(generateWorld(o.seed ?? R.seed, o));
+  const Recipe = RECIPES[R.recipe];
+  if (!Recipe) throw new Error(`realm ${id}: no recipe ${R.recipe}`);
+  const W = new Recipe(R, o);
+  W.generate(o);
+  return W;
+}

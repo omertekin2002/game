@@ -46,6 +46,7 @@ export const EV = {
   SESSION: 'session',           // startSession         { isNew }
   TITLE: 'title',               // title shown          {}
   LOCK: 'lock',                 // lock-on change (WP4) { target, prev }  (target / prev: Enemy | Boss | null)
+  REALM: 'realm',               // RealmManager.enter (S-021)  { id, prev, spawn, how: 'debug'|'boot'|'continue'|'portal' }  Pip arrived in realm id
   QUEST: 'quest',               // quests module (S-036)  { id, step (integer | 'done'), done }  a quest started or moved on
   HINT: 'hint',                 // ask the HUD for a hint (any package → WP6 queues it)  { id, text }
 };

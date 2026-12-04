@@ -5,6 +5,9 @@ import * as THREE from 'three';
 import { G, music, musicLayer, audioInit, store } from './core.js';
 import { CFG, SAVE_KEY, SAVE_BAK_KEY, REGIONS, NPCS, SEED_ORDER, SEEDS, HANDOVER, progress } from './data.js';
 import { HOME_REALM, SAVE_VERSION, freshState, loadSave } from './save.js';
+import { REALMS } from './realms/index.js';
+import { RealmManager } from './realms/manager.js';
+import { realmSave } from './realms/place.js';
 import { rollDay } from './sky-home.js';
 import { Player } from './player.js';
 import { NPC } from './npcs.js';
@@ -12,6 +15,7 @@ import { Projectile, Pickup, Blobs } from './entities.js';
 import { Boss } from './bosses.js';
 import { U } from './toon.js';
 import { Halos } from './fx.js';
+import { buildMapCanvas } from './terrain.js';
 import { clamp, len2, Ease } from './util.js';
 import { view as TV } from './tune.js';
 import { Emitter, EV } from './events.js';
@@ -59,18 +63,15 @@ export class Game {
     this.player = new Player(this.scene);
     G.player = this.player;
     this.blobs = new Blobs(this.scene);
-    const gt = this.scenery.greatTree;
-    this.world.fitTreeColliders(gt && gt.footprint, gt && gt.height);   // trunk/root circles + their height from the built tree
-    this.buildCuttables();
-    this.buildPedestalSeeds();
-    this.buildVineWalls();
-    const lanterns = this.world.lamps.map((l) => ({ x: l.x + Math.cos(l.rot) * 0.52, y: l.y + 2.04, z: l.z - Math.sin(l.rot) * 0.52, size: 3.2, color: 0xffb860 }));
-    this.halos = new Halos(this.scene, this.fx.atlas, lanterns);
+    this.vines = {}; this.pedSeeds = []; this.treeSeeds = []; this.halos = null;
+    this.rebuildWorldState(this.world, null);   // tree colliders, cut hash, seeds, vine walls, lamp halos, villagers
+    // the realm swap (S-021, js/realms/manager.js): the boot world is home's; its seed (?seed= or the save's) is the one
+    // every save and New Game uses, whichever realm is active
+    this.homeSeed = this.world.seed;
+    this.realmTod = null;   // a realm with a frozen time of day renders at it (REALMS[id].tod) and holds S.tod
+    this.regionCard = false;   // the next region check shows its card even for a region seen before (a realm arrival)
+    this.realms = G.realms = new RealmManager(this);
     this.heldItem = null;               // item-get item (interact.js); presented by the viewmodel module (WP2)
-    for (const def of NPCS) {
-      const sp = this.world.npcSpots[def.id];
-      if (sp) this.npcs.push(new NPC(def, sp));
-    }
     this.ui.onSaveQuit = () => this.saveAndQuit();
     this.ui.onControlsClosed = () => { this.S.controlsSeen = true; this.S.controlsV = CONTROLS_V; this.save(true); };
     this.ui.onEndingClosed = () => this.finishEnding();
@@ -149,23 +150,106 @@ export class Game {
     ui.setCrosshair(this.state === 'play' && !cursor && !ui.dlg && this.view.shotW < 0.5 && !this.trans);
   }
 
+  // ------------------------------------------------------------------ world (S-020)
+  /** make W the game's world: game.world and G.world, and its built view parts = { terrain, water, scenery } (each
+   *  optional: a part left out stays as it is) in game.terrain, game.water, game.waterMat, game.scenery and G.scenery.
+   *  Then the core's world-bound state is rebuilt (rebuildWorldState), then every module's (onWorld(W, prev),
+   *  modules.js; o.modules false skips them, a debug A/B), and a different W gets the map card. The caller disposed
+   *  the old view (world-view.js rebuildWorldView) */
+  setWorld(W, parts = {}, o = {}) {
+    const prev = this.world;
+    this.world = G.world = W;
+    if (parts.terrain) this.terrain = parts.terrain;
+    if (parts.water) { this.water = parts.water; this.waterMat = parts.water.material; }
+    if (parts.scenery) this.scenery = G.scenery = parts.scenery;
+    this.rebuildWorldState(W, prev);
+    if (o.modules !== false) this._call('onWorld', W, prev);
+    // the map card of W (kept on W: a resident parent realm gets its own back, S-021)
+    if (W !== prev && this.ui && this.ui.setMap) this.ui.setMap(W.mapCanvas || (W.mapCanvas = buildMapCanvas(W)), W);
+  }
+  /** the core's world-bound state, each old part disposed first and built again from W (the constructor: prev null;
+   *  setWorld): the Great Tree's colliders from the built tree, the cut hash (combat.js), the pedestal and tree seeds
+   *  (cutscenes.js: none without W.pedestal / W.greatTree), the vine walls per arena (fight.js), the lamp halos and the
+   *  villagers (W.npcSpots). The same W again (G.debug.world.rebuild): the vines' rise carries over and the villagers
+   *  stay the same objects; with a session running, the view shows the world state again (applyWorldState) */
+  rebuildWorldState(W, prev = null) {
+    const same = prev === W, gt = this.scenery && this.scenery.greatTree;
+    // trunk/root circles + their height from the built tree (once per built tree: a realm swap back to the resident parent
+    // brings the same tree, already fitted)
+    if (W.fitTreeColliders && (W.treeFitFor !== gt || !gt)) { W.fitTreeColliders(gt && gt.footprint, gt && gt.height); W.treeFitFor = gt; }
+    this.buildCuttables();
+    this.disposePedestalSeeds();
+    this.buildPedestalSeeds();
+    const vines = this.vines || {};
+    this.disposeVineWalls();
+    this.buildVineWalls();
+    if (same) for (const id in this.vines) { const o = vines[id], v = this.vines[id]; if (o) { v.k = o.k; v.target = o.target; v.g.visible = v.k > 0.02; v.g.scale.set(1, Math.max(0.01, v.k), 1); } }
+    const scale = this.halos ? this.halos.uScale.value : null;   // view.applyFov's pixel scale
+    if (this.halos) this.halos.dispose();
+    const lanterns = (W.lamps || []).map((l) => ({ x: l.x + Math.cos(l.rot) * 0.52, y: l.y + 2.04, z: l.z - Math.sin(l.rot) * 0.52, size: 3.2, color: 0xffb860 }));
+    this.halos = new Halos(this.scene, this.fx.atlas, lanterns);
+    if (scale != null) this.halos.uScale.value = scale;
+    // villagers: the same W keeps each one (a talk, a scene or an errand may hold it: Ribbit's parade follow is set on the
+    // villager the open dialogue captured), a new W builds them from its W.npcSpots and frees the old ones. S-021: a realm
+    // swap's resident parent (realms.resident) keeps its villagers out of the scene (W.keptNpcs) and gets them back
+    const old = this.npcs || [], kept = !same && W.keptNpcs ? W.keptNpcs : null;
+    this.npcs = [];
+    W.keptNpcs = null;
+    for (const def of NPCS) {
+      const sp = W.npcSpots && W.npcSpots[def.id];
+      if (!sp) continue;
+      const o = (same && old.find((q) => q.id === def.id)) || (kept && kept.find((q) => q.id === def.id));
+      if (o && kept) this.scene.add(o.root);
+      this.npcs.push(o || new NPC(def, sp));
+    }
+    if (kept) for (const n of kept) if (!this.npcs.includes(n)) n.dispose();
+    if (prev && !same && this.realms && this.realms.resident === prev) {
+      prev.keptNpcs = old;
+      for (const n of old) if (n.root.parent) n.root.parent.remove(n.root);
+    } else for (const n of old) if (!this.npcs.includes(n)) n.dispose();
+    this._errandNpcs = null;   // interact.js errandNpc: looked up again in the new list
+    if (this.scenery) this.scenery.calm = this.calmFx();
+    if (this.S && this.state === 'play' && prev) this.applyWorldState(true);
+  }
+  /** what the view shows of the world state, from the save and the runtime state: open chests, the errand items, the
+   *  plushies bought, the keepsakes found, the bloom and the seeds on the altar and in the tree; rebuild (setWorld): also
+   *  the props cut now (they regrow on their own timers, spawn.js) */
+  applyWorldState(rebuild = false) {
+    const S = this.S, W = this.world;
+    for (const c of W.chests || []) this.scenery.setChestOpen(c.id, !!S.chests[c.id], true);
+    this.syncErrands();      // errand items (Clover's rainbow shells that are out, Ribbit's parade lanterns; interact.js)
+    this.syncPlushies();     // Miso's counter: the guardian plushies bought (interact.js)
+    this.syncSecrets();      // the landmark keepsakes: the found ones gone, an opened bottle (interact.js)
+    this.scenery.setBloom(!!S.ending);
+    this.treeSeeds.forEach((g) => (g.visible = !!S.ending && this.treeSeedsWanted()));
+    this.pedSeeds.forEach((g, i) => (g.visible = S.seeds[SEED_ORDER[i]] === 2));
+    if (rebuild) for (const arr of this.cutHash.values()) for (const o of arr) if (o.cut) this.scenery.hide(o);
+  }
+
   // ------------------------------------------------------------------ session
   // Saves are validated and migrated by js/save.js (keyed off their `v` field, not SAVE_KEY's name).
-  hasSave() { return !!loadSave(store.get(SAVE_KEY), this.world.seed); }
+  // Saves use home's seed (this.homeSeed), whichever realm is active (after Save & Quit in another realm, this.world is
+  // that realm's). A session always starts at home (realms.homeNow); Continue then enters the saved realm under the
+  // opening fade, and a debug load's ?realm= does the same once (realms.afterSession)
+  hasSave() { return !!loadSave(store.get(SAVE_KEY), this.homeSeed); }
   newGame() {
     audioInit();
-    this.S = freshState(this.world.seed);
+    this.S = freshState(this.homeSeed);
+    this.realms.homeNow();
     this.startSession(true);
+    this.realms.afterSession(true);
   }
   continueGame() {
     audioInit();
     this.backupOldSave();
-    const s = loadSave(store.get(SAVE_KEY), this.world.seed);
+    const s = loadSave(store.get(SAVE_KEY), this.homeSeed);
     if (!s) return this.newGame();
     this.S = s; // validated, migrated and filled from freshState by loadSave (js/save.js)
     // optional pitch is restored clamped in startSession; an older controls card → show the new one once
     if (!((s.controlsV || 1) >= CONTROLS_V)) this.S.controlsSeen = false;
+    this.realms.homeNow();
     this.startSession(false);
+    this.realms.afterSession(false);
   }
   // A save from an older version is about to migrate: keep its raw string as it was under SAVE_BAK_KEY first (each
   // migration overwrites the backup before it). Read raw on purpose: store.get parses, and the backup must be untouched.
@@ -185,28 +269,19 @@ export class Game {
     const S = this.S;
     const W = this.world;
     // world state from save
-    for (const c of W.chests) this.scenery.setChestOpen(c.id, !!S.chests[c.id], true);
-    this.syncErrands();      // errand items (Clover's rainbow shells that are out, Ribbit's parade lanterns; interact.js)
-    this.syncPlushies();     // Miso's counter: the guardian plushies bought (interact.js)
-    this.syncSecrets();      // the landmark keepsakes: the found ones gone, an opened bottle (interact.js)
     this.resetErrandNpcs();  // a parade villager is back home, not following, until Pip talks to him again
-    this.scenery.setBloom(!!S.ending);
-    this.treeSeeds.forEach((g) => (g.visible = !!S.ending && this.treeSeedsWanted()));
-    this.pedSeeds.forEach((g, i) => (g.visible = S.seeds[SEED_ORDER[i]] === 2));
+    this.applyWorldState();
     this.resetEntities();
     this.toolHeld = null; this.toolTarget = null; this.beatQ = []; this.beatOn = false;   // tool-run.js: nothing carries over
-    for (const id of SEED_ORDER) if (!S.bosses[id]) this.bosses[id] = new Boss(id, W.arenas[id]);
-    // a Catcher beaten before the bloom sits in its arena after its handover (S-005), 3 m from the centre toward the entrance
-    for (const id of SEED_ORDER) if (S.bosses[id] && !S.ending && HANDOVER[id]) this.bosses[id] = this.satBoss(id);
-    this.spawnRematches(true);   // after the bloom, the beaten guardians nap in their arenas for a rematch (fight.js)
-    this.spawnMissingSeeds();
+    this.spawnWorldActors();
     // player + look (facing = look yaw, facing convention; pitch is an optional save field). A corrupted optional field
     // (non-numeric facing / pitch) falls back to the default instead of turning the view NaN
-    // The saved spot belongs to S.realm.id (save v8). This build has only home: a save from another realm (a newer
-    // build's) starts at the Tree for this session, and keeps its realm and spot in the save (saveData)
+    // The saved spot belongs to S.realm.id (save v8): only a home save's spot is used here. A save in another realm starts
+    // at the Tree, and continueGame enters that realm next (realms.afterSession); one from a realm this build lacks (a
+    // newer build's) plays this session at home and keeps its realm and spot in the save (saveData)
     let px = W.spawn.x, pz = W.spawn.z, f = Math.PI, pitch = this.defaultPitch();
     const num = (v) => (v != null && v !== '' && Number.isFinite(+v) ? +v : null);
-    if (!isNew && this.inSavedRealm() && num(S.px) != null && num(S.pz) != null && W.walkable(+S.px, +S.pz) && !W.inArena(+S.px, +S.pz, 1)) {
+    if (!isNew && this.savedAtHome() && num(S.px) != null && num(S.pz) != null && W.walkable(+S.px, +S.pz) && !W.inArena(+S.px, +S.pz, 1)) {
       px = +S.px; pz = +S.pz; f = num(S.facing) ?? Math.PI; pitch = clamp(num(S.pitch) ?? pitch, -0.6, 0.6);
     }
     this.player.place(px, pz, f);
@@ -222,7 +297,7 @@ export class Game {
     this.ui.hideTitle();
     this.ui.updateHud(S, true);
     this.ui.showHud(true);
-    this.curRegion = -1; this.pendRegion = -1;
+    this.curRegion = -1; this.pendRegion = -1; this.regionCard = false;
     this.autosaveT = 0;
     this.ui.setFade(1);
     this.fadeIn(1.0, () => this.sessionIntro(isNew));   // interact.js (intro talk / controls card / greeting)
@@ -245,6 +320,18 @@ export class Game {
     this.ui.bossBar(null);
     for (const id in this.vines) { const v = this.vines[id]; v.k = v.target = 0; v.g.visible = false; }
   }
+  /** home's actors from the save (startSession, and a realm swap back to home: realms/manager.js): the guardians awake
+   *  in their arenas, the Catchers sat after their handover, the rematch guardians napping after the bloom and the seeds
+   *  dropped but not picked up. A world without an arena for a guardian (another realm) has none of them */
+  spawnWorldActors() {
+    const S = this.S, W = this.world;
+    const arena = (id) => !!(W.arenas && W.arenas[id]);
+    for (const id of SEED_ORDER) if (!S.bosses[id] && arena(id)) this.bosses[id] = new Boss(id, W.arenas[id]);
+    // a Catcher beaten before the bloom sits in its arena after its handover (S-005), 3 m from the centre toward the entrance
+    for (const id of SEED_ORDER) if (S.bosses[id] && !S.ending && HANDOVER[id] && arena(id)) this.bosses[id] = this.satBoss(id);
+    this.spawnRematches(true);   // after the bloom, the beaten guardians nap in their arenas for a rematch (fight.js)
+    this.spawnMissingSeeds();
+  }
   /** a Catcher sitting after its handover (S-005; Continue before the bloom): the arena centre moved 3 m toward its entrance */
   satBoss(id) {
     const a = this.world.arenas[id], b = new Boss(id, a, { sat: true });
@@ -257,27 +344,33 @@ export class Game {
   spawnMissingSeeds() {
     for (const id of SEED_ORDER) {
       // a Catcher with a handover gives its seed by hand (Talk replays a handover cut short), never as a pickup
-      if (HANDOVER[id]) continue;
+      if (HANDOVER[id] || !(this.world.arenas && this.world.arenas[id])) continue;
       if (this.S.bosses[id] && !this.S.seeds[id] && !this.pickups.some((p) => p.kind === 'seed' && p.seedId === id)) {
         const a = this.world.arenas[id];
         this.pickups.push(new Pickup('seed', a.x, a.z, { seedId: id, color: SEEDS[id].color, vy: 6, spread: 0, y0: 1 }));
       }
     }
   }
-  /** the save's position is in the realm Pip is playing in (home: the only realm this build has) */
-  inSavedRealm() { const r = this.S && this.S.realm; return !r || r.id === HOME_REALM; }
+  /** the save's realm is one this build has (home, or a REALMS id): saveData writes the realm Pip is in */
+  inSavedRealm() { const r = this.S && this.S.realm; return !r || r.id === HOME_REALM || Object.hasOwn(REALMS, r.id); }
+  /** the save's spot is home's (startSession places Pip there) */
+  savedAtHome() { const r = this.S && this.S.realm; return !r || r.id === HOME_REALM; }
   saveData() {
     const S = this.S;
     // a save from a realm this build lacks keeps that realm and its spot untouched: Pip plays this session in home, and a
-    // build that has the realm Continues there (S-021 saves the realm Pip is in)
+    // build that has the realm Continues there
     if (!this.inSavedRealm()) return S;
-    S.realm = { id: HOME_REALM, spawn: null };
-    S.px = this.player.pos.x; S.pz = this.player.pos.z; S.facing = this.view.yaw; S.pitch = +this.view.pitch.toFixed(4);
-    if (this.fight && this.fight.phase !== 'won') { S.px = this.world.arenas[this.fight.id].outside.x; S.pz = this.world.arenas[this.fight.id].outside.z; }
+    // the realm Pip is in (S-021): its id, the spawn he last arrived at, his spot (a dungeon or Hollow: its entrance)
+    const W = this.world, id = W.realm || HOME_REALM;
+    const o = realmSave(REALMS[id] || null, W, this.realms.lastSpawn, this.player.pos);
+    S.realm = o.realm;
+    S.px = o.px; S.pz = o.pz;
+    if (o.own) { S.facing = this.view.yaw; S.pitch = +this.view.pitch.toFixed(4); } else { S.facing = o.facing; S.pitch = 0; }
+    if (this.fight && this.fight.phase !== 'won' && W.arenas && W.arenas[this.fight.id]) { S.px = W.arenas[this.fight.id].outside.x; S.pz = W.arenas[this.fight.id].outside.z; }
     return S;
   }
   save(quiet) {
-    if (this.state !== 'play' || !this.S) return;
+    if (this.state !== 'play' || !this.S || (this.realms && this.realms.saveHold)) return;
     if (this.quests) this.quests.starts();
     const ok = store.set(SAVE_KEY, this.saveData());
     if (ok && !quiet) this.ui.toast('✿ Saved');
@@ -307,9 +400,12 @@ export class Game {
   // ------------------------------------------------------------------ transitions
   fadeIn(dur, then) { this.trans = { phase: 'in', t: 0, dur, then }; }
   fadeOutIn(dur, mid, then) { this.trans = { phase: 'out', t: 0, dur, mid, then }; }
+  /** hold the screen black (a realm swap's work, realms/manager.js) until a fadeIn replaces it */
+  fadeHold() { this.trans = { phase: 'hold', t: 0, dur: 0 }; this.ui.setFade(1); }
   updateTrans(dt) {
     const tr = this.trans;
     if (!tr) return;
+    if (tr.phase === 'hold') { this.ui.setFade(1); return; }
     tr.t += dt;
     const k = clamp(tr.t / tr.dur, 0, 1);
     this.ui.setFade(tr.phase === 'out' ? Ease.inOutSine(k) : 1 - Ease.inOutSine(k));
@@ -403,7 +499,7 @@ export class Game {
     const worldRuns = !this.ui.menu && !this.ui.shop;
     if (!worldRuns) return;
     this._call('beforeStep', dt);
-    if (!this.cutscene && !this.todFrozen) {   // todFrozen: G.debug.freezeTime
+    if (!this.cutscene && !this.todFrozen && this.realmTod === null) {   // todFrozen: G.debug.freezeTime; realmTod: frozen-time realm
       const h0 = S.tod * 24;
       S.tod = (S.tod + dt / CFG.dayLength) % 1;
       rollDay(S, h0, S.tod * 24);              // S.flags['clock.day'] +1 at each 05:00 (sky-home.js)
@@ -457,6 +553,8 @@ export class Game {
 
   // ------------------------------------------------------------------ region / music
   updateRegion(dt) {
+    // home's REGIONS only: another realm has no region table until S-027 (its arrival card shows the realm's name)
+    if (this.world.realm && this.world.realm !== HOME_REALM) return;
     this.regionCheckT -= dt;
     if (this.regionCheckT > 0) return;
     this.regionCheckT = 0.25;
@@ -470,7 +568,8 @@ export class Game {
         this.curRegion = r;
         const R = REGIONS[r];
         const seen = !!this.S.visited[r];
-        if (!first || !seen) this.ui.showBanner(R.name, R.sub);
+        if (!first || !seen || this.regionCard) this.ui.showBanner(R.name, R.sub);   // regionCard: back from another realm
+        this.regionCard = false;
         this.S.visited[r] = true;
         this.updateMusic();
         this.events.emit(EV.REGION, { id: R.id, first: !seen, session: first });
@@ -482,6 +581,7 @@ export class Game {
     // level is right whichever track plays next (tracks without `layers` ignore it)
     if (this.S) musicLayer(this.S.ending ? 3 : progress.placed(this.S));
     if (this.fight && this.fight.phase !== 'won') return;
+    if (this.world.realm && this.world.realm !== HOME_REALM) return;   // per-realm music is S-028: the track plays on
     const R = REGIONS[this.curRegion < 0 ? this.world.regionAt(this.player.pos.x, this.player.pos.z) : this.curRegion];
     if (this.S && this.S.ending && R.id === 'village') { music('ending'); return; }
     music(R ? R.music : 'village');
@@ -516,7 +616,7 @@ export class Game {
     // camera: eye / TP boom / shot blend, FOV, layers, occluder uniforms (the view owns all of it)
     this.view.update(alpha, dt);
     // sky & lights
-    const h = this.S.tod * 24;
+    const h = (this.realmTod ?? this.S.tod) * 24;   // a realm with a frozen time of day renders at it
     this.sky.update(h, pl.root.position, this.camera, this.world.lamps, dt, t, this.view.shadowFocus());
     this.sky.updateMote(this.S, h, this.clock.hold || this.ui.menu || this.ui.shop ? 0 : dt);   // S-011b: holds with the world
     // WP8: the water's light / reflections / glints moved to the wp8-atmo module (afterCamera)

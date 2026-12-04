@@ -19,10 +19,11 @@ import { view as TV, actors as TA, hud as TH } from './tune.js';
 import { frozenTick } from './debug/debug.js';
 
 export const FightMixin = {
+  /** the vine wall over each arena's entrance (W.arenas; none without), risen while its fight runs */
   buildVineWalls() {
     this.vines = {};
-    const mat = toonMat({ glow: true, nightGlow: false, glowBase: 1, occ: true });
-    for (const id in this.world.arenas) {
+    const mat = (this.vineMat = toonMat({ glow: true, nightGlow: false, glowBase: 1, occ: true }));
+    for (const id in this.world.arenas || {}) {
       const a = this.world.arenas[id];
       const b = new GB();
       const half = 0.36;
@@ -55,6 +56,16 @@ export const FightMixin = {
       this.scene.add(g);
       this.vines[id] = { g, k: 0, target: 0 };
     }
+  },
+  /** S-020: every vine wall out of the scene, its geometries (built per arena) and the shared vine material freed */
+  disposeVineWalls() {
+    for (const id in this.vines || {}) {
+      const g = this.vines[id].g;
+      if (g.parent) g.parent.remove(g);
+      g.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    }
+    if (this.vineMat) this.vineMat.dispose();
+    this.vines = {}; this.vineMat = null;
   },
   updateFight(dt) {
     const pl = this.player;
@@ -127,7 +138,8 @@ export const FightMixin = {
     if (!S || !S.ending) return;
     for (const id of SEED_ORDER) {
       if (this.bosses[id] || !rematch.available(S, id)) continue;
-      const a = this.world.arenas[id];
+      const a = this.world.arenas && this.world.arenas[id];
+      if (!a) continue;
       if (!force && len2(pl.pos.x - a.x, pl.pos.z - a.z) < 4) continue;
       this.bosses[id] = new Boss(id, a, { rematch: true });
       if (!force && this.fx) this.fx.poof(a.x, a.h + 0.6, a.z, 0xffffff, 14, 1.6);

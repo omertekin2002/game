@@ -12,8 +12,11 @@
 // in the shader, the same XZ distance as the CPU test), so nothing pops. Items behind the view that can still throw a
 // shadow into it (inside the sun's light-space box) go to the shadow-only mesh.
 // Stable ids: p._inst = { L, k } never changes; hide(p) zeroes the item's current slots at once, show(p) re-packs.
+// dispose() (S-019) frees what one build made, recorded as it is made (own()): instance buffers, LOD proxies, hulls and the
+// per-build geometries and materials. Shared, cached things stay for the next build: mats() / variants / olMats, the
+// props.js model cache (propModel and the *Model() helpers), the GLB geometries makeModel clones, Assets textures.
 import * as THREE from 'three';
-import { HALF, CHUNK, NCH } from './world.js';
+import { CHUNK } from './world-const.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonMat, sharedOutline, outlineMat, meshWithOutline, outlineGeometry, radialProfile, setHullProfile, GB, U } from './toon.js';
 import { makeModel, Assets } from './assets.js';
@@ -229,6 +232,29 @@ export class Scenery {
     this.cullOff = false;            // G.debug.perf.cull(false): everything packed, full models only (base for A/B)
     this.packs = 0; this.packMs = 0; // stats
     this._v = null; this.dirty = true;
+    this._own = new Set();           // S-019: what this build made (geometries, materials, textures, instanced meshes)
+  }
+  /** S-019: record things this build made, for dispose(); → the first. Never pass a shared or cached one */
+  own(...xs) { for (const x of xs) if (x) this._own.add(x); return xs[0]; }
+  /** a GB build ({ geo, ol }) made for this build only → it */
+  ownBuilt(b) { if (b) this.own(b.geo, b.ol); return b; }
+  /** a makeModel result: its toon materials are made per call (its geometries are the asset cache's) → it */
+  ownModel(m) { if (m) this.own(...m.materials); return m; }
+  /** S-019: take the build out of the scene and free every geometry, material, texture and instance buffer it made
+   *  (own()); the shared materials and cached models stay for the next build. Clears every map and list and each prop's
+   *  p._inst, so nothing reaches a disposed layer. Readers that cached parts of this Scenery are rebuilt in S-020 */
+  dispose() {
+    if (this.cullOff) this.setBase(false);   // the A/B base writes the shared variants' uniforms: give their values back
+    if (this.root.parent) this.root.parent.remove(this.root);
+    for (const x of this._own) x.dispose();
+    this._own.clear();
+    for (const L of this.layers) for (const p of L.items) if (p._inst && p._inst.L === L) p._inst = null;
+    this.root.clear();
+    this.meshes.length = 0; this.layers.length = 0;
+    for (const m of [this.chests, this.shells, this.lanterns, this.plushies, this.secrets, this.reasons, this.thorns]) m.clear();
+    this.greatTree = this.boughs = this.rings = this.spring = null;
+    this._base = null; this._v = null;
+    this.disposed = true;
   }
   build() {
     const W = this.W;
@@ -261,8 +287,8 @@ export class Scenery {
   buildRings() {
     const ids = this.ringIds(), model = propModel('glowshroom');
     if (!ids.length || !model || !model.geo) return;
-    const mat = toonMat({ ...KIND.decoGlow.mat, instFade: HEAL_SC.ringFade });
-    const m = new THREE.InstancedMesh(model.geo, mat, ids.length);
+    const mat = this.own(toonMat({ ...KIND.decoGlow.mat, instFade: HEAL_SC.ringFade }));
+    const m = this.own(new THREE.InstancedMesh(model.geo, mat, ids.length));
     ids.forEach((i, k) => m.setMatrixAt(k, this.composeFor(this.W.deco[i])));
     m.computeBoundingSphere();
     m.name = 'fairyRings';
@@ -290,11 +316,12 @@ export class Scenery {
     if (!it || it.x == null) return;
     const W = this.W, g = new THREE.Group();
     g.name = 'healSpring';
-    const body = new THREE.Mesh(healSpringModel().geo, toonMat({ glow: true }));
+    const body = new THREE.Mesh(healSpringModel().geo, this.own(toonMat({ glow: true })));
     body.castShadow = false; body.receiveShadow = true;
     body.name = 'healSpringBody';
     g.add(body);
     const steam = springSteam();
+    this.own(steam.geometry, steam.material);
     g.add(steam);
     g.position.set(it.x, it.y - 0.02, it.z);
     const e = 0.6, n = _p.set(W.hAt(it.x - e, it.z) - W.hAt(it.x + e, it.z), 2 * e, W.hAt(it.x, it.z - e) - W.hAt(it.x, it.z + e)).normalize();
@@ -324,7 +351,8 @@ export class Scenery {
     if (!list.length) return;
     const ringMat = toonMat({ glow: true, sway: 0.02, swayBase: 0.1 }), ringOl = outlineMat({ ...OLC.bush, sway: 0.02, swayBase: 0.1 });
     const mat = toonMat({ glow: true }), ol = mats().solid.ol;
-    const glb = (k) => (Assets.has('models', THORN_GLB[k]) ? makeModel(THORN_GLB[k], { outline: 'prop' }) : null);
+    this.own(ringMat, ringOl, mat);
+    const glb = (k) => (Assets.has('models', THORN_GLB[k]) ? this.ownModel(makeModel(THORN_GLB[k], { outline: 'prop' })) : null);
     for (const it of list) {
       const g = new THREE.Group(), rg = glb('ring'), pg = glb('pouch');
       g.name = 'thorn_' + it.id;
@@ -387,7 +415,7 @@ export class Scenery {
       // LOD: trees always; other classes when the model is heavy ([band start, band end, proxy triangles])
       // (a layer of a few instances, such as the 12 lamps or the one well, keeps its full model: the saving is nil)
       const lodCfg = cls === 'tree' ? [TP.lodBand[0], TP.lodBand[1], TP.lodTris] : TP.lod[cls] && triCount(model.geo) > TP.lodMin && n * triCount(model.geo) > TP.lodMinTotal ? TP.lod[cls] : null;
-      const pg = lodCfg ? proxyGeometry(model.geo, lodCfg[2]) : null;
+      const pg = this.own(lodCfg ? proxyGeometry(model.geo, lodCfg[2]) : null);   // made per build (model.geo is cached)
       const band = pg ? [lodCfg[0], lodCfg[1]] : null;
       const cut = cls === 'tree' ? canopyCut(model.geo) : null;   // r3: canopy cutaway beside the TP camera (full model only)
       const L = {
@@ -413,9 +441,9 @@ export class Scenery {
         p._inst = { L, k };
       });
       // CPU-side 40 m buckets (the world chunks) with bounding circles, so a pack only visits the chunks in range
-      const buckets = new Map();
+      const buckets = new Map(), half = this.W.half, nch = Math.ceil(this.W.size / CHUNK);   // key ci·64 + cj: to a 2,560 m grid
       items.forEach((p, k) => {
-        const ci = Math.min(NCH - 1, Math.max(0, Math.floor((p.x + HALF) / CHUNK))), cj = Math.min(NCH - 1, Math.max(0, Math.floor((p.z + HALF) / CHUNK)));
+        const ci = Math.min(nch - 1, Math.max(0, Math.floor((p.x + half) / CHUNK))), cj = Math.min(nch - 1, Math.max(0, Math.floor((p.z + half) / CHUNK)));
         const key = ci * 64 + cj; let b = buckets.get(key); if (!b) buckets.set(key, (b = [])); b.push(k);
       });
       for (const idx of buckets.values()) {
@@ -428,7 +456,7 @@ export class Scenery {
       }
       // meshes: full model (+ hull), tree proxy, shadow-only casters
       const inst = (geo, mat, cast) => {
-        const m = new THREE.InstancedMesh(geo, mat, n);
+        const m = this.own(new THREE.InstancedMesh(geo, mat, n));
         m.count = 0; m.visible = false; m.frustumCulled = false;
         m.castShadow = cast; m.receiveShadow = true;
         m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -452,7 +480,7 @@ export class Scenery {
         // its own material: no hull while the eye is inside this model's radial profile (in a pine tier, a bush, a crown)
         const olm = olVariant(kind, band, 0, null, type, cut);
         setHullProfile(olm, radialProfile(model.ol));
-        const om = new THREE.InstancedMesh(model.ol, olm, n);   // own instance buffer: only the items inside the hull's fade end
+        const om = this.own(new THREE.InstancedMesh(model.ol, olm, n));   // own instance buffer: only the items inside the hull's fade end
         om.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         om.count = 0; om.visible = false; om.frustumCulled = false; om.castShadow = false; om.raycast = () => {}; om.userData.scatter = type; om.renderOrder = 2;
         this.root.add(om); this.meshes.push(om);
@@ -466,7 +494,7 @@ export class Scenery {
         L.m1.onBeforeShadow = function () { this.userData.full = this.count; this.count = L.n1s; };
         L.m1.onAfterShadow = function () { this.count = this.userData.full; };
         if (base.ol && model.ol) {   // the proxy's own outline hull (shares the proxy's instance buffer and count)
-          const pm = new THREE.InstancedMesh(outlineGeometry([pg]), olVariant(kind, band, 1, range), n);
+          const pm = this.own(new THREE.InstancedMesh(this.own(outlineGeometry([pg])), olVariant(kind, band, 1, range), n));
           pm.instanceMatrix = L.m1.instanceMatrix;
           pm.renderOrder = 2;
           pm.count = 0; pm.visible = false; pm.frustumCulled = false; pm.castShadow = false; pm.raycast = () => {}; pm.userData.scatter = type;
@@ -612,8 +640,8 @@ export class Scenery {
   buildBuildings() {
     const W = this.W;
     const big = mats().big;
-    const A = houseA(), B = houseB(), S = shopModel();
-    for (const h of W.houses) {
+    const A = this.ownBuilt(houseA()), B = this.ownBuilt(houseB()), S = W.shop ? this.ownBuilt(shopModel()) : null;
+    for (const h of W.houses || []) {
       const g = meshWithOutline(h.type === 'house_a' ? A : B, big.m, big.ol, { receive: true });
       g.position.set(h.x, h.y - 0.05, h.z);
       g.rotation.y = h.rot;
@@ -628,7 +656,9 @@ export class Scenery {
   }
   buildGreatTree() {
     const W = this.W;
+    if (!W.greatTree) return;   // another realm (S-021): no Great Tree, no tree, boughs or crown
     const parts = greatTreeParts();
+    for (const k of ['trunk', 'canopy', 'bloom', 'sleepy', 'awake']) this.ownBuilt(parts[k]);
     const g = new THREE.Group();
     g.position.set(W.greatTree.x, W.greatTree.y - 0.1, W.greatTree.z);
     g.userData.cull = { dist: Infinity };
@@ -645,9 +675,9 @@ export class Scenery {
     this.greatTree = { group: g, canopy, bloom, sleepy, awake, branchEnds: parts.branchEnds, height: 14 };
     // Prefer the art pipeline's GLBs when present (sleepy + bloom); procedural parts stay as fallback.
     const sh = W.greatTree.scaleHeight;   // WP9 sets it in world.js (≈ 19.8 m); absent → the manifest height
-    const glbA = makeModel('great_tree', { outline: 'big', occ: true, receive: true, height: sh });
+    const glbA = this.ownModel(makeModel('great_tree', { outline: 'big', occ: true, receive: true, height: sh }));
     if (glbA) {
-      const glbB = makeModel('great_tree_bloom', { outline: 'big', occ: true, receive: true, height: sh && sh * bloomK() });
+      const glbB = this.ownModel(makeModel('great_tree_bloom', { outline: 'big', occ: true, receive: true, height: sh && sh * bloomK() }));
       g.children.slice().forEach((c) => (c.visible = false));
       g.add(glbA.group);
       if (glbB) { glbB.group.visible = false; g.add(glbB.group); }
@@ -686,7 +716,7 @@ export class Scenery {
       gb.add(tube, B.bark);
       return { ...b, i: bi, az, R, c: at(R, B.y1 * H), on: false, t: B.grow };
     });
-    const built = gb.build();
+    const built = this.ownBuilt(gb.build());
     const bark = mats().big;
     const branch = meshWithOutline(built, bark.m, bark.ol, { cast: false });
     g.add(branch);
@@ -694,17 +724,18 @@ export class Scenery {
     const card = (v0) => {
       const q1 = new THREE.PlaneGeometry(B.card, B.card), q2 = q1.clone();
       q2.rotateY(Math.PI / 2);
-      const geo = mergeGeometries([q1, q2]);
+      const geo = this.own(mergeGeometries([q1, q2]));
+      q1.dispose(); q2.dispose();
       const uv = geo.attributes.uv;
       for (let i = 0; i < uv.count; i++) uv.setY(i, v0 + uv.getY(i) * (1 - v0));
       return geo;
     };
-    const leafTex = Assets.billboards.gt_foliage_card_b ? Assets.tex('gt_foliage_card_b') : leafFallback();
-    const bloomTex = Assets.billboards.tree_blossom_cluster ? Assets.tex('tree_blossom_cluster') : blossomFallback();
-    const cardMat = (map) => { const m = toonMat({ map, vc: false, side: THREE.DoubleSide }); m.alphaTest = 0.5; return m; };
+    const leafTex = Assets.billboards.gt_foliage_card_b ? Assets.tex('gt_foliage_card_b') : this.own(leafFallback());
+    const bloomTex = Assets.billboards.tree_blossom_cluster ? Assets.tex('tree_blossom_cluster') : this.own(blossomFallback());
+    const cardMat = (map) => { const m = this.own(toonMat({ map, vc: false, side: THREE.DoubleSide })); m.alphaTest = 0.5; return m; };
     const n = BOUGHS.length * B.cards;
-    const leaf = new THREE.InstancedMesh(card(Assets.billboards.gt_foliage_card_b ? 0.5 : 0), cardMat(leafTex), n);
-    const bloom = new THREE.InstancedMesh(card(0), cardMat(bloomTex), n);
+    const leaf = this.own(new THREE.InstancedMesh(card(Assets.billboards.gt_foliage_card_b ? 0.5 : 0), cardMat(leafTex), n));
+    const bloom = this.own(new THREE.InstancedMesh(card(0), cardMat(bloomTex), n));
     leaf.name = 'boughLeaf'; bloom.name = 'boughBlossom';
     // per card: an offset inside the ball and an orientation, from hash2(bough, k, 7…) (no RNG)
     const cards = [];
@@ -783,8 +814,8 @@ export class Scenery {
   }
   buildBridges() {
     const solid = mats().solid;
-    for (const br of this.W.bridges) {
-      const built = bridgeGeo(br);
+    for (const br of this.W.bridges || []) {
+      const built = this.ownBuilt(bridgeGeo(br));
       const g = meshWithOutline(built, solid.m, solid.ol, { receive: true });
       g.userData.cull = { dist: Infinity };   // built in world coordinates (origin at 0, 0): never by distance
       this.root.add(g);
@@ -793,6 +824,7 @@ export class Scenery {
   buildChests() {
     const solid = mats().solid;
     const parts = { coins: chestParts(false), heart: chestParts(true) };
+    for (const p of Object.values(parts)) { this.ownBuilt(p.body); this.ownBuilt(p.lid); }
     for (const c of this.W.chests) {
       const p = parts[c.kind];
       const g = new THREE.Group();
@@ -814,7 +846,7 @@ export class Scenery {
   buildShells() {
     const shells = this.W.shells || [];
     if (!shells.length) return;
-    const model = rainbowShellModel(), mat = toonMat({ glow: true, glowBase: 0.35, rim: 0.6 }), ol = mats().solid.ol;
+    const model = rainbowShellModel(), mat = this.own(toonMat({ glow: true, glowBase: 0.35, rim: 0.6 })), ol = mats().solid.ol;
     for (const sh of shells) {
       const g = new THREE.Group(), spin = meshWithOutline(model, mat, ol, { cast: false });
       spin.scale.setScalar(2.4);
@@ -837,7 +869,7 @@ export class Scenery {
     if (!list.length) return;
     const m = paradeLanternModels(), postMat = mats().solid.m, ol = mats().solid.ol;
     for (const it of list) {
-      const g = new THREE.Group(), mat = toonMat({ glow: true, glowBase: 0, rim: 0.5 });
+      const g = new THREE.Group(), mat = this.own(toonMat({ glow: true, glowBase: 0, rim: 0.5 }));
       g.add(meshWithOutline(m.post, postMat, ol, { cast: false }));
       const paper = meshWithOutline(m.paper, mat, ol, { cast: false });
       g.add(paper);
@@ -864,15 +896,16 @@ export class Scenery {
     const keys = { woods: 'boss_shroom', shores: 'boss_crab', peaks: 'boss_frost' }, tint = { woods: 0xb07ad8, shores: 0xff7a5a, peaks: 0xc8ecff };
     const box = new THREE.Box3(), size = new THREE.Vector3();
     for (const [id, [x, z, ry]] of Object.entries(PLUSHIE_SPOTS)) {
-      const m = makeModel(keys[id], { outline: 'prop', cast: false, height: 1 });
+      const m = this.ownModel(makeModel(keys[id], { outline: 'prop', cast: false, height: 1 }));
       let o;
       if (m) {
         o = m.group;
         box.setFromObject(o); box.getSize(size);   // fit the 1 m model inside the plushie's box, feet on the counter
         o.scale.setScalar(Math.min(PLUSHIE_SIZE.h / Math.max(size.y, 1e-3), PLUSHIE_SIZE.w / Math.max(size.x, size.z, 1e-3)));
       } else {
-        const mat = toonMat({ color: tint[id], rim: 0.6 });
+        const mat = this.own(toonMat({ color: tint[id], rim: 0.6 }));
         o = meshWithOutline(new THREE.SphereGeometry(PLUSHIE_SIZE.w * 0.45, 12, 8), mat, mats().solid.ol, { cast: false });
+        this.own(o.userData.mesh.geometry);
         o.position.y = PLUSHIE_SIZE.w * 0.4;
         o = new THREE.Group().add(o);
       }
@@ -889,7 +922,7 @@ export class Scenery {
   buildSecrets() {
     const list = this.W.secrets || [];
     if (!list.length) return;
-    const mat = toonMat({ glow: true, glowBase: 0.15, rim: 0.6 }), ol = mats().solid.ol;
+    const mat = this.own(toonMat({ glow: true, glowBase: 0.15, rim: 0.6 })), ol = mats().solid.ol;
     for (const it of list) {
       const m = secretModel(it.id);
       if (!m) continue;
@@ -912,14 +945,14 @@ export class Scenery {
   buildReasons() {
     const list = (this.W.reasons || []).filter((it) => it.x != null);
     if (!list.length) return;
-    const mat = toonMat({ glow: true }), ol = mats().solid.ol;
-    const flat = (map, color) => toonMat({ vc: false, map, color, glow: true });   // a decal / textured disc (no vertex colours)
+    const mat = this.own(toonMat({ glow: true })), ol = mats().solid.ol;
+    const flat = (map, color) => this.own(toonMat({ vc: false, map, color, glow: true }));   // a decal / textured disc (no vertex colours)
     for (const it of list) {
       const g = new THREE.Group();
       g.name = 'reason_' + it.id;
       const R = { group: g, data: it };
       // an owner GLB in its manifest slot (reason_<kind>) replaces the code-built model; the scarf sways by its `scarf` node
-      const glb = REASON_GLB[it.kind] && Assets.has('models', REASON_GLB[it.kind]) ? makeModel(REASON_GLB[it.kind], { outline: 'prop' }) : null;
+      const glb = REASON_GLB[it.kind] && Assets.has('models', REASON_GLB[it.kind]) ? this.ownModel(makeModel(REASON_GLB[it.kind], { outline: 'prop' })) : null;
       if (glb) {
         g.add(glb.group);
         const sw = glb.group.getObjectByName('scarf');
@@ -943,10 +976,10 @@ export class Scenery {
         g.add(h);
       } else if (it.kind === 'tally') {
         let tex = Assets.billboards.reason_tally || null;
-        if (!tex) { tex = new THREE.CanvasTexture(tallyCanvas()); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; }
+        if (!tex) { tex = this.own(new THREE.CanvasTexture(tallyCanvas())); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; }
         const m = flat(tex, 0xffffff);
         m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
-        const q = new THREE.Mesh(new THREE.PlaneGeometry(TALLY_SIZE.w, TALLY_SIZE.h), m);
+        const q = new THREE.Mesh(this.own(new THREE.PlaneGeometry(TALLY_SIZE.w, TALLY_SIZE.h)), m);
         q.renderOrder = 2;
         g.add(q);
       } else continue;

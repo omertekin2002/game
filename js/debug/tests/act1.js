@@ -177,7 +177,7 @@ async function handover(t, id) {
   t.ok(until(t, () => !game.fight, 5 * 60) >= 0 && game.vines[id].target === 0, 'the fight ends, the vines drop');
   // budgets per view: the arena after the win (recorded, FP)
   const r = game.renderer;
-  game.render(1, 0); r.info.autoReset = false; r.info.reset(); r.render(game.scene, game.camera); r.info.autoReset = true;
+  game.render(1, 0); const ar = r.info.autoReset; r.info.autoReset = false; r.info.reset(); r.render(game.scene, game.camera); r.info.autoReset = ar;
   t.note('arenaAfterWin', { calls: r.info.render.calls, tris: r.info.render.triangles });
 }
 
@@ -226,10 +226,10 @@ function sight(game, name) {
 function mainCalls(game) {
   const r = game.renderer;
   game.render(1, 0);
-  const au = r.shadowMap.autoUpdate;
+  const au = r.shadowMap.autoUpdate, ar = r.info.autoReset;   // the loop runs with autoReset off (main.js): put it back
   r.shadowMap.autoUpdate = false; r.info.autoReset = false; r.info.reset();
   r.render(game.scene, game.camera);
-  r.info.autoReset = true; r.shadowMap.autoUpdate = au;
+  r.info.autoReset = ar; r.shadowMap.autoUpdate = au;
   return r.info.render.calls;
 }
 
@@ -503,10 +503,10 @@ export default function register(suite) {
       t.ok(game.watchers && game.watchers.length === 3, 'the watchers stay through the card');
       const r = game.renderer, main = () => {
         game.render(1, 0);
-        const au = r.shadowMap.autoUpdate;
+        const au = r.shadowMap.autoUpdate, ar = r.info.autoReset;
         r.shadowMap.autoUpdate = false; r.info.autoReset = false; r.info.reset();
         r.render(game.scene, game.camera);
-        r.info.autoReset = true; r.shadowMap.autoUpdate = au;
+        r.info.autoReset = ar; r.shadowMap.autoUpdate = au;
         return { calls: r.info.render.calls, tris: r.info.render.triangles };
       };
       const withW = main();

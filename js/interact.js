@@ -156,6 +156,8 @@ export const InteractMixin = {
     const pl = this.player;
     pl.endSwing();          // E mid-swing: the swing stops here (talking pauses the world; no hits during it)
     pl.vel.set(0, 0);
+    // a debug realm's way back (S-021): straight into the realm swap (no look assist: the swap sets the look)
+    if (t.kind === 'portal-debug') { this.events.emit(EV.INTERACT, { kind: t.kind, target: o }); if (this.realms) this.realms.enter(o.to, o.spawn, 'portal'); return; }
     this.faceSubject(t.px ?? t.x, t.py ?? (t.y ?? pl.pos.y) + 0.8, t.pz ?? t.z); // FP eases onto the aim point (NPC face, sign board, lid…)
     this.events.emit(EV.INTERACT, { kind: o instanceof NPC ? (o.def.shop ? 'shop' : 'npc') : o instanceof Boss ? 'guardian' : t.kind === 'reason' || t.kind === 'pouch' ? t.kind : o.kind, target: o });
     if (o instanceof NPC) return this.talkTo(o);

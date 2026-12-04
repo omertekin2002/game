@@ -88,6 +88,14 @@ const perf = {
     this.onResize();
     game.registerDebug('perf', this.debugApi());
   },
+  /** S-020: what WP7 reads from the world: the near grass grows from W, and the object culler and the light list are
+   *  scanned again at the next frame (the new Scenery's root, and what the modules after this one build in their own
+   *  onWorld) */
+  onWorld(W) {
+    if (this.grass) this.grass.setWorld(W);
+    this._objScan = 0;
+    this.lastLightScan = -1e9;
+  },
   onResize() { const r = this.game.renderer; r.getDrawingBufferSize(_sz); setBufferSize(_sz.x, _sz.y); },
   contextLost() { this.ctxLost = true; },
   contextRestored() {
@@ -373,15 +381,17 @@ const perf = {
    *  too, plus the dynamic-resolution quad. KHR_parallel_shader_compile is unsupported here: a program compiled later is a
    *  synchronous hitch. Instanced meshes draw one instance and the main view a 16 px corner (programs and uploads do not
    *  depend on either), so the GPU is not left chewing on four full-island frames when the title comes up.
-   *  `between(lightsOn)` (async, optional) runs after each light set: main.js moves the loading bar there */
-  async warmup(renderer, scene, camera, between = null) {
+   *  `between(lightsOn)` (async, optional) runs after each light set: main.js moves the loading bar there. `roots` (an
+   *  Object3D or a list; default the scene) limits the forcing above to what is new (a realm swap's view, S-021): the
+   *  rest of the scene draws as it is, its programs already warm */
+  async warmup(renderer, scene, camera, between = null, roots = null) {
     const game = this.game;
     this.computeView(camera);
     if (game.scenery && game.scenery.cull) game.scenery.cull(this.view, true);
     if (this.grass) this.grass.update(camera, 0, true);
     this.scanLights(true);
     const counts = new Map(), forced = [], culled = [];
-    scene.traverse((o) => {
+    for (const root of roots ? [].concat(roots) : [scene]) root.traverse((o) => {
       // hidden instanced meshes, the near grass and objects their owner shows later (userData.warm: S-011's healed parts)
       if ((o.isInstancedMesh || o.userData.grass || o.userData.warm) && !o.visible) { forced.push(o); o.visible = true; }
       if (o.isInstancedMesh) { counts.set(o, o.count); o.count = 1; }

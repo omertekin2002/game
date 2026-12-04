@@ -10,6 +10,8 @@ export function wrapAngle(a) { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; ret
 export const angDiff = (a, b) => wrapAngle(b - a);
 export function dampAngle(a, b, lambda, dt) { return a + angDiff(a, b) * (1 - Math.exp(-lambda * dt)); }
 export const len2 = (x, z) => Math.sqrt(x * x + z * z);
+/** a Map key for grid cell (a, b) of any spatial hash: unique for a, b in −1024..3071 (±4 km with 4 m cells) */
+export const hashKey = (a, b) => (a + 1024) * 4096 + (b + 1024);
 
 // One angle convention everywhere: yaw = atan2(dx, dz) (0 looks +Z / south, π looks −Z / north), pitch + = up.
 export const fwdXZ = (yaw) => ({ x: Math.sin(yaw), z: Math.cos(yaw) });

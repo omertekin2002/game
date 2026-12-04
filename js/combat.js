@@ -28,10 +28,11 @@ import { sfx } from './core.js';
 import { CFG } from './data.js';
 import { Pickup } from './entities.js';
 import { EV } from './events.js';
-import { rand, pick, clamp, wrapAngle, yawOf, angDiff, Ease } from './util.js';
+import { rand, pick, clamp, wrapAngle, yawOf, angDiff, Ease, hashKey } from './util.js';
 import { combat as TC, view as TV } from './tune.js';
 import { STEP } from './clock.js';
 import { GATES, gateFlag } from './gates.js';
+import { REALMS } from './realms/index.js';
 
 const _v = new THREE.Vector3(), _q = new THREE.Vector3(), _hb = {}, _aim = {}, _probe = {}, _kd = { x: 0, z: 0 }, _near = [];
 const D2R = Math.PI / 180;
@@ -145,13 +146,22 @@ export function hudFields(e) {
   return e;
 }
 
+/** where Pip wakes after "Pip got dizzy!" (docs/roadmap/bible/systems.md#dizzy-rules) → { x, z, facing, spawn, toast }:
+ *  home by the Great Tree (LOCKED line); any other realm at its arrival spawn, "Pip woke up by the <spawn name>." */
+export function wakeSpot(W) {
+  const id = (W && W.realm) || 'home';
+  if (id === 'home') return { x: W.spawn.x, z: W.spawn.z, facing: Math.PI, spawn: null, toast: 'Pip woke up by the Great Tree.' };
+  const R = REALMS[id], key = R && W.spawns && W.spawns[R.arrive] ? R.arrive : null, s = key ? W.spawns[key] : W.spawn;
+  return { x: s.x, z: s.z, facing: s.facing ?? Math.PI, spawn: key, toast: `Pip woke up by the ${s.name || 'start'}.` };
+}
+
 export const CombatMixin = {
   buildCuttables() {
     const W = this.world;
     this.cutHash = new Map();
     const add = (o, kind) => {
       o.cutKind = kind;
-      const key = (Math.floor(o.x / 4) + 100) * 1000 + (Math.floor(o.z / 4) + 100);
+      const key = hashKey(Math.floor(o.x / 4), Math.floor(o.z / 4));
       let a = this.cutHash.get(key);
       if (!a) this.cutHash.set(key, (a = []));
       a.push(o);
@@ -168,7 +178,7 @@ export const CombatMixin = {
     out.length = 0;
     const x0 = Math.floor((x - r) / 4), x1 = Math.floor((x + r) / 4), z0 = Math.floor((z - r) / 4), z1 = Math.floor((z + r) / 4);
     for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
-      const arr = this.cutHash.get((a + 100) * 1000 + (b + 100));
+      const arr = this.cutHash.get(hashKey(a, b));
       if (arr) for (const o of arr) if (!o.cut) out.push(o);
     }
     return out;
@@ -523,16 +533,17 @@ export const CombatMixin = {
         for (const p of this.projectiles) p.pop(false);
         this.enemies = []; this.projectiles = [];
         S.hp = S.maxHp;
-        const W = this.world;
-        pl.place(W.spawn.x, W.spawn.z, Math.PI);
+        const w = wakeSpot(this.world);
+        pl.place(w.x, w.z, w.facing);
         pl.iframes = 1.5;
-        this.view.setLook(Math.PI, this.defaultPitch()); // under the fade: wake up looking north, nothing visible pops
+        this.view.setLook(w.facing, this.defaultPitch()); // under the fade: wake up looking north (home), nothing visible pops
         this.view.snap();
         this.clock.resetPhase();
         this.ui.setDizzy(false);
         this.updateMusic(true);
+        if (this.realms) this.realms.lastSpawn = w.spawn;
         this.events.emit(EV.RESPAWN, {});
-      }, () => this.ui.toast('Pip woke up by the Great Tree.'));
+      }, () => this.ui.toast(wakeSpot(this.world).toast));
     }
   },
   killEnemy(e) {

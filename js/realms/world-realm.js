@@ -1,0 +1,84 @@
+// RealmWorld: a World built by a realm recipe instead of the home island's generator (S-018,
+// docs/roadmap/bible/systems.md#realms). It reuses World's grid, queries, collision and reachability, and runs a short
+// recipe pipeline in place of World.generate(). Nothing here changes how World behaves for home.
+import { World } from '../world.js';
+import { smoothstep } from '../util.js';
+
+/** recipe name → class extending RealmWorld; each recipe module registers itself (js/realms/recipes/<recipe>.js) */
+export const RECIPES = {};
+
+export class RealmWorld extends World {
+  /** R: the realm's REALMS entry; o.seed overrides R.seed */
+  constructor(R, o = {}) {
+    super(o.seed ?? R.seed, { size: R.size });
+    this.realm = R.id;
+    this.R = R;
+    this.spawns = {};      // id → { x, z, facing } (the recipe fills it; R.arrive names the default)
+    this.portals = [];
+    this.arenas = {};
+    this.landmarks = [];
+    this.pedestal = null;
+    this.greatTree = null;
+    this.paths = {};
+    // home-only fields that World methods or the runtime read: safe empties (S-020 teaches the modules about realms)
+    this.meadowCenter = null;
+    this.plaza = null;
+    this.woodsGaps = { clearings: [], trails: [] };
+    this.islets = [];
+  }
+
+  /** the recipe pipeline, each stage timed in genT. o: the generateRealm options (reserved for post-passes) */
+  generate(o = {}) {
+    const t0 = performance.now();
+    const T = (this.genT = {});
+    let tl = t0;
+    const lap = (k) => { const n = performance.now(); T[k] = +(n - tl).toFixed(1); tl = n; };
+    this.terrain();
+    this.computeSlope(); lap('terrain');
+    this.regions(); lap('regions');
+    this.places(); lap('places');
+    this.reachability(); lap('reach');
+    this.computeSlope();
+    this.splat();
+    this.buildColliderHash();
+    this.anchors(); lap('splat');
+    if (o.postPasses !== false) { this.postPasses(o); lap('post'); }
+    this.RW = this.pathH = this.flatF = this.trailD = this.D = null;   // generation-only, as on home (World.generate)
+    this.genMs = performance.now() - t0;
+  }
+
+  // ---- stages: a recipe overrides what it needs
+  /** fill H (sea level 0) */
+  terrain() {}
+  /** fill reg; the default is region 0 everywhere (until S-027 gives realms their own region tables, region 0 reads as
+   *  home's village: no enemies, the village theme) */
+  regions() { this.reg.fill(0); }
+  /** props, decoration, interactables, chests and the spawns. W.spawn must be set here: reachability() seeds from it */
+  places() {}
+  /** splatA / splatB from the height alone: slot 0 (grass) at h ≥ hi, slot 3 (sand) at h ≤ lo, smoothstep between */
+  splat(lo = 0.3, hi = 0.6) {
+    const { n, H, splatA, splatB } = this;
+    splatA.fill(0); splatB.fill(0);
+    for (let k = 0; k < n * n; k++) {
+      const g = smoothstep(lo, hi, H[k]);
+      splatA[k * 4] = g; splatA[k * 4 + 3] = 1 - g;
+    }
+  }
+  /** what the runtime reads after generation: each spawn's ground height */
+  anchors() {
+    for (const id in this.spawns) { const s = this.spawns[id]; s.y = this.ground(s.x, s.z); }
+  }
+  /** post-passes on their own RNG streams (none yet) */
+  postPasses() {}
+
+  // ---- World overrides for what is home-specific
+  /** reachability targets: every spawn, chest, interactable and portal */
+  reachTargets() {
+    const T = [];
+    for (const id in this.spawns) T.push({ name: 'spawn ' + id, x: this.spawns[id].x, z: this.spawns[id].z });
+    for (const c of this.chests) T.push({ name: 'chest ' + c.id, x: c.x, z: c.z, adj: true });
+    for (const it of this.interact) T.push({ name: it.kind, x: it.x, z: it.z, adj: true });
+    for (const p of this.portals) T.push({ name: 'portal ' + (p.id ?? ''), x: p.x, z: p.z, adj: true });
+    return T;
+  }
+}

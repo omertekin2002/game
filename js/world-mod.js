@@ -1,4 +1,6 @@
-// WP9 world content at eye level (module wp9-world). Everything here is presentation built once at attach: the Great
+// WP9 world content at eye level (module wp9-world). Everything here is presentation built from the world in onWorld
+// (S-020: from attach, and again for a new or rebuilt world, disposing the old build first; none of it without its
+// anchors in W: no landmarks, no signs, no lamps → nothing built for them): the Great
 // Tree's crown (lobes, hanging leaf cards, lanterns, ivy over the back face), the four region landmarks (+ windmill
 // sails, lighthouse beam), painted sign boards / signpost arms / waymarker icons (CanvasTexture atlases ≤ 512 px),
 // window interior cards that glow at night, plaza bunting, lamp light pools, path-edge stones, arena edge rings (+ the
@@ -126,6 +128,7 @@ function canvas(w, h) {
 }
 function canvasTex(c, srgb = true) {
   const t = new THREE.CanvasTexture(c);
+  t.userData.wp9 = true;   // made by this module's build: freed with it (disposeWorld)
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = Math.min(8, Assets.maxAniso || 4);
   return t;
@@ -150,19 +153,16 @@ function drawIconFallback(x, id, cx, cy, r) {
   else { x.beginPath(); x.arc(cx, cy, r * 0.3, 0, TAU); x.fill(); }
 }
 
+/** what one build of the world is (S-021: kept whole for a resident parent realm, stashBuild) */
+const BUILD_KEYS = ['root', 'crown', 'lanternHalos', 'landmarkObjs', 'moss', 'beam', 'beamDay', 'signTex', 'iconTex', 'signCanvas', 'iconCanvas', 'redrawSigns', 'signBoards',
+  'waymarkIcons', 'windows', 'bunting', 'buntingStrings', 'pools', 'edgeStones', 'lampMesh', 'waymarkPosts', 'gates', 'sockets', 'frog', 'anim', 'spans', 'keep', 'stats'];
+
 // ------------------------------------------------------------------ the module
 const mod = {
   name: 'wp9-world',
   attach(game) {
     this.game = game;
-    this.root = new THREE.Group();
-    this.root.name = 'wp9';
-    game.scene.add(this.root);
-    this.anim = [];               // per-frame animators fn(t, dt)
     this.heal = { lamp: 0, crystal: 0, cairn: null };   // S-011 state (healSet); cairn: the crystal's world point
-    this.spans = [];              // island-wide world-space meshes the module culls itself (spanCull)
-    this.stats = {};
-    const tryBuild = (k, f) => { try { f.call(this, game); } catch (e) { this.stats[k + 'Error'] = String(e && e.message || e); if (G.debugOn) console.error('[Starseed] wp9 ' + k, e); } };
     const lmOpts = { glow: true, nightGlow: true, glowBase: TW_LM.glowBase, nightGlowAmt: 2.2, occ: true, nearFade: true };
     this.mats = {
       solid: toonMat({ glow: true }), ring: toonMat(lmOpts),
@@ -171,6 +171,39 @@ const mod = {
       lmShores: capFog(healMask(toonMat(lmOpts), HEAL.lampLo), TW.landmarkFogCap), lmPeaks: capFog(healMask(toonMat(lmOpts), HEAL.crystalLo), TW.landmarkFogCap),
       olProp: sharedOutline('prop'), olBig: sharedOutline('big'),
     };
+    const ev = game.events;
+    ev.on(EV.INTERACT, (p) => { if (p && p.kind === 'well' && this.frog) this.frog.waveT = 2.2; });
+    ev.on(EV.BOSS_INTRO, (p) => this.gate(p && p.id, true));
+    ev.on(EV.BOSS_FIGHT, (p) => this.gate(p && p.id, true));
+    ev.on(EV.FIGHT_END, (p) => this.gate(p && p.id, false));
+    this.registerDebug(game);
+    this.onWorld(game.world, null);
+  },
+  /** S-020: everything this module shows of the world, built from W (game.world, game.scenery: the Great Tree's crown
+   *  hangs on the built tree's group) after the old build is disposed. The materials (this.mats), the listeners and the
+   *  heal values stay; the glow-moss, the lamp's day state and a rising arena gate come back as they were */
+  onWorld(W, prev) {
+    const game = this.game, mossOn = !!(this.moss && this.moss.shown), gates = this.gates || {};
+    // S-021: a realm swap's resident parent (game.realms.resident) keeps its build, out of the scene, and gets it back on
+    // return with nothing built again; a kept build whose World is no longer resident is freed
+    const res = game.realms ? game.realms.resident : null;
+    if (this.kept && this.kept.W !== res && this.kept.W !== W) this.disposeKept();
+    if (prev && prev !== W && prev === res && this.root) { this.disposeKept(); this.stashBuild(prev); } else this.disposeWorld();
+    if (this.kept && this.kept.W === W) {
+      this.unstashBuild();
+      this.healSet('moss', !!(this.moss && this.moss.shown));
+      this.healSet('lamp', this.heal.lamp);
+      return;
+    }
+    this.root = new THREE.Group();
+    this.root.name = 'wp9';
+    game.scene.add(this.root);
+    this.anim = [];               // per-frame animators fn(t, dt)
+    this.spans = [];              // island-wide world-space meshes the module culls itself (spanCull)
+    this.keep = new Set();        // cached geometries the build draws (props.js caches): never freed by disposeWorld
+    this.stats = {};
+    this.heal.cairn = null;
+    const tryBuild = (k, f) => { try { f.call(this, game); } catch (e) { this.stats[k + 'Error'] = String(e && e.message || e); if (G.debugOn) console.error('[Starseed] wp9 ' + k, e); } };
     tryBuild('lamps', this.buildLamps);
     tryBuild('tree', this.fixFallbackTree);
     tryBuild('crown', this.buildCrown);
@@ -184,12 +217,65 @@ const mod = {
     tryBuild('arenas', this.buildArenaEdges);
     tryBuild('sockets', this.buildSockets);
     tryBuild('frog', this.buildFrog);
-    const ev = game.events;
-    ev.on(EV.INTERACT, (p) => { if (p && p.kind === 'well' && this.frog) this.frog.waveT = 2.2; });
-    ev.on(EV.BOSS_INTRO, (p) => this.gate(p && p.id, true));
-    ev.on(EV.BOSS_FIGHT, (p) => this.gate(p && p.id, true));
-    ev.on(EV.FIGHT_END, (p) => this.gate(p && p.id, false));
-    this.registerDebug(game);
+    if (prev === W) for (const id in this.gates) { const o = gates[id], q = this.gates[id]; if (o) { q.k = o.k; q.target = o.target; q.g.position.y = -0.55 + q.k * 0.55; q.g.visible = q.k > 0.001; } }
+    this.healSet('moss', mossOn);
+    this.healSet('lamp', this.heal.lamp);   // the new beam's day uniform
+  },
+  /** S-021: the current build, as it is, out of the scene into this.kept (for World W, the resident parent) */
+  stashBuild(W) {
+    const k = (this.kept = { W, cairn: this.heal.cairn, f: {} });
+    for (const key of BUILD_KEYS) { k.f[key] = this[key]; this[key] = null; }
+    for (const o of [k.f.root, k.f.lanternHalos && k.f.lanternHalos.points]) if (o && o.parent) o.parent.remove(o);
+    this.anim = []; this.spans = []; this.heal.cairn = null;
+  },
+  /** S-021: the kept build back as the current one, in the scene (the crown hangs on the kept Great Tree, which the realm
+   *  swap put back); the lantern halos share the new lamp halos' pixel scale */
+  unstashBuild() {
+    const k = this.kept, game = this.game;
+    this.kept = null;
+    for (const key of BUILD_KEYS) this[key] = k.f[key];
+    this.heal.cairn = k.cairn;
+    if (this.root) game.scene.add(this.root);
+    const lh = this.lanternHalos;
+    if (lh) { game.scene.add(lh.points); if (game.halos) { lh.uScale = game.halos.uScale; lh.mat.uniforms.uScale = game.halos.uScale; } }
+  },
+  /** S-021: free the kept build (its World is no longer resident) */
+  disposeKept() {
+    if (!this.kept) return;
+    const cur = {};
+    for (const key of BUILD_KEYS) cur[key] = this[key];
+    for (const key of BUILD_KEYS) this[key] = this.kept.f[key];
+    this.kept = null;
+    this.disposeWorld();
+    for (const key of BUILD_KEYS) this[key] = cur[key];
+  },
+  /** S-020: the current build out of the scene (this.root, the crown on the Great Tree's group, the lantern halos) and
+   *  every geometry, material, instance buffer and canvas texture it made freed; the shared materials (this.mats, the
+   *  outline caches), the cached props.js geometries (this.keep) and the Assets textures stay */
+  disposeWorld() {
+    if (!this.root) return;
+    const shared = new Set([...Object.values(this.mats), sharedOutline('prop'), sharedOutline('big')]), keep = this.keep || new Set();
+    const objs = [], geos = new Set(), mats = new Set(), texs = new Set([this.signTex, this.iconTex]);
+    const collect = (o) => o.traverse((c) => {
+      objs.push(c);
+      if (c.geometry) geos.add(c.geometry);
+      for (const m of [].concat(c.material || [])) mats.add(m);
+    });
+    collect(this.root);
+    if (this.root.parent) this.root.parent.remove(this.root);
+    const cr = this.crown;
+    if (cr) for (const o of [cr.a, cr.b, cr.cards]) { if (o.parent) o.parent.remove(o); collect(o); }
+    if (this.lanternHalos) this.lanternHalos.dispose();
+    for (const m of mats) {
+      if (shared.has(m)) continue;
+      for (const k of ['map', 'emissiveMap']) if (m[k]) texs.add(m[k]);
+      m.dispose();
+    }
+    for (const g of geos) if (!keep.has(g)) g.dispose();
+    for (const o of objs) if (o.isInstancedMesh) o.dispose();   // its instance buffers
+    for (const t of texs) if (t && t.userData && t.userData.wp9) t.dispose();
+    for (const k of ['root', 'crown', 'lanternHalos', 'landmarkObjs', 'moss', 'beam', 'beamDay', 'signTex', 'iconTex', 'signCanvas', 'iconCanvas', 'redrawSigns', 'signBoards', 'waymarkIcons', 'windows', 'bunting', 'buntingStrings', 'pools', 'edgeStones', 'lampMesh', 'waymarkPosts', 'gates', 'sockets', 'frog']) this[k] = null;
+    this.anim = []; this.spans = [];
   },
   /** old saves: a saved position inside a prop that did not exist when it was saved goes to the nearest free spot */
   onSession(isNew) {
@@ -227,14 +313,14 @@ const mod = {
    *  and re-place the bloom seeds that game.js hung from it before this module ran */
   fixFallbackTree(game) {
     const T = game.scenery.greatTree, W = game.world;
-    if (!T || T.glb) return;
+    if (!T || T.glb || !W.greatTree) return;
     T.height = W.greatTree.scaleHeight;
     W.fitTreeColliders(null, T.height);
     (game.treeSeeds || []).forEach((g, i) => { const e = T.branchEnds[i * 2]; if (e) g.position.set(W.greatTree.x + e[0] * 0.8, W.greatTree.y + e[1] - T.height * 0.086, W.greatTree.z + e[2] * 0.8); });
   },
   buildCrown(game) {
     const T = game.scenery.greatTree, W = game.world;
-    if (!T) return;
+    if (!T || !W.greatTree) return;   // a world without the Great Tree: no crown
     const H = W.greatTree.scaleHeight, sb = H * 0.6;
     // the GLB canopy's own colours (art §0.2 samples) and the bloom's lush greens
     const olive = [0x796724, 0x8a722a, 0x947b2d, 0x857028], lush = [0x5e9e36, 0x6aa83e, 0x7cbc48, 0x66a63a];
@@ -474,6 +560,7 @@ const mod = {
     g.visible = false;
     g.userData.warm = true;   // hidden until healed: WP7's boot warm-up still compiles its programs
     const M = healMossModel(H), mat = capFog(toonMat({ nearFade: true }), TW.landmarkFogCap);
+    this.keep.add(M.built.geo);
     mat.emissive.setHex(MOSS.glow);
     const moss = new THREE.Mesh(M.built.geo, mat);
     moss.castShadow = false; moss.receiveShadow = true;
@@ -564,7 +651,7 @@ const mod = {
     if (!cv || !ic) return;
     this.signCanvas = cv.c; this.iconCanvas = ic.c;
     const cells = {}, px = TW.signPx;
-    const signs = W.interact.filter((it) => it.kind === 'sign' && !it.signpost && it.prop);
+    const signs = (W.interact || []).filter((it) => it.kind === 'sign' && !it.signpost && it.prop);
     const sp = W.signpost;
     let ci = 0;
     const cell = (key, title, icon, arm) => { const i = ci++, cx = (i % 2) * px, cy = Math.floor(i / 2) * 128; cells[key] = { cx, cy, title, icon, arm }; return cells[key]; };
@@ -694,12 +781,12 @@ const mod = {
         else pushQuad(A, { x: c.x + n.x * 0.002, y: c.y, z: c.z + n.z * 0.002 }, r, up, w.w / 2, w.h / 2, n, uvOf(room, w.w / w.h), col, 1);
       });
     };
-    W.houses.forEach((h, k) => place(h, HOUSE_WINDOWS[h.type] || [], (i) => rooms[(k + i) % 4]));
+    (W.houses || []).forEach((h, k) => place(h, HOUSE_WINDOWS[h.type] || [], (i) => rooms[(k + i) % 4]));
     if (W.shop) place(W.shop, HOUSE_WINDOWS.shop, (i) => ['kitchen', 'library', 'bedroom', 'fireplace'][i % 4]);
     if (!A.pos.length) return;
     const m = toonMat({ map: tex, glow: true, nightGlow: true, glowBase: 0.08, nightGlowAmt: 1.15 });
     const mesh = new THREE.Mesh(rawGeo(A.pos, A.nor, A.uv, A.col, A.glow), m);
-    this.root.add(this.spanCull(mesh, W.houses.concat(W.shop ? [W.shop] : []).flatMap((b) => [b.x, b.z]), 110));
+    this.root.add(this.spanCull(mesh, (W.houses || []).concat(W.shop ? [W.shop] : []).flatMap((b) => [b.x, b.z]), 110));
     this.windows = mesh;
     this.stats.windows = A.pos.length / 3;
   },
@@ -716,7 +803,9 @@ const mod = {
 
   // ---------------------------------------------------------------- plaza bunting
   buildBunting(game) {
-    const W = game.world, T = W.greatTree, plaza = W.lamps.filter((l) => len2(l.x - W.plaza.x, l.z - W.plaza.z) < W.plaza.r + 1);
+    const W = game.world, T = W.greatTree;
+    if (!T || !W.plaza) return;   // strung from the plaza lamps to the Great Tree: neither, no bunting
+    const plaza = (W.lamps || []).filter((l) => len2(l.x - W.plaza.x, l.z - W.plaza.z) < W.plaza.r + 1);
     if (plaza.length < 2) return;
     // the tree's face looks south (+Z): no string may cross it in the spawn view. A south lamp's trunk end goes round to
     // the side of the trunk (≥ 75° off the face), and there is no lamp-to-lamp string across the south
@@ -757,7 +846,7 @@ const mod = {
 
   // ---------------------------------------------------------------- lamp light pools
   buildLightPools(game) {
-    const W = game.world, lamps = W.lamps;
+    const W = game.world, lamps = W.lamps || [];
     if (!lamps.length) return;
     const geo = new THREE.CircleGeometry(3, 24);
     geo.rotateX(-Math.PI / 2);
@@ -809,8 +898,9 @@ const mod = {
    *  40 m chunk (props.js PROP_KIND has no `lamp`, so scatter.js skips them). Same model and material as scatter's
    *  'glow' kind; never culled (C10) */
   buildLamps(game) {
-    const lamps = game.world.lamps, model = propModel('lamp');
+    const lamps = game.world.lamps || [], model = propModel('lamp');
     if (!lamps.length || !model || PROP_KIND.lamp) return;
+    this.keep.add(model.geo).add(model.ol);
     const mat = toonMat({ glow: true, nightGlow: true, glowBase: 0.25, nightGlowAmt: 1.8 });
     const im = new THREE.InstancedMesh(model.geo, mat, lamps.length);
     lamps.forEach((l, i) => { _q.setFromAxisAngle(_v.set(0, 1, 0), l.rot || 0); _s.setScalar(l.s || 1); _m.compose(_v.set(l.x, l.y, l.z), _q, _s); im.setMatrixAt(i, _m); });
@@ -825,7 +915,9 @@ const mod = {
   buildWaymarkers(game) {
     const list = game.world.waymarkers || [];
     if (!list.length) return;
-    const built = waymarkerModel(), im = new THREE.InstancedMesh(built.geo, this.mats.solid, list.length), om = new THREE.InstancedMesh(built.ol, this.mats.olProp, list.length);
+    const built = waymarkerModel();
+    this.keep.add(built.geo).add(built.ol);
+    const im = new THREE.InstancedMesh(built.geo, this.mats.solid, list.length), om = new THREE.InstancedMesh(built.ol, this.mats.olProp, list.length);
     list.forEach((w, i) => { _q.setFromAxisAngle(_v.set(0, 1, 0), w.rot); _s.setScalar(1); _m.compose(_v.set(w.x, w.y, w.z), _q, _s); im.setMatrixAt(i, _m); });
     om.instanceMatrix = im.instanceMatrix; im.instanceMatrix.needsUpdate = true;
     im.computeBoundingSphere(); om.computeBoundingSphere();
@@ -842,7 +934,7 @@ const mod = {
   buildArenaEdges(game) {
     const W = game.world;
     this.gates = {};
-    for (const id in W.arenas) {
+    for (const id in W.arenas || {}) {
       const a = W.arenas[id], R = a.ring ? a.ring.R : a.r + 0.02, half = a.ring ? a.ring.gap : 0.36, ring = new GB(), gate = new GB();   // world.js a.ring: the stones' colliders
       const tone = id === 'peaks' ? [0x9aa4ae, 0xf6faff] : id === 'shores' ? [0xe8d2a8, 0xf5e6c8] : [0x9aa070, 0x8ab048];   // peaks: grey stone, snow caps (reads on snow)
       const n = a.ring ? a.ring.n : Math.round((TAU * R) / 0.62);
@@ -900,7 +992,7 @@ const mod = {
 
   // ---------------------------------------------------------------- the well frog
   buildFrog(game) {
-    const W = game.world, well = W.props.find((p) => p.type === 'well');
+    const W = game.world, well = (W.props || []).find((p) => p.type === 'well');
     if (!well) return;
     const GR = 0x8cbf4a, body = new GB(), arm = new GB();
     body.cyl(0.32, 0.32, 0.02, 0x7cc048, { y: 0.0, seg: 16, outline: false });

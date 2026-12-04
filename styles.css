@@ -751,11 +751,14 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 
 #loading { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #fff6e2, #f4dcb0); pointer-events: auto; transition: opacity 0.5s; }
 #loading.gone { opacity: 0; pointer-events: none; }
-#loading .lbg { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity 0.6s; }
-#loading.art .lbg { opacity: 1; }
-#loading .lveil { position: absolute; inset: 0; background: radial-gradient(ellipse 46% 40% at 50% 50%, rgba(255,246,226,0.55), rgba(255,246,226,0) 100%); }
-#loading .lstack { position: relative; text-align: center; padding: 18px 30px; max-width: calc(100vw - 32px); }
-#loading .lt { font-size: clamp(36px, 6vw, 58px); font-weight: 700; color: #fff8e6; text-shadow: 0 4px 0 #7a4b2a, 2px 2px 0 #7a4b2a, -2px 2px 0 #7a4b2a, 2px -2px 0 #7a4b2a, -2px -2px 0 #7a4b2a; }
+#realmcard { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #fff6e2, #f4dcb0); pointer-events: none;
+  opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0s linear 0.2s; }
+#realmcard.show { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 0.2s; }
+#loading .lbg, #realmcard .lbg { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity 0.6s; }
+#loading.art .lbg, #realmcard.art .lbg { opacity: 1; }
+#loading .lveil, #realmcard .lveil { position: absolute; inset: 0; background: radial-gradient(ellipse 46% 40% at 50% 50%, rgba(255,246,226,0.55), rgba(255,246,226,0) 100%); }
+#loading .lstack, #realmcard .lstack { position: relative; text-align: center; padding: 18px 30px; max-width: calc(100vw - 32px); }
+#loading .lt, #realmcard .lt { font-size: clamp(36px, 6vw, 58px); font-weight: 700; color: #fff8e6; text-shadow: 0 4px 0 #7a4b2a, 2px 2px 0 #7a4b2a, -2px 2px 0 #7a4b2a, 2px -2px 0 #7a4b2a, -2px -2px 0 #7a4b2a; }
 #loading .lt span { color: #b9f07a; }
 #loading .bar { width: min(300px, 70vw); height: 22px; margin: 22px auto 10px; border-radius: 12px; border: 4px solid var(--brown); background: #f0d9b0; position: relative; }
 #loading .fill { height: 100%; width: 0; border-radius: 7px; background: linear-gradient(#a6e07a, #6fb04a); transition: width 0.2s; position: relative; }

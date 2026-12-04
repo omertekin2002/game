@@ -149,6 +149,10 @@ jobs:
           - { id: journal, args: journal }
           - { id: journal-phone, args: journal, viewport: 390x844 }   # S-037a: the journal again on a portrait phone
           - { id: journal-noassets, args: journal, query: 'noassets=all' }   # S-037b: with no art (glyphs, the CSS spread)
+          # S-019 – S-022: rebuilds and the realm swap with no leaks, and every realm's gates (one set per REALMS entry). Two
+          # shards since S-023: whole, it took 12-23 min here against the 20 min suite timeout (a third shard makes them realm:k/3)
+          - { id: realm-1, args: 'realm:1/2' }
+          - { id: realm-2, args: 'realm:2/2' }
           - { id: core, args: smoke look feel-basic combat-basic interact-basic save-migrate }
     steps:
       - uses: actions/checkout@v5

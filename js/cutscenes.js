@@ -86,10 +86,12 @@ export const CutsceneMixin = {
     this.treeSeeds.forEach((g, i) => { g.rotation.set(-0.3, Math.sin(t + i) * 0.5, 0, 'YXZ'); });
   },
   treeSeedsWanted() { const t = this.scenery.greatTree; return !(t && t.glb && t.glb.b); },
+  /** the seeds set in the altar's sockets (W.pedestal) and hanging in the bloomed tree (W.greatTree and its built tree):
+   *  none of either in a world without them */
   buildPedestalSeeds() {
-    const W = this.world, A = anchors(this);
-    const mat = toonMat({ glow: true, rim: 1.5 });
-    this.pedSeeds = SEED_ORDER.map((id, i) => {
+    const W = this.world, A = anchors(this), gt = this.scenery && this.scenery.greatTree;
+    const mat = (this.seedMat = toonMat({ glow: true, rim: 1.5 }));
+    this.pedSeeds = !W.pedestal ? [] : SEED_ORDER.map((id, i) => {
       const g = meshWithOutline(seedBuilt(SEEDS[id].color), mat, sharedOutline('char'));
       socket(A, i, g.position);
       g.userData.y0 = g.position.y;
@@ -99,16 +101,22 @@ export const CutsceneMixin = {
       return g;
     });
     // seeds hanging in the bloomed tree
-    this.treeSeeds = SEED_ORDER.map((id, i) => {
+    this.treeSeeds = !(W.greatTree && gt && gt.branchEnds) ? [] : SEED_ORDER.map((id, i) => {
       const g = meshWithOutline(seedBuilt(SEEDS[id].color), mat, sharedOutline('char'));
-      const e = this.scenery.greatTree.branchEnds[i * 2];
-      const th = this.scenery.greatTree.height;
+      const e = gt.branchEnds[i * 2] || [0, gt.height * 0.7, 0];
+      const th = gt.height;
       g.position.set(W.greatTree.x + e[0] * 0.8, W.greatTree.y + e[1] - th * 0.086, W.greatTree.z + e[2] * 0.8);
       g.scale.setScalar(th > 11 ? 2.2 : 1.6);
       g.visible = false;
       this.scene.add(g);
       return g;
     });
+  },
+  /** S-020: both seed sets out of the scene and their material freed (the seed geometries are models.js caches) */
+  disposePedestalSeeds() {
+    for (const g of [...(this.pedSeeds || []), ...(this.treeSeeds || [])]) if (g.parent) g.parent.remove(g);
+    if (this.seedMat) this.seedMat.dispose();
+    this.pedSeeds = []; this.treeSeeds = []; this.seedMat = null;
   },
   /** where the seeds leave from: FP the hand in front of the eye; TP Pip's paws */
   seedLaunch(out) {

@@ -36,7 +36,7 @@ import { MOUSE_K } from './view/view.js';
 import { thornCut } from './gates.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
-const VERB = { sign: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open' };
+const VERB = { sign: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', 'portal-debug': 'Enter' };
 const NAME = { sign: 'Sign', door: 'Door', chest: 'Chest', pedestal: 'Starseed Pedestal', well: 'Well', shell: 'Rainbow shell', pouch: 'Gem pouch' };
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Vector3(), _ce = new THREE.Vector3(), _se = new THREE.Vector3(), _hb = {}, _probe = {};
 /** signs are read (from the viewer's side) and chests opened (from Pip's side) from the front hemisphere only: a chest's
@@ -58,7 +58,7 @@ export const TargetingMixin = {
       const h = n.height || 1.2;
       out.push({ o: n, kind: 'npc', px: n.pos.x, py: n.pos.y + A.npc[0] * h, pz: n.pos.z, R: A.npc[1], range: TC.npcRange, x: n.pos.x, y: n.pos.y, z: n.pos.z, h: h + 0.3 });
     }
-    for (const it of this.world.interact) {
+    for (const it of this.world.interact || []) {
       if (Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5) continue;
       if (it.kind === 'chest' && (S.chests[it.chest.id] || it.chest._opening)) continue;   // open, or in its lid beat
       const a = A[it.kind] || [0.8, 0.5];
@@ -191,7 +191,7 @@ export const TargetingMixin = {
     else if (t.kind === 'secret') { const s = secrets.get(o.id); t.verb = (s && s.verb) || 'Look'; t.name = (s && s.label) || 'Something'; }   // 'Look · Something glowing'
     else {
       t.verb = t.kind === 'pedestal' ? (progress.carried(this.S) > 0 ? 'Place' : 'Look') : VERB[t.kind] || 'Use';
-      t.name = NAME[t.kind] || t.kind;
+      t.name = NAME[t.kind] || o.name || t.kind;   // a debug portal names where it goes ('Enter · Home')
     }
     t.label = t.verb + ' · ' + t.name;
     t.key = '{interact}';

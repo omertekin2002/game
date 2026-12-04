@@ -12,12 +12,16 @@ import { swordTest } from '../combat.js';
 import { combat as TC, view as TV } from '../tune.js';
 import { heartContainerBuilt } from '../models.js';
 import { RigTP } from '../view/rig-tp.js';
+import { perfLocations } from '../perf/locations.js';
 import { vFovFor } from '../view/view.js';
 import { GpuTimer, pct } from './gpu-timer.js';
 import { t } from '../text/index.js';
 import { pick as pickDialogue } from '../dialogue.js';
 import * as items from '../items.js';
 import { askCtx, askHint } from '../hints.js';
+import { rebuildWorldView } from '../world-view.js';
+import { REALMS } from '../realms/index.js';
+export { perfLocations };   // moved to js/perf/locations.js (pure) in S-018; the in-page suites import it from here
 
 const _rand = Math.random;
 const r4 = (v) => +(+v).toFixed(4);
@@ -33,18 +37,66 @@ export function frozenTick(o, dt) {
   o.flash = Math.max(0, o.flash - dt * 7);
   o.squash *= Math.exp(-10 * dt);
 }
-/** the perf sweep's 9 locations (render map §: village spawn, four path points, the highest reachable cell, three arena
- *  interiors 4 m inside the ring on the entrance side) */
-export function perfLocations(W) {
-  if (W._perfLocs) return W._perfLocs;
-  const L = [{ name: 'village', x: W.spawn.x, z: W.spawn.z }];
-  for (const k of ['woods', 'peaks', 'shores', 'meadow']) { const pts = W.paths[k], p = pts[Math.round(pts.length * (k === 'meadow' ? 0.85 : 0.55))]; L.push({ name: k, x: p.x, z: p.z }); }
-  let best = null;
-  for (let j = 0; j < 360; j += 2) for (let i = 0; i < 360; i += 2) { if (W.reach && !W.reach[j * 360 + i]) continue; const x = i - 180 + 0.5, z = j - 180 + 0.5, h = W.hAt(x, z); if (!best || h > best.h) best = { x, z, h }; }
-  L.push({ name: 'hilltop', x: best.x, z: best.z });
-  for (const id of ['woods', 'peaks', 'shores']) { const a = W.arenas[id], dx = a.outside.x - a.x, dz = a.outside.z - a.z, l = Math.hypot(dx, dz); L.push({ name: 'arena-' + id, x: a.x + (dx / l) * (a.r - 4), z: a.z + (dz / l) * (a.r - 4), arena: id, yaw: yawOf(-dx, -dz) }); }
-  return (W._perfLocs = L);
+/** count the shadow pass of every rendered frame (wraps renderer.shadowMap.render): last = { calls, tris } of the last
+ *  shadow pass, last.frames = [calls, tris] per pass since the counter started (or was cleared); off() unwraps it. The
+ *  WP7 sweep and G.debug.perf.views split the frame with it: main = total − shadow − viewmodel */
+export function shadowCounter(game) {
+  const sm = game.renderer.shadowMap, info = game.renderer.info, orig = sm.render, last = { calls: 0, tris: 0, frames: [] };
+  sm.render = function (...a) { const c0 = info.render.calls, t0 = info.render.triangles; orig.apply(this, a); last.calls = info.render.calls - c0; last.tris = info.render.triangles - t0; last.frames.push([last.calls, last.tris]); };
+  return { last, off() { sm.render = orig; } };
 }
+
+const TP_TILT = -6 * D2R;   // the WP7 sweep's TP look (D.look(yaw, −6°)): perf.views adds it to a view's pitch in TP
+/** G.debug.perf.views(realmId, o) (S-022): enter realm `realmId` if Pip is elsewhere (G.debug.realm), then for each of
+ *  REALMS[id].views in both cameras: teleport (x, z, yaw, pitch; TP adds WP7's −6° tilt), noon with time frozen, AI
+ *  frozen, god on, dynamic resolution off, no enemies (cleared, no spawns); `o.settle` (30) frames undrawn and the grass
+ *  window filled, then `o.frames` (3) frames drawn; the last one is read with the WP7 sweep's split (shadowCounter;
+ *  viewmodel calls from G.debug.vm in FP) →
+ *  Promise of [{ view: i, cam, mainCalls, totalCalls, mainTris, totalTris, shadowCalls, shadowTris, vmCalls }].
+ *  God, AI, time, spawns, view mode and dynRes are put back after; Pip stays in the realm. Throws when the realm cannot
+ *  be entered */
+export async function perfViews(game, id = null, o = {}) {
+  const D = G.debug, view = game.view, R = Object.hasOwn(REALMS, id ?? game.realms.id) ? REALMS[id ?? game.realms.id] : null;
+  if (!R) throw new Error('perf.views: unknown realm ' + id);
+  if (game.realms.id !== R.id) {
+    const r = await D.realm(R.id);
+    if (!r || r.ok === false || game.realms.id !== R.id) throw new Error(`perf.views: cannot enter ${R.id} (${r && r.why})`);
+  }
+  const was = { god: game.god, ai: game.aiFrozen, todFrozen: game.todFrozen, tod: game.S.tod, mode: view.mode, dynRes: game.settings.get('dynRes'), spawnT: game.spawnT };
+  const clear = () => { for (const e of game.enemies) e.remove(); game.enemies = []; for (const p of game.projectiles) p.pop(false); game.projectiles = []; };
+  const nFrames = Math.max(1, o.frames ?? 3), nSettle = Math.max(0, o.settle ?? 30), cams = o.cams || ['fp', 'tp'], rows = [];
+  const w7 = game.modules.find((m) => m && m.name === 'wp7-perf'), grass = w7 && w7.grassOn && w7.grass && w7.grass.on ? w7.grass : null;
+  const sc = shadowCounter(game), info = game.renderer.info.render, autoReset = game.renderer.info.autoReset;
+  try {
+    game.renderer.info.autoReset = false;   // one count for the whole frame (the loop resets it before the shadow pass)
+    game.spawnT = Infinity;   // no enemy spawns while it measures (js/spawn.js: one try every 1.3 s, frozen AI or not)
+    D.god(true); D.freezeAI(true); D.setTime(12); D.freezeTime(true); game.settings.set('dynRes', false);
+    for (const cam of cams) {
+      D.setView(cam);
+      R.views.forEach((v, i) => {
+        clear();
+        D.teleport(v.x, v.z, v.yaw, (v.pitch || 0) + (cam === 'tp' ? TP_TILT : 0));
+        // settle undrawn (the TP arm eases to the pitch's length, the culler repacks), then the grass window filled at
+        // once: on a real GPU these take a fraction of a second, in software WebGL the WP7 sweep's real-time settle
+        for (let k = 0; k < nSettle; k++) game.runFrame(STEP, true, false);
+        if (grass) grass.update(game.camera, 0, true);
+        clear();
+        let sh = [0, 0];
+        for (let k = 0; k < nFrames; k++) { sc.last.frames.length = 0; game.runFrame(STEP, true, true); sh = sc.last.frames.reduce((a, f) => [a[0] + f[0], a[1] + f[1]], [0, 0]); }
+        const totalCalls = info.calls, totalTris = info.triangles, vmCalls = cam === 'fp' && typeof D.vm === 'function' ? (D.vm().calls || 0) : 0;
+        rows.push({ view: i, cam, mainCalls: totalCalls - sh[0] - vmCalls, totalCalls, mainTris: totalTris - sh[1], totalTris, shadowCalls: sh[0], shadowTris: sh[1], vmCalls });
+      });
+    }
+  } finally {
+    sc.off();
+    game.renderer.info.autoReset = autoReset;
+    D.setView(was.mode);
+    game.settings.set('dynRes', was.dynRes);
+    D.god(was.god); D.freezeAI(was.ai); D.freezeTime(was.todFrozen); game.S.tod = was.tod; game.spawnT = was.spawnT;
+  }
+  return rows;
+}
+
 // natural standing distance from each kind of interactable's aim point (debug standAt)
 const STAND = { npc: 1.3, sign: 1.4, door: 1.1, chest: 1.3, pedestal: 2.1, well: 2.2, shell: 1.1, secret: 1.1, reason: 1.2 };
 
@@ -240,7 +292,26 @@ export const DebugMixin = {
         if (o.touch) { input.touchLook.x += o.touch.lookDx || 0; input.touchLook.y += o.touch.lookDy || 0; }
         return o.frames ? G.debug.advance(o.frames) : null;
       },
-      world: () => game.world,
+      /** world() → the World; world.rebuild(o) (S-019) disposes the terrain, water and Scenery and builds them again from
+       *  the same World (no regeneration), then game.setWorld rebuilds the core's world-bound state and (o.modules, the
+       *  default; S-020) every module's onWorld → { geometries, textures, ms } (renderer.info.memory after the warm-up) */
+      world: Object.assign(() => game.world, { rebuild: (o = {}) => rebuildWorldView(game, o) }),
+      /** realm(id, spawn) (S-021): the realm swap to realm `id` at spawn `spawn` (its arrive by default; hidden realms
+       *  included) → Promise of game.realms.last ({ id, prev, ms, genMs, buildMs }) once Pip is there and the fade is in,
+       *  or { ok: false, why } when the swap cannot start. Under the manual clock it runs the frames the fades need */
+      async realm(id, spawn = null) {
+        let done = false;
+        const p = game.realms.enter(id, spawn, 'debug').finally(() => { done = true; });
+        if (game.clock.manual) {
+          await Promise.resolve();
+          for (let i = 0; !done && i < 20000; i++) {
+            if (game.trans && game.trans.phase !== 'hold') game.runFrame(1 / 60, true, false);
+            else await new Promise((r) => setTimeout(r, 0));
+          }
+        }
+        const r = await p;
+        return r.ok ? game.realms.last : r;
+      },
       game: () => game,
       /** clock control: { manual, redraw, timeScale } → clock state (manual holds the whole rAF frame, not just the steps;
        *  redraw: false also stops its redraw, so only the frames a test runs with draw = true reach the GPU) */
@@ -435,6 +506,8 @@ export const DebugMixin = {
         current() { const c = game.cutscene; return c && c.type === 'scene' ? { id: c.id, replay: c.run.replay, step: c.run.i, steps: c.run.steps.length } : null; },
       },
     };
+    /** perf.views(realmId, o) (S-022): the per-view draw calls / triangles of a realm in both cameras (perfViews above) */
+    G.debug.perf.views = (id, o) => perfViews(game, id, o);
     this.gpuT = null;
   },
   registerDebug(ns, obj) { return registerDebug(ns, obj); },
