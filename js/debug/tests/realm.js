@@ -201,6 +201,24 @@ export default function register(suite, testFn) {
       t.ok(r2 && r2.ok === false, 'G.debug.realm too', r2);
       game.endFight(true);
     }],
+    ['no swap during a chest\'s lid beat', async (t) => {
+      const { game, D } = t;
+      const c = game.world.chests.find((q) => q.kind === 'coins' && !game.S.chests[q.id]);
+      if (!t.ok(!!c, 'an unopened gem chest at home')) return;
+      game.openChest(c);
+      const r = await game.realms.enter('sandbox');
+      t.note('refused', r);
+      t.ok(r && r.ok === false && r.why === 'beat', 'enter() resolves { ok: false, why: beat } while the reward is pending', r);
+      t.ok(game.world.realm === 'home' && !game.trans, 'nothing started');
+      for (let i = 0; i < 60 && (game._later || []).length; i++) t.frames(1);
+      t.ok(!!game.S.chests[c.id], 'the chest\'s reward landed at home');
+      t.frames(1);
+      game.clearHeldItem();
+      if (game.ui.dlg) t.dlgDone();
+      const r2 = await D.realm('sandbox');
+      t.ok(r2 && r2.id === 'sandbox', 'once the beat is over the swap runs', r2);
+      await D.realm('home');
+    }],
     ['dizzy in the sandbox wakes at the centre stone', async (t) => {
       const { game, D } = t;
       await D.realm('sandbox', 'north');

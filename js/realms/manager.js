@@ -47,8 +47,9 @@ export class RealmManager {
   /** the active realm's id */
   get id() { return realmOf(this.game.world); }
 
-  /** why a swap cannot start now (a fight or a boss intro, a cutscene or scene, a modal, a fade, Pip airborne or dizzy),
-   *  or null */
+  /** why a swap cannot start now (a fight or a boss intro, a cutscene or scene, a modal, a fade, a beat still pending
+   *  (game.later: a chest's lid beat grants its reward after 0.42 s) or Pip held (frozen, an item held up), Pip airborne
+   *  or dizzy), or null */
   refuse() {
     const g = this.game, ui = g.ui;
     if (this.busy) return 'busy';
@@ -57,6 +58,7 @@ export class RealmManager {
     if (g.cutscene) return 'cutscene';
     if (ui.dlg || ui.shop || ui.menu) return 'modal';
     if (g.trans) return 'fade';
+    if ((g._later && g._later.length) || g.player.frozen || g.heldItem) return 'beat';
     if (g.player.state === 'dizzy') return 'dizzy';
     if (!g.player.grounded) return 'airborne';
     return null;
