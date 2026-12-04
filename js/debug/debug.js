@@ -20,6 +20,7 @@ import { pick as pickDialogue } from '../dialogue.js';
 import * as items from '../items.js';
 import { askCtx, askHint } from '../hints.js';
 import { rebuildWorldView } from '../world-view.js';
+import { REALMS } from '../realms/index.js';
 export { perfLocations };   // moved to js/perf/locations.js (pure) in S-018; the in-page suites import it from here
 
 const _rand = Math.random;
@@ -36,6 +37,64 @@ export function frozenTick(o, dt) {
   o.flash = Math.max(0, o.flash - dt * 7);
   o.squash *= Math.exp(-10 * dt);
 }
+/** count the shadow pass of every rendered frame (wraps renderer.shadowMap.render): last = { calls, tris } of the last
+ *  shadow pass, last.frames = [calls, tris] per pass since the counter started (or was cleared); off() unwraps it. The
+ *  WP7 sweep and G.debug.perf.views split the frame with it: main = total − shadow − viewmodel */
+export function shadowCounter(game) {
+  const sm = game.renderer.shadowMap, info = game.renderer.info, orig = sm.render, last = { calls: 0, tris: 0, frames: [] };
+  sm.render = function (...a) { const c0 = info.render.calls, t0 = info.render.triangles; orig.apply(this, a); last.calls = info.render.calls - c0; last.tris = info.render.triangles - t0; last.frames.push([last.calls, last.tris]); };
+  return { last, off() { sm.render = orig; } };
+}
+
+const TP_TILT = -6 * D2R;   // the WP7 sweep's TP look (D.look(yaw, −6°)): perf.views adds it to a view's pitch in TP
+/** G.debug.perf.views(realmId, o) (S-022): enter realm `realmId` if Pip is elsewhere (G.debug.realm), then for each of
+ *  REALMS[id].views in both cameras: teleport (x, z, yaw, pitch; TP adds WP7's −6° tilt), noon with time frozen, AI
+ *  frozen, god on, dynamic resolution off, no enemies (cleared, no spawns); `o.settle` (30) frames undrawn and the grass
+ *  window filled, then `o.frames` (3) frames drawn; the last one is read with the WP7 sweep's split (shadowCounter;
+ *  viewmodel calls from G.debug.vm in FP) →
+ *  Promise of [{ view: i, cam, mainCalls, totalCalls, mainTris, totalTris, shadowCalls, shadowTris, vmCalls }].
+ *  God, AI, time, spawns, view mode and dynRes are put back after; Pip stays in the realm. Throws when the realm cannot
+ *  be entered */
+export async function perfViews(game, id = null, o = {}) {
+  const D = G.debug, view = game.view, R = Object.hasOwn(REALMS, id ?? game.realms.id) ? REALMS[id ?? game.realms.id] : null;
+  if (!R) throw new Error('perf.views: unknown realm ' + id);
+  if (game.realms.id !== R.id) {
+    const r = await D.realm(R.id);
+    if (!r || r.ok === false || game.realms.id !== R.id) throw new Error(`perf.views: cannot enter ${R.id} (${r && r.why})`);
+  }
+  const was = { god: game.god, ai: game.aiFrozen, todFrozen: game.todFrozen, tod: game.S.tod, mode: view.mode, dynRes: game.settings.get('dynRes'), spawnT: game.spawnT };
+  const clear = () => { for (const e of game.enemies) e.remove(); game.enemies = []; for (const p of game.projectiles) p.pop(false); game.projectiles = []; };
+  const nFrames = Math.max(1, o.frames ?? 3), nSettle = Math.max(0, o.settle ?? 30), cams = o.cams || ['fp', 'tp'], rows = [];
+  const w7 = game.modules.find((m) => m && m.name === 'wp7-perf'), grass = w7 && w7.grassOn && w7.grass && w7.grass.on ? w7.grass : null;
+  const sc = shadowCounter(game), info = game.renderer.info.render;
+  try {
+    game.spawnT = Infinity;   // no enemy spawns while it measures (js/spawn.js: one try every 1.3 s, frozen AI or not)
+    D.god(true); D.freezeAI(true); D.setTime(12); D.freezeTime(true); game.settings.set('dynRes', false);
+    for (const cam of cams) {
+      D.setView(cam);
+      R.views.forEach((v, i) => {
+        clear();
+        D.teleport(v.x, v.z, v.yaw, (v.pitch || 0) + (cam === 'tp' ? TP_TILT : 0));
+        // settle undrawn (the TP arm eases to the pitch's length, the culler repacks), then the grass window filled at
+        // once: on a real GPU these take a fraction of a second, in software WebGL the WP7 sweep's real-time settle
+        for (let k = 0; k < nSettle; k++) game.runFrame(STEP, true, false);
+        if (grass) grass.update(game.camera, 0, true);
+        clear();
+        let sh = [0, 0];
+        for (let k = 0; k < nFrames; k++) { sc.last.frames.length = 0; game.runFrame(STEP, true, true); sh = sc.last.frames.reduce((a, f) => [a[0] + f[0], a[1] + f[1]], [0, 0]); }
+        const totalCalls = info.calls, totalTris = info.triangles, vmCalls = cam === 'fp' && typeof D.vm === 'function' ? (D.vm().calls || 0) : 0;
+        rows.push({ view: i, cam, mainCalls: totalCalls - sh[0] - vmCalls, totalCalls, mainTris: totalTris - sh[1], totalTris, shadowCalls: sh[0], shadowTris: sh[1], vmCalls });
+      });
+    }
+  } finally {
+    sc.off();
+    D.setView(was.mode);
+    game.settings.set('dynRes', was.dynRes);
+    D.god(was.god); D.freezeAI(was.ai); D.freezeTime(was.todFrozen); game.S.tod = was.tod; game.spawnT = was.spawnT;
+  }
+  return rows;
+}
+
 // natural standing distance from each kind of interactable's aim point (debug standAt)
 const STAND = { npc: 1.3, sign: 1.4, door: 1.1, chest: 1.3, pedestal: 2.1, well: 2.2, shell: 1.1, secret: 1.1, reason: 1.2 };
 
@@ -445,6 +504,8 @@ export const DebugMixin = {
         current() { const c = game.cutscene; return c && c.type === 'scene' ? { id: c.id, replay: c.run.replay, step: c.run.i, steps: c.run.steps.length } : null; },
       },
     };
+    /** perf.views(realmId, o) (S-022): the per-view draw calls / triangles of a realm in both cameras (perfViews above) */
+    G.debug.perf.views = (id, o) => perfViews(game, id, o);
     this.gpuT = null;
   },
   registerDebug(ns, obj) { return registerDebug(ns, obj); },

@@ -10,11 +10,20 @@
 //          times with no leaks, no module errors, Pip on walkable ground and home's prints unchanged; the return to the
 //          resident home is fast; no swap during a fight; dizzy in the sandbox wakes at the centre stone; a save in the
 //          sandbox Continues there; the sandbox's debug way home. Every swap's realms.last is logged in the result data
+//          S-022, the gates every realm in REALMS passes (generated from REALMS: a new realm gets them with no new test
+//          code): enter, leave, re-enter x3 with no leaks (not home); every spawn and every portal's paired spawn walkable
+//          and reached; no module error after 60 frames there; fog applied (far ≤ 300, ≤ 120 for the dungeon kinds); the
+//          budgets at its views in both cameras (G.debug.perf.views: main ≤ 200 calls, total ≤ 300, ≤ 1.3 M tris; every
+//          row in the result data, so the CI log keeps the numbers)
 import { store } from '../../core.js';
 import { SAVE_KEY } from '../../data.js';
 import { yawOf } from '../../util.js';
+import { REALMS, generateRealm } from '../../realms/index.js';
 
 const TOL = 2;   // renderer.info.memory geometries / textures, ± against the baseline
+// the gates every realm passes (S-022, charter.md#budgets): per view, both cameras
+const BUDGET = { mainCalls: 200, totalCalls: 300, totalTris: 1.3e6 };
+const NEAR_KINDS = ['crown', 'dungeon', 'hollow', 'interior'];   // 120 m far plane (systems.md#realm-kinds); the rest 300
 
 /** two drawn frames (renderer.info.memory counts a geometry once a frame has uploaded it) */
 function warm(t) { t.frames(1, { draw: true }); t.frames(1, { draw: true }); }
@@ -47,6 +56,120 @@ async function settleSwap(t, max = 20000) {
     if (game.trans && game.trans.phase !== 'hold') { t.frames(1); n++; } else await new Promise((r) => setTimeout(r, 0));
   }
   return n;
+}
+
+/** Pip in realm `id` (from wherever prepare left him: home) → the realm's World */
+async function enter(t, id) {
+  const { game, D } = t;
+  if (game.realms.id !== id) {
+    const r = await D.realm(id);
+    if (!t.ok(r && r.ok !== false && game.realms.id === id, `entered ${id}`, r)) return null;
+  }
+  warm(t);
+  return game.world;
+}
+/** the World of realm `id`: the active one, the resident parent, else generated (pure data) once per call site */
+function worldOf(game, id, cache) {
+  if (game.world && game.realms.id === id) return game.world;
+  if (game.realms.resident && (game.realms.resident.realm || 'home') === id) return game.realms.resident;
+  if (!cache.has(id)) cache.set(id, generateRealm(id, id === 'home' ? { seed: game.homeSeed } : {}));
+  return cache.get(id);
+}
+const at = (s) => `(${(+s.x).toFixed(2)}, ${(+s.z).toFixed(2)})`;
+
+/** S-022: one gate set per realm in REALMS (home is the baseline; debug realms included), generated when the suite
+ *  registers, so a realm added to REALMS with its views gets its gates with no new test code */
+function gates(id) {
+  const R = REALMS[id], out = [];
+  if (id !== 'home') {
+    out.push([`${id}: enter, leave, re-enter with no leaks`, async (t) => {
+      const { game } = t, from = R.parent || 'home';
+      if (from !== game.realms.id && !(await enter(t, from))) return;
+      warm(t);
+      const W0 = game.world, base = memOf(game), e0 = errsOf(game), runs = [];
+      for (let i = 1; i <= 3; i++) {
+        const W = await enter(t, id);
+        if (!W) return;
+        const p = game.player.pos;
+        t.ok(W.realm === id && t.G.world === W, `swap ${i}: G.world is ${id}`);
+        t.ok(W.walkable(p.x, p.z), `swap ${i}: Pip on walkable ground in ${id} ${at(p)}`);
+        t.eq(JSON.stringify(errsOf(game)), JSON.stringify(e0), `swap ${i}: no module error in ${id}`);
+        const to = game.realms.last;
+        if (!(await enter(t, from))) return;
+        t.ok(game.realms.id === from && (!R.parent || game.world === W0), `swap ${i}: back in ${from}${R.parent ? ', the same World (the resident parent)' : ''}`);
+        t.ok(game.world.walkable(game.player.pos.x, game.player.pos.z), `swap ${i}: Pip on walkable ground in ${from}`);
+        t.eq(JSON.stringify(errsOf(game)), JSON.stringify(e0), `swap ${i}: no module error back in ${from}`);
+        runs.push({ to, back: game.realms.last, mem: memOf(game) });
+      }
+      const mem = runs[2].mem;
+      t.note('base', base);
+      t.note('runs', runs);
+      t.ok(Math.abs(mem.geometries - base.geometries) <= TOL, `after the third return: geometries ${mem.geometries} vs ${base.geometries} ± ${TOL}`);
+      t.ok(Math.abs(mem.textures - base.textures) <= TOL, `after the third return: textures ${mem.textures} vs ${base.textures} ± ${TOL}`);
+      t.eq(mem.children, base.children, 'after the third return: scene children');
+      t.ok(!game.realms.resident, 'nothing resident once back');
+    }]);
+  }
+  out.push([`${id}: spawns and portal exits are walkable`, async (t) => {
+    const { game } = t;
+    const W = await enter(t, id);
+    if (!W) return;
+    const cache = new Map(), spots = [];
+    const check = (Wx, s, what) => {
+      spots.push({ what, x: s && s.x, z: s && s.z });
+      if (!t.ok(!!s && Number.isFinite(s.x) && Number.isFinite(s.z), `${what} exists`, s)) return;
+      t.ok(Wx.walkable(s.x, s.z), `${what} ${at(s)} is walkable`);
+      t.ok(Wx.isReached(Wx.reach, s.x, s.z, false), `${what} ${at(s)} is reached`);
+    };
+    const spawns = Object.entries(W.spawns || {});
+    t.ok(spawns.length > 0 && Object.hasOwn(W.spawns, R.arrive), `${id} has spawns, its arrive (${R.arrive}) among them`, Object.keys(W.spawns || {}));
+    for (const [sid, s] of spawns) check(W, s, `spawn ${sid}`);
+    t.ok(Array.isArray(W.portals), 'W.portals is a list');
+    // every portal's paired spawn on the other side (systems.md#portals: to = { realm, spawn }; its arrive by default)
+    for (const p of W.portals || []) {
+      const to = p.to || {}, Rt = Object.hasOwn(REALMS, to.realm) ? REALMS[to.realm] : null;
+      if (!t.ok(!!Rt, `portal ${p.id}: leads to a realm in REALMS`, to)) continue;
+      const Wt = worldOf(game, Rt.id, cache), sid = to.spawn || Rt.arrive;
+      check(Wt, Wt.spawns && Wt.spawns[sid], `portal ${p.id} → ${Rt.id}'s spawn ${sid}`);
+    }
+    t.note('spots', spots);
+    t.note('portals', (W.portals || []).length);
+  }]);
+  out.push([`${id}: no module errors`, async (t) => {
+    const { game } = t;
+    const e0 = errsOf(game);   // from before entering: earlier suites provoke a module error on purpose (tests.js)
+    const W = await enter(t, id);
+    if (!W) return;
+    for (let i = 0; i < 60; i++) t.frames(1, { draw: i % 10 === 9 });
+    const now = errsOf(game), added = Object.fromEntries(Object.entries(now).filter(([k, n]) => n !== e0[k]));
+    t.note('before', e0);
+    t.note('added', added);
+    t.ok(game.world === W && game.realms.id === id, `still in ${id} after 60 frames`);
+    t.eq(JSON.stringify(added), '{}', `no module error in ${id} after 60 frames (game.modErrs, against the entries from before entering)`);
+  }]);
+  out.push([`${id}: fog applied`, async (t) => {
+    const { game } = t;
+    if (!(await enter(t, id))) return;
+    t.frames(2, { draw: true });
+    const f = game.scene.fog, max = NEAR_KINDS.includes(R.kind) ? 120 : 300;
+    t.note('fog', f && { near: f.near, far: f.far, color: f.color && f.color.getHexString(), kind: R.kind, max });
+    if (!t.ok(!!f, 'scene.fog exists')) return;
+    t.ok(Number.isFinite(f.far) && f.far > 0 && f.far <= max, `fog.far ${f.far} ≤ ${max} (${R.kind})`);
+  }]);
+  out.push([`${id}: budgets at its ${R.views.length} views`, async (t) => {
+    const { D } = t;
+    t.ok(R.views.length >= 4, `${id} has its 4 views`, R.views.length);
+    const rows = await D.perf.views(id);
+    t.note('rows', rows);
+    t.eq(rows.length, R.views.length * 2, 'a row per view per camera');
+    for (const r of rows) {
+      const where = `${id} view ${r.view} ${r.cam}`;
+      t.ok(r.mainCalls <= BUDGET.mainCalls, `${where}: main calls ${r.mainCalls} ≤ ${BUDGET.mainCalls}`, r);
+      t.ok(r.totalCalls <= BUDGET.totalCalls, `${where}: total calls ${r.totalCalls} ≤ ${BUDGET.totalCalls}`, r);
+      t.ok(r.totalTris <= BUDGET.totalTris, `${where}: total tris ${r.totalTris} ≤ ${BUDGET.totalTris}`, r);
+    }
+  }]);
+  return out;
 }
 
 export default function register(suite, testFn) {
@@ -284,5 +407,6 @@ export default function register(suite, testFn) {
       const ev = t.events('realm');
       t.ok(ev.length >= 2 && ev[ev.length - 1].how === 'portal' && ev[ev.length - 1].prev === 'sandbox' && ev[ev.length - 1].spawn === 'tree', 'EV.REALM { id, prev, spawn, how: portal }', ev);
     }],
-  ], { desc: 'realm engine (S-019, S-020, S-021): terrain, water, scenery and the world-bound modules dispose and rebuild with no leaks; the realm swap', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
+    ...Object.keys(REALMS).flatMap(gates),
+  ], { desc: 'realm engine (S-019, S-020, S-021): terrain, water, scenery and the world-bound modules dispose and rebuild with no leaks; the realm swap; S-022: every realm\'s gates (leaks, spawns, module errors, fog, budgets at its views)', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
 }
