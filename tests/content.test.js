@@ -17,6 +17,8 @@ import { ANCHOR_RE, FADES, MAX_RUN, NO_REPLAY, SHOT_PRESETS, START_RE, STEP_KIND
 import { EV } from '../js/events.js';
 import { KINDS as QUEST_KINDS, N_RANGE, QUESTS } from '../js/quests.js';
 import { VARS as DIALOGUE_VARS, VAR_TOKENS } from '../js/dialogue.js';
+import { HOME_PORTALS } from '../js/content/portals.js';
+import { REALMS, generateRealm } from '../js/realms/index.js';
 
 // ---------------------------------------------------------------- the lint
 // The realms the lint knows: only home until the realm registry lands (S-018, INDEX §1.8). Its regions are REGIONS.
@@ -310,7 +312,57 @@ function lintQuests(quests) {
   return out;
 }
 
+// ---------------------------------------------------------------- portals (S-026, systems.md#portals)
+// The realm ids systems.md#realm-registry fixes (its registry table and the group table under it), pasted as data, plus
+// `lighthouse` (reconciliation R28, steps/M09-M12.md: the lighthouse interior is missing from that table and gets the
+// bare id). A portal may lead to one before its realm is in REALMS: it stays hidden until then
+const PLANNED_REALMS = new Set([
+  'home', 'duskwick', 'pinewhistle', 'archwater', 'threemills', 'rootdeep', 'glassway', 'kettle', 'saltglass', 'driftholm',
+  'starmeadow', 'crown', 'remembered', 'moonmere', 'night', 'margins',
+  'under_roots', 'whistlehollow', 'undertow_grotto', 'granary_vaults', 'lamplighters_tower', 'rootdeep_heart', 'sunken_bell',
+  'kettles_belly', 'buried_academy', 'spiral_stair', 'ladder',
+  'snowglobe', 'undercap', 'merry_mabel', 'hundred_lamps',
+  ...[['home', 2], ['duskwick', 2], ['pinewhistle', 3], ['archwater', 3], ['threemills', 3], ['rootdeep', 3], ['glassway', 2], ['kettle', 2], ['saltglass', 3], ['driftholm', 1]]
+    .flatMap(([land, n]) => Array.from({ length: n }, (_, i) => `hollow_${land}_${i + 1}`)),
+  ...['grumble', 'pinch', 'frostbun', 'rollo', 'mossmantle', 'gloop', 'honksworth', 'wickwork', 'lumbra', 'fumarole'].map((b) => 'dream_' + b),
+  'nook', 'cottage_dormy', 'cottage_nell', 'cottage_hazel', 'cottage_mochi', 'cottage_thistledown', 'puddles_grotto', 'miso_back',
+  'hoot_study', 'storm_cave', 'bell_hollow',
+  'wick_library', 'raft_cabins', 'burrowbottom_homes', 'scoria_forge', 'academy_library',
+  'lighthouse',
+]);
+// the side stories side-content.md plans (ss-01..ss-53): a portal may wait on one before its quest is registered.
+// home:miso_back waits on quest:ss-03, which S-134 registers in QUEST_IDS; once every planned id is registered this
+// allowance is no longer used
+const PLANNED_QUESTS = new Set(Array.from({ length: 53 }, (_, i) => 'ss-' + String(i + 1).padStart(2, '0')));
+const PORTAL_HOW = ['use', 'walk', 'climb', 'sail', 'touch'];
+/** the problems with one portal record or HOME_PORTALS row → [] when its needs and locked.needs parse with known ids (a
+ *  planned side-story quest allowed), its realm is in REALMS or planned, and its how is known */
+function lintPortal(p) {
+  const out = [];
+  for (const [what, c] of [['needs', p.needs], ['locked.needs', p.locked ? p.locked.needs : null]]) {
+    for (const e of lintCond(c)) {
+      const m = /: unknown quest (\S+)$/.exec(e);
+      if (!m || !PLANNED_QUESTS.has(m[1])) out.push(`${p.id} ${what}: ${e}`);
+    }
+  }
+  if (p.locked && typeof p.locked.say !== 'string') out.push(`${p.id}: locked without a say line`);
+  const realm = p.to && p.to.realm;
+  if (!Object.hasOwn(REALMS, realm) && !PLANNED_REALMS.has(realm)) out.push(`${p.id}: unknown realm ${realm}`);
+  if (!p.to || typeof p.to.spawn !== 'string') out.push(`${p.id}: no destination spawn`);
+  if (p.how && !PORTAL_HOW.includes(p.how)) out.push(`${p.id}: unknown how ${p.how}`);
+  return out;
+}
+/** every portal the game has: home's table and each other realm's generated records */
+const allPortals = () => [...HOME_PORTALS, ...Object.keys(REALMS).filter((id) => id !== 'home').flatMap((id) => generateRealm(id).portals)];
+
 describe('the content lint on today\'s content', () => {
+  test('S-026: every portal\'s needs and locked.needs parse with known ids, and every to.realm is in REALMS or planned', () => {
+    const P = allPortals();
+    expect(P.length).toBeGreaterThanOrEqual(10);
+    expect(P.flatMap(lintPortal)).toEqual([]);
+    expect(new Set(P.map((p) => p.id)).size).toBe(P.length);   // no portal id twice
+    for (const id of Object.keys(REALMS)) expect({ id, planned: PLANNED_REALMS.has(id) || !!REALMS[id].debug }).toEqual({ id, planned: true });
+  });
   test('every condition parses and names known flags, items, quests, abilities, bosses and realms', () => {
     expect(CONTENT.conditions.flatMap(([c, src]) => lintCond(c).map((e) => `${src}: ${e}`))).toEqual([]);
   });
@@ -361,6 +413,16 @@ describe('the content lint on today\'s content', () => {
 });
 
 describe('the lint catches a planted typo', () => {
+  test('S-026: a portal with an unknown flag, quest, realm or how; a planned side story passes', () => {
+    const ok = { id: 'x:p', how: 'use', to: { realm: 'puddles_grotto', spawn: 'entry' }, needs: 'item:lantern', locked: null };
+    expect(lintPortal(ok)).toEqual([]);
+    expect(lintPortal({ ...ok, needs: 'quest:ss-03>=1' })).toEqual([]);
+    expect(lintPortal({ ...ok, needs: 'flag:lanternGott' })).toEqual(['x:p needs: flag:lanternGott: unknown flag lanternGott']);
+    expect(lintPortal({ ...ok, needs: 'quest:ss-99>=1' })).toEqual(['x:p needs: quest:ss-99>=1: unknown quest ss-99']);
+    expect(lintPortal({ ...ok, locked: { needs: 'item:lanturn', say: 'Dark.' } })).toEqual(['x:p locked.needs: item:lanturn: unknown item lanturn']);
+    expect(lintPortal({ ...ok, to: { realm: 'puddle_grotto', spawn: 'entry' } })).toEqual(['x:p: unknown realm puddle_grotto']);
+    expect(lintPortal({ ...ok, how: 'jump' })).toEqual(['x:p: unknown how jump']);
+  });
   test('S-033b: a villager without talk or port entries, a memory line missing, doubled or out of its band', () => {
     const npcs = [{ id: 'a', talk: 'home' }, { id: 'b' }];
     const mem = (npc, p) => ({ id: `t.${npc}.mem1`, npc, prepend: true, port: true, priority: 30, when: ['!flag:wennaAwake', `!flag:mem:${npc}:1`], set: [`set:mem:${npc}:1`], lines: ['x'], ...p });

@@ -9,6 +9,7 @@ import { fnv, placementPrint, postpassPrint, POST_PASSES } from './lib/world-pri
 import { worldAll, worldNone } from './lib/world-cache.js';
 import { LIGHTHOUSE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, healMossModel, healSpringModel, MOSS, SPRING, thornRingModel, gemPouchModel, propModel } from '../js/props.js';
 import { THORNS, THORN_RING, GATES, gateFlag } from '../js/gates.js';
+import { HOME_PORTALS } from '../js/content/portals.js';
 import PRINTS from './fixtures/world-prints.json';
 import POSTPASS from './fixtures/postpass-prints.json';
 
@@ -602,3 +603,96 @@ describe('grid size from the instance (S-017)', () => {
     expect(keys.size).toBe(pairs);
   });
 });
+
+// ---------------------------------------------------------------- the home portals (S-026, atlas-home.md #placePortals)
+// placePortals is pass row 3: W.portalAnchors (nine portal records, content/portals.js HOME_PORTALS order) and their
+// back spawns in W.spawns; W.portals is assembled from it at the end of generate(). It adds no prop, collider or
+// interactable, so it is not in POST_PASSES (tests/fixtures/postpass-prints.json stays as it is)
+const PORTAL_IDS = HOME_PORTALS.map((r) => r.id);
+/** the reach grid placePortals proves its spots in: the walk grid with the reason and thornvine solids stamped in */
+const portalReach = (w) => w.postWalkWith(w.postSolids(['reasons', 'thorns']));
+/** where atlas-home's root-gate anchor is: the Meadow Windmill + 7 m on bearing 315° (0 = north = −Z, clockwise) */
+const rootgateAnchor = (w) => { const m = w.landmarks.find((l) => l.id === 'meadow'), b = (315 * Math.PI) / 180; return { x: m.x + Math.sin(b) * 7, z: m.z - Math.cos(b) * 7 }; };
+/** the problems with world w's portal records → [] when all nine are there, well formed, and each back spawn is
+ *  walkable and reached (in W.reach and in the stamped reach) */
+function portalFaults(w, reach) {
+  const bad = [], ids = w.portals.map((p) => p.id);
+  if (ids.join() !== PORTAL_IDS.join()) return [['ids', ids]];
+  if (w.portals.some((p, i) => p !== w.portalAnchors[i])) bad.push('W.portals is not portalAnchors');
+  w.portals.forEach((p, i) => {
+    const row = HOME_PORTALS[i], s = w.spawns && w.spawns[row.back];
+    if (p.r !== 1.2 || p.how !== 'use' || p.verb !== row.verb || p.name !== row.name || p.needs !== row.needs || p.locked !== null || p.back !== row.back
+      || JSON.stringify(p.to) !== JSON.stringify(row.to) || !Number.isFinite(p.facing) || !Number.isFinite(p.y)) bad.push([p.id, 'record', p]);
+    if (!s) { bad.push([p.id, 'no back spawn ' + row.back]); return; }
+    if (!w.walkable(s.x, s.z) || !w.isReached(w.reach, s.x, s.z, false) || !w.isReached(reach, s.x, s.z, false)) bad.push([p.id, 'back spawn not walkable / reached', s]);
+    const d = Math.hypot(s.x - p.x, s.z - p.z);
+    if (d < 1.49 || d > 3.01) bad.push([p.id, 'back spawn at ' + d.toFixed(2) + ' m']);
+    if (s.facing !== p.facing) bad.push([p.id, 'back spawn facing']);
+  });
+  // record 9, the root-gate: within near(anchor, 0, 5) (or its doubled ring), on the default rule, back spawn at 1.5 m
+  const g = w.portals[8], a = rootgateAnchor(w), s9 = w.spawns[g.back];
+  if (Math.hypot(g.x - a.x, g.z - a.z) > 14.01) bad.push(['home:windmill_gate', 'far from its anchor']);
+  if (!w.postOk(g.x, g.z, reach)) bad.push(['home:windmill_gate', 'default rule']);
+  if (s9 && Math.abs(Math.hypot(s9.x - g.x, s9.z - g.z) - 1.5) > 0.01) bad.push(['home:windmill_gate', 'back spawn not at 1.5 m']);
+  return bad;
+}
+
+describe.each(PASS_SEEDS)('seed %p, the portals pass on and off', (seed) => {
+  test('the portals pass changes nothing else in the world', () => {
+    const w = world(seed), bare = generateWorld(seed, { portals: false });
+    expect(bare.portalAnchors).toEqual([]);
+    expect(bare.portals).toEqual([]);
+    expect(bare.spawns).toBeUndefined();
+    for (const k of POST_PASSES) expect({ k, list: bare[k] }).toEqual({ k, list: w[k] });
+    expect(postpassPrint(bare)).toEqual(postpassPrint(w));
+    sameIsland(w, bare);
+  }, SLOW);
+});
+
+test('nine portal records in order on 7151, at their anchors, each back spawn walkable and reachable', () => {
+  const w = world(CFG.seed), P = Object.fromEntries(w.portals.map((p) => [p.id, p]));
+  expect(portalFaults(w, portalReach(w))).toEqual([]);
+  const near = (p, x, z, tol = 0.01) => expect({ id: p.id, d: +Math.hypot(p.x - x, p.z - z).toFixed(3) < tol }).toEqual({ id: p.id, d: true });
+  // the anchors on 7151 (the step's table): the well, the five house doors, the shop door
+  near(P['home:well'], 9, -7.5);
+  [[-14.08, -12.32], [13.26, -14.14], [-15.93, 11.51], [21.53, -5.38], [-22.47, -2.70]].forEach(([x, z], i) => near(P['home:cottage' + (i + 1)], x, z, 0.02));
+  near(P['home:miso_back'], 14.05, 11.20, 0.02);
+  // the lighthouse door through the landmark's transform (LIGHTHOUSE.door, as the Catchers' tally), facing its way
+  const lm = w.landmarks.find((l) => l.id === 'shores'), k = lm.height / LIGHTHOUSE.H, d = LIGHTHOUSE.door.z * k;
+  near(P['home:lighthouse'], lm.x + Math.sin(lm.rot) * d, lm.z + Math.cos(lm.rot) * d);
+  expect(P['home:lighthouse'].facing).toBeCloseTo(lm.rot, 3);
+  // the root-gate within 5 m of its anchor, behind the mill: (−113.04, −11.51) on 7151
+  const a = rootgateAnchor(w);
+  expect([+a.x.toFixed(2), +a.z.toFixed(2)]).toEqual([-113.04, -11.51]);
+  expect(Math.hypot(P['home:windmill_gate'].x - a.x, P['home:windmill_gate'].z - a.z)).toBeLessThanOrEqual(5);
+  // every back spawn at exactly 1.5 m out on its portal's facing side, facing out
+  for (const p of w.portals) {
+    const s = w.spawns[p.back];
+    const off = Math.hypot(p.x + Math.sin(p.facing) * 1.5 - s.x, p.z + Math.cos(p.facing) * 1.5 - s.z);
+    expect({ id: p.id, off: off < 0.01 }).toEqual({ id: p.id, off: true });
+  }
+  // the doors face out of their houses, the well toward the plaza
+  w.houses.forEach((h, i) => expect(P['home:cottage' + (i + 1)].facing).toBeCloseTo(h.rot, 3));
+  expect(P['home:miso_back'].facing).toBeCloseTo(w.shop.rot, 3);
+  expect(P['home:well'].facing).toBeCloseTo(Math.atan2(-9, 7.5), 3);
+  expect(Object.keys(w.genT)).toContain('portals');
+}, SLOW);
+
+test('on seeds 1–40 all nine portal records exist, record 9 obeys its rule, and every back spawn is walkable and reached', () => {
+  const off = [];
+  for (let seed = 1; seed <= 40; seed++) {
+    const w = worldAll(seed), bad = portalFaults(w, portalReach(w));
+    if (bad.length) off.push([seed, bad]);
+  }
+  expect(off).toEqual([]);
+}, 240_000);
+
+test('the portals pass is a pure function of the seed: run again after generate(), the same records and spawns', () => {
+  const w = generateWorld(42), first = w.portalAnchors, spawns = JSON.stringify(w.spawns), walk = w.walk, reach = w.reach;
+  w.placePortals();
+  expect(w.portalAnchors).not.toBe(first);
+  expect(w.portalAnchors).toEqual(first);
+  expect(JSON.stringify(w.spawns)).toBe(spawns);
+  expect([w.walk, w.reach]).toEqual([walk, reach]);
+  expect(generateWorld(42, { postPasses: false }).portals).toEqual([]);
+}, SLOW);

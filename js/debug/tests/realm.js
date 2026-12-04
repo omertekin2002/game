@@ -9,10 +9,11 @@
 //          WP8 and WP9 tests pass on the rebuilt world. S-021, the realm swap (js/realms/manager.js): home ↔ sandbox three
 //          times with no leaks, no module errors, Pip on walkable ground and home's prints unchanged; the return to the
 //          resident home is fast; no swap during a fight; dizzy in the sandbox wakes at the centre stone; a save in the
-//          sandbox Continues there; the sandbox's debug way home. Every swap's realms.last is logged in the result data
+//          sandbox Continues there. S-026: a forced portal (home:well → the sandbox) and the sandbox's walk-in way home,
+//          with its 1.0 s hold-off. Every swap's realms.last is logged in the result data
 //          S-022, the gates every realm in REALMS passes (generated from REALMS: a new realm gets them with no new test
-//          code): enter, leave, re-enter x3 with no leaks (not home); every spawn and every portal's paired spawn walkable
-//          and reached; no module error after 60 frames there; fog applied (far ≤ 300, ≤ 120 for the dungeon kinds); the
+//          code): enter, leave, re-enter x3 with no leaks (not home); every spawn, every portal's back spawn and (when its
+//          realm is in REALMS) its paired spawn on the other side walkable and reached; no module error after 60 frames there; fog applied (far ≤ 300, ≤ 120 for the dungeon kinds); the
 //          budgets at its views in both cameras (G.debug.perf.views: main ≤ 200 calls, total ≤ 300, ≤ 1.3 M tris; every
 //          row in the result data, so the CI log keeps the numbers)
 import { store } from '../../core.js';
@@ -125,15 +126,20 @@ function gates(id) {
     t.ok(spawns.length > 0 && Object.hasOwn(W.spawns, R.arrive), `${id} has spawns, its arrive (${R.arrive}) among them`, Object.keys(W.spawns || {}));
     for (const [sid, s] of spawns) check(W, s, `spawn ${sid}`);
     t.ok(Array.isArray(W.portals), 'W.portals is a list');
-    // every portal's paired spawn on the other side (systems.md#portals: to = { realm, spawn }; its arrive by default)
+    // S-026: every portal's back spawn in this realm (the spot the other side returns to), and its paired spawn on the
+    // other side (systems.md#portals: to = { realm, spawn }; its arrive by default) when that realm is in REALMS; a
+    // portal into a planned realm is hidden until the realm lands, and gets this check then
+    const planned = [];
     for (const p of W.portals || []) {
+      if (t.ok(typeof p.back === 'string', `portal ${p.id} has a back spawn`, p.back)) check(W, W.spawns && W.spawns[p.back], `portal ${p.id}'s back spawn ${p.back}`);
       const to = p.to || {}, Rt = Object.hasOwn(REALMS, to.realm) ? REALMS[to.realm] : null;
-      if (!t.ok(!!Rt, `portal ${p.id}: leads to a realm in REALMS`, to)) continue;
+      if (!Rt) { planned.push(`${p.id} → ${to.realm}`); continue; }
       const Wt = worldOf(game, Rt.id, cache), sid = to.spawn || Rt.arrive;
       check(Wt, Wt.spawns && Wt.spawns[sid], `portal ${p.id} → ${Rt.id}'s spawn ${sid}`);
     }
     t.note('spots', spots);
     t.note('portals', (W.portals || []).length);
+    t.note('planned', planned);
   }]);
   out.push([`${id}: no module errors`, async (t) => {
     const { game } = t;
@@ -388,28 +394,63 @@ export default function register(suite, testFn) {
       await D.realm('home');
       t.eq(game.world.realm, 'home', 'and back home');
     }],
-    ['the sandbox\'s debug way home', async (t) => {
+    ['a forced portal enters the sandbox and comes back (S-026)', async (t) => {
       const { game, D } = t;
-      const { realmPrint } = await printLib();
-      await D.realm('sandbox');
-      const W = game.world, P = W.interact.filter((it) => it.kind === 'portal-debug');
-      t.eq(P.length, 1, 'one portal-debug interactable');
-      const it = P[0];
-      t.ok(it && it.x === 0 && it.z === 8 && it.to === 'home' && it.spawn === 'tree', 'at (0, 8), to home\'s tree', it);
-      t.eq(game.labelTarget({ o: it, kind: it.kind }).label, 'Enter · Home', 'its prompt');
-      // a fresh sandbox (generation only) has no portal-debug: the frozen print never sees it
-      const m = await import('../../realms/index.js');
-      const fresh = m.generateRealm('sandbox');
-      t.ok(!fresh.interact.some((q) => q.kind === 'portal-debug') && realmPrint(fresh).interact[0] === W.interact.length - 1, 'added on entering, not by generation');
-      D.teleport(0, 9.6, Math.PI, 0);
-      t.frames(2);
-      game.interact({ o: it, kind: it.kind, x: it.x, y: it.y, z: it.z });
-      await settleSwap(t);
-      t.ok(game.world.realm === 'home' && game.realms.last.id === 'home', 'Use took Pip home');
-      const s = game.world.spawns.tree, p = game.player.pos;
-      t.ok(Math.hypot(p.x - s.x, p.z - s.z) < 6.01 && game.world.walkable(p.x, p.z), 'at the Tree, on walkable ground');
-      const ev = t.events('realm');
-      t.ok(ev.length >= 2 && ev[ev.length - 1].how === 'portal' && ev[ev.length - 1].prev === 'sandbox' && ev[ev.length - 1].spawn === 'tree', 'EV.REALM { id, prev, spawn, how: portal }', ev);
+      const W = game.world, well = W.portals.find((p) => p.id === 'home:well'), seen = [];
+      if (!t.ok(!!well && W.realm === 'home', 'home has the home:well portal record')) return;
+      // unforced: no home portal is offered, and the well and the doors are as shipped
+      t.eq(D.portals.list().filter((p) => p.state !== 'hidden').map((p) => p.id).join(', '), '', 'no home portal is offered in normal play');
+      D.standAt('well'); t.frames(3);
+      t.eq(game.target && game.target.label, 'Peek · Well', 'unforced, the well\'s prompt is the shipped one');
+      D.standAt('door'); t.frames(3);
+      t.eq(game.target && game.target.label, 'Knock · Door', 'a door still Knocks');
+      const off = game.events.on('portalSeen', (p) => seen.push(p));
+      const realmEv = [];
+      const offR = game.events.on('realm', (p) => realmEv.push(p));
+      game.realms.seen.delete('home:well');
+      try {
+        const row = D.portals.force('home:well', { realm: 'sandbox', spawn: 'north' });
+        t.ok(row && row.state === 'open' && row.forced && row.to.realm === 'sandbox', 'G.debug.portals.force(home:well → sandbox · north) opens it', row);
+        D.standAt('well'); t.frames(3);
+        t.eq(game.target && game.target.label, 'Enter · Puddle\'s Grotto', 'forced, the well\'s prompt is the portal\'s');
+        t.ok(game.target && game.target.kind === 'portal' && game.target.o === well, 'the target is the portal record');
+        t.frames(20);   // first sight is checked 4 times a second
+        t.ok(seen.some((p) => p.id === 'home:well' && p.bundle === 'puddles_grotto'), 'EV.PORTAL_SEEN { id: home:well, bundle } once it is open and in view', seen.slice());
+        t.press('interact');
+        t.frames(1);
+        await settleSwap(t);
+        const S = game.world, n = S.spawns.north, p = game.player.pos;
+        t.ok(S.realm === 'sandbox' && t.G.world === S && game.realms.lastPortal === well, 'Use took Pip into the sandbox (G.world.realm), through home:well');
+        t.ok(Math.hypot(p.x - n.x, p.z - n.z) < 0.01, `Pip at the north stone (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`);
+        const last = realmEv[realmEv.length - 1];
+        t.ok(last && last.id === 'sandbox' && last.how === 'portal' && last.spawn === 'north', 'EV.REALM { id: sandbox, spawn: north, how: portal }', last);
+        // the walk-in portal home: standing on it right after arriving does nothing for 1.0 s (no bounce), then takes him
+        const home = S.portals.find((q) => q.id === 'sandbox:home');
+        if (!t.ok(!!home && home.how === 'walk', 'the sandbox has its walk-in sandbox:home portal')) return;
+        D.teleport(home.x, home.z, Math.PI, 0);
+        t.frames(30);
+        t.ok(game.world === S && !game.realms.busy, 'on the portal 0.5 s after arriving: still in the sandbox (the 1.0 s hold-off)');
+        D.teleport(home.x, home.z + 3, Math.PI, 0);
+        t.frames(40);
+        D.move(0, 1);
+        for (let i = 0; i < 120 && !game.realms.busy; i++) t.frames(1);
+        D.move(0, 0);
+        t.ok(game.realms.busy || game.world !== S, 'walking onto it starts the swap');
+        await settleSwap(t);
+        const tree = game.world.spawns.tree, q = game.player.pos, back = realmEv[realmEv.length - 1];
+        t.ok(game.world.realm === 'home' && game.realms.lastPortal === home, 'back home, through sandbox:home');
+        t.ok(Math.hypot(q.x - tree.x, q.z - tree.z) < 6.01 && game.world.walkable(q.x, q.z), `at the Tree, on walkable ground (${q.x.toFixed(2)}, ${q.z.toFixed(2)})`);
+        t.ok(back && back.id === 'home' && back.prev === 'sandbox' && back.spawn === 'tree' && back.how === 'portal', 'EV.REALM { id: home, prev: sandbox, spawn: tree, how: portal }', back);
+        t.frames(90);
+        t.ok(game.world.realm === 'home' && !game.realms.busy, 'and stays home (no bounce)');
+      } finally {
+        off(); offR();
+        D.portals.unforce('home:well');
+        D.move(0, 0);
+        if (game.realms.id !== 'home') await D.realm('home');
+      }
+      D.standAt('well'); t.frames(3);
+      t.eq(game.target && game.target.label, 'Peek · Well', 'unforced again, the well Peeks');
     }],
     ['post-bloom swap, low-quality features, frozen tod and boss material disposal', async (t) => {
       const { game, D } = t, S = game.S;

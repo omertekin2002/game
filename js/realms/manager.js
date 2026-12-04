@@ -1,8 +1,8 @@
 // The realm swap (S-021, docs/roadmap/bible/systems.md#realm-swap): RealmManager (game.realms, G.realms) takes Pip from
 // the realm he is in to another one in the page, with no reload: fade out, the loading card, save, tear down (or keep
 // as the resident parent), generate (or reuse the resident parent), build, place Pip, fade in. Every portal, boat trip,
-// dungeon and memory goes through enter(). Only debug paths reach it today (G.debug.realm, ?realm=, the sandbox's
-// debug way home).
+// dungeon and memory goes through enter(). Portals (S-026, js/portals.js) reach it too: a `use` portal through Use
+// (interact.js usePortal), a walk-in one through stepPortals each fixed step; seePortals reports first sight.
 //
 // Resident parent: entering a realm whose `parent` is the realm Pip leaves keeps that one: its terrain group, water mesh
 // and Scenery root leave the scene (kept, not freed: so no traversal of the scene, from the WP7 culler and light scans
@@ -23,6 +23,7 @@ import { attachPost } from '../world-post.js';
 import { buildWorldView } from '../world-view.js';
 import { REALMS, generateRealm } from './index.js';
 import { walkableNear, bootRealm, savedRealm } from './place.js';
+import { portalState, portalDest, WALK_HOLD, SEEN_R } from '../portals.js';
 
 const FADE = 0.35;   // s, the fade out and the fade in
 const now = () => performance.now();
@@ -30,6 +31,7 @@ const now = () => performance.now();
 const paint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 const modOf = (game, name) => (game.modules || []).find((m) => m && m.name === name) || null;
 const realmOf = (W) => (W && W.realm) || 'home';
+const _pt = { x: 0, y: 0, z: 0 };
 
 export class RealmManager {
   /** 'swap' (the in-page swap) or 'reload' (debug loads only: enter() reloads the page with ?realm=<id> instead) */
@@ -44,6 +46,10 @@ export class RealmManager {
     this.busy = false;
     this.saveHold = false;       // true while Continue / ?realm= is still on home before its swap places Pip
     this.boot = G.debugAllowed ? bootRealm(location.search, REALMS) : null;   // ?realm=<id>&spawn=<id>, taken once
+    this.lastPortal = null;      // the portal record Pip last went through (S-026)
+    this.sinceArrive = Infinity; // s of fixed steps since Pip last arrived in a realm (the walk-in hold-off)
+    this.seen = new Set();       // portal ids already reported by EV.PORTAL_SEEN this page session
+    this.seeT = 0;
   }
   /** the active realm's id */
   get id() { return realmOf(this.game.world); }
@@ -134,6 +140,7 @@ export class RealmManager {
     const done = () => {
       this.busy = false;
       g.player.frozen = false;
+      this.sinceArrive = 0;
       g.events.emit(EV.REALM, { id, prev, spawn: this.lastSpawn, how });
       if (G.debugOn) console.log(`[Starseed] realm ${id} in ${r.ms.toFixed(0)} ms (generate ${r.genMs.toFixed(0)}, build ${r.buildMs.toFixed(0)})`);
     };
@@ -185,9 +192,6 @@ export class RealmManager {
     if (!built) built = buildWorldView(W, g.scene);
     g.regrow = W.regrowList || [];
     W.regrowList = null;
-    if (R.debug && typeof W.debugPortals === 'function' && !W.interact.some((it) => it.kind === 'portal-debug')) {
-      for (const p of W.debugPortals()) W.addInteract('portal-debug', p.x, p.z, { name: p.name, to: p.to, spawn: p.spawn, h: 1.4, r: 1.6 });
-    }
     const tWorld = now();
     g.setWorld(W, built);
     const worldMs = now() - tWorld;
@@ -214,6 +218,47 @@ export class RealmManager {
     if (o.save !== false) g.save(true);                         // the bible's autosave: the save is in the new realm now
     this.last = { id, prev, ms: +(now() - t0).toFixed(1), genMs: +genMs.toFixed(1), buildMs: +buildMs.toFixed(1), worldMs: +worldMs.toFixed(1), warmMs: +warmMs.toFixed(1) };
     return this.last;
+  }
+
+  // ------------------------------------------------------------------ portals (S-026)
+  /** take Pip through portal p (open: portalState): to its destination (a debug force's included), how 'portal' */
+  usePortal(p) {
+    const to = portalDest(p);
+    this.lastPortal = p;
+    return this.enter(to.realm, to.spawn, 'portal');
+  }
+  /** each fixed step (js/portals-mod.js afterStep): a walk-in portal (how 'walk' / 'climb') takes Pip through when he
+   *  stands grounded inside its radius, it is open, WALK_HOLD s have passed since he arrived and a swap may start now
+   *  (refuse(): a refused swap just waits for a later step, with no toast) */
+  stepPortals(dt) {
+    this.sinceArrive += dt;
+    const g = this.game, W = g.world, pl = g.player;
+    if (this.busy || this.sinceArrive < WALK_HOLD || !g.S || !W || !W.portals || !W.portals.length || !pl.grounded) return null;
+    let ctx = null;
+    for (const p of W.portals) {
+      if ((p.how !== 'walk' && p.how !== 'climb') || Math.hypot(pl.pos.x - p.x, pl.pos.z - p.z) > p.r) continue;
+      if (portalState(p, g.S, ctx || (ctx = g.talkCtx())) !== 'open' || this.refuse()) continue;
+      return this.usePortal(p);
+    }
+    return null;
+  }
+  /** each frame after the camera (js/portals-mod.js afterCamera): the first time an open portal is within SEEN_R m of Pip
+   *  and its point 1 m up is inside the view frustum (game.frustum, set from this frame's camera), EV.PORTAL_SEEN { id,
+   *  bundle } (S-029 turns it into a bundle cache request). Checked 4 times a second */
+  seePortals(dt) {
+    const g = this.game, W = g.world;
+    if ((this.seeT -= dt) > 0 || this.busy || g.state !== 'play' || !g.S || !W || !W.portals || !W.portals.length) return;
+    this.seeT = 0.25;
+    const pl = g.player.pos;
+    let ctx = null;
+    for (const p of W.portals) {
+      if (this.seen.has(p.id) || Math.hypot(p.x - pl.x, p.z - pl.z) > SEEN_R) continue;
+      if (portalState(p, g.S, ctx || (ctx = g.talkCtx())) !== 'open') continue;
+      _pt.x = p.x; _pt.y = (p.y ?? W.ground(p.x, p.z)) + 1; _pt.z = p.z;
+      if (!g.frustum || !g.frustum.containsPoint(_pt)) continue;
+      this.seen.add(p.id);
+      g.events.emit(EV.PORTAL_SEEN, { id: p.id, bundle: p.bundle ?? null });
+    }
   }
 
   /** the arrival region's name card: home's region under Pip (its banner rules, game.updateRegion); another realm (no

@@ -34,9 +34,10 @@ import { clamp, angDiff, yawOf, dir3 } from './util.js';
 import { hudFields } from './combat.js';
 import { MOUSE_K } from './view/view.js';
 import { thornCut } from './gates.js';
+import { portalState } from './portals.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
-const VERB = { sign: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', 'portal-debug': 'Enter' };
+const VERB = { sign: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open' };
 const NAME = { sign: 'Sign', door: 'Door', chest: 'Chest', pedestal: 'Starseed Pedestal', well: 'Well', shell: 'Rainbow shell', pouch: 'Gem pouch' };
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Vector3(), _ce = new THREE.Vector3(), _se = new THREE.Vector3(), _hb = {}, _probe = {};
 /** signs are read (from the viewer's side) and chests opened (from Pip's side) from the front hemisphere only: a chest's
@@ -58,11 +59,29 @@ export const TargetingMixin = {
       const h = n.height || 1.2;
       out.push({ o: n, kind: 'npc', px: n.pos.x, py: n.pos.y + A.npc[0] * h, pz: n.pos.z, R: A.npc[1], range: TC.npcRange, x: n.pos.x, y: n.pos.y, z: n.pos.z, h: h + 0.3 });
     }
+    // use portals (S-026, W.portals how 'use'): offered while open or locked (js/portals.js portalState). One standing on
+    // an interactable (the well, a door) takes its place, aim and reach; while hidden, that interactable is as shipped
+    const ports = this._ports || (this._ports = []);
+    ports.length = 0;
+    if (S) {
+      let ctx = null;
+      for (const p of this.world.portals || []) {
+        if (p.how !== 'use' || Math.abs(p.x - pl.pos.x) > 5 || Math.abs(p.z - pl.pos.z) > 5) continue;
+        if (portalState(p, S, ctx || (ctx = this.talkCtx())) !== 'hidden') ports.push(p);
+      }
+    }
     for (const it of this.world.interact || []) {
       if (Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5) continue;
       if (it.kind === 'chest' && (S.chests[it.chest.id] || it.chest._opening)) continue;   // open, or in its lid beat
       const a = A[it.kind] || [0.8, 0.5];
-      out.push({ o: it, kind: it.kind, px: it.x, py: it.y + a[0], pz: it.z, R: a[1], range: it.r, x: it.x, y: it.y, z: it.z, h: it.h });
+      const k = ports.length ? ports.findIndex((p) => Math.abs(p.x - it.x) < 0.01 && Math.abs(p.z - it.z) < 0.01) : -1;
+      const port = k >= 0 ? ports.splice(k, 1)[0] : null;
+      out.push({ o: port || it, kind: port ? 'portal' : it.kind, px: it.x, py: it.y + a[0], pz: it.z, R: a[1], range: it.r, x: it.x, y: it.y, z: it.z, h: it.h });
+    }
+    // a use portal on nothing (the lighthouse door, the root-gate): aimed like a door
+    for (const p of ports) {
+      const a = A.portal || A.door, y = p.y ?? this.world.ground(p.x, p.z);
+      out.push({ o: p, kind: 'portal', px: p.x, py: y + a[0], pz: p.z, R: a[1], range: TC.portalRange || 1.6, x: p.x, y, z: p.z, h: 2.2 });
     }
     // a guardian napping for a rematch after the bloom (fight.js): woken with Use, never by walking in; or a Catcher
     // sitting after its handover (S-005): Talk. Aimed at its body (TUNE.combat.aimPts.guardian: fraction of its height,
@@ -188,10 +207,11 @@ export const TargetingMixin = {
     if (o instanceof NPC) { t.verb = o.def.shop ? 'Shop' : 'Talk'; t.name = o.name; }
     else if (isBoss(o)) { t.verb = o.sat ? 'Talk' : VERB.guardian; t.name = o.name; }   // 'Wake · Grumble Shroom' napping, 'Talk · Grumble Shroom' sat
     else if (t.kind === 'reason') { const r = reasonFor(o); t.verb = 'Look'; t.name = (r && r.name) || 'Something'; }   // 'Look · Night-lights'
+    else if (t.kind === 'portal') { t.verb = o.verb || 'Enter'; t.name = o.name || 'Somewhere'; }   // 'Enter · Puddle's Grotto'
     else if (t.kind === 'secret') { const s = secrets.get(o.id); t.verb = (s && s.verb) || 'Look'; t.name = (s && s.label) || 'Something'; }   // 'Look · Something glowing'
     else {
       t.verb = t.kind === 'pedestal' ? (progress.carried(this.S) > 0 ? 'Place' : 'Look') : VERB[t.kind] || 'Use';
-      t.name = NAME[t.kind] || o.name || t.kind;   // a debug portal names where it goes ('Enter · Home')
+      t.name = NAME[t.kind] || o.name || t.kind;
     }
     t.label = t.verb + ' · ' + t.name;
     t.key = '{interact}';
