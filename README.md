@@ -160,7 +160,7 @@ Roadmap and game bible: docs/roadmap/README.md.
 
 ```sh
 bun install
-bun test             # unit tests: world generation, content tables, shop stock, save schema, completion tally, settings, key bindings, dynamic resolution
+bun test             # unit tests: world generation, content tables, shop stock, save schema, completion tally, settings, key bindings, dynamic resolution, music track validation
 bun run test:smoke   # headless Chromium: New Game, completion tracker, Continue a valid / corrupt / newer save, stored settings, rebound keys and controller buttons (a stubbed pad), no service worker; fails on any error
                      # (three parts, each runnable alone and a CI job of its own: bun run test:smoke -- core|keys|pad)
 bun run test:pwa     # headless Chromium on the Pages build under /game/: install, offline play (and ?seed=7), an update, ?nosw=1

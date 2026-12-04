@@ -552,7 +552,8 @@ gate catches one that does not.
 | `kind` | `overworld`, `cavern`, `sea`, `floating`, `sky`, `crown`, `variant`, `dungeon`, `hollow`, `interior` (`systems.md#realm-kinds`: grid, far plane, time of day; `dungeon` and `hollow` save their entrance, `realmSave`) |
 | `size`, `seed` | the grid in m and the seed (`generateRealm(id, { seed })` overrides it; saves and New Game always use `game.homeSeed` for home) |
 | `recipe` | `'home'` (`generateWorld` + `decorateHome`) or a key of `RECIPES` |
-| `palette`, `music` | the palette id (`PALETTES` in `js/realms/palettes.js`, S-027; an unknown id is home's) and the music id for S-028 (no code reads `music` yet: home's music comes from its regions) |
+| `palette`, `music` | the palette id (`PALETTES` in `js/realms/palettes.js`, S-027; an unknown id is home's) and the realm's main track id (documentation: what plays is each region's `music`, else `W.palette.music`, `game.updateMusic`) |
+| `tracks`, `beds` | optional `{ name: def }` music tracks and `{ name: bed }` ambience beds the realm brings (S-028, `art-audio.md#music-format`): `RealmManager.swap` registers them with `G.audio.addTrack` / `addAmbience` before the realm's first build, once per page, on every way in (enter, portal, Continue, `?realm=`). The sandbox: `tracks: { sandbox: { from: 'meadow', transpose: 2, bpm: 96, drop: ['perc'] } }` |
 | `hidden`, `debug` | `hidden: true` until the step that makes the realm whole (the close-out checks it); a `debug: true` realm is entered by `?realm=` and Continued in only on a `?debug=1` load (`bootRealm`, `savedRealm`) |
 | `parent` | the realm kept resident while this one is active (9a.3), or `null` |
 | `arrive` | the default spawn id |
@@ -1079,6 +1080,17 @@ config, setVolumes, render (offline), info, layer`. Music layers (S-010, art-aud
 `counter` melody, an `arp2` line and `layers { part: minLevel }` (+ `startLayer`, default 9); `G.audio.layer(n)` sets the
 level 0-9, taken at the next bar. `game.updateMusic()` sets it to the Starseeds placed (3 after the bloom), so the
 village theme gains comp, harp arpeggio, then flute counter and sparkle; module `act1` refreshes it on the Place beat.
+Realm music (S-028): a realm's tracks are not in `js/audio.js`; `REALMS[id].tracks` registers them at load with
+`G.audio.addTrack(name, def)`, which validates (every `melody` / `counter` bar sums to `sp`, chord qualities `'' m 7
+maj7 m7 dim sus`, voices in `V`, perc letters in `PERC`, `from` a known track), resolves a variant (`from` copies a
+track, then `drop`, `add`, `voices` and the top-level overrides), compiles and stores it, or returns `false` with a
+`console.warn` (never throws); `transpose` moves every pitch at compile, the bass never under MIDI 36.
+`G.audio.check(name)` runs the validator on a stored track (`tests/audio.test.js`, the `realm` suite), `track()` names
+the playing track. `G.audio.addAmbience(name, bed)` adds a bed (`wind`, `waves`, `ev`, plus `drone`, `tones` and
+`dim` multipliers applied while `ambience(id, { dim: true })`). `game.updateMusic()` plays the region's `music`, else
+`W.palette.music`, else `village`; the bloomed village's `ending` theme is home only. `V` holds the lands' voices
+(marimba, windflute, fiddle, accordion, cello, musicbox, choir, brass), `PERC` adds `w a p d c e`, and the SFX bank the
+lands' ambience one-shots (`ambMoth` … `ambWaterfall`), all from `art-audio.md` §12.2 and §13.1.
 `audio-bus.js` plays sounds from events (steps per surface, jump, land, the
 three swings, hits, clink, kills, hurt, dizzy, dash, pickups, potion, item-get fanfare, chests, view switch, lock on /
 off, every telegraph, shockwave rumble, boss intro, region ambience beds, music ducking in dialogue and the shop) and

@@ -10,7 +10,8 @@
  *   G.audio.listener(x, y, z, yaw)      the ear (WP5 module, every render frame): Pip's eye + the look yaw
  *   G.audio.place(x, y, z)              → { pan, gain, lp, dist, front, behind } (the positional maths; tests)
  *   G.audio.emitter(name, o)            → { set(x, y, z), stop(), alive } a moving / long sound (≤ 6 live)
- *   G.audio.ambience(id | null, o?)     region bed crossfade (village / woods / peaks / shores / meadow); o.night 0..1
+ *   G.audio.ambience(id | null, o?)     region bed crossfade (village / woods / peaks / shores / meadow, or an added
+ *                                       bed); o.night 0..1, o.dim true / false (the land is dim: the beds' `dim` rows)
  *   G.audio.heartbeat(k, o?)            low-health beat (0 = off; 0..1 = how urgent, still soft) on the HUD's wall-clock
  *                                       beat: o = { period (s, TUNE.hud.beat), lead (fraction of a period) }
  *   G.audio.duck(k)                     music gain multiplier, eased (dialogue ducking)
@@ -20,6 +21,11 @@
  *                                       applied from the next bar; no argument → the level. A track starts at its
  *                                       startLayer (default 9) unless layer(n) was called since the last track started
  *   G.audio.music(track), setMuted, toggleMute, setMusicVolume, setSfxVolume, muted, current, ready, tracks, sfxNames
+ *   G.audio.addTrack(name, def)         S-028: a realm's track (or a `from` variant) → true, or false + console.warn
+ *                                       listing the problems (art-audio #music-format); never throws
+ *   G.audio.addAmbience(name, bed)      S-028: a realm's ambience bed (wind, waves, ev, drone, tones, dim) → true / false
+ *   G.audio.check(name)                 the track validator on a stored track → its problems ([] = fine)
+ *   G.audio.track()                     the playing (or requested, before init) track's name; tracks / beds: live lists
  *   G.audio.render(name | [[name, o], …] | null, o, { sec, sr, listener, bed }) → Promise<{ peak, rmsL, rmsR, hf, … }> offline
  *   G.audio.info()                      → { state, listener, voices, emitters, bed, duck, heart, volumes }
  * ?noaudio=1: G.audio is a stub (every call a no-op, no AudioContext).
@@ -37,7 +43,9 @@
       init: function () { return false; }, sfx: noop, play: noop, music: noop, listener: noop, place: function () { return null; },
       emitter: function () { return DEAD; }, ambience: noop, heartbeat: noop, duck: noop, claim: noop, defer: noop, config: noop,
       setVolumes: noop, setMuted: function (m) { return !!m; }, toggleMute: function () { return false; }, setMusicVolume: noop, layer: function () { return 0; },
-      setSfxVolume: noop, muted: false, current: null, ready: false, tracks: [], sfxNames: [], stub: true,
+      setSfxVolume: noop, muted: false, current: null, ready: false, tracks: [], beds: [], sfxNames: [], stub: true,
+      addTrack: function () { return false; }, addAmbience: function () { return false; }, track: function () { return null; },
+      check: function () { return []; },
       render: function () { return Promise.resolve(null); }, info: function () { return { stub: true }; }
     };
     return;
@@ -78,6 +86,7 @@
   function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
   function smooth(a, b, x) { var t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
   function fin(v) { return typeof v === 'number' && isFinite(v); }
+  function warn(m) { try { if (root.console && root.console.warn) root.console.warn('[audio] ' + m); } catch (e) { /* ignore */ } }
 
   /* --------------------------------------------------------------- primitives */
   function wire(node, o) {
@@ -584,7 +593,26 @@
     ambGull: function (t) { var p = rv(0.08); T({ t: t, f: 900 * p, f1: 1350 * p, fd: 0.12, d: 0.36, v: 0.04, type: 'sawtooth', lp: 1900 }); T({ t: t + 0.42, f: 1000 * p, f1: 1250 * p, fd: 0.1, d: 0.28, v: 0.03, type: 'sawtooth', lp: 1800 }); return 0.75; },
     ambOwl: function (t) { T({ t: t, f: 430, f1: 380, d: 0.32, v: 0.06, a: 0.04 }); T({ t: t + 0.45, f: 410, f1: 360, d: 0.42, v: 0.055, a: 0.04 }); return 0.9; },
     ambChime: function (t) { var n = [1568, 1760, 2093, 2349, 2637]; for (var i = 0; i < 3; i++) bell(t + i * 0.18 * rv(0.3), n[(rnd() * n.length) | 0], 1.0, 0.25, null, 0.3); return 1.2; },
-    ambTinkle: function (t) { for (var i = 0; i < 3; i++) T({ t: t + i * 0.07, f: 3500 + rnd() * 2000, d: 0.18, v: 0.02, a: 0.002, rev: 0.3 }); return 0.4; }
+    ambTinkle: function (t) { for (var i = 0; i < 3; i++) T({ t: t + i * 0.07, f: 3500 + rnd() * 2000, d: 0.18, v: 0.02, a: 0.002, rev: 0.3 }); return 0.4; },
+    // S-028 (art-audio #ambience 13.1): the lands' ambience one-shots, verbatim (each LIM [2, 0.4] and LOW_PRI below)
+    ambMoth:      function (t) { N({ t: t, d: 0.18, v: 0.03, a: 0.02, type: 'bandpass', f: 900, q: 1.5 }); N({ t: t + 0.06, d: 0.16, v: 0.025, a: 0.02, type: 'bandpass', f: 1100, q: 1.5 }); return 0.3; },
+    ambSaw:       function (t) { for (var i = 0; i < 2; i++) T({ t: t + i * 0.7, f: 180, f1: 220, d: 0.6, v: 0.025, type: 'sawtooth', lp: 900, vib: [9, 12] }); return 1.4; },
+    ambDrip:      function (t) { T({ t: t, f: 1400 * rv(0.2), f1: 2600, d: 0.08, v: 0.05, a: 0.002, rev: 0.5 }); return 0.2; },
+    ambBubble:    function (t) { T({ t: t, f: 400 * rv(0.2), f1: 900, d: 0.08, v: 0.04 }); return 0.1; },
+    ambSteam:     function (t) { N({ t: t, d: 0.9, v: 0.05, a: 0.2, type: 'highpass', f: 2400 }); return 1.0; },
+    ambAnvil:     function (t) { for (var i = 0; i < 3; i++) T({ t: t + i * 0.45, f: 2489, d: 0.5, v: 0.03, a: 0.001, rev: 0.4 }); return 1.5; },
+    ambGlassChime: function (t) { var n = [1318.5, 1568, 1975.5, 2349]; T({ t: t, f: n[(rnd() * 4) | 0], d: 2.0, a: 0.3, v: 0.03, vib: [3, 4], rev: 0.5 }); return 2.1; },
+    ambBuoyBell:  function (t) { bell(t, 784, 1.8, 0.25, null, 0.4); bell(t + 0.9, 784, 1.6, 0.2, null, 0.4); return 2.6; },
+    ambMill:      function (t) { T({ t: t, f: 150, f1: 210, d: 0.7, v: 0.03, type: 'sawtooth', lp: 600, vib: [7, 8] }); return 0.8; },
+    ambBaa:       function (t) { var p = rv(0.1); T({ t: t, f: 420 * p, f1: 380 * p, d: 0.5, v: 0.035, type: 'sawtooth', lp: 1400, vib: [18, 25] }); return 0.6; },
+    ambQuack:     function (t) { for (var i = 0; i < 2; i++) T({ t: t + i * 0.16, f: 700, f1: 500, d: 0.12, v: 0.03, type: 'sawtooth', lp: 1500 }); return 0.4; },
+    ambWhale:     function (t) { T({ t: t, f: 180, f1: 320, fd: 1.2, d: 2.2, v: 0.04, a: 0.4, vib: [2, 6], rev: 0.6 }); return 2.4; },
+    ambCloud:     function (t) { N({ t: t, d: 1.2, v: 0.03, a: 0.5, type: 'lowpass', f: 900, f1: 500 }); return 1.3; },
+    ambTwinkle:   function (t) { var n = [1568, 2093, 2637]; for (var i = 0; i < 3; i++) T({ t: t + i * 0.11, f: n[(rnd() * 3) | 0], d: 0.3, v: 0.02, a: 0.002, rev: 0.4 }); return 0.6; },
+    ambPencil:    function (t) { N({ t: t, d: 0.4, v: 0.03, a: 0.05, type: 'bandpass', f: 3000, q: 2 }); return 0.45; },
+    ambPage:      function (t) { N({ t: t, d: 0.3, v: 0.04, a: 0.04, type: 'bandpass', f: 1800, f1: 4000, q: 0.8 }); return 0.35; },
+    ambFrog:      function (t) { for (var i = 0; i < 2; i++) T({ t: t + i * 0.2, f: 240, f1: 200, d: 0.15, v: 0.03, type: 'square', lp: 800 }); return 0.5; },
+    ambWaterfall: function (t) { N({ t: t, d: 2.0, v: 0.04, a: 0.6, type: 'bandpass', f: 1200, q: 0.5 }); return 2.0; }
   };
   for (var mk in MORE) SFX[mk] = MORE[mk];
   // aliases other packages may use (WP-BRIEFS / C1 / C8 names)
@@ -606,6 +634,8 @@
   var DEF_LIM = [6, 0.02];
   var LOW_PRI = { step: 1, talk: 1, swing: 1, menu: 1, bubble: 1, snow: 1, bush: 1, tink: 1, ambBird: 1, ambCricket: 1, ambGull: 1, ambTinkle: 1, ambChime: 1, ambOwl: 1,
     step_grass: 1, step_dirt: 1, step_sand: 1, step_snow: 1, step_wood: 1, step_stone: 1, step_wade: 1 };
+  ['ambMoth', 'ambSaw', 'ambDrip', 'ambBubble', 'ambSteam', 'ambAnvil', 'ambGlassChime', 'ambBuoyBell', 'ambMill', 'ambBaa', 'ambQuack',
+    'ambWhale', 'ambCloud', 'ambTwinkle', 'ambPencil', 'ambPage', 'ambFrog', 'ambWaterfall'].forEach(function (n) { LIM[n] = [2, 0.4]; LOW_PRI[n] = 1; });
 
   /** one sound now. o.x/z → positional chain (cut below CFG.minGain); o.vol / o.pan / o.rate / o.dur / o.bus */
   function play(name, o) {
@@ -707,34 +737,62 @@
     shores: { wind: [420, 0.6, 0.03, 0.02], waves: [520, 0.1], ev: [['ambGull', 0.1, 0], ['ambCricket', 0.2, 1]] },
     meadow: { wind: [700, 0.7, 0.045, 0.03], ev: [['ambBird', 0.4, 0], ['ambCricket', 0.7, 1]] }
   };
+  var SHIPPED_BEDS = Object.keys(BEDS);
+  // S-028 (art-audio #ambience 13.1): beds a realm adds (addAmbience) may also carry `drone: [Hz, gain, lowpassHz]`,
+  // `tones: { voice, notes: [midi…], every: [minS, maxS], vol, when }` and `dim: { <layer> | ev | <oneShot>: 0..1 }`,
+  // the multipliers applied while ambience(id, { dim: true }) says the land is dim. Each layer has its own gain (1 at
+  // full), so a shipped bed sounds exactly as before
+  var dimOn = false;
   function startBed(id) {
     var B = BEDS[id];
     if (!B) return null;
-    var t = ctx.currentTime, out = ctx.createGain(), nodes = [out];
+    var t = ctx.currentTime, out = ctx.createGain(), nodes = [out], lay = {};
     out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(1, t + 2.0);
     out.connect(ambBus);
+    function layer(k) { var g = ctx.createGain(); g.gain.value = dimK(B, k); g.connect(out); nodes.push(g); lay[k] = g; return g; }
     function lfo(hz, depth, param, phase) {
       var o = ctx.createOscillator(), g = ctx.createGain();
       o.frequency.value = hz; g.gain.value = depth; o.connect(g); g.connect(param); o.start(t + (phase || 0)); nodes.push(o, g);
     }
-    function noise(type, f, q, gain) {
+    function noise(type, f, q, gain, dest) {
       var s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
       s.buffer = noiseBuf; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = gain;
-      s.connect(fl); fl.connect(g); g.connect(out); s.start(t, rnd() * 1.5); nodes.push(s, fl, g);
+      s.connect(fl); fl.connect(g); g.connect(dest); s.start(t, rnd() * 1.5); nodes.push(s, fl, g);
       return { f: fl, g: g };
     }
-    if (B.wind) { var w = noise('bandpass', B.wind[0], B.wind[1], B.wind[2]); lfo(0.07 + rnd() * 0.04, B.wind[3], w.g.gain); lfo(0.043, B.wind[0] * 0.3, w.f.frequency, 1.3); }
-    if (B.waves) { var v = noise('lowpass', B.waves[0], 0.5, B.waves[1]); lfo(0.11, B.waves[1] * 0.9, v.g.gain); lfo(0.11, 260, v.f.frequency, 0.4); }
-    return { id: id, out: out, nodes: nodes, ev: B.ev || [] };
+    if (B.wind) { var w = noise('bandpass', B.wind[0], B.wind[1], B.wind[2], layer('wind')); lfo(0.07 + rnd() * 0.04, B.wind[3], w.g.gain); lfo(0.043, B.wind[0] * 0.3, w.f.frequency, 1.3); }
+    if (B.waves) { var v = noise('lowpass', B.waves[0], 0.5, B.waves[1], layer('waves')); lfo(0.11, B.waves[1] * 0.9, v.g.gain); lfo(0.11, 260, v.f.frequency, 0.4); }
+    if (B.drone) {                                     // a sine + a triangle an octave up, lowpassed, a 0.05 Hz swell of ±30 %
+      var dl = layer('drone'), fl = ctx.createBiquadFilter(), dg = ctx.createGain(), o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g2 = ctx.createGain();
+      fl.type = 'lowpass'; fl.frequency.value = B.drone[2]; fl.Q.value = 0.5;
+      dg.gain.value = B.drone[1];
+      o1.type = 'sine'; o1.frequency.value = B.drone[0];
+      o2.type = 'triangle'; o2.frequency.value = B.drone[0] * 2; g2.gain.value = 0.5;
+      o1.connect(fl); o2.connect(g2); g2.connect(fl); fl.connect(dg); dg.connect(dl);
+      o1.start(t); o2.start(t); nodes.push(fl, dg, o1, o2, g2);
+      lfo(0.05, B.drone[1] * 0.3, dg.gain);
+    }
+    var tn = null;
+    if (B.tones) { tn = { out: layer('tones'), next: t + B.tones.every[0] + rnd() * (B.tones.every[1] - B.tones.every[0]) }; }
+    return { id: id, def: B, out: out, nodes: nodes, lay: lay, tones: tn, ev: B.ev || [] };
+  }
+  /** the dim multiplier of a layer / ev / one-shot key of bed B (1 when the land is not dim or the bed has no row) */
+  function dimK(B, k) { return dimOn && B.dim && fin(B.dim[k]) ? B.dim[k] : 1; }
+  function evDim(B, name) { return !dimOn || !B.dim ? 1 : fin(B.dim[name]) ? B.dim[name] : fin(B.dim.ev) ? B.dim.ev : 1; }
+  function applyDim() {
+    if (!bed || !ctx) return;
+    try { for (var k in bed.lay) bed.lay[k].gain.setTargetAtTime(dimK(bed.def, k), ctx.currentTime, 0.8); } catch (e) { /* ignore */ }
   }
   function stopBed(b) {
     if (!b) return;
     try { var t = ctx.currentTime; b.out.gain.cancelScheduledValues(t); b.out.gain.setValueAtTime(b.out.gain.value, t); b.out.gain.linearRampToValueAtTime(0.0001, t + 2.0); } catch (e) { /* ignore */ }
     setTimeout(function () { for (var i = 0; i < b.nodes.length; i++) { try { if (b.nodes[i].stop) b.nodes[i].stop(); } catch (e) { /* ignore */ } try { b.nodes[i].disconnect(); } catch (e) { /* ignore */ } } }, 2600);
   }
+  /** the bed for region / bed id (null: none). o.night 0..1; o.dim true / false: the land is dim (the beds' dim rows) */
   function ambience(id, o) {
     try {
       if (o && fin(o.night)) night = clamp01(o.night);
+      if (o && o.dim != null && !!o.dim !== dimOn) { dimOn = !!o.dim; applyDim(); }
       if (id === undefined) return bedId;
       if (id === bedId) return bedId;
       bedId = id || null;
@@ -744,13 +802,74 @@
       return bedId;
     } catch (e) { return null; }
   }
+  function whenOk(when) { return !((when === 0 && night > 0.5) || (when === 1 && night <= 0.5)); }
   function tickAmb(dt) {
     if (!bed || muted || ctx.state !== 'running') return;
     for (var i = 0; i < bed.ev.length; i++) {
-      var e = bed.ev[i], when = e[2];
-      if ((when === 0 && night > 0.5) || (when === 1 && night <= 0.5)) continue;
-      if (rnd() < e[1] * dt) play(e[0], { bus: 'amb', pan: (rnd() * 2 - 1) * 0.8, vol: 0.5 + rnd() * 0.5 });
+      var e = bed.ev[i];
+      if (!whenOk(e[2])) continue;
+      if (rnd() < e[1] * evDim(bed.def, e[0]) * dt) play(e[0], { bus: 'amb', pan: (rnd() * 2 - 1) * 0.8, vol: 0.5 + rnd() * 0.5 });
     }
+    var tn = bed.tones, T0 = bed.def.tones, now = ctx.currentTime;
+    if (tn && now >= tn.next) {
+      tn.next = now + T0.every[0] + rnd() * (T0.every[1] - T0.every[0]);
+      if (whenOk(T0.when == null ? -1 : T0.when) && dimK(bed.def, 'tones') > 0) {
+        var m = T0.notes[(rnd() * T0.notes.length) | 0];
+        try { V[T0.voice](tn.out, now + 0.02, mtof(m), 0.8, (fin(T0.vol) ? T0.vol : 0.3) * (0.85 + rnd() * 0.3)); } catch (e2) { /* ignore */ }
+      }
+    }
+  }
+  /** the problems with ambience bed `bed` (empty: fine) */
+  function bedProblems(bed) {
+    var P = [], k, i;
+    if (!bed || typeof bed !== 'object' || Array.isArray(bed)) return ['the bed is not an object'];
+    var nums = function (a, n, what) { if (!Array.isArray(a) || a.length !== n || !a.every(fin)) P.push(what + ' must be ' + n + ' numbers'); };
+    for (k in bed) if (['wind', 'waves', 'ev', 'drone', 'tones', 'dim'].indexOf(k) < 0) P.push('unknown field ' + k);
+    if (bed.wind != null) nums(bed.wind, 4, 'wind');
+    if (bed.waves != null) nums(bed.waves, 2, 'waves');
+    if (bed.drone != null) nums(bed.drone, 3, 'drone');
+    var names = {};
+    if (bed.ev != null) {
+      if (!Array.isArray(bed.ev)) P.push('ev must be a list');
+      else for (i = 0; i < bed.ev.length; i++) {
+        var e = bed.ev[i];
+        if (!Array.isArray(e) || typeof e[0] !== 'string') { P.push('ev[' + i + '] must be [name, rate, when]'); continue; }
+        names[e[0]] = 1;
+        if (typeof SFX[e[0]] !== 'function') P.push('ev[' + i + ']: no sound ' + e[0]);
+        if (!fin(e[1]) || e[1] < 0) P.push('ev[' + i + ']: rate must be a number ≥ 0');
+        if (e[2] !== -1 && e[2] !== 0 && e[2] !== 1) P.push('ev[' + i + ']: when must be -1, 0 or 1');
+      }
+    }
+    if (bed.tones != null) {
+      var T0 = bed.tones;
+      if (!T0 || typeof T0 !== 'object') P.push('tones must be an object');
+      else {
+        if (typeof V[T0.voice] !== 'function') P.push('tones: no voice ' + T0.voice);
+        if (!Array.isArray(T0.notes) || !T0.notes.length || !T0.notes.every(fin)) P.push('tones: notes must be MIDI numbers');
+        if (!Array.isArray(T0.every) || T0.every.length !== 2 || !T0.every.every(fin) || !(T0.every[0] > 0) || T0.every[1] < T0.every[0]) P.push('tones: every must be [minS, maxS], 0 < min ≤ max');
+        if (T0.vol != null && !fin(T0.vol)) P.push('tones: vol must be a number');
+        if (T0.when != null && T0.when !== -1 && T0.when !== 0 && T0.when !== 1) P.push('tones: when must be -1, 0 or 1');
+      }
+    }
+    if (bed.dim != null) {
+      if (!bed.dim || typeof bed.dim !== 'object') P.push('dim must be an object');
+      else for (k in bed.dim) {
+        if (['wind', 'waves', 'drone', 'tones', 'ev'].indexOf(k) < 0 && !names[k]) P.push('dim.' + k + ': not a layer, ev or one of the bed\'s one-shots');
+        if (!fin(bed.dim[k]) || bed.dim[k] < 0 || bed.dim[k] > 1) P.push('dim.' + k + ' must be 0..1');
+      }
+    }
+    return P;
+  }
+  /** add ambience bed `name` (a realm's, S-028) → true, or false with a console.warn listing the problems. A shipped
+   *  bed's name is refused; adding the same name again replaces the bed (it plays from the next ambience change) */
+  function addAmbience(name, bed) {
+    var P;
+    try {
+      P = typeof name !== 'string' || !name ? ['the name must be a non-empty string'] : SHIPPED_BEDS.indexOf(name) >= 0 ? ['a shipped bed is named ' + name] : bedProblems(bed);
+      if (!P.length) { BEDS[name] = JSON.parse(JSON.stringify(bed)); return true; }
+    } catch (e) { P = ['error: ' + (e && e.message)]; }
+    warn('addAmbience ' + name + ': ' + P.join('; '));
+    return false;
   }
   // The low-health beat runs on the HUD's wall clock (ui.beatPhase(): performance.now() / TUNE.hud.beat), so each
   // "bum-bum" lands on the pulse of the hearts and the red vignette whatever the urgency: beat n starts at
@@ -895,6 +1014,47 @@
     strum: function (D, t, f, dur, v) {
       T({ dest: D, t: t, f: f, type: 'triangle', d: 0.38, v: 0.13 * v, a: 0.003, lp: 2800, lp1: 900 });
       T({ dest: D, t: t, f: f * 2, d: 0.15, v: 0.025 * v, a: 0.003 });
+    },
+    // S-028 (art-audio #voices): the lands' voices, verbatim. A voice costs nothing until a track uses it
+    marimba: function (D, t, f, dur, v) {           // Duskwick: warm wooden mallet
+      T({ dest: D, t: t, f: f, d: 0.45, v: 0.26 * v, a: 0.002 });
+      T({ dest: D, t: t, f: f * 4, d: 0.07, v: 0.06 * v, a: 0.001 });
+      T({ dest: D, t: t, f: f * 10, d: 0.02, v: 0.015 * v, a: 0.001 });
+    },
+    windflute: function (D, t, f, dur, v) {         // Pinewhistle: breathy wooden flute
+      var d = dur + 0.18, h = Math.max(0.1, dur);
+      T({ dest: D, t: t, f: f, d: d, h: h, a: 0.09, v: 0.22 * v, vib: [4.6, f * 0.006] });
+      N({ dest: D, t: t, d: d, v: 0.05 * v, a: 0.08, type: 'bandpass', f: f * 1.5, q: 6 });
+    },
+    fiddle: function (D, t, f, dur, v) {            // Threemills: bowed, light vibrato
+      var d = dur + 0.06, h = dur * 0.85;
+      T({ dest: D, t: t, f: f, type: 'sawtooth', d: d, h: h, a: 0.035, v: 0.09 * v, lp: 2400, q: 1.2, vib: [5.8, f * 0.005] });
+      T({ dest: D, t: t, f: f, type: 'triangle', d: d, h: h, a: 0.03, v: 0.1 * v });
+    },
+    accordion: function (D, t, f, dur, v) {         // Threemills, the Night: reedy chord voice
+      var d = dur + 0.05, h = dur * 0.95;
+      T({ dest: D, t: t, f: f, type: 'square', detune: -6, d: d, h: h, a: 0.03, v: 0.05 * v, lp: 1800 });
+      T({ dest: D, t: t, f: f, type: 'square', detune: 6, d: d, h: h, a: 0.03, v: 0.05 * v, lp: 1800 });
+    },
+    cello: function (D, t, f, dur, v) {             // the Rootdeep: low bowed warmth
+      var d = dur + 0.25, h = Math.max(0.15, dur);
+      T({ dest: D, t: t, f: f, type: 'sawtooth', d: d, h: h, a: 0.12, v: 0.12 * v, lp: 900, q: 0.9, vib: [5, f * 0.006] });
+      T({ dest: D, t: t, f: f, d: d, h: h, a: 0.1, v: 0.14 * v });
+    },
+    musicbox: function (D, t, f, dur, v) {          // the Starmeadow, the Remembered Isle, Moonmere
+      T({ dest: D, t: t, f: f, d: 0.9, v: 0.15 * v, a: 0.002 });
+      T({ dest: D, t: t, f: f * 3.01, d: 0.25, v: 0.04 * v, a: 0.001 });
+      T({ dest: D, t: t + 0.004, f: f * 2, d: 0.4, v: 0.03 * v, a: 0.002 });
+    },
+    choir: function (D, t, f, dur, v) {             // pad voice: a soft "ooh"
+      var d = dur + 1.0, h = dur;
+      T({ dest: D, t: t, f: f, type: 'sawtooth', d: d, h: h, a: 0.7, v: 0.035 * v, lp: 900, q: 4 });
+      T({ dest: D, t: t, f: f * 1.002, type: 'triangle', d: d, h: h, a: 0.6, v: 0.05 * v, vib: [4.2, f * 0.004] });
+    },
+    brass: function (D, t, f, dur, v) {             // Kettle Isle: soft round horn with a "bwah" opening
+      var d = dur + 0.08, h = dur * 0.9;
+      T({ dest: D, t: t, f: f, type: 'sawtooth', d: d, h: h, a: 0.04, v: 0.11 * v, lp: 700, lp1: 1900, q: 1.4 });
+      T({ dest: D, t: t, f: f * 0.5, d: d, h: h, a: 0.05, v: 0.06 * v });
     }
   };
 
@@ -912,7 +1072,14 @@
     t: function (D, t, v) {
       T({ dest: D, t: t, f: 1250, f1: 1000, d: 0.045, v: 0.18 * v, a: 0.002 });
       N({ dest: D, t: t, d: 0.015, v: 0.05 * v, type: 'highpass', f: 3000 });
-    }
+    },
+    // S-028 (art-audio #voices), verbatim
+    w: function (D, t, v) { T({ dest: D, t: t, f: 1050, f1: 900, d: 0.06, v: 0.22 * v, type: 'triangle', a: 0.001 }); N({ dest: D, t: t, d: 0.02, v: 0.06 * v, type: 'bandpass', f: 2200, q: 3 }); }, // woodblock
+    a: function (D, t, v) { T({ dest: D, t: t, f: 2489, d: 0.35, v: 0.07 * v, a: 0.001 }); T({ dest: D, t: t, f: 3720, d: 0.2, v: 0.04 * v, a: 0.001 }); N({ dest: D, t: t, d: 0.015, v: 0.08 * v, type: 'highpass', f: 4000 }); }, // anvil tink
+    p: function (D, t, v) { N({ dest: D, t: t, d: 0.35, v: 0.12 * v, a: 0.05, type: 'highpass', f: 2500 }); },   // steam puff
+    d: function (D, t, v) { T({ dest: D, t: t, f: 1400, f1: 2600, d: 0.07, v: 0.12 * v, a: 0.002 }); },          // drip
+    c: function (D, t, v) { N({ dest: D, t: t, d: 0.012, v: 0.18 * v, type: 'bandpass', f: 3500, q: 4 }); T({ dest: D, t: t, f: 1800, d: 0.02, v: 0.05 * v, type: 'triangle', a: 0.001 }); }, // pencil click
+    e: function (D, t, v) { N({ dest: D, t: t, d: 0.18, v: 0.07 * v, a: 0.03, type: 'bandpass', f: 1400, f1: 900, q: 1.2 }); } // eraser scrub
   };
 
   /* ---------------------------------------------------- music: compositions */
@@ -1132,8 +1299,8 @@
       s += sd[1];
     }
   }
-  function accomp(ev, o, part, ch, s0, sp) {     // comp grammar (arp notes or block chords) for part 'comp' / 'arp2'
-    var cp = tiled(o.pat, sp), croot = 48 + ch.pc + 12 * (o.oct || 0);
+  function accomp(ev, o, part, ch, s0, sp, tr) { // comp grammar (arp notes or block chords) for part 'comp' / 'arp2'
+    var cp = tiled(o.pat, sp), croot = 48 + ch.pc + 12 * (o.oct || 0) + tr;
     for (var i = 0; i < sp; i++) {
       var ct = cp[i];
       if (ct === '.') continue;
@@ -1149,14 +1316,17 @@
     }
   }
 
+  // S-028: cfg.transpose (semitones) moves every pitch at compile: melody (and its doubling and sparkle), counter, bass,
+  // comp, arp2 and pad; a bass note under MIDI 36 (C2) is raised an octave
   function compile(cfg) {
-    var sp = cfg.sp, bars = cfg.melody.length, total = sp * bars, ev = [], i, b;
+    var sp = cfg.sp, bars = cfg.melody.length, total = sp * bars, ev = [], i, b, tr = fin(cfg.transpose) ? Math.round(cfg.transpose) : 0;
     for (i = 0; i < total; i++) ev.push([]);
     var chords = cfg.chords.split(/\s+/).map(parseChord);
     for (b = 0; b < bars; b++) {
       var ch = chords[b % chords.length], s0 = b * sp, end = s0 + sp;
       // melody
       line(cfg.melody[b], s0, end, function (s, m, d) {
+        m += tr;
         ev[s].push({ k: 'L', p: 'lead', m: m, d: d });
         if (cfg.lead2) ev[s].push({ k: 'L2', p: 'lead2', m: m, d: d });
         if (cfg.sparkle !== false && m + 12 < 104) ev[s].push({ k: 'S', p: 'sparkle', m: m + 12, d: d });
@@ -1164,7 +1334,7 @@
       // countermelody (its own bars, cycling)
       if (cfg.counter && cfg.counter.melody && cfg.counter.melody.length) {
         line(cfg.counter.melody[b % cfg.counter.melody.length], s0, end, function (s, m, d) {
-          ev[s].push({ k: 'K', p: 'counter', m: m, d: d });
+          ev[s].push({ k: 'K', p: 'counter', m: m + tr, d: d });
         });
       }
       // bass
@@ -1174,15 +1344,17 @@
           var bt = bp[i];
           if (bt === '.') continue;
           var off = bt === 'r' ? 0 : bt === 't' ? ch.iv[1] : bt === 'f' ? (ch.iv[2] == null ? 7 : ch.iv[2]) : bt === 'o' ? 12 : 0;
-          ev[s0 + i].push({ k: 'B', p: 'bass', m: broot + off, d: runLen(bp, i) });
+          var bm = broot + off + tr;
+          while (bm < 36) bm += 12;
+          ev[s0 + i].push({ k: 'B', p: 'bass', m: bm, d: runLen(bp, i) });
         }
       }
       // accompaniment lines
-      if (cfg.comp) accomp(ev, cfg.comp, 'comp', ch, s0, sp);
-      if (cfg.arp2) accomp(ev, cfg.arp2, 'arp2', ch, s0, sp);
+      if (cfg.comp) accomp(ev, cfg.comp, 'comp', ch, s0, sp, tr);
+      if (cfg.arp2) accomp(ev, cfg.arp2, 'arp2', ch, s0, sp, tr);
       // pad (one sustained chord per bar)
       if (cfg.pad) {
-        var proot = 48 + ch.pc, pms = [];
+        var proot = 48 + ch.pc + tr, pms = [];
         for (var r = 0; r < ch.iv.length; r++) pms.push(proot + ch.iv[r]);
         ev[s0].push({ k: 'P', p: 'pad', ms: pms, d: sp });
       }
@@ -1195,6 +1367,154 @@
       }
     }
     return { ev: ev, total: total };
+  }
+
+  /* ------------------------------------- music: realm tracks (S-028, addTrack) */
+  // art-audio #music-format: a land registers its tracks at load (G.audio.addTrack), so this file does not grow by a
+  // land's music. A definition is a full track or a variant: `from` copies a stored track, then drop [parts], add
+  // { pad, perc, comp, arp2 } (full objects), voices { part: voice } and the top-level overrides apply, in that order
+  var SHIPPED_TRACKS = Object.keys(TRACKS);
+  var PARTS = ['lead', 'lead2', 'sparkle', 'bass', 'comp', 'arp2', 'counter', 'pad', 'perc'];
+  var OVERRIDES = ['bpm', 'swing', 'rev', 'delay', 'sparkle', 'leadVol', 'lead2', 'lead2Vol', 'layers', 'startLayer', 'transpose'];
+  // (word lists, not quoted names: tools/build-pages.mjs scans for `from` + a quote as an import)
+  var TRACK_FIELDS = ('from bpm bpb sp swing rev delay chords melody lead leadVol lead2 lead2Vol bass comp pad perc sparkle counter arp2 ' +
+    'layers startLayer transpose').split(' ');
+  var VARIANT_ONLY = 'from drop add voices'.split(' ');
+  function copy(o) { return JSON.parse(JSON.stringify(o, function (k, v) { return k === '_c' ? undefined : v; })); }
+
+  /** a definition → the full track it stands for (a variant resolved against its source; P collects problems) */
+  function resolve(def, P) {
+    var cfg, k, i;
+    if (def.from == null) { cfg = copy(def); if (cfg.swing == null) cfg.swing = 0; }   // the scheduler reads swing every step
+    else if (typeof def.from !== 'string' || !Object.prototype.hasOwnProperty.call(TRACKS, def.from)) { P.push('from: no track ' + def.from); return null; }
+    else {
+      cfg = copy(TRACKS[def.from]);
+      cfg.from = def.from;
+      if (def.drop != null) {
+        if (!Array.isArray(def.drop)) P.push('drop must be a list of parts');
+        else for (i = 0; i < def.drop.length; i++) {
+          k = def.drop[i];
+          if (k === 'lead' || PARTS.indexOf(k) < 0) P.push('drop: cannot drop ' + k);
+          else if (k === 'sparkle') cfg.sparkle = false;
+          else delete cfg[k];
+        }
+      }
+      if (def.add != null) {
+        if (typeof def.add !== 'object') P.push('add must be an object');
+        else for (k in def.add) {
+          if (['pad', 'perc', 'comp', 'arp2'].indexOf(k) < 0) P.push('add: cannot add ' + k);
+          else cfg[k] = copy(def.add[k]);
+        }
+      }
+      if (def.voices != null) {
+        if (typeof def.voices !== 'object') P.push('voices must be an object');
+        else for (k in def.voices) {
+          if (k === 'lead' || k === 'lead2') { if (k === 'lead2' && !cfg.lead2) P.push('voices.lead2: the track has no lead2'); else cfg[k] = def.voices[k]; }
+          else if (['bass', 'comp', 'arp2', 'pad', 'counter'].indexOf(k) < 0) P.push('voices: no part ' + k);
+          else if (!cfg[k]) P.push('voices.' + k + ': the track has no ' + k);
+          else cfg[k].voice = def.voices[k];
+        }
+      }
+      for (k in def) {
+        if (OVERRIDES.indexOf(k) >= 0) cfg[k] = copy(def[k]);
+        else if (VARIANT_ONLY.indexOf(k) < 0) P.push(k + ': not a variant field');
+      }
+    }
+    return cfg;
+  }
+
+  /** the problems with full track cfg (empty: it plays as written) */
+  function trackProblems(cfg) {
+    var P = [], k, i;
+    if (!cfg || typeof cfg !== 'object') return ['the track is not an object'];
+    for (k in cfg) if (k !== '_c' && TRACK_FIELDS.indexOf(k) < 0) P.push('unknown field ' + k);
+    if (!(fin(cfg.bpm) && cfg.bpm > 0)) P.push('bpm must be a number > 0');
+    if (!(fin(cfg.bpb) && cfg.bpb > 0)) P.push('bpb must be a number > 0');
+    if (!(fin(cfg.swing) && cfg.swing >= 0 && cfg.swing < 1)) P.push('swing must be 0..1');
+    ['rev', 'leadVol', 'lead2Vol'].forEach(function (f) { if (cfg[f] != null && !(fin(cfg[f]) && cfg[f] >= 0)) P.push(f + ' must be a number ≥ 0'); });
+    if (cfg.delay != null && !(cfg.delay && fin(cfg.delay.beats) && cfg.delay.beats > 0 && fin(cfg.delay.fb) && fin(cfg.delay.mix))) P.push('delay must be { beats > 0, fb, mix }');
+    var sp = cfg.sp;
+    if (!(fin(sp) && sp > 0 && sp % 1 === 0)) P.push('sp must be a whole number > 0');
+    function bars(list, what) {
+      if (!Array.isArray(list) || !list.length) { P.push(what + ' must be a non-empty list of bars'); return; }
+      for (var b = 0; b < list.length; b++) {
+        if (typeof list[b] !== 'string') { P.push(what + ' bar ' + (b + 1) + ' is not a string'); continue; }
+        var toks = list[b].split(/\s+/), n = 0;
+        for (var j = 0; j < toks.length; j++) {
+          var sd = toks[j].split(':'), d = sd.length > 1 ? +sd[1] : 1;
+          if (sd.length > 2 || !(d >= 1 && d % 1 === 0)) { P.push(what + ' bar ' + (b + 1) + ': bad length in ' + toks[j]); continue; }
+          if (sd[0] !== '-' && parseNote(sd[0]) == null) P.push(what + ' bar ' + (b + 1) + ': bad note ' + toks[j]);
+          n += d;
+        }
+        if (n !== sp) P.push(what + ' bar ' + (b + 1) + ' has ' + n + ' steps, not ' + sp);
+      }
+    }
+    bars(cfg.melody, 'melody');
+    if (typeof cfg.chords !== 'string' || !cfg.chords.trim()) P.push('chords must be a string');
+    else {
+      var cs = cfg.chords.split(/\s+/);
+      for (i = 0; i < cs.length; i++) {
+        var m = /^([A-G][#b]?)(.*)$/.exec(cs[i]);
+        if (!m) P.push('chord ' + cs[i] + ': no root');
+        else if (!Object.prototype.hasOwnProperty.call(CHORD_Q, m[2])) P.push('chord ' + cs[i] + ': quality ' + m[2] + ' is not one of \'\', m, 7, maj7, m7, dim, sus');
+      }
+    }
+    function voice(v, what) { if (typeof v !== 'string' || !Object.prototype.hasOwnProperty.call(V, v)) P.push(what + ': no voice ' + v); }
+    function pat(o, what, ok) {
+      if (!o || typeof o.pat !== 'string' || !o.pat.trim()) { P.push(what + '.pat must be a string'); return; }
+      var a = o.pat.split(/\s+/);
+      for (var j = 0; j < a.length; j++) if (!ok(a[j])) P.push(what + '.pat: bad step ' + a[j]);
+    }
+    voice(cfg.lead, 'lead');
+    if (cfg.lead2 != null) voice(cfg.lead2, 'lead2');
+    if (cfg.bass) { voice(cfg.bass.voice, 'bass'); pat(cfg.bass, 'bass', function (x) { return /^[rtfo.]$/.test(x); }); }
+    ['comp', 'arp2'].forEach(function (p) { if (cfg[p]) { voice(cfg[p].voice, p); pat(cfg[p], p, function (x) { return /^([1-9]|c|\.)$/.test(x); }); } });
+    if (cfg.pad) voice(cfg.pad.voice, 'pad');
+    if (cfg.counter) { voice(cfg.counter.voice, 'counter'); bars(cfg.counter.melody, 'counter'); }
+    if (cfg.perc != null) {
+      if (!Array.isArray(cfg.perc)) P.push('perc must be a list of { pat, vol }');
+      else for (i = 0; i < cfg.perc.length; i++) pat(cfg.perc[i], 'perc[' + i + ']', function (x) { return x === '.' || Object.prototype.hasOwnProperty.call(PERC, x); });
+    }
+    if (cfg.layers != null) {
+      if (typeof cfg.layers !== 'object') P.push('layers must be an object');
+      else for (k in cfg.layers) {
+        if (PARTS.indexOf(k) < 0) P.push('layers: no part ' + k);
+        if (!(fin(cfg.layers[k]) && cfg.layers[k] >= 0 && cfg.layers[k] <= 9)) P.push('layers.' + k + ' must be 0..9');
+      }
+    }
+    if (cfg.startLayer != null && !(fin(cfg.startLayer) && cfg.startLayer >= 0 && cfg.startLayer <= 9)) P.push('startLayer must be 0..9');
+    if (cfg.transpose != null && !(fin(cfg.transpose) && cfg.transpose % 1 === 0)) P.push('transpose must be a whole number of semitones');
+    if (cfg.from != null && !Object.prototype.hasOwnProperty.call(TRACKS, cfg.from)) P.push('from: no track ' + cfg.from);
+    return P;
+  }
+
+  /** add track `name` → true (validated, compiled, stored: music(name) plays it), or false with a console.warn listing
+   *  the problems; never throws. A shipped track's name is refused; adding the same name again replaces the track */
+  function addTrack(name, def) {
+    var P = [];
+    try {
+      if (typeof name !== 'string' || !name) P.push('the name must be a non-empty string');
+      else if (SHIPPED_TRACKS.indexOf(name) >= 0) P.push('a shipped track is named ' + name);
+      else if (!def || typeof def !== 'object' || Array.isArray(def)) P.push('the definition is not an object');
+      if (!P.length) {
+        var cfg = resolve(def, P);
+        if (cfg) P = P.concat(trackProblems(cfg));
+        if (!P.length) {
+          cfg._c = compile(cfg);
+          TRACKS[name] = cfg;
+          return true;
+        }
+      }
+    } catch (e) { P.push('error: ' + (e && e.message)); }
+    warn('addTrack ' + name + ': ' + P.join('; '));
+    return false;
+  }
+  /** the validator on stored track `name` → its problems (empty: fine) */
+  function check(name) {
+    try {
+      if (!Object.prototype.hasOwnProperty.call(TRACKS, name)) return ['no track ' + name];
+      return trackProblems(TRACKS[name]);
+    } catch (e) { return ['error: ' + (e && e.message)]; }
   }
 
   /* ------------------------------------------------------ music: scheduling */
@@ -1233,7 +1553,7 @@
       if (inst.next < now - 0.4) inst.next = now + 0.05;   // recover after a stall
       var guard = 0;
       while (inst.next < now + LOOKAHEAD && guard++ < 64) {
-        var t = inst.next + ((inst.step % 2) ? inst.cfg.swing * inst.stepDur : 0);
+        var t = inst.next + ((inst.step % 2) ? (inst.cfg.swing || 0) * inst.stepDur : 0);
         if (inst.step % inst.cfg.sp === 0) inst.level = level;   // a new layer level joins at the bar line
         if (!muted) playStep(inst, inst.step, t);
         inst.next += inst.stepDur;
@@ -1410,7 +1730,7 @@
     try { if (ctx) { var now = ctx.currentTime; for (var i = 0; i < liveAll.length; i++) if (liveAll[i] > now) lv++; } } catch (e) { /* ignore */ }
     return {
       state: ctx ? ctx.state : 'none', now: ctx ? ctx.currentTime : null, listener: { x: +lis.x.toFixed(3), y: +lis.y.toFixed(3), z: +lis.z.toFixed(3), yaw: +lis.yaw.toFixed(4), set: lis.set },
-      voices: lv, emitters: emitters.length, bed: bedId, night: night, duck: duckK, duckGain: duckG ? +duckG.gain.value.toFixed(3) : null,
+      voices: lv, emitters: emitters.length, bed: bedId, night: night, dim: dimOn, duck: duckK, duckGain: duckG ? +duckG.gain.value.toFixed(3) : null,
       heart: hbK, heartBeat: { period: hbPer, lead: hbLead, last: hbLog.slice() }, layer: level, playingLayer: cur ? cur.level : null, volumes: { music: volK.music, sfx: volK.sfx, amb: volK.amb }, muted: muted, music: cur ? cur.name : (wanted || null), cfg: CFG
     };
   }
@@ -1437,7 +1757,12 @@
     setSfxVolume: setSfxVolume,
     render: function (w, o, R) { try { return render(w, o, R); } catch (e) { return Promise.resolve(null); } },
     info: info,
-    tracks: Object.keys(TRACKS),
+    addTrack: addTrack,
+    addAmbience: addAmbience,
+    check: check,
+    track: function () { return cur ? cur.name : (wanted || null); },
+    get tracks() { return Object.keys(TRACKS); },
+    get beds() { return Object.keys(BEDS); },
     sfxNames: Object.keys(SFX),
     get current() { return cur ? cur.name : (wanted || null); },
     get ready() { return !!ctx && ctx.state === 'running'; },

@@ -27,6 +27,8 @@ export const REALMS = {
   sandbox: {
     id: 'sandbox', name: 'Sandbox', kind: 'overworld', size: 96, seed: 9001, recipe: 'sandbox',
     palette: 'sandbox', music: 'sandbox', hidden: true, debug: true, parent: 'home', arrive: 'centre',
+    // S-028: registered with G.audio.addTrack before the realm is first built (RealmManager.swap); its region plays it
+    tracks: { sandbox: { from: 'meadow', transpose: 2, bpm: 96, drop: ['perc'] } },
     views: [
       { x: 0, z: 10, yaw: Math.PI, pitch: 0 }, { x: 0, z: -24, yaw: 0, pitch: 0 },
       { x: 24, z: 0, yaw: -Math.PI / 2, pitch: 0 }, { x: -20, z: 20, yaw: 2.4, pitch: -0.1 },

@@ -16,7 +16,7 @@
 // Timing (this.last): ms is the swap's own work (save, teardown, generation, build, setWorld, warm-up, placement), not the
 // fades nor the frame the loading card waits for; genMs the generation (0 for a resident parent); buildMs the build,
 // setWorld (every module's onWorld) and the warm-up.
-import { G } from '../core.js';
+import { G, addTrack, addAmbience } from '../core.js';
 import { EV } from '../events.js';
 import { Assets } from '../assets.js';
 import { attachPost } from '../world-post.js';
@@ -32,6 +32,17 @@ const paint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r,
 const modOf = (game, name) => (game.modules || []).find((m) => m && m.name === name) || null;
 const realmOf = (W) => (W && W.realm) || 'home';
 const _pt = { x: 0, y: 0, z: 0 };
+/** realm ids whose tracks and beds are registered this page (once per page) */
+const sounded = new Set();
+/** S-028: realm R's own music and ambience (`tracks { name: def }`, `beds { name: bed }`) go to G.audio before its
+ *  first build, so js/audio.js never grows by a land's music; a bad one is refused by G.audio with a warning (the
+ *  region's track then stays whatever played). Every way into a realm runs this: enter(), a portal, Continue, ?realm= */
+export function registerRealmAudio(R) {
+  if (!R || sounded.has(R.id)) return;
+  sounded.add(R.id);
+  for (const [name, def] of Object.entries(R.tracks || {})) addTrack(name, def);
+  for (const [name, bed] of Object.entries(R.beds || {})) addAmbience(name, bed);
+}
 
 export class RealmManager {
   /** 'swap' (the in-page swap) or 'reload' (debug loads only: enter() reloads the page with ?realm=<id> instead) */
@@ -162,6 +173,7 @@ export class RealmManager {
   swap(id, spawnId, o = {}) {
     const g = this.game, R = REALMS[id], prevW = g.world, prev = realmOf(prevW);
     const t0 = now();
+    registerRealmAudio(R);                                      // its tracks and beds, before the region plays one
     if (o.save !== false) g.save(true);                         // 3: the realm Pip leaves, his spot there
     // 4: teardown, unless the realm left is the new one's parent (then it is kept, out of the scene)
     g.resetEntities();
