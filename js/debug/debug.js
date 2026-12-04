@@ -235,6 +235,22 @@ export const DebugMixin = {
        *  the same World (no regeneration), then game.setWorld rebuilds the core's world-bound state and (o.modules, the
        *  default; S-020) every module's onWorld → { geometries, textures, ms } (renderer.info.memory after the warm-up) */
       world: Object.assign(() => game.world, { rebuild: (o = {}) => rebuildWorldView(game, o) }),
+      /** realm(id, spawn) (S-021): the realm swap to realm `id` at spawn `spawn` (its arrive by default; hidden realms
+       *  included) → Promise of game.realms.last ({ id, prev, ms, genMs, buildMs }) once Pip is there and the fade is in,
+       *  or { ok: false, why } when the swap cannot start. Under the manual clock it runs the frames the fades need */
+      async realm(id, spawn = null) {
+        let done = false;
+        const p = game.realms.enter(id, spawn, 'debug').finally(() => { done = true; });
+        if (game.clock.manual) {
+          await Promise.resolve();
+          for (let i = 0; !done && i < 20000; i++) {
+            if (game.trans && game.trans.phase !== 'hold') game.runFrame(1 / 60, true, false);
+            else await new Promise((r) => setTimeout(r, 0));
+          }
+        }
+        const r = await p;
+        return r.ok ? game.realms.last : r;
+      },
       game: () => game,
       /** clock control: { manual, redraw, timeScale } → clock state (manual holds the whole rAF frame, not just the steps;
        *  redraw: false also stops its redraw, so only the frames a test runs with draw = true reach the GPU) */

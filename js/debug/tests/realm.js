@@ -6,7 +6,14 @@
 //          game.setWorld, so the core's world-bound state and each module's onWorld rebuild with it: after three
 //          rebuild({ modules: true }) calls nothing leaks, no module logs an error, the lamp pools, landmarks, villagers,
 //          vine walls, seeds and halos are as many as at the first build and the modules read the new build; then a set of
-//          WP8 and WP9 tests pass on the rebuilt world
+//          WP8 and WP9 tests pass on the rebuilt world. S-021, the realm swap (js/realms/manager.js): home ↔ sandbox three
+//          times with no leaks, no module errors, Pip on walkable ground and home's prints unchanged; the return to the
+//          resident home is fast; no swap during a fight; dizzy in the sandbox wakes at the centre stone; a save in the
+//          sandbox Continues there; the sandbox's debug way home. Every swap's realms.last is logged in the result data
+import { store } from '../../core.js';
+import { SAVE_KEY } from '../../data.js';
+import { yawOf } from '../../util.js';
+
 const TOL = 2;   // renderer.info.memory geometries / textures, ± against the baseline
 
 /** two drawn frames (renderer.info.memory counts a geometry once a frame has uploaded it) */
@@ -29,6 +36,18 @@ function built(game) {
 /** module errors as { 'module.hook': count } */
 const errsOf = (game) => Object.fromEntries(game.modErrs);
 const memOf = (game) => ({ geometries: game.renderer.info.memory.geometries, textures: game.renderer.info.memory.textures, children: game.scene.children.length });
+
+/** tests/lib/world-print.js (outside the site: the URL is built, so the Pages build's import scan leaves it alone) */
+const printLib = () => import(new URL('../../../tests/lib/world-print.js', import.meta.url).href);
+/** frames (and real time for the loading card's paint) until no realm swap or fade is running → frames run */
+async function settleSwap(t, max = 20000) {
+  const { game } = t;
+  let n = 0;
+  for (let i = 0; i < max && (game.realms.busy || game.trans); i++) {
+    if (game.trans && game.trans.phase !== 'hold') { t.frames(1); n++; } else await new Promise((r) => setTimeout(r, 0));
+  }
+  return n;
+}
 
 export default function register(suite, testFn) {
   suite('realm', [
@@ -118,5 +137,134 @@ export default function register(suite, testFn) {
       if (!t.ok(!!fn, 'found WP9\'s reason props test')) return;
       await fn(t);
     }],
-  ], { desc: 'realm engine (S-019, S-020): terrain, water, scenery and the world-bound modules dispose and rebuild with no leaks', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
+    ['home ↔ sandbox x3: no leaks, no module errors, Pip on walkable ground, home\'s prints unchanged', async (t) => {
+      const { game, D } = t;
+      const { placementPrint } = await printLib();
+      warm(t);
+      const home = game.world, print0 = JSON.stringify(placementPrint(home)), base = memOf(game), e0 = errsOf(game), b0 = built(game);
+      const runs = [];
+      for (let i = 1; i <= 3; i++) {
+        const to = await D.realm('sandbox');
+        warm(t);
+        const W = game.world, p = game.player.pos;
+        t.ok(to && to.id === 'sandbox' && Number.isFinite(to.ms), `swap ${i}: G.debug.realm('sandbox') → realms.last`, to);
+        t.ok(W.realm === 'sandbox' && t.G.world === W && game.realms.resident === home, `swap ${i}: G.world is the sandbox, home is resident`);
+        t.ok(W.walkable(p.x, p.z), `swap ${i}: Pip on walkable ground in the sandbox (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`);
+        t.ok(Math.hypot(p.x - W.spawns.centre.x, p.z - W.spawns.centre.z) < 0.01, `swap ${i}: Pip at the centre stone (arrive)`);
+        t.ok(!game.scene.children.includes(game.realms.residentParts.scenery.root) && !game.scene.children.includes(game.realms.residentParts.terrain.group), `swap ${i}: home's view is out of the scene, kept`);
+        t.eq(JSON.stringify(errsOf(game)), JSON.stringify(e0), `swap ${i}: no module error in the sandbox`);
+        const back = await D.realm('home');
+        warm(t);
+        t.ok(game.world === home && t.G.world === home && !game.realms.resident, `swap ${i}: home again, the same World (no regeneration), nothing resident`);
+        t.ok(home.walkable(game.player.pos.x, game.player.pos.z), `swap ${i}: Pip on walkable ground at home`);
+        t.eq(JSON.stringify(placementPrint(game.world)), print0, `swap ${i}: home's placementPrint as before the first swap`);
+        t.eq(JSON.stringify(errsOf(game)), JSON.stringify(e0), `swap ${i}: no module error back home`);
+        runs.push({ to, back, mem: memOf(game) });
+      }
+      const mem = runs[2].mem;
+      t.note('base', base);
+      t.note('ms', runs.map((r) => ({ to: r.to, back: r.back })));
+      t.note('mem', runs.map((r) => r.mem));
+      t.ok(Math.abs(mem.geometries - base.geometries) <= TOL, `after the third return: geometries ${mem.geometries} vs ${base.geometries} ± ${TOL}`);
+      t.ok(Math.abs(mem.textures - base.textures) <= TOL, `after the third return: textures ${mem.textures} vs ${base.textures} ± ${TOL}`);
+      t.eq(mem.children, base.children, 'after the third return: scene children');
+      t.eq(JSON.stringify(built(game)), JSON.stringify(b0), 'home\'s builds are back (lamp pools, landmarks, villagers, vines, seeds, halos)');
+      t.eq(Object.keys(modOf(game, 'wp9-world').stats).filter((k) => /Error$/.test(k)).join(', '), '', 'no WP9 builder failed');
+      t.ok(Object.keys(game.bosses).length > 0 || Object.values(game.S.bosses).every(Boolean), 'home\'s guardians are back in their arenas (spawnWorldActors)');
+    }],
+    ['return to the resident parent is fast', async (t) => {
+      const { game, D } = t;
+      warm(t);
+      const to = await D.realm('sandbox');
+      warm(t);
+      const back = await D.realm('home');
+      t.note('to', to);
+      t.note('back', back);
+      t.ok(to && to.genMs > 0, 'the sandbox is generated', to);
+      t.ok(back && back.genMs === 0 && game.world.realm === 'home', 'home comes back with no generation', back);
+      t.ok(back.ms < 300, `the return to the resident home took ${back.ms} ms (< 300 in software WebGL; the target is 100 on a real GPU)`);
+    }],
+    ['no swap during a fight', async (t) => {
+      const { game, D } = t;
+      t.ok(D.toBoss('woods') === 'woods', 'toBoss(woods)');
+      t.frames(2);
+      const a = game.world.arenas.woods;
+      D.move(0, 1);
+      for (let i = 0; i < 15 * 60 && !game.fight; i++) { const p = game.player.pos; D.look(yawOf(a.x - p.x, a.z - p.z), 0); t.frames(1); }
+      D.move(0, 0);
+      t.ok(!!game.fight, 'walked into the Grumble fight');
+      const r = await game.realms.enter('sandbox');
+      t.note('refused', r);
+      t.ok(r && r.ok === false && /fight|intro/.test(r.why), 'enter() resolves { ok: false } during the fight', r);
+      t.ok(game.world.realm === 'home' && !game.realms.busy && !game.trans, 'nothing started: still home, no fade');
+      const r2 = await D.realm('sandbox');
+      t.ok(r2 && r2.ok === false, 'G.debug.realm too', r2);
+      game.endFight(true);
+    }],
+    ['dizzy in the sandbox wakes at the centre stone', async (t) => {
+      const { game, D } = t;
+      await D.realm('sandbox', 'north');
+      const W = game.world, n = W.spawns.north, c = W.spawns.centre;
+      t.ok(Math.hypot(game.player.pos.x - n.x, game.player.pos.z - n.z) < 0.01, 'arrived at the north stone');
+      const toasts = [], toast = game.ui.toast;
+      game.ui.toast = function (m, ...r) { toasts.push(String(m)); return toast.call(this, m, ...r); };
+      try {
+        game.playerDown();
+        for (let i = 0; i < 8 * 60 && (game.player.state === 'dizzy' || game.trans); i++) t.frames(1);
+      } finally { game.ui.toast = toast; }
+      const p = game.player.pos;
+      t.note('toasts', toasts);
+      t.ok(game.player.state !== 'dizzy' && game.world === W, 'Pip woke up in the sandbox');
+      t.ok(Math.hypot(p.x - c.x, p.z - c.z) < 0.01, `woke at the centre stone (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`);
+      t.ok(toasts.includes('Pip woke up by the centre stone.'), '"Pip woke up by the centre stone."', toasts);
+      t.ok(!toasts.some((m) => /Great Tree/.test(m)), 'not home\'s line');
+      t.eq(game.realms.lastSpawn, 'centre', 'the save\'s spawn is the centre stone now');
+      await D.realm('home');
+    }],
+    ['save in the sandbox, Continue in the sandbox', async (t) => {
+      const { game, D } = t;
+      await D.realm('sandbox', 'north');
+      D.teleport(3.5, -20.25, 0.4, 0);
+      t.frames(2);
+      const at = { x: game.player.pos.x, z: game.player.pos.z };
+      game.save(true);
+      const saved = store.get(SAVE_KEY);
+      t.ok(saved && saved.realm && saved.realm.id === 'sandbox' && saved.realm.spawn === 'north', 'the save is in the sandbox, from the north stone', saved && saved.realm);
+      t.ok(Math.abs(saved.px - at.x) < 1e-6 && Math.abs(saved.pz - at.z) < 1e-6, 'the save holds Pip\'s spot in the sandbox');
+      t.eq(saved.seed, game.homeSeed, 'the save keeps home\'s seed');
+      D.loadSave(saved);
+      const n = await settleSwap(t);
+      t.note('frames', n);
+      t.note('last', game.realms.last);
+      const p = game.player.pos;
+      t.ok(t.G.world.realm === 'sandbox' && game.realms.last.prev === 'home', 'Continue lands in the sandbox (G.world.realm)');
+      t.ok(Math.hypot(p.x - at.x, p.z - at.z) < 0.5, `Pip within 0.5 m of where he saved (${p.x.toFixed(2)}, ${p.z.toFixed(2)} vs ${at.x.toFixed(2)}, ${at.z.toFixed(2)})`);
+      t.ok(!game.realms.busy && !game.player.frozen && game.state === 'play', 'the session runs (no swap busy, Pip not frozen)');
+      await D.realm('home');
+      t.eq(game.world.realm, 'home', 'and back home');
+    }],
+    ['the sandbox\'s debug way home', async (t) => {
+      const { game, D } = t;
+      const { realmPrint } = await printLib();
+      await D.realm('sandbox');
+      const W = game.world, P = W.interact.filter((it) => it.kind === 'portal-debug');
+      t.eq(P.length, 1, 'one portal-debug interactable');
+      const it = P[0];
+      t.ok(it && it.x === 0 && it.z === 8 && it.to === 'home' && it.spawn === 'tree', 'at (0, 8), to home\'s tree', it);
+      t.eq(game.labelTarget({ o: it, kind: it.kind }).label, 'Enter · Home', 'its prompt');
+      // a fresh sandbox (generation only) has no portal-debug: the frozen print never sees it
+      const m = await import('../../realms/index.js');
+      const fresh = m.generateRealm('sandbox');
+      t.ok(!fresh.interact.some((q) => q.kind === 'portal-debug') && realmPrint(fresh).interact[0] === W.interact.length - 1, 'added on entering, not by generation');
+      D.teleport(0, 9.6, Math.PI, 0);
+      t.frames(2);
+      game.interact({ o: it, kind: it.kind, x: it.x, y: it.y, z: it.z });
+      await settleSwap(t);
+      t.ok(game.world.realm === 'home' && game.realms.last.id === 'home', 'Use took Pip home');
+      const s = game.world.spawns.tree, p = game.player.pos;
+      t.ok(Math.hypot(p.x - s.x, p.z - s.z) < 6.01 && game.world.walkable(p.x, p.z), 'at the Tree, on walkable ground');
+      const ev = t.events('realm');
+      t.ok(ev.length >= 2 && ev[ev.length - 1].how === 'portal' && ev[ev.length - 1].prev === 'sandbox' && ev[ev.length - 1].spawn === 'tree', 'EV.REALM { id, prev, spawn, how: portal }', ev);
+    }],
+  ], { desc: 'realm engine (S-019, S-020, S-021): terrain, water, scenery and the world-bound modules dispose and rebuild with no leaks; the realm swap', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
 }

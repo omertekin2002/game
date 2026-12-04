@@ -1,0 +1,266 @@
+// The realm swap (S-021, docs/roadmap/bible/systems.md#realm-swap): RealmManager (game.realms, G.realms) takes Pip from
+// the realm he is in to another one in the page, with no reload: fade out, the loading card, save, tear down (or keep
+// as the resident parent), generate (or reuse the resident parent), build, place Pip, fade in. Every portal, boat trip,
+// dungeon and memory goes through enter(). Only debug paths reach it today (G.debug.realm, ?realm=, the sandbox's
+// debug way home).
+//
+// Resident parent: entering a realm whose `parent` is the realm Pip leaves keeps that one: its terrain group, water mesh
+// and Scenery root leave the scene (kept, not freed: so no traversal of the scene, from the WP7 culler and light scans
+// to the atmosphere's water lookup and the warm-ups, ever sees them) and its World stays in this.resident. Going back
+// reuses them with no generation. What binds to the world (S-020: game.setWorld → rebuildWorldState and each module's
+// onWorld) is built again on return, except the two costly parts, which keep the resident's build: WP9's world dressing
+// (world-mod.js stashBuild: the crown, landmarks, signs, lamp pools…) and the villagers (W.keptNpcs); the map card stays
+// on the World (W.mapCanvas) and the Great Tree's collider fit is not redone for the same tree. At most two realms are
+// resident: the active one and its parent; entering any other realm frees the old resident.
+//
+// Timing (this.last): ms is the swap's own work (save, teardown, generation, build, setWorld, warm-up, placement), not the
+// fades nor the frame the loading card waits for; genMs the generation (0 for a resident parent); buildMs the build,
+// setWorld (every module's onWorld) and the warm-up.
+import { G } from '../core.js';
+import { EV } from '../events.js';
+import { Assets } from '../assets.js';
+import { attachPost } from '../world-post.js';
+import { buildWorldView } from '../world-view.js';
+import { REALMS, generateRealm } from './index.js';
+import { walkableNear, bootRealm, savedRealm } from './place.js';
+
+const FADE = 0.35;   // s, the fade out and the fade in
+const now = () => performance.now();
+/** one rendering opportunity: the loading card is on screen before the work starts */
+const paint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+const modOf = (game, name) => (game.modules || []).find((m) => m && m.name === name) || null;
+const realmOf = (W) => (W && W.realm) || 'home';
+
+export class RealmManager {
+  /** 'swap' (the in-page swap) or 'reload' (debug loads only: enter() reloads the page with ?realm=<id> instead) */
+  static mode = 'swap';
+
+  constructor(game) {
+    this.game = game;
+    this.resident = null;        // the kept parent World, or null
+    this.residentParts = null;   // its { terrain, water, scenery }, out of the scene
+    this.lastSpawn = null;       // the spawn Pip last arrived at in the active realm (the save's S.realm.spawn)
+    this.last = null;            // { id, prev, ms, genMs, buildMs } of the last swap
+    this.busy = false;
+    this.boot = G.debugAllowed ? bootRealm(location.search, REALMS) : null;   // ?realm=<id>&spawn=<id>, taken once
+  }
+  /** the active realm's id */
+  get id() { return realmOf(this.game.world); }
+
+  /** why a swap cannot start now (a fight or a boss intro, a cutscene or scene, a modal, a fade, Pip airborne or dizzy),
+   *  or null */
+  refuse() {
+    const g = this.game, ui = g.ui;
+    if (this.busy) return 'busy';
+    if (g.state !== 'play') return 'not playing';
+    if (g.fight) return g.fight.phase === 'intro' ? 'boss intro' : 'fight';
+    if (g.cutscene) return 'cutscene';
+    if (ui.dlg || ui.shop || ui.menu) return 'modal';
+    if (g.trans) return 'fade';
+    if (g.player.state === 'dizzy') return 'dizzy';
+    if (!g.player.grounded) return 'airborne';
+    return null;
+  }
+
+  /** take Pip to realm `id` at spawn `spawnId` (default: the realm's arrive) → Promise of { ok: true, ...this.last } once
+   *  the fade in is done, or { ok: false, why } at once when the swap cannot start (refuse(), an unknown realm) */
+  enter(id, spawnId = null, how = 'debug') {
+    const R = Object.hasOwn(REALMS, id) ? REALMS[id] : null;
+    if (!R) return Promise.resolve({ ok: false, why: 'unknown realm ' + id });
+    const why = this.refuse();
+    if (why) return Promise.resolve({ ok: false, why });
+    spawnId = spawnId || R.arrive;
+    if (RealmManager.mode === 'reload' && G.debugAllowed) {
+      const q = new URLSearchParams(location.search);
+      q.set('realm', id); q.set('spawn', spawnId);
+      this.game.save(true);
+      location.search = '?' + q.toString();
+      return Promise.resolve({ ok: true, reload: true, id });
+    }
+    const g = this.game;
+    this.busy = true;
+    g.player.frozen = true;          // 1: input lock (the fade also stops gameplay input: game.playing)
+    g.player.vel.set(0, 0);
+    return new Promise((resolve) => {
+      g.fadeOutIn(FADE, () => { this.run(id, spawnId, how, {}).then(resolve, (e) => resolve(this.failed(e))); });
+    });
+  }
+
+  /** a session just started at home (game.startSession under its opening fade): enter the realm ?realm= asks for (once
+   *  per page load, debug only), else the realm the save is in (continue), still under that fade; the session's own fade
+   *  in (and its intro) runs once Pip is there → Promise of the swap's result, or null when Pip stays home */
+  afterSession(isNew) {
+    const g = this.game;
+    let want = null;
+    if (this.boot) { want = { id: this.boot.id, spawn: this.boot.spawn, at: null, how: 'boot' }; this.boot = null; }
+    else if (!isNew) { const s = savedRealm(g.S, REALMS, G.debugAllowed); if (s) want = { ...s, how: 'continue' }; }
+    if (!want || want.id === this.id) return null;
+    const tr = g.trans;
+    this.busy = true;
+    g.player.frozen = true;
+    return this.run(want.id, want.spawn || REALMS[want.id].arrive, want.how, { at: want.at, save: false, resume: tr })
+      .catch((e) => this.failed(e));
+  }
+
+  /** back home at once, with no fade, save or event (the title's New Game / Continue: the session starts at home; the
+   *  in-page tests' prepare). Home's actors come back only in play (at the title, startSession spawns them) */
+  homeNow() {
+    if (this.id === 'home' && !this.resident) return;
+    if (this.id !== 'home') this.swap('home', 'tree', { save: false });
+    else this.disposeResident();
+  }
+
+  // ------------------------------------------------------------------ the steps
+  /** steps 2-9 under a fade that is already black: the card, the swap, the fade in. o.resume: the session's opening fade
+   *  to run instead of the 0.35 s one (its `then`, the session intro, runs after the arrival) */
+  async run(id, spawnId, how, o) {
+    const g = this.game, R = REALMS[id], prev = this.id;
+    g.fadeHold();
+    g.ui.showRealmCard(R.name, id);   // 2: the loading card
+    await paint();
+    // 5 (ahead of the teardown, so the world is never half gone while the network works): the realm's bundle (S-029)
+    if (typeof Assets.loadRealm === 'function') {
+      try { await Assets.loadRealm(id); } catch (e) { if (G.debugOn) console.warn('[Starseed] realm assets ' + id, e); }   // missing keys fall back
+    }
+    const r = this.swap(id, spawnId, o);   // 3, 4, 6, 7, 8
+    g.ui.hideRealmCard();
+    this.arrivalCard(R);
+    const done = () => {
+      this.busy = false;
+      g.player.frozen = false;
+      g.events.emit(EV.REALM, { id, prev, spawn: this.lastSpawn, how });
+      if (G.debugOn) console.log(`[Starseed] realm ${id} in ${r.ms.toFixed(0)} ms (generate ${r.genMs.toFixed(0)}, build ${r.buildMs.toFixed(0)})`);
+    };
+    const res = { ok: true, ...this.last };
+    if (o.resume) {
+      const tr = o.resume, then = tr.then;
+      tr.phase = 'in'; tr.t = 0;
+      tr.then = () => { done(); if (then) then(); };
+      g.trans = tr;
+      return res;
+    }
+    await new Promise((r2) => g.fadeIn(FADE, r2));   // 9
+    done();
+    return res;
+  }
+
+  /** the synchronous middle (steps 3, 4, 6, 7, 8) → this.last. o: { save (default true), at: { x, z, facing, pitch }
+   *  (Continue: Pip's saved spot, used when walkable), actors (default true: home's guardians and seeds) } */
+  swap(id, spawnId, o = {}) {
+    const g = this.game, R = REALMS[id], prevW = g.world, prev = realmOf(prevW);
+    const t0 = now();
+    if (o.save !== false) g.save(true);                         // 3: the realm Pip leaves, his spot there
+    // 4: teardown, unless the realm left is the new one's parent (then it is kept, out of the scene)
+    g.resetEntities();
+    const parts = { terrain: g.terrain, water: g.water, scenery: g.scenery };
+    const back = !!(this.resident && realmOf(this.resident) === id);
+    prevW.regrowList = g.regrow;                                // its props cut now regrow when it is active again
+    g.regrow = [];
+    if (R.parent === prev && prev !== id) {
+      this.disposeResident();
+      this.detach(parts);
+      this.resident = prevW; this.residentParts = parts;
+    } else {
+      disposeParts(parts);
+      prevW.regrowList = null;
+      if (this.resident && !back && realmOf(this.resident) !== R.parent) this.disposeResident();
+    }
+    // 6: the resident parent again, or a new World (home again from its seed, with its post-pass solids)
+    const tGen = now();
+    let W, built = null;
+    if (back) {
+      W = this.resident; built = this.residentParts;
+      this.resident = this.residentParts = null;
+      this.attach(built);
+    } else W = id === 'home' ? attachPost(generateRealm('home', { seed: g.homeSeed })) : generateRealm(id);
+    const genMs = back ? 0 : now() - tGen;
+    // 7: build (or show) the view, hand it to the game and the modules, warm up what is new
+    const tBuild = now();
+    if (!built) built = buildWorldView(W, g.scene);
+    g.regrow = W.regrowList || [];
+    W.regrowList = null;
+    if (R.debug && typeof W.debugPortals === 'function' && !W.interact.some((it) => it.kind === 'portal-debug')) {
+      for (const p of W.debugPortals()) W.addInteract('portal-debug', p.x, p.z, { name: p.name, to: p.to, spawn: p.spawn, h: 1.4, r: 1.6 });
+    }
+    const tWorld = now();
+    g.setWorld(W, built);
+    const worldMs = now() - tWorld;
+    g.realmTod = typeof R.tod === 'number' ? R.tod : null;   // a frozen time of day renders, S.tod runs on (realm-tod)
+    if (id === 'home' && o.actors !== false && g.state === 'play') g.spawnWorldActors();
+    const tWarm = now();
+    this.warm(back ? null : built);
+    const warmMs = now() - tWarm;
+    const buildMs = now() - tBuild;
+    // 8: Pip at the spawn, on walkable ground, facing the spawn's way (Continue: his saved spot when it still is)
+    const sp = (W.spawns && W.spawns[spawnId]) || W.spawn;
+    this.lastSpawn = W.spawns && W.spawns[spawnId] ? spawnId : R.arrive;
+    const at = o.at && W.walkable(o.at.x, o.at.z) && !(W.inArena && W.inArena(o.at.x, o.at.z, 1)) ? o.at : null;
+    const p = at || walkableNear(W, sp.x, sp.z, 6) || sp;
+    const facing = at && at.facing != null ? at.facing : sp.facing ?? Math.PI;
+    const pitch = at && at.pitch != null ? Math.max(-0.6, Math.min(0.6, at.pitch)) : g.defaultPitch();
+    g.player.place(p.x, p.z, facing);
+    g.view.setLook(facing, pitch);
+    g.view.setLookLimit(null);
+    g.view.snap();
+    g.clock.resetPhase();
+    g.curRegion = -1; g.pendRegion = -1;
+    if (o.save !== false) g.save(true);                         // the bible's autosave: the save is in the new realm now
+    this.last = { id, prev, ms: +(now() - t0).toFixed(1), genMs: +genMs.toFixed(1), buildMs: +buildMs.toFixed(1), worldMs: +worldMs.toFixed(1), warmMs: +warmMs.toFixed(1) };
+    return this.last;
+  }
+
+  /** the arrival region's name card: home's region under Pip (its banner rules, game.updateRegion); another realm (no
+   *  region tables until S-027) shows the realm's name */
+  arrivalCard(R) {
+    const g = this.game;
+    if (R.id === 'home') { g.regionCard = true; return; }
+    if (g.ui.showBanner) g.ui.showBanner(R.name, '');
+  }
+
+  /** the WP7 warm-up on the new view only (its terrain, water and Scenery; the modules' new builds compile at first
+   *  sight or in the culler's next pass). A returning resident parent is already warm: only the programs the modules'
+   *  rebuilt materials need are compiled */
+  warm(built) {
+    const g = this.game, perf = modOf(g, 'wp7-perf');
+    try {
+      if (built && perf && perf.warmup) perf.warmup(g.renderer, g.scene, g.camera, null, [built.terrain.group, built.water.mesh, built.scenery.root]).catch((e) => { if (G.debugOn) console.warn('[Starseed] realm warm-up', e); });
+      else g.renderer.compile(g.scene, g.camera);
+    } catch (e) { if (G.debugOn) console.warn('[Starseed] realm warm-up', e); }
+  }
+
+  detach(parts) {
+    for (const o of viewObjects(parts)) if (o.parent) o.parent.remove(o);
+  }
+  attach(parts) {
+    for (const o of viewObjects(parts)) this.game.scene.add(o);
+  }
+  /** free the resident parent's view (its modules' builds went with the swap that left it) */
+  disposeResident() {
+    if (!this.resident) return;
+    disposeParts(this.residentParts || {});
+    for (const n of this.resident.keptNpcs || []) n.dispose();   // its villagers, kept by game.rebuildWorldState
+    this.resident.regrowList = this.resident.keptNpcs = null;
+    this.resident = this.residentParts = null;
+  }
+  /** a swap that threw: the game is unlocked and the fade lifted, whatever state the world is in (debug logs it) */
+  failed(e) {
+    const g = this.game;
+    if (G.debugOn) console.error('[Starseed] realm swap failed', e);
+    // failed between the teardown and setWorld: the realm Pip is still in gets its view back
+    if (this.resident && g.world === this.resident) { this.attach(this.residentParts); this.resident = this.residentParts = null; }
+    this.busy = false;
+    g.player.frozen = false;
+    g.ui.hideRealmCard();
+    if (!g.trans || g.trans.phase === 'hold') g.fadeIn(FADE);
+    return { ok: false, why: 'error: ' + (e && e.message ? e.message : e) };
+  }
+}
+
+/** the scene objects of a built view: the terrain group, the water mesh, the Scenery root */
+function viewObjects(p) {
+  return [p.terrain && p.terrain.group, p.water && p.water.mesh, p.scenery && p.scenery.root].filter(Boolean);
+}
+function disposeParts(p) {
+  for (const k of ['terrain', 'water', 'scenery']) if (p[k] && p[k].dispose) p[k].dispose();
+}
+

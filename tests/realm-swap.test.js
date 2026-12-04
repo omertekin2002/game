@@ -1,0 +1,87 @@
+// The realm swap's pure parts (S-021, js/realms/place.js): where Pip lands, which realm a save or ?realm= asks for, and
+// what a save stores of the realm Pip is in. The swap itself runs in the page: js/debug/tests/realm.js. Run with `bun test`.
+import { describe, expect, test } from 'bun:test';
+import { REALMS, generateRealm } from '../js/realms/index.js';
+import { walkableNear, savedRealm, bootRealm, realmSave } from '../js/realms/place.js';
+import { freshState } from '../js/save.js';
+import { placementPrint } from './lib/world-print.js';
+import SANDBOX_PRINT from './fixtures/realm-prints/sandbox.json';
+
+/** a World stand-in: walkable inside the disc of radius r around (cx, cz) */
+const disc = (cx, cz, r) => ({ walkable: (x, z) => Math.hypot(x - cx, z - cz) <= r });
+
+describe('walkableNear', () => {
+  test('a walkable spot is kept as it is', () => {
+    expect(walkableNear(disc(0, 0, 5), 1, 2)).toEqual({ x: 1, z: 2 });
+  });
+  test('an unwalkable spot moves to the nearest walkable point within 6 m', () => {
+    const W = disc(10, 0, 2), p = walkableNear(W, 5, 0);
+    expect(p).not.toBeNull();
+    expect(W.walkable(p.x, p.z)).toBe(true);
+    expect(Math.hypot(p.x - 5, p.z)).toBeLessThanOrEqual(3.5);   // the disc's edge is 3 m away; rings every 0.5 m
+  });
+  test('nothing walkable within 6 m → null (the caller keeps the spawn)', () => {
+    expect(walkableNear(disc(20, 0, 1), 0, 0)).toBeNull();
+    expect(walkableNear(disc(20, 0, 1), 0, 0, 20)).not.toBeNull();
+  });
+});
+
+describe('savedRealm (Continue)', () => {
+  const S = (realm, px = 3, pz = -20) => ({ ...freshState(7151), realm, px, pz, facing: 0.5, pitch: 0.1 });
+  test('home, no realm, or an id this build lacks → null (Pip plays at home; the id stays in the save)', () => {
+    expect(savedRealm(S({ id: 'home', spawn: null }), REALMS, true)).toBeNull();
+    expect(savedRealm({ ...S(null), realm: undefined }, REALMS, true)).toBeNull();
+    expect(savedRealm(S({ id: 'cc', spawn: 'dock' }), REALMS, true)).toBeNull();
+    expect(savedRealm(S({ id: 'toString', spawn: null }), REALMS, true)).toBeNull();
+  });
+  test('a debug realm Continues there only on a debug load (hidden until whole)', () => {
+    expect(savedRealm(S({ id: 'sandbox', spawn: 'north' }), REALMS, false)).toBeNull();
+    expect(savedRealm(S({ id: 'sandbox', spawn: 'north' }), REALMS, true)).toEqual({ id: 'sandbox', spawn: 'north', at: { x: 3, z: -20, facing: 0.5, pitch: 0.1 } });
+  });
+  test('no spawn → the realm\'s arrive; no usable spot → at null (the spawn)', () => {
+    expect(savedRealm(S({ id: 'sandbox', spawn: null }, null, null), REALMS, true)).toEqual({ id: 'sandbox', spawn: 'centre', at: null });
+    expect(savedRealm(S({ id: 'sandbox', spawn: 'east' }, 'x', 2), REALMS, true).at).toBeNull();
+  });
+});
+
+describe('bootRealm (?realm=)', () => {
+  test('a known realm, with or without a spawn', () => {
+    expect(bootRealm('?debug=1&realm=sandbox', REALMS)).toEqual({ id: 'sandbox', spawn: null });
+    expect(bootRealm('?realm=sandbox&spawn=north&debug=1', REALMS)).toEqual({ id: 'sandbox', spawn: 'north' });
+  });
+  test('absent or unknown → null', () => {
+    expect(bootRealm('?debug=1', REALMS)).toBeNull();
+    expect(bootRealm('?realm=nowhere', REALMS)).toBeNull();
+    expect(bootRealm('', REALMS)).toBeNull();
+  });
+});
+
+describe('realmSave (game.saveData)', () => {
+  const W = generateRealm('sandbox'), pos = { x: 3, z: -20 };
+  test('home stores spawn null and Pip\'s spot', () => {
+    expect(realmSave(REALMS.home, null, 'tree', pos)).toEqual({ realm: { id: 'home', spawn: null }, px: 3, pz: -20, own: true });
+  });
+  test('another realm stores the spawn Pip last arrived at (else its arrive) and his spot', () => {
+    expect(realmSave(REALMS.sandbox, W, 'north', pos)).toEqual({ realm: { id: 'sandbox', spawn: 'north' }, px: 3, pz: -20, own: true });
+    expect(realmSave(REALMS.sandbox, W, null, pos).realm.spawn).toBe('centre');
+    expect(realmSave(REALMS.sandbox, W, 'nowhere', pos).realm.spawn).toBe('centre');
+  });
+  test('a dungeon or Hollow stores its entrance spawn and that spot', () => {
+    const R = { ...REALMS.sandbox, kind: 'dungeon', arrive: 'east' };
+    expect(realmSave(R, W, 'north', pos)).toEqual({ realm: { id: 'sandbox', spawn: 'east' }, px: 24, pz: 0, facing: -Math.PI / 2, own: false });
+  });
+});
+
+describe('the sandbox for the swap', () => {
+  const W = generateRealm('sandbox');
+  test('its spawns are named (the dizzy toast) and the frozen print is unchanged', () => {
+    expect(Object.fromEntries(Object.entries(W.spawns).map(([k, s]) => [k, s.name]))).toEqual({ centre: 'centre stone', north: 'north stone', east: 'east stone' });
+    const { H, reg, ...print } = SANDBOX_PRINT;
+    expect(JSON.parse(JSON.stringify(placementPrint(W)))).toEqual(print);
+  });
+  test('its debug way home is offered on entering, not by generation', () => {
+    expect(W.interact.some((it) => it.kind === 'portal-debug')).toBe(false);
+    expect(W.debugPortals()).toEqual([{ x: 0, z: 8, name: 'Home', to: 'home', spawn: 'tree' }]);
+    expect(W.walkable(0, 8)).toBe(true);
+  });
+});

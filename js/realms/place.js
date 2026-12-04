@@ -1,0 +1,58 @@
+// The realm swap's pure parts (S-021, docs/roadmap/bible/systems.md#realm-swap): where Pip lands, which realm a save or
+// the ?realm= debug flag asks for, and what a save stores of the realm Pip is in. No Three.js, no DOM: unit-tested in
+// tests/realm-swap.test.js; js/realms/manager.js and js/game.js use them.
+import { TAU } from '../util.js';
+
+const num = (v) => (v != null && v !== '' && Number.isFinite(+v) ? +v : null);
+/** realm kinds whose save stores the entrance spawn, not Pip's spot (bible: dungeons and Hollows restart at the door) */
+export const ENTRANCE_KINDS = new Set(['dungeon', 'hollow']);
+
+/** (x, z) when it is walkable on W, else the nearest walkable point within maxR m (rings every `step` m, each ring
+ *  walked clockwise from +Z), else null */
+export function walkableNear(W, x, z, maxR = 6, step = 0.5) {
+  if (W.walkable(x, z)) return { x, z };
+  for (let r = step; r <= maxR + 1e-9; r += step) {
+    const n = Math.max(8, Math.ceil((TAU * r) / step));
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * TAU, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r;
+      if (W.walkable(px, pz)) return { x: px, z: pz };
+    }
+  }
+  return null;
+}
+
+/** the realm a save Continues in, when it is not home → { id, spawn, at: { x, z, facing, pitch } | null } or null (home,
+ *  no realm, an id this build lacks (S-024's shape-only rule: kept in the save, Pip plays at home), or a debug realm
+ *  without ?debug=1: debug realms are hidden until whole) */
+export function savedRealm(S, realms, debugAllowed = false) {
+  const r = S && S.realm;
+  if (!r || typeof r.id !== 'string' || r.id === 'home' || !Object.hasOwn(realms, r.id)) return null;
+  const R = realms[r.id];
+  if (R.debug && !debugAllowed) return null;
+  const spawn = typeof r.spawn === 'string' && r.spawn ? r.spawn : R.arrive;
+  const x = num(S.px), z = num(S.pz);
+  const at = x != null && z != null ? { x, z, facing: num(S.facing) ?? null, pitch: num(S.pitch) ?? null } : null;
+  return { id: r.id, spawn, at };
+}
+
+/** ?realm=<id>&spawn=<spawnId> (debug loads only) → { id, spawn | null } or null (absent, or not in `realms`) */
+export function bootRealm(search, realms) {
+  const m = /[?&]realm=([a-z0-9_-]+)/.exec(search || '');
+  if (!m || !Object.hasOwn(realms, m[1])) return null;
+  const s = /[?&]spawn=([a-z0-9_-]+)/.exec(search);
+  return { id: m[1], spawn: s ? s[1] : null };
+}
+
+/** what a save writes for Pip in realm R of world W (game.saveData): { realm: { id, spawn }, px, pz } plus facing /
+ *  pitch when they are his own. Home stores spawn null; a dungeon or Hollow stores its entrance (R.arrive) and that
+ *  spawn's spot; any other realm the spawn Pip last arrived at and his own spot */
+export function realmSave(R, W, lastSpawn, pos) {
+  const id = R ? R.id : 'home';
+  if (id === 'home') return { realm: { id, spawn: null }, px: pos.x, pz: pos.z, own: true };
+  if (ENTRANCE_KINDS.has(R.kind)) {
+    const s = (W.spawns && W.spawns[R.arrive]) || W.spawn;
+    return { realm: { id, spawn: R.arrive }, px: s.x, pz: s.z, facing: s.facing ?? Math.PI, own: false };
+  }
+  const spawn = lastSpawn && W.spawns && W.spawns[lastSpawn] ? lastSpawn : R.arrive;
+  return { realm: { id, spawn }, px: pos.x, pz: pos.z, own: true };
+}
