@@ -11,6 +11,9 @@
 // ui:       full images used by the DOM (title art, icons, backdrops); only `title` and `eager` ones are preloaded.
 // models:   GLB files normalised to origin bottom-centre (feet), facing +Z, exactly 1 unit tall.
 //           { src, height } — height = in-game size in metres (scale uniformly by it).
+// realm:    any entry may carry realm: '<realmId>' (S-029): its file lives under assets/realms/<realmId>/ and ships in
+//           that realm's PWA bundle (cached when the player first finds the way there, not at install). The engine
+//           loads it when the realm is entered (Assets.loadRealm) and frees it when the realm leaves the resident set.
 window.ASSET_MANIFEST = {
   sprites: {
     bat: { src: 'assets/sprites/bat.png' },
@@ -93,6 +96,8 @@ window.ASSET_MANIFEST = {
     fx_foam: { src: 'assets/textures/fx_foam.webp' },                              // seamless white foam lace (shoreline)
     interiors: { src: 'assets/textures/interiors.jpg', atlas: 'assets/textures/interiors.json', wrap: 'clamp' },   // 2×2 room cards behind windows
     surf_detail: { src: 'assets/textures/surf_detail.jpg', atlas: 'assets/textures/surf_detail.json', deferred: true, srgb: false }, // 6 greyscale 512² detail layers in a vertical strip (each tiles alone)
+    // realm bundles (S-029)
+    sandbox_lilac_hd: { src: 'assets/realms/sandbox/sandbox_lilac_hd.webp', realm: 'sandbox' },   // debug only: the sandbox's slot-0 ground (procedural, docs/art/prompts.md); fallback home's grass_hd
   },
   // billboards: transparent painted cards loaded as clamped, mip-mapped sRGB textures (sky, foliage, effects).
   billboards: {

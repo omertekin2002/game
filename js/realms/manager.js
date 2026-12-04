@@ -13,6 +13,13 @@
 // on the World (W.mapCanvas) and the Great Tree's collider fit is not redone for the same tree. At most two realms are
 // resident: the active one and its parent; entering any other realm frees the old resident.
 //
+// Realm assets (S-029): a realm's tagged manifest entries (its PWA bundle, assets/realms/<id>/) load before the swap
+// (Assets.loadRealm, under the loading card) and the service worker is asked to cache the bundle (js/pwa.js
+// requestBundle) when one of its portals is first seen (EV.PORTAL_SEEN) and at entry at the latest. They stay loaded
+// while the realm is active or is the parent or child of the active one (keepAssets): back home from the sandbox keeps
+// the sandbox's art, a third realm entering frees it (Assets.unloadRealm). That is wider than the World residency above,
+// which keeps only the parent.
+//
 // Timing (this.last): ms is the swap's own work (save, teardown, generation, build, setWorld, warm-up, placement), not the
 // fades nor the frame the loading card waits for; genMs the generation (0 for a resident parent); buildMs the build,
 // setWorld (every module's onWorld) and the warm-up.
@@ -24,6 +31,7 @@ import { buildWorldView } from '../world-view.js';
 import { REALMS, generateRealm } from './index.js';
 import { walkableNear, bootRealm, savedRealm } from './place.js';
 import { portalState, portalDest, WALK_HOLD, SEEN_R } from '../portals.js';
+import { requestBundle } from '../pwa.js';
 
 const FADE = 0.35;   // s, the fade out and the fade in
 const now = () => performance.now();
@@ -61,6 +69,8 @@ export class RealmManager {
     this.sinceArrive = Infinity; // s of fixed steps since Pip last arrived in a realm (the walk-in hold-off)
     this.seen = new Set();       // portal ids already reported by EV.PORTAL_SEEN this page session
     this.seeT = 0;
+    // S-029: a portal first seen asks the service worker for its bundle (the portal's `bundle`, else its target realm)
+    if (game.events) game.events.on(EV.PORTAL_SEEN, (e) => { const b = e && (e.bundle || e.realm); if (b && b !== 'home') requestBundle(b); });
   }
   /** the active realm's id */
   get id() { return realmOf(this.game.world); }
@@ -140,10 +150,10 @@ export class RealmManager {
     g.fadeHold();
     g.ui.showRealmCard(R.name, id);   // 2: the loading card
     await paint();
-    // 5 (ahead of the teardown, so the world is never half gone while the network works): the realm's bundle (S-029)
-    if (typeof Assets.loadRealm === 'function') {
-      try { await Assets.loadRealm(id); } catch (e) { if (G.debugOn) console.warn('[Starseed] realm assets ' + id, e); }   // missing keys fall back
-    }
+    // 5 (ahead of the teardown, so the world is never half gone while the network works): the realm's bundle (S-029):
+    // the service worker caches it for offline play (not awaited: the assets load from the network or the cache anyway)
+    if (id !== 'home') requestBundle(id);
+    try { await Assets.loadRealm(id); } catch (e) { if (G.debugOn) console.warn('[Starseed] realm assets ' + id, e); }   // missing keys fall back
     const r = this.swap(id, spawnId, o);   // 3, 4, 6, 7, 8
     this.saveHold = false;
     g.ui.hideRealmCard();
@@ -190,6 +200,7 @@ export class RealmManager {
       prevW.regrowList = null;
       if (this.resident && !back && realmOf(this.resident) !== R.parent) this.disposeResident();
     }
+    this.keepAssets(id, prev);                                  // (S-029) the realm assets leaving go before the new view is built
     // 6: the resident parent again, or a new World (home again from its seed, with its post-pass solids)
     const tGen = now();
     let W, built = null;
@@ -256,7 +267,8 @@ export class RealmManager {
   }
   /** each frame after the camera (js/portals-mod.js afterCamera): the first time an open portal is within SEEN_R m of Pip
    *  and its point 1 m up is inside the view frustum (game.frustum, set from this frame's camera), EV.PORTAL_SEEN { id,
-   *  bundle } (S-029 turns it into a bundle cache request). Checked 4 times a second */
+   *  bundle, realm } (its target realm; the constructor turns it into a bundle cache request, S-029). Checked 4 times a
+   *  second */
   seePortals(dt) {
     const g = this.game, W = g.world;
     if ((this.seeT -= dt) > 0 || this.busy || g.state !== 'play' || !g.S || !W || !W.portals || !W.portals.length) return;
@@ -269,8 +281,16 @@ export class RealmManager {
       _pt.x = p.x; _pt.y = (p.y ?? W.ground(p.x, p.z)) + 1; _pt.z = p.z;
       if (!g.frustum || !g.frustum.containsPoint(_pt)) continue;
       this.seen.add(p.id);
-      g.events.emit(EV.PORTAL_SEEN, { id: p.id, bundle: p.bundle ?? null });
+      g.events.emit(EV.PORTAL_SEEN, { id: p.id, bundle: p.bundle ?? null, realm: portalDest(p).realm });
     }
+  }
+
+  /** S-029: after a swap from `prev` to `id`, the realms whose tagged assets stay loaded are `id` and, when one is the
+   *  other's parent, `prev`; every other loaded realm's assets are disposed (Assets.unloadRealm) */
+  keepAssets(id, prev) {
+    const R = REALMS[id], P = Object.hasOwn(REALMS, prev) ? REALMS[prev] : null, keep = new Set([id]);
+    if (prev !== id && (R.parent === prev || (P && P.parent === id))) keep.add(prev);
+    for (const r of [...Assets.realms]) if (!keep.has(r)) Assets.unloadRealm(r);
   }
 
   /** the arrival region's name card: the region under Pip from the world's own region table (S-027; game.updateRegion's

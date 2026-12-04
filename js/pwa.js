@@ -37,3 +37,25 @@ export async function registerServiceWorker(ready = Promise.resolve(), doc = doc
     return 'failed';
   }
 }
+
+/** how long requestBundle waits for the worker's answer before it resolves { ok: false, why: 'timeout' } */
+export const BUNDLE_WAIT = 60000;
+
+/** S-029: ask the service worker that controls this page to cache realm `id`'s bundle (BUNDLES in sw.js: the files
+ *  under assets/realms/<id>/) → Promise of its answer { cached: id, ok }, or null at once when no worker controls the
+ *  page (running from the repo, ?nosw=1, the first visit before it installs). Never rejects, never throws: the realm's
+ *  assets still load from the network, and the next request (the next portal seen, the next entry) tries again. */
+export function requestBundle(id, nav = globalThis.navigator) {
+  try {
+    const worker = typeof id === 'string' && id && nav && nav.serviceWorker && nav.serviceWorker.controller;
+    if (!worker || typeof MessageChannel !== 'function') return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const ch = new MessageChannel();
+      const timer = setTimeout(() => { ch.port1.close(); resolve({ cached: id, ok: false, why: 'timeout' }); }, BUNDLE_WAIT);
+      ch.port1.onmessage = (ev) => { clearTimeout(timer); ch.port1.close(); resolve(ev.data && typeof ev.data === 'object' ? ev.data : { cached: id, ok: false }); };
+      try { worker.postMessage({ cache: id }, [ch.port2]); } catch (e) { clearTimeout(timer); ch.port1.close(); resolve(null); }
+    });
+  } catch (e) {
+    return Promise.resolve(null);
+  }
+}

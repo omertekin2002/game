@@ -24,6 +24,9 @@
 //          track there, the village again back home with the same layer; a Continue into the sandbox plays its track
 //          too; "every track validates" (G.audio.check over every track); "bad tracks are refused" (addTrack → false).
 //          Headless Chromium may never start the audio context: the checks read the requested track (G.audio.track())
+//          S-029: "realm assets": entering the sandbox loads its bundle's texture (sandbox_lilac_hd, slot 0 of its
+//          terrain); going home keeps it (home is its parent); a third realm entering (a stub registered by the test)
+//          frees it; with the art hidden (?noassets=all, or the key) the sandbox still renders on home's grass
 import { store } from '../../core.js';
 import { Assets } from '../../assets.js';
 import { ATMO } from '../../sky.js';
@@ -584,9 +587,48 @@ export default function register(suite, testFn) {
         t.ok(game.S.visited['sandbox:sandbox'] === true, 'the visit is recorded as sandbox:sandbox (not home\'s index)', game.S.visited);
         const u = game.terrain.material.userData.uniforms;
         t.eq(game.terrain.material.userData.layerKeys.grass, 'sandbox_lilac', 'slot 0 is the palette\'s sandbox_lilac');
-        t.ok(Assets.textures.sandbox_lilac || u.tGrass.value === Assets.tex('grass'), 'missing sandbox_lilac falls back to home\'s grass');
+        const lilac = Assets.textures.sandbox_lilac_hd || Assets.textures.sandbox_lilac;
+        t.ok(lilac ? u.tGrass.value === lilac : u.tGrass.value === Assets.tex('grass'), lilac ? 'slot 0 shows sandbox_lilac (its bundle, S-029)' : 'missing sandbox_lilac falls back to home\'s grass');
       } finally {
         if (game.realms.id !== 'home') await D.realm('home');
+      }
+    }],
+    ['realm assets: the sandbox\'s bundle loads on entry, stays back home, goes when a third realm enters (S-029)', async (t) => {
+      const { game, D } = t, M = window.ASSET_MANIFEST.textures, KEY = 'sandbox_lilac_hd', STUB = 'zz_s029_stub';
+      const wasQ = game.settings.get('quality'), hidden = !M[KEY];   // ?noassets=all (or the key) took it out of the manifest
+      const lilac = () => Assets.textures[KEY];
+      const slot0 = () => game.terrain.material.userData.uniforms.tGrass.value;
+      try {
+        if (game.realms.id !== 'home') await D.realm('home');
+        Assets.unloadRealm('sandbox');   // a clean start: an earlier test may have left it loaded (home is its parent)
+        game.settings.set('quality', 'high');   // the HD policy allows the _hd tile (software WebGL: maxTextureSize ≥ 2048)
+        t.ok(!lilac() && !Assets.realms.has('sandbox'), 'at home the sandbox\'s texture is not loaded');
+        if (!(await enter(t, 'sandbox'))) return;
+        t.ok(Assets.realms.has('sandbox'), 'entering the sandbox loads its realm assets (Assets.realms)');
+        if (hidden) {
+          t.ok(!lilac(), `${KEY} hidden (?noassets): nothing loaded`, Assets.noassets);
+          t.ok(slot0() === Assets.tex('grass'), 'the sandbox renders slot 0 on home\'s grass (its fallback)');
+          t.eq(game.world.realm, 'sandbox', 'the sandbox is the active world (enter() drew two frames of it)');
+          return;
+        }
+        t.note('hdOk', Assets.hdOk);
+        t.ok(!!lilac() && !lilac().userData.fallback, `${KEY} is loaded`);
+        t.ok(slot0() === lilac(), `the sandbox terrain's slot 0 shows ${KEY}`);
+        await D.realm('home');
+        t.eq(game.realms.id, 'home', 'back home');
+        t.ok(!!lilac() && Assets.realms.has('sandbox'), `back home ${KEY} stays loaded (home is the sandbox's parent)`);
+        REALMS[STUB] = { ...REALMS.sandbox, id: STUB, name: 'S-029 stub', parent: 'home', tracks: {}, views: [] };
+        const r = await D.realm(STUB);
+        t.ok(r && r.ok !== false && game.realms.id === STUB, 'a third realm (a stub, parent home) entered', r);
+        t.ok(!lilac() && !Assets.realms.has('sandbox'), `the third realm freed ${KEY}`);
+        t.ok(slot0() === Assets.tex('grass'), 'the stub (the sandbox\'s palette) shows home\'s grass in slot 0 without the tile');
+        await D.realm('home');
+        if (!(await enter(t, 'sandbox'))) return;
+        t.ok(!!lilac() && slot0() === lilac(), `entering the sandbox again loads ${KEY} again`);
+      } finally {
+        if (game.realms.id !== 'home') await D.realm('home');
+        delete REALMS[STUB];
+        game.settings.set('quality', wasQ);
       }
     }],
     ['realm music: the village theme at home, the sandbox\'s own track there, the village again back home (S-028)', async (t) => {
