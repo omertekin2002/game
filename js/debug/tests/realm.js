@@ -414,7 +414,8 @@ export default function register(suite, testFn) {
         D.standAt('well'); t.frames(3);
         t.eq(game.target && game.target.label, 'Enter · Puddle\'s Grotto', 'forced, the well\'s prompt is the portal\'s');
         t.ok(game.target && game.target.kind === 'portal' && game.target.o === well, 'the target is the portal record');
-        t.ok(seen.some((p) => p.id === 'home:well' && p.bundle === 'puddles_grotto'), 'EV.PORTAL_SEEN { id: home:well, bundle } once it is open and in view', seen);
+        t.frames(20);   // first sight is checked 4 times a second
+        t.ok(seen.some((p) => p.id === 'home:well' && p.bundle === 'puddles_grotto'), 'EV.PORTAL_SEEN { id: home:well, bundle } once it is open and in view', seen.slice());
         t.press('interact');
         t.frames(1);
         await settleSwap(t);
