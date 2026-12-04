@@ -10,7 +10,7 @@
 // - despawn only out of the cone (+despawnCone) beyond CFG.despawnDist, or anywhere beyond despawnFar;
 // - grass / bushes / pots regrow only out of the cone beyond regrowNear, or anywhere beyond regrowFar.
 import { G } from './core.js';
-import { CFG, REGIONS, REGION } from './data.js';
+import { CFG, REGION } from './data.js';
 import { Enemy } from './entities.js';
 import { rand, TAU, len2, angDiff, yawOf } from './util.js';
 import { combat as TC } from './tune.js';
@@ -70,8 +70,8 @@ export const SpawnMixin = {
 /** one spawn attempt (every 1.3 s while playing, no fight) → the new Enemy or null */
 export function trySpawnEnemy(game) {
   const pl = game.player, W = game.world, v = game.view;
-  const reg = W.regionAt(pl.pos.x, pl.pos.z);
-  const R = REGIONS[reg];
+  const reg = W.regionAt(pl.pos.x, pl.pos.z), RS = W.regions || [];   // S-027: the world's own region table
+  const R = RS[reg];
   if (!R || !R.enemies.length) return null;
   const night = G.sky ? G.sky.night : 0;
   const max = Math.min(CFG.maxEnemies, R.max);
@@ -96,7 +96,7 @@ export function trySpawnEnemy(game) {
     const ci = Math.floor(x + W.half), cj = Math.floor(z + W.half);
     if (W.reach && !W.reach[cj * W.size + ci]) continue;
     // type by region table (+bats at night)
-    const tbl = REGIONS[r2].enemies.length ? REGIONS[r2].enemies.slice() : R.enemies.slice();
+    const tbl = RS[r2] && RS[r2].enemies.length ? RS[r2].enemies.slice() : R.enemies.slice();
     if (night > 0.5 && (r2 === REGION.WOODS || r2 === REGION.MEADOW)) tbl.push(['bat', r2 === REGION.WOODS ? 6 : 3]);
     const tot = tbl.reduce((s, t) => s + t[1], 0);
     let roll = Math.random() * tot, type = tbl[0][0];

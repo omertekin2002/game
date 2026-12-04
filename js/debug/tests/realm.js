@@ -16,7 +16,14 @@
 //          realm is in REALMS) its paired spawn on the other side walkable and reached; no module error after 60 frames there; fog applied (far ≤ 300, ≤ 120 for the dungeon kinds); the
 //          budgets at its views in both cameras (G.debug.perf.views: main ≤ 200 calls, total ≤ 300, ≤ 1.3 M tris; every
 //          row in the result data, so the CI log keeps the numbers)
+//          S-027: the fog gate also checks the mid-distance tint the sky applies (sky.fogTint, atmoSkyB's tint row) is the
+//          realm palette's fog tint for the region under the camera, as atmo.js fogTarget computes it. "sandbox looks like
+//          itself": lilac fog (its applied fog colour ΔE > 10 from home's village fog), sky and water, the "Sandbox" region card,
+//          the region music name `sandbox`, and slot 0's missing sandbox_lilac falling back to home's grass
 import { store } from '../../core.js';
+import { Assets } from '../../assets.js';
+import { ATMO } from '../../sky.js';
+import { fogOf } from '../../realms/palettes.js';
 import { SAVE_KEY, SEED_ORDER } from '../../data.js';
 import { yawOf } from '../../util.js';
 import { REALMS, generateRealm } from '../../realms/index.js';
@@ -77,6 +84,26 @@ function worldOf(game, id, cache) {
   return cache.get(id);
 }
 const at = (s) => `(${(+s.x).toFixed(2)}, ${(+s.z).toFixed(2)})`;
+
+/** S-027 (noted in the result data): the fog colour fogged geometry shows at mid distance (fog factor 0.5) toward the
+ *  horizon, as installFog's fog_fragment mixes it: atmoSky at y = 0 (the horizon a hair toward the top, then the haze band by hazeK; no sun glow)
+ *  mixed toward the region tint by tintK × 0.5 → [r, g, b] displayed 0..1 */
+function midFog() {
+  const a = ATMO.A.elements, b = ATMO.B.elements, mix = (x, y, k) => x + (y - x) * k;
+  const s = 0.02 / 0.52, up = s * s * (3 - 2 * s);   // smoothstep(-0.02, 0.5, 0)
+  return [0, 1, 2].map((i) => mix(mix(mix(a[4 + i], a[i], up), a[8 + i], a[7]), b[i], a[11] * 0.5));
+}
+/** displayed sRGB 0..1 → CIE L*a*b* (D65) */
+function lab(c) {
+  const lin = c.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  const X = (0.4124 * lin[0] + 0.3576 * lin[1] + 0.1805 * lin[2]) / 0.95047, Y = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+  const Z = (0.0193 * lin[0] + 0.1192 * lin[1] + 0.9505 * lin[2]) / 1.08883;
+  const f = (v) => (v > 216 / 24389 ? Math.cbrt(v) : (24389 / 27 * v + 16) / 116);
+  return [116 * f(Y) - 16, 500 * (f(X) - f(Y)), 200 * (f(Y) - f(Z))];
+}
+/** CIE76 ΔE between two displayed colours */
+const deltaE = (p, q) => Math.hypot(...lab(p).map((v, i) => v - lab(q)[i]));
+const hex = (c) => '#' + c.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')).join('');
 
 /** S-022: one gate set per realm in REALMS (home is the baseline; debug realms included), generated when the suite
  *  registers, so a realm added to REALMS with its views gets its gates with no new test code */
@@ -161,6 +188,16 @@ function gates(id) {
     t.note('fog', f && { near: f.near, far: f.far, color: f.color && f.color.getHexString(), kind: R.kind, max });
     if (!t.ok(!!f, 'scene.fog exists')) return;
     t.ok(Number.isFinite(f.far) && f.far > 0 && f.far <= max, `fog.far ${f.far} ≤ ${max} (${R.kind})`);
+    // S-027: the palette's fog tint for the region under the camera (fogTarget: the tint, toward the sun colour by dusk / 2)
+    t.D.atmo.snapFog();
+    t.frames(2, { draw: true });
+    const W = game.world, sky = game.sky, cp = game.camera.position, Rg = (W.regions || [])[W.regionAt(cp.x, cp.z)];
+    const F = fogOf(W.palette, Rg ? Rg.id : 'village'), dusk = (1 - sky.sunK) * (1 - sky.night);
+    const want = sky.fogTint.clone().setHex(F[2] || 0xffffff).lerp(sky.sun.color, dusk * 0.5), got = sky.fogTint;
+    const d = Math.max(Math.abs(got.r - want.r), Math.abs(got.g - want.g), Math.abs(got.b - want.b));
+    t.note('tint', { region: Rg && Rg.id, palette: W.palette && W.palette.id, want: want.getHexString(), got: got.getHexString(), dusk });
+    t.ok(W.palette && Rg, `${id} has a palette and a region table (W.palette, W.regions)`);
+    t.ok(d < 1e-3, `the fog tint at mid distance is ${id}'s palette tint for ${Rg && Rg.id} (#${want.getHexString()} vs #${got.getHexString()})`);
   }]);
   out.push([`${id}: budgets at its ${R.views.length} views`, async (t) => {
     const { D } = t;
@@ -495,6 +532,46 @@ export default function register(suite, testFn) {
         if (game.realms.id !== 'home') await D.realm('home');
         game.resetEntities();
         game.spawnWorldActors();
+      }
+    }],
+    ['sandbox looks like itself (S-027)', async (t) => {
+      const { game, D } = t;
+      try {
+        if (game.realms.id !== 'home') await D.realm('home');
+        D.teleport(game.world.spawns.tree.x, game.world.spawns.tree.z + 10, Math.PI, 0);
+        D.atmo.snapFog();
+        t.frames(4, { draw: true });
+        const hw = game.world, hr = hw.regions[hw.regionAt(game.camera.position.x, game.camera.position.z)];
+        // the region fog colour atmo.js sets from the palette (sky.fogTint, as sRGB 0..1); the tone-mapped tint the shader
+        // mixes in (sky.out.tint) and the blended mid-distance colour are noted: ACES pulls both pale tints toward white
+        const tintOf = () => { const c = game.sky.fogTint.clone().convertLinearToSRGB(); return [c.r, c.g, c.b]; };
+        const shown = () => [game.sky.out.tint.r, game.sky.out.tint.g, game.sky.out.tint.b];
+        const home = tintOf(), homeShown = shown(), homeMid = midFog(), homeTop = [game.sky.out.top.r, game.sky.out.top.g, game.sky.out.top.b];
+        t.eq(hr && hr.id, 'village', 'home measured in the village');
+        const S = await enter(t, 'sandbox');
+        if (!S) return;
+        D.atmo.snapFog();
+        for (let i = 0; i < 6; i++) t.frames(1, { draw: i === 5 });   // the region check runs every 0.25 s
+        const sb = tintOf(), sbShown = shown(), sbMid = midFog(), sbTop = [game.sky.out.top.r, game.sky.out.top.g, game.sky.out.top.b], dE = deltaE(home, sb);
+        t.note('fog', { home: hex(home), sandbox: hex(sb), dE: +dE.toFixed(1), shown: { home: hex(homeShown), sandbox: hex(sbShown), dE: +deltaE(homeShown, sbShown).toFixed(1) }, mid: { home: hex(homeMid), sandbox: hex(sbMid), dE: +deltaE(homeMid, sbMid).toFixed(1) } });
+        t.note('top', { home: hex(homeTop), sandbox: hex(sbTop) });
+        t.ok(dE > 10, `the sandbox's fog colour differs from home's village fog by ΔE ${dE.toFixed(1)} > 10 (${hex(sb)} vs ${hex(home)})`);
+        t.ok(deltaE(homeTop, sbTop) > 10, `the sky differs too (top ${hex(sbTop)} vs ${hex(homeTop)})`);
+        const sea = game.water && game.water.material.uniforms;
+        t.eq(sea && sea.uDeep.value.getHex(), game.sky.waterDeep.getHex(), 'the far sea and the water plane share the deep colour');
+        t.eq(sea && '#' + sea.uDeep.value.getHexString(), '#5a4a9a', 'lilac water (W.palette.water.deep)');
+        t.eq(sea && '#' + sea.uShallow.value.getHexString(), '#9a8ad8', 'lilac shallows');
+        const banner = game.ui.banner || (game.ui.notices && game.ui.notices.banner);
+        t.eq(banner && banner.querySelector('.t').textContent, 'Sandbox', 'the region card reads "Sandbox"');
+        const R = game.regions[game.curRegion];
+        t.eq(R && R.id, 'sandbox', 'Pip is in the sandbox region (game.curRegion in W.regions)');
+        t.eq(R && R.music, 'sandbox', 'the region music name is sandbox');
+        t.ok(game.S.visited['sandbox:sandbox'] === true, 'the visit is recorded as sandbox:sandbox (not home\'s index)', game.S.visited);
+        const u = game.terrain.material.userData.uniforms;
+        t.eq(game.terrain.material.userData.layerKeys.grass, 'sandbox_lilac', 'slot 0 is the palette\'s sandbox_lilac');
+        t.ok(Assets.textures.sandbox_lilac || u.tGrass.value === Assets.tex('grass'), 'missing sandbox_lilac falls back to home\'s grass');
+      } finally {
+        if (game.realms.id !== 'home') await D.realm('home');
       }
     }],
     ...Object.keys(REALMS).flatMap(gates),

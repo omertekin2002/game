@@ -3,10 +3,13 @@
 // is built by its recipe (RECIPES, filled by js/realms/recipes/*.js). No Three.js here.
 import { generateWorld } from '../world.js';
 import { RECIPES } from './world-realm.js';
+import { PALETTES } from './palettes.js';
+import { REGIONS } from '../data.js';
 import './recipes/sandbox.js';
 
 export { RECIPES };
 export { RealmWorld } from './world-realm.js';
+export { PALETTES } from './palettes.js';
 
 export const REALMS = {
   home: {
@@ -32,9 +35,12 @@ export const REALMS = {
 };
 
 /** home's realm fields on a World from generateWorld; the generated data is not touched. W.spawns: the Tree first,
- *  then the portals' back spawns placePortals wrote (S-026) */
+ *  then the portals' back spawns placePortals wrote (S-026). W.palette / W.regions (S-027): the shipped look and home's
+ *  region table (data.js REGIONS itself, by reference: W.reg holds its indices) */
 export function decorateHome(W) {
   W.realm = 'home';
+  W.palette = PALETTES.home;
+  W.regions = REGIONS;
   W.spawns = { tree: { x: W.spawn.x, z: W.spawn.z, facing: Math.PI }, ...(W.spawns || {}) };
   W.portals = W.portals || [];
   return W;

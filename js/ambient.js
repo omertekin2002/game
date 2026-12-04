@@ -2,7 +2,7 @@
 // a disc of TUNE.atmo.ambR around the camera + its horizontal look × ambAhead, heights relative to the EYE (falling
 // leaves / snow drift through eye height) or to the ground under the point (butterflies, fireflies), and nothing spawns
 // within ambClear of the eye. The old top-down gull shadow sprites are gone (atmo.js flies real gulls).
-import { REGIONS, REGION, SEED_ORDER, SEEDS } from './data.js';
+import { REGION, SEED_ORDER, SEEDS } from './data.js';
 import { SHAPE } from './fx.js';
 import { rand, pick } from './util.js';
 import { atmo as TA } from './tune.js';
@@ -27,7 +27,7 @@ export const AmbientMixin = {
   },
   updateAmbient(dt) {
     const fx = this.fx, reg = this.curRegion, night = this.sky.night;
-    const id = REGIONS[reg] ? REGIONS[reg].ambient : null;
+    const RS = this.world.regions || [], id = RS[reg] ? RS[reg].ambient : null;   // S-027: the world's region table
     const N_ = fx.norm, A = fx.add;
     let p;
     if (id === 'leaves' && N_.count('amb') < 40 && Math.random() < dt * 9 && (p = this.ambPoint(1, 7))) {

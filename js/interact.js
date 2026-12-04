@@ -189,11 +189,13 @@ export const InteractMixin = {
     }
     if (this.realms) this.realms.usePortal(p);
   },
-  /** the ctx dialogue conditions read (js/cond.js in:, tod:, hour): the save's realm, the current region (a REGIONS
-   *  index, -1 before the first region check) and the game hour */
+  /** the ctx dialogue conditions read (js/cond.js in:, tod:, hour): the save's realm, the current region (at home a
+   *  REGIONS index, -1 before the first region check; elsewhere the region's id in the world's own table, S-027, or null)
+   *  and the game hour */
   talkCtx() {
-    const S = this.S, r = S && S.realm;
-    return { realm: (r && r.id) || HOME_REALM, region: this.curRegion, hour: ((S && S.tod) || 0) * 24 };
+    const S = this.S, r = S && S.realm, realm = (r && r.id) || HOME_REALM;
+    const RS = (this.world && this.world.regions) || [], R = RS[this.curRegion];
+    return { realm, region: realm === HOME_REALM ? this.curRegion : R ? R.id : null, hour: ((S && S.tod) || 0) * 24 };
   },
   talkTo(npc) {
     sfx('talk');

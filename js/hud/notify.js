@@ -3,7 +3,7 @@
 // (3-step onboarding that advances when the player does the thing, then queued EV.HINT hints, contract C18) plus the
 // fading key chips for the first sessions. Per frame: no style writes except at state changes.
 import { G, store, sfx } from '../core.js';
-import { REGIONS, BOSSES } from '../data.js';
+import { BOSSES } from '../data.js';
 import { hud as TH } from '../tune.js';
 import { fmtKeys, deviceKind, esc } from './keys.js';
 import { iconUrl } from './icons.js';
@@ -59,8 +59,9 @@ export class Notices {
   showBanner(title, sub) {
     const g = G.game;
     if (this.bossUp || (g && g.fight && g.fight.phase === 'intro')) return false;
-    const ri = REGIONS.findIndex((r) => r.name === title), R = REGIONS[ri];
-    const first = !!(g && g.S && ri >= 0 && !g.S.visited[ri]);
+    // the world's own region table and visit keys (S-027): a card for a region not yet visited in this realm adds its vista
+    const RS = (g && g.regions) || [], ri = RS.findIndex((r) => r.name === title), R = RS[ri];
+    const first = !!(g && g.S && ri >= 0 && !g.S.visited[g.visitKey ? g.visitKey(ri) : ri]);
     const B = this.banner, vu = first && R ? iconUrl('vista_' + R.id) : null;
     B.querySelector('.t').textContent = fmtKeys(title);
     B.querySelector('.s').textContent = fmtKeys(sub || '');

@@ -3,7 +3,7 @@
 // combat.js, targeting.js, interact.js, fight.js, cutscenes.js, ambient.js, spawn.js and debug/debug.js.
 import * as THREE from 'three';
 import { G, music, musicLayer, audioInit, store } from './core.js';
-import { CFG, SAVE_KEY, SAVE_BAK_KEY, REGIONS, NPCS, SEED_ORDER, SEEDS, HANDOVER, progress } from './data.js';
+import { CFG, SAVE_KEY, SAVE_BAK_KEY, NPCS, SEED_ORDER, SEEDS, HANDOVER, progress } from './data.js';
 import { HOME_REALM, SAVE_VERSION, freshState, loadSave } from './save.js';
 import { REALMS } from './realms/index.js';
 import { RealmManager } from './realms/manager.js';
@@ -552,9 +552,16 @@ export class Game {
   spawnProjectile(kind, x, y, z, ang, speed, o) { this.projectiles.push(new Projectile(kind, x, y, z, ang, speed, o)); }
 
   // ------------------------------------------------------------------ region / music
+  /** the world's region table (S-027: W.regions; home's is data.js REGIONS itself) */
+  get regions() { return (this.world && this.world.regions) || []; }
+  /** the S.visited key for region index r of the current world: home's bare index as shipped, else '<realm>:<regionId>'
+   *  (save v8 accepts both) → null for an index the table lacks */
+  visitKey(r) {
+    const W = this.world, R = this.regions[r];
+    if (!R) return null;
+    return !W.realm || W.realm === HOME_REALM ? r : W.realm + ':' + R.id;
+  }
   updateRegion(dt) {
-    // home's REGIONS only: another realm has no region table until S-027 (its arrival card shows the realm's name)
-    if (this.world.realm && this.world.realm !== HOME_REALM) return;
     this.regionCheckT -= dt;
     if (this.regionCheckT > 0) return;
     this.regionCheckT = 0.25;
@@ -566,11 +573,12 @@ export class Game {
       if (this.pendT >= 0.75 || this.curRegion === -1) {
         const first = this.curRegion === -1;
         this.curRegion = r;
-        const R = REGIONS[r];
-        const seen = !!this.S.visited[r];
-        if (!first || !seen || this.regionCard) this.ui.showBanner(R.name, R.sub);   // regionCard: back from another realm
+        const R = this.regions[r], key = this.visitKey(r);
+        if (!R) return;
+        const seen = !!this.S.visited[key];
+        if (!first || !seen || this.regionCard) this.ui.showBanner(R.name, R.sub);   // regionCard: the realm was just entered
         this.regionCard = false;
-        this.S.visited[r] = true;
+        this.S.visited[key] = true;
         this.updateMusic();
         this.events.emit(EV.REGION, { id: R.id, first: !seen, session: first });
       }
@@ -582,7 +590,7 @@ export class Game {
     if (this.S) musicLayer(this.S.ending ? 3 : progress.placed(this.S));
     if (this.fight && this.fight.phase !== 'won') return;
     if (this.world.realm && this.world.realm !== HOME_REALM) return;   // per-realm music is S-028: the track plays on
-    const R = REGIONS[this.curRegion < 0 ? this.world.regionAt(this.player.pos.x, this.player.pos.z) : this.curRegion];
+    const R = this.regions[this.curRegion < 0 ? this.world.regionAt(this.player.pos.x, this.player.pos.z) : this.curRegion];
     if (this.S && this.S.ending && R.id === 'village') { music('ending'); return; }
     music(R ? R.music : 'village');
   }
