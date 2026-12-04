@@ -26,7 +26,7 @@ function viewCosts(G, game, D, set) {
   try {
     for (const name of POSES) for (let k = 0; k < 4; k++) {
       D.pose(name); D.look(G.view.yaw + (k * Math.PI) / 2, 0); game.render(1, 0);
-      const m = () => { r.info.autoReset = false; r.info.reset(); r.render(game.scene, game.camera); r.info.autoReset = true; return [r.info.render.calls, r.info.render.triangles]; };
+      const m = () => { const ar = r.info.autoReset; r.info.autoReset = false; r.info.reset(); r.render(game.scene, game.camera); r.info.autoReset = ar; return [r.info.render.calls, r.info.render.triangles]; };
       if (!set) { rows[name + '-' + k] = m(); continue; }
       set(true); const on = m(); set(false); const off = m(); set(true);
       rows[name + '-' + k] = [on[0] - off[0], on[1] - off[1], on[0]];
