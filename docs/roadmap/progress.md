@@ -44,7 +44,10 @@ the format of [bible/charter.md#progress-template](bible/charter.md#progress-tem
   and refusals, `EV.REALM` and the debug hooks; §2, §12, §17 and §18 point to it. DESIGN §15's save note says the
   sandbox is debug-only. `W.regions` and `W.palette` are documented as reserved for S-027. `tests/inpage.mjs` now prints
   a passing test's `data` too, so the CI log keeps the realm gates' budget rows and swap times (ARCHITECTURE §18 already
-  said so; only failures printed it). `tests/docs.test.js` `ALLOW_PENDING` unchanged
+  said so; only failures printed it). CI's `realm` job is now two shards, `realm-1` / `realm-2` (`realm:1/2`, `realm:2/2`;
+  locally 10/10 in 252 s and 10/10 in 160 s): whole, it took 12-23 min on CI and timed out at the 20 min suite limit
+  on this close-out's first run, past the 15 min mark ci.yml had set for sharding it. `tests/docs.test.js`
+  `ALLOW_PENDING` unchanged
 
 ## 2026-12-03 · M05 Story systems: dialogue, scenes, items, quests and Hoot's Field Notes closed (S-032a - S-039)
 
