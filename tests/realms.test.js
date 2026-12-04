@@ -8,6 +8,7 @@ import { perfLocations } from '../js/perf/locations.js';
 import { angDiff, TAU } from '../js/util.js';
 import { fnv, placementPrint, realmPrint } from './lib/world-print.js';
 import { worldAll } from './lib/world-cache.js';
+import { HOME_PORTALS } from '../js/content/portals.js';
 import PRINTS from './fixtures/world-prints.json';
 import SANDBOX_PRINT from './fixtures/realm-prints/sandbox.json';
 
@@ -45,8 +46,11 @@ describe('home', () => {
     expect(fnv(W.H)).toBe(fnv(plain.H));
     expect(fnv(W.reg)).toBe(fnv(plain.reg));
     expect(W.realm).toBe('home');
-    expect(W.spawns).toEqual({ tree: { x: W.spawn.x, z: W.spawn.z, facing: Math.PI } });
-    expect(W.portals).toEqual([]);
+    // the Tree first, then the portals' back spawns (S-026 placePortals); W.portals is the pass's records
+    expect(Object.keys(W.spawns)).toEqual(['tree', ...HOME_PORTALS.map((r) => r.back)]);
+    expect(W.spawns.tree).toEqual({ x: W.spawn.x, z: W.spawn.z, facing: Math.PI });
+    expect(W.portals.map((p) => p.id)).toEqual(HOME_PORTALS.map((r) => r.id));
+    expect(W.portals).toEqual(plain.portalAnchors);
     expect(W.spawns[REALMS.home.arrive]).toBeDefined();
   }, SLOW);
 
@@ -67,7 +71,7 @@ describe('sandbox', () => {
     expect(W.size).toBe(96);
     expect(W.n).toBe(97);
     expect(W.seed).toBe(9001);
-    expect(W.portals).toEqual([]);
+    expect(W.portals.map((p) => [p.id, p.how, p.x, p.z, p.to, p.needs, p.back])).toEqual([['sandbox:home', 'walk', 0, 8, { realm: 'home', spawn: 'tree' }, null, 'centre']]);
     expect(W.arenas).toEqual({});
     expect(W.chests).toEqual([]);
     expect(W.landmarks).toEqual([]);

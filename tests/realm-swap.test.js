@@ -80,9 +80,12 @@ describe('the sandbox for the swap', () => {
     const { H, reg, ...print } = SANDBOX_PRINT;
     expect(JSON.parse(JSON.stringify(placementPrint(W)))).toEqual(print);
   });
-  test('its debug way home is offered on entering, not by generation', () => {
-    expect(W.interact.some((it) => it.kind === 'portal-debug')).toBe(false);
-    expect(W.debugPortals()).toEqual([{ x: 0, z: 8, name: 'Home', to: 'home', spawn: 'tree' }]);
+  test('its way home is a walk-in portal record (S-026), on walkable reached ground, with no interactable', () => {
+    expect(W.interact.some((it) => /portal/.test(it.kind))).toBe(false);
+    const p = W.portals.find((q) => q.id === 'sandbox:home');
+    expect(p).toMatchObject({ x: 0, z: 8, r: 1.2, how: 'walk', to: { realm: 'home', spawn: 'tree' }, needs: null, locked: null, back: 'centre' });
     expect(W.walkable(0, 8)).toBe(true);
+    expect(W.isReached(W.reach, 0, 8, false)).toBe(true);
+    expect(p.y).toBe(W.ground(0, 8));
   });
 });

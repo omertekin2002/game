@@ -8,6 +8,7 @@ import { world as TW } from './tune.js';
 import { WorldCollide, shapeDist } from './world-collide.js';
 import { SIZE } from './world-const.js';   // the home island's grid size: the default when no dims.size is given
 import { HOUSE_DRESSING, LANDMARK_R, PARADE_PAPER, LIGHTHOUSE } from './props.js';
+import { HOME_PORTALS, PORTAL_R, BACK_D } from './content/portals.js';
 
 // placeSecrets: how far out from a landmark's collider ring a keepsake may sit (m). The near rings (≤ 3 m) are the rule;
 // the far ones are for the Summit Crystal Cairn, whose needle summit is too steep to walk up to on most seeds, so its
@@ -64,6 +65,8 @@ export class World {
     this.secrets = [];    // the landmark keepsakes (placeSecrets, a post-pass)
     this.reasons = [];    // the Catchers' kind reasons by their arenas (placeReasons, a post-pass)
     this.thorns = [];     // thornvine rings round small gem caches (placeThorns, a post-pass)
+    this.portalAnchors = [];   // the home portals' records (placePortals, a post-pass, S-026)
+    this.portals = [];    // every pass's portal records, assembled at the end of generate() (S-026)
     this.carved = 0;
     // WP9 foundation shadow (scatter()): what the foundation had and WP9 does not (ghost solids and colliders, reservations
     // tagged t = 2) and its terrain before WP9's own edits, so the main stream draws exactly what the foundation drew
@@ -106,8 +109,8 @@ export class World {
 
   // ------------------------------------------------------------------ generation
   /** o.shells = false skips the rainbow-shell post-pass, o.lanterns = false the parade-lantern one, o.secrets = false
-   *  the landmark-keepsake one, o.reasons = false the Catchers' reasons and o.thorns = false the thornvine rings (tests
-   *  compare the island with and without them); o.postPasses = false skips every post-pass. The post-passes share one
+   *  the landmark-keepsake one, o.reasons = false the Catchers' reasons, o.thorns = false the thornvine rings and
+   *  o.portals = false the home portals (tests compare the island with and without them); o.postPasses = false skips every post-pass. The post-passes share one
    *  walk grid and BFS (postReach, S-016). The generation-only arrays (RW, pathH, flatF, trailD, D) are dropped at the
    *  end: nothing reads them after generate() */
   generate(o = {}) {
@@ -147,7 +150,10 @@ export class World {
       if (o.secrets !== false) { this.placeSecrets(); lap('secrets'); }
       if (o.reasons !== false) { this.placeReasons(); lap('reasons'); }
       if (o.thorns !== false) { this.placeThorns(); lap('thorns'); }
+      if (o.portals !== false) { this.placePortals(); lap('portals'); }
     }
+    // W.portals: every pass's portal records in pass-table order (atlas-home.md #passes rule 8; today only portalAnchors)
+    this.portals = [...this.portalAnchors];
     this.RW = this.pathH = this.flatF = this.trailD = this.D = null;   // generation-only (S-016): no reader after this
     this._post = null;
     this.genMs = performance.now() - t0;
@@ -1975,6 +1981,65 @@ export class World {
       if (p) out.push({ id: T.id, region: T.region, kind: 'thornvine', x: p.x, y: this.hAt(p.x, p.z), z: p.z, solid: { r: THORN_RING.r, h: THORN_RING.h }, cache: { gems: T.gems } });
     }
     this.thorns = out;
+  }
+
+  /** the home portals' places (S-026; docs/roadmap/bible/atlas-home.md #placePortals, pass row 3): W.portalAnchors =
+   *  portal records (systems.md#portals: { id, x, y, z, r, facing, to, how, verb, name, needs, locked, bundle, back }) in
+   *  content/portals.js HOME_PORTALS order (append-only), and each record's `back` spawn in W.spawns: the walkable,
+   *  reached point BACK_D (1.5 m) out from the portal on its facing side. Records 1-8 stand on named things (the well,
+   *  the five house doors in W.houses order, the lighthouse door, the shop door) and draw nothing; when the 1.5 m point
+   *  on the facing side is not walkable and reached, the nearest bearing within ±90° (15° steps) at 1.5-3 m is taken.
+   *  Record 9, the root-gate, is the pass's only draw: postNear(windmill + 7 m on bearing 315°, 0, 5) where the default
+   *  rule holds (postOk), ≥ 2 m from every earlier pass item, and its back spawn (facing away from the mill) is walkable
+   *  and reached at exactly 1.5 m. Reach: the walk grid with the earlier passes' solids stamped in (rule 7: the scarf
+   *  rock, the thornvine rings). Adds no prop, collider or interactable, so the prints are untouched; W.walk / W.reach are
+   *  put back */
+  placePortals() {
+    const R = new RNG(this.seed * 61 + 11), reach = this.postWalkWith(this.postSolids(['reasons', 'thorns']));
+    const r3 = (v) => +v.toFixed(3), r4 = (v) => +v.toFixed(4);
+    const earlier = (this.shells || []).concat(this.lanterns || [], this.secrets || [], (this.reasons || []).filter((q) => q.x != null), this.thorns || []);
+    const spot = (x, z) => this.walkable(x, z) && this.isReached(reach, x, z, false);
+    const out = [], spawns = (this.spawns = this.spawns || {});
+    // the back spawn of a portal at (x, z) facing `facing`: 1.5 m out, else the nearest bearing / distance that works
+    const backOf = (x, z, facing) => {
+      for (const d of [BACK_D, 2, 2.5, 3]) for (let k = 0; k <= 6; k++) for (const s of k ? [1, -1] : [1]) {
+        const a = facing + s * k * (Math.PI / 12), bx = r3(x + Math.sin(a) * d), bz = r3(z + Math.cos(a) * d);
+        if (spot(bx, bz)) return { x: bx, z: bz };
+      }
+      return null;
+    };
+    const doors = this.interact.filter((it) => it.kind === 'door');   // the five house doors (W.houses order), then the shop's
+    const well = this.interact.find((it) => it.kind === 'well');
+    const lm = (id) => this.landmarks.find((l) => l.id === id);
+    for (const row of HOME_PORTALS) {
+      let at = null;   // { x, z, facing, back }
+      const [kind, n] = row.anchor.split(':');
+      if (kind === 'well' && well) at = { x: well.x, z: well.z, facing: Math.atan2(-well.x, -well.z) };   // toward the plaza
+      else if (kind === 'door' && this.houses[+n] && doors[+n]) at = { x: doors[+n].x, z: doors[+n].z, facing: this.houses[+n].rot };
+      else if (kind === 'shop' && this.shop && doors[this.houses.length]) { const d = doors[this.houses.length]; at = { x: d.x, z: d.z, facing: this.shop.rot }; }
+      else if (kind === 'lighthouse' && lm('shores')) {
+        const L = lm('shores'), rot = L.rot || 0, d = LIGHTHOUSE.door.z * (L.height / LIGHTHOUSE.H);
+        at = { x: r3(L.x + Math.sin(rot) * d), z: r3(L.z + Math.cos(rot) * d), facing: rot };
+      } else if (kind === 'rootgate' && lm('meadow')) {
+        const M = lm('meadow'), b = (315 * Math.PI) / 180;
+        const away = (x, z) => Math.atan2(x - M.x, z - M.z);
+        const backAt = (x, z) => { const a = away(x, z); return { x: r3(x + Math.sin(a) * BACK_D), z: r3(z + Math.cos(a) * BACK_D) }; };
+        const ok = (x, z) => {
+          if (!this.postOk(x, z, reach) || earlier.some((q) => len2(q.x - x, q.z - z) < 2)) return false;
+          const q = backAt(x, z);
+          return spot(q.x, q.z);
+        };
+        const p = this.postNear(R, M.x + Math.sin(b) * 7, M.z - Math.cos(b) * 7, 0, 5, ok);
+        if (p) at = { x: p.x, z: p.z, facing: away(p.x, p.z), back: backAt(p.x, p.z) };
+      }
+      if (!at) continue;
+      const back = at.back || backOf(at.x, at.z, at.facing);
+      out.push({ id: row.id, x: at.x, y: r3(this.hAt(at.x, at.z)), z: at.z, r: PORTAL_R, facing: r4(at.facing), to: { ...row.to }, how: 'use',
+        verb: row.verb, name: row.name, needs: row.needs, locked: null, bundle: row.to.realm, back: row.back });
+      if (back) spawns[row.back] = { x: back.x, z: back.z, facing: r4(at.facing) };
+    }
+    // 10 (reserved, S-300): Hoot's study, only if atlas-isles.md#hoots-margins puts it on home
+    this.portalAnchors = out;
   }
 
   // ------------------------------------------------------------------ reachability

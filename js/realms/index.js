@@ -31,10 +31,11 @@ export const REALMS = {
   },
 };
 
-/** home's realm fields on a World from generateWorld; the generated data is not touched */
+/** home's realm fields on a World from generateWorld; the generated data is not touched. W.spawns: the Tree first,
+ *  then the portals' back spawns placePortals wrote (S-026) */
 export function decorateHome(W) {
   W.realm = 'home';
-  W.spawns = { tree: { x: W.spawn.x, z: W.spawn.z, facing: Math.PI } };
+  W.spawns = { tree: { x: W.spawn.x, z: W.spawn.z, facing: Math.PI }, ...(W.spawns || {}) };
   W.portals = W.portals || [];
   return W;
 }

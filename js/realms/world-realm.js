@@ -64,9 +64,10 @@ export class RealmWorld extends World {
       splatA[k * 4] = g; splatA[k * 4 + 3] = 1 - g;
     }
   }
-  /** what the runtime reads after generation: each spawn's ground height */
+  /** what the runtime reads after generation: each spawn's and each portal's ground height */
   anchors() {
     for (const id in this.spawns) { const s = this.spawns[id]; s.y = this.ground(s.x, s.z); }
+    for (const p of this.portals) p.y = this.ground(p.x, p.z);
   }
   /** post-passes on their own RNG streams (none yet) */
   postPasses() {}
