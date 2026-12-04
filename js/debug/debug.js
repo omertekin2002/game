@@ -66,8 +66,9 @@ export async function perfViews(game, id = null, o = {}) {
   const clear = () => { for (const e of game.enemies) e.remove(); game.enemies = []; for (const p of game.projectiles) p.pop(false); game.projectiles = []; };
   const nFrames = Math.max(1, o.frames ?? 3), nSettle = Math.max(0, o.settle ?? 30), cams = o.cams || ['fp', 'tp'], rows = [];
   const w7 = game.modules.find((m) => m && m.name === 'wp7-perf'), grass = w7 && w7.grassOn && w7.grass && w7.grass.on ? w7.grass : null;
-  const sc = shadowCounter(game), info = game.renderer.info.render;
+  const sc = shadowCounter(game), info = game.renderer.info.render, autoReset = game.renderer.info.autoReset;
   try {
+    game.renderer.info.autoReset = false;   // one count for the whole frame (the loop resets it before the shadow pass)
     game.spawnT = Infinity;   // no enemy spawns while it measures (js/spawn.js: one try every 1.3 s, frozen AI or not)
     D.god(true); D.freezeAI(true); D.setTime(12); D.freezeTime(true); game.settings.set('dynRes', false);
     for (const cam of cams) {
@@ -88,6 +89,7 @@ export async function perfViews(game, id = null, o = {}) {
     }
   } finally {
     sc.off();
+    game.renderer.info.autoReset = autoReset;
     D.setView(was.mode);
     game.settings.set('dynRes', was.dynRes);
     D.god(was.god); D.freezeAI(was.ai); D.freezeTime(was.todFrozen); game.S.tod = was.tod; game.spawnT = was.spawnT;

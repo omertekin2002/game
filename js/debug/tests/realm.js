@@ -164,6 +164,7 @@ function gates(id) {
     t.eq(rows.length, R.views.length * 2, 'a row per view per camera');
     for (const r of rows) {
       const where = `${id} view ${r.view} ${r.cam}`;
+      t.ok(r.totalCalls > 0 && r.mainCalls > 0 && r.mainCalls <= r.totalCalls && r.totalTris > 0, `${where}: a whole frame counted (main ${r.mainCalls} of ${r.totalCalls} calls)`, r);
       t.ok(r.mainCalls <= BUDGET.mainCalls, `${where}: main calls ${r.mainCalls} ≤ ${BUDGET.mainCalls}`, r);
       t.ok(r.totalCalls <= BUDGET.totalCalls, `${where}: total calls ${r.totalCalls} ≤ ${BUDGET.totalCalls}`, r);
       t.ok(r.totalTris <= BUDGET.totalTris, `${where}: total tris ${r.totalTris} ≤ ${BUDGET.totalTris}`, r);
