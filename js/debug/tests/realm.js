@@ -595,7 +595,7 @@ export default function register(suite, testFn) {
     }],
     ['realm assets: the sandbox\'s bundle loads on entry, stays back home, goes when a third realm enters (S-029)', async (t) => {
       const { game, D } = t, M = window.ASSET_MANIFEST.textures, KEY = 'sandbox_lilac_hd', STUB = 'zz_s029_stub';
-      const wasQ = game.settings.get('quality'), hidden = !M[KEY];   // ?noassets=all (or the key) took it out of the manifest
+      const wasQ = game.settings.get('quality'), hidden = !M[KEY], orig = M[KEY];   // ?noassets=all (or the key) took it out of the manifest
       const lilac = () => Assets.textures[KEY];
       const slot0 = () => game.terrain.material.userData.uniforms.tGrass.value;
       try {
@@ -625,7 +625,20 @@ export default function register(suite, testFn) {
         await D.realm('home');
         if (!(await enter(t, 'sandbox'))) return;
         t.ok(!!lilac() && slot0() === lilac(), `entering the sandbox again loads ${KEY} again`);
+        // a file that failed (offline before the bundle was cached: here an undecodable data: URL, so no request fails)
+        // is tried again on the next entry, even while the realm's assets were kept
+        await D.realm('home');
+        Assets.unloadRealm('sandbox');
+        M[KEY] = { ...orig, src: 'data:image/webp;base64,AAAA' };
+        if (!(await enter(t, 'sandbox'))) return;
+        t.ok(!lilac() && Assets.failed.has('textures.' + KEY) && slot0() === Assets.tex('grass'), `an undecodable ${KEY}: absent, slot 0 on home's grass`);
+        await D.realm('home');
+        t.ok(Assets.realms.has('sandbox'), 'back home the sandbox\'s assets are still kept');
+        M[KEY] = orig;
+        if (!(await enter(t, 'sandbox'))) return;
+        t.ok(!!lilac() && !Assets.failed.has('textures.' + KEY) && slot0() === lilac(), `entering again retries ${KEY}: loaded and shown`);
       } finally {
+        if (orig) M[KEY] = orig;
         if (game.realms.id !== 'home') await D.realm('home');
         delete REALMS[STUB];
         game.settings.set('quality', wasQ);

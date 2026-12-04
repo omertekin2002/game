@@ -76,8 +76,8 @@ export const Assets = {
    *  once the policy allows the full file) after the title is up; never rejects → { loaded: [keys], failed: [keys] };
    *  arrivals notify onTex listeners */
   loadDeferred(keys = null) { return loadDeferred(keys); },
-  /** S-029: load every entry tagged realm `id` (textures and billboards with the HD policy, models) and keep them until
-   *  unloadRealm(id); never rejects → { loaded: [keys], failed: [keys] } once done (a missing file is absent: its
+  /** S-029: load every entry tagged realm `id` (textures and billboards with the HD policy, models; one that failed on
+   *  an earlier call is tried again) and keep them until unloadRealm(id); never rejects → { loaded: [keys], failed: [keys] } once done (a missing file is absent: its
    *  fallback applies). Arrivals notify onTex listeners */
   loadRealm(id) { return loadRealm(id); },
   /** S-029: dispose realm `id`'s tagged textures, billboards and models and drop them from the cache (a later
@@ -231,7 +231,13 @@ function realmEntries(id) {
 
 async function loadRealm(id) {
   Assets.realms.add(id);
-  const all = realmEntries(id), texKeys = all.filter(([sec]) => sec !== 'models').map(([, k]) => k);
+  const all = realmEntries(id);
+  // every entry tries again: one that failed on an earlier entry (offline before its bundle was cached) may load now.
+  // Loaded keys and loads still in flight are left alone
+  for (const [sec, k] of all) {
+    for (const s of [sec + '.' + k, sec + '.' + k + '|lo']) if (Assets.failed.has(s)) { Assets.failed.delete(s); inflight.delete(s); }
+  }
+  const texKeys = all.filter(([sec]) => sec !== 'models').map(([, k]) => k);
   const models = all.filter(([sec, k]) => sec === 'models' && !Assets.gltf[k] && !Assets.failed.has('models.' + k));
   const [tex, ok] = await Promise.all([
     texKeys.length ? loadDeferred(texKeys) : { loaded: [], failed: [] },
