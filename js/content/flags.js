@@ -45,9 +45,8 @@ export const FLAGS = [
   story('epilogueTalk', 'ch21 epilogue', 'Wenna told Pip what is left'),
   story('ch22Invite', 'ch22', 'Shellby asked Pip to sit at dusk'),
   story('trueEnding', 'ch22', 'the 13th letter is thrown'),
-  // memory n watched: story.md spells it mem:<n>, systems.md memory:<n>. // spelling to settle in S-031
-  ...n('mem:', 1, 12).map((k) => story(k, 'memory knots', 'that memory was watched (story.md spelling)')),
-  ...n('memory:', 1, 12).map((k) => story(k, 'memory knots', 'that memory was watched (systems.md spelling)')),
+  // memory n watched: mem:<n> (story.md#flags; S-031 renamed systems.md's memory:<n> row, steps/M21-M23.md R3)
+  ...n('mem:', 1, 12).map((k) => story(k, 'memory knots', 'that memory was watched')),
   // Shellby's myth instalments (S-008; js/data.js INSTALMENTS)
   ...n('inst:', 1, 3).map((key) => ({ key, kind: 'family', setBy: 'Shellby, S-008', doc: 'myth instalment heard' })),
 
@@ -78,7 +77,8 @@ export const FLAGS = [
   { key: 'track', kind: 'choice', setBy: 'the journal', doc: 'the pinned quest\'s n; 0 = none', rewritable: true },
   { key: 'equip', kind: 'choice', setBy: 'js/items.js equip, S-035a', doc: 'the equipped tool\'s number 1-10 (items.js TOOL_ORDER); unset = none', rewritable: true },
   { key: 'planting', kind: 'choice', setBy: 'ss-53', doc: 'where Wenna\'s new seed was planted, 1-4' },
-  // the three phrases of the 13th letter: story.md spells it letter:<n>, systems.md letter.<n>. // spelling to settle in S-031
+  // the three phrases of the 13th letter: story.md spells it letter:<n>, systems.md letter.<n>. steps/M30-M33.md R2
+  // settles it for systems' letter.<n>; the step that ships the letter drops letter:<n>
   ...[...n('letter:', 1, 3), ...n('letter.', 1, 3)].map((key) => ({ key, kind: 'choice', setBy: 'ch22', doc: 'a phrase of the 13th letter' })),
   { key: 'mapMarker.x', kind: 'choice', setBy: 'the map', doc: 'the dropped map marker (m)', rewritable: true },
   { key: 'mapMarker.z', kind: 'choice', setBy: 'the map', doc: 'the dropped map marker (m)', rewritable: true },

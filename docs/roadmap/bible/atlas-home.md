@@ -444,26 +444,33 @@ and the shipped interaction (Peek, Knock) plays unchanged.
 
 | # | Portal id | Owner pass | Anchor | Prompt | To realm · spawn | Needs | Step |
 |---|---|---|---|---|---|---|---|
-| 1 | `home:portal-well` | placePortals | the well (9, −7.5) | `[E] Enter · Puddle's Grotto` (first time also: "The tiny frog waves. This time it waves you down.") | `home_grotto` · `entry` | `item:lantern` | S-077 |
-| 2 | `home:portal-cottage-1` | placePortals | door (−14.1, −12.3) | `[E] Enter · Grandpa Dormy's Cottage` | `home_cottage_1` · `entry` | `met:dormy` | S-115 |
-| 3 | `home:portal-cottage-2` | placePortals | door (13.3, −14.1) | `[E] Enter · Nell's Cottage` | `home_cottage_2` · `entry` | `met:nell` | S-206 |
-| 4 | `home:portal-cottage-3` | placePortals | door (−15.9, 11.5) | `[E] Enter · Hazel's Bakery` | `home_cottage_3` · `entry` | `met:hazel` | S-135 |
-| 5 | `home:portal-cottage-4` | placePortals | door (21.5, −5.4) | `[E] Enter · Granny Mochi's Cottage` | `home_cottage_4` · `entry` | `met:mochi` | S-134 |
-| 6 | `home:portal-cottage-5` | placePortals | door (−22.5, −2.7) | `[E] Enter · The Thistledown Burrow` | `home_cottage_5` · `entry` | `met:primrose` | S-156 |
-| 7 | `home:portal-lighthouse` | placePortals | lighthouse door, model-space z 1.52 → world (8.5, 118.7), faces south | `[E] Enter · Pinch's Lighthouse` | `home_lighthouse` · `entry` | `lanternGot` | S-075 |
-| 8 | `home:portal-miso-back` | placePortals | Miso's shop door (14.1, 11.2) | `[E] Enter · Back room` | `home_miso_back` · `entry` | side story 3 at its last step | M27 step that finishes ss-03 |
-| 9 | `home:portal-rootgate` | placePortals | root arch beside the Meadow Windmill: `near(windmill + 7 m on bearing 315°, 0, 5)` (behind the mill, away from its door and from Digby) | `[E] Enter · Root-gate` | `rootdeep` · `home_gate` | `act2done` | S-182 (ch13 uses it from S-191) |
+| 1 | `home:well` | placePortals | the well (9, −7.5) | `[E] Enter · Puddle's Grotto` (first time also: "The tiny frog waves. This time it waves you down.") | `puddles_grotto` · `entry` | `item:lantern` | S-077 |
+| 2 | `home:cottage1` | placePortals | door (−14.1, −12.3) | `[E] Enter · Grandpa Dormy's Cottage` | `cottage_dormy` · `entry` | `met:dormy` | S-115 |
+| 3 | `home:cottage2` | placePortals | door (13.3, −14.1) | `[E] Enter · Nell's Cottage` | `cottage_nell` · `entry` | `met:nell` | S-206 |
+| 4 | `home:cottage3` | placePortals | door (−15.9, 11.5) | `[E] Enter · Hazel's Bakery` | `cottage_hazel` · `entry` | `met:hazel` | S-135 |
+| 5 | `home:cottage4` | placePortals | door (21.5, −5.4) | `[E] Enter · Granny Mochi's Cottage` | `cottage_mochi` · `entry` | `met:mochi` | S-134 |
+| 6 | `home:cottage5` | placePortals | door (−22.5, −2.7) | `[E] Enter · The Thistledown Burrow` | `cottage_thistledown` · `entry` | `met:primrose` | S-156 |
+| 7 | `home:lighthouse` | placePortals | lighthouse door, model-space z 1.52 → world (8.5, 118.7), faces south | `[E] Enter · Pinch's Lighthouse` | `lighthouse` · `entry` | `flag:lanternGot` | S-075 |
+| 8 | `home:miso_back` | placePortals | Miso's shop door (14.1, 11.2) | `[E] Enter · Back room` | `miso_back` · `entry` | `quest:ss-03>=1` (side story 3 under way) | M27 step that finishes ss-03 |
+| 9 | `home:windmill_gate` | placePortals | root arch beside the Meadow Windmill: `near(windmill + 7 m on bearing 315°, 0, 5)` (behind the mill, away from its door and from Digby) | `[E] Enter · Root-gate` | `rootdeep` · `windmill` | `flag:act2done` | S-182 (ch13 uses it from S-191) |
 | 10 | (reserved) | placePortals | Hoot's study, only if [atlas-isles.md#hoots-margins](./atlas-isles.md#hoots-margins) puts it on home | - | - | - | S-300 |
-| - | `home:portal-nook` | placeRootDoor | root door (0, −8) | `[E] Enter · Pip's Nook` | `home_nook` · `entry` | `wennaAwake` | S-056 |
-| - | `home:portal-hollow-1`, `-2` | placeHollowDoors | two fairy-ring stumps | `[E] Enter · Fairy ring` | `hollow_home_1/2` · `entry` | `item:lantern` | S-073 |
-| - | `home:portal-storm-cave` | placeTideFinds | cave mouth between the islets | `[E] Enter · The Storm Cave` | `home_storm_cave` · `entry` | `home:stormLow` (tide stone rung) | S-122 |
-| - | `home:portal-undercap` | placeDigSpots | dug hole at Grumble's Crown | walk-in | `undercap` · `entry` | `find:home:dig-undercap` | S-181 (dungeon S-194) |
-| - | `home:portal-snowglobe` | placeBellTargets | ice wall mouth, Peaks | walk-in | `snowglobe` · `entry` | `find:home:ice-wall` | S-227 (dungeon S-238) |
-| - | `home:portal-bell-hollow` | placeBellTargets | Bell Mound door, Meadow | `[E] Enter · The Bell Hollow` | `home_bell_hollow` · `entry` | all four landmark bells rung | S-227 |
-| - | `home:portal-moonpath` | placeJetty | far end of the moonpath | walk-in | `moonmere` · `moonpath` | moonpath open tonight | S-218 |
-| - | `home:portal-starstair` | placeStarstair | Stairfoot platform on the Cairn | `[E] Climb · The Starstair` | `driftholm` · `stair_top` | `ch18` started | S-264 |
-| - | `home:portal-night` | placeBenches | Shellby's Bench | `[E] Sit · Shellby's Bench` then a choice | `night` · `bench` | `ch22` done | S-288 |
-| - | `home:portal-sail` | placeJetty | mooring post | `[E] Sail · the Dandelion` | chart | `lanternGot` | S-068 / S-081 |
+| - | `home:rootdoor` | placeRootDoor | root door (0, −8) | `[E] Enter · Pip's Nook` | `nook` · `entry` | `flag:wennaAwake` | S-056 |
+| - | `home:fairyring1`, `home:fairyring2` | placeHollowDoors | two fairy-ring stumps | `[E] Enter · Fairy ring` | `hollow_home_1/2` · `entry` | `item:lantern` | S-073 |
+| - | `home:storm_cave` | placeTideFinds | cave mouth between the islets | `[E] Enter · The Storm Cave` | `storm_cave` · `entry` | `home:stormLow` (tide stone rung) | S-122 |
+| - | `home:undercap` | placeDigSpots | dug hole at Grumble's Crown | walk-in | `undercap` · `entry` | `find:home:dig-undercap` | S-181 (dungeon S-194) |
+| - | `home:snowglobe` | placeBellTargets | ice wall mouth, Peaks | walk-in | `snowglobe` · `entry` | `find:home:ice-wall` | S-227 (dungeon S-238) |
+| - | `home:bell_hollow` | placeBellTargets | Bell Mound door, Meadow | `[E] Enter · The Bell Hollow` | `bell_hollow` · `entry` | all four landmark bells rung | S-227 |
+| - | `home:moonpath` | placeJetty | far end of the moonpath | walk-in | `moonmere` · `moonpath` | moonpath open tonight | S-218 |
+| - | `home:starstair` | placeStarstair | Stairfoot platform on the Cairn | `[E] Climb · The Starstair` | `driftholm` · `stair_top` | `ch18` started | S-264 |
+| - | `home:shellby_bench` | placeBenches | Shellby's Bench | `[E] Sit · Shellby's Bench` then a choice | `night` · `bench` | `ch22` done | S-288 |
+| - | `home:jetty` | placeJetty | mooring post | `[E] Sail · the Dandelion` | chart | `lanternGot` | S-068 / S-081 |
+
+Ids and realm ids follow [systems.md#portal-table](./systems.md#portal-table) and
+[#realm-registry](./systems.md#realm-registry) (reconciliation R10, applied in S-031; `js/content/portals.js` ships rows
+1-9 with these ids). The interior sections below still name their realms by the older `home_*` spelling: `home_nook`
+is `nook`, `home_cottage_1..5` are `cottage_dormy`, `cottage_nell`, `cottage_hazel`, `cottage_mochi` and
+`cottage_thistledown`, `home_grotto` is `puddles_grotto`, `home_lighthouse` is `lighthouse`, `home_miso_back` is
+`miso_back`, `home_storm_cave` is `storm_cave` and `home_bell_hollow` is `bell_hollow`.
 
 Exit spawns: each portal record also stores its return spawn in `W.spawns` (`nook_door`, `well`, `cottage_1..5`,
 `lighthouse_door`, `lighthouse_lookout`, `miso_back`, `rootgate`, `jetty_end`, `hollow_1`, `hollow_2`,
@@ -1161,7 +1168,15 @@ Lamplighter benches (`[E] Sit · Bench`, fast travel, with the Starsong also Daw
 | `home:bench-4` | the Shores bench | `near(jetty root + 3 m north, 0, 4)` | the jetty and the sea |
 | `home:bench-5` | the Meadow bench | `near(windmill + (r + 5) m on bearing 150°, 0, 5)` | the windmill |
 
-Shellby's Bench also carries `home:portal-night` after `ch22` ([#hundred-year-night](#hundred-year-night)).
+Shellby's Bench also carries `home:shellby_bench` after `ch22` ([#hundred-year-night](#hundred-year-night)).
+
+<a id="shellbys-bench"></a>
+### Shellby's bench
+
+`home:bench-1` above: the plaza bench beside Shellby's spot by the altar, facing the Great Tree. Like every bench it
+offers `[E] Sit · Bench`; from S-289 sitting there at dusk or night with `ch22Invite` starts the scene `ch22-night`
+([story.md](./story.md), chapter 22), and afterwards the portal `home:shellby_bench` (to `night`, spawn `bench`)
+replays it. The dig spot `home:dig-bench` is 2.5 m behind it ([#dig-spots](#dig-spots)).
 
 <a id="courses"></a>
 ### Activity courses (pass row 11 `placeCourses`, `new RNG(7151 * 107 + 47)`; append-only)
