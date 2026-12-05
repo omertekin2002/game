@@ -193,8 +193,9 @@ function limitsOf(sec, key, field, file) {
   if (/\.glb$/i.test(file)) out.push({ rule: '.glb ≤ 700 KB', bytes: 700 * KB });
   return out;
 }
-/** shipped files over a limit, at their size when this list was made: they may not grow (bytes, and each side for the
- *  image rule). S-309 re-encodes them and empties the list; a row whose file is back within every limit must go. */
+/** shipped files over a limit, at their size when this list was made: { bytes } grandfathers a byte limit and { dims:
+ *  [w, h] } the 1024² rule, each only up to the recorded value (they may not grow); a row covers only what it records.
+ *  S-309 re-encodes them and empties the list; a row whose file is back within every limit must go. */
 const LEGACY = {
   // the WP8 terrain layers: jpgs (the bible's limits assume webp, art-audio.md #bundles §4.1)
   'assets/textures/grass_hd.jpg': { bytes: 162778 },
@@ -233,11 +234,11 @@ function auditLimits(M) {
           if (dims[0] <= L.side && dims[1] <= L.side) continue;
         } else if (bytes <= L.bytes) continue;
         const have = L.side ? `${dims[0]}×${dims[1]}` : `${(bytes / KB).toFixed(1)} KB`;
-        const leg = LEGACY[file];
-        if (!leg) { over.push(`${sec}.${key} ${file}: ${L.rule} (${have})`); continue; }
+        const leg = LEGACY[file], cap = leg && (L.side ? leg.dims : leg.bytes);
+        if (cap == null) { over.push(`${sec}.${key} ${file}: ${L.rule} (${have})`); continue; }
         hit.add(file);
-        if (bytes > leg.bytes) grew.push(`${file}: ${bytes} bytes > its LEGACY ${leg.bytes}`);
-        if (L.side && leg.dims && (dims[0] > leg.dims[0] || dims[1] > leg.dims[1])) grew.push(`${file}: ${dims.join('×')} > its LEGACY ${leg.dims.join('×')}`);
+        if (L.side) { if (dims[0] > cap[0] || dims[1] > cap[1]) grew.push(`${file}: ${dims.join('×')} > its LEGACY ${cap.join('×')}`); }
+        else if (bytes > cap) grew.push(`${file}: ${bytes} bytes > its LEGACY ${cap}`);
       }
     }
   }
