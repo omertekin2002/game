@@ -2,7 +2,8 @@
 // up it draws an aim stripe along its facing for `aim` s (the wind-up; the stripe locks, brighter, for its last `lock` s
 // and never follows Pip), then fires `burst` straight shots (the shipped spore, poppable) at `shot` m/s along it,
 // BURST_GAP s apart, then reloads for `reload` s as a gold opening. Always hittable. Placed only (atlas or dungeon
-// anchors; js/data.js PLACED_ARCHETYPES): spawn tables never roll it. Bible: creatures.md#archetype-table
+// anchors; js/data.js PLACED_ARCHETYPES): spawn tables never roll it. It notices Pip out to `range`, and a shot flies only as
+// far as its stripe is drawn (shotReach). Bible: creatures.md#archetype-table
 import { G, sfx } from '../core.js';
 import { angDiff, wrapAngle } from '../util.js';
 import { actors as TA } from '../tune.js';
@@ -19,9 +20,11 @@ const turnTo = (a, b, step) => { const d = angDiff(a, b); return wrapAngle(a + M
 /** the aim stripe's width: the shot's contact width (its radius plus Pip's, both sides) plus PAD each side */
 export const stripeWidth = () => 2 * (SHOT_R + G.player.r + PAD);
 function dropStripe(e) { if (e.stripe && G.fx) G.fx.ground.remove(e.stripe); e.stripe = null; }
+/** how far the shot flies (m): from its muzzle until its contact width (its radius plus Pip's) meets the stripe's end */
+export const shotReach = (e) => Math.max(0, e.p.range - (e.r + 0.1) - SHOT_R - G.player.r);
 function fire(e) {
   const P = e.p, a = e.aimA, x = e.aimX + Math.sin(a) * (e.r + 0.1), z = e.aimZ + Math.cos(a) * (e.r + 0.1);
-  G.game.spawnProjectile('spore', x, G.world.ground(x, z) + SHOT_Y, z, a, P.shot, { poppable: true, r: SHOT_R, life: P.range / P.shot });
+  G.game.spawnProjectile('spore', x, G.world.ground(x, z) + SHOT_Y, z, a, P.shot, { poppable: true, r: SHOT_R, life: shotReach(e) / P.shot });
   sfx('shoot', { x: e.pos.x, y: e.pos.y + 0.6, z: e.pos.z });
   e.squash = -0.6;
 }
@@ -68,6 +71,8 @@ export default {
   hooks: {
     windup: (e) => e.p.aim,
     anchored: () => true,
+    // it notices Pip as far out as it aims (the shared TA.notice is shorter than `range`)
+    noticeRange: (e) => Math.max(e.p.range, 0),
     // the stripe goes down along its facing as the aim starts, from where it stands, and never follows Pip
     onWind: (e) => {
       e.aimA = e.facing; e.aimX = e.pos.x; e.aimZ = e.pos.z;
