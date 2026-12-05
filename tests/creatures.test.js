@@ -6,7 +6,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { ENEMY, GEMS } from '../js/data.js';
+import { ENEMY, GEMS, PLACED_ARCHETYPES } from '../js/data.js';
 import { actors as TA } from '../js/tune.js';
 
 // the ENEMY ids before anything in this file runs: what ships (no debug test species, S-041)
@@ -14,7 +14,7 @@ const SHIPPED = Object.keys(ENEMY);
 
 const NAMES = ['window', 'location'];
 let before = [];
-let AI, NEUTRAL, registerArchetype, paramsOf, TS, burrower, splitter;
+let AI, NEUTRAL, registerArchetype, paramsOf, TS, burrower, splitter, swarm, lights;
 
 beforeAll(async () => {
   before = NAMES.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
@@ -23,6 +23,8 @@ beforeAll(async () => {
   ({ AI, NEUTRAL, registerArchetype, paramsOf } = await import('../js/ai/index.js'));
   burrower = await import('../js/ai/burrower.js');
   splitter = await import('../js/ai/splitter.js');
+  swarm = await import('../js/ai/swarm.js');
+  lights = await import('../js/lights-mod.js');
   TS = await import('../js/ai/test-species.js');   // installs the debug test species into ENEMY (taken out again below)
 });
 afterAll(() => {
@@ -32,7 +34,8 @@ afterAll(() => {
 
 // the shipped species (the debug test species, realm 'debug', are checked on their own below)
 const TYPES = SHIPPED.filter((ty) => ENEMY[ty].realm !== 'debug');
-const HOOKS = Object.keys({ windup: 1, armed: 1, onAttackStart: 1, lead: 1, onWind: 1, onBlocked: 1, hurtsOnContact: 1, guarding: 1, onHit: 1, emergeFx: 1, emergeScale: 1, targetable: 1, onPoof: 1 });
+const HOOKS = Object.keys({ windup: 1, armed: 1, onAttackStart: 1, lead: 1, onWind: 1, onBlocked: 1, hurtsOnContact: 1, guarding: 1, onHit: 1, emergeFx: 1, emergeScale: 1, targetable: 1, onPoof: 1,
+  hittable: 1, focus: 1, parts: 1, hitPart: 1, whileAnnounce: 1, anchored: 1, noticeRange: 1, gems: 1, onRemove: 1 });
 /** an enemy stand-in for the hooks that only read params */
 const stub = (type) => ({ type, def: ENEMY[type], p: paramsOf(type), state: 'idle' });
 
@@ -229,7 +232,7 @@ describe('S-041 archetypes', () => {
 });
 
 describe('S-041 debug test species', () => {
-  const ids = ['test_burrower', 'test_shield', 'test_splitter', 'test_kiter'];
+  const ids = ['test_burrower', 'test_shield', 'test_splitter', 'test_kiter', 'test_swarm', 'test_turret', 'test_mimic', 'test_ghost'];
   test('nothing ships with a test_* id; only debug code imports js/ai/test-species.js', () => {
     expect(SHIPPED.filter((id) => /^test_/.test(id) || ENEMY[id].realm === 'debug')).toEqual([]);
     const ROOT = join(import.meta.dir, '..', 'js'), hits = [];
@@ -242,11 +245,12 @@ describe('S-041 debug test species', () => {
   });
   test('one per archetype: Test <Archetype>, hp 4, r 0.45, emerge ground, gem tier 1, poof #cccccc, realm debug, its tint', () => {
     expect(Object.keys(TS.TEST_SPECIES)).toEqual(ids);
-    const tint = { burrower: 0xa07850, shield: 0x7f8fa8, splitter: 0x8cc63f, kiter: 0xc98bd8 };
+    const tint = { burrower: 0xa07850, shield: 0x7f8fa8, splitter: 0x8cc63f, kiter: 0xc98bd8, swarm: 0xe0b040, turret: 0x8a8f78, mimic: 0x9a6034, ghost: 0xd8e4ff };
     for (const id of ids) {
       const a = id.slice(5), e = ENEMY[id];
       expect(e).toBe(TS.TEST_SPECIES[id]);
-      expect(e).toMatchObject({ name: 'Test ' + a[0].toUpperCase() + a.slice(1), hp: 4, r: 0.45, emerge: 'ground', archetype: a, model: id, poof: 0xcccccc, realm: 'debug', tint: tint[a] });
+      // the mimic wears the shipped chest; the others are blobs of their tint
+      expect(e).toMatchObject({ name: 'Test ' + a[0].toUpperCase() + a.slice(1), hp: 4, r: 0.45, emerge: 'ground', archetype: a, model: a === 'mimic' ? 'mimic_chest' : id, poof: 0xcccccc, realm: 'debug', tint: tint[a] });
       expect(e.gems).toEqual({ chance: 0.45, values: [1, 3] });
       for (const k of Object.keys(e.params)) expect({ id, k, known: k in AI[a].defaults }).toEqual({ id, k, known: true });
     }
@@ -255,5 +259,105 @@ describe('S-041 debug test species', () => {
     expect(paramsOf('test_kiter').band).toEqual([6, 10]);
     expect(TS.installTestSpecies()).toEqual(ids);   // a second install keeps the entries
     expect(ENEMY.test_kiter).toBe(TS.TEST_SPECIES.test_kiter);
+  });
+});
+
+// S-042: the last four archetypes, the combat hooks they brought and the light sources the ghost asks
+const S042 = ['swarm', 'turret', 'mimic', 'ghost'];
+
+describe('S-042 archetypes', () => {
+  test('all 14 archetypes are registered, in creatures.md#archetype-table order', () => {
+    expect(Object.keys(AI).filter((id) => id !== 'test_dummy')).toEqual(['hopper', 'shooter', 'swooper', 'diver', 'charger', 'lobber', 'burrower', 'shield', 'splitter', 'kiter', 'swarm', 'turret', 'mimic', 'ghost']);
+  });
+  test("defaults are creatures.md#archetype-table's numbers (the issue's table), and tier defaults to 1", () => {
+    expect(AI.swarm.defaults).toMatchObject({ members: 4, orbitR: 2.5, trail: 5, dartWind: 0.60, dartSpeed: 7, dartT: 0.4, memberHp: 1, oneToken: true, rest: 0.6, tier: 1 });
+    expect(AI.turret.defaults).toMatchObject({ turn: 90, aim: 0.80, lock: 0.30, shot: 10, burst: 1, reload: 1.2, range: 14, tier: 1 });
+    expect(AI.mimic.defaults).toMatchObject({ notice: 2.5, spring: 0.8, bite: 2.2, biteWind: 0.60, bites: 3, tired: 1.5, gems: 5, tier: 1 });
+    expect(AI.ghost.defaults).toMatchObject({ drift: 1.2, alphaUnlit: 0.25, bumpWind: 0.65, bump: 3, bumpT: 0.3, shyBack: 1.0, shyT: 0.4, reach: 3, tier: 1 });
+  });
+  test('the allowed ranges: members 3-6, aim 0.70-1.00, none for the mimic, bumpWind 0.60-0.80', () => {
+    expect(AI.swarm.ranges).toEqual({ members: [3, 6] });
+    expect(AI.turret.ranges).toEqual({ aim: [0.70, 1.00] });
+    expect(AI.mimic.ranges).toEqual({});
+    expect(AI.ghost.ranges).toEqual({ bumpWind: [0.60, 0.80] });
+  });
+  test('each draws its tell ≥ 0.55 s before it can hurt, also at the bottom of its range', () => {
+    for (const id of S042) {
+      const h = AI[id].hooks, e = stubOf(id);
+      expect({ id, ok: h.windup(e) + h.lead(e) >= 0.55 - 1e-9 }).toEqual({ id, ok: true });
+    }
+    expect(AI.turret.hooks.windup(stubOf('turret', { aim: 0.70 }))).toBeGreaterThanOrEqual(0.55);
+    expect(AI.ghost.hooks.windup(stubOf('ghost', { bumpWind: 0.60 }))).toBeGreaterThanOrEqual(0.55);
+    // the mimic: its '?' (spring) comes before the bite's own wind-up
+    expect(AI.mimic.defaults.spring + AI.mimic.hooks.windup(stubOf('mimic'))).toBeCloseTo(1.4, 9);
+  });
+  test('placed archetypes (turret, mimic) are exactly PLACED_ARCHETYPES; the rest are rolled', () => {
+    for (const m of Object.values(AI)) expect({ id: m.id, placed: !!m.placed }).toEqual({ id: m.id, placed: PLACED_ARCHETYPES.has(m.id) });
+    expect([...PLACED_ARCHETYPES].sort()).toEqual(['mimic', 'turret']);
+  });
+  test('the swarm and the ghost wind up with sounds of their own, which js/audio.js has', () => {
+    const src = readFileSync(join(import.meta.dir, '..', 'js', 'audio.js'), 'utf8');
+    expect(AI.swarm.cue).toBe('swarmBuzz');
+    expect(AI.ghost.cue).toBe('ghostChime');
+    for (const n of ['swarmBuzz', 'ghostChime', 'squeak', 'whoosh', 'creak']) expect({ n, has: new RegExp('\\b' + n + ': function').test(src) }).toEqual({ n, has: true });
+    for (const m of Object.values(AI)) if (m.cue) expect(['swarmBuzz', 'ghostChime']).toContain(m.cue);
+  });
+  test('the hooks they change, and nothing else: anchored, targetable, hittable, notice, gems, parts', () => {
+    const mimic = AI.mimic.hooks, e = stubOf('mimic');
+    for (const [state, t, still, nr] of [['disguised', false, true, 0], ['spring', true, true, 0], ['idle', true, false, null], ['tired', true, false, null]]) {
+      expect({ state, t: !!mimic.targetable({ ...e, state }), still: !!mimic.anchored({ ...e, state }), nr: mimic.noticeRange({ ...e, state }) }).toEqual({ state, t, still, nr });
+    }
+    expect(mimic.gems(e)).toEqual({ chance: 1, values: [5] });   // a poof always drops 5
+    expect(AI.mimic.findable).toBe(false);                       // the Chime Bell ignores it
+    expect(!!AI.turret.hooks.anchored(stubOf('turret'))).toBe(true);
+    expect(AI.turret.hooks.hittable).toBe(NEUTRAL.hittable);      // always hittable
+    expect(AI.swarm.hooks.parts({ members: [1, 2] })).toEqual([1, 2]);
+    for (const id of ['hopper', 'shooter', 'swooper', 'diver', 'charger', 'lobber', 'burrower', 'shield', 'splitter', 'kiter']) {
+      for (const h of ['hittable', 'focus', 'parts', 'hitPart', 'whileAnnounce', 'anchored', 'noticeRange', 'gems']) expect({ id, h, same: AI[id].hooks[h] === NEUTRAL[h] }).toEqual({ id, h, same: true });
+    }
+    expect(NEUTRAL.hittable()).toBe(true);
+    expect(NEUTRAL.focus()).toBeNull();
+    expect(NEUTRAL.parts()).toBeNull();
+    expect(NEUTRAL.anchored()).toBe(false);
+    expect(NEUTRAL.noticeRange()).toBeNull();
+    expect(NEUTRAL.gems()).toBeNull();
+  });
+  test('swarm: a dart reaches dartSpeed × dartT (2.8 m)', () => {
+    expect(swarm.dartLen(AI.swarm.defaults)).toBeCloseTo(2.8, 9);
+  });
+});
+
+describe('S-042 light sources', () => {
+  test('litAt: inside any source that is on, the edge included', () => {
+    const L = [{ id: 'a', x: 0, z: 0, r: 4, on: true }, { id: 'b', x: 10, z: 0, r: 2, on: false }];
+    expect(lights.litAt(L, 0, 0)).toBe(true);
+    expect(lights.litAt(L, 4, 0)).toBe(true);
+    expect(lights.litAt(L, 4.01, 0)).toBe(false);
+    expect(lights.litAt(L, 10, 0)).toBe(false);                  // off
+    L[1].on = true;
+    expect(lights.litAt(L, 11, 1)).toBe(true);
+    expect(lights.litAt([], 0, 0)).toBe(false);
+  });
+  test('the module: addLightSource / removeLightSource, G.debug.light, and a world swap drops them', () => {
+    const reg = {}, game = { player: { pos: { x: 3, z: 4 } }, registerDebug: (ns, o) => (reg[ns] = o) };
+    const mod = { ...lights.default };
+    mod.attach(game);
+    expect(game.litAt(0, 0)).toBe(false);
+    const s = game.addLightSource({ x: 0, z: 0, r: 4 });
+    expect(s).toMatchObject({ x: 0, z: 0, r: 4, on: true });
+    expect(game.litAt(1, 1)).toBe(true);
+    s.on = false;
+    expect(game.litAt(1, 1)).toBe(false);
+    expect(game.addLightSource({ x: 0, z: 0, r: 0 })).toBeNull();
+    expect(game.removeLightSource(s.id)).toBe(true);
+    expect(game.removeLightSource(s.id)).toBe(false);
+    const d = reg.light(undefined, undefined, 6);                // the test light, at Pip by default
+    expect(d).toMatchObject({ x: 3, z: 4, r: 6, on: true });
+    expect(game.litAt(8, 4)).toBe(true);
+    reg.light.clear();
+    expect(game.litAt(8, 4)).toBe(false);
+    game.addLightSource({ id: 'torch', x: 0, z: 0, r: 4 });
+    mod.onWorld({}, {});
+    expect(game.lightSources).toEqual([]);
   });
 });

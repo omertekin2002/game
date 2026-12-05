@@ -1,5 +1,6 @@
-// S-041 in-page suite `species` (registered by js/debug/tests.js; only loaded with ?debug=1): the burrower, shield, splitter
-// and kiter archetypes on their debug test species (js/ai/test-species.js) in the sandbox realm. Every test enters the
+// S-041 / S-042 in-page suite `species` (registered by js/debug/tests.js; only loaded with ?debug=1): the burrower, shield,
+// splitter, kiter, swarm, turret, mimic and ghost archetypes on their debug test species (js/ai/test-species.js) in the
+// sandbox realm. Every test enters the
 // sandbox with G.debug.realm('sandbox') (prepare() brings Pip home again before the next one) and stands Pip at SPOT,
 // clear of the sign, the portal home and the rock ring. Bible: docs/roadmap/bible/creatures.md#archetype-table
 import { EV } from '../../events.js';
@@ -8,9 +9,10 @@ import { yawOf } from '../../util.js';
 import { leadRun, rec, stubHurt, noSpawns } from './wp5.js';
 
 const SPOT = [0, -6, Math.PI];   // x, z, yaw: looking toward −z, away from the sign and the portal home
-const TYPES = ['test_burrower', 'test_shield', 'test_splitter', 'test_kiter'];
-// lead runs: the spawn distance (m) per species (the kiter keeps 6-10 m; the burrower travels under Pip from reach)
-const LEAD_DIST = { test_burrower: 5, test_shield: 3.5, test_splitter: 3.5, test_kiter: 8 };
+const TYPES = ['test_burrower', 'test_shield', 'test_splitter', 'test_kiter', 'test_swarm', 'test_turret', 'test_mimic', 'test_ghost'];
+// lead runs: the spawn distance (m) per species (the kiter keeps 6-10 m; the burrower travels under Pip from reach; the
+// swarm's centre trails at 5 m; the turret aims from range; the mimic springs within 2.5 m; the ghost swells within 3 m)
+const LEAD_DIST = { test_burrower: 5, test_shield: 3.5, test_splitter: 3.5, test_kiter: 8, test_swarm: 5, test_turret: 6, test_mimic: 2, test_ghost: 4 };
 
 /** into the sandbox, the test species installed, Pip at SPOT with no enemies and no spawns */
 async function enter(t) {
@@ -40,6 +42,15 @@ function until(t, pred, n) {
   for (let i = 1; i <= n; i++) { t.frames(1); if (pred()) return i; }
   return -1;
 }
+/** spy on the hit-stop and the sounds: { stops: [steps], sounds: [names], off() } */
+function spy(t) {
+  const game = t.game, ck = game.clock, A = t.G.audio, stops = [], sounds = [], hs = ck.hitStopFor, sf = A && A.sfx;
+  ck.hitStopFor = function (n) { stops.push(n); return hs.call(this, n); };
+  if (A && typeof sf === 'function') A.sfx = function (n, o) { sounds.push(n); return sf.call(this, n, o); };
+  return { stops, sounds, audio: !!(A && typeof sf === 'function'), off() { delete ck.hitStopFor; if (A && sf) A.sfx = sf; } };
+}
+/** Pip at (x, z), looking at (tx, tz) */
+function standFacing(D, x, z, tx, tz) { D.teleport(x, z, yawOf(tx - x, tz - z), 0); }
 
 export default function register(suite) {
   suite('species', [
@@ -65,9 +76,15 @@ export default function register(suite) {
         const e = D.actors.spawn(ty, SPOT[0], SPOT[1] - 3, { face: true });
         if (!t.ok(!!e, ty + ': G.debug.actors.spawn')) continue;
         if (ty === 'test_burrower') { e.state = 'exposed'; e.st = 9; e.hop = 0; }   // only an exposed burrower is hittable
+        if (ty === 'test_mimic') { e.state = 'idle'; e.st = 0; }                      // a disguised mimic is a chest
+        const lamp = ty === 'test_ghost' ? D.light(e.pos.x, e.pos.z, 3) : null;       // only a lit ghost is hittable
         const R = rec(game, [EV.KILL]);
         let res;
-        try { res = e.hit(99, game.player.pos.x, game.player.pos.z, 6.5, true); t.frames(3); } finally { R.off(); }
+        try {
+          // a swarm goes member by member (each 1 HP), the group with the last
+          for (let i = 0; i < 8 && res !== 'dead'; i++) res = e.hit(99, game.player.pos.x, game.player.pos.z, 6.5, true);
+          t.frames(3);
+        } finally { R.off(); if (lamp) D.light.clear(); }
         const kills = R.got.filter((q) => q.p.target === e).length;
         t.eq(res, 'dead', ty + ': a hit to 0 HP');
         t.eq(kills, 1, ty + ': EV.KILL once');
@@ -193,5 +210,178 @@ export default function register(suite) {
         c.active = false; W.colliders.splice(W.colliders.indexOf(c), 1); W.rehash();
       }
     }],
-  ], { desc: 'S-041: burrower, shield, splitter and kiter on the debug test species in the sandbox', prepare: { view: 'fp' } });
+
+    ['swarm: never more than 1 token for the group and one darter at a time; a member poofs alone; one EV.KILL for the group', async (t) => {
+      const { game, D } = t;
+      await enter(t);
+      const H = stubHurt(game);
+      let e, worst = 0, darters = 0;
+      try {
+        e = D.actors.spawn('test_swarm', SPOT[0], SPOT[1] - 5, { face: true });
+        t.eq(e.members.length, 4, 'four members');
+        t.ok(e.hp === 4 && e.maxHp === 4, 'the group holds the members\' HP (4 × 1)', { hp: e.hp, maxHp: e.maxHp });
+        for (let i = 0; i < 12 * 60; i++) {
+          t.frames(1);
+          worst = Math.max(worst, D.actors.tokens().tokens);
+          darters = Math.max(darters, e.members.filter((m) => m.alive && (m.state === 'glow' || m.state === 'dart')).length);
+        }
+      } finally { H.restore(); }
+      t.note('swarm', { darts: e.darts, hurts: H.calls.length, worstTokens: worst, darters });
+      t.ok(e.darts >= 2, 'it darts, again and again (12 s)', { darts: e.darts });
+      t.ok(H.calls.length >= 1, 'a dart lands on a standing Pip', { hurts: H.calls.length });
+      t.ok(worst <= 1, 'never more than 1 token (G.debug.actors.tokens())', { worst });
+      t.ok(darters <= 1, 'one member at a time glows or darts', { darters });
+      const near = Math.hypot(e.pos.x - game.player.pos.x, e.pos.z - game.player.pos.z);
+      t.near(near, e.p.trail, 1.0, 'the centre trails Pip at `trail` (5 m)');
+      // a sword swing lands on the member it strikes, and only on it
+      D.freezeAI(true);
+      const m0 = e.members.find((m) => m.alive);
+      const a = yawOf(m0.pos.x - game.player.pos.x, m0.pos.z - game.player.pos.z);
+      D.teleport(m0.pos.x - Math.sin(a) * 1.1, m0.pos.z - Math.cos(a) * 1.1, a, 0);
+      t.frames(1);
+      const sw = swingNow(t, e);
+      t.ok(sw.hit && m0.hp <= 0 && !m0.alive, 'the swing lands on the member in front (EV.HIT on the group)', { ...sw, hp: m0.hp });
+      t.ok(e.members.some((m) => m.alive && m.hp === 1), 'members it did not strike keep their own HP');
+      // member by member: no EV.KILL until the last
+      const R = rec(game, [EV.KILL]);
+      try {
+        t.frames(2);
+        t.ok(e.alive && game.enemies.includes(e) && !m0.root.parent, 'the member poofed alone; the group lives on', { alive: e.alive });
+        t.eq(R.got.length, 0, 'no EV.KILL for a member');
+        t.eq(e.hp, e.members.filter((m) => m.alive).length, 'the group\'s HP is its members\' left');
+        for (const m of e.members.filter((q) => q.alive)) { e.hit(1, game.player.pos.x, game.player.pos.z, 6.5, false, null, m); t.frames(2); }
+      } finally { R.off(); D.freezeAI(false); }
+      t.eq(R.got.filter((q) => q.p.target === e).length, 1, 'one EV.KILL for the group, at the last member');
+      t.ok(!game.enemies.includes(e) && e.removed && e.members.every((m) => !m.root.parent), 'the group and every member are gone');
+    }],
+    ['turret: never moves; turns at 90°/s; the aim stripe is drawn ≥ 0.55 s before damage; a gold reload follows', async (t) => {
+      const { game, D } = t;
+      await enter(t);
+      const R = rec(game, [EV.TELEGRAPH]), H = stubHurt(game);
+      let e, x0, z0, stripeAt = null, reload = 0, turn = 0, moved = 0;
+      try {
+        // spawned facing away: it turns to Pip at `turn` °/s
+        e = D.actors.spawn('test_turret', SPOT[0], SPOT[1] - 6, { face: true });
+        e.facing = e.prevFacing = e.facing + Math.PI;
+        x0 = e.pos.x; z0 = e.pos.z;
+        const f0 = e.facing;
+        t.frames(30);
+        turn = Math.abs(((e.facing - f0 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) * 180 / Math.PI;
+        t.eq(e.hit(1, game.player.pos.x, game.player.pos.z, 9), 'hit', 'always hittable');
+        for (let i = 0; i < 6 * 60; i++) {
+          t.frames(1);
+          moved = Math.max(moved, Math.hypot(e.pos.x - x0, e.pos.z - z0));
+          if (stripeAt == null && e.state === 'aim' && e.stripe && e.stripe.active) stripeAt = game.clock.simTime;
+          if (e.state === 'reload') { reload++; t.ok(e.opening === true, 'reloading: a gold opening'); }
+        }
+      } finally { R.off(); H.restore(); }
+      const tel = R.got.find((q) => q.p.source === e), hit = H.calls[0];
+      t.note('turret', { turnDeg05s: +turn.toFixed(1), stripeToHit: stripeAt != null && hit ? +(hit.t - stripeAt).toFixed(3) : null, reloadTotalS: +(reload / 60).toFixed(2), hurts: H.calls.length });
+      t.near(turn, 45, 3, 'it turns 90°/s (45° in 0.5 s)');
+      t.ok(moved === 0, 'it never moves (not walking, not knocked back)', { moved });
+      t.ok(!!hit && stripeAt != null && hit.t - stripeAt >= 0.55 - 1e-6, 'the stripe is drawn ≥ 0.55 s before the first damage', { stripeAt, hit });
+      t.ok(!!tel && !!hit && hit.t - tel.t >= 0.55 - 1e-6, 'its TELEGRAPH ≥ 0.55 s before the first damage');
+      t.ok(!!hit && stripeAt != null && hit.t - stripeAt <= e.p.aim + 1.0, 'its first shot runs along the stripe into a standing Pip', { stripeAt, hit });
+      t.ok(reload >= 1.1 * 60, 'a 1.2 s reload after a burst', { reload });
+    }],
+    ['mimic: a chest until Pip is within 2.5 m, then a "?" for 0.8 s before any bite; a poof drops exactly 5 gems and leaves the chest', async (t) => {
+      const { game, D } = t;
+      await enter(t);
+      const H = stubHurt(game), R = rec(game, [EV.TELEGRAPH]);
+      let e, t0 = null;
+      try {
+        e = D.actors.spawn('test_mimic', SPOT[0], SPOT[1] - 4, { face: true });
+        const x0 = e.pos.x, z0 = e.pos.z;
+        t.frames(60);
+        t.ok(e.state === 'disguised' && !e.noticed, 'at 4 m: still a chest', { state: e.state });
+        t.ok(e.targetable === false && !game.lockCandidates({ cone: 180, range: 30 }).some((c) => c.o === e), 'disguised: no lock-on');
+        t.eq(game.fx.ground.count('alert'), 0, "no '!' or '?' yet");
+        t.ok(e.pos.x === x0 && e.pos.z === z0, 'it never moved');
+        // 2.6 m: still a chest; 2.0 m: it springs
+        standFacing(D, x0, z0 + 2.6, x0, z0); t.frames(20);
+        t.eq(e.state, 'disguised', 'at 2.6 m: still a chest');
+        standFacing(D, x0, z0 + 2.0, x0, z0);
+        const n = until(t, () => e.state === 'spring', 5);
+        t0 = game.clock.simTime;
+        t.ok(n > 0, 'within 2.5 m it springs');
+        t.ok(game.fx.ground.items.some((it) => it.active && it.kind === 'alert' && it.glyph === 'ask'), "a '?' over it");
+        until(t, () => H.calls.length > 0, 6 * 60);
+      } finally { H.restore(); R.off(); }
+      const tel = R.got.find((q) => q.p.source === e), hit = H.calls[0];
+      t.note('mimic', { telAfterAsk: tel ? +(tel.t - t0).toFixed(3) : null, hitAfterAsk: hit ? +(hit.t - t0).toFixed(3) : null, bites: H.calls.length });
+      t.ok(!!hit, 'then it bites');
+      t.ok(!!tel && tel.t - t0 >= 0.8 - 1e-6, 'the bite\'s tell starts only after the 0.8 s "?"', { tel: tel && tel.t, t0 });
+      t.ok(!!hit && hit.t - t0 >= 0.8 + 0.6 - 1e-6, 'no bite within 0.8 + 0.6 s of the "?"', { hit: hit && hit.t, t0 });
+      // the poof: exactly 5 gems, and the empty chest stays behind
+      const before = new Set(game.pickups);
+      t.eq(e.hit(99, game.player.pos.x, game.player.pos.z, 6.5, true), 'dead', 'a hit to 0 HP');
+      t.frames(2);
+      const gems = game.pickups.filter((p) => !before.has(p) && p.kind === 'gem');
+      t.eq(gems.reduce((s, p) => s + p.value, 0), 5, 'exactly 5 gems');
+      t.ok(!!e.leftover && !!e.leftover.parent && !game.enemies.includes(e), 'the empty chest is left as a prop', { left: !!e.leftover });
+      if (e.leftover && e.leftover.parent) e.leftover.parent.remove(e.leftover);
+    }],
+    ['ghost: unlit a swing whiffs (no EV.HIT, no hit-stop) and lock-on keeps it; lit the same swing hits; the first-light flinch happens once', async (t) => {
+      const { game, D } = t;
+      await enter(t);
+      D.light.clear();
+      D.freezeAI(true);
+      const e = D.actors.spawn('test_ghost', SPOT[0], SPOT[1] - 1.2, { face: true });
+      t.frames(2);
+      t.ok(e.hittable === false && e.targetable === true, 'unlit: not hittable, still targetable');
+      t.ok(game.lockCandidates({ cone: 180, range: 30 }).some((c) => c.o === e) && game.lockValid(e), 'lock-on keeps an unlit ghost');
+      t.near(e.mats[0].opacity, e.p.alphaUnlit, 1e-6, 'drawn at alphaUnlit');
+      let S = spy(t), a;
+      try { a = swingNow(t, e); } finally { S.off(); }
+      t.ok(!a.hit && !a.clink && a.dmg === 0, 'unlit: the swing passes through (no EV.HIT)', a);
+      t.eq(S.stops.length, 0, 'no hit-stop for the whiff');
+      if (S.audio) t.ok(S.sounds.includes('whoosh'), 'the whiff plays the whoosh', S.sounds);
+      const L = D.light(game.player.pos.x, game.player.pos.z, 6);
+      t.frames(1);
+      t.ok(e.hittable === true, 'lit: hittable');
+      t.near(e.mats[0].opacity, 1, 1e-6, 'lit: opaque');
+      S = spy(t);
+      let b;
+      try { b = swingNow(t, e); } finally { S.off(); }
+      t.ok(b.hit && b.dmg > 0, 'lit: the same swing hits', b);
+      t.ok(S.stops.length > 0, 'a landed hit has its hit-stop');
+      D.freezeAI(false);
+      // the first touch of light: one flinch, back 1 m in 0.4 s, with a squeak; never again
+      t.clearEnemies(); D.light.clear(); t.frames(1);
+      const H = stubHurt(game);
+      try {
+        const g = D.actors.spawn('test_ghost', SPOT[0], SPOT[1] - 5, { face: true });
+        t.frames(20);
+        t.eq(g.shies, 0, 'no flinch without light');
+        const p0 = { x: g.pos.x, z: g.pos.z }, dP = Math.hypot(p0.x - game.player.pos.x, p0.z - game.player.pos.z);
+        const lamp = D.light(g.pos.x, g.pos.z, 2);
+        const n = until(t, () => g.state === 'shy', 3);
+        t.ok(n > 0 && g.shies === 1, 'light touches it: it flinches', { n, shies: g.shies });
+        until(t, () => g.state !== 'shy', 60);
+        const back = Math.hypot(g.pos.x - game.player.pos.x, g.pos.z - game.player.pos.z) - dP;
+        t.note('flinch', { back: +back.toFixed(3) });
+        t.near(back, g.p.shyBack, 0.25, 'it flinched back about shyBack (1 m), away from Pip');
+        lamp.on = false; t.frames(20); lamp.on = true; t.frames(20);
+        t.eq(g.shies, 1, 'the flinch happens once');
+      } finally { H.restore(); D.light.clear(); }
+      t.ok(L && L.r === 6, 'G.debug.light(x, z, r) → the source');
+    }],
+    ['ghost: it never passes through a wall between it and Pip', async (t) => {
+      const { game, D } = t;
+      await enter(t);
+      const W = game.world;
+      const c = W.addDynamicCollider({ x: SPOT[0], z: SPOT[1] - 3, r: 1.2, kind: 'species_wall', decl: { h: 2 } });
+      const H = stubHurt(game);
+      let worst = Infinity;
+      try {
+        const g = D.actors.spawn('test_ghost', SPOT[0], SPOT[1] - 5, { face: true });
+        for (let i = 0; i < 5 * 60; i++) { t.frames(1); worst = Math.min(worst, Math.hypot(g.pos.x - c.x, g.pos.z - c.z) - c.r - g.r); }
+      } finally {
+        H.restore();
+        c.active = false; W.colliders.splice(W.colliders.indexOf(c), 1); W.rehash();
+      }
+      t.note('wall', { closest: +worst.toFixed(3) });
+      t.ok(worst >= -0.02, 'it stays outside the wall', { worst });
+    }],
+  ], { desc: 'S-041 / S-042: burrower, shield, splitter, kiter, swarm, turret, mimic and ghost on the debug test species in the sandbox', prepare: { view: 'fp' } });
 }
