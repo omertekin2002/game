@@ -12,6 +12,7 @@ import { seedBuilt, heartContainerBuilt } from './models.js';
 import { rand, pick, len2, LAYER, setLayer } from './util.js';
 import { EV } from './events.js';
 import { thornCut } from './gates.js';
+import { portalState } from './portals.js';
 import { HOME_REALM } from './save.js';
 import { afterTalk, introLines, pick as pickDialogue, textOf } from './dialogue.js';
 import { t as text } from './text/index.js';
@@ -156,8 +157,7 @@ export const InteractMixin = {
     const pl = this.player;
     pl.endSwing();          // E mid-swing: the swing stops here (talking pauses the world; no hits during it)
     pl.vel.set(0, 0);
-    // a debug realm's way back (S-021): straight into the realm swap (no look assist: the swap sets the look)
-    if (t.kind === 'portal-debug') { this.events.emit(EV.INTERACT, { kind: t.kind, target: o }); if (this.realms) this.realms.enter(o.to, o.spawn, 'portal'); return; }
+    if (t.kind === 'portal') return this.usePortal(o);
     this.faceSubject(t.px ?? t.x, t.py ?? (t.y ?? pl.pos.y) + 0.8, t.pz ?? t.z); // FP eases onto the aim point (NPC face, sign board, lid…)
     this.events.emit(EV.INTERACT, { kind: o instanceof NPC ? (o.def.shop ? 'shop' : 'npc') : o instanceof Boss ? 'guardian' : t.kind === 'reason' || t.kind === 'pouch' ? t.kind : o.kind, target: o });
     if (o instanceof NPC) return this.talkTo(o);
@@ -174,11 +174,28 @@ export const InteractMixin = {
       default: { const e = errands.forItem(o.kind); if (e && e.how === 'use') this.findErrandItem(e, o); }   // a rainbow shell
     }
   },
-  /** the ctx dialogue conditions read (js/cond.js in:, tod:, hour): the save's realm, the current region (a REGIONS
-   *  index, -1 before the first region check) and the game hour */
+  /** Use on a portal (S-026, js/portals.js): an open one goes straight into the realm swap (no look assist: the swap sets
+   *  the look); a locked one says its locked.say line; one hidden since it was targeted does nothing */
+  usePortal(p) {
+    const st = portalState(p, this.S, this.talkCtx());
+    if (st === 'hidden') return;
+    this.events.emit(EV.INTERACT, { kind: 'portal', target: p });
+    if (st === 'locked') {
+      const y = p.y ?? this.world.ground(p.x, p.z);
+      this.faceSubject(p.x, y + 1.1, p.z);
+      sfx('error');
+      this.ui.say([p.locked.say], {});
+      return;
+    }
+    if (this.realms) this.realms.usePortal(p);
+  },
+  /** the ctx dialogue conditions read (js/cond.js in:, tod:, hour): the save's realm, the current region (at home a
+   *  REGIONS index, -1 before the first region check; elsewhere the region's id in the world's own table, S-027, or null)
+   *  and the game hour */
   talkCtx() {
-    const S = this.S, r = S && S.realm;
-    return { realm: (r && r.id) || HOME_REALM, region: this.curRegion, hour: ((S && S.tod) || 0) * 24 };
+    const S = this.S, r = S && S.realm, realm = (r && r.id) || HOME_REALM;
+    const RS = (this.world && this.world.regions) || [], R = RS[this.curRegion];
+    return { realm, region: realm === HOME_REALM ? this.curRegion : R ? R.id : null, hour: ((S && S.tod) || 0) * 24 };
   },
   talkTo(npc) {
     sfx('talk');

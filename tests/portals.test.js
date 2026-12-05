@@ -1,0 +1,73 @@
+// Portals at runtime (S-026, js/portals.js; docs/roadmap/bible/systems.md#portals): when a portal is hidden, locked or
+// open, and what the debug force and showHidden change. Run with `bun test`.
+import { afterEach, describe, expect, test } from 'bun:test';
+import { portalState, portalDest, forcePortal, unforcePortal, isForced, showHiddenPortals, hiddenPortalsShown, WALK_HOLD, SEEN_R } from '../js/portals.js';
+import { HOME_PORTALS } from '../js/content/portals.js';
+import { REALMS } from '../js/realms/index.js';
+import { freshState } from '../js/save.js';
+import { give } from '../js/items.js';
+
+const home = (over = {}) => ({ id: 'home:x', x: 0, z: 0, r: 1.2, how: 'use', to: { realm: 'home', spawn: 'tree' }, needs: null, locked: null, ...over });
+afterEach(() => { unforcePortal(); showHiddenPortals(false); });
+
+describe('portalState', () => {
+  test('needs: hidden until the condition holds, then open', () => {
+    const S = freshState(), p = home({ needs: 'flag:lanternGot' });
+    expect(portalState(p, S)).toBe('hidden');
+    S.flags.lanternGot = true;
+    expect(portalState(p, S)).toBe('open');
+    expect(portalState(home(), S)).toBe('open');   // needs null holds
+  });
+  test('a realm not in REALMS, or hidden there, keeps the portal hidden whatever its needs', () => {
+    const S = freshState();
+    expect(portalState(home({ to: { realm: 'puddles_grotto', spawn: 'entry' } }), S)).toBe('hidden');
+    expect(REALMS.sandbox.hidden).toBe(true);
+    expect(portalState(home({ to: { realm: 'sandbox', spawn: 'north' } }), S)).toBe('hidden');
+    expect(showHiddenPortals(true)).toBe(true);
+    expect(hiddenPortalsShown()).toBe(true);
+    expect(portalState(home({ to: { realm: 'sandbox', spawn: 'north' } }), S)).toBe('open');
+    expect(portalState(home({ to: { realm: 'puddles_grotto', spawn: 'entry' } }), S)).toBe('hidden');   // still not in REALMS
+  });
+  test('locked: offered while locked.needs fails, open once it holds', () => {
+    const S = freshState(), p = home({ locked: { needs: 'flag:act2done', say: 'Not yet.' } });
+    expect(portalState(p, S)).toBe('locked');
+    S.flags.act2done = true;
+    expect(portalState(p, S)).toBe('open');
+  });
+  test('the nine home portals: none is offered on a fresh save, nor with every need met (their realms are not built yet)', () => {
+    const S = freshState();
+    expect(HOME_PORTALS.map((p) => portalState(p, S))).toEqual(HOME_PORTALS.map(() => 'hidden'));
+    give(S, 'lantern');
+    Object.assign(S.flags, { lanternGot: true, act2done: true, 'met:dormy': true, 'met:nell': true, 'met:hazel': true, 'met:mochi': true, 'met:primrose': true });
+    S.quests['ss-03'] = 1;
+    expect(HOME_PORTALS.map((p) => portalState(p, S))).toEqual(HOME_PORTALS.map(() => 'hidden'));
+  });
+});
+
+describe('G.debug.portals.force', () => {
+  test('lifts needs and the hidden-realm rule, and sends the portal where `to` says, for this page only', () => {
+    const S = freshState(), well = HOME_PORTALS[0];
+    expect(portalState(well, S)).toBe('hidden');
+    forcePortal(well.id, { realm: 'sandbox', spawn: 'north' });
+    expect(isForced(well.id)).toBe(true);
+    expect(portalState(well, S)).toBe('open');
+    expect(portalDest(well)).toEqual({ realm: 'sandbox', spawn: 'north' });
+    expect(well.to).toEqual({ realm: 'puddles_grotto', spawn: 'entry' });   // the record itself is untouched
+    unforcePortal(well.id);
+    expect(portalState(well, S)).toBe('hidden');
+    expect(portalDest(well)).toBe(well.to);
+  });
+  test('without `to` it keeps its destination: a realm not in REALMS stays hidden; a locked portal stays locked', () => {
+    const S = freshState();
+    forcePortal('home:well');
+    expect(portalState(HOME_PORTALS[0], S)).toBe('hidden');
+    const p = home({ needs: 'flag:act2done', locked: { needs: 'flag:ch13', say: 'Not yet.' } });
+    forcePortal(p.id);
+    expect(portalState(p, S)).toBe('locked');
+  });
+});
+
+test('the walk-in hold-off and first-sight radius', () => {
+  expect(WALK_HOLD).toBe(1.0);
+  expect(SEEN_R).toBe(40);
+});

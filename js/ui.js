@@ -7,7 +7,7 @@
 // Layout: one scale unit --u (desktop) or the phone layouts (#ui.lay-land / .lay-port), set by layout().
 import * as THREE from 'three';
 import { G, sfx, spriteUrl, isMuted, toggleMute } from './core.js';
-import { SEED_ORDER, SEEDS, REGIONS, CFG, shop } from './data.js';
+import { SEED_ORDER, SEEDS, CFG, shop } from './data.js';
 import { clamp } from './util.js';
 import { project, refreshViewport } from './hud/projector.js';
 import { settings } from './settings.js';
@@ -540,15 +540,16 @@ export class UI {
     this.mapImg = mapCanvas;
     this.minimap.setMap(mapCanvas, W);
     this.W = W;
-    // region label positions (centroids)
-    const { half, n } = W, acc = REGIONS.map(() => ({ x: 0, z: 0, n: 0 }));
+    // region label positions (centroids) from the world's own region table (S-027); key: the region's S.visited key
+    const { half, n } = W, RS = W.regions || [], home = !W.realm || W.realm === 'home', acc = RS.map(() => ({ x: 0, z: 0, n: 0 }));
     for (let j = 0; j < n; j += 3) for (let i = 0; i < n; i += 3) {
       const k = j * n + i;
       if (W.H[k] < 0.5) continue;
-      const a = acc[W.reg[k]]; a.x += i - half; a.z += j - half; a.n++;
+      const a = acc[W.reg[k]]; if (!a) continue;
+      a.x += i - half; a.z += j - half; a.n++;
     }
-    this.regionLabels = acc.map((a, r) => ({ name: REGIONS[r].name, x: a.n ? a.x / a.n : 0, z: a.n ? a.z / a.n : 0 }));
-    this.regionLabels[0].z += 14;
+    this.regionLabels = acc.map((a, r) => ({ name: RS[r].name, key: home ? r : W.realm + ':' + RS[r].id, x: a.n ? a.x / a.n : 0, z: a.n ? a.z / a.n : 0 }));
+    if (home && this.regionLabels[0]) this.regionLabels[0].z += 14;   // home's village name off the Tree
     this.markersDirty = true;
   }
   /** the minimap (kept for callers): heading-up per the setting; the wedge is the real horizontal FOV */

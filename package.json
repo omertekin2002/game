@@ -10,7 +10,8 @@
     "test:pwa": "node tests/pwa.mjs",
     "test:playthrough": "node tests/playthrough.mjs",
     "test:opening": "node tests/opening.mjs",
-    "test:inpage": "node tests/inpage.mjs"
+    "test:inpage": "node tests/inpage.mjs",
+    "test:chapter": "node tests/chapter.mjs"
   },
   "devDependencies": {
     "@gltf-transform/core": "4.5.1",

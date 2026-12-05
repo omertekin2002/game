@@ -41,7 +41,6 @@ const ALLOW_PENDING = [
   // the target file lacks the anchor; the named step adds it before the matching heading.
   'story.md -> creatures.md#boss-wickwork',            // S-166 (creatures.md)
   'story.md -> atlas-home.md#remembered',              // S-197 (atlas-home.md)
-  'story.md -> atlas-home.md#shellbys-bench',          // S-031 (atlas-home.md)
   // creatures.md marks the section `<a id="tiers">`; S-047 (M06 close-out; pattern tiers ship in S-041) adds this one.
   'systems.md -> creatures.md#pattern-tiers',
 ];

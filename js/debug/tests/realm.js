@@ -9,16 +9,32 @@
 //          WP8 and WP9 tests pass on the rebuilt world. S-021, the realm swap (js/realms/manager.js): home ↔ sandbox three
 //          times with no leaks, no module errors, Pip on walkable ground and home's prints unchanged; the return to the
 //          resident home is fast; no swap during a fight; dizzy in the sandbox wakes at the centre stone; a save in the
-//          sandbox Continues there; the sandbox's debug way home. Every swap's realms.last is logged in the result data
+//          sandbox Continues there. S-026: a forced portal (home:well → the sandbox) and the sandbox's walk-in way home,
+//          with its 1.0 s hold-off. Every swap's realms.last is logged in the result data
 //          S-022, the gates every realm in REALMS passes (generated from REALMS: a new realm gets them with no new test
-//          code): enter, leave, re-enter x3 with no leaks (not home); every spawn and every portal's paired spawn walkable
-//          and reached; no module error after 60 frames there; fog applied (far ≤ 300, ≤ 120 for the dungeon kinds); the
+//          code): enter, leave, re-enter x3 with no leaks (not home); every spawn, every portal's back spawn and (when its
+//          realm is in REALMS) its paired spawn on the other side walkable and reached; no module error after 60 frames there; fog applied (far ≤ 300, ≤ 120 for the dungeon kinds); the
 //          budgets at its views in both cameras (G.debug.perf.views: main ≤ 200 calls, total ≤ 300, ≤ 1.3 M tris; every
 //          row in the result data, so the CI log keeps the numbers)
+//          S-027: the fog gate also checks the mid-distance tint the sky applies (sky.fogTint, atmoSkyB's tint row) is the
+//          realm palette's fog tint for the region under the camera, as atmo.js fogTarget computes it. "sandbox looks like
+//          itself": lilac fog (its applied fog colour ΔE > 10 from home's village fog), sky and water, the "Sandbox" region card,
+//          the region music name `sandbox`, and slot 0's missing sandbox_lilac falling back to home's grass
+//          S-028: "realm music": the village theme at home (its layer = Starseeds placed), the sandbox's own registered
+//          track there, the village again back home with the same layer; a Continue into the sandbox plays its track
+//          too; "every track validates" (G.audio.check over every track); "bad tracks are refused" (addTrack → false).
+//          Headless Chromium may never start the audio context: the checks read the requested track (G.audio.track())
+//          S-029: "realm assets": entering the sandbox loads its bundle's texture (sandbox_lilac_hd, slot 0 of its
+//          terrain); going home keeps it (home is its parent); a third realm entering (a stub registered by the test)
+//          frees it; with the art hidden (?noassets=all, or the key) the sandbox still renders on home's grass
 import { store } from '../../core.js';
-import { SAVE_KEY, SEED_ORDER } from '../../data.js';
+import { Assets } from '../../assets.js';
+import { ATMO } from '../../sky.js';
+import { fogOf } from '../../realms/palettes.js';
+import { SAVE_KEY, SEED_ORDER, progress } from '../../data.js';
 import { yawOf } from '../../util.js';
 import { REALMS, generateRealm } from '../../realms/index.js';
+import { registerRealmAudio } from '../../realms/manager.js';
 
 const TOL = 2;   // renderer.info.memory geometries / textures, ± against the baseline
 // the gates every realm passes (S-022, charter.md#budgets): per view, both cameras
@@ -77,6 +93,26 @@ function worldOf(game, id, cache) {
 }
 const at = (s) => `(${(+s.x).toFixed(2)}, ${(+s.z).toFixed(2)})`;
 
+/** S-027 (noted in the result data): the fog colour fogged geometry shows at mid distance (fog factor 0.5) toward the
+ *  horizon, as installFog's fog_fragment mixes it: atmoSky at y = 0 (the horizon a hair toward the top, then the haze band by hazeK; no sun glow)
+ *  mixed toward the region tint by tintK × 0.5 → [r, g, b] displayed 0..1 */
+function midFog() {
+  const a = ATMO.A.elements, b = ATMO.B.elements, mix = (x, y, k) => x + (y - x) * k;
+  const s = 0.02 / 0.52, up = s * s * (3 - 2 * s);   // smoothstep(-0.02, 0.5, 0)
+  return [0, 1, 2].map((i) => mix(mix(mix(a[4 + i], a[i], up), a[8 + i], a[7]), b[i], a[11] * 0.5));
+}
+/** displayed sRGB 0..1 → CIE L*a*b* (D65) */
+function lab(c) {
+  const lin = c.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  const X = (0.4124 * lin[0] + 0.3576 * lin[1] + 0.1805 * lin[2]) / 0.95047, Y = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+  const Z = (0.0193 * lin[0] + 0.1192 * lin[1] + 0.9505 * lin[2]) / 1.08883;
+  const f = (v) => (v > 216 / 24389 ? Math.cbrt(v) : (24389 / 27 * v + 16) / 116);
+  return [116 * f(Y) - 16, 500 * (f(X) - f(Y)), 200 * (f(Y) - f(Z))];
+}
+/** CIE76 ΔE between two displayed colours */
+const deltaE = (p, q) => Math.hypot(...lab(p).map((v, i) => v - lab(q)[i]));
+const hex = (c) => '#' + c.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')).join('');
+
 /** S-022: one gate set per realm in REALMS (home is the baseline; debug realms included), generated when the suite
  *  registers, so a realm added to REALMS with its views gets its gates with no new test code */
 function gates(id) {
@@ -85,6 +121,11 @@ function gates(id) {
     out.push([`${id}: enter, leave, re-enter with no leaks`, async (t) => {
       const { game } = t, from = R.parent || 'home';
       if (from !== game.realms.id && !(await enter(t, from))) return;
+      // one round trip first: shared textures the realm draws (Assets art its parent had not drawn yet this session) upload
+      // on its first visit and stay resident by design. Measured from a cold parent, a shard whose earlier tests never drew
+      // them read them as a leak (realm:2/2 once S-027's test moved the order: 74 vs 64, the unchanged base too). A leak
+      // per swap still shows across the three measured rounds
+      if (!(await enter(t, id)) || !(await enter(t, from))) return;
       warm(t);
       const W0 = game.world, base = memOf(game), e0 = errsOf(game), runs = [];
       for (let i = 1; i <= 3; i++) {
@@ -125,15 +166,20 @@ function gates(id) {
     t.ok(spawns.length > 0 && Object.hasOwn(W.spawns, R.arrive), `${id} has spawns, its arrive (${R.arrive}) among them`, Object.keys(W.spawns || {}));
     for (const [sid, s] of spawns) check(W, s, `spawn ${sid}`);
     t.ok(Array.isArray(W.portals), 'W.portals is a list');
-    // every portal's paired spawn on the other side (systems.md#portals: to = { realm, spawn }; its arrive by default)
+    // S-026: every portal's back spawn in this realm (the spot the other side returns to), and its paired spawn on the
+    // other side (systems.md#portals: to = { realm, spawn }; its arrive by default) when that realm is in REALMS; a
+    // portal into a planned realm is hidden until the realm lands, and gets this check then
+    const planned = [];
     for (const p of W.portals || []) {
+      if (t.ok(typeof p.back === 'string', `portal ${p.id} has a back spawn`, p.back)) check(W, W.spawns && W.spawns[p.back], `portal ${p.id}'s back spawn ${p.back}`);
       const to = p.to || {}, Rt = Object.hasOwn(REALMS, to.realm) ? REALMS[to.realm] : null;
-      if (!t.ok(!!Rt, `portal ${p.id}: leads to a realm in REALMS`, to)) continue;
+      if (!Rt) { planned.push(`${p.id} → ${to.realm}`); continue; }
       const Wt = worldOf(game, Rt.id, cache), sid = to.spawn || Rt.arrive;
       check(Wt, Wt.spawns && Wt.spawns[sid], `portal ${p.id} → ${Rt.id}'s spawn ${sid}`);
     }
     t.note('spots', spots);
     t.note('portals', (W.portals || []).length);
+    t.note('planned', planned);
   }]);
   out.push([`${id}: no module errors`, async (t) => {
     const { game } = t;
@@ -155,6 +201,16 @@ function gates(id) {
     t.note('fog', f && { near: f.near, far: f.far, color: f.color && f.color.getHexString(), kind: R.kind, max });
     if (!t.ok(!!f, 'scene.fog exists')) return;
     t.ok(Number.isFinite(f.far) && f.far > 0 && f.far <= max, `fog.far ${f.far} ≤ ${max} (${R.kind})`);
+    // S-027: the palette's fog tint for the region under the camera (fogTarget: the tint, toward the sun colour by dusk / 2)
+    t.D.atmo.snapFog();
+    t.frames(2, { draw: true });
+    const W = game.world, sky = game.sky, cp = game.camera.position, Rg = (W.regions || [])[W.regionAt(cp.x, cp.z)];
+    const F = fogOf(W.palette, Rg ? Rg.id : 'village'), dusk = (1 - sky.sunK) * (1 - sky.night);
+    const want = sky.fogTint.clone().setHex(F[2] || 0xffffff).lerp(sky.sun.color, dusk * 0.5), got = sky.fogTint;
+    const d = Math.max(Math.abs(got.r - want.r), Math.abs(got.g - want.g), Math.abs(got.b - want.b));
+    t.note('tint', { region: Rg && Rg.id, palette: W.palette && W.palette.id, want: want.getHexString(), got: got.getHexString(), dusk });
+    t.ok(W.palette && Rg, `${id} has a palette and a region table (W.palette, W.regions)`);
+    t.ok(d < 1e-3, `the fog tint at mid distance is ${id}'s palette tint for ${Rg && Rg.id} (#${want.getHexString()} vs #${got.getHexString()})`);
   }]);
   out.push([`${id}: budgets at its ${R.views.length} views`, async (t) => {
     const { D } = t;
@@ -385,31 +441,71 @@ export default function register(suite, testFn) {
       t.ok(t.G.world.realm === 'sandbox' && game.realms.last.prev === 'home', 'Continue lands in the sandbox (G.world.realm)');
       t.ok(Math.hypot(p.x - at.x, p.z - at.z) < 0.5, `Pip within 0.5 m of where he saved (${p.x.toFixed(2)}, ${p.z.toFixed(2)} vs ${at.x.toFixed(2)}, ${at.z.toFixed(2)})`);
       t.ok(!game.realms.busy && !game.player.frozen && game.state === 'play', 'the session runs (no swap busy, Pip not frozen)');
+      const A = t.G.audio;
+      if (A && !A.stub) {
+        t.frames(20);   // the region check (every 0.25 s) starts the region's track
+        t.eq(A.track(), 'sandbox', 'a Continue into the sandbox plays its own track (S-028)');
+      }
       await D.realm('home');
       t.eq(game.world.realm, 'home', 'and back home');
     }],
-    ['the sandbox\'s debug way home', async (t) => {
+    ['a forced portal enters the sandbox and comes back (S-026)', async (t) => {
       const { game, D } = t;
-      const { realmPrint } = await printLib();
-      await D.realm('sandbox');
-      const W = game.world, P = W.interact.filter((it) => it.kind === 'portal-debug');
-      t.eq(P.length, 1, 'one portal-debug interactable');
-      const it = P[0];
-      t.ok(it && it.x === 0 && it.z === 8 && it.to === 'home' && it.spawn === 'tree', 'at (0, 8), to home\'s tree', it);
-      t.eq(game.labelTarget({ o: it, kind: it.kind }).label, 'Enter · Home', 'its prompt');
-      // a fresh sandbox (generation only) has no portal-debug: the frozen print never sees it
-      const m = await import('../../realms/index.js');
-      const fresh = m.generateRealm('sandbox');
-      t.ok(!fresh.interact.some((q) => q.kind === 'portal-debug') && realmPrint(fresh).interact[0] === W.interact.length - 1, 'added on entering, not by generation');
-      D.teleport(0, 9.6, Math.PI, 0);
-      t.frames(2);
-      game.interact({ o: it, kind: it.kind, x: it.x, y: it.y, z: it.z });
-      await settleSwap(t);
-      t.ok(game.world.realm === 'home' && game.realms.last.id === 'home', 'Use took Pip home');
-      const s = game.world.spawns.tree, p = game.player.pos;
-      t.ok(Math.hypot(p.x - s.x, p.z - s.z) < 6.01 && game.world.walkable(p.x, p.z), 'at the Tree, on walkable ground');
-      const ev = t.events('realm');
-      t.ok(ev.length >= 2 && ev[ev.length - 1].how === 'portal' && ev[ev.length - 1].prev === 'sandbox' && ev[ev.length - 1].spawn === 'tree', 'EV.REALM { id, prev, spawn, how: portal }', ev);
+      const W = game.world, well = W.portals.find((p) => p.id === 'home:well'), seen = [];
+      if (!t.ok(!!well && W.realm === 'home', 'home has the home:well portal record')) return;
+      // unforced: no home portal is offered, and the well and the doors are as shipped
+      t.eq(D.portals.list().filter((p) => p.state !== 'hidden').map((p) => p.id).join(', '), '', 'no home portal is offered in normal play');
+      D.standAt('well'); t.frames(3);
+      t.eq(game.target && game.target.label, 'Peek · Well', 'unforced, the well\'s prompt is the shipped one');
+      D.standAt('door'); t.frames(3);
+      t.eq(game.target && game.target.label, 'Knock · Door', 'a door still Knocks');
+      const off = game.events.on('portalSeen', (p) => seen.push(p));
+      const realmEv = [];
+      const offR = game.events.on('realm', (p) => realmEv.push(p));
+      game.realms.seen.delete('home:well');
+      try {
+        const row = D.portals.force('home:well', { realm: 'sandbox', spawn: 'north' });
+        t.ok(row && row.state === 'open' && row.forced && row.to.realm === 'sandbox', 'G.debug.portals.force(home:well → sandbox · north) opens it', row);
+        D.standAt('well'); t.frames(3);
+        t.eq(game.target && game.target.label, 'Enter · Puddle\'s Grotto', 'forced, the well\'s prompt is the portal\'s');
+        t.ok(game.target && game.target.kind === 'portal' && game.target.o === well, 'the target is the portal record');
+        t.frames(20);   // first sight is checked 4 times a second
+        t.ok(seen.some((p) => p.id === 'home:well' && p.bundle === 'puddles_grotto'), 'EV.PORTAL_SEEN { id: home:well, bundle } once it is open and in view', seen.slice());
+        t.press('interact');
+        t.frames(1);
+        await settleSwap(t);
+        const S = game.world, n = S.spawns.north, p = game.player.pos;
+        t.ok(S.realm === 'sandbox' && t.G.world === S && game.realms.lastPortal === well, 'Use took Pip into the sandbox (G.world.realm), through home:well');
+        t.ok(Math.hypot(p.x - n.x, p.z - n.z) < 0.01, `Pip at the north stone (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`);
+        const last = realmEv[realmEv.length - 1];
+        t.ok(last && last.id === 'sandbox' && last.how === 'portal' && last.spawn === 'north', 'EV.REALM { id: sandbox, spawn: north, how: portal }', last);
+        // the walk-in portal home: standing on it right after arriving does nothing for 1.0 s (no bounce), then takes him
+        const home = S.portals.find((q) => q.id === 'sandbox:home');
+        if (!t.ok(!!home && home.how === 'walk', 'the sandbox has its walk-in sandbox:home portal')) return;
+        D.teleport(home.x, home.z, Math.PI, 0);
+        t.frames(30);
+        t.ok(game.world === S && !game.realms.busy, 'on the portal 0.5 s after arriving: still in the sandbox (the 1.0 s hold-off)');
+        D.teleport(home.x, home.z + 3, Math.PI, 0);
+        t.frames(40);
+        D.move(0, 1);
+        for (let i = 0; i < 120 && !game.realms.busy; i++) t.frames(1);
+        D.move(0, 0);
+        t.ok(game.realms.busy || game.world !== S, 'walking onto it starts the swap');
+        await settleSwap(t);
+        const tree = game.world.spawns.tree, q = game.player.pos, back = realmEv[realmEv.length - 1];
+        t.ok(game.world.realm === 'home' && game.realms.lastPortal === home, 'back home, through sandbox:home');
+        t.ok(Math.hypot(q.x - tree.x, q.z - tree.z) < 6.01 && game.world.walkable(q.x, q.z), `at the Tree, on walkable ground (${q.x.toFixed(2)}, ${q.z.toFixed(2)})`);
+        t.ok(back && back.id === 'home' && back.prev === 'sandbox' && back.spawn === 'tree' && back.how === 'portal', 'EV.REALM { id: home, prev: sandbox, spawn: tree, how: portal }', back);
+        t.frames(90);
+        t.ok(game.world.realm === 'home' && !game.realms.busy, 'and stays home (no bounce)');
+      } finally {
+        off(); offR();
+        D.portals.unforce('home:well');
+        D.move(0, 0);
+        if (game.realms.id !== 'home') await D.realm('home');
+      }
+      D.standAt('well'); t.frames(3);
+      t.eq(game.target && game.target.label, 'Peek · Well', 'unforced again, the well Peeks');
     }],
     ['post-bloom swap, low-quality features, frozen tod and boss material disposal', async (t) => {
       const { game, D } = t, S = game.S;
@@ -455,6 +551,143 @@ export default function register(suite, testFn) {
         game.resetEntities();
         game.spawnWorldActors();
       }
+    }],
+    ['sandbox looks like itself (S-027)', async (t) => {
+      const { game, D } = t;
+      try {
+        if (game.realms.id !== 'home') await D.realm('home');
+        D.teleport(game.world.spawns.tree.x, game.world.spawns.tree.z + 10, Math.PI, 0);
+        D.atmo.snapFog();
+        t.frames(4, { draw: true });
+        const hw = game.world, hr = hw.regions[hw.regionAt(game.camera.position.x, game.camera.position.z)];
+        // the region fog colour atmo.js sets from the palette (sky.fogTint, as sRGB 0..1); the tone-mapped tint the shader
+        // mixes in (sky.out.tint) and the blended mid-distance colour are noted: ACES pulls both pale tints toward white
+        const tintOf = () => { const c = game.sky.fogTint.clone().convertLinearToSRGB(); return [c.r, c.g, c.b]; };
+        const shown = () => [game.sky.out.tint.r, game.sky.out.tint.g, game.sky.out.tint.b];
+        const home = tintOf(), homeShown = shown(), homeMid = midFog(), homeTop = [game.sky.out.top.r, game.sky.out.top.g, game.sky.out.top.b];
+        t.eq(hr && hr.id, 'village', 'home measured in the village');
+        const S = await enter(t, 'sandbox');
+        if (!S) return;
+        D.atmo.snapFog();
+        for (let i = 0; i < 6; i++) t.frames(1, { draw: i === 5 });   // the region check runs every 0.25 s
+        const sb = tintOf(), sbShown = shown(), sbMid = midFog(), sbTop = [game.sky.out.top.r, game.sky.out.top.g, game.sky.out.top.b], dE = deltaE(home, sb);
+        t.note('fog', { home: hex(home), sandbox: hex(sb), dE: +dE.toFixed(1), shown: { home: hex(homeShown), sandbox: hex(sbShown), dE: +deltaE(homeShown, sbShown).toFixed(1) }, mid: { home: hex(homeMid), sandbox: hex(sbMid), dE: +deltaE(homeMid, sbMid).toFixed(1) } });
+        t.note('top', { home: hex(homeTop), sandbox: hex(sbTop) });
+        t.ok(dE > 10, `the sandbox's fog colour differs from home's village fog by ΔE ${dE.toFixed(1)} > 10 (${hex(sb)} vs ${hex(home)})`);
+        t.ok(deltaE(homeTop, sbTop) > 10, `the sky differs too (top ${hex(sbTop)} vs ${hex(homeTop)})`);
+        const sea = game.water && game.water.material.uniforms;
+        t.eq(sea && sea.uDeep.value.getHex(), game.sky.waterDeep.getHex(), 'the far sea and the water plane share the deep colour');
+        t.eq(sea && '#' + sea.uDeep.value.getHexString(), '#5a4a9a', 'lilac water (W.palette.water.deep)');
+        t.eq(sea && '#' + sea.uShallow.value.getHexString(), '#9a8ad8', 'lilac shallows');
+        const banner = game.ui.banner || (game.ui.notices && game.ui.notices.banner);
+        t.eq(banner && banner.querySelector('.t').textContent, 'Sandbox', 'the region card reads "Sandbox"');
+        const R = game.regions[game.curRegion];
+        t.eq(R && R.id, 'sandbox', 'Pip is in the sandbox region (game.curRegion in W.regions)');
+        t.eq(R && R.music, 'sandbox', 'the region music name is sandbox');
+        t.ok(game.S.visited['sandbox:sandbox'] === true, 'the visit is recorded as sandbox:sandbox (not home\'s index)', game.S.visited);
+        const u = game.terrain.material.userData.uniforms;
+        t.eq(game.terrain.material.userData.layerKeys.grass, 'sandbox_lilac', 'slot 0 is the palette\'s sandbox_lilac');
+        const lilac = Assets.textures.sandbox_lilac_hd || Assets.textures.sandbox_lilac;
+        t.ok(lilac ? u.tGrass.value === lilac : u.tGrass.value === Assets.tex('grass'), lilac ? 'slot 0 shows sandbox_lilac (its bundle, S-029)' : 'missing sandbox_lilac falls back to home\'s grass');
+      } finally {
+        if (game.realms.id !== 'home') await D.realm('home');
+      }
+    }],
+    ['realm assets: the sandbox\'s bundle loads on entry, stays back home, goes when a third realm enters (S-029)', async (t) => {
+      const { game, D } = t, M = window.ASSET_MANIFEST.textures, KEY = 'sandbox_lilac_hd', STUB = 'zz_s029_stub';
+      const wasQ = game.settings.get('quality'), hidden = !M[KEY], orig = M[KEY];   // ?noassets=all (or the key) took it out of the manifest
+      const lilac = () => Assets.textures[KEY];
+      const slot0 = () => game.terrain.material.userData.uniforms.tGrass.value;
+      try {
+        if (game.realms.id !== 'home') await D.realm('home');
+        Assets.unloadRealm('sandbox');   // a clean start: an earlier test may have left it loaded (home is its parent)
+        game.settings.set('quality', 'high');   // the HD policy allows the _hd tile (software WebGL: maxTextureSize ≥ 2048)
+        t.ok(!lilac() && !Assets.realms.has('sandbox'), 'at home the sandbox\'s texture is not loaded');
+        if (!(await enter(t, 'sandbox'))) return;
+        t.ok(Assets.realms.has('sandbox'), 'entering the sandbox loads its realm assets (Assets.realms)');
+        if (hidden) {
+          t.ok(!lilac(), `${KEY} hidden (?noassets): nothing loaded`, Assets.noassets);
+          t.ok(slot0() === Assets.tex('grass'), 'the sandbox renders slot 0 on home\'s grass (its fallback)');
+          t.eq(game.world.realm, 'sandbox', 'the sandbox is the active world (enter() drew two frames of it)');
+          return;
+        }
+        t.note('hdOk', Assets.hdOk);
+        t.ok(!!lilac() && !lilac().userData.fallback, `${KEY} is loaded`);
+        t.ok(slot0() === lilac(), `the sandbox terrain's slot 0 shows ${KEY}`);
+        await D.realm('home');
+        t.eq(game.realms.id, 'home', 'back home');
+        t.ok(!!lilac() && Assets.realms.has('sandbox'), `back home ${KEY} stays loaded (home is the sandbox's parent)`);
+        REALMS[STUB] = { ...REALMS.sandbox, id: STUB, name: 'S-029 stub', parent: 'home', tracks: {}, views: [] };
+        const r = await D.realm(STUB);
+        t.ok(r && r.ok !== false && game.realms.id === STUB, 'a third realm (a stub, parent home) entered', r);
+        t.ok(!lilac() && !Assets.realms.has('sandbox'), `the third realm freed ${KEY}`);
+        t.ok(slot0() === Assets.tex('grass'), 'the stub (the sandbox\'s palette) shows home\'s grass in slot 0 without the tile');
+        await D.realm('home');
+        if (!(await enter(t, 'sandbox'))) return;
+        t.ok(!!lilac() && slot0() === lilac(), `entering the sandbox again loads ${KEY} again`);
+        // a file that failed (offline before the bundle was cached: here an undecodable data: URL, so no request fails)
+        // is tried again on the next entry, even while the realm's assets were kept
+        await D.realm('home');
+        Assets.unloadRealm('sandbox');
+        M[KEY] = { ...orig, src: 'data:image/webp;base64,AAAA' };
+        if (!(await enter(t, 'sandbox'))) return;
+        t.ok(!lilac() && Assets.failed.has('textures.' + KEY) && slot0() === Assets.tex('grass'), `an undecodable ${KEY}: absent, slot 0 on home's grass`);
+        await D.realm('home');
+        t.ok(Assets.realms.has('sandbox'), 'back home the sandbox\'s assets are still kept');
+        M[KEY] = orig;
+        if (!(await enter(t, 'sandbox'))) return;
+        t.ok(!!lilac() && !Assets.failed.has('textures.' + KEY) && slot0() === lilac(), `entering again retries ${KEY}: loaded and shown`);
+      } finally {
+        if (orig) M[KEY] = orig;
+        if (game.realms.id !== 'home') await D.realm('home');
+        delete REALMS[STUB];
+        game.settings.set('quality', wasQ);
+      }
+    }],
+    ['realm music: the village theme at home, the sandbox\'s own track there, the village again back home (S-028)', async (t) => {
+      const { game, D } = t, A = t.G.audio;
+      if (!A || A.stub) { t.note('audio', 'stubbed (?noaudio=1): skipped'); return; }
+      try {
+        if (game.realms.id !== 'home') await D.realm('home');
+        const tree = game.world.spawns.tree;
+        D.teleport(tree.x, tree.z + 10, Math.PI, 0);
+        game.curRegion = game.pendRegion = -1;   // the region check runs again (an earlier test may have left another track)
+        t.frames(60);   // the region settles (0.75 s debounce) and the music follows
+        const R0 = game.regions[game.curRegion], placed = progress.placed(game.S);
+        t.eq(R0 && R0.id, 'village', 'Pip is in the village');
+        t.eq(A.track(), 'village', 'home: G.audio.track() is village');
+        t.eq(t.G.debug.audio.layer(), placed, `home: the music layer is the Starseeds placed (${placed})`);
+        const r = await D.realm('sandbox');
+        if (!t.ok(r && r.ok !== false && game.realms.id === 'sandbox', 'entered the sandbox', r)) return;
+        t.frames(20);
+        t.ok(A.tracks.includes('sandbox') && A.check('sandbox').length === 0, 'REALMS.sandbox.tracks registered the sandbox track (and it validates)', A.check('sandbox'));
+        t.eq(A.track(), 'sandbox', 'the sandbox: G.audio.track() is sandbox');
+        await D.realm('home');
+        t.frames(20);
+        t.eq(A.track(), 'village', 'back home: village again');
+        t.eq(t.G.debug.audio.layer(), placed, 'back home: the same layer');
+      } finally {
+        if (game.realms.id !== 'home') await D.realm('home');
+      }
+    }],
+    ['every track validates (S-028)', (t) => {
+      const A = t.G.audio;
+      if (!A || A.stub) { t.note('audio', 'stubbed (?noaudio=1): skipped'); return; }
+      registerRealmAudio(REALMS.sandbox);   // a no-op once the sandbox was entered this page
+      const names = A.tracks, bad = {};
+      for (const n of names) { const p = A.check(n); if (p.length) bad[n] = p; }
+      t.note('tracks', names);
+      t.ok(['title', 'village', 'meadow', 'woods', 'peaks', 'shores', 'boss', 'ending', 'sandbox'].every((n) => names.includes(n)), 'the 8 shipped tracks and the sandbox\'s', names);
+      t.eq(JSON.stringify(bad), '{}', 'no track has a problem (G.audio.check)');
+    }],
+    ['bad tracks are refused (S-028)', (t) => {
+      const A = t.G.audio;
+      if (!A || A.stub) { t.note('audio', 'stubbed (?noaudio=1): skipped'); return; }
+      const before = A.tracks.slice();
+      t.eq(A.addTrack('bad', { from: 'nope' }), false, 'addTrack(bad, { from: nope }) → false');
+      t.eq(A.addTrack('bad', { bpm: 90, bpb: 4, sp: 8, chords: 'C', melody: ['C5:4 D5:2 E5:1'], lead: 'pluck' }), false, 'a 7-step bar in an sp 8 track → false');
+      t.eq(JSON.stringify(A.tracks), JSON.stringify(before), 'nothing was stored');
+      t.ok(A.check('bad').length > 0, 'check(bad) reports it unknown');
     }],
     ...Object.keys(REALMS).flatMap(gates),
   ], { desc: 'realm engine (S-019, S-020, S-021): terrain, water, scenery and the world-bound modules dispose and rebuild with no leaks; the realm swap; S-022: every realm\'s gates (leaks, spawns, module errors, fog, budgets at its views)', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });

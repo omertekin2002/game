@@ -28,9 +28,11 @@ No build step and no runtime dependencies. It needs a browser with WebGL2.
 runtime files (`index.html`, `styles.css`, `manifest.webmanifest`, `js/`, `assets/`, `vendor/three/`) into `_site/` and
 fails if a referenced file is missing or a path is root-absolute (`/assets/...`); the game is served from the `/game/`
 subpath, so every path must stay relative. It then writes the service worker `_site/sw.js` (from
-`tools/sw-template.js`, with a precache list of every site file and a version hashed from their contents), adds the
-marker that lets `js/pwa.js` register it to `_site/index.html`, and fails if a web-manifest icon or a precache entry is
-missing or root-absolute. It prints the precache size (about 25 MiB). Pull requests run the same build and checks
+`tools/sw-template.js`, with the core precache list, one bundle per `assets/realms/<realmId>/` directory and a version
+hashed from their contents), adds the marker that lets `js/pwa.js` register it to `_site/index.html`, and fails if a
+web-manifest icon or a precache entry is missing or root-absolute, a file is in neither core nor exactly one bundle,
+core is over 30.0 MB or a bundle over 2.5 MB. It prints core's size (about 27 MB) and each bundle's. A realm's bundle is
+cached when the game first sees a portal to it or enters it, not at install. Pull requests run the same build and checks
 without deploying. The repo's Pages source must be set to **GitHub Actions**.
 
 ### Install / offline
@@ -160,17 +162,20 @@ Roadmap and game bible: docs/roadmap/README.md.
 
 ```sh
 bun install
-bun test             # unit tests: world generation, content tables, shop stock, save schema, completion tally, settings, key bindings, dynamic resolution
-bun run test:smoke   # headless Chromium: New Game, completion tracker, Continue a valid / corrupt / newer save, stored settings, rebound keys and controller buttons (a stubbed pad), no service worker; fails on any error
+bun test             # unit tests: world generation, content tables, shop stock, save schema, completion tally, settings, key bindings, dynamic resolution, music track validation
+bun run test:smoke   # headless Chromium: New Game, completion tracker, Continue a valid / corrupt / newer save, stored settings, rebound keys and controller buttons (a stubbed pad), no service worker, a New Game walked with ?noassets=all; fails on any error
                      # (three parts, each runnable alone and a CI job of its own: bun run test:smoke -- core|keys|pad)
 bun run test:pwa     # headless Chromium on the Pages build under /game/: install, offline play (and ?seed=7), an update, ?nosw=1
 bun run test:opening # headless Chromium, real input only: New Game, Shellby's intro, then look, walk and swing until the first-run coach marks are done; desktop (keyboard + mouse) and a portrait phone (taps, swipe, stick, Swing); checks the portrait objective line keeps "N m" whole; fails on any error
 bun run test:playthrough  # headless Chromium: New Game → three guardians (Clover's shell errand after Captain Pinch) → Starseeds on the pedestal → ending → free roam → Ribbit's lantern parade → Miso's plushies bought through the shop → a guardian rematch (Wake with Use, win, dizzy reset, repeat win) → the four landmark keepsakes (one before the bloom) → Save & Quit, reload and Continue; fails on any error
 bun run test:inpage [suite[:k/n] …]  # headless Chromium: the in-page suites (next section) by name (wp8:1/3: every third test from the first), or every non-heavy one with no names; one line per test, fails on any failing test or error
+bun run test:chapter <id> | --group <g>  # headless Chromium: a chapter played from its start save (tests/fixtures/chapters/<id>.json), or every chapter of a CI group; ch0 is test:playthrough
 ```
 
 `tests/assets.test.js` runs the art tools, so `bun test` needs Python 3 with Pillow (`python3 -I -c 'import PIL'` must
-work; CI installs `pillow` with `actions/setup-python`).
+work; CI installs `pillow` with `actions/setup-python`). It also audits `assets/manifest.js`: every key's files exist and
+stay within their size limits, realm tags match the files' folders, and every key has a fallback in
+`js/realms/fallbacks.js`.
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
 (`.github/workflows/ci.yml`) runs all of them on pushes and pull requests, the in-page suites as one job per suite
@@ -178,6 +183,15 @@ screenshot to `test-results/` (the PWA test builds its site into `test-results/p
 `INPAGE_VIEWPORT=390x844`, a portrait phone, and with `INPAGE_QUERY='noassets=all'`, no art), plus `core` for the
 regular suites in `js/debug/tests.js`);
 heavy suites stay out of CI.
+
+Chapters (`tests/chapter.mjs`, S-030): each chapter is a spec in `tests/fixtures/chapters/<id>.json` (`id`, `start` (a
+save fixture), `realm`, `spawn`, `steps`, `expect`). The runner loads the start save, Continues, runs the steps (`talk`,
+`use`, `warpTo`, `realm`, `killBoss`, `flag`, `wait`, `scene.skip`, `assert`) through the real frame loop, and compares
+`expect` with the saved end state; a mismatch prints one line per field. A passing run writes its end save to
+`test-results/chapters/<id>-end.json`; committed as `tests/fixtures/chapters/<id>-end.json`, `bun test`
+(`tests/chapters.test.js`) checks it equals the next chapter's start (`ORDER.json` order) on flags, items, quests, seeds,
+collect and realm. CI runs one `chapter` job per group (`act1`, `act2a`, `act2b`, `act3`, `finale`, `post`;
+`GROUPS.json`), not one per chapter: a new chapter goes into its act's group. Today only the `sandbox` chapter exists.
 
 `test:inpage` runs the in-page tests described in the next section, which also run by hand from the browser console.
 

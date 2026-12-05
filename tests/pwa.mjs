@@ -4,12 +4,16 @@
 // does) from a small static server that records every request and can go down. Then, in Chromium:
 //  1. an online visit to /game/: the service worker installs and controls the page; the manifest is valid, its icons
 //     load and Chromium reports no installability errors;
-//  2. offline (context offline and the server down): /game/?nolock=1 and /game/?seed=7&nolock=1 boot to the title and
-//     New Game starts a session (query strings are ignored by the cache);
-//  3. an update: one file changes and the site is re-finished; the next load installs the new version, downloading only
-//     the changed file, the old version's cache is deleted, the page that was open keeps working, and the load after
-//     serves the new file;
-//  4. ?nosw=1: a fresh visit registers nothing and never requests sw.js; on a page the worker controls it removes the
+//     The sandbox's realm bundle (S-029: assets/realms/sandbox/) is not in the cache after the install;
+//  2. a realm bundle: online, G.debug.realm('sandbox') loads its texture and makes the worker cache the bundle; then
+//     offline (context offline and the server down) a reload, Continue and G.debug.realm('sandbox') load the texture
+//     from the cache with no failed request;
+//  3. offline: /game/?nolock=1 and /game/?seed=7&nolock=1 boot to the title and New Game starts a session (query strings
+//     are ignored by the cache);
+//  4. an update: one file changes and the site is re-finished; the next load installs the new version, downloading only
+//     the changed file (the cached bundle is copied forward, not downloaded), the old version's cache is deleted, the
+//     page that was open keeps working, and the load after serves the new file;
+//  5. ?nosw=1: a fresh visit registers nothing and never requests sw.js; on a page the worker controls it removes the
 //     worker and its caches.
 // Fails on any page error, console error, failed same-origin request or HTTP error.
 // Usage: node tests/pwa.mjs   (or `bun run test:pwa`). On failure a screenshot lands in test-results/.
@@ -26,6 +30,7 @@ const BASE = '/game/';
 const BOOT_TIMEOUT = Number(process.env.SMOKE_BOOT_TIMEOUT || 120_000);
 const STEP_TIMEOUT = 60_000;
 const SW_TIMEOUT = 120_000;        // the title, then the deferred textures (≤ 10 s), then precaching ~25 MB from localhost
+const BUNDLE_FILE = 'assets/realms/sandbox/sandbox_lilac_hd.webp';   // the sandbox's bundle (S-029)
 const SHOT = new URL('../test-results/pwa-failure.png', import.meta.url);
 const step = (msg) => console.log(`[pwa] ${msg}`);
 const fail = (msg) => { throw new Error(msg); };
@@ -77,7 +82,9 @@ async function build(copy) {
 
 async function main() {
   const v1 = await build(true);
-  step(`built ${OUT_REL}/: ${v1.files} files, sw.js version ${v1.version}, precache ${(v1.precacheBytes / 1048576).toFixed(1)} MiB`);
+  const bundles = Object.entries(v1.bundles).map(([id, b]) => `${id} ${b.files} file(s) ${(b.bytes / 1000).toFixed(1)} KB`).join(', ');
+  step(`built ${OUT_REL}/: ${v1.files} files, sw.js version ${v1.version}, core ${v1.precacheFiles} files ${(v1.precacheBytes / 1e6).toFixed(1)} MB, bundles: ${bundles || 'none'}`);
+  if (!v1.bundles.sandbox) fail('the build has no sandbox bundle (assets/realms/sandbox/)');
   const site = new Site(OUT);
   const url = await site.start();
   const origin = new URL(url).origin;
@@ -139,8 +146,11 @@ async function main() {
     await open(BASE);
     const ms = await cacheReady(v1.version);
     const cached = await page.evaluate(async (name) => (await (await caches.open(name)).keys()).length, PREFIX + v1.version);
-    if (cached !== v1.files) fail(`the cache holds ${cached} entries, expected ${v1.files} (${v1.files - 1} site files + the index)`);
-    step(`service worker controls the page, ${cached - 1} files precached (${ms} ms after the title)`);
+    if (cached !== v1.precacheFiles + 1) fail(`the cache holds ${cached} entries, expected ${v1.precacheFiles + 1} (${v1.precacheFiles} core files + the index)`);
+    const bundleUrl = url + BUNDLE_FILE;
+    const inCache = (version) => page.evaluate(async ([u, name]) => !!(await caches.match(u, { cacheName: name })), [bundleUrl, PREFIX + version]);
+    if (await inCache(v1.version)) fail(`${BUNDLE_FILE} is in the cache after the install: the sandbox bundle must wait until it is asked for`);
+    step(`service worker controls the page, ${cached - 1} core files precached (${ms} ms after the title); the sandbox bundle is not`);
     const man = await page.evaluate(async () => {
       const link = document.querySelector('link[rel=manifest]');
       const res = await fetch(link.href);
@@ -172,9 +182,47 @@ async function main() {
     if (instErrors.length) fail(`Chromium reports installability errors: ${JSON.stringify(inst.installabilityErrors)}`);
     step(`manifest ${man.href} (${man.type}) valid, ${man.icons.length} icons load at their sizes, installable (${JSON.stringify(inst.installabilityErrors || [])})`);
 
-    // 2. offline: context offline and the server down
+    // 2. a realm bundle: cached on entry online, loaded from the cache offline (quality high: the HD policy allows the tile)
+    const enterRealm = async (id) => {
+      // the session's opening fade first; New Game's intro dialogue (a modal) is closed as the player would skip it: a
+      // swap starts only once refuse() has nothing against it
+      await waitFor('a realm swap to be allowed (G.realms.refuse() === null)', () => {
+        const G = window.G;
+        Object.assign(G.game.S, { introDone: true, controlsSeen: true, controlsV: 2 });
+        if (G.ui.dlg) G.ui.closeDialogue();
+        if (G.ui.menu) G.ui.closeMenu(true);
+        return G.realms.refuse() === null;
+      }, STEP_TIMEOUT);
+      const r = await page.evaluate((rid) => window.G.debug.realm(rid), id);
+      if (!r || r.ok === false || (await page.evaluate(() => window.G.realms.id)) !== id) fail(`G.debug.realm('${id}') did not enter it: ${JSON.stringify(r)}`);
+    };
+    const lilac = () => page.evaluate(() => { const t = window.G.assets.textures.sandbox_lilac_hd; return !!t && !t.userData.fallback && window.G.assets.has('textures', 'sandbox_lilac_hd'); });
+    await open(`${BASE}?debug=1&nolock=1`);
+    await page.evaluate(() => window.G.settings.set('quality', 'high'));
+    await newGame();
+    await enterRealm('sandbox');
+    if (!(await lilac())) fail('online: the sandbox entered without its sandbox_lilac_hd texture');
+    const cachedMs = await waitFor(`the worker to cache ${BUNDLE_FILE}`, async ([u, name]) => !!(await caches.match(u, { cacheName: name })), STEP_TIMEOUT, [bundleUrl, PREFIX + v1.version]);
+    await enterRealm('home');
+    await page.evaluate(() => window.G.game.save(true));
+    step(`online: G.debug.realm('sandbox') loaded sandbox_lilac_hd and the worker cached the bundle (${cachedMs} ms)`);
     await page.context().setOffline(true);
     await site.stop();
+    await open(`${BASE}?debug=1&nolock=1`);
+    if (await page.evaluate(() => !!window.G.assets.textures.sandbox_lilac_hd)) fail('sandbox_lilac_hd loaded at home: realm assets must wait for their realm');
+    await page.locator('#game').focus();
+    await page.keyboard.press('Enter');   // Continue (the save above)
+    await waitFor("G.game.state === 'play' after Continue", () => window.G.game.state === 'play', STEP_TIMEOUT);
+    await enterRealm('sandbox');
+    if (!(await lilac())) fail('offline: the sandbox entered without its sandbox_lilac_hd texture');
+    await page.waitForTimeout(1000);
+    if (problems.length) fail('errors in the sandbox offline');
+    step('offline: reload, Continue, G.debug.realm(\'sandbox\') loaded sandbox_lilac_hd from the cache, no failed request');
+    // the next part starts with no save (Enter is New Game there): clear it from a page that does not save on unload
+    await page.goto(`${origin}${BASE}manifest.webmanifest`, { waitUntil: 'load', timeout: BOOT_TIMEOUT });
+    await page.evaluate(() => localStorage.clear());
+
+    // 3. offline: context offline and the server down
     await open(`${BASE}?nolock=1`);
     await newGame();
     step('offline: /game/ booted to the title and New Game started');
@@ -183,7 +231,7 @@ async function main() {
     await newGame();
     step('offline: /game/?seed=7 booted to the title and New Game started');
 
-    // 3. update: one changed file; the next load installs the new version, the one after serves it
+    // 4. update: one changed file; the next load installs the new version, the one after serves it
     const mark = `/* pwa-test update ${Date.now()} */`;
     await appendFile(join(OUT, 'styles.css'), `\n${mark}\n`);
     const v2 = await build(false);
@@ -200,7 +248,8 @@ async function main() {
     const fetched = [...new Set(site.requests)].sort();
     const expected = [BASE + 'styles.css', BASE + SW_FILE].sort();
     if (JSON.stringify(fetched) !== JSON.stringify(expected)) fail(`the update downloaded ${JSON.stringify(fetched)}, expected only ${JSON.stringify(expected)}`);
-    step(`new version active and the old cache deleted; the update downloaded only ${fetched.join(', ')}`);
+    if (!(await inCache(v2.version))) fail(`${BUNDLE_FILE}, cached under the old version, was not copied forward to the new one`);
+    step(`new version active and the old cache deleted; the update downloaded only ${fetched.join(', ')}; the sandbox bundle was copied forward`);
     // the page that was open when the new version took over keeps working
     const ok = await page.evaluate(async () => (await fetch('assets/ui/icon.png')).ok);
     if (!ok) fail('the open page could not fetch a file after the update');
@@ -217,14 +266,14 @@ async function main() {
     if ((await ourCaches()).join() !== PREFIX + v2.version) fail(`caches after the update: ${JSON.stringify(await ourCaches())}`);
     step('the next load serves the new styles.css from the new cache');
 
-    // 4a. ?nosw=1 on a page the worker controls: the worker and its caches go
+    // 5a. ?nosw=1 on a page the worker controls: the worker and its caches go
     await page.goto(`${origin}${BASE}?nosw=1&nolock=1`, { waitUntil: 'load', timeout: BOOT_TIMEOUT });
     await waitFor('?nosw=1 to remove the service worker and its caches', async (pre) =>
       (await navigator.serviceWorker.getRegistrations()).length === 0 && !(await caches.keys()).some((k) => k.startsWith(pre)), STEP_TIMEOUT, PREFIX);
     step('?nosw=1 removed the service worker and its caches');
     await page.context().close();
 
-    // 4b. ?nosw=1 on a fresh visit: no registration, no request for sw.js (registration would come ≤ 10 s after the title)
+    // 5b. ?nosw=1 on a fresh visit: no registration, no request for sw.js (registration would come ≤ 10 s after the title)
     page = await newPage();
     site.requests = [];
     await open(`${BASE}?nosw=1&nolock=1`);

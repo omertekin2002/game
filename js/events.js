@@ -47,6 +47,7 @@ export const EV = {
   TITLE: 'title',               // title shown          {}
   LOCK: 'lock',                 // lock-on change (WP4) { target, prev }  (target / prev: Enemy | Boss | null)
   REALM: 'realm',               // RealmManager.enter (S-021)  { id, prev, spawn, how: 'debug'|'boot'|'continue'|'portal' }  Pip arrived in realm id
+  PORTAL_SEEN: 'portalSeen',    // RealmManager.seePortals (S-026; S-029 caches the bundle)  { id, bundle, realm }  an open portal first within 40 m and in view (page session)
   QUEST: 'quest',               // quests module (S-036)  { id, step (integer | 'done'), done }  a quest started or moved on
   HINT: 'hint',                 // ask the HUD for a hint (any package → WP6 queues it)  { id, text }
 };

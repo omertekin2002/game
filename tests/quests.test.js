@@ -55,6 +55,7 @@ describe('the adapters on every save fixture', () => {
   // the fixture → mq-act1's step, and the active quests
   const ACT1 = {
     'act1-fresh': 1, 'act1-1seed': 1, 'act1-2seed': 1, 'v7-act1': 1,
+    'sandbox-start': 1,                 // S-030: the sandbox chapter's start, a copy of act1-fresh
     'act1-3carried': 1,                 // two placed, one still carried: seeds stays active until all three are placed
     'act1-bloomed': 'done', 'v6-bloomed': 'done',
   };

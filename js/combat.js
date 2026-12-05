@@ -25,7 +25,7 @@
 // Sword (swingThorns below).
 import * as THREE from 'three';
 import { sfx } from './core.js';
-import { CFG } from './data.js';
+import { CFG, GEMS } from './data.js';
 import { Pickup } from './entities.js';
 import { EV } from './events.js';
 import { rand, pick, clamp, wrapAngle, yawOf, angDiff, Ease, hashKey } from './util.js';
@@ -33,6 +33,7 @@ import { combat as TC, view as TV } from './tune.js';
 import { STEP } from './clock.js';
 import { GATES, gateFlag } from './gates.js';
 import { REALMS } from './realms/index.js';
+import { paramsOf } from './ai/index.js';
 
 const _v = new THREE.Vector3(), _q = new THREE.Vector3(), _hb = {}, _aim = {}, _probe = {}, _kd = { x: 0, z: 0 }, _near = [];
 const D2R = Math.PI / 180;
@@ -46,11 +47,12 @@ const TRUNK_K = { tree_round: 0.56, tree_pine: 0.5, tree_snow: 0.5, tree_palm: 0
 export const trunkR = (c) => { const d = c.decl || (c.prop && c.prop.collider); return d && d.los != null ? d.los : TRUNK_K[c.kind] ? c.r * TRUNK_K[c.kind] : null; };
 const isTrunk = (c) => trunkR(c) != null;
 
-/** a critter that walks on the ground, so the ledge rules apply: not a flyer, except the snowpuff, which floats but walks
- *  (entities.js moves it with flying: false). WP5 may declare def.ground (true / false) to say so explicitly */
+/** a critter that walks on the ground, so the ledge rules apply: not a flyer, except one whose archetype says
+ *  params.groundHit (the snowpuff floats but walks: entities.js moves it with flying: false). WP5 may declare def.ground
+ *  (true / false) to say so explicitly */
 export function walksOnGround(e) {
   const d = e.def || {};
-  return d.ground != null ? !!d.ground : !d.flying || e.type === 'snowpuff';
+  return d.ground != null ? !!d.ground : !d.flying || !!(e.p || paramsOf(e.type)).groundHit;
 }
 /** does the 3D segment (a → a + d·1) cross the vertical cylinder (c.x, c.z, r, [c.y0, c.y1])? A segment starting inside
  *  its circle never counts (like W.probeSegment) */
@@ -550,7 +552,7 @@ export const CombatMixin = {
     e.removed = true;
     if (e.hp < 0) e.hp = 0;
     const y = e.pos.y + e.altCur + (e.hop || 0);
-    const col = { slime: 0xc8f0a0, mushroom: 0xffd0c8, bat: 0xd8c0f0, bee: 0xfff0a0, crab: 0xffc8a0, snowpuff: 0xffffff }[e.type] || 0xffffff;
+    const def = e.def || {}, col = def.poof ?? 0xffffff, gems = def.gems || GEMS;
     this.fx.poof(e.pos.x, y + 0.2, e.pos.z, col, 12);
     sfx('enemyDie');
     this.events.emit(EV.KILL, { type: e.type, x: e.pos.x, y, z: e.pos.z, swing: e.lastHitKind || null, target: e });
@@ -558,7 +560,7 @@ export const CombatMixin = {
     e.remove();
     if (!e.minion || Math.random() < 0.5) {
       const S = this.S;
-      if (Math.random() < 0.45) this.pickups.push(new Pickup('gem', e.pos.x, e.pos.z, { value: pick([1, 1, 3, 3, 5]) }));
+      if (Math.random() < gems.chance) this.pickups.push(new Pickup('gem', e.pos.x, e.pos.z, { value: pick(gems.values) }));
       if (S.hp < S.maxHp && Math.random() < 0.15) this.pickups.push(new Pickup('heart', e.pos.x, e.pos.z));
     }
   },

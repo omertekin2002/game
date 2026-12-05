@@ -1,7 +1,7 @@
 // G.debug API, debug keys, collider gizmos, overlay text (Game mixin) + registerDebug for modules.
 import * as THREE from 'three';
 import { G, store } from '../core.js';
-import { REGIONS, SAVE_KEY, SEED_ORDER } from '../data.js';
+import { SAVE_KEY, SEED_ORDER } from '../data.js';
 import { FLAG_KEY } from '../save.js';
 import { DAY_FLAG, dayIndex } from '../sky-home.js';
 import { Enemy } from '../entities.js';
@@ -97,6 +97,76 @@ export async function perfViews(game, id = null, o = {}) {
   return rows;
 }
 
+/** a free spot round (x, z), `dist` m out (the nearest one to the `front` bearing first), facing (x, z) → { x, z, yaw }
+ *  or null */
+function spotRound(W, x, z, dist, front = 0) {
+  for (let k = 0; k < 24; k++) {
+    const a = front + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (TAU / 24), px = x + Math.sin(a) * dist, pz = z + Math.cos(a) * dist;
+    if (W.walkable(px, pz)) return { x: px, z: pz, yaw: yawOf(x - px, z - pz) };
+  }
+  return null;
+}
+
+/** where an anchor id puts Pip in the active realm (S-030, G.debug.warpTo) → { x, z, yaw } or null:
+ *    <spawn>       W.spawns[id] (the realm's arrive spawn is W.spawn when the world lists none by that name)
+ *    npc:<id>      in front of the NPC's spot (W.npcSpots), facing it
+ *    arena:<id>    outside the guardian arena's entrance (W.arenas[id].outside, as G.debug.toBoss), facing its middle
+ *    portal:<id>   the portal's `back` spawn (where Pip lands coming back through it)
+ *    <reason id> / <thornvine id>  beside that W.reasons / W.thorns entry, facing it */
+export function anchorSpot(W, id, realm = null) {
+  if (typeof id !== 'string' || !id) return null;
+  const S = W.spawns || {}, sp = (s) => (s ? { x: s.x, z: s.z, yaw: s.facing ?? null } : null);
+  if (Object.hasOwn(S, id)) return sp(S[id]);
+  if (realm && Object.hasOwn(REALMS, realm) && REALMS[realm].arrive === id && W.spawn) return sp(W.spawn);
+  const m = /^(npc|arena|portal):(.+)$/.exec(id);
+  if (m && m[1] === 'npc') {
+    const s = W.npcSpots && W.npcSpots[m[2]];
+    return s ? spotRound(W, s.x, s.z, STAND.npc, s.rot ?? 0) : null;
+  }
+  if (m && m[1] === 'arena') {
+    const a = W.arenas && W.arenas[m[2]], o = a && a.outside;
+    return o ? { x: o.x, z: o.z, yaw: yawOf(a.x - o.x, a.z - o.z) } : null;
+  }
+  if (m && m[1] === 'portal') {
+    const p = (W.portals || []).find((q) => q.id === m[2]);
+    return p && p.back && Object.hasOwn(S, p.back) ? sp(S[p.back]) : null;
+  }
+  const r = (W.reasons || []).find((q) => q.id === id && q.x != null);
+  if (r) return spotRound(W, r.x, r.z, STAND.reason, r.rot || 0);
+  const th = (W.thorns || []).find((q) => q.id === id);
+  if (th) return spotRound(W, th.x, th.z, ((th.solid && th.solid.r) || 1.5) + 1.5);
+  return null;
+}
+
+function warpAnchor(game, id) {
+  const s = anchorSpot(game.world, id, game.realms ? game.realms.id : null);
+  if (!s) return null;
+  G.debug.teleport(s.x, s.z, s.yaw, 0);
+  return { x: r4(s.x), z: r4(s.z), anchor: id };
+}
+
+/** G.debug.killBoss(key) with no fight running (S-030): see the G.debug member */
+function killBossAt(game, key) {
+  const W = game.world, a = W.arenas && W.arenas[key], b = game.bosses[key], ui = game.ui;
+  if (!a || !b || b.sat || b.dying || b.state !== 'sleep' || game.cutscene || ui.dlg || ui.menu || ui.shop) return false;
+  const first = !b.rematch, d = Math.max(1, a.r - 3.2), x = a.x + Math.sin(a.entAng) * d, z = a.z + Math.cos(a.entAng) * d;
+  G.debug.teleport(x, z, yawOf(a.x - x, a.z - z), game.defaultPitch());
+  game.startFight(key);
+  if (!G.debug.killBoss()) return false;
+  const run = (max, done) => { for (let i = 0; i < max && !done(); i++) game.runFrame(STEP, true, false); return done(); };
+  if (first) {
+    // the sit (1.0 s), then the handover scene: skipped (the skip leaves the Starseed's item-get box open)
+    if (run(10 * 60, () => game.cutscene && game.cutscene.type === 'scene')) G.debug.scene.skip();
+  }
+  // through to free play: a box the win left open is confirmed with Use presses, as the chapter runner's readThrough does
+  const free = () => !game.fight && !game.cutscene && !ui.dlg && !game.trans;
+  for (let i = 0; i < 10 * 60 && !free(); i++) {
+    if (ui.dlg && i % 6 === 0) G.debug.press('interact', 0);
+    game.runFrame(STEP, true, false);
+  }
+  return free();
+}
+
 // natural standing distance from each kind of interactable's aim point (debug standAt)
 const STAND = { npc: 1.3, sign: 1.4, door: 1.1, chest: 1.3, pedestal: 2.1, well: 2.2, shell: 1.1, secret: 1.1, reason: 1.2 };
 
@@ -144,7 +214,22 @@ export const DebugMixin = {
       /** equip an owned equippable tool → true, or false; with no id → the equipped tool's id or null */
       equip(id) { return id === undefined ? items.equipped(game.S) : items.equip(game.S, id); },
       setTime(h) { game.S.tod = (((h % 24) + 24) % 24) / 24; return h; },
-      killBoss() { const f = game.fight; if (f && f.boss && !f.boss.dying) { if (f.phase === 'intro') { f.phase = 'fight'; game.player.autoMove = null; const face = game.bossFace(f.boss); if (f.shot) view.clearShot(f.shot, { face }); else view.lookAtPoint(face.x, face.y, face.z, 0.6); game.player.state = 'normal'; game.events.emit(EV.CUTSCENE_END, { type: 'bossIntro' }); game.events.emit(EV.BOSS_FIGHT, { id: f.id }); } f.boss.hp = 0; f.boss.startDying(); return true; } return false; },
+      /** S-030 (systems.md#test-harness): alias of setTime */
+      tod(h) { return G.debug.setTime(h); },
+      /** S-030: alias of teleport */
+      warp(x, z, yaw = null, pitch = 0) { return G.debug.teleport(x, z, yaw, pitch); },
+      /** S-030: put Pip at an anchor of the active realm (warpAnchor below) → { x, z, anchor } or null when it names
+       *  nothing here */
+      warpTo(anchorId) { return warpAnchor(game, anchorId); },
+      /** with a fight running: beat its boss (with `key`, only when the fight is that guardian's). With none and a `key`
+       *  (S-030): put Pip inside that guardian's arena, start its fight and beat it, then, for a first win, run the frames
+       *  up to its handover and skip the scene, through to free play again (any dialogue confirmed). → true when a boss
+       *  was beaten (with no fight running: and play is free again) */
+      killBoss(key = null) {
+        const f = game.fight;
+        if (f && key && f.id !== key) return false;
+        if (!f && key) return killBossAt(game, key);
+        if (f && f.boss && !f.boss.dying) { if (f.phase === 'intro') { f.phase = 'fight'; game.player.autoMove = null; const face = game.bossFace(f.boss); if (f.shot) view.clearShot(f.shot, { face }); else view.lookAtPoint(face.x, face.y, face.z, 0.6); game.player.state = 'normal'; game.events.emit(EV.CUTSCENE_END, { type: 'bossIntro' }); game.events.emit(EV.BOSS_FIGHT, { id: f.id }); } f.boss.hp = 0; f.boss.startDying(); return true; } return false; },
       /** teleport outside a boss arena (id 'woods' | 'peaks' | 'shores', else the nearest unbeaten one) → id */
       toBoss(id = null) { return game.debugToBoss(id); },
       /** relDeg given: deterministic, relative to the view yaw (0 = straight ahead, + = left); else a random bearing
@@ -276,7 +361,7 @@ export const DebugMixin = {
       },
       info() {
         const pl = game.player, v = view, c = game.camera.position;
-        return { pos: pl.pos.toArray().map((x) => +x.toFixed(2)), region: REGIONS[game.curRegion] && REGIONS[game.curRegion].id, calls: game.renderer.info.render.calls, tris: game.renderer.info.render.triangles, fps: Math.round(game.fps || 0), enemies: game.enemies.length, unreachable: game.world.unreachable.length, hitStopT: +game.clock.hitStopT.toFixed(4), alpha: +game.clock.alpha.toFixed(3), fight: game.fight ? game.fight.phase : null, modal: game.modal,
+        return { pos: pl.pos.toArray().map((x) => +x.toFixed(2)), region: game.regions[game.curRegion] && game.regions[game.curRegion].id, calls: game.renderer.info.render.calls, tris: game.renderer.info.render.triangles, fps: Math.round(game.fps || 0), enemies: game.enemies.length, unreachable: game.world.unreachable.length, hitStopT: +game.clock.hitStopT.toFixed(4), alpha: +game.clock.alpha.toFixed(3), fight: game.fight ? game.fight.phase : null, modal: game.modal,
           view: v.mode, yaw: r4(v.yaw), pitch: r4(v.pitch), facing: r4(pl.facing), fovH: +v.fovH.toFixed(2), fovV: +v.fovV.toFixed(2), eye: v.eye.toArray().map(r4), camPos: [r4(c.x), r4(c.y), r4(c.z)], armLen: +v.armLen.toFixed(3), shotW: +v.shotW.toFixed(3),
           pointerLocked: !!(game.lock && game.lock.locked), lockOn: v.lockTarget ? (v.lockTarget.id || v.lockTarget.type || true) : null, grounded: pl.grounded, vy: pl.vy, target: game.target ? game.target.label : null };
       },
@@ -572,7 +657,7 @@ export const DebugMixin = {
     if (this.gizmosOn) { this._gzT = (this._gzT || 0) - dt; if (this._gzT <= 0) { this._gzT = 0.4; this.rebuildGizmos(); } }
     const info = this.renderer.info;
     const pl = this.player.pos;
-    const R = REGIONS[this.curRegion];
+    const R = this.regions[this.curRegion];
     this.ui.setDebug([
       `FPS ${Math.round(this.fps || 0)}  frame ${(this.frameMs || 0).toFixed(1)}ms  calls ${info.render.calls}  tris ${(info.render.triangles / 1000).toFixed(0)}k  geo ${info.memory.geometries} tex ${info.memory.textures}  long ${this.clock.longFrames}`,
       `${R ? R.name : '-'}  pos ${pl.x.toFixed(1)}, ${pl.y.toFixed(1)}, ${pl.z.toFixed(1)}  slope ${this.world.slopeAt(pl.x, pl.z).toFixed(2)}  tod ${(this.S.tod * 24).toFixed(1)}h`,

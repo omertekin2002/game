@@ -1,13 +1,15 @@
 // The realm registry and the sandbox realm (S-018, docs/roadmap/bible/systems.md#realm-registry). Run with `bun test`.
 // One home generation (the shared cache's generateWorld(7151)) plus generateRealm('home'), and the 96 m sandbox.
 import { describe, expect, test } from 'bun:test';
-import { REALMS, RECIPES, RealmWorld, generateRealm } from '../js/realms/index.js';
+import { PALETTES, REALMS, RECIPES, RealmWorld, generateRealm } from '../js/realms/index.js';
+import { REGIONS } from '../js/data.js';
 import { SANDBOX, SandboxWorld } from '../js/realms/recipes/sandbox.js';
 import { World } from '../js/world.js';
 import { perfLocations } from '../js/perf/locations.js';
 import { angDiff, TAU } from '../js/util.js';
 import { fnv, placementPrint, realmPrint } from './lib/world-print.js';
 import { worldAll } from './lib/world-cache.js';
+import { HOME_PORTALS } from '../js/content/portals.js';
 import PRINTS from './fixtures/world-prints.json';
 import SANDBOX_PRINT from './fixtures/realm-prints/sandbox.json';
 
@@ -45,9 +47,15 @@ describe('home', () => {
     expect(fnv(W.H)).toBe(fnv(plain.H));
     expect(fnv(W.reg)).toBe(fnv(plain.reg));
     expect(W.realm).toBe('home');
-    expect(W.spawns).toEqual({ tree: { x: W.spawn.x, z: W.spawn.z, facing: Math.PI } });
-    expect(W.portals).toEqual([]);
+    // the Tree first, then the portals' back spawns (S-026 placePortals); W.portals is the pass's records
+    expect(Object.keys(W.spawns)).toEqual(['tree', ...HOME_PORTALS.map((r) => r.back)]);
+    expect(W.spawns.tree).toEqual({ x: W.spawn.x, z: W.spawn.z, facing: Math.PI });
+    expect(W.portals.map((p) => p.id)).toEqual(HOME_PORTALS.map((r) => r.id));
+    expect(W.portals).toEqual(plain.portalAnchors);
     expect(W.spawns[REALMS.home.arrive]).toBeDefined();
+    // S-027: the shipped palette and data.js REGIONS itself (W.reg holds its indices)
+    expect(W.palette).toBe(PALETTES.home);
+    expect(W.regions).toBe(REGIONS);
   }, SLOW);
 
   test('home.views are the four WP7 perf views (village, woods, shores, hilltop), looking back along yaw π', () => {
@@ -67,11 +75,19 @@ describe('sandbox', () => {
     expect(W.size).toBe(96);
     expect(W.n).toBe(97);
     expect(W.seed).toBe(9001);
-    expect(W.portals).toEqual([]);
+    expect(W.portals.map((p) => [p.id, p.how, p.x, p.z, p.to, p.needs, p.back])).toEqual([['sandbox:home', 'walk', 0, 8, { realm: 'home', spawn: 'tree' }, null, 'centre']]);
     expect(W.arenas).toEqual({});
     expect(W.chests).toEqual([]);
     expect(W.landmarks).toEqual([]);
     expect(W.spawns[REALMS.sandbox.arrive]).toBe(W.spawn);
+  });
+
+  test('S-027: its own palette and its one-region table, region 0 everywhere', () => {
+    expect(W.palette).toBe(PALETTES.sandbox);
+    expect(W.regions).toEqual([{ id: 'sandbox', name: 'Sandbox', sub: 'Debug only', music: 'sandbox', ambient: 'fluff', enemies: [], max: 0 }]);
+    expect(typeof W.fillRegions).toBe('function');
+    expect(W.reg.every((r) => r === 0)).toBe(true);
+    expect(W.regions[W.regionAt(10, -12)].id).toBe('sandbox');
   });
 
   test('is deterministic', () => {

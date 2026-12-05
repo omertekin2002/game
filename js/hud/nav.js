@@ -2,7 +2,7 @@
 // W.arenas, W.shop, W.pedestal), the compass ribbon (top centre, 180° span, markers clamp to its edges), the heading-up
 // minimap (real horizontal-FOV wedge, N badge orbiting the rim) and the parchment map card with a click-to-place
 // waypoint (also keyboard / pad: a cursor driven by the move keys / stick). Canvas 2D only, redrawn on change.
-import { SEED_ORDER, SEEDS, BOSSES, REGIONS, HANDOVER } from '../data.js';
+import { SEED_ORDER, SEEDS, BOSSES, HANDOVER } from '../data.js';
 import { hud as TH } from '../tune.js';
 import { drawIcon, iconImg, iconUrl } from './icons.js';
 import { hudObjective, questMarker } from '../quests.js';
@@ -391,7 +391,7 @@ export class MapCard {
     // off the names already placed (visited names first; a '???' with no free spot is left out rather than drawn over one)
     const fpx = Math.round(Math.max(13, 18 * (w / 600)));
     x.font = `700 ${fpx}px Fredoka, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
-    const placed = [], seen = (r) => { const ri = REGIONS.findIndex((q) => q.name === r.name); return !!(c.S && c.S.visited && c.S.visited[ri]); };
+    const placed = [], seen = (r) => !!(c.S && c.S.visited && r.key != null && c.S.visited[r.key]);   // r.key: ui.setMap (S-027)
     for (const r of (c.labels || []).slice().sort((a, b) => seen(b) - seen(a))) {
       const vis = seen(r), t = vis ? r.name : '???';
       const tw = x.measureText(t).width, lx = r.x * s;

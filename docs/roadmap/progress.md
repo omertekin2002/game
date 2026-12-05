@@ -4,6 +4,56 @@ Dated close-out entries, newest first: the steps a milestone closed, its measure
 save size), its hours and its test results. Each `chore: close Mxx` and `perf: checkpoint n` step appends one entry in
 the format of [bible/charter.md#progress-template](bible/charter.md#progress-template).
 
+## 2026-12-05 · M04 Realm engine II: saves, conditions, portals, palettes, bundles, chapters closed (S-024 - S-031)
+
+- Steps: S-024 #101 (PR #102), S-025 #103 (PR #104), S-026 #149 (PR #150), S-027 #152 (PR #153), S-028 #154 (PR #155),
+  S-029a #156 (PR #157), S-029b #158 (PR #159), S-030 #160 (PR #161), S-031 #162 (this close-out); S-024 and S-025
+  are on `main` (umbrella #100, filed early per INDEX §1.8), the rest stacked in umbrella #151; splits: S-029 →
+  S-029a/S-029b (planned in INDEX); fallbacks used: none (no art: the sandbox's `sandbox_lilac_hd` is a procedural
+  2.8 KB texture, and every manifest key now has a `FALLBACKS` row)
+- Hours: +0 h this milestone (engine only: nothing changes for the player); cumulative 4.0 h (an estimate, as before
+  S-078b); INDEX target 4.0 h; CANON §11 bucket(s): none
+- Realms: shipped home; still hidden sandbox (`hidden: true, debug: true`). Every home portal (`home:well`,
+  `home:cottage1`-`5`, `home:lighthouse`, `home:miso_back`, `home:windmill_gate`) stays hidden: none of their realms is
+  in `REALMS` yet
+- Budgets (worst view per realm, FP / TP; the `realm` suite's budget gates, 1280 × 720, software WebGL): home: calls
+  main 171/170, total 202/197; tris main 0.87 M/0.85 M, total 0.93 M/0.91 M (all at `views[2]`; identical to M03:
+  palettes, realm music and the portal pass cost home nothing); sandbox: calls main 25/32, total 34/37; tris main
+  0.11 M/0.14 M, total 0.13 M/0.15 M
+  - genMs sandbox 3.5-14.3 ms in the page (`realms.last.genMs`, eight swaps); home's `generateWorld(7151)` not
+    re-measured (M04's only generation change is the `placePortals` post-pass, whose prints are frozen)
+  - swap home → sandbox (`realms.last.ms`, eight swaps in the `realm` suite): 3.1-11.7 s in software WebGL, the WP7
+    warm-up of the new view (`warmMs`) again over 96 %; generation 3.5-14.3 ms and `setWorld` 3.7-19.4 ms. As at M03,
+    the bible's ≤ 0.5 s desktop budget assumes a GPU; perf checkpoint 1 (S-047) measures it on hardware
+  - swap sandbox → home (the resident parent, `genMs` 0): 55-99 ms (seven returns)
+  - memory: home ↔ sandbox x3 back to 299 geometries, 53 textures, 44 scene children; the `sandbox: enter, leave,
+    re-enter` gate 298 / 53 / 44 after each round (S-027's warm-up round trip made it order-independent: the unsharded
+    local run is clean)
+- Precache: core 26.8 MB (462 files, decimal MB, limit 30.0 MB; `node tools/build-pages.mjs`: 464 site files, 26.9 MB);
+  bundles sandbox 2.8 KB (1 file, limit 2.5 MB). `test:pwa` cached the bundle on entry, replayed it offline and copied
+  it forward on an update
+- Save: v8 (S-024; no other bump in M04); fixtures `tests/fixtures/saves/` (as stored: compact JSON): `act1-fresh`
+  0.49 KB, `act1-1seed` 0.56 KB, `act1-2seed` 0.59 KB, `act1-3carried` 0.64 KB, `act1-bloomed` 0.66 KB,
+  `sandbox-start` 0.49 KB (S-030, a copy of `act1-fresh`); `v7-act1` 0.48 KB and `v6-bloomed` 0.68 KB migrate to v8
+- Tests (local, one `agentctl heavy` each; wall times include waiting for the heavy slot, which another job held for
+  part of the run): bun test 720 pass (170 s); pwa pass (456 s); smoke pass (540 s: core, keys, pad); playthrough pass
+  (902 s); opening pass (1693 s); in-page `realm` 26/26 (3129 s, of it 518 s running), `act1` 28/28 (195 s), `core`
+  (smoke look feel-basic combat-basic interact-basic save-migrate) 54/54 (388 s), `wp9` 24/24 (327 s), `wp6` 50/50
+  (115 s), `wp5` 35/35 (57 s), `wp8` 7/7 + 7/7 + 7/7 (187 s, 198 s, 112 s); chapters `sandbox` pass (29 s, 7 steps,
+  expect holds), `ch0` pass (201 s). The rest of the CI matrix is gated by CI on the close-out PR
+- Art: no brief batch scheduled (the next is S-063); assets added `assets/realms/sandbox/` (one procedural texture,
+  2.8 KB, S-029a)
+- Notes: reconciliation R10 applied: `atlas-home.md#placePortals` now uses the systems portal ids and realm ids (as
+  `js/content/portals.js` already did since S-026), with a note mapping the interior sections' older `home_*` names;
+  systems `#realm-registry` gains `lighthouse` and `#portal-table` a `home:lighthouse` row (`flag:lanternGot`,
+  S-075). The memory-flag spelling is settled as `mem:<n>` (story.md's): systems `#flags` renamed its row and the
+  registry dropped `memory:*`, so S-190's R3 (steps/M21-M23.md) is already done. `letter:<n>` / `letter.<n>` stay both
+  registered: steps/M30-M33.md R2 settles that one. ARCHITECTURE gains §12a "Conditions and effects" and §18a "Chapter
+  tests", the save rules for new state in §12, the home portal records and how to add a portal in §9a.6, §9a.7 "Look
+  and sound per realm", and core vs bundles in §14.5; §5's `EV.PORTAL_SEEN` row now has `realm`. DESIGN unchanged (no
+  player-facing change; its §15 already covers v8). `tests/docs.test.js` `ALLOW_PENDING` loses `story.md ->
+  atlas-home.md#shellbys-bench` (atlas-home gains its `### Shellby's bench` entry)
+
 ## 2026-12-04 · M03 Realm engine I: many lands, one at a time closed (S-016 - S-023)
 
 - Steps: S-016 #132 (PR #133), S-017 #135 (PR #136), S-018 #137 (PR #138), S-019 #139 (PR #140), S-020 #141

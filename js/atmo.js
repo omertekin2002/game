@@ -8,7 +8,8 @@
 // - G.debug.atmo helpers.
 import * as THREE from 'three';
 import { G } from './core.js';
-import { REGIONS, REGION } from './data.js';
+import { REGION } from './data.js';
+import { fogOf } from './realms/palettes.js';
 import { EV } from './events.js';
 import { U } from './toon.js';
 import { atmo as TA } from './tune.js';
@@ -214,6 +215,8 @@ const mod = {
    *  active features on the new terrain and water */
   onWorld(W, prev) {
     const game = this.game;
+    if (game.sky && game.sky.onWorld) game.sky.onWorld(W);   // S-027: the sky takes the world's palette
+    this.fog.snap = true;                                   // the new realm's fog at once (not a 3 s blend from the old)
     this.water = game.waterMat || null;
     for (const o of [this.gulls, this.shafts]) {
       if (!o) continue;
@@ -323,14 +326,17 @@ const mod = {
     const R = this.water.uniforms.uRip.value, r = R[this.ripI++ % R.length];
     r.set(x, z, this.game.time, k);
   },
-  /** fog targets: region table × dusk / night factors; boss fights close in (art §5.4) */
+  /** fog targets: the world's palette fog for the region × dusk / night factors; boss fights close in (art §5.4). S-027:
+   *  the region comes from the world's own table (W.regions) and its fog row from W.palette.fog (fogOf: a missing id falls
+   *  back to TUNE.atmo.fog's row, then the village's), so home reads exactly the shipped TUNE.atmo.fog */
   fogTarget(out) {
     // the region under the camera itself (game.curRegion lags 0.75 s for the banner; a teleport snap must use the new one)
-    const g = this.game, sky = g.sky, cp = g.camera.position, R = REGIONS[g.world.regionAt(cp.x, cp.z)] || REGIONS[g.curRegion], id = R ? R.id : 'village';
-    const F = TA.fog[id] || TA.fog.village;
+    const g = this.game, sky = g.sky, cp = g.camera.position, W = g.world, RS = (W && W.regions) || [];
+    const R = RS[W.regionAt(cp.x, cp.z)] || RS[g.curRegion], id = R ? R.id : 'village', P = W && W.palette;
+    const F = fogOf(P, id), A = fogOf(P, 'arena');
     let near = F[0], far = F[1], tk = F[3] || 0;
     out.tint.setHex(F[2] || 0xffffff);
-    if (g.fight && g.fight.phase !== 'won' && TA.fog.arena) { near = TA.fog.arena[0]; far = TA.fog.arena[1]; tk = Math.min(0.6, tk * 1.5); }
+    if (g.fight && g.fight.phase !== 'won' && A) { near = A[0]; far = A[1]; tk = Math.min(0.6, tk * 1.5); }
     const n = sky.night, dusk = (1 - sky.sunK) * (1 - n);
     const k = lerp(1, TA.fogDusk, dusk) * lerp(1, TA.fogNight, n);
     out.near = near * k; out.far = Math.min(far * k, TA.far - 30);

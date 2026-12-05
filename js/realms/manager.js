@@ -1,8 +1,8 @@
 // The realm swap (S-021, docs/roadmap/bible/systems.md#realm-swap): RealmManager (game.realms, G.realms) takes Pip from
 // the realm he is in to another one in the page, with no reload: fade out, the loading card, save, tear down (or keep
 // as the resident parent), generate (or reuse the resident parent), build, place Pip, fade in. Every portal, boat trip,
-// dungeon and memory goes through enter(). Only debug paths reach it today (G.debug.realm, ?realm=, the sandbox's
-// debug way home).
+// dungeon and memory goes through enter(). Portals (S-026, js/portals.js) reach it too: a `use` portal through Use
+// (interact.js usePortal), a walk-in one through stepPortals each fixed step; seePortals reports first sight.
 //
 // Resident parent: entering a realm whose `parent` is the realm Pip leaves keeps that one: its terrain group, water mesh
 // and Scenery root leave the scene (kept, not freed: so no traversal of the scene, from the WP7 culler and light scans
@@ -13,16 +13,25 @@
 // on the World (W.mapCanvas) and the Great Tree's collider fit is not redone for the same tree. At most two realms are
 // resident: the active one and its parent; entering any other realm frees the old resident.
 //
+// Realm assets (S-029): a realm's tagged manifest entries (its PWA bundle, assets/realms/<id>/) load before the swap
+// (Assets.loadRealm, under the loading card) and the service worker is asked to cache the bundle (js/pwa.js
+// requestBundle) when one of its portals is first seen (EV.PORTAL_SEEN) and at entry at the latest. They stay loaded
+// while the realm is active or is the parent or child of the active one (keepAssets): back home from the sandbox keeps
+// the sandbox's art, a third realm entering frees it (Assets.unloadRealm). That is wider than the World residency above,
+// which keeps only the parent.
+//
 // Timing (this.last): ms is the swap's own work (save, teardown, generation, build, setWorld, warm-up, placement), not the
 // fades nor the frame the loading card waits for; genMs the generation (0 for a resident parent); buildMs the build,
 // setWorld (every module's onWorld) and the warm-up.
-import { G } from '../core.js';
+import { G, addTrack, addAmbience } from '../core.js';
 import { EV } from '../events.js';
 import { Assets } from '../assets.js';
 import { attachPost } from '../world-post.js';
 import { buildWorldView } from '../world-view.js';
 import { REALMS, generateRealm } from './index.js';
 import { walkableNear, bootRealm, savedRealm } from './place.js';
+import { portalState, portalDest, WALK_HOLD, SEEN_R } from '../portals.js';
+import { requestBundle } from '../pwa.js';
 
 const FADE = 0.35;   // s, the fade out and the fade in
 const now = () => performance.now();
@@ -30,6 +39,18 @@ const now = () => performance.now();
 const paint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 const modOf = (game, name) => (game.modules || []).find((m) => m && m.name === name) || null;
 const realmOf = (W) => (W && W.realm) || 'home';
+const _pt = { x: 0, y: 0, z: 0 };
+/** realm ids whose tracks and beds are registered this page (once per page) */
+const sounded = new Set();
+/** S-028: realm R's own music and ambience (`tracks { name: def }`, `beds { name: bed }`) go to G.audio before its
+ *  first build, so js/audio.js never grows by a land's music; a bad one is refused by G.audio with a warning (the
+ *  region's track then stays whatever played). Every way into a realm runs this: enter(), a portal, Continue, ?realm= */
+export function registerRealmAudio(R) {
+  if (!R || sounded.has(R.id)) return;
+  sounded.add(R.id);
+  for (const [name, def] of Object.entries(R.tracks || {})) addTrack(name, def);
+  for (const [name, bed] of Object.entries(R.beds || {})) addAmbience(name, bed);
+}
 
 export class RealmManager {
   /** 'swap' (the in-page swap) or 'reload' (debug loads only: enter() reloads the page with ?realm=<id> instead) */
@@ -44,6 +65,12 @@ export class RealmManager {
     this.busy = false;
     this.saveHold = false;       // true while Continue / ?realm= is still on home before its swap places Pip
     this.boot = G.debugAllowed ? bootRealm(location.search, REALMS) : null;   // ?realm=<id>&spawn=<id>, taken once
+    this.lastPortal = null;      // the portal record Pip last went through (S-026)
+    this.sinceArrive = Infinity; // s of fixed steps since Pip last arrived in a realm (the walk-in hold-off)
+    this.seen = new Set();       // portal ids already reported by EV.PORTAL_SEEN this page session
+    this.seeT = 0;
+    // S-029: a portal first seen asks the service worker for its bundle (the portal's `bundle`, else its target realm)
+    if (game.events) game.events.on(EV.PORTAL_SEEN, (e) => { const b = e && (e.bundle || e.realm); if (b && b !== 'home') requestBundle(b); });
   }
   /** the active realm's id */
   get id() { return realmOf(this.game.world); }
@@ -123,10 +150,10 @@ export class RealmManager {
     g.fadeHold();
     g.ui.showRealmCard(R.name, id);   // 2: the loading card
     await paint();
-    // 5 (ahead of the teardown, so the world is never half gone while the network works): the realm's bundle (S-029)
-    if (typeof Assets.loadRealm === 'function') {
-      try { await Assets.loadRealm(id); } catch (e) { if (G.debugOn) console.warn('[Starseed] realm assets ' + id, e); }   // missing keys fall back
-    }
+    // 5 (ahead of the teardown, so the world is never half gone while the network works): the realm's bundle (S-029):
+    // the service worker caches it for offline play (not awaited: the assets load from the network or the cache anyway)
+    if (id !== 'home') requestBundle(id);
+    try { await Assets.loadRealm(id); } catch (e) { if (G.debugOn) console.warn('[Starseed] realm assets ' + id, e); }   // missing keys fall back
     const r = this.swap(id, spawnId, o);   // 3, 4, 6, 7, 8
     this.saveHold = false;
     g.ui.hideRealmCard();
@@ -134,6 +161,7 @@ export class RealmManager {
     const done = () => {
       this.busy = false;
       g.player.frozen = false;
+      this.sinceArrive = 0;
       g.events.emit(EV.REALM, { id, prev, spawn: this.lastSpawn, how });
       if (G.debugOn) console.log(`[Starseed] realm ${id} in ${r.ms.toFixed(0)} ms (generate ${r.genMs.toFixed(0)}, build ${r.buildMs.toFixed(0)})`);
     };
@@ -155,6 +183,7 @@ export class RealmManager {
   swap(id, spawnId, o = {}) {
     const g = this.game, R = REALMS[id], prevW = g.world, prev = realmOf(prevW);
     const t0 = now();
+    registerRealmAudio(R);                                      // its tracks and beds, before the region plays one
     if (o.save !== false) g.save(true);                         // 3: the realm Pip leaves, his spot there
     // 4: teardown, unless the realm left is the new one's parent (then it is kept, out of the scene)
     g.resetEntities();
@@ -171,6 +200,7 @@ export class RealmManager {
       prevW.regrowList = null;
       if (this.resident && !back && realmOf(this.resident) !== R.parent) this.disposeResident();
     }
+    this.keepAssets(id, prev);                                  // (S-029) the realm assets leaving go before the new view is built
     // 6: the resident parent again, or a new World (home again from its seed, with its post-pass solids)
     const tGen = now();
     let W, built = null;
@@ -185,9 +215,6 @@ export class RealmManager {
     if (!built) built = buildWorldView(W, g.scene);
     g.regrow = W.regrowList || [];
     W.regrowList = null;
-    if (R.debug && typeof W.debugPortals === 'function' && !W.interact.some((it) => it.kind === 'portal-debug')) {
-      for (const p of W.debugPortals()) W.addInteract('portal-debug', p.x, p.z, { name: p.name, to: p.to, spawn: p.spawn, h: 1.4, r: 1.6 });
-    }
     const tWorld = now();
     g.setWorld(W, built);
     const worldMs = now() - tWorld;
@@ -216,11 +243,61 @@ export class RealmManager {
     return this.last;
   }
 
-  /** the arrival region's name card: home's region under Pip (its banner rules, game.updateRegion); another realm (no
-   *  region tables until S-027) shows the realm's name */
+  // ------------------------------------------------------------------ portals (S-026)
+  /** take Pip through portal p (open: portalState): to its destination (a debug force's included), how 'portal' */
+  usePortal(p) {
+    const to = portalDest(p);
+    this.lastPortal = p;
+    return this.enter(to.realm, to.spawn, 'portal');
+  }
+  /** each fixed step (js/portals-mod.js afterStep): a walk-in portal (how 'walk' / 'climb') takes Pip through when he
+   *  stands grounded inside its radius, it is open, WALK_HOLD s have passed since he arrived and a swap may start now
+   *  (refuse(): a refused swap just waits for a later step, with no toast) */
+  stepPortals(dt) {
+    this.sinceArrive += dt;
+    const g = this.game, W = g.world, pl = g.player;
+    if (this.busy || this.sinceArrive < WALK_HOLD || !g.S || !W || !W.portals || !W.portals.length || !pl.grounded) return null;
+    let ctx = null;
+    for (const p of W.portals) {
+      if ((p.how !== 'walk' && p.how !== 'climb') || Math.hypot(pl.pos.x - p.x, pl.pos.z - p.z) > p.r) continue;
+      if (portalState(p, g.S, ctx || (ctx = g.talkCtx())) !== 'open' || this.refuse()) continue;
+      return this.usePortal(p);
+    }
+    return null;
+  }
+  /** each frame after the camera (js/portals-mod.js afterCamera): the first time an open portal is within SEEN_R m of Pip
+   *  and its point 1 m up is inside the view frustum (game.frustum, set from this frame's camera), EV.PORTAL_SEEN { id,
+   *  bundle, realm } (its target realm; the constructor turns it into a bundle cache request, S-029). Checked 4 times a
+   *  second */
+  seePortals(dt) {
+    const g = this.game, W = g.world;
+    if ((this.seeT -= dt) > 0 || this.busy || g.state !== 'play' || !g.S || !W || !W.portals || !W.portals.length) return;
+    this.seeT = 0.25;
+    const pl = g.player.pos;
+    let ctx = null;
+    for (const p of W.portals) {
+      if (this.seen.has(p.id) || Math.hypot(p.x - pl.x, p.z - pl.z) > SEEN_R) continue;
+      if (portalState(p, g.S, ctx || (ctx = g.talkCtx())) !== 'open') continue;
+      _pt.x = p.x; _pt.y = (p.y ?? W.ground(p.x, p.z)) + 1; _pt.z = p.z;
+      if (!g.frustum || !g.frustum.containsPoint(_pt)) continue;
+      this.seen.add(p.id);
+      g.events.emit(EV.PORTAL_SEEN, { id: p.id, bundle: p.bundle ?? null, realm: portalDest(p).realm });
+    }
+  }
+
+  /** S-029: after a swap from `prev` to `id`, the realms whose tagged assets stay loaded are `id` and, when one is the
+   *  other's parent, `prev`; every other loaded realm's assets are disposed (Assets.unloadRealm) */
+  keepAssets(id, prev) {
+    const R = REALMS[id], P = Object.hasOwn(REALMS, prev) ? REALMS[prev] : null, keep = new Set([id]);
+    if (prev !== id && (R.parent === prev || (P && P.parent === id))) keep.add(prev);
+    for (const r of [...Assets.realms]) if (!keep.has(r)) Assets.unloadRealm(r);
+  }
+
+  /** the arrival region's name card: the region under Pip from the world's own region table (S-027; game.updateRegion's
+   *  banner rules, shown even for a region seen before); a world without a region table shows the realm's name */
   arrivalCard(R) {
-    const g = this.game;
-    if (R.id === 'home') { g.regionCard = true; return; }
+    const g = this.game, RS = g.world && g.world.regions;
+    if (R.id === 'home' || (Array.isArray(RS) && RS.length)) { g.regionCard = true; return; }
     if (g.ui.showBanner) g.ui.showBanner(R.name, '');
   }
 

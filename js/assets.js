@@ -11,6 +11,10 @@
 //   tex('grass') returns grass_hd (full or lo, whichever is loaded) → grass → a solid colour.
 // - billboards (new section): ClampToEdge, mipmaps, sRGB (clouds, horizon isles, sun, moon).
 // - atlas: a JSON file of named cells loaded with the image → Assets.atlas[key] (texture.userData.atlas).
+// - realm (S-029): an entry tagged realm: '<realmId>' (its file under assets/realms/<realmId>/, the realm's PWA bundle)
+//   belongs to that realm. loadAll and loadDeferred skip it until Assets.loadRealm(id) loads the realm's entries (the
+//   same loaders and HD policy; RealmManager.run, before the swap); Assets.unloadRealm(id) disposes them again when the
+//   realm leaves the resident set (RealmManager.keepAssets). Assets.realms holds the loaded realm ids.
 // ?noassets=<csv> hides sections (textures, billboards, models, sprites, ui), 'hd' (every *_hd key) or single keys.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -26,6 +30,10 @@ const SOLID = { grass: '#8ccf63', forest: '#5f9a4f', meadow: '#a9da78', sand: '#
 const entry = (v) => (v ? (typeof v === 'string' ? { src: v } : v) : null);
 function srcOf(v) { const e = entry(v); return e ? e.src : null; }
 const isHd = (k) => /_hd$/.test(k);
+/** the realm an entry belongs to (its `realm` tag), or null for core */
+const realmOf = (e) => (e && typeof e.realm === 'string' && e.realm ? e.realm : null);
+/** a realm-tagged entry whose realm is not loaded now (loadAll / loadDeferred / lowerQuality leave it alone) */
+const parked = (e) => { const r = realmOf(e); return !!r && !Assets.realms.has(r); };
 const listeners = [];
 const inflight = new Map();
 const solidCache = new Map();
@@ -40,6 +48,7 @@ export const Assets = {
   noassets: [],         // the ?noassets tokens
   hdOk: true,           // HD textures allowed (loadAll; re-evaluated when settings.quality changes)
   lowRes: false,        // low quality / phone: entries with `lo` use it
+  realms: new Set(),    // realm ids whose tagged entries are loaded (loadRealm), until unloadRealm
   /** manifest entry ({ src, ... }) or null when absent / disabled */
   entry(section, key) { const M = window.ASSET_MANIFEST || {}; return this.failed.has(section + '.' + key) ? null : entry(M[section] && M[section][key]); },
   /** file URL of a present key (null when absent, disabled or failed): for <img> / CSS users */
@@ -67,6 +76,13 @@ export const Assets = {
    *  once the policy allows the full file) after the title is up; never rejects → { loaded: [keys], failed: [keys] };
    *  arrivals notify onTex listeners */
   loadDeferred(keys = null) { return loadDeferred(keys); },
+  /** S-029: load every entry tagged realm `id` (textures and billboards with the HD policy, models; one that failed on
+   *  an earlier call is tried again) and keep them until unloadRealm(id); never rejects → { loaded: [keys], failed: [keys] } once done (a missing file is absent: its
+   *  fallback applies). Arrivals notify onTex listeners */
+  loadRealm(id) { return loadRealm(id); },
+  /** S-029: dispose realm `id`'s tagged textures, billboards and models and drop them from the cache (a later
+   *  loadRealm fetches them again, retrying any that failed) → the keys dropped */
+  unloadRealm(id) { return unloadRealm(id); },
 };
 G.assets = Assets;
 
@@ -122,6 +138,7 @@ async function loadTexture(section, key, e, lo = wantLo(key, e), replace = false
     try { const r = await fetch(aj); if (!r.ok) throw new Error(r.status); atlas = t.userData.atlas = await r.json(); }
     catch (err) { Assets.missing.push(section + '.' + key + ' atlas (' + (err && err.message) + ')'); }
   }
+  if (parked(e)) { t.dispose(); return null; }                 // its realm was unloaded while the file was in flight
   const cur = Assets[section][key];
   if (lo && cur && !cur.userData.lo && !replace) return null;   // (replace: the quality was lowered, see lowerQuality)
   Assets[section][key] = t;
@@ -139,7 +156,7 @@ function loadDeferred(keys) {
   for (const sec of ['textures', 'billboards']) {
     for (const [k, v] of Object.entries(M[sec] || {})) {
       const e = entry(v);
-      if (!e || !e.src || Assets.failed.has(sec + '.' + k)) continue;
+      if (!e || !e.src || Assets.failed.has(sec + '.' + k) || parked(e)) continue;
       const cur = Assets[sec][k], lo = wantLo(k, e);
       if (cur && !(cur.userData.lo && !lo)) continue;           // loaded (a lo copy waits until the full file is allowed)
       if (!(keys ? keys.includes(k) : deferredOf(k, e) || cur)) continue;
@@ -178,13 +195,87 @@ function lowerQuality() {
   const swap = [];
   for (const [k, v] of Object.entries(M)) {
     const e = entry(v), cur = Assets.textures[k];
-    if (isHd(k) && e && e.lo && cur && !cur.userData.lo && !Assets.failed.has('textures.' + k + '|lo')) swap.push([k, e]);
+    if (isHd(k) && e && e.lo && cur && !cur.userData.lo && !parked(e) && !Assets.failed.has('textures.' + k + '|lo')) swap.push([k, e]);
   }
   return Promise.all(swap.map(([k, e]) => loadTexture('textures', k, e, true, true).then((t) => {
     if (!t) return;
     inflight.delete('textures.' + k);   // a later raise loads the full file again (its old promise holds the replaced one)
     for (const fn of listeners.slice()) { try { fn(k, t, 'textures'); } catch (err) { /* a listener never breaks loading */ } }
   }, () => { Assets.failed.add('textures.' + k + '|lo'); Assets.missing.push('textures.' + k + ' lo (failed)'); })));
+}
+
+let gltfLoader = null;
+/** one GLB model → Assets.gltf[k] (never rejects: a failure records the key as absent) */
+function loadModel(k, v) {
+  if (!gltfLoader) {
+    gltfLoader = new GLTFLoader();
+    try { gltfLoader.setMeshoptDecoder(MeshoptDecoder); } catch (e) { /* optional */ }
+  }
+  return gltfLoader.loadAsync(srcOf(v)).then((g) => {
+    if (!g || !(g.scene || (g.scenes && g.scenes[0]))) throw new Error('no scene');
+    if (parked(entry(v))) return false;                        // its realm was unloaded while the file was in flight
+    Assets.gltf[k] = g;
+    Assets.modelInfo[k] = { height: (v && v.height) || 1 };
+    return true;
+  }).catch(() => { absent('models', k, 'failed'); return false; });
+}
+
+/** the manifest keys tagged realm `id`: [section, key, entry] */
+function realmEntries(id) {
+  const M = window.ASSET_MANIFEST || {}, out = [];
+  for (const sec of ['textures', 'billboards', 'models']) {
+    for (const [k, v] of Object.entries(M[sec] || {})) { const e = entry(v); if (e && e.src && realmOf(e) === id) out.push([sec, k, e, v]); }
+  }
+  return out;
+}
+
+async function loadRealm(id) {
+  Assets.realms.add(id);
+  const all = realmEntries(id);
+  // every entry tries again: one that failed on an earlier entry (offline before its bundle was cached) may load now.
+  // Loaded keys and loads still in flight are left alone
+  for (const [sec, k] of all) {
+    for (const s of [sec + '.' + k, sec + '.' + k + '|lo']) if (Assets.failed.has(s)) { Assets.failed.delete(s); inflight.delete(s); }
+  }
+  const texKeys = all.filter(([sec]) => sec !== 'models').map(([, k]) => k);
+  const models = all.filter(([sec, k]) => sec === 'models' && !Assets.gltf[k] && !Assets.failed.has('models.' + k));
+  const [tex, ok] = await Promise.all([
+    texKeys.length ? loadDeferred(texKeys) : { loaded: [], failed: [] },
+    Promise.all(models.map(([, k, , v]) => loadModel(k, v))),
+  ]);
+  const loaded = tex.loaded.slice(), failed = tex.failed.slice();
+  models.forEach(([, k], i) => (ok[i] ? loaded : failed).push(k));
+  return { loaded, failed };
+}
+
+function unloadRealm(id) {
+  Assets.realms.delete(id);
+  const dropped = [];
+  for (const [sec, k] of realmEntries(id)) {
+    const id0 = sec + '.' + k;
+    // a later visit loads (and retries) every key again: it may be cached or online by then
+    for (const s of [id0, id0 + '|lo']) { inflight.delete(s); Assets.failed.delete(s); }
+    if (sec === 'models') {
+      const g = Assets.gltf[k];
+      if (!g) continue;
+      (g.scene || (g.scenes && g.scenes[0])).traverse((o) => {
+        if (!o.isMesh) return;
+        o.geometry.dispose();
+        const ol = olByGeo.get(o.geometry);
+        if (ol) ol.dispose();
+        for (const m of [].concat(o.material || [])) { if (m.map) m.map.dispose(); m.dispose(); }
+      });
+      delete Assets.gltf[k]; delete Assets.modelInfo[k]; delete templCache[k];
+      dropped.push(k);
+      continue;
+    }
+    const t = Assets[sec][k];
+    if (!t) continue;
+    t.dispose();
+    delete Assets[sec][k]; delete Assets.atlas[k];
+    dropped.push(k);
+  }
+  return dropped;
 }
 
 function proceduralRockTexture() {
@@ -248,26 +339,19 @@ export async function loadAll(renderer, onProgress) {
   for (const sec of ['textures', 'billboards']) {
     for (const [k, v] of Object.entries(M[sec] || {})) {
       const e = entry(v);
-      if (!e || !e.src || deferredOf(k, e)) continue;  // deferred keys come after the title (loadDeferred)
+      if (!e || !e.src || deferredOf(k, e) || realmOf(e)) continue;  // deferred keys come after the title (loadDeferred), realm keys with their realm (loadRealm)
       // a missing lo falls back to the full file (never for an _hd key HD is not allowed for)
       const lo = wantLo(k, e), full = () => (lo && !(isHd(k) && !Assets.hdOk) ? loadTexture(sec, k, e, false) : Promise.reject());
       jobs.push(() => loadTexture(sec, k, e, lo).catch(full).catch(() => absent(sec, k, 'failed')));
     }
   }
-  const gl = new GLTFLoader();
-  try { gl.setMeshoptDecoder(MeshoptDecoder); } catch (e) { /* optional */ }
   for (const [k, v] of Object.entries(M.models || {})) {
-    const src = srcOf(v);
-    if (!src) continue;
-    jobs.push(() => gl.loadAsync(src).then((g) => {
-      if (!g || !(g.scene || (g.scenes && g.scenes[0]))) throw new Error('no scene');
-      Assets.gltf[k] = g;
-      Assets.modelInfo[k] = { height: (v && v.height) || 1 };
-    }).catch(() => absent('models', k, 'failed')));
+    if (!srcOf(v) || realmOf(entry(v))) continue;
+    jobs.push(() => loadModel(k, v));
   }
   for (const [k, v] of Object.entries(M.ui || {})) {
     const e = entry(v);
-    if (!e || !e.src || !(k === 'title' || e.eager)) continue;   // other UI images load where they are shown
+    if (!e || !e.src || realmOf(e) || !(k === 'title' || e.eager)) continue;   // other UI images load where they are shown
     jobs.push(() => new Promise((res) => {
       const im = new Image();
       im.onload = () => { Assets.images[k] = im; res(); };

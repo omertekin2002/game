@@ -74,11 +74,13 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/world.js`, `js/world-const.js`, `js/props.js`, `js/models.js`, `js/world-mod.js` | world generation, prop and character models, module `wp9-world` (landmarks, signs, lamps, animation, culling of world-space meshes) | §9, [WP9](wp/WP9.md) |
 | `js/realms/index.js`, `js/realms/world-realm.js`, `js/realms/recipes/*.js` | the realm registry (S-018, `docs/roadmap/bible/systems.md#realm-registry`): `REALMS` (pure data), `generateRealm(id, o)`, `decorateHome`, `RealmWorld` (a `World` built by a recipe pipeline), `RECIPES`; the hidden 96 m debug `sandbox` recipe. Main boots through `generateRealm('home', { seed })` (unit-tested in `tests/realms.test.js`; frozen prints in `tests/fixtures/realm-prints/<id>.json`, written by `tools/realm-print.mjs`) | §9a |
 | `js/realms/manager.js`, `js/realms/place.js` | the realm swap (S-021, `docs/roadmap/bible/systems.md#realm-swap`): `RealmManager` (`game.realms`, `G.realms`): `enter(id, spawnId, how)` and its refusals, the resident parent, `afterSession`, `homeNow`, `last`; `place.js` (pure, `tests/realm-swap.test.js`): `walkableNear`, `savedRealm`, `bootRealm`, `realmSave` | §9a |
+| `js/portals.js`, `js/portals-mod.js`, `js/content/portals.js` | portals (S-026, `docs/roadmap/bible/systems.md#portals`): `portalState(p, S, ctx)` → `hidden` / `locked` / `open`, `portalDest`, the debug force and `showHidden` (pure; unit-tested in `tests/portals.test.js`); module `portals` (the walk-in check each fixed step and first sight each frame, both in `RealmManager`; `G.debug.portals`); `HOME_PORTALS`, the home portal table `placePortals` places (content lint in `tests/content.test.js`) | §9.2, §9a |
+| `js/realms/palettes.js`, `js/realms/fallbacks.js` | the realm palettes (S-027, `docs/roadmap/bible/art-audio.md#palettes`): `PALETTES`, `paletteOf`, `skyFrom`, `cloudFrom`, `fogOf`, `waterOf`, `HOME_LAYERS` (pure; `tests/palettes.test.js`); every manifest key's fallback code `FALLBACKS` (S-029b; `tests/assets.test.js`) | §9a.7, §14.1 |
 | `js/world-view.js` | the world's GPU view (S-019): `buildWorldView(W, scene)` → `{ terrain, water, scenery }` (main boots through it), `rebuildWorldView(game, o)`: disposes all three (`buildTerrain` / `buildWater` → `{ …, dispose() }`, `Scenery.dispose()`: what each build made, recorded with `own()`; shared materials and cached models stay), builds them again from the same World and hands them to `game.setWorld` (S-020: the core's world-bound state and, unless `o.modules === false`, every module's `onWorld` rebuild), then the WP7 warm-up; `G.debug.world.rebuild(o)` | §9a |
 | `js/world-post.js` | `attachPost(W)`: post-pass solids become colliders after generation (`POST_LISTS`) | §9.5 |
 | `js/gates.js` | gate objects as pure data (S-013): `GATES` (the thornvine row: tool, hits, wither, line, cue), `gateFlag(id)` → `gate:<id>`, the home rings `THORNS` and `THORN_RING`, `thornCut(S, id)` | §9.5, §10 |
 | `js/combat.js`, `js/targeting.js`, `js/interact.js`, `js/spawn.js` | sword hit test, damage, kills, hurt, dizzy; module `wp4-targeting` (lock-on, aim friction, crosshair interaction); gameplay input, talk, shop, chests, pedestal, sim-time scheduler; spawner | §10, [WP4](wp/WP4.md) |
-| `js/entities.js`, `js/bosses.js`, `js/fight.js`, `js/npcs.js`, `js/fx-ground.js`, `js/actors-mod.js`, `js/audio-bus.js`, `js/audio.js` | enemies and projectiles, bosses, boss fights, villagers, ground telegraphs, module `wp5-actors`, event-driven audio, the sound engine | §10, §14.4, [WP5](wp/WP5.md) |
+| `js/entities.js`, `js/ai/`, `js/bosses.js`, `js/fight.js`, `js/npcs.js`, `js/fx-ground.js`, `js/actors-mod.js`, `js/audio-bus.js`, `js/audio.js` | enemies and projectiles, enemy archetypes, bosses, boss fights, villagers, ground telegraphs, module `wp5-actors`, event-driven audio, the sound engine | §10, §14.4, [WP5](wp/WP5.md) |
 | `js/cutscenes.js` | pedestal and ending cutscenes (the bloom watchers), world anchors, and the scene runtime (S-034, `SceneMixin`): `playScene` / `replayScene` with a queue of 2 that waits for `calm`, the shot presets, `say` boxes (one box per speaker run), poses, fades, `SCENE_EVENTS`, skip to the same save state, `EV.SCENE_END` | §7.5, §15c, [WP1](wp/WP1.md) |
 | `js/scenes.js` | scene scripts (S-034, `docs/roadmap/bible/systems.md#scenes`): `addScenes` / `getScene` / `allScenes`, `SceneRun` (step order, `skipRest`, replay drops flags, `after` and save-changing emits), `stepEffects` ('next' numbering), `canStart` (`when` + `calm`), `NO_REPLAY`; the scripts are `js/content/scenes/<realm>.js` (the Catchers' handovers since S-034) (pure; unit-tested in `tests/scenes.test.js`, the scene lint in `tests/content.test.js`) | §15c |
 | `js/act1-mod.js` | module `act1` (Act I deepened): when the Great Tree's seed boughs blossom (S-009; the boughs are built by `Scenery.buildBoughs` in `js/scatter.js`), `G.debug.tree`; the music refresh on the Place beat (S-010); the healed regions (S-011: when each region heals and its sound, the lighthouse lamp's day state until `nellHome`, the Cairn crystal's night pulse and hum; Scenery draws the fairy rings and the warm spring, `Scenery.buildRings` / `buildSpring`, wp9-world the glow-moss, the lamp room's day glow, the day beam and the crystal pulse, `healSet`), `G.debug.heal`; the thornvine rings (S-013: each ring from the save on a session, the first-person rustle cue; `combat.js` `swingThorns` / `cutThorn` cut them, `interact.js` `openPouch` opens the gem pouch, `Scenery.buildThorns` draws them), `G.debug.thorns` | §6 |
@@ -177,6 +179,7 @@ fire from fixed steps: render-side listeners should record what happened and do 
 | `INTERACT` | `interact` | `{ kind, target }` |
 | `TOOL` | `useTool` (S-035b, §15d) | `{ id }`: the tool a press of `tool` used (the context tool, else the equipped one) |
 | `QUEST` | module `quests` (S-036, §15e) | `{ id, step, done }`: a quest started (`step: 0`) or moved on (`step`: an integer or `'done'`) |
+| `PORTAL_SEEN` | `RealmManager.seePortals` (S-026, §9a.6) | `{ id, bundle, realm }`: an open portal first within 40 m of Pip and in view (once per page session); `bundle` is the record's (or null), `realm` its destination (`portalDest`, S-029a). `RealmManager` caches `bundle \|\| realm` (§14.5) |
 | `TALK_START` / `TALK_END` | talk, session intro | `{ npc }` |
 | `SHOP_OPEN` / `SHOP_CLOSE` / `CHEST_OPEN` | Miso / chests | `{}` / `{}` / `{ chest }` |
 | `CUTSCENE_START` / `CUTSCENE_END` | cutscenes, boss intro, scene scripts | `{ type: 'place'\|'ending'\|'bossIntro'\|'scene', id }` (`id`: the scene's, for `'scene'`) |
@@ -418,6 +421,7 @@ streams, so the main stream (and with it the scatter) of a seed stays stable.
 | `W.lanterns [{ id: 'lantern1'…'lantern4', kind: 'lantern', x, y, z, rot, paper: { x, y, z }, at }]` | Mayor Ribbit's parade lanterns (`at`: `altar`, `signpost`, `shop`, `meadow`). `placeLanterns()` runs last in `generate()`, after `placeShells()`, on its own RNG (`seed × 53 + 7`) with the same guarantees: nothing added to any other list (a lantern has no collider), `W.walk` / `W.reach` restored. Each spot is inside `TUNE.world.paradeR − 6` of the plaza centre, flat (slope < 0.45), ≥ 2.2 m off the paths and off the z = 9 test line, clear of solids, colliders, bridges, chests, interactables, NPC spots and the spawn, ≥ 8 m from the others and reachable; 160 random tries per centre, then a 0.5 m scan (the Meadow spot tries four points along its path). `generateWorld(seed, { lanterns: false })` skips the pass. Not interactables: `tickErrands` lights them |
 | `W.secrets [{ id, landmark, kind: 'secret', x, y, z, rot, at }]` | The landmark keepsakes (`SECRETS` in `js/data.js`: `acorn` woods, `stone` peaks, `bottle` shores, `pouch` meadow; none at the Great Tree). `placeSecrets()` runs last in `generate()`, after `placeLanterns()`, as a pure scan with no RNG draws and the same guarantees: nothing added to any other list (a keepsake has no collider), `W.walk` / `W.reach` restored. Each spot is on rings 0.6–3 m outside its landmark's collider (`prop.r`), every 5°: dry, walkable (slope < 0.7), off bridges and arenas, clear of every solid and collider but its own landmark's (by 0.5 m), of chests, interactables, NPC spots, rainbow shells and parade lanterns, and reachable. The lowest cost wins: the angle (`at`, rad) off the side away from the region's path (the lighthouse: toward the nearest sea), then 0.35 per metre out. Only with nothing valid within 3 m (the cairn's needle summit, unreachable on most seeds) does it widen out to 40 m (`SECRET_RING`), so the stone lies as close below the cairn as Pip can stand. `rot`: facing out from the landmark. `generateWorld(seed, { secrets: false })` skips the pass. Not in `W.interact`: `interactables()` offers the ones not found |
 | `W.reasons [{ id, kind, x, y, z, rot, attach?, local?, solid?, rings? }]` | The Catchers' kind reasons (S-004, `docs/roadmap/bible/atlas-home.md#placeReasons`), in this save-stable order: `home:reason-grumble-2`, `-1`, `-3` (`nightlight`: three unlit night-lights 1.2 m apart along the Woods arena sign's facing, the middle one 1.5–3.5 m from the sign on its side away from the path), `home:reason-rings` (`rings`: per woods clearing, the indices of the `glowshroom` deco within 2.2 m of its fairy ring; data only until S-011), `home:reason-pinch-spyglass` and `-tally` (`attach: 'shores'`: on the lighthouse gallery at r 1.3 m, bearing 200°, and on its door; positions go through the landmark's model transform, `LIGHTHOUSE` in `js/props.js`), `home:reason-frost-scarf` (`solid: { r: 0.5 }`) and `-cradle`, ≥ 20 m from the Peaks arena centre, then entry 9, `home:heal-spring` (`spring`: the warm spring of the healed Peaks, S-011, ≥ 20 m from the Peaks arena centre within 8 m of (arena − 18, arena + 13); appended last, so entries 1-8 and their draws are unchanged and prints stay the same; not an interactable, Scenery draws it once the Frost Starseed is placed). `placeReasons()` runs after `placeSecrets()` on its own stream `RNG(seed × 67 + 13)` with the atlas default rule (dry, walkable, slope < 0.5, off the path band, off bridges and arenas, clear of solids, colliders, chests, interactables, NPC spots and every earlier pass item, reachable); nothing added to any other list, `W.walk` / `W.reach` restored. `generateWorld(seed, { reasons: false })` skips it. `attachPost(W)` (`js/world-post.js`, called by `main.js` only) adds the scarf rock's circle collider (kind `post`) after generation, so prints and walk are unchanged. The middle night-light, the tally and the cradle are interactables of kind `reason` (`Look`, `REASONS` in `js/data.js`) |
+| `W.portalAnchors [{ id, x, y, z, r: 1.2, facing, to: { realm, spawn }, how: 'use', verb, name, needs, locked: null, bundle, back }]` | The home portals (S-026, `docs/roadmap/bible/atlas-home.md#placePortals`), in `HOME_PORTALS` order (`js/content/portals.js`, append-only): `home:well` (the well), `home:cottage1`-`5` (the five house doors, `W.houses` order), `home:lighthouse` (the `shores` landmark's door through its transform, `LIGHTHOUSE.door`), `home:miso_back` (the shop door), `home:windmill_gate`. `placePortals()` runs after `placeThorns()` on its own stream `RNG(seed × 61 + 11)`; only the root-gate draws: `postNear(meadow windmill + 7 m on bearing 315° (0 = north = −Z, clockwise), 0, 5)` where the default rule holds, ≥ 2 m from every earlier pass item, with its back spawn walkable and reached. Each record's `back` spawn goes into `W.spawns` (1.5 m out on its facing side; for records 1-8, when that point fails, the nearest bearing within ±90° at 1.5-3 m). Its reach is `postWalkWith(postSolids(['reasons', 'thorns']))`. `generateWorld(seed, { portals: false })` skips it. It adds no prop, collider or interactable; `W.portals` is assembled from it at the end of `generate()`. None is offered in play until its realm is in `REALMS` (§9a.6) |
 | `W.thorns [{ id, region, kind: 'thornvine', x, y, z, solid: { r: 1.9, h: 1.1 }, cache: { gems: 15 } }]` | The thornvine rings the Shiny Sword cuts (S-013, `docs/roadmap/bible/atlas-home.md#placeThorns`), in this save-stable order: `home:thorn-woods`, `-peaks`, `-shores`, `-meadow` (`THORNS` in `js/gates.js`: anchors (−22, −60), (85, 30), (30, 95), (−80, 40)). `placeThorns()` runs after `placeReasons()` on its own stream `RNG(seed × 71 + 17)`: `postNear(anchor, 0, 14)` (the ring doubled when nothing is valid) where the default rule (`postOk`) holds in the anchor's region, every 1 m cell centre within 2.4 m is walkable, reached and clear of solids and colliders (1 m), interactables and NPC spots (2.5 m), ≥ 6 m from chests and ≥ 2 m from every earlier pass item. Its reach is `postWalkWith(postSolids(['reasons']))`: a copy of the shared walk grid with the scarf rock stamped in. `generateWorld(seed, { thorns: false })` skips it. `attachPost` gives each ring a circle collider of kind `thornvine` from the highest ground under it to 1.1 m above; a cut ring's collider goes inactive. The pouch at the centre is an interactable of kind `pouch` (`Open · Gem pouch`) once the ring is cut, until `S.chests[id]`; it is no `W.chests` entry |
 
 **9.3 Colliders.** `W.colliders`, hashed in 4 m cells: `{ x, z, r (bounding), kind, shape: 'circle'|'obb'|'star', hx, hz,
@@ -498,8 +502,10 @@ writes only its own list. The rules:
 | g8 | `placeSecrets` (guard `secrets`) | none (scan) | shipped | `secrets` |
 | 1 | `placeReasons` (guard `reasons`) | 67, 13 (`7151 × 67 + 13` on the home seed) | S-004 | `reasons` |
 | 2 | `placeThorns` (guard `thorns`) | 71, 17 (`7151 × 71 + 17` on the home seed) | S-013 | `thorns` |
+| 3 | `placePortals` (guard `portals`) | 61, 11 (`7151 × 61 + 11` on the home seed) | S-026 | `portalAnchors`, `spawns` (back spawns) |
 
-g1–g5 are the generator's own streams; g6–g8 and rows 1–2 are post-passes. A new pass takes the next row of the atlas
+g1–g5 are the generator's own streams; g6–g8 and rows 1–3 are post-passes (`placePortals` is not in `POST_PASSES` /
+`postpass-prints.json`: its own tests in `tests/world.test.js` cover it). A new pass takes the next row of the atlas
 table; append, never renumber. No two streams collide on seeds 1–200 except the
 generator's own pair at seed 1 (g2 and g5, shipped). To add one: a `place<Name>()` method with the rules above, its
 guard line after the last pass in `generate()`, its list in §9.2, its key in `POST_LISTS` if it has solids, and the
@@ -511,7 +517,8 @@ Every land, dungeon, interior and variant is a **realm**: one loadable World wit
 views and spawns. One realm is active at a time, plus at most one resident parent. Home is today's island, generated by
 the untouched `generateWorld(7151)`. Built in M03 (S-016 - S-022); every land step reads this section. Numbered 9a so
 §10 - §20 keep their numbers. The other sections point here: §2 lists the files, §12 the save's `realm` field and
-Continue, §17 `G.debug.realm` and `G.debug.perf.views`, §18 the `realm` suite.
+Continue, §17 `G.debug.realm` and `G.debug.perf.views`, §18 the `realm` suite. M04 added the portals (9a.6, S-026) and each realm's own
+look and sound (9a.7, S-027 / S-028); its saves, conditions, bundles and chapter tests are §12, §12a, §14.5 and §18a.
 
 **9a.1 The realm contract.** What code may read on any `W` (`game.world`), whatever the realm:
 
@@ -519,10 +526,10 @@ Continue, §17 `G.debug.realm` and `G.debug.perf.views`, §18 the `realm` suite.
 |---|---|
 | `W.realm` | the realm id (`'home'` from `decorateHome`; a `RealmWorld` sets it from `R.id`). Code that is home-only checks `W.realm !== 'home'` (a missing `realm` reads as home: `(W && W.realm) \|\| 'home'`) |
 | `W.size`, `W.half`, `W.n` | the grid (S-017): `size` m square, `half = size / 2`, `n = size + 1` height samples per side, from `new World(seed, { size })` (home 360, sandbox 96). Never read the module constant `SIZE` for a world: water, the minimap and hash keys follow the instance (keys are safe to ±4 km) |
-| `W.spawns { id: { x, z, facing, name?, y } }` | the named arrival points; `REALMS[id].arrive` names the default. Home has `tree` (the old `W.spawn`, facing π). `y` is filled by `anchors()`. `W.spawn` stays the reachability seed and dizzy fallback |
-| `W.portals [ … ]` | the realm's portal records, the `systems.md#portals` shape with a paired `to: { realm, spawn }`; empty everywhere until S-026 (the sandbox's debug way home is an interactable, not a portal, 9a.2) |
-| `W.regions` | **reserved, S-027**: the realm's own region table. Until then a `RealmWorld` fills `reg` with 0 and the runtime treats a non-home realm as having no regions (no region cards, no region music, `game.updateRegion` / `updateMusic` skip it) |
-| `W.palette` | **reserved, S-027**: the realm's palette (fog, sky, terrain tints). Until then every realm renders with home's palette and fog (the `realm` gate only asks that fog is applied) |
+| `W.spawns { id: { x, z, facing, name?, y } }` | the named arrival points; `REALMS[id].arrive` names the default. Home has `tree` (the old `W.spawn`, facing π), then its portals' back spawns (`well`, `cottage_1`-`5`, `lighthouse_door`, `miso_back`, `rootgate`; S-026). `y` is filled by `anchors()`. `W.spawn` stays the reachability seed and dizzy fallback |
+| `W.portals [ … ]` | the realm's portal records (S-026, 9a.6), the `systems.md#portals` shape with a paired `to: { realm, spawn }` and a `back` spawn in this realm; home's nine from `placePortals` (§9.2), a recipe's from `places()` (the sandbox's `sandbox:home`) |
+| `W.regions` | the realm's own region table (S-027), rows shaped like `data.js` `REGIONS` (`id`, `name`, `sub`, `music`, `ambient`, `enemies`, `max`); `W.reg` holds indices into it. Home's is `REGIONS` itself (`decorateHome`, by reference); a `RealmWorld` takes its recipe's static `REGIONS` (the sandbox: one `sandbox` region), else one region named after the realm, and `fillRegions()` fills `reg` (default 0). Every "region Pip is in" lookup reads it (`game.regions`, `atmo` fog, `spawn`, `ambient`, the minimap labels, the region card, debug); `REGION` (home's index enum) and `completion.js` stay home-only. Region visits: home `S.visited[index]` as shipped, elsewhere `S.visited['<realm>:<regionId>']` (`game.visitKey`) |
+| `W.palette` | the realm's look (S-027, `js/realms/palettes.js`, `art-audio.md#palettes`): `PALETTES[R.palette]`. Home's is the shipped values themselves (`TUNE.atmo.fog`, `sky-home.js` `KEYS` / `CLOUD` / `WATER`, the 7 splat keys), so home is unchanged. Consumers: `atmo.js` fog per region (`fogOf`: the palette's row, else `TUNE.atmo.fog`'s), `Sky.onWorld` (sky rows from `skyFrom(KEYS, palette.sky)`, cloud tints from `cloudFrom`, the far sea, `skyFixed`), `terrain.js` (the 7 layer keys and the cliff, each falling back to home's slot texture while its art is missing; the water colours) |
 | `W.genMs`, `W.genT` | generation time and its per-stage laps (home: one lap per pass, `postReach` included; a `RealmWorld`: `terrain`, `regions`, `places`, `reach`, `splat`, `post`) |
 | `W.reach`, `W.walk`, `W.unreachable`, `W.carved` | as on home (§9.1); a recipe must leave `unreachable` empty |
 | `W.props`, `W.deco`, `W.colliders`, `W.interact`, `W.chests`, `W.reserved`, `W.bridges`, `W.lamps`, `W.houses`, `W.npcSpots` | as on home; empty lists (`npcSpots`: `{}`) when the recipe places none |
@@ -547,7 +554,8 @@ gate catches one that does not.
 | `kind` | `overworld`, `cavern`, `sea`, `floating`, `sky`, `crown`, `variant`, `dungeon`, `hollow`, `interior` (`systems.md#realm-kinds`: grid, far plane, time of day; `dungeon` and `hollow` save their entrance, `realmSave`) |
 | `size`, `seed` | the grid in m and the seed (`generateRealm(id, { seed })` overrides it; saves and New Game always use `game.homeSeed` for home) |
 | `recipe` | `'home'` (`generateWorld` + `decorateHome`) or a key of `RECIPES` |
-| `palette`, `music` | ids for S-027 and S-028 (no code reads them yet: home's music comes from its regions) |
+| `palette`, `music` | the palette id (`PALETTES` in `js/realms/palettes.js`, S-027; an unknown id is home's) and the realm's main track id (documentation: what plays is each region's `music`, else `W.palette.music`, `game.updateMusic`) |
+| `tracks`, `beds` | optional `{ name: def }` music tracks and `{ name: bed }` ambience beds the realm brings (S-028, `art-audio.md#music-format`): `RealmManager.swap` registers them with `G.audio.addTrack` / `addAmbience` before the realm's first build, once per page, on every way in (enter, portal, Continue, `?realm=`). The sandbox: `tracks: { sandbox: { from: 'meadow', transpose: 2, bpm: 96, drop: ['perc'] } }` |
 | `hidden`, `debug` | `hidden: true` until the step that makes the realm whole (the close-out checks it); a `debug: true` realm is entered by `?realm=` and Continued in only on a `?debug=1` load (`bootRealm`, `savedRealm`) |
 | `parent` | the realm kept resident while this one is active (9a.3), or `null` |
 | `arrive` | the default spawn id |
@@ -565,7 +573,7 @@ runs a fixed pipeline, each stage lapped in `genT`: `terrain()` (fill `H`, sea l
 `regions()` (default: region 0 everywhere) → `places()` (props, deco, interactables, chests, `spawns`; must set
 `W.spawn`, the reachability seed) → `reachability()` (BFS; targets from `reachTargets()`: every spawn, chest,
 interactable and portal) → `splat(lo, hi)` (default: grass above `hi`, sand below `lo`) → `buildColliderHash` →
-`anchors()` (each spawn's `y`) → `postPasses(o)` (none yet; skipped with `{ postPasses: false }`) → the
+`anchors()` (each spawn's and portal's `y`) → `postPasses(o)` (none yet; skipped with `{ postPasses: false }`) → the
 generation-only arrays dropped, as on home (§9.5). A recipe draws only from `W.rng` (`RNG(seed × 7 + 3)`) and
 `W.noise` (`makeNoise(seed)`) in a fixed order.
 
@@ -610,30 +618,94 @@ The steps (`systems.md#realm-swap`):
 1. Input lock (`player.frozen`), fade out 0.35 s.
 2. The loading card (`ui.showRealmCard(name, id)`: `load_<id>` art when it exists), one painted frame.
 3. Save (`S.realm = { id, spawn }` of the realm left, Pip's spot there; `realmSave`, §12).
-4. Teardown: `resetEntities`; the view disposed, or kept as the resident parent (9a.3).
-5. `Assets.loadRealm(id)` when it exists (S-029); missing keys fall back.
+4. Teardown: `resetEntities`; the view disposed, or kept as the resident parent (9a.3). Then `keepAssets(id, prev)`
+   (S-029): every loaded realm's assets except `id`'s and, when one is the other's parent, `prev`'s are freed
+   (`Assets.unloadRealm`), so the sandbox's art stays back home and goes when a third realm enters.
+5. (Ahead of 3 and 4, under the card: the world is never half gone while the network works) `requestBundle(id)` asks
+   the service worker to cache the realm's bundle (§14.5; also on `EV.PORTAL_SEEN`, for the portal's `bundle` or its
+   target realm), then `await Assets.loadRealm(id)` (S-029); missing keys fall back.
 6. `generateRealm(id)`, or the resident parent again (home from `game.homeSeed`, with `attachPost`).
 7. `buildWorldView` (or re-attach the resident's), `game.setWorld`, home's actors when in play, the WP7 warm-up on the
    new view only.
 8. Pip placed at the spawn on walkable ground (`walkableNear`, ≤ 6 m), facing it (Continue: his saved spot when it is
    walkable and outside an arena); save again, now in the new realm.
 9. Fade in 0.35 s; the arrival card (home: its region card; another realm: its name); `EV.REALM { id, prev, spawn,
-   how }` (`how`: `debug`, `boot`, `continue`, `portal`: the sandbox's debug way home now, S-026's portals later).
+   how }` (`how`: `debug`, `boot`, `continue`, `portal`).
 
 `realms.last = { id, prev, ms, genMs, buildMs, worldMs, warmMs }`: `ms` the swap's own work (steps 3-8, not the fades
 or the card's frame), `buildMs` the build, `setWorld` and warm-up (`worldMs`, `warmMs` its parts); logged under
 `?debug=1`. A swap that throws unlocks the game, gives the realm Pip is still in its view back and fades in (`failed`). Other entries:
 `afterSession(isNew)` (the session's opening fade: `?realm=` once per debug load, else the saved realm on Continue),
 `homeNow()` (home at once, no fade, save or event: New Game, Continue, the in-page tests), `RealmManager.mode =
-'reload'` (debug only: reloads with `?realm=`). The sandbox's way home is an interactable of kind `portal-debug`
-(`SandboxWorld.debugPortals()`, added on entering, never by generation); S-026 replaces it with portal records.
+'reload'` (debug only: reloads with `?realm=`).
 
 **9a.5 Debug hooks and gates.** `G.debug.realm(id, spawn)` → `realms.last` (hidden realms included; runs the fade
 frames itself under the manual clock); a debug load's `?realm=<id>&spawn=<id>`; `G.debug.world.rebuild()`;
 `G.debug.perf.views(id)` (the budget rows at the realm's views, §17). The in-page `realm` suite (§18; CI jobs `realm-1` / `realm-2`)
 gives every `REALMS` entry five gates with no new test code: enter, leave, re-enter 3× with no leaks (not home);
-spawns and portal exits walkable and reached; no module errors in 60 frames; fog applied (far ≤ 300, ≤ 120 for
+spawns, every portal's back spawn and (its realm in `REALMS`) its paired spawn walkable and reached; no module errors in 60 frames; fog applied (far ≤ 300, ≤ 120 for
 `crown`, `dungeon`, `hollow` and `interior`); main ≤ 200 / total ≤ 300 calls and ≤ 1.3 M triangles at each view in both cameras.
+
+**9a.6 Portals** (S-026, `js/portals.js`, `docs/roadmap/bible/systems.md#portals`). A portal is a record in `W.portals`:
+`{ id, x, y, z, r: 1.2, facing, to: { realm, spawn }, how: 'use'|'walk'|'climb'|'sail'|'touch', verb, name, needs,
+locked: null | { needs, say }, bundle, back }`. `portalState(p, S, ctx)` (ctx: `game.talkCtx()`) decides what it is:
+- `hidden` while `needs` fails (`cond.test`), or while `to.realm` is not in `REALMS` or is `hidden` there ("Hidden until
+  whole"). Nothing is offered: a portal standing on an interactable leaves it as shipped (the well Peeks, doors Knock).
+- `locked` while `locked.needs` fails: offered, and Use says `locked.say`.
+- `open` otherwise.
+
+A `use` portal is a targeting candidate of kind `portal` (`js/targeting.js`): one standing on an interactable (within
+0.01 m: the well, a door) takes that interactable's place, aim point and reach; one on nothing (the lighthouse door, the
+root-gate) is aimed like a door with reach `TUNE.combat.portalRange` (1.6 m). Its prompt is `verb · name` (`Enter ·
+Puddle's Grotto`). Use (`game.usePortal`, `js/interact.js`) on an open one sets `realms.lastPortal` and calls
+`realms.enter(to.realm, to.spawn, 'portal')`. A `walk` / `climb` portal is checked each fixed step
+(`RealmManager.stepPortals`, module `portals` `afterStep`): Pip grounded inside `r`, the portal open, at least
+`WALK_HOLD` (1.0 s) of steps since he last arrived in a realm (so he is never bounced back) and `refuse()` clear; a
+refused swap just waits for a later step, with no toast. First sight (`seePortals`, `afterCamera`, 4 times a second):
+an open portal within 40 m of Pip whose point 1 m up is in `game.frustum` emits `EV.PORTAL_SEEN { id, bundle, realm }`
+once per page session (S-029a: `RealmManager` asks the service worker for `bundle`, else the target `realm`, §14.5). `G.debug.portals` (§17): `list()`, `force(id, to?)` (lifts `needs` and the
+hidden-realm rule, `to` replaces the destination; page session only, never saved), `unforce(id?)`, `showHidden(on)`
+(`?debug=1` loads only). Every portal's `needs` and `locked.needs` and every `to.realm` (in `REALMS` or the
+systems.md registry ids, `PLANNED_REALMS`) are linted in `tests/content.test.js`. The sandbox's `sandbox:home` (a
+walk-in portal at (0, 8) to home's `tree`, back `centre`) replaced S-021's `portal-debug` interactable.
+
+**Home's portal records** are the post-pass `placePortals` (§9.2 `W.portalAnchors`; pass row 3 of
+`atlas-home.md#passes`, its own stream `new RNG(7151 * 61 + 11)`, of which only the root-gate draws). They come from
+`HOME_PORTALS` in `js/content/portals.js`, append-only (the row's index is its place in `W.portalAnchors`), with the
+systems ids and realm ids of `systems.md#portal-table` and `#realm-registry` (reconciliation R10, which S-031 also
+applied to `atlas-home.md#placePortals`): `home:well` → `puddles_grotto`, `home:cottage1`-`5` → `cottage_dormy`,
+`cottage_nell`, `cottage_hazel`, `cottage_mochi`, `cottage_thistledown`, `home:lighthouse` → `lighthouse`,
+`home:miso_back` → `miso_back`, `home:windmill_gate` → `rootdeep` (spawn `windmill`). Every one stays hidden until the
+step that builds its realm adds it to `REALMS` and makes it whole.
+
+**To add a portal**: on home, a new row at the end of `HOME_PORTALS` (`anchor` one of the kinds `placePortals` resolves;
+a new kind is added there, drawing only from the pass's stream and only after the earlier rows); a portal owned by
+another home pass (`atlas-home.md#placePortals` lists them) is pushed by that pass onto `W.portalAnchors` the same way;
+in another realm, the recipe's `places()` pushes the record onto `W.portals` with its `back` spawn in `W.spawns`. Its
+`needs`, `locked.needs` and `to.realm` must pass the content lint, and the `realm` suite's walkable-exit gate checks its
+back spawn (and its paired spawn once the target realm exists) with no new test code.
+
+**9a.7 Look and sound per realm** (S-027, S-028; bible `art-audio.md#palettes`, `#music-format`). A realm's look is
+its palette (`REALMS[id].palette` → `paletteOf(id)` → `W.palette`, 9a.1), its regions are `W.regions` (9a.1) and its
+music and ambience are its own `tracks` and `beds` (9a.2), so a new land changes no shared code:
+- **A palette** (`PALETTES` in `js/realms/palettes.js`, pure): `{ id, swatch, sky, skyFixed, cloud, fog, water, layers,
+  cliff, grade, music, ambience }`. `sky` is `{ day: [top, horizon], gold, dusk: [top, horizon], night: [top, horizon] }`:
+  `skyFrom(KEYS, sky)` copies home's 24 h rows and replaces only those colours (sun, intensities and hemisphere stay
+  home's; a key left out keeps home's), `cloudFrom(CLOUD, cloud)` likewise for `{ day, dusk, night }`; `skyFixed` (an hour, or
+  null) shows the sky at that hour whatever the clock says. `fog` is `{ regionId: [near, far, tint, tintK] }` (`fogOf`: the palette's row, else
+  `TUNE.atmo.fog`'s, else home's village). `water` `{ deep, shallow, foam }` (`waterOf`: a missing one is home's).
+  `layers` are the 7 splat slots in `HOME_LAYERS` order (grass, forest, meadow, sand, snow, dirt, rock): each names a
+  manifest texture key, and `terrain.js` uses home's texture for that slot while the realm's art is missing (the
+  sandbox's slot 0 `sandbox_lilac`). Colours are `'#rrggbb'` strings or numbers (`hexOf`). Home's palette is the
+  shipped values themselves (the same objects), so home renders exactly as before.
+- **Regions**: a recipe's static `REGIONS` (rows like `data.js` `REGIONS`: `id`, `name`, `sub`, `music`, `ambient`,
+  `enemies`, `max`) and its `regions()` stage filling `W.reg`; visits are saved as `S.visited['<realm>:<regionId>']`.
+- **Music and ambience**: a region's `music` names a track, `REALMS[id].tracks` brings the realm's own (registered once
+  per page by `RealmManager.swap` through `G.audio.addTrack`, validated, with `from` variants, §14.4), `beds` its
+  ambience beds (`addAmbience`). `game.updateMusic()` plays the region's track, else `W.palette.music`.
+- **To add a realm's look and sound**: its `PALETTES` row (the bible's palette table, in its own form), `palette:` on
+  its `REALMS` entry, its texture keys in the manifest tagged `realm: '<id>'` (§14.1, its bundle), its `tracks` /
+  `beds`, then `bun test tests/palettes.test.js tests/audio.test.js` and the `realm` suite (fog applied, budgets).
 
 ## 10. Actors and combat — detail: [WP4](wp/WP4.md), [WP5](wp/WP5.md)
 
@@ -691,6 +763,16 @@ then a 0.25 s longer wind-up). Only attacks hurt (the slime's hop, bat swoop, be
 contact bumps it away (`TUNE.actors.passiveContact` false). Projectiles cast blob shadows, can all be popped by the sword,
 and an aimed snowball shows a landing reticle. Helpers: `telegraph(source, kind, x, y, z, t, extra)`, `offView(x, z, y)`,
 `hint(id, text)`.
+
+**Archetypes** (`js/ai/`, S-040). What a species does lives in its archetype module, so a species is an `ENEMY` entry
+(`js/data.js`: `archetype`, `params`, `model`, `gems`, `poof`, `realm`) plus a model. `js/ai/index.js` exports `AI`
+(id → module), `registerArchetype(mod)`, `NEUTRAL` (the default hooks) and `paramsOf(type)`. A module is `{ id,
+defaults, attack: { wind, states, kind }, glint, hurtY, aura, init(e), update(e, dt, ctx), render(e, alpha, time, k),
+hooks }`; `Enemy` sets `this.ai` and `this.p` (`defaults` with the entry's `params` over them) and runs the shared
+rules, calling `update` for the behaviour and the hooks (`windup`, `armed`, `onAttackStart`, `lead`, `onWind`,
+`onBlocked`, `hurtsOnContact`, `guarding`, `onHit`, `emergeFx`, `emergeScale`) for every species-specific rule. The
+six shipped modules are `hopper` (slime), `shooter` (mushroom), `swooper` (bat), `diver` (bee), `charger` (crab) and
+`lobber` (snowpuff). A module never reads a species id; `tests/creatures.test.js` checks the table against the registry.
 
 **10.5 Bosses and fights** (`bosses.js`, `fight.js`, `fx-ground.js`). `Boss` has `name, maxHp, hp, opening` (a free-hit
 window: stunned or recovering), `enraged` (hp ≤ half), `busy`, `room` (personal space, 2.55–2.75 m), `keepOut`,
@@ -871,6 +953,30 @@ Before `loadSave`, `Game.continueGame` copies the raw string of a save whose `v`
 fixtures for tests are in `tests/fixtures/saves/` (`v6-bloomed`, `v7-act1` (the v7 copy of `act1-2seed`), and the v8 Act I
 chain `act1-fresh`, `act1-1seed`, `act1-2seed`, `act1-3carried`, `act1-bloomed`).
 
+**Save rules for new state** (S-024, S-031; bible `docs/roadmap/bible/systems.md#save-v8`, `#save-where`, `#ids`).
+Every content step from M05 on follows these:
+
+| Version | Adds (`MIGRATIONS[n]`, `js/save.js`) | `normalize` |
+|---|---|---|
+| v7 (S-003) | `flags` (`v7Flags`: `bloom` for a bloomed save, `calm:<id>` = n and `handover:<id>` for each guardian beaten) | a key matching `FLAG_KEY` (`/^[A-Za-z0-9:_.-]{1,48}$/`) with `true` or a finite number (0 included); anything else dropped |
+| v8 (S-024) | `realm: { id, spawn }` (`'home'`, null) and the containers `items`, `quests`, `abilities`, `travel`, `bestiary`, `dungeons` (`v8Fields`) | **shape-only**: any `ID_RE` key (`/^[a-z0-9_-]+(:[a-z0-9_.-]+)*$/`, ≤ 64 characters) is kept, only its value's shape is checked (`items` integer 1-999, `quests` integer 0-63 or `'done'`, `abilities` `true`, `travel` a `TRAVEL_KEY` key → `true`, `bestiary` integer 0-9999, `dungeons` the dungeon record); `bosses`, `plushies`, `rematches`, `secrets` take the bare v6 ids and any `ID_RE` key; `visited` takes `"0".."4"` and `"<realm>:<regionId>"`; a malformed `realm` → home with the position dropped, a well-formed unknown one is kept |
+
+- **Never delete progress.** `normalize` never consults a content registry (`js/save.js` imports nothing from
+  `js/content/` or `js/realms/`), so an unknown, renamed or lazily loaded id survives; the registries serve the content
+  lint (§12a, §18). Clamps only widen, and a widening that stores progress rides a version bump (INDEX §3).
+- **The backup**: before migrating an older save, `Game.continueGame` copies its raw string to
+  `starseed-isle-save-v2-bak` (`SAVE_BAK_KEY`, §1), byte for byte; nothing reads it yet.
+- **Id namespacing** (`systems.md#ids`): ids placed per realm are `<realm>:<id>` (chests `c<n>`, keepsakes `k1..k4`,
+  acorns `a<n>`, benches `b<n>`, ...), numbered from 1 in the order the land's post-pass places them and never renumbered
+  once the realm ships; boss keys are `<arena realm>:<boss>` (the three guardians keep `woods`, `shores`, `peaks`); items,
+  quests, abilities, NPCs and story flags are global, bare and unique.
+- **Where new state goes** ([systems.md#save-where](roadmap/bible/systems.md#save-where)): a beat, a seen line or scene,
+  an opened gate, a choice or a toggle is a flag (`flags`, registered in §12a); tools, key items and consumables are
+  `items`; quest progress `quests`; chests `chests`; keepsakes `secrets`; bosses, plushies and rematches their maps;
+  benches, root-gates and chart nodes `travel`. None of these needs a bump. A new **field** needs `SAVE_VERSION` + 1, a
+  `MIGRATIONS[old]` step, its `normalize` rule and tests (v6 → new, previous → new, the fixtures Continue); the roadmap
+  plans v9 (S-071), v10 (S-199) and v11 (S-233) only.
+
 Errands (`js/interact.js`), driven by their `ERRANDS` entry (`js/data.js`): `item` (the id prefix and the scenery kind),
 `list` (the world list of its spots), `how` (`'use'`: picked up with Use; `'walk'`: lit by walking past), `keep` (a found
 item stays shown, in its found look), `follow` (the villager follows Pip while it is under way), and the feed texts. A
@@ -914,6 +1020,61 @@ keepsake not found within `TUNE.combat.secretFx` (6) m, fewer with Motion comfor
 (`secretModel(id)` in `js/props.js`: `main` and an optional `lid`, procedural) scaled 1.4. The tracker's `secrets` row
 counts `secrets.count(S)` over `SECRETS.length`. Digby has a hint line once a Starseed is home and a thank-you once all
 four are found.
+
+## 12a. Conditions and effects (`js/cond.js`, `js/content/flags.js`) — bible: `docs/roadmap/bible/systems.md#conditions`, `#flags`
+
+One language decides "when" and "then" for every content table (dialogue, scenes, quests, portals, hints, items):
+content never calls game code to decide what is unlocked. `js/cond.js` and `js/content/flags.js` are pure (no Three.js,
+DOM or storage), so `bun test` covers them (`tests/cond.test.js`, `tests/content.test.js`). Built in S-025; numbered 12a
+so §13 - §20 keep their numbers.
+
+**Conditions.** `test(S, cond, ctx)`: a condition is an atom string, an array (all hold), `{ any: [...] }` (one holds),
+or `null` / `[]` (holds); no whitespace inside an atom, and one leading `!` negates any atom. `ctx` is `{ realm, region,
+hour, calm }` for the runtime atoms (`game.talkCtx()`; the scene runtime adds `calm`, `js/cutscenes.js` `sceneCtx`). The
+atom table is the bible's ([systems.md#conditions](roadmap/bible/systems.md#conditions): `flag:`, `item:`, `ability:`,
+`quest:` (`>=n`, `=done`, `.active`), the counts `seeds`, `seedsHome`, `beacons`, `stones`, `lanterns`, `secrets`,
+`sword`, `gems`, `act`, then `boss:`, `collect:`, `realm:<id>.visited`, `in:<realm>[.<region>]`, `met:`, `tod:`,
+`hour`, `ending`, `mainEnding`, `trueEnding`), plus the shipped game's own: `introDone`, `chest:<id>`, `rematch:<id>`,
+`errand:<id>=0|1|2`, `errandItems:<id>>=n`, `shopOut`, `carried:<seed>`, the counts `carried`, `rematches`,
+`plushies`, `plushStock` (S-032b, S-035a) and `calm` (S-034). A flag reads `true` as 1 and unset as 0, or as its
+registry entry's `absent` (an unset tide is high). The `quest:` atoms read a quest's step through the hook
+`setQuestStep(fn)`, which `js/quests.js` sets to its `stepOf` (S-036). `parse(atom)` throws `cond: unknown atom` on
+anything else.
+
+**Effects.** `apply(S, effects, ctx)` runs effect strings in order on `S` and returns events, never touching the game:
+`set:<key>[=n]`, `inc:<key>`, `toggle:<key>`, `give:<item>[*n]`, `take:<item>[*n]` (both through `js/items.js`),
+`gems:±n`, `heart`, `ability:<id>`, `quest:<id>.start|.next|.done`, `collect:<kind>:<key>` (a no-op until save v9),
+`travel:<key>`, `scene:<id>`, `toast:<textId>` ([systems.md#conditions](roadmap/bible/systems.md#conditions) has what each
+is allowed on). The events are `{ ev: 'flag', key, value }`, `itemGet`, `itemTake`, `gems`, `heart`, `ability`, `quest`,
+`collect`, `travel`, `scene`, `toast`, and `{ ev: 'ITEM_BEAT', id }` for a new item whose `beat` is on, which
+`game.itemBeats(evs)` plays as the item-get (§15d). **Nothing earned is taken back** (tone rule 7): a `set:` never
+clears or lowers a flag (once set, only a `rewritable` one changes, and a counter only rises), `take:` takes only
+`consumable` and `delivery` items, and gems go down only through `gems:-n`. `parseEffect` throws on an unknown effect;
+which rows may carry which effect is the lint's job.
+
+**The flag registry** (`FLAGS` in `js/content/flags.js`): one entry per exact `key` or per family `pattern`, where each
+`*` stands for one `:`-free part (`gate:*:*` matches `gate:home:thorn-woods`). `matchFlag(key)` → the entry (an exact key
+wins over a family) or null, also for a key the save would drop (not a `FLAG_KEY`). Fields:
+
+| Field | |
+|---|---|
+| `kind` | `story` (true, set once, from one place only), `family` (a namespaced key, set once), `seen` (a once-line shown), `counter` (a number that only rises), `toggle` (0/1), `choice` (a number picked once), `debug` (`G.debug` only) |
+| `setBy`, `doc` | the beat or step that sets it, and what it means (both required) |
+| `rewritable` | the value may change after it is first set (`track`, `equip`, `mapMarker.*`, the tides, `stoneHeld:*`) |
+| `absent` | a toggle's value while unset: a number or `(S) → number` |
+| `debug` | `true` for a family only debug code and the in-page tests write (`test:*`): forbidden in content, like kind `debug` |
+
+Memory flags are `mem:<n>` (S-031 settled the spelling for story.md's: systems.md's `memory:<n>` row was renamed and the
+registry dropped `memory:*`); the 13th letter's picks are registered in both spellings until the step that ships the
+letter (steps/M30-M33.md R2 picks `letter.<n>`).
+
+**To register a flag**: (1) pick the key from the bible's `#flags` tables (systems.md, story.md; story owns beat
+flags), within `FLAG_KEY`; if the bible lacks it, add its row there in the same PR; (2) add its `FLAGS` entry, or rely on
+a family pattern that already covers it; (3) set it from content through an effect (`set:`, `inc:`, `toggle:`), or in
+code as a literal key (`S.flags['wennaAwake']`) or a key built from a prefix in the lint's `ALLOWED_DYNAMIC` list
+(`tests/content.test.js`); (4) `bun test tests/content.test.js`: it fails on a condition, effect, code-named key or
+fixture flag (`tests/fixtures/saves/*.json`) that matches no entry, on a story flag set from two places, and on a
+debug flag in content (§18).
 
 ## 13. Viewmodel (`js/view/viewmodel.js`, module `wp2-viewmodel`) — detail: [WP2](wp/WP2.md)
 
@@ -966,6 +1127,17 @@ no code change.
 - `Assets.url / entry / has`, `textures / billboards / gltf / modelInfo / images / atlas`, `deferredAt`, `arrivals`;
   `makeModel(key, opts) → { group, materials, height, wrap } | null`, `hasModel(key)`, `loadAll(renderer, onProgress)`.
 - `?noassets=<csv>` hides sections (`textures`, `billboards`, `models`, `sprites`, `ui`), `hd`, `all`, or single keys.
+- Realm assets (S-029): an entry tagged `realm: '<realmId>'` (its file under `assets/realms/<realmId>/`, the realm's PWA
+  bundle) is skipped by `loadAll` and `loadDeferred` (a quality raise included) until `Assets.loadRealm(id)` loads the
+  realm's tagged textures and billboards (with the HD / lo policy and `onTex` announcements) and models →
+  `{ loaded, failed }`, never rejecting. `Assets.unloadRealm(id)` disposes them, drops them from the cache and clears
+  their failures (the next visit tries again). `Assets.realms` holds the loaded realm ids.
+- Fallbacks and the manifest audit (S-029b): `js/realms/fallbacks.js` (pure) names each manifest key's fallback as
+  `FALLBACKS['<section>.<key>']` = `F-home:<key>` | `F-flat:<hex>` | `F-canvas:<recipe>` | `F-mesh` | `F-glyph:<chars>` |
+  `F-none` (art-audio.md §2.4), commented `models` slots included. `tests/assets.test.js` fails on a missing file, a file
+  under `assets/` nothing references (unless in its `UNREFERENCED_OK`), a realm tag that does not match the file's
+  folder, a file over its art-audio.md §4.1 limit (shipped ones in its `LEGACY` list may not grow), or a key without a
+  `FALLBACKS` row. A new manifest key needs its row in the same change.
 
 **14.2 Rendering core and performance** — detail: [WP7](wp/WP7.md).
 
@@ -1052,6 +1224,17 @@ config, setVolumes, render (offline), info, layer`. Music layers (S-010, art-aud
 `counter` melody, an `arp2` line and `layers { part: minLevel }` (+ `startLayer`, default 9); `G.audio.layer(n)` sets the
 level 0-9, taken at the next bar. `game.updateMusic()` sets it to the Starseeds placed (3 after the bloom), so the
 village theme gains comp, harp arpeggio, then flute counter and sparkle; module `act1` refreshes it on the Place beat.
+Realm music (S-028): a realm's tracks are not in `js/audio.js`; `REALMS[id].tracks` registers them at load with
+`G.audio.addTrack(name, def)`, which validates (every `melody` / `counter` bar sums to `sp`, chord qualities `'' m 7
+maj7 m7 dim sus`, voices in `V`, perc letters in `PERC`, `from` a known track), resolves a variant (`from` copies a
+track, then `drop`, `add`, `voices` and the top-level overrides), compiles and stores it, or returns `false` with a
+`console.warn` (never throws); `transpose` moves every pitch at compile, the bass never under MIDI 36.
+`G.audio.check(name)` runs the validator on a stored track (`tests/audio.test.js`, the `realm` suite), `track()` names
+the playing track. `G.audio.addAmbience(name, bed)` adds a bed (`wind`, `waves`, `ev`, plus `drone`, `tones` and
+`dim` multipliers applied while `ambience(id, { dim: true })`). `game.updateMusic()` plays the region's `music`, else
+`W.palette.music`, else `village`; the bloomed village's `ending` theme is home only. `V` holds the lands' voices
+(marimba, windflute, fiddle, accordion, cello, musicbox, choir, brass), `PERC` adds `w a p d c e`, and the SFX bank the
+lands' ambience one-shots (`ambMoth` … `ambWaterfall`), all from `art-audio.md` §12.2 and §13.1.
 `audio-bus.js` plays sounds from events (steps per surface, jump, land, the
 three swings, hits, clink, kills, hurt, dizzy, dash, pickups, potion, item-get fanfare, chests, view switch, lock on /
 off, every telegraph, shockwave rumble, boss intro, region ambience beds, music ducking in dialogue and the shop) and
@@ -1059,22 +1242,46 @@ claims the old direct-call names for that frame so nothing plays twice. The low-
 (`TUNE.hud.beat` 0.9 s, soft at hp 2, full at hp ≤ 1). Volumes come from `musicVol / sfxVol / ambVol`; mute keeps its
 own key.
 
-**14.5 Offline / installable build** (`js/pwa.js`, `manifest.webmanifest`, `tools/build-pages.mjs`,
-`tools/sw-template.js`; tests `tests/pwa.test.js`, `tests/pwa.mjs`). Only `_site/` has a service worker.
+**14.5 Assets and the service worker: the offline / installable build** (`js/pwa.js`, `manifest.webmanifest`,
+`tools/build-pages.mjs`, `tools/sw-template.js`; tests `tests/pwa.test.js`, `tests/pwa.mjs`, `tests/assets.test.js`;
+bible `art-audio.md#bundles`). Only `_site/` has a service worker.
+
+- **Core and bundles** (S-029a, S-029b). The game's files are split in two, and a realm's art travels as its bundle:
+
+  | | What | Cached | In memory | Limit (decimal MB) |
+  |---|---|---|---|---|
+  | core | every site file not under `assets/realms/` (code, home's art, the UI) | at install (`PRECACHE`) | from boot (`Assets.loadAll`, `loadDeferred`) | 30.0 MB |
+  | bundle `<realmId>` | the files of `assets/realms/<realmId>/`, its manifest keys tagged `realm: '<realmId>'` | when the game first sees a portal to the realm (`EV.PORTAL_SEEN`) or enters it, through `requestBundle(id)` (`BUNDLES`) | from entry (`Assets.loadRealm(id)` under the loading card, 9a.4 step 5) until a third realm enters (`Assets.unloadRealm`, `keepAssets`) | 2.5 MB, 4.0 MB with a `.glb` |
+
+  The build fails when a file is in neither list or in two, or a list is over its limit, and prints core's MB and each
+  bundle's KB. Every key may be missing at run time: `Assets.tex` and the model loaders fall back, and
+  `js/realms/fallbacks.js` names each key's fallback (§14.1). `tests/assets.test.js` (part of `bun test`) checks every
+  manifest key against its file, its §4.1 size and dimension limits (`LEGACY` rows only for shipped files that may not
+  grow), its realm tag against its folder, and its `FALLBACKS` row.
+- **To add a realm's art**: put the files in `assets/realms/<realmId>/`, add the manifest keys with `realm: '<realmId>'`
+  and a `FALLBACKS` row each, then `bun test tests/assets.test.js`, `node tools/build-pages.mjs` (the bundle's size) and
+  `bun run test:pwa` (it replays the sandbox's bundle offline).
 
 - `manifest.webmanifest` (linked from `index.html`): name, short name, `start_url` / `scope` / `id` `./` (so it works
   under `/game/`), `display: fullscreen`, `background_color` `--cream`, `theme_color` `--green`, icons 192 and 512 plus
   a maskable 512 (`assets/ui/app-icon-*.png`, drawn by `tools/make-app-icons.mjs` as a vector redraw of
   `assets/ui/icon.png`).
 - The build adds `<meta name="starseed-sw" content="sw.js">` to `_site/index.html` and writes `_site/sw.js`: `VERSION`
-  (a hash of every file's SRI hash) and `PRECACHE` (`[relative URL, sha256 integrity]` for every site file), then the
-  template. `checkPwa(site, precache)` fails the build on a missing or invalid manifest member, a missing 192 / 512 /
-  maskable icon, a root-absolute or missing path, or a site file left out of the precache list.
+  (a hash of every file's SRI hash), `PRECACHE` (core: `[relative URL, sha256 integrity]` for every site file not under
+  `assets/realms/`) and `BUNDLES` (S-029: `{ realmId: [[url, integrity], …] }`, the files of each
+  `assets/realms/<realmId>/`), then the template. `checkPwa(site, precache, bundles)` fails the build on a missing or
+  invalid manifest member, a missing 192 / 512 / maskable icon, a root-absolute or missing path, a site file in neither
+  core nor a bundle or in two lists, a core over 30.0 MB, or a bundle over 2.5 MB (4.0 MB with a `.glb`); decimal MB
+  (`art-audio.md#bundles`). The build prints core MB and each bundle's KB.
 - `sw.js` install: precache into `starseed-isle <scope> <VERSION>` (`cachePrefix(scope)`: deployments under two paths of
   one origin never delete each other's caches). A file with the same integrity in an older version's cache
   is copied from it; the rest are fetched (HTTP cache, then `cache: 'reload'`) with `integrity`, so a stale copy fails
-  the install instead of landing in the cache. `sw-precache-index.json`, written last, marks the cache complete. Then
-  `skipWaiting`. Activate: delete this scope's other caches and `clients.claim()`. Fetch: same-origin GETs in
+  the install instead of landing in the cache. `sw-precache-index.json`, written last, marks the cache complete; bundle
+  files an older cache holds with the same integrity are then copied forward. Then `skipWaiting`. Message
+  `{ cache: realmId }` (`requestBundle(id)` in `js/pwa.js`, posted to the controlling worker with a reply port; a no-op
+  with none): that bundle's files are fetched and checked like core into this version's cache, the index is rewritten
+  to list them, and `{ cached: id, ok }` comes back. Activate: copy forward any bundle file an older cache gained since
+  the install, delete this scope's other caches and `clients.claim()`. Fetch: same-origin GETs in
   the scope (no `Range`), cache-first by path with the query string ignored and `…/` served as `…/index.html`; a miss
   goes to the network. A deploy is therefore served from the next load after the one that found it. A page still open
   from the old version keeps working, because the new cache is complete before it takes over; it gets the new
@@ -1352,6 +1559,7 @@ Namespaces added by modules:
 | `G.debug.tree` | `boughs()` → `{ north, east, south, west }`, each blossomed or not (S-009, module `act1`) |
 | `G.debug.heal` | `heal()` → `{ woods: { ringGlow, moss }, shores: { dayLamp }, peaks: { spring } }`: the healed states shown now (S-011, module `act1`) |
 | `G.debug.thorns` | `thorns()` → `{ id: { cut, hits, blocks, ringShown, scaleY, opened, x, z } }` for every thornvine ring (S-013, module `act1`) |
+| `G.debug.portals` | `list()` → `[{ id, how, x, z, to, needs, back, state, forced }]` of the active realm's portals; `force(id, to?)`, `unforce(id?)`, `showHidden(on)` (S-026, module `portals`, §9a.6) |
 | `G.debug.quest` | `list()` → `[{ id, n, step, done }]`; `set(id, step)` a data quest's step (an integer, `'done'`, or null to clear) → the step, or `false` for an unknown or adapter quest; `advance(ev)` → the `QUEST` results of an event (an `EV` key name or `{ type, ... }`) (S-036, module `quests`, §15e) |
 
 ## 18. In-page tests (`js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js`, `realm.js`)
@@ -1421,6 +1629,8 @@ flags in `js/content/flags.js`, and the lint checks every table against them:
 Each rule also has a planted-mistake test that must fail on the bad row and only there (`tests/fixtures/text/bad.js`
 for the text rules).
 
+Chapter playthroughs from save fixtures (`tests/chapter.mjs`, CI job `chapter`) are §18a.
+
 Loaded only by `G.debug.test.run / list` (a dynamic import that needs `?debug=1`), so normal play never pays for them.
 Run them from the browser console on `http://localhost:8080/?debug=1`:
 
@@ -1438,7 +1648,7 @@ star line once at night; S-012: each villager's Act I memory line once, never in
 Hoot's star line, none before a guardian is calmed; S-013: the starter sword bouncing off a thornvine ring with its line
 and the rustle within 8 m, the Shiny Sword cutting it in three hits (the count resetting after 4 s), the gem pouch's 15
 gems once, Continue keeping both, and the rings' main-pass calls in the Woods and Shores views; starts from the `tests/fixtures/saves/act1-*.json` fixtures through `G.debug.loadSave`) |
-| in `'all'`, M03 | `realm` (`js/debug/tests/realm.js`, S-019 – S-022, §9a.5; CI runs it as two shards, `realm:1/2` and `realm:2/2`, since S-023: whole it took 12-23 min there against the 20 min suite timeout): terrain, water, Scenery and the world-bound modules rebuild three times with no leaks (`renderer.info.memory` ± 2, as many scene children) and the WP8 / WP9 tests still pass on the rebuilt world; the realm swap (home ↔ sandbox x3, the fast return to the resident parent, no swap during a fight or a chest's beat, dizzy, save and Continue in the sandbox, its debug way home). **The realm gates** (S-022), one set per realm in `REALMS`, generated when the suite registers (home is the baseline; debug realms included), so a realm added to `REALMS` with its 4 `views` gets them with no new test code: `<id>: enter, leave, re-enter with no leaks` (not home; from its parent, three times, memory back within ± 2 and as many scene children, nothing resident); `<id>: spawns and portal exits are walkable` (every `W.spawns` entry and the paired spawn `to: { realm, spawn }` of every `W.portals` entry: `W.walkable` and `W.isReached(W.reach, x, z, false)`); `<id>: no module errors` (no `game.modErrs` entry added in 60 frames there, counted from before entering, since earlier suites provoke one on purpose); `<id>: fog applied` (`scene.fog`, `far` ≤ 300, ≤ 120 for `crown`, `dungeon`, `hollow` and `interior`); `<id>: budgets at its 4 views` (every row of `G.debug.perf.views(id)`: main ≤ 200 calls, total ≤ 300, ≤ 1.3 M triangles; the rows go into the result data, so the CI log keeps the numbers) |
+| in `'all'`, M03 | `realm` (`js/debug/tests/realm.js`, S-019 – S-022, §9a.5; CI runs it as two shards, `realm:1/2` and `realm:2/2`, since S-023: whole it took 12-23 min there against the 20 min suite timeout): terrain, water, Scenery and the world-bound modules rebuild three times with no leaks (`renderer.info.memory` ± 2, as many scene children) and the WP8 / WP9 tests still pass on the rebuilt world; the realm swap (home ↔ sandbox x3, the fast return to the resident parent, no swap during a fight or a chest's beat, dizzy, save and Continue in the sandbox; S-026: a forced portal, `home:well` → the sandbox's north stone, and back home through the walk-in `sandbox:home` after its 1.0 s hold-off; S-027: the sandbox looks like itself, its fog colour ΔE > 10 from home's village fog, a lilac sky and water, the `Sandbox` region card and region music name, slot 0 falling back to home's grass). **The realm gates** (S-022), one set per realm in `REALMS`, generated when the suite registers (home is the baseline; debug realms included), so a realm added to `REALMS` with its 4 `views` gets them with no new test code: `<id>: enter, leave, re-enter with no leaks` (not home; from its parent, three times, memory back within ± 2 and as many scene children, nothing resident); `<id>: spawns and portal exits are walkable` (every `W.spawns` entry, every `W.portals` entry's `back` spawn and, when its realm is in `REALMS`, its paired spawn `to: { realm, spawn }`: `W.walkable` and `W.isReached(W.reach, x, z, false)`); `<id>: no module errors` (no `game.modErrs` entry added in 60 frames there, counted from before entering, since earlier suites provoke one on purpose); `<id>: fog applied` (`scene.fog`, `far` ≤ 300, ≤ 120 for `crown`, `dungeon`, `hollow` and `interior`; S-027: the mid-distance tint the sky applies, `sky.fogTint`, is the realm palette's fog tint for the region under the camera); `<id>: budgets at its 4 views` (every row of `G.debug.perf.views(id)`: main ≤ 200 calls, total ≤ 300, ≤ 1.3 M triangles; the rows go into the result data, so the CI log keeps the numbers) |
 | in `'all'`, M05 | `story` (`js/debug/tests/story.js`, S-032b – S-036): a dialogue table entry outranks `lines(S)` and falls back to it when no entry holds; Grumble's handover as the script `handover-woods` (its boxes and end state), a replay from the journal changing nothing, a skip at any point leaving the save of the watched scene, a scene waiting out a fight, a runtime handler for every scene event name; `G.debug.give / items / equip` and a given tool surviving Continue; the `tool` action (no tool: nothing; a planted handler: `EV.TOOL`, hold, release once; the HUD slot and the touch Tool button); item-get beats from `after`, `emit: item` and a skip, once each; the quests (Track on Clover's errand puts its step on the objective line; `G.debug.quest` lists the three adapters). `journal` (`js/debug/tests/journal.js`, S-037a – S-038b; CI runs it at 1280×720, at 390×844 and with `?noassets=all`): opening from L, the pause menu, the map card's `{tabNext}` and touch Notes, and each way back; the Quests tab per fixture, Track and Show on map; the Items tab and equipping; the tab icons and the cover or their fallbacks; the Lore tab's myth, keepsakes and scenes with Watch again (save deep-equal, the journal reopened on its row, disabled when not calm); Ask the Tree's two levels, the marker, and a save left deep-equal; `hud.audit()` clean with it open |
 | heavy (run by name) | `probe` (TP arm vs colliders, `{ n }`), `sweep` (perf sweep: 9 locations × 4 directions per view, `{ modes, ms, settle, time }`), `wp1-heavy`, `wp2-heavy` (vm GPU; run at 1920×1080), `wp3-heavy` (`{ n, walks, per, tree }`), `wp4-matrix`, `wp5-heavy` (boss masher check, audio levels), `wp6-heavy` (overlap audit), `wp7-hitch` (run first in a fresh page), `wp7-sweep` (budget gate; `{ modes, locs, dirs, ms, reps, settle, time, gate }`), `wp8-perf`, `wp9-heavy` |
 
@@ -1466,6 +1676,62 @@ waits it out; a test that closes a modal itself uses `await t.wait(130)`.
 
 Timing checks read real milliseconds and can fail on a loaded machine without a regression: the HUD frame CPU test in
 `wp6`, the `wp7-hitch` frame maximum and the `wp2-heavy` viewmodel GPU time. Judge them on an idle machine.
+
+## 18a. Chapter tests (`tests/chapter.mjs`, `tests/lib/chapters.mjs`, `tests/fixtures/chapters/`) — bible: `docs/roadmap/bible/systems.md#test-harness`
+
+One ever-growing playthrough cannot test the whole game in CI, so from S-030 each chapter is played from its own start
+save. Numbered 18a so §19 - §20 keep their numbers.
+
+```sh
+node tests/chapter.mjs <id>            # one chapter (bun run test:chapter <id>)
+node tests/chapter.mjs --group <g>     # every chapter of CI group g, in ORDER.json sequence; an empty group passes with a note
+```
+
+`ch0` is `tests/playthrough.mjs` (home's Act I, unchanged), run as a child process. Any other id reads its spec,
+`tests/fixtures/chapters/<id>.json`:
+
+```json
+{ "id": "sandbox", "start": "saves/sandbox-start.json", "realm": "home", "spawn": "tree",
+  "steps": [ { "do": "realm", "id": "sandbox", "spawn": "centre" }, { "do": "use", "id": "sandbox:home" } ],
+  "expect": { "flags": { "debug:sandboxVisited": true }, "realm": { "id": "home" } } }
+```
+
+The runner puts the `start` save (relative to `tests/fixtures/`) in `localStorage` before any page script runs, boots
+`?debug=1&nolock=1&fixed=1`, Continues from the title, takes the manual clock without redraws, goes to `realm` /
+`spawn` and runs the steps through `G.debug` and the real frame loop:
+
+| Verb | Does |
+|---|---|
+| `talk { npc }` | stands in front of the NPC (`G.debug.standAt`), waits until it is the Use target, presses interact and reads every box |
+| `use { id }` | a portal id: a walk-in one warps Pip onto it, a `use` one is aimed at and Used, then the swap is waited out; otherwise an interactable (a shell, keepsake or reason id, or `<kind>[:<n>]` for `sign`, `door`, `chest`, `well`, `pedestal`), aimed at, Used and read through |
+| `warpTo { anchor }` | `G.debug.warpTo`: a spawn, `npc:<id>`, `arena:<id>`, `portal:<id>`, a reason or thornvine id |
+| `realm { id, spawn }` | `G.debug.realm` |
+| `killBoss { key }` | `G.debug.killBoss(key)`: the fight, the win and, for a first win, the handover skipped |
+| `flag { key, value }` | `G.debug.flags.set` |
+| `wait { s }` | `s` seconds of sim time (`G.debug.advance`, no draws) |
+| `scene.skip` | waits up to 10 s for a skippable scene, skips it, reads what dialogue is left |
+| `assert { cond }` | a `js/cond.js` condition (§12a) on the live save |
+| `give`, `tool`, `sail` | fail as not supported yet: the steps that need them add them |
+
+At the end the game saves and the saved state is compared with `expect` (`flags`, `items`, `quests`, `seeds`,
+`collect`, `realm`, `lanterns`; `compareExpect`), one line per mismatch. A run fails on a mismatch, a failed step, a
+`game.modErrs` entry, a page or console error or a failed request; on failure `test-results/chapter-<id>.png` and
+`.json` hold the screenshot and the step log. A passing run writes its end save to
+`test-results/chapters/<id>-end.json`. One browser per run (the Machine invariant): a group's chapters share it, each in
+a fresh context.
+
+**The chain rule** (`tests/chapters.test.js`, part of `bun test`): `ORDER.json` lists every chapter once, in play order,
+starting with `sandbox` (`ch0` is not in it); `GROUPS.json` puts each in exactly one of the six CI groups (`act1`,
+`act2a`, `act2b`, `act3`, `finale`, `post`); every spec is well formed and its start save loads; and for consecutive
+chapters the first one's committed end save (`tests/fixtures/chapters/<id>-end.json`) equals the next one's start save
+on `flags`, `items`, `quests`, `seeds`, `collect` and `realm`, so the chapters chain into one game.
+
+**To add a chapter**: (1) its start save in `tests/fixtures/saves/` (the previous chapter's end save, copied from
+`test-results/chapters/<prev>-end.json` into `tests/fixtures/chapters/<prev>-end.json` as well, so the chain holds;
+`tests/quests.test.js` lists every save fixture with its `mq-act1` step, so add it there too);
+(2) its spec `tests/fixtures/chapters/<id>.json`; (3) its id in `ORDER.json` in story order and in its act's group in
+`GROUPS.json`; (4) `node tests/chapter.mjs <id>` and `bun test tests/chapters.test.js`. CI's `chapter` job (one matrix
+entry per group, `Chapters (<group>)`) picks it up: a chapter never adds a CI job.
 
 ## 19. Known limits
 

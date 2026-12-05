@@ -18,25 +18,15 @@ import { clamp, lerp, smoothstep, TAU, wrapAngle } from './util.js';
 import { atmo as TA } from './tune.js';
 import { Assets } from './assets.js';
 import { settings } from './settings.js';
-import { MOTE_LIGHT, moteLightOn, motePos } from './sky-home.js';
+import { CLOUD, KEYS, MOTE_LIGHT, WATER as HOME_WATER, moteLightOn, motePos } from './sky-home.js';
+import { PALETTES, cloudFrom, skyFrom, waterOf } from './realms/palettes.js';
 export { dayIndex } from './sky-home.js';
 
-// hour, sky top, horizon, sun colour, sun intensity, hemi sky, hemi ground, hemi intensity (the fog colour is derived)
-const KEYS = [
-  [0.0, 0x1c2a63, 0x3d4c8f, 0x9fb4ff, 0.6, 0x5f70bf, 0x343a5c, 1.3],
-  [4.8, 0x1c2a63, 0x3d4c8f, 0x9fb4ff, 0.6, 0x5f70bf, 0x343a5c, 1.3],
-  [6.0, 0x7a8fd8, 0xffb7c6, 0xffb48a, 1.4, 0xd6b6dd, 0x7a6670, 1.35],
-  [7.6, 0x5aaef2, 0xd4f0fc, 0xfff1dc, 2.6, 0xd8ecff, 0x8a9a6a, 1.45],
-  [16.4, 0x5aaef2, 0xd4f0fc, 0xfff1dc, 2.6, 0xd8ecff, 0x8a9a6a, 1.45],
-  [16.9, 0x6aa6e6, 0xffe2b0, 0xffd49a, 2.3, 0xf0dcc0, 0x8a8a5a, 1.4],  // golden hour (art §5.5)
-  [18.0, 0x7484cc, 0xffc890, 0xffc08a, 1.5, 0xe8ccc0, 0x7a6658, 1.35],
-  [19.5, 0x2c3778, 0x6a5aa8, 0xb4a8ff, 0.75, 0x6a6ab8, 0x3a3456, 1.3],
-  [24.0, 0x1c2a63, 0x3d4c8f, 0x9fb4ff, 0.6, 0x5f70bf, 0x343a5c, 1.3],
-];
-// cloud tint by hour (art §5.3), displayed colours
-const CLOUD = [[0, 0x7d89c4], [4.8, 0x7d89c4], [5.6, 0xffdcd4], [6.8, 0xffe4dc], [7.6, 0xffffff], [16.4, 0xffffff], [16.9, 0xfff2e0],
-  [17.6, 0xffd8c8], [18.6, 0xffcfc0], [19.8, 0x7d89c4], [24, 0x7d89c4]];
-const WATER_DEEP = new THREE.Color(0x1b86c8);
+// the shipped home sky rows (KEYS), cloud tints (CLOUD) and deep-water colour live in js/sky-home.js (three-free, so the
+// realm palettes, js/realms/palettes.js, build on them under `bun test`); re-exported here unchanged. A realm's own rows come
+// from its W.palette (S-027: Sky.onWorld)
+export { KEYS, CLOUD };
+export const WATER_DEEP = new THREE.Color(HOME_WATER.deep);
 
 const _a = new THREE.Color(), _b = new THREE.Color(), _c = new THREE.Color(), _d = new THREE.Color();
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3();
@@ -463,6 +453,9 @@ export class Sky {
     this.fogNear = 30; this.fogFar = 230; this.fogTint = new THREE.Color(1, 1, 1); this.fogTintK = 0;
     this.out = { top: new THREE.Color(), hor: new THREE.Color(), haze: new THREE.Color(), sea: new THREE.Color(), tint: new THREE.Color(), glow: new THREE.Color(), cloud: new THREE.Color(), isle: new THREE.Color() };
     this.waterLight = new THREE.Color(1, 1, 1);
+    // the world's palette (S-027): its sky rows, cloud tints, deep-water colour and fixed sky hour; home's until onWorld
+    this.keys = KEYS; this.cloudRows = CLOUD; this.waterDeep = WATER_DEEP.clone(); this.skyFixed = null;
+    this.palette = PALETTES.home;
 
     // dome (its own layer: depth 1, no depth writes, drawn first)
     const stars = Assets.textures.stars || null;
@@ -552,11 +545,26 @@ export class Sky {
     sh.camera.updateProjectionMatrix();
     if (sh.mapSize.x !== size) { sh.mapSize.set(size, size); if (sh.map) { sh.map.dispose(); sh.map = null; } }
   }
-  /** h: hour 0..24; focus: Pip (render feet); shadowFocus { x, z, fx, fz }: the eye and the view forward (view.shadowFocus) */
+  /** S-027: take world W's palette (W.palette, home's when it has none): the sky rows (skyFrom over KEYS), the cloud
+   *  tints (cloudFrom over CLOUD), the far sea's deep-water colour and skyFixed (an hour the sky shows whatever the clock
+   *  says). wp8-atmo's onWorld calls it on every world (boot and each realm swap) → the palette */
+  onWorld(W) {
+    const P = (W && W.palette) || PALETTES.home;
+    this.palette = P;
+    this.keys = P.sky === KEYS || P.sky == null ? KEYS : skyFrom(KEYS, P.sky);
+    this.cloudRows = P.cloud === CLOUD || P.cloud == null ? CLOUD : cloudFrom(CLOUD, P.cloud);
+    this.waterDeep.setHex(waterOf(P).deep);
+    this.skyFixed = Number.isFinite(P.skyFixed) ? P.skyFixed : null;
+    return P;
+  }
+  /** h: hour 0..24 (the palette's skyFixed instead, when it has one); focus: Pip (render feet); shadowFocus { x, z, fx,
+   *  fz }: the eye and the view forward (view.shadowFocus) */
   update(h, focus, camera, lamps, dt, time, shadowFocus = null) {
+    if (this.skyFixed != null) h = this.skyFixed;
+    const K = this.keys;
     let i = 0;
-    while (i < KEYS.length - 2 && h > KEYS[i + 1][0]) i++;
-    const A = KEYS[i], B = KEYS[i + 1];
+    while (i < K.length - 2 && h > K[i + 1][0]) i++;
+    const A = K[i], B = K[i + 1];
     const t = smoothstep(A[0], B[0], h);
     mixHex(A[1], B[1], t, this.skyTop);
     mixHex(A[2], B[2], t, this.horizon);
@@ -594,7 +602,7 @@ export class Sky {
     displayed(_c.copy(this.horizon).lerp(_d.setRGB(1, 1, 1), 0.25 * (1 - n)), O.haze);
     // far sea: the lit deep-water colour toward the horizon (the water fades into exactly this, no hard line)
     this.waterLight.copy(this.hemi.color).multiplyScalar(0.55).add(_c.copy(this.sun.color).multiplyScalar(0.45 * Math.min(1, this.sun.intensity / 2.6)));
-    displayed(_c.copy(WATER_DEEP).multiply(this.waterLight).lerp(this.horizon, 0.55), O.sea);
+    displayed(_c.copy(this.waterDeep).multiply(this.waterLight).lerp(this.horizon, 0.55), O.sea);
     displayed(this.fogTint, O.tint);
     displayed(_c.copy(this.sun.color).multiplyScalar(0.55 + 0.25 * (1 - this.sunK)), O.glow);
     O.glow.multiplyScalar(smoothstep(-0.12, 0.05, this.sunVis.y) * (1 - n * 0.7));
@@ -614,7 +622,7 @@ export class Sky {
 
     // ---- sprites
     const su = this.sprites.u;
-    keyAt(CLOUD, h, O.cloud);
+    keyAt(this.cloudRows, h, O.cloud);
     su.uCloudCol.value.set(O.cloud.r, O.cloud.g, O.cloud.b, 1 - 0.3 * n);   // moonlit, a little thinner at night (stars barely through)
     if (n < 0.5) O.isle.setRGB(1, 1, 1).lerp(O.hor, 0.45); else O.isle.setHex(0x4a5694).lerp(O.hor, 0.5).multiplyScalar(0.8);
     if (n > 0 && n < 1) { _c.setRGB(1, 1, 1).lerp(O.hor, 0.45); _d.setHex(0x4a5694).lerp(O.hor, 0.5).multiplyScalar(0.8); O.isle.copy(_c).lerp(_d, n); }
