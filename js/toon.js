@@ -443,6 +443,9 @@ export function sharedOutline(kind = 'char') {
   olCache[kind] = outlineMat(cfg);
   return olCache[kind];
 }
+// the one glowing material of every projectile and of a lobber's held ball (C11: spores fly at the face)
+let projM = null;
+export const projectileMat = () => projM || (projM = toonMat({ glow: true, nearFade: true }));
 
 // ---------------------------------------------------------------- geometry builder
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _p = new THREE.Vector3();

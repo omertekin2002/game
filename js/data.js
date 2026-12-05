@@ -45,14 +45,18 @@ export const REGIONS = [
   { id: 'meadow', name: 'Bloom Meadow', sub: 'Flowers, ponds and secrets', music: 'meadow', ambient: 'butterflies', enemies: [['bee', 3], ['slime', 4]], max: 6 },
 ];
 
-// name: the HUD's display name (C5); emerge: how a visible spawn appears (C16, 'spawn' → this)
+// name: the HUD's display name (C5); emerge: how a visible spawn appears (C16, 'spawn' → this); archetype: its behaviour
+// (js/ai/, S-040) and params: overrides of that module's defaults (empty: the defaults are the shipped numbers); model:
+// the manifest / enemyDef model key; gems: the drop (a gem with this chance, worth one of the values); poof: the poof
+// colour; realm: its asset bundle tag. Bible: docs/roadmap/bible/creatures.md#archetypes
+export const GEMS = { chance: 0.45, values: [1, 1, 3, 3, 5] };   // the six home species' shared drop (KEEP)
 export const ENEMY = {
-  slime: { hp: 2, r: 0.42, flying: false, name: 'Jelly Slime', emerge: 'ground' },
-  mushroom: { hp: 3, r: 0.42, flying: false, name: 'Grumpy Shroomlet', emerge: 'ground' },
-  bat: { hp: 1, r: 0.38, flying: true, name: 'Dozy Bat', emerge: 'sky' },
-  bee: { hp: 2, r: 0.36, flying: true, name: 'Buzzy Bee', emerge: 'bush' },
-  crab: { hp: 3, r: 0.48, flying: false, name: 'Snippy Crab', emerge: 'ground' },
-  snowpuff: { hp: 2, r: 0.45, flying: true, name: 'Snowpuff', emerge: 'sky' },
+  slime: { hp: 2, r: 0.42, flying: false, name: 'Jelly Slime', emerge: 'ground', archetype: 'hopper', params: {}, model: 'slime', gems: GEMS, poof: 0xc8f0a0, realm: 'home' },
+  mushroom: { hp: 3, r: 0.42, flying: false, name: 'Grumpy Shroomlet', emerge: 'ground', archetype: 'shooter', params: {}, model: 'mushroom', gems: GEMS, poof: 0xffd0c8, realm: 'home' },
+  bat: { hp: 1, r: 0.38, flying: true, name: 'Dozy Bat', emerge: 'sky', archetype: 'swooper', params: {}, model: 'bat', gems: GEMS, poof: 0xd8c0f0, realm: 'home' },
+  bee: { hp: 2, r: 0.36, flying: true, name: 'Buzzy Bee', emerge: 'bush', archetype: 'diver', params: {}, model: 'bee', gems: GEMS, poof: 0xfff0a0, realm: 'home' },
+  crab: { hp: 3, r: 0.48, flying: false, name: 'Snippy Crab', emerge: 'ground', archetype: 'charger', params: {}, model: 'crab', gems: GEMS, poof: 0xffc8a0, realm: 'home' },
+  snowpuff: { hp: 2, r: 0.45, flying: true, name: 'Snowpuff', emerge: 'sky', archetype: 'lobber', params: {}, model: 'snowpuff', gems: GEMS, poof: 0xffffff, realm: 'home' },
 };
 
 export const SEED_ORDER = ['woods', 'peaks', 'shores'];

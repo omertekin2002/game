@@ -6,19 +6,19 @@
 //   WP5 grows it in wherever the player happens to look;
 // - bearings are weighted 2:1 toward the forward cone (±spawnFwdDeg of the movement direction, else of the look), so
 //   encounters come into view ahead instead of from behind;
-// - a ground critter (slime, mushroom, bee) whose spot is next to a bush pops out of that bush;
+// - a critter whose archetype says params.bushy (slime, mushroom, bee) and whose spot is next to a bush pops out of it;
 // - despawn only out of the cone (+despawnCone) beyond CFG.despawnDist, or anywhere beyond despawnFar;
 // - grass / bushes / pots regrow only out of the cone beyond regrowNear, or anywhere beyond regrowFar.
 import { G } from './core.js';
 import { CFG, REGION } from './data.js';
 import { Enemy } from './entities.js';
+import { paramsOf } from './ai/index.js';
 import { rand, TAU, len2, angDiff, yawOf } from './util.js';
 import { combat as TC } from './tune.js';
 import { hudFields } from './combat.js';
 
 const D2R = Math.PI / 180;
 const _near = [];
-const BUSHY = { slime: 1, mushroom: 1, bee: 1 };
 
 /** where the view cone is measured from: the render camera while it is out of Pip's head (TP), else Pip */
 export function coneOrigin(game) {
@@ -30,11 +30,13 @@ export function inViewCone(game, x, z, addDeg = TC.coneAdd) {
   const v = game.view, p = coneOrigin(game);
   return Math.abs(angDiff(v.yaw, yawOf(x - p.x, z - p.z))) < (v.fovH / 2 + addDeg) * D2R;
 }
-/** the emerge style for a spawn (C16) */
+/** the emerge style for a spawn (C16): out of the bush, else its archetype's params.spawnEmerge ('sky' for the flyers
+ *  that drop in), out of the water next to water for params.waterEmerge, else out of the ground */
 function emergeKind(W, type, x, z, bush) {
   if (bush) return 'bush';
-  if (type === 'bat' || type === 'bee') return 'sky';
-  if (type === 'crab') {
+  const P = paramsOf(type);
+  if (P.spawnEmerge) return P.spawnEmerge;
+  if (P.waterEmerge) {
     for (let a = 0; a < 6; a++) if (W.hAt(x + Math.sin(a) * 2, z + Math.cos(a) * 2) < 0.05) return 'water';
   }
   return 'ground';
@@ -103,7 +105,7 @@ export function trySpawnEnemy(game) {
     for (const [t, w] of tbl) { roll -= w; if (roll <= 0) { type = t; break; } }
     // a bush next to the spot: the critter pops out of it (on Pip's side of the bush)
     let bush = null;
-    if (BUSHY[type]) {
+    if (paramsOf(type).bushy) {
       let bd = TC.bushSnap;
       for (const c of W.nearColliders(x, z, TC.bushSnap, _near)) {
         if (c.kind !== 'bush' || !c.active || (c.prop && c.prop.cut)) continue;
