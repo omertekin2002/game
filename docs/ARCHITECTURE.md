@@ -616,8 +616,12 @@ The steps (`systems.md#realm-swap`):
 1. Input lock (`player.frozen`), fade out 0.35 s.
 2. The loading card (`ui.showRealmCard(name, id)`: `load_<id>` art when it exists), one painted frame.
 3. Save (`S.realm = { id, spawn }` of the realm left, Pip's spot there; `realmSave`, §12).
-4. Teardown: `resetEntities`; the view disposed, or kept as the resident parent (9a.3).
-5. `Assets.loadRealm(id)` when it exists (S-029); missing keys fall back.
+4. Teardown: `resetEntities`; the view disposed, or kept as the resident parent (9a.3). Then `keepAssets(id, prev)`
+   (S-029): every loaded realm's assets except `id`'s and, when one is the other's parent, `prev`'s are freed
+   (`Assets.unloadRealm`), so the sandbox's art stays back home and goes when a third realm enters.
+5. (Ahead of 3 and 4, under the card: the world is never half gone while the network works) `requestBundle(id)` asks
+   the service worker to cache the realm's bundle (§14.5; also on `EV.PORTAL_SEEN`, for the portal's `bundle` or its
+   target realm), then `await Assets.loadRealm(id)` (S-029); missing keys fall back.
 6. `generateRealm(id)`, or the resident parent again (home from `game.homeSeed`, with `attachPost`).
 7. `buildWorldView` (or re-attach the resident's), `game.setWorld`, home's actors when in play, the WP7 warm-up on the
    new view only.
@@ -994,6 +998,11 @@ no code change.
 - `Assets.url / entry / has`, `textures / billboards / gltf / modelInfo / images / atlas`, `deferredAt`, `arrivals`;
   `makeModel(key, opts) → { group, materials, height, wrap } | null`, `hasModel(key)`, `loadAll(renderer, onProgress)`.
 - `?noassets=<csv>` hides sections (`textures`, `billboards`, `models`, `sprites`, `ui`), `hd`, `all`, or single keys.
+- Realm assets (S-029): an entry tagged `realm: '<realmId>'` (its file under `assets/realms/<realmId>/`, the realm's PWA
+  bundle) is skipped by `loadAll` and `loadDeferred` (a quality raise included) until `Assets.loadRealm(id)` loads the
+  realm's tagged textures and billboards (with the HD / lo policy and `onTex` announcements) and models →
+  `{ loaded, failed }`, never rejecting. `Assets.unloadRealm(id)` disposes them, drops them from the cache and clears
+  their failures (the next visit tries again). `Assets.realms` holds the loaded realm ids.
 
 **14.2 Rendering core and performance** — detail: [WP7](wp/WP7.md).
 
@@ -1106,14 +1115,21 @@ own key.
   a maskable 512 (`assets/ui/app-icon-*.png`, drawn by `tools/make-app-icons.mjs` as a vector redraw of
   `assets/ui/icon.png`).
 - The build adds `<meta name="starseed-sw" content="sw.js">` to `_site/index.html` and writes `_site/sw.js`: `VERSION`
-  (a hash of every file's SRI hash) and `PRECACHE` (`[relative URL, sha256 integrity]` for every site file), then the
-  template. `checkPwa(site, precache)` fails the build on a missing or invalid manifest member, a missing 192 / 512 /
-  maskable icon, a root-absolute or missing path, or a site file left out of the precache list.
+  (a hash of every file's SRI hash), `PRECACHE` (core: `[relative URL, sha256 integrity]` for every site file not under
+  `assets/realms/`) and `BUNDLES` (S-029: `{ realmId: [[url, integrity], …] }`, the files of each
+  `assets/realms/<realmId>/`), then the template. `checkPwa(site, precache, bundles)` fails the build on a missing or
+  invalid manifest member, a missing 192 / 512 / maskable icon, a root-absolute or missing path, a site file in neither
+  core nor a bundle or in two lists, a core over 30.0 MB, or a bundle over 2.5 MB (4.0 MB with a `.glb`); decimal MB
+  (`art-audio.md#bundles`). The build prints core MB and each bundle's KB.
 - `sw.js` install: precache into `starseed-isle <scope> <VERSION>` (`cachePrefix(scope)`: deployments under two paths of
   one origin never delete each other's caches). A file with the same integrity in an older version's cache
   is copied from it; the rest are fetched (HTTP cache, then `cache: 'reload'`) with `integrity`, so a stale copy fails
-  the install instead of landing in the cache. `sw-precache-index.json`, written last, marks the cache complete. Then
-  `skipWaiting`. Activate: delete this scope's other caches and `clients.claim()`. Fetch: same-origin GETs in
+  the install instead of landing in the cache. `sw-precache-index.json`, written last, marks the cache complete; bundle
+  files an older cache holds with the same integrity are then copied forward. Then `skipWaiting`. Message
+  `{ cache: realmId }` (`requestBundle(id)` in `js/pwa.js`, posted to the controlling worker with a reply port; a no-op
+  with none): that bundle's files are fetched and checked like core into this version's cache, the index is rewritten
+  to list them, and `{ cached: id, ok }` comes back. Activate: copy forward any bundle file an older cache gained since
+  the install, delete this scope's other caches and `clients.claim()`. Fetch: same-origin GETs in
   the scope (no `Range`), cache-first by path with the query string ignored and `…/` served as `…/index.html`; a miss
   goes to the network. A deploy is therefore served from the next load after the one that found it. A page still open
   from the old version keeps working, because the new cache is complete before it takes over; it gets the new

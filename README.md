@@ -28,9 +28,11 @@ No build step and no runtime dependencies. It needs a browser with WebGL2.
 runtime files (`index.html`, `styles.css`, `manifest.webmanifest`, `js/`, `assets/`, `vendor/three/`) into `_site/` and
 fails if a referenced file is missing or a path is root-absolute (`/assets/...`); the game is served from the `/game/`
 subpath, so every path must stay relative. It then writes the service worker `_site/sw.js` (from
-`tools/sw-template.js`, with a precache list of every site file and a version hashed from their contents), adds the
-marker that lets `js/pwa.js` register it to `_site/index.html`, and fails if a web-manifest icon or a precache entry is
-missing or root-absolute. It prints the precache size (about 25 MiB). Pull requests run the same build and checks
+`tools/sw-template.js`, with the core precache list, one bundle per `assets/realms/<realmId>/` directory and a version
+hashed from their contents), adds the marker that lets `js/pwa.js` register it to `_site/index.html`, and fails if a
+web-manifest icon or a precache entry is missing or root-absolute, a file is in neither core nor exactly one bundle,
+core is over 30.0 MB or a bundle over 2.5 MB. It prints core's size (about 27 MB) and each bundle's. A realm's bundle is
+cached when the game first sees a portal to it or enters it, not at install. Pull requests run the same build and checks
 without deploying. The repo's Pages source must be set to **GitHub Actions**.
 
 ### Install / offline

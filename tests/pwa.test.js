@@ -4,9 +4,9 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { cachePrefix, registerServiceWorker, swPlan } from '../js/pwa.js';
-import { SW_MARKER, checkPwa } from '../tools/build-pages.mjs';
+import { dirname, join } from 'node:path';
+import { cachePrefix, registerServiceWorker, requestBundle, swPlan } from '../js/pwa.js';
+import { SW_MARKER, bundleOf, checkPwa } from '../tools/build-pages.mjs';
 
 describe('swPlan', () => {
   test('the build marker registers, nothing else does', () => {
@@ -121,7 +121,7 @@ describe('checkPwa (tools/build-pages.mjs)', () => {
       'app.webmanifest': typeof manifest === 'string' ? manifest : JSON.stringify(manifest),
       'icons/a-192.png': 'x', 'icons/a-512.png': 'x', 'icons/m-512.png': 'x', 'sw.js': '//', ...extra,
     };
-    for (const [p, body] of Object.entries(files)) await writeFile(join(d, p), body);
+    for (const [p, body] of Object.entries(files)) { await mkdir(dirname(join(d, p)), { recursive: true }); await writeFile(join(d, p), body); }
     return [d, Object.keys(files).filter((p) => p !== 'sw.js').map((p) => [p, INTEGRITY])];
   }
 
@@ -170,5 +170,93 @@ describe('checkPwa (tools/build-pages.mjs)', () => {
     msg = (await checkPwa(d, pre.map(([p], n) => [p, n ? INTEGRITY : 'md5-x']))).join('\n');
     expect(msg).toMatch(/has no sha256 integrity/);
     expect((await checkPwa(d, [])).join('\n')).toMatch(/precache list is empty/);
+  });
+  // S-029: core and the realm bundles
+  const core = (pre) => pre.filter(([p]) => !p.startsWith('assets/realms/'));
+  const MB = 1e6;
+
+  test('every site file is in core or in exactly one bundle', async () => {
+    const [d, pre] = await site({ extra: { 'assets/realms/sandbox/a.webp': 'a', 'assets/realms/sandbox/b.webp': 'b', 'assets/realms/grotto/c.webp': 'c' } });
+    const bundles = { sandbox: [['assets/realms/sandbox/a.webp', INTEGRITY], ['assets/realms/sandbox/b.webp', INTEGRITY]], grotto: [['assets/realms/grotto/c.webp', INTEGRITY]] };
+    expect(await checkPwa(d, core(pre), bundles)).toEqual([]);
+    // a bundle file left out of every list, or listed in core instead
+    let msg = (await checkPwa(d, core(pre), { ...bundles, grotto: undefined })).join('\n');
+    expect(msg).toMatch(/bundle "grotto" is empty/);
+    expect(msg).toMatch(/site file assets\/realms\/grotto\/c\.webp is not precached \(core\) nor in a bundle/);
+    msg = (await checkPwa(d, [...core(pre), ['assets/realms/grotto/c.webp', INTEGRITY]], { sandbox: bundles.sandbox })).join('\n');
+    expect(msg).toMatch(/precache entry "assets\/realms\/grotto\/c\.webp" is under assets\/realms\/: it belongs in its realm's bundle/);
+    // in two lists
+    msg = (await checkPwa(d, [...core(pre), ['assets/realms/sandbox/a.webp', INTEGRITY]], bundles)).join('\n');
+    expect(msg).toMatch(/site file assets\/realms\/sandbox\/a\.webp is listed 2 times \(core, bundle sandbox\)/);
+    msg = (await checkPwa(d, core(pre), { ...bundles, grotto: [...bundles.grotto, ['assets/realms/sandbox/b.webp', INTEGRITY]] })).join('\n');
+    expect(msg).toMatch(/assets\/realms\/sandbox\/b\.webp" is not under assets\/realms\/grotto\//);
+    expect(msg).toMatch(/site file assets\/realms\/sandbox\/b\.webp is listed 2 times \(bundle sandbox, bundle grotto\)/);
+    // a core file in a bundle
+    msg = (await checkPwa(d, core(pre).slice(1), { ...bundles, sandbox: [...bundles.sandbox, ['index.html', INTEGRITY]] })).join('\n');
+    expect(msg).toMatch(/bundle "sandbox" entry "index\.html" is not under assets\/realms\/sandbox\//);
+  });
+
+  test('a file directly in assets/realms/ belongs to no bundle', async () => {
+    expect(bundleOf('assets/realms/sandbox/sandbox_lilac_hd.webp')).toBe('sandbox');
+    expect(bundleOf('assets/realms/grotto/models/x.glb')).toBe('grotto');
+    expect(bundleOf('assets/realms/stray.webp')).toBe(null);
+    expect(bundleOf('assets/textures/grass_hd.jpg')).toBe(null);
+    const [d, pre] = await site({ extra: { 'assets/realms/stray.webp': 'x' } });
+    expect((await checkPwa(d, core(pre), {})).join('\n')).toMatch(/site file assets\/realms\/stray\.webp is not precached \(core\) nor in a bundle \(a bundle file goes in assets\/realms\/<realmId>\/\)/);
+  });
+
+  test('bundle entries need a sha256 integrity and a present, relative path', async () => {
+    const [d, pre] = await site({ extra: { 'assets/realms/sandbox/a.webp': 'a' } });
+    let msg = (await checkPwa(d, core(pre), { sandbox: [['assets/realms/sandbox/a.webp', 'md5-x']] })).join('\n');
+    expect(msg).toMatch(/bundle "sandbox" entry "assets\/realms\/sandbox\/a\.webp" has no sha256 integrity/);
+    msg = (await checkPwa(d, core(pre), { sandbox: [['assets/realms/sandbox/a.webp']] })).join('\n');
+    expect(msg).toMatch(/has no sha256 integrity/);
+    msg = (await checkPwa(d, core(pre), { sandbox: [['assets/realms/sandbox/a.webp', INTEGRITY], ['assets/realms/sandbox/gone.webp', INTEGRITY], ['/assets/realms/sandbox/a.webp', INTEGRITY]] })).join('\n');
+    expect(msg).toMatch(/bundle "sandbox" entry "assets\/realms\/sandbox\/gone\.webp" is missing/);
+    expect(msg).toMatch(/bundle "sandbox" entry "\/assets\/realms\/sandbox\/a\.webp" must be a relative path/);
+    expect((await checkPwa(d, core(pre), [])).join('\n')).toMatch(/BUNDLES is not an object/);
+  });
+
+  test('a bundle over 2.5 MB fails (4.0 MB when it holds a .glb), and so does a core over 30.0 MB', async () => {
+    const big = Buffer.alloc(2.6 * MB);
+    let [d, pre] = await site({ extra: { 'assets/realms/sandbox/big.webp': big } });
+    const one = (f) => ({ sandbox: [[`assets/realms/sandbox/${f}`, INTEGRITY]] });
+    expect((await checkPwa(d, core(pre), one('big.webp'))).join('\n')).toMatch(/bundle "sandbox" is 2\.6 MB, over the 2\.5 MB limit/);
+    [d, pre] = await site({ extra: { 'assets/realms/sandbox/big.glb': big } });
+    expect(await checkPwa(d, core(pre), one('big.glb'))).toEqual([]);
+    [d, pre] = await site({ extra: { 'assets/realms/sandbox/big.glb': Buffer.alloc(4.1 * MB) } });
+    expect((await checkPwa(d, core(pre), one('big.glb'))).join('\n')).toMatch(/bundle "sandbox" is 4\.1 MB, over the 4\.0 MB limit for a bundle with a \.glb/);
+    [d, pre] = await site({ extra: { 'assets/big.bin': Buffer.alloc(31 * MB) } });
+    expect((await checkPwa(d, pre)).join('\n')).toMatch(/the core precache is 31\.0 MB, over the 30\.0 MB limit/);
+    [d, pre] = await site({ extra: { 'assets/big.bin': Buffer.alloc(29 * MB) } });
+    expect(await checkPwa(d, pre)).toEqual([]);
+  });
+});
+
+describe('requestBundle (S-029)', () => {
+  // a stand-in worker that answers on the message's port like tools/sw-template.js does
+  const worker = (answer) => ({
+    posted: [],
+    postMessage(msg, ports) { this.posted.push(msg); if (answer) setTimeout(() => ports[0].postMessage(answer(msg)), 0); },
+  });
+
+  test('posts { cache: id } to the controlling worker and resolves its answer', async () => {
+    const w = worker((m) => ({ cached: m.cache, ok: true, files: 1 }));
+    expect(await requestBundle('sandbox', { serviceWorker: { controller: w } })).toEqual({ cached: 'sandbox', ok: true, files: 1 });
+    expect(w.posted).toEqual([{ cache: 'sandbox' }]);
+  });
+
+  test('no worker, no API or no id: null at once, nothing posted', async () => {
+    expect(await requestBundle('sandbox', { serviceWorker: { controller: null } })).toBe(null);
+    expect(await requestBundle('sandbox', {})).toBe(null);
+    expect(await requestBundle('sandbox', undefined)).toBe(null);
+    const w = worker(() => ({}));
+    expect(await requestBundle('', { serviceWorker: { controller: w } })).toBe(null);
+    expect(w.posted).toEqual([]);
+  });
+
+  test('a worker that throws on postMessage resolves null', async () => {
+    const w = { postMessage() { throw new Error('gone'); } };
+    expect(await requestBundle('sandbox', { serviceWorker: { controller: w } })).toBe(null);
   });
 });
