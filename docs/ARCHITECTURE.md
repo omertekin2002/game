@@ -770,9 +770,22 @@ and an aimed snowball shows a landing reticle. Helpers: `telegraph(source, kind,
 defaults, attack: { wind, states, kind }, glint, hurtY, aura, init(e), update(e, dt, ctx), render(e, alpha, time, k),
 hooks }`; `Enemy` sets `this.ai` and `this.p` (`defaults` with the entry's `params` over them) and runs the shared
 rules, calling `update` for the behaviour and the hooks (`windup`, `armed`, `onAttackStart`, `lead`, `onWind`,
-`onBlocked`, `hurtsOnContact`, `guarding`, `onHit`, `emergeFx`, `emergeScale`) for every species-specific rule. The
-six shipped modules are `hopper` (slime), `shooter` (mushroom), `swooper` (bat), `diver` (bee), `charger` (crab) and
-`lobber` (snowpuff). A module never reads a species id; `tests/creatures.test.js` checks the table against the registry.
+`onBlocked`, `hurtsOnContact`, `guarding`, `onHit(e, brk)`, `emergeFx`, `emergeScale`, `targetable`, `onPoof`) for every
+species-specific rule. The six shipped modules are `hopper` (slime), `shooter` (mushroom), `swooper` (bat), `diver`
+(bee), `charger` (crab) and `lobber` (snowpuff). A module never reads a species id; `tests/creatures.test.js` checks the
+table against the registry, and each module's `ranges` (param → `[lo, hi]`, the bible's "allowed" column) against every
+species.
+
+S-041 adds four modules with no shipped species yet: `burrower` (travels underground as a `G.fx.ground.mound`, not
+`targetable`, which lock-on, the crosshair, magnetism and the sword all respect; a ring at Pip's feet for `tell`, the
+pop, then `exposed` as a gold opening), `shield` (turns at `turn` °/s; `guarding` within ±`guardArc`°, the C chop
+staggers it; a `stripe` bash), `splitter` (the hopper's behaviour; `onPoof` spawns `n` `childType` children with
+`e.child`, outside the region `max` but inside `CFG.maxEnemies`) and `kiter` (keeps `band`, retreats along walkable
+ground, throws; cornered for `cornerT` → dizzy). `e.opening` pulses an enemy gold (`TUNE.actors.chance`) with
+sparkles, like a boss's. Their debug test species (`test_burrower`, `test_shield`, `test_splitter`, `test_kiter`,
+`realm: 'debug'`, a blob rig from their `tint`) live in `js/ai/test-species.js`, which only `js/debug/debug.js` loads,
+under `?debug=1` (`G.debug.testSpecies`); the in-page suite `species` runs them in the sandbox, and the content lint
+fails a spawn table that names a `test_*` id. Home's 36 m village keep-out (`Enemy.canGo`) applies to home only.
 
 **10.5 Bosses and fights** (`bosses.js`, `fight.js`, `fx-ground.js`). `Boss` has `name, maxHp, hp, opening` (a free-hit
 window: stunned or recovering), `enraged` (hp ≤ half), `busy`, `room` (personal space, 2.55–2.75 m), `keepOut`,
@@ -1550,7 +1563,7 @@ Namespaces added by modules:
 | `G.debug.vm` | `vm()` (= `vm.state()`), `pose(name)`, `check(aspect)`, `present(item, hold)`, `relayout()`, `module`, `T` |
 | `G.debug.phys` | `state()`, `jumpTrace({ hold, run, sprint, frames, warm })`, `near(x, z, d)`, `warpSafe()`, `prints()` |
 | `G.debug.lockOn(target?)`, `lockInfo()`, `lockCandidates()` | lock-on |
-| `G.debug.actors` | `tokens()`, `telegraphs(n)`, `attack(e)`, `boss(name)` (woods `stomp\|spores\|summon`, shores `charge\|bubbles\|snap`, peaks `leap\|throw\|slide`), `ring(speed)`, `stage(type, o)` |
+| `G.debug.actors` | `tokens()`, `telegraphs(n)`, `attack(e)`, `boss(name)` (woods `stomp\|spores\|summon`, shores `charge\|bubbles\|snap`, peaks `leap\|throw\|slide`), `ring(speed)`, `stage(type, o)`, `spawn(type, x, z, o)` (S-041: at a world spot, default 4 m ahead → the Enemy) |
 | `G.debug.audio` | `info()`, `place(x, y, z)`, `render(…)`, `last()`, `clear()`, `names()`, `layer()` (the music layer level, S-010) |
 | `G.debug.hud` | `state()`, `audit()` (overlapping HUD, touch and card rectangles now), `petal(relDeg, dist)`, `telegraph(relDeg, dist, t, y)`, `hint(id, text)`, `fmt(text, device)`, `coach(step)`, `layout()` |
 | `G.debug.perf.*` | `state()`, `cull(on)` (false = everything at full detail), `dyn(k?)`, `lights(on?)`, `grass(on)`, `repack()`, `views(realmId, { settle, frames, cams })` (S-022: enters the realm if needed; for each of `REALMS[id].views` in FP and TP (TP adds the WP7 sweep's −6° pitch) at noon, time and AI frozen, god on, dynamic resolution off, no enemies and no spawns, 30 undrawn frames and the grass window filled, then 3 drawn frames (`{ settle, frames }`) → `[{ view, cam, mainCalls, totalCalls, mainTris, totalTris, shadowCalls, shadowTris, vmCalls }]`; the split is the WP7 sweep's: `shadowCounter` in `js/debug/debug.js`, main = total − shadow − viewmodel calls) |
