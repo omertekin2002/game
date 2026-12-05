@@ -10,7 +10,7 @@
 // - despawn only out of the cone (+despawnCone) beyond CFG.despawnDist, or anywhere beyond despawnFar;
 // - grass / bushes / pots regrow only out of the cone beyond regrowNear, or anywhere beyond regrowFar.
 import { G } from './core.js';
-import { CFG, REGION } from './data.js';
+import { CFG, ENEMY, PLACED_ARCHETYPES, REGION } from './data.js';
 import { Enemy } from './entities.js';
 import { paramsOf } from './ai/index.js';
 import { rand, TAU, len2, angDiff, yawOf } from './util.js';
@@ -100,8 +100,10 @@ export function trySpawnEnemy(game) {
     const ci = Math.floor(x + W.half), cj = Math.floor(z + W.half);
     if (W.reach && !W.reach[cj * W.size + ci]) continue;
     // type by region table (+bats at night)
-    const tbl = RS[r2] && RS[r2].enemies.length ? RS[r2].enemies.slice() : R.enemies.slice();
+    // S-042: turrets and mimics are placed by maps, never rolled (a table that names one skips it; the content lint fails it)
+    const tbl = (RS[r2] && RS[r2].enemies.length ? RS[r2].enemies : R.enemies).filter(([t]) => !(ENEMY[t] && PLACED_ARCHETYPES.has(ENEMY[t].archetype)));
     if (night > 0.5 && (r2 === REGION.WOODS || r2 === REGION.MEADOW)) tbl.push(['bat', r2 === REGION.WOODS ? 6 : 3]);
+    if (!tbl.length) continue;
     const tot = tbl.reduce((s, t) => s + t[1], 0);
     let roll = Math.random() * tot, type = tbl[0][0];
     for (const [t, w] of tbl) { roll -= w; if (roll <= 0) { type = t; break; } }

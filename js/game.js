@@ -431,7 +431,8 @@ export class Game {
   enemyColliders(e) {
     const out = this._edyn || (this._edyn = []);
     out.length = 0;
-    for (const o of this.enemies) if (o !== e && o.alive && o.targetable !== false && len2(o.pos.x - e.pos.x, o.pos.z - e.pos.z) < 2) out.push({ x: o.pos.x, z: o.pos.z, r: o.r * 0.8 });
+    // a group (S-042 swarm) has no body at its centre: nothing bumps into it
+    for (const o of this.enemies) if (o !== e && o.alive && o.targetable !== false && !o.group && len2(o.pos.x - e.pos.x, o.pos.z - e.pos.z) < 2) out.push({ x: o.pos.x, z: o.pos.z, r: o.r * 0.8 });
     return out;
   }
   // ground surface queries live on the world (world-collide.js, WP3); these delegates keep the old Game API

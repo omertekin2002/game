@@ -95,6 +95,11 @@ export class Blobs {
 }
 
 // ---------------------------------------------------------------- enemies
+/** a group member's / focus body's hurt volume: a ball of radius o.r round o.pos (S-042) */
+function partBox(o, out) {
+  out.x = o.pos.x; out.z = o.pos.z; out.r = o.r; out.y0 = o.pos.y - o.r; out.y1 = o.pos.y + o.r;
+  return out;
+}
 // per archetype (js/ai/): the hurt volume [y0, y1] above the body origin (feet + altitude + hop), measured from the
 // procedural models (mod.hurtY); the wind-up state, the attack states that follow it (both hold a token) and the
 // TELEGRAPH kind (mod.attack); the business end (body-local, before facing) where the wind-up glint flashes (mod.glint);
@@ -148,12 +153,19 @@ export class Enemy {
     G.scene.add(this.root);
   }
   get y() { return this.pos.y; }
-  /** sim-space hurt volume: vertical cylinder { x, z, r, y0, y1 } (arch §8.2 extension point) */
+  /** a rig of model (enemyDef: a group's member, a mimic's leftover chest) → { root, nodes, mats } (instRig) */
+  makeRig(model) { return instRig(enemyDef(model)); }
+  /** sim-space hurt volume: vertical cylinder { x, z, r, y0, y1 } (arch §8.2 extension point). A group (S-042) answers
+   *  with its focus member's (hooks.focus) */
   hurtbox(out = {}) {
+    const f = this.ai.hooks.focus(this);
+    if (f) return partBox(f, out);
     const b = this.ai.hurtY, y = this.pos.y + this.altCur + (this.hop || 0);
     out.x = this.pos.x; out.z = this.pos.z; out.r = this.r; out.y0 = y + b[0]; out.y1 = y + b[1];
     return out;
   }
+  /** a group member's hurt volume (S-042): a ball of radius m.r round m.pos */
+  partHurtbox(m, out = {}) { return partBox(m, out); }
   /** C16: the spawner calls it for spawns that could be in view: 'ground' | 'sky' | 'water' | 'bush' ('spawn' or
    *  anything else → the type's own way, ENEMY[type].emerge). emergeDur s (TA.emerge), harmless while it runs */
   emerge(kind = 'spawn') {
@@ -172,6 +184,8 @@ export class Enemy {
   get emerging() { return this.emergeT != null && this.emergeT < this.emergeDur; }
   /** lock-on, the crosshair, magnetism and the sword may pick it (an underground burrower: no) */
   get targetable() { return !!this.ai.hooks.targetable(this); }
+  /** the sword may land on it (S-042: an unlit ghost: no, the swing whiffs; lock-on still keeps it) */
+  get hittable() { return !!this.ai.hooks.hittable(this); }
   /** in a wind-up or an attack (what attack tokens limit; the announce beat holds a token but is neither) */
   get attacking() { return this.token && this.state !== 'announce' && this.ai.attack.states.includes(this.state) && !!this.ai.hooks.armed(this); }
   /** blob shadow (render): { x, y, z, r } into out, or null for none (arch §8.2 extension point; game.render adds it) */
@@ -197,6 +211,12 @@ export class Enemy {
   notice() {
     this.noticed = true; this.forgetT = 0; this.noticeT = 0.35;
     this.cool = Math.max(this.cool, 0.6);
+    const f = this.ai.hooks.focus(this);   // a group: over its member nearest Pip (S-042)
+    if (f) {
+      if (G.fx) G.fx.ground.alert(f, f.r);
+      sfx('alert', { x: f.pos.x, y: f.pos.y + f.r, z: f.pos.z });
+      return;
+    }
     const top = this.ai.hurtY[1] + this.alt;
     if (G.fx) G.fx.ground.alert(this, top);
     sfx('alert', { x: this.pos.x, y: this.pos.y + top, z: this.pos.z });
@@ -220,7 +240,12 @@ export class Enemy {
    *  params.range) */
   inReach(d) { return d < (this.p.reach ?? this.p.range ?? 6); }
   /** off the screen (offView), judged at the middle of its body */
-  offView() { const b = this.ai.hurtY; return offView(this.pos.x, this.pos.z, this.pos.y + this.altCur + (b[0] + b[1]) / 2); }
+  offView() {
+    const f = this.ai.hooks.focus(this);   // a group: its darter (S-042)
+    if (f) return offView(f.pos.x, f.pos.z, f.pos.y);
+    const b = this.ai.hurtY;
+    return offView(this.pos.x, this.pos.z, this.pos.y + this.altCur + (b[0] + b[1]) / 2);
+  }
   beginWind(wind, off) {
     const A = this.ai.attack;
     this.state = A.wind; this.st = wind; this.windDur = wind; this.windT = 0;
@@ -228,11 +253,13 @@ export class Enemy {
     const p = this.glintPos(), au = this.ai.aura;
     if (G.fx) {
       G.fx.ground.glint(p.x, p.y, p.z);
-      G.fx.ground.aura(this, { size: au[0], sizeY: au[1], h: au[2], dur: wind + 0.05, until: () => this.alive && this.state === A.wind });
+      G.fx.ground.aura(this.ai.hooks.focus(this) || this, { size: au[0], sizeY: au[1], h: au[2], dur: wind + 0.05, until: () => this.alive && this.state === A.wind });
     }
     telegraph(this, A.kind, p.x, p.y, p.z, wind + this.lead(), off ? { offView: true } : undefined);
   }
   glintPos(out = {}) {
+    const f = this.ai.hooks.focus(this);
+    if (f) { out.x = f.pos.x; out.y = f.pos.y; out.z = f.pos.z; return out; }
     const g = this.ai.glint, s = Math.sin(this.facing), c = Math.cos(this.facing);
     out.x = this.pos.x + g[0] * c + g[2] * s; out.y = this.pos.y + this.altCur + (this.hop || 0) + g[1]; out.z = this.pos.z - g[0] * s + g[2] * c;
     return out;
@@ -256,27 +283,30 @@ export class Enemy {
     const pl = G.player;
     const d = this.dist();
     const toP = this.dirTo();
-    if (!this.noticed) { if (d < TA.notice && pl.state !== 'dizzy') this.notice(); }
+    if (!this.noticed) { if (d < (this.ai.hooks.noticeRange(this) ?? TA.notice) && pl.state !== 'dizzy') this.notice(); }
     else if (d > TA.forget) { this.forgetT += dt; if (this.forgetT > TA.forgetT) { this.noticed = false; this.forgetT = 0; } }
     else this.forgetT = 0;
     const active = this.noticed && pl.state !== 'dizzy';
     const ready = active && this.noticeT <= 0;
     let mx = 0, mz = 0;
     const W = G.world;
+    const c = _ctx;
+    c.game = G.game; c.pl = pl; c.d = d; c.toP = toP; c.active = active; c.ready = ready; c.mx = 0; c.mz = 0; c.e = this;
     if (this.state === 'announce') {
-      // the off-view early warning: hold still facing Pip, then the (longer) wind-up
+      // the off-view early warning: hold still facing Pip, then the (longer) wind-up (a group's members keep moving, its darter holding)
       this.facing = dampAngle(this.facing, toP, 8, dt);
+      this.ai.hooks.whileAnnounce(this, dt, c);
       if (this.st <= 0) this.beginWind(this.pend, true);
-    } else {
-      const c = _ctx;
-      c.game = G.game; c.pl = pl; c.d = d; c.toP = toP; c.active = active; c.ready = ready; c.mx = 0; c.mz = 0; c.e = this;
-      this.ai.update(this, dt, c);
-      mx = c.mx; mz = c.mz; c.e = null;
-    }
+    } else this.ai.update(this, dt, c);
+    mx = c.mx; mz = c.mz; c.e = null;
     if (this.token && !this.holdsToken()) this.token = false;
-    // knockback
-    if (this.knock.lengthSq() > 0.01) { mx += this.knock.x; mz += this.knock.y; this.knock.multiplyScalar(Math.exp(-8 * dt)); }
-    const blocked = this.move(mx * dt, mz * dt);
+    let blocked = false;
+    if (this.ai.hooks.anchored(this)) this.knock.set(0, 0);   // a turret, a disguised mimic: never moves
+    else {
+      // knockback
+      if (this.knock.lengthSq() > 0.01) { mx += this.knock.x; mz += this.knock.y; this.knock.multiplyScalar(Math.exp(-8 * dt)); }
+      blocked = this.move(mx * dt, mz * dt);
+    }
     if (blocked) this.ai.hooks.onBlocked(this);
     const gy = W.ground(this.pos.x, this.pos.z);
     this.pos.y = Math.max(gy, this.def.flying ? -0.2 : gy);
@@ -288,6 +318,7 @@ export class Enemy {
    *  it has been airborne TA.slimeHopGate s, a swooping bat, a diving bee, a charging crab); anything else bumps */
   contact(pl, d) {
     if (d >= this.r + pl.r + 0.05 || this.spawnT <= 0.5) return;
+    if (this.ai.hooks.parts(this)) return;    // a group has no body of its own: its members' own rules hurt (swarm.js)
     const hb = this.hurtbox(_hb);
     if (hb.y1 < pl.pos.y || hb.y0 > pl.pos.y + TA.bodyH) return;
     const s = this.state;
@@ -301,9 +332,22 @@ export class Enemy {
    *  through a raised crab claw or a shield's guard. swing: the
    *  sword's swingId — i-frames only guard against the swing that caused them (each swing hits a target once anyway),
    *  so a chained swing that crosses the target sooner than 0.25 s after the last one still lands */
-  hit(dmg, fx, fz, knock = 6.5, breakGuard = false, swing = null) {
-    if (!this.alive || !this.targetable || (this.iframes > 0 && (swing == null || swing === this.iframeSwing))) return null;
+  hit(dmg, fx, fz, knock = 6.5, breakGuard = false, swing = null, part = null) {
+    if (!this.alive || !this.targetable || !this.hittable) return null;
     if (this.emerging && this.emergeT < this.emergeDur * 0.5) return null;   // still underground / not there yet
+    // S-042 a group: the hit goes to one member (part, else the one nearest the source), each with its own i-frames
+    const parts = this.ai.hooks.parts(this);
+    if (parts) {
+      let m = part;
+      if (!m) { let bd = Infinity; for (const q of parts) { const dd = q.alive ? Math.hypot(q.pos.x - fx, q.pos.z - fz) : Infinity; if (dd < bd) { bd = dd; m = q; } } }
+      if (!m || !m.alive) return null;
+      if (!this.noticed) { this.noticed = true; this.noticeT = 0; }
+      const res = this.ai.hooks.hitPart(this, m, dmg, fx, fz, knock, breakGuard, swing);
+      if (this.token && !this.holdsToken()) this.token = false;
+      if (res === 'dead') { this.alive = false; this.token = false; }
+      return res;
+    }
+    if (this.iframes > 0 && (swing == null || swing === this.iframeSwing)) return null;
     this.iframeSwing = swing;
     const a = Math.atan2(fx - this.pos.x, fz - this.pos.z);
     if (!breakGuard && this.ai.hooks.guarding(this, a)) {
@@ -367,6 +411,7 @@ export class Enemy {
     this.removed = true;                      // its ground telegraphs (an owner's band, a mound) go with it
     G.scene.remove(this.root);
     for (const m of this.mats) m.dispose();
+    this.ai.hooks.onRemove(this);             // what the archetype added itself (a swarm's members)
   }
 }
 

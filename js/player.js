@@ -501,7 +501,7 @@ export class Player {
     if (!game) return false;
     const yaw = Math.atan2(f.x, f.z), [n0, n1] = TC.lungeNear, cone = (TC.lungeCone * Math.PI) / 180;
     const ok = (x, z) => { const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz); return d >= n0 && d <= n1 && Math.abs(angDiff(yaw, Math.atan2(dx, dz))) <= cone; };
-    for (const e of game.enemies) if (e.alive && ok(e.pos.x, e.pos.z)) return true;
+    for (const e of game.enemies) if (e.alive && e.targetable !== false && ok(e.pos.x, e.pos.z)) return true;   // not a disguised mimic, a burrower underground
     const b = game.fight && game.fight.boss;
     return !!(b && !b.dying && ok(b.pos.x, b.pos.z));
   }
