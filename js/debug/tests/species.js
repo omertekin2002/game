@@ -215,7 +215,13 @@ export default function register(suite) {
       const { game, D } = t;
       await enter(t);
       const H = stubHurt(game);
-      let e, worst = 0, darters = 0;
+      let e, worst = 0, darters = 0, far = 0, behindHurts = 0, behindDarts = 0;
+      // every dart starts within its reach of Pip (who stands still), in view and behind (through the off-view announce)
+      const watchGlow = () => {
+        const g = e.members.find((m) => m.alive && m.state === 'glow');
+        if (g && g !== watchGlow.last) far = Math.max(far, Math.hypot(g.pos.x - game.player.pos.x, g.pos.z - game.player.pos.z));
+        watchGlow.last = g || null;
+      };
       try {
         e = D.actors.spawn('test_swarm', SPOT[0], SPOT[1] - 5, { face: true });
         t.eq(e.members.length, 4, 'four members');
@@ -224,9 +230,17 @@ export default function register(suite) {
           t.frames(1);
           worst = Math.max(worst, D.actors.tokens().tokens);
           darters = Math.max(darters, e.members.filter((m) => m.alive && (m.state === 'glow' || m.state === 'dart')).length);
+          watchGlow();
         }
+        // behind: Pip turns his back on the group; each dart is announced off-view first, and still lands
+        const h0 = H.calls.length, d0 = e.darts, p = game.player.pos;
+        D.teleport(p.x, p.z, yawOf(p.x - e.pos.x, p.z - e.pos.z), 0);
+        for (let i = 0; i < 8 * 60; i++) { t.frames(1); watchGlow(); }
+        behindHurts = H.calls.length - h0; behindDarts = e.darts - d0;
       } finally { H.restore(); }
-      t.note('swarm', { darts: e.darts, hurts: H.calls.length, worstTokens: worst, darters });
+      t.note('swarm', { darts: e.darts, hurts: H.calls.length, worstTokens: worst, darters, behindDarts, behindHurts, farthestGlow: +far.toFixed(2) });
+      t.ok(behindDarts >= 1 && behindHurts >= 1, 'behind Pip a dart still lands (the darter holds its place through the announce)', { behindDarts, behindHurts });
+      t.ok(far <= e.p.dartSpeed * e.p.dartT + 0.05, 'every dart starts within its reach of a standing Pip', { far });
       t.ok(e.darts >= 2, 'it darts, again and again (12 s)', { darts: e.darts });
       t.ok(H.calls.length >= 1, 'a dart lands on a standing Pip', { hurts: H.calls.length });
       t.ok(worst <= 1, 'never more than 1 token (G.debug.actors.tokens())', { worst });

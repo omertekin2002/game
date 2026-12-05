@@ -293,7 +293,7 @@ export class Enemy {
     const c = _ctx;
     c.game = G.game; c.pl = pl; c.d = d; c.toP = toP; c.active = active; c.ready = ready; c.mx = 0; c.mz = 0; c.e = this;
     if (this.state === 'announce') {
-      // the off-view early warning: hold still facing Pip, then the (longer) wind-up (a group's members keep moving)
+      // the off-view early warning: hold still facing Pip, then the (longer) wind-up (a group's members keep moving, its darter holding)
       this.facing = dampAngle(this.facing, toP, 8, dt);
       this.ai.hooks.whileAnnounce(this, dt, c);
       if (this.st <= 0) this.beginWind(this.pend, true);

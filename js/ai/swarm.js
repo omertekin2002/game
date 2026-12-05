@@ -134,10 +134,13 @@ export default {
     stepMembers(e, dt, ctx);
     const m = e.darter;
     if (e.state === 'idle') {
-      // one dart at a time, from the member nearest Pip once a dart can reach him (the token: ctx.token())
+      // an off-view announce that was called off (a hit): the held darter goes back to its place
+      if (e.darter) { if (e.darter.state === 'hold') e.darter.state = 'return'; e.darter = null; }
+      // one dart at a time, from the member nearest Pip once a dart can reach him (the token: ctx.token()). The darter
+      // holds its place from now on, through an off-view announce too, so the dart still reaches where it aimed
       if (ctx.ready && e.cool <= 0) {
         const c = pickDarter(e, pl);
-        if (c) { e.darter = c; if (!ctx.token()) e.darter = null; }
+        if (c) { e.darter = c; c.state = 'hold'; if (!ctx.token()) { c.state = 'orbit'; e.darter = null; } }
       }
     } else if (e.state === 'glow') {
       if (!m || !m.alive) { e.state = 'idle'; e.darter = null; dropStripe(e); e.cool = 0.5; }
@@ -159,7 +162,7 @@ export default {
       if (!m.alive) continue;
       const r = m.root;
       r.position.set(m.prev.x + (m.pos.x - m.prev.x) * alpha, m.prev.y + (m.pos.y - m.prev.y) * alpha, m.prev.z + (m.pos.z - m.prev.z) * alpha);
-      r.rotation.y = m.state === 'orbit' || m.dartA == null ? Math.atan2(pl.pos.x - m.pos.x, pl.pos.z - m.pos.z) : m.dartA;
+      r.rotation.y = m.state === 'orbit' || m.state === 'hold' || m.dartA == null ? Math.atan2(pl.pos.x - m.pos.x, pl.pos.z - m.pos.z) : m.dartA;
       const glow = e.state === 'glow' && m === e.darter, sq = glow ? 1 + 0.12 * Math.sin(time * 40) : 1 + Math.sin(time * 9 + m.ph) * 0.04;
       r.scale.set(P.memberScale * grow * sq, P.memberScale * grow / sq, P.memberScale * grow * sq);
       // white on a hit, a coral pulse while it glows (its wind-up), gold while it rests (its opening)
