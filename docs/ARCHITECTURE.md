@@ -810,7 +810,8 @@ never rolled by `trySpawnEnemy`, and the content lint fails a spawn table naming
   hulls and is not `hittable`; the first light makes it flinch back once with a `squeak`; it walks with colliders.
 
 **Light sources** (`js/lights-mod.js`, module `lights`): `game.lightSources` (`{ id, x, z, r, on }`),
-`game.litAt(x, z)`, `game.addLightSource(src)` and `game.removeLightSource(id)`; a world swap drops them. Dungeon
+`game.litAt(x, z)`, `game.addLightSource(src)` and `game.removeLightSource(id)`. Each world keeps its own list (a WeakMap
+keyed by `game.world`): a swap shows the new world's, and a return to a resident world finds its own again. Dungeon
 torches and lanterns (S-052), the Lantern (S-057), the Sunglass (S-160) and moon-lanterns (S-218) will add theirs;
 today only the test light `G.debug.light(x, z, r)` does.
 

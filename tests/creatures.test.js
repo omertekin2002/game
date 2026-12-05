@@ -14,7 +14,7 @@ const SHIPPED = Object.keys(ENEMY);
 
 const NAMES = ['window', 'location'];
 let before = [];
-let AI, NEUTRAL, registerArchetype, paramsOf, TS, burrower, splitter, swarm, lights;
+let AI, NEUTRAL, registerArchetype, paramsOf, TS, burrower, splitter, swarm, turret, lights, core;
 
 beforeAll(async () => {
   before = NAMES.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
@@ -24,6 +24,8 @@ beforeAll(async () => {
   burrower = await import('../js/ai/burrower.js');
   splitter = await import('../js/ai/splitter.js');
   swarm = await import('../js/ai/swarm.js');
+  turret = await import('../js/ai/turret.js');
+  core = await import('../js/core.js');
   lights = await import('../js/lights-mod.js');
   TS = await import('../js/ai/test-species.js');   // installs the debug test species into ENEMY (taken out again below)
 });
@@ -311,6 +313,7 @@ describe('S-042 archetypes', () => {
     expect(AI.mimic.findable).toBe(false);                       // the Chime Bell ignores it
     expect(!!AI.turret.hooks.anchored(stubOf('turret'))).toBe(true);
     expect(AI.turret.hooks.hittable).toBe(NEUTRAL.hittable);      // always hittable
+    expect(AI.turret.hooks.noticeRange(stubOf('turret'))).toBe(14); // it notices Pip as far out as it aims (TA.notice is shorter)
     expect(AI.swarm.hooks.parts({ members: [1, 2] })).toEqual([1, 2]);
     for (const id of ['hopper', 'shooter', 'swooper', 'diver', 'charger', 'lobber', 'burrower', 'shield', 'splitter', 'kiter']) {
       for (const h of ['hittable', 'focus', 'parts', 'hitPart', 'whileAnnounce', 'anchored', 'noticeRange', 'gems']) expect({ id, h, same: AI[id].hooks[h] === NEUTRAL[h] }).toEqual({ id, h, same: true });
@@ -325,6 +328,15 @@ describe('S-042 archetypes', () => {
   test('swarm: a dart reaches dartSpeed × dartT (2.8 m)', () => {
     expect(swarm.dartLen(AI.swarm.defaults)).toBeCloseTo(2.8, 9);
   });
+  test("turret: its shot never hurts past the stripe's end (muzzle + flight + contact width = range)", () => {
+    const G = core.G, had = G.player;
+    G.player = { r: 0.3 };
+    try {
+      const e = stubOf('turret');
+      expect((e.r + 0.1) + turret.shotReach(e) + 0.24 + G.player.r).toBeCloseTo(e.p.range, 9);
+      expect(turret.shotReach({ ...e, p: { ...e.p, range: 0.5 } })).toBe(0);
+    } finally { G.player = had; }
+  });
 });
 
 describe('S-042 light sources', () => {
@@ -338,7 +350,7 @@ describe('S-042 light sources', () => {
     expect(lights.litAt(L, 11, 1)).toBe(true);
     expect(lights.litAt([], 0, 0)).toBe(false);
   });
-  test('the module: addLightSource / removeLightSource, G.debug.light, and a world swap drops them', () => {
+  test('the module: addLightSource / removeLightSource, G.debug.light, and each world keeps its own', () => {
     const reg = {}, game = { player: { pos: { x: 3, z: 4 } }, registerDebug: (ns, o) => (reg[ns] = o) };
     const mod = { ...lights.default };
     mod.attach(game);
@@ -360,8 +372,24 @@ describe('S-042 light sources', () => {
     expect(game.litAt(8, 4)).toBe(true);
     reg.light.clear();
     expect(game.litAt(8, 4)).toBe(false);
+    // each world keeps its own sources: a swap shows the new world's (none yet), a return finds the old ones again
+    const W1 = {}, W2 = {};
+    game.world = W1;
     game.addLightSource({ id: 'torch', x: 0, z: 0, r: 4 });
-    mod.onWorld({}, {});
+    game.world = W2;
     expect(game.lightSources).toEqual([]);
+    expect(game.litAt(0, 0)).toBe(false);
+    game.addLightSource({ id: 'lamp', x: 9, z: 0, r: 2 });         // added in the new world's onWorld, whatever the module order
+    game.world = W1;
+    expect(game.lightSources.map((q) => q.id)).toEqual(['torch']);
+    expect(game.litAt(0, 0)).toBe(true);
+    game.world = W2;
+    expect(game.lightSources.map((q) => q.id)).toEqual(['lamp']);
+    // G.debug.light.clear() keeps the array (a holder of game.lightSources is not left stale)
+    const arr = game.lightSources;
+    reg.light(9, 9, 1);
+    reg.light.clear();
+    expect(game.lightSources).toBe(arr);
+    expect(arr.map((q) => q.id)).toEqual(['lamp']);
   });
 });
