@@ -209,7 +209,7 @@ export class Feedback {
     const pl = g.player, v = g.view, rr = (pl.reach || 1.6) + 0.3, E = g.enemies;
     for (let i = 0; i < E.length; i++) {
       const e = E[i];
-      if (!e.alive) continue;
+      if (!e.alive || e.targetable === false) continue;
       const dx = e.pos.x - pl.pos.x, dz = e.pos.z - pl.pos.z, d = Math.hypot(dx, dz);
       if (d > rr + (e.r || 0.4)) continue;
       if (Math.abs(wrap(Math.atan2(dx, dz) - v.aimYaw)) > TH.reachCone * D2R) continue;
@@ -225,7 +225,7 @@ export class Feedback {
     let best = null, ba = TH.aimDeg * D2R;
     for (let i = 0; i < E.length; i++) {
       const e = E[i];
-      if (!e.alive) continue;
+      if (!e.alive || e.targetable === false) continue;
       const dx = e.pos.x - pl.pos.x, dz = e.pos.z - pl.pos.z, d = Math.hypot(dx, dz);
       if (d > TH.pipDist) continue;
       const a = Math.abs(wrap(Math.atan2(dx, dz) - v.aimYaw)) - Math.atan((e.r || 0.4) / Math.max(d, 0.3));

@@ -245,7 +245,7 @@ export const TargetingMixin = {
   lockValid(t) {
     if (!t) return false;
     if (isBoss(t)) return !!(this.fight && this.fight.boss === t && !t.dying && this.fight.phase !== 'won');
-    return !!(t.alive && !t.removed && this.enemies.includes(t));
+    return !!(t.alive && !t.removed && t.targetable !== false && this.enemies.includes(t));
   },
   /** lock candidates: { o, ang (deg off the crosshair ray, 3D), yawOff (deg, + = left), dist (m from Pip), score }; the
    *  angles are measured from the crosshair ray's origin (lockEye: TP the camera), LOS from Pip's eye.
@@ -264,7 +264,7 @@ export const TargetingMixin = {
       if (!inCone || !this.lockLos(t)) return;
       out.push({ o: t, ang, yawOff, dist, score: ang + TC.lockDistW * dist - (boss ? TC.lockBossBonus : 0) });
     };
-    for (const en of this.enemies) if (en.alive && !en.removed && !(en.spawnT < 0.5) && !en.emerging) add(en, false);
+    for (const en of this.enemies) if (en.alive && !en.removed && !(en.spawnT < 0.5) && !en.emerging && en.targetable !== false) add(en, false);
     const b = this.fight && this.fight.boss;
     if (b && !b.dying && this.fight.phase !== 'won') add(b, true);
     out.sort((a, b2) => a.score - b2.score);
@@ -440,7 +440,7 @@ export const TargetingMixin = {
     const e = this.view.simEye(_se);
     let best = null, bd = Infinity;
     for (const en of this.enemies) {
-      if (!en.alive || en.removed || en.spawnT < 0.5 || en.emerging) continue;
+      if (!en.alive || en.removed || en.spawnT < 0.5 || en.emerging || en.targetable === false) continue;
       const p = this.lockPoint(en, _p), dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz), off = Math.abs(angDiff(v.yaw, yawOf(dx, dz)));
       if (d > TC.faceRange || off > TC.faceDeg * D2R || !this.lockLos(en)) continue;
       if (off < bd) { bd = off; best = en; }

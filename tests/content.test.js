@@ -3,7 +3,7 @@
 // to CONTENT below, its ids to js/content/registry.js and its flags to js/content/flags.js.
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { CATCHER_TALK, CFG, DOOR_LINES, ERRANDS, HANDOVER, HOOT_STAR, INSTALMENTS, MEMORY_LINES, MISO_THORN, NPCS, PLUSHIES, REASONS, REGIONS, SECRETS, SEED_ORDER, SHOP, SIGNS } from '../js/data.js';
+import { CATCHER_TALK, CFG, DOOR_LINES, ENEMY, PLACED_ARCHETYPES, ERRANDS, HANDOVER, HOOT_STAR, INSTALMENTS, MEMORY_LINES, MISO_THORN, NPCS, PLUSHIES, REASONS, REGIONS, SECRETS, SEED_ORDER, SHOP, SIGNS } from '../js/data.js';
 import { GATES, THORNS, gateFlag } from '../js/gates.js';
 import { DAY_FLAG } from '../js/sky-home.js';
 import { freshState, loadSave } from '../js/save.js';
@@ -353,6 +353,25 @@ function lintPortal(p) {
   return out;
 }
 /** every portal the game has: home's table and each other realm's generated records */
+/** S-041: the spawn tables' enemy ids → problems: a debug test species (test_*) in a content table, or an id ENEMY lacks.
+ *  ENEMY entries with realm 'debug' (js/ai/test-species.js, installed only under ?debug=1) are not content: the lint
+ *  skips them, so naming one is an unknown id too. S-042: a species of a placed archetype (a turret, a mimic: maps place
+ *  them, js/data.js PLACED_ARCHETYPES) is never rolled, so a spawn table may not name one */
+function lintEnemyTables(tables, enemy = ENEMY) {
+  const out = [];
+  for (const { src, enemies } of tables) for (const [id] of enemies || []) {
+    if (/^test_/.test(id)) out.push(`${src}: debug test species ${id} in content`);
+    else if (!Object.hasOwn(enemy, id) || enemy[id].realm === 'debug') out.push(`${src}: unknown enemy ${id}`);
+    else if (PLACED_ARCHETYPES.has(enemy[id].archetype)) out.push(`${src}: ${id} is placed (${enemy[id].archetype}), never rolled`);
+  }
+  return out;
+}
+/** every region spawn table: home's REGIONS and each realm's own */
+const enemyTables = () => [
+  ...REGIONS.map((r) => ({ src: 'home:' + r.id, enemies: r.enemies })),
+  ...Object.keys(REALMS).filter((id) => id !== 'home').flatMap((id) => generateRealm(id).regions.map((r) => ({ src: id + ':' + r.id, enemies: r.enemies }))),
+];
+
 const allPortals = () => [...HOME_PORTALS, ...Object.keys(REALMS).filter((id) => id !== 'home').flatMap((id) => generateRealm(id).portals)];
 
 describe('the content lint on today\'s content', () => {
@@ -362,6 +381,12 @@ describe('the content lint on today\'s content', () => {
     expect(P.flatMap(lintPortal)).toEqual([]);
     expect(new Set(P.map((p) => p.id)).size).toBe(P.length);   // no portal id twice
     for (const id of Object.keys(REALMS)) expect({ id, planned: PLANNED_REALMS.has(id) || !!REALMS[id].debug }).toEqual({ id, planned: true });
+  });
+  test('S-041: no spawn table names a debug test species (test_*) or an unknown enemy; ENEMY ships no debug entry', () => {
+    const T = enemyTables();
+    expect(T.length).toBeGreaterThanOrEqual(REGIONS.length + 1);
+    expect(lintEnemyTables(T)).toEqual([]);
+    expect(Object.keys(ENEMY).filter((id) => /^test_/.test(id) || ENEMY[id].realm === 'debug')).toEqual([]);
   });
   test('every condition parses and names known flags, items, quests, abilities, bosses and realms', () => {
     expect(CONTENT.conditions.flatMap(([c, src]) => lintCond(c).map((e) => `${src}: ${e}`))).toEqual([]);
@@ -413,6 +438,16 @@ describe('the content lint on today\'s content', () => {
 });
 
 describe('the lint catches a planted typo', () => {
+  test('S-041: a test_* species or an unknown enemy in a spawn table', () => {
+    const enemy = { ...ENEMY, test_kiter: { realm: 'debug' }, dbg: { realm: 'debug' } };
+    expect(lintEnemyTables([{ src: 'x:r', enemies: [['slime', 1], ['test_kiter', 2], ['slimy', 1], ['dbg', 1]] }], enemy)).toEqual([
+      'x:r: debug test species test_kiter in content', 'x:r: unknown enemy slimy', 'x:r: unknown enemy dbg']);
+  });
+  test('S-042: a placed species (a turret, a mimic) in a spawn table', () => {
+    const enemy = { ...ENEMY, nut_turret: { realm: 'x', archetype: 'turret' }, chesty: { realm: 'x', archetype: 'mimic' }, wisp: { realm: 'x', archetype: 'ghost' } };
+    expect(lintEnemyTables([{ src: 'x:r', enemies: [['slime', 1], ['nut_turret', 1], ['chesty', 1], ['wisp', 1]] }], enemy)).toEqual([
+      'x:r: nut_turret is placed (turret), never rolled', 'x:r: chesty is placed (mimic), never rolled']);
+  });
   test('S-026: a portal with an unknown flag, quest, realm or how; a planned side story passes', () => {
     const ok = { id: 'x:p', how: 'use', to: { realm: 'puddles_grotto', spawn: 'entry' }, needs: 'item:lantern', locked: null };
     expect(lintPortal(ok)).toEqual([]);

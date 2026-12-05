@@ -180,7 +180,9 @@ The browser tests need Playwright's Chromium once: `bunx playwright install chro
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
 (`.github/workflows/ci.yml`) runs all of them on pushes and pull requests, the in-page suites as one job per suite
 (`wp1` … `wp9`, `wp2` and `wp8` in three shards each, `act1`, `story`, `journal` (three times: at 1280×720, with
-`INPAGE_VIEWPORT=390x844`, a portrait phone, and with `INPAGE_QUERY='noassets=all'`, no art), plus `core` for the
+`INPAGE_VIEWPORT=390x844`, a portrait phone, and with `INPAGE_QUERY='noassets=all'`, no art), `species` (the S-041
+and S-042 archetypes on their debug test species in the sandbox), `bosses` (S-043: the boss framework with Grumble
+Shroom on the move runner), plus `core` for the
 regular suites in `js/debug/tests.js`);
 heavy suites stay out of CI.
 
@@ -230,7 +232,7 @@ await G.debug.test.run('wp6')       // one suite
 await G.debug.test.list()           // suite names, test counts, which are heavy
 ```
 
-`'all'` runs `smoke`, `look`, `feel-basic`, `combat-basic`, `interact-basic`, `save-migrate`, `wp1` … `wp9`, `act1`, `story` and `journal`. Heavy
+`'all'` runs `smoke`, `look`, `feel-basic`, `combat-basic`, `interact-basic`, `save-migrate`, `wp1` … `wp9`, `act1`, `story`, `journal`, `species` and `bosses`. Heavy
 suites run only by name: `probe`, `sweep`, `wp1-heavy`, `wp2-heavy`, `wp3-heavy`, `wp4-matrix`, `wp5-heavy`,
 `wp6-heavy`, `wp7-hitch` (first thing in a fresh page), `wp7-sweep`, `wp8-perf`, `wp9-heavy`; the GPU ones are meant
 for a 1920×1080 window. The tests restore your save and settings when they finish. A few timing checks (HUD frame time,

@@ -1,6 +1,7 @@
 // Telegraph kit (WP5, art §9): ground decals and the 3D telegraphs that read from a 0.88 m eye. Fixed colour code
 // (TUNE.actors): coral = danger, cream = the bright top edge, gold = an opening. Every item is { kind, active, life, … }
-// and goes away with remove(it); none of them is ever distance-culled (userData.cull, C10).
+// and goes away with remove(it), or by itself once its it.owner (an actor) is removed or dead; none of them is ever
+// distance-culled (userData.cull, C10).
 // - shockwave(x, y, z, o): an expanding ring whose light wall spans exactly its damage band r ± width: two 0.45 m walls
 //   and a floor band in one draw call. The fight's fixed step advances it (stepRings), the render draws the radius
 //   interpolated by the clock's alpha: what you see is what hits.
@@ -14,6 +15,7 @@
 // - glint(x, y, z, o): a 4-point sparkle flash at an attack's business end (fx_atlas 'sparkle_4'; fallback drawn)
 // - aura(target, o): a soft coral halo behind an enemy for its wind-up (drawn; never a crisp ring, so it never reads as
 //   a UI reticle and never shows a ground cut)
+// - mound(target, o): a burrower's travelling dirt hump (0.8 m across) with a fading dirt trail (S-041)
 // - disc / line: the old flat decals (kept for compatibility)
 import * as THREE from 'three';
 import { G } from './core.js';
@@ -235,6 +237,16 @@ const DRAWN = {
     x.beginPath(); x.roundRect(54, 22, 20, 46, 10); x.fill(); x.stroke();
     x.beginPath(); x.arc(64, 84, 10, 0, TAU); x.fill(); x.stroke();
   },
+  // S-042 a mimic's shudder: the same bubble with a coral '?'
+  ask: (x) => {
+    x.lineWidth = 7; x.strokeStyle = '#4a2c1a'; x.fillStyle = '#fff6e2';
+    x.beginPath(); x.arc(64, 58, 44, 0, TAU); x.moveTo(52, 96); x.lineTo(60, 122); x.lineTo(74, 98); x.fill(); x.stroke();
+    x.lineCap = 'round'; x.lineWidth = 20; x.strokeStyle = '#4a2c1a';
+    const q = () => { x.beginPath(); x.arc(64, 42, 15, Math.PI * 1.05, Math.PI * 0.45); x.lineTo(64, 64); x.stroke(); };
+    q(); x.lineWidth = 12; x.strokeStyle = '#ff7a4a'; q();
+    x.fillStyle = '#ff7a4a'; x.strokeStyle = '#4a2c1a'; x.lineWidth = 4;
+    x.beginPath(); x.arc(64, 84, 9, 0, TAU); x.fill(); x.stroke();
+  },
   ring: (x) => { x.lineWidth = 12; x.strokeStyle = '#ffffff'; x.beginPath(); x.arc(64, 64, 50, 0, TAU); x.stroke(); },
   // a soft glow (white; tinted by the sprite colour): full behind the body, a bright band around it, fading out
   halo: (x) => {
@@ -255,8 +267,8 @@ const cellCache = new Map();
 // the '!' pop has nothing per-pop in its material: one shared material per texture, never disposed (a new material per pop,
 // disposed with it, released the sprite program after the last pop and the next first '!' compiled it again)
 const alertMats = new Map();
-function alertMat() {
-  const tex = cellTex('alert');
+function alertMat(glyph = 'alert') {
+  const tex = cellTex(glyph);
   let m = alertMats.get(tex);
   if (!m) { m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }); m.userData.shared = true; alertMats.set(tex, m); }
   return m;
@@ -397,12 +409,13 @@ export class GroundFX {
     m.renderOrder = 2;
     return this.add({ kind: 'crack', m, fade: life }, m);
   }
-  /** '!' pop over target (anything with root.position, or {x,y,z}); h = height of its top above the root */
-  alert(target, h = 1) {
-    const s = new THREE.Sprite(alertMat());
+  /** '!' pop over target (anything with root.position, or {x,y,z}); h = height of its top above the root. o: { glyph:
+   *  'ask' (S-042: a '?' bubble, a mimic's shudder), dur (s; default TA.alertLife) } */
+  alert(target, h = 1, o = {}) {
+    const glyph = o.glyph || 'alert', s = new THREE.Sprite(alertMat(glyph));
     s.renderOrder = 8;
     s.scale.setScalar(0.001);
-    const it = { kind: 'alert', m: s, target, h, life: 0, dur: TA.alertLife };
+    const it = { kind: 'alert', glyph, m: s, target, h, life: 0, dur: o.dur ?? TA.alertLife };
     this.placeAlert(it);
     return this.add(it, s);
   }
@@ -439,6 +452,24 @@ export class GroundFX {
     const dx = p.x - cam.position.x, dz = p.z - cam.position.z, l = Math.hypot(dx, dz);
     if (l > 1e-3) { p.x += (dx / l) * it.back; p.z += (dz / l) * it.back; }
   }
+  /** a burrower's dirt hump (S-041, creatures.md#telegraphs `mound`): 0.8 m across and o.h (0.3) m high, following
+   *  target (its root position, on the ground under it) until o.until() is false; every o.every (0.12) s that it has
+   *  moved it drops a dirt decal that fades over o.trail (2) s */
+  mound(target, o = {}) {
+    if (!this.moundGeo) {
+      this.moundGeo = new THREE.SphereGeometry(0.4, 18, 8, 0, TAU, 0, Math.PI / 2);
+      this.moundGeo.scale(1, (o.h ?? 0.3) / 0.4, 1);
+    }
+    const m = new THREE.Mesh(this.moundGeo, new THREE.MeshLambertMaterial({ color: o.color ?? 0x8a6440, fog: true }));
+    m.renderOrder = 2;
+    const it = { kind: 'mound', m, target, until: o.until || null, every: o.every ?? 0.12, trail: o.trail ?? 2, trailT: 0, lx: null, lz: null, decal: o.decal ?? 0x6a4a2a };
+    this.placeMound(it);
+    return this.add(it, m);
+  }
+  placeMound(it) {
+    const t = it.target, p = t.root ? t.root.position : t.pos || t, W = G.world;
+    it.m.position.set(p.x, W ? W.ground(p.x, p.z) - 0.02 : p.y, p.z);
+  }
   // ---- legacy flat decals
   disc(x, y, z, r, color = 0x2a1a30, opacity = 0.35) {
     const m = new THREE.Mesh(this.discGeo, this.mat(color, opacity, false));
@@ -474,6 +505,7 @@ export class GroundFX {
     const alpha = G.clock ? G.clock.alpha : 1;
     for (const it of this.items) {
       if (!it.active) continue;
+      if (it.owner && (it.owner.removed || it.owner.alive === false)) { this.remove(it); continue; }   // its actor is gone
       it.life += dt;
       const m = it.m;
       if (it.kind === 'ring') {
@@ -512,6 +544,17 @@ export class GroundFX {
         const grow = Math.min(1, it.life / 0.12), pulse = (1 + 0.1 * Math.sin(it.life * 16)) * (1 + 0.2 * k) * grow;
         m.scale.set(Math.max(0.001, it.size * pulse), Math.max(0.001, it.sizeY * pulse), 1);
         m.material.opacity = 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(it.life * 16));
+      } else if (it.kind === 'mound') {
+        if (it.until && !it.until()) { this.remove(it); continue; }
+        this.placeMound(it);
+        const p = m.position;
+        m.scale.set(1 + 0.06 * Math.sin(it.life * 13), 1 + 0.12 * Math.sin(it.life * 9), 1 + 0.06 * Math.cos(it.life * 11));
+        it.trailT -= dt;
+        if (it.trailT <= 0 && (it.lx == null || Math.hypot(p.x - it.lx, p.z - it.lz) > 0.15)) {
+          it.trailT = it.every; it.lx = p.x; it.lz = p.z;
+          const d = this.disc(p.x, p.y, p.z, 0.3, it.decal, 0.4);
+          d.fade = it.trail; d.alpha0 = 0.4; d.manual = false;
+        }
       } else if (it.kind === 'glint') {
         const k = it.life / it.dur;
         m.scale.setScalar(Math.max(0.001, it.size * Math.sin(Math.min(1, k) * Math.PI)));
@@ -520,7 +563,7 @@ export class GroundFX {
       }
       if (it.fade) {
         const a = Math.max(0, 1 - it.life / it.fade);
-        if (m.material.uniforms) m.material.uniforms.uA.value = a; else m.material.opacity = a;
+        if (m.material.uniforms) m.material.uniforms.uA.value = a; else m.material.opacity = a * (it.alpha0 ?? 1);
         if (a <= 0) { this.remove(it); continue; }
       }
     }

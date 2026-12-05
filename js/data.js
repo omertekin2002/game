@@ -50,6 +50,9 @@ export const REGIONS = [
 // the manifest / enemyDef model key; gems: the drop (a gem with this chance, worth one of the values); poof: the poof
 // colour; realm: its asset bundle tag. Bible: docs/roadmap/bible/creatures.md#archetypes
 export const GEMS = { chance: 0.45, values: [1, 1, 3, 3, 5] };   // the six home species' shared drop (KEEP)
+// S-042: archetypes a map places (atlas or dungeon anchors, mimic slots) and spawn tables never roll (js/spawn.js; the
+// content lint fails a spawn table that names one). Bible: creatures.md#archetype-table
+export const PLACED_ARCHETYPES = new Set(['turret', 'mimic']);
 export const ENEMY = {
   slime: { hp: 2, r: 0.42, flying: false, name: 'Jelly Slime', emerge: 'ground', archetype: 'hopper', params: {}, model: 'slime', gems: GEMS, poof: 0xc8f0a0, realm: 'home' },
   mushroom: { hp: 3, r: 0.42, flying: false, name: 'Grumpy Shroomlet', emerge: 'ground', archetype: 'shooter', params: {}, model: 'mushroom', gems: GEMS, poof: 0xffd0c8, realm: 'home' },
