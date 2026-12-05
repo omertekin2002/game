@@ -169,6 +169,7 @@ bun run test:pwa     # headless Chromium on the Pages build under /game/: instal
 bun run test:opening # headless Chromium, real input only: New Game, Shellby's intro, then look, walk and swing until the first-run coach marks are done; desktop (keyboard + mouse) and a portrait phone (taps, swipe, stick, Swing); checks the portrait objective line keeps "N m" whole; fails on any error
 bun run test:playthrough  # headless Chromium: New Game → three guardians (Clover's shell errand after Captain Pinch) → Starseeds on the pedestal → ending → free roam → Ribbit's lantern parade → Miso's plushies bought through the shop → a guardian rematch (Wake with Use, win, dizzy reset, repeat win) → the four landmark keepsakes (one before the bloom) → Save & Quit, reload and Continue; fails on any error
 bun run test:inpage [suite[:k/n] …]  # headless Chromium: the in-page suites (next section) by name (wp8:1/3: every third test from the first), or every non-heavy one with no names; one line per test, fails on any failing test or error
+bun run test:chapter <id> | --group <g>  # headless Chromium: a chapter played from its start save (tests/fixtures/chapters/<id>.json), or every chapter of a CI group; ch0 is test:playthrough
 ```
 
 `tests/assets.test.js` runs the art tools, so `bun test` needs Python 3 with Pillow (`python3 -I -c 'import PIL'` must
@@ -182,6 +183,15 @@ screenshot to `test-results/` (the PWA test builds its site into `test-results/p
 `INPAGE_VIEWPORT=390x844`, a portrait phone, and with `INPAGE_QUERY='noassets=all'`, no art), plus `core` for the
 regular suites in `js/debug/tests.js`);
 heavy suites stay out of CI.
+
+Chapters (`tests/chapter.mjs`, S-030): each chapter is a spec in `tests/fixtures/chapters/<id>.json` (`id`, `start` (a
+save fixture), `realm`, `spawn`, `steps`, `expect`). The runner loads the start save, Continues, runs the steps (`talk`,
+`use`, `warpTo`, `realm`, `killBoss`, `flag`, `wait`, `scene.skip`, `assert`) through the real frame loop, and compares
+`expect` with the saved end state; a mismatch prints one line per field. A passing run writes its end save to
+`test-results/chapters/<id>-end.json`; committed as `tests/fixtures/chapters/<id>-end.json`, `bun test`
+(`tests/chapters.test.js`) checks it equals the next chapter's start (`ORDER.json` order) on flags, items, quests, seeds,
+collect and realm. CI runs one `chapter` job per group (`act1`, `act2a`, `act2b`, `act3`, `finale`, `post`;
+`GROUPS.json`), not one per chapter: a new chapter goes into its act's group. Today only the `sandbox` chapter exists.
 
 `test:inpage` runs the in-page tests described in the next section, which also run by hand from the browser console.
 

@@ -1,0 +1,10 @@
+{ "id": "sandbox", "start": "saves/sandbox-start.json", "realm": "home", "spawn": "tree",
+  "steps": [
+    { "do": "realm", "id": "sandbox", "spawn": "centre" },
+    { "do": "flag", "key": "debug:sandboxVisited", "value": true },
+    { "do": "warpTo", "anchor": "north" },
+    { "do": "wait", "s": 1 },
+    { "do": "use", "id": "sandbox:home" },
+    { "do": "wait", "s": 1 },
+    { "do": "assert", "cond": "flag:debug:sandboxVisited" } ],
+  "expect": { "flags": { "debug:sandboxVisited": true }, "realm": { "id": "home" } } }

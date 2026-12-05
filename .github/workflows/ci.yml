@@ -119,6 +119,39 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
 
+  chapter:
+    # chapter playthroughs from save fixtures (S-030, tests/chapter.mjs): one job per chapter group, not per chapter (about
+    # 35 jobs, each installing Playwright). Each runs its group's chapters (tests/fixtures/chapters/GROUPS.json) in
+    # ORDER.json sequence; a group with none yet skips the browser install and passes with a note. A later chapter step adds
+    # its id to its act's group, not a job here
+    name: Chapters (${{ matrix.group }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [act1, act2a, act2b, act3, finale, post]
+    steps:
+      - uses: actions/checkout@v5
+      - id: group
+        run: echo "n=$(node -p "(require('./tests/fixtures/chapters/GROUPS.json')['${{ matrix.group }}'] || []).length")" >> "$GITHUB_OUTPUT"
+      - uses: oven-sh/setup-bun@v2
+        if: steps.group.outputs.n != '0'
+        with:
+          bun-version: 1.4.4
+      - if: steps.group.outputs.n != '0'
+        run: bun install --frozen-lockfile
+      - if: steps.group.outputs.n != '0'
+        run: bunx playwright install --with-deps chromium
+      - run: node tests/chapter.mjs --group ${{ matrix.group }}
+      - name: Upload failure screenshot
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chapter-${{ matrix.group }}-failure
+          path: test-results/
+          if-no-files-found: ignore
+
   inpage:
     # the in-page suites (js/debug/tests.js, js/debug/tests/wpN.js), one job per suite so each stays short and a failure
     # names its suite; `core` is the regular suites in js/debug/tests.js itself. The slowest suites run in three shards
