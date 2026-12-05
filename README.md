@@ -181,7 +181,7 @@ screenshot to `test-results/` (the PWA test builds its site into `test-results/p
 (`.github/workflows/ci.yml`) runs all of them on pushes and pull requests, the in-page suites as one job per suite
 (`wp1` … `wp9`, `wp2` and `wp8` in three shards each, `act1`, `story`, `journal` (three times: at 1280×720, with
 `INPAGE_VIEWPORT=390x844`, a portrait phone, and with `INPAGE_QUERY='noassets=all'`, no art), `species` (the S-041
-archetypes on their debug test species in the sandbox), plus `core` for the
+and S-042 archetypes on their debug test species in the sandbox), plus `core` for the
 regular suites in `js/debug/tests.js`);
 heavy suites stay out of CI.
 
