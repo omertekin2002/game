@@ -80,7 +80,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/world-post.js` | `attachPost(W)`: post-pass solids become colliders after generation (`POST_LISTS`) | §9.5 |
 | `js/gates.js` | gate objects as pure data (S-013): `GATES` (the thornvine row: tool, hits, wither, line, cue), `gateFlag(id)` → `gate:<id>`, the home rings `THORNS` and `THORN_RING`, `thornCut(S, id)` | §9.5, §10 |
 | `js/combat.js`, `js/targeting.js`, `js/interact.js`, `js/spawn.js` | sword hit test, damage, kills, hurt, dizzy; module `wp4-targeting` (lock-on, aim friction, crosshair interaction); gameplay input, talk, shop, chests, pedestal, sim-time scheduler; spawner | §10, [WP4](wp/WP4.md) |
-| `js/entities.js`, `js/bosses.js`, `js/fight.js`, `js/npcs.js`, `js/fx-ground.js`, `js/actors-mod.js`, `js/audio-bus.js`, `js/audio.js` | enemies and projectiles, bosses, boss fights, villagers, ground telegraphs, module `wp5-actors`, event-driven audio, the sound engine | §10, §14.4, [WP5](wp/WP5.md) |
+| `js/entities.js`, `js/ai/`, `js/bosses.js`, `js/fight.js`, `js/npcs.js`, `js/fx-ground.js`, `js/actors-mod.js`, `js/audio-bus.js`, `js/audio.js` | enemies and projectiles, enemy archetypes, bosses, boss fights, villagers, ground telegraphs, module `wp5-actors`, event-driven audio, the sound engine | §10, §14.4, [WP5](wp/WP5.md) |
 | `js/cutscenes.js` | pedestal and ending cutscenes (the bloom watchers), world anchors, and the scene runtime (S-034, `SceneMixin`): `playScene` / `replayScene` with a queue of 2 that waits for `calm`, the shot presets, `say` boxes (one box per speaker run), poses, fades, `SCENE_EVENTS`, skip to the same save state, `EV.SCENE_END` | §7.5, §15c, [WP1](wp/WP1.md) |
 | `js/scenes.js` | scene scripts (S-034, `docs/roadmap/bible/systems.md#scenes`): `addScenes` / `getScene` / `allScenes`, `SceneRun` (step order, `skipRest`, replay drops flags, `after` and save-changing emits), `stepEffects` ('next' numbering), `canStart` (`when` + `calm`), `NO_REPLAY`; the scripts are `js/content/scenes/<realm>.js` (the Catchers' handovers since S-034) (pure; unit-tested in `tests/scenes.test.js`, the scene lint in `tests/content.test.js`) | §15c |
 | `js/act1-mod.js` | module `act1` (Act I deepened): when the Great Tree's seed boughs blossom (S-009; the boughs are built by `Scenery.buildBoughs` in `js/scatter.js`), `G.debug.tree`; the music refresh on the Place beat (S-010); the healed regions (S-011: when each region heals and its sound, the lighthouse lamp's day state until `nellHome`, the Cairn crystal's night pulse and hum; Scenery draws the fairy rings and the warm spring, `Scenery.buildRings` / `buildSpring`, wp9-world the glow-moss, the lamp room's day glow, the day beam and the crystal pulse, `healSet`), `G.debug.heal`; the thornvine rings (S-013: each ring from the save on a session, the first-person rustle cue; `combat.js` `swingThorns` / `cutThorn` cut them, `interact.js` `openPouch` opens the gem pouch, `Scenery.buildThorns` draws them), `G.debug.thorns` | §6 |
@@ -763,6 +763,16 @@ then a 0.25 s longer wind-up). Only attacks hurt (the slime's hop, bat swoop, be
 contact bumps it away (`TUNE.actors.passiveContact` false). Projectiles cast blob shadows, can all be popped by the sword,
 and an aimed snowball shows a landing reticle. Helpers: `telegraph(source, kind, x, y, z, t, extra)`, `offView(x, z, y)`,
 `hint(id, text)`.
+
+**Archetypes** (`js/ai/`, S-040). What a species does lives in its archetype module, so a species is an `ENEMY` entry
+(`js/data.js`: `archetype`, `params`, `model`, `gems`, `poof`, `realm`) plus a model. `js/ai/index.js` exports `AI`
+(id → module), `registerArchetype(mod)`, `NEUTRAL` (the default hooks) and `paramsOf(type)`. A module is `{ id,
+defaults, attack: { wind, states, kind }, glint, hurtY, aura, init(e), update(e, dt, ctx), render(e, alpha, time, k),
+hooks }`; `Enemy` sets `this.ai` and `this.p` (`defaults` with the entry's `params` over them) and runs the shared
+rules, calling `update` for the behaviour and the hooks (`windup`, `armed`, `onAttackStart`, `lead`, `onWind`,
+`onBlocked`, `hurtsOnContact`, `guarding`, `onHit`, `emergeFx`, `emergeScale`) for every species-specific rule. The
+six shipped modules are `hopper` (slime), `shooter` (mushroom), `swooper` (bat), `diver` (bee), `charger` (crab) and
+`lobber` (snowpuff). A module never reads a species id; `tests/creatures.test.js` checks the table against the registry.
 
 **10.5 Bosses and fights** (`bosses.js`, `fight.js`, `fx-ground.js`). `Boss` has `name, maxHp, hp, opening` (a free-hit
 window: stunned or recovering), `enraged` (hp ≤ half), `busy`, `room` (personal space, 2.55–2.75 m), `keepOut`,
