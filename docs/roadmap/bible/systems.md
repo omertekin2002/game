@@ -142,7 +142,7 @@ saves, portals and tests agree:
 | Optional dungeons o1-o4 | `snowglobe`, `undercap`, `merry_mabel`, `hundred_lamps` | home, home, glassway, duskwick |
 | Hollows (24) | `hollow_<land>_<n>`: `hollow_home_1..2`, `hollow_duskwick_1..2`, `hollow_pinewhistle_1..3`, `hollow_archwater_1..3`, `hollow_threemills_1..3`, `hollow_rootdeep_1..3`, `hollow_glassway_1..2`, `hollow_kettle_1..2`, `hollow_saltglass_1..3`, `hollow_driftholm_1` | their land |
 | Dreams (10) | `dream_grumble`, `dream_pinch`, `dream_frostbun`, `dream_rollo`, `dream_mossmantle`, `dream_gloop`, `dream_honksworth`, `dream_wickwork`, `dream_lumbra`, `dream_fumarole` | the realm of the napping boss |
-| Home interiors | `nook` (Pip's Nook + Keepsake Hollow), `cottage_dormy`, `cottage_nell`, `cottage_hazel`, `cottage_mochi`, `cottage_thistledown`, `puddles_grotto`, `miso_back`, `hoot_study`, `storm_cave`, `bell_hollow` | home |
+| Home interiors | `nook` (Pip's Nook + Keepsake Hollow), `cottage_dormy`, `cottage_nell`, `cottage_hazel`, `cottage_mochi`, `cottage_thistledown`, `puddles_grotto`, `lighthouse` (Pinch's Lighthouse inside), `miso_back`, `hoot_study`, `storm_cave`, `bell_hollow` | home |
 | Other interiors | `wick_library` (Duskwick), `raft_cabins` (Archwater), `burrowbottom_homes` (Rootdeep), `scoria_forge` (Kettle), `academy_library` (Saltglass) | their land |
 
 The Storm Cave and the Bell Hollow are one-room interiors with a find, not Hollows: they hold no heart petal and are
@@ -266,6 +266,7 @@ conditions. "Verb · Name" is the prompt pill.
 | `nook:stair` | `nook` → `under_roots` | Enter · Under the Roots | `flag:wennaAwake` | S-056 |
 | `home:well` | home → `puddles_grotto` | Enter · The well | `item:lantern` (locked before: "It's very dark down there.") | S-077 |
 | `home:cottage1..5` | home → `cottage_dormy`, `cottage_nell`, `cottage_hazel`, `cottage_mochi`, `cottage_thistledown` | Enter · {resident}'s cottage (Knock before met) | `met:<resident>` | S-054 and the household steps |
+| `home:lighthouse` | home → `lighthouse` | Enter · Pinch's Lighthouse | `flag:lanternGot` | S-075 |
 | `home:miso_back` | home → `miso_back` | Enter · Miso's back room | `quest:ss-03>=1` | S-134 |
 | `home:hoot_study` | home → `hoot_study` | Enter · Hoot's study | `flag:ch8` | S-110 |
 | `home:fairyring1`, `home:fairyring2` | home → `hollow_home_1`, `_2` | Enter · Fairy ring | `item:lantern` | S-073 |
@@ -569,7 +570,7 @@ entry, and on any `set:` of a `story` flag from two different places.
 | `scene:<sceneId>` | a scene finishes the first time (replay is listed in the journal from then on) | `scene:I.6` |
 | `gate:<realm>:<id>` | a gate object is opened for good (thornvine cut, soft earth dug, ice melted, star door opened, ivy found, receiver lit) | `gate:home:thorn-peaks` |
 | `bells:<realm>` | all bell targets of a land rung | `bells:home` |
-| `memory:<n>` | memory n (1-12) watched to its end | `memory:7` |
+| `mem:<n>` | memory n (1-12) watched (story.md's spelling, settled in S-031) | `mem:7` |
 | `visit:<land>` | that land's islander now visits the plaza | `visit:threemills` |
 | `works:<project>` | a Village Works project is funded | `works:bandstand` |
 | `beat:<id>` | a count beat played (`beacon1`, `stone1`, `stone2`, `stone3`) | `beat:stone2` |

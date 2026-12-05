@@ -597,10 +597,10 @@ test('the registry: every entry is well formed, no key is registered twice, and 
   expect(keys.length).toBe(new Set(keys).size);           // no story (or other) key twice
   expect(patterns.length).toBe(new Set(patterns).size);
   for (const k of ['bloom', 'calm:woods', 'handover:shores', 'inst:3', 'mem:hoot:1', 'gate:home:thorn-meadow', 'nellHome', 'debug:x', 'seen:hoot.star', 'clock.day',
-    'mem:12', 'memory:12', 'letter:1', 'letter.3', 'beacon:duskwick', 'stone:saltglass', 'met:granny_wick', 'scene:I.6', 'tide:archwater', 'mapMarker.z']) {
+    'mem:12', 'letter:1', 'letter.3', 'beacon:duskwick', 'stone:saltglass', 'met:granny_wick', 'scene:I.6', 'tide:archwater', 'mapMarker.z']) {
     expect({ k, entry: !!matchFlag(k) }).toEqual({ k, entry: true });
   }
-  for (const k of ['ins:1', 'inst:4', 'mem:13', 'gate:thorn', 'wenaAwake', 'beacon:nowhere', '', 'seen:', 'calm:', 'seen:' + 'a'.repeat(44), 'met:a b']) expect({ k, entry: matchFlag(k) }).toEqual({ k, entry: null });
+  for (const k of ['ins:1', 'inst:4', 'mem:13', 'memory:12', 'gate:thorn', 'wenaAwake', 'beacon:nowhere', '', 'seen:', 'calm:', 'seen:' + 'a'.repeat(44), 'met:a b']) expect({ k, entry: matchFlag(k) }).toEqual({ k, entry: null });
   expect(matchFlag('seen:' + 'a'.repeat(43)).kind).toBe('seen');   // 48 characters: the save's FLAG_KEY limit
   expect(matchFlag('beacon:archwater').kind).toBe('story');
   expect(matchFlag('calm:peaks').kind).toBe('choice');
