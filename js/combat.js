@@ -267,7 +267,7 @@ export const CombatMixin = {
       const sc = ex + d * 0.02 - (o === lock ? 10 : 0);
       if (sc < bs) { bs = sc; m.target = o; m.rad = deg * D2R; }
     };
-    for (const e of this.enemies) if (e.alive) consider(e, false);
+    for (const e of this.enemies) if (e.alive && e.targetable !== false) consider(e, false);
     const b = this.fight && this.fight.boss;
     if (b && !b.dying) consider(b, true);
     return m;
@@ -330,7 +330,7 @@ export const CombatMixin = {
     const mg = this.magnetFor(s);
     let stop = 0, hit = false, boss = false;
     for (const e of this.enemies) {
-      if (!e.alive || e.lastSwing === pl.swingId) continue;
+      if (!e.alive || e.lastSwing === pl.swingId || e.targetable === false) continue;   // an underground burrower: never hit
       s.mag = e === mg.target ? mg.rad : 0;
       const hb = this.groundFields(e.hurtbox(_hb), s, e);
       if (!swordTest(hb, s)) continue;
@@ -558,6 +558,7 @@ export const CombatMixin = {
     this.events.emit(EV.KILL, { type: e.type, x: e.pos.x, y, z: e.pos.z, swing: e.lastHitKind || null, target: e });
     this.view.shake(TC.traumaKill / 0.75);
     e.remove();
+    if (e.ai) e.ai.hooks.onPoof(e, this);   // a splitter's children (js/ai/splitter.js)
     if (!e.minion || Math.random() < 0.5) {
       const S = this.S;
       if (Math.random() < gems.chance) this.pickups.push(new Pickup('gem', e.pos.x, e.pos.z, { value: pick(gems.values) }));

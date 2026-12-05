@@ -23,7 +23,7 @@ import { AI } from './ai/index.js';
 
 const D2R = Math.PI / 180;
 const _hb = {};
-const RIM = new THREE.Color(TA.rimColor), WHITE = new THREE.Color(1, 1, 1);
+const RIM = new THREE.Color(TA.rimColor), WHITE = new THREE.Color(1, 1, 1), GOLD = new THREE.Color(TA.chance);
 // the wind-up body pulse colour per type: a tint toward coral (or cream) turns the olive slime and the yellow bee
 // muddy / grey, so those brighten toward a vivid version of their own hue (the coral halo carries the colour code)
 const RIMS = {};
@@ -124,6 +124,9 @@ export class Enemy {
     this.alt = this.def.flying ? this.p.alt : 0;
     this.altCur = this.alt;
     this.iframes = 0; this.flash = 0; this.alive = true; this.minion = !!o.minion;
+    this.child = !!o.child;                   // a splitter's child: outside the region's max (spawn.js), never splits
+    this.opening = false;                     // a gold opening (dizzy, staggered, exposed): free hits, gold pulse
+    this.emergeDur = o.emerge ?? TA.emerge;   // C16: how long its emerge runs (harmless throughout)
     this.cool = rand(1, 2.5);
     this.ph = rand(0, TAU);
     this.hop = 0; this.squash = 0;
@@ -152,7 +155,7 @@ export class Enemy {
     return out;
   }
   /** C16: the spawner calls it for spawns that could be in view: 'ground' | 'sky' | 'water' | 'bush' ('spawn' or
-   *  anything else → the type's own way, ENEMY[type].emerge). TA.emerge s, harmless while it runs */
+   *  anything else → the type's own way, ENEMY[type].emerge). emergeDur s (TA.emerge), harmless while it runs */
   emerge(kind = 'spawn') {
     if (!EMERGE_KINDS.has(kind)) kind = this.def.emerge || 'ground';
     this.emergeKind = kind; this.emergeT = 0; this.spawnT = 1;
@@ -166,20 +169,24 @@ export class Enemy {
     sfx('emerge_' + kind, { x, y: y + 0.3, z });
     return this;
   }
-  get emerging() { return this.emergeT != null && this.emergeT < TA.emerge; }
+  get emerging() { return this.emergeT != null && this.emergeT < this.emergeDur; }
+  /** lock-on, the crosshair, magnetism and the sword may pick it (an underground burrower: no) */
+  get targetable() { return !!this.ai.hooks.targetable(this); }
   /** in a wind-up or an attack (what attack tokens limit; the announce beat holds a token but is neither) */
   get attacking() { return this.token && this.state !== 'announce' && this.ai.attack.states.includes(this.state) && !!this.ai.hooks.armed(this); }
   /** blob shadow (render): { x, y, z, r } into out, or null for none (arch §8.2 extension point; game.render adds it) */
   blob(out) {
-    if (this.emerging && this.emergeKind !== 'sky') return null;
+    if ((this.emerging && this.emergeKind !== 'sky') || !this.root.visible) return null;
     out.x = this.root.position.x; out.y = this.pos.y; out.z = this.root.position.z; out.r = this.r * (this.def.flying ? 0.8 : 1.05);
     return out;
   }
   dist() { const p = G.player.pos; return len2(p.x - this.pos.x, p.z - this.pos.z); }
   dirTo() { const p = G.player.pos; return Math.atan2(p.x - this.pos.x, p.z - this.pos.z); }
+  /** where it may walk: home keeps it 36 m from the origin (Sprout Village); a realm's safe places are its regions'
+   *  (S-041: the sandbox island is only 30 m across) */
   canGo = (x, z) => {
     if (this.minion) return true;
-    if (len2(x, z) < 36) return false;
+    if ((G.world.realm || 'home') === 'home' && len2(x, z) < 36) return false;
     return !G.world.inArena(x, z, 3);
   };
   move(dx, dz) {
@@ -237,6 +244,10 @@ export class Enemy {
     this.iframes = Math.max(0, this.iframes - dt);
     this.flash = Math.max(0, this.flash - dt * 7);
     this.squash *= Math.exp(-10 * dt);
+    if (this.opening && G.fx) {                               // an opening's gold sparkles (TA.sparkleHz per second)
+      this.sparkT = (this.sparkT || 0) + dt * TA.sparkleHz;
+      for (; this.sparkT >= 1; this.sparkT--) G.fx.sparkle(this.pos.x + rand(-1, 1) * this.r, this.pos.y + this.altCur + (this.hop || 0) + rand(0.3, 0.8), this.pos.z + rand(-1, 1) * this.r, TA.chance, 1, 0.15);
+    }
     if (this.emerging) { this.emergeT += dt; return; }       // C16: harmless and still while emerging
     this.st -= dt;
     this.cool -= dt;
@@ -286,12 +297,13 @@ export class Enemy {
     const a = Math.atan2(this.pos.x - pl.pos.x, this.pos.z - pl.pos.z);
     if (this.knock.lengthSq() < 4) this.knock.set(Math.sin(a) * 2.6, Math.cos(a) * 2.6);
   }
-  /** returns 'hit' | 'clink' | 'dead' | null; breakGuard (the C chop) goes through a raised crab claw. swing: the
+  /** returns 'hit' | 'clink' | 'dead' | null (null also while it is not targetable); breakGuard (the C chop) goes
+   *  through a raised crab claw or a shield's guard. swing: the
    *  sword's swingId — i-frames only guard against the swing that caused them (each swing hits a target once anyway),
    *  so a chained swing that crosses the target sooner than 0.25 s after the last one still lands */
   hit(dmg, fx, fz, knock = 6.5, breakGuard = false, swing = null) {
-    if (!this.alive || (this.iframes > 0 && (swing == null || swing === this.iframeSwing))) return null;
-    if (this.emerging && this.emergeT < TA.emerge * 0.5) return null;   // still underground / not there yet
+    if (!this.alive || !this.targetable || (this.iframes > 0 && (swing == null || swing === this.iframeSwing))) return null;
+    if (this.emerging && this.emergeT < this.emergeDur * 0.5) return null;   // still underground / not there yet
     this.iframeSwing = swing;
     const a = Math.atan2(fx - this.pos.x, fz - this.pos.z);
     if (!breakGuard && this.ai.hooks.guarding(this, a)) {
@@ -306,7 +318,7 @@ export class Enemy {
     this.knock.set(-Math.sin(a) * knock, -Math.cos(a) * knock);
     if (!this.noticed) { this.noticed = true; this.noticeT = 0; }
     // flinch: a hit cancels a slime's hop or crouch (its wind-up), a bat's / bee's attack and a snowpuff's throw wind-up
-    this.ai.hooks.onHit(this);
+    this.ai.hooks.onHit(this, breakGuard);
     if (this.state === 'announce') { this.state = 'idle'; this.st = 0.4; }
     if (this.token && !this.holdsToken()) this.token = false;
     if (this.hp <= 0) { this.alive = false; this.token = false; return 'dead'; }
@@ -331,7 +343,7 @@ export class Enemy {
     k.n = null;
     // C16 emerge: rise out of the ground / drop from the sky / sprout
     if (this.emerging) {
-      const e = clamp(this.emergeT / TA.emerge, 0, 1), k = this.emergeKind;
+      const e = clamp(this.emergeT / this.emergeDur, 0, 1), k = this.emergeKind;
       const es = this.ai.hooks.emergeScale(this, k, e);
       if (k === 'sky') { p.y += (1 - Ease.outCubic(e)) * 3.2; sp = es ?? 1; this.root.rotation.y += (1 - e) * 6; }
       else if (k === 'water') p.y -= (1 - Ease.outCubic(e)) * 0.9;
@@ -342,14 +354,17 @@ export class Enemy {
     // flash: white on a hit; a pulse through the wind-up (and the off-view announce beat), toward light coral or, for
     // green / yellow / orange bodies, cream (TA.rimColors). Motion comfort holds it steady at about the pulse's mean
     const calm = !!(G.settings && G.settings.get('reduceMotion'));
-    const rim = wind > 0 || ann ? TA.rimFlash * (calm ? TA.rimCalm : 0.55 + 0.45 * Math.sin(time * TA.rimHz * TAU)) : 0;
-    const hitF = this.flash * 0.9, useHit = hitF >= rim;
+    // an opening (e.opening) pulses gold the same way instead (the wind-up's coral wins if both run)
+    const pulse = TA.rimFlash * (calm ? TA.rimCalm : 0.55 + 0.45 * Math.sin(time * TA.rimHz * TAU));
+    const rim = wind > 0 || ann ? pulse : 0, gold = !rim && this.opening ? pulse : 0;
+    const hitF = this.flash * 0.9, useHit = hitF >= rim + gold;
     for (const m of this.mats) {
-      m.userData.flash.value = useHit ? hitF : rim;
-      if (m.userData.flashColor) m.userData.flashColor.value.copy(useHit ? WHITE : RIMS[this.type] || RIM);
+      m.userData.flash.value = useHit ? hitF : rim + gold;
+      if (m.userData.flashColor) m.userData.flashColor.value.copy(useHit ? WHITE : gold ? GOLD : RIMS[this.type] || RIM);
     }
   }
   remove() {
+    this.removed = true;                      // its ground telegraphs (an owner's band, a mound) go with it
     G.scene.remove(this.root);
     for (const m of this.mats) m.dispose();
   }
