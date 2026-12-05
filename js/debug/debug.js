@@ -21,12 +21,29 @@ import * as items from '../items.js';
 import { askCtx, askHint } from '../hints.js';
 import { rebuildWorldView } from '../world-view.js';
 import { REALMS } from '../realms/index.js';
+import { ENEMY } from '../data.js';
 export { perfLocations };   // moved to js/perf/locations.js (pure) in S-018; the in-page suites import it from here
 
 const _rand = Math.random;
 const r4 = (v) => +(+v).toFixed(4);
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 const _hb = {}, _d = new THREE.Vector3();
+
+/** an enemy at world (x, z), spawned already grown (no emerge unless o.emerge) and added to the game → the Enemy (also
+ *  G.debug.last), or null for a type ENEMY lacks. o: { alt (flying altitude), face (true: turn toward Pip), facing (rad),
+ *  state, st, emerge (true or a kind: run its emerge, C16) } */
+export function spawnAt(game, type, x, z, o = {}) {
+  if (!Object.hasOwn(ENEMY, type)) return null;
+  const p = game.player, e = new Enemy(type, x, z); e.spawnT = 1;
+  if (o.alt != null) e.alt = e.altCur = o.alt;
+  if (o.face) e.facing = e.prevFacing = yawOf(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
+  if (o.facing != null) e.facing = e.prevFacing = o.facing;
+  if (o.state) { e.state = o.state; e.st = o.st ?? 99; }
+  game.addEnemy(e);
+  if (o.emerge) e.emerge(o.emerge === true ? 'spawn' : o.emerge);
+  G.debug.last = e;
+  return e;
+}
 
 /** G.debug.freezeAI: an actor holds still (no AI, no movement) while its timers (spawn, i-frames, flash) still run */
 export function frozenTick(o, dt) {
@@ -238,11 +255,7 @@ export const DebugMixin = {
       spawn(type, dist = 4, relDeg = null, o = {}) {
         if (typeof o === 'number') o = { alt: o };   // arch §13 form: spawn(type, dist, relDeg, alt)
         const p = game.player; const a = relDeg == null ? Math.random() * TAU : view.yaw + relDeg * D2R;
-        const e = new Enemy(type, p.pos.x + Math.sin(a) * dist, p.pos.z + Math.cos(a) * dist); e.spawnT = 1;
-        if (o.alt != null) e.alt = e.altCur = o.alt;
-        if (o.face) e.facing = e.prevFacing = yawOf(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
-        if (o.state) { e.state = o.state; e.st = o.st ?? 99; }
-        game.addEnemy(e); G.debug.last = e; return type;
+        spawnAt(game, type, p.pos.x + Math.sin(a) * dist, p.pos.z + Math.cos(a) * dist, o); return type;
       },
       /** enemies hold still (timers still run); also the fight boss once the fight has started */
       freezeAI(on = true) { game.aiFrozen = !!on; return game.aiFrozen; },
@@ -593,6 +606,19 @@ export const DebugMixin = {
     };
     /** perf.views(realmId, o) (S-022): the per-view draw calls / triangles of a realm in both cameras (perfViews above) */
     G.debug.perf.views = (id, o) => perfViews(game, id, o);
+    /** actors.spawn(type, x, z, o) (S-041, systems.md#test-harness): an enemy at world (x, z) (none given: 4 m ahead of the
+     *  view), beside the relative G.debug.spawn → the Enemy (spawnAt above) or null. module wp5-actors adds the rest of
+     *  G.debug.actors */
+    registerDebug('actors', {
+      spawn(type, x = null, z = null, o = {}) {
+        const p = game.player.pos;
+        if (x == null || z == null) { x = p.x + Math.sin(view.yaw) * 4; z = p.z + Math.cos(view.yaw) * 4; }
+        return spawnAt(game, type, x, z, o);
+      },
+    });
+    /** testSpecies (S-041): with ?debug=1 only, the debug test species (js/ai/test-species.js) are put into ENEMY →
+     *  Promise of their ids; a player build never loads them */
+    if (G.debugAllowed) G.debug.testSpecies = import('../ai/test-species.js').then((m) => m.installTestSpecies());
     this.gpuT = null;
   },
   registerDebug(ns, obj) { return registerDebug(ns, obj); },

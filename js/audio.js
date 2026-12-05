@@ -546,6 +546,11 @@
     windSummon: function (t) { for (var i = 0; i < 4; i++) bell(t + i * 0.12, [784, 988, 1175, 1568][i], 0.5, 0.45, null, 0.2); return 0.9; },
     summon: function (t) { N({ t: t, d: 0.3, v: 0.1, type: 'lowpass', f: 1800, f1: 300 }); T({ t: t, f: 520, f1: 1040, d: 0.2, v: 0.06 }); return 0.35; },
     windRing: function (t) { T({ t: t, f: 300, f1: 210, d: 0.16, v: 0.13, type: 'triangle' }); return 0.18; },
+    // S-042 archetypes: the swarm darter's rising buzz (its glow), the ghost's rising glass chime (its swell; the sound
+    // comes before the shape) and its squeak when light first touches it
+    swarmBuzz: function (t, o) { var d = o.dur || 0.6; T({ t: t, f: 220, f1: 520, fd: d, d: d + 0.04, v: 0.06, a: 0.04, type: 'sawtooth', lp: 1500, vib: [38, 18] }); return d + 0.06; },
+    ghostChime: function (t, o) { var d = o.dur || 0.65; for (var i = 0; i < 4; i++) bell(t + i * d * 0.22, [1568, 1865, 2217, 2637][i], 0.5, 0.18 + i * 0.05, null, 0.35); T({ t: t, f: 880, f1: 1760, d: d, v: 0.025, a: d * 0.5, type: 'triangle', rev: 0.3 }); return d + 0.4; },
+    squeak: function (t) { var p = rv(0.06); chirp(t, 1400 * p, 2300 * p, 0.07, 0.06, 'triangle'); chirp(t + 0.08, 2000 * p, 1500 * p, 0.06, 0.04, 'triangle'); return 0.16; },
     rumble: function (t, o) { var d = Math.max(0.5, o.dur || 2.2); N({ t: t, d: d, v: 0.22, a: 0.05, type: 'lowpass', f: 220, f1: 120, q: 0.7 }); T({ t: t, f: 58, f1: 46, d: d, v: 0.14, vib: [7, 4] }); return d + 0.05; },
     slide: function (t) { N({ t: t, d: 0.5, v: 0.12, a: 0.03, type: 'bandpass', f: 3200, f1: 1400, q: 0.9 }); return 0.55; },
     bonk: function (t) { T({ t: t, f: 170, f1: 85, d: 0.2, v: 0.3 }); T({ t: t, f: 560, f1: 920, d: 0.09, v: 0.07, vib: [25, 30] }); return 0.25; },

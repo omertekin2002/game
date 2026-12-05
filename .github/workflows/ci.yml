@@ -171,6 +171,7 @@ jobs:
           - { id: wp3, args: wp3 }
           - { id: wp4, args: wp4 }
           - { id: wp5, args: wp5 }
+          - { id: species, args: species }   # S-041 / S-042: the fourteen archetypes' last eight, on test species in the sandbox
           - { id: wp6, args: wp6 }
           - { id: wp7, args: wp7 }
           - { id: wp8-1, args: 'wp8:1/3' }
