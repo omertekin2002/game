@@ -349,6 +349,10 @@ describe('S-042 light sources', () => {
     s.on = false;
     expect(game.litAt(1, 1)).toBe(false);
     expect(game.addLightSource({ x: 0, z: 0, r: 0 })).toBeNull();
+    const t1 = game.addLightSource({ id: 'torch', x: 20, z: 0, r: 4 }), t2 = game.addLightSource({ id: 'torch', x: 30, z: 0, r: 4 });
+    expect(game.lightSources.filter((q) => q.id === 'torch')).toEqual([t2]);   // an id given twice replaces the first
+    expect(t1.x).toBe(20); expect(game.litAt(20, 0)).toBe(false); expect(game.litAt(30, 0)).toBe(true);
+    expect(game.removeLightSource('torch')).toBe(true);
     expect(game.removeLightSource(s.id)).toBe(true);
     expect(game.removeLightSource(s.id)).toBe(false);
     const d = reg.light(undefined, undefined, 6);                // the test light, at Pip by default
