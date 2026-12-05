@@ -58,7 +58,9 @@ function steerCentre(e, ctx, dt) {
     if (el > 1e-3) { ctx.mx = (ex / el) * sp; ctx.mz = (ez / el) * sp; }
     e.facing = dampAngle(e.facing, ctx.toP, 4, dt);
   } else {
-    if (e.st <= 0) { e.wa = rand(0, TAU); e.st = rand(1.5, 3); }
+    // its own wander timer (e.st is the glow's and the announce's)
+    e.wt = (e.wt ?? 0) - dt;
+    if (e.wt <= 0) { e.wa = rand(0, TAU); e.wt = rand(1.5, 3); }
     ctx.mx = Math.sin(e.wa ?? 0) * 0.8; ctx.mz = Math.cos(e.wa ?? 0) * 0.8;
   }
 }

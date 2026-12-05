@@ -215,7 +215,7 @@ export default function register(suite) {
       const { game, D } = t;
       await enter(t);
       const H = stubHurt(game);
-      let e, worst = 0, darters = 0, far = 0, behindHurts = 0, behindDarts = 0;
+      let e, worst = 0, darters = 0, untokened = 0, far = 0, behindHurts = 0, behindDarts = 0;
       // every dart starts within its reach of Pip (who stands still), in view and behind (through the off-view announce)
       const watchGlow = () => {
         const g = e.members.find((m) => m.alive && m.state === 'glow');
@@ -229,7 +229,9 @@ export default function register(suite) {
         for (let i = 0; i < 12 * 60; i++) {
           t.frames(1);
           worst = Math.max(worst, D.actors.tokens().tokens);
-          darters = Math.max(darters, e.members.filter((m) => m.alive && (m.state === 'glow' || m.state === 'dart')).length);
+          const busy = e.members.filter((m) => m.alive && (m.state === 'glow' || m.state === 'dart')).length;
+          darters = Math.max(darters, busy);
+          if (busy && !e.token) untokened++;   // a member glows or darts only while the group holds its one token
           watchGlow();
         }
         // behind: Pip turns his back on the group; each dart is announced off-view first, and still lands
@@ -245,6 +247,7 @@ export default function register(suite) {
       t.ok(H.calls.length >= 1, 'a dart lands on a standing Pip', { hurts: H.calls.length });
       t.ok(worst <= 1, 'never more than 1 token (G.debug.actors.tokens())', { worst });
       t.ok(darters <= 1, 'one member at a time glows or darts', { darters });
+      t.eq(untokened, 0, 'no member glows or darts without the group\'s token');
       const near = Math.hypot(e.pos.x - game.player.pos.x, e.pos.z - game.player.pos.z);
       t.near(near, e.p.trail, 1.0, 'the centre trails Pip at `trail` (5 m)');
       // a sword swing lands on the member it strikes, and only on it
