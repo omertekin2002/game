@@ -77,8 +77,10 @@ export function trySpawnEnemy(game) {
   if (!R || !R.enemies.length) return null;
   const night = G.sky ? G.sky.night : 0;
   const max = Math.min(CFG.maxEnemies, R.max);
-  const live = game.enemies.filter((e) => !e.minion && e.alive).length;
-  if (live >= max) return null;
+  // a region's max counts its own spawns (a splitter's children and boss minions are outside it); CFG.maxEnemies counts
+  // every live enemy
+  const live = game.enemies.filter((e) => !e.minion && !e.child && e.alive).length;
+  if (live >= max || game.enemies.filter((e) => e.alive).length >= CFG.maxEnemies) return null;
   // forward: where Pip is heading, else where the player looks; 2:1 per degree toward the ±spawnFwdDeg cone
   const sp = Math.hypot(pl.vel.x, pl.vel.y), fwd = sp > 1 ? yawOf(pl.vel.x, pl.vel.y) : v.yaw;
   const fw = TC.spawnFwdDeg * D2R, wf = TC.spawnFwdW * 2 * fw, pF = wf / (wf + TAU - 2 * fw);

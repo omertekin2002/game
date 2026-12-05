@@ -4,25 +4,35 @@
 // The modules (through js/core.js) read `window` and `location` when they are imported, so small stand-ins are installed
 // first and taken away again after the last test.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { ENEMY, GEMS } from '../js/data.js';
 import { actors as TA } from '../js/tune.js';
 
+// the ENEMY ids before anything in this file runs: what ships (no debug test species, S-041)
+const SHIPPED = Object.keys(ENEMY);
+
 const NAMES = ['window', 'location'];
 let before = [];
-let AI, NEUTRAL, registerArchetype, paramsOf;
+let AI, NEUTRAL, registerArchetype, paramsOf, TS, burrower, splitter;
 
 beforeAll(async () => {
   before = NAMES.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
   if (!globalThis.location) globalThis.location = { search: '' };
   if (!globalThis.window) globalThis.window = {};
   ({ AI, NEUTRAL, registerArchetype, paramsOf } = await import('../js/ai/index.js'));
+  burrower = await import('../js/ai/burrower.js');
+  splitter = await import('../js/ai/splitter.js');
+  TS = await import('../js/ai/test-species.js');   // installs the debug test species into ENEMY (taken out again below)
 });
 afterAll(() => {
+  for (const id of Object.keys(TS.TEST_SPECIES)) delete ENEMY[id];
   for (const [n, d] of before) { if (d) Object.defineProperty(globalThis, n, d); else delete globalThis[n]; }
 });
 
-const TYPES = Object.keys(ENEMY);
-const HOOKS = Object.keys({ windup: 1, armed: 1, onAttackStart: 1, lead: 1, onWind: 1, onBlocked: 1, hurtsOnContact: 1, guarding: 1, onHit: 1, emergeFx: 1, emergeScale: 1 });
+// the shipped species (the debug test species, realm 'debug', are checked on their own below)
+const TYPES = SHIPPED.filter((ty) => ENEMY[ty].realm !== 'debug');
+const HOOKS = Object.keys({ windup: 1, armed: 1, onAttackStart: 1, lead: 1, onWind: 1, onBlocked: 1, hurtsOnContact: 1, guarding: 1, onHit: 1, emergeFx: 1, emergeScale: 1, targetable: 1, onPoof: 1 });
 /** an enemy stand-in for the hooks that only read params */
 const stub = (type) => ({ type, def: ENEMY[type], p: paramsOf(type), state: 'idle' });
 
@@ -105,6 +115,7 @@ describe('archetype modules', () => {
       expect(m.hurtY[1]).toBeGreaterThan(m.hurtY[0]);
       expect(m.aura.length).toBe(3);
       for (const h of HOOKS) expect({ id: m.id, h, fn: typeof m.hooks[h] }).toEqual({ id: m.id, h, fn: 'function' });
+      expect(typeof m.ranges).toBe('object');
     }
   });
   test('only the shipped species-specific rules are hooked', () => {
@@ -112,7 +123,11 @@ describe('archetype modules', () => {
     expect(!!AI.charger.hooks.guarding({ ...stub('crab'), state: 'charge', facing: 0 }, 1.5)).toBe(false);
     expect(!!AI.charger.hooks.guarding({ ...stub('crab'), state: 'idle', facing: 0 }, 0)).toBe(false);
     expect(!!AI.charger.hooks.guarding({ ...stub('crab'), p: { ...paramsOf('crab'), guard: false }, state: 'charge', facing: 0 }, 0)).toBe(false);
-    for (const id of ['hopper', 'shooter', 'swooper', 'diver', 'lobber']) expect(AI[id].hooks.guarding).toBe(NEUTRAL.guarding);
+    for (const id of ['hopper', 'shooter', 'swooper', 'diver', 'lobber', 'burrower', 'splitter', 'kiter']) expect(AI[id].hooks.guarding).toBe(NEUTRAL.guarding);
+    for (const id of ['hopper', 'shooter', 'swooper', 'diver', 'charger', 'lobber']) {
+      expect(AI[id].hooks.targetable).toBe(NEUTRAL.targetable);
+      expect(AI[id].hooks.onPoof).toBe(NEUTRAL.onPoof);
+    }
     expect(paramsOf('snowpuff')).toMatchObject({ groundMove: true, groundHit: true, alt: 0.35 });
     expect(paramsOf('bat')).toMatchObject({ alt: 1.5, spawnEmerge: 'sky' });
     expect(paramsOf('bee')).toMatchObject({ alt: 1.0, spawnEmerge: 'sky', bushy: true });
@@ -131,5 +146,114 @@ describe('archetype modules', () => {
     } finally { delete AI.test_dummy; }
     expect(() => registerArchetype({ update() {}, render() {} })).toThrow();
     expect(() => registerArchetype({ id: 'x' })).toThrow();
+  });
+});
+
+// S-041: the four new archetypes, their debug test species and what keeps those out of a player's game
+const RANGE_IDS = ['burrower', 'shield', 'splitter', 'kiter'];
+const stubOf = (id, params = {}) => ({ p: { ...AI[id].defaults, ...params }, state: 'idle', facing: 0, r: 0.45 });
+
+describe('S-041 archetypes', () => {
+  test('defaults are creatures.md#archetype-table\'s numbers, and tier defaults to 1', () => {
+    expect(AI.burrower.defaults).toMatchObject({ moundSpeed: 3.0, ringR: 1.3, tell: 0.75, lock: 0.25, popDmg: 1, exposed: 1.4, dive: 0.4, reach: 8, anyGround: false, tier: 1 });
+    expect(AI.shield.defaults).toMatchObject({ turn: 120, bashWind: 0.65, bash: 1.8, bashT: 0.25, guardArc: 60, stagger: 1.0, tier: 1 });
+    expect(AI.splitter.defaults).toMatchObject({ childType: 'slime', n: 2, childHp: 1, childEmerge: 0.7, tier: 1 });
+    expect(AI.kiter.defaults).toMatchObject({ band: [6, 10], retreat: 3.2, throwWind: 0.60, shotSpeed: 9, lob: false, volley: 1, cornerT: 0.5, dizzy: 1.6, tier: 1 });
+  });
+  test('the allowed ranges: tell 0.70-0.95, turn 90-150, n 2-3, retreat 2.6-3.6, each holding its default', () => {
+    expect(AI.burrower.ranges).toEqual({ tell: [0.70, 0.95] });
+    expect(AI.shield.ranges).toEqual({ turn: [90, 150] });
+    expect(AI.splitter.ranges).toEqual({ n: [2, 3] });
+    expect(AI.kiter.ranges).toEqual({ retreat: [2.6, 3.6] });
+    for (const m of Object.values(AI)) for (const [k, [lo, hi]] of Object.entries(m.ranges)) {
+      expect({ id: m.id, k, known: k in m.defaults, ok: lo <= m.defaults[k] && m.defaults[k] <= hi }).toEqual({ id: m.id, k, known: true, ok: true });
+    }
+  });
+  test('every species (shipped and test) sets a ranged param only inside its range', () => {
+    for (const [ty, e] of Object.entries(ENEMY)) {
+      const R = AI[e.archetype].ranges;
+      for (const [k, v] of Object.entries(e.params || {})) if (R[k]) expect({ ty, k, v, ok: v >= R[k][0] && v <= R[k][1] }).toEqual({ ty, k, v, ok: true });
+    }
+  });
+  test('each draws its tell ≥ 0.55 s before it can hurt (wind-up + lead), also at the bottom of its range', () => {
+    for (const id of RANGE_IDS) {
+      const h = AI[id].hooks, e = stubOf(id);
+      expect({ id, ok: h.windup(e) + h.lead(e) >= 0.55 - 1e-9 }).toEqual({ id, ok: true });
+    }
+    expect(AI.burrower.hooks.windup(stubOf('burrower', { tell: 0.70 }))).toBeGreaterThanOrEqual(0.55);
+    expect(AI.splitter.hooks.windup(stubOf('splitter')) + AI.splitter.hooks.lead(stubOf('splitter'))).toBeCloseTo(0.55, 9);   // the hopper's
+  });
+  test('burrower: targetable only while exposed; it surfaces only on soft walkable ground, off decks, water and towns', () => {
+    const h = AI.burrower.hooks, e = stubOf('burrower');
+    for (const [state, ok] of [['travel', false], ['tell', false], ['announce', false], ['dive', false], ['exposed', true]]) expect({ state, t: !!h.targetable({ ...e, state }) }).toEqual({ state, t: ok });
+    // a stand-in world: 64 × 64 cells, one sand cell at (5, 5), a bridge at x 20, water below z −20, home's village at x < −10
+    const n = 64, half = 32, splatA = new Float32Array(n * n * 4);
+    const W = {
+      realm: 'home', regions: [{ id: 'village' }, { id: 'woods' }], bridges: [{}], n, half, splatA,
+      regionAt: (x) => (x < -10 ? 0 : 1), walkable: (x, z) => z > -20, hAt: (x, z) => (z > -20 ? 1 : -1),
+      bridgeAt: (x) => (Math.abs(x - 20) < 1 ? 0 : null), ground: () => 1,
+      splatK(x, z) { return Math.round(z + half) * n + Math.round(x + half); },
+    };
+    splatA[W.splatK(5, 5) * 4 + 3] = 1;
+    const P = AI.burrower.defaults, any = { ...P, anyGround: true };
+    expect(burrower.canSurface(W, 5, 5, P)).toBe(true);           // sand
+    expect(burrower.canSurface(W, 6, 6, P)).toBe(false);          // grass
+    expect(burrower.canSurface(W, 6, 6, any)).toBe(true);         // anyGround
+    expect(burrower.canSurface(W, 20, 6, any)).toBe(false);       // a bridge deck
+    expect(burrower.canSurface(W, 6, -25, any)).toBe(false);      // water
+    expect(burrower.canSurface(W, 1, 6, any)).toBe(false);        // 11 m from the village
+    expect(burrower.canSurface(W, 3, 6, any)).toBe(true);         // 13 m from it
+    W.ground.soft = (x, z) => x === 6 && z === 6;                 // a realm's soft earth
+    expect(burrower.canSurface(W, 6, 6, P)).toBe(true);
+  });
+  test('shield: a hit within ±guardArc of its facing is guarded; behind or staggered it is not', () => {
+    const h = AI.shield.hooks, D2R = Math.PI / 180, e = stubOf('shield');
+    expect(!!h.guarding(e, 0)).toBe(true);
+    expect(!!h.guarding(e, 59 * D2R)).toBe(true);
+    expect(!!h.guarding(e, -59 * D2R)).toBe(true);
+    expect(!!h.guarding(e, 61 * D2R)).toBe(false);
+    expect(!!h.guarding(e, Math.PI)).toBe(false);
+    expect(!!h.guarding({ ...e, state: 'stagger' }, 0)).toBe(false);
+    expect(!!h.guarding(stubOf('shield', { guardArc: 30 }), 40 * D2R)).toBe(false);
+  });
+  test('splitter: children are spread 1.2 m apart around the poof point; it moves and attacks as a hopper', () => {
+    for (const n of [2, 3]) {
+      const S = splitter.childSpots(3, 4, n, 0.3);
+      expect(S.length).toBe(n);
+      for (let i = 0; i < n; i++) expect(Math.hypot(S[i].x - S[(i + 1) % n].x, S[i].z - S[(i + 1) % n].z)).toBeCloseTo(1.2, 9);
+    }
+    expect(AI.splitter.update).toBe(AI.hopper.update);
+    expect(AI.splitter.hooks.hurtsOnContact).toBe(AI.hopper.hooks.hurtsOnContact);
+    expect(AI.splitter.hooks.onPoof).not.toBe(NEUTRAL.onPoof);
+  });
+});
+
+describe('S-041 debug test species', () => {
+  const ids = ['test_burrower', 'test_shield', 'test_splitter', 'test_kiter'];
+  test('nothing ships with a test_* id; only debug code imports js/ai/test-species.js', () => {
+    expect(SHIPPED.filter((id) => /^test_/.test(id) || ENEMY[id].realm === 'debug')).toEqual([]);
+    const ROOT = join(import.meta.dir, '..', 'js'), hits = [];
+    // a static or dynamic import of it, from any file under js/
+    const IMPORT = /(?:from\s*|import\s*\(\s*)['"][^'"]*test-species\.js['"]/;
+    const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (f.endsWith('.js') && IMPORT.test(readFileSync(p, 'utf8'))) hits.push(relative(ROOT, p)); } };
+    walk(ROOT);
+    expect(hits).toEqual(['debug/debug.js']);
+    expect(readFileSync(join(ROOT, 'debug', 'debug.js'), 'utf8')).toMatch(/if \(G\.debugAllowed\) G\.debug\.testSpecies = import\('\.\.\/ai\/test-species\.js'\)/);
+  });
+  test('one per archetype: Test <Archetype>, hp 4, r 0.45, emerge ground, gem tier 1, poof #cccccc, realm debug, its tint', () => {
+    expect(Object.keys(TS.TEST_SPECIES)).toEqual(ids);
+    const tint = { burrower: 0xa07850, shield: 0x7f8fa8, splitter: 0x8cc63f, kiter: 0xc98bd8 };
+    for (const id of ids) {
+      const a = id.slice(5), e = ENEMY[id];
+      expect(e).toBe(TS.TEST_SPECIES[id]);
+      expect(e).toMatchObject({ name: 'Test ' + a[0].toUpperCase() + a.slice(1), hp: 4, r: 0.45, emerge: 'ground', archetype: a, model: id, poof: 0xcccccc, realm: 'debug', tint: tint[a] });
+      expect(e.gems).toEqual({ chance: 0.45, values: [1, 3] });
+      for (const k of Object.keys(e.params)) expect({ id, k, known: k in AI[a].defaults }).toEqual({ id, k, known: true });
+    }
+    expect(ENEMY.test_burrower.params).toEqual({ anyGround: true });
+    expect(ENEMY.test_splitter.params).toEqual({ childType: 'slime' });
+    expect(paramsOf('test_kiter').band).toEqual([6, 10]);
+    expect(TS.installTestSpecies()).toEqual(ids);   // a second install keeps the entries
+    expect(ENEMY.test_kiter).toBe(TS.TEST_SPECIES.test_kiter);
   });
 });
