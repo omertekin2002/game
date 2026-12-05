@@ -163,7 +163,7 @@ Roadmap and game bible: docs/roadmap/README.md.
 ```sh
 bun install
 bun test             # unit tests: world generation, content tables, shop stock, save schema, completion tally, settings, key bindings, dynamic resolution, music track validation
-bun run test:smoke   # headless Chromium: New Game, completion tracker, Continue a valid / corrupt / newer save, stored settings, rebound keys and controller buttons (a stubbed pad), no service worker; fails on any error
+bun run test:smoke   # headless Chromium: New Game, completion tracker, Continue a valid / corrupt / newer save, stored settings, rebound keys and controller buttons (a stubbed pad), no service worker, a New Game walked with ?noassets=all; fails on any error
                      # (three parts, each runnable alone and a CI job of its own: bun run test:smoke -- core|keys|pad)
 bun run test:pwa     # headless Chromium on the Pages build under /game/: install, offline play (and ?seed=7), an update, ?nosw=1
 bun run test:opening # headless Chromium, real input only: New Game, Shellby's intro, then look, walk and swing until the first-run coach marks are done; desktop (keyboard + mouse) and a portrait phone (taps, swipe, stick, Swing); checks the portrait objective line keeps "N m" whole; fails on any error
@@ -172,7 +172,9 @@ bun run test:inpage [suite[:k/n] …]  # headless Chromium: the in-page suites (
 ```
 
 `tests/assets.test.js` runs the art tools, so `bun test` needs Python 3 with Pillow (`python3 -I -c 'import PIL'` must
-work; CI installs `pillow` with `actions/setup-python`).
+work; CI installs `pillow` with `actions/setup-python`). It also audits `assets/manifest.js`: every key's files exist and
+stay within their size limits, realm tags match the files' folders, and every key has a fallback in
+`js/realms/fallbacks.js`.
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
 (`.github/workflows/ci.yml`) runs all of them on pushes and pull requests, the in-page suites as one job per suite

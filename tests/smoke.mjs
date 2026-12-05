@@ -5,7 +5,8 @@
 //   corrupt and a newer-version save from localStorage, the v6 bloomed fixture and the v7-act1 fixture (migrated to v8,
 //   backed up first), and a v8 save from a realm this build lacks (Pip at the Tree in home, the realm kept in the save).
 //   The same loads carry stored settings (valid, wrong-typed, not JSON at all) and check that they are applied,
-//   repaired and saved. Running from the repo registers no service worker.
+//   repaired and saved. Running from the repo registers no service worker. Last, a load with ?noassets=all (every
+//   manifest key absent, so every fallback in js/realms/fallbacks.js is in use) boots, starts a New Game and walks 2 s.
 // - keys: rebound keys in play, rebinding in Settings with real key presses, and the bindings across a reload.
 // - pad: rebound controller buttons (a stubbed standard pad) in play, in the menus and across a reload.
 // keys and pad continue a save built from a booted world: on their own they boot the title once to build it; after
@@ -41,8 +42,9 @@ async function main(parts) {
     const fail = (msg) => { throw new Error(msg); };
     // Open the game in a fresh context (its own localStorage). `save` and `settings`, if given, are written to
     // localStorage before any page script runs, so the game boots with exactly those (`settings` may be raw text).
-    // `pad`: navigator.getGamepads returns one standard-mapping pad, window.__pad, with no button down.
-    const openGame = async (save, settings, pad) => {
+    // `pad`: navigator.getGamepads returns one standard-mapping pad, window.__pad, with no button down. `query`: the URL's
+    // query string (QUERY plus anything a load adds).
+    const openGame = async (save, settings, pad, query = QUERY) => {
       const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
       if (pad) {
         await ctx.addInitScript(() => {
@@ -64,8 +66,8 @@ async function main(parts) {
       page.on('requestfailed', (r) => problems.push(`request failed: ${r.url()} (${r.failure()?.errorText})`));
       page.on('response', (r) => { if (r.status() >= 400) problems.push(`HTTP ${r.status()}: ${r.url()}`); });
       page.on('request', (r) => { if (/\/sw\.js(?:[?#]|$)/.test(r.url())) problems.push(`requested the service worker: ${r.url()}`); });
-      step(`open ${server.url}${QUERY}${save !== undefined ? ' with a save in localStorage' : ''}`);
-      await page.goto(`${server.url}${QUERY}`, { waitUntil: 'load' });
+      step(`open ${server.url}${query}${save !== undefined ? ' with a save in localStorage' : ''}`);
+      await page.goto(`${server.url}${query}`, { waitUntil: 'load' });
       const ms = await waitFor('boot (G.world, loading screen gone, title shown)', () => {
         const G = window.G;
         const loading = document.getElementById('loading');
@@ -377,6 +379,35 @@ async function main(parts) {
       if (sw.regs || sw.controlled || page.context().serviceWorkers().length) fail(`a service worker is registered when running from the repo: ${JSON.stringify(sw)}`);
       if (problems.length) fail('errors while checking for a service worker');
       step('no service worker registered and sw.js never requested');
+
+      // Last, ?noassets=all (S-029b): no manifest file at all, so home runs on its fallbacks. Boot, start a New Game and walk
+      // forward for 2 s with no page error, console error or failed request.
+      await openGame(undefined, undefined, false, `${QUERY}&noassets=all`);
+      const bare = await page.evaluate(() => {
+        const M = window.ASSET_MANIFEST, A = window.G.assets;
+        return { left: Object.values(M).reduce((n, S) => n + Object.keys(S || {}).length, 0), hidden: A.missing.filter((m) => / \(noassets\)$/.test(m)).length };
+      });
+      if (bare.left !== 0 || bare.hidden === 0) fail(`?noassets=all left manifest keys in place: ${JSON.stringify(bare)}`);
+      await page.keyboard.press('Enter');
+      await waitFor("G.game.state === 'play' after Enter on the title (noassets=all)", () => window.G.game.state === 'play', STEP_TIMEOUT);
+      // Shellby's intro: page through it with Use (E), as a player does
+      await waitFor("Shellby's intro dialogue (noassets=all)", () => !!window.G.ui.dlg, STEP_TIMEOUT);
+      for (let t0 = Date.now(); await page.evaluate(() => !!window.G.ui.dlg);) {
+        if (Date.now() - t0 > STEP_TIMEOUT) fail('the intro dialogue did not end with ?noassets=all');
+        if (problems.length) fail('errors during the intro with ?noassets=all');
+        await page.keyboard.press('KeyE');
+        await page.waitForTimeout(400);
+      }
+      await waitFor('free play after the intro (noassets=all)', free, STEP_TIMEOUT);
+      const from = await page.evaluate(() => { const p = window.G.game.player.pos; return { x: p.x, z: p.z }; });
+      await page.keyboard.down('KeyW');
+      await page.waitForTimeout(2000);
+      await page.keyboard.up('KeyW');
+      const walked = await page.evaluate((a) => { const p = window.G.game.player.pos; return Math.hypot(p.x - a.x, p.z - a.z); }, from);
+      // software WebGL draws a frame or two a second and the clock clamps each frame's dt, so 2 s is a short walk
+      if (!(walked > 0.05)) fail(`Pip did not walk with ?noassets=all (moved ${walked.toFixed(2)} m in 2 s)`);
+      if (problems.length) fail('errors while playing with ?noassets=all');
+      step(`?noassets=all (${bare.hidden} keys hidden): booted, started a New Game and walked ${walked.toFixed(2)} m in 2 s`);
     };
 
     const keys = async () => {

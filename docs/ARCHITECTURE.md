@@ -1003,6 +1003,12 @@ no code change.
   realm's tagged textures and billboards (with the HD / lo policy and `onTex` announcements) and models →
   `{ loaded, failed }`, never rejecting. `Assets.unloadRealm(id)` disposes them, drops them from the cache and clears
   their failures (the next visit tries again). `Assets.realms` holds the loaded realm ids.
+- Fallbacks and the manifest audit (S-029b): `js/realms/fallbacks.js` (pure) names each manifest key's fallback as
+  `FALLBACKS['<section>.<key>']` = `F-home:<key>` | `F-flat:<hex>` | `F-canvas:<recipe>` | `F-mesh` | `F-glyph:<chars>` |
+  `F-none` (art-audio.md §2.4), commented `models` slots included. `tests/assets.test.js` fails on a missing file, a file
+  under `assets/` nothing references (unless in its `UNREFERENCED_OK`), a realm tag that does not match the file's
+  folder, a file over its art-audio.md §4.1 limit (shipped ones in its `LEGACY` list may not grow), or a key without a
+  `FALLBACKS` row. A new manifest key needs its row in the same change.
 
 **14.2 Rendering core and performance** — detail: [WP7](wp/WP7.md).
 
