@@ -155,11 +155,16 @@ function killBossAt(game, key) {
   if (!G.debug.killBoss()) return false;
   const run = (max, done) => { for (let i = 0; i < max && !done(); i++) game.runFrame(STEP, true, false); return done(); };
   if (first) {
-    // the sit (1.0 s), then the handover scene: skipped (its item-get beat closes cleanly)
+    // the sit (1.0 s), then the handover scene: skipped (the skip leaves the Starseed's item-get box open)
     if (run(10 * 60, () => game.cutscene && game.cutscene.type === 'scene')) G.debug.scene.skip();
   }
-  run(10 * 60, () => !game.fight && !game.cutscene && !ui.dlg && !game.trans);
-  return true;
+  // through to free play: a box the win left open is confirmed with Use presses, as the chapter runner's readThrough does
+  const free = () => !game.fight && !game.cutscene && !ui.dlg && !game.trans;
+  for (let i = 0; i < 10 * 60 && !free(); i++) {
+    if (ui.dlg && i % 6 === 0) G.debug.press('interact', 0);
+    game.runFrame(STEP, true, false);
+  }
+  return free();
 }
 
 // natural standing distance from each kind of interactable's aim point (debug standAt)
@@ -218,7 +223,8 @@ export const DebugMixin = {
       warpTo(anchorId) { return warpAnchor(game, anchorId); },
       /** with a fight running: beat its boss (with `key`, only when the fight is that guardian's). With none and a `key`
        *  (S-030): put Pip inside that guardian's arena, start its fight and beat it, then, for a first win, run the frames
-       *  up to its handover and skip the scene, through to free play again. → true when a boss was beaten */
+       *  up to its handover and skip the scene, through to free play again (any dialogue confirmed). → true when a boss
+       *  was beaten (with no fight running: and play is free again) */
       killBoss(key = null) {
         const f = game.fight;
         if (f && key && f.id !== key) return false;
