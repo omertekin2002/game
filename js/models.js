@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GB, toonMat, sharedOutline } from './toon.js';
 import { starShape, heartShape } from './props.js';
 import { TAU } from './util.js';
+import { ENEMY } from './data.js';
 
 const INK = 0x2a1a12;
 
@@ -232,8 +233,18 @@ export function enemyDef(type) {
         return buildRig([{ name: 'body', pivot: [0, 0, 0], b: body }, { name: 'top', parent: 'body', pivot: [0, 0.7, 0], b: top }]);
       }
     }
+    // the debug test species (S-041, js/ai/test-species.js; ?debug only): a blob in their archetype's tint
+    const d = ENEMY[type];
+    if (d && d.realm === 'debug' && Number.isInteger(d.tint)) return blobRig(d.tint);
     return null;
   });
+}
+/** a 0.8 m rounded blob of one colour with two dot eyes (the debug test species) */
+export function blobRig(color) {
+  const body = new GB(), face_ = new GB();
+  body.sphere(0.4, color, { y: 0.38, sy: 0.95, ws: 20, hs: 14 });
+  face(face_, { y: 0.5, z: 0.365, dx: 0.12, r: 0.05, blush: false, smile: false });
+  return buildRig([{ name: 'body', pivot: [0, 0, 0], b: body }, { name: 'face', parent: 'body', pivot: [0, 0, 0], b: face_ }]);
 }
 
 // ---------------------------------------------------------------- NPCs
