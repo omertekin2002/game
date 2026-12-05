@@ -80,7 +80,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/world-post.js` | `attachPost(W)`: post-pass solids become colliders after generation (`POST_LISTS`) | §9.5 |
 | `js/gates.js` | gate objects as pure data (S-013): `GATES` (the thornvine row: tool, hits, wither, line, cue), `gateFlag(id)` → `gate:<id>`, the home rings `THORNS` and `THORN_RING`, `thornCut(S, id)` | §9.5, §10 |
 | `js/combat.js`, `js/targeting.js`, `js/interact.js`, `js/spawn.js` | sword hit test, damage, kills, hurt, dizzy; module `wp4-targeting` (lock-on, aim friction, crosshair interaction); gameplay input, talk, shop, chests, pedestal, sim-time scheduler; spawner | §10, [WP4](wp/WP4.md) |
-| `js/entities.js`, `js/ai/`, `js/bosses.js`, `js/fight.js`, `js/npcs.js`, `js/fx-ground.js`, `js/actors-mod.js`, `js/lights-mod.js`, `js/audio-bus.js`, `js/audio.js` | enemies and projectiles, enemy archetypes, bosses, boss fights, villagers, ground telegraphs, module `wp5-actors`, light sources (module `lights`, S-042), event-driven audio, the sound engine | §10, §14.4, [WP5](wp/WP5.md) |
+| `js/entities.js`, `js/ai/`, `js/bosses.js`, `js/boss/`, `js/fight.js`, `js/npcs.js`, `js/fx-ground.js`, `js/actors-mod.js`, `js/lights-mod.js`, `js/audio-bus.js`, `js/audio.js` | enemies and projectiles, enemy archetypes, bosses, the boss framework (S-043), boss fights, villagers, ground telegraphs, module `wp5-actors`, light sources (module `lights`, S-042), event-driven audio, the sound engine | §10, §14.4, [WP5](wp/WP5.md) |
 | `js/cutscenes.js` | pedestal and ending cutscenes (the bloom watchers), world anchors, and the scene runtime (S-034, `SceneMixin`): `playScene` / `replayScene` with a queue of 2 that waits for `calm`, the shot presets, `say` boxes (one box per speaker run), poses, fades, `SCENE_EVENTS`, skip to the same save state, `EV.SCENE_END` | §7.5, §15c, [WP1](wp/WP1.md) |
 | `js/scenes.js` | scene scripts (S-034, `docs/roadmap/bible/systems.md#scenes`): `addScenes` / `getScene` / `allScenes`, `SceneRun` (step order, `skipRest`, replay drops flags, `after` and save-changing emits), `stepEffects` ('next' numbering), `canStart` (`when` + `calm`), `NO_REPLAY`; the scripts are `js/content/scenes/<realm>.js` (the Catchers' handovers since S-034) (pure; unit-tested in `tests/scenes.test.js`, the scene lint in `tests/content.test.js`) | §15c |
 | `js/act1-mod.js` | module `act1` (Act I deepened): when the Great Tree's seed boughs blossom (S-009; the boughs are built by `Scenery.buildBoughs` in `js/scatter.js`), `G.debug.tree`; the music refresh on the Place beat (S-010); the healed regions (S-011: when each region heals and its sound, the lighthouse lamp's day state until `nellHome`, the Cairn crystal's night pulse and hum; Scenery draws the fairy rings and the warm spring, `Scenery.buildRings` / `buildSpring`, wp9-world the glow-moss, the lamp room's day glow, the day beam and the crystal pulse, `healSet`), `G.debug.heal`; the thornvine rings (S-013: each ring from the save on a session, the first-person rustle cue; `combat.js` `swingThorns` / `cutThorn` cut them, `interact.js` `openPouch` opens the gem pouch, `Scenery.buildThorns` draws them), `G.debug.thorns` | §6 |
@@ -843,6 +843,23 @@ in each beaten guardian's arena (at session start, after the ending, and once Pi
 win). The walk-in trigger skips them; targeting offers a napping one as a Use target (`kind: 'guardian'`, verb `Wake`)
 and `interact` → `wakeRematch` → `startFight`. A rematch win drops no Starseed and calls `rematch.win(S, id)` (40 gems
 once, `S.rematches`); a respawn puts it back to sleep.
+
+**Boss framework** (`js/boss/`, S-043, ENGINE F18). A boss is one def plus one module. `js/boss/defs.js` exports
+`BOSS_DEFS` and `BOSS_MODS` and `registerBoss(def, mod)`, which refuses a def whose phase tables name an unknown move, a
+missing predicate or a move with no `start` in its module. The def schema is creatures.md `#boss-def`: `id, name, title,
+kind, model, height, r, hp, enrageAt, cool` (a `TUNE.actors.cool` key or `[lo, hi]`), `arena`, `phases` (`[{ below,
+table }]`, a row `[move, weight, predicate?]`) and `moves` (`telegraph, wind, act, recover, open, dmg, threats, tool?`:
+the grammar `tests/creatures.test.js` checks; the module reads the shipped `TUNE.actors` numbers itself). A module is `{
+moves: { name: { start(b, ctx) } }, states: { name(b, dt, ctx) }, predicates, always?(b, dt) }`. `Boss` reads `this.def =
+BOSS_DEFS[id] || BOSSES[id]` and builds `this.runner` (`js/boss/runner.js` `MoveRunner`) when the id has a module;
+`update` then calls `runner.always(dt)` where the old per-boss pre-step work ran and `runner.tick(dt)` instead of an
+`ai*` method. The runner owns the cool-down (`ready(dt)`), the pick (`pick()`: the phase with the smallest `below` still
+≥ hp / maxHp, a queued `forceAtk` first, then one `Math.random()` over the weights, as the shipped `pickAttack`) and
+`attack(ctx)` (the move's `start`, which calls `b.windUp`); `Boss` keeps tells, openings, the shrug, contact, `enraged`
+and `speedK`. Grumble Shroom (`js/boss/grumble.js`) is the one port so far, its states moved verbatim from the old
+`aiShroom`; Pinch and Frostbun keep `aiCrab` / `aiFrost`, `pickAttack` and `actors-mod.js BOSS_ATTACKS` until S-044.
+`G.debug.actors.boss(name)` takes a def's move names. The in-page suite `bosses` checks the port against the telegraph
+kinds and leads recorded before it.
 
 **10.6 NPCs and encounters.** `NPC` (`npcs.js`): head (or body) turns to Pip within 4 m, waves within 2.6 m, faces him
 while talking, hops back when a talk starts closer than 1.1 m (never Miso, who stays at her counter). Spawning
