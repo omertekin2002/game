@@ -12,11 +12,21 @@ const PAD = TA.stripePad;   // 0.15 m: the stripe's margin past the contact widt
 
 /** a turn from a toward b of at most step rad */
 const turnTo = (a, b, step) => { const d = angDiff(a, b); return wrapAngle(a + Math.max(-step, Math.min(step, d))); };
-/** the bash geometry: the stripe's half width, and how far the body lunges so its contact reach ends at the stripe's end */
-function bashShape(e) {
+/** a lunge stripe `len` m long (the bash; S-042 the mimic's bite): its half width, and how far the body lunges so its
+ *  contact reach ends at the stripe's end */
+export function lungeShape(e, len) {
   const pr = G.player.r, half = e.r + pr + PAD;
-  return { half, lunge: Math.max(0, e.p.bash - half), reach0: half };
+  return { half, lunge: Math.max(0, len - half), reach0: half };
 }
+/** Pip is inside the drawn stripe (from (x0, z0) along a, len m long, S = lungeShape), up to the body's reach so far
+ *  (what you see is what hits), and not above it */
+export function inLunge(e, pl, x0, z0, a, len, S) {
+  const dx = pl.pos.x - x0, dz = pl.pos.z - z0, s = Math.sin(a), c = Math.cos(a);
+  const u = dx * s + dz * c, v = dx * c - dz * s;
+  const along = Math.hypot(e.pos.x - x0, e.pos.z - z0) + S.reach0;
+  return Math.abs(v) <= S.half && u >= 0 && u <= Math.min(len, along) && pl.pos.y - e.pos.y < TA.bodyH;
+}
+const bashShape = (e) => lungeShape(e, e.p.bash);
 function dropStripe(e) { if (e.stripe && G.fx) G.fx.ground.remove(e.stripe); e.stripe = null; }
 
 export default {
@@ -55,14 +65,9 @@ export default {
       const S = bashShape(e), sp = S.lunge / P.bashT;
       mx = Math.sin(e.bashA) * sp; mz = Math.cos(e.bashA) * sp;
       // Pip hurts only inside the drawn stripe, up to the body's reach so far (what you see is what hits)
-      if (!e.bashHit) {
-        const dx = pl.pos.x - e.bashX, dz = pl.pos.z - e.bashZ, s = Math.sin(e.bashA), c = Math.cos(e.bashA);
-        const u = dx * s + dz * c, v = dx * c - dz * s;
-        const along = Math.hypot(e.pos.x - e.bashX, e.pos.z - e.bashZ) + S.reach0;
-        if (Math.abs(v) <= S.half && u >= 0 && u <= Math.min(P.bash, along) && pl.pos.y - e.pos.y < TA.bodyH) {
-          e.bashHit = true;
-          G.game.playerHurt(1, e.pos.x, e.pos.z);
-        }
+      if (!e.bashHit && inLunge(e, pl, e.bashX, e.bashZ, e.bashA, P.bash, S)) {
+        e.bashHit = true;
+        G.game.playerHurt(1, e.pos.x, e.pos.z);
       }
       if (Math.random() < 0.4 && G.fx) G.fx.dust(e.pos.x, e.pos.y, e.pos.z, 1);
       if (e.st <= 0) { e.state = 'rest'; e.st = 0.6; dropStripe(e); }

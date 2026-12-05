@@ -80,6 +80,8 @@ export function bindAudio(game) {
     const s = p.source, o = at(p);
     if (p.ring) return;                                   // a ring that just spawned: its rumble rides it (SHOCKWAVE)
     if (p.announce) { go('telegraph', 'announce', o); return; }
+    // S-042: an archetype with a wind-up sound of its own (module.cue: the swarm's rising buzz, the ghost's glass chime)
+    if (s && s.ai && s.ai.cue && !s.arena) { go('telegraph', s.ai.cue, { ...o, dur: s.windDur || p.t }); return; }
     if (s && s.type && !s.arena && (OWN_WINDUP.has(s.type) || !BOSS_CUE[p.kind])) { go('telegraph', 'windup_' + s.type, { ...o, dur: s.windDur || p.t }); return; }
     const cue = BOSS_CUE[p.kind];
     if (cue) go('telegraph', cue, { ...o, dur: (s && s.windDur) || p.t, vol: 1.1 });

@@ -237,6 +237,16 @@ const DRAWN = {
     x.beginPath(); x.roundRect(54, 22, 20, 46, 10); x.fill(); x.stroke();
     x.beginPath(); x.arc(64, 84, 10, 0, TAU); x.fill(); x.stroke();
   },
+  // S-042 a mimic's shudder: the same bubble with a coral '?'
+  ask: (x) => {
+    x.lineWidth = 7; x.strokeStyle = '#4a2c1a'; x.fillStyle = '#fff6e2';
+    x.beginPath(); x.arc(64, 58, 44, 0, TAU); x.moveTo(52, 96); x.lineTo(60, 122); x.lineTo(74, 98); x.fill(); x.stroke();
+    x.lineCap = 'round'; x.lineWidth = 20; x.strokeStyle = '#4a2c1a';
+    const q = () => { x.beginPath(); x.arc(64, 42, 15, Math.PI * 1.05, Math.PI * 0.45); x.lineTo(64, 64); x.stroke(); };
+    q(); x.lineWidth = 12; x.strokeStyle = '#ff7a4a'; q();
+    x.fillStyle = '#ff7a4a'; x.strokeStyle = '#4a2c1a'; x.lineWidth = 4;
+    x.beginPath(); x.arc(64, 84, 9, 0, TAU); x.fill(); x.stroke();
+  },
   ring: (x) => { x.lineWidth = 12; x.strokeStyle = '#ffffff'; x.beginPath(); x.arc(64, 64, 50, 0, TAU); x.stroke(); },
   // a soft glow (white; tinted by the sprite colour): full behind the body, a bright band around it, fading out
   halo: (x) => {
@@ -257,8 +267,8 @@ const cellCache = new Map();
 // the '!' pop has nothing per-pop in its material: one shared material per texture, never disposed (a new material per pop,
 // disposed with it, released the sprite program after the last pop and the next first '!' compiled it again)
 const alertMats = new Map();
-function alertMat() {
-  const tex = cellTex('alert');
+function alertMat(glyph = 'alert') {
+  const tex = cellTex(glyph);
   let m = alertMats.get(tex);
   if (!m) { m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }); m.userData.shared = true; alertMats.set(tex, m); }
   return m;
@@ -399,12 +409,13 @@ export class GroundFX {
     m.renderOrder = 2;
     return this.add({ kind: 'crack', m, fade: life }, m);
   }
-  /** '!' pop over target (anything with root.position, or {x,y,z}); h = height of its top above the root */
-  alert(target, h = 1) {
-    const s = new THREE.Sprite(alertMat());
+  /** '!' pop over target (anything with root.position, or {x,y,z}); h = height of its top above the root. o: { glyph:
+   *  'ask' (S-042: a '?' bubble, a mimic's shudder), dur (s; default TA.alertLife) } */
+  alert(target, h = 1, o = {}) {
+    const glyph = o.glyph || 'alert', s = new THREE.Sprite(alertMat(glyph));
     s.renderOrder = 8;
     s.scale.setScalar(0.001);
-    const it = { kind: 'alert', m: s, target, h, life: 0, dur: TA.alertLife };
+    const it = { kind: 'alert', glyph, m: s, target, h, life: 0, dur: o.dur ?? TA.alertLife };
     this.placeAlert(it);
     return this.add(it, s);
   }
