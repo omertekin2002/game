@@ -75,6 +75,7 @@ async function pageStep([s, STEP]) {
   switch (s.do) {
     case 'talk': {
       if (!D.standAt(s.npc)) return fail(`no NPC ${s.npc} to stand at here`, where());
+      frame(1);   // the target picked after the teleport, not the one cached from before it
       if (!until(() => game.target && game.target.o && game.target.o.id === s.npc, 2)) return fail(`${s.npc} did not become the Use target`, { target: D.target(), ...where() });
       pressUse(1);
       if (!until(() => ui.dlg, 2)) return fail(`talking to ${s.npc} opened no dialogue`, where());
@@ -110,8 +111,15 @@ async function pageStep([s, STEP]) {
       else if (idx(W2.reasons) >= 0) args = ['reason', s.id];
       else { const m = /^(sign|door|chest|well|pedestal)(?::(\d+))?$/.exec(s.id); if (m) args = [m[1], Number(m[2] || 0)]; }
       if (!args) return fail(`use: ${s.id} is no portal or interactable here`, where());
-      if (!D.standAt(...args)) return fail(`use: found no spot in front of ${s.id}`, where());
-      if (!until(() => game.target, 2)) return fail(`use: ${s.id} did not become the Use target`, where());
+      const st = D.standAt(...args);
+      if (!st) return fail(`use: found no spot in front of ${s.id}`, where());
+      // the target picked after the teleport must be this very thing (a frame first: the one cached from before the
+      // teleport would take the press): an id'd one by its id, a <kind>:<n> by its kind and the point standAt aimed at
+      const isIt = (t) => t && (typeof args[1] === 'string' || args[0] === 'shell' || args[0] === 'secret'
+        ? t.o && t.o.id === s.id
+        : (t.kind === args[0] || (t.kind === 'portal' && t.o && t.o.how === 'use')) && Math.abs(t.x - st.point[0]) < 0.01 && Math.abs(t.z - st.point[2]) < 0.01);
+      frame(1);
+      if (!until(() => isIt(game.target), 2)) return fail(`use: ${s.id} did not become the Use target`, { target: D.target(), ...where() });
       pressUse(2);
       const boxes = readThrough();
       if (game.realms.busy) await swapDone();
