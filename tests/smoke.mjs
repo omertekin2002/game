@@ -6,7 +6,7 @@
 //   backed up first), and a v8 save from a realm this build lacks (Pip at the Tree in home, the realm kept in the save).
 //   The same loads carry stored settings (valid, wrong-typed, not JSON at all) and check that they are applied,
 //   repaired and saved. Running from the repo registers no service worker. Last, a load with ?noassets=all (every
-//   manifest key absent, so every fallback in js/realms/fallbacks.js is in use) boots, starts a New Game and walks 2 s.
+//   manifest key absent, so every fallback in js/realms/fallbacks.js is in use) boots, starts a New Game and walks until Pip moves (at most 10 s).
 // - keys: rebound keys in play, rebinding in Settings with real key presses, and the bindings across a reload.
 // - pad: rebound controller buttons (a stubbed standard pad) in play, in the menus and across a reload.
 // keys and pad continue a save built from a booted world: on their own they boot the title once to build it; after
@@ -400,14 +400,18 @@ async function main(parts) {
       }
       await waitFor('free play after the intro (noassets=all)', free, STEP_TIMEOUT);
       const from = await page.evaluate(() => { const p = window.G.game.player.pos; return { x: p.x, z: p.z }; });
+      // hold W until Pip has moved, for at most 10 s: software WebGL draws a frame or two a second and the clock clamps
+      // each frame's dt, so it is a short walk, and on a slow runner a fixed 2 s could pass without one frame (FPS 0)
+      const walkedFrom = () => page.evaluate((a) => { const p = window.G.game.player.pos; return Math.hypot(p.x - a.x, p.z - a.z); }, from);
+      const w0 = Date.now();
+      let walked = 0;
       await page.keyboard.down('KeyW');
-      await page.waitForTimeout(2000);
+      while (!(walked > 0.05) && Date.now() - w0 < 10_000) { await page.waitForTimeout(250); walked = await walkedFrom(); }
       await page.keyboard.up('KeyW');
-      const walked = await page.evaluate((a) => { const p = window.G.game.player.pos; return Math.hypot(p.x - a.x, p.z - a.z); }, from);
-      // software WebGL draws a frame or two a second and the clock clamps each frame's dt, so 2 s is a short walk
-      if (!(walked > 0.05)) fail(`Pip did not walk with ?noassets=all (moved ${walked.toFixed(2)} m in 2 s)`);
+      const walkS = ((Date.now() - w0) / 1000).toFixed(1);
+      if (!(walked > 0.05)) fail(`Pip did not walk with ?noassets=all (moved ${walked.toFixed(2)} m in ${walkS} s)`);
       if (problems.length) fail('errors while playing with ?noassets=all');
-      step(`?noassets=all (${bare.hidden} keys hidden): booted, started a New Game and walked ${walked.toFixed(2)} m in 2 s`);
+      step(`?noassets=all (${bare.hidden} keys hidden): booted, started a New Game and walked ${walked.toFixed(2)} m in ${walkS} s`);
     };
 
     const keys = async () => {
