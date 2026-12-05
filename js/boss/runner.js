@@ -11,12 +11,16 @@ export class MoveRunner {
     /** [lo, hi] s between a recover and the next tell: def.cool names a TUNE.actors.cool entry, or is the pair itself */
     this.cool = Array.isArray(def.cool) ? def.cool : TA.cool[def.cool];
   }
-  /** the phase for the boss's HP now: the one with the smallest `below` that is still ≥ hp / maxHp */
+  /** the phase for the boss's HP now: the one with the smallest `below` that is still ≥ hp / maxHp, in any listed order
+   *  (none: the one with the largest `below`) */
   phase() {
     const f = this.b.hp / this.b.maxHp;
-    let best = this.def.phases[0];
-    for (const p of this.def.phases) if (p.below >= f && p.below < best.below) best = p;
-    return best;
+    let best = null, top = this.def.phases[0];
+    for (const p of this.def.phases) {
+      if (p.below >= f && (!best || p.below < best.below)) best = p;
+      if (p.below > top.below) top = p;
+    }
+    return best || top;
   }
   /** a table row's weight now: 0 when its predicate (third element, a name in mod.predicates) says no */
   weight(row) { return row[2] && !this.mod.predicates[row[2]](this.b) ? 0 : row[1]; }

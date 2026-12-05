@@ -212,6 +212,14 @@ describe('the move runner (S-043)', () => {
     b.hp = 25; expect(r2.phase()).toBe(two.phases[0]);
     b.hp = 24; expect(r2.phase()).toBe(two.phases[1]);
     b.hp = 1; expect(r2.phase()).toBe(two.phases[1]);
+    // listed low threshold first: the same choice
+    const up = { cool: [1, 2], phases: [two.phases[1], two.phases[0]] }, r3 = new MoveRunner(b, up, BOSS_MODS.woods);
+    b.hp = 48; expect(r3.phase()).toBe(two.phases[0]);
+    b.hp = 25; expect(r3.phase()).toBe(two.phases[0]);
+    b.hp = 24; expect(r3.phase()).toBe(two.phases[1]);
+    // above every threshold (no `below` reaches hp / maxHp): the top one
+    const low = { cool: [1, 2], phases: [{ below: 0.5, table: [['b', 1]] }, { below: 0.8, table: [['a', 1]] }] }, r4 = new MoveRunner(b, low, BOSS_MODS.woods);
+    b.hp = 48; expect(r4.phase()).toBe(low.phases[1]);
   });
 });
 
