@@ -1,12 +1,13 @@
 // The enemy archetype registry (S-040, js/ai/) and the ENEMY table that names it: every species runs a registered
 // archetype, overrides only params its module has, shows its attack ≥ 0.55 s before it can hurt, and carries its realm,
-// gems and poof colour. Bible: docs/roadmap/bible/creatures.md#tests. Run with `bun test`.
+// gems and poof colour. The boss defs (S-043, js/boss/) obey the bout grammar and the move runner picks as the shipped
+// pickAttack did. Bible: docs/roadmap/bible/creatures.md#tests, #boss-grammar. Run with `bun test`.
 // The modules (through js/core.js) read `window` and `location` when they are imported, so small stand-ins are installed
 // first and taken away again after the last test.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { ENEMY, GEMS, PLACED_ARCHETYPES } from '../js/data.js';
+import { BOSSES, ENEMY, GEMS, PLACED_ARCHETYPES } from '../js/data.js';
 import { actors as TA } from '../js/tune.js';
 
 // the ENEMY ids before anything in this file runs: what ships (no debug test species, S-041)
@@ -14,7 +15,7 @@ const SHIPPED = Object.keys(ENEMY);
 
 const NAMES = ['window', 'location'];
 let before = [];
-let AI, NEUTRAL, registerArchetype, paramsOf, TS, burrower, splitter, swarm, turret, lights, core;
+let AI, NEUTRAL, registerArchetype, paramsOf, TS, burrower, splitter, swarm, turret, lights, core, BOSS_DEFS, BOSS_MODS, registerBoss, MoveRunner;
 
 beforeAll(async () => {
   before = NAMES.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
@@ -27,6 +28,8 @@ beforeAll(async () => {
   turret = await import('../js/ai/turret.js');
   core = await import('../js/core.js');
   lights = await import('../js/lights-mod.js');
+  ({ BOSS_DEFS, BOSS_MODS, registerBoss } = await import('../js/boss/defs.js'));
+  ({ MoveRunner } = await import('../js/boss/runner.js'));
   TS = await import('../js/ai/test-species.js');   // installs the debug test species into ENEMY (taken out again below)
 });
 afterAll(() => {
@@ -95,6 +98,120 @@ describe('telegraph lead', () => {
     expect(!!h.hurtsOnContact(e, 'hop')).toBe(true);
     e.hopAttack = false;                     // an approach hop never hurts
     expect(!!h.hurtsOnContact(e, 'hop')).toBe(false);
+  });
+});
+
+describe('boss defs (S-043)', () => {
+  test('Grumble Shroom is the one def so far, beside the two unported guardians', () => {
+    expect(Object.keys(BOSS_DEFS)).toEqual(['woods']);
+    expect(Object.keys(BOSS_MODS)).toEqual(['woods']);
+  });
+  test('the bout grammar: damaging moves tell ≥ 0.55 s with at most two threats; an opening needs no tool', () => {
+    for (const [id, def] of Object.entries(BOSS_DEFS)) {
+      for (const [n, m] of Object.entries(def.moves)) {
+        if (m.dmg > 0) expect({ id, n, wind: m.wind >= 0.55, threats: m.threats <= 2 }).toEqual({ id, n, wind: true, threats: true });
+      }
+      expect({ id, open: Object.values(def.moves).some((m) => m.open > 0 && !m.tool) }).toEqual({ id, open: true });
+    }
+  });
+  test('phase tables name only defined moves, each predicate is in the module, each move has a start', () => {
+    for (const [id, def] of Object.entries(BOSS_DEFS)) {
+      const mod = BOSS_MODS[id];
+      expect(def.phases.length).toBeGreaterThan(0);
+      for (const p of def.phases) {
+        expect(p.below).toBeGreaterThan(0);
+        expect(p.below).toBeLessThanOrEqual(1);
+        for (const [n, w, pred] of p.table) {
+          expect({ id, n, defined: !!def.moves[n], w: w >= 0 }).toEqual({ id, n, defined: true, w: true });
+          if (pred) expect({ id, pred, fn: typeof mod.predicates[pred] }).toEqual({ id, pred, fn: 'function' });
+        }
+      }
+      for (const n of Object.keys(def.moves)) expect({ id, n, start: typeof mod.moves[n].start }).toEqual({ id, n, start: 'function' });
+      expect(Array.isArray(def.cool) || Array.isArray(TA.cool[def.cool])).toBe(true);
+    }
+  });
+  test("Grumble's def keeps the shipped numbers (BOSSES.woods, TUNE.actors, creatures.md#boss-grumble)", () => {
+    const d = BOSS_DEFS.woods;
+    expect({ name: d.name, title: d.title, hp: d.hp, model: d.model }).toEqual({ name: BOSSES.woods.name, title: BOSSES.woods.title, hp: BOSSES.woods.hp, model: BOSSES.woods.key });
+    expect({ kind: d.kind, height: d.height, r: d.r, enrageAt: d.enrageAt }).toEqual({ kind: 'bout', height: 3.4, r: 1.35, enrageAt: 0.5 });
+    expect(TA.cool[d.cool]).toEqual([1.8, 2.8]);
+    expect(TA.minions).toBe(1);
+    expect(d.phases).toEqual([{ below: 1.0, table: [['stomp', 45], ['spores', 35], ['summon', 20, 'minionsBelow']] }]);
+    expect(Object.keys(d.moves)).toEqual(['stomp', 'spores', 'summon']);
+    expect(d.moves.stomp).toMatchObject({ wind: 0.55, recover: 0.8, open: 0.8 });
+    expect(d.moves.spores).toMatchObject({ wind: 0.55, recover: 0.7, open: 0 });
+    expect(d.moves.summon).toMatchObject({ wind: 0.9, recover: 0.6, dmg: 0 });
+    expect(Object.keys(BOSS_MODS.woods.states).sort()).toEqual(['recover', 'sporeWind', 'stompAir', 'stompCrouch', 'summon', 'walk']);
+  });
+  test('registerBoss refuses a def the runner could not run', () => {
+    const mod = { moves: { a: { start() {} } }, states: {}, predicates: { yes: () => true } };
+    const def = (o) => ({ id: 'test_boss', moves: { a: { wind: 0.6 } }, phases: [{ below: 1, table: [['a', 1]] }], ...o });
+    try {
+      expect(() => registerBoss(def({ phases: [{ below: 1, table: [['b', 1]] }] }), mod)).toThrow();
+      expect(() => registerBoss(def({ phases: [{ below: 1, table: [['a', 1, 'nope']] }] }), mod)).toThrow();
+      expect(() => registerBoss(def({ moves: { a: {}, c: {} } }), mod)).toThrow();
+      expect(() => registerBoss(def({ phases: [] }), mod)).toThrow();
+      expect(() => registerBoss(def({ id: '' }), mod)).toThrow();
+      expect(() => registerBoss(def(), { moves: mod.moves })).toThrow();
+      expect(BOSS_DEFS.test_boss).toBeUndefined();
+      expect(registerBoss(def({ phases: [{ below: 1, table: [['a', 1, 'yes']] }] }), mod).id).toBe('test_boss');
+      expect(BOSS_MODS.test_boss).toBe(mod);
+    } finally { delete BOSS_DEFS.test_boss; delete BOSS_MODS.test_boss; }
+  });
+});
+
+describe('the move runner (S-043)', () => {
+  const G = () => core.G;
+  let had, rnd;
+  const boss = (o = {}) => ({ hp: 48, maxHp: 48, cool: 0, forceAtk: null, ...o });
+  const minions = (n) => { G().game = { enemies: Array.from({ length: n }, () => ({ minion: true, alive: true })) }; };
+  beforeAll(() => { had = G().game; rnd = Math.random; });
+  afterAll(() => { G().game = had; Math.random = rnd; });
+  /** pick with Math.random fixed at r → { name, calls } */
+  const pickAt = (run, r) => {
+    let calls = 0;
+    Math.random = () => { calls++; return r; };
+    try { return { name: run.pick(), calls }; } finally { Math.random = rnd; }
+  };
+  test('a weighted draw with one Math.random() call, as the shipped pickAttack (stomp 45, spores 35, summon 20)', () => {
+    minions(0);
+    const run = new MoveRunner(boss(), BOSS_DEFS.woods, BOSS_MODS.woods);
+    expect(pickAt(run, 0)).toEqual({ name: 'stomp', calls: 1 });
+    expect(pickAt(run, 0.449)).toEqual({ name: 'stomp', calls: 1 });
+    expect(pickAt(run, 0.451)).toEqual({ name: 'spores', calls: 1 });
+    expect(pickAt(run, 0.799)).toEqual({ name: 'spores', calls: 1 });
+    expect(pickAt(run, 0.801)).toEqual({ name: 'summon', calls: 1 });
+    expect(pickAt(run, 0.999)).toEqual({ name: 'summon', calls: 1 });
+  });
+  test('summon weighs 0 while TA.minions minions are about (minionsBelow)', () => {
+    minions(TA.minions);
+    const run = new MoveRunner(boss(), BOSS_DEFS.woods, BOSS_MODS.woods);
+    expect(pickAt(run, 0.999).name).toBe('spores');
+    expect(pickAt(run, 0.56).name).toBe('stomp');    // of 45 + 35 + 0 = 80: 44.8 is stomp's
+    expect(pickAt(run, 0.57).name).toBe('spores');   // 45.6 is past it
+  });
+  test('a queued debug move comes first, once, even at weight 0; a move outside the table falls through to the draw', () => {
+    minions(TA.minions);
+    const b = boss({ forceAtk: 'summon' }), run = new MoveRunner(b, BOSS_DEFS.woods, BOSS_MODS.woods);
+    expect(pickAt(run, 0)).toEqual({ name: 'summon', calls: 0 });
+    expect(b.forceAtk).toBeNull();
+    expect(pickAt(run, 0).name).toBe('stomp');
+    b.forceAtk = 'charge';
+    expect(pickAt(run, 0)).toEqual({ name: 'stomp', calls: 1 });
+    expect(b.forceAtk).toBeNull();
+  });
+  test('cool-down and phases: ready() counts b.cool down; the phase is the smallest `below` still ≥ hp / maxHp', () => {
+    const b = boss({ cool: 0.1 }), run = new MoveRunner(b, BOSS_DEFS.woods, BOSS_MODS.woods);
+    expect(run.cool).toEqual(TA.cool.woods);
+    expect(run.ready(0.05)).toBe(false);
+    expect(run.ready(0.05)).toBe(true);
+    const two = { cool: [1, 2], phases: [{ below: 1, table: [['a', 1]] }, { below: 0.5, table: [['b', 1]] }] };
+    const r2 = new MoveRunner(b, two, BOSS_MODS.woods);
+    expect(r2.cool).toEqual([1, 2]);
+    b.hp = 48; expect(r2.phase()).toBe(two.phases[0]);
+    b.hp = 25; expect(r2.phase()).toBe(two.phases[0]);
+    b.hp = 24; expect(r2.phase()).toBe(two.phases[1]);
+    b.hp = 1; expect(r2.phase()).toBe(two.phases[1]);
   });
 });
 

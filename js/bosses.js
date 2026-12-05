@@ -1,4 +1,6 @@
-// Boss AI: Grumble Shroom (woods), Captain Pinch (shores), Frostbun (peaks). GLB model if present, else procedural.
+// Boss AI: Grumble Shroom (woods), Captain Pinch (shores), Frostbun (peaks). GLB model if present, else procedural. A boss
+// with a def in js/boss/defs.js (Grumble since S-043) runs its moves on the move runner (js/boss/runner.js) from its
+// module (js/boss/grumble.js); Pinch and Frostbun keep their state machines here until S-044.
 // WP5 (readable from a 0.88 m eye, no scale-up): every attack starts with EV.TELEGRAPH (C3), a coral body pulse, a
 // glint and a whole-body tell (the GLBs have no limbs: lean / rise / swell); openings (stunned, recovering after a big
 // attack) pulse gold with sparkles at belly height and set boss.opening. Telegraphs match the damage exactly: the
@@ -15,11 +17,13 @@ import { G, sfx } from './core.js';
 import { BOSSES, REMATCH, HANDOVER, rematch } from './data.js';
 import { makeModel } from './assets.js';
 import { instRig, bossDef } from './models.js';
-import { Enemy, telegraph, hint } from './entities.js';
+import { telegraph, hint } from './entities.js';
 import { emitter } from './audio-bus.js';
 import { clamp, lerp, damp, dampAngle, wrapAngle, rand, TAU, len2, angDiff, Ease } from './util.js';
 import { actors as TA } from './tune.js';
 import { STEP } from './clock.js';
+import { BOSS_DEFS, BOSS_MODS } from './boss/defs.js';
+import { MoveRunner } from './boss/runner.js';
 
 const DANGER = new THREE.Color(TA.danger), CHANCE = new THREE.Color(TA.chance), WHITE = new THREE.Color(1, 1, 1);
 // wind-up tells per state: lean (+ forward), rise, swell (× TA.lean°, TA.rise m, TA.swell), and the glint points
@@ -30,17 +34,17 @@ const TELL = {
   crouch: [0.3, -1, 1], throwWind: [-1, 1, 0.6], slideWind: [0.9, -0.5, 0.4],
 };
 const GLINTS = { woods: [[0, 0.95, 0.35]], shores: [[1.05, 0.62, 0.95], [-1.05, 0.62, 0.95]], peaks: [[0.35, 0.97, 0.2], [-0.35, 0.97, 0.2]] };
-/** the ring hint (C18): at the stomp's crouch, so it reads before the first ring arrives (fight.js keeps it as a fallback) */
-export const RING_HINT = 'A glowing ring! Hop over it with {jump} or roll through it with {dash}.';
+export { RING_HINT } from './boss/grumble.js';
 
 /** a guardian's body: its shipped GLB (makeModel), else the procedural rig (instRig + bossDef) → { group, mats (this
  *  instance's own materials: dispose them with the body; the geometry is the shared template's), nodes, height (its
  *  in-game height, m), glb }. The Boss builds its body here, and so do the bloom watchers (cutscenes.js, S-006) */
 export function bossBody(id, outline = 'prop') {
-  const glb = makeModel(BOSSES[id].key, { outline });
+  const def = BOSS_DEFS[id];
+  const glb = makeModel(def ? def.model : BOSSES[id].key, { outline });
   if (glb) return { group: glb.group, mats: glb.materials, nodes: {}, height: glb.height, glb: true };
   const r = instRig(bossDef(id), { outline });
-  return { group: r.root, mats: r.mats, nodes: r.nodes, height: id === 'woods' ? 3.4 : id === 'shores' ? 2.4 : 4.2, glb: false };
+  return { group: r.root, mats: r.mats, nodes: r.nodes, height: def ? def.height : id === 'shores' ? 2.4 : 4.2, glb: false };
 }
 
 export class Boss {
@@ -49,14 +53,16 @@ export class Boss {
    *  its handover (S-005; Continue before the bloom): state 'sat', no tells, never attacks, its collider kept */
   constructor(id, arena, opts = {}) {
     this.id = id;
-    this.def = BOSSES[id];
+    this.def = BOSS_DEFS[id] || BOSSES[id];   // Pinch and Frostbun keep BOSSES until S-044
     this.name = this.def.name;
     this.arena = arena;
     this.rematch = !!opts.rematch;
-    this.enrageAt = this.rematch ? REMATCH.enrage : 0.5;
+    this.enrageAt = this.rematch ? REMATCH.enrage : this.def.enrageAt ?? 0.5;
     this.maxHp = this.rematch ? rematch.hp(id) : this.def.hp;
     this.hp = this.maxHp;
-    this.r = id === 'shores' ? 1.55 : 1.35;
+    this.r = this.def.r ?? (id === 'shores' ? 1.55 : 1.35);
+    // a boss with a def module runs on the move runner (its moves and states); the others on their ai* state machine
+    this.runner = BOSS_MODS[id] ? new MoveRunner(this, this.def, BOSS_MODS[id]) : null;
     this.pos = new THREE.Vector3(arena.x, arena.h, arena.z);
     this.prev = this.pos.clone();
     this.vel = new THREE.Vector2();
@@ -156,26 +162,15 @@ export class Boss {
       return;
     }
     if (G.player.state === 'dizzy') { this.vel.multiplyScalar(0.9); return; }
-    // the enraged Shroom's echo ring: counted here whatever the state (the old echo only ran down in 'recover' and
-    // fired during the next attack), with its own little hop tell TA.echoWarn s before
-    if (this.echo > 0) {
-      const was = this.echo;
-      this.echo -= dt;
-      if (was > TA.echoWarn && this.echo <= TA.echoWarn) { this.squash = 0.7; telegraph(this, 'ring', this.pos.x, this.pos.y + 0.5, this.pos.z, TA.echoWarn + this.ringEta(6.5)); }
-      if (this.echo <= 0) { this.squash = -0.5; this.ring(6.5, 0.4); }
-    }
-    if (this.pre && this.pre.active && this.pre.manual) {
-      // the stomp's glow at its feet: brightens through the crouch and the hop, pulsing faster near the landing
-      const k = this.state === 'stompCrouch' ? 0.5 * clamp(this.stT / Math.max(0.05, this.windDur), 0, 1) : this.state === 'stompAir' ? 0.5 + 0.5 * clamp(this.stT / 0.5, 0, 1) : 1;
-      this.pre.m.material.uniforms.uA.value = (0.45 + 0.55 * k) * (0.8 + 0.2 * Math.sin(this.t * (10 + 14 * k)));
-    }
+    // the module's every-step work, whatever the state (the Shroom's enraged echo ring and its stomp's glow)
+    if (this.runner) this.runner.always(dt);
     if (this.state !== 'recover' && this.state !== 'stunned') this.opening = false;
     // a string of hits outside an opening, while it is free to act: shrug Pip off and answer with an attack
     if (this.combo >= TA.shrug.hits && (this.state === 'walk' || (this.state === 'recover' && !this.opening))) this.shrug();
     // hits while it winds up or attacks: it shoves Pip off (no damage) and goes on with the attack, so the tell is read from
     // outside sword reach (a Pip who swung through every tell and volley used to land a third of all his hits there)
     else if (TA.shrug.wind && this.windHits >= TA.shrug.wind && this.busy && !(this.shrugT > 0)) this.shrug(true);
-    if (this.id === 'woods') this.aiShroom(dt);
+    if (this.runner) this.runner.tick(dt);
     else if (this.id === 'shores') this.aiCrab(dt);
     else this.aiFrost(dt);
     this.pos.x += this.vel.x * dt;
@@ -272,86 +267,6 @@ export class Boss {
     let r = Math.random() * tot;
     for (const [n, w] of table) { r -= w; if (r <= 0) return n; }
     return table[0][0];
-  }
-
-  // ---------------------------------------------------------------- Grumble Shroom
-  aiShroom(dt) {
-    const k = this.speedK;
-    const toP = this.dirTo(), d = this.dist();
-    switch (this.state) {
-      case 'walk': {
-        this.facing = dampAngle(this.facing, toP, 4, dt);
-        const sp = d > this.room + TA.roomWalk ? 1.6 * k : 0;   // walks up to just outside its personal space
-        this.vel.set(Math.sin(this.facing) * sp, Math.cos(this.facing) * sp);
-        this.cool -= dt;
-        if (this.cool <= 0) {
-          const minions = G.game.enemies.filter((e) => e.minion && e.alive).length;
-          const atk = this.pickAttack([['stomp', 45], ['spores', 35], ['summon', minions < TA.minions ? 20 : 0]]);
-          const sp6 = 6.5 * (this.enraged ? 1.2 : 1);
-          if (atk === 'stomp') {
-            this.windUp('stompCrouch', 0.55, 'slam', 0.55 + 0.5 + this.ringEta(sp6));
-            // the ring's first light wall glows at its feet from the crouch: seen from right beside the body too
-            this.pre = G.fx.ground.band(this.pos.x, this.arena.h, this.pos.z, { r: this.r + TA.preRing[0], w: TA.preRing[1], h: TA.preRing[2], wallA: 0.6, floorA: 0.5, top: 0.12 });
-            hint('wp5-ring', RING_HINT);   // read during the crouch, not 0.2 s before the first ring arrives
-          }
-          else if (atk === 'spores') this.windUp('sporeWind', 0.55, 'shot', 0.55 + Math.max(0, d - 1.4 - 0.6) / 4.2);
-          else this.windUp('summon', 0.9, 'summon', 0.9 + 0.6);
-        }
-        break;
-      }
-      case 'stompCrouch':
-        this.squash = Math.min(1, this.squash + dt * 4);
-        this.facing = dampAngle(this.facing, toP, 6, dt);
-        if (this.st <= 0) this.set('stompAir', 0.5);
-        break;
-      case 'stompAir': {
-        const kk = 1 - this.st / 0.5;
-        this.lift = Math.sin(kk * Math.PI) * 2.2;
-        if (this.st <= 0) {
-          this.lift = 0; this.squash = 1.2;
-          G.fx.dust(this.pos.x, this.pos.y, this.pos.z, 16, 0xd8c8a8);
-          G.fx.ground.crack(this.pos.x, this.arena.h, this.pos.z, 2.5);
-          this.ring(6.5 * (this.enraged ? 1.2 : 1), 0.9);
-          if (this.pre) { this.pre.manual = false; this.pre.fade = 0.15; this.pre.life = 0; this.pre = null; }   // the ring takes over
-          this.openFor('recover', 0.8 / k);
-          this.echo = this.enraged ? 0.6 : 0;
-        }
-        break;
-      }
-      case 'sporeWind':
-        this.facing = dampAngle(this.facing, toP, 8, dt);
-        this.squash = -Math.sin((this.stT / 0.55) * Math.PI) * 0.5;
-        if (this.st <= 0) {
-          const n = this.enraged ? 7 : 5;
-          for (let i = 0; i < n; i++) {
-            const a = this.facing + (i - (n - 1) / 2) * 0.24;
-            G.game.spawnProjectile('spore', this.pos.x + Math.sin(a) * 1.4, this.arena.h + 1.2, this.pos.z + Math.cos(a) * 1.4, a, 4.2, { scale: 1.3, r: 0.3 });
-          }
-          sfx('shoot', this.at(1.4));
-          this.set('recover', 0.7 / k);
-        }
-        break;
-      case 'summon':
-        this.squash = Math.sin(this.stT * 10) * 0.2;
-        if (this.st <= 0) {
-          for (let i = 0; i < 2; i++) {
-            const a = this.facing + (i ? 1.4 : -1.4);
-            const x = this.pos.x + Math.sin(a) * 2.6, z = this.pos.z + Math.cos(a) * 2.6;
-            const e = new Enemy('mushroom', x, z, { minion: true });
-            if (TA.minionHp) e.hp = e.maxHp = TA.minionHp;
-            G.game.addEnemy(e);
-            e.emerge('ground');
-            G.fx.poof(x, this.arena.h, z, 0xe0c0ff, 10);
-          }
-          sfx('summon', this.at(1));
-          this.set('recover', 0.6);
-        }
-        break;
-      case 'recover':
-        this.vel.multiplyScalar(0.8);
-        if (this.st <= 0) { this.set('walk', 0); this.cool = rand(...TA.cool.woods) / k; }
-        break;
-    }
   }
 
   // ---------------------------------------------------------------- Captain Pinch

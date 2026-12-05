@@ -28,8 +28,9 @@ export function stubHurt(game) {
 }
 export function noSpawns(game) { game.spawnT = 1e9; }
 /** start a boss fight and skip its intro; the boss at the arena centre, Pip `dist` m out on the entrance side.
- *  `rematch`: a guardian rematch (data.js REMATCH), woken the way Use wakes it (game.startFight; walking in never does) */
-function fight(t, id, dist = 6, rematch = false) {
+ *  `rematch`: a guardian rematch (data.js REMATCH), woken the way Use wakes it (game.startFight; walking in never does).
+ *  Exported for the S-043 bosses suite */
+export function fight(t, id, dist = 6, rematch = false) {
   const { game, D } = t;
   // an earlier test may have beaten this boss (smoke's 'place' gives its seed): bring it back for this run (the runner
   // restores the save afterwards)
