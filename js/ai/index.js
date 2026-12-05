@@ -12,6 +12,8 @@
 //   and calls ctx.token() (the shipped token request: token → announce or wind-up) to start an attack
 // - k: { n, wind, breathe, sx, sy }; render poses the rig nodes `n` and adds to the body scale k.sx / k.sy
 // - hurtY: the hurt volume over the body origin; aura: the wind-up halo's width, height and centre height (m)
+// - optional: cue (its wind-up's sound name, played on its TELEGRAPH instead of the attack kind's), placed (true: maps
+//   place it, spawn tables never roll it: js/data.js PLACED_ARCHETYPES)
 import { ENEMY } from '../data.js';
 import hopper from './hopper.js';
 import shooter from './shooter.js';
@@ -23,6 +25,10 @@ import burrower from './burrower.js';
 import shield from './shield.js';
 import splitter from './splitter.js';
 import kiter from './kiter.js';
+import swarm from './swarm.js';
+import turret from './turret.js';
+import mimic from './mimic.js';
+import ghost from './ghost.js';
 
 /** what an archetype does when its module leaves a hook out: the plain shipped rule */
 export const NEUTRAL = {
@@ -52,6 +58,27 @@ export const NEUTRAL = {
   targetable: () => true,
   /** it poofed (game.killEnemy, after EV.KILL and its removal) */
   onPoof: () => {},
+  /** S-042: the sword may land on it (false: the swing whiffs through, a soft whoosh and no hit-stop: an unlit ghost).
+   *  Lock-on still keeps it (that is `targetable`) */
+  hittable: () => true,
+  /** S-042: the body that stands for it (lock-on, magnetism, the glint and the wind-up halo), an object with { pos, r,
+   *  root } instead of the Enemy itself (a swarm's darter, else its member nearest Pip), or null */
+  focus: () => null,
+  /** S-042: a group's members, each { pos, r, hp, alive, lastSwing } hit on its own (the sword tests every member's
+   *  hurtbox), or null for a single body */
+  parts: () => null,
+  /** S-042: a hit on member m of a group (parts) → 'hit' | 'dead' (the last member: the whole group) | null */
+  hitPart: () => null,
+  /** S-042: one step while it announces off the view (Enemy writes ctx.mx / mz as in update) */
+  whileAnnounce: () => {},
+  /** S-042: it never moves (no walk, no knockback, no bump): a turret, a disguised mimic */
+  anchored: () => false,
+  /** S-042: how near Pip must come for it to notice him (m), or null for the shared TUNE.actors.notice */
+  noticeRange: () => null,
+  /** S-042: its poof's gem drop in ENEMY's { chance, values } shape, or null for its entry's (a mimic: always 5) */
+  gems: () => null,
+  /** S-042: it left the scene (Enemy.remove: a poof, a cleared field or a realm swap): drop what it added itself */
+  onRemove: () => {},
 };
 
 /** id → module */
@@ -70,7 +97,7 @@ export function registerArchetype(mod) {
   return m;
 }
 
-for (const m of [hopper, shooter, swooper, diver, charger, lobber, burrower, shield, splitter, kiter]) registerArchetype(m);
+for (const m of [hopper, shooter, swooper, diver, charger, lobber, burrower, shield, splitter, kiter, swarm, turret, mimic, ghost]) registerArchetype(m);
 
 /** an enemy type's module (null for a type ENEMY lacks or an unregistered archetype) */
 export const archetypeOf = (type) => (ENEMY[type] && AI[ENEMY[type].archetype]) || null;
