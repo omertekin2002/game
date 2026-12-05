@@ -15,18 +15,18 @@ const D2R = Math.PI / 180;
 const TYPES = ['slime', 'mushroom', 'bat', 'bee', 'crab', 'snowpuff'];
 
 /** record events of these types (the 64-entry log is too short for long runs) */
-function rec(game, types) {
+export function rec(game, types) {
   const got = [];
   const offs = types.map((ty) => game.events.on(ty, (p) => got.push({ type: ty, t: game.clock.simTime, p })));
   return { got, off() { offs.forEach((f) => f()); } };
 }
 /** every playerHurt call → { t, dmg, source }, never applied */
-function stubHurt(game) {
+export function stubHurt(game) {
   const calls = [];
   game.playerHurt = function (dmg, fx, fz, knock, source = 'enemy') { calls.push({ t: game.clock.simTime, dmg, source }); return false; };
   return { calls, restore() { delete game.playerHurt; } };
 }
-function noSpawns(game) { game.spawnT = 1e9; }
+export function noSpawns(game) { game.spawnT = 1e9; }
 /** start a boss fight and skip its intro; the boss at the arena centre, Pip `dist` m out on the entrance side.
  *  `rematch`: a guardian rematch (data.js REMATCH), woken the way Use wakes it (game.startFight; walking in never does) */
 function fight(t, id, dist = 6, rematch = false) {
@@ -60,16 +60,19 @@ function leadCheck(t, e, hits, tels) {
   }
   return { worst, tel: mine.length, hits: hits.length };
 }
-/** one enemy type, Pip standing still: every damage call must come ≥ 0.55 s after this enemy's latest TELEGRAPH */
-function leadRun(t, type, rel, secs) {
+/** one enemy type, Pip standing still: every damage call must come ≥ 0.55 s after this enemy's latest TELEGRAPH. dist:
+ *  the spawn's distance (m; default 3.5, the snowpuff 6). Exported for the S-041 species suite → { worst, tel, hits,
+ *  first (s from the first TELEGRAPH to the first damage call, or null), e } */
+export function leadRun(t, type, rel, secs, dist = type === 'snowpuff' ? 6 : 3.5) {
   const { game, D } = t;
   noSpawns(game);
   const R = rec(game, ['telegraph']), H = stubHurt(game);
   try {
-    D.spawn(type, type === 'snowpuff' ? 6 : 3.5, rel, { face: true });
+    D.spawn(type, dist, rel, { face: true });
     const e = D.last;
     t.frames(Math.round(secs * 60));
-    return { ...leadCheck(t, e, H.calls, R.got), e };
+    const tel = R.got.find((q) => q.p.source === e), hit = H.calls[0];
+    return { ...leadCheck(t, e, H.calls, R.got), first: tel && hit ? hit.t - tel.t : null, e };
   } finally { R.off(); H.restore(); }
 }
 
