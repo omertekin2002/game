@@ -1,4 +1,4 @@
-// text ids: item.*, best.*
+// text ids: item.*
 // item.<id>.name / .desc / .stat (js/items.js ITEMS, S-035a); the sword's level 2 reads the `.2` ids (items.js itemText).
 // item.get.<id>.1 / .2: the two boxes of a beat item's item-get (js/tool-run.js itemGetFor, S-035b).
 // The potion's and the Shiny Sword's lines are Miso's shop lines (js/data.js SHOP); the seed names are js/data.js SEEDS.

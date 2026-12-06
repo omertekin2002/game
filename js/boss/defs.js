@@ -8,6 +8,8 @@
 // - model, height, r: manifest key, procedural body height (the GLB's own height when it is loaded) and body radius (m)
 // - hp, enrageAt: first-fight HP (a number, null for a puzzle-boss, or { base, perCalmed, group }: rules.js hp()) and the
 //   HP fraction it enrages at (a rematch uses rematch.enrage)
+// - bestiary (S-046): { card, lore, tip }: its Bestiary page (js/bestiary.js): the ui card key and the text ids of
+//   Hoot's note and Clover's crayon (js/text/en/best.js). A def without one has no Bestiary entry
 // - handover, after, plushie, rematch (S-045): see rules.js. The Catchers hand over through their shipped scenes
 //   (handover-<id>), sell the shipped PLUSHIES rows and keep the shipped REMATCH numbers
 // - cool: a TUNE.actors.cool key, or [lo, hi] s between a recover and the next tell
@@ -86,6 +88,7 @@ registerBoss({
   kind: 'bout', model: 'boss_shroom', height: 3.4 /* procedural; GLB height when loaded */, r: 1.35,
   hp: 48, enrageAt: 0.5, cool: 'woods' /* TA.cool.woods */,
   arena: { anchor: 'woods', r: 14, shape: 'round', seal: 'vines' }, reward: { seed: 'woods' }, ...catcher('woods'),
+  bestiary: { card: 'card_boss_shroom', lore: 'best.woods.hoot', tip: 'best.woods.clover' },
   phases: [{ below: 1.0, table: [['stomp', 45], ['spores', 35], ['summon', 20, 'minionsBelow']] }],
   moves: {
     stomp: { telegraph: 'ring', wind: 0.55, act: 0.5, recover: 0.8, open: 0.8, dmg: 1, threats: 2 },
@@ -99,6 +102,7 @@ registerBoss({
   kind: 'bout', model: 'boss_frost', height: 4.2 /* procedural; GLB height when loaded */, r: 1.35,
   hp: 50, enrageAt: 0.5, cool: 'peaks' /* TA.cool.peaks */,
   arena: { anchor: 'peaks', r: 14, shape: 'round', seal: 'vines' }, reward: { seed: 'peaks' }, ...catcher('peaks'),
+  bestiary: { card: 'card_boss_frost', lore: 'best.peaks.hoot', tip: 'best.peaks.clover' },
   phases: [{ below: 1.0, table: [['leap', 42], ['throw', 33], ['slide', 25]] }],
   moves: {
     // the disc, pillar and whistle show from the crouch (0.45 s) through the air (1.15 s) to the landing
@@ -113,6 +117,7 @@ registerBoss({
   kind: 'bout', model: 'boss_crab', height: 2.4 /* procedural; GLB height when loaded */, r: 1.55,
   hp: 48, enrageAt: 0.5, cool: 'shores' /* TA.cool.shores */,
   arena: { anchor: 'shores', r: 14, shape: 'round', seal: 'vines' }, reward: { seed: 'shores' }, ...catcher('shores'),
+  bestiary: { card: 'card_boss_crab', lore: 'best.shores.hoot', tip: 'best.shores.clover' },
   // snap: 40 with Pip within 4.5 m, else 15 (two rows: the same total and the same single draw)
   phases: [{ below: 1.0, table: [['charge', 42], ['bubbles', 33], ['snap', 40, 'snapNear'], ['snap', 15, 'snapFar']] }],
   moves: {

@@ -585,7 +585,8 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #journal .jhead { display: flex; align-items: flex-end; gap: 6px 14px; flex-wrap: wrap; border-bottom: 2px solid var(--jg); }
 #journal .jhead h2 { margin: 0 0 6px; font-size: 28px; color: var(--ji); }
 #journal .jtabs { display: flex; gap: 4px; margin-left: auto; align-items: flex-end; padding-top: 4px; }
-#journal .jtab { font: 600 15px var(--font); color: var(--ji); background: #f3e6c4; border: 2px solid var(--jg); border-bottom: 0; border-radius: 12px 12px 0 0; padding: 4px 14px 5px; cursor: pointer;
+/* 10 px sides: the four tabs (S-046) fit beside the title on one line down to the 0.72 u card (1280 × 720: 556 of 573 px) */
+#journal .jtab { font: 600 15px var(--font); color: var(--ji); background: #f3e6c4; border: 2px solid var(--jg); border-bottom: 0; border-radius: 12px 12px 0 0; padding: 4px 10px 5px; cursor: pointer;
   display: inline-flex; align-items: center; gap: 6px; transition: transform 0.15s; }
 #journal .jtab.on { background: #8aa83c; border-color: #6f8a2e; color: #fff; transform: translateY(-4px); }
 #journal .jtico { width: 22px; height: 22px; }
@@ -654,6 +655,24 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #journal .jreplay:disabled { opacity: 0.55; cursor: default; }
 #journal .jbico { width: 26px; height: 26px; }
 #journal .jbico .ifb { font-size: 20px; line-height: 1; }
+/* the Bestiary tab (S-046, js/hud/journal-best.js): the header counter, text rows (an unseen entry dimmed, "???"); the
+   detail leads with the painted card at 256 px in a CSS frame (cream mat, 3 px #5a3e2b rounded border); unseen, a
+   silhouette. Without the painting a #f4e9c4 cream disc with the sprite (or the initial). Clover's crayon in .crayon */
+#journal .jbcount { margin: 2px 0 2px; font-size: 15px; font-weight: 700; color: var(--ji); text-align: right; }
+#journal .jrow.jbest { grid-template-columns: minmax(0, 1fr); min-height: 40px; }
+#journal .jrow.jbest.dim .jtt { opacity: 0.6; font-style: italic; }
+#journal .jbcard { width: 256px; height: 256px; padding: 10px; margin: 0 0 10px; box-sizing: content-box; background: #fdf6e3; border: 3px solid #5a3e2b; border-radius: 14px; }
+#journal .jbart { position: relative; width: 100%; height: 100%; border-radius: 8px; overflow: hidden; }
+#journal .jbcard.unseen .jbart { filter: brightness(0) opacity(.25); }
+#journal .jbimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#journal .jbfb { position: absolute; inset: 12px; border-radius: 50%; background: #f4e9c4; display: grid; place-items: center; overflow: hidden; }
+#journal .jbfb img { width: 72%; height: 72%; object-fit: contain; }
+#journal .jbfb b { display: none; font-size: 96px; color: var(--ji); }
+#journal .jbfb.noimg b { display: block; }
+#journal .jblands { margin: -4px 0 10px; }
+.crayon { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; color: #c2563f; transform: rotate(-1.2deg); letter-spacing: .4px; }
+#journal .jclover { margin: 2px 0 12px; font-size: 18px; line-height: 1.35; }
+#journal .jbcounts { margin-top: 4px; }
 /* Ask the Tree (S-038b, js/hints.js): the button with the ask_tree icon, and the leaf card under the buttons: the voice's
    portrait and name, the italic pre line, the nudge (icon nudge) and then the answer (icon answer). The card flutters down
    once (0.8 s) when asked; #ui.calm (motion comfort) skips it */
@@ -681,6 +700,8 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
   #journal .jibig { width: 72px; height: 72px; }
   #journal .jibig .ifb { font-size: 40px; }
   #journal .jslot, #journal .jrow.jtool { min-height: 64px; }
+  #journal .jbcard { width: 160px; height: 160px; padding: 6px; }
+  #journal .jbfb b { font-size: 60px; }
 }
 @media (max-width: 640px) {
   #journal .card.journal { width: 100vw; height: 100dvh; max-width: none; max-height: none; border-radius: 0; border-width: 0;
