@@ -92,10 +92,10 @@ describe('skip', () => {
 });
 
 describe('replay', () => {
-  test('drops flag effects, after and every emit that changes the save (persist: true, the item-get, a quest step)', () => {
-    const steps = [{ flag: 'a' }, { emit: 'item', id: 'seed:woods' }, { emit: 'quest', id: 'q', step: 1 }, { emit: 'spawn', actor: 'm', persist: true }, { emit: 'spawn', actor: 'n' }, { say: 'x', t: 'y' }];
+  test('drops flag effects, after and every emit that changes the save (persist: true, the item-get, a quest step, an open)', () => {
+    const steps = [{ flag: 'a' }, { emit: 'item', id: 'seed:woods' }, { emit: 'quest', id: 'q', step: 1 }, { emit: 'spawn', actor: 'm', persist: true }, { emit: 'spawn', actor: 'n' }, { say: 'x', t: 'y' }, { emit: 'open', id: 'door1' }];
     const def = scene(steps, { after: ['set:handover:woods'] });
-    expect(PERSIST_EVENTS).toEqual(['item', 'quest']);
+    expect(PERSIST_EVENTS).toEqual(['item', 'quest', 'open']);
     const run = new SceneRun(def, { replay: true });
     expect(run.replay).toBe(true);
     expect(run.steps).toEqual([steps[0], steps[4], steps[5]]);

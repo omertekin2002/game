@@ -26,6 +26,7 @@ import { toonMat, sharedOutline, meshWithOutline } from './toon.js';
 import { seedBuilt } from './models.js';
 import { item as itemDef, give as giveItem } from './items.js';
 import { bossBody } from './bosses.js';
+import { BOSS_DEFS, handoverSceneId } from './boss/defs.js';
 import { rand, pick, Ease, clamp, lerp, len2, yawOf, angDiff, dampAngle, fwdXZ, rightXZ } from './util.js';
 import { EV } from './events.js';
 import { view as TV } from './tune.js';
@@ -238,11 +239,11 @@ export const CutsceneMixin = {
     else if (c.type === 'scene') this.updateScene(dt);
   },
   // ------------------------------------------------------------------ the Catchers' handover (S-005, a scene since S-034)
-  /** play Catcher `b`'s handover scene (handover-<id>, js/content/scenes/home.js) once it has sat down (fight.js
-   *  onBossDefeated); `resume`: a Talk on a save with a beaten Catcher and no seed (mid-scene, or migrated from v2–v6)
+  /** play boss `b`'s handover scene (a Catcher's handover-<id>, js/content/scenes/home.js; any other def's
+   *  handover.scene or the built handover-<short>, js/boss/rules.js) once it has sat down (fight.js onBossDefeated); `resume`: a Talk on a save with a beaten Catcher and no seed (mid-scene, or migrated from v2–v6)
    *  plays it from the two shot and its first line, whatever its `when` says → started (or queued) */
   startHandover(b, { resume = false } = {}) {
-    const def = getScene('handover-' + b.id);
+    const def = getScene(handoverSceneId(b.def || BOSS_DEFS[b.id] || { id: b.id }));
     if (!def || this.cutscene || this.player.state === 'dizzy') return false;
     return resume ? this.playScene(def.id, { force: true, at: firstLineAt(def) }) : this.playScene(def.id);
   },
@@ -470,6 +471,14 @@ export const SCENE_EVENTS = {
   face() {},
   /** a quest step (S-036, quests-mod.js): routes through the validated setter (never clears) */
   quest(game, step) { const q = game.quests; if (step.step !== null && q && typeof q.set === 'function') q.set(step.id, step.step); },
+  /** a dungeon entity opened for good (a boss handover's `open` reward, S-045): S.dungeons[<dungeon>].open[<id>] = true,
+   *  the dungeon being step.dungeon or the loaded realm (the dungeon runtime, S-050, reads it) */
+  open(game, step) {
+    const S = game.S, id = step.id, d = step.dungeon || (game.world && game.world.realm) || 'home';
+    if (!S || typeof id !== 'string' || !id) throw new Error('scenes: open needs an entity id');
+    const D = (S.dungeons = S.dungeons || {}), x = (D[d] = D[d] || {});
+    x.open = { ...(x.open || {}), [id]: true };
+  },
 };
 /** the handler of an emit name, or null */
 export const sceneEvent = (name) => (isSceneEvent(name) ? SCENE_EVENTS[name] || (name.startsWith('sfx.') ? SCENE_EVENTS['sfx.*'] : null) : null) || null;
@@ -677,6 +686,7 @@ export const SceneMixin = {
     const ref = c.def.cast && Object.hasOwn(c.def.cast, who) ? c.def.cast[who] : who;
     const m = /^(boss|npc):(.+)$/.exec(ref || '');
     if (m && m[1] === 'boss' && BOSSES[m[2]]) return { name: BOSSES[m[2]].name, portrait: BOSSES[m[2]].key };
+    if (m && m[1] === 'boss' && Object.hasOwn(BOSS_DEFS, m[2])) return { name: BOSS_DEFS[m[2]].name, portrait: BOSS_DEFS[m[2]].model };
     const n = m && m[1] === 'npc' ? NPCS.find((x) => x.id === m[2]) : null;
     return n ? { name: n.name, portrait: n.key } : {};
   },

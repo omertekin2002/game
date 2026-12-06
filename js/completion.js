@@ -3,7 +3,7 @@
 // Pure module (no Three.js, DOM or localStorage) so `bun test` can import it. Totals come from the generated world
 // (W.chests) and the content tables in data.js, so every ?seed= island counts its own chests. Only ids that exist in
 // this world are counted: a stale or unknown key in the save never inflates a count.
-import { BOSSES, ERRANDS, PLUSHIES, REGIONS, SECRETS, SEED_ORDER, SHOP, errands, rematch, secrets, shop } from './data.js';
+import { BOSSES, ERRANDS, REGIONS, SECRETS, SEED_ORDER, SHOP, errands, plushieRows, rematch, secrets, shop } from './data.js';
 
 const has = (o, k) => !!o && typeof o === 'object' && Object.hasOwn(o, k) && !!o[k];
 const row = (found, total) => ({ found, total, full: found >= total });
@@ -43,8 +43,8 @@ export function completion(W, S) {
     regions: row(REGIONS.filter((_, i) => has(st.visited, String(i))).length, REGIONS.length),
     seeds: row(SEED_ORDER.filter((id) => !!st.seeds && st.seeds[id] === 2).length, SEED_ORDER.length),
     errands: row(errands.done(st), ERRANDS.length),   // an errand counts once, when it is done (not its items)
-    plushies: row(shop.plushies(st), PLUSHIES.length), // Miso's guardian plushies bought (guardian ids only)
-    rematches: row(rematch.count(st), bossIds.length), // guardian rematches won after the bloom (guardian ids only)
+    plushies: row(shop.plushies(st), plushieRows().length), // Miso's plushies bought (plushie keys only; S-045: every boss def's)
+    rematches: row(rematch.count(st), rematch.total()),     // rematches won (boss keys only; S-045: every def with a rematch)
     secrets: row(secrets.count(st), SECRETS.length),   // landmark keepsakes found (keepsake ids only)
   };
   // distinct things: every chest (heart chests included), the shop heart, guardians, regions, Starseeds, errands, plushies,

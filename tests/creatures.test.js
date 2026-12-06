@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { BOSSES, ENEMY, GEMS, PLACED_ARCHETYPES, rematch } from '../js/data.js';
+import { BOSSES, ENEMY, GEMS, PLACED_ARCHETYPES, PLUSHIES, REMATCH, plushieRows, rematch } from '../js/data.js';
 import { actors as TA } from '../js/tune.js';
 
 // the ENEMY ids before anything in this file runs: what ships (no debug test species, S-041)
@@ -15,7 +15,7 @@ const SHIPPED = Object.keys(ENEMY);
 
 const NAMES = ['window', 'location'];
 let before = [];
-let AI, NEUTRAL, registerArchetype, paramsOf, TS, burrower, splitter, swarm, turret, lights, core, BOSS_DEFS, BOSS_MODS, registerBoss, MoveRunner, GROUPS, hp, hpMax, startHp;
+let AI, NEUTRAL, registerArchetype, paramsOf, TS, burrower, splitter, swarm, turret, lights, core, BOSS_DEFS, BOSS_MODS, registerBoss, unregisterBoss, MoveRunner, GROUPS, hp, hpMax, startHp, registry, scenes;
 
 beforeAll(async () => {
   before = NAMES.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
@@ -28,7 +28,9 @@ beforeAll(async () => {
   turret = await import('../js/ai/turret.js');
   core = await import('../js/core.js');
   lights = await import('../js/lights-mod.js');
-  ({ BOSS_DEFS, BOSS_MODS, registerBoss, GROUPS, hp, hpMax, startHp } = await import('../js/boss/defs.js'));
+  ({ BOSS_DEFS, BOSS_MODS, registerBoss, unregisterBoss, GROUPS, hp, hpMax, startHp } = await import('../js/boss/defs.js'));
+  registry = await import('../js/content/registry.js');
+  scenes = await import('../js/scenes.js');
   ({ MoveRunner } = await import('../js/boss/runner.js'));
   TS = await import('../js/ai/test-species.js');   // installs the debug test species into ENEMY (taken out again below)
 });
@@ -181,7 +183,46 @@ describe('boss defs (S-043, S-044)', () => {
       expect(BOSS_DEFS.test_boss).toBeUndefined();
       expect(registerBoss(def({ phases: [{ below: 1, table: [['a', 1, 'yes']] }] }), mod).id).toBe('test_boss');
       expect(BOSS_MODS.test_boss).toBe(mod);
-    } finally { delete BOSS_DEFS.test_boss; delete BOSS_MODS.test_boss; }
+      expect(registry.BOSS_KEYS.has('test_boss')).toBe(true);
+    } finally { unregisterBoss('test_boss'); }
+    expect(BOSS_DEFS.test_boss).toBeUndefined();
+    expect(registry.BOSS_KEYS.has('test_boss')).toBe(false);
+  });
+  test('S-045: the Catchers hand over through their shipped scenes and carry the shipped PLUSHIES rows and REMATCH', () => {
+    for (const id of ['woods', 'peaks', 'shores']) {
+      const d = BOSS_DEFS[id];
+      expect(d.handover).toEqual({ scene: 'handover-' + id, reward: { seed: id }, sit: 'dizzy' });
+      expect(scenes.getScene(d.handover.scene)).not.toBeNull();
+      expect(d.plushie).toBe(PLUSHIES.find((p) => p.boss === id));
+      expect(d.rematch).toEqual({ ...REMATCH, verb: 'Wake' });
+      expect(d.after).toBeUndefined();   // a Catcher talks from CATCHER_TALK and naps in its arena
+      expect(registry.BOSS_KEYS.has(id)).toBe(true);
+      expect(registry.PLUSH_IDS.has(id)).toBe(true);
+    }
+    // the registered Catchers change no shop or rematch rule: the shipped three rows, the shipped three rematches
+    expect(plushieRows()).toEqual(PLUSHIES);
+    expect(rematch.total()).toBe(3);
+  });
+  test('S-045: a def with handover.lines registers its built handover-<short> scene; unregisterBoss takes it all back', () => {
+    const mod = { moves: { a: { start() {} } }, states: {} };
+    const def = (o) => ({ id: 'test:dummy', realm: 'sandbox', name: 'Test Dummy', model: 'boss_shroom', hp: 40, moves: { a: { wind: 0.6 } }, phases: [{ below: 1, table: [['a', 1]] }],
+      handover: { lines: ['home.handover.woods.1', 'home.handover.woods.2', 'home.handover.woods.3'], reward: { flag: 'test:dummyReward' }, sit: 'dizzy' },
+      plushie: { name: 'Test Dummy plushie', desc: 'Soft.', got: 'A plushie!' }, rematch: { hpK: 1.25, enrage: 0.75, gems: 60 }, ...o });
+    expect(() => registerBoss(def({ handover: { lines: ['a', 'b'] } }), mod)).toThrow();   // three lines or a scene
+    expect(() => registerBoss(def({ rematch: { gems: 60 } }), mod)).toThrow();             // hpK and enrage too
+    expect(BOSS_DEFS['test:dummy']).toBeUndefined();
+    try {
+      registerBoss(def(), mod);
+      const sc = scenes.getScene('handover-dummy');
+      expect(sc && sc.cast).toEqual({ dummy: 'boss:test:dummy' });
+      expect(registry.BOSS_KEYS.has('test:dummy') && registry.PLUSH_IDS.has('test:dummy')).toBe(true);
+      expect(startHp(BOSS_DEFS['test:dummy'], {}, true)).toBe(50);   // round(1.25 × 40)
+      expect(rematch.hp('test:dummy')).toBe(50);
+      expect(() => registerBoss(def({ id: 'other:dummy' }), mod)).toThrow();   // handover-dummy is taken
+    } finally { unregisterBoss('test:dummy'); }
+    expect(scenes.getScene('handover-dummy')).toBeNull();
+    expect(registry.BOSS_KEYS.has('test:dummy') || registry.PLUSH_IDS.has('test:dummy')).toBe(false);
+    expect(BOSS_DEFS['other:dummy']).toBeUndefined();
   });
 });
 

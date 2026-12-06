@@ -83,8 +83,8 @@ export const TargetingMixin = {
       const a = A.portal || A.door, y = p.y ?? this.world.ground(p.x, p.z);
       out.push({ o: p, kind: 'portal', px: p.x, py: y + a[0], pz: p.z, R: a[1], range: TC.portalRange || 1.6, x: p.x, y, z: p.z, h: 2.2 });
     }
-    // a guardian napping for a rematch after the bloom (fight.js): woken with Use, never by walking in; or a Catcher
-    // sitting after its handover (S-005): Talk. Aimed at its body (TUNE.combat.aimPts.guardian: fraction of its height,
+    // a boss napping for a rematch (fight.js): woken with Use, never by walking in; or a boss sitting after its handover
+    // (S-005, S-045): Talk. Aimed at its body (TUNE.combat.aimPts.guardian: fraction of its height,
     // radius), offered within its own radius + guardianRange
     if (!this.fight) for (const id in this.bosses) {
       const b = this.bosses[id];
@@ -205,7 +205,7 @@ export const TargetingMixin = {
   labelTarget(t) {
     const o = t.o;
     if (o instanceof NPC) { t.verb = o.def.shop ? 'Shop' : 'Talk'; t.name = o.name; }
-    else if (isBoss(o)) { t.verb = o.sat ? 'Talk' : VERB.guardian; t.name = o.name; }   // 'Wake · Grumble Shroom' napping, 'Talk · Grumble Shroom' sat
+    else if (isBoss(o)) { t.verb = o.sat ? 'Talk' : (o.def && o.def.rematch && o.def.rematch.verb) || VERB.guardian; t.name = o.name; }   // 'Wake · Grumble Shroom' napping (def.rematch.verb), 'Talk · Grumble Shroom' sat
     else if (t.kind === 'reason') { const r = reasonFor(o); t.verb = 'Look'; t.name = (r && r.name) || 'Something'; }   // 'Look · Night-lights'
     else if (t.kind === 'portal') { t.verb = o.verb || 'Enter'; t.name = o.name || 'Somewhere'; }   // 'Enter · Puddle's Grotto'
     else if (t.kind === 'secret') { const s = secrets.get(o.id); t.verb = (s && s.verb) || 'Look'; t.name = (s && s.label) || 'Something'; }   // 'Look · Something glowing'

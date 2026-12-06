@@ -3,7 +3,7 @@
 // combat.js, targeting.js, interact.js, fight.js, cutscenes.js, ambient.js, spawn.js and debug/debug.js.
 import * as THREE from 'three';
 import { G, music, musicLayer, audioInit, store } from './core.js';
-import { CFG, SAVE_KEY, SAVE_BAK_KEY, NPCS, SEED_ORDER, SEEDS, HANDOVER, progress } from './data.js';
+import { CFG, SAVE_KEY, SAVE_BAK_KEY, NPCS, SEED_ORDER, SEEDS, HANDOVER, progress, rematch } from './data.js';
 import { HOME_REALM, SAVE_VERSION, freshState, loadSave } from './save.js';
 import { REALMS } from './realms/index.js';
 import { RealmManager } from './realms/manager.js';
@@ -326,12 +326,13 @@ export class Game {
   spawnWorldActors() {
     const S = this.S, here = this.realmBosses();
     for (const [id, a] of here) if (!S.bosses[id]) this.bosses[id] = new Boss(id, a);
-    // a Catcher beaten before the bloom sits in its arena after its handover (S-005), 3 m from the centre toward the entrance
-    for (const [id] of here) if (S.bosses[id] && !S.ending && HANDOVER[id]) this.bosses[id] = this.satBoss(id);
+    // a boss beaten with a handover sits in its arena after it (S-005; data.js rematch.sits: a Catcher until the bloom,
+    // any other def until it naps, S-045), 3 m from the centre toward the entrance
+    for (const [id] of here) if (S.bosses[id] && rematch.sits(S, id)) this.bosses[id] = this.satBoss(id);
     this.spawnRematches(true);   // after the bloom, the beaten guardians nap in their arenas for a rematch (fight.js)
     this.spawnMissingSeeds();
   }
-  /** a Catcher sitting after its handover (S-005; Continue before the bloom): the arena centre moved 3 m toward its entrance */
+  /** a boss sitting after its handover (S-005; Continue before it naps): the arena centre moved 3 m toward its entrance */
   satBoss(id) {
     const a = this.arenaOf(id), b = new Boss(id, a, { sat: true });
     const dx = a.outside.x - a.x, dz = a.outside.z - a.z, l = Math.hypot(dx, dz) || 1;

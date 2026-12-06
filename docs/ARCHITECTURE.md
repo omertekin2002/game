@@ -867,6 +867,27 @@ boss id; seeds, the HUD and saves keep `SEED_ORDER`. `G.debug.actors.boss(name)`
 suite `bosses` checks each port against the states, telegraph kinds and leads recorded before it, and that a boss
 registered for the sandbox spawns at its anchor there.
 
+**Handover, plushie and rematch as def data** (S-045). The defs' pure half is `js/boss/rules.js` (`BOSS_DEFS`, `GROUPS`,
+`hp`, `hpMax`, `handoverScene`; no imports), which `defs.js` re-exports, so `data.js` reads the defs without loading a
+boss module. A def may carry `handover` (`{ scene?, lines?, title?, speaker?, reward: { seed?, item?, open?, flag? },
+sit }`), `after` (`{ anchor, talk }`), `plushie` and `rematch` (`{ hpK, enrage, gems, verb? }`). `registerBoss` adds the
+key to `BOSS_KEYS` and the plushie key to `PLUSH_IDS` (`js/content/registry.js`), and for a handover with `lines` and no
+`scene` registers `handoverScene(def)`: the story-format script `handover-<short>` (the key after its last `:`) that
+starts on `BOSS_DEFEATED` while `boss:<key>` and `!flag:handover:<key>` hold, and ends with `flag handover:<key>` and the
+reward (an `item` or `open` emit, or a flag step); `unregisterBoss(id)` takes it all back (in-page tests). The Catchers
+keep their shipped scenes (`handover.scene: 'handover-<id>'`), `PLUSHIES` rows and `REMATCH`. Any def with a `handover`
+sits down on its first win (`bosses.js startDying`); while it sits, Talk plays its `after.talk` lines (or resumes an
+unplayed handover). `data.js`: `plushieRows()` is `PLUSHIES` then every other def's `plushie` (100 gems unless it names a
+price; `when`, a `cond.js` condition handed in through `setCondTest`, defaults to its boss beaten), and `shop` keys on
+`row.key`; `rematch.available` is the shipped `S.ending` rule for a Catcher and `flag:nap:<key>` for any other def, which
+the quests module sets on `EV.REALM` when Pip leaves the boss's realm after its handover (`rematch.napOnLeave`);
+`rematch.hp` and `startHp` share `rematchHp(def)`; `rematch.win` pays `def.rematch.gems` once; `rematch.count` and
+`shop.plushies` (the tracker) count every def, while `rematch.guardians` and `shop.guardianPlushies` (Elder Shellby's and
+Miso's "every guardian" lines, the `rematches` / `plushies` condition counts) count the three Catchers only.
+`spawnRematches` spawns a napping boss at its nap spot (`napArena`: `after.anchor` in `W.arenas`, or a spot its arena moves
+onto; else its arena) with the prompt `[E] <rematch.verb> · <name>`. `save.js normalize` keeps every `ID_RE` key as
+before and never reads the registry.
+
 **10.6 NPCs and encounters.** `NPC` (`npcs.js`): head (or body) turns to Pip within 4 m, waves within 2.6 m, faces him
 while talking, hops back when a talk starts closer than 1.1 m (never Miso, who stays at her counter). Spawning
 (`spawn.js`, `trySpawnEnemy(game) → Enemy | null`): never in the village; never inside the view cone (hFOV/2 + 15°, from

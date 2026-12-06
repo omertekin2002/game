@@ -1,9 +1,14 @@
 // S-043 in-page suite `bosses` (registered by js/debug/tests.js; only loaded with ?debug=1): the boss framework
 // (js/boss/: defs, the move runner, one module per boss). The three Catchers run on it (Grumble S-043, Pinch and Frostbun
-// S-044), and a boss lives where its def's arena anchor is, in any realm (S-044).
+// S-044), and a boss lives where its def's arena anchor is, in any realm (S-044). Handover, Talk, nap and Wake are def
+// data for any boss (S-045): the sandbox dummy plays them through with no code of its own.
 // Bible: docs/roadmap/bible/creatures.md#boss-framework
 import { EV } from '../../events.js';
-import { BOSS_DEFS, BOSS_MODS } from '../../boss/defs.js';
+import { BOSS_DEFS, BOSS_MODS, registerBoss, unregisterBoss } from '../../boss/defs.js';
+import { rematch } from '../../data.js';
+import { t as text } from '../../text/index.js';
+import { getScene } from '../../scenes.js';
+import { combat as TC } from '../../tune.js';
 import { MoveRunner } from '../../boss/runner.js';
 import { Boss } from '../../bosses.js';
 import { fight, rec, stubHurt } from './wp5.js';
@@ -34,6 +39,42 @@ export const CATCHERS_SHIPPED = {
     slide: { states: ['slideWind', 'slide', 'recover', 'walk'], tels: [['charge', 1.013]] },
   },
 };
+
+/** run frames until cond() (at most max) → frames run, or -1 */
+function until(t, cond, max) {
+  for (let i = 0; i < max; i++) { if (cond()) return i; t.frames(1); }
+  return cond() ? max : -1;
+}
+/** confirm the open boxes with Use presses until none opens for 1.2 s → each box's lines */
+function confirmAll(t) {
+  const ui = t.game.ui, boxes = [];
+  for (let k = 0; k < 8; k++) {
+    if (until(t, () => !!ui.dlg, 75) < 0) break;
+    const d = ui.dlg, lines = d.lines.slice();
+    for (let i = 0; i < 80 && ui.dlg === d; i++) { t.D.press('interact', 0); t.frames(3); }
+    boxes.push(lines);
+  }
+  return boxes;
+}
+/** into the sandbox with W.arenas.dummy (the sandbox has no arena of its own; its entrance faces +x, away from the
+ *  walk-in home portal at (0, 8)) and its actors spawned from the save */
+async function sandboxArena(t) {
+  const { game, D } = t;
+  const to = await D.realm('sandbox');
+  const W = game.world;
+  W.arenas.dummy = { x: 0, z: 0, r: 10, h: W.ground(0, 0), entAng: Math.PI / 2, outside: { x: 14, z: 0 } };
+  game.spawnWorldActors();
+  return to;
+}
+/** Pip 1 m out from boss b's body on its entrance side, looking at its aim point (as act1's Talk test stands), a few
+ *  frames on → the Use prompt's label */
+function promptAt(t, b) {
+  const a = b.arena, d = b.r + 1.0, x = b.pos.x + Math.sin(a.entAng) * d, z = b.pos.z + Math.cos(a.entAng) * d;
+  t.D.teleport(x, z, Math.atan2(b.pos.x - x, b.pos.z - z), 0);
+  t.D.lookAt(b.pos.x, a.h + TC.aimPts.guardian[0] * b.height, b.pos.z);
+  t.frames(3);
+  return t.game.target && t.game.target.label;
+}
 
 /** force move `name`, step until the boss is back to 'walk' (at most n frames) → { ok, states, tels } */
 function runMove(t, b, name, n = 300) {
@@ -170,6 +211,87 @@ export default function register(suite) {
         if (game.bosses[id]) { game.bosses[id].remove(); delete game.bosses[id]; }
         if (game.realms.id !== 'home') await D.realm('home');
         delete BOSS_DEFS[id]; delete BOSS_MODS[id];
+      }
+    }],
+    ['S-045: a def handover in the sandbox: sit, three lines, reward, [E] Talk until Pip leaves, then [E] Wake and its gems once', async (t) => {
+      const { game, D } = t;
+      const id = 'sandbox:test_boss', S = () => game.S, LINES = [1, 2, 3].map((n) => 'home.handover.woods.' + n);
+      const TALK = ['home.catcher.woods.before.1', 'home.catcher.woods.before.2'];
+      const def = {
+        ...BOSS_DEFS.woods, id, realm: 'sandbox', name: 'Test Boss', arena: { anchor: 'dummy', r: 10, shape: 'round', seal: 'vines' }, reward: null,
+        handover: { lines: LINES, title: 'A Test Boss Sits', reward: { flag: 'test:s045.reward' }, sit: 'dizzy' },
+        after: { anchor: 'dummy', talk: TALK },
+        plushie: { name: 'Test Boss plushie', desc: 'Soft.', got: 'A Test Boss plushie!' },
+        rematch: { hpK: 1.25, enrage: 0.75, gems: 60, verb: 'Wake' },
+      };
+      let b = null;
+      try {
+        if (game.fight) game.endFight(true);
+        registerBoss(def, BOSS_MODS.woods);
+        t.ok(!!getScene('handover-test_boss'), 'registerBoss built and registered handover-test_boss');
+        const to = await sandboxArena(t);
+        t.ok(to && to.id === 'sandbox', 'in the sandbox', to);
+        b = game.bosses[id];
+        t.ok(b && !b.rematch && b.state === 'sleep', 'the dummy waits at its anchor for a first fight');
+        // the fight, and the last hit: it sits down dizzy instead of bursting, and its handover scene runs
+        D.teleport(8, 0, -Math.PI / 2, 0);
+        game.startFight(id);
+        t.ok(until(t, () => game.fight && game.fight.phase === 'intro', 10) >= 0, 'the fight starts');
+        t.ok(D.killBoss(), 'killBoss');
+        t.ok(until(t, () => b.sat, 3 * 60) >= 0, 'it sits down (sat), never bursting', { sitting: b.sitting, dead: b.dead });
+        t.ok(game.bosses[id] === b, 'and stays in game.bosses');
+        t.eq(S().bosses[id], true, 'S.bosses[key]');
+        t.ok(until(t, () => game.cutscene && game.cutscene.id === 'handover-test_boss', 6 * 60) >= 0, 'handover-test_boss runs', D.scene.current());
+        const boxes = confirmAll(t);
+        t.eq(JSON.stringify(boxes.flat()), JSON.stringify(LINES.map((l) => text(l))), 'its three lines, in its boxes', boxes);
+        t.ok(until(t, () => !game.cutscene, 6 * 60) >= 0, 'the scene ends');
+        t.eq(S().flags['handover:' + id], true, 'handover:<key>');
+        t.eq(S().flags['test:s045.reward'], true, 'the reward (a flag) is given');
+        t.eq(S().flags['scene:handover-test_boss'], true, 'scene:handover-test_boss');
+        t.ok(until(t, () => !game.fight, 5 * 60) >= 0, 'the won fight winds down (3.2 s, as a Catcher\'s)');
+        // Talk while it sits, its after.talk lines in turn
+        t.ok(b.sat && game.bosses[id] === b, 'still sitting after the scene');
+        const tl = promptAt(t, b), pl = game.player;
+        t.ok(tl === 'Talk · Test Boss', '[E] Talk · Test Boss: ' + tl, { state: pl.state, playing: game.playing, gs: game.state, menu: game.ui.menu, shop: !!game.ui.shop, trans: game.trans && Object.keys(game.trans), realm: game.realms.id, fight: game.fight && game.fight.phase, cut: !!game.cutscene, dlg: !!game.ui.dlg,
+          d: Math.hypot(pl.pos.x - b.pos.x, pl.pos.z - b.pos.z), list: game.interactables().map((c) => c.kind), b: { x: b.pos.x, z: b.pos.z, sat: b.sat, h: b.height } });
+        t.press('interact'); t.frames(2);
+        t.eq(JSON.stringify(game.ui.dlg && game.ui.dlg.lines), JSON.stringify([text(TALK[0])]), 'Talk: its first after.talk line', game.ui.dlg && game.ui.dlg.lines);
+        t.eq(game.ui.dlg && game.ui.dlg.name, 'Test Boss', 'in its name');
+        confirmAll(t);
+        t.ok(!rematch.available(S(), id), 'no rematch while it sits');
+        // Pip leaves the realm: it naps (nap:<key>, the quests module on EV.REALM)
+        await D.realm('home');
+        t.ok(until(t, () => S().flags['nap:' + id] === true, 60) >= 0, 'leaving the sandbox sets nap:<key>', S().flags);
+        t.ok(!game.bosses[id], 'the dummy is not at home');
+        t.ok(rematch.available(S(), id), 'rematch.available');
+        // back: it naps at its after spot for a rematch, [E] Wake
+        await sandboxArena(t);
+        const r = game.bosses[id];
+        t.ok(r && r.rematch && r.state === 'sleep' && !r.sat, 'it naps for a rematch, no longer sitting', r && { rematch: r.rematch, state: r.state, sat: r.sat });
+        if (r) {
+          t.eq(r.arena, game.world.arenas.dummy, 'at its after spot (after.anchor dummy: its arena)');
+          t.eq(promptAt(t, r), 'Wake · Test Boss', '[E] Wake · Test Boss');
+          t.frames(6);
+          t.eq(game.fight, null, 'standing next to it starts nothing');
+          const coins = S().coins || 0;
+          t.press('interact'); t.frames(2);
+          t.ok(game.fight && game.fight.boss === r, 'Use wakes it: the rematch fight');
+          t.eq(r.maxHp, 60, 'round(1.25 × 48) HP');
+          t.eq(r.enrageAt, 0.75, 'enraged from 75 %');
+          t.ok(D.killBoss(), 'killBoss');
+          t.ok(until(t, () => S().rematches[id] === true, 5 * 60) >= 0, 'S.rematches[key]');
+          t.eq((S().coins || 0) - coins, 60, 'its 60 gems');
+          t.ok(until(t, () => !game.fight, 5 * 60) >= 0, 'the fight winds down');
+          t.eq(rematch.win(S(), id), 0, 'a second win pays nothing');
+        }
+      } finally {
+        if (game.fight) game.endFight(false);
+        if (game.cutscene) game.dropScenes();
+        if (game.bosses[id]) { game.bosses[id].remove(); delete game.bosses[id]; }
+        if (game.realms.id !== 'home') await D.realm('home');
+        unregisterBoss(id);
+        for (const k of ['handover:' + id, 'nap:' + id, 'scene:handover-test_boss', 'test:s045.reward']) delete S().flags[k];
+        delete S().bosses[id]; delete S().rematches[id];
       }
     }],
     ['a move outside the table is refused; a forced summon fires even with a minion about (weight 0)', (t) => {
