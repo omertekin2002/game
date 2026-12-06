@@ -1,5 +1,6 @@
 // Tunables + content tables: regions, enemies, bosses, NPC dialogue, shop, signs.
 import { THORNS, thornCut } from './gates.js';
+import { BOSS_DEFS, hpMax } from './boss/rules.js';
 
 export const CFG = {
   seed: 7151,
@@ -136,29 +137,60 @@ export const SHOP = [
 
 // Miso's keepsakes: one plushie per guardian (BOSSES key `boss`), a gem sink once the shop is bought out. In stock once
 // the Heart Container and the Shiny Sword are both sold and its guardian is beaten; one of each. A bought one is a flag in
-// the save (S.plushies[boss] = true, save v4) and sits on Miso's counter (scenery.setPlushie). Same order as BOSSES
+// the save (S.plushies[key] = true, save v4) and sits on Miso's counter (scenery.setPlushie). Same order as BOSSES.
+// S-045: `key` is the S.plushies key (a Catcher's is its boss id); every other boss def's `plushie` follows these rows
+// (plushieRows)
 export const PLUSHIES = [
-  { id: 'plush_woods', boss: 'woods', name: 'Grumble Shroom plushie', price: 80, icon: 'boss_shroom', desc: 'Squishy, and only a little grumpy. Stitched by Miso.', got: 'A Grumble Shroom plushie! He is grumbling softly. Mrrow~' },
-  { id: 'plush_shores', boss: 'shores', name: 'Captain Pinch plushie', price: 80, icon: 'boss_crab', desc: 'Felt claws and a tiny hat. Only pinches hugs.', got: 'A Captain Pinch plushie! Snip snip, purr purr~' },
-  { id: 'plush_peaks', boss: 'peaks', name: 'Frostbun plushie', price: 80, icon: 'boss_frost', desc: 'Cool to the touch, warm to the heart.', got: 'A Frostbun plushie! Brr-illiant. Mrrow~' },
+  { id: 'plush_woods', key: 'woods', boss: 'woods', name: 'Grumble Shroom plushie', price: 80, icon: 'boss_shroom', desc: 'Squishy, and only a little grumpy. Stitched by Miso.', got: 'A Grumble Shroom plushie! He is grumbling softly. Mrrow~' },
+  { id: 'plush_shores', key: 'shores', boss: 'shores', name: 'Captain Pinch plushie', price: 80, icon: 'boss_crab', desc: 'Felt claws and a tiny hat. Only pinches hugs.', got: 'A Captain Pinch plushie! Snip snip, purr purr~' },
+  { id: 'plush_peaks', key: 'peaks', boss: 'peaks', name: 'Frostbun plushie', price: 80, icon: 'boss_frost', desc: 'Cool to the touch, warm to the heart.', got: 'A Frostbun plushie! Brr-illiant. Mrrow~' },
 ];
+/** a boss def plushie's price when its row names none (systems.md#economy) */
+export const PLUSH_PRICE = 100;
 
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const beaten = (S, id) => isObj(S && S.bosses) && S.bosses[id] === true;
 const plushGot = (S, id) => isObj(S && S.plushies) && S.plushies[id] === true;
+const flagOn = (S, k) => isObj(S && S.flags) && (S.flags[k] === true || (typeof S.flags[k] === 'number' && S.flags[k] !== 0));
+const isCatcher = (key) => typeof key === 'string' && Object.hasOwn(BOSSES, key);
+const defOf = (key) => (typeof key === 'string' && Object.hasOwn(BOSS_DEFS, key) ? BOSS_DEFS[key] : null);
+
+// A plushie row's `when` other than its boss beaten is a js/cond.js condition. cond.js imports this module, so it hands
+// its test in at import (setCondTest), as js/quests.js hands cond.js its quest steps
+let condTest = null;
+/** cond.js: the condition test a plushie row's `when` runs through */
+export function setCondTest(fn) { condTest = fn; }
+
+/** Miso's plushie rows: the shipped PLUSHIES (LOCKED, 80 gems), then every other registered boss def's `plushie` (price
+ *  PLUSH_PRICE unless it names one; key, boss and when default to the boss key and its beaten flag), in def order */
+export function plushieRows() {
+  const out = PLUSHIES.slice();
+  for (const key in BOSS_DEFS) {
+    const def = BOSS_DEFS[key], p = def.plushie;
+    if (!p || isCatcher(key)) continue;
+    const k = p.key || key;
+    out.push({ id: p.id || 'plush:' + k, key: k, boss: key, name: p.name || def.name + ' plushie', price: p.price ?? PLUSH_PRICE,
+      icon: p.icon || def.model, desc: p.desc, got: p.got, ...(p.when != null ? { when: p.when } : {}) });
+  }
+  return out;
+}
+/** is plushie row `p` on sale on save S (besides the shop being bought out): its `when`, else its boss beaten */
+const plushOn = (S, p) => (p.when == null ? beaten(S, p.boss || p.key) : !!condTest && condTest(S, p.when));
+
 /** Miso's stock rules, pure so `bun test` covers them: ui.js renders and navigates shop.items(S) and buys through
  *  shop.check, interact.js (buy) applies a purchase */
 export const shop = {
   /** the plushies unlock once the Heart Container and the Shiny Sword are both sold */
   boughtOut: (S) => !!S && S.shopHeart === true && S.swordLevel >= 2,
-  /** the rows to show, in order: the three base items, then a plushie per beaten guardian once the shop is bought out */
-  items: (S) => (shop.boughtOut(S) ? SHOP.concat(PLUSHIES.filter((p) => beaten(S, p.boss))) : SHOP.slice()),
+  /** the rows to show, in order: the three base items, then each plushie row on sale (plushieRows: a beaten guardian's,
+   *  then every other def's whose `when` holds) once the shop is bought out */
+  items: (S) => (shop.boughtOut(S) ? SHOP.concat(plushieRows().filter((p) => plushOn(S, p))) : SHOP.slice()),
   /** 'ok' (can be bought) | 'sold' (one of a kind, already bought) | 'full' (potion pockets full) */
   state(item, S) {
     if (item.id === 'potion') return S.potions >= CFG.potionMax ? 'full' : 'ok';
     if (item.id === 'heart') return S.shopHeart ? 'sold' : 'ok';
     if (item.id === 'sword') return S.swordLevel >= 2 ? 'sold' : 'ok';
-    if (item.boss) return plushGot(S, item.boss) ? 'sold' : 'ok';
+    if (item.key) return plushGot(S, item.key) ? 'sold' : 'ok';
     return 'ok';
   },
   /** why a buy is refused ('sold' | 'full' | 'poor', a missing gem count is poor) or 'ok' */
@@ -167,29 +199,73 @@ export const shop = {
     if (st !== 'ok') return st;
     return (S.coins || 0) < item.price ? 'poor' : 'ok';
   },
-  /** plushies bought (the tracker's row): only guardian ids, only true flags */
-  plushies: (S) => PLUSHIES.filter((p) => plushGot(S, p.boss)).length,
+  /** plushies bought (the tracker's row): only plushie row keys, only true flags */
+  plushies: (S) => plushieRows().filter((p) => plushGot(S, p.key)).length,
+  /** the three guardian plushies bought (Miso's "all three" line, the `plushies` condition count) */
+  guardianPlushies: (S) => PLUSHIES.filter((p) => plushGot(S, p.key)).length,
   /** plushies on sale right now (shown and not bought yet) */
-  inStock: (S) => shop.items(S).filter((it) => it.boss && !plushGot(S, it.boss)).length,
+  inStock: (S) => shop.items(S).filter((it) => it.key && !plushGot(S, it.key)).length,
 };
 
-/** guardian rematch rules, pure so `bun test` covers them (fight.js applies them) */
+/** boss `key`'s rematch numbers { hpK, enrage, gems, verb? }: its def's, else a Catcher's REMATCH (bun tests run the
+ *  rules without the boss modules), else null (no rematch) */
+const rematchOf = (key) => { const d = defOf(key); return d ? d.rematch || null : isCatcher(key) ? REMATCH : null; };
+/** a def's rematch HP: round(hpK × hpMax(def)) (hpK REMATCH's without def.rematch). js/boss/defs.js startHp reads it */
+export const rematchHp = (def) => Math.round((def.rematch ? def.rematch.hpK : REMATCH.hpK) * hpMax(def));
+/** every boss key with a rematch: the Catchers (BOSSES order), then the other registered defs with `rematch` */
+const rematchKeys = () => Object.keys(BOSSES).concat(Object.keys(BOSS_DEFS).filter((k) => !isCatcher(k) && BOSS_DEFS[k].rematch));
+
+/** rematch rules, pure so `bun test` covers them (fight.js applies them). A Catcher naps for a rematch after the ending;
+ *  any other boss with `rematch` once Pip has left its realm after its handover (flag nap:<key>, napOnLeave) */
 export const rematch = {
-  /** a guardian naps in its arena for a rematch: after the ending, once it is beaten (it always is by then) */
-  available: (S, id) => !!S && S.ending === true && Object.hasOwn(BOSSES, id) && beaten(S, id),
-  /** a rematch guardian's HP: REMATCH.hpK × its first-fight HP, rounded */
-  hp: (id) => Math.round(BOSSES[id].hp * REMATCH.hpK),
-  /** has Pip won this guardian's rematch (its one-time reward taken) */
+  /** a boss naps for a rematch: a Catcher after the ending, once it is beaten (it always is by then); any other def with
+   *  a rematch once it is beaten and napping (flag nap:<key>) */
+  available: (S, id) => {
+    if (!S) return false;
+    if (isCatcher(id)) return S.ending === true && beaten(S, id);
+    return !!rematchOf(id) && beaten(S, id) && flagOn(S, 'nap:' + id);
+  },
+  /** a rematch boss's HP: round(hpK × hpMax) (a Catcher: REMATCH.hpK × its first-fight HP, rounded), null without one */
+  hp: (id) => { const d = defOf(id) || (isCatcher(id) ? { id, hp: BOSSES[id].hp, rematch: REMATCH } : null); return d && d.rematch ? rematchHp(d) : null; },
+  /** has Pip won this boss's rematch (its one-time reward taken) */
   won: (S, id) => isObj(S && S.rematches) && S.rematches[id] === true,
-  /** rematches won (the tracker's row): only guardian ids, only true flags */
-  count: (S) => Object.keys(BOSSES).filter((id) => rematch.won(S, id)).length,
-  /** a rematch win: the first one per guardian sets S.rematches[id] and adds REMATCH.gems to S.coins → the gems given
-   *  (0 on a repeat win, which changes nothing). Mutates S */
+  /** rematches won (the tracker's row): every boss with a rematch, only true flags */
+  count: (S) => rematchKeys().filter((id) => rematch.won(S, id)).length,
+  /** how many bosses have a rematch (the tracker's total: the three Catchers until more bosses are registered) */
+  total: () => rematchKeys().length,
+  /** the three guardians' rematches won (Elder Shellby's "every guardian" line, the `rematches` condition count) */
+  guardians: (S) => Object.keys(BOSSES).filter((id) => rematch.won(S, id)).length,
+  /** a rematch win: the first one per boss sets S.rematches[id] and adds its rematch gems to S.coins → the gems given
+   *  (0 on a repeat win or a boss without a rematch, which changes nothing). Mutates S */
   win(S, id) {
-    if (!Object.hasOwn(BOSSES, id) || rematch.won(S, id)) return 0;
+    const r = rematchOf(id);
+    if (!r || rematch.won(S, id)) return 0;
     S.rematches = { ...(isObj(S.rematches) ? S.rematches : {}), [id]: true };
-    S.coins = (S.coins || 0) + REMATCH.gems;
-    return REMATCH.gems;
+    S.coins = (S.coins || 0) + r.gems;
+    return r.gems;
+  },
+  /** a beaten boss sits in its arena (talks, never fights): a Catcher after its handover until the bloom; any other def
+   *  with a handover until it naps */
+  sits: (S, id) => {
+    if (isCatcher(id)) return !!S && !S.ending && !!HANDOVER[id];
+    const d = defOf(id);
+    return !!d && !!d.handover && !flagOn(S, 'nap:' + id);
+  },
+  /** Pip left realm `prev` (EV.REALM, the quests module): every non-Catcher def of that realm with a rematch whose
+   *  handover is done (flag handover:<key>; beaten, for a def without a handover) starts napping (sets nap:<key>) →
+   *  the keys set. Mutates S */
+  napOnLeave(S, prev) {
+    const out = [];
+    if (!isObj(S) || typeof prev !== 'string') return out;
+    for (const key in BOSS_DEFS) {
+      const d = BOSS_DEFS[key];
+      if (isCatcher(key) || d.realm !== prev || !d.rematch || !beaten(S, key) || flagOn(S, 'nap:' + key)) continue;
+      if (d.handover && !flagOn(S, 'handover:' + key)) continue;
+      if (!isObj(S.flags)) S.flags = {};
+      S.flags['nap:' + key] = true;
+      out.push(key);
+    }
+    return out;
   },
 };
 
@@ -447,7 +523,7 @@ export const NPCS = [
     lines(S) {
       // after the bloom: a pointer to the guardian rematches (REMATCH), and a thank-you once all three are won
       if (S.ending) return ['Look at her bloom... Thank you, Pip. You are the bravest little sprout on the whole isle.', 'Take your time and explore. The isle is yours to enjoy now.',
-        rematch.count(S) >= Object.keys(BOSSES).length ? 'You won a friendly rematch with every guardian! They say it was the most fun they have had in a hundred years.' : 'The guardians are napping in their arenas again. Wake one if you fancy a friendly rematch!'];
+        rematch.guardians(S) >= Object.keys(BOSSES).length ? 'You won a friendly rematch with every guardian! They say it was the most fun they have had in a hundred years.' : 'The guardians are napping in their arenas again. Wake one if you fancy a friendly rematch!'];
       if (progress.carried(S) > 0) return ['Ooh, I can feel a Starseed humming in your pocket! Set it in a socket on the pedestal, dear. Just walk up and press {interact}.'];
       if (placed(S) > 0) return [(3 - placed(S)) + ' more to go! The Great Tree already looks a little perkier.', 'Remember: Woods to the north, Peaks to the east, Shores to the south. Just follow the letters on your compass, dear.'];
       return [
@@ -499,7 +575,7 @@ export const NPCS = [
     // Shiny Sword while a thornvine ring is still uncut (S-013), her thornvine hint (MISO_THORN)
     lines(S) {
       const out = [S.ending ? 'Mrrow~ The whole isle smells like blossoms now. Business is blooming too!' : 'Mrrow~ Welcome to Miso\'s! Everything on the counter is shiny and nothing is refundable.'];
-      const got = shop.plushies(S), stock = shop.inStock(S);
+      const got = shop.guardianPlushies(S), stock = shop.inStock(S);
       if (got >= PLUSHIES.length) out.push('All three guardian plushies, sitting in a row on my counter! Grumpy, snippy, chilly... and so soft. Best customer on the isle, mrrow~');
       else if (stock > 0 && got === 0) out.push('Psst... I stitched little plushies of the guardians you calmed down. Soft as a sunny nap, and only 80 gems each~');
       else if (stock > 0) out.push('Your plushies are keeping my counter company. I have another one ready if you want it~');

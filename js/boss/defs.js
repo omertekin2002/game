@@ -6,8 +6,10 @@
 // - reward: { seed } for the Catchers (their Starseed: drop and handover key off SEEDS[seed])
 // - kind: 'bout' (the move runner; the other kinds come with their bosses)
 // - model, height, r: manifest key, procedural body height (the GLB's own height when it is loaded) and body radius (m)
-// - hp, enrageAt: first-fight HP (a number, null for a puzzle-boss, or { base, perCalmed, group }: see hp() below) and the
-//   HP fraction it enrages at (a rematch uses data.js REMATCH)
+// - hp, enrageAt: first-fight HP (a number, null for a puzzle-boss, or { base, perCalmed, group }: rules.js hp()) and the
+//   HP fraction it enrages at (a rematch uses rematch.enrage)
+// - handover, after, plushie, rematch (S-045): see rules.js. The Catchers hand over through their shipped scenes
+//   (handover-<id>), sell the shipped PLUSHIES rows and keep the shipped REMATCH numbers
 // - cool: a TUNE.actors.cool key, or [lo, hi] s between a recover and the next tell
 // - phases: [{ below, table }]: the table runs while hp / maxHp ≤ below (the smallest such `below` wins); a row is
 //   [move, weight] or [move, weight, predicate] (a name in the module's `predicates`: weight 0 while it says no)
@@ -15,17 +17,21 @@
 //   (s), threats = how many live at once, tool = an opening that needs a tool. These numbers are documentation and what
 //   tests/creatures.test.js checks the grammar on (creatures.md#boss-grammar); the module reads the shipped TUNE.actors
 //   numbers itself, and they are equal
-import { REMATCH } from '../data.js';
+import { PLUSHIES, REMATCH, rematchHp } from '../data.js';
+import { BOSS_KEYS, PLUSH_IDS } from '../content/registry.js';
+import { addScenes, getScene, removeScenes } from '../scenes.js';
+import { BOSS_DEFS, GROUPS, handoverScene, handoverSceneId, hp, hpMax } from './rules.js';
 import grumble from './grumble.js';
 import pinch from './pinch.js';
 import frostbun from './frostbun.js';
 
-/** id → def */
-export const BOSS_DEFS = {};
+export { BOSS_DEFS, GROUPS, handoverScene, handoverSceneId, hp, hpMax };
 /** id → its module (the runner's moves, states, predicates) */
 export const BOSS_MODS = {};
 
-/** add a boss: its def and its module → the def. Throws on a def the runner could not run */
+/** add a boss: its def and its module → the def. Throws on a def the runner could not run. Its key joins BOSS_KEYS and
+ *  its plushie's key PLUSH_IDS (js/content/registry.js, the content lint's id sets); a handover with lines and no scene
+ *  registers handoverScene(def) */
 export function registerBoss(def, mod) {
   const bad = (why) => { throw new Error(`registerBoss ${def && def.id}: ${why}`); };
   if (!def || !def.id) bad('needs an id');
@@ -38,42 +44,48 @@ export function registerBoss(def, mod) {
     if (!(w >= 0)) bad(`move ${n} has a bad weight`);
     if (pred && !(mod.predicates && typeof mod.predicates[pred] === 'function')) bad(`predicate ${pred} is not in its module`);
   }
+  const H = def.handover;
+  if (H && !H.scene && !(Array.isArray(H.lines) && H.lines.length === 3)) bad('a handover needs a scene or three lines');
+  if (def.rematch && !(def.rematch.hpK > 0 && def.rematch.enrage > 0 && def.rematch.gems >= 0)) bad('a rematch needs hpK, enrage and gems');
+  if (H && H.lines && !H.scene && getScene(handoverSceneId(def))) bad(`its handover scene ${handoverSceneId(def)} is taken`);
   BOSS_DEFS[def.id] = def;
   BOSS_MODS[def.id] = mod;
+  BOSS_KEYS.add(def.id);
+  if (def.plushie) PLUSH_IDS.add(def.plushie.key || def.id);
+  if (H && H.lines && !H.scene) addScenes([handoverScene(def)]);
   return def;
 }
 
-/** HP-by-count groups (creatures.md#hp-formula): S.bosses keys (systems.md#ids, R1 in steps/M13-M14.md). The Wardens'
- *  defs arrive with their lands (S-105, S-126, S-147); Old Gloop has no HP and still counts */
-export const GROUPS = { act2Wardens: ['whistlehollow:mossmantle', 'undertow_grotto:gloop', 'granary_vaults:honksworth'] };
-
-/** a boss's first-fight HP for save S: def.hp as a number (or null: a puzzle-boss), else base + perCalmed × the bosses of
- *  def.hp.group other than this one already calmed (S.bosses[key]) */
-export function hp(def, S) {
-  const h = def.hp;
-  if (h == null || typeof h === 'number') return h ?? null;
-  const n = (GROUPS[h.group] || []).filter((k) => k !== def.id && S && S.bosses && S.bosses[k]).length;
-  return h.base + h.perCalmed * n;
-}
-/** the HP with the whole group calmed (the number itself for a plain def): a rematch's base */
-export function hpMax(def) {
-  const h = def.hp;
-  if (h == null || typeof h === 'number') return h ?? null;
-  return h.base + h.perCalmed * (GROUPS[h.group] || []).filter((k) => k !== def.id).length;
+/** take a registered boss back out (in-page tests): its def, its module, its ids and its built handover scene */
+export function unregisterBoss(id) {
+  const def = BOSS_DEFS[id];
+  if (!def) return false;
+  if (def.handover && def.handover.lines && !def.handover.scene) removeScenes(handoverSceneId(def));
+  if (def.plushie) PLUSH_IDS.delete(def.plushie.key || def.id);
+  BOSS_KEYS.delete(id);
+  delete BOSS_DEFS[id]; delete BOSS_MODS[id];
+  return true;
 }
 
-/** the HP a Boss starts with: a rematch has round(hpK × hpMax(def)) (def.rematch.hpK, from S-045; until then data.js
- *  REMATCH.hpK), a first fight hp(def, S) */
+/** the HP a Boss starts with: a rematch has data.js rematchHp(def) (round(hpK × hpMax(def)), the one formula
+ *  rematch.hp reads too), a first fight hp(def, S) */
 export function startHp(def, S, rematch = false) {
-  return rematch ? Math.round((def.rematch?.hpK ?? REMATCH.hpK) * hpMax(def)) : hp(def, S);
+  return rematch ? rematchHp(def) : hp(def, S);
 }
+
+/** a Catcher's S-045 fields: its shipped handover scene and Starseed, its shipped PLUSHIES row, the shipped REMATCH */
+const catcher = (id) => ({
+  handover: { scene: 'handover-' + id, reward: { seed: id }, sit: 'dizzy' },
+  plushie: PLUSHIES.find((p) => p.key === id),
+  rematch: { ...REMATCH, verb: 'Wake' },
+});
 
 // registration order is SEED_ORDER's (woods, peaks, shores): the order the guardians spawn into game.bosses
 registerBoss({
   id: 'woods', realm: 'home', name: 'Grumble Shroom', title: 'Grumpy Guardian of the Whispering Woods',
   kind: 'bout', model: 'boss_shroom', height: 3.4 /* procedural; GLB height when loaded */, r: 1.35,
   hp: 48, enrageAt: 0.5, cool: 'woods' /* TA.cool.woods */,
-  arena: { anchor: 'woods', r: 14, shape: 'round', seal: 'vines' }, reward: { seed: 'woods' },
+  arena: { anchor: 'woods', r: 14, shape: 'round', seal: 'vines' }, reward: { seed: 'woods' }, ...catcher('woods'),
   phases: [{ below: 1.0, table: [['stomp', 45], ['spores', 35], ['summon', 20, 'minionsBelow']] }],
   moves: {
     stomp: { telegraph: 'ring', wind: 0.55, act: 0.5, recover: 0.8, open: 0.8, dmg: 1, threats: 2 },
@@ -86,7 +98,7 @@ registerBoss({
   id: 'peaks', realm: 'home', name: 'Frostbun', title: 'Chilly Champion of Frostcap Peaks',
   kind: 'bout', model: 'boss_frost', height: 4.2 /* procedural; GLB height when loaded */, r: 1.35,
   hp: 50, enrageAt: 0.5, cool: 'peaks' /* TA.cool.peaks */,
-  arena: { anchor: 'peaks', r: 14, shape: 'round', seal: 'vines' }, reward: { seed: 'peaks' },
+  arena: { anchor: 'peaks', r: 14, shape: 'round', seal: 'vines' }, reward: { seed: 'peaks' }, ...catcher('peaks'),
   phases: [{ below: 1.0, table: [['leap', 42], ['throw', 33], ['slide', 25]] }],
   moves: {
     // the disc, pillar and whistle show from the crouch (0.45 s) through the air (1.15 s) to the landing
@@ -100,7 +112,7 @@ registerBoss({
   id: 'shores', realm: 'home', name: 'Captain Pinch', title: 'Snippy Skipper of the Sunny Shores',
   kind: 'bout', model: 'boss_crab', height: 2.4 /* procedural; GLB height when loaded */, r: 1.55,
   hp: 48, enrageAt: 0.5, cool: 'shores' /* TA.cool.shores */,
-  arena: { anchor: 'shores', r: 14, shape: 'round', seal: 'vines' }, reward: { seed: 'shores' },
+  arena: { anchor: 'shores', r: 14, shape: 'round', seal: 'vines' }, reward: { seed: 'shores' }, ...catcher('shores'),
   // snap: 40 with Pip within 4.5 m, else 15 (two rows: the same total and the same single draw)
   phases: [{ below: 1.0, table: [['charge', 42], ['bubbles', 33], ['snap', 40, 'snapNear'], ['snap', 15, 'snapFar']] }],
   moves: {

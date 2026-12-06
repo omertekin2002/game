@@ -13,6 +13,7 @@ import { parse, parseEffect } from '../js/cond.js';
 import { KEY_TOKENS, TEXT_ID, TEXT_PREFIXES, TEXT_VARS } from '../js/text/tokens.js';
 import { allText, has, t as text } from '../js/text/index.js';
 import { FRAMES, PRI, VARS, introLines, seenKey } from '../js/dialogue.js';
+import { handoverScene } from '../js/boss/rules.js';
 import { ANCHOR_RE, FADES, MAX_RUN, NO_REPLAY, SHOT_PRESETS, START_RE, STEP_KINDS, allScenes, isSceneEvent, stepEffects, stepKind } from '../js/scenes.js';
 import { EV } from '../js/events.js';
 import { KINDS as QUEST_KINDS, N_RANGE, QUESTS } from '../js/quests.js';
@@ -489,6 +490,22 @@ describe('the lint catches a planted typo', () => {
     expect(lintScenes([{ ...good, id: 't.four', steps: [say, say, say, say, { wait: 0 }, say] }])).toEqual([]);
     expect(lintScenes([{ ...good, id: 't.five', steps: [say, say, say, say, say] }])).toEqual(['t.five: step 4: more than 4 say steps in a row by hoot']);
   });
+  test('S-045: handoverScene builds a script the scene lint passes, for a realm boss key and each reward kind', () => {
+    const def = { id: 'test:dummy', realm: 'sandbox', name: 'Test Dummy', handover: { lines: ['home.handover.woods.1', 'home.handover.woods.2', 'home.handover.woods.3'], reward: { item: 'lantern' }, title: 'A Dummy Sits' } };
+    BOSS_KEYS.add('test:dummy');   // registerBoss (js/boss/defs.js) adds a def's key
+    try {
+      for (const reward of [{ item: 'lantern' }, { seed: 'woods' }, { open: 'door_boss' }, { flag: 'beacon:pinewhistle' }]) {
+        expect(lintScenes([handoverScene({ ...def, handover: { ...def.handover, reward } })])).toEqual([]);
+      }
+      // a realm boss key is an anchor (S-045 widened ANCHOR_RE), its handover:<key> and nap:<key> flags are families
+      expect(ANCHOR_RE.test('boss:test:dummy') && ANCHOR_RE.test('boss:whistlehollow:mossmantle')).toBe(true);
+      for (const k of ['handover:test:dummy', 'nap:test:dummy', 'nap:woods', 'handover:woods']) expect({ k, ok: !!matchFlag(k) }).toEqual({ k, ok: true });
+      // the lint still catches a bad one: an unknown boss key, an unknown text id
+      BOSS_KEYS.delete('test:dummy');
+      expect(lintScenes([handoverScene(def)])).toEqual(['handover-dummy: when boss:test:dummy: unknown boss test:dummy']);
+      expect(lintScenes([handoverScene({ ...def, id: 'woods', handover: { ...def.handover, lines: ['x.y', 'home.handover.woods.2', 'home.handover.woods.3'] } })])).toEqual(['handover-woods: step 6: unknown text id x.y']);
+    } finally { BOSS_KEYS.delete('test:dummy'); }
+  });
   test('S-036: the quest lint fires on each planted mistake, and passes a good quest', () => {
     const step = (p) => ({ id: 'a', text: 'qt.mq-act1.talk', obj: 'qt.mq-act1.talk.obj', done: 'introDone', hint: ['ht.mq-act1.talk.n', 'ht.mq-act1.talk.a'], ...p });
     const good = { id: 'mq-test', n: 50, kind: 'main', realm: 'home', title: 'qt.mq-act1.title', start: 'flag:wennaAwake', steps: [step(), step({ id: 'b', on: 'TALK_END' })], reward: ['gems:+5'], set: ['set:ch7'] };
@@ -645,7 +662,7 @@ test('the registry: every entry is well formed, no key is registered twice, and 
 // define options, not save flags), method calls (`G.debug.flags.set(...)`) and module paths (`./content/flags.js`);
 // comments are skipped. Keys built
 // from a prefix (`F['calm:' + id]`) must use a prefix listed here, and the keyed tables are checked by their keys.
-const ALLOWED_DYNAMIC = ['calm:', 'handover:', 'mem:', 'gate:', 'inst:'];
+const ALLOWED_DYNAMIC = ['calm:', 'handover:', 'mem:', 'gate:', 'inst:', 'nap:'];   // nap:<key>: data.js rematch.napOnLeave (S-045)
 const jsFiles = (dir) => readdirSync(new URL(`../${dir}`, import.meta.url), { withFileTypes: true })
   .flatMap((d) => (d.isDirectory() ? jsFiles(`${dir}/${d.name}`) : d.name.endsWith('.js') ? [`${dir}/${d.name}`] : []));
 const source = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\\])\/\/.*$/gm, '$1');

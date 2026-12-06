@@ -28,14 +28,16 @@ export const SHOT_PRESETS = ['two', 'over', 'look', 'wide', 'crane', 'orbit', 'p
 export const FADES = ['out', 'white', 'in'];
 /** what starts a scene */
 export const START_RE = /^(auto|call|talk:[a-z0-9_]+|event:[A-Z][A-Z0-9_]*|enter:[A-Za-z0-9_.:-]+)$/;
-/** the anchors a step may name (story.md#scene-format "Anchors"), or a cast id */
-export const ANCHOR_RE = /^(pip|pip\.head|(npc|boss|actor):[a-z0-9_-]+|w:[A-Za-z0-9_.:-]+|sky:[A-Za-z0-9_]+|xyz:-?\d+(\.\d+)?,-?\d+(\.\d+)?,-?\d+(\.\d+)?)$/;
+/** the anchors a step may name (story.md#scene-format "Anchors"), or a cast id. A boss anchor is its S.bosses key, a
+ *  Catcher's bare id or a realm boss's `<realm>:<boss>` (S-045) */
+export const ANCHOR_RE = /^(pip|pip\.head|(npc|actor):[a-z0-9_-]+|boss:[a-z0-9_-]+(:[a-z0-9_.-]+)*|w:[A-Za-z0-9_.:-]+|sky:[A-Za-z0-9_]+|xyz:-?\d+(\.\d+)?,-?\d+(\.\d+)?,-?\d+(\.\d+)?)$/;
 /** the events the runtime handles (js/cutscenes.js SCENE_EVENTS); any `sfx.<id>` is one too. The lint checks every
  *  emit against this list, and the in-page story suite checks the runtime handles each */
-export const SCENE_EVENT_NAMES = ['item', 'fx.dizzyStars', 'music', 'toast', 'spawn', 'despawn', 'face', 'quest'];
+export const SCENE_EVENT_NAMES = ['item', 'fx.dizzyStars', 'music', 'toast', 'spawn', 'despawn', 'face', 'quest', 'open'];
 export const isSceneEvent = (name) => typeof name === 'string' && (SCENE_EVENT_NAMES.includes(name) || /^sfx\.[A-Za-z0-9_]+$/.test(name));
-/** events that change the save (the item-get, a quest step): replay drops them, as it drops every emit marked persist */
-export const PERSIST_EVENTS = ['item', 'quest'];
+/** events that change the save (the item-get, a quest step, a dungeon entity opened): replay drops them, as it drops
+ *  every emit marked persist */
+export const PERSIST_EVENTS = ['item', 'quest', 'open'];
 /** interactive scenes that cannot be replayed from the journal (tone rule 8: every other scene can); empty today */
 export const NO_REPLAY = [];
 /** the most lines one speaker says in a row (story rule 8) */

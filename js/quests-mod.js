@@ -8,7 +8,10 @@
 //     clear) → the step, or false (unknown or adapter quest, bad step); advance(ev) → the QUEST results of an event (an
 //     EV key name or { type, ... }).
 // The objective line asks js/quests.js through js/hud/nav.js objective().
+//   naps (S-045): on EV.REALM { prev }, every boss of the realm Pip left whose handover is done starts napping for its
+//     rematch (data.js rematch.napOnLeave sets nap:<key>), so it is at its after spot when he comes back.
 import { EV } from './events.js';
+import { rematch } from './data.js';
 import { QUESTS, advance, quest, start, stepOf } from './quests.js';
 import { t } from './text/index.js';
 
@@ -28,6 +31,7 @@ export default {
     game.quests = this;   // cutscenes.js SCENE_EVENTS.quest, game.save (starts before serialization), interact.js openChest
     for (const k of ADVANCE_ON) if (EV[k]) game.events.on(EV[k], (p) => this.step({ ...(p || {}), type: k, payload: p }));
     game.events.on(EV.SAVE, () => this.starts());
+    game.events.on(EV.REALM, (p) => { if (game.S && p && p.prev && p.prev !== p.id) rematch.napOnLeave(game.S, p.prev); });
     if (game.registerDebug) {
       game.registerDebug('quest', {
         list: () => Object.values(QUESTS).map((q) => { const s = game.S ? stepOf(game.S, q.id) : undefined; return { id: q.id, n: q.n, step: s ?? null, done: s === 'done' }; }),

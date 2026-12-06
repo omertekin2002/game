@@ -14,7 +14,7 @@
 // Pip moves itself off him; nothing brings the FP eye inside TA.keepOut[id] of its centre.
 import * as THREE from 'three';
 import { G, sfx } from './core.js';
-import { REMATCH, HANDOVER } from './data.js';
+import { REMATCH } from './data.js';
 import { makeModel } from './assets.js';
 import { instRig, bossDef } from './models.js';
 import { telegraph } from './entities.js';
@@ -48,7 +48,7 @@ export function bossBody(id, outline = 'prop') {
 
 export class Boss {
   /** `opts.rematch`: a guardian rematch after the bloom (fight.js): napping until Pip wakes it with Use, hpK × its
-   *  hpMax (def.rematch, else data.js REMATCH), enraged from REMATCH.enrage of its HP; same moves and wind-ups. Its
+   *  hpMax (def.rematch, else data.js REMATCH), enraged from def.rematch.enrage (else REMATCH.enrage) of its HP; same moves and wind-ups. Its
    *  first-fight HP is hp(def, S) (HP by count, js/boss/defs.js). `opts.sat`: a Catcher already sitting after
    *  its handover (S-005; Continue before the bloom): state 'sat', no tells, never attacks, its collider kept */
   constructor(id, arena, opts = {}) {
@@ -58,7 +58,7 @@ export class Boss {
     this.name = def.name;
     this.arena = arena;
     this.rematch = !!opts.rematch;
-    this.enrageAt = this.rematch ? REMATCH.enrage : def.enrageAt ?? 0.5;
+    this.enrageAt = this.rematch ? (def.rematch ? def.rematch.enrage : REMATCH.enrage) : def.enrageAt ?? 0.5;
     this.maxHp = startHp(def, G.game && G.game.S, this.rematch);
     this.hp = this.maxHp;
     this.r = def.r;
@@ -287,8 +287,8 @@ export class Boss {
     this.lift = 0;
     this.opening = false;
     this.clearTells();
-    // a first win over a Catcher with a handover (data.js HANDOVER): it sits down instead of bursting (S-005)
-    if (!this.rematch && HANDOVER[this.id]) this.sitting = true;
+    // a first win over a boss with a handover (its def's, S-045; the Catchers' since S-005): it sits down instead of bursting
+    if (!this.rematch && this.def.handover) this.sitting = true;
   }
   clearTells() {
     for (const t of [this.tele, this.shadow, this.pre]) if (t) G.fx.ground.remove(t);

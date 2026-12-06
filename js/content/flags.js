@@ -53,6 +53,9 @@ export const FLAGS = [
   // ---- families (each key set once, never cleared)
   { pattern: 'calm:*', kind: 'choice', setBy: 'I.2-I.4 handover, S-005', doc: 'that Catcher was calmed; the value is its order 1-3' },
   { pattern: 'handover:*', kind: 'family', setBy: 'I.2-I.4 handover, S-005', doc: 'the handover scene played (first win only)' },
+  { pattern: 'handover:*:*', kind: 'family', setBy: 'a boss def\'s handover scene, S-045', doc: 'a realm boss\'s handover played (first win only; key <realm>:<boss>)' },
+  { pattern: 'nap:*', kind: 'family', setBy: 'leaving its realm after its handover, S-045 (data.js rematch.napOnLeave)', doc: 'that boss naps at its after spot and can be woken for a rematch' },
+  { pattern: 'nap:*:*', kind: 'family', setBy: 'leaving its realm after its handover, S-045 (data.js rematch.napOnLeave)', doc: 'that realm boss naps at its after spot and can be woken for a rematch (key <realm>:<boss>)' },
   { pattern: 'met:*', kind: 'family', setBy: 'the first Talk', doc: 'the first Talk with that NPC ended' },
   { pattern: 'seen:*', kind: 'seen', setBy: 'dialogue once', doc: 'a once-line was shown (seen:hoot.star, S-011b)' },
   { pattern: 'scene:*', kind: 'family', setBy: 'scenes', doc: 'a scene finished the first time' },

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { sfx } from './core.js';
 import { BOSSES, CFG, SEED_ORDER, SEEDS, ERRANDS, SECRETS, HANDOVER, CATCHER_TALK, progress, errands, secrets, reasonFor } from './data.js';
+import { test as condTest } from './cond.js';
 import { NPC } from './npcs.js';
 import { Boss } from './bosses.js';
 import { Pickup } from './entities.js';
@@ -88,16 +89,30 @@ export const InteractMixin = {
   /** Talk to a Catcher sitting after its handover (S-005): the placed line once its seed is in the pedestal, else the
    *  `before` lines in turn. A save with a beaten Catcher and no seed (written mid-handover, or migrated from v2–v6
    *  before the seed was picked up) plays its handover scene from its first line instead, so the Starseed is never
-   *  missed. The lines are text ids (js/text/en/home.js, S-034) */
+   *  missed. The lines are text ids (js/text/en/home.js, S-034). Any other boss sitting after its handover (S-045): a save
+   *  with it beaten and its handover unplayed (flag handover:<key>) resumes the scene the same way, else its def's
+   *  after.talk lines in turn */
   talkCatcher(b) {
     const S = this.S, id = b.id, T = CATCHER_TALK[id];
     if (S.bosses[id] && !S.seeds[id] && HANDOVER[id]) return this.startHandover(b, { resume: true });
-    if (!T) return false;
+    if (!T) return this.talkSatBoss(b);
     const n = (this.catcherTalks || (this.catcherTalks = {}))[id] || 0;
     const line = S.seeds[id] === 2 ? T.placed[0] : T.before[n % T.before.length];
     if (S.seeds[id] !== 2) this.catcherTalks[id] = n + 1;
     sfx('talk');
     this.ui.say([text(line.t)], { name: BOSSES[id].name, portrait: BOSSES[id].key });
+    return true;
+  },
+  /** Talk to a non-Catcher boss sitting after its handover (S-045): its handover scene from its first line while
+   *  handover:<key> is unset, else its def's after.talk lines in turn (a runtime counter, not saved) */
+  talkSatBoss(b) {
+    const S = this.S, id = b.id, def = b.def, lines = (def && def.after && def.after.talk) || [];
+    if (def && def.handover && S.bosses[id] && !condTest(S, 'flag:handover:' + id)) return this.startHandover(b, { resume: true });
+    if (!lines.length) return false;
+    const n = (this.catcherTalks || (this.catcherTalks = {}))[id] || 0;
+    this.catcherTalks[id] = n + 1;
+    sfx('talk');
+    this.ui.say([text(lines[n % lines.length])], { name: def.name, portrait: def.model });
     return true;
   },
   /** item-get: Pip holds the item up. FP never turns the view: the item is presented in front of the eye (viewmodel.js);
@@ -404,7 +419,7 @@ export const InteractMixin = {
     if (it.id === 'potion') { S.potions++; msg = 'A potion! Bottoms up, later.'; }
     if (it.id === 'heart') { S.shopHeart = true; S.maxHp = Math.min(CFG.maxHp, S.maxHp + 2); S.hp = S.maxHp; msg = 'Max hearts +1! Purr-fect.'; sfx('fanfare'); }
     if (it.id === 'sword') { S.swordLevel = 2; this.player.setSword(2); msg = 'The Shiny Sword! Swish swish~'; sfx('fanfare'); }
-    if (it.boss) { S.plushies = { ...(S.plushies || {}), [it.boss]: true }; this.scenery.setPlushie(it.boss, true); msg = it.got; sfx('fanfare'); }   // data.js PLUSHIES: it sits on Miso's counter at once
+    if (it.key) { S.plushies = { ...(S.plushies || {}), [it.key]: true }; this.scenery.setPlushie(it.key, true); msg = it.got; sfx('fanfare'); }   // data.js plushieRows: a guardian's sits on Miso's counter at once (one with no spot there: none shows)
     this.ui.updateHud(S);
     return msg;
   },
