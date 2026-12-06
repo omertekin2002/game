@@ -23,6 +23,7 @@ import { MenuList, SettingsCard, ControlsCard, Nav } from './hud/menus.js';
 import { trackerHtml } from './hud/tracker.js';
 import { Journal } from './hud/journal.js';
 import './hud/journal-items.js';   // registers the journal's Items tab (S-037b)
+import './hud/journal-best.js';    // registers the journal's Bestiary tab (S-046)
 import './hud/journal-lore.js';    // registers the journal's Lore tab (S-038a)
 import { equipped, item as itemDef, itemText } from './items.js';
 import { t as text } from './text/index.js';
