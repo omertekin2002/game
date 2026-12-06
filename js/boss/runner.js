@@ -1,5 +1,5 @@
 // The move runner (S-043, ENGINE F18): runs a `bout` boss from its def (defs.js) and its module (one file per boss, e.g.
-// grumble.js). It owns the shared flow, generalised from the shipped Boss.pickAttack and aiShroom: the cool-down between
+// grumble.js, pinch.js, frostbun.js). It owns the shared flow, generalised from the shipped Boss.pickAttack and aiShroom: the cool-down between
 // a recover and the next tell, the pick from the current phase's weighted table (the debug forceAtk first) and the hand
 // to the move's start; the module owns each state's body. Boss (bosses.js) still owns everything around it: wind-up tells,
 // openings, the shrug, contact, `enraged` and `speedK`. Bible: docs/roadmap/bible/creatures.md#boss-framework
@@ -42,10 +42,13 @@ export class MoveRunner {
     this.mod.moves[name].start(this.b, ctx);
     return name;
   }
-  /** one step of the boss's current state (Boss.update, after the shrug checks) */
+  /** one step of the boss's current state (Boss.update, after the shrug checks). Pip's yaw and distance are read before
+   *  the state body; b.onEdge (what the arena wall does to the boss this step, set by a rush state) starts out null */
   tick(dt) {
     const b = this.b, s = this.mod.states[b.state];
-    if (s) s(b, dt, { k: b.speedK, toP: b.dirTo(), d: b.dist() });
+    const ctx = { k: b.speedK, toP: b.dirTo(), d: b.dist() };
+    b.onEdge = null;
+    if (s) s(b, dt, ctx);
   }
   /** the module's every-step work before the shrug checks, whatever the state (Boss.update) */
   always(dt) { if (this.mod.always) this.mod.always(this.b, dt); }

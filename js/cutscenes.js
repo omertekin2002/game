@@ -696,7 +696,7 @@ export const SceneMixin = {
     if (i < 0) return null;
     const kind = ref.slice(0, i), id = ref.slice(i + 1);
     if (kind === 'boss') {
-      const b = this.bosses[id], a = W.arenas && W.arenas[id];
+      const b = this.bosses[id], a = this.arenaOf(id);
       if (b) return out.set(b.pos.x, b.arena.h + b.height * 0.55, b.pos.z);
       return a ? out.set(a.x, a.h + 1.5, a.z) : null;
     }

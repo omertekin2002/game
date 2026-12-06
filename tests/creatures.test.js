@@ -1,13 +1,13 @@
 // The enemy archetype registry (S-040, js/ai/) and the ENEMY table that names it: every species runs a registered
 // archetype, overrides only params its module has, shows its attack ≥ 0.55 s before it can hurt, and carries its realm,
-// gems and poof colour. The boss defs (S-043, js/boss/) obey the bout grammar and the move runner picks as the shipped
-// pickAttack did. Bible: docs/roadmap/bible/creatures.md#tests, #boss-grammar. Run with `bun test`.
+// gems and poof colour. The boss defs (S-043, S-044, js/boss/) obey the bout grammar, keep the Catchers' shipped numbers
+// and HP by count, and the move runner picks as the shipped pickAttack did. Bible: docs/roadmap/bible/creatures.md#tests, #boss-grammar. Run with `bun test`.
 // The modules (through js/core.js) read `window` and `location` when they are imported, so small stand-ins are installed
 // first and taken away again after the last test.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { BOSSES, ENEMY, GEMS, PLACED_ARCHETYPES } from '../js/data.js';
+import { BOSSES, ENEMY, GEMS, PLACED_ARCHETYPES, rematch } from '../js/data.js';
 import { actors as TA } from '../js/tune.js';
 
 // the ENEMY ids before anything in this file runs: what ships (no debug test species, S-041)
@@ -15,7 +15,7 @@ const SHIPPED = Object.keys(ENEMY);
 
 const NAMES = ['window', 'location'];
 let before = [];
-let AI, NEUTRAL, registerArchetype, paramsOf, TS, burrower, splitter, swarm, turret, lights, core, BOSS_DEFS, BOSS_MODS, registerBoss, MoveRunner;
+let AI, NEUTRAL, registerArchetype, paramsOf, TS, burrower, splitter, swarm, turret, lights, core, BOSS_DEFS, BOSS_MODS, registerBoss, MoveRunner, GROUPS, hp, hpMax, startHp;
 
 beforeAll(async () => {
   before = NAMES.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
@@ -28,7 +28,7 @@ beforeAll(async () => {
   turret = await import('../js/ai/turret.js');
   core = await import('../js/core.js');
   lights = await import('../js/lights-mod.js');
-  ({ BOSS_DEFS, BOSS_MODS, registerBoss } = await import('../js/boss/defs.js'));
+  ({ BOSS_DEFS, BOSS_MODS, registerBoss, GROUPS, hp, hpMax, startHp } = await import('../js/boss/defs.js'));
   ({ MoveRunner } = await import('../js/boss/runner.js'));
   TS = await import('../js/ai/test-species.js');   // installs the debug test species into ENEMY (taken out again below)
 });
@@ -101,10 +101,14 @@ describe('telegraph lead', () => {
   });
 });
 
-describe('boss defs (S-043)', () => {
-  test('Grumble Shroom is the one def so far, beside the two unported guardians', () => {
-    expect(Object.keys(BOSS_DEFS)).toEqual(['woods']);
-    expect(Object.keys(BOSS_MODS)).toEqual(['woods']);
+describe('boss defs (S-043, S-044)', () => {
+  test('the three Catchers have defs, in SEED_ORDER, each for its home arena with its Starseed', () => {
+    expect(Object.keys(BOSS_DEFS)).toEqual(['woods', 'peaks', 'shores']);
+    expect(Object.keys(BOSS_MODS)).toEqual(['woods', 'peaks', 'shores']);
+    for (const [id, d] of Object.entries(BOSS_DEFS)) {
+      expect({ id, realm: d.realm, anchor: d.arena.anchor, seed: d.reward.seed }).toEqual({ id, realm: 'home', anchor: id, seed: id });
+      expect({ id, name: d.name, title: d.title, hp: d.hp, model: d.model }).toEqual({ id, name: BOSSES[id].name, title: BOSSES[id].title, hp: BOSSES[id].hp, model: BOSSES[id].key });
+    }
   });
   test('the bout grammar: damaging moves tell ≥ 0.55 s with at most two threats; an opening needs no tool', () => {
     for (const [id, def] of Object.entries(BOSS_DEFS)) {
@@ -143,6 +147,27 @@ describe('boss defs (S-043)', () => {
     expect(d.moves.summon).toMatchObject({ wind: 0.9, recover: 0.6, dmg: 0 });
     expect(Object.keys(BOSS_MODS.woods.states).sort()).toEqual(['recover', 'sporeWind', 'stompAir', 'stompCrouch', 'summon', 'walk']);
   });
+  test("Pinch's and Frostbun's defs keep the shipped numbers (TUNE.actors, creatures.md#boss-pinch, #boss-frostbun)", () => {
+    const p = BOSS_DEFS.shores, f = BOSS_DEFS.peaks;
+    expect({ kind: p.kind, height: p.height, r: p.r, enrageAt: p.enrageAt, cool: p.cool }).toEqual({ kind: 'bout', height: 2.4, r: 1.55, enrageAt: 0.5, cool: 'shores' });
+    expect({ kind: f.kind, height: f.height, r: f.r, enrageAt: f.enrageAt, cool: f.cool }).toEqual({ kind: 'bout', height: 4.2, r: 1.35, enrageAt: 0.5, cool: 'peaks' });
+    expect(TA.cool.shores).toEqual([1.4, 2.2]);
+    expect(TA.cool.peaks).toEqual([1.5, 2.4]);
+    expect(p.phases).toEqual([{ below: 1.0, table: [['charge', 42], ['bubbles', 33], ['snap', 40, 'snapNear'], ['snap', 15, 'snapFar']] }]);
+    expect(f.phases).toEqual([{ below: 1.0, table: [['leap', 42], ['throw', 33], ['slide', 25]] }]);
+    expect(Object.keys(p.moves)).toEqual(['charge', 'bubbles', 'snap']);
+    expect(Object.keys(f.moves)).toEqual(['leap', 'throw', 'slide']);
+    expect(p.moves.charge).toMatchObject({ telegraph: 'stripe', wind: 0.8, open: 1.2 });
+    expect(p.moves.bubbles).toMatchObject({ telegraph: 'fan', wind: TA.bubbleWind, act: 1.2 });
+    expect(p.moves.snap).toMatchObject({ telegraph: 'stripe', wind: TA.snapWind, act: TA.snap[3] });
+    expect(f.moves.leap).toMatchObject({ telegraph: 'disc', open: 0.9 });
+    expect(f.moves.leap.wind).toBeCloseTo(0.45 + 1.15, 9);   // the crouch, then the air (1.15 s calm)
+    expect(f.moves.throw).toMatchObject({ telegraph: 'fan', wind: TA.throwWind });
+    expect(f.moves.slide).toMatchObject({ telegraph: 'stripe', wind: TA.slideWind, act: TA.slide[1], open: TA.slide[2] });
+    // every shipped state name is kept (tests and the HUD read boss.state)
+    expect(Object.keys(BOSS_MODS.shores.states).sort()).toEqual(['bubbleWind', 'bubbles', 'charge', 'chargeWind', 'recover', 'snap', 'snapWind', 'stunned', 'walk']);
+    expect(Object.keys(BOSS_MODS.peaks.states).sort()).toEqual(['air', 'crouch', 'recover', 'slide', 'slideWind', 'throwWind', 'walk']);
+  });
   test('registerBoss refuses a def the runner could not run', () => {
     const mod = { moves: { a: { start() {} } }, states: {}, predicates: { yes: () => true } };
     const def = (o) => ({ id: 'test_boss', moves: { a: { wind: 0.6 } }, phases: [{ below: 1, table: [['a', 1]] }], ...o });
@@ -157,6 +182,43 @@ describe('boss defs (S-043)', () => {
       expect(registerBoss(def({ phases: [{ below: 1, table: [['a', 1, 'yes']] }] }), mod).id).toBe('test_boss');
       expect(BOSS_MODS.test_boss).toBe(mod);
     } finally { delete BOSS_DEFS.test_boss; delete BOSS_MODS.test_boss; }
+  });
+});
+
+describe('HP by count (S-044, creatures.md#hp-formula)', () => {
+  const ORDERS = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+  test('three fixture defs in a test group: 74, 82, 90 in all six calm orders; hpMax 90', () => {
+    const keys = ['t1:a', 't2:b', 't3:c'];
+    GROUPS.testGroup = keys;
+    try {
+      const defs = keys.map((id) => ({ id, hp: { base: 74, perCalmed: 8, group: 'testGroup' } }));
+      for (const order of ORDERS) {
+        const S = { bosses: {} }, got = [];
+        for (const i of order) { got.push(hp(defs[i], S)); S.bosses[defs[i].id] = true; }
+        expect({ order, got }).toEqual({ order, got: [74, 82, 90] });
+      }
+      for (const d of defs) expect(hpMax(d)).toBe(90);
+      // its own calm never counts (a rematch's save has it), nor does a key outside the group
+      expect(hp(defs[0], { bosses: { 't1:a': true, woods: true } })).toBe(74);
+      expect(hp(defs[0], null)).toBe(74);
+    } finally { delete GROUPS.testGroup; }
+  });
+  test('the Act II Wardens group is systems #ids boss keys; Old Gloop (hp null) still counts for the others', () => {
+    expect(GROUPS.act2Wardens).toEqual(['whistlehollow:mossmantle', 'undertow_grotto:gloop', 'granary_vaults:honksworth']);
+    const moss = { id: 'whistlehollow:mossmantle', hp: { base: 74, perCalmed: 8, group: 'act2Wardens' } };
+    const gloop = { id: 'undertow_grotto:gloop', hp: null };
+    expect(hp(gloop, { bosses: {} })).toBeNull();
+    expect(hpMax(gloop)).toBeNull();
+    expect(hp(moss, { bosses: { 'undertow_grotto:gloop': true } })).toBe(82);
+    expect(hp(moss, { bosses: { 'undertow_grotto:gloop': true, 'granary_vaults:honksworth': true } })).toBe(90);
+    expect(hpMax(moss)).toBe(90);
+  });
+  test('the Catchers: 48 / 48 / 50 whatever the save, rematch 60 / 60 / 63 (data.js rematch.hp agrees)', () => {
+    const all = { bosses: { woods: true, shores: true, peaks: true } };
+    const first = Object.fromEntries(['woods', 'shores', 'peaks'].map((id) => [id, [hp(BOSS_DEFS[id], { bosses: {} }), hp(BOSS_DEFS[id], all), startHp(BOSS_DEFS[id], all)]]));
+    expect(first).toEqual({ woods: [48, 48, 48], shores: [48, 48, 48], peaks: [50, 50, 50] });
+    const re = Object.fromEntries(['woods', 'shores', 'peaks'].map((id) => [id, [hpMax(BOSS_DEFS[id]), startHp(BOSS_DEFS[id], all, true), rematch.hp(id)]]));
+    expect(re).toEqual({ woods: [48, 60, 60], shores: [48, 60, 60], peaks: [50, 63, 63] });
   });
 });
 
@@ -220,6 +282,32 @@ describe('the move runner (S-043)', () => {
     // above every threshold (no `below` reaches hp / maxHp): the top one
     const low = { cool: [1, 2], phases: [{ below: 0.5, table: [['b', 1]] }, { below: 0.8, table: [['a', 1]] }] }, r4 = new MoveRunner(b, low, BOSS_MODS.woods);
     b.hp = 48; expect(r4.phase()).toBe(low.phases[1]);
+  });
+});
+
+describe("Pinch's near / far snap (S-044)", () => {
+  let rnd;
+  beforeAll(() => { rnd = Math.random; });
+  afterAll(() => { Math.random = rnd; });
+  /** the shipped Boss.pickAttack over aiCrab's table at Pip distance d, with Math.random fixed at r */
+  const shipped = (d, r) => {
+    const table = [['charge', 42], ['bubbles', 33], ['snap', d < 4.5 ? 40 : 15]];
+    let x = r * table.reduce((s, t) => s + t[1], 0);
+    for (const [n, w] of table) { x -= w; if (x <= 0) return n; }
+    return table[0][0];
+  };
+  test('two rows pick exactly as the shipped one row did, with one Math.random() call, near and far', () => {
+    for (const d of [1, 4.4, 4.5, 9]) {
+      const b = { hp: 48, maxHp: 48, cool: 0, forceAtk: null, dist: () => d }, run = new MoveRunner(b, BOSS_DEFS.shores, BOSS_MODS.shores);
+      for (let i = 0; i <= 200; i++) {
+        const r = i / 200;
+        let calls = 0;
+        Math.random = () => { calls++; return r; };
+        let name;
+        try { name = run.pick(); } finally { Math.random = rnd; }
+        expect({ d, r, name, calls }).toEqual({ d, r, name: shipped(d, r), calls: 1 });
+      }
+    }
   });
 });
 

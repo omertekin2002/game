@@ -7,9 +7,13 @@
 // win per guardian gives REMATCH.gems once (S.rematches), then it naps again; getting dizzy resets it like a first fight.
 // The Catchers' handover (S-005): a first win over a guardian with a data.js HANDOVER entry ends with it sitting down
 // (bosses.js updateSitting): it stays in game.bosses, sat, and the handover cutscene gives its Starseed (cutscenes.js).
+// Arenas come from realm anchors (S-044): a boss lives in the loaded realm when its def (js/boss/defs.js) names that realm
+// and its arena.anchor is in W.arenas (realmBosses, arenaOf); game.bosses and the vine walls are keyed by boss id.
 import * as THREE from 'three';
 import { sfx, music } from './core.js';
-import { SEEDS, BOSSES, SEED_ORDER, rematch } from './data.js';
+import { SEEDS, rematch } from './data.js';
+import { HOME_REALM } from './save.js';
+import { BOSS_DEFS } from './boss/defs.js';
 import { Pickup, telegraph, hint } from './entities.js';
 import { Boss, RING_HINT } from './bosses.js';
 import { GB, toonMat, sharedOutline, meshWithOutline } from './toon.js';
@@ -19,12 +23,26 @@ import { view as TV, actors as TA, hud as TH } from './tune.js';
 import { frozenTick } from './debug/debug.js';
 
 export const FightMixin = {
-  /** the vine wall over each arena's entrance (W.arenas; none without), risen while its fight runs */
+  /** the loaded realm's bosses → [[id, arena]]: each BOSS_DEFS entry whose realm is the world's ('home' on the home
+   *  island) and whose arena.anchor is in W.arenas, in BOSS_DEFS order */
+  realmBosses() {
+    const W = this.world, realm = (W && W.realm) || HOME_REALM, out = [];
+    for (const id in BOSS_DEFS) {
+      const def = BOSS_DEFS[id], a = def.realm === realm && def.arena && W.arenas ? W.arenas[def.arena.anchor] : null;
+      if (a) out.push([id, a]);
+    }
+    return out;
+  },
+  /** boss `id`'s arena in the loaded world (its def's anchor in W.arenas) → the arena, or null */
+  arenaOf(id) {
+    const def = BOSS_DEFS[id], W = this.world, realm = (W && W.realm) || HOME_REALM;
+    return (def && def.realm === realm && def.arena && W.arenas && W.arenas[def.arena.anchor]) || null;
+  },
+  /** the vine wall over each boss arena's entrance in this realm (none without), risen while its fight runs */
   buildVineWalls() {
     this.vines = {};
     const mat = (this.vineMat = toonMat({ glow: true, nightGlow: false, glowBase: 1, occ: true }));
-    for (const id in this.world.arenas || {}) {
-      const a = this.world.arenas[id];
+    for (const [id, a] of this.realmBosses()) {
       const b = new GB();
       const half = 0.36;
       for (let k = 0; k < 7; k++) {
@@ -72,7 +90,7 @@ export const FightMixin = {
     // trigger (a first fight only: a napping rematch guardian is woken with Use, never by walking in)
     if (!this.fight && pl.state !== 'dizzy') {
       for (const id in this.bosses) {
-        const b = this.bosses[id], a = this.world.arenas[id];
+        const b = this.bosses[id], a = b.arena;
         if (!b.rematch && len2(pl.pos.x - a.x, pl.pos.z - a.z) < a.r - 2.5 && b.state === 'sleep') { this.startFight(id); break; }
       }
     }
@@ -98,7 +116,7 @@ export const FightMixin = {
       else if (b.rematch && d < TA.rematchBack && f.t < 2.0) pl.autoMove = { x: (-dx / d) * 2.4, z: (-dz / d) * 2.4, face: Math.atan2(dx, dz) };
       else pl.autoMove = null;
       if (!f.shot) { const face = this.bossFace(b); this.view.retarget(face.x, face.y, face.z); } // FP: keep the eye on it
-      if (!f.card && f.t >= TH.bossCardDelay) { f.card = 1; this.ui.showBossCard(BOSSES[f.id].name + (b.rematch ? ' · Rematch' : ''), BOSSES[f.id].title, true, 0); }
+      if (!f.card && f.t >= TH.bossCardDelay) { f.card = 1; this.ui.showBossCard(b.def.name + (b.rematch ? ' · Rematch' : ''), b.def.title, true, 0); }
       if (f.t > 2.4) {
         f.phase = 'fight';
         pl.autoMove = null;
@@ -126,7 +144,8 @@ export const FightMixin = {
       f.rings = f.rings.filter((r) => r.active);
     } else if (f.phase === 'won') {
       f.wonT += dt;
-      if (f.wonT > 2.5 && this.vines[f.id].target) { this.vines[f.id].target = 0; sfx('door'); }
+      const v = this.vines[f.id];
+      if (f.wonT > 2.5 && v && v.target) { v.target = 0; sfx('door'); }
       if (f.wonT > 3.2) { this.fight = null; this.updateMusic(true); this.events.emit(EV.FIGHT_END, { id: f.id, reset: false }); }
     }
   },
@@ -136,10 +155,8 @@ export const FightMixin = {
   spawnRematches(force = false) {
     const S = this.S, pl = this.player;
     if (!S || !S.ending) return;
-    for (const id of SEED_ORDER) {
+    for (const [id, a] of this.realmBosses()) {
       if (this.bosses[id] || !rematch.available(S, id)) continue;
-      const a = this.world.arenas && this.world.arenas[id];
-      if (!a) continue;
       if (!force && len2(pl.pos.x - a.x, pl.pos.z - a.z) < 4) continue;
       this.bosses[id] = new Boss(id, a, { rematch: true });
       if (!force && this.fx) this.fx.poof(a.x, a.h + 0.6, a.z, 0xffffff, 14, 1.6);
@@ -154,14 +171,14 @@ export const FightMixin = {
   /** where the hand-back look aims: the boss body at ~0.45 of its height (pitch is clamped by the view) */
   bossFace(b) { return { x: b.pos.x, y: b.arena.h + b.height * 0.45, z: b.pos.z }; },
   startFight(id) {
-    const a = this.world.arenas[id];
     const b = this.bosses[id];
+    const a = b.arena;
     this.fight = { id, arena: a, boss: b, phase: 'intro', t: 0, rings: [], arenaClamp: { x: a.x, z: a.z, r: a.r - 0.3 } };
     b.wake();
     const pl = this.player;
     pl.state = 'frozen';
     pl.vel.set(0, 0);
-    this.vines[id].target = 1;
+    if (this.vines[id]) this.vines[id].target = 1;
     sfx('door');
     music('boss');
     // despawn regular enemies nearby
@@ -217,7 +234,11 @@ export const FightMixin = {
       // the handover: no seed pickup; the scene (event:BOSS_DEFEATED, cutscenes.js) gives the Starseed with the shipped item-get
       this.save(true);
       return;
-    } else this.pickups.push(new Pickup('seed', b.pos.x, b.pos.z, { seedId: b.id, color: SEEDS[b.id].color, vy: 7, spread: 0, y0: 1.2 }));
+    } else {
+      // a Catcher's Starseed (def.reward.seed) drops where it was beaten
+      const seed = b.def.reward && b.def.reward.seed;
+      if (seed) this.pickups.push(new Pickup('seed', b.pos.x, b.pos.z, { seedId: seed, color: SEEDS[seed].color, vy: 7, spread: 0, y0: 1.2 }));
+    }
     this.save(true);
   },
   endFight(reset) {
@@ -236,7 +257,7 @@ export const FightMixin = {
     }
     for (const e of this.enemies) if (e.minion) { e.remove(); e.removed = true; }
     this.enemies = this.enemies.filter((e) => !e.removed);
-    this.vines[f.id].target = 0;
+    if (this.vines[f.id]) this.vines[f.id].target = 0;
     this.fight = null;
     this.view.clearShot(f.shot);
     this.ui.bossBar(null);

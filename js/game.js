@@ -320,21 +320,20 @@ export class Game {
     this.ui.bossBar(null);
     for (const id in this.vines) { const v = this.vines[id]; v.k = v.target = 0; v.g.visible = false; }
   }
-  /** home's actors from the save (startSession, and a realm swap back to home: realms/manager.js): the guardians awake
-   *  in their arenas, the Catchers sat after their handover, the rematch guardians napping after the bloom and the seeds
-   *  dropped but not picked up. A world without an arena for a guardian (another realm) has none of them */
+  /** the loaded realm's actors from the save (startSession, and every realm swap: realms/manager.js): the bosses awake in
+   *  their arenas (fight.js realmBosses: the defs of this realm whose anchor is in W.arenas), the Catchers sat after their
+   *  handover, the rematch guardians napping after the bloom and home's seeds dropped but not picked up */
   spawnWorldActors() {
-    const S = this.S, W = this.world;
-    const arena = (id) => !!(W.arenas && W.arenas[id]);
-    for (const id of SEED_ORDER) if (!S.bosses[id] && arena(id)) this.bosses[id] = new Boss(id, W.arenas[id]);
+    const S = this.S, here = this.realmBosses();
+    for (const [id, a] of here) if (!S.bosses[id]) this.bosses[id] = new Boss(id, a);
     // a Catcher beaten before the bloom sits in its arena after its handover (S-005), 3 m from the centre toward the entrance
-    for (const id of SEED_ORDER) if (S.bosses[id] && !S.ending && HANDOVER[id] && arena(id)) this.bosses[id] = this.satBoss(id);
+    for (const [id] of here) if (S.bosses[id] && !S.ending && HANDOVER[id]) this.bosses[id] = this.satBoss(id);
     this.spawnRematches(true);   // after the bloom, the beaten guardians nap in their arenas for a rematch (fight.js)
     this.spawnMissingSeeds();
   }
   /** a Catcher sitting after its handover (S-005; Continue before the bloom): the arena centre moved 3 m toward its entrance */
   satBoss(id) {
-    const a = this.world.arenas[id], b = new Boss(id, a, { sat: true });
+    const a = this.arenaOf(id), b = new Boss(id, a, { sat: true });
     const dx = a.outside.x - a.x, dz = a.outside.z - a.z, l = Math.hypot(dx, dz) || 1;
     b.pos.set(a.x + (dx / l) * 3, a.h, a.z + (dz / l) * 3);
     b.prev.copy(b.pos);
@@ -366,7 +365,8 @@ export class Game {
     S.realm = o.realm;
     S.px = o.px; S.pz = o.pz;
     if (o.own) { S.facing = this.view.yaw; S.pitch = +this.view.pitch.toFixed(4); } else { S.facing = o.facing; S.pitch = 0; }
-    if (this.fight && this.fight.phase !== 'won' && W.arenas && W.arenas[this.fight.id]) { S.px = W.arenas[this.fight.id].outside.x; S.pz = W.arenas[this.fight.id].outside.z; }
+    const fa = this.fight && this.fight.phase !== 'won' ? this.fight.arena : null;
+    if (fa && fa.outside) { S.px = fa.outside.x; S.pz = fa.outside.z; }
     return S;
   }
   save(quiet) {
