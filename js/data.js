@@ -49,18 +49,19 @@ export const REGIONS = [
 // name: the HUD's display name (C5); emerge: how a visible spawn appears (C16, 'spawn' → this); archetype: its behaviour
 // (js/ai/, S-040) and params: overrides of that module's defaults (empty: the defaults are the shipped numbers); model:
 // the manifest / enemyDef model key; gems: the drop (a gem with this chance, worth one of the values); poof: the poof
-// colour; realm: its asset bundle tag. Bible: docs/roadmap/bible/creatures.md#archetypes
+// colour; realm: its asset bundle tag; lore, tip, card: its Bestiary page (S-046, js/bestiary.js): Hoot's note and
+// Clover's crayon (text ids, js/text/en/best.js) and its card (a ui manifest key). Bible: docs/roadmap/bible/creatures.md#archetypes
 export const GEMS = { chance: 0.45, values: [1, 1, 3, 3, 5] };   // the six home species' shared drop (KEEP)
 // S-042: archetypes a map places (atlas or dungeon anchors, mimic slots) and spawn tables never roll (js/spawn.js; the
 // content lint fails a spawn table that names one). Bible: creatures.md#archetype-table
 export const PLACED_ARCHETYPES = new Set(['turret', 'mimic']);
 export const ENEMY = {
-  slime: { hp: 2, r: 0.42, flying: false, name: 'Jelly Slime', emerge: 'ground', archetype: 'hopper', params: {}, model: 'slime', gems: GEMS, poof: 0xc8f0a0, realm: 'home' },
-  mushroom: { hp: 3, r: 0.42, flying: false, name: 'Grumpy Shroomlet', emerge: 'ground', archetype: 'shooter', params: {}, model: 'mushroom', gems: GEMS, poof: 0xffd0c8, realm: 'home' },
-  bat: { hp: 1, r: 0.38, flying: true, name: 'Dozy Bat', emerge: 'sky', archetype: 'swooper', params: {}, model: 'bat', gems: GEMS, poof: 0xd8c0f0, realm: 'home' },
-  bee: { hp: 2, r: 0.36, flying: true, name: 'Buzzy Bee', emerge: 'bush', archetype: 'diver', params: {}, model: 'bee', gems: GEMS, poof: 0xfff0a0, realm: 'home' },
-  crab: { hp: 3, r: 0.48, flying: false, name: 'Snippy Crab', emerge: 'ground', archetype: 'charger', params: {}, model: 'crab', gems: GEMS, poof: 0xffc8a0, realm: 'home' },
-  snowpuff: { hp: 2, r: 0.45, flying: true, name: 'Snowpuff', emerge: 'sky', archetype: 'lobber', params: {}, model: 'snowpuff', gems: GEMS, poof: 0xffffff, realm: 'home' },
+  slime: { hp: 2, r: 0.42, flying: false, name: 'Jelly Slime', emerge: 'ground', archetype: 'hopper', params: {}, model: 'slime', gems: GEMS, poof: 0xc8f0a0, realm: 'home', lore: 'best.slime.hoot', tip: 'best.slime.clover', card: 'card_slime' },
+  mushroom: { hp: 3, r: 0.42, flying: false, name: 'Grumpy Shroomlet', emerge: 'ground', archetype: 'shooter', params: {}, model: 'mushroom', gems: GEMS, poof: 0xffd0c8, realm: 'home', lore: 'best.mushroom.hoot', tip: 'best.mushroom.clover', card: 'card_mushroom' },
+  bat: { hp: 1, r: 0.38, flying: true, name: 'Dozy Bat', emerge: 'sky', archetype: 'swooper', params: {}, model: 'bat', gems: GEMS, poof: 0xd8c0f0, realm: 'home', lore: 'best.bat.hoot', tip: 'best.bat.clover', card: 'card_bat' },
+  bee: { hp: 2, r: 0.36, flying: true, name: 'Buzzy Bee', emerge: 'bush', archetype: 'diver', params: {}, model: 'bee', gems: GEMS, poof: 0xfff0a0, realm: 'home', lore: 'best.bee.hoot', tip: 'best.bee.clover', card: 'card_bee' },
+  crab: { hp: 3, r: 0.48, flying: false, name: 'Snippy Crab', emerge: 'ground', archetype: 'charger', params: {}, model: 'crab', gems: GEMS, poof: 0xffc8a0, realm: 'home', lore: 'best.crab.hoot', tip: 'best.crab.clover', card: 'card_crab' },
+  snowpuff: { hp: 2, r: 0.45, flying: true, name: 'Snowpuff', emerge: 'sky', archetype: 'lobber', params: {}, model: 'snowpuff', gems: GEMS, poof: 0xffffff, realm: 'home', lore: 'best.snowpuff.hoot', tip: 'best.snowpuff.clover', card: 'card_snowpuff' },
 };
 
 export const SEED_ORDER = ['woods', 'peaks', 'shores'];
