@@ -156,7 +156,7 @@ async function prepare(t, o = {}) {
   if (game.fight) game.endFight(true);
   // no boss is awake outside a fight (its AI would keep stomping and shaking the camera island-wide); a Catcher sitting
   // after its handover (S-005) stays while it is beaten
-  for (const id in game.bosses) { const b = game.bosses[id]; if (b.sat ? !game.S.bosses[id] : b.state !== 'sleep' || b.dying) { b.remove(); if (game.S.bosses[id]) delete game.bosses[id]; else game.bosses[id] = new Boss(id, game.world.arenas[id]); } }
+  for (const id in game.bosses) { const b = game.bosses[id]; if (b.sat ? !game.S.bosses[id] : b.state !== 'sleep' || b.dying) { b.remove(); if (game.S.bosses[id]) delete game.bosses[id]; else game.bosses[id] = new Boss(id, b.arena); } }
   t.clearEnemies(); t.resetPlayer();
   for (const p of game.pickups) p.remove();
   game.pickups = [];
