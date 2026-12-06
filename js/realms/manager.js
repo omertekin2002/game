@@ -179,7 +179,7 @@ export class RealmManager {
   }
 
   /** the synchronous middle (steps 3, 4, 6, 7, 8) → this.last. o: { save (default true), at: { x, z, facing, pitch }
-   *  (Continue: Pip's saved spot, used when walkable), actors (default true: home's guardians and seeds) } */
+   *  (Continue: Pip's saved spot, used when walkable), actors (default true: the realm's bosses, home's seeds) } */
   swap(id, spawnId, o = {}) {
     const g = this.game, R = REALMS[id], prevW = g.world, prev = realmOf(prevW);
     const t0 = now();
@@ -219,7 +219,7 @@ export class RealmManager {
     g.setWorld(W, built);
     const worldMs = now() - tWorld;
     g.realmTod = typeof R.tod === 'number' ? R.tod : null;   // a frozen time of day renders at it and holds S.tod (realm-tod)
-    if (id === 'home' && o.actors !== false && g.state === 'play') g.spawnWorldActors();
+    if (o.actors !== false && g.state === 'play') g.spawnWorldActors();   // its bosses (by their defs' anchors) and home's seeds
     const tWarm = now();
     this.warm(back ? null : built);
     const warmMs = now() - tWarm;

@@ -106,7 +106,7 @@ async function boot() {
   sky.update(9.6, game.player.pos, camera, world.lamps, 0.016, 0);
   const warm = ['slime', 'mushroom', 'bat', 'bee', 'crab', 'snowpuff'].map((t) => new Enemy(t, world.spawn.x, world.spawn.z));
   const warmBoss = [];   // WP7: boss models compile here, not at the first boss in view
-  for (const id of ['woods', 'peaks', 'shores']) { try { if (world.arenas[id]) warmBoss.push(new Boss(id, world.arenas[id])); } catch (e) { /* optional */ } }
+  for (const [id, a] of game.realmBosses()) { try { warmBoss.push(new Boss(id, a)); } catch (e) { /* optional */ } }
   const sp = world.spawn, gy = world.ground(sp.x, sp.z), warmFx = [];
   // one of every ground telegraph / pop-up WP5 makes during play (each is a material made per use and disposed by its
   // owner, so without a kept copy its program is released and compiled again at every first sight: the '!' alert,

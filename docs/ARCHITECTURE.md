@@ -844,22 +844,28 @@ win). The walk-in trigger skips them; targeting offers a napping one as a Use ta
 and `interact` → `wakeRematch` → `startFight`. A rematch win drops no Starseed and calls `rematch.win(S, id)` (40 gems
 once, `S.rematches`); a respawn puts it back to sleep.
 
-**Boss framework** (`js/boss/`, S-043, ENGINE F18). A boss is one def plus one module. `js/boss/defs.js` exports
+**Boss framework** (`js/boss/`, S-043, S-044, ENGINE F18, F19). A boss is one def plus one module. `js/boss/defs.js` exports
 `BOSS_DEFS` and `BOSS_MODS` and `registerBoss(def, mod)`, which refuses a def whose phase tables name an unknown move, a
 missing predicate or a move with no `start` in its module. The def schema is creatures.md `#boss-def`: `id, name, title,
-kind, model, height, r, hp, enrageAt, cool` (a `TUNE.actors.cool` key or `[lo, hi]`), `arena`, `phases` (`[{ below,
+kind, realm, model, height, r, hp, enrageAt, cool` (a `TUNE.actors.cool` key or `[lo, hi]`), `arena` (`anchor`: a `W.arenas` key), `reward` (`{ seed }` for the Catchers), `phases` (`[{ below,
 table }]`, a row `[move, weight, predicate?]`) and `moves` (`telegraph, wind, act, recover, open, dmg, threats, tool?`:
 the grammar `tests/creatures.test.js` checks; the module reads the shipped `TUNE.actors` numbers itself). A module is `{
 moves: { name: { start(b, ctx) } }, states: { name(b, dt, ctx) }, predicates, always?(b, dt) }`. `Boss` reads `this.def =
-BOSS_DEFS[id] || BOSSES[id]` and builds `this.runner` (`js/boss/runner.js` `MoveRunner`) when the id has a module;
-`update` then calls `runner.always(dt)` where the old per-boss pre-step work ran and `runner.tick(dt)` instead of an
-`ai*` method. The runner owns the cool-down (`ready(dt)`), the pick (`pick()`: the phase with the smallest `below` still
+BOSS_DEFS[id]` and builds `this.runner` (`js/boss/runner.js` `MoveRunner`); `update` calls `runner.always(dt)` before
+the shrug checks and `runner.tick(dt)` (which clears `b.onEdge`, then runs the state) after them. The runner owns the cool-down (`ready(dt)`), the pick (`pick()`: the phase with the smallest `below` still
 ≥ hp / maxHp, a queued `forceAtk` first, then one `Math.random()` over the weights, as the shipped `pickAttack`) and
 `attack(ctx)` (the move's `start`, which calls `b.windUp`); `Boss` keeps tells, openings, the shrug, contact, `enraged`
-and `speedK`. Grumble Shroom (`js/boss/grumble.js`) is the one port so far, its states moved verbatim from the old
-`aiShroom`; Pinch and Frostbun keep `aiCrab` / `aiFrost`, `pickAttack` and `actors-mod.js BOSS_ATTACKS` until S-044.
-`G.debug.actors.boss(name)` takes a def's move names. The in-page suite `bosses` checks the port against the telegraph
-kinds and leads recorded before it.
+and `speedK`. The three Catchers are ported, their states moved verbatim from the old `aiShroom` (`js/boss/grumble.js`),
+`aiCrab` (`pinch.js`; the near / far snap weight is two rows with the predicates `snapNear` / `snapFar`) and `aiFrost`
+(`frostbun.js`). **HP by count** (`defs.js`): `hp(def, S)` is `def.hp` when it is a number (or `null`, a puzzle-boss),
+else `base + perCalmed ×` the other keys of `GROUPS[def.hp.group]` with `S.bosses[key]`; `hpMax(def)` is that with the
+whole group calmed, and a rematch has `round(hpK × hpMax)` (`def.rematch.hpK`, else `REMATCH.hpK`). **Arenas from realm
+anchors** (`fight.js`): `realmBosses()` lists the defs whose `realm` is the loaded world's (`'home'` on the island)
+and whose `arena.anchor` is in `W.arenas`; `spawnWorldActors` (on every realm swap), `spawnRematches` and
+`buildVineWalls` iterate it, and `arenaOf(id)` finds one boss's arena. `game.bosses` and the vine walls are keyed by
+boss id; seeds, the HUD and saves keep `SEED_ORDER`. `G.debug.actors.boss(name)` takes a def's move names. The in-page
+suite `bosses` checks each port against the states, telegraph kinds and leads recorded before it, and that a boss
+registered for the sandbox spawns at its anchor there.
 
 **10.6 NPCs and encounters.** `NPC` (`npcs.js`): head (or body) turns to Pip within 4 m, waves within 2.6 m, faces him
 while talking, hops back when a talk starts closer than 1.1 m (never Miso, who stays at her counter). Spawning

@@ -9,9 +9,6 @@ import { BOSS_DEFS } from './boss/defs.js';
 import { bindAudio, stepAudio, frameAudio, audioState, clearAudioLog } from './audio-bus.js';
 
 const r4 = (v) => +(+v).toFixed(4);
-// the move names of the guardians still on their own state machines (bosses.js) until S-044; a boss with a def
-// (js/boss/defs.js) lists its own moves
-const BOSS_ATTACKS = { shores: ['charge', 'bubbles', 'snap'], peaks: ['leap', 'throw', 'slide'] };
 
 export default {
   name: 'wp5-actors',
@@ -32,8 +29,7 @@ export default {
       boss(name) {
         const b = game.fight && game.fight.boss;
         if (!b || b.dying) return false;
-        const moves = BOSS_DEFS[b.id] ? Object.keys(BOSS_DEFS[b.id].moves) : BOSS_ATTACKS[b.id];
-        if (!moves || !moves.includes(name)) return false;
+        if (!Object.hasOwn(BOSS_DEFS[b.id].moves, name)) return false;   // its def lists its moves
         b.clearTells(); b.lift = 0; b.forceAtk = name; b.set('walk', 0); b.cool = 0;
         return true;
       },
