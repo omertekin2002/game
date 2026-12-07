@@ -10,7 +10,8 @@
 //    their click. pick, when given, runs on a pick of a list row (a click or tap, {ok} with the list focused) and returns
 //    true when it acted (then {ok} does not move the focus to the buttons). input, when given, sees the menu edges first
 //    and returns true to take them. Order: TAB_ORDER (Quests 10, Items 20, Bestiary 30, Lore 40, Map 50, Completion 60);
-//    Quests ships here, Items in js/hud/journal-items.js (S-037b), Lore in js/hud/journal-lore.js (S-038a).
+//    Quests ships here, Items in js/hud/journal-items.js (S-037b), Bestiary in js/hud/journal-best.js (S-046), Lore in
+//    js/hud/journal-lore.js (S-038a).
 //  Tab icons (S-037b): `icon` is an icons_journal atlas cell ('icons_journal:tab_quests', js/hud/icons.js); `glyph` is
 //    its fallback when the sheet is absent (?noassets, a 404).
 //  Cover (S-037b): the ui_journal_cover painting is the card's background with the pages inset 64 u (class .jcover, set

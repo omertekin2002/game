@@ -80,7 +80,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/world-post.js` | `attachPost(W)`: post-pass solids become colliders after generation (`POST_LISTS`) | §9.5 |
 | `js/gates.js` | gate objects as pure data (S-013): `GATES` (the thornvine row: tool, hits, wither, line, cue), `gateFlag(id)` → `gate:<id>`, the home rings `THORNS` and `THORN_RING`, `thornCut(S, id)` | §9.5, §10 |
 | `js/combat.js`, `js/targeting.js`, `js/interact.js`, `js/spawn.js` | sword hit test, damage, kills, hurt, dizzy; module `wp4-targeting` (lock-on, aim friction, crosshair interaction); gameplay input, talk, shop, chests, pedestal, sim-time scheduler; spawner | §10, [WP4](wp/WP4.md) |
-| `js/entities.js`, `js/ai/`, `js/bosses.js`, `js/fight.js`, `js/npcs.js`, `js/fx-ground.js`, `js/actors-mod.js`, `js/audio-bus.js`, `js/audio.js` | enemies and projectiles, enemy archetypes, bosses, boss fights, villagers, ground telegraphs, module `wp5-actors`, event-driven audio, the sound engine | §10, §14.4, [WP5](wp/WP5.md) |
+| `js/entities.js`, `js/ai/`, `js/bosses.js`, `js/boss/`, `js/fight.js`, `js/npcs.js`, `js/fx-ground.js`, `js/actors-mod.js`, `js/lights-mod.js`, `js/audio-bus.js`, `js/audio.js` | enemies and projectiles, enemy archetypes, bosses, the boss framework (S-043), boss fights, villagers, ground telegraphs, module `wp5-actors`, light sources (module `lights`, S-042), event-driven audio, the sound engine | §10, §14.4, [WP5](wp/WP5.md) |
 | `js/cutscenes.js` | pedestal and ending cutscenes (the bloom watchers), world anchors, and the scene runtime (S-034, `SceneMixin`): `playScene` / `replayScene` with a queue of 2 that waits for `calm`, the shot presets, `say` boxes (one box per speaker run), poses, fades, `SCENE_EVENTS`, skip to the same save state, `EV.SCENE_END` | §7.5, §15c, [WP1](wp/WP1.md) |
 | `js/scenes.js` | scene scripts (S-034, `docs/roadmap/bible/systems.md#scenes`): `addScenes` / `getScene` / `allScenes`, `SceneRun` (step order, `skipRest`, replay drops flags, `after` and save-changing emits), `stepEffects` ('next' numbering), `canStart` (`when` + `calm`), `NO_REPLAY`; the scripts are `js/content/scenes/<realm>.js` (the Catchers' handovers since S-034) (pure; unit-tested in `tests/scenes.test.js`, the scene lint in `tests/content.test.js`) | §15c |
 | `js/act1-mod.js` | module `act1` (Act I deepened): when the Great Tree's seed boughs blossom (S-009; the boughs are built by `Scenery.buildBoughs` in `js/scatter.js`), `G.debug.tree`; the music refresh on the Place beat (S-010); the healed regions (S-011: when each region heals and its sound, the lighthouse lamp's day state until `nellHome`, the Cairn crystal's night pulse and hum; Scenery draws the fairy rings and the warm spring, `Scenery.buildRings` / `buildSpring`, wp9-world the glow-moss, the lamp room's day glow, the day beam and the crystal pulse, `healSet`), `G.debug.heal`; the thornvine rings (S-013: each ring from the save on a session, the first-person rustle cue; `combat.js` `swingThorns` / `cutThorn` cut them, `interact.js` `openPouch` opens the gem pouch, `Scenery.buildThorns` draws them), `G.debug.thorns` | §6 |
@@ -220,7 +220,9 @@ export default {
 
 The registry, in call order: `wp1-feel` (`view/feel.js`), `wp2-viewmodel` (`view/viewmodel.js`), `wp3-player-fx`
 (`player-fx.js`), `wp4-targeting` (`targeting.js`), `wp5-actors` (`actors-mod.js`), `wp6-hud` (`hud/hud.js`), `wp7-perf`
-(`perf/perf.js`), `wp8-atmo` (`atmo.js`), `wp9-world` (`world-mod.js`), `act1` (`act1-mod.js`), `quests` (`quests-mod.js`, §15e).
+(`perf/perf.js`), `wp8-atmo` (`atmo.js`), `wp9-world` (`world-mod.js`), `act1` (`act1-mod.js`), `quests` (`quests-mod.js`, §15e),
+`portals` (`portals-mod.js`), `lights` (`lights-mod.js`, S-042 light sources), `bestiary` (`bestiary-mod.js`, S-046:
+the Bestiary's records, §15f).
 
 - World-bound state (S-020): a module that builds from the world (meshes from `W`, lists or references into
   `game.scenery`) builds it in `onWorld(W, prev)`, disposing its old build first, and calls `this.onWorld(game.world,
@@ -770,9 +772,49 @@ and an aimed snowball shows a landing reticle. Helpers: `telegraph(source, kind,
 defaults, attack: { wind, states, kind }, glint, hurtY, aura, init(e), update(e, dt, ctx), render(e, alpha, time, k),
 hooks }`; `Enemy` sets `this.ai` and `this.p` (`defaults` with the entry's `params` over them) and runs the shared
 rules, calling `update` for the behaviour and the hooks (`windup`, `armed`, `onAttackStart`, `lead`, `onWind`,
-`onBlocked`, `hurtsOnContact`, `guarding`, `onHit`, `emergeFx`, `emergeScale`) for every species-specific rule. The
-six shipped modules are `hopper` (slime), `shooter` (mushroom), `swooper` (bat), `diver` (bee), `charger` (crab) and
-`lobber` (snowpuff). A module never reads a species id; `tests/creatures.test.js` checks the table against the registry.
+`onBlocked`, `hurtsOnContact`, `guarding`, `onHit(e, brk)`, `emergeFx`, `emergeScale`, `targetable`, `onPoof`) for every
+species-specific rule. The six shipped modules are `hopper` (slime), `shooter` (mushroom), `swooper` (bat), `diver`
+(bee), `charger` (crab) and `lobber` (snowpuff). A module never reads a species id; `tests/creatures.test.js` checks the
+table against the registry, and each module's `ranges` (param → `[lo, hi]`, the bible's "allowed" column) against every
+species.
+
+S-041 adds four modules with no shipped species yet: `burrower` (travels underground as a `G.fx.ground.mound`, not
+`targetable`, which lock-on, the crosshair, magnetism and the sword all respect; a ring at Pip's feet for `tell`, the
+pop, then `exposed` as a gold opening), `shield` (turns at `turn` °/s; `guarding` within ±`guardArc`°, the C chop
+staggers it; a `stripe` bash), `splitter` (the hopper's behaviour; `onPoof` spawns `n` `childType` children with
+`e.child`, outside the region `max` but inside `CFG.maxEnemies`) and `kiter` (keeps `band`, retreats along walkable
+ground, throws; cornered for `cornerT` → dizzy). `e.opening` pulses an enemy gold (`TUNE.actors.chance`) with
+sparkles, like a boss's. Their debug test species (`test_burrower`, `test_shield`, `test_splitter`, `test_kiter`,
+`realm: 'debug'`, a blob rig from their `tint`) live in `js/ai/test-species.js`, which only `js/debug/debug.js` loads,
+under `?debug=1` (`G.debug.testSpecies`); the in-page suite `species` runs them in the sandbox, and the content lint
+fails a spawn table that names a `test_*` id. Home's 36 m village keep-out (`Enemy.canGo`) applies to home only.
+
+S-042 completes the fourteen with `swarm`, `turret`, `mimic` and `ghost`, and the hooks they need (all default to the
+shipped rule in `NEUTRAL`): `hittable` (false: the sword whiffs through, `sfx('whoosh')` at 0.6 and no hit-stop or
+`EV.HIT`; lock-on still keeps it, since that is `targetable`), `focus` (the body that stands for the enemy in its
+hurtbox, glint, halo, '!' and off-view test), `parts` / `hitPart` (a group's members, each with its own hurtbox, HP and
+i-frames: `CombatMixin.swordEnemy` tests every member, `Enemy.hit(…, part)` routes the hit, and the group has no contact
+of its own), `whileAnnounce` (a step during the off-view announce), `anchored` (no walk, knockback or bump),
+`noticeRange`, `gems` (a poof's drop) and `onRemove` (`Enemy.remove`). A module may name a wind-up `cue` (played on its
+`TELEGRAPH` instead of the kind's boss cue) and be `placed`: `PLACED_ARCHETYPES` (`js/data.js`, turret and mimic) are
+never rolled by `trySpawnEnemy`, and the content lint fails a spawn table naming one.
+- `swarm`: one `Enemy` is the group (one token, one cap, one `EV.KILL` at the last member, `e.group`, no body at its
+  centre, which trails Pip at `trail` m); its members (`e.makeRig`, small) orbit it, and the one nearest Pip that a
+  dart can reach glows (coral pulse, a stripe, `swarmBuzz`), darts, rests as a gold opening and flies back.
+- `turret`: never moves; turns at `turn` °/s; lined up within 1°, an aim stripe `range` m long for `aim` s (locking for
+  the last `lock`), `burst` spores at `shot` m/s along it, then a gold `reload`.
+- `mimic`: the `mimic_chest` model (`props.js chestParts` with a lid hinge and eyes shown only in light); disguised it
+  is not targetable, never notices or moves; within `notice` m a '?' (`G.fx.ground.alert(…, { glyph: 'ask' })`) for
+  `spring` s, then hops and bites along a stripe (the shield's `lungeShape` / `inLunge`), tired after `bites`; a poof
+  drops `gems` and leaves the empty chest in the scenery. `findable: false` is for the Chime Bell.
+- `ghost`: drifts; swells with `ghostChime` and bumps; unlit (`game.litAt`) it is drawn at `alphaUnlit` without its ink
+  hulls and is not `hittable`; the first light makes it flinch back once with a `squeak`; it walks with colliders.
+
+**Light sources** (`js/lights-mod.js`, module `lights`): `game.lightSources` (`{ id, x, z, r, on }`),
+`game.litAt(x, z)`, `game.addLightSource(src)` and `game.removeLightSource(id)`. Each world keeps its own list (a WeakMap
+keyed by `game.world`): a swap shows the new world's, and a return to a resident world finds its own again. Dungeon
+torches and lanterns (S-052), the Lantern (S-057), the Sunglass (S-160) and moon-lanterns (S-218) will add theirs;
+today only the test light `G.debug.light(x, z, r)` does.
 
 **10.5 Bosses and fights** (`bosses.js`, `fight.js`, `fx-ground.js`). `Boss` has `name, maxHp, hp, opening` (a free-hit
 window: stunned or recovering), `enraged` (hp ≤ half), `busy`, `room` (personal space, 2.55–2.75 m), `keepOut`,
@@ -802,6 +844,50 @@ in each beaten guardian's arena (at session start, after the ending, and once Pi
 win). The walk-in trigger skips them; targeting offers a napping one as a Use target (`kind: 'guardian'`, verb `Wake`)
 and `interact` → `wakeRematch` → `startFight`. A rematch win drops no Starseed and calls `rematch.win(S, id)` (40 gems
 once, `S.rematches`); a respawn puts it back to sleep.
+
+**Boss framework** (`js/boss/`, S-043, S-044, ENGINE F18, F19). A boss is one def plus one module. `js/boss/defs.js` exports
+`BOSS_DEFS` and `BOSS_MODS` and `registerBoss(def, mod)`, which refuses a def whose phase tables name an unknown move, a
+missing predicate or a move with no `start` in its module. The def schema is creatures.md `#boss-def`: `id, name, title,
+kind, realm, model, height, r, hp, enrageAt, cool` (a `TUNE.actors.cool` key or `[lo, hi]`), `arena` (`anchor`: a `W.arenas` key), `reward` (`{ seed }` for the Catchers), `phases` (`[{ below,
+table }]`, a row `[move, weight, predicate?]`) and `moves` (`telegraph, wind, act, recover, open, dmg, threats, tool?`:
+the grammar `tests/creatures.test.js` checks; the module reads the shipped `TUNE.actors` numbers itself). A module is `{
+moves: { name: { start(b, ctx) } }, states: { name(b, dt, ctx) }, predicates, always?(b, dt) }`. `Boss` reads `this.def =
+BOSS_DEFS[id]` and builds `this.runner` (`js/boss/runner.js` `MoveRunner`); `update` calls `runner.always(dt)` before
+the shrug checks and `runner.tick(dt)` (which clears `b.onEdge`, then runs the state) after them. The runner owns the cool-down (`ready(dt)`), the pick (`pick()`: the phase with the smallest `below` still
+≥ hp / maxHp, a queued `forceAtk` first, then one `Math.random()` over the weights, as the shipped `pickAttack`) and
+`attack(ctx)` (the move's `start`, which calls `b.windUp`); `Boss` keeps tells, openings, the shrug, contact, `enraged`
+and `speedK`. The three Catchers are ported, their states moved verbatim from the old `aiShroom` (`js/boss/grumble.js`),
+`aiCrab` (`pinch.js`; the near / far snap weight is two rows with the predicates `snapNear` / `snapFar`) and `aiFrost`
+(`frostbun.js`). **HP by count** (`defs.js`): `hp(def, S)` is `def.hp` when it is a number (or `null`, a puzzle-boss),
+else `base + perCalmed ×` the other keys of `GROUPS[def.hp.group]` with `S.bosses[key]`; `hpMax(def)` is that with the
+whole group calmed, and a rematch has `round(hpK × hpMax)` (`def.rematch.hpK`, else `REMATCH.hpK`). **Arenas from realm
+anchors** (`fight.js`): `realmBosses()` lists the defs whose `realm` is the loaded world's (`'home'` on the island)
+and whose `arena.anchor` is in `W.arenas`; `spawnWorldActors` (on every realm swap), `spawnRematches` and
+`buildVineWalls` iterate it, and `arenaOf(id)` finds one boss's arena. `game.bosses` and the vine walls are keyed by
+boss id; seeds, the HUD and saves keep `SEED_ORDER`. `G.debug.actors.boss(name)` takes a def's move names. The in-page
+suite `bosses` checks each port against the states, telegraph kinds and leads recorded before it, and that a boss
+registered for the sandbox spawns at its anchor there.
+
+**Handover, plushie and rematch as def data** (S-045). The defs' pure half is `js/boss/rules.js` (`BOSS_DEFS`, `GROUPS`,
+`hp`, `hpMax`, `handoverScene`; no imports), which `defs.js` re-exports, so `data.js` reads the defs without loading a
+boss module. A def may carry `handover` (`{ scene?, lines?, title?, speaker?, reward: { seed?, item?, open?, flag? },
+sit }`), `after` (`{ anchor, talk }`), `plushie` and `rematch` (`{ hpK, enrage, gems, verb? }`). `registerBoss` adds the
+key to `BOSS_KEYS` and the plushie key to `PLUSH_IDS` (`js/content/registry.js`), and for a handover with `lines` and no
+`scene` registers `handoverScene(def)`: the story-format script `handover-<short>` (the key after its last `:`) that
+starts on `BOSS_DEFEATED` while `boss:<key>` and `!flag:handover:<key>` hold, and ends with `flag handover:<key>` and the
+reward (an `item` or `open` emit, or a flag step); `unregisterBoss(id)` takes it all back (in-page tests). The Catchers
+keep their shipped scenes (`handover.scene: 'handover-<id>'`), `PLUSHIES` rows and `REMATCH`. Any def with a `handover`
+sits down on its first win (`bosses.js startDying`); while it sits, Talk plays its `after.talk` lines (or resumes an
+unplayed handover). `data.js`: `plushieRows()` is `PLUSHIES` then every other def's `plushie` (100 gems unless it names a
+price; `when`, a `cond.js` condition handed in through `setCondTest`, defaults to its boss beaten), and `shop` keys on
+`row.key`; `rematch.available` is the shipped `S.ending` rule for a Catcher and `flag:nap:<key>` for any other def, which
+the quests module sets on `EV.REALM` when Pip leaves the boss's realm after its handover (`rematch.napOnLeave`);
+`rematch.hp` and `startHp` share `rematchHp(def)`; `rematch.win` pays `def.rematch.gems` once; `rematch.count` and
+`shop.plushies` (the tracker) count every def, while `rematch.guardians` and `shop.guardianPlushies` (Elder Shellby's and
+Miso's "every guardian" lines, the `rematches` / `plushies` condition counts) count the three Catchers only.
+`spawnRematches` spawns a napping boss at its nap spot (`napArena`: `after.anchor` in `W.arenas`, or a spot its arena moves
+onto; else its arena) with the prompt `[E] <rematch.verb> · <name>`. `save.js normalize` keeps every `ID_RE` key as
+before and never reads the registry.
 
 **10.6 NPCs and encounters.** `NPC` (`npcs.js`): head (or body) turns to Pip within 4 m, waves within 2.6 m, faces him
 while talking, hops back when a talk starts closer than 1.1 m (never Miso, who stays at her counter). Spawning
@@ -1462,7 +1548,7 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
 - **Journal**: `journalQuests(S)` → `{ main, side, activities, done }` (errands sit in `side`); `doneSteps(q, step, k)`
   → the last `k` step defs behind `step`. `G.debug.quest` lists, sets and advances quests.
 
-## 15f. Journal (`js/hud/journal.js`, `journal-items.js`, `journal-lore.js`; `js/hints.js`) — bible: `docs/roadmap/bible/systems.md#journal`, `#hints`
+## 15f. Journal (`js/hud/journal.js`, `journal-items.js`, `journal-best.js`, `journal-lore.js`; `js/hints.js`, `js/bestiary.js`) — bible: `docs/roadmap/bible/systems.md#journal`, `#hints`
 
 Hoot's Field Notes (DESIGN §9.1). `ui.openJournal(tab, from)` opens it with `from` `'play'` (the `journal` action),
 `'pause'` (Field Notes) or `'map'` (the map card's `{tabNext}`); closing returns there. `ui.menu` is `'journal'` while it
@@ -1474,7 +1560,17 @@ is open (`EV.MODAL { modal: 'journal' }`).
   click or `{ok}` on a row; `input` sees the menu edges first. `TAB_ORDER`: Quests 10, Items 20, Bestiary 30, Lore 40,
   Map 50, Completion 60. `icon` is an `icons_journal` atlas cell with `glyph` as its fallback (`?noassets`, a 404).
   Shipped: Quests (`journal.js`), Items (`journal-items.js`, over `items.js journalItems`: Tools as 10 slots, Key
-  items, Consumables, Upgrades, Keepsakes worn) and Lore (`journal-lore.js`).
+  items, Consumables, Upgrades, Keepsakes worn), Bestiary (`journal-best.js`) and Lore (`journal-lore.js`).
+- **Bestiary** (S-046; creatures `#bestiary`): `js/bestiary.js` (pure; `tests/bestiary.test.js`) gives `entries()` (the
+  `ENEMY` species in order, minus `realm: 'debug'`, then every boss def with a `bestiary: { card, lore, tip }` page, as
+  `{ key, kind, name, card, lands, hoot, clover }`), `seen`, `count`, `markSeen` and `bump` (capped at 9999) over
+  `S.bestiary = { <key>: n }` (key present = seen, n = poofed or calmed). Module `bestiary` (`bestiary-mod.js`) records:
+  `EV.KILL` → bump the type (a swarm group kills once), `EV.BOSS_DEFEATED` → bump the boss (first and rematch wins),
+  seen on `EV.LOCK`, `EV.BOSS_INTRO` and every 0.5 s for the nearest live enemy within 6 m; `G.debug.bestiary()`. The
+  tab lists Creatures and Guardians under the counter "{n} of {total}" (entries poofed or calmed), "???" until seen;
+  the detail shows the `card_<id>` painting at 256 px in a cream-mat frame (a silhouette while unseen; without the art
+  a cream disc with the sprite), the name, land chips, Hoot's note (`best.<id>.hoot`), Clover's crayon (`.crayon`,
+  `best.<id>.clover`, only after the first poof or calm) and the counts.
 - **Lore sections**: `registerLoreSection({ id, order, title, rows(S), detail(row, el, S, journal) })`; a section with no
   rows is hidden, and the tab is hidden when every section is. Shipped: The Myth (10: the instalments heard, `inst:1-3`;
   `.3b` when that wording was heard), Keepsakes (20: the four `SECRETS`; an unfound one is "Keepsake {n} · ???") and
@@ -1550,7 +1646,8 @@ Namespaces added by modules:
 | `G.debug.vm` | `vm()` (= `vm.state()`), `pose(name)`, `check(aspect)`, `present(item, hold)`, `relayout()`, `module`, `T` |
 | `G.debug.phys` | `state()`, `jumpTrace({ hold, run, sprint, frames, warm })`, `near(x, z, d)`, `warpSafe()`, `prints()` |
 | `G.debug.lockOn(target?)`, `lockInfo()`, `lockCandidates()` | lock-on |
-| `G.debug.actors` | `tokens()`, `telegraphs(n)`, `attack(e)`, `boss(name)` (woods `stomp\|spores\|summon`, shores `charge\|bubbles\|snap`, peaks `leap\|throw\|slide`), `ring(speed)`, `stage(type, o)` |
+| `G.debug.actors` | `tokens()`, `telegraphs(n)`, `attack(e)`, `boss(name)` (woods `stomp\|spores\|summon`, shores `charge\|bubbles\|snap`, peaks `leap\|throw\|slide`), `ring(speed)`, `stage(type, o)`, `spawn(type, x, z, o)` (S-041: at a world spot, default 4 m ahead → the Enemy) |
+| `G.debug.light(x, z, r = 6)` | S-042: a test light source (default at Pip) → the source (toggle its `on`); `.clear()` drops the debug ones, `.list()` |
 | `G.debug.audio` | `info()`, `place(x, y, z)`, `render(…)`, `last()`, `clear()`, `names()`, `layer()` (the music layer level, S-010) |
 | `G.debug.hud` | `state()`, `audit()` (overlapping HUD, touch and card rectangles now), `petal(relDeg, dist)`, `telegraph(relDeg, dist, t, y)`, `hint(id, text)`, `fmt(text, device)`, `coach(step)`, `layout()` |
 | `G.debug.perf.*` | `state()`, `cull(on)` (false = everything at full detail), `dyn(k?)`, `lights(on?)`, `grass(on)`, `repack()`, `views(realmId, { settle, frames, cams })` (S-022: enters the realm if needed; for each of `REALMS[id].views` in FP and TP (TP adds the WP7 sweep's −6° pitch) at noon, time and AI frozen, god on, dynamic resolution off, no enemies and no spawns, 30 undrawn frames and the grass window filled, then 3 drawn frames (`{ settle, frames }`) → `[{ view, cam, mainCalls, totalCalls, mainTris, totalTris, shadowCalls, shadowTris, vmCalls }]`; the split is the WP7 sweep's: `shadowCounter` in `js/debug/debug.js`, main = total − shadow − viewmodel calls) |
@@ -1649,7 +1746,7 @@ Hoot's star line, none before a guardian is calmed; S-013: the starter sword bou
 and the rustle within 8 m, the Shiny Sword cutting it in three hits (the count resetting after 4 s), the gem pouch's 15
 gems once, Continue keeping both, and the rings' main-pass calls in the Woods and Shores views; starts from the `tests/fixtures/saves/act1-*.json` fixtures through `G.debug.loadSave`) |
 | in `'all'`, M03 | `realm` (`js/debug/tests/realm.js`, S-019 – S-022, §9a.5; CI runs it as two shards, `realm:1/2` and `realm:2/2`, since S-023: whole it took 12-23 min there against the 20 min suite timeout): terrain, water, Scenery and the world-bound modules rebuild three times with no leaks (`renderer.info.memory` ± 2, as many scene children) and the WP8 / WP9 tests still pass on the rebuilt world; the realm swap (home ↔ sandbox x3, the fast return to the resident parent, no swap during a fight or a chest's beat, dizzy, save and Continue in the sandbox; S-026: a forced portal, `home:well` → the sandbox's north stone, and back home through the walk-in `sandbox:home` after its 1.0 s hold-off; S-027: the sandbox looks like itself, its fog colour ΔE > 10 from home's village fog, a lilac sky and water, the `Sandbox` region card and region music name, slot 0 falling back to home's grass). **The realm gates** (S-022), one set per realm in `REALMS`, generated when the suite registers (home is the baseline; debug realms included), so a realm added to `REALMS` with its 4 `views` gets them with no new test code: `<id>: enter, leave, re-enter with no leaks` (not home; from its parent, three times, memory back within ± 2 and as many scene children, nothing resident); `<id>: spawns and portal exits are walkable` (every `W.spawns` entry, every `W.portals` entry's `back` spawn and, when its realm is in `REALMS`, its paired spawn `to: { realm, spawn }`: `W.walkable` and `W.isReached(W.reach, x, z, false)`); `<id>: no module errors` (no `game.modErrs` entry added in 60 frames there, counted from before entering, since earlier suites provoke one on purpose); `<id>: fog applied` (`scene.fog`, `far` ≤ 300, ≤ 120 for `crown`, `dungeon`, `hollow` and `interior`; S-027: the mid-distance tint the sky applies, `sky.fogTint`, is the realm palette's fog tint for the region under the camera); `<id>: budgets at its 4 views` (every row of `G.debug.perf.views(id)`: main ≤ 200 calls, total ≤ 300, ≤ 1.3 M triangles; the rows go into the result data, so the CI log keeps the numbers) |
-| in `'all'`, M05 | `story` (`js/debug/tests/story.js`, S-032b – S-036): a dialogue table entry outranks `lines(S)` and falls back to it when no entry holds; Grumble's handover as the script `handover-woods` (its boxes and end state), a replay from the journal changing nothing, a skip at any point leaving the save of the watched scene, a scene waiting out a fight, a runtime handler for every scene event name; `G.debug.give / items / equip` and a given tool surviving Continue; the `tool` action (no tool: nothing; a planted handler: `EV.TOOL`, hold, release once; the HUD slot and the touch Tool button); item-get beats from `after`, `emit: item` and a skip, once each; the quests (Track on Clover's errand puts its step on the objective line; `G.debug.quest` lists the three adapters). `journal` (`js/debug/tests/journal.js`, S-037a – S-038b; CI runs it at 1280×720, at 390×844 and with `?noassets=all`): opening from L, the pause menu, the map card's `{tabNext}` and touch Notes, and each way back; the Quests tab per fixture, Track and Show on map; the Items tab and equipping; the tab icons and the cover or their fallbacks; the Lore tab's myth, keepsakes and scenes with Watch again (save deep-equal, the journal reopened on its row, disabled when not calm); Ask the Tree's two levels, the marker, and a save left deep-equal; `hud.audit()` clean with it open |
+| in `'all'`, M05 | `story` (`js/debug/tests/story.js`, S-032b – S-036): a dialogue table entry outranks `lines(S)` and falls back to it when no entry holds; Grumble's handover as the script `handover-woods` (its boxes and end state), a replay from the journal changing nothing, a skip at any point leaving the save of the watched scene, a scene waiting out a fight, a runtime handler for every scene event name; `G.debug.give / items / equip` and a given tool surviving Continue; the `tool` action (no tool: nothing; a planted handler: `EV.TOOL`, hold, release once; the HUD slot and the touch Tool button); item-get beats from `after`, `emit: item` and a skip, once each; the quests (Track on Clover's errand puts its step on the objective line; `G.debug.quest` lists the three adapters). `journal` (`js/debug/tests/journal.js`, S-037a – S-038b; CI runs it at 1280×720, at 390×844 and with `?noassets=all`): opening from L, the pause menu, the map card's `{tabNext}` and touch Notes, and each way back; the Quests tab per fixture, Track and Show on map; the Items tab and equipping; the tab icons and the cover or their fallbacks; the Lore tab's myth, keepsakes and scenes with Watch again (save deep-equal, the journal reopened on its row, disabled when not calm); Ask the Tree's two levels, the marker, and a save left deep-equal; the Bestiary (S-046): ??? until seen, a slime seen at 3 m and poofed ("Poofed × 1", the crayon), Frostbun calmed on `act1-1seed`, the card or its disc; `hud.audit()` clean with it open |
 | heavy (run by name) | `probe` (TP arm vs colliders, `{ n }`), `sweep` (perf sweep: 9 locations × 4 directions per view, `{ modes, ms, settle, time }`), `wp1-heavy`, `wp2-heavy` (vm GPU; run at 1920×1080), `wp3-heavy` (`{ n, walks, per, tree }`), `wp4-matrix`, `wp5-heavy` (boss masher check, audio levels), `wp6-heavy` (overlap audit), `wp7-hitch` (run first in a fresh page), `wp7-sweep` (budget gate; `{ modes, locs, dirs, ms, reps, settle, time, gate }`), `wp8-perf`, `wp9-heavy` |
 
 Each test starts from a deterministic state: manual clock, `Math.random` seeded, play with no modal, cutscene or fight,

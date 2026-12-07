@@ -3,7 +3,7 @@
 // to CONTENT below, its ids to js/content/registry.js and its flags to js/content/flags.js.
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { CATCHER_TALK, CFG, DOOR_LINES, ERRANDS, HANDOVER, HOOT_STAR, INSTALMENTS, MEMORY_LINES, MISO_THORN, NPCS, PLUSHIES, REASONS, REGIONS, SECRETS, SEED_ORDER, SHOP, SIGNS } from '../js/data.js';
+import { CATCHER_TALK, CFG, DOOR_LINES, ENEMY, PLACED_ARCHETYPES, ERRANDS, HANDOVER, HOOT_STAR, INSTALMENTS, MEMORY_LINES, MISO_THORN, NPCS, PLUSHIES, REASONS, REGIONS, SECRETS, SEED_ORDER, SHOP, SIGNS } from '../js/data.js';
 import { GATES, THORNS, gateFlag } from '../js/gates.js';
 import { DAY_FLAG } from '../js/sky-home.js';
 import { freshState, loadSave } from '../js/save.js';
@@ -13,6 +13,7 @@ import { parse, parseEffect } from '../js/cond.js';
 import { KEY_TOKENS, TEXT_ID, TEXT_PREFIXES, TEXT_VARS } from '../js/text/tokens.js';
 import { allText, has, t as text } from '../js/text/index.js';
 import { FRAMES, PRI, VARS, introLines, seenKey } from '../js/dialogue.js';
+import { handoverScene } from '../js/boss/rules.js';
 import { ANCHOR_RE, FADES, MAX_RUN, NO_REPLAY, SHOT_PRESETS, START_RE, STEP_KINDS, allScenes, isSceneEvent, stepEffects, stepKind } from '../js/scenes.js';
 import { EV } from '../js/events.js';
 import { KINDS as QUEST_KINDS, N_RANGE, QUESTS } from '../js/quests.js';
@@ -353,6 +354,25 @@ function lintPortal(p) {
   return out;
 }
 /** every portal the game has: home's table and each other realm's generated records */
+/** S-041: the spawn tables' enemy ids → problems: a debug test species (test_*) in a content table, or an id ENEMY lacks.
+ *  ENEMY entries with realm 'debug' (js/ai/test-species.js, installed only under ?debug=1) are not content: the lint
+ *  skips them, so naming one is an unknown id too. S-042: a species of a placed archetype (a turret, a mimic: maps place
+ *  them, js/data.js PLACED_ARCHETYPES) is never rolled, so a spawn table may not name one */
+function lintEnemyTables(tables, enemy = ENEMY) {
+  const out = [];
+  for (const { src, enemies } of tables) for (const [id] of enemies || []) {
+    if (/^test_/.test(id)) out.push(`${src}: debug test species ${id} in content`);
+    else if (!Object.hasOwn(enemy, id) || enemy[id].realm === 'debug') out.push(`${src}: unknown enemy ${id}`);
+    else if (PLACED_ARCHETYPES.has(enemy[id].archetype)) out.push(`${src}: ${id} is placed (${enemy[id].archetype}), never rolled`);
+  }
+  return out;
+}
+/** every region spawn table: home's REGIONS and each realm's own */
+const enemyTables = () => [
+  ...REGIONS.map((r) => ({ src: 'home:' + r.id, enemies: r.enemies })),
+  ...Object.keys(REALMS).filter((id) => id !== 'home').flatMap((id) => generateRealm(id).regions.map((r) => ({ src: id + ':' + r.id, enemies: r.enemies }))),
+];
+
 const allPortals = () => [...HOME_PORTALS, ...Object.keys(REALMS).filter((id) => id !== 'home').flatMap((id) => generateRealm(id).portals)];
 
 describe('the content lint on today\'s content', () => {
@@ -362,6 +382,12 @@ describe('the content lint on today\'s content', () => {
     expect(P.flatMap(lintPortal)).toEqual([]);
     expect(new Set(P.map((p) => p.id)).size).toBe(P.length);   // no portal id twice
     for (const id of Object.keys(REALMS)) expect({ id, planned: PLANNED_REALMS.has(id) || !!REALMS[id].debug }).toEqual({ id, planned: true });
+  });
+  test('S-041: no spawn table names a debug test species (test_*) or an unknown enemy; ENEMY ships no debug entry', () => {
+    const T = enemyTables();
+    expect(T.length).toBeGreaterThanOrEqual(REGIONS.length + 1);
+    expect(lintEnemyTables(T)).toEqual([]);
+    expect(Object.keys(ENEMY).filter((id) => /^test_/.test(id) || ENEMY[id].realm === 'debug')).toEqual([]);
   });
   test('every condition parses and names known flags, items, quests, abilities, bosses and realms', () => {
     expect(CONTENT.conditions.flatMap(([c, src]) => lintCond(c).map((e) => `${src}: ${e}`))).toEqual([]);
@@ -413,6 +439,16 @@ describe('the content lint on today\'s content', () => {
 });
 
 describe('the lint catches a planted typo', () => {
+  test('S-041: a test_* species or an unknown enemy in a spawn table', () => {
+    const enemy = { ...ENEMY, test_kiter: { realm: 'debug' }, dbg: { realm: 'debug' } };
+    expect(lintEnemyTables([{ src: 'x:r', enemies: [['slime', 1], ['test_kiter', 2], ['slimy', 1], ['dbg', 1]] }], enemy)).toEqual([
+      'x:r: debug test species test_kiter in content', 'x:r: unknown enemy slimy', 'x:r: unknown enemy dbg']);
+  });
+  test('S-042: a placed species (a turret, a mimic) in a spawn table', () => {
+    const enemy = { ...ENEMY, nut_turret: { realm: 'x', archetype: 'turret' }, chesty: { realm: 'x', archetype: 'mimic' }, wisp: { realm: 'x', archetype: 'ghost' } };
+    expect(lintEnemyTables([{ src: 'x:r', enemies: [['slime', 1], ['nut_turret', 1], ['chesty', 1], ['wisp', 1]] }], enemy)).toEqual([
+      'x:r: nut_turret is placed (turret), never rolled', 'x:r: chesty is placed (mimic), never rolled']);
+  });
   test('S-026: a portal with an unknown flag, quest, realm or how; a planned side story passes', () => {
     const ok = { id: 'x:p', how: 'use', to: { realm: 'puddles_grotto', spawn: 'entry' }, needs: 'item:lantern', locked: null };
     expect(lintPortal(ok)).toEqual([]);
@@ -453,6 +489,22 @@ describe('the lint catches a planted typo', () => {
     // story rule 8: four lines in a row by one speaker pass, a fifth fails; another speaker or step starts a new run
     expect(lintScenes([{ ...good, id: 't.four', steps: [say, say, say, say, { wait: 0 }, say] }])).toEqual([]);
     expect(lintScenes([{ ...good, id: 't.five', steps: [say, say, say, say, say] }])).toEqual(['t.five: step 4: more than 4 say steps in a row by hoot']);
+  });
+  test('S-045: handoverScene builds a script the scene lint passes, for a realm boss key and each reward kind', () => {
+    const def = { id: 'test:dummy', realm: 'sandbox', name: 'Test Dummy', handover: { lines: ['home.handover.woods.1', 'home.handover.woods.2', 'home.handover.woods.3'], reward: { item: 'lantern' }, title: 'A Dummy Sits' } };
+    BOSS_KEYS.add('test:dummy');   // registerBoss (js/boss/defs.js) adds a def's key
+    try {
+      for (const reward of [{ item: 'lantern' }, { seed: 'woods' }, { open: 'door_boss' }, { flag: 'beacon:pinewhistle' }]) {
+        expect(lintScenes([handoverScene({ ...def, handover: { ...def.handover, reward } })])).toEqual([]);
+      }
+      // a realm boss key is an anchor (S-045 widened ANCHOR_RE), its handover:<key> and nap:<key> flags are families
+      expect(ANCHOR_RE.test('boss:test:dummy') && ANCHOR_RE.test('boss:whistlehollow:mossmantle')).toBe(true);
+      for (const k of ['handover:test:dummy', 'nap:test:dummy', 'nap:woods', 'handover:woods']) expect({ k, ok: !!matchFlag(k) }).toEqual({ k, ok: true });
+      // the lint still catches a bad one: an unknown boss key, an unknown text id
+      BOSS_KEYS.delete('test:dummy');
+      expect(lintScenes([handoverScene(def)])).toEqual(['handover-dummy: when boss:test:dummy: unknown boss test:dummy']);
+      expect(lintScenes([handoverScene({ ...def, id: 'woods', handover: { ...def.handover, lines: ['x.y', 'home.handover.woods.2', 'home.handover.woods.3'] } })])).toEqual(['handover-woods: step 6: unknown text id x.y']);
+    } finally { BOSS_KEYS.delete('test:dummy'); }
   });
   test('S-036: the quest lint fires on each planted mistake, and passes a good quest', () => {
     const step = (p) => ({ id: 'a', text: 'qt.mq-act1.talk', obj: 'qt.mq-act1.talk.obj', done: 'introDone', hint: ['ht.mq-act1.talk.n', 'ht.mq-act1.talk.a'], ...p });
@@ -610,7 +662,7 @@ test('the registry: every entry is well formed, no key is registered twice, and 
 // define options, not save flags), method calls (`G.debug.flags.set(...)`) and module paths (`./content/flags.js`);
 // comments are skipped. Keys built
 // from a prefix (`F['calm:' + id]`) must use a prefix listed here, and the keyed tables are checked by their keys.
-const ALLOWED_DYNAMIC = ['calm:', 'handover:', 'mem:', 'gate:', 'inst:'];
+const ALLOWED_DYNAMIC = ['calm:', 'handover:', 'mem:', 'gate:', 'inst:', 'nap:'];   // nap:<key>: data.js rematch.napOnLeave (S-045)
 const jsFiles = (dir) => readdirSync(new URL(`../${dir}`, import.meta.url), { withFileTypes: true })
   .flatMap((d) => (d.isDirectory() ? jsFiles(`${dir}/${d.name}`) : d.name.endsWith('.js') ? [`${dir}/${d.name}`] : []));
 const source = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\\])\/\/.*$/gm, '$1');
@@ -753,7 +805,7 @@ const textTables = async () => Promise.all(readdirSync(TEXT_DIR).filter((f) => f
 describe('the content lint on the text tables (rules 7a-7e)', () => {
   test('7a-7e: every table in js/text/en passes', async () => {
     const tables = await textTables();
-    expect(tables.map((t) => t.file)).toEqual(['home', 'items', 'lore', 'quests', 'ui'].map((s) => `js/text/en/${s}.js`));
+    expect(tables.map((t) => t.file)).toEqual(['best', 'home', 'items', 'lore', 'quests', 'ui'].map((s) => `js/text/en/${s}.js`));
     expect(lintText(tables)).toEqual([]);
   });
   test('the core tables are loaded with js/text/index.js, and no source in js/text reads as a stray import to the Pages build', async () => {

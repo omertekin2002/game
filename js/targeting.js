@@ -83,13 +83,13 @@ export const TargetingMixin = {
       const a = A.portal || A.door, y = p.y ?? this.world.ground(p.x, p.z);
       out.push({ o: p, kind: 'portal', px: p.x, py: y + a[0], pz: p.z, R: a[1], range: TC.portalRange || 1.6, x: p.x, y, z: p.z, h: 2.2 });
     }
-    // a guardian napping for a rematch after the bloom (fight.js): woken with Use, never by walking in; or a Catcher
-    // sitting after its handover (S-005): Talk. Aimed at its body (TUNE.combat.aimPts.guardian: fraction of its height,
+    // a boss napping for a rematch (fight.js): woken with Use, never by walking in; or a boss sitting after its handover
+    // (S-005, S-045): Talk. Aimed at its body (TUNE.combat.aimPts.guardian: fraction of its height,
     // radius), offered within its own radius + guardianRange
     if (!this.fight) for (const id in this.bosses) {
       const b = this.bosses[id];
       if (!(b.sat || (b.rematch && b.state === 'sleep')) || Math.abs(b.pos.x - pl.pos.x) > 6 || Math.abs(b.pos.z - pl.pos.z) > 6) continue;
-      const a = A.guardian, y = b.arena.h;
+      const a = A.guardian, y = b.pos.y;
       out.push({ o: b, kind: 'guardian', px: b.pos.x, py: y + a[0] * b.height, pz: b.pos.z, R: a[1], range: b.r + TC.guardianRange, x: b.pos.x, y, z: b.pos.z, h: b.height + 0.3 });
     }
     // errand items picked up with Use (ERRANDS how 'use': Clover's rainbow shells, W.shells), offered like a chest while
@@ -205,7 +205,7 @@ export const TargetingMixin = {
   labelTarget(t) {
     const o = t.o;
     if (o instanceof NPC) { t.verb = o.def.shop ? 'Shop' : 'Talk'; t.name = o.name; }
-    else if (isBoss(o)) { t.verb = o.sat ? 'Talk' : VERB.guardian; t.name = o.name; }   // 'Wake · Grumble Shroom' napping, 'Talk · Grumble Shroom' sat
+    else if (isBoss(o)) { t.verb = o.sat ? 'Talk' : (o.def && o.def.rematch && o.def.rematch.verb) || VERB.guardian; t.name = o.name; }   // 'Wake · Grumble Shroom' napping (def.rematch.verb), 'Talk · Grumble Shroom' sat
     else if (t.kind === 'reason') { const r = reasonFor(o); t.verb = 'Look'; t.name = (r && r.name) || 'Something'; }   // 'Look · Night-lights'
     else if (t.kind === 'portal') { t.verb = o.verb || 'Enter'; t.name = o.name || 'Somewhere'; }   // 'Enter · Puddle's Grotto'
     else if (t.kind === 'secret') { const s = secrets.get(o.id); t.verb = (s && s.verb) || 'Look'; t.name = (s && s.label) || 'Something'; }   // 'Look · Something glowing'
@@ -245,7 +245,7 @@ export const TargetingMixin = {
   lockValid(t) {
     if (!t) return false;
     if (isBoss(t)) return !!(this.fight && this.fight.boss === t && !t.dying && this.fight.phase !== 'won');
-    return !!(t.alive && !t.removed && this.enemies.includes(t));
+    return !!(t.alive && !t.removed && t.targetable !== false && this.enemies.includes(t));
   },
   /** lock candidates: { o, ang (deg off the crosshair ray, 3D), yawOff (deg, + = left), dist (m from Pip), score }; the
    *  angles are measured from the crosshair ray's origin (lockEye: TP the camera), LOS from Pip's eye.
@@ -264,7 +264,7 @@ export const TargetingMixin = {
       if (!inCone || !this.lockLos(t)) return;
       out.push({ o: t, ang, yawOff, dist, score: ang + TC.lockDistW * dist - (boss ? TC.lockBossBonus : 0) });
     };
-    for (const en of this.enemies) if (en.alive && !en.removed && !(en.spawnT < 0.5) && !en.emerging) add(en, false);
+    for (const en of this.enemies) if (en.alive && !en.removed && !(en.spawnT < 0.5) && !en.emerging && en.targetable !== false) add(en, false);
     const b = this.fight && this.fight.boss;
     if (b && !b.dying && this.fight.phase !== 'won') add(b, true);
     out.sort((a, b2) => a.score - b2.score);
@@ -440,7 +440,7 @@ export const TargetingMixin = {
     const e = this.view.simEye(_se);
     let best = null, bd = Infinity;
     for (const en of this.enemies) {
-      if (!en.alive || en.removed || en.spawnT < 0.5 || en.emerging) continue;
+      if (!en.alive || en.removed || en.spawnT < 0.5 || en.emerging || en.targetable === false) continue;
       const p = this.lockPoint(en, _p), dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz), off = Math.abs(angDiff(v.yaw, yawOf(dx, dz)));
       if (d > TC.faceRange || off > TC.faceDeg * D2R || !this.lockLos(en)) continue;
       if (off < bd) { bd = off; best = en; }

@@ -267,7 +267,7 @@ export const CombatMixin = {
       const sc = ex + d * 0.02 - (o === lock ? 10 : 0);
       if (sc < bs) { bs = sc; m.target = o; m.rad = deg * D2R; }
     };
-    for (const e of this.enemies) if (e.alive) consider(e, false);
+    for (const e of this.enemies) if (e.alive && e.targetable !== false) consider(e, false);
     const b = this.fight && this.fight.boss;
     if (b && !b.dying) consider(b, true);
     return m;
@@ -323,45 +323,64 @@ export const CombatMixin = {
     if (v.bodyOut) { v.shake(TC.shakeTPHit); return; }
     if (!v.feel) v.shake(boss ? 0.3 : 0.22);
   },
+  /** one enemy (or a group's member `part`, S-042) against this step of the swing: landed, clinked or whiffed (an
+   *  unhittable target: an unlit ghost, hooks.hittable — a soft whoosh, no hit, no hit-stop), at most once per swing.
+   *  acc.stop / acc.hit collect the hit-stop and whether anything landed */
+  swordEnemy(e, part, s, mg, dmg, knock, C, acc) {
+    const pl = this.player, S = this.S, tgt = part || e;
+    if (tgt.lastSwing === pl.swingId) return;
+    s.mag = e === mg.target ? mg.rad : 0;
+    const hb = this.groundFields(part ? e.partHurtbox(part, _hb) : e.hurtbox(_hb), s, e);
+    if (!swordTest(hb, s)) return;
+    const cp = contact(hb, s, _v);
+    if (!this.swordLos(s, cp, null, hb)) return;
+    if (e.hittable === false) {
+      // the swing passes through: once per swing, the whoosh and nothing else (no EV.HIT, no hit-stop)
+      tgt.lastSwing = pl.swingId;
+      sfx('whoosh', { vol: 0.6 });
+      return;
+    }
+    const kd = this.knockDir(s, hb), ct = s.contactT;
+    // the source is Pip (the crab's guard faces Pip, as before); then the knockback is re-aimed along the aim, keeping
+    // the strength Enemy.hit gave it
+    const res = e.hit(dmg, s.ex, s.ez, knock, C, pl.swingId, part);
+    if (!res) return;                                        // not hittable this step: a later step of the swing may land
+    if (res !== 'clink' && !part && e.knock && e.knock.set) { const k = Math.hypot(e.knock.x, e.knock.y); e.knock.set(kd.x * k, kd.z * k); }
+    tgt.lastSwing = pl.swingId;
+    hudFields(e);
+    const p = this.fxPoint(s, cp);
+    if (res === 'clink') {
+      acc.stop = Math.max(acc.stop, TC.stopClink);
+      this.events.emit(EV.CLINK, { x: p.x, y: p.y, z: p.z, target: e, kind: s.kind, swingId: pl.swingId, contactT: ct });
+      sfx('hit'); this.fx.sparks(p.x, p.y + 0.1, p.z, 6, 0xffffff);
+      this.ui.floater(p, 'Clink!', '#e8f4ff', 18);
+      const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
+      pl.vel.set(-fx * 4, -fz * 4);
+      this.view.shake(TC.traumaClink / 0.75);
+    } else {
+      acc.hit = true;
+      e.lastHitKind = s.kind;
+      acc.stop = Math.max(acc.stop, res === 'dead' ? TC.stopKill : TC.stopEnemy);
+      this.events.emit(EV.HIT, { kind: 'enemy', swing: s.kind, swingId: pl.swingId, x: p.x, y: p.y, z: p.z, dmg, target: e, part, killed: res === 'dead', contactT: ct, knockX: kd.x, knockZ: kd.z, magnet: s.mag > 0 });
+      sfx('hit');
+      this.fx.sparks(p.x, p.y, p.z, 9, S.swordLevel >= 2 ? 0xffe27a : 0xfff4b0);
+    }
+  },
   resolveSword(dt = STEP) {
     const pl = this.player, S = this.S, s = this.swingState(dt, this._sw || (this._sw = {}));
     const C = s.kind === 'C';
     const dmg = (S.swordLevel >= 2 ? 2 : 1) + (C ? TC.dmgC : 0), knock = C ? TC.knockC : TC.knockAB;
-    const mg = this.magnetFor(s);
-    let stop = 0, hit = false, boss = false;
+    const mg = this.magnetFor(s), acc = this._swAcc || (this._swAcc = { stop: 0, hit: false });
+    acc.stop = 0; acc.hit = false;
+    let boss = false;
     for (const e of this.enemies) {
-      if (!e.alive || e.lastSwing === pl.swingId) continue;
-      s.mag = e === mg.target ? mg.rad : 0;
-      const hb = this.groundFields(e.hurtbox(_hb), s, e);
-      if (!swordTest(hb, s)) continue;
-      const cp = contact(hb, s, _v);
-      if (!this.swordLos(s, cp, null, hb)) continue;
-      const kd = this.knockDir(s, hb), ct = s.contactT;
-      // the source is Pip (the crab's guard faces Pip, as before); then the knockback is re-aimed along the aim, keeping
-      // the strength Enemy.hit gave it
-      const res = e.hit(dmg, s.ex, s.ez, knock, C, pl.swingId);
-      if (!res) continue;                                    // not hittable this step: a later step of the swing may land
-      if (res !== 'clink' && e.knock && e.knock.set) { const k = Math.hypot(e.knock.x, e.knock.y); e.knock.set(kd.x * k, kd.z * k); }
-      e.lastSwing = pl.swingId;
-      hudFields(e);
-      const p = this.fxPoint(s, cp);
-      if (res === 'clink') {
-        stop = Math.max(stop, TC.stopClink);
-        this.events.emit(EV.CLINK, { x: p.x, y: p.y, z: p.z, target: e, kind: s.kind, swingId: pl.swingId, contactT: ct });
-        sfx('hit'); this.fx.sparks(p.x, p.y + 0.1, p.z, 6, 0xffffff);
-        this.ui.floater(p, 'Clink!', '#e8f4ff', 18);
-        const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
-        pl.vel.set(-fx * 4, -fz * 4);
-        this.view.shake(TC.traumaClink / 0.75);
-      } else {
-        hit = true;
-        e.lastHitKind = s.kind;
-        stop = Math.max(stop, res === 'dead' ? TC.stopKill : TC.stopEnemy);
-        this.events.emit(EV.HIT, { kind: 'enemy', swing: s.kind, swingId: pl.swingId, x: p.x, y: p.y, z: p.z, dmg, target: e, killed: res === 'dead', contactT: ct, knockX: kd.x, knockZ: kd.z, magnet: s.mag > 0 });
-        sfx('hit');
-        this.fx.sparks(p.x, p.y, p.z, 9, S.swordLevel >= 2 ? 0xffe27a : 0xfff4b0);
-      }
+      if (!e.alive || e.targetable === false) continue;      // an underground burrower: never hit
+      // S-042 a group (a swarm): every member is a target of its own; the hit goes to the member struck
+      const parts = e.ai ? e.ai.hooks.parts(e) : null;
+      if (parts) { for (const m of parts) if (m.alive && e.alive) this.swordEnemy(e, m, s, mg, dmg, knock, C, acc); }
+      else this.swordEnemy(e, null, s, mg, dmg, knock, C, acc);
     }
+    let stop = acc.stop, hit = acc.hit;
     const b = this.fight && this.fight.boss;
     if (b && !b.dying && b.lastSwing !== pl.swingId) {
       s.mag = b === mg.target ? mg.rad : 0;
@@ -528,36 +547,39 @@ export const CombatMixin = {
     // world dizzy stars only while Pip's body is on screen (never at the FP eye)
     if (this.view.bodyVisible && Math.random() < 0.3) this.fx.sparkle(pl.pos.x + Math.sin(this.time * 8) * 0.5, pl.pos.y + 1.0, pl.pos.z + Math.cos(this.time * 8) * 0.5, 0xfff070, 1, 0.05);
     if (pl.dizzyT > 1.9 && !this.trans) {
+      let wakeToast = null;
       this.fadeOutIn(0.7, () => {
-        const S = this.S;
+        const S = this.S, ret = this.fight && this.fight.returnAt;
         if (this.fight) this.endFight(true);
         for (const e of this.enemies) e.remove();
         for (const p of this.projectiles) p.pop(false);
         this.enemies = []; this.projectiles = [];
         S.hp = S.maxHp;
-        const w = wakeSpot(this.world);
-        pl.place(w.x, w.z, w.facing);
+        const w = wakeSpot(this.world), at = ret || w;
+        wakeToast = at.toast;
+        pl.place(at.x, at.z, at.facing);
         pl.iframes = 1.5;
-        this.view.setLook(w.facing, this.defaultPitch()); // under the fade: wake up looking north (home), nothing visible pops
+        this.view.setLook(at.facing, this.defaultPitch()); // under the fade: wake up looking north (home), nothing visible pops
         this.view.snap();
         this.clock.resetPhase();
         this.ui.setDizzy(false);
         this.updateMusic(true);
-        if (this.realms) this.realms.lastSpawn = w.spawn;
+        if (this.realms && !ret) this.realms.lastSpawn = w.spawn;
         this.events.emit(EV.RESPAWN, {});
-      }, () => this.ui.toast(wakeSpot(this.world).toast));
+      }, () => this.ui.toast(wakeToast || wakeSpot(this.world).toast));
     }
   },
   killEnemy(e) {
     e.removed = true;
     if (e.hp < 0) e.hp = 0;
     const y = e.pos.y + e.altCur + (e.hop || 0);
-    const def = e.def || {}, col = def.poof ?? 0xffffff, gems = def.gems || GEMS;
+    const def = e.def || {}, col = def.poof ?? 0xffffff, gems = (e.ai && e.ai.hooks.gems(e)) || def.gems || GEMS;
     this.fx.poof(e.pos.x, y + 0.2, e.pos.z, col, 12);
     sfx('enemyDie');
     this.events.emit(EV.KILL, { type: e.type, x: e.pos.x, y, z: e.pos.z, swing: e.lastHitKind || null, target: e });
     this.view.shake(TC.traumaKill / 0.75);
     e.remove();
+    if (e.ai) e.ai.hooks.onPoof(e, this);   // a splitter's children (js/ai/splitter.js)
     if (!e.minion || Math.random() < 0.5) {
       const S = this.S;
       if (Math.random() < gems.chance) this.pickups.push(new Pickup('gem', e.pos.x, e.pos.z, { value: pick(gems.values) }));

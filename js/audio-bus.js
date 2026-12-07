@@ -25,6 +25,9 @@ const claim = (...names) => call('claim', names);
 export const STEP_NAME = { grass: 'step_grass', dirt: 'step_dirt', sand: 'step_sand', snow: 'step_snow', wood: 'step_wood', stone: 'step_stone', water: 'step_wade' };
 // boss TELEGRAPH kinds → their wind-up cue
 export const BOSS_CUE = { slam: 'windSlam', shot: 'windShot', charge: 'windCharge', lunge: 'windLunge', leap: 'windLeap', summon: 'windSummon', ring: 'windRing' };
+// the enemy species with a wind-up cue of their own (windup_<type>); any other species winds up with its attack kind's
+// boss cue (BOSS_CUE), so a new species always has a sound with its tell
+const OWN_WINDUP = new Set(['slime', 'mushroom', 'bat', 'bee', 'crab', 'snowpuff']);
 // every old direct-call name an event may claim (they wait for the end of the task before playing)
 const CLAIMABLE = ['step', 'splash', 'jump', 'land', 'landHeavy', 'swing', 'hit', 'bossHit', 'bubble', 'snow', 'pop', 'bush', 'pot', 'enemyDie', 'hurt', 'dash', 'coin', 'heart', 'seed', 'fanfare', 'potion', 'chest', 'death'];
 
@@ -77,7 +80,9 @@ export function bindAudio(game) {
     const s = p.source, o = at(p);
     if (p.ring) return;                                   // a ring that just spawned: its rumble rides it (SHOCKWAVE)
     if (p.announce) { go('telegraph', 'announce', o); return; }
-    if (s && s.type && !s.arena) { go('telegraph', 'windup_' + s.type, { ...o, dur: s.windDur || p.t }); return; }
+    // S-042: an archetype with a wind-up sound of its own (module.cue: the swarm's rising buzz, the ghost's glass chime)
+    if (s && s.ai && s.ai.cue && !s.arena) { go('telegraph', s.ai.cue, { ...o, dur: s.windDur || p.t }); return; }
+    if (s && s.type && !s.arena && (OWN_WINDUP.has(s.type) || !BOSS_CUE[p.kind])) { go('telegraph', 'windup_' + s.type, { ...o, dur: s.windDur || p.t }); return; }
     const cue = BOSS_CUE[p.kind];
     if (cue) go('telegraph', cue, { ...o, dur: (s && s.windDur) || p.t, vol: 1.1 });
   });

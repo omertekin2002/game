@@ -26,6 +26,7 @@ import { toonMat, sharedOutline, meshWithOutline } from './toon.js';
 import { seedBuilt } from './models.js';
 import { item as itemDef, give as giveItem } from './items.js';
 import { bossBody } from './bosses.js';
+import { BOSS_DEFS, handoverSceneId } from './boss/defs.js';
 import { rand, pick, Ease, clamp, lerp, len2, yawOf, angDiff, dampAngle, fwdXZ, rightXZ } from './util.js';
 import { EV } from './events.js';
 import { view as TV } from './tune.js';
@@ -34,7 +35,7 @@ import { apply, test } from './cond.js';
 import { t } from './text/index.js';
 import { makeModel } from './assets.js';
 import { shotIn, shotOut } from './view/shots.js';
-import { MAX_RUN, NO_REPLAY, PERSIST_EVENTS, SceneRun, allScenes, blocks, canStart, firstLineAt, getScene, isSceneEvent, stepKind } from './scenes.js';
+import { MAX_RUN, NO_REPLAY, PERSIST_EVENTS, SceneRun, allScenes, blocks, canStart, firstLineAt, getScene, isSceneEvent, sceneSeen, stepKind } from './scenes.js';
 
 const D2R = Math.PI / 180;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3();
@@ -238,11 +239,11 @@ export const CutsceneMixin = {
     else if (c.type === 'scene') this.updateScene(dt);
   },
   // ------------------------------------------------------------------ the Catchers' handover (S-005, a scene since S-034)
-  /** play Catcher `b`'s handover scene (handover-<id>, js/content/scenes/home.js) once it has sat down (fight.js
-   *  onBossDefeated); `resume`: a Talk on a save with a beaten Catcher and no seed (mid-scene, or migrated from v2–v6)
+  /** play boss `b`'s handover scene (a Catcher's handover-<id>, js/content/scenes/home.js; any other def's
+   *  handover.scene or the built handover-<short>, js/boss/rules.js) once it has sat down (fight.js onBossDefeated); `resume`: a Talk on a save with a beaten Catcher and no seed (mid-scene, or migrated from v2–v6)
    *  plays it from the two shot and its first line, whatever its `when` says → started (or queued) */
   startHandover(b, { resume = false } = {}) {
-    const def = getScene('handover-' + b.id);
+    const def = getScene(handoverSceneId(b.def || BOSS_DEFS[b.id] || { id: b.id }));
     if (!def || this.cutscene || this.player.state === 'dizzy') return false;
     return resume ? this.playScene(def.id, { force: true, at: firstLineAt(def) }) : this.playScene(def.id);
   },
@@ -470,6 +471,14 @@ export const SCENE_EVENTS = {
   face() {},
   /** a quest step (S-036, quests-mod.js): routes through the validated setter (never clears) */
   quest(game, step) { const q = game.quests; if (step.step !== null && q && typeof q.set === 'function') q.set(step.id, step.step); },
+  /** a dungeon entity opened for good (a boss handover's `open` reward, S-045): S.dungeons[<dungeon>].open[<id>] = true,
+   *  the dungeon being step.dungeon or the loaded realm (the dungeon runtime, S-050, reads it) */
+  open(game, step) {
+    const S = game.S, id = step.id, d = step.dungeon || (game.world && game.world.realm) || 'home';
+    if (!S || typeof id !== 'string' || !id) throw new Error('scenes: open needs an entity id');
+    const D = (S.dungeons = S.dungeons || {}), x = (D[d] = D[d] || {});
+    x.open = { ...(x.open || {}), [id]: true };
+  },
 };
 /** the handler of an emit name, or null */
 export const sceneEvent = (name) => (isSceneEvent(name) ? SCENE_EVENTS[name] || (name.startsWith('sfx.') ? SCENE_EVENTS['sfx.*'] : null) : null) || null;
@@ -493,16 +502,27 @@ export const SceneMixin = {
     const near = this.enemies.some((e) => e.alive && !e.removed && len2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < SC.calmR);
     const calm = !(f && f.phase !== 'won') && !ui.dlg && !ui.shop && !(ui.menu && ui.menu !== ignoreMenu) && pl.grounded !== false &&
       pl.state !== 'dizzy' && pl.state !== 'item' && pl.state !== 'frozen' && !near && !this.trans && !this.cutscene;
-    return { calm, realm: 'home', region: this.curRegion, hour: S ? (S.tod || 0) * 24 : 12 };
+    const W = this.world, realm = (W && W.realm) || 'home';
+    const ri = W && typeof W.regionAt === 'function' ? W.regionAt(pl.pos.x, pl.pos.z) : this.curRegion;
+    const R = W && W.regions && W.regions[ri];
+    const region = (R && R.id) ?? (realm === 'home' ? ri : null);
+    return { calm, realm, region, hour: S ? (S.tod || 0) * 24 : 12 };
   },
   /** a start fired (event:<EV name>): queue every scene with that start whose `when` holds (for BOSS_DEFEATED: ignore
-   *  rematches and match the defeated boss so another Catcher's unfinished handover never plays in this arena) */
+   *  rematches, queue the defeated boss's configured handover.scene even if start: 'call', and match the defeated boss
+   *  so another boss's unfinished handover never plays in this arena) */
   sceneTrigger(start, payload) {
     if (this.state !== 'play' || !this.S) return;
     if (start === 'event:BOSS_DEFEATED' && payload && payload.rematch) return;
     const ctx = { ...this.sceneCtx(), calm: true };
+    const bossDef = start === 'event:BOSS_DEFEATED' && payload && payload.id ? BOSS_DEFS[payload.id] : null;
+    const hid = bossDef && bossDef.handover ? handoverSceneId(bossDef) : null;
+    if (hid) {
+      const hdef = getScene(hid);
+      if (hdef && !test(this.S, 'flag:handover:' + payload.id, ctx) && !sceneSeen(hdef, this.S) && test(this.S, hdef.when ?? null, ctx)) this.playScene(hdef.id);
+    }
     for (const def of allScenes()) {
-      if (def.start !== start) continue;
+      if (def.start !== start || def.id === hid) continue;
       if (start === 'event:BOSS_DEFEATED' && payload && payload.id) {
         const bosses = Object.values(def.cast || {}).filter((v) => v.startsWith('boss:'));
         if (bosses.length && !bosses.includes('boss:' + payload.id)) continue;
@@ -677,6 +697,7 @@ export const SceneMixin = {
     const ref = c.def.cast && Object.hasOwn(c.def.cast, who) ? c.def.cast[who] : who;
     const m = /^(boss|npc):(.+)$/.exec(ref || '');
     if (m && m[1] === 'boss' && BOSSES[m[2]]) return { name: BOSSES[m[2]].name, portrait: BOSSES[m[2]].key };
+    if (m && m[1] === 'boss' && Object.hasOwn(BOSS_DEFS, m[2])) return { name: BOSS_DEFS[m[2]].name, portrait: BOSS_DEFS[m[2]].model };
     const n = m && m[1] === 'npc' ? NPCS.find((x) => x.id === m[2]) : null;
     return n ? { name: n.name, portrait: n.key } : {};
   },
@@ -696,7 +717,7 @@ export const SceneMixin = {
     if (i < 0) return null;
     const kind = ref.slice(0, i), id = ref.slice(i + 1);
     if (kind === 'boss') {
-      const b = this.bosses[id], a = W.arenas && W.arenas[id];
+      const b = this.bosses[id], a = this.arenaOf(id);
       if (b) return out.set(b.pos.x, b.arena.h + b.height * 0.55, b.pos.z);
       return a ? out.set(a.x, a.h + 1.5, a.z) : null;
     }

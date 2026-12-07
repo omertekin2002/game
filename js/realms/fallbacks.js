@@ -20,6 +20,8 @@ const MESH = 'F-mesh';
 const LABEL = 'F-canvas:the text label alone (touch button, key cap; js/touch.js, js/hud/keys.js)';
 /** a region icon without its art: the coloured badge with a simple glyph (js/world-mod.js drawIconFallback) */
 const BADGE = 'F-canvas:coloured badge with a simple glyph (js/world-mod.js drawIconFallback)';
+/** a Bestiary card (S-046): a #f4e9c4 cream disc with the creature's shipped sprite (its initial without one) */
+const CARD = 'F-canvas:cream disc with the shipped sprite (js/hud/journal-best.js cardHtml)';
 /** an NPC portrait: the dialogue box hides it; the journal shows the speaker's initial on a cream disc */
 const portrait = (ch) => 'F-glyph:' + ch;
 
@@ -195,6 +197,15 @@ export const FALLBACKS = {
   'ui.pictos': 'F-none',                       // as action_icons, for the pic_* keys
   'ui.icons_journal': 'F-glyph:✎ ◆ ♞ ❦ ⌖ ✿ ✲ · ‥ ✉ ✺ ↺',   // S-037b: one per cell, each caller's glyph (js/hud/icons.js)
   'ui.ui_journal_cover': 'F-canvas:CSS two-page spread (js/hud/journal.js)',   // S-037b
+  'ui.card_slime': CARD,   // S-046
+  'ui.card_mushroom': CARD,
+  'ui.card_bat': CARD,
+  'ui.card_bee': CARD,
+  'ui.card_crab': CARD,
+  'ui.card_snowpuff': CARD,
+  'ui.card_boss_shroom': CARD,
+  'ui.card_boss_crab': CARD,
+  'ui.card_boss_frost': CARD,
 };
 
 /** the code's kind: 'home' | 'flat' | 'canvas' | 'mesh' | 'glyph' | 'none', or null when it is not a valid code */

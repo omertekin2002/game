@@ -6,10 +6,11 @@ import { actors as TA } from '../tune.js';
 import { projectileBuilt } from '../models.js';
 import { projectileMat, sharedOutline, meshWithOutline } from '../toon.js';
 
-/** a flat throw at Pip's chest (flight clamp(d / snowK, flight), apex ≲ 1.6 m over the eye) with a landing reticle */
-function throwSnowball(e, d) {
-  const pl = G.player, g = 9, P = e.p;
-  const x0 = e.pos.x, y0 = e.pos.y + e.altCur + 1.05, z0 = e.pos.z;
+/** a flat throw at Pip's chest (flight clamp(d / snowK, flight), apex ≲ 1.6 m over the eye) with a landing reticle,
+ *  from h m over the body origin (the kiter's lob uses it too, with the TUNE numbers) */
+export function throwSnowball(e, d, P = e.p, h = 1.05) {
+  const pl = G.player, g = 9;
+  const x0 = e.pos.x, y0 = e.pos.y + e.altCur + h, z0 = e.pos.z;
   const T = clamp(d / P.snowK, P.flight[0], P.flight[1]);
   const yT = pl.pos.y + 0.5, ang = Math.atan2(pl.pos.x - x0, pl.pos.z - z0);
   const vy = (g * T) / 2 + (yT - y0) / T;

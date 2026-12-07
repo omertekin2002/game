@@ -45,6 +45,14 @@ export default {
   'ui.ask.shellby.pre': 'Hmm, let me think, dear...',
   'ui.ask.nothing.home': 'There\'s still plenty asleep on Starseed Isle, dear.',
   'ui.ask.done.home': 'The isle is all yours, dear. Go and enjoy it.',
+  // the Bestiary tab (S-046, js/hud/journal-best.js)
+  'ui.best.creatures': 'Creatures',
+  'ui.best.guardians': 'Guardians',
+  'ui.best.count': '{n} of {total}',
+  'ui.best.seen': 'Seen',
+  'ui.best.poofed': 'Poofed × {n}',
+  'ui.best.calmed': 'Calmed × {n}',
+  'ui.best.unknown': '???',
   'ui.pause.journal': 'Field Notes',
   'ui.map.tab.map': 'Map',
   'ui.realm.home': 'Starseed Isle',
@@ -52,5 +60,6 @@ export default {
   // Hoot's margin notes: hoot.margin.<tab>.<act> (js/cond.js act)
   'hoot.margin.quests.1': 'Every quest ends somewhere. I have checked most of them.',
   'hoot.margin.items.1': 'A satchel holds everything. Probably. I have not checked the bottom.',
+  'hoot.margin.bestiary.1': 'Nobody here is scary. I checked under the beds.',
   'hoot.margin.lore.1': 'History is just yesterday with better handwriting.',
 };

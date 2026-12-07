@@ -14,7 +14,7 @@
 //    One leading `!` negates any atom (S-032b): parse sets `neg` and test inverts it. `!!x` is an unknown atom.
 //  setQuestStep(fn): the `quest:` atoms read a quest's step through fn(S, id) (S-036: js/quests.js stepOf, so an adapter
 //    quest's derived step counts; quests.js imports this module, so it hands the hook in rather than being imported).
-import { CFG, REGIONS, SEED_ORDER, errands, progress, rematch, shop } from './data.js';
+import { CFG, REGIONS, SEED_ORDER, errands, progress, rematch, setCondTest, shop } from './data.js';
 import { TRAVEL_KEY } from './content/registry.js';
 import { matchFlag } from './content/flags.js';
 import { count as itemCount, give as giveItem, take as takeItem, takeable } from './items.js';
@@ -69,8 +69,9 @@ const COUNTS = {
   gems: (S) => S.coins || 0,
   // S-032b: the shipped helpers (js/data.js), read the same way the tracker and the shop read them
   carried: (S) => (isObj(S.seeds) ? progress.carried(S) : 0),   // Starseeds carried, not yet placed (S.seeds[x] === 1)
-  rematches: (S) => rematch.count(S),
-  plushies: (S) => shop.plushies(S),
+  // the three guardians' (S-045: the tracker counts every boss def; these keep home's "every guardian" / "all three")
+  rematches: (S) => rematch.guardians(S),
+  plushies: (S) => shop.guardianPlushies(S),
   plushStock: (S) => shop.inStock(S),
 };
 
@@ -297,3 +298,6 @@ export function apply(S, effects, ctx = {}) {
   }
   return out;
 }
+
+// a plushie row's `when` (js/data.js plushieRows, S-045) runs through test(); data.js cannot import this module back
+setCondTest(test);

@@ -196,5 +196,15 @@ window.ASSET_MANIFEST = {
     // js/hud/icons.js; fallback: each caller's glyph) and its cover painting (js/hud/journal.js; fallback: the CSS spread)
     icons_journal: { src: 'assets/ui/icons_journal.webp', atlas: 'assets/ui/icons_journal.json' },
     ui_journal_cover: { src: 'assets/ui/ui_journal_cover.webp' },
+    // S-046 the Bestiary's painted cards (384², core; js/hud/journal-best.js; fallback: a cream disc with the sprite)
+    card_slime: { src: 'assets/ui/cards/card_slime.webp' },
+    card_mushroom: { src: 'assets/ui/cards/card_mushroom.webp' },
+    card_bat: { src: 'assets/ui/cards/card_bat.webp' },
+    card_bee: { src: 'assets/ui/cards/card_bee.webp' },
+    card_crab: { src: 'assets/ui/cards/card_crab.webp' },
+    card_snowpuff: { src: 'assets/ui/cards/card_snowpuff.webp' },
+    card_boss_shroom: { src: 'assets/ui/cards/card_boss_shroom.webp' },
+    card_boss_crab: { src: 'assets/ui/cards/card_boss_crab.webp' },
+    card_boss_frost: { src: 'assets/ui/cards/card_boss_frost.webp' },
   },
 };

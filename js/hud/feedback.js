@@ -69,7 +69,7 @@ export class Feedback {
     this.lastHit = new Map();     // enemy → time of the last hit (pips for 2 s)
     this.time = 0;
     this.writes = 0;
-    this._out = []; this._g = null;
+    this._out = []; this._parts = [null, null, null]; this._aimPart = null; this._g = null;
     this._hitFn = (t, e) => { if (this.time - t > TH.pipHold || !e.alive) this.lastHit.delete(e); else this.addPip(e); };
   }
   // ------------------------------------------------------------------ events (render-side record only)
@@ -197,60 +197,103 @@ export class Feedback {
     if (this.speedO !== so) { this.speedO = so; this.writes += sty(this.speed, 'opacity', String(so)); }
     return this.writes;
   }
-  /** live enemies within the pip distance (cheap: a squared-distance test per enemy) */
+  /** live enemies within the pip distance (checks live member hurtboxes for group enemies like swarms) */
   nearCount(g) {
     const pl = g.player.pos, d2 = TH.pipDist * TH.pipDist, E = g.enemies;
     let n = 0;
-    for (let i = 0; i < E.length; i++) { const e = E[i]; if (!e.alive) continue; const dx = e.pos.x - pl.x, dz = e.pos.z - pl.z; if (dx * dx + dz * dz <= d2) n++; }
+    for (let i = 0; i < E.length; i++) {
+      const e = E[i]; if (!e.alive) continue;
+      const parts = e.ai && e.ai.hooks.parts(e);
+      if (parts) {
+        for (let j = 0; j < parts.length; j++) {
+          const m = parts[j]; if (!m.alive) continue;
+          const dx = m.pos.x - pl.x, dz = m.pos.z - pl.z;
+          if (dx * dx + dz * dz <= d2) { n++; break; }
+        }
+        continue;
+      }
+      const dx = e.pos.x - pl.x, dz = e.pos.z - pl.z;
+      if (dx * dx + dz * dz <= d2) n++;
+    }
     return n;
   }
-  /** an enemy inside sword reach and the swing cone (approximate, HUD only: the hit test is WP4's) */
+  /** an enemy (or a group's live member) inside sword reach and the swing cone (approximate, HUD only: the hit test is WP4's) */
   inReach(g) {
-    const pl = g.player, v = g.view, rr = (pl.reach || 1.6) + 0.3, E = g.enemies;
+    const pl = g.player, v = g.view, rr = (pl.reach || 1.6) + 0.3, cone = TH.reachCone * D2R, E = g.enemies;
     for (let i = 0; i < E.length; i++) {
       const e = E[i];
-      if (!e.alive) continue;
+      if (!e.alive || e.targetable === false) continue;
+      const parts = e.ai && e.ai.hooks.parts(e);
+      if (parts) {
+        for (let j = 0; j < parts.length; j++) {
+          const m = parts[j];
+          if (!m.alive) continue;
+          const h = e.partHurtbox(m, _hb), dx = h.x - pl.pos.x, dz = h.z - pl.pos.z, d = Math.hypot(dx, dz);
+          if (d > rr + (h.r || 0.4) || Math.abs(wrap(Math.atan2(dx, dz) - v.aimYaw)) > cone) continue;
+          if (h.y0 > pl.pos.y + 2.2 || h.y1 < pl.pos.y - 0.2) continue;
+          return true;
+        }
+        continue;
+      }
       const dx = e.pos.x - pl.pos.x, dz = e.pos.z - pl.pos.z, d = Math.hypot(dx, dz);
       if (d > rr + (e.r || 0.4)) continue;
-      if (Math.abs(wrap(Math.atan2(dx, dz) - v.aimYaw)) > TH.reachCone * D2R) continue;
+      if (Math.abs(wrap(Math.atan2(dx, dz) - v.aimYaw)) > cone) continue;
       const h = hb(e);
       if (h && (h.y0 > pl.pos.y + 2.2 || h.y1 < pl.pos.y - 0.2)) continue;
       return true;
     }
     return false;
   }
-  /** the enemy nearest the crosshair ray within 8 m and 10° (cheap: ≤ 8 enemies) */
+  /** the enemy nearest the crosshair ray within 8 m and 10° (checks live member hurtboxes for group enemies and
+   *  remembers the aimed member in _aimPart for pipFrame projection) */
   aimed(g) {
     const pl = g.player, v = g.view, E = g.enemies;
-    let best = null, ba = TH.aimDeg * D2R;
+    let best = null, bestPart = null, ba = TH.aimDeg * D2R;
     for (let i = 0; i < E.length; i++) {
       const e = E[i];
-      if (!e.alive) continue;
+      if (!e.alive || e.targetable === false) continue;
+      const parts = e.ai && e.ai.hooks.parts(e);
+      if (parts) {
+        for (let j = 0; j < parts.length; j++) {
+          const m = parts[j];
+          if (!m.alive) continue;
+          const h = e.partHurtbox(m, _hb), dx = h.x - pl.pos.x, dz = h.z - pl.pos.z, d = Math.hypot(dx, dz);
+          if (d > TH.pipDist) continue;
+          const a = Math.abs(wrap(Math.atan2(dx, dz) - v.aimYaw)) - Math.atan((h.r || 0.4) / Math.max(d, 0.3));
+          if (a < ba) { ba = a; best = e; bestPart = m; }
+        }
+        continue;
+      }
       const dx = e.pos.x - pl.pos.x, dz = e.pos.z - pl.pos.z, d = Math.hypot(dx, dz);
       if (d > TH.pipDist) continue;
       const a = Math.abs(wrap(Math.atan2(dx, dz) - v.aimYaw)) - Math.atan((e.r || 0.4) / Math.max(d, 0.3));
-      if (a < ba) { ba = a; best = e; }
+      if (a < ba) { ba = a; best = e; bestPart = null; }
     }
+    this._aimPart = bestPart;
     return best;
   }
-  /** a pip candidate (live, in the world, not listed yet, at most 3) */
-  addPip(e) {
+  /** a pip candidate (live, in the world, not listed yet, at most 3); optional group member `part` anchors projection */
+  addPip(e, part = null) {
     const out = this._out, g = this._g;
-    if (e && e.alive !== false && !e.removed && out.length < 3 && out.indexOf(e) < 0 && g.enemies.indexOf(e) >= 0) out.push(e);
+    if (e && e.alive !== false && !e.removed && out.length < 3 && out.indexOf(e) < 0 && g.enemies.indexOf(e) >= 0) {
+      this._parts[out.length] = part && part.alive ? part : null;
+      out.push(e);
+    }
   }
   pipFrame(g, W, H, calm, near) {
     const v = g.view, pl = g.player, lock = v.lockTarget, out = this._out, u = this.ui.u;
     out.length = 0;
     if (!calm) {
       this.addPip(lock);
-      if (near > 0) this.addPip(this.aimed(g));
+      if (near > 0) this.addPip(this.aimed(g), this._aimPart);
       if (this.lastHit.size) this.lastHit.forEach(this._hitFn);
     }
     for (let i = 0; i < 3; i++) {
-      const P = this.pips[i], e = out[i];
+      const P = this.pips[i], e = out[i], part = this._parts[i];
       let x = 0, y = 0, ok = false;
       if (e) {
-        const d = Math.hypot(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z), h = (d <= TH.pipDist || e === lock) ? hb(e) : null;
+        const h0 = part && part.alive && typeof e.partHurtbox === 'function' ? e.partHurtbox(part, _hb) : hb(e);
+        const d = h0 ? Math.hypot(h0.x - pl.pos.x, h0.z - pl.pos.z) : Infinity, h = (d <= TH.pipDist || e === lock) ? h0 : null;
         const s = h && project(at(h.x, h.y1 + TH.pipLift, h.z), _scr);
         // on screen or just past its edge (a tall enemy close by): just above the head, kept inside the free area
         if (s && !s.behind && Math.abs(s.ndcX) <= 1.15 && s.ndcY <= 1.6 && s.ndcY >= -1.15) {

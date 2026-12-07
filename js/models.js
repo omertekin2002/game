@@ -1,8 +1,9 @@
 // Procedural character models (rigged as nested pivot groups) matching the 2D sprite designs.
 import * as THREE from 'three';
 import { GB, toonMat, sharedOutline } from './toon.js';
-import { starShape, heartShape } from './props.js';
+import { starShape, heartShape, chestParts } from './props.js';
 import { TAU } from './util.js';
+import { ENEMY } from './data.js';
 
 const INK = 0x2a1a12;
 
@@ -232,8 +233,35 @@ export function enemyDef(type) {
         return buildRig([{ name: 'body', pivot: [0, 0, 0], b: body }, { name: 'top', parent: 'body', pivot: [0, 0.7, 0], b: top }]);
       }
     }
+    // S-042 the mimic's disguise (js/ai/mimic.js): the shipped chest (props.js chestParts, the coin chest) with its lid on
+    // a hinge node and two tiny eye glints peeking from under the lid (the mimic shows them only inside light)
+    if (type === 'mimic_chest') return mimicChestRig();
+    // the debug test species (S-041, js/ai/test-species.js; ?debug only): a blob in their archetype's tint
+    const d = ENEMY[type];
+    if (d && d.realm === 'debug' && Number.isInteger(d.tint)) return blobRig(d.tint);
     return null;
   });
+}
+/** the mimic's chest rig: body, lid (hinged at its back-top edge, like scatter.buildChests) and eyes */
+export function mimicChestRig() {
+  const p = chestParts(false), hinge = [0, 0.56, -0.35];
+  // the lid is authored round its hinge: moved into model space so the rig's pivot puts it back
+  for (const g of [p.lid.geo, p.lid.ol]) if (g) { g.translate(hinge[0], hinge[1], hinge[2]); g.computeBoundingSphere(); g.computeBoundingBox(); }
+  const eyes = new GB();
+  for (const sd of [-1, 1]) eyes.sphere(0.035, 0xfff3a0, { x: sd * 0.2, y: 0.53, z: 0.365, sy: 0.7, glow: 1, ws: 8, hs: 6, outline: false });
+  const built = (b) => ({ build: () => b });
+  return buildRig([
+    { name: 'body', pivot: [0, 0, 0], b: built(p.body) },
+    { name: 'lid', parent: 'body', pivot: hinge, b: built(p.lid) },
+    { name: 'eyes', parent: 'body', pivot: [0, 0.53, 0.36], b: eyes, noShadow: true },
+  ]);
+}
+/** a 0.8 m rounded blob of one colour with two dot eyes (the debug test species) */
+export function blobRig(color) {
+  const body = new GB(), face_ = new GB();
+  body.sphere(0.4, color, { y: 0.38, sy: 0.95, ws: 20, hs: 14 });
+  face(face_, { y: 0.5, z: 0.365, dx: 0.12, r: 0.05, blush: false, smile: false });
+  return buildRig([{ name: 'body', pivot: [0, 0, 0], b: body }, { name: 'face', parent: 'body', pivot: [0, 0, 0], b: face_ }]);
 }
 
 // ---------------------------------------------------------------- NPCs

@@ -3,7 +3,7 @@
 // combat.js, targeting.js, interact.js, fight.js, cutscenes.js, ambient.js, spawn.js and debug/debug.js.
 import * as THREE from 'three';
 import { G, music, musicLayer, audioInit, store } from './core.js';
-import { CFG, SAVE_KEY, SAVE_BAK_KEY, NPCS, SEED_ORDER, SEEDS, HANDOVER, progress } from './data.js';
+import { CFG, SAVE_KEY, SAVE_BAK_KEY, NPCS, SEED_ORDER, SEEDS, HANDOVER, progress, rematch } from './data.js';
 import { HOME_REALM, SAVE_VERSION, freshState, loadSave } from './save.js';
 import { REALMS } from './realms/index.js';
 import { RealmManager } from './realms/manager.js';
@@ -320,21 +320,21 @@ export class Game {
     this.ui.bossBar(null);
     for (const id in this.vines) { const v = this.vines[id]; v.k = v.target = 0; v.g.visible = false; }
   }
-  /** home's actors from the save (startSession, and a realm swap back to home: realms/manager.js): the guardians awake
-   *  in their arenas, the Catchers sat after their handover, the rematch guardians napping after the bloom and the seeds
-   *  dropped but not picked up. A world without an arena for a guardian (another realm) has none of them */
+  /** the loaded realm's actors from the save (startSession, and every realm swap: realms/manager.js): the bosses awake in
+   *  their arenas (fight.js realmBosses: the defs of this realm whose anchor is in W.arenas), the Catchers sat after their
+   *  handover, the rematch guardians napping after the bloom and home's seeds dropped but not picked up */
   spawnWorldActors() {
-    const S = this.S, W = this.world;
-    const arena = (id) => !!(W.arenas && W.arenas[id]);
-    for (const id of SEED_ORDER) if (!S.bosses[id] && arena(id)) this.bosses[id] = new Boss(id, W.arenas[id]);
-    // a Catcher beaten before the bloom sits in its arena after its handover (S-005), 3 m from the centre toward the entrance
-    for (const id of SEED_ORDER) if (S.bosses[id] && !S.ending && HANDOVER[id] && arena(id)) this.bosses[id] = this.satBoss(id);
+    const S = this.S, here = this.realmBosses();
+    for (const [id, a] of here) if (!S.bosses[id]) this.bosses[id] = new Boss(id, a);
+    // a boss beaten with a handover sits in its arena after it (S-005; data.js rematch.sits: a Catcher until the bloom,
+    // any other def until it naps, S-045), 3 m from the centre toward the entrance
+    for (const [id] of here) if (S.bosses[id] && rematch.sits(S, id)) this.bosses[id] = this.satBoss(id);
     this.spawnRematches(true);   // after the bloom, the beaten guardians nap in their arenas for a rematch (fight.js)
     this.spawnMissingSeeds();
   }
-  /** a Catcher sitting after its handover (S-005; Continue before the bloom): the arena centre moved 3 m toward its entrance */
+  /** a boss sitting after its handover (S-005; Continue before it naps): the arena centre moved 3 m toward its entrance */
   satBoss(id) {
-    const a = this.world.arenas[id], b = new Boss(id, a, { sat: true });
+    const a = this.arenaOf(id), b = new Boss(id, a, { sat: true });
     const dx = a.outside.x - a.x, dz = a.outside.z - a.z, l = Math.hypot(dx, dz) || 1;
     b.pos.set(a.x + (dx / l) * 3, a.h, a.z + (dz / l) * 3);
     b.prev.copy(b.pos);
@@ -366,7 +366,8 @@ export class Game {
     S.realm = o.realm;
     S.px = o.px; S.pz = o.pz;
     if (o.own) { S.facing = this.view.yaw; S.pitch = +this.view.pitch.toFixed(4); } else { S.facing = o.facing; S.pitch = 0; }
-    if (this.fight && this.fight.phase !== 'won' && W.arenas && W.arenas[this.fight.id]) { S.px = W.arenas[this.fight.id].outside.x; S.pz = W.arenas[this.fight.id].outside.z; }
+    const fa = this.fight && this.fight.phase !== 'won' ? this.fight.arena : null;
+    if (fa && fa.outside) { S.px = fa.outside.x; S.pz = fa.outside.z; }
     return S;
   }
   save(quiet) {
@@ -431,7 +432,8 @@ export class Game {
   enemyColliders(e) {
     const out = this._edyn || (this._edyn = []);
     out.length = 0;
-    for (const o of this.enemies) if (o !== e && o.alive && len2(o.pos.x - e.pos.x, o.pos.z - e.pos.z) < 2) out.push({ x: o.pos.x, z: o.pos.z, r: o.r * 0.8 });
+    // a group (S-042 swarm) has no body at its centre: nothing bumps into it
+    for (const o of this.enemies) if (o !== e && o.alive && o.targetable !== false && !o.group && len2(o.pos.x - e.pos.x, o.pos.z - e.pos.z) < 2) out.push({ x: o.pos.x, z: o.pos.z, r: o.r * 0.8 });
     return out;
   }
   // ground surface queries live on the world (world-collide.js, WP3); these delegates keep the old Game API

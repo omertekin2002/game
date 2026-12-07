@@ -14,6 +14,7 @@ import ui from './en/ui.js';
 import quests from './en/quests.js';
 import items from './en/items.js';
 import lore from './en/lore.js';
+import best from './en/best.js';
 
 const TEXT = new Map();
 const KEYS = new Set(KEY_TOKENS);
@@ -57,4 +58,4 @@ export async function loadText(short) {
   return addText(mod.default);
 }
 
-for (const table of [home, ui, quests, items, lore]) addText(table);
+for (const table of [home, ui, quests, items, lore, best]) addText(table);

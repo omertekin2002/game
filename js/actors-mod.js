@@ -1,14 +1,14 @@
 // Module wp5-actors: the event-driven audio layer (audio-bus.js: sounds from events, the ear following the view,
 // ambience beds, heartbeat, ducking, volumes) and the WP5 debug helpers. Enemy / boss / NPC behaviour lives in
-// entities.js, bosses.js, npcs.js; the telegraph visuals in fx-ground.js.
+// entities.js, bosses.js (and js/boss/, S-043), npcs.js; the telegraph visuals in fx-ground.js.
 //   G.debug.actors: tokens(), telegraphs(n), attack(e?), boss(name), ring(), stage(type, o)
 //   G.debug.audio:  info(), place(x, y, z), render(what, o, R), last(), names()
 import { G } from './core.js';
 import { EV } from './events.js';
+import { BOSS_DEFS } from './boss/defs.js';
 import { bindAudio, stepAudio, frameAudio, audioState, clearAudioLog } from './audio-bus.js';
 
 const r4 = (v) => +(+v).toFixed(4);
-const BOSS_ATTACKS = { woods: ['stomp', 'spores', 'summon'], shores: ['charge', 'bubbles', 'snap'], peaks: ['leap', 'throw', 'slide'] };
 
 export default {
   name: 'wp5-actors',
@@ -28,7 +28,8 @@ export default {
        *  peaks leap|throw|slide → true when queued */
       boss(name) {
         const b = game.fight && game.fight.boss;
-        if (!b || b.dying || !BOSS_ATTACKS[b.id].includes(name)) return false;
+        if (!b || b.dying) return false;
+        if (!Object.hasOwn(BOSS_DEFS[b.id].moves, name)) return false;   // its def lists its moves
         b.clearTells(); b.lift = 0; b.forceAtk = name; b.set('walk', 0); b.cool = 0;
         return true;
       },

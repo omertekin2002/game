@@ -2,14 +2,19 @@
 // BOSS_FIGHT, BOSS_DEFEATED, FIGHT_END (BOSS_HIT: combat.js). Shockwave rings (WP5) advance in the fixed step and are
 // drawn on the same radius (fx-ground.js stepRings): the light wall spans exactly the damage band r ± width, and a
 // jump clears it (no damage while (player.alt ?? 0) > TUNE.actors.ringJump, C2).
-// Guardian rematches (after the bloom, data.js REMATCH): each beaten guardian naps in its arena again as a rematch Boss.
+// Rematches (data.js rematch): a beaten boss with a def `rematch` naps again as a rematch Boss, a Catcher in its arena after
+// the bloom, any other boss at its after spot once Pip has left its realm after its handover (flag nap:<key>, S-045).
 // Walking in never starts one; Use on it does (interact.js wakeRematch → startFight). A win drops no Starseed: the first
-// win per guardian gives REMATCH.gems once (S.rematches), then it naps again; getting dizzy resets it like a first fight.
-// The Catchers' handover (S-005): a first win over a guardian with a data.js HANDOVER entry ends with it sitting down
-// (bosses.js updateSitting): it stays in game.bosses, sat, and the handover cutscene gives its Starseed (cutscenes.js).
+// win per boss gives its rematch gems once (S.rematches), then it naps again; getting dizzy resets it like a first fight.
+// The handover (S-005; any def's since S-045): a first win over a boss whose def has a `handover` ends with it sitting down
+// (bosses.js updateSitting): it stays in game.bosses, sat, and its handover scene gives the reward (cutscenes.js).
+// Arenas come from realm anchors (S-044): a boss lives in the loaded realm when its def (js/boss/defs.js) names that realm
+// and its arena.anchor is in W.arenas (realmBosses, arenaOf); game.bosses and the vine walls are keyed by boss id.
 import * as THREE from 'three';
 import { sfx, music } from './core.js';
-import { SEEDS, BOSSES, SEED_ORDER, rematch } from './data.js';
+import { SEEDS, rematch } from './data.js';
+import { HOME_REALM } from './save.js';
+import { BOSS_DEFS } from './boss/defs.js';
 import { Pickup, telegraph, hint } from './entities.js';
 import { Boss, RING_HINT } from './bosses.js';
 import { GB, toonMat, sharedOutline, meshWithOutline } from './toon.js';
@@ -19,12 +24,26 @@ import { view as TV, actors as TA, hud as TH } from './tune.js';
 import { frozenTick } from './debug/debug.js';
 
 export const FightMixin = {
-  /** the vine wall over each arena's entrance (W.arenas; none without), risen while its fight runs */
+  /** the loaded realm's bosses → [[id, arena]]: each BOSS_DEFS entry whose realm is the world's ('home' on the home
+   *  island) and whose arena.anchor is in W.arenas, in BOSS_DEFS order */
+  realmBosses() {
+    const W = this.world, realm = (W && W.realm) || HOME_REALM, out = [];
+    for (const id in BOSS_DEFS) {
+      const def = BOSS_DEFS[id], a = def.realm === realm && def.arena && W.arenas ? W.arenas[def.arena.anchor] : null;
+      if (a) out.push([id, a]);
+    }
+    return out;
+  },
+  /** boss `id`'s arena in the loaded world (its def's anchor in W.arenas) → the arena, or null */
+  arenaOf(id) {
+    const def = BOSS_DEFS[id], W = this.world, realm = (W && W.realm) || HOME_REALM;
+    return (def && def.realm === realm && def.arena && W.arenas && W.arenas[def.arena.anchor]) || null;
+  },
+  /** the vine wall over each boss arena's entrance in this realm (none without), risen while its fight runs */
   buildVineWalls() {
     this.vines = {};
     const mat = (this.vineMat = toonMat({ glow: true, nightGlow: false, glowBase: 1, occ: true }));
-    for (const id in this.world.arenas || {}) {
-      const a = this.world.arenas[id];
+    for (const [id, a] of this.realmBosses()) {
       const b = new GB();
       const half = 0.36;
       for (let k = 0; k < 7; k++) {
@@ -72,7 +91,7 @@ export const FightMixin = {
     // trigger (a first fight only: a napping rematch guardian is woken with Use, never by walking in)
     if (!this.fight && pl.state !== 'dizzy') {
       for (const id in this.bosses) {
-        const b = this.bosses[id], a = this.world.arenas[id];
+        const b = this.bosses[id], a = b.arena;
         if (!b.rematch && len2(pl.pos.x - a.x, pl.pos.z - a.z) < a.r - 2.5 && b.state === 'sleep') { this.startFight(id); break; }
       }
     }
@@ -98,7 +117,7 @@ export const FightMixin = {
       else if (b.rematch && d < TA.rematchBack && f.t < 2.0) pl.autoMove = { x: (-dx / d) * 2.4, z: (-dz / d) * 2.4, face: Math.atan2(dx, dz) };
       else pl.autoMove = null;
       if (!f.shot) { const face = this.bossFace(b); this.view.retarget(face.x, face.y, face.z); } // FP: keep the eye on it
-      if (!f.card && f.t >= TH.bossCardDelay) { f.card = 1; this.ui.showBossCard(BOSSES[f.id].name + (b.rematch ? ' · Rematch' : ''), BOSSES[f.id].title, true, 0); }
+      if (!f.card && f.t >= TH.bossCardDelay) { f.card = 1; this.ui.showBossCard(b.def.name + (b.rematch ? ' · Rematch' : ''), b.def.title, true, 0); }
       if (f.t > 2.4) {
         f.phase = 'fight';
         pl.autoMove = null;
@@ -126,42 +145,80 @@ export const FightMixin = {
       f.rings = f.rings.filter((r) => r.active);
     } else if (f.phase === 'won') {
       f.wonT += dt;
-      if (f.wonT > 2.5 && this.vines[f.id].target) { this.vines[f.id].target = 0; sfx('door'); }
-      if (f.wonT > 3.2) { this.fight = null; this.updateMusic(true); this.events.emit(EV.FIGHT_END, { id: f.id, reset: false }); }
+      const v = this.vines[f.id];
+      if (f.wonT > 2.5 && v && v.target) { v.target = 0; sfx('door'); }
+      if (f.wonT > 3.2) {
+        const ret = f.returnAt;
+        this.fight = null; this.updateMusic(true);
+        if (ret && this.player.state !== 'dizzy') { this.player.place(ret.x, ret.z, ret.facing); this.view.setLook(ret.facing, this.defaultPitch()); this.view.snap(); }
+        this.events.emit(EV.FIGHT_END, { id: f.id, reset: false });
+      }
     }
   },
-  /** after the bloom, every beaten guardian naps in its arena for a rematch (data.js rematch.available). A missing one
-   *  comes back (a soft poof) once Pip is clear of the arena's middle, so it never appears on top of him; `force`: at
-   *  once and quietly (a session start, a reset under the fade) */
+  /** every boss of this realm that data.js rematch.available says naps (a Catcher after the bloom, any other once it is
+   *  napping) is there for a rematch, sleeping at its napSpot (or arena centre) while keeping its configured arena for the
+   *  fight. A missing one comes back (a soft poof) once Pip is clear of that spot's middle; `force`: at once and quietly */
   spawnRematches(force = false) {
     const S = this.S, pl = this.player;
-    if (!S || !S.ending) return;
-    for (const id of SEED_ORDER) {
+    if (!S) return;
+    for (const [id, a] of this.realmBosses()) {
       if (this.bosses[id] || !rematch.available(S, id)) continue;
-      const a = this.world.arenas && this.world.arenas[id];
-      if (!a) continue;
-      if (!force && len2(pl.pos.x - a.x, pl.pos.z - a.z) < 4) continue;
-      this.bosses[id] = new Boss(id, a, { rematch: true });
-      if (!force && this.fx) this.fx.poof(a.x, a.h + 0.6, a.z, 0xffffff, 14, 1.6);
+      const spot = this.napSpot(id, a), at = spot || a;
+      if (!force && len2(pl.pos.x - at.x, pl.pos.z - at.z) < 4) continue;
+      const b = new Boss(id, a, { rematch: true });
+      if (spot) {
+        b.napSpot = spot;
+        b.pos.set(spot.x, spot.h, spot.z); b.prev.copy(b.pos); b.root.position.copy(b.pos);
+        b.facing = b.prevFacing = spot.facing;
+      }
+      this.bosses[id] = b;
+      if (!force && this.fx) this.fx.poof(at.x, at.h + 0.6, at.z, 0xffffff, 14, 1.6);
     }
   },
-  /** Use on a napping rematch guardian (interact.js): the normal fight flow, vines and intro included */
+  /** where boss `id` naps for its rematch in this realm (S-045): its def's after.anchor (W.arenas, W.spawns or a dotted
+   *  W path with x and z) when distinct from its arena `a`, else null (naps at its arena centre; cross-realm is S-105's) */
+  napSpot(id, a) {
+    const def = BOSS_DEFS[id], anc = def && def.after && def.after.anchor, W = this.world;
+    if (!anc || !W) return null;
+    if (W.arenas && W.arenas[anc]) {
+      const o = W.arenas[anc];
+      return o === a ? null : { x: o.x, z: o.z, h: o.h, facing: o.entAng, name: o.name || null };
+    }
+    const p = (W.spawns && W.spawns[anc]) || String(anc).split('.').reduce((v, k) => (v && typeof v === 'object' ? v[k] : undefined), W);
+    if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return null;
+    return { x: p.x, z: p.z, h: W.ground(p.x, p.z), facing: p.facing ?? a.entAng, name: p.name || null };
+  },
+  /** Use on a napping rematch boss (interact.js): if it naps at a distinct same-realm after spot, move boss and Pip into
+   *  its configured arena first, then run the normal fight flow (vines and intro included) */
   wakeRematch(b) {
     if (this.fight || !b || !b.rematch || b.state !== 'sleep' || this.bosses[b.id] !== b) return false;
+    let returnAt = null;
+    if (b.napSpot) {
+      const pl = this.player, a = b.arena, back = Math.min(a.r - 2.5, Math.max(b.r + 3, TA.rematchBack));
+      returnAt = { x: pl.pos.x, z: pl.pos.z, facing: pl.facing, toast: b.napSpot.name ? `Pip woke up by the ${b.napSpot.name}.` : `Pip woke up beside ${b.name}.` };
+      b.pos.set(a.x, a.h, a.z); b.prev.copy(b.pos); b.root.position.copy(b.pos);
+      b.facing = b.prevFacing = a.entAng;
+      const px = a.x + Math.sin(a.entAng) * back, pz = a.z + Math.cos(a.entAng) * back;
+      const face = Math.atan2(a.x - px, a.z - pz);
+      pl.place(px, pz, face);
+      this.view.setLook(face, this.defaultPitch());
+      this.view.snap();
+    }
     this.startFight(b.id);
+    if (returnAt && this.fight) this.fight.returnAt = returnAt;
     return true;
   },
   /** where the hand-back look aims: the boss body at ~0.45 of its height (pitch is clamped by the view) */
   bossFace(b) { return { x: b.pos.x, y: b.arena.h + b.height * 0.45, z: b.pos.z }; },
   startFight(id) {
-    const a = this.world.arenas[id];
     const b = this.bosses[id];
+    const a = b.arena;
     this.fight = { id, arena: a, boss: b, phase: 'intro', t: 0, rings: [], arenaClamp: { x: a.x, z: a.z, r: a.r - 0.3 } };
     b.wake();
     const pl = this.player;
     pl.state = 'frozen';
     pl.vel.set(0, 0);
-    this.vines[id].target = 1;
+    if (this.vines[id]) this.vines[id].target = 1;
     sfx('door');
     music('boss');
     // despawn regular enemies nearby
@@ -206,18 +263,22 @@ export const FightMixin = {
     for (const p of this.projectiles) p.pop(true);
     this.projectiles = [];
     if (b.rematch) {
-      // a rematch: no Starseed; the first win per guardian gives its gems once (data.js rematch.win), then it naps again
+      // a rematch: no Starseed; the first win per boss gives its gems once (data.js rematch.win), then it naps again
       // (spawnRematches, once the fight has wound down)
       const gems = rematch.win(S, b.id);
       sfx('fanfare');
-      if (gems) this.events.emit(EV.COLLECT, { kind: 'gem', value: gems });   // the feed's "+40 gems" line and the gem sound
+      if (gems) this.events.emit(EV.COLLECT, { kind: 'gem', value: gems });   // the feed's "+<gems> gems" line and the gem sound
       this.ui.toast('✿ Rematch won: ' + b.name + '!');
       this.ui.updateHud(S);
     } else if (b.sat) {
       // the handover: no seed pickup; the scene (event:BOSS_DEFEATED, cutscenes.js) gives the Starseed with the shipped item-get
       this.save(true);
       return;
-    } else this.pickups.push(new Pickup('seed', b.pos.x, b.pos.z, { seedId: b.id, color: SEEDS[b.id].color, vy: 7, spread: 0, y0: 1.2 }));
+    } else {
+      // a Catcher's Starseed (def.reward.seed) drops where it was beaten
+      const seed = b.def.reward && b.def.reward.seed;
+      if (seed) this.pickups.push(new Pickup('seed', b.pos.x, b.pos.z, { seedId: seed, color: SEEDS[seed].color, vy: 7, spread: 0, y0: 1.2 }));
+    }
     this.save(true);
   },
   endFight(reset) {
@@ -230,13 +291,16 @@ export const FightMixin = {
     }
     for (const r of f.rings) this.fx.ground.remove(r);
     if (reset && f.boss && (f.boss.rematch || !this.S.bosses[f.id])) {
-      // the guardian is back asleep in its arena (a rematch one naps for another go)
+      // the boss is back asleep in its arena (or at its nap spot for a rematch)
       f.boss.remove();
-      this.bosses[f.id] = new Boss(f.id, f.arena, { rematch: f.boss.rematch });
+      const nb = new Boss(f.id, f.arena, { rematch: f.boss.rematch });
+      const spot = f.boss.rematch && f.boss.napSpot;
+      if (spot) { nb.napSpot = spot; nb.pos.set(spot.x, spot.h, spot.z); nb.prev.copy(nb.pos); nb.root.position.copy(nb.pos); nb.facing = nb.prevFacing = spot.facing; }
+      this.bosses[f.id] = nb;
     }
     for (const e of this.enemies) if (e.minion) { e.remove(); e.removed = true; }
     this.enemies = this.enemies.filter((e) => !e.removed);
-    this.vines[f.id].target = 0;
+    if (this.vines[f.id]) this.vines[f.id].target = 0;
     this.fight = null;
     this.view.clearShot(f.shot);
     this.ui.bossBar(null);

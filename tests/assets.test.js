@@ -96,6 +96,8 @@ describe('the manifest\'s ui atlases', () => {
 describe('size limits (art-audio.md: the generated keys of each art step)', () => {
   const M = manifest();
   const LIMITS = { icons_journal: 70 * 1024, ui_journal_cover: 160 * 1024 };   // S-037b
+  // S-046: the nine Bestiary cards, 384² webp, ≤ 40 KB each
+  for (const k of ['card_slime', 'card_mushroom', 'card_bat', 'card_bee', 'card_crab', 'card_snowpuff', 'card_boss_shroom', 'card_boss_crab', 'card_boss_frost']) LIMITS[k] = 40 * 1024;
   for (const [k, max] of Object.entries(LIMITS)) {
     test(`${k} ≤ ${max / 1024} KB`, () => {
       const e = M.ui[k];

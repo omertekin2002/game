@@ -22,6 +22,9 @@
 //            naming Elder Shellby; the level survives a redraw and resets when the step changes; on act1-1seed the answer
 //            drops no marker, and a planted step's answer drops it on its target; asking leaves the save deep-equal, writes
 //            no save and leaves the HUD markers alone; a load (a new save object) starts with every hint unrevealed.
+//            S-046: the Bestiary tab lists six creatures and three guardians as ??? (a silhouette card) until seen; a slime 3 m
+//            away is seen, a poof counts "Poofed × 1" and shows Clover's crayon; on act1-1seed beating Frostbun counts
+//            "Calmed × 1"; the painted card or (?noassets) the cream disc, in its 256 px frame.
 import { Assets } from '../../assets.js';
 import { EV } from '../../events.js';
 import { audit, frameContrast } from '../../hud/hud.js';
@@ -114,6 +117,31 @@ function until(t, cond, max) {
   for (let i = 0; i < max; i++) { if (cond()) return i; t.frames(1); }
   return cond() ? max : -1;
 }
+/** the Bestiary tab: the counter, the rows by section, and the detail */
+function readBest(ui) {
+  const L = ui.journalEl.querySelector('.jlist'), D = ui.journalEl.querySelector('.jdbody');
+  const rows = [];
+  let sec = '';
+  for (const e of L.children) {
+    if (e.classList.contains('jsec')) sec = e.textContent;
+    else if (e.classList.contains('jrow')) rows.push({ title: e.querySelector('.jtt').textContent, key: e.dataset.key, sec, dim: e.classList.contains('dim'), i: +e.dataset.i });
+  }
+  const card = D.querySelector('.jbcard');
+  return {
+    count: (L.querySelector('.jbcount') || {}).textContent || '', rows, secs: [...L.querySelectorAll('.jsec')].map((e) => e.textContent),
+    title: (D.querySelector('.jdt') || {}).textContent || '', lands: [...D.querySelectorAll('.jblands .jchip')].map((c) => c.textContent),
+    hoot: (D.querySelector('.jhoot') || {}).textContent || '', crayon: (D.querySelector('.crayon') || {}).textContent || '',
+    counts: (D.querySelector('.jbcounts') || {}).textContent || '', card: card ? card.dataset.card : '', unseen: !!(card && card.classList.contains('unseen')),
+    painted: !!(card && card.querySelector('.jbimg')), margin: ui.journalEl.querySelector('.jmargin').textContent,
+  };
+}
+/** open the journal on the Bestiary with the row of key selected */
+function openBest(t, key) {
+  t.D.press('journal', 0); t.frames(2); J(t.ui).setTab('bestiary'); t.frames(1);
+  const i = readBest(t.ui).rows.findIndex((r) => r.key === key);
+  if (i >= 0) { J(t.ui).select(i); t.frames(1); }
+  return readBest(t.ui);
+}
 const objLine = (t) => { const ui = t.ui; ui.markersDirty = true; ui.objT = 1; t.frames(2); return ui.objEl.textContent; };
 
 export default function register(suite) {
@@ -126,7 +154,7 @@ export default function register(suite) {
       t.ok(game.clock.hold, 'the world pauses like under any menu');
       t.eq(ui.journalEl.querySelector('h2').textContent, 'Hoot\'s Field Notes', 'the title');
       let r = read(ui);
-      t.eq(r.tabs.join(), 'quests*,items,lore', 'Quests (on), then Items and Lore (its keepsake slots)');
+      t.eq(r.tabs.join(), 'quests*,items,bestiary,lore', 'Quests (on), then Items, Bestiary (its ??? entries) and Lore (its keepsake slots)');
       t.eq(JSON.stringify(r.rows.map((x) => [x.title, x.sec, x.chips.join('+')])), JSON.stringify([['The Sneeze', 'Main', 'Starseed Isle']]), 'Act I under Main with its realm chip', r.rows);
       t.eq(r.step, 'Bring the three Starseeds home to the pedestal (0 of 3).', 'act1-fresh (intro done): the seeds step');
       t.eq(r.margin, 'Every quest ends somewhere. I have checked most of them.', 'Hoot\'s margin note for act 1');
@@ -337,7 +365,7 @@ export default function register(suite) {
         const ico = b.querySelector('.ico.jtico'), cell = ico && ico.querySelector('.icell');
         return { t: b.dataset.t, img: !!cell && !ico.classList.contains('noimg'), glyph: ico ? ico.querySelector('.ifb').textContent : '', shown: ico ? getComputedStyle(ico.querySelector('.ifb')).display !== 'none' : false, bg: cell ? cell.style.backgroundImage : '' };
       });
-      t.eq(tabs.map((x) => x.t + ':' + x.glyph).join(), 'quests:✎,items:▣,lore:❦', 'each tab has its icon box with its fallback glyph', tabs);
+      t.eq(tabs.map((x) => x.t + ':' + x.glyph).join(), 'quests:✎,items:▣,bestiary:♞,lore:❦', 'each tab has its icon box with its fallback glyph', tabs);
       if (icons) {
         t.ok(tabs.every((x) => x.img && !x.shown && /icons_journal\.webp/.test(x.bg)), 'the icons_journal cells show; the glyphs hide', tabs);
         const pos = ui.journalEl.querySelector('.jtab[data-t="items"] .icell').style.backgroundPosition;
@@ -361,6 +389,7 @@ export default function register(suite) {
       const A = async (name) => { await t.wait(380); await t.nextFrame(); t.settle(); const a = audit(); out.push([name, a.count, a.list]); };
       D.press('journal', 0); t.frames(2); await A('journal-play');
       J(ui).setTab('items'); t.frames(1); await A('journal-items');
+      J(ui).setTab('bestiary'); t.frames(1); await A('journal-bestiary');
       J(ui).setTab('quests'); t.frames(1);
       const r = ui.journalEl.querySelector('.card').getBoundingClientRect(), W = innerWidth, H = innerHeight;
       t.note('card', [Math.round(r.width), Math.round(r.height), W, H, ui.u]);
@@ -369,6 +398,10 @@ export default function register(suite) {
       const L = ui.journalEl.querySelector('.jlist').getBoundingClientRect(), Dt = ui.journalEl.querySelector('.jdetail').getBoundingClientRect();
       if (W <= 640) t.ok(L.bottom <= Dt.top + 1 && L.height <= H * 0.4 + 1, 'the list sits over the detail, at most 40 % high', [L.top, L.bottom, Dt.top, H]);
       else t.ok(L.right <= Dt.left + 1, 'the list page left of the detail page', [L.right, Dt.left]);
+      if (W > 640) {   // S-046: four tabs still sit beside the title (a wrapped strip steals the detail page's height)
+        const h2 = ui.journalEl.querySelector('.jhead h2').getBoundingClientRect(), tb = ui.journalEl.querySelector('.jtabs').getBoundingClientRect();
+        t.ok(tb.left >= h2.right && tb.top < h2.bottom, 'the tab strip shares the title\'s line', [h2.right, h2.bottom, tb.left, tb.top]);
+      }
       ui.closeMenu(true); t.frames(1);
       ui.openPause(); ui.onPauseChoice(4); t.frames(1); await A('journal-pause');
       ui.closeMenu(true); t.frames(1);
@@ -666,6 +699,78 @@ export default function register(suite) {
         J(ui).select(read(ui).rows.find((x) => x.title === 'Rainbow shells').i); t.frames(1);
         t.ok(!ui.journalEl.querySelector('.jdbody .jask') && read(ui).btns.includes('Ask the Tree'), 'after a load: no card, Ask the Tree', read(ui).btns);
       } finally { if (ui.menu) ui.closeMenu(true); forgetAsked(); t.frames(1); }
+    }],
+    ['bestiary counts a poof', async (t) => {
+      const { game, ui, D } = t;
+      load(t, await fixture('act1-fresh'));
+      const S = game.S;
+      S.bestiary = {};
+      try {
+        let r = openBest(t, 'slime');
+        t.eq(r.count, '0 of 9', 'nothing poofed yet: the counter');
+        t.eq(r.secs.join('|'), 'Creatures|Guardians', 'two sections');
+        t.eq(r.rows.map((x) => x.key).join(), 'slime,mushroom,bat,bee,crab,snowpuff,woods,peaks,shores', 'six creatures, then three guardians', r.rows);
+        t.ok(r.rows.every((x) => x.title === '???' && x.dim), 'every entry is ??? until seen', r.rows);
+        t.ok(r.title === '???' && r.unseen && !r.hoot && !r.crayon && !r.counts, 'an unseen entry: the card as a silhouette and ??? only', r);
+        const art = ui.journalEl.querySelector('.jbcard .jbart'), f = art && getComputedStyle(art).filter;
+        t.ok(/brightness\(0\)/.test(f) && /opacity\(0\.25\)/.test(f), 'the silhouette filter', f);
+        t.ok(!ui.journalEl.querySelector('.jbcard .jbimg'), 'unseen: omits the opaque painting so the sprite silhouettes');
+        const ufb = ui.journalEl.querySelector('.jbcard .jbfb');
+        t.eq(ufb && getComputedStyle(ufb).backgroundColor, 'rgba(0, 0, 0, 0)', 'unseen: transparent disc behind the sprite silhouette');
+        t.eq(r.margin, 'Nobody here is scary. I checked under the beds.', 'Hoot\'s margin note');
+        ui.closeMenu(true); t.frames(1);
+        // the 6 m approach marks it seen (checked every 0.5 s)
+        t.clearEnemies(); t.resetPlayer();
+        D.spawn('slime', 3, 0, { face: true }); const e = D.last; D.freezeAI(true);
+        t.frames(40);
+        t.eq(JSON.stringify(S.bestiary), JSON.stringify({ slime: 0 }), 'a slime 3 m away is seen (0 poofs)', S.bestiary);
+        r = openBest(t, 'slime');
+        t.ok(r.title === 'Jelly Slime' && !r.unseen && r.hoot === 'The Jelly Slime is a pudding that escaped. Note: do not eat.', 'seen: the name and Hoot\'s note', r);
+        t.eq(r.lands.join(), 'Starseed Isle', 'its land chip');
+        t.ok(!r.crayon && r.counts === 'Seen', 'no crayon and no poof count before the first poof', r);
+        ui.closeMenu(true); t.frames(1);
+        // poof it: one EV.KILL
+        D.freezeAI(false);
+        e.hp = 0; game.killEnemy(e); t.frames(2);
+        t.eq(S.bestiary.slime, 1, 'one poof counted');
+        r = openBest(t, 'slime');
+        t.eq(r.counts, 'Seen · Poofed × 1', 'Poofed × 1');
+        t.eq(r.crayon, 'It crouches before it hops. Step aside!', 'Clover\'s crayon after the first poof');
+        const cr = getComputedStyle(ui.journalEl.querySelector('.jdbody .crayon'));
+        t.ok(cr.color === 'rgb(194, 86, 63)' && cr.fontWeight === '600' && /Fredoka/.test(cr.fontFamily) && cr.transform !== 'none', 'the crayon style', [cr.color, cr.fontWeight, cr.fontFamily, cr.transform]);
+        t.eq(r.count, '1 of 9', 'the counter');
+        t.eq(r.rows.find((x) => x.key === 'slime').title, 'Jelly Slime', 'the row shows its name');
+        // the painted card, or (?noassets) the cream disc
+        const card = ui.journalEl.querySelector('.jdbody .jbcard'), img = card.querySelector('.jbimg');
+        if (Assets.url('ui', 'card_slime')) {
+          for (let i = 0; i < 60 && img && !img.complete; i++) await t.wait(50);
+          t.ok(img && img.naturalWidth === 384 && /card_slime\.webp/.test(img.src), 'the painted card', img && [img.src, img.naturalWidth]);
+        } else {
+          const fb = card.querySelector('.jbfb'), cs = getComputedStyle(fb);
+          t.ok(!img && card.classList.contains('fb') && cs.backgroundColor === 'rgb(244, 233, 196)' && cs.borderTopLeftRadius === '50%', 'no art: the cream disc', [cs.backgroundColor, cs.borderTopLeftRadius]);
+        }
+        const cs = getComputedStyle(card);
+        t.ok(cs.borderTopWidth === '3px' && cs.borderTopColor === 'rgb(90, 62, 43)' && cs.backgroundColor === 'rgb(253, 246, 227)', 'the frame: cream mat, 3 px #5a3e2b border', [cs.borderTopWidth, cs.borderTopColor, cs.backgroundColor]);
+        if (innerWidth > 640) t.eq(card.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), 256, 'the card at 256 px');
+        ui.closeMenu(true); t.frames(1);
+      } finally { if (ui.menu) ui.closeMenu(true); D.freezeAI(false); t.clearEnemies(); S.bestiary = {}; t.frames(1); }
+    }],
+    ['a guardian counts as calmed', async (t) => {
+      const { game, ui, D } = t;
+      load(t, await fixture('act1-1seed'));
+      const S = game.S;
+      t.eq(JSON.stringify(S.bestiary), '{}', 'act1-1seed: nothing in the Bestiary yet');
+      try {
+        t.ok(D.killBoss('peaks'), 'Frostbun beaten through his fight (the intro, the win, the handover)');
+        t.eq(S.bestiary.peaks, 1, 'calmed once (seen at the intro)', S.bestiary);
+        const r = openBest(t, 'peaks');
+        t.ok(r.title === 'Frostbun' && r.counts === 'Seen · Calmed × 1', 'Calmed × 1', r);
+        t.eq(r.hoot, 'Frostbun. Largest bun on record. Do not attempt to measure.', 'Hoot\'s note');
+        t.eq(r.crayon, 'Run out of the circle when the whistle starts.', 'Clover\'s crayon after the first calm');
+        t.eq(r.card, 'card_boss_frost', 'his card');
+        t.eq(r.count, '1 of 9', 'the counter');
+        t.eq(r.rows.find((x) => x.key === 'woods').title, '???', 'Grumble Shroom, beaten before the Bestiary, waits to be met again');
+      } finally { if (ui.menu) ui.closeMenu(true); t.frames(1); }
     }],
     ['closing: no menu, the world runs again, and the closing press never swings', async (t) => {
       const { game, ui, D } = t;
