@@ -664,6 +664,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #journal .jbcard { width: 256px; height: 256px; padding: 10px; margin: 0 0 10px; box-sizing: content-box; background: #fdf6e3; border: 3px solid #5a3e2b; border-radius: 14px; }
 #journal .jbart { position: relative; width: 100%; height: 100%; border-radius: 8px; overflow: hidden; }
 #journal .jbcard.unseen .jbart { filter: brightness(0) opacity(.25); }
+#journal .jbcard.unseen .jbfb { background: transparent; }
 #journal .jbimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 #journal .jbfb { position: absolute; inset: 12px; border-radius: 50%; background: #f4e9c4; display: grid; place-items: center; overflow: hidden; }
 #journal .jbfb img { width: 72%; height: 72%; object-fit: contain; }

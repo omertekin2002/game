@@ -4,10 +4,11 @@
 // data for any boss (S-045): the sandbox dummy plays them through with no code of its own.
 // Bible: docs/roadmap/bible/creatures.md#boss-framework
 import { EV } from '../../events.js';
+import { store } from '../../core.js';
 import { BOSS_DEFS, BOSS_MODS, registerBoss, unregisterBoss } from '../../boss/defs.js';
-import { rematch } from '../../data.js';
+import { SAVE_KEY, rematch } from '../../data.js';
 import { t as text } from '../../text/index.js';
-import { getScene } from '../../scenes.js';
+import { addScenes, getScene, removeScenes } from '../../scenes.js';
 import { combat as TC } from '../../tune.js';
 import { MoveRunner } from '../../boss/runner.js';
 import { Boss } from '../../bosses.js';
@@ -259,9 +260,11 @@ export default function register(suite) {
         t.eq(game.ui.dlg && game.ui.dlg.name, 'Test Boss', 'in its name');
         confirmAll(t);
         t.ok(!rematch.available(S(), id), 'no rematch while it sits');
-        // Pip leaves the realm: it naps (nap:<key>, the quests module on EV.REALM)
+        // Pip leaves the realm: it naps (nap:<key>, persisted by quests-mod on EV.REALM)
         await D.realm('home');
         t.ok(until(t, () => S().flags['nap:' + id] === true, 60) >= 0, 'leaving the sandbox sets nap:<key>', S().flags);
+        const stored = store.get(SAVE_KEY);
+        t.eq(stored && stored.flags && stored.flags['nap:' + id], true, 'nap:<key> is persisted on leave');
         t.ok(!game.bosses[id], 'the dummy is not at home');
         t.ok(rematch.available(S(), id), 'rematch.available');
         // back: it naps at its after spot for a rematch, [E] Wake
@@ -291,6 +294,106 @@ export default function register(suite) {
         if (game.realms.id !== 'home') await D.realm('home');
         unregisterBoss(id);
         for (const k of ['handover:' + id, 'nap:' + id, 'scene:handover-test_boss', 'test:s045.reward']) delete S().flags[k];
+        delete S().bosses[id]; delete S().rematches[id];
+      }
+    }],
+    ['S-045: explicit handover.scene (start: call), distinct same-realm after.anchor rematch in configured arena, and TP camera fence', async (t) => {
+      const { game, D } = t;
+      const id = 'sandbox:after_boss', scId = 'test.call_handover', S = () => game.S;
+      const def = {
+        ...BOSS_DEFS.woods, id, realm: 'sandbox', name: 'After Boss', arena: { anchor: 'dummy', r: 10, shape: 'round', seal: 'vines' }, reward: null,
+        handover: { scene: scId, reward: { flag: 'test:s045.call' }, sit: 'dizzy' },
+        after: { anchor: 'bench', talk: ['home.catcher.woods.before.1'] },
+        rematch: { hpK: 1.25, enrage: 0.75, gems: 60, verb: 'Wake' },
+      };
+      addScenes([{
+        id: scId, realm: 'sandbox', title: 'Call Handover', start: 'call', when: 'in:sandbox.sandbox', cast: { b: 'boss:' + id }, skippable: true, replay: true,
+        steps: [{ say: 'b', t: 'home.handover.woods.1' }, { flag: 'handover:' + id }, { flag: 'test:s045.call' }], after: [],
+      }]);
+      const setupSandbox = async () => {
+        await D.realm('sandbox');
+        const W = game.world;
+        W.arenas.dummy = { x: 0, z: 0, r: 10, h: W.ground(0, 0), entAng: Math.PI / 2, outside: { x: 14, z: 0 } };
+        W.spawns = { ...(W.spawns || {}), bench: { x: -12, z: -12, facing: 0 } };
+        game.disposeVineWalls();
+        game.buildVineWalls();
+        game.spawnWorldActors();
+      };
+      try {
+        if (game.fight) game.endFight(true);
+        registerBoss(def, BOSS_MODS.woods);
+        await setupSandbox();
+        // 1. explicit handover.scene with start:'call' fires on first defeat
+        D.teleport(8, 0, -Math.PI / 2, 0);
+        game.startFight(id);
+        t.ok(until(t, () => game.fight && game.fight.phase === 'intro', 10) >= 0, 'first fight starts');
+        // 2. TP camera fence resolves the arena via arenaOf / fight.arena even when boss id !== anchor
+        D.view('tp');
+        t.frames(20);
+        t.ok(game.vines[id] && game.vines[id].k > 0.05, 'vines rose for sandbox boss at anchor dummy', game.vines[id] && game.vines[id].k);
+        t.ok(game.view.tp.fence && game.view.tp.fence.x === 0 && game.view.tp.fence.z === 0, 'TP camera fence tracks configured arena', game.view.tp.fence);
+        D.view('fp');
+        const b1 = game.bosses[id];
+        let curAtDefeat = null;
+        const offDef = game.events.on(EV.BOSS_DEFEATED, () => { curAtDefeat = game.curRegion; });
+        try {
+          t.ok(D.killBoss(), 'killBoss (first win)');
+          // keep curRegion stale right across BOSS_DEFEATED (past the 0.75 s banner debounce) to prove sceneCtx reads W.regionAt()
+          t.ok(until(t, () => b1.deathT >= 0.85, 2 * 60) >= 0, 'sit nears completion');
+          game.curRegion = 99; game.pendT = 0;
+          t.ok(until(t, () => game.cutscene && game.cutscene.id === scId, 6 * 60) >= 0, 'explicit start:call handover.scene plays on defeat', D.scene.current());
+        } finally { offDef(); }
+        t.eq(curAtDefeat, 99, 'curRegion was still stale when BOSS_DEFEATED fired');
+        confirmAll(t);
+        t.ok(until(t, () => !game.cutscene, 6 * 60) >= 0, 'handover finishes');
+        t.eq(S().flags['handover:' + id], true, 'handover flag set');
+        t.eq(S().flags['test:s045.call'], true, 'call handover reward applied');
+        t.ok(until(t, () => !game.fight, 5 * 60) >= 0, 'first fight ends');
+        // 3. leave and return: sleeping rematch spawns at distinct after.anchor ('bench'), wakes into configured arena ('dummy')
+        await D.realm('home');
+        t.ok(until(t, () => S().flags['nap:' + id] === true, 60) >= 0, 'nap flag set on leave');
+        await setupSandbox();
+        const r = game.bosses[id];
+        t.ok(r && r.rematch && r.state === 'sleep', 'rematch boss sleeps');
+        t.eq(r.arena, game.world.arenas.dummy, 'rematch boss keeps configured arena');
+        t.ok(Math.hypot(r.pos.x + 12, r.pos.z + 12) < 0.1, 'sleeping boss sits at distinct after.anchor bench', { x: r.pos.x, z: r.pos.z });
+        // stand next to bench and wake it
+        const d = r.r + 1.0;
+        D.teleport(r.pos.x, r.pos.z + d, Math.PI, 0);
+        D.lookAt(r.pos.x, r.pos.y + TC.aimPts.guardian[0] * r.height, r.pos.z);
+        t.frames(3);
+        t.eq(game.target && game.target.label, 'Wake · After Boss', 'Wake offered at distinct after.anchor');
+        t.press('interact'); t.frames(2);
+        t.ok(game.fight && game.fight.arena === game.world.arenas.dummy, 'Wake starts fight in configured arena dummy');
+        t.ok(Math.hypot(r.pos.x, r.pos.z) < 0.5, 'boss moved into configured arena for the fight', { x: r.pos.x, z: r.pos.z });
+        t.eq(game.vines[id] && game.vines[id].target, 1, 'vines seal the configured arena');
+        // getting dizzy returns Pip to the after spot and puts the sleeping boss back there
+        game.playerDown();
+        t.ok(until(t, () => !game.fight && game.player.state === 'normal' && !game.trans, 6 * 60) >= 0, 'dizzy respawn finishes');
+        t.eq(game.ui.toastEl && game.ui.toastEl.textContent, 'Pip woke up beside After Boss.', 'dizzy toast matches the after-spot respawn');
+        t.ok(Math.hypot(game.player.pos.x + 12, game.player.pos.z + 12) < 4, 'Pip returned to after spot after dizzy', { x: game.player.pos.x, z: game.player.pos.z });
+        const r2 = game.bosses[id];
+        t.ok(r2 && r2.rematch && r2.state === 'sleep' && Math.hypot(r2.pos.x + 12, r2.pos.z + 12) < 0.1, 'boss sleeps back at after spot after dizzy', r2 && { x: r2.pos.x, z: r2.pos.z });
+        // wake again and win
+        D.teleport(r2.pos.x, r2.pos.z + d, Math.PI, 0);
+        D.lookAt(r2.pos.x, r2.pos.y + TC.aimPts.guardian[0] * r2.height, r2.pos.z);
+        t.frames(3);
+        t.press('interact'); t.frames(2);
+        t.ok(game.fight && game.fight.arena === game.world.arenas.dummy, 'second Wake starts fight in configured arena');
+        t.ok(D.killBoss(), 'killBoss (rematch)');
+        t.ok(until(t, () => S().rematches[id] === true, 5 * 60) >= 0, 'rematch win recorded');
+        t.ok(until(t, () => !game.fight, 5 * 60) >= 0, 'rematch ends');
+        t.ok(Math.hypot(game.player.pos.x + 12, game.player.pos.z + 12) < 4, 'Pip returned to after spot after rematch win', { x: game.player.pos.x, z: game.player.pos.z });
+        t.eq(game.cutscene, null, 'rematch never replays call handover');
+      } finally {
+        D.view('fp');
+        if (game.fight) game.endFight(false);
+        if (game.cutscene) game.dropScenes();
+        if (game.bosses[id]) { game.bosses[id].remove(); delete game.bosses[id]; }
+        if (game.realms.id !== 'home') await D.realm('home');
+        unregisterBoss(id);
+        removeScenes(scId);
+        for (const k of ['handover:' + id, 'nap:' + id, 'scene:' + scId, 'test:s045.call']) delete S().flags[k];
         delete S().bosses[id]; delete S().rematches[id];
       }
     }],

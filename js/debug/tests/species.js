@@ -250,12 +250,35 @@ export default function register(suite) {
       t.eq(untokened, 0, 'no member glows or darts without the group\'s token');
       const near = Math.hypot(e.pos.x - game.player.pos.x, e.pos.z - game.player.pos.z);
       t.near(near, e.p.trail, 1.0, 'the centre trails Pip at `trail` (5 m)');
-      // a sword swing lands on the member it strikes, and only on it
+      // a sword swing lands on the member it strikes, and only on it; HUD reach & crosshair check live members, not the empty centre
       D.freezeAI(true);
       const m0 = e.members.find((m) => m.alive);
+      // aim straight at the empty centre from outside all orbiting members: neither inReach nor aimed
+      const ca = yawOf(e.pos.x - game.player.pos.x, e.pos.z - game.player.pos.z);
+      D.teleport(e.pos.x - Math.sin(ca) * 5, e.pos.z - Math.cos(ca) * 5, ca, 0);
+      for (const m of e.members) {
+        const s = (m.i % 2 ? 1 : -1) * 2.5, rx = Math.cos(ca) * s, rz = -Math.sin(ca) * s;
+        m.pos.x = m.prev.x = e.pos.x + rx; m.pos.z = m.prev.z = e.pos.z + rz;
+      }
+      t.frames(1);
+      t.eq(game.ui.fx.inReach(game), false, 'HUD inReach ignores the empty swarm centre');
+      t.ok(game.ui.fx.aimed(game) === null, 'HUD aimed ignores the empty swarm centre');
+      // one member centred ahead at 4 m while a nearer member sits behind Pip (off-screen focus): pips still project on the aimed member
+      const m1 = e.members.find((m) => m.alive && m !== m0);
+      if (m1) {
+        D.teleport(e.pos.x, e.pos.z, 0, 0);
+        m0.pos.x = m0.prev.x = e.pos.x; m0.pos.z = m0.prev.z = e.pos.z + 4;
+        m1.pos.x = m1.prev.x = e.pos.x; m1.pos.z = m1.prev.z = e.pos.z - 2;
+        for (const m of e.members) if (m !== m0 && m !== m1) { m.pos.x = m.prev.x = e.pos.x + 6; m.pos.z = m.prev.z = e.pos.z - 6; }
+        t.frames(2);
+        t.ok(game.ui.fx.aimed(game) === e, 'HUD aimed finds the centred member even when a nearer member is behind Pip');
+        t.ok(game.ui.fx.pips.some((p) => p.on && p.who === e), 'HUD pips project onto the aimed member, not the off-screen focus');
+      }
       const a = yawOf(m0.pos.x - game.player.pos.x, m0.pos.z - game.player.pos.z);
       D.teleport(m0.pos.x - Math.sin(a) * 1.1, m0.pos.z - Math.cos(a) * 1.1, a, 0);
       t.frames(1);
+      t.eq(game.ui.fx.inReach(game), true, 'HUD inReach sees a live swarm member in sword reach');
+      t.ok(game.ui.fx.aimed(game) === e, 'HUD aimed picks the swarm when aiming at a live member');
       const sw = swingNow(t, e);
       t.ok(sw.hit && m0.hp <= 0 && !m0.alive, 'the swing lands on the member in front (EV.HIT on the group)', { ...sw, hp: m0.hp });
       t.ok(e.members.some((m) => m.alive && m.hp === 1), 'members it did not strike keep their own HP');

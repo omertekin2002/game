@@ -91,11 +91,12 @@ const feel = {
   /** TP camera keep-in while an arena's vine gate stands (it is no collider): the rig keeps the camera point inside
    *  r + lock.gateIn within the gate's span (+ a soft margin), so it never ends up behind the vines */
   fence() {
-    const g = this.game, tp = this.view.tp, V = g.vines, A = g.world.arenas;
+    const g = this.game, tp = this.view.tp, V = g.vines;
+    const arena = (id) => (g.arenaOf ? g.arenaOf(id) : g.world && g.world.arenas && g.world.arenas[id]);
     let f = null;
     const fid = g.fight && g.fight.id;                          // the fight's own gate first (another may still be sinking)
-    if (V && A && fid && V[fid] && V[fid].k > 0.05) f = A[fid];
-    else if (V && A) for (const id in V) { const v = V[id], a = A[id]; if (a && v && v.k > 0.05) { f = a; break; } }
+    if (V && fid && V[fid] && V[fid].k > 0.05) f = g.fight.arena || arena(fid);
+    else if (V) for (const id in V) { const v = V[id], a = arena(id); if (a && v && v.k > 0.05) { f = a; break; } }
     if (!f) { tp.fence = null; return; }
     const F = tp.fence || (tp.fence = { x: 0, z: 0, r: 0, ang: 0, half: 0, soft: 0, top: 0, open: false });
     F.x = f.x; F.z = f.z; F.r = f.r + T.gate.r; F.ang = f.entAng; F.half = T.gate.half; F.soft = T.gate.soft; F.top = f.h + T.gate.top;

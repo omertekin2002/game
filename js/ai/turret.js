@@ -1,6 +1,6 @@
 // turret (S-042): never moves (no walk, no knockback, no bump); turns toward Pip at `turn` °/s. Within `range` and lined
-// up it draws an aim stripe along its facing for `aim` s (the wind-up; the stripe locks, brighter, for its last `lock` s
-// and never follows Pip), then fires `burst` straight shots (the shipped spore, poppable) at `shot` m/s along it,
+// up it draws an aim stripe along its facing for `aim` s, tracking Pip at `turn` °/s until the last `lock` s when the
+// bearing locks (stripe brighter), then fires `burst` straight shots (the shipped spore, poppable) at `shot` m/s along it,
 // BURST_GAP s apart, then reloads for `reload` s as a gold opening. Always hittable. Placed only (atlas or dungeon
 // anchors; js/data.js PLACED_ARCHETYPES): spawn tables never roll it. It notices Pip out to `range`, and a shot flies only as
 // far as its stripe is drawn (shotReach). Bible: creatures.md#archetype-table
@@ -50,8 +50,12 @@ export default {
         if (ready && e.cool <= 0 && e.inReach(d) && Math.abs(angDiff(e.facing, toP)) < LINED) ctx.token();
       }
     } else if (e.state === 'aim') {
-      // the stripe is down along the facing it had when the aim began; it locks (flashes) for its last `lock` s
-      if (e.stripe) e.stripe.flash = e.st <= P.lock ? 1 : 0;
+      // turns toward Pip at `turn` °/s with the stripe until the last `lock` s, then locks its bearing and flashes
+      if (e.st > P.lock) {
+        e.facing = turnTo(e.facing, toP, P.turn * D2R * dt);
+        e.aimA = e.facing;
+        if (e.stripe) { e.stripe.m.rotation.y = e.aimA; e.stripe.flash = 0; }
+      } else if (e.stripe) e.stripe.flash = 1;
       if (e.st <= 0) { e.state = 'fire'; e.st = 0; e.shots = 0; }
     }
     if (e.state === 'fire' && e.st <= 0) {
@@ -73,7 +77,7 @@ export default {
     anchored: () => true,
     // it notices Pip as far out as it aims (the shared TA.notice is shorter than `range`)
     noticeRange: (e) => Math.max(e.p.range, 0),
-    // the stripe goes down along its facing as the aim starts, from where it stands, and never follows Pip
+    // the stripe goes down along its facing as the aim starts; aim tracks until `lock` s before firing
     onWind: (e) => {
       e.aimA = e.facing; e.aimX = e.pos.x; e.aimZ = e.pos.z;
       dropStripe(e);

@@ -52,8 +52,8 @@ export default {
     if (e.state === 'disguised') {
       // a chest: nothing moves until Pip is within `notice`, then the shudder and its '?'
       if (d < P.notice && pl.state !== 'dizzy') {
-        e.state = 'spring'; e.st = P.spring; e.springT = G.game.clock ? G.game.clock.simTime : 0;
-        if (G.fx) e.ask = G.fx.ground.alert(e, e.ai.hurtY[1], { glyph: 'ask', dur: P.spring });
+        e.state = 'spring'; e.st = P.spring;
+        if (G.fx) G.fx.ground.alert(e, e.ai.hurtY[1], { glyph: 'ask', dur: P.spring });
         sfx('creak', { x: e.pos.x, y: e.pos.y + 0.4, z: e.pos.z });
       }
     } else if (e.state === 'spring') {

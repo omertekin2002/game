@@ -23,12 +23,12 @@ const SECS = [['enemy', 'ui.best.creatures'], ['boss', 'ui.best.guardians']];
 /** the sprite the fallback card shows: a creature's own, a boss's model sprite */
 const spriteKey = (e) => (e.kind === 'boss' ? (BOSS_DEFS[e.key] && BOSS_DEFS[e.key].model) || e.key : e.key);
 
-/** the card's art (the painting, else the cream disc with the sprite or the initial) for entry e; known: seen */
+/** the card's art (the painting once seen, else the transparent sprite silhouette or initial; without art, the cream disc) for entry e; known: seen */
 export function cardHtml(e, known) {
   const ini = esc(known ? (String(e.name).trim()[0] || '?').toUpperCase() : '?'), su = spriteUrl(spriteKey(e));
   const fb = `<span class="jbfb${su ? '' : ' noimg'}">${su ? `<img src="${esc(su)}" alt="" draggable="false" onerror="this.parentNode.classList.add('noimg');this.remove()">` : ''}<b>${ini}</b></span>`;
-  const u = Assets.url('ui', e.card);
-  // the painting sits over the disc; a failed load removes it and the disc shows
+  const u = known ? Assets.url('ui', e.card) : null;
+  // the painting sits over the disc once seen (opaque webps cannot silhouette); a failed load removes it and the disc shows
   const img = u ? `<img class="jbimg" src="${esc(u)}" alt="" draggable="false" onerror="this.parentNode.classList.add('fb');this.remove()">` : '';
   return `<div class="jbcard${known ? '' : ' unseen'}${u ? '' : ' fb'}" data-card="${esc(e.card)}"><div class="jbart">${fb}${img}</div></div>`;
 }

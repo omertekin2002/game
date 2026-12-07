@@ -35,7 +35,7 @@ import { apply, test } from './cond.js';
 import { t } from './text/index.js';
 import { makeModel } from './assets.js';
 import { shotIn, shotOut } from './view/shots.js';
-import { MAX_RUN, NO_REPLAY, PERSIST_EVENTS, SceneRun, allScenes, blocks, canStart, firstLineAt, getScene, isSceneEvent, stepKind } from './scenes.js';
+import { MAX_RUN, NO_REPLAY, PERSIST_EVENTS, SceneRun, allScenes, blocks, canStart, firstLineAt, getScene, isSceneEvent, sceneSeen, stepKind } from './scenes.js';
 
 const D2R = Math.PI / 180;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3();
@@ -502,16 +502,27 @@ export const SceneMixin = {
     const near = this.enemies.some((e) => e.alive && !e.removed && len2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < SC.calmR);
     const calm = !(f && f.phase !== 'won') && !ui.dlg && !ui.shop && !(ui.menu && ui.menu !== ignoreMenu) && pl.grounded !== false &&
       pl.state !== 'dizzy' && pl.state !== 'item' && pl.state !== 'frozen' && !near && !this.trans && !this.cutscene;
-    return { calm, realm: 'home', region: this.curRegion, hour: S ? (S.tod || 0) * 24 : 12 };
+    const W = this.world, realm = (W && W.realm) || 'home';
+    const ri = W && typeof W.regionAt === 'function' ? W.regionAt(pl.pos.x, pl.pos.z) : this.curRegion;
+    const R = W && W.regions && W.regions[ri];
+    const region = (R && R.id) ?? (realm === 'home' ? ri : null);
+    return { calm, realm, region, hour: S ? (S.tod || 0) * 24 : 12 };
   },
   /** a start fired (event:<EV name>): queue every scene with that start whose `when` holds (for BOSS_DEFEATED: ignore
-   *  rematches and match the defeated boss so another Catcher's unfinished handover never plays in this arena) */
+   *  rematches, queue the defeated boss's configured handover.scene even if start: 'call', and match the defeated boss
+   *  so another boss's unfinished handover never plays in this arena) */
   sceneTrigger(start, payload) {
     if (this.state !== 'play' || !this.S) return;
     if (start === 'event:BOSS_DEFEATED' && payload && payload.rematch) return;
     const ctx = { ...this.sceneCtx(), calm: true };
+    const bossDef = start === 'event:BOSS_DEFEATED' && payload && payload.id ? BOSS_DEFS[payload.id] : null;
+    const hid = bossDef && bossDef.handover ? handoverSceneId(bossDef) : null;
+    if (hid) {
+      const hdef = getScene(hid);
+      if (hdef && !test(this.S, 'flag:handover:' + payload.id, ctx) && !sceneSeen(hdef, this.S) && test(this.S, hdef.when ?? null, ctx)) this.playScene(hdef.id);
+    }
     for (const def of allScenes()) {
-      if (def.start !== start) continue;
+      if (def.start !== start || def.id === hid) continue;
       if (start === 'event:BOSS_DEFEATED' && payload && payload.id) {
         const bosses = Object.values(def.cast || {}).filter((v) => v.startsWith('boss:'));
         if (bosses.length && !bosses.includes('boss:' + payload.id)) continue;

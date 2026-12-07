@@ -714,6 +714,9 @@ export default function register(suite) {
         t.ok(r.title === '???' && r.unseen && !r.hoot && !r.crayon && !r.counts, 'an unseen entry: the card as a silhouette and ??? only', r);
         const art = ui.journalEl.querySelector('.jbcard .jbart'), f = art && getComputedStyle(art).filter;
         t.ok(/brightness\(0\)/.test(f) && /opacity\(0\.25\)/.test(f), 'the silhouette filter', f);
+        t.ok(!ui.journalEl.querySelector('.jbcard .jbimg'), 'unseen: omits the opaque painting so the sprite silhouettes');
+        const ufb = ui.journalEl.querySelector('.jbcard .jbfb');
+        t.eq(ufb && getComputedStyle(ufb).backgroundColor, 'rgba(0, 0, 0, 0)', 'unseen: transparent disc behind the sprite silhouette');
         t.eq(r.margin, 'Nobody here is scary. I checked under the beds.', 'Hoot\'s margin note');
         ui.closeMenu(true); t.frames(1);
         // the 6 m approach marks it seen (checked every 0.5 s)

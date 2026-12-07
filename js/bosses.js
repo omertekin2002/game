@@ -93,7 +93,7 @@ export class Boss {
     return out;
   }
   /** blob shadow on the arena floor, shrinking as the boss lifts off (render; arch §8.2 extension point) */
-  blob(out) { out.x = this.root.position.x; out.y = this.arena.h; out.z = this.root.position.z; out.r = this.r * (1.1 - Math.min(0.5, this.lift * 0.08)); return out; }
+  blob(out) { out.x = this.root.position.x; out.y = this.pos.y - this.lift; out.z = this.root.position.z; out.r = this.r * (1.1 - Math.min(0.5, this.lift * 0.08)); return out; }
   /** the shipped death: flickering and popping until it bursts (not the handover sit) */
   get bursting() { return this.dying && !this.sitting && !this.sat; }
   get enraged() { return this.hp <= this.maxHp * this.enrageAt; }

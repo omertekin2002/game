@@ -25,20 +25,27 @@ export class MoveRunner {
   /** a table row's weight now: 0 when its predicate (third element, a name in mod.predicates) says no */
   weight(row) { return row[2] && !this.mod.predicates[row[2]](this.b) ? 0 : row[1]; }
   /** the next move's name: a queued G.debug.actors.boss move first (when this phase's table has it), else a weighted
-   *  draw with one Math.random() call, as the shipped pickAttack made it */
+   *  draw with one Math.random() call, skipping zero-weight rows (null when no move is eligible) */
   pick() {
     const b = this.b, table = this.phase().table.map((r) => [r[0], this.weight(r)]);
     if (b.forceAtk) { const n = b.forceAtk; b.forceAtk = null; if (table.some((t) => t[0] === n)) return n; }
     const tot = table.reduce((s, t) => s + t[1], 0);
-    let r = Math.random() * tot;
-    for (const [n, w] of table) { r -= w; if (r <= 0) return n; }
-    return table[0][0];
+    if (!(tot > 0)) return null;
+    let r = Math.random() * tot, last = null;
+    for (const [n, w] of table) {
+      if (!(w > 0)) continue;
+      last = n;
+      r -= w;
+      if (r <= 0) return n;
+    }
+    return last;
   }
   /** count the cool-down down; true once it has run out (the walk then calls attack) */
   ready(dt) { this.b.cool -= dt; return this.b.cool <= 0; }
-  /** pick a move and start its wind-up → its name */
+  /** pick a move and start its wind-up → its name (null when no move is eligible; the boss keeps walking) */
   attack(ctx) {
     const name = this.pick();
+    if (!name) return null;
     this.mod.moves[name].start(this.b, ctx);
     return name;
   }

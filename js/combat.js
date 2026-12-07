@@ -547,24 +547,26 @@ export const CombatMixin = {
     // world dizzy stars only while Pip's body is on screen (never at the FP eye)
     if (this.view.bodyVisible && Math.random() < 0.3) this.fx.sparkle(pl.pos.x + Math.sin(this.time * 8) * 0.5, pl.pos.y + 1.0, pl.pos.z + Math.cos(this.time * 8) * 0.5, 0xfff070, 1, 0.05);
     if (pl.dizzyT > 1.9 && !this.trans) {
+      let wakeToast = null;
       this.fadeOutIn(0.7, () => {
-        const S = this.S;
+        const S = this.S, ret = this.fight && this.fight.returnAt;
         if (this.fight) this.endFight(true);
         for (const e of this.enemies) e.remove();
         for (const p of this.projectiles) p.pop(false);
         this.enemies = []; this.projectiles = [];
         S.hp = S.maxHp;
-        const w = wakeSpot(this.world);
-        pl.place(w.x, w.z, w.facing);
+        const w = wakeSpot(this.world), at = ret || w;
+        wakeToast = at.toast;
+        pl.place(at.x, at.z, at.facing);
         pl.iframes = 1.5;
-        this.view.setLook(w.facing, this.defaultPitch()); // under the fade: wake up looking north (home), nothing visible pops
+        this.view.setLook(at.facing, this.defaultPitch()); // under the fade: wake up looking north (home), nothing visible pops
         this.view.snap();
         this.clock.resetPhase();
         this.ui.setDizzy(false);
         this.updateMusic(true);
-        if (this.realms) this.realms.lastSpawn = w.spawn;
+        if (this.realms && !ret) this.realms.lastSpawn = w.spawn;
         this.events.emit(EV.RESPAWN, {});
-      }, () => this.ui.toast(wakeSpot(this.world).toast));
+      }, () => this.ui.toast(wakeToast || wakeSpot(this.world).toast));
     }
   },
   killEnemy(e) {

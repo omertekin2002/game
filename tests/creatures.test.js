@@ -303,6 +303,17 @@ describe('the move runner (S-043)', () => {
     expect(pickAt(run, 0)).toEqual({ name: 'stomp', calls: 1 });
     expect(b.forceAtk).toBeNull();
   });
+  test('zero-weight rows are skipped (even at r = 0); when every predicate rejects its move, pick and attack return null', () => {
+    const started = [];
+    const mod = { moves: { a: { start() { started.push('a'); } }, b: { start() { started.push('b'); } } }, states: {}, predicates: { no: () => false } };
+    const b = boss();
+    const rSkip = new MoveRunner(b, { cool: [1, 2], phases: [{ below: 1, table: [['a', 10, 'no'], ['b', 10]] }] }, mod);
+    expect(pickAt(rSkip, 0)).toEqual({ name: 'b', calls: 1 });
+    const rNone = new MoveRunner(b, { cool: [1, 2], phases: [{ below: 1, table: [['a', 10, 'no'], ['b', 0]] }] }, mod);
+    expect(pickAt(rNone, 0)).toEqual({ name: null, calls: 0 });
+    expect(rNone.attack({})).toBeNull();
+    expect(started).toEqual([]);
+  });
   test('cool-down and phases: ready() counts b.cool down; the phase is the smallest `below` still ≥ hp / maxHp', () => {
     const b = boss({ cool: 0.1 }), run = new MoveRunner(b, BOSS_DEFS.woods, BOSS_MODS.woods);
     expect(run.cool).toEqual(TA.cool.woods);
@@ -464,6 +475,15 @@ describe('S-041 archetypes', () => {
     expect(burrower.canSurface(W, 3, 6, any)).toBe(true);         // 13 m from it
     W.ground.soft = (x, z) => x === 6 && z === 6;                 // a realm's soft earth
     expect(burrower.canSurface(W, 6, 6, P)).toBe(true);
+    // a small town (r = 2 m) centred 9 m away at 22.5° off-axis (between the old 8-ray / 2-ring samples) is caught
+    const tx = 9 * Math.sin(Math.PI / 8), tz = 9 * Math.cos(Math.PI / 8);
+    const W2 = { ...W, realm: 'act2', regions: [{ id: 'wild' }, { id: 'hamlet', town: true }], regionAt: (x, z) => (Math.hypot(x - tx, z - tz) <= 2 ? 1 : 0) };
+    expect(burrower.nearTown(W2, 0, 0)).toBe(true);
+    expect(burrower.canSurface(W2, 0, 0, any)).toBe(false);
+    // cell bounds check: a town cell at (8, -8) covers [7.5, 8.5] × [-8.5, -7.5], whose corner (8.5, -8.5) is 11.71 m from (16.51, -16.99)
+    const W3 = { ...W, size: n - 1, realm: 'act2', regions: [{ id: 'wild' }, { id: 'hamlet', town: true }], regionAt: (x, z) => (Math.round(x) === 8 && Math.round(z) === -8 ? 1 : 0) };
+    expect(burrower.nearTown(W3, 16.51, -16.99)).toBe(true);
+    expect(burrower.canSurface(W3, 16.51, -16.99, any)).toBe(false);
   });
   test('shield: a hit within ±guardArc of its facing is guarded; behind or staggered it is not', () => {
     const h = AI.shield.hooks, D2R = Math.PI / 180, e = stubOf('shield');
@@ -581,6 +601,21 @@ describe('S-042 archetypes', () => {
   });
   test('swarm: a dart reaches dartSpeed × dartT (2.8 m)', () => {
     expect(swarm.dartLen(AI.swarm.defaults)).toBeCloseTo(2.8, 9);
+  });
+  test("turret: aims and rotates its stripe until the lock threshold, then locks its bearing", () => {
+    const e = { ...stubOf('turret'), state: 'aim', st: 0.6, facing: 0, aimA: 0, shots: 0, stripe: { flash: 0, m: { rotation: { y: 0 } } } };
+    AI.turret.update(e, 0.2, { d: 6, toP: 0.5, active: true, ready: true, mx: 0, mz: 0 });
+    expect(e.facing).toBeGreaterThan(0.2);
+    expect(e.aimA).toBe(e.facing);
+    expect(e.stripe.m.rotation.y).toBe(e.aimA);
+    expect(e.stripe.flash).toBe(0);
+    const locked = e.aimA;
+    e.st = e.p.lock;
+    AI.turret.update(e, 0.2, { d: 6, toP: 1.2, active: true, ready: true, mx: 0, mz: 0 });
+    expect(e.facing).toBe(locked);
+    expect(e.aimA).toBe(locked);
+    expect(e.stripe.m.rotation.y).toBe(locked);
+    expect(e.stripe.flash).toBe(1);
   });
   test("turret: its shot never hurts past the stripe's end (muzzle + flight + contact width = range)", () => {
     const G = core.G, had = G.player;

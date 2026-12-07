@@ -89,7 +89,7 @@ export const TargetingMixin = {
     if (!this.fight) for (const id in this.bosses) {
       const b = this.bosses[id];
       if (!(b.sat || (b.rematch && b.state === 'sleep')) || Math.abs(b.pos.x - pl.pos.x) > 6 || Math.abs(b.pos.z - pl.pos.z) > 6) continue;
-      const a = A.guardian, y = b.arena.h;
+      const a = A.guardian, y = b.pos.y;
       out.push({ o: b, kind: 'guardian', px: b.pos.x, py: y + a[0] * b.height, pz: b.pos.z, R: a[1], range: b.r + TC.guardianRange, x: b.pos.x, y, z: b.pos.z, h: b.height + 0.3 });
     }
     // errand items picked up with Use (ERRANDS how 'use': Clover's rainbow shells, W.shells), offered like a chest while

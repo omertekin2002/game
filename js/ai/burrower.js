@@ -19,12 +19,23 @@ function townAt(W, x, z) {
   const i = W.regionAt(x, z), R = W.regions && W.regions[i];
   return !!(R && R.town) || ((W.realm || 'home') === 'home' && i === REGION.VILLAGE);
 }
-/** within d m of a town region: the spot and 8 bearings at d / 2 and d */
+/** within d m of a town region: checks every world-grid cell whose [cx - 0.5, cx + 0.5] × [cz - 0.5, cz + 0.5]
+ *  bounds intersect the radius-d circle around (x, z) (fast-paths non-home realms with no town region) */
 export function nearTown(W, x, z, d = TOWN_GAP) {
   if (townAt(W, x, z)) return true;
-  for (const r of [d / 2, d]) for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * TAU;
-    if (townAt(W, x + Math.sin(a) * r, z + Math.cos(a) * r)) return true;
+  if ((W.realm || 'home') !== 'home' && Array.isArray(W.regions) && !W.regions.some((r) => r && r.town)) return false;
+  const d2 = d * d, hasGrid = Number.isFinite(W.size) && Number.isFinite(W.half), half = hasGrid ? W.half : 0;
+  const i0 = hasGrid ? Math.max(0, Math.floor(x + half - d - 0.5)) : Math.floor(x - d - 0.5);
+  const i1 = hasGrid ? Math.min(W.size, Math.ceil(x + half + d + 0.5)) : Math.ceil(x + d + 0.5);
+  const j0 = hasGrid ? Math.max(0, Math.floor(z + half - d - 0.5)) : Math.floor(z - d - 0.5);
+  const j1 = hasGrid ? Math.min(W.size, Math.ceil(z + half + d + 0.5)) : Math.ceil(z + d + 0.5);
+  for (let j = j0; j <= j1; j++) {
+    const cz = j - half, qz = Math.max(0, Math.abs(z - cz) - 0.5), qz2 = qz * qz;
+    if (qz2 > d2) continue;
+    for (let i = i0; i <= i1; i++) {
+      const cx = i - half, qx = Math.max(0, Math.abs(x - cx) - 0.5);
+      if (qx * qx + qz2 <= d2 && townAt(W, cx, cz)) return true;
+    }
   }
   return false;
 }
