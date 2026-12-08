@@ -15,6 +15,8 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 function mk(tag, cls, parent, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; if (parent) parent.appendChild(e); return e; }
 /** write a style property only when it changed (cached on the element) */
 export function sty(e, k, v) { const c = e._s || (e._s = {}); if (c[k] !== v) { c[k] = v; e.style[k] = v; return 1; } return 0; }
+/** class .on while a widget shows (its CSS pulse runs only then: a hidden one ticks no animation); on change only */
+function shown(e, on) { if (e._on !== on) { e._on = on; e.classList.toggle('on', on); return 1; } return 0; }
 const _scr = {}, _scr2 = {}, _hb = { x: 0, z: 0, r: 0, y0: 0, y1: 0 }, _pt = { x: 0, y: 0, z: 0 }, _ep = { x: 0, y: 0 };
 const at = (x, y, z) => { _pt.x = x; _pt.y = y; _pt.z = z; return _pt; };
 /** an actor that can no longer attack: killed, dying, or no longer in the game (an enemy removed from game.enemies) */
@@ -60,6 +62,7 @@ export class Feedback {
     // lock reticle: four chunky rounded corners (cream on a brown outline) that hug the target, a soft breathe, no spin
     this.reticle = mk('div', 'reticle', Wm, `<div class="rin">${`<i>${CORNER}</i>`.repeat(4)}</div><b class="ra">${CHEV}</b>`);
     this.retIn = this.reticle.firstChild;
+    this.retIn.style.setProperty('--r0', String(TH.retMin));   // the corner box's fixed size (× u in CSS)
     this.ret = { x: 0, y: 0, ang: 0, edge: false };      // where the reticle sits now (edge pips hang off it)
     this.tmark = mk('div', 'tmark', Wm, '<i></i>');
     this.tm = { on: false, x: 0, y: 0 };                 // TP target marker (the prompt pill sits on it)
@@ -149,7 +152,7 @@ export class Feedback {
     for (let i = 0; i < 4; i++) {
       const s = this.chevs[i];
       if (s.src && gone(g, s.src)) { s.t = 9; s.src = null; }      // killed / removed / despawned: no chevron to a ghost
-      if (s.t > s.life || calm) { if (s.on) { s.on = false; this.writes += sty(s.e, 'opacity', '0'); } if (!calm) s.t += dt; continue; }
+      if (s.t > s.life || calm) { if (s.on) { s.on = false; this.writes += sty(s.e, 'opacity', '0') + shown(s.e, false); } if (!calm) s.t += dt; continue; }
       s.t += dt;
       // the source's body middle (its hurtbox; flyers at their height), else the point the event gave
       const h = s.src ? hb(s.src) : null, x = h ? h.x : s.x, z = h ? h.z : s.z, y = h ? (h.y0 + h.y1) / 2 : s.y;
@@ -165,19 +168,19 @@ export class Feedback {
         const rel = wrap(Math.atan2(x - pl.pos.x, z - pl.pos.z) - v.yaw);
         off = Math.abs(rel) > TH.chevCone * D2R; ang = -rel;
       }
-      if (!off) { if (s.on) { s.on = false; this.writes += sty(s.e, 'opacity', '0'); } continue; }
+      if (!off) { if (s.on) { s.on = false; this.writes += sty(s.e, 'opacity', '0') + shown(s.e, false); } continue; }
       // on the free-area ellipse (the one the lock reticle uses: under the compass, above the key chips, clear of the
       // touch controls), pointing out toward the threat; the 4 Hz pulse is a CSS animation, so a frame only moves it
       const deg = Math.round(ang / D2R * 2) / 2, p = this.edgePoint(deg * D2R, TH.chevEdge * this.ui.u, W, H, _ep);
       const px = Math.round(p.x - W / 2), py = Math.round(p.y - H / 2);
       s.on = true;
-      this.writes += sty(s.e, 'opacity', '1');
+      this.writes += sty(s.e, 'opacity', '1') + shown(s.e, true);
       if (deg !== s.q || px !== s.px || py !== s.py) {
         s.q = deg; s.px = px; s.py = py;
         this.writes += sty(s.e, 'transform', 'translate(' + px + 'px,' + py + 'px) rotate(' + deg + 'deg)');
       }
     }
-    if (this.upOn !== up) { this.upOn = up; this.writes += sty(this.lookUp, 'opacity', up ? '1' : '0'); }
+    if (this.upOn !== up) { this.upOn = up; this.writes += sty(this.lookUp, 'opacity', up ? '1' : '0') + shown(this.lookUp, up); }
     // ---- lock-on reticle (C1), then the enemy pips (a locked target off screen hangs its pips on the edge reticle)
     this.reticleFrame(g, W, H, calm);
     this.pipFrame(g, W, H, calm, near);
@@ -189,12 +192,16 @@ export class Feedback {
       const s = project(at(tg.x, (tg.y ?? pl.pos.y) + Math.min(tg.h || 1.2, 1.6) + 0.15, tg.z), _scr);
       if (!s.behind && s.onScreen) { tm.on = true; tm.x = Math.round(clamp(s.x, 30, W - 30)); tm.y = Math.round(clamp(s.y, this.ui.safeTop + 40, H - 30)); }
     }
-    if (tm.on) { this.writes += sty(this.tmark, 'opacity', '1'); this.writes += sty(this.tmark, 'transform', 'translate(' + tm.x + 'px,' + tm.y + 'px)'); }
-    else this.writes += sty(this.tmark, 'opacity', '0');
+    if (tm.on) { this.writes += sty(this.tmark, 'opacity', '1') + shown(this.tmark, true); this.writes += sty(this.tmark, 'transform', 'translate(' + tm.x + 'px,' + tm.y + 'px)'); }
+    else this.writes += sty(this.tmark, 'opacity', '0') + shown(this.tmark, false);
     // ---- speed lines (C9)
     const sp = play && !calm ? clamp(+v.speedFx || 0, 0, 1) : 0;
     const so = this.ui.reduced ? 0 : Math.round(sp * TH.speedAlpha * 50) / 50;
-    if (this.speedO !== so) { this.speedO = so; this.writes += sty(this.speed, 'opacity', String(so)); }
+    if (this.speedO !== so) {
+      // its own compositor layer only while it shows (a full-screen masked gradient: promoted once, not every frame)
+      if ((so > 0) !== (this.speedO > 0)) this.speed.classList.toggle('on', so > 0);
+      this.speedO = so; this.writes += sty(this.speed, 'opacity', String(so));
+    }
     return this.writes;
   }
   /** live enemies within the pip distance (checks live member hurtboxes for group enemies like swarms) */
@@ -340,7 +347,7 @@ export class Feedback {
     const t = g.view.lockTarget, R = this.reticle, ret = this.ret;
     let h = null;
     if (t && !calm && t.alive !== false && !t.removed && !t.dying) h = hb(t);
-    if (!h) { if (this.retOn) { this.retOn = false; this.retWho = null; ret.edge = false; this.writes += sty(R, 'opacity', '0'); } return; }
+    if (!h) { if (this.retOn) { this.retOn = false; this.retWho = null; ret.edge = false; this.writes += sty(R, 'opacity', '0') + shown(R, false); } return; }
     const y = (h.y0 + h.y1) / 2, s = project(at(h.x, y, h.z), _scr2), u = this.ui.u;
     let x, yy, size, edge = false, ang = 0;
     if (s.behind || !s.onScreen) {
@@ -359,11 +366,12 @@ export class Feedback {
       size = clamp(Math.max(h.r * 2, (h.y1 - h.y0) * 0.8) * px / z + 10 * u, TH.retMin * u, TH.retMax * u);
     }
     this.retOn = true; ret.x = x; ret.y = yy; ret.ang = ang; ret.edge = edge;
-    this.writes += sty(R, 'opacity', '1');
+    this.writes += sty(R, 'opacity', '1') + shown(R, true);
     this.writes += sty(R, 'transform', 'translate(' + Math.round(x) + 'px,' + Math.round(yy) + 'px)');
-    const sz = (Math.round(size / 2) * 2) + 'px';
-    this.writes += sty(this.retIn, 'width', sz);
-    this.writes += sty(this.retIn, 'height', sz);
+    // the corner box keeps its CSS size (TH.retMin × u, so no layout per frame): the four corners slide out along their
+    // diagonals by half the growth, through one custom property their transforms read (a style write, never a layout)
+    const rd = Math.max(0, Math.round(size / 2) * 2 - TH.retMin * u) / 2, rq = Math.round(rd * 2) / 2;
+    if (rq !== this.retD) { this.retD = rq; this.retIn.style.setProperty('--rd', rq + 'px'); this.writes++; }
     if (this.retEdge !== edge) { this.retEdge = edge; R.classList.toggle('edge', edge); }
     if (edge) this.writes += sty(R.lastChild, 'transform', 'rotate(' + Math.round(ang / D2R) + 'deg)');
     // a new target: the corners snap in from wide

@@ -18,6 +18,15 @@ import { actors as TA, world as TW } from './tune.js';
 const _box = new THREE.Box3();
 // catch-up hop: distances behind Pip and turns off straight behind (rad) tried, in order
 const CATCH_D = [TA.followCatch, TA.followCatch + 1], CATCH_K = [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI];
+// moveCircle's options and Pip's collider for a villager's step: reused, no object / array per step (moveCircle reads
+// them during the call only)
+const _pipC = { x: 0, z: 0, r: 0 }, _pipX = [_pipC], _mv = { r: 0, extra: null };
+/** the move options for villager n, with Pip (pl) as the extra collider (or none) */
+function mvOpts(n, pl) {
+  _mv.r = n.r;
+  if (pl) { _pipC.x = pl.pos.x; _pipC.z = pl.pos.z; _pipC.r = pl.r; _mv.extra = _pipX; } else _mv.extra = null;
+  return _mv;
+}
 
 export class NPC {
   constructor(def, spot) {
@@ -107,14 +116,14 @@ export class NPC {
   /** a step toward (tx, tz), stopping `stop` m short of it, at TA.followK × the distance left up to TA.followSpeed m/s
    *  (at least 1.4 m/s); counts time spent blocked */
   stepToward(dt, tx, tz, stop, pl) {
-    const dx = tx - this.pos.x, dz = tz - this.pos.z, dist = Math.hypot(dx, dz);
+    const dx = tx - this.pos.x, dz = tz - this.pos.z, dist = Math.sqrt(dx * dx + dz * dz);
     if (dist <= stop) { this.stuckT = Math.max(0, this.stuckT - dt * 2); return false; }
     const a = Math.atan2(dx, dz), sp = Math.min(TA.followSpeed, Math.max(1.4, (dist - stop) * TA.followK)), s = Math.min(dist - stop, sp * dt);
     const x0 = this.pos.x, z0 = this.pos.z;
     this.facing = dampAngle(this.facing, a, 8, dt);
-    moveCircle(G.world, this, Math.sin(a) * s, Math.cos(a) * s, { r: this.r, extra: pl ? [{ x: pl.pos.x, z: pl.pos.z, r: pl.r }] : null });
+    moveCircle(G.world, this, Math.sin(a) * s, Math.cos(a) * s, mvOpts(this, pl));
     this.pos.y = G.world.ground(this.pos.x, this.pos.z);
-    const moved = Math.hypot(this.pos.x - x0, this.pos.z - z0);
+    const mx = this.pos.x - x0, mz = this.pos.z - z0, moved = Math.sqrt(mx * mx + mz * mz);
     this.stuckT = moved < s * 0.3 ? this.stuckT + dt : Math.max(0, this.stuckT - dt * 2);
     // blocked for a while (a wall, the shore) with no hop that gets him out: he stands and waits instead of walking and
     // hopping on the spot; he keeps trying the step, so he moves on as soon as the way opens
@@ -137,7 +146,7 @@ export class NPC {
   }
   /** follow mode: trail Pip (or wait at the village edge while he is out of it); far behind or stuck, hop up behind him */
   followUpdate(dt, pl) {
-    const R = TW.paradeR, pr = Math.hypot(pl.pos.x, pl.pos.z), out = pr > R;
+    const R = TW.paradeR, pr = Math.sqrt(pl.pos.x * pl.pos.x + pl.pos.z * pl.pos.z), out = pr > R;
     const dP = len2(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z), toP = Math.atan2(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z);
     this.catchT = Math.max(0, (this.catchT || 0) - dt);
     if (!out && this.catchT <= 0 && (dP > TA.followFar || this.stuckT > TA.followStuck)) {
@@ -156,7 +165,7 @@ export class NPC {
     if (!out && dP < TA.followGap - 0.8 && !this.backHop) {
       const ax = dP > 1e-3 ? (this.pos.x - pl.pos.x) / dP : Math.sin(this.facing), az = dP > 1e-3 ? (this.pos.z - pl.pos.z) / dP : Math.cos(this.facing);
       const s = Math.min(TA.followGap - dP, 2.6 * dt);
-      moveCircle(G.world, this, ax * s, az * s, { r: this.r, extra: [{ x: pl.pos.x, z: pl.pos.z, r: pl.r }] });
+      moveCircle(G.world, this, ax * s, az * s, mvOpts(this, pl));
       this.pos.y = G.world.ground(this.pos.x, this.pos.z);
       this.state = 'walk';
       this.facing = dampAngle(this.facing, toP, 6, dt);
@@ -203,7 +212,7 @@ export class NPC {
     }
     if (this.backHop) {
       const s = Math.min(this.backHop.left, dt * 2.2);
-      if (s > 0) moveCircle(G.world, this, this.backHop.x * s, this.backHop.z * s, { r: this.r, extra: [{ x: pl.pos.x, z: pl.pos.z, r: pl.r }] });
+      if (s > 0) moveCircle(G.world, this, this.backHop.x * s, this.backHop.z * s, mvOpts(this, pl));
       this.backHop.left -= s;
       this.pos.y = G.world.ground(this.pos.x, this.pos.z);
       if (this.backHop.left <= 0) this.backHop = null;
@@ -252,7 +261,7 @@ export class NPC {
     } else if (this.state === 'walk') {
       const sp = 0.9;
       this.facing = dampAngle(this.facing, this.dir, 6, dt);
-      moveCircle(G.world, this, Math.sin(this.dir) * sp * dt, Math.cos(this.dir) * sp * dt, { r: this.r, extra: [{ x: pl.pos.x, z: pl.pos.z, r: pl.r }] });
+      moveCircle(G.world, this, Math.sin(this.dir) * sp * dt, Math.cos(this.dir) * sp * dt, mvOpts(this, pl));
       if (len2(this.home.x - this.pos.x, this.home.z - this.pos.z) > wander + 0.5) this.dir = Math.atan2(this.home.x - this.pos.x, this.home.z - this.pos.z);
       this.pos.y = G.world.ground(this.pos.x, this.pos.z);
       if (this.st <= 0) { this.state = 'idle'; this.st = rand(2, 5); }

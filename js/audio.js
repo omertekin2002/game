@@ -59,7 +59,7 @@
   /* ------------------------------------------------------------------ state */
   var ctx = null, offline = false;
   var master = null, comp = null, lim = null, musicBus = null, duckG = null, sfxBus = null, ambBus = null;
-  var mRevIn = null, sRevIn = null;
+  var mRevIn = null, sRevIn = null, mSend = null, sSend = null;   // reverb sends (into the one shared convolver)
   var noiseBuf = null;
   var timer = null;
   var cur = null;                 // current music instance
@@ -166,20 +166,34 @@
   }
 
   /* ------------------------------------------------------------------- graph */
+  // the impulse: filtered noise, darker along the tail, a 12 ms fade-in, an exponential decay (IR_DECAY per second: about
+  // the old 2.2 s power-curve tail over its first second, where the ear hears it) and a linear fade over the last IR_FADE
+  // s. Built with running multiplies (no Math.pow per sample): the first gesture's graph build is ~4-5× cheaper
+  var IR_DECAY = 1.7, IR_FADE = 0.3;
   function makeIR(c, sec) {
-    var sr = c.sampleRate, len = Math.floor(sr * sec);
+    var sr = c.sampleRate, len = Math.floor(sr * sec), inv = 1 / len;
     var buf = c.createBuffer(2, len, sr);
+    var step = Math.exp(-IR_DECAY / sr), preN = sr * 0.012, fadeAt = len - Math.floor(sr * IR_FADE), fStep = 1 / Math.max(1, len - fadeAt);
     for (var ch = 0; ch < 2; ch++) {
-      var d = buf.getChannelData(ch), lp = 0;
+      var d = buf.getChannelData(ch), lp = 0, env = 1, fade = 1;
       for (var i = 0; i < len; i++) {
-        var p = i / len;
-        var k = 0.62 - 0.5 * p;                       // tail gets darker
+        var k = 0.62 - 0.5 * i * inv;                 // tail gets darker
         lp += ((rnd() * 2 - 1) - lp) * k;
-        var pre = i < sr * 0.012 ? i / (sr * 0.012) : 1;
-        d[i] = lp * Math.pow(1 - p, 2.6) * pre;
+        var pre = i < preN ? i / preN : 1;
+        if (i >= fadeAt) fade -= fStep;
+        d[i] = lp * env * pre * (fade > 0 ? fade : 0);
+        env *= step;
       }
     }
     return buf;
+  }
+  /** the reverb sends carry their bus's level (one convolver serves both buses, and returns past them): music = its
+   *  volume × the duck × 0.7, sfx = its volume × 0.55 (the old per-bus return gains) */
+  function sendLevels(t, tc) {
+    try {
+      if (mSend) mSend.gain.setTargetAtTime(0.7 * musicVol * volK.music * duckK, t, tc);
+      if (sSend) sSend.gain.setTargetAtTime(0.55 * sfxVol * volK.sfx, t, tc);
+    } catch (e) { /* ignore */ }
   }
 
   /** the whole bus graph on context c: music → duck → comp, sfx → comp, ambience → comp, comp → master → limiter */
@@ -202,24 +216,26 @@
     g.noiseBuf = c.createBuffer(1, sr * 2, sr);
     var nd = g.noiseBuf.getChannelData(0);
     for (var i = 0; i < nd.length; i++) nd[i] = rnd() * 2 - 1;
-    // two reverbs sharing one generated impulse (music return / sfx return)
-    var ir = makeIR(c, 2.2);
+    // ONE stereo reverb (1.2 s impulse) for music and sfx: each send keeps its own high-pass and carries its bus's level
+    // (sendLevels), and the shared return goes to the compressor. Half the convolution work of the old two 2.2 s
+    // reverbs, and a far shorter impulse to build on the first gesture
+    var ir = makeIR(c, 1.2);
+    var conv = c.createConvolver(); conv.buffer = ir;
     g.mRevIn = c.createBiquadFilter(); g.mRevIn.type = 'highpass'; g.mRevIn.frequency.value = 260;
-    var mConv = c.createConvolver(); mConv.buffer = ir;
-    var mRet = c.createGain(); mRet.gain.value = 0.7;
-    g.mRevIn.connect(mConv); mConv.connect(mRet); mRet.connect(g.musicBus);
+    g.mSend = c.createGain(); g.mSend.gain.value = 0.7 * musicVol * volK.music * duckK;
+    g.mRevIn.connect(g.mSend); g.mSend.connect(conv);
     g.sRevIn = c.createBiquadFilter(); g.sRevIn.type = 'highpass'; g.sRevIn.frequency.value = 300;
-    var sConv = c.createConvolver(); sConv.buffer = ir;
-    var sRet = c.createGain(); sRet.gain.value = 0.55;
-    g.sRevIn.connect(sConv); sConv.connect(sRet); sRet.connect(g.sfxBus);
+    g.sSend = c.createGain(); g.sSend.gain.value = 0.55 * sfxVol * volK.sfx;
+    g.sRevIn.connect(g.sSend); g.sSend.connect(conv);
+    conv.connect(g.comp);
     return g;
   }
   function useGraph(c, g) {
     ctx = c; master = g.master; comp = g.comp; lim = g.lim; musicBus = g.musicBus; duckG = g.duckG; sfxBus = g.sfxBus;
-    ambBus = g.ambBus; mRevIn = g.mRevIn; sRevIn = g.sRevIn; noiseBuf = g.noiseBuf;
+    ambBus = g.ambBus; mRevIn = g.mRevIn; sRevIn = g.sRevIn; mSend = g.mSend; sSend = g.sSend; noiseBuf = g.noiseBuf;
   }
   function graphNow() {
-    return { ctx: ctx, g: { master: master, comp: comp, lim: lim, musicBus: musicBus, duckG: duckG, sfxBus: sfxBus, ambBus: ambBus, mRevIn: mRevIn, sRevIn: sRevIn, noiseBuf: noiseBuf } };
+    return { ctx: ctx, g: { master: master, comp: comp, lim: lim, musicBus: musicBus, duckG: duckG, sfxBus: sfxBus, ambBus: ambBus, mRevIn: mRevIn, sRevIn: sRevIn, mSend: mSend, sSend: sSend, noiseBuf: noiseBuf } };
   }
 
   function build() {
@@ -898,7 +914,7 @@
   }
   function duck(k) {
     duckK = clamp(fin(k) ? k : 1, 0, 1);
-    try { if (ctx) duckG.gain.setTargetAtTime(duckK, ctx.currentTime, 0.25); } catch (e) { /* ignore */ }
+    try { if (ctx) { duckG.gain.setTargetAtTime(duckK, ctx.currentTime, 0.25); sendLevels(ctx.currentTime, 0.25); } } catch (e) { /* ignore */ }
     return duckK;
   }
   function listener(x, y, z, yaw) {
@@ -917,6 +933,7 @@
         musicBus.gain.setTargetAtTime(musicVol * volK.music, t, 0.05);
         sfxBus.gain.setTargetAtTime(sfxVol * volK.sfx, t, 0.05);
         ambBus.gain.setTargetAtTime(AMB_VOL * volK.amb, t, 0.05);
+        sendLevels(t, 0.05);
       }
     } catch (e) { /* ignore */ }
     return volK;
@@ -1658,9 +1675,12 @@
     } catch (e) { /* never throw out of the timer */ }
   }
 
+  /** the 40 Hz scheduler: runs while the context may make sound (paused while muted) */
+  function startTimer() { if (!timer) timer = setInterval(tickAll, TICK_MS); }
+  function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
   function tryResume() {
     try {
-      if (ctx && ctx.state !== 'running' && !(typeof document !== 'undefined' && document.hidden)) {
+      if (ctx && !muted && ctx.state !== 'running' && !(typeof document !== 'undefined' && document.hidden)) {
         var p = ctx.resume();
         if (p && p.catch) p.catch(function () {});
       }
@@ -1698,7 +1718,7 @@
     try {
       if (!ctx) {
         if (!build()) { ctx = null; return false; }
-        if (!timer) timer = setInterval(tickAll, TICK_MS);
+        if (!muted) startTimer();
         if (!visHooked && typeof document !== 'undefined' && document.addEventListener) {
           visHooked = true;
           document.addEventListener('visibilitychange', onVisibility);
@@ -1706,7 +1726,7 @@
         if (wanted && !cur) switchTo(wanted);
         if (bedId && !bed) bed = startBed(bedId);
       }
-      if (ctx.state !== 'running') {
+      if (ctx.state !== 'running' && !muted) {      // muted: the context stays suspended until setMuted(false)
         var p = ctx.resume();
         if (p && p.catch) p.catch(function () {});
       }
@@ -1716,19 +1736,40 @@
     }
   }
 
+  // muted: the master fades out (30 ms), then the context is suspended and the scheduler paused (no audio-thread or
+  // timer work at all); unmuted: resumed (never while the page is hidden) and the master fades back in
+  var muteT = null;
   function setMuted(m) {
     muted = !!m;
     try { if (root.localStorage) root.localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch (e) { /* ignore */ }
     try { if (ctx) master.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, 0.03); } catch (e) { /* ignore */ }
+    try {
+      if (muteT) { clearTimeout(muteT); muteT = null; }
+      if (ctx && !offline) {
+        if (muted) {
+          muteT = setTimeout(function () {
+            muteT = null;
+            try {
+              if (!muted || !ctx) return;
+              stopTimer();
+              if (ctx.state === 'running') { var p = ctx.suspend(); if (p && p.catch) p.catch(function () {}); }
+            } catch (e) { /* ignore */ }
+          }, 200);
+        } else {
+          startTimer();
+          tryResume();
+        }
+      }
+    } catch (e) { /* ignore */ }
     return muted;
   }
   function setMusicVolume(v) {
     musicVol = clamp01(v);
-    try { if (ctx) musicBus.gain.setTargetAtTime(musicVol * volK.music, ctx.currentTime, 0.05); } catch (e) { /* ignore */ }
+    try { if (ctx) { musicBus.gain.setTargetAtTime(musicVol * volK.music, ctx.currentTime, 0.05); sendLevels(ctx.currentTime, 0.05); } } catch (e) { /* ignore */ }
   }
   function setSfxVolume(v) {
     sfxVol = clamp01(v);
-    try { if (ctx) sfxBus.gain.setTargetAtTime(sfxVol * volK.sfx, ctx.currentTime, 0.05); } catch (e) { /* ignore */ }
+    try { if (ctx) { sfxBus.gain.setTargetAtTime(sfxVol * volK.sfx, ctx.currentTime, 0.05); sendLevels(ctx.currentTime, 0.05); } } catch (e) { /* ignore */ }
   }
   function info() {
     var lv = 0;

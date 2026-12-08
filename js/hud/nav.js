@@ -126,6 +126,8 @@ function badgeEl(m, parent, cls) {
   parent.appendChild(e);
   return e;
 }
+/** an element's text through its one Text node's data (no node replaced per change), else textContent */
+function setText(e, v) { const n = e.firstChild; if (v && n && n.nodeType === 3 && !n.nextSibling) n.data = v; else e.textContent = v; }
 /** per-element style cache: write only on change; returns the number of writes */
 function put(e, k, v) { const c = e._c || (e._c = {}); if (c[k] === v) return 0; c[k] = v; if (k === 'cls') e.className = v; else if (k === 'text') e.lastChild.textContent = v; else e.style[k] = v; return 1; }
 
@@ -243,7 +245,7 @@ export class Compass {
     }
     const xq = Math.round(x * 2) / 2;
     if (xq !== e._x) { e._x = xq; e.style.transform = 'translateX(' + xq + 'px)'; w++; }
-    if (isObj) { const dm = dd < 1000 ? Math.round(dd) : -1; if (dm !== e._dm) { e._dm = dm; e.lastChild.textContent = dm >= 0 ? dm + '\u00a0m' : ''; w++; } }
+    if (isObj) { const dm = dd < 1000 ? Math.round(dd) : -1; if (dm !== e._dm) { e._dm = dm; setText(e.lastChild, dm >= 0 ? dm + '\u00a0m' : ''); w++; } }
     else e._dm = -1;
     return w;
   }
@@ -292,8 +294,8 @@ export class Minimap {
       this.qt = qt; this.qx = qx; this.qz = qz; this.qsc = sc; this.qR = R; w++;
       this.rot.style.transform = 'translate(' + R + 'px,' + R + 'px) rotate(' + qt + 'rad) scale(' + sc.toFixed(4) + ') translate(' + (-(qx + half)).toFixed(2) + 'px,' + (-(qz + half)).toFixed(2) + 'px)';
     }
-    const hf = (halfFov / D2R).toFixed(1) + 'deg';
-    if (this.hf !== hf) { this.hf = hf; this.el.style.setProperty('--hf', hf); w++; }
+    const hq = Math.round(halfFov / D2R * 10);       // (0.1° steps: the string is made only when it changes)
+    if (this.hq !== hq) { this.hq = hq; this.hf = (hq / 10).toFixed(1) + 'deg'; this.el.style.setProperty('--hf', this.hf); w++; }
     const qw = heading ? 0 : Math.round(hv * 1000) / 1000, qa = Math.round((heading ? hd(facing) - hv : hd(facing)) * 1000) / 1000;
     if (qw !== this.qw) { this.qw = qw; this.wedge.style.transform = 'rotate(' + qw + 'rad)'; w++; }
     if (qa !== this.qa) { this.qa = qa; this.arrow.style.transform = 'rotate(' + qa + 'rad)'; w++; }
@@ -302,7 +304,7 @@ export class Minimap {
     const oid = obj ? obj.id : '';
     const moved = !this.lp || Math.abs(pl.x - this.lp.x) + Math.abs(pl.z - this.lp.z) > 0.6 || ver !== this.ver || oid !== this.oid;
     if (moved) {
-      this.lp = { x: pl.x, z: pl.z }; this.ver = ver; this.oid = oid;
+      const lp = this.lp || (this.lp = { x: 0, z: 0 }); lp.x = pl.x; lp.z = pl.z; this.ver = ver; this.oid = oid;
       const crW = (R * 0.8) / sc, stamp = (this.stamp = (this.stamp || 0) + 1);
       let n = 0;
       for (const m of list) {

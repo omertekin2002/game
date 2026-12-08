@@ -77,13 +77,16 @@ export function firstDevice(mm = (q) => matchMedia(q)) {
   try { return mm('(pointer: coarse)').matches && !mm('(any-pointer: fine)').matches ? 'touch' : 'keyboard'; } catch (e) { return 'keyboard'; }
 }
 
-/** radial dead zone with rescale: |s| inside `inner` → 0, beyond `outer` → 1, direction preserved */
-function radial(x, y, inner, outer, exp = 1) {
+/** radial dead zone with rescale: |s| inside `inner` → 0, beyond `outer` → 1, direction preserved; written into `o`
+ *  (the caller's own record, reused every frame: no allocation per poll) */
+function radial(x, y, inner, outer, exp = 1, o = { x: 0, y: 0, m: 0 }) {
   const l = Math.hypot(x, y);
-  if (l <= inner) return { x: 0, y: 0, m: 0 };
+  if (l <= inner) { o.x = o.y = o.m = 0; return o; }
   const m = Math.min(1, (l - inner) / (outer - inner)), c = Math.pow(m, exp);
-  return { x: (x / l) * c, y: (y / l) * c, m };
+  o.x = (x / l) * c; o.y = (y / l) * c; o.m = m;
+  return o;
 }
+const NO_PADS = [];
 
 export class Input {
   constructor(canvas, ui, lock = null) {
@@ -108,6 +111,9 @@ export class Input {
     this.padPrev = []; this.padNav = 0;
     this.padCapture = null;         // fn(button): the Settings card waits for a pad button to bind; that press is no input
     this.mPressed = new Set();      // this frame's edges as the menus see them: the pad in its default layout (menuPressed)
+    // per-frame scratch (update swaps and clears these instead of making new Sets / arrays / records every frame)
+    this.edges = new Set(); this._padGame = new Set(); this._padMenu = new Set(); this._padNow = [];
+    this._mv = { x: 0, y: 0, m: 0 }; this._look = { x: 0, y: 0, m: 0 }; this._ax = { x: 0, y: 0, l: 0 };
     this.modal = false;             // Game sets it each frame: dialogue, the shop or a menu was open as the frame began
     this.lastDevice = firstDevice(); this.deviceT = 0; this.emittedDevice = null;
     this.keyLook = { x: 0, y: 0, m: 0 }; this.arrowT = 0; this.arrowDir = 0; // arrow-key look (setting arrowLook)
@@ -218,8 +224,11 @@ export class Input {
 
   /** per frame (dt: this frame's clock dt, for the arrow-look ramp) */
   update(dt = 1 / 60) {
+    // the Sets are double-buffered: last frame's are cleared and reused (no garbage per frame). Nothing keeps a Set
+    // across frames: callers read them through pressed() / held() / menuPressed() / keyPressed()
+    const prev = this.actPrev;
     this.actPrev = this.actHeld;
-    this.actHeld = new Set();
+    prev.clear(); this.actHeld = prev;
     // Arrow keys look instead of moving (setting arrowLook) while no cursor menu owns the input. Their press edges stay
     // (↑↓ ←→ still work in dialogue and menus), and in cursor menus (map panning, slider repeat) they are held as before
     const arrowLook = !this.cursorMenu && settings.get('arrowLook');
@@ -234,18 +243,21 @@ export class Input {
     for (const a of this.mouseHeld) this.actHeld.add(a);
     for (const a of this.debugHeld) this.actHeld.add(a);
     this.padAxis.x = this.padAxis.y = 0;
-    let look = { x: 0, y: 0, m: 0 };
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    let look = this._look;
+    look.x = look.y = look.m = 0;
+    const pads = (navigator.getGamepads && navigator.getGamepads()) || NO_PADS;
     // pad edges: gameplay ones (the bindings, PADMAP) and the menus' (the default layout, MENU_PADMAP) apart; the other
     // devices' edges (this.pending) go to both. navUp / navDown are the physical D-pad ↑ / ↓ (and the stick) in both
-    const padGame = new Set(), padMenu = new Set(), both = (a) => { padGame.add(a); padMenu.add(a); };
+    const padGame = this._padGame, padMenu = this._padMenu;
+    padGame.clear(); padMenu.clear();
     let capHit = -1;
-    for (const p of pads) {
+    for (let pi = 0; pi < pads.length; pi++) {
+      const p = pads[pi];
       if (!p || !p.connected) continue;
-      const b = (i) => !!(p.buttons[i] && p.buttons[i].pressed);
-      const now = [], n = Math.min(p.buttons.length, PAD_BUTTONS);
+      const B = p.buttons, now = this._padNow, n = Math.min(B.length, PAD_BUTTONS);
+      now.length = n;
       for (let i = 0; i < n; i++) {
-        if (!(now[i] = b(i))) continue;
+        if (!(now[i] = !!(B[i] && B[i].pressed))) continue;
         const edge = !this.padPrev[i];
         if (edge) this.setDevice('pad');
         if (this.padCapture) { if (edge && capHit < 0) capHit = i; continue; }    // a rebind wait takes the pad
@@ -255,34 +267,38 @@ export class Input {
         if (!edge) continue;
         if (a) padGame.add(a);
         if (m) padMenu.add(m);
-        if (a || m) both('any');
-        if (i === 12) both('navUp');
-        if (i === 13) both('navDown');
+        if (a || m) { padGame.add('any'); padMenu.add('any'); }
+        if (i === 12) { padGame.add('navUp'); padMenu.add('navUp'); }
+        if (i === 13) { padGame.add('navDown'); padMenu.add('navDown'); }
       }
-      this.padPrev = now;
-      const mv = radial(p.axes[0] || 0, p.axes[1] || 0, 0.18, 0.95);
+      this._padNow = this.padPrev; this.padPrev = now;      // (swapped: last frame's array is next frame's scratch)
+      const mv = radial(p.axes[0] || 0, p.axes[1] || 0, 0.18, 0.95, 1, this._mv);
       if (mv.m > 0) { this.padAxis.x = mv.x; this.padAxis.y = -mv.y; this.setDevice('pad'); }
       const ny = (p.axes[1] || 0) < -0.6 ? -1 : (p.axes[1] || 0) > 0.6 ? 1 : 0;
-      if (ny && ny !== this.padNav) both(ny < 0 ? 'navUp' : 'navDown');
+      if (ny && ny !== this.padNav) { const nv = ny < 0 ? 'navUp' : 'navDown'; padGame.add(nv); padMenu.add(nv); }
       this.padNav = ny;
-      look = radial(p.axes[2] || 0, p.axes[3] || 0, 0.15, 0.92, CURVE[settings.get('padCurve')] || 1.8);
+      radial(p.axes[2] || 0, p.axes[3] || 0, 0.15, 0.92, CURVE[settings.get('padCurve')] || 1.8, look);
       if (look.m > 0) this.setDevice('pad');
       break;
     }
-    if (this.debugStick) look = radial(this.debugStick.rx || 0, this.debugStick.ry || 0, 0.15, 0.92, CURVE[settings.get('padCurve')] || 1.8);
+    if (this.debugStick) radial(this.debugStick.rx || 0, this.debugStick.ry || 0, 0.15, 0.92, CURVE[settings.get('padCurve')] || 1.8, look);
     else if (!(look.m > 0) && this.keyLook.m > 0) look = this.keyLook;     // a pushed pad stick wins over the arrows
     this.lookStick = look;
-    this.mPressed = new Set(this.pending);
-    for (const a of padMenu) this.mPressed.add(a);
+    const mp = this.mPressed;
+    mp.clear();
+    for (const a of this.pending) mp.add(a);
+    for (const a of padMenu) mp.add(a);
     for (const a of padGame) this.pending.add(a);
+    const spent = this.actPressed;                          // last frame's edges: cleared, then this frame's pending
     this.actPressed = this.pending;
-    this.pending = new Set();
+    spent.clear(); this.pending = spent;
     if (capHit >= 0) {
       const fn = this.padCapture; this.padCapture = null;
       try { fn(capHit); } catch (err) { console.error('[Starseed] pad capture', err); }
     }
+    const oldEdges = this.edges;
     this.edges = this.keyEdges;
-    this.keyEdges = new Set();
+    oldEdges.clear(); this.keyEdges = oldEdges;
     this.anyPressed = this.actPressed.has('any');
     if (this.lastDevice !== this.emittedDevice && performance.now() - this.deviceT >= 300) {
       this.emittedDevice = this.lastDevice;
@@ -332,7 +348,9 @@ export class Input {
     if (this.debugAxis) { x += this.debugAxis.x; y += this.debugAxis.y; }
     const l = Math.hypot(x, y);
     if (l > 1) { x /= l; y /= l; }
-    return { x, y, l: Math.min(1, l) };
+    // one record per Input, rewritten by each call (both callers, game.buildIntent and the map cursor, read it at once)
+    const o = this._ax; o.x = x; o.y = y; o.l = Math.min(1, l);
+    return o;
   }
   /** debug/test injection: a press edge now, optionally held for ms (wall clock) or until release() */
   debugPress(a, ms = 0) {

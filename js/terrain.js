@@ -18,11 +18,19 @@ export function noiseTexture(size = 128) {
     h = Math.imul(h ^ (h >>> 13), 1274126177);
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   };
-  const vnoise = (x, y, period, c) => {
+  // the lattice hashes of each channel × octave, once ((period + 1)² wrapped points; a table lookup returns the very
+  // double the per-texel hash() call did, so the bytes are the same: ≈ 4× faster at boot)
+  const T = [];
+  for (let c = 0; c < 4; c++) for (let o = 0; o < 3; o++) {
+    const period = 4 << o, K = period + 1, t = new Float64Array(K * K), w = (v) => ((v % period) + period) % period;
+    for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) t[j * K + i] = hash(w(i), w(j), c * 7 + o);
+    T[c * 3 + o] = t;
+  }
+  const vnoise = (x, y, period, t) => {
     const xi = Math.floor(x), yi = Math.floor(y), tx = x - xi, ty = y - yi;
     const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
-    const w = (v) => ((v % period) + period) % period;
-    const a = hash(w(xi), w(yi), c), b = hash(w(xi + 1), w(yi), c), d = hash(w(xi), w(yi + 1), c), e = hash(w(xi + 1), w(yi + 1), c);
+    const K = period + 1, r0 = yi * K + xi, r1 = r0 + K;
+    const a = t[r0], b = t[r0 + 1], d = t[r1], e = t[r1 + 1];
     return (a + (b - a) * sx) + ((d + (e - d) * sx) - (a + (b - a) * sx)) * sy;
   };
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
@@ -30,7 +38,7 @@ export function noiseTexture(size = 128) {
       let v = 0, amp = 0.55, tot = 0;
       for (let o = 0; o < 3; o++) {
         const period = 4 << o;
-        v += amp * vnoise((x / size) * period, (y / size) * period, period, c * 7 + o);
+        v += amp * vnoise((x / size) * period, (y / size) * period, period, T[c * 3 + o]);
         tot += amp; amp *= 0.5;
       }
       data[(y * size + x) * 4 + c] = clamp((v / tot) * 255, 0, 255);
@@ -57,32 +65,44 @@ export function grainTexture(size = 256) {
   const data = new Uint8Array(size * size * 4);
   const hash = (x, y, c) => { let h = (x * 374761393 + y * 668265263 + c * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const wrap = (v, n) => ((v % n) + n) % n;
-  const vnoise = (x, y, cell, c) => {
-    const n = size / cell, fx = x / cell, fy = y / cell, xi = Math.floor(fx), yi = Math.floor(fy), tx = fx - xi, ty = fy - yi;
-    const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty), h = (i, j) => hash(wrap(i, n), wrap(j, n), c);
-    const a = h(xi, yi), b = h(xi + 1, yi), d = h(xi, yi + 1), e = h(xi + 1, yi + 1);
+  // each value noise's lattice hashes, once (the wrapped points a texel row can reach; the same doubles hash() gave per
+  // texel, so the bytes are the same: boot ≈ 3× faster)
+  const lattice = (cell, c) => {
+    const n = size / cell, K = Math.floor((size - 1) / cell) + 2, t = new Float64Array(K * K);
+    for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) t[j * K + i] = hash(wrap(i, n), wrap(j, n), c);
+    return { t, K, cell };
+  };
+  const N4 = lattice(4, 2), N32 = lattice(32, 8), N8 = lattice(8, 9);
+  const vnoise = (x, y, L) => {
+    const fx = x / L.cell, fy = y / L.cell, xi = Math.floor(fx), yi = Math.floor(fy), tx = fx - xi, ty = fy - yi;
+    const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty), r0 = yi * L.K + xi, r1 = r0 + L.K, t = L.t;
+    const a = t[r0], b = t[r0 + 1], d = t[r1], e = t[r1 + 1];
     return a + (b - a) * sx + (d - a) * sy + (a - b - d + e) * sx * sy;
   };
   const CELL = 16, NC = size / CELL, peb = [];
   for (let j = 0; j < NC; j++) for (let i = 0; i < NC; i++) {
     if (hash(i, j, 11) > 0.55) { peb.push(null); continue; }
     const r = 3.2 + hash(i, j, 12) * 3.4, e = 0.7 + hash(i, j, 13) * 0.3, a = hash(i, j, 14) * Math.PI;
-    peb.push({ x: (i + 0.25 + hash(i, j, 15) * 0.5) * CELL, y: (j + 0.25 + hash(i, j, 16) * 0.5) * CELL, r, e, ca: Math.cos(a), sa: Math.sin(a), k: 0.75 + hash(i, j, 17) * 0.5 });
+    peb.push({ x: (i + 0.25 + hash(i, j, 15) * 0.5) * CELL, y: (j + 0.25 + hash(i, j, 16) * 0.5) * CELL, r, re: r * e, ca: Math.cos(a), sa: Math.sin(a), k: 0.75 + hash(i, j, 17) * 0.5 });
   }
   const L = [-0.45, -0.55, 0.7];   // light for the pebbles' baked shading (top-left), normalised below
   const ll = Math.hypot(...L); L[0] /= ll; L[1] /= ll; L[2] /= ll;
+  const near = new Array(9);       // the 3 × 3 pebble cells around this texel's (wrapped), refreshed per cell
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const o = (y * size + x) * 4;
     // R: grain
-    const g = 0.5 + (hash(x, y, 1) - 0.5) * 0.62 + (vnoise(x, y, 4, 2) - 0.5) * 0.38;
+    const g = 0.5 + (hash(x, y, 1) - 0.5) * 0.62 + (vnoise(x, y, N4) - 0.5) * 0.38;
     // G: pebbles (the nearest of the 3 × 3 cells around, wrapped)
     let pv = 0.5;
     const ci = Math.floor(x / CELL), cj = Math.floor(y / CELL);
-    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-      const P = peb[wrap(cj + dj, NC) * NC + wrap(ci + di, NC)];
+    if (x === 0 || x % CELL === 0) for (let dj = -1, q = 0; dj <= 1; dj++) for (let di = -1; di <= 1; di++) near[q++] = peb[wrap(cj + dj, NC) * NC + wrap(ci + di, NC)];
+    for (let q = 0; q < 9; q++) {
+      const P = near[q];
       if (!P) continue;
       const dx = wrap(x - P.x + size / 2, size) - size / 2, dy = wrap(y - P.y + size / 2, size) - size / 2;   // tileable
-      const u = (dx * P.ca + dy * P.sa) / P.r, v = (-dx * P.sa + dy * P.ca) / (P.r * P.e), nd = Math.hypot(u, v);
+      const u = (dx * P.ca + dy * P.sa) / P.r, v = (-dx * P.sa + dy * P.ca) / P.re;
+      if (u * u + v * v > 1.97) continue;   // past the 1.4 contact-shadow ring (√1.97 > 1.4 with room for rounding)
+      const nd = Math.hypot(u, v);
       if (nd < 1) {
         const hgt = Math.sqrt(1 - nd * nd), nx = u * 0.8, ny = v * 0.8, nl = Math.hypot(nx, ny, hgt);
         const lam = Math.max(0, (nx * L[0] + ny * L[1] + hgt * L[2]) / nl);
@@ -91,7 +111,7 @@ export function grainTexture(size = 256) {
     }
     // B: sparkle; A: mottle
     const sp = hash(x, y, 7) > 0.985 ? 1 : 0;
-    const m = vnoise(x, y, 32, 8) * 0.7 + vnoise(x, y, 8, 9) * 0.3;
+    const m = vnoise(x, y, N32) * 0.7 + vnoise(x, y, N8) * 0.3;
     data[o] = clamp(g * 255, 0, 255); data[o + 1] = clamp(pv * 255, 0, 255); data[o + 2] = sp * 255; data[o + 3] = clamp(m * 255, 0, 255);
   }
   const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
@@ -133,6 +153,31 @@ function layerTex(k, keys) {
   return key !== k && hasArt(key) ? Assets.tex(key) : homeTex(k);
 }
 
+/** the terrain ramp (gradientTex('terrain'): a linear-filtered, clamped 1 × n strip) as ALU: the same piecewise-linear
+ *  curve its fetch gave (texel i at (i + 0.5) / n), so the toon shading needs no dependent gradientMap fetch per light
+ *  per pixel (sun + 5 point lights). null (keep three's fetch) for a ramp that is not that kind of strip */
+function rampGLSL(tex) {
+  const im = tex && tex.image, d = im && im.data, n = im && im.width;
+  if (!d || !(n >= 2) || im.height !== 1 || tex.magFilter !== THREE.LinearFilter || tex.wrapS !== THREE.ClampToEdgeWrapping) return null;
+  const f = (v) => (v / 255).toPrecision(9);
+  let r = f(d[0]);
+  for (let i = 1; i < n; i++) r += ` + ${f(d[i * 4] - d[(i - 1) * 4])} * clamp( p - ${i - 1}.0, 0.0, 1.0 )`;
+  return `vec3 getGradientIrradiance( vec3 normal, vec3 lightDirection ) {
+  float p = clamp( ( dot( normal, lightDirection ) * 0.5 + 0.5 ) * ${n}.0 - 0.5, 0.0, ${n - 1}.0 );
+  return vec3( ${r} );
+}`;
+}
+/** three's lights_fragment_begin with each point light skipped where it cannot reach: its attenuation is exactly 0 at and
+ *  beyond its distance (getDistanceAttenuation), so far from the lamps and Pip a night pixel skips all 5 (the same
+ *  picture). The chunk unchanged when its text is not the expected one */
+function pointLightsEarlyOut(chunk) {
+  const A = 'getPointLightInfo( pointLight, geometryPosition, directLight );', a = chunk.indexOf(A);
+  const b = a < 0 ? -1 : chunk.indexOf('RE_Direct(', a), e = b < 0 ? -1 : chunk.indexOf(';', b);
+  if (e < 0) return chunk;
+  return chunk.slice(0, a) + 'if ( pointLight.distance <= 0.0 || dot( pointLight.position - geometryPosition, pointLight.position - geometryPosition ) < pointLight.distance * pointLight.distance ) {\n\t\t' +
+    chunk.slice(a, e + 1) + '\n\t\t}' + chunk.slice(e + 1);
+}
+
 function terrainMaterial(W) {
   const m = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: gradientTex('terrain') });
   const uniforms = { tNoise: { value: getNoiseTex() }, tGrain: { value: getGrainTex() } };
@@ -153,17 +198,22 @@ function terrainMaterial(W) {
   uniforms.uGrain = { value: new THREE.Vector4(TA.grain.near, TA.grain.far, TA.grain.amt, TA.grain.tile) };
   m.userData.uniforms = uniforms;
   m.userData.layerKeys = keys;
+  const ramp = rampGLSL(m.gradientMap);
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms, { uNight: U.uNight });
+    if (ramp) sh.fragmentShader = sh.fragmentShader.replace('#include <gradientmap_pars_fragment>', ramp);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', () => pointLightsEarlyOut(THREE.ShaderChunk.lights_fragment_begin));
     sh.vertexShader = `
-      attribute vec4 splatA; attribute vec4 splatB;
-      varying vec4 vSplatA; varying vec4 vSplatB; varying vec3 vWPos; varying vec3 vWNorm;
+      attribute vec4 splatA; attribute vec4 splatB; uniform sampler2D tNoise;
+      varying vec4 vSplatA; varying vec4 vSplatB; varying vec3 vWPos; varying vec3 vWNorm; varying vec4 vNz2;
     ` + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vSplatA = splatA; vSplatB = splatB; vWPos = (modelMatrix * vec4(position, 1.0)).xyz; vWNorm = normal;`);
+      vSplatA = splatA; vSplatB = splatB; vWPos = (modelMatrix * vec4(position, 1.0)).xyz; vWNorm = normal;
+      // the macro noise (≈ 140 m period, its finest octave ≈ 9 m) per vertex (1–4 m grid): one fetch per vertex, not per pixel
+      vNz2 = textureLod(tNoise, vWPos.xz * 0.0071 + 0.31, 0.0);`);
     sh.fragmentShader = `
       uniform sampler2D tGrass, tForest, tMeadow, tSand, tSnow, tDirt, tRock, tNoise, tCliff, tCobble, tGrain;
       uniform vec4 uPlaza, uDetail, uCliff; uniform vec3 uCliffSnow; uniform vec4 uSide; uniform vec2 uRock; uniform vec4 uGrain; uniform float uNight;
-      varying vec4 vSplatA; varying vec4 vSplatB; varying vec3 vWPos; varying vec3 vWNorm;
+      varying vec4 vSplatA; varying vec4 vSplatB; varying vec3 vWPos; varying vec3 vWNorm; varying vec4 vNz2;
       const vec3 LUM = vec3(0.299, 0.587, 0.114);
       vec3 dirtTone(vec3 dc) { return mix(vec3(dot(dc, vec3(0.3, 0.55, 0.15))), dc, 0.72) * vec3(1.08, 1.04, 1.0); }
       // rock_hd is stacked stones: bigger (uRock.x) and softened toward its own mean (uRock.y) it reads as ledges, not paving
@@ -214,15 +264,17 @@ function terrainMaterial(W) {
         // (a sharp axis blend): ≤ 2 fetches per layer where it applies
         float eyeD = length(vWPos - cameraPosition);
         float sk = (1.0 - smoothstep(uSide.y, uSide.x, vWNorm.y)) * (1.0 - smoothstep(uSide.w * 0.6, uSide.w, eyeD));
-        vec2 an = pow(abs(vWNorm.xz) + 1e-3, vec2(4.0));
+        // the side axes' weights: |n.xz|^4 (the cliff's blend) and ^8 (the sharp one), by squaring, not pow
+        vec2 an = abs(vWNorm.xz) + 1e-3;
+        an *= an; an *= an;
+        vec2 sa8 = an * an;
         an /= an.x + an.y;
-        vec2 sa8 = pow(abs(vWNorm.xz) + 1e-3, vec2(8.0));
         sa8 /= sa8.x + sa8.y;
         vec2 sua = vWPos.zy / 7.0, sub = vWPos.xy / 7.0;
         vec4 gA = vec4(dFdx(sua), dFdy(sua)), gB = vec4(dFdx(sub), dFdy(sub));
         vec3 sw = vec3(1.0 - sk, sk * sa8.x, sk * sa8.y);
         vec4 nz = texture2D(tNoise, vWPos.xz * 0.031);
-        vec4 nz2 = texture2D(tNoise, vWPos.xz * 0.0071 + 0.31);
+        vec4 nz2 = vNz2;
         vec4 wa = vSplatA * (0.25 + nz * 1.5);
         vec4 wb = vSplatB * (0.25 + nz.wzyx * 1.5);
         wa = wa * wa * wa; wb = wb * wb * wb;
@@ -230,6 +282,11 @@ function terrainMaterial(W) {
         wa /= ws; wb /= ws;
         // drop faint layers continuously (≤ 3 fetches in practice: arch "top-3 splat weights") and renormalise
         wa = max(wa - 0.05, 0.0); wb = max(wb - 0.05, 0.0);
+        ws = dot(wa, vec4(1.0)) + dot(wb, vec4(1.0)) + 1e-4;
+        wa /= ws; wb /= ws;
+        // and once more for what is left under 0.025 (still continuous: a layer fades to exactly 0, then is not fetched),
+        // so a blend edge that kept a faint third layer fetches two
+        wa = max(wa - 0.025, 0.0); wb = max(wb - 0.025, 0.0);
         ws = dot(wa, vec4(1.0)) + dot(wb, vec4(1.0)) + 1e-4;
         wa /= ws; wb /= ws;
         // village plaza first (cobble_hd on the dirt inside a noisy disc around W.plaza): where it covers the ground
@@ -308,7 +365,7 @@ function terrainMaterial(W) {
         diffuseColor.rgb *= c;
       }`);
   };
-  m.customProgramCacheKey = () => 'terrainSplat6';
+  m.customProgramCacheKey = () => 'terrainSplat8' + (ramp ? 'r' : '');
   return m;
 }
 
@@ -328,9 +385,67 @@ export function watchTerrainTextures(mat) {
   });
 }
 
-/** the terrain chunks of W in one group added to `scene` → { group, material, dispose() }. dispose() (S-019) removes the
- *  group and frees what this build made: every chunk geometry (they share one index), the terrain material and its
- *  texture listener. The textures the material samples are shared (Assets' splat art, the boot noise and grain) and stay */
+/** distance LOD of the terrain chunks (m from the camera to a chunk's bounding box): full 1 m grid nearer than `near`,
+ *  a 2 m grid to `mid`, a 4 m grid beyond; `hyst` m more before a chunk coarsens again (no flicker on a band edge). Every
+ *  LOD keeps the full-resolution chunk border, so neighbours of any two LODs share every edge vertex: no cracks. The
+ *  near-detail, grain, side-projection and cliff bands (≤ TUNE.atmo.sideFar 32 m) all lie inside `near` */
+export const TERRAIN_LOD = { near: 55, mid: 125, hyst: 5 };
+
+/** a chunk's triangle list at grid stride s over its (TCH + 1)² vertices. s 1: every cell (alternate diagonals). s > 1:
+ *  the coarse cells (lines every s, plus the last line) inside, and around the border the coarse cells fanned from their
+ *  inner corner to every vertex of the chunk edge they touch */
+function chunkIndex(s) {
+  const per = TCH + 1, idx = [], at = (i, j) => j * per + i;
+  if (s === 1) {
+    for (let j = 0; j < TCH; j++) for (let i = 0; i < TCH; i++) {
+      const a = at(i, j), b = a + 1, c = a + per, d = c + 1;
+      // alternate diagonal for smoother look
+      if ((i + j) & 1) idx.push(a, c, b, b, c, d); else idx.push(a, c, d, a, d, b);
+    }
+    return idx;
+  }
+  const L = [];
+  for (let i = 0; i < TCH; i += s) L.push(i);
+  L.push(TCH);
+  const m = L.length - 1;
+  for (let cj = 0; cj < m; cj++) for (let ci = 0; ci < m; ci++) {
+    const x0 = L[ci], x1 = L[ci + 1], z0 = L[cj], z1 = L[cj + 1];
+    const eL = ci === 0, eR = ci === m - 1, eB = cj === 0, eT = cj === m - 1;   // edges on the chunk border
+    if (!(eL || eR || eB || eT)) {
+      const a = at(x0, z0), b = at(x1, z0), c = at(x0, z1), d = at(x1, z1);
+      if ((ci + cj) & 1) idx.push(a, c, b, b, c, d); else idx.push(a, c, d, a, d, b);
+      continue;
+    }
+    // the cell's outline in the grid's winding (x0,z0) → (x0,z1) → (x1,z1) → (x1,z0), every vertex on a border edge
+    const P = [], corner = [];
+    const edge = (xa, za, xb, zb, sub) => {
+      corner.push(P.length);
+      const n = sub ? Math.abs(xb - xa) + Math.abs(zb - za) : 1;
+      for (let k = 0; k < n; k++) P.push([xa + ((xb - xa) * k) / n, za + ((zb - za) * k) / n]);
+    };
+    edge(x0, z0, x0, z1, eL); edge(x0, z1, x1, z1, eT); edge(x1, z1, x1, z0, eR); edge(x1, z0, x0, z0, eB);
+    // fan from the corner whose two edges are both coarse (left+bottom, left+top, top+right, right+bottom)
+    const sub = [eL, eT, eR, eB], pick = [0, 1, 2, 3].find((k) => !sub[k] && !sub[(k + 3) % 4]) ?? 0, p0 = corner[pick], N = P.length;
+    for (let k = 1; k < N - 1; k++) {
+      const A = P[p0], B = P[(p0 + k) % N], C = P[(p0 + k + 1) % N];
+      if ((B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) === 0) continue;   // collinear: no area
+      idx.push(at(A[0], A[1]), at(B[0], B[1]), at(C[0], C[1]));
+    }
+  }
+  return idx;
+}
+// the three LOD index lists, shared by every chunk of every terrain build (the chunk layout never changes); kept for the
+// session (≈ 33 KB), never freed with a terrain (dispose() detaches them first)
+let lodIdx = null;
+function lodIndices() {
+  return lodIdx || (lodIdx = [1, 2, 4].map((s) => new THREE.BufferAttribute(new Uint16Array(chunkIndex(s)), 1)));
+}
+
+/** the terrain chunks of W in one group added to `scene` → { group, material, chunks, updateLod(camera, snap), dispose() }.
+ *  chunks: per chunk { mesh, box, center, radius, lod }; updateLod (wp8-atmo, each frame after the camera) picks each chunk's
+ *  index list by its distance (TERRAIN_LOD; snap: no hysteresis), every chunk at LOD 0 until then. dispose() (S-019) removes
+ *  the group and frees what this build made: every chunk geometry, the terrain material and its texture listener. The
+ *  textures the material samples are shared (Assets' splat art, the boot noise and grain) and stay, as do the LOD lists */
 export function buildTerrain(W, scene) {
   const { size, half, n } = W;
   const mat = terrainMaterial(W);
@@ -338,16 +453,8 @@ export function buildTerrain(W, scene) {
   const group = new THREE.Group();
   group.name = 'terrain';
   const per = TCH + 1;
-  // shared index
-  const idx = [];
-  for (let j = 0; j < TCH; j++) for (let i = 0; i < TCH; i++) {
-    const a = j * per + i, b = a + 1, c = a + per, d = c + 1;
-    // alternate diagonal for smoother look
-    if ((i + j) & 1) idx.push(a, c, b, b, c, d); else idx.push(a, c, d, a, d, b);
-  }
-  const index = new THREE.BufferAttribute(new Uint16Array(idx), 1);
-  const H = W.H;
-  let chunks = 0;
+  const LOD = lodIndices();
+  const H = W.H, chunks = [];
   for (let cj = 0; cj < size; cj += TCH) {
     for (let ci = 0; ci < size; ci += TCH) {
       let maxH = -99;
@@ -371,7 +478,7 @@ export function buildTerrain(W, scene) {
       g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
       g.setAttribute('splatA', new THREE.BufferAttribute(sa, 4));
       g.setAttribute('splatB', new THREE.BufferAttribute(sb, 4));
-      g.setIndex(index);
+      g.setIndex(LOD[0]);
       g.computeBoundingSphere();
       g.computeBoundingBox();
       const mesh = new THREE.Mesh(g, mat);
@@ -384,17 +491,36 @@ export function buildTerrain(W, scene) {
       mesh.matrixAutoUpdate = false;
       mesh.updateMatrix();
       group.add(mesh);
-      chunks++;
+      chunks.push({ mesh, box: g.boundingBox, center: g.boundingSphere.center, radius: g.boundingSphere.radius, lod: 0 });
     }
   }
-  group.userData.chunks = chunks;
+  group.userData.chunks = chunks.length;
   scene.add(group);
   return {
-    group, material: mat,
+    group, material: mat, chunks,
+    /** each chunk's LOD for the camera `cam` (an Object3D or a Vector3); snap: by the bands alone (a teleport, a cut).
+     *  lodOff (G.debug.atmo.features({ terrainLod: false })): every chunk at full resolution. → triangles drawn if all shown */
+    updateLod(cam, snap = false) {
+      const p = cam && cam.isObject3D ? cam.position : cam, off = this.lodOff || !p, T = TERRAIN_LOD;
+      let tris = 0;
+      for (const c of chunks) {
+        let L = 0;
+        if (!off) {
+          const b = c.box, dx = Math.max(b.min.x - p.x, 0, p.x - b.max.x), dy = Math.max(b.min.y - p.y, 0, p.y - b.max.y), dz = Math.max(b.min.z - p.z, 0, p.z - b.max.z);
+          const d = Math.sqrt(dx * dx + dy * dy + dz * dz), cur = snap ? 2 : c.lod;
+          L = d < T.near + (cur === 0 ? T.hyst : 0) ? 0 : d < T.mid + (cur <= 1 ? T.hyst : 0) ? 1 : 2;
+        }
+        if (L !== c.lod) { c.lod = L; c.mesh.geometry.setIndex(LOD[L]); }
+        tris += LOD[L].count / 3;
+      }
+      return tris;
+    },
     dispose() {
       offTex();
       if (group.parent) group.parent.remove(group);
-      for (const m of group.children) m.geometry.dispose();
+      // the LOD lists are shared with every other terrain build (a resident home terrain): detach them so a geometry's
+      // dispose never deletes their GPU buffers
+      for (const m of group.children) { m.geometry.index = null; m.geometry.dispose(); }
       group.clear();
       mat.dispose();
     },
@@ -415,15 +541,47 @@ export function heightTexture(W) {
   return t;
 }
 
+/** the water plane (y 0, side × side m around the origin, the triangles of three's rotated PlaneGeometry): the grid lines
+ *  of the old uniform plane (side / round(side / 10) m apart) within ±inner m, so the island's water and its shore are
+ *  the same mesh as before, then N cells a side growing geometrically to the edge (the open sea past 30 m off the coast,
+ *  where swell and ripples are fog and fresnel anyway). Home: 60 × 60 cells, 7 200 triangles (the old plane: 20 000) */
+export function waterGeometry(side, inner, N = 9) {
+  const seg = Math.round(side / 10), step = side / seg, h = side / 2;
+  const kA = Math.min(Math.ceil((h - Math.min(inner, h)) / step), Math.floor(seg / 2));
+  const lines = [];
+  if (kA > 0) {
+    // outer: N cells over D m, the first one next to the lattice ≈ 1.2 × step, ratio r solved so they sum to D
+    const D = kA * step, c0 = Math.min(step * 1.2, D / N);
+    let lo = 1, hi = 3;
+    for (let i = 0; i < 60; i++) { const r = (lo + hi) / 2, sum = Math.abs(r - 1) < 1e-9 ? c0 * N : (c0 * (r ** N - 1)) / (r - 1); if (sum > D) hi = r; else lo = r; }
+    const r = (lo + hi) / 2, edge = -h + D, out = [];
+    for (let k = 0, x = edge; k < N; k++) { x -= c0 * r ** k; out.push(x); }
+    out[N - 1] = -h;
+    for (let k = N - 1; k >= 0; k--) lines.push(out[k]);
+  }
+  for (let k = kA; k <= seg - kA; k++) lines.push(-h + k * step);
+  if (kA > 0) for (let k = lines.length - 2 - (seg - 2 * kA); k >= 0; k--) lines.push(-lines[k]);
+  const L = lines.length, pos = new Float32Array(L * L * 3), idx = [];
+  for (let iy = 0; iy < L; iy++) for (let ix = 0; ix < L; ix++) { const v = (iy * L + ix) * 3; pos[v] = lines[ix]; pos[v + 2] = lines[iy]; }
+  for (let iy = 0; iy < L - 1; iy++) for (let ix = 0; ix < L - 1; ix++) {
+    const a = iy * L + ix, b = a + L, c = b + 1, d = a + 1;
+    idx.push(a, b, d, b, c, d);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setIndex(new THREE.BufferAttribute(L * L > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1));
+  geo.computeBoundingSphere();
+  return geo;
+}
+
 /** the sea / river surface of W added to `scene` (named 'water': atmo.js finds it by name) → { mesh, material,
- *  dispose() }. dispose() (S-019) removes the mesh and frees its plane geometry, its material, the height texture made
+ *  dispose() }. dispose() (S-019) removes the mesh and frees its water geometry, its material, the height texture made
  *  from W, the texture clones its uniforms hold and its water-art listener (the shared water, foam and noise textures stay) */
 export function buildWater(W, scene) {
-  // 10 m cells out to ±500 m at home (±(size / 2 + 300) m in a larger realm): the far plane (TUNE.atmo.far) clips the
-  // rest, the dome's far-sea band continues it
-  const side = Math.max(1000, W.size + 600), seg = Math.round(side / 10);
-  const geo = new THREE.PlaneGeometry(side, side, seg, seg);
-  geo.rotateX(-Math.PI / 2);
+  // ±500 m at home (±(size / 2 + 300) m in a larger realm): the far plane (TUNE.atmo.far) clips the rest, the dome's
+  // far-sea band continues it. The old 10 m lattice over the island and 30 m of sea around it, then cells growing out
+  const side = Math.max(1000, W.size + 600);
+  const geo = waterGeometry(side, W.size / 2 + 30);
   const foam = Assets.textures.fx_foam || null, height = heightTexture(W), C = waterOf(W && W.palette);   // S-027: the palette's colours
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
     tWater: { value: Assets.tex('water') },
@@ -441,6 +599,7 @@ export function buildWater(W, scene) {
     uFres: { value: new THREE.Vector4(TA.fresnelMax, TA.glint, TA.glintPow, TA.foamTile) },
     uRip: { value: Array.from({ length: TA.ripples }, () => new THREE.Vector4(0, 0, -99, 0)) },
     uRipK: { value: new THREE.Vector2(TA.rippleLife, TA.rippleSpeed) },
+    uRipCount: { value: 0 },   // ripples that may still show (wp8-atmo): 0 skips the ring loop
     uHalf: { value: W.half },
     uSize: { value: W.size },
   }]);
@@ -451,6 +610,9 @@ export function buildWater(W, scene) {
   const clones = ['tWater', 'tHeight', 'tNoise', 'tFoam'].map((k) => uniforms[k].value).filter(Boolean);
   const mat = new THREE.ShaderMaterial({
     uniforms,
+    // the fog's dome colour per fragment (sky.js fog chunks): far sea cells are tens of metres wide, and the sun glow
+    // across one would show as facets if taken per vertex
+    defines: { ATMO_FOG_PIXEL: '' },
     transparent: true,
     fog: true,
     depthWrite: true,
@@ -474,33 +636,70 @@ export function buildWater(W, scene) {
       uniform sampler2D tWater, tHeight, tNoise, tFoam;
       uniform vec3 uShallow, uDeep, uFoam, uLight, uSunCol, uSunVis, uSunGlint, uMoonVis, uMoonGlint;
       uniform vec4 uFres; uniform vec4 uRip[${TA.ripples}]; uniform vec2 uRipK;
-      uniform float uTime, uNight, uHalf, uSize, uHasFoam;
+      uniform float uTime, uNight, uHalf, uSize, uHasFoam, uRipCount;
       varying vec3 vW;
+      // a fetch with its gradients (dx, dy: per-pixel uv steps) given, the anisotropy held to WATER_ANISO:1 by widening the
+      // minor axis to the major / WATER_ANISO (what the sampler itself does past its own limit). The water art's and the
+      // lace's 16× anisotropic filter was ≈ 1.5–2 ms of the sea drawn alone at 1080p, nearly all of it where the sea is
+      // seen edge-on toward the horizon (ripples smoothed out and the sky reflection on top there). Explicit gradients
+      // (taken once, before any branch) keep the shore-only fetches valid inside their branches
+      #define WATER_ANISO 2.0
+      vec4 texAniso(sampler2D t, vec2 uv, vec2 dx, vec2 dy) {
+        float lx = dot(dx, dx), ly = dot(dy, dy), k = 1.0 / (WATER_ANISO * WATER_ANISO);
+        if (lx * k > ly) dy *= sqrt(lx * k / max(ly, 1e-20));
+        else if (ly * k > lx) dx *= sqrt(ly * k / max(lx, 1e-20));
+        return textureGrad(t, uv, dx, dy);
+      }
       void main() {
+        // world-xz steps across this pixel, taken before any branch or early return (every fetch's gradients scale them)
+        vec2 wdx = dFdx(vW.xz), wdy = dFdy(vW.xz);
+        #ifdef USE_FOG
+        // far sea melted into the horizon (the fog factor, landmark caps included, ≥ 0.996: the water's own colour shows
+        // under 1/255 of the fogged result): the fog colour alone, with none of the fetches, reflection or glints below
+        #ifdef FOG_EXP2
+          float wFog0 = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+        #else
+          float wFog0 = smoothstep( fogNear, fogFar, vFogDepth );
+        #endif
+        if ( wFog0 >= 0.996 ) {
+          gl_FragColor = vec4( 0.0, 0.0, 0.0, 1.0 );
+          #include <fog_fragment>
+          if ( fogFactor >= 0.996 ) { gl_FragColor.rgb /= fogFactor; return; }
+        }
+        #endif
         vec2 huv = (vW.xz + uHalf + 0.5) / (uSize + 1.0);
         float th = -6.0;
-        if (huv.x > 0.0 && huv.x < 1.0 && huv.y > 0.0 && huv.y < 1.0) th = texture2D(tHeight, huv).r * ${(HMAX - HMIN).toFixed(1)} + ${HMIN.toFixed(1)};
+        if (huv.x > 0.0 && huv.x < 1.0 && huv.y > 0.0 && huv.y < 1.0) th = textureLod(tHeight, huv, 0.0).r * ${(HMAX - HMIN).toFixed(1)} + ${HMIN.toFixed(1)};
         float depth = max(0.0, vW.y - th);
         vec2 uv1 = vW.xz / 9.0 + vec2(uTime * 0.021, uTime * 0.013);
         vec2 uv2 = vW.xz / 13.5 + vec2(-uTime * 0.016, uTime * 0.022);
-        vec3 t1 = texture2D(tWater, uv1).rgb, t2 = texture2D(tWater, uv2).rgb;
+        vec3 t1 = texAniso(tWater, uv1, wdx / 9.0, wdy / 9.0).rgb, t2 = texAniso(tWater, uv2, wdx / 13.5, wdy / 13.5).rgb;
         float lum = dot(t1 + t2, vec3(0.15, 0.25, 0.1));
         float d01 = smoothstep(0.0, 4.5, depth);
         vec3 col = mix(uShallow, uDeep, d01);
         col *= 0.78 + 0.45 * lum;
-        col += vec3(0.9, 1.0, 1.0) * pow(max(lum - 0.6, 0.0) * 2.4, 2.0) * (1.0 - d01 * 0.6);
-        // shoreline foam band: soft edge + rolling lines, laced with fx_foam where the art is present
-        float nzv = texture2D(tNoise, vW.xz * 0.09 + uTime * 0.01).r;
-        float edge = 1.0 - smoothstep(0.02, 0.1 + 0.06 * sin(uTime * 1.4 + vW.x * 0.3 + vW.z * 0.2) + 0.05 * nzv, depth);
-        float lines = smoothstep(0.86, 0.97, sin(depth * 9.0 - uTime * 2.1 + nzv * 4.0)) * (1.0 - smoothstep(0.1, 0.6, depth));
-        float band = clamp(edge + lines * 0.75, 0.0, 1.0);
-        float foam = band * smoothstep(0.25, 0.55, nzv + 0.35);
-        if (uHasFoam > 0.5) {
-          // the lace only inside the shore band, gone within a few dm of depth: open shallows show the water art,
-          // never a sheet of lace holes
-          float lace = max(texture2D(tFoam, vW.xz / uFres.w + vec2(uTime * 0.012, 0.0)).a, texture2D(tFoam, vW.xz / (uFres.w * 1.37) + vec2(0.31, -uTime * 0.009)).a);
-          float near = 1.0 - smoothstep(0.04, 0.3, depth);
-          foam = clamp(max(foam * 0.85, lace * near * band), 0.0, 1.0);
+        float hl = max(lum - 0.6, 0.0) * 2.4;
+        col += vec3(0.9, 1.0, 1.0) * (hl * hl) * (1.0 - d01 * 0.6);
+        // shoreline foam band: soft edge + rolling lines, laced with fx_foam where the art is present. Deeper than 0.6 m
+        // both are exactly 0 (the edge ends by 0.21 m, the lines by 0.6 m), so open water skips the noise and lace fetches
+        float foam = 0.0;
+        if (depth < 0.6) {
+          float nzv = textureGrad(tNoise, vW.xz * 0.09 + uTime * 0.01, wdx * 0.09, wdy * 0.09).r;
+          float edge = 1.0 - smoothstep(0.02, 0.1 + 0.06 * sin(uTime * 1.4 + vW.x * 0.3 + vW.z * 0.2) + 0.05 * nzv, depth);
+          float lines = smoothstep(0.86, 0.97, sin(depth * 9.0 - uTime * 2.1 + nzv * 4.0)) * (1.0 - smoothstep(0.1, 0.6, depth));
+          float band = clamp(edge + lines * 0.75, 0.0, 1.0);
+          foam = band * smoothstep(0.25, 0.55, nzv + 0.35);
+          if (uHasFoam > 0.5) {
+            // the lace only inside the shore band, gone within a few dm of depth: open shallows show the water art,
+            // never a sheet of lace holes. Where near × band < 0.004 the lace cannot reach 1/255: not fetched
+            float near = 1.0 - smoothstep(0.04, 0.3, depth);
+            float lace = 0.0;
+            if (near * band >= 0.004) {
+              float f1 = 1.0 / uFres.w, f2 = f1 / 1.37;
+              lace = max(texAniso(tFoam, vW.xz * f1 + vec2(uTime * 0.012, 0.0), wdx * f1, wdy * f1).a, texAniso(tFoam, vW.xz * f2 + vec2(0.31, -uTime * 0.009), wdx * f2, wdy * f2).a);
+            }
+            foam = clamp(max(foam * 0.85, lace * near * band), 0.0, 1.0);
+          }
         }
         col = mix(col, uFoam, foam * 0.92);
         col *= uLight;
@@ -516,25 +715,32 @@ export function buildWater(W, scene) {
         float rk = 0.16 * (1.0 - smoothstep(25.0, 140.0, camDist));
         float ca = cos(vW.x * 0.21 + uTime * 1.1), cb = cos(vW.z * 0.17 - uTime * 0.9), cc = cos((vW.x + vW.z) * 0.5 + uTime * 2.0);
         vec3 N = normalize(vec3(-(0.0126 * ca + 0.0125 * cc) + (t1.g - t2.g) * rk, 1.0, -(0.0085 * cb + 0.0125 * cc) + (t2.b - t1.r) * rk));
-        vec3 V = normalize(cameraPosition - vW);
+        vec3 V = (cameraPosition - vW) / camDist;
         // fresnel, capped near the eye (the water stays water-coloured underfoot) but free toward the horizon, where the
         // sea mirrors the haze: distance compresses into the last few pixel rows there, so this, not the fog, makes the
-        // sea meet the sky without a line
-        float F = min(0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0), mix(uFres.x, 0.97, smoothstep(20.0, 140.0, camDist))) * (1.0 - foam);
+        // sea meet the sky without a line. (1 − n·v)^5 by squaring
+        float fv = 1.0 - max(dot(N, V), 0.0), fv2 = fv * fv;
+        float F = min(0.02 + 0.98 * fv2 * fv2 * fv, mix(uFres.x, 0.97, smoothstep(20.0, 140.0, camDist))) * (1.0 - foam);
+        // (R is unit length: the reflection of unit vectors, its y mirrored up)
         vec3 R = reflect(-V, N); R.y = abs(R.y);
-        vec3 c = mix(body, atmoSky(normalize(R)), F);
+        vec3 c = mix(body, atmoSky(R), F);
         // sun / moon glint: the tight reflection (art: exponent 220) plus a wider path under it that only the sparkles
         // of the water art pick up; soft-clamped into what is left below white, so a low sun lays a sparkling path,
-        // never a white wash. Fades before the far-plane cut
+        // never a white wash. Fades before the far-plane cut. Only where it can show: r^(0.3 · exponent) stays under
+        // 2^-20 for r below exp2(-66.7 / exponent) (≈ 0.81 at 220), and both powers share one log2
         float gk = uFres.y * (1.0 - foam) * (1.0 - smoothstep(170.0, 290.0, camDist));
-        float spk = smoothstep(0.42, 0.75, t1.g * t2.g * 1.25);
-        float rs = max(dot(R, uSunVis), 0.0), rm = max(dot(R, uMoonVis), 0.0);
-        vec3 g = uSunGlint * (pow(rs, uFres.z) * 0.8 + pow(rs, uFres.z * 0.3) * spk * 0.6) * gk
-               + uMoonGlint * (pow(rm, uFres.z) * 0.8 + pow(rm, uFres.z * 0.3) * spk * 0.55) * gk * 0.8;
+        vec3 g = vec3(0.0);
+        if (gk > 0.0) {
+          float gMin = exp2(-66.7 / uFres.z), rs = dot(R, uSunVis), rm = dot(R, uMoonVis);
+          float spk = smoothstep(0.42, 0.75, t1.g * t2.g * 1.25);
+          if (rs > gMin && uSunGlint != vec3(0.0)) { float l = log2(rs); g += uSunGlint * (exp2(l * uFres.z) * 0.8 + exp2(l * uFres.z * 0.3) * spk * 0.6); }
+          if (rm > gMin && uMoonGlint != vec3(0.0)) { float l = log2(rm); g += uMoonGlint * (exp2(l * uFres.z) * 0.8 + exp2(l * uFres.z * 0.3) * spk * 0.55) * 0.8; }
+          g *= gk;
+        }
         c += (1.0 - exp(-g)) * max(1.0 - c, 0.0) * 0.86;
         // wading ripples: expanding rings at Pip's steps (uRip: x, z, start time, strength)
         float rip = 0.0;
-        for (int i = 0; i < ${TA.ripples}; i++) {
+        if (uRipCount > 0.5) for (int i = 0; i < ${TA.ripples}; i++) {
           vec4 r = uRip[i];
           float age = uTime - r.z;
           if (age < 0.0 || age > uRipK.x) continue;
@@ -555,6 +761,8 @@ export function buildWater(W, scene) {
   mesh.renderOrder = 1;
   mesh.frustumCulled = false;
   mesh.name = 'water';
+  mesh.matrixAutoUpdate = false;
+  mesh.updateMatrix();
   scene.add(mesh);
   // the water art may arrive later (deferred water_hd): keep the slot current
   const offTex = Assets.onTex((key) => {
@@ -583,27 +791,41 @@ export function buildMapCanvas(W) {
   c.width = c.height = size;
   const x = c.getContext('2d');
   const img = x.createImageData(size, size);
-  const d = img.data;
+  const d = img.data, H = W.H, SA = W.splatA, SB = W.splatB, [C0, C1, C2, C3, C4, C5, C6] = LAYER_COL;
+  // the cells inside a bridge's box (a metre of margin): bridgeAt is asked only there (it is null everywhere else)
+  let cand = null;
+  if (Array.isArray(W.bridges)) {
+    cand = new Uint8Array(size * size);
+    for (const B of W.bridges) {
+      const m = B.w / 2 + 1, i0 = Math.floor(Math.min(B.ax, B.bx) - m + half), i1 = Math.ceil(Math.max(B.ax, B.bx) + m + half);
+      const j0 = Math.floor(Math.min(B.az, B.bz) - m + half), j1 = Math.ceil(Math.max(B.az, B.bz) + m + half);
+      if (![i0, i1, j0, j1].every(Number.isFinite)) { cand = null; break; }
+      for (let j = Math.max(0, j0); j <= Math.min(size - 1, j1); j++) cand.fill(1, j * size + Math.max(0, i0), j * size + Math.min(size - 1, i1) + 1);
+    }
+  }
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
     const k = j * n + i, o = (j * size + i) * 4;
-    const h = W.H[k];
+    const h = H[k];
     let r = 0, g = 0, b = 0;
     if (h < 0.05) {
       const t = smoothstep(0, 4, -h);
       r = 120 - 70 * t; g = 214 - 60 * t; b = 222 - 20 * t;
       if (h > -0.35) { r = 190; g = 236; b = 236; }
     } else {
-      const w = [W.splatA[k * 4], W.splatA[k * 4 + 1], W.splatA[k * 4 + 2], W.splatA[k * 4 + 3], W.splatB[k * 4], W.splatB[k * 4 + 1], W.splatB[k * 4 + 2]];
-      let s = 0;
-      for (let l = 0; l < 7; l++) { r += LAYER_COL[l][0] * w[l]; g += LAYER_COL[l][1] * w[l]; b += LAYER_COL[l][2] * w[l]; s += w[l]; }
+      // the 7 splat weights in layer order (no per-pixel array; the same sums in the same order)
+      const k4 = k * 4, w0 = SA[k4], w1 = SA[k4 + 1], w2 = SA[k4 + 2], w3 = SA[k4 + 3], w4 = SB[k4], w5 = SB[k4 + 1], w6 = SB[k4 + 2];
+      r = 0 + C0[0] * w0 + C1[0] * w1 + C2[0] * w2 + C3[0] * w3 + C4[0] * w4 + C5[0] * w5 + C6[0] * w6;
+      g = 0 + C0[1] * w0 + C1[1] * w1 + C2[1] * w2 + C3[1] * w3 + C4[1] * w4 + C5[1] * w5 + C6[1] * w6;
+      b = 0 + C0[2] * w0 + C1[2] * w1 + C2[2] * w2 + C3[2] * w3 + C4[2] * w4 + C5[2] * w5 + C6[2] * w6;
+      const s = 0 + w0 + w1 + w2 + w3 + w4 + w5 + w6;
       r /= s || 1; g /= s || 1; b /= s || 1;
       // hillshade
-      const hl = W.H[k - 1] ?? h, hu = W.H[k - n] ?? h;
+      const hl = H[k - 1] ?? h, hu = H[k - n] ?? h;
       const sh = clamp(1 + (hl - h) * 0.25 + (hu - h) * 0.25, 0.7, 1.25);
       const alt = 1 + Math.min(h, 20) * 0.006;
       r *= sh * alt; g *= sh * alt; b *= sh * alt;
     }
-    if (W.bridgeAt(i - half, j - half) !== null) { r = 170; g = 120; b = 70; }
+    if ((!cand || cand[j * size + i]) && W.bridgeAt(i - half, j - half) !== null) { r = 170; g = 120; b = 70; }
     d[o] = clamp(r, 0, 255); d[o + 1] = clamp(g, 0, 255); d[o + 2] = clamp(b, 0, 255); d[o + 3] = 255;
   }
   x.putImageData(img, 0, 0);

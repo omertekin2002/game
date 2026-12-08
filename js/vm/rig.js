@@ -141,6 +141,27 @@ export function vmOutlineMat(width) {
   });
 }
 
+/** twin materials for skinned and rigid meshes. One material drawn on both a SkinnedMesh and a Mesh needs two programs
+ *  (USE_SKINNING): three then swapped the material's program at every switch between them (getParameters, the key join,
+ *  every uniform uploaded again), several times a frame. Two materials keep one program each and share their own
+ *  uniform objects (flash, flash colour, glow, gates, night ink…), so a write through a's handles reaches both.
+ *  Toon (onBeforeCompile) materials: a lends its custom uniforms (read once from its onBeforeCompile on a dummy shader:
+ *  the same objects its real compile uses), b's compile swaps them in, whichever compiles first; b.userData is a's.
+ *  ShaderMaterials (the ink): b uses a's uniforms object */
+export function twinMats(a, b) {
+  if (a.isShaderMaterial && b.isShaderMaterial) { b.uniforms = a.uniforms; return b; }
+  const lend = { uniforms: {}, vertexShader: '', fragmentShader: '', defines: {} };
+  try { if (a.onBeforeCompile) a.onBeforeCompile(lend, null); } catch (e) { /* nothing to lend: b keeps its own */ }
+  const shared = lend.uniforms, base = b.onBeforeCompile;
+  b.onBeforeCompile = function (sh, r) {
+    if (base) base.call(this, sh, r);
+    const u = sh.uniforms;
+    for (const k in shared) if (k in u) u[k] = shared[k];
+  };
+  b.userData = a.userData;
+  return b;
+}
+
 /** a skinned arm attached to `parent` (the vm camera): { root, bones: [forearm, hand], mesh, ol, setHand(kind), tris } */
 export function buildArm(sd, mat, olMat, parent, prop = null) {
   const A = armGeometry(sd, prop);

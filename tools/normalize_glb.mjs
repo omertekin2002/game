@@ -9,10 +9,13 @@
 //   --tex   max texture size (default 1024), re-encoded as JPEG (opaque) or PNG (with alpha)
 //   --zs    extra depth (Z) scale after rotation, e.g. 1.4 to thicken a model that came out too flat
 //   --info  only print stats
+// Reads the game's meshopt-compressed GLBs (EXT_meshopt_compression, decoded with meshoptimizer's MeshoptDecoder). An
+// input that was compressed is written compressed again (MeshoptEncoder, filter-free like the shipped models: positions
+// and normals stay float); an uncompressed input is written uncompressed.
 import { NodeIO, getBounds } from '@gltf-transform/core';
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { dedup, flatten, join, prune, simplify, textureCompress, weld, transformMesh } from '@gltf-transform/functions';
-import { MeshoptSimplifier } from 'meshoptimizer';
+import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 
 const args = process.argv.slice(2);
@@ -24,9 +27,14 @@ const texSize = parseInt(opt('tex', '1024'), 10);
 const infoOnly = args.includes('--info');
 const zs = parseFloat(opt('zs', '1'));
 
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);
+const io = new NodeIO()
+  .registerExtensions(ALL_EXTENSIONS)
+  .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 const doc = await io.read(inp);
 const root = doc.getRoot();
+const meshopt = root.listExtensionsUsed().find((e) => e.extensionName === EXTMeshoptCompression.EXTENSION_NAME);
+if (meshopt) meshopt.setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
 
 function tris() {
   let n = 0;

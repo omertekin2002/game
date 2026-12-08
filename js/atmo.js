@@ -58,6 +58,7 @@ function buildGulls(W) {
   const mesh = new THREE.InstancedMesh(geo, mat, n);
   mesh.name = 'gulls';
   mesh.frustumCulled = false;
+  mesh.matrixAutoUpdate = false;   // world-space instances at the origin
   mesh.castShadow = false;
   mesh.userData.cull = { dist: Infinity };
   // circling centres over the shores beaches and the islets (deterministic)
@@ -132,7 +133,7 @@ export function shaftSpots(W, ax) {
   if (pts.length < 2 || !W.colliders || ax.y < 0.2) return spots;
   const pathD = (x, z) => { let d = 1e9; for (const p of pts) d = Math.min(d, (p.x - x) ** 2 + (p.z - z) ** 2); return Math.sqrt(d); };
   const pathI = (x, z) => { let b = 0, d = 1e9; pts.forEach((p, i) => { const e = (p.x - x) ** 2 + (p.z - z) ** 2; if (e < d) { d = e; b = i; } }); return b; };
-  const cand = [];
+  const cand = [], near = [];
   for (const c of W.colliders) {
     if (c.kind !== 'tree_round' || !c.active || !Number.isFinite(c.camTop) || !Number.isFinite(c.y1)) continue;
     if (W.regionAt(c.x, c.z) !== REGION.WOODS || pathD(c.x, c.z) > 12) continue;
@@ -146,7 +147,7 @@ export function shaftSpots(W, ax) {
     if (pd < 0.8 || pd > 8) continue;                                  // beside the path, where the player walks past
     if (W.regionAt(gx, gz) !== REGION.WOODS || (W.inArena && W.inArena(gx, gz, 3))) continue;
     let clear = true;
-    for (const o of W.nearColliders(gx, gz, 3, [])) if (o !== c && Math.hypot(o.x - gx, o.z - gz) < o.r + 0.3) clear = false;
+    for (const o of W.nearColliders(gx, gz, 3, near)) if (o !== c && Math.hypot(o.x - gx, o.z - gz) < o.r + 0.3) clear = false;
     if (clear) cand.push({ i: pathI(gx, gz), s: [gx, g, gz, 0, ax.x, ax.y, ax.z, len] });
   }
   // spread along the path (from a fifth of its length), ≥ 7 m apart, alternating widths
@@ -174,6 +175,7 @@ function buildShafts(W) {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'lightShafts';
   mesh.frustumCulled = false;
+  mesh.matrixAutoUpdate = false;   // world-space instances at the origin
   mesh.renderOrder = 4;
   mesh.userData.cull = { dist: Infinity };   // r2 world: world-space instances at the origin; WP7 would cull it by the camera's distance from (0, 0)
   mesh.userData.spots = spots;
@@ -186,8 +188,8 @@ const mod = {
   name: 'wp8-atmo',
   game: null,
   fog: { near: 30, far: 230, tint: new THREE.Color(1, 1, 1), tintK: 0, snap: true },
-  feat: { fogAtmo: true, caps: true, shadowAhead: true, terrainDetail: true, terrainCliff: true, terrainSide: true, terrainGrain: true, terrainPlaza: true, sprites: true, water: true, gulls: true, shafts: true },
-  ripI: 0, lastCam: new THREE.Vector3(1e9, 0, 0), idleRip: 0,
+  feat: { fogAtmo: true, caps: true, shadowAhead: true, terrainDetail: true, terrainCliff: true, terrainSide: true, terrainGrain: true, terrainPlaza: true, terrainLod: true, sprites: true, water: true, gulls: true, shafts: true },
+  ripI: 0, lastCam: new THREE.Vector3(1e9, 0, 0), idleRip: 0, lodCam: new THREE.Vector3(1e9, 0, 0), lodTerrain: null,
   attach(game) {
     this.game = game;
     const cam = game.camera;
@@ -294,7 +296,8 @@ const mod = {
   },
   /** switch the package's features on / off at runtime (GPU attribution, before / after captures); → the state.
    *  fogAtmo (dome-coloured fog + caps), caps, shadowAhead (false = the foundation's E 22 box around Pip), terrainDetail,
-   *  terrainCliff, terrainSide, terrainGrain (r3), terrainPlaza, sprites (sun / moon / clouds / isles), water, gulls, shafts. Quality low and phones
+   *  terrainCliff, terrainSide, terrainGrain (r3), terrainPlaza, terrainLod (false: every chunk on the 1 m grid), sprites
+   *  (sun / moon / clouds / isles), water, gulls, shafts. Quality low and phones
    *  (Assets.lowRes) never get the near detail or the cliff layer (re-applied when the quality setting changes) */
   features(patch = {}) {
     const g = this.game, sky = g.sky, F = this.feat;
@@ -315,6 +318,9 @@ const mod = {
       if (!F.terrainPlaza && u.uPlaza.value.w > 0.5) { u._plazaW = 1; u.uPlaza.value.w = 0; }
       else if (F.terrainPlaza && u._plazaW) { u.uPlaza.value.w = 1; u._plazaW = 0; }
     }
+    // terrain LOD off: every chunk back on the full grid now (on: afterCamera picks them from the next play frame; until
+    // the first one, at boot and on the title, every chunk is at LOD 0)
+    if (g.terrain && g.terrain.updateLod) { g.terrain.lodOff = !F.terrainLod; if (!F.terrainLod) g.terrain.updateLod(null); }
     if (sky.sprites) sky.sprites.mesh.visible = F.sprites;
     const wm = g.scene.getObjectByName('water');
     if (wm) wm.visible = F.water;
@@ -323,8 +329,9 @@ const mod = {
   },
   ripple(x, z, k = 1) {
     if (!this.water) return;
-    const R = this.water.uniforms.uRip.value, r = R[this.ripI++ % R.length];
+    const u = this.water.uniforms, R = u.uRip.value, r = R[this.ripI++ % R.length];
     r.set(x, z, this.game.time, k);
+    if (u.uRipCount) u.uRipCount.value = Math.max(u.uRipCount.value, 1);   // drawn from the next frame on, whatever runs first
   },
   /** fog targets: the world's palette fog for the region × dusk / night factors; boss fights close in (art §5.4). S-027:
    *  the region comes from the world's own table (W.regions) and its fog row from W.palette.fog (fogOf: a missing id falls
@@ -363,6 +370,15 @@ const mod = {
   },
   afterCamera(alpha, dt) {
     const g = this.game, sky = g.sky, t = g.time;
+    // terrain chunk LOD for this frame's camera: bands alone (no hysteresis) on a new terrain or a jump of > 30 m (a
+    // teleport, a cut), so the ground near the eye is never drawn coarse for a frame
+    const T = g.terrain;
+    if (T && T.updateLod) {
+      const cp = g.camera.position, snap = T !== this.lodTerrain || cp.distanceToSquared(this.lodCam) > 30 * 30;
+      this.lodTerrain = T; this.lodCam.copy(cp);
+      T.lodOff = !this.feat.terrainLod;
+      T.updateLod(g.camera, snap);
+    }
     // shaded forest floor stays green, never muddy (art §7): lift the hemisphere's ground colour in the woods
     if (this.fog.woods > 0.001) sky.hemi.groundColor.multiplyScalar(1 + TA.woodsHemi * this.fog.woods);
     // water: lit body colour, sky reflection, sun / moon glint (game.js used to tint it here)
@@ -379,6 +395,14 @@ const mod = {
       // standing still in water: a slow ring now and then
       const p = g.player;
       if (p && p.wading && g.playing) { this.idleRip -= dt; if (this.idleRip <= 0) { this.idleRip = 1.3; this.ripple(p.pos.x, p.pos.z, 0.6); } }
+      // the rings that may still show (started, or about to, within their life + a margin): 0 and the water shader skips
+      // its ripple loop for every pixel
+      if (u.uRipCount) {
+        const now = U.uTime.value, life = u.uRipK.value.x + 0.25;
+        let n = 0;
+        for (const r of u.uRip.value) if (r.w !== 0 && now - r.z <= life) n++;
+        u.uRipCount.value = n;
+      }
     }
     if (this.gulls) { updateGulls(this.gulls, t, sky.night); if (!this.feat.gulls) this.gulls.visible = false; }
     if (this.shafts) {
@@ -403,6 +427,8 @@ const mod = {
       sprites: { total: S.list.length, clouds: S.count(2), cirrus: S.count(3), isles: S.count(4), skyIsle: S.count(5), art: Object.entries(S.atlas.cells).filter(([, c]) => c && c.art).map(([k]) => k) },
       terrain: terr, plaza: T ? T.uPlaza.value.toArray() : null, aniso: Assets.maxAniso, capped: this.capped,
       atmoOn: ATMO.A.elements[3], caps: this.capList ? this.capList.length : 0, gulls: this.gulls ? this.gulls.visible : false, shafts: this.shafts ? this.shafts.userData.spots.length : 0,
+      lod: g.terrain && g.terrain.chunks ? g.terrain.chunks.reduce((a, c) => { a[c.lod]++; return a; }, [0, 0, 0]) : null,
+      ripples: this.water && this.water.uniforms.uRipCount ? this.water.uniforms.uRipCount.value : null,
     };
   },
 };

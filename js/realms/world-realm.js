@@ -39,6 +39,7 @@ export class RealmWorld extends World {
     const T = (this.genT = {});
     let tl = t0;
     const lap = (k) => { const n = performance.now(); T[k] = +(n - tl).toFixed(1); tl = n; };
+    this._gen = true;    // World's generation-only fast paths (collidersSome's grid, walkMask's cache)
     this.terrain();
     this.computeSlope(); lap('terrain');
     this.fillRegions(); lap('regions');
@@ -50,6 +51,7 @@ export class RealmWorld extends World {
     this.anchors(); lap('splat');
     if (o.postPasses !== false) { this.postPasses(o); lap('post'); }
     this.RW = this.pathH = this.flatF = this.trailD = this.D = null;   // generation-only, as on home (World.generate)
+    this._gen = false; this._wm = this._cq = null;
     this.genMs = performance.now() - t0;
   }
 

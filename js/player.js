@@ -18,7 +18,7 @@ import * as THREE from 'three';
 import { G } from './core.js';
 import { CFG } from './data.js';
 import { moveCircle, penetration, headroom } from './phys.js';
-import { dampAngle, angDiff, fwdXZ, lerp, smoothstep } from './util.js';
+import { dampAngle, angDiff, lerp, smoothstep } from './util.js';
 import { combat as TC, move as TM } from './tune.js';
 import { buildBody, PlayerBody } from './player-body.js';
 import { EV } from './events.js';
@@ -27,6 +27,9 @@ const emit = (type, payload) => { if (G.events) G.events.emit(type, payload); };
 const NO_WISH = { x: 0, z: 0, l: 0 };
 const D2R = Math.PI / 180;
 const _gf = { on: null }, _tv = { x: 0, z: 0 };
+const _wish = { x: 0, z: 0, l: 0 };   // this step's wish (read during the step only): no object per step
+/** hypot without Math.hypot's overflow care (a hot-path cost; these values never come near overflow) */
+const len = (x, z) => Math.sqrt(x * x + z * z);
 
 export class Player {
   constructor(scene) {
@@ -54,7 +57,7 @@ export class Player {
     this.vy = 0; this.grounded = true; this.jumpHeld = false; this.sprint = false;
     this.coyoteT = 0; this.airT = 0; this.jumping = false; this.cutDone = false; this.airCap = TM.airCap;
     this.groundY = 0; this.standOn = null; this.surface = 'grass'; this.landImpact = 0;
-    this.hopY = null;                // feet y at a knockback hop's take-off (TP only; its touchdown is no EV.LAND)
+    this.hopY = NaN;                 // feet y at a knockback hop's take-off (TP only; its touchdown is no EV.LAND); NaN = none
     this.bodyShown = false;          // intent.bodyShown of the last step (the camera is out of Pip's head)
     this.sprintMode = null; this.sprintRef = 0; this.sprintEnd = null; this.sprintToggleOff = false; this.sprintOutT = 0;
     // stuck recovery: the last grounded, walkable, clear spot (refreshed every safeEvery s); stuck after unstickAfter s
@@ -106,7 +109,7 @@ export class Player {
     const g = this.groundAt(p.x, p.z, p.y + 0.05);
     if (p.y <= g + 0.06) { p.y = g; this.grounded = true; this.groundY = g; } else { this.grounded = false; this.groundY = g; }
     this.vy = 0; this.jumping = false; this.coyoteT = 0; this.airT = 0; this.unsafeT = 0; this.safeT = 0; this.stuck = false;
-    this.sprint = false; this.sprintMode = null; this.hopY = null;
+    this.sprint = false; this.sprintMode = null; this.hopY = NaN;
     if (W.walkable(p.x, p.z)) { this.lastSafe.x = p.x; this.lastSafe.y = p.y; this.lastSafe.z = p.z; }
     this.prev.y = p.y;
     this._sim.copy(p);
@@ -161,7 +164,7 @@ export class Player {
     this.bodyShown = !!intent.bodyShown;
     let wish = NO_WISH;
     if (canAct && !this.frozen) {
-      wish = { x: intent.mx, z: intent.mz, l: intent.ml };
+      wish = _wish; wish.x = intent.mx; wish.z = intent.mz; wish.l = intent.ml;
       if (intent.attack) this.attackBuffer = TC.buffer;
       if (intent.dash) this.dashBuffer = 0.12;
       if (intent.jump) this.jumpBuffer = TM.buffer;
@@ -205,15 +208,15 @@ export class Player {
         const tvx = _tv.x, tvz = _tv.z;
         if (!this.grounded) this.airMove(tvx, tvz, wish.l > 0.05, dt);
         else {
-          const f = fwdXZ(this.facing), acc = (wish.l > 0.05 ? TM.accel : TM.decel) * dt;
-          let va = this.vel.x * f.x + this.vel.y * f.z;
-          const ta = tvx * f.x + tvz * f.z;
-          let cx = this.vel.x - f.x * va, cz = this.vel.y - f.z * va, dx = tvx - f.x * ta - cx, dz = tvz - f.z * ta - cz;
-          const l = Math.hypot(dx, dz);
+          const fx = Math.sin(this.facing), fz = Math.cos(this.facing), acc = (wish.l > 0.05 ? TM.accel : TM.decel) * dt;
+          let va = this.vel.x * fx + this.vel.y * fz;
+          const ta = tvx * fx + tvz * fz;
+          let cx = this.vel.x - fx * va, cz = this.vel.y - fz * va, dx = tvx - fx * ta - cx, dz = tvz - fz * ta - cz;
+          const l = len(dx, dz);
           if (l > acc) { dx *= acc / l; dz *= acc / l; }
           cx += dx; cz += dz;
           va = va > ta ? ta + (va - ta) * Math.exp(-TC.lungeK * dt) : Math.min(ta, va + acc);
-          this.vel.set(cx + f.x * va, cz + f.z * va);
+          this.vel.set(cx + fx * va, cz + fz * va);
         }
         if (this.attackT >= this.swingDur) this.endChainSwing();
         break;
@@ -267,7 +270,7 @@ export class Player {
       // a wall took part of the move: the velocity becomes what actually happened (sliding speed, no running in place;
       // never more than it was, so a shove from a moving NPC or boss doesn't launch Pip)
       let ax = (p.x - x0) / dt, az = (p.z - z0) / dt;
-      const al = Math.hypot(ax, az), vl = this.vel.length();
+      const al = len(ax, az), vl = this.vel.length();
       if (al > vl && al > 1e-9) { ax *= vl / al; az *= vl / al; }
       this.vel.set(ax, az);
     }
@@ -304,8 +307,8 @@ export class Player {
       const impact = Math.max(0, -vy);
       // a knockback hop (TP) back down on its own level is no landing (C2 consumers: spring, sound, dust); one that
       // carried Pip off a ledge (lower than a step) is
-      const hop = this.hopY != null && g >= this.hopY - TM.stepDown;
-      this.vy = 0; this.grounded = true; this.jumping = false; this.coyoteT = 0; this.hopY = null;
+      const hop = g >= this.hopY - TM.stepDown;   // false while hopY is NaN (no hop)
+      this.vy = 0; this.grounded = true; this.jumping = false; this.coyoteT = 0; this.hopY = NaN;
       this.standOn = this._on; this.wading = this._wade;
       this.landImpact = impact;
       if (impact > 2) this.squash = Math.min(1, 0.25 + impact / 10);
@@ -320,7 +323,7 @@ export class Player {
     if (this.state === 'attack') this.endChainSwing(true);
     else if (this.state === 'dash') this.state = 'normal';
     this.vy = TM.jumpV * (this.wading ? TM.wadeJumpK : 1);
-    this.grounded = false; this.jumping = true; this.cutDone = false; this.coyoteT = 0; this.jumpBuffer = 0; this.airT = 0; this.hopY = null;
+    this.grounded = false; this.jumping = true; this.cutDone = false; this.coyoteT = 0; this.jumpBuffer = 0; this.airT = 0; this.hopY = NaN;
     const sp = this.vel.length();
     this.airCap = Math.min(TM.airCap, Math.max(sp, TM.run));
     if (sp > this.airCap) this.vel.multiplyScalar(this.airCap / sp);
@@ -339,7 +342,7 @@ export class Player {
   targetVel(wish, intent, fp, k) {
     const l = wish.l;
     if (!(l > 1e-4)) { _tv.x = _tv.z = 0; return _tv; }
-    const wl = Math.hypot(wish.x, wish.z) || 1, ux = wish.x / wl, uz = wish.z / wl;
+    const wl = len(wish.x, wish.z) || 1, ux = wish.x / wl, uz = wish.z / wl;
     const ref = fp ? intent.lookYaw : intent.bodyYaw;
     let fx = 0, fz = 0, c = 1;
     if (ref != null) { fx = Math.sin(ref); fz = Math.cos(ref); c = ux * fx + uz * fz; }
@@ -365,7 +368,7 @@ export class Player {
   /** vector acceleration toward the target velocity (no per-axis clamp: same rate in every direction) */
   accel(tvx, tvz, acc) {
     let dx = tvx - this.vel.x, dz = tvz - this.vel.y;
-    const l = Math.hypot(dx, dz);
+    const l = len(dx, dz);
     if (l > acc) { dx *= acc / l; dz *= acc / l; }
     this.vel.x += dx; this.vel.y += dz;
   }
@@ -374,7 +377,7 @@ export class Player {
   airMove(tvx, tvz, wishing, dt) {
     const v = this.vel;
     if (!wishing) { v.multiplyScalar(Math.exp(-TM.airDrag * dt)); return; }
-    const tl = Math.hypot(tvx, tvz) || 1e-6, ux = tvx / tl, uz = tvz / tl;
+    const tl = len(tvx, tvz) || 1e-6, ux = tvx / tl, uz = tvz / tl;
     const along = v.x * ux + v.y * uz, want = Math.max(tl, along);
     this.accel(ux * want, uz * want, TM.airAccel * dt);
     const sp = v.length(), cap = Math.max(this.airCap, TM.run);
@@ -480,10 +483,10 @@ export class Player {
     // lunge along the aim: strong when stepping in or a target waits just out of reach, else a nudge; C always lunges.
     // No lunge in the air (air swings keep the jump's motion)
     if (this.grounded) {
-      const f = fwdXZ(this.facing);
-      const lunge = C ? TC.lungeC : wish.x * f.x + wish.z * f.z > 0.3 || this.lungeTarget(f) ? TC.lunge : TC.lungeSoft;
-      this.vel.x += f.x * lunge;
-      this.vel.y += f.z * lunge;
+      const fx = Math.sin(this.facing), fz = Math.cos(this.facing);
+      const lunge = C ? TC.lungeC : wish.x * fx + wish.z * fz > 0.3 || this.lungeTarget(this.facing) ? TC.lunge : TC.lungeSoft;
+      this.vel.x += fx * lunge;
+      this.vel.y += fz * lunge;
     }
     this.trail.start(this.swingDur * 0.75, this.combo === 'B');
     emit(EV.SWING, { id: this.swingId, kind: this.combo, level: this.swordLevel, side: C ? 'C' : this.combo === 'A' ? 'R' : 'L', aimYaw: this.swingYaw, aimPitch: this.swingPitch });
@@ -495,12 +498,14 @@ export class Player {
     this.attackT = 0; this.attackBuffer = 0; this.chainT = 9;
     this.trail.stop();
   }
-  /** a hostile 1.2–3.0 m ahead within ±20° of the swing (feel §8.1 lunge rule) */
-  lungeTarget(f) {
+  /** a hostile 1.2–3.0 m ahead within ±20° of the swing (feel §8.1 lunge rule); yaw: the swing's facing (a number, or
+   *  a forward { x, z } as before) */
+  lungeTarget(yaw) {
     const game = G.game;
     if (!game) return false;
-    const yaw = Math.atan2(f.x, f.z), [n0, n1] = TC.lungeNear, cone = (TC.lungeCone * Math.PI) / 180;
-    const ok = (x, z) => { const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz); return d >= n0 && d <= n1 && Math.abs(angDiff(yaw, Math.atan2(dx, dz))) <= cone; };
+    if (typeof yaw !== 'number') yaw = Math.atan2(yaw.x, yaw.z);
+    const n0 = TC.lungeNear[0], n1 = TC.lungeNear[1], cone = (TC.lungeCone * Math.PI) / 180;
+    const ok = (x, z) => { const dx = x - this.pos.x, dz = z - this.pos.z, d = len(dx, dz); return d >= n0 && d <= n1 && Math.abs(angDiff(yaw, Math.atan2(dx, dz))) <= cone; };
     for (const e of game.enemies) if (e.alive && e.targetable !== false && ok(e.pos.x, e.pos.z)) return true;   // not a disguised mimic, a burrower underground
     const b = game.fight && game.fight.boss;
     return !!(b && !b.dying && ok(b.pos.x, b.pos.z));
@@ -509,7 +514,7 @@ export class Player {
     this.dashBuffer = 0;
     this.chainT = 9; // a roll ends the chain
     let dx = wish.x, dz = wish.z;
-    const l = Math.hypot(dx, dz);
+    const l = len(dx, dz);
     this.backstep = false;
     if (l >= 0.2) { dx /= l; dz /= l; if (intent.mode !== 'fp') this.facing = Math.atan2(dx, dz); }
     else if (intent.mode === 'fp') { dx = -Math.sin(intent.lookYaw); dz = -Math.cos(intent.lookYaw); this.backstep = true; } // FP no-input dash = backstep
@@ -527,7 +532,7 @@ export class Player {
    *  (feel §6.4). The hop's touchdown is no landing (no EV.LAND, as its take-off is no EV.JUMP; see fall) */
   hurt(dmg, fx, fz, knock = 7) {
     if (this.invulnerable || this.state === 'item' || this.frozen) return false;
-    const dx = this.pos.x - fx, dz = this.pos.z - fz, l = Math.hypot(dx, dz) || 1;
+    const dx = this.pos.x - fx, dz = this.pos.z - fz, l = len(dx, dz) || 1;
     this.hurtDir.x = -dx / l; this.hurtDir.z = -dz / l;
     this.vel.set((dx / l) * knock, (dz / l) * knock);
     this.chainT = 9;

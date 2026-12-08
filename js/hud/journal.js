@@ -4,7 +4,9 @@
 //  Frame: .jhead (the title, the tab strip .jtabs), .jbody (.jlist on the left, .jdetail on the right with Hoot's margin
 //    note .jmargin at its foot), .cfoot (key hints, Back). Two paper pages over a 2 px gutter (styles.css #journal).
 //  Tabs: registerTab({ id, order, label, icon, glyph, render(S, el, journal), select(row, el, S, journal),
-//    pick?(row, S, journal), input?(nav, journal) }). render fills the list element and returns the rows (an array; []
+//    visible?(S, journal), pick?(row, S, journal), input?(nav, journal) }). visible, when given, answers cheaply whether
+//    the tab shows for S (the strip is built without rendering every tab); without it the tab renders into a scratch
+//    element and shows unless render gives null. render fills the list element and returns the rows (an array; []
 //    shows the tab's empty state), or null when the tab has nothing to show yet: then it is hidden. select fills the
 //    detail element for one row; the buttons it puts there (button.btn) are the detail's focus stops, and a press runs
 //    their click. pick, when given, runs on a pick of a list row (a click or tap, {ok} with the list focused) and returns
@@ -98,6 +100,7 @@ registerTab({
   id: 'quests',
   icon: 'icons_journal:tab_quests',
   glyph: '✎',
+  visible: () => true,
   render(S, el) {
     const secs = journalQuests(S), rows = [], tr = tracked(S);
     let html = '';
@@ -171,25 +174,38 @@ export class Journal {
     this.detEl.addEventListener('mousemove', (e) => { const b = e.target.closest('button.btn'); const i = b ? this.btns.indexOf(b) : -1; if (i >= 0 && i !== this.f) { this.f = i; this.mark(); } });
     card.querySelector('[data-close]').addEventListener('click', () => this.ui.closeMenu());
     loadSheet('icons_journal');   // the tab icons are ready by the first open
-    this.loadCover();
+    this._cover = 'idle';         // the cover painting loads on first use (loadCover), not at boot
   }
-  /** load the ui_journal_cover painting; once it arrives the card wears it (.jcover). cover: 'loading' | 'ok' | 'none' */
+  /** the ui_journal_cover painting's state: 'idle' (not asked for yet) | 'loading' | 'ok' | 'none'. Reading it asks for
+   *  the painting (so whoever waits on it, the journal suite, gets it loading) */
+  get cover() { if (this._cover === 'idle') this.loadCover(); return this._cover; }
+  set cover(v) { this._cover = v; }
+  /** load the ui_journal_cover painting once, on the journal's first open (or a menu that leads to it: UI warms it);
+   *  once it arrives the card wears it (.jcover). Not at boot: the decoded painting is ~6 MiB nobody may ever open */
   loadCover() {
+    if (this._cover !== 'idle') return;
     const u = Assets.url('ui', 'ui_journal_cover');
-    this.cover = u ? 'loading' : 'none';
+    this._cover = u ? 'loading' : 'none';
     if (!u) return;
     const im = new Image();
-    im.onload = () => { this.cover = 'ok'; this.card.style.setProperty('--jcover', `url("${u}")`); this.card.classList.add('jcover'); };
-    im.onerror = () => { this.cover = 'none'; Assets.missing.push('ui.ui_journal_cover (failed)'); };
+    im.onload = () => { this._cover = 'ok'; this.card.style.setProperty('--jcover', `url("${u}")`); this.card.classList.add('jcover'); };
+    im.onerror = () => { this._cover = 'none'; Assets.missing.push('ui.ui_journal_cover (failed)'); };
     im.src = u;
   }
-  /** the tabs with something to show for save S (a tab whose render gives null is hidden) */
+  /** the tabs with something to show for save S: a tab's visible(S) when it has one, else it renders into a scratch
+   *  element and is hidden when render gives null */
   visibleTabs(S) {
-    const scratch = document.createElement('div');
-    return TABS.filter((d) => { try { return d.render(S, scratch, this) != null; } catch (e) { return false; } });
+    let scratch = null;
+    return TABS.filter((d) => {
+      try {
+        if (typeof d.visible === 'function') return !!d.visible(S, this);
+        return d.render(S, scratch || (scratch = document.createElement('div')), this) != null;
+      } catch (e) { return false; }
+    });
   }
   /** open on tab (falls back to the first shown tab); from: 'play' | 'pause' | 'map' */
   show(tab, S, from = 'play') {
+    this.loadCover();
     this.open = true; this.S = S; this.from = from; this.mx = this.my = null;
     this.tabs = this.visibleTabs(S);
     this.tabsEl.innerHTML = this.tabs.map((d) => `<button class="jtab" data-t="${esc(d.id)}">${d.icon ? iconHtml(d.icon, d.glyph || '', 'jtico') : ''}<span>${esc(t(d.label))}</span></button>`).join('');

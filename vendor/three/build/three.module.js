@@ -7140,6 +7140,11 @@ function WebGLPrograms( renderer, environments, extensions, capabilities, bindin
 
 		const shaderID = shaderIDs[ material.type ];
 
+		// (Starseed patch) the same test as WebGLRenderer's materialNeedsLights: only these read the light / shadow state
+		const USES_LIGHTS = material.isMeshLambertMaterial === true || material.isMeshToonMaterial === true || material.isMeshPhongMaterial === true ||
+			material.isMeshStandardMaterial === true || material.isShadowMaterial === true ||
+			( material.isShaderMaterial === true && material.lights === true );
+
 		// heuristics to create shader parameters according to lights in the scene
 		// (not to blow over maxLights budget)
 
@@ -7424,31 +7429,33 @@ function WebGLPrograms( renderer, environments, extensions, capabilities, bindin
 			morphTargetsCount: morphTargetsCount,
 			morphTextureStride: morphTextureStride,
 
-			numSunLights: lights.sun.length,
-			numDirLights: lights.directional.length,
-			numPointLights: lights.point.length,
-			numSpotLights: lights.spot.length,
-			numSpotLightMaps: lights.spotLightMap.length,
-			numRectAreaLights: lights.rectArea.length,
-			numHemiLights: lights.hemi.length,
+			// (Starseed patch) an unlit material's program reads none of these: zeroed, so its cache key no longer splits on
+			// the scene's light / shadow setup (one program by day and by night instead of two identical ones)
+			numSunLights: USES_LIGHTS ? lights.sun.length : 0,
+			numDirLights: USES_LIGHTS ? lights.directional.length : 0,
+			numPointLights: USES_LIGHTS ? lights.point.length : 0,
+			numSpotLights: USES_LIGHTS ? lights.spot.length : 0,
+			numSpotLightMaps: USES_LIGHTS ? lights.spotLightMap.length : 0,
+			numRectAreaLights: USES_LIGHTS ? lights.rectArea.length : 0,
+			numHemiLights: USES_LIGHTS ? lights.hemi.length : 0,
 
-			numSunLightShadows: lights.sunShadowMap.length,
-			numDirLightShadows: lights.directionalShadowMap.length,
-			numPointLightShadows: lights.pointShadowMap.length,
-			numSpotLightShadows: lights.spotShadowMap.length,
-			numSpotLightShadowsWithMaps: lights.numSpotLightShadowsWithMaps,
+			numSunLightShadows: USES_LIGHTS ? lights.sunShadowMap.length : 0,
+			numDirLightShadows: USES_LIGHTS ? lights.directionalShadowMap.length : 0,
+			numPointLightShadows: USES_LIGHTS ? lights.pointShadowMap.length : 0,
+			numSpotLightShadows: USES_LIGHTS ? lights.spotShadowMap.length : 0,
+			numSpotLightShadowsWithMaps: USES_LIGHTS ? lights.numSpotLightShadowsWithMaps : 0,
 
-			numLightProbes: lights.numLightProbes,
+			numLightProbes: USES_LIGHTS ? lights.numLightProbes : 0,
 
-			numLightProbeGrids: lightProbeGrids.filter( grid => grid.texture !== null ).length,
+			numLightProbeGrids: USES_LIGHTS ? lightProbeGrids.filter( grid => grid.texture !== null ).length : 0,
 
 			numClippingPlanes: clipping.numPlanes,
 			numClipIntersection: clipping.numIntersection,
 
 			dithering: material.dithering,
 
-			shadowMapEnabled: renderer.shadowMap.enabled && shadows.length > 0,
-			shadowMapType: renderer.shadowMap.type,
+			shadowMapEnabled: USES_LIGHTS && renderer.shadowMap.enabled && shadows.length > 0,
+			shadowMapType: USES_LIGHTS ? renderer.shadowMap.type : 0,
 
 			toneMapping: toneMapping,
 

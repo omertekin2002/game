@@ -53,7 +53,9 @@ export class MoveRunner {
    *  the state body; b.onEdge (what the arena wall does to the boss this step, set by a rush state) starts out null */
   tick(dt) {
     const b = this.b, s = this.mod.states[b.state];
-    const ctx = { k: b.speedK, toP: b.dirTo(), d: b.dist() };
+    // one ctx per runner, refilled each step (states and moves read it during the call only)
+    const ctx = this._ctx || (this._ctx = { k: 0, toP: 0, d: 0 });
+    ctx.k = b.speedK; ctx.toP = b.dirTo(); ctx.d = b.dist();
     b.onEdge = null;
     if (s) s(b, dt, ctx);
   }

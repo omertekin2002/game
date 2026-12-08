@@ -9,12 +9,17 @@
 // position that now lies inside a prop to the nearest free spot. Every art key has a procedural fallback.
 // S-011 (healed states): the glow-moss on Grumble's Crown, the lighthouse lamp's day glow and day beam and the Cairn
 // crystal's night pulse are built here, idle until module act1 (act1-mod.js) drives them through `mod.heal`.
+// Perf: smooth static meshes draw a welded copy (toon.js weldIndexed: the same triangles, a fraction of the vertices);
+// the landmark models are cached for the session like props.js's; a build whose hull is never drawn skips the hull
+// (geoOnly); the bloom crown (hidden until the ending) is built when the browser is idle after the build, or at once
+// when the tree blooms first; instanced meshes have their own materials (a material shared by plain and instanced
+// meshes switches program state every frame); static objects compose their matrix once (matrixAutoUpdate off).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G } from './core.js';
 import { EV } from './events.js';
-import { world as TW } from './tune.js';
-import { GB, toonMat, sharedOutline, outlineMat, U } from './toon.js';
+import { world as TW, perf as TP } from './tune.js';
+import { GB, toonMat, sharedOutline, outlineMat, weldIndexed, U } from './toon.js';
 import { Assets } from './assets.js';
 import { Halos } from './fx.js';
 import { SIGNS, SEED_ORDER } from './data.js';
@@ -66,6 +71,32 @@ const acc = () => ({ pos: [], nor: [], uv: [], col: [], glow: [] });
 function faceRight(n) { const yaw = Math.atan2(-n.x, -n.z); return new THREE.Vector3(-Math.cos(yaw), 0, Math.sin(yaw)); }
 /** yaw rotation of a local offset (x, z) */
 function rotXZ(rot, x, z) { const c = Math.cos(rot), s = Math.sin(rot); return { x: x * c + z * s, z: -x * s + z * c }; }
+
+/** a GB's merged geometry without its outline hull, for a build drawn without one (GB.build always makes the hull) */
+function geoOnly(b) {
+  if (!b.parts.length) return { geo: null, ol: null };
+  const geo = mergeGeometries(b.parts, false);
+  geo.computeBoundingSphere(); geo.computeBoundingBox();
+  return { geo, ol: null };
+}
+/** landmarkParts(id, H) once per (id, H) for the session (a pure function of props.js, like its cached models); the main
+ *  and spinning parts' geometries welded for drawing */
+const lmCache = new Map();
+function landmarkModel(id, H) {
+  const k = id + '|' + H;
+  if (!lmCache.has(k)) {
+    const P = landmarkParts(id, H), weld = (b) => (b && b.geo ? { ...b, geo: weldIndexed(b.geo) } : b);
+    lmCache.set(k, { ...P, main: weld(P.main), spin: P.spin ? { ...P.spin, built: weld(P.spin.built) } : P.spin });
+  }
+  return lmCache.get(k);
+}
+/** static: compose o's matrix (and its subtree's) once and stop doing it every frame; the objects in `moving` keep
+ *  matrixAutoUpdate */
+function freeze(o, moving = null) {
+  o.traverse((c) => { if (moving && moving.has(c)) return; c.updateMatrix(); c.matrixAutoUpdate = false; });
+  return o;
+}
+const idle = (f) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(f, { timeout: 2000 }) : setTimeout(f, 0));
 
 function meshPair(built, mat, ol, o = {}) {
   const g = new THREE.Group();
@@ -170,6 +201,9 @@ const mod = {
       // S-011: the lighthouse and the Cairn have their own copy of the landmark material (same program) for their heal part
       lmShores: capFog(healMask(toonMat(lmOpts), HEAL.lampLo), TW.landmarkFogCap), lmPeaks: capFog(healMask(toonMat(lmOpts), HEAL.crystalLo), TW.landmarkFogCap),
       olProp: sharedOutline('prop'), olBig: sharedOutline('big'),
+      // the instanced meshes' own copies (sharedOutline('prop') and `solid` also draw plain meshes): the waymarker posts,
+      // lamps and edge stones
+      solidInst: toonMat({ glow: true }), olPropInst: outlineMat({ ...TP.outline.prop }),
     };
     const ev = game.events;
     ev.on(EV.INTERACT, (p) => { if (p && p.kind === 'well' && this.frog) this.frog.waveT = 2.2; });
@@ -201,6 +235,7 @@ const mod = {
     this.anim = [];               // per-frame animators fn(t, dt)
     this.spans = [];              // island-wide world-space meshes the module culls itself (spanCull)
     this.keep = new Set();        // cached geometries the build draws (props.js caches): never freed by disposeWorld
+    this.moving = new Set();      // objects the animators move (they keep matrixAutoUpdate; everything else is frozen)
     this.stats = {};
     this.heal.cairn = null;
     const tryBuild = (k, f) => { try { f.call(this, game); } catch (e) { this.stats[k + 'Error'] = String(e && e.message || e); if (G.debugOn) console.error('[Starseed] wp9 ' + k, e); } };
@@ -217,6 +252,8 @@ const mod = {
     tryBuild('arenas', this.buildArenaEdges);
     tryBuild('sockets', this.buildSockets);
     tryBuild('frog', this.buildFrog);
+    freeze(this.root, this.moving);
+    if (this.crown) for (const o of [this.crown.a, this.crown.b, this.crown.cards]) freeze(o);
     if (prev === W) for (const id in this.gates) { const o = gates[id], q = this.gates[id]; if (o) { q.k = o.k; q.target = o.target; q.g.position.y = -0.55 + q.k * 0.55; q.g.visible = q.k > 0.001; } }
     this.healSet('moss', mossOn);
     this.healSet('lamp', this.heal.lamp);   // the new beam's day uniform
@@ -324,7 +361,7 @@ const mod = {
     const H = W.greatTree.scaleHeight, sb = H * 0.6;
     // the GLB canopy's own colours (art §0.2 samples) and the bloom's lush greens
     const olive = [0x796724, 0x8a722a, 0x947b2d, 0x857028], lush = [0x5e9e36, 0x6aa83e, 0x7cbc48, 0x66a63a];
-    const a = new GB(), bl = new GB();
+    const a = new GB();   // the bloom crown's builder is made later (buildBloom below)
     // lobes widen the crown front-to-back (the GLB is only 0.47 H deep: a column from east and west); none in front of
     // the face, where the GLB's own canopy is the hero. Each lobe is a flattened pad with a scalloped rim of sub-lobes
     // The silhouette is one dome: the side pads sit low and close (the further to the side, the lower and smaller, so
@@ -340,18 +377,34 @@ const mod = {
     // the crest over the face (well above it) and the central top lobe, the highest point of the crown
     for (let i = 0; i < 3; i++) lobes.push({ x: (i - 1) * H * 0.17, y: H * (0.87 - Math.abs(i - 1) * 0.06), z: H * 0.02, r: H * (0.15 - Math.abs(i - 1) * 0.02), ang: (i - 1) * 0.6, top: true, k: n + 4 + i });
     lobes.push({ x: 0, y: H * 0.92, z: -H * 0.04, r: H * 0.15, ang: 0, top: true, k: n + 7 });
-    const shadeFn = (base, hi) => { const c0 = new THREE.Color(base), c2 = new THREE.Color(hi), c1 = new THREE.Color(); return (x, y, z, nx, ny) => { c1.copy(c0).lerp(c2, Math.max(0, ny) * 0.55 + 0.08 * Math.sin(x * 2.1 + z * 1.7)); if (ny < -0.25) c1.multiplyScalar(0.78); return c1.getHex(); }; };
-    for (const L of lobes) {
-      const c = olive[L.k % 4], f = shadeFn(c, 0xb0a03a), fb = shadeFn(lush[L.k % 4], 0xa8dc5a);
-      a.sphere(L.r, 0, { x: L.x, y: L.y, z: L.z, sy: 0.62, ry: L.ang, ws: 14, hs: 8, colorFn: f });
-      bl.sphere(L.r * 1.04, 0, { x: L.x, y: L.y + 0.2, z: L.z, sy: 0.66, ry: L.ang, ws: 14, hs: 8, colorFn: fb });
+    // a lobe's shading: base → hi by the normal's height (+ a wobble), darker underneath. One function per colour pair,
+    // memoised by its lerp amount (the result is a function of it alone): the non-indexed spheres ask the same vertex
+    // about six times, and the colour maths (two colour-space conversions) dominated the crown build
+    const shades = new Map();
+    const shadeFn = (base, hi) => {
+      const key = base + ',' + hi;
+      if (shades.has(key)) return shades.get(key);
+      const c0 = new THREE.Color(base), c2 = new THREE.Color(hi), c1 = new THREE.Color(), memo = new Map();
+      const f = (x, y, z, nx, ny) => {
+        const t = Math.max(0, ny) * 0.55 + 0.08 * Math.sin(x * 2.1 + z * 1.7), dark = ny < -0.25, k = dark ? t + 8 : t;
+        let h = memo.get(k);
+        if (h === undefined) { c1.copy(c0).lerp(c2, t); if (dark) c1.multiplyScalar(0.78); memo.set(k, (h = c1.getHex())); }
+        return h;
+      };
+      shades.set(key, f);
+      return f;
+    };
+    // each lobe: a pad and its scalloped rim, for the sleepy crown (a) and the bloom crown (bl: lush greens, blossoms)
+    const lobe = (b, L, bloom) => {
+      const f = bloom ? shadeFn(lush[L.k % 4], 0xa8dc5a) : shadeFn(olive[L.k % 4], 0xb0a03a), dy = bloom ? 0.2 : 0;
+      b.sphere(L.r * (bloom ? 1.04 : 1), 0, { x: L.x, y: L.y + dy, z: L.z, sy: bloom ? 0.66 : 0.62, ry: L.ang, ws: 14, hs: 8, colorFn: f });
       for (let p = 0; p < 5; p++) {
         const pa = L.ang + (p - 2) * 0.62, rr = L.r * 0.42, px = L.x + Math.sin(pa) * L.r * 0.8, pz = L.z + Math.cos(pa) * L.r * 0.8, py = L.y - L.r * 0.18;
-        a.sphere(rr, 0, { x: px, y: py, z: pz, sy: 0.6, ws: 9, hs: 6, colorFn: f });
-        bl.sphere(rr, 0, { x: px, y: py + 0.2, z: pz, sy: 0.65, ws: 9, hs: 6, colorFn: fb });
-        bl.sphere(0.3, p % 2 ? 0xffb0c8 : 0xffffff, { x: px, y: py + rr * 0.55, z: pz, sy: 0.6, ws: 7, hs: 5, outline: false, glow: 0.15 });
+        b.sphere(rr, 0, { x: px, y: py + dy, z: pz, sy: bloom ? 0.65 : 0.6, ws: 9, hs: 6, colorFn: f });
+        if (bloom) b.sphere(0.3, p % 2 ? 0xffb0c8 : 0xffffff, { x: px, y: py + rr * 0.55, z: pz, sy: 0.6, ws: 7, hs: 5, outline: false, glow: 0.15 });
       }
-    }
+    };
+    for (const L of lobes) lobe(a, L, false);
     // the GLB canopy rim (per 12° bearing: the outermost canopy point and its height) → where the leaf cards hang
     const rim = this.canopyRim(T, H) || lobes.filter((L) => !L.top).map((L) => ({ ang: L.ang, r: Math.hypot(L.x, L.z) + L.r * 0.8, y: L.y - L.r * 0.3 }));
     for (const L of lobes) if (!L.top) rim.push({ ang: L.ang, r: Math.hypot(L.x, L.z) + L.r * 0.75, y: L.y - L.r * 0.35, lobe: true });
@@ -405,8 +458,20 @@ const mod = {
     }
     const crownMat = toonMat({ sway: 0.01, swayBase: sb, glow: true, nightGlow: true, glowBase: 0.4, nightGlowAmt: 1.6 });
     const crownOl = outlineMat({ width: 0.05, sway: 0.01, swayBase: sb });
-    const ga = cullTag(meshPair(a.build(), crownMat, crownOl), Infinity), gb = cullTag(meshPair(bl.build(), crownMat, crownOl), Infinity);   // C10: part of the hero landmark
+    const ab = a.build(), ga = cullTag(meshPair({ geo: weldIndexed(ab.geo), ol: ab.ol }, crownMat, crownOl), Infinity);   // C10: part of the hero landmark
+    // the bloom crown (hidden until the ending): built into gb when the browser is idle, or at once if the tree blooms
+    // first. A build disposed meanwhile (gb out of the tree) builds nothing
+    const gb = cullTag(new THREE.Group(), Infinity);
     gb.visible = false;
+    let bloomBuilt = false;
+    const buildBloom = () => {
+      if (bloomBuilt || !gb.parent) return;
+      bloomBuilt = true;
+      const bl = new GB();
+      for (const L of lobes) lobe(bl, L, true);
+      const bb = bl.build();
+      gb.add(freeze(cullTag(meshPair({ geo: weldIndexed(bb.geo), ol: bb.ol }, crownMat, crownOl), Infinity)));
+    };
     // hanging leaf cards: crossed quads along the canopy rim (both card arts packed in one canvas), swaying
     const cardMat = this.leafCardMaterial(sb * 0.75);
     const C = acc(), up = new THREE.Vector3(0, 1, 0);
@@ -439,7 +504,8 @@ const mod = {
     const cards = cullTag(new THREE.Mesh(rawGeo(C.pos, C.nor, C.uv, C.col, C.glow), cardMat), Infinity);
     cards.castShadow = true;
     T.group.add(ga, gb, cards);
-    this.crown = { a: ga, b: gb, cards, cardMat, lobes: lobes.length, lanterns: lanterns.length, cardsN: ci, bloomed: false, back: !!back, mantle, rim: rim.length, lobeList: lobes.map((L) => ({ x: +L.x.toFixed(2), y: +L.y.toFixed(2), r: +L.r.toFixed(2) })) };
+    idle(buildBloom);
+    this.crown = { a: ga, b: gb, cards, cardMat, ensureBloom: buildBloom, lobes: lobes.length, lanterns: lanterns.length, cardsN: ci, bloomed: false, back: !!back, mantle, rim: rim.length, lobeList: lobes.map((L) => ({ x: +L.x.toFixed(2), y: +L.y.toFixed(2), r: +L.r.toFixed(2) })) };
     // lantern halos at night (fx.js Halos: additive points, uNight-scaled)
     try {
       const gp = T.group.position;
@@ -451,6 +517,7 @@ const mod = {
     this.anim.push(() => {
       const bloomNow = T.glb && T.glb.b ? T.glb.b.visible : (T.bloom && T.bloom.visible) || !!(game.S && game.S.ending) || !!(game.cutscene && game.cutscene.type === 'ending' && game.cutscene.stage >= 1);
       if (bloomNow !== this.crown.bloomed) {
+        if (bloomNow) buildBloom();
         this.crown.bloomed = bloomNow; ga.visible = !bloomNow; gb.visible = bloomNow;
         cardMat.color.setRGB(bloomNow ? 0.8 : 1, bloomNow ? 1.12 : 1, bloomNow ? 0.72 : 1);
       }
@@ -528,7 +595,8 @@ const mod = {
     this.landmarkObjs = {};
     for (const L of W.landmarks || []) {
       if (L.id === 'great_tree' || !L.prop) continue;
-      const parts = landmarkParts(L.id, L.height);
+      const parts = landmarkModel(L.id, L.height);   // cached for the session, welded: never freed by disposeWorld
+      for (const b of [parts.main, parts.spin && parts.spin.built]) if (b) { this.keep.add(b.geo); if (b.ol) this.keep.add(b.ol); }
       const g = new THREE.Group();
       g.position.set(L.x, L.y - 0.25, L.z);
       g.rotation.y = L.rot || 0;
@@ -543,6 +611,7 @@ const mod = {
         piv.position.set(...parts.spin.pivot);
         piv.add(sp);
         g.add(piv);
+        this.moving.add(piv);
         this.anim.push((t) => { piv.rotation.z = -t * TW.windmillSpin; });
       }
       if (parts.beam) g.add(this.makeBeam(parts.beam));
@@ -639,6 +708,7 @@ const mod = {
     const piv = new THREE.Group();
     piv.position.set(...at);
     const m = new THREE.Mesh(geo, mat); m.renderOrder = 7; m.frustumCulled = false; piv.add(m);
+    if (this.moving) this.moving.add(piv);
     this.anim.push((t) => { piv.rotation.y = t * TW.beamSpin; piv.visible = U.uNight.value > 0.2 || this.beamDay.value > 0.001; });
     this.beam = piv;
     return piv;
@@ -876,7 +946,7 @@ const mod = {
     const b = new GB();
     b.ico(0.2, 0xb8ab98, { y: 0.06, sy: 0.55, sx: 1.2, detail: 0, jitter: 0.22, seed: 7, colorFn: (x, y, z, nx, ny) => (ny > 0.75 ? 0xc8bca8 : 0xb0a390) });
     const built = b.build();
-    const mat = toonMat({ glow: true }), ol = sharedOutline('prop');
+    const mat = toonMat({ glow: true }), ol = this.mats.olPropInst;   // (flat-shaded: nothing to weld)
     const im = new THREE.InstancedMesh(built.geo, mat, st.length), om = new THREE.InstancedMesh(built.ol, ol, st.length);
     st.forEach((s, i) => {
       _q.setFromAxisAngle(_v.set(0, 1, 0), s.rot); _s.setScalar(s.s);
@@ -900,14 +970,15 @@ const mod = {
   buildLamps(game) {
     const lamps = game.world.lamps || [], model = propModel('lamp');
     if (!lamps.length || !model || PROP_KIND.lamp) return;
-    this.keep.add(model.geo).add(model.ol);
+    const geo = weldIndexed(model.geo);   // the welded copy: cached with the model
+    this.keep.add(model.geo).add(model.ol).add(geo);
     const mat = toonMat({ glow: true, nightGlow: true, glowBase: 0.25, nightGlowAmt: 1.8 });
-    const im = new THREE.InstancedMesh(model.geo, mat, lamps.length);
+    const im = new THREE.InstancedMesh(geo, mat, lamps.length);
     lamps.forEach((l, i) => { _q.setFromAxisAngle(_v.set(0, 1, 0), l.rot || 0); _s.setScalar(l.s || 1); _m.compose(_v.set(l.x, l.y, l.z), _q, _s); im.setMatrixAt(i, _m); });
     im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
     im.castShadow = true; im.receiveShadow = true;
     const g = new THREE.Group(); g.add(im);
-    if (model.ol) { const om = new THREE.InstancedMesh(model.ol, sharedOutline('prop'), lamps.length); om.instanceMatrix = im.instanceMatrix; om.computeBoundingSphere(); om.castShadow = false; om.raycast = () => {}; g.add(om); }
+    if (model.ol) { const om = new THREE.InstancedMesh(model.ol, this.mats.olPropInst, lamps.length); om.instanceMatrix = im.instanceMatrix; om.computeBoundingSphere(); om.castShadow = false; om.raycast = () => {}; g.add(om); }
     this.root.add(cullTag(g, Infinity));
     this.lampMesh = g;
   },
@@ -915,9 +986,9 @@ const mod = {
   buildWaymarkers(game) {
     const list = game.world.waymarkers || [];
     if (!list.length) return;
-    const built = waymarkerModel();
-    this.keep.add(built.geo).add(built.ol);
-    const im = new THREE.InstancedMesh(built.geo, this.mats.solid, list.length), om = new THREE.InstancedMesh(built.ol, this.mats.olProp, list.length);
+    const built = waymarkerModel(), geo = weldIndexed(built.geo);   // the welded copy: cached with the model
+    this.keep.add(built.geo).add(built.ol).add(geo);
+    const im = new THREE.InstancedMesh(geo, this.mats.solidInst, list.length), om = new THREE.InstancedMesh(built.ol, this.mats.olPropInst, list.length);
     list.forEach((w, i) => { _q.setFromAxisAngle(_v.set(0, 1, 0), w.rot); _s.setScalar(1); _m.compose(_v.set(w.x, w.y, w.z), _q, _s); im.setMatrixAt(i, _m); });
     om.instanceMatrix = im.instanceMatrix; im.instanceMatrix.needsUpdate = true;
     im.computeBoundingSphere(); om.computeBoundingSphere();
@@ -952,10 +1023,11 @@ const mod = {
       }
       const g = new THREE.Group();
       g.position.set(a.x, a.h, a.z);
-      g.add(meshPair(ring.build(), this.mats.ring, null, { receive: true }));
-      const gm = meshPair(gate.build(), this.mats.ring, null, { receive: true });
+      g.add(meshPair(geoOnly(ring), this.mats.ring, null, { receive: true }));   // no outline: no hull to build
+      const gm = meshPair(geoOnly(gate), this.mats.ring, null, { receive: true });
       gm.position.y = -0.55; gm.visible = false;   // sunk out of sight (and not drawn) until a fight
       g.add(gm);
+      this.moving.add(gm);
       this.gates[id] = { g: gm, k: 0, target: 0 };
       this.root.add(cullTag(g, 130));
     }
@@ -969,7 +1041,7 @@ const mod = {
     if (!P || !P.sockets) return;
     const b = new GB(), tilt = P.tilt ?? ALTAR.tilt, ny = Math.cos(tilt), nz = Math.sin(tilt);
     b.shape(starShape(0.16, 0.075), 0.012, 0xfff3a0, { y: 0.042 * ny, z: 0.042 * nz, rx: -(Math.PI / 2 - tilt), outline: false, glow: 1, bevel: 0.004 });
-    const built = b.build(), mat = toonMat({ glow: true });
+    const built = geoOnly(b), mat = toonMat({ glow: true });   // no outline
     const im = new THREE.InstancedMesh(built.geo, mat, 3);
     P.sockets.forEach((s, i) => { _m.makeTranslation(s.x, s.y, s.z); im.setMatrixAt(i, _m); });
     im.castShadow = false; im.computeBoundingSphere();
@@ -982,10 +1054,10 @@ const mod = {
       if (gk && gk.value && gk.value.set) gk.value.set(0.35 + 0.4 * k, 0.6);
       const ps = game.pedSeeds || [];
       let dirty = false;
-      P.sockets.forEach((s, i) => {
-        const show = !(ps[i] && ps[i].visible) && !(game.S && game.S.seeds && game.S.seeds[SEED_ORDER[i]] === 2);
+      for (let i = 0; i < P.sockets.length; i++) {
+        const s = P.sockets[i], show = !(ps[i] && ps[i].visible) && !(game.S && game.S.seeds && game.S.seeds[SEED_ORDER[i]] === 2);
         if (show !== this.sockets.shown[i]) { this.sockets.shown[i] = show; im.setMatrixAt(i, show ? _m.makeTranslation(s.x, s.y, s.z) : ZERO); dirty = true; }
-      });
+      }
       if (dirty) im.instanceMatrix.needsUpdate = true;
     });
   },
@@ -1013,11 +1085,12 @@ const mod = {
     const g = new THREE.Group();
     g.position.set(well.x, well.y + WELL.water + 0.012, well.z);
     g.rotation.y = well.rot;
-    g.add(meshPair(body.build(), this.mats.solid, null, { cast: false }));   // in the well's own shadow anyway
+    g.add(meshPair(geoOnly(body), this.mats.solid, null, { cast: false }));   // in the well's own shadow anyway (no outline)
     const piv = new THREE.Group();
     piv.position.set(-0.08, 0.1, 0.02);
-    piv.add(meshPair(arm.build(), this.mats.solid, null, { cast: false }));
+    piv.add(meshPair(geoOnly(arm), this.mats.solid, null, { cast: false }));
     g.add(piv);
+    this.moving.add(g).add(piv);
     this.root.add(cullTag(g, 30));
     this.frog = { g, arm: piv, waveT: 0 };
     this.anim.push((t, dt) => {

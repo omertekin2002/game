@@ -1,5 +1,6 @@
 // Procedural prop models (instanced nature + village buildings + Great Tree + bridges + chests).
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GB } from './toon.js';
 import { TAU, hash2 } from './util.js';
 import { world as TW } from './tune.js';
@@ -32,6 +33,29 @@ function faceColor(b, fn) {
     for (let k = 0; k < 3; k++) c.setXYZ(i + k, _fc.r, _fc.g, _fc.b);
   }
   return b;
+}
+/** GB.rbox on a 3 × 3 × 3 grid (108 tris, not 192): toon.js roundedBox's corner rounding, its welded smooth normals and
+ *  its exact outer size. Where the radius is under a quarter of every side (doors, steps, boards, slabs, rails) the 4 × 4
+ *  grid's extra rows sit on the flat faces, so the shape is the same; the big-radius roofs keep b.rbox */
+function rbox3(b, w, h, d, color, o = {}) {
+  const r = o.radius ?? Math.min(w, h, d) * 0.25, box = new THREE.BoxGeometry(w, h, d, 3, 3, 3);
+  box.deleteAttribute('normal'); box.deleteAttribute('uv');
+  const g = mergeVertices(box, 1e-4), pos = g.attributes.position, hw = w / 2 - r, hh = h / 2 - r, hd = d / 2 - r;
+  box.dispose();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const cx = Math.max(-hw, Math.min(hw, x)), cy = Math.max(-hh, Math.min(hh, y)), cz = Math.max(-hd, Math.min(hd, z));
+    const dx = x - cx, dy = y - cy, dz = z - cz, l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+    pos.setXYZ(i, cx + (dx / l) * r, cy + (dy / l) * r, cz + (dz / l) * r);
+  }
+  g.computeVertexNormals();
+  return b.add(g, color, o);
+}
+/** GB.shape with a one-step bevel (a chamfer: 76 tris for a 5-point star, not 116); the same depth, bevel and centring */
+function shape1(b, shp, depth, color, o = {}) {
+  const g = new THREE.ExtrudeGeometry(shp, { depth, bevelEnabled: true, bevelThickness: o.bevel ?? depth * 0.35, bevelSize: o.bevel ?? depth * 0.35, bevelSegments: 1, curveSegments: o.curve || 8 });
+  g.translate(0, 0, -depth / 2);
+  return b.add(g, color, o);
 }
 export function heartShape(s = 1) {
   const h = new THREE.Shape();
@@ -99,8 +123,8 @@ function treePalm() {
     const nxt = pts[i + 1] || [px + 0.15, py + 0.68];
     const ang = Math.atan2(nxt[0] - px, nxt[1] - py);
     const r = 0.24 - i * 0.012;
-    b.cyl(r * 0.92, r, 0.72, i % 2 ? 0x9a6434 : 0xb27a44, { x: px, y: py + 0.36, rz: -ang, seg: 9 });
-    b.torus(r * 0.95, 0.05, 0x8a5a30, { x: px + Math.sin(ang) * 0.05, y: py + 0.05, rx: Math.PI / 2, rz: -ang, ts: 12, rs: 4, outline: false });
+    b.cyl(r * 0.92, r, 0.72, i % 2 ? 0x9a6434 : 0xb27a44, { x: px, y: py + 0.36, rz: -ang, seg: 7 });
+    b.torus(r * 0.95, 0.05, 0x8a5a30, { x: px + Math.sin(ang) * 0.05, y: py + 0.05, rx: Math.PI / 2, rz: -ang, ts: 7, rs: 3, outline: false });
     x = px; y = py;
   }
   const top = [pts[segs - 1][0] + 0.15, segs * 0.68];
@@ -109,24 +133,24 @@ function treePalm() {
     const a = (i / 8) * TAU + 0.2;
     const droop = 0.35 + (i % 2) * 0.2;
     // two-segment drooping frond
-    b.sphere(0.5, 0, { x: top[0] + Math.sin(a) * 0.75, y: top[1] + 0.12, z: Math.cos(a) * 0.75, sx: 0.42, sy: 0.08, sz: 1.6, ry: a, rx: droop * 0.6, colorFn: leafC, ws: 10, hs: 6 });
-    b.sphere(0.45, 0, { x: top[0] + Math.sin(a) * 1.7, y: top[1] - 0.35, z: Math.cos(a) * 1.7, sx: 0.36, sy: 0.07, sz: 1.3, ry: a, rx: droop * 1.6, colorFn: leafC, ws: 10, hs: 6 });
+    b.sphere(0.5, 0, { x: top[0] + Math.sin(a) * 0.75, y: top[1] + 0.12, z: Math.cos(a) * 0.75, sx: 0.42, sy: 0.08, sz: 1.6, ry: a, rx: droop * 0.6, colorFn: leafC, ws: 8, hs: 4 });
+    b.sphere(0.45, 0, { x: top[0] + Math.sin(a) * 1.7, y: top[1] - 0.35, z: Math.cos(a) * 1.7, sx: 0.36, sy: 0.07, sz: 1.3, ry: a, rx: droop * 1.6, colorFn: leafC, ws: 8, hs: 4 });
   }
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * TAU;
-    b.sphere(0.17, 0x7a4a26, { x: top[0] + Math.sin(a) * 0.2, y: top[1] - 0.2, z: Math.cos(a) * 0.2, ws: 10, hs: 8 });
+    b.sphere(0.17, 0x7a4a26, { x: top[0] + Math.sin(a) * 0.2, y: top[1] - 0.2, z: Math.cos(a) * 0.2, ws: 8, hs: 4 });
   }
   return b.build();
 }
 function bush() {
   const b = new GB();
   const leaf = shade(0x4a8a30, 0x96cc4c);
-  b.sphere(0.6, 0, { y: 0.5, colorFn: leaf, sy: 0.9, ws: 12, hs: 9 });
+  b.sphere(0.6, 0, { y: 0.5, colorFn: leaf, sy: 0.9, ws: 8, hs: 6 });
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * TAU + 0.3;
-    b.sphere(0.42, 0, { x: Math.sin(a) * 0.48, y: 0.36, z: Math.cos(a) * 0.48, colorFn: leaf, ws: 10, hs: 7 });
+    b.sphere(0.42, 0, { x: Math.sin(a) * 0.48, y: 0.36, z: Math.cos(a) * 0.48, colorFn: leaf, ws: 8, hs: 4 });
   }
-  b.sphere(0.4, 0, { y: 0.86, x: 0.1, colorFn: leaf, ws: 12, hs: 9 });
+  b.sphere(0.4, 0, { y: 0.86, x: 0.1, colorFn: leaf, ws: 8, hs: 6 });
   for (let i = 0; i < 6; i++) {
     const a = i * 2.1;
     b.add(new THREE.OctahedronGeometry(0.1, 0), 0xb8e070, { x: Math.sin(a) * 0.62, y: 0.55 + (i % 2) * 0.2, z: Math.cos(a) * 0.62, sx: 1.4, sy: 0.5, ry: a, outline: false });
@@ -148,12 +172,12 @@ function rock(big) {
 function stumpGB() {
   const b = new GB();
   b.lathe([[0, 0], [0.55, 0], [0.47, 0.1], [0.42, 0.45], [0.44, 0.52], [0, 0.53]], 0x8a5a32, { seg: 12 });
-  b.cyl(0.4, 0.4, 0.02, 0xe8b878, { y: 0.535, seg: 14 });
-  b.torus(0.22, 0.025, 0xc48a50, { y: 0.55, rx: Math.PI / 2, outline: false });
-  b.torus(0.1, 0.02, 0xc48a50, { y: 0.55, rx: Math.PI / 2, outline: false });
+  b.cyl(0.4, 0.4, 0.02, 0xe8b878, { y: 0.535, seg: 12 });
+  b.torus(0.22, 0.025, 0xc48a50, { y: 0.55, rx: Math.PI / 2, ts: 12, rs: 3, outline: false });
+  b.torus(0.1, 0.02, 0xc48a50, { y: 0.55, rx: Math.PI / 2, ts: 8, rs: 3, outline: false });
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * TAU + 0.6;
-    b.sphere(0.18, 0x7a4b2a, { x: Math.sin(a) * 0.45, y: 0.08, z: Math.cos(a) * 0.45, sx: 0.9, sy: 0.55, sz: 1.5, ry: a, ws: 8, hs: 6 });
+    b.sphere(0.18, 0x7a4b2a, { x: Math.sin(a) * 0.45, y: 0.08, z: Math.cos(a) * 0.45, sx: 0.9, sy: 0.55, sz: 1.5, ry: a, ws: 6, hs: 4 });
   }
   return b;
 }
@@ -163,8 +187,8 @@ function flowers() {
   const heads = [[0xff8fa8, 0.0, 0.0], [0xffd85a, 0.14, 0.09], [0xffffff, -0.12, 0.1]];
   heads.forEach(([c, x, z], i) => {
     const h = 0.26 + i * 0.05;
-    b.cyl(0.012, 0.016, h, 0x5a9a3a, { x, z, y: h / 2, seg: 3, outline: false });
-    b.cyl(0.075, 0.06, 0.03, c, { x, y: h, z, seg: 5, outline: false, glow: 0.05 });
+    b.cyl(0.012, 0.016, h, 0x5a9a3a, { x, z, y: h / 2, seg: 3, open: true, outline: false });
+    b.cone(0.075, 0.03, c, { x, y: h, z, rx: Math.PI, seg: 5, outline: false, glow: 0.05 });
     b.add(new THREE.OctahedronGeometry(0.03, 0), i === 1 ? 0xff9a3a : 0xffd040, { x, y: h + 0.02, z, outline: false });
     b.add(new THREE.OctahedronGeometry(0.05, 0), 0x6aac3a, { x: x + 0.05, y: h * 0.4, z, sx: 1.5, sy: 0.3, rz: 0.4, outline: false });
   });
@@ -205,7 +229,7 @@ function fern() {
   const c0 = new THREE.Color(0x2f6a30), c1 = new THREE.Color(0x6aa84a), tmp = new THREE.Color();
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * TAU;
-    b.sphere(0.2, 0, { x: Math.sin(a) * 0.2, y: 0.16, z: Math.cos(a) * 0.2, sx: 0.28, sy: 0.08, sz: 1.3, ry: a, rx: -0.5, outline: false, ws: 5, hs: 3,
+    b.sphere(0.2, 0, { x: Math.sin(a) * 0.2, y: 0.16, z: Math.cos(a) * 0.2, sx: 0.28, sy: 0.08, sz: 1.3, ry: a, rx: -0.5, outline: false, ws: 6, hs: 2,
       colorFn: (x, y, z) => tmp.copy(c0).lerp(c1, Math.min(1, Math.hypot(x, z) / 0.4)).getHex() });
   }
   return b.build();
@@ -220,10 +244,10 @@ function pebble() {
 function shell() {
   const b = new GB();
   b.cone(0.09, 0.2, 0xffb8c0, { y: 0.07, rx: Math.PI / 2 - 0.2, seg: 8, outline: false });
-  b.sphere(0.08, 0xffd0d6, { z: -0.08, y: 0.06, ws: 8, hs: 6, outline: false });
+  b.sphere(0.08, 0xffd0d6, { z: -0.08, y: 0.06, ws: 8, hs: 4, outline: false });
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * TAU;
-    b.sphere(0.035, 0xffa04a, { x: 0.28 + Math.sin(a) * 0.06, y: 0.02, z: 0.1 + Math.cos(a) * 0.06, sx: 1, sy: 0.4, sz: 2.2, ry: a, ws: 6, hs: 4, outline: false });
+    b.sphere(0.035, 0xffa04a, { x: 0.28 + Math.sin(a) * 0.06, y: 0.02, z: 0.1 + Math.cos(a) * 0.06, sx: 1, sy: 0.4, sz: 2.2, ry: a, ws: 4, hs: 4, outline: false });
   }
   return b.build();
 }
@@ -529,11 +553,11 @@ function glowshroom() {
   const b = new GB();
   const caps = [[0, 0, 0.3, 0.16], [0.17, 0.08, 0.22, 0.11], [-0.12, 0.14, 0.18, 0.09]];
   for (const [x, z, h, r] of caps) {
-    b.cyl(r * 0.35, r * 0.45, h, 0xfff2dc, { x, z, y: h / 2, seg: 6, outline: false });
-    b.sphere(r, 0x45d6c4, { x, z, y: h, t1: Math.PI * 0.55, sy: 0.75, glow: 0.35, ws: 10, hs: 6, outline: false });
+    b.cyl(r * 0.35, r * 0.45, h, 0xfff2dc, { x, z, y: h / 2, seg: 5, outline: false });
+    b.sphere(r, 0x45d6c4, { x, z, y: h, t1: Math.PI * 0.55, sy: 0.75, glow: 0.35, ws: 8, hs: 3, outline: false });
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * TAU + x * 10;
-      b.sphere(r * 0.2, 0xf4fffa, { x: x + Math.sin(a) * r * 0.55, z: z + Math.cos(a) * r * 0.55, y: h + r * 0.38, sy: 0.4, glow: 0.4, ws: 6, hs: 4, outline: false });
+      b.sphere(r * 0.2, 0xf4fffa, { x: x + Math.sin(a) * r * 0.55, z: z + Math.cos(a) * r * 0.55, y: h + r * 0.38, sy: 0.4, glow: 0.4, ws: 4, hs: 2, outline: false });
     }
   }
   return b.build();
@@ -543,7 +567,7 @@ function fence() {
   const wood = 0xc88a4a, dark = 0xa86a34;
   for (const x of [-0.6, 0.6]) {
     b.cyl(0.07, 0.08, 0.85, dark, { x, y: 0.42, seg: 8 });
-    b.sphere(0.085, wood, { x, y: 0.86, ws: 8, hs: 6 });
+    b.sphere(0.085, wood, { x, y: 0.86, ws: 6, hs: 4 });
   }
   b.box(1.25, 0.09, 0.05, wood, { y: 0.32, z: 0.06 });
   b.box(1.25, 0.09, 0.05, wood, { y: 0.6, z: 0.06 });
@@ -557,7 +581,7 @@ function lamp() {
   const b = new GB();
   b.lathe([[0, 0], [0.32, 0], [0.3, 0.15], [0.18, 0.28], [0, 0.3]], 0xb0a498, { seg: 8 });
   b.cyl(0.07, 0.09, 2.3, 0x9a6438, { y: 1.35, seg: 8 });
-  b.sphere(0.1, 0x8a5a30, { y: 2.52, ws: 8, hs: 6 });
+  b.sphere(0.1, 0x8a5a30, { y: 2.52, ws: 6, hs: 4 });
   b.box(0.6, 0.07, 0.07, 0x8a5a30, { x: 0.27, y: 2.35 });
   b.box(0.05, 0.4, 0.05, 0x8a5a30, { x: 0.12, y: 2.15, rz: 0.75 });
   // lantern
@@ -565,7 +589,7 @@ function lamp() {
   b.cyl(0.11, 0.11, 0.3, 0xffd27a, { x: 0.52, y: 2.04, seg: 6, glow: 0.9 });
   b.cone(0.15, 0.13, 0x5a3a24, { x: 0.52, y: 2.28, seg: 6 });
   b.cyl(0.09, 0.12, 0.06, 0x5a3a24, { x: 0.52, y: 1.87, seg: 6 });
-  for (let i = 0; i < 2; i++) b.sphere(0.12, 0x7cbf4a, { x: (i ? -1 : 1) * 0.3, y: 0.1, z: 0.15, sy: 0.6, ws: 8, hs: 6 });
+  for (let i = 0; i < 2; i++) b.sphere(0.12, 0x7cbf4a, { x: (i ? -1 : 1) * 0.3, y: 0.1, z: 0.15, sy: 0.6, ws: 6, hs: 4 });
   return b.build();
 }
 // WP9: the post stands behind the board (it no longer runs up through the text); the board face (z = +0.045) carries
@@ -574,8 +598,8 @@ export const SIGN_BOARD = { w: 0.98, h: 0.54, y: 1.08, z: 0.046 };
 function sign() {
   const b = new GB();
   b.cyl(0.065, 0.08, 1.42, 0x8a5a30, { y: 0.71, z: -0.1, seg: 7 });
-  b.sphere(0.08, 0x9a6438, { y: 1.43, z: -0.1, ws: 7, hs: 5 });
-  b.rbox(1.06, 0.62, 0.08, 0xb07a48, { y: SIGN_BOARD.y, radius: 0.04 });
+  b.sphere(0.08, 0x9a6438, { y: 1.43, z: -0.1, ws: 6, hs: 4 });
+  rbox3(b, 1.06, 0.62, 0.08, 0xb07a48, { y: SIGN_BOARD.y, radius: 0.04 });
   b.box(0.12, 0.08, 0.1, 0x7a4b2a, { y: SIGN_BOARD.y + 0.18, z: -0.06, outline: false });
   b.box(0.12, 0.08, 0.1, 0x7a4b2a, { y: SIGN_BOARD.y - 0.18, z: -0.06, outline: false });
   for (let i = 0; i < 2; i++) b.ico(0.12, 0xa8a096, { x: (i ? 0.15 : -0.15), y: 0.04, z: -0.02, sy: 0.5, detail: 0, outline: false });
@@ -602,7 +626,7 @@ function sunflower() {
   const hy = 1.32;
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * TAU;
-    b.sphere(0.07, i % 2 ? 0xffd23a : 0xffc020, { x: Math.sin(a) * 0.15, y: hy + Math.cos(a) * 0.15, z: 0.02, sx: 0.6, sy: 1.25, sz: 0.25, rz: -a, ws: 6, hs: 4, outline: false, glow: 0.08 });
+    b.sphere(0.07, i % 2 ? 0xffd23a : 0xffc020, { x: Math.sin(a) * 0.15, y: hy + Math.cos(a) * 0.15, z: 0.02, sx: 0.6, sy: 1.25, sz: 0.25, rz: -a, ws: 4, hs: 4, outline: false, glow: 0.08 });
   }
   b.cyl(0.1, 0.1, 0.06, 0x7a4b2a, { y: hy, z: 0.04, rx: Math.PI / 2, seg: 12 });
   return b.build();
@@ -610,10 +634,10 @@ function sunflower() {
 function pot() {
   const b = new GB();
   const band = (x, y) => (y > 0.2 && y < 0.34 ? 0xe8a878 : y > 0.5 ? 0xb06a3a : 0xc87848);
-  b.lathe([[0, 0], [0.16, 0], [0.26, 0.1], [0.3, 0.26], [0.24, 0.42], [0.15, 0.48], [0.17, 0.54], [0.2, 0.56], [0.15, 0.57], [0.12, 0.5], [0, 0.48]], 0, { seg: 14, colorFn: band });
+  b.lathe([[0, 0], [0.16, 0], [0.26, 0.1], [0.3, 0.26], [0.24, 0.42], [0.15, 0.48], [0.17, 0.54], [0.2, 0.56], [0.15, 0.57], [0.12, 0.5], [0, 0.48]], 0, { seg: 10, colorFn: band });
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * TAU;
-    b.sphere(0.04, 0xa85a30, { x: Math.sin(a) * 0.29, y: 0.27, z: Math.cos(a) * 0.29, sz: 0.4, ry: a, ws: 6, hs: 4, outline: false });
+    b.sphere(0.04, 0xa85a30, { x: Math.sin(a) * 0.29, y: 0.27, z: Math.cos(a) * 0.29, sz: 0.4, ry: a, ws: 4, hs: 2, outline: false });
   }
   return b.build();
 }
@@ -641,7 +665,7 @@ function well() {
   b.cyl(0.012, 0.012, 0.55, 0xd8c49a, { y: 1.65, seg: 3, outline: false });
   b.cyl(0.16, 0.13, 0.25, 0x9a6438, { y: 1.27, seg: 10 });
   b.torus(0.15, 0.015, 0x5a3a24, { y: 1.36, rx: Math.PI / 2, ts: 12, rs: 4, outline: false });
-  for (let i = 0; i < 3; i++) b.sphere(0.2, 0x7cbf4a, { x: Math.sin(i * 2) * 1.08, y: 0.1, z: Math.cos(i * 2) * 1.08, sy: 0.6, ws: 8, hs: 6 });
+  for (let i = 0; i < 3; i++) b.sphere(0.2, 0x7cbf4a, { x: Math.sin(i * 2) * 1.08, y: 0.1, z: Math.cos(i * 2) * 1.08, sy: 0.6, ws: 6, hs: 4 });
   return b.build();
 }
 // WP9: the altar (art §4.4): a 1.05 m stone lectern on a brick ring, its socket slab tilted 0.5 rad back toward the
@@ -653,37 +677,37 @@ function pedestal() {
   const { top, tilt, dx, z: sz, slab } = ALTAR;
   const brick = (x, y, z) => ((Math.floor(y * 7) + Math.floor(Math.atan2(x, z) * 5 + (Math.floor(y * 7) % 2) * 0.5)) % 2 ? 0xb8aca0 : 0xa49888);
   b.cyl(1.0, 1.06, 0.22, 0, { y: 0.11, seg: 20, colorFn: brick });
-  b.lathe([[0, 0.2], [0.8, 0.2], [0.72, 0.3], [0.56, 0.42], [0.5, 0.6], [0.56, 0.72], [0.7, 0.8], [0, 0.82]], 0xcfc4ae, { seg: 18 });
-  b.torus(0.53, 0.035, 0xb0a48e, { y: 0.6, rx: Math.PI / 2, ts: 18, rs: 5, outline: false });
+  b.lathe([[0, 0.2], [0.8, 0.2], [0.72, 0.3], [0.56, 0.42], [0.5, 0.6], [0.56, 0.72], [0.7, 0.8], [0, 0.82]], 0xcfc4ae, { seg: 12 });
+  b.torus(0.53, 0.035, 0xb0a48e, { y: 0.6, rx: Math.PI / 2, ts: 12, rs: 3, outline: false });
   // the slab: its top surface centre at (0, top, sz), normal (0, cos t, sin t); a darker recessed panel holds the sockets
   const ny = Math.cos(tilt), nz = Math.sin(tilt), half = slab[1] / 2, ux = 0, uy = -nz, uz = ny;   // u = slab "down-slope"
-  b.rbox(slab[0], slab[1], slab[2], 0xc2b9a4, { y: top - half * ny, z: sz - half * nz, rx: tilt, radius: 0.045 });
-  b.rbox(slab[0] - 0.16, 0.02, slab[2] - 0.2, 0x8f8676, { y: top + 0.004 * ny, z: sz + 0.004 * nz, rx: tilt, radius: 0.01, outline: false });
+  rbox3(b, slab[0], slab[1], slab[2], 0xc2b9a4, { y: top - half * ny, z: sz - half * nz, rx: tilt, radius: 0.045 });
+  rbox3(b, slab[0] - 0.16, 0.02, slab[2] - 0.2, 0x8f8676, { y: top + 0.004 * ny, z: sz + 0.004 * nz, rx: tilt, radius: 0.01, outline: false });
   b.box(1.0, 0.3, 0.5, 0xc8b8a0, { y: 0.84, z: -0.22, rx: tilt });
   // carved lip along the low (south) edge and a leaf crest along the high edge
   const lo = slab[2] / 2 - 0.02;
-  b.rbox(slab[0] - 0.06, 0.08, 0.08, 0xb0a48e, { y: top + uy * lo + 0.03 * ny, z: sz + uz * lo + 0.03 * nz, rx: tilt, radius: 0.03 });
+  rbox3(b, slab[0] - 0.06, 0.08, 0.08, 0xb0a48e, { y: top + uy * lo + 0.03 * ny, z: sz + uz * lo + 0.03 * nz, rx: tilt, radius: 0.03 });
   for (let i = 0; i < 7; i++) {
     const x = (i - 3) * 0.26;
-    b.sphere(0.1, i % 2 ? 0x8ab048 : 0x9ac858, { x, y: top - uy * lo + 0.06, z: sz - uz * lo, sx: 1.5, sy: 0.45, sz: 0.9, rz: (i - 3) * 0.15, ws: 8, hs: 5 });
+    b.sphere(0.1, i % 2 ? 0x8ab048 : 0x9ac858, { x, y: top - uy * lo + 0.06, z: sz - uz * lo, sx: 1.5, sy: 0.45, sz: 0.9, rz: (i - 3) * 0.15, ws: 6, hs: 4 });
   }
   // three star sockets: gold rim, dark recess (world-mod.js lays the pulsing glow star in each)
   const srx = -(Math.PI / 2 - tilt);
   for (let i = 0; i < 3; i++) {
     const x = (i - 1) * dx;
-    b.shape(star(0.27, 0.13), 0.02, 0xe8b84a, { x, y: top + 0.012 * ny, z: sz + 0.012 * nz, rx: srx, outline: false, bevel: 0.006 });
-    b.shape(star(0.215, 0.1), 0.02, 0x4e4238, { x, y: top + 0.02 * ny, z: sz + 0.02 * nz, rx: srx, outline: false, bevel: 0.004 });
+    shape1(b, star(0.27, 0.13), 0.02, 0xe8b84a, { x, y: top + 0.012 * ny, z: sz + 0.012 * nz, rx: srx, outline: false, bevel: 0.006 });
+    shape1(b, star(0.215, 0.1), 0.02, 0x4e4238, { x, y: top + 0.02 * ny, z: sz + 0.02 * nz, rx: srx, outline: false, bevel: 0.004 });
   }
   void ux;
   // leaf trim around the base and moss on the ring
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * TAU + 0.3;
-    b.sphere(0.13, 0x8ab048, { x: Math.sin(a) * 1.04, y: 0.08, z: Math.cos(a) * 1.04, sx: 1.6, sy: 0.4, ry: a, ws: 8, hs: 5 });
+    b.sphere(0.13, 0x8ab048, { x: Math.sin(a) * 1.04, y: 0.08, z: Math.cos(a) * 1.04, sx: 1.6, sy: 0.4, ry: a, ws: 6, hs: 4 });
     if (i % 2) b.sphere(0.08, 0x9ac858, { x: Math.sin(a) * 0.7, y: 0.8, z: Math.cos(a) * 0.7, sx: 1.6, sy: 0.35, ry: a, ws: 6, hs: 4, outline: false });
   }
   // a little sprout emblem on the column front
-  b.sphere(0.07, 0x8fd14f, { x: 0.06, y: 0.52, z: 0.52, sx: 1.4, sy: 0.4, sz: 0.5, rz: 0.5, ws: 8, hs: 5, outline: false });
-  b.sphere(0.07, 0x8fd14f, { x: -0.06, y: 0.52, z: 0.52, sx: 1.4, sy: 0.4, sz: 0.5, rz: -0.5, ws: 8, hs: 5, outline: false });
+  b.sphere(0.07, 0x8fd14f, { x: 0.06, y: 0.52, z: 0.52, sx: 1.4, sy: 0.4, sz: 0.5, rz: 0.5, ws: 6, hs: 4, outline: false });
+  b.sphere(0.07, 0x8fd14f, { x: -0.06, y: 0.52, z: 0.52, sx: 1.4, sy: 0.4, sz: 0.5, rz: -0.5, ws: 6, hs: 4, outline: false });
   return b.build();
 }
 
@@ -714,8 +738,8 @@ export function propModel(type) {
 
 // ---------------------------------------------------------------- village buildings
 function windowRound(b, x, y, z, r, ry = 0) {
-  b.torus(r, r * 0.22, 0x8a5a30, { x, y, z, ry, ts: 16, rs: 6 });
-  b.cyl(r, r, 0.04, 0xffe7a0, { x, y, z, rx: Math.PI / 2, rz: 0, ry, seg: 14, glow: 0.35, outline: false });
+  b.torus(r, r * 0.22, 0x8a5a30, { x, y, z, ry, ts: 12, rs: 4 });
+  b.cyl(r, r, 0.04, 0xffe7a0, { x, y, z, rx: Math.PI / 2, rz: 0, ry, seg: 12, glow: 0.35, outline: false });
   b.box(r * 2, 0.05, 0.05, 0x8a5a30, { x, y, z: z + Math.cos(ry) * 0.03, ry, outline: false });
   b.box(0.05, r * 2, 0.05, 0x8a5a30, { x, y, z: z + Math.cos(ry) * 0.03, ry, outline: false });
 }
@@ -758,25 +782,25 @@ function squareWindow(b, wd) {
 }
 function roundFrame(b, wd) {
   const { x, y, z, ry, r } = wd;
-  b.torus(r, 0.065, WOOD, { x, y, z, ry, ts: 18, rs: 6 });
+  b.torus(r, 0.065, WOOD, { x, y, z, ry, ts: 12, rs: 6 });
   b.box(0.04, r * 2, 0.03, WOOD, { x: x + Math.sin(ry) * 0.012, y, z: z + Math.cos(ry) * 0.012, ry, outline: false });
   b.box(r * 2, 0.04, 0.03, WOOD, { x: x + Math.sin(ry) * 0.012, y, z: z + Math.cos(ry) * 0.012, ry, outline: false });
   b.box(r * 1.5, 0.06, 0.16, WOOD, { x: x + Math.sin(ry) * 0.05, y: y - r - 0.05, z: z + Math.cos(ry) * 0.05, ry });
 }
 function stoneSteps(b, z0, w = 1.0) {
-  b.rbox(w, 0.3, 0.34, STONE, { y: 0.15, z: z0 + 0.17, radius: 0.05 });
-  b.rbox(w + 0.1, 0.15, 0.34, 0xbdb2a0, { y: 0.075, z: z0 + 0.5, radius: 0.04 });
+  rbox3(b, w, 0.3, 0.34, STONE, { y: 0.15, z: z0 + 0.17, radius: 0.05 });
+  rbox3(b, w + 0.1, 0.15, 0.34, 0xbdb2a0, { y: 0.075, z: z0 + 0.5, radius: 0.04 });
 }
 function woodpile(b, x, z) {
   b.box(1.1, 0.06, 0.66, WOOD, { x, y: 0.03, z });
   [[-0.24, 0.17], [0, 0.17], [0.24, 0.17], [-0.12, 0.38], [0.12, 0.38], [0, 0.59]].forEach(([u, y]) => {
-    b.cyl(0.115, 0.115, 1.0, LOG, { x, y, z: z + u, rz: Math.PI / 2, seg: 7 });
-    b.cyl(0.08, 0.08, 1.006, 0xe8b878, { x, y, z: z + u, rz: Math.PI / 2, seg: 7, outline: false });
+    b.cyl(0.115, 0.115, 1.0, LOG, { x, y, z: z + u, rz: Math.PI / 2, seg: 6 });
+    b.cyl(0.08, 0.08, 1.006, 0xe8b878, { x, y, z: z + u, rz: Math.PI / 2, seg: 6, outline: false });
   });
 }
 function barrel(b, x, z, y0 = 0, s = 1) {
-  b.lathe([[0, 0], [0.24 * s, 0], [0.29 * s, 0.3 * s], [0.24 * s, 0.6 * s], [0, 0.6 * s]], 0xa86a34, { x, y: y0, z, seg: 9 });
-  for (const yy of [0.12, 0.48]) b.torus(0.272 * s, 0.018, 0x5a3a24, { x, y: y0 + yy * s, z, rx: Math.PI / 2, ts: 10, rs: 3, outline: false });
+  b.lathe([[0, 0], [0.24 * s, 0], [0.29 * s, 0.3 * s], [0.24 * s, 0.6 * s], [0, 0.6 * s]], 0xa86a34, { x, y: y0, z, seg: 8 });
+  for (const yy of [0.12, 0.48]) b.torus(0.272 * s, 0.018, 0x5a3a24, { x, y: y0 + yy * s, z, rx: Math.PI / 2, ts: 8, rs: 3, outline: false });
 }
 function laundry(b, ax, az, bx, bz, h = 1.5) {
   for (const [x, z] of [[ax, az], [bx, bz]]) b.cyl(0.04, 0.05, h + 0.1, WOOD, { x, y: (h + 0.1) / 2, z, seg: 6 });
@@ -789,42 +813,42 @@ function laundry(b, ax, az, bx, bz, h = 1.5) {
 }
 function ivy(b, pts) {
   for (const [x, y, z, s] of pts) {
-    for (let k = 0; k < 3; k++) b.sphere(0.13 * s, k % 2 ? 0x6a9a34 : 0x7aa63a, { x: x + Math.cos(k * 1.7) * 0.12 * s, y: y + Math.sin(k * 2.3) * 0.14 * s, z: z + Math.sin(k * 1.7) * 0.05, sx: 1.3, sy: 0.9, sz: 0.45, ws: 6, hs: 4, outline: false });
+    for (let k = 0; k < 3; k++) b.sphere(0.13 * s, k % 2 ? 0x6a9a34 : 0x7aa63a, { x: x + Math.cos(k * 1.7) * 0.12 * s, y: y + Math.sin(k * 2.3) * 0.14 * s, z: z + Math.sin(k * 1.7) * 0.05, sx: 1.3, sy: 0.9, sz: 0.45, ws: 4, hs: 4, outline: false });
   }
 }
 function flowerBox(b, x, y, z, ry, w = 0.8) {
   b.box(w, 0.18, 0.22, 0xa86a34, { x, y, z, ry });
   for (let k = 0; k < 4; k++) {
     const u = (k - 1.5) * (w / 4.2);
-    b.sphere(0.075, [0xff8fa8, 0xffffff, 0xffd85a, 0xff8fa8][k], { x: x + Math.cos(ry) * u + Math.sin(ry) * 0.03, y: y + 0.14, z: z - Math.sin(ry) * u + Math.cos(ry) * 0.03, ws: 5, hs: 4, outline: false });
+    b.sphere(0.075, [0xff8fa8, 0xffffff, 0xffd85a, 0xff8fa8][k], { x: x + Math.cos(ry) * u + Math.sin(ry) * 0.03, y: y + 0.14, z: z - Math.sin(ry) * u + Math.cos(ry) * 0.03, ws: 4, hs: 3, outline: false });
   }
 }
 function plaque(b, x, y, z) {
-  b.cyl(0.13, 0.13, 0.04, 0xc88a4a, { x, y, z, rx: Math.PI / 2, seg: 14 });
-  b.sphere(0.06, 0x7cc048, { x: x - 0.02, y: y + 0.01, z: z + 0.025, sx: 1.4, sy: 0.6, sz: 0.3, rz: 0.6, ws: 8, hs: 5, outline: false });
+  b.cyl(0.13, 0.13, 0.04, 0xc88a4a, { x, y, z, rx: Math.PI / 2, seg: 10 });
+  b.sphere(0.06, 0x7cc048, { x: x - 0.02, y: y + 0.01, z: z + 0.025, sx: 1.4, sy: 0.6, sz: 0.3, rz: 0.6, ws: 6, hs: 4, outline: false });
 }
 export function houseA() {
   const b = new GB();
   b.cyl(2.35, 2.45, 0.45, 0, { y: 0.22, seg: 11, colorFn: (x, y, z) => (Math.floor(Math.atan2(x, z) * 3) % 2 ? 0xb8aca0 : 0xa89c8e) });
   b.cyl(1.95, 2.05, 2.3, 0xf6e6c8, { y: 1.5, seg: 18 });
   // mushroom roof
-  b.sphere(2.95, 0xe05a48, { y: 2.45, sy: 0.72, t1: Math.PI * 0.56, ws: 22, hs: 12 });
-  b.lathe([[2.6, 0], [2.0, 0.12], [0, 0.2]], 0xf0d8b0, { y: 2.32, seg: 22 });
+  b.sphere(2.95, 0xe05a48, { y: 2.45, sy: 0.72, t1: Math.PI * 0.56, ws: 16, hs: 9 });
+  b.lathe([[2.6, 0], [2.0, 0.12], [0, 0.2]], 0xf0d8b0, { y: 2.32, seg: 16 });
   const spots = [[0.3, 1.0, 0.45], [1.6, 0.6, 0.38], [-1.5, 0.75, 0.4], [-0.6, 0.35, 0.3], [0.9, 0.25, 0.32], [-0.2, 1.3, 0.28], [2.1, 1.2, 0.3], [-2.0, 1.9, 0.32], [0.4, 2.3, 0.3], [3.4, 0.9, 0.36], [4.4, 0.7, 0.34]];
   for (const [a, p, r] of spots) {
     const th = p * 0.62;
     const x = Math.sin(a) * Math.sin(th) * 2.95, z = Math.cos(a) * Math.sin(th) * 2.95, y = 2.45 + Math.cos(th) * 2.95 * 0.72;
-    b.sphere(r, 0xfff4e8, { x, y, z, sy: 0.35, rx: Math.cos(a) * th, rz: -Math.sin(a) * th, outline: false, ws: 10, hs: 6 });
+    b.sphere(r, 0xfff4e8, { x, y, z, sy: 0.35, rx: Math.cos(a) * th, rz: -Math.sin(a) * th, outline: false, ws: 8, hs: 4 });
   }
   // chimney
-  for (let i = 0; i < 3; i++) b.cyl(0.3, 0.32, 0.32, i % 2 ? 0xa89c8e : 0xb8aca0, { x: 1.3, z: -0.9, y: 3.9 + i * 0.3, seg: 8 });
-  b.cyl(0.36, 0.36, 0.12, 0x9a8e80, { x: 1.3, z: -0.9, y: 4.8, seg: 8 });
+  for (let i = 0; i < 3; i++) b.cyl(0.3, 0.32, 0.32, i % 2 ? 0xa89c8e : 0xb8aca0, { x: 1.3, z: -0.9, y: 3.9 + i * 0.3, seg: 6 });
+  b.cyl(0.36, 0.36, 0.12, 0x9a8e80, { x: 1.3, z: -0.9, y: 4.8, seg: 6 });
   // door, plaque and stone steps down to the ground
-  b.rbox(0.95, 1.5, 0.15, 0x9a6038, { y: 1.05, z: 1.98, radius: 0.06 });
-  b.cyl(0.475, 0.475, 0.15, 0x9a6038, { y: 1.8, z: 1.98, rx: Math.PI / 2, seg: 14, t: 0 });
+  rbox3(b, 0.95, 1.5, 0.15, 0x9a6038, { y: 1.05, z: 1.98, radius: 0.06 });
+  b.cyl(0.475, 0.475, 0.15, 0x9a6038, { y: 1.8, z: 1.98, rx: Math.PI / 2, seg: 12, t: 0 });
   b.box(0.04, 1.3, 0.02, 0x7a4828, { x: -0.2, y: 1.15, z: 2.07, outline: false });
   b.box(0.04, 1.3, 0.02, 0x7a4828, { x: 0.2, y: 1.15, z: 2.07, outline: false });
-  b.sphere(0.06, 0xf5c040, { x: 0.3, y: 1.1, z: 2.1, glow: 0.2, ws: 8, hs: 6, outline: false });
+  b.sphere(0.06, 0xf5c040, { x: 0.3, y: 1.1, z: 2.1, glow: 0.2, ws: 6, hs: 4, outline: false });
   plaque(b, -0.66, 1.62, 2.0);
   stoneSteps(b, 2.44);
   // low peekable windows (cards: world-mod.js) + one high window that just glows
@@ -839,8 +863,8 @@ export function houseA() {
   laundry(b, -1.15, -2.75, 0.95, -2.85, 1.5);
   // little bushes
   for (const s2 of [-1, 1]) {
-    b.sphere(0.45, 0x6aae3a, { x: s2 * 1.75, y: 0.5, z: 1.35, ws: 10, hs: 8 });
-    b.sphere(0.32, 0x7cc048, { x: s2 * 2.15, y: 0.4, z: 0.85, ws: 10, hs: 8 });
+    b.sphere(0.45, 0x6aae3a, { x: s2 * 1.75, y: 0.5, z: 1.35, ws: 8, hs: 6 });
+    b.sphere(0.32, 0x7cc048, { x: s2 * 2.15, y: 0.4, z: 0.85, ws: 8, hs: 6 });
   }
   return b.build();
 }
@@ -864,11 +888,11 @@ export function houseB() {
   b.rbox(2.6, 0.2, 3.9, 0, { x: 1.05, y: 3.38, rz: -0.66, colorFn: tiles, radius: 0.08 });
   b.rbox(2.6, 0.2, 3.9, 0, { x: -1.05, y: 3.38, rz: 0.66, colorFn: tiles, radius: 0.08 });
   b.cyl(0.13, 0.13, 3.95, WOOD, { y: 4.15, rx: Math.PI / 2, seg: 8 });
-  b.sphere(0.2, 0x9a6438, { y: 4.35, z: 1.9, ws: 10, hs: 8 });
+  b.sphere(0.2, 0x9a6438, { y: 4.35, z: 1.9, ws: 8, hs: 6 });
   // door, plaque, steps
-  b.rbox(0.95, 1.55, 0.15, 0x9a6038, { y: 1.15, z: 1.58, radius: 0.06 });
-  b.cyl(0.475, 0.475, 0.15, 0x9a6038, { y: 1.92, z: 1.58, rx: Math.PI / 2, seg: 14 });
-  b.sphere(0.06, 0xf5c040, { x: 0.3, y: 1.15, z: 1.7, glow: 0.2, ws: 8, hs: 6, outline: false });
+  rbox3(b, 0.95, 1.55, 0.15, 0x9a6038, { y: 1.15, z: 1.58, radius: 0.06 });
+  b.cyl(0.475, 0.475, 0.15, 0x9a6038, { y: 1.92, z: 1.58, rx: Math.PI / 2, seg: 12 });
+  b.sphere(0.06, 0xf5c040, { x: 0.3, y: 1.15, z: 1.7, glow: 0.2, ws: 6, hs: 4, outline: false });
   plaque(b, 0.0, 2.55, 1.66);
   stoneSteps(b, 1.8);
   // low windows with flower boxes; attic windows front and back
@@ -897,13 +921,13 @@ export function shopModel() {
   }
   // sprout on top
   b.cyl(0.05, 0.06, 0.45, 0x5a9a3a, { y: 4.15, seg: 6 });
-  b.sphere(0.25, 0x8fd14f, { x: 0.22, y: 4.42, sx: 1.3, sy: 0.4, rz: 0.4, ws: 10, hs: 6 });
-  b.sphere(0.25, 0x8fd14f, { x: -0.22, y: 4.42, sx: 1.3, sy: 0.4, rz: -0.4, ws: 10, hs: 6 });
+  b.sphere(0.25, 0x8fd14f, { x: 0.22, y: 4.42, sx: 1.3, sy: 0.4, rz: 0.4, ws: 8, hs: 4 });
+  b.sphere(0.25, 0x8fd14f, { x: -0.22, y: 4.42, sx: 1.3, sy: 0.4, rz: -0.4, ws: 8, hs: 4 });
   // striped awning (green / cream, art §4.4): 8 stripes of 0.375 m, one box segment each, coloured per face so the edges
   // are hard; each stripe runs on into the valance scallop below it (scallop i sits at stripe i's centre)
   b.add(new THREE.BoxGeometry(3.0, 0.08, 1.2, 8, 1, 1), 0, { x: 0.5, y: 2.55, z: 2.05, rx: 0.35 });
   faceColor(b, (x) => (Math.min(7, Math.max(0, Math.floor((x - 0.5 + 1.5) / 0.375))) % 2 ? 0x7cc35a : 0xfff6e2));
-  for (let i = 0; i < 8; i++) b.sphere(0.19, i % 2 ? 0x7cc35a : 0xfff6e2, { x: -0.85 + i * 0.385, y: 2.3, z: 2.62, sz: 0.4, sy: 0.6, ws: 8, hs: 6 });
+  for (let i = 0; i < 8; i++) b.sphere(0.19, i % 2 ? 0x7cc35a : 0xfff6e2, { x: -0.85 + i * 0.385, y: 2.3, z: 2.62, sz: 0.4, sy: 0.6, ws: 8, hs: 4 });
   for (const x of [-0.95, 1.95]) b.cyl(0.05, 0.05, 2.3, WOOD, { x, y: 1.15, z: 2.6, seg: 6 });
   // the window behind Miso (kitchen card: world-mod.js) and the outdoor counter. Its top is at SHOP_COUNTER.top (0.57 m,
   // below Miso's chin from Pip's 0.88 m eye) and the goods stand at its two ends, so the middle metre in front of Miso
@@ -912,15 +936,15 @@ export function shopModel() {
   const ct = SHOP_COUNTER.top, cy = ct - 0.035;
   b.box(2.2, cy - 0.04, 0.46, 0xa86a34, { x: 0.55, y: (cy - 0.04) / 2, z: 2.55 });
   for (let i = 0; i < 5; i++) b.box(0.03, cy - 0.1, 0.02, 0x8a5428, { x: -0.4 + i * 0.47, y: (cy - 0.04) / 2, z: 2.79, outline: false });
-  b.rbox(2.36, 0.07, 0.58, 0xc88a4a, { x: 0.55, y: cy, z: 2.55, radius: 0.025 });
+  rbox3(b, 2.36, 0.07, 0.58, 0xc88a4a, { x: 0.55, y: cy, z: 2.55, radius: 0.025 });
   // goods: bread and a honey jar on the left end, a potion row and the shiny sword on a little stand on the right end
-  b.sphere(0.17, 0xe0a050, { x: -0.33, y: ct + 0.065, z: 2.5, sx: 1.45, sy: 0.6, ws: 10, hs: 6 });
+  b.sphere(0.17, 0xe0a050, { x: -0.33, y: ct + 0.065, z: 2.5, sx: 1.45, sy: 0.6, ws: 8, hs: 6 });
   for (let k = 0; k < 3; k++) b.box(0.025, 0.02, 0.12, 0xb87830, { x: -0.43 + k * 0.1, y: ct + 0.165, z: 2.5, outline: false });
-  b.cyl(0.08, 0.08, 0.16, 0xffc870, { x: -0.05, y: ct + 0.085, z: 2.45, seg: 10, glow: 0.15 });
-  b.cyl(0.085, 0.085, 0.03, WOOD, { x: -0.05, y: ct + 0.175, z: 2.45, seg: 10 });
+  b.cyl(0.08, 0.08, 0.16, 0xffc870, { x: -0.05, y: ct + 0.085, z: 2.45, seg: 8, glow: 0.15 });
+  b.cyl(0.085, 0.085, 0.03, WOOD, { x: -0.05, y: ct + 0.175, z: 2.45, seg: 8 });
   for (let k = 0; k < 3; k++) {
     const x = 1.12 + k * 0.15;
-    b.sphere(0.065, 0xff7ab0, { x, y: ct + 0.065, z: 2.6, ws: 8, hs: 6, glow: 0.3 });
+    b.sphere(0.065, 0xff7ab0, { x, y: ct + 0.065, z: 2.6, ws: 8, hs: 4, glow: 0.3 });
     b.cyl(0.022, 0.025, 0.07, 0xe8f4ff, { x, y: ct + 0.155, z: 2.6, seg: 6, outline: false });
     b.cyl(0.026, 0.026, 0.025, WOOD, { x, y: ct + 0.205, z: 2.6, seg: 6, outline: false });
   }
@@ -931,23 +955,23 @@ export function shopModel() {
   for (const [x, z, c] of [[-0.62, 2.0, 0], [1.95, 2.0, 0xffb0c8]]) {
     b.box(0.52, 0.5, 0.52, 0xb07a48, { x, y: 0.25, z });
     b.box(0.54, 0.05, 0.54, 0x8a5428, { x, y: 0.12, z, outline: false });
-    if (c) { for (let k = 0; k < 3; k++) b.sphere(0.08, c, { x: x - 0.12 + k * 0.12, y: 0.55, z, ws: 7, hs: 5, outline: false }); continue; }
-    b.cyl(0.16, 0.12, 0.1, 0x9a6438, { x, y: 0.55, z, seg: 10 });
-    for (const [ax, az, ac] of [[-0.04, -0.02, 0xff6a5a], [0.06, 0.06, 0x9ad04e], [0.02, -0.06, 0xff6a5a], [-0.06, 0.08, 0xff6a5a]]) b.sphere(0.06, ac, { x: x + ax, y: 0.64, z: z + az, ws: 8, hs: 6 });
+    if (c) { for (let k = 0; k < 3; k++) b.sphere(0.08, c, { x: x - 0.12 + k * 0.12, y: 0.55, z, ws: 6, hs: 4, outline: false }); continue; }
+    b.cyl(0.16, 0.12, 0.1, 0x9a6438, { x, y: 0.55, z, seg: 8 });
+    for (const [ax, az, ac] of [[-0.04, -0.02, 0xff6a5a], [0.06, 0.06, 0x9ad04e], [0.02, -0.06, 0xff6a5a], [-0.06, 0.08, 0xff6a5a]]) b.sphere(0.06, ac, { x: x + ax, y: 0.64, z: z + az, ws: 6, hs: 4 });
   }
   // door
-  b.rbox(0.85, 1.5, 0.15, 0x9a6038, { x: -1.4, y: 1.1, z: 1.58, radius: 0.06 });
-  b.cyl(0.425, 0.425, 0.15, 0x9a6038, { x: -1.4, y: 1.85, z: 1.58, rx: Math.PI / 2, seg: 14 });
-  b.sphere(0.06, 0xf5c040, { x: -1.15, y: 1.1, z: 1.7, ws: 8, hs: 6, outline: false });
+  rbox3(b, 0.85, 1.5, 0.15, 0x9a6038, { x: -1.4, y: 1.1, z: 1.58, radius: 0.06 });
+  b.cyl(0.425, 0.425, 0.15, 0x9a6038, { x: -1.4, y: 1.85, z: 1.58, rx: Math.PI / 2, seg: 12 });
+  b.sphere(0.06, 0xf5c040, { x: -1.15, y: 1.1, z: 1.7, ws: 6, hs: 4, outline: false });
   // paw sign on a bracket
   b.box(0.9, 0.08, 0.08, WOOD, { x: 2.45, y: 2.75, z: 1.4 });
-  b.cyl(0.36, 0.36, 0.08, 0xf5c040, { x: 2.75, y: 2.3, z: 1.4, rx: Math.PI / 2, seg: 16 });
-  b.cyl(0.29, 0.29, 0.02, 0xffe080, { x: 2.75, y: 2.3, z: 1.45, rx: Math.PI / 2, seg: 16, outline: false });
-  b.sphere(0.11, WOOD, { x: 2.75, y: 2.22, z: 1.47, sz: 0.3, ws: 8, hs: 6, outline: false });
+  b.cyl(0.36, 0.36, 0.08, 0xf5c040, { x: 2.75, y: 2.3, z: 1.4, rx: Math.PI / 2, seg: 12 });
+  b.cyl(0.29, 0.29, 0.02, 0xffe080, { x: 2.75, y: 2.3, z: 1.45, rx: Math.PI / 2, seg: 12, outline: false });
+  b.sphere(0.11, WOOD, { x: 2.75, y: 2.22, z: 1.47, sz: 0.3, ws: 8, hs: 4, outline: false });
   for (let i = 0; i < 4; i++) b.sphere(0.05, WOOD, { x: 2.75 + (i - 1.5) * 0.09, y: 2.36 + (i === 0 || i === 3 ? 0 : 0.04), z: 1.47, sz: 0.3, ws: 6, hs: 4, outline: false });
   // flower pot by the door
-  b.cyl(0.25, 0.2, 0.35, 0xc87848, { x: -2.0, y: 0.62, z: 1.55, seg: 10 });
-  b.sphere(0.28, 0x6aae3a, { x: -2.0, y: 0.9, z: 1.55, ws: 10, hs: 8 });
+  b.cyl(0.25, 0.2, 0.35, 0xc87848, { x: -2.0, y: 0.62, z: 1.55, seg: 8 });
+  b.sphere(0.28, 0x6aae3a, { x: -2.0, y: 0.9, z: 1.55, ws: 8, hs: 6 });
   for (let k = 0; k < 3; k++) b.sphere(0.08, 0xff8fa8, { x: -2.0 + (k - 1) * 0.15, y: 1.1, z: 1.65, ws: 6, hs: 4, outline: false });
   // back and sides: stacked crates, barrels, ivy
   for (const [x, y, z] of [[1.2, 0.25, -2.05], [1.75, 0.25, -2.0], [1.45, 0.74, -2.05]]) b.box(0.5, 0.48, 0.5, 0xb07a48, { x, y, z, ry: x * 0.3 });
@@ -970,13 +994,13 @@ export function greatTreeParts() {
       const r = 1.65 - Math.sin((k / 6) * Math.PI) * 0.15;
       pts.push([Math.sin(a) * r, y + 0.2, Math.cos(a) * r]);
     }
-    trunk.tube(pts, 0.42, 0x8a5a32, { tseg: 20, rs: 6 });
+    trunk.tube(pts, 0.42, 0x8a5a32, { tseg: 14, rs: 5 });
   }
   // roots
   for (let s = 0; s < 7; s++) {
     const a = (s / 7) * TAU + 0.2;
-    trunk.tube([[Math.sin(a) * 1.6, 1.4, Math.cos(a) * 1.6], [Math.sin(a) * 2.8, 0.5, Math.cos(a) * 2.8], [Math.sin(a + 0.2) * 3.9, 0.05, Math.cos(a + 0.2) * 3.9]], 0.38, 0x7e5030, { tseg: 10, rs: 6 });
-    trunk.sphere(0.3, 0x8a9a3a, { x: Math.sin(a) * 2.7, y: 0.75, z: Math.cos(a) * 2.7, sy: 0.4, ws: 8, hs: 5, outline: false });
+    trunk.tube([[Math.sin(a) * 1.6, 1.4, Math.cos(a) * 1.6], [Math.sin(a) * 2.8, 0.5, Math.cos(a) * 2.8], [Math.sin(a + 0.2) * 3.9, 0.05, Math.cos(a + 0.2) * 3.9]], 0.38, 0x7e5030, { tseg: 8, rs: 5 });
+    trunk.sphere(0.3, 0x8a9a3a, { x: Math.sin(a) * 2.7, y: 0.75, z: Math.cos(a) * 2.7, sy: 0.4, ws: 6, hs: 4, outline: false });
   }
   // branches
   const branchEnds = [];
@@ -984,12 +1008,12 @@ export function greatTreeParts() {
     const a = (s / 6) * TAU + 0.5;
     const len = 4.2 + (s % 2) * 1.2;
     const end = [Math.sin(a) * len, 10.5 + (s % 3) * 0.6, Math.cos(a) * len];
-    trunk.tube([[Math.sin(a) * 1.0, 7.6, Math.cos(a) * 1.0], [Math.sin(a) * len * 0.5, 9.3, Math.cos(a) * len * 0.5], end], 0.42 - (s % 2) * 0.06, 0x8a5a32, { tseg: 10, rs: 6 });
+    trunk.tube([[Math.sin(a) * 1.0, 7.6, Math.cos(a) * 1.0], [Math.sin(a) * len * 0.5, 9.3, Math.cos(a) * len * 0.5], end], 0.42 - (s % 2) * 0.06, 0x8a5a32, { tseg: 8, rs: 5 });
     branchEnds.push(end);
   }
   // shelf fungi on the sides + a smooth bark "face plate" so the face is never hidden by the twisted strands
   for (const [a, y] of [[-1.7, 2.6], [1.9, 3.4], [2.6, 5.4], [-2.4, 6.0]]) {
-    trunk.sphere(0.42, 0xe8c48a, { x: Math.sin(a) * 1.95, y, z: Math.cos(a) * 1.95, sy: 0.28, ws: 10, hs: 5 });
+    trunk.sphere(0.42, 0xe8c48a, { x: Math.sin(a) * 1.95, y, z: Math.cos(a) * 1.95, sy: 0.28, ws: 8, hs: 4 });
   }
   trunk.sphere(1.05, 0xa8723e, { y: 4.3, z: 1.55, sx: 1.15, sy: 1.2, sz: 0.55, ws: 16, hs: 12 });
   const trunkB = trunk.build();
@@ -998,24 +1022,24 @@ export function greatTreeParts() {
   const canopy = new GB();
   const moss = shade(0x7a8a30, 0xb8b450);
   for (const e of branchEnds) {
-    canopy.sphere(1.7, 0, { x: e[0], y: e[1] + 0.3, z: e[2], sy: 0.62, colorFn: moss, ws: 14, hs: 9 });
-    canopy.sphere(1.1, 0, { x: e[0] * 0.75, y: e[1] + 0.9, z: e[2] * 0.75, sy: 0.65, colorFn: moss, ws: 12, hs: 8 });
+    canopy.sphere(1.7, 0, { x: e[0], y: e[1] + 0.3, z: e[2], sy: 0.62, colorFn: moss, ws: 12, hs: 8 });
+    canopy.sphere(1.1, 0, { x: e[0] * 0.75, y: e[1] + 0.9, z: e[2] * 0.75, sy: 0.65, colorFn: moss, ws: 10, hs: 6 });
     for (let k = 0; k < 4; k++) {
       const a = k * 1.7;
-      canopy.sphere(0.22, 0x8a9a38, { x: e[0] + Math.sin(a) * 1.1, y: e[1] - 0.9, z: e[2] + Math.cos(a) * 1.1, sy: 3.2, ws: 6, hs: 6 });
+      canopy.sphere(0.22, 0x8a9a38, { x: e[0] + Math.sin(a) * 1.1, y: e[1] - 0.9, z: e[2] + Math.cos(a) * 1.1, sy: 3.2, ws: 6, hs: 4 });
     }
   }
-  canopy.sphere(2.0, 0, { y: 12.2, sy: 0.6, colorFn: moss, ws: 14, hs: 9 });
+  canopy.sphere(2.0, 0, { y: 12.2, sy: 0.6, colorFn: moss, ws: 12, hs: 8 });
   const canopyB = canopy.build();
 
   // lush bloom canopy + blossoms
   const bloom = new GB();
   const lush = shade(0x5aa03a, 0xa8dc5a);
   for (const e of branchEnds) {
-    bloom.sphere(2.4, 0, { x: e[0], y: e[1] + 0.5, z: e[2], sy: 0.8, colorFn: lush, ws: 16, hs: 10 });
-    bloom.sphere(1.7, 0, { x: e[0] * 0.6, y: e[1] + 1.6, z: e[2] * 0.6, colorFn: lush, ws: 14, hs: 10 });
+    bloom.sphere(2.4, 0, { x: e[0], y: e[1] + 0.5, z: e[2], sy: 0.8, colorFn: lush, ws: 12, hs: 8 });
+    bloom.sphere(1.7, 0, { x: e[0] * 0.6, y: e[1] + 1.6, z: e[2] * 0.6, colorFn: lush, ws: 12, hs: 8 });
   }
-  bloom.sphere(3.2, 0, { y: 12.8, sy: 0.75, colorFn: lush, ws: 18, hs: 12 });
+  bloom.sphere(3.2, 0, { y: 12.8, sy: 0.75, colorFn: lush, ws: 16, hs: 10 });
   const blossom = new GB();
   let seed = 3;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -1026,9 +1050,9 @@ export function greatTreeParts() {
     const c = rnd() < 0.62 ? 0xffb0c8 : rnd() < 0.5 ? 0xffffff : 0xffd0e0;
     for (let p = 0; p < 5; p++) {
       const pa = (p / 5) * TAU;
-      blossom.sphere(0.13, c, { x: x + Math.sin(pa) * 0.13, y: y + Math.cos(pa) * 0.13, z, sz: 0.5, ws: 6, hs: 4, outline: false, glow: 0.12 });
+      blossom.sphere(0.13, c, { x: x + Math.sin(pa) * 0.13, y: y + Math.cos(pa) * 0.13, z, sz: 0.5, ws: 4, hs: 4, outline: false, glow: 0.12 });
     }
-    blossom.sphere(0.07, 0xffd040, { x, y, z: z + 0.04, ws: 6, hs: 4, outline: false, glow: 0.2 });
+    blossom.sphere(0.07, 0xffd040, { x, y, z: z + 0.04, ws: 4, hs: 4, outline: false, glow: 0.2 });
   }
   bloom.merge(blossom);
   const bloomB = bloom.build();

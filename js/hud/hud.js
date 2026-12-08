@@ -6,6 +6,7 @@ import { G } from '../core.js';
 import { EV } from '../events.js';
 import { fmtKeys, deviceKind } from './keys.js';
 import { hudMem } from './notify.js';
+import { sty } from './feedback.js';
 
 const D2R = Math.PI / 180;
 
@@ -157,9 +158,9 @@ export default {
     const ui = this.ui;
     ui.coach.stop(); ui.fx.reset(); ui.notices.reset(); ui.feed.clear(); clearTimeout(this.sideT);
     // play-only overlays off (the HUD frame does not run on the title)
-    ui.setVignette(0); ui.setFlash(0); ui.lowOn = ui.critOn = false; ui.vignette.classList.remove('low');
+    ui.setVignette(0); ui.setFlash(0); ui.lowOn = ui.critOn = false; ui.vignette.classList.remove('low'); ui.syncBeat(false);
     if (G.renderer) G.renderer.domElement.classList.remove('crit');
-    ui.fx.speed.style.opacity = '0'; ui.fx.speedO = 0;
+    sty(ui.fx.speed, 'opacity', '0'); ui.fx.speed.classList.remove('on'); ui.fx.speedO = 0;   // (through sty: its write cache stays true)
   },
   onResize() { this.ui.layout(); },
   /** the first controller use: a system line (art §12.2 system chip), so the new glyphs make sense. It waits for the

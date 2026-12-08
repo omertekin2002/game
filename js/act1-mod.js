@@ -49,7 +49,9 @@ export function healFor(S) {
   return out;
 }
 
-const wp9Of = (game) => (game.modules || []).find((m) => m && m.name === 'wp9-world') || null;
+const isWp9 = (m) => !!m && m.name === 'wp9-world';
+/** module wp9-world (afterStep asks every step: no closure, no array made per call) */
+const wp9Of = (game) => { const ms = game.modules; if (!ms) return null; for (let i = 0; i < ms.length; i++) if (isWp9(ms[i])) return ms[i]; return null; };
 /** the game's world is home's (a World without a realm tag is home's too) */
 const atHome = (game) => { const W = game && game.world; return !W || !W.realm || W.realm === 'home'; };
 
@@ -177,7 +179,7 @@ export default {
     if (this.pulse !== pTo) this.pulse = pTo > this.pulse ? Math.min(1, this.pulse + dt / HEAL.pulseFade) : Math.max(0, this.pulse - dt / HEAL.pulseFade);
     if (this.pulse > 0 || (w.heal && w.heal.crystal > 0)) w.healSet('crystal', this.pulse * (0.5 - 0.5 * Math.cos(this.t * HEAL.hz * Math.PI * 2)));
     const c = w.heal && w.heal.cairn, p = g.player && g.player.pos;
-    if (night && c && p && Math.hypot(p.x - c.x, p.z - c.z) <= HEAL.humR) {
+    if (night && c && p && (p.x - c.x) ** 2 + (p.z - c.z) ** 2 <= HEAL.humR * HEAL.humR) {
       this.humT -= dt;
       if (this.humT <= 0) { this.humT = HEAL.hum; sfx('cairnHum', { x: c.x, y: c.y, z: c.z }); }
     } else this.humT = 0;
@@ -187,10 +189,12 @@ export default {
   rustle(dt) {
     const g = this.game, p = g && g.S && g.player && g.player.pos, cue = GATES.thornvine.cue;
     if (!p || !g.thornState || !(dt > 0) || !atHome(g)) return;
-    let best = null, bd = cue.r;
-    for (const T of g.thornState()) {
+    let best = null, bd = cue.r * cue.r;   // squared distances: the nearest is the same ring
+    const list = g.thornState();
+    for (let i = 0; i < list.length; i++) {
+      const T = list[i];
       if (T.cut) continue;
-      const d = Math.hypot(T.ring.x - p.x, T.ring.z - p.z);
+      const dx = T.ring.x - p.x, dz = T.ring.z - p.z, d = dx * dx + dz * dz;
       if (d <= bd) { bd = d; best = T.ring; }
     }
     if (!best) { this.rustleT = 0; return; }

@@ -216,7 +216,7 @@ export class Boss {
     const side = dx * fz - dz * fx >= 0 ? 1 : -1, sx = fz * side, sz = -fx * side;   // out of the path, on his side
     if (!this.rushHurt) {
       // knocked mostly sideways (a glancing blow): the hurt comes from his front-side, the knock goes out of the path
-      const kx = sx + fx * 0.5, kz = sz + fz * 0.5, kl = Math.hypot(kx, kz);
+      const kx = sx + fx * 0.5, kz = sz + fz * 0.5, kl = Math.sqrt(kx * kx + kz * kz);
       this.rushHurt = G.game.playerHurt(TA.bossDmg.rush, pl.pos.x - kx / kl, pl.pos.z - kz / kl, 9, 'boss');
     }
     if (pl.state === 'dizzy' || pl.frozen) return;

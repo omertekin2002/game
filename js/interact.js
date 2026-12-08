@@ -156,10 +156,17 @@ export const InteractMixin = {
   tickLater(dt) {
     const L = this._later;
     if (!L || !L.length) return;
-    for (const j of L) j.t -= dt;
-    const due = L.filter((j) => j.t <= 0);
-    this._later = L.filter((j) => j.t > 0);
-    for (const j of due) { try { j.fn(); } catch (e) { this.modError({ name: 'wp4-later' }, 'fn', e); } }
+    // compact the list in place (no two filtered arrays per step); the due jobs run after, so a job that schedules
+    // another (later) or clears them (clearLater) sees the list as before
+    let due = null, j = 0;
+    for (let i = 0; i < L.length; i++) {
+      const q = L[i];
+      q.t -= dt;
+      if (q.t > 0) L[j++] = q;
+      else (due || (due = [])).push(q);
+    }
+    L.length = j;
+    if (due) for (const q of due) { try { q.fn(); } catch (e) { this.modError({ name: 'wp4-later' }, 'fn', e); } }
   },
   clearLater() { if (this._later && this._later.length) { for (const j of this._later) if (j.cancel) j.cancel(); } this._later = []; },
   clearHeldItem() {
@@ -418,8 +425,8 @@ export const InteractMixin = {
     let msg = '';
     if (it.id === 'potion') { S.potions++; msg = 'A potion! Bottoms up, later.'; }
     if (it.id === 'heart') { S.shopHeart = true; S.maxHp = Math.min(CFG.maxHp, S.maxHp + 2); S.hp = S.maxHp; msg = 'Max hearts +1! Purr-fect.'; sfx('fanfare'); }
-    if (it.id === 'sword') { S.swordLevel = 2; this.player.setSword(2); msg = 'The Shiny Sword! Swish swish~'; sfx('fanfare'); }
-    if (it.key) { S.plushies = { ...(S.plushies || {}), [it.key]: true }; this.scenery.setPlushie(it.key, true); msg = it.got; sfx('fanfare'); }   // data.js plushieRows: a guardian's sits on Miso's counter at once (one with no spot there: none shows)
+    if (it.id === 'sword') { S.swordLevel = 2; this.player.setSword(2); this._sceneDirty = true; msg = 'The Shiny Sword! Swish swish~'; sfx('fanfare'); }
+    if (it.key) { S.plushies = { ...(S.plushies || {}), [it.key]: true }; this.scenery.setPlushie(it.key, true); this._sceneDirty = true; msg = it.got; sfx('fanfare'); }   // data.js plushieRows: a guardian's sits on Miso's counter at once (one with no spot there: none shows)
     this.ui.updateHud(S);
     return msg;
   },

@@ -7,11 +7,12 @@ import { G } from '../core.js';
 import { EV } from '../events.js';
 import { view as T, combat as TC } from '../tune.js';
 import { U } from '../toon.js';
-import { clamp, lerp, wrapAngle, angDiff, Ease, fwdXZ, rightXZ, yawOf, dir3, smoothstep, LAYER } from '../util.js';
+import { clamp, lerp, wrapAngle, angDiff, Ease, yawOf, dir3, smoothstep, LAYER } from '../util.js';
 import { RigFP } from './rig-fp.js';
 import { RigTP } from './rig-tp.js';
 import { Shots } from './shots.js';
 import { Shake } from './shake.js';
+const hyp2 = (x, z) => Math.sqrt(x * x + z * z);   // Math.hypot without its overflow care (hot paths)
 
 const D2R = Math.PI / 180;
 export const MOUSE_K = 0.0022;                  // rad per mouse count at sensitivity 1 (RULINGS)
@@ -39,6 +40,9 @@ function trapezoid(t, a = 0.2) {
 
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _v = new THREE.Vector3(), _w = new THREE.Vector3();
 const _v4 = new THREE.Vector4(), _back = new THREE.Vector3(), _sz = new THREE.Vector2();
+// reused results: pitchLimits() [lo, hi] and shadowFocus() { x, z, fx, fz } (read at once by their callers)
+const _lim = [0, 0], _sf = { x: 0, z: 0, fx: 0, fz: 0 };
+const fin = Number.isFinite;
 
 export class ViewController {
   constructor({ camera, renderer, settings }) {
@@ -89,8 +93,9 @@ export class ViewController {
   /** sim-time eye: feet + eye height (not interpolated) */
   simEye(out = _w) { const p = this.player.pos; return out.set(p.x, p.y + T.eyeH, p.z); }
   freezeAim() {
-    const f = fwdXZ(this.yaw), r = rightXZ(this.yaw);
-    this._f.x = f.x; this._f.z = f.z; this._r.x = r.x; this._r.z = r.z;
+    // forward / right of the look yaw, written straight into the frozen basis (no { x, z } per frame)
+    const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), r = this._r;
+    this._f.x = sy; this._f.z = cy; r.x = -cy; r.z = sy;
     this._ly = this.yaw; this._lp = this.pitch;
     const a = this._aim;
     if (this.player) { const e = this.simEye(_v); a.ox = e.x; a.oy = e.y; a.oz = e.z; }
@@ -103,7 +108,7 @@ export class ViewController {
       const sx = (live ? tp.pivot.x : p.x) + r.x * side, sy = live ? tp.pivot.y + tp.lift - (tp.drop || 0) : p.y + T.tpPivot, sz = (live ? tp.pivot.z : p.z) + r.z * side;
       const k = live ? (p.x + r.x * side - sx) * a.dx + (p.y + tp.pivotH(this.shoulderSide()) - sy) * a.dy + (p.z + r.z * side - sz) * a.dz : 0;
       const x = sx + a.dx * (k + c) - a.ox, y = sy + a.dy * (k + c) - a.oy, z = sz + a.dz * (k + c) - a.oz;
-      a.yaw = yawOf(x, z); a.pitch = clamp(Math.atan2(y, Math.hypot(x, z)), -60 * D2R, 60 * D2R);
+      a.yaw = yawOf(x, z); a.pitch = clamp(Math.atan2(y, Math.sqrt(x * x + z * z)), -60 * D2R, 60 * D2R);
       dir3(a.yaw, a.pitch, _v); a.dx = _v.x; a.dy = _v.y; a.dz = _v.z;
     }
   }
@@ -123,7 +128,8 @@ export class ViewController {
     }
     return out.set(p.x, p.y + (kind === 'head' ? 1.2 : kind === 'hand' ? 0.7 : 0.6), p.z);
   }
-  shadowFocus() { return { x: this.eye.x, z: this.eye.z, fx: this._f.x, fz: this._f.z }; }
+  /** { x, z, fx, fz }: the eye and the view forward (a shared record: sky.update reads it during the call) */
+  shadowFocus() { const o = _sf; o.x = this.eye.x; o.z = this.eye.z; o.fx = this._f.x; o.fz = this._f.z; return o; }
   occlusionActive() { return this.occActive; }
   /** world → CSS px; never NaN: points at or behind the eye (clip w ≤ 0.05) report behind = true */
   worldToScreen(v, out = {}) {
@@ -141,13 +147,14 @@ export class ViewController {
 
   // ------------------------------------------------------------------ look
   /** limits follow the linear mode blend, so a pitch outside the TP range eases in at ≤ 100°/s (≤ 2°/frame, feel §11) */
-  pitchLimits() {
+  pitchLimits(out = _lim) {
     const b = this.blend;
-    return [lerp(-T.pitchFP, T.pitchTPDown, b) * D2R, lerp(T.pitchFP, T.pitchTPUp, b) * D2R];
+    out[0] = lerp(-T.pitchFP, T.pitchTPDown, b) * D2R; out[1] = lerp(T.pitchFP, T.pitchTPUp, b) * D2R;
+    return out;
   }
   clampLook() {
-    const [lo, hi] = this.pitchLimits();
-    this.pitch = clamp(this.pitch, lo, hi);
+    const L = this.pitchLimits();
+    this.pitch = clamp(this.pitch, L[0], L[1]);
     if (this.limit) { const d = angDiff(this.limit.center, this.yaw); if (Math.abs(d) > this.limit.half) this.yaw = wrapAngle(this.limit.center + Math.sign(d) * this.limit.half); }
     this.yaw = wrapAngle(this.yaw);
   }
@@ -158,8 +165,8 @@ export class ViewController {
       // input drains, but scripted assists still run (boss intro, chest) and the pitch follows the mode's limits;
       // while the world is paused (pause, map, shop) they wait with it, so a tracked boss intro never runs out early
       if (this.assist && !this.assistPaused) this.runAssist(dt);
-      const [lo, hi] = this.pitchLimits();
-      this.pitch = clamp(this.pitch, lo, hi);
+      const L = this.pitchLimits();
+      this.pitch = clamp(this.pitch, L[0], L[1]);
       this.padBoostT = 0; this.freezeAim(); return;
     }
     const S = this.settings;
@@ -169,7 +176,7 @@ export class ViewController {
     // 230°); the speed is this frame's travel over the time since the last frame that brought any (touch events may
     // come at 60 Hz on a 120 Hz display), at most 1/30 s back (a swipe's first move)
     this.touchT = (this.touchT ?? 1) + dt;
-    const tl = Math.hypot(tc.x, tc.y);
+    const tl = Math.sqrt(tc.x * tc.x + tc.y * tc.y);
     let tk = S.get('touchSens');
     if (tl > 0) { tk *= 1 + smoothstep(TOUCH_ACC[0], TOUCH_ACC[1], tl / clamp(this.touchT, 1 / 240, 1 / 30)); this.touchT = 0; }
     dyaw -= tc.x * TOUCH_YAW * tk; dpitch -= tc.y * TOUCH_PITCH * tk;
@@ -199,7 +206,7 @@ export class ViewController {
     const e = this.simEye(_v), dx = a.x - e.x, dz = a.z - e.z;
     const k = Ease.inOutSine(clamp(a.t / a.dur, 0, 1));
     this.yaw = a.yaw0 + angDiff(a.yaw0, yawOf(dx, dz)) * k;
-    if (a.pitch) this.pitch = lerp(a.p0, clamp(Math.atan2(a.y - e.y, Math.hypot(dx, dz)), -0.6, 0.6), k);
+    if (a.pitch) this.pitch = lerp(a.p0, clamp(Math.atan2(a.y - e.y, hyp2(dx, dz)), -0.6, 0.6), k);
     if (a.t >= a.dur + a.hold) this.assist = null;   // hold: keep tracking the point after the ease
   }
   /** instant absolute look (cancels assists); also refreshes this frame's frozen aim */
@@ -213,7 +220,7 @@ export class ViewController {
   /** instant look at a world point from the eye (pitch clamped to ±maxPitch) */
   lookAtPoint(x, y, z, maxPitch = 1.5) {
     const e = this.simEye(_v), dx = x - e.x, dz = z - e.z;
-    return this.setLook(yawOf(dx, dz), clamp(Math.atan2(y - e.y, Math.hypot(dx, dz)), -maxPitch, maxPitch));
+    return this.setLook(yawOf(dx, dz), clamp(Math.atan2(y - e.y, hyp2(dx, dz)), -maxPitch, maxPitch));
   }
   /** eased look assist toward a point; any real look input cancels it unless lock; hold (s) keeps tracking it after */
   faceTo(x, y, z, { dur = 0.3, pitch = true, lock = false, hold = 0 } = {}) {
@@ -247,7 +254,7 @@ export class ViewController {
 
   // ------------------------------------------------------------------ effects
   /** legacy scale 0.15..1.2; src {x, z} attenuates by distance from the eye */
-  shake(amount, src = null) { this.shk.add(amount, src ? Math.hypot(src.x - this.eye.x, src.z - this.eye.z) : null); }
+  shake(amount, src = null) { this.shk.add(amount, src ? hyp2(src.x - this.eye.x, src.z - this.eye.z) : null); }
   /** spring kick in degrees (hurt flinch, landing, hits): forwarded to view.feel (WP1), a no-op until it exists */
   kick(pitchDeg, yawDeg = 0, rollDeg = 0) { const f = this.feel; if (f && f.kick) f.kick(pitchDeg, yawDeg, rollDeg); return this; }
   /** FOV punch (vertical degrees, in / hold / out seconds): forwarded to view.feel (WP1), a no-op until it exists */
@@ -331,7 +338,7 @@ export class ViewController {
     M.pitch = M.yaw = M.roll = M.fov = 0; M.eye.set(0, 0, 0); M.pos.set(0, 0, 0);
     if (this.poseMods.length) {
       this.runMods(this.poseMods, 'poseMod', M, alpha, dt);
-      if (![M.pitch, M.yaw, M.roll, M.fov, M.eye.x, M.eye.y, M.eye.z, M.pos.x, M.pos.y, M.pos.z].every(Number.isFinite)) { M.pitch = M.yaw = M.roll = M.fov = 0; M.eye.set(0, 0, 0); M.pos.set(0, 0, 0); }
+      if (!(fin(M.pitch) && fin(M.yaw) && fin(M.roll) && fin(M.fov) && fin(M.eye.x) && fin(M.eye.y) && fin(M.eye.z) && fin(M.pos.x) && fin(M.pos.y) && fin(M.pos.z))) { M.pitch = M.yaw = M.roll = M.fov = 0; M.eye.set(0, 0, 0); M.pos.set(0, 0, 0); }
     }
     // FP eye: interpolated feet + eye height (+ M.eye), then the world's eye keep-out (W.eyeKeepOut, WP3)
     const eye = this.eye.copy(this.fp.update(feet, dt, frozen, pl.grounded !== false, M.eye, game.world, game.clock.simTime));
@@ -350,7 +357,7 @@ export class ViewController {
       const tpCam = this.tp.update(feet, _back, this._r, frozen ? 0 : dt, game.world, this.shoulderSide(), tanHalf);
       this.armLen = this.tp.arm;
       pos.lerp(tpCam, trapezoid(this.blend));
-    }
+    } else if (this.tp._W) this.tp.clearCache();   // settled in FP: the TP rig lets go of its colliders
     // shake (rotation; TP adds a little translation)
     const comfort = S.get('reduceMotion');
     this.shk.update(dt, S.get('shake') * (comfort ? 0.25 : 1), e, comfort || !S.get('cameraRoll'));

@@ -26,6 +26,8 @@ let seed = 0x2f6e2b1;
 /** cosmetic randomness: never the sim's (seeded) Math.random stream */
 const rnd = () => { seed = (seed + 0x6d2b79f5) >>> 0; let x = seed; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
 const rr = (a, b) => a + rnd() * (b - a);
+// the dust puffs' spawn options: one record reused (fx.norm.spawn copies its fields), no object per puff
+const _puff = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, drag: 0, life: 0, size: 0, size1: 0, color: 0, alpha: 0, shape: 0 };
 /** a colour mixed toward white by k (dust reads lighter than the ground it comes from) */
 const lighten = (c, k) => { const f = (s) => Math.round(((c >> s) & 255) + (255 - ((c >> s) & 255)) * k); return (f(16) << 16) | (f(8) << 8) | f(0); };
 
@@ -64,8 +66,11 @@ const fxm = {
     if (!fx) return;
     for (let i = 0; i < n; i++) {
       const a = ring ? (i / n) * TAU + rr(-0.2, 0.2) : rr(0, TAU), s = rr(0.5, 1.4) * k;
-      fx.norm.spawn({ x: x + Math.cos(a) * 0.2 * k, y: y + 0.06, z: z + Math.sin(a) * 0.2 * k, vx: Math.cos(a) * s, vy: rr(0.25, 0.8) * Math.min(1.4, k), vz: Math.sin(a) * s,
-        drag: 4.5, life: rr(0.35, 0.6), size: rr(0.16, 0.26) * k, size1: rr(0.4, 0.6) * k, color, alpha: 0.7, shape: SHAPE.SOFT });
+      // a reused options record (spawn copies it); the rr() calls keep their order (vy, life, size, size1)
+      const q = _puff, ca = Math.cos(a), sa = Math.sin(a);
+      q.x = x + ca * 0.2 * k; q.y = y + 0.06; q.z = z + sa * 0.2 * k; q.vx = ca * s; q.vy = rr(0.25, 0.8) * Math.min(1.4, k); q.vz = sa * s;
+      q.drag = 4.5; q.life = rr(0.35, 0.6); q.size = rr(0.16, 0.26) * k; q.size1 = rr(0.4, 0.6) * k; q.color = color; q.alpha = 0.7; q.shape = SHAPE.SOFT;
+      fx.norm.spawn(q);
     }
   },
   splash(x, y, z, n) { if (G.fx) G.fx.splash(x, Math.max(0, y), z, n); },
@@ -94,8 +99,10 @@ const fxm = {
       const m = Math.round(Math.min(16, imp * 1.5)), vx = pl.vel.x * 0.45, vz = pl.vel.y * 0.45;
       for (let i = 0; i < m; i++) {
         const a = (i / m) * TAU + rr(-0.15, 0.15), s = rr(2.4, 3.4) * Math.min(1.3, imp / 8);
-        G.fx.norm.spawn({ x: p.x + Math.cos(a) * 0.55, y: p.y + 0.05, z: p.z + Math.sin(a) * 0.55, vx: Math.cos(a) * s + vx, vy: rr(0.1, 0.4), vz: Math.sin(a) * s + vz,
-          drag: 3.2, life: rr(0.45, 0.6), size: rr(0.2, 0.28), size1: rr(0.5, 0.7), color: col, alpha: 0.6, shape: SHAPE.SOFT });
+        const q = _puff, ca = Math.cos(a), sa = Math.sin(a);
+        q.x = p.x + ca * 0.55; q.y = p.y + 0.05; q.z = p.z + sa * 0.55; q.vx = ca * s + vx; q.vy = rr(0.1, 0.4); q.vz = sa * s + vz;
+        q.drag = 3.2; q.life = rr(0.45, 0.6); q.size = rr(0.2, 0.28); q.size1 = rr(0.5, 0.7); q.color = col; q.alpha = 0.6; q.shape = SHAPE.SOFT;
+        G.fx.norm.spawn(q);
       }
     }
     if (e.surface === 'snow' && G.fx && imp > 5) G.fx.snowBurst(p.x, p.y, p.z, Math.round(imp), 0.35);

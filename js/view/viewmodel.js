@@ -18,7 +18,7 @@ import { STEP } from '../clock.js';
 import { CFG, SEEDS } from '../data.js';
 import { clamp, lerp, damp, Ease, wrapAngle, yawOf, smoothstep, mulberry32 } from '../util.js';
 import { Pose, slashPose, chopPose, recoverPose, sweepAt, chopAt, sweepTimeAt, chopTimeAt, armDir, Stride } from '../vm/anim.js';
-import { buildArm, vmOutlineMat, potionGB, vmSwordBuilt } from '../vm/rig.js';
+import { buildArm, vmOutlineMat, potionGB, vmSwordBuilt, twinMats } from '../vm/rig.js';
 import { VmTrail, VmSparks, raysCard } from '../vm/fx.js';
 import { Boots } from '../vm/boots.js';
 
@@ -33,6 +33,14 @@ const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 const SUB = 1 / 120;
 const subN = (dt) => Math.max(1, Math.ceil(dt / SUB - 1e-6));
 const fin3 = (v) => Number.isFinite(v.x + v.y + v.z);
+/** a pose with no NaN (a broken tunable must never reach the bones) */
+const finPose = (q) => Number.isFinite(q.P.x + q.P.y + q.P.z + q.Q.x + q.Q.w + q.F.x + q.F.w);
+/** does the ray eye + t·sd (t ≥ 0) pass within r of (cx, cy, cz)? (sunBlocked's canopy spheres) */
+function rayHitsBall(eye, sd, cx, cy, cz, r) {
+  const ox = cx - eye.x, oy = cy - eye.y, oz = cz - eye.z, b = ox * sd.x + oy * sd.y + oz * sd.z;
+  if (b < 0) return false;
+  return ox * ox + oy * oy + oz * oz - b * b < r * r;
+}
 
 /** vm vertical FOV: TUNE.vm.fov (54°), widened on narrow screens so the horizontal FOV stays ≥ 70° (≤ 100° vertical),
  *  the same rule as the world camera; otherwise a portrait phone is narrower than the hands */
@@ -64,14 +72,19 @@ const vm = {
     this.lamp = new THREE.PointLight(0xffc27a, 0, 10, 2);
     this.glow = new THREE.PointLight(0xfff0d0, 0, 7, 1.5);
     scene.add(this.hemi, this.sun, this.lamp, this.glow);
-    // materials: one toon (arms, sword: vertex colours + glow), one ink line (skinned or not), one for held items
-    this.mat = toonMat({ glow: true, nearFade: false });
-    this.ol = vmOutlineMat(T.outline);
+    // materials: a toon (vertex colours + glow) and an ink line, each as a rigid / skinned twin sharing its uniforms
+    // (twinMats: one program per material, so drawing the skinned arms and the rigid swords never swaps programs), and
+    // one toon for held items. this.mat / this.ol are the rigid twins (mat.userData.flash, ol.uniforms reach both)
+    this.matRigid = toonMat({ glow: true, nearFade: false });
+    this.matSkin = twinMats(this.matRigid, toonMat({ glow: true, nearFade: false }));
+    this.olRigid = vmOutlineMat(T.outline);
+    this.olSkin = twinMats(this.olRigid, vmOutlineMat(T.outline));
+    this.mat = this.matRigid; this.ol = this.olRigid;
     this.itemMat = toonMat({ glow: true, glowBase: 0.45, rim: 0.7, nearFade: false });
     this.mat.userData.flashColor.value.setRGB(1, 0.96, 0.86);
     // arms (2 calls each) and the swords in the right fist (2 calls)
-    this.armR = buildArm(1, this.mat, this.ol, cam);
-    this.armL = buildArm(-1, this.mat, this.ol, cam, potionGB(T));
+    this.armR = buildArm(1, this.matSkin, this.olSkin, cam);
+    this.armL = buildArm(-1, this.matSkin, this.olSkin, cam, potionGB(T));
     this.hand = this.armR.bones[1];
     this.swords = [false, true].map((shiny) => {
       const g = inkLast(meshWithOutline(vmSwordBuilt(shiny), this.mat, this.ol, { cast: false }));
@@ -107,7 +120,8 @@ const vm = {
     this.layout(game.camera.aspect);
     this.R.copy(this.rest); this.L.arr(T.hiddenL);
     // motion-layer state
-    this.sway = { y: 0, p: 0, x: 0, yv: 0, lastYaw: null, lastPitch: 0, inYaw: 0, inPitch: 0 };
+    // lastYaw is a plain number (hasLast says whether it is set): no null in a per-frame double field
+    this.sway = { y: 0, p: 0, x: 0, yv: 0, lastYaw: 0, hasLast: false, lastPitch: 0, inYaw: 0, inPitch: 0 };
     this.land = { y: 0, v: 0 }; this.hurtS = { y: 0, v: 0, r: 0, rv: 0, side: 1 };
     this.resetMotion();
     this.shade = 1;
@@ -161,7 +175,7 @@ const vm = {
   /** drop every transient motion state (springs, sway, hand velocity): session start, title, hidden, a bad value */
   resetMotion() {
     const s = this.sway;
-    s.lastYaw = null; s.y = s.p = s.x = s.yv = s.inYaw = s.inPitch = 0;
+    s.hasLast = false; s.y = s.p = s.x = s.yv = s.inYaw = s.inPitch = 0;
     this.land.y = this.land.v = 0;
     const H = this.hurtS; H.y = H.v = H.r = H.rv = 0;
     this.pv.set(0, 0, 0);
@@ -267,7 +281,7 @@ const vm = {
     let best = null, bd = 1e9;
     const consider = (o) => {
       if (!o || typeof o.hurtbox !== 'function') return;
-      const hb = o.hurtbox(_hb), dx = hb.x - pl.pos.x, dz = hb.z - pl.pos.z, d = Math.hypot(dx, dz);
+      const hb = o.hurtbox(_hb), dx = hb.x - pl.pos.x, dz = hb.z - pl.pos.z, d = Math.sqrt(dx * dx + dz * dz);
       if (d > pl.reach + hb.r + T.aimRange || Math.abs(wrapAngle(yawOf(dx, dz) - yaw)) > T.aimCone * D2R || d >= bd) return;
       bd = d; best = Math.atan2((hb.y0 + hb.y1) / 2 - ey, Math.max(0.3, d)) - pitch;
     };
@@ -287,7 +301,7 @@ const vm = {
     if (tg && typeof tg.hurtbox === 'function') {
       const hb = tg.hurtbox(_hb), view = game.view;
       const ox = pl.swingX ?? pl.pos.x, oz = pl.swingZ ?? pl.pos.z, yaw = pl.swingLatch ? pl.swingYaw : view.aimYaw;
-      const d = Math.hypot(hb.x - pl.pos.x, hb.z - pl.pos.z);
+      const hx = hb.x - pl.pos.x, hz = hb.z - pl.pos.z, d = Math.sqrt(hx * hx + hz * hz);
       if (d >= TC.bubble + TC.bubbleR * hb.r) {
         if (sw.kind === 'C') {
           // the frozen contact shows the blade biting in, chopBite of the hurtbox's height below its top (r2: the top
@@ -541,9 +555,8 @@ const vm = {
       this.L.P.lerp(tL.P, kq); this.L.Q.slerp(tL.Q, kq); this.L.F.slerp(tL.F, kq);
     }
     // a broken tunable must never put NaN into the bones (it would blank the pass): fall back to rest
-    const fin = (q) => Number.isFinite(q.P.x + q.P.y + q.P.z + q.Q.x + q.Q.w + q.F.x + q.F.w);
-    if (!fin(this.R) || !fin3(this.pv)) { this.R.copy(this.rest); this.pv.set(0, 0, 0); }
-    if (!fin(this.L)) this.key(this.L, T.hiddenL, 'L');
+    if (!finPose(this.R) || !fin3(this.pv)) { this.R.copy(this.rest); this.pv.set(0, 0, 0); }
+    if (!finPose(this.L)) this.key(this.L, T.hiddenL, 'L');
     this.handR = handR; this.handL = handL;
     if (mode !== 'seed' && this.seed.visible) this.dropSeed();
     // ---- motion layers → one camera-space rigid offset for both arms
@@ -618,7 +631,7 @@ const vm = {
     const lay = this.lay || (this.lay = { q: new THREE.Quaternion(), p: new THREE.Vector3(), pivot: new THREE.Vector3(0.12, -0.26, -0.18) });
     const sw = this.sway;
     // look sway: rotation + position lag behind the look rate (λ swayL), clamped
-    if (sw.lastYaw == null) { sw.lastYaw = v.yaw; sw.lastPitch = v.pitch; sw.inYaw = sw.inPitch = 0; }
+    if (!sw.hasLast) { sw.hasLast = true; sw.lastYaw = v.yaw; sw.lastPitch = v.pitch; sw.inYaw = sw.inPitch = 0; }
     // a cut (teleport, respawn, setLook) is a jump the look input did not make; a flick at any speed is not one: it
     // saturates the sway (swayRotMax) instead of zeroing it
     const dyaw = wrapAngle(v.yaw - sw.lastYaw), dp = v.pitch - sw.lastPitch;
@@ -632,7 +645,7 @@ const vm = {
     sw.yv += (clamp(pr * T.swayPos[1], -T.swayPosMax[1], T.swayPosMax[1]) - sw.yv) * k;
     // stride bob (figure-8 on the interpolated stride phase, this.ph), strafe tilt, forward pull-back; amplitude follows
     // the speed
-    const vx = pl.vel.x, vz = pl.vel.y, sp = Math.hypot(vx, vz);
+    const vx = pl.vel.x, vz = pl.vel.y, sp = Math.sqrt(vx * vx + vz * vz);
     const grounded = pl.grounded !== false, moving = (pl.state === 'normal' || pl.state === 'attack') && grounded;
     this.amp = damp(this.amp, moving ? Math.min(1.2, sp / 4.4) : 0, 10, dt);
     const fy = Math.sin(v.yaw), fz = Math.cos(v.yaw);
@@ -844,19 +857,15 @@ const vm = {
     const W = this.game.world;
     if (!W || !W.nearColliders || sd.y <= 0.05) return false;
     const list = W.nearColliders(eye.x, eye.z, T.shadeR, this._near || (this._near = []));
-    const hit = (cx, cy, cz, r) => {
-      const ox = cx - eye.x, oy = cy - eye.y, oz = cz - eye.z, b = ox * sd.x + oy * sd.y + oz * sd.z;
-      if (b < 0) return false;
-      return ox * ox + oy * oy + oz * oz - b * b < r * r;
-    };
-    for (const c of list) {
-      const s = (c.prop && c.prop.s) || 1, y0 = c.y0 ?? W.hAt(c.x, c.z);
-      if (c.kind === 'tree_round' && hit(c.x, y0 + 3.4 * s, c.z, 1.9 * s)) return true;
-      if ((c.kind === 'tree_pine' || c.kind === 'tree_snow') && hit(c.x, y0 + 3.0 * s, c.z, 1.7 * s)) return true;
-      if (c.kind === 'tree_palm' && hit(c.x, y0 + 4.8 * s, c.z, 2.0 * s)) return true;
+    const hsd = Math.sqrt(sd.x * sd.x + sd.z * sd.z) || 1e-6;
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i], s = (c.prop && c.prop.s) || 1, y0 = c.y0 ?? W.hAt(c.x, c.z);
+      if (c.kind === 'tree_round' && rayHitsBall(eye, sd, c.x, y0 + 3.4 * s, c.z, 1.9 * s)) return true;
+      if ((c.kind === 'tree_pine' || c.kind === 'tree_snow') && rayHitsBall(eye, sd, c.x, y0 + 3.0 * s, c.z, 1.7 * s)) return true;
+      if (c.kind === 'tree_palm' && rayHitsBall(eye, sd, c.x, y0 + 4.8 * s, c.z, 2.0 * s)) return true;
       if (c.kind === 'house' || c.kind === 'tree') {
         // vertical cylinder [y0, y1] of radius 0.9 r: where the ray passes its axis distance, is it below the top?
-        const ox = c.x - eye.x, oz = c.z - eye.z, h = Math.hypot(sd.x, sd.z) || 1e-6, b = (ox * sd.x + oz * sd.z) / h;
+        const ox = c.x - eye.x, oz = c.z - eye.z, h = hsd, b = (ox * sd.x + oz * sd.z) / h;
         if (b < 0) continue;
         const perp = Math.sqrt(Math.max(0, ox * ox + oz * oz - b * b)), r = c.r * (c.kind === 'tree' ? 0.6 : 0.9);
         if (perp > r) continue;
@@ -868,10 +877,13 @@ const vm = {
     const GT = W.greatTree, sc = this.game.scenery && this.game.scenery.greatTree;
     if (GT) {
       const h = GT.height || (sc && sc.height) || 9;
-      if (hit(GT.x, (GT.y ?? W.hAt(GT.x, GT.z)) + h * 0.7, GT.z, h * 0.42)) return true;
+      if (rayHitsBall(eye, sd, GT.x, (GT.y ?? W.hAt(GT.x, GT.z)) + h * 0.7, GT.z, h * 0.42)) return true;
     }
     return false;
   },
+
+  /** a new world: the collider scratch of sunBlocked lets go of the old one's colliders */
+  onWorld() { if (this._near) this._near.length = 0; },
 
   // ------------------------------------------------------------------ pass
   afterRender(r) {

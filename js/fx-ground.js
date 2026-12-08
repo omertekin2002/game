@@ -295,10 +295,43 @@ function cellTex(name) {
   return t;
 }
 
+// mound trail decals: one instanced draw for every burrower's fading dirt trail (was one transparent mesh + material per
+// decal, ~16 per burrower). aCol = linear rgb + alpha per instance; same blending, offset and fog as the flat discs
+const TRAIL_MAX = 160;
+const TRAIL_VS = /* glsl */`
+  #include <common>
+  #include <fog_pars_vertex>
+  attribute vec4 aCol;
+  varying vec4 vCol;
+  void main() {
+    vCol = aCol;
+    vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * mvPosition;
+    #include <fog_vertex>
+  }`;
+const TRAIL_FS = /* glsl */`
+  #include <common>
+  #include <fog_pars_fragment>
+  varying vec4 vCol;
+  void main() {
+    if (vCol.a < 0.004) discard;
+    gl_FragColor = vCol;
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+  }`;
+const _c = new THREE.Color();
+// pooled telegraph meshes per mesh type: a removed telegraph's mesh + material wait here (out of the scene) for the next
+// one of its type, which resets every uniform / colour / transform it sets, so no material is made or disposed in play
+// (and none of their programs is ever released). The item records are fresh each time: a caller's stale handle stays
+// inactive. Beyond POOL_MAX spare meshes of a type the extras are disposed.
+const POOL_MAX = 48;
+
 export class GroundFX {
   constructor(scene) {
     this.scene = scene;
     this.items = [];
+    this.pool = new Map();
     this.ringGeo = new THREE.RingGeometry(0.86, 1, 64, 1);
     this.ringGeo.rotateX(-Math.PI / 2);
     this.discGeo = new THREE.CircleGeometry(1, 48);
@@ -312,6 +345,92 @@ export class GroundFX {
     this.pillarGeo.translate(0, 0.5, 0);
     this.crackGeo = new THREE.PlaneGeometry(1, 1);
     this.crackGeo.rotateX(-Math.PI / 2);
+    this.initTrail();
+  }
+  /** the instanced trail-decal mesh: always in the scene, hidden while empty (WP7's warm-up shows hidden instanced
+   *  meshes once, so its program compiles at boot) */
+  initTrail() {
+    const g = new THREE.BufferGeometry();
+    g.setIndex(this.discGeo.index);
+    g.setAttribute('position', this.discGeo.attributes.position);
+    this.trailCol = new THREE.InstancedBufferAttribute(new Float32Array(TRAIL_MAX * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('aCol', this.trailCol);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog]), vertexShader: TRAIL_VS, fragmentShader: TRAIL_FS,
+      transparent: true, depthWrite: false, fog: true, blending: THREE.NormalBlending,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    });
+    const m = new THREE.InstancedMesh(g, mat, TRAIL_MAX);
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.count = 0; m.visible = false; m.frustumCulled = false; m.renderOrder = 2;
+    m.userData.cull = NOCULL;
+    this.scene.add(m);
+    this.trail = m;
+    // per decal: x, y, z, r, linear rgb, starting alpha, age, fade time
+    this.tr = { n: 0, x: new Float32Array(TRAIL_MAX), y: new Float32Array(TRAIL_MAX), z: new Float32Array(TRAIL_MAX), s: new Float32Array(TRAIL_MAX),
+      r: new Float32Array(TRAIL_MAX), g: new Float32Array(TRAIL_MAX), b: new Float32Array(TRAIL_MAX), a0: new Float32Array(TRAIL_MAX),
+      life: new Float32Array(TRAIL_MAX), fade: new Float32Array(TRAIL_MAX) };
+  }
+  /** a flat fading decal in the trail batch (the old disc(x, y, z, r, color, a0) with fade = fade s) */
+  trailDecal(x, y, z, r, color, a0, fade) {
+    const T = this.tr;
+    if (T.n >= TRAIL_MAX) {   // full: the oldest goes
+      for (const k of ['x', 'y', 'z', 's', 'r', 'g', 'b', 'a0', 'life', 'fade']) T[k].copyWithin(0, 1, T.n);
+      T.n--;
+    }
+    const i = T.n++;
+    _c.set(color);
+    T.x[i] = x; T.y[i] = y + 0.05; T.z[i] = z; T.s[i] = r; T.r[i] = _c.r; T.g[i] = _c.g; T.b[i] = _c.b; T.a0[i] = a0; T.life[i] = 0; T.fade[i] = fade;
+  }
+  updateTrail(dt) {
+    const T = this.tr, m = this.trail;
+    if (T.n === 0 && m.count === 0) return;
+    const M = m.instanceMatrix.array, C = this.trailCol.array;
+    let w = 0;
+    for (let i = 0; i < T.n; i++) {
+      const life = T.life[i] + dt, a = Math.max(0, 1 - life / T.fade[i]);
+      if (a <= 0) continue;
+      if (w !== i) { T.x[w] = T.x[i]; T.y[w] = T.y[i]; T.z[w] = T.z[i]; T.s[w] = T.s[i]; T.r[w] = T.r[i]; T.g[w] = T.g[i]; T.b[w] = T.b[i]; T.a0[w] = T.a0[i]; T.fade[w] = T.fade[i]; }
+      T.life[w] = life;
+      const s = T.s[w], o = w * 16, c = w * 4;
+      M[o] = s; M[o + 1] = 0; M[o + 2] = 0; M[o + 3] = 0;
+      M[o + 4] = 0; M[o + 5] = s; M[o + 6] = 0; M[o + 7] = 0;
+      M[o + 8] = 0; M[o + 9] = 0; M[o + 10] = s; M[o + 11] = 0;
+      M[o + 12] = T.x[w]; M[o + 13] = T.y[w]; M[o + 14] = T.z[w]; M[o + 15] = 1;
+      C[c] = T.r[w]; C[c + 1] = T.g[w]; C[c + 2] = T.b[w]; C[c + 3] = a * T.a0[w];
+      w++;
+    }
+    T.n = w;
+    m.count = w;
+    m.visible = w > 0;
+    if (w === 0) return;
+    const im = m.instanceMatrix;
+    im.clearUpdateRanges(); im.addUpdateRange(0, w * 16); im.needsUpdate = true;
+    const ca = this.trailCol;
+    ca.clearUpdateRanges(); ca.addUpdateRange(0, w * 4); ca.needsUpdate = true;
+  }
+  /** a pooled mesh of type key (made by make() when none is spare), shown, its transform reset */
+  take(key, make) {
+    const P = this.pool.get(key);
+    let m = P && P.pop();
+    if (!m) { m = make(); m.userData.pool = key; }
+    m.visible = true;
+    m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1);
+    m.renderOrder = 0;
+    return m;
+  }
+  /** out of the scene and back to its pool (or freed when the pool is full / it is not pooled) */
+  release(m) {
+    if (!m) return;
+    this.scene.remove(m);
+    m.visible = false;
+    const key = m.userData.pool;
+    if (key) {
+      let P = this.pool.get(key);
+      if (!P) this.pool.set(key, (P = []));
+      if (P.length < POOL_MAX) { P.push(m); return; }
+    }
+    if (!m.material.userData.shared) m.material.dispose();
   }
   mat(color, opacity, additive) {
     return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, fog: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -329,11 +448,19 @@ export class GroundFX {
       uA: { value: 1 }, uFloorA: { value: o.floorA ?? 0.42 }, uWallA: { value: o.wallA ?? 0.55 }, uTop: { value: o.top ?? 0.07 },
     });
   }
+  /** a pooled band mesh with every uniform set as bandMat(o) would */
+  bandMesh(o = {}) {
+    const m = this.take('band', () => new THREE.Mesh(this.bandGeo, this.bandMat(o))), u = m.material.uniforms;
+    u.uR.value = o.r ?? 1; u.uW.value = o.w ?? 0.55; u.uH.value = o.h ?? TA.ringWall;
+    u.uColor.value.set(o.color ?? TA.danger); u.uEdge.value.set(o.edge ?? TA.dangerEdge);
+    u.uA.value = 1; u.uFloorA.value = o.floorA ?? 0.42; u.uWallA.value = o.wallA ?? 0.55; u.uTop.value = o.top ?? 0.07;
+    return m;
+  }
   /** expanding shockwave: a light wall exactly on the damage band r ± width. Returns the handle the fight steps:
    *  { r, prevR, width, speed, max, cx, cy, cz, active } (fixed-step radius; the mesh draws it interpolated) */
   shockwave(x, y, z, o = {}) {
     const width = o.width ?? 0.55;
-    const m = new THREE.Mesh(this.bandGeo, this.bandMat({ w: width, h: o.wall ?? TA.ringWall, color: o.color, wallA: 0.55, floorA: 0.42 }));
+    const m = this.bandMesh({ w: width, h: o.wall ?? TA.ringWall, color: o.color, wallA: 0.55, floorA: 0.42 });
     m.position.set(x, y + 0.04, z);
     m.renderOrder = 3;
     const r0 = o.r0 ?? 0.8;
@@ -342,18 +469,21 @@ export class GroundFX {
   }
   /** a static band (reticles, zone rims): o = { r, w, h, color, wallA, floorA } → it with it.m.material.uniforms */
   band(x, y, z, o = {}) {
-    const m = new THREE.Mesh(this.bandGeo, this.bandMat(o));
+    const m = this.bandMesh(o);
     m.position.set(x, y + 0.04, z);
     m.renderOrder = 3;
     return this.add({ kind: 'band', m, manual: true }, m);
   }
   /** Pinch's charge path: ang = yaw of the charge, len, width = the damage width; set it.flash (0..1) for the lock */
   stripe(x, y, z, ang, len, width, o = {}) {
-    const m = new THREE.Mesh(this.stripeGeo, shader(STRIPE_VS, STRIPE_FS, {
-      uWidth: { value: width }, uLen: { value: len }, uH: { value: o.wall ?? TA.stripeWall }, uTime: U.uTime,
-      uColor: { value: col(o.color ?? TA.danger) }, uEdge: { value: col(TA.dangerEdge) }, uA: { value: 1 }, uFlash: { value: 0 },
-      uEnd: { value: o.end ? 1 : 0 },
-    }));
+    const m = this.take('stripe', () => new THREE.Mesh(this.stripeGeo, shader(STRIPE_VS, STRIPE_FS, {
+      uWidth: { value: width }, uLen: { value: len }, uH: { value: TA.stripeWall }, uTime: U.uTime,
+      uColor: { value: col(TA.danger) }, uEdge: { value: col(TA.dangerEdge) }, uA: { value: 1 }, uFlash: { value: 0 },
+      uEnd: { value: 0 },
+    }))), u = m.material.uniforms;
+    u.uWidth.value = width; u.uLen.value = len; u.uH.value = o.wall ?? TA.stripeWall;
+    u.uColor.value.set(o.color ?? TA.danger); u.uEdge.value.set(TA.dangerEdge); u.uA.value = 1; u.uFlash.value = 0;
+    u.uEnd.value = o.end ? 1 : 0;
     m.position.set(x, y + 0.03, z);
     m.rotation.y = ang;
     m.renderOrder = 3;
@@ -362,9 +492,10 @@ export class GroundFX {
   /** landing zone: the full radius r at once, it.fill (0 → 1) grows inward; a light wall on the rim (o.wall m,
    *  default TA.zoneWall; 0 = none); o.pillar (default on) adds the sky column */
   zone(x, y, z, r, o = {}) {
-    const m = new THREE.Mesh(this.discGeo, shader(ZONE_VS, ZONE_FS, {
-      uColor: { value: col(o.color ?? TA.danger) }, uEdge: { value: col(TA.dangerEdge) }, uA: { value: 1 }, uFill: { value: 0 }, uTime: U.uTime,
-    }));
+    const m = this.take('zone', () => new THREE.Mesh(this.discGeo, shader(ZONE_VS, ZONE_FS, {
+      uColor: { value: col(TA.danger) }, uEdge: { value: col(TA.dangerEdge) }, uA: { value: 1 }, uFill: { value: 0 }, uTime: U.uTime,
+    }))), u = m.material.uniforms;
+    u.uColor.value.set(o.color ?? TA.danger); u.uEdge.value.set(TA.dangerEdge); u.uA.value = 1; u.uFill.value = 0;
     m.position.set(x, y + 0.05, z);
     m.scale.setScalar(r);
     m.renderOrder = 3;
@@ -373,13 +504,15 @@ export class GroundFX {
     const wall = o.wall ?? TA.zoneWall;
     if (wall > 0) {
       // the rim as a low light wall (the shockwave's band shader): its edge reads at eye level from inside the disc
-      const b = new THREE.Mesh(this.bandGeo, this.bandMat({ r: r - 0.04, w: 0.04, h: wall, color: o.color, wallA: 0.62, floorA: 0, top: 0.16 }));
+      const b = this.bandMesh({ r: r - 0.04, w: 0.04, h: wall, color: o.color, wallA: 0.62, floorA: 0, top: 0.16 });
       b.position.set(x, y + 0.04, z);
       b.renderOrder = 3;
       it.rim = b; meshes.push(b);
     }
     if (o.pillar !== false) {
-      const p = new THREE.Mesh(this.pillarGeo, shader(PILLAR_VS, PILLAR_FS, { uColor: { value: col(TA.danger) }, uEdge: { value: col(TA.dangerEdge) }, uA: { value: 1 }, uTime: U.uTime, uIn: { value: TA.pillarIn }, uInside: { value: 0 } }, { fog: false }));
+      const p = this.take('pillar', () => new THREE.Mesh(this.pillarGeo, shader(PILLAR_VS, PILLAR_FS, { uColor: { value: col(TA.danger) }, uEdge: { value: col(TA.dangerEdge) }, uA: { value: 1 }, uTime: U.uTime, uIn: { value: TA.pillarIn }, uInside: { value: 0 } }, { fog: false })));
+      const pu = p.material.uniforms;
+      pu.uColor.value.set(TA.danger); pu.uEdge.value.set(TA.dangerEdge); pu.uA.value = 1; pu.uIn.value = TA.pillarIn; pu.uInside.value = 0;
       p.position.set(x, y, z);
       p.scale.set(o.pillarR ?? TA.pillarR, o.pillarH ?? TA.pillarH, o.pillarR ?? TA.pillarR);
       p.renderOrder = 7;
@@ -402,7 +535,8 @@ export class GroundFX {
       b.fade = life; b.manual = false;
       return b;
     }
-    const m = new THREE.Mesh(this.crackGeo, new THREE.MeshBasicMaterial({ map: tex, color: 0x6a4630, transparent: true, depthWrite: false, fog: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+    const m = this.take('crack', () => new THREE.Mesh(this.crackGeo, new THREE.MeshBasicMaterial({ map: tex, color: 0x6a4630, transparent: true, depthWrite: false, fog: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })));
+    m.material.map = tex; m.material.color.set(0x6a4630); m.material.opacity = 1;
     m.position.set(x, y + 0.035, z);
     m.rotation.y = Math.random() * TAU;
     m.scale.setScalar(size);
@@ -412,7 +546,8 @@ export class GroundFX {
   /** '!' pop over target (anything with root.position, or {x,y,z}); h = height of its top above the root. o: { glyph:
    *  'ask' (S-042: a '?' bubble, a mimic's shudder), dur (s; default TA.alertLife) } */
   alert(target, h = 1, o = {}) {
-    const glyph = o.glyph || 'alert', s = new THREE.Sprite(alertMat(glyph));
+    const glyph = o.glyph || 'alert', s = this.take('alert', () => new THREE.Sprite(alertMat(glyph)));
+    s.material = alertMat(glyph);
     s.renderOrder = 8;
     s.scale.setScalar(0.001);
     const it = { kind: 'alert', glyph, m: s, target, h, life: 0, dur: o.dur ?? TA.alertLife };
@@ -425,20 +560,21 @@ export class GroundFX {
   }
   /** a 4-point glint at an attack's business end: o = { color, size, life } */
   glint(x, y, z, o = {}) {
-    const mat = new THREE.SpriteMaterial({ map: cellTex('sparkle_4'), color: o.color ?? TA.glint, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-    const s = new THREE.Sprite(mat);
+    const s = this.take('glint', () => new THREE.Sprite(new THREE.SpriteMaterial({ map: cellTex('sparkle_4'), color: TA.glint, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
+    const mat = s.material;
+    mat.map = cellTex('sparkle_4'); mat.color.set(o.color ?? TA.glint); mat.opacity = 1;
     s.position.set(x, y, z);
     s.renderOrder = 8;
     s.scale.setScalar(0.001);
-    s.material.rotation = Math.random() * 0.6;
+    mat.rotation = Math.random() * 0.6;
     return this.add({ kind: 'glint', m: s, life: 0, dur: o.life ?? TA.glintLife, size: o.size ?? TA.glintSize }, s);
   }
   /** a pulsing soft coral halo behind an actor for its whole wind-up (reads at any range, whatever the actor's
    *  colour): o = { h (centre height over its root), size / sizeY (m), back (m pushed away from the camera, so the body
    *  hides its middle), dur, color, until() (false ends it early) } */
   aura(target, o = {}) {
-    const mat = new THREE.SpriteMaterial({ map: haloTex(), color: o.color ?? TA.danger, transparent: true, depthWrite: false, fog: false, opacity: 0.8 });
-    const s = new THREE.Sprite(mat);
+    const s = this.take('aura', () => new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: TA.danger, transparent: true, depthWrite: false, fog: false, opacity: 0.8 })));
+    s.material.color.set(o.color ?? TA.danger); s.material.opacity = 0.8;
     s.renderOrder = 1;
     s.scale.setScalar(0.001);
     const it = { kind: 'aura', m: s, target, h: o.h ?? 0.4, size: o.size ?? 1.2, sizeY: o.sizeY ?? o.size ?? 1.2, back: o.back ?? 0.3, dur: o.dur ?? 0.6, until: o.until || null };
@@ -449,18 +585,19 @@ export class GroundFX {
     this.placeAlert(it, 0);
     const cam = G.camera, p = it.m.position;
     if (!cam) return;
-    const dx = p.x - cam.position.x, dz = p.z - cam.position.z, l = Math.hypot(dx, dz);
+    const dx = p.x - cam.position.x, dz = p.z - cam.position.z, l = Math.sqrt(dx * dx + dz * dz);
     if (l > 1e-3) { p.x += (dx / l) * it.back; p.z += (dz / l) * it.back; }
   }
   /** a burrower's dirt hump (S-041, creatures.md#telegraphs `mound`): 0.8 m across and o.h (0.3) m high, following
    *  target (its root position, on the ground under it) until o.until() is false; every o.every (0.12) s that it has
-   *  moved it drops a dirt decal that fades over o.trail (2) s */
+   *  moved it drops a dirt decal (one instanced batch for all trails) that fades over o.trail (2) s */
   mound(target, o = {}) {
     if (!this.moundGeo) {
       this.moundGeo = new THREE.SphereGeometry(0.4, 18, 8, 0, TAU, 0, Math.PI / 2);
       this.moundGeo.scale(1, (o.h ?? 0.3) / 0.4, 1);
     }
-    const m = new THREE.Mesh(this.moundGeo, new THREE.MeshLambertMaterial({ color: o.color ?? 0x8a6440, fog: true }));
+    const m = this.take('mound', () => new THREE.Mesh(this.moundGeo, new THREE.MeshLambertMaterial({ color: 0x8a6440, fog: true })));
+    m.material.color.set(o.color ?? 0x8a6440);
     m.renderOrder = 2;
     const it = { kind: 'mound', m, target, until: o.until || null, every: o.every ?? 0.12, trail: o.trail ?? 2, trailT: 0, lx: null, lz: null, decal: o.decal ?? 0x6a4a2a };
     this.placeMound(it);
@@ -472,14 +609,16 @@ export class GroundFX {
   }
   // ---- legacy flat decals
   disc(x, y, z, r, color = 0x2a1a30, opacity = 0.35) {
-    const m = new THREE.Mesh(this.discGeo, this.mat(color, opacity, false));
+    const m = this.take('disc', () => new THREE.Mesh(this.discGeo, this.mat(color, opacity, false)));
+    m.material.color.set(color); m.material.opacity = opacity;
     m.position.set(x, y + 0.05, z);
     m.scale.setScalar(r);
     m.renderOrder = 2;
     return this.add({ kind: 'disc', m, manual: true }, m);
   }
   line(x, y, z, ang, len, width, color = 0xff6a4a, opacity = 0.35) {
-    const m = new THREE.Mesh(this.planeGeo, this.mat(color, opacity, false));
+    const m = this.take('line', () => new THREE.Mesh(this.planeGeo, this.mat(color, opacity, false)));
+    m.material.color.set(color); m.material.opacity = opacity;
     m.position.set(x, y + 0.06, z);
     m.rotation.y = ang;
     m.scale.set(width, 1, len);
@@ -489,11 +628,13 @@ export class GroundFX {
   remove(it) {
     if (!it || !it.active) return;
     it.active = false;
-    for (const m of [it.m, it.glow, it.pillar, it.rim]) if (m) { this.scene.remove(m); if (!m.material.userData.shared) m.material.dispose(); }
+    this.release(it.m); this.release(it.glow); this.release(it.pillar); this.release(it.rim);
   }
   /** fixed step (the fight calls it): shockwave radii advance here, so the hit test and the picture share them */
   stepRings(dt) {
-    for (const it of this.items) {
+    const L = this.items;
+    for (let i = 0; i < L.length; i++) {
+      const it = L[i];
       if (!it.active || it.kind !== 'ring') continue;
       it.prevR = it.r;
       it.r += it.speed * dt;
@@ -503,73 +644,104 @@ export class GroundFX {
   /** render frame: draw rings at the interpolated radius, animate pops / glints / fades */
   update(dt) {
     const alpha = G.clock ? G.clock.alpha : 1;
-    for (const it of this.items) {
-      if (!it.active) continue;
-      if (it.owner && (it.owner.removed || it.owner.alive === false)) { this.remove(it); continue; }   // its actor is gone
-      it.life += dt;
-      const m = it.m;
-      if (it.kind === 'ring') {
-        if (!it.sim) { it.prevR = it.r; it.r += it.speed * dt; if (it.r >= it.max) { this.remove(it); continue; } }
-        // drawn between the interpolated and the sim radius, widened by the gap: the picture always covers the band
-        // the hit test uses this frame (exactly it when alpha = 1)
-        const r = it.prevR + (it.r - it.prevR) * alpha, u = m.material.uniforms;
-        u.uR.value = (r + it.r) / 2; u.uW.value = it.width + Math.abs(it.r - r) / 2;
-        u.uA.value = Math.max(0, Math.min(1, (it.max - r) / 1.5));   // fades only past the arena wall (max = r + 1)
-        // dust puffs riding the wave
-        it.puffT -= dt;
-        if (it.puffT <= 0 && G.fx && r > 1.2) {
-          it.puffT = 0.05;
-          for (let i = 0; i < 2; i++) { const a = Math.random() * TAU; G.fx.dust(it.cx + Math.sin(a) * r, it.cy, it.cz + Math.cos(a) * r, 1, 0xf2e2c8); }
-        }
-      } else if (it.kind === 'stripe') {
-        m.material.uniforms.uFlash.value = it.flash || 0;
-      } else if (it.kind === 'zone') {
-        m.material.uniforms.uFill.value = Math.max(0, Math.min(1, it.fill));
-        if (it.pillar && G.camera) {   // the eye inside the column: the inside veil instead of the outside look
-          const p = it.pillar.position, c = G.camera.position, r = it.pillar.scale.x;
-          it.pillar.material.uniforms.uInside.value = 1 - Math.max(0, Math.min(1, (Math.hypot(c.x - p.x, c.z - p.z) - (r - 0.25)) / 0.5));
-        }
-      } else if (it.kind === 'alert') {
-        const k = it.life / 0.25, out = it.life > it.dur - 0.15 ? Math.max(0, (it.dur - it.life) / 0.15) : 1;
-        // 0 → 1.2 → 1 (ease-out-back) over 0.25 s; grows with distance so it stays ≥ ~20 px far away
-        const pop = k < 1 ? Math.sin((k * Math.PI) / 2) * (1 + 0.3 * Math.sin(k * Math.PI)) : 1;
-        const cam = G.camera, d = cam ? cam.position.distanceTo(m.position) : 4;
-        this.placeAlert(it);
-        m.scale.setScalar(Math.max(0.001, TA.alertSize * Math.max(1, d / 8) * pop * out));
-        if (it.life >= it.dur) { this.remove(it); continue; }
-      } else if (it.kind === 'aura') {
-        const k = it.life / it.dur;
-        if (k >= 1 || (it.until && !it.until())) { this.remove(it); continue; }
-        this.placeAura(it);
-        const grow = Math.min(1, it.life / 0.12), pulse = (1 + 0.1 * Math.sin(it.life * 16)) * (1 + 0.2 * k) * grow;
-        m.scale.set(Math.max(0.001, it.size * pulse), Math.max(0.001, it.sizeY * pulse), 1);
-        m.material.opacity = 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(it.life * 16));
-      } else if (it.kind === 'mound') {
-        if (it.until && !it.until()) { this.remove(it); continue; }
-        this.placeMound(it);
-        const p = m.position;
-        m.scale.set(1 + 0.06 * Math.sin(it.life * 13), 1 + 0.12 * Math.sin(it.life * 9), 1 + 0.06 * Math.cos(it.life * 11));
-        it.trailT -= dt;
-        if (it.trailT <= 0 && (it.lx == null || Math.hypot(p.x - it.lx, p.z - it.lz) > 0.15)) {
-          it.trailT = it.every; it.lx = p.x; it.lz = p.z;
-          const d = this.disc(p.x, p.y, p.z, 0.3, it.decal, 0.4);
-          d.fade = it.trail; d.alpha0 = 0.4; d.manual = false;
-        }
-      } else if (it.kind === 'glint') {
-        const k = it.life / it.dur;
-        m.scale.setScalar(Math.max(0.001, it.size * Math.sin(Math.min(1, k) * Math.PI)));
-        m.material.rotation += dt * 3;
-        if (k >= 1) { this.remove(it); continue; }
-      }
-      if (it.fade) {
-        const a = Math.max(0, 1 - it.life / it.fade);
-        if (m.material.uniforms) m.material.uniforms.uA.value = a; else m.material.opacity = a * (it.alpha0 ?? 1);
-        if (a <= 0) { this.remove(it); continue; }
-      }
+    const L = this.items;
+    let w = 0;
+    // in place: the live items are compacted to the front (one written per kept item, no new array per frame); an item
+    // added during the loop lands past the end and is visited (and kept) like the others
+    for (let i = 0; i < L.length; i++) {
+      const it = L[i];
+      if (this.step(it, dt, alpha)) L[w++] = it;
     }
-    this.items = this.items.filter((i) => i.active);
+    L.length = w;
+    this.updateTrail(dt);
   }
-  clear() { for (const it of this.items) this.remove(it); this.items = []; }
-  /** live telegraph items by kind (tests, debug) */
-  count(kind) { let n = 0; for (const it of this.items) if (it.active && (!kind || it.kind === kind)) n++; return n; }
+  /** one item's frame → whether it is still active */
+  step(it, dt, alpha) {
+    if (!it.active) return false;
+    if (it.owner && (it.owner.removed || it.owner.alive === false)) { this.remove(it); return false; }   // its actor is gone
+    it.life += dt;
+    const m = it.m;
+    if (it.kind === 'ring') {
+      if (!it.sim) { it.prevR = it.r; it.r += it.speed * dt; if (it.r >= it.max) { this.remove(it); return false; } }
+      // drawn between the interpolated and the sim radius, widened by the gap: the picture always covers the band
+      // the hit test uses this frame (exactly it when alpha = 1)
+      const r = it.prevR + (it.r - it.prevR) * alpha, u = m.material.uniforms;
+      u.uR.value = (r + it.r) / 2; u.uW.value = it.width + Math.abs(it.r - r) / 2;
+      u.uA.value = Math.max(0, Math.min(1, (it.max - r) / 1.5));   // fades only past the arena wall (max = r + 1)
+      // dust puffs riding the wave
+      it.puffT -= dt;
+      if (it.puffT <= 0 && G.fx && r > 1.2) {
+        it.puffT = 0.05;
+        for (let i = 0; i < 2; i++) { const a = Math.random() * TAU; G.fx.dust(it.cx + Math.sin(a) * r, it.cy, it.cz + Math.cos(a) * r, 1, 0xf2e2c8); }
+      }
+    } else if (it.kind === 'stripe') {
+      m.material.uniforms.uFlash.value = it.flash || 0;
+    } else if (it.kind === 'zone') {
+      m.material.uniforms.uFill.value = Math.max(0, Math.min(1, it.fill));
+      if (it.pillar && G.camera) {   // the eye inside the column: the inside veil instead of the outside look
+        const p = it.pillar.position, c = G.camera.position, r = it.pillar.scale.x, dx = c.x - p.x, dz = c.z - p.z;
+        it.pillar.material.uniforms.uInside.value = 1 - Math.max(0, Math.min(1, (Math.sqrt(dx * dx + dz * dz) - (r - 0.25)) / 0.5));
+      }
+    } else if (it.kind === 'alert') {
+      const k = it.life / 0.25, out = it.life > it.dur - 0.15 ? Math.max(0, (it.dur - it.life) / 0.15) : 1;
+      // 0 → 1.2 → 1 (ease-out-back) over 0.25 s; grows with distance so it stays ≥ ~20 px far away
+      const pop = k < 1 ? Math.sin((k * Math.PI) / 2) * (1 + 0.3 * Math.sin(k * Math.PI)) : 1;
+      const cam = G.camera, d = cam ? cam.position.distanceTo(m.position) : 4;
+      this.placeAlert(it);
+      m.scale.setScalar(Math.max(0.001, TA.alertSize * Math.max(1, d / 8) * pop * out));
+      if (it.life >= it.dur) { this.remove(it); return false; }
+    } else if (it.kind === 'aura') {
+      const k = it.life / it.dur;
+      if (k >= 1 || (it.until && !it.until())) { this.remove(it); return false; }
+      this.placeAura(it);
+      const grow = Math.min(1, it.life / 0.12), pulse = (1 + 0.1 * Math.sin(it.life * 16)) * (1 + 0.2 * k) * grow;
+      m.scale.set(Math.max(0.001, it.size * pulse), Math.max(0.001, it.sizeY * pulse), 1);
+      m.material.opacity = 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(it.life * 16));
+    } else if (it.kind === 'mound') {
+      if (it.until && !it.until()) { this.remove(it); return false; }
+      this.placeMound(it);
+      const p = m.position;
+      m.scale.set(1 + 0.06 * Math.sin(it.life * 13), 1 + 0.12 * Math.sin(it.life * 9), 1 + 0.06 * Math.cos(it.life * 11));
+      it.trailT -= dt;
+      if (it.trailT <= 0) {
+        const dx = it.lx == null ? 0 : p.x - it.lx, dz = it.lx == null ? 0 : p.z - it.lz;
+        if (it.lx == null || dx * dx + dz * dz > 0.15 * 0.15) {
+          it.trailT = it.every; it.lx = p.x; it.lz = p.z;
+          this.trailDecal(p.x, p.y, p.z, 0.3, it.decal, 0.4, it.trail);
+        }
+      }
+    } else if (it.kind === 'glint') {
+      const k = it.life / it.dur;
+      m.scale.setScalar(Math.max(0.001, it.size * Math.sin(Math.min(1, k) * Math.PI)));
+      m.material.rotation += dt * 3;
+      if (k >= 1) { this.remove(it); return false; }
+    }
+    if (it.fade) {
+      const a = Math.max(0, 1 - it.life / it.fade);
+      if (m.material.uniforms) m.material.uniforms.uA.value = a; else m.material.opacity = a * (it.alpha0 ?? 1);
+      if (a <= 0) { this.remove(it); return false; }
+    }
+    return it.active;   // something in this frame (an until(), dust) may have removed it
+  }
+  /** every telegraph gone (session reset): their meshes back in the pools, the trail decals cleared */
+  clear() {
+    for (const it of this.items) this.remove(it);
+    this.items.length = 0;
+    this.tr.n = 0; this.trail.count = 0; this.trail.visible = false;
+  }
+  /** frees everything this kit made (its pooled materials, the trail batch); the shared geometries stay usable */
+  dispose() {
+    this.clear();
+    for (const P of this.pool.values()) for (const m of P) if (!m.material.userData.shared) m.material.dispose();
+    this.pool.clear();
+    this.scene.remove(this.trail);
+    this.trail.material.dispose();
+    this.trail.dispose();
+  }
+  /** live telegraph items by kind (tests, debug); the trail decals count as 'disc' (the decal they used to be) */
+  count(kind) {
+    let n = 0;
+    for (const it of this.items) if (it.active && (!kind || it.kind === kind)) n++;
+    return !kind || kind === 'disc' ? n + this.tr.n : n;
+  }
 }

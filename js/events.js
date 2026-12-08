@@ -57,14 +57,31 @@ const LOG_MAX = 64;
 export class Emitter {
   constructor() {
     this.map = new Map();
-    this.log = [];        // ring buffer of the last 64 events (G.debug.events())
+    // the last 64 events (G.debug.events()): an O(1) ring of reused records; `log` reads it as a chronological array
+    this._ring = new Array(LOG_MAX);
+    this._head = 0;       // next slot written
+    this._count = 0;
+    this._logArr = [];    // the chronological view, rebuilt on read after a change
+    this._logDirty = false;
+    this._depth = 0;      // > 0 while listeners run: on / off then copy the list instead of changing it in place
     this.n = 0;
     this.clock = null;    // optional: stamps simTime on the log
+  }
+  /** the logged events, oldest first (records are reused once 64 newer ones arrive: read them, don't keep them) */
+  get log() {
+    if (this._logDirty) {
+      const a = this._logArr, R = this._ring, c = this._count;
+      a.length = c;
+      for (let i = 0, k = (this._head - c + LOG_MAX) % LOG_MAX; i < c; i++, k = (k + 1) % LOG_MAX) a[i] = R[k];
+      this._logDirty = false;
+    }
+    return this._logArr;
   }
   /** subscribe; returns an off() function */
   on(type, fn) {
     let a = this.map.get(type);
     if (!a) this.map.set(type, (a = []));
+    else if (this._depth) this.map.set(type, (a = a.slice()));   // an emit is iterating the old list
     a.push(fn);
     return () => this.off(type, fn);
   }
@@ -75,20 +92,34 @@ export class Emitter {
     return this.on(type, w);
   }
   off(type, fn) {
-    const a = this.map.get(type);
+    let a = this.map.get(type);
     if (!a) return;
-    const i = a.findIndex((f) => f === fn || f.fn === fn);
-    if (i >= 0) a.splice(i, 1);
+    let i = -1;
+    for (let k = 0; k < a.length; k++) { const f = a[k]; if (f === fn || f.fn === fn) { i = k; break; } }
+    if (i < 0) return;
+    if (this._depth) this.map.set(type, (a = a.slice()));   // copy-on-write: the running emit keeps its snapshot
+    a.splice(i, 1);
   }
   emit(type, payload = {}) {
-    const rec = { n: this.n++, type, t: this.clock ? this.clock.simTime : 0, payload };
-    if (this.log.length >= LOG_MAX) this.log.shift();
-    this.log.push(rec);
+    // log: overwrite the oldest record in place (no shift, no new record once the ring is full)
+    const R = this._ring, h = this._head;
+    let rec = R[h];
+    if (!rec) R[h] = rec = { n: 0, type: '', t: 0, payload: null };
+    rec.n = this.n++; rec.type = type; rec.t = this.clock ? this.clock.simTime : 0; rec.payload = payload;
+    this._head = (h + 1) % LOG_MAX;
+    if (this._count < LOG_MAX) this._count++;
+    this._logDirty = true;
     const a = this.map.get(type);
     if (!a || !a.length) return;
-    for (const fn of a.slice()) {
-      try { fn(payload, type); } catch (e) { console.error('[Starseed] event listener', type, e); }
+    // no slice per emit: a listener that subscribes / unsubscribes meanwhile swaps in a copy (on / off), so `a` holds
+    this._depth++;
+    for (let i = 0, n = a.length; i < n; i++) {
+      try { a[i](payload, type); } catch (e) { console.error('[Starseed] event listener', type, e); }
     }
+    this._depth--;
   }
-  clearLog() { this.log.length = 0; }
+  clearLog() {
+    this._count = 0; this._head = 0; this._logArr.length = 0; this._logDirty = false;
+    for (let i = 0; i < LOG_MAX; i++) if (this._ring[i]) this._ring[i].payload = null;
+  }
 }

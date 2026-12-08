@@ -57,6 +57,10 @@ const CANOPY = { tree_pine: 'pine', tree_snow: 'pine', tree_round: 'round' };
 const _a = { x: 0, y: 0, z: 0 }, _b = { x: 0, y: 0, z: 0 }, _sd = { x: 0, y: 0, z: 0 }, _s = { x: 0, y: 0, z: 0 }, _q = { x: 0, y: 0, z: 0 };
 const _sc = { x: 0, y: 0, z: 0 }, _sd2 = { x: 0, y: 0, z: 0 }, _q2 = { x: 0, y: 0, z: 0 };
 const _near = [];
+const hyp2 = (x, z) => Math.sqrt(x * x + z * z);
+// slide re-scoring may be skipped for a frame whose inputs barely moved (the hard probe still runs every frame); never
+// for longer than SLIDE_AGE s, so a collider that appears (a door, a gate) is picked up
+const SLIDE_POS = 0.02, SLIDE_ANG = 0.008, SLIDE_AGE = 0.1;
 /** first-order follow (λ lam) of a target that moved linearly from u0 to u1 over dt: exact for a ramp, so the lag behind
  *  a target moving at v is v/λ at any frame time (r2: damp's per-frame lag v·(dt/(1 − e^−λdt) − dt) changes with dt, and
  *  the TP camera's speed behind a steady 4.4 m/s walk wobbled 3.9–4.7 m/s at uneven frame times) */
@@ -114,6 +118,14 @@ export class RigTP {
     this.noPass = false; this.trunkT = 0;     // slide scoring with crossed trunks as walls / how long one stood near the camera
     this._crossed = []; this._rec = false;    // r3: trunks the boom probe crossed this frame (behindTrunks)
     this.pushOut = 0;                         // r3: the arm that takes the camera point out of a crossed trunk's gap
+    this._W = null;                           // the world the collider caches were gathered from
+    // the last slide scoring's inputs (pivot, back, L, base, side target, arm, noPass): a near-identical frame reuses it
+    this._sl = { ok: false, x: 0, y: 0, z: 0, bx: 0, by: 0, bz: 0, L: 0, base: 0, side: 0, arm: 0, noPass: false, age: 0 };
+  }
+  /** drop every collider reference this rig holds (FP, a world swap): a freed World is never kept alive through it */
+  clearCache() {
+    this.low.length = 0; this.trees.length = 0; this.lowSet.clear(); this.walls.clear(); this._walls.clear();
+    this._crossed.length = 0; this._cl.length = 0; _near.length = 0; this._W = null; this._sl.ok = false;
   }
   /** the camera point (x, y, z) has a line of sight to Pip (the pivot over his head) */
   sees(W, x, y, z) {
@@ -145,23 +157,25 @@ export class RigTP {
    *  (r2: Pip's back to the 1.35 m altar — the slid camera ended behind the slab, Pip wholly occluded, a grey wall over two
    *  thirds of the screen; stopping only for the sight left him at the screen edge) */
   sightLen(W, S, back, right, offL) {
-    const arm = this.arm, lift = this.lift, ao = Math.abs(offL), c = _sc;
+    const arm = this.arm;
     _sd2.x = right.x * (offL > 0 ? -1 : 1); _sd2.y = 0; _sd2.z = right.z * (offL > 0 ? -1 : 1);
-    const ok = (a) => {
-      c.x = S.x + back.x * a; c.y = S.y + back.y * a + (arm > 0 ? (lift * a) / arm : 0); c.z = S.z + back.z * a;
-      if (!this.sees(W, c.x, c.y, c.z)) return false;
-      if (ao <= 0.01 || a <= T.tpHideBody) return true;
-      const want = ao * (1 - this.offScale(offL, a));
-      if (want <= 0.01) return true;
-      // only a move the sight cut short counts (a wall in the way keeps the old rule: Pip dithered by the edge)
-      const g1 = Math.min(want, this.collLen(W, c, _sd2, want)), g2 = this.sideIn(W, c, _sd2, want);
-      return g2 >= g1 - 0.02 || ao - g2 <= T.tpSightEdge * a * this.tanH;
-    };
-    if (ok(arm)) return arm;
+    if (this.sightOk(W, S, back, offL, arm)) return arm;
     let lo = 0, hi = arm;
-    for (let i = 7; i >= 1; i--) { const m = (arm * i) / 8; if (ok(m)) { lo = m; break; } hi = m; }
-    for (let k = 0; k < 5; k++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; }
+    for (let i = 7; i >= 1; i--) { const m = (arm * i) / 8; if (this.sightOk(W, S, back, offL, m)) { lo = m; break; } hi = m; }
+    for (let k = 0; k < 5; k++) { const m = (lo + hi) / 2; if (this.sightOk(W, S, back, offL, m)) lo = m; else hi = m; }
     return lo;
+  }
+  /** sightLen's test for arm a (a method, not a closure per frame); _sd2 holds the sideways direction */
+  sightOk(W, S, back, offL, a) {
+    const arm = this.arm, lift = this.lift, ao = Math.abs(offL), c = _sc;
+    c.x = S.x + back.x * a; c.y = S.y + back.y * a + (arm > 0 ? (lift * a) / arm : 0); c.z = S.z + back.z * a;
+    if (!this.sees(W, c.x, c.y, c.z)) return false;
+    if (ao <= 0.01 || a <= T.tpHideBody) return true;
+    const want = ao * (1 - this.offScale(offL, a));
+    if (want <= 0.01) return true;
+    // only a move the sight cut short counts (a wall in the way keeps the old rule: Pip dithered by the edge)
+    const g1 = Math.min(want, this.collLen(W, c, _sd2, want)), g2 = this.sideIn(W, c, _sd2, want);
+    return g2 >= g1 - 0.02 || ao - g2 <= T.tpSightEdge * a * this.tanH;
   }
   /** a thin trunk / post the boom may cross: it lies between the shoulder and the camera as it is now (never beyond it),
    *  and the camera point keeps tpPassGap from its circle */
@@ -170,9 +184,9 @@ export class RigTP {
     if (!PASS[c.kind] || c.r > T.tpPassR) return false;
     const ex = P.sx + P.dx * P.a, ez = P.sz + P.dz * P.a;
     const along = (c.x - P.sx) * P.dx + (c.z - P.sz) * P.dz;   // the trunk's centre along the boom (xz)
-    const bl = Math.hypot(P.dx, P.dz);
+    const bl = hyp2(P.dx, P.dz);
     if (along > P.a * bl * bl) return false;
-    const dc = Math.hypot(ex - c.x, ez - c.z);
+    const dc = hyp2(ex - c.x, ez - c.z);
     if (dc < c.r + T.tpPassGap) {
       // r3: the camera point came within tpPassGap of a trunk it is behind (the boom swept sideways): it steps back out of
       // the gap (pushOut, the main probe) where the boom is long enough; else the arm snaps in to the trunk's near side
@@ -227,7 +241,7 @@ export class RigTP {
    *  wall unless it is under the pivot. The along-boom distance does not depend on the shoulder offset, so the slide's
    *  candidates share the verdict */
   pruneLow(p, back, L, fresh = false) {
-    const hb = Math.hypot(back.x, back.z), cap = this.hugMax(L), was = this.walls, now = this._walls;
+    const hb = hyp2(back.x, back.z), cap = this.hugMax(L), was = this.walls, now = this._walls;
     now.clear();
     for (let i = this.low.length - 1; i >= 0; i--) {
       const c = this.low[i], top = c.camTop + T.tpProbe;
@@ -275,13 +289,13 @@ export class RigTP {
   /** the boom point at arm a lies outside the fence */
   fenceOut(p, d, a) {
     const x = p.x + d.x * a, y = p.y + d.y * a, z = p.z + d.z * a, R = this.fenceR(x, y, z);
-    return R !== Infinity && Math.hypot(x - this.fence.x, z - this.fence.z) > R;
+    return R !== Infinity && hyp2(x - this.fence.x, z - this.fence.z) > R;
   }
   /** longest arm ≤ len along p → p + d·len whose points stay inside the fence (scan out, then bisect); only while the
    *  shoulder is inside the arena (a gate still sinking after a respawn elsewhere keeps nothing in) */
   fenceLen(p, d, len) {
     const F = this.fence;
-    if (!F || F.open || len <= 0.05 || Math.hypot(p.x - F.x, p.z - F.z) > F.r - 0.2 || this.fenceOut(p, d, 0)) return len;
+    if (!F || F.open || len <= 0.05 || hyp2(p.x - F.x, p.z - F.z) > F.r - 0.2 || this.fenceOut(p, d, 0)) return len;
     let lo = 0, hi = -1;
     for (let i = 1; i <= N; i++) { const m = (len * i) / N; if (this.fenceOut(p, d, m)) { hi = m; break; } lo = m; }
     if (hi < 0) return len;
@@ -290,7 +304,7 @@ export class RigTP {
   }
   /** the shortest arm along S → S + back·arm that keeps the camera point tpPassGap behind every trunk the boom crossed */
   behindTrunks(S, back) {
-    const hb = Math.hypot(back.x, back.z) || 1, ax = back.x / hb, az = back.z / hb;
+    const hb = hyp2(back.x, back.z) || 1, ax = back.x / hb, az = back.z / hb;
     let m = 0;
     for (const c of this._crossed) {
       const dx = c.x - S.x, dz = c.z - S.z, along = dx * ax + dz * az, lat = Math.abs(dx * az - dz * ax), R = c.r + T.tpPassGap + 0.02;
@@ -300,11 +314,11 @@ export class RigTP {
   }
   /** how deep (m, > 0 inside) the point q is in canopy c (tpCanopyPad included) */
   inCanopy(c, q) {
-    const s = (c.prop && c.prop.s) || 1, pad = T.tpCanopyPad, u = c.camTop, h = q.y - u, d = Math.hypot(q.x - c.x, q.z - c.z);
+    const s = (c.prop && c.prop.s) || 1, pad = T.tpCanopyPad, u = c.camTop, h = q.y - u, d = hyp2(q.x - c.x, q.z - c.z);
     if (h < -pad || q.y > (c.y1 ?? u + 5 * s) + pad) return -1;
     if (CANOPY[c.kind] === 'round') {
       const rx = 2.0 * s + pad, ry = 1.55 * s + pad, cy = u + 1.5 * s;
-      const e = Math.hypot(d / rx, (q.y - cy) / ry);
+      const e = hyp2(d / rx, (q.y - cy) / ry);
       return e < 1 ? (1 - e) * rx : -1;
     }
     let best = -1;
@@ -394,9 +408,9 @@ export class RigTP {
     const sg = off < 0 ? -1 : 1; _sd.x = right.x * sg; _sd.y = 0; _sd.z = right.z * sg;
     return Math.min(k, this.collLen(W, p, _sd, ao) / ao);
   }
-  /** clear boom length from the shoulder point for lateral offset off (hard probe) → { len, k } */
-  boomFor(W, p, right, back, off, L, r = T.tpProbe) {
-    const k = this.legK(W, p, right, off);
+  /** clear boom length from the shoulder point for lateral offset off (hard probe); k: legK for off when the caller
+   *  already has it (slideScore: one legK per offset instead of three) */
+  boomFor(W, p, right, back, off, L, r = T.tpProbe, k = this.legK(W, p, right, off)) {
     _s.x = p.x + right.x * off * k; _s.y = p.y; _s.z = p.z + right.z * off * k;
     return this.collLen(W, _s, back, L, r, this.arm);
   }
@@ -408,7 +422,7 @@ export class RigTP {
    *  get, tpSlideEdgeCost m of arm per NDC unit (a collapsed arm with Pip beside the camera scores worst of all) */
   slideScore(W, p, right, back, L, base, cz, o) {
     const off = base + o * T.tpShoulder, k = this.legK(W, p, right, off);
-    const hard = this.boomFor(W, p, right, back, off, L), soft = Math.min(hard, this.boomFor(W, p, right, back, off, L, T.tpSoftProbe) + T.tpSoftProbe - T.tpProbe);
+    const hard = this.boomFor(W, p, right, back, off, L, T.tpProbe, k), soft = Math.min(hard, this.boomFor(W, p, right, back, off, L, T.tpSoftProbe, k) + T.tpSoftProbe - T.tpProbe);
     // the lateral Pip gets, both ways pessimistic: under the crosshair after the arm's offset scale (a short arm brings
     // the camera in), toward the edge without it (the camera may not be able to come in)
     let arm = Math.min(L, 0.5 * (hard + soft));
@@ -452,7 +466,8 @@ export class RigTP {
     const L = this.len * nk * this.pitchK(pitch) + this.lockB;
     // head top at NDC −tpFrame for any pitch: (lift + drop)·(cos p + f·τ·sin p) ≤ f·τ·a, worst case over p
     const ft = T.tpFrame * tanHalf;
-    this.liftK = ft / Math.hypot(1, ft); this.headDrop = ph + this.lockP - this.pivotDrop - PIP_H;
+    this.liftK = ft / Math.sqrt(1 + ft * ft); this.headDrop = ph + this.lockP - this.pivotDrop - PIP_H;
+    if (W !== this._W) { this.clearCache(); this._W = W; }   // a world swap: no colliders of the old world kept
     if (W) { this.gatherLow(W, L + Math.abs(T.tpShoulder) * 2.6 + 1.5); this.pruneLow(p, back, L, fresh); }
     // slide: a collider near the boom (soft probe) at the current shoulder offset → look for a lateral offset whose boom
     // is clear by the soft margin too, before the hard probe has to pull the arm in (anticipates trunks and posts)
@@ -471,8 +486,20 @@ export class RigTP {
         this.trunkT = near ? (this.trunkT || 0) + dt : 0;
       } else this.trunkT = 0;
       this.noPass = this.trunkT > T.tpPassNearT;
-      const s0 = this.slideScore(W, p, right, back, L, base, cz, 0);
-      if (s0 < 0.75 * L || this.slideTo !== 0) {
+      // a frame whose scoring inputs barely moved keeps the last verdict (slideTo); the scores are recomputed at least every
+      // SLIDE_AGE s, after a snap, with the debug scores on and whenever the side target, noPass or the arm changed
+      const sl = this._sl;
+      const same = sl.ok && !fresh && !this.dbg && sl.age + dt < SLIDE_AGE && sl.side === sideTarget && sl.noPass === this.noPass &&
+        Math.abs(p.x - sl.x) < SLIDE_POS && Math.abs(p.y - sl.y) < SLIDE_POS && Math.abs(p.z - sl.z) < SLIDE_POS &&
+        Math.abs(back.x - sl.bx) < SLIDE_ANG && Math.abs(back.y - sl.by) < SLIDE_ANG && Math.abs(back.z - sl.bz) < SLIDE_ANG &&
+        Math.abs(L - sl.L) < SLIDE_POS && Math.abs(base - sl.base) < 1e-3 && Math.abs(this.arm - sl.arm) < SLIDE_POS;
+      if (same) sl.age += dt;
+      else {
+        sl.ok = true; sl.age = 0; sl.x = p.x; sl.y = p.y; sl.z = p.z; sl.bx = back.x; sl.by = back.y; sl.bz = back.z;
+        sl.L = L; sl.base = base; sl.side = sideTarget; sl.arm = this.arm; sl.noPass = this.noPass;
+      }
+      const s0 = same ? 0 : this.slideScore(W, p, right, back, L, base, cz, 0);
+      if (!same && (s0 < 0.75 * L || this.slideTo !== 0)) {
         let best = 0, bestS = s0;
         const dbg = this.dbg ? this.scores : null;
         if (dbg) { dbg.length = 0; dbg.push([0, +s0.toFixed(2)]); }
@@ -601,7 +628,7 @@ export class RigTP {
     const w = smoothstep(T.tpFadeBody, T.tpFeetArm, this.arm);
     if (w > 0) {
       const p = Math.min(pitch, 0), cp = Math.cos(p), sp = Math.sin(p), k = T.tpFeetY * tanHalf;
-      const hb = Math.hypot(back.x, back.z) || 1, fx = -back.x / hb, fz = -back.z / hb;
+      const hb = hyp2(back.x, back.z) || 1, fx = -back.x / hb, fz = -back.z / hb;
       const vx = feet.x - cam.x, vy = feet.y - cam.y, vz = feet.z - cam.z;
       const z0 = (vx * fx + vz * fz) * cp + vy * sp, y0 = -(vx * fx + vz * fz) * sp + vy * cp;
       want = Math.min(T.tpDropMax, Math.max(0, (-k * z0 - y0) / (cp + k * sp)) * w);
@@ -609,21 +636,23 @@ export class RigTP {
     const hi = Math.max(want, this.drop || 0);
     let ok = hi;
     if (W && hi > 0.005) {
-      const S = this.shoulder, fits = (d) => {
-        // the lowered camera point keeps over its floor, the boom S → camera clear of colliders (a fence it rides over may
-        // then stand in front of Pip's feet, as from any low camera), and the camera sees Pip
-        if (cam.y - d < this.floor(W, cam.x, cam.z)) return false;
-        _sd.x = cam.x - S.x; _sd.y = cam.y - d - S.y; _sd.z = cam.z - S.z;
-        const L = Math.hypot(_sd.x, _sd.y, _sd.z);
-        if (L > 0.05) { _sd.x /= L; _sd.y /= L; _sd.z /= L; if (this.collLen(W, S, _sd, L, T.tpProbe, L) < L - MARGIN - 0.03) return false; } // (a wall the arm already stops at stays at MARGIN)
-        return !W.probeSegment || this.noSight || this.sees(W, cam.x, cam.y - d, cam.z);
-      };
-      if (!fits(hi)) { let lo = 0, up = hi; for (let i = 0; i < 5; i++) { const m = (lo + up) / 2; if (fits(m)) lo = m; else up = m; } ok = lo; }
+      if (!this.dropFits(W, cam, hi)) { let lo = 0, up = hi; for (let i = 0; i < 5; i++) { const m = (lo + up) / 2; if (this.dropFits(W, cam, m)) lo = m; else up = m; } ok = lo; }
     }
     const target = Math.min(want, ok);
     this.drop = Math.min(ok, fresh ? target : dt > 0 ? damp(this.drop || 0, target, T.tpDropRate, dt) : this.drop || 0);
     if (this.drop < 1e-4) this.drop = 0;
     cam.y -= this.drop;
+  }
+  /** feetDrop's test for a drop d (a method, not a closure per frame): the lowered camera point keeps over its floor, the
+   *  boom S → camera clear of colliders (a fence it rides over may then stand in front of Pip's feet, as from any low
+   *  camera), and the camera sees Pip */
+  dropFits(W, cam, d) {
+    const S = this.shoulder;
+    if (cam.y - d < this.floor(W, cam.x, cam.z)) return false;
+    _sd.x = cam.x - S.x; _sd.y = cam.y - d - S.y; _sd.z = cam.z - S.z;
+    const L = Math.sqrt(_sd.x * _sd.x + _sd.y * _sd.y + _sd.z * _sd.z);
+    if (L > 0.05) { _sd.x /= L; _sd.y /= L; _sd.z /= L; if (this.collLen(W, S, _sd, L, T.tpProbe, L) < L - MARGIN - 0.03) return false; } // (a wall the arm already stops at stays at MARGIN)
+    return !W.probeSegment || this.noSight || this.sees(W, cam.x, cam.y - d, cam.z);
   }
   info() {
     const r = (v) => +(+v).toFixed(3);

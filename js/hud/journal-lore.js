@@ -139,6 +139,7 @@ registerTab({
   id: 'lore',
   icon: 'icons_journal:tab_lore',
   glyph: '❦',
+  visible: (S) => loreRows(S).length > 0,
   render(S, el) {
     const secs = loreRows(S), rows = [];
     if (!secs.length) { el.innerHTML = ''; return null; }

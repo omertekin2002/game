@@ -63,6 +63,28 @@ function paintedAtlas() {
   return { tex, rects };
 }
 
+// spawn options: every field Particles.spawn reads. particleOpt() hands out one shared record with all of them unset
+// (spawn copies what it needs at once), so the hot spawners build no object per particle
+const OPT_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'life', 'size', 'size1', 'color', 'alpha', 'fadeIn', 'shape', 'rot', 'vr', 'grav', 'drag', 'sway', 'floor', 'flutter', 'wander', 'tag'];
+const _opt = {};
+/** the shared spawn-option record, every field reset to undefined (= "not given"); fill it and pass it to spawn() */
+export function particleOpt() { for (let i = 0; i < OPT_KEYS.length; i++) _opt[OPT_KEYS[i]] = undefined; return _opt; }
+// authored sRGB hex → linear rgb, cached (a handful of colours, three pow() per spawn otherwise)
+const LIN = new Map();
+function linear(c) {
+  let v = LIN.get(c);
+  if (!v) {
+    if (LIN.size > 512) LIN.clear();
+    v = [(((c >> 16) & 255) / 255) ** 2.2, (((c >> 8) & 255) / 255) ** 2.2, ((c & 255) / 255) ** 2.2];
+    LIN.set(c, v);
+  }
+  return v;
+}
+const ATTRS = ['position', 'pcolor', 'psize', 'pshape', 'prot'];
+const PETALS = [0xffc2d9, 0xffd9e6, 0xff9fc2, 0xffffff], POOF_STARS = [0xfff4a0, 0xffffff, 0xffc8e0];
+const SPLASH = [0xe8fbff, 0xb8ecff], SNOW = [0xffffff, 0xe8f4ff, 0xd8ecff];
+const LEAVES = [0x8bd65d, 0xa6e07a, 0x6cc04a], CLIPS = [0x8cc63a, 0xb9f07a, 0x9ad04e], SHARDS = [0xc87848, 0xa85a30, 0xe8a878];
+
 class Particles {
   setPainted(p) { this.painted = true; this.mat.uniforms.tPaint.value = p.tex; this.mat.uniforms.uRects.value = p.rects; }
   constructor(scene, max, additive, atlas, painted) {
@@ -70,6 +92,11 @@ class Particles {
     this.max = max;
     this.list = [];
     this.free = [];
+    // live particles per tag, kept in O(1) by spawn / death; _n is the list length they describe, so an outside reset of
+    // the pool (tests: free.push(...list); list.length = 0) is noticed and the counts rebuilt
+    this._tagCounts = new Map();
+    this._n = 0;
+    this._lastN = 0;   // particles drawn last frame: an empty pool twice running uploads nothing
     const g = new THREE.BufferGeometry();
     this.pos = new Float32Array(max * 3);
     this.col = new Float32Array(max * 4);
@@ -98,34 +125,36 @@ class Particles {
         #include <fog_pars_vertex>
         attribute vec4 pcolor; attribute float psize; attribute float pshape; attribute float prot;
         uniform float uScale; uniform vec2 uRes; uniform float uPassK; uniform vec2 uNearP; uniform vec2 uCap;
-        varying vec4 vC; varying float vShape; varying float vRot;
+        uniform vec4 uRects[16];
+        varying vec4 vC; varying float vShape; varying vec2 vCS; varying vec4 vRect;
         void main(){
           vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mvPosition;
           float dz = -mvPosition.z;
           // WP7: never bigger than a slice of the screen (smaller still right at the eye), faded out right at the eye
           gl_PointSize = min(psize * uScale * uPassK / max(0.05, dz), mix(uCap.x, uCap.y, smoothstep(1.0, 2.0, dz)) * uRes.y);   // uPassK: the scaled main pass
-          vC = pcolor; vC.a *= smoothstep(uNearP.x, uNearP.y, dz); vShape = pshape; vRot = prot;
+          vC = pcolor; vC.a *= smoothstep(uNearP.x, uNearP.y, dz); vShape = pshape;
+          // per point, not per pixel: the sprite's rotation and its atlas rect (procedural cell: its quadrant origin in xy)
+          vCS = vec2(cos(prot), sin(prot));
+          vRect = pshape < 3.5 ? vec4(mod(pshape, 2.0), floor(pshape / 2.0), 0.0, 0.0) : uRects[int(max(pshape - 3.5, 0.0))];
+          if (vC.a < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // invisible: clipped, no pixel shaded at all
           #include <fog_vertex>
         }`,
       fragmentShader: `
         #include <common>
         #include <fog_pars_fragment>
-        uniform sampler2D tAtlas; uniform sampler2D tPaint; uniform vec4 uRects[16];
-        varying vec4 vC; varying float vShape; varying float vRot;
+        uniform sampler2D tAtlas; uniform sampler2D tPaint;
+        varying vec4 vC; varying float vShape; varying vec2 vCS; varying vec4 vRect;
         void main(){
           if (vC.a < 0.004) discard;
           vec2 p = gl_PointCoord - 0.5;
-          float c = cos(vRot), s = sin(vRot);
-          p = vec2(c * p.x - s * p.y, s * p.x + c * p.y) + 0.5;
+          p = vec2(vCS.x * p.x - vCS.y * p.y, vCS.y * p.x + vCS.x * p.y) + 0.5;
           if (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0) discard;
           vec4 t;
           if (vShape < 3.5) {
-            float col = mod(vShape, 2.0), row = floor(vShape / 2.0);
-            t = vec4(1.0, 1.0, 1.0, texture2D(tAtlas, vec2((col + p.x) * 0.5, 1.0 - (row + p.y) * 0.5)).a);
+            t = vec4(1.0, 1.0, 1.0, texture2D(tAtlas, vec2((vRect.x + p.x) * 0.5, 1.0 - (vRect.y + p.y) * 0.5)).a);
           } else {
-            vec4 r = uRects[int(vShape - 3.5)];
-            t = texture2D(tPaint, vec2(mix(r.x, r.z, p.x), mix(r.w, r.y, p.y)));
+            t = texture2D(tPaint, mix(vRect.xw, vRect.zy, p));
           }
           float a = t.a * vC.a;
           if (a < 0.01) discard;
@@ -140,17 +169,26 @@ class Particles {
     this.points.renderOrder = additive ? 6 : 5;
     scene.add(this.points);
   }
+  /** the tag counts describe the list as this pool left it; rebuilt when something outside changed its length */
+  _sync() {
+    const L = this.list;
+    if (L.length === this._n) return;
+    const T = this._tagCounts;
+    T.clear();
+    for (let i = 0; i < L.length; i++) { const tg = L[i].tag; if (tg) T.set(tg, (T.get(tg) || 0) + 1); }
+    this._n = L.length;
+  }
   spawn(o) {
     if (this.list.length >= this.max) return null;
+    this._sync();
     const p = this.free.pop() || {};
     p.x = o.x; p.y = o.y; p.z = o.z;
     p.vx = o.vx || 0; p.vy = o.vy || 0; p.vz = o.vz || 0;
     p.life = o.life || 1; p.t = 0;
     p.s0 = o.size ?? 0.3; p.s1 = o.size1 ?? p.s0;
-    const c = o.color ?? 0xffffff;
-    p.r = ((c >> 16) & 255) / 255; p.g = ((c >> 8) & 255) / 255; p.b = (c & 255) / 255;
     // colours authored in sRGB → convert to linear working space
-    p.r = p.r ** 2.2; p.g = p.g ** 2.2; p.b = p.b ** 2.2;
+    const lin = linear(o.color ?? 0xffffff);
+    p.r = lin[0]; p.g = lin[1]; p.b = lin[2];
     p.a = o.alpha ?? 1;
     p.fadeIn = o.fadeIn ?? 0.05;
     const sh = o.shape ?? 0;
@@ -161,17 +199,21 @@ class Particles {
     p.floor = o.floor ?? -999;
     p.flutter = o.flutter ?? 0;
     p.wander = o.wander ?? 0;
-    p.tag = o.tag || null;
+    const tg = (p.tag = o.tag || null);
+    if (tg) this._tagCounts.set(tg, (this._tagCounts.get(tg) || 0) + 1);
     this.list.push(p);
+    this._n++;
     return p;
   }
   update(dt) {
-    const L = this.list;
+    const L = this.list, T = this._tagCounts;
+    if (L.length === 0 && this._lastN === 0) { this._n = 0; T.clear(); return; }   // idle: nothing to move or upload
+    this._sync();
     let n = 0;
     for (let i = 0; i < L.length; i++) {
       const p = L[i];
       p.t += dt;
-      if (p.t >= p.life) { this.free.push(p); continue; }
+      if (p.t >= p.life) { if (p.tag) T.set(p.tag, T.get(p.tag) - 1); this.free.push(p); continue; }
       if (p.drag) { const d = Math.exp(-p.drag * dt); p.vx *= d; p.vy *= d; p.vz *= d; }
       p.vy -= p.grav * dt;
       if (p.wander) { p.vx += Math.sin(p.t * 1.7 + p.ph) * p.wander * dt; p.vz += Math.cos(p.t * 1.3 + p.ph * 2) * p.wander * dt; p.vy += Math.sin(p.t * 2.3 + p.ph) * p.wander * 0.5 * dt; }
@@ -183,29 +225,38 @@ class Particles {
       L[n++] = p;
     }
     L.length = n;
+    this._n = n;
+    const pos = this.pos, col = this.col, size = this.size, shape = this.shape, rot = this.rot;
     for (let i = 0; i < n; i++) {
       const p = L[i];
-      const k = p.t / p.life;
-      this.pos[i * 3] = p.x; this.pos[i * 3 + 1] = p.y; this.pos[i * 3 + 2] = p.z;
+      const k = p.t / p.life, i3 = i * 3, i4 = i * 4;
+      pos[i3] = p.x; pos[i3 + 1] = p.y; pos[i3 + 2] = p.z;
       const fin = p.fadeIn > 0 ? Math.min(1, p.t / p.fadeIn) : 1;
       const fout = k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1;
-      this.col[i * 4] = p.r; this.col[i * 4 + 1] = p.g; this.col[i * 4 + 2] = p.b; this.col[i * 4 + 3] = p.a * fin * fout;
+      col[i4] = p.r; col[i4 + 1] = p.g; col[i4 + 2] = p.b; col[i4 + 3] = p.a * fin * fout;
       let s = p.s0 + (p.s1 - p.s0) * k;
       if (p.flutter) s *= 0.65 + 0.35 * Math.abs(Math.sin(p.t * p.flutter + p.ph));
-      this.size[i] = s;
-      this.shape[i] = p.shape;
-      this.rot[i] = p.rot;
+      size[i] = s;
+      shape[i] = p.shape;
+      rot[i] = p.rot;
     }
     const g = this.geo;
     g.setDrawRange(0, n);
-    for (const k of ['position', 'pcolor', 'psize', 'pshape', 'prot']) {
-      const a = g.attributes[k];
+    this._lastN = n;
+    if (n === 0) return;   // the draw range alone hides the last ones: nothing to upload
+    for (let j = 0; j < ATTRS.length; j++) {
+      const a = g.attributes[ATTRS[j]];
       a.needsUpdate = true;
       a.clearUpdateRanges();
       a.addUpdateRange(0, n * a.itemSize);
     }
   }
-  count(tag) { let c = 0; for (const p of this.list) if (p.tag === tag) c++; return c; }
+  /** live particles carrying tag: O(1) (per-tag counters) */
+  count(tag) {
+    if (this.list.length === 0) return 0;
+    this._sync();
+    return this._tagCounts.get(tag) || 0;
+  }
 }
 
 
@@ -222,76 +273,117 @@ export class FX {
   }
   setScale(px) { this.norm.uScale.value = px; this.add.uScale.value = px; }
   update(dt) { this.norm.update(dt); this.add.update(dt); this.ground.update(dt); }
+  // every spawner fills the one shared option record (particleOpt) in the order the old literals did: same rand() calls
   dust(x, y, z, n = 4, color = 0xe8d6b8) {
     for (let i = 0; i < n; i++) {
-      const a = rand(0, TAU), s = rand(0.4, 1.4);
-      this.norm.spawn({ x: x + Math.cos(a) * 0.15, y: y + 0.08, z: z + Math.sin(a) * 0.15, vx: Math.cos(a) * s, vy: rand(0.4, 1.1), vz: Math.sin(a) * s, drag: 4, life: rand(0.35, 0.6), size: rand(0.16, 0.26), size1: rand(0.34, 0.5), color, alpha: 0.75, shape: SHAPE.PUFF, vr: rand(-1.5, 1.5) });
+      const a = rand(0, TAU), s = rand(0.4, 1.4), c = Math.cos(a), sn = Math.sin(a), o = particleOpt();
+      o.x = x + c * 0.15; o.y = y + 0.08; o.z = z + sn * 0.15; o.vx = c * s; o.vy = rand(0.4, 1.1); o.vz = sn * s; o.drag = 4;
+      o.life = rand(0.35, 0.6); o.size = rand(0.16, 0.26); o.size1 = rand(0.34, 0.5); o.color = color; o.alpha = 0.75; o.shape = SHAPE.PUFF; o.vr = rand(-1.5, 1.5);
+      this.norm.spawn(o);
     }
   }
   sparks(x, y, z, n = 8, color = 0xfff4b0) {
     for (let i = 0; i < n; i++) {
-      const a = rand(0, TAU), e = rand(-0.3, 1.2), s = rand(3, 6.5);
-      this.add.spawn({ x, y, z, vx: Math.cos(a) * Math.cos(e) * s, vy: Math.sin(e) * s, vz: Math.sin(a) * Math.cos(e) * s, drag: 7, life: rand(0.2, 0.38), size: rand(0.3, 0.5), size1: 0.05, color, shape: SHAPE.STAR, vr: rand(-8, 8) });
+      const a = rand(0, TAU), e = rand(-0.3, 1.2), s = rand(3, 6.5), ce = Math.cos(e), o = particleOpt();
+      o.x = x; o.y = y; o.z = z; o.vx = Math.cos(a) * ce * s; o.vy = Math.sin(e) * s; o.vz = Math.sin(a) * ce * s; o.drag = 7;
+      o.life = rand(0.2, 0.38); o.size = rand(0.3, 0.5); o.size1 = 0.05; o.color = color; o.shape = SHAPE.STAR; o.vr = rand(-8, 8);
+      this.add.spawn(o);
     }
-    this.add.spawn({ x, y, z, life: 0.12, size: 0.9, size1: 0.3, color: 0xffffff, alpha: 0.6, shape: SHAPE.SOFT });
-    this.norm.spawn({ x, y, z, life: 0.14, size: 0.42, size1: 0.3, color: 0xfff3d8, alpha: 0.95, shape: SHAPE.IMPACT, rot: rand(-0.4, 0.4), fadeIn: 0 });
+    let o = particleOpt();
+    o.x = x; o.y = y; o.z = z; o.life = 0.12; o.size = 0.9; o.size1 = 0.3; o.color = 0xffffff; o.alpha = 0.6; o.shape = SHAPE.SOFT;
+    this.add.spawn(o);
+    o = particleOpt();
+    o.x = x; o.y = y; o.z = z; o.life = 0.14; o.size = 0.42; o.size1 = 0.3; o.color = 0xfff3d8; o.alpha = 0.95; o.shape = SHAPE.IMPACT; o.rot = rand(-0.4, 0.4); o.fadeIn = 0;
+    this.norm.spawn(o);
   }
   poof(x, y, z, color = 0xffffff, n = 12, scale = 1) {
     for (let i = 0; i < n; i++) {
-      const a = rand(0, TAU), s = rand(1, 3) * scale;
-      this.norm.spawn({ x, y: y + rand(-0.1, 0.3) * scale, z, vx: Math.cos(a) * s, vy: rand(0.5, 2.2) * scale, vz: Math.sin(a) * s, drag: 4.5, life: rand(0.45, 0.8), size: rand(0.26, 0.42) * scale, size1: rand(0.5, 0.72) * scale, color, alpha: 0.88, shape: SHAPE.PUFF, vr: rand(-2, 2) });
+      const a = rand(0, TAU), s = rand(1, 3) * scale, o = particleOpt();
+      o.x = x; o.y = y + rand(-0.1, 0.3) * scale; o.z = z; o.vx = Math.cos(a) * s; o.vy = rand(0.5, 2.2) * scale; o.vz = Math.sin(a) * s; o.drag = 4.5;
+      o.life = rand(0.45, 0.8); o.size = rand(0.26, 0.42) * scale; o.size1 = rand(0.5, 0.72) * scale; o.color = color; o.alpha = 0.88; o.shape = SHAPE.PUFF; o.vr = rand(-2, 2);
+      this.norm.spawn(o);
     }
     for (let i = 0; i < Math.ceil(n / 2); i++) {
-      const a = rand(0, TAU), s = rand(2, 5) * scale;
-      this.add.spawn({ x, y: y + 0.3, z, vx: Math.cos(a) * s, vy: rand(1, 4), vz: Math.sin(a) * s, drag: 3, grav: 4, life: rand(0.5, 0.8), size: rand(0.2, 0.32), size1: 0.05, color: pick([0xfff4a0, 0xffffff, 0xffc8e0]), shape: SHAPE.STAR5, vr: rand(-6, 6) });
+      const a = rand(0, TAU), s = rand(2, 5) * scale, o = particleOpt();
+      o.x = x; o.y = y + 0.3; o.z = z; o.vx = Math.cos(a) * s; o.vy = rand(1, 4); o.vz = Math.sin(a) * s; o.drag = 3; o.grav = 4;
+      o.life = rand(0.5, 0.8); o.size = rand(0.2, 0.32); o.size1 = 0.05; o.color = pick(POOF_STARS); o.shape = SHAPE.STAR5; o.vr = rand(-6, 6);
+      this.add.spawn(o);
     }
   }
-  leaves(x, y, z, n = 6, colors = [0x8bd65d, 0xa6e07a, 0x6cc04a]) {
+  leaves(x, y, z, n = 6, colors = LEAVES) {
     for (let i = 0; i < n; i++) {
-      const a = rand(0, TAU), s = rand(1, 3);
-      this.norm.spawn({ x, y: y + rand(0, 0.4), z, vx: Math.cos(a) * s, vy: rand(1.5, 3.5), vz: Math.sin(a) * s, drag: 2.5, grav: 6, life: rand(0.8, 1.3), size: rand(0.16, 0.24), color: pick(colors), shape: SHAPE.LEAFP, vr: rand(-10, 10), sway: 0.8 });
+      const a = rand(0, TAU), s = rand(1, 3), o = particleOpt();
+      o.x = x; o.y = y + rand(0, 0.4); o.z = z; o.vx = Math.cos(a) * s; o.vy = rand(1.5, 3.5); o.vz = Math.sin(a) * s; o.drag = 2.5; o.grav = 6;
+      o.life = rand(0.8, 1.3); o.size = rand(0.16, 0.24); o.color = pick(colors); o.shape = SHAPE.LEAFP; o.vr = rand(-10, 10); o.sway = 0.8;
+      this.norm.spawn(o);
     }
   }
   /** WP7: grass clippings (art §8 grass cut: arc up ≈ 1.5 m/s, gravity 6) */
-  clippings(x, y, z, n = 4, colors = [0x8cc63a, 0xb9f07a, 0x9ad04e]) {
+  clippings(x, y, z, n = 4, colors = CLIPS) {
     for (let i = 0; i < n; i++) {
-      const a = rand(0, TAU), s = rand(0.4, 1.2);
-      this.norm.spawn({ x: x + Math.cos(a) * 0.08, y, z: z + Math.sin(a) * 0.08, vx: Math.cos(a) * s, vy: rand(1.1, 1.9), vz: Math.sin(a) * s, grav: 6, drag: 1.5, life: rand(0.5, 0.8), size: rand(0.1, 0.16), color: pick(colors), shape: SHAPE.CLIP, vr: rand(-12, 12) });
+      const a = rand(0, TAU), s = rand(0.4, 1.2), c = Math.cos(a), sn = Math.sin(a), o = particleOpt();
+      o.x = x + c * 0.08; o.y = y; o.z = z + sn * 0.08; o.vx = c * s; o.vy = rand(1.1, 1.9); o.vz = sn * s; o.grav = 6; o.drag = 1.5;
+      o.life = rand(0.5, 0.8); o.size = rand(0.1, 0.16); o.color = pick(colors); o.shape = SHAPE.CLIP; o.vr = rand(-12, 12);
+      this.norm.spawn(o);
     }
   }
-  shards(x, y, z, n = 8, colors = [0xc87848, 0xa85a30, 0xe8a878]) {
+  shards(x, y, z, n = 8, colors = SHARDS) {
     for (let i = 0; i < n; i++) {
-      const a = rand(0, TAU), s = rand(1.5, 3.5);
-      this.norm.spawn({ x, y: y + 0.3, z, vx: Math.cos(a) * s, vy: rand(2, 4.5), vz: Math.sin(a) * s, grav: 14, drag: 1, life: rand(0.6, 0.9), size: rand(0.14, 0.22), color: pick(colors), shape: SHAPE.SHARD, vr: rand(-9, 9), floor: y + 0.05 });
+      const a = rand(0, TAU), s = rand(1.5, 3.5), o = particleOpt();
+      o.x = x; o.y = y + 0.3; o.z = z; o.vx = Math.cos(a) * s; o.vy = rand(2, 4.5); o.vz = Math.sin(a) * s; o.grav = 14; o.drag = 1;
+      o.life = rand(0.6, 0.9); o.size = rand(0.14, 0.22); o.color = pick(colors); o.shape = SHAPE.SHARD; o.vr = rand(-9, 9); o.floor = y + 0.05;
+      this.norm.spawn(o);
     }
   }
   splash(x, y, z, n = 8) {
     for (let i = 0; i < n; i++) {
-      const a = rand(0, TAU), s = rand(0.6, 1.8);
-      this.norm.spawn({ x, y: y + 0.05, z, vx: Math.cos(a) * s, vy: rand(1.5, 3.2), vz: Math.sin(a) * s, grav: 12, life: rand(0.35, 0.6), size: rand(0.1, 0.18), color: pick([0xe8fbff, 0xb8ecff]), shape: SHAPE.DROP });
+      const a = rand(0, TAU), s = rand(0.6, 1.8), o = particleOpt();
+      o.x = x; o.y = y + 0.05; o.z = z; o.vx = Math.cos(a) * s; o.vy = rand(1.5, 3.2); o.vz = Math.sin(a) * s; o.grav = 12;
+      o.life = rand(0.35, 0.6); o.size = rand(0.1, 0.18); o.color = pick(SPLASH); o.shape = SHAPE.DROP;
+      this.norm.spawn(o);
     }
   }
   snowBurst(x, y, z, n = 18, scale = 1) {
     for (let i = 0; i < n; i++) {
-      const a = rand(0, TAU), s = rand(2, 6) * scale;
-      this.norm.spawn({ x, y: y + 0.2, z, vx: Math.cos(a) * s, vy: rand(1.5, 5), vz: Math.sin(a) * s, grav: 9, drag: 2, life: rand(0.5, 1.0), size: rand(0.15, 0.32) * scale, color: pick([0xffffff, 0xe8f4ff, 0xd8ecff]), shape: SHAPE.SNOW, vr: rand(-4, 4), floor: y + 0.05 });
+      const a = rand(0, TAU), s = rand(2, 6) * scale, o = particleOpt();
+      o.x = x; o.y = y + 0.2; o.z = z; o.vx = Math.cos(a) * s; o.vy = rand(1.5, 5); o.vz = Math.sin(a) * s; o.grav = 9; o.drag = 2;
+      o.life = rand(0.5, 1.0); o.size = rand(0.15, 0.32) * scale; o.color = pick(SNOW); o.shape = SHAPE.SNOW; o.vr = rand(-4, 4); o.floor = y + 0.05;
+      this.norm.spawn(o);
     }
     this.poof(x, y, z, 0xf4faff, 8, scale);
   }
   sparkle(x, y, z, color = 0xfff4a0, n = 1, spread = 0.4) {
-    for (let i = 0; i < n; i++) this.add.spawn({ x: x + rand(-spread, spread), y: y + rand(-spread, spread), z: z + rand(-spread, spread), vy: rand(0.2, 0.8), life: rand(0.4, 0.8), size: rand(0.2, 0.35), size1: 0.02, color, shape: SHAPE.STAR, vr: rand(-4, 4), fadeIn: 0.1 });
+    for (let i = 0; i < n; i++) {
+      const o = particleOpt();
+      o.x = x + rand(-spread, spread); o.y = y + rand(-spread, spread); o.z = z + rand(-spread, spread); o.vy = rand(0.2, 0.8);
+      o.life = rand(0.4, 0.8); o.size = rand(0.2, 0.35); o.size1 = 0.02; o.color = color; o.shape = SHAPE.STAR; o.vr = rand(-4, 4); o.fadeIn = 0.1;
+      this.add.spawn(o);
+    }
   }
   burst(x, y, z, color = 0xfff4a0, n = 24, speed = 6) {
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU + rand(-0.1, 0.1), e = rand(-0.2, 0.9);
-      this.add.spawn({ x, y, z, vx: Math.cos(a) * Math.cos(e) * speed, vy: Math.sin(e) * speed, vz: Math.sin(a) * Math.cos(e) * speed, drag: 2.5, life: rand(0.6, 1.1), size: rand(0.3, 0.48), size1: 0.05, color, shape: SHAPE.STAR5, vr: rand(-5, 5) });
+      const a = (i / n) * TAU + rand(-0.1, 0.1), e = rand(-0.2, 0.9), ce = Math.cos(e), o = particleOpt();
+      o.x = x; o.y = y; o.z = z; o.vx = Math.cos(a) * ce * speed; o.vy = Math.sin(e) * speed; o.vz = Math.sin(a) * ce * speed; o.drag = 2.5;
+      o.life = rand(0.6, 1.1); o.size = rand(0.3, 0.48); o.size1 = 0.05; o.color = color; o.shape = SHAPE.STAR5; o.vr = rand(-5, 5);
+      this.add.spawn(o);
     }
-    this.add.spawn({ x, y, z, life: 0.3, size: 4, size1: 1, color: 0xffffff, alpha: 0.7, shape: SHAPE.SOFT });
+    const o = particleOpt();
+    o.x = x; o.y = y; o.z = z; o.life = 0.3; o.size = 4; o.size1 = 1; o.color = 0xffffff; o.alpha = 0.7; o.shape = SHAPE.SOFT;
+    this.add.spawn(o);
   }
   petals(x, y, z, n = 1, spread = 8) {
-    for (let i = 0; i < n; i++) this.norm.spawn({ x: x + rand(-spread, spread), y: y + rand(0, 4), z: z + rand(-spread, spread), vx: rand(0.3, 1.2), vy: rand(-0.9, -0.4), vz: rand(-0.3, 0.6), life: rand(4, 6), size: rand(0.14, 0.22), color: pick([0xffc2d9, 0xffd9e6, 0xff9fc2, 0xffffff]), shape: SHAPE.PETAL, vr: rand(-3, 3), sway: 0.9, fadeIn: 0.4 });
+    for (let i = 0; i < n; i++) {
+      const o = particleOpt();
+      o.x = x + rand(-spread, spread); o.y = y + rand(0, 4); o.z = z + rand(-spread, spread); o.vx = rand(0.3, 1.2); o.vy = rand(-0.9, -0.4); o.vz = rand(-0.3, 0.6);
+      o.life = rand(4, 6); o.size = rand(0.14, 0.22); o.color = pick(PETALS); o.shape = SHAPE.PETAL; o.vr = rand(-3, 3); o.sway = 0.9; o.fadeIn = 0.4;
+      this.norm.spawn(o);
+    }
   }
-  glow(x, y, z, color, size = 1, life = 0.1) { this.add.spawn({ x, y, z, life, size, color, alpha: 0.8, shape: SHAPE.SOFT, fadeIn: 0 }); }
+  glow(x, y, z, color, size = 1, life = 0.1) {
+    const o = particleOpt();
+    o.x = x; o.y = y; o.z = z; o.life = life; o.size = size; o.color = color; o.alpha = 0.8; o.shape = SHAPE.SOFT; o.fadeIn = 0;
+    this.add.spawn(o);
+  }
 }
 
 // ---------------------------------------------------------------- static halos (lamps / glowing things), 1 draw call

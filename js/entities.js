@@ -29,6 +29,9 @@ const RIM = new THREE.Color(TA.rimColor), WHITE = new THREE.Color(1, 1, 1), GOLD
 const RIMS = {};
 for (const ty in ENEMY) RIMS[ty] = new THREE.Color((TA.rimColors && TA.rimColors[ty]) ?? TA.rimColor);
 const _ws = {};
+// Enemy.move's moveCircle options (read during the call only) and the projectile trail puff's spawn options: reused
+const _mv = { r: 0, flying: false, custom: null, extra: null, arena: null };
+const _puff = { x: 0, y: 0, z: 0, life: 0.35, size: 0.22, size1: 0.05, color: 0xffffff, alpha: 0.35, shape: 0 };
 
 /** C3: an attack is coming. t = seconds until it can hit; o adds fields (announce: true for off-view early warnings) */
 export function telegraph(source, kind, x, y, z, t, o) {
@@ -204,8 +207,13 @@ export class Enemy {
     return !G.world.inArena(x, z, 3);
   };
   move(dx, dz) {
-    const extra = G.game.enemyColliders(this);
-    return moveCircle(G.world, this, dx, dz, { r: this.r, flying: this.def.flying && !this.p.groundMove, custom: this.canGo, extra, arena: this.minion && G.game.fight ? G.game.fight.arenaClamp : null });
+    const o = _mv, g = G.game;
+    o.extra = g.enemyColliders(this);
+    o.r = this.r; o.flying = this.def.flying && !this.p.groundMove; o.custom = this.canGo;
+    o.arena = this.minion && g.fight ? g.fight.arenaClamp : null;
+    const res = moveCircle(G.world, this, dx, dz, o);
+    o.custom = null; o.extra = null; o.arena = null;   // no refs held between calls
+    return res;
   }
   /** first sight of Pip: '!' pop + a positional chirp + a short head-turn pause */
   notice() {
@@ -339,7 +347,7 @@ export class Enemy {
     const parts = this.ai.hooks.parts(this);
     if (parts) {
       let m = part;
-      if (!m) { let bd = Infinity; for (const q of parts) { const dd = q.alive ? Math.hypot(q.pos.x - fx, q.pos.z - fz) : Infinity; if (dd < bd) { bd = dd; m = q; } } }
+      if (!m) { let bd = Infinity; for (const q of parts) { const qx = q.pos.x - fx, qz = q.pos.z - fz, dd = q.alive ? Math.sqrt(qx * qx + qz * qz) : Infinity; if (dd < bd) { bd = dd; m = q; } } }
       if (!m || !m.alive) return null;
       if (!this.noticed) { this.noticed = true; this.noticeT = 0; }
       const res = this.ai.hooks.hitPart(this, m, dmg, fx, fz, knock, breakGuard, swing);
@@ -474,7 +482,12 @@ export class Projectile {
     if (this.voice) this.voice.set(this.pos.x, this.pos.y, this.pos.z);
     // a soft trail: 3 puffs per 0.1 s in the projectile's colour
     this.trailT -= dt;
-    if (this.trailT <= 0 && G.fx) { this.trailT = 0.033; G.fx.norm.spawn({ x: this.pos.x, y: this.pos.y, z: this.pos.z, life: 0.35, size: 0.22 * this.scale, size1: 0.05, color: TRAIL[this.kind] || 0xffffff, alpha: 0.35, shape: 0 }); }
+    if (this.trailT <= 0 && G.fx) {
+      this.trailT = 0.033;
+      const q = _puff;
+      q.x = this.pos.x; q.y = this.pos.y; q.z = this.pos.z; q.size = 0.22 * this.scale; q.color = TRAIL[this.kind] || 0xffffff;
+      G.fx.norm.spawn(q);
+    }
     // contact: horizontal reach + vertical overlap with Pip's body (a jump clears ground-skimming shots)
     const pl = G.player, r = this.r * this.scale;
     if (len2(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z) < r + pl.r && this.pos.y + r >= pl.pos.y && this.pos.y - r <= pl.pos.y + TA.bodyH) {

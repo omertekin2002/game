@@ -48,16 +48,40 @@ function frontOk(c, x, z) {
   return (x - c.px) * Math.sin(r) + (z - c.pz) * Math.cos(r) >= 0;
 }
 const isBoss = (o) => o instanceof Boss;
+// aimCheck's result (read at once by findTarget) and losClear's hoisted probe filter: no object / closure per candidate
+const _ac = { ang: 0, dist: 0 };
+let _lcX = 0, _lcZ = 0, _lcLow = 0;
+const losIgnore = (q) => { const dx = q.x - _lcX, dz = q.z - _lcZ; return Math.sqrt(dx * dx + dz * dz) < q.r + 0.15 || (q.y1 != null && q.y1 < _lcLow); };
+/** the targeting scratch that may hold world refs (portals, colliders): dropped on a world change (game.rebuildWorldState) */
+export function clearTargetScratch() { _probe.ignore = null; }
+/** candidate record i of out's pool (reused frame to frame by a caller that passes the same list), set to these fields */
+function cand(out, o, kind, px, py, pz, R, range, x, y, z, h) {
+  const pool = out._pool || (out._pool = []);
+  let c = pool[out.length];
+  if (!c) pool[out.length] = c = { o: null, kind: '', px: 0, py: 0, pz: 0, R: 0, range: 0, x: 0, y: 0, z: 0, h: 0, ang: 0, dist: 0 };
+  c.o = o; c.kind = kind; c.px = px; c.py = py; c.pz = pz; c.R = R; c.range = range; c.x = x; c.y = y; c.z = z; c.h = h;
+  c.ang = 0; c.dist = 0;
+  out.push(c);
+  return c;
+}
+/** copy a candidate's fields onto the held target (no Object.assign / spread per frame) */
+function copyCand(t, c) {
+  t.o = c.o; t.kind = c.kind; t.px = c.px; t.py = c.py; t.pz = c.pz; t.R = c.R; t.range = c.range;
+  t.x = c.x; t.y = c.y; t.z = c.z; t.h = c.h; t.ang = c.ang; t.dist = c.dist;
+  return t;
+}
 
 export const TargetingMixin = {
-  /** every interactable near Pip as { o, kind, px, py, pz (aim point), R, range, x, y, z, h (prompt anchor) } */
+  /** every interactable near Pip as { o, kind, px, py, pz (aim point), R, range, x, y, z, h (prompt anchor) }. The records
+   *  come from a pool kept on `out`: a caller that passes the same list again gets them reused (valid until then) */
   interactables(out = []) {
     out.length = 0;
+    if (out._pool) for (const c of out._pool) c.o = null;   // no stale refs held past this call's rebuild
     const pl = this.player, S = this.S, A = TC.aimPts;
     for (const n of this.npcs) {
       if (Math.abs(n.pos.x - pl.pos.x) > 5 || Math.abs(n.pos.z - pl.pos.z) > 5) continue;
       const h = n.height || 1.2;
-      out.push({ o: n, kind: 'npc', px: n.pos.x, py: n.pos.y + A.npc[0] * h, pz: n.pos.z, R: A.npc[1], range: TC.npcRange, x: n.pos.x, y: n.pos.y, z: n.pos.z, h: h + 0.3 });
+      cand(out, n, 'npc', n.pos.x, n.pos.y + A.npc[0] * h, n.pos.z, A.npc[1], TC.npcRange, n.pos.x, n.pos.y, n.pos.z, h + 0.3);
     }
     // use portals (S-026, W.portals how 'use'): offered while open or locked (js/portals.js portalState). One standing on
     // an interactable (the well, a door) takes its place, aim and reach; while hidden, that interactable is as shipped
@@ -74,15 +98,19 @@ export const TargetingMixin = {
       if (Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5) continue;
       if (it.kind === 'chest' && (S.chests[it.chest.id] || it.chest._opening)) continue;   // open, or in its lid beat
       const a = A[it.kind] || [0.8, 0.5];
-      const k = ports.length ? ports.findIndex((p) => Math.abs(p.x - it.x) < 0.01 && Math.abs(p.z - it.z) < 0.01) : -1;
-      const port = k >= 0 ? ports.splice(k, 1)[0] : null;
-      out.push({ o: port || it, kind: port ? 'portal' : it.kind, px: it.x, py: it.y + a[0], pz: it.z, R: a[1], range: it.r, x: it.x, y: it.y, z: it.z, h: it.h });
+      let port = null;
+      for (let k = 0; k < ports.length; k++) {
+        const p = ports[k];
+        if (Math.abs(p.x - it.x) < 0.01 && Math.abs(p.z - it.z) < 0.01) { port = p; ports.splice(k, 1); break; }
+      }
+      cand(out, port || it, port ? 'portal' : it.kind, it.x, it.y + a[0], it.z, a[1], it.r, it.x, it.y, it.z, it.h);
     }
     // a use portal on nothing (the lighthouse door, the root-gate): aimed like a door
     for (const p of ports) {
       const a = A.portal || A.door, y = p.y ?? this.world.ground(p.x, p.z);
-      out.push({ o: p, kind: 'portal', px: p.x, py: y + a[0], pz: p.z, R: a[1], range: TC.portalRange || 1.6, x: p.x, y, z: p.z, h: 2.2 });
+      cand(out, p, 'portal', p.x, y + a[0], p.z, a[1], TC.portalRange || 1.6, p.x, y, p.z, 2.2);
     }
+    ports.length = 0;
     // a boss napping for a rematch (fight.js): woken with Use, never by walking in; or a boss sitting after its handover
     // (S-005, S-045): Talk. Aimed at its body (TUNE.combat.aimPts.guardian: fraction of its height,
     // radius), offered within its own radius + guardianRange
@@ -90,7 +118,7 @@ export const TargetingMixin = {
       const b = this.bosses[id];
       if (!(b.sat || (b.rematch && b.state === 'sleep')) || Math.abs(b.pos.x - pl.pos.x) > 6 || Math.abs(b.pos.z - pl.pos.z) > 6) continue;
       const a = A.guardian, y = b.pos.y;
-      out.push({ o: b, kind: 'guardian', px: b.pos.x, py: y + a[0] * b.height, pz: b.pos.z, R: a[1], range: b.r + TC.guardianRange, x: b.pos.x, y, z: b.pos.z, h: b.height + 0.3 });
+      cand(out, b, 'guardian', b.pos.x, y + a[0] * b.height, b.pos.z, a[1], b.r + TC.guardianRange, b.pos.x, y, b.pos.z, b.height + 0.3);
     }
     // errand items picked up with Use (ERRANDS how 'use': Clover's rainbow shells, W.shells), offered like a chest while
     // the errand has them out. Items lit by walking past (Ribbit's parade lanterns) are never a Use target
@@ -99,47 +127,49 @@ export const TargetingMixin = {
       for (const sh of this.world[e.list] || []) {
         if (Math.abs(sh.x - pl.pos.x) > 5 || Math.abs(sh.z - pl.pos.z) > 5 || !errands.itemOut(S, e, sh.id)) continue;
         const a = A[e.item] || [0.25, 0.45];
-        out.push({ o: sh, kind: e.item, px: sh.x, py: sh.y + a[0], pz: sh.z, R: a[1], range: TC[e.item + 'Range'] || 1.6, x: sh.x, y: sh.y, z: sh.z, h: 0.8 });
+        cand(out, sh, e.item, sh.x, sh.y + a[0], sh.z, a[1], TC[e.item + 'Range'] || 1.6, sh.x, sh.y, sh.z, 0.8);
       }
     }
     // the landmark keepsakes not found yet (W.secrets, data.js SECRETS): read with Use, before and after the bloom
     if (S) for (const it of this.world.secrets || []) {
       if (Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5 || secrets.got(S, it.id)) continue;
       const a = A.secret || [0.25, 0.5];
-      out.push({ o: it, kind: 'secret', px: it.x, py: it.y + a[0], pz: it.z, R: a[1], range: TC.secretRange || 1.6, x: it.x, y: it.y, z: it.z, h: 0.8 });
+      cand(out, it, 'secret', it.x, it.y + a[0], it.z, a[1], TC.secretRange || 1.6, it.x, it.y, it.z, 0.8);
     }
     // the Catchers' reasons (W.reasons, S-004): the middle night-light, the door tally and the snow cradle answer Look,
     // before and after the bloom. Aimed 0.3 m up (the tally: at the decal's centre, its stored y)
     if (S) for (const it of this.world.reasons || []) {
       if (it.x == null || Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5 || !reasonFor(it)) continue;
       const py = it.kind === 'tally' ? it.y : it.y + 0.3;
-      out.push({ o: it, kind: 'reason', px: it.x, py, pz: it.z, R: 0.4, range: 1.6, x: it.x, y: it.y, z: it.z, h: it.kind === 'tally' ? 0.6 : 0.8 });
+      cand(out, it, 'reason', it.x, py, it.z, 0.4, 1.6, it.x, it.y, it.z, it.kind === 'tally' ? 0.6 : 0.8);
     }
     // the gem pouch at the centre of a thornvine ring (W.thorns, S-013): offered once its ring is cut, until it is opened
     // (S.chests[id]). Aimed at the pouch on its stump
     if (S) for (const it of this.world.thorns || []) {
       if (Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5 || !thornCut(S, it.id) || S.chests[it.id]) continue;
       const a = A.pouch || [0.42, 0.35];
-      out.push({ o: it, kind: 'pouch', px: it.x, py: it.y + a[0], pz: it.z, R: a[1], range: TC.pouchRange || 1.6, x: it.x, y: it.y, z: it.z, h: 0.8 });
+      cand(out, it, 'pouch', it.x, it.y + a[0], it.z, a[1], TC.pouchRange || 1.6, it.x, it.y, it.z, 0.8);
     }
     return out;
   },
-  /** angle (rad) from the ray (o, d) to the aim point and its distance, or null when out of range / blocked / behind */
+  /** angle (rad) from the ray (o, d) to the aim point and its distance ({ ang, dist }: a shared record, read it before
+   *  the next call), or null when out of range / blocked / behind */
   aimCheck(c, o, d, keep) {
     const pl = this.player;
-    const xz = Math.hypot(c.px - pl.pos.x, c.pz - pl.pos.z);
+    const qx = c.px - pl.pos.x, qz = c.pz - pl.pos.z, xz = Math.sqrt(qx * qx + qz * qz);
     if (xz > c.range + TC.rangeAdd + (keep ? TC.keepDist : 0)) return null;
     if (c.kind === 'chest' ? !frontOk(c, pl.pos.x, pl.pos.z) : !frontOk(c, o.x, o.z)) return null;
-    const dx = c.px - o.x, dy = c.py - o.y, dz = c.pz - o.z, dist = Math.hypot(dx, dy, dz) || 1e-3;
+    const dx = c.px - o.x, dy = c.py - o.y, dz = c.pz - o.z, dist = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-3;
     const ang = Math.acos(clamp((dx * d.x + dy * d.y + dz * d.z) / dist, -1, 1));
     const touch = this.input && this.input.lastDevice === 'touch' ? TC.touchTol : 1;
     const tol = clamp(Math.atan(c.R / dist) / D2R + TC.tolAdd, TC.tolMin, TC.tolCap) * touch * D2R + (keep ? TC.keepDeg * D2R : 0);
     if (ang > tol || !this.losClear(o, c, dist)) return null;
-    return { ang, dist };
+    _ac.ang = ang; _ac.dist = dist;
+    return _ac;
   },
   /** angle (rad) between the ray (o, d) and an interactable's aim point */
   rayAngle(c, o, d) {
-    const dx = c.px - o.x, dy = c.py - o.y, dz = c.pz - o.z, l = Math.hypot(dx, dy, dz) || 1e-3;
+    const dx = c.px - o.x, dy = c.py - o.y, dz = c.pz - o.z, l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-3;
     return Math.acos(clamp((dx * d.x + dy * d.y + dz * d.z) / l, -1, 1));
   },
   /** line of sight from the ray origin to (just short of) the aim point: terrain in 0.25 m steps, then collider cylinders.
@@ -154,8 +184,8 @@ export const TargetingMixin = {
     }
     if (!W.probeSegment) return true;
     _probe.terrain = false; _probe.water = false; _probe.decks = false; _probe.top = 'body';
-    const low = Math.max(this.player.pos.y + TV.eyeH, c.py) + 0.05;
-    _probe.ignore = (q) => Math.hypot(q.x - c.px, q.z - c.pz) < q.r + 0.15 || (q.y1 != null && q.y1 < low);
+    _lcLow = Math.max(this.player.pos.y + TV.eyeH, c.py) + 0.05; _lcX = c.px; _lcZ = c.pz;
+    _probe.ignore = losIgnore;
     const k = Math.max(0, (dist - 0.15) / dist);
     return W.probeSegment(o.x, o.y, o.z, o.x + (c.px - o.x) * k, o.y + (c.py - o.y) * k, o.z + (c.pz - o.z) * k, 0.02, _probe) >= 1;
   },
@@ -169,7 +199,8 @@ export const TargetingMixin = {
     const list = this.interactables(this._ilist || (this._ilist = []));
     const cur = this._tgt;
     let best = null, bestAng = Infinity, curHit = null;
-    for (const c of list) {
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
       const isCur = !!cur && cur.o === c.o;
       const r = this.aimCheck(c, _o, _d, isCur);
       if (!r) continue;
@@ -179,11 +210,12 @@ export const TargetingMixin = {
     }
     let pick = best;
     if (cur) {
-      if (curHit) { if (!best || best === curHit || best.ang > curHit.ang - TC.beatDeg * D2R) pick = curHit; cur.lostAt = null; }
-      else if (!best && list.some((c) => c.o === cur.o && Math.hypot(c.px - pl.pos.x, c.pz - pl.pos.z) <= c.range + TC.rangeAdd + TC.keepDist && this.rayAngle(c, _o, _d) <= TC.keepGrace * D2R)) {
+      // lostAt: −1 = not lost (a number field, never null: no boxing on this per-frame path)
+      if (curHit) { if (!best || best === curHit || best.ang > curHit.ang - TC.beatDeg * D2R) pick = curHit; cur.lostAt = -1; }
+      else if (!best && this.graceHolds(list, cur)) {
         // grace: the current target survives a short near-miss look-away while still in reach (no prompt flicker); a
         // snap turn drops it at once (nothing behind the view may answer E)
-        if (cur.lostAt == null) cur.lostAt = now;
+        if (cur.lostAt < 0) cur.lostAt = now;
         if (now - cur.lostAt < TC.keepT) return cur;
       }
     }
@@ -191,15 +223,27 @@ export const TargetingMixin = {
     if (!pick && tp) {
       let bd = Infinity;
       for (const c of list) {
-        const dx = c.px - pl.pos.x, dz = c.pz - pl.pos.z, d = Math.hypot(dx, dz), surf = d - c.R;
+        const dx = c.px - pl.pos.x, dz = c.pz - pl.pos.z, d = Math.sqrt(dx * dx + dz * dz), surf = d - c.R;
         if (surf > TC.tpNear || d > c.range + TC.rangeAdd || Math.abs(angDiff(pl.facing, yawOf(dx, dz))) > TC.tpNearDeg * D2R || !frontOk(c, pl.pos.x, pl.pos.z)) continue;
         if (surf < bd) { bd = surf; pick = c; }
       }
       if (pick) { pick.ang = null; pick.dist = bd; }
     }
     if (!pick) { this._tgt = null; return null; }
-    if (cur && cur.o === pick.o) { Object.assign(cur, pick, { lostAt: null }); return cur; }
-    return (this._tgt = this.labelTarget({ ...pick, lostAt: null, since: now }));
+    if (cur && cur.o === pick.o) { copyCand(cur, pick); cur.lostAt = -1; return cur; }
+    const t = copyCand({ o: null, kind: '', px: 0, py: 0, pz: 0, R: 0, range: 0, x: 0, y: 0, z: 0, h: 0, ang: 0, dist: 0, lostAt: -1, since: now, verb: '', name: '', label: '', key: '' }, pick);
+    return (this._tgt = this.labelTarget(t));
+  },
+  /** the held target's grace test: still listed, in reach (+keepDist) and the look within keepGrace of it */
+  graceHolds(list, cur) {
+    const pl = this.player;
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      if (c.o !== cur.o) continue;
+      const dx = c.px - pl.pos.x, dz = c.pz - pl.pos.z;
+      if (Math.sqrt(dx * dx + dz * dz) <= c.range + TC.rangeAdd + TC.keepDist && this.rayAngle(c, _o, _d) <= TC.keepGrace * D2R) return true;
+    }
+    return false;
   },
   /** prompt data for the HUD: verb + name ('Talk · Elder Shellby'); key = the action token (C7) WP6 turns into a glyph */
   labelTarget(t) {
@@ -245,7 +289,8 @@ export const TargetingMixin = {
   lockValid(t) {
     if (!t) return false;
     if (isBoss(t)) return !!(this.fight && this.fight.boss === t && !t.dying && this.fight.phase !== 'won');
-    return !!(t.alive && !t.removed && t.targetable !== false && this.enemies.includes(t));
+    // Enemy.remove() marks removed, and every way out of game.enemies goes through it: no O(n) includes per frame
+    return !!(t.alive && !t.removed && t.targetable !== false);
   },
   /** lock candidates: { o, ang (deg off the crosshair ray, 3D), yawOff (deg, + = left), dist (m from Pip), score }; the
    *  angles are measured from the crosshair ray's origin (lockEye: TP the camera), LOS from Pip's eye.
@@ -256,9 +301,9 @@ export const TargetingMixin = {
     dir3(v.yaw, v.pitch, _d);
     const add = (t, boss) => {
       if (t === o.exclude) return;
-      const p = this.lockPoint(t, _p), dx = p.x - e.x, dy = p.y - e.y, dz = p.z - e.z, dist = Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z);
+      const p = this.lockPoint(t, _p), dx = p.x - e.x, dy = p.y - e.y, dz = p.z - e.z, qx = p.x - pl.pos.x, qz = p.z - pl.pos.z, dist = Math.sqrt(qx * qx + qz * qz);
       if (!boss && dist > range) return;
-      const ang = Math.acos(clamp((dx * _d.x + dy * _d.y + dz * _d.z) / (Math.hypot(dx, dy, dz) || 1), -1, 1)) * R2D;
+      const ang = Math.acos(clamp((dx * _d.x + dy * _d.y + dz * _d.z) / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1), -1, 1)) * R2D;
       const yawOff = angDiff(v.yaw, yawOf(dx, dz)) * R2D;
       const inCone = Math.abs(yawOff) <= cone || (dist <= near && Math.abs(yawOff) <= nearCone) || (boss && o.bossAnywhere);
       if (!inCone || !this.lockLos(t)) return;
@@ -340,7 +385,7 @@ export const TargetingMixin = {
       this.setLock(next ? next.o : null, L.src);
       return;
     }
-    const p = this.lockPoint(t, _p), d = Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z), e = this.lockEye(_se), bearing = yawOf(p.x - e.x, p.z - e.z);
+    const p = this.lockPoint(t, _p), qx = p.x - pl.pos.x, qz = p.z - pl.pos.z, d = Math.sqrt(qx * qx + qz * qz), e = this.lockEye(_se), bearing = yawOf(p.x - e.x, p.z - e.z);
     if (!isBoss(t) && d > TC.lockBreak) { this.releaseLock(); return; }
     if (!this.playing) return;                         // dialogue / menus / cutscenes: the lock waits
     L.losT = this.lockLos(t) ? 0 : L.losT + dt;
@@ -357,7 +402,7 @@ export const TargetingMixin = {
   lockAngle(t) {
     const e = this.lockEye(_e), p = this.lockPoint(t, _p), dx = p.x - e.x, dy = p.y - e.y, dz = p.z - e.z;
     dir3(this.view.yaw, this.view.pitch, _d);
-    return Math.acos(clamp((dx * _d.x + dy * _d.y + dz * _d.z) / (Math.hypot(dx, dy, dz) || 1), -1, 1)) * R2D;
+    return Math.acos(clamp((dx * _d.x + dy * _d.y + dz * _d.z) / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1), -1, 1)) * R2D;
   },
   /** TP lock framed by WP1 (lockFramed: mouse X / the stick no longer turn the camera): a quick horizontal mouse flick
    *  (counts) or a horizontal stick flick switches the lock toward that side (look mod, observes). The stick counts
@@ -365,7 +410,7 @@ export const TargetingMixin = {
    *  or down to look at a leaping boss never switches) */
   lockFlick(Lk) {
     const L = this.lockS(), v = this.view, st = this.input && this.input.lookStick;
-    const hx = st && st.m > 0 ? (Math.abs(st.x) / (Math.hypot(st.x, st.y) || 1)) * st.m : 0; // horizontal stick magnitude
+    const hx = st && st.m > 0 ? (Math.abs(st.x) / (Math.sqrt(st.x * st.x + st.y * st.y) || 1)) * st.m : 0; // horizontal stick magnitude
     if (!v.lockTarget || v.mode !== 'tp' || !this.playing || !this.lockFramed()) { L.flickAcc = 0; L.flickT = 0; L.padPrev = hx; return; }
     // + = mouse right, as the hand moved: the look delta carries the invertX sign, a pick on the screen must not (the
     // stick below is read raw for the same reason, so padInvertX does not turn it either)
@@ -392,7 +437,7 @@ export const TargetingMixin = {
   lockIntent(it, canAct) {
     const t = this.view.lockTarget;
     if (!t || it.mode !== 'tp' || !canAct || !this.lockValid(t)) return;
-    const pl = this.player, p = this.lockPoint(t, _p), tr = _hb.r || 0.4, dx = p.x - pl.pos.x, dz = p.z - pl.pos.z, d = Math.hypot(dx, dz);
+    const pl = this.player, p = this.lockPoint(t, _p), tr = _hb.r || 0.4, dx = p.x - pl.pos.x, dz = p.z - pl.pos.z, d = Math.sqrt(dx * dx + dz * dz);
     if (d < 0.05) return;
     const yaw = yawOf(dx, dz);
     it.bodyYaw = yaw; it.faceYaw = yaw;
@@ -400,12 +445,12 @@ export const TargetingMixin = {
     if (!(it.ml > 0) || !this.lockFramed()) return;
     const a = angDiff(it.lookYaw, yaw), c = Math.cos(a), s = Math.sin(a);                 // camera → target basis
     const mx = it.mx * c + it.mz * s, mz = it.mz * c - it.mx * s, ux = dx / d, uz = dz / d, vs = TM.run * TM.strafeK;
-    let rad = mx * ux + mz * uz, tx = mx - ux * rad, tz = mz - uz * rad, tl = Math.hypot(tx, tz);
+    let rad = mx * ux + mz * uz, tx = mx - ux * rad, tz = mz - uz * rad, tl = Math.sqrt(tx * tx + tz * tz);
     const tmax = (TC.lockOrbit * D2R * d) / vs;                                           // orbit rate cap
     if (tl > tmax) { tx *= tmax / tl; tz *= tmax / tl; tl = tmax; }
     if (rad > 0) rad *= clamp((d - tr - pl.r) / TC.lockStop, 0, 1);                       // contact: stop walking in
     rad += tl * Math.tan((0.5 * STEP * tl * vs) / Math.max(d, 0.5));                      // circle-strafe lean
-    it.mx = tx + ux * rad; it.mz = tz + uz * rad; it.ml = Math.min(1, Math.hypot(it.mx, it.mz));
+    it.mx = tx + ux * rad; it.mz = tz + uz * rad; it.ml = Math.min(1, Math.sqrt(it.mx * it.mx + it.mz * it.mz));
   },
   /** boss fight started: auto-lock per settings.autoLockBosses (auto = pad / touch players) */
   autoLockBoss() {
@@ -423,8 +468,9 @@ export const TargetingMixin = {
     const lim = Math.cos(TC.frictionDeg * D2R);
     for (const en of this.enemies) {
       if (!en.alive) continue;
-      const p = this.lockPoint(en, _p), dx = p.x - e.x, dy = p.y - e.y, dz = p.z - e.z, l = Math.hypot(dx, dy, dz);
-      if (Math.hypot(p.x - pl.x, p.y - pl.y, p.z - pl.z) > TC.frictionRange || l < 1e-3) continue;   // range from Pip
+      const p = this.lockPoint(en, _p), dx = p.x - e.x, dy = p.y - e.y, dz = p.z - e.z, l = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      const fx = p.x - pl.x, fy = p.y - pl.y, fz = p.z - pl.z;
+      if (Math.sqrt(fx * fx + fy * fy + fz * fz) > TC.frictionRange || l < 1e-3) continue;   // range from Pip
       if ((dx * _d.x + dy * _d.y + dz * _d.z) / l >= lim) { Lk.dyaw *= TC.friction; Lk.dpitch *= TC.friction; return; }
     }
   },
@@ -441,7 +487,7 @@ export const TargetingMixin = {
     let best = null, bd = Infinity;
     for (const en of this.enemies) {
       if (!en.alive || en.removed || en.spawnT < 0.5 || en.emerging || en.targetable === false) continue;
-      const p = this.lockPoint(en, _p), dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz), off = Math.abs(angDiff(v.yaw, yawOf(dx, dz)));
+      const p = this.lockPoint(en, _p), dx = p.x - e.x, dz = p.z - e.z, d = Math.sqrt(dx * dx + dz * dz), off = Math.abs(angDiff(v.yaw, yawOf(dx, dz)));
       if (d > TC.faceRange || off > TC.faceDeg * D2R || !this.lockLos(en)) continue;
       if (off < bd) { bd = off; best = en; }
     }

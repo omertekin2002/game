@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { view as T } from '../tune.js';
 import { damp, clamp, Ease } from '../util.js';
+const hyp2 = (x, z) => Math.sqrt(x * x + z * z);   // Math.hypot without its overflow care (hot paths)
 
 const D2R = Math.PI / 180;
 
@@ -111,7 +112,7 @@ export class FeelFP {
   }
   /** dash start: dir · (look forward / right) at the start */
   onDash(dirX, dirZ, f, r, t) {
-    const l = Math.hypot(dirX, dirZ) || 1, fwd = (dirX * f.x + dirZ * f.z) / l, lat = (dirX * r.x + dirZ * r.z) / l;
+    const l = hyp2(dirX, dirZ) || 1, fwd = (dirX * f.x + dirZ * f.z) / l, lat = (dirX * r.x + dirZ * r.z) / l;
     this.dash = { t, end: null, fwd, lat };
   }
   onDashEnd(t) { if (this.dash && this.dash.end == null) this.dash.end = t; }

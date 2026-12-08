@@ -16,19 +16,19 @@ import { Boss } from './bosses.js';
 import { U } from './toon.js';
 import { Halos } from './fx.js';
 import { buildMapCanvas } from './terrain.js';
-import { clamp, len2, Ease } from './util.js';
+import { clamp, Ease } from './util.js';
 import { view as TV } from './tune.js';
 import { Emitter, EV } from './events.js';
 import { MODULES } from './modules.js';
 import { settings } from './settings.js';
-import { CombatMixin } from './combat.js';
-import { TargetingMixin } from './targeting.js';
+import { CombatMixin, clearCombatScratch } from './combat.js';
+import { TargetingMixin, clearTargetScratch } from './targeting.js';
 import { InteractMixin } from './interact.js';
 import { FightMixin } from './fight.js';
 import { CutsceneMixin, SceneMixin } from './cutscenes.js';
 import { ToolMixin } from './tool-run.js';
 import { AmbientMixin } from './ambient.js';
-import { SpawnMixin } from './spawn.js';
+import { SpawnMixin, clearSpawnScratch } from './spawn.js';
 import { DebugMixin, frozenTick } from './debug/debug.js';
 
 // controls-card version: saves from before the first-person controls (no controlsV) see the new card once
@@ -89,6 +89,7 @@ export class Game {
     this.toolHeld = null;
     this.setupDebug();
     this._call('attach', this);
+    this._hookArr = null;   // a module may add hooks in attach: index them afresh
   }
   /** pointer lock lost while wanted (Esc, alt-tab): pause in free play; while busy (dialogue, cutscene, fade, dizzy,
    *  boss intro) the veil asks for a click, and pause opens as soon as play resumes if the lock is still missing */
@@ -101,11 +102,25 @@ export class Game {
   // ------------------------------------------------------------------ module host
   /** run one hook on every module; a throwing module never stops the loop (first 5 errors per module/hook logged) */
   _call(hook, a, b, c) {
-    for (const m of this.modules) {
-      const f = m[hook];
-      if (typeof f !== 'function') continue;
-      try { f.call(m, a, b, c); } catch (e) { this.modError(m, hook, e); }
+    // pre-indexed per hook: [module, fn] pairs, so each frame's ~7 hooks × 14 modules skip the megamorphic m[hook]
+    // lookups. The index rebuilds itself when game.modules changes (addModule; the in-page tests splice it directly)
+    const ms = this.modules;
+    if (ms !== this._hookArr || ms.length !== this._hookLen) this._indexHooks();
+    const L = this._hooks[hook] || this._hookList(hook);
+    for (let i = 0; i < L.length; i += 2) {
+      const m = L[i];
+      try { L[i + 1].call(m, a, b, c); } catch (e) { this.modError(m, hook, e); }
     }
+  }
+  /** drop the hook index (rebuilt on the next _call); the module list is read again then */
+  _indexHooks() {
+    this._hookArr = this.modules; this._hookLen = this.modules.length;
+    this._hooks = Object.create(null);
+  }
+  _hookList(hook) {
+    const L = [];
+    for (const m of this.modules) { const f = m && m[hook]; if (typeof f === 'function') L.push(m, f); }
+    return (this._hooks[hook] = L);
   }
   modError(m, hook, e) {
     const k = (m.name || '?') + '.' + hook, n = (this.modErrs.get(k) || 0) + 1;
@@ -115,6 +130,7 @@ export class Game {
   /** register a module at runtime (tests, late-loaded features) */
   addModule(m) {
     this.modules.push(m);
+    this._hookArr = null;   // re-index the hooks on the next _call
     if (typeof m.attach === 'function') { try { m.attach(this); } catch (e) { this.modError(m, 'attach', e); } }
     return m;
   }
@@ -208,6 +224,12 @@ export class Game {
       for (const n of old) if (n.root.parent) n.root.parent.remove(n.root);
     } else for (const n of old) if (!this.npcs.includes(n)) n.dispose();
     this._errandNpcs = null;   // interact.js errandNpc: looked up again in the new list
+    // world-bound caches and scratch lists: a freed World (realm swap) is never kept alive through them
+    this._thorns = null;
+    if (this._dyn) this._dyn.length = 0;
+    if (this._edyn) this._edyn.length = 0;
+    clearCombatScratch(); clearSpawnScratch(); clearTargetScratch();
+    if (this.view && this.view.tp && this.view.tp.clearCache) this.view.tp.clearCache();
     if (this.scenery) this.scenery.calm = this.calmFx();
     if (this.S && this.state === 'play' && prev) this.applyWorldState(true);
   }
@@ -266,6 +288,9 @@ export class Game {
     }
   }
   startSession(isNew) {
+    // Wave 3: the boot's late warm-up (main.js, perf.js warmLate) still running behind the title finishes here, at once,
+    // so the first play frame compiles nothing
+    if (this._finishWarm) this._finishWarm();
     const S = this.S;
     const W = this.world;
     // world state from save
@@ -335,7 +360,7 @@ export class Game {
   /** a boss sitting after its handover (S-005; Continue before it naps): the arena centre moved 3 m toward its entrance */
   satBoss(id) {
     const a = this.arenaOf(id), b = new Boss(id, a, { sat: true });
-    const dx = a.outside.x - a.x, dz = a.outside.z - a.z, l = Math.hypot(dx, dz) || 1;
+    const dx = a.outside.x - a.x, dz = a.outside.z - a.z, l = Math.sqrt(dx * dx + dz * dz) || 1;
     b.pos.set(a.x + (dx / l) * 3, a.h, a.z + (dz / l) * 3);
     b.prev.copy(b.pos);
     b.root.position.copy(b.pos);
@@ -417,23 +442,31 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ queries used by entities
+  // both lists (and their { x, z, r } records) are reused: valid until the next call, never kept by a caller
   dynamicColliders(pl) {
-    const out = this._dyn || (this._dyn = []);
+    const out = this._dyn || (this._dyn = []), pool = this._dynPool || (this._dynPool = []);
     out.length = 0;
     // a villager following Pip (Ribbit's parade) is not solid for him: he trails right behind, so Pip turning back in a
     // narrow spot would find the way out blocked (he also steps aside, npcs.js followUpdate)
-    for (const n of this.npcs) if (!n.follow) out.push({ x: n.pos.x, z: n.pos.z, r: n.r });
+    for (const n of this.npcs) if (!n.follow) out.push(rec(pool, out.length, n.pos.x, n.pos.z, n.r));
     // r2 actors: the boss body stays solid while it dies (until it is gone), sized to keep the FP eye out of its mesh
     const fb = this.fight && this.fight.boss;
-    if (fb && !fb.dead && fb.lift < 1) out.push({ x: fb.pos.x, z: fb.pos.z, r: fb.colliderR ?? fb.r * 0.85 });
-    for (const id in this.bosses) { const b = this.bosses[id]; if ((b.state === 'sleep' || b.sat) && b !== fb) out.push({ x: b.pos.x, z: b.pos.z, r: b.r }); }
+    if (fb && !fb.dead && fb.lift < 1) out.push(rec(pool, out.length, fb.pos.x, fb.pos.z, fb.colliderR ?? fb.r * 0.85));
+    for (const id in this.bosses) { const b = this.bosses[id]; if ((b.state === 'sleep' || b.sat) && b !== fb) out.push(rec(pool, out.length, b.pos.x, b.pos.z, b.r)); }
     return out;
   }
   enemyColliders(e) {
-    const out = this._edyn || (this._edyn = []);
+    const out = this._edyn || (this._edyn = []), pool = this._edynPool || (this._edynPool = []);
     out.length = 0;
     // a group (S-042 swarm) has no body at its centre: nothing bumps into it
-    for (const o of this.enemies) if (o !== e && o.alive && o.targetable !== false && !o.group && len2(o.pos.x - e.pos.x, o.pos.z - e.pos.z) < 2) out.push({ x: o.pos.x, z: o.pos.z, r: o.r * 0.8 });
+    const ex = e.pos.x, ez = e.pos.z, en = this.enemies;
+    for (let i = 0; i < en.length; i++) {
+      const o = en[i];
+      if (o !== e && o.alive && o.targetable !== false && !o.group) {
+        const dx = o.pos.x - ex, dz = o.pos.z - ez;
+        if (dx * dx + dz * dz < 4) out.push(rec(pool, out.length, o.pos.x, o.pos.z, o.r * 0.8));
+      }
+    }
     return out;
   }
   // ground surface queries live on the world (world-collide.js, WP3); these delegates keep the old Game API
@@ -523,11 +556,11 @@ export class Game {
     if (!talking) {
       for (const e of this.enemies) if (e.alive) { if (this.aiFrozen) frozenTick(e, dt); else e.update(dt); }
       for (const e of this.enemies) if (!e.alive && !e.removed) this.killEnemy(e);
-      this.enemies = this.enemies.filter((e) => !e.removed);
+      dropRemoved(this.enemies);   // in place: no new array per step
       for (const p of this.projectiles) if (p.alive) p.update(dt);
-      this.projectiles = this.projectiles.filter((p) => p.alive);
+      keepAlive(this.projectiles);
       for (const p of this.pickups) if (p.alive) p.update(dt);
-      this.pickups = this.pickups.filter((p) => p.alive);
+      keepAlive(this.pickups);
       this.updateFight(dt);
     } else {
       // talking / replay pauses these actors: settle their interpolation so they don't shimmer between prev and pos
@@ -610,7 +643,7 @@ export class Game {
     for (const id in this.bosses) this.bosses[id].render(alpha, t);
     for (const p of this.projectiles) p.render(alpha, t);
     for (const p of this.pickups) p.render(alpha, t);
-    this.scenery.update(dt);
+    if (!this.clock.hold) this.scenery.update(dt);
     this.animateSeeds(t);
     if (!this.clock.hold && !this.ui.dlg) { this.tickErrandFx(dt); this.tickSecretFx(dt); }
     // blob shadows: each actor's blob(out) says where and how big (or null); Pip's own only while the camera is out of
@@ -638,7 +671,14 @@ export class Game {
     // crosshair target (WP4), then the HUD frame: prompt, hearts, floaters, minimap, vignette, flash, boss bar (ui.js, WP6)
     this.target = this.findTarget();
     this.ui.frame(this, dt);
-    this.updateDebug(dt);
+    // the ?debug=1 readout (#debug) at 4 Hz: a text write per frame relaid the overlay 60 times a second. It writes at
+    // once when the readout turns on; dt adds up in between (the gizmo rebuild timer inside counts the same seconds)
+    if (G.debugOn) {
+      this._dbgDt = (this._dbgDt || 0) + dt;
+      const now = performance.now();
+      if (!this._dbgWas || now - (this._dbgAt || 0) >= 250) { this._dbgAt = now; this.updateDebug(this._dbgDt); this._dbgDt = 0; }
+    }
+    this._dbgWas = !!G.debugOn;
   }
 }
 
@@ -646,5 +686,26 @@ Object.assign(Game.prototype, CombatMixin, TargetingMixin, InteractMixin, FightM
 
 const _m = new THREE.Matrix4();
 const _blob = { x: 0, y: 0, z: 0, r: 0 };
+/** the pooled collider record i of pool, set to (x, z, r) */
+function rec(pool, i, x, z, r) {
+  let o = pool[i];
+  if (!o) pool[i] = o = { x: 0, z: 0, r: 0 };
+  o.x = x; o.z = z; o.r = r;
+  return o;
+}
+/** in-place compaction: drop the removed actors (order kept) */
+export function dropRemoved(a) {
+  let j = 0;
+  for (let i = 0; i < a.length; i++) { const o = a[i]; if (!o.removed) a[j++] = o; }
+  a.length = j;
+  return a;
+}
+/** in-place compaction: keep the live actors (order kept) */
+export function keepAlive(a) {
+  let j = 0;
+  for (let i = 0; i < a.length; i++) { const o = a[i]; if (o.alive) a[j++] = o; }
+  a.length = j;
+  return a;
+}
 /** an actor the step skipped renders at its sim pose for any alpha */
 function settle(o) { if (o.prev) o.prev.copy(o.pos); if (o.prevFacing !== undefined) o.prevFacing = o.facing; }

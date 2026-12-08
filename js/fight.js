@@ -142,7 +142,8 @@ export const FightMixin = {
         const d = len2(pl.pos.x - r.cx, pl.pos.z - r.cz);
         if (Math.abs(d - r.r) < r.width && !pl.invulnerable && !airborne) this.playerHurt(TA.bossDmg.ring, r.cx, r.cz, 8, 'ring');
       }
-      f.rings = f.rings.filter((r) => r.active);
+      // in place: no new array per step
+      { const R = f.rings; let j = 0; for (let i = 0; i < R.length; i++) if (R[i].active) R[j++] = R[i]; R.length = j; }
     } else if (f.phase === 'won') {
       f.wonT += dt;
       const v = this.vines[f.id];

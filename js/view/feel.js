@@ -15,9 +15,12 @@ import { FeelFP } from './rig-fp.js';
 import { Comfort } from './comfort.js';
 import { LockCam } from './lockon.js';
 import { Cine } from './shots.js';
+const hyp2 = (x, z) => Math.sqrt(x * x + z * z);   // Math.hypot without its overflow care (hot paths)
 
 const D2R = Math.PI / 180, TAU = Math.PI * 2;
 const r4 = (v) => +(+v).toFixed(4);
+/** the arena of boss id (fight.js arenaOf, else the world's table): hoisted, no closure per frame (fence) */
+const arenaOf = (g, id) => (g.arenaOf ? g.arenaOf(id) : g.world && g.world.arenas && g.world.arenas[id]);
 
 const feel = {
   name: 'wp1-feel',
@@ -92,11 +95,10 @@ const feel = {
    *  r + lock.gateIn within the gate's span (+ a soft margin), so it never ends up behind the vines */
   fence() {
     const g = this.game, tp = this.view.tp, V = g.vines;
-    const arena = (id) => (g.arenaOf ? g.arenaOf(id) : g.world && g.world.arenas && g.world.arenas[id]);
     let f = null;
     const fid = g.fight && g.fight.id;                          // the fight's own gate first (another may still be sinking)
-    if (V && fid && V[fid] && V[fid].k > 0.05) f = g.fight.arena || arena(fid);
-    else if (V) for (const id in V) { const v = V[id], a = arena(id); if (a && v && v.k > 0.05) { f = a; break; } }
+    if (V && fid && V[fid] && V[fid].k > 0.05) f = g.fight.arena || arenaOf(g, fid);
+    else if (V) for (const id in V) { const v = V[id]; if (!v || !(v.k > 0.05)) continue; const a = arenaOf(g, id); if (a) { f = a; break; } }
     if (!f) { tp.fence = null; return; }
     const F = tp.fence || (tp.fence = { x: 0, z: 0, r: 0, ang: 0, half: 0, soft: 0, top: 0, open: false });
     F.x = f.x; F.z = f.z; F.r = f.r + T.gate.r; F.ang = f.entAng; F.half = T.gate.half; F.soft = T.gate.soft; F.top = f.h + T.gate.top;
@@ -121,11 +123,11 @@ const feel = {
     const frozen = clock.hitStopT > 0 || clock.frozenFrame;
     if (!frozen) this.t += dt;
     const feet = pl.root.position;
-    if (this.lastFeet && Math.hypot(feet.x - this.lastFeet.x, feet.z - this.lastFeet.z) > 3) this.fp.reset(); // teleport / respawn
+    if (this.lastFeet && hyp2(feet.x - this.lastFeet.x, feet.z - this.lastFeet.z) > 3) this.fp.reset(); // teleport / respawn
     this.lastFeet = this.lastFeet || feet.clone(); this.lastFeet.copy(feet);
     const eb = Ease.inOutSine(view.blend), sw = view.shotW;
     const fpW = (1 - eb) * (1 - sw), tpW = eb * (1 - sw);
-    const vx = pl.vel.x, vz = pl.vel.y, speed = Math.hypot(vx, vz), rx = -Math.cos(view.yaw), rz = Math.sin(view.yaw);
+    const vx = pl.vel.x, vz = pl.vel.y, speed = hyp2(vx, vz), rx = -Math.cos(view.yaw), rz = Math.sin(view.yaw);
     const grounded = pl.grounded !== false && !((pl.alt ?? 0) > 0.05);
     const moving = pl.state === 'normal' || pl.state === 'attack' || pl.state === 'frozen';
     const sprintK = pl.sprint && grounded && pl.state === 'normal' ? clamp((speed - T.sprintMin) / (T.sprintFull - T.sprintMin), 0, 1) : 0;
@@ -164,9 +166,9 @@ const feel = {
     const dev = g.input && g.input.lastDevice;
     if (!S.get('tpAutoRecenter') || S.get('tpBodyFacesCamera') || v.mode !== 'tp' || v.blend < 1 || v.shotW > 0 || v.lockTarget) return;
     if ((dev !== 'pad' && dev !== 'touch') || this.lookIdle < R.idle || !g.playing || pl.state !== 'normal') return;
-    const sp = Math.hypot(pl.vel.x, pl.vel.y);
+    const sp = hyp2(pl.vel.x, pl.vel.y);
     if (sp < R.speed) return;
-    for (const e of g.enemies) if (e.alive && Math.hypot(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < R.near) return;
+    for (const e of g.enemies) if (e.alive && hyp2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < R.near) return;
     const d = angDiff(v.yaw + L.dyaw, Math.atan2(pl.vel.x, pl.vel.y));
     if (Math.abs(d) > R.back * D2R) return;
     // running forward-ish it follows; a sideways run drifts at a quarter (the stick is camera-relative: a full-rate drift

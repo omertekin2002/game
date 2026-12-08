@@ -6,7 +6,7 @@
 // dither. One draw per atlas. The sword cuts them (the same 3D swing test as the cuttables) and they regrow out of view.
 // No card texture (?noassets): the old grass-tuft mesh at 0.6× scale and a third of the density within 15 m.
 import * as THREE from 'three';
-import { U, gradientTex, toonMat } from '../toon.js';
+import { U, gradientTex, toonMat, patchToonRamp, patchPointLightSkip } from '../toon.js';
 import { Assets } from '../assets.js';
 import { propModel } from '../props.js';
 import { swordTest } from '../combat.js';
@@ -51,6 +51,39 @@ function groundTints(cardAvg) {
   return out;
 }
 const STRIDE = 12;   // per clump: x, y, z, rot, h, w, cell, r, g, b, flower (0/1), unused
+// view-cone packing: only the tiles the camera can see (the frustum's XZ cone, CONE_MARGIN wider) plus a full circle of
+// CONE_NEAR m round the eye (looking down, spinning) are packed; the cone is re-packed when the look turns by more than
+// half the margin or the eye moves REPACK_MOVE m (so a card beyond KEEP_PAD past the fade end can never come inside it)
+const D2R = Math.PI / 180, CONE_MARGIN = 30 * D2R, CONE_NEAR = 7, REPACK_MOVE = 1, KEEP_PAD = 1.2;
+const _cd = new THREE.Vector3(), _cr = new THREE.Vector3();
+/** the camera's XZ view cone → out { x, z, fx, fz, maxA (frustum half-angle, rad), full } (rays steeper than 40° down
+ *  land inside CONE_NEAR and are skipped; a ray sideways / back or through the zenith makes it a full circle) */
+function viewCone(cam, out) {
+  cam.getWorldDirection(_cd);
+  const fl = Math.sqrt(_cd.x * _cd.x + _cd.z * _cd.z);
+  out.x = cam.position.x; out.z = cam.position.z; out.maxA = 0;
+  let full = fl < 1e-3;
+  if (!full) {
+    out.fx = _cd.x / fl; out.fz = _cd.z / fl;
+    const tv = Math.tan(((cam.fov || 60) * D2R) / 2), th = tv * (cam.aspect || 1), q = cam.quaternion;
+    for (let e = 0; e < 4 && !full; e++) {
+      for (let i = 0; i <= 4; i++) {
+        const t = -1 + i * 0.5;
+        const sx = e === 0 ? -1 : e === 1 ? 1 : t, sy = e === 2 ? -1 : e === 3 ? 1 : t;
+        _cr.set(sx * th, sy * tv, -1).applyQuaternion(q);
+        const l = _cr.length(), h = Math.sqrt(_cr.x * _cr.x + _cr.z * _cr.z);
+        if (_cr.y < -0.643 * l) continue;
+        if (h < 0.05 * l) { full = true; break; }
+        const c = (_cr.x * out.fx + _cr.z * out.fz) / h;
+        if (c <= 0.05) { full = true; break; }
+        const a = Math.acos(Math.min(1, c));
+        if (a > out.maxA) out.maxA = a;
+      }
+    }
+  }
+  out.full = full || out.maxA + CONE_MARGIN >= Math.PI * 0.98;
+  return out;
+}
 
 /** tight rect (u0, v0, u1, v1 in texture space, flipY) of each named cell's main content: the largest run of non-empty
  *  columns (some cells carry a stray leaf from their neighbour) and the rows that hold it */
@@ -149,13 +182,19 @@ function cardMaterial(tex, rects) {
     // the interior colour so a card's edge never reads as a light fringe
     sh.fragmentShader = `
       uniform vec2 uNearFadeF; varying float vViewDepth;
-      float bayer4g(vec2 p) { ivec2 i = ivec2(mod(p, 4.0)); int idx = i.x + i.y * 4;
-        float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[idx] + 0.5) / 16.0; }
+      // the 4×4 Bayer matrix {0,8,2,10, 12,4,14,6, 3,11,1,9, 15,7,13,5}[x + 4y] by bit interleave (no local array: an
+      // indexed array lands in scratch memory on some GPUs)
+      float bayer4g(vec2 p) { ivec2 i = ivec2(mod(p, 4.0)); int a = i.x ^ i.y;
+        return float(((a & 1) << 3) | ((i.y & 1) << 2) | (a & 2) | ((i.y >> 1) & 1)) * 0.0625 + 0.03125; }
     ` + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         if (vViewDepth < uNearFadeF.y && smoothstep(uNearFadeF.x, uNearFadeF.y, vViewDepth) <= bayer4g(gl_FragCoord.xy)) discard;`)
       .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(0.45, 0.95, sampledDiffuseColor.a));');
+    // the terrain ramp in ALU (the same values as gradientTex('terrain'), no texture fetch per light)
+    patchToonRamp(sh, 'terrain');
+    // at night the lamps and Pip's light: a card outside a light's range skips it (it adds exactly 0 there)
+    patchPointLightSkip(sh);
   };
-  m.customProgramCacheKey = () => 'grassCards';
+  m.customProgramCacheKey = () => 'grassCards2';
   return m;
 }
 
@@ -163,6 +202,8 @@ export class NearGrass {
   constructor(game) {
     this.game = game; this.W = game.world; this.on = true;
     this.tiles = new Map(); this.active = []; this.center = null; this.dirty = true; this.cuts = 0; this.regrowT = 0;
+    this.cutTiles = new Set();   // tiles holding cut cards (regrow() walks only these)
+    this.cone = { x: 0, z: 0, fx: 0, fz: 1, maxA: 0, full: true }; this.pack = null;   // the view cone now / at the last pack
     const scene = game.scene;
     const gTex = Assets.billboards.grass_cards, gAt = Assets.atlas.grass_cards;
     const fTex = Assets.billboards.flower_cards, fAt = Assets.atlas.flower_cards;
@@ -198,12 +239,12 @@ export class NearGrass {
   }
   setEnabled(on) { this.on = !!on; if (!on) this.hideAll(); else this.dirty = true; }
   hideAll() { for (const s of this.sets) s.mesh.visible = false; if (this.blades) this.blades.mesh.visible = false; }
-  clear() { this.hideAll(); this.center = null; }
+  clear() { this.hideAll(); this.center = null; this.pack = null; }
   /** S-020: grow from W from now on (its splat layers, paths and bridges): the old world's tiles are dropped, their cut
    *  cards with them, and the next frame fills the cards from W. The card meshes stay (sized by the radius, not the world) */
   setWorld(W) {
     this.W = W;
-    this.tiles.clear(); this.active = [];
+    this.tiles.clear(); this.active = []; this.cutTiles.clear(); this.pack = null;
     this.hideAll(); this.center = null; this.dirty = true;
   }
   info() {
@@ -247,7 +288,14 @@ export class NearGrass {
       if (!isFlower && r3 > flowerP + grassP) continue;
       // inside a solid collider (house plinth, rock, trunk): no grass
       W.nearColliders(x, z, 0.3, near);
-      if (near.some((c) => c.active !== false && (c.x - x) ** 2 + (c.z - z) ** 2 < (c.r + 0.05) ** 2)) continue;
+      let inside = false;
+      for (let k = 0; k < near.length; k++) {
+        const c = near[k];
+        if (c.active === false) continue;
+        const dx = c.x - x, dz = c.z - z, rr = c.r + 0.05;
+        if (dx * dx + dz * dz < rr * rr) { inside = true; break; }
+      }
+      if (inside) continue;
       const r4 = hash2(i * 31 + ti, tj * 17 - i, 14), r5 = hash2(i * 3 - ti, tj + i * 29, 15);
       let cell, hr;
       if (isFlower) { cell = Math.floor(r4 * 4) % 4; hr = H.flower; }
@@ -259,18 +307,17 @@ export class NearGrass {
         hr = H[GRASS_CELLS[cell]];
       }
       const h = hr[0] + (hr[1] - hr[0]) * r5;
-      const tint = [0, 0, 0];
-      const TN = this.tint;
-      for (let c = 0; c < 3; c++) tint[c] = (TN.grass[c] * o.g + TN.forest[c] * o.f + TN.meadow[c] * o.m) * (0.92 + 0.16 * hash2(i, ti + tj, 17));
-      if (isFlower) for (let c = 0; c < 3; c++) tint[c] = 0.75 + 0.25 * tint[c];
-      (isFlower ? f : g).push(x, o.y - 0.03, z, r1 * 6.283 + r2 * 3.1, h, 0, cell, tint[0], tint[1], tint[2], isFlower ? 1 : 0, 0);
+      const TG = this.tint.grass, TF = this.tint.forest, TM = this.tint.meadow, tk = 0.92 + 0.16 * hash2(i, ti + tj, 17);
+      let t0 = (TG[0] * o.g + TF[0] * o.f + TM[0] * o.m) * tk, t1 = (TG[1] * o.g + TF[1] * o.f + TM[1] * o.m) * tk, t2 = (TG[2] * o.g + TF[2] * o.f + TM[2] * o.m) * tk;
+      if (isFlower) { t0 = 0.75 + 0.25 * t0; t1 = 0.75 + 0.25 * t1; t2 = 0.75 + 0.25 * t2; }
+      (isFlower ? f : g).push(x, o.y - 0.03, z, r1 * 6.283 + r2 * 3.1, h, 0, cell, t0, t1, t2, isFlower ? 1 : 0, 0);
     }
     t = { ti, tj, key, used: this.game.time, data: [new Float32Array(g), new Float32Array(f)], cutT: [new Float32Array(g.length / STRIDE), new Float32Array(f.length / STRIDE)], slots: [null, null] };
     this.tiles.set(key, t);
     if (this.tiles.size > 320) {   // forget the oldest tiles (their cut state goes with them: they regrow)
       const keep = new Set((this.want || []).map((w) => w[0] * 4096 + w[1]));
       const old = [...this.tiles.values()].filter((o2) => !keep.has(o2.key)).sort((a, b) => a.used - b.used).slice(0, 80);
-      for (const o2 of old) this.tiles.delete(o2.key);
+      for (const o2 of old) { this.tiles.delete(o2.key); this.cutTiles.delete(o2); }
     }
     return t;
   }
@@ -289,7 +336,7 @@ export class NearGrass {
       this.center = [ti, tj]; this.dirty = false;
       const R = T.radius + S * 0.75, n = Math.ceil(R / S) + 1, want = [], ring = [];
       for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
-        const cx = (ti + i + 0.5) * S - cam.position.x, cz = (tj + j + 0.5) * S - cam.position.z, d = Math.hypot(cx, cz);
+        const cx = (ti + i + 0.5) * S - cam.position.x, cz = (tj + j + 0.5) * S - cam.position.z, d = Math.sqrt(cx * cx + cz * cz);
         if (d <= R + S * 0.71) want.push([ti + i, tj + j, d]);
         else if (d <= R + S * 1.71) ring.push([ti + i, tj + j, d]);
       }
@@ -302,17 +349,32 @@ export class NearGrass {
       this.refill();
       return;
     }
-    if (!this.queue || !this.queue.length) return;
-    const t0 = performance.now();
-    let made = 0;
-    while (this.queue.length && performance.now() - t0 < T.budgetMs) {
-      const w = this.queue.shift();
-      if (this.tiles.has(w[0] * 4096 + w[1])) continue;
-      this.tile(w[0], w[1]);
-      if (this.missing > 0) { this.missing--; made++; }
+    if (this.queue && this.queue.length) {
+      const t0 = performance.now();
+      let made = 0;
+      while (this.queue.length && performance.now() - t0 < T.budgetMs) {
+        const w = this.queue.shift();
+        if (this.tiles.has(w[0] * 4096 + w[1])) continue;
+        this.tile(w[0], w[1]);
+        if (this.missing > 0) { this.missing--; made++; }
+      }
+      if (made) this.pendingFill = true;
+      if (this.pendingFill && (this.missing === 0 || this.frame - (this.lastFill || 0) >= T.refillEvery)) { this.refill(); return; }
     }
-    if (made) this.pendingFill = true;
-    if (this.pendingFill && (this.missing === 0 || this.frame - (this.lastFill || 0) >= T.refillEvery)) this.refill();
+    // the same window, another look: re-packed when the view cone left the packed one (a turn past half the margin, a
+    // wider cone) or the eye moved REPACK_MOVE m
+    if (this.cards && this.active.length && this.coneStale(cam)) this.fillCards();
+  }
+  /** true when the cards packed last no longer cover what `cam` can see (the cone is measured into this.cone) */
+  coneStale(cam) {
+    const P = this.pack;
+    if (!P) return true;
+    const C = viewCone(cam, this.cone), dx = C.x - P.x, dz = C.z - P.z;
+    if (dx * dx + dz * dz > REPACK_MOVE * REPACK_MOVE) return true;
+    if (P.full) return !C.full;                   // looking up again from a full circle: pack the cone (fewer cards)
+    if (C.full) return true;
+    const turn = Math.acos(Math.max(-1, Math.min(1, C.fx * P.fx + C.fz * P.fz)));
+    return turn + C.maxA > P.maxA + CONE_MARGIN * 0.5;
   }
   refill() {
     this.active = [];
@@ -321,15 +383,30 @@ export class NearGrass {
     if (this.cards) this.fillCards(); else this.fillBlades(this.game.camera);
   }
   fillCards() {
-    // a card that cannot come inside the fade end before the next refill (the camera moves ≤ about one tile before the
-    // window is re-listed) is not drawn at all: it would only be a zero-size instance (vertex work)
-    const cam = this.game.camera.position, cx = cam.x, cz = cam.z, keepR2 = (T.fade[1] + T.tile * 1.5) ** 2;
+    // a card that cannot come inside the fade end before the next pack (the eye moves ≤ REPACK_MOVE before the cards are
+    // re-packed) is not drawn at all: it would only be a zero-size instance (vertex work). Neither is a tile wholly
+    // outside the view cone (CONE_MARGIN wider than the frustum; a full circle within CONE_NEAR m)
+    const vc = viewCone(this.game.camera, this.cone), cx = vc.x, cz = vc.z, keepR = T.fade[1] + KEEP_PAD, keepR2 = keepR * keepR;
+    const pk = this.pack || (this.pack = {});
+    pk.x = vc.x; pk.z = vc.z; pk.fx = vc.fx; pk.fz = vc.fz; pk.maxA = vc.maxA; pk.full = vc.full;
+    const S = T.tile, tileR = S * 0.7072, half = vc.maxA + CONE_MARGIN, act = this.active, inView = this._inView || (this._inView = []);
+    inView.length = act.length;
+    for (let k = 0; k < act.length; k++) {
+      const t = act[k], dx = (t.ti + 0.5) * S - cx, dz = (t.tj + 0.5) * S - cz, d = Math.sqrt(dx * dx + dz * dz);
+      let v = d - tileR <= keepR;
+      if (v && !vc.full && d > CONE_NEAR + tileR) {
+        const ang = Math.acos(Math.max(-1, Math.min(1, (dx * vc.fx + dz * vc.fz) / d)));
+        v = ang - Math.asin(Math.min(1, tileR / d)) <= half;
+      }
+      inView[k] = v;
+    }
     this.sets.forEach((s, si) => {
       const a = s.geo.attributes, P = a.iPos.array, C = a.iCard.array, Tn = a.iTint.array, rects = s.rects;
       let n = 0;
-      for (const t of this.active) {
-        const d = t.data[si], cut = t.cutT[si], sl = t.slots[si] || (t.slots[si] = new Int32Array(d.length / STRIDE));
+      for (let k = 0; k < act.length; k++) {
+        const t = act[k], d = t.data[si], cut = t.cutT[si], sl = t.slots[si] || (t.slots[si] = new Int32Array(d.length / STRIDE));
         sl.fill(-1);
+        if (!inView[k]) continue;
         for (let i = 0, c = 0; i < d.length; i += STRIDE, c++) {
           if (n >= s.cap) break;
           if ((d[i] - cx) ** 2 + (d[i + 2] - cz) ** 2 > keepR2) continue;
@@ -355,7 +432,8 @@ export class NearGrass {
       const d = t.data[0], cut = t.cutT[0];
       for (let i = 0, c = 0; i < d.length; i += STRIDE, c++) {
         if (c % 3 || cut[c] > 0 || n >= B.cap) continue;
-        if ((d[i] - cam.position.x) ** 2 + (d[i + 2] - cam.position.z) ** 2 > 15 * 15) continue;
+        const ex = d[i] - cam.position.x, ez = d[i + 2] - cam.position.z;
+        if (ex * ex + ez * ez > 225) continue;
         q.setFromAxisAngle(up, d[i + 3]); p.set(d[i], d[i + 1] + 0.03, d[i + 2]); s.setScalar(T.blades * (0.8 + d[i + 4]));
         m.compose(p, q, s).toArray(arr, n * 16); n++;
       }
@@ -383,6 +461,7 @@ export class NearGrass {
           hb.x = d[i]; hb.z = d[i + 2]; hb.r = T.cutR; hb.y0 = d[i + 1]; hb.y1 = d[i + 1] + d[i + 4];
           if (!swordTest(hb, s)) continue;
           cut[c] = T.regrow[0] + (T.regrow[1] - T.regrow[0]) * hash2(c, t.key, 18);
+          this.cutTiles.add(t);
           n++;
           if (fx < T.clipFx && game.fx) { fx++; (game.fx.clippings || game.fx.leaves).call(game.fx, d[i], d[i + 1] + d[i + 4] * 0.6, d[i + 2], 3, si ? [0xffffff, 0xffe27a, 0x9ad04e] : [0x8cc63a, 0xb9f07a, 0x9ad04e]); }
           this.zero(t, si, c);
@@ -409,18 +488,21 @@ export class NearGrass {
   regrow(cam) {
     let any = false;
     const yaw = this.game.view.yaw, vx = Math.sin(yaw), vz = Math.cos(yaw), cosH = Math.cos(((this.game.view.fovH || 100) / 2 + 15) * Math.PI / 180);
-    for (const t of this.tiles.values()) {
+    // only the tiles holding cut cards (a tile leaves the set once all of its cards grew back)
+    for (const t of this.cutTiles) {
+      let left = 0;
       for (let si = 0; si < 2; si++) {
         const d = t.data[si], cut = t.cutT[si];
-        for (let i = 0, c = 0; i < cut.length; i++, c++) {
+        for (let c = 0; c < cut.length; c++) {
           if (cut[c] <= 0) continue;
           cut[c] = Math.max(0.001, cut[c] - 0.5);
-          if (cut[c] > 0.001) continue;
-          const dx = d[i * STRIDE] - cam.position.x, dz = d[i * STRIDE + 2] - cam.position.z, dd = Math.hypot(dx, dz);
-          if (dd < T.regrowNear || (dd < T.radius + 2 && dx * vx + dz * vz > cosH * dd)) continue;
+          if (cut[c] > 0.001) { left++; continue; }
+          const dx = d[c * STRIDE] - cam.position.x, dz = d[c * STRIDE + 2] - cam.position.z, dd = Math.sqrt(dx * dx + dz * dz);
+          if (dd < T.regrowNear || (dd < T.radius + 2 && dx * vx + dz * vz > cosH * dd)) { left++; continue; }
           cut[c] = 0; any = true;
         }
       }
+      if (!left) this.cutTiles.delete(t);
     }
     if (any) this.dirty = true;
   }

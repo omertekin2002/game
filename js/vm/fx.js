@@ -103,7 +103,10 @@ export class VmTrail {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 5;
     this.mesh.name = 'vm-trail';
-    this.s = [];        // samples { b: [x,y,z], t: [x,y,z], age }
+    // samples in a preallocated ring (oldest at head, n live): blade base, tip, age. Float64 like the old per-sample
+    // arrays, so the strip is the same to the bit; push writes in place (no object / arrays per sample)
+    this.sb = new Float64Array(TRAIL_MAX * 3); this.st = new Float64Array(TRAIL_MAX * 3); this.sa = new Float64Array(TRAIL_MAX);
+    this.head = 0; this.n = 0;
     this.life = 0.11;
     this.mesh.visible = false;
   }
@@ -115,22 +118,29 @@ export class VmTrail {
     this.uniforms.uEdge.value.set(shiny ? 0xc07a10 : 0xb8642a);
     this.peak = peak;
   }
-  clear() { this.s.length = 0; this.mesh.visible = false; }
+  clear() { this.n = 0; this.head = 0; this.mesh.visible = false; }
+  /** a new sample (blade base b, tip t); a full ring drops its oldest */
   push(b, t) {
-    this.s.push({ b: [b.x, b.y, b.z], t: [t.x, t.y, t.z], age: 0 });
-    if (this.s.length > TRAIL_MAX) this.s.shift();
+    let j;
+    if (this.n < TRAIL_MAX) { j = (this.head + this.n) % TRAIL_MAX; this.n++; }
+    else { j = this.head; this.head = (this.head + 1) % TRAIL_MAX; }
+    const o = j * 3, B = this.sb, T = this.st;
+    B[o] = b.x; B[o + 1] = b.y; B[o + 2] = b.z; T[o] = t.x; T[o + 1] = t.y; T[o + 2] = t.z;
+    this.sa[j] = 0;
   }
   /** age the samples (frozen: hold still through a hit-stop) and rebuild the strip */
   update(dt, frozen) {
-    const S = this.s;
-    if (!frozen) for (const s of S) s.age += dt;
-    while (S.length && S[0].age > this.life) S.shift();
-    const n = S.length;
+    const A = this.sa, B = this.sb, Tp = this.st;
+    if (!frozen) for (let i = 0, j = this.head; i < this.n; i++, j = (j + 1) % TRAIL_MAX) A[j] += dt;
+    while (this.n && A[this.head] > this.life) { this.head = (this.head + 1) % TRAIL_MAX; this.n--; }
+    const n = this.n;
     this.mesh.visible = n >= 2;
     if (n < 2) { this.mesh.geometry.setDrawRange(0, 0); return; }
-    for (let i = 0; i < n; i++) {
-      const s = S[i], k = Math.sqrt(Math.max(0, 1 - s.age / this.life)), u = i / (n - 1), a = this.peak * k * Math.min(1, u * 2.2);
-      this.pos.set(s.b, i * 6); this.pos.set(s.t, i * 6 + 3);
+    const P = this.pos;
+    for (let i = 0, j = this.head; i < n; i++, j = (j + 1) % TRAIL_MAX) {
+      const k = Math.sqrt(Math.max(0, 1 - A[j] / this.life)), u = i / (n - 1), a = this.peak * k * Math.min(1, u * 2.2);
+      const o = j * 3, q = i * 6;
+      P[q] = B[o]; P[q + 1] = B[o + 1]; P[q + 2] = B[o + 2]; P[q + 3] = Tp[o]; P[q + 4] = Tp[o + 1]; P[q + 5] = Tp[o + 2];
       this.uv[i * 4] = u; this.uv[i * 4 + 1] = 0; this.uv[i * 4 + 2] = u; this.uv[i * 4 + 3] = 1;
       this.al[i * 2] = a; this.al[i * 2 + 1] = a;
     }
@@ -177,6 +187,9 @@ export class VmSparks {
     this.mesh.name = 'vm-sparks';
     this.list = [];
     this.col = new THREE.Color();
+    this.wasLive = false;   // particles drawn last frame (an empty frame after an empty frame uploads nothing)
+    const at = g.attributes;
+    this.attrs = [at.position, at.aCol, at.aSize, at.aRect, at.aRot];
   }
   /** a particle in vm camera space: o = { cell, color, size, life, vx, vy, vz, grow, spin, g } */
   add(x, y, z, o = {}) {
@@ -202,10 +215,14 @@ export class VmSparks {
       this.r.set(A[s.cell] || A.sparkle_4, i * 4);
       this.rot[i] = s.rot;
     }
-    const g = this.mesh.geometry;
-    for (const k of ['position', 'aCol', 'aSize', 'aRect', 'aRot']) g.attributes[k].needsUpdate = true;
-    g.setDrawRange(0, L.length);
-    this.mesh.visible = L.length > 0;
+    const live = L.length > 0;
+    if (live || this.wasLive) {
+      const at = this.attrs;
+      for (let i = 0; i < at.length; i++) at[i].needsUpdate = true;
+      this.mesh.geometry.setDrawRange(0, L.length);
+    }
+    this.wasLive = live;
+    this.mesh.visible = live;
   }
 }
 

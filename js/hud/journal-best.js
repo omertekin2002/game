@@ -39,6 +39,7 @@ registerTab({
   id: 'bestiary',
   icon: 'icons_journal:tab_bestiary',
   glyph: '♞',
+  visible: () => true,
   render(S, el) {
     const E = entries(), rows = [], { n, total } = tally(S);
     let html = `<div class="jbcount">${esc(t('ui.best.count', { n, total }))}</div>`;

@@ -37,6 +37,7 @@ registerTab({
   id: 'items',
   icon: 'icons_journal:tab_items',
   glyph: '▣',
+  visible: () => true,
   render(S, el) {
     const L = itemsTab(S), rows = [], eq = items.equipped(S);
     let html = `<div class="jsec">${esc(t('ui.journal.sec.tools'))}</div><div class="jtools">`;

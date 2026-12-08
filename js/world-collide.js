@@ -117,6 +117,18 @@ const EYE_FIELDS = ['eye', 'eyeS', 'eyeAdd'];
 // the Great Tree's star outline: body band (m above its base), sample spacing on the mesh, vertex spacing at the rim,
 // gaps narrower than this closed, polar height-grid ring width, heights above armCap count as the trunk going up
 export const TREE_FIT = { band: [0.15, 1.1], sample: 0.12, rim: 0.22, gap: 0.6, dr: 0.25, armCap: 5.0 };
+/** treeFitFromModel's results by everything they are made from (treeFitKey), the last few; handed out as copies */
+const TREE_FIT_CACHE = new Map();
+function treeFitKey(meshes, T, base, height, scaleHeight) {
+  const parts = [JSON.stringify(TREE_FIT), T.x, T.z, base, height, scaleHeight];
+  for (const m of meshes) {
+    const g = m.geometry, pos = g.attributes.position, idx = g.index;
+    parts.push(g.uuid, pos.count, pos.version, idx ? idx.count + ':' + idx.version : '-', Array.prototype.join.call(m.matrixWorld.elements, ','));
+  }
+  return parts.join('|');
+}
+/** a fresh copy of a star fit (its own arrays: a world may stamp or bake its collider) */
+function cloneFit(f) { return Object.assign({}, f, { rad: f.rad.slice(), vx: f.vx.slice(), vz: f.vz.slice(), top: f.top.slice() }); }
 const DECK_STEP = 0.30;          // a bridge deck counts as ground once the feet are within this of it (one-way)
 /** a prop's collider declaration (addProp's o.collider), or null. combat.buildCuttables links bushes and pots to their
  *  live collider through the same field (prop.collider = c): a built collider (wp3) is not a declaration */
@@ -130,6 +142,80 @@ function specFor(c) {
   return Object.assign(k, d);
 }
 const _near = [], _gf = [], _ek = [], _sd = { nx: 0, nz: 0 };
+
+// ---- the collider grid (W.cHash): 4 m cells, a collider in every cell its bounding square touches, in push order. The
+// cells over the world (± CELL_PAD cells) are a flat array (no Map key hashing per lookup); a cell outside it lives in a
+// Map under util.js hashKey. Map-shaped reads (get(hashKey(a, b)), has, values, keys, entries, forEach, size) are kept
+// for debug code that walks the hash
+const CELL = 4, CELL_PAD = 16;
+export class CellGrid {
+  constructor(half) {
+    const h = Number.isFinite(half) ? Math.abs(half) : 0;
+    this.c0 = Math.floor(-h / CELL) - CELL_PAD;
+    this.c1 = Math.floor(h / CELL) + CELL_PAD;
+    this.w = this.c1 - this.c0 + 1;
+    this.cells = new Array(this.w * this.w).fill(null);
+    this.far = new Map();
+  }
+  /** the list of cell (a, b), or undefined */
+  at(a, b) {
+    const { c0, c1 } = this;
+    if (a >= c0 && a <= c1 && b >= c0 && b <= c1) return this.cells[(a - c0) * this.w + (b - c0)] || undefined;
+    return this.far.get(hashKey(a, b));
+  }
+  /** append c to cell (a, b) */
+  add(a, b, c) {
+    const { c0, c1 } = this;
+    if (a >= c0 && a <= c1 && b >= c0 && b <= c1) {
+      const k = (a - c0) * this.w + (b - c0), l = this.cells[k];
+      if (l) l.push(c); else this.cells[k] = [c];
+      return;
+    }
+    const key = hashKey(a, b), l = this.far.get(key);
+    if (l) l.push(c); else this.far.set(key, [c]);
+  }
+  /** add c to every cell its square (x ± e, z ± e) touches (the order rehash always used: a outer, b inner) */
+  addSquare(c, x, z, e) {
+    const x0 = Math.floor((x - e) / CELL), x1 = Math.floor((x + e) / CELL);
+    const z0 = Math.floor((z - e) / CELL), z1 = Math.floor((z + e) / CELL);
+    for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) this.add(a, b, c);
+  }
+  /** does pred(c) hold for some entry of a cell the square (x ± r, z ± r) touches? (entries may repeat across cells) */
+  some(x, z, r, pred) {
+    const x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL);
+    const z0 = Math.floor((z - r) / CELL), z1 = Math.floor((z + r) / CELL);
+    for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
+      const l = this.at(a, b);
+      if (l) for (let k = 0; k < l.length; k++) if (pred(l[k])) return true;
+    }
+    return false;
+  }
+  // Map-shaped reads
+  get(key) { const a = Math.floor(key / 4096) - 1024; return this.at(a, key - (a + 1024) * 4096 - 1024); }
+  has(key) { return this.get(key) !== undefined; }
+  set(key, list) {
+    const a = Math.floor(key / 4096) - 1024, b = key - (a + 1024) * 4096 - 1024, { c0, c1 } = this;
+    if (a >= c0 && a <= c1 && b >= c0 && b <= c1) this.cells[(a - c0) * this.w + (b - c0)] = list;
+    else this.far.set(key, list);
+    return this;
+  }
+  *entries() {
+    const { cells, c0, w } = this;
+    for (let k = 0; k < cells.length; k++) if (cells[k]) yield [hashKey(c0 + Math.floor(k / w), c0 + (k % w)), cells[k]];
+    yield* this.far.entries();
+  }
+  *keys() { for (const e of this.entries()) yield e[0]; }
+  *values() { for (const e of this.entries()) yield e[1]; }
+  [Symbol.iterator]() { return this.entries(); }
+  forEach(fn, self) { for (const [k, v] of this.entries()) fn.call(self, v, k, this); }
+  get size() { let n = this.far.size; for (const l of this.cells) if (l) n++; return n; }
+}
+/** the square half extent that holds collider c's footprint for a shapeDist query: its bounding radius, or a box's own
+ *  corner radius when that is larger (a declared box may carry a smaller r) */
+function extentOf(c) {
+  const b = c.shape === 'obb' ? Math.hypot(c.hx || 0, c.hz || 0) : 0;
+  return c.r > b ? c.r : b;
+}
 
 /** signed distance from (x, z) to the collider's footprint (< 0 inside); out.nx / nz = the outward unit normal */
 export function shapeDist(c, x, z, out = _sd) {
@@ -204,6 +290,10 @@ function pineSkirt() {
   return _pine || null;
 }
 const _canopy = {};
+/** the World's own hAt / slopeAt / walkable / bridgeAt (world.js fills it): walkMask inlines them only while they are */
+export const TERRAIN_BASE = {};
+/** buildWalk's prop footprints (solidShapes(true)) per prop, with the placement they were made for */
+const WALK_CACHE = new WeakMap();
 /** a tree kind's canopy underside (see CANOPY) measured from its built model at scale 1: { n, nr, dr, y (Float32Array
  *  n × nr: mesh y of the lowest point over node (k, j) = bearing 2πk/n, radius j·dr, flared outside the crown) }, or
  *  null when the model can't be read */
@@ -228,7 +318,7 @@ export function canopyOf(kind) {
       for (let a = 0; a <= k; a++) for (let b = 0; b <= k - a; b++) {
         const wa = 1 - (a + b) / k, wb = a / k, wc = b / k, y = t[1] * wa + t[4] * wb + t[7] * wc;
         if (y < yMin) continue;
-        const x = t[0] * wa + t[3] * wb + t[6] * wc, z = t[2] * wa + t[5] * wb + t[8] * wc, d = Math.hypot(x, z);
+        const x = t[0] * wa + t[3] * wb + t[6] * wc, z = t[2] * wa + t[5] * wb + t[8] * wc, d = radius2(x, z, dMin, dr);
         if (d < dMin) continue;
         const kk = Math.round(((Math.atan2(x, z) / TAU) * n + n)) % n, j = Math.round(d / dr), i = kk * nr + j;
         if (j < nr && y < raw[i]) raw[i] = y;
@@ -249,16 +339,46 @@ export function canopyOf(kind) {
     for (let i = 0; i < n * nr; i++) if (raw[i] < Infinity) src.push(i);
     if (src.length < 8) return null;
     const px = (i) => Math.sin((Math.floor(i / nr) / n) * TAU) * (i % nr) * dr, pz = (i) => Math.cos((Math.floor(i / nr) / n) * TAU) * (i % nr) * dr;
-    const sx = src.map(px), sz = src.map(pz), y = new Float32Array(n * nr);
+    // the minimum over the sources does not depend on their order: lowest first, and once a source's own height is
+    // already above the running minimum (by more than any rounding of flareUp below 0) no later source can win
+    src.sort((a, b) => raw[a] - raw[b] || a - b);
+    const sx = src.map(px), sz = src.map(pz), sy = src.map((i) => raw[i]), y = new Float32Array(n * nr), M = TM.eyeClear ?? 0.12;
     for (let i = 0; i < n * nr; i++) {
       const x = px(i), z = pz(i);
       let m = raw[i];
-      for (let q = 0; q < src.length; q++) { const v = raw[src[q]] + flareUp(Math.hypot(x - sx[q], z - sz[q]), TM.eyeClear ?? 0.12); if (v < m) m = v; }
+      for (let q = 0; q < src.length; q++) {
+        if (sy[q] > m + 1e-9) break;
+        const ex = x - sx[q], ez = z - sz[q], u = Math.sqrt(ex * ex + ez * ez);
+        // flareUp is non-decreasing and Math.sqrt is within ~1e-16 of Math.hypot: a source whose value from a slightly
+        // shorter distance is already past m (by more than any rounding) can't win, so the exact hypot is skipped
+        if (sy[q] + flareUp(u * (1 - 1e-12), M) > m + 1e-9) continue;
+        const v = sy[q] + flareUp(Math.hypot(ex, ez), M); if (v < m) m = v;
+      }
       y[i] = m;
     }
     _canopy[kind] = { n, nr, dr, y, rc };
   } catch (e) { _canopy[kind] = null; }
   return _canopy[kind];
+}
+/** Math.hypot(x, z) wherever canopyOf's sample decisions could see a difference (|d − dMin| or d / dr's distance to a
+ *  rounding midpoint within 1e-9), else the faster Math.sqrt(x² + z²) (within ~1e-16 of it): the same dMin test and
+ *  Math.round(d / dr) either way */
+function radius2(x, z, dMin, dr) {
+  const d = Math.sqrt(x * x + z * z), f = d / dr, fr = f - Math.floor(f);
+  if (Math.abs(d - dMin) > 1e-9 && Math.abs(fr - 0.5) > 1e-9 && fr > 1e-9 && fr < 1 - 1e-9 && Number.isFinite(f)) return d;
+  return Math.hypot(x, z);
+}
+/** c.canopy for a tree collider (kind's canopyOf): the measured grid when it is already known, else a getter that
+ *  measures it on the first read (the FP eye keep-out, eyeCeiling, debug) and then becomes a plain data field, so a
+ *  world builds without measuring three tree models (~60 ms the first time). Assign over it to replace it */
+function setCanopy(c, kind) {
+  if (_canopy[kind] !== undefined) { c.canopy = _canopy[kind]; return; }
+  const plain = (o, v) => Object.defineProperty(o, 'canopy', { value: v, writable: true, enumerable: true, configurable: true });
+  Object.defineProperty(c, 'canopy', {
+    enumerable: true, configurable: true,
+    get() { const v = canopyOf(kind); plain(this, v); return v; },
+    set(v) { plain(this, v); },
+  });
 }
 /** absolute y of a tree collider's canopy underside above (x, z) (bilinear on its polar grid, so continuous), or
  *  Infinity beyond the grid (where the flared ceiling is metres above any eye) */
@@ -293,8 +413,10 @@ export const WorldCollide = {
     return raw;
   },
   /** every static collider, fitted (heights are baked later): props by kind, buildings, chests, fence runs, rails,
-   *  the Great Tree, plus any raw collider of a kind not handled here (kept as it was pushed) */
-  solidShapes() {
+   *  the Great Tree, plus any raw collider of a kind not handled here (kept as it was pushed). walk (buildWalk): the
+   *  footprints only, for reading — a prop's parts are reused while its placement is unchanged (WALK_CACHE) and trees
+   *  carry no canopy; never hand these to anything that bakes or keeps them */
+  solidShapes(walk = false) {
     const out = [], raw = this.rawColliders(), blds = this.houses.concat(this.shop ? [Object.assign({ type: 'shop' }, this.shop)] : []);
     // buildings: our parts replace the generator's footprint circles near a building we have a table for
     const fitted = blds.filter((b) => b.collider || BUILDINGS[b.type || 'shop']);
@@ -338,21 +460,35 @@ export const WorldCollide = {
     // props: declared footprint (WP9), else FIT parts by kind, else the generator's circle; trees carry their canopy
     for (const p of this.props) {
       if (p.removed || !p.solid || !p.r) continue;
+      if (walk) {
+        const wk = WALK_CACHE.get(p);
+        if (wk && wk.x === p.x && wk.z === p.z && wk.rot === p.rot && wk.s === p.s && wk.r === p.r && wk.type === p.type && wk.col === p.collider && wk.eyeH === TV.eyeH) {
+          for (let q = 0; q < wk.shapes.length; q++) out.push(wk.shapes[q]);
+          continue;
+        }
+      }
       const d = declOf(p), s = p.s || 1;
       let parts = d && d.parts ? d.parts : d && (d.r != null || d.hx != null) ? null : FIT[p.type];
       if (!parts && (p.type === 'tree_pine' || p.type === 'tree_snow')) {
         const sk = pineSkirt(), clear = sk != null && (sk - COLLIDER_H[p.type].sink) * s >= TV.eyeH + PINE.clear;
         parts = [{ r: clear ? PINE.trunk : PINE.skirt, eye: 0.3 }];
       }
-      // the canopy's mesh base: scatter.composeFor sinks trees 0.08 (unscaled)
-      const cano = CANOPY.kinds[p.type] ? canopyOf(p.type) : null, cx = cano ? { canopy: cano, cy: p.y - 0.08 } : null;
+      // the canopy's mesh base: scatter.composeFor sinks trees 0.08 (unscaled). The canopy itself is measured on its
+      // first read (setCanopy); a kind whose measurement is known to have failed gets no canopy fields, as before
+      const cy = !walk && CANOPY.kinds[p.type] && _canopy[p.type] !== null ? p.y - 0.08 : null, n0 = out.length;
       if (!parts) {
         const c = { x: p.x, z: p.z, r: p.r, kind: p.type, prop: p, wp3: true, ps: s };
         if (d && d.shape === 'obb' && d.hx != null) { c.shape = 'obb'; c.hx = d.hx * s; c.hz = (d.hz ?? d.hx) * s; c.rot = p.rot || 0; }
-        out.push(cx ? Object.assign(c, cx) : c);
-        continue;
+        if (cy !== null) { c.canopy = null; c.cy = cy; setCanopy(c, p.type); }
+        out.push(c);
+      } else {
+        for (let i = 0; i < parts.length; i++) {
+          const c = part(p.type, p, p.x, p.z, p.rot || 0, s, parts[i], i === 0 && cy !== null ? { main: true, canopy: null, cy } : { main: i === 0 });
+          if (i === 0 && cy !== null) setCanopy(c, p.type);
+          out.push(c);
+        }
       }
-      parts.forEach((P, i) => out.push(part(p.type, p, p.x, p.z, p.rot || 0, s, P, i === 0 && cx ? Object.assign({ main: true }, cx) : { main: i === 0 })));
+      if (walk) WALK_CACHE.set(p, { x: p.x, z: p.z, rot: p.rot, s: p.s, r: p.r, type: p.type, col: p.collider, eyeH: TV.eyeH, shapes: out.slice(n0) });
     }
     // bridge rails: boxes along both rail lines, in pieces that follow the deck's arch
     for (const b of this.bridges) out.push(...this.railShapes(b));
@@ -427,22 +563,42 @@ export const WorldCollide = {
     const model = S && (S.glb ? S.glb.a : S.group);
     if (!model || !model.traverse || !model.updateWorldMatrix) return null;
     const base = T.y - 0.1, B0 = TREE_FIT.band[0], B1 = TREE_FIT.band[1];
+    if (model.updateMatrix) model.updateMatrix();
     model.updateWorldMatrix(true, true);          // parents first: nothing has rendered yet
     const meshes = [];
     model.traverse((m) => { if (m.isMesh && m.geometry && m.geometry.attributes.position) meshes.push(m); });
+    // the fit is a pure function of the meshes (geometry + world transform), the tree's place and the heights: a rebuild
+    // or a realm swap back home with the same model reuses it instead of sampling every triangle again
+    const key = treeFitKey(meshes, T, base, height, this.greatTree.scaleHeight);
+    const hit = TREE_FIT_CACHE.get(key);
+    if (hit) return [cloneFit(hit)];
+    // each mesh's vertices in the tree's frame (x, y above base, z), as the Float32 the per-triangle copy rounded them to,
+    // transformed once instead of once per triangle corner per pass; the triangle corner indices once
+    const wv = meshes.map((m) => {
+      const pos = m.geometry.attributes.position, e = m.matrixWorld.elements, V = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        V[i * 3] = e[0] * x + e[4] * y + e[8] * z + e[12] - T.x;
+        V[i * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13] - base;
+        V[i * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14] - T.z;
+      }
+      return V;
+    });
+    const wi = meshes.map((m) => {
+      const pos = m.geometry.attributes.position, idx = m.geometry.index, nt = idx ? idx.count / 3 : pos.count / 3, I = new Int32Array(Math.floor(nt) * 3);
+      for (let f = 0; f < I.length; f++) I[f] = idx ? idx.getX(f) : f;
+      return I;
+    });
     // triangles in world space, each sampled on a barycentric grid ≤ TREE_FIT.sample apart; fn(dx, dz, hy) per point
     const tri = new Float32Array(9);
     const eachPoint = (fn, hiCap, step = TREE_FIT.sample) => {
-      for (const m of meshes) {
-        const pos = m.geometry.attributes.position, idx = m.geometry.index, e = m.matrixWorld.elements;
-        const nt = idx ? idx.count / 3 : pos.count / 3;
+      for (let mi = 0; mi < meshes.length; mi++) {
+        const V = wv[mi], I = wi[mi], nt = I.length / 3;
         for (let f = 0; f < nt; f++) {
           let lo = Infinity, hi = -Infinity;
           for (let v = 0; v < 3; v++) {
-            const i = idx ? idx.getX(f * 3 + v) : f * 3 + v, x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-            tri[v * 3] = e[0] * x + e[4] * y + e[8] * z + e[12] - T.x;
-            tri[v * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13] - base;
-            tri[v * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14] - T.z;
+            const i = I[f * 3 + v] * 3;
+            tri[v * 3] = V[i]; tri[v * 3 + 1] = V[i + 1]; tri[v * 3 + 2] = V[i + 2];
             lo = Math.min(lo, tri[v * 3 + 1]); hi = Math.max(hi, tri[v * 3 + 1]);
           }
           if (hi < B0 - 0.01 || lo > hiCap) continue;
@@ -487,8 +643,10 @@ export const WorldCollide = {
     // pass 2: the spring arm's height grid (polar: n directions × dr rings) of everything over the outline, up to armCap
     const dr = TREE_FIT.dr, nr = Math.ceil((R + dr) / dr), top = new Float32Array(n * nr);
     eachPoint((dx, dz, hy) => {
-      const d = Math.sqrt(dx * dx + dz * dz), k = bin(dx, dz), j = Math.floor(d / dr);
-      if (j < nr && d <= rad[k] + dr) { const i = k * nr + j; if (hy > top[i]) top[i] = hy > TREE_FIT.armCap ? 1e3 : hy; }
+      const d = Math.sqrt(dx * dx + dz * dz), j = Math.floor(d / dr);
+      if (!(j < nr)) return;                      // beyond the grid: no bearing needed (atan2 only for points on it)
+      const k = bin(dx, dz);
+      if (d <= rad[k] + dr) { const i = k * nr + j; if (hy > top[i]) top[i] = hy > TREE_FIT.armCap ? 1e3 : hy; }
     }, TREE_FIT.armCap, TREE_FIT.dr * 0.8);
     // spread each cell to its neighbours (the arm's probe sphere spans more than one cell)
     const grow = new Float32Array(n * nr);
@@ -500,8 +658,11 @@ export const WorldCollide = {
     const vx = new Float32Array(n), vz = new Float32Array(n);
     for (let k = 0; k < n; k++) { const a = (k / n) * TAU; vx[k] = Math.sin(a) * rad[k]; vz[k] = Math.cos(a) * rad[k]; }
     const ht = height || this.greatTree.scaleHeight || H || COLLIDER_H.tree.h;
-    return [{ x: T.x, z: T.z, r: R, kind: 'tree', shape: 'star', n, rad, vx, vz, core: core - 0.05, nr, dr, top: grow, hx: 0, hz: 0, rot: 0,
-      wp3: true, y0: base, y1: base + ht, camTop: base + ht, rEye: R, fixed: true, th: ht }];
+    const fit = { x: T.x, z: T.z, r: R, kind: 'tree', shape: 'star', n, rad, vx, vz, core: core - 0.05, nr, dr, top: grow, hx: 0, hz: 0, rot: 0,
+      wp3: true, y0: base, y1: base + ht, camTop: base + ht, rEye: R, fixed: true, th: ht };
+    TREE_FIT_CACHE.set(key, cloneFit(fit));
+    if (TREE_FIT_CACHE.size > 4) TREE_FIT_CACHE.delete(TREE_FIT_CACHE.keys().next().value);
+    return [fit];
   },
   // ------------------------------------------------------------------ queries
   bridgeAt(x, z) {
@@ -593,21 +754,83 @@ export const WorldCollide = {
   buildWalk() {
     const { size, half } = this;
     const W = new Uint8Array(size * size);
-    for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
-      const x = i - half + 0.5, z = j - half + 0.5;
-      W[j * size + i] = this.walkable(x, z) ? 1 : 0;
-    }
-    for (const c of this.solidShapes()) {
+    W.set(this.walkMask());
+    for (const c of this.solidShapes(true)) {
       if (c.body === false || (c.prop && (c.prop.cuttable || c.prop.breakable)) || (c.part && c.part.y0 >= 1.0)) continue;
       const R = Math.ceil(c.r + 1.25), ci = Math.floor(c.x + half), cj = Math.floor(c.z + half);
-      for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
-        const i = ci + di, j = cj + dj;
-        if (i < 0 || j < 0 || i >= size || j >= size) continue;
-        if (shapeDist(c, i - half + 0.5, j - half + 0.5) < 0.25) W[j * size + i] = 0;
+      // shapeDist inlined for circles and boxes (the same arithmetic; a box's cos / sin once per collider); a cell already
+      // closed stays closed, so it is not measured again
+      const kind = c.shape === 'obb' ? 1 : c.shape === 'star' ? 2 : 0, cx = c.x, cz = c.z, cr = c.r;
+      const cs = kind === 1 ? Math.cos(c.rot || 0) : 0, sn = kind === 1 ? Math.sin(c.rot || 0) : 0, hx = c.hx, hz = c.hz;
+      for (let dj = -R; dj <= R; dj++) {
+        const j = cj + dj;
+        if (j < 0 || j >= size) continue;
+        const z = j - half + 0.5, dz = z - cz, row = j * size;
+        for (let di = -R; di <= R; di++) {
+          const i = ci + di;
+          if (i < 0 || i >= size || W[row + i] === 0) continue;
+          const x = i - half + 0.5;
+          let d;
+          if (kind === 0) { const dx = x - cx; d = Math.sqrt(dx * dx + dz * dz) - cr; }
+          else if (kind === 1) {
+            const dx = x - cx, lx = dx * cs - dz * sn, lz = dx * sn + dz * cs, qx = Math.abs(lx) - hx, qz = Math.abs(lz) - hz;
+            d = qx > 0 || qz > 0 ? Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) : qx > qz ? qx : qz;
+          } else d = shapeDist(c, x, z);
+          if (d < 0.25) W[row + i] = 0;
+        }
       }
     }
     this.walk = W;
     return W;
+  },
+  /** the terrain part of the walk grid (size × size, 1 = walkable at the cell centre: walkable(x, z) inlined, where
+   *  hAt / slopeAt sample exactly half way between the four corners). While generating it is kept for the terrain it
+   *  was made from (terrainV: computeSlope / flattenDisc bump it) and the bridges, so the later walk grids reuse it */
+  walkMask() {
+    const { size, half, n, H, S, bridges } = this;
+    const wm = this._wm;
+    if (this._gen && wm && wm.v === this.terrainV && wm.H === H && wm.S === S && wm.nb === bridges.length) return wm.m;
+    const M = new Uint8Array(size * size), nb = bridges.length;
+    if (this.hAt !== TERRAIN_BASE.hAt || this.slopeAt !== TERRAIN_BASE.slopeAt || this.walkable !== TERRAIN_BASE.walkable || this.bridgeAt !== TERRAIN_BASE.bridgeAt) {
+      for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) M[j * size + i] = this.walkable(i - half + 0.5, j - half + 0.5) ? 1 : 0;
+      return M;
+    }
+    // a bridge can only hold cells inside its end points' box grown by its half width (+ 1 m): rows outside every box
+    // skip the bridge test (a bridge with a non-finite field is always tested)
+    const bz0 = new Float64Array(nb), bz1 = new Float64Array(nb), bx0 = new Float64Array(nb), bx1 = new Float64Array(nb);
+    for (let q = 0; q < nb; q++) {
+      const b = bridges[q], e = b.w / 2 + 1, ex = b.ax + b.dx * b.len, ez = b.az + b.dz * b.len;
+      const ok = [b.ax, b.az, ex, ez, b.bx, b.bz, e].every(Number.isFinite);
+      bx0[q] = ok ? Math.min(b.ax, b.bx, ex) - e : -Infinity; bx1[q] = ok ? Math.max(b.ax, b.bx, ex) + e : Infinity;
+      bz0[q] = ok ? Math.min(b.az, b.bz, ez) - e : -Infinity; bz1[q] = ok ? Math.max(b.az, b.bz, ez) + e : Infinity;
+    }
+    const rowB = [];
+    for (let j = 0; j < size; j++) {
+      const z = j - half + 0.5;
+      rowB.length = 0;
+      for (let q = 0; q < nb; q++) if (z >= bz0[q] && z <= bz1[q]) rowB.push(q);
+      for (let i = 0; i < size; i++) {
+        const x = i - half + 0.5;
+        let onB = false;
+        for (let r = 0; r < rowB.length && !onB; r++) {
+          const q = rowB[r];
+          if (x < bx0[q] || x > bx1[q]) continue;
+          // bridgeAt's test: along the deck (t in [0, 1]) and within its half width
+          const b = bridges[q], dx = x - b.ax, dz = z - b.az, t = (dx * b.dx + dz * b.dz) / b.len;
+          if (t < 0 || t > 1) continue;
+          if (Math.abs(dx * -b.dz + dz * b.dx) > b.w / 2) continue;
+          onB = true;
+        }
+        if (onB) { M[j * size + i] = 1; continue; }
+        const k = j * n + i;
+        let a = H[k] + (H[k + 1] - H[k]) * 0.5, c = H[k + n] + (H[k + n + 1] - H[k + n]) * 0.5;
+        if (a + (c - a) * 0.5 < -0.4) continue;
+        a = S[k] + (S[k + 1] - S[k]) * 0.5; c = S[k + n] + (S[k + n + 1] - S[k + n]) * 0.5;
+        if (a + (c - a) * 0.5 < 0.84) M[j * size + i] = 1;
+      }
+    }
+    if (this._gen) this._wm = { v: this.terrainV, H, S, nb, m: M };
+    return M;
   },
   buildColliderHash() {
     const raw = this.rawColliders();
@@ -705,45 +928,73 @@ export const WorldCollide = {
     return best;
   },
   rehash() {
-    this.cHash = new Map();
-    this.colliders.forEach((c) => {
-      c.active = true;
-      const x0 = Math.floor((c.x - c.r) / 4), x1 = Math.floor((c.x + c.r) / 4);
-      const z0 = Math.floor((c.z - c.r) / 4), z1 = Math.floor((c.z + c.r) / 4);
-      for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
-        const key = hashKey(a, b);
-        let arr = this.cHash.get(key);
-        if (!arr) this.cHash.set(key, (arr = []));
-        arr.push(c);
-      }
-    });
+    const G = (this.cHash = new CellGrid(this.half));
+    this.colliders.forEach((c) => { c.active = true; G.addSquare(c, c.x, c.z, c.r); });
   },
   addDynamicCollider(c) {
     c.active = true;
     this.bakeCollider(c);
     this.colliders.push(c);
-    const x0 = Math.floor((c.x - c.r) / 4), x1 = Math.floor((c.x + c.r) / 4);
-    const z0 = Math.floor((c.z - c.r) / 4), z1 = Math.floor((c.z + c.r) / 4);
-    for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
-      const key = hashKey(a, b);
-      let arr = this.cHash.get(key);
-      if (!arr) this.cHash.set(key, (arr = []));
-      arr.push(c);
+    const G = this.cHash;
+    if (G instanceof CellGrid) G.addSquare(c, c.x, c.z, c.r);
+    else {
+      const x0 = Math.floor((c.x - c.r) / 4), x1 = Math.floor((c.x + c.r) / 4);
+      const z0 = Math.floor((c.z - c.r) / 4), z1 = Math.floor((c.z + c.r) / 4);
+      for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
+        const key = hashKey(a, b);
+        let arr = G.get(key);
+        if (!arr) G.set(key, (arr = []));
+        arr.push(c);
+      }
     }
     return c;
   },
-  /** active colliders whose hash cells overlap the square around (x, z) ± r; each once (query stamp, not includes) */
+  /** active colliders whose hash cells overlap the square around (x, z) ± r; each once (query stamp, not includes), in
+   *  cell order (x cells outer, z cells inner) and push order within a cell */
   nearColliders(x, z, r, out) {
     out.length = 0;
-    if (!this.cHash) return out;
+    const G = this.cHash;
+    if (!G) return out;
     const q = (this._qs = ((this._qs || 0) + 1) & 0x3fffffff) || (this._qs = 1);
     const x0 = Math.floor((x - r) / 4), x1 = Math.floor((x + r) / 4);
     const z0 = Math.floor((z - r) / 4), z1 = Math.floor((z + r) / 4);
-    for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
-      const arr = this.cHash.get(hashKey(a, b));
+    if (G instanceof CellGrid) {
+      const { cells, c0, c1, w } = G;
+      for (let a = x0; a <= x1; a++) {
+        const inA = a >= c0 && a <= c1, row = (a - c0) * w - c0;
+        for (let b = z0; b <= z1; b++) {
+          const arr = inA && b >= c0 && b <= c1 ? cells[row + b] : G.far.get(hashKey(a, b));
+          if (!arr) continue;
+          for (let k = 0; k < arr.length; k++) { const c = arr[k]; if (c.active && c._q !== q) { c._q = q; out.push(c); } }
+        }
+      }
+      return out;
+    }
+    for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {   // a plain Map someone assigned
+      const arr = G.get(hashKey(a, b));
       if (!arr) continue;
       for (const c of arr) if (c.active && c._q !== q) { c._q = q; out.push(c); }
     }
+    return out;
+  },
+  /** W.colliders.some(pred) for a pred that can only hold for a collider whose footprint comes within r of (x, z)
+   *  (shapeDist(c, x, z) < r, or its bounding circle within r). While generating it reads a grid of the colliders kept in
+   *  step with W.colliders (rebuilt when the array is replaced, extended when it grows), so placement loops don't scan
+   *  every collider; otherwise (and for anything else) the plain scan. Same answer either way */
+  collidersSome(x, z, r, pred) {
+    const C = this.colliders;
+    if (!this._gen) return C.some(pred);
+    let g = this._cq;
+    if (!g || g.list !== C || g.n > C.length) { g = this._cq = new CellGrid(this.half); g.list = C; g.n = 0; }
+    for (; g.n < C.length; g.n++) { const c = C[g.n]; g.addSquare(c, c.x, c.z, extentOf(c)); }
+    return g.some(x, z, r + 0.01, pred);
+  },
+  /** the colliders pred holds for, among those whose footprint comes within r of (x, z) (see collidersSome), in no
+   *  particular order and possibly repeated: for .some() over a candidate's neighbourhood */
+  collidersNear(x, z, r, pred) {
+    const out = [];
+    if (!this._gen) { for (const c of this.colliders) if (pred(c)) out.push(c); return out; }
+    this.collidersSome(x, z, r, (c) => { if (pred(c)) out.push(c); return false; });
     return out;
   },
   /**
@@ -759,35 +1010,29 @@ export const WorldCollide = {
   probeSegment(ax, ay, az, bx, by, bz, radius, opts) {
     if (typeof ax === 'object') { const a = ax, b = ay; radius = az; opts = bx; ax = a.x; ay = a.y; az = a.z; bx = b.x; by = b.y; bz = b.z; }
     if (radius == null) radius = 0.22;
-    const o = opts || {};
+    const o = opts || NO_OPTS;   // read only: the results go to opts when it is given
     const dx = bx - ax, dy = by - ay, dz = bz - az;
     let best = 1, kind = null, hitC = null;
     // terrain / water / decks: march at ≤ 0.25 m, then bisect the first crossing
     const useT = o.terrain !== false, useW = o.water !== false, useD = o.decks !== false && this.bridges.length > 0;
     if (useT || useW || useD) {
-      const clear = o.clear ?? 0.30, wy = o.waterY ?? 0.25;
-      const floor = (t) => {
-        const x = ax + dx * t, z = az + dz * t;
-        let f = -1e9, k = null;
-        if (useT) { f = this.hAt(x, z) + clear; k = 'terrain'; }
-        if (useW && wy > f) { f = wy; k = 'water'; }
-        if (useD) { const d = this.bridgeAt(x, z); if (d !== null && ay >= d - 0.05 && d + clear > f) { f = d + clear; k = 'deck'; } }
-        _fk = k;
-        return f;
-      };
-      const gap = (t) => ay + dy * t - floor(t);
+      // the probe's floor / gap are module functions over module state (_P), not closures: a probe allocates nothing
+      const P = _P;
+      P.W = this; P.ax = ax; P.ay = ay; P.az = az; P.dx = dx; P.dy = dy; P.dz = dz;
+      P.useT = useT; P.useW = useW; P.useD = useD; P.clear = o.clear ?? 0.30; P.wy = o.waterY ?? 0.25;
       const n = Math.max(4, Math.ceil(Math.hypot(dx, dy, dz) / 0.25));
-      if (gap(0) < 0) { best = 0; kind = _fk; }
+      if (probeGap(0) < 0) { best = 0; kind = _fk; }
       else {
         for (let i = 1; i <= n; i++) {
           const t = i / n;
-          if (gap(t) >= 0) continue;
+          if (probeGap(t) >= 0) continue;
           let lo = (i - 1) / n, hi = t;
-          for (let k = 0; k < 6; k++) { const m = (lo + hi) / 2; if (gap(m) < 0) hi = m; else lo = m; }
-          gap(hi); best = lo; kind = _fk;
+          for (let k = 0; k < 6; k++) { const m = (lo + hi) / 2; if (probeGap(m) < 0) hi = m; else lo = m; }
+          probeGap(hi); best = lo; kind = _fk;
           break;
         }
       }
+      P.W = null;
     }
     // collider cylinders / boxes
     if (o.colliders !== false && best > 0) {
@@ -829,6 +1074,20 @@ export const WorldCollide = {
   },
 };
 let _fk = null;
+const NO_OPTS = Object.freeze({});/** probeSegment's terrain / water / deck march state (one probe at a time: nothing in floor() probes) */
+const _P = { W: null, ax: 0, ay: 0, az: 0, dx: 0, dy: 0, dz: 0, useT: false, useW: false, useD: false, clear: 0, wy: 0 };
+/** the floor under the probe at t (terrain + clear, water, a deck the probe starts above); its kind in _fk */
+function probeFloor(t) {
+  const P = _P, W = P.W, x = P.ax + P.dx * t, z = P.az + P.dz * t;
+  let f = -1e9, k = null;
+  if (P.useT) { f = W.hAt(x, z) + P.clear; k = 'terrain'; }
+  if (P.useW && P.wy > f) { f = P.wy; k = 'water'; }
+  if (P.useD) { const d = W.bridgeAt(x, z); if (d !== null && P.ay >= d - 0.05 && d + P.clear > f) { f = d + P.clear; k = 'deck'; } }
+  _fk = k;
+  return f;
+}
+/** how far the probe at t is above its floor (< 0: below) */
+function probeGap(t) { return _P.ay + _P.dy * t - probeFloor(t); }
 const _iv = [0, 0], _ss = { nx: 0, nz: 0 };
 
 /** first t ∈ [0, tmax] where a sphere of radius R on the segment a + t·d touches a star collider (its outline grown by R,

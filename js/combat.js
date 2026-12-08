@@ -35,7 +35,7 @@ import { GATES, gateFlag } from './gates.js';
 import { REALMS } from './realms/index.js';
 import { paramsOf } from './ai/index.js';
 
-const _v = new THREE.Vector3(), _q = new THREE.Vector3(), _hb = {}, _aim = {}, _probe = {}, _kd = { x: 0, z: 0 }, _near = [];
+const _v = new THREE.Vector3(), _q = new THREE.Vector3(), _hb = {}, _aim = {}, _probe = {}, _kd = { x: 0, z: 0 }, _near = [], _cuts = [];
 const D2R = Math.PI / 180;
 // cuttable hurt [radius, height] above their base
 const CUT_H = { grass: [0.25, 0.5], bush: [0.4, 1.0], pot: [0.3, 0.6] };
@@ -46,6 +46,11 @@ const NAMES = { slime: 'Slime', mushroom: 'Mushroom', bat: 'Bat', bee: 'Bee', cr
 const TRUNK_K = { tree_round: 0.56, tree_pine: 0.5, tree_snow: 0.5, tree_palm: 0.6 };
 export const trunkR = (c) => { const d = c.decl || (c.prop && c.prop.collider); return d && d.los != null ? d.los : TRUNK_K[c.kind] ? c.r * TRUNK_K[c.kind] : null; };
 const isTrunk = (c) => trunkR(c) != null;
+// losRay's probe filter for a ray that ignores one collider (a cuttable's own): hoisted, so no closure per ray
+let _losSelf = null;
+const ignoreSelfOrTrunk = (c) => c === _losSelf || isTrunk(c);
+/** drop the world-bound scratch (collider / cuttable refs) so a freed World is never kept alive (game.rebuildWorldState) */
+export function clearCombatScratch() { _near.length = 0; _cuts.length = 0; _losSelf = null; _probe.ignore = null; }
 
 /** a critter that walks on the ground, so the ledge rules apply: not a flyer, except one whose archetype says
  *  params.groundHit (the snowpuff floats but walks: entities.js moves it with flying: false). WP5 may declare def.ground
@@ -100,7 +105,8 @@ export function vReach(hb, s) {
   if (!hb.ground) return hb.y1 >= s.feet - TC.reachDown;
   if (hb.wall) return false;
   const g = s.gnd ?? s.feet, g0 = s.gnd0 ?? g, base = hb.base ?? hb.y0;
-  const lim = TC.groundSlack + TC.walkK * Math.hypot(hb.x - (s.ox ?? s.ex), hb.z - (s.oz ?? s.ez));
+  const lx = hb.x - (s.ox ?? s.ex), lz = hb.z - (s.oz ?? s.ez);
+  const lim = TC.groundSlack + TC.walkK * Math.sqrt(lx * lx + lz * lz);
   return base - Math.min(g, g0) <= Math.min(TC.groundUp, lim) && Math.max(g, g0) - base <= lim;
 }
 
@@ -110,15 +116,16 @@ export function vReach(hb, s) {
  *  of magnetism for this target, optional) } → true when hit; then s.contactT = the attackT the blade met it (feel §8.3) */
 export function swordTest(hb, s) {
   s.contactT = null;
-  const dx = hb.x - s.ex, dz = hb.z - s.ez, d = Math.hypot(dx, dz);
+  const dx = hb.x - s.ex, dz = hb.z - s.ez, d = Math.sqrt(dx * dx + dz * dz);
   if (d > s.reach + hb.r) return false;                                                // reach to the target surface
-  if (Math.hypot(d, clamp(s.ey, hb.y0, hb.y1) - s.ey) - hb.r > s.reach + TC.reachSlack) return false; // 3D
+  const vy = clamp(s.ey, hb.y0, hb.y1) - s.ey;
+  if (Math.sqrt(d * d + vy * vy) - hb.r > s.reach + TC.reachSlack) return false;       // 3D
   if (!vReach(hb, s)) return false;                                                    // never up / down a wall
   if (d < TC.bubble + TC.bubbleR * hb.r && overlap(hb, s.feet - 0.2, s.feet + 1.6)) { s.contactT = s.t1; return true; } // inside the body
   const C = s.kind === 'C';
   if (s.t0 >= (C ? TC.sweepC : TC.sweepAB)[1]) return false;                          // after the sweep: the bubble only
   const bx = hb.x - (s.ox ?? s.ex), bz = hb.z - (s.oz ?? s.ez);
-  const w = Math.atan(hb.r / Math.max(hb.r, Math.hypot(bx, bz))), mag = s.mag || 0;
+  const w = Math.atan(hb.r / Math.max(hb.r, Math.sqrt(bx * bx + bz * bz))), mag = s.mag || 0;
   let th = wrapAngle(yawOf(bx, bz) - s.yaw);
   th = th > 0 ? Math.max(0, th - mag) : Math.min(0, th + mag);                         // magnetism pulls it toward the aim
   const dv = Math.max(d, 0.3), e0 = Math.atan2(hb.y0 - s.ey, dv), e1 = Math.atan2(hb.y1 - s.ey, dv);
@@ -137,7 +144,7 @@ export function swordTest(hb, s) {
 }
 /** where sparks / events go: the target point facing the eye at about eye height */
 function contact(hb, s, out) {
-  const dx = hb.x - s.ex, dz = hb.z - s.ez, d = Math.hypot(dx, dz) || 1, k = Math.min(hb.r, d * 0.9) / d;
+  const dx = hb.x - s.ex, dz = hb.z - s.ez, d = Math.sqrt(dx * dx + dz * dz) || 1, k = Math.min(hb.r, d * 0.9) / d;
   return out.set(hb.x - dx * k, clamp(s.ey - 0.15, hb.y0, hb.y1), hb.z - dz * k);
 }
 /** C5: every enemy carries hp ≥ 0, maxHp and a display name for the HUD pips (WP5's own values win) */
@@ -208,7 +215,8 @@ export const CombatMixin = {
   groundFields(hb, s, e = null) {
     hb.ground = e ? walksOnGround(e) : true;
     hb.base = hb.y0 - ((e && e.hop) || 0);
-    hb.wall = hb.ground && Math.hypot(hb.x - s.ex, hb.z - s.ez) <= s.reach + hb.r + TC.magReach ? this.wallBetween(s.ox ?? s.ex, s.oz ?? s.ez, hb.x, hb.z) : false;
+    const gx = hb.x - s.ex, gz = hb.z - s.ez;
+    hb.wall = hb.ground && Math.sqrt(gx * gx + gz * gz) <= s.reach + hb.r + TC.magReach ? this.wallBetween(s.ox ?? s.ex, s.oz ?? s.ez, hb.x, hb.z) : false;
     return hb;
   },
   /** a wall-sized terrain step between two points, along the straight line (every wallStep m): the terrain rises, or
@@ -218,7 +226,7 @@ export const CombatMixin = {
    *  makes up wallUnw of that rise / drop: a smooth rock bank (grade 0.9 → 1.4, slope to 1.16) that walkers can't cross
    *  but that is not steeper than wallGrade for wallRise. Bridge decks and deep water never count */
   wallBetween(ax, az, bx, bz) {
-    const W = this.world, dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz), n = Math.ceil(L / TC.wallStep);
+    const W = this.world, dx = bx - ax, dz = bz - az, L = Math.sqrt(dx * dx + dz * dz), n = Math.ceil(L / TC.wallStep);
     if (n < 1) return false;
     const seg = L / n, br = W.bridges && W.bridges.length > 0, ha = W.hAt(ax, az);
     let h0 = ha, up = 0, dn = 0, bu = 0, bd = 0;
@@ -254,11 +262,11 @@ export const CombatMixin = {
     const consider = (o, boss) => {
       const deg = o === lock && base > 0 ? Math.max(base, TC.lockMag) : base;
       if (deg <= 0) return;
-      const hb = o.hurtbox(_hb), d = Math.hypot(hb.x - s.ex, hb.z - s.ez);
+      const hb = o.hurtbox(_hb), hx = hb.x - s.ex, hz = hb.z - s.ez, d = Math.sqrt(hx * hx + hz * hz);
       if (d - hb.r > s.reach + TC.magReach) return;
       if (boss) hb.ground = false; else this.groundFields(hb, s, o);
       if (!vReach(hb, s)) return;                                         // the same vertical rules as the swing
-      const bx = hb.x - s.ox, bz = hb.z - s.oz, edge = Math.abs(wrapAngle(yawOf(bx, bz) - s.yaw)) - Math.atan(hb.r / Math.max(hb.r, Math.hypot(bx, bz)));
+      const bx = hb.x - s.ox, bz = hb.z - s.oz, edge = Math.abs(wrapAngle(yawOf(bx, bz) - s.yaw)) - Math.atan(hb.r / Math.max(hb.r, Math.sqrt(bx * bx + bz * bz)));
       const ex = edge - arc;
       if (ex <= 0 || ex > deg * D2R) return;
       const dv = Math.max(d, 0.3), e0 = Math.atan2(hb.y0 - s.ey, dv), e1 = Math.atan2(hb.y1 - s.ey, dv);
@@ -274,11 +282,11 @@ export const CombatMixin = {
   },
   /** knockback direction (unit xz): mostly along the aim, partly away from Pip; a target behind Pip goes straight away */
   knockDir(s, hb) {
-    const tx = hb.x - s.ex, tz = hb.z - s.ez, l = Math.hypot(tx, tz) || 1, ux = tx / l, uz = tz / l;
+    const tx = hb.x - s.ex, tz = hb.z - s.ez, l = Math.sqrt(tx * tx + tz * tz) || 1, ux = tx / l, uz = tz / l;
     const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), k = TC.knockAim;
     let x = ux, z = uz;
     if (fx * ux + fz * uz > 0) { x = fx * k + ux * (1 - k); z = fz * k + uz * (1 - k); }
-    const n = Math.hypot(x, z) || 1;
+    const n = Math.sqrt(x * x + z * z) || 1;
     _kd.x = x / n; _kd.z = z / n;
     return _kd;
   },
@@ -288,7 +296,7 @@ export const CombatMixin = {
   swordLos(s, p, self = null, hb = null) {
     if (this.losRay(s, p, self)) return true;
     if (!hb) return false;
-    const dx = hb.x - s.ex, dz = hb.z - s.ez, d = Math.hypot(dx, dz) || 1, k = (hb.r * TC.losEdge) / d, px = -dz * k, pz = dx * k;
+    const dx = hb.x - s.ex, dz = hb.z - s.ez, d = Math.sqrt(dx * dx + dz * dz) || 1, k = (hb.r * TC.losEdge) / d, px = -dz * k, pz = dx * k;
     if (this.losRay(s, _q.set(hb.x + px, p.y, hb.z + pz), self) || this.losRay(s, _q.set(hb.x - px, p.y, hb.z - pz), self)) return true;
     const top = hb.y0 + (hb.y1 - hb.y0) * 0.8;
     return top > p.y + 0.1 && this.losRay(s, _q.set(p.x, top, p.z), self);
@@ -296,22 +304,30 @@ export const CombatMixin = {
   /** one sword ray from the eye to p: terrain sampled every losStep, then collider cylinders up to their body tops
    *  (W.probeSegment; colliders the ray starts inside are ignored), trees by their trunk radius (trunkR) instead */
   losRay(s, p, self) {
-    const W = this.world, dx = p.x - s.ex, dy = p.y - s.ey, dz = p.z - s.ez, L = Math.hypot(dx, dz), n = Math.floor(L / TC.losStep);
+    const W = this.world, dx = p.x - s.ex, dy = p.y - s.ey, dz = p.z - s.ez, L = Math.sqrt(dx * dx + dz * dz), n = Math.floor(L / TC.losStep);
     for (let i = 1; i < n; i++) {
       const k = i / n, x = s.ex + dx * k, z = s.ez + dz * k;
       if (s.ey + dy * k < W.hAt(x, z) - 0.02) return false;
     }
     _probe.terrain = false; _probe.water = false; _probe.decks = false; _probe.top = 'body';
-    _probe.ignore = self ? (c) => c === self || isTrunk(c) : isTrunk;
-    if (W.probeSegment(s.ex, s.ey, s.ez, p.x, p.y, p.z, 0.02, _probe) < 1) return false;
+    _losSelf = self;
+    _probe.ignore = self ? ignoreSelfOrTrunk : isTrunk;
+    const clear = W.probeSegment(s.ex, s.ey, s.ez, p.x, p.y, p.z, 0.02, _probe) >= 1;
+    _losSelf = null;
+    if (!clear) return false;
     W.nearColliders((s.ex + p.x) / 2, (s.ez + p.z) / 2, L / 2 + 0.5, _near);
-    for (const c of _near) if (c !== self && isTrunk(c) && crossesCyl(s.ex, s.ey, s.ez, dx, dy, dz, c, trunkR(c))) return false;
+    for (let i = 0; i < _near.length; i++) {
+      const c = _near[i];
+      if (c === self) continue;
+      const r = trunkR(c);
+      if (r != null && crossesCyl(s.ex, s.ey, s.ez, dx, dy, dz, c, r)) return false;
+    }
     return true;
   },
   /** FP: hit sparks never inside fxNear of the eye (a point sprite there fills the screen) */
   fxPoint(s, p) {
     if (this.view.bodyOut) return p;
-    const dx = p.x - s.ex, dy = p.y - s.ey, dz = p.z - s.ez, d = Math.hypot(dx, dy, dz);
+    const dx = p.x - s.ex, dy = p.y - s.ey, dz = p.z - s.ez, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (d < TC.fxNear && d > 1e-4) p.set(s.ex + (dx / d) * TC.fxNear, s.ey + (dy / d) * TC.fxNear, s.ez + (dz / d) * TC.fxNear);
     return p;
   },
@@ -345,7 +361,7 @@ export const CombatMixin = {
     // the strength Enemy.hit gave it
     const res = e.hit(dmg, s.ex, s.ez, knock, C, pl.swingId, part);
     if (!res) return;                                        // not hittable this step: a later step of the swing may land
-    if (res !== 'clink' && !part && e.knock && e.knock.set) { const k = Math.hypot(e.knock.x, e.knock.y); e.knock.set(kd.x * k, kd.z * k); }
+    if (res !== 'clink' && !part && e.knock && e.knock.set) { const kx = e.knock.x, ky = e.knock.y, k = Math.sqrt(kx * kx + ky * ky); e.knock.set(kd.x * k, kd.z * k); }
     tgt.lastSwing = pl.swingId;
     hudFields(e);
     const p = this.fxPoint(s, cp);
@@ -413,7 +429,9 @@ export const CombatMixin = {
       this.events.emit(EV.HIT, { kind: 'projectile', swing: s.kind, swingId: pl.swingId, x: p.pos.x, y: p.pos.y, z: p.pos.z, dmg, target: p, killed: true, contactT: s.contactT });
     }
     // cuttables: the same swing volume
-    for (const o of this.nearCuttables(pl.pos.x, pl.pos.z, pl.reach + 1)) {
+    const cuts = this.nearCuttables(pl.pos.x, pl.pos.z, pl.reach + 1, _cuts);   // reused list: no array per step
+    for (let i = 0; i < cuts.length; i++) {
+      const o = cuts[i];
       if (o.lastSwing === pl.swingId) continue;
       const y = o.y ?? this.world.hAt(o.x, o.z), ch = CUT_H[o.cutKind] || CUT_H.bush;
       _hb.x = o.x; _hb.z = o.z; _hb.r = ch[0]; _hb.y0 = y; _hb.y1 = y + ch[1];
@@ -452,7 +470,7 @@ export const CombatMixin = {
     for (const T of list) {
       const o = T.ring;
       if (T.cut || T.lastSwing === pl.swingId) continue;
-      const d = Math.hypot(o.x - pl.pos.x, o.z - pl.pos.z);
+      const tx = o.x - pl.pos.x, tz = o.z - pl.pos.z, d = Math.sqrt(tx * tx + tz * tz);
       if (d > 6 || d - o.solid.r > pl.reach) continue;
       const th = wrapAngle(yawOf(o.x - (s.ox ?? s.ex), o.z - (s.oz ?? s.ez)) - s.yaw);
       if (th < Math.min(a0, a1) || th > Math.max(a0, a1)) continue;

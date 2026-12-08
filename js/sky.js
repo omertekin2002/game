@@ -112,13 +112,36 @@ function installFog() {
   const C = THREE.ShaderChunk;
   if (C.__wp8fog) return;
   C.__wp8fog = true;
-  C.fog_pars_vertex = '#ifdef USE_FOG\n\tvarying float vFogDepth;\n\tvarying vec3 vFogDir;\n#endif';
+  // vFogSky: the dome colour in the vertex's direction (rgb) and 1 when it was taken there (a). A vertex nearer than
+  // fogNear (fog 0: its colour is never seen) or a material defining ATMO_FOG_PIXEL (the water: far cells tens of metres
+  // wide) leaves a 0, and every fragment of a triangle with such a vertex (a < 1) takes atmoSky itself
+  C.fog_pars_vertex = `#ifdef USE_FOG
+	varying float vFogDepth;
+	varying vec3 vFogDir;
+	varying vec4 vFogSky;
+	#ifndef FOG_EXP2
+		uniform float fogNear;
+	#endif
+	${ATMO_GLSL}
+#endif`;
   // radial distance (planar depth made fog swim at the edges of a 100° view) + the world direction for the colour
-  C.fog_vertex = '#ifdef USE_FOG\n\tvFogDir = ( vec4( mvPosition.xyz, 0.0 ) * viewMatrix ).xyz;\n\tvFogDepth = length( mvPosition.xyz );\n#endif';
+  C.fog_vertex = `#ifdef USE_FOG
+	vFogDir = ( vec4( mvPosition.xyz, 0.0 ) * viewMatrix ).xyz;
+	vFogDepth = length( mvPosition.xyz );
+	vFogSky = vec4( 0.0 );
+	#ifndef ATMO_FOG_PIXEL
+		#ifdef FOG_EXP2
+			if ( atmoSkyA[0].w > 0.5 ) vFogSky = vec4( atmoSky( normalize( vFogDir ) ), 1.0 );
+		#else
+			if ( atmoSkyA[0].w > 0.5 && vFogDepth > fogNear ) vFogSky = vec4( atmoSky( normalize( vFogDir ) ), 1.0 );
+		#endif
+	#endif
+#endif`;
   C.fog_pars_fragment = `#ifdef USE_FOG
 	uniform vec3 fogColor;
 	varying float vFogDepth;
 	varying vec3 vFogDir;
+	varying vec4 vFogSky;
 	#ifdef FOG_EXP2
 		uniform float fogDensity;
 	#else
@@ -156,7 +179,14 @@ function installFog() {
 		fogFactor = min( fogFactor, max( cap, smoothstep( atmoSkyA[3].w, atmoSkyB[0].w, vFogDepth ) ) );
 	}
 	vec3 fogC = fogColor;
-	if ( atmoOn && fogFactor > 0.0 ) fogC = mix( atmoSky( normalize( vFogDir ) ), atmoSkyB[0].rgb, atmoSkyA[2].w * ( 1.0 - fogFactor ) );
+	// (a fog factor under 0.002 shows at most half a step of 255: the fallback colour there)
+	if ( atmoOn && fogFactor > 0.002 ) {
+		// the dome colour taken per vertex (fog_vertex: on terrain cells ≤ 4 m and props < 1/255 off the per-fragment
+		// value), per fragment where a vertex did not take it
+		vec3 fogSky = vFogSky.rgb;
+		if ( vFogSky.a < 0.999 ) fogSky = atmoSky( normalize( vFogDir ) );
+		fogC = mix( fogSky, atmoSkyB[0].rgb, atmoSkyA[2].w * ( 1.0 - fogFactor ) );
+	}
 	// the last line keeps three's own mix text (fogColor here is a block-local colour shadowing the uniform), so per-material
 	// patches that rewrite that call (WP9 capFog caps its factor) still apply; never quote that text in a comment above
 	{ vec3 fogColor = fogC; gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor ); }
@@ -410,6 +440,7 @@ class SkySprites {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = -9;
     this.mesh.userData.cull = { dist: Infinity };
+    this.mesh.matrixAutoUpdate = false;   // at the origin: the vertex shader places every quad around the camera
     scene.add(this.mesh);
   }
   count(kind) { return this.list.filter((s) => s.kind === kind).length; }
@@ -426,18 +457,29 @@ const DOME_FS = /* glsl */`
   void main() {
     vec3 d = normalize( vDir );
     vec3 c = atmoSky( d );
-    if ( uStars > 0.01 && d.y > 0.02 ) {
-      // stereographic projection from the zenith: conformal (round stars), no bunching at the pole
-      vec2 sp = d.xz / ( 1.0 + d.y );
-      vec3 st = vec3( 0.0 );
-      if ( uHasStars > 0.5 ) { vec4 s = texture2D( tStars, sp * uStarTile + vec2( 0.37, 0.11 ) ); st += s.rgb * s.a * 1.35; }
-      vec2 g = sp * 70.0, id = floor( g ), f = fract( g ) - 0.5;
-      float r = h21( id ), off = h21( id + 5.3 ) - 0.5;
-      st += vec3( 1.0, 0.95, 0.86 ) * step( 0.985, r ) * smoothstep( 0.16, 0.02, length( f - vec2( off, -off ) * 0.6 ) ) * ( 0.45 + 0.55 * fract( r * 91.0 ) );
-      float tw = 0.7 + 0.3 * sin( uTime * 2.3 + h21( floor( sp * 48.0 ) ) * 60.0 );
-      c += st * tw * uStars * smoothstep( 0.03, 0.25, d.y );
+    // stars only while uStars is up (a uniform branch: by day no star fetch and no star math at all), only above the
+    // horizon, and the procedural layer's shape only in its 1.5 % of lit cells; the twinkle only where a star shows
+    if ( uStars > 0.01 ) {
+      if ( d.y > 0.02 ) {
+        // stereographic projection from the zenith: conformal (round stars), no bunching at the pole
+        vec2 sp = d.xz / ( 1.0 + d.y );
+        vec3 st = vec3( 0.0 );
+        if ( uHasStars > 0.5 ) { vec4 s = texture2D( tStars, sp * uStarTile + vec2( 0.37, 0.11 ) ); st += s.rgb * s.a * 1.35; }
+        vec2 g = sp * 70.0, id = floor( g );
+        float r = h21( id );
+        if ( r >= 0.985 ) {
+          vec2 f = fract( g ) - 0.5;
+          float off = h21( id + 5.3 ) - 0.5;
+          st += vec3( 1.0, 0.95, 0.86 ) * smoothstep( 0.16, 0.02, length( f - vec2( off, -off ) * 0.6 ) ) * ( 0.45 + 0.55 * fract( r * 91.0 ) );
+        }
+        if ( st.r + st.g + st.b > 0.0 ) {
+          float tw = 0.7 + 0.3 * sin( uTime * 2.3 + h21( floor( sp * 48.0 ) ) * 60.0 );
+          c += st * tw * uStars * smoothstep( 0.03, 0.25, d.y );
+        }
+      }
     }
-    c += ( h21( gl_FragCoord.xy * 0.37 ) - 0.5 ) / 255.0;   // dither: no banding in the wide gradient
+    // dither: no banding in the wide gradient (interleaved gradient noise, ±0.5 / 255: no sin per pixel)
+    c += ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) - 0.5 ) / 255.0;
     gl_FragColor = vec4( c, 1.0 );
   }`;
 
@@ -472,6 +514,7 @@ export class Sky {
     // it shaded the whole 1080p screen under the world: ≈ 0.4 ms)
     this.dome.renderOrder = 1e6;
     this.dome.userData.cull = { dist: Infinity };
+    this.dome.matrixAutoUpdate = false;   // follows the camera: update() sets its matrix
     scene.add(this.dome);
     this.sprites = new SkySprites(scene, this);
     if (stars) this.late.push([this.domeMat.uniforms.tStars, stars, this.domeMat.uniforms.uHasStars]);
@@ -640,6 +683,7 @@ export class Sky {
     arc(fd, _x, () => -0.6);                                                     // where the sun is (under the world)
     su.uMoonRot.value = Math.atan2(_x.dot(_w), _x.dot(_v)) - Math.PI;
     this.dome.position.copy(camera.position);
+    this.dome.updateMatrix();
 
     // ---- shadows: box centred ahead of the eye, snapped to whole texels in light space (no shimmer when walking or
     // turning). Light-space basis = the shadow camera's own (lookAt from the light with world up)

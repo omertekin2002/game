@@ -2,7 +2,7 @@
 // LOD crossfades), clip-space pixel outlines, and a small geometry builder that bakes vertex colours so a whole model
 // merges into one draw call. WP7: NEAR_FADE, px outlines, instance fades (arch §6.4, §9.2).
 import * as THREE from 'three';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { perf as TP } from './tune.js';
 
 // Shared uniforms (referenced by every material — update once per frame).
@@ -43,14 +43,18 @@ export function setBufferSize(w, h, passK = 1) {
   U.uPassK.value = passK;
 }
 
+const GRAD_STEPS = {
+  char: [118, 178, 255],
+  soft: [110, 150, 205, 255],
+  terrain: [150, 175, 215, 255],
+};
+const gradSteps = (name) => GRAD_STEPS[name] || GRAD_STEPS.char;
 const gradCache = {};
+/** the 1-px ramp texture of a toon gradient (kept as each toonMat's .gradientMap, and for terrain / grass that still
+ *  sample it); toonMat itself shades with the same ramp in ALU (TOON_RAMP), no texture fetch per light */
 export function gradientTex(name) {
   if (gradCache[name]) return gradCache[name];
-  const steps = {
-    char: [118, 178, 255],
-    soft: [110, 150, 205, 255],
-    terrain: [150, 175, 215, 255],
-  }[name] || [118, 178, 255];
+  const steps = gradSteps(name);
   const data = new Uint8Array(steps.length * 4);
   steps.forEach((v, i) => { data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = v; data[i * 4 + 3] = 255; });
   const t = new THREE.DataTexture(data, steps.length, 1, THREE.RGBAFormat);
@@ -61,14 +65,71 @@ export function gradientTex(name) {
   return t;
 }
 
+/** ALU toon ramp: exactly what three's gradientmap_pars_fragment samples from gradientTex(name) (coord.x = dotNL * 0.5 +
+ *  0.5, clamp-to-edge): NearestFilter = the step of texel floor(x * N), LinearFilter ('terrain') = the piecewise-linear
+ *  ramp through the texel centres. uGrad = the ramp's values / 255 (a 3-step ramp repeats its last value), uGradN = (N,
+ *  linear 0 | 1). Per-material uniforms (rampUniforms), so materials with different ramps share one program */
+export const TOON_RAMP = /* glsl */`
+uniform vec4 uGrad; uniform vec2 uGradN;
+vec3 getGradientIrradiance( vec3 normal, vec3 lightDirection ) {
+  float s = clamp( dot( normal, lightDirection ) * 0.5 + 0.5, 0.0, 1.0 ) * uGradN.x;
+  float g;
+  if ( uGradN.y > 0.5 ) {
+    float t = s - 0.5;
+    g = uGrad.x + ( uGrad.y - uGrad.x ) * clamp( t, 0.0, 1.0 ) + ( uGrad.z - uGrad.y ) * clamp( t - 1.0, 0.0, 1.0 ) + ( uGrad.w - uGrad.z ) * clamp( t - 2.0, 0.0, 1.0 );
+  } else {
+    g = uGrad.x + ( uGrad.y - uGrad.x ) * step( 1.0, s ) + ( uGrad.z - uGrad.y ) * step( 2.0, s ) + ( uGrad.w - uGrad.z ) * step( 3.0, s );
+  }
+  return vec3( g );
+}`;
+const rampCache = {};
+/** { uGrad, uGradN } uniform objects of a named ramp (shared, read-only) for TOON_RAMP */
+export function rampUniforms(name) {
+  const k = GRAD_STEPS[name] ? name : 'char';
+  if (rampCache[k]) return rampCache[k];
+  const st = gradSteps(k), v = (i) => st[Math.min(i, st.length - 1)] / 255;
+  return (rampCache[k] = { uGrad: { value: new THREE.Vector4(v(0), v(1), v(2), v(3)) }, uGradN: { value: new THREE.Vector2(st.length, k === 'terrain' ? 1 : 0) } });
+}
+/** swap a MeshToonMaterial shader's gradient-map fetch for the ALU ramp (onBeforeCompile; the material keeps its
+ *  gradientMap, so USE_GRADIENTMAP and the program parameters are unchanged; the sampler is simply never declared) */
+export function patchToonRamp(sh, name) {
+  if (!sh.fragmentShader.includes('#include <gradientmap_pars_fragment>')) return false;
+  Object.assign(sh.uniforms, rampUniforms(name));
+  sh.fragmentShader = sh.fragmentShader.replace('#include <gradientmap_pars_fragment>', TOON_RAMP);
+  return true;
+}
+/** lights_fragment_begin with a range test per point light: a fragment beyond a light's cutoff distance skips its
+ *  direction, attenuation, shadow and RE_Direct (it would add exactly 0: getDistanceAttenuation is 0 at d ≥ distance).
+ *  An if, not a continue: three unrolls that loop into plain blocks. null if the chunk text is not the expected one */
+let lightsChunk;
+function pointRangeChunk() {
+  if (lightsChunk !== undefined) return lightsChunk;
+  const c = THREE.ShaderChunk.lights_fragment_begin || '';
+  const rx = /(\t\tpointLight = pointLights\[ i \];\n)((?:(?!#pragma unroll_loop_end)[\s\S])*?RE_Direct\( directLight,[^;]*;\n)(\t\}\n\t#pragma unroll_loop_end)/;
+  const out = c.replace(rx, (_, a, body, end) => a
+    + '\t\t{ vec3 plV = pointLight.position - geometryPosition;\n\t\tif ( pointLight.distance <= 0.0 || dot( plV, plV ) < pointLight.distance * pointLight.distance ) {\n'
+    + body + '\t\t} }\n' + end);
+  return (lightsChunk = out === c ? null : out);
+}
+/** put the point-light range test (pointRangeChunk) into a three material shader in onBeforeCompile (the near grass
+ *  cards, any MeshToon / MeshLambert-style material): out-of-range lamps cost a fragment one dot product, not their
+ *  attenuation, shadow and RE_Direct. → true when patched (false: no lights chunk to replace, or an unexpected chunk) */
+export function patchPointLightSkip(sh) {
+  const lc = pointRangeChunk();
+  if (!lc || !sh.fragmentShader.includes('#include <lights_fragment_begin>')) return false;
+  sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', lc);
+  return true;
+}
+
 const PROF_BINS = 12;   // WP7: height bands of an instanced hull's radial profile (radialProfile / outlineMat)
 
 const BAYER = /* glsl */`
 float bayer4(vec2 p) {
+  // the 4×4 Bayer matrix {0,8,2,10, 12,4,14,6, 3,11,1,9, 15,7,13,5}[x + 4y] by bit interleave (no local array: an indexed
+  // array lands in scratch memory on some GPUs): bit3 = (x^y)&1, bit2 = y&1, bit1 = (x^y)&2, bit0 = (y>>1)&1
   ivec2 i = ivec2(mod(p, 4.0));
-  int idx = i.x + i.y * 4;
-  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
-  return (m[idx] + 0.5) / 16.0;
+  int a = i.x ^ i.y;
+  return float(((a & 1) << 3) | ((i.y & 1) << 2) | (a & 2) | ((i.y >> 1) & 1)) * 0.0625 + 0.03125;
 }`;
 
 const OCC_FRAG = /* glsl */`
@@ -81,27 +142,36 @@ const OCC_FRAG = /* glsl */`
     }
   }`;
 
+// wind sway and Pip's push are per-material uniforms (uSwayOn, uPushOn: 0 | 1), not defines, so they add no program
+// variants; a rigid material takes three's own project_vertex path (the sins are skipped, a uniform branch)
 const SWAY_PROJECT = /* glsl */`
   vec4 mvPosition = vec4( transformed, 1.0 );
+  #ifdef USE_BATCHING
+    mvPosition = batchingMatrix * mvPosition;
+  #endif
   #ifdef USE_INSTANCING
     mvPosition = instanceMatrix * mvPosition;
   #endif
-  vec4 swW = modelMatrix * mvPosition;
-  float swH = max(transformed.y - uSwayBase, 0.0);
-  #ifdef NEAR_FOLIAGE
-    vSwayH = swH;
-  #endif
-  float swS = sin(uTime * 1.7 + swW.x * 0.33 + swW.z * 0.27) + 0.45 * sin(uTime * 3.1 + swW.z * 0.61 + swW.x * 0.2);
-  swW.x += swS * uSway * swH;
-  swW.z += swS * 0.55 * uSway * swH;
-  #ifdef PIP_PUSH
-    vec2 swD = swW.xz - uPip.xz;
-    float swL = length(swD) + 1e-4;
-    float swP = (1.0 - smoothstep(0.25, 1.05, swL)) * step(abs(swW.y - uPip.y), 2.0);
-    swW.xz += swD / swL * swP * swH * 0.65;
-    swW.y -= swP * swH * 0.25;
-  #endif
-  mvPosition = viewMatrix * swW;
+  if (uSwayOn > 0.5) {
+    vec4 swW = modelMatrix * mvPosition;
+    float swH = max(transformed.y - uSwayBase, 0.0);
+    #ifdef NEAR_FOLIAGE
+      vSwayH = swH;
+    #endif
+    float swS = sin(uTime * 1.7 + swW.x * 0.33 + swW.z * 0.27) + 0.45 * sin(uTime * 3.1 + swW.z * 0.61 + swW.x * 0.2);
+    swW.x += swS * uSway * swH;
+    swW.z += swS * 0.55 * uSway * swH;
+    if (uPushOn > 0.5) {
+      vec2 swD = swW.xz - uPip.xz;
+      float swL = length(swD) + 1e-4;
+      float swP = (1.0 - smoothstep(0.25, 1.05, swL)) * step(abs(swW.y - uPip.y), 2.0);
+      swW.xz += swD / swL * swP * swH * 0.65;
+      swW.y -= swP * swH * 0.25;
+    }
+    mvPosition = viewMatrix * swW;
+  } else {
+    mvPosition = modelViewMatrix * mvPosition;
+  }
   gl_Position = projectionMatrix * mvPosition;
 `;
 
@@ -213,41 +283,48 @@ export function toonMat(o = {}) {
   m.userData.px = !!o.px;
   const cut = { value: new THREE.Vector4(...(o.cut || [0, 0, 0, 0])) };
   m.userData.cut = cut;
-  const flags = { glow: !!o.glow, sway: !!o.sway, push: !!o.push, occ: !!o.occ, near: nearOn, cut: !!o.cut };
+  // WP7 perf: glow, sway, push and occ are per-material uniforms (0 | 1), not defines: one program serves them all (the
+  // program key keeps only map, NEAR_FADE and CUTAWAY). A mesh without a 'glow' attribute reads it as 0 under uGlowOn 0
+  // (gated in the vertex shader, so a stale generic attribute value can never light it); the ramp is ALU (TOON_RAMP)
+  const flags = { near: nearOn, cut: !!o.cut };
+  const gates = { uGlowOn: { value: o.glow ? 1 : 0 }, uSwayOn: { value: o.sway ? 1 : 0 }, uPushOn: { value: o.sway && o.push ? 1 : 0 }, uOccOn: { value: o.occ ? 1 : 0 } };
+  const ramp = rampUniforms(o.grad || 'char');
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U, { uFlash: flash, uFlashColor: flashColor, uSway: sway, uSwayBase: swayBase, uGlowK: glowK, uRimK: rimStr, uNearFadeM: nearM, uInstFade: instFade, uLodBand: lodBand, uLodSide: lodSide, uCut: cut });
+    Object.assign(sh.uniforms, U, gates, { uFlash: flash, uFlashColor: flashColor, uSway: sway, uSwayBase: swayBase, uGlowK: glowK, uRimK: rimStr, uNearFadeM: nearM, uInstFade: instFade, uLodBand: lodBand, uLodSide: lodSide, uCut: cut });
     let vs = sh.vertexShader;
     let fs = sh.fragmentShader;
-    const defs = (flags.push ? '#define PIP_PUSH\n' : '') + (flags.occ ? '#define OCCLUDER\n' : '') + (flags.near ? '#define NEAR_FADE\n' : '')
-      + (flags.near && flags.sway ? '#define NEAR_FOLIAGE\n' : '') + (flags.cut ? '#define CUTAWAY\n' : '');
+    const defs = (flags.near ? '#define NEAR_FADE\n#define NEAR_FOLIAGE\n' : '') + (flags.cut ? '#define CUTAWAY\n' : '');
     vs = defs + CUT_PARS + `
       uniform float uTime; uniform float uSway; uniform float uSwayBase; uniform vec3 uPip; uniform vec2 uInstFade;
+      uniform float uGlowOn; uniform float uSwayOn; uniform float uPushOn;
       varying float vViewDepth; varying float vInstD;
       #ifdef NEAR_FOLIAGE
         varying float vSwayH;
       #endif
-      ${flags.glow ? 'attribute float glow; varying float vGlow;' : ''}
+      attribute float glow; varying float vGlow;
     ` + vs;
-    vs = vs.replace('#include <begin_vertex>', `#include <begin_vertex>\n${flags.glow ? 'vGlow = glow;' : ''}\n${CUT_VERT}\n${INST_VERT}\n#ifdef NEAR_FOLIAGE\n vSwayH = 0.0;\n#endif`);
-    if (flags.sway) vs = vs.replace('#include <project_vertex>', SWAY_PROJECT);
+    vs = vs.replace('#include <begin_vertex>', `#include <begin_vertex>\nvGlow = uGlowOn > 0.5 ? glow : 0.0;\n${CUT_VERT}\n${INST_VERT}\n#ifdef NEAR_FOLIAGE\n vSwayH = 0.0;\n#endif`);
+    vs = vs.replace('#include <project_vertex>', SWAY_PROJECT);
     vs = vs.replace('#include <fog_vertex>', '#include <fog_vertex>\n vViewDepth = -mvPosition.z;');
     fs = defs + CUT_PARS + `
       uniform float uFlash; uniform vec3 uFlashColor; uniform float uNight; uniform vec2 uGlowK;
       uniform vec3 uRim; uniform float uRimStr; uniform float uRimK;
-      uniform vec2 uOccC; uniform float uOccR; uniform float uOccDepth;
+      uniform vec2 uOccC; uniform float uOccR; uniform float uOccDepth; uniform float uOccOn;
       uniform vec2 uNearFadeM; uniform vec2 uNearFadeF; uniform vec2 uLodBand; uniform float uLodSide;
       varying float vViewDepth; varying float vInstD;
       #ifdef NEAR_FOLIAGE
         varying float vSwayH;
       #endif
-      ${flags.glow ? 'varying float vGlow;' : ''}
+      varying float vGlow;
       ${BAYER}
     ` + fs;
-    fs = fs.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + (flags.occ ? OCC_FRAG : '') + NEAR_FRAG);
-    if (flags.glow) {
-      fs = fs.replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
+    Object.assign(sh.uniforms, ramp);
+    fs = fs.replace('#include <gradientmap_pars_fragment>', TOON_RAMP);
+    const lc = pointRangeChunk();
+    if (lc) fs = fs.replace('#include <lights_fragment_begin>', lc);
+    fs = fs.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (uOccOn > 0.5)' + OCC_FRAG + NEAR_FRAG);
+    fs = fs.replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
         totalEmissiveRadiance += diffuseColor.rgb * vGlow * (uGlowK.x + uNight * uGlowK.y);`);
-    }
     fs = fs.replace('#include <opaque_fragment>', `
       {
         float rimF = 1.0 - max(dot(normalize(vViewPosition), normal), 0.0);
@@ -258,8 +335,8 @@ export function toonMat(o = {}) {
     sh.vertexShader = vs;
     sh.fragmentShader = fs;
   };
-  m.customProgramCacheKey = () => 'toon' + (flags.glow ? 'g' : '') + (flags.sway ? 's' : '') + (flags.push ? 'p' : '') + (flags.occ ? 'o' : '') + (o.map ? 'm' : '')
-    + (flags.near ? 'n' : '') + (flags.cut ? 'c' : '');
+  m.userData.gates = gates;
+  m.customProgramCacheKey = () => 'toon' + (o.map ? 'm' : '') + (flags.near ? 'n' : '') + (flags.cut ? 'c' : '');
   return m;
 }
 
@@ -293,9 +370,13 @@ export function outlineMat(o = {}) {
     uProf: { value: new Float32Array(PROF_BINS) },
     uProfY: { value: new THREE.Vector3(0, -1, TP.outlineInside) },   // y0, y1 (model units; y1 ≤ y0 = no profile), margin m
     uCut: { value: new THREE.Vector4(...(o.cut || [0, 0, 0, 0])) },
+    // sway / push / occluder dither: uniforms, not defines (no program variants; a rigid hull skips the sway math)
+    uSwayOn: { value: o.sway ? 1 : 0 },
+    uPushOn: { value: o.sway && o.push ? 1 : 0 },
+    uOccOn: { value: o.occ ? 1 : 0 },
   }]);
   Object.assign(uniforms, { uTime: U.uTime, uPip: U.uPip, uOccC: U.uOccC, uOccR: U.uOccR, uOccDepth: U.uOccDepth, uNight: U.uNight, uRes: U.uRes, uPxK: U.uPxK, uOlNear: U.uOlNear, uOlThin: U.uOlThin, uOlCap: U.uOlCap, uCutK: U.uCutK, uCutBand: U.uCutBand, uCutFwd: U.uCutFwd, uCutDepth: U.uCutDepth, uCutHigh: U.uCutHigh });
-  const defs = (o.push ? '#define PIP_PUSH\n' : '') + (o.occ ? '#define OCCLUDER\n' : '') + (o.sway ? '#define SWAY\n' : '') + (px ? '#define PX_OUTLINE\n' : '') + (o.cut ? '#define CUTAWAY\n' : '');
+  const defs = (px ? '#define PX_OUTLINE\n' : '') + (o.cut ? '#define CUTAWAY\n' : '');
   const m = new THREE.ShaderMaterial({
     uniforms,
     side: THREE.BackSide,
@@ -304,6 +385,7 @@ export function outlineMat(o = {}) {
       #include <common>
       #include <fog_pars_vertex>
       uniform float uWidth; uniform float uTime; uniform float uSway; uniform float uSwayBase; uniform vec3 uPip;
+      uniform float uSwayOn; uniform float uPushOn;
       uniform float uPx; uniform float uWorldW; uniform vec2 uFar; uniform vec2 uRes; uniform float uPxK; uniform float uOlCap;
       uniform vec2 uOlNear; uniform vec3 uOlThin; uniform vec2 uInstFade; uniform float uProf[${PROF_BINS}]; uniform vec3 uProfY;
       varying float vViewDepth; varying float vInstD;
@@ -336,11 +418,7 @@ export function outlineMat(o = {}) {
           }
         }
         #endif
-        #ifdef SWAY
-          ${SWAY_PROJECT}
-        #else
-          #include <project_vertex>
-        #endif
+        ${SWAY_PROJECT}
         vec3 n = normalize(transformedNormal);
         #ifdef FLIP_SIDED
           n = -n; // BackSide flips normals in defaultnormal_vertex; the hull must still grow outward
@@ -369,7 +447,7 @@ export function outlineMat(o = {}) {
       #include <common>
       #include <fog_pars_fragment>
       uniform vec3 uColor; uniform float uNight; uniform vec2 uOlNear; uniform vec2 uLodBand; uniform float uLodSide;
-      uniform vec2 uOccC; uniform float uOccR; uniform float uOccDepth;
+      uniform vec2 uOccC; uniform float uOccR; uniform float uOccDepth; uniform float uOccOn;
       varying float vViewDepth; varying float vInstD;
       #ifdef PX_OUTLINE
         varying float vOlK;
@@ -384,9 +462,7 @@ export function outlineMat(o = {}) {
         #ifdef CUTAWAY
           if (vCutK > 0.004 && vCutP.y > uCut.z && vCutK * smoothstep(uCut.x - 0.3, uCut.x - 0.02, vCutP.x) > bayer4(gl_FragCoord.xy)) discard;
         #endif
-        #ifdef OCCLUDER
-          ${OCC_FRAG}
-        #endif
+        if (uOccOn > 0.5) ${OCC_FRAG}
         gl_FragColor = vec4(uColor * (1.0 - 0.35 * uNight), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -548,22 +624,149 @@ export class GB {
   }
 }
 
-/** Smooth-normal, position-only hull for inverted outlines. */
+// ---------------------------------------------------------------- fast welding (typed arrays, no string keys)
+/** positions of an attribute as a plain Float32Array (xyz), read like getX/getY/getZ (interleaved / normalized ok) */
+function positionsF32(a) {
+  if (!a.isInterleavedBufferAttribute && a.array instanceof Float32Array && a.itemSize === 3 && !a.normalized) return a.array.subarray(0, a.count * 3);
+  const out = new Float32Array(a.count * 3);
+  for (let i = 0; i < a.count; i++) { out[i * 3] = a.getX(i); out[i * 3 + 1] = a.getY(i); out[i * 3 + 2] = a.getZ(i); }
+  return out;
+}
+const pow2Above = (n) => { let c = 16; while (c < n) c *= 2; return c; };
+/** three's mergeVertices(geo, tol) on a position-only stream, without its string hash: the same key per vertex
+ *  (Math.trunc(v × 10^log10(1/tol) + tol/2 × that), per axis), the same first-seen order. pos: Float32Array xyz; idx:
+ *  index array or null (then 0..n−1). → { src: Uint32Array (source vertex of each welded vertex), index: Uint32Array, n } */
+function weldPositions(pos, idx, tol) {
+  tol = Math.max(tol, Number.EPSILON);
+  const mul = Math.pow(10, Math.log10(1 / tol)), add = tol * 0.5 * mul;
+  const N = idx ? idx.length : pos.length / 3, cap = pow2Above(N * 2), mask = cap - 1;
+  const slot = new Int32Array(cap).fill(-1), q = new Float64Array(N * 3), src = new Uint32Array(N), out = new Uint32Array(N);
+  let n = 0;
+  for (let i = 0; i < N; i++) {
+    const v = idx ? idx[i] : i;
+    const x = Math.trunc(pos[v * 3] * mul + add), y = Math.trunc(pos[v * 3 + 1] * mul + add), z = Math.trunc(pos[v * 3 + 2] * mul + add);
+    let h = (Math.imul(x | 0, 0x9e3779b1) ^ Math.imul(y | 0, 0x85ebca77) ^ Math.imul(z | 0, 0xc2b2ae3d)) >>> 0;
+    h = (h ^ (h >>> 15)) & mask;
+    let s;
+    while ((s = slot[h]) !== -1 && !(q[s * 3] === x && q[s * 3 + 1] === y && q[s * 3 + 2] === z)) h = (h + 1) & mask;
+    if (s === -1) { s = n++; slot[h] = s; q[s * 3] = x; q[s * 3 + 1] = y; q[s * 3 + 2] = z; src[s] = v; }
+    out[i] = s;
+  }
+  return { src, index: out, n };
+}
+/** the index as BufferGeometry.setIndex(array) would type it: Uint32 once any index ≥ 65535 (WebGL2's Uint16 restart) */
+function indexAttr(index, n) {
+  return new THREE.BufferAttribute(n - 1 >= 65535 ? (index instanceof Uint32Array ? index : Uint32Array.from(index)) : Uint16Array.from(index), 1);
+}
+/** BufferGeometry.computeVertexNormals() for an indexed geometry, bit for bit (the same float32 accumulation order and
+ *  normalize), on raw arrays */
+function vertexNormals(g) {
+  const p = g.attributes.position.array, idx = g.index.array, nv = g.attributes.position.count, nr = new Float32Array(nv * 3);
+  for (let i = 0, il = idx.length; i < il; i += 3) {
+    const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
+    const bx = p[b], by = p[b + 1], bz = p[b + 2];
+    const cbx = p[c] - bx, cby = p[c + 1] - by, cbz = p[c + 2] - bz, abx = p[a] - bx, aby = p[a + 1] - by, abz = p[a + 2] - bz;
+    const x = cby * abz - cbz * aby, y = cbz * abx - cbx * abz, z = cbx * aby - cby * abx;
+    // read all three, then write (a repeated vertex gets the face once, as three's does)
+    const ax0 = nr[a] + x, ay0 = nr[a + 1] + y, az0 = nr[a + 2] + z, bx0 = nr[b] + x, by0 = nr[b + 1] + y, bz0 = nr[b + 2] + z;
+    const cx0 = nr[c] + x, cy0 = nr[c + 1] + y, cz0 = nr[c + 2] + z;
+    nr[a] = ax0; nr[a + 1] = ay0; nr[a + 2] = az0; nr[b] = bx0; nr[b + 1] = by0; nr[b + 2] = bz0; nr[c] = cx0; nr[c + 1] = cy0; nr[c + 2] = cz0;
+  }
+  for (let i = 0; i < nv * 3; i += 3) {
+    const x = nr[i], y = nr[i + 1], z = nr[i + 2], k = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+    nr[i] = x * k; nr[i + 1] = y * k; nr[i + 2] = z * k;
+  }
+  g.setAttribute('normal', new THREE.BufferAttribute(nr, 3));
+  return g;
+}
+
+/** Smooth-normal, position-only hull for inverted outlines: the parts merged, welded at 1 mm (exactly three's
+ *  mergeVertices(…, 1e-3): same vertices, order and triangles, every source triangle kept), smooth normals */
 export function outlineGeometry(parts) {
-  const list = parts.map((g) => {
-    const n = new THREE.BufferGeometry();
-    const src = g.attributes.position;
-    const arr = new Float32Array(src.count * 3);
-    for (let i = 0; i < src.count; i++) { arr[i * 3] = src.getX(i); arr[i * 3 + 1] = src.getY(i); arr[i * 3 + 2] = src.getZ(i); }
-    n.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-    if (g.index) n.setIndex(g.index.clone());
-    return n;
-  });
-  let m = list.length === 1 ? list[0] : mergeGeometries(list, false);
-  m = mergeVertices(m, 1e-3);
-  m.computeVertexNormals();
+  let nv = 0, ni = 0;
+  const idxd = parts.some((g) => g.index);
+  for (const g of parts) { nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+  const pos = new Float32Array(nv * 3), idx = idxd ? new Uint32Array(ni) : null;
+  let ov = 0, oi = 0;
+  for (const g of parts) {
+    const a = g.attributes.position, c = a.count;
+    pos.set(positionsF32(a), ov * 3);
+    if (idx) {
+      if (g.index) { const s = g.index.array, n = g.index.count; for (let i = 0; i < n; i++) idx[oi + i] = s[i] + ov; oi += n; }
+      else { for (let i = 0; i < c; i++) idx[oi + i] = ov + i; oi += c; }
+    }
+    ov += c;
+  }
+  const w = weldPositions(pos, idx, 1e-3), out = new Float32Array(w.n * 3);
+  for (let s = 0; s < w.n; s++) { const v = w.src[s] * 3; out[s * 3] = pos[v]; out[s * 3 + 1] = pos[v + 1]; out[s * 3 + 2] = pos[v + 2]; }
+  const m = new THREE.BufferGeometry();
+  m.setAttribute('position', new THREE.BufferAttribute(out, 3));
+  m.setIndex(indexAttr(w.index, w.n));
+  vertexNormals(m);
   m.computeBoundingSphere();
   return m;
+}
+
+const weldCache = new WeakMap();
+/** An indexed copy of a (non-indexed) GB geometry for drawing: vertices whose every attribute (position, normal,
+ *  colour, glow, …) is bit-identical are shared, so flat facets keep their own vertices (crisp) while smooth spheres,
+ *  cylinders and trees share theirs: the same triangles in the same order, the same shading, a fraction of the vertex
+ *  work. Cached per source geometry (the source is left as it is: GB.build()'s .geo stays non-indexed) */
+export function weldIndexed(geo) {
+  if (!geo) return geo;
+  const hit = weldCache.get(geo);
+  if (hit) return hit;
+  const names = Object.keys(geo.attributes), attrs = names.map((k) => geo.attributes[k]);
+  const N = geo.index ? geo.index.count : geo.attributes.position.count, idx = geo.index ? geo.index.array : null;
+  // every attribute as raw 32-bit words (float bits: an exact match, -0 ≠ 0 kept apart as the GPU would see them)
+  const words = attrs.map((a) => {
+    if (!a.isInterleavedBufferAttribute && a.array instanceof Float32Array && !a.normalized) return new Uint32Array(a.array.buffer, a.array.byteOffset, a.count * a.itemSize);
+    const f = new Float32Array(a.count * a.itemSize), get = ['getX', 'getY', 'getZ', 'getW'];
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) f[i * a.itemSize + k] = a[get[k]](i);
+    return new Uint32Array(f.buffer);
+  });
+  const sizes = attrs.map((a) => a.itemSize), W = sizes.reduce((x, y) => x + y, 0);
+  const cap = pow2Above(N * 2), mask = cap - 1, slot = new Int32Array(cap).fill(-1), src = new Uint32Array(N), out = new Uint32Array(N);
+  const key = new Uint32Array(W);
+  let n = 0;
+  for (let i = 0; i < N; i++) {
+    const v = idx ? idx[i] : i;
+    let h = 0x811c9dc5, o = 0;
+    for (let j = 0; j < words.length; j++) {
+      const w = words[j], s = sizes[j], b = v * s;
+      for (let k = 0; k < s; k++) { const x = w[b + k]; key[o++] = x; h = Math.imul(h ^ x, 0x01000193); }
+    }
+    h = (h ^ (h >>> 16)) & mask;
+    let s;
+    for (;;) {
+      s = slot[h];
+      if (s === -1) break;
+      const u = src[s];
+      let eq = true;
+      for (let j = 0, o2 = 0; eq && j < words.length; j++) {
+        const w = words[j], sz = sizes[j], b = u * sz;
+        for (let k = 0; k < sz; k++) if (w[b + k] !== key[o2++]) { eq = false; break; }
+      }
+      if (eq) break;
+      h = (h + 1) & mask;
+    }
+    if (s === -1) { s = n++; slot[h] = s; src[s] = v; }
+    out[i] = s;
+  }
+  const g = new THREE.BufferGeometry();
+  attrs.forEach((a, j) => {
+    const sz = a.itemSize, arr = new a.array.constructor(n * sz);
+    if (!a.isInterleavedBufferAttribute) { const s0 = a.array; for (let s = 0; s < n; s++) { const b = src[s] * sz; for (let k = 0; k < sz; k++) arr[s * sz + k] = s0[b + k]; } }
+    else { const get = ['getX', 'getY', 'getZ', 'getW']; for (let s = 0; s < n; s++) for (let k = 0; k < sz; k++) arr[s * sz + k] = a[get[k]](src[s]); }
+    g.setAttribute(names[j], new THREE.BufferAttribute(arr, sz, a.normalized));
+  });
+  g.setIndex(indexAttr(out, n));
+  for (const gr of geo.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
+  if (geo.boundingSphere) g.boundingSphere = geo.boundingSphere.clone(); else g.computeBoundingSphere();
+  if (geo.boundingBox) g.boundingBox = geo.boundingBox.clone();
+  g.userData = { ...geo.userData, weldedFrom: N };
+  weldCache.set(geo, g);
+  return g;
 }
 
 /** Drop an outline hull's triangles whose centre lies in any ellipsoid [x, y, z, rx, ry, rz] (where a face folds, e.g.
@@ -581,10 +784,15 @@ export function punchHull(g, holes) {
 
 export function roundedBox(w, h, d, r) {
   // simple rounded box: box with spherical-ish corners via a scaled sphere blend (cheap)
-  let g = new THREE.BoxGeometry(w, h, d, 4, 4, 4);
-  g.deleteAttribute('uv');
-  g.deleteAttribute('normal');
-  g = mergeVertices(g);
+  const box = new THREE.BoxGeometry(w, h, d, 4, 4, 4);
+  // welded as three's mergeVertices(box without uv / normal) would (1e-4), without its string hash
+  const bp = box.attributes.position.array, wd = weldPositions(bp, box.index.array, 1e-4), arr = new Float32Array(wd.n * 3);
+  for (let s = 0; s < wd.n; s++) { const v = wd.src[s] * 3; arr[s * 3] = bp[v]; arr[s * 3 + 1] = bp[v + 1]; arr[s * 3 + 2] = bp[v + 2]; }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+  g.setIndex(indexAttr(wd.index, wd.n));
+  for (const gr of box.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
+  box.dispose();
   const pos = g.attributes.position;
   const hw = w / 2 - r, hh = h / 2 - r, hd = d / 2 - r;
   const v = new THREE.Vector3();
@@ -595,8 +803,7 @@ export function roundedBox(w, h, d, r) {
     const l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
     pos.setXYZ(i, cx + (dx / l) * r, cy + (dy / l) * r, cz + (dz / l) * r);
   }
-  g.computeVertexNormals();
-  return g;
+  return vertexNormals(g);
 }
 
 /** A sword blade along +Y as ONE closed, flat-shaded surface: a hexagonal section (flat faces, bevelled edges) from

@@ -19,6 +19,8 @@ import { hudFields } from './combat.js';
 
 const D2R = Math.PI / 180;
 const _near = [];
+/** drop the world-bound scratch (collider refs) so a freed World is never kept alive (game.rebuildWorldState) */
+export function clearSpawnScratch() { _near.length = 0; }
 
 /** where the view cone is measured from: the render camera while it is out of Pip's head (TP), else Pip */
 export function coneOrigin(game) {
@@ -52,20 +54,27 @@ export const SpawnMixin = {
       const d = len2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z);
       if (d > TC.despawnFar || (d > CFG.despawnDist && !inViewCone(this, e.pos.x, e.pos.z, TC.despawnCone))) { e.remove(); e.removed = true; }
     }
-    this.enemies = this.enemies.filter((e) => !e.removed);
+    // in place (no new array per step)
+    const en = this.enemies;
+    let j = 0;
+    for (let i = 0; i < en.length; i++) if (!en[i].removed) en[j++] = en[i];
+    en.length = j;
   },
   updateRegrowth(dt) {
     const pl = this.player;
-    for (const r of this.regrow) r.t -= dt;
-    this.regrow = this.regrow.filter((r) => {
-      if (r.t > 0) return true;
+    const R = this.regrow;
+    let j = 0;
+    for (let i = 0; i < R.length; i++) {   // in place: no new array (or closure) per step
+      const r = R[i];
+      r.t -= dt;
+      if (r.t > 0) { R[j++] = r; continue; }
       const o = r.o, d = len2(o.x - pl.pos.x, o.z - pl.pos.z);
-      if (d < TC.regrowFar && (d < TC.regrowNear || inViewCone(this, o.x, o.z, TC.despawnCone))) { r.t = 5; return true; }
+      if (d < TC.regrowFar && (d < TC.regrowNear || inViewCone(this, o.x, o.z, TC.despawnCone))) { r.t = 5; R[j++] = r; continue; }
       o.cut = false;
       this.scenery.show(o);
       if (o.collider) o.collider.active = true;
-      return false;
-    });
+    }
+    R.length = j;
   },
 };
 
@@ -79,10 +88,11 @@ export function trySpawnEnemy(game) {
   const max = Math.min(CFG.maxEnemies, R.max);
   // a region's max counts its own spawns (a splitter's children and boss minions are outside it); CFG.maxEnemies counts
   // every live enemy
-  const live = game.enemies.filter((e) => !e.minion && !e.child && e.alive).length;
-  if (live >= max || game.enemies.filter((e) => e.alive).length >= CFG.maxEnemies) return null;
+  let live = 0, alive = 0;
+  for (const e of game.enemies) if (e.alive) { alive++; if (!e.minion && !e.child) live++; }
+  if (live >= max || alive >= CFG.maxEnemies) return null;
   // forward: where Pip is heading, else where the player looks; 2:1 per degree toward the ±spawnFwdDeg cone
-  const sp = Math.hypot(pl.vel.x, pl.vel.y), fwd = sp > 1 ? yawOf(pl.vel.x, pl.vel.y) : v.yaw;
+  const sp = Math.sqrt(pl.vel.x * pl.vel.x + pl.vel.y * pl.vel.y), fwd = sp > 1 ? yawOf(pl.vel.x, pl.vel.y) : v.yaw;
   const fw = TC.spawnFwdDeg * D2R, wf = TC.spawnFwdW * 2 * fw, pF = wf / (wf + TAU - 2 * fw);
   const o = coneOrigin(game), back = len2(o.x - pl.pos.x, o.z - pl.pos.z);
   for (let tries = 0; tries < 12; tries++) {

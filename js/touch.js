@@ -45,7 +45,11 @@ export const TouchMixin = {
       try { zone.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       this.setDevice('touch');
       clearTimeout(homeT);
-      const zr = zone.getBoundingClientRect(), R = stick.offsetWidth / 2 || 55;
+      // the zone's box and the stick's radius: measured on the first touch after a layout change (layoutTouch drops
+      // them), not on every touch (two forced layouts per touch start)
+      let m = this.stickBox;
+      if (!m) { const r = zone.getBoundingClientRect(); m = { left: r.left, right: r.right, top: r.top, bottom: r.bottom, R: stick.offsetWidth / 2 || 55 }; if (r.width > 0) this.stickBox = m; }
+      const zr = m, R = m.R;
       sx = Math.max(zr.left + R, Math.min(zr.right - R, e.clientX)); sy = Math.max(zr.top + R, Math.min(zr.bottom - R, e.clientY));
       stick.classList.remove('home'); stick.classList.add('live');
       stick.style.transform = `translate(${(sx - zr.left - R).toFixed(0)}px, ${(sy - zr.bottom + R).toFixed(0)}px)`;
@@ -110,7 +114,7 @@ export const TouchMixin = {
     nub.style.transform = `translate(${(ux * travel).toFixed(1)}px, ${(uy * travel).toFixed(1)}px)`;
   },
   /** left-handed mirror (setting); positions per layout live in styles.css */
-  layoutTouch() { if (this.touchRoot) this.touchRoot.classList.toggle('lefty', !!settings.get('touchLeftHanded')); },
+  layoutTouch() { this.stickBox = null; if (this.touchRoot) this.touchRoot.classList.toggle('lefty', !!settings.get('touchLeftHanded')); },
   showTouch() { if (this.touchRoot && !this.touchVisible) { this.touchVisible = true; this.touchRoot.classList.remove('hidden'); this.setDevice('touch'); } },
   /** Game calls it every frame with: 'play' (state 'play' without a modal) | 'dialogue' (ui.dlg: a quick tap anywhere
    *  advances it) | 'modal' (a cursor menu or the shop owns the screen) | 'hidden' (not in play: the title). A 'play'

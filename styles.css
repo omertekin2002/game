@@ -90,13 +90,15 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 
 /* ---- top-left: hearts, counters, pickup feed */
 #tl { left: calc(24px * var(--u) + var(--sl)); top: calc(20px * var(--u) + var(--st)); gap: calc(8px * var(--u)); align-items: flex-start; }
-#hearts { --hw: calc(36px * var(--u)); --beat: 1; display: grid; grid-template-columns: repeat(var(--hcols, 10), var(--hw)); gap: calc(3px * var(--u)); filter: drop-shadow(0 3px 0 rgba(74,44,26,0.35)); }
+#hearts { --hw: calc(36px * var(--u)); display: grid; grid-template-columns: repeat(var(--hcols, 10), var(--hw)); gap: calc(3px * var(--u)); filter: drop-shadow(0 3px 0 rgba(74,44,26,0.35)); }
 .heart { position: relative; width: var(--hw); height: calc(var(--hw) * 0.89); }
 .heart img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .heart .full { clip-path: inset(0 0 0 0); }
 .heart.half .full { clip-path: inset(0 50% 0 0); }
 .heart.empty .full { display: none; }
-.heart.low .full, .heart.low .hg.f { transform: scale(var(--beat)); }
+/* the low-HP beat: a Web Animation on the transform (ui.js syncBeat, in phase with the vignette's 0.9 s clock), on
+   its own layer so the pulse never repaints the hearts' drop shadow on the main thread */
+.heart.low .full, .heart.low .hg.f { will-change: transform; }
 /* no heart sprite (missing key, 404, undecodable): a drawn heart with the same full / half / empty / low states */
 .heart .hg { display: none; position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .heart.nosprite img { display: none; }
@@ -117,7 +119,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 .ci img, .ci .cfb { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .ci img + .cfb, .ci .cfb:has(+ img) { visibility: hidden; }
 
-#feed { display: flex; flex-direction: column; align-items: flex-start; gap: calc(8px * var(--u)); max-width: calc(420px * var(--u)); }
+#feed { display: flex; flex-direction: column; align-items: flex-start; gap: calc(8px * var(--u)); max-width: calc(420px * var(--u)); contain: layout style; }
 .fl {
   --fc: var(--ink); display: flex; align-items: center; gap: calc(6px * var(--u)); min-height: calc(34px * var(--u)); padding: calc(3px * var(--u)) calc(14px * var(--u)) calc(3px * var(--u)) calc(10px * var(--u));
   background: rgba(255,246,226,0.95); border: calc(3px * var(--u)) solid var(--brown); border-radius: calc(17px * var(--u));
@@ -133,7 +135,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 /* ---- top-centre: compass, objective + seed tray (boss bar in fights), notification slot */
 #tc { left: 50%; top: calc(18px * var(--u) + var(--st)); transform: translateX(-50%); align-items: center; gap: calc(7px * var(--u)); }
 #compass { position: relative; border: calc(3px * var(--u)) solid var(--brown); border-radius: calc(22px * var(--u)); background: linear-gradient(#fffaf0, #fbe9c6);
-  box-shadow: 0 4px 0 rgba(74,44,26,0.3); overflow: hidden; line-height: 0; --ch: 38px; }
+  box-shadow: 0 4px 0 rgba(74,44,26,0.3); overflow: hidden; line-height: 0; --ch: 38px; contain: layout style paint; }
 #compass .cwin { position: relative; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 calc(30px * var(--u)), #000 calc(100% - 30px * var(--u)), transparent 100%);
   mask-image: linear-gradient(90deg, transparent 0, #000 calc(30px * var(--u)), #000 calc(100% - 30px * var(--u)), transparent 100%); }
 #compass .cslide { position: absolute; left: 0; top: 0; height: 100%; will-change: transform; }
@@ -142,7 +144,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #compass .cpin { position: absolute; inset: 0; }
 #compass .caret { position: absolute; left: 50%; top: 0; width: 0; height: 0; margin-left: calc(-6px * var(--u)); border: calc(6px * var(--u)) solid transparent; border-top: calc(8px * var(--u)) solid var(--brown); border-bottom: 0; }
 /* marker badges (compass + minimap): an icon over a drawn glyph, a corner pip on arenas, the objective's gold ring + distance */
-.cmk { position: absolute; left: 0; top: 50%; line-height: 1; }
+.cmk { position: absolute; left: 0; top: 50%; line-height: 1; will-change: transform; }
 .cmk { --r: calc(var(--ch) * 0.34); }
 .cmk > * { position: absolute; }
 .cmk .g, .cmk img { left: calc(var(--r) * -1); top: calc(var(--r) * -1); width: calc(var(--r) * 2); height: calc(var(--r) * 2); border-radius: 50%; }
@@ -165,13 +167,13 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 .k-altar .pip::before { content: '★'; }
 .dist { display: none; }
 .cmk.obj .dist { display: block; left: calc(var(--r) + 3px); top: calc(var(--r) * -0.62); padding: 0 calc(5px * var(--u)); height: calc(var(--r) * 1.24); line-height: calc(var(--r) * 1.24 - 2px);
-  border-radius: 9px; background: var(--gold); border: 1.5px solid var(--brown); color: var(--brown-d); font-size: calc(var(--r) * 0.85); font-weight: 700; white-space: nowrap; }
+  border-radius: 9px; background: var(--gold); border: 1.5px solid var(--brown); color: var(--brown-d); font-size: calc(var(--r) * 0.85); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cmk.obj.offr .dist, .cmk.obj.flip .dist { left: auto; right: calc(var(--r) + 3px); }
 .cmk.offl:not(.obj), .cmk.offr:not(.obj) { filter: saturate(0.45) brightness(1.06); }   /* pinned outside the window */
 .cmk.offl::after, .cmk.offr::after { content: ''; position: absolute; top: calc(var(--r) * -0.4); border: calc(var(--r) * 0.4) solid transparent; }
 .cmk.obj.offl::after { left: calc(var(--r) * -1.9); border-right: calc(var(--r) * 0.5) solid var(--brown); border-left: 0; }
 .cmk.obj.offr::after { left: calc(var(--r) * 1.45); border-left: calc(var(--r) * 0.5) solid var(--brown); border-right: 0; }
-#objline { display: flex; align-items: center; gap: calc(10px * var(--u)); }
+#objline { display: flex; align-items: center; gap: calc(10px * var(--u)); contain: layout style paint; }
 #objline.infight { display: none; }
 #seeds { display: flex; gap: calc(6px * var(--u)); padding: calc(3px * var(--u)) calc(8px * var(--u)); background: rgba(255,246,226,0.88); border: calc(3px * var(--u)) solid var(--brown); border-radius: calc(16px * var(--u)); box-shadow: 0 3px 0 rgba(74,44,26,0.3); }
 .seed-slot { --sz: calc(26px * var(--u)); width: var(--sz); height: var(--sz); border-radius: 50%; background: #e9d6b0; border: calc(2px * var(--u)) dashed #b48a5a; display: grid; place-items: center; position: relative; }
@@ -180,16 +182,17 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 .seed-slot.got { border-style: solid; border-color: var(--gold); background: #fff3c4; }
 .seed-slot.got .sfb { background: var(--gold); }
 .seed-slot.got img { filter: none; animation: seedbob 1.6s ease-in-out infinite; }
+#hud.off .seed-slot.got img { animation-play-state: paused; }
 .seed-slot.placed { border-style: solid; border-color: var(--green-d); background: #d9f5c2; }
 .seed-slot.placed .sfb { background: var(--green); }
 .seed-slot.placed img { filter: drop-shadow(0 0 6px #fff7a0); }
 .seed-slot.placed::after { content: '✓'; position: absolute; z-index: 2; right: -28%; bottom: -28%; background: var(--green-d); color: #fff; border-radius: 50%; width: 60%; height: 60%; font-size: calc(11px * var(--u)); display: grid; place-items: center; font-weight: 700; }
 @keyframes seedbob { 0%,100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-2px) rotate(6deg); } }
-#objline .obj { font-size: calc(17px * var(--u)); font-weight: 600; color: var(--cream); white-space: nowrap;
+#objline .obj { font-size: calc(17px * var(--u)); font-weight: 600; color: var(--cream); white-space: nowrap; font-variant-numeric: tabular-nums;
   text-shadow: 0 2px 0 var(--brown-d), 0 0 3px var(--brown-d), 1px 1px 0 var(--brown-d), -1px 1px 0 var(--brown-d), 1px -1px 0 var(--brown-d), -1px -1px 0 var(--brown-d); }
 #objline .obj:empty { display: none; }
 
-#bossbar { display: flex; align-items: center; width: calc(640px * var(--u)); max-width: calc(100vw - 32px); position: relative; }
+#bossbar { display: flex; align-items: center; width: calc(640px * var(--u)); max-width: calc(100vw - 32px); position: relative; contain: layout style; }
 #bossbar .bn { position: relative; z-index: 1; flex: none; margin-right: calc(-16px * var(--u)); padding: calc(3px * var(--u)) calc(14px * var(--u)); background: var(--brown); color: var(--cream);
   font-size: calc(18px * var(--u)); font-weight: 700; border-radius: calc(14px * var(--u)); border: calc(3px * var(--u)) solid var(--brown-d); white-space: nowrap; box-shadow: 0 3px 0 rgba(0,0,0,0.25); }
 #bossbar .track { flex: 1; position: relative; height: calc(22px * var(--u)); border-radius: calc(12px * var(--u)); background: #5a3a2a; border: calc(4px * var(--u)) solid var(--brown-d); overflow: hidden; box-shadow: 0 4px 0 rgba(0,0,0,0.3); }
@@ -216,6 +219,8 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #minimap { position: absolute; right: calc(24px * var(--u) + var(--sr)); top: calc(20px * var(--u) + var(--st)); width: calc(156px * var(--u)); height: calc(156px * var(--u)); border-radius: 50%;
   border: calc(5px * var(--u)) solid var(--brown); background: #57bfe6; overflow: hidden; box-shadow: 0 5px 0 rgba(74,44,26,0.35), inset 0 0 0 3px rgba(255,246,226,0.8); }
 #minimap.off { display: none; }
+#minimap { contain: layout style paint; }   /* (overflow: hidden already: paint containment clips nothing more) */
+#minimap .wedge, #minimap .arrow, #minimap .n { will-change: transform; }   /* turned / orbited every frame while the view turns */
 #minimap .mrot { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
 #minimap .mimg { position: absolute; left: 0; top: 0; display: block; }
 #minimap .mdots { position: absolute; left: 0; top: 0; }
@@ -290,7 +295,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 /* prompt pill under the crosshair: [key] Verb · Name (centred by auto margins, so its pop scales about its own centre) */
 #prompt { position: absolute; left: 0; right: 0; margin: 0 auto; width: max-content; top: calc(50% + 30px * var(--u)); display: flex; align-items: center; gap: calc(7px * var(--u));
   max-width: min(calc(420px * var(--u)), calc(100vw - 24px)); padding: calc(3px * var(--u)) calc(14px * var(--u)) calc(3px * var(--u)) calc(5px * var(--u)); white-space: nowrap;
-  background: rgba(255,246,226,0.95); border: calc(3px * var(--u)) solid var(--brown); border-radius: calc(20px * var(--u)); box-shadow: 0 3px 0 rgba(74,44,26,0.35); }
+  background: rgba(255,246,226,0.95); border: calc(3px * var(--u)) solid var(--brown); border-radius: calc(20px * var(--u)); box-shadow: 0 3px 0 rgba(74,44,26,0.35); will-change: transform; }
 #prompt .pk { font-size: calc(18px * var(--u)); display: inline-flex; }
 #prompt .pk kbd { font-size: calc(16px * var(--u)); min-width: calc(26px * var(--u)); }
 #prompt .pv { font-size: calc(18px * var(--u)); font-weight: 600; color: var(--ink); }
@@ -300,24 +305,26 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 
 /* ---- feedback ring: damage petals, threat chevrons, look-up caret (centred on the screen) */
 #petals { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
-.petal { position: absolute; left: 0; top: 0; width: calc(100px * var(--u)); height: calc(38px * var(--u)); margin: calc(-19px * var(--u)) 0 0 calc(-50px * var(--u)); opacity: 0; }
+.petal { position: absolute; left: 0; top: 0; width: calc(100px * var(--u)); height: calc(38px * var(--u)); margin: calc(-19px * var(--u)) 0 0 calc(-50px * var(--u)); opacity: 0; will-change: transform, opacity; }
 .petal svg, .chev svg { width: 100%; height: 100%; overflow: visible; display: block; }
 .petal path { fill: #ff5a7e; stroke: #fff4ec; stroke-width: 2.4; stroke-linejoin: round; paint-order: stroke; }
 .petal svg { filter: drop-shadow(0 0 1.5px var(--brown-d)) drop-shadow(0 2px 2px rgba(74,20,40,0.45)); }
-.chev { position: absolute; left: 0; top: 0; width: calc(52px * var(--u)); height: calc(52px * var(--u)); margin: calc(-26px * var(--u)) 0 0 calc(-26px * var(--u)); opacity: 0; }
+.chev { position: absolute; left: 0; top: 0; width: calc(52px * var(--u)); height: calc(52px * var(--u)); margin: calc(-26px * var(--u)) 0 0 calc(-26px * var(--u)); opacity: 0; will-change: transform, opacity; }
 .chev svg { filter: drop-shadow(0 0 1.5px var(--brown-d)) drop-shadow(0 0 6px rgba(255,122,106,0.8)); }
 .chev path { fill: var(--danger); stroke: #fff4ec; stroke-width: 1.6; stroke-linejoin: round; paint-order: stroke; }
-.chev svg { animation: chevp var(--chev-t, 0.125s) ease-in-out infinite alternate; }   /* TUNE.hud.chevHz pulse */
+.chev svg { animation: chevp var(--chev-t, 0.125s) ease-in-out infinite alternate; animation-play-state: paused; }   /* TUNE.hud.chevHz pulse */
+.chev.on svg { animation-play-state: running; }   /* hidden (opacity 0): no animation ticks */
 @keyframes chevp { from { opacity: 0.55; } to { opacity: 1; } }
 .lookup { position: absolute; left: 0; top: calc(-50vh + 120px * var(--u)); width: calc(110px * var(--u)); margin-left: calc(-55px * var(--u)); text-align: center; opacity: 0; transition: opacity 0.15s; }
-.lookup svg { width: calc(30px * var(--u)); height: calc(30px * var(--u)); display: block; margin: 0 auto; animation: upb 0.25s ease-in-out infinite alternate; }
+.lookup svg { width: calc(30px * var(--u)); height: calc(30px * var(--u)); display: block; margin: 0 auto; animation: upb 0.25s ease-in-out infinite alternate; animation-play-state: paused; }
+.lookup.on svg { animation-play-state: running; }
 .lookup path { fill: var(--danger); stroke: var(--brown-d); stroke-width: 1.6; }
 .lookup b { font-size: calc(15px * var(--u)); color: var(--cream); text-shadow: 0 0 3px var(--brown-d), 0 2px 0 var(--brown-d); }
 @keyframes upb { to { transform: translateY(-5px); } }
 
 /* ---- world-anchored: enemy pips, lock reticle, TP target marker */
 #worldmarks { position: absolute; left: 0; top: 0; width: 0; height: 0; }
-#worldmarks > * { position: absolute; left: 0; top: 0; opacity: 0; }
+#worldmarks > * { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform, opacity; }
 .pips .in { transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .pips b { font-size: calc(13px * var(--u)); color: var(--cream); white-space: nowrap; text-shadow: 0 0 3px var(--brown-d), 0 1px 0 var(--brown-d); }
 .pips .hs { display: flex; gap: 2px; padding: 2px 6px; background: rgba(255,246,226,0.92); border: 2px solid var(--brown); border-radius: 10px; }
@@ -325,8 +332,12 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 .pips path { stroke: var(--brown); stroke-width: 3; }
 .pips .f path { fill: #ff5d70; } .pips .e path { fill: #e9d6b0; }
 /* lock reticle: four rounded corners (gold on a brown outline) hugging the target; they breathe in a little */
-.reticle .rin { position: absolute; translate: -50% -50%; }
-.reticle .rin i { --k: calc(26px * var(--u)); position: absolute; width: var(--k); height: var(--k); animation: retb 1.1s ease-in-out infinite alternate; }
+/* the corner box stays TH.retMin × u (no layout per frame); feedback.js slides the corners out by --rd along their
+   diagonals (each corner's transform runs in its own turned frame, so one translate serves all four) */
+.reticle .rin { position: absolute; translate: -50% -50%; width: calc(var(--r0, 56) * 1px * var(--u)); height: calc(var(--r0, 56) * 1px * var(--u)); --rd: 0px; }
+.reticle .rin i { --k: calc(26px * var(--u)); position: absolute; width: var(--k); height: var(--k); transform: translate(calc(var(--rd) * -1), calc(var(--rd) * -1));
+  animation: retb 1.1s ease-in-out infinite alternate; animation-play-state: paused; }
+.reticle.on .rin i { animation-play-state: running; }
 .reticle .rin svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .reticle .rin path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .reticle .rin path.o { stroke: var(--brown-d); stroke-width: 8.5; }
@@ -345,18 +356,21 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 .reticle .ra path { fill: var(--chance); stroke: var(--brown-d); stroke-width: 1.8; stroke-linejoin: round; }
 .reticle.edge .ra { display: block; }
 .tmark i { position: absolute; left: calc(-9px * var(--u)); top: calc(-14px * var(--u)); width: calc(18px * var(--u)); height: calc(14px * var(--u)); background: var(--cream);
-  clip-path: polygon(0 0, 100% 0, 50% 100%); filter: drop-shadow(0 0 1.5px var(--brown-d)); animation: tmb 0.9s ease-in-out infinite; }
+  clip-path: polygon(0 0, 100% 0, 50% 100%); filter: drop-shadow(0 0 1.5px var(--brown-d)); animation: tmb 0.9s ease-in-out infinite; animation-play-state: paused; }
+.tmark.on i { animation-play-state: running; }
 @keyframes tmb { 50% { transform: translateY(-4px); } }
 
 /* ---- speed lines (C9), under every widget */
-#speedfx { position: absolute; inset: 0; opacity: 0; transition: opacity 0.12s;
+#speedfx { position: absolute; inset: 0; opacity: 0;
   background: repeating-conic-gradient(from 0deg at 50% 50%, transparent 0deg 5deg, rgba(255,252,240,0.55) 5.3deg 5.6deg, transparent 6deg 11deg, rgba(255,252,240,0.35) 11.2deg 11.4deg, transparent 11.8deg 17deg);
   -webkit-mask-image: radial-gradient(ellipse 60% 60% at 50% 50%, transparent 55%, #000 100%); mask-image: radial-gradient(ellipse 60% 60% at 50% 50%, transparent 55%, #000 100%); }
+#speedfx:not(.on) { visibility: hidden; }   /* opacity 0: nothing to paint or composite */
+#speedfx.on { will-change: opacity; }   /* no CSS transition: feel.js smooths view.speedFx already */
 
 /* ---- coach marks + hints (bottom-centre above the dialogue area) and first-session key chips */
 #coach { position: absolute; left: 50%; bottom: calc(160px * var(--u) + var(--sb)); transform: translateX(-50%); display: flex; align-items: center; gap: calc(12px * var(--u)); width: max-content; max-width: min(calc(560px * var(--u)), calc(100vw - 32px));
   padding: calc(8px * var(--u)) calc(18px * var(--u)) calc(8px * var(--u)) calc(10px * var(--u)); background: rgba(255,246,226,0.96); border: calc(3px * var(--u)) solid var(--brown);
-  border-radius: calc(26px * var(--u)); box-shadow: var(--shadow); opacity: 0; transition: opacity 0.25s; }
+  border-radius: calc(26px * var(--u)); box-shadow: var(--shadow); opacity: 0; transition: opacity 0.25s; contain: layout style; }
 #coach.show { opacity: 1; }
 #coach .pic { flex: none; width: calc(46px * var(--u)); height: calc(46px * var(--u)); display: grid; place-items: center; }
 #coach .pic img { width: 100%; height: 100%; object-fit: contain; }
@@ -381,7 +395,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #ui.lay-desk #toolslot.touch { bottom: calc(222px + var(--sb)); }   /* a touch screen: above the thumb cluster */
 
 /* ---- world floaters ('Clink!', TP chest gems) */
-.floater { position: absolute; font-weight: 700; font-size: 20px; white-space: nowrap; transform: translate(-50%, -50%); text-shadow: 0 2px 0 var(--brown-d), 0 0 4px var(--brown-d), 0 0 2px var(--brown-d); }
+.floater { position: absolute; left: 0; top: 0; will-change: transform, opacity; font-weight: 700; font-size: 20px; white-space: nowrap; transform: translate(-50%, -50%); text-shadow: 0 2px 0 var(--brown-d), 0 0 4px var(--brown-d), 0 0 2px var(--brown-d); }
 
 /* ---- boss lower-third (art §11: x 8 %, y 68 %) */
 #bosscard { position: absolute; left: calc(8% + var(--sl)); top: 68%; display: flex; align-items: center; gap: calc(18px * var(--u)); opacity: 0; transform: translateX(-30px);
@@ -403,15 +417,20 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 /* ======================================================================= overlays */
 #vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(255,111,134,0) 45%, rgba(255,90,120,0.62) 100%); background-size: cover; opacity: 0; }
 #vignette.art { background: radial-gradient(ellipse at center, rgba(255,111,134,0) 52%, rgba(255,90,120,0.5) 100%); }
-/* the painted hurt frame (hearts + leaves, a grey mask in the art) tinted rose */
+/* the painted hurt frame (hearts + leaves, a grey mask in the art) tinted rose. A mask image is fetched in CORS mode:
+   ui.js loadUiArt probes it with crossOrigin set, so the probe's copy is the one this rule paints (one fetch) */
 #vignette.art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, #ff8aa0, #ff5c7c);
   -webkit-mask: var(--vig) center / 100% 100% no-repeat; mask: var(--vig) center / 100% 100% no-repeat; }
 #flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
 #fade { position: absolute; inset: 0; background: #2a1a12; opacity: 0; }
+/* the full-screen tints: skipped by paint while clear, their own layer only while lit (ui.js setVignette / setFlash / setFade) */
+#vignette:not(.lit), #flash:not(.lit), #fade:not(.lit) { visibility: hidden; }
+#vignette.lit, #flash.lit, #fade.lit { will-change: opacity; }
 #dizzy { position: absolute; left: 50%; top: 32%; transform: translate(-50%, -50%) scale(0.5); opacity: 0; text-align: center; transition: opacity 0.3s, transform 0.5s cubic-bezier(.3,1.6,.6,1); }
 #dizzy .dt { font-size: calc(48px * var(--u)); font-weight: 700; color: #fff6e2; text-shadow: 0 4px 0 var(--brown-d), 0 0 10px var(--brown-d); white-space: nowrap; }
 #dizzy.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-#dizzy .stars { position: relative; height: calc(40px * var(--u)); animation: dzs 4.5s linear infinite; }
+#dizzy .stars { position: relative; height: calc(40px * var(--u)); animation: dzs 4.5s linear infinite; animation-play-state: paused; }
+#dizzy.show .stars { animation-play-state: running; }   /* paused, not reset: the fade-out keeps its pose */
 #dizzy .stars i { position: absolute; left: 50%; top: 50%; font-style: normal; font-size: calc(26px * var(--u)); color: #fff07a; text-shadow: 0 0 2px var(--brown-d), 0 2px 0 var(--brown-d); }
 #dizzy .stars i:nth-child(1) { transform: translate(-50%, -50%) rotate(0deg) translateY(calc(-34px * var(--u))); }
 #dizzy .stars i:nth-child(2) { transform: translate(-50%, -50%) rotate(72deg) translateY(calc(-34px * var(--u))); }
@@ -425,12 +444,16 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
   position: absolute; left: 50%; bottom: calc(24px * var(--u) + var(--sb)); width: min(calc(860px * var(--u)), calc(100% - 28px)); min-height: calc(140px * var(--u));
   transform: translate(-50%, 40px); opacity: 0; transition: opacity 0.2s, transform 0.3s cubic-bezier(.3,1.5,.6,1);
   display: flex; align-items: stretch; gap: calc(14px * var(--u)); padding: calc(18px * var(--u)) calc(22px * var(--u)) calc(18px * var(--u)) calc(18px * var(--u));
+  contain: layout style;   /* the typewriter never re-lays-out the rest of #ui (no paint containment: the name tag hangs above the box) */
 }
 #dialogue.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
-#ui #dialogue:not(.show), #ui #dialogue:not(.show) * { pointer-events: none; } /* hidden (opacity 0): taps reach the game */
+/* hidden (opacity 0): taps reach the game. pointer-events inherits, so only the descendants that turn it back on are
+   named (a universal descendant selector made every element under #ui test its ancestors on each style recalc) */
+#ui #dialogue:not(.show), #ui #dialogue:not(.show) :is(button, .interactive) { pointer-events: none; }
 #dialogue .portrait { flex: 0 0 calc(96px * var(--u)); height: calc(96px * var(--u)); border-radius: calc(18px * var(--u)); background: radial-gradient(circle at 50% 40%, #fffbe9, #f3dfb4);
   border: 3px solid #c79a64; display: grid; place-items: center; overflow: hidden; }
-#dialogue .portrait img { max-width: 88%; max-height: 92%; object-fit: contain; animation: talkbob 0.5s ease-in-out infinite; }
+#dialogue .portrait img { max-width: 88%; max-height: 92%; object-fit: contain; animation: talkbob 0.5s ease-in-out infinite; animation-play-state: paused; }
+#dialogue.show .portrait img { animation-play-state: running; }
 #dialogue.idle .portrait img { animation: none; }
 @keyframes talkbob { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-2px) scale(1.02, 0.98); } }
 #dialogue .body { flex: 1; position: relative; min-width: 0; }
@@ -440,8 +463,10 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 }
 #dialogue .text { font-size: calc(22px * var(--u)); line-height: 1.42; font-weight: 500; padding-top: 4px; min-height: calc(90px * var(--u)); }
 #dialogue .text kbd { font-size: 0.8em; }
-#dialogue .arrow { position: absolute; right: 2px; bottom: -4px; width: 0; height: 0; border: 9px solid transparent; border-top: 12px solid var(--brown); border-bottom: 0; opacity: 0; animation: arrowb 0.6s ease-in-out infinite; }
+#dialogue .text .h { visibility: hidden; }   /* not typed yet: laid out with the whole line, shown as the typewriter reaches it */
+#dialogue .arrow { position: absolute; right: 2px; bottom: -4px; width: 0; height: 0; border: 9px solid transparent; border-top: 12px solid var(--brown); border-bottom: 0; opacity: 0; animation: arrowb 0.6s ease-in-out infinite; animation-play-state: paused; }
 #dialogue.idle .arrow { opacity: 1; }
+#dialogue.show.idle .arrow { animation-play-state: running; }
 @keyframes arrowb { 0%,100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
 #dialogue.noportrait .portrait, #dialogue.fpnpc .portrait { display: none; }
 
@@ -449,7 +474,8 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(42, 26, 18, 0.45); pointer-events: auto; opacity: 0; transition: opacity 0.25s; }
 @supports (backdrop-filter: blur(4px)) { #pause, #settings, #controls { backdrop-filter: blur(5px); } }
 .overlay.show { opacity: 1; }
-#ui .overlay:not(.show), #ui .overlay:not(.show) * { pointer-events: none; } /* fading out: input goes back to the game */
+/* fading out: input goes back to the game (pointer-events inherits: only the descendants that set it back to auto) */
+#ui .overlay:not(.show), #ui .overlay:not(.show) :is(button, .interactive, input, canvas, .shop-item) { pointer-events: none; }
 .overlay .card { padding: 24px 32px; text-align: center; max-width: calc(100% - 24px); max-height: calc(100dvh - 24px - var(--st) - var(--sb)); overflow: auto; transform: scale(0.88); transition: transform 0.35s cubic-bezier(.3,1.6,.6,1); }
 .overlay.show .card { transform: scale(1); }
 .overlay h2 { margin: 0 0 10px; font-size: 34px; color: var(--green-d); }
@@ -494,11 +520,11 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 .sbody.more-up.more-dn { -webkit-mask-image: linear-gradient(transparent, #000 26px, #000 calc(100% - var(--fd)), transparent); mask-image: linear-gradient(transparent, #000 26px, #000 calc(100% - var(--fd)), transparent); }
 .scue { position: relative; height: 0; }
 .smore { position: absolute; left: 50%; bottom: 0; translate: -50% 0; font: 600 14px var(--font); color: var(--brown); background: var(--cream2); border: 2px solid #d9b98a; border-radius: 12px;
-  padding: 1px 14px 2px; box-shadow: 0 2px 0 rgba(74,44,26,0.25); cursor: pointer; white-space: nowrap; opacity: 0; transition: opacity 0.2s; animation: morebob 1.6s ease-in-out infinite; }
+  padding: 1px 14px 2px; box-shadow: 0 2px 0 rgba(74,44,26,0.25); cursor: pointer; white-space: nowrap; opacity: 0; transition: opacity 0.2s; animation: morebob 1.6s ease-in-out infinite; animation-play-state: paused; }
 .smore::before { content: ''; position: absolute; inset: 0 0 -12px; }   /* a finger-sized hit area: down into the gap above the
    footer only (r4: the old −10 / −12 px ring reached over the visible bottom row's buttons and a tap there scrolled) */
 #ui .smore { pointer-events: none; }
-.card.more-dn .smore { opacity: 1; }
+.card.more-dn .smore { opacity: 1; animation-play-state: running; }
 #ui .overlay.show .card.more-dn .smore { pointer-events: auto; }
 @keyframes morebob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
 .sgrp { margin: 10px 0 4px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
@@ -749,7 +775,10 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 /* ======================================================================= title + loading */
 #title { position: absolute; inset: 0; pointer-events: auto; overflow: hidden; background: #2a1a12; transition: opacity 0.6s; }
 #title.gone { opacity: 0; pointer-events: none; }
-#ui #title.gone, #ui #title.gone * { pointer-events: none; } /* the faded title sits on top: its buttons must not catch taps */
+#ui #title.gone, #ui #title.gone :is(button, .interactive) { pointer-events: none; } /* the faded title sits on top: its buttons must not catch taps */
+/* faded out (ui.js hideTitle, after the 0.6 s fade): out of the render tree, so the full-screen painting, the Ken Burns
+   pan, the logo bob and the sparkles stop costing layers and compositor frames during play (showTitle brings it back) */
+#title.away { display: none; }
 #title .bgw { position: absolute; inset: -3%; transition: transform 0.6s ease-out; }
 #title .bg { position: absolute; inset: 0; background: center / cover no-repeat; animation: kenburns 40s ease-in-out infinite alternate; }
 @keyframes kenburns { 0% { transform: scale(1.0) translate(0, 0); } 100% { transform: scale(1.08) translate(-1.5%, 1%); } }
@@ -797,7 +826,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #veil { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(42, 26, 18, 0.25); pointer-events: auto; cursor: pointer; }
 #veil .chip { display: flex; align-items: center; gap: 10px; padding: 8px 22px 8px 12px; font-size: 22px; font-weight: 700; color: var(--brown); border-radius: 26px; }
 #veil .vico { width: 40px; height: 40px; }
-#debug { position: absolute; left: 8px; bottom: 8px; padding: 5px 9px; background: rgba(0,0,0,0.55); color: #d8ffd8; font: 11px/1.4 ui-monospace, Menlo, monospace; border-radius: 8px; white-space: pre; pointer-events: none; max-width: calc(100vw - 16px); overflow: hidden; }
+#debug { contain: layout style; position: absolute; left: 8px; bottom: 8px; padding: 5px 9px; background: rgba(0,0,0,0.55); color: #d8ffd8; font: 11px/1.4 ui-monospace, Menlo, monospace; border-radius: 8px; white-space: pre; pointer-events: none; max-width: calc(100vw - 16px); overflow: hidden; }
 
 /* ======================================================================= touch controls */
 #touch { position: absolute; inset: 0; pointer-events: none; }

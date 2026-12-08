@@ -15,15 +15,23 @@
 // dispose() (S-019) frees what one build made, recorded as it is made (own()): instance buffers, LOD proxies, hulls and the
 // per-build geometries and materials. Shared, cached things stay for the next build: mats() / variants / olMats, the
 // props.js model cache (propModel and the *Model() helpers), the GLB geometries makeModel clones, Assets textures.
+// Perf: everything derived from a cached model is cached with it for the session (derived()): the welded draw copy of
+// each prop model (toon.js weldIndexed: the same triangles, 4-6× fewer vertices), its LOD proxy and the proxy's hull, the
+// hull's radial profile and the canopy cut, and the village buildings, chests and the procedural Great Tree (pure
+// functions of tune values). A rebuild or a realm swap reuses them (no new geometries, nothing to free). Materials are
+// never shared between a plain mesh, an instanced mesh and an instanced mesh with instance colours (three rebuilds a
+// material's program state each time a mesh of the other sort draws it: every frame when both are on screen). Static
+// objects compose their matrix once (matrixAutoUpdate off); the moving parts (a chest lid, a shell, a lantern's paper,
+// the scarf, the spring, a thornvine ring) keep theirs.
 import * as THREE from 'three';
 import { CHUNK } from './world-const.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { toonMat, sharedOutline, outlineMat, meshWithOutline, outlineGeometry, radialProfile, setHullProfile, GB, U } from './toon.js';
+import { toonMat, sharedOutline, outlineMat, meshWithOutline, outlineGeometry, radialProfile, setHullProfile, weldIndexed, GB, U } from './toon.js';
 import { makeModel, Assets } from './assets.js';
 import { propModel, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, chestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE, healSpringModel, SPRING, thornRingModel, gemPouchModel } from './props.js';
 import { hash2, Ease } from './util.js';
 import { GATES } from './gates.js';
-import { perf as TP } from './tune.js';
+import { perf as TP, world as TW } from './tune.js';
 import { proxyGeometry } from './perf/lod.js';
 
 export const LAYER_SHADOW = 4;   // WP7: shadow-only casters (enabled on the sun's shadow camera by the perf module)
@@ -161,9 +169,11 @@ function mats() {
   return MATS;
 }
 export function sceneryMats() { return mats(); }
-/** a kind's material with an instance fade band or LOD crossfade (one program per flag set, a material per band) */
-function variant(kind, o) {
-  const key = kind + '|' + JSON.stringify(o);
+/** a kind's material for instanced meshes, with an instance fade band or LOD crossfade (one program per flag set, a
+ *  material per band). `usage` 'inst' (no instance colours) or 'instCol' (instanceColor): a material only ever draws one
+ *  sort of mesh, never mats()[kind].m's plain meshes (three switches a material's program state per mesh sort) */
+function variant(kind, o, usage = 'inst') {
+  const key = kind + '|' + usage + '|' + JSON.stringify(o);
   if (!variants.has(key)) variants.set(key, toonMat({ ...KIND[kind].mat, ...o }));
   return variants.get(key);
 }
@@ -191,6 +201,41 @@ function canopyCut(geo) {
   return R > 0 && base < top ? [base, R, Math.min(keep + 0.05, 0.45), top] : null;
 }
 const triCount = (g) => (g.index ? g.index.count / 3 : g.attributes.position.count / 3);
+
+/** perf: what a cached source geometry `src` yields, made once per (src, key) for the session: never own() it (a dispose
+ *  would free a shared one). propModel's models live for the session, so these do too */
+const derivedCache = new WeakMap();
+function derived(src, key, make) {
+  let m = derivedCache.get(src);
+  if (!m) derivedCache.set(src, (m = new Map()));
+  if (!m.has(key)) m.set(key, make());
+  return m.get(key);
+}
+/** a model's LOD proxy at `tris` triangles, welded, with its own outline hull (from the proxy as built) → { pg, hull } | null */
+function proxyOf(geo, tris) {
+  return derived(geo, 'proxy' + tris, () => {
+    const raw = proxyGeometry(geo, tris);
+    return raw ? { pg: weldIndexed(raw), hull: outlineGeometry([raw]) } : null;
+  });
+}
+/** a GB build ({ geo, ol }) with its geometry welded for drawing (the source stays as built in .src: props.js and the
+ *  tests read it) */
+const weldBuilt = (b) => (b && b.geo ? { ...b, geo: weldIndexed(b.geo), src: b.geo } : b);
+/** a model made once per `key` for the session (pure functions of props.js and tune values): never own() it */
+const modelCache = new Map();
+function cached(key, make) {
+  if (!modelCache.has(key)) modelCache.set(key, make());
+  return modelCache.get(key);
+}
+/** the procedural Great Tree's parts (props.js greatTreeParts, at TW.treeH): the ?noassets fallback, one tree (not
+ *  welded: the weld costs more boot time than its vertices) */
+const treeParts = () => cached('greatTree' + TW.treeH, greatTreeParts);
+/** static: compose o's matrix (and its subtree's) once and stop doing it every frame; the objects in `moving` (and
+ *  nothing above them changes) keep matrixAutoUpdate */
+function freeze(o, moving = null) {
+  o.traverse((c) => { if (moving && moving.has(c)) return; c.updateMatrix(); c.matrixAutoUpdate = false; });
+  return o;
+}
 
 const VARIATION = {
   tree_round: 0.12, tree_pine: 0.1, tree_snow: 0.06, tree_palm: 0.08, bush: 0.12, grass: 0.14, tallgrass: 0.12, fern: 0.14, flowers: 0.05,
@@ -274,6 +319,18 @@ export class Scenery {
     this.buildRings();
     this.buildSpring();
     this.buildThorns();
+    // static from here on: every matrix composed once. The moving parts keep matrixAutoUpdate: a chest's lid pivot, a
+    // shell's spin, a lantern's paper, the swaying scarf, the spring (it grows in), a thornvine ring's group (WP7's scale
+    // fade) and the ring (it withers)
+    const moving = new Set();
+    for (const c of this.chests.values()) moving.add(c.lid);
+    for (const sh of this.shells.values()) moving.add(sh.spin);
+    for (const L of this.lanterns.values()) moving.add(L.paper);
+    for (const R of this.reasons.values()) if (R.sway) moving.add(R.sway);
+    for (const T of this.thorns.values()) moving.add(T.group).add(T.ring);
+    if (this.spring) moving.add(this.spring.group);
+    if (this.greatTree) { moving.add(this.greatTree.group); if (this.greatTree.glb) { moving.add(this.greatTree.glb.a); moving.add(this.greatTree.glb.b); } }
+    freeze(this.root, moving);
   }
   /** the W.deco indices of the three fairy rings' glowshrooms (W.reasons home:reason-rings, S-004), flat */
   ringIds() {
@@ -288,7 +345,7 @@ export class Scenery {
     const ids = this.ringIds(), model = propModel('glowshroom');
     if (!ids.length || !model || !model.geo) return;
     const mat = this.own(toonMat({ ...KIND.decoGlow.mat, instFade: HEAL_SC.ringFade }));
-    const m = this.own(new THREE.InstancedMesh(model.geo, mat, ids.length));
+    const m = this.own(new THREE.InstancedMesh(weldIndexed(model.geo), mat, ids.length));   // the welded copy: cached with the model
     ids.forEach((i, k) => m.setMatrixAt(k, this.composeFor(this.W.deco[i])));
     m.computeBoundingSphere();
     m.name = 'fairyRings';
@@ -415,9 +472,10 @@ export class Scenery {
       // LOD: trees always; other classes when the model is heavy ([band start, band end, proxy triangles])
       // (a layer of a few instances, such as the 12 lamps or the one well, keeps its full model: the saving is nil)
       const lodCfg = cls === 'tree' ? [TP.lodBand[0], TP.lodBand[1], TP.lodTris] : TP.lod[cls] && triCount(model.geo) > TP.lodMin && n * triCount(model.geo) > TP.lodMinTotal ? TP.lod[cls] : null;
-      const pg = this.own(lodCfg ? proxyGeometry(model.geo, lodCfg[2]) : null);   // made per build (model.geo is cached)
+      // the welded draw copy of the model and its LOD proxy (+ the proxy's hull): cached with the model (derived())
+      const geo = weldIndexed(model.geo), px = lodCfg ? proxyOf(model.geo, lodCfg[2]) : null, pg = px ? px.pg : null;
       const band = pg ? [lodCfg[0], lodCfg[1]] : null;
-      const cut = cls === 'tree' ? canopyCut(model.geo) : null;   // r3: canopy cutaway beside the TP camera (full model only)
+      const cut = cls === 'tree' ? derived(model.geo, 'cut', () => canopyCut(model.geo)) : null;   // r3: canopy cutaway beside the TP camera (full model only)
       const L = {
         type, kind, cls, n, items, cast: base.cast, rad: bs.radius, cy: bs.center.y, cut,
         x: new Float32Array(n), z: new Float32Array(n), y: new Float32Array(n), r: new Float32Array(n),
@@ -455,19 +513,21 @@ export class Scenery {
         L.chunks.push({ x: cx, z: cz, r, idx: Int32Array.from(idx) });
       }
       // meshes: full model (+ hull), tree proxy, shadow-only casters
-      const inst = (geo, mat, cast) => {
+      // color: instance colours (L.C); the shadow-only mesh has none (the depth pass never reads them)
+      const inst = (geo, mat, cast, color = !!L.C) => {
         const m = this.own(new THREE.InstancedMesh(geo, mat, n));
         m.count = 0; m.visible = false; m.frustumCulled = false;
         m.castShadow = cast; m.receiveShadow = true;
         m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        if (L.C) { m.setColorAt(0, _c.setRGB(1, 1, 1)); m.instanceColor.setUsage(THREE.DynamicDrawUsage); }
+        if (color) { m.setColorAt(0, _c.setRGB(1, 1, 1)); m.instanceColor.setUsage(THREE.DynamicDrawUsage); }
         m.userData.scatter = type;
+        m.matrixAutoUpdate = false;   // at the origin for good: the instances carry the transforms
         this.root.add(m); this.meshes.push(m);
         return m;
       };
-      const fo = range ? { instFade: range } : {};
-      const mat0 = band ? variant(kind, { lod: 0, lodBand: band, ...fo, ...(cut ? { cut } : {}) }) : range ? variant(kind, fo) : base.m;
-      L.m0 = inst(model.geo, mat0, base.cast);
+      const fo = range ? { instFade: range } : {}, use = L.C ? 'instCol' : 'inst';
+      const mat0 = band ? variant(kind, { lod: 0, lodBand: band, ...fo, ...(cut ? { cut } : {}) }, use) : variant(kind, fo, use);
+      L.m0 = inst(geo, mat0, base.cast);
       // draw order (three sorts opaque meshes by renderOrder, then material id, then depth): the trees' full models first
       // (the big near occluders), every outline hull after the terrain (renderOrder 1), so hull and ground fragments
       // behind a body fail the early depth test. Same picture; 0.5-0.7 ms less GPU in the woods at 1080p
@@ -479,31 +539,33 @@ export class Scenery {
       if (base.ol && model.ol) {
         // its own material: no hull while the eye is inside this model's radial profile (in a pine tier, a bush, a crown)
         const olm = olVariant(kind, band, 0, null, type, cut);
-        setHullProfile(olm, radialProfile(model.ol));
+        setHullProfile(olm, derived(model.ol, 'prof', () => radialProfile(model.ol)));
         const om = this.own(new THREE.InstancedMesh(model.ol, olm, n));   // own instance buffer: only the items inside the hull's fade end
         om.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         om.count = 0; om.visible = false; om.frustumCulled = false; om.castShadow = false; om.raycast = () => {}; om.userData.scatter = type; om.renderOrder = 2;
+        om.matrixAutoUpdate = false;
         this.root.add(om); this.meshes.push(om);
         L.ol0 = om; L.m0.userData.outline = om;
         L.olR = Math.min(L.far0, olFar(olm));
       }
       if (pg) {
-        L.m1 = inst(pg, variant(kind, { lod: 1, lodBand: band, ...fo }), base.cast);
+        L.m1 = inst(pg, variant(kind, { lod: 1, lodBand: band, ...fo }, use), base.cast);
         L.m1.userData.lod = 1; L.lodTris = triCount(pg);
         // the shadow pass draws only the proxies inside the light box (they are packed first)
         L.m1.onBeforeShadow = function () { this.userData.full = this.count; this.count = L.n1s; };
         L.m1.onAfterShadow = function () { this.count = this.userData.full; };
         if (base.ol && model.ol) {   // the proxy's own outline hull (shares the proxy's instance buffer and count)
-          const pm = this.own(new THREE.InstancedMesh(this.own(outlineGeometry([pg])), olVariant(kind, band, 1, range), n));
+          const pm = this.own(new THREE.InstancedMesh(px.hull, olVariant(kind, band, 1, range), n));   // the hull: cached with the proxy
           pm.instanceMatrix = L.m1.instanceMatrix;
-          pm.renderOrder = 2;
+          pm.renderOrder = 2; pm.matrixAutoUpdate = false;
           pm.count = 0; pm.visible = false; pm.frustumCulled = false; pm.castShadow = false; pm.raycast = () => {}; pm.userData.scatter = type;
           this.root.add(pm); this.meshes.push(pm);
           L.olP = pm; L.m1.userData.outline = pm;
         }
       }
       // shadow-only casters (behind the view, and full models farther than shadowFullR): the proxy where there is one
-      if (base.cast) { L.ms = inst(pg || model.geo, base.m, true); L.ms.layers.set(LAYER_SHADOW); L.ms.receiveShadow = false; L.msProxy = !!pg; }
+      // (no instance colours, its own instanced material: drawn by the depth pass only)
+      if (base.cast) { L.ms = inst(pg || geo, variant(kind, {}, 'inst'), true, false); L.ms.layers.set(LAYER_SHADOW); L.ms.receiveShadow = false; L.msProxy = !!pg; }
       this.layers.push(L);
     }
   }
@@ -548,7 +610,10 @@ export class Scenery {
     for (const L of this.layers) {
       if (!all && !L.dirty && !this.needs(L, view)) continue;
       this.pack(L, view);
-      L.v = { x: view.x, z: view.z, fx: view.fx, fz: view.fz, half: view.half, full: view.full, box: view.box && { ...view.box } };
+      // the view this layer was packed for (one record per layer, rewritten in place: no garbage per pack)
+      const o = L.v || (L.v = { x: 0, z: 0, fx: 0, fz: 0, half: 0, full: false, box: null, _box: {} });
+      o.x = view.x; o.z = view.z; o.fx = view.fx; o.fz = view.fz; o.half = view.half; o.full = view.full;
+      o.box = view.box ? Object.assign(o._box, view.box) : null;
       L.dirty = false; n++;
     }
     this.dirty = false;
@@ -559,7 +624,9 @@ export class Scenery {
    *  shadow box moved (casters) */
   needs(L, v) {
     const o = L.v;
-    if (!o || v.full !== o.full || Math.hypot(v.x - o.x, v.z - o.z) >= TP.repackMove) return true;
+    if (!o || v.full !== o.full) return true;
+    const dx = v.x - o.x, dz = v.z - o.z;
+    if (dx * dx + dz * dz >= TP.repackMove * TP.repackMove) return true;
     if (L.cast && boxMoved(v.box, o.box)) return true;
     if (v.full || v.half + L.margin >= Math.PI * 0.98) return false;
     return Math.acos(Math.max(-1, Math.min(1, v.fx * o.fx + v.fz * o.fz))) + Math.max(0, v.half - o.half) >= L.margin * 0.5;
@@ -575,13 +642,13 @@ export class Scenery {
     let na = 0, nb = 0, nc = 0, nd = 0, ne = 0, no = 0;
     const maxR = Math.max(L.m1 ? far1 : far0, L.ms ? 120 : 0);
     const inBox = (k) => {
-      if (!B) return Math.hypot(L.x[k] - v.x, L.z[k] - v.z) < 60;
+      if (!B) { const dx = L.x[k] - v.x, dz = L.z[k] - v.z; return dx * dx + dz * dz < 3600; }
       const dx = L.x[k] - B.tx, dy = L.y[k] - B.ty, dz = L.z[k] - B.tz, e = B.E + L.r[k] + pad;
       return Math.abs(dx * B.ax + dy * B.ay + dz * B.az) <= e && Math.abs(dx * B.bx + dy * B.by + dz * B.bz) <= e;
     };
     L.slot0.fill(-1); L.slot1.fill(-1); L.slotS.fill(-1); L.slotO.fill(-1);
     for (const ch of L.chunks) {
-      const dc = Math.hypot(ch.x - v.x, ch.z - v.z);
+      const cdx = ch.x - v.x, cdz = ch.z - v.z, dc = Math.sqrt(cdx * cdx + cdz * cdz);
       if (dc - ch.r > maxR) continue;
       const chunkCone = off || full || dc < ch.r + near || (ch.x - v.x) * v.fx + (ch.z - v.z) * v.fz >= cosH * dc - ch.r - mv;
       if (!chunkCone && !L.ms) continue;
@@ -640,7 +707,8 @@ export class Scenery {
   buildBuildings() {
     const W = this.W;
     const big = mats().big;
-    const A = this.ownBuilt(houseA()), B = this.ownBuilt(houseB()), S = W.shop ? this.ownBuilt(shopModel()) : null;
+    // the models are cached for the session (pure functions of props.js) and welded for drawing: never own() them
+    const A = cached('houseA', () => weldBuilt(houseA())), B = cached('houseB', () => weldBuilt(houseB())), S = W.shop ? cached('shop', () => weldBuilt(shopModel())) : null;
     for (const h of W.houses || []) {
       const g = meshWithOutline(h.type === 'house_a' ? A : B, big.m, big.ol, { receive: true });
       g.position.set(h.x, h.y - 0.05, h.z);
@@ -657,36 +725,36 @@ export class Scenery {
   buildGreatTree() {
     const W = this.W;
     if (!W.greatTree) return;   // another realm (S-021): no Great Tree, no tree, boughs or crown
-    const parts = greatTreeParts();
-    for (const k of ['trunk', 'canopy', 'bloom', 'sleepy', 'awake']) this.ownBuilt(parts[k]);
     const g = new THREE.Group();
     g.position.set(W.greatTree.x, W.greatTree.y - 0.1, W.greatTree.z);
     g.userData.cull = { dist: Infinity };
-    const big = mats().big, can = mats().canopy;
-    g.add(meshWithOutline(parts.trunk, big.m, big.ol, { receive: true }));
-    const canopy = meshWithOutline(parts.canopy, can.m, can.ol);
-    const bloom = meshWithOutline(parts.bloom, can.m, can.ol);
-    bloom.visible = false;
-    const sleepy = meshWithOutline(parts.sleepy, big.m, null, { cast: false });
-    const awake = meshWithOutline(parts.awake, big.m, null, { cast: false });
-    awake.visible = false;
-    g.add(canopy, bloom, sleepy, awake);
     this.root.add(g);
-    this.greatTree = { group: g, canopy, bloom, sleepy, awake, branchEnds: parts.branchEnds, height: 14 };
-    // Prefer the art pipeline's GLBs when present (sleepy + bloom); procedural parts stay as fallback.
+    // the art pipeline's GLBs when present (sleepy + bloom); the procedural tree only without them (perf: it was built
+    // and hidden under the GLB on every build)
     const sh = W.greatTree.scaleHeight;   // WP9 sets it in world.js (≈ 19.8 m); absent → the manifest height
     const glbA = this.ownModel(makeModel('great_tree', { outline: 'big', occ: true, receive: true, height: sh }));
     if (glbA) {
       const glbB = this.ownModel(makeModel('great_tree_bloom', { outline: 'big', occ: true, receive: true, height: sh && sh * bloomK() }));
-      g.children.slice().forEach((c) => (c.visible = false));
       g.add(glbA.group);
       if (glbB) { glbB.group.visible = false; g.add(glbB.group); }
-      const T = this.greatTree;
-      T.glb = { a: glbA.group, b: glbB ? glbB.group : null };
-      T.height = glbA.height;
       const h = glbA.height;
-      T.branchEnds = [0, 1, 2, 3, 4, 5].map((i) => { const a = (i / 6) * Math.PI * 2 + 0.5; return [Math.sin(a) * h * 0.33, h * 0.62, Math.cos(a) * h * 0.33]; });
-      T.footprint = footprintRadius(glbA.group, h);
+      this.greatTree = {
+        group: g, canopy: null, bloom: null, sleepy: null, awake: null, height: h, glb: { a: glbA.group, b: glbB ? glbB.group : null },
+        branchEnds: [0, 1, 2, 3, 4, 5].map((i) => { const a = (i / 6) * Math.PI * 2 + 0.5; return [Math.sin(a) * h * 0.33, h * 0.62, Math.cos(a) * h * 0.33]; }),
+      };
+      this.greatTree.footprint = footprintRadius(glbA.group, h);
+    } else {
+      const parts = treeParts();   // cached for the session
+      const big = mats().big, can = mats().canopy;
+      g.add(meshWithOutline(parts.trunk, big.m, big.ol, { receive: true }));
+      const canopy = meshWithOutline(parts.canopy, can.m, can.ol);
+      const bloom = meshWithOutline(parts.bloom, can.m, can.ol);
+      bloom.visible = false;
+      const sleepy = meshWithOutline(parts.sleepy, big.m, null, { cast: false });
+      const awake = meshWithOutline(parts.awake, big.m, null, { cast: false });
+      awake.visible = false;
+      g.add(canopy, bloom, sleepy, awake);
+      this.greatTree = { group: g, canopy, bloom, sleepy, awake, branchEnds: parts.branchEnds, height: 14 };
     }
     this.buildBoughs();
   }
@@ -807,7 +875,7 @@ export class Scenery {
     if (!t) return;
     if (t.glb) {
       if (t.glb.b) { t.glb.a.visible = !on; t.glb.b.visible = on; }
-      else { t.glb.a.visible = true; t.bloom.visible = false; }
+      else { t.glb.a.visible = true; if (t.bloom) t.bloom.visible = false; }
       return;
     }
     t.canopy.visible = !on; t.bloom.visible = on; t.sleepy.visible = !on; t.awake.visible = on;
@@ -823,8 +891,9 @@ export class Scenery {
   }
   buildChests() {
     const solid = mats().solid;
-    const parts = { coins: chestParts(false), heart: chestParts(true) };
-    for (const p of Object.values(parts)) { this.ownBuilt(p.body); this.ownBuilt(p.lid); }
+    // cached for the session (props.js chestParts is pure) and welded for drawing: never own() them
+    const part = (heart) => cached('chest' + heart, () => { const P = chestParts(heart); return { body: weldBuilt(P.body), lid: weldBuilt(P.lid) }; });
+    const parts = { coins: part(false), heart: part(true) };
     for (const c of this.W.chests) {
       const p = parts[c.kind];
       const g = new THREE.Group();
@@ -1100,7 +1169,8 @@ function writeMesh(L, mesh, slots, a, na, b, nb) {
 }
 function boxMoved(a, b) {
   if (!a || !b) return !!a !== !!b;
-  return Math.hypot(a.tx - b.tx, a.tz - b.tz) > 2 || a.ax * b.ax + a.ay * b.ay + a.az * b.az < 0.9995 || a.bx * b.bx + a.by * b.by + a.bz * b.bz < 0.9995 || Math.abs(a.E - b.E) > 0.5;
+  const dx = a.tx - b.tx, dz = a.tz - b.tz;
+  return dx * dx + dz * dz > 4 || a.ax * b.ax + a.ay * b.ay + a.az * b.az < 0.9995 || a.bx * b.bx + a.by * b.by + a.bz * b.bz < 0.9995 || Math.abs(a.E - b.E) > 0.5;
 }
 
 /** bloom / sleepy model height ratio from the manifest (the bloom crown is a little taller) */

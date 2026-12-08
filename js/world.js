@@ -1,11 +1,11 @@
 // Deterministic island generation: heightfield, regions, paths, river, ponds, arenas, bridges, props,
 // chests, NPC spots, colliders and a reachability check (BFS + corridor carving). Ground/walkable/bridge queries,
 // the walk grid and the collider hash live in world-collide.js.
-import { RNG, makeNoise, clamp, lerp, smoothstep, sampleSpline, distToSeg, len2, angDiff, TAU, hash2, hashKey } from './util.js';
+import { RNG, makeNoise, clamp, lerp, smoothstep, sampleSpline, distToSeg, len2, angDiff, TAU, hash2 } from './util.js';
 import { REGION, SIGNS, DOOR_LINES, SECRETS } from './data.js';
 import { THORNS, THORN_RING } from './gates.js';
 import { world as TW } from './tune.js';
-import { WorldCollide, shapeDist } from './world-collide.js';
+import { WorldCollide, shapeDist, TERRAIN_BASE, CellGrid } from './world-collide.js';
 import { SIZE } from './world-const.js';   // the home island's grid size: the default when no dims.size is given
 import { HOUSE_DRESSING, LANDMARK_R, PARADE_PAPER, LIGHTHOUSE } from './props.js';
 import { HOME_PORTALS, PORTAL_R, BACK_D } from './content/portals.js';
@@ -27,6 +27,7 @@ const DECL = {
 // carry `wp9` (extra: WP9) so the shadow does not see them
 const FND = { pedestalZ: 4.6, spawnZ: 8.2, treeRes: 6, plazaRes: 12, lampR: 12.4, npcs: [[-3.4, 6.0], [-6.5, 1.5]] };
 const WP9 = { wp9: true };
+const NONE = [];   // an empty list to iterate (never written)
 
 export class World {
   /** dims.size: the grid's side in metres (1 m cells; default: the home island's SIZE). The grid spans
@@ -68,6 +69,7 @@ export class World {
     this.portalAnchors = [];   // the home portals' records (placePortals, a post-pass, S-026)
     this.portals = [];    // every pass's portal records, assembled at the end of generate() (S-026)
     this.carved = 0;
+    this.terrainV = 0;    // bumped by every terrain edit that goes through computeSlope (walkMask keys on it)
     // WP9 foundation shadow (scatter()): what the foundation had and WP9 does not (ghost solids and colliders, reservations
     // tagged t = 2) and its terrain before WP9's own edits, so the main stream draws exactly what the foundation drew
     this.fnd = { cols: [], H: null, S: null };
@@ -99,7 +101,18 @@ export class World {
     const i = clamp(Math.round(x + half), 0, size), j = clamp(Math.round(z + half), 0, size);
     return this.reg[j * n + i];
   }
+  /** some NPC spot q with fn(q) (Object.values(npcSpots).some(fn) without the array) */
+  npcSome(fn) {
+    const N = this.npcSpots;
+    for (const k in N) if (Object.hasOwn(N, k) && fn(N[k])) return true;
+    return false;
+  }
   inArena(x, z, pad = 0) {
+    const L = this._arenaL;   // while generating: the arenas as a list (layout() made them; nothing adds one after)
+    if (L) {
+      for (let q = 0; q < L.length; q++) { const a = L[q]; if (len2(x - a.x, z - a.z) < a.r + pad) return a; }
+      return null;
+    }
     for (const id in this.arenas) {
       const a = this.arenas[id];
       if (len2(x - a.x, z - a.z) < a.r + pad) return a;
@@ -118,7 +131,9 @@ export class World {
     const T = (this.genT = {});
     let tl = t0;
     const lap = (k) => { const n = performance.now(); T[k] = +(n - tl).toFixed(1); tl = n; };
+    this._gen = true;    // generation-only fast paths (collidersSome's grid, walkMask's cache, inArena's list)
     this.layout();
+    this._arenaL = Object.values(this.arenas);
     this.baseTerrain(); lap('terrain');
     this.flattenAreas();
     this.makePaths();
@@ -139,7 +154,9 @@ export class World {
     this.placeCoins();
     this.placePathDressing(); lap('coins');
     this.reachability(); lap('reach');
-    this.computeSlope();
+    // (no full computeSlope here any more: S already matches H. Every terrain edit after the first full pass goes through
+    // flattenDisc, whose computeSlope covers every cell next to a changed height, or is nookOk putting back an H / S pair
+    // saved together, so a second full pass recomputed the same S bit for bit)
     this.computeSplat();
     this.buildColliderHash();
     this.publishAnchors(); lap('splat');
@@ -156,6 +173,7 @@ export class World {
     this.portals = [...this.portalAnchors];
     this.RW = this.pathH = this.flatF = this.trailD = this.D = null;   // generation-only (S-016): no reader after this
     this._post = null;
+    this._gen = false; this._arenaL = this._wm = this._cq = null;
     this.genMs = performance.now() - t0;
   }
 
@@ -194,26 +212,28 @@ export class World {
   baseTerrain() {
     const { half, n } = this;
     const { noise, H, D, RW } = this;
-    const sig2 = 2 * 0.42 * 0.42;
-    const A = this.arenas, pen = this.pen;
+    const sig2 = 2 * 0.42 * 0.42, HPI = Math.PI / 2, NHPI = -Math.PI / 2, PI = Math.PI;
+    const A = this.arenas, pen = this.pen, isl = this.islets, nIsl = isl.length;
+    const wX = A.woods.x, wZ = A.woods.z, pX = A.peaks.x, pZ = A.peaks.z;
     for (let j = 0; j < n; j++) {
+      const z = j - half;
       for (let i = 0; i < n; i++) {
-        const x = i - half, z = j - half, k = j * n + i;
+        const x = i - half, k = j * n + i;
         const r = Math.sqrt(x * x + z * z);
         const th = Math.atan2(x, -z);
         const edge = 127 + 11 * noise.fbm(Math.cos(th) * 1.6 + 3.1, Math.sin(th) * 1.6 - 1.7, 3) + 5 * noise.noise2(x * 0.03 + 9, z * 0.03 - 4);
         let d = edge - r;
         d = Math.max(d, pen.r - distToSeg(x, z, pen.ax, pen.az, pen.bx, pen.bz));
-        for (const s of this.islets) d = Math.max(d, s.r - len2(x - s.x, z - s.z));
-        d = Math.max(d, 26 - len2(x - A.woods.x, z - A.woods.z));
-        d = Math.max(d, 26 - len2(x - A.peaks.x, z - A.peaks.z));
+        for (let q = 0; q < nIsl; q++) { const s = isl[q]; d = Math.max(d, s.r - len2(x - s.x, z - s.z)); }
+        d = Math.max(d, 26 - len2(x - wX, z - wZ));
+        d = Math.max(d, 26 - len2(x - pX, z - pZ));
         D[k] = d;
         // region weights (compass sectors with noisy borders)
         const thp = th + 0.5 * noise.noise2(x * 0.011 + 20, z * 0.011 + 5);
         let ww = Math.exp(-(angDiff(thp, 0) ** 2) / sig2);
-        let wp = Math.exp(-(angDiff(thp, Math.PI / 2) ** 2) / sig2);
-        let ws = Math.exp(-(angDiff(thp, Math.PI) ** 2) / sig2);
-        let wm = Math.exp(-(angDiff(thp, -Math.PI / 2) ** 2) / sig2);
+        let wp = Math.exp(-(angDiff(thp, HPI) ** 2) / sig2);
+        let ws = Math.exp(-(angDiff(thp, PI) ** 2) / sig2);
+        let wm = Math.exp(-(angDiff(thp, NHPI) ** 2) / sig2);
         const sum = ww + wp + ws + wm;
         ww /= sum; wp /= sum; ws /= sum; wm /= sum;
         const rv = r + 6 * noise.noise2(x * 0.04 - 7, z * 0.04 + 3);
@@ -228,7 +248,8 @@ export class World {
         const hM = 2.0 + 2.4 * (0.5 + 0.5 * noise.fbm(x * 0.018 - 30, z * 0.018 + 12, 3));
         const hS = 1.8 + 0.9 * noise.fbm(x * 0.03, z * 0.03 + 50, 3);
         const ramp = smoothstep(54, 96, x + 10 * noise.noise2(z * 0.02, x * 0.02));
-        const hP = 3.4 + ramp * (5 + 17 * noise.ridged(x * 0.021 + 7, z * 0.021 - 3, 4)) + 1.2 * noise.fbm(x * 0.05, z * 0.05, 2);
+        // west of the peaks ramp (ramp === 0, most of the island) the ridges are × 0: 3.4 + 0 is 3.4 either way (bit-exact)
+        const hP = 3.4 + (ramp === 0 ? 0 : ramp * (5 + 17 * noise.ridged(x * 0.021 + 7, z * 0.021 - 3, 4))) + 1.2 * noise.fbm(x * 0.05, z * 0.05, 2);
         let inland = ww * hW + wp * hP + ws * hS + wm * hM;
         if (vw > 0) inland = lerp(inland, hV, vw);
         // coastal profile
@@ -240,7 +261,7 @@ export class World {
   flattenAreas() {
     const { half, n } = this;
     const { H, flatF, noise } = this;
-    const A = this.arenas;
+    const AL = Object.values(this.arenas);   // for..in order
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
         const x = i - half, z = j - half, k = j * n + i;
@@ -251,8 +272,9 @@ export class World {
         const fp = 1 - smoothstep(TW.plazaFlat[0], TW.plazaFlat[1], r);
         if (fp > 0) h = lerp(h, this.plaza.h, fp);
         let ff = fp;
-        for (const id in A) {
-          const a = A[id];
+        for (let q = 0; q < AL.length; q++) {
+          const a = AL[q], ex = x - a.x, ez = z - a.z, far = a.r + 12;
+          if (ex * ex + ez * ez > far * far) continue;   // d > r + 11: smoothstep is exactly 1, fa 0 (bit-exact skip)
           const d = len2(x - a.x, z - a.z);
           const fa = 1 - smoothstep(a.r + 3, a.r + 11, d);
           if (fa > 0) { h = lerp(h, a.h, fa); ff = Math.max(ff, fa); }
@@ -330,15 +352,23 @@ export class World {
     const a = 1, b = Math.SQRT2, c = Math.sqrt(5);
     // forward-pass neighbours (already visited when scanning rows up → down, cells left → right); the backward pass
     // mirrors them. The 2-cell border (open sea) keeps its seed
-    const off = [-1, -n - 2, -n - 1, -n, -n + 1, -n + 2, -2 * n - 1, -2 * n + 1], w = [a, c, b, a, b, c, c, c];
+    // (unrolled: the minimum is the same whatever order the eight neighbours are read in)
+    const o1 = -n - 2, o2 = -n - 1, o3 = -n, o4 = -n + 1, o5 = -n + 2, o6 = -2 * n - 1, o7 = -2 * n + 1;
     for (let pass = 0; pass < 2; pass++) {
-      const s = pass ? -1 : 1;
+      const s = pass ? -1 : 1, m0 = -1 * s, m1 = o1 * s, m2 = o2 * s, m3 = o3 * s, m4 = o4 * s, m5 = o5 * s, m6 = o6 * s, m7 = o7 * s;
       for (let jj = 2; jj < n - 2; jj++) {
         const j = pass ? n - 1 - jj : jj;
         for (let ii = 2; ii < n - 2; ii++) {
           const k = j * n + (pass ? n - 1 - ii : ii);
-          let d = D[k];
-          for (let q = 0; q < 8; q++) { const v = D[k + off[q] * s] + w[q]; if (v < d) d = v; }
+          let d = D[k], v;
+          v = D[k + m0] + a; if (v < d) d = v;
+          v = D[k + m1] + c; if (v < d) d = v;
+          v = D[k + m2] + b; if (v < d) d = v;
+          v = D[k + m3] + a; if (v < d) d = v;
+          v = D[k + m4] + b; if (v < d) d = v;
+          v = D[k + m5] + c; if (v < d) d = v;
+          v = D[k + m6] + c; if (v < d) d = v;
+          v = D[k + m7] + c; if (v < d) d = v;
           D[k] = d;
         }
       }
@@ -430,6 +460,7 @@ export class World {
   }
 
   computeSlope(i0 = 0, j0 = 0, i1 = this.size, j1 = this.size) {
+    this.terrainV++;
     const { size, n } = this;
     const { H, S } = this;
     for (let j = Math.max(0, j0); j <= Math.min(size, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(size, i1); i++) {
@@ -454,14 +485,48 @@ export class World {
 
   computeSplat() {
     const { half, n } = this;
-    const { H, S, RW, splatA, splatB, noise, pathD, D } = this;
+    const { H, S, RW, splatA, splatB, noise, pathD } = this;
     const plazaMask = (this.plazaMask = new Float32Array(n * n)), PR = this.plaza.r - 2.5, trailD = this.trailD, CL = this.woodsGaps ? this.woodsGaps.clearings : [];
-    const A = this.arenas;
+    // the arenas as flat arrays (for..in order); kind: 1 woods (dirt), 2 peaks (snow), 3 shores (sand), 0 other
+    const A = this.arenas, AK = Object.keys(A), nA = AK.length, aX = new Float64Array(nA), aZ = new Float64Array(nA), aR = new Float64Array(nA), aK = new Uint8Array(nA);
+    for (let q = 0; q < nA; q++) { const id = AK[q], a = A[id]; aX[q] = a.x; aZ[q] = a.z; aR[q] = a.r; aK[q] = id === 'woods' ? 1 : id === 'peaks' ? 2 : id === 'shores' ? 3 : 0; }
+    // distance prefilters (squared, with margin) past which an arena term is exactly neutral. |noise2| ≤ 2.74 (each of the
+    // three corners adds at most 70 · max (0.5 − r²)⁴ · √2 · r ≈ 0.91), so n1 · 1.2 ≥ −3.6 and n1 · 1.5 ≥ −4.5: beyond
+    // r + 4.2 the dirt factor's smoothstep is exactly 1 (× 1), beyond r + 7.1 the arena layer's f is exactly 0 (skipped)
+    const aD2 = new Float64Array(nA), aF2 = new Float64Array(nA);
+    for (let q = 0; q < nA; q++) { aD2[q] = (aR[q] + 4.2) ** 2; aF2[q] = (aR[q] + 7.1) ** 2; }
+    const nCL = CL.length;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const k = j * n + i, x = i - half, z = j - half;
       const h = H[k];
-      const vw = RW[k * 5], ww = RW[k * 5 + 1], wp = RW[k * 5 + 2], ws = RW[k * 5 + 3], wm = RW[k * 5 + 4];
-      const n1 = noise.noise2(x * 0.09 + 3, z * 0.09 - 8), n2 = noise.noise2(x * 0.21 - 5, z * 0.21 + 2);
+      const ws = RW[k * 5 + 3];
+      const n1 = noise.noise2(x * 0.09 + 3, z * 0.09 - 8);
+      const beachT = ws > 0.4 ? 2.0 : 1.4;
+      const sandF = 1 - smoothstep(beachT - 0.6, beachT + 0.3, h + n1 * 0.45);
+      const pr = len2(x, z);
+      const pm = 1 - smoothstep(PR - 1.2 + n1 * 1.2, PR + 0.4 + n1 * 1.2, pr);   // WP9: the paved plaza (W.plazaMask)
+      plazaMask[k] = pm;
+      // deep sea fast path (bit-exact): with sandF exactly 1 the sand mix multiplies every other weight by 1 − 1 = +0
+      // (they are all finite and ≥ +0, so each becomes +0) and sets sand to 0 · 0 + 1 = 1; at h ≤ −0.5 the rock and dirt
+      // mixes take f = x · 0 = +0 (× 1, + 0: nothing changes). Only the shores arena's sand could still change the cell
+      // after that, so the cell is [0, 0, 0, 1] / [0, 0, 0, 0] whenever no shores arena reaches it (its f ≤ 0)
+      if (sandF === 1 && !(h > -0.5)) {
+        let shore = false;
+        for (let q = 0; q < nA; q++) {
+          if (aK[q] !== 3) continue;
+          const ex = x - aX[q], ez = z - aZ[q];
+          if (ex * ex + ez * ez > aF2[q]) continue;
+          const f = 1 - smoothstep(aR[q] - 1, aR[q] + 2.5, len2(x - aX[q], z - aZ[q]) + n1 * 1.5);
+          if (f > 0) { shore = true; break; }
+        }
+        if (!shore) {
+          splatA[k * 4] = 0; splatA[k * 4 + 1] = 0; splatA[k * 4 + 2] = 0; splatA[k * 4 + 3] = 1;
+          splatB[k * 4] = 0; splatB[k * 4 + 1] = 0; splatB[k * 4 + 2] = 0; splatB[k * 4 + 3] = 0;
+          continue;
+        }
+      }
+      const vw = RW[k * 5], ww = RW[k * 5 + 1], wp = RW[k * 5 + 2], wm = RW[k * 5 + 4];
+      const n2 = noise.noise2(x * 0.21 - 5, z * 0.21 + 2);
       const snowF = smoothstep(6.0, 8.8, h + n1 * 1.6);
       let grass = vw + ws * 0.9 + wp * (1 - snowF) * 0.85 + ww * 0.12 + wm * 0.15;
       let forest = ww * 0.88;
@@ -472,46 +537,48 @@ export class World {
       // patchy variation
       const pv = smoothstep(0.15, 0.55, n2);
       grass += meadow * pv * 0.4; meadow *= 1 - pv * 0.4;
-      // beaches & sea floor
-      const beachT = ws > 0.4 ? 2.0 : 1.4;
-      const sandF = 1 - smoothstep(beachT - 0.6, beachT + 0.3, h + n1 * 0.45);
       // slopes
       const rockF = smoothstep(0.62, 0.92, S[k] + n2 * 0.1);
       // paths
       const pd = pathD[k] + n2 * 0.55 + n1 * 0.3;
       let dirtF = 1 - smoothstep(1.15, 2.05, pd);
-      for (const id in A) { const a = A[id]; dirtF *= smoothstep(a.r - 3, a.r + 0.5, len2(x - a.x, z - a.z) + n1 * 1.2); }
-      const pr = len2(x, z);
-      const pm = 1 - smoothstep(PR - 1.2 + n1 * 1.2, PR + 0.4 + n1 * 1.2, pr);   // WP9: the paved plaza (W.plazaMask)
-      plazaMask[k] = pm;
+      for (let q = 0; q < nA; q++) {
+        const ex = x - aX[q], ez = z - aZ[q];
+        if (ex * ex + ez * ez > aD2[q]) continue;
+        dirtF *= smoothstep(aR[q] - 3, aR[q] + 0.5, len2(x - aX[q], z - aZ[q]) + n1 * 1.2);
+      }
       dirtF = Math.max(dirtF, pm);
       // WP9: woods game trails (a narrower, broken dirt line) and lighter, grassy clearing floors
       if (trailD && trailD[k] < 3) dirtF = Math.max(dirtF, 0.85 * (1 - smoothstep(0.3, 0.95, trailD[k] + n2 * 0.35 + n1 * 0.25)));
-      if (CL.length && ww > 0.05) {
+      if (nCL && ww > 0.05) {
         let cf = 0;
-        for (let q = 0; q < CL.length; q++) { const c = CL[q], d = len2(x - c.x, z - c.z); if (d < c.r + 2.5) cf = Math.max(cf, 1 - smoothstep(c.r - 2.5, c.r + 0.8, d + n1 * 1.4)); }
+        for (let q = 0; q < nCL; q++) { const c = CL[q], d = len2(x - c.x, z - c.z); if (d < c.r + 2.5) cf = Math.max(cf, 1 - smoothstep(c.r - 2.5, c.r + 0.8, d + n1 * 1.4)); }
         if (cf > 0) { forest *= 1 - 0.8 * cf; grass += 0.5 * cf; meadow += 0.35 * cf * pv; }
       }
       // arenas
       let arenaSand = 0, arenaSnow = 0;
-      for (const id in A) {
-        const a = A[id];
-        const d = len2(x - a.x, z - a.z) + n1 * 1.5;
-        const f = 1 - smoothstep(a.r - 1, a.r + 2.5, d);
+      for (let q = 0; q < nA; q++) {
+        const ex = x - aX[q], ez = z - aZ[q];
+        if (ex * ex + ez * ez > aF2[q]) continue;
+        const d = len2(x - aX[q], z - aZ[q]) + n1 * 1.5;
+        const f = 1 - smoothstep(aR[q] - 1, aR[q] + 2.5, d);
         if (f <= 0) continue;
-        if (id === 'woods') dirtF = Math.max(dirtF, f * smoothstep(-0.3, 0.4, n2 + 0.2));
-        if (id === 'peaks') arenaSnow = Math.max(arenaSnow, f);
-        if (id === 'shores') arenaSand = Math.max(arenaSand, f);
+        const kq = aK[q];
+        if (kq === 1) dirtF = Math.max(dirtF, f * smoothstep(-0.3, 0.4, n2 + 0.2));
+        else if (kq === 2) arenaSnow = Math.max(arenaSnow, f);
+        else if (kq === 3) arenaSand = Math.max(arenaSand, f);
       }
       // normalise base
-      let s = grass + forest + meadow + snow + rock + 1e-5;
+      const s = grass + forest + meadow + snow + rock + 1e-5;
       grass /= s; forest /= s; meadow /= s; snow /= s; rock /= s;
-      const mixIn = (f) => { grass *= 1 - f; forest *= 1 - f; meadow *= 1 - f; snow *= 1 - f; rock *= 1 - f; sand *= 1 - f; dirt *= 1 - f; };
-      if (arenaSnow > 0) { mixIn(arenaSnow); snow += arenaSnow; }
-      mixIn(sandF); sand += sandF;
-      if (arenaSand > 0) { mixIn(arenaSand); sand += arenaSand; }
-      mixIn(rockF * (h > -0.5 ? 1 : 0)); rock += rockF * (h > -0.5 ? 1 : 0);
-      if (dirtF > 0) { const f = dirtF * (h > 0.2 ? 1 : 0); mixIn(f); dirt += f; }
+      // mix in a layer of weight f: every weight × (1 − f) (inlined: no closure per cell)
+      let m;
+      if (arenaSnow > 0) { m = 1 - arenaSnow; grass *= m; forest *= m; meadow *= m; snow *= m; rock *= m; sand *= m; dirt *= m; snow += arenaSnow; }
+      m = 1 - sandF; grass *= m; forest *= m; meadow *= m; snow *= m; rock *= m; sand *= m; dirt *= m; sand += sandF;
+      if (arenaSand > 0) { m = 1 - arenaSand; grass *= m; forest *= m; meadow *= m; snow *= m; rock *= m; sand *= m; dirt *= m; sand += arenaSand; }
+      const rf = rockF * (h > -0.5 ? 1 : 0);
+      m = 1 - rf; grass *= m; forest *= m; meadow *= m; snow *= m; rock *= m; sand *= m; dirt *= m; rock += rf;
+      if (dirtF > 0) { const f = dirtF * (h > 0.2 ? 1 : 0); m = 1 - f; grass *= m; forest *= m; meadow *= m; snow *= m; rock *= m; sand *= m; dirt *= m; dirt += f; }
       splatA[k * 4] = grass; splatA[k * 4 + 1] = forest; splatA[k * 4 + 2] = meadow; splatA[k * 4 + 3] = sand;
       splatB[k * 4] = snow; splatB[k * 4 + 1] = dirt; splatB[k * 4 + 2] = rock; splatB[k * 4 + 3] = 0;
     }
@@ -525,7 +592,7 @@ export class World {
   isReserved(x, z, pad = 0, skip = 2) {
     if (this.pathDAt(x, z) < 3.0 + pad) return true;
     const RG = pad <= 0 && this._rg;   // scatter's grid (no reservation is added while it runs)
-    const list = RG ? RG.get(hashKey(Math.floor(x / 8), Math.floor(z / 8))) || [] : this.reserved || [];
+    const list = RG ? RG.at(Math.floor(x / 8), Math.floor(z / 8)) || NONE : this.reserved || NONE;
     for (const c of list) if (c.t !== skip && len2(x - c.x, z - c.z) < c.r + pad) return true;
     for (const b of this.bridges) if (distToSeg(x, z, b.ax, b.az, b.bx, b.bz) < b.w / 2 + 2.5 + pad) return true;
     return false;
@@ -534,18 +601,14 @@ export class World {
   fReserved(x, z, pad = 0) { return this.isReserved(x, z, pad, 1); }
   /** a solid the foundation had and WP9 does not (shadow only; never a collider) */
   ghostSolid(x, z, r) {
-    const key = hashKey(Math.floor(x / 4), Math.floor(z / 4));
-    const H = this._gh || (this._gh = new Map());
-    let a = H.get(key);
-    if (!a) H.set(key, (a = []));
-    a.push({ x, z, r });
+    (this._gh || (this._gh = new CellGrid(this.half))).add(Math.floor(x / 4), Math.floor(z / 4), { x, z, r });
   }
   /** shadow: bit 1 = a solid the foundation had within r (its props and ghosts, not WP9's), bit 2 = one WP9 has */
   solidBits(x, z, r) {
     let bits = 0;
     const c0 = Math.floor((x - r - 2) / 4), c1 = Math.floor((x + r + 2) / 4), d0 = Math.floor((z - r - 2) / 4), d1 = Math.floor((z + r + 2) / 4);
     for (let ci = c0; ci <= c1; ci++) for (let cj = d0; cj <= d1; cj++) {
-      const key = hashKey(ci, cj), a = this._ph && this._ph.get(key), g = this._gh && this._gh.get(key);
+      const a = this._ph && this._ph.at(ci, cj), g = this._gh && this._gh.at(ci, cj);
       if (a) for (const p of a) if (!p.removed && len2(p.x - x, p.z - z) < p.r + r) bits |= p.wp9 ? 2 : 3;
       if (g) for (const p of g) if (len2(p.x - x, p.z - z) < p.r + r) bits |= 1;
       if (bits === 3) return 3;
@@ -557,7 +620,7 @@ export class World {
     let bits = 0;
     const G8 = this._cg;
     if (G8) {   // scatter's grid (8 m cells, each collider in every cell its circle + 3 m touches)
-      const a = G8.get(hashKey(Math.floor(x / 8), Math.floor(z / 8)));
+      const a = G8.at(Math.floor(x / 8), Math.floor(z / 8));
       if (a) for (const c of a) if (len2(c.x - x, c.z - z) < c.r + rad) { bits |= c.wp9 ? 2 : 3; if (bits === 3) return 3; }
     } else for (const c of this.colliders) if (len2(c.x - x, c.z - z) < c.r + rad) { bits |= c.wp9 ? 2 : 3; if (bits === 3) return 3; }
     for (const c of this.fnd.cols) if (len2(c.x - x, c.z - z) < c.r + rad) return bits | 1;
@@ -594,22 +657,20 @@ export class World {
     this.spatialAdd(p);
     return p;
   }
+  /** the solid props by the 4 m cell of their centre (a flat CellGrid: solidNear / solidBits look up cells, in order) */
   spatialAdd(p) {
     if (!p.solid) return;
-    const key = hashKey(Math.floor(p.x / 4), Math.floor(p.z / 4));
-    (this._ph || (this._ph = new Map()));
-    let a = this._ph.get(key);
-    if (!a) this._ph.set(key, (a = []));
-    a.push(p);
+    (this._ph || (this._ph = new CellGrid(this.half))).add(Math.floor(p.x / 4), Math.floor(p.z / 4), p);
   }
   solidNear(x, z, r) {
-    if (!this._ph) return null;
+    const G = this._ph;
+    if (!G) return null;
     const c0 = Math.floor((x - r - 2) / 4), c1 = Math.floor((x + r + 2) / 4);
     const d0 = Math.floor((z - r - 2) / 4), d1 = Math.floor((z + r + 2) / 4);
     for (let ci = c0; ci <= c1; ci++) for (let cj = d0; cj <= d1; cj++) {
-      const a = this._ph.get(hashKey(ci, cj));
+      const a = G.at(ci, cj);
       if (!a) continue;
-      for (const p of a) if (!p.removed && len2(p.x - x, p.z - z) < p.r + r) return p;
+      for (let k = 0; k < a.length; k++) { const p = a[k]; if (!p.removed && len2(p.x - x, p.z - z) < p.r + r) return p; }
     }
     return null;
   }
@@ -976,7 +1037,7 @@ export class World {
       const lane = this.pathDAt(x, z) < 2 || len2(x - bx, z - bz) < 4 || walk.some(([u, v]) => len2(u - x, v - z) < 2.5);   // no detour scatter may fill later
       ok[j * w + i] = lane && this.walkable(x, z) && !this.solidNear(x, z, 0.25) && wall.every(([u, v]) => len2(u - x, v - z) > 2.0) ? 1 : 0;
     }
-    this.H.set(H); this.S.set(S); this.flatF.set(F);
+    this.H.set(H); this.S.set(S); this.flatF.set(F); this.terrainV++;
     const cell = (x, z) => [Math.floor(x + half) - I0, Math.floor(z + half) - J0];
     const [si, sj] = cell(pa.x, pa.z);
     if (ok[sj * w + si]) { seen[sj * w + si] = 1; q.push(sj * w + si); }
@@ -1142,7 +1203,7 @@ export class World {
     this.fnd.H = this.H.slice(); this.fnd.S = this.S.slice();   // the shadow's terrain: before WP9's summit cap
     this.landmarks = [{ id: 'great_tree', name: 'The Great Tree', region: 'village', x: T.x, z: T.z, y: T.y, height: T.scaleHeight }];
     const add = (id, type, name, region, x, z, rot, extra = {}) => this.addLandmark(id, type, name, region, x, z, rot, this.landmarkCol(id, extra));
-    const free = (x, z, rad) => this.hAt(x, z) > 0.9 && !this.solidNear(x, z, rad) && !this.colliders.some((c) => len2(c.x - x, c.z - z) < c.r + rad);
+    const free = (x, z, rad) => this.hAt(x, z) > 0.9 && !this.solidNear(x, z, rad) && !this.collidersSome(x, z, rad, (c) => len2(c.x - x, c.z - z) < c.r + rad);
     // woods: Grumble's Crown is placed after scatter (placeSkyline), where its path sees it best
     // peaks: the Summit Crystal Cairn on the highest ground of the peaks
     {
@@ -1240,7 +1301,7 @@ export class World {
         const da = (k % 2 ? -1 : 1) * [0.42, 0.52, 0.62, 0.72, 0.82][k >> 1], ang = a.entAng + Math.PI + da;
         const x = a.x + Math.sin(ang) * d, z = a.z + Math.cos(ang) * d, h = this.hAt(x, z);
         if (h < 1.2 || this.slopeAt(x, z) > 0.7 || this.inWoodsGap(x, z, R + 1) || off(x, z) < 0.42) continue;
-        if (this.colliders.some((c) => !c.prop && len2(c.x - x, c.z - z) < c.r + R + 0.3)) continue;
+        if (this.collidersSome(x, z, R + 0.3, (c) => !c.prop && len2(c.x - x, c.z - z) < c.r + R + 0.3)) continue;
         const near = [];
         for (const p of this.props) if (p.solid && !p.removed && len2(p.x - x, p.z - z) < p.r + R + 1) near.push(p);
         if (near.some((p) => !p.type.startsWith('tree') && p.type !== 'bush' && p.type !== 'stump' && p.type !== 'rock')) continue;
@@ -1264,7 +1325,7 @@ export class World {
         const h = this.hAt(x, z), dA = len2(x - a.x, z - a.z), coast = this.D[Math.round(z + half) * n + Math.round(x + half)];
         if (h < 0.6 || coast > 14 || dA < a.r + 7 || dA > 60 || this.regionAt(x, z) !== REGION.SHORES || this.slopeAt(x, z) > 0.45) continue;   // on the coast
         const pf = this.pathFAt(x, z);
-        if (pf < 8 || pf > 40 || off(x, z) < 0.6 || this.isReserved(x, z, R + 1) || this.solidNear(x, z, R + 0.8) || this.colliders.some((c) => len2(c.x - x, c.z - z) < c.r + R + 0.8)) continue;
+        if (pf < 8 || pf > 40 || off(x, z) < 0.6 || this.isReserved(x, z, R + 1) || this.solidNear(x, z, R + 0.8) || this.collidersSome(x, z, R + 0.8, (c) => len2(c.x - x, c.z - z) < c.r + R + 0.8)) continue;
         const v = this.skyScore(x, z, h, H, this.paths.shores) - 0.06 * Math.max(0, dA - 22);   // and near the cove
         if (!best || v > best.v) best = { x, z, v };
       }
@@ -1395,7 +1456,7 @@ export class World {
           if (pf < lo || pf > hi) continue;
           if (!this.flatGood(x, z, 1.6) || this.isReserved(x, z, 1.5) || this.inArena(x, z, 6)) continue;
           if (this.chests.some((c) => len2(c.x - x, c.z - z) < 22)) continue;
-          if (this.solidNear(x, z, 1.5) || this.colliders.some((c) => len2(c.x - x, c.z - z) < c.r + 1.5) || !this.isReached(reach, x, z, true)) continue;
+          if (this.solidNear(x, z, 1.5) || this.collidersSome(x, z, 1.5, (c) => len2(c.x - x, c.z - z) < c.r + 1.5) || !this.isReached(reach, x, z, true)) continue;
           found++;
           const v = relax ? 0.5 : vis(x, z);
           if (!best || v < best.v) best = { x, z, v, pf };
@@ -1422,7 +1483,7 @@ export class World {
           if (done) break;
           const p = this.pathAtDist(id, d + dd), x = p.x + p.nx * sd * 2.3, z = p.z + p.nz * sd * 2.3;
           if (this.bridgeAt(x, z) !== null || this.bridges.some((b) => distToSeg(x, z, b.ax, b.az, b.bx, b.bz) < b.w / 2 + 1.5)) continue;
-          if (this.hAt(x, z) < 0.6 || this.slopeAt(x, z) > 0.75 || this.solidNear(x, z, 0.6) || this.colliders.some((c) => len2(c.x - x, c.z - z) < c.r + 0.6)) continue;
+          if (this.hAt(x, z) < 0.6 || this.slopeAt(x, z) > 0.75 || this.solidNear(x, z, 0.6) || this.collidersSome(x, z, 0.6, (c) => len2(c.x - x, c.z - z) < c.r + 0.6)) continue;
           const pr = this.addProp('waymarker', x, z, { rot: Math.atan2(p.tx, p.tz), extra: { path: id } });
           this.waymarkers.push({ x, z, y: pr.y, rot: pr.rot, region: id, prop: pr, d: d + dd });
           done = true;
@@ -1498,15 +1559,10 @@ export class World {
     // 8 m grids for collBits (each collider in every cell within r + 3 m: rad ≤ 3 m here) and isReserved with pad ≤ 0
     // (each reservation in every cell within r); neither list changes while scatter runs
     const grid = (list, e0) => {
-      const M = new Map();
+      const M = new CellGrid(this.half / 2);   // 8 m cells: the flat part spans the grid ± 128 m
       for (const c of list) {
         const e = c.r + e0;
-        for (let ci = Math.floor((c.x - e) / 8); ci <= Math.floor((c.x + e) / 8); ci++) for (let cj = Math.floor((c.z - e) / 8); cj <= Math.floor((c.z + e) / 8); cj++) {
-          const key = hashKey(ci, cj);
-          let a = M.get(key);
-          if (!a) M.set(key, (a = []));
-          a.push(c);
-        }
+        for (let ci = Math.floor((c.x - e) / 8); ci <= Math.floor((c.x + e) / 8); ci++) for (let cj = Math.floor((c.z - e) / 8); cj <= Math.floor((c.z + e) / 8); cj++) M.add(ci, cj, c);
       }
       return M;
     };
@@ -1636,9 +1692,9 @@ export class World {
     // the Shores: its region, or an islet (islet 2, off the western beach, reads as Meadow on the region map)
     const shores = (x, z) => this.regionAt(x, z) === REGION.SHORES || this.islets.some((i) => len2(x - i.x, z - i.z) < i.r - 1);
     const ok = (x, z) => shores(x, z) && this.surfaceAt(x, z) === 'sand' && this.hAt(x, z) > 0.3 && this.slopeAt(x, z) < 0.5
-      && !this.inArena(x, z, 5) && !reserved(x, z) && !this.solidNear(x, z, 1.0) && !this.colliders.some((c) => len2(c.x - x, c.z - z) < c.r + 1.0)
+      && !this.inArena(x, z, 5) && !reserved(x, z) && !this.solidNear(x, z, 1.0) && !this.collidersSome(x, z, 1.0, (c) => len2(c.x - x, c.z - z) < c.r + 1.0)
       && !this.chests.some((c) => len2(c.x - x, c.z - z) < 2.5) && !this.interact.some((it) => len2(it.x - x, it.z - z) < 2.5)
-      && !Object.values(this.npcSpots).some((q) => len2(q.x - x, q.z - z) < 3)
+      && !this.npcSome((q) => len2(q.x - x, q.z - z) < 3)
       && !shells.some((q) => len2(q.x - x, q.z - z) < 8) && this.isReached(reach, x, z, false);
     // the beach path: the middle of its stretch over Shores sand
     const sandy = (this.paths.shores || []).filter((p) => this.regionAt(p.x, p.z) === REGION.SHORES && this.hAt(p.x, p.z) < 1.6);
@@ -1690,9 +1746,9 @@ export class World {
     const R = new RNG(this.seed * 53 + 7), reach = this.postReach();
     const out = [], P = this.pedestal, sp = this.signpost, sh = this.shop;
     const ok = (x, z) => len2(x, z) < TW.paradeR - 6 && !(Math.abs(z - 9) < 1.2 && Math.abs(x) < 14) && this.hAt(x, z) > 0.6 && this.slopeAt(x, z) < 0.45 && this.bridgeAt(x, z) === null
-      && this.pathDAt(x, z) >= 2.2 && !this.solidNear(x, z, 1.2) && !this.colliders.some((c) => len2(c.x - x, c.z - z) < c.r + 0.9)
+      && this.pathDAt(x, z) >= 2.2 && !this.solidNear(x, z, 1.2) && !this.collidersSome(x, z, 0.9, (c) => len2(c.x - x, c.z - z) < c.r + 0.9)
       && !this.chests.some((c) => len2(c.x - x, c.z - z) < 2.5) && !this.interact.some((it) => len2(it.x - x, it.z - z) < Math.max(2.5, (it.r || 0) + 0.8))
-      && !Object.values(this.npcSpots).some((q) => len2(q.x - x, q.z - z) < 3) && len2(x - this.spawn.x, z - this.spawn.z) > 2.5
+      && !this.npcSome((q) => len2(q.x - x, q.z - z) < 3) && len2(x - this.spawn.x, z - this.spawn.z) > 2.5
       && !out.some((q) => len2(q.x - x, q.z - z) < 8) && this.isReached(reach, x, z, false);
     // each spot: its centres in order (the Meadow one walks out along the path when a stretch is too cramped), a ring
     const mp = [26, 22, 29, 18].map((d) => { const p = this.pathAtDist('meadow', d); return [p.x, p.z]; });
@@ -1769,7 +1825,7 @@ export class World {
       const ok = (x, z) => this.hAt(x, z) > 0.25 && this.walkable(x, z) && this.slopeAt(x, z) < 0.7 && this.bridgeAt(x, z) === null && !this.inArena(x, z, 2)
         && !solids.some((p) => len2(p.x - x, p.z - z) < p.r + 0.5) && !cols.some((c) => shapeDist(c, x, z) < 0.5)
         && !this.chests.some((c) => len2(c.x - x, c.z - z) < 2.5) && !this.interact.some((it) => len2(it.x - x, it.z - z) < Math.max(2, (it.r || 0) + 0.5))
-        && !Object.values(this.npcSpots).some((p) => len2(p.x - x, p.z - z) < 3) && !extra.some((p) => len2(p.x - x, p.z - z) < 2)
+        && !this.npcSome((p) => len2(p.x - x, p.z - z) < 3) && !extra.some((p) => len2(p.x - x, p.z - z) < 2)
         && this.isReached(reach, x, z, false);
       // the near rings (≤ 3 m) first, then the far ones; within a tier the lowest cost (off the preferred side, then out)
       let got = null;
@@ -1878,23 +1934,36 @@ export class World {
    *  pass items */
   postOk(x, z, reach, pd = 2.2) {
     return this.hAt(x, z) > 0.3 && this.walkable(x, z) && this.slopeAt(x, z) < 0.5 && this.pathDAt(x, z) >= pd
-      && this.bridgeAt(x, z) === null && !this.inArena(x, z, 5) && !this.solidNear(x, z, 1.0) && !this.colliders.some((c) => shapeDist(c, x, z) < 1.0)
+      && this.bridgeAt(x, z) === null && !this.inArena(x, z, 5) && !this.solidNear(x, z, 1.0) && !this.collidersSome(x, z, 1.0, (c) => shapeDist(c, x, z) < 1.0)
       && !this.chests.some((c) => len2(c.x - x, c.z - z) < 2.5) && !this.interact.some((it) => len2(it.x - x, it.z - z) < 2.5)
-      && !Object.values(this.npcSpots).some((q) => len2(q.x - x, q.z - z) < 2.5) && this.isReached(reach, x, z, false);
+      && !this.npcSome((q) => len2(q.x - x, q.z - z) < 2.5) && this.isReached(reach, x, z, false);
   }
   /** a post-pass's placement (atlas-home.md 1.1 rule 5): the nearest valid spot to (ax, az) in the ring r0..r1, drawn
    *  from the pass's own stream R: 160 random tries, a 0.5 m scan nearest the centre, then the ring doubled (r1 * 2 + 4)
    *  the same way. Positions are checked as stored (rounded to 0.001 m). null when nothing is valid */
   postNear(R, ax, az, r0, r1, valid) {
     const r3 = (v) => +v.toFixed(3);
+    // the 0.5 m grid's valid point nearest (ax, az) in the ring, ties to the first in row order (dz outer, dx inner, the
+    // offsets accumulated as the row scan always did). The cells are visited nearest first (binned by distance, each bin
+    // sorted by distance then row order), so the first valid one is that answer and valid() runs only until it is found
+    // (it is pure: the checks read lists that don't change during the scan)
     const scan = (lo, hi) => {
-      let best = null, bd = Infinity;
-      for (let dz = -hi; dz <= hi; dz += 0.5) for (let dx = -hi; dx <= hi; dx += 0.5) {
-        const d = Math.hypot(dx, dz), x = r3(ax + dx), z = r3(az + dz);
-        if (d < lo || d > hi || d >= bd || !valid(x, z)) continue;
-        best = { x, z }; bd = d;
+      const DZ = [], DX = [];
+      for (let dz = -hi; dz <= hi; dz += 0.5) DZ.push(dz);
+      for (let dx = -hi; dx <= hi; dx += 0.5) DX.push(dx);
+      const BW = 0.25, bins = [];
+      for (let a = 0; a < DZ.length; a++) for (let b = 0; b < DX.length; b++) {
+        const d = Math.hypot(DX[b], DZ[a]);
+        if (!(d >= lo && d <= hi)) continue;
+        const k = Math.floor(d / BW);
+        (bins[k] || (bins[k] = [])).push({ d, o: a * DX.length + b, dx: DX[b], dz: DZ[a] });
       }
-      return best;
+      for (const bin of bins) {
+        if (!bin) continue;
+        bin.sort((p, q) => p.d - q.d || p.o - q.o);
+        for (const c of bin) { const x = r3(ax + c.dx), z = r3(az + c.dz); if (valid(x, z)) return { x, z }; }
+      }
+      return null;
     };
     for (const hi of [r1, r1 * 2 + 4]) {
       for (let t = 0; t < 160; t++) {
@@ -1963,13 +2032,13 @@ export class World {
     for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) cells.push([di, dj]);
     // every 1 m cell centre within the disc round (x, z) obeys the cell rule; colliders far enough off never matter
     const clear = (x, z) => {
-      const cs = this.colliders.filter((c) => shapeDist(c, x, z) < disc + 2.0);
+      const cs = this.collidersNear(x, z, disc + 2.0, (c) => shapeDist(c, x, z) < disc + 2.0);   // (order and repeats don't matter to .some)
       const ci = Math.floor(x + half), cj = Math.floor(z + half);
       for (const [di, dj] of cells) {
         const cx = ci + di - half + 0.5, cz = cj + dj - half + 0.5;
         if (len2(cx - x, cz - z) > disc) continue;
         if (!this.walkable(cx, cz) || !this.isReached(reach, cx, cz, false) || this.solidNear(cx, cz, 1.0) || cs.some((c) => shapeDist(c, cx, cz) < 1.0)
-          || this.interact.some((it) => len2(it.x - cx, it.z - cz) < 2.5) || Object.values(this.npcSpots).some((q) => len2(q.x - cx, q.z - cz) < 2.5)) return false;
+          || this.interact.some((it) => len2(it.x - cx, it.z - cz) < 2.5) || this.npcSome((q) => len2(q.x - cx, q.z - cz) < 2.5)) return false;
       }
       return true;
     };
@@ -2043,11 +2112,46 @@ export class World {
   }
 
   // ------------------------------------------------------------------ reachability
+  /** the cells reached from the spawn over walkable cells (4-neighbour steps): R[k] = 1. The spawn's own cell is always
+   *  reached and the fill starts from its walkable neighbours. A scanline fill (whole runs of a row at a time): the
+   *  same set a breadth-first search marks, in far fewer steps */
   bfs(W) {
     const { size, half } = this;
     const R = new Uint8Array(size * size);
-    const q = new Int32Array(size * size);
     const si = Math.floor(this.spawn.x + half), sj = Math.floor(this.spawn.z + half);
+    if (!(si >= 0 && sj >= 0 && si < size && sj < size)) return this.bfsQueue(W, R, si, sj);
+    const s0 = sj * size + si, st = [];
+    R[s0] = 1;
+    if (si > 0) st.push(s0 - 1);
+    if (si < size - 1) st.push(s0 + 1);
+    if (sj > 0) st.push(s0 - size);
+    if (sj < size - 1) st.push(s0 + size);
+    while (st.length) {
+      const c = st.pop();
+      if (R[c] || !W[c]) continue;
+      const row = c - (c % size), end = row + size - 1;
+      let l = c, r = c;
+      while (l > row && W[l - 1] && !R[l - 1]) l--;
+      while (r < end && W[r + 1] && !R[r + 1]) r++;
+      for (let k = l; k <= r; k++) R[k] = 1;
+      // the rows above and below: one seed per run of open, unreached cells under the span
+      for (let o = -size; o <= size; o += 2 * size) {
+        if (row + o < 0 || row + o >= size * size) continue;
+        let open = false;
+        for (let k = l + o; k <= r + o; k++) {
+          const f = W[k] && !R[k];
+          if (f && !open) st.push(k);
+          open = f;
+        }
+      }
+    }
+    this.reach = R;
+    return R;
+  }
+  /** bfs for a spawn off the grid: the old queue walk from its (out of range) cell index */
+  bfsQueue(W, R, si, sj) {
+    const { size } = this;
+    const q = new Int32Array(size * size);
     let h = 0, t = 0;
     R[sj * size + si] = 1; q[t++] = sj * size + si;
     while (h < t) {
@@ -2156,6 +2260,8 @@ export class World {
 }
 
 Object.assign(World.prototype, WorldCollide);
+// the terrain queries walkMask may inline (it falls back to walkable() when a subclass or instance replaces one)
+Object.assign(TERRAIN_BASE, { hAt: World.prototype.hAt, slopeAt: World.prototype.slopeAt, walkable: World.prototype.walkable, bridgeAt: World.prototype.bridgeAt });
 
 /** o.size: the grid's side in metres (default: the home island's); the other options go to World.generate */
 export function generateWorld(seed, o = {}) {

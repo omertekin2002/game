@@ -9,6 +9,12 @@
 //   Raising the quality fetches the full files (an _hd key never loaded, or one holding its lo) and announces each
 //   through onTex; lowering it downloads nothing and keeps what is resident.
 //   tex('grass') returns grass_hd (full or lo, whichever is loaded) → grass → a solid colour.
+//   Boot stand-ins: a base terrain key (grass … rock) whose _hd key has a lo boots on that lo file (the same art, a
+//   fraction of the base .png's bytes; userData.lo and userData.boot set); the base file loads only when there is no
+//   such lo (?noassets=hd) or it fails. While HD is not allowed the _hd key shares that texture (no second download).
+//   A texture a later file replaces (a quality change, the full HD over its lo, the HD over the boot stand-in) has its
+//   GPU copy freed once the onTex listeners have swapped their slots, unless another slot still answers with it (its
+//   image stays, so a late user re-uploads it rather than failing).
 // - billboards (new section): ClampToEdge, mipmaps, sRGB (clouds, horizon isles, sun, moon).
 // - atlas: a JSON file of named cells loaded with the image → Assets.atlas[key] (texture.userData.atlas).
 // - realm (S-029): an entry tagged realm: '<realmId>' (its file under assets/realms/<realmId>/, the realm's PWA bundle)
@@ -30,6 +36,8 @@ const SOLID = { grass: '#8ccf63', forest: '#5f9a4f', meadow: '#a9da78', sand: '#
 const entry = (v) => (v ? (typeof v === 'string' ? { src: v } : v) : null);
 function srcOf(v) { const e = entry(v); return e ? e.src : null; }
 const isHd = (k) => /_hd$/.test(k);
+/** the base terrain keys that boot on their _hd key's lo file (see the header) */
+const BOOT_LO = ['grass', 'forest', 'meadow', 'sand', 'snow', 'dirt', 'water', 'rock'];
 /** the realm an entry belongs to (its `realm` tag), or null for core */
 const realmOf = (e) => (e && typeof e.realm === 'string' && e.realm ? e.realm : null);
 /** a realm-tagged entry whose realm is not loaded now (loadAll / loadDeferred / lowerQuality leave it alone) */
@@ -118,29 +126,90 @@ function solidTex(css, clamp) {
   return t;
 }
 
-const texLoader = new THREE.TextureLoader();
+/** an <img> of url, decoded (img.decode(): off the main thread, so the upload does not decode it there). The same element
+ *  THREE.TextureLoader makes (crossOrigin anonymous, upright: flipY happens at upload), so the canvas readers of
+ *  texture images (the sky atlas, the grass tints) see what they always saw */
+function loadImage(url) {
+  return new Promise((resolve, reject) => {
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.decoding = 'async';
+    im.onload = () => {
+      im.onload = im.onerror = null;
+      const ok = () => resolve(im);
+      if (typeof im.decode === 'function') im.decode().then(ok, ok); else ok();
+    };
+    im.onerror = () => { im.onload = im.onerror = null; reject(new Error('image ' + url)); };
+    im.src = url;
+  });
+}
+/** an atlas JSON (null when it fails: recorded under Assets.missing, the texture still loads) */
+function loadAtlas(section, key, url) {
+  return fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .catch((err) => { Assets.missing.push(section + '.' + key + ' atlas (' + (err && err.message) + ')'); return null; });
+}
+/** a resident texture of `section` made from file `url` with the same sampler settings, or null */
+function residentOf(section, url, lo, cs, clamp, mips) {
+  for (const t of Object.values(Assets[section])) {
+    if (t && t.userData.src === url && t.userData.lo === lo && !t.userData.atlas && t.colorSpace === cs && t.generateMipmaps === mips
+      && (t.wrapS === THREE.ClampToEdgeWrapping) === clamp) return t;
+  }
+  return null;
+}
+const prevOf = new WeakMap();   // texture → the one it replaced in its slot (retire frees it after the onTex listeners)
+/** true when a slot still answers with texture x (a boot stand-in whose _hd key holds another texture does not: tex()
+ *  asks the _hd key first) */
+function held(x) {
+  for (const sec of ['textures', 'billboards']) {
+    for (const [k, v] of Object.entries(Assets[sec])) {
+      if (v !== x) continue;
+      if (sec === 'textures' && x.userData.boot && Assets.textures[k + '_hd'] && Assets.textures[k + '_hd'] !== x) continue;
+      return true;
+    }
+  }
+  return false;
+}
+/** after the onTex listeners took texture t (in slot section.key): free the GPU copy of the texture it replaced, and of
+ *  the boot stand-in of its base key once a full _hd file is in, unless a slot still holds them */
+function retire(section, key, t) {
+  const prev = prevOf.get(t);
+  prevOf.delete(t);
+  if (prev && prev !== t && !held(prev)) prev.dispose();
+  if (section === 'textures' && isHd(key) && !t.userData.lo) {
+    const b = Assets.textures[key.replace(/_hd$/, '')];
+    if (b && b !== t && b.userData.boot && !held(b)) b.dispose();
+  }
+}
 /** which file of an entry the policy wants now: an _hd key's lo while HD is not allowed, another key's lo on low res */
 const wantLo = (k, e) => !!e.lo && (isHd(k) ? !Assets.hdOk : Assets.lowRes);
 /** one texture-like entry → THREE.Texture (rejects on 404 / decode failure; the caller records it as absent). lo: load
  *  the entry's lo file (and its loAtlas). Resolves null when a full file already took the slot (a quality raise while
- *  the lo was in flight): the small file never replaces the full one */
-async function loadTexture(section, key, e, lo = wantLo(key, e), replace = false) {
-  const t = await texLoader.loadAsync(lo ? e.lo : e.src);
+ *  the lo was in flight): the small file never replaces the full one. url: another file of the same art (a boot
+ *  stand-in: its _hd key's lo). A resident texture of the same file and sampler is shared, not loaded again. The image
+ *  and the atlas JSON load in parallel */
+async function loadTexture(section, key, e, lo = wantLo(key, e), replace = false, url = null) {
+  const src = url || (lo ? e.lo : e.src);
   const clamp = e.wrap ? e.wrap === 'clamp' : section === 'billboards';
-  t.colorSpace = e.srgb === false ? THREE.NoColorSpace : THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
-  t.generateMipmaps = e.mips !== false;
-  t.anisotropy = section === 'textures' ? Assets.maxAniso : 1;
-  t.userData.key = key; t.userData.lo = lo;
-  const aj = (lo && e.loAtlas) || e.atlas || e.json;
-  let atlas = null;
-  if (aj) {
-    try { const r = await fetch(aj); if (!r.ok) throw new Error(r.status); atlas = t.userData.atlas = await r.json(); }
-    catch (err) { Assets.missing.push(section + '.' + key + ' atlas (' + (err && err.message) + ')'); }
+  const cs = e.srgb === false ? THREE.NoColorSpace : THREE.SRGBColorSpace, mips = e.mips !== false;
+  const aj = url ? null : (lo && e.loAtlas) || e.atlas || e.json;
+  let t = aj ? null : residentOf(section, src, lo, cs, clamp, mips), atlas = null, own = false;
+  if (!t) {
+    const [im, a] = await Promise.all([loadImage(src), aj ? loadAtlas(section, key, aj) : null]);
+    t = new THREE.Texture(im);
+    t.needsUpdate = true;
+    t.colorSpace = cs;
+    t.wrapS = t.wrapT = clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+    t.generateMipmaps = mips;
+    t.anisotropy = section === 'textures' ? Assets.maxAniso : 1;
+    t.userData.key = key; t.userData.lo = lo; t.userData.src = src;
+    if (a) atlas = t.userData.atlas = a;
+    own = true;
   }
-  if (parked(e)) { t.dispose(); return null; }                 // its realm was unloaded while the file was in flight
+  if (parked(e)) { if (own) t.dispose(); return null; }       // its realm was unloaded while the file was in flight
   const cur = Assets[section][key];
   if (lo && cur && !cur.userData.lo && !replace) return null;   // (replace: the quality was lowered, see lowerQuality)
+  if (cur === t) return t;
+  if (cur) prevOf.set(t, cur);
   Assets[section][key] = t;
   if (atlas) Assets.atlas[key] = atlas;
   return t;
@@ -159,6 +228,9 @@ function loadDeferred(keys) {
       if (!e || !e.src || Assets.failed.has(sec + '.' + k) || parked(e)) continue;
       const cur = Assets[sec][k], lo = wantLo(k, e);
       if (cur && !(cur.userData.lo && !lo)) continue;           // loaded (a lo copy waits until the full file is allowed)
+      // a base key's boot stand-in: its _hd key brings the art (the _hd slot may share that texture while HD is off: it
+      // still loads its full file once allowed)
+      if (cur && cur.userData.boot && !isHd(k) && !(keys && keys.includes(k))) continue;
       if (!(keys ? keys.includes(k) : deferredOf(k, e) || cur)) continue;
       if (isHd(k) && !Assets.hdOk && !lo) continue;             // HD policy: never the full file on low / phones / small GPUs
       if (lo && Assets.failed.has(sec + '.' + k + '|lo')) continue;
@@ -175,6 +247,7 @@ function loadDeferred(keys) {
       loaded.push(k);
       if (Assets.arrivals[k] == null) Assets.arrivals[k] = performance.now();   // the first arrival (a quality change re-announces it)
       for (const fn of listeners.slice()) { try { fn(k, t, sec); } catch (err) { /* a listener never breaks loading */ } }
+      retire(sec, k, t);                                         // the slots moved on: free what t replaced
     }, () => {
       if (!failed.includes(k)) failed.push(k);
       if (Assets.failed.has(lo ? id : sec + '.' + k)) return;   // a second caller of the same failed load
@@ -189,7 +262,8 @@ function loadDeferred(keys) {
 
 /** quality lowered while playing (RULINGS: low = lo textures): every resident full _hd texture is replaced by its lo file
  *  (announced through onTex, so the terrain / water swap their slots; the quality listener already lowered the resident
- *  anisotropy). The replaced full files are not disposed (an owner may still hold one until its swap; ARCHITECTURE §14) */
+ *  anisotropy; a base terrain key's boot stand-in is that lo file, shared with no download). The replaced full files
+ *  have their GPU copies freed after the listeners swapped (retire; an owner that still holds one re-uploads it) */
 function lowerQuality() {
   const M = (window.ASSET_MANIFEST && window.ASSET_MANIFEST.textures) || {};
   const swap = [];
@@ -201,6 +275,7 @@ function lowerQuality() {
     if (!t) return;
     inflight.delete('textures.' + k);   // a later raise loads the full file again (its old promise holds the replaced one)
     for (const fn of listeners.slice()) { try { fn(k, t, 'textures'); } catch (err) { /* a listener never breaks loading */ } }
+    retire('textures', k, t);
   }, () => { Assets.failed.add('textures.' + k + '|lo'); Assets.missing.push('textures.' + k + ' lo (failed)'); })));
 }
 
@@ -340,6 +415,13 @@ export async function loadAll(renderer, onProgress) {
     for (const [k, v] of Object.entries(M[sec] || {})) {
       const e = entry(v);
       if (!e || !e.src || deferredOf(k, e) || realmOf(e)) continue;  // deferred keys come after the title (loadDeferred), realm keys with their realm (loadRealm)
+      // a base terrain key boots on its _hd key's lo (the same art, a fraction of the bytes); its own file only if that fails
+      const hd = sec === 'textures' && BOOT_LO.includes(k) && !e.lo ? entry(M.textures[k + '_hd']) : null;
+      if (hd && hd.src && hd.lo && !realmOf(hd)) {
+        jobs.push(() => loadTexture(sec, k, e, true, false, hd.lo).then((t) => { if (t) t.userData.boot = true; })
+          .catch(() => loadTexture(sec, k, e, false)).catch(() => absent(sec, k, 'failed')));
+        continue;
+      }
       // a missing lo falls back to the full file (never for an _hd key HD is not allowed for)
       const lo = wantLo(k, e), full = () => (lo && !(isHd(k) && !Assets.hdOk) ? loadTexture(sec, k, e, false) : Promise.reject());
       jobs.push(() => loadTexture(sec, k, e, lo).catch(full).catch(() => absent(sec, k, 'failed')));
@@ -349,9 +431,11 @@ export async function loadAll(renderer, onProgress) {
     if (!srcOf(v) || realmOf(entry(v))) continue;
     jobs.push(() => loadModel(k, v));
   }
+  // the title art: title_fp_v2 (eager) is the one shown (ui.titleArt); `title` preloads only without it (?noassets)
+  const fpTitle = srcOf(M.ui && M.ui.title_fp_v2);
   for (const [k, v] of Object.entries(M.ui || {})) {
     const e = entry(v);
-    if (!e || !e.src || realmOf(e) || !(k === 'title' || e.eager)) continue;   // other UI images load where they are shown
+    if (!e || !e.src || realmOf(e) || !((k === 'title' && !fpTitle) || e.eager)) continue;   // other UI images load where they are shown
     jobs.push(() => new Promise((res) => {
       const im = new Image();
       im.onload = () => { Assets.images[k] = im; res(); };

@@ -19,6 +19,17 @@
     }
   }
   </script>
+  <!-- boot hints (after the import map): the entry module and three.js start with the page instead of one import level
+       after another; the boot art (loading card: the full file on a fine pointer, its lo on a coarse one, as ui.js picks;
+       the title painting) and Pip's model are in flight before js/assets.js asks for them. Same request modes as the
+       loaders (plain <img> / CSS for the art, a CORS fetch for GLTFLoader), so the cache answers them -->
+  <link rel="modulepreload" href="js/main.js">
+  <link rel="modulepreload" href="vendor/three/build/three.module.js">
+  <link rel="modulepreload" href="vendor/three/build/three.core.js">
+  <link rel="preload" href="assets/ui/loading_bg.jpg" as="image" media="(pointer: fine)">
+  <link rel="preload" href="assets/ui/loading_bg_lo.jpg" as="image" media="(pointer: coarse)">
+  <link rel="preload" href="assets/ui/title_fp_v2.jpg" as="image">
+  <link rel="preload" href="assets/models/hero.glb" as="fetch" type="model/gltf-binary" crossorigin>
 </head>
 <body>
   <canvas id="game" tabindex="0" aria-label="Starseed Isle game view"></canvas>

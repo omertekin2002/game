@@ -182,8 +182,18 @@ const tmp2 = [];
 function overlaps(W, x, z, o) {
   W.nearColliders(x, z, o.r + 1.5, tmp2);
   for (const c of tmp2) if (c.body !== false && !passable(c, o) && !c.stand && shapeDist(c, x, z, _n) < o.r - 0.01) return true;
-  if (o.extra) for (const c of o.extra) if (c && Math.hypot(x - c.x, z - c.z) < c.r + o.r - 0.01) return true;
+  if (o.extra) for (const c of o.extra) if (c && closer(x - c.x, z - c.z, c.r + o.r - 0.01)) return true;
   return false;
+}
+/** Math.hypot(dx, dz) < T, with the hypot only where the squared distance is within 1e-7 of T² (elsewhere the squares
+ *  already decide it: their rounding is ~1e-16), so the answer is the same bit for bit */
+function closer(dx, dz, T) {
+  if (T > 0) {
+    const d2 = dx * dx + dz * dz, T2 = T * T;
+    if (d2 > T2 * 1.0000001) return false;
+    if (d2 < T2 * 0.9999999) return true;
+  }
+  return Math.hypot(dx, dz) < T;
 }
 
 const _pen = { r: 0, feetY: null, grounded: true, on: null, x0: null, z0: null };

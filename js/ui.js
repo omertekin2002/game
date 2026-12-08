@@ -51,6 +51,12 @@ const NAME_COL = { npc_turtle: '#7a9a4a', npc_frog: '#d84a3a', npc_cat: '#f59a50
 const TIPS = ['Look at something and press {interact} to talk or read.', 'Your compass knows where the next guardian is.', 'Hop over shockwave rings!',
   'Pip\'s shadow has fox ears. Look down on a sunny day.', 'Keep swinging: the third hit of a combo is a big chop.', 'Lost? Open the map with {map} and drop a marker.'];
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _p = new THREE.Vector3(), _scr = {};
+/** the title sparkle's drift (the CSS @keyframes sparkle, as a Web Animation on pooled nodes) */
+const SPARKLE = [{ offset: 0, opacity: 0, transform: 'translateY(0) scale(0.4) rotate(0deg)' }, { offset: 0.2, opacity: 1 }, { offset: 1, opacity: 0, transform: 'translateY(-120px) scale(1.1) rotate(180deg)' }];
+/** the low-HP heart beat over one period: scale 1 + 0.16·max(0, sin 2πp)² (the vignette's pulse), sampled every 1/16 */
+const BEAT = (() => { const k = []; for (let i = 0; i <= 16; i++) { const p = i / 16, s = Math.max(0, Math.sin(p * Math.PI * 2)); k.push({ offset: p, transform: 'scale(' + (1 + 0.16 * s * s).toFixed(4) + ')' }); } return k; })();
+/** dialogue text cells: graphemes when the engine can split them (an emoji or an accent stays whole), else code points */
+const graphemes = (() => { try { const g = new Intl.Segmenter(undefined, { granularity: 'grapheme' }); return (s) => Array.from(g.segment(s), (x) => x.segment); } catch (e) { return (s) => Array.from(s); } })();
 /** this frame's dt (the clock's clamped, snapped frame time; 1/60 before the clock exists) */
 const frameDt = () => { const c = G.clock; return c && c.dt > 0 ? Math.min(c.dt, 0.1) : 1 / 60; };
 const reduceQ = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
@@ -84,6 +90,8 @@ export class UI {
     this.frameMs = []; this.markers = [];
     this.build();
     this.layout();
+    // the counters are measured only when the fit's inputs change (fitTop): once more when the HUD font has arrived
+    try { if (document.fonts) document.fonts.ready.then(() => { if (this.fit) this.fitTop(true); }); } catch (e) { /* ignore */ }
     window.addEventListener('resize', () => this.layout());
     settings.on('*', (v, k) => this.onSetting(k, v));
     this.applySettings();
@@ -122,6 +130,7 @@ export class UI {
     // dialogue
     this.dlgEl = el('div', 'panel interactive', '<div class="portrait"></div><div class="body"><div class="name"></div><div class="text"></div><div class="arrow"></div></div>', R); this.dlgEl.id = 'dialogue';
     this.dlgEl.addEventListener('pointerdown', (e) => { e.preventDefault(); this.dlgClick = true; });
+    this.dlgText = $('.text', this.dlgEl);
     // shop: a full-screen backdrop (no click reaches the world) holding the panel
     this.shopWrap = el('div', 'overlay hidden', '<div class="panel" id="shop"></div>', R); this.shopWrap.id = 'shopwrap';
     this.shopEl = $('#shop', this.shopWrap);
@@ -154,7 +163,7 @@ export class UI {
     this.realmCardEl = el('div', '', `<div class="lbg"></div><div class="lveil"></div><div class="lstack"><div class="lt"></div></div>`, R);
     this.realmCardEl.id = 'realmcard';
     // title + loading
-    this.titleEl = el('div', 'gone', `<div class="bgw"><div class="bg"></div></div><div class="shade"></div>
+    this.titleEl = el('div', 'gone away', `<div class="bgw"><div class="bg"></div></div><div class="shade"></div>
       <div class="logo"><div class="l1">Starseed <span class="s">Isle</span></div><div class="l2">a cozy little adventure</div></div>
       <div class="menu"><button class="btn" data-a="new">New Adventure</button><button class="btn" data-a="continue">Continue</button><button class="btn" data-a="settings">Settings</button><div class="confirm"></div></div>
       <div class="foot">Mouse + keyboard · gamepad · touch</div>`, R);
@@ -195,12 +204,20 @@ export class UI {
       const o = e.target && e.target.closest && e.target.closest('.overlay');
       if (o && e.isTrusted && performance.now() - (o.shownAt || 0) < 350) { e.stopPropagation(); e.preventDefault(); }
     }, true);
-    // last pointer position (the shop tells a real hover from a re-render under a resting cursor)
-    document.addEventListener('mousemove', (e) => { this.ptrX = e.clientX; this.ptrY = e.clientY; }, { passive: true });
+    // last pointer position (the shop tells a real hover from a re-render under a resting cursor): listened to only while
+    // the shop is open (openShop / closeShop), so play never pays for a document-wide mousemove handler
+    this.onPtr = (e) => { this.ptrX = e.clientX; this.ptrY = e.clientY; };
     preloadIcons(['icon_tree', 'icon_woods', 'icon_peaks', 'icon_shores', 'icon_shop', 'icon_waypoint']);
-    // generated art with drawn fallbacks: the painted hurt vignette, the parchment behind the map
+  }
+  /** generated art with drawn fallbacks, neither seen before play: the painted hurt vignette and the parchment behind the
+   *  map. Probed once the loading card goes (hideLoading), so they never compete with the boot. Each probe's load is the
+   *  only fetch: the vignette art is a CSS mask, which browsers fetch in CORS mode, so its probe asks in CORS mode too
+   *  (a plain no-cors Image is a different request and the mask fetched the file a second time). */
+  loadUiArt() {
+    if (this.uiArtOn) return;
+    this.uiArtOn = true;
     const vu = Assets.url('ui', 'ui_vignette_hurt');
-    if (vu) { const im = new Image(); im.onload = () => { this.vignette.style.setProperty('--vig', `url("${vu}")`); this.vignette.classList.add('art'); }; im.src = vu; }
+    if (vu) { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { this.vignette.style.setProperty('--vig', `url("${vu}")`); this.vignette.classList.add('art'); }; im.src = vu; }
     const pu = Assets.url('ui', 'ui_paper');
     if (pu) { const im = new Image(); im.onload = () => { $('.card', this.mapEl).style.backgroundImage = `url("${pu}")`; }; im.src = pu; }
   }
@@ -240,6 +257,7 @@ export class UI {
     this.minimap.size(lay === 'desk' ? TH.miniSize * u : 96 * hs);
     this.feed.max = lay === 'desk' ? TH.feedMax : 2;
     this.markersDirty = true;
+    this.promptSized = false;                   // the pill's size is measured again at the new scale (placePrompt)
     if (this.settingsCard && this.settingsCard.open) this.settingsCard.cue();
     if (G.input && G.input.layoutTouch) G.input.layoutTouch();
   }
@@ -250,8 +268,13 @@ export class UI {
    *  coach's top slot stay below it). Runs on resize, on a new heart container and when the minimap setting changes */
   fitTop(force) {
     const lay = this.lay, u = this.u, w = this.vw, hs = settings.get('hudScale') || 1;
-    const S = G.game && G.game.S, n = Math.max(3, Math.round((S && S.maxHp ? S.maxHp : 6) / 2));
-    const f = topFit(lay, w, u, n, this.miniMode !== 'off', hs, lay === 'desk' ? this.counters.offsetWidth || 160 * u : 0);
+    const S = G.game && G.game.S, n = Math.max(3, Math.round((S && S.maxHp ? S.maxHp : 6) / 2)), mini = this.miniMode !== 'off';
+    // everything the fit depends on, checked before the counters are measured: a settings change that moves none of it
+    // (a volume slider dragged: applySettings on every input event) returns here without forcing a layout
+    const pre = lay + '|' + w + '|' + u + '|' + n + '|' + mini + '|' + hs + '|' + this.coinDigits;
+    if (!force && pre === this.fitPre) return;
+    this.fitPre = pre;
+    const f = topFit(lay, w, u, n, mini, hs, lay === 'desk' ? this.counters.offsetWidth || 160 * u : 0);
     const cols = Math.min(n, f.cols), key = cols + '|' + f.cw.toFixed(1) + '|' + f.bw.toFixed(1) + '|' + f.ch.toFixed(1);
     if (!force && key === this.fitKey) return;
     this.fitKey = key; this.fit = f;
@@ -307,7 +330,7 @@ export class UI {
     $('.fill', this.loadingEl).style.width = Math.round(clamp(p, 0, 1) * 100) + '%';
     if (text) $('.ls', this.loadingEl).textContent = text;
   }
-  hideLoading() { this.loadingEl.classList.add('gone'); clearInterval(this.tipT); setTimeout(() => this.loadingEl.remove(), 600); }
+  hideLoading() { this.loadingEl.classList.add('gone'); clearInterval(this.tipT); setTimeout(() => this.loadingEl.remove(), 600); this.loadUiArt(); }
   /** the realm swap's loading card (S-021, realms/manager.js): the realm's name in the title font, on its painted card
    *  (ui `load_<id>`, S-081) when the manifest has one, else on the boot's loading backdrop, else on the plain card */
   showRealmCard(name, id = null) {
@@ -340,15 +363,21 @@ export class UI {
       this.titleArtDone = true;
       bg.style.backgroundImage = 'linear-gradient(#9fd8f0, #d8f0c0)';
       this.titleArt((u) => { if (u) { bg.style.backgroundImage = `url("${u}")`; t.classList.add('art'); } });
+      // parallax: the last pointer position, written once per animation frame (mice report faster than the display)
+      const bgw = $('.bgw', t);
+      let px = 0, py = 0, raf = 0;
+      const put = () => { raf = 0; bgw.style.transform = `translate(${px.toFixed(2)}%, ${py.toFixed(2)}%)`; };
       t.addEventListener('mousemove', (e) => {
         if (this.reduced) return;
-        const x = (e.clientX / this.vw - 0.5) * -2.4, y = (e.clientY / this.vh - 0.5) * -2.4;
-        $('.bgw', t).style.transform = `translate(${x.toFixed(2)}%, ${y.toFixed(2)}%)`;
-      });
+        px = (e.clientX / this.vw - 0.5) * -2.4; py = (e.clientY / this.vh - 0.5) * -2.4;
+        if (!raf) raf = requestAnimationFrame(put);
+      }, { passive: true });
     }
     // boot: the loading card is still on top (fading out). The title comes in at full opacity under it, with no fade of its
     // own, so the two never stack half-transparent over the raw WebGL canvas; the loading card's fade is the transition
-    if (this.loadingEl.isConnected) { t.style.transition = 'none'; t.classList.remove('gone'); void t.offsetHeight; t.style.transition = ''; }
+    clearTimeout(this.titleAwayT);
+    if (this.loadingEl.isConnected) { t.classList.remove('away'); t.style.transition = 'none'; t.classList.remove('gone'); void t.offsetHeight; t.style.transition = ''; }
+    else if (t.classList.contains('away')) { t.classList.remove('away'); void t.offsetHeight; t.classList.remove('gone'); }   // back in the render tree at opacity 0, then the 0.6 s fade in
     else t.classList.remove('gone');
     t.inert = false;
     this.titleCb = cb;
@@ -363,15 +392,19 @@ export class UI {
     this.titleList.mark();
     this.titleOn = true;
     clearInterval(this.sparkTimer);
-    this.sparkTimer = setInterval(() => {
-      if (!this.titleOn || this.reduced) return;
-      const s = el('div', 'sparkle', '✦', t);
-      s.style.left = (Math.random() * 100) + '%';
-      s.style.top = (40 + Math.random() * 60) + '%';
-      s.style.animationDuration = (2 + Math.random() * 2.5) + 's';
-      s.style.fontSize = (8 + Math.random() * 14) + 'px';
-      setTimeout(() => s.remove(), 4600);
-    }, 260);
+    this.sparkTimer = setInterval(() => this.sparkle(), 260);
+  }
+  /** one title sparkle from a pool of 18 (a sparkle lives ≤ 4.5 s, one every 260 ms): the same nodes are reused, the
+   *  drift a Web Animation (no node made, parsed or removed per sparkle) */
+  sparkle() {
+    if (!this.titleOn || this.reduced) return;
+    const P = this.sparks || (this.sparks = []);
+    let s = P[this.sparkI = ((this.sparkI || 0) + 1) % 18];
+    if (!s) { s = P[this.sparkI] = el('div', 'sparkle', '✦', this.titleEl); s.style.animation = 'none'; s.style.opacity = '0'; }
+    s.style.left = (Math.random() * 100) + '%';
+    s.style.top = (40 + Math.random() * 60) + '%';
+    s.style.fontSize = (8 + Math.random() * 14) + 'px';
+    if (s.animate) s.animate(SPARKLE, { duration: (2 + Math.random() * 2.5) * 1000, easing: 'linear', fill: 'forwards' });
   }
   get titleSel() { return this.titleList ? this.titleList.sel : 0; }
   set titleSel(v) { if (this.titleList) this.titleList.sel = v; }
@@ -399,6 +432,9 @@ export class UI {
   }
   hideTitle() {
     this.titleOn = false; this.titleEl.classList.add('gone'); this.titleEl.inert = true; clearInterval(this.sparkTimer);
+    // once faded (0.6 s), out of the render tree: the painting and its endless pan / bob stop costing frames in play
+    clearTimeout(this.titleAwayT);
+    this.titleAwayT = setTimeout(() => { if (!this.titleOn) this.titleEl.classList.add('away'); }, 650);
     if (this.menu === 'settings') this.closeSettings(true);
   }
 
@@ -422,13 +458,20 @@ export class UI {
     // way-finding: markers (rebuilt when something changed), compass every frame it changes, objective 4×/s
     const pl = g.player.root.position;
     if (this.markersDirty || (this.mkT = (this.mkT || 0) + dt) > 0.5) {
+      const dirty = this.markersDirty;
       this.markersDirty = false; this.mkT = 0;
-      const o = objective(g.world, S, g.player.pos, g.npcs);
-      if ((o && o.id) !== (this.obj && this.obj.id)) this.objT = 1;     // the line follows the compass at once
+      const o = objective(g.world, S, g.player.pos, g.npcs), was = this.obj;
+      if ((o && o.id) !== (was && was.id)) this.objT = 1;     // the line follows the compass at once
       this.obj = o;
-      navMarkers(g.world, S, this.markers, o);
-      let sig = ''; for (const m of this.markers) sig += m.id + (m.beaten ? '+' : '') + m.x + ',' + m.z + ';';
-      if (sig !== this.mkSig) { this.mkSig = sig; this.markersVer = (this.markersVer || 0) + 1; }
+      // the marker list is rebuilt only when what it reads changed (the world, the objective, beaten guardians, seeds,
+      // the map marker), not on every 0.5 s objective check while Pip walks
+      const sk = this.markerKey(g.world, S, o);
+      if (dirty || sk !== this.mkKey) {
+        this.mkKey = sk;
+        navMarkers(g.world, S, this.markers, o);
+        let sig = ''; for (const m of this.markers) sig += m.id + (m.beaten ? '+' : '') + m.x + ',' + m.z + ';';
+        if (sig !== this.mkSig) { this.mkSig = sig; this.markersVer = (this.markersVer || 0) + 1; }
+      }
     }
     const heading = (Math.atan2(Math.sin(v.yaw), -Math.cos(v.yaw)) * 180) / Math.PI;
     this.compass.draw(heading, pl, this.markers, this.obj);
@@ -442,7 +485,7 @@ export class UI {
     this.setVignette(Math.min(1, flash(g.redFlash * 0.9) + (low ? TH.lowBase + (this.reduced ? 0 : TH.lowPulse * (pulse * 2 - 1)) : 0)));
     if (this.lowOn !== low) { this.lowOn = low; this.vignette.classList.toggle('low', low); }
     if (this.critOn !== crit) { this.critOn = crit; if (G.renderer) G.renderer.domElement.classList.toggle('crit', crit); }
-    if (low) { const b = (1 + (this.reduced ? 0 : 0.16 * pulse)).toFixed(3); if (b !== this.beatV) { this.beatV = b; this.hearts.style.setProperty('--beat', b); } }
+    if (low !== this.beatOn || (low && this.reduced !== this.beatCalm)) this.syncBeat(low);
     // half a heart left: a heartbeat on the same beat, just before the pulse peaks (silent until the audio layer has it).
     // An audio layer with its own heartbeat(k) (WP5's audio-bus drives it from hp) is the one source: no second beat here
     if (crit && !this.menu && !this.dlg && !(G.audio && typeof G.audio.heartbeat === 'function')) { const n = Math.floor(performance.now() / 1000 / TH.beat - 0.15); if (n !== this.beatN) { if (this.beatN != null) uiSfx('heartbeat'); this.beatN = n; } }
@@ -457,6 +500,28 @@ export class UI {
     const fm = this.frameMs; if (fm.length < 240) fm.push(ms); else { fm[this.fmI = ((this.fmI || 0) + 1) % 240] = ms; }
   }
   err(e) { if ((this.errs = (this.errs || 0) + 1) <= 5 && G.debugOn) console.error('[Starseed] hud', e); }
+  /** a number for what navMarkers reads from the save and the world besides the objective (one string at most per 0.5 s) */
+  markerKey(W, S, o) {
+    let b = 0, i = 0;
+    for (const id of SEED_ORDER) { b |= ((S.bosses && S.bosses[id] ? 1 : 0) | ((S.seeds && S.seeds[id]) | 0) << 1) << (i * 3); i++; }
+    const wp = S.waypoint;
+    return (o ? o.id + ',' + o.x + ',' + o.z + ',' + (o.short || o.text || '') : '') + '|' + b + '|' + (wp ? wp.x + ',' + wp.z : '') + '|' + (W ? W.realm || 'home' : '');
+  }
+  /** the low-HP heart beat: a Web Animation on each low heart's transform (a compositor layer, .heart.low in
+   *  styles.css), its start time pinned to the document clock's zero so it beats in phase with beatPhase() (the
+   *  vignette and the heartbeat sound) wherever it starts; none under motion comfort. Runs when low turns on or off,
+   *  the motion setting changes, or the hearts were rebuilt / changed state (updateHud) */
+  syncBeat(low) {
+    this.beatOn = low; this.beatCalm = this.reduced;
+    const on = low && !this.reduced;
+    for (const h of this.hearts.children) {
+      const want = on && h.classList.contains('low');
+      for (const e of h.querySelectorAll('.full, .hg.f')) {
+        if (want && !e._beat && e.animate) { try { const a = e.animate(BEAT, { duration: TH.beat * 1000, iterations: Infinity }); a.startTime = 0; e._beat = a; } catch (err) { /* no beat */ } }
+        else if (!want && e._beat) { e._beat.cancel(); e._beat = null; }
+      }
+    }
+  }
   /** 0..1 phase of the shared low-HP beat (wall clock, so CSS, audio and the vignette agree) */
   beatPhase() { return (performance.now() / 1000 / TH.beat) % 1; }
   updateObjective(g) {
@@ -467,7 +532,12 @@ export class UI {
     // a quest step with no target (S-036): its text alone, no distance
     const far = o && Number.isFinite(o.x) && Number.isFinite(o.z);
     const txt = !o ? (g.S.ending ? 'The isle is blooming ✿' : '') : !far ? o.text : o.text + '\u00a0· ' + Math.round(Math.hypot(o.x - pl.x, o.z - pl.z)) + '\u00a0m';
-    if (txt !== this.objShown) { this.objShown = txt; this.objText.textContent = txt; }
+    if (txt !== this.objShown) {
+      this.objShown = txt;
+      const tn = this.objText.firstChild;
+      if (txt && tn && tn.nodeType === 3 && !tn.nextSibling) tn.data = txt;   // the same Text node: no node churn
+      else this.objText.textContent = txt;
+    }
   }
   showHud(on) { this.hud.classList.toggle('off', !on); if (on) this.markersDirty = true; }
   updateHud(S, force) {
@@ -486,6 +556,7 @@ export class UI {
         h.classList.toggle('half', v === 1);
         h.classList.toggle('low', S.hp <= 2 && v > 0);
       });
+      if (this.beatOn) this.syncBeat(S.hp > 0 && S.hp <= 2);   // new / changed hearts join (or leave) the beat
       if (sh.hp !== -1 && S.hp > sh.hp) this.bumpHearts();
       if (sh.hp !== -1 && S.hp < sh.hp && this.hearts.animate) {
         this.hearts.animate([{ transform: 'translateX(-3px)' }, { transform: 'translateX(3px)' }, { transform: 'none' }], { duration: 180 });
@@ -559,6 +630,7 @@ export class UI {
    *  a waypoint (shown on the compass), on the waypoint removes it */
   openMap(pl, facing, S) {
     this.menu = 'map';
+    this.journal.loadCover();                 // (its Field Notes tab: the cover starts loading)
     this.showOverlay(this.mapEl, true);
     const g = G.game, v = G.view;
     this.obj = objective(this.W, S, pl, g && g.npcs);
@@ -619,7 +691,7 @@ export class UI {
       P.classList.toggle('anch', anch);
       if (!anch) P.style.transform = '';
       this.pX = this.pY = null;
-      if (anch) { this.promptW = P.offsetWidth; this.promptH = P.offsetHeight; }   // one layout read per new label
+      this.promptSized = false;                  // one layout read per new label (placePrompt), none per frame
       // the pop: FP rises 4 px and grows about its centre; anchored (TP) it only fades in (its translate places it)
       if (P.animate) P.animate(anch ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, translate: '0 4px', scale: '0.92' }, { opacity: 1, translate: '0 0', scale: '1' }], { duration: 120, easing: 'ease-out' });
     }
@@ -627,6 +699,7 @@ export class UI {
   }
   /** TP: the pill's bottom-centre on the target marker (or above the crosshair), moved off Pip's box, inside the free area */
   placePrompt() {
+    if (!this.promptSized) { this.promptSized = true; this.promptW = this.promptEl.offsetWidth; this.promptH = this.promptEl.offsetHeight; }
     const fx = this.fx, tm = fx.tm, W = this.vw, H = this.vh, u = this.u, pw = this.promptW || 120, ph = this.promptH || 30, gap = 8 * u;
     let x = tm.on ? tm.x : W / 2, y = tm.on ? tm.y - 16 * u : H / 2 - 26 * u;
     const B = fx.pipBox;
@@ -658,7 +731,7 @@ export class UI {
     if (cp && pos.distanceTo && pos.distanceTo(cp) < 1.5) return;
     const e = el('div', 'floater', esc(fmtKeys(text)), this.floatRoot);
     e.style.color = color;
-    e.style.left = e.style.top = '-9999px'; e.style.visibility = 'hidden'; // until the first projection
+    e.style.visibility = 'hidden';                    // until the first projection
     e.style.fontSize = size + 'px';
     this.floaters.push({ e, pos: pos.clone(), t: 0 });
     if (this.floaters.length > 16) { const f = this.floaters.shift(); f.e.remove(); }
@@ -675,12 +748,12 @@ export class UI {
       // behind the eye or off the screen: hidden (never NaN, never pinned to an edge)
       const s = this.project(_v2, camera, _scr);
       const on = !!s && s.onScreen !== false && isFinite(s.x) && isFinite(s.y);
-      f.e.style.visibility = on ? '' : 'hidden';
+      sty(f.e, 'visibility', on ? '' : 'hidden');
       if (!on) continue;
-      f.e.style.left = s.x + 'px';
-      f.e.style.top = s.y + 'px';
-      f.e.style.opacity = f.t < 0.7 ? 1 : 1 - (f.t - 0.7) / 0.3;
-      f.e.style.transform = `translate(-50%,-50%) scale(${f.t < 0.12 ? 0.6 + f.t * 4 : 1})`;
+      // placed by transform alone (never left / top: those re-lay-out #ui every frame), each property on change only
+      const k = f.t < 0.12 ? Math.round((0.6 + f.t * 4) * 1000) / 1000 : 1;
+      sty(f.e, 'transform', 'translate(' + Math.round(s.x * 10) / 10 + 'px, ' + Math.round(s.y * 10) / 10 + 'px) translate(-50%, -50%) scale(' + k + ')');
+      sty(f.e, 'opacity', f.t < 0.7 ? '1' : String(Math.round((1 - (f.t - 0.7) / 0.3) * 1000) / 1000));
     }
     F.length = j;
   }
@@ -705,7 +778,7 @@ export class UI {
     nm.textContent = o.name ? fmtKeys(o.name) : '';
     nm.style.display = o.name ? '' : 'none';
     nm.style.background = NAME_COL[o.portrait] || '';
-    $('.text', this.dlgEl).textContent = '';
+    this.dlgText.textContent = ''; this.dlgCells = null;
     this.dlgFp = null;
     this.updateDialogueLayout();
     this.dlgEl.classList.add('show');
@@ -756,20 +829,40 @@ export class UI {
     if (d.logged !== d.i) { d.logged = d.i; this.logLine(d, d.lines[d.i]); }
     const n = Math.floor(d.chars);
     if (n !== d.shown) {
+      if (d.shown < 0 || this.dlgCells !== d.cells) this.buildLine(d);
       d.shown = n;
-      let left = n, html = '';
-      for (const p of d.parts) {
-        if (left <= 0) break;
-        if (p.html) { html += p.html; left--; } else { html += esc(p.s.slice(0, left)); left -= p.s.length; }
-      }
-      $('.text', this.dlgEl).innerHTML = html;
+      // reveal the cells whose last character is in: a visibility flip (paint only), the line laid out once when built
+      const C = d.cells, E = d.ends;
+      while (d.rev < C.length && E[d.rev] <= n) C[d.rev++].className = '';
       const idle = d.chars >= d.len;
-      this.dlgEl.classList.toggle('idle', idle);
+      if (idle !== this.dlgIdle) { this.dlgIdle = idle; this.dlgEl.classList.toggle('idle', idle); }
     }
+  }
+  /** a new line (or the device changed its key glyphs): its whole text laid out once, each character (grapheme) and key
+   *  cap in a cell hidden by .h until the typewriter reaches it (so a word never jumps lines as it is typed) */
+  buildLine(d) {
+    const T = this.dlgText, frag = document.createDocumentFragment(), cells = [], ends = [];
+    let at = 0;
+    for (const p of d.parts) {
+      if (p.html) {
+        const c = document.createElement('span'); c.className = 'h'; c.innerHTML = p.html;
+        frag.appendChild(c); cells.push(c); ends.push(at += 1);
+        continue;
+      }
+      for (const ch of graphemes(p.s)) {
+        const c = document.createElement('span'); c.className = 'h'; c.textContent = ch;
+        frag.appendChild(c); cells.push(c); ends.push(at += ch.length);
+      }
+    }
+    T.textContent = '';
+    T.appendChild(frag);
+    d.cells = cells; d.ends = ends; d.rev = 0; this.dlgCells = cells;
+    this.dlgIdle = null;
   }
 
   // ---------------------------------------------------------------- shop
   openShop(S, onBuy, onClose) {
+    if (!this.ptrOn) { this.ptrOn = true; document.addEventListener('mousemove', this.onPtr, { passive: true }); }
     this.shop = { S, onBuy, onClose, sel: 0, msg: 'What catches your eye?', mx: this.ptrX, my: this.ptrY };
     this.renderShop();
     this.showOverlay(this.shopWrap, true);
@@ -824,6 +917,7 @@ export class UI {
     if (!this.shop) return;
     const cb = this.shop.onClose;
     this.shop = null;
+    if (this.ptrOn) { this.ptrOn = false; document.removeEventListener('mousemove', this.onPtr); }
     this.showOverlay(this.shopWrap, false);
     uiSfx('uiClose');
     cb && cb();
@@ -834,6 +928,7 @@ export class UI {
    *  delivered Esc cannot close the pause it caused) */
   openPause(sub) {
     this.menu = 'pause';
+    this.journal.loadCover();                 // Field Notes is a row away: its cover painting starts loading now
     this.pauseList.sel = 0;
     $('.sub', this.pauseEl).textContent = sub || '';
     const ps = $('.pseeds', this.pauseEl);
@@ -1017,9 +1112,18 @@ export class UI {
   }
 
   // ---------------------------------------------------------------- overlays
-  setVignette(a) { const q = a <= 0.004 ? 0 : Math.round(a * 1000) / 1000; if (this.vigA !== q) { this.vigA = q; this.vignette.style.opacity = String(q); } }
-  setFlash(a) { const q = a <= 0.004 ? 0 : Math.round(a * 1000) / 1000; if (this.flA !== q) { this.flA = q; this.flashEl.style.opacity = String(q); } }
-  setFade(a) { this.fadeEl.style.opacity = a; this.fadeEl.style.pointerEvents = a > 0.5 ? 'auto' : 'none'; }
+  // the full-screen tints write their opacity on change only; .lit (a compositor layer, painted) only while above 0
+  setVignette(a) { const q = a <= 0.004 ? 0 : Math.round(a * 1000) / 1000; if (this.vigA !== q) { if ((q > 0) !== (this.vigA > 0)) this.vignette.classList.toggle('lit', q > 0); this.vigA = q; this.vignette.style.opacity = String(q); } }
+  setFlash(a) { const q = a <= 0.004 ? 0 : Math.round(a * 1000) / 1000; if (this.flA !== q) { if ((q > 0) !== (this.flA > 0)) this.flashEl.classList.toggle('lit', q > 0); this.flA = q; this.flashEl.style.opacity = String(q); } }
+  setFade(a) {
+    a = +a || 0;
+    if (a === this.fadeA) return;
+    if ((a > 0) !== (this.fadeA > 0)) this.fadeEl.classList.toggle('lit', a > 0);
+    this.fadeA = a;
+    this.fadeEl.style.opacity = String(a);
+    const pe = a > 0.5 ? 'auto' : 'none';
+    if (pe !== this.fadePE) { this.fadePE = pe; this.fadeEl.style.pointerEvents = pe; }
+  }
   setDizzy(on) { this.dizzyEl.classList.toggle('show', on); }
   /** "Click to play" (a tap on touch screens): the pointer lock is wanted but missing; a press on it asks again */
   setVeil(on) {
@@ -1029,10 +1133,16 @@ export class UI {
     if (on && this.veilDev !== touch) { this.veilDev = touch; $('.chip', this.veilEl).innerHTML = `${iconHtml(touch ? 'pic_phone' : 'pic_mouse', '', 'vico')}<span class="vt">${touch ? 'Tap to play' : 'Click to play'}</span>`; }
   }
   setCrosshair(on) { if (this.crossOn !== on) { this.crossOn = on; this.crossEl.classList.toggle('hidden', !on); } }
+  /** the ?debug=1 readout: written on change only, through its one Text node (it changes most frames: kept cheap) */
   setDebug(text) {
-    if (text == null) { this.debugEl.classList.add('hidden'); return; }
-    this.debugEl.classList.remove('hidden');
-    this.debugEl.textContent = text;
+    const D = this.debugEl;
+    if (text == null) { if (this.debugOn !== false) { this.debugOn = false; D.classList.add('hidden'); } return; }
+    if (this.debugOn !== true) { this.debugOn = true; D.classList.remove('hidden'); }
+    text = String(text);
+    if (text === this.debugText) return;
+    this.debugText = text;
+    const n = D.firstChild;
+    if (text && n && n.nodeType === 3 && !n.nextSibling) n.data = text; else D.textContent = text;
   }
 }
 export { isMuted, toggleMute, iconUrl, hudMem };

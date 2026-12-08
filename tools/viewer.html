@@ -19,8 +19,11 @@
 <script type="module">
 // Usage: tools/viewer.html?m=path/to/model.glb  (path relative to the repo root)
 // Renders the model from 4 yaw angles (0, 90, 180, 270 deg) at a 3/4 elevation.
+// Reads the game's meshopt-compressed GLBs (EXT_meshopt_compression) like js/assets.js does; WebP textures
+// (EXT_texture_webp) are built into GLTFLoader.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const params = new URLSearchParams(location.search);
 const url = '../' + params.get('m');
@@ -28,7 +31,7 @@ const elev = parseFloat(params.get('elev') || '20');
 const grid = document.getElementById('grid');
 const info = document.getElementById('info');
 
-new GLTFLoader().load(url, (gltf) => {
+new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(url, (gltf) => {
   const root = gltf.scene;
   const box = new THREE.Box3().setFromObject(root);
   const size = box.getSize(new THREE.Vector3());

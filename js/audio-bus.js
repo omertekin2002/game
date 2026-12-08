@@ -44,7 +44,7 @@ export function bindAudio(game) {
   call('config', TA.audio);
   const ev = game.events;
   const on = (type, fn) => S.offs.push(ev.on(type, (p) => { try { fn(p || {}); } catch (e) { /* ignore */ } }));
-  const go = (evName, name, o) => { S.last.push({ ev: evName, name }); if (S.last.length > 48) S.last.shift(); return play(name, o); };
+  const go = (evName, name, o) => { S.last.push({ ev: evName, name }); if (S.last.length > 96) S.last.splice(0, 48); return play(name, o); };   // trimmed in halves (no shift per sound); audioState reads the last 16
   on(EV.STEP, (p) => { claim('step', 'splash'); go('step', STEP_NAME[p.surface] || 'step_grass', { pan: p.foot === 'L' ? -0.15 : 0.15, vol: Math.min(1.1, 0.6 + 0.1 * (p.speed || 4.4)) }); });
   on(EV.JUMP, () => { claim('jump'); go('jump', 'jump'); });
   on(EV.LAND, (p) => {
@@ -122,16 +122,20 @@ export function frameAudio(game) {
   const v = game.view, pl = game.player;
   const ex = v.mode === 'fp' ? v.eye.x : pl.root.position.x, ez = v.mode === 'fp' ? v.eye.z : pl.root.position.z;
   const ey = v.mode === 'fp' ? v.eye.y : pl.root.position.y + TV.eyeH;
-  call('listener', ex, ey, ez, v.yaw);
+  // straight to G.audio (no rest-args array per frame through call())
+  if (!NOAUDIO) { try { const a = G.audio; if (a && typeof a.listener === 'function') a.listener(ex, ey, ez, v.yaw); } catch (e) { /* audio never breaks the game */ } }
   if (S.rings.length) {
-    for (const q of S.rings) {
-      const r = q.r;
+    const R = S.rings;
+    let j = 0;
+    for (let i = 0; i < R.length; i++) {
+      const q = R[i], r = q.r;
       if (!r.active || !q.em.alive) { q.em.stop(); q.dead = true; continue; }
       // the nearest point of the ring to the ear
-      const dx = ex - r.cx, dz = ez - r.cz, l = Math.hypot(dx, dz) || 1;
+      const dx = ex - r.cx, dz = ez - r.cz, l = Math.sqrt(dx * dx + dz * dz) || 1;
       q.em.set(r.cx + (dx / l) * r.r, r.cy + 0.3, r.cz + (dz / l) * r.r);
+      R[j++] = q;
     }
-    S.rings = S.rings.filter((q) => !q.dead);
+    R.length = j;   // in place: no new array per frame
   }
 }
 /** debug: the audio layer's recent event → sound decisions, live rumbles, the heartbeat level */

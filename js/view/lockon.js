@@ -21,6 +21,7 @@
 // Lock point: enemy = hurtbox centre; boss = hurtbox bottom (floor + lift) + 0.45 · height.
 import { view as T, combat as TC } from '../tune.js';
 import { clamp, damp, angDiff, yawOf } from '../util.js';
+const hyp2 = (x, z) => Math.sqrt(x * x + z * z);   // Math.hypot without its overflow care (hot paths)
 
 const D2R = Math.PI / 180;
 const _hb = {};
@@ -72,12 +73,12 @@ export class LockCam {
       // WP4's break zone (> lockOffDeg off): the player looked away on purpose; the lock releases after lockOffT, the
       // camera never rubber-bands it back (it resumes once the player brings the target inside again)
       if (Math.abs(dy) > TC.lockOffDeg * D2R) return;
-      let wp = clamp(Math.atan2(p.y - e.y, Math.hypot(dx, dz)), -1.2, 1.2);
+      let wp = clamp(Math.atan2(p.y - e.y, hyp2(dx, dz)), -1.2, 1.2);
       // a boss in the air: never tilt up past fpLiftPitch (the landing disc at Pip's feet stays in view); a look the player
       // already raised is held, not pulled down
       if (this.boss && (+this.target.lift || 0) > K.fpLiftAt) wp = Math.min(wp, Math.max(pitch, K.fpLiftPitch * D2R));
       const dp = wp - pitch;
-      const m = Math.hypot(dy, dp), ex = m - K.fpDead * D2R;
+      const m = hyp2(dy, dp), ex = m - K.fpDead * D2R;
       if (ex <= 0) return;
       const step = Math.min(ex, Math.min(K.fpMax * D2R, K.fpRate * ex) * L.dt);
       L.dyaw += (dy / m) * step; L.dpitch += (dp / m) * step;
@@ -85,7 +86,7 @@ export class LockCam {
     }
     // TP framing lock: input does not turn the camera (feel.look keeps this frame's raw input in L.inDyaw / inDpitch for
     // target switching)
-    const tp = view.tp, pv = tp.pivot, dx = p.x - pv.x, dz = p.z - pv.z, d = Math.hypot(dx, dz);
+    const tp = view.tp, pv = tp.pivot, dx = p.x - pv.x, dz = p.z - pv.z, d = hyp2(dx, dz);
     const side = T.tpShoulder * tp.side * tp.sideK;
     // r3: the parallax term grows as Pip closes in (walking in on a locked enemy it swung the camera ≈ 57°, ≈ 115°/s over
     // the last metre): for a non-boss target it is taken at no closer than tpLockParD m, a gentle constant offset up close
@@ -100,11 +101,11 @@ export class LockCam {
     // last rendered). A target too high for both (a leaping boss) keeps the lock point (the boss's middle) in frame first,
     // then Pip's head: his feet are the first thing to leave (the landing disc around them still shows where it lands)
     const cam = this.feel.game.camera, half = ((cam.fov * D2R) / 2) - K.margin * D2R, c = cam.position, P = this.feel.game.player.root.position;
-    const dc = Math.max(0.3, Math.hypot(P.x - c.x, P.z - c.z));
-    let eT = Math.atan2(p.y - c.y, Math.max(0.5, Math.hypot(p.x - c.x, p.z - c.z)));
+    const dc = Math.max(0.3, hyp2(P.x - c.x, P.z - c.z));
+    let eT = Math.atan2(p.y - c.y, Math.max(0.5, hyp2(p.x - c.x, p.z - c.z)));
     // a lifted boss: its real middle (point() just read its hurtbox) must stay in frame, not only the smoothed lock point,
     // which trails a 0.6 s leap by metres
-    if (lifted) eT = Math.max(eT, Math.atan2((+_hb.y0 + +_hb.y1) / 2 - c.y, Math.max(0.5, Math.hypot(+_hb.x - c.x, +_hb.z - c.z))));
+    if (lifted) eT = Math.max(eT, Math.atan2((+_hb.y0 + +_hb.y1) / 2 - c.y, Math.max(0.5, hyp2(+_hb.x - c.x, +_hb.z - c.z))));
     const eF = Math.atan2(P.y + 0.05 - c.y, dc), eH = Math.atan2(P.y + 0.95 - c.y, dc);
     const lo = eT - half, hi = eF + half;
     wp = lo <= hi ? clamp(wp, lo, hi) : Math.min(lo, eH + half);
