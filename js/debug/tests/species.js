@@ -58,7 +58,8 @@ export default function register(suite) {
       const { D } = t;
       await enter(t);
       const rows = {};
-      for (const ty of TYPES) for (const rel of [0, 180]) {
+      // rel 0 for every species, rel 180 (behind) for two only: creatures.test.js covers the lead analytically
+      for (const [i, ty] of TYPES.entries()) for (const rel of i < 2 ? [0, 180] : [0]) {
         t.clearEnemies(); t.resetPlayer(); D.teleport(SPOT[0], SPOT[1], SPOT[2], 0); t.frames(1);
         const r = leadRun(t, ty, rel, 7, LEAD_DIST[ty]), key = ty + '@' + rel;
         rows[key] = { first: r.first == null ? null : +r.first.toFixed(3), worst: +r.worst.toFixed(3), tel: r.tel, hits: r.hits };

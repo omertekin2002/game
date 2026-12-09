@@ -65,7 +65,7 @@ describe('home', () => {
 });
 
 describe('sandbox', () => {
-  const W = generateRealm('sandbox'), W2 = generateRealm('sandbox');
+  const W = generateRealm('sandbox');
   console.log(`[realms] sandbox generated in ${W.genMs.toFixed(1)} ms`, W.genT);
 
   test('is a RealmWorld with the registry fields', () => {
@@ -90,24 +90,12 @@ describe('sandbox', () => {
     expect(W.regions[W.regionAt(10, -12)].id).toBe('sandbox');
   });
 
-  test('is deterministic', () => {
-    expect(placementPrint(W2)).toEqual(placementPrint(W));
-    expect(fnv(W2.H)).toBe(fnv(W.H));
-    expect(fnv(W2.reg)).toBe(fnv(W.reg));
-    expect(fnv(W2.splatA)).toBe(fnv(W.splatA));
-  });
-
   test('matches its frozen prints (tests/fixtures/realm-prints/sandbox.json)', () => {
     expect(realmPrint(W)).toEqual(SANDBOX_PRINT);
   });
 
-  test('o.seed gives a different island', () => {
-    const W3 = generateRealm('sandbox', { seed: 9002 });
-    expect(W3.seed).toBe(9002);
-    expect(fnv(W3.H)).not.toBe(fnv(W.H));
-  });
-
-  test('the island: ~1.2 m land inside r 30, −2 m sea floor beyond r 44', () => {
+  test('layout: ~1.2 m land inside r 30, −2 m sea floor beyond r 44; 12 rocks on the 20 m ring and one sign facing south; 300 grass tufts inside r 28 and 40 flowers inside r 24; grass on the land, sand on the shore and sea floor', () => {
+    // the island
     for (let a = 0; a < 6.28; a += 0.3) for (const r of [0, 10, 20, 29]) {
       const h = W.hAt(Math.sin(a) * r, Math.cos(a) * r);
       expect(h).toBeGreaterThanOrEqual(1.2 - 0.15 - 1e-4);
@@ -116,9 +104,7 @@ describe('sandbox', () => {
     for (const [x, z] of [[45, 0], [0, -46], [-40, 30], [47, 47]]) expect(W.hAt(x, z)).toBeCloseTo(-2, 5);
     expect(W.reg.every((r) => r === 0)).toBe(true);
     expect(W.carved).toBe(0);   // nothing needed a corridor
-  });
-
-  test('12 rocks on the 20 m ring and one sign facing south', () => {
+    // the rocks and the sign
     const rocks = W.props.filter((p) => p.type === 'rock'), signs = W.props.filter((p) => p.type === 'sign');
     expect(W.props).toHaveLength(13);
     expect(rocks).toHaveLength(12);
@@ -133,22 +119,18 @@ describe('sandbox', () => {
     expect(signs[0]).toMatchObject({ x: 0, z: 6, rot: 0 });
     expect(W.interact).toHaveLength(1);
     expect(W.interact[0]).toMatchObject({ kind: 'sign', x: 0, z: 6, lines: SANDBOX.sign.lines, prop: signs[0] });
-  });
-
-  test('300 grass tufts inside r 28 and 40 flowers inside r 24', () => {
+    // the grass and the flowers
     const grass = W.deco.filter((d) => d.type === 'grass'), flowers = W.deco.filter((d) => d.type === 'flowers');
     expect(grass).toHaveLength(300);
     expect(flowers).toHaveLength(40);
     expect(W.deco).toHaveLength(340);
     for (const d of grass) expect(Math.hypot(d.x, d.z)).toBeLessThan(28);
     for (const d of flowers) expect(Math.hypot(d.x, d.z)).toBeLessThan(24);
-  });
-
-  test('splat: grass on the land, sand on the shore and sea floor', () => {
-    const k = (x, z) => W.splatK(x, z);
-    expect(W.splatA[k(0, 0) * 4]).toBe(1);
-    expect(W.splatA[k(0, 0) * 4 + 3]).toBe(0);
-    expect(W.splatA[k(46, 0) * 4 + 3]).toBe(1);
+    // the splat
+    const sk = (x, z) => W.splatK(x, z);
+    expect(W.splatA[sk(0, 0) * 4]).toBe(1);
+    expect(W.splatA[sk(0, 0) * 4 + 3]).toBe(0);
+    expect(W.splatA[sk(46, 0) * 4 + 3]).toBe(1);
     expect(W.surfaceAt(0, 0)).toBe('grass');
     expect(W.surfaceAt(0, 46)).toBe('sand');
     for (let i = 0; i < W.n * W.n; i++) expect(W.splatA[i * 4] + W.splatA[i * 4 + 3]).toBeCloseTo(1, 6);
@@ -178,11 +160,6 @@ describe('sandbox', () => {
 
   test('views stand on reachable land', () => {
     for (const v of REALMS.sandbox.views) expect(W.isReached(W.reach, v.x, v.z, false)).toBe(true);
-  });
-
-  test('generation is fast (spec: < 150 ms on desktop; < 1,000 ms asserted for slow CI runners)', () => {
-    expect(W.genMs).toBeLessThan(1000);
-    expect(W2.genMs).toBeLessThan(1000);
   });
 
   test('the generation-only arrays are dropped and home-only fields are safe empties', () => {

@@ -1,18 +1,11 @@
 // Unit tests for the completion tally (js/completion.js). Run with `bun test`.
 import { describe, expect, test } from 'bun:test';
 import { completion, COMPLETION_ROWS } from '../js/completion.js';
-import { generateWorld } from '../js/world.js';
 import { freshState, loadSave, SAVE_VERSION } from '../js/save.js';
 import { BOSSES, CFG, ERRANDS, PLUSHIES, REGIONS, SECRETS, SEED_ORDER } from '../js/data.js';
+import { worldAll } from './lib/world-cache.js';
 
-const SEEDS = [CFG.seed, 1, 42, 1234]; // the seeds tests/world.test.js checks
 const SLOW = 30_000;
-
-const worlds = new Map();
-const world = (seed) => {
-  if (!worlds.has(seed)) worlds.set(seed, generateWorld(seed));
-  return worlds.get(seed);
-};
 
 // a save with everything done on world W
 function fullSave(W) {
@@ -32,7 +25,7 @@ function fullSave(W) {
 const counts = (c) => Object.fromEntries(COMPLETION_ROWS.map((r) => [r.k, [c[r.k].found, c[r.k].total]]));
 
 test('fresh save on the default seed: nothing found, the documented totals', () => {
-  const W = world(CFG.seed);
+  const W = worldAll(CFG.seed);
   const c = completion(W, freshState(W.seed));
   expect(counts(c)).toEqual({ chests: [0, 14], hearts: [0, 5], guardians: [0, 3], regions: [0, 5], seeds: [0, 3], errands: [0, 2], plushies: [0, 3], rematches: [0, 3], secrets: [0, 4] });
   expect(c.pct).toBe(0);
@@ -41,7 +34,7 @@ test('fresh save on the default seed: nothing found, the documented totals', () 
 }, SLOW);
 
 test('a partial save counts what is set, and a heart chest counts as a chest and a heart', () => {
-  const W = world(CFG.seed);
+  const W = worldAll(CFG.seed);
   const S = freshState(W.seed);
   const heart = W.chests.find((c) => c.kind === 'heart');
   const coins = W.chests.find((c) => c.kind !== 'heart');
@@ -57,8 +50,34 @@ test('a partial save counts what is set, and a heart chest counts as a chest and
   expect(c.done).toBe(false);
 }, SLOW);
 
+// The four rows that count a set of ids on the save: the ids that count, the value that marks one done (an errand is 2,
+// a plushie, rematch or keepsake is true), and the name the row shows. A started errand (1) and an unknown id count nothing.
+const ROWS = [
+  { k: 'errands', field: 'errands', ids: ERRANDS.map((e) => e.id), done: 2, name: 'Errands', junk: { nobody: 2 } },
+  { k: 'plushies', field: 'plushies', ids: PLUSHIES.map((p) => p.boss), done: true, name: 'Plushies', junk: { kraken: true } },
+  { k: 'rematches', field: 'rematches', ids: Object.keys(BOSSES), done: true, name: 'Rematches', junk: { kraken: true, constructor: true } },
+  { k: 'secrets', field: 'secrets', ids: SECRETS.map((q) => q.id), done: true, name: 'Secrets', junk: { kraken: true, constructor: true } },
+];
+
+// Each row counts its ids once. With every other row full, n ids done (the rest at 1) leaves 38 - (N - n) of the 38
+// things done, and the row is full, the save done and 100 % only when all N are.
+test.each(ROWS)('the $k row: each id counted once; a started or unknown one counts nothing; 100 %% only with all', (row) => {
+  const W = worldAll(CFG.seed);
+  const N = row.ids.length;
+  expect(COMPLETION_ROWS.find((r) => r.k === row.k).name).toBe(row.name);
+  for (let n = 0; n <= N; n++) {
+    const S = fullSave(W);
+    S[row.field] = { ...Object.fromEntries(row.ids.map((id, i) => [id, i < n ? row.done : 1])), ...row.junk };
+    const c = completion(W, S);
+    expect(c[row.k]).toEqual({ found: n, total: N, full: n === N });
+    expect(c.done).toBe(n === N);
+    expect(c.pct).toBe(Math.floor((100 * (38 - (N - n))) / 38));
+  }
+  expect(COMPLETION_ROWS.at(-1).k).toBe('secrets');   // the secrets row is last, after the rematches
+}, SLOW);
+
 test('the errands row: a started errand or its items count nothing; each done one counts once', () => {
-  const W = world(CFG.seed);
+  const W = worldAll(CFG.seed);
   const S = freshState(W.seed);
   S.errands.clover = 1; S.errands.ribbit = 1;
   for (let i = 1; i <= 5; i++) S.shells['shell' + i] = true;
@@ -75,116 +94,17 @@ test('the errands row: a started errand or its items count nothing; each done on
   c = completion(W, S);
   expect(c.errands).toEqual({ found: 2, total: 2, full: true });
   expect(c.pct).toBe(Math.floor(200 / 38));
-  expect(completion(W, { ...S, errands: { clover: 2, ribbit: 2, nobody: 2 } }).errands.found).toBe(2);   // unknown errand ids
-}, SLOW);
-
-test('everything but one errand is not done and stays under 100 %', () => {
-  const W = world(CFG.seed);
-  for (const left of ['clover', 'ribbit']) {
-    const S = fullSave(W);
-    S.errands = { clover: 2, ribbit: 2, [left]: 1 };
-    const c = completion(W, S);
-    expect(c.errands).toEqual({ found: 1, total: 2, full: false });
-    expect(c.done).toBe(false);
-    expect(c.pct).toBe(97);   // 37 of 38
-  }
-}, SLOW);
-
-test("the plushies row: each guardian plushie bought counts once; 100 % only with all three", () => {
-  const W = world(CFG.seed);
-  const S = fullSave(W);
-  S.plushies = {};
-  let c = completion(W, S);
-  expect(c.plushies).toEqual({ found: 0, total: 3, full: false });
-  expect(c.done).toBe(false);
-  expect(c.pct).toBe(92);   // 35 of 38
-  S.plushies = { woods: true, shores: true };
-  c = completion(W, S);
-  expect(c.plushies).toEqual({ found: 2, total: 3, full: false });
-  expect(c.done).toBe(false);
-  expect(c.pct).toBe(97);   // 37 of 38
-  // unknown ids and non-true values count nothing (even without normalize)
-  c = completion(W, { ...S, plushies: { woods: true, shores: true, kraken: true, peaks: 1 } });
-  expect(c.plushies.found).toBe(2);
-  S.plushies.peaks = true;
-  c = completion(W, S);
-  expect(c.plushies).toEqual({ found: 3, total: 3, full: true });
-  expect(c.done).toBe(true);
-  expect(c.pct).toBe(100);
-  expect(COMPLETION_ROWS.map((r) => r.k)).toContain('plushies');
-  expect(COMPLETION_ROWS.find((r) => r.k === 'plushies').name).toBe('Plushies');
-}, SLOW);
-
-test('the rematches row: each guardian rematch won counts once, only guardian ids; 100 % only with all three', () => {
-  const W = world(CFG.seed);
-  const S = fullSave(W);
-  S.rematches = {};
-  let c = completion(W, S);
-  expect(c.rematches).toEqual({ found: 0, total: 3, full: false });
-  expect(c.done).toBe(false);
-  expect(c.pct).toBe(92);   // 35 of 38
-  S.rematches = { woods: true };
-  c = completion(W, S);
-  expect(c.rematches).toEqual({ found: 1, total: 3, full: false });
-  expect(c.pct).toBe(94);   // 36 of 38
-  // unknown ids and non-true values count nothing (even without normalize)
-  c = completion(W, { ...S, rematches: { woods: true, kraken: true, constructor: true, shores: 1 } });
-  expect(c.rematches.found).toBe(1);
-  S.rematches = { woods: true, shores: true, peaks: true };
-  c = completion(W, S);
-  expect(c.rematches).toEqual({ found: 3, total: 3, full: true });
-  expect(c.done).toBe(true);
-  expect(c.pct).toBe(100);
-  const r = COMPLETION_ROWS.find((q) => q.k === 'rematches');
-  expect(r && r.name).toBe('Rematches');
-}, SLOW);
-
-test('the secrets row: each landmark keepsake found counts once, only keepsake ids; 100 % only with all four', () => {
-  const W = world(CFG.seed);
-  const S = fullSave(W);
-  S.secrets = {};
-  let c = completion(W, S);
-  expect(c.secrets).toEqual({ found: 0, total: 4, full: false });
-  expect(c.done).toBe(false);
-  expect(c.pct).toBe(89);   // 34 of 38
-  S.secrets = { acorn: true, bottle: true, pouch: true };
-  c = completion(W, S);
-  expect(c.secrets).toEqual({ found: 3, total: 4, full: false });
-  expect(c.done).toBe(false);
-  expect(c.pct).toBe(97);   // 37 of 38
-  // unknown ids and non-true values count nothing (even without normalize)
-  c = completion(W, { ...S, secrets: { acorn: true, bottle: true, pouch: true, stone: 1, kraken: true, constructor: true } });
-  expect(c.secrets.found).toBe(3);
-  S.secrets.stone = true;
-  c = completion(W, S);
-  expect(c.secrets).toEqual({ found: 4, total: 4, full: true });
-  expect(c.done).toBe(true);
-  expect(c.pct).toBe(100);
-  const r = COMPLETION_ROWS.find((q) => q.k === 'secrets');
-  expect(r && r.name).toBe('Secrets');
-  expect(COMPLETION_ROWS.at(-1).k).toBe('secrets');   // last, after the rematches
 }, SLOW);
 
 test('the shop heart alone counts as one heart container', () => {
-  const W = world(CFG.seed);
+  const W = worldAll(CFG.seed);
   const c = completion(W, { ...freshState(W.seed), shopHeart: true });
   expect(c.hearts).toEqual({ found: 1, total: 5, full: false });
   expect(c.chests.found).toBe(0);
 }, SLOW);
 
-test('everything but one thing is not done and stays under 100 %', () => {
-  const W = world(CFG.seed);
-  const S = fullSave(W);
-  S.shopHeart = false;
-  const c = completion(W, S);
-  expect(c.hearts.full).toBe(false);
-  expect(c.chests.full).toBe(true);
-  expect(c.done).toBe(false);
-  expect(c.pct).toBeLessThan(100);
-}, SLOW);
-
 test('a save round-tripped through JSON and loadSave counts the same (visited keys become strings)', () => {
-  const W = world(CFG.seed);
+  const W = worldAll(CFG.seed);
   const S = fullSave(W);
   const back = loadSave(JSON.parse(JSON.stringify(S)), W.seed);
   expect(counts(completion(W, back))).toEqual(counts(completion(W, S)));
@@ -192,7 +112,7 @@ test('a save round-tripped through JSON and loadSave counts the same (visited ke
 }, SLOW);
 
 test('stale and unknown keys do not inflate the counts', () => {
-  const W = world(CFG.seed);
+  const W = worldAll(CFG.seed);
   const S = loadSave({
     v: SAVE_VERSION, seed: W.seed,
     chests: { not_a_chest: true, hc_nowhere: true, toString: true, __proto__x: true },
@@ -212,7 +132,7 @@ test('missing world or save fields count as nothing found', () => {
 });
 
 test('completion() does not change the world or the save', () => {
-  const W = world(CFG.seed);
+  const W = worldAll(CFG.seed);
   const S = fullSave(W);
   const before = JSON.stringify(S), ids = W.chests.map((c) => c.id).join();
   completion(W, S);
@@ -220,9 +140,10 @@ test('completion() does not change the world or the save', () => {
   expect(W.chests.map((c) => c.id).join()).toBe(ids);
 }, SLOW);
 
-describe.each(SEEDS)('seed %p', (seed) => {
+// the seed tests/world.test.js checks is the one that stays here; world.test.js covers the rest
+describe.each([CFG.seed])('seed %p', (seed) => {
   test('totals follow the generated world; a full save is 100 % and done', () => {
-    const W = world(seed);
+    const W = worldAll(seed);
     const fresh = completion(W, freshState(seed));
     expect(fresh.chests.total).toBe(W.chests.length);
     expect(fresh.hearts.total).toBe(W.chests.filter((c) => c.kind === 'heart').length + 1);

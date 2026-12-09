@@ -82,12 +82,17 @@ const ATOMS = {
 };
 
 describe('test(S, cond): every atom of the systems table holds and fails', () => {
-  for (const [name, [[yes, S1, c1], [no, S2, c2]]] of Object.entries(ATOMS)) {
-    test(name, () => {
-      expect(holds(S1, yes, c1)).toBe(true);
-      expect(holds(S2, no, c2)).toBe(false);
-    });
-  }
+  test('each atom holds for its first case and fails for its second; every failure is listed', () => {
+    const failures = [];
+    for (const [name, [[yes, S1, c1], [no, S2, c2]]] of Object.entries(ATOMS)) {
+      for (const [want, cond, S, ctx] of [[true, yes, S1, c1], [false, no, S2, c2]]) {
+        let got;
+        try { got = holds(S, cond, ctx); } catch (e) { got = e.message; }
+        if (got !== want) failures.push(`${name}: ${cond} → want ${want}, got ${got}`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
 });
 
 test('null and [] hold; an array needs all; { any } needs one; they nest', () => {

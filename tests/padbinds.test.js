@@ -65,20 +65,14 @@ describe('sanitizePad: a stored value', () => {
 });
 
 describe('bindPad', () => {
-  test('a free button is bound', () => {
+  test('a free button is bound; a button another action has swaps the two; an action back on its default drops out of storage', () => {
     expect(bindPad({}, 'jump', 7)).toEqual({ pad: { jump: 7 }, swapped: null, error: null });
-  });
-
-  test('a button another action has swaps the two', () => {
     const r = bindPad({}, 'jump', 3);
     expect(r.swapped).toBe('interact');
     expect(r.pad).toEqual({ jump: 3, interact: 0 });
     expect(bindPad(r.pad, 'interact', 3)).toEqual({ pad: {}, swapped: 'jump', error: null });   // back to the defaults
-  });
-
-  test('binding an action back to its own default drops it from storage; its own button again changes nothing', () => {
     expect(bindPad({ jump: 7, map: 15 }, 'jump', 0).pad).toEqual({ map: 15 });
-    expect(bindPad({ jump: 7 }, 'jump', 7)).toEqual({ pad: { jump: 7 }, swapped: null, error: null });
+    expect(bindPad({ jump: 7 }, 'jump', 7)).toEqual({ pad: { jump: 7 }, swapped: null, error: null });   // its own button again
   });
 
   test('reserved buttons and unknown actions are refused and leave the bindings alone', () => {
@@ -131,18 +125,6 @@ describe('buildPadmap', () => {
     expect(activePadSecondary(moved)).toEqual({ attack: [], potion: [13], view: [12], shoulder: [15] });
     const { map } = buildPadmap(moved);
     expect([map[7], map[12], map[5]]).toEqual(['tool', 'view', 'view']);
-  });
-
-  test('S-035b: the tool rebinds, swaps and sanitizes like any action', () => {
-    expect(bindPad({}, 'tool', 15)).toEqual({ pad: { tool: 15 }, swapped: null, error: null });
-    const r = bindPad({}, 'tool', 5);                        // RB: the view's button swaps onto D-pad ↑
-    expect(r).toEqual({ pad: { tool: 5, view: 12 }, swapped: 'view', error: null });
-    expect(buildPadmap(r.pad).map[12]).toBe('view');
-    expect(bindPad(r.pad, 'view', 5)).toEqual({ pad: {}, swapped: 'tool', error: null });   // back to the defaults
-    expect(sanitizePad({ map: 12 })).toEqual({});           // D-pad ↑ is the tool's default
-    expect(sanitizePad({ tool: 9 })).toEqual({});           // Start stays pause
-    expect(sanitizePad({ tool: 12 })).toEqual({});          // its own default is not stored
-    expect(bindPad({}, 'tool', 16).error).toBe('reserved');
   });
 
   test('lock hold moved: the new button only holds it (no press edge), the old LT is free', () => {

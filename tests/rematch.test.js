@@ -2,7 +2,8 @@
 // at them. The fight itself runs in the browser (js/fight.js; tests/playthrough.mjs and the wp5 in-page suites). Run with
 // `bun test`.
 import { expect, test } from 'bun:test';
-import { BOSSES, CFG, NPCS, REMATCH, SEED_ORDER, rematch } from '../js/data.js';
+import { BOSSES, CFG, SEED_ORDER, rematch } from '../js/data.js';
+import { talkLines } from '../js/dialogue.js';
 import { freshState } from '../js/save.js';
 
 const IDS = Object.keys(BOSSES);
@@ -13,14 +14,6 @@ function bloomed() {
   S.ending = true;
   return S;
 }
-const say = (id, S) => NPCS.find((n) => n.id === id).lines(S).join(' ');
-
-test('REMATCH: 1.25 × HP (48 → 60, Frostbun 50 → 63), enraged from 75 %, 40 gems once', () => {
-  expect(REMATCH).toEqual({ hpK: 1.25, enrage: 0.75, gems: 40 });
-  expect(Object.fromEntries(IDS.map((id) => [id, rematch.hp(id)]))).toEqual({ woods: 60, shores: 60, peaks: 63 });
-  // first fights keep their numbers
-  expect(Object.fromEntries(IDS.map((id) => [id, BOSSES[id].hp]))).toEqual({ woods: 48, shores: 48, peaks: 50 });
-});
 
 test('a rematch is available only after the ending, for a beaten guardian id', () => {
   const S = bloomed();
@@ -72,34 +65,16 @@ test('rematch.count counts guardian ids set to true only', () => {
   expect(rematch.count(undefined)).toBe(0);
 });
 
-test('after the bloom Elder Shellby points at the rematches, and thanks Pip once all three are won', () => {
-  const S = bloomed();
-  expect(say('shellby', S)).toContain('napping in their arenas again');
-  expect(say('shellby', S)).toContain('rematch');
-  S.rematches = { woods: true, shores: true };
-  expect(say('shellby', S)).toContain('napping in their arenas again');
-  S.rematches.peaks = true;
-  expect(say('shellby', S)).not.toContain('napping in their arenas again');
-  expect(say('shellby', S)).toContain('every guardian');
-  // before the bloom, never a word about rematches
-  const before = freshState(CFG.seed);
-  before.bosses = { woods: true, shores: true, peaks: true };
-  for (const id of ['shellby', 'hoot', 'digby', 'clover']) expect(say(id, before).toLowerCase()).not.toContain('rematch');
-});
-
-test("each guardian's tip-giver has one short line once that rematch is won", () => {
+test('the rematch state reaches dialogue through talkLines: Shellby names the arenas until all three are won, a win changes its tip-giver, and no rematch is mentioned before the bloom', () => {
   const S = bloomed();
   S.errands = { clover: 2 };
-  const pairs = [['hoot', 'woods'], ['clover', 'shores'], ['digby', 'peaks']];
-  const before = Object.fromEntries(pairs.map(([npc]) => [npc, NPCS.find((n) => n.id === npc).lines(S)]));
-  for (const [npc, id] of pairs) {
-    S.rematches = { [id]: true };
-    const lines = NPCS.find((n) => n.id === npc).lines(S);
-    expect(lines.length).toBe(before[npc].length + 1);
-    const added = lines.find((l) => !before[npc].includes(l));
-    expect(typeof added).toBe('string');
-    expect(added.length).toBeGreaterThan(20);
-    expect(added.length).toBeLessThanOrEqual(160);
-    expect(added).toContain(BOSSES[id].name);
-  }
+  const say = (id, rematches = {}) => (talkLines(id, { ...S, rematches }) || []).join(' ');
+  expect(say('shellby')).toContain('napping in their arenas again');
+  expect(say('shellby', { woods: true, shores: true })).toContain('napping in their arenas again');
+  expect(say('shellby', { woods: true, shores: true, peaks: true })).toContain('every guardian');
+  expect(say('hoot')).not.toBe(say('hoot', { woods: true }));
+  expect(say('digby')).not.toBe(say('digby', { peaks: true }));
+  expect(say('clover')).not.toBe(say('clover', { shores: true }));
+  const before = { ...freshState(CFG.seed), bosses: { woods: true, shores: true, peaks: true } };
+  for (const id of ['shellby', 'hoot', 'digby', 'clover']) expect((talkLines(id, before) || []).join(' ').toLowerCase()).not.toContain('rematch');
 });

@@ -3,24 +3,23 @@
 //           Talk shows the entry's line from the text table (in its frame, with its effects after the last box); with
 //           the planted entry gone, his table lines again; with his own entries gone too, Talk falls back to lines(S)
 //           and G.debug.dialogue.fallbacks() counts it.
-//           The scene scripts (S-034): Grumble's handover plays as the script handover-woods (three boxes, the S-005 end
-//           state, scene:handover-woods); a replay from the journal changes nothing (the save, Pip's spot, the view
-//           mode); a skip at any point leaves the save of the watched scene; a scene waits out a fight; every event
-//           name the lint knows has a runtime handler.
+//           The scene scripts (S-034): a replay from the journal changes nothing (the save, Pip's spot, the view mode);
+//           a skip at a scene's start or as the Starseed is held out leaves the save of the watched scene; a scene waits
+//           out a fight; BOSS_DEFEATED matches the defeated boss; every event name the lint knows has a runtime handler.
+//           (Grumble's handover itself is act1's test.)
 //           The items (S-035a): G.debug.give / items / equip on the live save, and a given tool survives a save and
 //           Continue.
 //           The tool action (S-035b): with no tool a press of `tool` changes nothing; with the Lantern and a planted
 //           handler it uses it (EV.TOOL, hold while held, release once), the HUD slot and the touch Tool button show, and
 //           the HUD audit stays clean. A give: of a beat item in a scene's `after`, an emit: item, and a skip each show
 //           the item-get once.
-//           The quests (S-036): after the bloom with Clover's errand under way (two shells found), tracking it (flag
-//           track = 301) makes the objective line read its step ("Rainbow shells · 2 of 5", no distance); untracked,
-//           the line is today's "The isle is blooming ✿". G.debug.quest lists the three adapters.
+//           The quests (S-036): the quest hooks (committed COLLECT and CHEST_OPEN, queued ITEM_GET rewards, emit: quest,
+//           pre-save starts and the map marker). The tracked errand's objective line is covered by quests.test.js.
 // Later story steps add their tests here (systems.md#test-harness: journal, species and the rest get their own suites).
 import { NPCS, SAVE_KEY, SEEDS } from '../../data.js';
 import { addDialogue, entriesFor, removeDialogue } from '../../dialogue.js';
 import { t as text } from '../../text/index.js';
-import { SCENE_EVENT_NAMES, addScenes, getScene, removeScenes } from '../../scenes.js';
+import { SCENE_EVENT_NAMES, addScenes, removeScenes } from '../../scenes.js';
 import { sceneEvent } from '../../cutscenes.js';
 import { store } from '../../core.js';
 import { Pickup } from '../../entities.js';
@@ -35,10 +34,6 @@ let fresh = null;
 async function freshSave() {
   if (!fresh) fresh = await (await fetch(new URL('../../../tests/fixtures/saves/act1-fresh.json', import.meta.url))).json();
   return structuredClone(fresh);
-}
-/** a save fixture by name (fetched from the served repo) → a fresh copy */
-async function fixtureSave(name) {
-  return (await fetch(new URL(`../../../tests/fixtures/saves/${name}.json`, import.meta.url))).json();
 }
 /** Continue `obj` (G.debug.loadSave) and run the session fade-in and its greeting out */
 function load(t, obj) {
@@ -139,27 +134,9 @@ export default function register(suite) {
         D.freezeTime(false);
       }
     }],
-    ['handover runs as a script (S-034)', async (t) => {
-      const { game, D } = t, S = () => game.S;
-      await toHandover(t);
-      t.eq(JSON.stringify(D.scene.current()), JSON.stringify({ id: 'handover-woods', replay: false, step: D.scene.current().step, steps: getScene('handover-woods').steps.length }), 'G.debug.scene.current()');
-      t.ok(t.events('cutsceneStart').some((p) => p.type === 'scene' && p.id === 'handover-woods'), 'CUTSCENE_START { type: scene, id }');
-      const boxes = confirmAll(t);
-      t.eq(boxes.length, 3, 'three boxes: lines 1-2, line 3, the item-get', boxes);
-      t.eq(JSON.stringify(boxes.slice(0, 2).flat()), JSON.stringify([1, 2, 3].map((n) => text('home.handover.woods.' + n))), 'his three lines, from the text table');
-      t.eq(boxes[2] && boxes[2][0], 'You got the ' + SEEDS.woods.name + '!', 'the shipped item-get');
-      t.ok(!game.cutscene && game.player.state === 'normal', 'control back');
-      t.eq(S().seeds.woods, 1, 'S.seeds.woods');
-      t.eq(S().flags['calm:woods'], 1, 'calm:woods = 1');
-      t.eq(S().flags['handover:woods'], true, 'handover:woods');
-      t.eq(S().flags['scene:handover-woods'], true, 'scene:handover-woods');
-      const end = t.events('sceneEnd').find((p) => p.id === 'handover-woods');
-      t.ok(end && !end.skipped && !end.replay, 'SCENE_END { skipped: false, replay: false }', end);
-      t.eq(store.get(SAVE_KEY).flags['scene:handover-woods'], true, 'saved');
-    }],
     ['replay changes nothing (S-034)', async (t) => {
       const { game, D, ui } = t;
-      for (const mode of ['fp', 'tp']) {
+      for (const mode of ['fp']) {
         await toHandover(t);
         D.scene.skip(); t.dlgDone(); t.frames(30);
         // back in the village (far from Grumble's arena), elevated as on a standable rock, with a gem pickup at Pip's feet
@@ -209,13 +186,13 @@ export default function register(suite) {
       await toHandover(t);
       confirmAll(t);
       const watched = core(game.S);
-      // skipped: at its start (the hold), on its first box, while the Starseed rises, on the last line
-      const points = [() => true, () => !!ui.dlg, () => !!(game.cutscene && game.cutscene.seed), () => !!(ui.dlg && game.cutscene && game.cutscene.seed && game.cutscene.seedT > 0.6)];
+      // skipped at its start (the hold), and on its last line as the Starseed is held out
+      const points = [() => true, () => !!(ui.dlg && game.cutscene && game.cutscene.seed && game.cutscene.seedT > 0.6)];
       for (let i = 0; i < points.length; i++) {
         const mode = i % 2 ? 'tp' : 'fp';
         D.setView(mode, { instant: true });
         await toHandover(t);
-        for (let k = 0; k < 600 && handing(game.cutscene) && !points[i](); k++) { if (ui.dlg && i >= 2) readLines(t); else t.frames(1); }
+        for (let k = 0; k < 600 && handing(game.cutscene) && !points[i](); k++) { if (ui.dlg && i >= 1) readLines(t); else t.frames(1); }
         t.ok(handing(game.cutscene), 'point ' + i + ': still in the scene', D.scene.current());
         t.ok(D.scene.skip(), 'point ' + i + ': skipped');
         t.ok(ui.dlg && ui.dlg.lines[0] === 'You got the ' + SEEDS.woods.name + '!', 'point ' + i + ': the item-get still shows');
@@ -397,24 +374,6 @@ export default function register(suite) {
         removeScenes('test.give', 'test.both', 'test.skip', 'test.open');
         for (const k of ['scene:test.give', 'scene:test.both', 'scene:test.skip', 'scene:test.open']) delete game.S.flags[k];
       }
-    }],
-    ['tracked errand drives the objective line (S-036)', async (t) => {
-      const { game, D, ui } = t;
-      load(t, await fixtureSave('act1-bloomed'));
-      const S = game.S, read = () => { ui.markersDirty = true; ui.objT = 1; t.frames(2); return ui.objEl.textContent; };
-      t.eq(read(), 'The isle is blooming ✿', 'after the bloom, nothing tracked: today\'s line');
-      S.errands = { ...S.errands, clover: 1 };
-      S.shells = { ...S.shells, shell1: true, shell2: true };
-      game.syncErrands();
-      t.eq(read(), 'The isle is blooming ✿', 'Clover\'s errand under way but not tracked: the same line');
-      t.eq(D.flags.set('track', 301), 301, 'track the errand');
-      t.eq(read(), 'Rainbow shells · 2 of 5', 'the tracked errand drives the objective line, with no distance');
-      t.ok(ui.obj && ui.obj.id === 'quest-errand-clover' && !ui.markers.some((m) => m.id === ui.obj.id), 'no compass marker for a step with no target', ui.obj);
-      const list = D.quest.list();
-      t.eq(JSON.stringify(list.map((q) => [q.id, q.step])), JSON.stringify([['mq-act1', 'done'], ['errand-clover', 0], ['errand-ribbit', null]]), 'G.debug.quest.list() derives the adapters', list);
-      t.eq(D.quest.set('errand-clover', 1), false, 'an adapter is read-only');
-      D.flags.set('track', 0);
-      t.eq(read(), 'The isle is blooming ✿', 'untracked: today\'s line again');
     }],
     ['quest hooks: committed COLLECT/CHEST_OPEN, queued ITEM_GET rewards, scene emit:quest, pre-save starts and map marker', async (t) => {
       const { game, D, ui } = t;

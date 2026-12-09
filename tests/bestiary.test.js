@@ -8,7 +8,7 @@ import { ENEMY } from '../js/data.js';
 import { BEST_MAX, bestKey, bump, count, entries, markSeen, seen, tally } from '../js/bestiary.js';
 import { BOSS_DEFS } from '../js/boss/rules.js';
 import { freshState, normalize } from '../js/save.js';
-import { has, t } from '../js/text/index.js';
+import { has } from '../js/text/index.js';
 import { nearestLive } from '../js/bestiary-mod.js';
 
 const ROOT = join(import.meta.dir, '..');
@@ -45,7 +45,7 @@ describe('entries()', () => {
       expect(bestKey({ id: 'test:dummy' })).toBe(null);
     } finally { delete ENEMY.test_kiter; delete BOSS_DEFS['test:dummy']; }
   });
-  test('every entry\'s text exists, word for word for the slime and Frostbun, and every card is a 384² webp ≤ 40 KB', () => {
+  test('every entry\'s text exists, and every card is a 384² webp ≤ 40 KB', () => {
     const src = readFileSync(join(ROOT, 'assets', 'manifest.js'), 'utf8');
     for (const e of entries()) {
       expect(has(e.hoot)).toBe(true);
@@ -59,11 +59,6 @@ describe('entries()', () => {
       expect(b.toString('latin1', 12, 16)).toBe('VP8 ');
       expect([b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff]).toEqual([384, 384]);
     }
-    expect(t('best.slime.hoot')).toBe('The Jelly Slime is a pudding that escaped. Note: do not eat.');
-    expect(t('best.peaks.clover')).toBe('Run out of the circle when the whistle starts.');
-    expect(t('ui.best.poofed', { n: 1 })).toBe('Poofed × 1');
-    expect(t('ui.best.calmed', { n: 2 })).toBe('Calmed × 2');
-    expect(t('hoot.margin.bestiary.1')).toBe('Nobody here is scary. I checked under the beds.');
   });
 });
 

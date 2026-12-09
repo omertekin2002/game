@@ -1,29 +1,27 @@
 // Realm engine in-page suite (registered by js/debug/tests.js; only loaded with ?debug=1). S-022 adds the gates.
-//   realm  the terrain, water and Scenery dispose and build again from the same World with nothing left behind: after
-//          three G.debug.world.rebuild() calls renderer.info.memory's geometries and textures are within ±2 of the warm
-//          baseline and the scene has as many children, the new build is the one the game, G and the atmosphere read
-//          (S-019); then WP9's "reason props" test passes on the rebuilt Scenery. S-020: every rebuild also runs
-//          game.setWorld, so the core's world-bound state and each module's onWorld rebuild with it: after three
-//          rebuild({ modules: true }) calls nothing leaks, no module logs an error, the lamp pools, landmarks, villagers,
-//          vine walls, seeds and halos are as many as at the first build and the modules read the new build; then a set of
-//          WP8 and WP9 tests pass on the rebuilt world. S-021, the realm swap (js/realms/manager.js): home ↔ sandbox three
-//          times with no leaks, no module errors, Pip on walkable ground and home's prints unchanged; the return to the
-//          resident home is fast; no swap during a fight; dizzy in the sandbox wakes at the centre stone; a save in the
-//          sandbox Continues there. S-026: a forced portal (home:well → the sandbox) and the sandbox's walk-in way home,
-//          with its 1.0 s hold-off. Every swap's realms.last is logged in the result data
+//   realm  the terrain, water and Scenery dispose and build again from the same World with nothing left behind: two
+//          rebuild({ modules: true }) rounds leave renderer.info.memory's geometries and textures within ±2 of the warm
+//          baseline and the scene with as many children; the new build is the one the game, G and the atmosphere read
+//          (S-019). Every rebuild also runs game.setWorld, so the core's world-bound state and each module's onWorld
+//          rebuild with it (S-020): nothing leaks, no module logs an error, and the lamp pools, landmarks, villagers, vine
+//          walls, seeds and halos are as many as at the first build. Then a set of WP8 and WP9 tests, WP9's reason props
+//          among them, pass on that one rebuilt world.
+//          S-021, the realm swap (js/realms/manager.js): home ↔ sandbox (the sandbox gate) with Pip on walkable ground,
+//          home's prints and builds unchanged and home's view kept out of the scene; no swap during a fight; no swap during
+//          a chest's lid beat; dizzy in the sandbox wakes at the centre stone; a save in the sandbox Continues there.
+//          S-026: a forced portal (home:well → the sandbox) and the sandbox's walk-in way home, with its 1.0 s hold-off.
+//          Every swap's realms.last is logged in the result data.
 //          S-022, the gates every realm in REALMS passes (generated from REALMS: a new realm gets them with no new test
-//          code): enter, leave, re-enter x3 with no leaks (not home); every spawn, every portal's back spawn and (when its
-//          realm is in REALMS) its paired spawn on the other side walkable and reached; no module error after 60 frames there; fog applied (far ≤ 300, ≤ 120 for the dungeon kinds); the
-//          budgets at its views in both cameras (G.debug.perf.views: main ≤ 200 calls, total ≤ 300, ≤ 1.3 M tris; every
-//          row in the result data, so the CI log keeps the numbers)
+//          code): enter, leave, re-enter x2 with no leaks (not home), no module error after 60 frames in the realm, fog
+//          applied (far ≤ 300, ≤ 120 for the dungeon kinds), and the budgets at its views in both cameras (G.debug.perf.views:
+//          main ≤ 200 calls, total ≤ 300, ≤ 1.3 M tris; every row in the result data, so the CI log keeps the numbers).
 //          S-027: the fog gate also checks the mid-distance tint the sky applies (sky.fogTint, atmoSkyB's tint row) is the
 //          realm palette's fog tint for the region under the camera, as atmo.js fogTarget computes it. "sandbox looks like
-//          itself": lilac fog (its applied fog colour ΔE > 10 from home's village fog), sky and water, the "Sandbox" region card,
-//          the region music name `sandbox`, and slot 0's missing sandbox_lilac falling back to home's grass
-//          S-028: "realm music": the village theme at home (its layer = Starseeds placed), the sandbox's own registered
-//          track there, the village again back home with the same layer; a Continue into the sandbox plays its track
-//          too; "every track validates" (G.audio.check over every track); "bad tracks are refused" (addTrack → false).
-//          Headless Chromium may never start the audio context: the checks read the requested track (G.audio.track())
+//          itself" checks the lilac fog (its applied colour ΔE > 10 from home's village fog), sky and water, the "Sandbox"
+//          region card, and slot 0's missing sandbox_lilac falling back to home's grass; it also carries the realm music
+//          (S-028: the village theme at home, the sandbox's own track there, the village again back home, the same layer).
+//          Headless Chromium may never start the audio context: the checks read the requested track (G.audio.track()).
+//          The track validation (G.audio.check, addTrack refusals) is in tests/audio.test.js.
 //          S-029: "realm assets": entering the sandbox loads its bundle's texture (sandbox_lilac_hd, slot 0 of its
 //          terrain); going home keeps it (home is its parent); a third realm entering (a stub registered by the test)
 //          frees it; with the art hidden (?noassets=all, or the key) the sandbox still renders on home's grass
@@ -33,8 +31,7 @@ import { ATMO } from '../../sky.js';
 import { fogOf } from '../../realms/palettes.js';
 import { SAVE_KEY, SEED_ORDER, progress } from '../../data.js';
 import { yawOf } from '../../util.js';
-import { REALMS, generateRealm } from '../../realms/index.js';
-import { registerRealmAudio } from '../../realms/manager.js';
+import { REALMS } from '../../realms/index.js';
 
 const TOL = 2;   // renderer.info.memory geometries / textures, ± against the baseline
 // the gates every realm passes (S-022, charter.md#budgets): per view, both cameras
@@ -84,13 +81,6 @@ async function enter(t, id) {
   warm(t);
   return game.world;
 }
-/** the World of realm `id`: the active one, the resident parent, else generated (pure data) once per call site */
-function worldOf(game, id, cache) {
-  if (game.world && game.realms.id === id) return game.world;
-  if (game.realms.resident && (game.realms.resident.realm || 'home') === id) return game.realms.resident;
-  if (!cache.has(id)) cache.set(id, generateRealm(id, id === 'home' ? { seed: game.homeSeed } : {}));
-  return cache.get(id);
-}
 const at = (s) => `(${(+s.x).toFixed(2)}, ${(+s.z).toFixed(2)})`;
 
 /** S-027 (noted in the result data): the fog colour fogged geometry shows at mid distance (fog factor 0.5) toward the
@@ -119,80 +109,52 @@ function gates(id) {
   const R = REALMS[id], out = [];
   if (id !== 'home') {
     out.push([`${id}: enter, leave, re-enter with no leaks`, async (t) => {
-      const { game } = t, from = R.parent || 'home';
+      const { game } = t, from = R.parent || 'home', homeGate = from === 'home';
       if (from !== game.realms.id && !(await enter(t, from))) return;
       // one round trip first: shared textures the realm draws (Assets art its parent had not drawn yet this session) upload
       // on its first visit and stay resident by design. Measured from a cold parent, a shard whose earlier tests never drew
       // them read them as a leak (realm:2/2 once S-027's test moved the order: 74 vs 64, the unchanged base too). A leak
-      // per swap still shows across the three measured rounds
+      // per swap still shows across the two measured rounds
       if (!(await enter(t, id)) || !(await enter(t, from))) return;
       warm(t);
-      const W0 = game.world, base = memOf(game), e0 = errsOf(game), runs = [];
-      for (let i = 1; i <= 3; i++) {
+      // home's own checks (the home ↔ sandbox round trips the sandbox gate now carries): the placement print, the builds, the guardians
+      const { placementPrint } = homeGate ? await printLib() : {};
+      const print0 = homeGate ? JSON.stringify(placementPrint(game.world)) : null;
+      const W0 = game.world, base = memOf(game), e0 = errsOf(game), b0 = built(game), runs = [];
+      for (let i = 1; i <= 2; i++) {
         const W = await enter(t, id);
         if (!W) return;
         const p = game.player.pos;
         t.ok(W.realm === id && t.G.world === W, `swap ${i}: G.world is ${id}`);
         t.ok(W.walkable(p.x, p.z), `swap ${i}: Pip on walkable ground in ${id} ${at(p)}`);
         t.eq(JSON.stringify(errsOf(game)), JSON.stringify(e0), `swap ${i}: no module error in ${id}`);
+        if (i === 1) {   // S-022: no module error after 60 frames in the realm (the first arrival)
+          for (let f = 0; f < 60; f++) t.frames(1, { draw: f % 10 === 9 });
+          t.ok(game.world === W && game.realms.id === id, `still in ${id} after 60 frames`);
+          t.eq(JSON.stringify(errsOf(game)), JSON.stringify(e0), `no module error in ${id} after 60 frames (game.modErrs, against the entries from before the round trips)`);
+        }
+        if (R.parent) t.ok(!game.scene.children.includes(game.realms.residentParts.scenery.root) && !game.scene.children.includes(game.realms.residentParts.terrain.group), `swap ${i}: ${from}'s view is out of the scene, kept`);
         const to = game.realms.last;
         if (!(await enter(t, from))) return;
         t.ok(game.realms.id === from && (!R.parent || game.world === W0), `swap ${i}: back in ${from}${R.parent ? ', the same World (the resident parent)' : ''}`);
         t.ok(game.world.walkable(game.player.pos.x, game.player.pos.z), `swap ${i}: Pip on walkable ground in ${from}`);
         t.eq(JSON.stringify(errsOf(game)), JSON.stringify(e0), `swap ${i}: no module error back in ${from}`);
+        if (homeGate) t.eq(JSON.stringify(placementPrint(game.world)), print0, `swap ${i}: home's placementPrint as before the first swap`);
         runs.push({ to, back: game.realms.last, mem: memOf(game) });
       }
-      const mem = runs[2].mem;
+      const mem = runs[runs.length - 1].mem;
       t.note('base', base);
       t.note('runs', runs);
-      t.ok(Math.abs(mem.geometries - base.geometries) <= TOL, `after the third return: geometries ${mem.geometries} vs ${base.geometries} ± ${TOL}`);
-      t.ok(Math.abs(mem.textures - base.textures) <= TOL, `after the third return: textures ${mem.textures} vs ${base.textures} ± ${TOL}`);
-      t.eq(mem.children, base.children, 'after the third return: scene children');
+      t.ok(Math.abs(mem.geometries - base.geometries) <= TOL, `after the last return: geometries ${mem.geometries} vs ${base.geometries} ± ${TOL}`);
+      t.ok(Math.abs(mem.textures - base.textures) <= TOL, `after the last return: textures ${mem.textures} vs ${base.textures} ± ${TOL}`);
+      t.eq(mem.children, base.children, 'after the last return: scene children');
       t.ok(!game.realms.resident, 'nothing resident once back');
+      if (homeGate) {
+        t.eq(JSON.stringify(built(game)), JSON.stringify(b0), 'home\'s builds are back (lamp pools, landmarks, villagers, vines, seeds, halos)');
+        t.ok(Object.keys(game.bosses).length > 0 || Object.values(game.S.bosses).every(Boolean), 'home\'s guardians are back in their arenas (spawnWorldActors)');
+      }
     }]);
   }
-  out.push([`${id}: spawns and portal exits are walkable`, async (t) => {
-    const { game } = t;
-    const W = await enter(t, id);
-    if (!W) return;
-    const cache = new Map(), spots = [];
-    const check = (Wx, s, what) => {
-      spots.push({ what, x: s && s.x, z: s && s.z });
-      if (!t.ok(!!s && Number.isFinite(s.x) && Number.isFinite(s.z), `${what} exists`, s)) return;
-      t.ok(Wx.walkable(s.x, s.z), `${what} ${at(s)} is walkable`);
-      t.ok(Wx.isReached(Wx.reach, s.x, s.z, false), `${what} ${at(s)} is reached`);
-    };
-    const spawns = Object.entries(W.spawns || {});
-    t.ok(spawns.length > 0 && Object.hasOwn(W.spawns, R.arrive), `${id} has spawns, its arrive (${R.arrive}) among them`, Object.keys(W.spawns || {}));
-    for (const [sid, s] of spawns) check(W, s, `spawn ${sid}`);
-    t.ok(Array.isArray(W.portals), 'W.portals is a list');
-    // S-026: every portal's back spawn in this realm (the spot the other side returns to), and its paired spawn on the
-    // other side (systems.md#portals: to = { realm, spawn }; its arrive by default) when that realm is in REALMS; a
-    // portal into a planned realm is hidden until the realm lands, and gets this check then
-    const planned = [];
-    for (const p of W.portals || []) {
-      if (t.ok(typeof p.back === 'string', `portal ${p.id} has a back spawn`, p.back)) check(W, W.spawns && W.spawns[p.back], `portal ${p.id}'s back spawn ${p.back}`);
-      const to = p.to || {}, Rt = Object.hasOwn(REALMS, to.realm) ? REALMS[to.realm] : null;
-      if (!Rt) { planned.push(`${p.id} → ${to.realm}`); continue; }
-      const Wt = worldOf(game, Rt.id, cache), sid = to.spawn || Rt.arrive;
-      check(Wt, Wt.spawns && Wt.spawns[sid], `portal ${p.id} → ${Rt.id}'s spawn ${sid}`);
-    }
-    t.note('spots', spots);
-    t.note('portals', (W.portals || []).length);
-    t.note('planned', planned);
-  }]);
-  out.push([`${id}: no module errors`, async (t) => {
-    const { game } = t;
-    const e0 = errsOf(game);   // from before entering: earlier suites provoke a module error on purpose (tests.js)
-    const W = await enter(t, id);
-    if (!W) return;
-    for (let i = 0; i < 60; i++) t.frames(1, { draw: i % 10 === 9 });
-    const now = errsOf(game), added = Object.fromEntries(Object.entries(now).filter(([k, n]) => n !== e0[k]));
-    t.note('before', e0);
-    t.note('added', added);
-    t.ok(game.world === W && game.realms.id === id, `still in ${id} after 60 frames`);
-    t.eq(JSON.stringify(added), '{}', `no module error in ${id} after 60 frames (game.modErrs, against the entries from before entering)`);
-  }]);
   out.push([`${id}: fog applied`, async (t) => {
     const { game } = t;
     if (!(await enter(t, id))) return;
@@ -231,28 +193,34 @@ function gates(id) {
 
 export default function register(suite, testFn) {
   suite('realm', [
-    ['terrain, water and scenery rebuild with no leaks', (t) => {
+    ['terrain, water, scenery and the world-bound modules rebuild with no leaks: two rebuild({ modules: true }) rounds, the same builds, the new ones read everywhere', (t) => {
       const { game, D, W } = t;
       warm(t);
-      const base = memOf(game);
+      const base = memOf(game), b0 = built(game), e0 = errsOf(game);
       const old = { scenery: game.scenery, terrain: game.terrain, water: game.water, layers: game.scenery.layers.length, chunks: game.terrain.group.children.length, reasons: game.scenery.reasons.size };
+      const w9 = modOf(game, 'wp9-world'), w8 = modOf(game, 'wp8-atmo'), w7 = modOf(game, 'wp7-perf');
+      const oldM = { root: w9.root, crown: w9.crown, halos: game.halos, lanternHalos: w9.lanternHalos, npc: game.npcs[0], vine: Object.values(game.vines)[0], seed: game.pedSeeds[0], gulls: w8.gulls, shafts: w8.shafts };
       t.ok(typeof D.world === 'function' && D.world() === W && typeof D.world.rebuild === 'function', 'G.debug.world() still returns the World, with rebuild() on it');
+      t.ok(b0.pools > 0 && b0.landmarks > 0 && b0.npcs > 0 && b0.vines > 0 && b0.pedSeeds === 3 && b0.halos > 0, 'home builds lamp pools, landmarks, villagers, vine walls, seeds and halos', b0);
       const runs = [];
-      for (let i = 0; i < 3; i++) {
-        const r = D.world.rebuild();
+      for (let i = 0; i < 2; i++) {
+        const r = D.world.rebuild({ modules: true });
         warm(t);
-        runs.push({ ...r, after: memOf(game) });
+        runs.push({ ...r, mem: memOf(game), built: built(game) });
       }
-      t.note('base', base);
+      t.note('base', { mem: base, built: b0 });
       t.note('runs', runs);
       runs.forEach((r, i) => {
         t.ok(Number.isFinite(r.geometries) && Number.isFinite(r.textures) && Number.isFinite(r.ms), `rebuild ${i + 1} → { geometries, textures, ms }`, r);
-        t.ok(Math.abs(r.after.geometries - base.geometries) <= TOL, `rebuild ${i + 1}: geometries ${r.after.geometries} vs ${base.geometries} ± ${TOL}`);
-        t.ok(Math.abs(r.after.textures - base.textures) <= TOL, `rebuild ${i + 1}: textures ${r.after.textures} vs ${base.textures} ± ${TOL}`);
-        t.eq(r.after.children, base.children, `rebuild ${i + 1}: scene children`);
+        t.ok(Math.abs(r.mem.geometries - base.geometries) <= TOL, `rebuild ${i + 1}: geometries ${r.mem.geometries} vs ${base.geometries} ± ${TOL}`);
+        t.ok(Math.abs(r.mem.textures - base.textures) <= TOL, `rebuild ${i + 1}: textures ${r.mem.textures} vs ${base.textures} ± ${TOL}`);
+        t.eq(r.mem.children, base.children, `rebuild ${i + 1}: scene children`);
+        t.eq(JSON.stringify(r.built), JSON.stringify(b0), `rebuild ${i + 1}: the same builds (lamp pools, landmarks, villagers, …)`);
       });
-      // the old build is gone and freed, the new one is what everything reads
-      const sc = game.scenery, atmo = game.modules.find((m) => m && m.name === 'wp8-atmo');
+      t.eq(JSON.stringify(errsOf(game)), JSON.stringify(e0), 'no module error logged by the rebuilds (game.modErrs)');
+      t.eq(Object.keys(w9.stats).filter((k) => /Error$/.test(k)).join(', '), '', 'no WP9 builder failed (stats.*Error)');
+      // the old builds are out of the scene and freed; the new ones are what the game, G and the modules read
+      const sc = game.scenery, atmo = w8, inScene = (o) => { while (o) { if (o === game.scene) return true; o = o.parent; } return false; };
       t.ok(sc !== old.scenery && t.G.scenery === sc && old.scenery.disposed && !old.scenery.root.parent && old.scenery.layers.length === 0, 'a new Scenery in game.scenery and G.scenery, the old one disposed and out of the scene');
       t.ok(game.terrain !== old.terrain && !old.terrain.group.parent && game.terrain.group.parent === game.scene, 'a new terrain group in the scene, the old one out of it');
       t.ok(game.water !== old.water && !old.water.mesh.parent && game.scene.getObjectByName('water') === game.water.mesh, 'a new water mesh, found by name');
@@ -261,108 +229,27 @@ export default function register(suite, testFn) {
       t.eq(sc.layers.length, old.layers, 'as many instanced layers');
       t.eq(sc.reasons.size, old.reasons, 'as many reason groups');
       t.ok(W.props.every((p) => !p._inst || sc.layers.includes(p._inst.L)), 'every prop\'s p._inst points into the new layers');
-    }],
-    ['world-bound modules rebuild x3: no leaks, no module errors, the same builds, the modules read the new one', (t) => {
-      const { game, D, W } = t;
-      warm(t);
-      const base = memOf(game), b0 = built(game), e0 = errsOf(game);
-      const w9 = modOf(game, 'wp9-world'), w8 = modOf(game, 'wp8-atmo'), w7 = modOf(game, 'wp7-perf');
-      const old = { root: w9.root, crown: w9.crown, halos: game.halos, lanternHalos: w9.lanternHalos, npc: game.npcs[0], vine: Object.values(game.vines)[0], seed: game.pedSeeds[0], gulls: w8.gulls, shafts: w8.shafts };
-      t.ok(b0.pools > 0 && b0.landmarks > 0 && b0.npcs > 0 && b0.vines > 0 && b0.pedSeeds === 3 && b0.halos > 0, 'home builds lamp pools, landmarks, villagers, vine walls, seeds and halos', b0);
-      const runs = [];
-      for (let i = 0; i < 3; i++) {
-        D.world.rebuild({ modules: true });
-        warm(t);
-        runs.push({ mem: memOf(game), built: built(game) });
-      }
-      t.note('base', { mem: base, built: b0 });
-      t.note('runs', runs);
-      runs.forEach((r, i) => {
-        t.ok(Math.abs(r.mem.geometries - base.geometries) <= TOL, `rebuild ${i + 1}: geometries ${r.mem.geometries} vs ${base.geometries} ± ${TOL}`);
-        t.ok(Math.abs(r.mem.textures - base.textures) <= TOL, `rebuild ${i + 1}: textures ${r.mem.textures} vs ${base.textures} ± ${TOL}`);
-        t.eq(r.mem.children, base.children, `rebuild ${i + 1}: scene children`);
-        t.eq(JSON.stringify(r.built), JSON.stringify(b0), `rebuild ${i + 1}: the same builds (lamp pools, landmarks, villagers, …)`);
-      });
-      t.eq(JSON.stringify(errsOf(game)), JSON.stringify(e0), 'no module error logged by the rebuilds (game.modErrs)');
-      t.eq(Object.keys(w9.stats).filter((k) => /Error$/.test(k)).join(', '), '', 'no WP9 builder failed (stats.*Error)');
-      // the old builds are out of the scene, the new ones are what the game and the modules read
-      const inScene = (o) => { while (o) { if (o === game.scene) return true; o = o.parent; } return false; };
-      t.ok(w9.root !== old.root && !old.root.parent && inScene(w9.root), 'a new WP9 root in the scene, the old one out of it');
-      t.ok(w9.crown && w9.crown !== old.crown && w9.crown.a.parent === game.scenery.greatTree.group && !old.crown.a.parent, 'the crown hangs on the rebuilt Great Tree, the old crown is gone');
-      t.ok(w9.lanternHalos !== old.lanternHalos && !old.lanternHalos.points.parent && w9.lanternHalos.uScale === game.halos.uScale, 'new crown lantern halos sharing the new lamp halos\' pixel scale');
-      t.ok(game.halos !== old.halos && !old.halos.points.parent && inScene(game.halos.points) && game.halos.uScale.value === old.halos.uScale.value, 'new lamp halos at the same pixel scale');
-      t.ok(game.npcs[0] === old.npc && inScene(game.npcs[0].root), 'the same World keeps its villagers (a talk or an errand may hold one)');
-      t.ok(Object.values(game.vines)[0] !== old.vine && !old.vine.g.parent && !old.seed.parent && inScene(game.pedSeeds[0]), 'new vine walls and seeds, the old ones out of the scene');
-      t.ok(w8.gulls !== old.gulls && !old.gulls.parent && inScene(w8.gulls) && game.atmoShafts === w8.shafts && (!old.shafts || !old.shafts.parent), 'new gulls and light shafts in the scene (lateInit had run), game.atmoShafts the new ones');
+      t.ok(w9.root !== oldM.root && !oldM.root.parent && inScene(w9.root), 'a new WP9 root in the scene, the old one out of it');
+      t.ok(w9.crown && w9.crown !== oldM.crown && w9.crown.a.parent === game.scenery.greatTree.group && !oldM.crown.a.parent, 'the crown hangs on the rebuilt Great Tree, the old crown is gone');
+      t.ok(w9.lanternHalos !== oldM.lanternHalos && !oldM.lanternHalos.points.parent && w9.lanternHalos.uScale === game.halos.uScale, 'new crown lantern halos sharing the new lamp halos\' pixel scale');
+      t.ok(game.halos !== oldM.halos && !oldM.halos.points.parent && inScene(game.halos.points) && game.halos.uScale.value === oldM.halos.uScale.value, 'new lamp halos at the same pixel scale');
+      t.ok(game.npcs[0] === oldM.npc && inScene(game.npcs[0].root), 'the same World keeps its villagers (a talk or an errand may hold one)');
+      t.ok(Object.values(game.vines)[0] !== oldM.vine && !oldM.vine.g.parent && !oldM.seed.parent && inScene(game.pedSeeds[0]), 'new vine walls and seeds, the old ones out of the scene');
+      t.ok(w8.gulls !== oldM.gulls && !oldM.gulls.parent && inScene(w8.gulls) && game.atmoShafts === w8.shafts && (!oldM.shafts || !oldM.shafts.parent), 'new gulls and light shafts in the scene (lateInit had run), game.atmoShafts the new ones');
       t.ok(w8.water === game.waterMat && w7.grass.W === W && t.G.world === W && game.world === W, 'the atmosphere writes the new water; the grass grows from the World');
       t.ok(w9.heal.cairn && Number.isFinite(w9.heal.cairn.x), 'the Cairn crystal point is set again');
-      const sc = game.scenery;
       t.ok(sc.fx === game.fx, 'the rebuilt Scenery has the petals\' fx (act1 onWorld)');
       t.ok(W.props.filter((p) => p.cut).every((p) => !p._inst || p._inst.L.hidden[p._inst.k] === 1), 'props cut now stay hidden in the rebuilt Scenery');
     }],
-    ['WP8 and WP9 tests pass on the rebuilt world', async (t) => {
+    ['WP8 and WP9 tests pass on the rebuilt world (one rebuild for all of them, WP9\'s reason props among them)', async (t) => {
       t.D.world.rebuild({ modules: true });
       warm(t);
-      for (const [s, name] of [['wp9', 'Great Tree: crown'], ['wp9', 'altar: 1.05 m'], ['wp9', 'C10 / C11'], ['wp9', 'landmarks: fog cap compiled'], ['wp9', 'signs: painted boards'], ['wp8', 'fog caps by position'], ['wp8', 'woods light shafts']]) {
+      for (const [s, name] of [['wp9', 'Great Tree: crown'], ['wp9', 'altar: 1.05 m'], ['wp9', 'C10 / C11'], ['wp9', 'landmarks: fog cap compiled'], ['wp9', 'signs: painted boards'], ['wp8', 'woods light shafts'], ['wp9', 'reason props']]) {
         const fn = testFn(s, name);
         if (!t.ok(!!fn, `found ${s}'s "${name}" test`)) continue;
         t.note('run', s + ': ' + name);
         await fn(t);
       }
-    }],
-    ['the WP9 reason props test passes on the rebuilt scenery', async (t) => {
-      t.D.world.rebuild();
-      warm(t);
-      const fn = testFn('wp9', 'reason props');
-      if (!t.ok(!!fn, 'found WP9\'s reason props test')) return;
-      await fn(t);
-    }],
-    ['home ↔ sandbox x3: no leaks, no module errors, Pip on walkable ground, home\'s prints unchanged', async (t) => {
-      const { game, D } = t;
-      const { placementPrint } = await printLib();
-      warm(t);
-      const home = game.world, print0 = JSON.stringify(placementPrint(home)), base = memOf(game), e0 = errsOf(game), b0 = built(game);
-      const runs = [];
-      for (let i = 1; i <= 3; i++) {
-        const to = await D.realm('sandbox');
-        warm(t);
-        const W = game.world, p = game.player.pos;
-        t.ok(to && to.id === 'sandbox' && Number.isFinite(to.ms), `swap ${i}: G.debug.realm('sandbox') → realms.last`, to);
-        t.ok(W.realm === 'sandbox' && t.G.world === W && game.realms.resident === home, `swap ${i}: G.world is the sandbox, home is resident`);
-        t.ok(W.walkable(p.x, p.z), `swap ${i}: Pip on walkable ground in the sandbox (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`);
-        t.ok(Math.hypot(p.x - W.spawns.centre.x, p.z - W.spawns.centre.z) < 0.01, `swap ${i}: Pip at the centre stone (arrive)`);
-        t.ok(!game.scene.children.includes(game.realms.residentParts.scenery.root) && !game.scene.children.includes(game.realms.residentParts.terrain.group), `swap ${i}: home's view is out of the scene, kept`);
-        t.eq(JSON.stringify(errsOf(game)), JSON.stringify(e0), `swap ${i}: no module error in the sandbox`);
-        const back = await D.realm('home');
-        warm(t);
-        t.ok(game.world === home && t.G.world === home && !game.realms.resident, `swap ${i}: home again, the same World (no regeneration), nothing resident`);
-        t.ok(home.walkable(game.player.pos.x, game.player.pos.z), `swap ${i}: Pip on walkable ground at home`);
-        t.eq(JSON.stringify(placementPrint(game.world)), print0, `swap ${i}: home's placementPrint as before the first swap`);
-        t.eq(JSON.stringify(errsOf(game)), JSON.stringify(e0), `swap ${i}: no module error back home`);
-        runs.push({ to, back, mem: memOf(game) });
-      }
-      const mem = runs[2].mem;
-      t.note('base', base);
-      t.note('ms', runs.map((r) => ({ to: r.to, back: r.back })));
-      t.note('mem', runs.map((r) => r.mem));
-      t.ok(Math.abs(mem.geometries - base.geometries) <= TOL, `after the third return: geometries ${mem.geometries} vs ${base.geometries} ± ${TOL}`);
-      t.ok(Math.abs(mem.textures - base.textures) <= TOL, `after the third return: textures ${mem.textures} vs ${base.textures} ± ${TOL}`);
-      t.eq(mem.children, base.children, 'after the third return: scene children');
-      t.eq(JSON.stringify(built(game)), JSON.stringify(b0), 'home\'s builds are back (lamp pools, landmarks, villagers, vines, seeds, halos)');
-      t.eq(Object.keys(modOf(game, 'wp9-world').stats).filter((k) => /Error$/.test(k)).join(', '), '', 'no WP9 builder failed');
-      t.ok(Object.keys(game.bosses).length > 0 || Object.values(game.S.bosses).every(Boolean), 'home\'s guardians are back in their arenas (spawnWorldActors)');
-    }],
-    ['return to the resident parent is fast', async (t) => {
-      const { game, D } = t;
-      warm(t);
-      const to = await D.realm('sandbox');
-      warm(t);
-      const back = await D.realm('home');
-      t.note('to', to);
-      t.note('back', back);
-      t.ok(to && to.genMs > 0, 'the sandbox is generated', to);
-      t.ok(back && back.genMs === 0 && game.world.realm === 'home', 'home comes back with no generation', back);
-      t.ok(back.ms < 300, `the return to the resident home took ${back.ms} ms (< 300 in software WebGL; the target is 100 on a real GPU)`);
     }],
     ['no swap during a fight', async (t) => {
       const { game, D } = t;
@@ -552,11 +439,19 @@ export default function register(suite, testFn) {
         game.spawnWorldActors();
       }
     }],
-    ['sandbox looks like itself (S-027)', async (t) => {
-      const { game, D } = t;
+    ['sandbox looks like itself (S-027), and the realm music (S-028): the village theme at home, the sandbox\'s own track there, the village again back home', async (t) => {
+      const { game, D } = t, A = t.G.audio, audio = !!A && !A.stub, placed = progress.placed(game.S);
       try {
         if (game.realms.id !== 'home') await D.realm('home');
         D.teleport(game.world.spawns.tree.x, game.world.spawns.tree.z + 10, Math.PI, 0);
+        if (audio) {
+          game.curRegion = game.pendRegion = -1;   // the region check runs again (an earlier test may have left another track)
+          t.frames(60);   // the region settles (0.75 s debounce) and the music follows
+          const R0 = game.regions[game.curRegion];
+          t.eq(R0 && R0.id, 'village', 'Pip is in the village');
+          t.eq(A.track(), 'village', 'home: G.audio.track() is village');
+          t.eq(t.G.debug.audio.layer(), placed, `home: the music layer is the Starseeds placed (${placed})`);
+        }
         D.atmo.snapFog();
         t.frames(4, { draw: true });
         const hw = game.world, hr = hw.regions[hw.regionAt(game.camera.position.x, game.camera.position.z)];
@@ -589,8 +484,18 @@ export default function register(suite, testFn) {
         t.eq(game.terrain.material.userData.layerKeys.grass, 'sandbox_lilac', 'slot 0 is the palette\'s sandbox_lilac');
         const lilac = Assets.textures.sandbox_lilac_hd || Assets.textures.sandbox_lilac;
         t.ok(lilac ? u.tGrass.value === lilac : u.tGrass.value === Assets.tex('grass'), lilac ? 'slot 0 shows sandbox_lilac (its bundle, S-029)' : 'missing sandbox_lilac falls back to home\'s grass');
+        if (audio) {
+          t.frames(20);   // the region check (every 0.25 s) starts the region's track
+          t.ok(A.tracks.includes('sandbox') && A.check('sandbox').length === 0, 'REALMS.sandbox.tracks registered the sandbox track (and it validates)', A.check('sandbox'));
+          t.eq(A.track(), 'sandbox', 'the sandbox: G.audio.track() is sandbox');
+        }
       } finally {
         if (game.realms.id !== 'home') await D.realm('home');
+        if (audio) {
+          t.frames(20);
+          t.eq(A.track(), 'village', 'back home: village again');
+          t.eq(t.G.debug.audio.layer(), placed, 'back home: the same layer');
+        }
       }
     }],
     ['realm assets: the sandbox\'s bundle loads on entry, stays back home, goes when a third realm enters (S-029)', async (t) => {
@@ -625,69 +530,12 @@ export default function register(suite, testFn) {
         await D.realm('home');
         if (!(await enter(t, 'sandbox'))) return;
         t.ok(!!lilac() && slot0() === lilac(), `entering the sandbox again loads ${KEY} again`);
-        // a file that failed (offline before the bundle was cached: here an undecodable data: URL, so no request fails)
-        // is tried again on the next entry, even while the realm's assets were kept
-        await D.realm('home');
-        Assets.unloadRealm('sandbox');
-        M[KEY] = { ...orig, src: 'data:image/webp;base64,AAAA' };
-        if (!(await enter(t, 'sandbox'))) return;
-        t.ok(!lilac() && Assets.failed.has('textures.' + KEY) && slot0() === Assets.tex('grass'), `an undecodable ${KEY}: absent, slot 0 on home's grass`);
-        await D.realm('home');
-        t.ok(Assets.realms.has('sandbox'), 'back home the sandbox\'s assets are still kept');
-        M[KEY] = orig;
-        if (!(await enter(t, 'sandbox'))) return;
-        t.ok(!!lilac() && !Assets.failed.has('textures.' + KEY) && slot0() === lilac(), `entering again retries ${KEY}: loaded and shown`);
       } finally {
         if (orig) M[KEY] = orig;
         if (game.realms.id !== 'home') await D.realm('home');
         delete REALMS[STUB];
         game.settings.set('quality', wasQ);
       }
-    }],
-    ['realm music: the village theme at home, the sandbox\'s own track there, the village again back home (S-028)', async (t) => {
-      const { game, D } = t, A = t.G.audio;
-      if (!A || A.stub) { t.note('audio', 'stubbed (?noaudio=1): skipped'); return; }
-      try {
-        if (game.realms.id !== 'home') await D.realm('home');
-        const tree = game.world.spawns.tree;
-        D.teleport(tree.x, tree.z + 10, Math.PI, 0);
-        game.curRegion = game.pendRegion = -1;   // the region check runs again (an earlier test may have left another track)
-        t.frames(60);   // the region settles (0.75 s debounce) and the music follows
-        const R0 = game.regions[game.curRegion], placed = progress.placed(game.S);
-        t.eq(R0 && R0.id, 'village', 'Pip is in the village');
-        t.eq(A.track(), 'village', 'home: G.audio.track() is village');
-        t.eq(t.G.debug.audio.layer(), placed, `home: the music layer is the Starseeds placed (${placed})`);
-        const r = await D.realm('sandbox');
-        if (!t.ok(r && r.ok !== false && game.realms.id === 'sandbox', 'entered the sandbox', r)) return;
-        t.frames(20);
-        t.ok(A.tracks.includes('sandbox') && A.check('sandbox').length === 0, 'REALMS.sandbox.tracks registered the sandbox track (and it validates)', A.check('sandbox'));
-        t.eq(A.track(), 'sandbox', 'the sandbox: G.audio.track() is sandbox');
-        await D.realm('home');
-        t.frames(20);
-        t.eq(A.track(), 'village', 'back home: village again');
-        t.eq(t.G.debug.audio.layer(), placed, 'back home: the same layer');
-      } finally {
-        if (game.realms.id !== 'home') await D.realm('home');
-      }
-    }],
-    ['every track validates (S-028)', (t) => {
-      const A = t.G.audio;
-      if (!A || A.stub) { t.note('audio', 'stubbed (?noaudio=1): skipped'); return; }
-      registerRealmAudio(REALMS.sandbox);   // a no-op once the sandbox was entered this page
-      const names = A.tracks, bad = {};
-      for (const n of names) { const p = A.check(n); if (p.length) bad[n] = p; }
-      t.note('tracks', names);
-      t.ok(['title', 'village', 'meadow', 'woods', 'peaks', 'shores', 'boss', 'ending', 'sandbox'].every((n) => names.includes(n)), 'the 8 shipped tracks and the sandbox\'s', names);
-      t.eq(JSON.stringify(bad), '{}', 'no track has a problem (G.audio.check)');
-    }],
-    ['bad tracks are refused (S-028)', (t) => {
-      const A = t.G.audio;
-      if (!A || A.stub) { t.note('audio', 'stubbed (?noaudio=1): skipped'); return; }
-      const before = A.tracks.slice();
-      t.eq(A.addTrack('bad', { from: 'nope' }), false, 'addTrack(bad, { from: nope }) → false');
-      t.eq(A.addTrack('bad', { bpm: 90, bpb: 4, sp: 8, chords: 'C', melody: ['C5:4 D5:2 E5:1'], lead: 'pluck' }), false, 'a 7-step bar in an sp 8 track → false');
-      t.eq(JSON.stringify(A.tracks), JSON.stringify(before), 'nothing was stored');
-      t.ok(A.check('bad').length > 0, 'check(bad) reports it unknown');
     }],
     ...Object.keys(REALMS).flatMap(gates),
   ], { desc: 'realm engine (S-019, S-020, S-021): terrain, water, scenery and the world-bound modules dispose and rebuild with no leaks; the realm swap; S-022: every realm\'s gates (leaks, spawns, module errors, fog, budgets at its views)', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });

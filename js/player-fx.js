@@ -260,13 +260,13 @@ function debugApi(game) {
       const D = G.debug, p = game.player, man = game.clock.manual;
       D.manual(true);
       const hold = o.hold !== false, frames = o.frames ?? 50, y0 = p.pos.y, x0 = p.pos.x, z0 = p.pos.z, tr = [];
-      if (o.run) { D.move(0, o.run); if (o.sprint) { D.press('dash', 0); D.hold('sprint'); } D.advance(o.warm ?? 40, STEP, { render: false }); }
+      if (o.run) { D.move(0, o.run); if (o.sprint) { D.press('dash', 0); D.hold('sprint'); } for (let w = 0, wn = o.warm ?? 40; w < wn; w++) game.runFrame(STEP, true, false); }
       const sx = p.pos.x, sz = p.pos.z, sy = p.pos.y;
       if (hold) D.hold('jump'); else D.press('jump', 0);
       let apex = 0, t0 = null, t1 = null, land = null, impact = 0, lx = 0, lz = 0;
       const off = game.events.on(EV.LAND, (e) => { if (t0 != null && land == null) { land = tr.length; impact = e.impact; } });
       for (let f = 0; f < frames; f++) {
-        D.advance(1, STEP, { render: false });
+        game.runFrame(STEP, true, false);
         const y = p.pos.y - sy;
         if (!p.grounded && t0 == null) t0 = f;
         if (t0 != null && p.grounded && t1 == null) { t1 = f; lx = p.pos.x; lz = p.pos.z; }

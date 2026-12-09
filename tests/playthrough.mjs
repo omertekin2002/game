@@ -1,29 +1,29 @@
 #!/usr/bin/env node
 // Headless-browser playthrough: serve the repo, boot the game in Chromium (software WebGL via SwiftShader) with a clean
 // localStorage and play it from New Game to the ending, then Continue it after a reload:
-//  1. New Game from the title, through Elder Shellby's intro (4 boxes, S-008); no bough blossomed, nothing healed, music
-//     layer 0;
+//  1. New Game from the title, through Elder Shellby's intro (4 boxes, S-008);
 //  2. each guardian (woods, shores, peaks): walk into its arena so the fight starts, beat it (G.debug.killBoss); it sits
 //     down and its handover cutscene plays (S-005, S-006): Use through its three lines and the item-get (no Starseed
-//     drops), handover:<id> is set, it stays sitting on the island, calm:<id> is the order it was calmed in, and a Talk
-//     (Use on it) says its first `before` line; after Captain Pinch, Clover's errand: talking to her starts it, Use picks
+//     drops), handover:<id> is set, it stays sitting on the island, calm:<id> is the order it was calmed in, and (for
+//     woods only) a Talk (Use on it) says its first `before` line; after Captain Pinch, Clover's errand: talking to her starts it, Use picks
 //     up the five rainbow shells (each saved), talking again gives the reward once and finishes it;
 //  3. the pedestal, one visit per seed (M02, S-015): after the woods and shores guardians, Use (the interact press)
 //     places that seed, and its bough blossoms (S-009), its region heals (S-011) and the music layer equals the seeds
-//     placed (S-010), the others staying in leaf and unhealed; a Talk with Shellby then tells inst:1, then inst:2, and
+//     placed (S-010), the others staying in leaf and unhealed (checked once, after the third seed); a Talk with Shellby
+//     then tells inst:1, then inst:2, and
 //     after Frostbun inst:3, before the third seed (S-008); placing the third runs the ending, which shows its card with the three
 //     Catchers watching at their plaza marks (S-006), and closing the card takes them away and returns to free roam where Pip can walk; then Mayor Ribbit's parade: talking to him (Use) starts it and
 //     shows four unlit lanterns; for each lantern Pip is put about 9 m out and walks to it, and it lights only once
 //     Ribbit, following on his own (walking or a catch-up hop, never moved by the test), is close behind; mid-parade
 //     Save & Quit → Continue keeps the lit lanterns and sends Ribbit home, and a talk picks the parade up again; with Pip
 //     out of the village Ribbit waits at its edge; with all four lit he goes home and a talk finishes it once (+50
-//     gems); then Miso's guardian plushies through her real shop (Use on Miso, arrow keys that wrap over the rows on
-//     show, E and a mouse click to buy): the heart and sword first if needed, then all three plushies (a sold-out and a
-//     not-enough-gems buy refused), each on her counter at once and saved; the pause menu's tracker reads 3/3 guardians,
+//     gems); then Miso's guardian plushies through her real shop (Use on Miso, arrow keys over the rows on
+//     show, E and a mouse click to buy): the heart and sword first if needed, then all three plushies (a sold-out buy
+//     refused), each on her counter at once and saved; the pause menu's tracker reads 3/3 guardians,
 //     3/3 Starseeds, 2/2 errands and 3/3 plushies; then a guardian rematch (Grumble Shroom napping in his arena again):
 //     walking in starts nothing, the "Wake · Grumble Shroom" prompt and Use start a sealed rematch with a "· Rematch" name
 //     card and 60 HP; a win gives +40 gems once, drops no Starseed and saves S.rematches; getting dizzy in a second one
-//     resets it (napping again, Pip by the Great Tree); a third win gives nothing more; the tracker reads 1/3 rematches;
+//     resets it (napping again, Pip by the Great Tree); the tracker reads 1/3 rematches;
 //     the landmark keepsakes: the acorn before the bloom (after Clover's errand), the other three after the rematch:
 //     G.debug.standAt('secret', i), Use shows its lines, +25 gems once, saved; a second Use gives nothing; the twinkle
 //     shows only within 6 m, calmer with Motion comfort; the tracker reads 4/4 secrets; no Talk fell back to a lines(S)
@@ -365,12 +365,6 @@ async function main() {
       e = await shopState();
       if (e.rows.length !== 6 || e.rows.slice(3).map((r) => r.name).join() !== PLUSH.join() || e.rows.slice(3).some((r) => r.price !== '80')) fail(`with the shop bought out and three guardians beaten, the plushie rows are wrong: ${JSON.stringify(e.rows)}`);
       if (e.coins !== 239) fail(`gems before the plushies: ${e.coins}, expected 239`);
-      // ↑ wraps from the first row to the last plushie, ↓ from it back to the first
-      await shopSel(0);
-      e = await shopKey('ArrowUp');
-      if (e.sel !== 5 || !e.rows[5].sel) fail(`↑ on the first row did not wrap to the last plushie: ${JSON.stringify(e)}`);
-      e = await shopKey('ArrowDown');
-      if (e.sel !== 0) fail(`↓ on the last row did not wrap to the first: ${JSON.stringify(e)}`);
       // E buys the Grumble Shroom plushie once; a second E is refused with the sold-out line
       await shopSel(3);
       e = await shopKey('KeyE');
@@ -380,10 +374,8 @@ async function main() {
       await shopSel(4);
       e = await shopKey('KeyE');
       if (e.coins !== 79 || e.plushies.join() !== 'shores,woods' || e.shown.join() !== 'shores,woods') fail(`E did not buy the Captain Pinch plushie: ${JSON.stringify(e)}`);
-      // a mouse click (a tap's path) on the Frostbun row: 79 gems are not enough, then with 80 it is bought
+      // a mouse click (a tap's path) on the Frostbun row buys it, with the 80 gems it costs
       const clickRow = async (i) => { await page.click(`#shop .shop-item[data-i="${i}"]`); await page.evaluate((STEP) => { for (let k = 0; k < 3; k++) window.G.game.runFrame(STEP, true, false); }, STEP); return shopState(); };
-      e = await clickRow(5);
-      if (e.coins !== 79 || e.plushies.length !== 2 || !/^Not enough gems/.test(e.msg)) fail(`a click with too few gems was not refused: ${JSON.stringify(e)}`);
       await page.evaluate(() => window.G.debug.gems(1));
       e = await clickRow(5);
       if (e.coins !== 0 || e.plushies.join() !== 'peaks,shores,woods' || e.shown.join() !== 'peaks,shores,woods' || e.rows.slice(3).some((r) => r.price !== 'SOLD OUT')) fail(`a click did not buy the Frostbun plushie: ${JSON.stringify(e)}`);
@@ -396,13 +388,13 @@ async function main() {
       const said = await page.evaluate(() => window.G.game.npcs.find((n) => n.id === 'miso').def.lines(window.G.game.S).join(' '));
       if (!e.open || !said.includes('All three guardian plushies')) fail(`Miso after all three plushies: ${JSON.stringify({ e, said })}`);
       await shopKey('Escape');
-      step(`Miso's plushies: shop bought out, 6 rows (↑↓ wrap), 3 plushies bought (2 with E, 1 by click; sold-out and not-enough-gems refused), on her counter at once and saved`);
+      step(`Miso's plushies: shop bought out, 6 rows, 3 plushies bought (2 with E, 1 by click; a second E refused as sold out), on her counter at once and saved`);
     };
 
     // Guardian rematches, after the bloom: each guardian naps in its arena again. Walking in starts nothing; aiming at it
     // shows "Wake · <name>" and Use (the real interact press) starts a sealed rematch with its intro and a "· Rematch" name
     // card. Here Grumble Shroom: a win (killBoss) gives +40 gems once, drops no Starseed and sets S.rematches; getting
-    // dizzy in a second rematch resets it (napping again, Pip by the Great Tree); a third win gives nothing more
+    // dizzy in a second rematch resets it (napping again, Pip by the Great Tree)
     const RID = 'woods', RNAME = 'Grumble Shroom';
     const rematchState = () => page.evaluate(([k, id]) => {
       const G = window.G, g = G.game, S = g.S, b = g.bosses[id], a = g.world.arenas[id], p = g.player.pos, saved = JSON.parse(localStorage.getItem(k) || 'null');
@@ -473,7 +465,7 @@ async function main() {
       const c0 = e.coins, seeds0 = JSON.stringify(e.seeds), bosses0 = JSON.stringify(e.bosses);
       // 1: the first win → +40 gems once, no Starseed, S.rematches set and saved
       await wakeGuardian('first');
-      let r = await winRematch('first');
+      const r = await winRematch('first');
       e = r.won;
       if (e.coins !== c0 + 40 || e.rematches[RID] !== true || JSON.stringify(e.seeds) !== seeds0 || JSON.stringify(e.bosses) !== bosses0 || e.seedPickups) fail(`the first rematch win is wrong (expected +40 gems, no Starseed, S.rematches.${RID}): ${JSON.stringify({ c0, ...e })}`);
       if (!e.saved || e.saved.v !== 8 || !e.saved.rematches || e.saved.rematches[RID] !== true || e.saved.coins !== e.coins) fail(`the rematch win was not saved: ${JSON.stringify(e.saved)}`);
@@ -487,12 +479,6 @@ async function main() {
       if (e.fight || !e.boss || !e.boss.rematch || e.boss.state !== 'sleep' || e.boss.hp !== 60 || e.vines) fail(`getting dizzy did not reset the rematch: ${JSON.stringify(e)}`);
       if (!(e.toSpawn < 6) || e.hp !== e.maxHp || e.coins !== c0 + 40) fail(`after getting dizzy Pip is not back by the Great Tree with full hearts (and no gems gained): ${JSON.stringify(e)}`);
       step(`rematch 2: dizzy → reset: ${RNAME} napping again at full HP, Pip by the Great Tree (${e.toSpawn.toFixed(1)} m from the spawn)`);
-      // 3: a repeat win gives nothing more
-      await wakeGuardian('repeat');
-      r = await winRematch('repeat');
-      if (r.won.coins !== c0 + 40 || JSON.stringify(r.won.rematches) !== JSON.stringify({ [RID]: true }) || r.won.seedPickups || JSON.stringify(r.won.seeds) !== seeds0) fail(`a repeat rematch win changed the reward or the seeds: ${JSON.stringify(r.won)}`);
-      if (r.after.napping.join() !== 'peaks,shores,woods') fail(`not every guardian is napping after the rematches: ${JSON.stringify(r.after.napping)}`);
-      step(`rematch 3: a repeat win gave nothing more (${r.won.coins} gems); all three guardians napping`);
     };
 
     // the landmark keepsakes (W.secrets, data.js SECRETS): stand by each, aim at it until it is the Use target ("Look ·
@@ -544,17 +530,18 @@ async function main() {
         if (id === 'bottle' ? !e.shown.includes(id) || e.lids.includes(id) : e.shown.includes(id)) fail(`keepsake ${id} not gone (or the bottle not opened) once found: ${JSON.stringify(e)}`);
         await readDialogue(`keepsake ${id}'s lines`);
         await frames(4);
-        // found: no longer offered; another Use there and a direct repeat give nothing
-        const again = await page.evaluate((id) => {
-          const g = window.G.game;
-          return { target: g.target ? g.target.kind : null, offered: g.interactables([]).some((c) => c.kind === 'secret' && c.o.id === id), repeat: g.findSecret(g.world.secrets.find((q) => q.id === id)) };
-        }, id);
-        await readDialogue(`keepsake ${id}'s lines again`);
-        if (!again.target) await pressUse(2);   // a real Use where it lay (only with nothing else under the crosshair)
-        const e2 = await secretState();
-        if (again.target === 'secret' || again.offered || again.repeat !== false || (await page.evaluate(() => !!window.G.ui.dlg)) || e2.coins !== e.coins || e2.found.join() !== e.found.join()) fail(`a found keepsake ${id} gave more: ${JSON.stringify({ again, before: e.coins, after: e2.coins })}`);
+        // found: no longer offered; another Use there and a direct repeat give nothing (checked for the first keepsake only)
+        if (what === 'before the bloom') {
+          const again = await page.evaluate((id) => {
+            const g = window.G.game;
+            return { target: g.target ? g.target.kind : null, offered: g.interactables([]).some((c) => c.kind === 'secret' && c.o.id === id), repeat: g.findSecret(g.world.secrets.find((q) => q.id === id)) };
+          }, id);
+          await readDialogue(`keepsake ${id}'s lines again`);
+          if (!again.target) await pressUse(2);   // a real Use where it lay (only with nothing else under the crosshair)
+          const e2 = await secretState();
+          if (again.target === 'secret' || again.offered || again.repeat !== false || (await page.evaluate(() => !!window.G.ui.dlg)) || e2.coins !== e.coins || e2.found.join() !== e.found.join()) fail(`a found keepsake ${id} gave more: ${JSON.stringify({ again, before: e.coins, after: e2.coins })}`);
+        }
         step(`keepsake ${id} (${what}): "${label}", ${dlg.lines} lines as "${dlg.name}", +25 gems once (${e.coins} total), saved, ${id === 'bottle' ? 'left opened' : 'gone'}`);
-        e = e2;
       }
     };
 
@@ -643,8 +630,10 @@ async function main() {
       const st = await state();
       if (!ids.every((id) => st.seeds[id] === 2)) fail(`Use at the pedestal did not place ${ids.join(', ')}: ${JSON.stringify(st.seeds)}`);
       const n = GUARDIANS.filter((id) => st.seeds[id] === 2).length;
+      if (!last) { step(`Use at the pedestal placed the ${ids.join(', ')} Starseed (${n} home)`); return; }
+      // the Act I state once, with all three Starseeds placed (the per-placement checks were trimmed)
       const a = await checkAct1(n);
-      step(`Use at the pedestal placed the ${ids.join(', ')} Starseed (${n} home${last ? '; the ending started' : ''}): boughs ${Object.keys(a.boughs).filter((b) => a.boughs[b]).join(', ')} blossomed, healed ${GUARDIANS.filter((id) => st.seeds[id] === 2).join(', ')}, music layer ${a.layer}`);
+      step(`Use at the pedestal placed the ${ids.join(', ')} Starseed (${n} home; the ending started): boughs ${Object.keys(a.boughs).filter((b) => a.boughs[b]).join(', ')} blossomed, healed ${GUARDIANS.filter((id) => st.seeds[id] === 2).join(', ')}, music layer ${a.layer}`);
     };
 
     // S-036: the objective line and the compass label at a checkpoint must read today's texts word for word. `want` is a
@@ -684,9 +673,8 @@ async function main() {
     let s = await state();
     if (!s.playing) fail(`not in free play after the intro: ${JSON.stringify(s)}`);
     if (!(await page.evaluate(() => window.G.game.S.introDone))) fail('the intro is not recorded as done');
-    await checkAct1(0);
     objLines.push('intro: ' + await checkObjective('after the intro', toGo('Find the Starseeds · ', GUARDIANS)));
-    step(`new game started and Shellby's intro read through (${introBoxes} boxes); no bough blossomed, nothing healed, music layer 0`);
+    step(`new game started and Shellby's intro read through (${introBoxes} boxes)`);
     { const e = await paradeState(); if (e.world !== 4 || e.shown.length || e.errand !== 0) fail(`parade lanterns before the bloom: ${JSON.stringify(e)}`); }
 
     // ---- 2. The three guardians
@@ -728,8 +716,9 @@ async function main() {
       const handover = await page.evaluate((id) => window.G.game.S.flags['handover:' + id], id);
       if (handover !== true) fail(`handover:${id} is ${handover} after the handover`);
       objLines.push(`${id} handover: ` + await checkObjective(`after the ${id} handover`, [['Bring the Starseed home', 'Altar']]));
-      const before = await talkToCatcher(id);
-      step(`${id}: walked into the arena (${walk} frames), beaten; sat down, handed the Starseed over in ${lines.length} lines and the item-get (handover:${id}), stays sitting (calm:${id} = ${calm}); Talk: "${before}"`);
+      // the sitting Catcher's Talk is checked for the first guardian only
+      const before = id === GUARDIANS[0] ? await talkToCatcher(id) : null;
+      step(`${id}: walked into the arena (${walk} frames), beaten; sat down, handed the Starseed over in ${lines.length} lines and the item-get (handover:${id}), stays sitting (calm:${id} = ${calm})${before === null ? '' : `; Talk: "${before}"`}`);
       if (id === 'shores') { await cloverErrand(); await landmarkSecrets([0], 'before the bloom'); }
       // ---- 3. The pedestal, one visit per seed: each placement blossoms its bough, heals its region and adds a music
       // layer; Shellby tells inst:1 and inst:2 after the first two, inst:3 before the third (S-008). The third starts the

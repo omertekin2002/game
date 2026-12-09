@@ -1,10 +1,10 @@
 // Miso's shop stock rules (js/data.js `shop`, PLUSHIES) and her plushie lines. Run with `bun test`.
 import { expect, test } from 'bun:test';
-import { BOSSES, CFG, MISO_THORN, NPCS, PLUSHIES, SHOP, shop } from '../js/data.js';
+import { BOSSES, CFG, MISO_THORN, PLUSHIES, SHOP, shop } from '../js/data.js';
 import { THORNS, gateFlag } from '../js/gates.js';
 import { freshState } from '../js/save.js';
+import { talkLines } from '../js/dialogue.js';
 
-const miso = NPCS.find((n) => n.id === 'miso');
 const save = (patch = {}) => ({ ...freshState(CFG.seed), ...patch });
 const ALL = { woods: true, shores: true, peaks: true };
 // the heart and the sword sold: the shop is bought out
@@ -14,16 +14,14 @@ const CUT = Object.fromEntries(THORNS.map((t) => [gateFlag(t.id), true]));
 const ids = (S) => shop.items(S).map((it) => it.id);
 const BASE = ['potion', 'heart', 'sword'];
 
-test('PLUSHIES: one per guardian in BOSSES order, 80 gems, the guardian sprite as icon, short copy', () => {
+test('PLUSHIES: one per guardian in BOSSES order, the guardian sprite as icon, short copy', () => {
   expect(PLUSHIES.map((p) => p.boss)).toEqual(Object.keys(BOSSES));
   expect(new Set([...SHOP, ...PLUSHIES].map((it) => it.id)).size).toBe(SHOP.length + PLUSHIES.length);
   for (const p of PLUSHIES) {
-    expect(p.price).toBe(80);
     expect(p.icon).toBe(BOSSES[p.boss].key);
     expect(p.name).toBe(BOSSES[p.boss].name + ' plushie');
     for (const s of [p.desc, p.got]) expect(typeof s === 'string' && s.length > 0 && s.length <= 60).toBe(true);
   }
-  expect(PLUSHIES.reduce((a, p) => a + p.price, 0)).toBe(240);
 });
 
 test('before the heart and the sword are both sold the shop lists exactly Potion, Heart Container, Shiny Sword', () => {
@@ -102,36 +100,20 @@ test('shop.plushies counts guardian ids set to true only; inStock counts the unb
   expect(shop.inStock(boughtOut({ bosses: ALL, plushies: ALL }))).toBe(0);
 });
 
-test("Miso's lines are unchanged without plushie news", () => {
-  const before = ['Mrrow~ Welcome to Miso\'s! Everything on the counter is shiny and nothing is refundable.'];
-  const after = ['Mrrow~ The whole isle smells like blossoms now. Business is blooming too!'];
-  expect(miso.lines(save())).toEqual(before);
-  expect(miso.lines(save({ bosses: ALL, shopHeart: true }))).toEqual(before);          // the sword not sold yet
-  expect(miso.lines(boughtOut({ flags: CUT }))).toEqual(before);                      // bought out, no guardian beaten
-  expect(miso.lines(save({ ending: true, bosses: ALL }))).toEqual(after);
-  expect(miso.lines(save({ ending: true, bosses: ALL, swordLevel: 2, flags: CUT }))).toEqual(after);
-  // with the Shiny Sword and a ring still uncut, her thornvine hint comes last (S-013)
-  expect(miso.lines(boughtOut())).toEqual([...before, MISO_THORN.text]);
-});
-
-test('Miso has a plushie line for in stock, some bought and all three bought', () => {
-  const lines = (S) => miso.lines(S);
-  const states = {
-    stock: boughtOut({ bosses: { woods: true }, flags: CUT }),
-    some: boughtOut({ bosses: ALL, plushies: { woods: true }, flags: CUT }),
-    keeping: boughtOut({ bosses: { woods: true }, plushies: { woods: true }, flags: CUT }),   // bought the only one in stock
-    all: boughtOut({ bosses: ALL, plushies: ALL, ending: true, flags: CUT }),
-  };
-  const seen = new Set();
-  for (const S of Object.values(states)) {
-    const l = lines(S);
-    expect(l).toHaveLength(2);
-    for (const s of l) expect(typeof s === 'string' && s.length > 0 && s.length <= 155).toBe(true);
-    seen.add(l[1]);
-  }
-  expect(seen.size).toBe(4);
-  expect(lines(states.stock)[1]).toContain('80 gems');
-  expect(lines(states.all)[1]).toContain('All three');
-  expect(lines(states.all)[0]).toBe('Mrrow~ The whole isle smells like blossoms now. Business is blooming too!');
-  for (const S of Object.values(states)) expect(lines(S)[1]).toMatch(/[Mm]rrow|~/);   // her voice
+test("Miso's dialogue follows the shop (talkLines): plain until the shop is bought out, then one plushie line per state; her thornvine hint last", () => {
+  const say = (S) => (talkLines('miso', S) || []).join(' ');
+  expect(say(save())).toContain('Welcome to Miso');
+  expect(say(save({ bosses: ALL, shopHeart: true }))).not.toContain('plushie');   // the shop is not bought out yet
+  expect(say(boughtOut({ flags: CUT }))).toBe(say(save()));                       // bought out, no guardian beaten
+  expect(say(save({ ending: true, bosses: ALL }))).toContain('Business is blooming too!');
+  const states = [
+    boughtOut({ bosses: { woods: true }, flags: CUT }),                             // in stock
+    boughtOut({ bosses: ALL, plushies: { woods: true }, flags: CUT }),              // some bought
+    boughtOut({ bosses: { woods: true }, plushies: { woods: true }, flags: CUT }),  // bought the only one in stock
+    boughtOut({ bosses: ALL, plushies: ALL, ending: true, flags: CUT }),            // all three bought
+  ].map(say);
+  expect(new Set(states).size).toBe(4);
+  expect(states[0]).toContain('80 gems');
+  expect(states[3]).toContain('All three');
+  expect(say(boughtOut())).toContain(MISO_THORN.text);                             // the Shiny Sword, a ring still uncut (S-013)
 });

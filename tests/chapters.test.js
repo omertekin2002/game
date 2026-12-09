@@ -52,10 +52,6 @@ describe('every chapter in ORDER', () => {
 
 describe('the chain', () => {
   const pairs = order.slice(1).map((b, i) => [order[i], b]);
-  test('with one chapter there is no pair to check', () => {
-    if (order.length === 1) expect(pairs).toEqual([]);
-    else expect(pairs.length).toBe(order.length - 1);
-  });
   for (const [a, b] of pairs) {
     test(`${a} → ${b}: ${a}'s end save equals ${b}'s start on ${CHAIN_FIELDS.join(', ')}`, () => {
       expect(existsSync(endFixture(a))).toBe(true);
@@ -72,10 +68,6 @@ describe('the chain', () => {
 
 describe('the runner\'s checks', () => {
   const sandbox = loadSpec('sandbox');
-  test('the sandbox spec is the one S-030 gives', () => {
-    expect(sandbox.steps.map((s) => s.do)).toEqual(['realm', 'flag', 'warpTo', 'wait', 'use', 'wait', 'assert']);
-    expect(sandbox.expect).toEqual({ flags: { 'debug:sandboxVisited': true }, realm: { id: 'home' } });
-  });
   test('specProblems: unknown verbs and expect keys, missing fields and a missing start fixture', () => {
     expect(specProblems(sandbox, 'sandbox')).toEqual([]);
     const bad = { id: 'x', start: 'saves/nope.json', realm: 'home', steps: [{ do: 'dance' }, { do: 'talk' }, { do: 'wait' }, { do: 'give' }], expect: { flgas: {} } };

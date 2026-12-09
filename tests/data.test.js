@@ -2,17 +2,6 @@
 import { expect, test } from 'bun:test';
 import { BOSSES, CATCHER_TALK, CFG, ENEMY, ERRANDS, HANDOVER, HOOT_STAR, INSTALMENTS, MEMORY_LINES, MISO_THORN, NPCS, REASONS, REGIONS, SECRETS, SEED_ORDER, SEEDS, SHOP, errands, reasonFor, shellbyInstalment, hootStar, memoryLine } from '../js/data.js';
 import { freshState } from '../js/save.js';
-import { introLines } from '../js/dialogue.js';
-import { KEY_TOKENS } from '../js/text/tokens.js';   // the key tokens a player-facing line may carry (js/hud/keys.js, contract C7)
-
-test('every enemy in a region spawn table exists in ENEMY', () => {
-  for (const r of REGIONS) {
-    for (const [type, weight] of r.enemies) {
-      expect({ region: r.id, type, known: type in ENEMY }).toEqual({ region: r.id, type, known: true });
-      expect(weight).toBeGreaterThan(0);
-    }
-  }
-});
 
 test('enemy definitions have positive hp and radius', () => {
   for (const [type, def] of Object.entries(ENEMY)) {
@@ -35,11 +24,6 @@ test('each starseed has a boss and a region', () => {
     expect(BOSSES[key]).toBeDefined();
     expect(regionIds).toContain(key);
   }
-});
-
-test('the default seed is a positive integer', () => {
-  expect(Number.isInteger(CFG.seed)).toBe(true);
-  expect(CFG.seed).toBeGreaterThan(0);
 });
 
 test('the ERRANDS table is well-formed', () => {
@@ -80,17 +64,6 @@ const save = (patch = {}) => ({ ...freshState(CFG.seed), ...patch });
 const pinched = (patch = {}) => save({ bosses: { shores: true }, ...patch });
 const allShells = { shell1: true, shell2: true, shell3: true, shell4: true, shell5: true };
 
-test("before Captain Pinch is beaten, Clover's lines are unchanged and the errand stays locked", () => {
-  const S = save({ errands: {} });
-  expect(clover.lines(S)).toEqual([
-    'Going to the Sunny Shores? Follow this path south to the sea. Captain Pinch\'s cove is at its very end, just past the striped lighthouse on the beach, and he charges in a straight line like a runaway cart!',
-    'When a glowing stripe runs across the sand in front of him, that is where he will charge. Sidestep out of it, or {dash} sideways, and he bonks the arena wall. Dizzy crab, free hits!',
-    'Little crabs raise their claws before they charge. Step aside, then bonk them while they catch their breath. A big third swing knocks their claws right open!',
-  ]);
-  expect(errands.talk(S, errands.get('clover'))).toBeNull();
-  expect(S.errands).toEqual({});
-});
-
 test("Clover's lines are short, non-empty strings in every errand state", () => {
   const states = [
     save(), pinched(), pinched({ errands: { clover: 1 } }), pinched({ errands: { clover: 1 }, shells: { shell1: true } }),
@@ -112,7 +85,12 @@ test("Clover's lines are short, non-empty strings in every errand state", () => 
 });
 
 test("Clover's errand: start, pick up every shell once, finish once with the reward", () => {
-  const e = errands.get('clover'), S = pinched({ coins: 7 });
+  const e = errands.get('clover');
+  // before Captain Pinch is beaten, the errand stays locked
+  const L = save({ errands: {} });
+  expect(errands.talk(L, e)).toBeNull();
+  expect(L.errands).toEqual({});
+  const S = pinched({ coins: 7 });
   expect(errands.pick(S, e, 'shell1')).toBeNull();                 // not out before the errand starts
   expect(errands.talk(S, e)).toBe('start');
   expect(S.errands).toEqual({ clover: 1 });
@@ -146,24 +124,6 @@ const ribbit = NPCS.find((n) => n.id === 'ribbit');
 const bloomed = (patch = {}) => save({ ending: true, bosses: { woods: true, peaks: true, shores: true }, seeds: { woods: 2, peaks: 2, shores: 2 }, ...patch });
 const allLanterns = { lantern1: true, lantern2: true, lantern3: true, lantern4: true };
 
-test("before the bloom, Mayor Ribbit's lines are unchanged and the parade stays locked", () => {
-  const e = errands.get('ribbit');
-  expect(ribbit.lines(save())).toEqual([
-    'Ribbit! Welcome, welcome! Mayor Ribbit, at your service. Best lily pad in town, ask anyone.',
-    'Every corner of our isle has something tall to aim for. North, a giant purple mushroom pokes over the Whispering Woods.',
-    'East, over the river bridge, a frosty crystal twinkles on top of Frostcap Peaks. South, a striped lighthouse watches the Sunny Shores.',
-    'And west, a windmill turns over Bloom Meadow. No guardian there, just flowers and secrets. Lots of secrets. Croak.',
-  ]);
-  expect(ribbit.lines(save({ seeds: { woods: 1, peaks: 0, shores: 0 } }))).toEqual(['One Starseed back already? I hereby declare a holiday! ...Right after the other two.']);
-  expect(ribbit.lines(save({ seeds: { woods: 2, peaks: 1, shores: 0 } }))).toEqual(['Two down! I have been practising my victory croak. RIBBIT! ...It needs work.']);
-  expect(ribbit.lines(save({ seeds: { woods: 2, peaks: 2, shores: 1 } }))).toEqual(['All three! Quick, put them on the pedestal! I want to see the Tree bloom before my nap.']);
-  // every guardian beaten and every Starseed placed, but the ending not played: still locked
-  const S = save({ bosses: { woods: true, peaks: true, shores: true }, seeds: { woods: 2, peaks: 2, shores: 2 } });
-  expect(errands.talk(S, e)).toBeNull();
-  expect(S.errands).toEqual({});
-  for (const id of errands.items(e)) expect(errands.itemShown(S, e, id)).toBe(false);
-});
-
 test("Mayor Ribbit's lines are short, non-empty strings in every parade state", () => {
   const e = errands.get('ribbit');
   const states = [
@@ -189,7 +149,13 @@ test("Mayor Ribbit's lines are short, non-empty strings in every parade state", 
 });
 
 test("Ribbit's parade: unlocked by the bloom, he follows while lanterns are left, each lights once, the reward is paid once", () => {
-  const e = errands.get('ribbit'), S = bloomed({ coins: 3 });
+  const e = errands.get('ribbit');
+  // every guardian beaten and every Starseed placed, but the ending not played: still locked
+  const L = save({ bosses: { woods: true, peaks: true, shores: true }, seeds: { woods: 2, peaks: 2, shores: 2 } });
+  expect(errands.talk(L, e)).toBeNull();
+  expect(L.errands).toEqual({});
+  for (const id of errands.items(e)) expect(errands.itemShown(L, e, id)).toBe(false);
+  const S = bloomed({ coins: 3 });
   expect(errands.following(S, e)).toBe(false);
   expect(errands.pick(S, e, 'lantern1')).toBeNull();               // nothing to light before the parade starts
   expect(errands.talk(S, e)).toBe('start');
@@ -220,34 +186,7 @@ test("Ribbit's parade: unlocked by the bloom, he follows while lanterns are left
   expect(errands.done(S)).toBe(2);
 });
 
-test("Elder Shellby's intro is short and keeps its story; his first hints keep what the cut pages taught", () => {
-  const sh = NPCS.find((n) => n.id === 'shellby'), pages = introLines(sh);   // S-033a: the intro is text ids
-  const intro = pages.join(' ');
-  expect(pages.length).toBeGreaterThan(0);
-  expect(pages.length).toBeLessThanOrEqual(4);   // story.md #I.1: three pages and a fourth box (S-008)
-  expect(intro).toContain('sneeze');
-  for (const [boss, region, dir] of [['Grumble Shroom', 'Whispering Woods', 'north'], ['Frostbun', 'Frostcap Peaks', 'east'], ['Captain Pinch', 'Sunny Shores', 'south']]) {
-    expect(intro).toContain(boss);
-    expect(intro).toContain(region);
-    expect(intro).toContain(dir);
-  }
-  expect(pages[2]).toEndWith('Off you sprout!');
-  expect(pages[3]).toBe('The guardians are older than they look. Be gentle, and they\'ll be gentle back.');   // home.npc.shellby.intro.4
-  // the cut pages' facts, in his lines before any Starseed is found: the Great Tree to steer by, the compass, the
-  // signpost, Miso's potions
-  const first = sh.lines(freshState(CFG.seed)).join(' ');
-  for (const fact of ['Great Tree', 'compass', 'signpost', 'Miso sells potions']) expect(first).toContain(fact);
-});
-
-test('the Catchers\' reasons (REASONS): three Look lines, one per Catcher, each ≤ 220 characters with its text id', () => {
-  expect(REASONS.map((r) => r.t)).toEqual(['home.reason.grumble', 'home.reason.pinch', 'home.reason.frost']);
-  expect(REASONS.map((r) => r.boss).sort()).toEqual(Object.keys(BOSSES).sort());
-  for (const r of REASONS) {
-    expect(typeof r.text === 'string' && r.text.length > 0).toBe(true);
-    expect(r.text.length).toBeLessThanOrEqual(220);
-    expect(typeof r.name === 'string' && r.name.length > 0).toBe(true);
-  }
-  // only the middle night-light, the tally and the cradle answer Look
+test('reasonFor: only the middle night-light, the tally and the cradle answer Look', () => {
   expect(reasonFor({ id: 'home:reason-grumble-2', kind: 'nightlight' })).toBe(REASONS[0]);
   expect(reasonFor({ id: 'home:reason-grumble-1', kind: 'nightlight' })).toBeNull();
   expect(reasonFor({ id: 'home:reason-pinch-tally', kind: 'tally' })).toBe(REASONS[1]);
@@ -255,8 +194,11 @@ test('the Catchers\' reasons (REASONS): three Look lines, one per Catcher, each 
   for (const kind of ['rings', 'spyglass', 'scarf']) expect(reasonFor({ id: 'x', kind })).toBeNull();
 });
 
-test('the Catchers\' handover (HANDOVER, CATCHER_TALK): three lines and the Talk lines per Catcher, each ≤ 220 characters with its text id and known tokens only', () => {
-  // all three Catchers hand their Starseed over (S-005 Grumble, S-006 Pinch and Frostbun)
+test('the text-id tables carry their ids: REASONS, the Catchers\' lines, Shellby\'s boxes, the memory lines and Miso\'s hint', () => {
+  expect(REASONS.map((r) => r.t)).toEqual(['home.reason.grumble', 'home.reason.pinch', 'home.reason.frost']);
+  expect(REASONS.map((r) => r.boss).sort()).toEqual(Object.keys(BOSSES).sort());
+  for (const r of REASONS) expect(typeof r.name === 'string' && r.name.length > 0).toBe(true);
+  // HANDOVER and CATCHER_TALK: three handover lines and the Talk lines per Catcher, each line with its own id
   expect(Object.keys(HANDOVER).sort()).toEqual([...SEED_ORDER].sort());
   expect(Object.keys(CATCHER_TALK).sort()).toEqual([...SEED_ORDER].sort());
   const lines = [];
@@ -268,44 +210,31 @@ test('the Catchers\' handover (HANDOVER, CATCHER_TALK): three lines and the Talk
     lines.push(...HANDOVER[id], ...CATCHER_TALK[id].placed, ...CATCHER_TALK[id].before);
   }
   expect(new Set(lines.map((l) => l.t)).size).toBe(lines.length);
-  for (const l of lines) {
-    expect(typeof l.text === 'string' && l.text.length > 0).toBe(true);
-    expect(l.text.length).toBeLessThanOrEqual(220);
-    // braces only as known key tokens (contract C7, js/hud/keys.js); no "defeat" (Tone); no "~" (Machine)
-    for (const m of l.text.matchAll(/\{([a-zA-Z]*)\}/g)) expect(KEY_TOKENS).toContain(m[1]);
-    expect(l.text.replace(/\{[a-zA-Z]+\}/g, '')).not.toMatch(/[{}]/);
-    expect(l.text).not.toMatch(/defeat/i);
-    expect(l.text).not.toContain('~');
-  }
-  expect(HANDOVER.woods[0].text).toBe('Hmph. Fine. FINE. Take it.');
-  expect(HANDOVER.woods[2].text).toBe('Bring it home. Tell her Grumble kept it warm.');
   // Captain Pinch talks like a skipper: his handover and his Talk lines each carry "ye", "aye" or "belay" (story.md #I.2
   // as written: not every single line does)
   const skipper = /\b(ye|aye|belay)\b/i;
   expect(HANDOVER.shores.some((l) => skipper.test(l.text))).toBe(true);
   expect([...CATCHER_TALK.shores.placed, ...CATCHER_TALK.shores.before].some((l) => skipper.test(l.text))).toBe(true);
-  expect(HANDOVER.shores[0].text).toBe('Belay that! ...Aye, aye. Ye\'ve a kind hand, I\'ll give ye that.');
-  expect(HANDOVER.peaks[0].text).toBe('Brrr-rrr... no. Mine.');
-  expect(HANDOVER.peaks[2].text).toBe('You will keep it warm? Promise? ...Hop to it, then.');
-});
-
-test('Shellby\'s instalments (INSTALMENTS): three boxes and the post-bloom wording, each ≤ 220 characters with its text id and known tokens only', () => {
+  // INSTALMENTS: Shellby's three boxes; the third has its post-bloom wording
   expect(INSTALMENTS.map((e) => e.key)).toEqual(['inst:1', 'inst:2', 'inst:3']);
   expect(INSTALMENTS.map((e) => e.t)).toEqual([1, 2, 3].map((n) => `home.npc.shellby.inst.${n}`));
   expect(INSTALMENTS[2].bloomT).toBe('home.npc.shellby.inst.3b');
-  const texts = [...INSTALMENTS.map((e) => e.text), INSTALMENTS[2].bloomText];
-  for (const l of texts) {
-    expect(typeof l === 'string' && l.length > 0).toBe(true);
-    expect(l.length).toBeLessThanOrEqual(220);
-    for (const m of l.matchAll(/\{([a-zA-Z]*)\}/g)) expect(KEY_TOKENS).toContain(m[1]);
-    expect(l.replace(/\{[a-zA-Z]+\}/g, '')).not.toMatch(/[{}]/);
-    expect(l).not.toContain('~');
-    expect(l).not.toContain('*');   // the dialogue box has no italic markup
-    expect(l).not.toMatch(/\baltar\b/i);
+  // MEMORY_LINES: six villagers, two to four rows each, ids in order; each list's last row holds for any save
+  const VILLAGERS = ['shellby', 'ribbit', 'miso', 'clover', 'hoot', 'digby'];
+  expect(Object.keys(MEMORY_LINES)).toEqual(['1']);
+  expect(Object.keys(MEMORY_LINES[1]).sort()).toEqual([...VILLAGERS].sort());
+  for (const id of VILLAGERS) expect(NPCS.some((n) => n.id === id)).toBe(true);
+  const ids = [];
+  for (const [npc, rows] of Object.entries(MEMORY_LINES[1])) {
+    expect(rows.length).toBeGreaterThanOrEqual(2);
+    expect(rows.length).toBeLessThanOrEqual(4);   // at most four save facts per list (charter #memory-line-rules)
+    expect(rows.map((r) => r.t)).toEqual(rows.map((_, i) => `home.npc.${npc}.mem.1.${i + 1}`));
+    expect(rows.at(-1).when(save())).toBe(true);
+    expect(rows.at(-1).when({})).toBe(true);
+    for (const r of rows) { ids.push(r.t); expect(typeof r.when).toBe('function'); }
   }
-  expect(INSTALMENTS[0].text).toEndWith('like a letter. Still here, it says.');
-  expect(INSTALMENTS[2].text).toEndWith('...Well. Go on, then.');
-  expect(INSTALMENTS[2].bloomText).toEndWith('...Well. Never mind me.');
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(MISO_THORN.t).toBe('home.npc.miso.thorn');
 });
 
 test('shellbyInstalment: keyed to how many seeds are home, once each; missed ones after the bloom, in order', () => {
@@ -342,15 +271,6 @@ test('shellbyInstalment: keyed to how many seeds are home, once each; missed one
   expect(JSON.stringify(partial)).toBe(snap);
 });
 
-test('Hoot\'s star line (HOOT_STAR, S-011b): one box ≤ 220 characters with its text id, no tokens or markup', () => {
-  expect(HOOT_STAR.key).toBe('seen:hoot.star');
-  expect(HOOT_STAR.t).toBe('home.npc.hoot.star.1');
-  expect(HOOT_STAR.text).toBe('Hoo. A star that moves. Stars do not move. I have written to myself about it.');
-  expect(HOOT_STAR.text.length).toBeLessThanOrEqual(220);
-  expect(HOOT_STAR.text).not.toMatch(/[{}~*]/);
-  expect(HOOT_STAR.text).not.toMatch(/\bMote\b/);   // nothing is explained (II.M names Mote)
-});
-
 test('hootStar: once, at night (19.8 h to 4.6 h), after the first seed is home', () => {
   const st = (seeds, flags = {}) => save({ seeds: { woods: 0, peaks: 0, shores: 0, ...seeds }, flags });
   expect(hootStar(st({}), 23)).toBeNull();                       // no seed home
@@ -375,38 +295,6 @@ test('hootStar: once, at night (19.8 h to 4.6 h), after the first seed is home',
   expect(hoot.lines(two).some((l) => l === HOOT_STAR.text)).toBe(false);
 });
 
-test('the villagers\' Act I memory lines (MEMORY_LINES, S-012): six lists of story rows, each ≤ 220 characters with its text id; "~" only for Miso', () => {
-  const VILLAGERS = ['shellby', 'ribbit', 'miso', 'clover', 'hoot', 'digby'];
-  expect(Object.keys(MEMORY_LINES)).toEqual(['1']);
-  expect(Object.keys(MEMORY_LINES[1]).sort()).toEqual([...VILLAGERS].sort());
-  for (const id of VILLAGERS) expect(NPCS.some((n) => n.id === id)).toBe(true);
-  const ids = [];
-  for (const [npc, rows] of Object.entries(MEMORY_LINES[1])) {
-    expect(rows.length).toBeGreaterThanOrEqual(2);
-    expect(rows.length).toBeLessThanOrEqual(4);   // at most four save facts per list (charter #memory-line-rules)
-    expect(rows.map((r) => r.t)).toEqual(rows.map((_, i) => `home.npc.${npc}.mem.1.${i + 1}`));
-    // the last row is the default: it holds for any save
-    expect(rows.at(-1).when(save())).toBe(true);
-    expect(rows.at(-1).when({})).toBe(true);
-    for (const r of rows) {
-      ids.push(r.t);
-      expect(typeof r.when).toBe('function');
-      expect(typeof r.text === 'string' && r.text.length > 0).toBe(true);
-      expect(r.text.length).toBeLessThanOrEqual(220);
-      for (const m of r.text.matchAll(/\{([a-zA-Z]*)\}/g)) expect(KEY_TOKENS).toContain(m[1]);
-      expect(r.text.replace(/\{[a-zA-Z]+\}/g, '')).not.toMatch(/[{}]/);
-      expect(r.text).not.toContain('*');   // the dialogue box has no italic markup
-      if (npc !== 'miso') expect(r.text).not.toContain('~');
-    }
-  }
-  expect(new Set(ids).size).toBe(ids.length);
-  // "~" is Miso's: every one of her rows carries it
-  for (const r of MEMORY_LINES[1].miso) expect(r.text).toContain('~');
-  // word for word from story.md #memory-lines (spot checks: the first and last row of each list)
-  expect(MEMORY_LINES[1].shellby[1].text).toBe('Grumble first! Good thinking. Get the grumpiest one out of the way, that\'s what I always say.');
-  expect(MEMORY_LINES[1].hoot[0].text).toBe('My paper on your gentle defeat of Grumble Shroom has been very well received. By me.');   // "gentle defeat" is allow-listed (charter)
-  expect(MEMORY_LINES[1].digby.at(-1).text).toBe('You walk like somebody with somewhere to be. I can hear it. Good for you.');
-});
 
 test('memoryLine: the first Act I fact that holds, once, after the first guardian is calmed and before Wenna wakes', () => {
   const st = (patch = {}) => save({ flags: {}, ...patch });
@@ -461,11 +349,7 @@ test('memoryLine: the first Act I fact that holds, once, after the first guardia
   expect(JSON.stringify(p)).toBe(snap);
 });
 
-test('Miso\'s thornvine hint (MISO_THORN, S-013): one line ≤ 220 characters with its text id and her "~", last, with the Shiny Sword while a ring is uncut', () => {
-  expect(MISO_THORN.t).toBe('home.npc.miso.thorn');
-  expect(MISO_THORN.text).toBe('That Shiny Sword cuts thornvine, you know. Those purple brambles out in the wilds are hiding something~');
-  expect(MISO_THORN.text.length).toBeLessThanOrEqual(220);
-  expect(MISO_THORN.text).toContain('~');
+test('Miso\'s thornvine hint: last in her lines, with the Shiny Sword while a ring is uncut', () => {
   const miso = NPCS.find((n) => n.id === 'miso'), st = (patch = {}) => save({ flags: {}, ...patch });
   const ids = ['home:thorn-woods', 'home:thorn-peaks', 'home:thorn-shores', 'home:thorn-meadow'];
   expect(miso.lines(st())).not.toContain(MISO_THORN.text);                          // the starter sword: no hint

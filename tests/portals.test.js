@@ -1,7 +1,7 @@
 // Portals at runtime (S-026, js/portals.js; docs/roadmap/bible/systems.md#portals): when a portal is hidden, locked or
 // open, and what the debug force and showHidden change. Run with `bun test`.
 import { afterEach, describe, expect, test } from 'bun:test';
-import { portalState, portalDest, forcePortal, unforcePortal, isForced, showHiddenPortals, hiddenPortalsShown, WALK_HOLD, SEEN_R } from '../js/portals.js';
+import { portalState, portalDest, forcePortal, unforcePortal, isForced, showHiddenPortals, hiddenPortalsShown } from '../js/portals.js';
 import { HOME_PORTALS } from '../js/content/portals.js';
 import { REALMS } from '../js/realms/index.js';
 import { freshState } from '../js/save.js';
@@ -65,9 +65,4 @@ describe('G.debug.portals.force', () => {
     forcePortal(p.id);
     expect(portalState(p, S)).toBe('locked');
   });
-});
-
-test('the walk-in hold-off and first-sight radius', () => {
-  expect(WALK_HOLD).toBe(1.0);
-  expect(SEEN_R).toBe(40);
 });

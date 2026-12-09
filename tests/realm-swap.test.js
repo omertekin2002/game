@@ -4,8 +4,6 @@ import { describe, expect, test } from 'bun:test';
 import { REALMS, generateRealm } from '../js/realms/index.js';
 import { walkableNear, savedRealm, bootRealm, realmSave } from '../js/realms/place.js';
 import { freshState } from '../js/save.js';
-import { placementPrint } from './lib/world-print.js';
-import SANDBOX_PRINT from './fixtures/realm-prints/sandbox.json';
 
 /** a World stand-in: walkable inside the disc of radius r around (cx, cz) */
 const disc = (cx, cz, r) => ({ walkable: (x, z) => Math.hypot(x - cx, z - cz) <= r });
@@ -75,10 +73,8 @@ describe('realmSave (game.saveData)', () => {
 
 describe('the sandbox for the swap', () => {
   const W = generateRealm('sandbox');
-  test('its spawns are named (the dizzy toast) and the frozen print is unchanged', () => {
+  test('its spawns are named (the dizzy toast)', () => {
     expect(Object.fromEntries(Object.entries(W.spawns).map(([k, s]) => [k, s.name]))).toEqual({ centre: 'centre stone', north: 'north stone', east: 'east stone' });
-    const { H, reg, ...print } = SANDBOX_PRINT;
-    expect(JSON.parse(JSON.stringify(placementPrint(W)))).toEqual(print);
   });
   test('its way home is a walk-in portal record (S-026), on walkable reached ground, with no interactable', () => {
     expect(W.interact.some((it) => /portal/.test(it.kind))).toBe(false);

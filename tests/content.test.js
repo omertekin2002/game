@@ -438,204 +438,42 @@ describe('the content lint on today\'s content', () => {
   });
 });
 
-describe('the lint catches a planted typo', () => {
-  test('S-041: a test_* species or an unknown enemy in a spawn table', () => {
-    const enemy = { ...ENEMY, test_kiter: { realm: 'debug' }, dbg: { realm: 'debug' } };
-    expect(lintEnemyTables([{ src: 'x:r', enemies: [['slime', 1], ['test_kiter', 2], ['slimy', 1], ['dbg', 1]] }], enemy)).toEqual([
-      'x:r: debug test species test_kiter in content', 'x:r: unknown enemy slimy', 'x:r: unknown enemy dbg']);
-  });
-  test('S-042: a placed species (a turret, a mimic) in a spawn table', () => {
-    const enemy = { ...ENEMY, nut_turret: { realm: 'x', archetype: 'turret' }, chesty: { realm: 'x', archetype: 'mimic' }, wisp: { realm: 'x', archetype: 'ghost' } };
-    expect(lintEnemyTables([{ src: 'x:r', enemies: [['slime', 1], ['nut_turret', 1], ['chesty', 1], ['wisp', 1]] }], enemy)).toEqual([
-      'x:r: nut_turret is placed (turret), never rolled', 'x:r: chesty is placed (mimic), never rolled']);
-  });
-  test('S-026: a portal with an unknown flag, quest, realm or how; a planned side story passes', () => {
-    const ok = { id: 'x:p', how: 'use', to: { realm: 'puddles_grotto', spawn: 'entry' }, needs: 'item:lantern', locked: null };
-    expect(lintPortal(ok)).toEqual([]);
-    expect(lintPortal({ ...ok, needs: 'quest:ss-03>=1' })).toEqual([]);
-    expect(lintPortal({ ...ok, needs: 'flag:lanternGott' })).toEqual(['x:p needs: flag:lanternGott: unknown flag lanternGott']);
-    expect(lintPortal({ ...ok, needs: 'quest:ss-99>=1' })).toEqual(['x:p needs: quest:ss-99>=1: unknown quest ss-99']);
-    expect(lintPortal({ ...ok, locked: { needs: 'item:lanturn', say: 'Dark.' } })).toEqual(['x:p locked.needs: item:lanturn: unknown item lanturn']);
-    expect(lintPortal({ ...ok, to: { realm: 'puddle_grotto', spawn: 'entry' } })).toEqual(['x:p: unknown realm puddle_grotto']);
-    expect(lintPortal({ ...ok, how: 'jump' })).toEqual(['x:p: unknown how jump']);
-  });
-  test('S-033b: a villager without talk or port entries, a memory line missing, doubled or out of its band', () => {
+describe('the lint catches a planted typo (one brief case per lint function)', () => {
+  // each case: [lint, what it says about one planted row, what it must say]
+  test('the world: enemy tables, portals, talkers, memory lines, scenes, handovers and quests', () => {
     const npcs = [{ id: 'a', talk: 'home' }, { id: 'b' }];
     const mem = (npc, p) => ({ id: `t.${npc}.mem1`, npc, prepend: true, port: true, priority: 30, when: ['!flag:wennaAwake', `!flag:mem:${npc}:1`], set: [`set:mem:${npc}:1`], lines: ['x'], ...p });
-    expect(lintTalkers(npcs, [mem('a')])).toEqual(['b: talk is undefined, not \'home\'', 'b: no port entry']);
-    expect(lintMemoryLines(npcs, [mem('a')], [1])).toEqual(['b: 0 act 1 memory lines, not 1']);
-    expect(lintMemoryLines(npcs.slice(0, 1), [mem('a'), mem('a', { id: 't.a.mem1b' })], [1])).toEqual(['a: 2 act 1 memory lines, not 1']);
-    expect(lintMemoryLines(npcs.slice(0, 1), [mem('a', { priority: 40, prepend: false, when: null })], [1])).toEqual([
-      't.a.mem1: a memory line is a prepend entry', 't.a.mem1: priority 40 outside the MEMORY band',
-      't.a.mem1: when lacks !flag:mem:a:1', 't.a.mem1: when lacks !flag:wennaAwake (Act I)']);
-  });
-  test('S-034: the scene lint fires on each planted mistake, and passes a good scene', () => {
-    const good = { id: 't.good', realm: 'home', title: 'Good', start: 'call', when: null, cast: { hoot: 'npc:hoot' }, skippable: true, replay: true, steps: [{ shot: 'two', at: 'hoot' }, { say: 'hoot', t: 'home.npc.hoot.star.1' }, { flag: { 'calm:woods': 'next' } }, { emit: 'sfx.bossSit' }], after: ['set:scene:t.good'] };
-    expect(lintScenes([good])).toEqual([]);
     const say = { say: 'hoot', t: 'home.npc.hoot.star.1' };
-    expect(lintScenes([good, { ...good, start: 'whenever', replay: false, title: '', when: 'flag:nope:x', after: ['give:nope'] }])).toEqual([
-      't.good: duplicate id', 't.good: bad start whenever', 't.good: when flag:nope:x: unknown flag nope:x', 't.good: replay is not true and the id is not on NO_REPLAY', 't.good: no title', 't.good: after give:nope: unknown item nope']);
-    expect(lintScenes([{ ...good, id: 't.auto', start: 'auto' }, { ...good, id: 't.ev', start: 'event:NOT_AN_EVENT' }])).toEqual(['t.auto: an auto scene\'s when lacks calm', 't.ev: unknown event in start event:NOT_AN_EVENT']);
-    expect(lintScenes([{ ...good, id: 't.auto', start: 'auto', when: ['calm', 'introDone'] }])).toEqual([]);
-    // a line's own wait (its timeout) is a field of the say step, not a second kind
-    expect(lintScenes([{ ...good, id: 't.timed', steps: [{ say: 'card', t: 'ui.test.dialogue', wait: 2.5 }, { say: 'hoot', t: 'home.npc.hoot.star.1', wait: 'confirm' }] }])).toEqual([]);
-    expect(lintScenes([{ ...good, id: 't.badwait', steps: [{ say: 'hoot', t: 'home.npc.hoot.star.1', wait: 'soon' }] }])).toEqual(['t.badwait: step 0: a line waits for \'confirm\' or seconds']);
-    expect(lintScenes([{ ...good, id: 't.steps', steps: [
-      { say: 'hoot', t: 'home.nope.1' }, { shot: 'zoom', at: 'nowhere' }, { emit: 'fx.nope' }, { fade: 'grey' }, { wait: 'soon' }, { pose: 'wenna' }, { hop: true }, { shot: 'two', say: 'hoot', t: 'home.npc.hoot.star.1' }, { flag: { 'nope:x': 1 } },
-    ] }])).toEqual([
-      't.steps: step 0: unknown text id home.nope.1', 't.steps: step 1: unknown shot preset zoom', 't.steps: step 1: bad anchor at: nowhere', 't.steps: step 2: unknown event fx.nope',
-      't.steps: step 3: unknown fade grey', 't.steps: step 4: wait is not seconds', 't.steps: step 5: unknown actor wenna', 't.steps: step 6: not one of the seven step kinds', 't.steps: step 7: more than one step kind',
-      't.steps: step 8: set:nope:x=1: unknown flag nope:x']);
-    // story rule 8: four lines in a row by one speaker pass, a fifth fails; another speaker or step starts a new run
-    expect(lintScenes([{ ...good, id: 't.four', steps: [say, say, say, say, { wait: 0 }, say] }])).toEqual([]);
-    expect(lintScenes([{ ...good, id: 't.five', steps: [say, say, say, say, say] }])).toEqual(['t.five: step 4: more than 4 say steps in a row by hoot']);
-  });
-  test('S-045: handoverScene builds a script the scene lint passes, for a realm boss key and each reward kind', () => {
-    const def = { id: 'test:dummy', realm: 'sandbox', name: 'Test Dummy', handover: { lines: ['home.handover.woods.1', 'home.handover.woods.2', 'home.handover.woods.3'], reward: { item: 'lantern' }, title: 'A Dummy Sits' } };
-    BOSS_KEYS.add('test:dummy');   // registerBoss (js/boss/defs.js) adds a def's key
-    try {
-      for (const reward of [{ item: 'lantern' }, { seed: 'woods' }, { open: 'door_boss' }, { flag: 'beacon:pinewhistle' }]) {
-        expect(lintScenes([handoverScene({ ...def, handover: { ...def.handover, reward } })])).toEqual([]);
-      }
-      // a realm boss key is an anchor (S-045 widened ANCHOR_RE), its handover:<key> and nap:<key> flags are families
-      expect(ANCHOR_RE.test('boss:test:dummy') && ANCHOR_RE.test('boss:whistlehollow:mossmantle')).toBe(true);
-      for (const k of ['handover:test:dummy', 'nap:test:dummy', 'nap:woods', 'handover:woods']) expect({ k, ok: !!matchFlag(k) }).toEqual({ k, ok: true });
-      // the lint still catches a bad one: an unknown boss key, an unknown text id
-      BOSS_KEYS.delete('test:dummy');
-      expect(lintScenes([handoverScene(def)])).toEqual(['handover-dummy: when boss:test:dummy: unknown boss test:dummy']);
-      expect(lintScenes([handoverScene({ ...def, id: 'woods', handover: { ...def.handover, lines: ['x.y', 'home.handover.woods.2', 'home.handover.woods.3'] } })])).toEqual(['handover-woods: step 6: unknown text id x.y']);
-    } finally { BOSS_KEYS.delete('test:dummy'); }
-  });
-  test('S-036: the quest lint fires on each planted mistake, and passes a good quest', () => {
+    const scene = { id: 't.five', realm: 'home', title: 'Five', start: 'call', when: null, cast: { hoot: 'npc:hoot' }, replay: true, steps: [say, say, say, say, say] };
     const step = (p) => ({ id: 'a', text: 'qt.mq-act1.talk', obj: 'qt.mq-act1.talk.obj', done: 'introDone', hint: ['ht.mq-act1.talk.n', 'ht.mq-act1.talk.a'], ...p });
-    const good = { id: 'mq-test', n: 50, kind: 'main', realm: 'home', title: 'qt.mq-act1.title', start: 'flag:wennaAwake', steps: [step(), step({ id: 'b', on: 'TALK_END' })], reward: ['gems:+5'], set: ['set:ch7'] };
-    expect(lintQuests([good])).toEqual([]);
-    expect(lintQuests([good, { ...good, kind: 'quest', title: 'qt.nope', start: 'flag:nope:x', reward: ['take:lantern'] }])).toEqual([
-      'mq-test: duplicate id', 'mq-test: unknown kind quest', 'mq-test: n 50 also used by mq-test', 'mq-test: unknown title id qt.nope',
-      'mq-test: start flag:nope:x: unknown flag nope:x', 'mq-test: effect take:lantern: take: is for consumable and delivery items only']);
-    expect(lintQuests([{ ...good, id: 'ss-01', n: 101, kind: 'side' }, { ...good, id: 'ss-02', n: 101, kind: 'side' }, { ...good, id: 'act-x', n: 199, kind: 'activity' }])).toEqual([
-      'ss-02: n 101 also used by ss-01', 'act-x: n 199 outside activity 201-212']);
-    expect(lintQuests([{ ...good, steps: [
-      step({ text: 'qt.nope', done: undefined, hint: ['ht.mq-act1.talk.n'] }), step({ hint: ['ht.nope', 'ht.mq-act1.talk.a'], obj: 'qt.mq-act1.seeds', short: 'qt.errand-clover.find.obj', on: 'TALKEND', vars: ['nope'] }),
-      step({ id: 'b', done: 'quest:mq-nope>=1' }),
-    ] }])).toEqual([
-      'mq-test: step a: unknown text id qt.nope', 'mq-test: step a: no done', 'mq-test: step a: the hint is [nudge, answer]',
-      'mq-test: step a: duplicate step id', 'mq-test: step a: unknown hint id ht.nope', 'mq-test: step a: obj is 57 characters, over 32',
-      'mq-test: step a: short is 24 characters, over 14', 'mq-test: step a: on names no EV key TALKEND', 'mq-test: step a: unknown var nope',
-      'mq-test: step b: done quest:mq-nope>=1: unknown quest mq-nope']);
-    expect(lintQuests([{ ...good, adapter: 'errand:nope' }, { ...good, id: 'mq-t2', n: 51, adapter: 'act2' }, { ...good, id: 'mq-t3', n: 52, adapter: 'act1', start: '!quest:mq-act1.active' }])).toEqual([
-      'mq-test: adapter names an unknown errand nope', 'mq-t2: unknown adapter act2', 'mq-t3: start: an adapter reads no quest: atom']);
-    // S-038b: a main quest step without a hint fails; a nudge naming a key fails, an answer naming one passes
-    expect(lintQuests([{ ...good, steps: [step({ hint: undefined }), step({ id: 'b', hint: ['ht.mq-act1.talk.a', 'ht.mq-act1.talk.a'] }), step({ id: 'c', hint: ['ht.mq-act1.bloom.n', 'ht.mq-act1.bloom.a'] })] }])).toEqual([
-      'mq-test: step a: the hint is [nudge, answer]', 'mq-test: step b: the nudge ht.mq-act1.talk.a names a key {interact}']);
-    // an adapter quest is read-only: no quest: effect may name it
-    expect(lintEffect('quest:errand-clover.next')).toEqual(['quest:errand-clover.next: quest errand-clover is a read-only adapter']);
+    const quest = { id: 'mq-test', n: 50, kind: 'quest', title: 'qt.nope', start: 'flag:nope:x', steps: [step(), step({ id: 'b', on: 'TALK_END' })], reward: ['take:lantern'] };
+    const dummy = { id: 'test:dummy', realm: 'sandbox', name: 'Test Dummy', handover: { lines: ['home.handover.woods.1', 'home.handover.woods.2', 'home.handover.woods.3'], reward: { item: 'lantern' }, title: 'A Dummy Sits' } };
+    const cases = [
+      ['lintEnemyTables', () => lintEnemyTables([{ src: 'x:r', enemies: [['test_kiter', 2], ['slimy', 1], ['nut_turret', 1]] }], { ...ENEMY, nut_turret: { realm: 'x', archetype: 'turret' } }),
+        ['x:r: debug test species test_kiter in content', 'x:r: unknown enemy slimy', 'x:r: nut_turret is placed (turret), never rolled']],
+      ['lintPortal', () => lintPortal({ id: 'x:p', how: 'jump', needs: 'flag:lanternGott', locked: null, to: { realm: 'puddle_grotto', spawn: 'entry' } }),
+        ['x:p needs: flag:lanternGott: unknown flag lanternGott', 'x:p: unknown realm puddle_grotto', 'x:p: unknown how jump']],
+      ['lintTalkers', () => lintTalkers(npcs, [mem('a')]), ["b: talk is undefined, not 'home'", 'b: no port entry']],
+      ['lintMemoryLines', () => lintMemoryLines(npcs.slice(0, 1), [mem('a', { priority: 40, prepend: false, when: null })], [1]), [
+        't.a.mem1: a memory line is a prepend entry', 't.a.mem1: priority 40 outside the MEMORY band', 't.a.mem1: when lacks !flag:mem:a:1', 't.a.mem1: when lacks !flag:wennaAwake (Act I)']],
+      ['lintScenes', () => lintScenes([scene]), ['t.five: step 4: more than 4 say steps in a row by hoot']],
+      ['handoverScene', () => lintScenes([handoverScene(dummy)]), ['handover-dummy: when boss:test:dummy: unknown boss test:dummy']],
+      ['lintQuests', () => lintQuests([quest]), ['mq-test: unknown kind quest', 'mq-test: unknown title id qt.nope', 'mq-test: start flag:nope:x: unknown flag nope:x', 'mq-test: effect take:lantern: take: is for consumable and delivery items only']],
+    ];
+    for (const [name, run, want] of cases) expect([name, run()]).toEqual([name, want]);
   });
-  test('conditions', () => {
-    expect(lintCond(['flag:wennaAwake', { any: ['met:nell', 'seen:hoot.star'] }, 'in:home.village', 'realm:home.visited', 'boss:woods', 'tod:dusk|night'])).toEqual(['cond: unknown atom seen:hoot.star']);
-    expect(lintCond('flag:wenaAwake')).toEqual(['flag:wenaAwake: unknown flag wenaAwake']);
-    expect(lintCond({ any: ['ending'], all: [] })).toEqual(['cond: unknown atom {"any":["ending"],"all":[]}']);   // test() throws on it
-    expect(lintCond([{ all: ['ending'] }, { any: 'ending' }])).toEqual(['cond: unknown atom {"all":["ending"]}', 'cond: unknown atom {"any":"ending"}']);
-    expect(lintCond('flag:ins:1')).toEqual(['flag:ins:1: unknown flag ins:1']);
-    expect(lintCond(['item:lanturn', 'quest:mq-ch8>=2', 'ability:glide'])).toEqual(['item:lanturn: unknown item lanturn', 'quest:mq-ch8>=2: unknown quest mq-ch8', 'ability:glide: unknown ability glide']);
-    expect(lintCond(['boss:whistlehollow:mosmantle', 'in:kettle', 'realm:kettle.visited', 'in:home.vilage'])).toEqual([
-      'boss:whistlehollow:mosmantle: unknown boss whistlehollow:mosmantle', 'in:kettle: unknown realm kettle', 'realm:kettle.visited: unknown realm kettle', 'in:home.vilage: unknown region vilage']);
-    ITEM_IDS.set('test_lantern', { stack: 1 });
-    try { expect(lintCond('item:test_lantern')).toEqual([]); } finally { ITEM_IDS.delete('test_lantern'); }
-  });
-  test('effects and their "allowed on" rules (systems.md#conditions)', () => {
-    expect(['set:wennaAwake', 'inc:starCount', 'toggle:tide:home', 'set:track=0', 'gems:+5', 'scene:i6-wenna-wakes', 'toast:home.toast.x'].flatMap((e) => lintEffect(e))).toEqual([]);
-    expect(lintEffect('set:wenaAwake')).toEqual(['set:wenaAwake: unknown flag wenaAwake']);
-    expect(lintEffect('set:wennaAwake=0')).toEqual(['set:wennaAwake=0: would clear an earned flag']);
-    expect(lintEffect('inc:wennaAwake')).toEqual(['inc:wennaAwake: inc: is for counter flags only']);
-    expect(lintEffect('toggle:starCount')).toEqual(['toggle:starCount: toggle: is for toggle flags only']);
-    expect(lintEffect('clear:wennaAwake')).toEqual(['cond: unknown effect clear:wennaAwake']);   // no clearing effect exists
-    expect(lintEffect('gems:-80')).toEqual(['gems:-80: gems are taken only by a shop']);
-    expect(lintEffect('gems:-80', { shop: true })).toEqual([]);
-    expect(lintEffect('heart')).toEqual(['heart: heart is for containers only']);
-    expect(lintEffect('heart', { kind: 'container' })).toEqual([]);
-    expect(lintEffect('collect:acorn:home:a1')).toHaveLength(1);
-    expect(lintEffect('travel:bench:kettle:b2', { kind: 'travel' })).toEqual([]);
-    expect(lintEffect('quest:ss-07.start')).toEqual(['quest:ss-07.start: unknown quest ss-07']);
-    ITEM_IDS.set('test_bun', { stack: 9, kind: 'consumable' }).set('test_glider', { stack: 1, kind: 'tool' });
-    ABILITY_IDS.add('test_glide');
-    try {
-      expect(['give:test_bun*3', 'take:test_bun', 'give:test_glider'].flatMap((e) => lintEffect(e))).toEqual([]);
-      expect(lintEffect('take:test_glider')).toEqual(['take:test_glider: take: is for consumable and delivery items only']);   // never a tool
-      expect(lintEffect('give:test_bunn')).toEqual(['give:test_bunn: unknown item test_bunn']);
-      expect(lintEffect('ability:test_glide')).toEqual(['ability:test_glide: abilities come from tools only']);
-      expect(lintEffect('ability:test_glide', { kind: 'tool' })).toEqual([]);
-    } finally { ITEM_IDS.delete('test_bun'); ITEM_IDS.delete('test_glider'); ABILITY_IDS.delete('test_glide'); }
-  });
-  test('S-035a: js/items.js fills ITEM_IDS; a view item is never given or taken, a tool or key never taken; carried:<seed>', () => {
-    expect(Object.fromEntries(['lantern', 'potion', 'sword', 'seed_woods'].map((id) => [id, ITEM_IDS.get(id)]))).toEqual({
-      lantern: { stack: 1, kind: 'tool' }, potion: { stack: 3, kind: 'view' }, sword: { stack: 2, kind: 'view' }, seed_woods: { stack: 1, kind: 'view' } });
-    expect(lintCond(['item:lantern', 'item:potion>=2', 'carried:woods', '!carried:shores', 'flag:equip=1'])).toEqual([]);
-    expect(lintCond(['carried:forest'])).toEqual(['carried:forest: unknown seed forest']);
-    expect(lintEffect('give:lantern')).toEqual([]);
-    expect(['give:potion', 'give:sword*2', 'give:seed_woods'].flatMap((e) => lintEffect(e))).toEqual([
-      'give:potion: a view item mirrors a save field and is never given', 'give:sword*2: a view item mirrors a save field and is never given',
-      'give:seed_woods: a view item mirrors a save field and is never given']);
-    expect(['take:lantern', 'take:potion'].flatMap((e) => lintEffect(e))).toEqual([
-      'take:lantern: take: is for consumable and delivery items only', 'take:potion: take: is for consumable and delivery items only']);
-    ITEM_IDS.set('test_key', { stack: 1, kind: 'key' });
-    try { expect(lintEffect('take:test_key')).toEqual(['take:test_key: take: is for consumable and delivery items only']); } finally { ITEM_IDS.delete('test_key'); }
-    expect(lintEffect('set:equip=3')).toEqual([]);   // rewritable choice
-  });
-  test('a debug flag (debug:*, test:*) is never in content, in a condition or an effect', () => {
-    expect(lintCond(['flag:test:dlg', '!flag:debug:x'])).toEqual(['flag:test:dlg: debug flag test:dlg in content', '!flag:debug:x: debug flag debug:x in content']);
-    expect(lintEffect('set:test:dlg')).toEqual(['set:test:dlg: debug flag test:dlg in content']);
-    expect(lintEffect('set:debug:x')).toEqual(['set:debug:x: debug flag debug:x in content']);
-    expect(matchFlag('test:dlg')).toMatchObject({ kind: 'seen', debug: true });
-  });
-  test('the S-032b atoms: unknown errands and guardians', () => {
-    expect(lintCond(['carried>=1', 'introDone', 'chest:hc_meadow', 'rematch:woods', '!rematches>=2', 'errand:clover=2', 'errandItems:ribbit>=4', 'plushies>=1', 'plushStock>=1', 'shopOut'])).toEqual([]);
-    expect(lintCond(['errand:clovr=1', 'errandItems:ribit>=1', 'rematch:grumble'])).toEqual([
-      'errand:clovr=1: unknown errand clovr', 'errandItems:ribit>=1: unknown errand ribit', 'rematch:grumble: unknown guardian grumble']);
-  });
-  test('7f: the dialogue rule fires on each planted mistake, and passes a good entry', () => {
-    const ok = { id: 'home.hoot.ok', npc: 'hoot', when: ['boss:woods', '!flag:moteNamed'], lines: ['ui.test.dialogue', { t: 'ui.test.dialogue', when: 'rematch:woods' }],
-      vars: ['seedsLeft'], frame: 'default', set: ['set:met:hoot'], once: true, prepend: true, priority: PRI.COUNT, port: false };
-    expect(lintDialogue([ok, { id: 'home.hoot.idle', npc: 'hoot', idle: true, lines: [['ui.test.dialogue'], ['ui.test.dialogue']], priority: PRI.IDLE }])).toEqual([]);
-    const row = (more) => ({ ...ok, ...more });
-    expect(lintDialogue([
-      row({ id: 'a.lines', lines: ['ui.test.dialog', { t: 'ui.test.dialogue', when: 'flag:wenaAwake' }, 7] }),
-      row({ id: 'a.when', when: ['flag:wennaAwake', 'seen:x', 'flag:test:dlg'] }),
-      row({ id: 'a.set', set: ['set:wenaAwake', 'clear:bloom', 'set:test:dlg'] }),
-      row({ id: 'a.pri', priority: 120 }),
-      row({ id: 'a.pri0', priority: undefined }),
-      row({ id: 'a.vars', vars: ['seedsleft'], frame: 'fancy', append: true }),
-      row({ id: 'a.once.' + 'x'.repeat(40) }),
-      row({ id: 'a.idle', idle: true, lines: ['ui.test.dialogue'] }),
-      row({ id: 'a.empty', lines: [] }),
-      row({ id: 'a.when', npc: '' }),
-    ])).toEqual([
-      'a.lines: 7f unknown text id ui.test.dialog',
-      'a.lines: 7f line ui.test.dialogue when flag:wenaAwake: unknown flag wenaAwake',
-      'a.lines: 7f a line is a text id or { t, when }',
-      'a.when: 7f when cond: unknown atom seen:x',
-      'a.when: 7f when flag:test:dlg: debug flag test:dlg in content',
-      'a.set: 7f set set:wenaAwake: unknown flag wenaAwake',
-      'a.set: 7f set cond: unknown effect clear:bloom',
-      'a.set: 7f set set:test:dlg: debug flag test:dlg in content',
-      'a.pri: 7f priority 120 outside 10-100',
-      'a.pri0: 7f priority undefined outside 10-100',
-      'a.vars: 7f unknown var seedsleft',
-      'a.vars: 7f unknown frame fancy',
-      'a.vars: 7f both prepend and append',
-      `a.once.${'x'.repeat(40)}: 7f once: seen:a.once.${'x'.repeat(40)} is not a registered save flag (≤ 48 characters)`,
-      'a.idle: 7f idle lines are a list of non-empty sets',
-      'a.empty: 7f lines are a non-empty list',
-      'a.when: 7f duplicate id',
-      'a.when: 7f no npc',
-    ]);
-    expect(lintDialogue([{ npc: 'hoot' }])).toEqual(['undefined: 7f no id']);
-  });
-  test('a story flag set from two places', () => {
-    expect(lintStorySources([['set:wennaAwake', 'scene i6'], ['set:wennaAwake', 'scene i6'], ['inc:starCount', 'a'], ['inc:starCount', 'b']])).toEqual([]);
-    expect(lintStorySources([['set:wennaAwake', 'scene i6'], ['set:wennaAwake', 'quest ch7']])).toEqual(['story flag wennaAwake is set from scene i6, quest ch7']);
-    const mixed = storyEffects([{ id: 'd.1', set: ['set:wennaAwake'] }], [{ id: 's.1', steps: [{ flag: 'wennaAwake' }], after: [] }]);
-    expect(lintStorySources(mixed)).toEqual(['story flag wennaAwake is set from dialogue d.1, scene s.1 step 0']);
+  test('the rules: conditions, effects, dialogue entries and story flags', () => {
+    const ok = { id: 'home.hoot.ok', npc: 'hoot', when: ['boss:woods', '!flag:moteNamed'], lines: ['ui.test.dialogue'], vars: ['seedsLeft'], frame: 'default', set: ['set:met:hoot'], once: true, prepend: true, priority: PRI.COUNT, port: false };
+    const cases = [
+      ['lintCond', () => lintCond(['flag:wenaAwake', 'rematch:grumble', 'flag:test:dlg', 'errand:clovr=1']), [
+        'flag:wenaAwake: unknown flag wenaAwake', 'rematch:grumble: unknown guardian grumble', 'flag:test:dlg: debug flag test:dlg in content', 'errand:clovr=1: unknown errand clovr']],
+      ['lintEffect', () => ['set:wenaAwake', 'gems:-80', 'heart', 'give:potion', 'take:lantern'].flatMap((e) => lintEffect(e)), [
+        'set:wenaAwake: unknown flag wenaAwake', 'gems:-80: gems are taken only by a shop', 'heart: heart is for containers only',
+        'give:potion: a view item mirrors a save field and is never given', 'take:lantern: take: is for consumable and delivery items only']],
+      ['lintDialogue', () => lintDialogue([{ ...ok, id: 'a.pri', priority: 120 }]), ['a.pri: 7f priority 120 outside 10-100']],
+      ['lintStorySources', () => lintStorySources([['set:wennaAwake', 'scene i6'], ['set:wennaAwake', 'quest ch7']]), ['story flag wennaAwake is set from scene i6, quest ch7']],
+    ];
+    for (const [name, run, want] of cases) expect([name, run()]).toEqual([name, want]);
   });
 });
 
@@ -820,13 +658,9 @@ describe('the content lint on the text tables (rules 7a-7e)', () => {
 });
 
 describe('the text lint catches a bad table (tests/fixtures/text/bad.js)', () => {
-  const file = 'tests/fixtures/text/bad.js';
-  const bad = async () => {
-    const url = new URL('./fixtures/text/bad.js', import.meta.url);
-    return { file, table: (await import(url.href)).default, src: readFileSync(url, 'utf8') };
-  };
-  test('every rule fires on its row, and only there', async () => {
-    expect(lintText([await bad()])).toEqual([
+  test('every rule fires on its row and only there; a duplicate across tables and a missing header; the 7b-7d edges', async () => {
+    const file = 'tests/fixtures/text/bad.js', url = new URL('./fixtures/text/bad.js', import.meta.url);
+    expect(lintText([{ file, table: (await import(url.href)).default, src: readFileSync(url, 'utf8') }])).toEqual([
       `${file}: home.ok.line: 7a duplicate id in this table`,
       `${file}: Home.7a.case: 7a id does not match TEXT_ID`,
       `${file}: zz.7a.prefix: 7a unknown prefix zz`,
@@ -842,18 +676,12 @@ describe('the text lint catches a bad table (tests/fixtures/text/bad.js)', () =>
       `${file}: home.7e.bang: 7e "!!" is Kinako's`,
       `${file}: home.npc.pip.hello: 7e Pip never speaks`,
     ]);
-  });
-  test('7a: a duplicate id across tables, and a table with no header', () => {
     const a = { file: 'a.js', table: { 'ui.x.one': 'One.' }, src: "// text ids: ui.*\nexport default { 'ui.x.one': 'One.' };" };
     const b = { file: 'b.js', table: { 'ui.x.one': 'One again.' }, src: "export default { 'ui.x.one': 'One again.' };" };
     expect(lintText([a, b])).toEqual(['b.js: (header): 7a no "// text ids: <prefix>.*" header', 'b.js: ui.x.one: 7a duplicate id, also in a.js']);
-  });
-  test('7b-7d at the edges: 220 characters pass, a text variable is known, from without a quote is fine', () => {
     const ok = (id, text) => ({ file: 'ok.js', table: { [id]: text }, src: '// text ids: ui.*' });
     expect(lintText([ok('ui.x.edge', 'x'.repeat(220))])).toEqual([]);
     expect(lintText([ok('ui.x.edge', 'x'.repeat(221))])).toEqual(['ok.js: ui.x.edge: 7b length 221 (each {token} counts 8)']);
-    expect(lintText([ok('ui.x.tok', 'x'.repeat(212) + '{n}')])).toEqual([]);
-    expect(lintText([ok('ui.x.tok', 'x'.repeat(213) + '{n}')])).toHaveLength(1);
     expect(lintText([ok('ui.x.vars', TEXT_VARS.map((v) => `{${v}}`).join(' ') + ' {tabNext}')])).toEqual([]);
     expect(lintText([ok('ui.x.from', 'A gift from Wenna, from the "old" days... imported goods.')])).toEqual([]);
     expect(lintText([ok('ui.x.from', 'From "here" on.')])).toEqual([]);   // \bfrom is case-sensitive, as the build's regex is

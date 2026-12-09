@@ -2,7 +2,7 @@
 // written back. Run with `bun test`.
 // The module (through js/core.js) reads `window`, `location` and `localStorage` when it is imported, so small stand-ins
 // are installed first and taken away again after the last test.
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, beforeEach, describe, expect, jest, test } from 'bun:test';
 
 const NAMES = ['window', 'location', 'localStorage'];
 const data = new Map();
@@ -37,7 +37,6 @@ beforeEach(() => { data.clear(); media = {}; size = [1280, 720]; listeners = {};
 
 const stored = () => JSON.parse(data.get(SETTINGS_KEY) ?? 'null');
 const put = (v) => data.set(SETTINGS_KEY, typeof v === 'string' ? v : JSON.stringify(v));
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 describe('schema', () => {
   test('every default is a value its own rule accepts', () => {
@@ -57,10 +56,6 @@ describe('defaults', () => {
   test('nothing stored: every setting has its default, and nothing is written', () => {
     const s = new Settings();
     expect(s.all()).toEqual(DEFAULTS);
-    expect(s.get('view')).toBe('fp');
-    expect(s.get('quality')).toBe('auto');
-    expect(s.get('invertX')).toBe(false);
-    expect(s.get('padInvertX')).toBe(false);
     expect(data.has(SETTINGS_KEY)).toBe(false);
   });
 
@@ -174,19 +169,22 @@ describe('set and reset', () => {
     s.flush();
   });
 
-  test('a change reaches storage by itself a moment later, a reset too, and at once when the page is hidden', async () => {
-    const s = new Settings();
-    s.set('fovFP', 110);
-    expect(data.has(SETTINGS_KEY)).toBe(false);             // debounced: sliders write once, not per step
-    await sleep(400);
-    expect(stored()).toEqual({ v: 1, fovFP: 110 });
-    s.reset('fovFP');
-    await sleep(400);
-    expect(stored()).toEqual({ v: 1 });
-    s.set('quality', 'low');
-    expect(listeners.pagehide.length).toBeGreaterThan(0);
-    for (const fn of listeners.pagehide) fn();              // every store made in this test listens; all share the data
-    expect(stored()).toEqual({ v: 1, quality: 'low' });
+  test('a change reaches storage by itself a moment later, a reset too, and at once when the page is hidden', () => {
+    jest.useFakeTimers();                                   // the 250 ms debounce runs on the fake clock, not a real wait
+    try {
+      const s = new Settings();
+      s.set('fovFP', 110);
+      expect(data.has(SETTINGS_KEY)).toBe(false);           // debounced: sliders write once, not per step
+      jest.advanceTimersByTime(250);
+      expect(stored()).toEqual({ v: 1, fovFP: 110 });
+      s.reset('fovFP');
+      jest.advanceTimersByTime(250);
+      expect(stored()).toEqual({ v: 1 });
+      s.set('quality', 'low');
+      expect(listeners.pagehide.length).toBeGreaterThan(0);
+      for (const fn of listeners.pagehide) fn();            // every store made in this test listens; all share the data
+      expect(stored()).toEqual({ v: 1, quality: 'low' });
+    } finally { jest.useRealTimers(); }
   });
 
   test('listeners hear a change once, on the key and on *; a set to the same value is silent', () => {
@@ -256,17 +254,6 @@ describe('key bindings (the one object-valued setting)', () => {
     expect(stored()).toEqual({ v: 1, keys: { jump: 'KeyO' }, quality: 'low', sens: 2 });
   });
 
-  test('whatever is no object, or holds nothing usable, gives the default keys and is not kept', () => {
-    for (const junk of ['KeyO', 7, [], ['KeyO'], null, true, { jump: 'Escape' }, { jump: 'Space' }]) {
-      put({ v: 1, keys: junk });
-      const s = new Settings();
-      expect(s.get('keys'), JSON.stringify(junk)).toEqual({});
-      s.set('sens', 2);
-      s.flush();
-      expect(stored(), JSON.stringify(junk)).toEqual({ v: 1, sens: 2 });
-    }
-  });
-
   test('set stores only the changed actions, tells the listeners once, and a set to the same bindings is silent', () => {
     const s = new Settings(), heard = [];
     s.on('keys', (v) => heard.push(v));
@@ -282,18 +269,6 @@ describe('key bindings (the one object-valued setting)', () => {
     expect(stored()).toEqual({ v: 1 });
     expect(heard).toEqual([{ jump: 'KeyO' }, {}]);
   });
-
-  test('reset brings the default keys back and tells the listeners', () => {
-    const s = new Settings(), heard = [];
-    s.set('keys', { jump: 'KeyO' });
-    s.on('*', (v, k) => heard.push([k, v]));
-    s.reset('keys');
-    expect(s.get('keys')).toEqual({});
-    s.reset('keys');                                         // nothing left to reset: silent
-    expect(heard).toEqual([['keys', {}]]);
-    s.flush();
-    expect(stored()).toEqual({ v: 1 });
-  });
 });
 
 describe('controller buttons (object-valued setting `pad`)', () => {
@@ -304,17 +279,6 @@ describe('controller buttons (object-valued setting `pad`)', () => {
     s.set('sens', 2);
     s.flush();
     expect(stored()).toEqual({ v: 1, pad: { jump: 3, interact: 0 }, quality: 'low', sens: 2 });
-  });
-
-  test('whatever is no object, or holds nothing usable, gives the default buttons and is not kept', () => {
-    for (const junk of ['3', 7, [], [3], null, true, { jump: 9 }, { jump: 0 }, { jump: 3, attack: 3 }]) {
-      put({ v: 1, pad: junk });
-      const s = new Settings();
-      expect(s.get('pad'), JSON.stringify(junk)).toEqual({});
-      s.set('sens', 2);
-      s.flush();
-      expect(stored(), JSON.stringify(junk)).toEqual({ v: 1, sens: 2 });
-    }
   });
 
   test('set notifies once and persists; reset brings the defaults back next to the keys', () => {

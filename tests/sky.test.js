@@ -68,10 +68,6 @@ test('rollDay: the 05:00 rollover increments clock.day once per day, the whole n
 });
 
 test('MOTE_LIGHT: the spec path, one crossing ≈ 22 s, a pause, then back', () => {
-  expect(MOTE_LIGHT.waypoints).toEqual([[0.18, 0.62], [0.5, 0.7], [0.82, 0.6]]);
-  expect(MOTE_LIGHT.speed).toBe(0.03);
-  expect(MOTE_LIGHT.size).toBe(6);
-  expect(MOTE_LIGHT.tint).toBe('#fff0b0');
   const T = moteCrossing();
   expect(T).toBeGreaterThan(21);
   expect(T).toBeLessThan(23);

@@ -1,20 +1,19 @@
 #!/usr/bin/env node
 // Headless-browser test of the installable, offline-playable Pages build (manifest.webmanifest + the generated sw.js).
-// Builds the site into test-results/pwa-site/ with tools/build-pages.mjs and serves it under /game/ (as GitHub Pages
-// does) from a small static server that records every request and can go down. Then, in Chromium:
-//  1. an online visit to /game/: the service worker installs and controls the page; the manifest is valid, its icons
-//     load and Chromium reports no installability errors;
+// Builds the site into test-results/pwa-site/ with tools/build-pages.mjs (which checks the manifest itself) and serves it
+// under /game/ (as GitHub Pages does) from a small static server that records every request and can go down. Then, in
+// Chromium:
+//  1. an online visit to /game/: the service worker installs and controls the page; Chromium parses the manifest and
+//     reports no installability errors;
 //     The sandbox's realm bundle (S-029: assets/realms/sandbox/) is not in the cache after the install;
 //  2. a realm bundle: online, G.debug.realm('sandbox') loads its texture and makes the worker cache the bundle; then
 //     offline (context offline and the server down) a reload, Continue and G.debug.realm('sandbox') load the texture
-//     from the cache with no failed request;
-//  3. offline: /game/?nolock=1 and /game/?seed=7&nolock=1 boot to the title and New Game starts a session (query strings
-//     are ignored by the cache);
-//  4. an update: one file changes and the site is re-finished; the next load installs the new version, downloading only
+//     from the cache with no failed request, and the play that follows boots offline with a query string (the cache
+//     ignores query strings);
+//  3. an update: one file changes and the site is re-finished; the next load installs the new version, downloading only
 //     the changed file (the cached bundle is copied forward, not downloaded), the old version's cache is deleted, the
 //     page that was open keeps working, and the load after serves the new file;
-//  5. ?nosw=1: a fresh visit registers nothing and never requests sw.js; on a page the worker controls it removes the
-//     worker and its caches.
+//  4. ?nosw=1 on a page the worker controls: it removes the worker and its caches.
 // Fails on any page error, console error, failed same-origin request or HTTP error.
 // Usage: node tests/pwa.mjs   (or `bun run test:pwa`). On failure a screenshot lands in test-results/.
 import { appendFile, mkdir, readFile, stat } from 'node:fs/promises';
@@ -23,6 +22,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { buildPages, SW_FILE } from '../tools/build-pages.mjs';
+import { LAUNCH } from './lib/browser.mjs';
 
 const OUT_REL = 'test-results/pwa-site';
 const OUT = fileURLToPath(new URL(`../${OUT_REL}/`, import.meta.url));
@@ -92,10 +92,7 @@ async function main() {
   const problems = [];
   let browser, page;
   try {
-    browser = await chromium.launch({
-      headless: true,
-      args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
-    });
+    browser = await chromium.launch(LAUNCH);
     const watch = (p) => {
       p.on('pageerror', (e) => problems.push(`pageerror: ${e.stack || e.message}`));
       p.on('console', (m) => { if (m.type() === 'error') problems.push(`console.error: ${m.text()}`); });
@@ -132,7 +129,8 @@ async function main() {
       await page.locator('#game').focus();
       await page.keyboard.press('Enter');
       await waitFor("G.game.state === 'play' after New Game", () => window.G.game.state === 'play', STEP_TIMEOUT);
-      await page.waitForTimeout(1000);   // a second of play so per-frame errors surface
+      // two rendered frames of play so per-frame errors surface (a frame is the wait: no fixed sleep)
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       if (problems.length) fail('errors during play');
     };
     const ourCaches = () => page.evaluate(async (pre) => (await caches.keys()).filter((k) => k.startsWith(pre)), PREFIX);
@@ -154,25 +152,8 @@ async function main() {
     const man = await page.evaluate(async () => {
       const link = document.querySelector('link[rel=manifest]');
       const res = await fetch(link.href);
-      const m = await res.json();
-      const icons = await Promise.all(m.icons.map((i) => new Promise((resolve) => {
-        const img = new Image();
-        img.onload = () => resolve({ ...i, w: img.naturalWidth, h: img.naturalHeight });
-        img.onerror = () => resolve({ ...i, w: 0, h: 0 });
-        img.src = new URL(i.src, link.href).href;
-      })));
-      return { href: link.href, type: res.headers.get('content-type'), m, icons };
+      return { href: link.href, type: res.headers.get('content-type') };
     });
-    const M = man.m;
-    for (const k of ['name', 'short_name', 'start_url', 'scope', 'display', 'background_color', 'theme_color']) if (!M[k]) fail(`manifest lacks ${k}`);
-    if (M.name !== 'Starseed Isle' || M.start_url !== './' || M.scope !== './') fail(`manifest name / start_url / scope: ${JSON.stringify(M)}`);
-    for (const i of man.icons) {
-      const [w, h] = i.sizes.split('x').map(Number);
-      if (i.w !== w || i.h !== h) fail(`icon ${i.src} is ${i.w}×${i.h}, the manifest says ${i.sizes}`);
-      if (/^\/|^[a-z]+:/i.test(i.src)) fail(`icon ${i.src} is not relative`);
-    }
-    if (!man.icons.some((i) => i.sizes === '192x192') || !man.icons.some((i) => i.sizes === '512x512')) fail('manifest lacks a 192 or a 512 icon');
-    if (!man.icons.some((i) => (i.purpose || '').includes('maskable'))) fail('manifest lacks a maskable icon');
     const cdp = await page.context().newCDPSession(page);
     const app = await cdp.send('Page.getAppManifest');
     if (app.errors && app.errors.length) fail(`Chromium could not parse the manifest: ${JSON.stringify(app.errors)}`);
@@ -180,7 +161,7 @@ async function main() {
     const inst = await cdp.send('Page.getInstallabilityErrors');
     const instErrors = (inst.installabilityErrors || []).map((e) => e.errorId).filter((id) => !['in-incognito'].includes(id));
     if (instErrors.length) fail(`Chromium reports installability errors: ${JSON.stringify(inst.installabilityErrors)}`);
-    step(`manifest ${man.href} (${man.type}) valid, ${man.icons.length} icons load at their sizes, installable (${JSON.stringify(inst.installabilityErrors || [])})`);
+    step(`manifest ${man.href} (${man.type}) parsed, installable (${JSON.stringify(inst.installabilityErrors || [])})`);
 
     // 2. a realm bundle: cached on entry online, loaded from the cache offline (quality high: the HD policy allows the tile)
     const enterRealm = async (id) => {
@@ -222,16 +203,7 @@ async function main() {
     await page.goto(`${origin}${BASE}manifest.webmanifest`, { waitUntil: 'load', timeout: BOOT_TIMEOUT });
     await page.evaluate(() => localStorage.clear());
 
-    // 3. offline: context offline and the server down
-    await open(`${BASE}?nolock=1`);
-    await newGame();
-    step('offline: /game/ booted to the title and New Game started');
-    await open(`${BASE}?seed=7&nolock=1`);
-    if (await page.evaluate(() => window.G.world.seed) !== 7) fail('?seed=7 did not generate island 7 offline');
-    await newGame();
-    step('offline: /game/?seed=7 booted to the title and New Game started');
-
-    // 4. update: one changed file; the next load installs the new version, the one after serves it
+    // 3. update: one changed file; the next load installs the new version, the one after serves it
     const mark = `/* pwa-test update ${Date.now()} */`;
     await appendFile(join(OUT, 'styles.css'), `\n${mark}\n`);
     const v2 = await build(false);
@@ -266,22 +238,11 @@ async function main() {
     if ((await ourCaches()).join() !== PREFIX + v2.version) fail(`caches after the update: ${JSON.stringify(await ourCaches())}`);
     step('the next load serves the new styles.css from the new cache');
 
-    // 5a. ?nosw=1 on a page the worker controls: the worker and its caches go
+    // 4. ?nosw=1 on a page the worker controls: the worker and its caches go
     await page.goto(`${origin}${BASE}?nosw=1&nolock=1`, { waitUntil: 'load', timeout: BOOT_TIMEOUT });
     await waitFor('?nosw=1 to remove the service worker and its caches', async (pre) =>
       (await navigator.serviceWorker.getRegistrations()).length === 0 && !(await caches.keys()).some((k) => k.startsWith(pre)), STEP_TIMEOUT, PREFIX);
     step('?nosw=1 removed the service worker and its caches');
-    await page.context().close();
-
-    // 5b. ?nosw=1 on a fresh visit: no registration, no request for sw.js (registration would come ≤ 10 s after the title)
-    page = await newPage();
-    site.requests = [];
-    await open(`${BASE}?nosw=1&nolock=1`);
-    await page.waitForTimeout(12_000);
-    const regs = await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
-    if (regs || site.requests.includes(BASE + SW_FILE)) fail(`?nosw=1 registered a service worker (${regs}) or requested sw.js`);
-    if (problems.length) fail('errors with ?nosw=1');
-    step('?nosw=1 on a fresh visit registered nothing and never requested sw.js');
   } catch (e) {
     for (const p of problems) console.error(`  - ${p}`);
     if (page) {

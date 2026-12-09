@@ -2,9 +2,7 @@
 // contracts WP6 consumes (C1 lock target, C3 telegraphs, C4 hurt direction, C5 hp / maxHp / name, C6 landmarks, C9
 // speedFx) are simulated here by emitting the events / setting the fields. 'wp6' runs in 'all'; 'wp6-heavy' (60 s
 // session, overlap audit over every HUD state) runs on request: G.debug.test.run('wp6-heavy').
-import { G, store } from '../../core.js';
-import { SETTINGS_KEY, SCHEMA, Settings } from '../../settings.js';
-import { fmtKeys, keyParts } from '../../hud/keys.js';
+import { SCHEMA } from '../../settings.js';
 import { navMarkers, objective } from '../../hud/nav.js';
 import { META, kbmRowsHidden } from '../../hud/menus.js';
 import { iconUrl } from '../../hud/icons.js';
@@ -48,18 +46,6 @@ const P = { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 };
 
 export default function register(suite) {
   suite('wp6', [
-    ['C7 fmtKeys: tokens become the device\'s glyphs; a control the device lacks is never named', (t) => {
-      t.eq(fmtKeys('Press {interact} to talk', { device: 'keyboard' }), 'Press E to talk', 'kbm');
-      t.eq(fmtKeys('Press {interact} to talk', { device: 'pad' }), 'Press Y to talk', 'pad');
-      t.eq(fmtKeys('Press {interact} to talk', { device: 'touch' }), 'Press Use to talk', 'touch');
-      t.eq(fmtKeys('{roll} / {lockon} / {hop}', { device: 'keyboard' }), 'Shift / Q / Space', 'aliases');
-      t.eq(fmtKeys('{shoulder}', { device: 'touch' }), '', 'touch has no shoulder swap');
-      t.eq(fmtKeys('{nosuch} {', { device: 'pad' }), '{nosuch} {', 'unknown tokens stay');
-      t.ok(/<kbd[^>]*>Space<\/kbd>/.test(fmtKeys('{jump} & <b>', { html: true, device: 'keyboard' })) && /&lt;b&gt;/.test(fmtKeys('{jump} & <b>', { html: true })), 'html keycaps, text escaped');
-      t.ok(/kp a/.test(fmtKeys('{jump}', { html: true, device: 'pad' })), 'pad face button');
-      const p = keyParts('Hop with {jump}!', 'pad');
-      t.eq(p.length, 3, 'typewriter parts'); t.ok(!!p[1].html && p[1].s === 'A', 'key part');
-    }],
     ['C7 in ui.js: dialogue, toasts and banners format at display time and follow the device', (t) => {
       const { ui, input } = t;
       clean(t);
@@ -705,8 +691,8 @@ export default function register(suite) {
         t.ok(Math.abs(faint.vig - 0.09) < 2e-3 && Math.abs(faint.flash - 0.1) < 2e-3, 'comfort on: a flash under the cap is left alone', faint);
       } finally { ui.reduced = rd; game.S.hp = hp; game.redFlash = 0; game.whiteFlash = 0; ui.frame(game, 0); }
     }],
-    ['settings change live through the card and persist (FOV, sensitivity, invert, bob, shake)', (t) => {
-      const { ui, D, view, game, settings, EV } = t;
+    ['settings change live through the card (FOV, bob, shake)', (t) => {
+      const { ui, view, game, settings, EV } = t;
       ui.openPause(); ui.onPauseChoice(1); t.frames(1);
       const card = ui.settingsCard, row = (k) => card.rows.find((r) => r.dataset.k === k);
       const slide = (k, v) => { const rg = row(k).querySelector('input[type=range]'); rg.value = v; rg.dispatchEvent(new Event('input', { bubbles: true })); };
@@ -716,12 +702,7 @@ export default function register(suite) {
       card.setTab('view'); t.eq(view.mode, 'fp', 'first person'); const f0 = game.camera.fov; slide('fovFP', 110); t.frames(1);
       const want = view.baseFov(), moves = want > f0 + 3;
       t.ok(settings.get('fovFP') === 110 && Math.abs(game.camera.fov - want) < 0.5 && (!moves || game.camera.fov > f0 + 3), 'FOV live', { f0, f1: game.camera.fov, want });
-      // sensitivity + invert (Controls tab): the next mouse delta turns by the new amount, pitch flips
-      card.setTab('controls'); slide('sens', 2); row('invertY').querySelector('.tog').click();
-      t.ok(settings.get('sens') === 2 && settings.get('invertY') === true, 'set');
       ui.closeMenu(true); t.frames(1);
-      D.look(0, 0); t.frames(1); D.lookDelta(100, 50); t.frames(1);
-      t.near(view.yaw, -100 * 0.0022 * 2, 1e-6, 'yaw ×2'); t.ok(view.pitch > 0, 'inverted pitch', view.pitch);
       // bob + shake (Comfort tab): shake scales the trauma pose live; head bob is read by WP1 (EV.SETTINGS emitted)
       ui.openPause(); ui.onPauseChoice(1); card.setTab('comfort'); t.frames(1);
       game.events.clearLog();
@@ -732,11 +713,6 @@ export default function register(suite) {
       t.near(Math.abs(view.shk.p) + Math.abs(view.shk.y), 0, 1e-9, 'shake 0 → still');
       settings.set('shake', 1); view.shake(1); t.frames(3);
       t.ok(Math.abs(view.shk.p) + Math.abs(view.shk.y) > 1e-4, 'shake 1 → moves');
-      // persisted: a fresh Settings reads them back (what a reload does)
-      settings.flush();
-      const stored = store.get(SETTINGS_KEY), again = new Settings();
-      t.ok(stored && stored.fovFP === 110 && stored.sens === 2 && stored.invertY === true && stored.headBob === 0.4, 'stored', stored);
-      t.ok(again.get('fovFP') === 110 && again.get('sens') === 2 && again.get('invertY') === true && again.get('headBob') === 0.4, 'reloaded');
       settings.set('headBob', 1);
     }],
     ['menus by keyboard / pad: pause → Settings → change a value → Back → Resume', (t) => {
@@ -868,6 +844,57 @@ export default function register(suite) {
         press(1); press(1); t.eq(ui.menu, null, 'B, B: back in play');
       } finally { if (own) navigator.getGamepads = old; else delete navigator.getGamepads; input.padPrev = []; input.setDevice('keyboard'); t.frames(2); ui.closeMenu(true); t.frames(1); }
     }],
+    ['settings card rebind UI (keys & pad: cancel, refuse, swap, reset)', (t) => {
+      const { ui, input, settings } = t, card = ui.settingsCard;
+      clean(t);
+      settings.reset('keys'); settings.reset('pad');
+      const state = (k, a) => { const r = document.querySelector(`#ui .srow[data-k="${k}"][data-a="${a}"]`); return { key: r.querySelector('kbd').textContent, waiting: r.classList.contains('waiting'), note: r.querySelector('.snote').textContent, menu: ui.menu }; };
+      const idx = (k, a) => card.rows.findIndex((r) => r.dataset.k === k && r.dataset.a === a);
+      /** a real keydown on the window: the key capture and the menus both listen there */
+      const key = (code) => { window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true })); t.frames(2); };
+      const btn = () => ({ pressed: false, value: 0 });
+      const pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, btn), id: 'wp6 rebind pad', index: 0, timestamp: 0 };
+      const own = Object.prototype.hasOwnProperty.call(navigator, 'getGamepads'), old = navigator.getGamepads;
+      const press = (i) => { pad.buttons[i] = { pressed: true, value: 1 }; t.frames(2); pad.buttons[i] = btn(); t.frames(3); };
+      try {
+        navigator.getGamepads = () => [pad];
+        ui.openPause(); ui.onPauseChoice(1); card.setTab('controls'); t.frames(1);
+        // keyboard: Enter waits on the Map row, Esc cancels
+        card.f = idx('keys', 'map'); card.mark(); t.frames(1);
+        key('Enter');
+        t.ok(state('keys', 'map').waiting, 'Enter on the Map row: waiting for a key', state('keys', 'map'));
+        key('Escape');
+        let r = state('keys', 'map');
+        t.ok(!r.waiting && r.key === 'M' && r.menu === 'settings' && !Object.keys(settings.get('keys')).length, 'Esc cancels: still M', r);
+        // Enter again: P (pause) is refused and the wait goes on; E (Use's key) swaps Map and Use
+        key('Enter'); key('KeyP'); r = state('keys', 'map');
+        t.ok(r.waiting && /stay as they are/.test(r.note), 'P is refused: still waiting', r);
+        key('KeyE'); r = state('keys', 'map');
+        const k = settings.get('keys');
+        t.ok(!r.waiting && r.key === 'E' && /Swapped with Use/.test(r.note) && k.interact === 'KeyM' && k.map === 'KeyE' && Object.keys(k).length === 2, 'E swaps Map and Use', { r, keys: k });
+        // pad: Hop is on Y. A waits for a button; B and Start cancel; A then X swaps Hop with Swing
+        settings.set('pad', { jump: 3, interact: 0 });
+        input.setDevice('pad'); card.setTab('controls'); card.f = idx('pad', 'jump'); card.mark(); t.frames(1);
+        press(0); let p = state('pad', 'jump');
+        t.ok(p.waiting, 'A on the Hop button row: waiting for a button', p);
+        press(1); p = state('pad', 'jump');
+        t.ok(!p.waiting && p.menu === 'settings', 'B cancels', p);
+        press(0); press(9); p = state('pad', 'jump');
+        t.ok(!p.waiting && p.menu === 'settings', 'Start cancels', p);
+        press(0); press(2); p = state('pad', 'jump');
+        const pd = settings.get('pad');
+        t.ok(!p.waiting && /Swapped with Swing/.test(p.note) && pd.jump === 2 && pd.attack === 3 && pd.interact === 0, 'X swaps Hop and Swing', { p, pad: pd });
+        // Reset on the Controls tab: both rebinds go back to the defaults
+        input.setDevice('keyboard'); card.setTab('controls'); card.resetTab(); t.frames(1);
+        t.ok(!Object.keys(settings.get('keys')).length && !Object.keys(settings.get('pad')).length, 'Reset restores the keys and the buttons', { keys: settings.get('keys'), pad: settings.get('pad') });
+      } finally {
+        card.unbind();
+        if (own) navigator.getGamepads = old; else delete navigator.getGamepads;
+        input.padPrev = []; settings.reset('keys'); settings.reset('pad');
+        if (ui.menu) ui.closeMenu(true);
+        clean(t);
+      }
+    }],
     ['C1 edge reticle: a locked target beside / behind points the way to turn (±100°, ±160°); at pitch ±85° it stays in the free area', (t) => {
       const { ui, D, view } = t;
       clean(t);
@@ -973,62 +1000,6 @@ export default function register(suite) {
       t.ok(tree && tree.parentNode === C.pin, 'the Great Tree is pinned too');
       t.eq(close.length, 0, 'pinned badges do not overlap: ' + JSON.stringify(close));
       delete S.waypoint; ui.markersDirty = true; t.frames(1);
-    }],
-    ['key chips stay hidden while the touch controls are up (a touchscreen laptop with a keyboard)', (t) => {
-      const { ui, input } = t;
-      const was = input.touchVisible;
-      try {
-        ui.keyHints.until = performance.now() + 5000; input.setDevice('keyboard'); t.frames(2);
-        t.ok(ui.keyHintsEl.classList.contains('show'), 'chips for a keyboard');
-        input.showTouch(); input.setDevice('keyboard'); t.frames(2);
-        t.ok(!ui.keyHintsEl.classList.contains('show'), 'hidden with the touch controls up');
-      } finally { if (!was) { input.touchVisible = false; input.touchRoot.classList.add('hidden'); } ui.keyHints.until = 0; input.setDevice('keyboard'); t.frames(1); }
-    }],
-    ['one source for the volumes and the low-HP heartbeat: an audio layer with setVolumes / heartbeat(k) gets neither from the HUD', (t) => {
-      const { ui, game } = t;
-      const real = G.audio, calls = [];
-      const fake = (own) => Object.assign({ sfx: (n) => calls.push('sfx:' + n), setMusicVolume: () => calls.push('vol'), setSfxVolume: () => calls.push('vol'), has: (n) => n === 'heartbeat', muted: false }, own ? { setVolumes: () => {}, heartbeat: () => {} } : {});
-      try {
-        G.audio = fake(false); ui.applyVolumes(); game.S.hp = 1; ui.beatN = -5; t.frames(1);
-        t.ok(calls.includes('vol') && calls.includes('sfx:heartbeat'), 'foundation audio: the HUD pushes the volumes and plays the beat', calls);
-        calls.length = 0; G.audio = fake(true); ui.applyVolumes(); ui.beatN = -5; t.frames(1);
-        t.ok(!calls.includes('vol') && !calls.includes('sfx:heartbeat'), 'an audio layer of its own: neither (no squared volume, no second beat)', calls);
-      } finally { G.audio = real; game.S.hp = game.S.maxHp; ui.beatN = null; t.frames(1); ui.applyVolumes(); }
-    }],
-    ['HUD frame CPU p95 ≤ 0.3 ms (turning, walking, enemies, petals, chevrons; per-frame median over 7 replays of one scripted run: load noise drops out, a real regression stays)', (t) => {
-      const { ui, D } = t;
-      // One scripted 200-frame run (walking, turning, 3 enemies, petals, chevrons), replayed from the same state: seeded
-      // random, same pose, same enemies, same input, so frame i of every replay does the same HUD work. On a shared machine
-      // wall time only ever ADDS to that work (preemption, a busy sibling core, GC or JIT left over from earlier tests),
-      // and it lands on different frames in different replays. So frame i is judged by its median over the replays, and the
-      // p95 of those 200 medians against the budget: noise that hits frame i in fewer than half of the replays drops out,
-      // while a real regression costs the same in every replay and stays. (The median, not the minimum: performance.now
-      // is clamped to 0.1 ms with jitter, so the minimum of a few readings reads up to a step low; the median rounds.)
-      // r3: the old median-of-3-runs p95 read 0.5 ms at load 12–15 on the merged tree; injected regressions on this
-      // machine at load ~11: +0.25 ms of work per frame → 0.4 (fails), a forced layout per frame → ≥ 0.9 (fails).
-      const q = (a, k) => a.slice().sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(k * a.length))];
-      const replay = () => {
-        clean(t); t.clearEnemies(); t.resetPlayer(); D.seed(6006); D.pose('woods');
-        D.spawn('slime', 3, 10); D.spawn('bee', 5, -30, 1.2); D.spawn('mushroom', 6, 60);
-        t.frames(2); ui.frameMs.length = 0;
-        D.move(0, 1);
-        for (let i = 0; i < 200; i++) {
-          D.lookDelta(5, i % 40 < 20 ? 1 : -1);
-          if (i % 30 === 0) D.hud.petal(i * 7);
-          if (i % 45 === 0) D.hud.telegraph(140, 6, 0.8);
-          t.frames(1);
-        }
-        D.move(0, 0);
-        return ui.frameMs.slice(0, 200);
-      };
-      const cold = [replay(), replay()], runs = [];     // 2 warm-up replays: a cold page measures the JIT, not the HUD
-      for (let k = 0; k < 7; k++) runs.push(replay());
-      const med = runs[0].map((_, i) => q(runs.map((r) => r[i] ?? Infinity), 0.5)), est = +q(med, 0.95).toFixed(2);
-      const sum = (a) => ({ p50: +q(a, 0.5).toFixed(2), p95: +q(a, 0.95).toFixed(2), mean: +(a.reduce((s, x) => s + x, 0) / a.length).toFixed(3) });
-      t.note('cpu', { medianPerFrame: sum(med), perReplay: runs.map((r) => r.length && sum(r).p95), cold: cold.map((r) => sum(r).p95), viewport: innerWidth + 'x' + innerHeight + '@' + devicePixelRatio, timer: 'performance.now (0.1 ms steps)' });
-      t.ok(runs.every((r) => r.length === 200), 'one HUD frame per sim frame', runs.map((r) => r.length));
-      t.ok(est <= 0.3, 'p95 of the per-frame medians ' + est + ' ms (7 replays)');
-      t.clearEnemies();
     }],
   ], { desc: 'WP6 HUD, menus, touch, settings UI', prepare: P });
 

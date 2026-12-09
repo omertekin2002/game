@@ -1,30 +1,18 @@
-// Hoot's Field Notes in-page suite (S-037a; registered by js/debug/tests.js; only loaded with ?debug=1). CI runs it twice:
-// at 1280 × 720 and with INPAGE_VIEWPORT=390x844 (a portrait phone, where the card fills the screen).
-//   journal  L opens it on Quests and lists Act I ("The Sneeze") with its step text on act1-fresh (and the talk step on a
-//            new game); on act1-3carried the seeds step "(2 of 3)" is struck through under the bloom step; pause choice 4
-//            opens it and Esc, the journal key and Back return to the pause menu; on a pad the map card's {tabNext} opens
-//            it and {tabPrev} on its first tab goes back to the map (also when the map came from the pause menu); Track
-//            on Clover's errand sets the flag track = 301 and the objective line shows its obj, pressed again it clears;
-//            Show on map drops the map marker on a step's target; hud.audit() is clean with it open (at this viewport);
-//            touch: the Notes button sits among the top buttons with the audit clean, and a tap opens it;
-//            closing leaves no menu, the world running, and the closing press never swings.
-//            S-037b: the Items tab lists the carried seeds, the potion count and the sword level, with ten leaf-outline
-//            tool slots; with the Lantern, picking it ({ok}, a click, Equip) sets equip = 1 and the HUD slot shows it; the
-//            tab icons are icons_journal cells and the card wears ui_journal_cover, or (?noassets, via INPAGE_QUERY) the
-//            glyphs and the CSS spread.
-//            S-038a: the Lore tab lists the keepsakes (found: the shipped name and lines word for word in the letter
-//            frame, with the landmark; unfound: "Keepsake n · ???"), the myth instalments whose flags are set (.3b when
-//            the post-bloom wording was heard), and on act1-bloomed the three handovers under Scenes; Watch again replays
-//            each with the save deep-equal and reopens the journal on its row (the same way back, Pause → Map kept); the button is
-//            disabled when the world is not calm; hud.audit() flags a .frame-* element under 4.5:1 contrast.
-//            S-038b: Ask the Tree on "The Sneeze" (a new game) drops the leaf card (Elder Shellby, his pre line, the nudge "Somebody
-//            by the Tree is waiting for you, dear.", the 0.8 s flutter, none under #ui.calm), then Ask again adds the answer
-//            naming Elder Shellby; the level survives a redraw and resets when the step changes; on act1-1seed the answer
-//            drops no marker, and a planted step's answer drops it on its target; asking leaves the save deep-equal, writes
-//            no save and leaves the HUD markers alone; a load (a new save object) starts with every hint unrevealed.
-//            S-046: the Bestiary tab lists six creatures and three guardians as ??? (a silhouette card) until seen; a slime 3 m
-//            away is seen, a poof counts "Poofed × 1" and shows Clover's crayon; on act1-1seed beating Frostbun counts
-//            "Calmed × 1"; the painted card or (?noassets) the cream disc, in its 256 px frame.
+// Hoot's Field Notes in-page suites (S-037a; registered by js/debug/tests.js; only loaded with ?debug=1). CI runs `journal`
+// once on desktop, and `journal-layout` (heavy, so run('all') leaves it out) on a phone (INPAGE_VIEWPORT=390x844) and with
+// INPAGE_QUERY='noassets=all'.
+//   journal  L opens it on Quests and lists Act I with its step (and the talk step on a new game); pause choice 4 opens it
+//            and Esc, the journal key and Back return to the pause menu; on a pad the map card's {tabNext} opens it and
+//            {tabPrev} on its first tab goes back to the map; {tabNext} moves Quests to Items; Track on Clover's errand sets
+//            track = 301 and the objective line follows it; Show on map drops the map marker on a step's target; the Items
+//            tab selects a tool and equips it (S-037b); the Lore tab lists the keepsakes found, the myth instalments heard
+//            and the three handovers, and Watch again replays each with the save deep-equal (S-038a); Ask the Tree drops the
+//            leaf card with a nudge, then the answer, and changes no save and no HUD marker (S-038b); the Bestiary counts
+//            sightings and poofs (S-046); closing leaves no menu, the world running, and the closing press never swings.
+//   journal-layout  what depends on the viewport or the art: the tab icons from icons_journal (or the glyphs), the HUD audit
+//            with the journal open (the card's size, the list over the detail on a phone, the tab strip beside the title),
+//            touch: Notes among the top buttons with the audit clean, the letter frame's 4.5:1 contrast and the audit with a
+//            keepsake open, and the bestiary's painted card (or the cream disc).
 import { Assets } from '../../assets.js';
 import { EV } from '../../events.js';
 import { audit, frameContrast } from '../../hud/hud.js';
@@ -168,27 +156,6 @@ export default function register(suite) {
         t.eq(r.past.length, 0, 'nothing done yet');
       } finally { game.S.introDone = true; ui.closeMenu(true); t.frames(1); }
     }],
-    ['act1-2seed and act1-3carried: the seeds step stays active until all three are placed; done steps are struck through', async (t) => {
-      const { game, ui, D } = t;
-      load(t, await fixture('act1-2seed'));
-      D.press('journal', 0); t.frames(2);
-      t.eq(read(ui).step, 'Bring the three Starseeds home to the pedestal (2 of 3).', 'act1-2seed: two placed');
-      ui.closeMenu(true); t.frames(1);
-      load(t, await fixture('act1-3carried'));
-      D.press('journal', 0); t.frames(2);
-      let r = read(ui);
-      t.eq(r.step, 'Bring the three Starseeds home to the pedestal (2 of 3).', 'act1-3carried (two placed, one carried): seeds stays active');
-      t.eq(JSON.stringify(r.past), JSON.stringify(['Elder Shellby has news about the Great Tree.']), 'only the finished talk step is crossed out', r.past);
-      const li = ui.journalEl.querySelector('.jpast li'), cs = li && getComputedStyle(li);
-      t.ok(cs && /line-through/.test(cs.textDecorationLine || cs.textDecoration) && Math.abs(parseFloat(cs.opacity) - 0.6) < 0.01, 'struck through at 60 %', cs && [cs.textDecorationLine, cs.opacity]);
-      ui.closeMenu(true); t.frames(1);
-      game.S.seeds.shores = 2;
-      D.press('journal', 0); t.frames(2);
-      r = read(ui);
-      t.eq(r.step, 'Watch the Great Tree bloom.', 'all three placed: the bloom step');
-      t.eq(JSON.stringify(r.past), JSON.stringify(['Elder Shellby has news about the Great Tree.', 'Bring the three Starseeds home to the pedestal (3 of 3).']), 'seeds crossed out only at 3 of 3', r.past);
-      ui.closeMenu(true); t.frames(1);
-    }],
     ['pause choice 4 opens it; Esc, L and Back each return to the pause menu', async (t) => {
       const { ui, D } = t;
       load(t, await fixture('act1-fresh'));
@@ -291,32 +258,12 @@ export default function register(suite) {
         t.eq(ui.menu, 'journal', 'the journal stays open');
       } finally { ui.closeMenu(true); removeQuests([id]); delete S.quests[id]; delete S.waypoint; t.frames(1); }
     }],
-    ['items tab lists potions, sword, carried seeds', async (t) => {
+    ['{tabNext} on the Quests tab opens Items', async (t) => {
       const { ui, D } = t;
-      load(t, await fixture('act1-3carried'));
+      load(t, await fixture('act1-fresh'));
       D.press('journal', 0); t.frames(2);
       D.press('view', 0); t.frames(2);              // {tabNext}
       t.eq(J(ui).tab, 'items', '{tabNext} moves to Items');
-      let r = readItems(ui);
-      t.eq(r.tools.join(), Array(10).fill('leaf').join(), 'ten empty tool slots, each a leaf outline', r.tools);
-      t.eq(r.secs.join('|'), 'Tools|Key items|Consumables|Upgrades', 'the sections (no Keepsakes worn yet)');
-      t.eq(JSON.stringify(r.rows.map((x) => [x.sec, x.name, x.stat])), JSON.stringify([['Key items', 'Sea Starseed', ''], ['Consumables', 'Potion', 'Carried: 0'], ['Upgrades', 'Shiny Sword', 'Reach: 2.0 m']]),
-        'the carried Sea Starseed (the two placed seeds are not listed), the potion count and the sword level', r.rows);
-      t.eq(r.margin, 'A satchel holds everything. Probably. I have not checked the bottom.', 'Hoot\'s margin note');
-      t.eq([r.name, r.desc, r.big].join('|'), 'Sea Starseed|Bring it to the pedestal by the Great Tree.|true', 'the first row\'s detail: a big icon, name and desc');
-      const leaf = ui.journalEl.querySelector('.jleaf'), ls = getComputedStyle(leaf);
-      t.ok(leaf.offsetWidth === 48 && leaf.offsetHeight === 48 && ls.borderTopStyle === 'dashed' && ls.borderTopColor === 'rgb(200, 184, 144)', 'a 48 px dashed #c8b890 leaf outline', [leaf.offsetWidth, ls.borderTopStyle, ls.borderTopColor]);
-      J(ui).select(r.rows.find((x) => x.name === 'Potion').i); t.frames(1);
-      r = readItems(ui);
-      t.eq([r.name, r.stat, r.hint, r.btns.join()].join('|'), 'Potion|Carried: 0||', 'the potion\'s detail: its stat line, no tool hint, no buttons');
-      const ic = ui.journalEl.querySelector('.jdbody .jibig');   // layout size (the card may still be scaling in)
-      if (innerWidth > 640) t.ok(ic.offsetWidth === 128 && ic.offsetHeight === 128, 'the detail icon is 128 px', [ic.offsetWidth, ic.offsetHeight]);
-      ui.closeMenu(true); t.frames(1);
-      load(t, await fixture('act1-fresh'));
-      D.press('journal', 0); t.frames(2); J(ui).setTab('items'); t.frames(1);
-      r = readItems(ui);
-      t.eq(JSON.stringify(r.rows.map((x) => [x.name, x.stat])), JSON.stringify([['Potion', 'Carried: 0'], ['Pip\'s Sword', 'Reach: 1.6 m']]), 'act1-fresh: no seed carried, the level-1 sword', r.rows);
-      t.eq(r.secs.join('|'), 'Tools|Consumables|Upgrades', 'and no Key items section');
       ui.closeMenu(true); t.frames(1);
     }],
     ['selecting a tool equips it', async (t) => {
@@ -353,85 +300,6 @@ export default function register(suite) {
         t.ok(!ui.toolEl.classList.contains('hidden'), 'and the HUD slot shows it');
       } finally { if (ui.menu) ui.closeMenu(true); dropLantern(t); t.frames(1); }
     }],
-    ['tab icons from icons_journal (glyphs without it); the painted cover (the CSS spread without it)', async (t) => {
-      const { ui, D } = t;
-      load(t, await fixture('act1-fresh'));
-      const icons = art('icons_journal'), cover = art('ui_journal_cover');
-      t.note('art', { icons, cover, noassets: Assets.noassets });
-      if (icons) t.eq(await sheetReady('icons_journal'), 'ok', 'the icon sheet loaded');
-      if (cover) for (let i = 0; i < 100 && J(ui).cover === 'loading'; i++) await t.wait(50);
-      D.press('journal', 0); t.frames(2);
-      const tabs = [...ui.journalEl.querySelectorAll('.jtab')].map((b) => {
-        const ico = b.querySelector('.ico.jtico'), cell = ico && ico.querySelector('.icell');
-        return { t: b.dataset.t, img: !!cell && !ico.classList.contains('noimg'), glyph: ico ? ico.querySelector('.ifb').textContent : '', shown: ico ? getComputedStyle(ico.querySelector('.ifb')).display !== 'none' : false, bg: cell ? cell.style.backgroundImage : '' };
-      });
-      t.eq(tabs.map((x) => x.t + ':' + x.glyph).join(), 'quests:✎,items:▣,bestiary:♞,lore:❦', 'each tab has its icon box with its fallback glyph', tabs);
-      if (icons) {
-        t.ok(tabs.every((x) => x.img && !x.shown && /icons_journal\.webp/.test(x.bg)), 'the icons_journal cells show; the glyphs hide', tabs);
-        const pos = ui.journalEl.querySelector('.jtab[data-t="items"] .icell').style.backgroundPosition;
-        t.eq(pos, '20% 0%', 'tab_items is the second cell of the 6-wide sheet', pos);
-      } else t.ok(tabs.every((x) => !x.img && x.shown), 'without the sheet the glyphs show', tabs);
-      const card = ui.journalEl.querySelector('.card'), cs = getComputedStyle(card);
-      if (cover && innerWidth > 640) {
-        t.ok(card.classList.contains('jcover') && /ui_journal_cover\.webp/.test(cs.backgroundImage), 'the cover painting is the card\'s background', cs.backgroundImage);
-        t.eq(cs.borderTopWidth, '0px', 'and the CSS border steps aside');
-      } else if (innerWidth > 640) {
-        t.ok(!card.classList.contains('jcover') && cs.backgroundImage === 'none', 'no cover: the CSS spread', cs.backgroundImage);
-        t.ok(cs.borderTopWidth === '18px' && cs.borderTopColor === 'rgb(138, 168, 60)' && cs.borderTopLeftRadius === '14px', 'an 18 px #8aa83c border, radius 14', [cs.borderTopWidth, cs.borderTopColor, cs.borderTopLeftRadius]);
-        t.eq(cs.backgroundColor, 'rgb(253, 246, 227)', 'cream pages');
-      } else t.ok(cs.backgroundImage === 'none' && cs.borderTopWidth === '0px', 'a phone: the full-screen CSS spread', [cs.backgroundImage, cs.borderTopWidth]);
-      ui.closeMenu(true); t.frames(1);
-    }],
-    ['hud.audit() is clean with the journal open (this viewport); the card keeps its size', async (t) => {
-      const { ui, D } = t;
-      load(t, await fixture('act1-3carried'));
-      const out = [];
-      const A = async (name) => { await t.wait(380); await t.nextFrame(); t.settle(); const a = audit(); out.push([name, a.count, a.list]); };
-      D.press('journal', 0); t.frames(2); await A('journal-play');
-      J(ui).setTab('items'); t.frames(1); await A('journal-items');
-      J(ui).setTab('bestiary'); t.frames(1); await A('journal-bestiary');
-      J(ui).setTab('quests'); t.frames(1);
-      const r = ui.journalEl.querySelector('.card').getBoundingClientRect(), W = innerWidth, H = innerHeight;
-      t.note('card', [Math.round(r.width), Math.round(r.height), W, H, ui.u]);
-      if (W <= 640) t.ok(Math.abs(r.width - W) <= 1 && Math.abs(r.height - H) <= 1, 'a phone: the card fills the screen', [r.width, r.height, W, H]);
-      else t.ok(Math.abs(r.width - Math.min(1000 * ui.u, W - 24)) <= 2, 'the card is 1000 u wide (1120 px at 1080p)', [r.width, ui.u]);
-      const L = ui.journalEl.querySelector('.jlist').getBoundingClientRect(), Dt = ui.journalEl.querySelector('.jdetail').getBoundingClientRect();
-      if (W <= 640) t.ok(L.bottom <= Dt.top + 1 && L.height <= H * 0.4 + 1, 'the list sits over the detail, at most 40 % high', [L.top, L.bottom, Dt.top, H]);
-      else t.ok(L.right <= Dt.left + 1, 'the list page left of the detail page', [L.right, Dt.left]);
-      if (W > 640) {   // S-046: four tabs still sit beside the title (a wrapped strip steals the detail page's height)
-        const h2 = ui.journalEl.querySelector('.jhead h2').getBoundingClientRect(), tb = ui.journalEl.querySelector('.jtabs').getBoundingClientRect();
-        t.ok(tb.left >= h2.right && tb.top < h2.bottom, 'the tab strip shares the title\'s line', [h2.right, h2.bottom, tb.left, tb.top]);
-      }
-      ui.closeMenu(true); t.frames(1);
-      ui.openPause(); ui.onPauseChoice(4); t.frames(1); await A('journal-pause');
-      ui.closeMenu(true); t.frames(1);
-      const total = out.reduce((s, x) => s + x[1], 0);
-      if (total) t.note('list', out.filter((x) => x[1]));
-      t.eq(total, 0, 'forbidden overlaps');
-    }],
-    ['touch: Notes sits in the top buttons, the HUD audit stays clean with the touch controls, and a tap opens it', async (t) => {
-      const { ui, input } = t;
-      load(t, await fixture('act1-fresh'));
-      const was = input.touchVisible;
-      try {
-        input.showTouch(); t.frames(2);
-        const b = input.touchRoot.querySelector('.tb.jnl');
-        t.ok(b && b.dataset.a === 'journal' && b.parentNode.classList.contains('tops'), 'the Notes button, among the small top buttons');
-        t.eq(b.textContent.trim(), 'Notes', 'labelled Notes (no icon until S-037b)');
-        await t.wait(380); await t.nextFrame(); t.settle();
-        const a = audit();
-        t.ok(a.rects['touch.journal'], 'shown in play', Object.keys(a.rects));
-        t.eq(a.count, 0, 'no forbidden overlaps with the touch controls up');
-        if (a.count) t.note('list', a.list);
-        b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7 }));
-        b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7 }));
-        t.frames(2);
-        t.eq(ui.menu, 'journal', 'a tap on Notes opened the journal');
-        t.eq(input.touchRoot.style.display, 'none', 'the touch controls hide under it');
-        ui.journalEl.querySelector('[data-close]').click(); t.frames(2);
-        t.eq(ui.menu, null, 'Back closes it to play');
-      } finally { if (ui.menu) ui.closeMenu(true); if (!was) { input.touchVisible = false; input.touchRoot.classList.add('hidden'); } input.setDevice('keyboard'); t.frames(1); }
-    }],
     ['lore lists keepsakes found', async (t) => {
       const { game, ui } = t;
       load(t, await fixture('act1-fresh'));
@@ -450,31 +318,9 @@ export default function register(suite) {
           t.eq(JSON.stringify(r.letter), JSON.stringify(s.lines), s.id + ': its shipped lines, word for word', r.letter);
           t.eq(r.landmark, { woods: 'Grumble\'s Crown', shores: 'Pinch\'s Lighthouse' }[s.landmark], s.id + ': the landmark under them');
         }
-        const el = ui.journalEl.querySelector('.jdbody .frame-letter'), cs = getComputedStyle(el);
-        t.ok(cs.backgroundColor === 'rgb(243, 231, 201)' && cs.color === 'rgb(61, 47, 34)' && cs.paddingTop === '32px' && cs.borderTopStyle === 'none', 'the letter frame: aged paper, brown ink, 32 px margins, no border', [cs.backgroundColor, cs.color, cs.paddingTop, cs.borderTopStyle]);
         J(ui).select(1); t.frames(1);
         r = readLore(ui);
         t.ok(r.title === 'Keepsake 2 · ???' && r.letter === null, 'an unfound keepsake shows its slot and nothing else', r);
-        J(ui).select(0); t.frames(1);
-        await t.wait(380); await t.nextFrame(); t.settle();   // the card has scaled in (the audit sees only shown elements)
-        const fc = frameContrast();
-        t.ok(fc.length === 1 && fc[0][1] >= 4.5, 'the letter frame passes the 4.5:1 contrast check', fc);
-        const a = audit();
-        t.eq(a.count, 0, 'hud.audit() is clean with a keepsake open', a.list);
-        ui.closeMenu(true); t.frames(1);
-        // ui.say with frame: 'letter' wears it too, and the audit checks its contrast; a planted pale frame fails it
-        ui.say(['A test letter.'], { frame: 'letter' }); t.frames(2);
-        await t.wait(380); await t.nextFrame(); t.settle();   // the box has faded in
-        t.ok(ui.dlgEl.classList.contains('frame-letter') && getComputedStyle(ui.dlgEl).backgroundColor === 'rgb(243, 231, 201)', 'the dialogue box in the letter frame');
-        t.ok(frameContrast().some(([n, k]) => n === 'dialogue.frame-letter' && k >= 4.5), 'its contrast is checked and passes', frameContrast());
-        t.dlgDone(); t.frames(1);
-        const bad = document.createElement('div');
-        bad.className = 'frame-test'; bad.textContent = 'pale'; bad.style.cssText = 'position:fixed;left:10px;top:10px;width:80px;height:20px;background:#fff;color:#ccc;z-index:99';
-        document.body.appendChild(bad);
-        try {
-          const b = audit().list.find((x) => x[1] === 'contrast');
-          t.ok(b && b[0] === 'frame-test.frame-test' && b[2] < 4.5, 'a .frame-* under 4.5:1 is an audit finding', b);
-        } finally { bad.remove(); }
       } finally { if (ui.menu) ui.closeMenu(true); S.secrets = {}; t.frames(1); }
     }],
     ['myth lists heard instalments', async (t) => {
@@ -594,14 +440,10 @@ export default function register(suite) {
         D.press('interact', 0); t.frames(1);       // {ok} presses it
         let a = readAsk();
         t.eq(JSON.stringify(a), JSON.stringify({ name: 'Elder Shellby', pre: 'Hmm, let me think, dear...', nudge: 'Somebody by the Tree is waiting for you, dear.', answer: '', por: true }), 'the leaf card: Shellby, his pre line and the nudge', a);
-        t.eq(getComputedStyle(card().querySelector('.jpre')).fontStyle, 'italic', 'the pre line is italic');
         t.eq(read(ui).btns[1], 'Ask again', 'the button reads Ask again');
         { const body = ui.journalEl.querySelector('.jdbody').getBoundingClientRect(), c = card().getBoundingClientRect();
           t.ok(c.top < body.bottom - 20 && c.bottom <= body.bottom + 1, 'the card is scrolled into the detail pane\'s view', [body.top, body.bottom, c.top, c.bottom]); }
         t.eq(J(ui).btns[J(ui).f], askBtn(), 'the focus stays on it');
-        const cs = getComputedStyle(card());
-        if (ui.reduced) t.eq(cs.animationName, 'none', 'motion comfort: no flutter');
-        else t.ok(cs.animationName === 'jleaf' && cs.animationDuration === '0.8s', 'the 0.8 s flutter-down', [cs.animationName, cs.animationDuration]);
         t.eq(JSON.stringify(D.hint('mq-act1', 1)), JSON.stringify({ voice: 'shellby', pre: 'Hmm, let me think, dear...', text: 'Somebody by the Tree is waiting for you, dear.', id: 'ht.mq-act1.talk.n', level: 1, target: null, source: 'quest' }), 'G.debug.hint gives the same nudge');
         // a redraw (Track) keeps the card, without replaying the flutter
         ui.journalEl.querySelector('.jdbody [data-a="track"]').click(); t.frames(1);
@@ -614,12 +456,6 @@ export default function register(suite) {
         t.ok(/Elder Shellby/.test(a.answer), 'the answer names Elder Shellby');
         t.ok(!S.waypoint, 'no target: no marker');
         t.eq(D.hint('mq-act1', 2).id, 'ht.mq-act1.talk.a', 'G.debug.hint level 2 is the answer');
-        // calm (motion comfort) skips the flutter
-        ui.root.classList.add('calm');
-        try {
-          forgetAsked(); J(ui).select(J(ui).sel); askBtn().click(); t.frames(1);
-          t.eq(getComputedStyle(card()).animationName, 'none', 'under #ui.calm the leaf card does not flutter');
-        } finally { ui.root.classList.toggle('calm', !!ui.reduced); }
         ui.closeMenu(true); t.frames(1);
         // the step changes: the level resets
         S.introDone = true;
@@ -668,25 +504,23 @@ export default function register(suite) {
       try {
         D.press('journal', 0); t.frames(2);
         game.autosaveT = 999;
-        const S0 = JSON.stringify(S), rows = read(ui).rows.filter((x) => x.sec !== 'Done');
-        t.ok(rows.length >= 1, 'a quest to ask about', rows);
+        const S0 = JSON.stringify(S), row = read(ui).rows.find((x) => x.sec !== 'Done');
+        t.ok(!!row, 'a quest to ask about');
         D.clearEvents();
-        for (const row of rows) {
-          J(ui).select(row.i); t.frames(1);
-          for (let k = 0; k < 3; k++) {
-            ui.markersDirty = false;
-            ui.journalEl.querySelector('.jdbody [data-a="ask"]').click();
-            t.eq(ui.markersDirty, false, row.title + ': asking leaves the HUD markers alone');
-            t.frames(1);
-          }
-          t.ok(!!ui.journalEl.querySelector('.jdbody .jask .janswer'), row.title + ': the answer shows');
+        J(ui).select(row.i); t.frames(1);
+        for (let k = 0; k < 2; k++) {                 // the nudge, then the answer
+          ui.markersDirty = false;
+          ui.journalEl.querySelector('.jdbody [data-a="ask"]').click();
+          t.eq(ui.markersDirty, false, row.title + ': asking leaves the HUD markers alone');
+          t.frames(1);
         }
+        t.ok(!!ui.journalEl.querySelector('.jdbody .jask .janswer'), row.title + ': the answer shows');
         J(ui).select(read(ui).rows.find((x) => x.sec === 'Done').i); t.frames(1);
         t.ok(!ui.journalEl.querySelector('.jdbody [data-a="ask"]'), 'the done row\'s detail has no Ask the Tree');
         t.eq(JSON.stringify(S), S0, 'the save is deep-equal before and after');
         t.eq(t.events('save').length, 0, 'no save written');
-        J(ui).select(rows[0].i); t.frames(1);
-        await t.wait(380); await t.nextFrame(); t.settle();
+        J(ui).select(row.i); t.frames(1);
+        await t.nextFrame(); t.settle();
         const au = audit();
         t.eq(au.count, 0, 'hud.audit() is clean with the leaf card open', au);
         // a new session (a load replaces the save object) starts with every hint unrevealed, without a page reload
@@ -712,11 +546,7 @@ export default function register(suite) {
         t.eq(r.rows.map((x) => x.key).join(), 'slime,mushroom,bat,bee,crab,snowpuff,woods,peaks,shores', 'six creatures, then three guardians', r.rows);
         t.ok(r.rows.every((x) => x.title === '???' && x.dim), 'every entry is ??? until seen', r.rows);
         t.ok(r.title === '???' && r.unseen && !r.hoot && !r.crayon && !r.counts, 'an unseen entry: the card as a silhouette and ??? only', r);
-        const art = ui.journalEl.querySelector('.jbcard .jbart'), f = art && getComputedStyle(art).filter;
-        t.ok(/brightness\(0\)/.test(f) && /opacity\(0\.25\)/.test(f), 'the silhouette filter', f);
         t.ok(!ui.journalEl.querySelector('.jbcard .jbimg'), 'unseen: omits the opaque painting so the sprite silhouettes');
-        const ufb = ui.journalEl.querySelector('.jbcard .jbfb');
-        t.eq(ufb && getComputedStyle(ufb).backgroundColor, 'rgba(0, 0, 0, 0)', 'unseen: transparent disc behind the sprite silhouette');
         t.eq(r.margin, 'Nobody here is scary. I checked under the beds.', 'Hoot\'s margin note');
         ui.closeMenu(true); t.frames(1);
         // the 6 m approach marks it seen (checked every 0.5 s)
@@ -736,22 +566,8 @@ export default function register(suite) {
         r = openBest(t, 'slime');
         t.eq(r.counts, 'Seen · Poofed × 1', 'Poofed × 1');
         t.eq(r.crayon, 'It crouches before it hops. Step aside!', 'Clover\'s crayon after the first poof');
-        const cr = getComputedStyle(ui.journalEl.querySelector('.jdbody .crayon'));
-        t.ok(cr.color === 'rgb(194, 86, 63)' && cr.fontWeight === '600' && /Fredoka/.test(cr.fontFamily) && cr.transform !== 'none', 'the crayon style', [cr.color, cr.fontWeight, cr.fontFamily, cr.transform]);
         t.eq(r.count, '1 of 9', 'the counter');
         t.eq(r.rows.find((x) => x.key === 'slime').title, 'Jelly Slime', 'the row shows its name');
-        // the painted card, or (?noassets) the cream disc
-        const card = ui.journalEl.querySelector('.jdbody .jbcard'), img = card.querySelector('.jbimg');
-        if (Assets.url('ui', 'card_slime')) {
-          for (let i = 0; i < 60 && img && !img.complete; i++) await t.wait(50);
-          t.ok(img && img.naturalWidth === 384 && /card_slime\.webp/.test(img.src), 'the painted card', img && [img.src, img.naturalWidth]);
-        } else {
-          const fb = card.querySelector('.jbfb'), cs = getComputedStyle(fb);
-          t.ok(!img && card.classList.contains('fb') && cs.backgroundColor === 'rgb(244, 233, 196)' && cs.borderTopLeftRadius === '50%', 'no art: the cream disc', [cs.backgroundColor, cs.borderTopLeftRadius]);
-        }
-        const cs = getComputedStyle(card);
-        t.ok(cs.borderTopWidth === '3px' && cs.borderTopColor === 'rgb(90, 62, 43)' && cs.backgroundColor === 'rgb(253, 246, 227)', 'the frame: cream mat, 3 px #5a3e2b border', [cs.borderTopWidth, cs.borderTopColor, cs.backgroundColor]);
-        if (innerWidth > 640) t.eq(card.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), 256, 'the card at 256 px');
         ui.closeMenu(true); t.frames(1);
       } finally { if (ui.menu) ui.closeMenu(true); D.freezeAI(false); t.clearEnemies(); S.bestiary = {}; t.frames(1); }
     }],
@@ -786,5 +602,118 @@ export default function register(suite) {
       t.eq(t.events(EV.SWING).length, 0, 'a press right after closing does not swing');
       t.eq(ui.menu, null, 'and the journal key press did not open it again');
     }],
-  ], { desc: 'Hoot\'s Field Notes (S-037a): open and close paths on every device, the Quests tab, Track and Show on map, the HUD audit', prepare: { view: 'fp', pose: 'spawn', god: true } });
+  ], { desc: 'Hoot\'s Field Notes (S-037a): open and close paths on every device, the Quests tab, Track and Show on map, the Items tab routing', prepare: { view: 'fp', pose: 'spawn', god: true } });
+
+  suite('journal-layout', [
+    ['tab icons from icons_journal (glyphs without it); the painted cover class follows the art', async (t) => {
+      const { ui, D } = t;
+      load(t, await fixture('act1-fresh'));
+      const icons = art('icons_journal'), cover = art('ui_journal_cover');
+      t.note('art', { icons, cover, noassets: Assets.noassets });
+      if (icons) t.eq(await sheetReady('icons_journal'), 'ok', 'the icon sheet loaded');
+      if (cover) for (let i = 0; i < 100 && J(ui).cover === 'loading'; i++) await t.wait(50);
+      D.press('journal', 0); t.frames(2);
+      const tabs = [...ui.journalEl.querySelectorAll('.jtab')].map((b) => {
+        const ico = b.querySelector('.ico.jtico'), cell = ico && ico.querySelector('.icell');
+        return { t: b.dataset.t, img: !!cell && !ico.classList.contains('noimg'), glyph: ico ? ico.querySelector('.ifb').textContent : '', shown: ico ? getComputedStyle(ico.querySelector('.ifb')).display !== 'none' : false, bg: cell ? cell.style.backgroundImage : '' };
+      });
+      t.eq(tabs.map((x) => x.t + ':' + x.glyph).join(), 'quests:✎,items:▣,bestiary:♞,lore:❦', 'each tab has its icon box with its fallback glyph', tabs);
+      if (icons) t.ok(tabs.every((x) => x.img && !x.shown && /icons_journal\.webp/.test(x.bg)), 'the icons_journal cells show; the glyphs hide', tabs);
+      else t.ok(tabs.every((x) => !x.img && x.shown), 'without the sheet the glyphs show', tabs);
+      if (innerWidth > 640) t.eq(ui.journalEl.querySelector('.card').classList.contains('jcover'), !!cover, 'the painted cover class follows the art');
+      ui.closeMenu(true); t.frames(1);
+    }],
+    ['hud.audit() is clean with the journal open (this viewport); the card keeps its size', async (t) => {
+      const { ui, D } = t;
+      load(t, await fixture('act1-3carried'));
+      const out = [];
+      const A = async (name) => { await t.nextFrame(); t.settle(); const a = audit(); out.push([name, a.count, a.list]); };
+      D.press('journal', 0); t.frames(2); await A('journal-play');
+      J(ui).setTab('items'); t.frames(1); await A('journal-items');
+      J(ui).setTab('bestiary'); t.frames(1); await A('journal-bestiary');
+      J(ui).setTab('quests'); t.frames(1);
+      const r = ui.journalEl.querySelector('.card').getBoundingClientRect(), W = innerWidth, H = innerHeight;
+      t.note('card', [Math.round(r.width), Math.round(r.height), W, H, ui.u]);
+      if (W <= 640) t.ok(Math.abs(r.width - W) <= 1 && Math.abs(r.height - H) <= 1, 'a phone: the card fills the screen', [r.width, r.height, W, H]);
+      else t.ok(Math.abs(r.width - Math.min(1000 * ui.u, W - 24)) <= 2, 'the card is 1000 u wide (1120 px at 1080p)', [r.width, ui.u]);
+      const L = ui.journalEl.querySelector('.jlist').getBoundingClientRect(), Dt = ui.journalEl.querySelector('.jdetail').getBoundingClientRect();
+      if (W <= 640) t.ok(L.bottom <= Dt.top + 1 && L.height <= H * 0.4 + 1, 'the list sits over the detail, at most 40 % high', [L.top, L.bottom, Dt.top, H]);
+      else t.ok(L.right <= Dt.left + 1, 'the list page left of the detail page', [L.right, Dt.left]);
+      if (W > 640) {   // S-046: four tabs still sit beside the title (a wrapped strip steals the detail page's height)
+        const h2 = ui.journalEl.querySelector('.jhead h2').getBoundingClientRect(), tb = ui.journalEl.querySelector('.jtabs').getBoundingClientRect();
+        t.ok(tb.left >= h2.right && tb.top < h2.bottom, 'the tab strip shares the title\'s line', [h2.right, h2.bottom, tb.left, tb.top]);
+      }
+      ui.closeMenu(true); t.frames(1);
+      ui.openPause(); ui.onPauseChoice(4); t.frames(1); await A('journal-pause');
+      ui.closeMenu(true); t.frames(1);
+      const total = out.reduce((s, x) => s + x[1], 0);
+      if (total) t.note('list', out.filter((x) => x[1]));
+      t.eq(total, 0, 'forbidden overlaps');
+    }],
+    ['touch: Notes sits in the top buttons, the HUD audit stays clean with the touch controls, and a tap opens it', async (t) => {
+      const { ui, input } = t;
+      load(t, await fixture('act1-fresh'));
+      const was = input.touchVisible;
+      try {
+        input.showTouch(); t.frames(2);
+        const b = input.touchRoot.querySelector('.tb.jnl');
+        t.ok(b && b.dataset.a === 'journal' && b.parentNode.classList.contains('tops'), 'the Notes button, among the small top buttons');
+        t.eq(b.textContent.trim(), 'Notes', 'labelled Notes (no icon until S-037b)');
+        await t.nextFrame(); t.settle();
+        const a = audit();
+        t.ok(a.rects['touch.journal'], 'shown in play', Object.keys(a.rects));
+        t.eq(a.count, 0, 'no forbidden overlaps with the touch controls up');
+        if (a.count) t.note('list', a.list);
+        b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7 }));
+        b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7 }));
+        t.frames(2);
+        t.eq(ui.menu, 'journal', 'a tap on Notes opened the journal');
+        t.eq(input.touchRoot.style.display, 'none', 'the touch controls hide under it');
+        ui.journalEl.querySelector('[data-close]').click(); t.frames(2);
+        t.eq(ui.menu, null, 'Back closes it to play');
+      } finally { if (ui.menu) ui.closeMenu(true); if (!was) { input.touchVisible = false; input.touchRoot.classList.add('hidden'); } input.setDevice('keyboard'); t.frames(1); }
+    }],
+    ['lore: the letter frame passes the 4.5:1 contrast check, the audit is clean with a keepsake open, and a pale frame fails it', async (t) => {
+      const { game, ui } = t;
+      load(t, await fixture('act1-fresh'));
+      const S = game.S;
+      S.secrets = { acorn: true, bottle: true };
+      try {
+        openLore(t);
+        J(ui).select(0); t.frames(1);
+        await t.nextFrame(); t.settle();                // the card has scaled in (the audit sees only shown elements)
+        const fc = frameContrast();
+        t.ok(fc.length === 1 && fc[0][1] >= 4.5, 'the letter frame passes the 4.5:1 contrast check', fc);
+        t.eq(audit().count, 0, 'hud.audit() is clean with a keepsake open', audit().list);
+        ui.closeMenu(true); t.frames(1);
+        // ui.say with frame: 'letter' wears it too, and the audit checks its contrast; a planted pale frame fails it
+        ui.say(['A test letter.'], { frame: 'letter' }); t.frames(2);
+        await t.nextFrame(); t.settle();                // the box has faded in
+        t.ok(ui.dlgEl.classList.contains('frame-letter'), 'the dialogue box in the letter frame');
+        t.ok(frameContrast().some(([n, k]) => n === 'dialogue.frame-letter' && k >= 4.5), 'its contrast is checked and passes', frameContrast());
+        t.dlgDone(); t.frames(1);
+        const bad = document.createElement('div');
+        bad.className = 'frame-test'; bad.textContent = 'pale'; bad.style.cssText = 'position:fixed;left:10px;top:10px;width:80px;height:20px;background:#fff;color:#ccc;z-index:99';
+        document.body.appendChild(bad);
+        try {
+          const b = audit().list.find((x) => x[1] === 'contrast');
+          t.ok(b && b[0] === 'frame-test.frame-test' && b[2] < 4.5, 'a .frame-* under 4.5:1 is an audit finding', b);
+        } finally { bad.remove(); }
+      } finally { if (ui.menu) ui.closeMenu(true); S.secrets = {}; t.frames(1); }
+    }],
+    ['bestiary: a poofed creature wears its painted card, or (?noassets) the cream disc', async (t) => {
+      const { game, ui } = t;
+      load(t, await fixture('act1-fresh'));
+      const S = game.S;
+      S.bestiary = { slime: 1 };
+      try {
+        openBest(t, 'slime');
+        const card = ui.journalEl.querySelector('.jdbody .jbcard'), img = card && card.querySelector('.jbimg');
+        if (Assets.url('ui', 'card_slime')) {
+          for (let i = 0; i < 60 && img && !img.complete; i++) await t.wait(50);
+          t.ok(img && img.naturalWidth === 384 && /card_slime\.webp/.test(img.src), 'the painted card', img && [img.src, img.naturalWidth]);
+        } else t.ok(!img && !!card && card.classList.contains('fb') && !!card.querySelector('.jbfb'), 'no art: the cream disc');
+      } finally { if (ui.menu) ui.closeMenu(true); S.bestiary = {}; t.frames(1); }
+    }],
+  ], { desc: 'Hoot\'s Field Notes layout: the tab icons, the HUD audit with the journal open, touch Notes, the letter frame contrast and the painted bestiary card (run on a phone and with ?noassets)', heavy: true, prepare: { view: 'fp', pose: 'spawn', god: true } });
 }

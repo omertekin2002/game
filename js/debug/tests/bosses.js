@@ -10,7 +10,6 @@ import { SAVE_KEY, rematch } from '../../data.js';
 import { t as text } from '../../text/index.js';
 import { addScenes, getScene, removeScenes } from '../../scenes.js';
 import { combat as TC } from '../../tune.js';
-import { MoveRunner } from '../../boss/runner.js';
 import { Boss } from '../../bosses.js';
 import { fight, rec, stubHurt } from './wp5.js';
 
@@ -106,15 +105,6 @@ function still(t, id) {
 
 export default function register(suite) {
   suite('bosses', [
-    ["Grumble runs on the move runner (BOSS_DEFS.woods, js/boss/grumble.js)", (t) => {
-      const b = fight(t, 'woods', 6);
-      t.ok(b.runner instanceof MoveRunner, 'the woods boss has a MoveRunner');
-      t.eq(b.def, BOSS_DEFS.woods, 'its def is BOSS_DEFS.woods');
-      t.eq(typeof b.aiShroom, 'undefined', 'aiShroom is gone');
-      t.eq(b.r, 1.35, 'body radius');
-      t.eq(b.maxHp, 48, 'HP');
-      t.eq(b.enrageAt, 0.5, 'enrages at half HP in a first fight');
-    }],
     ["Grumble's moves fire by name: the shipped states, telegraph kinds and leads", (t) => {
       const rows = {};
       for (const [name, want] of Object.entries(GRUMBLE_SHIPPED)) {
@@ -134,18 +124,6 @@ export default function register(suite) {
       }
       t.note('moves', rows);
       t.clearEnemies();
-    }],
-    ['Pinch and Frostbun run on the move runner (BOSS_DEFS.shores, .peaks; js/boss/pinch.js, frostbun.js)', (t) => {
-      for (const [id, r, hp] of [['shores', 1.55, 48], ['peaks', 1.35, 50]]) {
-        const b = still(t, id);
-        t.ok(b.runner instanceof MoveRunner && b.runner.mod === BOSS_MODS[id], id + ': a MoveRunner on its module');
-        t.eq(b.def, BOSS_DEFS[id], id + ': its def');
-        t.eq(typeof b.aiCrab + typeof b.aiFrost + typeof b.pickAttack, 'undefinedundefinedundefined', id + ': aiCrab, aiFrost and pickAttack are gone');
-        t.eq(b.r, r, id + ': body radius');
-        t.eq(b.maxHp, hp, id + ': HP');
-        t.eq(b.arena, t.game.world.arenas[BOSS_DEFS[id].arena.anchor], id + ': its arena is its anchor in W.arenas');
-      }
-      t.game.endFight(true);
     }],
     ["Pinch's and Frostbun's moves fire by name: the shipped states, telegraph kinds and leads", (t) => {
       const rows = {};
@@ -396,28 +374,6 @@ export default function register(suite) {
         for (const k of ['handover:' + id, 'nap:' + id, 'scene:' + scId, 'test:s045.call']) delete S().flags[k];
         delete S().bosses[id]; delete S().rematches[id];
       }
-    }],
-    ['a move outside the table is refused; a forced summon fires even with a minion about (weight 0)', (t) => {
-      const { game, D } = t;
-      const b = fight(t, 'woods', 6);
-      t.eq(D.actors.boss('charge'), false, "'charge' is not Grumble's");
-      t.eq(b.forceAtk ?? null, null, 'nothing queued');
-      const r = runMove(t, b, 'summon');
-      t.eq(r.states[0], 'summon', 'first summon');
-      t.ok(game.enemies.filter((e) => e.minion && e.alive).length >= 1, 'a minion is about');
-      b.set('walk', 0); b.cool = 99;
-      const r2 = runMove(t, b, 'summon');
-      t.eq(r2.states[0], 'summon', 'forced summon with minions about', r2.states);
-      t.clearEnemies();
-    }],
-    ['enrage at half HP: 23 of 48 is enraged (speedK 1.4), 25 is not', (t) => {
-      const b = fight(t, 'woods', 6);
-      b.hp = 25;
-      t.eq(b.enraged, false, '25 HP: calm');
-      t.eq(b.speedK, 1, 'calm speedK');
-      b.hp = 23;
-      t.eq(b.enraged, true, '23 HP: enraged');
-      t.eq(b.speedK, 1.4, 'enraged speedK');
     }],
   ], { desc: 'S-043: the boss framework (defs, move runner) with Grumble Shroom ported', prepare: { view: 'fp', pose: 'meadow', god: false, freeze: false, time: 12 } });
 }

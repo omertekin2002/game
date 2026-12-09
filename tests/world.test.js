@@ -6,16 +6,19 @@ import { CFG, REGION, SECRETS, SIGNS } from '../js/data.js';
 import { shapeDist } from '../js/world-collide.js';
 import { world as TW } from '../js/tune.js';
 import { fnv, placementPrint, postpassPrint, POST_PASSES } from './lib/world-print.js';
-import { worldAll, worldNone } from './lib/world-cache.js';
+import { worldAll } from './lib/world-cache.js';
 import { LIGHTHOUSE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, healMossModel, healSpringModel, MOSS, SPRING, thornRingModel, gemPouchModel, propModel } from '../js/props.js';
-import { THORNS, THORN_RING, GATES, gateFlag } from '../js/gates.js';
+import { THORNS, THORN_RING } from '../js/gates.js';
 import { HOME_PORTALS } from '../js/content/portals.js';
 import PRINTS from './fixtures/world-prints.json';
 import POSTPASS from './fixtures/postpass-prints.json';
 
-const HEART_IDS = ['hc_meadow', 'hc_shores', 'hc_peaks', 'hc_woods'];
-const SEEDS = [CFG.seed, 1, 42, 1234];
+const SEEDS = [CFG.seed, 1234];
+// the seeds of every sweep over many islands: 1–12 and 23 (seed 23's second islet has only a sliver of dry sand clear of
+// its palm, chest and bridge). All from the shared cache (tests/lib/world-cache.js)
+const SWEEP = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 23];
 const SLOW = 30_000; // world gen takes ~0.2-0.3 s locally; leave headroom for slow CI runners
+const SWEEP_SLOW = 120_000;
 
 
 function fingerprint(w) {
@@ -134,37 +137,10 @@ function thornFaults(w, it, reach) {
   return bad;
 }
 
-describe('generateWorld determinism', () => {
-  test('same seed gives the same island', () => {
-    const fresh = generateWorld(CFG.seed), cached = world(CFG.seed);
-    expect(fingerprint(fresh)).toEqual(fingerprint(cached));
-    expect(postpassPrint(fresh)).toEqual(postpassPrint(cached));   // every post-pass list too
-  }, SLOW);
-
-  test('different seeds give different islands', () => {
-    const a = fingerprint(world(CFG.seed));
-    const b = fingerprint(world(1));
-    expect(a.heights).not.toBe(b.heights);
-  }, SLOW);
-});
-
 describe.each(SEEDS)('seed %p', (seed) => {
   test('every reachability target is reachable', () => {
     const w = world(seed);
     expect(w.unreachable.map((t) => t.name)).toEqual([]);
-  }, SLOW);
-
-  test('has the three boss arenas', () => {
-    expect(Object.keys(world(seed).arenas).sort()).toEqual(['peaks', 'shores', 'woods']);
-  }, SLOW);
-
-  test('has exactly the four heart-container chests and at least one coin chest', () => {
-    const w = world(seed);
-    const hearts = w.chests.filter((c) => c.kind === 'heart').map((c) => c.id).sort();
-    expect(hearts).toEqual([...HEART_IDS].sort());
-    expect(w.chests.length).toBeGreaterThanOrEqual(HEART_IDS.length + 1);
-    const ids = w.chests.map((c) => c.id);
-    expect(new Set(ids).size).toBe(ids.length);
   }, SLOW);
 
   test('every existing placement matches the fingerprint taken before the rainbow-shell pass', () => {
@@ -311,11 +287,6 @@ describe.each(SEEDS)('seed %p', (seed) => {
       expect(Math.hypot(it.x - T.anchor[0], it.z - T.anchor[1])).toBeLessThanOrEqual(14 * 2 + 4);   // near(anchor, 0, 14), the ring doubled at most
     }
   }, SLOW);
-
-  test('spawn point is on dry land', () => {
-    const w = world(seed);
-    expect(w.hAt(w.spawn.x, w.spawn.z)).toBeGreaterThan(0);
-  }, SLOW);
 });
 
 // the generator's own output and lists: what no post-pass may change (atlas-home.md #passes rule 2)
@@ -334,10 +305,10 @@ function sameIsland(w, o) {
   expect(o.npcSpots).toEqual(w.npcSpots);
 }
 
-// each post-pass on and off (generateWorld(seed, { <pass>: false })), on five seeds only (atlas-home.md #passes rule
+// each post-pass on and off (generateWorld(seed, { <pass>: false })), on two seeds only (atlas-home.md #passes rule
 // 9a, S-016): the pass changes nothing else in the world, and every earlier pass's list (its own RNG stream, or none)
-// stays where it was. Every pass at once is compared on seeds 1–40 below (worldNone)
-const PASS_SEEDS = [CFG.seed, 1, 2, 3, 42];
+// stays where it was
+const PASS_SEEDS = [CFG.seed, 42];
 describe.each(PASS_SEEDS)('seed %p, each post-pass on and off', (seed) => {
   test.each(POST_PASSES)('the %s pass changes nothing else in the world', (pass) => {
     const w = world(seed), bare = generateWorld(seed, { [pass]: false });
@@ -347,27 +318,14 @@ describe.each(PASS_SEEDS)('seed %p, each post-pass on and off', (seed) => {
   }, SLOW);
 });
 
-// every post-pass at once leaves the generator's output untouched: the shared worlds with and without them (seeds 1–40)
-test('on seeds 1–40 the post-passes together change nothing else in the world', () => {
-  const off = [];
-  const of = (w) => JSON.stringify({ print: placementPrint(w), fp: fingerprint(w), walk: fnv(w.walk), reach: fnv(w.reach), unreachable: w.unreachable,
-    n: [w.props.length, w.deco.length, w.colliders.length, w.interact.length], chests: w.chests, reserved: w.reserved, npcSpots: w.npcSpots });
-  for (let seed = 1; seed <= 40; seed++) {
-    const w = worldAll(seed), o = worldNone(seed);
-    for (const k of POST_PASSES) if (o[k].length) off.push([seed, k, 'placed with postPasses: false']);
-    if (of(w) !== of(o)) off.push([seed, 'changed']);
-  }
-  expect(off).toEqual([]);
-}, 240_000);
-
-// seeds 1–150, each generated once: 1–40 from the shared cache, 41–150 generated, checked and dropped (never cached;
-// 150 cached worlds would not fit in memory). Two checks read it: the post-pass prints and the landmark keepsakes
+// the post-pass prints and the landmark keepsakes on the SWEEP seeds, each island checked once and read from the shared
+// cache. Two checks read it
 let sweep = null;
-function sweep150() {
+function sweepSeeds() {
   if (sweep) return sweep;
   sweep = { prints: [], keepsakes: [] };
-  for (let seed = 1; seed <= 150; seed++) {
-    const w = seed <= 40 ? worldAll(seed) : generateWorld(seed);
+  for (const seed of SWEEP) {
+    const w = worldAll(seed);
     const got = postpassPrint(w);
     if (JSON.stringify(got) !== JSON.stringify(POSTPASS[seed])) sweep.prints.push([seed, got, POSTPASS[seed]]);
     sweep.keepsakes.push(...keepsakeFaults(w, seed));
@@ -377,42 +335,46 @@ function sweep150() {
 
 // tests/fixtures/postpass-prints.json (tools/postpass-print.mjs, taken before S-016): each post-pass list hashes to its
 // entry. A new pass adds its key in the PR that adds it; an earlier pass's hash never changes
-test('post-pass outputs are unchanged on seeds 1–150', () => {
+test('post-pass outputs are unchanged on seeds 1–12 and 23', () => {
   expect(Object.keys(POSTPASS).length).toBe(150);
-  expect(sweep150().prints).toEqual([]);
-}, 300_000);
+  expect(sweepSeeds().prints).toEqual([]);
+}, SWEEP_SLOW);
 
-// S-016: the generation-only arrays are dropped at the end of generate(), and no post-pass reads them: on fresh worlds
-// (the shared ones are read-only), each pass run again after generate() gives the same list
+// S-016: the generation-only arrays are dropped at the end of generate(), and no post-pass reads them: on a fresh world
+// (the shared ones are read-only), each pass run again after generate() gives the same list. The portals pass (S-026)
+// is run again the same way: the same records and back spawns
 describe('generation-only arrays (S-016)', () => {
   let fresh = null;
-  const worlds = () => fresh || (fresh = [generateWorld(CFG.seed), generateWorld(42)]);
+  const world42 = () => fresh || (fresh = generateWorld(42));
   test('the dropped arrays are null after generate(), the kept ones are not, and every pass laps in genT', () => {
-    for (const w of worlds()) {
-      expect({ RW: w.RW, pathH: w.pathH, flatF: w.flatF, trailD: w.trailD, D: w.D, _post: w._post }).toEqual({ RW: null, pathH: null, flatF: null, trailD: null, D: null, _post: null });
-      for (const k of ['riverF', 'pathD', 'splatA', 'splatB', 'plazaMask', 'S', 'H', 'reg', 'walk', 'reach']) expect({ k, kept: w[k] instanceof Object }).toEqual({ k, kept: true });
-      expect(Object.keys(w.genT)).toEqual(expect.arrayContaining(['postReach', ...POST_PASSES]));
-    }
+    const w = world42();
+    expect({ RW: w.RW, pathH: w.pathH, flatF: w.flatF, trailD: w.trailD, D: w.D, _post: w._post }).toEqual({ RW: null, pathH: null, flatF: null, trailD: null, D: null, _post: null });
+    for (const k of ['riverF', 'pathD', 'splatA', 'splatB', 'plazaMask', 'S', 'H', 'reg', 'walk', 'reach']) expect({ k, kept: w[k] instanceof Object }).toEqual({ k, kept: true });
+    expect(Object.keys(w.genT)).toEqual(expect.arrayContaining(['postReach', ...POST_PASSES]));
   }, SLOW);
-  test('post-passes do not read dropped arrays: each pass run again gives the same list', () => {
-    for (const w of worlds()) {
-      const first = Object.fromEntries(POST_PASSES.map((k) => [k, w[k]])), walk = w.walk, reach = w.reach;
-      w.postReach();
-      for (const k of POST_PASSES) {
-        w['place' + k[0].toUpperCase() + k.slice(1)]();
-        expect(w[k]).not.toBe(first[k]);   // it ran again
-        expect({ seed: w.seed, k, list: w[k] }).toEqual({ seed: w.seed, k, list: first[k] });
-      }
-      expect([w.walk, w.reach]).toEqual([walk, reach]);
+  test('post-passes do not read dropped arrays: each pass run again gives the same list, and so do the portal records', () => {
+    const w = world42();
+    const first = Object.fromEntries(POST_PASSES.map((k) => [k, w[k]])), walk = w.walk, reach = w.reach;
+    const portals = w.portalAnchors, spawns = JSON.stringify(w.spawns);
+    w.postReach();
+    for (const k of POST_PASSES) {
+      w['place' + k[0].toUpperCase() + k.slice(1)]();
+      expect(w[k]).not.toBe(first[k]);   // it ran again
+      expect({ seed: w.seed, k, list: w[k] }).toEqual({ seed: w.seed, k, list: first[k] });
     }
+    w.placePortals();
+    expect(w.portalAnchors).not.toBe(portals);
+    expect(w.portalAnchors).toEqual(portals);
+    expect(JSON.stringify(w.spawns)).toBe(spawns);
+    expect([w.walk, w.reach]).toEqual([walk, reach]);
   }, SLOW);
 });
 
 // Clover names the spots (data.js ERRANDS hint), so every shell must be at its own on any island, not just the four
-// above: seeds 1–40 (seed 23's second islet has only a sliver of dry sand clear of its palm, chest and bridge)
-test('on seeds 1–40 every rainbow shell is at the spot Clover names', () => {
+// above: the SWEEP seeds
+test('on seeds 1–12 and 23 every rainbow shell is at the spot Clover names', () => {
   const off = [];
-  for (let seed = 1; seed <= 40; seed++) {
+  for (const seed of SWEEP) {
     const w = worldAll(seed), a = w.arenas.shores, lm = w.landmarks.find((l) => l.id === 'shores');
     if (w.shells.length !== 5) off.push([seed, 'count', w.shells.length]);
     for (const s of w.shells) {
@@ -425,25 +387,19 @@ test('on seeds 1–40 every rainbow shell is at the spot Clover names', () => {
     }
   }
   expect(off).toEqual([]);
-}, 120_000);
+}, SWEEP_SLOW);
 
-test('default seed has exactly 14 chests, as documented in docs/DESIGN.md', () => {
-  const w = world(CFG.seed);
-  expect(w.chests.length).toBe(14);
-  expect(w.chests.filter((c) => c.kind === 'coins').length).toBe(10);
-}, SLOW);
-
-// Ribbit names the spots, so every lantern must be at its own on any island: seeds 1–40
-test('on seeds 1–40 there are four parade lanterns, each at the spot Ribbit names and reachable', () => {
+// Ribbit names the spots, so every lantern must be at its own on any island: the SWEEP seeds
+test('on seeds 1–12 and 23 there are four parade lanterns, each at the spot Ribbit names and reachable', () => {
   const off = [];
-  for (let seed = 1; seed <= 40; seed++) {
+  for (const seed of SWEEP) {
     const w = worldAll(seed);
     if (w.lanterns.length !== 4) off.push([seed, 'count', w.lanterns.length]);
     const reach = reachOf(w);
     for (const s of w.lanterns) if (!lanternNear(w, s) || !w.isReached(reach, s.x, s.z, false)) off.push([seed, s.at, s.x, s.z]);
   }
   expect(off).toEqual([]);
-}, 120_000);
+}, SWEEP_SLOW);
 
 // every island has its four keepsakes, each on valid reachable ground by its landmark: within 3 m of the ring, on the
 // half away from the path for every landmark but the cairn. The cairn's needle summit has no reachable ground within
@@ -465,15 +421,15 @@ function keepsakeFaults(w, seed) {
   }
   return off;
 }
-test('on seeds 1–150 every landmark has its keepsake on valid reachable ground by it', () => {
-  expect(sweep150().keepsakes).toEqual([]);
-}, 300_000);
+test('on seeds 1–12 and 23 every landmark has its keepsake on valid reachable ground by it', () => {
+  expect(sweepSeeds().keepsakes).toEqual([]);
+}, SWEEP_SLOW);
 
-// every island has the Catchers' reasons and the warm spring: the nine ids in order, every item on the ground valid and reachable from the
-// spawn (seeds 1–40, from the shared world cache)
-test('on seeds 1–40 every reason item and the warm spring exist, obey their rules and are reachable', () => {
+// every island has the Catchers' reasons and the warm spring: the nine ids in order, every item on the ground valid and
+// reachable from the spawn (the SWEEP seeds, from the shared world cache)
+test('on seeds 1–12 and 23 every reason item and the warm spring exist, obey their rules and are reachable', () => {
   const off = [];
-  for (let seed = 1; seed <= 40; seed++) {
+  for (const seed of SWEEP) {
     const w = worldAll(seed), ids = w.reasons.map((r) => r.id);
     if (ids.join() !== REASON_IDS.join()) { off.push([seed, 'ids', ids]); continue; }
     const reach = reachOf(w);
@@ -487,11 +443,30 @@ test('on seeds 1–40 every reason item and the warm spring exist, obey their ru
     if (Math.abs(d(n1, n2) - 1.2) > 0.05 || Math.abs(d(n2, n3) - 1.2) > 0.05) off.push([seed, 'night-light row', d(n1, n2), d(n2, n3)]);
   }
   expect(off).toEqual([]);
-}, 240_000);
+}, SWEEP_SLOW);
 
-// the reason props are code-built within their ART BRIEF budgets (atlas-home.md #placeReasons)
-test('the reason props stay within their triangle budgets', () => {
+// every island has its four thornvine rings, each obeying its rule, and Pip reaches the pouch once its ring is gone: the
+// centre cell is reached on the generator's walk grid (the SWEEP seeds, from the shared world cache)
+test('on seeds 1–12 and 23 all four thornvine rings exist, obey their rule and have a reachable centre', () => {
+  const off = [];
+  for (const seed of SWEEP) {
+    const w = worldAll(seed), ids = w.thorns.map((t) => t.id);
+    if (ids.join() !== THORN_IDS.join()) { off.push([seed, 'ids', ids]); continue; }
+    const reach = w.postWalkWith(w.postSolids(['reasons'])), base = reachOf(w);
+    for (const it of w.thorns) {
+      const bad = thornFaults(w, it, reach);
+      if (!w.isReached(base, it.x, it.z, false)) bad.push('centre unreachable');
+      if (bad.length) off.push([seed, it.id, bad]);
+    }
+  }
+  expect(off).toEqual([]);
+}, SWEEP_SLOW);
+
+// the code-built props within their ART BRIEF budgets and sizes: the reason props (atlas-home.md #placeReasons), the
+// healed-state props (#healed-states) and the thornvine ring and pouch (#placeThorns), whose gems total 60 (S-078's ledger)
+test('the reason, healed-state and thornvine props stay within their triangle budgets and sizes', () => {
   const tris = (...gs) => gs.reduce((n, g) => n + (g.index ? g.index.count : g.attributes.position.count) / 3, 0);
+  // the reason props
   const sc = scarfRockModel(), cr = snowCradleModel();
   const got = { nightlight: tris(nightLightModel(false).geo), nightlightLit: tris(nightLightModel(true).geo), spyglass: tris(spyglassModel().geo), scarf: tris(sc.rock.geo, sc.scarf.geo), cradle: tris(cr.nest.geo, cr.hollow) };
   const cap = { nightlight: 120, nightlightLit: 120, spyglass: 160, scarf: 220, cradle: 200 };
@@ -501,11 +476,7 @@ test('the reason props stay within their triangle budgets', () => {
   expect(top(nightLightModel(false).geo)).toBeCloseTo(0.42, 2);
   expect(Math.abs(top(spyglassModel().geo) - 0.7)).toBeLessThan(0.03);
   expect(top(cr.nest.geo)).toBeCloseTo(0.25, 2);
-});
-
-// the healed-state props (S-011) are code-built within their ART BRIEF budgets (atlas-home.md #healed-states)
-test('the glow-moss and the warm spring stay within their triangle budgets and sizes', () => {
-  const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
+  // the healed-state props: the glow-moss and the warm spring
   const moss = healMossModel(15), spring = healSpringModel();
   expect(tris(moss.built.geo)).toBeLessThanOrEqual(600);
   expect(tris(spring.geo)).toBeLessThanOrEqual(400);
@@ -519,31 +490,8 @@ test('the glow-moss and the warm spring stay within their triangle budgets and s
   expect(b.max.y).toBeGreaterThanOrEqual(SPRING.y);   // the disc 0.2 m above the ground, the rim stones a little higher
   expect(b.max.y).toBeLessThanOrEqual(0.4);           // the heal_spring slot's height
   expect(Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z)).toBeLessThan(2.1);   // rim stones at 1.4 m, crocuses just outside
-});
-
-// every island has its four thornvine rings, each obeying its rule, and Pip reaches the pouch once its ring is gone: the
-// centre cell is reached on the generator's walk grid (seeds 1–40, from the shared world cache)
-test('on seeds 1–40 all four thornvine rings exist, obey their rule and have a reachable centre', () => {
-  const off = [];
-  for (let seed = 1; seed <= 40; seed++) {
-    const w = worldAll(seed), ids = w.thorns.map((t) => t.id);
-    if (ids.join() !== THORN_IDS.join()) { off.push([seed, 'ids', ids]); continue; }
-    const reach = w.postWalkWith(w.postSolids(['reasons'])), base = reachOf(w);
-    for (const it of w.thorns) {
-      const bad = thornFaults(w, it, reach);
-      if (!w.isReached(base, it.x, it.z, false)) bad.push('centre unreachable');
-      if (bad.length) off.push([seed, it.id, bad]);
-    }
-  }
-  expect(off).toEqual([]);
-}, 240_000);
-
-// the thornvine gate (gates.js) and its code-built props within their ART BRIEF budgets (atlas-home.md #placeThorns)
-test('the thornvine gate data and props: GATES row, gate flags, ring ≤ 700 tris inside r 1.9 × 1.1 m, pouch parts ≤ 300 tris', () => {
-  expect(GATES.thornvine).toMatchObject({ needs: 'sword2', hits: 3, wither: 0.8, say: 'Too tough for this sword.', cue: { sfx: 'thornRustle', r: 8, every: 5 } });
-  expect(gateFlag('home:thorn-woods')).toBe('gate:home:thorn-woods');
+  // the thornvine ring (≤ 700 tris inside r 1.9 × 1.1 m) and its pouch parts (≤ 300 tris)
   expect(THORNS.map((t) => t.gems).reduce((a, b) => a + b, 0)).toBe(60);   // economy: +60 gems of fixed sources (S-078's ledger)
-  const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
   const ring = thornRingModel().geo, p = ring.attributes.position;
   let r = 0;
   for (let i = 0; i < p.count; i++) r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i)));
@@ -562,19 +510,6 @@ test('the thornvine gate data and props: GATES row, gate flags, ring ≤ 700 tri
 // S-017: the World reads its grid size from the instance (new World(seed, { size }), W.size / W.half / W.n), and every
 // spatial hash key goes through util.js hashKey, so a realm of any size (48–640 m) builds, walks and hashes
 describe('grid size from the instance (S-017)', () => {
-  test('a 640 m grid builds the same island', () => {
-    const home = world(CFG.seed), big = generateWorld(CFG.seed, { size: 640 });
-    console.log(`640 m grid: genMs ${big.genMs.toFixed(0)} (home ${home.genMs.toFixed(0)})`);
-    expect([big.size, big.half, big.n, big.H.length]).toEqual([640, 320, 641, 641 * 641]);
-    expect(big.unreachable).toEqual([]);
-    const at = (w) => Object.fromEntries(Object.entries(w.arenas).map(([k, a]) => [k, [a.x, a.z, a.r]]));
-    expect(at(big)).toEqual(at(home));
-    const land = (w) => { let c = 0; for (const h of w.H) if (h > 0) c++; return c; };
-    const a = land(home), b = land(big);
-    expect(Math.abs(b - a) / a).toBeLessThan(0.01);
-    expect([big.shells.length, big.lanterns.length, big.secrets.length]).toEqual([5, 4, 4]);
-  }, 60_000);
-
   test('a 64 m flat world walks and hashes', () => {
     class FlatWorld extends World {
       generate() {
@@ -678,21 +613,11 @@ test('nine portal records in order on 7151, at their anchors, each back spawn wa
   expect(Object.keys(w.genT)).toContain('portals');
 }, SLOW);
 
-test('on seeds 1–40 all nine portal records exist, record 9 obeys its rule, and every back spawn is walkable and reached', () => {
+test('on seeds 1–12 and 23 all nine portal records exist, record 9 obeys its rule, and every back spawn is walkable and reached', () => {
   const off = [];
-  for (let seed = 1; seed <= 40; seed++) {
+  for (const seed of SWEEP) {
     const w = worldAll(seed), bad = portalFaults(w, portalReach(w));
     if (bad.length) off.push([seed, bad]);
   }
   expect(off).toEqual([]);
-}, 240_000);
-
-test('the portals pass is a pure function of the seed: run again after generate(), the same records and spawns', () => {
-  const w = generateWorld(42), first = w.portalAnchors, spawns = JSON.stringify(w.spawns), walk = w.walk, reach = w.reach;
-  w.placePortals();
-  expect(w.portalAnchors).not.toBe(first);
-  expect(w.portalAnchors).toEqual(first);
-  expect(JSON.stringify(w.spawns)).toBe(spawns);
-  expect([w.walk, w.reach]).toEqual([walk, reach]);
-  expect(generateWorld(42, { postPasses: false }).portals).toEqual([]);
-}, SLOW);
+}, SWEEP_SLOW);

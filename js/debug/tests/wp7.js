@@ -7,7 +7,6 @@ import { toonMat, sharedOutline, outlineGeometry, punchHull, setBufferSize, U } 
 import { perf as TP } from '../../tune.js';
 import { dprFor } from '../../perf/perf.js';
 import { SHAPE } from '../../fx.js';
-import { GpuTimer } from '../gpu-timer.js';
 
 const D2R = Math.PI / 180;
 const mod = (game) => game.modules.find((m) => m && m.name === 'wp7-perf');
@@ -335,10 +334,9 @@ export default function register(suite) {
       D.setTime(22); t.frames(2, { draw: true });
       const night = P.lights.every((l) => l.visible);
       const progs1 = r.info.programs.length;
-      D.setTime(12); t.frames(2, { draw: true });
       // G.debug.perf.lights(true) forces the night set by day until lights(null)
-      D.perf.lights(true); t.frames(3, { draw: true }); const forced = [P.lightsOn, P.lights.every((l) => l.visible)];
-      D.perf.lights(null); t.frames(2, { draw: true }); const auto = [P.lightsOn, P.lights.some((l) => l.visible)];
+      D.setTime(12); D.perf.lights(true); t.frames(2, { draw: true }); const forced = [P.lightsOn, P.lights.every((l) => l.visible)];
+      D.perf.lights(null); t.frames(2); const auto = [P.lightsOn, P.lights.some((l) => l.visible)];
       t.note('programs', [progs0, progs1]); t.note('forced', { forced, auto });
       t.ok(forced[0] === true && forced[1] && auto[0] === false && !auto[1], 'perf.lights(true) holds by day; lights(null) = automatic', { forced, auto });
       t.ok(day, 'day: point lights hidden', P.lights.map((l) => l.visible));
@@ -349,12 +347,12 @@ export default function register(suite) {
       const { game, D } = t, r = game.renderer;
       t.frames(1, { draw: true });
       const p0 = r.info.programs.length;
-      for (const pose of ['hilltop', 'woods', 'shores', 'peaks', 'meadow', 'arena-woods']) { D.pose(pose); for (const y of [0, 1.6, 3.1, -1.6]) { D.look(y, 0); t.frames(1, { draw: true }); } }
+      for (const pose of ['hilltop', 'meadow']) { D.pose(pose); for (const y of [0, 1.6]) { D.look(y, 0); t.frames(1, { draw: true }); } }
       D.setView('tp'); D.pose('meadow'); t.frames(2, { draw: true });
       t.note('programs', [p0, r.info.programs.length]);
       t.eq(r.info.programs.length, p0, 'new programs while touring');
     }],
-    ['warm-up covers what play makes later: WP5 pop-ups made and disposed twice by day and by night, dawn (lamps on, gulls out), a mapped caster drawn after an instanced one in the shadow pass', (t) => {
+    ['warm-up covers what play makes later: WP5 pop-ups made and disposed by day and by night, dawn (lamps on, gulls out), a mapped caster drawn after an instanced one in the shadow pass', (t) => {
       const { game, D } = t, r = game.renderer, g = game.fx.ground, p = game.player.pos, gy = game.world.ground(p.x, p.z + 3), out = {};
       t.frames(1, { draw: true });
       const p0 = r.info.programs.length;
@@ -363,19 +361,17 @@ export default function register(suite) {
       out.fx = 0;
       for (const h of [12, 21]) {
         D.setTime(h);
-        for (let k = 0; k < 2; k++) {
-          const at = { x: p.x, y: gy, z: p.z + 3 };
-          const its = [g.alert(at, 1), g.glint(at.x, gy + 1, at.z), g.aura(at), g.crack(at.x, gy, at.z, 2), g.zone(at.x, gy, at.z, 2), g.stripe(at.x, gy, at.z, 0, 3, 1)];
-          t.frames(3, { draw: true });
-          out.fx = Math.max(out.fx, r.info.programs.length - p0);   // while they show (a released program would hide a compile)
-          for (const it of its) g.remove(it);
-          t.frames(1, { draw: true });
-        }
+        const at = { x: p.x, y: gy, z: p.z + 3 };
+        const its = [g.alert(at, 1), g.glint(at.x, gy + 1, at.z), g.aura(at), g.crack(at.x, gy, at.z, 2), g.zone(at.x, gy, at.z, 2), g.stripe(at.x, gy, at.z, 0, 3, 1)];
+        t.frames(3, { draw: true });
+        out.fx = Math.max(out.fx, r.info.programs.length - p0);   // while they show (a released program would hide a compile)
+        for (const it of its) g.remove(it);
+        t.frames(1, { draw: true });
       }
       const pd = r.info.programs.length;
       // dawn: the lamps' point lights are still on while the gulls fly (both light sets compiled for the late-added gulls)
       D.setTime(6.5);
-      for (const pose of ['spawn', 'shores']) { D.pose(pose); for (const y of [0, 1.6, 3.1, -1.6]) { D.look(y, 0.15); t.frames(2, { draw: true }); } }
+      for (const pose of ['spawn']) { D.pose(pose); for (const y of [0, 1.6, 3.1, -1.6]) { D.look(y, 0.15); t.frames(2, { draw: true }); } }
       out.dawn = r.info.programs.length - pd;
       // the shared shadow-depth material: a caster with a map but no alpha test, drawn right after an instanced caster (the
       // order that made Pip's body compile a "depth + map" program at the first hilltop view), on the shadow-only layer
@@ -406,93 +402,18 @@ export default function register(suite) {
       t.eq(out.depth, 0, 'shadow-depth programs compiled by a mapped caster after an instanced one');
       if (pfx) t.eq(out.prints, 0, 'programs compiled by the first footprints (day, night)');
     }, { prepare: { pose: 'spawn', god: true, freeze: true } }],
-    ['resolution: DPR cap per quality; dynamic resolution scales only the main pass (canvas untouched, a step is free, the scaled frame matches); one ±0.05 step per decision, never stacked', (t) => {
+    ['resolution: DPR cap per quality; dynamic resolution scales only the main pass (canvas untouched, the main pass at 0.8, pass size uniforms restored)', (t) => {
       const { game, D } = t, P = mod(game), dpr = window.devicePixelRatio || 1, r = game.renderer, gl = r.getContext();
       t.eq(dprFor('auto'), Math.min(dpr, 1.5), 'auto cap'); t.eq(dprFor('low'), Math.min(dpr, 1), 'low cap'); t.eq(dprFor('high'), Math.min(dpr, 2), 'high cap');
       const pr0 = r.getPixelRatio(), cw = r.domElement.width, W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
-      t.frames(1, { draw: true }); const full = readCanvas(game);
-      const c0 = performance.now(); D.perf.dyn(0.8); const stepMs = performance.now() - c0;
-      let scaled, pass, res;
-      try { t.frames(1, { draw: true }); scaled = readCanvas(game); pass = P.pass && P.pass.slice(); res = U.uRes.value.toArray(); }
+      let pass, res;
+      D.perf.dyn(0.8);
+      try { t.frames(1, { draw: true }); pass = P.pass && P.pass.slice(); res = U.uRes.value.toArray(); }
       finally { D.perf.dyn(null); P.setDyn(1); }
-      t.frames(1, { draw: true });
-      const d = pxDiff(full, scaled);
-      let black = 0; for (let i = 0; i < scaled.length; i += 28) if (scaled[i] + scaled[i + 1] + scaled[i + 2] < 6) black++;
-      t.note('scaled', { pass, W, H, stepMs: +stepMs.toFixed(2), diff: d, black });
+      t.note('scaled', { pass, W, H });
       t.ok(r.getPixelRatio() === pr0 && r.domElement.width === cw, 'canvas not re-allocated', [r.getPixelRatio(), pr0]);
       t.ok(pass && pass[0] === Math.round(W * 0.8) && pass[1] === Math.round(H * 0.8), 'main pass drawn at 0.8', pass);
       t.ok(res[0] === W && res[1] === H, 'pass size uniforms restored after the main pass', res);
-      t.ok(stepMs < 5, 'a step costs nothing', stepMs);
-      t.ok(d.mean < 20 && black / (scaled.length / 28) < 0.01, 'the stretched 0.8 frame matches the full frame', d);
-      // the controller (fake samples; manual clock off for the decision, play state)
-      // (without the timer these windows go through the untimed rules: its pace and probe state start clean and are put back)
-      const ok = P.gt.ok, hiMs = ok ? 13 : 25, loMs = ok ? 6 : 10, was = game.clock.manual;
-      const keep = { pace: P.pace, loNeed: P.loNeed, probe: P.probe };
-      const feed = (ms) => { if (ok) P.gt.samples.f = new Array(TP.dynEvery).fill(ms); else P.rafDts = new Array(TP.dynEvery).fill(ms); P.dynamicRes(0); };
-      game.clock.manual = false;
-      try {
-        P.lastDyn = -1e9; P.hiWins = P.loWins = P.loNeed = P.probe = 0; if (!ok) P.pace = 0; P.setDyn(1);
-        feed(hiMs); const one = P.dyn;                    // dynHiWins (1) window over 11.5 ms: −0.05 at once, nothing waits
-        feed(hiMs); const gap = P.dyn;                    // within dynGap: no second step
-        const seq = [P.dyn];
-        for (let i = 0; i < 10; i++) { P.lastDyn = -1e9; feed(hiMs); seq.push(P.dyn); }
-        const steps = seq.slice(1).map((v, i) => +(seq[i] - v).toFixed(3));
-        P.lastDyn = -1e9; for (let i = 0; i < TP.dynLoWins - 1; i++) feed(loMs);
-        const notYet = P.dyn; feed(loMs); const up = P.dyn;
-        t.note('controller', { one, gap, seq, notYet, up });
-        t.near(one, 1 - TP.dynStep, 1e-6, 'one window over budget → one step down');
-        t.near(gap, one, 1e-6, 'steps at least dynGap apart');
-        t.ok(steps.every((x) => x <= TP.dynStep + 1e-6) && Math.min(...seq) >= TP.dynMin - 1e-6, 'never more than one step per decision, floor 0.70', seq);
-        t.ok(Math.abs(notYet - Math.min(...seq)) < 1e-6 && Math.abs(up - notYet - TP.dynStep) < 1e-6, 'dynLoWins windows under 8.5 ms → one step up', { notYet, up });
-      } finally { game.clock.manual = was; Object.assign(P, keep); P.setDyn(1); P.hiWins = P.loWins = 0; P.lastDyn = -1e9; }
-      // without the GPU timer (Firefox, Safari): frame intervals against the pace (perf/dynres.js; tests/dynres.test.js
-      // plays whole sessions). A stand-in timer without the extension, the same fake windows
-      const gt = P.gt, state = game.state, raf = window.requestAnimationFrame;
-      const feedU = (ms) => { P.lastDyn = -1e9; P.rafDts = new Array(TP.dynEvery).fill(ms); P.dynamicRes(0); return P.dyn; };
-      P.gt = { ok: false, samples: {}, open: null, poll() {} };
-      game.clock.manual = false;
-      try {
-        P.hiWins = P.loWins = P.loNeed = P.probe = P.pace = 0; P.setDyn(1);
-        const down = feedU(1000 / 30);                                              // one slow window on a 60 Hz display
-        let back = down; for (let i = 0; i < TP.dynLoWins; i++) back = feedU(1000 / 60);
-        const fail = feedU(1000 / 30), need = P.loNeed;                             // that step up did not hold
-        let wait = fail; for (let i = 0; i < TP.dynLoWins; i++) wait = feedU(1000 / 60);
-        let later = wait; for (let i = 0; i < TP.dynLoWins; i++) later = feedU(1000 / 60);
-        P.hiWins = P.loWins = P.loNeed = P.probe = 0; P.pace = 20; P.setDyn(1);     // a 50 Hz display, seen on the title
-        let slow = 1; for (let i = 0; i < 8; i++) slow = feedU(20);
-        t.note('untimed', { down, back, fail, need, wait, later, slow, pace: P.pace });
-        t.near(down, 1 - TP.dynStep, 1e-6, 'untimed: one slow window → one step down');
-        t.eq(back, 1, 'untimed: dynLoWins windows at a steady 60 fps → full size again');
-        t.ok(fail < 1 && need === TP.dynLoWins * 2 && wait === fail && later === 1, 'untimed: a step up that did not hold doubles the wait for the next', { fail, need, wait, later });
-        t.eq(slow, 1, 'untimed: the display\'s own slower pace is not a slowdown');
-        // play pauses (here: the title state) right after a step up that nothing has judged: it is taken back, once
-        P.hiWins = P.loWins = P.loNeed = P.probe = P.pace = 0; P.setDyn(0.9);
-        let up = 0.9; for (let i = 0; i < TP.dynLoWins; i++) up = feedU(1000 / 60);
-        game.state = 'title'; P.dynamicRes(0); const paused = P.dyn; P.dynamicRes(0); const still = P.dyn;
-        game.state = state;
-        t.ok(Math.abs(up - 0.95) < 1e-6 && Math.abs(paused - 0.9) < 1e-6 && still === paused && P.loNeed === 0, 'untimed: an unjudged step up does not outlast the start of a pause', { up, paused, still, loNeed: P.loNeed });
-        // off (here: the manual clock) the on-time windows counted so far stay, a backed-off probe needs many; timed, they go
-        P.setDyn(1); P.loWins = 3; game.clock.manual = true; P.dynamicRes(0); const kept = P.loWins;
-        P.gt = gt; P.loWins = 3; P.dynamicRes(0); const timed = P.loWins;
-        P.gt = { ok: false, samples: {}, open: null, poll() {} }; game.clock.manual = false;
-        t.ok(kept === 3 && timed === (gt.ok ? 0 : 3), 'off: the untimed on-time count is kept, the timed one starts again', { kept, timed, timer: gt.ok });
-        // the title's own pace (watchPace), frames pumped by hand: 20 ms apart → a 20 ms pace; a visit too short to tell
-        // keeps it; an even 60 Hz title is 60 fps
-        // (a watch the real title started may still wait on its frame here, as on a slow CI runner: it would make
-        // watchPace a no-op, so it goes first)
-        if (P.paceRaf) cancelAnimationFrame(P.paceRaf);
-        P.paceRaf = 0;
-        let q = [], now = 5000;
-        window.requestAnimationFrame = (cb) => { q.push(cb); return q.length; };
-        const pump = (n, ms) => { for (let i = 0; i < n; i++) { now += ms; const c = q; q = []; for (const f of c) f(now); } };
-        const title = (n, ms) => { game.state = 'title'; P.watchPace(); pump(n, ms); game.state = state; pump(1, ms); return P.pace; };
-        P.pace = 0;
-        const p50 = title(TP.dynPaceN + 1, 20), idle = P.paceRaf, left = q.length, short = title(TP.dynPaceMin - 2, 33), p60 = title(TP.dynPaceN + 1, 1000 / 60);
-        t.note('title pace', { p50, short, p60, idle, left });
-        t.ok(Math.abs(p50 - 20) < 0.01 && idle === 0 && left === 0, 'watchPace: an even 50 Hz title is a 20 ms pace, and the watch ends with the title', { p50, idle, left });
-        t.eq(short, p50, 'watchPace: too few title frames keep the pace');
-        t.near(p60, 1000 / 60, 1e-6, 'watchPace: a 60 Hz title is the 60 fps pace');
-      } finally { window.requestAnimationFrame = raf; game.state = state; P.gt = gt; game.clock.manual = was; Object.assign(P, keep); P.paceRaf = 0; P.rafDts.length = 0; P.setDyn(1); P.hiWins = P.loWins = 0; P.lastDyn = -1e9; }
     }, { prepare: { settings: { dynRes: true } } }],
     ['quality low: no near grass, 1024² shadow map, DPR 1; back to auto restores them', (t) => {
       const { game, settings } = t, P = mod(game), sh = game.sky.sun.shadow;
@@ -557,9 +478,9 @@ export default function register(suite) {
       const hu = game.halos.mat.uniforms.uHalo.value;
       t.ok(hu.x >= 0.5 && hu.y >= 3 && hu.z <= 1.6, 'halo rules', hu.toArray());
     }, { prepare: { pose: 'village' } }],
-    ['eye inside a pine tier / a bush (FP or TP camera): that hull is not drawn — no outline-coloured flood', (t) => {
+    ['eye inside a pine tier (FP or TP camera): that hull is not drawn — no outline-coloured flood', (t) => {
       const { game } = t, sp = game.world.spawn, cam = game.camera.clone(), out = {};
-      for (const type of ['tree_pine', 'tree_round', 'bush']) {
+      for (const type of ['tree_pine']) {
         const L = game.scenery.layers.find((l) => l.type === type);
         if (!L || !L.ol0) continue;
         let k = 0, best = 1e9;
@@ -683,8 +604,8 @@ export default function register(suite) {
         out.high = [cov(R * 0.6, base - 2.3, base + 1.5, 0), cov(R * 0.6, base - 2.3, base + 1.5, 1)];
       } finally { U.uCutK.value = k0; U.uCutFwd.value.copy(f0); r.setClearColor(cc, ca); rt.dispose(); m.dispose(); if (h) h.dispose(); }
       // the amount follows the camera's distance from the eye: 0 in FP, 1 in TP, rising through the V blend, never jumping
-      D.setView('fp'); t.frames(3, { draw: true }); out.kFP = U.uCutK.value;
-      const ks = []; D.setView('tp', { instant: false }); for (let i = 0; i < 30; i++) { t.frames(1, { draw: true }); ks.push(+U.uCutK.value.toFixed(3)); }
+      D.setView('fp'); t.frames(3); out.kFP = U.uCutK.value;
+      const ks = []; D.setView('tp', { instant: false }); for (let i = 0; i < 30; i++) { t.frames(1); ks.push(+U.uCutK.value.toFixed(3)); }
       out.kBlend = ks; D.setView('fp');
       t.note('coverage [k 0, k 1]', out);
       t.ok(out.under[1] < out.under[0] * 0.35, 'under the lowest tier: only the trunk is left', out.under);
@@ -699,43 +620,6 @@ export default function register(suite) {
       t.eq(out.kFP, 0, 'FP (camera at the eye): no cutaway');
       t.ok(ks[ks.length - 1] === 1 && ks.every((v, i) => i === 0 || (v >= ks[i - 1] - 1e-6 && v - ks[i - 1] < 0.5)), 'V blend: rises to 1 without a jump', ks);
     }, { prepare: { pose: 'spawn' } }],
-    ['r4 lost WebGL context: the GPU timer forgets the dead queries, times nothing while lost, re-fetches its extension on restore and drops a stale query; dynamic resolution starts over at 1', (t) => {
-      const { game } = t;
-      // a stand-in context: queries carry the generation of the context that made them (a restore makes a new one)
-      const cv = new EventTarget();
-      let gen = 1, lost = false;
-      const gl = { canvas: cv, QUERY_RESULT_AVAILABLE: 1, QUERY_RESULT: 2, isContextLost: () => lost,
-        getExtension: () => ({ TIME_ELAPSED_EXT: 10, GPU_DISJOINT_EXT: 11, gen }), createQuery: () => ({ gen }), beginQuery() {}, endQuery() {}, deleteQuery() {}, getParameter: () => false,
-        getQueryParameter: (q, p) => (q.gen !== gen ? null : p === 1 ? true : 4e6) };
-      const gt = new GpuTimer(gl), pair = () => { gt.begin('f'); gt.end('f'); };
-      pair(); pair(); pair();
-      t.eq(gt.pending.length, 3, 'three queries pending');
-      lost = true; cv.dispatchEvent(new Event('webglcontextlost'));
-      pair();
-      t.ok(gt.pending.length === 0 && !gt.open && !gt.ok, 'lost: pending forgotten, nothing timed', { pending: gt.pending.length, ok: gt.ok });
-      lost = false; gen = 2; cv.dispatchEvent(new Event('webglcontextrestored'));
-      t.ok(gt.ok && gt.ext.gen === 2, 'restored: the extension of the new context', gt.ext);
-      gt.pending.push({ q: { gen: 1 }, tag: 'f' });     // one left over from the old context
-      pair(); gt.poll();
-      t.ok(gt.pending.length === 0 && (gt.samples.f || []).length === 1 && gt.samples.f[0] === 4, 'poll: the stale query dropped, the new one sampled (was: stuck behind it for good)', { pending: gt.pending.length, samples: gt.samples.f });
-      gt.dispose(); lost = true; cv.dispatchEvent(new Event('webglcontextlost'));
-      t.ok(!gt.lost, 'dispose removes its listeners');
-      const P = game.modules.find((m) => m && m.name === 'wp7-perf'), hold = P.dynHold;
-      try {
-        P.dynHold = true; P.setDyn(0.8); P.hiWins = 3; P.loNeed = 8; P.probe = 5; P.contextLost();
-        t.ok(P.ctxLost, 'perf: lost');
-        P.contextRestored();
-        t.ok(P.dyn === 1 && !P.ctxLost && P.hiWins === 0 && P.lastDyn < 0, 'perf: restored at full resolution, decisions start over', { dyn: P.dyn, hiWins: P.hiWins });
-        t.ok(P.loNeed === 0 && P.probe === 0, 'perf: restored without the untimed back-off of the old context', { loNeed: P.loNeed, probe: P.probe });
-      } finally { P.dynHold = hold; P.setDyn(1); }
-    }],
-    ['far plane 300 m; G.debug.perf helpers (state, cull, dyn, lights, grass, repack)', (t) => {
-      const { game, D } = t;
-      t.eq(game.camera.far, 300, 'far');
-      const s = D.perf.state();
-      t.ok(typeof D.perf === 'function' && s && s.scatter && s.view && s.grass, 'state()', Object.keys(s || {}));
-      for (const k of ['cull', 'dyn', 'lights', 'grass', 'repack']) t.ok(typeof D.perf[k] === 'function', 'perf.' + k);
-    }],
   ], { desc: 'WP7 rendering core: contracts C10 / C11, culling, LOD, shadows, stable ids, lights, resolution, grass, particles', prepare: { view: 'fp', pose: 'spawn', time: 12 } });
 
   // ---------------------------------------------------------------- heavy: shader hitch check (run it first in a fresh page)

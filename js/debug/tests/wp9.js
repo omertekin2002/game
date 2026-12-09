@@ -1,13 +1,14 @@
 // WP9 in-page suites (registered by js/debug/tests.js; only loaded with ?debug=1): world and content at eye level.
-//   wp9        contracts (C6 anchors, C10 cull tags), layout invariants (reachability, lamps, coin chests, landmarks),
-//              colliders that match what the eye sees (tree roots, altar), old-save repair, signs, text, village props
+//   wp9        contracts (C6 anchors, C10 cull tags), layout invariants (lamps, coin chests, landmarks), colliders that match
+//              what the eye sees (tree roots, altar, bridge mouths, arena rings, the scarf rock), old-save repair, signs,
+//              village props. The generation, text, nook, trail, striped-tower and well-roof checks were cut: world.test.js
+//              and the pure-data suites cover them without a browser.
 //   wp9-heavy  the Great Tree crown line of sight (world mapper's metric), landmark skylines, world-gen time (cold boot
 //              and warm), carving on other seeds, the package's draw calls / triangles per view (module objects on vs off)
 //              and the whole scene against the foundation's numbers per view
-import { NPCS, SIGNS, DOOR_LINES, SAVE_KEY, REASONS } from '../../data.js';
-import { introLines } from '../../dialogue.js';
+import { SIGNS, SAVE_KEY, REASONS } from '../../data.js';
 import { world as TW } from '../../tune.js';
-import { propModel, ALTAR, WELL, HOUSE_WINDOWS, SHOP_COUNTER, landmarkParts, shopModel } from '../../props.js';
+import { propModel, ALTAR, WELL, HOUSE_WINDOWS, SHOP_COUNTER } from '../../props.js';
 import { store } from '../../core.js';
 import { yawOf, wrapAngle, len2, angDiff } from '../../util.js';
 
@@ -15,9 +16,6 @@ import { yawOf, wrapAngle, len2, angDiff } from '../../util.js';
 const FND_VIEW = { 'village-0': [397, 2791756], 'village-1': [324, 2254566], 'village-2': [316, 1607988], 'village-3': [329, 1531124], 'woods-0': [169, 1708008], 'woods-1': [296, 2474646], 'woods-2': [577, 3118494], 'woods-3': [292, 1697460], 'peaks-0': [281, 1762060], 'peaks-1': [565, 3397792], 'peaks-2': [312, 1163380], 'peaks-3': [128, 400442], 'shores-0': [643, 3827468], 'shores-1': [251, 1716148], 'shores-2': [149, 811276], 'shores-3': [226, 993792], 'meadow-0': [268, 2442148], 'meadow-1': [111, 828334], 'meadow-2': [253, 1570920], 'meadow-3': [658, 3721936], 'hilltop-0': [373, 2198478], 'hilltop-1': [610, 3291758], 'hilltop-2': [189, 729716], 'hilltop-3': [89, 255800], 'arena-woods-0': [90, 1081788], 'arena-woods-1': [259, 2356942], 'arena-woods-2': [718, 3964218], 'arena-woods-3': [235, 1601736], 'arena-peaks-0': [63, 322066], 'arena-peaks-1': [220, 1464270], 'arena-peaks-2': [695, 3873074], 'arena-peaks-3': [246, 902860], 'arena-shores-0': [65, 453548], 'arena-shores-1': [191, 757408], 'arena-shores-2': [767, 4126150], 'arena-shores-3': [153, 927892] };
 // the same with ?noassets=all (procedural fallbacks for every model)
 const FND_VIEW_NA = { 'village-0': [423, 2713172], 'village-1': [346, 2204886], 'village-2': [337, 1559776], 'village-3': [359, 1468596], 'woods-0': [184, 1683220], 'woods-1': [301, 2467818], 'woods-2': [613, 3052842], 'woods-3': [307, 1678356], 'peaks-0': [296, 1737272], 'peaks-1': [587, 3347512], 'peaks-2': [325, 1136436], 'peaks-3': [143, 381338], 'shores-0': [681, 3742164], 'shores-1': [252, 1704532], 'shores-2': [158, 779544], 'shores-3': [237, 969900], 'meadow-0': [283, 2417360], 'meadow-1': [116, 821506], 'meadow-2': [266, 1543976], 'meadow-3': [694, 3638240], 'hilltop-0': [398, 2161414], 'hilltop-1': [636, 3242486], 'hilltop-2': [202, 702772], 'hilltop-3': [94, 248972], 'arena-woods-0': [110, 1048994], 'arena-woods-1': [269, 2342108], 'arena-woods-2': [755, 3867304], 'arena-woods-3': [255, 1574626], 'arena-peaks-0': [83, 298048], 'arena-peaks-1': [240, 1434568], 'arena-peaks-2': [732, 3799920], 'arena-peaks-3': [264, 871002], 'arena-shores-0': [82, 417070], 'arena-shores-1': [210, 728770], 'arena-shores-2': [813, 4036100], 'arena-shores-3': [162, 911530] };
-// every 12th main-stream prop the foundation placed for seed 7151 (type letter, x, z): the scatter shadow keeps them
-const FND_PROPS = 'o-7.110,-98.268 m-37.600,140.500 p-36.722,-78.140 p9.636,-130.956 r19.537,-123.576 p-39.462,-120.056 r-23.218,-116.368 r32.812,-112.972 p56.516,-111.189 r-49.323,-106.027 p35.606,-106.413 p33.791,-104.157 r-25.461,-102.899 p-63.889,-100.428 p42.284,-99.496 r10.307,-97.921 r-60.356,-96.997 r21.899,-95.677 r-29.364,-94.369 b-54.453,-91.459 p35.433,-91.074 r-24.869,-90.119 b91.373,-88.905 r39.060,-87.238 r-20.350,-85.839 p81.836,-85.137 r-6.244,-84.282 t-22.602,-82.089 r61.590,-80.915 r-11.808,-79.771 r-52.878,-77.200 p75.232,-77.891 p59.739,-75.046 p55.234,-73.659 b25.721,-70.617 b-87.694,-68.390 p53.013,-69.428 r-15.584,-67.242 r83.822,-65.913 r-21.197,-64.154 r64.304,-64.209 k-19.217,-62.568 p88.230,-62.473 p22.263,-59.842 p-24.905,-59.028 r-59.789,-56.035 r24.333,-56.777 p-34.315,-54.519 k94.240,-54.566 k-24.886,-51.689 s96.539,-51.815 k-26.251,-49.590 k36.656,-49.184 r-37.031,-47.452 b-72.612,-46.469 p-64.060,-43.078 r41.050,-44.196 p15.716,-42.322 p-35.950,-40.053 s99.109,-39.220 r34.849,-36.461 p-15.976,-35.615 p-20.186,-33.373 r-80.621,-31.065 r-50.429,-28.206 k95.290,-29.516 r-112.650,-24.359 k25.171,-22.371 p35.581,-19.638 k-70.528,-15.706 r-57.422,-12.604 b-27.486,-10.159 p59.126,-7.189 r-108.451,-1.488 r-97.672,0.527 k-95.698,5.341 p116.187,5.908 k66.062,11.183 s75.629,12.562 k77.358,14.583 k60.931,16.990 k59.871,19.717 k89.020,20.955 p66.033,23.260 b-55.675,28.606 k106.102,30.450 k101.876,31.181 o-77.041,36.889 r38.129,37.518 r18.134,39.556 s82.983,42.222 k74.182,44.580 o55.431,45.920 b-106.328,51.495 s89.463,53.285 p108.422,54.568 r-88.383,58.504 m-43.264,60.596 p45.170,63.787 r-94.197,67.642 r-16.476,69.514 b-78.911,74.293 p38.307,76.612 m-58.956,80.467 m72.314,84.602 k-41.479,89.187 k-12.128,93.352 r-0.279,96.574 m36.809,101.515 m-36.913,109.817 m-6.623,120.598';
-const FND_T = { r: 'tree_round', p: 'tree_pine', s: 'tree_snow', m: 'tree_palm', b: 'bush', k: 'rock', o: 'boulder', t: 'stump' };
 const POSES = ['village', 'woods', 'peaks', 'shores', 'meadow', 'hilltop', 'arena-woods', 'arena-peaks', 'arena-shores'];
 /** main-pass draw calls / triangles at every pose × 4 directions with enemies hidden (no sim step: no boss wakes) */
 function viewCosts(G, game, D, set) {
@@ -34,37 +32,6 @@ function viewCosts(G, game, D, set) {
   } finally { hid.forEach((e) => { e.root.visible = true; }); }
   return rows;
 }
-/** the fraction of Miso's face band (0.62–0.95 of her height) that reaches the screen: render the scene, the scene
- *  without her and her alone into a small target and count her pixels that the scene lets through */
-async function misoFace(t, dist) {
-  const { game, D, THREE } = t, r = game.renderer, cam = game.camera, m = game.npcs.find((n) => n.id === 'miso'), s = game.world.shop, w = 320, h = 180;
-  D.teleport(m.pos.x + Math.sin(s.rot) * dist, m.pos.z + Math.cos(s.rot) * dist); D.lookAt(m.pos.x, m.pos.y + 0.8, m.pos.z);
-  t.frames(2); game.render(1, 0);
-  const rt = new THREE.WebGLRenderTarget(w, h);
-  // async readback where the renderer has it (no GPU stall warning), else the synchronous one
-  const grab = async () => {
-    const b = new Uint8Array(w * h * 4);
-    r.setRenderTarget(rt); r.clear(); r.render(game.scene, cam); r.setRenderTarget(null);
-    if (r.readRenderTargetPixelsAsync) await r.readRenderTargetPixelsAsync(rt, 0, 0, w, h, b); else r.readRenderTargetPixels(rt, 0, 0, w, h, b);
-    return b;
-  };
-  const layers = [], keep = cam.layers.mask;
-  try {
-    const A = await grab(); m.root.visible = false; const B = await grab(); m.root.visible = true;
-    m.root.traverse((o) => { layers.push([o, o.layers.mask]); o.layers.set(7); });
-    cam.layers.set(7); const C = await grab(); cam.layers.set(6); const E = await grab(); cam.layers.mask = keep;
-    layers.forEach(([o, k]) => { o.layers.mask = k; }); layers.length = 0;
-    const row = (y) => (new THREE.Vector3(m.pos.x, y, m.pos.z).project(cam).y * 0.5 + 0.5) * h;
-    const r0 = Math.max(0, Math.floor(row(m.pos.y + m.height * 0.62))), r1 = Math.min(h - 1, Math.ceil(row(m.pos.y + m.height * 0.95)));
-    let n = 0, vis = 0;
-    for (let y = r0; y <= r1; y++) for (let x = 0; x < w; x++) {
-      const k = (y * w + x) * 4, diff = (P, Q) => Math.abs(P[k] - Q[k]) + Math.abs(P[k + 1] - Q[k + 1]) + Math.abs(P[k + 2] - Q[k + 2]);
-      if (diff(C, E) < 12) continue;
-      n++; if (diff(A, B) >= 12) vis++;
-    }
-    return { n, vis: +(vis / Math.max(1, n)).toFixed(3) };
-  } finally { m.root.visible = true; cam.layers.mask = keep; layers.forEach(([o, k]) => { o.layers.mask = k; }); rt.dispose(); }
-}
 
 /** solid props whose edge is within `pad` m of a bridge's deck end (where Pip walks on): a wedge with the rail end post */
 function mouthSolids(W, pad = 1.5) {
@@ -74,45 +41,8 @@ function mouthSolids(W, pad = 1.5) {
   }
   return out;
 }
-/** per-face stripe check on a built geometry: the triangles `pick(cx, cy, cz, ny, area)` selects whose colour is one of `cols`
- *  are grouped by `band(cx, cy, cz)`; returns { bands: [{ i, n, major }], mixed (triangles with more than one colour) } */
-function stripeBands(THREE, geo, pick, band, cols) {
-  const p = geo.attributes.position, n = geo.attributes.normal, c = geo.attributes.color, C = cols.map((h) => new THREE.Color(h));
-  const same = (k, q) => Math.abs(c.getX(k) - q.r) + Math.abs(c.getY(k) - q.g) + Math.abs(c.getZ(k) - q.b) < 3e-3;
-  const by = new Map();
-  let mixed = 0;
-  for (let i = 0; i + 2 < p.count; i += 3) {
-    const cx = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, cy = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, cz = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
-    const ux = p.getX(i + 1) - p.getX(i), uy = p.getY(i + 1) - p.getY(i), uz = p.getZ(i + 1) - p.getZ(i), vx = p.getX(i + 2) - p.getX(i), vy = p.getY(i + 2) - p.getY(i), vz = p.getZ(i + 2) - p.getZ(i);
-    const area = 0.5 * Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
-    if (!pick(cx, cy, cz, n.getY(i), area)) continue;
-    const k = C.findIndex((q) => same(i, q));
-    if (k < 0) continue;
-    if (!same(i + 1, C[k]) || !same(i + 2, C[k])) mixed++;
-    const b = band(cx, cy, cz), e = by.get(b) || [0, 0];
-    e[k]++; by.set(b, e);
-  }
-  const bands = [...by.entries()].sort((a, b) => a[0] - b[0]).map(([i, e]) => ({ i, n: e[0] + e[1], major: e[0] >= e[1] ? 0 : 1 }));
-  return { bands, mixed };
-}
 
-const TOKENS = ['move', 'look', 'attack', 'jump', 'dash', 'sprint', 'interact', 'potion', 'view', 'shoulder', 'lock', 'map', 'pause'];
 const wp9 = (G) => G.game.modules.find((m) => m && m.name === 'wp9-world');
-/** every player-facing string WP9 owns (NPC lines in several save states, signs, doors, world.js interact lines) */
-function allText(W) {
-  const out = [];
-  const states = [
-    { seeds: { woods: 0, peaks: 0, shores: 0 }, bosses: {}, chests: {}, ending: false },
-    { seeds: { woods: 1, peaks: 0, shores: 0 }, bosses: { woods: true }, chests: {}, ending: false },
-    { seeds: { woods: 2, peaks: 1, shores: 0 }, bosses: { woods: true, peaks: true }, chests: { hc_meadow: true }, ending: false },
-    { seeds: { woods: 2, peaks: 2, shores: 2 }, bosses: { woods: true, peaks: true, shores: true }, chests: {}, ending: true },
-  ];
-  for (const n of NPCS) { if (n.intro) out.push(...introLines(n)); for (const S of states) out.push(...n.lines(S)); }
-  for (const k in SIGNS) out.push(...SIGNS[k]);
-  out.push(...DOOR_LINES);
-  for (const it of W.interact) if (it.lines) out.push(...it.lines);
-  return out;
-}
 
 export default function register(suite) {
   suite('wp9', [
@@ -132,31 +62,6 @@ export default function register(suite) {
       t.ok(fin(W.spawn.x, W.spawn.z) && fin(W.plaza.x, W.plaza.z, W.plaza.r, W.plaza.h) && W.shop && fin(W.shop.x, W.shop.z, W.shop.rot), 'spawn / plaza / shop shapes');
       t.ok(W.lamps.every((l) => fin(l.x, l.z, l.y, l.rot)) && ['woods', 'peaks', 'shores'].every((k) => fin(W.arenas[k].x, W.arenas[k].z, W.arenas[k].r, W.arenas[k].entAng)), 'lamps / arenas shapes');
       t.ok(W.plazaMask instanceof Float32Array && W.plazaMask.length === 361 * 361, 'W.plazaMask (N×N) for the cobble splat');
-    }],
-    ['generation: reachable, deterministic, carved 0, chest ids stable and hidden 8–40 m off-path', (t) => {
-      const { W } = t;
-      t.eq(W.unreachable.length, 0, 'unreachable');
-      t.note('genMs', +W.genMs.toFixed(1)); t.note('genT', W.genT); t.note('carved', W.carved);
-      t.eq(W.carved, 0, 'carved corridors');
-      const ids = W.chests.map((c) => c.id);
-      for (const id of ['hc_meadow', 'hc_shores', 'hc_peaks', 'hc_woods'].concat([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => 'coin_' + i))) t.ok(ids.includes(id), 'chest id ' + id);
-      const coins = W.chests.filter((c) => c.kind === 'coins'), [lo, hi] = TW.coinPathD;
-      const pd = coins.map((c) => +W.pathFAt(c.x, c.z).toFixed(2));
-      t.note('coinPathD', pd); t.note('coinVisible', (W.coinPicks || []).map((c) => c.visible));
-      t.ok(pd.every((d) => d >= lo && d <= hi), 'coin chests ' + lo + '–' + hi + ' m from a path', pd);
-      t.ok(W.lamps.filter((l) => W.bridgeAt(l.x, l.z) !== null).length === 0, 'no lamp on a bridge');
-      t.ok(W.lamps.length >= 16, 'lamps ' + W.lamps.length);
-      // the scatter shadow: the foundation's props stay exactly where they were (type, position) for the shipping seed
-      if (W.seed === 7151) {
-        const have = new Set(W.props.filter((p) => !p.removed).map((p) => p.type + '@' + p.x.toFixed(3) + ',' + p.z.toFixed(3)));
-        const smp = FND_PROPS.split(' ').map((q) => { const [x, z] = q.slice(1).split(','); return FND_T[q[0]] + '@' + x + ',' + z; });
-        const kept = smp.filter((k) => have.has(k)).length;
-        t.note('foundationKept', kept + '/' + smp.length);
-        t.ok(kept >= smp.length * 0.88, 'foundation props kept in place (seed 7151 sample)', kept + '/' + smp.length);
-      } else t.note('foundationKept', 'only checked for seed 7151');
-      // the same seed gives the same world (a fresh generation in the page)
-      const sig = (w) => [w.props.length, w.deco.length, w.chests.map((c) => c.id + ':' + c.x.toFixed(3)).join('|'), w.landmarks.map((L) => L.x.toFixed(3)).join('|'), w.H[50000].toFixed(5)].join('#');
-      return import('../../world.js').then((m) => { const W2 = m.generateWorld(W.seed); t.eq(sig(W2), sig(W), 'deterministic for the seed'); });
     }],
     ['landmarks: one per region, solid (declared colliders), never culled (C10), over the canopy', (t) => {
       const { W, G } = t, mod = wp9(G), objs = mod && mod.landmarkObjs;
@@ -200,23 +105,6 @@ export default function register(suite) {
         t.ok(worst <= R + 0.32 + 0.02, L.id + ': model ≤ collider + Pip radius at body height', { worst: +worst.toFixed(2), R });
       }
     }],
-    ['woods: winding trails are open and drawn as dirt, their mouths marked; a fairy ring in every clearing', (t) => {
-      const { W } = t, G2 = W.woodsGaps;
-      t.ok(G2.trails.length === G2.clearings.length && G2.trails.every((tr) => tr.length > 10), 'one sampled trail per clearing', G2.trails.map((tr) => tr.length));
-      G2.trails.forEach((tr, i) => {
-        const off = tr.filter((p) => W.pathDAt(p.x, p.z) > 3);
-        const dirt = off.reduce((a, p) => a + W.splatB[W.splatK(p.x, p.z) * 4 + 1], 0) / Math.max(1, off.length);
-        t.ok(dirt >= 0.4, 'trail ' + i + ' reads as dirt (mean splat)', +dirt.toFixed(2));
-        const blocked = off.filter((p) => { const q = W.solidNear(p.x, p.z, 0.8); return q && q.type.startsWith('tree'); }).length;
-        t.eq(blocked, 0, 'trail ' + i + ' has no tree on it');
-        const mouth = W.edgeStones.filter((st) => tr.some((p) => len2(p.x - st.x, p.z - st.z) < 1.5 && W.pathDAt(p.x, p.z) > 2.2 && W.pathDAt(p.x, p.z) < 4)).length;
-        t.ok(mouth >= 1, 'trail ' + i + ' mouth stones', mouth);
-      });
-      for (const c of G2.clearings) {
-        t.ok(c.ring && W.props.some((p) => p.type === 'stump' && len2(p.x - c.ring.x, p.z - c.ring.z) < 0.01), 'stump in the clearing');
-        t.ok(W.deco.filter((d) => d.type === 'glowshroom' && Math.abs(len2(d.x - c.ring.x, d.z - c.ring.z) - 1.6) < 0.4).length >= 7, 'glowing fairy ring');
-      }
-    }],
     ['Great Tree: crown, leaf cards, lanterns; the roots stop Pip before the bark', (t) => {
       const { W, G, D, pl } = t, mod = wp9(G), c = mod && mod.crown, T = W.greatTree;
       const glb = !!t.game.scenery.greatTree.glb;
@@ -246,13 +134,10 @@ export default function register(suite) {
       }
     }],
     ['altar: 1.05 m, tilted sockets, solid; socket glows hide when a seed is placed', (t) => {
-      const { W, G, D, pl, game } = t, P = W.pedestal, mod = wp9(G);
+      const { W, G, game } = t, P = W.pedestal, mod = wp9(G);
       t.near(ALTAR.top, 1.05, 1e-9, 'top'); t.ok(ALTAR.tilt > 0.4 && ALTAR.tilt < 0.9, 'slab tilt ' + ALTAR.tilt);
       const g = propModel('pedestal').geo; g.computeBoundingBox();
       t.ok(g.boundingBox.max.y > 1.05 && g.boundingBox.max.y < 1.6, 'mesh top', g.boundingBox.max.y);
-      D.teleport(P.x + 0.3, P.z + 3, Math.PI, 0); t.frames(1);
-      t.move(0, 1); t.frames(120); t.move(0, 0);
-      t.ok(len2(pl.pos.x - P.x, pl.pos.z - P.z) >= 1.0 + pl.r - 0.02, 'the altar stops Pip', len2(pl.pos.x - P.x, pl.pos.z - P.z));
       const S = mod.sockets;
       t.frames(2, { draw: true });
       t.ok(S && S.shown.every(Boolean), 'three glowing empty sockets', S && S.shown);
@@ -286,7 +171,9 @@ export default function register(suite) {
         runs[k] = { d: +d.toFixed(3), eye: +len2(view.eye.x - P.x, view.eye.z - P.z).toFixed(3), contact: d <= c.r + pl.r + 0.08 };
       }
       t.note('runs', runs);
-      const hit = Object.entries(runs).filter(([, r]) => r.contact);
+      // the altar walk the 'altar: 1.05 m' test used to make, merged here: the south run walks straight at the altar
+      t.ok(runs.S && runs.S.d >= 1.0 + pl.r - 0.02, 'the altar stops Pip (the south run walks straight at it)', runs.S);
+      const hit =Object.entries(runs).filter(([, r]) => r.contact);
       t.ok(hit.length >= 3, 'runs that reach the altar: ' + hit.map(([k]) => k).join(', '), runs);
       for (const [k, r] of hit) t.ok(r.d >= mesh + pl.r - 0.02 && r.eye >= mesh + 0.2, k + ': stops outside the mesh, the eye ≥ 0.2 m from the slab', r);
     }],
@@ -347,43 +234,6 @@ export default function register(suite) {
       t.ok(res.length >= W.bridges.length * 2, 'runs ' + res.length);
       t.eq(res.filter((r) => !r.deck).length, 0, 'every ±35° approach ends on the deck: ' + JSON.stringify(res.filter((r) => !r.deck)));
     }],
-    ['peaks heart-chest nook: no seed needs a carved corridor (25: the arena dressing closed the walkway; 52: its flat discs cut the path); the shipping seed keeps its nook', async (t) => {
-      const m = await import('../../world.js'), out = {};
-      for (const s of [25, 52]) {
-        const W = m.generateWorld(s), hc = W.hcSpots.peaks, R = W.bfs(W.buildWalk());
-        out[s] = { carved: W.carved, unreachable: W.unreachable.map((q) => q.name), chest: W.isReached(R, hc.x, hc.z, true), arena: W.isReached(R, W.arenas.peaks.x, W.arenas.peaks.z, false) };
-      }
-      t.note('seeds', out);
-      t.ok(Object.values(out).every((o) => o.carved === 0 && !o.unreachable.length && o.chest && o.arena), 'carved 0, the chest and the peaks arena reached', out);
-      // the default seed's nook passes the rule as the foundation placed it (the stream and the layout are unchanged)
-      const hc = t.W.hcSpots.peaks;
-      t.ok(len2(hc.x - 75.2, hc.z + 21.7) < 0.1 || t.W.seed !== 7151, 'seed 7151 nook at (75.2, −21.7)', { x: +hc.x.toFixed(2), z: +hc.z.toFixed(2) });
-    }],
-    ['the striped lighthouse and the shop awning show hard stripes (one colour per face, alternating bands)', (t) => {
-      const { THREE } = t, L = t.W.landmarks.find((q) => q.id === 'shores'), k = L.height / 16, CREAM = 0xfff6e2, CORAL = 0xff7a6a, GREEN = 0x7cc35a;
-      // the tower wall (big faces, near-horizontal normals) between the base (0.8 m) and the gallery (11.52 m), authored at 16 m
-      const tower = stripeBands(THREE, landmarkParts('shores', L.height).main.geo, (x, y, z, ny, area) => Math.abs(ny) < 0.5 && area > 0.05 * k * k && y > 0.85 * k && y < 11.47 * k, (x, y) => Math.floor((y / k - 0.8) / 1.55), [CREAM, CORAL]);
-      t.note('tower', tower);
-      t.eq(tower.mixed, 0, 'tower faces carry one colour each');
-      t.ok(tower.bands.length >= 6 && tower.bands.every((b, i) => b.i === i && b.major === i % 2 && b.n >= 18), 'cream / coral bands alternate up the tower', tower.bands);
-      // the awning's top: 8 stripes across its 3 m (model x −1 … 2)
-      const aw = stripeBands(THREE, shopModel().geo, (x, y, z, ny, area) => ny > 0.8 && area > 0.05 && y > 2.3 && y < 2.85 && z > 1.45 && z < 2.55 && x > -1 && x < 2, (x) => Math.floor((x - 0.5 + 1.5) / 0.375), [CREAM, GREEN]);
-      t.note('awning', aw);
-      t.eq(aw.mixed, 0, 'awning faces carry one colour each');
-      t.ok(aw.bands.length === 8 && aw.bands.every((b, i) => b.i === i && b.major === i % 2), 'eight cream / green stripes across the awning', aw.bands);
-    }],
-    ['well: a pitched roof up to the ridge beam, posts standing on the rim (r3: the roof was a V under the ridge, the posts poked out of the wall)', (t) => {
-      const { THREE } = t, g = propModel('well').geo, p = g.attributes.position, c = g.attributes.color, ROOF = new THREE.Color(0xc8743f), POST = new THREE.Color(0x8a5a30);
-      const is = (i, q) => Math.abs(c.getX(i) - q.r) + Math.abs(c.getY(i) - q.g) + Math.abs(c.getZ(i) - q.b) < 3e-3;
-      let ridge = -Infinity, eave = Infinity, postLo = Infinity, roofN = 0;
-      for (let i = 0; i < p.count; i++) {
-        const y = p.getY(i), az = Math.abs(p.getZ(i));
-        if (is(i, ROOF)) { roofN++; if (az < 0.1) ridge = Math.max(ridge, y); if (az > 0.7) eave = Math.min(eave, y); }
-        if (is(i, POST) && Math.abs(Math.abs(p.getX(i)) - 0.95) < 0.12 && az < 0.12) postLo = Math.min(postLo, y);
-      }
-      t.ok(roofN > 0 && ridge > eave + 0.4, 'the roof is highest at the ridge (a Λ, not a V)', { ridge: +ridge.toFixed(2), eave: +eave.toFixed(2) });
-      t.ok(postLo >= WELL.rim - 0.1 && postLo < WELL.rim + 0.05, 'the posts start on the rim', { postLo: +postLo.toFixed(2), rim: WELL.rim });
-    }],
     ['old saves: a saved spot that is now inside a prop moves to the nearest free spot; a free one stays', async (t) => {
       const { game, W, G, pl } = t, mod = wp9(G), P = W.pedestal, keep = store.get(SAVE_KEY);
       try {
@@ -414,19 +264,6 @@ export default function register(suite) {
       t.ok(W.interact.filter((it) => it.kind === 'sign').every((it) => it.lines && it.lines.length), 'every sign has lines');
       t.ok(D.standAt('sign') !== null, 'standAt(sign) still finds a sign');
     }],
-    ['text: no overhead-view or old-control wording; key tokens only from C7; new tips present', (t) => {
-      const txt = allText(t.W);
-      const bad = txt.filter((s) => /[↑↓←→]|press J\b|\bWASD\b|on the (map|screen)|top of the screen|bottom of the screen|from above/i.test(s) || /\bDASH\b/.test(s) || /\baltar\b/i.test(s));   // 'altar': the prompt and the controls card say Pedestal
-      t.eq(bad.length, 0, 'old wording: ' + bad.join(' | '));
-      const toks = [...txt.join(' ').matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
-      t.ok(toks.length >= 4 && toks.every((k) => TOKENS.includes(k)), 'tokens ' + [...new Set(toks)].join(','));
-      // #36 cut the intro to three pages and moved the compass and the tree landmark ("over the treetops", was "the
-      // tallest thing") into his first lines, which a fresh save hears on the next talk
-      const shellby = NPCS.find((n) => n.id === 'shellby'), sh = introLines(shellby).concat(shellby.lines({ seeds: { woods: 0, peaks: 0, shores: 0 }, bosses: {}, chests: {}, ending: false })).join(' ');
-      t.ok(/compass/i.test(sh) && /Great Tree/.test(sh) && /tallest|over the treetops/i.test(sh), 'Shellby teaches the compass and the tree landmark');
-      const all = txt.join(' ');
-      t.ok(/\{jump\}/.test(all) && /ring/i.test(all), 'jump the shockwave'); t.ok(/stripe/i.test(all) && /sidestep/i.test(all), 'sidestep Pinch'); t.ok(/LOOK UP/i.test(all) && /pillar/i.test(all), 'watch the sky pillar (Frostbun)');
-    }],
     ['village at eye level: low windows with interiors, well rim, counter at 0.7 m with Miso behind it', (t) => {
       const { W, G } = t, mod = wp9(G);
       t.ok(Object.values(HOUSE_WINDOWS).every((l) => l.length >= 2) && HOUSE_WINDOWS.house_a.concat(HOUSE_WINDOWS.house_b).filter((w) => w.y < 1.25).length >= 6, 'low windows (centre < 1.25 m)');
@@ -441,12 +278,6 @@ export default function register(suite) {
       let under = 9;
       for (let i = 0; i < p.count; i++) if (Math.hypot(p.getX(i), p.getZ(i)) > 0.6) under = Math.min(under, p.getY(i));
       t.ok(under * 0.85 - 0.08 >= 1.55, 'pine skirt underside ≥ 1.55 m at the smallest scale', +(under * 0.85 - 0.08).toFixed(3));
-    }],
-    ["Miso's face shows over the counter from the FP eye at 1.6 / 2.4 / 3.5 m (rendered: her face pixels the scene lets through)", async (t) => {
-      const r = {};
-      for (const d of [1.6, 2.4, 3.5]) r[d] = await misoFace(t, d);
-      t.note('face', r);
-      for (const d in r) t.ok(r[d].n > 100 && r[d].vis >= 0.85, 'face visible at ' + d + ' m: ' + r[d].vis, r[d]);
     }],
     ['the signpost reads from every side (arms painted on both faces); the plaza paving is bare; posts every ≈ 30 m', (t) => {
       const { W, D, game } = t, sp = W.signpost, it = W.interact.find((q) => q.signpost);

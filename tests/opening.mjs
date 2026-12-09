@@ -12,7 +12,8 @@
 // Both: the intro has at most 4 pages and every page fits its box, S.introDone is set, and no page error, console error
 // or failed request. The simulation is stepped through the real frame loop (game.runFrame with the manual clock), as in
 // tests/playthrough.mjs: the input events are real, only the clock is the test's.
-// Usage: node tests/opening.mjs   (or `bun run test:opening`). Screenshots land in test-results/ (opening-*.png).
+// Usage: node tests/opening.mjs   (or `bun run test:opening`). On failure a screenshot lands in test-results/
+// (opening-<layout>-failure.png); a passing run takes none (software-WebGL PNG encoding is slow).
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -145,7 +146,6 @@ async function run(browser, server, L) {
       if (d.full && !seen.has(d.i)) {
         seen.add(d.i);
         if (!d.fits) fail(`${L.id}: intro page ${d.i + 1} overflows its box: ${JSON.stringify(d)}`);
-        if (L.id === 'portrait' && d.i === 0) await page.screenshot({ path: fileURLToPath(new URL('opening-portrait-intro.png', OUT)) });
       }
       if (++presses > pages * 3 + 4) fail(`${L.id}: the intro did not end after ${presses} presses`);
       await confirm();
@@ -248,8 +248,6 @@ async function run(browser, server, L) {
       for (const l of [ob.now, ...ob.others]) if (bad(l)) fail(`portrait: the objective line breaks its distance or runs past two lines: ${JSON.stringify(l)}`);
       say(`objective line ${JSON.stringify(ob.now.rows)} (${ob.now.n} line${ob.now.n > 1 ? 's' : ''}); ${ob.others.length} other distances keep "N m" whole`);
     }
-    await frames(1);
-    await page.screenshot({ path: fileURLToPath(new URL(`opening-${L.id}.png`, OUT)) });
     check('during the opening');
     say('opening passed (zero errors)');
   } catch (e) {

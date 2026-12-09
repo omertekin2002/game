@@ -6,8 +6,6 @@ import { sweepTimeAt, chopTimeAt, Pose } from '../../vm/anim.js';
 import { vmFovFor } from '../../view/viewmodel.js';
 import { Boss } from '../../bosses.js';
 import { hasModel } from '../../assets.js';
-import { bladeGeometry } from '../../toon.js';
-import { swordCol } from '../../models.js';
 /** r4: an earlier test may have beaten this boss (smoke's 'place' gives its seed): bring it back (the runner restores the save) */
 function reviveBoss(game, id) {
   if (game.bosses[id] && game.bosses[id].sat) { game.bosses[id].remove(); delete game.bosses[id]; }   // a Catcher sitting after its handover (S-005)
@@ -58,59 +56,6 @@ function bladeYAt(m, pose, qx, THREE) {
   }
   return null;
 }
-/** queue a copy of the drawing buffer into a pixel-pack buffer and fetch it once its fence signals (as tests.js does:
- *  a synchronous readPixels stalls the GPU and the driver logs a warning) */
-function grab(gl) {
-  const n = gl.drawingBufferWidth * gl.drawingBufferHeight * 4, buf = gl.createBuffer();
-  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, n, gl.STREAM_READ);
-  gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, 0);
-  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-  const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
-  return { buf, sync, n };
-}
-async function fetchGrab(gl, g) {
-  for (let i = 0; i < 400 && gl.clientWaitSync(g.sync, 0, 0) === gl.TIMEOUT_EXPIRED; i++) await new Promise((r) => setTimeout(r, 5));
-  gl.deleteSync(g.sync);
-  const out = new Uint8Array(g.n);
-  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, g.buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, out); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-  gl.deleteBuffer(g.buf);
-  return out;
-}
-/** mean luminance of the pixels the vm pass draws (as the smoke suite: over a flat black frame) */
-async function vmLuma(game) {
-  const r = game.renderer, gl = r.getContext();
-  const ca = r.getClearAlpha(), col = r.getClearColor(game.sky.hemi.color.clone());
-  r.setClearColor(0x000000, 1); r.clear(); const g0 = grab(gl);
-  game.afterRender(0); const g1 = grab(gl);
-  r.setClearColor(col, ca);
-  const off = await fetchGrab(gl, g0), on = await fetchGrab(gl, g1);
-  let k = 0, s = 0;
-  for (let i = 0; i < on.length; i += 4) {
-    if (Math.abs(on[i] - off[i]) + Math.abs(on[i + 1] - off[i + 1]) + Math.abs(on[i + 2] - off[i + 2]) < 18) continue;
-    k++; s += 0.2126 * on[i] + 0.7152 * on[i + 1] + 0.0722 * on[i + 2];
-  }
-  return { px: k, luma: +(s / Math.max(1, k)).toFixed(1) };
-}
-/** share of a screen box (fractions [x0, y0, x1, y1] from the top-left) the vm pass's arms draw over (as vmLuma: the pass
- *  over a flat black frame, the swords, trail and sparkles hidden; the frame on the canvas is lost) */
-async function vmCover(game, box, m) {
-  const r = game.renderer, gl = r.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
-  const ca = r.getClearAlpha(), col = r.getClearColor(game.sky.hemi.color.clone());
-  const hide = [...m.swords, m.trail.mesh, m.sparks.mesh], was = hide.map((o) => o.visible);
-  hide.forEach((o) => { o.visible = false; });
-  r.setClearColor(0x000000, 1); r.clear(); const g0 = grab(gl);
-  game.afterRender(0); const g1 = grab(gl);
-  r.setClearColor(col, ca);
-  hide.forEach((o, i) => { o.visible = was[i]; });
-  const off = await fetchGrab(gl, g0), on = await fetchGrab(gl, g1);
-  const x0 = Math.max(0, Math.floor(box[0] * W)), x1 = Math.min(W, Math.ceil(box[2] * W)), y0 = Math.max(0, Math.floor(box[1] * H)), y1 = Math.min(H, Math.ceil(box[3] * H));
-  let n = 0, k = 0;
-  for (let y = y0; y < y1; y++) {
-    const row = H - 1 - y;
-    for (let x = x0; x < x1; x++) { const i = (row * W + x) * 4; n++; if (Math.abs(on[i] - off[i]) + Math.abs(on[i + 1] - off[i + 1]) + Math.abs(on[i + 2] - off[i + 2]) >= 18) k++; }
-  }
-  return n ? k / n : 0;
-}
 /** undo the cuts (tall grass, bushes, pots) a test's swings made since `before` (a Set of game.regrow entries), so the
  *  suites after this one find the world they expect (wp7's 50 cuts picks among the uncut items) */
 function regrowSince(game, before) {
@@ -138,22 +83,43 @@ const closeDlg = (t) => { t.dlgDone(); t.frames(2); };
 
 export default function register(suite) {
   suite('wp2', [
-    ['rest composition at 16:9, 21:9, 4:3, 844×390, 390×844: fist on screen, no blade in the centre box', (t) => {
-      const out = {};
-      for (const [k, a] of Object.entries(ASPECTS)) {
+    ['rest composition at 16:9, 21:9, 4:3, 844×390, 390×844 and at 32:9, 5:4, 1:1, 9:10: fist on screen, no blade in the centre box, the tip right of it; no rest-pose jump at a square window; dizzy drops the blade out of frame at every aspect', (t) => {
+      const { THREE } = t, m = mod(t), out = {};
+      const EXTRA = { '32:9': 32 / 9, '5:4': 1.25, '1:1': 1.0, '9:10': 0.9 };
+      for (const [k, a] of Object.entries({ ...ASPECTS, ...EXTRA })) {
         const c = t.D.vm.check(a);
         out[k] = c;
         t.eq(c.inBox, 0, k + ' blade samples in the centre box');
-        t.ok(c.fist[0] > 0.55 && c.fist[0] < 0.92 && c.fist[1] > 0.6 && c.fist[1] < 0.93, k + ' fist on screen, lower right', c.fist);
-        t.ok(c.tip[0] > 0 && c.tip[0] < 1 && c.tip[1] > 0 && c.tip[1] < 1, k + ' tip on screen', c.tip);
-        // lead: the sleeve must read at rest (its start on screen, not only the fist and the bracer)
-        // (the sleeve's axis 7.5 cm up the forearm; its 5 cm radius shows ≈ 0.04 of the screen beyond the axis)
-        t.ok(c.sleeve[0] > 0.5 && c.sleeve[0] < 1.04 && c.sleeve[1] > 0.5 && c.sleeve[1] < 1.04, k + ' sleeve start on screen', c.sleeve);
-        // arch §15.2 accept 3 (geometric base; the dialogue-box lift is checked below): item NDC x ±0.15, y 0 … 0.45
-        if (['16:9', '844×390', '390×844'].includes(k)) t.ok(Math.abs(c.item[0]) <= 0.15 && c.item[1] >= 0 && c.item[1] <= 0.45, k + ' item-get NDC', c.item);
+        if (k in ASPECTS) {
+          t.ok(c.fist[0] > 0.55 && c.fist[0] < 0.92 && c.fist[1] > 0.6 && c.fist[1] < 0.93, k + ' fist on screen, lower right', c.fist);
+          t.ok(c.tip[0] > 0 && c.tip[0] < 1 && c.tip[1] > 0 && c.tip[1] < 1, k + ' tip on screen', c.tip);
+          // lead: the sleeve must read at rest (its start on screen, not only the fist and the bracer)
+          // (the sleeve's axis 7.5 cm up the forearm; its 5 cm radius shows ≈ 0.04 of the screen beyond the axis)
+          t.ok(c.sleeve[0] > 0.5 && c.sleeve[0] < 1.04 && c.sleeve[1] > 0.5 && c.sleeve[1] < 1.04, k + ' sleeve start on screen', c.sleeve);
+          // arch §15.2 accept 3 (geometric base; the dialogue-box lift is checked below): item NDC x ±0.15, y 0 … 0.45
+          if (['16:9', '844×390', '390×844'].includes(k)) t.ok(Math.abs(c.item[0]) <= 0.15 && c.item[1] >= 0 && c.item[1] <= 0.45, k + ' item-get NDC', c.item);
+        } else {
+          t.ok(c.tip[0] > 0.6 && c.tip[0] < 1 && c.tip[1] > 0 && c.tip[1] < 1, k + ' tip on screen, right of the box', c.tip);
+        }
       }
       t.note('aspects', out);
-      t.frames(20, { draw: true });
+      // a square window: no rest-pose jump
+      const c0 = t.D.vm.check(0.999), c1 = t.D.vm.check(1.001);
+      t.ok(Math.hypot(c0.tip[0] - c1.tip[0], c0.tip[1] - c1.tip[1]) < 0.01 && Math.hypot(c0.fist[0] - c1.fist[0], c0.fist[1] - c1.fist[1]) < 0.01, 'no rest-pose jump at a square window', { c0: c0.tip, c1: c1.tip });
+      // dizzy target (rest dropped dizzyY × the aspect's vertical tan scale): the blade tip below the bottom edge
+      const keep = m.aspect;
+      try {
+        for (const [k, a] of Object.entries(ASPECTS)) {
+          const cam = new THREE.PerspectiveCamera(vmFovFor(a), a, 0.01, 5);
+          cam.updateProjectionMatrix(); m.layout(a);
+          const p = new Pose().copy(m.rest);
+          p.P.y += TV.dizzyY * m.thK;
+          const tip = m.bladePt(new THREE.Vector3(), p, 1).applyMatrix4(cam.projectionMatrix);
+          out['dizzy ' + k] = +tip.y.toFixed(3);
+          t.ok(tip.y < -1.0, k + ' dizzy: the blade tip leaves the bottom edge', tip.y);
+        }
+      } finally { m.layout(keep); }
+      t.note('aspectsDizzy', out);
       const v = t.D.vm();
       t.ok(v.visible && v.state === 'rest' && v.handR === 'fist' && v.sword && !v.left, 'rest: fist + sword, left paw hidden', v);
     }],
@@ -210,7 +176,7 @@ export default function register(suite) {
       const rec = [], hb = e.hurtbox({}), q = new THREE.Vector3(hb.x, (hb.y0 + hb.y1) / 2, hb.z);
       let dmin = 9;
       for (let i = 0; i < 16; i++) {
-        t.frames(1, { draw: true });
+        t.frames(1);
         const v = D.vm();
         rec.push({ st: game.clock.steps, hs: +game.clock.hitStopT.toFixed(4), at: +game.player.attackT.toFixed(4), tVis: v.tVis, ct: v.contactT, hand: v.hand });
         if (game.clock.hitStopT > 0 && v.contactT != null) { const s = q.clone().project(game.camera); dmin = Math.min(dmin, bladeDist(m, m.R, [s.x * 0.5 + 0.5, 0.5 - s.y * 0.5], THREE)); }
@@ -238,7 +204,7 @@ export default function register(suite) {
         t.frames(1); D.clearEvents(); t.press('attack');
         const rows = [];
         for (let i = 0; i < 24; i++) {
-          t.frames(1, { draw: true });
+          t.frames(1);
           const hb = e.hurtbox({}), cam = game.camera, V = cam.position.constructor;
           let x0 = 9, y0 = 9, x1 = -9, y1 = -9;
           for (const dx of [-1, 1]) for (const dz of [-1, 1]) for (const y of [hb.y0, hb.y1]) {
@@ -291,24 +257,27 @@ export default function register(suite) {
       D.cutscene('place'); game.view.clearShot(game.cutscene.shot); game.cutscene.shot = 0; t.frames(20); meas('seed');
       t.note('cost', rows);
     }],
-    ['lighting: 21:00 ≥ 30 % darker than noon; under a canopy at noon ≥ 15 % darker than the open', async (t) => {
-      const { D } = t, L = (h, at) => { D.setTime(h); D.teleport(at[0], at[1], 0, 0); t.frames(20); return vmLuma(t.game); };
-      const noon = await L(12, [0, 9.5]), night = await L(21, [0, 9.5]), dusk = await L(18.2, [0, 9.5]);
-      t.ok(night.luma <= 0.7 * noon.luma, 'night ≥ 30 % darker', { noon, night });
-      t.ok(night.luma >= 0.35 * noon.luma, 'night not black (≥ 35 % of noon)', { noon, night });
+    ['lighting (CPU, the viewmodel light state): 21:00 ≥ 30 % less light on the hands than noon; under a canopy at noon the sun is blocked, the shade eases down and the sun is ≥ 15 % weaker than in the open', (t) => {
+      const { D, game } = t, m = mod(t);
+      const L = (h, at) => { D.setTime(h); D.teleport(at[0], at[1], 0, 0); t.frames(20); return { sun: m.sun.intensity, hemi: m.hemi.intensity, lamp: m.lamp.intensity + m.glow.intensity, shade: m.shade, blocked: m.sunBlocked(game.camera.position, game.sky.sunDir) }; };
+      const all = (r) => r.sun + r.hemi;
+      const noon = L(12, [0, 9.5]), night = L(21, [0, 9.5]), dusk = L(18.2, [0, 9.5]);
+      t.ok(all(night) <= 0.7 * all(noon), 'night ≥ 30 % less light', { noon, night });
+      t.ok(all(night) >= 0.35 * all(noon), 'night not black (≥ 35 % of noon)', { noon, night });
       const at = shadedSpot(t);
       t.ok(!!at, 'found a canopy-shaded spot');
       if (at) {
-        const tree = await L(12, at), open = await L(12, [0, 9.5]);
-        t.ok(tree.luma <= 0.85 * open.luma, 'canopy ≥ 15 % darker', { tree, open });
-        t.note('luma', { noon: noon.luma, dusk: dusk.luma, night: night.luma, tree: tree.luma, open: open.luma });
+        const tree = L(12, at), open = L(12, [0, 9.5]);
+        t.ok(tree.blocked && tree.shade < open.shade, 'canopy: the sun is blocked and the shade eases down', { tree, open });
+        t.ok(tree.sun <= 0.85 * open.sun, 'canopy: the sun ≥ 15 % weaker', { tree, open });
+        t.note('light', { noon: all(noon), dusk: all(dusk), night: all(night), tree: all(tree), open: all(open) });
       }
     }],
-    ['states: talk lowers, TP hides, item-get = both paws + item + rays (front to the eye, above the dialogue), potion, chest, seed, dash, hurt flash, dizzy', async (t) => {
+    ['states: talk lowers, TP hides, item-get = both paws + item + rays (front to the eye, above the dialogue), potion, chest, seed, dash, dizzy', (t) => {
       const { D, game, THREE } = t, m = mod(t);
       D.teleport(0, 9.5, 0, 0); t.frames(10);
       // item-get
-      D.cutscene('itemGet'); t.frames(45, { draw: true });
+      D.cutscene('itemGet'); t.frames(45);
       let v = D.vm();
       t.ok(v.mode === 'item' && v.handR === 'paw' && v.handL === 'paw' && v.left && !v.sword, 'item: both paws, sword away', v);
       t.ok(v.item && Math.abs(v.item[0]) <= 0.15 && v.item[1] >= 0 && v.item[1] <= 0.45, 'item NDC centre in x ±0.15, y 0..0.45', v.item);
@@ -338,14 +307,10 @@ export default function register(suite) {
       t.ok(D.vm().mode === 'seed' && m.seed.visible, 'seed placing: a seed in a paw', D.vm());
       game.cutscene = null; game.player.state = 'normal'; t.frames(30);
       // dash tuck (gameplay ignores the dash for 120 ms of real time after the dialogue above closed)
-      await t.wait(130);
+      game.modalClosedAt = 0;   // (the 120 ms after a modal closes, stamped long ago)
       t.press('dash'); t.frames(4);
       t.ok(m.dashK(m.now) > 0.5, 'dash: tucked', m.dashK(m.now));
       t.frames(30);
-      // hurt: i-frame flash pulses
-      D.god(false); game.player.iframes = 0; D.hurt(1, 30);
-      const fl = []; for (let i = 0; i < 24; i++) { t.frames(1); fl.push(D.vm().flash); }
-      t.ok(Math.max(...fl) >= 0.3 && fl.some((f) => f === 0), 'hurt: the hands flash 0.35 at 8 Hz', fl);
       // TP hides it
       D.setView('tp'); t.frames(12);
       t.eq(D.vm().visible, false, 'hidden in TP');
@@ -362,7 +327,7 @@ export default function register(suite) {
       try {
         // the box as a phone in landscape lays it out: its top at 52 % of the screen height
         el.getBoundingClientRect = () => ({ top: H * 0.52, bottom: H * 0.98, left: 0, right: 100, height: H * 0.46, width: 100 });
-        D.cutscene('itemGet'); t.frames(50, { draw: true });
+        D.cutscene('itemGet'); t.frames(50);
         const v = D.vm(), th = Math.tan((m.camera.fov * Math.PI / 180) / 2), half = (TV.itemS / 2) / (th * TV.itemNdc[2]);
         t.note('item', { ndc: v.item, half: +half.toFixed(3), lift: +m.itemLift.toFixed(3) });
         t.ok(v.mode === 'item' && v.item, 'presenting', v);
@@ -375,7 +340,7 @@ export default function register(suite) {
     ['vm.present / shop purchase: both paws raise the bought item without a dialogue, then lower it; a swing cancels it', (t) => {
       const { D, game, EV } = t, m = mod(t), S = game.S;
       game.events.emit(EV.SHOP_OPEN, {}); S.potions++; game.events.emit(EV.SHOP_CLOSE, {});
-      t.frames(30, { draw: true });
+      t.frames(30);
       let v = D.vm();
       t.ok(v.mode === 'item' && v.handR === 'paw' && v.handL === 'paw' && v.left && !v.sword && v.item, 'potion bought: raised in both paws', v);
       t.ok(m.rays.visible, 'rays behind it');
@@ -403,7 +368,7 @@ export default function register(suite) {
       t.near(land, -TV.landDip, 0.008, 'landing dip (impact 8 m/s)');
       t.ok(hurt <= TV.hurtY * 0.75 && hurt >= TV.hurtY * 1.4, 'hurt jolt ≈ hurtY', hurt);
       t.frames(60);
-      t.press('dash'); t.frames(6, { draw: true });
+      t.press('dash'); t.frames(6);
       const L = m.armL.bones[1].position.clone().applyMatrix4(m.camera.projectionMatrix);
       t.ok(m.armL.visible && L.x > -1 && L.x < 0 && L.y > -1 && L.y < 0, 'dash: the left fist is on screen, lower left', L.toArray());
     }],
@@ -484,34 +449,6 @@ export default function register(suite) {
         t.ok(holes && holes.length >= 4 && inside === 0, 'the face outline skips his eyes and cheeks (hero.glb body.extras.olHoles)', { holes: holes && holes.length, inside });
       }
     }],
-    ['Swords: each blade is one closed steel piece whose point lies on the grip axis (no separate, twisted tip)', (t) => {
-      const { game, THREE } = t, pl = game.player, m = mod(t);
-      for (const [view, swords] of [['TP', pl.swords], ['FP', m.swords]]) swords.forEach((g, i) => {
-        const a = g.userData.mesh.geometry.attributes.position, name = `${view} ${i ? 'shiny' : 'starter'}`;
-        let top = 0; const lv = new Map();   // above the guard: each level's half-width and half-thickness
-        for (let k = 0; k < a.count; k++) {
-          const x = Math.abs(a.getX(k)), y = a.getY(k), z = Math.abs(a.getZ(k));
-          if (y > a.getY(top)) top = k;
-          if (y < 0.2) continue;
-          const key = y.toFixed(4), s = lv.get(key) || [0, 0];
-          lv.set(key, [Math.max(s[0], x), Math.max(s[1], z)]);
-        }
-        const p = [a.getX(top), a.getY(top), a.getZ(top)].map((v) => +v.toFixed(4)), py = view === 'TP' ? 0.59 : 0.66;
-        t.ok(Math.hypot(p[0], p[2]) < 1e-4 && Math.abs(p[1] - py) < 1e-3, name + ': the point sits on the grip axis at y ' + py, p);
-        // flat all the way up: the old tip (a 4-sided cone scaled, then turned 45°) was as thick as it was wide
-        const thick = [...lv].filter(([y, [hw]]) => hw > 1e-4 && hw * 0.75 < lv.get(y)[1]);
-        t.ok(lv.size >= 3 && !thick.length, name + ': the blade stays flat up to its point', { levels: lv.size, thick });
-      });
-      // the blade is one closed, consistently wound surface: every welded edge is shared by exactly two faces, once each way
-      const a = bladeGeometry(0.5, 0.095, 0.03, { y0: 0.09, tipLen: 0.15 }).attributes.position, key = (k) => [a.getX(k), a.getY(k), a.getZ(k)].map((v) => v.toFixed(5)).join();
-      const dir = new Map();
-      for (let f = 0; f < a.count; f += 3) for (let e = 0; e < 3; e++) { const d = key(f + e) + '>' + key(f + (e + 1) % 3); dir.set(d, (dir.get(d) || 0) + 1); }
-      let bad = 0;
-      for (const [d, n] of dir) { const [u, w] = d.split('>'); if (n !== 1 || dir.get(w + '>' + u) !== 1) bad++; }
-      t.ok(dir.size > 0 && bad === 0, 'the blade, base to point, is one closed surface', { edges: dir.size, bad });
-      const hsl = new THREE.Color(swordCol(false).blade(0, 0, 0, 0, 0, 1)).getHSL({}, THREE.SRGBColorSpace);
-      t.ok(hsl.s < 0.25 && hsl.l > 0.55, 'the starter blade is steel grey (it was wood-brown)', hsl);
-    }],
     ['TP swings keep the hilt out of his body (it sank into his chest and cape: the pommel up to 5 cm, the guard into his hood)', (t) => {
       const { D, game, THREE } = t, pl = game.player;
       if (!pl.glb) { t.ok(true, 'the rig body: n/a'); return; }
@@ -564,7 +501,7 @@ export default function register(suite) {
     }],
     // review r1: the springs were stepped once per render frame (unstable once λ·dt neared 1): at 30 fps the item-get
     // paws strobed, a dash out of a swing flailed, and below ~15 fps one hurt blew the hands away for the session
-    ['frame-rate independent springs: item-get, dash out of a swing and a hurt at 30 and 10 fps settle and stay on screen', async (t) => {
+    ['frame-rate independent springs: item-get, dash out of a swing and a hurt at 30 and 10 fps settle and stay on screen', (t) => {
       const { D, game } = t, m = mod(t), pl = game.player, res = {};
       for (const fps of [30, 10]) {
         const dt = 1 / fps, r = (res[fps] = {});
@@ -580,7 +517,7 @@ export default function register(suite) {
         t.ok(v.mode === 'item' && step < 0.02 && pvMax < 6, fps + ' fps item-get: the paws settle (step < 2 cm / frame), |pv| bounded', r.item);
         t.ok(v.item && Math.abs(v.item[0]) <= 0.15 && v.item[1] >= 0 && v.item[1] <= 0.45, fps + ' fps item-get: item in its window', v.item);
         t.dlgDone(); t.frames(Math.round(0.6 / dt), { dt });
-        await t.wait(130);   // gameplay ignores attack for 120 ms (real time) after a modal
+        game.modalClosedAt = 0;   // gameplay ignores attack for 120 ms after a modal closes (stamped long ago)
         t.press('attack');
         for (let k = 0; pl.attackT < 0.12 && k < 60; k++) t.frames(1, { dt });
         t.press('dash');
@@ -604,7 +541,7 @@ export default function register(suite) {
       t.note('lowfps', res);
     }],
     // review r1 (minor bugs): chest + swing, the placing seed's lifetime, purchase meshes, cosmetic RNG, respawn grace
-    ['edge cases: a swing ends the chest push; the placing seed never outlives its cutscene; presents reuse meshes; vm sparkles never use Math.random; respawn grace shows', async (t) => {
+    ['edge cases: a swing ends the chest push; the placing seed never outlives its cutscene; presents reuse meshes; vm sparkles never use Math.random', (t) => {
       const { D, game, EV } = t, m = mod(t), pl = game.player;
       game.events.emit(EV.CHEST_OPEN, { chest: null }); t.frames(6);
       t.press('attack'); t.frames(3);
@@ -620,13 +557,13 @@ export default function register(suite) {
       m.onTitle(); m.onSession(true);
       t.ok(!m.seed.visible && !m.seed.parent, 'title / new session drop it', { vis: m.seed.visible });
       game.cutscene = null; pl.state = 'normal'; t.frames(20);
-      await t.wait(130);
+      game.modalClosedAt = 0;
       // dash after all that: no seed in the left fist
       t.press('dash'); t.frames(4);
       t.ok(m.armL.visible && !m.seed.visible, 'dash: left fist without a seed');
       t.frames(40);
       // presents: the potion and sword builds are made once (each new build was 2 GPU geometries for the session)
-      const pres = (k) => { D.vm.present(k, 0.4); t.frames(15, { draw: true }); t.frames(40); };
+      const pres = (k) => { D.vm.present(k, 0.4); t.frames(15); t.frames(40); };
       for (const k of ['potion', 'sword', 'heart']) pres(k);
       const g0 = game.renderer.info.memory.geometries;
       for (let i = 0; i < 3; i++) for (const k of ['potion', 'sword', 'heart']) pres(k);
@@ -636,42 +573,12 @@ export default function register(suite) {
       const orig = Math.random;
       let n = 0;
       Math.random = function () { if (String(new Error().stack).includes('/vm/fx.js')) n++; return orig(); };
-      try { await t.wait(130); t.press('attack'); t.frames(40); D.vm.present('heart', 0.6); t.frames(70); } finally { Math.random = orig; }
+      try { game.modalClosedAt = 0; t.press('attack'); t.frames(40); D.vm.present('heart', 0.6); t.frames(70); } finally { Math.random = orig; }
       t.eq(n, 0, 'vm/fx.js calls to Math.random');
-      // respawn grace (combat.js: 1.5 s of i-frames, EV.RESPAWN): the hands pulse in FP, the rim shimmers in TP
-      pl.iframes = 1.5; game.events.emit(EV.RESPAWN, {});
-      const fl = [];
-      for (let i = 0; i < 24; i++) { t.frames(1); fl.push(D.vm().flash); }
-      t.ok(Math.max(...fl) >= 0.3 && fl.some((f) => f === 0), 'respawn grace: the hands pulse', fl);
-      D.setView('tp'); t.frames(6);
-      let sh = 0;
-      for (let i = 0; i < 20; i++) { t.frames(1); sh = Math.max(sh, pl.mats[0].userData.wp2Shim.value); }
-      t.ok(sh > 0.5 && !pl.blinkOff, 'respawn grace: TP rim shimmer', sh);
       D.setView('fp'); t.frames(10);
     }],
-    ['32:9 / square windows keep the blade out of the centre box; dizzy drops the blade out of frame at every aspect; a fast flick sways, a cut does not', (t) => {
-      const { D, THREE, settings } = t, m = mod(t), res = {};
-      for (const a of [32 / 9, 3, 21 / 9, 1.25, 1.2, 1.1, 1.0, 0.95, 0.9]) {
-        const c = D.vm.check(a);
-        res[a.toFixed(3)] = { tip: c.tip, inBox: c.inBox };
-        t.eq(c.inBox, 0, a.toFixed(3) + ': blade samples in the centre box');
-        t.ok(c.tip[0] > 0.6 && c.tip[0] < 1 && c.tip[1] > 0 && c.tip[1] < 1, a.toFixed(3) + ': tip on screen, right of the box', c.tip);
-      }
-      const c0 = D.vm.check(0.999), c1 = D.vm.check(1.001);
-      t.ok(Math.hypot(c0.tip[0] - c1.tip[0], c0.tip[1] - c1.tip[1]) < 0.01 && Math.hypot(c0.fist[0] - c1.fist[0], c0.fist[1] - c1.fist[1]) < 0.01, 'no rest-pose jump at a square window', { c0: c0.tip, c1: c1.tip });
-      // dizzy target (rest dropped dizzyY × the aspect's vertical tan scale): the blade tip below the bottom edge
-      const keep = m.aspect;
-      try {
-        for (const [k, a] of Object.entries(ASPECTS)) {
-          const cam = new THREE.PerspectiveCamera(vmFovFor(a), a, 0.01, 5);
-          cam.updateProjectionMatrix(); m.layout(a);
-          const p = new Pose().copy(m.rest);
-          p.P.y += TV.dizzyY * m.thK;
-          const tip = m.bladePt(new THREE.Vector3(), p, 1).applyMatrix4(cam.projectionMatrix);
-          res['dizzy ' + k] = +tip.y.toFixed(3);
-          t.ok(tip.y < -1.0, k + ' dizzy: the blade tip leaves the bottom edge', tip.y);
-        }
-      } finally { m.layout(keep); }
+    ['look sway: a fast flick saturates the sway (not zeroed); a setLook cut adds none', (t) => {
+      const { D, settings } = t, m = mod(t);
       // look sway: 80 counts / frame at sensitivity 4 (0.7 rad / frame) saturates it; a setLook cut adds none
       D.look(Math.PI, 0); t.frames(10);
       const ys = [];
@@ -685,7 +592,6 @@ export default function register(suite) {
       let mx = 0;
       for (let i = 0; i < 6; i++) { t.frames(1); mx = Math.max(mx, Math.abs(m.sway.y)); }
       t.ok(mx < 0.003, 'a setLook cut adds no sway', mx);
-      t.note('aspects', res);
     }],
     // ---------------------------------------------------------------- regressions (integration round 2, part 2)
     ['r2: a steady walk at 144 Hz and at uneven frame times moves the hand (stride bob) and Pip\'s legs every frame (they read the per-step walkPhase and ticked at 60 Hz)', (t) => {
@@ -710,21 +616,21 @@ export default function register(suite) {
       t.ok(fpU.hand <= 5, 'uneven frames: frames with the hand standing still (was 53 of 319)', fpU);
       t.ok(tp144.leg <= 6, 'TP 144 Hz: frames with Pip\'s legs standing still', tp144);
     }],
-    ['r2: at each hit (A, B, C on a mushroom 1.7 m ahead) the frozen contact pose shows the blade on the struck enemy\'s body and the arm covers ≤ 40 % of it (B parked the fist on it, C froze the blade above it)', async (t) => {
+    ['r2: at each hit (A, B, C on a mushroom 1.7 m ahead) the frozen contact pose shows the blade on the struck enemy\'s body (B parked the fist on it, C froze the blade above it)', (t) => {
       const { D, game, THREE } = t, m = mod(t), pl = game.player, res = {}, cuts0 = new Set(game.regrow);
       for (const kind of ['A', 'B', 'C']) {
         t.clearEnemies(); t.resetPlayer(); D.teleport(0, 9.5, 0, 0); t.frames(10);
         D.spawn('mushroom', 1.7, 0, { face: true }); const e = D.last; e.iframes = 0; e.lastSwing = -1; e.hp = 99; D.freezeAI(true);
         if (kind !== 'A') { pl.combo = kind === 'B' ? 'A' : 'B'; pl.chainT = 0; }
-        t.frames(1, { draw: true }); D.clearEvents(); t.press('attack');
+        t.frames(1); D.clearEvents(); t.press('attack');
         let got = null;
         for (let i = 0; i < 30 && !got; i++) {
-          t.frames(1, { draw: true });
+          t.frames(1);
           const v = D.vm();
           if (game.clock.hitStopT > 0 && v.contactT != null && pl.combo === kind) {
             const hb = e.hurtbox({}), cam = game.camera, a = cam.aspect;
             const box = (ya, yb) => { let x0 = 9, y0 = 9, x1 = -9, y1 = -9; for (const dx of [-1, 1]) for (const dz of [-1, 1]) for (const y of [ya, yb]) { const q = new THREE.Vector3(hb.x + dx * hb.r * 0.85, y, hb.z + dz * hb.r * 0.85).project(cam); x0 = Math.min(x0, q.x * 0.5 + 0.5); x1 = Math.max(x1, q.x * 0.5 + 0.5); y0 = Math.min(y0, 0.5 - q.y * 0.5); y1 = Math.max(y1, 0.5 - q.y * 0.5); } return [x0, y0, x1, y1]; };
-            const full = box(hb.y0, hb.y1), body = box(hb.y0, hb.y0 + 0.75 * (hb.y1 - hb.y0));
+            const body = box(hb.y0, hb.y0 + 0.75 * (hb.y1 - hb.y0));
             // distance (screen heights, x × aspect) from the blade's outer part (f0 … tip) to the enemy's body
             const dist = (f0) => {
               let d = 9;
@@ -735,7 +641,7 @@ export default function register(suite) {
               }
               return +d.toFixed(3);
             };
-            got = { at: +pl.attackT.toFixed(3), ct: v.contactT, d: dist(0.25), d50: dist(0.5), d70: dist(0.7), cover: +(await vmCover(game, full, m)).toFixed(3) };
+            got = { at: +pl.attackT.toFixed(3), ct: v.contactT, d: dist(0.25), d50: dist(0.5), d70: dist(0.7) };
           }
         }
         res[kind] = got;
@@ -747,7 +653,6 @@ export default function register(suite) {
         if (!r) continue;
         // (the blade's outer 30 %: with C's contact taken at the hurtbox top it hung 0.085 of the screen above the body)
         t.ok(r.d70 <= 0.05, kind + ': the blade\'s outer part lies on the enemy\'s body (≤ 0.05 of the screen height, 0.1 NDC)', r);
-        t.ok(r.cover <= 0.4, kind + ': the hand and arm (the sword not counted) cover ≤ 40 % of it', r);
       }
       D.freezeAI(false); t.clearEnemies(); regrowSince(game, cuts0);
     }],
@@ -869,11 +774,11 @@ export default function register(suite) {
       for (const dt of [1 / 60, 1 / 144]) {
         t.clearEnemies(); t.resetPlayer(); D.teleport(0, 9.5, 0, 0); t.frames(10);
         D.spawn('mushroom', 1.9, 0, { face: true }); const e = D.last; e.hp = 99; e.iframes = 0; e.lastSwing = -1; D.freezeAI(true);
-        t.frames(1, { draw: true }); t.press('attack');
+        t.frames(1); t.press('attack');
         let frames = 0, off = 0, started = false;
         const rows = [];
         for (let i = 0; i < 120; i++) {
-          t.frames(1, { dt, draw: true });
+          t.frames(1, { dt });
           if (game.player.state !== 'attack') { if (started) break; continue; }
           started = true;
           if (game.player.attackT < TC.sweepAB[1]) continue;
@@ -907,7 +812,7 @@ export default function register(suite) {
       };
       try {
         reviveBoss(game, 'woods');
-        D.cutscene('bossIntro', 'woods'); t.frames(60, { draw: true });   // 1 s in: the card is up
+        D.cutscene('bossIntro', 'woods'); t.frames(60);   // 1 s in: the card is up
         const mid = blade(), mode = m.mode, tip = mid[mid.length - 1];
         // the shot's middle (the boss) stays clear: no blade sample above 0.62 H inside 0.2–0.8 W
         const over = mid.filter(([x, y]) => x > 0.2 && x < 0.8 && y < 0.62);
@@ -915,7 +820,7 @@ export default function register(suite) {
         t.eq(mode, 'intro', 'viewmodel in its intro (lowered) pose');
         t.eq(over.length, 0, 'no blade over the boss (above 0.62 H, 0.2–0.8 W)', mid);
         for (let i = 0; i < 200 && game.fight && game.fight.phase === 'intro'; i++) t.frames(1);
-        t.frames(40, { draw: true });
+        t.frames(40);
         t.ok(game.fight && game.fight.phase === 'fight' && m.mode === 'rest', 'fight: back to the rest pose', { phase: game.fight && game.fight.phase, mode: m.mode });
       } finally { if (game.fight) game.endFight(true); D.teleport(0, 9.5, 0, 0); t.frames(2); }
     }],

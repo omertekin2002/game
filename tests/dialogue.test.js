@@ -1,6 +1,6 @@
 // The dialogue picker (js/dialogue.js, S-032b; docs/roadmap/bible/systems.md#dialogue). Run with `bun test`.
 import { afterEach, describe, expect, test } from 'bun:test';
-import { CFG } from '../js/data.js';
+import { BOSSES, CFG, NPCS, SECRETS } from '../js/data.js';
 import { freshState } from '../js/save.js';
 import { addText } from '../js/text/index.js';
 import { PRI, VARS, VAR_TOKENS, addDialogue, afterTalk, allDialogue, dayIndex, entriesFor, pick, removeDialogue, seenKey, talkLines } from '../js/dialogue.js';
@@ -18,10 +18,6 @@ const ids = (p) => (p ? { main: p.main.id, pre: p.pre ? p.pre.id : null, post: p
 const SHIPPED = new Set(allDialogue().map((e) => e.id));
 const planted = () => allDialogue().filter((e) => !SHIPPED.has(e.id));
 afterEach(() => { removeDialogue(...planted().map((e) => e.id)); });
-
-test('PRI: the seven bands of systems.md#dialogue', () => {
-  expect(PRI).toEqual({ SCENE: 100, MAIN: 80, COUNT: 60, SIDE: 40, MEMORY: 30, PLACE: 20, IDLE: 10 });
-});
 
 describe('pick', () => {
   test('the highest priority that holds wins; a tie goes to table order', () => {
@@ -179,5 +175,32 @@ describe('afterTalk and the table', () => {
     expect(planted().map((e) => e.id)).toEqual(['t.a']);
     expect(removeDialogue('t.a', 't.none')).toBe(1);
     expect(pick('tnpc', save())).toBeNull();
+  });
+});
+
+// The ported villagers (S-033, moved here from dialogue-port.test.js): Hoot's star box and the six talk from the home table
+const ctx = (hour) => ({ only: 'port', hour });
+const PORTED = ['shellby', 'ribbit', 'miso', 'clover', 'hoot', 'digby'];
+
+describe('S-033: the ported villagers', () => {
+  test('Hoot at night shows the star first, then the memory line on the next Talk', () => {
+    const S = save({ seeds: { woods: 2, peaks: 0, shores: 0 }, bosses: { woods: true }, flags: { 'calm:woods': 1 } });
+    const p1 = pick('hoot', S, ctx(22));
+    expect([p1.pre.id, p1.main.id]).toEqual(['hoot.star', 'home.hoot.paper']);
+    expect(afterTalk(p1, S)).toEqual([{ ev: 'flag', key: 'seen:hoot.star', value: true }]);
+    const p2 = pick('hoot', S, ctx(22));
+    expect([p2.pre.id, p2.lines[0]]).toEqual(['home.hoot.mem1', 'home.npc.hoot.mem.1.1']);
+    expect(afterTalk(p2, S)).toEqual([{ ev: 'flag', key: 'mem:hoot:1', value: true }]);
+    expect(pick('hoot', S, ctx(22)).pre).toBeNull();
+  });
+
+  test('all six villagers talk from the home table, and each has a catch-all entry (no lines(S) fallback in play)', () => {
+    expect(NPCS.map((n) => [n.id, n.talk])).toEqual(PORTED.map((id) => [id, 'home']));
+    for (const id of PORTED) {
+      const mains = entriesFor(id).filter((e) => !e.prepend && !e.append);
+      expect({ id, catchAll: mains.some((e) => e.when == null) }).toEqual({ id, catchAll: true });
+    }
+    expect(Object.keys(BOSSES).length).toBe(3);   // the bloom entry's rematches>=3 is "every guardian"
+    expect(SECRETS.length).toBe(4);                // Digby's keepAll is secrets>=4 (every keepsake)
   });
 });

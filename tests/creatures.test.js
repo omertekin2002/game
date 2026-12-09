@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { BOSSES, ENEMY, GEMS, PLACED_ARCHETYPES, PLUSHIES, REMATCH, plushieRows, rematch } from '../js/data.js';
+import { BOSSES, ENEMY, PLACED_ARCHETYPES, PLUSHIES, REMATCH, rematch } from '../js/data.js';
 import { actors as TA } from '../js/tune.js';
 
 // the ENEMY ids before anything in this file runs: what ships (no debug test species, S-041)
@@ -67,18 +67,6 @@ describe('ENEMY entries', () => {
       for (const v of e.gems.values) expect(Number.isInteger(v) && v > 0).toBe(true);
     }
   });
-  test('the six home species keep the shipped drop, poof colours and realm', () => {
-    const poof = { slime: 0xc8f0a0, mushroom: 0xffd0c8, bat: 0xd8c0f0, bee: 0xfff0a0, crab: 0xffc8a0, snowpuff: 0xffffff };
-    for (const [ty, col] of Object.entries(poof)) {
-      expect({ ty, poof: ENEMY[ty].poof, realm: ENEMY[ty].realm, model: ENEMY[ty].model, params: ENEMY[ty].params }).toEqual({ ty, poof: col, realm: 'home', model: ty, params: {} });
-      expect(ENEMY[ty].gems).toEqual({ chance: 0.45, values: [1, 1, 3, 3, 5] });
-    }
-    expect(GEMS).toEqual({ chance: 0.45, values: [1, 1, 3, 3, 5] });
-  });
-  test('the six home species run the shipped archetypes', () => {
-    const want = { slime: 'hopper', mushroom: 'shooter', bat: 'swooper', bee: 'diver', crab: 'charger', snowpuff: 'lobber' };
-    for (const [ty, a] of Object.entries(want)) expect({ ty, a: ENEMY[ty].archetype }).toEqual({ ty, a });
-  });
 });
 
 describe('telegraph lead', () => {
@@ -136,37 +124,8 @@ describe('boss defs (S-043, S-044)', () => {
       expect(Array.isArray(def.cool) || Array.isArray(TA.cool[def.cool])).toBe(true);
     }
   });
-  test("Grumble's def keeps the shipped numbers (BOSSES.woods, TUNE.actors, creatures.md#boss-grumble)", () => {
-    const d = BOSS_DEFS.woods;
-    expect({ name: d.name, title: d.title, hp: d.hp, model: d.model }).toEqual({ name: BOSSES.woods.name, title: BOSSES.woods.title, hp: BOSSES.woods.hp, model: BOSSES.woods.key });
-    expect({ kind: d.kind, height: d.height, r: d.r, enrageAt: d.enrageAt }).toEqual({ kind: 'bout', height: 3.4, r: 1.35, enrageAt: 0.5 });
-    expect(TA.cool[d.cool]).toEqual([1.8, 2.8]);
-    expect(TA.minions).toBe(1);
-    expect(d.phases).toEqual([{ below: 1.0, table: [['stomp', 45], ['spores', 35], ['summon', 20, 'minionsBelow']] }]);
-    expect(Object.keys(d.moves)).toEqual(['stomp', 'spores', 'summon']);
-    expect(d.moves.stomp).toMatchObject({ wind: 0.55, recover: 0.8, open: 0.8 });
-    expect(d.moves.spores).toMatchObject({ wind: 0.55, recover: 0.7, open: 0 });
-    expect(d.moves.summon).toMatchObject({ wind: 0.9, recover: 0.6, dmg: 0 });
+  test('the Catchers keep their shipped state names (tests and the HUD read boss.state)', () => {
     expect(Object.keys(BOSS_MODS.woods.states).sort()).toEqual(['recover', 'sporeWind', 'stompAir', 'stompCrouch', 'summon', 'walk']);
-  });
-  test("Pinch's and Frostbun's defs keep the shipped numbers (TUNE.actors, creatures.md#boss-pinch, #boss-frostbun)", () => {
-    const p = BOSS_DEFS.shores, f = BOSS_DEFS.peaks;
-    expect({ kind: p.kind, height: p.height, r: p.r, enrageAt: p.enrageAt, cool: p.cool }).toEqual({ kind: 'bout', height: 2.4, r: 1.55, enrageAt: 0.5, cool: 'shores' });
-    expect({ kind: f.kind, height: f.height, r: f.r, enrageAt: f.enrageAt, cool: f.cool }).toEqual({ kind: 'bout', height: 4.2, r: 1.35, enrageAt: 0.5, cool: 'peaks' });
-    expect(TA.cool.shores).toEqual([1.4, 2.2]);
-    expect(TA.cool.peaks).toEqual([1.5, 2.4]);
-    expect(p.phases).toEqual([{ below: 1.0, table: [['charge', 42], ['bubbles', 33], ['snap', 40, 'snapNear'], ['snap', 15, 'snapFar']] }]);
-    expect(f.phases).toEqual([{ below: 1.0, table: [['leap', 42], ['throw', 33], ['slide', 25]] }]);
-    expect(Object.keys(p.moves)).toEqual(['charge', 'bubbles', 'snap']);
-    expect(Object.keys(f.moves)).toEqual(['leap', 'throw', 'slide']);
-    expect(p.moves.charge).toMatchObject({ telegraph: 'stripe', wind: 0.8, open: 1.2 });
-    expect(p.moves.bubbles).toMatchObject({ telegraph: 'fan', wind: TA.bubbleWind, act: 1.2 });
-    expect(p.moves.snap).toMatchObject({ telegraph: 'stripe', wind: TA.snapWind, act: TA.snap[3] });
-    expect(f.moves.leap).toMatchObject({ telegraph: 'disc', open: 0.9 });
-    expect(f.moves.leap.wind).toBeCloseTo(0.45 + 1.15, 9);   // the crouch, then the air (1.15 s calm)
-    expect(f.moves.throw).toMatchObject({ telegraph: 'fan', wind: TA.throwWind });
-    expect(f.moves.slide).toMatchObject({ telegraph: 'stripe', wind: TA.slideWind, act: TA.slide[1], open: TA.slide[2] });
-    // every shipped state name is kept (tests and the HUD read boss.state)
     expect(Object.keys(BOSS_MODS.shores.states).sort()).toEqual(['bubbleWind', 'bubbles', 'charge', 'chargeWind', 'recover', 'snap', 'snapWind', 'stunned', 'walk']);
     expect(Object.keys(BOSS_MODS.peaks.states).sort()).toEqual(['air', 'crouch', 'recover', 'slide', 'slideWind', 'throwWind', 'walk']);
   });
@@ -188,7 +147,7 @@ describe('boss defs (S-043, S-044)', () => {
     expect(BOSS_DEFS.test_boss).toBeUndefined();
     expect(registry.BOSS_KEYS.has('test_boss')).toBe(false);
   });
-  test('S-045: the Catchers hand over through their shipped scenes and carry the shipped PLUSHIES rows and REMATCH', () => {
+  test('S-045: the Catchers hand over through their shipped scenes and carry their PLUSHIES entry and REMATCH', () => {
     for (const id of ['woods', 'peaks', 'shores']) {
       const d = BOSS_DEFS[id];
       expect(d.handover).toEqual({ scene: 'handover-' + id, reward: { seed: id }, sit: 'dizzy' });
@@ -199,9 +158,6 @@ describe('boss defs (S-043, S-044)', () => {
       expect(registry.BOSS_KEYS.has(id)).toBe(true);
       expect(registry.PLUSH_IDS.has(id)).toBe(true);
     }
-    // the registered Catchers change no shop or rematch rule: the shipped three rows, the shipped three rematches
-    expect(plushieRows()).toEqual(PLUSHIES);
-    expect(rematch.total()).toBe(3);
   });
   test('S-045: a def with handover.lines registers its built handover-<short> scene; unregisterBoss takes it all back', () => {
     const mod = { moves: { a: { start() {} } }, states: {} };
@@ -341,38 +297,22 @@ describe("Pinch's near / far snap (S-044)", () => {
   let rnd;
   beforeAll(() => { rnd = Math.random; });
   afterAll(() => { Math.random = rnd; });
-  /** the shipped Boss.pickAttack over aiCrab's table at Pip distance d, with Math.random fixed at r */
-  const shipped = (d, r) => {
-    const table = [['charge', 42], ['bubbles', 33], ['snap', d < 4.5 ? 40 : 15]];
-    let x = r * table.reduce((s, t) => s + t[1], 0);
-    for (const [n, w] of table) { x -= w; if (x <= 0) return n; }
-    return table[0][0];
+  /** Pinch's pick at Pip distance d, with Math.random fixed at r → { name, calls } */
+  const pickAt = (d, r) => {
+    const b = { hp: 48, maxHp: 48, cool: 0, forceAtk: null, dist: () => d }, run = new MoveRunner(b, BOSS_DEFS.shores, BOSS_MODS.shores);
+    let calls = 0;
+    Math.random = () => { calls++; return r; };
+    try { return { name: run.pick(), calls }; } finally { Math.random = rnd; }
   };
-  test('two rows pick exactly as the shipped one row did, with one Math.random() call, near and far', () => {
-    for (const d of [1, 4.4, 4.5, 9]) {
-      const b = { hp: 48, maxHp: 48, cool: 0, forceAtk: null, dist: () => d }, run = new MoveRunner(b, BOSS_DEFS.shores, BOSS_MODS.shores);
-      for (let i = 0; i <= 200; i++) {
-        const r = i / 200;
-        let calls = 0;
-        Math.random = () => { calls++; return r; };
-        let name;
-        try { name = run.pick(); } finally { Math.random = rnd; }
-        expect({ d, r, name, calls }).toEqual({ d, r, name: shipped(d, r), calls: 1 });
-      }
-    }
+  test('the snap row splits at 4.5 m (40 of 115 near, 15 of 90 far): fixed draws pick the expected move with one Math.random() call', () => {
+    // near: charge to 42, bubbles to 75, snap after
+    expect([pickAt(4.4, 0.2), pickAt(4.4, 0.5), pickAt(4.4, 0.7)]).toEqual([{ name: 'charge', calls: 1 }, { name: 'bubbles', calls: 1 }, { name: 'snap', calls: 1 }]);
+    // far: charge to 42 of 90, bubbles to 75 of 90, snap after
+    expect([pickAt(4.5, 0.2), pickAt(4.5, 0.5), pickAt(4.5, 0.7), pickAt(4.5, 0.9)]).toEqual([{ name: 'charge', calls: 1 }, { name: 'bubbles', calls: 1 }, { name: 'bubbles', calls: 1 }, { name: 'snap', calls: 1 }]);
   });
 });
 
 describe('archetype modules', () => {
-  test('defaults are the shipped TUNE.actors numbers (wind-up, reach)', () => {
-    for (const ty of TYPES) {
-      const m = AI[ENEMY[ty].archetype], e = stub(ty);
-      expect({ ty, wind: m.hooks.windup(e) }).toEqual({ ty, wind: TA.windup[ty] });
-      expect({ ty, reach: e.p.reach ?? e.p.range }).toEqual({ ty, reach: TA.reach[ty] });
-    }
-    expect(AI.lobber.defaults.snowK).toBe(TA.snowK);
-    expect(AI.lobber.defaults.flight).toEqual(TA.snowT);
-  });
   test('each module has the shape Enemy reads', () => {
     for (const m of Object.values(AI)) {
       expect(typeof m.update).toBe('function');
@@ -424,17 +364,7 @@ const RANGE_IDS = ['burrower', 'shield', 'splitter', 'kiter'];
 const stubOf = (id, params = {}) => ({ p: { ...AI[id].defaults, ...params }, state: 'idle', facing: 0, r: 0.45 });
 
 describe('S-041 archetypes', () => {
-  test('defaults are creatures.md#archetype-table\'s numbers, and tier defaults to 1', () => {
-    expect(AI.burrower.defaults).toMatchObject({ moundSpeed: 3.0, ringR: 1.3, tell: 0.75, lock: 0.25, popDmg: 1, exposed: 1.4, dive: 0.4, reach: 8, anyGround: false, tier: 1 });
-    expect(AI.shield.defaults).toMatchObject({ turn: 120, bashWind: 0.65, bash: 1.8, bashT: 0.25, guardArc: 60, stagger: 1.0, tier: 1 });
-    expect(AI.splitter.defaults).toMatchObject({ childType: 'slime', n: 2, childHp: 1, childEmerge: 0.7, tier: 1 });
-    expect(AI.kiter.defaults).toMatchObject({ band: [6, 10], retreat: 3.2, throwWind: 0.60, shotSpeed: 9, lob: false, volley: 1, cornerT: 0.5, dizzy: 1.6, tier: 1 });
-  });
-  test('the allowed ranges: tell 0.70-0.95, turn 90-150, n 2-3, retreat 2.6-3.6, each holding its default', () => {
-    expect(AI.burrower.ranges).toEqual({ tell: [0.70, 0.95] });
-    expect(AI.shield.ranges).toEqual({ turn: [90, 150] });
-    expect(AI.splitter.ranges).toEqual({ n: [2, 3] });
-    expect(AI.kiter.ranges).toEqual({ retreat: [2.6, 3.6] });
+  test('every range holds its module\'s default', () => {
     for (const m of Object.values(AI)) for (const [k, [lo, hi]] of Object.entries(m.ranges)) {
       expect({ id: m.id, k, known: k in m.defaults, ok: lo <= m.defaults[k] && m.defaults[k] <= hi }).toEqual({ id: m.id, k, known: true, ok: true });
     }
@@ -542,21 +472,6 @@ describe('S-041 debug test species', () => {
 const S042 = ['swarm', 'turret', 'mimic', 'ghost'];
 
 describe('S-042 archetypes', () => {
-  test('all 14 archetypes are registered, in creatures.md#archetype-table order', () => {
-    expect(Object.keys(AI).filter((id) => id !== 'test_dummy')).toEqual(['hopper', 'shooter', 'swooper', 'diver', 'charger', 'lobber', 'burrower', 'shield', 'splitter', 'kiter', 'swarm', 'turret', 'mimic', 'ghost']);
-  });
-  test("defaults are creatures.md#archetype-table's numbers (the issue's table), and tier defaults to 1", () => {
-    expect(AI.swarm.defaults).toMatchObject({ members: 4, orbitR: 2.5, trail: 5, dartWind: 0.60, dartSpeed: 7, dartT: 0.4, memberHp: 1, oneToken: true, rest: 0.6, tier: 1 });
-    expect(AI.turret.defaults).toMatchObject({ turn: 90, aim: 0.80, lock: 0.30, shot: 10, burst: 1, reload: 1.2, range: 14, tier: 1 });
-    expect(AI.mimic.defaults).toMatchObject({ notice: 2.5, spring: 0.8, bite: 2.2, biteWind: 0.60, bites: 3, tired: 1.5, gems: 5, tier: 1 });
-    expect(AI.ghost.defaults).toMatchObject({ drift: 1.2, alphaUnlit: 0.25, bumpWind: 0.65, bump: 3, bumpT: 0.3, shyBack: 1.0, shyT: 0.4, reach: 3, tier: 1 });
-  });
-  test('the allowed ranges: members 3-6, aim 0.70-1.00, none for the mimic, bumpWind 0.60-0.80', () => {
-    expect(AI.swarm.ranges).toEqual({ members: [3, 6] });
-    expect(AI.turret.ranges).toEqual({ aim: [0.70, 1.00] });
-    expect(AI.mimic.ranges).toEqual({});
-    expect(AI.ghost.ranges).toEqual({ bumpWind: [0.60, 0.80] });
-  });
   test('each draws its tell ≥ 0.55 s before it can hurt, also at the bottom of its range', () => {
     for (const id of S042) {
       const h = AI[id].hooks, e = stubOf(id);

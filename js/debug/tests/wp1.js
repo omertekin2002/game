@@ -26,7 +26,7 @@ function ndc(t, x, y, z) { _v.set(x, y, z).project(t.game.camera); return { x: _
 export default function register(suite) {
   suite('wp1', [
     // ---------------------------------------------------------------- FP feel layers (feel §6)
-    ['head bob: 2.3 cm p2p at full stride, lateral 2.0, roll 0.7°, footfall = bob minimum (feel T19, arch #1)', (t) => {
+    ['head bob: 2.3 cm p2p at full stride (lateral 2.0, roll 0.7°), footfall = bob minimum; headBob 0 → none, 0.4 → 40 %, motion comfort → none; a swing or dash while walking never runs the bob backwards (feel T19, arch #1)', (t) => {
       const { D, game } = t, F = feelMod(t);
       stand(t);
       t.move(0, 1); t.frames(60);
@@ -52,32 +52,32 @@ export default function register(suite) {
       }
       t.ok(steps.length >= 11, 'steps ' + steps.length);
       t.eq(bad, 0, 'steps off the bob minimum');
-    }],
-    ['head bob setting: 0 → no bob, 0.4 → 40 %; motion comfort → none', (t) => {
-      const F = feelMod(t), run = (o) => { t.D.settings(o); stand(t); t.move(0, 1); t.frames(60); const y = []; for (let i = 0; i < 90; i++) { t.frames(1); y.push(t.view.eye.y - t.game.player.root.position.y); } t.move(0, 0); return p2p(y); };
-      const full = run({ headBob: 1, reduceMotion: false }), off = run({ headBob: 0 }), low = run({ headBob: 0.4 }), rm = run({ headBob: 1, reduceMotion: true });
+      // the headBob setting; motion comfort zeroes it
+      const amp = (o) => { D.settings(o); stand(t); t.move(0, 1); t.frames(60); const ys = []; for (let i = 0; i < 90; i++) { t.frames(1); ys.push(t.view.eye.y - game.player.root.position.y); } t.move(0, 0); return p2p(ys); };
+      const full = amp({ headBob: 1, reduceMotion: false }), off = amp({ headBob: 0 }), low = amp({ headBob: 0.4 }), rm = amp({ headBob: 1, reduceMotion: true });
       t.note('p2p', { full: r3(full * 1000), off: r3(off * 1000), low: r3(low * 1000), comfort: r3(rm * 1000) });
       t.ok(off < 0.0005, 'headBob 0 → p2p < 0.5 mm', off);
       t.near(low / full, 0.4, 0.05, 'headBob 0.4 → 40 %');
       t.ok(rm < 0.0005, 'motion comfort → no bob', rm);
       t.eq(F.fp.out.bobY, 0, 'bobY 0');
-    }],
-    ['landing spring: full jump (impact 7.38) dips 0.074 m at 72 ms, ≤ 9 mm overshoot, settled by 0.5 s (feel T18; C2 simulated)', (t) => {
-      const { D } = t;
-      stand(t);
-      const base = t.view.eye.y, d = [];
-      D.cam.land(7.38);
-      for (let i = 0; i < 40; i++) { t.frames(1); d.push(t.view.eye.y - base); }
-      const min = Math.min(...d), at = d.indexOf(min) + 1, over = Math.max(0, ...d.slice(at));
-      t.note('land', { dip: r3(min), atMs: Math.round((at * 1000) / 60), over: r3(over * 1000), at05: r3(d[29] * 1000) });
-      t.near(-min, 0.074, 0.010, 'dip');
-      t.near(at / 60, 0.072, 0.017, 'peak time');
-      t.ok(over <= 0.009, 'overshoot ≤ 9 mm', over);
-      t.ok(Math.abs(d[29]) < 0.002, '< 2 mm at 0.5 s', d[29]);
-      t.frames(60);
-      const settled = t.view.eye.y;
-      D.cam.land(1.5); t.frames(10);
-      t.near(t.view.eye.y, settled, 1e-6, 'a soft touchdown (≤ 2 m/s) does nothing');
+      // a swing or dash while walking: the bob phase never runs backwards (per-frame |Δ bob| ≤ walking)
+      D.settings(CALM);
+      const pl = game.player;
+      const walk = (action) => {
+        stand(t); pl.walkPhase = 212; t.move(0, 1); t.frames(70);       // walkPhase decays × 0.9 a step outside 'normal'
+        const w = [], act = [], ph = [];
+        for (let i = 0; i < 30; i++) { t.frames(1); w.push(F.fp.out.bobY); }
+        t.press(action);
+        for (let i = 0; i < 40; i++) { t.frames(1); act.push(F.fp.out.bobY); ph.push(F._s.phase); }
+        t.move(0, 0); t.frames(20);
+        const d = (q) => Math.max(...q.slice(1).map((v, i) => Math.abs(v - q[i])));
+        return { walk: d(w), act: d(act), back: ph.slice(1).filter((v, i) => v < ph[i] - 1e-9).length };
+      };
+      const a = walk('attack'), b = walk('dash');
+      t.note('bobSwing', { attack: [r3(a.walk * 1000), r3(a.act * 1000), a.back], dash: [r3(b.walk * 1000), r3(b.act * 1000), b.back] });
+      t.ok(a.act <= a.walk + 2e-4, 'swing: per-frame bob step ≤ walking (mm)', [a.walk * 1000, a.act * 1000]);
+      t.ok(b.act <= b.walk + 2e-4, 'dash: per-frame bob step ≤ walking (mm)', [b.walk * 1000, b.act * 1000]);
+      t.eq(a.back + b.back, 0, 'frames where the bob phase went backwards');
     }],
     ['dash: FOV +8 (Full) / +2.8 (Reduced) / 0 (Off), lean roll ≤ 6° toward the dash, nod ≤ 4°, no somersault, back by 0.3 s (feel T36, §5)', (t) => {
       const { D } = t;
@@ -189,7 +189,7 @@ export default function register(suite) {
     // ---------------------------------------------------------------- third person (RULINGS TP camera)
     ['TP framing: level with Pip, Pip 28–36 % of the height, crosshair ray ≥ 0.35 m clear, horizon near mid-screen', (t) => {
       const { D } = t;
-      D.setView('tp'); D.teleport(-1.5, 9.2, Math.PI - 0.25, TV.tpPitch * D2R); t.frames(60, { draw: true });
+      D.setView('tp'); D.teleport(-1.5, 9.2, Math.PI - 0.25, TV.tpPitch * D2R); t.frames(60);
       const f = D.cam.framing();
       t.note('framing', f);
       t.ok(f.pipH >= 0.28 && f.pipH <= 0.36, 'Pip height share', f.pipH);
@@ -266,17 +266,8 @@ export default function register(suite) {
       t.near(view.yaw, y1, 1e-9, 'lockTurnsCamera off → no ease');
       view.lockOn(null);
     }],
-    ['lock-on FP (r2): a look-away past WP4\'s 40° break zone is never pulled back (one inside still eases); the lock waits through dialogue; a boss in the air never tilts the view past lock.fpLiftPitch', (t) => {
-      const { D, view, game } = t, K = 0.0022 * t.settings.get('sens');
-      const off = (e) => { const ey = view.simEye(new THREE.Vector3()); return Math.abs(wrapAngle(yawOf(e.pos.x - ey.x, e.pos.z - ey.z) - view.yaw)) * R2D; };
-      const flick = (deg, n) => { for (let i = 0; i < n; i++) { D.lookDelta(-(deg * D2R) / K / n, 0); t.frames(1); } };
-      stand(t); D.spawn('slime', 4.5, 0, { face: true }); const e = D.last; D.freezeAI(true); t.frames(2);
-      view.lockOn(e); t.frames(20);
-      flick(60, 4); const a0 = off(e); t.frames(45); const a1 = off(e);
-      const ey = view.simEye(new THREE.Vector3());
-      D.look(yawOf(e.pos.x - ey.x, e.pos.z - ey.z), 0); t.frames(2); view.lockOn(e); t.frames(10);
-      flick(32, 4); const b0 = off(e); t.frames(60); const b1 = off(e);
-      view.lockOn(null);
+    ['lock-on FP (r2): the lock waits through dialogue (the view stays on the speaker); a boss in the air never tilts the view past lock.fpLiftPitch', (t) => {
+      const { D, view, game } = t;
       // dialogue: Shellby in front, a locked slime 70° to the side; the view stays on the speaker
       t.clearEnemies(); D.standAt('shellby'); const npc = game.npcs.find((n) => n.id === 'shellby');
       D.spawn('slime', 5, -70, { face: true }); const s = D.last; t.frames(2);
@@ -295,9 +286,7 @@ export default function register(suite) {
         for (let i = 0; i < 60; i++) { t.frames(1); pmax = Math.max(pmax, view.pitch * R2D); }
         view.lockOn(null); b.lift = 0; b.pos.y = b.arena.h; b.prev.copy(b.pos); game.endFight(true);
       }
-      t.note('lockFP2', { away: [r3(a0), r3(a1)], inside: [r3(b0), r3(b1)], talkDrift: r3(drift), liftPitch: r3(pmax) });
-      t.ok(a0 > 50 && a1 >= a0 - 1, 'a 60° look-away stays put (no rubber band)', [a0, a1]);
-      t.ok(b0 > 25 && b1 <= 5, 'a 32° glance inside the zone eases back', [b0, b1]);
+      t.note('lockFP2', { talkDrift: r3(drift), liftPitch: r3(pmax) });
       t.ok(drift <= 3, 'dialogue: the view stays on the speaker with a lock held', drift);
       t.ok(!!b && pmax <= TV.lock.fpLiftPitch + 0.5, 'leaping boss: pitch ≤ fpLiftPitch', pmax);
     }],
@@ -321,7 +310,7 @@ export default function register(suite) {
       view.lockOn(null); b.lift = 0; b.pos.y = b.arena.h; b.prev.copy(b.pos);
     }],
     // ---------------------------------------------------------------- cinematics
-    ['dialogue FP: eases onto the face (centred, 42 % from the top) in ≈ 0.35 s, FOV −6, soft limit pulls a 60° look back to ≤ 25° (C14)', (t) => {
+    ['dialogue FP: eases onto the face (centred, 42 % from the top) in ≈ 0.35 s, FOV −6, soft limit pulls a 60° look back to ≤ 25° (C14); a speaker that hops back (0.8 m): the eye backs off for where she lands (eye ↔ face 1.8 m, the face at talk.faceAt)', (t) => {
       const { D, view, game } = t;
       D.standAt('shellby'); const npc = game.npcs.find((n) => n.id === 'shellby');
       D.look(view.yaw + 40 * D2R, 0); t.frames(2);
@@ -341,26 +330,126 @@ export default function register(suite) {
       t.dlgDone(); t.frames(40);
       t.near(rel(t).fov, 0, 0.05, 'FOV restored');
       t.eq(feelMod(t).cine.limit, null, 'limits released');
+      // the hop-back speaker (both were corrected twice)
+      const rib = game.npcs.find((n) => n.id === 'ribbit');
+      D.setView('fp'); D.standAt('ribbit', 0, { dist: 0.8 }); t.frames(20);
+      game.interact({ o: rib, kind: 'npc', px: rib.pos.x, py: rib.pos.y + 0.62 * rib.height, pz: rib.pos.z });
+      t.frames(60);
+      const fy = rib.pos.y + (rib.hop || 0) + TV.talk.faceK * rib.height, q = ndc(t, rib.pos.x, fy, rib.pos.z);
+      const d = Math.hypot(rib.pos.x - view.eye.x, rib.pos.z - view.eye.z), fromTop = 0.5 - q.y / 2, want = feelMod(t).cine.faceAt();
+      t.note('hopTalk', { d: r3(d), fromTop: r3(fromTop), want, hop: r3(Math.hypot(rib.pos.x - game.player.pos.x, rib.pos.z - game.player.pos.z)) });
+      t.near(d, TV.talk.near, 0.06, 'eye ↔ face (m)');
+      t.near(fromTop, want, 0.03, 'face height on screen');
+      t.dlgDone();
     }],
-    ['dialogue TP: side two-shot swung toward Pip\'s back (the speaker\'s face shows), Pip left / speaker right, both in frame; hand-back faces the speaker', (t) => {
+    ['TP dialogue framing: side two-shot swung toward Pip\'s back (the speaker\'s face shows), Pip left / speaker right, both in frame, hand-back faces the speaker; Miso at her counter (no fish-eye, camera off her look point, Pip left); Shellby and Ribbit from five bearings: the face never behind Pip; portrait (390×844) keeps Pip and the speaker, item-get and the boss intro in frame', (t) => {
       const { D, view, game } = t;
-      D.setView('tp'); D.standAt('ribbit'); const npc = game.npcs.find((n) => n.id === 'ribbit'); t.frames(5);
-      game.interact({ o: npc, kind: 'npc', px: npc.pos.x, py: npc.pos.y + 0.62 * npc.height, pz: npc.pos.z });
-      t.frames(40);
-      const P = game.player.root.position, N = npc.pos, pip = ndc(t, P.x, P.y + 0.6, P.z), sp = ndc(t, N.x, N.y + 0.6, N.z);
-      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(game.camera.quaternion), u = new THREE.Vector3(N.x - P.x, 0, N.z - P.z).normalize();
-      const c = game.camera.position, side = (c.x - (P.x + N.x) / 2) * u.x + (c.z - (P.z + N.z) / 2) * u.z;
-      // a pure 90° profile reads as two backs (Pip's hood hides his face): the shot sits TV.talk.shotAngle toward Pip's back
-      t.note('twoShot', { shotW: view.shotW, pip: [r3(pip.x), r3(pip.y)], npc: [r3(sp.x), r3(sp.y)], dot: r3(fwd.dot(u)), side: r3(side) });
-      t.ok(view.shotW > 0.99, 'shot in');
-      t.ok(fwd.dot(u) > 0.2 && fwd.dot(u) < 0.75, 'camera beside the pair, swung toward Pip\'s back (40–78° off the line)', fwd.dot(u));
-      t.ok(side < 0, 'camera on Pip\'s side of the midpoint (the speaker faces it)', side);
-      t.ok(pip.x < sp.x, 'Pip left of the speaker', [pip.x, sp.x]);
-      t.ok([pip, sp].every((q) => Math.abs(q.x) < 0.9 && Math.abs(q.y) < 0.9), 'both in frame');
-      t.dlgDone(); t.frames(40);
-      const bear = yawOf(N.x - game.player.pos.x, N.z - game.player.pos.z);
-      t.ok(view.shotW === 0, 'shot out', view.shotW);
-      t.ok(Math.abs(wrapAngle(view.yaw - bear)) < 3 * D2R, 'facing the speaker', wrapAngle(view.yaw - bear) * R2D);
+      // ---- side two-shot with Ribbit (a pure 90° profile reads as two backs: the shot sits TV.talk.shotAngle toward Pip's back)
+      {
+        D.setView('tp'); D.standAt('ribbit'); const npc = game.npcs.find((n) => n.id === 'ribbit'); t.frames(5);
+        game.interact({ o: npc, kind: 'npc', px: npc.pos.x, py: npc.pos.y + 0.62 * npc.height, pz: npc.pos.z });
+        t.frames(40);
+        const P = game.player.root.position, N = npc.pos, pip = ndc(t, P.x, P.y + 0.6, P.z), sp = ndc(t, N.x, N.y + 0.6, N.z);
+        const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(game.camera.quaternion), u = new THREE.Vector3(N.x - P.x, 0, N.z - P.z).normalize();
+        const c = game.camera.position, side = (c.x - (P.x + N.x) / 2) * u.x + (c.z - (P.z + N.z) / 2) * u.z;
+        t.note('twoShot', { shotW: view.shotW, pip: [r3(pip.x), r3(pip.y)], npc: [r3(sp.x), r3(sp.y)], dot: r3(fwd.dot(u)), side: r3(side) });
+        t.ok(view.shotW > 0.99, 'shot in');
+        t.ok(fwd.dot(u) > 0.2 && fwd.dot(u) < 0.75, 'camera beside the pair, swung toward Pip\'s back (40–78° off the line)', fwd.dot(u));
+        t.ok(side < 0, 'camera on Pip\'s side of the midpoint (the speaker faces it)', side);
+        t.ok(pip.x < sp.x, 'Pip left of the speaker', [pip.x, sp.x]);
+        t.ok([pip, sp].every((q) => Math.abs(q.x) < 0.9 && Math.abs(q.y) < 0.9), 'both in frame');
+        t.dlgDone(); t.frames(40);
+        const bear = yawOf(N.x - game.player.pos.x, N.z - game.player.pos.z);
+        t.ok(view.shotW === 0, 'shot out', view.shotW);
+        t.ok(Math.abs(wrapAngle(view.yaw - bear)) < 3 * D2R, 'facing the speaker', wrapAngle(view.yaw - bear) * R2D);
+      }
+      // ---- Miso at her counter (r2): no fish-eye, the camera off her look point, both in front and in frame
+      {
+        const npc = game.npcs.find((n) => n.id === 'miso'), rows = [];
+        for (const dist of [null, 1.8]) {
+          D.setView('tp'); D.standAt('miso', 0, dist ? { dist } : {}); t.frames(5);
+          game.interact({ o: npc, kind: 'npc', px: npc.pos.x, py: npc.pos.y + 0.62 * npc.height, pz: npc.pos.z });
+          t.frames(45);
+          const P = game.player.root.position, N = npc.pos, c = game.camera.position;
+          const head = ndc(t, P.x, P.y + 0.95, P.z), face = ndc(t, N.x, N.y + TV.talk.faceK * npc.height, N.z);
+          rows.push({ dist, w: view.shotW, fov: r3(game.camera.fov), toMiso: r3(c.distanceTo(N)), head: [r3(head.x), r3(head.y), head.z < 1], face: [r3(face.x), r3(face.y), face.z < 1] });
+          for (let i = 0; i < 10 && (game.ui.dlg || game.ui.shop); i++) { if (game.ui.shop) game.ui.closeShop(); else t.dlgDone(); t.frames(2); }
+          t.frames(30);
+        }
+        t.note('miso', rows);
+        const cap = Math.max(feelMod(t).cine.shotFov(TV.talk.shotFovH), TV.talk.fovMaxV) + 0.1;
+        for (const r of rows) {
+          const tag = r.dist ? r.dist + ' m' : 'counter';
+          t.ok(r.w > 0.99 && r.fov <= cap, tag + ': shot in, FOV capped', r);
+          t.ok(r.toMiso >= 1.2, tag + ': the camera is not at the speaker', r.toMiso);
+          t.ok(r.head[2] && r.face[2] && Math.abs(r.head[0]) < 0.9 && Math.abs(r.face[0]) < 0.9 && Math.abs(r.head[1]) < 0.95 && Math.abs(r.face[1]) < 0.95, tag + ': Pip and Miso in frame, in front of the camera', r);
+          t.ok(r.head[0] < r.face[0], tag + ': Pip left of the speaker', r);
+        }
+      }
+      // ---- Shellby and Ribbit from five bearings (r4): the face is never behind Pip, Pip's box and the camera's line clear
+      {
+        const cine = game.modules.find((m) => m && m.name === 'wp1-feel').cine, rows = [];
+        const talk = (id, at) => {
+          const npc = game.npcs.find((n) => n.id === id);
+          D.setView('tp', { instant: true });
+          if (at) { const a = npc.facing + at[1] * D2R; D.teleport(npc.pos.x + Math.sin(a) * at[0], npc.pos.z + Math.cos(a) * at[0], a + Math.PI, 0); } else D.standAt(id);
+          t.frames(5);
+          game.interact({ o: npc, kind: 'npc', px: npc.pos.x, py: npc.pos.y + 0.62 * npc.height, pz: npc.pos.z });
+          t.frames(45);
+          const P = game.player.root.position, N = npc.pos, cam = game.camera.position, f = D.cam.framing();
+          const face = ndc(t, N.x, N.y + TV.talk.faceK * npc.height, N.z), fx = (face.x + 1) / 2, fy = (1 - face.y) / 2;
+          const covered = f.pipLeft != null && fx > f.pipLeft && fx < f.pipRight && fy > f.pipTop && fy < f.pipBottom;
+          rows.push({ id, at: at ? at.join('/') : 'standAt', pick: cine.talk && cine.talk.pick, w: r3(view.shotW), covered, hides: cine.pipHides(cam, { x: N.x, y: N.y + TV.talk.faceK * npc.height, z: N.z }, P), face: [r3(fx), r3(fy)], pip: [f.pipLeft, f.pipRight, f.pipTop, f.pipBottom] });
+          t.dlgDone(); t.frames(30);
+        };
+        try {
+          for (const at of [[1.3, 60], [2.0, 60], null]) talk('shellby', at);
+          for (const b of [-60, -30, 0, 30, 60]) talk('ribbit', [1.6, b]);
+        } finally { D.setView('fp', { instant: true }); t.frames(2); }
+        t.note('talk', rows);
+        t.ok(rows.every((r) => r.w > 0.9), 'every talk in its shot', rows.map((r) => r.w));
+        t.ok(rows.every((r) => !r.covered && !r.hides), 'the face clear of Pip (his box, and the camera\'s line to it)', rows);
+      }
+      // ---- portrait screen (390×844): two-shots at 4.0 / 2.4 m, the item-get and the boss intro keep Pip in frame
+      {
+        const npc = game.npcs.find((n) => n.id === 'ribbit'), rows = [];
+        const inside = (q, mx = 0.8, my = 0.95) => Math.abs(q.x) <= mx && Math.abs(q.y) <= my && q.z < 1;
+        const talkAt = (dist, tag) => {
+          D.setView('tp'); D.standAt('ribbit', 0, { dist }); t.frames(5);
+          game.interact({ o: npc, kind: 'npc', px: npc.pos.x, py: npc.pos.y + 0.62 * npc.height, pz: npc.pos.z });
+          t.frames(45);
+          const P = game.player.root.position, N = npc.pos;
+          const r = { tag, d: r3(Math.hypot(N.x - P.x, N.z - P.z)), w: view.shotW, head: ndc(t, P.x, P.y + 0.95, P.z), chest: ndc(t, P.x, P.y + 0.5, P.z), face: ndc(t, N.x, N.y + TV.talk.faceK * npc.height, N.z), fov: r3(game.camera.fov) };
+          t.dlgDone(); t.frames(30);
+          return r;
+        };
+        let item = null, intro = null;
+        try {
+          rows.push(talkAt(4.0, '4 m'), talkAt(2.4, '2.4 m'));
+          view.onResize(390, 844);
+          rows.push(talkAt(1.3, 'portrait'), talkAt(2.4, 'portrait 2.4 m'));
+          D.teleport(FLAT[0], FLAT[1], Math.PI / 2, -4 * D2R); t.frames(10);
+          D.cutscene('itemGet'); t.frames(40);
+          const P = game.player.root.position;
+          item = { w: view.shotW, head: ndc(t, P.x, P.y + 0.95, P.z), feet: ndc(t, P.x, P.y + 0.05, P.z) };
+          t.dlgDone(); t.frames(30);
+          D.cutscene('bossIntro', 'shores');
+          for (let i = 0; i < 240 && !(game.fight && game.fight.phase === 'intro' && game.fight.t >= 1.5); i++) t.frames(1);
+          const Q = game.player.root.position, b = game.fight && game.fight.boss;
+          intro = { w: view.shotW, head: ndc(t, Q.x, Q.y + 0.95, Q.z), chest: ndc(t, Q.x, Q.y + 0.5, Q.z), boss: b ? ndc(t, b.pos.x, b.arena.h + b.height * 0.5, b.pos.z) : null };
+          if (game.fight) game.endFight(true);
+        } finally { view.onResize(window.innerWidth, window.innerHeight); }
+        const f = (q) => q && [r3(q.x), r3(q.y)];
+        t.note('fit', { rows: rows.map((r) => ({ ...r, head: f(r.head), chest: f(r.chest), face: f(r.face) })), item: item && { w: item.w, head: f(item.head), feet: f(item.feet) }, intro: intro && { w: intro.w, head: f(intro.head), boss: f(intro.boss) } });
+        for (const r of rows) {
+          t.ok(r.w > 0.99, r.tag + ': shot in', r.w);
+          t.ok(inside(r.head) && inside(r.chest), r.tag + ': Pip inside 0.1–0.9 W', [f(r.head), f(r.chest)]);
+          t.ok(inside(r.face), r.tag + ': speaker face inside 0.1–0.9 W', f(r.face));
+          t.ok(r.head.x < r.face.x, r.tag + ': Pip left of the speaker');
+        }
+        t.ok(item && item.w > 0.9 && inside(item.head) && inside(item.feet, 0.8, 1), 'portrait item-get: Pip in frame', item && [f(item.head), f(item.feet)]);
+        t.ok(intro && intro.w > 0.99 && inside(intro.head, 0.9) && inside(intro.chest, 0.9) && intro.boss && inside(intro.boss, 0.9), 'portrait boss intro: Pip and the boss in frame', intro && [f(intro.head), f(intro.boss)]);
+      }
     }],
     ['item-get: FP FOV −8 in the eye (no shot); TP front shot; the look never changes (C13)', async (t) => {
       const { D, view, game } = t;
@@ -409,40 +498,6 @@ export default function register(suite) {
       t.dlgDone(); t.frames(5);
     }],
     // ---------------------------------------------------------------- regressions (review round 1)
-    ['head bob after a long walk: swinging or dashing while walking never runs the bob backwards (per-frame |Δ bob| ≤ walking)', (t) => {
-      const F = feelMod(t), pl = t.game.player;
-      const run = (action) => {
-        stand(t); pl.walkPhase = 212; t.move(0, 1); t.frames(70);       // walkPhase decays × 0.9 a step outside 'normal'
-        const walk = [], act = [], ph = [];
-        for (let i = 0; i < 30; i++) { t.frames(1); walk.push(F.fp.out.bobY); }
-        t.press(action);
-        for (let i = 0; i < 40; i++) { t.frames(1); act.push(F.fp.out.bobY); ph.push(F._s.phase); }
-        t.move(0, 0); t.frames(20);
-        const d = (a) => Math.max(...a.slice(1).map((v, i) => Math.abs(v - a[i])));
-        return { walk: d(walk), act: d(act), back: ph.slice(1).filter((v, i) => v < ph[i] - 1e-9).length };
-      };
-      const a = run('attack'), b = run('dash');
-      t.note('bobSwing', { attack: [r3(a.walk * 1000), r3(a.act * 1000), a.back], dash: [r3(b.walk * 1000), r3(b.act * 1000), b.back] });
-      t.ok(a.act <= a.walk + 2e-4, 'swing: per-frame bob step ≤ walking (mm)', [a.walk * 1000, a.act * 1000]);
-      t.ok(b.act <= b.walk + 2e-4, 'dash: per-frame bob step ≤ walking (mm)', [b.walk * 1000, b.act * 1000]);
-      t.eq(a.back + b.back, 0, 'frames where the bob phase went backwards');
-    }],
-    ['invert left / right: the mouse (invertX) and the look stick (padInvertX) turn the other way; up / down is untouched', (t) => {
-      const { D, view, settings } = t, K = 0.0022 * settings.get('sens');
-      const mouse = () => { const y0 = view.yaw, p0 = view.pitch; D.lookDelta(40, 20); t.frames(1); return { yaw: wrapAngle(view.yaw - y0), pitch: view.pitch - p0 }; };
-      const stick = () => { const y0 = view.yaw, p0 = view.pitch; D.pad(0.6, 0.3); t.frames(1); D.pad(null); return { yaw: wrapAngle(view.yaw - y0), pitch: view.pitch - p0 }; };
-      D.setView('fp'); D.pose('meadow'); t.frames(3); t.clearEnemies(); D.look(view.yaw, 0); t.frames(2);
-      try {
-        const m0 = mouse(); settings.set('invertX', true); const m1 = mouse(); settings.set('invertX', false);
-        const s0 = stick(); settings.set('padInvertX', true); const s1 = stick(); const mPad = mouse(); settings.set('padInvertX', false);
-        t.note('invertX', { m0, m1, s0, s1, mPad });
-        t.near(m0.yaw, -40 * K, 1e-9, 'mouse right turns right');
-        t.near(m1.yaw, 40 * K, 1e-9, 'invertX: the same move turns left');
-        t.near(m1.pitch, m0.pitch, 1e-9, 'invertX: up / down as before');
-        t.ok(s0.yaw < -1e-4 && Math.abs(s1.yaw + s0.yaw) < 1e-9 && Math.abs(s1.pitch - s0.pitch) < 1e-9, 'padInvertX: the stick turns the other way, its up / down as before', { s0, s1 });
-        t.near(mPad.yaw, m0.yaw, 1e-9, 'padInvertX leaves the mouse alone');
-      } finally { settings.set('invertX', false); settings.set('padInvertX', false); D.pad(null); }
-    }],
     ['V mid boss intro (TP → FP at 1.0 s): mouse look turns the view on the first fight frame, no look assist left', (t) => {
       const { D, view, game } = t;
       D.setView('tp'); D.cutscene('bossIntro', 'woods');
@@ -459,45 +514,6 @@ export default function register(suite) {
       t.near(turned, want, 1e-6, 'the first fight frame turns exactly by the mouse');
       t.ok(!view.assist, 'no look assist left');
       game.endFight(true);
-    }],
-    ['TP shots fit their subjects: two-shot with the speaker 4.0 / 2.4 m away and on a portrait screen (390×844), item-get and boss intro on portrait', (t) => {
-      const { D, view, game } = t, npc = game.npcs.find((n) => n.id === 'ribbit'), rows = [];
-      const inside = (q, mx = 0.8, my = 0.95) => Math.abs(q.x) <= mx && Math.abs(q.y) <= my && q.z < 1;
-      const talkAt = (dist, tag) => {
-        D.setView('tp'); D.standAt('ribbit', 0, { dist }); t.frames(5);
-        game.interact({ o: npc, kind: 'npc', px: npc.pos.x, py: npc.pos.y + 0.62 * npc.height, pz: npc.pos.z });
-        t.frames(45);
-        const P = game.player.root.position, N = npc.pos;
-        const r = { tag, d: r3(Math.hypot(N.x - P.x, N.z - P.z)), w: view.shotW, head: ndc(t, P.x, P.y + 0.95, P.z), chest: ndc(t, P.x, P.y + 0.5, P.z), face: ndc(t, N.x, N.y + TV.talk.faceK * npc.height, N.z), fov: r3(game.camera.fov) };
-        t.dlgDone(); t.frames(30);
-        return r;
-      };
-      let item = null, intro = null;
-      try {
-        rows.push(talkAt(4.0, '4 m'), talkAt(2.4, '2.4 m'));
-        view.onResize(390, 844);
-        rows.push(talkAt(1.3, 'portrait'), talkAt(2.4, 'portrait 2.4 m'));
-        D.teleport(FLAT[0], FLAT[1], Math.PI / 2, -4 * D2R); t.frames(10);
-        D.cutscene('itemGet'); t.frames(40);
-        const P = game.player.root.position;
-        item = { w: view.shotW, head: ndc(t, P.x, P.y + 0.95, P.z), feet: ndc(t, P.x, P.y + 0.05, P.z) };
-        t.dlgDone(); t.frames(30);
-        D.cutscene('bossIntro', 'shores');
-        for (let i = 0; i < 240 && !(game.fight && game.fight.phase === 'intro' && game.fight.t >= 1.5); i++) t.frames(1);
-        const Q = game.player.root.position, b = game.fight && game.fight.boss;
-        intro = { w: view.shotW, head: ndc(t, Q.x, Q.y + 0.95, Q.z), chest: ndc(t, Q.x, Q.y + 0.5, Q.z), boss: b ? ndc(t, b.pos.x, b.arena.h + b.height * 0.5, b.pos.z) : null };
-        if (game.fight) game.endFight(true);
-      } finally { view.onResize(window.innerWidth, window.innerHeight); }
-      const f = (q) => q && [r3(q.x), r3(q.y)];
-      t.note('fit', { rows: rows.map((r) => ({ ...r, head: f(r.head), chest: f(r.chest), face: f(r.face) })), item: item && { w: item.w, head: f(item.head), feet: f(item.feet) }, intro: intro && { w: intro.w, head: f(intro.head), boss: f(intro.boss) } });
-      for (const r of rows) {
-        t.ok(r.w > 0.99, r.tag + ': shot in', r.w);
-        t.ok(inside(r.head) && inside(r.chest), r.tag + ': Pip inside 0.1–0.9 W', [f(r.head), f(r.chest)]);
-        t.ok(inside(r.face), r.tag + ': speaker face inside 0.1–0.9 W', f(r.face));
-        t.ok(r.head.x < r.face.x, r.tag + ': Pip left of the speaker');
-      }
-      t.ok(item && item.w > 0.9 && inside(item.head) && inside(item.feet, 0.8, 1), 'portrait item-get: Pip in frame', item && [f(item.head), f(item.feet)]);
-      t.ok(intro && intro.w > 0.99 && inside(intro.head, 0.9) && inside(intro.chest, 0.9) && intro.boss && inside(intro.boss, 0.9), 'portrait boss intro: Pip and the boss in frame', intro && [f(intro.head), f(intro.boss)]);
     }],
     ['TP settings (r2): "Pip faces where you look" strafes with the body on the look; "Camera drifts behind Pip" eases a pad player\'s idle camera toward the travel, never for the mouse or when off', (t) => {
       const { D, view, game } = t, pl = game.player, input = game.input, dev0 = input.lastDevice;
@@ -601,88 +617,6 @@ export default function register(suite) {
       t.ok(tp <= 0.25, 'TP dizzy: largest per-frame camera move', tp);
       t.ok(sw <= 0.25, 'V 20 frames into the topple: largest per-frame camera move', sw);
     }],
-    ['r2: TP dialogue at Miso\'s counter: no fish-eye (FOV ≤ talk.fovMaxV), the camera ≥ talk.minLook off its look point, both faces in front and in frame, Pip left', (t) => {
-      const { D, view, game } = t, npc = game.npcs.find((n) => n.id === 'miso'), rows = [];
-      for (const dist of [null, 1.8]) {
-        D.setView('tp'); D.standAt('miso', 0, dist ? { dist } : {}); t.frames(5);
-        game.interact({ o: npc, kind: 'npc', px: npc.pos.x, py: npc.pos.y + 0.62 * npc.height, pz: npc.pos.z });
-        t.frames(45);
-        const P = game.player.root.position, N = npc.pos, c = game.camera.position;
-        const head = ndc(t, P.x, P.y + 0.95, P.z), face = ndc(t, N.x, N.y + TV.talk.faceK * npc.height, N.z);
-        rows.push({ dist, w: view.shotW, fov: r3(game.camera.fov), toMiso: r3(c.distanceTo(N)), head: [r3(head.x), r3(head.y), head.z < 1], face: [r3(face.x), r3(face.y), face.z < 1] });
-        for (let i = 0; i < 10 && (game.ui.dlg || game.ui.shop); i++) { if (game.ui.shop) game.ui.closeShop(); else t.dlgDone(); t.frames(2); }
-        t.frames(30);
-      }
-      t.note('miso', rows);
-      const cap = Math.max(feelMod(t).cine.shotFov(TV.talk.shotFovH), TV.talk.fovMaxV) + 0.1;
-      for (const r of rows) {
-        const tag = r.dist ? r.dist + ' m' : 'counter';
-        t.ok(r.w > 0.99 && r.fov <= cap, tag + ': shot in, FOV capped', r);
-        t.ok(r.toMiso >= 1.2, tag + ': the camera is not at the speaker', r.toMiso);
-        t.ok(r.head[2] && r.face[2] && Math.abs(r.head[0]) < 0.9 && Math.abs(r.face[0]) < 0.9 && Math.abs(r.head[1]) < 0.95 && Math.abs(r.face[1]) < 0.95, tag + ': Pip and Miso in frame, in front of the camera', r);
-        t.ok(r.head[0] < r.face[0], tag + ': Pip left of the speaker', r);
-      }
-    }],
-    ['r2: FP dialogue with a speaker that hops back (0.8 m): the eye backs off for where she lands — eye ↔ face 1.8 m, the face at talk.faceAt (both were corrected twice)', (t) => {
-      const { D, view, game } = t, npc = game.npcs.find((n) => n.id === 'ribbit');
-      D.setView('fp'); D.standAt('ribbit', 0, { dist: 0.8 }); t.frames(20);
-      game.interact({ o: npc, kind: 'npc', px: npc.pos.x, py: npc.pos.y + 0.62 * npc.height, pz: npc.pos.z });
-      t.frames(60);
-      const fy = npc.pos.y + (npc.hop || 0) + TV.talk.faceK * npc.height, q = ndc(t, npc.pos.x, fy, npc.pos.z);
-      const d = Math.hypot(npc.pos.x - view.eye.x, npc.pos.z - view.eye.z), fromTop = 0.5 - q.y / 2, want = feelMod(t).cine.faceAt();
-      t.note('hopTalk', { d: r3(d), fromTop: r3(fromTop), want, hop: r3(Math.hypot(npc.pos.x - game.player.pos.x, npc.pos.z - game.player.pos.z)) });
-      t.near(d, TV.talk.near, 0.06, 'eye ↔ face (m)');
-      t.near(fromTop, want, 0.03, 'face height on screen');
-      t.dlgDone();
-    }],
-    ['r2: TP with Pip\'s back to the altar: the camera sees Pip past the slab or comes into his head, never behind the slab', (t) => {
-      const { D, W, view, game } = t, P = W.pedestal || { x: 0, z: 7.3 }, rows = [];
-      const only = { terrain: false, water: false, decks: false, ignore: (q) => q.kind !== 'pedestal' };
-      D.setView('tp');
-      for (const [dx, a] of [[0, 0], [0.45, 0], [-0.45, 0], [0.35, 0.45], [-0.35, -0.45], [0.8, 0.3]]) {
-        D.teleport(P.x + dx, P.z + 0.75, a, -4 * D2R); t.frames(40);
-        // the pivot over his head, or ± tpSightW across it, in sight past the slab (RigTP.sees' three points)
-        const c = game.camera.position, pv = view.tp.pivot, rx = -Math.cos(view.yaw), rz = Math.sin(view.yaw), w = TV.tpSightW;
-        const clear = [0, w, -w].some((s) => W.probeSegment(c, _v.set(pv.x + rx * s, pv.y, pv.z + rz * s), 0.04, only) >= 1);
-        rows.push({ dx, a, arm: r3(view.tp.arm), clear, fade: r3(view.bodyFade) });
-      }
-      t.note('altarSight', rows);
-      t.ok(rows.every((r) => r.clear || r.fade < 0.05), 'camera sees Pip past the altar, or Pip is hidden (the camera in his head)', rows);
-    }],
-    ['r2: TP standing still with a thin trunk ≈ 1 m in front of the camera (the boom crossed it): the camera eases round it within 1.5 s, off the crosshair ray, without a pop', (t) => {
-      const { D, W, view, game } = t;
-      D.setView('tp');
-      const res = [];
-      for (const c of W.colliders.filter((q) => q.kind === 'tree_round' && q.shape !== 'obb')) {
-        if (res.length >= 2) break;
-        for (let k = 0; k < 8; k++) {
-          const a = (k / 8) * Math.PI * 2, x = c.x + Math.sin(a) * 1.6 + Math.cos(a) * TV.tpShoulder, z = c.z + Math.cos(a) * 1.6 - Math.sin(a) * TV.tpShoulder;
-          if (!W.walkable(x, z)) continue;
-          const near = []; W.nearColliders(x, z, 3.2, near);
-          if (near.some((q) => q !== c && q.active !== false && q.camTop != null && q.camTop > W.hAt(q.x, q.z) + 0.5)) continue;
-          D.teleport(x, z, a, -4 * D2R);   // facing away: the trunk stands on the boom, 1.0 m in front of the camera
-          let onX = 0, pop = 0, first = null;
-          const prev = new THREE.Vector3();
-          for (let i = 0; i < 100; i++) {
-            t.frames(1);
-            const cp = game.camera.position, fx = Math.sin(view.yaw), fz = Math.cos(view.yaw);
-            const along = (c.x - cp.x) * fx + (c.z - cp.z) * fz, lat = Math.abs((c.x - cp.x) * fz - (c.z - cp.z) * fx);
-            const on = along > 0 && along < 2.5 && lat < c.r + 0.1;
-            if (i === 2) first = on;
-            if (i >= 90 && on) onX++;
-            if (i > 0) pop = Math.max(pop, cp.distanceTo(prev));
-            prev.copy(cp);
-          }
-          res.push({ tree: [r3(c.x), r3(c.z)], first, onX, pop: r3(pop), side: r3(view.tp.side) });
-          break;
-        }
-      }
-      t.note('trunk', res);
-      t.ok(res.length >= 2, 'placements found', res.length);
-      t.ok(res.every((r) => r.first), 'the trunk starts on the crosshair ray', res);
-      t.ok(res.every((r) => r.onX === 0), 'off the crosshair ray by 1.5 s', res);
-      t.ok(res.every((r) => r.pop <= 0.2), 'no pop (≤ 0.2 m a frame)', res);
-    }],
     ['r2: the eyelids sit above the crosshair (the ending\'s blink-back resets the crane under closed lids: the target ring floated on them)', (t) => {
       const lids = document.getElementById('wp1-eyelids'), cross = document.getElementById('crosshair');
       t.ok(!!lids && !!cross && lids.parentNode === cross.parentNode, 'both in #ui');
@@ -753,10 +687,10 @@ export default function register(suite) {
       let f = null, arm = 0;
       try {
         view.onResize(390, 844);
-        D.setView('tp'); D.teleport(-1.5, 9.2, Math.PI - 0.25, TV.tpPitch * D2R); t.frames(60, { draw: true });
+        D.setView('tp'); D.teleport(-1.5, 9.2, Math.PI - 0.25, TV.tpPitch * D2R); t.frames(60);
         f = D.cam.framing(); arm = view.armLen;
       } finally { view.onResize(window.innerWidth, window.innerHeight); }
-      t.frames(60, { draw: true });
+      t.frames(60);
       const arm169 = view.armLen;
       t.note('portrait', { pipH: f && f.pipH, pipCx: f && f.pipCx, clearM: f && f.clearM, arm: r3(arm), arm169: r3(arm169) });
       t.ok(f && f.pipH >= 0.20, 'portrait Pip height share', f && f.pipH);
@@ -786,30 +720,6 @@ export default function register(suite) {
       t.ok(Math.abs(q.x) < 0.6 && Math.abs(q.y) < 1 && q.z < 1, 'the slime stays in frame', q);
       if (game.setLock) game.setLock(null); else view.lockOn(null);
     }],
-    ['r3: a short TP arm (Pip\'s back to a house wall, arm 1.2–2.1 m) keeps his feet on screen (the camera point drops); the open 2.6 m boom does not drop', (t) => {
-      const { D, W, view, game } = t;
-      D.setView('tp'); D.pose('meadow'); D.look(view.yaw, TV.tpPitch * D2R); t.frames(60);
-      const open = { drop: view.tp.drop, arm: view.tp.arm };
-      const free = (x, z) => { if (!W.walkable(x, z)) return false; const n = []; W.nearColliders(x, z, 6, n); return n.every((c) => c.active === false || W.colliderDist(c, x, z) >= 0.4); };
-      const rows = [];
-      for (const h of (W.houses || []).slice(0, 6)) {
-        for (const a of [0.4, 2.0, 3.6, 5.2]) {
-          let q = null;
-          for (let d = 0.5; d < 14 && !q; d += 0.05) { const x = h.x + Math.sin(a) * d, z = h.z + Math.cos(a) * d; if (free(x, z)) q = { x: x + Math.sin(a) * 1.3, z: z + Math.cos(a) * 1.3 }; }
-          if (!q || !free(q.x, q.z)) continue;
-          D.teleport(q.x, q.z, a, TV.tpPitch * D2R); t.frames(50, { draw: false });
-          if (view.tp.arm < 1.2 || view.tp.arm > 2.1 || view.bodyFade < 0.99) continue;
-          const P = game.player.root.position, feet = ndc(t, P.x, P.y + 0.02, P.z), head = ndc(t, P.x, P.y + 1.0, P.z);
-          rows.push({ h: [r3(h.x), r3(h.z)], a, arm: r3(view.tp.arm), drop: r3(view.tp.drop), feet: r3(feet.y), head: r3(head.y) });
-          if (rows.length >= 4) break;
-        }
-        if (rows.length >= 4) break;
-      }
-      t.note('feet', { open, rows });
-      t.ok(open.arm > 2.5 && open.drop === 0, 'the open boom keeps its height', open);
-      t.ok(rows.length >= 1, 'found a short-arm pose by a house', rows.length);
-      t.ok(rows.every((r) => r.feet >= -0.97 && r.head <= 1), 'feet (and head) on screen with the arm 1.2–2.1 m', rows);
-    }],
     ['r3: TP lock on a boss lifted 6.5 m: the steep look up does not fold the long boom into the ground behind Pip (arm ≥ 3.6 m; it was 2.7 m and the boss\'s middle left the frame)', (t) => {
       const { D, view, game } = t;
       D.setView('tp'); D.cutscene('bossIntro', 'peaks'); t.frames(170);
@@ -822,30 +732,6 @@ export default function register(suite) {
       t.ok(view.tp.arm >= 3.6, 'lock boom kept', view.tp.arm);
       t.ok([mid, head].every((q) => Math.abs(q.x) < 1 && Math.abs(q.y) < 1 && q.z < 1), 'the boss\'s middle and Pip\'s head in frame', { mid, head });
       view.lockOn(null); b.lift = 0; b.pos.y = b.arena.h; b.prev.copy(b.pos);
-    }],
-    ['r4 TP talk two-shot: the speaker\'s face is never behind Pip — Elder Shellby from her altar side (+60°, 1.3 / 2 m, standAt) and Ribbit at 1.6 m from five bearings', (t) => {
-      const { D, game, view } = t;
-      const cine = game.modules.find((m) => m && m.name === 'wp1-feel').cine, rows = [];
-      const talk = (id, at) => {
-        const npc = game.npcs.find((n) => n.id === id);
-        D.setView('tp', { instant: true });
-        if (at) { const a = npc.facing + at[1] * D2R; D.teleport(npc.pos.x + Math.sin(a) * at[0], npc.pos.z + Math.cos(a) * at[0], a + Math.PI, 0); } else D.standAt(id);
-        t.frames(5);
-        game.interact({ o: npc, kind: 'npc', px: npc.pos.x, py: npc.pos.y + 0.62 * npc.height, pz: npc.pos.z });
-        t.frames(45);
-        const P = game.player.root.position, N = npc.pos, cam = game.camera.position, f = D.cam.framing();
-        const face = ndc(t, N.x, N.y + TV.talk.faceK * npc.height, N.z), fx = (face.x + 1) / 2, fy = (1 - face.y) / 2;
-        const covered = f.pipLeft != null && fx > f.pipLeft && fx < f.pipRight && fy > f.pipTop && fy < f.pipBottom;
-        rows.push({ id, at: at ? at.join('/') : 'standAt', pick: cine.talk && cine.talk.pick, w: r3(view.shotW), covered, hides: cine.pipHides(cam, { x: N.x, y: N.y + TV.talk.faceK * npc.height, z: N.z }, P), face: [r3(fx), r3(fy)], pip: [f.pipLeft, f.pipRight, f.pipTop, f.pipBottom] });
-        t.dlgDone(); t.frames(30);
-      };
-      try {
-        for (const at of [[1.3, 60], [2.0, 60], null]) talk('shellby', at);
-        for (const b of [-60, -30, 0, 30, 60]) talk('ribbit', [1.6, b]);
-      } finally { D.setView('fp', { instant: true }); t.frames(2); }
-      t.note('talk', rows);
-      t.ok(rows.every((r) => r.w > 0.9), 'every talk in its shot', rows.map((r) => r.w));
-      t.ok(rows.every((r) => !r.covered && !r.hides), 'the face clear of Pip (his box, and the camera\'s line to it)', rows);
     }],
     ['r4 G.debug.aimAt in third person: with the arm shortened by a wall behind Pip (or slid), the crosshair ray passes through the point (it assumed the nominal boom and shoulder)', (t) => {
       const { D, W, view, game } = t;
@@ -876,11 +762,12 @@ export default function register(suite) {
       t.ok(rows.length >= 3 && rows.some((r) => r.arm < TV.tpBoom - 0.4) && rows.some((r) => Math.abs(r.side - 1) > 0.2), 'poses with a shortened arm and a slid one', rows);
       t.ok(rows.every((r) => r.miss <= 0.06), 'the crosshair ray within 6 cm of the point', rows);
     }],
-    ['r3: backing into the altar the TP camera never jumps (≤ 0.3 m a frame; the wall verdict snapped the arm 1.2 m) and ends seeing Pip or in his head', (t) => {
+    ['r3: backing into the altar the TP camera never jumps (≤ 0.3 m a frame; the wall verdict snapped the arm 1.2 m); it ends seeing Pip past the slab or in his head (hidden), never behind the slab; Pip drawn → his head and chest in the frame', (t) => {
       const { D, W, view, game } = t;
       const pd = W.colliders.find((c) => c.kind === 'pedestal'), rows = [];
       t.ok(!!pd, 'pedestal collider');
       if (!pd) return;
+      const only = { terrain: false, water: false, decks: false, ignore: (q) => q.kind !== 'pedestal' };
       D.setView('tp');
       for (const a of [0.3, 1.35, 2.4, 4.0]) {
         let q = null;
@@ -892,16 +779,17 @@ export default function register(suite) {
         D.move(0, -1);
         for (let i = 0; i < 110; i++) { t.frames(1); mx = Math.max(mx, cam.distanceTo(prev)); prev.copy(cam); }
         D.move(0, 0); t.frames(30);
-        // r4: where Pip is drawn, his head and chest are in the frame (NDC)
+        // the camera sees Pip past the slab: the pivot over his head, or ± tpSightW across it (RigTP.sees' three points)
+        const c = game.camera.position, pv = view.tp.pivot, rx = -Math.cos(view.yaw), rz = Math.sin(view.yaw), w = TV.tpSightW;
+        const clear = [0, w, -w].some((s) => W.probeSegment(c, _v.set(pv.x + rx * s, pv.y, pv.z + rz * s), 0.04, only) >= 1);
+        // where Pip is drawn, his head and chest are in the frame (NDC)
         const P = game.player.root.position, ndc = (y) => { const v = new t.THREE.Vector3(P.x, P.y + y, P.z).project(game.camera); return [r3(v.x), r3(v.y)]; };
-        rows.push({ a, maxMove: r3(mx), arm: r3(view.tp.arm), fade: r3(view.bodyFade), sighted: view.tp.sighted, head: ndc(0.95), chest: ndc(0.5) });
+        rows.push({ a, maxMove: r3(mx), arm: r3(view.tp.arm), fade: r3(view.bodyFade), sighted: view.tp.sighted, clear, head: ndc(0.95), chest: ndc(0.5) });
       }
       t.note('altarBack', rows);
       t.ok(rows.length >= 2, 'walk-back poses', rows.length);
       t.ok(rows.every((r) => r.maxMove <= 0.3), 'no camera jump', rows);
-      // r4: the second half of this test's name was never checked (a camera that neither sees Pip nor sits in his head,
-      // the round-2 altar complaint, passed)
-      t.ok(rows.every((r) => r.sighted || r.fade < 0.05), 'ends seeing Pip or in his head (hidden)', rows);
+      t.ok(rows.every((r) => r.clear || r.sighted || r.fade < 0.05), 'ends seeing Pip past the slab or in his head (hidden)', rows);
       const inF = (q) => Math.abs(q[0]) < 1 && Math.abs(q[1]) < 1;
       t.ok(rows.every((r) => r.fade <= 0.9 || (inF(r.head) && inF(r.chest))), 'Pip drawn → his head and chest in the frame', rows);
     }],

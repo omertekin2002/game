@@ -163,27 +163,22 @@ Roadmap and game bible: docs/roadmap/README.md.
 ```sh
 bun install
 bun test             # unit tests: world generation, content tables, shop stock, save schema, completion tally, settings, key bindings, dynamic resolution, music track validation
-bun run test:smoke   # headless Chromium: New Game, completion tracker, Continue a valid / corrupt / newer save, stored settings, rebound keys and controller buttons (a stubbed pad), no service worker, a New Game walked with ?noassets=all; fails on any error
-                     # (three parts, each runnable alone and a CI job of its own: bun run test:smoke -- core|keys|pad)
-bun run test:pwa     # headless Chromium on the Pages build under /game/: install, offline play (and ?seed=7), an update, ?nosw=1
+bun run test:smoke   # headless Chromium: New Game, completion tracker, Continue v2 and v6 saves (migration + backup), stored settings, no service worker; fails on any error
+bun run test:pwa     # headless Chromium on the Pages build under /game/: install, offline play, an update, ?nosw=1
 bun run test:opening # headless Chromium, real input only: New Game, Shellby's intro, then look, walk and swing until the first-run coach marks are done; desktop (keyboard + mouse) and a portrait phone (taps, swipe, stick, Swing); checks the portrait objective line keeps "N m" whole; fails on any error
-bun run test:playthrough  # headless Chromium: New Game → three guardians (Clover's shell errand after Captain Pinch) → Starseeds on the pedestal → ending → free roam → Ribbit's lantern parade → Miso's plushies bought through the shop → a guardian rematch (Wake with Use, win, dizzy reset, repeat win) → the four landmark keepsakes (one before the bloom) → Save & Quit, reload and Continue; fails on any error
-bun run test:inpage [suite[:k/n] …]  # headless Chromium: the in-page suites (next section) by name (wp8:1/3: every third test from the first), or every non-heavy one with no names; one line per test, fails on any failing test or error
+bun run test:playthrough  # headless Chromium: New Game → three guardians (Clover's shell errand after Captain Pinch) → Starseeds on the pedestal → ending → free roam → Ribbit's lantern parade → Miso's plushies bought through the shop → a guardian rematch (Wake with Use, win, dizzy reset) → the four landmark keepsakes (one before the bloom) → Save & Quit, reload and Continue; fails on any error
+bun run test:inpage [suite[:k/n] …]  # headless Chromium: the in-page suites (next section) by name (optional :k/n shard), or every non-heavy one with no names; one line per test, fails on any failing test or error
 bun run test:chapter <id> | --group <g>  # headless Chromium: a chapter played from its start save (tests/fixtures/chapters/<id>.json), or every chapter of a CI group; ch0 is test:playthrough
 ```
 
-`tests/assets.test.js` runs the art tools, so `bun test` needs Python 3 with Pillow (`python3 -I -c 'import PIL'` must
-work; CI installs `pillow` with `actions/setup-python`). It also audits `assets/manifest.js`: every key's files exist and
-stay within their size limits, realm tags match the files' folders, and every key has a fallback in
-`js/realms/fallbacks.js`.
+`tests/assets.test.js` audits `assets/manifest.js` in pure JS (no Python/Pillow required): every key's files exist and
+stay within their size limits, atlas JSON cells fit their images, realm tags match the files' folders, and every key has
+a fallback in `js/realms/fallbacks.js`.
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
-(`.github/workflows/ci.yml`) runs all of them on pushes and pull requests, the in-page suites as one job per suite
-(`wp1` … `wp9`, `wp2` and `wp8` in three shards each, `act1`, `story`, `journal` (three times: at 1280×720, with
-`INPAGE_VIEWPORT=390x844`, a portrait phone, and with `INPAGE_QUERY='noassets=all'`, no art), `species` (the S-041
-and S-042 archetypes on their debug test species in the sandbox), `bosses` (S-043, S-044: the boss framework with
-the three Catchers on the move runner, and a boss at its def's arena anchor in the sandbox), plus `core` for the
-regular suites in `js/debug/tests.js`);
+(`.github/workflows/ci.yml`) runs 9 jobs on pushes to `main` and pull requests: `unit`, `e2e` (`smoke`, `opening`, and
+the `sandbox` chapter), `pwa`, `playthrough`, and 5 grouped `inpage` jobs (`core-wp1-wp3`, `wp4-wp7`, `wp8-wp9-act1`,
+`story-bosses-species-journal` plus `journal-layout` at `390x844` and `?noassets=all`, and `realm`);
 heavy suites stay out of CI.
 
 Chapters (`tests/chapter.mjs`, S-030): each chapter is a spec in `tests/fixtures/chapters/<id>.json` (`id`, `start` (a
@@ -192,8 +187,7 @@ save fixture), `realm`, `spawn`, `steps`, `expect`). The runner loads the start 
 `expect` with the saved end state; a mismatch prints one line per field. A passing run writes its end save to
 `test-results/chapters/<id>-end.json`; committed as `tests/fixtures/chapters/<id>-end.json`, `bun test`
 (`tests/chapters.test.js`) checks it equals the next chapter's start (`ORDER.json` order) on flags, items, quests, seeds,
-collect and realm. CI runs one `chapter` job per group (`act1`, `act2a`, `act2b`, `act3`, `finale`, `post`;
-`GROUPS.json`), not one per chapter: a new chapter goes into its act's group. Today only the `sandbox` chapter exists.
+collect and realm. Today only the `sandbox` chapter exists, so CI runs `node tests/chapter.mjs sandbox` inside the `e2e` job.
 
 `test:inpage` runs the in-page tests described in the next section, which also run by hand from the browser console.
 
@@ -232,8 +226,8 @@ await G.debug.test.run('wp6')       // one suite
 await G.debug.test.list()           // suite names, test counts, which are heavy
 ```
 
-`'all'` runs `smoke`, `look`, `feel-basic`, `combat-basic`, `interact-basic`, `save-migrate`, `wp1` … `wp9`, `act1`, `story`, `journal`, `species` and `bosses`. Heavy
-suites run only by name: `probe`, `sweep`, `wp1-heavy`, `wp2-heavy`, `wp3-heavy`, `wp4-matrix`, `wp5-heavy`,
+`'all'` runs `smoke`, `look`, `feel-basic`, `save-migrate`, `wp1` … `wp9`, `act1`, `story`, `journal`, `realm`, `species` and `bosses`. Heavy /
+opt-in suites run only by name: `journal-layout`, `wp1-heavy`, `wp2-heavy`, `wp3-heavy`, `wp4-matrix`, `wp5-heavy`,
 `wp6-heavy`, `wp7-hitch` (first thing in a fresh page), `wp7-sweep`, `wp8-perf`, `wp9-heavy`; the GPU ones are meant
-for a 1920×1080 window. The tests restore your save and settings when they finish. A few timing checks (HUD frame time,
-`wp7-hitch`, the viewmodel GPU time) can fail on a busy machine; rerun them on an idle one.
+for a 1920×1080 window. The tests restore your save and settings when they finish. A few timing checks (`wp7-hitch`,
+the viewmodel GPU time) can fail on a busy machine; rerun them on an idle one.

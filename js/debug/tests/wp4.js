@@ -120,10 +120,10 @@ export default function register(suite) {
   // ---------------------------------------------------------------------------------------------- wp4 (fast)
   suite('wp4', [
     // ---- sword volumes
-    ['R6 matrix subset: each type — front A/B/C hit, side ±60° A/B hit, behind miss (1.5 m, level)', (t) => {
+    ['R6 matrix subset: slime, bat, crab — front A/B/C hit, side ±60° A/B hit, behind miss (1.5 m, level)', (t) => {
       const undo = noLunge(), bad = [];
       try {
-        for (const type of TYPES) {
+        for (const type of ['slime', 'bat', 'crab']) {   // 3 representative types (the full matrix is wp4-matrix)
           const cells = [['A', 0, true], ['B', 0, true], ['C', 0, true], ['A', 60, true], ['A', -60, true], ['B', 60, true], ['B', -60, true], ['C', 60, false], ['A', 180, false], ['C', 180, false]];
           for (const [kind, rel, want] of cells) {
             const r = swing(t, { type, dist: 1.5, rel, kind, alt: ALT[type] });
@@ -353,6 +353,9 @@ export default function register(suite) {
         // C5: WP5 names its enemies (ENEMY.bat.name); hudFields only fills a missing name
         t.ok(e.hp === 0 && e.maxHp === 1 && e.name === (ENEMY.bat.name || 'Bat') && typeof e.name === 'string', 'hp clamped 0, maxHp, name', { hp: e.hp, maxHp: e.maxHp, name: e.name, want: ENEMY.bat.name });
       } finally { undo(); game.S.swordLevel = 1; t.pl.setSword(1); t.clearEnemies(); }
+      // moved from combat-basic: hit-stop in whole steps (a hit TC.stopEnemy frames, a kill TC.stopKill)
+      const hs = t.swing({ type: 'slime', dist: 1.4, rel: 0 }), ks = t.swing({ type: 'bat', dist: 1.4, rel: 0, alt: 1.0 });
+      t.eq(hs.stop, TC.stopEnemy, 'hit stop'); t.eq(ks.stop, TC.stopKill, 'kill stop');
     }],
     ['contact feedback: one FP punch per hit (WP1\'s, on EV.HIT: A yaw ≤ 0.6°, FOV ≥ −1.5) — combat never kicks the view or punches the FOV itself; "Speed effects" off leaves the FP camera still; a TP hit adds trauma', (t) => {
       const { game, view, settings, THREE } = t, undo = noLunge(), eu = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -538,7 +541,9 @@ export default function register(suite) {
         t.eq(view.lockTarget, a, 'flick left switched to the left target');
       });
     }],
-    ['TP with WP1\'s framing: a slow mouse pan (< 45 counts / 0.12 s) keeps the lock, a flick switches it, the near fallback locks anywhere; with "Lock-on turns the camera" off (no framing) a pan never switches, nothing behind the camera is locked, a lock far off camera breaks', (t) => {
+    ['TP lock flicks with WP1\'s framing: a slow pan keeps the lock, a flick switches it, the near fallback locks anywhere, a pan with "Lock-on turns the camera" off never switches; the inverted look and the pad push pick the side the hand moves', (t) => {
+      // (1) framing on: slow pan kept, flick switches, near fallback; framing off: pans never switch, nothing behind the camera locks
+      {
       const { D, game, view, settings } = t;
       D.setView('tp'); D.pose('meadow'); D.look(0, -6 * D2R); t.frames(3);
       D.spawn('slime', 6, 0); const a = D.last; D.spawn('slime', 7, 20); D.spawn('slime', 7, -20); const R = D.last; t.frames(2);
@@ -575,8 +580,9 @@ export default function register(suite) {
         t.eq(view.lockTarget, null, 'held > 70° off camera for 0.35 s: unlocked');
       } finally { settings.set('lockTurnsCamera', true); game.releaseLock(); }
       t.ok(back, 'spawned');
-    }],
-    ['TP lock flick with the look inverted left / right: the pick follows the hand (mouse right, stick right → the target on the right)', (t) => {
+      }
+      // (2) look inverted: the pick follows the hand (mouse right, stick right → the target on the right)
+      {
       const { D, game, view, settings } = t, got = {};
       try {
         withFraming(view, () => {
@@ -597,8 +603,9 @@ export default function register(suite) {
       t.note('flick', got);
       t.eq(got.mouse, 'R', 'invertX: a mouse flick right');
       t.eq(got.stick, 'R', 'padInvertX: a stick flick right');
-    }],
-    ['TP pad flick (with the framing): only a horizontal push switches; (±0.03…0.1, −0.95), (0.05, +0.95) never do', (t) => {
+      }
+      // (3) pad push: only a horizontal push switches; (±0.03…0.1, −0.95), (0.05, +0.95) never do
+      {
       const { D, game, view } = t, rows = [];
       withFraming(view, () => {
         for (const [rx, ry, want] of [[0, -0.95, 'same'], [0.03, -0.95, 'same'], [-0.03, -0.95, 'same'], [0.1, -0.9, 'same'], [-0.1, -0.9, 'same'], [0.05, 0.95, 'same'], [0.95, 0, 'R'], [-0.95, 0, 'L'], [0.9, -0.3, 'R']]) {
@@ -613,6 +620,7 @@ export default function register(suite) {
         }
       });
       t.note('rows', rows);
+      }
     }],
     ['TP lock pick and friction come from the crosshair ray (camera), not Pip\'s eye: two slimes 0.7 m apart, the one under the crosshair is picked; friction fires on it', (t) => {
       const { D, game, view } = t, rows = [];
@@ -947,6 +955,27 @@ export default function register(suite) {
       t.note('rows', rows);
       t.ok(Math.abs(rows.touch.left) < 2 && Math.abs(rows.touchHigh.left) < 2, 'touch: turned onto it', rows);
       t.ok([rows.mouse, rows.low, rows.far, rows.tp].every((r) => Math.abs(r.turned) < 0.5), 'no turn otherwise', rows);
+    }],
+    // moved from interact-basic (the crosshair interaction suite was retired): a shop never takes a canvas click
+    ['shop: 10 canvas clicks never buy, swing or close it', async (t) => {
+      const { game, D, ui, pl } = t;
+      game.S.coins = 500;
+      t.ok(!!D.standAt('miso'), 'standAt Miso'); t.frames(3);
+      t.press('interact'); t.frames(2);
+      t.dlgDone();
+      t.frames(2);
+      t.ok(!!ui.shop, 'shop open');
+      const coins = game.S.coins, sw = pl.swingId, cv = game.renderer.domElement;
+      for (let i = 0; i < 10; i++) {
+        const o = { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', clientX: innerWidth / 2, clientY: innerHeight / 2, button: 0 };
+        cv.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 1 }));
+        window.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0 }));
+        t.frames(2);
+      }
+      t.eq(game.S.coins, coins, 'coins');
+      t.eq(pl.swingId, sw, 'no swing');
+      t.ok(!!ui.shop, 'shop still open');
+      ui.closeShop(); t.frames(2);
     }],
   ], { desc: 'WP4: sword volumes, lock-on (C1), crosshair interaction, eye-level spawner', prepare: { god: true, freeze: true, sword: 1, settings: { aimAssist: 'off', autoLockBosses: 'off', lockMode: 'toggle', lockTurnsCamera: true } } });
 

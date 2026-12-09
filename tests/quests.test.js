@@ -62,14 +62,13 @@ describe('the adapters on every save fixture', () => {
   test('every fixture is listed', () => {
     expect(readdirSync(FIXTURES).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort()).toEqual(Object.keys(ACT1).sort());
   });
-  for (const [name, want] of Object.entries(ACT1)) {
-    test(`${name}: mq-act1 is at ${want}`, () => {
+  test('every fixture: mq-act1 is at its step, active unless done, and no adapter writes S.quests', () => {
+    for (const [name, want] of Object.entries(ACT1)) {
       const S = fixture(name);
-      expect(stepOf(S, 'mq-act1')).toBe(want);
-      expect(ids(active(S)).includes('mq-act1')).toBe(want !== 'done');
-      expect(S.quests).toEqual({});   // adapters never write S.quests
-    });
-  }
+      expect({ name, step: stepOf(S, 'mq-act1'), active: ids(active(S)).includes('mq-act1'), quests: S.quests })
+        .toEqual({ name, step: want, active: want !== 'done', quests: {} });
+    }
+  });
   test('a new game: mq-act1 at talk until the intro is done; bloom once all three are placed', () => {
     expect(stepOf(save(), 'mq-act1')).toBe(0);
     expect(stepOf(save({ introDone: true }), 'mq-act1')).toBe(1);

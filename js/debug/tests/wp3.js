@@ -109,13 +109,19 @@ export default function register(suite) {
       t.note('steps', { accel: a, diag: d, stop: s });
       t.eq(a, 7, 'accel steps'); t.eq(d, 7, 'diagonal accel steps'); t.eq(s, 9, 'stop steps');
     }],
-    ['jump: apex 0.85 ± 0.03 m, airtime 0.508 ± 0.03 s, jog distance 2.24 ± 0.15 m; EV.JUMP / EV.LAND { impact, surface }', (t) => {
-      const { W, D } = t, sp = openSpot(W, -6, 9, 4);
+    ['jump: held apex 0.85 ± 0.03 m, airtime 0.508 ± 0.03 s, jog distance 2.24 ± 0.15 m; tap hops 0.29 ± 0.04 m; EV.JUMP / EV.LAND { impact, surface }; player.alt > 0.30 for ≥ 0.40 s, vy rises and falls', (t) => {
+      const { W, D, pl } = t, sp = openSpot(W, -6, 9, 4);
       D.teleport(sp.x, sp.z, 0, 0); t.frames(3); D.clearEvents();
+      t.eq(pl.alt, 0, 'grounded alt'); t.eq(pl.grounded, true, 'grounded');
       const st = D.phys.jumpTrace({ hold: true });
       t.note('stand', { apex: st.apex, airtime: st.airtime, impact: st.impact });
       t.near(st.apex, 0.85, 0.03, 'apex'); t.near(st.airtime, 0.508, 0.03, 'airtime');
       t.ok(st.apex >= 0.84 && st.apex <= 0.90, 'arch §15.2 apex 0.87 ± 0.03 also holds', st.apex);
+      const above = st.trace.filter((r) => r.alt > 0.30).length / 60;
+      t.note('above0.30', +above.toFixed(3));
+      t.ok(above >= 0.40, 'time above 0.30 m', above);
+      t.ok(st.trace.some((r) => r.vy > 5) && st.trace.some((r) => r.vy < -5), 'vy rises and falls');
+      t.ok(typeof pl.sprint === 'boolean', 'player.sprint is a bool');
       const jumps = t.events('jump'), lands = t.events('land');
       t.ok(jumps.length === 1 && lands.length === 1, 'one jump, one land', { jumps: jumps.length, lands: lands.length });
       t.ok(lands[0] && lands[0].impact > 7.0 && lands[0].impact < 7.8 && typeof lands[0].surface === 'string', 'land payload', lands[0]);
@@ -123,24 +129,10 @@ export default function register(suite) {
       const jog = D.phys.jumpTrace({ hold: true, run: 1, warm: 30 });
       t.note('jog', { dist: jog.dist, airtime: jog.airtime });
       t.near(jog.dist, 2.24, 0.15, 'distance at 4.4 m/s');
-    }],
-    ['jump cut: a tap hops 0.29 ± 0.04 m; full apex needs the button held', (t) => {
-      const { W, D } = t, sp = openSpot(W, -6, 9, 4);
       D.teleport(sp.x, sp.z, 0, 0); t.frames(3);
       const tap = D.phys.jumpTrace({ hold: false });
       t.note('tap', tap.apex);
       t.near(tap.apex, 0.29, 0.04, 'min hop');
-    }],
-    ['C2: player.alt > 0.30 for ≥ 0.40 s of a held jump (shockwave clearance), 0 while grounded; vy / grounded live', (t) => {
-      const { W, D, pl } = t, sp = openSpot(W, -6, 9, 4);
-      D.teleport(sp.x, sp.z, 0, 0); t.frames(3);
-      t.eq(pl.alt, 0, 'grounded alt'); t.eq(pl.grounded, true, 'grounded');
-      const tr = D.phys.jumpTrace({ hold: true });
-      const above = tr.trace.filter((r) => r.alt > 0.30).length / 60;
-      t.note('above0.30', +above.toFixed(3));
-      t.ok(above >= 0.40, 'time above 0.30 m', above);
-      t.ok(tr.trace.some((r) => r.vy > 5) && tr.trace.some((r) => r.vy < -5), 'vy rises and falls');
-      t.ok(typeof pl.sprint === 'boolean', 'player.sprint is a bool');
     }],
     ['coyote 0.10 s after walking off a top, buffer 0.12 s before landing', (t) => {
       const { game, W, pl, D } = t, c = openStand(W, 'stump') || openStand(W, 'rock');

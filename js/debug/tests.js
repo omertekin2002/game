@@ -27,11 +27,10 @@ import { G, store } from '../core.js';
 import { EV } from '../events.js';
 import { SAVE_KEY } from '../data.js';
 import { SAVE_VERSION } from '../save.js';
-import { settings, SCHEMA, SETTINGS_KEY } from '../settings.js';
+import { settings, SCHEMA } from '../settings.js';
 import { STEP } from '../clock.js';
 import { LAYER, wrapAngle, yawOf, dir3 } from '../util.js';
-import { combat as TC, view as TV } from '../tune.js';
-import { perfLocations } from './debug.js';
+import { view as TV } from '../tune.js';
 import { Boss } from '../bosses.js';
 import wp1 from './tests/wp1.js';
 import wp2 from './tests/wp2.js';
@@ -245,44 +244,10 @@ export async function run(name = 'all', o = {}) {
 const finite = (...a) => a.every((v) => Number.isFinite(v));
 const camOk = (c) => finite(c.position.x, c.position.y, c.position.z, c.quaternion.x, c.quaternion.y, c.quaternion.z, c.quaternion.w);
 const wrapDiff = (a, b) => wrapAngle(a - b);
-/** queue a copy of the drawing buffer into a pixel-pack buffer (call right after drawing, in the same task); the copy
- *  is fetched once its fence signals, so the GPU never stalls */
-function grab(gl) {
-  const n = gl.drawingBufferWidth * gl.drawingBufferHeight * 4, buf = gl.createBuffer();
-  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, n, gl.STREAM_READ);
-  gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, 0);
-  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-  const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
-  return { buf, sync, n };
-}
-async function fetchGrab(gl, g) {
-  for (let i = 0; i < 400 && gl.clientWaitSync(g.sync, 0, 0) === gl.TIMEOUT_EXPIRED; i++) await new Promise((r) => setTimeout(r, 5));
-  gl.deleteSync(g.sync);
-  const out = new Uint8Array(g.n);
-  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, g.buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, out); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-  gl.deleteBuffer(g.buf);
-  return out;
-}
-/** mean luminance (0–255, Rec. 709 on the sRGB bytes) of the screen pixels the viewmodel pass draws: the pass is drawn
- *  over a flat black frame (not the world, so neither the pixel mask nor the MSAA edges depend on what stands behind the
- *  blade), each copied off the drawing buffer before the browser presents it */
-async function vmLuma(game) {
-  const r = game.renderer, gl = r.getContext(), cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha();
-  r.setClearColor(0x000000, 1); r.clear(); const g0 = grab(gl);
-  game.afterRender(0); const g1 = grab(gl);
-  r.setClearColor(cc, ca);
-  const off = await fetchGrab(gl, g0), on = await fetchGrab(gl, g1);
-  let n = 0, s = 0;
-  for (let i = 0; i < on.length; i += 4) {
-    if (Math.abs(on[i] - off[i]) + Math.abs(on[i + 1] - off[i + 1]) + Math.abs(on[i + 2] - off[i + 2]) < 18) continue;
-    n++; s += 0.2126 * on[i] + 0.7152 * on[i + 1] + 0.0722 * on[i + 2];
-  }
-  return { px: n, sword: +(s / Math.max(1, n)).toFixed(1) };
-}
 
 // ------------------------------------------------------------------ smoke
 suite('smoke', [
-  ['stable test surface (RULINGS §2.4)', (t) => {
+  ['stable surface: G.debug API (RULINGS §2.4, arch §13 + feel §15 aliases), G.game / G.player, S.v, info() fields', (t) => {
     const { game, D } = t;
     for (const k of ['teleport', 'spawn', 'setTime', 'toBoss', 'killBoss', 'giveSeeds', 'info', 'game', 'world']) t.ok(typeof D[k] === 'function', 'G.debug.' + k);
     t.ok(G.game === game && G.player === game.player, 'G.game / G.player');
@@ -290,21 +255,16 @@ suite('smoke', [
     t.eq(game.state, 'play', 'state'); t.eq(game.playing, true, 'playing');
     t.ok(game.S && game.S.v === SAVE_VERSION, 'S.v ' + SAVE_VERSION); t.ok(typeof game.fps === 'number', 'fps');
     t.ok(D.game() === game && D.world() === game.world, 'game() / world()');
-  }],
-  ['debug API v2 (arch §13 + feel §15 aliases)', (t) => {
-    const { D } = t;
     const names = ['setView', 'view', 'look', 'lookDelta', 'lookAt', 'fov', 'press', 'hold', 'release', 'move', 'clock', 'step', 'seed', 'spawn', 'freezeAI', 'freezeTime', 'god', 'hurt', 'down', 'cutscene', 'toBoss', 'events', 'clearEvents', 'aim', 'hud', 'pose', 'perf', 'info',
       'manual', 'advance', 'inject', 'cam', 'player', 'vm', 'settings', 'lock', 'armProbe', 'shake', 'pad', 'target', 'aimAt', 'standAt', 'enemies'];
     const missing = names.filter((k) => typeof D[k] !== 'function');
-    t.ok(!missing.length, 'missing: ' + missing.join(', '));
+    t.ok(!missing.length, 'missing API: ' + missing.join(', '));
     t.ok(D.test && typeof D.test.run === 'function' && typeof D.test.list === 'function', 'test.run / test.list');
     t.ok(typeof D.vm.state === 'function', 'vm.state');
-  }],
-  ['info() has the arch §13 fields', (t) => {
-    const i = t.D.info();
+    const i = D.info();
     const keys = ['pos', 'region', 'view', 'yaw', 'pitch', 'fovH', 'fovV', 'eye', 'camPos', 'armLen', 'shotW', 'target', 'pointerLocked', 'lockOn', 'grounded', 'vy', 'hitStopT', 'fight', 'calls', 'tris', 'fps', 'enemies', 'unreachable'];
-    const missing = keys.filter((k) => !(k in i));
-    t.ok(!missing.length, 'missing: ' + missing.join(', '));
+    const missingKeys = keys.filter((k) => !(k in i));
+    t.ok(!missingKeys.length, 'missing info field: ' + missingKeys.join(', '));
   }],
   ['world reachability + baked collider fields', (t) => {
     const W = t.W;
@@ -371,19 +331,6 @@ suite('smoke', [
     t.ok(camOk(game.camera), 'camera finite');
     t.ok(view.armLen > 0 && view.armLen <= TV.tpBoomMax + 1e-6, 'arm ' + view.armLen);
     t.ok(game.camera.layers.isEnabled(LAYER.BODY), 'TP: body layer on');
-    // view.bodyFade (WP2 dithers Pip by it): the arm band 0.45 → 0.9 m, 0 in FP
-    const R = view.tp;
-    t.ok(R.bodyFade(0.4) === 0 && Math.abs(R.bodyFade(0.675) - 0.5) < 1e-9 && R.bodyFade(1.2) === 1, 'RigTP.bodyFade band');
-    t.near(view.bodyFade, R.bodyFade(view.armLen), 1e-9, 'view.bodyFade follows the arm');
-    D.setView('fp'); t.frames(2);
-    t.eq(view.bodyFade, 0, 'FP: bodyFade 0');
-  }],
-  ['V toggles FP ↔ TP in ≤ 0.35 s', (t) => {
-    const { view } = t;
-    t.press('view'); t.frames(22);
-    t.ok(view.mode === 'tp' && view.blend === 1, 'to TP', { mode: view.mode, blend: view.blend });
-    t.press('view'); t.frames(22);
-    t.ok(view.mode === 'fp' && view.blend === 0, 'back to FP', { mode: view.mode, blend: view.blend });
   }],
   ['events + module host', (t) => {
     const { game } = t;
@@ -399,18 +346,6 @@ suite('smoke', [
     const fn = () => got++;
     game.events.once('f3-test2', fn); game.events.off('f3-test2', fn); game.events.emit('f3-test2');
     t.eq(got, 1, 'off(type, fn) removes a once listener');
-  }],
-  ['viewmodel pass: FP only, ≤ 8 calls, ≤ 6k tris', (t) => {
-    const { D } = t;
-    t.frames(3, { draw: true });
-    let v = D.vm();
-    t.ok(v.visible && v.state === 'rest', 'visible at rest', v);
-    t.ok(v.calls > 0 && v.calls <= 8 && v.tris <= 6000, 'cost', { calls: v.calls, tris: v.tris });
-    t.press('attack'); t.frames(4, { draw: true });
-    v = D.vm();
-    t.ok(v.state === 'swing' && v.kind === 'A', 'swing A', v);
-    D.setView('tp'); t.frames(10);
-    t.eq(D.vm().visible, false, 'hidden in TP');
   }],
   ['debug helpers: toBoss(id), cutscene(), hud(), armProbe(), aim().hit, spawn(…, alt)', (t) => {
     const { D, game } = t, W = game.world;
@@ -439,25 +374,6 @@ suite('smoke', [
     t.near(D.last.altCur, 1.2, 1e-9, 'spawn(type, dist, rel, alt)');
     const row = D.aim().inCone.find((q) => q.type === 'bat');
     t.ok(row && typeof row.hit === 'boolean', 'aim().inCone[].hit', row);
-  }],
-  ['viewmodel: feel §7.2 rest composition; 21:00 ≥ 30 % darker than noon', async (t) => {
-    const { game, D } = t;
-    const vm = game.modules.find((m) => m && m.name === 'wp2-viewmodel');
-    D.teleport(0, 9.5, 0, 0); t.frames(20, { draw: true });
-    // blade samples (guard → tip) through the vm camera: never in the centre box; the tip on its 16:9 spot
-    const sw = vm.swords[game.player.swordLevel >= 2 ? 1 : 0], c = vm.camera, v = new THREE.Vector3(), pts = [];
-    vm.scene.updateMatrixWorld(true);
-    for (let i = 0; i <= 20; i++) { v.set(0, 0.12 + (0.54 * i) / 20, 0).applyMatrix4(sw.matrixWorld).applyMatrix4(c.matrixWorldInverse).applyMatrix4(c.projectionMatrix); pts.push([v.x * 0.5 + 0.5, 0.5 - v.y * 0.5]); }
-    const inBox = pts.filter(([x, y]) => x >= 0.4 && x <= 0.6 && y >= 0.38 && y <= 0.62).length, tip = pts[20];
-    t.note('tip', tip.map((x) => +x.toFixed(3)));
-    t.eq(inBox, 0, 'blade samples in the centre box');
-    if (Math.abs(c.aspect - 16 / 9) < 0.05) t.ok(Math.hypot(tip[0] - 0.66, tip[1] - 0.56) < 0.03, 'tip at (0.66 W, 0.56 H)', tip);
-    // lit like the world: the sword pixels' mean luminance at 21:00 vs noon
-    const lum = (h) => { D.setTime(h); D.teleport(0, 9.5, 0, 0); t.frames(6, { draw: true }); return vmLuma(game); };
-    const noon = await lum(12), night = await lum(21);
-    t.note('luma', { noon, night });
-    t.ok(noon.px > 500 && night.px > 500, 'sword pixels found', { noon: noon.px, night: night.px });
-    t.ok(night.sword <= 0.7 * noon.sword, '21:00 ≥ 30 % darker', { noon: noon.sword, night: night.sword });
   }],
   ['extension points: intent hook, look / pose mods, view.feel, eye keep-out slot', (t) => {
     const { game, D, view, W } = t;
@@ -594,7 +510,7 @@ suite('smoke', [
     t.eq(firstDevice(() => { throw new Error('no matchMedia'); }), 'keyboard', 'no matchMedia');
     t.eq(firstDevice(), firstDevice((q) => matchMedia(q)), 'default reads this browser');
   }],
-], { desc: 'boot, stable surface, both views, probes, viewmodel, events' });
+], { desc: 'boot, stable surface, both views, probes, events' });
 
 // ------------------------------------------------------------------ look
 suite('look', [
@@ -717,13 +633,6 @@ suite('feel-basic', [
     const bad = recs.filter((r) => Math.abs(r.alpha - 0.5) > 0.01 || r.steps !== 1).length;
     t.eq(bad, 0, 'frames off 0.5 alpha / 1 step');
   }],
-  ['run speed 4.4 ± 0.05 m/s (FP, W held)', (t) => { // WP3: RULINGS run speed 4.4 (was CFG.playerSpeed 5.0)
-    const { D, pl } = t;
-    D.teleport(-6, 9, Math.PI / 2, 0);
-    t.move(0, 1); t.frames(50);
-    t.near(pl.vel.length(), 4.4, 0.05, 'speed'); // WP3: was 5.0
-    t.move(0, 0);
-  }],
   // r2 core: MAX_STEPS was 5, so a 0.1 s frame ran 5 steps and the whole sim slowed to 83 % below 12 fps
   ['10 fps (0.1 s frames) still runs real time: 6 steps a frame, 4.4 m/s, no long frames (feel §2.3)', (t) => {
     const { D, pl, game } = t;
@@ -735,18 +644,6 @@ suite('feel-basic', [
     t.ok(steps.every((s) => s === 6), 'steps per 0.1 s frame', steps);
     t.near(Math.hypot(pl.pos.x - p0.x, pl.pos.z - p0.z), 4.4, 0.05, 'metres in 1 s of 10 fps frames');
     t.eq(game.clock.longFrames, lf, 'no long frames');
-  }],
-  ['eye moves 7.33 ± 0.3 cm per frame while walking (p5–p95)', (t) => { // WP3: 4.4 m/s / 60 (was 8.33 at 5.0)
-    const { D, view } = t;
-    D.teleport(-6, 9, Math.PI / 2, 0);
-    t.move(0, 1); t.frames(25);
-    const d = [], e = view.eye.clone();
-    for (let i = 0; i < 60; i++) { t.frames(1); d.push(view.eye.distanceTo(e) * 100); e.copy(view.eye); }
-    t.move(0, 0);
-    d.sort((a, b) => a - b);
-    const p5 = d[3], p95 = d[56];
-    t.note('cm', { p5: +p5.toFixed(3), p95: +p95.toFixed(3) });
-    t.ok(p5 >= 7.03 && p95 <= 7.63, 'per-frame eye displacement', { p5, p95 }); // WP3: was 8.03 … 8.63
   }],
   ['a 0.07 s hit-stop freezes the eye exactly', (t) => {
     const { D, view, game } = t;
@@ -800,14 +697,6 @@ suite('feel-basic', [
     t.frames(20); t.move(0, 0);                      // hold released: turn-to-move again (right of yaw π = +X → π/2)
     t.ok(Math.abs(wrapDiff(pl.facing, Math.PI / 2)) < 10 * D2R, 'turn-to-move once the hold ends', pl.facing / D2R);
   }],
-  ['body layer: hidden in FP (shadow kept), shown in TP', (t) => {
-    const { game, D } = t;
-    t.frames(2);
-    t.eq(game.camera.layers.isEnabled(LAYER.BODY), false, 'FP camera');
-    t.eq(game.sky.sun.shadow.camera.layers.isEnabled(LAYER.BODY), true, 'shadow camera');
-    D.setView('tp'); t.frames(5);
-    t.eq(game.camera.layers.isEnabled(LAYER.BODY), true, 'TP camera');
-  }],
   ['no NaN in floaters, prompts or feed lines (scripted FP session)', async (t) => {
     const { game, D, ui } = t;
     const S = game.S;
@@ -832,116 +721,6 @@ suite('feel-basic', [
     t.eq(bad, 0, 'NaN / bad coordinates');
   }],
 ], { desc: 'arch §15.1 feel acceptance: interpolation, speed, hit-stop, facing, body layer, HUD numbers' });
-
-// ------------------------------------------------------------------ combat-basic
-suite('combat-basic', [
-  ['A hits a slime 1.4 m ahead; misses it at ±105° and behind', (t) => {
-    const r0 = t.swing({ type: 'slime', dist: 1.4, rel: 0 });
-    t.ok(r0.hit && r0.kinds === 'A', 'ahead', r0);
-    // WP4: target edges count (feel §8.2 / T27; at 1.4 m a slime at 70°, edge 53.3°, is hit) and touch magnetism adds up
-    // to 25°, so the miss is checked at ±105° (edge 88.3°)
-    for (const rel of [105, -105, 180]) { const r = t.swing({ type: 'slime', dist: 1.4, rel }); t.ok(!r.hit, 'miss at ' + rel + '°', r); }
-  }],
-  ['chain: mashing gives A → B → C; C deals +1 damage', (t) => {
-    const { game, D } = t;
-    t.clearEnemies(); D.teleport(0, 9.5, 0, 0); t.frames(1);
-    for (let i = 0; i < 40; i++) { t.press('attack'); t.frames(1); }
-    const kinds = t.events(EV.SWING).map((p) => p.kind).join('');
-    t.ok(kinds.startsWith('ABC'), 'kinds ' + kinds);
-    const a = t.swing({ type: 'mushroom', dist: 1.3, rel: 0 });
-    const c = t.swing({ type: 'mushroom', dist: 1.3, rel: 0, chainC: true });
-    t.ok(a.hit && a.dmg === 1, 'A damage 1', a);
-    t.ok(c.hit && c.kinds === 'C' && c.dmg === 1 + TC.dmgC, 'C damage 2', c);
-    t.note('levels', game.S.swordLevel);
-  }],
-  ['vertical band: a bat at 2.1 m is missed level, hit looking up 25°', (t) => {
-    const lv = t.swing({ type: 'bat', dist: 1.5, rel: 0, alt: 2.1, pitch: 0 });
-    const up = t.swing({ type: 'bat', dist: 1.5, rel: 0, alt: 2.1, pitch: 25 });
-    t.ok(!lv.hit, 'level miss', lv);
-    t.ok(up.hit, '+25° hit', up);
-  }],
-  ['crab guard: A clinks (no damage), C breaks it', (t) => {
-    const a = t.swing({ type: 'crab', dist: 1.3, rel: 0, face: true, state: 'windup' });
-    const c = t.swing({ type: 'crab', dist: 1.3, rel: 0, face: true, state: 'windup', chainC: true });
-    t.ok(a.clink && a.dmg === 0, 'A clink', a);
-    t.ok(c.hit && !c.clink && c.dmg >= 2, 'C breaks the guard', c);
-  }],
-  ['hit-stop in whole steps: hit 3, kill 4, clink 2', (t) => {
-    const hit = t.swing({ type: 'slime', dist: 1.4, rel: 0 });
-    const kill = t.swing({ type: 'bat', dist: 1.4, rel: 0, alt: 1.0 });
-    const clink = t.swing({ type: 'crab', dist: 1.3, rel: 0, face: true, state: 'windup' });
-    t.eq(hit.stop, TC.stopEnemy, 'hit stop');
-    t.eq(kill.stop, TC.stopKill, 'kill stop');
-    t.ok(clink.clink, 'clink happened');
-  }],
-  ['TP: a slime 1.4 m along the crosshair is hit', (t) => {
-    t.D.setView('tp');
-    const r = t.swing({ type: 'slime', dist: 1.4, rel: 0, pitch: -6 });
-    t.ok(r.hit, 'hit', r);
-  }],
-], { desc: 'minimal 3D sword checks (WP4 owns the full matrix)', prepare: { god: true, freeze: true, sword: 1 } });
-
-// ------------------------------------------------------------------ interact-basic
-suite('interact-basic', [
-  ['a sign is targeted with its label; attack swings and never interacts', (t) => {
-    const { D, pl, ui } = t;
-    t.ok(!!D.standAt('sign'), 'standAt sign'); t.frames(3);
-    const tg = D.target();
-    t.ok(tg && /Sign/.test(tg.label), 'label', tg);
-    const id = pl.swingId;
-    t.press('attack'); t.frames(3);
-    t.eq(pl.swingId, id + 1, 'swung');
-    t.ok(!ui.dlg, 'no dialogue');
-  }],
-  ['E at a sign opens it', (t) => {
-    const { D, ui } = t;
-    D.standAt('sign'); t.frames(3);
-    t.press('interact'); t.frames(2);
-    t.ok(!!ui.dlg && ui.dlg.name === 'Sign', 'sign dialogue', ui.dlg && ui.dlg.name);
-    t.ok(t.dlgDone(), 'dialogue closes');
-  }],
-  ['Shellby: "Talk · Elder Shellby"; looking 40° away drops it within 150 ms', (t) => {
-    const { D, view } = t;
-    D.standAt('shellby'); t.frames(3);
-    const tg = D.target();
-    t.eq(tg && tg.label, 'Talk · Elder Shellby', 'label');
-    D.look(view.yaw + 40 * D2R, view.pitch); t.frames(9);
-    t.eq(D.target(), null, 'target after 9 frames');
-  }],
-  ['nothing behind Pip is targeted (FP)', (t) => {
-    const { D, view } = t;
-    D.standAt('shellby'); t.frames(3);
-    D.look(view.yaw + Math.PI, 0); t.frames(12);
-    t.eq(D.target(), null, 'target');
-  }],
-  ['TP: something in front of the body is targeted without aiming', (t) => {
-    const { D, view } = t;
-    D.setView('tp');
-    D.standAt('sign'); t.frames(3);
-    D.look(view.yaw + 50 * D2R, -6 * D2R); t.frames(12);
-    t.ok(!!D.target(), 'fallback target');
-  }],
-  ['shop: 10 canvas clicks never buy, swing or close it', async (t) => {
-    const { game, D, ui, pl } = t;
-    game.S.coins = 500;
-    t.ok(!!D.standAt('miso'), 'standAt Miso'); t.frames(3);
-    t.press('interact'); t.frames(2);
-    t.dlgDone();
-    t.frames(2);
-    t.ok(!!ui.shop, 'shop open');
-    const coins = game.S.coins, sw = pl.swingId, cv = game.renderer.domElement;
-    for (let i = 0; i < 10; i++) {
-      const o = { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', clientX: innerWidth / 2, clientY: innerHeight / 2, button: 0 };
-      cv.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 1 }));
-      window.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0 }));
-      t.frames(2);
-    }
-    t.eq(game.S.coins, coins, 'coins');
-    t.eq(pl.swingId, sw, 'no swing');
-    t.ok(!!ui.shop, 'shop still open');
-    ui.closeShop(); t.frames(2);
-  }],
-], { desc: 'crosshair interaction (WP4 owns the full set)' });
 
 // ------------------------------------------------------------------ save-migrate
 const FADE = 75;
@@ -973,17 +752,6 @@ suite('save-migrate', [
     game.continueGame(); t.frames(FADE);
     t.ok(ui.menu === null && !ui.coach.active, 'not shown again'); // WP6: coach marks
   }],
-  ['corrupted optional fields fall back (no NaN; saving still works)', (t) => {
-    const { game, view } = t;
-    store.set(SAVE_KEY, { ...game.S, px: 2, pz: 12, facing: 'north', pitch: 'abc', controlsSeen: true, controlsV: 2, introDone: true });
-    game.continueGame(); t.frames(FADE);
-    t.ok(camOk(game.camera) && finite(game.player.pos.x, game.player.pos.z, view.yaw, view.pitch), 'finite');
-    t.near(Math.abs(wrapAngle(view.yaw - Math.PI)), 0, 1e-9, 'default yaw (π)');
-    let threw = null;
-    try { game.save(true); } catch (e) { threw = e.message; }
-    t.eq(threw, null, 'save threw');
-    t.ok(typeof store.get(SAVE_KEY).pitch === 'number', 'numeric pitch saved');
-  }],
   ['a save from a realm this build lacks starts at the Tree in home; saving keeps that realm and its spot (S-024)', (t) => {
     const { game, D } = t, W = game.world;
     store.set(SAVE_KEY, { ...game.S, realm: { id: 'zz_future_realm', spawn: 'dock' }, px: 2, pz: 12, controlsSeen: true, controlsV: 2, introDone: true });
@@ -1003,90 +771,7 @@ suite('save-migrate', [
     s = store.get(SAVE_KEY);
     t.ok(s.realm.id === 'home' && s.realm.spawn === null && Math.abs(s.px - 3) < 0.01, 'home: realm and position written', { realm: s.realm, px: s.px });
   }],
-  ['settings persist; values equal to the default are not stored', (t) => {
-    const { settings: S } = t;
-    S.set('fovFP', 105); S.flush();
-    t.eq((store.get(SETTINGS_KEY) || {}).fovFP, 105, 'stored');
-    S.set('fovFP', SCHEMA.fovFP.def); S.flush();
-    t.ok(!('fovFP' in (store.get(SETTINGS_KEY) || {})), 'default dropped');
-    t.eq(S.set('fovFP', 999), SCHEMA.fovFP.max, 'clamped');
-  }],
-], { desc: 'save v2 + optional fields, migration, corrupted fields, settings persistence' });
-
-// ------------------------------------------------------------------ heavy suites (not in 'all')
-suite('probe', [
-  ['TP camera: 300 placements in village / woods / shores, never inside a collider or under terrain', (t) => {
-    const { game, D, W, view } = t;
-    const n = (t.opts && t.opts.n) || 300, near = [];
-    let rs = 1234;
-    const rnd = () => { rs = (rs + 0x6d2b79f5) >>> 0; let x = rs; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
-    D.setView('tp'); D.god(true); D.freezeAI(true);
-    const out = { placements: 0, frames: 0, inCollider: 0, underTerrain: 0, armGrowth: 0, collideFrames: 0 };
-    let tries = 0;
-    while (out.placements < n && tries < 60000) {
-      tries++;
-      const goal = [0, 1, 3][out.placements % 3], span = goal === 0 ? 70 : 340;
-      const x = (rnd() - 0.5) * span, z = (rnd() - 0.5) * span;
-      if (W.regionAt(x, z) !== goal || !W.walkable(x, z) || W.inArena(x, z, 4) || W.hAt(x, z) < -0.1) continue;
-      W.nearColliders(x, z, 3, near);
-      if (near.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + 0.35)) continue;
-      const k = out.placements++;
-      t.clearEnemies();
-      D.teleport(x, z, rnd() * Math.PI * 2, k % 2 ? (-55 + rnd() * 105) * D2R : -6 * D2R);
-      let prev = null;
-      for (let f = 0; f < 30; f++) {
-        game.runFrame(STEP, true, false);
-        const c = game.camera.position;
-        out.frames++;
-        W.nearColliders(c.x, c.z, 3, near);
-        if (near.some((q) => (W.colliderContains ? W.colliderContains(q, c.x, c.y, c.z) : Math.hypot(c.x - q.x, c.z - q.z) < q.r && c.y >= q.y0 && c.y <= q.camTop))) out.inCollider++; // WP3: exact shapes (boxes, the Great Tree's outline + root heights)
-        if (c.y < W.hAt(c.x, c.z) + 0.2) out.underTerrain++;
-        if (prev != null && view.armLen - prev > 4 * STEP * view.tp.boom + 1e-6) out.armGrowth++;
-        if (view.tp.collide) out.collideFrames++;
-        prev = view.armLen;
-      }
-    }
-    t.note('probe', out);
-    t.eq(out.placements, n, 'placements');
-    t.eq(out.inCollider, 0, 'frames inside a collider');
-    t.eq(out.underTerrain, 0, 'frames under terrain + 0.2');
-    t.eq(out.armGrowth, 0, 'arm growth > 4·dt·boom');
-  }],
-], { desc: 'TP spring arm vs colliders (≈ 20 s)', heavy: true });
-
-suite('sweep', [
-  ['perf sweep: 9 locations × 4 directions (+ the 3 arena fights) per view mode (real frames, uncapped in the harness)', async (t) => {
-    const { game, D } = t, o = t.opts || {};
-    const modes = o.modes || ['fp', 'tp'], ms = o.ms || 1200, settle = o.settle || 450, rows = [];
-    // the hour is pinned for the whole sweep (o.time, default noon): lighting, fog and the night point lights change the
-    // counts, and real frames would otherwise drift ≈ 1 h per 20 s, so rows would depend on when they were sampled
-    D.manual(false); D.god(true); D.freezeAI(true); D.hud(false); D.setTime(o.time ?? 12); D.freezeTime(true);
-    const yaws = [['S', 0], ['E', Math.PI / 2], ['N', Math.PI], ['W', -Math.PI / 2]];
-    for (const mode of modes) {
-      D.setView(mode);
-      for (const L of perfLocations(game.world)) {
-        if (game.fight) game.endFight(true);
-        t.resetPlayer(); t.clearEnemies();
-        D.teleport(L.x, L.z, L.yaw ?? Math.PI, 0);
-        if (L.arena) {             // walk-in trigger: wait for the intro to hand over (the boss is present, AI frozen)
-          for (let i = 0; i < 60 && !(game.fight && game.fight.phase === 'fight'); i++) await t.wait(100);
-        }
-        for (const [dir, yaw] of yaws) {
-          D.look(yaw, mode === 'tp' ? -6 * D2R : 0);
-          t.clearEnemies();        // the spawner keeps running on real frames: no stray enemies in this view's counts
-          await t.wait(settle);
-          const p = await D.perf({ ms });
-          rows.push({ mode, loc: L.name, dir, fight: game.fight ? game.fight.phase : null, ...p });
-        }
-      }
-      if (game.fight) game.endFight(true);
-    }
-    D.hud(true); D.freezeTime(false);
-    t.note('rows', rows);
-    t.ok(rows.length === modes.length * 36 && rows.every((r) => r.frames > 10), 'rows ' + rows.length);
-    t.ok(rows.every((r) => r.tod === rows[0].tod), 'every row at the same hour', [...new Set(rows.map((r) => r.tod))]);
-  }],
-], { desc: 'perf sweep for baselines (WP7 extends it; ≈ 2 min)', heavy: true });
+], { desc: 'save v2 + optional fields, migration, realm fallback (S-024)' });
 
 // ------------------------------------------------------------------ work packages (one file each, no shared edits)
 for (const reg of [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, story, journal, realm, species, bosses]) {

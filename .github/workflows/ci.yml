@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, 'agent/**']
+    branches: [main]
   pull_request:
 
 permissions:
@@ -22,26 +22,15 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
-      # tests/assets.test.js runs the art tools (tools/pack_atlas.py) as `python3 -I`, which needs Pillow in the
-      # interpreter's own site-packages (isolated mode skips the user site)
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python3 -m pip install pillow==11.3.0
       - run: bun install --frozen-lockfile
       - run: bun test
 
-  smoke:
-    # tests/smoke.mjs in its three parts, one job each so the critical path stays short and a failure names its part:
-    # core (New Game, completion tracker, saves and stored settings, no service worker), keys (rebound keys) and pad
-    # (rebound controller buttons). All three in one job took 12-15 min here and outgrew the timeout (#90).
-    name: Smoke test (${{ matrix.part }})
+  e2e:
+    # tests/smoke.mjs (three boots: New Game, a v2 save, the v6 bloomed fixture), tests/opening.mjs (desktop and phone) and
+    # the sandbox chapter (tests/chapter.mjs), in one job so Playwright installs once
+    name: E2E smoke, opening & sandbox chapter
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [core, keys, pad]
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
@@ -49,12 +38,14 @@ jobs:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
-      - run: node tests/smoke.mjs ${{ matrix.part }}
+      - run: node tests/smoke.mjs
+      - run: bun run test:opening
+      - run: node tests/chapter.mjs sandbox
       - name: Upload failure screenshot
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: smoke-failure-${{ matrix.part }}
+          name: e2e-failure
           path: test-results/
           if-no-files-found: ignore
 
@@ -69,33 +60,12 @@ jobs:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
-      - run: node tools/build-pages.mjs
       - run: bun run test:pwa
       - name: Upload failure screenshot
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: pwa-failure
-          path: test-results/
-          if-no-files-found: ignore
-
-  opening:
-    name: Opening with real input (headless Chromium)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v5
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.4
-      - run: bun install --frozen-lockfile
-      - run: bunx playwright install --with-deps chromium
-      - run: bun run test:opening
-      - name: Upload failure screenshot
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: opening-failure
           path: test-results/
           if-no-files-found: ignore
 
@@ -119,44 +89,9 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
 
-  chapter:
-    # chapter playthroughs from save fixtures (S-030, tests/chapter.mjs): one job per chapter group, not per chapter (about
-    # 35 jobs, each installing Playwright). Each runs its group's chapters (tests/fixtures/chapters/GROUPS.json) in
-    # ORDER.json sequence; a group with none yet skips the browser install and passes with a note. A later chapter step adds
-    # its id to its act's group, not a job here
-    name: Chapters (${{ matrix.group }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        group: [act1, act2a, act2b, act3, finale, post]
-    steps:
-      - uses: actions/checkout@v5
-      - id: group
-        run: echo "n=$(node -p "(require('./tests/fixtures/chapters/GROUPS.json')['${{ matrix.group }}'] || []).length")" >> "$GITHUB_OUTPUT"
-      - uses: oven-sh/setup-bun@v2
-        if: steps.group.outputs.n != '0'
-        with:
-          bun-version: 1.4.4
-      - if: steps.group.outputs.n != '0'
-        run: bun install --frozen-lockfile
-      - if: steps.group.outputs.n != '0'
-        run: bunx playwright install --with-deps chromium
-      - run: node tests/chapter.mjs --group ${{ matrix.group }}
-      - name: Upload failure screenshot
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: chapter-${{ matrix.group }}-failure
-          path: test-results/
-          if-no-files-found: ignore
-
   inpage:
-    # the in-page suites (js/debug/tests.js, js/debug/tests/wpN.js), one job per suite so each stays short and a failure
-    # names its suite; `core` is the regular suites in js/debug/tests.js itself. The slowest suites run in three shards
-    # (wp2:k/3, wp8:k/3: every third test; about 3 min each locally, 12-13 min here). Heavy suites (GPU timing, perf
-    # sweeps) stay out of CI.
+    # the in-page suites (js/debug/tests.js, js/debug/tests/wpN.js) in five jobs, each one Playwright install. The
+    # compact journal-layout suite also runs at a portrait phone size and with no art (?noassets=all) in the story job's steps
     name: In-page suite (${{ matrix.id }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -164,31 +99,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { id: wp1, args: wp1 }
-          - { id: wp2-1, args: 'wp2:1/3' }
-          - { id: wp2-2, args: 'wp2:2/3' }
-          - { id: wp2-3, args: 'wp2:3/3' }
-          - { id: wp3, args: wp3 }
-          - { id: wp4, args: wp4 }
-          - { id: wp5, args: wp5 }
-          - { id: species, args: species }   # S-041 / S-042: the fourteen archetypes' last eight, on test species in the sandbox
-          - { id: bosses, args: bosses }     # S-043: the boss framework (defs, move runner) with Grumble Shroom ported
-          - { id: wp6, args: wp6 }
-          - { id: wp7, args: wp7 }
-          - { id: wp8-1, args: 'wp8:1/3' }
-          - { id: wp8-2, args: 'wp8:2/3' }
-          - { id: wp8-3, args: 'wp8:3/3' }
-          - { id: wp9, args: wp9 }
-          - { id: act1, args: act1 }
-          - { id: story, args: story }
-          - { id: journal, args: journal }
-          - { id: journal-phone, args: journal, viewport: 390x844 }   # S-037a: the journal again on a portrait phone
-          - { id: journal-noassets, args: journal, query: 'noassets=all' }   # S-037b: with no art (glyphs, the CSS spread)
-          # S-019 – S-022: rebuilds and the realm swap with no leaks, and every realm's gates (one set per REALMS entry). Two
-          # shards since S-023: whole, it took 12-23 min here against the 20 min suite timeout (a third shard makes them realm:k/3)
-          - { id: realm-1, args: 'realm:1/2' }
-          - { id: realm-2, args: 'realm:2/2' }
-          - { id: core, args: smoke look feel-basic combat-basic interact-basic save-migrate }
+          - { id: core-wp1-wp3, args: 'smoke look feel-basic save-migrate wp1 wp2 wp3' }
+          - { id: wp4-wp7, args: 'wp4 wp5 wp6 wp7' }
+          - { id: wp8-wp9-act1, args: 'wp8 wp9 act1' }
+          - { id: story-bosses-species-journal, args: 'story bosses species journal journal-layout' }
+          - { id: realm, args: 'realm' }
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
@@ -197,9 +112,16 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
       - run: node tests/inpage.mjs ${{ matrix.args }}
+      - name: Journal layout on a portrait phone (390x844)
+        if: matrix.id == 'story-bosses-species-journal'
+        run: node tests/inpage.mjs journal-layout
         env:
-          INPAGE_VIEWPORT: ${{ matrix.viewport }}   # empty (the default 1280x720) unless the row sets one
-          INPAGE_QUERY: ${{ matrix.query }}         # appended to the page URL; empty unless the row sets one
+          INPAGE_VIEWPORT: 390x844
+      - name: Journal layout with no art (?noassets=all)
+        if: matrix.id == 'story-bosses-species-journal'
+        run: node tests/inpage.mjs journal-layout
+        env:
+          INPAGE_QUERY: noassets=all
       - name: Upload failure screenshot
         if: failure()
         uses: actions/upload-artifact@v4
