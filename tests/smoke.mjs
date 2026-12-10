@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Headless-browser smoke test: serve the repo, boot the game in Chromium (software WebGL via SwiftShader) and check
-// the core path in three boots: a New Game (with the completion tracker on the pause menu and the map), a continued
-// valid v2 save (migrated to v8, with stored settings applied and saved), and the v6 bloomed fixture (migrated to v8,
-// backed up first). Running from the repo registers no service worker. Rebound keys and buttons are covered by the
+// the core path in two boots: a New Game (with the completion tracker on the pause menu and the map) and a continued
+// valid v2 save (migrated to v8, its string backed up untouched first, with stored settings applied and saved). The v6
+// bloomed fixture's migration is tests/save.test.js's, a bloomed tree after Continue tests/playthrough.mjs's. Running
+// from the repo registers no service worker. Rebound keys and buttons are covered by the
 // unit tests (keys.test.js, padbinds.test.js) and the in-page wp6 suite; corrupt and newer-version saves by save.test.js.
 // Fails on any page error, console error or failed request.
 // Usage: node tests/smoke.mjs   (or `node tests/smoke.mjs core`, or `bun run test:smoke`). On failure a screenshot lands
@@ -10,8 +11,7 @@
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { readFileSync } from 'node:fs';
-import { LAUNCH, SAVE_BAK_KEY, SAVE_KEY, SETTINGS_KEY, startServer } from './lib/browser.mjs';
+import { LAUNCH, SAVE_BAK_KEY, SAVE_KEY, SETTINGS_KEY, idle, startServer } from './lib/browser.mjs';
 const BOOT_TIMEOUT = Number(process.env.SMOKE_BOOT_TIMEOUT || 120_000);
 // Starting a session compiles every shader on its first frame; in software WebGL on a two-core runner that frame
 // alone takes around 10 s.
@@ -42,7 +42,7 @@ async function main() {
       if (settings !== undefined) {
         await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [SETTINGS_KEY, typeof settings === 'string' ? settings : JSON.stringify(settings)]);
       }
-      if (page) await page.context().close();
+      if (page) { await idle(page); await page.context().close(); }
       page = await ctx.newPage();
       page.on('pageerror', (e) => problems.push(`pageerror: ${e.stack || e.message}`));
       page.on('console', (m) => { if (m.type() === 'error') problems.push(`console.error: ${m.text()}`); });
@@ -203,7 +203,8 @@ async function main() {
       // rematch won, no keepsake found (all four still in the world); the Woods guardian beaten gives calm:woods and its handover
       const v7flags = JSON.stringify({ 'calm:woods': 1, 'handover:woods': true });
       if (resumed.S.v !== 8 || JSON.stringify(resumed.S.realm) !== '{"id":"home","spawn":null}' || JSON.stringify(resumed.S.items) !== '{}' || JSON.stringify(resumed.S.errands) !== '{}' || JSON.stringify(resumed.S.shells) !== '{}' || JSON.stringify(resumed.S.plushies) !== '{}' || JSON.stringify(resumed.S.rematches) !== '{}' || JSON.stringify(resumed.S.secrets) !== '{}' || JSON.stringify(resumed.S.flags) !== v7flags) fail(`the v2 save was not migrated to v8: ${JSON.stringify({ v: resumed.S.v, realm: resumed.S.realm, items: resumed.S.items, errands: resumed.S.errands, shells: resumed.S.shells, plushies: resumed.S.plushies, rematches: resumed.S.rematches, secrets: resumed.S.secrets, flags: resumed.S.flags })}`);
-      if (JSON.parse(await page.evaluate((k) => localStorage.getItem(k), SAVE_BAK_KEY) || 'null')?.v !== 2) fail('Continue of the v2 save did not back it up first');
+      // the backup is the old save's string untouched (read raw: the bloomed v6 fixture's migration is save.test.js's)
+      if (await page.evaluate((k) => localStorage.getItem(k), SAVE_BAK_KEY) !== JSON.stringify(save)) fail('Continue of the v2 save did not back its string up untouched first');
       if (await page.evaluate(() => [...window.G.game.scenery.secrets.values()].filter((o) => o.shown).length) !== 4) fail('the four landmark keepsakes are not in the world after continuing a save without any found');
       if (await page.evaluate(() => [...window.G.game.scenery.plushies.values()].some((o) => o.visible))) fail('plushies on Miso\'s counter after continuing a save without any');
       if (problems.length) fail('errors after continuing a valid save');
@@ -245,26 +246,6 @@ async function main() {
       if (changed.shadowMap !== 2048) fail(`graphics quality High not applied live: shadow map ${changed.shadowMap}`);
       if (problems.length) fail('errors after changing settings');
       step('stored settings applied (flash cap and inverted look included), changed live and saved');
-
-      // 4b. The v6 bloomed fixture: Continue migrates it to v8 (S.flags, the bloom kept) and first backs up the v6 string.
-      const v6Bloomed = JSON.parse(readFileSync(new URL('./fixtures/saves/v6-bloomed.json', import.meta.url), 'utf8'));
-      await openGame(v6Bloomed);
-      if (!(await continueVisible())) fail('Continue is hidden for the v6 bloomed fixture');
-      await page.keyboard.press('Enter');
-      await waitFor("G.game.state === 'play' after Continue on the v6 bloomed fixture", () => window.G.game.state === 'play', STEP_TIMEOUT);
-      const bloomed = await page.evaluate((k) => {
-        const g = window.G.game, T = g.scenery.greatTree;
-        // the bloomed tree: the blossom model when the tree is the GLB pair, else the built canopy's bloom group
-        const bloom = T.glb ? (T.glb.b ? T.glb.b.visible && !T.glb.a.visible : null) : T.bloom.visible && !T.canopy.visible;
-        return { v: g.S.v, flags: g.S.flags, ending: g.S.ending, bloom, treeSeeds: g.treeSeedsWanted() ? g.treeSeeds.every((m) => m.visible) : null, bak: localStorage.getItem(k) };
-      }, SAVE_BAK_KEY);
-      if (bloomed.v !== 8 || bloomed.flags.bloom !== true || bloomed.ending !== true) fail(`the v6 bloomed fixture did not migrate to v8 with the bloom flag: ${JSON.stringify(bloomed)}`);
-      if (bloomed.bloom === false || (bloomed.bloom === null && bloomed.treeSeeds !== true)) fail(`the Great Tree is not bloomed after continuing the v6 bloomed fixture: ${JSON.stringify(bloomed)}`);
-      let bak = null;
-      try { bak = JSON.parse(bloomed.bak); } catch (e) { /* reported below */ }
-      if (!bak || bak.v !== 6 || bloomed.bak !== JSON.stringify(v6Bloomed)) fail(`the v6 save was not backed up untouched: ${bloomed.bak}`);
-      if (problems.length) fail('errors after continuing the v6 bloomed fixture');
-      step('v6 bloomed fixture continued: v8, flags.bloom, the tree in bloom, the v6 string backed up');
     };
 
     await core();

@@ -14,7 +14,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { LAUNCH, startServer } from './lib/browser.mjs';
+import { LAUNCH, closeBrowser, startServer } from './lib/browser.mjs';
 
 const BOOT_TIMEOUT = Number(process.env.SMOKE_BOOT_TIMEOUT || 120_000);
 // one suite in software WebGL on a two-core runner takes up to a few minutes; past this the page is taken as stuck
@@ -135,7 +135,7 @@ async function main() {
       if (page) await page.screenshot({ path: fileURLToPath(new URL(`inpage-${tag}.png`, OUT)) }).catch(() => {});
       console.log(`[inpage] results and a screenshot in test-results/inpage-${tag}.*`);
     }
-    if (browser) await browser.close();
+    if (browser) await closeBrowser(browser, page);
     server.proc.kill();
   }
   process.exit(failed ? 1 : 0);

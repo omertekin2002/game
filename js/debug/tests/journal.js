@@ -1,6 +1,6 @@
 // Hoot's Field Notes in-page suites (S-037a; registered by js/debug/tests.js; only loaded with ?debug=1). CI runs `journal`
-// once on desktop, and `journal-layout` (heavy, so run('all') leaves it out) on a phone (INPAGE_VIEWPORT=390x844) and with
-// INPAGE_QUERY='noassets=all'.
+// once on desktop, and `journal-layout` (heavy, so run('all') leaves it out) on desktop with art and once on a phone
+// with no art (INPAGE_VIEWPORT=390x844 with INPAGE_QUERY='noassets=all').
 //   journal  L opens it on Quests and lists Act I with its step (and the talk step on a new game); pause choice 4 opens it
 //            and Esc, the journal key and Back return to the pause menu; on a pad the map card's {tabNext} opens it and
 //            {tabPrev} on its first tab goes back to the map; {tabNext} moves Quests to Items; Track on Clover's errand sets

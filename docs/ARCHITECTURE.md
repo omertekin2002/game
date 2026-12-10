@@ -1680,7 +1680,7 @@ Ribbit's parade after the ending (a talk; for each lantern Pip walks in from abo
 close behind, having walked or catch-up hopped there himself; a mid-parade Save & Quit → Continue; Pip out of the village
 while Ribbit waits at its edge; a talk for the reward once), Miso's plushies through her shop, a guardian rematch
 (walking into the arena starts nothing; the `Wake` prompt and Use start it; a win gives 40 gems once and no Starseed; a
-dizzy reset; a repeat win gives nothing), the four landmark keepsakes (the acorn before the bloom: Use reads it, 25 gems
+repeat win gives nothing; a dizzy reset is the in-page `bosses` suite's), the four landmark keepsakes (the acorn before the bloom: Use reads it, 25 gems
 once, saved; the twinkle near-only and calmer with Motion comfort), the pause tracker at 3/3, errands 2/2 and secrets 4/4, Save & Quit, a reload and Continue
 with the bloom, both finished errands and the rematch flag restored and the guardians napping again; it steps the real frame loop
 (`game.runFrame`, drawing one frame in 60) on the manual clock without its redraws instead of waiting in real time), and
