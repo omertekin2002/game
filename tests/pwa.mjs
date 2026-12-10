@@ -22,7 +22,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { buildPages, SW_FILE } from '../tools/build-pages.mjs';
-import { LAUNCH } from './lib/browser.mjs';
+import { LAUNCH, idle } from './lib/browser.mjs';
 
 const OUT_REL = 'test-results/pwa-site';
 const OUT = fileURLToPath(new URL(`../${OUT_REL}/`, import.meta.url));
@@ -118,6 +118,7 @@ async function main() {
       step(`open ${path}`);
       // 'commit': a page still playing in software WebGL can take long to unload on a two-core runner; the boot wait
       // below decides when the new page is ready
+      await idle(page);   // a page still drawing in software WebGL is slow to unload: stop its frame loop first
       await page.goto(origin + path, { waitUntil: 'commit', timeout: BOOT_TIMEOUT });
       const ms = await waitFor(`boot to the title (${path})`, () => {
         const G = window.G, loading = document.getElementById('loading');
@@ -200,6 +201,7 @@ async function main() {
     if (problems.length) fail('errors in the sandbox offline');
     step('offline: reload, Continue, G.debug.realm(\'sandbox\') loaded sandbox_lilac_hd from the cache, no failed request');
     // the next part starts with no save (Enter is New Game there): clear it from a page that does not save on unload
+    await idle(page);
     await page.goto(`${origin}${BASE}manifest.webmanifest`, { waitUntil: 'load', timeout: BOOT_TIMEOUT });
     await page.evaluate(() => localStorage.clear());
 
@@ -227,6 +229,7 @@ async function main() {
     if (!ok) fail('the open page could not fetch a file after the update');
     await newGame();
     step('the page open during the update still starts a New Game');
+    await idle(page);
     await page.reload({ waitUntil: 'load', timeout: BOOT_TIMEOUT });   // load 2: the new file
     const css = await page.evaluate(() => fetch('styles.css').then((r) => r.text()));
     if (!css.includes(mark)) fail('the load after the update still serves the old styles.css');
@@ -239,6 +242,7 @@ async function main() {
     step('the next load serves the new styles.css from the new cache');
 
     // 4. ?nosw=1 on a page the worker controls: the worker and its caches go
+    await idle(page);
     await page.goto(`${origin}${BASE}?nosw=1&nolock=1`, { waitUntil: 'load', timeout: BOOT_TIMEOUT });
     await waitFor('?nosw=1 to remove the service worker and its caches', async (pre) =>
       (await navigator.serviceWorker.getRegistrations()).length === 0 && !(await caches.keys()).some((k) => k.startsWith(pre)), STEP_TIMEOUT, PREFIX);

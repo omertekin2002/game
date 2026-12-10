@@ -17,6 +17,21 @@ export const LAUNCH = {
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 };
 
+/** stop the game's frame loop drawing (the manual clock with no redraw) before a page is closed or navigated away from:
+ *  a page still drawing in software WebGL took 10–37 s to close or unload on a two-core runner (CI logs, Dec 2026) */
+export const idle = (page) => page.evaluate(() => {
+  const c = window.G && window.G.game && window.G.game.clock;
+  if (c) { c.manual = true; c.redraw = false; }
+}).catch(() => {});
+
+/** idle the page, then close the browser, waiting at most `ms` (Playwright kills a browser still open when node exits) */
+export async function closeBrowser(browser, page, ms = 5000) {
+  if (page) await idle(page);
+  let timer;
+  await Promise.race([browser.close().catch(() => {}), new Promise((r) => { timer = setTimeout(r, ms); })]);
+  clearTimeout(timer);
+}
+
 export const freePort = () => new Promise((resolve, reject) => {
   const srv = createServer();
   srv.unref();

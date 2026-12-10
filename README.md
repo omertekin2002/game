@@ -163,10 +163,10 @@ Roadmap and game bible: docs/roadmap/README.md.
 ```sh
 bun install
 bun test             # unit tests: world generation, content tables, shop stock, save schema, completion tally, settings, key bindings, dynamic resolution, music track validation
-bun run test:smoke   # headless Chromium: New Game, completion tracker, Continue v2 and v6 saves (migration + backup), stored settings, no service worker; fails on any error
+bun run test:smoke   # headless Chromium: New Game, completion tracker, Continue a v2 save (migration + untouched backup), stored settings, no service worker; fails on any error
 bun run test:pwa     # headless Chromium on the Pages build under /game/: install, offline play, an update, ?nosw=1
 bun run test:opening # headless Chromium, real input only: New Game, Shellby's intro, then look, walk and swing until the first-run coach marks are done; desktop (keyboard + mouse) and a portrait phone (taps, swipe, stick, Swing); checks the portrait objective line keeps "N m" whole; fails on any error
-bun run test:playthrough  # headless Chromium: New Game → three guardians (Clover's shell errand after Captain Pinch) → Starseeds on the pedestal → ending → free roam → Ribbit's lantern parade → Miso's plushies bought through the shop → a guardian rematch (Wake with Use, win, dizzy reset) → the four landmark keepsakes (one before the bloom) → Save & Quit, reload and Continue; fails on any error
+bun run test:playthrough  # headless Chromium: New Game → three guardians (Clover's shell errand after Captain Pinch) → Starseeds on the pedestal → ending → free roam → Ribbit's lantern parade → Miso's plushies bought through the shop → a guardian rematch (Wake with Use, win) → the four landmark keepsakes (one before the bloom) → Save & Quit, reload and Continue; fails on any error
 bun run test:inpage [suite[:k/n] …]  # headless Chromium: the in-page suites (next section) by name (optional :k/n shard), or every non-heavy one with no names; one line per test, fails on any failing test or error
 bun run test:chapter <id> | --group <g>  # headless Chromium: a chapter played from its start save (tests/fixtures/chapters/<id>.json), or every chapter of a CI group; ch0 is test:playthrough
 ```
@@ -176,10 +176,11 @@ stay within their size limits, atlas JSON cells fit their images, realm tags mat
 a fallback in `js/realms/fallbacks.js`.
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
-(`.github/workflows/ci.yml`) runs 9 jobs on pushes to `main` and pull requests: `unit`, `e2e` (`smoke`, `opening`, and
-the `sandbox` chapter), `pwa`, `playthrough`, and 5 grouped `inpage` jobs (`core-wp1-wp3`, `wp4-wp7`, `wp8-wp9-act1`,
-`story-bosses-species-journal` plus `journal-layout` at `390x844` and `?noassets=all`, and `realm`);
-heavy suites stay out of CI.
+(`.github/workflows/ci.yml`) runs 8 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
+only): `unit`, `e2e` (`smoke` and `opening`), `pwa`, `playthrough`, and 4 grouped `inpage` jobs (`core-wp1-wp3-wp8-wp9-act1`
+in two pages, `wp4-wp7`, `story-bosses-species-journal` plus `journal-layout` once more at `390x844` with
+`?noassets=all`, and `realm`); heavy suites stay out of CI. The push of a PR's merge commit to `main` runs only `unit`
+(the PR's run covered the merge); Playwright's Chromium is cached between runs.
 
 Chapters (`tests/chapter.mjs`, S-030): each chapter is a spec in `tests/fixtures/chapters/<id>.json` (`id`, `start` (a
 save fixture), `realm`, `spawn`, `steps`, `expect`). The runner loads the start save, Continues, runs the steps (`talk`,
@@ -187,7 +188,8 @@ save fixture), `realm`, `spawn`, `steps`, `expect`). The runner loads the start 
 `expect` with the saved end state; a mismatch prints one line per field. A passing run writes its end save to
 `test-results/chapters/<id>-end.json`; committed as `tests/fixtures/chapters/<id>-end.json`, `bun test`
 (`tests/chapters.test.js`) checks it equals the next chapter's start (`ORDER.json` order) on flags, items, quests, seeds,
-collect and realm. Today only the `sandbox` chapter exists, so CI runs `node tests/chapter.mjs sandbox` inside the `e2e` job.
+collect and realm. Today only the `sandbox` chapter exists (what it plays, a realm swap and the walk-in portal home, is the `realm` in-page
+suite's too), so CI runs no chapter; `node tests/chapter.mjs sandbox` runs it by hand.
 
 `test:inpage` runs the in-page tests described in the next section, which also run by hand from the browser console.
 

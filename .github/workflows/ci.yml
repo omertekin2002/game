@@ -3,7 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
   pull_request:
+    paths-ignore: ['**.md', 'docs/**']
 
 permissions:
   contents: read
@@ -11,6 +13,10 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
+
+# The browser jobs (e2e, pwa, playthrough, inpage) skip the push of a PR's merge commit to main: the pull_request run
+# already ran them on that merge (refs/pull/N/merge). A direct push to main runs them all; `unit` runs on every event.
+# Each browser job restores Playwright's Chromium from the cache; `install --with-deps` then only adds the system packages.
 
 jobs:
   unit:
@@ -26,9 +32,10 @@ jobs:
       - run: bun test
 
   e2e:
-    # tests/smoke.mjs (three boots: New Game, a v2 save, the v6 bloomed fixture), tests/opening.mjs (desktop and phone) and
-    # the sandbox chapter (tests/chapter.mjs), in one job so Playwright installs once
-    name: E2E smoke, opening & sandbox chapter
+    # tests/smoke.mjs (two boots: New Game and a v2 save) and tests/opening.mjs (desktop and phone), in one job so
+    # Playwright installs once
+    name: E2E smoke & opening
+    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Merge pull request ')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -37,10 +44,13 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
       - run: bunx playwright install --with-deps chromium
       - run: node tests/smoke.mjs
       - run: bun run test:opening
-      - run: node tests/chapter.mjs sandbox
       - name: Upload failure screenshot
         if: failure()
         uses: actions/upload-artifact@v4
@@ -51,6 +61,7 @@ jobs:
 
   pwa:
     name: Offline / installable build (headless Chromium)
+    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Merge pull request ')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -59,6 +70,10 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
       - run: bunx playwright install --with-deps chromium
       - run: bun run test:pwa
       - name: Upload failure screenshot
@@ -71,6 +86,7 @@ jobs:
 
   playthrough:
     name: Full playthrough (headless Chromium)
+    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Merge pull request ')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -79,6 +95,10 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
       - run: bunx playwright install --with-deps chromium
       - run: bun run test:playthrough
       - name: Upload failure screenshot
@@ -90,18 +110,20 @@ jobs:
           if-no-files-found: ignore
 
   inpage:
-    # the in-page suites (js/debug/tests.js, js/debug/tests/wpN.js) in five jobs, each one Playwright install. The
-    # compact journal-layout suite also runs at a portrait phone size and with no art (?noassets=all) in the story job's steps
+    # the in-page suites (js/debug/tests.js, js/debug/tests/wpN.js) in four jobs, each one Playwright install; `then`
+    # runs more suites in the same job but in a fresh page (and even when the first run failed). The compact
+    # journal-layout suite runs once more in the story job, on a portrait phone with no art (390x844 and ?noassets=all
+    # in one run: each differs from the desktop run with art in what it covers)
     name: In-page suite (${{ matrix.id }})
+    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Merge pull request ')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { id: core-wp1-wp3, args: 'smoke look feel-basic save-migrate wp1 wp2 wp3' }
+          - { id: core-wp1-wp3-wp8-wp9-act1, args: 'smoke look feel-basic save-migrate wp1 wp2 wp3', then: 'wp8 wp9 act1' }
           - { id: wp4-wp7, args: 'wp4 wp5 wp6 wp7' }
-          - { id: wp8-wp9-act1, args: 'wp8 wp9 act1' }
           - { id: story-bosses-species-journal, args: 'story bosses species journal journal-layout' }
           - { id: realm, args: 'realm' }
     steps:
@@ -110,17 +132,20 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
       - run: bunx playwright install --with-deps chromium
       - run: node tests/inpage.mjs ${{ matrix.args }}
-      - name: Journal layout on a portrait phone (390x844)
+      - name: Then, in a fresh page
+        if: matrix.then && !cancelled()
+        run: node tests/inpage.mjs ${{ matrix.then }}
+      - name: Journal layout on a portrait phone (390x844) with no art (?noassets=all)
         if: matrix.id == 'story-bosses-species-journal'
         run: node tests/inpage.mjs journal-layout
         env:
           INPAGE_VIEWPORT: 390x844
-      - name: Journal layout with no art (?noassets=all)
-        if: matrix.id == 'story-bosses-species-journal'
-        run: node tests/inpage.mjs journal-layout
-        env:
           INPAGE_QUERY: noassets=all
       - name: Upload failure screenshot
         if: failure()

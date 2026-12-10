@@ -82,6 +82,9 @@ async function enter(t, id) {
   return game.world;
 }
 const at = (s) => `(${(+s.x).toFixed(2)}, ${(+s.z).toFixed(2)})`;
+/** the Scenery the first test's second rebuild made: the next test runs WP8 and WP9 on it instead of rebuilding again
+ *  (a rebuild with its warm-up is about 10 s in software WebGL); run alone, that test rebuilds for itself */
+let rebuilt = null;
 
 /** S-027 (noted in the result data): the fog colour fogged geometry shows at mid distance (fog factor 0.5) toward the
  *  horizon, as installFog's fog_fragment mixes it: atmoSky at y = 0 (the horizon a hair toward the top, then the haze band by hazeK; no sun glow)
@@ -208,6 +211,7 @@ export default function register(suite, testFn) {
         warm(t);
         runs.push({ ...r, mem: memOf(game), built: built(game) });
       }
+      rebuilt = game.scenery;
       t.note('base', { mem: base, built: b0 });
       t.note('runs', runs);
       runs.forEach((r, i) => {
@@ -242,7 +246,7 @@ export default function register(suite, testFn) {
       t.ok(W.props.filter((p) => p.cut).every((p) => !p._inst || p._inst.L.hidden[p._inst.k] === 1), 'props cut now stay hidden in the rebuilt Scenery');
     }],
     ['WP8 and WP9 tests pass on the rebuilt world (one rebuild for all of them, WP9\'s reason props among them)', async (t) => {
-      t.D.world.rebuild({ modules: true });
+      if (t.game.scenery !== rebuilt) t.D.world.rebuild({ modules: true });
       warm(t);
       for (const [s, name] of [['wp9', 'Great Tree: crown'], ['wp9', 'altar: 1.05 m'], ['wp9', 'C10 / C11'], ['wp9', 'landmarks: fog cap compiled'], ['wp9', 'signs: painted boards'], ['wp8', 'woods light shafts'], ['wp9', 'reason props']]) {
         const fn = testFn(s, name);
@@ -535,6 +539,10 @@ export default function register(suite, testFn) {
         if (game.realms.id !== 'home') await D.realm('home');
         delete REALMS[STUB];
         game.settings.set('quality', wasQ);
+        // leave the sandbox's assets as an earlier test would find them: with the HD tile still loaded (home keeps it, as
+        // its parent) every later sandbox entry took 12-16 s instead of under 1 s in software WebGL (the gates' three
+        // entries: 145 s, CI Dec 2026)
+        Assets.unloadRealm('sandbox');
       }
     }],
     ...Object.keys(REALMS).flatMap(gates),

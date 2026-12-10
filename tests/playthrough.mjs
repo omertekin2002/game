@@ -22,8 +22,8 @@
 //     refused), each on her counter at once and saved; the pause menu's tracker reads 3/3 guardians,
 //     3/3 Starseeds, 2/2 errands and 3/3 plushies; then a guardian rematch (Grumble Shroom napping in his arena again):
 //     walking in starts nothing, the "Wake · Grumble Shroom" prompt and Use start a sealed rematch with a "· Rematch" name
-//     card and 60 HP; a win gives +40 gems once, drops no Starseed and saves S.rematches; getting dizzy in a second one
-//     resets it (napping again, Pip by the Great Tree); the tracker reads 1/3 rematches;
+//     card and 60 HP; a win gives +40 gems once, drops no Starseed and saves S.rematches (a dizzy reset during a rematch
+//     is the in-page bosses suite's); the tracker reads 1/3 rematches;
 //     the landmark keepsakes: the acorn before the bloom (after Clover's errand), the other three after the rematch:
 //     G.debug.standAt('secret', i), Use shows its lines, +25 gems once, saved; a second Use gives nothing; the twinkle
 //     shows only within 6 m, calmer with Motion comfort; the tracker reads 4/4 secrets; no Talk fell back to a lines(S)
@@ -393,8 +393,8 @@ async function main() {
 
     // Guardian rematches, after the bloom: each guardian naps in its arena again. Walking in starts nothing; aiming at it
     // shows "Wake · <name>" and Use (the real interact press) starts a sealed rematch with its intro and a "· Rematch" name
-    // card. Here Grumble Shroom: a win (killBoss) gives +40 gems once, drops no Starseed and sets S.rematches; getting
-    // dizzy in a second rematch resets it (napping again, Pip by the Great Tree)
+    // card. Here Grumble Shroom: a win (killBoss) gives +40 gems once, drops no Starseed and sets S.rematches (getting
+    // dizzy in a rematch, which puts the guardian back to sleep, is checked by the in-page bosses suite)
     const RID = 'woods', RNAME = 'Grumble Shroom';
     const rematchState = () => page.evaluate(([k, id]) => {
       const G = window.G, g = G.game, S = g.S, b = g.bosses[id], a = g.world.arenas[id], p = g.player.pos, saved = JSON.parse(localStorage.getItem(k) || 'null');
@@ -470,15 +470,6 @@ async function main() {
       if (e.coins !== c0 + 40 || e.rematches[RID] !== true || JSON.stringify(e.seeds) !== seeds0 || JSON.stringify(e.bosses) !== bosses0 || e.seedPickups) fail(`the first rematch win is wrong (expected +40 gems, no Starseed, S.rematches.${RID}): ${JSON.stringify({ c0, ...e })}`);
       if (!e.saved || e.saved.v !== 8 || !e.saved.rematches || e.saved.rematches[RID] !== true || e.saved.coins !== e.coins) fail(`the rematch win was not saved: ${JSON.stringify(e.saved)}`);
       step(`rematch 1: walking into ${RNAME}'s arena started nothing; "Wake · ${RNAME}" + Use started a sealed rematch (60 HP, "· Rematch" card); won: +40 gems (${e.coins}), no Starseed, saved; napping again`);
-      // 2: dizzy in a rematch → it resets: the guardian naps again, Pip wakes by the Great Tree, nothing gained
-      await wakeGuardian('dizzy');
-      await page.evaluate(() => { const g = window.G.game; g.fight.boss.hp = 30; g.playerDown(); });
-      await framesUntil('Pip to wake up after getting dizzy in the rematch', "!game.fight && game.player.state === 'normal' && !game.trans", 10);
-      await frames(2);
-      e = await rematchState();
-      if (e.fight || !e.boss || !e.boss.rematch || e.boss.state !== 'sleep' || e.boss.hp !== 60 || e.vines) fail(`getting dizzy did not reset the rematch: ${JSON.stringify(e)}`);
-      if (!(e.toSpawn < 6) || e.hp !== e.maxHp || e.coins !== c0 + 40) fail(`after getting dizzy Pip is not back by the Great Tree with full hearts (and no gems gained): ${JSON.stringify(e)}`);
-      step(`rematch 2: dizzy → reset: ${RNAME} napping again at full HP, Pip by the Great Tree (${e.toSpawn.toFixed(1)} m from the spawn)`);
     };
 
     // the landmark keepsakes (W.secrets, data.js SECRETS): stand by each, aim at it until it is the Use target ("Look ·
