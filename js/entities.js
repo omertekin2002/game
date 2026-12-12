@@ -425,6 +425,30 @@ export class Enemy {
 
 // ---------------------------------------------------------------- projectiles
 const TRAIL = { spore: 0xe0b8ff, bubble: 0xc8f0ff, snowball: 0xffffff };
+// Every live projectile of a kind is one instance of a shared InstancedMesh and its outline hull (S-047, charter.md
+// #budgets-over step 2): a Pinch volley of 6-9 bubbles at a mesh and a hull each took the fight's worst frame to 205 main
+// calls; now a kind costs 2 calls whatever its count. Built once per scene, kept (count 0 draws nothing); main.js's
+// warm-up shows one of each kind (warmProjectiles) so their instanced programs compile before play
+const PROJ_MAX = 48;
+const projBatches = new Map();
+function projBatch(kind) {
+  let B = projBatches.get(kind);
+  if (B && B.scene === G.scene) return B;
+  const built = projectileBuilt(kind);
+  const inst = (geo, mat) => {
+    const m = new THREE.InstancedMesh(geo, mat, PROJ_MAX);
+    m.count = 0; m.frustumCulled = false; m.castShadow = false; m.matrixAutoUpdate = false; m.raycast = () => {};
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    G.scene.add(m);
+    return m;
+  };
+  B = { scene: G.scene, mesh: inst(built.geo, projectileMat()), ol: built.ol ? inst(built.ol, sharedOutline('char')) : null, items: [] };
+  projBatches.set(kind, B);
+  return B;
+}
+/** one projectile of each kind at (x, y, z) for the boot warm-up → the list (pop(false) each to clear it) */
+export function warmProjectiles(x, y, z) { return ['spore', 'bubble', 'snowball'].map((k) => new Projectile(k, x, y, z, 0, 0, { life: 1e9 })); }
+
 export class Projectile {
   constructor(kind, x, y, z, ang, speed, o = {}) {
     this.kind = kind;
@@ -439,10 +463,15 @@ export class Projectile {
     this.alive = true;
     this.t = 0; this.trailT = 0;
     this.scale = o.scale ?? 1;
-    this.root = meshWithOutline(projectileBuilt(kind), projectileMat(), sharedOutline('char'), { cast: false });
+    // root: the transform only (blob, render); the batch draws it (projBatch)
+    this.root = new THREE.Object3D();
     this.root.position.copy(this.pos);
     this.root.scale.setScalar(this.scale);
-    G.scene.add(this.root);
+    this.batch = projBatch(kind);
+    if (this.batch.items.length >= PROJ_MAX) this.batch.items[0].pop(false);   // never more than the buffer holds
+    this.slot = this.batch.items.length;
+    this.batch.items.push(this);
+    this.place();
     // a lobbed ball's landing reticle: a coral ring + 0.4 m light band shrinking 1.0 → 0.3 m over the flight
     this.target = o.target || null;
     if (this.target && G.fx) this.reticle = G.fx.ground.band(this.target.x, this.target.y, this.target.z, { r: TA.reticle[0], w: 0.025, h: TA.reticleH, wallA: 0.32, floorA: 0.55, top: 0.14 });
@@ -505,13 +534,25 @@ export class Projectile {
       else if (this.kind === 'bubble') { G.fx.splash(p.x, p.y, p.z, 8); sfx('bubble', p); }
       else { G.fx.poof(p.x, p.y, p.z, 0xe0b8ff, 6, 0.6); sfx('pop', p); }
     }
-    G.scene.remove(this.root);
+    // out of the batch: the last instance takes this slot
+    const B = this.batch, last = B.items.pop();
+    if (last !== this) { B.items[this.slot] = last; last.slot = this.slot; last.place(); }
+    B.mesh.count = B.items.length; if (B.ol) B.ol.count = B.items.length;
+  }
+  /** write root's transform into the batch at this.slot */
+  place() {
+    const B = this.batch;
+    this.root.updateMatrix();
+    B.mesh.setMatrixAt(this.slot, this.root.matrix); B.mesh.instanceMatrix.needsUpdate = true;
+    if (B.ol) { B.ol.setMatrixAt(this.slot, this.root.matrix); B.ol.instanceMatrix.needsUpdate = true; }
+    B.mesh.count = B.items.length; if (B.ol) B.ol.count = B.items.length;
   }
   render(alpha, time) {
     this.root.position.lerpVectors(this.prev, this.pos, alpha);
     this.root.rotation.y = time * 3;
     const w = this.kind === 'bubble' ? 1 + Math.sin(time * 9 + this.t) * 0.08 : 1;
     this.root.scale.set(this.scale * w, this.scale / w, this.scale * w);
+    if (this.alive) this.place();
   }
 }
 
