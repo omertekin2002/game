@@ -401,7 +401,7 @@ export default function register(suite) {
             // Boss.update's own CPU time, wrapped on this instance only (the shipped code is not instrumented)
             const upd = b.update, ms = [];
             b.update = function (dt) { const t0 = performance.now(); try { return upd.call(this, dt); } finally { ms.push(performance.now() - t0); } };
-            const worst = { calls: null, tris: null }, aim = () => D.lookAt(b.pos.x, b.pos.y + b.height * 0.5, b.pos.z);
+            const worst = { calls: null, main: null, tris: null }, aim = () => D.lookAt(b.pos.x, b.pos.y + b.height * 0.5, b.pos.z);
             let maxEnemies = 0, fightSteps = 0, moves = 0;
             const offTel = game.events.on(EV.TELEGRAPH, (p) => { if (p && p.source === b) moves++; });
             try {
@@ -416,12 +416,13 @@ export default function register(suite) {
                 const sh = sc.last.frames.reduce((a, f) => [a[0] + f[0], a[1] + f[1]], [0, 0]), vm = cam === 'fp' && typeof D.vm === 'function' ? (D.vm().calls || 0) : 0;
                 const f = { step: i, state: b.state, totalCalls: render.calls, mainCalls: render.calls - sh[0] - vm, totalTris: render.triangles, mainTris: render.triangles - sh[1], shadowCalls: sh[0], vmCalls: vm };
                 if (!worst.calls || f.totalCalls > worst.calls.totalCalls) worst.calls = f;
+                if (!worst.main || f.mainCalls > worst.main.mainCalls) worst.main = f;   // its own maximum: not always the same frame
                 if (!worst.tris || f.totalTris > worst.tris.totalTris) worst.tris = f;
               }
             } finally { delete b.update; offTel(); }   // back to Boss.prototype.update
             const nz = ms.filter((v) => v > 0);
             rows.push({
-              cam, id, steps: ms.length, fightSteps, moves, maxEnemies, worstCalls: worst.calls, worstTris: worst.tris,
+              cam, id, steps: ms.length, fightSteps, moves, maxEnemies, worstCalls: worst.calls, worstMain: worst.main, worstTris: worst.tris,
               // performance.now() is coarsened in a page that is not cross-origin isolated (Chromium: 0.1 ms steps), so
               // the median of single steps is often 0: the mean over every step is the steadier figure
               updMs: { p50: r3(pq(ms, 0.5) || 0), p95: r3(pq(ms, 0.95) || 0), max: r3(Math.max(0, ...ms)), mean: r3(ms.reduce((a, v) => a + v, 0) / Math.max(1, ms.length)), tick: nz.length ? r3(Math.min(...nz)) : 0 },
@@ -434,10 +435,11 @@ export default function register(suite) {
       t.note('rows', rows);
       t.eq(rows.length, (o.cams || ['fp', 'tp']).length * (o.ids || ['woods', 'peaks', 'shores']).length, 'a row per boss per camera');
       for (const r of rows) {
-        const where = `${r.cam} ${r.id}`, c = r.worstCalls, w = r.worstTris;
+        const where = `${r.cam} ${r.id}`, c = r.worstCalls, m = r.worstMain, w = r.worstTris;
         t.ok(r.fightSteps >= steps * 0.9 && r.steps >= r.fightSteps, `${where}: the fight ran (${r.fightSteps} of ${steps} steps in the fight phase, Boss.update ${r.steps} times)`, r);
         t.ok(r.moves > 0, `${where}: the boss attacked (${r.moves} tells)`, r);
-        t.ok(c && c.mainCalls <= 200 && c.totalCalls <= 300, `${where}: worst frame calls main ${c && c.mainCalls} ≤ 200, total ${c && c.totalCalls} ≤ 300`, c);
+        t.ok(m && m.mainCalls <= 200, `${where}: worst frame main calls ${m && m.mainCalls} ≤ 200`, m);
+        t.ok(c && c.totalCalls <= 300, `${where}: worst frame total calls ${c && c.totalCalls} ≤ 300`, c);
         t.ok(w && w.totalTris <= 1.3e6, `${where}: worst frame tris ${w && w.totalTris} ≤ 1.3 M`, w);
       }
     }],
