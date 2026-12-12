@@ -391,6 +391,9 @@ export default function register(suite) {
         const cine = game.modules.find((m) => m && m.name === 'wp1-feel').cine, rows = [];
         const talk = (id, at) => {
           const npc = game.npcs.find((n) => n.id === id);
+          // #184: from the speaker's own spot (Ribbit wanders between talks while Pip is away; where he stood decided
+          // which sides his house and trees leave open, so the picked side changed with the wander)
+          npc.resetHome();
           D.setView('tp', { instant: true });
           if (at) { const a = npc.facing + at[1] * D2R; D.teleport(npc.pos.x + Math.sin(a) * at[0], npc.pos.z + Math.cos(a) * at[0], a + Math.PI, 0); } else D.standAt(id);
           t.frames(5);
@@ -399,7 +402,7 @@ export default function register(suite) {
           const P = game.player.root.position, N = npc.pos, cam = game.camera.position, f = D.cam.framing();
           const face = ndc(t, N.x, N.y + TV.talk.faceK * npc.height, N.z), fx = (face.x + 1) / 2, fy = (1 - face.y) / 2;
           const covered = f.pipLeft != null && fx > f.pipLeft && fx < f.pipRight && fy > f.pipTop && fy < f.pipBottom;
-          rows.push({ id, at: at ? at.join('/') : 'standAt', pick: cine.talk && cine.talk.pick, w: r3(view.shotW), covered, hides: cine.pipHides(cam, { x: N.x, y: N.y + TV.talk.faceK * npc.height, z: N.z }, P), face: [r3(fx), r3(fy)], pip: [f.pipLeft, f.pipRight, f.pipTop, f.pipBottom] });
+          rows.push({ id, at: at ? at.join('/') : 'standAt', pick: cine.talk && cine.talk.pick, scores: cine.talk && cine.talk.scores, w: r3(view.shotW), covered, hides: cine.pipHides(cam, { x: N.x, y: N.y + TV.talk.faceK * npc.height, z: N.z }, P), face: [r3(fx), r3(fy)], pip: [f.pipLeft, f.pipRight, f.pipTop, f.pipBottom] });
           t.dlgDone(); t.frames(30);
         };
         try {
@@ -414,12 +417,14 @@ export default function register(suite) {
       {
         const npc = game.npcs.find((n) => n.id === 'ribbit'), rows = [];
         const inside = (q, mx = 0.8, my = 0.95) => Math.abs(q.x) <= mx && Math.abs(q.y) <= my && q.z < 1;
+        const cine = feelMod(t).cine;
         const talkAt = (dist, tag) => {
+          npc.resetHome();   // #184: from his own spot, not wherever the wander took him (see the five bearings above)
           D.setView('tp'); D.standAt('ribbit', 0, { dist }); t.frames(5);
           game.interact({ o: npc, kind: 'npc', px: npc.pos.x, py: npc.pos.y + 0.62 * npc.height, pz: npc.pos.z });
           t.frames(45);
-          const P = game.player.root.position, N = npc.pos;
-          const r = { tag, d: r3(Math.hypot(N.x - P.x, N.z - P.z)), w: view.shotW, head: ndc(t, P.x, P.y + 0.95, P.z), chest: ndc(t, P.x, P.y + 0.5, P.z), face: ndc(t, N.x, N.y + TV.talk.faceK * npc.height, N.z), fov: r3(game.camera.fov) };
+          const P = game.player.root.position, N = npc.pos, tk = cine.talk;
+          const r = { tag, pick: tk && tk.pick, scores: tk && tk.scores, d: r3(Math.hypot(N.x - P.x, N.z - P.z)), w: view.shotW, head: ndc(t, P.x, P.y + 0.95, P.z), chest: ndc(t, P.x, P.y + 0.5, P.z), face: ndc(t, N.x, N.y + TV.talk.faceK * npc.height, N.z), fov: r3(game.camera.fov) };
           t.dlgDone(); t.frames(30);
           return r;
         };
