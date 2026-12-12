@@ -19,57 +19,53 @@ function gem(b, x, y, z, s, color) {
 }
 
 function sprig(b, x, y, z, a, s, color, lift = 0.38) {
-  b.ico(1, color, { x: x + sin(a) * s * 0.48, y: y + lift * s * 0.5, z: z + cos(a) * s * 0.48,
-    ry: a, rx: -lift, order: 'YXZ', sx: s * 0.24, sy: s * 0.11, sz: s * 0.63, detail: 0, outline: false });
+  b.add(new THREE.OctahedronGeometry(1), color, { x: x + sin(a) * s * 0.48, y: y + lift * s * 0.5, z: z + cos(a) * s * 0.48,
+    ry: a, rx: -lift, order: 'YXZ', sx: s * 0.24, sy: s * 0.11, sz: s * 0.63, outline: false });
 }
 
-// Cupped petals, with a curved lip and a darker fold under each petal.
-// A second fan inside gives a visible underside when seen from the path.
+// Cupped petals with a visible underside when seen from the path.
 function bloom(n) {
   const pos = [];
   for (let i = 0; i < n; i++) {
     const a = TAU * i / n;
     const pt = (r, k, z) => [cos(a + k / n) * r, sin(a + k / n) * r, z];
-    const heart = pt(0.12, 0, -0.02), rib = pt(0.66, 0, 0.09);
-    const rim = [pt(0.47, -PI, 0.16), pt(0.88, -2.14, 0.207), pt(1, 0, 0.178),
-      pt(0.88, 2.14, 0.207), pt(0.47, PI, 0.16), heart];
-    for (let j = 0; j < rim.length; j++) pos.push(...rib, ...rim[j], ...rim[(j + 1) % rim.length]);
-    pos.push(...rim[0], ...rim[4], ...rim[2], ...rim[0], ...rim[2], ...rim[1],
-      ...rim[2], ...rim[4], ...rim[3], ...heart, ...rim[4], ...rim[0]);
+    const heart = pt(0.12, 0, -0.02), left = pt(0.66, -2.4, 0.19), tip = pt(1, 0, 0.16), right = pt(0.66, 2.4, 0.19);
+    pos.push(...heart, ...left, ...tip, ...heart, ...tip, ...right,
+      ...heart, ...tip, ...left, ...heart, ...right, ...tip);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.computeVertexNormals();
   return g;
 }
-const petals = [bloom(6), bloom(9)];
+const petals = [bloom(5), bloom(7)];
 function daisy(b, x, y, z, a, r, color, sunflower = false) {
   b.add(petals[sunflower ? 1 : 0].clone(), color, { x, y, z, ry: a, rx: -0.63, order: 'YXZ', s: r,
     rz: sin(a * 5), outline: false, glow: 0.24 });
-  b.ico(r * (sunflower ? 0.47 : 0.35), sunflower ? 0x934331 : gold, {
-    x: x + sin(a) * r * 0.11, y: y + r * 0.07, z: z + cos(a) * r * 0.11, detail: 0, outline: false, glow: 0.18 });
+  b.add(new THREE.OctahedronGeometry(r * (sunflower ? 0.47 : 0.35)), sunflower ? 0x934331 : gold, {
+    x: x + sin(a) * r * 0.11, y: y + r * 0.07, z: z + cos(a) * r * 0.11, outline: false, glow: 0.18 });
 }
 
 function bouquet(b, x, y, z, variant, s, rng) {
   const colors = flowers[variant];
-  const n = s > 1 ? 11 : 7;
+  const n = s > 1 ? 8 : 5;
   for (let i = 0; i < n; i++) {
     const a = i * 2.4, offset = Math.sqrt(i / n) * s;
     const u = x + sin(a) * offset * 0.28, v = z + cos(a) * offset * 0.23;
     const h = (0.58 - offset * 0.19 + rng() * 0.15) * s;
-    b.cyl(0.008, 0.017, h, leaf, { x: u, y: y + h * 0.5, z: v, seg: 4, open: true, outline: false });
+    b.cyl(0.008, 0.017, h, leaf, { x: u, y: y + h * 0.5, z: v, seg: 3, open: true, outline: false });
     sprig(b, u, y + h * 0.28, v, a, s * 0.26, i % 2 ? leaf : lime, 0.84);
-    daisy(b, u, y + h, v, i < 3 ? a * 0.18 : a, (0.1 + rng() * 0.064) * s, colors[i % 3], variant === 2);
+    daisy(b, u, y + h, v, i < 3 ? a * 0.18 : a, (0.11 + rng() * 0.07) * s, colors[i % 3], variant === 2);
   }
 }
 
-function fruit(b, x, y, z, r, color, top = false) {
-  b.sphere(r, color, { ...bead, x, y, z, sy: 0.91, glow: 0.085 });
+function fruit(b, x, y, z, r, color, top = false, glint = top) {
+  b.ico(r, color, { x, y, z, sy: 0.91, detail: 0, flat: false, outline: false, glow: 0.085 });
   if (!top) return;
   const a = x * 27 + z * 17;
-  b.cyl(r * 0.073, r * 0.091, r * 0.55, wood, { x, y: y + r, z, seg: 4, outline: false });
+  b.cyl(r * 0.073, r * 0.091, r * 0.55, wood, { x, y: y + r, z, seg: 3, open: true, outline: false });
   sprig(b, x, y + r, z, a, r * 0.94, leaf, 0.23);
-  b.ico(r * 0.13, butter, { x: x + r * 0.41, y: y + r * 0.5, z: z + r * 0.64, detail: 0, outline: false, glow: 0.56 });
+  if (glint) b.add(new THREE.OctahedronGeometry(r * 0.13), butter, { x: x + r * 0.41, y: y + r * 0.5, z: z + r * 0.64, outline: false, glow: 0.56 });
 }
 
 // A bolt of canvas draped over a ridge. The stripes share their edge
@@ -97,10 +93,10 @@ function awning(b, w, tint, dark) {
       quad(underside, left, right, nextR, nextL);
     }
     const scallop = (j, dh) => {
-      const u = j / 6;
+      const u = j / 4;
       return [x0 + u * (x1 - x0), 1.974 - sin(PI * u) * 0.168 + dh, 1.244 + sin(PI * u) * 0.027];
     };
-    for (let j = 0; j < 6; j++) {
+    for (let j = 0; j < 4; j++) {
       const l = scallop(j, 0), r = scallop(j + 1, 0);
       const a = [l[0], 2.102, 1.22], c = [r[0], 2.102, 1.22];
       quad(verts, a, l, r, c);
@@ -111,7 +107,7 @@ function awning(b, w, tint, dark) {
     if (!(i % 2)) gem(b, (x0 + x1) / 2, 1.965, 1.283, 0.041, butter);
   }
   for (const x of [w / 2, -w / 2]) {
-    b.tube(stripes.map(([z, y]) => [x, y, z]), 0.035, gold, { tseg: 14, rs: 5 });
+    b.tube(stripes.map(([z, y]) => [x, y, z]), 0.035, gold, { tseg: 10, rs: 4, outline: false });
     b.sphere(0.093, gold, { ...bead, x, y: 2.1, z: 1.22 });
   }
   b.cyl(0.05, 0.05, w + 0.08, wood, { y: 2.071, z: 1.18, rz: PI / 2, ...small });
@@ -119,8 +115,8 @@ function awning(b, w, tint, dark) {
 
 function wheel(b, x, z, tint) {
   const y = 0.436;
-  b.torus(0.37, 0.075, edge, { x, y, z, ry: PI / 2, ts: 15, rs: 5 });
-  b.torus(0.341, 0.047, oak, { x: x * 1.032, y, z, ry: PI / 2, ts: 15, rs: 4, outline: false });
+  b.torus(0.37, 0.075, edge, { x, y, z, ry: PI / 2, ts: 12, rs: 4 });
+  b.torus(0.341, 0.047, oak, { x: x * 1.032, y, z, ry: PI / 2, ts: 12, rs: 4, outline: false });
   for (let j = 0; j < 4; j++) b.box(0.061, 0.72, 0.053, plank, { x, y, z, rx: j * PI / 4, outline: false });
   b.cyl(0.12, 0.12, 0.29, tint, { x, y, z, rz: PI / 2, seg: 8 });
   b.cyl(0.066, 0.066, 0.318, gold, { x, y, z, rz: PI / 2, ...small });
@@ -222,26 +218,26 @@ function orchard(variant, rng) {
     const x = j ? sin(a) * r : 0.12, z = j ? cos(a) * r : -0.145;
     const y = j ? 2.73 + 0.85 * rng() : 3.89 + 0.36 * rng();
     if (j) b.tube([[0, 1.3 + j * 0.133, 0], [x * 0.7, y - 0.84, z * 0.7], [x, y, z]], 0.112,
-      bark, { tseg: 4, rs: 5 });
+      bark, { tseg: 4, rs: 5, outline: false });
     const w = j ? 0.93 + rng() * 0.38 : 1.72, h = j ? 0.69 + rng() * 0.23 : 1.05;
-    const spray = (u, v, t, k) => b.ico(1, 0, {
-      x: u, y: v, z: t, sx: w * k, sy: h * k, sz: w * k * 0.87, ry: a, detail: 1,
-      jitter: 0.084, seed: j * 0.17, flat: false, glow: variant ? 0 : 0.12,
+    const spray = (u, v, t, k, main = true) => b.ico(1, 0, {
+      x: u, y: v, z: t, sx: w * k, sy: h * k, sz: w * k * 0.87, ry: a, detail: main ? 1 : 0,
+      jitter: 0.084, seed: j * 0.17, flat: false, outline: main, glow: variant ? 0 : 0.12,
       colorFn: (px, py, pz) => colors[Math.min(4, Math.max(0, Math.floor(2.1 + (py - v) / (h * k) * 2.26 + sin(px * 7 + pz * 5) * 0.39)))],
     });
-    spray(x, y, z, 1);
-    spray(x + w * 0.55 * cos(a), y + h * 0.53, z - w * 0.53 * sin(a), 0.615);
+    spray(x, y, z, 1, true);
+    spray(x + w * 0.55 * cos(a), y + h * 0.53, z - w * 0.53 * sin(a), 0.615, false);
     if (!variant) {
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < 5; i++) {
         const t = a + (rng() - 0.5) * 2.44, k = (rng() - 0.5) * 1.21;
         const u = x + sin(t) * w * 0.94 * cos(k), v = y + sin(k) * h, l = z + cos(t) * w * 0.94 * cos(k);
-        daisy(b, u, v, l, t, 0.11 + rng() * 0.109, i % 3 === 0 ? rose : 0xffdfcf);
+        daisy(b, u, v, l, t, 0.12 + rng() * 0.11, i % 3 === 0 ? rose : 0xffdfcf);
       }
     } else if (j) {
-      for (let i = 0; i < 4; i++) {
-        const t = a + i * 0.72 - 1.08, k = 0.39 + 0.81 * rng(), f = 0.136 + rng() * 0.077;
+      for (let i = 0; i < 3; i++) {
+        const t = a + i * 0.96 - 0.96, k = 0.39 + 0.81 * rng(), f = 0.15 + rng() * 0.077;
         const u = x + sin(t) * w * 0.89 * cos(k), v = y - sin(k) * h, l = z + cos(t) * w * 0.89 * cos(k);
-        fruit(b, u, v, l, f, variant === 1 ? (i % 2 ? 0xff7623 : 0xffac2f) : (i % 2 ? 0xf84937 : 0xff7454), true);
+        fruit(b, u, v, l, f, variant === 1 ? (i % 2 ? 0xff7623 : 0xffac2f) : (i % 2 ? 0xf84937 : 0xff7454), true, false);
       }
     }
   }
@@ -285,23 +281,23 @@ function bed(veg, v, rng) {
   }
   if (veg) {
     for (let j = -1; j <= 1; j++) {
-      b.ico(1, 0x774337, { y: h + 0.016, z: j * 0.462, sx: 1.47, sy: 0.125, sz: 0.23, outline: false, detail: 1 });
+      b.ico(1, 0x774337, { y: h + 0.016, z: j * 0.462, sx: 1.47, sy: 0.125, sz: 0.23, outline: false, detail: 0 });
       for (let i = -3; i <= 3; i++) {
         const x = i * 0.372 + rng() * 0.06, y = h + 0.146 + rng() * 0.06, z = 0.446 * j + rng() * 0.064;
         const size = 0.136 + rng() * 0.064;
         if (v === 0) {
-          b.cyl(0.109, 0.057, 0.164, 0xff842f, { x, y: y - 0.045, z, ...small });
-        } else b.ico(size, v === 1 ? 0xffdaec : 0x9ec54a, { x, y, z, detail: 0, outline: false });
-        for (let k = 0; k < 4; k++) sprig(b, x, y + (v === 2 ? -0.091 : 0.057), z, (i + j) + k * 2.4,
+          b.cyl(0.109, 0.057, 0.164, 0xff842f, { x, y: y - 0.045, z, seg: 5, outline: false });
+        } else b.add(new THREE.OctahedronGeometry(size), v === 1 ? 0xffdaec : 0x9ec54a, { x, y, z, outline: false });
+        for (let k = 0; k < 3; k++) sprig(b, x, y + (v === 2 ? -0.091 : 0.057), z, (i + j) + k * 2.1,
           size * (v === 0 ? 1.46 : 1.15), k % 2 ? leaf : lime, v === 0 ? 1.07 : 0.73);
       }
     }
   } else {
-    for (let j = 0; j < 11; j++) {
-      b.ico(1, j % 2 ? 0x31774c : 0x669931, { x: (j - 5) * 0.194, z: (rng() - 0.5) * 0.3,
-        y: h + 0.081, sx: 0.372, sy: 0.25, sz: 0.33, detail: 0, outline: false });
+    for (let j = 0; j < 7; j++) {
+      b.ico(1, j % 2 ? 0x31774c : 0x669931, { x: (j - 3) * 0.31, z: (rng() - 0.5) * 0.3,
+        y: h + 0.081, sx: 0.44, sy: 0.25, sz: 0.35, detail: 0, outline: false });
     }
-    for (let j = 0; j < 5; j++) bouquet(b, (j - 2) * 0.42, h, sin(j * 3.8) * 0.12, v, 0.51 + rng() * 0.39, rng);
+    for (let j = 0; j < 4; j++) bouquet(b, (j - 1.5) * 0.54, h, sin(j * 3.8) * 0.12, v, 0.54 + rng() * 0.36, rng);
   }
   return b;
 }
@@ -355,9 +351,9 @@ export function buildVillage(W) {
         const y = W.ground(x, z), k = 0.75 + rng() * 0.55;
         details.ico(1, i % 2 ? 0x5ca541 : 0x75aa38, { x, y: y + 0.13, z, sx: k * 0.42, sy: k * 0.46, sz: k * 0.51,
           ry: h.rot, detail: 0, outline: false });
-        for (let j = 0; j < 4; j++) {
+        for (let j = 0; j < 3; j++) {
           const u = x + sin(j * 2.4) * 0.203, v = z + cos(j * 2.4) * 0.249;
-          daisy(details, u, y + 0.145 + rng() * 0.125 + 0.36 * k, v, h.rot + side * j * 0.53, 0.09 + rng() * 0.087, flowers[h.n % 3][j % 3]);
+          daisy(details, u, y + 0.145 + rng() * 0.125 + 0.36 * k, v, h.rot + side * j * 0.53, 0.105 + rng() * 0.087, flowers[h.n % 3][j % 3]);
         }
       }
     }
@@ -369,7 +365,7 @@ export function buildVillage(W) {
 // One translucent draw for the whole village. Each puff expands and
 // dissolves as it drifts, with a sunlit top edge and a soft violet base.
 export function chimneySteam(W) {
-  const geo = new THREE.SphereGeometry(1, 8, 6);
+  const geo = new THREE.IcosahedronGeometry(1, 0);
   const mat = new THREE.ShaderMaterial({
     uniforms: { uTime: U.uTime, uNight: U.uNight },
     transparent: true, depthWrite: false,

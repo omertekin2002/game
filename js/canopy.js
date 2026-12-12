@@ -19,7 +19,7 @@ const spring = {
 function limb(b, nodes, radius, scale) {
   const points = nodes.map(([x, y, z]) => new THREE.Vector3(x, y, z).multiplyScalar(scale));
   const curve = new THREE.CatmullRomCurve3(points);
-  const n = 3 * (points.length - 1), rs = 8;
+  const n = 2 * (points.length - 1), rs = 6;
   const tube = new THREE.TubeGeometry(curve, n, radius * scale, rs, false);
   const p = tube.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i <= n; i++) {
@@ -42,9 +42,9 @@ function limb(b, nodes, radius, scale) {
 function leaves() {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute([
-    0, 0, -0.13, -0.4, -0.08, 0.38, 0, -0.47, 1, 0.4, -0.08, 0.38, 0, 0.1, 0.45, 0, -0.21, 0.45,
+    0, 0, -0.13, -0.4, -0.08, 0.38, 0, -0.47, 1, 0.4, -0.08, 0.38,
   ], 3));
-  geo.setIndex([0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4, 0, 5, 1, 1, 5, 2, 2, 5, 3, 3, 5, 0]);
+  geo.setIndex([0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2]);
   geo.computeVertexNormals();
   return geo;
 }
@@ -71,12 +71,12 @@ export function canopy(b, lobes, H, bloom) {
       const py = y + r * (0.31 * rnd() - 0.24);
       // Scalloped lower hem. Per-vertex colour varies across the rim as
       // well as from bottom to top, so the tiers still read from above.
-      b.sphere(radius, 0, { x: px, y: py, z: pz, sy: 0.61, ws: 8, hs: 4,
+      b.sphere(radius, 0, { x: px, y: py, z: pz, sy: 0.61, ws: 6, hs: 4,
         colorFn: (x, y, z, nx, ny) => ny < -0.2 ? base : ny > 0.56 ? tips[i + 2] : bright ? light : middle });
       if (fringe && Math.abs(i) !== 2) fan(px, py - radius * 0.18, pz, angle, radius * 1.07);
       if (bloom) {
-        b.ico(radius * 0.29, i % 2 ? 0xffafbb : 0xfffaed, { x: px + Math.sin(angle) * radius * 0.78,
-          y: py + radius * 0.32, z: pz + Math.cos(angle) * radius * 0.78, detail: 0, glow: 0.26, outline: false });
+        b.add(new THREE.OctahedronGeometry(radius * 0.29), i % 2 ? 0xffafbb : 0xfffaed, { x: px + Math.sin(angle) * radius * 0.78,
+          y: py + radius * 0.32, z: pz + Math.cos(angle) * radius * 0.78, glow: 0.26, outline: false });
       }
     }
   }

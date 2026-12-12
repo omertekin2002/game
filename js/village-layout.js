@@ -105,7 +105,7 @@ export function villagePlan(W) {
       if (Math.abs(W.ground(a, b) - y) > 0.18) return;
     }
     const c = { kind: 'village', x, z, rot, r, rEye: r + 0.1, fixed: true, shape: tree ? 'circle' : 'obb',
-      hx, hz, y0: y - 0.12, y1: y + height * s, camTop: y + height * s };
+      hx, hz, y0: y - 0.12, y1: y + height * s, camTop: y + (kind === 'bench' ? 0.65 : height) * s };
     W.addDynamicCollider(c);
     const prop = { kind, x, z, rot, y, s, variant, c };
     props.push(prop);
