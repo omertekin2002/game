@@ -639,13 +639,21 @@ function pedestal() {
   return b.build();
 }
 
+// S-048: the leaf-flag that marks a `gap` gate's far side (debug realm sandbox_gates): a 1 m post with a green cloth
+function leafFlag() {
+  const b = new GB();
+  b.cyl(0.04, 0.05, 1.0, 0x8a5a30, { y: 0.5, seg: 6 });
+  b.box(0.04, 0.26, 0.42, 0x6cc04a, { y: 0.84, z: 0.23, outline: false });
+  return b.build();
+}
+
 const PROP_BUILDERS = {
   tree_round: () => treeRound(), tree_pine: () => treePine(false), tree_snow: () => treePine(true), tree_palm: () => treePalm(),
   bush: () => bush(), rock: () => rock(false), boulder: () => rock(true), stump: () => stump(),
   flowers: () => flowers(), grass: () => grassTuft(false), tallgrass: () => grassTuft(true), fern: () => fern(),
   pebble: () => pebble(), shell: () => shell(), crystal: () => crystal(), glowshroom: () => glowshroom(),
   fence: () => fence(), lamp: () => lamp(), sign: () => sign(), pot: () => pot(), well: () => well(), pedestal: () => pedestal(),
-  sunflower: () => sunflower(),
+  sunflower: () => sunflower(), leaf_flag: () => leafFlag(),
 };
 export function waymarkerModel() { return cache.waymarker || (cache.waymarker = waymarker()); }
 // material kind per type

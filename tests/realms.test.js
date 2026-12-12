@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'bun:test';
 import { PALETTES, REALMS, RECIPES, RealmWorld, generateRealm } from '../js/realms/index.js';
 import { REGIONS } from '../js/data.js';
-import { SANDBOX, SandboxWorld } from '../js/realms/recipes/sandbox.js';
+import { SANDBOX, SandboxWorld, GAP } from '../js/realms/recipes/sandbox.js';
 import { World } from '../js/world.js';
 import { perfLocations } from '../js/perf/locations.js';
 import { angDiff, TAU } from '../js/util.js';
@@ -12,6 +12,7 @@ import { worldAll } from './lib/world-cache.js';
 import { HOME_PORTALS } from '../js/content/portals.js';
 import PRINTS from './fixtures/world-prints.json';
 import SANDBOX_PRINT from './fixtures/realm-prints/sandbox.json';
+import GATES_PRINT from './fixtures/realm-prints/sandbox_gates.json';
 
 const SLOW = 30_000;
 
@@ -168,5 +169,45 @@ describe('sandbox', () => {
     expect(W.inArena(0, 0)).toBeNull();
     expect(W.regionAt(0, 0)).toBe(0);
     expect(W.colliders.length).toBe(13);
+  });
+});
+
+describe('sandbox_gates (S-048: the sandbox recipe\'s gap layout)', () => {
+  const W = generateRealm('sandbox_gates');
+
+  test('a hidden debug realm on the sandbox recipe with layout gap', () => {
+    expect(REALMS.sandbox_gates).toMatchObject({ kind: 'overworld', size: 64, recipe: 'sandbox', layout: 'gap', hidden: true, debug: true, parent: 'home', arrive: 'ground' });
+    expect(W).toBeInstanceOf(SandboxWorld);
+    expect([W.realm, W.size, W.airOver]).toEqual(['sandbox_gates', 64, true]);
+    expect(generateRealm('sandbox').airOver).toBeUndefined();   // the shipped sandbox keeps the plain walk gate
+  });
+
+  test('matches its frozen prints (tests/fixtures/realm-prints/sandbox_gates.json)', () => {
+    expect(realmPrint(W)).toEqual(GATES_PRINT);
+  });
+
+  test('layout: flat ground at h 1, platform A at h 4 and B at h 2 joined by nothing, one gap gate between them, a leaf-flag post on B', () => {
+    for (const [x, z] of [[0, 0], [0, 10], [-15, 8], [15, -8], [0, -20]]) expect(W.hAt(x, z)).toBeCloseTo(GAP.ground, 6);
+    for (let x = -11.5; x <= -4.5; x += 0.5) for (let z = -3.5; z <= 3.5; z += 0.5) {
+      expect(W.hAt(x, z)).toBeCloseTo(4, 6);
+      if (Math.abs(x + 8) <= 3 && Math.abs(z) <= 3) expect(W.walkable(x, z)).toBe(true);   // the top, short of its rim
+    }
+    for (let x = 4.5; x <= 11.5; x += 0.5) for (let z = -3.5; z <= 3.5; z += 0.5) expect(W.hAt(x, z)).toBeCloseTo(2, 6);
+    for (let x = -2.5; x <= 2.5; x += 0.5) expect(W.hAt(x, 0)).toBeCloseTo(1, 6);   // the gap itself: ground
+    expect(W.walkable(-3.5, 0)).toBe(false);   // A's east face is a cliff (no ramp: nothing carved up to it)
+    expect(W.carved).toBe(0);
+    expect(W.gates).toEqual([{ id: 'gap-ab', type: 'gap', x: 0, z: 0, rot: Math.PI / 2 }]);
+    expect(W.props.map((p) => [p.type, p.x, p.z, p.y])).toEqual([['leaf_flag', 10, 2.5, 2]]);
+    expect([W.deco, W.interact, W.chests, W.portals, W.colliders]).toEqual([[], [], [], [], []]);
+  });
+
+  test('spawns: the ground (reached, the arrival), A and B; A is not reached on foot', () => {
+    expect(Object.keys(W.spawns)).toEqual(['ground', 'a', 'b']);
+    expect(W.spawn).toBe(W.spawns.ground);
+    expect(W.spawns.a.y).toBeCloseTo(4, 6);
+    expect(W.spawns.b.y).toBeCloseTo(2, 6);
+    expect(W.unreachable).toEqual([]);
+    expect([W.isReached(W.reach, 0, 10, false), W.isReached(W.reach, -8, 0, false)]).toEqual([true, false]);
+    for (const v of REALMS.sandbox_gates.views) expect(W.walkable(v.x, v.z)).toBe(true);
   });
 });
