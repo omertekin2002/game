@@ -4,6 +4,64 @@ Dated close-out entries, newest first: the steps a milestone closed, its measure
 save size), its hours and its test results. Each `chore: close Mxx` and `perf: checkpoint n` step appends one entry in
 the format of [bible/charter.md#progress-template](bible/charter.md#progress-template).
 
+## 2026-12-12 · M06 Combat frameworks: archetypes, bosses, bestiary closed; perf checkpoint 1 (S-040 - S-047)
+
+- Steps: S-040 #164 (PR #165), S-041 #166 (PR #167), S-042 #169 (PR #170), S-043 #171 (PR #172), S-044 #173
+  (PR #174), S-045 #175 (PR #176), S-046 #177 (PR #178), S-047 #181 (this checkpoint); S-040 - S-046 are on `main`
+  (S-041 - S-046 through umbrella #168); splits: none; fallbacks used: none (the nine bestiary cards are painted)
+- Hours: +0 h this milestone (engine and a journal tab: no new play); cumulative 4.0 h (an estimate, as before S-078b);
+  INDEX target 4.0 h; CANON §11 bucket(s): none
+- Realms: shipped home, cloudbell (`hidden: false`, the owner's PR #180); still hidden sandbox (`debug: true`)
+- Machine: hardware WebGL for the first time (`INPAGE_GPU=1`: ANGLE on OpenGL ES 3.2, AMD Radeon RENOIR, the charter's
+  development laptop), 1920 × 1080, noon, dynamic resolution off, no menu open. Calls and triangles do not depend on
+  the GPU; GPU times are each view's best of two or three sweeps (the iGPU shares power with the CPU, and other agents'
+  test runs loaded it: a single run moved the same view by up to 5 ms)
+- Budgets (worst view per realm, FP / TP): home: calls main 196/200, total 230/229; tris main 0.96 M/0.96 M, total
+  1.08 M/1.09 M (all `arena-woods-S`); main-pass GPU median 7.3/7.3 ms (`woods-S`), 90th percentile 7.6/9.1 ms
+  (`woods-S` / `arena-peaks-N`), median view 5.3/5.8 ms; 59-62 fps in all 72 views. cloudbell (`realm` suite,
+  `perf.views`): calls main 72/80, total 91/94; tris main 0.29 M/0.31 M, total 0.41 M/0.43 M. sandbox: calls main
+  25/34, total 34/39; tris total 0.08 M/0.10 M. Every view is within budget, so nothing was fixed
+  - The WP7 sweep (`wp7-sweep`, 9 places × 4 directions per camera): against M01, FP `arena-peaks-W` is 195 main calls
+    (200), and FP `arena-woods-S`'s main-pass triangles are 0.96 M (1.05 M, over the 1.0 M target then): the owner's
+    perf commit `7e04098` (terrain index LOD, welded scatter, cached LOD proxies) paid for the art pass `0776d89`
+  - Boss fights (`bosses-perf`, new: `fight(t, id, 6)` with `G.debug.seed(3)`, 30 s = 1,800 steps each, Pip still and
+    watching, one frame in 15 drawn): worst frame calls main / total, tris total: Grumble Shroom FP 64/97, 0.49 M; TP
+    68/91, 0.50 M (12 and 11 tells, two summoned Shroomlets); Frostbun FP 195/227, 0.78 M; TP 62/81, 0.26 M; Captain
+    Pinch FP 197/227, 0.85 M; TP 194/218, 0.86 M. `Boss.update` CPU per step: median 0.0 ms and p95 0.1 ms
+    (`performance.now` steps 0.1 ms in the page), mean 0.014-0.027 ms, worst single step 6.0 ms (Grumble Shroom, FP)
+  - Journal (`wp6-heavy`, new: act1-bloomed, 600 real frames per tab, HUD CPU = `ui.frame` + `ui.menuInput`): Quests,
+    Items, Bestiary and Lore each p50 0.0-0.1 ms, p95 0.2 ms, max 0.3-0.4 ms; long tasks 0 on every tab
+  - genMs (`bun`, six in a row): home `generateWorld(7151)` 343 ms cold, 166 ms warm (median of five); cloudbell
+    `generateRealm('cloudbell')` 8.3 ms cold, 4.2 ms warm; in the page 3.8-9.3 ms
+  - swap (hardware WebGL, `realms.last.ms`): home → cloudbell 730 / 761 ms (world 371 / 422 ms, warm-up 324 / 316 ms;
+    within the charter's 1.5 s, over the 0.5 s desktop figure M03 and M04 quoted from the bible); cloudbell → home
+    (resident parent) 27 / 33 ms; home → sandbox 61 / 61 ms; sandbox → home 28 / 30 ms. Memory back to 341
+    geometries, 50 textures, 50 scene children after each round trip
+- Precache: core 26.1 MB (538 files, limit 30.0 MB; `node tools/build-pages.mjs`: 540 site files); bundles sandbox
+  2.8 KB (cloudbell has no bundle: its art ships in core)
+- Save: v8 (no bump in M06: S-046's `S.bestiary` was already in v8); fixture `act1-bloomed` 0.66 KB compact (895 B
+  as stored)
+- Tests (local, one `agentctl heavy` each): bun test 550 pass (11.5 s); pwa pass (195 s, the build as above); smoke
+  pass (75 s); playthrough pass (175 s); in-page (software WebGL) `story` 10/10, `bosses` 5/5, `species` 11/11,
+  `journal` 15/15, `journal-layout` 5/5 (188 s together), `wp5` 34/34 (35 s); on the GPU at 1920 × 1080 `wp7-sweep`
+  1/1 (four sweeps, 118-234 s), `bosses-perf` 1/1 (10 s), `wp6-heavy` 3/3 (53 s), `realm` 18/18 (15 s); the two new heavy
+  tests pass in software WebGL at 1280 × 720 too (`wp6-heavy` 3/3 in 221 s, `bosses-perf` 1/1 in 10 s); chapters `sandbox`
+  pass (25 s; M06 added none). The rest of the CI matrix is gated by CI on the close-out PR
+- Art: no brief batch scheduled (the next is S-063); assets added none
+- Notes: reconciliations R1 (creatures `#bestiary`: `S.bestiary = { <key>: n }`), R2 (creatures: `card_boss_shroom`,
+  `card_boss_crab`, `card_boss_frost`) and R18 (systems `#journal`: Clover's crayon tip after the first poof or calm)
+  applied; creatures gains `### The six home species (shipped)` with an `enemy-<name>` anchor and a `####` entry per
+  species (charter's links to them now resolve). ARCHITECTURE gains §10.7 "How to add a species" and §10.8 "How to add
+  a boss"; DESIGN §14 gains a Checkpoint 1 column. `tests/inpage.mjs` gains `INPAGE_GPU=1` (hardware WebGL; CI stays on
+  SwiftShader), `INPAGE_JSON=1` (the results file on a pass) and `INPAGE_OPTS` (a heavy suite's options), and logs
+  the WebGL renderer. Owner commits off the plan since M04, which moved these numbers: `7e04098` (boot, worldgen,
+  shader, CPU and UI perf: terrain index LOD, cached LOD proxies, the shadow-map cache, the pause-menu render hold,
+  dynamic resolution), `c321b80` (a test purge: `bun test` 800 → 529 tests, `tests/docs.test.js` and
+  `dialogue-port.test.js` deleted, so the docs test and its `ALLOW_PENDING` list are gone), `4d06d90` (CI trimmed to 8 jobs; the sandbox chapter
+  left CI) and `0776d89` (Nori's sky ride, Cloudbell Gardens, the village market and a storybook art pass, held under 200k
+  triangles by `eddcc4a`). The checkpoint's GPU figures are the first on hardware; M03 and M04's swap times were
+  software WebGL
+
 ## 2026-12-05 · M04 Realm engine II: saves, conditions, portals, palettes, bundles, chapters closed (S-024 - S-031)
 
 - Steps: S-024 #101 (PR #102), S-025 #103 (PR #104), S-026 #149 (PR #150), S-027 #152 (PR #153), S-028 #154 (PR #155),
