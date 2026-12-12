@@ -213,11 +213,19 @@ describe('apply(S, effects): each effect does its thing and returns its event', 
       expect(S.items.spoon).toBe(999);
     } finally { removeItems(['test_bun']); }
   });
-  test('give: of a beat item also pushes ITEM_BEAT, once; the first tool is equipped', () => {
+  test('give: of a beat item also pushes ITEM_BEAT, once; the first tool is equipped and its ability applied (S-048)', () => {
     const S = save();
-    expect(apply(S, 'give:lantern')).toEqual([{ ev: 'itemGet', id: 'lantern', n: 1 }, { ev: 'ITEM_BEAT', id: 'lantern' }]);
-    expect(apply(S, 'give:lantern')).toEqual([{ ev: 'itemGet', id: 'lantern', n: 0 }]);   // already owned: no beat
-    expect([S.items.lantern, S.flags.equip, holds(S, 'item:lantern')]).toEqual([1, 1, true]);
+    expect(holds(S, 'ability:lantern')).toBe(false);
+    expect(apply(S, 'give:lantern')).toEqual([{ ev: 'itemGet', id: 'lantern', n: 1 }, { ev: 'ability', id: 'lantern' }, { ev: 'ITEM_BEAT', id: 'lantern' }]);
+    expect(apply(S, 'give:lantern')).toEqual([{ ev: 'itemGet', id: 'lantern', n: 0 }]);   // already owned: no beat, no new ability
+    expect([S.items.lantern, S.flags.equip, holds(S, 'item:lantern'), S.abilities.lantern, holds(S, 'ability:lantern')]).toEqual([1, 1, true, true, true]);
+  });
+  test('ability: atoms of the derived abilities compute (S-048): sword2 / sword3 from the sword level, boat from flag ch14', () => {
+    expect(['ability:sword2', 'ability:sword3', 'ability:boat'].map((a) => holds(save(), a))).toEqual([false, false, false]);
+    expect(['ability:sword2', 'ability:sword3'].map((a) => holds(save({ swordLevel: 2 }), a))).toEqual([true, false]);
+    expect(['ability:sword2', 'ability:sword3'].map((a) => holds(save({ swordLevel: 3 }), a))).toEqual([true, true]);
+    expect(holds(save({ abilities: { sword2: true } }), 'ability:sword2')).toBe(false);   // derived: a stored value is ignored
+    expect(holds(save({ flags: { ch14: true } }), 'ability:boat')).toBe(true);
   });
   test('give: of a view item stores nothing: potions and the sword stay in their v6 fields', () => {
     const S = save({ potions: 2 });

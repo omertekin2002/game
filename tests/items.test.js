@@ -48,23 +48,24 @@ describe('the registry', () => {
 });
 
 describe('give / take / has / count', () => {
-  test('give caps at the stack and returns { added, beat }; the beat plays only for a new item', () => {
+  test('give caps at the stack and returns { added, beat, ability }; the beat plays only for a new item', () => {
     const S = save();
-    expect(give(S, 'lantern')).toEqual({ added: 1, beat: true });
-    expect(give(S, 'lantern', 3)).toEqual({ added: 0, beat: false });
+    expect(give(S, 'lantern')).toEqual({ added: 1, beat: true, ability: 'lantern' });   // S-048: the tool's ability, once
+    expect(S.abilities).toEqual({ lantern: true });
+    expect(give(S, 'lantern', 3)).toEqual({ added: 0, beat: false, ability: null });
     expect([S.items.lantern, count(S, 'lantern'), has(S, 'lantern')]).toEqual([1, 1, true]);
     addItems([{ id: 'test_bun', kind: 'consumable', stack: 5 }]);
     try {
-      expect(give(S, 'test_bun', 3)).toEqual({ added: 3, beat: false });
-      expect(give(S, 'test_bun', 4)).toEqual({ added: 2, beat: false });
+      expect(give(S, 'test_bun', 3)).toEqual({ added: 3, beat: false, ability: null });
+      expect(give(S, 'test_bun', 4)).toEqual({ added: 2, beat: false, ability: null });
       expect(count(S, 'test_bun')).toBe(5);
     } finally { removeItems(['test_bun']); }
   });
   test('give refuses a view item and a bad count; an unknown id is stored with the save\'s 999 cap', () => {
     const S = save({ potions: 1 });
-    expect([give(S, 'potion'), give(S, 'sword'), give(S, 'seed_woods'), give(S, 'lantern', 0), give(S, 'lantern', 1.5)]).toEqual(Array(5).fill({ added: 0, beat: false }));
+    expect([give(S, 'potion'), give(S, 'sword'), give(S, 'seed_woods'), give(S, 'lantern', 0), give(S, 'lantern', 1.5)]).toEqual(Array(5).fill({ added: 0, beat: false, ability: null }));
     expect([S.items, S.potions, S.swordLevel, S.seeds.woods]).toEqual([{}, 1, 1, 0]);
-    expect(give(S, 'spoon', 1200)).toEqual({ added: 999, beat: false });
+    expect(give(S, 'spoon', 1200)).toEqual({ added: 999, beat: false, ability: null });
     expect(count(S, 'spoon')).toBe(999);
   });
   test('take works only for consumable and delivery items (tone rule 7) and returns the number taken', () => {
@@ -88,7 +89,7 @@ describe('give / take / has / count', () => {
   test('the stack cap is applied when read, never by rewriting the save', () => {
     const S = save({ items: { lantern: 3 } });
     expect([count(S, 'lantern'), has(S, 'lantern'), S.items.lantern]).toEqual([1, true, 3]);
-    expect(give(S, 'lantern')).toEqual({ added: 0, beat: false });
+    expect(give(S, 'lantern')).toEqual({ added: 0, beat: false, ability: 'lantern' });   // an owned tool still applies a missing ability
     expect(S.items.lantern).toBe(3);
   });
   test('owned: stored items with a count, then view items with a count whose show condition holds, in registry order', () => {
