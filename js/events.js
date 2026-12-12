@@ -19,7 +19,7 @@ export const EV = {
   ITEM_GET: 'itemGet',          // itemGet              { built, portrait, kind }
   ITEM_DONE: 'itemDone',        // itemGet onDone       the ITEM_GET payload object { built, portrait, kind }
   INTERACT: 'interact',         // interact             { kind, target }
-  TOOL: 'tool',                 // useTool (S-035b)     { id }  the tool a press of `tool` used (the context tool, else the equipped one)
+  TOOL: 'tool',                 // useTool (S-035b)     { id, gate? }  the tool a press of `tool` used (the context tool, else the equipped one); gate: the S-048 gate it opened
   TALK_START: 'talkStart',      // talkTo / intro       { npc }
   TALK_END: 'talkEnd',          // talkTo / intro       { npc }
   SHOP_OPEN: 'shopOpen',        // talkTo (Miso)        {}

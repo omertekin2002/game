@@ -487,7 +487,11 @@ export const CombatMixin = {
       T.hits++; T.hitT = this.time;
       this.fx.leaves(p.x, p.y - 0.2, p.z, 6, [0xb05ab8, 0xc77ad0, 0x9a4aa6]);
       sfx('hit', { x: p.x, y: p.y, z: p.z, vol: 0.6 });
-      if (T.hits >= g.hits) this.cutThorn(T);
+      if (T.hits >= g.hits) {
+        // S-048: through the gate registry (gates-mod.js openGate: the flag, then GATE_OPEN.thornvine = cutThorn, a save)
+        const gate = this.gateById ? this.gateById(o.id) : null;
+        if (gate && this.openGate) this.openGate(gate); else this.cutThorn(T);
+      }
     }
   },
   /** a ring cut for good: it withers (scenery), stops blocking, and the gate flag is saved. instant: from the save (no

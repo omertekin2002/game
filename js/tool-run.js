@@ -4,8 +4,9 @@
 // `emit: item` shows the item being held up.
 //  TOOL_USE: id → { use(game), hold?(game, dt), release?(game) }, filled by registerTool (S-057 adds the Lantern's).
 //  useTool: the press. The tool is the context one first (game.toolTarget: a gate object whose `needs` names an owned
-//    tool, filled by S-048's gates), else the equipped one. No tool, or one with no handler yet: nothing happens (no
-//    sound, no toast). Otherwise its use runs and EV.TOOL { id } fires.
+//    tool, filled by S-048's gates), else the equipped one. A context gate (toolTarget.gate, js/gates-mod.js: its need
+//    holds) opens through game.openGate and EV.TOOL { id: its tool or null, gate } fires. Otherwise: no tool, or one
+//    with no handler yet: nothing happens (no sound, no toast); else its use runs and EV.TOOL { id } fires.
 //  toolFrame: while `tool` stays held after a press, the tool's hold(game, dt) runs each frame; its release(game) runs
 //    once when the button comes up or gameplay stops (a menu, dialogue, a cutscene).
 //  itemGetFor(id): the shipped item-get (interact.js itemGet) for a registered item: builtFor(id) (ITEM_MODELS, else a
@@ -56,6 +57,13 @@ export const ToolMixin = {
   },
   /** the tool press → the id used, or null when nothing happened */
   useTool() {
+    const tt = this.toolTarget;
+    if (tt && tt.gate && this.openGate) {
+      const id = typeof tt.needs === 'string' ? tt.needs : null;
+      if (!this.openGate(tt.gate)) return null;
+      this.events.emit(EV.TOOL, { id, gate: tt.gate.id });
+      return id || tt.gate.type;
+    }
     const id = this.activeTool(), h = id && TOOL_USE[id];
     if (!h) return null;
     this.toolHeld = id;

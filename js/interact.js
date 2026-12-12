@@ -190,6 +190,7 @@ export const InteractMixin = {
     if (t.kind === 'skybell') return this.skyride.board();
     if (t.kind === 'market') return this.market.use(o);
     if (t.kind === 'portal') return this.usePortal(o);
+    if (t.kind === 'gate') return this.openGate(o);   // S-048: a gate object with a Use verb (gates-mod.js)
     this.faceSubject(t.px ?? t.x, t.py ?? (t.y ?? pl.pos.y) + 0.8, t.pz ?? t.z); // FP eases onto the aim point (NPC face, sign board, lid…)
     this.events.emit(EV.INTERACT, { kind: o instanceof NPC ? (o.def.shop ? 'shop' : 'npc') : o instanceof Boss ? 'guardian' : t.kind === 'reason' || t.kind === 'pouch' ? t.kind : o.kind, target: o });
     if (o instanceof NPC) return this.talkTo(o);

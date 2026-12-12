@@ -3,7 +3,7 @@
 // the walk grid and the collider hash live in world-collide.js.
 import { RNG, makeNoise, clamp, lerp, smoothstep, sampleSpline, distToSeg, len2, angDiff, TAU, hash2 } from './util.js';
 import { REGION, SIGNS, DOOR_LINES, SECRETS } from './data.js';
-import { THORNS, THORN_RING } from './gates.js';
+import { THORNS, THORN_RING, thornGates } from './gates.js';
 import { world as TW } from './tune.js';
 import { WorldCollide, shapeDist, TERRAIN_BASE, CellGrid } from './world-collide.js';
 import { SIZE } from './world-const.js';   // the home island's grid size: the default when no dims.size is given
@@ -66,6 +66,7 @@ export class World {
     this.secrets = [];    // the landmark keepsakes (placeSecrets, a post-pass)
     this.reasons = [];    // the Catchers' kind reasons by their arenas (placeReasons, a post-pass)
     this.thorns = [];     // thornvine rings round small gem caches (placeThorns, a post-pass)
+    this.gates = [];      // S-048 gate object records { id, type, x, z, rot, flag? } (js/gates.js; js/gates-mod.js runs them)
     this.portalAnchors = [];   // the home portals' records (placePortals, a post-pass, S-026)
     this.portals = [];    // every pass's portal records, assembled at the end of generate() (S-026)
     this.carved = 0;
@@ -2060,6 +2061,8 @@ export class World {
       if (p) out.push({ id: T.id, region: T.region, kind: 'thornvine', x: p.x, y: this.hAt(p.x, p.z), z: p.z, solid: { r: THORN_RING.r, h: THORN_RING.h }, cache: { gems: T.gems } });
     }
     this.thorns = out;
+    // S-048: the rings are W.gates records of type thornvine with their shipped flags (not part of any print)
+    this.gates = this.gates.filter((g) => g.type !== 'thornvine').concat(thornGates(out));
   }
 
   /** the home portals' places (S-026; docs/roadmap/bible/atlas-home.md #placePortals, pass row 3): W.portalAnchors =
