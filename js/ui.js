@@ -18,7 +18,7 @@ import { iconHtml, iconUrl, preloadIcons } from './hud/icons.js';
 import { Feedback, sty } from './hud/feedback.js';
 import { uiSfx } from './hud/sound.js';
 import { Feed, Notices, Coach, KeyHints, hudMem } from './hud/notify.js';
-import { Compass, Minimap, MapCard, navMarkers, objective, placeWaypoint } from './hud/nav.js';
+import { Compass, Minimap, MapCard, navMarkers, objective, placeWaypoint, markerStore } from './hud/nav.js';
 import { MenuList, SettingsCard, ControlsCard, Nav } from './hud/menus.js';
 import { trackerHtml } from './hud/tracker.js';
 import { Journal } from './hud/journal.js';
@@ -504,7 +504,7 @@ export class UI {
   markerKey(W, S, o) {
     let b = 0, i = 0;
     for (const id of SEED_ORDER) { b |= ((S.bosses && S.bosses[id] ? 1 : 0) | ((S.seeds && S.seeds[id]) | 0) << 1) << (i * 3); i++; }
-    const wp = S.waypoint;
+    const wp = markerStore(S, W).waypoint;
     return (o ? o.id + ',' + o.x + ',' + o.z + ',' + (o.short || o.text || '') : '') + '|' + b + '|' + (wp ? wp.x + ',' + wp.z : '') + '|' + (W ? W.realm || 'home' : '');
   }
   /** the low-HP heart beat: a Web Animation on each low heart's transform (a compositor layer, .heart.low in
@@ -609,6 +609,7 @@ export class UI {
 
   // ---------------------------------------------------------------- minimap & map
   setMap(mapCanvas, W) {
+    if (this.mapCard) this.mapCard.ctx = null; // release the previous realm and its canvas
     this.mapImg = mapCanvas;
     this.minimap.setMap(mapCanvas, W);
     this.W = W;
@@ -632,13 +633,14 @@ export class UI {
     this.menu = 'map';
     this.journal.loadCover();                 // (its Field Notes tab: the cover starts loading)
     this.showOverlay(this.mapEl, true);
-    const g = G.game, v = G.view;
+    const g = G.game, v = G.view, garden = this.W.realm === 'cloudbell';
+    $('.mhead h2', this.mapEl).textContent = garden ? this.W.R.name : 'Starseed Isle';
     this.obj = objective(this.W, S, pl, g && g.npcs);
     navMarkers(this.W, S, this.markers, this.obj);
-    this.mapCard.open({ mapImg: this.mapImg, labels: this.regionLabels, W: this.W, S, pl: { x: pl.x, z: pl.z }, facing: g ? g.player.facing : facing, viewYaw: facing, halfFov: v ? (v.fovH * Math.PI) / 360 : 0.8, list: this.markers.slice(), obj: this.obj });
+    this.mapCard.open({ mapImg: this.mapImg, labels: garden ? [] : this.regionLabels, W: this.W, S, pl: { x: pl.x, z: pl.z }, facing: g ? g.player.facing : facing, viewYaw: facing, halfFov: v ? (v.fovH * Math.PI) / 360 : 0.8, list: this.markers.slice(), obj: this.obj });
     const L = [['icon_tree', '✿', 'Great Tree'], ['icon_woods', '!', 'Guardian'], ['icon_shop', '$', 'Miso\'s shop'], ['icon_chest', '▣', 'Chest found'], ['icon_waypoint', '★', 'Your marker']];
-    $('.legend', this.mapEl).innerHTML = L.map(([k, f, n]) => `<span>${iconHtml(k, f, 'lico')}${esc(n)}</span>`).join('');
-    $('.mtrack', this.mapEl).innerHTML = trackerHtml(this.W, S);
+    $('.legend', this.mapEl).innerHTML = garden ? esc(this.obj.text) : L.map(([k, f, n]) => `<span>${iconHtml(k, f, 'lico')}${esc(n)}</span>`).join('');
+    $('.mtrack', this.mapEl).innerHTML = garden ? '' : trackerHtml(this.W, S);
     const dev = deviceKind();
     $('.mhint', this.mapEl).innerHTML = fmtKeys(dev === 'touch' ? 'Tap the map to drop a marker · tap it again to remove it' : dev === 'pad' ? '{move} move · {ok} drop a marker · {tabNext} Field Notes · {back} close' : 'Click to drop a marker (click it again to remove) · {map} close', { html: true });
     uiSfx('uiOpen');
@@ -1046,6 +1048,8 @@ export class UI {
     this.menu = null;
     for (const o of [this.pauseEl, this.mapEl, this.settingsEl, this.controlsEl, this.logEl, this.journalEl]) if (o.classList.contains('show') || !o.classList.contains('hidden')) this.showOverlay(o, false);
     if (m === 'settings') this.settingsCard.hide();
+    if (m === 'skyride') this.rideMenu.close();
+    if (m === 'fitting') this.fitting.close();
     if (m === 'journal') {
       this.journal.hide();
       const from = this.journalFrom; this.journalFrom = null;
@@ -1060,7 +1064,11 @@ export class UI {
   }
   menuInput(input) {
     const m = this.menu, dt = frameDt();          // the real frame time: slider repeat and the map cursor run at any refresh rate
-    if (m === 'pause') {
+    if (m === 'fitting') {
+      this.fitting.input(input, dt);
+    } else if (m === 'skyride') {
+      this.rideMenu.input(input, dt);
+    } else if (m === 'pause') {
       const nav = input.menuNav();
       if (nav) this.pauseList.move(nav);
       if (input.menuPressed('attack') || input.menuPressed('interact') || input.menuPressed('jump')) this.pauseList.pick();

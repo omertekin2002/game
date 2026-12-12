@@ -2,13 +2,15 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GB } from './toon.js';
+import { treeRound, treePine, treePalm } from './grove.js';
+import { mushroomGills, crownJewels, iceSpire, beaconTrim, millTrim } from './landmark-art.js';
 import { TAU, hash2 } from './util.js';
 import { world as TW } from './tune.js';
 
-// WP9: canopy undersides darken 18 % where the normal points down (sells volume when you look up from under a tree)
-const shade = (dark, light, under = 0) => {
+// Baked gradients following the surface normal.
+const shade = (dark, light) => {
   const a = new THREE.Color(dark), b = new THREE.Color(light), c = new THREE.Color();
-  return (x, y, z, nx, ny) => { c.copy(a).lerp(b, Math.min(1, Math.max(0, ny * 0.55 + 0.5))); if (under && ny < -0.3) c.multiplyScalar(1 - under * Math.min(1, (-0.3 - ny) / 0.4)); return c.getHex(); };
+  return (x, y, z, nx, ny) => { c.copy(a).lerp(b, Math.min(1, Math.max(0, ny * 0.55 + 0.5))); return c.getHex(); };
 };
 function star(r1, r0, n = 5) {
   const s = new THREE.Shape();
@@ -68,80 +70,6 @@ export function heartShape(s = 1) {
 }
 
 // ---------------------------------------------------------------- nature
-function treeRound() {
-  const b = new GB();
-  b.cyl(0.26, 0.4, 2.3, 0x8a5a32, { y: 1.15, seg: 10 });
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * TAU + 0.4;
-    b.sphere(0.24, 0x7a4b2a, { x: Math.sin(a) * 0.35, y: 0.1, z: Math.cos(a) * 0.35, sx: 1, sy: 0.6, sz: 1.6, ry: a, ws: 6, hs: 4 });
-  }
-  const leaf = shade(0x4f8f30, 0x9ad04e, 0.18);
-  b.sphere(1.45, 0, { y: 3.35, colorFn: leaf, ws: 12, hs: 9 });
-  const blobs = [[1.0, 2.95, 0.2, 1.05], [-1.0, 3.0, 0.3, 1.0], [0.2, 2.9, 1.0, 1.0], [-0.3, 3.05, -1.0, 1.05], [0.75, 3.75, -0.5, 0.9], [-0.6, 3.9, 0.55, 0.9], [0.1, 4.3, 0.1, 0.85]];
-  for (const [x, y, z, r] of blobs) b.sphere(r, 0, { x, y, z, colorFn: leaf, ws: 11, hs: 8 });
-  // leaf highlight marks
-  for (let i = 0; i < 9; i++) {
-    const a = i * 2.4, yy = 3.0 + (i % 3) * 0.55;
-    const rr = 1.55 - (i % 3) * 0.25;
-    b.add(new THREE.OctahedronGeometry(0.18, 0), 0xb8e070, { x: Math.sin(a) * rr, y: yy, z: Math.cos(a) * rr, sx: 1.4, sy: 0.45, sz: 0.9, ry: a, rx: 0.4, outline: false });
-  }
-  return b.build();
-}
-// WP9: skirts raised so the eye passes under them (lowest underside 1.95 m × s, ≥ 1.55 m at the smallest scale) with
-// bare trunk below, as in tree_pine.png; 6.1 m tall (declared in world.js DECL)
-function treePine(snow) {
-  const b = new GB();
-  b.cyl(0.17, 0.32, 2.5, 0x7a4b2a, { y: 1.25, seg: 7 });
-  const tiers = [[1.6, 1.9, 2.9], [1.32, 1.75, 3.85], [1.02, 1.55, 4.7], [0.68, 1.3, 5.45]];
-  const side = shade(0x2f6a35, 0x5e9e45), under = new THREE.Color(0x3d7a3e).getHex();
-  const green = (x, y, z, nx, ny, nz) => (ny < -0.6 ? under : side(x, y, z, nx, ny, nz));   // a lit-looking skirt underside
-  tiers.forEach(([r, h, y], i) => {
-    b.cone(r, h, 0, { y, seg: 9, colorFn: green, ry: i * 0.35 });
-    if (snow) {
-      b.cone(r * 0.82, h * 0.5, 0xf6faff, { y: y + h * 0.27, seg: 9, ry: i * 0.35 + 0.17, s: 1.02 });
-      // drips of snow along the rim
-      for (let k = 0; k < 5; k++) {
-        const a = (k / 5) * TAU + i;
-        b.add(new THREE.IcosahedronGeometry(0.16 * r, 0), 0xf6faff, { x: Math.sin(a) * r * 0.62, y: y - h * 0.05, z: Math.cos(a) * r * 0.62, sy: 0.7, outline: false });
-      }
-    }
-  });
-  return b.build();
-}
-function treePalm() {
-  const b = new GB();
-  const segs = 7;
-  let x = 0, y = 0;
-  const pts = [];
-  for (let i = 0; i < segs; i++) {
-    const t = i / segs;
-    const nx = Math.sin(t * 1.4) * 0.9, ny = i * 0.68;
-    pts.push([nx, ny]);
-  }
-  for (let i = 0; i < segs; i++) {
-    const [px, py] = pts[i];
-    const nxt = pts[i + 1] || [px + 0.15, py + 0.68];
-    const ang = Math.atan2(nxt[0] - px, nxt[1] - py);
-    const r = 0.24 - i * 0.012;
-    b.cyl(r * 0.92, r, 0.72, i % 2 ? 0x9a6434 : 0xb27a44, { x: px, y: py + 0.36, rz: -ang, seg: 7 });
-    b.torus(r * 0.95, 0.05, 0x8a5a30, { x: px + Math.sin(ang) * 0.05, y: py + 0.05, rx: Math.PI / 2, rz: -ang, ts: 7, rs: 3, outline: false });
-    x = px; y = py;
-  }
-  const top = [pts[segs - 1][0] + 0.15, segs * 0.68];
-  const leafC = shade(0x4a8f2a, 0x9cd84e);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * TAU + 0.2;
-    const droop = 0.35 + (i % 2) * 0.2;
-    // two-segment drooping frond
-    b.sphere(0.5, 0, { x: top[0] + Math.sin(a) * 0.75, y: top[1] + 0.12, z: Math.cos(a) * 0.75, sx: 0.42, sy: 0.08, sz: 1.6, ry: a, rx: droop * 0.6, colorFn: leafC, ws: 8, hs: 4 });
-    b.sphere(0.45, 0, { x: top[0] + Math.sin(a) * 1.7, y: top[1] - 0.35, z: Math.cos(a) * 1.7, sx: 0.36, sy: 0.07, sz: 1.3, ry: a, rx: droop * 1.6, colorFn: leafC, ws: 8, hs: 4 });
-  }
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * TAU;
-    b.sphere(0.17, 0x7a4a26, { x: top[0] + Math.sin(a) * 0.2, y: top[1] - 0.2, z: Math.cos(a) * 0.2, ws: 8, hs: 4 });
-  }
-  return b.build();
-}
 function bush() {
   const b = new GB();
   const leaf = shade(0x4a8a30, 0x96cc4c);
@@ -739,7 +667,7 @@ export function propModel(type) {
 // ---------------------------------------------------------------- village buildings
 function windowRound(b, x, y, z, r, ry = 0) {
   b.torus(r, r * 0.22, 0x8a5a30, { x, y, z, ry, ts: 12, rs: 4 });
-  b.cyl(r, r, 0.04, 0xffe7a0, { x, y, z, rx: Math.PI / 2, rz: 0, ry, seg: 12, glow: 0.35, outline: false });
+  b.cyl(r, r, 0.04, 0xffca71, { x, y, z, rx: Math.PI / 2, ry, order: 'YXZ', seg: 12, glow: 0.91, outline: false });
   b.box(r * 2, 0.05, 0.05, 0x8a5a30, { x, y, z: z + Math.cos(ry) * 0.03, ry, outline: false });
   b.box(0.05, r * 2, 0.05, 0x8a5a30, { x, y, z: z + Math.cos(ry) * 0.03, ry, outline: false });
 }
@@ -827,28 +755,112 @@ function plaque(b, x, y, z) {
   b.cyl(0.13, 0.13, 0.04, 0xc88a4a, { x, y, z, rx: Math.PI / 2, seg: 10 });
   b.sphere(0.06, 0x7cc048, { x: x - 0.02, y: y + 0.01, z: z + 0.025, sx: 1.4, sy: 0.6, sz: 0.3, rz: 0.6, ws: 6, hs: 4, outline: false });
 }
+// A relieved arch, inset diadem, studs and long iron hinges. The gallery
+// windows and their parallax cards still sit in their original wall planes.
+function doorTrim(b, z, y) {
+  const chestnut = 0x6a3632, metal = 0x47334a, brass = 0xf7bd59;
+  b.torus(0.505, 0.068, chestnut, { z, y, arc: Math.PI, rs: 5, ts: 13 });
+  for (const side of [-1, 1]) {
+    b.box(0.135, y - 0.38, 0.135, chestnut, { x: side * 0.508, y: y / 2 + 0.19, z });
+    for (const h of [0.49, y - 0.02]) b.box(0.18, 0.09, 0.18, 0xd59751, { x: side * 0.508, y: h, z, outline: false });
+  }
+  for (const h of [0.65, 1.42]) {
+    b.box(0.35, 0.07, 0.04, metal, { x: -0.32, y: h, z: z + 0.043, outline: false });
+    for (const x of [-0.42, -0.2]) b.sphere(0.027, brass, { x, y: h, z: z + 0.077, ws: 5, hs: 3, outline: false });
+  }
+  b.cyl(0.184, 0.184, 0.06, 0x325366, { z: z + 0.012, y, rx: Math.PI / 2, seg: 12 });
+  b.torus(0.175, 0.022, brass, { z: z + 0.048, y, ts: 12, rs: 4, outline: false });
+  b.shape(star(0.128, 0.063), 0.02, 0xffde85, { y, z: z + 0.052, glow: 0.75, outline: false });
+}
+
+function chimney(b, x, z, bottom, top) {
+  const step = (top - bottom) / 5;
+  for (let i = 0; i < 5; i++) {
+    const y = bottom + (i + 0.5) * step;
+    b.cyl(0.267, 0.287, step, i % 2 ? 0xb96b54 : 0xcf8864, { x, z, y, seg: 8, ry: i % 2 ? 0.21 : 0, outline: false });
+  }
+  b.cyl(0.33, 0.34, 0.14, 0x88534a, { x, z, y: top, seg: 8 });
+  b.cyl(0.238, 0.238, 0.03, 0x543345, { x, z, y: top + 0.066, seg: 8, outline: false });
+  for (const d of [-1, 1]) b.cyl(0.032, 0.032, 0.34, 0x4c5469, { x: x + d * 0.217, z, y: top + 0.21, seg: 5, outline: false });
+  b.cone(0.41, 0.23, 0x38878a, { x, z, y: top + 0.42, seg: 8 });
+  b.sphere(0.081, 0xffbc42, { x, z, y: top + 0.57, ws: 7, hs: 4 });
+}
+
+// A shingle has a raised lip and a chamfered toe. The seams of each course
+// line up with the centres below it. Only the timber beneath needs an ink hull.
+function slateRoof(b) {
+  const cols = [0x3a6ca3, 0x5187ba, 0x5586af, 0x376297, 0x659bc2, 0x4576a6];
+  const pitch = 0.66, cs = Math.cos(pitch), sn = Math.sin(pitch);
+  for (const d of [-1, 1]) {
+    b.rbox(2.66, 0.22, 3.97, 0x344971, { x: d * 1.05, y: 3.38, rz: -d * pitch, radius: 0.08 });
+    for (const e of [-1, 1]) {
+      b.box(2.93, 0.22, 0.18, 0x9f5a39, { x: d * 1.058, y: 3.42, z: 1.973 * e, rz: -d * pitch });
+      b.box(2.79, 0.043, 0.05, 0xffc572, { x: d * 1.08, y: 3.44, z: 2.066 * e, rz: -d * pitch, outline: false });
+    }
+    b.box(0.15, 0.16, 4.02, 0x7b4544, { x: d * 2.12, y: 2.57, z: 0 });
+    for (let j = 0; j < 6; j++) {
+      const n = 8 + j % 2, step = 3.9 / 8;
+      for (let i = 0; i < n; i++) {
+        const off = (j % 2) * 0.5;
+        const l = Math.max(0, i - off) * step - 1.95, u = Math.min(8, i + 1 - off) * step - 1.95;
+        const g = new THREE.BufferGeometry(), verts = [], ix = [];
+        for (const [a, w, k] of [[-0.11, 0.015, 0.105], [-0.11, 0.985, 0.105], [0.385, 0.985, 0.173], [0.475, 0.76, 0.195], [0.49, 0.34, 0.195], [0.41, 0.015, 0.173]]) {
+          const along = a + 0.443 * j;
+          for (const h of [k, k - 0.067]) verts.push((along * cs + h * sn) * d, 4.18 - along * sn + h * cs, l + w * (u - l));
+        }
+        for (let k = 0; k < 6; k++) {
+          const a = k * 2, next = (a + 2) % 12;
+          if (k > 0 && k < 5) ix.push(0, a, next);
+          ix.push(a, a + 1, next, next, a + 1, next + 1);
+        }
+        if (d < 0) ix.reverse();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+        g.setIndex(ix);
+        b.add(g, cols[(i * 13 + j * 17 + (i * j) % 7) % cols.length], { flat: true, outline: false });
+      }
+    }
+  }
+  for (let i = 0; i < 9; i++) b.cyl(0.21, 0.235, 0.485, 0x337782, { rx: Math.PI / 2, y: 4.218, z: (i - 4) * 0.46, seg: 10, outline: false });
+  for (const z of [-2.035, 2.035]) {
+    b.cyl(0.07, 0.12, 0.47, WOOD, { z, y: 4.4, seg: 7 });
+    b.sphere(0.15, 0xffc459, { z, y: 4.68, ws: 8, hs: 5 });
+  }
+  chimney(b, -1.02, -0.98, 3.1, 4.57);
+}
+
 export function houseA() {
   const b = new GB();
   b.cyl(2.35, 2.45, 0.45, 0, { y: 0.22, seg: 11, colorFn: (x, y, z) => (Math.floor(Math.atan2(x, z) * 3) % 2 ? 0xb8aca0 : 0xa89c8e) });
   b.cyl(1.95, 2.05, 2.3, 0xf6e6c8, { y: 1.5, seg: 18 });
-  // mushroom roof
-  b.sphere(2.95, 0xe05a48, { y: 2.45, sy: 0.72, t1: Math.PI * 0.56, ws: 16, hs: 9 });
-  b.lathe([[2.6, 0], [2.0, 0.12], [0, 0.2]], 0xf0d8b0, { y: 2.32, seg: 16 });
-  const spots = [[0.3, 1.0, 0.45], [1.6, 0.6, 0.38], [-1.5, 0.75, 0.4], [-0.6, 0.35, 0.3], [0.9, 0.25, 0.32], [-0.2, 1.3, 0.28], [2.1, 1.2, 0.3], [-2.0, 1.9, 0.32], [0.4, 2.3, 0.3], [3.4, 0.9, 0.36], [4.4, 0.7, 0.34]];
+  // A warm upturned lip with a band of pleated cream gills.
+  b.sphere(2.95, 0, { y: 2.45, sy: 0.72, t1: Math.PI * 0.505, ws: 28, hs: 11,
+    colorFn: shade(0xab3541, 0xf56246) });
+  b.lathe([[1.94, 2.51], [2.61, 2.29], [2.88, 2.207], [3.007, 2.232], [3.027, 2.36], [2.93, 2.58]], 0,
+    { seg: 32, colorFn: (x, y, z, nx, ny) => ny < -0.55 ? 0xffcc89 : y < 2.3 ? 0xff9959 : 0xd84446 });
+  for (let i = 0; i < 32; i++) {
+    const a = i / 32 * TAU;
+    b.sphere(1, i % 2 ? 0xffdda2 : 0xf2b976, { x: 2.43 * Math.sin(a), z: 2.43 * Math.cos(a),
+      y: 2.315, sx: 0.121, sy: 0.085, sz: 0.545, ry: a, rx: 0.275, order: 'YXZ', ws: 6, hs: 4, outline: false });
+  }
+  const spots = [[0.62, 1.86, 0.44], [-0.68, 1.75, 0.48], [1.39, 2.23, 0.26], [-1.16, 2.18, 0.2], [0.3, 1.0, 0.45], [1.6, 0.6, 0.38], [-1.5, 0.75, 0.4], [-0.6, 0.35, 0.3], [0.9, 0.25, 0.32], [-0.2, 1.3, 0.28], [2.1, 1.2, 0.3], [-2.0, 1.9, 0.32], [0.4, 2.3, 0.3], [3.4, 0.9, 0.36], [4.4, 0.7, 0.34]];
   for (const [a, p, r] of spots) {
     const th = p * 0.62;
     const x = Math.sin(a) * Math.sin(th) * 2.95, z = Math.cos(a) * Math.sin(th) * 2.95, y = 2.45 + Math.cos(th) * 2.95 * 0.72;
-    b.sphere(r, 0xfff4e8, { x, y, z, sy: 0.35, rx: Math.cos(a) * th, rz: -Math.sin(a) * th, outline: false, ws: 8, hs: 4 });
+    b.sphere(r, 0xfff4e8, { x, y, z, sy: 0.185, ry: a, rx: Math.atan(Math.tan(th) * 0.72), order: 'YXZ', outline: false, ws: 11, hs: 5 });
   }
-  // chimney
-  for (let i = 0; i < 3; i++) b.cyl(0.3, 0.32, 0.32, i % 2 ? 0xa89c8e : 0xb8aca0, { x: 1.3, z: -0.9, y: 3.9 + i * 0.3, seg: 6 });
-  b.cyl(0.36, 0.36, 0.12, 0x9a8e80, { x: 1.3, z: -0.9, y: 4.8, seg: 6 });
+  chimney(b, 1.3, -0.9, 3.74, 4.93);
+  // The baker's round skylight looks out from under a small copper hood.
+  windowRound(b, 0, 3.19, 2.97, 0.35);
+  b.cyl(0.407, 0.41, 0.8, 0x8f473b, { y: 3.19, z: 2.53, rx: Math.PI / 2, seg: 16 });
+  b.torus(0.441, 0.105, 0x2e777b, { y: 3.19, z: 2.94, arc: Math.PI, ts: 12, rs: 5 });
+  b.sphere(0.107, 0xffc35b, { y: 3.72, z: 2.93, ws: 8, hs: 5 });
   // door, plaque and stone steps down to the ground
   rbox3(b, 0.95, 1.5, 0.15, 0x9a6038, { y: 1.05, z: 1.98, radius: 0.06 });
   b.cyl(0.475, 0.475, 0.15, 0x9a6038, { y: 1.8, z: 1.98, rx: Math.PI / 2, seg: 12, t: 0 });
   b.box(0.04, 1.3, 0.02, 0x7a4828, { x: -0.2, y: 1.15, z: 2.07, outline: false });
   b.box(0.04, 1.3, 0.02, 0x7a4828, { x: 0.2, y: 1.15, z: 2.07, outline: false });
   b.sphere(0.06, 0xf5c040, { x: 0.3, y: 1.1, z: 2.1, glow: 0.2, ws: 6, hs: 4, outline: false });
+  doorTrim(b, 2.065, 1.8);
   plaque(b, -0.66, 1.62, 2.0);
   stoneSteps(b, 2.44);
   // low peekable windows (cards: world-mod.js) + one high window that just glows
@@ -883,16 +895,12 @@ export function houseB() {
   // gable fill
   const gable = new THREE.Shape(); gable.moveTo(-1.85, 0); gable.lineTo(1.85, 0); gable.lineTo(0, 1.45); gable.closePath();
   b.shape(gable, 2.9, 0xf6e6c8, { y: 2.66, bevel: 0.02 });
-  // blue tiled roof
-  const tiles = (x, y, z) => (Math.floor(y * 3.2) % 2 ? 0x4a6aa8 : 0x5a7cbc);
-  b.rbox(2.6, 0.2, 3.9, 0, { x: 1.05, y: 3.38, rz: -0.66, colorFn: tiles, radius: 0.08 });
-  b.rbox(2.6, 0.2, 3.9, 0, { x: -1.05, y: 3.38, rz: 0.66, colorFn: tiles, radius: 0.08 });
-  b.cyl(0.13, 0.13, 3.95, WOOD, { y: 4.15, rx: Math.PI / 2, seg: 8 });
-  b.sphere(0.2, 0x9a6438, { y: 4.35, z: 1.9, ws: 8, hs: 6 });
+  slateRoof(b);
   // door, plaque, steps
   rbox3(b, 0.95, 1.55, 0.15, 0x9a6038, { y: 1.15, z: 1.58, radius: 0.06 });
   b.cyl(0.475, 0.475, 0.15, 0x9a6038, { y: 1.92, z: 1.58, rx: Math.PI / 2, seg: 12 });
   b.sphere(0.06, 0xf5c040, { x: 0.3, y: 1.15, z: 1.7, glow: 0.2, ws: 6, hs: 4, outline: false });
+  doorTrim(b, 1.662, 1.92);
   plaque(b, 0.0, 2.55, 1.66);
   stoneSteps(b, 1.8);
   // low windows with flower boxes; attic windows front and back
@@ -1160,17 +1168,16 @@ export function landmarkParts(id, H) {
     // Grumble's Crown: a giant purple-capped mushroom with golden spots and a little golden crown on top
     const b = new GB(), sh = H * 0.7, cr = H * 0.36, cy = sh - 0.2, w = H / 15;
     b.lathe([[0, 0], [2.3 * w, 0], [1.9 * w, 0.35], [1.55 * w, 1.5], [1.35 * w, sh * 0.45], [1.42 * w, sh * 0.8], [1.75 * w, sh], [0, sh + 0.1]], 0, { seg: 18, colorFn: (x, y) => (y < 1.2 ? 0xe8cfa6 : 0xf3dfba) });
-    b.lathe([[1.4 * w, 0], [2.7 * w, -0.75 * w], [2.6 * w, -0.85 * w], [1.35 * w, -0.35 * w]], 0xfff2de, { y: sh * 0.62, seg: 18 });
+    mushroomGills(b, cy, cr, sh, w);
     const capA = new THREE.Color(0x5e3060), capB = new THREE.Color(0x9a5aa0), t = new THREE.Color();
     b.sphere(cr, 0, { y: cy, sy: 0.58, t1: Math.PI * 0.55, ws: 26, hs: 12, colorFn: (x, y, z, nx, ny) => t.copy(capA).lerp(capB, Math.max(0, ny) * 0.75).getHex() });
-    b.lathe([[cr * 0.97, 0], [cr * 0.7, 0.35], [cr * 0.3, 0.6], [0, 0.66]], 0xf2d2b4, { y: cy - 0.1, seg: 24 });
-    for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU; b.box(0.05, 0.36, cr * 0.6, 0xd8b090, { x: Math.sin(a) * cr * 0.62, y: cy - 0.12, z: Math.cos(a) * cr * 0.62, ry: a, outline: false }); }
     for (const [a, th, r] of [[0, 0.35, 0.95], [1.2, 0.62, 0.85], [2.4, 0.5, 1.0], [3.5, 0.7, 0.8], [4.6, 0.45, 0.95], [5.6, 0.75, 0.8], [0.6, 0.95, 0.6], [1.9, 1.0, 0.65], [3.0, 0.98, 0.6], [4.1, 1.02, 0.62], [5.1, 0.98, 0.6], [6.0, 1.0, 0.55], [0.2, 0.12, 0.7]]) {
       b.sphere(r * w, 0xf5c040, { x: Math.sin(a) * Math.sin(th) * cr, y: cy + Math.cos(th) * cr * 0.58, z: Math.cos(a) * Math.sin(th) * cr, sy: 0.3, rx: Math.cos(a) * th * 0.8, rz: -Math.sin(a) * th * 0.8, ws: 10, hs: 6, outline: false, glow: 0.35 });
     }
     const top = cy + cr * 0.58;
     b.cyl(0.95 * w, 1.05 * w, 0.55 * w, 0xf5c040, { y: top + 0.2 * w, seg: 14, glow: 0.2 });
     for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; b.cone(0.24 * w, 0.6 * w, 0xf5c040, { x: Math.sin(a) * 0.85 * w, y: top + 0.72 * w, z: Math.cos(a) * 0.85 * w, seg: 6, glow: 0.2 }); b.sphere(0.11 * w, 0xff4a5a, { x: Math.sin(a) * 0.85 * w, y: top + 1.05 * w, z: Math.cos(a) * 0.85 * w, ws: 6, hs: 4, outline: false, glow: 0.6 }); }
+    crownJewels(b, cy, cr, top, w);
     // baby mushrooms and moss on the stem's root flare, all inside the collider ring (LANDMARK_R.woods); the group sits
     // 0.25 m into the ground, so ground level is local y 0.25
     for (const [a, d, s] of [[0.5, 2.02, 1], [2.2, 2.05, 0.8], [4.0, 2.0, 1.05], [5.3, 2.05, 0.7]]) {
@@ -1191,12 +1198,8 @@ export function landmarkParts(id, H) {
     const stack = [[2.3, 1.0, 0, 0, 1, 0.6], [1.95, 2.9, 0.15, -0.1, 2, 0.6], [1.6, 4.55, -0.12, 0.1, 3, 0.62], [1.25, 5.95, 0.1, 0, 4, 0.62], [0.95, 7.15, -0.05, 0.08, 5, 0.65]];
     for (const [r, y, x, z, sd, sy] of stack) b.ico(r * u, 0, { x: x * u, y: y * u, z: z * u, sy, detail: 1, jitter: 0.18, seed: sd, colorFn: stone });
     for (const [a, r] of [[0.6, 0.7], [2.5, 0.55], [4.2, 0.8], [5.4, 0.5]]) b.ico(r * u, 0, { x: Math.sin(a) * 1.95 * u, y: r * 0.3 * u, z: Math.cos(a) * 1.95 * u, sy: 0.7, detail: 1, jitter: 0.3, seed: a * 10, colorFn: stone });
-    const cy = 7.6 * u, CR = 0x8fd8ff;
-    b.add(new THREE.OctahedronGeometry(1.3 * u, 0), CR, { y: cy + 2.6 * u, sy: 2.3, flat: true, glow: 0.7 });
-    b.add(new THREE.OctahedronGeometry(0.8 * u, 0), 0xb8ecff, { x: 0.9 * u, y: cy + 1.2 * u, z: 0.25 * u, rz: -0.5, sy: 2.0, flat: true, glow: 0.7 });
-    b.add(new THREE.OctahedronGeometry(0.72 * u, 0), 0xa8e4ff, { x: -0.85 * u, y: cy + 1.1 * u, z: -0.2 * u, rz: 0.55, sy: 1.9, flat: true, glow: 0.7 });
-    b.add(new THREE.OctahedronGeometry(0.5 * u, 0), 0xc8f0ff, { x: 0.15 * u, y: cy + 0.8 * u, z: 0.85 * u, rx: 0.55, sy: 1.8, flat: true, glow: 0.7 });
-    b.add(new THREE.OctahedronGeometry(0.45 * u, 0), 0xd8f6ff, { x: -0.2 * u, y: cy + 0.75 * u, z: -0.8 * u, rx: -0.5, sy: 1.7, flat: true, glow: 0.7 });
+    const cy = 7.6 * u;
+    iceSpire(b, u);
     // pennant garlands: a sagging rope ring round a stone's waist, tied at 7 points, two diamond flags per span
     for (const [y0, R0, seed] of [[4.55, 2.02, 0.3], [2.9, 2.42, 1.1]]) {
       const ties = 7, pts = [], y = y0 * u, R = R0 * u;
@@ -1221,7 +1224,7 @@ export function landmarkParts(id, H) {
     b.cyl(2.0, 2.15, base, 0, { y: base / 2, seg: 16, colorFn: brick });
     // cream and coral stripes 1.55 m tall: a lathe ring at every stripe edge (radius along the tower's profile) and one
     // colour per face, so the stripes are hard-edged (on the 5-point profile they blended into one soft coral band)
-    const SW = 1.55, band = (x, y) => (Math.floor((y - base) / SW) % 2 ? 0xff7a6a : 0xfff6e2);
+    const SW = 1.55, band = (x, y) => (Math.floor((y - base) / SW) % 2 ? 0xec4a35 : 0xfff6e2);
     const prof = [[1.55, base], [1.38, base + (tTop - base) * 0.5], [1.05, tTop]], ys = prof.map((q) => q[1]);
     for (let y = base + SW; y < tTop - 0.05; y += SW) if (!ys.some((v) => Math.abs(v - y) < 0.05)) ys.push(y);
     const rAt = (y) => { const i = y <= prof[1][1] ? 0 : 1, [r0, y0] = prof[i], [r1, y1] = prof[i + 1]; return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0); };
@@ -1239,16 +1242,16 @@ export function landmarkParts(id, H) {
     // door, porthole windows, a life ring and a crab-shell sign by the door
     b.rbox(0.85, 1.45, 0.16, 0x4a6aa8, { y: base + 0.72, z: 1.52, radius: 0.08 });
     b.cyl(0.425, 0.425, 0.16, 0x4a6aa8, { y: base + 1.45, z: 1.52, rx: Math.PI / 2, seg: 14 });
-    for (const y of [4.2, 6.7]) { const r = 1.55 - ((y - base) / (tTop - base)) * 0.5; b.torus(0.24, 0.05, 0x5a3a24, { y, z: r + 0.02, ts: 14, rs: 5 }); b.cyl(0.22, 0.22, 0.03, 0xffe7a0, { y, z: r + 0.01, rx: Math.PI / 2, seg: 12, glow: 0.4, outline: false }); }
     b.torus(0.32, 0.08, 0xff7a6a, { x: 1.05, y: base + 1.2, z: 1.2, ry: 0.7, ts: 16, rs: 6 });
     b.sphere(0.3, 0xe05a40, { x: -0.95, y: base + 1.15, z: 1.3, sy: 0.6, sz: 0.4, ry: -0.6, ws: 10, hs: 6 });
     for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.4; b.sphere(0.3, i % 2 ? 0xffb8c0 : 0xf5e0c0, { x: Math.sin(a) * 2.25, y: 0.12, z: Math.cos(a) * 2.25, sy: 0.4, ws: 8, hs: 5 }); }
+    beaconTrim(b, rAt, tTop);
     return scaleParts({ main: b.build(), lamp: [0, tTop + 0.9, 0], beam: [0, tTop + 0.9, 0] }, k);
   }
   // meadow: the windmill: an octagonal cream tower with timber bands, a terracotta cap and four canvas sails (spin part).
   // Authored at 13 m and scaled uniformly to H
   const k = H / 13; H = 13;
-  const b = new GB(), tw = H * 0.64, hub = [0, tw - 0.35, 1.45];
+  const b = new GB(), tw = H * 0.64, hub = [0, tw - 0.35, 2.48];
   const oct = Math.PI / 8;   // a face (not a corner) of the octagon toward +Z, where the door and windows sit
   b.cyl(2.25, 2.4, 0.4, 0xb8aca0, { y: 0.2, seg: 8, ry: oct });
   b.cyl(1.35, 2.05, tw - 0.4, 0xf6e6c8, { y: 0.4 + (tw - 0.4) / 2, seg: 8, ry: oct });
@@ -1257,8 +1260,6 @@ export function landmarkParts(id, H) {
   b.sphere(0.24, 0xf5c040, { y: tw + H * 0.24, ws: 10, hs: 8 });
   b.rbox(0.9, 1.5, 0.15, 0x9a6038, { y: 1.15, z: 2.0, radius: 0.06 });
   b.cyl(0.45, 0.45, 0.15, 0x9a6038, { y: 1.9, z: 2.0, rx: Math.PI / 2, seg: 12 });
-  for (const y of [3.3, 5.2]) { const R = (2.05 - ((y - 0.4) / (tw - 0.4)) * 0.7) * Math.cos(oct); b.box(0.5, 0.5, 0.1, 0x8a5a30, { y, z: R + 0.03, rx: -0.09 }); b.box(0.38, 0.38, 0.06, 0xffe7a0, { y, z: R + 0.07, rx: -0.09, glow: 0.4, outline: false }); }
-  b.cyl(0.32, 0.32, 0.9, 0x7a4b2a, { x: hub[0], y: hub[1], z: hub[2] - 0.35, rx: Math.PI / 2, seg: 10 });
   for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; b.sphere(0.3, i % 2 ? 0xff8fa8 : 0xfff3a0, { x: Math.sin(a) * 2.5, y: 0.25, z: Math.cos(a) * 2.5, ws: 7, hs: 5, outline: false }); b.sphere(0.32, 0x6aae3a, { x: Math.sin(a + 0.4) * 2.55, y: 0.18, z: Math.cos(a + 0.4) * 2.55, sy: 0.6, ws: 7, hs: 5 }); }
   const s = new GB(), L = H * 0.4;
   s.cyl(0.42, 0.42, 0.3, 0x8a5a30, { rx: Math.PI / 2, seg: 10 });
@@ -1272,5 +1273,6 @@ export function landmarkParts(id, H) {
     const c = P(0.95 + (L - 1.1) / 2, 0.5);
     s.box(L - 1.1, 0.88, 0.03, 0xfff6e2, { x: c.x, y: c.y, z: 0.12, rz: a });
   }
+  millTrim(b, tw, s, hub);
   return scaleParts({ main: b.build(), spin: { built: s.build(), pivot: hub }, lamp: [0, 5.2, 1.4] }, k);
 }

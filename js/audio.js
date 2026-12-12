@@ -605,6 +605,33 @@
     splashBig: function (t) { N({ t: t, d: 0.6, v: 0.36, a: 0.02, type: 'bandpass', f: 1200, f1: 380, q: 0.6, rev: 0.2 }); T({ t: t + 0.06, f: 300, f1: 760, d: 0.12, v: 0.12 }); T({ t: t + 0.16, f: 420, f1: 980, d: 0.1, v: 0.1 }); return 0.65; },
     leaves: function (t) { var p = rv(0.1); N({ t: t, d: 0.14, v: 0.1, a: 0.02, type: 'bandpass', f: 3200 * p, f1: 4800 * p, q: 0.7 }); N({ t: t + 0.07, d: 0.14, v: 0.08, a: 0.02, type: 'bandpass', f: 2800 * p, f1: 4200 * p, q: 0.7 }); return 0.25; },
     bell: function (t) { bell(t, 1046.5, 1.2, 0.8, null, 0.3); return 1.2; },
+    skyBell: function (t) {
+      // A quick brass attack and a softer, long glass overtone. The course
+      // transposes the whole voice for each of the eighteen notes.
+      bell(t, 523.25, 1.55, 0.83, null, 0.32);
+      T({ t: t + 0.045, f: 1570, d: 0.93, v: 0.054, a: 0.04, rev: 0.36 });
+      return 1.6;
+    },
+    starHarp: function (t) {
+      // A plucked string, a fifth and a quiet shimmering octave.
+      T({ t: t, f: 261.63, d: 1.94, v: 0.19, type: 'triangle', lp: 2300, lp1: 600, rev: 0.38 });
+      T({ t: t, f: 784.89, d: 0.64, v: 0.052, rev: 0.26 });
+      T({ t: t + 0.028, f: 523.25, d: 1.45, a: 0.031, v: 0.11, rev: 0.49, vib: [4.3, 2.3] });
+      return 1.94;
+    },
+    whaleSong: function (t) {
+      // Breath, a rising call and a softer answering slide.
+      N({ t: t, d: 1.89, a: 0.39, v: 0.072, type: 'bandpass', f: 338, f1: 852, q: 0.94, rev: 0.35 });
+      T({ t: t, d: 2.26, f: 107, f1: 196, fd: 0.92, a: 0.51, v: 0.23, rev: 0.5, vib: [3.6, 2.1] });
+      T({ t: t + 0.12, d: 1.94, f: 216, f1: 392, fd: 0.85, a: 0.36, v: 0.14, rev: 0.47, vib: [3.6, 4.1] });
+      T({ t: t + 0.91, d: 1.52, f: 392, f1: 196, fd: 1.14, a: 0.29, v: 0.092, rev: 0.51, vib: [4.1, 4.3] });
+      return 2.45;
+    },
+    skyLift: function (t) {
+      N({ t: t, d: 1.5, v: 0.125, a: 0.27, type: 'bandpass', f: 335, f1: 1460, q: 0.85, rev: 0.14 });
+      for (var i = 0; i < 4; i++) bell(t + i * 0.112, [392, 523.25, 659.25, 784][i], 1, 0.41, null, 0.22);
+      return 1.55;
+    },
     hello: function (t) { var p = rv(0.12); chirp(t, 700 * p, 980 * p, 0.08, 0.07, 'triangle'); chirp(t + 0.1, 880 * p, 1180 * p, 0.1, 0.07, 'triangle'); return 0.22; },
     // ---- low health (soft "bum-bum", gentle and low, never a siren)
     heartbeat: function (t) { T({ t: t, f: 64, f1: 48, d: 0.12, v: 0.11 }); T({ t: t + 0.2, f: 56, f1: 42, d: 0.14, v: 0.08 }); N({ t: t, d: 0.06, v: 0.03, type: 'lowpass', f: 300 }); return 0.36; },

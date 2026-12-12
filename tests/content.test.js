@@ -329,7 +329,7 @@ const PLANNED_REALMS = new Set([
   'nook', 'cottage_dormy', 'cottage_nell', 'cottage_hazel', 'cottage_mochi', 'cottage_thistledown', 'puddles_grotto', 'miso_back',
   'hoot_study', 'storm_cave', 'bell_hollow',
   'wick_library', 'raft_cabins', 'burrowbottom_homes', 'scoria_forge', 'academy_library',
-  'lighthouse',
+  'lighthouse', 'cloudbell',
 ]);
 // the side stories side-content.md plans (ss-01..ss-53): a portal may wait on one before its quest is registered.
 // home:miso_back waits on quest:ss-03, which S-134 registers in QUEST_IDS; once every planned id is registered this

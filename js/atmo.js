@@ -366,7 +366,14 @@ const mod = {
     f.near = lerp(f.near, T.near, k); f.far = lerp(f.far, T.far, k); f.tintK = lerp(f.tintK, T.tintK, k);
     f.tint.lerp(T.tint, k);
     f.woods = lerp(f.woods || 0, T.woods, k);
-    sky.fogNear = f.near; sky.fogFar = f.far; sky.fogTint.copy(f.tint); sky.fogTintK = f.tintK;
+    // At treetop height we can see the far shore. Fade the skyline with
+    // its hillside so distant towers don't hover above a bank of fog.
+    const ride = g.skyride, flight = ride?.flight;
+    const high = flight ? smoothstep(6, 45, Math.min(flight.distance, ride.course.length - flight.distance)) : 0;
+    sky.aerial = high;
+    sky.fogNear = lerp(f.near, 42, high);
+    sky.fogFar = lerp(f.far, TA.far - 30 - 18 * sky.night, high);
+    sky.fogTint.copy(f.tint); sky.fogTintK = f.tintK * (1 - 0.65 * high);
   },
   afterCamera(alpha, dt) {
     const g = this.game, sky = g.sky, t = g.time;

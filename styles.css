@@ -1053,3 +1053,214 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #skip-ring { position: fixed; right: calc(18px + env(safe-area-inset-right, 0px)); top: calc(18px + env(safe-area-inset-top, 0px)); z-index: 60; display: none; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; background: rgba(42, 26, 18, 0.55); color: #fff8ea; font: 600 14px/1 system-ui, sans-serif; pointer-events: none; }
 #skip-ring.show { display: flex; }
 #skip-ring i { width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(#fff8ea calc(var(--k, 0) * 360deg), rgba(255, 248, 234, 0.25) 0); -webkit-mask: radial-gradient(circle, transparent 6px, #000 7px); mask: radial-gradient(circle, transparent 6px, #000 7px); }
+
+/* Bellwind circuit. Keep the adventure HUD laid out under the travel
+   stamp, so a resize or a setting change while riding still measures it. */
+#ui.bellwind #hud > :not(#ridehud), #ui.bellwind :is(#crosshair, #prompt, #vignette) { visibility: hidden; }
+#sky-pin, #ridehud { position: absolute; pointer-events: none; }
+#sky-pin:not([hidden]) {
+  display: flex; align-items: center; gap: 3px; padding: 2px 10px 2px 3px;
+  border: 2px solid #fff5d4; border-radius: 22px; background: #1b4561;
+  color: #fff7dc; font-size: clamp(13px, 1.2vw, 17px); font-weight: 600;
+  box-shadow: 0 3px 0 #15314988; white-space: nowrap; transform: translate(-50%, -100%);
+}
+#sky-pin::after { content: ''; position: absolute; top: 100%; left: calc(50% - 6px); border: 6px solid transparent; border-top: 7px solid #fff5d4; }
+#sky-pin .chime-icon { width: 1.6em; }
+#ridehud { inset: calc(var(--st) + 2.7vh) var(--sr) calc(var(--sb) + 3vh) var(--sl); text-align: center; font-size: clamp(16px, 1.55vw, 23px); }
+.ride-ribbon {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.84em;
+  background: linear-gradient(#24526b, #18344e); color: var(--cream); padding: 0.42em 1.03em 0.46em 0.46em;
+  border-radius: 1.9em; border: 0.15em solid #ffefbe; box-shadow: 0 0 0 2px #673b32, 0 0.21em 0 #582e2eb0, 0 0.5em 1em #1f203137;
+}
+.ride-count { display: flex; align-items: center; min-width: 5.4em; gap: 0.14em; }
+.ride-count svg { width: 2.3em; filter: drop-shadow(0 2px 0 #0004); }
+.ride-count:not(.steer) .ride-compass, .ride-count.steer .chime-icon { display: none; }
+.ride-count b { color: #ffdf75; font-size: 1.6em; line-height: 1; }
+.ride-count span { font-weight: 500; color: #cef0ef; white-space: nowrap; }
+.ride-progress { border-inline: 1px solid #90e1de5c; padding: 0 1em; line-height: 1.05; }
+.ride-progress strong { font-weight: 600; letter-spacing: 0.02em; }
+.ride-pips { display: flex; gap: 0.19em; margin: 0.34em auto 0.08em; }
+.ride-pips i { width: 0.39em; height: 0.39em; background: #0c273e; border: 1px solid #6790a4; border-radius: 50%; }
+.ride-pips .next { background: #fffbe2; border-color: #fffbe2; transform: scale(1.26); }
+.ride-pips .hit { background: #ffdf70; border-color: #fff5a7; }
+.ride-pips .miss { background: #f59083; border: 0; height: 0.15em; margin-top: 0.12em; border-radius: 3px; }
+.ride-best { display: grid; line-height: 1.03; }
+.ride-best small { color: #88efe2; font-size: 0.73em; font-weight: 600; }
+.ride-best b { font-size: 1.22em; }
+.ride-call { margin-top: 0.72em; color: #fff8ce; font-weight: 650; font-size: 1.12em; text-shadow: 0 2px 1px #18344e, 1px 0 1px #18344e, -1px 0 1px #18344e, 0 -1px 1px #18344e; opacity: 0; transition: opacity 0.2s; }
+.ride-call.show { opacity: 1; }
+.ride-keys {
+  position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  display: flex; align-items: center; gap: 1.32em; padding: 0.52em 1em; border-radius: 2em;
+  color: #fff7e2; background: #102d46e8; font-size: 0.92em; font-weight: 500; transition: opacity 0.35s;
+}
+.ride-keys.subtle { opacity: 0.88; }
+.ride-keys.subtle > span:not(:last-child) { display: none; }
+#ui:not(.lay-port) .ride-keys.subtle { left: auto; right: 2vw; transform: none; }
+.ride-keys[hidden] { display: none; }
+#ui.bellwind #touch .tb:not(.jump, .use, .pause), #ui.bellwind #touch :is(.jump, .use) img { display: none; }
+#ui.bellwind #touch .tops .tb.pause { margin-top: 0; top: calc(10px + var(--st)); right: calc(10px + var(--sr)); }
+#ui.bellwind #touch .cluster .tb :is(.tl) { display: block; position: static; font-size: 15px; text-transform: none; letter-spacing: normal; }
+#ui.bellwind #touch .tb.jump { right: 18px; bottom: 22px; width: 76px; height: 76px; background: #ffe292; }
+#ui.bellwind #touch .tb.jump.down { background: #8ee9da; }
+#ui.bellwind #touch .tb.use { right: 23px; bottom: 112px; width: 62px; height: 62px; background: #fff8e7; }
+#ui.lay-port #ridehud { font-size: clamp(12px, 3.7vw, 16px); top: calc(12px + var(--st)); }
+#ui.lay-port .ride-ribbon { gap: 0.55em; padding-right: 0.72em; margin-right: 2.5em; }
+#ui.lay-port .ride-progress { padding: 0 0.62em; }
+#ui.lay-port .ride-pips { gap: 0.12em; }
+#ui.lay-port .ride-keys { gap: 0.6em; font-size: 0.87em; }
+@media (max-width: 350px) {
+  #ui.lay-port .ride-best { display: none; }
+  #ui.lay-port .ride-progress { border-right: none; }
+}
+#ui.lay-land #ridehud { font-size: 14px; }
+#ui.lay-land .ride-call { margin-top: 0.4em; }
+
+/* Nori's boarding passes. Keep both destinations visible on short screens. */
+#sky-ticket { background: #1d194989; }
+#ui #sky-ticket .card {
+  width: min(550px, calc(100vw - 24px - var(--sl) - var(--sr)));
+  display: grid; padding: 1em 1.25em; gap: 0.87em; justify-items: center;
+  border: 4px solid #56334a; background: linear-gradient(#fff8de, #ffe4b0);
+  box-shadow: inset 0 0 0 4px #fff8db, inset 0 0 0 6px #ecaf63, 0 7px #482646ad, 0 12px 36px #10103055;
+  font-size: clamp(14px, min(4.2vw, 3.6vh), 20px);
+}
+#ui #sky-ticket h2 {
+  display: flex; gap: 0.5em; align-items: center; margin: 0; line-height: 1.16;
+  color: #183d52; font-size: 1.65em; font-weight: 650;
+}
+#sky-ticket h2::before, #sky-ticket h2::after { content: '✦'; font-size: 0.8em; color: #ef9742; }
+#sky-ticket button[data-trip]:not(.btn) {
+  display: flex; align-items: center; text-align: left; width: 100%; padding: 0; overflow: hidden;
+  border: 0.16em solid #b47955; background: #fff9e6; border-radius: 0.83em;
+  font: 550 1em/1.13 var(--font); cursor: pointer; color: #263d56; box-shadow: 0 0.19em 0 #743f40;
+  transition: transform 0.16s, background 0.16s;
+}
+#sky-ticket button svg { width: 30%; height: clamp(64px, min(23vw, 18.4vh), 102px); flex-shrink: 0; }
+#sky-ticket button span { display: grid; gap: 0.32em; padding: 0.39em 0.5em 0.39em 0.82em; }
+#sky-ticket b { font-weight: 640; font-size: 1.19em; }
+#sky-ticket small { color: #864e3b; font-size: 0.86em; }
+#sky-ticket button[data-trip].sel:not(.btn) {
+  color: #fff9df; background: #1b4760; border-color: #493347; box-shadow: 0 0 0 0.12em #ffbc44, 0 0.26em 0 #a15b37;
+  transform: scale(1.026);
+}
+#sky-ticket button.sel small { color: #ffe17b; }
+#sky-ticket .btn { margin: 0 auto 0.13em; font-size: 0.93em; }
+#sky-ticket .btn.sel { background: #1b4760; color: #fff6c6; border-color: #4b3044; }
+@media (max-height: 410px) {
+  #ui #sky-ticket .card { width: min(400px, 94vw); gap: 0.62em; padding: 0.74em 1.2em; }
+  #sky-ticket button svg { height: clamp(44px, 18vh, 72px); }
+  #ui #sky-ticket h2 { font-size: 1.3em; }
+}
+
+#ui.in-gardens #minimap { background: #e6a0a3; }
+#ui.in-gardens :is(#seeds, #mapview .mtrack) { display: none; }
+#ui.in-gardens #mapview .legend { font-size: 1.05em; color: #553758; }
+#ui.in-gardens.lay-port #mapview h2 { font-size: clamp(18px, 5.6vw, 24px); }
+#ui.in-gardens.lay-land #mapview h2 { font-size: 18px; }
+
+/* The star harp borrows the world camera. Pause and Skip remain live. */
+#ui.in-concert #hud > :not(#whale-credit), #ui.in-concert :is(#crosshair, #prompt, #vignette) { visibility: hidden; }
+#whale-credit {
+  position: absolute; inset: auto calc(3vw + var(--sr)) calc(4vh + var(--sb)) calc(4vw + var(--sl));
+  font-size: clamp(16px, 1.75vw, 30px); color: #fff7d5; pointer-events: none;
+}
+#whale-credit > div {
+  display: inline-grid; opacity: 0; transition: opacity 0.5s;
+  padding-left: 0.65em; border-left: 0.16em solid #ffdf72;
+  text-shadow: 0 2px 1px #38294c, 0 0 5px #38294c, 0 1px 12px #38294c;
+}
+#whale-credit.credit > div { opacity: 1; }
+#whale-credit b { font-weight: 650; font-size: 2.3em; line-height: 0.96; }
+#whale-credit span { font-weight: 550; padding-top: 0.27em; }
+#whale-credit small {
+  position: absolute; bottom: 0; right: 0; font-weight: 500;
+  background: #132541b8; padding: 0.36em 0.84em; border-radius: 2em;
+}
+#ui.in-concert #touch .tb:not(.use, .pause), #ui.in-concert #touch :is(.use img, .stick) { display: none; }
+#ui.in-concert #touch .cluster .tb.use { right: 16px; bottom: 16px; width: 60px; height: 60px; background: #fff8e7; }
+#ui.in-concert #touch .cluster .tb.use .tl { display: block; position: static; font-size: 15px; text-transform: none; }
+#whale-credit.lefty { text-align: right; }
+
+/* Tansy's fitting mirror. The empty left pane is the viewport for the
+   turntable, which moves above the sample card on tall phones. */
+#ui.trying-on :is(#hud, #touch) { visibility: hidden; }
+#fitting { background: transparent; }
+#fitting section {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1.19fr) minmax(0, 1fr); align-items: center;
+  width: min(93vw, 135vh, 1150px); height: min(92dvh, 74vw, 825px); gap: 4%;
+  font-size: clamp(14px, min(1.74vw, 3.1vh), 23px); text-align: center;
+}
+#fitting .fit-stage { cursor: grab; width: 100%; height: 100%; display: grid; align-items: end; justify-items: center; touch-action: none; }
+#fitting .fit-stage:active { cursor: grabbing; }
+#fitting .fit-turn {
+  position: absolute; bottom: 3%; border: 2px solid #f6e8a761; border-radius: 2em; padding: .32em 1.28em;
+  color: #fff7cf; background: #135457c9; font-size: .9em; font-weight: 560; pointer-events: none;
+}
+#fitting .fit-card {
+  position: relative; width: 100%; display: flex; flex-direction: column; align-items: center;
+  border: .22em solid #623738; border-radius: 2.1em; padding: 1.84em 1em 1.42em;
+  color: #663d3a; background: linear-gradient(#fffcdf, #ffedd1); box-shadow: inset 0 0 0 .26em #ffcc77,
+    inset 0 0 0 .4em #ffefc4, 0 .3em #673538, 0 .74em 1.2em #46283455;
+}
+#fitting .fit-card::after { content: ''; position: absolute; pointer-events: none; inset: .65em; border: .1em dashed #e69754a6; border-radius: 1.43em; }
+#fitting .fit-tag {
+  position: absolute; top: -1.24em; padding: .32em 1.4em; font-size: 1em; line-height: 1.4; font-weight: 590;
+  background: #dc4d5c; color: #ffffdd; border: .16em solid #65313b; box-shadow: 0 .14em #7c3942; border-radius: 1.5em; z-index: 1;
+}
+#fitting .fit-tag::before, #fitting .fit-tag::after { content: '✿'; margin: 0 .45em; color: #ffe072; }
+#fitting h2 { margin: 0; color: #166859; font-size: 1.82em; line-height: 1.12; font-weight: 690; }
+#fitting .fit-options { display: flex; gap: .42em; margin: 1.04em 0 1em; width: 93%; justify-content: center; }
+#fitting button { font: inherit; color: #603740; cursor: pointer; border: .14em solid currentColor; }
+#fitting button[data-flower] {
+  position: relative; display: grid; place-items: center; padding: 0; aspect-ratio: 1; border-radius: 100%;
+  background: #fffcdf; box-shadow: 0 .13em #d59461; width: min(17%, 3.35em); min-width: 36px; transition: transform .15s;
+}
+#fitting button[data-flower] svg { width: 88%; height: 88%; }
+#fitting button[data-flower]:hover { transform: translateY(-.12em); }
+#fitting button[data-flower][aria-pressed="true"] {
+  transform: translateY(-.14em) scale(1.09); box-shadow: 0 0 0 .11em #fff8db, 0 0 0 .27em #1d8c7d; background: #fce6a5;
+}
+#fitting button.locked::after {
+  content: ''; position: absolute; bottom: -.12em; right: -.15em; width: .94em; height: .94em; border: .1em solid #613942;
+  border-radius: .33em; background: #ffda72; box-shadow: inset 0 -.15em #f9a341;
+}
+#fitting button.locked::before {
+  content: ''; position: absolute; bottom: .66em; right: .03em; width: .5em; height: .52em;
+  border: .15em solid #613942; border-radius: .4em .4em 0 0;
+}
+#fitting strong { font-size: 1.29em; font-weight: 650; line-height: 1.2; }
+#fitting p { margin: .22em 0 .87em; color: #804e43; font-size: .91em; max-width: 17em; min-height: 2.36em; line-height: 1.18; text-wrap: balance; }
+#fitting .fit-actions { display: flex; width: 89%; justify-content: center; gap: .61em; }
+#fitting .fit-actions button {
+  border-radius: .78em; box-shadow: 0 .18em #5b3135; min-width: 39%; min-height: 40px; padding: .45em .75em;
+  font-weight: 630; background: #ffe3a4; font-size: 1.02em; border-color: #603740;
+}
+#fitting .fit-actions button:hover { filter: brightness(1.085); }
+#fitting .fit-actions button:active { transform: translateY(.13em); box-shadow: 0 .05em #5b3135; }
+#fitting .fit-actions .fit-wear { min-width: 54%; background: #1a8973; color: #fffdde; }
+#fitting .fit-actions .fit-wear:disabled { background: #ab927d; cursor: default; }
+@media (max-height: 450px) and (orientation: landscape), (max-width: 665px) {
+  #fitting section {
+    width: min(96vw, max(540px, 164vh));
+    grid-template-columns: minmax(0, 1fr) clamp(244px, 47%, 310px); gap: 2%;
+  }
+  #fitting .fit-options { gap: .49em; width: 100%; }
+}
+@media (max-aspect-ratio: 10/11), (max-width: 455px) {
+  #fitting section {
+    grid-template-columns: 100%; grid-template-rows: minmax(0, 1fr) auto; gap: 1.9em;
+    font-size: clamp(14px, min(4.64vw, 2.39vh), 22px); width: min(91vw, 480px);
+    height: calc(96dvh - var(--st) - var(--sb)); padding-bottom: .6em;
+  }
+  #fitting .fit-stage { position: relative; }
+  #fitting .fit-turn { bottom: 0; }
+}
+@media (max-height: 450px) and (orientation: landscape), (max-height: 630px) and (orientation: portrait) {
+  #fitting section { font-size: clamp(12px, min(2.8vw, 4.23vh), 15px); }
+  #fitting .fit-options { margin: .77em 0; }
+  #fitting h2 { font-size: 1.5em; }
+  #fitting .fit-card { padding: 1.32em .7em 1.16em; }
+  #fitting .fit-turn { bottom: 0; }
+  #fitting p { margin-bottom: .48em; min-height: 2.36em; }
+}

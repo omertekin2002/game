@@ -82,6 +82,7 @@ export class RealmManager {
     const g = this.game, ui = g.ui;
     if (this.busy) return 'busy';
     if (g.state !== 'play') return 'not playing';
+    if (g.skyScene) return 'in flight';
     if (g.fight) return g.fight.phase === 'intro' ? 'boss intro' : 'fight';
     if (g.cutscene) return 'cutscene';
     if (ui.dlg || ui.shop || ui.menu) return 'modal';
@@ -231,7 +232,7 @@ export class RealmManager {
     const at = o.at && W.walkable(o.at.x, o.at.z) && !(W.inArena && W.inArena(o.at.x, o.at.z, 1)) ? o.at : null;
     const p = at || walkableNear(W, sp.x, sp.z, 6) || sp;
     const facing = at && at.facing != null ? at.facing : sp.facing ?? Math.PI;
-    const pitch = at && at.pitch != null ? Math.max(-0.6, Math.min(0.6, at.pitch)) : g.defaultPitch();
+    const pitch = at && at.pitch != null ? Math.max(-0.6, Math.min(0.6, at.pitch)) : sp.pitch ?? g.defaultPitch();
     g.player.place(p.x, p.z, facing);
     g.view.setLook(facing, pitch);
     g.view.setLookLimit(null);

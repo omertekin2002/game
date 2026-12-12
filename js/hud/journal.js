@@ -119,7 +119,10 @@ registerTab({
   select(r, el, S, J) {
     const q = r.quest, done = r.step === 'done', st = done ? null : q.steps[r.step];
     const past = doneSteps(q, r.step, 3).map((s) => `<li>${esc(fmtKeys(t(s.text, stepVars(S, s))))}</li>`).join('');
-    const pos = st && st.target ? targetPos(st.target, { W: G.world, npcs: G.game && G.game.npcs }) : null;
+    // A coordinate target belongs to its quest's map. Never project a
+    // village errand onto a different realm's chart.
+    const local = (q.realm || 'home') === (G.world?.realm || 'home');
+    const pos = local && st && st.target ? targetPos(st.target, { W: G.world, npcs: G.game && G.game.npcs }) : null;
     const on = !done && tracked(S) === q.n;
     const key = q.id + ':' + r.step, lv = done ? 0 : askedLevel(S, q, r.step), A = asked(S);
     for (const k of A.keys()) if (k !== key && k.startsWith(q.id + ':')) A.delete(k);   // the step moved on: reset
@@ -136,7 +139,7 @@ registerTab({
       const next = Math.min(2, askedLevel(S, q, r.step) + 1);
       A.set(key, next);
       fly = next > lv ? key : null;
-      if (next === 2) {
+      if (local && next === 2) {
         const h = askHint(S, askCtx(S, G.world, q.id, 2)), p = h.target ? targetPos(h.target, { W: G.world, npcs: G.game && G.game.npcs }) : null;
         if (p) J.ui.setWaypoint(p.x, p.z);
       }

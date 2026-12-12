@@ -510,7 +510,7 @@ const perf = {
   },
   dynamicRes(dt) {
     const game = this.game, S0 = game.settings.get('dynRes') !== false, now = performance.now();
-    const on = S0 && !this.dynHold && !this.ctxLost && !game.gpuT && !game.clock.manual && game.state === 'play' && game.playing;
+    const on = S0 && !this.dynHold && !this.ctxLost && !game.gpuT && !game.clock.manual && game.inControl;
     if (!on) {
       // (untimed, the on-time count survives a menu or a dialogue: a backed-off probe can need a minute of them)
       this.gt.samples.f = []; this.rafDts.length = 0; this.hiWins = 0; if (this.gt.ok) this.loWins = 0;

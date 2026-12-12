@@ -6,7 +6,7 @@
 // dither. One draw per atlas. The sword cuts them (the same 3D swing test as the cuttables) and they regrow out of view.
 // No card texture (?noassets): the old grass-tuft mesh at 0.6× scale and a third of the density within 15 m.
 import * as THREE from 'three';
-import { U, gradientTex, toonMat, patchToonRamp, patchPointLightSkip } from '../toon.js';
+import { U, gradientTex, toonMat, patchToonRamp, patchPointLightSkip, patchDaylight } from '../toon.js';
 import { Assets } from '../assets.js';
 import { propModel } from '../props.js';
 import { swordTest } from '../combat.js';
@@ -136,7 +136,7 @@ function cardGeometry(cap) {
     for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
       const a = u - 0.5;
       P.push(q ? 0 : a, v, q ? a : 0); UV.push(u, v);
-      const k = 0.62 + 0.38 * v; C.push(k, k, k);
+      const k = 0.47 + 0.53 * v; C.push(k * 0.86, k * 0.94, k * 1.09);
     }
     I.push(b, b + 1, b + 2, b, b + 2, b + 3);
   }
@@ -168,7 +168,8 @@ function cardMaterial(tex, rects) {
         float fd = length(iPos.xz - cameraPosition.xz), fk = 1.0 - smoothstep(uFade.x, uFade.y, fd);
         float hh = position.y * iCard.x * fk;
         vec2 lp = vec2(position.x * ca - position.z * sa, position.x * sa + position.z * ca) * iCard.y * fk;
-        vec3 transformed = vec3(iPos.x + lp.x, iPos.y + hh, iPos.z + lp.y);
+        // Tuck the outside corners under slopes to avoid square, floating card edges.
+        vec3 transformed = vec3(iPos.x + lp.x, iPos.y + hh - (1.0 - uv.y) * iCard.y * 0.10, iPos.z + lp.y);
         float sw = sin(uTime * 1.7 + iPos.x * 0.33 + iPos.z * 0.27) + 0.45 * sin(uTime * 3.1 + iPos.z * 0.61 + iPos.x * 0.2);
         transformed.x += sw * uSwayG * hh; transformed.z += sw * 0.55 * uSwayG * hh;
         vec2 pd = transformed.xz - uPip.xz; float pl = length(pd) + 1e-4;
@@ -193,6 +194,7 @@ function cardMaterial(tex, rects) {
     patchToonRamp(sh, 'terrain');
     // at night the lamps and Pip's light: a card outside a light's range skips it (it adds exactly 0 there)
     patchPointLightSkip(sh);
+    patchDaylight(sh);
   };
   m.customProgramCacheKey = () => 'grassCards2';
   return m;
@@ -256,6 +258,7 @@ export class NearGrass {
     const W = this.W, h = W.hAt(x, z);
     if (h < 0.18 || W.slopeAt(x, z) > 0.8) return 0;
     if (W.pathDAt && W.pathDAt(x, z) < T.pathD) return 0;
+    if (W.village?.paved(x, z, 0.09)) return 0;
     if (W.bridgeAt && W.bridges && W.bridges.length && W.bridgeAt(x, z) !== null) return 0;
     if (!W.splatA || !W.splatB || !W.splatK) {   // the splat layout changed (WP8): plain grass wherever the footsteps say grass
       if (!W.surfaceAt || W.surfaceAt(x, z) !== 'grass') return 0;

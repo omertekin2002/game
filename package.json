@@ -10,6 +10,7 @@
     "test:pwa": "node tests/pwa.mjs",
     "test:playthrough": "node tests/playthrough.mjs",
     "test:opening": "node tests/opening.mjs",
+    "test:skyride": "node tests/skyride.mjs",
     "test:inpage": "node tests/inpage.mjs",
     "test:chapter": "node tests/chapter.mjs"
   },

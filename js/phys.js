@@ -5,7 +5,7 @@
 // edge of the walkable area instead of the axis fallback (enemies keep the old behaviour).
 import { len2 } from './util.js';
 import { G } from './core.js';
-import { shapeDist } from './world-collide.js';
+import { shapeDist, standRim } from './world-collide.js';
 import { move as TM } from './tune.js';
 
 const tmp = [], _n = { nx: 0, nz: 0 }, _n0 = { nx: 0, nz: 0 }, _wn = { x: 0, z: 0 }, _wn2 = { x: 0, z: 0 }, _po = { nx: 0, nz: 0 };
@@ -93,6 +93,14 @@ export function moveCircle(W, e, dx, dz, o) {
           // never deeper than before; from outside it is a wall like any other
           const pen0 = r - shapeDist(c, x0, z0, _n0);
           if (pen0 > 0.005) {
+            // A drop between a low rock and a wall can leave less room than
+            // the body needs. If the shove would put us through the wall,
+            // let grounded feet step back over a reachable rim. Approaches
+            // from outside, taller ledges and every other wall still block.
+            if (o.grounded && o.feetY + o.step >= standRim(c)) {
+              const ex = x0 + _n0.nx * pen0, ez = z0 + _n0.nz * pen0;
+              if (!standOK(W, ex, ez, o) || overlaps(W, ex, ez, o)) continue;
+            }
             const keep = Math.max(0, Math.min(pen, pen0) - (TM.softPush ?? 0.06));
             if (pen > keep) { nx += _n.nx * (pen - keep); nz += _n.nz * (pen - keep); blocked = true; }
             continue;
@@ -177,11 +185,11 @@ function slideWalk(W, o, x0, z0, x1, z1) {
   }
   _sl.x = cx; _sl.z = cz;
 }
-const tmp2 = [];
+const tmp2 = [], _overlapNormal = { nx: 0, nz: 0 };
 /** does a circle walker overlap a static collider or a dynamic circle (by > 1 cm) at (x, z)? */
 function overlaps(W, x, z, o) {
   W.nearColliders(x, z, o.r + 1.5, tmp2);
-  for (const c of tmp2) if (c.body !== false && !passable(c, o) && !c.stand && shapeDist(c, x, z, _n) < o.r - 0.01) return true;
+  for (const c of tmp2) if (c.body !== false && !passable(c, o) && !c.stand && shapeDist(c, x, z, _overlapNormal) < o.r - 0.01) return true;
   if (o.extra) for (const c of o.extra) if (c && closer(x - c.x, z - c.z, c.r + o.r - 0.01)) return true;
   return false;
 }

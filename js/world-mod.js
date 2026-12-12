@@ -21,10 +21,13 @@ import { EV } from './events.js';
 import { world as TW, perf as TP } from './tune.js';
 import { GB, toonMat, sharedOutline, outlineMat, weldIndexed, U } from './toon.js';
 import { Assets } from './assets.js';
+import { treeFestival } from './festival.js';
+import { buildVillage, chimneySteam } from './village.js';
+import { canopy } from './canopy.js';
 import { Halos } from './fx.js';
 import { SIGNS, SEED_ORDER } from './data.js';
 import { HOUSE_WINDOWS, SIGN_BOARD, WAYMARK_PLAQUE, ALTAR, WELL, starShape, landmarkParts, waymarkerModel, propModel, PROP_KIND, healMossModel, MOSS } from './props.js';
-import { len2, TAU, angDiff, yawOf } from './util.js';
+import { len2, TAU, angDiff, yawOf, lerp } from './util.js';
 
 const _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 const _near = [];
@@ -110,8 +113,8 @@ function meshPair(built, mat, ol, o = {}) {
 /** per-material fog cap (art §4.5: landmarks keep their colour at any distance): patches the fog chunk of this material
  *  only, under its own program key. Tolerant: if the chunk text is not the expected one (another package rewrote fog),
  *  the material is left as it is */
-function capFog(mat, cap) {
-  const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey, u = { value: cap };
+function capFog(mat, u) {
+  const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey;
   mat.onBeforeCompile = function (sh, r) {
     if (prev) prev.call(this, sh, r);
     const chunk = THREE.ShaderChunk.fog_fragment || '', capped = chunk.replace(/fogColor\s*,\s*fogFactor\s*\)/, 'fogColor, min( fogFactor, uFogCap ) )');
@@ -194,12 +197,13 @@ const mod = {
   attach(game) {
     this.game = game;
     this.heal = { lamp: 0, crystal: 0, cairn: null };   // S-011 state (healSet); cairn: the crystal's world point
+    this.fogCap = { value: TW.landmarkFogCap };
     const lmOpts = { glow: true, nightGlow: true, glowBase: TW_LM.glowBase, nightGlowAmt: 2.2, occ: true, nearFade: true };
     this.mats = {
       solid: toonMat({ glow: true }), ring: toonMat(lmOpts),
-      lm: capFog(toonMat(lmOpts), TW.landmarkFogCap), olLm: capFog(outlineMat({ width: 0.05, occ: true }), TW.landmarkFogCap),
+      lm: capFog(toonMat(lmOpts), this.fogCap), olLm: capFog(outlineMat({ width: 0.05, occ: true }), this.fogCap),
       // S-011: the lighthouse and the Cairn have their own copy of the landmark material (same program) for their heal part
-      lmShores: capFog(healMask(toonMat(lmOpts), HEAL.lampLo), TW.landmarkFogCap), lmPeaks: capFog(healMask(toonMat(lmOpts), HEAL.crystalLo), TW.landmarkFogCap),
+      lmShores: capFog(healMask(toonMat(lmOpts), HEAL.lampLo), this.fogCap), lmPeaks: capFog(healMask(toonMat(lmOpts), HEAL.crystalLo), this.fogCap),
       olProp: sharedOutline('prop'), olBig: sharedOutline('big'),
       // the instanced meshes' own copies (sharedOutline('prop') and `solid` also draw plain meshes): the waymarker posts,
       // lamps and edge stones
@@ -245,6 +249,7 @@ const mod = {
     tryBuild('landmarks', this.buildLandmarks);
     tryBuild('signs', this.buildSigns);
     tryBuild('windows', this.buildWindows);
+    tryBuild('market', this.buildMarket);
     tryBuild('bunting', this.buildBunting);
     tryBuild('pools', this.buildLightPools);
     tryBuild('stones', this.buildEdgeStones);
@@ -340,7 +345,7 @@ const mod = {
     const g = this.game, W = g.world, r = g.player.r;
     if (!W.walkable(x, z) || W.inArena(x, z, 1)) return false;
     W.nearColliders(x, z, r + 3, _near);
-    for (const c of _near) if (len2(c.x - x, c.z - z) < c.r + r) return false;
+    for (const c of _near) if (c.body !== false && W.colliderDist(c, x, z) < r) return false;
     for (const d of g.dynamicColliders(g.player)) if (len2(d.x - x, d.z - z) < d.r + r) return false;
     return true;
   },
@@ -359,8 +364,6 @@ const mod = {
     const T = game.scenery.greatTree, W = game.world;
     if (!T || !W.greatTree) return;   // a world without the Great Tree: no crown
     const H = W.greatTree.scaleHeight, sb = H * 0.6;
-    // the GLB canopy's own colours (art §0.2 samples) and the bloom's lush greens
-    const olive = [0x796724, 0x8a722a, 0x947b2d, 0x857028], lush = [0x5e9e36, 0x6aa83e, 0x7cbc48, 0x66a63a];
     const a = new GB();   // the bloom crown's builder is made later (buildBloom below)
     // lobes widen the crown front-to-back (the GLB is only 0.47 H deep: a column from east and west); none in front of
     // the face, where the GLB's own canopy is the hero. Each lobe is a flattened pad with a scalloped rim of sub-lobes
@@ -377,34 +380,7 @@ const mod = {
     // the crest over the face (well above it) and the central top lobe, the highest point of the crown
     for (let i = 0; i < 3; i++) lobes.push({ x: (i - 1) * H * 0.17, y: H * (0.87 - Math.abs(i - 1) * 0.06), z: H * 0.02, r: H * (0.15 - Math.abs(i - 1) * 0.02), ang: (i - 1) * 0.6, top: true, k: n + 4 + i });
     lobes.push({ x: 0, y: H * 0.92, z: -H * 0.04, r: H * 0.15, ang: 0, top: true, k: n + 7 });
-    // a lobe's shading: base → hi by the normal's height (+ a wobble), darker underneath. One function per colour pair,
-    // memoised by its lerp amount (the result is a function of it alone): the non-indexed spheres ask the same vertex
-    // about six times, and the colour maths (two colour-space conversions) dominated the crown build
-    const shades = new Map();
-    const shadeFn = (base, hi) => {
-      const key = base + ',' + hi;
-      if (shades.has(key)) return shades.get(key);
-      const c0 = new THREE.Color(base), c2 = new THREE.Color(hi), c1 = new THREE.Color(), memo = new Map();
-      const f = (x, y, z, nx, ny) => {
-        const t = Math.max(0, ny) * 0.55 + 0.08 * Math.sin(x * 2.1 + z * 1.7), dark = ny < -0.25, k = dark ? t + 8 : t;
-        let h = memo.get(k);
-        if (h === undefined) { c1.copy(c0).lerp(c2, t); if (dark) c1.multiplyScalar(0.78); memo.set(k, (h = c1.getHex())); }
-        return h;
-      };
-      shades.set(key, f);
-      return f;
-    };
-    // each lobe: a pad and its scalloped rim, for the sleepy crown (a) and the bloom crown (bl: lush greens, blossoms)
-    const lobe = (b, L, bloom) => {
-      const f = bloom ? shadeFn(lush[L.k % 4], 0xa8dc5a) : shadeFn(olive[L.k % 4], 0xb0a03a), dy = bloom ? 0.2 : 0;
-      b.sphere(L.r * (bloom ? 1.04 : 1), 0, { x: L.x, y: L.y + dy, z: L.z, sy: bloom ? 0.66 : 0.62, ry: L.ang, ws: 14, hs: 8, colorFn: f });
-      for (let p = 0; p < 5; p++) {
-        const pa = L.ang + (p - 2) * 0.62, rr = L.r * 0.42, px = L.x + Math.sin(pa) * L.r * 0.8, pz = L.z + Math.cos(pa) * L.r * 0.8, py = L.y - L.r * 0.18;
-        b.sphere(rr, 0, { x: px, y: py + dy, z: pz, sy: bloom ? 0.65 : 0.6, ws: 9, hs: 6, colorFn: f });
-        if (bloom) b.sphere(0.3, p % 2 ? 0xffb0c8 : 0xffffff, { x: px, y: py + rr * 0.55, z: pz, sy: 0.6, ws: 7, hs: 5, outline: false, glow: 0.15 });
-      }
-    };
-    for (const L of lobes) lobe(a, L, false);
+    canopy(a, lobes, H, false);
     // the GLB canopy rim (per 12° bearing: the outermost canopy point and its height) → where the leaf cards hang
     const rim = this.canopyRim(T, H) || lobes.filter((L) => !L.top).map((L) => ({ ang: L.ang, r: Math.hypot(L.x, L.z) + L.r * 0.8, y: L.y - L.r * 0.3 }));
     for (const L of lobes) if (!L.top) rim.push({ ang: L.ang, r: Math.hypot(L.x, L.z) + L.r * 0.75, y: L.y - L.r * 0.35, lobe: true });
@@ -442,20 +418,11 @@ const mod = {
       }
       for (const dx of [-1.2, 1.3]) lanterns.push({ x: dx, y: H * 0.42, z: back(H * 0.42, dx) - 0.6, top: H * 0.52 });
     }
-    for (const Ln of lanterns) {
-      const s = 1.6;
-      a.cyl(0.012 * s, 0.012 * s, Math.max(0.2, Ln.top - Ln.y - 0.3), 0x5a3a24, { x: Ln.x, y: (Ln.top + Ln.y + 0.3) / 2, z: Ln.z, seg: 3, outline: false });
-      a.cone(0.15 * s, 0.13 * s, 0x5a3a24, { x: Ln.x, y: Ln.y + 0.24 * s, z: Ln.z, seg: 6 });
-      a.cyl(0.11 * s, 0.11 * s, 0.3 * s, 0xffd27a, { x: Ln.x, y: Ln.y, z: Ln.z, seg: 6, glow: 0.9 });
-      a.cyl(0.09 * s, 0.12 * s, 0.06 * s, 0x5a3a24, { x: Ln.x, y: Ln.y - 0.17 * s, z: Ln.z, seg: 6 });
-    }
-    // mushrooms and moss between the roots
-    for (const [ang, d] of [[2.1, 4.8], [4.2, 4.6], [0.15, 5.2], [3.2, 5.0], [1.05, 6.6], [5.3, 6.4]]) {
-      const x = Math.sin(ang) * d, z = Math.cos(ang) * d;
-      a.cyl(0.07, 0.09, 0.28, 0xfff0d8, { x, y: 0.14, z, seg: 6 });
-      a.sphere(0.2, 0xe2574c, { x, y: 0.3, z, sy: 0.65, t1: Math.PI * 0.55, ws: 10, hs: 6 });
-      a.sphere(0.4, 0x7aa63a, { x: x + 0.35, y: 0.08, z: z + 0.2, sy: 0.35, sx: 1.4, ws: 8, hs: 5, outline: false });
-    }
+    // The lanterns, strings and garden survive the change of season together.
+    const trim = treeFestival(W, lanterns);
+    const festival = meshPair({ geo: weldIndexed(trim.geo), ol: trim.ol }, this.mats.ring, this.mats.olProp);
+    festival.position.copy(T.group.position);
+    this.root.add(cullTag(festival, 74));
     const crownMat = toonMat({ sway: 0.01, swayBase: sb, glow: true, nightGlow: true, glowBase: 0.4, nightGlowAmt: 1.6 });
     const crownOl = outlineMat({ width: 0.05, sway: 0.01, swayBase: sb });
     const ab = a.build(), ga = cullTag(meshPair({ geo: weldIndexed(ab.geo), ol: ab.ol }, crownMat, crownOl), Infinity);   // C10: part of the hero landmark
@@ -468,7 +435,7 @@ const mod = {
       if (bloomBuilt || !gb.parent) return;
       bloomBuilt = true;
       const bl = new GB();
-      for (const L of lobes) lobe(bl, L, true);
+      canopy(bl, lobes, H, true);
       const bb = bl.build();
       gb.add(freeze(cullTag(meshPair({ geo: weldIndexed(bb.geo), ol: bb.ol }, crownMat, crownOl), Infinity)));
     };
@@ -509,7 +476,7 @@ const mod = {
     // lantern halos at night (fx.js Halos: additive points, uNight-scaled)
     try {
       const gp = T.group.position;
-      this.lanternHalos = new Halos(game.scene, game.fx.atlas, lanterns.map((Ln) => ({ x: gp.x + Ln.x, y: gp.y + Ln.y, z: gp.z + Ln.z, size: 1.3, color: 0xffc070 })));
+      this.lanternHalos = new Halos(game.scene, game.fx.atlas, lanterns.map((Ln) => ({ x: gp.x + Ln.x, y: gp.y + Ln.y, z: gp.z + Ln.z, size: 3.5 * (Ln.s || 0.7), color: 0xffad50 })));
       // share the lamp halos' pixel-scale uniform: view.applyFov rescales game.halos on every FOV / resize change
       if (game.halos) { this.lanternHalos.uScale = game.halos.uScale; this.lanternHalos.mat.uniforms.uScale = game.halos.uScale; }
       this.lanternHalos.points.userData.cull = { dist: Infinity, fade: 0 };
@@ -628,7 +595,7 @@ const mod = {
     g.name = 'healMoss';
     g.visible = false;
     g.userData.warm = true;   // hidden until healed: WP7's boot warm-up still compiles its programs
-    const M = healMossModel(H), mat = capFog(toonMat({ nearFade: true }), TW.landmarkFogCap);
+    const M = healMossModel(H), mat = capFog(toonMat({ nearFade: true }), this.fogCap);
     this.keep.add(M.built.geo);
     mat.emissive.setHex(MOSS.glow);
     const moss = new THREE.Mesh(M.built.geo, mat);
@@ -828,6 +795,20 @@ const mod = {
     return meshPair(b.build(), this.mats.solid, this.mats.olProp, { receive: true });
   },
 
+  buildMarket(game) {
+    const W = game.world;
+    if (!W.village) return;
+    const pts = W.village.props.flatMap(p => [p.x, p.z]);
+    this.root.add(this.spanCull(chimneySteam(W), pts, 75, () => !game.ui.reduced));
+    const batches = buildVillage(W);
+    for (const [i, { geo, ol }] of batches.entries()) {
+      if (!geo) continue;
+      const g = meshPair({ geo: weldIndexed(geo), ol }, this.mats.ring, this.mats.olProp, { receive: true, cast: !i });
+      g.name = i ? 'Garden walks' : 'Sprout market';
+      this.root.add(this.spanCull(g, pts, i ? 49 : 87));
+    }
+  },
+
   // ---------------------------------------------------------------- window interiors
   buildWindows(game) {
     const W = game.world;
@@ -842,7 +823,7 @@ const mod = {
       return [(cx - w / 2) / SW, 1 - (cy + h / 2) / SH, (cx + w / 2) / SW, 1 - (cy - h / 2) / SH];
     };
     const rooms = ['fireplace', 'bedroom', 'kitchen', 'library'];
-    const A = acc(), up = new THREE.Vector3(0, 1, 0), col = [0.78, 0.78, 0.76];
+    const A = acc(), up = new THREE.Vector3(0, 1, 0), col = [0.93, 0.83, 0.7];
     const place = (b, list, pick) => {
       list.forEach((w, i) => {
         const o = rotXZ(b.rot, w.x, w.z), n = new THREE.Vector3(Math.sin(b.rot + w.ry), 0, Math.cos(b.rot + w.ry)), r = faceRight(n);
@@ -854,7 +835,7 @@ const mod = {
     (W.houses || []).forEach((h, k) => place(h, HOUSE_WINDOWS[h.type] || [], (i) => rooms[(k + i) % 4]));
     if (W.shop) place(W.shop, HOUSE_WINDOWS.shop, (i) => ['kitchen', 'library', 'bedroom', 'fireplace'][i % 4]);
     if (!A.pos.length) return;
-    const m = toonMat({ map: tex, glow: true, nightGlow: true, glowBase: 0.08, nightGlowAmt: 1.15 });
+    const m = toonMat({ map: tex, glow: true, nightGlow: true, glowBase: 0.11, nightGlowAmt: 2.12 });
     const mesh = new THREE.Mesh(rawGeo(A.pos, A.nor, A.uv, A.col, A.glow), m);
     this.root.add(this.spanCull(mesh, (W.houses || []).concat(W.shop ? [W.shop] : []).flatMap((b) => [b.x, b.z]), 110));
     this.windows = mesh;
@@ -891,19 +872,36 @@ const mod = {
       if (len2(p.x - q.x, p.z - q.z) < 22 && Math.abs(angDiff(mid, 0)) > 0.8) strings.push([top(p), top(q), 0.55]);
     }
     this.buntingStrings = strings.map(([a, b]) => [a, b]);
-    const cols = [0xff9fb6, 0xfff3a0, 0x9fdcff, 0xb9f07a].map((h) => new THREE.Color(h));
+    const cols = [0xf35c59, 0xffbf40, 0x4bbabe, 0xffe9b0].map((h) => new THREE.Color(h));
     const A = acc();
     let flags = 0;
     for (const [a, b, sag] of strings) {
-      const len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), n = Math.max(2, Math.round(len / 0.6));
+      const len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), n = Math.max(2, Math.round(len / 0.7));
       const P = (u) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u - Math.sin(u * Math.PI) * sag, z: a.z + (b.z - a.z) * u });
       const dir = new THREE.Vector3(b.x - a.x, 0, b.z - a.z).normalize(), nrm = new THREE.Vector3(-dir.z, 0.3, dir.x).normalize();
       for (let i = 0; i < n; i++) {
         const p0 = P(i / n), p1 = P((i + 1) / n), pm = P((i + 0.5) / n), c = cols[(flags++) % 4];
-        // the cord: a thin ribbon; the flag: a triangle hanging from it (two-sided material)
-        for (const v of [[p0.x, p0.y, p0.z], [p1.x, p1.y, p1.z], [p1.x, p1.y - 0.025, p1.z], [p0.x, p0.y, p0.z], [p1.x, p1.y - 0.025, p1.z], [p0.x, p0.y - 0.025, p0.z]]) { A.pos.push(...v); A.nor.push(nrm.x, nrm.y, nrm.z); A.uv.push(0, 0); A.col.push(0.94, 0.89, 0.78); A.glow.push(0); }
-        const w = 0.11;
-        for (const v of [[pm.x - dir.x * w, pm.y, pm.z - dir.z * w], [pm.x + dir.x * w, pm.y, pm.z + dir.z * w], [pm.x, pm.y - 0.22, pm.z]]) { A.pos.push(...v); A.nor.push(nrm.x, nrm.y, nrm.z); A.uv.push(0, 0); A.col.push(c.r, c.g, c.b); A.glow.push(0.12); }
+        // A hem of gold over a fold. Give
+        // the flags a staggered breeze without making a mesh per pennant.
+        const tip = 0.12 * Math.sin(i * 3.7) + 0.09;
+        const V = (u, h, v) => [pm.x + dir.x * u + nrm.x * v, pm.y - h, pm.z + dir.z * u + nrm.z * v];
+        const cord = (p, h) => [p.x, p.y - h, p.z], rope = [0.47, 0.23, 0.115], trim = [1, 0.68, 0.18];
+        const tri = (x, y, z, col, glow = 0) => {
+          for (const v of [x, y, z]) {
+            A.pos.push(...v); A.nor.push(nrm.x, nrm.y, nrm.z); A.uv.push(0, 0); A.col.push(...col); A.glow.push(glow);
+          }
+        };
+        tri(cord(p0, 0), cord(p1, 0), cord(p1, 0.037), rope);
+        tri(cord(p1, 0.037), cord(p0, 0.037), cord(p0, 0), rope);
+        const slope = (p1.y - p0.y) * 0.31, left = V(-0.215, slope, 0), right = V(0.215, -slope, 0);
+        const mid = V(0, 0.17, 0.06 + tip * 0.35), bottom = V(0.05, 0.45, tip);
+        const bright = [c.r, c.g, c.b], dark = bright.map(v => v * 0.76);
+        tri(left, right, mid, bright, 0.08);
+        tri(left, mid, bottom, dark, 0.08);
+        tri(right, bottom, mid, bright, 0.08);
+        const topL = V(-0.215, slope + 0.038, 0.017), topR = V(0.215, -slope + 0.038, 0.017);
+        tri(left, right, topR, trim, 0.2);
+        tri(topR, topL, left, trim, 0.2);
       }
     }
     const m = toonMat({ glow: true, side: THREE.DoubleSide, sway: 0.012, swayBase: 1.5, nearFade: true });
@@ -941,7 +939,8 @@ const mod = {
 
   // ---------------------------------------------------------------- path-edge stones
   buildEdgeStones(game) {
-    const st = game.world.edgeStones || [];
+    // Keep short uneven runs, with gaps long enough for a trail to break off.
+    const st = (game.world.edgeStones || []).filter(s => s.k > 0.19 && Math.sin(s.x * 0.54 + s.z * 0.79) > -0.76);
     if (!st.length) return;
     const b = new GB();
     b.ico(0.2, 0xb8ab98, { y: 0.06, sy: 0.55, sx: 1.2, detail: 0, jitter: 0.22, seed: 7, colorFn: (x, y, z, nx, ny) => (ny > 0.75 ? 0xc8bca8 : 0xb0a390) });
@@ -949,7 +948,7 @@ const mod = {
     const mat = toonMat({ glow: true }), ol = this.mats.olPropInst;   // (flat-shaded: nothing to weld)
     const im = new THREE.InstancedMesh(built.geo, mat, st.length), om = new THREE.InstancedMesh(built.ol, ol, st.length);
     st.forEach((s, i) => {
-      _q.setFromAxisAngle(_v.set(0, 1, 0), s.rot); _s.setScalar(s.s);
+      _q.setFromAxisAngle(_v.set(0, 1, 0), s.rot); _s.setScalar(s.s * (0.58 + s.k * 0.51));
       _m.compose(_v.set(s.x, s.y - 0.03, s.z), _q, _s);
       im.setMatrixAt(i, _m);
       im.setColorAt(i, _c.setRGB(0.9 + s.k * 0.18, 0.9 + s.k * 0.14, 0.88 + s.k * 0.12));
@@ -1129,6 +1128,8 @@ const mod = {
   // ---------------------------------------------------------------- per frame
   beforeCamera(alpha, dt) {
     const t = this.game.time;
+    // Let towers, outlines and their hilltops disappear together in flight.
+    this.fogCap.value = lerp(TW.landmarkFogCap, 1, this.game.sky.aerial);
     // one failing animator (e.g. a renamed toon.js field after a merge) is reported once and dropped; the others keep going
     for (let i = 0; i < this.anim.length; i++) {
       try { this.anim[i](t, dt); } catch (e) {

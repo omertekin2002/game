@@ -32,6 +32,7 @@ import { propModel, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridge
 import { hash2, Ease } from './util.js';
 import { GATES } from './gates.js';
 import { perf as TP, world as TW } from './tune.js';
+import { treeProxy } from './grove.js';
 import { proxyGeometry } from './perf/lod.js';
 
 export const LAYER_SHADOW = 4;   // WP7: shadow-only casters (enabled on the sun's shadow camera by the perf module)
@@ -148,8 +149,8 @@ const OLC = {   // outline configs (the named ones are the shared outline kinds 
   prop: { ...TP.outline.prop }, big: { ...TP.outline.big, occ: true },
 };
 const KIND = {
-  tree: { mat: { sway: 0.018, swayBase: 1.6, occ: true, glow: true }, ol: 'tree', cast: true },
-  palm: { mat: { sway: 0.03, swayBase: 2.6, occ: true, glow: true }, ol: { ...TP.outline.tree, occ: true, sway: 0.03, swayBase: 2.6 }, cast: true },
+  tree: { mat: { grad: 'soft', sway: 0.018, swayBase: 1.6, occ: true, glow: true }, ol: 'tree', cast: true },
+  palm: { mat: { grad: 'soft', sway: 0.03, swayBase: 2.6, occ: true, glow: true }, ol: { ...TP.outline.tree, occ: true, sway: 0.03, swayBase: 2.6 }, cast: true },
   bush: { mat: { sway: 0.03, swayBase: 0.1, glow: true }, ol: 'bush', cast: true },
   solid: { mat: { glow: true }, ol: 'prop', cast: true },
   big: { mat: { occ: true, glow: true, nightGlow: true, glowBase: 0.3 }, ol: 'big', cast: true },
@@ -212,9 +213,9 @@ function derived(src, key, make) {
   return m.get(key);
 }
 /** a model's LOD proxy at `tris` triangles, welded, with its own outline hull (from the proxy as built) → { pg, hull } | null */
-function proxyOf(geo, tris) {
+function proxyOf(geo, tris, type) {
   return derived(geo, 'proxy' + tris, () => {
-    const raw = proxyGeometry(geo, tris);
+    const raw = treeProxy(type) || proxyGeometry(geo, tris);
     return raw ? { pg: weldIndexed(raw), hull: outlineGeometry([raw]) } : null;
   });
 }
@@ -306,7 +307,7 @@ export class Scenery {
     this.buildInstanced(W.props.filter((p) => !p.removed && PROP_KIND[p.type]));
     // S-011: the fairy rings' glowshrooms (W.reasons home:reason-rings) have their own mesh (buildRings); W.deco is unchanged
     const ringIds = new Set(this.ringIds());
-    this.buildInstanced(ringIds.size ? W.deco.filter((d, i) => !ringIds.has(i)) : W.deco);
+    this.buildInstanced(W.deco.filter((d, i) => !ringIds.has(i) && !W.village?.paved(d.x, d.z, 0.12)));
     this.buildBuildings();
     this.buildGreatTree();
     this.buildBridges();
@@ -473,7 +474,7 @@ export class Scenery {
       // (a layer of a few instances, such as the 12 lamps or the one well, keeps its full model: the saving is nil)
       const lodCfg = cls === 'tree' ? [TP.lodBand[0], TP.lodBand[1], TP.lodTris] : TP.lod[cls] && triCount(model.geo) > TP.lodMin && n * triCount(model.geo) > TP.lodMinTotal ? TP.lod[cls] : null;
       // the welded draw copy of the model and its LOD proxy (+ the proxy's hull): cached with the model (derived())
-      const geo = weldIndexed(model.geo), px = lodCfg ? proxyOf(model.geo, lodCfg[2]) : null, pg = px ? px.pg : null;
+      const geo = weldIndexed(model.geo), px = lodCfg ? proxyOf(model.geo, lodCfg[2], type) : null, pg = px ? px.pg : null;
       const band = pg ? [lodCfg[0], lodCfg[1]] : null;
       const cut = cls === 'tree' ? derived(model.geo, 'cut', () => canopyCut(model.geo)) : null;   // r3: canopy cutaway beside the TP camera (full model only)
       const L = {
@@ -490,11 +491,20 @@ export class Scenery {
         this.composeFor(p);
         _m.toArray(L.M, k * 16);
         const s = p.s || 1;
-        L.x[k] = p.x; L.z[k] = p.z; L.y[k] = p.y + L.cy * s; L.r[k] = bs.radius * s;
+        const sy = s * (p.stretch || 1);
+        L.x[k] = p.x; L.z[k] = p.z; L.y[k] = p.y + L.cy * sy - (cls === 'tree' ? 0.08 : 0);
+        L.r[k] = bs.radius * Math.max(s, sy);
         if (L.C) {
           const h = hash2(Math.round(p.x * 10), Math.round(p.z * 10), 7), vari = VARIATION[type];
           const v = 1 + (h - 0.5) * 2 * vari;
           L.C[k * 3] = v * (1 + (h - 0.5) * vari * 0.6); L.C[k * 3 + 1] = v; L.C[k * 3 + 2] = v * (1 - (h - 0.5) * vari * 0.5);
+          // Copse-sized patches of honey, pine and blue-green, kept on both LODs.
+          if (type === 'tree_round' || type === 'tree_pine' || type === 'bush') {
+            const tint = 0.45 * Math.sin(p.x * 0.21 + p.z * 0.14) + 1.1 * (h - 0.5);
+            L.C[k * 3] *= 0.98 + tint * 0.62;
+            L.C[k * 3 + 1] *= 0.94 + tint * 0.10;
+            L.C[k * 3 + 2] *= 1.13 - tint * 0.47;
+          }
         }
         p._inst = { L, k };
       });
@@ -575,7 +585,7 @@ export class Scenery {
     const sink = p.type.startsWith('tree') ? 0.08 : p.type === 'boulder' || p.type === 'rock' ? 0.12 : 0;
     _p.set(p.x, p.y - sink, p.z);
     const s = p.s || 1;
-    _s.set(s, s, s);
+    _s.set(s, s * (p.stretch || 1), s);
     _m.compose(_p, _q, _s);
     return _m;
   }
@@ -774,7 +784,9 @@ export class Scenery {
       const az = boughAz(b), sx = Math.sin(az), sz = Math.cos(az), R = B.r * H + b.steps * B.step, r0 = R - B.len * H;
       const at = (r, y) => new THREE.Vector3(sx * r, y, sz * r);
       // a gentle curve out and up (the mid point sags a little below the straight line), tapered toward the tip
-      const curve = new THREE.CatmullRomCurve3([at(r0, B.y0 * H), at((r0 + R) / 2, ((B.y0 + B.y1) / 2) * H - 0.25), at(R, B.y1 * H)]);
+      const mid = at((r0 + R) / 2, ((B.y0 + B.y1) / 2) * H - 0.25);
+      mid.x += sz * 0.47; mid.z -= sx * 0.47;
+      const curve = new THREE.CatmullRomCurve3([at(r0, B.y0 * H), mid, at(R, B.y1 * H)]);
       const tseg = 8, rs = 6, tube = new THREE.TubeGeometry(curve, tseg, B.tube, rs, false), pos = tube.attributes.position;
       for (let i = 0; i <= tseg; i++) {
         const c = curve.getPointAt(i / tseg), k = 1 - (1 - B.taper) * (i / tseg);

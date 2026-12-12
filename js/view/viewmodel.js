@@ -13,6 +13,7 @@ import { seedBuilt, heartContainerBuilt } from '../models.js';
 import { toonMat, meshWithOutline } from '../toon.js';
 import { vm as T, combat as TC } from '../tune.js';
 import { EV } from '../events.js';
+import { flowerSlot, worn } from '../market/flowers.js';
 import { sfx } from '../core.js';
 import { STEP } from '../clock.js';
 import { CFG, SEEDS } from '../data.js';
@@ -84,6 +85,7 @@ const vm = {
     this.mat.userData.flashColor.value.setRGB(1, 0.96, 0.86);
     // arms (2 calls each) and the swords in the right fist (2 calls)
     this.armR = buildArm(1, this.matSkin, this.olSkin, cam);
+    this.corsage = flowerSlot(this.armR.bones[0], this.matRigid, false, true);
     this.armL = buildArm(-1, this.matSkin, this.olSkin, cam, potionGB(T));
     this.hand = this.armR.bones[1];
     this.swords = [false, true].map((shiny) => {
@@ -413,6 +415,7 @@ const vm = {
     this.ph = this.stride.at(alpha);                          // the stride phase at this frame (interpolated, never backwards)
     this.boots.update(pl, v, inPlay && !v.bodyOut && v.mode === 'fp' && v.shotW <= 0.02, dt, this.ph);
     if (!inPlay) return;
+    this.corsage(worn(g.S));
     // own monotonic render clock (game.time is reset by the test harness; event stamps must never run backwards)
     this.now += Math.min(0.1, Math.max(0, dt));
     const frozen = g.clock.hitStopT > 0 || g.clock.frozenFrame, now = this.now;

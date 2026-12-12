@@ -20,6 +20,8 @@ const BTN = [
   ['tool', 'tool sm', '', 'Tool'], ['journal', 'jnl sm', '', 'Notes'],
 ];
 const VERB_ICON = { npc: 'icon_talk', shop: 'icon_shop', chest: 'icon_chest', sign: 'act_use', pedestal: 'icon_tree' };
+const SKIP = { kind: 'harp', verb: 'Skip' };
+const LAND = { kind: 'skybell', verb: 'Land' };
 const url = (k) => (k ? Assets.url('ui', k) || Assets.url('sprites', k) : null);
 const icon = (k, label) => { const u = url(k); return `${u ? `<img src="${u}" alt="" draggable="false" onerror="this.parentNode.classList.add('noimg');this.remove()">` : ''}<span class="tl">${label}</span>`; };
 
@@ -35,6 +37,7 @@ export const TouchMixin = {
     this.touchRoot = root;
     const zone = root.querySelector('.mzone'), stick = root.querySelector('.stick'), nub = root.querySelector('.nub');
     this.useBtn = root.querySelector('.tb.use'); this.lockBtn = root.querySelector('.tb.lock');
+    this.jumpBtn = root.querySelector('.tb.jump');
     this.toolBtn = root.querySelector('.tb.tool'); this.toolBtn.classList.add('hidden'); this.toolShown = false;   // until a tool is equipped
     // ---- floating stick: the base jumps under the thumb, returns home 1 s after release
     let sid = null, sx = 0, sy = 0, t0 = 0, moved = 0, homeT = null;
@@ -128,7 +131,12 @@ export const TouchMixin = {
     this.touchMode = mode;
     this.setTouchVisible(mode === 'play');
     if (mode !== 'play' || !this.touchVisible) return;
-    const g = G.game, tg = g && g.target;
+    const g = G.game, flying = !!g?.skyride?.flight, tg = flying ? LAND : g?.cloudbell?.concert ? SKIP : g && g.target;
+    if (this.flying !== flying) {
+      this.flying = flying;
+      this.jumpBtn.querySelector('.tl').textContent = flying ? 'Boost' : 'Hop';
+      this.jumpBtn.setAttribute('aria-label', flying ? 'Hold to boost' : 'Hop');
+    }
     // the verb is worked out once per target (no string splitting per frame)
     if (tg !== this.useTg || (tg && (tg.verb || tg.label) !== this.useSrc)) { this.useTg = tg; this.useSrc = tg ? tg.verb || tg.label : null; this.useWord = tg ? String(tg.verb || tg.label || 'Use').split(' ')[0] : ''; }
     const verb = this.useWord;

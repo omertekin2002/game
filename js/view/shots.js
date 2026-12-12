@@ -260,7 +260,9 @@ export class Cine {
       const z = _x.dot(_f) + Da;
       if (z > 0.2) tv = Math.max(tv, Math.abs(_x.dot(_r)) / (mx * z * asp), Math.abs(_x.dot(_u)) / (my * z));
     }
-    out.fov = Math.min(Math.max(v, (2 * Math.atan(tv)) / D2R), Math.max(v, vMax));
+    const wantFov = Math.max(v, (2 * Math.atan(tv)) / D2R);
+    out.fov = Math.min(wantFov, Math.max(v, vMax));
+    out.over = Math.max(0, wantFov - out.fov);
     return out;
   }
   /** a fitted shot that is no shot (r2): the camera ended within talk.minLook of its look point (pulled in through a
@@ -527,7 +529,7 @@ export class Cine {
         // the look point stands in a prop (r2: Miso's counter — every side shot was pulled in to it and widened to 100°):
         // keep the camera out of colliders from Pip's head instead, when that keeps more of the shot
         const r2 = this.fitShot(look, _a, pts, v, K.fitX, myH, K.shotMax, head, _fitU, vMax);
-        if (r2.k > r.k + 0.05) { o.pos.copy(r2.pos); o.fov = r2.fov; o.k = r2.k; r = o; }
+        if (r2.k > r.k + 0.05) { o.pos.copy(r2.pos); o.fov = r2.fov; o.k = r2.k; o.over = r2.over; r = o; }
       }
       // tilt down so the band's middle (not the screen's) holds the subjects
       if (Math.abs(yc) > 1e-3) {
@@ -552,7 +554,7 @@ export class Cine {
         // side, or over his shoulder) is worth talk.leftBonus, so a blocked preferred side goes over the shoulder before
         // it flips (Pip right of the speaker at Ribbit, 4 m)
         const cost = c.cost + (c.ots && l < K.otsDist ? K.otsNear : 0);
-        const score = (sf ? 3 : 0) + (sp ? 1.5 : 0) + r.k + (c.s === -1 ? K.leftBonus : 0) + (tk.pick === i ? 0.4 : 0) - cost - Math.max(0, r.fov - v) / 25 - (this.badShot(r.pos, _fitT.look, pts) ? 20 : 0);
+        const score = (sf ? 3 : 0) + (sp ? 1.5 : 0) + r.k + (c.s === -1 ? K.leftBonus : 0) + (tk.pick === i ? 0.4 : 0) - cost - Math.max(0, r.fov - v) / 25 - (r.over ? 1.5 + r.over / 20 : 0) - (this.badShot(r.pos, _fitT.look, pts) ? 20 : 0);
         if (score > bestS) { bestS = score; best = i; }
       }
       tk.pick = best;

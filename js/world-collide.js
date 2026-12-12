@@ -111,6 +111,9 @@ const RAIL_FIT = { off: 0.08, hx: 0.11, seg: 3.0, below: 0.6, above: 0.92, end: 
 // standable tops (feel §4.5 / RULINGS: stumps and low rocks): the stand height falls off as a dome from the collider
 // centre (top radius tr × s, drop dome × s at its edge); support reaches ledge m past it
 const STAND = { stump: { tr: 0.45, dome: 0.03 }, rock: { tr: 0.42, dome: 0.20 }, def: { tr: 0.5, dome: 0.05 } };
+export function standRim(c) {
+  return c.y1 - (STAND[c.kind] || STAND.def).dome * (c.ps || c.prop?.s || 1);
+}
 const STAND_MAX = 0.75;
 const UNKNOWN_H = 3.0;           // a solid kind with no table entry or declaration: tall enough to keep the TP arm out
 const EYE_FIELDS = ['eye', 'eyeS', 'eyeAdd'];
@@ -389,7 +392,7 @@ function canopyY(c, x, z) {
   const nr = P.nr, n = P.n, a = ((Math.atan2(dx, dz) - (p.rot || 0)) / TAU) * n, v = ((a % n) + n) % n;
   const j = Math.floor(u), fu = u - j, k = Math.floor(v) % n, fv = v - Math.floor(v), k2 = (k + 1) % n, Y = P.y;
   const y0 = Y[k * nr + j] * (1 - fu) + Y[k * nr + j + 1] * fu, y1 = Y[k2 * nr + j] * (1 - fu) + Y[k2 * nr + j + 1] * fu;
-  return c.cy + (y0 * (1 - fv) + y1 * fv) * s;
+  return c.cy + (y0 * (1 - fv) + y1 * fv) * s * (p.stretch || 1);
 }
 
 export const WorldCollide = {
@@ -689,7 +692,7 @@ export const WorldCollide = {
     const st = STAND[c.kind] || STAND.def, s = c.ps || (c.prop && c.prop.s) || 1, tr = st.tr * s;
     const u = len2(x - c.x, z - c.z) / tr;
     if (u > 1 + (TM.ledge ?? 0.15) / tr) return -Infinity;
-    return c.y1 - st.dome * s * Math.min(1, u * u);
+    return u >= 1 ? standRim(c) : c.y1 - st.dome * s * u * u;
   },
   /** the highest standable top within reach of the feet (feetY + step) here, or null: { y, c } */
   standTop(x, z, feetY, step = TM.stepUp ?? 0.35) {
@@ -743,6 +746,7 @@ export const WorldCollide = {
    *  ('water' is the player's wading state; 'stone' / 'wood' on a standable top come from the player) */
   surfaceAt(x, z) {
     if (this.bridgeAt(x, z) !== null) return 'wood';
+    if (this.village?.paved(x, z)) return 'stone';
     const k = this.splatK(x, z);
     if (this.splatB[k * 4] > 0.5) return 'snow';
     if (this.splatA[k * 4 + 3] > 0.5) return 'sand';
@@ -868,6 +872,11 @@ export const WorldCollide = {
       c.hx = obb ? k.hx * s : 0; c.hz = obb ? (k.hz ?? k.hx) * s : 0; c.rot = obb && p ? p.rot || 0 : 0;
     }
     if (c.shape === 'obb' && !(c.hx > 0)) c.shape = 'circle';
+    if (p?.stretch) {
+      y0 = p.y - 0.08; // unscaled trunk sink, as in scatter.composeFor
+      h *= p.stretch;
+      if (cam != null) cam *= p.stretch;
+    }
     c.y0 = y0; c.y1 = y0 + h;
     c.camTop = cam != null ? Math.min(y0 + cam, c.y1) : c.y1;
     c.rEye = P ? (P.eye != null ? P.eye * s : c.r) : !k ? c.r + 0.1 : k.eyeS ? k.eyeS * s : k.eye != null ? k.eye : c.r + (k.eyeAdd || 0);

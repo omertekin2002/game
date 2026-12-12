@@ -32,8 +32,7 @@ jobs:
       - run: bun test
 
   e2e:
-    # tests/smoke.mjs (two boots: New Game and a v2 save) and tests/opening.mjs (desktop and phone), in one job so
-    # Playwright installs once
+    # Share one Playwright installation across smoke, opening and sky ride.
     name: E2E smoke & opening
     if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Merge pull request ')
     runs-on: ubuntu-latest
@@ -51,6 +50,7 @@ jobs:
       - run: bunx playwright install --with-deps chromium
       - run: node tests/smoke.mjs
       - run: bun run test:opening
+      - run: bun run test:skyride
       - name: Upload failure screenshot
         if: failure()
         uses: actions/upload-artifact@v4

@@ -6,6 +6,8 @@ import { SEED_ORDER, SEEDS, BOSSES, HANDOVER } from '../data.js';
 import { hud as TH } from '../tune.js';
 import { drawIcon, iconImg, iconUrl } from './icons.js';
 import { hudObjective, questMarker } from '../quests.js';
+import { labelChart } from '../cloudbell/chart.js';
+import { gardenGoal } from '../cloudbell/gardens.js';
 
 const TAU = Math.PI * 2, D2R = Math.PI / 180;
 const wrap = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
@@ -20,6 +22,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
  *  npcs: the live NPCs ([{ id, pos }]) a quest target may name */
 export function objective(W, S, pl, npcs = null) {
   if (!W || !S) return null;
+  if (W.realm === 'cloudbell') return gardenGoal(S, pl);
   const q = hudObjective(S, (S.realm && S.realm.id) || 'home', { W, npcs, pl });
   if (q && q !== 'legacy') return q;
   if (S.ending) return null;
@@ -89,7 +92,8 @@ export function navMarkers(W, S, out = [], obj = null) {
     if (a) out.push({ id: 'arena-' + id, kind: 'arena', icon: ARENA_ICON[id], x: a.x, z: a.z, name: BOSSES[id].name, beaten: !!(S && S.bosses[id]) });
   }
   if (W.shop) out.push({ id: 'shop', kind: 'shop', icon: 'icon_shop', x: W.shop.x, z: W.shop.z, name: 'Miso\'s Shop' });
-  if (S && S.waypoint && Number.isFinite(S.waypoint.x)) out.push({ id: 'wp', kind: 'waypoint', icon: 'icon_waypoint', x: S.waypoint.x, z: S.waypoint.z, name: 'Marker' });
+  const wp = S && markerStore(S, W).waypoint;
+  if (wp && Number.isFinite(wp.x)) out.push({ id: 'wp', kind: 'waypoint', icon: 'icon_waypoint', x: wp.x, z: wp.z, name: 'Marker' });
   return out;
 }
 
@@ -329,13 +333,17 @@ export class Minimap {
 }
 
 // ------------------------------------------------------------------ the parchment map card
+// Each side trip has its own local marker. A pin left on Starseed Isle
+// is still waiting there when the player arrives home.
+export const markerStore = (S, W) => W?.realm && W.realm !== 'home' ? W : S;
+
 /** the waypoint code the map card's confirm runs (and UI.setWaypoint, S-037a's Show on map): a marker at (x, z) inside the
- *  world W's grid; toggle: placed on the current one (within 7 m) removes it instead → the marker in S.waypoint now, or null */
+ *  world W's grid; toggle: placed on the current one (within 7 m) removes it instead → the marker now, or null */
 export function placeWaypoint(S, W, x, z, toggle = true) {
-  const wp = S.waypoint;
-  if (wp && Math.hypot(wp.x - x, wp.z - z) < 7) { if (!toggle) return wp; delete S.waypoint; return null; }
-  if (Math.abs(x) < W.half && Math.abs(z) < W.half) S.waypoint = { x: +x.toFixed(1), z: +z.toFixed(1) };
-  return S.waypoint || null;
+  const store = markerStore(S, W), wp = store.waypoint;
+  if (wp && Math.hypot(wp.x - x, wp.z - z) < 7) { if (!toggle) return wp; delete store.waypoint; return null; }
+  if (Math.abs(x) < W.half && Math.abs(z) < W.half) store.waypoint = { x: +x.toFixed(1), z: +z.toFixed(1) };
+  return store.waypoint || null;
 }
 export class MapCard {
   constructor(card) {
@@ -366,7 +374,7 @@ export class MapCard {
   place(x, z) {
     const S = this.ctx && this.ctx.S;
     if (!S) return;
-    const had = S.waypoint || null, wp = placeWaypoint(S, this.ctx.W, x, z);
+    const had = markerStore(S, this.ctx.W).waypoint || null, wp = placeWaypoint(S, this.ctx.W, x, z);
     if (wp !== had) this.onChange && this.onChange(wp);
     this.ctx.list = navMarkers(this.ctx.W, S, [], this.ctx.obj);
     this.draw();
@@ -389,6 +397,7 @@ export class MapCard {
     x.fillStyle = '#7cc3e0'; x.fillRect(0, 0, w, w);
     x.save(); x.translate(w / 2, w / 2);
     if (c.mapImg) { x.globalAlpha = 0.96; x.drawImage(c.mapImg, -c.W.half * s, -c.W.half * s, c.W.size * s, c.W.size * s); x.globalAlpha = 1; }
+    if (c.W.realm === 'cloudbell') labelChart(x, w, s, c.S);
     // region names (unvisited: ???), each moved off the marker badges (the village name sat under the tree + shop) and
     // off the names already placed (visited names first; a '???' with no free spot is left out rather than drawn over one)
     const fpx = Math.round(Math.max(13, 18 * (w / 600)));

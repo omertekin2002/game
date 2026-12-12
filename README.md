@@ -97,6 +97,38 @@ by the Great Tree while you carry a Starseed), with the distance; that goal, you
 chevrons at the screen edge warn of an attack winding up off screen. On touch the controls step aside during dialogue,
 menus and cutscenes, and a tap anywhere continues.
 
+## Fly with Nori
+
+After Shellby’s welcome, look for the **Sky ride** bell to the right of the Great Tree as you face it from the plaza.
+Use the bell to board Nori, the blue sky ray. Nori flies the Bellwind circuit on her own. You can enjoy the scenery
+or steer through the golden rings to play a melody. Look out for the koi airship off the west coast.
+
+| In the air | Keyboard | Gamepad | Touch |
+| --- | --- | --- | --- |
+| Steer left or right, climb or dive | A / D, W / S | Left stick | Floating stick |
+| Boost | Hold Space | Hold A | Hold Boost |
+| Land early | E | Y | Land |
+
+The ride uses your Move, Hop and Use bindings. Ring **all 18 chimes in one lap** to earn a permanent crown for Nori.
+Only completed laps count towards your best score. Landing early or choosing Save & Quit mid-flight brings Pip back
+to the bell with the previous record intact. The ride is optional and has no effect on story completion.
+
+### Cloudbell Gardens
+
+Finishing any lap, perfect or not, earns a boarding pass. After that, the village bell offers a direct trip to
+Cloudbell Gardens: five floating islands joined by bridges. Ring the Peach, Iris and Mint flower bells, then play the
+star harp in the central observatory to call Luma, the sky whale, for a short song. You can skip it. The reward is saved
+as soon as the song starts. It gives Nori a star-patterned mantle and unlocks a flower crown for Pip. The gardens have
+their own sky chart on the map. Board Nori at the return dock to fly home with your village waypoint and Starseed
+progress unchanged.
+
+### Sprout Village market
+
+Two finches keep stalls beside the plaza. Fig gives Pip a sunpear once per in-game day, which restores one heart. If
+your hearts are full, Fig keeps it for later. Tansy runs a fitting room where you can turn Pip around and try flower
+crowns. Luma's starlight crown unlocks after the harp. Your chosen crown also appears on Pip's wrist in first person,
+and it is saved with your game.
+
 ## Settings worth knowing
 
 Open Settings from the pause menu or the title.
@@ -164,6 +196,7 @@ Roadmap and game bible: docs/roadmap/README.md.
 bun install
 bun test             # unit tests: world generation, content tables, shop stock, save schema, completion tally, settings, key bindings, dynamic resolution, music track validation
 bun run test:smoke   # headless Chromium: New Game, completion tracker, Continue a v2 save (migration + untouched backup), stored settings, no service worker; fails on any error
+bun run test:skyride # keyboard and touch flight, pause, landing, Save & Quit, perfect lap and persistent crown
 bun run test:pwa     # headless Chromium on the Pages build under /game/: install, offline play, an update, ?nosw=1
 bun run test:opening # headless Chromium, real input only: New Game, Shellby's intro, then look, walk and swing until the first-run coach marks are done; desktop (keyboard + mouse) and a portrait phone (taps, swipe, stick, Swing); checks the portrait objective line keeps "N m" whole; fails on any error
 bun run test:playthrough  # headless Chromium: New Game → three guardians (Clover's shell errand after Captain Pinch) → Starseeds on the pedestal → ending → free roam → Ribbit's lantern parade → Miso's plushies bought through the shop → a guardian rematch (Wake with Use, win) → the four landmark keepsakes (one before the bloom) → Save & Quit, reload and Continue; fails on any error
@@ -177,7 +210,7 @@ a fallback in `js/realms/fallbacks.js`.
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
 (`.github/workflows/ci.yml`) runs 8 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
-only): `unit`, `e2e` (`smoke` and `opening`), `pwa`, `playthrough`, and 4 grouped `inpage` jobs (`core-wp1-wp3-wp8-wp9-act1`
+only): `unit`, `e2e` (`smoke`, `opening` and `skyride`), `pwa`, `playthrough`, and 4 grouped `inpage` jobs (`core-wp1-wp3-wp8-wp9-act1`
 in two pages, `wp4-wp7`, `story-bosses-species-journal` plus `journal-layout` once more at `390x844` with
 `?noassets=all`, and `realm`); heavy suites stay out of CI. The push of a PR's merge commit to `main` runs only `unit`
 (the PR's run covered the merge); Playwright's Chromium is cached between runs.
