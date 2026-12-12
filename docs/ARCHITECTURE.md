@@ -763,7 +763,8 @@ the end of its 0.42 s lid beat.
 can hurt) with a coral halo, body pulse, glint and pose; one off the screen first announces for 0.7 s (`announce: true`,
 then a 0.25 s longer wind-up). Only attacks hurt (the slime's hop, bat swoop, bee dive, crab charge, projectiles); other
 contact bumps it away (`TUNE.actors.passiveContact` false). Projectiles cast blob shadows, can all be popped by the sword,
-and an aimed snowball shows a landing reticle. Helpers: `telegraph(source, kind, x, y, z, t, extra)`, `offView(x, z, y)`,
+and an aimed snowball shows a landing reticle. Each projectile kind draws as one `InstancedMesh` and its outline hull
+(`projBatch` in `js/entities.js`, S-047): a volley costs 2 draw calls whatever its size; `p.root` is only its transform. Helpers: `telegraph(source, kind, x, y, z, t, extra)`, `offView(x, z, y)`,
 `hint(id, text)`.
 
 **Archetypes** (`js/ai/`, S-040). What a species does lives in its archetype module, so a species is an `ENEMY` entry
