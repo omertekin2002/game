@@ -263,6 +263,29 @@ export default function register(suite) {
       t.eq(TM.standOnProps, true, 'TUNE.move.standOnProps default on');
       D.teleport(W.spawn.x, W.spawn.z, 0, 0);
     }],
+    ['a landing in a narrow rock and tree gap leaves room to walk out past the low rim', (t) => {
+      const { game, pl, W } = t;
+      // Two landings from the jump sweep on the home island. Reproduce
+      // them independently of which cells the reachability grid samples.
+      for (const [x, z] of [[-8.96, -55.03], [57.61, -28.24]]) {
+        const rock = W.nearColliders(x, z, 1, []).find(c => c.stand && shapeDist(c, x, z) < pl.r);
+        t.ok(rock, 'a standable rock overlaps the landing');
+        put(t, x, z);
+        pl.pos.set(x, rock.y1 + 0.4, z); pl._sim.copy(pl.pos);
+        pl.vel.set(0, 0); pl.grounded = false; pl.vy = -2; pl.standOn = null;
+        sim(game, 45, intentFor(), () => !pl.grounded);
+        t.ok(pl.grounded, 'landed');
+        // South-east leads back to walkable ground at both sites. The
+        // centre of the second rock itself is on an unwalkable bank.
+        const start = pl.pos.clone(), yaw = Math.PI / 4;
+        let worst = 0;
+        sim(game, 15, intentFor({ yaw, y: 1 }), () => {
+          worst = Math.max(worst, penetration(W, pl.pos.x, pl.pos.z, pl.r, pl.pos.y, pl.grounded, pl.standOn, true));
+        });
+        t.ok(Math.hypot(pl.pos.x - start.x, pl.pos.z - start.z) >= 0.3, 'walked clear', { start, end: pl.pos.clone() });
+        t.ok(worst <= 0.011 && !pl.stuck, 'no push through the tree', worst);
+      }
+    }],
     ['grounded steps never move the feet more than 0.35 m (snap down / step up), deeper drops fall', (t) => {
       const { game, W, pl } = t;
       const p = W.paths.woods, a = p[Math.round(p.length * 0.1)];
@@ -1015,8 +1038,15 @@ function canopyRuns(t, per) {
     const r = (res[kind] = { trees: 0, runs: 0, low: 0, capped: 0, minRay: Infinity, minDist: Infinity, standRay: Infinity, standDist: Infinity, risesInLow: 0, samples: [] });
     const geo = propModel(kind).geo;
     const trees = W.colliders.filter((c) => c.kind === kind && c.main !== false && c.canopy && c.prop && !W.inArena(c.x, c.z, 4) && W.slopeAt(c.x, c.z) < 0.3);
-    for (let ti = 0; ti < trees.length && r.trees < per; ti += Math.max(1, Math.floor(trees.length / (per * 1.5)))) {
-      const c = trees[ti], tris = worldTris(geo, c.prop, kind);
+    // Keep the original island-wide sample, then include both ends of the
+    // height distribution. Randomly spaced tall trees can all clear a jump.
+    const byHeight = trees.slice().sort((a, b) => a.y1 - a.y0 - (b.y1 - b.y0));
+    const samples = new Set();
+    for (let i = 0; i < trees.length; i += Math.max(1, Math.floor(trees.length / (per * 1.5)))) samples.add(trees[i]);
+    for (const c of [byHeight[0], byHeight.at(-1)]) if (c) samples.add(c);
+    for (const c of samples) {
+      if (r.trees >= per && c !== byHeight[0] && c !== byHeight.at(-1)) continue;
+      const tris = worldTris(geo, c.prop, kind);
       let used = false;
       for (let k = 0; k < 4; k++) {
         const a = (k / 4) * Math.PI * 2 + 0.3, d = c.r + pl.r + 0.03, x = c.x + Math.sin(a) * d, z = c.z + Math.cos(a) * d;
@@ -1126,7 +1156,8 @@ function worldTris(geo, o, kind) {
   const s = building ? 1 : o.s || 1, rot = o.rot || 0, cs = Math.cos(rot), sn = Math.sin(rot);
   const sink = building ? 0.05 : kind.startsWith('tree') ? 0.08 : kind === 'boulder' || kind === 'rock' ? 0.12 : 0;   // scatter.composeFor (unscaled)
   const y0 = o.y - sink, v = new THREE.Vector3();
-  const tf = (i) => { v.fromBufferAttribute(pos, i); return new THREE.Vector3(o.x + (v.x * cs + v.z * sn) * s, y0 + v.y * s, o.z + (-v.x * sn + v.z * cs) * s); };
+  const sy = s * (o.stretch || 1);
+  const tf = (i) => { v.fromBufferAttribute(pos, i); return new THREE.Vector3(o.x + (v.x * cs + v.z * sn) * s, y0 + v.y * sy, o.z + (-v.x * sn + v.z * cs) * s); };
   for (let f = 0; f < n; f++) out.push(new THREE.Triangle(tf(idx ? idx.getX(f * 3) : f * 3), tf(idx ? idx.getX(f * 3 + 1) : f * 3 + 1), tf(idx ? idx.getX(f * 3 + 2) : f * 3 + 2)));
   return out;
 }

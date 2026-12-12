@@ -1617,7 +1617,17 @@ export class World {
         if (bits & 1) continue;                    // the foundation placed nothing here
         const rot = r.range(0, TAU);               // it placed this prop (its rotation draw)
         if ((bits & 2) || this.isReserved(x, z) || (reg === REGION.WOODS && this.inWoodsGap(x, z, 1.6))) { this.ghostSolid(x, z, rad); continue; }
-        this.addProp(type, x, z, { s, rot, extra: type === 'bush' ? { cuttable: true } : undefined });
+        const p = this.addProp(type, x, z, { s, rot, extra: type === 'bush' ? { cuttable: true } : undefined });
+        if (type === 'tree_round' || type === 'tree_pine' || type === 'tree_snow') {
+          // Tall stands with shorter trees along the margins. Vary only
+          // height so the same routes, trunks and reservations stay clear.
+          const stand = smoothstep(-0.46, 0.52, noise.noise2(x * 0.049, z * 0.049));
+          const local = hash2(gx, gz, 417);
+          const crowded = reg === REGION.WOODS ? 0.25 : 0;
+          const height = 0.75 + stand * (0.38 + crowded) + local * local * 0.45;
+          const max = this.pathDAt(x, z) < 4 || this.inArena(x, z, 9) ? 1.18 : 1.62;
+          p.stretch = clamp(height, 0.81 / s, max);
+        }
       }
     }
     // dense non-colliding decoration (the same rule; WP9 keeps the paved plaza bare and floors the woods clearings

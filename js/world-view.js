@@ -4,9 +4,11 @@
 import { G } from './core.js';
 import { buildTerrain, buildWater } from './terrain.js';
 import { Scenery } from './scatter.js';
+import { villagePlan } from './village-layout.js';
 
 /** terrain, water and Scenery of W, added to `scene` → { terrain, water, scenery } (each with its dispose()) */
 export function buildWorldView(W, scene) {
+  villagePlan(W);   // ground shadows, clear garden paths and fitted furniture
   const terrain = buildTerrain(W, scene);
   const water = buildWater(W, scene);
   const scenery = new Scenery(W, scene);

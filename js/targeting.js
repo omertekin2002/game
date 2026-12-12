@@ -83,6 +83,16 @@ export const TargetingMixin = {
       const h = n.height || 1.2;
       cand(out, n, 'npc', n.pos.x, n.pos.y + A.npc[0] * h, n.pos.z, A.npc[1], TC.npcRange, n.pos.x, n.pos.y, n.pos.z, h + 0.3);
     }
+    const bell = this.skyride?.bell;
+    if (S?.introDone && !this.fight && pl.grounded && !pl.frozen && !this.toolHeld && this.market) {
+      for (const s of this.market.stalls) {
+        if (Math.abs(pl.pos.x - s.x) > 4 || Math.abs(pl.pos.z - s.z) > 4) continue;
+        cand(out, s, 'market', s.x, s.y + 1.41, s.z, 0.94, 2.32, s.x, s.y, s.z, 2.12);
+      }
+    }
+    if (bell && S?.introDone && !this.fight && !pl.frozen && pl.grounded && Math.abs(pl.pos.x - bell.x) < 4 && Math.abs(pl.pos.z - bell.z) < 4) {
+      cand(out, bell, 'skybell', bell.x, bell.y + 1.26, bell.z, 0.75, 2.3, bell.x, bell.y, bell.z, 2.4);
+    }
     // use portals (S-026, W.portals how 'use'): offered while open or locked (js/portals.js portalState). One standing on
     // an interactable (the well, a door) takes its place, aim and reach; while hidden, that interactable is as shipped
     const ports = this._ports || (this._ports = []);
@@ -252,6 +262,13 @@ export const TargetingMixin = {
     else if (isBoss(o)) { t.verb = o.sat ? 'Talk' : (o.def && o.def.rematch && o.def.rematch.verb) || VERB.guardian; t.name = o.name; }   // 'Wake · Grumble Shroom' napping (def.rematch.verb), 'Talk · Grumble Shroom' sat
     else if (t.kind === 'reason') { const r = reasonFor(o); t.verb = 'Look'; t.name = (r && r.name) || 'Something'; }   // 'Look · Night-lights'
     else if (t.kind === 'portal') { t.verb = o.verb || 'Enter'; t.name = o.name || 'Somewhere'; }   // 'Enter · Puddle's Grotto'
+    else if (t.kind === 'skybell') { t.verb = 'Ride'; t.name = 'Nori the sky ray'; }
+    else if (t.kind === 'market') {
+      t.verb = o.kind === 'flowers' ? 'Try on' : 'Snack';
+      t.name = o.kind === 'flowers' ? 'Tansy’s flower crowns' : 'Fig’s sunpears';
+    }
+    else if (t.kind === 'gardenbell') { t.verb = 'Ring'; t.name = o.name; }
+    else if (t.kind === 'harp') { t.verb = 'Play'; t.name = o.name; }
     else if (t.kind === 'secret') { const s = secrets.get(o.id); t.verb = (s && s.verb) || 'Look'; t.name = (s && s.label) || 'Something'; }   // 'Look · Something glowing'
     else {
       t.verb = t.kind === 'pedestal' ? (progress.carried(this.S) > 0 ? 'Place' : 'Look') : VERB[t.kind] || 'Use';

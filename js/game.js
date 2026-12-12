@@ -81,7 +81,7 @@ export class Game {
       this.lock.onFallback = () => this.ui.toast('Mouse look: hold the right button and drag');
       this.ui.onVeilClick = () => this.lock.request(true);
     }
-    document.addEventListener('visibilitychange', () => { if (document.hidden && this.playing && this.player.state !== 'dizzy') this.ui.openPause(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.inControl && this.player.state !== 'dizzy') this.ui.openPause(); });
     this.setupScenes();      // scene scripts (S-034, cutscenes.js SceneMixin): the queue and the event: starts
     // the tool action (S-035b, tool-run.js): the targeted gate object whose `needs` names an owned tool (S-048's gates
     // fill it; null until then), and the tool whose hold / release is running
@@ -97,7 +97,7 @@ export class Game {
     if (this.lockBusy()) { this.lockLostBusy = this.state === 'play'; return; }
     this.ui.openLockPause();
   }
-  lockBusy() { return this.state !== 'play' || !this.playing || this.player.state === 'dizzy' || !!(this.fight && this.fight.phase === 'intro'); }
+  lockBusy() { return !this.inControl || this.player.state === 'dizzy' || !!(this.fight && this.fight.phase === 'intro'); }
 
   // ------------------------------------------------------------------ module host
   /** run one hook on every module; a throwing module never stops the loop (first 5 errors per module/hook logged) */
@@ -473,7 +473,9 @@ export class Game {
   splatK(p) { return this.world.splatK(p.x, p.z); }
   dustColor(p) { return this.world.dustColor(p.x, p.z); }
   surfaceAt(p) { return this.world.surfaceAt(p.x, p.z); }
-  get playing() { return this.state === 'play' && !this.ui.dlg && !this.ui.shop && !this.ui.menu && !this.cutscene && !this.trans; }
+  get inControl() { return this.state === 'play' && !this.ui.dlg && !this.ui.shop && !this.ui.menu && !this.cutscene && !this.trans; }
+  get skyScene() { return this.skyride?.flight || this.cloudbell?.concert; }
+  get playing() { return this.inControl && !this.skyScene; }
 
   // ------------------------------------------------------------------ frame update
   frame(dt, rawDt) {
@@ -496,7 +498,7 @@ export class Game {
     else if (!this.cutscene && !this.trans && this.player.state !== 'dizzy') this.gameplayInput(input);
     this.toolFrame(input, dt);   // a held tool's hold / release (tool-run.js)
     // view toggle (also during dialogue), TP shoulder swap and boom zoom
-    const free = !ui.shop && !ui.menu;
+    const free = !ui.shop && !ui.menu && !this.skyScene;
     if (free && input.framePressed('view')) view.toggleMode();
     if (free && input.framePressed('shoulder') && view.mode === 'tp') view.swapShoulder();
     const wh = input.takeWheel();
@@ -533,6 +535,18 @@ export class Game {
     const canAct = this.playing && pl.state !== 'dizzy' && !(this.fight && this.fight.phase === 'intro');
     const worldRuns = !this.ui.menu && !this.ui.shop;
     if (!worldRuns) return;
+    if (this.cloudbell?.concert) {
+      S.playTime += dt;
+      this.cloudbell.step(dt);
+      return;
+    }
+    // Nori borrows Pip's render rig. Keep his ground position, quests and
+    // actors exactly as they were until he returns to the village.
+    if (this.skyride?.flight) {
+      S.playTime += dt;
+      this.skyride.step(dt);
+      return;
+    }
     this._call('beforeStep', dt);
     if (!this.cutscene && !this.todFrozen && this.realmTod === null) {   // todFrozen: G.debug.freezeTime; realmTod: frozen-time realm
       const h0 = S.tod * 24;
@@ -650,7 +664,7 @@ export class Game {
     // his head, never under the FP eye
     const B = this.blobs, o = _blob;
     B.begin();
-    if (this.view.bodyOut && pl.blob(o)) B.add(o.x, o.y, o.z, o.r);
+    if (!this.skyride?.flight && this.view.bodyOut && pl.blob(o)) B.add(o.x, o.y, o.z, o.r);
     for (const e of this.enemies) if (e.blob(o)) B.add(o.x, o.y, o.z, o.r);
     for (const n of this.npcs) if (n.blob(o)) B.add(o.x, o.y, o.z, o.r);
     for (const id in this.bosses) if (this.bosses[id].blob(o)) B.add(o.x, o.y, o.z, o.r);

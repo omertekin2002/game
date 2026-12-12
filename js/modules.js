@@ -21,7 +21,10 @@ import quests from './quests-mod.js';
 import portals from './portals-mod.js';  // S-026 portals: walk-in checks, first sight, G.debug.portals
 import lights from './lights-mod.js';    // S-042 light sources: game.lightSources, game.litAt, G.debug.light
 import bestiary from './bestiary-mod.js';   // S-046 the Bestiary's records: seen, poofed, calmed (S.bestiary)
+import skyride from './skyride/ride.js';
+import cloudbell from './cloudbell/visit.js';
+import market from './market/market.js';
 
-export const MODULES = [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, quests, portals, lights, bestiary];
+export const MODULES = [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, quests, portals, lights, bestiary, skyride, cloudbell, market];
 
 export const HOOKS = ['attach', 'onSession', 'onTitle', 'onModal', 'onResize', 'frameInput', 'beforeStep', 'intent', 'afterStep', 'beforeCamera', 'afterCamera', 'afterRender', 'onWorld'];

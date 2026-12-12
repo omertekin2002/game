@@ -1,7 +1,8 @@
 // Terrain chunks (splat-blended toon shading, HD swap, near detail, cliffs, plaza cobble), the sea / river water
 // (fresnel to the sky, sun / moon glints, foam lace, wading ripples), minimap image. WP8.
 import * as THREE from 'three';
-import { gradientTex, U } from './toon.js';
+import { gradientTex, patchDaylight, U } from './toon.js';
+import { groundOcclusion, inlay } from './ground-art.js';
 import { Assets } from './assets.js';
 import { clamp, smoothstep } from './util.js';
 import { atmo as TA } from './tune.js';
@@ -181,6 +182,10 @@ function pointLightsEarlyOut(chunk) {
 function terrainMaterial(W) {
   const m = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: gradientTex('terrain') });
   const uniforms = { tNoise: { value: getNoiseTex() }, tGrain: { value: getGrainTex() } };
+  uniforms.tOcclusion = { value: groundOcclusion(W) };
+  uniforms.uInvSize = { value: 1 / W.size };
+  uniforms.tInlay = { value: inlay(W) };
+  uniforms.uAltar = { value: new THREE.Vector2(W.pedestal?.x ?? 0, W.pedestal?.z ?? 0) };
   const keys = layerKeys(W);
   for (const k in UNI) uniforms[UNI[k]] = { value: layerTex(k, keys) };
   const pz = W.plaza || { x: 0, z: 0, r: 11 };
@@ -212,9 +217,30 @@ function terrainMaterial(W) {
       vNz2 = textureLod(tNoise, vWPos.xz * 0.0071 + 0.31, 0.0);`);
     sh.fragmentShader = `
       uniform sampler2D tGrass, tForest, tMeadow, tSand, tSnow, tDirt, tRock, tNoise, tCliff, tCobble, tGrain;
+      uniform sampler2D tOcclusion, tInlay; uniform float uInvSize; uniform vec2 uAltar;
       uniform vec4 uPlaza, uDetail, uCliff; uniform vec3 uCliffSnow; uniform vec4 uSide; uniform vec2 uRock; uniform vec4 uGrain; uniform float uNight;
       varying vec4 vSplatA; varying vec4 vSplatB; varying vec3 vWPos; varying vec3 vWNorm; varying vec4 vNz2;
       const vec3 LUM = vec3(0.299, 0.587, 0.114);
+      float crownShade = 0.;
+      // Rotate each sector back to the north one on the atlas. Rotate
+      // the gradients as well so mip selection is continuous at the seams.
+      vec4 mosaic(vec2 p, vec4 grad) {
+        vec2 q = p - uAltar;
+        vec2 k = vec2(1., .75);
+        if (dot(q, q) < 9.61) {
+          k /= 6.4;
+          return textureGrad(tInlay, vec2(.5,.375) + k*q, k*grad.xy, k*grad.zw);
+        }
+        q = (p - uPlaza.xy) / uPlaza.z;
+        float d2 = dot(q, q);
+        if (d2 < .424 || d2 > .611) return vec4(0.);
+        float angle = floor(atan(q.x, -q.y) * 2.54647909 + .5) * .39269908;
+        float c = cos(angle), s = sin(angle);
+        mat2 rot = mat2(c, -s, s, c);
+        vec2 uv = vec2(.5,.875) + k * (rot*q + vec2(0.,.71)) / .49;
+        k /= .49 * uPlaza.z;
+        return textureGrad(tInlay, uv, k*(rot*grad.xy), k*(rot*grad.zw));
+      }
       vec3 dirtTone(vec3 dc) { return mix(vec3(dot(dc, vec3(0.3, 0.55, 0.15))), dc, 0.72) * vec3(1.08, 1.04, 1.0); }
       // rock_hd is stacked stones: bigger (uRock.x) and softened toward its own mean (uRock.y) it reads as ledges, not paving
       vec3 rockTone(vec3 rc) { float m = dot(rc, LUM); return mix(rc, vec3(m) * vec3(1.05, 1.0, 0.94), uRock.y); }
@@ -276,7 +302,7 @@ function terrainMaterial(W) {
         vec4 nz = texture2D(tNoise, vWPos.xz * 0.031);
         vec4 nz2 = vNz2;
         vec4 wa = vSplatA * (0.25 + nz * 1.5);
-        vec4 wb = vSplatB * (0.25 + nz.wzyx * 1.5);
+        vec4 wb = vec4(vSplatB.xyz, 0.) * (0.25 + nz.wzyx * 1.5);
         wa = wa * wa * wa; wb = wb * wb * wb;
         float ws = dot(wa, vec4(1.0)) + dot(wb, vec4(1.0)) + 1e-4;
         wa /= ws; wb /= ws;
@@ -308,20 +334,37 @@ function terrainMaterial(W) {
           if (wa.z > 0.0) { s = texture2D(tMeadow, tuv).rgb; c += s * wa.z; if (ti == 2) ct = s; }
           if (wa.w > 0.0) { s = texture2D(tSand, tuv * 0.9).rgb; c += s * wa.w; if (ti == 3) ct = s; }
           if (wb.x > 0.0) { s = sk > 0.03 ? projTex(tSnow, 0.8, tuv, sua, sub, gT, gA, gB, sw) : texture2D(tSnow, tuv * 0.8).rgb; c += s * wb.x; if (ti == 4) ct = s; }
-          if (wb.y > 0.0) { s = dirtTone(texture2D(tDirt, tuv * 1.2).rgb); c += s * wb.y; if (ti == 5) ct = s; }
+          if (wb.y > 0.0) {
+            s = dirtTone(texture2D(tDirt, tuv * 1.2).rgb);
+            // Two soft footworn ruts in the sunlit centre, darker soil at the verges.
+            float pathD = vSplatB.w + (nz.r - .5) * .55;
+            float worn = 1. - smoothstep(.18, 1.81, pathD);
+            float verge = smoothstep(.85, 1.7, pathD) * (1. - smoothstep(1.94, 2.94, pathD));
+            float track = 1. - smoothstep(.02,.42,abs(pathD - .59));
+            c += wb.y * s * (1. + vec3(.16,.2,.22)*worn + .124*track - vec3(.28,.31,.23)*verge);
+            if (ti == 5) ct = s;
+          }
           if (wb.z > 0.0) { s = rockTone(sk > 0.03 ? projTex(tRock, uRock.x, tuv, sua, sub, gT, gA, gB, sw) : texture2D(tRock, tuv * uRock.x).rgb); c += s * wb.z; if (ti == 6) ct = s; }
-          // cliffs: faces ≥ ~50° where rock is the ground layer get cliff_hd projected from the side, stretched along the
-          // face (uCliff.w) so the stone rows read as strata / ledges, softened toward its own mean, snow-dusted up high
-          float ck = (1.0 - smoothstep(uCliff.x, uCliff.y, vWNorm.y)) * smoothstep(0.3, 0.6, wb.z);
+          // Side projection for rock shelves and snow. The two value
+          // breaks follow the painted stone, with cool ink under each lip.
+          float ck = (1.0 - smoothstep(uCliff.x, uCliff.y, vWNorm.y)) * smoothstep(0.16, 0.58, wb.z);
           if (ck > 0.0) {
-            vec2 sc = vec2(1.0 / (uCliff.z * uCliff.w), 1.0 / uCliff.z), off = vec2(nz2.x * 0.7, nz2.y * 0.25);
+            vec2 sc = vec2(1.0 / (uCliff.z * uCliff.w), 1.0 / uCliff.z), off = vec2(nz2.x * 0.38, nz2.y * 0.46);
             vec2 ua = vWPos.zy * sc + off, ub = vWPos.xy * sc + off;
-            vec3 cl = texture2D(tCliff, ua).rgb * an.x + texture2D(tCliff, ub).rgb * an.y;
+            vec3 cl = textureGrad(tCliff, ua, 7.*gA.xy*sc, 7.*gA.zw*sc).rgb * an.x
+                    + textureGrad(tCliff, ub, 7.*gB.xy*sc, 7.*gB.zw*sc).rgb * an.y;
             float cm = dot(cl, LUM);
-            cl = mix(vec3(cm) * vec3(1.06, 1.0, 0.92), cl, uCliffSnow.z) * 0.95;
-            // snow on the ledges up in the peaks (by height, not by the snow splat, which steep faces never carry)
-            float sn = smoothstep(uCliffSnow.x, uCliffSnow.y, vWPos.y + (nz.z - 0.5) * 3.0) * smoothstep(0.22, 0.4, cm + (nz.x - 0.5) * 0.2);   // (linear: the brighter stone tops)
-            cl = mix(cl, vec3(0.93, 0.96, 1.0), max(sn * 0.7, wb.x * 0.45));
+            float chisel = 1. - smoothstep(14., 38., eyeD);
+            float aa = mix(.086,.018,chisel) + min(.072, (length(gA) + length(gB)) * .69);
+            float ridge = cm + .114 * (nz.y-.5) + .19*(vWNorm.y-.52);
+            vec3 face = mix(vec3(.107,.103,.186), vec3(.303,.275,.334), smoothstep(.212-aa,.212+aa,ridge));
+            face = mix(face,vec3(.584,.49,.444),smoothstep(.407-aa,.407+aa,ridge));
+            cl = mix(cl * vec3(.96,.926,1.08), face, uCliffSnow.z);
+            float ink = 1. - smoothstep(.115-aa,.121+aa,ridge);
+            cl *= 1. - .57 * ink * chisel;
+            float cap = smoothstep(uCliffSnow.x, uCliffSnow.y, vWPos.y + (nz.z - .5)*4.);
+            float sn = smoothstep(.465-aa,.465+aa, ridge + .083*cap + .12*(nz.w-.5)) * cap;
+            cl = mix(cl,vec3(.84,.933,1.), max(sn*.96,wb.x*.45));
             c = mix(c, cl, ck);
           }
           // near-detail layer: the dominant layer again at 4x frequency, as a luminance contrast around its own mean,
@@ -338,7 +381,12 @@ function terrainMaterial(W) {
             c *= 1.0 + clamp(dot(fine - ct, LUM) * 1.6, -0.45, 0.45) * min(dk, 1.0);
           }
         }
-        if (pk > 0.0) c = mix(c, texture2D(tCobble, vWPos.xz / 3.0).rgb * vec3(0.72, 0.68, 0.63), pk);
+        if (pk > 0.0) {
+          vec3 stone = texture2D(tCobble, vWPos.xz / 4.4).rgb;
+          vec4 inlay = mosaic(vWPos.xz, gT * 7.0);
+          vec3 tile = mix(stone * vec3(0.54, 0.54, 0.56), inlay.rgb * (0.62 + 0.5 * stone.r), inlay.a);
+          c = mix(c, tile, pk);
+        }
         // r3 near-ground grain (RULINGS r3): within uGrain.y m of the camera the ground gets the boot-generated grain
         // texture, two fetches at unrelated scales and rotations (no visible repeat), as a luminance change of the colour
         // already there (so it takes the surface's tint): fine grain on soil / sand / rock / forest floor, pebbles on dirt
@@ -359,11 +407,28 @@ function terrainMaterial(W) {
           }
         }
         // macro variation so tiling does not read
-        c *= 0.86 + 0.28 * nz2.x;
+        c *= 0.69 + 0.56 * nz2.x;
+        // Cool occlusion around the roots, grounded even beyond the shadow map.
+        vec2 occ = texture2D(tOcclusion, vWPos.xz * uInvSize + 0.5).rg;
+        c *= mix(vec3(1.0), vec3(0.24, 0.27, 0.43), occ.r);
+        if (occ.g > .004) {
+          // Stable pools of sunlight on the path. Use explicit gradients
+          // at the perimeter and lose the small holes in distant mip levels.
+          vec2 spots = textureGrad(tNoise, vWPos.xz * .202, gT.xy*1.414, gT.zw*1.414).rg;
+          float shafts = smoothstep(.52,.687,.54*spots.r + .22*spots.g + .24*nz.z);
+          crownShade = occ.g * (1. - shafts * (1. - smoothstep(16.,41.,eyeD)));
+        }
+        c *= mix(vec3(1.0), vec3(0.78, 0.91, 1.04), wa.x + wa.y + wa.z);
         // wet sand darkening just above the waterline
         c *= mix(0.78, 1.0, smoothstep(0.05, 0.55, vWPos.y));
         diffuseColor.rgb *= c;
       }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
+      outgoingLight -= crownShade * (1. - .8*uNight) * (
+        reflectedLight.directDiffuse * vec3(.66,.55,.31) + reflectedLight.indirectDiffuse * vec3(.24,.16,.01));
+      #include <opaque_fragment>
+    `);
+    patchDaylight(sh);
   };
   m.customProgramCacheKey = () => 'terrainSplat8' + (ramp ? 'r' : '');
   return m;
@@ -472,6 +537,7 @@ export function buildTerrain(W, scene) {
         const l = Math.sqrt(nx * nx + ny * ny + nz * nz);
         nor[v * 3] = nx / l; nor[v * 3 + 1] = ny / l; nor[v * 3 + 2] = nz / l;
         for (let c = 0; c < 4; c++) { sa[v * 4 + c] = W.splatA[k * 4 + c]; sb[v * 4 + c] = W.splatB[k * 4 + c]; }
+        sb[v * 4 + 3] = Math.min(W.pathD[k], 3.5); // fourth slot is free, interpolate distance to the trail
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -522,6 +588,8 @@ export function buildTerrain(W, scene) {
       // dispose never deletes their GPU buffers
       for (const m of group.children) { m.geometry.index = null; m.geometry.dispose(); }
       group.clear();
+      mat.userData.uniforms.tOcclusion.value.dispose();
+      mat.userData.uniforms.tInlay.value.dispose();
       mat.dispose();
     },
   };
@@ -650,6 +718,23 @@ export function buildWater(W, scene) {
         else if (ly * k > lx) dx *= sqrt(ly * k / max(lx, 1e-20));
         return textureGrad(t, uv, dx, dy);
       }
+      // A fleet of short curved brush strokes. Give each a different
+      // position, length and lifetime. The small ripples in tWater still
+      // supply the fine pattern seen while wading.
+      float whitecaps(vec2 world, float footprint) {
+        vec2 uv = mat2(0.18, -0.064, 0.032, 0.475) * (world + vec2(0.12, -0.45) * uTime);
+        vec2 id = floor(uv);
+        vec3 r = fract(vec3(id.x, id.y, id.x) * vec3(0.1031, 0.1030, 0.0973));
+        r += dot(r, r.yzx + 33.33);
+        r = fract((r.xxy + r.yzz) * r.zyx);
+        vec2 q = fract(uv) - 0.5 - (r.xy - 0.5) * vec2(0.46, 0.61);
+        float life = 0.5 + 0.5 * sin(uTime * (0.79 + r.y) + r.z * 6.283);
+        q.x /= 0.12 + 0.16 * r.z;
+        q.y += q.x * (r.x - 0.5) * 0.21 + (r.y - 0.32) * 0.093 * q.x * q.x;
+        float h = abs(q.y) * 2.1 - (0.068 + 0.076 * r.x) * (life - q.x * q.x);
+        float aa = clamp(footprint * 0.61, 0.025, 0.23);
+        return (1.0 - smoothstep(-aa, aa, h)) * life * (1.0 - smoothstep(0.22, 0.64, footprint));
+      }
       void main() {
         // world-xz steps across this pixel, taken before any branch or early return (every fetch's gradients scale them)
         vec2 wdx = dFdx(vW.xz), wdy = dFdy(vW.xz);
@@ -669,7 +754,13 @@ export function buildWater(W, scene) {
         #endif
         vec2 huv = (vW.xz + uHalf + 0.5) / (uSize + 1.0);
         float th = -6.0;
-        if (huv.x > 0.0 && huv.x < 1.0 && huv.y > 0.0 && huv.y < 1.0) th = textureLod(tHeight, huv, 0.0).r * ${(HMAX - HMIN).toFixed(1)} + ${HMIN.toFixed(1)};
+        if (huv.x > 0.0 && huv.x < 1.0 && huv.y > 0.0 && huv.y < 1.0) {
+          th = textureLod(tHeight, huv, 0.0).r * ${(HMAX - HMIN).toFixed(1)} + ${HMIN.toFixed(1)};
+          // Offshore the seabed meets the open ocean gradually, so the
+          // square edge of the height field is invisible from the air.
+          float margin = uHalf - max(abs(vW.x), abs(vW.z));
+          th = mix(-6.0, th, smoothstep(0.0, 12.0, margin));
+        }
         float depth = max(0.0, vW.y - th);
         vec2 uv1 = vW.xz / 9.0 + vec2(uTime * 0.021, uTime * 0.013);
         vec2 uv2 = vW.xz / 13.5 + vec2(-uTime * 0.016, uTime * 0.022);
@@ -678,6 +769,19 @@ export function buildWater(W, scene) {
         float d01 = smoothstep(0.0, 4.5, depth);
         vec3 col = mix(uShallow, uDeep, d01);
         col *= 0.78 + 0.45 * lum;
+        // Broad turquoise currents and fine, broken strokes of light.
+        // Long stretches of open water between the breaking waves.
+        vec2 eddy = textureGrad(tNoise, vW.xz * 0.006 + uTime * vec2(-0.002, 0.001),
+          wdx * 0.006, wdy * 0.006).ba;
+        float shoal = smoothstep(0.35, 0.81, eddy.x) * (1.0 - smoothstep(0.4, 0.78, eddy.y));
+        col *= mix(vec3(0.66, 0.83, 0.96), vec3(1.09, 1.16, 1.04), eddy.y);
+        col = mix(col, uShallow, shoal * 0.38 * d01);
+        float footprint = max(length(wdx), length(wdy));
+        if (footprint < 0.64 && depth > 0.4) {
+          float crest = whitecaps(vW.xz + 7.8 * eddy, footprint);
+          crest *= smoothstep(0.4, 1.8, depth) * smoothstep(0.24, 0.62, eddy.y);
+          col += vec3(0.53, 0.6, 0.64) * crest * (1.0 - uNight * 0.8);
+        }
         float hl = max(lum - 0.6, 0.0) * 2.4;
         col += vec3(0.9, 1.0, 1.0) * (hl * hl) * (1.0 - d01 * 0.6);
         // shoreline foam band: soft edge + rolling lines, laced with fx_foam where the art is present. Deeper than 0.6 m
@@ -686,7 +790,7 @@ export function buildWater(W, scene) {
         if (depth < 0.6) {
           float nzv = textureGrad(tNoise, vW.xz * 0.09 + uTime * 0.01, wdx * 0.09, wdy * 0.09).r;
           float edge = 1.0 - smoothstep(0.02, 0.1 + 0.06 * sin(uTime * 1.4 + vW.x * 0.3 + vW.z * 0.2) + 0.05 * nzv, depth);
-          float lines = smoothstep(0.86, 0.97, sin(depth * 9.0 - uTime * 2.1 + nzv * 4.0)) * (1.0 - smoothstep(0.1, 0.6, depth));
+          float lines = smoothstep(0.77, 0.95, sin(depth * 10.0 - uTime * 1.67 + nzv * 4.0)) * (1.0 - smoothstep(0.21, 0.6, depth));
           float band = clamp(edge + lines * 0.75, 0.0, 1.0);
           foam = band * smoothstep(0.25, 0.55, nzv + 0.35);
           if (uHasFoam > 0.5) {

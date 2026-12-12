@@ -95,9 +95,9 @@ export const ATMO_GLSL = /* glsl */`
 uniform mat4 atmoSkyA; uniform mat4 atmoSkyB;
 vec3 atmoSky( vec3 d ) {
   float y = d.y;
-  vec3 c = mix( atmoSkyA[1].rgb, atmoSkyA[0].rgb, smoothstep( -0.02, 0.5, y ) );
+  vec3 c = mix( atmoSkyA[1].rgb, atmoSkyA[0].rgb, smoothstep( -0.09, 0.82, y ) );
   c = mix( c, atmoSkyA[2].rgb, exp( -abs( y ) * 14.0 ) * atmoSkyA[1].w );
-  c = mix( c, atmoSkyA[3].rgb, smoothstep( 0.0, -0.06, y ) );
+  c = mix( c, atmoSkyA[3].rgb, 1.0 - smoothstep( -0.06, 0.0, y ) );
   // sun glow s^14 · 0.32 + s^4 · 0.10 and the moon halo m^32 by squaring, not pow (this runs for every fogged fragment)
   float s = max( dot( d, atmoSkyB[1].xyz ), 0.0 ), s2 = s * s, s4 = s2 * s2;
   c += atmoSkyB[2].rgb * ( s4 * s4 * s4 * s2 * 0.32 + s4 * 0.10 );
@@ -133,7 +133,7 @@ function installFog() {
 		#ifdef FOG_EXP2
 			if ( atmoSkyA[0].w > 0.5 ) vFogSky = vec4( atmoSky( normalize( vFogDir ) ), 1.0 );
 		#else
-			if ( atmoSkyA[0].w > 0.5 && vFogDepth > fogNear ) vFogSky = vec4( atmoSky( normalize( vFogDir ) ), 1.0 );
+			if ( atmoSkyA[0].w > 0.5 && vFogDepth > min( 5.0, fogNear ) ) vFogSky = vec4( atmoSky( normalize( vFogDir ) ), 1.0 );
 		#endif
 	#endif
 #endif`;
@@ -167,6 +167,14 @@ function installFog() {
 		float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
 	#endif
 	bool atmoOn = atmoSkyA[0].w > 0.5;
+	// A thin layer of coloured air between scenery planes. Keep the ground at Pip's
+	// feet clear and the same horizon, including the landmark caps below.
+	#ifndef FOG_EXP2
+		if ( atmoOn && fogFar > 100.0 ) {
+			float air = max( vFogDepth - 5.0, 0.0 );
+			fogFactor += ( 1.0 - fogFactor ) * 0.52 * air / ( air + 0.32 * fogFar );
+		}
+	#endif
 	#ifdef FOG_CAP
 		fogFactor = min( fogFactor, atmoOn ? max( float( FOG_CAP ), smoothstep( atmoSkyA[3].w, atmoSkyB[0].w, vFogDepth ) ) : float( FOG_CAP ) );
 	#endif
@@ -186,6 +194,7 @@ function installFog() {
 		vec3 fogSky = vFogSky.rgb;
 		if ( vFogSky.a < 0.999 ) fogSky = atmoSky( normalize( vFogDir ) );
 		fogC = mix( fogSky, atmoSkyB[0].rgb, atmoSkyA[2].w * ( 1.0 - fogFactor ) );
+		fogC *= mix( vec3(0.79, 0.85, 1.02), vec3(1.0), fogFactor );
 	}
 	// the last line keeps three's own mix text (fogColor here is a block-local colour shadowing the uniform), so per-material
 	// patches that rewrite that call (WP9 capFog caps its factor) still apply; never quote that text in a comment above
@@ -330,7 +339,10 @@ const SPRITE_VS = /* glsl */`
       float da = abs( atan( sin( az - uPeaksAz ), cos( az - uPeaksAz ) ) );
       float pk = kind < 2.5 ? 1.0 - smoothstep( 0.35, 0.95, da ) : 0.0;   // cumulus over the peaks: bigger, higher
       w *= 1.0 + 0.25 * pk; h *= 1.0 + 0.25 * pk;
-      vec3 base = vec3( sin( az ) * R, a0.z + 30.0 * pk - uCamY, cos( az ) * R );
+      // These distant clouds drift much less than the nearby islets on a
+      // climb. Let their painted bases stay clear of the horizon clip.
+      float lift = kind < 3.5 ? min( uCamY, 14.0 ) : uCamY;
+      vec3 base = vec3( sin( az ) * R, a0.z + 30.0 * pk - lift, cos( az ) * R );
       dir = normalize( base );
       right = vec3( -cos( az ), 0.0, sin( az ) );
       up = vec3( 0.0, 1.0, 0.0 );
@@ -391,12 +403,12 @@ class SkySprites {
       if (Math.abs(wrapAngle(az - Math.PI)) < 0.32) az += 0.5;
       add(isles[i % 4], KIND.isle, { az, R: 760, y: 0, w: 125 + r() * 70, alpha: 1, drift: 0, haze: 0.5, flip: i >= 4 ? -1 : 1 });
     }
-    // cumulus ring (art §5.3): 18 from cloud_a/b/c/d/f, 520–680 m out, base 45–110 m, 140–260 m wide
+    // Two overlapping heights of cumulus. Leave windows between banks to see the sky isle.
     const cu = ['cloud_a', 'cloud_b', 'cloud_c', 'cloud_d', 'cloud_f'];
     for (let i = 0; i < TA.clouds; i++) {
       const key = cu[(i * 3 + 1) % 5];
-      const w = key === 'cloud_d' ? 120 + r() * 50 : 140 + r() * 120;
-      add(key, KIND.cloud, { az: (i / TA.clouds) * TAU + r() * 0.25, R: 520 + r() * 160, y: 45 + r() * 65, w, alpha: 1, drift: 0.0008 + r() * 0.0007, haze: 0.16, flip: r() < 0.5 ? -1 : 1 });
+      const w = key === 'cloud_d' ? 155 + r() * 60 : 205 + r() * 175;
+      add(key, KIND.cloud, { az: (i / TA.clouds) * TAU + r() * 0.25, R: 520 + r() * 160, y: (i % 3 ? 20 : 94) + r() * 55, w, alpha: 1, drift: 0.0008 + r() * 0.0007, haze: 0.12, flip: r() < 0.5 ? -1 : 1 });
     }
     this.list = list;
     const n = list.length, geo = new THREE.BufferGeometry();
@@ -451,9 +463,21 @@ const _mp = [0, 0];
 const DOME_VS = /* glsl */`varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`;
 const DOME_FS = /* glsl */`
   ${ATMO_GLSL}
-  uniform sampler2D tStars; uniform float uStars, uTime, uStarTile, uHasStars;
+  uniform sampler2D tStars; uniform float uStars, uTime, uStarTile, uHasStars, uCurtain;
   varying vec3 vDir;
   float h21( vec2 p ) { return fract( sin( dot( p, vec2( 41.3, 289.1 ) ) ) * 43758.5453 ); }
+  // A continuous curtain above the northern horizon, in sky directions. No UV
+  // seam at north, and the folds sway far more slowly than the little stars.
+  vec3 aurora( vec3 d ) {
+    float x = d.x * 3.1 - d.z * 0.45, t = uCurtain;
+    float fold = sin(x * 2.1 + t) + 0.42 * sin(x * 5.2 - t) + 0.22 * sin(x * 9.0 + t);
+    float h = d.y - 0.38 - 0.095 * fold;
+    float fringe = 0.72 + 0.18 * sin(x * 44.0 + fold * 8.0) + 0.10 * sin(x * 91.0 - t);
+    float body = smoothstep(-0.055, 0.012, h) * (1.0 - smoothstep(0.0, 0.36, h));
+    float hem = 1.0 - smoothstep(0.0, 0.055, abs(h));
+    vec3 silk = mix(vec3(0.08, 0.90, 0.78), vec3(0.78, 0.36, 0.87), smoothstep(-0.02, 0.26, h + 0.08 * sin(x + t)));
+    return silk * (body * fringe * 0.33 + hem * 0.18) * smoothstep(-0.45, 0.94, -d.z + d.x * 0.28);
+  }
   void main() {
     vec3 d = normalize( vDir );
     vec3 c = atmoSky( d );
@@ -473,9 +497,10 @@ const DOME_FS = /* glsl */`
           st += vec3( 1.0, 0.95, 0.86 ) * smoothstep( 0.16, 0.02, length( f - vec2( off, -off ) * 0.6 ) ) * ( 0.45 + 0.55 * fract( r * 91.0 ) );
         }
         if ( st.r + st.g + st.b > 0.0 ) {
-          float tw = 0.7 + 0.3 * sin( uTime * 2.3 + h21( floor( sp * 48.0 ) ) * 60.0 );
+          float tw = 0.78 + 0.22 * sin( uCurtain * 16.0 + h21( floor( sp * 48.0 ) ) * 60.0 );
           c += st * tw * uStars * smoothstep( 0.03, 0.25, d.y );
         }
+        if ( d.z < 0.73 && d.y > 0.12 ) c += aurora(d) * uStars;
       }
     }
     // dither: no banding in the wide gradient (interleaved gradient noise, ±0.5 / 255: no sin per pixel)
@@ -493,6 +518,7 @@ export class Sky {
     this.sunK = 1; this.moonK = 0;
     // fog targets (wp8-atmo blends them per region / time; Sky.update applies them)
     this.fogNear = 30; this.fogFar = 230; this.fogTint = new THREE.Color(1, 1, 1); this.fogTintK = 0;
+    this.aerial = 0;
     this.out = { top: new THREE.Color(), hor: new THREE.Color(), haze: new THREE.Color(), sea: new THREE.Color(), tint: new THREE.Color(), glow: new THREE.Color(), cloud: new THREE.Color(), isle: new THREE.Color() };
     this.waterLight = new THREE.Color(1, 1, 1);
     // the world's palette (S-027): its sky rows, cloud tints, deep-water colour and fixed sky hour; home's until onWorld
@@ -504,7 +530,7 @@ export class Sky {
     this.late = [];          // [uniform, texture, flag uniform]: uploaded by upload() once the title is up
     this.domeMat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
-      uniforms: { tStars: { value: EMPTY }, uHasStars: { value: 0 }, uStarTile: { value: TA.starTile }, uStars: { value: 0 }, uTime: U.uTime, atmoSkyA: { value: ATMO.A }, atmoSkyB: { value: ATMO.B } },
+      uniforms: { tStars: { value: EMPTY }, uHasStars: { value: 0 }, uStarTile: { value: TA.starTile }, uStars: { value: 0 }, uTime: U.uTime, uCurtain: { value: 0 }, atmoSkyA: { value: ATMO.A }, atmoSkyB: { value: ATMO.B } },
       vertexShader: DOME_VS, fragmentShader: DOME_FS,
     });
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), this.domeMat);
@@ -618,6 +644,9 @@ export class Sky {
     this.hemi.intensity = lerp(A[7], B[7], t);
     const n = (this.night = nightAmount(h));
     U.uNight.value = n;
+    this.hemi.groundColor.lerp(_c.setHex(0xb194a5), 0.42 * (1 - n));
+    this.hemi.intensity *= 1 + 0.46 * n;
+    if (!settings.get('reduceMotion')) this.domeMat.uniforms.uCurtain.value = time * 0.105;
 
     // sun by day, moon by night: arcs east → south → west; the painted disc sets into the horizon while the light
     // keeps ≥ lightMinEl (toon shading stays readable); the light swaps arcs at 6 h / 18 h while it is dimmed
@@ -634,18 +663,23 @@ export class Sky {
     arc(isDay ? fd : fn, this.sunDir, () => Math.max(visEl, TA.lightMinEl));
     const swap = Math.min(smoothstep(0, 0.7, Math.abs(h - 6)), smoothstep(0, 0.7, Math.abs(h - 18)));
     this.sun.intensity = sunI * (0.06 + 0.94 * swap);
+    U.uCloudShade.value.set(this.sunDir.x, this.sunDir.z, time * 0.095, (1 - n) * this.sunK);
 
     // ---- output-space sky (dome, fog colour, sprites, water reflections all read these)
     const O = this.out;
     displayed(this.skyTop, O.top);
+    // Keep the rich pigment at the zenith instead of letting ACES wash it towards white.
+    O.top.lerp(_c.copy(this.skyTop).convertLinearToSRGB(), 0.83 * (1 - n));
     // stars only on a darkened sky (r2): night × how far the zenith has dimmed into mid blue. By night alone they showed
     // on the pale, sunlit sky of 5.5–6.5 h and 18–18.5 h (night 0.16–0.72 while the zenith was still light blue)
     this.domeMat.uniforms.uStars.value = n * (1 - smoothstep(TA.starsLum[0], TA.starsLum[1], 0.2126 * O.top.r + 0.7152 * O.top.g + 0.0722 * O.top.b));
     displayed(this.horizon, O.hor);
+    O.hor.lerp(_c.copy(this.horizon).convertLinearToSRGB(), 0.52 * (1 - n));
     displayed(_c.copy(this.horizon).lerp(_d.setRGB(1, 1, 1), 0.25 * (1 - n)), O.haze);
     // far sea: the lit deep-water colour toward the horizon (the water fades into exactly this, no hard line)
     this.waterLight.copy(this.hemi.color).multiplyScalar(0.55).add(_c.copy(this.sun.color).multiplyScalar(0.45 * Math.min(1, this.sun.intensity / 2.6)));
-    displayed(_c.copy(this.waterDeep).multiply(this.waterLight).lerp(this.horizon, 0.55), O.sea);
+    displayed(_c.copy(this.waterDeep).multiply(this.waterLight).lerp(this.horizon, 0.29 + 0.26 * n), O.sea);
+    O.sea.lerp(_c.copy(this.waterDeep).convertLinearToSRGB(), 0.27 * (1 - n) * this.sunK);
     displayed(this.fogTint, O.tint);
     displayed(_c.copy(this.sun.color).multiplyScalar(0.55 + 0.25 * (1 - this.sunK)), O.glow);
     O.glow.multiplyScalar(smoothstep(-0.12, 0.05, this.sunVis.y) * (1 - n * 0.7));
@@ -653,8 +687,8 @@ export class Sky {
     a[0] = O.top.r; a[1] = O.top.g; a[2] = O.top.b; a[3] = this.atmoOn ? 1 : 0;
     a[4] = O.hor.r; a[5] = O.hor.g; a[6] = O.hor.b; a[7] = lerp(TA.hazeK, TA.hazeNightK, n);
     a[8] = O.haze.r; a[9] = O.haze.g; a[10] = O.haze.b; a[11] = this.fogTintK;
-    a[12] = O.sea.r; a[13] = O.sea.g; a[14] = O.sea.b; a[15] = TA.capFade[0];
-    b[0] = O.tint.r; b[1] = O.tint.g; b[2] = O.tint.b; b[3] = TA.capFade[1];
+    a[12] = O.sea.r; a[13] = O.sea.g; a[14] = O.sea.b; a[15] = lerp(TA.capFade[0], this.fogNear, this.aerial);
+    b[0] = O.tint.r; b[1] = O.tint.g; b[2] = O.tint.b; b[3] = lerp(TA.capFade[1], this.fogFar, this.aerial);
     b[4] = this.sunVis.x; b[5] = this.sunVis.y; b[6] = this.sunVis.z;   // b[7]: the lowest cap (wp8-atmo applyCaps)
     b[8] = O.glow.r; b[9] = O.glow.g; b[10] = O.glow.b; b[11] = 0;
     b[12] = this.moonVis.x; b[13] = this.moonVis.y; b[14] = this.moonVis.z; b[15] = 0.35 * this.moonK * n;

@@ -3,12 +3,14 @@
 // merges into one draw call. WP7: NEAR_FADE, px outlines, instance fades (arch §6.4, §9.2).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { patchLeafPrint } from './leaf-print.js';
 import { perf as TP } from './tune.js';
 
 // Shared uniforms (referenced by every material — update once per frame).
 export const U = {
   uTime: { value: 0 },
   uNight: { value: 0 },
+  uCloudShade: { value: new THREE.Vector4() }, // sun XZ, drift, daylight
   uPip: { value: new THREE.Vector3(0, -999, 0) },
   uOccC: { value: new THREE.Vector2(-9999, -9999) },
   uOccR: { value: 1 },
@@ -44,8 +46,8 @@ export function setBufferSize(w, h, passK = 1) {
 }
 
 const GRAD_STEPS = {
-  char: [118, 178, 255],
-  soft: [110, 150, 205, 255],
+  char: [85, 163, 255],
+  soft: [80, 136, 195, 255],
   terrain: [150, 175, 215, 255],
 };
 const gradSteps = (name) => GRAD_STEPS[name] || GRAD_STEPS.char;
@@ -175,6 +177,30 @@ const SWAY_PROJECT = /* glsl */`
   gl_Position = projectionMatrix * mvPosition;
 `;
 
+// Project soft, slowly travelling pools of light across everything in the world.
+// Compute them after instancing and sway, once per vertex. A shadow only cools
+// the reflected light, leaving emissive details (windows, lanterns) luminous.
+export function patchDaylight(sh) {
+  sh.uniforms.uCloudShade = U.uCloudShade;
+  sh.vertexShader = 'uniform vec4 uCloudShade; varying float vCloud;\n' + sh.vertexShader.replace('#include <fog_vertex>', /* glsl */`
+    #include <fog_vertex>
+    vec3 terrainP = cameraPosition + (vec4(mvPosition.xyz, 0.0) * viewMatrix).xyz;
+    vec2 cpXZ = terrainP.xz - terrainP.y * uCloudShade.xy;
+    vec2 drift = vec2(0.95, 0.42) * uCloudShade.z;
+    vec2 bands = sin(vec2(dot(cpXZ, vec2(0.29, 0.12)), dot(cpXZ, vec2(-0.17, 0.21))) - drift);
+    vCloud = (1.0 - smoothstep(-1.35, 0.45, bands.x + bands.y)) * uCloudShade.w;
+  `);
+  sh.fragmentShader = 'varying float vCloud;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', /* glsl */`
+    vec3 indirect = reflectedLight.indirectDiffuse;
+    vec3 direct = reflectedLight.directDiffuse;
+    outgoingLight -= vCloud * (direct * vec3(0.57, 0.44, 0.20) + indirect * vec3(0.18, 0.10, 0.0));
+    // The ground and nearby foliage throw a little violet skylight back into the shadows.
+    float shade = clamp(1.0 - dot(direct, vec3(0.6, 1.15, 0.25)), 0.0, 1.0);
+    outgoingLight += shade * vec3(0.012, 0.018, 0.032) * (0.27 + dot(diffuseColor.rgb, vec3(0.4, 0.7, 0.3)));
+    #include <opaque_fragment>
+  `);
+}
+
 // WP7 fragment dithers: near-camera fade (NEAR_FADE; swaying foliage above its sway base uses the wider band) and the
 // instanced LOD crossfade (uLodSide 0 = the full model fades out, 1 = the proxy fades in, complementary Bayer masks; −1 =
 // none). The LOD side and the instance fade are uniforms, not defines, so they add no program variants (boot compiles)
@@ -218,7 +244,7 @@ const INST_VERT = /* glsl */`
   #endif`;
 // r3 canopy cutaway (CUTAWAY, instanced trees; RULINGS r3): a tree whose axis is within its canopy radius (+ uCutBand) of
 // the camera in the ground plane, with the camera below its top, is dithered out above its canopy base while the camera is
-// off the eye (uCutK). Per instance (its origin and uniform scale), so it never pops; the trunk (brown vertex colour) stays,
+// off the eye (uCutK). Per instance (its origin, width and height), so it never pops; the trunk (brown vertex colour) stays,
 // and the shadow too (the depth pass never runs this material). uCut = (canopy base, canopy radius, trunk radius kept by
 // the hull, top) in model units: vCutK = this instance's amount, vCutP = (model y, model radius).
 // r4: only trees beside or behind the camera — one whose axis is at or past Pip's depth along the view (uCutFwd.z +
@@ -231,7 +257,7 @@ const CUT_VERT = /* glsl */`
     #ifdef USE_INSTANCING
     {
       mat4 cM = modelMatrix * instanceMatrix;
-      float cS = length(cM[0].xyz), cD = length(cM[3].xz - cameraPosition.xz), cR = uCut.y * cS;
+      float cS = length(cM[1].xyz), cD = length(cM[3].xz - cameraPosition.xz), cR = uCut.y * length(cM[0].xyz);
       vCutK = uCutK * (1.0 - smoothstep(cR + uCutBand.x, cR + uCutBand.y, cD)) * (1.0 - smoothstep(uCut.w * cS, uCut.w * cS + 1.5, cameraPosition.y - cM[3].y));
       float cDep = dot(cM[3].xz - cameraPosition.xz, uCutFwd.xy);
       vCutK *= (1.0 - smoothstep(uCutFwd.z + uCutDepth.x, uCutFwd.z + uCutDepth.y, cDep)) * (1.0 - smoothstep(uCutHigh.x, uCutHigh.y, uCut.x * cS + cM[3].y - cameraPosition.y));
@@ -334,6 +360,8 @@ export function toonMat(o = {}) {
       #include <opaque_fragment>`);
     sh.vertexShader = vs;
     sh.fragmentShader = fs;
+    if (nearOn) patchDaylight(sh);
+    if (flags.cut) patchLeafPrint(sh);
   };
   m.userData.gates = gates;
   m.customProgramCacheKey = () => 'toon' + (o.map ? 'm' : '') + (flags.near ? 'n' : '') + (flags.cut ? 'c' : '');
@@ -407,10 +435,10 @@ export function outlineMat(o = {}) {
           vInstD = od;
           transformed *= 1.0 - smoothstep(uInstFade.x, uInstFade.y, od);   // the hull shrinks with its model
           if (uProfY.y > uProfY.x) {
-            // the eye in this instance's local frame (uniform scale + rotation): inside its radial profile = in the crown
+            // the eye in this instance's local frame (XZ width, Y height, rotation)
             vec3 lc = cameraPosition - iM[3].xyz, ax = iM[0].xyz;
             float s2 = dot(ax, ax), mg = uProfY.z * inversesqrt(s2);
-            vec3 l = vec3(dot(lc, ax), dot(lc, iM[1].xyz), dot(lc, iM[2].xyz)) / s2;
+            vec3 l = vec3(dot(lc, ax), dot(lc, iM[1].xyz), dot(lc, iM[2].xyz)) / vec3(s2, dot(iM[1].xyz, iM[1].xyz), s2);
             if (l.y > uProfY.x - mg && l.y < uProfY.y + mg) {
               int b = int(clamp((l.y - uProfY.x) / (uProfY.y - uProfY.x) * ${PROF_BINS}.0, 0.0, ${PROF_BINS}.0 - 0.001));
               if (length(l.xz) < uProf[b] + mg) inside = 1.0;
@@ -463,7 +491,9 @@ export function outlineMat(o = {}) {
           if (vCutK > 0.004 && vCutP.y > uCut.z && vCutK * smoothstep(uCut.x - 0.3, uCut.x - 0.02, vCutP.x) > bayer4(gl_FragCoord.xy)) discard;
         #endif
         if (uOccOn > 0.5) ${OCC_FRAG}
-        gl_FragColor = vec4(uColor * (1.0 - 0.35 * uNight), 1.0);
+        // The distant ink recedes to a cool, softer line between tree crowns.
+        vec3 ink = mix(uColor, vec3(0.095, 0.115, 0.13), smoothstep(6.0, 54.0, vViewDepth));
+        gl_FragColor = vec4(ink * mix(vec3(1.0), vec3(0.46, 0.55, 0.84), uNight), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>

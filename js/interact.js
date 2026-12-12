@@ -25,6 +25,14 @@ export const InteractMixin = {
   gameplayInput(input) {
     const pl = this.player, p = this.presses;
     if (input.pressed('pause')) { this.ui.openPause(); return; }
+    if (this.cloudbell?.concert) {
+      if (input.pressed('interact')) this.cloudbell.finish();
+      return;
+    }
+    if (this.skyride?.flight) {
+      if (input.pressed('interact')) this.skyride.land();
+      return;
+    }
     if (input.pressed('map')) { this.ui.openMap(pl.pos, this.view.yaw, this.S); return; }
     if (input.pressed('journal')) { this.ui.openJournal('quests', 'play'); return; }   // L, touch Notes (S-037a)
     if (input.pressed('potion')) this.drinkPotion();
@@ -179,6 +187,8 @@ export const InteractMixin = {
     const pl = this.player;
     pl.endSwing();          // E mid-swing: the swing stops here (talking pauses the world; no hits during it)
     pl.vel.set(0, 0);
+    if (t.kind === 'skybell') return this.skyride.board();
+    if (t.kind === 'market') return this.market.use(o);
     if (t.kind === 'portal') return this.usePortal(o);
     this.faceSubject(t.px ?? t.x, t.py ?? (t.y ?? pl.pos.y) + 0.8, t.pz ?? t.z); // FP eases onto the aim point (NPC face, sign board, lid…)
     this.events.emit(EV.INTERACT, { kind: o instanceof NPC ? (o.def.shop ? 'shop' : 'npc') : o instanceof Boss ? 'guardian' : t.kind === 'reason' || t.kind === 'pouch' ? t.kind : o.kind, target: o });
@@ -189,6 +199,8 @@ export const InteractMixin = {
       case 'sign': sfx('talk'); this.ui.say(o.lines, { name: 'Sign' }); break;
       case 'door': sfx('door'); this.ui.say(o.lines, {}); break;
       case 'well': sfx('splash'); this.ui.say(o.lines, {}); break;
+      case 'harp':
+      case 'gardenbell': this.cloudbell.use(o); break;
       case 'chest': this.openChest(o.chest); break;
       case 'pedestal': this.usePedestal(); break;
       case 'secret': this.findSecret(o); break;   // a landmark keepsake

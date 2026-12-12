@@ -6,6 +6,7 @@ import { RECIPES } from './world-realm.js';
 import { PALETTES } from './palettes.js';
 import { REGIONS } from '../data.js';
 import './recipes/sandbox.js';
+import './recipes/cloudbell.js';
 
 export { RECIPES };
 export { RealmWorld } from './world-realm.js';
@@ -22,6 +23,15 @@ export const REALMS = {
       { x: -0.041292587733492425, z: -65.83406201188745, yaw: Math.PI, pitch: 0 },
       { x: 4.086398320847746, z: 84.10943212649214, yaw: Math.PI, pitch: 0 },
       { x: 84.5, z: 32.5, yaw: Math.PI, pitch: 0 },
+    ],
+  },
+  cloudbell: {
+    id: 'cloudbell', name: 'Cloudbell Gardens', kind: 'overworld', size: 96, seed: 2141, recipe: 'cloudbell',
+    palette: 'cloudbell', music: 'cloudbell', hidden: false, parent: 'home', arrive: 'quay', tod: 17.35 / 24,
+    tracks: { cloudbell: { from: 'peaks', transpose: 5, bpm: 88, drop: ['perc'] } },
+    views: [
+      { x: 0, z: 29.75, yaw: Math.PI, pitch: 0.15 }, { x: 0, z: -27, yaw: 0, pitch: 0.06 },
+      { x: 26, z: 0, yaw: -Math.PI / 2, pitch: 0.22 }, { x: -8, z: 0, yaw: Math.PI / 2, pitch: 0.3 },
     ],
   },
   sandbox: {

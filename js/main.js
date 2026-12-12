@@ -293,7 +293,11 @@ async function boot() {
     // (behind the title while the late warm-up runs, its telegraphs hold still: none expires and disposes its material
     // between two slices; the title shows no effect)
     if (!(late && late.busy && game.state === 'title')) fx.update(dt);
-    if (!draw || menuHeld(hadFx || fxBusy())) return;
+    if (!draw) return;
+    // The fitting room draws just the miniature stage. Keep it responsive
+    // to dragging while the island and its simulation are paused.
+    if (ui.menu === 'fitting') return ui.fitting.draw(renderer, dt);
+    if (menuHeld(hadFx || fxBusy())) return;
     renderer.info.reset();
     if (game.state !== 'play') return;         // the title draws nothing (modules' afterRender only follows a main pass)
     const gt = game.gpuT;                      // GPU timer, only while G.debug.perf() samples (main = shadow + world)
@@ -320,6 +324,7 @@ async function boot() {
   // blends, shots, fades, dialogue or steps), so tests are deterministic; it only redraws the last frame
   const redraw = () => {
     if (game.state !== 'play') return;
+    if (ui.menu === 'fitting') return ui.fitting.draw(renderer, 0);
     renderer.info.reset();
     renderer.render(scene, camera);
     game.afterRender(0);

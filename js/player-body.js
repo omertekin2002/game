@@ -12,6 +12,7 @@ import { G } from './core.js';
 import { CFG } from './data.js';
 import { makeModel } from './assets.js';
 import { instRig, pipDef, swordBuilt } from './models.js';
+import { satchel } from './satchel.js';
 import { toonMat, sharedOutline, outlineMat, meshWithOutline } from './toon.js';
 import { clamp, lerp, damp, wrapAngle, Ease, TAU, LAYER, setLayer, mulberry32, smoothstep } from './util.js';
 import { SlashTrail } from './fx-trail.js';
@@ -98,6 +99,7 @@ export function buildBody(pl, scene) {
   pl.fadeU = { value: 1 }; pl.rimU = { value: 1 };
   const olCfg = (TUNE.perf && TUNE.perf.outline && TUNE.perf.outline.char) || { width: 0.022, px: true };
   pl.olMat = ditherOutline(outlineMat({ ...olCfg }), pl.fadeU);
+  pl.updatePins = satchel(pl.body, pl.glb, pl.swordMat, pl.olMat);
   pl.swords = [false, true].map((shiny) => {
     const g = meshWithOutline(swordBuilt(shiny), pl.swordMat, pl.olMat);
     g.visible = false;
@@ -133,6 +135,7 @@ export function buildBody(pl, scene) {
 
 export const PlayerBody = {
   render(alpha, dt, time) {
+    this.updatePins(G.game?.S);
     const p = this.root.position;
     p.lerpVectors(this.prev, this.pos, alpha);
     const fac = this.prevFacing + wrapAngle(this.facing - this.prevFacing) * alpha;

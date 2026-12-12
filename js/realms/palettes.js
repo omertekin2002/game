@@ -105,6 +105,16 @@ export const PALETTES = {
     music: 'village',
     ambience: Object.fromEntries(REGIONS.map((r) => [r.id, r.ambient])),
   },
+  cloudbell: {
+    id: 'cloudbell',
+    swatch: ['#514075', '#ffe3bb', '#ebb0ca', '#4ad9d5'],
+    sky: { day: ['#2f7cdd', '#ffefbf'], gold: '#ffe3b8', dusk: ['#6046aa', '#ffb0a2'], night: ['#180e47', '#9970b5'] },
+    skyFixed: null,
+    cloud: { day: '#fff7ed', dusk: '#ffcebc', night: '#9877c0' },
+    fog: { cloudbell: [20, 186, 0xffdac4, 0.26], arena: [20, 120] },
+    water: { deep: '#c99fda', shallow: '#fff5d8', foam: '#ffffff' },
+    layers: HOME_LAYERS.slice(), cliff: 'cliff', grade: null, music: 'cloudbell', ambience: { cloudbell: 'fluff' },
+  },
   // the debug realm (S-018): chosen to be visibly different, so a test can tell a palette took
   sandbox: {
     id: 'sandbox',
