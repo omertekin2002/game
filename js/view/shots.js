@@ -497,18 +497,25 @@ export class Cine {
     let ux = N.x - P.x, uz = N.z - P.z;
     const l = Math.hypot(ux, uz) || 1;
     ux /= l; uz /= l;
-    const mx = (P.x + N.x) / 2, mz = (P.z + N.z) / 2, gy = Math.max(P.y, N.y), nh = npc.height || 1.2, ny = N.y + (npc.hop || 0);
-    // subjects: Pip's head and chest, the speaker's face and head top
-    const pts = _pts;
-    pts.length = 0;
-    pts.push(P.x, P.y + 0.95, P.z, P.x, P.y + 0.5, P.z, N.x, ny + T.talk.faceK * nh, N.z, N.x, ny + nh, N.z);
+    // #184: the speaker's feet at rest (npc.pos: the drawn root already carries the greeting hop, which was then added a
+    // second time). The candidates are scored with the speaker at rest, as fpTalk frames the face, so the pick never
+    // depends on where in the hop the talk or a repick falls; the chosen shot then follows the hop
+    const mx = (P.x + N.x) / 2, mz = (P.z + N.z) / 2, nh = npc.height || 1.2, rest = npc.pos ? npc.pos.y : N.y;
+    let ny = rest, gy = Math.max(P.y, rest);
+    // subjects: Pip's head and chest, the speaker's face and head top (at the speaker's height `hop` above rest)
+    const pts = _pts, face = _fc, head = _hd.set(P.x, P.y + 0.95, P.z);
+    const subjects = (hop) => {
+      ny = rest + hop; gy = Math.max(P.y, ny);
+      pts.length = 0;
+      pts.push(P.x, P.y + 0.95, P.z, P.x, P.y + 0.5, P.z, N.x, ny + K.faceK * nh, N.z, N.x, ny + nh, N.z);
+      face.set(N.x, ny + K.faceK * nh, N.z);
+    };
     const v = this.shotFov(K.shotFovH), ca = Math.cos(K.shotAngle * D2R), sa = Math.sin(K.shotAngle * D2R);
     // a dialogue shot widens at most to the TP view's FOV (r2: up to fitVMax 100°, a fish-eyed close-up of Pip's face)
     const vMax = Math.max(v, K.fovMaxV);
     // vertical band: the subjects keep above the dialogue box (≥ talk.bandMin NDC tall, else they may sink behind it)
     const bt = this.boxTopNdc(), hi = K.fitY, lo = bt == null ? -K.fitY : Math.min(hi - K.bandMin, Math.max(-K.fitY, bt + 0.04));
     const myH = (hi - lo) / 2, yc = (hi + lo) / 2;
-    const face = _fc.set(N.x, ny + T.talk.faceK * nh, N.z), head = _hd.set(P.x, P.y + 0.95, P.z);
     const pose = (c, o) => {
       // c: { s (side), h (m higher), d (× distance), ots }; o: { pos, fov, look (Vector3) } (fitted, tilted for the band)
       const look = o.look;
@@ -543,7 +550,9 @@ export class Cine {
     };
     const C = TWO_SHOTS;
     if (pick || tk.pick == null) {
+      subjects(0);
       let best = -1, bestS = -Infinity;
+      const scores = tk.scores = [];
       for (let i = 0; i < C.length; i++) {
         const c = C[i];
         const r = pose(c, _fitT);
@@ -555,10 +564,12 @@ export class Cine {
         // it flips (Pip right of the speaker at Ribbit, 4 m)
         const cost = c.cost + (c.ots && l < K.otsDist ? K.otsNear : 0);
         const score = (sf ? 3 : 0) + (sp ? 1.5 : 0) + r.k + (c.s === -1 ? K.leftBonus : 0) + (tk.pick === i ? 0.4 : 0) - cost - Math.max(0, r.fov - v) / 25 - (r.over ? 1.5 + r.over / 20 : 0) - (this.badShot(r.pos, _fitT.look, pts) ? 20 : 0);
+        scores.push(Math.round(score * 1000) / 1000);
         if (score > bestS) { bestS = score; best = i; }
       }
       tk.pick = best;
     }
+    subjects(npc.hop || 0);
     const c = C[tk.pick], r = pose(c, _fitT);
     tk.side = c.s;
     out.pos.copy(r.pos); out.fov = r.fov;
