@@ -263,6 +263,9 @@ await G.debug.test.list()           // suite names, test counts, which are heavy
 
 `'all'` runs `smoke`, `look`, `feel-basic`, `save-migrate`, `wp1` … `wp9`, `act1`, `story`, `journal`, `realm`, `species` and `bosses`. Heavy /
 opt-in suites run only by name: `journal-layout`, `wp1-heavy`, `wp2-heavy`, `wp3-heavy`, `wp4-matrix`, `wp5-heavy`,
-`wp6-heavy`, `wp7-hitch` (first thing in a fresh page), `wp7-sweep`, `wp8-perf`, `wp9-heavy`; the GPU ones are meant
-for a 1920×1080 window. The tests restore your save and settings when they finish. A few timing checks (`wp7-hitch`,
-the viewmodel GPU time) can fail on a busy machine; rerun them on an idle one.
+`wp6-heavy`, `wp7-hitch` (first thing in a fresh page), `wp7-sweep`, `wp8-perf`, `wp9-heavy`, `bosses-perf`; the GPU
+ones are meant for a 1920×1080 window. The tests restore your save and settings when they finish. A few timing checks
+(`wp7-hitch`, the viewmodel GPU time) can fail on a busy machine; rerun them on an idle one. A perf checkpoint runs them
+headless on the machine's GPU: `INPAGE_GPU=1 INPAGE_VIEWPORT=1920x1080 INPAGE_JSON=1 node tests/inpage.mjs wp7-sweep`
+(`INPAGE_GPU=1` asks Chromium for hardware WebGL, `INPAGE_JSON=1` keeps the full results in `test-results/` on a pass,
+`INPAGE_OPTS='{"modes":["tp"]}'` passes a heavy suite its options; CI never sets them).

@@ -479,15 +479,19 @@ Settings are stored per device, separate from the save, and survive a new game.
 
 ## 14. Performance budgets
 
-| Budget (1920×1080, integrated GPU of the development laptop) | Target | Measured on the current build |
-|---|---|---|
-| Frame rate, worst eye-level view | ≥ 60 fps | 60 fps in all 72 sweep views (36 per view mode) |
-| Main-pass GPU time | ≤ 8.5 ms median, ≤ 11 ms 90th percentile | median view 5.6 ms (first person) / 6.2 ms (third person); worst view 7.9 ms, worst 90th percentile 8.8 ms |
-| Draw calls (+ viewmodel + shadow) | ≤ 350 | ≤ 223 in the sweep; ≤ 231 in the M01 arena views during a fight (`docs/roadmap/progress.md`) |
-| Triangles | ≤ 1.3 M | ≤ 1.19 M |
-| HUD CPU per frame | ≤ 0.3 ms (95th percentile) | in-page test `wp6` |
-| Viewmodel pass GPU | ≤ 0.3 ms at rest and swinging | in-page test `wp2-heavy` |
-| First-sight shader hitches | none: every shader is compiled before the title | in-page test `wp7-hitch` |
+| Budget (1920×1080, integrated GPU of the development laptop) | Target | WP7 sweep (before M01) | Checkpoint 1 (S-047, 2026-12-12) |
+|---|---|---|---|
+| Frame rate, worst eye-level view | ≥ 60 fps | 60 fps in all 72 sweep views (36 per view mode) | 59-62 fps in all 72 sweep views (rAF in headless Chromium on the iGPU) |
+| Main-pass GPU time | ≤ 8.5 ms median, ≤ 11 ms 90th percentile | median view 5.6 ms (first person) / 6.2 ms (third person); worst view 7.9 ms, worst 90th percentile 8.8 ms | median view 5.3 ms (first person) / 5.8 ms (third person); worst view 7.3 ms (`woods-S`, both cameras), worst 90th percentile 9.1 ms (TP `arena-peaks-N`); each view's best of two or three sweeps |
+| Draw calls, main pass | ≤ 200 | - | ≤ 200: worst TP `arena-woods-S` 200, FP `arena-woods-S` 196; the boss fights' worst frame 199 (TP Frostbun; Captain Pinch's bubble volley was 205 before projectiles were instanced) |
+| Draw calls (+ viewmodel + shadow) | ≤ 300 (hard 350) | ≤ 223 in the sweep; ≤ 231 in the M01 arena views during a fight (`docs/roadmap/progress.md`) | ≤ 230 (`arena-woods-S`); fights ≤ 224 |
+| Triangles | ≤ 1.3 M | ≤ 1.19 M | ≤ 1.09 M total, ≤ 0.96 M main pass (`arena-woods-S`) |
+| HUD CPU per frame | ≤ 0.3 ms (95th percentile) | in-page test `wp6` | 0.2 ms with the journal open on each tab (`wp6-heavy`), no long tasks |
+| Viewmodel pass GPU | ≤ 0.3 ms at rest and swinging | in-page test `wp2-heavy` | not re-measured |
+| First-sight shader hitches | none: every shader is compiled before the title | in-page test `wp7-hitch` | not re-measured |
+
+Checkpoint 1 was measured on hardware WebGL (`INPAGE_GPU=1`, Radeon RENOIR through ANGLE) with dynamic resolution
+off and no menu open. Every checkpoint's full numbers are in `docs/roadmap/progress.md`.
 
 How it holds: a 300 m far plane with fog full before it, distance culling and tree LOD, a near-grass radius of 20 m, one
 2048² shadow map in a box ahead of the eye, point lights only at night, a device-pixel-ratio cap per quality (auto 1.5,

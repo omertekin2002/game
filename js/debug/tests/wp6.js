@@ -11,6 +11,7 @@ import { project } from '../../hud/projector.js';
 import { topFit } from '../../ui.js';
 import { hud as TH } from '../../tune.js';
 import { Boss } from '../../bosses.js';
+import { journalTabs } from '../../hud/journal.js';
 /** r4: an earlier test may have beaten this boss (smoke's 'place' gives its seed): bring it back (the runner restores the save) */
 function reviveBoss(game, id) {
   if (game.bosses[id] && game.bosses[id].sat) { game.bosses[id].remove(); delete game.bosses[id]; }   // a Catcher sitting after its handover (S-005)
@@ -1058,5 +1059,46 @@ export default function register(suite) {
       if (total) t.note('list', out.filter((r) => r[1]));
       t.eq(total, 0, 'forbidden overlaps');
     }],
-  ], { desc: 'WP6 slow checks: 60 s NaN session, overlap audit', prepare: P, heavy: true });
+    // perf checkpoint 1 (S-047): the journal's per-frame cost, in real animation frames (the live loop: the world is
+    // drawn for a couple of frames after a change, then held, js/main.js), so a long task is a real one. HUD CPU per
+    // frame = ui.frame + ui.menuInput (performance.now: 0.1 ms steps in a page that is not cross-origin isolated)
+    ['journal open on each tab, 600 real frames each (act1-bloomed): HUD CPU p95 ≤ 0.3 ms, no long tasks', async (t) => {
+      const { ui, D, game } = t;
+      clean(t);
+      D.loadSave(await (await fetch(new URL('../../../tests/fixtures/saves/act1-bloomed.json', import.meta.url))).json());
+      for (let i = 0; i < 200 && (game.trans || ui.dlg); i++) { if (ui.dlg) t.dlgDone(); t.frames(3); }
+      t.resetPlayer(); t.frames(2);
+      const N = (t.opts && t.opts.frames) || 600, tabs = journalTabs().map((d) => d.id), rows = [];
+      const lt = typeof PerformanceObserver !== 'undefined' && (PerformanceObserver.supportedEntryTypes || []).includes('longtask');
+      let acc = 0;
+      const wrap = (k) => { const f = ui[k]; ui[k] = function (...a) { const t0 = performance.now(); try { return f.apply(this, a); } finally { acc += performance.now() - t0; } }; };
+      const pq = (a, k) => a.slice().sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * k))];
+      const rafs = async (n, each) => { for (let i = 0; i < n; i++) { await new Promise((r) => requestAnimationFrame(r)); if (each) each(); } };
+      wrap('frame'); wrap('menuInput');
+      D.manual(false);
+      try {
+        ui.openJournal(tabs[0], 'play');
+        await rafs(10);
+        for (const id of tabs) {
+          ui.journal.setTab(id);
+          await rafs(10);   // the tab's first frames (the switch re-renders the list and detail; the world redraws once)
+          const ms = [], long = [];
+          const obs = lt ? new PerformanceObserver((l) => { for (const e of l.getEntries()) long.push(+e.duration.toFixed(1)); }) : null;
+          if (obs) obs.observe({ type: 'longtask' });
+          acc = 0;
+          await rafs(N, () => { ms.push(acc); acc = 0; });
+          if (obs) { for (const e of obs.takeRecords()) long.push(+e.duration.toFixed(1)); obs.disconnect(); }
+          rows.push({ tab: id, frames: ms.length, open: ui.menu === 'journal' && ui.journal.tab === id, p50: +pq(ms, 0.5).toFixed(2), p95: +pq(ms, 0.95).toFixed(2), max: +Math.max(...ms).toFixed(2), longTasks: long.length, long });
+        }
+      } finally { D.manual(true); delete ui.frame; delete ui.menuInput; ui.closeMenu(true); t.frames(2); }
+      t.note('rows', rows);
+      t.ok(lt, 'PerformanceObserver supports longtask');
+      t.eq(rows.map((r) => r.tab).join(','), 'quests,items,bestiary,lore', 'the four tabs, in TAB_ORDER');
+      for (const r of rows) {
+        t.ok(r.open && r.frames === N, `${r.tab}: open for ${N} frames`, r);
+        t.ok(r.p95 <= 0.3, `${r.tab}: HUD CPU p95 ${r.p95} ms ≤ 0.3 ms`, r);
+        t.eq(r.longTasks, 0, `${r.tab}: long tasks while open`);
+      }
+    }],
+  ], { desc: 'WP6 slow checks: 60 s NaN session, overlap audit, the journal\'s HUD CPU per tab (S-047)', prepare: P, heavy: true });
 }

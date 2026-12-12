@@ -11,10 +11,14 @@ export const SETTINGS_KEY = 'starseed-isle-settings-v1'; // SETTINGS_KEY in js/s
 /** the repo root (where tools/serve.mjs serves from) */
 export const root = fileURLToPath(new URL('../..', import.meta.url));
 
-/** headless Chromium with software WebGL (SwiftShader), as on a GPU-less CI runner */
+/** headless Chromium with software WebGL (SwiftShader), as on a GPU-less CI runner. INPAGE_GPU=1 asks for the machine's
+ *  GPU instead (ANGLE on its OpenGL driver), for the local perf checkpoints' GPU times (S-047); CI never sets it. The
+ *  page's WebGL renderer string says which one it got (tests/inpage.mjs logs it) */
+export const GPU = process.env.INPAGE_GPU === '1';
 export const LAUNCH = {
   headless: true,
-  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  args: GPU ? ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist']
+    : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 };
 
 /** stop the game's frame loop drawing (the manual clock with no redraw) before a page is closed or navigated away from:

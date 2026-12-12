@@ -763,7 +763,8 @@ the end of its 0.42 s lid beat.
 can hurt) with a coral halo, body pulse, glint and pose; one off the screen first announces for 0.7 s (`announce: true`,
 then a 0.25 s longer wind-up). Only attacks hurt (the slime's hop, bat swoop, bee dive, crab charge, projectiles); other
 contact bumps it away (`TUNE.actors.passiveContact` false). Projectiles cast blob shadows, can all be popped by the sword,
-and an aimed snowball shows a landing reticle. Helpers: `telegraph(source, kind, x, y, z, t, extra)`, `offView(x, z, y)`,
+and an aimed snowball shows a landing reticle. Each projectile kind draws as one `InstancedMesh` and its outline hull
+(`projBatch` in `js/entities.js`, S-047): a volley costs 2 draw calls whatever its size; `p.root` is only its transform. Helpers: `telegraph(source, kind, x, y, z, t, extra)`, `offView(x, z, y)`,
 `hint(id, text)`.
 
 **Archetypes** (`js/ai/`, S-040). What a species does lives in its archetype module, so a species is an `ENEMY` entry
@@ -896,6 +897,62 @@ the camera in TP) closer than 24 m; weighted 2:1 toward the direction of travel;
 night in the woods and meadow), at most `CFG.maxEnemies` 8 and the region's `max`; despawn only out of view beyond 44 m
 or anywhere beyond 70 m; cut grass, bushes and pots regrow out of view beyond 20 m (anywhere beyond 90 m).
 `inViewCone(game, x, z, addDeg)`.
+
+### 10.7 How to add a species
+
+A species is data plus a model; its behaviour is an archetype module (§10.4) it never changes. Bible:
+`docs/roadmap/bible/creatures.md` (its entry, `#archetype-table` for the allowed params, `#spawn-tables`).
+
+1. **`ENEMY` entry** (`js/data.js`): `<id>: { hp, r, flying, name, emerge, archetype, params, model, gems, poof, realm,
+   lore, tip, card }`. `archetype` is a registered module id; `params` are only the keys that differ from its
+   `defaults`, each inside the module's `ranges` (`tests/creatures.test.js` fails otherwise); `gems` a drop table
+   (`GEMS` for the home tier); `poof` the poof colour; `realm` the realm that owns its assets.
+2. **Model** (`js/models.js` `enemyDef`): a `case '<model>'` that builds the rig with `GB` parts and `buildRig`, in the
+   bible's model rules (chunky, toon, an ink outline, a face). A GLB slot is optional and stays commented in
+   `assets/manifest.js` until the owner's file lands.
+3. **Card**: `card_<id>` in the manifest's `ui` section (384² webp under `assets/ui/cards/`, or under
+   `assets/realms/<realm>/` with `realm: '<realm>'`) and its `'ui.card_<id>'` row in `js/realms/fallbacks.js`
+   (`tests/assets.test.js` checks both); the prompt goes in the PR's art brief.
+4. **Bestiary text** (`js/text/en/best.js`): `best.<id>.hoot` and `best.<id>.clover`, named by `lore` and `tip`. The
+   Bestiary lists every `ENEMY` entry whose realm is not `'debug'` (`js/bestiary.js entries()`); nothing else registers
+   it.
+5. **Spawn-table row**: `[id, weight]` in the region's `enemies` (`REGIONS` for home, the realm's region table
+   otherwise), with the region `max` ≤ 7 and none in a town. A placed archetype (`PLACED_ARCHETYPES`: turret, mimic) is
+   placed by its realm's pass instead; the content lint fails a table that names one.
+6. **One `species` test** (`js/debug/tests/species.js`): spawn it with `G.debug.actors.spawn('<id>')`, assert the
+   telegraph is drawn ≥ 0.55 s before the first damage frame (`leadRun` from `wp5.js`), a poof at 0 HP and the bestiary
+   count (`G.debug.bestiary()`).
+
+### 10.8 How to add a boss
+
+A boss is one def plus one move module (§10.5, "Boss framework"). Bible: `creatures.md#boss-def`, its entry,
+`#balance-targets`.
+
+1. **The def**: `registerBoss(def, mod)` (`js/boss/defs.js`, or the realm's own module that imports it), with `id`
+   (`<realm>:<name>` outside home), `name`, `title`, `kind`, `realm`, `model`, `height`, `r`, `hp` (a number, or
+   `{ group, base, perCalmed }` for HP by count, `GROUPS` in `js/boss/rules.js`), `enrageAt`, `cool`, `arena`
+   (`{ anchor, r, shape, seal }`), `reward`, `phases` (`[{ below, table }]`, each row `[move, weight, predicate?]`) and
+   `moves` (`telegraph, wind, act, recover, open, dmg, threats`). `registerBoss` throws on an unknown move, a missing
+   predicate or a move with no `start`; `tests/creatures.test.js` checks the move grammar. Pure rules (HP, groups,
+   the handover script) belong in `js/boss/rules.js`, which has no imports.
+2. **The move module** (`js/boss/<name>.js`): `{ moves: { <move>: { start(b, ctx) } }, states: { <state>(b, dt, ctx) },
+   predicates, always? }`. A `start` calls `b.windUp` (the telegraph, ≥ 0.55 s ahead of any damage); states read their
+   numbers from `TUNE.actors`. Phases are the def's `phases` rows: the runner picks from the one with the smallest
+   `below` still ≥ hp / maxHp.
+3. **Arena anchor**: the realm's generator puts `W.arenas[<anchor>] = { x, z, r, h, entAng, outside }`;
+   `realmBosses()` spawns the boss there on every swap into its realm (`spawnWorldActors`).
+4. **Handover**: `handover: { lines: [three text ids], reward, sit }` registers `handoverScene(def)` (`handover-<short>`),
+   or `handover.scene` names a hand-written story scene; `after: { anchor, talk }` is what Talk says while it sits and
+   where it naps.
+5. **Plushie and rematch**: `plushie: { name, desc, got, price?, icon?, when? }` adds Miso's row (`plushieRows()`);
+   `rematch: { hpK, enrage, gems, verb? }` makes the nap and Wake rematch, available on `flag:nap:<key>` once Pip leaves
+   the realm after the handover.
+6. **Bestiary page**: `bestiary: { card: 'card_boss_<short>', lore, tip }` on the def, the card in the manifest with its
+   fallback row, and the `best.<key>.hoot` / `.clover` lines in `js/text/en/best.js`.
+7. **Tests**: the `bosses` suite (`js/debug/tests/bosses.js`) forces each move with `G.debug.actors.boss(name)` and
+   checks its states, telegraph kinds and leads; a balance test in the WP5 style (`wp5.js` `r3 balance`, `rematch
+   balance`) holds the bible's `#balance-targets` row for its loadout; `bosses-perf` (heavy, local) adds it to the
+   checkpoint fights when it is in a shipped realm.
 
 ## 11. Input (`js/input.js`, `js/touch.js`, `js/input-lock.js`) — detail: [WP6](wp/WP6.md)
 
