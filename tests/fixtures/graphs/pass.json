@@ -1,0 +1,125 @@
+{
+  "nodes": [
+    "home",
+    "isleA",
+    "isleA_up",
+    "isleB"
+  ],
+  "edges": [
+    {
+      "from": "home",
+      "to": "isleA",
+      "needs": null
+    },
+    {
+      "from": "isleA",
+      "to": "home",
+      "needs": null
+    },
+    {
+      "from": "home",
+      "to": "isleB",
+      "needs": null
+    },
+    {
+      "from": "isleB",
+      "to": "home",
+      "needs": null
+    },
+    {
+      "from": "isleA",
+      "to": "isleA_up",
+      "needs": "ability:glide"
+    },
+    {
+      "from": "isleA_up",
+      "to": "isleA",
+      "needs": null
+    }
+  ],
+  "items": [
+    {
+      "id": "chest:home:1",
+      "at": "home",
+      "needs": null,
+      "effects": [
+        "gems:+20"
+      ],
+      "find": true
+    },
+    {
+      "id": "tool:glide",
+      "at": "isleA",
+      "needs": null,
+      "effects": [
+        "ability:glide"
+      ],
+      "tool": "glide"
+    },
+    {
+      "id": "chest:isleA:1",
+      "at": "isleA_up",
+      "needs": null,
+      "effects": [
+        "gems:+10"
+      ],
+      "find": true
+    },
+    {
+      "id": "mq-isleA",
+      "at": "isleA_up",
+      "needs": [
+        "ability:glide"
+      ],
+      "effects": [
+        "set:isleA.done"
+      ],
+      "main": true,
+      "land": "isleA"
+    },
+    {
+      "id": "tool:hook",
+      "at": "isleB",
+      "needs": null,
+      "effects": [
+        "ability:hook"
+      ],
+      "tool": "hook"
+    },
+    {
+      "id": "mq-isleB",
+      "at": "isleB",
+      "needs": [
+        "ability:hook"
+      ],
+      "effects": [
+        "set:isleB.done"
+      ],
+      "main": true,
+      "land": "isleB"
+    },
+    {
+      "id": "chest:home:hook",
+      "at": "home",
+      "needs": "ability:hook",
+      "effects": [
+        "gems:+5"
+      ],
+      "find": true
+    }
+  ],
+  "lands": {
+    "home": {
+      "act": 1,
+      "tool": null
+    },
+    "isleA": {
+      "act": 2,
+      "tool": "glide"
+    },
+    "isleB": {
+      "act": 2,
+      "tool": "hook"
+    }
+  }
+}
