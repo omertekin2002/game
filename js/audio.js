@@ -79,7 +79,16 @@
 
   try { muted = root.localStorage && root.localStorage.getItem(MUTE_KEY) === '1'; } catch (e) { muted = false; }
 
-  function rnd() { return Math.random(); }
+  // audio's own random numbers (mulberry32), never Math.random: what sounds is decided on the audio clock (wall time: the
+  // per-sound rate limits, the music and ambience schedulers), so the number of draws per frame varies run to run, and
+  // drawing them from Math.random moved the tests' seeded simulation stream (a villager's wander after a talk; #184)
+  var rs = (Math.random() * 4294967296) >>> 0;
+  function rnd() {
+    rs = (rs + 0x6D2B79F5) | 0;
+    var t = Math.imul(rs ^ (rs >>> 15), 1 | rs);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
   function rv(a) { return 1 + (rnd() * 2 - 1) * a; }          // random multiplier 1±a
   function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
   function clamp01(x) { x = +x; return x !== x ? 0 : Math.max(0, Math.min(1, x)); }
