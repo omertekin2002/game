@@ -79,10 +79,11 @@
 
   try { muted = root.localStorage && root.localStorage.getItem(MUTE_KEY) === '1'; } catch (e) { muted = false; }
 
-  // audio's own random numbers (mulberry32), never Math.random: what sounds is decided on the audio clock (wall time: the
-  // per-sound rate limits, the music and ambience schedulers), so the number of draws per frame varies run to run, and
-  // drawing them from Math.random moved the tests' seeded simulation stream (a villager's wander after a talk; #184)
-  var rs = (Math.random() * 4294967296) >>> 0;
+  // audio's own random numbers (mulberry32 from a fixed seed, like player-fx.js and vm/fx.js), never Math.random: what
+  // sounds is decided on the audio clock (wall time: the per-sound rate limits, the music and ambience schedulers), so the
+  // number of draws per frame varies run to run, and drawing them from Math.random moved the tests' seeded simulation
+  // stream (a villager's wander after a talk; #184)
+  var rs = 0x5eed1e55;
   function rnd() {
     rs = (rs + 0x6D2B79F5) | 0;
     var t = Math.imul(rs ^ (rs >>> 15), 1 | rs);

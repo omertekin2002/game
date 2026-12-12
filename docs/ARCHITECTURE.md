@@ -1808,9 +1808,10 @@ gems once, Continue keeping both, and the rings' main-pass calls in the Woods an
 
 Each test starts from a deterministic state: manual clock, `Math.random` seeded, play with no modal, cutscene or fight,
 no enemies, full hearts, noon, FP unless `prepare.view`, default look settings, Pip at `prepare.pose` or `prepare.at`,
-render clocks and walk phase at 0 (the sound engine draws from its own generator, never `Math.random`: it runs on the
-audio clock, so its draws would move the seeded stream by a wall-time-dependent count; #184). After the run the save and the settings are restored and the session reloads from
-the save (`{ keep: true }` skips the reload). An area registers its suites in its own file (a sketch):
+render clocks and walk phase at 0. The sound engine draws from its own generator, never `Math.random`: it runs on the
+audio clock, so its draws would move the seeded stream by a wall-time-dependent count (#184). After the run the save and
+the settings are restored and the session reloads from the save (`{ keep: true }` skips the reload). An area registers
+its suites in its own file (a sketch):
 
 ```js
 export default function register(suite) {
