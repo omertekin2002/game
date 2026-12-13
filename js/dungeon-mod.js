@@ -24,7 +24,7 @@ import { CELL_PIT, CELL_DEEP, WALL, SOLID, TILE, WALL_H, STEP } from './realms/d
 import { INTERIOR } from './realms/recipes/dungeon.js';
 
 const SAFE_EVERY = 0.5, FALL_BELOW = 1.5, FADE = 0.4;
-const _m = new THREE.Matrix4(), _c = new THREE.Color(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
+const _m = new THREE.Matrix4(), _c = new THREE.Color(), _b = new THREE.Color(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
 
 /** the floor colour of height band `dig` (digits 0-9; a pit band below): the palette's trim lifted toward its stone a
  *  step per digit, the dark tint under the floor */
@@ -32,7 +32,7 @@ export function bandColour(P, y, out = new THREE.Color()) {
   const C = P.colours || {};
   if (y < -1) return out.setHex(C.dark ?? 0x1a1612);
   const dig = Math.max(0, Math.min(9, Math.round(y / STEP)));
-  return out.setHex(C.trim ?? 0x4f4840).lerp(_c.setHex(C.stone ?? 0x7d7468), 0.5 + dig * 0.05);
+  return out.setHex(C.trim ?? 0x4f4840).lerp(_b.setHex(C.stone ?? 0x7d7468), 0.5 + dig * 0.05);   // (_b: `out` may be _c)
 }
 
 export default {
@@ -149,7 +149,7 @@ export default {
     const step = dt / INTERIOR.blend;
     if (this.force != null) g.roomDark = this.force;   // G.debug.dungeon.roomDark(v): at once
     else g.roomDark = want > g.roomDark ? Math.min(want, g.roomDark + step) : Math.max(want, g.roomDark - step);
-    if (this.fading || !g.playing) return;
+    if (this.fading || !g.playing || pl.state === 'dizzy') return;   // a dizzy respawn wins over the pit rule
     // R4: the last safe tile, every 0.5 s while grounded on a tile that is not a pit or deep water
     const kind = W.cellKind(p.x, p.z), pit = kind === CELL_PIT || kind === CELL_DEEP;
     if (pl.grounded && !pit && W.walkable(p.x, p.z)) {
@@ -168,11 +168,13 @@ export default {
     g.player.vel.set(0, 0);
     sfx(kind === CELL_DEEP ? 'splash_paddle' : 'fall_whoops');
     g.fadeOutIn(FADE, () => {
+      if (g.player.state === 'dizzy') return;   // dizzy during the fade: combat.js's respawn takes Pip to the entrance
       g.player.place(s.x, s.z, g.player.facing);
       g.view.snap();
       g.clock.resetPhase();
     }, () => {
       this.fading = false;
+      if (g.player.state === 'dizzy') return;
       if (!this.whooped.has(id)) { this.whooped.add(id); g.ui.toast(text('ui.dungeon.whoops')); }
     });
   },

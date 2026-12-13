@@ -12,7 +12,8 @@
 //    W.lamps from the torches (`t`: the 4-light pool takes the nearest), W.dungeon the compiled object, W.palette the
 //    interior light profile (dungeonPalette).
 import { RealmWorld, RECIPES } from '../world-realm.js';
-import { compile, WALL, VOID, WALL_H, CELL_PIT, CELL_DEEP } from '../dungeon-compile.js';
+import { compile, WALL, VOID, SOLID, TILE, WALL_H, STEP, CELL_PIT, CELL_DEEP } from '../dungeon-compile.js';
+import { DUNGEON_IDS } from '../../content/registry.js';
 import { HOME_LAYERS, PALETTES, hexOf } from '../palettes.js';
 import SANDBOX_DUNGEON from '../dungeons/sandbox_dungeon.js';
 // (an import cycle: index.js imports this recipe; REALMS is read only at generate time, after both have loaded)
@@ -87,6 +88,14 @@ export class DungeonWorld extends RealmWorld {
   /** a pit or deep-water cell (R4): never walkable or reachable, but the player may step off the edge into one
    *  (js/phys.js standOK, the player's slide walker only); dungeon-mod brings him back out */
   hazard(x, z) { const c = this.cellKind(x, z); return c === CELL_PIT || c === CELL_DEEP; }
+  /** a ledge (reach rules: a rise of 2+ digits per tile is a hop or a wall): the heightfield turns the step between two
+   *  floor heights into a 1 m slope across the lower cell, which Pip could walk up. On such a cell (ledgeCells) the
+   *  player's walker (js/phys.js standOK) may only go where the ground is not above his feet: a drop or the end of a
+   *  hop, never a walk up. The walk and reach grids are unchanged */
+  ledge(x, z, feetY) {
+    const k = this.cellAt(x, z);
+    return k >= 0 && this.ledgeCells[k] === 1 && this.hAt(x, z) > feetY + 0.02;
+  }
 
   /** H from the cells: each vertex the highest floor among the (up to 4) cells around it, a wall cell counting as the
    *  floor at its foot (its top − WALL_H) and the void as −4 */
@@ -105,6 +114,14 @@ export class DungeonWorld extends RealmWorld {
         h = Math.max(h, floorOf(cj * size + ci));
       }
       H[j * n + i] = Number.isFinite(h) ? h : -4;
+    }
+    // the ledge cells: walkable cells whose corners rise more than one digit (a walk-up step) above their own floor
+    this.ledgeCells = new Uint8Array(size * size);
+    for (let cj = 0; cj < size; cj++) for (let ci = 0; ci < size; ci++) {
+      const k = cj * size + ci;
+      if (C.walk[k] !== 1) continue;
+      const top = Math.max(H[cj * n + ci], H[cj * n + ci + 1], H[(cj + 1) * n + ci], H[(cj + 1) * n + ci + 1]);
+      if (top - C.H[k] > STEP + 0.05) this.ledgeCells[k] = 1;
     }
   }
   /** reg: each vertex takes the room of a cell around it (the first in reading order that has one), else room 0 */
@@ -134,6 +151,10 @@ export class DungeonWorld extends RealmWorld {
       const out = this.outward(x);
       this.portals.push({ id: `${c.id}:exit`, x: x.x, z: x.z, r: 1.4, facing: out, how: 'use', verb: 'Enter', name: P ? P.name : to.realm,
         to: { realm: to.realm, spawn: to.spawn ?? null }, back: 'entry', needs: null, locked: null, bundle: to.realm, debug: !!R.debug });
+      // a camera-only stop over the X tile's outer half: the opening never shows the camera the outside
+      const fx = Math.sin(out), fz = Math.cos(out), hx = Math.abs(fx) > 0.5 ? TILE / 4 : TILE / 2, hz = Math.abs(fz) > 0.5 ? TILE / 4 : TILE / 2;
+      this.colliders.push({ kind: 'dexit', shape: 'obb', x: x.x + fx * TILE / 4, z: x.z + fz * TILE / 4, hx, hz, rot: 0, r: Math.hypot(hx, hz),
+        y0: -0.1, y1: 8, camTop: 8, rEye: Math.hypot(hx, hz), body: false, fixed: true });
     }
     // colliders: wall boxes (the camera stops at them up to the highest ceiling) and the room ceilings (overhead)
     const roof = Math.max(...c.ceilings.map((q) => q.y)) + 1;
@@ -145,8 +166,18 @@ export class DungeonWorld extends RealmWorld {
       this.colliders.push({ kind: 'dceil', room: q.room, shape: 'obb', x: q.x, z: q.z, hx: q.hx, hz: q.hz, rot: 0, r: Math.hypot(q.hx, q.hz),
         y0: q.y, y1: q.y + 1, camTop: q.y + 1, rEye: Math.hypot(q.hx, q.hz), over: true, body: false, fixed: true });
     }
-    // the torches: lamp records (the light pool and the lamp posts read { x, y, z, rot }); rot points into the room
-    this.lamps = c.lamps.map((l) => {
+    // the solid entity tiles (chest, switch, lever ...): camera-only boxes matching dungeon-mod's placeholders (the walk
+    // grid already keeps Pip off them); low, so the TP camera rides over them instead of pulling in
+    const T = c.tiles;
+    for (let t = 0; t < T.cls.length; t++) {
+      if (T.lv[t] < 0 || T.cls[t] !== SOLID) continue;
+      const x = (t % T.w) * TILE + 1 - this.half, z = Math.floor(t / T.w) * TILE + 1 - this.half;
+      this.colliders.push({ kind: 'dsolid', shape: 'obb', x, z, hx: 0.7, hz: 0.7, rot: 0, r: 0.99, y0: T.y[t] - 0.1, y1: T.y[t] + 0.8,
+        camTop: T.y[t] + 0.8, rEye: 0.99, body: false, fixed: true });
+    }
+    // the torches (`t`, lit from the start): lamp records (the light pool and the lamp posts read { x, y, z, rot }); rot
+    // points into the room. Lanterns (`l`) join the pool when their kindle state does (S-052)
+    this.lamps = c.lamps.filter((l) => c.ents[l.id] && c.ents[l.id].glyph === 't').map((l) => {
       const ent = c.ents[l.id], room = c.rooms.find((r) => r.id === ent.room), dx = room.centre.x - l.x, dz = room.centre.z - l.z;
       return { id: l.id, x: l.x, y: ent.y, z: l.z, rot: Math.atan2(-dz, dx), lamp: l.y };
     });
@@ -165,4 +196,18 @@ export class DungeonWorld extends RealmWorld {
 
 RECIPES.dungeon = DungeonWorld;
 // each dungeon's palette under its id (REALMS[id].palette names it), as the recipes register themselves
-for (const [id, data] of Object.entries(DUNGEON_DATA)) PALETTES[id] = dungeonPalette(data);
+// and its map's size in tiles under DUNGEON_IDS (js/content/registry.js: the save normaliser's known dungeons, S-052)
+for (const [id, data] of Object.entries(DUNGEON_DATA)) {
+  PALETTES[id] = dungeonPalette(data);
+  DUNGEON_IDS.set(id, mapSize(data));
+}
+/** a dungeon's map size in tiles: the levels' extent (each level's `at` plus its rows) → { cols, rows } */
+export function mapSize(data) {
+  let cols = 0, rows = 0;
+  for (const L of Object.values(data.levels || {})) {
+    const [ax, az] = L.at || [0, 0], m = L.map || [];
+    rows = Math.max(rows, az + m.length);
+    cols = Math.max(cols, ax + Math.max(0, ...m.map((r) => r.length)));
+  }
+  return { cols, rows };
+}

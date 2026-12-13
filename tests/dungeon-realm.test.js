@@ -3,10 +3,11 @@
 // covers the camera, the light, the dizzy and pit rules in the running game.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { PALETTES, REALMS, RECIPES, generateRealm } from '../js/realms/index.js';
-import { DungeonWorld, DUNGEON_DATA, INTERIOR, dungeonPalette } from '../js/realms/recipes/dungeon.js';
+import { DungeonWorld, DUNGEON_DATA, INTERIOR, dungeonPalette, mapSize } from '../js/realms/recipes/dungeon.js';
+import { DUNGEON_IDS } from '../js/content/registry.js';
 import { compile, WALL_H, CELL_PIT } from '../js/realms/dungeon-compile.js';
 import { fogOf } from '../js/realms/palettes.js';
-import { realmSave, walkableNear } from '../js/realms/place.js';
+import { realmSave, savedRealm, walkableNear } from '../js/realms/place.js';
 import { portalState } from '../js/portals.js';
 import { t as text } from '../js/text/index.js';
 import { view as TV } from '../js/tune.js';
@@ -14,15 +15,16 @@ import { dungeonPrint } from './lib/world-print.js';
 import PRINT from './fixtures/realm-prints/sandbox_dungeon.json';
 
 const W = generateRealm('sandbox_dungeon'), R = REALMS.sandbox_dungeon, C = W.dungeon;
-// js/combat.js and js/phys.js load js/core.js, which needs a window (as tests/creatures.test.js does it)
+// js/combat.js, js/phys.js and js/dungeon-mod.js load js/core.js, which needs a window (as tests/creatures.test.js does it)
 const NAMES = ['window', 'location'];
-let before = [], wakeSpot, standOK;
+let before = [], wakeSpot, standOK, bandColour;
 beforeAll(async () => {
   before = NAMES.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
   if (!globalThis.location) globalThis.location = { search: '' };
   if (!globalThis.window) globalThis.window = {};
   ({ wakeSpot } = await import('../js/combat.js'));
   ({ standOK } = await import('../js/phys.js'));
+  ({ bandColour } = await import('../js/dungeon-mod.js'));
 });
 afterAll(() => {
   for (const [n, d] of before) { if (d) Object.defineProperty(globalThis, n, d); else delete globalThis[n]; }
@@ -122,6 +124,46 @@ describe('regions, colliders, spawns, portals, lamps', () => {
     const q = tile(1, 3);
     expect(W.probeSegment({ x: q.x, y: 1.5, z: q.z }, { x: q.x - 4, y: 1.5, z: q.z }, 0.22)).toBeLessThan(1);
   });
+  test('the X has a camera-only stop over its outer half; each solid entity tile a low camera-only box', () => {
+    const X = W.portals[0], stop = W.colliders.filter((c) => c.kind === 'dexit');
+    expect(stop).toHaveLength(1);
+    expect(stop[0]).toMatchObject({ x: X.x, z: X.z - 0.5, hx: 1, hz: 0.5, body: false });
+    // a probe from inside the X straight out (north) stops before the room's edge (z −20)
+    const o = {}, t = W.probeSegment({ x: X.x, y: 1.5, z: X.z + 1 }, { x: X.x, y: 1.5, z: X.z - 4 }, 0.22, o);
+    expect(X.z + 1 - t * 5).toBeGreaterThan(-20);
+    const solids = W.colliders.filter((c) => c.kind === 'dsolid');
+    expect(solids.length).toBe(C.tiles.cls.filter((k, i) => C.tiles.lv[i] >= 0 && k === 4).length);
+    const sw = C.ents['r1:s1'], box = solids.find((c) => c.x === sw.x && c.z === sw.z);
+    expect(box).toMatchObject({ hx: 0.7, hz: 0.7, body: false });
+    expect(box.camTop).toBeCloseTo(0.8, 6);
+  });
+  test('a ledge of 2+ digits is a drop or a hop for the player, never a walk up; a 1-digit step still walks', () => {
+    // the floor tile south of the entrance raised to 9 (2.7 m) and the one east of it to 1 (0.3 m)
+    const data = structuredClone(DUNGEON_DATA.sandbox_dungeon), m = data.levels.L1.map;
+    m[2] = m[2].slice(0, 6) + '91' + m[2].slice(8);
+    data.id = 'ledge_test';
+    data.solution = null;
+    DUNGEON_DATA.ledge_test = data;
+    try {
+      const L = new DungeonWorld({ ...R, id: 'ledge_test', data: 'ledge_test' });
+      L.generate();
+      const hi = tile(6, 2), step = tile(7, 2), lo = tile(6, 3);
+      // the slope cell on the lower tile, next to the high one
+      const sx = hi.x, sz = hi.z + 1.5, mid = L.hAt(sx, sz);
+      expect(L.hAt(hi.x, hi.z)).toBeCloseTo(2.7, 6);
+      expect(mid).toBeGreaterThan(0.35);
+      expect(L.walkable(sx, sz)).toBe(true);   // the walk grid is unchanged
+      expect(standOK(L, sx, sz, { slide: true, feetY: 0, grounded: true })).toBe(false);   // walking up from the floor
+      expect(standOK(L, sx, sz, { slide: true, feetY: mid + 0.5, grounded: false })).toBe(true);   // a hop's end or a drop
+      expect(standOK(L, sx, sz, { slide: true, feetY: 2.7, grounded: true })).toBe(true);    // stepping off the top
+      expect(standOK(L, sx, sz, {})).toBe(true);   // enemies keep the walk grid (S-052 clamps them to rooms)
+      // the 0.3 m step beside it is not a ledge
+      expect(L.ledge(step.x, step.z + 1.5, 0)).toBe(false);
+      expect(L.ledge(lo.x, lo.z, 0)).toBe(false);
+    } finally {
+      delete DUNGEON_DATA.ledge_test;
+    }
+  });
   test('the entrance spawn at @ facing south; the exit is a use portal back to the sandbox, open even though the sandbox is hidden', () => {
     expect(W.spawns.entry).toMatchObject({ ...tile(6, 1), facing: 0 });
     expect(W.spawn).toBe(W.spawns.entry);
@@ -134,6 +176,19 @@ describe('regions, colliders, spawns, portals, lamps', () => {
   });
   test('the torches are lamp records (the 4-light pool), each pointing into its room', () => {
     expect(W.lamps.map((l) => l.id)).toEqual(['r1:t1', 'r1:t2', 'r1:t3', 'r1:t4', 'r4:t1', 'r4:t2']);
+    // only torches: a lantern (`l`) stays out of the pool until it is kindled (S-052)
+    const data = structuredClone(DUNGEON_DATA.sandbox_dungeon), m = data.levels.L1.map;
+    m[2] = m[2].slice(0, 2) + 'l' + m[2].slice(3);
+    data.id = 'lantern_test'; data.solution = null;
+    DUNGEON_DATA.lantern_test = data;
+    try {
+      const L = new DungeonWorld({ ...R, id: 'lantern_test', data: 'lantern_test' });
+      L.generate();
+      expect(L.dungeon.lamps.some((l) => L.dungeon.ents[l.id].glyph === 'l')).toBe(true);
+      expect(L.lamps.map((l) => l.id)).toEqual(['r1:t1', 'r1:t2', 'r1:t3', 'r1:t4', 'r4:t1', 'r4:t2']);
+    } finally {
+      delete DUNGEON_DATA.lantern_test;
+    }
     for (const l of W.lamps) {
       const room = C.rooms.find((r) => r.id === C.ents[l.id].room), into = Math.cos(l.rot) * (room.centre.x - l.x) - Math.sin(l.rot) * (room.centre.z - l.z);
       expect(into).toBeGreaterThan(0);
@@ -179,7 +234,21 @@ describe('dungeon rules', () => {
     expect(text('ui.dizzy.entrance')).toBe('Pip woke up at the entrance.');
     expect(text('ui.dungeon.whoops')).toBe('Whoops! Pip climbed back out.');
   });
-  test('a save in the dungeon stores the entrance (realmSave)', () => {
+  test('a save in the dungeon stores the entrance (realmSave); Continue takes the room camera\'s pitch, not the saved 0', () => {
     expect(realmSave(R, W, 'entry', { x: 3, z: 4 })).toEqual({ realm: { id: 'sandbox_dungeon', spawn: 'entry' }, px: W.spawns.entry.x, pz: W.spawns.entry.z, facing: 0, own: false });
+    const S = { realm: { id: 'sandbox_dungeon', spawn: 'entry' }, px: -7, pz: -17, facing: 0, pitch: 0 };
+    expect(savedRealm(S, REALMS, true)).toEqual({ id: 'sandbox_dungeon', spawn: 'entry', at: { x: -7, z: -17, facing: 0, pitch: null } });
+    expect(savedRealm({ ...S, realm: { id: 'sandbox', spawn: 'centre' }, pitch: 0.1 }, REALMS, true).at.pitch).toBe(0.1);
+  });
+  test('DUNGEON_IDS knows the dungeon and its map size in tiles', () => {
+    expect(DUNGEON_IDS.get('sandbox_dungeon')).toEqual({ cols: 15, rows: 20 });
+    expect(mapSize({ levels: { A: { at: [0, 0], map: ['###'] }, B: { at: [4, 2], map: ['##', '##'] } } })).toEqual({ cols: 6, rows: 4 });
+  });
+  test('the floor bands: trim lifted toward stone a step per digit (the scratch colour is not the output)', () => {
+    const P = W.palette;
+    const c0 = bandColour(P, 0), c9 = bandColour(P, 2.7), pit = bandColour(P, -4);
+    expect(c0.getHex()).not.toBe(c9.getHex());
+    expect(c0.getHex()).not.toBe(P.colours.stone);
+    expect(pit.getHex()).toBe(P.colours.dark);
   });
 });

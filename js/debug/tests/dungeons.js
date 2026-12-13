@@ -79,6 +79,7 @@ export default function register(suite) {
       if (!W) return;
       D.setView('tp');
       t.frames(2);
+      const TV_BOOM = game.view.tp.boom;
       t.eq(game.view.tp.boom, 1.9, 'the interior boom (TUNE.view.interior.boom)');
       t.ok(game.view.tp.boomMin === 1.4 && game.view.tp.boomMax === 2.8, 'the interior zoom range 1.4-2.8 m', { min: game.view.tp.boomMin, max: game.view.tp.boomMax });
       const walls = W.colliders.filter((c) => c.kind === 'dwall'), cam = game.camera.position, rows = [];
@@ -111,6 +112,27 @@ export default function register(suite) {
         t.ok(worst.wall >= -0.05, `${q.room}: the camera never goes into a wall box (closest ${worst.wall.toFixed(2)} m)`, worst.wallAt);
       }
       t.note('rooms', rows);
+      // just inside the X, zoomed all the way out, facing into the hall: the camera stays inside (the exit's camera stop)
+      const r1 = W.dungeon.ceilings.find((q) => q.room === 'r1'), X = W.portals.find((q) => q.id === ID + ':exit'), tp = game.view.tp;
+      tp.boom = tp.boomMax;
+      const atX = [];
+      for (const pitch of [-12, 30]) {
+        D.teleport(X.x, X.z + 1.05, 0, pitch * D2R);
+        t.frames(20);
+        atX.push({ pitch, cam: [+cam.x.toFixed(2), +cam.y.toFixed(2), +cam.z.toFixed(2)], out: +(Math.abs(cam.z - r1.z) - r1.hz).toFixed(3) });
+      }
+      tp.boom = TV_BOOM;
+      t.note('exit', atX);
+      t.ok(atX.every((a) => a.out <= 0.2), `at the exit, zoomed out to ${tp.boomMax} m: the camera stays in the hall (worst ${Math.max(...atX.map((a) => a.out))} m out)`, atX);
+      // beside a solid placeholder (r1's switch), looking up: the camera rides over the box, never inside it
+      const solids = W.colliders.filter((c) => c.kind === 'dsolid'), sw = W.dungeon.ents['r1:s1'];
+      let worstSolid = Infinity;
+      for (let deg = 0; deg < 360; deg += 30) {
+        D.teleport(sw.x, sw.z + 1.3, deg * D2R, 30 * D2R);
+        t.frames(6);
+        for (const c of solids) if (cam.y < c.y1) worstSolid = Math.min(worstSolid, shapeDist(c, cam.x, cam.z));
+      }
+      t.ok(solids.length > 0 && worstSolid >= -0.05, `beside the switch: the camera never goes into a solid box (closest ${worstSolid.toFixed(2)} m)`);
       D.setView('fp');
       t.frames(2);
       t.ok(game.view.tp.boom === 1.9 && game.view.mode === 'fp', 'FP keeps its own rig (the interior boom waits for TP)');
@@ -162,26 +184,38 @@ export default function register(suite) {
       const W = await enter(t);
       if (!W) return;
       const [sx, sz] = tileXZ(W, 10, 7), [px, pz] = tileXZ(W, 9, 9), pl = game.player;   // (10, 8) is open floor ((9, 8) holds a chest)
-      const hint = text('ui.dungeon.whoops'), hints = () => feedLines(game).filter((l) => l === hint).length;
-      const falls0 = D.dungeon.info().falls, hp = game.S.hp, h0 = hints();
+      // the hint is once per dungeon per page session: start from a fresh session state, count the toasts themselves
+      // (not the feed, which a repeated run shares), and put both back afterwards
+      const mod = game.modules.find((m) => m && m.name === 'dungeon'), whooped0 = mod.whooped, toast0 = game.ui.toast;
+      const hint = text('ui.dungeon.whoops');
+      let shown = 0;
+      mod.whooped = new Set();
+      game.ui.toast = function (msg) { if (msg === hint) shown++; return toast0.call(this, msg); };
+      const hints = () => shown, h0 = 0;
+      const falls0 = D.dungeon.info().falls, hp = game.S.hp;
       const rounds = [];
-      for (let k = 0; k < 2; k++) {
-        D.teleport(sx, sz, 0, 0);   // two tiles north of the pit, facing it (south)
-        t.frames(40);   // grounded on a floor tile for > 0.5 s: the safe tile
-        const safe = D.dungeon.info().safe;   // (walking on, the last floor tile before the edge becomes the safe one)
-        let minZ = null;
-        if (k === 0) {
-          // round 1: walk south, off the pit's edge (the player's walker may step into a hazard cell)
-          D.move(0, 1);
-          for (let i = 0; i < 300 && D.dungeon.info().falls === falls0; i++) { t.frames(1); if (W.hazard(pl.pos.x, pl.pos.z)) minZ = Math.max(minZ ?? -Infinity, pl.pos.z); }
-          D.move(0, 0);
-        } else {
-          // round 2: the issue's warp onto (9, 9): over the pit at floor height, falling
-          pl.pos.set(px, safe.y, pz); pl.prev.copy(pl.pos); pl.grounded = false; pl.vy = 0;
+      try {
+        for (let k = 0; k < 2; k++) {
+          D.teleport(sx, sz, 0, 0);   // two tiles north of the pit, facing it (south)
+          t.frames(40);   // grounded on a floor tile for > 0.5 s: the safe tile
+          const safe = D.dungeon.info().safe;   // (walking on, the last floor tile before the edge becomes the safe one)
+          let minZ = null;
+          if (k === 0) {
+            // round 1: walk south, off the pit's edge (the player's walker may step into a hazard cell)
+            D.move(0, 1);
+            for (let i = 0; i < 300 && D.dungeon.info().falls === falls0; i++) { t.frames(1); if (W.hazard(pl.pos.x, pl.pos.z)) minZ = Math.max(minZ ?? -Infinity, pl.pos.z); }
+            D.move(0, 0);
+          } else {
+            // round 2: the issue's warp onto (9, 9): over the pit at floor height, falling
+            pl.pos.set(px, safe.y, pz); pl.prev.copy(pl.pos); pl.grounded = false; pl.vy = 0;
+          }
+          const n = until(t, () => D.dungeon.info().falls > falls0 + k && !game.trans && !D.dungeon.info().fading, 300);
+          t.frames(2);
+          rounds.push({ n, safe: D.dungeon.info().safe, inPit: minZ, at: [+pl.pos.x.toFixed(2), +pl.pos.y.toFixed(2), +pl.pos.z.toFixed(2)], hp: game.S.hp, hints: hints() });
         }
-        const n = until(t, () => D.dungeon.info().falls > falls0 + k && !game.trans && !D.dungeon.info().fading, 300);
-        t.frames(2);
-        rounds.push({ n, safe: D.dungeon.info().safe, inPit: minZ, at: [+pl.pos.x.toFixed(2), +pl.pos.y.toFixed(2), +pl.pos.z.toFixed(2)], hp: game.S.hp, hints: hints() });
+      } finally {
+        game.ui.toast = toast0;
+        for (const id of whooped0) mod.whooped.add(id);
       }
       t.ok(rounds[0].inPit !== null, 'walking south took Pip over the pit\'s edge (no wall at a hazard)', rounds[0]);
       t.note('rounds', rounds);
