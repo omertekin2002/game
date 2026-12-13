@@ -299,9 +299,10 @@ export default function register(suite) {
       const r0 = await D.realm('sandbox');
       if (!t.ok(r0 && r0.ok !== false && game.realms.id === 'sandbox', 'out to the sandbox', r0)) return;
       t.frames(2, { draw: true });
+      // the snapshot is taken straight after the swap (its warm-up compiled the kit), before any normal draw: a program
+      // the warm-up missed would compile on the first frame and show up as added
       W = await enter(t);
       if (!W) return;
-      t.frames(3, { draw: true });
       const progs = () => game.renderer.info.programs.map((p) => p.name + '#' + p.id);
       const before = new Set(progs());
       const kitMats = (D.dungeon.info().kit && D.dungeon.info().kit.meshes) || 0;

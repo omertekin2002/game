@@ -23,7 +23,44 @@ afterAll(() => {
 const W = generateRealm('sandbox_dungeon'), C = W.dungeon, T = C.tiles;
 const centre = (t) => [(t % T.w) * TILE + 1 - W.half, Math.floor(t / T.w) * TILE + 1 - W.half];
 
+/** the share of a part's triangles whose winding (b − a) × (c − a) points the way its vertex normals do */
+function outward(g) {
+  const p = g.attributes.position.array, n = g.attributes.normal.array;
+  let ok = 0, all = 0;
+  for (let t = 0; t < p.length; t += 9) {
+    const ux = p[t + 3] - p[t], uy = p[t + 4] - p[t + 1], uz = p[t + 5] - p[t + 2];
+    const vx = p[t + 6] - p[t], vy = p[t + 7] - p[t + 1], vz = p[t + 8] - p[t + 2];
+    const fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx;
+    if (Math.hypot(fx, fy, fz) < 1e-9) continue;
+    const d = fx * (n[t] + n[t + 3] + n[t + 6]) + fy * (n[t + 1] + n[t + 4] + n[t + 7]) + fz * (n[t + 2] + n[t + 5] + n[t + 8]);
+    all++; if (d > 0) ok++;
+  }
+  return all ? ok / all : 1;
+}
+
 describe('the pieces', () => {
+  test('every part faces outward (front faces where its normals point), the mirrored boss-door leaf too', () => {
+    const P = K.kitColours(), bad = [];
+    for (const k of [...Object.keys(K.PIECES), 'chest_small:map', 'chest_small:chime', 'plate:hold']) {
+      const o = K.pieceParts(k, P);
+      for (const m of Object.keys(o)) o[m].parts.forEach((g, i) => { const f = outward(g); if (f < 0.9) bad.push(`${k} ${m}[${i}]: ${(f * 100).toFixed(0)} %`); });
+      for (const m of Object.keys(o)) for (const g of o[m].parts) g.dispose();
+    }
+    expect(bad).toEqual([]);
+  });
+  test('a chest\'s domed lid sits on the whole rim: above the body, across its full depth', () => {
+    const P = K.kitColours();
+    for (const [k, h, d] of [['chest_small', 0.45, 0.7], ['chest_big', 0.6, 0.9]]) {
+      const lid = K.pieceParts(k, P).prop.parts[1];
+      lid.computeBoundingBox();
+      const b = lid.boundingBox;
+      expect([k, b.min.y >= h - 1e-6, b.max.y].map((v) => (typeof v === 'number' ? +v.toFixed(3) : v))).toEqual([k, true, +(h + d / 2).toFixed(3)]);
+      expect([+b.min.z.toFixed(3), +b.max.z.toFixed(3)]).toEqual([+(-d / 2).toFixed(3), +(d / 2).toFixed(3)]);
+    }
+  });
+  test('a palette\'s texture keys name their wall set (manifest keys with _hd / _lo)', () => {
+    expect(['wall_moss_hd', 'wall_moss_hd_lo', 'wall_brick', undefined].map(K.texSet)).toEqual(['wall_moss', 'wall_moss', 'wall_brick', '']);
+  });
   test('every piece of the bible\'s table, each with a builder, a size and a tris budget', () => {
     expect(Object.keys(K.PIECES).sort()).toEqual(['arch', 'barrel', 'block', 'brazier', 'chest_big', 'chest_small', 'cracked_floor', 'crate',
       'door_boss', 'door_glowbud', 'door_leaf', 'door_locked', 'key_big', 'key_small', 'lantern_wall', 'lever', 'pedestal_root', 'pillar',

@@ -66,8 +66,25 @@ export const PIECES = {
 };
 /** a piece's variants (another geometry under the same model slot): chest lid icons, the hold plate's square inlay */
 const VARIANTS = { 'chest_small:map': 'chest_small', 'chest_small:chime': 'chest_small', 'plate:hold': 'plate' };
+/** what a variant adds over its base piece (drawn over the base's GLB too, when one lands in the slot) */
+const OVERLAY = {
+  'chest_small:map': (o) => o.prop.cyl(0.07, 0.07, 0.5, 0xf4e6c6, { seg: 6, rz: Math.PI / 2, y: 0.83, outline: false }),   // a rolled map
+  'chest_small:chime': (o, P) => o.prop.ico(0.12, P.accent, { y: 0.86, glow: 0.6, outline: false }),                        // the Chime Stone's star
+  'plate:hold': (o, P) => o.wall.quad(0.8, 0.8, P.key, { rx: -Math.PI / 2, y: 0.104, outline: false }),                     // the square inlay
+};
 
 // ---------------------------------------------------------------- geometry
+/** a non-indexed geometry's triangles wound the other way (every attribute's 2nd and 3rd corner swapped) */
+function flipWinding(g) {
+  for (const a of Object.values(g.attributes)) {
+    const n = a.itemSize, arr = a.array;
+    for (let t = 0; t + 2 < a.count; t += 3) for (let k = 0; k < n; k++) {
+      const i = (t + 1) * n + k, j = (t + 2) * n + k, v = arr[i];
+      arr[i] = arr[j]; arr[j] = v;
+    }
+    a.needsUpdate = true;
+  }
+}
 const _c = new THREE.Color(), _c2 = new THREE.Color(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const _p = new THREE.Vector3(), _s = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _n = new THREE.Vector3();
 /** hex `a` mixed toward hex `b` by k (in linear light) → a hex */
@@ -95,6 +112,7 @@ class KB {
     const s = o.s ?? 1;
     _m.compose(_p.set(o.x || 0, o.y || 0, o.z || 0), _q, _s.set(o.sx ?? s, o.sy ?? s, o.sz ?? s));
     g.applyMatrix4(_m);
+    if (_m.determinant() < 0) flipWinding(g);   // a mirror (a negative scale) turns the faces inside out: swap each triangle's 2nd and 3rd corners
     if (o.flat || o.jitter || !g.attributes.normal) g.computeVertexNormals();
     const pos = g.attributes.position, n = pos.count, col = new Float32Array(n * 3), glow = new Float32Array(n);
     for (let i = 0; i < n; i++) {
@@ -233,7 +251,7 @@ export function door_bossParts(P) {
     // a half-moon leaf: square at the jamb, its top curving down to the meeting edge
     const s = new THREE.Shape();
     s.moveTo(0, 0); s.lineTo(1.3, 0); s.lineTo(1.3, 1.9); s.absellipse(0, 1.9, 1.3, 1.1, 0, Math.PI / 2, false); s.lineTo(0, 0);
-    o.prop.extrude(s, 0.3, 0, { curve: 6, sx: side, colorFn: (x) => plank(x * 0.9), ...(side < 0 ? { ry: 0 } : {}) });
+    o.prop.extrude(s, 0.3, 0, { curve: 6, sx: side, colorFn: (x) => plank(x * 0.9) });   // the left leaf mirrored (KB.add keeps its winding)
   }
   o.prop.cyl(0.45, 0.45, 0.12, KIT.brass, { seg: 12, rx: Math.PI / 2, y: 1.5, z: 0.18 });   // the spiral lock
   o.prop.torus(0.27, 0.045, P.accent, { ts: 12, arc: Math.PI * 1.6, y: 1.5, z: 0.25, glow: 0.4, outline: false });
@@ -305,7 +323,7 @@ export function blockParts(P) {
 export function plateParts(P, variant) {
   const o = parts();
   o.wall.cyl(0.8, 0.8, 0.1, P.rock, { seg: 10, y: 0.05 });
-  if (variant === 'hold') o.wall.quad(0.8, 0.8, P.key, { rx: -Math.PI / 2, y: 0.102, outline: false });
+  if (variant === 'hold') OVERLAY['plate:hold'](o, P);
   else o.wall.disc(0.45, P.key, { seg: 6, rx: -Math.PI / 2, y: 0.102, outline: false });
   if (variant !== 'hold') o.decal.add(new THREE.PlaneGeometry(1.5, 1.5), 0xffffff, { rx: -Math.PI / 2, y: 0.105, uv: 'own', outline: false });
   return o;
@@ -333,15 +351,14 @@ export function key_bigParts(P) {
 }
 function chest(o, w, h, d, trim, P) {
   o.prop.box(w, h, d, KIT.wood, { y: h / 2 });
-  o.prop.cyl(d / 2, d / 2, w, KIT.woodDark, { seg: 6, tl: Math.PI, t0: -Math.PI / 2, rz: Math.PI / 2, y: h });   // the domed lid
+  o.prop.cyl(d / 2, d / 2, w, KIT.woodDark, { seg: 6, t0: 0, tl: Math.PI, rz: Math.PI / 2, y: h });   // the domed lid
   for (const x of [-w / 2 + 0.08, w / 2 - 0.08]) o.prop.box(0.1, h + d / 2 + 0.02, d + 0.04, trim, { x, y: (h + d / 2) / 2, outline: false });
   return o;
 }
 export function chest_smallParts(P, variant) {
   const o = chest(parts(), 1.0, 0.45, 0.7, KIT.brass, P);
   o.prop.ico(0.09, KIT.brass, { y: 0.42, z: 0.37, sz: 0.4 });            // the leaf clasp
-  if (variant === 'map') o.prop.cyl(0.07, 0.07, 0.5, 0xf4e6c6, { seg: 6, rz: Math.PI / 2, y: 0.83, outline: false });   // a rolled map
-  if (variant === 'chime') o.prop.ico(0.12, P.accent, { y: 0.86, glow: 0.6, outline: false });                            // the Chime Stone's star
+  if (variant) OVERLAY['chest_small:' + variant](o, P);
   return o;
 }
 export function chest_bigParts(P) {
@@ -506,7 +523,8 @@ function flameStrip() {
   return t;
 }
 
-/** a piece's GLB (Assets.makeModel('int_<name>'), the owner's art) as [{ geo, mat }] in the piece's frame, or null */
+/** a piece's GLB (Assets.makeModel('int_<name>'), the owner's art) as [{ geo, mat }] in the piece's frame (out.mats: the
+ *  toon materials makeModel made for it, the kit's to free), or null */
 function modelParts(name, occ) {
   let m = null;
   try { m = makeModel('int_' + name, { occ }); } catch (e) { m = null; }
@@ -519,16 +537,20 @@ function modelParts(name, occ) {
     g.applyMatrix4(o.matrixWorld);
     out.push({ geo: g, mat: o.material });
   });
-  return out.length ? out : null;
+  if (!out.length) { for (const mat of m.materials || []) mat.dispose(); return null; }
+  out.mats = m.materials || [];
+  return out;
 }
+/** a wall / floor set's key from a manifest key or a palette field ('wall_moss_hd', 'wall_moss_hd_lo' → 'wall_moss') */
+export function texSet(k) { return String(k ?? '').replace(/_lo$/, '').replace(/_hd$/, ''); }
 
 export class InteriorKit {
   /** P: the dungeon palette (W.palette: its colours); o: { wall, floor } texture sets (KIT_TEX keys, default
    *  wall_stone) */
   constructor(Pal, o = {}) {
     this.P = kitColours(Pal && Pal.colours);
-    this.wallKey = Object.hasOwn(KIT_TEX, o.wall) ? o.wall : 'wall_stone';
-    this.floorKey = Object.hasOwn(KIT_TEX, o.floor) ? o.floor : this.wallKey;
+    this.wallKey = Object.hasOwn(KIT_TEX, texSet(o.wall)) ? texSet(o.wall) : 'wall_stone';
+    this.floorKey = Object.hasOwn(KIT_TEX, texSet(o.floor)) ? texSet(o.floor) : this.wallKey;
     const wallTex = this.tex(this.wallKey), floorTex = this.tex(this.floorKey);
     const flame = this.card('card_fx_torchflame', flameStrip);
     flame.repeat.set(1, 1);
@@ -541,6 +563,7 @@ export class InteriorKit {
       decal: Assets.has('billboards', 'decal_plate') ? toonMat({ map: this.card('decal_plate'), vc: false, side: THREE.DoubleSide, rim: 0 }) : null,
       crack: Assets.has('billboards', 'fx_crack') ? toonMat({ map: this.card('fx_crack'), vc: false, side: THREE.DoubleSide, rim: 0 }) : null,
       ol: outlineMat({ ...TP.outline.prop }),
+      olOcc: outlineMat({ ...TP.outline.prop, occ: true }),   // the hull of a piece that dithers away in front of Pip (a uniform: the same program)
     };
     for (const k of ['flame', 'decal', 'crack']) if (this.mats[k]) { this.mats[k].alphaTest = 0.4; this.mats[k].userData.card = true; }
     for (const [k, m] of Object.entries(this.mats)) if (m) m.name = 'int_' + k;
@@ -552,6 +575,7 @@ export class InteriorKit {
     this.slots = {};            // entity id → [{ piece, mesh, i }] (S-052 moves the instances: doors, lids, levers)
     this.counts = {};           // piece → instances placed
     this.models = [];           // pieces drawn from a GLB
+    this.glbMats = new Set();   // the toon materials makeModel made for them
     this.t = 0;
     // a deferred texture (an _hd file arriving after the title, a quality change) takes its slot: the map changes, the
     // program does not
@@ -584,30 +608,42 @@ export class InteriorKit {
       this.counts[p.piece] = (this.counts[p.piece] || 0) + 1;
     }
     for (const [piece, list] of byPiece) this.instance(piece, list);
+    // a dressing piece with a GLB in its slot is instanced with it (its own materials can't join the merged mesh)
+    for (const [piece, list] of [...dress]) {
+      const base = piece.split(':')[0], glb = modelParts(base, !!PIECES[base].occ);
+      if (glb) { this.instance(piece, list, glb); dress.delete(piece); }
+    }
     if (dress.size) this.merged(dress);
     this.root.updateMatrixWorld(true);
     return this.root;
   }
-  /** one piece's placements: an InstancedMesh per material (and a hull for the outlined prop parts) */
-  instance(piece, list) {
+  /** one piece's placements: an InstancedMesh per material (and a hull for the outlined prop parts). A GLB in the base
+   *  piece's slot (glb: modelParts' result, looked up when undefined) replaces the code model; a variant draws its
+   *  overlay (OVERLAY) over it */
+  instance(piece, list, glb = undefined) {
     const base = piece.split(':')[0], def = PIECES[base], occ = !!def.occ;
-    const glb = piece === base ? modelParts(base, occ) : null;
+    if (glb === undefined) glb = modelParts(base, occ);
     if (glb) {
-      this.models.push(base);
+      if (!this.models.includes(base)) this.models.push(base);
+      for (const mat of glb.mats) this.glbMats.add(mat);
       for (const { geo, mat } of glb) this.mesh(piece, geo, mat, list, null);
+      if (OVERLAY[piece]) { const o = parts(); OVERLAY[piece](o, this.P); this.draw(piece, o, list, occ); }
       return;
     }
-    const o = pieceParts(piece, this.P);
+    this.draw(piece, pieceParts(piece, this.P), list, occ);
+  }
+  /** a piece's code parts (by material) as instanced meshes at list's placements */
+  draw(piece, o, list, occ) {
     for (const k of ['wall', 'prop', 'flame', 'decal', 'crack']) {
       if (o[k].empty) continue;
       const mat = k === 'prop' ? (occ ? this.mats.propOcc : this.mats.prop) : this.mats[k];
       if (!mat) { o[k].build(false); continue; }
       const { geo, ol } = o[k].build(k === 'prop');
-      this.mesh(piece + (k === 'prop' || k === 'wall' ? '' : '_' + k), geo, mat, list, ol);
+      this.mesh(piece + (k === 'prop' || k === 'wall' ? '' : '_' + k), geo, mat, list, ol, occ ? this.mats.olOcc : this.mats.ol);
     }
   }
-  /** an InstancedMesh of geo / mat at each placement (+ its outline hull sharing the matrices) */
-  mesh(name, geo, mat, list, olGeo) {
+  /** an InstancedMesh of geo / mat at each placement (+ its outline hull, olMat, sharing the matrices) */
+  mesh(name, geo, mat, list, olGeo, olMat = this.mats.ol) {
     const im = new THREE.InstancedMesh(geo, mat, list.length);
     list.forEach((p, i) => {
       _q.setFromAxisAngle(_n.set(0, 1, 0), p.rot || 0);
@@ -619,7 +655,7 @@ export class InteriorKit {
     this.finish(im, 'int_' + name.replace(':', '_'));
     this.geos.push(geo);
     if (olGeo) {
-      const om = new THREE.InstancedMesh(olGeo, this.mats.ol, list.length);
+      const om = new THREE.InstancedMesh(olGeo, olMat, list.length);
       om.instanceMatrix = im.instanceMatrix;
       om.raycast = () => {};
       this.finish(om, im.name + '_ol');
@@ -690,6 +726,8 @@ export class InteriorKit {
     for (const im of this.meshes) im.dispose();
     for (const g of this.geos) g.dispose();
     for (const m of this.materials()) m.dispose();
+    for (const m of this.glbMats) m.dispose();   // (their textures are the assets' own: kept)
+    this.glbMats.clear();
     for (const k of ['flame', 'decal', 'crack']) { const m = this.mats[k]; if (m && m.map && !m.map.userData.fallback) m.map.dispose(); }
     if (this.flameTex.userData.fallback) this.flameTex.dispose();
     this.meshes = []; this.geos = []; this.slots = {};

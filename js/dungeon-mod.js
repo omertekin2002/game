@@ -90,7 +90,9 @@ export default {
    *  (walls, arches and doors, the entity props, torches, the dressing) is one group of instanced meshes */
   build(W) {
     const g = this.game, P = W.palette, data = W.data || {};
-    const kit = new InteriorKit(P, { wall: data.wall, floor: data.floor });
+    // the texture sets: the data's palette.wall / palette.floor (manifest keys, 'wall_moss_hd'), else top-level fields
+    const pal = data.palette && typeof data.palette === 'object' ? data.palette : {};
+    const kit = new InteriorKit(P, { wall: pal.wall ?? data.wall, floor: pal.floor ?? data.floor });
     const floorMat = kit.mats.floor, chunks = [];
     if (g.terrain && g.terrain.group) for (const m of g.terrain.group.children) {
       const geo = m.geometry, pos = geo.attributes.position, col = new Float32Array(pos.count * 3), uv = new Float32Array(pos.count * 2);
