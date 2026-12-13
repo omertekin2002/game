@@ -242,10 +242,24 @@ async function main() {
     step('the next load serves the new styles.css from the new cache');
 
     // 4. ?nosw=1 on a page the worker controls: the worker and its caches go
+    // The removal runs as soon as main.js loads, not after the title, and takes well under a second. A wait that runs out
+    // means something brought the registration or a cache back (an update that activated after the caches were deleted
+    // made its cache again: js/pwa.js removeOurs), so the failure says which, and whether sw.js was fetched meanwhile.
     await idle(page);
+    site.requests = [];
     await page.goto(`${origin}${BASE}?nosw=1&nolock=1`, { waitUntil: 'load', timeout: BOOT_TIMEOUT });
-    await waitFor('?nosw=1 to remove the service worker and its caches', async (pre) =>
-      (await navigator.serviceWorker.getRegistrations()).length === 0 && !(await caches.keys()).some((k) => k.startsWith(pre)), STEP_TIMEOUT, PREFIX);
+    try {
+      await waitFor('?nosw=1 to remove the service worker and its caches', async (pre) =>
+        (await navigator.serviceWorker.getRegistrations()).length === 0 && !(await caches.keys()).some((k) => k.startsWith(pre)), STEP_TIMEOUT, PREFIX);
+    } catch (e) {
+      const left = await page.evaluate(async (pre) => ({
+        registrations: (await navigator.serviceWorker.getRegistrations()).map((r) => r.scope),
+        caches: (await caches.keys()).filter((k) => k.startsWith(pre)),
+        controlled: !!navigator.serviceWorker.controller,
+      }), PREFIX).catch((err) => `unreadable: ${err.message}`);
+      const fetches = site.requests.filter((p) => p === BASE + SW_FILE).length;
+      fail(`${e.message}; left: ${JSON.stringify(left)}; ${SW_FILE} fetched ${fetches} time(s) during this step`);
+    }
     step('?nosw=1 removed the service worker and its caches');
   } catch (e) {
     for (const p of problems) console.error(`  - ${p}`);

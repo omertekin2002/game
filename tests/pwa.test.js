@@ -49,7 +49,19 @@ function fakes({ marker = null, search = '', controller = null, registerFails = 
       cachePrefix('https://x.test/game/') + 'bbb', 'someone-elses-cache'],
     delete: async (k) => { calls.push(['delete', k]); return true; },
   };
-  return { doc, loc, nav, caches, calls };
+  return { doc, loc, nav, caches, calls, regs };
+}
+
+// a worker an update installed: `go(state)` moves it on and fires its statechange listeners
+function newVersion(state = 'installed') {
+  const on = new Set();
+  return {
+    state,
+    addEventListener: (type, fn) => { if (type === 'statechange') on.add(fn); },
+    removeEventListener: (type, fn) => { if (type === 'statechange') on.delete(fn); },
+    go(next) { this.state = next; for (const fn of [...on]) fn(); },
+    listeners: () => on.size,
+  };
 }
 
 describe('registerServiceWorker', () => {
@@ -84,6 +96,44 @@ describe('registerServiceWorker', () => {
       ['getRegistrations'], ['unregister', 'https://x.test/game/'],
       ['delete', cachePrefix('https://x.test/game/') + 'aaa'], ['delete', cachePrefix('https://x.test/game/') + 'bbb'],
     ]);
+  });
+
+  test('?nosw=1 during an update deletes the caches again once the new version has activated', async () => {
+    // unregister() waits for the update's install; the new version still activates afterwards and its activate handler
+    // opens (so makes again) its cache, as tools/sw-template.js does
+    const f = fakes({ marker: 'sw.js', search: '?nosw=1' });
+    const ours = cachePrefix('https://x.test/game/');
+    let names = [ours + 'old', 'someone-elses-cache'];
+    globalThis.caches = { keys: async () => names.slice(), delete: async (k) => { f.calls.push(['delete', k]); names = names.filter((n) => n !== k); return true; } };
+    const w = newVersion('installed');
+    f.regs[0].unregister = async () => { f.calls.push(['unregister', f.regs[0].scope]); f.regs[0].waiting = w; };
+    let result = null;
+    const done = registerServiceWorker(new Promise(() => {}), f.doc, f.loc, f.nav).then((r) => { result = r; });
+    for (let i = 0; i < 20 && names.includes(ours + 'old'); i++) await new Promise((r) => setTimeout(r, 0));
+    expect(names).toEqual(['someone-elses-cache']);
+    expect(result).toBe(null);                     // still waiting for the new version
+    w.go('activating');
+    names.push(ours + 'new');                      // its activate handler: caches.open(CACHE)
+    w.go('activated');
+    await done;
+    expect(result).toBe('remove');
+    expect(names).toEqual(['someone-elses-cache']);
+    expect(f.calls).toEqual([['getRegistrations'], ['unregister', 'https://x.test/game/'], ['delete', ours + 'old'], ['delete', ours + 'new']]);
+    expect(w.listeners()).toBe(0);
+  });
+
+  test('?nosw=1: a new version that turns redundant, or has already activated, is not waited for again', async () => {
+    const f = fakes({ marker: 'sw.js', search: '?nosw=1' });
+    globalThis.caches = f.caches;
+    const w = newVersion('installing'), live = newVersion('activated');
+    f.regs[0].unregister = async () => { f.calls.push(['unregister', f.regs[0].scope]); f.regs[0].installing = w; f.regs[0].waiting = live; };
+    const done = registerServiceWorker(new Promise(() => {}), f.doc, f.loc, f.nav);
+    await new Promise((r) => setTimeout(r, 0));
+    w.go('redundant');
+    expect(await done).toBe('remove');
+    // deleted once, then once more after the redundant one settled
+    expect(f.calls.filter((c) => c[0] === 'delete').length).toBe(4);
+    expect(live.listeners()).toBe(0);
   });
 
   test('a failing registration resolves quietly', async () => {

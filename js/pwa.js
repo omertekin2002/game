@@ -17,10 +17,37 @@ export function swPlan({ marker, search = '', supported = true, controlled = fal
   return controlled ? 'remove' : 'none';
 }
 
-async function removeOurs(nav, scope) {
-  for (const reg of await nav.serviceWorker.getRegistrations()) if (reg.scope === scope) await reg.unregister();
+/** resolves once worker `w` is activated or redundant (at once if it already is) */
+const settled = (w) => new Promise((resolve) => {
+  const check = () => {
+    if (w.state !== 'activated' && w.state !== 'redundant') return;
+    w.removeEventListener('statechange', check);
+    resolve();
+  };
+  w.addEventListener('statechange', check);
+  check();
+});
+
+async function deleteCaches(scope) {
   const c = globalThis.caches;
   if (c) for (const name of await c.keys()) if (name.startsWith(cachePrefix(scope))) await c.delete(name);
+}
+
+/** unregister this scope's worker and delete its caches. An update under way when the page asks (a new sw.js found on
+ *  this or an earlier load) is not stopped: unregister() waits for its install, then the new version still activates
+ *  (it calls skipWaiting), and its activate handler opens its cache. Deleted before that, the cache came back, empty,
+ *  and outlived the registration, so the caches are deleted again once such a version has settled. */
+async function removeOurs(nav, scope) {
+  const pending = [];
+  for (const reg of await nav.serviceWorker.getRegistrations()) {
+    if (reg.scope !== scope) continue;
+    await reg.unregister();
+    for (const w of [reg.installing, reg.waiting]) if (w && w.state !== 'activated' && w.state !== 'redundant') pending.push(settled(w));
+  }
+  await deleteCaches(scope);
+  if (!pending.length) return;
+  await Promise.all(pending);
+  await deleteCaches(scope);
 }
 
 /** Register (once `ready` settles) or remove (at once, even if the boot later fails) the service worker; resolves to
