@@ -28,6 +28,26 @@ export const idle = (page) => page.evaluate(() => {
   if (c) { c.manual = true; c.redraw = false; }
 }).catch(() => {});
 
+/** one step's wall-clock cap (STEP_TIMEOUT in tests/smoke.mjs, opening.mjs and playthrough.mjs): a slow runner's
+ *  software WebGL can hold the page still for seconds at a time (gpuDone) */
+export const STEP_TIMEOUT = 60_000;
+
+/** wait until `fn(arg)` holds in the page, polled on a 100 ms timer. Playwright's default polls on animation frames,
+ *  which stop while the GPU process is still drawing (gpuDone) */
+export const until = (page, fn, arg) => page.waitForFunction(fn, arg, { polling: 100, timeout: STEP_TIMEOUT });
+
+/** wait for the GPU to finish what the page drew on the game canvas. A WebGL draw only queues the work: in software WebGL
+ *  (SwiftShader) the GPU process then spends seconds on one frame of the island (2.6–4.7 s on two cores, 19 s for the
+ *  first with its shader compiles), and until it is done Chromium gives the page no new frame. requestAnimationFrame,
+ *  Playwright's "stable" check and the ack of a tap or click all wait behind it (up to 30 s on two cores), so a test that
+ *  draws and then acts on the DOM waits here first. Reading one pixel back blocks until the queue is empty; gl.finish()
+ *  returns at once in Chromium. Every frame ends on the screen (three's shadow passes and js/view/shots.js put the
+ *  previous render target back), so this reads the default framebuffer */
+export const gpuDone = (page) => page.evaluate(() => {
+  const gl = document.getElementById('game').getContext('webgl2');
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+});
+
 /** idle the page, then close the browser, waiting at most `ms` (Playwright kills a browser still open when node exits) */
 export async function closeBrowser(browser, page, ms = 5000) {
   if (page) await idle(page);
