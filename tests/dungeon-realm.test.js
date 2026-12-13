@@ -14,14 +14,15 @@ import { dungeonPrint } from './lib/world-print.js';
 import PRINT from './fixtures/realm-prints/sandbox_dungeon.json';
 
 const W = generateRealm('sandbox_dungeon'), R = REALMS.sandbox_dungeon, C = W.dungeon;
-// js/combat.js loads js/core.js, which needs a window (as tests/creatures.test.js does it)
+// js/combat.js and js/phys.js load js/core.js, which needs a window (as tests/creatures.test.js does it)
 const NAMES = ['window', 'location'];
-let before = [], wakeSpot;
+let before = [], wakeSpot, standOK;
 beforeAll(async () => {
   before = NAMES.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
   if (!globalThis.location) globalThis.location = { search: '' };
   if (!globalThis.window) globalThis.window = {};
   ({ wakeSpot } = await import('../js/combat.js'));
+  ({ standOK } = await import('../js/phys.js'));
 });
 afterAll(() => {
   for (const [n, d] of before) { if (d) Object.defineProperty(globalThis, n, d); else delete globalThis[n]; }
@@ -68,6 +69,11 @@ describe('generation', () => {
     expect(W.hAt(pit.x + 1, pit.z + 1)).toBeCloseTo(-4, 6);   // the pit block's middle
     expect(W.cellKind(pit.x, pit.z)).toBe(CELL_PIT);
     expect(W.walkable(pit.x, pit.z)).toBe(false);
+    // R4: the player's walker (slide) may step off the edge into the pit; enemies (no slide) never do
+    expect(W.hazard(pit.x, pit.z)).toBe(true);
+    expect(W.hazard(tile(8, 9).x, tile(8, 9).z)).toBe(false);
+    expect(standOK(W, pit.x, pit.z, { slide: true })).toBe(true);
+    expect(standOK(W, pit.x, pit.z, {})).toBe(false);
     expect(W.dry).toBe(true);   // no sea: the player falls into the pit instead of wading at −0.25 (player.js groundAt)
     // the floor right beside the pit is flat and walkable (no slope strip round it)
     const by = tile(8, 9);

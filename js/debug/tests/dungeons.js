@@ -8,7 +8,8 @@
 //                     the wall boxes
 //   far and fog       camera.far 120, the fog 6-60 m in the dungeon's dark tint; in the dark room 2-14 m
 //   dizzy             G.debug.down() in r3 wakes Pip at the entrance with full hearts and "Pip woke up at the entrance."
-//   pits              off the pit's edge at tile (9, 9): Pip is back on the last safe tile, no hearts lost, the hint once
+//   pits              walking off the pit's edge, then a warp onto tile (9, 9): Pip is back on the last safe tile, no
+//                     hearts lost, the hint once
 //   dark room         r3's entrance with the lamps off (G.debug.perf.lights(false)): mean luminance ≥ 0.10 (the frame
 //                     drawn into a 64 × 36 canvas)
 import { shapeDist } from '../../world-collide.js';
@@ -156,24 +157,33 @@ export default function register(suite) {
       t.ok(feedLines(game).includes(text('ui.dizzy.entrance')), 'the toast reads "Pip woke up at the entrance."', feedLines(game));
     }],
 
-    ['pits: off the edge into tile (9, 9) Pip is back on the last safe tile with no hearts lost; the hint shows once', async (t) => {
+    ['pits: walking off the edge, then a warp onto tile (9, 9): Pip is back on the last safe tile with no hearts lost; the hint shows once', async (t) => {
       const { game, D } = t;
       const W = await enter(t);
       if (!W) return;
-      const [sx, sz] = tileXZ(W, 10, 7), [px, pz] = tileXZ(W, 9, 9), pl = game.player;
+      const [sx, sz] = tileXZ(W, 10, 7), [px, pz] = tileXZ(W, 9, 9), pl = game.player;   // (10, 8) is open floor ((9, 8) holds a chest)
       const hint = text('ui.dungeon.whoops'), hints = () => feedLines(game).filter((l) => l === hint).length;
       const falls0 = D.dungeon.info().falls, hp = game.S.hp, h0 = hints();
       const rounds = [];
       for (let k = 0; k < 2; k++) {
-        D.teleport(sx, sz, Math.PI, 0);
+        D.teleport(sx, sz, 0, 0);   // two tiles north of the pit, facing it (south)
         t.frames(40);   // grounded on a floor tile for > 0.5 s: the safe tile
-        const safe = D.dungeon.info().safe;
-        // walked off the edge: over the pit at floor height, falling
-        pl.pos.set(px, safe.y, pz); pl.prev.copy(pl.pos); pl.grounded = false; pl.vy = 0;
+        const safe = D.dungeon.info().safe;   // (walking on, the last floor tile before the edge becomes the safe one)
+        let minZ = null;
+        if (k === 0) {
+          // round 1: walk south, off the pit's edge (the player's walker may step into a hazard cell)
+          D.move(0, 1);
+          for (let i = 0; i < 300 && D.dungeon.info().falls === falls0; i++) { t.frames(1); if (W.hazard(pl.pos.x, pl.pos.z)) minZ = Math.max(minZ ?? -Infinity, pl.pos.z); }
+          D.move(0, 0);
+        } else {
+          // round 2: the issue's warp onto (9, 9): over the pit at floor height, falling
+          pl.pos.set(px, safe.y, pz); pl.prev.copy(pl.pos); pl.grounded = false; pl.vy = 0;
+        }
         const n = until(t, () => D.dungeon.info().falls > falls0 + k && !game.trans && !D.dungeon.info().fading, 300);
         t.frames(2);
-        rounds.push({ n, safe, at: [+pl.pos.x.toFixed(2), +pl.pos.y.toFixed(2), +pl.pos.z.toFixed(2)], hp: game.S.hp, hints: hints() });
+        rounds.push({ n, safe: D.dungeon.info().safe, inPit: minZ, at: [+pl.pos.x.toFixed(2), +pl.pos.y.toFixed(2), +pl.pos.z.toFixed(2)], hp: game.S.hp, hints: hints() });
       }
+      t.ok(rounds[0].inPit !== null, 'walking south took Pip over the pit\'s edge (no wall at a hazard)', rounds[0]);
       t.note('rounds', rounds);
       const r0 = rounds[0];
       t.ok(r0.n >= 0, `fell and came back (${r0.n} frames)`);

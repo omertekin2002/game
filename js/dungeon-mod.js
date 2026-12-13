@@ -7,9 +7,10 @@
 // - Dark rooms (R6, R10): game.roomDark blends 0 → 1 over 0.6 s while Pip stands in a `dark: true` room's tiles (and
 //   back on leaving); wp8-atmo turns it into the dark fog (2-14 m) and the ambient (0.22).
 // - R4 pits: every 0.5 s while Pip is grounded on a tile that is not a pit or deep water, that tile is remembered.
-//   Below its floor − 1.5 m over `_` or `~`: a 0.4 s fade, Pip back on the remembered tile with no damage, fall_whoops
-//   (pit) or splash_paddle (water); the first fall in each dungeon (this page session) says "Whoops! Pip climbed back
-//   out." (ui.dungeon.whoops).
+//   Pip may walk off the edge (W.hazard lets the player's walker in: js/phys.js standOK). Below its floor − 1.5 m over
+//   `_` or `~`, or standing on a pit's sloped rim: a 0.4 s fade, Pip back on the remembered tile with no damage,
+//   fall_whoops (pit) or splash_paddle (water); the first fall in each dungeon (this page session) says "Whoops! Pip
+//   climbed back out." (ui.dungeon.whoops).
 // - R1 name card: the first entry only (no room of the dungeon visited yet): the dungeon's name, then data.sub. The rooms
 //   themselves are regions with card: false, so walking between them shows no banner.
 // - G.debug.dungeon: info(), fall() (drop Pip into the nearest pit tile), roomDark(v) (force the darkness at once; null: the rule's blend).
@@ -155,7 +156,8 @@ export default {
       this.safeT += dt;
       if (this.safeT >= SAFE_EVERY) { this.safeT = 0; this.remember(p.x, p.z); }
     }
-    if (pit && this.safe && p.y < this.safe.y - FALL_BELOW) this.fall(kind);
+    // (or standing in it: the rim of a pit block slopes down its first metre, and Pip may land there)
+    if (pit && this.safe && (p.y < this.safe.y - FALL_BELOW || (pl.grounded && p.y < this.safe.y - STEP))) this.fall(kind);
   },
 
   /** R4: fade out, Pip back on the last safe tile (no damage), the sound, the first-fall hint */

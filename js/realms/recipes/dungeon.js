@@ -12,7 +12,7 @@
 //    W.lamps from the torches (`t`: the 4-light pool takes the nearest), W.dungeon the compiled object, W.palette the
 //    interior light profile (dungeonPalette).
 import { RealmWorld, RECIPES } from '../world-realm.js';
-import { compile, WALL, VOID, WALL_H } from '../dungeon-compile.js';
+import { compile, WALL, VOID, WALL_H, CELL_PIT, CELL_DEEP } from '../dungeon-compile.js';
 import { HOME_LAYERS, PALETTES, hexOf } from '../palettes.js';
 import SANDBOX_DUNGEON from '../dungeons/sandbox_dungeon.js';
 // (an import cycle: index.js imports this recipe; REALMS is read only at generate time, after both have loaded)
@@ -84,6 +84,9 @@ export class DungeonWorld extends RealmWorld {
     const k = this.cellAt(x, z);
     return k >= 0 && this.dungeon.cells.walk[k] === 1;
   }
+  /** a pit or deep-water cell (R4): never walkable or reachable, but the player may step off the edge into one
+   *  (js/phys.js standOK, the player's slide walker only); dungeon-mod brings him back out */
+  hazard(x, z) { const c = this.cellKind(x, z); return c === CELL_PIT || c === CELL_DEEP; }
 
   /** H from the cells: each vertex the highest floor among the (up to 4) cells around it, a wall cell counting as the
    *  floor at its foot (its top − WALL_H) and the void as −4 */
