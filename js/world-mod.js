@@ -968,7 +968,7 @@ const mod = {
    *  'glow' kind; never culled (C10) */
   buildLamps(game) {
     const lamps = game.world.lamps || [], model = propModel('lamp');
-    if (!lamps.length || !model || PROP_KIND.lamp) return;
+    if (!lamps.length || !model || PROP_KIND.lamp || game.world.dungeon) return;   // S-051: a dungeon's lamps are the kit's wall torches
     const geo = weldIndexed(model.geo);   // the welded copy: cached with the model
     this.keep.add(model.geo).add(model.ol).add(geo);
     const mat = toonMat({ glow: true, nightGlow: true, glowBase: 0.25, nightGlowAmt: 1.8 });

@@ -1,9 +1,10 @@
 // Module dungeon (S-050, ENGINE F22; docs/roadmap/bible/dungeons.md#rules): what a dungeon realm (W.dungeon, built by
-// js/realms/recipes/dungeon.js) needs at runtime. Started here; S-051 replaces the look, S-052 / S-053 add the puzzle
-// entities and the waves.
-// - The look until the kit (S-051): the floor is the terrain mesh with one flat colour per height band (its splat
-//   material swapped for a vertex-colour toon one), the walls one InstancedMesh of 2 × 3.2 × 2 m boxes in the palette's
-//   stone, and every solid entity tile (chest, switch, lever) a smaller box in its accent, so nothing solid is unseen.
+// js/realms/recipes/dungeon.js) needs at runtime. S-051 gave it the look, S-052 / S-053 add the puzzle entities and
+// the waves.
+// - The look (S-051): the interior kit (js/props-interior.js): the floor is the terrain mesh under the kit's floor
+//   material (the dungeon's `floor` texture set, else its `wall` set, else wall_stone, shaded by the height bands), and
+//   the walls, arches, door leaves, entity props, torches and dressing are the kit's instanced meshes. warmRoots() hands
+//   the kit to the realm swap's warm-up (js/realms/manager.js), so its programs compile on entry, not at first sight.
 // - Dark rooms (R6, R10): game.roomDark blends 0 → 1 over 0.6 s while Pip stands in a `dark: true` room's tiles (and
 //   back on leaving); wp8-atmo turns it into the dark fog (2-14 m) and the ambient (0.22).
 // - R4 pits: every 0.5 s while Pip is grounded on a tile that is not a pit or deep water, that tile is remembered.
@@ -18,13 +19,13 @@
 import * as THREE from 'three';
 import { sfx } from './core.js';
 import { EV } from './events.js';
-import { toonMat } from './toon.js';
 import { t as text } from './text/index.js';
-import { CELL_PIT, CELL_DEEP, WALL, SOLID, TILE, WALL_H, STEP } from './realms/dungeon-compile.js';
+import { CELL_PIT, CELL_DEEP, TILE, STEP } from './realms/dungeon-compile.js';
 import { INTERIOR } from './realms/recipes/dungeon.js';
+import { InteriorKit, layoutDungeon } from './props-interior.js';
 
 const SAFE_EVERY = 0.5, FALL_BELOW = 1.5, FADE = 0.4;
-const _m = new THREE.Matrix4(), _c = new THREE.Color(), _b = new THREE.Color(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
+const _c = new THREE.Color(), _b = new THREE.Color(), _w = new THREE.Color(), _v = new THREE.Vector3();
 
 /** the floor colour of height band `dig` (digits 0-9; a pit band below): the palette's trim lifted toward its stone a
  *  step per digit, the dark tint under the floor */
@@ -33,6 +34,13 @@ export function bandColour(P, y, out = new THREE.Color()) {
   if (y < -1) return out.setHex(C.dark ?? 0x1a1612);
   const dig = Math.max(0, Math.min(9, Math.round(y / STEP)));
   return out.setHex(C.trim ?? 0x4f4840).lerp(_b.setHex(C.stone ?? 0x7d7468), 0.5 + dig * 0.05);   // (_b: `out` may be _c)
+}
+
+/** the floor's vertex colour at height y: its height band (bandColour) lifted toward white, so the floor texture
+ *  carries the look and the bands only shade it (a pit stays dark) */
+export function floorTint(P, y, out = new THREE.Color()) {
+  bandColour(P, y, out);
+  return y < -1 ? out : out.lerp(_w.setRGB(1, 1, 1), 0.55);
 }
 
 export default {
@@ -77,56 +85,43 @@ export default {
     this.remember(sp.x, sp.z);
   },
 
-  /** the dungeon's view (S-050 placeholders): the floor colours on the terrain chunks, the wall / solid boxes */
+  /** the dungeon's view (S-051, js/props-interior.js): the floor is the terrain chunks under the kit's floor material
+   *  (the dungeon's floor texture, world-space UVs at one repeat per 2 m, times the height-band colours), and the kit
+   *  (walls, arches and doors, the entity props, torches, the dressing) is one group of instanced meshes */
   build(W) {
-    const g = this.game, P = W.palette, C = W.dungeon, T = C.tiles, half = W.half;
-    // the floor: the terrain chunks keep their geometry, coloured by height band, under a vertex-colour toon material
-    const floorMat = toonMat({ vc: true, nearFade: false });
-    floorMat.name = 'dungeonFloor';
-    const chunks = [];
+    const g = this.game, P = W.palette, data = W.data || {};
+    const kit = new InteriorKit(P, { wall: data.wall, floor: data.floor });
+    const floorMat = kit.mats.floor, chunks = [];
     if (g.terrain && g.terrain.group) for (const m of g.terrain.group.children) {
-      const pos = m.geometry.attributes.position, col = new Float32Array(pos.count * 3);
-      for (let i = 0; i < pos.count; i++) { bandColour(P, pos.getY(i), _c); col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b; }
-      m.geometry.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      chunks.push([m, m.material]);
+      const geo = m.geometry, pos = geo.attributes.position, col = new Float32Array(pos.count * 3), uv = new Float32Array(pos.count * 2);
+      m.updateMatrixWorld();
+      for (let i = 0; i < pos.count; i++) {
+        _v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+        floorTint(P, _v.y, _c);
+        col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b;
+        uv[i * 2] = _v.x / TILE; uv[i * 2 + 1] = _v.z / TILE;
+      }
+      chunks.push([m, m.material, geo.attributes.uv || null]);
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       m.material = floorMat;
     }
-    // the boxes: one per wall tile (2 × 3.2 × 2 m on the floor beside it), one per solid entity tile (1.4 × 0.8 × 1.4 m)
-    const boxes = [];
-    for (let t = 0; t < T.cls.length; t++) {
-      if (T.lv[t] < 0) continue;
-      const x = (t % T.w) * TILE + 1 - half, z = Math.floor(t / T.w) * TILE + 1 - half;
-      if (T.cls[t] === WALL) { const k = W.cellAt(x, z), top = C.cells.H[k]; boxes.push([x, top - WALL_H, z, TILE, WALL_H, TILE, P.colours.stone]); }
-      else if (T.cls[t] === SOLID) boxes.push([x, T.y[t], z, 1.4, 0.8, 1.4, P.colours.accent]);
-    }
-    const geo = new THREE.BoxGeometry(1, 1, 1);
-    geo.translate(0, 0.5, 0);
-    const mat = toonMat({ vc: false });
-    mat.name = 'dungeonWalls';
-    const walls = new THREE.InstancedMesh(geo, mat, boxes.length);
-    boxes.forEach(([x, y, z, sx, sy, sz, hex], i) => {
-      _m.compose(_v.set(x, y, z), _q.identity(), _s.set(sx, sy, sz));
-      walls.setMatrixAt(i, _m);
-      walls.setColorAt(i, _c.setHex(hex));
-    });
-    walls.instanceMatrix.needsUpdate = true;
-    if (walls.instanceColor) walls.instanceColor.needsUpdate = true;
-    walls.computeBoundingSphere();
-    walls.name = 'dungeonWalls';
-    walls.castShadow = false; walls.receiveShadow = true;
-    walls.matrixAutoUpdate = false;
-    walls.userData.cull = { dist: Infinity };   // world-space instances at the origin: never culled by the origin's distance
-    g.scene.add(walls);
-    return { floorMat, chunks, walls, boxes: boxes.length };
+    const layout = layoutDungeon(W);
+    g.scene.add(kit.build(layout));
+    return { kit, floorMat, chunks, layout };
   },
+  /** the kit's group: the realm swap's warm-up compiles and uploads it with the new view (no first-sight hitch) */
+  warmRoots() { return this.view ? [this.view.kit.root] : []; },
   dispose() {
     const v = this.view;
     if (!v) return;
-    // the chunks get their own material back (a terrain the swap already disposed keeps no reference to ours)
-    for (const [m, mat] of v.chunks) if (m.material === v.floorMat) m.material = mat;
-    v.floorMat.dispose();
-    if (v.walls.parent) v.walls.parent.remove(v.walls);
-    v.walls.geometry.dispose(); v.walls.material.dispose(); v.walls.dispose();
+    // the chunks get their own material and uvs back (a terrain the swap already disposed keeps no reference to ours)
+    for (const [m, mat, uv] of v.chunks) {
+      if (m.material !== v.floorMat) continue;
+      m.material = mat;
+      if (uv) m.geometry.setAttribute('uv', uv); else m.geometry.deleteAttribute('uv');
+    }
+    v.kit.dispose();
     this.view = null;
   },
 
@@ -140,6 +135,7 @@ export default {
 
   afterStep(dt) {
     const g = this.game, W = this.W;
+    if (this.view) this.view.kit.update(dt);
     if (!W || g.world !== W || !g.S) return;
     const pl = g.player, p = pl.pos;
     // dark rooms: the room under Pip (a door or a wall keeps the last one), the blend toward its darkness over 0.6 s
@@ -204,7 +200,7 @@ export default {
     const R = W.dungeon.rooms[this.room];
     return {
       id: W.realm, room: R ? R.id : null, dark: +g.roomDark.toFixed(3), safe: this.safe && { ...this.safe }, falls: this.falls,
-      fading: this.fading, boxes: this.view ? this.view.boxes : 0, genMs: +W.genMs.toFixed(1), far: g.camera.far,
+      fading: this.fading, kit: this.view ? this.view.kit.info() : null, genMs: +W.genMs.toFixed(1), far: g.camera.far,
     };
   },
 };
