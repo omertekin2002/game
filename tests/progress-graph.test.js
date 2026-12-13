@@ -34,6 +34,21 @@ describe('solve: the fixtures', () => {
     expect(r.errors).toEqual(['isleA: critical path mq-isleA needs sibling tool hook (from isleB)']);
     expect(r.unreached).toEqual([]);   // everything is reached: the dependency itself is the fault
   });
+  test('rule 2 follows the acts: an Act III place may need an Act II tool, never another Act III place\'s', () => {
+    const g = { nodes: ['home', 'isleA', 'reef', 'kettle'], lands: {
+      home: { act: 1 }, isleA: { act: 2, tool: 'glide' }, reef: { act: 3, tool: 'dig' }, kettle: { act: 3, tool: 'sling' } },
+      edges: [{ from: 'home', to: 'isleA' }, { from: 'home', to: 'reef' }, { from: 'home', to: 'kettle' }],
+      items: [
+        { id: 'tool:glide', at: 'isleA', effects: ['ability:glide'], tool: 'glide' },
+        { id: 'tool:dig', at: 'reef', effects: ['ability:dig'], tool: 'dig' },
+        { id: 'tool:sling', at: 'kettle', effects: ['ability:sling'], tool: 'sling' },
+        { id: 'mq-reef', at: 'reef', needs: 'ability:glide', main: true },
+        { id: 'mq-kettle', at: 'kettle', needs: 'ability:dig', main: true },
+        { id: 'mq-isleA', at: 'isleA', needs: 'ability:dig', main: true }] };
+    expect(solve(g).errors).toEqual([
+      'kettle: critical path mq-kettle needs sibling tool dig (from reef)',
+      'isleA: critical path mq-isleA needs sibling tool dig (from reef)']);
+  });
   test('unreachable.json fails rule 3: a chest needs Cloudstep, which nothing gives', () => {
     const r = solve(UNREACHABLE);
     expect(r.ok).toBe(false);

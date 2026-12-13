@@ -103,14 +103,16 @@ export function solve(graph) {
   const landItem = (it) => it.land || landOf(graph, it.at);
   // rule 1: every main item is taken
   items.forEach((it, i) => { if (it.main && !R.taken.has(i)) errors.push(`main quest ${it.id} never completes; stuck at ${stuckAt(graph, R, it)}`); });
-  // rule 2: a land's critical path never needs a sibling land's tool
+  // rule 2: a land's critical path never needs a sibling land's tool. An earlier act's tool is not a sibling's: an
+  // Act III place may use any Act II tool (systems#abilities, pacing rule 6)
   const lands = graph.lands || {};
+  const earlier = (other, land) => Number.isFinite(lands[other]?.act) && Number.isFinite(lands[land]?.act) && lands[other].act < lands[land].act;
   for (const [other, L2] of Object.entries(lands)) {
     if (!L2 || !L2.tool) continue;
     const B = run(graph, L2.tool);
     items.forEach((it, i) => {
       const land = landItem(it);
-      if (it.main && land !== other && R.taken.has(i) && !B.taken.has(i)) errors.push(`${land}: critical path ${it.id} needs sibling tool ${L2.tool} (from ${other})`);
+      if (it.main && land !== other && !earlier(other, land) && R.taken.has(i) && !B.taken.has(i)) errors.push(`${land}: critical path ${it.id} needs sibling tool ${L2.tool} (from ${other})`);
     });
   }
   // rule 3: every find is reachable
