@@ -9,7 +9,8 @@
 //  - colliders: each wall box (kind 'dwall', the camera stops at it up to the highest ceiling) and each room's ceiling
 //    (kind 'dceil', an overhead `over` box the spring arm and the FP eye stay under; never the body's).
 //  - W.spawns.entry from `@`, W.portals from each `X` (a `use` portal to data.exit, else the parent's `door` spawn),
-//    W.lamps from the torches (`t`: the 4-light pool takes the nearest), W.dungeon the compiled object, W.palette the
+//    W.lamps from the torches (`t`: the 4-light pool takes the nearest; S-051: each on the face of the wall beside its
+//    tile, wallMount, where js/props-interior.js hangs its bracket), W.dungeon the compiled object, W.palette the
 //    interior light profile (dungeonPalette).
 import { RealmWorld, RECIPES } from '../world-realm.js';
 import { compile, WALL, VOID, SOLID, TILE, WALL_H, STEP, CELL_PIT, CELL_DEEP } from '../dungeon-compile.js';
@@ -178,8 +179,8 @@ export class DungeonWorld extends RealmWorld {
     // the torches (`t`, lit from the start): lamp records (the light pool and the lamp posts read { x, y, z, rot }); rot
     // points into the room. Lanterns (`l`) join the pool when their kindle state does (S-052)
     this.lamps = c.lamps.filter((l) => c.ents[l.id] && c.ents[l.id].glyph === 't').map((l) => {
-      const ent = c.ents[l.id], room = c.rooms.find((r) => r.id === ent.room), dx = room.centre.x - l.x, dz = room.centre.z - l.z;
-      return { id: l.id, x: l.x, y: ent.y, z: l.z, rot: Math.atan2(-dz, dx), lamp: l.y };
+      const ent = c.ents[l.id], m = wallMount(c, ent);
+      return { id: l.id, x: m.x, y: ent.y, z: m.z, rot: Math.atan2(-m.dz, m.dx), lamp: l.y };
     });
   }
 
@@ -200,6 +201,23 @@ RECIPES.dungeon = DungeonWorld;
 for (const [id, data] of Object.entries(DUNGEON_DATA)) {
   PALETTES[id] = dungeonPalette(data);
   DUNGEON_IDS.set(id, mapSize(data));
+}
+/** where a wall-hung entity (a torch `t`, a lantern `l`) of compiled dungeon c hangs (S-051): on the face of the wall
+ *  beside its tile that looks most toward its room's centre → { x, z, dx, dz } (the point on the wall face, 1 m from the
+ *  tile's centre, and the unit direction out of the wall into the room). A tile with no wall beside it: its own centre,
+ *  facing the room's centre */
+export function wallMount(c, e) {
+  const T = c.tiles, TW = T.w, room = c.rooms.find((r) => r.id === e.room);
+  const cx = room ? room.centre.x - e.x : 0, cz = room ? room.centre.z - e.z : 1;
+  let best = null;
+  for (const [u, dx, dz] of [[e.t - TW, 0, 1], [e.t + TW, 0, -1], [e.t - 1, 1, 0], [e.t + 1, -1, 0]]) {
+    if (T.lv[u] < 0 || T.cls[u] !== WALL) continue;
+    const d = dx * cx + dz * cz;
+    if (!best || d > best.d) best = { d, dx, dz };
+  }
+  if (best) return { x: e.x - best.dx * (TILE / 2), z: e.z - best.dz * (TILE / 2), dx: best.dx, dz: best.dz };
+  const l = Math.hypot(cx, cz) || 1;
+  return { x: e.x, z: e.z, dx: cx / l, dz: cz / l };
 }
 /** a dungeon's map size in tiles: the levels' extent (each level's `at` plus its rows) → { cols, rows } */
 export function mapSize(data) {

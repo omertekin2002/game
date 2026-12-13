@@ -306,13 +306,15 @@ export class RealmManager {
     if (g.ui.showBanner) g.ui.showBanner(R.name, '');
   }
 
-  /** the WP7 warm-up on the new view only (its terrain, water and Scenery; the modules' new builds compile at first
-   *  sight or in the culler's next pass). A returning resident parent is already warm: only the programs the modules'
-   *  rebuilt materials need are compiled */
+  /** the WP7 warm-up on the new view only (its terrain, water and Scenery, plus what a module hands over through
+   *  warmRoots(): S-051's dungeon kit; the other modules' new builds compile at first sight or in the culler's next
+   *  pass). A returning resident parent is already warm: only the programs the modules' rebuilt materials need are
+   *  compiled */
   warm(built) {
     const g = this.game, perf = modOf(g, 'wp7-perf');
     try {
-      if (built && perf && perf.warmup) perf.warmup(g.renderer, g.scene, g.camera, null, [built.terrain.group, built.water.mesh, built.scenery.root]).catch((e) => { if (G.debugOn) console.warn('[Starseed] realm warm-up', e); });
+      const extra = built ? (g.modules || []).flatMap((m) => (m && typeof m.warmRoots === 'function' ? m.warmRoots() : [])) : [];
+      if (built && perf && perf.warmup) perf.warmup(g.renderer, g.scene, g.camera, null, [built.terrain.group, built.water.mesh, built.scenery.root, ...extra]).catch((e) => { if (G.debugOn) console.warn('[Starseed] realm warm-up', e); });
       else g.renderer.compile(g.scene, g.camera);
     } catch (e) { if (G.debugOn) console.warn('[Starseed] realm warm-up', e); }
   }

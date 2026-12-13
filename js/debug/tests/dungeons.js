@@ -12,9 +12,17 @@
 //                     hearts lost, the hint once
 //   dark room         r3's entrance with the lamps off (G.debug.perf.lights(false)): mean luminance ≥ 0.10 (the frame
 //                     drawn into a 64 × 36 canvas)
+//   kit budget        S-051: the interior kit (js/props-interior.js) in place (every wall tile, the arches and leaves, the
+//                     entity props, the six wall torches, the dressing), and at the realm's 4 views in both cameras
+//                     (G.debug.perf.views) ≤ 120 calls and ≤ 150 k triangles in all
+//   no hitch          S-051: out to the sandbox (the kit's materials freed) and in again: the swap's warm-up compiles
+//                     the kit (dungeon-mod warmRoots), so touring the 4 views in both cameras, lit and dark, compiles no
+//                     new shader program (renderer.info.programs)
 import { shapeDist } from '../../world-collide.js';
 import { t as text } from '../../text/index.js';
 import { TILE, MARGIN } from '../../realms/dungeon-compile.js';
+import { Assets } from '../../assets.js';
+import { REALMS } from '../../realms/index.js';
 
 const ID = 'sandbox_dungeon', D2R = Math.PI / 180;
 const feedLines = (game) => game.ui.feed.lines.filter((l) => !l.out).map((l) => l.e.textContent);
@@ -255,5 +263,66 @@ export default function register(suite) {
         D.perf.lights(null);
       }
     }],
-  ], { desc: 'S-050 dungeon realms: enter and leave sandbox_dungeon, the room camera, the interior far plane and fog, dizzy at the entrance, pits, the dark room\'s floor', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
+
+    ['kit budget: 4 views ≤ 120 calls and ≤ 150 k triangles, both cameras, with the kit in place', async (t) => {
+      const { game, D } = t;
+      const W = await enter(t);
+      if (!W) return;
+      const info = D.dungeon.info().kit, T = W.dungeon.tiles;
+      t.note('kit', info);
+      let wallTiles = 0;
+      for (let i = 0; i < T.cls.length; i++) if (T.lv[i] >= 0 && T.cls[i] === 1) wallTiles++;
+      if (!t.ok(!!info, 'the kit is built')) return;
+      const P = info.pieces;
+      t.eq((P.wall || 0) + (P.wall_corner || 0), wallTiles, `a wall or corner post on each of the ${wallTiles} wall tiles`);
+      t.eq(P.arch, 5, 'an arch on each door tile (X, two D, L, B)');
+      t.ok(P.door_leaf === 2 && P.door_locked === 1 && P.door_boss === 1, 'the door leaves: two plain, one locked, the boss door', P);
+      t.eq(P.torch, 6, 'six wall torches');
+      for (const k of ['switch', 'pedestal_root', 'key_small', 'plate', 'plate:hold', 'block', 'lever', 'chest_small', 'chest_small:map', 'chest_small:chime', 'chest_big']) t.ok(P[k] === 1, `one ${k}`, P[k]);
+      t.ok((P.rubble || 0) + (P.cracked_floor || 0) > 0, 'some dressing (rubble, cracked floor)', P);
+      t.ok(!game.scene.getObjectByName('dungeonWalls'), 'the S-050 placeholder boxes are gone');
+      const noArt = Assets.noassets.length > 0;
+      if (!noArt) t.ok(info.flame && info.decal, 'the painted flame strip and plate decal are in use', info);
+      const rows = await D.perf.views(ID);
+      t.note('views', rows);
+      t.eq(rows.length, 8, 'a row per view per camera');
+      for (const r of rows) {
+        t.ok(r.totalCalls <= 120, `view ${r.view} ${r.cam}: ${r.totalCalls} calls ≤ 120`, r);
+        t.ok(r.totalTris <= 150000, `view ${r.view} ${r.cam}: ${r.totalTris} triangles ≤ 150 k`, r);
+      }
+    }],
+
+    ['no hitch: back out and in again, then the 4 views in both cameras, lit and dark, compile no new shader program', async (t) => {
+      const { game, D } = t;
+      let W = await enter(t);
+      if (!W) return;
+      const r0 = await D.realm('sandbox');
+      if (!t.ok(r0 && r0.ok !== false && game.realms.id === 'sandbox', 'out to the sandbox', r0)) return;
+      t.frames(2, { draw: true });
+      // the snapshot is taken straight after the swap (its warm-up compiled the kit), before any normal draw: a program
+      // the warm-up missed would compile on the first frame and show up as added
+      W = await enter(t);
+      if (!W) return;
+      const progs = () => game.renderer.info.programs.map((p) => p.name + '#' + p.id);
+      const before = new Set(progs());
+      const kitMats = (D.dungeon.info().kit && D.dungeon.info().kit.meshes) || 0;
+      for (const cam of ['fp', 'tp']) {
+        D.setView(cam);
+        for (const v of REALMS[ID].views) {
+          for (const dark of [0, 1]) {
+            D.dungeon.roomDark(dark);
+            D.teleport(v.x, v.z, v.yaw, v.pitch || 0);
+            t.frames(4, { draw: true });
+            for (let a = 0; a < 4; a++) { D.teleport(v.x, v.z, v.yaw + (a * Math.PI) / 2, v.pitch || 0); t.frames(2, { draw: true }); }
+          }
+        }
+      }
+      D.dungeon.roomDark(null);
+      D.setView('fp');
+      t.ok(REALMS[ID].views.length === 4, 'toured the realm\'s 4 views');
+      const added = progs().filter((p) => !before.has(p));
+      t.note('programs', { before: before.size, after: game.renderer.info.programs.length, added, kitMeshes: kitMats });
+      t.eq(added.length, 0, `no new program after entry (${before.size} compiled on entry)`, added);
+    }],
+  ], { desc: 'S-050 dungeon realms: enter and leave sandbox_dungeon, the room camera, the interior far plane and fog, dizzy at the entrance, pits, the dark room\'s floor; S-051: the kit\'s budget and its warm-up', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
 }

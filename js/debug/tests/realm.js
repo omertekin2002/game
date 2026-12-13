@@ -14,7 +14,8 @@
 //          S-022, the gates every realm in REALMS passes (generated from REALMS: a new realm gets them with no new test
 //          code): enter, leave, re-enter x2 with no leaks (not home), no module error after 60 frames in the realm, fog
 //          applied (far ≤ 300, ≤ 120 for the dungeon kinds), and the budgets at its views in both cameras (G.debug.perf.views:
-//          main ≤ 200 calls, total ≤ 300, ≤ 1.3 M tris; every row in the result data, so the CI log keeps the numbers).
+//          main ≤ 200 calls, total ≤ 300, ≤ 1.3 M tris; a dungeon or hollow ≤ 120 calls and ≤ 150 k tris; every row in
+//          the result data, so the CI log keeps the numbers).
 //          S-027: the fog gate also checks the mid-distance tint the sky applies (sky.fogTint, atmoSkyB's tint row) is the
 //          realm palette's fog tint for the region under the camera, as atmo.js fogTarget computes it. "sandbox looks like
 //          itself" checks the lilac fog (its applied colour ΔE > 10 from home's village fog), sky and water, the "Sandbox"
@@ -38,6 +39,7 @@ const TOL = 2;   // renderer.info.memory geometries / textures, ± against the b
 const BUDGET = { mainCalls: 200, totalCalls: 300, totalTris: 1.3e6 };
 const NEAR_KINDS = ['crown', 'dungeon', 'hollow', 'interior'];   // 120 m far plane (systems.md#realm-kinds); the rest 300
 const ROOM_CALLS = 120;   // S-050: a dungeon or hollow view draws at most this many calls in all (rooms are small)
+const ROOM_TRIS = 150000; // S-051: and at most this many triangles (docs/roadmap/bible/dungeons.md#kit)
 
 /** two drawn frames (renderer.info.memory counts a geometry once a frame has uploaded it) */
 function warm(t) { t.frames(1, { draw: true }); t.frames(1, { draw: true }); }
@@ -189,7 +191,10 @@ function gates(id) {
       t.ok(r.totalCalls > 0 && r.mainCalls > 0 && r.mainCalls <= r.totalCalls && r.totalTris > 0, `${where}: a whole frame counted (main ${r.mainCalls} of ${r.totalCalls} calls)`, r);
       t.ok(r.mainCalls <= BUDGET.mainCalls, `${where}: main calls ${r.mainCalls} ≤ ${BUDGET.mainCalls}`, r);
       t.ok(r.totalCalls <= BUDGET.totalCalls, `${where}: total calls ${r.totalCalls} ≤ ${BUDGET.totalCalls}`, r);
-      if (R.kind === 'dungeon' || R.kind === 'hollow') t.ok(r.totalCalls <= ROOM_CALLS, `${where}: a room kind, total calls ${r.totalCalls} ≤ ${ROOM_CALLS}`, r);
+      if (R.kind === 'dungeon' || R.kind === 'hollow') {
+        t.ok(r.totalCalls <= ROOM_CALLS, `${where}: a room kind, total calls ${r.totalCalls} ≤ ${ROOM_CALLS}`, r);
+        t.ok(r.totalTris <= ROOM_TRIS, `${where}: a room kind, total tris ${r.totalTris} ≤ ${ROOM_TRIS}`, r);
+      }
       t.ok(r.totalTris <= BUDGET.totalTris, `${where}: total tris ${r.totalTris} ≤ ${BUDGET.totalTris}`, r);
     }
   }]);
