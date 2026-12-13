@@ -37,6 +37,7 @@ const TOL = 2;   // renderer.info.memory geometries / textures, ± against the b
 // the gates every realm passes (S-022, charter.md#budgets): per view, both cameras
 const BUDGET = { mainCalls: 200, totalCalls: 300, totalTris: 1.3e6 };
 const NEAR_KINDS = ['crown', 'dungeon', 'hollow', 'interior'];   // 120 m far plane (systems.md#realm-kinds); the rest 300
+const ROOM_CALLS = 120;   // S-050: a dungeon or hollow view draws at most this many calls in all (rooms are small)
 
 /** two drawn frames (renderer.info.memory counts a geometry once a frame has uploaded it) */
 function warm(t) { t.frames(1, { draw: true }); t.frames(1, { draw: true }); }
@@ -188,6 +189,7 @@ function gates(id) {
       t.ok(r.totalCalls > 0 && r.mainCalls > 0 && r.mainCalls <= r.totalCalls && r.totalTris > 0, `${where}: a whole frame counted (main ${r.mainCalls} of ${r.totalCalls} calls)`, r);
       t.ok(r.mainCalls <= BUDGET.mainCalls, `${where}: main calls ${r.mainCalls} ≤ ${BUDGET.mainCalls}`, r);
       t.ok(r.totalCalls <= BUDGET.totalCalls, `${where}: total calls ${r.totalCalls} ≤ ${BUDGET.totalCalls}`, r);
+      if (R.kind === 'dungeon' || R.kind === 'hollow') t.ok(r.totalCalls <= ROOM_CALLS, `${where}: a room kind, total calls ${r.totalCalls} ≤ ${ROOM_CALLS}`, r);
       t.ok(r.totalTris <= BUDGET.totalTris, `${where}: total tris ${r.totalTris} ≤ ${BUDGET.totalTris}`, r);
     }
   }]);

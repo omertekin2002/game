@@ -18,6 +18,11 @@ export function standOK(W, x, z, o) {
   // S-048: a world with airOver (the debug realm sandbox_gates) lets an airborne walker pass over terrain below its feet
   // (a platform's cliff face); every shipped world leaves it unset, so this is the walk gate as before
   if (W.airOver && o && o.slide && o.grounded === false && o.feetY != null) { const h = W.hAt(x, z); if (h <= o.feetY && h > -0.4) return true; }
+  // S-050: a dungeon's pits and deep water (W.hazard) are off the walk grid, but the player (the slide walker) may step
+  // off the edge into one: dungeon-mod's R4 brings him back to the last safe tile. Enemies and the reach grid never do
+  if (W.hazard && o && o.slide && W.hazard(x, z)) return true;
+  // and a ledge's slope cell takes the player only where its ground is not above his feet (a drop or a hop, no walk up)
+  if (W.ledge && o && o.slide && o.feetY != null && W.ledge(x, z, o.feetY)) return false;
   return o && o.slide ? walkOK(W, x, z) : W.walkable(x, z);
 }
 const THIN = 0.1, THIN_F = 0.35, THIN_D = [[1, 0], [0, 1], [0.7071, 0.7071], [0.7071, -0.7071]];

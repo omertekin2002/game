@@ -1,5 +1,8 @@
 // Module wp8-atmo (WP8): the render-side glue of the atmosphere.
-// - world far plane (TUNE.atmo.far) — the sky layer (sky.js) draws behind it;
+// - world far plane (TUNE.atmo.far; S-050: W.palette.far in an interior, 120 m) — the sky layer (sky.js) draws behind it;
+// - S-050 interiors (W.palette.interior: dungeons): the palette's fog with no dusk or night factor, blended toward its
+//   dark row (fog 2-14 m, ambient 0.22) by game.roomDark (js/dungeon-mod.js: 0 → 1 over 0.6 s in a dark room), applied
+//   at once; the hemisphere scaled to the ambient (sky.ambientK); no sky, sun, sprites, water or gulls;
 // - fog per region / time of day / boss fight, blended over ~3 s (snapped on session start and teleports);
 // - the water's light, sky reflection, glints and wading ripples (took over game.js's water tint);
 // - landmark fog caps: the Great Tree and W.landmarks by position (shared uniform cylinders, refreshed when WP9's
@@ -218,6 +221,10 @@ const mod = {
   onWorld(W, prev) {
     const game = this.game;
     if (game.sky && game.sky.onWorld) game.sky.onWorld(W);   // S-027: the sky takes the world's palette
+    // S-050: the far plane is the palette's (an interior's 120 m), else TUNE.atmo.far; read on every world, so leaving
+    // a dungeon puts the overworld's back
+    const P = W && W.palette, far = (P && Number.isFinite(P.far) && P.far) || TA.far;
+    if (game.camera.far !== far) { game.camera.far = far; game.camera.updateProjectionMatrix(); }
     this.fog.snap = true;                                   // the new realm's fog at once (not a 3 s blend from the old)
     this.water = game.waterMat || null;
     for (const o of [this.gulls, this.shafts]) {
@@ -226,7 +233,7 @@ const mod = {
       o.geometry.dispose(); o.material.dispose();
       if (o.isInstancedMesh) o.dispose();
     }
-    this.gulls = buildGulls(W);
+    this.gulls = P && P.interior ? null : buildGulls(W);
     this.shafts = buildShafts(W);
     game.atmoShafts = this.shafts;                  // ambient.js drifts dust motes in them
     if (this.lateDone) for (const o of [this.gulls, this.shafts]) if (o) game.scene.add(o);
@@ -321,9 +328,10 @@ const mod = {
     // terrain LOD off: every chunk back on the full grid now (on: afterCamera picks them from the next play frame; until
     // the first one, at boot and on the title, every chunk is at LOD 0)
     if (g.terrain && g.terrain.updateLod) { g.terrain.lodOff = !F.terrainLod; if (!F.terrainLod) g.terrain.updateLod(null); }
-    if (sky.sprites) sky.sprites.mesh.visible = F.sprites;
+    const inside = !!(g.world && g.world.palette && g.world.palette.interior);   // S-050: no sky sprites or water indoors
+    if (sky.sprites) sky.sprites.mesh.visible = F.sprites && !inside;
     const wm = g.scene.getObjectByName('water');
-    if (wm) wm.visible = F.water;
+    if (wm) wm.visible = F.water && !inside;
     if (!F.caps) { ATMO.CA.elements.fill(0); ATMO.CB.elements.fill(0); } else this.applyCaps();
     return Object.assign({}, F);
   },
@@ -341,6 +349,13 @@ const mod = {
     const g = this.game, sky = g.sky, cp = g.camera.position, W = g.world, RS = (W && W.regions) || [];
     const R = RS[W.regionAt(cp.x, cp.z)] || RS[g.curRegion], id = R ? R.id : 'village', P = W && W.palette;
     const F = fogOf(P, id), A = fogOf(P, 'arena');
+    if (P && P.interior) {
+      // S-050: an interior's own fog, no dusk / night factors and no fight row; a dark room's (P.dark) by game.roomDark
+      const d = clamp(g.roomDark || 0, 0, 1), D = (P.dark && P.dark.fog) || F;
+      out.near = lerp(F[0], D[0], d); out.far = Math.min(lerp(F[1], D[1], d), g.camera.far - 30);
+      out.tint.setHex(F[2] || 0); out.tintK = F[3] || 0; out.woods = 0;
+      return out;
+    }
     let near = F[0], far = F[1], tk = F[3] || 0;
     out.tint.setHex(F[2] || 0xffffff);
     if (g.fight && g.fight.phase !== 'won' && A) { near = A[0]; far = A[1]; tk = Math.min(0.6, tk * 1.5); }
@@ -358,8 +373,13 @@ const mod = {
     if (W.landmarks !== this._lm || (Array.isArray(W.landmarks) ? W.landmarks.length : -1) !== this._lmN || W.greatTree !== this._gt || (W.greatTree && (W.greatTree.height || W.greatTree.scaleHeight)) !== this._gtH) this.applyCaps();
     this.fogTarget(T);
     // teleports / respawns snap (no 3 s of wrong fog after a jump across the island)
-    const cp = g.camera.position;
+    const cp = g.camera.position, P = W && W.palette;
     if (cp.distanceToSquared(this.lastCam) > 30 * 30) f.snap = true;
+    // S-050: an interior's fog and ambient follow game.roomDark, which blends on its own (0.6 s): applied at once
+    if (P && P.interior) {
+      f.snap = true;
+      sky.ambientK = lerp(P.ambient ?? 1, (P.dark && P.dark.ambient) ?? P.ambient ?? 1, clamp(g.roomDark || 0, 0, 1));
+    }
     this.lastCam.copy(cp);
     const k = f.snap ? 1 : 1 - Math.exp(-TA.fogBlend * Math.min(dt, 0.1));
     f.snap = false;
