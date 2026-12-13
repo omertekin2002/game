@@ -612,6 +612,10 @@
     whoosh: function (t) { N({ t: t, d: 0.25, v: 0.12, a: 0.04, type: 'bandpass', f: 600, f1: 2400, q: 1 }); return 0.28; },
     sparkle: function (t) { for (var i = 0; i < 4; i++) T({ t: t + i * 0.05, f: [2093, 2637, 3136, 4186][i], d: 0.25, v: 0.05, a: 0.002, rev: 0.25 }); return 0.5; },
     creak: function (t) { T({ t: t, f: 180, f1: 245, d: 0.45, v: 0.07, type: 'sawtooth', lp: 700, vib: [11, 9] }); return 0.5; },
+    // S-050 (dungeons.md#rules R4): a fall into a pit or deep water, never a hurt sound: a soft falling whistle and a
+    // rising "hup" as Pip climbs out; a small paddle splash and two bubbles
+    fall_whoops: function (t) { T({ t: t, f: 880, f1: 330, d: 0.32, v: 0.07, type: 'triangle', a: 0.01 }); T({ t: t + 0.42, f: 420, f1: 700, d: 0.14, v: 0.08, type: 'triangle', a: 0.01 }); N({ t: t + 0.4, d: 0.08, v: 0.04, type: 'lowpass', f: 900 }); return 0.6; },
+    splash_paddle: function (t) { N({ t: t, d: 0.3, v: 0.2, a: 0.02, type: 'bandpass', f: 1300, f1: 600, q: 0.7, rev: 0.12 }); T({ t: t + 0.16, f: 420, f1: 900, d: 0.08, v: 0.08 }); T({ t: t + 0.3, f: 500, f1: 1100, d: 0.07, v: 0.07 }); return 0.4; },
     splashBig: function (t) { N({ t: t, d: 0.6, v: 0.36, a: 0.02, type: 'bandpass', f: 1200, f1: 380, q: 0.6, rev: 0.2 }); T({ t: t + 0.06, f: 300, f1: 760, d: 0.12, v: 0.12 }); T({ t: t + 0.16, f: 420, f1: 980, d: 0.1, v: 0.1 }); return 0.65; },
     leaves: function (t) { var p = rv(0.1); N({ t: t, d: 0.14, v: 0.1, a: 0.02, type: 'bandpass', f: 3200 * p, f1: 4800 * p, q: 0.7 }); N({ t: t + 0.07, d: 0.14, v: 0.08, a: 0.02, type: 'bandpass', f: 2800 * p, f1: 4200 * p, q: 0.7 }); return 0.25; },
     bell: function (t) { bell(t, 1046.5, 1.2, 0.8, null, 0.3); return 1.2; },
@@ -687,7 +691,7 @@
     swingA: [2, 0.05], swingB: [2, 0.05], swingC: [2, 0.05], clink: [2, 0.05], squish: [3, 0.04], pop: [4, 0.03], tink: [3, 0.05],
     alert: [3, 0.08], announce: [2, 0.12], heartbeat: [1, 0.3], uiMove: [2, 0.03], uiTick: [2, 0.02], uiSlider: [2, 0.03],
     ambBird: [3, 0.2], ambCricket: [4, 0.05], ambGull: [2, 0.5], ambOwl: [1, 1], ambChime: [1, 2], ambTinkle: [2, 0.4], rumble: [3, 0.1], whistle: [3, 0.05],
-    cairnHum: [1, 3], thornRustle: [1, 2]
+    cairnHum: [1, 3], thornRustle: [1, 2], fall_whoops: [1, 0.3], splash_paddle: [1, 0.3]
   };
   var DEF_LIM = [6, 0.02];
   var LOW_PRI = { step: 1, talk: 1, swing: 1, menu: 1, bubble: 1, snow: 1, bush: 1, tink: 1, ambBird: 1, ambCricket: 1, ambGull: 1, ambTinkle: 1, ambChime: 1, ambOwl: 1,

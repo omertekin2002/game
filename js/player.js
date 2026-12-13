@@ -146,7 +146,7 @@ export class Player {
   groundAt(x, z, feetY) {
     const g = G.world.groundFor(x, z, feetY, true, _gf);
     this._on = _gf.on;
-    this._wade = g < -0.08 && _gf.on !== 'deck';
+    this._wade = g < -0.08 && _gf.on !== 'deck' && !G.world.dry;   // (a dry world, a dungeon: no sea, low ground is a pit)
     return this._wade ? Math.max(g, -0.25) : g;
   }
 

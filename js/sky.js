@@ -524,6 +524,10 @@ export class Sky {
     // the world's palette (S-027): its sky rows, cloud tints, deep-water colour and fixed sky hour; home's until onWorld
     this.keys = KEYS; this.cloudRows = CLOUD; this.waterDeep = WATER_DEEP.clone(); this.skyFixed = null;
     this.palette = PALETTES.home;
+    // S-050 an interior palette (W.palette.interior: a dungeon): no dome, sprites, sun or shadow box; the sky colours (the
+    // fog's far colour) and the clear colour are its dark tint; its own hemisphere (palette.hemi) × ambientK (wp8-atmo blends it toward a dark
+    // room's); the lamps (its torches) burn at any hour. null outdoors
+    this.interior = null; this.ambientK = 1; this.bg0 = null;
 
     // dome (its own layer: depth 1, no depth writes, drawn first)
     const stars = Assets.textures.stars || null;
@@ -624,6 +628,18 @@ export class Sky {
     this.cloudRows = P.cloud === CLOUD || P.cloud == null ? CLOUD : cloudFrom(CLOUD, P.cloud);
     this.waterDeep.setHex(waterOf(P).deep);
     this.skyFixed = Number.isFinite(P.skyFixed) ? P.skyFixed : null;
+    const inside = P.interior ? P : null;
+    if (inside !== this.interior) {
+      this.interior = inside;
+      this.dome.visible = !inside && P.skyHidden !== true;
+      this.sun.castShadow = !inside || P.sun === true;   // no shadow-map pass indoors
+      const sc = this.scene;
+      if (inside) {
+        if (this.bg0 === null) this.bg0 = sc.background && sc.background.isColor ? sc.background.clone() : sc.background || null;
+        sc.background = new THREE.Color(P.colours && P.colours.dark != null ? P.colours.dark : 0x000000);
+      } else if (this.bg0 !== null) { sc.background = this.bg0; this.bg0 = null; }
+    }
+    this.ambientK = inside ? inside.ambient ?? 1 : 1;
     return P;
   }
   /** h: hour 0..24 (the palette's skyFixed instead, when it has one); focus: Pip (render feet); shadowFocus { x, z, fx,
@@ -663,6 +679,14 @@ export class Sky {
     arc(isDay ? fd : fn, this.sunDir, () => Math.max(visEl, TA.lightMinEl));
     const swap = Math.min(smoothstep(0, 0.7, Math.abs(h - 6)), smoothstep(0, 0.7, Math.abs(h - 18)));
     this.sun.intensity = sunI * (0.06 + 0.94 * swap);
+    const IN = this.interior;
+    if (IN) {
+      // a room's own hemisphere (W.palette.hemi: warm light over the stone's bounce, not the outdoor sky), × ambientK
+      const L = IN.hemi;
+      if (L) { this.hemi.color.setHex(L.sky); this.hemi.groundColor.setHex(L.ground); this.hemi.intensity = L.full; }
+      this.hemi.intensity *= this.ambientK;
+      if (IN.sun !== true) this.sun.intensity = 0;
+    }
     U.uCloudShade.value.set(this.sunDir.x, this.sunDir.z, time * 0.095, (1 - n) * this.sunK);
 
     // ---- output-space sky (dome, fog colour, sprites, water reflections all read these)
@@ -692,6 +716,14 @@ export class Sky {
     b[4] = this.sunVis.x; b[5] = this.sunVis.y; b[6] = this.sunVis.z;   // b[7]: the lowest cap (wp8-atmo applyCaps)
     b[8] = O.glow.r; b[9] = O.glow.g; b[10] = O.glow.b; b[11] = 0;
     b[12] = this.moonVis.x; b[13] = this.moonVis.y; b[14] = this.moonVis.z; b[15] = 0.35 * this.moonK * n;
+    // S-050: indoors every sky colour the fog reads (top, horizon, haze, far sea, tint) is the dark tint
+    if (IN) {
+      displayed(_c.setHex(IN.colours && IN.colours.dark != null ? IN.colours.dark : 0x000000), O.hor);
+      O.top.copy(O.hor); O.haze.copy(O.hor); O.sea.copy(O.hor); O.glow.setRGB(0, 0, 0);
+      a[0] = a[4] = a[8] = a[12] = O.hor.r; a[1] = a[5] = a[9] = a[13] = O.hor.g; a[2] = a[6] = a[10] = a[14] = O.hor.b;
+      b[8] = b[9] = b[10] = 0;
+      this.domeMat.uniforms.uStars.value = 0;
+    }
     // fallback fog colour (materials without the shared uniforms): the horizon as displayed
     this.fogColor.setRGB(O.hor.r, O.hor.g, O.hor.b, THREE.SRGBColorSpace);
     const F = this.scene.fog;
@@ -745,9 +777,10 @@ export class Sky {
       sorted.sort((p, q) => p.d - q.d);
       this.lampLights.forEach((L, k) => {
         const s = sorted[k];
-        if (!s || s.d > 40 * 40 || n < 0.02) { L.intensity = 0; return; }
+        const on = IN ? 1 : n;   // S-050: torches indoors burn at any hour
+        if (!s || s.d > 40 * 40 || on < 0.02) { L.intensity = 0; return; }
         L.position.set(s.l.x + Math.cos(s.l.rot) * 1.1, s.l.y + 1.7, s.l.z - Math.sin(s.l.rot) * 1.1);
-        L.intensity = n * 6 * (0.92 + 0.08 * Math.sin(time * 9 + k));
+        L.intensity = on * 6 * (0.92 + 0.08 * Math.sin(time * 9 + k));
       });
     }
     // ---- Pip's night light: over Pip (0.72 m over the FP eye) in both views, at the foundation's strength. Placed ahead of

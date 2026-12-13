@@ -64,6 +64,9 @@ export default {
   'hoot.margin.lore.1': 'History is just yesterday with better handwriting.',
 
   // gate objects (S-048, js/gates.js; systems.md#gates): the name in a prompt and the line Pip hears without the need
+  // the dungeon rules (S-050, dungeons.md#rules R3, R4; js/combat.js wakeSpot, js/dungeon-mod.js)
+  'ui.dizzy.entrance': 'Pip woke up at the entrance.',
+  'ui.dungeon.whoops': 'Whoops! Pip climbed back out.',
   'ui.gate.thornvine.name': 'Thornvine',
   'ui.gate.thornvine.no': 'Too tough for this sword.',
   'ui.gate.thornglass.name': 'Thornglass',

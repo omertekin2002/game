@@ -260,7 +260,9 @@ const perf = {
   updateLights() {
     this.scanLights(false);
     if (this.lightsForced !== null) { if (this.lightsOn !== this.lightsForced) this.setLights(this.lightsForced); return; }   // G.debug.perf.lights(on)
-    const n = this.game.sky ? this.game.sky.night || 0 : 0;
+    // S-050: an interior (a dungeon) keeps its torches lit at any hour
+    const W = this.game.world, inside = !!(W && W.palette && W.palette.interior);
+    const n = inside ? 1 : this.game.sky ? this.game.sky.night || 0 : 0;
     const on = this.lightsOn ? n > 0.012 : n >= 0.02;
     if (on === this.lightsOn) return;
     this.lightsOn = on;
