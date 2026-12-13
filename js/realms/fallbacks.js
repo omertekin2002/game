@@ -102,6 +102,9 @@ export const FALLBACKS = {
   'textures.cobble_hd': 'F-home:dirt',         // js/terrain.js homeTex: tex('cobble', 'dirt')
   'textures.planks_hd': 'F-flat:#c88a4a',
   'textures.cliff_hd': 'F-home:rock',          // js/terrain.js homeTex: tex('cliff', 'rock')
+  'textures.wall_stone_hd': 'F-flat:#a8a0ac',  // S-051 (js/props-interior.js KIT_TEX)
+  'textures.wall_brick_hd': 'F-flat:#b97a52',
+  'textures.wall_moss_hd': 'F-flat:#7a9a5a',
   'textures.stars': 'F-none',                  // the night dome without its star field (js/sky.js uHasStars)
   'textures.fx_atlas': 'F-canvas:procedural 2×2 particle cells (soft glow, star sparkle, leaf, dot; js/fx.js)',
   'textures.fx_foam': 'F-none',                // the shader's own shoreline foam band stays; only the lace goes
@@ -134,6 +137,8 @@ export const FALLBACKS = {
   'billboards.reason_tally': 'F-canvas:37 chalk strokes in groups of five (js/props.js tallyCanvas)',   // S-004
   'billboards.decal_snow_cradle': MESH,        // S-004: the lathe disc colour
   'billboards.tree_blossom_cluster': 'F-canvas:three overlapping #f6c6d8 circles with #fff1e6 centres (js/scatter.js blossomFallback)',   // S-009
+  'billboards.card_fx_torchflame': 'F-canvas:six frames of two layered teardrops #f2b45a / #ffe9a8 (js/props-interior.js flameStrip)',   // S-051
+  'billboards.decal_plate': MESH,              // S-051: the code plate's spiral inlay (js/props-interior.js plateParts)
 
   // ---------------------------------------------------------------- models (all code-built without their GLB)
   'models.hero': MESH,
@@ -154,6 +159,33 @@ export const FALLBACKS = {
   'models.heal_spring': MESH,                  // S-011 (js/props.js healSpringModel)
   'models.thornvine_ring': MESH,               // S-013 (js/props.js thornRingModel)
   'models.home_gem_pouch': MESH,               // S-013 (js/props.js gemPouchModel)
+  'models.int_wall': MESH,                        // S-051 (js/props-interior.js wallParts)
+  'models.int_wall_corner': MESH,                 // S-051 (js/props-interior.js wall_cornerParts)
+  'models.int_arch': MESH,                        // S-051 (js/props-interior.js archParts)
+  'models.int_door_leaf': MESH,                   // S-051 (js/props-interior.js door_leafParts)
+  'models.int_door_locked': MESH,                 // S-051 (js/props-interior.js door_lockedParts)
+  'models.int_door_boss': MESH,                   // S-051 (js/props-interior.js door_bossParts)
+  'models.int_door_glowbud': MESH,                // S-051 (js/props-interior.js door_glowbudParts)
+  'models.int_pillar': MESH,                      // S-051 (js/props-interior.js pillarParts)
+  'models.int_stairs': MESH,                      // S-051 (js/props-interior.js stairsParts)
+  'models.int_torch': MESH,                       // S-051 (js/props-interior.js torchParts)
+  'models.int_lantern_wall': MESH,                // S-051 (js/props-interior.js lantern_wallParts)
+  'models.int_brazier': MESH,                     // S-051 (js/props-interior.js brazierParts)
+  'models.int_crate': MESH,                       // S-051 (js/props-interior.js crateParts)
+  'models.int_barrel': MESH,                      // S-051 (js/props-interior.js barrelParts)
+  'models.int_block': MESH,                       // S-051 (js/props-interior.js blockParts)
+  'models.int_plate': MESH,                       // S-051 (js/props-interior.js plateParts)
+  'models.int_switch': MESH,                      // S-051 (js/props-interior.js switchParts)
+  'models.int_key_small': MESH,                   // S-051 (js/props-interior.js key_smallParts)
+  'models.int_key_big': MESH,                     // S-051 (js/props-interior.js key_bigParts)
+  'models.int_chest_small': MESH,                 // S-051 (js/props-interior.js chest_smallParts)
+  'models.int_chest_big': MESH,                   // S-051 (js/props-interior.js chest_bigParts)
+  'models.int_cracked_floor': MESH,               // S-051 (js/props-interior.js cracked_floorParts)
+  'models.int_rubble': MESH,                      // S-051 (js/props-interior.js rubbleParts)
+  'models.int_lever': MESH,                       // S-051 (js/props-interior.js leverParts)
+  'models.int_sign': MESH,                        // S-051 (js/props-interior.js signParts)
+  'models.int_pedestal_root': MESH,               // S-051 (js/props-interior.js pedestal_rootParts)
+  'models.int_stair_warp': MESH,                  // S-051 (js/props-interior.js stair_warpParts)
 
   // ---------------------------------------------------------------- ui
   'ui.title': 'F-canvas:the drawn title sky (js/ui.js titleArt)',
