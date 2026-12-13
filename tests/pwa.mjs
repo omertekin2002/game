@@ -243,8 +243,9 @@ async function main() {
 
     // 4. ?nosw=1 on a page the worker controls: the worker and its caches go
     // The removal runs as soon as main.js loads, not after the title, and takes well under a second. A wait that runs out
-    // means something brought the registration or a cache back (an update that activated after the caches were deleted
-    // made its cache again: js/pwa.js removeOurs), so the failure says which, and whether sw.js was fetched meanwhile.
+    // means something brought the registration or a cache back. One way is now handled (an update that activated after
+    // the caches were deleted made its cache again: js/pwa.js removeOurs), but step 4 ships no new sw.js, so the CI
+    // timeout of Dec 2026 is not explained by it: the failure says what was left and whether sw.js was fetched meanwhile.
     await idle(page);
     site.requests = [];
     await page.goto(`${origin}${BASE}?nosw=1&nolock=1`, { waitUntil: 'load', timeout: BOOT_TIMEOUT });

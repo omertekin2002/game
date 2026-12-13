@@ -36,13 +36,14 @@ async function deleteCaches(scope) {
 /** unregister this scope's worker and delete its caches. An update under way when the page asks (a new sw.js found on
  *  this or an earlier load) is not stopped: unregister() waits for its install, then the new version still activates
  *  (it calls skipWaiting), and its activate handler opens its cache. Deleted before that, the cache came back, empty,
- *  and outlived the registration, so the caches are deleted again once such a version has settled. */
+ *  and outlived the registration, so the caches are deleted again once such a version (installing, waiting or already
+ *  activating) has settled; until then the removal has not resolved. */
 async function removeOurs(nav, scope) {
   const pending = [];
   for (const reg of await nav.serviceWorker.getRegistrations()) {
     if (reg.scope !== scope) continue;
     await reg.unregister();
-    for (const w of [reg.installing, reg.waiting]) if (w && w.state !== 'activated' && w.state !== 'redundant') pending.push(settled(w));
+    for (const w of [reg.installing, reg.waiting, reg.active]) if (w && w.state !== 'activated' && w.state !== 'redundant') pending.push(settled(w));
   }
   await deleteCaches(scope);
   if (!pending.length) return;
@@ -51,7 +52,8 @@ async function removeOurs(nav, scope) {
 }
 
 /** Register (once `ready` settles) or remove (at once, even if the boot later fails) the service worker; resolves to
- *  what it did. Failures are swallowed: the game never depends on it. */
+ *  what it did (a removal during an update resolves once the new version has settled: removeOurs). Failures are
+ *  swallowed: the game never depends on it. */
 export async function registerServiceWorker(ready = Promise.resolve(), doc = document, loc = location, nav = navigator) {
   try {
     const sw = nav.serviceWorker;

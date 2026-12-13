@@ -41,7 +41,7 @@ export const until = (page, fn, arg) => page.waitForFunction(fn, arg, { polling:
  *  first with its shader compiles), and until it is done Chromium gives the page no new frame. requestAnimationFrame,
  *  Playwright's "stable" check and the ack of a tap or click all wait behind it (up to 30 s on two cores), so a test that
  *  draws and then acts on the DOM waits here first. Reading one pixel back blocks until the queue is empty; gl.finish()
- *  returns at once in Chromium. Every frame ends on the screen (three's shadow passes and js/view/shots.js put the
+ *  returns at once in Chromium. The cost: the GPU work no longer overlaps the test's next simulated frames. Every frame ends on the screen (three's shadow passes and js/view/shots.js put the
  *  previous render target back), so this reads the default framebuffer */
 export const gpuDone = (page) => page.evaluate(() => {
   const gl = document.getElementById('game').getContext('webgl2');

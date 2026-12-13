@@ -136,6 +136,25 @@ describe('registerServiceWorker', () => {
     expect(live.listeners()).toBe(0);
   });
 
+  test('?nosw=1: a new version already activating when unregister() resolves is waited for too', async () => {
+    const f = fakes({ marker: 'sw.js', search: '?nosw=1' });
+    const ours = cachePrefix('https://x.test/game/');
+    let names = [ours + 'old'];
+    globalThis.caches = { keys: async () => names.slice(), delete: async (k) => { f.calls.push(['delete', k]); names = names.filter((n) => n !== k); return true; } };
+    const w = newVersion('activating');
+    f.regs[0].unregister = async () => { f.calls.push(['unregister', f.regs[0].scope]); f.regs[0].active = w; };
+    let result = null;
+    const done = registerServiceWorker(new Promise(() => {}), f.doc, f.loc, f.nav).then((r) => { result = r; });
+    for (let i = 0; i < 20 && names.length; i++) await new Promise((r) => setTimeout(r, 0));
+    expect(result).toBe(null);
+    names.push(ours + 'new');                      // its activate handler, still running
+    w.go('activated');
+    await done;
+    expect(result).toBe('remove');
+    expect(names).toEqual([]);
+    expect(f.calls.filter((c) => c[0] === 'delete')).toEqual([['delete', ours + 'old'], ['delete', ours + 'new']]);
+  });
+
   test('a failing registration resolves quietly', async () => {
     const f = fakes({ marker: 'sw.js', registerFails: true });
     expect(await registerServiceWorker(Promise.resolve(), f.doc, f.loc, f.nav)).toBe('failed');
