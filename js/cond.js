@@ -18,6 +18,7 @@ import { CFG, REGIONS, SEED_ORDER, errands, progress, rematch, setCondTest, shop
 import { TRAVEL_KEY } from './content/registry.js';
 import { matchFlag } from './content/flags.js';
 import { count as itemCount, give as giveItem, take as takeItem, takeable } from './items.js';
+import { has as hasAbility } from './abilities.js';
 
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const obj = (x) => (isObj(x) ? x : {});
@@ -180,7 +181,7 @@ function holdsAtom(S, p, ctx) {
       return p.op ? cmp(v, p.op, p.n) : v !== 0;
     }
     case 'item': return itemCount(S, p.id) >= p.n;   // js/items.js count: capped at the stack; a view item reads its field
-    case 'ability': return obj(S.abilities)[p.id] === true;
+    case 'ability': return hasAbility(S, p.id);   // js/abilities.js (S-048): sword2 / sword3 / boat compute, the rest read S.abilities
     case 'quest': {
       const q = questStep(S, p.id);
       if (p.op === 'done') return q === 'done';
@@ -255,6 +256,7 @@ export function apply(S, effects, ctx = {}) {
       case 'give': {
         const r = giveItem(S, p.id, p.n);
         ev({ ev: 'itemGet', id: p.id, n: r.added });
+        if (r.ability) ev({ ev: 'ability', id: r.ability });   // a tool's ability, newly set (S-048)
         if (r.beat) ev({ ev: 'ITEM_BEAT', id: p.id });   // the item-get beat (S-035b: game.itemGetFor), not the bus's EV.ITEM_GET
         break;
       }

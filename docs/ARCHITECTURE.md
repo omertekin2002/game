@@ -78,7 +78,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/realms/palettes.js`, `js/realms/fallbacks.js` | the realm palettes (S-027, `docs/roadmap/bible/art-audio.md#palettes`): `PALETTES`, `paletteOf`, `skyFrom`, `cloudFrom`, `fogOf`, `waterOf`, `HOME_LAYERS` (pure; `tests/palettes.test.js`); every manifest key's fallback code `FALLBACKS` (S-029b; `tests/assets.test.js`) | §9a.7, §14.1 |
 | `js/world-view.js` | the world's GPU view (S-019): `buildWorldView(W, scene)` → `{ terrain, water, scenery }` (main boots through it), `rebuildWorldView(game, o)`: disposes all three (`buildTerrain` / `buildWater` → `{ …, dispose() }`, `Scenery.dispose()`: what each build made, recorded with `own()`; shared materials and cached models stay), builds them again from the same World and hands them to `game.setWorld` (S-020: the core's world-bound state and, unless `o.modules === false`, every module's `onWorld` rebuild), then the WP7 warm-up; `G.debug.world.rebuild(o)` | §9a |
 | `js/world-post.js` | `attachPost(W)`: post-pass solids become colliders after generation (`POST_LISTS`) | §9.5 |
-| `js/gates.js` | gate objects as pure data (S-013): `GATES` (the thornvine row: tool, hits, wither, line, cue), `gateFlag(id)` → `gate:<id>`, the home rings `THORNS` and `THORN_RING`, `thornCut(S, id)` | §9.5, §10 |
+| `js/gates.js`, `js/gates-mod.js`, `js/abilities.js`, `js/abilities-mod.js`, `js/progress-graph.js` | S-048: `ABILITIES` (one per tool, `from` its item; `items.give` of a tool sets `S.abilities[id]`) and the derived `sword2` / `sword3` / `boat`, `has(S, id)` behind the `ability:<id>` atom; `GATES`, the 17 gate types as frozen rows (`needs`, `size`, `verb` / `toolVerb`, `by`, `name` / `no` text ids, `cue`), `registerGate` / `unregisterGate`, `gateKey(g, realm)` → its flag (`gate:<realm>:<id>`, or the record's own `flag`), the home thornvine rings (`THORNS`, `thornGates` → the `W.gates` records); module `gates` (`gates-mod.js`): `game.openGate(g)` (flag, `GATE_OPEN[type]`, save), the approach line and FP cue, the context tool target (`game.toolTarget.gate`); module `abilities` (`abilities-mod.js`): movement hooks (`MOVE_ABILITIES`, `player.mods` reset each step, `debug_float`), `G.debug.ability`; `progress-graph.js`: `solve(graph)` (soft-lock, sibling-tool and unreachable rules) and `graphFromContent(W)` | §8, §9 |
 | `js/combat.js`, `js/targeting.js`, `js/interact.js`, `js/spawn.js` | sword hit test, damage, kills, hurt, dizzy; module `wp4-targeting` (lock-on, aim friction, crosshair interaction); gameplay input, talk, shop, chests, pedestal, sim-time scheduler; spawner | §10, [WP4](wp/WP4.md) |
 | `js/entities.js`, `js/ai/`, `js/bosses.js`, `js/boss/`, `js/fight.js`, `js/npcs.js`, `js/fx-ground.js`, `js/actors-mod.js`, `js/lights-mod.js`, `js/audio-bus.js`, `js/audio.js` | enemies and projectiles, enemy archetypes, bosses, the boss framework (S-043), boss fights, villagers, ground telegraphs, module `wp5-actors`, light sources (module `lights`, S-042), event-driven audio, the sound engine | §10, §14.4, [WP5](wp/WP5.md) |
 | `js/cutscenes.js` | pedestal and ending cutscenes (the bloom watchers), world anchors, and the scene runtime (S-034, `SceneMixin`): `playScene` / `replayScene` with a queue of 2 that waits for `calm`, the shot presets, `say` boxes (one box per speaker run), poses, fades, `SCENE_EVENTS`, skip to the same save state, `EV.SCENE_END` | §7.5, §15c, [WP1](wp/WP1.md) |
@@ -222,7 +222,8 @@ The registry, in call order: `wp1-feel` (`view/feel.js`), `wp2-viewmodel` (`view
 (`player-fx.js`), `wp4-targeting` (`targeting.js`), `wp5-actors` (`actors-mod.js`), `wp6-hud` (`hud/hud.js`), `wp7-perf`
 (`perf/perf.js`), `wp8-atmo` (`atmo.js`), `wp9-world` (`world-mod.js`), `act1` (`act1-mod.js`), `quests` (`quests-mod.js`, §15e),
 `portals` (`portals-mod.js`), `lights` (`lights-mod.js`, S-042 light sources), `bestiary` (`bestiary-mod.js`, S-046:
-the Bestiary's records, §15f).
+the Bestiary's records, §15f), `abilities` (`abilities-mod.js`, S-048 movement hooks), `gates` (`gates-mod.js`, S-048
+gate objects).
 
 - World-bound state (S-020): a module that builds from the world (meshes from `W`, lists or references into
   `game.scenery`) builds it in `onWorld(W, prev)`, disposing its old build first, and calls `this.onWorld(game.world,
@@ -1570,7 +1571,12 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   The tool ring arrives with the second equippable tool (S-122).
 - **The `tool` action** (§11; T, pad D-pad ↑, touch Tool): `useTool()` uses the context tool (`game.toolTarget.needs`,
   owned) else the equipped one, runs its handler's `use` and emits `EV.TOOL { id }`; no tool, or a tool with no handler,
-  does nothing. `registerTool(id, { use, hold?, release? })` adds a handler (`TOOL_USE`; S-057 adds the Lantern's);
+  does nothing. A context gate (`game.toolTarget.gate`, S-048 module `gates`: a closed gate with a `toolVerb` within 3 m
+  whose need holds) is opened instead (`game.openGate`), with `EV.TOOL { id, gate }`.
+- **Abilities and gates** (S-048): a tool's first `give` sets its ability (`js/abilities.js`, `S.abilities[id] = true`;
+  `cond.apply` also returns `{ ev: 'ability', id }`); gate types (`js/gates.js` `GATES`) read their need as a condition
+  (`ability:<id>`), and `js/progress-graph.js` checks a content graph for soft-locks (`bun test
+  tests/progress-graph.test.js`, which also solves the shipped home content). `registerTool(id, { use, hold?, release? })` adds a handler (`TOOL_USE`; S-057 adds the Lantern's);
   `toolFrame` runs `hold` while the button stays down and `release` once.
 - **Item-get**: `itemGetFor(id)` is the shipped item-get beat for any registered item (`ITEM_MODELS`, else a gift box;
   lines `item.get.<id>.1/.2`); `itemBeats(evs)` plays the `ITEM_BEAT`s a `cond.apply` returned, one at a time (scenes,
@@ -1716,7 +1722,11 @@ Namespaces added by modules:
 | `G.debug.portals` | `list()` → `[{ id, how, x, z, to, needs, back, state, forced }]` of the active realm's portals; `force(id, to?)`, `unforce(id?)`, `showHidden(on)` (S-026, module `portals`, §9a.6) |
 | `G.debug.quest` | `list()` → `[{ id, n, step, done }]`; `set(id, step)` a data quest's step (an integer, `'done'`, or null to clear) → the step, or `false` for an unknown or adapter quest; `advance(ev)` → the `QUEST` results of an event (an `EV` key name or `{ type, ... }`) (S-036, module `quests`, §15e) |
 
-## 18. In-page tests (`js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js`, `realm.js`)
+## 18. In-page tests (`js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js`, `realm.js`, `tools.js`)
+
+The `tools` suite (S-048, `js/debug/tests/tools.js`; CI runs it after `realm` in the `realm` entry) covers the thornvine
+through the gate registry, `debug_float` over the debug realm `sandbox_gates`' gap, the movement-hook reset and the
+context-first tool pill.
 
 CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`, one matrix
 entry each: `wp1`, `wp2:1/3`–`wp2:3/3`, `wp3`–`wp7`, `wp8:1/3`–`wp8:3/3`, `wp9`, `act1`, `story`, `journal` three

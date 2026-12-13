@@ -44,6 +44,17 @@ export const REALMS = {
       { x: 24, z: 0, yaw: -Math.PI / 2, pitch: 0 }, { x: -20, z: 20, yaw: 2.4, pitch: -0.1 },
     ],
   },
+  // S-048: the sandbox recipe's 'gap' layout (js/realms/recipes/sandbox.js GAP): two platforms joined by nothing and a
+  // `gap` gate record, for the movement-ability tests (the `tools` in-page suite). Debug only, never unhidden
+  sandbox_gates: {
+    id: 'sandbox_gates', name: 'Sandbox gates', kind: 'overworld', size: 64, seed: 9002, recipe: 'sandbox', layout: 'gap',
+    palette: 'sandbox', music: 'sandbox', hidden: true, debug: true, parent: 'home', arrive: 'ground',
+    tracks: { sandbox: { from: 'meadow', transpose: 2, bpm: 96, drop: ['perc'] } },
+    views: [
+      { x: 0, z: 14, yaw: Math.PI, pitch: 0 }, { x: -8, z: 0, yaw: Math.PI / 2, pitch: -0.1 },
+      { x: 8, z: 0, yaw: -Math.PI / 2, pitch: -0.1 }, { x: 0, z: -14, yaw: 0, pitch: 0.05 },
+    ],
+  },
 };
 
 /** home's realm fields on a World from generateWorld; the generated data is not touched. W.spawns: the Tree first,

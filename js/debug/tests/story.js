@@ -270,9 +270,9 @@ export default function register(suite) {
       t.eq(JSON.stringify(D.items()), JSON.stringify(['sword']), 'a fresh save owns the starter sword only');
       t.eq(D.equip(), null, 'no tool equipped');
       t.eq(D.equip('lantern'), false, 'an unowned tool is not equipped');
-      t.eq(JSON.stringify(D.give('potion')), JSON.stringify({ added: 0, beat: false }), 'a view item is never given');
-      t.eq(JSON.stringify(D.give('lantern')), JSON.stringify({ added: 1, beat: true }), 'the Lantern is given, with its beat');
-      t.eq(JSON.stringify(D.give('lantern')), JSON.stringify({ added: 0, beat: false }), 'a second one is capped at its stack of 1');
+      t.eq(JSON.stringify(D.give('potion')), JSON.stringify({ added: 0, beat: false, ability: null }), 'a view item is never given');
+      t.eq(JSON.stringify(D.give('lantern')), JSON.stringify({ added: 1, beat: true, ability: 'lantern' }), 'the Lantern is given, with its beat and its ability (S-048)');
+      t.eq(JSON.stringify(D.give('lantern')), JSON.stringify({ added: 0, beat: false, ability: null }), 'a second one is capped at its stack of 1');
       t.eq(D.equip(), 'lantern', 'the first tool is equipped');
       t.eq(game.S.flags.equip, 1, 'as the flag equip = 1');
       t.eq(JSON.stringify(D.items()), JSON.stringify(['lantern', 'sword']), 'owned lists it first');

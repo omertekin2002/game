@@ -575,7 +575,7 @@ function allLines() {
   add(null, 'ERRANDS', ERRANDS.flatMap((e) => [e.hint, e.startToast, e.allToast]));
   add(null, 'SHOP', [...SHOP, ...PLUSHIES].map((s) => s.desc));
   add('miso', 'PLUSHIES.got', PLUSHIES.map((p) => p.got));
-  add(null, 'GATES', Object.values(GATES).map((g) => g.say));
+  add(null, 'GATES', Object.values(GATES).filter((g) => g.say).map((g) => g.say));
   return out;
 }
 
