@@ -209,7 +209,11 @@ export class RealmManager {
       W = this.resident; built = this.residentParts;
       this.resident = this.residentParts = null;
       this.attach(built);
-    } else W = id === 'home' ? attachPost(generateRealm('home', { seed: g.homeSeed })) : generateRealm(id);
+    } else {
+      // (attachPost returns the colliders it added, not the World: home is generated, then its post-pass solids attached)
+      W = id === 'home' ? generateRealm('home', { seed: g.homeSeed }) : generateRealm(id);
+      if (id === 'home') attachPost(W);
+    }
     const genMs = back ? 0 : now() - tGen;
     // 7: build (or show) the view, hand it to the game and the modules, warm up what is new
     const tBuild = now();
