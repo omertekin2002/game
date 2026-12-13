@@ -2,7 +2,7 @@
 // tests/fixtures/dungeons/ (two pass, two fail with the exact messages), heights for every glyph, door ownership,
 // entity numbering, the wall merge, the grid size, the shared rule helpers and each solver rule. Run with `bun test`.
 import { describe, expect, test } from 'bun:test';
-import { compile, solve, canPush, reachStep, doorOpen } from '../js/realms/dungeon-compile.js';
+import { compile, solve, canPush, reachStep, doorOpen, CELL_NONE, CELL_PIT, CELL_DEEP, CELL_WADE, CELL_BRIDGE } from '../js/realms/dungeon-compile.js';
 import FX_KEYS from './fixtures/dungeons/fx_keys.js';
 import FX_BLOCKS from './fixtures/dungeons/fx_blocks.js';
 import FX_SOFTKEY from './fixtures/dungeons/fx_softkey.js';
@@ -118,6 +118,14 @@ describe('compile', () => {
     expect(() => compile({ ...FX_KEYS, chests: { 'r2:c2': {} } })).toThrow('fx_keys: r2:c2 is named in the data but is not on the map');
     expect(() => compile({ ...FX_BLOCKS, entities: { 'r1:D1': 'plate:r1:P2' } })).toThrow('fx_blocks: r1:D1 condition plate:r1:P2 names unknown r1:P2');
     expect(() => compile({ ...FX_KEYS, rooms: [FX_KEYS.rooms[0]] })).toThrow('fx_keys: tiles at (1,5) belong to no room');
+    expect(() => compile({ ...FX_KEYS, levels: { L1: { at: [-1, 0], map: FX_KEYS.levels.L1.map } } })).toThrow('fx_keys: level L1 at must be whole tiles ≥ 0');
+    expect(() => compile({ ...FX_KEYS, levels: { L1: { at: [0, 0] } } })).toThrow('fx_keys: level L1 has no map rows');
+    expect(() => compile({ ...FX_KEYS, rooms: [{ id: 'r1', level: 'L1' }] })).toThrow('fx_keys: room r1 needs a box [col,row,w,h]');
+    expect(() => compile({ ...FX_KEYS, solution: ['take r1:k1'] })).toThrow('fx_keys: solution must be a list of [action, entityId, dir?] steps');
+  });
+  test('cells.kind marks pits, deep water, shallow water and plank decks for the realm builder', () => {
+    const c = compile(HGT), cell = (col, row) => (2 * (row + 4)) * c.cells.n + 2 * (col + 4);
+    expect([1, 2, 3, 4, 5].map((col) => c.cells.kind[cell(col, 2)])).toEqual([CELL_PIT, CELL_DEEP, CELL_WADE, CELL_BRIDGE, CELL_NONE]);
   });
 });
 
@@ -183,6 +191,44 @@ describe('solve: each rule', () => {
     const d = dungeon('fx_shut', ['#######', '#.@...#', '###L###', '#.....#', '###X###'], [['r1', [0, 0, 7, 3]], ['r2', [0, 2, 7, 3]]]);
     expect(solve(compile(d)).errors).toEqual(['fx_shut: r2:X1 (3,4) unreachable; needs r1:L1 opened', 'fx_shut: r1:L1 (3,2) needs 1 small key, 0 reachable before it']);
     expect(solve(compile(FX_BLOCKS), { cap: 10 }).errors).toEqual(['fx_blocks: state space over 10']);
+  });
+  test('a drop Pip cannot climb back from is a soft-lock (rule 3)', () => {
+    const d = dungeon('fx_drop', ['###X####', '#@33...#', '#333...#', '#333...#', '########'], [['r1', [0, 0, 8, 5]]]);
+    expect(solve(compile(d)).errors).toEqual(['fx_drop: after a drop to (4,1), r1:X1 (3,0) can no longer be reached']);
+    const stair = dungeon('fx_stair', ['###X####', '#@32...#', '#333...#', '#333...#', '########'], [['r1', [0, 0, 8, 5]]]);
+    expect(solve(compile(stair)).errors).toEqual([]);   // a 2 step back up the floor: a hop
+  });
+  test('a clear door between two wave rooms opens once the near room is cleared', () => {
+    const d = dungeon('fx_twowave', ['###X###', '#..@..#', '#..e..#', '###D###', '#..e..#', '#..c..#', '#######'], [['r1', [0, 0, 7, 4]], ['r2', [0, 3, 7, 4]]],
+      { entities: { 'r1:D1': 'clear' }, chests: { 'r2:c1': {} }, spawns: { r1: [{ wave: 1, species: 'slime', n: 1 }], r2: [{ wave: 1, species: 'slime', n: 1 }] } });
+    expect(solve(compile(d)).errors).toEqual([]);
+  });
+  test('props are used from at most one digit away; Pip pushes a block from its own height', () => {
+    const high = dungeon('fx_high', ['#########', '#@.33333#', '#..bP33.#', '#..33333#', '#.......#', '####D####', '#...c...#', '#########'], [['r1', [0, 0, 9, 6]], ['r2', [0, 5, 9, 3]]],
+      { entities: { 'r1:D1': 'plate:r1:P1' }, chests: { 'r2:c1': {} } });
+    expect(solve(compile(high)).errors).toEqual(['fx_high: r2:c1 (4,6) unreachable; needs r1:D1 opened (plate:r1:P1)']);
+    const ledge = dungeon('fx_ledge', ['#######', '#@.3c.#', '#.....#', '###X###'], [['r1', [0, 0, 7, 4]]], { chests: { 'r1:c1': {} } });
+    expect(solve(compile(ledge)).errors).toEqual([]);   // the chest on the floor is opened from the floor, not the 3
+  });
+  test('the replay opens a chest from a tile Pip can walk back from', () => {
+    // r1:c1 can be opened from the 3 to its west or from the 2 to its east, which Pip reaches only by dropping off the 5
+    const d = dungeon('fx_replay', ['#X#######', '#@33452##', '#3333c22#', '#########'], [['r1', [0, 0, 9, 4]]],
+      { chests: { 'r1:c1': {} }, solution: [['open', 'r1:c1'], ['goto', 'r1:X1']] });
+    const r = solve(compile(d));
+    expect(r.errors.filter((e) => e.includes('solution'))).toEqual([]);
+    expect(r.errors).toEqual(['fx_replay: after a drop to (6,1), r1:X1 (1,0) can no longer be reached']);
+  });
+  test('lit doors open by kindling; plates: needs every plate; a p plate shows its key while Pip can stand on it', () => {
+    const lit = dungeon('fx_lit', ['###X###', '#l.@.$#', '###D###', '#..c..#', '#######'], [['r1', [0, 0, 7, 3]], ['r2', [0, 2, 7, 3]]],
+      { entities: { 'r1:D1': 'lit:[r1:l1]' }, chests: { 'r1:$1': { tool: 'lantern' }, 'r2:c1': {} }, solution: [['open', 'r1:$1'], ['kindle', 'r1:l1'], ['open', 'r2:c1']] });
+    expect(solve(compile(lit)).errors).toEqual([]);
+    expect(solve(compile({ ...lit, chests: { 'r2:c1': {} }, solution: null })).errors).toEqual(['fx_lit: r2:c1 (3,3) unreachable; needs r1:D1 opened (lit:[r1:l1])']);
+    const plates = dungeon('fx_plates', ['###X###', '#P.@.P#', '#.b.b.#', '#.....#', '###D###', '#..c..#', '#######'], [['r1', [0, 0, 7, 5]], ['r2', [0, 4, 7, 3]]],
+      { entities: { 'r1:D1': 'plates:[r1:P1,r1:P2]' }, chests: { 'r2:c1': {} }, solution: [['push', 'r1:b1', 'N'], ['push', 'r1:b1', 'W'], ['push', 'r1:b2', 'N'], ['push', 'r1:b2', 'E'], ['open', 'r2:c1']] });
+    expect(solve(compile(plates)).errors[0] ?? '').not.toContain('solution');
+    const key = dungeon('fx_pkey', ['###X###', '#p.@.k#', '###L###', '#..c..#', '#######'], [['r1', [0, 0, 7, 3]], ['r2', [0, 2, 7, 3]]],
+      { entities: { 'r1:k1': 'plate:r1:p1' }, chests: { 'r2:c1': {} }, solution: [['goto', 'r1:p1'], ['take', 'r1:k1'], ['unlock', 'r1:L1'], ['open', 'r2:c1']] });
+    expect(solve(compile(key)).errors).toEqual([]);
   });
   test('a reset lever undoes a trap: fx_corner with a lever passes', () => {
     const map = FX_CORNER.levels.L1.map.map((s, r) => (r === 3 ? '#....r#' : s));

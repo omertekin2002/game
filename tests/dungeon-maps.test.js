@@ -45,9 +45,13 @@ describe('dungeon and Hollow data files', () => {
       const r = solve(compile(data));
       expect(r.errors).toEqual([]);
       for (const [name, L] of Object.entries(data.levels)) {
-        const block = BLOCKS.find((b) => b.id === data.id && b.level === name);
-        if (L.mapFromBible === false) { expect(typeof L.reason).toBe('string'); expect(L.reason.length).toBeGreaterThan(0); continue; }
-        if (block) expect(L.map).toEqual(block.lines);
+        if (L.mapFromBible === false) { expect(typeof L.reason).toBe('string'); expect(L.reason.length).toBeGreaterThan(0); }
+      }
+      // every bible level of this id is in the data, line for line, unless that level opts out
+      for (const block of BLOCKS.filter((b) => b.id === data.id)) {
+        const L = data.levels[block.level];
+        expect(L ? block.level : `${block.level} missing`).toBe(block.level);
+        if (L.mapFromBible !== false) expect(L.map).toEqual(block.lines);
       }
     });
   }
