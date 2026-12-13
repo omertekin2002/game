@@ -1433,7 +1433,10 @@ bible `art-audio.md#bundles`). Only `_site/` has a service worker.
 - `registerServiceWorker(ready)` (called by `main.js`): with the marker it registers `sw.js` once the title is up and
   the deferred textures have arrived (≤ 10 s); without it (the repo, `bun run start`, the smoke test) it does nothing,
   so `sw.js` is never requested. `?nosw=1`, or a page a worker controls without the marker, removes this scope's
-  registration and its caches at once, even if the boot then fails. Errors are swallowed.
+  registration and its caches at once, even if the boot then fails. An update under way at that moment still
+  activates after `unregister()` (its install is waited for, then `skipWaiting`), and its activate handler opens its
+  cache again, so the caches are deleted a second time once that version (installing, waiting or already activating)
+  is activated or redundant. Errors are swallowed.
 - Kill switch, if a bad worker ships: revert the registration (so pages stop registering), and ship this file as the
   site's `sw.js` (add it to `SITE_FILES`). Browsers check `sw.js` on every navigation, so each player's next load
   installs it, and it deletes the caches, unregisters itself and reloads open pages from the network:

@@ -2,9 +2,11 @@
 // from a saved game at the bell, then use Playwright's keyboard and pointer.
 // The perfect lap uses a scripted stick, with the normal speed limits.
 // Garden travel goes through the ticket and portal, never a debug swap.
+// Every draw waits for the GPU before the test goes on (gpuDone), and every tap or click waits for the game state it
+// needs first (until): software WebGL holds the page still for seconds after a draw, so no step relies on a short timer.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { LAUNCH, SAVE_KEY, startServer, closeBrowser } from './lib/browser.mjs';
+import { LAUNCH, SAVE_KEY, STEP_TIMEOUT, startServer, closeBrowser, gpuDone, until } from './lib/browser.mjs';
 import { marketBeforeTrip, marketAfterTrip } from './lib/market.mjs';
 
 const server = await startServer();
@@ -28,7 +30,7 @@ try {
     g.continueGame();
   }, SAVE_KEY);
   async function frames(n, draw = false) {
-    return page.evaluate(({ n, draw }) => {
+    const out = await page.evaluate(({ n, draw }) => {
       const g = G.game;
       for (let i = 0; i < n; i++) g.runFrame(1 / 60, true, draw && i === n - 1);
       const r = g.skyride, f = r.flight;
@@ -40,7 +42,16 @@ try {
         whale: !!g.cloudbell.garden?.whale, credit: !document.getElementById('whale-credit').hidden,
         colliders: g.world.colliders.filter(c => c.kind === 'skybell').length };
     }, { n, draw });
+    if (draw) await gpuDone(page);
+    return out;
   }
+  // the touch Use button, shown in play with this verb (the game sets it each frame from the target or the flight)
+  const useShows = (verb) => until(page, (verb) => {
+    const t = document.getElementById('touch'), b = t && t.querySelector('.use');
+    return !!b && t.style.display !== 'none' && !t.classList.contains('hidden') && !b.classList.contains('off') &&
+      b.getAttribute('aria-label') === verb;
+  }, verb);
+  const tapUse = async (verb) => { await useShows(verb); await page.locator('#touch .use').tap({ timeout: STEP_TIMEOUT }); };
   const key = async (k, n = 1, draw = false) => { await page.keyboard.press(k); return frames(n, draw); };
   const start = await frames(150, true);
   assert.equal(start.target, 'skybell');
@@ -88,8 +99,8 @@ try {
   async function quitAndReturn(at = start) {
     await key('p', 2);
     // UI drops ghost clicks on an overlay for its first 350 ms of wall time.
-    await page.waitForFunction(() => G.ui.menu === "pause" && performance.now() - G.ui.pauseEl.shownAt > 350);
-    await page.locator('#pause [data-i="6"]').click({ timeout: 4000 });
+    await until(page, () => G.ui.menu === 'pause' && G.ui.pauseEl.classList.contains('show') && performance.now() - G.ui.pauseEl.shownAt > 350);
+    await page.locator('#pause [data-i="6"]').click({ timeout: STEP_TIMEOUT });
     const quit = await frames(80);
     assert.equal(quit.state, 'title');
     assert.ok(!quit.flight && !quit.shot && !quit.stamp && quit.sword);
@@ -97,7 +108,9 @@ try {
     assert.equal(saved.realm.id, at.realm);
     assert.equal(saved.px, at.pos[0]);
     assert.equal(saved.pz, at.pos[2]);
-    await page.locator('#title [data-a="continue"]').click({ timeout: 4000 });
+    await until(page, () => G.game.state === 'title' && G.ui.titleOn && !G.ui.titleEl.classList.contains('gone') &&
+      G.ui.titleEl.querySelector('[data-a="continue"]').style.display !== 'none');
+    await page.locator('#title [data-a="continue"]').click({ timeout: STEP_TIMEOUT });
     const back = await arrive(at.realm);
     assert.deepEqual(back.pos, at.pos);
     assert.ok(!back.flight && back.sword);
@@ -126,6 +139,7 @@ try {
       g.input.debugAxis = null;
       return { failures: failures.slice(0, 5), n: r.flight?.score, next: r.flight?.next, done: r.flight?.done };
     }, steer);
+    await gpuDone(page);
     await page.keyboard.up('Space');
     assert.deepEqual(result, { failures: [], n: steer ? 18 : 8, next: 18, done: false });
     const { flags } = await save();
@@ -181,24 +195,27 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.touchscreen.tap(188, 390);
   if ((await frames(30)).menu !== 'skyride') {
-    await page.locator('#touch .use').tap({ timeout: 3000 });
+    await tapUse('Ride');
     await frames(4);
   }
   async function tapTrip(trip) {
-    await page.waitForFunction(() => G.ui.menu === 'skyride' && performance.now() - document.getElementById('sky-ticket').shownAt > 350, null, { timeout: 4000 });
-    await page.locator('#sky-ticket [data-trip="' + trip + '"]').tap({ timeout: 3000 });
+    await until(page, () => {
+      const o = document.getElementById('sky-ticket');
+      return G.ui.menu === 'skyride' && o.classList.contains('show') && performance.now() - o.shownAt > 350;
+    });
+    await page.locator('#sky-ticket [data-trip="' + trip + '"]').tap({ timeout: STEP_TIMEOUT });
   }
   await tapTrip('circuit');
   assert.ok((await frames(70, true)).flight);
   assert.equal(await page.locator('#touch .jump').getAttribute('aria-label'), 'Hold to boost');
   assert.equal(await page.locator('#touch .use').getAttribute('aria-label'), 'Land');
-  await page.locator('#touch .use').tap({ timeout: 3000 });
+  await tapUse('Land');
   const again = await frames(60, true);
   assert.ok(again.playing && again.reward && again.score === 18);
   assert.equal(await page.locator('#touch .jump').getAttribute('aria-label'), 'Hop');
   console.log('PASS portrait touch boarding, controls and retained high score');
 
-  await page.locator('#touch .use').tap({ timeout: 3000 });
+  await tapUse('Ride');
   await frames(6);
   await tapTrip('gardens');
   const entry = await arrive('cloudbell');

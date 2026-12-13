@@ -1,5 +1,6 @@
 // Share the actual save, browser and Cloudbell visit with the sky ride.
 import assert from 'node:assert/strict';
+import { STEP_TIMEOUT, until } from './browser.mjs';
 
 export async function atCart(page, frames, kind) {
   await page.evaluate(kind => {
@@ -67,7 +68,7 @@ export async function marketBeforeTrip({ page, frames, key, save, quitAndReturn 
   for (const [width, height, id] of [[320, 568, 2], [568, 320, 3]]) {
     await page.setViewportSize({ width, height });
     assert.equal((await key('e', 4, true)).menu, 'fitting');
-    await page.waitForFunction(() => document.getElementById('fitting').classList.contains('show') &&
+    await until(page, () => G.ui.menu === 'fitting' && document.getElementById('fitting').classList.contains('show') &&
       performance.now() - document.getElementById('fitting').shownAt > 350);
     const targets = await page.evaluate(() => [...document.querySelectorAll('#fitting button')].map(b => {
       const box = b.getBoundingClientRect();
@@ -77,9 +78,11 @@ export async function marketBeforeTrip({ page, frames, key, save, quitAndReturn 
       return fits ? null : [b.dataset.flower || b.textContent, box.toJSON(), at?.tagName, at?.className];
     }));
     assert.deepEqual(targets.filter(Boolean), [], 'reachable targets at ' + width + ' × ' + height);
-    await page.locator('#fitting [data-flower="' + id + '"]').tap({ timeout: 4000 });
+    await page.locator('#fitting [data-flower="' + id + '"]').tap({ timeout: STEP_TIMEOUT });
     assert.equal(await selection(page), String(id));
-    await page.locator('#fitting .fit-wear').tap({ timeout: 4000 });
+    // the tap above picked the crown: Wear is enabled for it, on the card still open
+    await until(page, () => G.ui.menu === 'fitting' && !document.querySelector('#fitting .fit-wear').disabled);
+    await page.locator('#fitting .fit-wear').tap({ timeout: STEP_TIMEOUT });
     const worn = await frames(45, true);
     assert.ok(worn.playing && worn.flags[garland] === id && worn.coins === before.coins);
     assert.equal((await save()).flags[garland], id);
