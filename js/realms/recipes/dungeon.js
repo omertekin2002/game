@@ -1,0 +1,165 @@
+// The dungeon recipe (S-050, ENGINE F22; docs/roadmap/bible/dungeons.md#format, #rules): a realm built from a compiled
+// tile map (js/realms/dungeon-compile.js compile()). Pure: no Three.js, DOM or storage, so `bun test` builds it
+// (tests/dungeon-realm.test.js). js/dungeon-mod.js draws what this leaves to the view and runs the dungeon rules.
+//  - The grid is the compiled one (size 48-192 m). H holds one height per 1 m vertex: the highest of the cells around it
+//    that a floor reads (a wall cell counts as the floor at its foot, void as −4), so every floor tile is flat and a pit
+//    drops inside its own tiles. walkable() is the compiled walk grid (floor and door cells), not the slope.
+//  - regions: one per room ({ id, name, max: 0, enemies: [], card: false }: a room shows no name card; the waves are
+//    dungeon-mod's, never region rolls); a vertex takes the room of a cell beside it.
+//  - colliders: each wall box (kind 'dwall', the camera stops at it up to the highest ceiling) and each room's ceiling
+//    (kind 'dceil', an overhead `over` box the spring arm and the FP eye stay under; never the body's).
+//  - W.spawns.entry from `@`, W.portals from each `X` (a `use` portal to data.exit, else the parent's `door` spawn),
+//    W.lamps from the torches (`t`: the 4-light pool takes the nearest), W.dungeon the compiled object, W.palette the
+//    interior light profile (dungeonPalette).
+import { RealmWorld, RECIPES } from '../world-realm.js';
+import { compile, WALL, VOID, WALL_H } from '../dungeon-compile.js';
+import { HOME_LAYERS, PALETTES, hexOf } from '../palettes.js';
+import SANDBOX_DUNGEON from '../dungeons/sandbox_dungeon.js';
+// (an import cycle: index.js imports this recipe; REALMS is read only at generate time, after both have loaded)
+import { REALMS } from '../index.js';
+
+/** dungeon data by id (REALMS[id].data names one) */
+export const DUNGEON_DATA = { sandbox_dungeon: SANDBOX_DUNGEON };
+
+/** the interior light profile (bible R6, R11; R10 of the M05-M08 reconciliations: dark rooms at ambient 0.22) */
+//   hemi: a room has no sky: its hemisphere is warm light from above over the stone's bounce, `full` at ambient 1 (the
+//   ambient scales it; noon outdoors is 1.45 plus a 2.6 sun, so a lit room at 0.55 reads a little under the open air)
+export const INTERIOR = { far: 120, fog: [6, 60], dark: { ambient: 0.22, fog: [2, 14] }, ambient: 0.55, blend: 0.6, hemi: { sky: 0xfff1de, full: 3 } };
+const DEFAULT_COLOURS = { stone: '#7d7468', trim: '#4f4840', accent: '#ffd36b', dark: '#1a1612' };
+
+/** the dungeon's W.palette from its data: the interior flag, the 120 m far plane, fog 6-60 m in its dark tint (one row
+ *  for every room: `all`), no sky, no sun, its ambient and frozen hour, its colours and its hemisphere light (hemi). The fields every other palette
+ *  has (sky, water, layers ...) are home's, so the shared consumers read it unchanged */
+export function dungeonPalette(data) {
+  const C = { ...DEFAULT_COLOURS, ...(data.palette && typeof data.palette === 'object' ? data.palette : {}) };
+  const tint = hexOf(C.dark), L = data.light || {};
+  return {
+    id: data.id, interior: true, far: INTERIOR.far, skyHidden: true, sun: L.sun === true,
+    ambient: L.ambient ?? INTERIOR.ambient, tod: L.tod ?? 0.5,
+    fog: { all: [INTERIOR.fog[0], INTERIOR.fog[1], tint, 1] },
+    dark: { ambient: INTERIOR.dark.ambient, fog: [INTERIOR.dark.fog[0], INTERIOR.dark.fog[1], tint, 1] },
+    colours: { stone: hexOf(C.stone), trim: hexOf(C.trim), accent: hexOf(C.accent), dark: tint },
+    hemi: { sky: INTERIOR.hemi.sky, ground: hexOf(C.stone), full: INTERIOR.hemi.full },
+    swatch: [C.dark, C.stone, C.trim, C.accent], sky: null, skyFixed: null, cloud: null,
+    water: { deep: C.dark, shallow: C.trim, foam: C.stone }, layers: HOME_LAYERS.slice(), cliff: 'cliff', grade: null,
+    music: data.music || null, ambience: {},
+  };
+}
+
+export class DungeonWorld extends RealmWorld {
+  constructor(R, o = {}) {
+    const data = Object.hasOwn(DUNGEON_DATA, R.data) ? DUNGEON_DATA[R.data] : null;
+    if (!data) throw new Error(`realm ${R.id}: no dungeon data ${R.data}`);
+    const t0 = performance.now(), c = compile(data);
+    if (c.size !== R.size) throw new Error(`realm ${R.id}: size ${R.size} but the map compiles to ${c.size} m`);
+    super(R, o);
+    this.data = data;
+    this.dungeon = c;
+    this.compileMs = performance.now() - t0;
+    this.dry = true;   // no sea level: ground under 0 is a pit or a pool's floor, never the shallows (js/player.js groundAt)
+    // (super set W.palette from REALMS[id].palette: each dungeon's palette is registered below under its data id)
+    this.regions = c.rooms.map((r) => ({ id: r.id, name: r.name, sub: '', music: null, ambient: null, enemies: [], max: 0, card: false }));
+  }
+
+  /** generate(), with the compile counted in genMs (the budget is the whole build) */
+  generate(o = {}) {
+    super.generate(o);
+    this.genMs += this.compileMs;
+    this.genT.compile = +this.compileMs.toFixed(1);
+  }
+
+  /** the compiled cell (1 m) under (x, z), or −1 off the grid */
+  cellAt(x, z) {
+    const i = Math.floor(x + this.half), j = Math.floor(z + this.half);
+    return i < 0 || j < 0 || i >= this.size || j >= this.size ? -1 : j * this.size + i;
+  }
+  /** the compiled tile under (x, z) (an index into W.dungeon.tiles), or −1 */
+  tileAt(x, z) { const k = this.cellAt(x, z); return k < 0 ? -1 : this.dungeon.cells.tile[k]; }
+  /** the room under (x, z) (an index into W.dungeon.rooms and W.regions), or −1 (a wall, a door, the void) */
+  roomAt(x, z) { const t = this.tileAt(x, z); return t < 0 ? -1 : this.dungeon.tiles.room[t]; }
+  /** the cell kind under (x, z): CELL_PIT, CELL_DEEP ... (dungeon-compile.js), 0 for plain floor and off the grid */
+  cellKind(x, z) { const k = this.cellAt(x, z); return k < 0 ? 0 : this.dungeon.cells.kind[k]; }
+  /** the compiled walk grid: floor and door cells (walls, solid entity tiles, pits and the void are not) */
+  walkable(x, z) {
+    const k = this.cellAt(x, z);
+    return k >= 0 && this.dungeon.cells.walk[k] === 1;
+  }
+
+  /** H from the cells: each vertex the highest floor among the (up to 4) cells around it, a wall cell counting as the
+   *  floor at its foot (its top − WALL_H) and the void as −4 */
+  terrain() {
+    const { n, size, H } = this, C = this.dungeon.cells, T = this.dungeon.tiles;
+    const floorOf = (k) => {
+      const t = C.tile[k];
+      if (t < 0 || T.cls[t] === VOID) return -4;
+      return T.cls[t] === WALL ? C.H[k] - WALL_H : C.H[k];
+    };
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      let h = -Infinity;
+      for (let dj = -1; dj <= 0; dj++) for (let di = -1; di <= 0; di++) {
+        const ci = i + di, cj = j + dj;
+        if (ci < 0 || cj < 0 || ci >= size || cj >= size) continue;
+        h = Math.max(h, floorOf(cj * size + ci));
+      }
+      H[j * n + i] = Number.isFinite(h) ? h : -4;
+    }
+  }
+  /** reg: each vertex takes the room of a cell around it (the first in reading order that has one), else room 0 */
+  fillRegions() {
+    const { n, size, reg } = this, C = this.dungeon.cells, T = this.dungeon.tiles;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      let r = -1;
+      for (let dj = -1; dj <= 0 && r < 0; dj++) for (let di = -1; di <= 0 && r < 0; di++) {
+        const ci = i + di, cj = j + dj;
+        if (ci < 0 || cj < 0 || ci >= size || cj >= size) continue;
+        const t = C.tile[cj * size + ci];
+        if (t >= 0 && T.room[t] >= 0) r = T.room[t];
+      }
+      reg[j * n + i] = Math.max(0, r);
+    }
+  }
+
+  places() {
+    const c = this.dungeon, data = this.data, R = this.R;
+    const e = c.spawns.entry;
+    this.spawns = { entry: { x: e.x, z: e.z, facing: e.facing, name: 'entrance' } };
+    this.spawn = this.spawns.entry;
+    // the exits: a `use` portal on each X tile, facing out of the room (away from the entry side)
+    const to = data.exit || { realm: data.parent, spawn: data.door };
+    const P = Object.hasOwn(REALMS, to.realm) ? REALMS[to.realm] : null;
+    for (const x of c.exits) {
+      const out = this.outward(x);
+      this.portals.push({ id: `${c.id}:exit`, x: x.x, z: x.z, r: 1.4, facing: out, how: 'use', verb: 'Enter', name: P ? P.name : to.realm,
+        to: { realm: to.realm, spawn: to.spawn ?? null }, back: 'entry', needs: null, locked: null, bundle: to.realm, debug: !!R.debug });
+    }
+    // colliders: wall boxes (the camera stops at them up to the highest ceiling) and the room ceilings (overhead)
+    const roof = Math.max(...c.ceilings.map((q) => q.y)) + 1;
+    for (const w of c.walls) {
+      this.colliders.push({ kind: 'dwall', shape: 'obb', x: w.x, z: w.z, hx: w.hx, hz: w.hz, rot: 0, r: Math.hypot(w.hx, w.hz),
+        y0: w.h - WALL_H - 0.1, y1: w.h, camTop: Math.max(w.h, roof), rEye: Math.hypot(w.hx, w.hz), fixed: true });
+    }
+    for (const q of c.ceilings) {
+      this.colliders.push({ kind: 'dceil', room: q.room, shape: 'obb', x: q.x, z: q.z, hx: q.hx, hz: q.hz, rot: 0, r: Math.hypot(q.hx, q.hz),
+        y0: q.y, y1: q.y + 1, camTop: q.y + 1, rEye: Math.hypot(q.hx, q.hz), over: true, body: false, fixed: true });
+    }
+    // the torches: lamp records (the light pool and the lamp posts read { x, y, z, rot }); rot points into the room
+    this.lamps = c.lamps.map((l) => {
+      const ent = c.ents[l.id], room = c.rooms.find((r) => r.id === ent.room), dx = room.centre.x - l.x, dz = room.centre.z - l.z;
+      return { id: l.id, x: l.x, y: ent.y, z: l.z, rot: Math.atan2(-dz, dx), lamp: l.y };
+    });
+  }
+
+  /** an exit's facing: toward the side of its tile that is not a room (the way out) */
+  outward(x) {
+    const T = this.dungeon.tiles, w = T.w, t = this.tileAt(x.x, x.z);
+    for (const [dt, f] of [[-w, Math.PI], [w, 0], [-1, -Math.PI / 2], [1, Math.PI / 2]]) if (T.room[t + dt] < 0 && T.cls[t + dt] !== WALL) return f;
+    return Math.PI;
+  }
+
+  /** splat: the dungeon floor has no splat art (dungeon-mod colours it by height band); all slot 0 */
+  splat() { this.splatA.fill(0); this.splatB.fill(0); for (let k = 0; k < this.n * this.n; k++) this.splatA[k * 4] = 1; }
+}
+
+RECIPES.dungeon = DungeonWorld;
+// each dungeon's palette under its id (REALMS[id].palette names it), as the recipes register themselves
+for (const [id, data] of Object.entries(DUNGEON_DATA)) PALETTES[id] = dungeonPalette(data);

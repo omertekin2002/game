@@ -48,3 +48,17 @@ export function postpassPrint(w) {
 export function realmPrint(w) {
   return { ...placementPrint(w), H: fnv(w.H), reg: fnv(w.reg) };
 }
+
+/** a dungeon realm's frozen print (S-050, tests/fixtures/realm-prints/<id>.json): its placementPrint, the compiled walls,
+ *  entities (id, glyph, x, z, y) and spawns, and FNV-1a of the heightfield and the walk grid */
+export function dungeonPrint(w) {
+  const c = w.dungeon;
+  return {
+    ...placementPrint(w),
+    walls: [c.walls.length, hashRows(c.walls.map((b) => [r3(b.x), r3(b.z), r3(b.hx), r3(b.hz), r3(b.h)]))],
+    ents: [Object.keys(c.ents).length, hashRows(Object.values(c.ents).map((e) => [e.id, e.glyph, r3(e.x), r3(e.z), r3(e.y)]))],
+    spawns: Object.fromEntries(Object.entries(w.spawns).map(([k, s]) => [k, [r3(s.x), r3(s.z), r3(s.facing)]])),
+    waves: fnvStr(JSON.stringify(c.waves)),
+    H: fnv(w.H), walk: fnv(c.cells.walk),
+  };
+}
