@@ -323,7 +323,7 @@ export const TargetingMixin = {
    *  angles are measured from the crosshair ray's origin (lockEye: TP the camera), LOS from Pip's eye.
    *  o: { exclude, cone (deg), range (m), near (m: inside it the cone is nearCone, default anywhere), bossAnywhere } */
   lockCandidates(o = {}) {
-    const out = [], pl = this.player, v = this.view, cone = o.cone ?? TC.lockCone, range = o.range ?? TC.lockRange, near = o.near ?? 0, nearCone = o.nearCone ?? 180;
+    const out = [], pl = this.player, v = this.view, cone = o.cone ?? TC.lockCone, range = o.range ?? (this.world && this.world.palette && this.world.palette.interior ? TV.interior.lockRange : TC.lockRange), near = o.near ?? 0, nearCone = o.nearCone ?? 180;
     const e = this.lockEye(_ce);
     dir3(v.yaw, v.pitch, _d);
     const add = (t, boss) => {

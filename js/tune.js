@@ -16,6 +16,10 @@ export const view = {
   // ≥ 0.5 m clear of him, the horizon at ≈ 0.44 H, a slime 3 m straight ahead visible beside him (RULINGS start values
   // 1.20 / 0.55 / 3.0 / −6 gave Pip 28 %, a 0.37 m clearance and the camera 0.5 m above his head)
   tpPivot: 1.12, tpPivotCenter: 1.45, tpShoulder: 0.80, tpBoom: 2.6, tpBoomMin: 1.8, tpBoomMax: 4.5, tpPitch: -4,
+  // S-050 the room camera (dungeons, Hollows, interiors: a world whose W.palette.interior is set): the TP boom, the wheel
+  // range and the default pitch (deg) js/view/rig-tp.js and game.defaultPitch switch to on entry and back on leaving;
+  // lockRange replaces combat.lockRange there; no canopy cutaway (no trees indoors). FP is unchanged
+  interior: { boom: 1.9, boomMin: 1.4, boomMax: 2.8, pitch: -12, lockRange: 12, canopyCutaway: false },
   tpPivotXZ: 16, tpPivotY: 10, // pivot smoothing λ
   tpNarrowMin: 1.8,           // r2 part 3: a narrow screen's boom (× tan(vFOV/2) at 16:9 / now) never goes under this (m)
   tpAirFollow: 0.5,           // the pivot follows this much of a jump's height (player.alt, C2)

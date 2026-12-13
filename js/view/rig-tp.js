@@ -79,6 +79,8 @@ export class RigTP {
     this.cam = new THREE.Vector3();
     this.shoulder = new THREE.Vector3();
     this.boom = T.tpBoom;          // wheel-adjusted desired length (target)
+    this.interior = false;         // S-050: the room camera's profile (T.interior) is on: setProfile
+    this.boomMin = T.tpBoomMin; this.boomMax = T.tpBoomMax; this.outBoom = null;
     this.len = T.tpBoom;           // eased desired length
     this.arm = T.tpBoom;           // current length
     this.sideBase = 1;             // eased shoulder side from the setting (−1 left, 0 centre, 1 right)
@@ -209,7 +211,26 @@ export class RigTP {
     this.len = this.arm = this.boom;
     this.sideK = this.legF = this.armK = 1; this.legV = 0; this.lift = 0; this.drop = 0; this.live = false; this.trunkT = 0;
   }
-  zoom(dy) { this.boom = clamp(this.boom + dy * 0.0025, T.tpBoomMin, T.tpBoomMax); }
+  /** S-050 the boom profile for world W: the room camera (T.interior) while W.palette.interior, else the shipped one →
+   *  { boom, min, max } */
+  profileOf(W) {
+    const P = W && W.palette, I = T.interior;
+    return P && P.interior && I ? { boom: I.boom, min: I.boomMin, max: I.boomMax } : { boom: T.tpBoom, min: T.tpBoomMin, max: T.tpBoomMax };
+  }
+  /** switch the boom to world W's profile when it changes (a realm swap into or out of an interior): the wheel length goes
+   *  to the new default; the overworld length the wheel left is put back on leaving. → whether it switched */
+  setProfile(W) {
+    const P = W && W.palette, interior = !!(P && P.interior);
+    if (interior === this.interior) return false;
+    if (interior) this.outBoom = this.boom;
+    this.interior = interior;
+    const p = this.profileOf(W);
+    this.boomMin = p.min; this.boomMax = p.max;
+    this.boom = clamp(interior ? p.boom : this.outBoom ?? p.boom, p.min, p.max);
+    this.len = this.arm = Math.min(this.arm, this.boom);
+    return true;
+  }
+  zoom(dy) { this.boom = clamp(this.boom + dy * 0.0025, this.boomMin ?? T.tpBoomMin, this.boomMax ?? T.tpBoomMax); }
   /** boom length rule for the look pitch (rad): shorter looking up, a little longer looking down */
   pitchK(p) { return p >= 0 ? 1 - T.tpUpShort * smoothstep(0, 50 * D2R, p) : 1 + T.tpDownLong * smoothstep(0, 55 * D2R, -p); }
   /** world floor for the camera at (x, z): terrain + clearance, never below the water line; a bridge deck counts while
@@ -467,7 +488,7 @@ export class RigTP {
     // head top at NDC −tpFrame for any pitch: (lift + drop)·(cos p + f·τ·sin p) ≤ f·τ·a, worst case over p
     const ft = T.tpFrame * tanHalf;
     this.liftK = ft / Math.sqrt(1 + ft * ft); this.headDrop = ph + this.lockP - this.pivotDrop - PIP_H;
-    if (W !== this._W) { this.clearCache(); this._W = W; }   // a world swap: no colliders of the old world kept
+    if (W !== this._W) { this.clearCache(); this._W = W; this.setProfile(W); }   // a world swap: no colliders of the old world kept; S-050: its boom profile
     if (W) { this.gatherLow(W, L + Math.abs(T.tpShoulder) * 2.6 + 1.5); this.pruneLow(p, back, L, fresh); }
     // slide: a collider near the boom (soft probe) at the current shoulder offset → look for a lateral offset whose boom
     // is clear by the soft margin too, before the hard probe has to pull the arm in (anticipates trunks and posts)
