@@ -6,7 +6,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { FALLBACKS, fallbackKind } from '../js/realms/fallbacks.js';
+import { FALLBACKS, fallbackKind, CELL_GLYPH } from '../js/realms/fallbacks.js';
 
 const ROOT = join(import.meta.dir, '..');
 /** [width, height] from a PNG, JPEG or WebP file's header, or null when it is none of those (no dependencies) */
@@ -66,6 +66,18 @@ describe('the manifest\'s ui atlases', () => {
     expect(Object.values(j.cells).every((c) => c.w === 128 && c.h === 128)).toBe(true);
     expect(imageSize(join(ROOT, M.ui.ui_journal_cover.src))).toEqual([1536, 1024]);
   });
+  test('icons_items (S-052b): row 4, the eight keys-and-dungeon cells of 128² in a 1024 × 128 sheet, ≤ 6 KB a cell, core', () => {
+    // art-audio.md #ui 7.2: rows of 8 are appended with pack_atlas.py --append, so these cells keep their place
+    const e = M.ui.icons_items, j = JSON.parse(readFileSync(join(ROOT, e.atlas), 'utf8'));
+    expect(e.realm).toBe(undefined);
+    expect(Object.keys(j.cells)).toEqual(['key_small', 'key_boss', 'map_dungeon', 'compass', 'ships_bell', 'hanky_miso', 'hanky_shellby', 'bun']);
+    expect(j.size).toEqual([1024, 128]);
+    expect(Object.values(j.cells).every((c) => c.w === 128 && c.h === 128 && c.y === 0)).toBe(true);
+    expect(statSync(join(ROOT, e.src)).size).toBeLessThanOrEqual(Object.keys(j.cells).length * 6 * 1024);
+    // the glyphs, in cell order, are the ones js/hud/icons.js CELL_GLYPH gives the item-get portraits
+    const glyphs = FALLBACKS['ui.icons_items'].slice('F-glyph:'.length).trim().split(/\s+/);
+    expect(glyphs).toEqual(Object.keys(j.cells).map((k) => CELL_GLYPH['icons_items:' + k]));
+  });
 });
 
 describe('size limits (art-audio.md: the generated keys of each art step)', () => {
@@ -81,6 +93,37 @@ describe('size limits (art-audio.md: the generated keys of each art step)', () =
       return bytes <= max ? [] : [`${k}: ${bytes} bytes > ${max}`];
     });
     expect(over).toEqual([]);
+  });
+});
+
+describe('S-051 the interior kit\'s art (art-audio.md #dungeon-kit)', () => {
+  const M = manifest(), KB1 = 1024;
+  const SETS = ['wall_stone_hd', 'wall_brick_hd', 'wall_moss_hd'];
+  test('the three wall sets: 1024² ≤ 110 KB and a 512² lo ≤ 40 KB, core files (no realm tag)', () => {
+    for (const k of SETS) {
+      const e = M.textures[k];
+      expect([k, !!e, e && e.realm]).toEqual([k, true, undefined]);
+      expect([k, imageSize(join(ROOT, e.src)), imageSize(join(ROOT, e.lo))]).toEqual([k, [1024, 1024], [512, 512]]);
+      expect(statSync(join(ROOT, e.src)).size).toBeLessThanOrEqual(110 * KB1);
+      expect(statSync(join(ROOT, e.lo)).size).toBeLessThanOrEqual(40 * KB1);
+    }
+  });
+  test('the flame strip: six 128 × 256 frames at 10 fps, ≤ 40 KB; the plate decal 256², ≤ 20 KB', () => {
+    const f = M.billboards.card_fx_torchflame, d = M.billboards.decal_plate;
+    expect([f.frames, f.fps]).toEqual([6, 10]);
+    expect(imageSize(join(ROOT, f.src))).toEqual([6 * 128, 256]);
+    expect(statSync(join(ROOT, f.src)).size).toBeLessThanOrEqual(40 * KB1);
+    expect(imageSize(join(ROOT, d.src))).toEqual([256, 256]);
+    expect(statSync(join(ROOT, d.src)).size).toBeLessThanOrEqual(20 * KB1);
+  });
+  test('the step grows core by ≤ 520 KB: its new files (the art and the kit module) ≤ 500 KB, 20 KB left for its edits', () => {
+    // core growth is the whole precache delta (decimal KB, as build-pages prints sizes). The step's new runtime files are
+    // counted here; its edits to files that already shipped (the manifest, the fallbacks, the dungeon modules, the
+    // in-page tests) measured 12 KB against its base and get the other 20 KB
+    const files = [...SETS.flatMap((k) => [M.textures[k].src, M.textures[k].lo]), M.billboards.card_fx_torchflame.src, M.billboards.decal_plate.src, 'js/props-interior.js'];
+    const bytes = files.reduce((s, f) => s + statSync(join(ROOT, f)).size, 0);
+    console.log('[assets] S-051 new core files', (bytes / 1000).toFixed(1), 'KB');
+    expect(bytes).toBeLessThanOrEqual(500 * 1000);
   });
 });
 

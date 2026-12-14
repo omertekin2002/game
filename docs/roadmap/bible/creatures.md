@@ -206,15 +206,17 @@ Shroom, Captain Pinch, Frostbun, Sir Rollo, Mossmantle, Old Gloop, Lady Honkswor
 Long, Pelagia, Lady Fumarole, Tutor Scarabelle, Mote, Great-Aunt Flurry, Bosun Snore). The Second Sneeze, the Dream
 versions, the Jamboree and the Moonmere silver variants are not separate entries.
 
-- Save: `S.bestiary = { <id>: { seen: n, poofed: n } }` for enemies and `{ <bossId>: { seen: 1, calmed: n } }` for
-  bosses (the save shape lives in [systems#save-plan](./systems.md#save-plan)). `seen` counts first targeting
-  acquire or a 6 m approach; `poofed` counts `EV.KILL` (a swarm counts once per group); `calmed` counts first wins and
-  rematch wins. Silver Moonmere variants count toward their home species.
+- Save: `S.bestiary = { <key>: n }`, one number per entry (the save shape lives in
+  [systems#save-plan](./systems.md#save-plan); steps/M05-M08.md R1). The key is the enemy's `ENEMY` id or the boss's
+  def id; **the key being present means seen** (first targeting acquire, a boss intro or a 6 m approach); `n` is the
+  times poofed (enemy, `EV.KILL`: a swarm counts once per group) or calmed (boss: first wins and rematch wins), an
+  integer 0-9999. Silver Moonmere variants count toward their home species.
 - **The row counts an entry when it is poofed (enemy) or calmed / met (boss)**. Mote and Pelagia and Tutor Scarabelle
   count on the encounter's end, since none of them is "poofed".
 - Page layout: the painted card (384 × 384), the name, the land(s) as small chips, **Hoot's note** (the lore: kind,
   cheerful and often wrong), **Clover's crayon** (the real tip, in a hand-drawn font, added only after the first
-  poof), and counts "Seen 12 · Poofed 9". Before first sight the entry is a silhouette with "???".
+  poof or calm), and the counts "Seen" and "Poofed × n" (a guardian: "Calmed × n"). Before first sight the entry is a
+  silhouette with "???".
 - Card art: `card_<id>` for enemies and `card_boss_<short>` for bosses, 384 × 384 webp, q 82, ≤ 45 KB, painted
   vignette on a cream paper ground (`#f6efdc`) with a soft torn edge; realm-tagged; the canvas fallback draws the
   species' main colour as a blob with two dot eyes on the same paper ground and the name in the journal font.
@@ -232,9 +234,47 @@ versions, the Jamboree and the Moonmere silver variants are not separate entries
 | `bee` | "Buzzy Bees hum in B flat. I have checked." | "It leans back before it dives. Sidestep." |
 | `crab` | "Snippy Crabs are extremely polite under the claws." | "Claws block the front. Use the big chop!" |
 | `snowpuff` | "Snowpuffs are clouds that were left out overnight." | "Watch the ring on the ground, then step off it." |
-| `woods` (card `card_boss_grumble`) | "Grumble Shroom. Grumpy, crowned, warm-hearted. Hat may be too small (unconfirmed)." | "Hop the glowing ring!" |
-| `shores` (card `card_boss_pinch`) | "Captain Pinch. A skipper without a ship. Has a lamp instead, which is cleverer." | "The stripe shows where he'll charge." |
-| `peaks` (card `card_boss_frostbun`) | "Frostbun. Largest bun on record. Do not attempt to measure." | "Run out of the circle when the whistle starts." |
+| `woods` (card `card_boss_shroom`) | "Grumble Shroom. Grumpy, crowned, warm-hearted. Hat may be too small (unconfirmed)." | "Hop the glowing ring!" |
+| `shores` (card `card_boss_crab`) | "Captain Pinch. A skipper without a ship. Has a lamp instead, which is cleverer." | "The stripe shows where he'll charge." |
+| `peaks` (card `card_boss_frost`) | "Frostbun. Largest bun on record. Do not attempt to measure." | "Run out of the circle when the whistle starts." |
+
+<a id="home-species"></a>
+### The six home species (shipped)
+
+They shipped before the roadmap and moved onto the archetype registry in S-040 with their behaviour unchanged. Each is
+an `ENEMY` entry in `js/data.js` with `realm: 'home'`, the shared `GEMS` drop (45 %, values 1-5), its `card_<id>` and
+its Hoot and Clover lines in `js/text/en/best.js`; the spawn weights are `REGIONS[].enemies` (section 4). Each entry:
+id · archetype · HP · radius · emerge · poof colour · where.
+
+<a id="enemy-jelly-slime"></a>
+#### Jelly Slime
+
+`slime` · **hopper** · HP **2** · r 0.42 · emerge `ground` · poof `#c8f0a0` · Whispering Woods (weight 3) and Bloom Meadow (4).
+
+<a id="enemy-grumpy-shroomlet"></a>
+#### Grumpy Shroomlet
+
+`mushroom` · **shooter** · HP **3** · r 0.42 · emerge `ground` · poof `#ffd0c8` · Whispering Woods (weight 4); Grumble Shroom's summon calls two.
+
+<a id="enemy-dozy-bat"></a>
+#### Dozy Bat
+
+`bat` · **swooper** · HP **1** · r 0.38 · emerge `sky` (flies) · poof `#d8c0f0` · Whispering Woods (weight 3).
+
+<a id="enemy-buzzy-bee"></a>
+#### Buzzy Bee
+
+`bee` · **diver** · HP **2** · r 0.36 · emerge `bush` (flies) · poof `#fff0a0` · Bloom Meadow (weight 3).
+
+<a id="enemy-snippy-crab"></a>
+#### Snippy Crab
+
+`crab` · **charger** · HP **3** · r 0.48 · emerge `ground` · poof `#ffc8a0` · Sunny Shores (the only species).
+
+<a id="enemy-snowpuff"></a>
+#### Snowpuff
+
+`snowpuff` · **lobber** · HP **2** · r 0.45 · emerge `sky` (flies) · poof `#ffffff` · Frostcap Peaks (the only species).
 
 ---
 
@@ -1938,7 +1978,7 @@ Gemini model), processed with `tools/export_sprites.py` / `tools/process_strip.p
 
 | Realm bundle | Models (code rig now, GLB later) | Cards | Portraits | Icons |
 |---|---|---|---|---|
-| `home` | `dimling`, `boss_rollo`, `boss_flurry` (falls back to `boss_frost` scaled), `dream_pillow` | `card_dimling`, `card_boss_rollo`, `card_boss_flurry`, the 9 shipped (`card_slime` ... `card_boss_frostbun`) | `portrait_rollo`, `portrait_flurry` | `plush_rollo`, `plush_dream_*` overlays |
+| `home` | `dimling`, `boss_rollo`, `boss_flurry` (falls back to `boss_frost` scaled), `dream_pillow` | `card_dimling`, `card_boss_rollo`, `card_boss_flurry`, the 9 shipped (`card_slime` ... `card_boss_frost`) | `portrait_rollo`, `portrait_flurry` | `plush_rollo`, `plush_dream_*` overlays |
 | `duskwick` | `sizzle_beetle`, `coco_clonk`, `boss_wickwork` | 2 + `card_boss_wickwork` | `portrait_wickwork` | `plush_wickwork` |
 | `pinewhistle` | `mossling`, `pinecone_puff` (+ `pinelet`), `bark_beetle`, `needle_wasp`, `boss_mossmantle` | 4 + 1 | `portrait_mossmantle` | `plush_mossmantle` |
 | `archwater` | `tidepool_jelly`, `squirt_urchin`, `sand_snapper`, `boss_gloop` | 3 + 1 | `portrait_gloop` | `plush_gloop` |

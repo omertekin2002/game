@@ -33,12 +33,16 @@ import { STEP } from './clock.js';
 import { clamp, angDiff, yawOf, dir3 } from './util.js';
 import { hudFields } from './combat.js';
 import { MOUSE_K } from './view/view.js';
-import { thornCut } from './gates.js';
+import { thornCut, GATES } from './gates.js';
+import { t as text, has as hasText } from './text/index.js';
 import { portalState } from './portals.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
-const VERB = { sign: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open' };
-const NAME = { sign: 'Sign', door: 'Door', chest: 'Chest', pedestal: 'Starseed Pedestal', well: 'Well', shell: 'Rainbow shell', pouch: 'Gem pouch' };
+const VERB = { sign: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', lock: 'Unlock', bigdoor: 'Unlock' };
+const NAME = { sign: 'Sign', door: 'Door', chest: 'Chest', pedestal: 'Starseed Pedestal', well: 'Well', shell: 'Rainbow shell', pouch: 'Gem pouch', lock: 'Door', bigdoor: 'Big door' };
+/** S-052 (js/dungeon-mod.js): a dungeon's locked door and boss door say Unlock with the key in Pip's pocket, else Look
+ *  ('Look · Locked door', 'Look · Big door') */
+const LOCKS = { lock: ['Door', 'Locked door'], bigdoor: ['Big door', 'Big door'] };
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Vector3(), _ce = new THREE.Vector3(), _se = new THREE.Vector3(), _hb = {}, _probe = {};
 /** signs are read (from the viewer's side) and chests opened (from Pip's side) from the front hemisphere only: a chest's
  *  lid hinges at its back, so opened from behind it swings up into the FP eye and hides the reward */
@@ -107,6 +111,7 @@ export const TargetingMixin = {
     for (const it of this.world.interact || []) {
       if (Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5) continue;
       if (it.kind === 'chest' && (S.chests[it.chest.id] || it.chest._opening)) continue;   // open, or in its lid beat
+      if (it.off) continue;   // a dungeon door already open (S-052)
       const a = A[it.kind] || [0.8, 0.5];
       let port = null;
       for (let k = 0; k < ports.length; k++) {
@@ -159,6 +164,14 @@ export const TargetingMixin = {
       if (Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5 || !thornCut(S, it.id) || S.chests[it.id]) continue;
       const a = A.pouch || [0.42, 0.35];
       cand(out, it, 'pouch', it.x, it.y + a[0], it.z, a[1], TC.pouchRange || 1.6, it.x, it.y, it.z, 0.8);
+    }
+    // S-048: a closed gate object whose type has a Use verb (js/gates.js; glowbud doors) once its need holds (gates-mod.js
+    // game.gateNeedMet): Use opens it. Aimed at its middle, offered within its half width + 1.6 m
+    if (S && this.gateNeedMet) for (const g of this.world.gates || []) {
+      const T = GATES[g.type];
+      if (!T || !T.verb || Math.abs(g.x - pl.pos.x) > 5 || Math.abs(g.z - pl.pos.z) > 5 || this.gateIsOpen(g) || !this.gateNeedMet(g)) continue;
+      const y = this.world.ground(g.x, g.z), h = T.size ? T.size[1] : 1, w = T.size ? T.size[0] / 2 : 0.5;
+      cand(out, g, 'gate', g.x, y + Math.min(h / 2, 1.2), g.z, Math.max(w, 0.4), w + 1.6, g.x, y, g.z, h);
     }
     return out;
   },
@@ -240,7 +253,7 @@ export const TargetingMixin = {
       if (pick) { pick.ang = null; pick.dist = bd; }
     }
     if (!pick) { this._tgt = null; return null; }
-    if (cur && cur.o === pick.o) { copyCand(cur, pick); cur.lostAt = -1; return cur; }
+    if (cur && cur.o === pick.o) { copyCand(cur, pick); cur.lostAt = -1; if (LOCKS[cur.kind]) this.labelTarget(cur); return cur; }   // a key picked up meanwhile: Look → Unlock
     const t = copyCand({ o: null, kind: '', px: 0, py: 0, pz: 0, R: 0, range: 0, x: 0, y: 0, z: 0, h: 0, ang: 0, dist: 0, lostAt: -1, since: now, verb: '', name: '', label: '', key: '' }, pick);
     return (this._tgt = this.labelTarget(t));
   },
@@ -269,6 +282,11 @@ export const TargetingMixin = {
     }
     else if (t.kind === 'gardenbell') { t.verb = 'Ring'; t.name = o.name; }
     else if (t.kind === 'harp') { t.verb = 'Play'; t.name = o.name; }
+    else if (t.kind === 'gate') { const T = GATES[o.type]; t.verb = T.verb; t.name = hasText(T.name) ? text(T.name) : T.name; }   // 'Kindle · Glowbud door' (S-048)
+    else if (LOCKS[t.kind]) {
+      const D = this.S && this.S.dungeons && this.S.dungeons[this.world.realm], has = t.kind === 'bigdoor' ? !!(D && D.bigKey === true) : !!(D && D.keys > 0);
+      t.verb = has ? VERB[t.kind] : 'Look'; t.name = LOCKS[t.kind][has ? 0 : 1];
+    }
     else if (t.kind === 'secret') { const s = secrets.get(o.id); t.verb = (s && s.verb) || 'Look'; t.name = (s && s.label) || 'Something'; }   // 'Look · Something glowing'
     else {
       t.verb = t.kind === 'pedestal' ? (progress.carried(this.S) > 0 ? 'Place' : 'Look') : VERB[t.kind] || 'Use';
@@ -313,7 +331,7 @@ export const TargetingMixin = {
    *  angles are measured from the crosshair ray's origin (lockEye: TP the camera), LOS from Pip's eye.
    *  o: { exclude, cone (deg), range (m), near (m: inside it the cone is nearCone, default anywhere), bossAnywhere } */
   lockCandidates(o = {}) {
-    const out = [], pl = this.player, v = this.view, cone = o.cone ?? TC.lockCone, range = o.range ?? TC.lockRange, near = o.near ?? 0, nearCone = o.nearCone ?? 180;
+    const out = [], pl = this.player, v = this.view, cone = o.cone ?? TC.lockCone, range = o.range ?? (this.world && this.world.palette && this.world.palette.interior ? TV.interior.lockRange : TC.lockRange), near = o.near ?? 0, nearCone = o.nearCone ?? 180;
     const e = this.lockEye(_ce);
     dir3(v.yaw, v.pitch, _d);
     const add = (t, boss) => {

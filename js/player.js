@@ -14,6 +14,11 @@
 // motion keeps the walkability gate and every wall (phys.moveCircle): a jump never reaches anywhere a walk can't,
 // except the tops of stumps and low rocks. Ground contact: step up ≤ 0.35, snap down ≤ 0.35 per step, deeper is a fall.
 // Sword: a 3-hit chain A → B → C (feel §8.1, numbers in TUNE.combat). Pip keeps moving at 55 % while swinging.
+// Movement hooks (S-048, systems.md#abilities): player.mods = { gravityK, airCap, fallCap, extraHop, climb }, data only,
+// written each step by the abilities module (js/abilities-mod.js) before the step runs. Gravity (rising and falling) ×
+// gravityK; horizontal air speed also capped at airCap when set (on top of this jump's own cap); downward speed clamped
+// to fallCap when set. extraHop and climb are read by the steps that ship them (S-268, S-248). MOD_DEFAULTS change
+// nothing (× 1, no caps), so the defaults leave every step bit-identical.
 import * as THREE from 'three';
 import { G } from './core.js';
 import { CFG } from './data.js';
@@ -24,6 +29,8 @@ import { buildBody, PlayerBody } from './player-body.js';
 import { EV } from './events.js';
 
 const emit = (type, payload) => { if (G.events) G.events.emit(type, payload); };
+/** the neutral movement hooks (S-048): player.mods starts as, and is reset to, a copy of these each step */
+export const MOD_DEFAULTS = Object.freeze({ gravityK: 1, airCap: null, fallCap: null, extraHop: 0, climb: false });
 const NO_WISH = { x: 0, z: 0, l: 0 };
 const D2R = Math.PI / 180;
 const _gf = { on: null }, _tv = { x: 0, z: 0 };
@@ -55,6 +62,7 @@ export class Player {
     this.r = CFG.playerR;
     // vertical (contract C2): vy, grounded, alt (getter), sprint; EV.JUMP / EV.LAND
     this.vy = 0; this.grounded = true; this.jumpHeld = false; this.sprint = false;
+    this.mods = { ...MOD_DEFAULTS };   // S-048 movement hooks (js/abilities-mod.js resets and fills them each step)
     this.coyoteT = 0; this.airT = 0; this.jumping = false; this.cutDone = false; this.airCap = TM.airCap;
     this.groundY = 0; this.standOn = null; this.surface = 'grass'; this.landImpact = 0;
     this.hopY = NaN;                 // feet y at a knockback hop's take-off (TP only; its touchdown is no EV.LAND); NaN = none
@@ -138,7 +146,7 @@ export class Player {
   groundAt(x, z, feetY) {
     const g = G.world.groundFor(x, z, feetY, true, _gf);
     this._on = _gf.on;
-    this._wade = g < -0.08 && _gf.on !== 'deck';
+    this._wade = g < -0.08 && _gf.on !== 'deck' && !G.world.dry;   // (a dry world, a dungeon: no sea, low ground is a pit)
     return this._wade ? Math.max(g, -0.25) : g;
   }
 
@@ -290,13 +298,19 @@ export class Player {
   fall(dt, W, y0) {
     const p = this.pos;
     this.airT += dt;
+    const M = this.mods, gUp = TM.gUp * M.gravityK, gFall = TM.gFall * M.gravityK;   // × 1 by default: exact
     let vy = this.vy, y = y0;
     if (vy > 0) {
-      const ta = vy / TM.gUp;
-      if (ta >= dt) { y += vy * dt - 0.5 * TM.gUp * dt * dt; vy -= TM.gUp * dt; }
-      else { const rest = dt - ta; y += vy * ta - 0.5 * TM.gUp * ta * ta - 0.5 * TM.gFall * rest * rest; vy = -TM.gFall * rest; }
-    } else { y += vy * dt - 0.5 * TM.gFall * dt * dt; vy -= TM.gFall * dt; }
+      const ta = vy / gUp;
+      if (ta >= dt) { y += vy * dt - 0.5 * gUp * dt * dt; vy -= gUp * dt; }
+      else { const rest = dt - ta; y += vy * ta - 0.5 * gUp * ta * ta - 0.5 * gFall * rest * rest; vy = -gFall * rest; }
+    } else { y += vy * dt - 0.5 * gFall * dt * dt; vy -= gFall * dt; }
     if (vy < -TM.termV) vy = -TM.termV;
+    if (M.fallCap != null && vy < -M.fallCap) {
+      // clamped: this step's drop is no more than the cap allows (a step that started faster settles onto it)
+      vy = -M.fallCap;
+      y = Math.max(y, y0 - M.fallCap * dt);
+    }
     // an overhead part above (the shop counter): the head stops at its underside and the jump turns into a fall
     if (y > y0) { const top = headroom(W, p.x, p.z, this.r, y0); if (y > top) { y = Math.max(y0, top); if (vy > 0) { vy = 0; this.cutDone = true; } } }
     // the start height decides one-way surfaces (a deck or a top the feet were above stays solid at any fall speed)
@@ -375,12 +389,17 @@ export class Player {
   /** air control: 14 m/s² toward the wish, keeping any speed along it beyond the target (dash / sprint jumps carry);
    *  no wish = light drag; never over this jump's cap */
   airMove(tvx, tvz, wishing, dt) {
-    const v = this.vel;
-    if (!wishing) { v.multiplyScalar(Math.exp(-TM.airDrag * dt)); return; }
+    const v = this.vel, mc = this.mods.airCap;
+    if (!wishing) {
+      v.multiplyScalar(Math.exp(-TM.airDrag * dt));
+      if (mc != null) { const s0 = v.length(); if (s0 > mc) v.multiplyScalar(mc / s0); }
+      return;
+    }
     const tl = len(tvx, tvz) || 1e-6, ux = tvx / tl, uz = tvz / tl;
     const along = v.x * ux + v.y * uz, want = Math.max(tl, along);
     this.accel(ux * want, uz * want, TM.airAccel * dt);
-    const sp = v.length(), cap = Math.max(this.airCap, TM.run);
+    // S-048: mods.airCap caps on top of this jump's own cap (null: the shipped cap alone)
+    const sp = v.length(), cap = mc != null ? Math.min(Math.max(this.airCap, TM.run), mc) : Math.max(this.airCap, TM.run);
     if (sp > cap) v.multiplyScalar(cap / sp);
   }
   /** sprint (feel §4.2, no auto-jog): starts when a roll ends with the button still held, on a roll press while the

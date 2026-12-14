@@ -209,7 +209,11 @@ export class RealmManager {
       W = this.resident; built = this.residentParts;
       this.resident = this.residentParts = null;
       this.attach(built);
-    } else W = id === 'home' ? attachPost(generateRealm('home', { seed: g.homeSeed })) : generateRealm(id);
+    } else {
+      // (attachPost returns the colliders it added, not the World: home is generated, then its post-pass solids attached)
+      W = id === 'home' ? generateRealm('home', { seed: g.homeSeed }) : generateRealm(id);
+      if (id === 'home') attachPost(W);
+    }
     const genMs = back ? 0 : now() - tGen;
     // 7: build (or show) the view, hand it to the game and the modules, warm up what is new
     const tBuild = now();
@@ -302,13 +306,15 @@ export class RealmManager {
     if (g.ui.showBanner) g.ui.showBanner(R.name, '');
   }
 
-  /** the WP7 warm-up on the new view only (its terrain, water and Scenery; the modules' new builds compile at first
-   *  sight or in the culler's next pass). A returning resident parent is already warm: only the programs the modules'
-   *  rebuilt materials need are compiled */
+  /** the WP7 warm-up on the new view only (its terrain, water and Scenery, plus what a module hands over through
+   *  warmRoots(): S-051's dungeon kit; the other modules' new builds compile at first sight or in the culler's next
+   *  pass). A returning resident parent is already warm: only the programs the modules' rebuilt materials need are
+   *  compiled */
   warm(built) {
     const g = this.game, perf = modOf(g, 'wp7-perf');
     try {
-      if (built && perf && perf.warmup) perf.warmup(g.renderer, g.scene, g.camera, null, [built.terrain.group, built.water.mesh, built.scenery.root]).catch((e) => { if (G.debugOn) console.warn('[Starseed] realm warm-up', e); });
+      const extra = built ? (g.modules || []).flatMap((m) => (m && typeof m.warmRoots === 'function' ? m.warmRoots() : [])) : [];
+      if (built && perf && perf.warmup) perf.warmup(g.renderer, g.scene, g.camera, null, [built.terrain.group, built.water.mesh, built.scenery.root, ...extra]).catch((e) => { if (G.debugOn) console.warn('[Starseed] realm warm-up', e); });
       else g.renderer.compile(g.scene, g.camera);
     } catch (e) { if (G.debugOn) console.warn('[Starseed] realm warm-up', e); }
   }

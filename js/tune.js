@@ -16,6 +16,10 @@ export const view = {
   // ≥ 0.5 m clear of him, the horizon at ≈ 0.44 H, a slime 3 m straight ahead visible beside him (RULINGS start values
   // 1.20 / 0.55 / 3.0 / −6 gave Pip 28 %, a 0.37 m clearance and the camera 0.5 m above his head)
   tpPivot: 1.12, tpPivotCenter: 1.45, tpShoulder: 0.80, tpBoom: 2.6, tpBoomMin: 1.8, tpBoomMax: 4.5, tpPitch: -4,
+  // S-050 the room camera (dungeons, Hollows, interiors: a world whose W.palette.interior is set): the TP boom, the wheel
+  // range and the default pitch (deg) js/view/rig-tp.js and game.defaultPitch switch to on entry and back on leaving;
+  // lockRange replaces combat.lockRange there; no canopy cutaway (no trees indoors). FP is unchanged
+  interior: { boom: 1.9, boomMin: 1.4, boomMax: 2.8, pitch: -12, lockRange: 12, canopyCutaway: false },
   tpPivotXZ: 16, tpPivotY: 10, // pivot smoothing λ
   tpNarrowMin: 1.8,           // r2 part 3: a narrow screen's boom (× tan(vFOV/2) at 16:9 / now) never goes under this (m)
   tpAirFollow: 0.5,           // the pivot follows this much of a jump's height (player.alt, C2)
@@ -288,7 +292,7 @@ export const combat = {
   fxNear: 0.6,                // FP: sparks never spawn inside this distance of the eye
   // crosshair interaction (feel §9.1): aim point height (NPC: fraction of its height) and radius per kind
   // guardian: a napping rematch guardian, [fraction of its height, m] (the others: [m above the base, m])
-  aimPts: { harp: [1.65, 1.15], gardenbell: [1.56, 1], npc: [0.62, 0.35], sign: [1.05, 0.45], door: [1.1, 0.55], portal: [1.1, 0.55], chest: [0.45, 0.55], pedestal: [0.75, 1.0], well: [0.9, 1.1], shell: [0.25, 0.5], guardian: [0.4, 1.0], secret: [0.25, 0.5], pouch: [0.42, 0.35] },
+  aimPts: { harp: [1.65, 1.15], gardenbell: [1.56, 1], npc: [0.62, 0.35], sign: [1.05, 0.45], door: [1.1, 0.55], portal: [1.1, 0.55], chest: [0.45, 0.55], pedestal: [0.75, 1.0], well: [0.9, 1.1], shell: [0.25, 0.5], guardian: [0.4, 1.0], secret: [0.25, 0.5], pouch: [0.42, 0.35], lock: [1.3, 0.6], bigdoor: [1.5, 0.9] },
   shellRange: 1.6,            // a rainbow shell (Clover's errand) is offered within this + rangeAdd (XZ)
   secretRange: 1.6,           // a landmark keepsake (data.js SECRETS) is offered within this + rangeAdd (XZ)
   pouchRange: 1.6,            // a thornvine ring's gem pouch (S-013) is offered within this + rangeAdd (XZ)

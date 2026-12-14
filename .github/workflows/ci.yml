@@ -125,7 +125,7 @@ jobs:
           - { id: core-wp1-wp3-wp8-wp9-act1, args: 'smoke look feel-basic save-migrate wp1 wp2 wp3', then: 'wp8 wp9 act1' }
           - { id: wp4-wp7, args: 'wp4 wp5 wp6 wp7' }
           - { id: story-bosses-species-journal, args: 'story bosses species journal journal-layout' }
-          - { id: realm, args: 'realm' }
+          - { id: realm, args: 'realm', then: 'tools dungeons' }
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2

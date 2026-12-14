@@ -83,11 +83,11 @@ export function waterOf(P) {
   return { deep: hexOf(w.deep) ?? WATER.deep, shallow: hexOf(w.shallow) ?? WATER.shallow, foam: hexOf(w.foam) ?? WATER.foam };
 }
 
-/** the fog row for region `id` in palette P ([near, far, tint, tintK]): the palette's own, else TUNE.atmo.fog's for that id,
- *  else home's village */
+/** the fog row for region `id` in palette P ([near, far, tint, tintK]): the palette's own, else its `all` row (S-050: a
+ *  dungeon's one row for every room), else TUNE.atmo.fog's for that id, else home's village */
 export function fogOf(P, id) {
   const F = (P && P.fog) || {};
-  return (Object.hasOwn(F, id) && F[id]) || TA.fog[id] || TA.fog.village;
+  return (Object.hasOwn(F, id) && F[id]) || (Object.hasOwn(F, 'all') && F.all) || TA.fog[id] || TA.fog.village;
 }
 
 export const PALETTES = {

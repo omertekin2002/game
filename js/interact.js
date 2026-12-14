@@ -190,6 +190,7 @@ export const InteractMixin = {
     if (t.kind === 'skybell') return this.skyride.board();
     if (t.kind === 'market') return this.market.use(o);
     if (t.kind === 'portal') return this.usePortal(o);
+    if (t.kind === 'gate') return this.openGate(o);   // S-048: a gate object with a Use verb (gates-mod.js)
     this.faceSubject(t.px ?? t.x, t.py ?? (t.y ?? pl.pos.y) + 0.8, t.pz ?? t.z); // FP eases onto the aim point (NPC face, sign board, lid…)
     this.events.emit(EV.INTERACT, { kind: o instanceof NPC ? (o.def.shop ? 'shop' : 'npc') : o instanceof Boss ? 'guardian' : t.kind === 'reason' || t.kind === 'pouch' ? t.kind : o.kind, target: o });
     if (o instanceof NPC) return this.talkTo(o);
@@ -202,6 +203,8 @@ export const InteractMixin = {
       case 'harp':
       case 'gardenbell': this.cloudbell.use(o); break;
       case 'chest': this.openChest(o.chest); break;
+      case 'lock':                                  // a dungeon's locked door / boss door (S-052, js/dungeon-mod.js)
+      case 'bigdoor': if (this.dungeonUse) this.dungeonUse(o); break;
       case 'pedestal': this.usePedestal(); break;
       case 'secret': this.findSecret(o); break;   // a landmark keepsake
       case 'pouch': this.openPouch(o); break;     // the gem pouch in a cut thornvine ring (S-013)
@@ -446,7 +449,8 @@ export const InteractMixin = {
     const S = this.S;
     if (S.chests[c.id] || c._opening) return;
     c._opening = true;                 // in its lid beat: not offered again; S.chests is set only with the reward
-    this.scenery.setChestOpen(c.id, true);
+    // a dungeon chest (S-052, js/dungeon-mod.js) is the interior kit's: it poses its own lid; home's are the scenery's
+    if (c.setOpen) c.setOpen(true); else this.scenery.setChestOpen(c.id, true);
     sfx('chest');
     this.events.emit(EV.CHEST_OPEN, { chest: c, opening: true });
     this.fx.burst(c.x, c.y + 0.8, c.z, 0xfff4a0, 16, 3);
@@ -459,7 +463,8 @@ export const InteractMixin = {
       this.player.frozen = false;
       if (this.state !== 'play' || this.leaving) return;
       S.chests[c.id] = true;
-      if (c.kind === 'heart') {
+      if (c.reward) c.reward(this);   // a dungeon's story chest: the map, the Chime Stone, the Root Key, a `$` item (S-052)
+      else if (c.kind === 'heart') {
         sfx('fanfare');
         S.maxHp = Math.min(CFG.maxHp, S.maxHp + 2);
         S.hp = S.maxHp;

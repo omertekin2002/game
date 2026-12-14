@@ -12,6 +12,7 @@ import { addScenes, getScene, removeScenes } from '../../scenes.js';
 import { combat as TC } from '../../tune.js';
 import { Boss } from '../../bosses.js';
 import { fight, rec, stubHurt } from './wp5.js';
+import { shadowCounter } from '../debug.js';
 
 // What each Grumble move does when forced with G.debug.actors.boss(name) from fight(t, 'woods', 6), recorded on the
 // stack before S-043 (the aiShroom state machine, cba103f): its state sequence and its EV.TELEGRAPH kinds and leads (s)
@@ -376,4 +377,71 @@ export default function register(suite) {
       }
     }],
   ], { desc: 'S-043: the boss framework (defs, move runner) with Grumble Shroom ported', prepare: { view: 'fp', pose: 'meadow', god: false, freeze: false, time: 12 } });
+
+  // perf checkpoint 1 (S-047, charter.md#budgets-checkpoints): heavy, local only (`node tests/inpage.mjs bosses-perf`;
+  // INPAGE_GPU=1 for the machine's GPU). opts { secs (30), every (15: one drawn frame in `every`), ids, cams }
+  suite('bosses-perf', [
+    ['three boss fights, 30 s each in both cameras (seed 3, Pip 6 m out): the worst drawn frame\'s calls and tris within budget, and Boss.update CPU per step', (t) => {
+      const { game, D } = t, o = t.opts || {};
+      const steps = Math.round((o.secs || 30) * 60), every = Math.max(1, o.every || 15), rows = [];
+      const info = game.renderer.info, render = info.render, autoReset = info.autoReset, prevDyn = t.settings.get('dynRes');
+      const pq = (a, k) => (a.length ? a.slice().sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * k))] : null);
+      const r3 = (v) => +v.toFixed(3);
+      t.settings.set('dynRes', false); D.freezeTime(true);
+      info.autoReset = false;   // one count for the whole frame (the loop resets it before the shadow pass), as perf.views
+      const sc = shadowCounter(game);
+      try {
+        for (const cam of o.cams || ['fp', 'tp']) {
+          for (const id of o.ids || ['woods', 'peaks', 'shores']) {
+            if (game.fight) game.endFight(true);
+            t.clearEnemies(); t.resetPlayer(); D.setView(cam);
+            D.seed(3);
+            const b = fight(t, id, 6);
+            b.cool = 1;   // fight() parks the boss (cool 99, for the move tests): here it picks its moves as in play
+            // Boss.update's own CPU time, wrapped on this instance only (the shipped code is not instrumented)
+            const upd = b.update, ms = [];
+            b.update = function (dt) { const t0 = performance.now(); try { return upd.call(this, dt); } finally { ms.push(performance.now() - t0); } };
+            const worst = { calls: null, main: null, tris: null }, aim = () => D.lookAt(b.pos.x, b.pos.y + b.height * 0.5, b.pos.z);
+            let maxEnemies = 0, fightSteps = 0, moves = 0;
+            const offTel = game.events.on(EV.TELEGRAPH, (p) => { if (p && p.source === b) moves++; });
+            try {
+              for (let i = 0; i < steps && game.fight; i++) {
+                aim();   // Pip keeps the boss in view, as a player watching its tells does
+                const draw = i % every === every - 1;
+                if (draw) sc.last.frames.length = 0;
+                t.frames(1, { draw });
+                if (game.fight && game.fight.phase === 'fight') fightSteps++;
+                maxEnemies = Math.max(maxEnemies, game.enemies.length);
+                if (!draw) continue;
+                const sh = sc.last.frames.reduce((a, f) => [a[0] + f[0], a[1] + f[1]], [0, 0]), vm = cam === 'fp' && typeof D.vm === 'function' ? (D.vm().calls || 0) : 0;
+                const f = { step: i, state: b.state, totalCalls: render.calls, mainCalls: render.calls - sh[0] - vm, totalTris: render.triangles, mainTris: render.triangles - sh[1], shadowCalls: sh[0], vmCalls: vm };
+                if (!worst.calls || f.totalCalls > worst.calls.totalCalls) worst.calls = f;
+                if (!worst.main || f.mainCalls > worst.main.mainCalls) worst.main = f;   // its own maximum: not always the same frame
+                if (!worst.tris || f.totalTris > worst.tris.totalTris) worst.tris = f;
+              }
+            } finally { delete b.update; offTel(); }   // back to Boss.prototype.update
+            const nz = ms.filter((v) => v > 0);
+            rows.push({
+              cam, id, steps: ms.length, fightSteps, moves, maxEnemies, worstCalls: worst.calls, worstMain: worst.main, worstTris: worst.tris,
+              // performance.now() is coarsened in a page that is not cross-origin isolated (Chromium: 0.1 ms steps), so
+              // the median of single steps is often 0: the mean over every step is the steadier figure
+              updMs: { p50: r3(pq(ms, 0.5) || 0), p95: r3(pq(ms, 0.95) || 0), max: r3(Math.max(0, ...ms)), mean: r3(ms.reduce((a, v) => a + v, 0) / Math.max(1, ms.length)), tick: nz.length ? r3(Math.min(...nz)) : 0 },
+            });
+            if (game.fight) game.endFight(true);
+            t.clearEnemies();
+          }
+        }
+      } finally { sc.off(); info.autoReset = autoReset; t.settings.set('dynRes', prevDyn); D.freezeTime(false); D.seed(null); D.setView('fp'); }
+      t.note('rows', rows);
+      t.eq(rows.length, (o.cams || ['fp', 'tp']).length * (o.ids || ['woods', 'peaks', 'shores']).length, 'a row per boss per camera');
+      for (const r of rows) {
+        const where = `${r.cam} ${r.id}`, c = r.worstCalls, m = r.worstMain, w = r.worstTris;
+        t.ok(r.fightSteps >= steps * 0.9 && r.steps >= r.fightSteps, `${where}: the fight ran (${r.fightSteps} of ${steps} steps in the fight phase, Boss.update ${r.steps} times)`, r);
+        t.ok(r.moves > 0, `${where}: the boss attacked (${r.moves} tells)`, r);
+        t.ok(m && m.mainCalls <= 200, `${where}: worst frame main calls ${m && m.mainCalls} ≤ 200`, m);
+        t.ok(c && c.totalCalls <= 300, `${where}: worst frame total calls ${c && c.totalCalls} ≤ 300`, c);
+        t.ok(w && w.totalTris <= 1.3e6, `${where}: worst frame tris ${w && w.totalTris} ≤ 1.3 M`, w);
+      }
+    }],
+  ], { desc: 'S-047 perf checkpoint 1: the three boss fights\' worst frames and Boss.update CPU; opts { secs, every, ids, cams }', heavy: true, prepare: { view: 'fp', pose: 'spawn', god: true, freeze: false, time: 12 } });
 }

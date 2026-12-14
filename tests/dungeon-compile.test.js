@@ -1,0 +1,237 @@
+// The dungeon compiler and solver (S-049; docs/roadmap/bible/dungeons.md#format, #reach, #solver): the four fixtures in
+// tests/fixtures/dungeons/ (two pass, two fail with the exact messages), heights for every glyph, door ownership,
+// entity numbering, the wall merge, the grid size, the shared rule helpers and each solver rule. Run with `bun test`.
+import { describe, expect, test } from 'bun:test';
+import { compile, solve, canPush, reachStep, doorOpen, CELL_NONE, CELL_PIT, CELL_DEEP, CELL_WADE, CELL_BRIDGE } from '../js/realms/dungeon-compile.js';
+import FX_KEYS from './fixtures/dungeons/fx_keys.js';
+import FX_BLOCKS from './fixtures/dungeons/fx_blocks.js';
+import FX_SOFTKEY from './fixtures/dungeons/fx_softkey.js';
+import FX_CORNER from './fixtures/dungeons/fx_corner.js';
+
+/** a one-level dungeon from map rows and rooms [id, box, extra] */
+const dungeon = (id, map, rooms, more = {}) => ({ id, name: id, kind: 'dungeon', tile: 2, legend: {}, parent: 'sandbox', door: 'fx',
+  levels: { L1: { at: [0, 0], base: 0, map } }, rooms: rooms.map(([rid, box, x]) => ({ id: rid, level: 'L1', box, ...x })), ...more });
+const tileAt = (c, col, row, at = [0, 0]) => (row + at[1] + 4) * c.tiles.w + col + at[0] + 4;
+const yAt = (c, col, row) => Math.round(c.tiles.y[tileAt(c, col, row)] * 100) / 100;
+
+describe('the four fixtures', () => {
+  test('fx_keys passes: take the key, unlock r1:L1, open r2:c1', () => {
+    const r = solve(compile(FX_KEYS));
+    expect(r.errors).toEqual([]);
+    expect(r.ok).toBe(true);
+  });
+  test('fx_blocks passes: two pushes south hold r1:P1, which opens r1:D1', () => {
+    const r = solve(compile(FX_BLOCKS));
+    expect(r.errors).toEqual([]);
+    expect(r.ok).toBe(true);
+  });
+  test('fx_softkey fails rule 4 and rule 2', () => {
+    const r = solve(compile(FX_SOFTKEY));
+    expect(r.ok).toBe(false);
+    expect(r.errors).toEqual([
+      'fx_softkey: r1:L1 (3,3) needs 1 small key, 0 reachable before it',
+      'fx_softkey: r3:c1 (3,7) unreachable; needs r1:L1 opened',
+    ]);
+  });
+  test('fx_corner fails rule 3 only: its solution replays, but a push north traps the block', () => {
+    const r = solve(compile(FX_CORNER));
+    expect(r.ok).toBe(false);
+    expect(r.errors).toEqual(['fx_corner: after r1:b1 pushed N to (2,1), r2:c1 (3,6) can no longer be reached (no reset lever in r1)']);
+  });
+  test('all four compile and solve in under 2 s', () => {
+    const t0 = performance.now();
+    for (const d of [FX_KEYS, FX_BLOCKS, FX_SOFTKEY, FX_CORNER]) solve(compile(d));
+    expect(performance.now() - t0).toBeLessThan(2000);
+  });
+});
+
+describe('compile', () => {
+  const HGT = dungeon('hgt', [
+    '############',
+    '#.123456789#',
+    '#_~w=......#',
+    '#222.112...#',
+    '#2s2.1c2.@.#',
+    '#222.122...#',
+    '######D#####',
+    '#2222222222#',
+    '############',
+  ], [['r1', [0, 0, 12, 7]], ['r2', [0, 6, 12, 3]]], { chests: { 'r1:c1': { gems: 40 } }, entities: { 'r1:D1': 'always' } });
+  test('heights for every glyph: floor, digits, pit, deep water, shallow water, plank, entity tiles and doors', () => {
+    const c = compile(HGT);
+    expect(yAt(c, 1, 1)).toBe(0);
+    expect([2, 3, 4, 5, 6, 7, 8, 9, 10].map((col) => yAt(c, col, 1))).toEqual([0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1, 2.4, 2.7]);
+    expect([1, 2, 3, 4].map((col) => yAt(c, col, 2))).toEqual([-4, -4, -0.3, 0]);   // _ ~ w =
+    expect(yAt(c, 2, 4)).toBe(0.6);   // a switch ringed by 2s sits on the dais (rule 8)
+    expect(yAt(c, 6, 4)).toBe(0.6);   // four 1s and four 2s around the chest: ties go up
+    expect(yAt(c, 9, 4)).toBe(0);     // the entry among floor
+    expect(yAt(c, 6, 6)).toBe(0.6);   // the door takes the floors it joins (rule 9)
+    expect(c.warnings).toEqual([]);
+    // the 1 m cells carry the tile heights and walk flags; walls are their top
+    const cell = (col, row) => (2 * (row + 4)) * c.cells.n + 2 * (col + 4);
+    expect([c.cells.H[cell(3, 1)], c.cells.walk[cell(3, 1)], c.cells.tile[cell(3, 1)]]).toEqual([Math.fround(0.6), 1, tileAt(c, 3, 1)]);
+    expect([c.cells.walk[cell(1, 2)], c.cells.walk[cell(3, 2)], c.cells.walk[cell(2, 4)]]).toEqual([0, 1, 0]);   // pit, wade, switch
+    expect(c.cells.H[cell(0, 0)]).toBeCloseTo(3.2 + 2.7, 5);
+    expect(c.cells.H[0]).toBe(-4);   // the margin is void
+    expect(c.cells.n).toBe(48);
+  });
+  test('the realm is centred on 0: tile (col, row) sits at 2·col + 1 + 8 − size/2', () => {
+    const c = compile(HGT), e = c.ents['r1:@1'];
+    expect([e.col, e.row, e.x, e.z, e.y]).toEqual([9, 4, 2 * 9 + 1 + 8 - 24, 2 * 4 + 1 + 8 - 24, 0]);
+    expect(c.spawns.entry).toEqual({ x: e.x, z: e.z, facing: 0 });
+    expect(c.rooms.map((R) => [R.id, R.centre, R.dark, R.ceil])).toEqual([['r1', { x: -4, z: -9 }, false, 5], ['r2', { x: -4, z: -1 }, false, 5]]);
+    expect(c.ceilings[0]).toEqual({ room: 'r1', x: -4, z: -9, hx: 12, hz: 7, y: 5 });
+    expect(c.walls[0]).toMatchObject({ x: -4, z: -15, hx: 12, hz: 1 });   // the top row, one box
+    expect(c.walls[0].h).toBeCloseTo(3.2 + 2.7, 5);                     // 3.2 m over the 9 beside it
+  });
+  test('door ownership: the room above a horizontal wall, the room left of a vertical one, else the only side', () => {
+    expect(Object.keys(compile(FX_KEYS).ents)).toEqual(['r1:X1', 'r1:@1', 'r1:k1', 'r1:L1', 'r2:c1']);
+    const c = compile(dungeon('own', ['#######', '#@.L..#', '#####X#'], [['r1', [0, 0, 4, 3]], ['r2', [3, 0, 4, 3]]]));
+    expect(Object.keys(c.ents)).toEqual(['r1:@1', 'r1:L1', 'r2:X1']);
+    expect(c.exits).toEqual([{ id: 'r2:X1', x: c.ents['r2:X1'].x, z: c.ents['r2:X1'].z, to: { realm: 'sandbox', door: 'fx' } }]);
+  });
+  test('entity numbering: per room and glyph, in reading order', () => {
+    const c = compile(FX_BLOCKS);
+    expect(Object.keys(c.ents)).toEqual(['r1:X1', 'r1:t1', 'r1:@1', 'r1:t2', 'r1:b1', 'r1:P1', 'r1:r1', 'r1:D1', 'r2:c1']);
+    expect([c.ents['r1:t1'].col, c.ents['r1:t2'].col]).toEqual([1, 7]);
+    expect(c.ents['r1:D1']).toMatchObject({ glyph: 'D', kind: 'door', col: 4, row: 6, room: 'r1', when: 'plate:r1:P1' });
+    expect(c.ents['r2:c1']).toMatchObject({ kind: 'gems', gems: 40 });
+    expect(c.lamps.map((l) => l.id)).toEqual(['r1:t1', 'r1:t2']);
+    expect(c.lamps[0].y).toBe(2);
+  });
+  test('the wall merge: fx_blocks is at most 12 boxes, every wall tile covered once', () => {
+    const c = compile(FX_BLOCKS);
+    expect(c.walls.length).toBeLessThanOrEqual(12);
+    expect(c.walls.reduce((n, w) => n + w.hx * w.hz, 0)).toBe(FX_BLOCKS.levels.L1.map.join('').split('#').length - 1);
+    expect(c.walls.every((w) => Math.abs(w.h - 3.2) < 1e-6)).toBe(true);
+  });
+  test('the grid: extent + 16 m, at least 48; over 192 m fails', () => {
+    expect(compile(FX_KEYS).size).toBe(48);
+    const wide = (w) => dungeon('wide', ['#'.repeat(w), '#@' + '.'.repeat(w - 3) + '#', '#'.repeat(w)], [['r1', [0, 0, w, 3]]]);
+    expect(compile(wide(80)).size).toBe(176);
+    expect(() => compile(wide(89))).toThrow('wide: grid 194 m over 192');
+  });
+  test('faults: a box that does not match its tiles, an unknown glyph, a name not on the map, a bad condition', () => {
+    expect(() => compile({ ...FX_KEYS, rooms: [FX_KEYS.rooms[0], { ...FX_KEYS.rooms[1], box: [0, 4, 7, 3] }] }))
+      .toThrow('fx_keys: room r2 box [0,4,7,3] does not match its tiles (found [0,4,7,4])');
+    expect(() => compile(dungeon('odd', ['#####', '#@Q.#', '#####'], [['r1', [0, 0, 5, 3]]]))).toThrow("odd: unknown glyph 'Q' at (2,1) in L1");
+    expect(() => compile({ ...FX_KEYS, chests: { 'r2:c2': {} } })).toThrow('fx_keys: r2:c2 is named in the data but is not on the map');
+    expect(() => compile({ ...FX_BLOCKS, entities: { 'r1:D1': 'plate:r1:P2' } })).toThrow('fx_blocks: r1:D1 condition plate:r1:P2 names unknown r1:P2');
+    expect(() => compile({ ...FX_KEYS, rooms: [FX_KEYS.rooms[0]] })).toThrow('fx_keys: tiles at (1,5) belong to no room');
+    expect(() => compile({ ...FX_KEYS, levels: { L1: { at: [-1, 0], map: FX_KEYS.levels.L1.map } } })).toThrow('fx_keys: level L1 at must be whole tiles ≥ 0');
+    expect(() => compile({ ...FX_KEYS, levels: { L1: { at: [0, 0] } } })).toThrow('fx_keys: level L1 has no map rows');
+    expect(() => compile({ ...FX_KEYS, rooms: [{ id: 'r1', level: 'L1' }] })).toThrow('fx_keys: room r1 needs a box [col,row,w,h]');
+    expect(() => compile({ ...FX_KEYS, solution: ['take r1:k1'] })).toThrow('fx_keys: solution must be a list of [action, entityId, dir?] steps');
+  });
+  test('cells.kind marks pits, deep water, shallow water and plank decks for the realm builder', () => {
+    const c = compile(HGT), cell = (col, row) => (2 * (row + 4)) * c.cells.n + 2 * (col + 4);
+    expect([1, 2, 3, 4, 5].map((col) => c.cells.kind[cell(col, 2)])).toEqual([CELL_PIT, CELL_DEEP, CELL_WADE, CELL_BRIDGE, CELL_NONE]);
+  });
+});
+
+describe('the shared rule helpers', () => {
+  const c = compile(dungeon('reach', ['#########', '#.13.._.#', '#@.w=...#', '#########'], [['r1', [0, 0, 9, 4]]]));
+  const t = (col, row) => tileAt(c, col, row);
+  test('reachStep: walk up 1 digit, hop up 2, never 3, drop any, hop one gap tile', () => {
+    expect(reachStep(c, t(1, 1), t(2, 1))).toBe('walk');
+    expect(reachStep(c, t(2, 1), t(3, 1))).toBe('hop');
+    expect(reachStep(c, t(3, 2), t(3, 1))).toBe(null);   // w (−1) up to 3: four digits
+    expect(reachStep(c, t(2, 2), t(2, 1))).toBe('walk');
+    expect(reachStep(c, t(3, 1), t(4, 1))).toBe('drop');
+    expect(reachStep(c, t(5, 1), t(7, 1))).toBe('gap');
+    expect(reachStep(c, t(5, 1), t(6, 1))).toBe(null);   // into the pit
+    expect(reachStep(c, t(4, 1), t(6, 1))).toBe(null);   // two tiles away with no gap between
+    expect(reachStep(c, t(1, 1), t(1, 0))).toBe(null);   // a wall
+  });
+  test('canPush: same-height floor only, never onto w or =, and not onto a blocked tile', () => {
+    expect(canPush(c, t(6, 2), 'E')).toBe(t(7, 2));
+    expect(canPush(c, t(6, 2), 'E', (n) => n === t(7, 2))).toBe(-1);
+    expect(canPush(c, t(2, 2), 'E')).toBe(-1);   // onto w
+    expect(canPush(c, t(5, 2), 'W')).toBe(-1);   // onto =
+    expect(canPush(c, t(2, 2), 'N')).toBe(-1);   // up onto 1
+    expect(canPush(c, t(7, 2), 'E')).toBe(-1);   // a wall
+  });
+  test('doorOpen: every condition kind', () => {
+    const q = { plate: (x) => x === 'a', switch: (x) => x === 's', lit: (x) => x !== 'dark', clear: () => true, boss: () => false, flag: (x) => x === 'f' };
+    expect([undefined, null, 'always', 'plate:a', 'plate:b', 'plates:[a,b]', 'switch:s', 'lit:[x,y]', 'lit:[x,dark]', 'clear', 'boss', 'flag:f', 'flag:g', 'nope', ['plate:a', 'clear'], ['plate:a', 'boss']]
+      .map((w) => doorOpen(w, q))).toEqual([true, true, true, true, false, false, true, true, false, true, false, true, false, false, true, false]);
+  });
+});
+
+describe('solve: each rule', () => {
+  const GHOST = (more = {}, dark = true) => dungeon('fx_ghost', ['###X###', '#..@..#', '#..e..#', '###D###', '#..c..#', '#######'],
+    [['r1', [0, 0, 7, 4], { dark }], ['r2', [0, 3, 7, 3]]],
+    { entities: { 'r1:D1': { when: 'clear' } }, chests: { 'r2:c1': { gems: 40 } }, spawns: { r1: [{ wave: 1, species: 'hushling', n: 2, at: 'e' }] }, ...more });
+  test('a ghost wave in a dark room needs the lantern; a clear door opens once the room is cleared', () => {
+    expect(solve(compile(GHOST()), { ghosts: ['hushling'] }).errors).toEqual(['fx_ghost: r2:c1 (3,4) unreachable; needs r1:D1 opened (clear)']);
+    expect(solve(compile(GHOST({ needsOnEntry: ['lantern'] })), { ghosts: ['hushling'] }).errors).toEqual([]);
+    expect(solve(compile(GHOST({}, false)), { ghosts: ['hushling'] }).errors).toEqual([]);
+    expect(solve(compile(GHOST())).errors).toEqual([]);   // no ghost species ships yet: the sword clears it
+    expect(compile(GHOST()).waves.r1[0].points).toHaveLength(1);
+  });
+  test('a switch door follows its switch; the solution replays hit then open', () => {
+    const d = dungeon('fx_switch', ['###X###', '#.s@..#', '###D###', '#..c..#', '#######'], [['r1', [0, 0, 7, 3]], ['r2', [0, 2, 7, 3]]],
+      { entities: { 'r1:D1': 'switch:r1:s1' }, chests: { 'r2:c1': {} }, solution: [['hit', 'r1:s1'], ['open', 'r2:c1']] });
+    expect(solve(compile(d)).errors).toEqual([]);
+    expect(solve(compile({ ...d, solution: [['open', 'r2:c1']] })).errors).toEqual(['fx_switch: solution step 1 (open r2:c1) is not legal here']);
+  });
+  test('stair warps join levels; a boss door needs the Root Key', () => {
+    const d = { ...dungeon('fx_warp', [], []), levels: {
+      L1: { at: [0, 0], map: ['#######', '#@.^.K#', '###X###', '#.....#', '#..c..#', '##B####', '#.....#', '#######'] },
+      L2: { at: [8, 0], map: ['#####', '#^.$#', '#####'] } },
+    rooms: [{ id: 'r1', level: 'L1', box: [0, 0, 7, 3] }, { id: 'r2', level: 'L1', box: [0, 2, 7, 4] }, { id: 'r3', level: 'L1', box: [0, 5, 7, 3] }, { id: 'r4', level: 'L2', box: [0, 0, 5, 3] }],
+    entities: { 'r1:^1': { pair: 'r4:^1' }, 'r4:^1': { pair: 'r1:^1' } }, chests: { 'r4:$1': { tool: 'lantern' } },
+    solution: [['open', 'r1:K1'], ['warp', 'r1:^1'], ['open', 'r4:$1'], ['warp', 'r4:^1'], ['goto', 'r1:X1'], ['open', 'r2:c1'], ['unlock', 'r2:B1']] };
+    expect(solve(compile(d)).errors).toEqual([]);
+    expect(compile(d).warps).toEqual([{ id: 'r1:^1', pair: 'r4:^1' }, { id: 'r4:^1', pair: 'r1:^1' }]);
+    const noKey = { ...d, levels: { ...d.levels, L1: { ...d.levels.L1, map: d.levels.L1.map.map((s) => s.replace('K', '.')) } }, solution: null };
+    expect(solve(compile(noKey)).errors).toEqual([]);   // the boss door is reachable (rule 1); nothing lies behind it
+  });
+  test('a rule-1 exit behind a locked door with no key, and the state cap', () => {
+    const d = dungeon('fx_shut', ['#######', '#.@...#', '###L###', '#.....#', '###X###'], [['r1', [0, 0, 7, 3]], ['r2', [0, 2, 7, 3]]]);
+    expect(solve(compile(d)).errors).toEqual(['fx_shut: r2:X1 (3,4) unreachable; needs r1:L1 opened', 'fx_shut: r1:L1 (3,2) needs 1 small key, 0 reachable before it']);
+    expect(solve(compile(FX_BLOCKS), { cap: 10 }).errors).toEqual(['fx_blocks: state space over 10']);
+  });
+  test('a drop Pip cannot climb back from is a soft-lock (rule 3)', () => {
+    const d = dungeon('fx_drop', ['###X####', '#@33...#', '#333...#', '#333...#', '########'], [['r1', [0, 0, 8, 5]]]);
+    expect(solve(compile(d)).errors).toEqual(['fx_drop: after a drop to (4,1), r1:X1 (3,0) can no longer be reached']);
+    const stair = dungeon('fx_stair', ['###X####', '#@32...#', '#333...#', '#333...#', '########'], [['r1', [0, 0, 8, 5]]]);
+    expect(solve(compile(stair)).errors).toEqual([]);   // a 2 step back up the floor: a hop
+  });
+  test('a clear door between two wave rooms opens once the near room is cleared', () => {
+    const d = dungeon('fx_twowave', ['###X###', '#..@..#', '#..e..#', '###D###', '#..e..#', '#..c..#', '#######'], [['r1', [0, 0, 7, 4]], ['r2', [0, 3, 7, 4]]],
+      { entities: { 'r1:D1': 'clear' }, chests: { 'r2:c1': {} }, spawns: { r1: [{ wave: 1, species: 'slime', n: 1 }], r2: [{ wave: 1, species: 'slime', n: 1 }] } });
+    expect(solve(compile(d)).errors).toEqual([]);
+  });
+  test('props are used from at most one digit away; Pip pushes a block from its own height', () => {
+    const high = dungeon('fx_high', ['#########', '#@.33333#', '#..bP33.#', '#..33333#', '#.......#', '####D####', '#...c...#', '#########'], [['r1', [0, 0, 9, 6]], ['r2', [0, 5, 9, 3]]],
+      { entities: { 'r1:D1': 'plate:r1:P1' }, chests: { 'r2:c1': {} } });
+    expect(solve(compile(high)).errors).toEqual(['fx_high: r2:c1 (4,6) unreachable; needs r1:D1 opened (plate:r1:P1)']);
+    const ledge = dungeon('fx_ledge', ['#######', '#@.3c.#', '#.....#', '###X###'], [['r1', [0, 0, 7, 4]]], { chests: { 'r1:c1': {} } });
+    expect(solve(compile(ledge)).errors).toEqual([]);   // the chest on the floor is opened from the floor, not the 3
+  });
+  test('the replay opens a chest from a tile Pip can walk back from', () => {
+    // r1:c1 can be opened from the 3 to its west or from the 2 to its east, which Pip reaches only by dropping off the 5
+    const d = dungeon('fx_replay', ['#X#######', '#@33452##', '#3333c22#', '#########'], [['r1', [0, 0, 9, 4]]],
+      { chests: { 'r1:c1': {} }, solution: [['open', 'r1:c1'], ['goto', 'r1:X1']] });
+    const r = solve(compile(d));
+    expect(r.errors.filter((e) => e.includes('solution'))).toEqual([]);
+    expect(r.errors).toEqual(['fx_replay: after a drop to (6,1), r1:X1 (1,0) can no longer be reached']);
+  });
+  test('lit doors open by kindling; plates: needs every plate; a p plate shows its key while Pip can stand on it', () => {
+    const lit = dungeon('fx_lit', ['###X###', '#l.@.$#', '###D###', '#..c..#', '#######'], [['r1', [0, 0, 7, 3]], ['r2', [0, 2, 7, 3]]],
+      { entities: { 'r1:D1': 'lit:[r1:l1]' }, chests: { 'r1:$1': { tool: 'lantern' }, 'r2:c1': {} }, solution: [['open', 'r1:$1'], ['kindle', 'r1:l1'], ['open', 'r2:c1']] });
+    expect(solve(compile(lit)).errors).toEqual([]);
+    expect(solve(compile({ ...lit, chests: { 'r2:c1': {} }, solution: null })).errors).toEqual(['fx_lit: r2:c1 (3,3) unreachable; needs r1:D1 opened (lit:[r1:l1])']);
+    const plates = dungeon('fx_plates', ['###X###', '#P.@.P#', '#.b.b.#', '#.....#', '###D###', '#..c..#', '#######'], [['r1', [0, 0, 7, 5]], ['r2', [0, 4, 7, 3]]],
+      { entities: { 'r1:D1': 'plates:[r1:P1,r1:P2]' }, chests: { 'r2:c1': {} }, solution: [['push', 'r1:b1', 'N'], ['push', 'r1:b1', 'W'], ['push', 'r1:b2', 'N'], ['push', 'r1:b2', 'E'], ['open', 'r2:c1']] });
+    expect(solve(compile(plates)).errors[0] ?? '').not.toContain('solution');
+    const key = dungeon('fx_pkey', ['###X###', '#p.@.k#', '###L###', '#..c..#', '#######'], [['r1', [0, 0, 7, 3]], ['r2', [0, 2, 7, 3]]],
+      { entities: { 'r1:k1': 'plate:r1:p1' }, chests: { 'r2:c1': {} }, solution: [['goto', 'r1:p1'], ['take', 'r1:k1'], ['unlock', 'r1:L1'], ['open', 'r2:c1']] });
+    expect(solve(compile(key)).errors).toEqual([]);
+  });
+  test('a reset lever undoes a trap: fx_corner with a lever passes', () => {
+    const map = FX_CORNER.levels.L1.map.map((s, r) => (r === 3 ? '#....r#' : s));
+    expect(solve(compile({ ...FX_CORNER, levels: { L1: { ...FX_CORNER.levels.L1, map } } })).errors).toEqual([]);
+  });
+});

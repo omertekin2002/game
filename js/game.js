@@ -413,7 +413,12 @@ export class Game {
     });
   }
   /** gameplay pitch at session start / respawn: level in FP, slightly down in TP (RULINGS default −6°) */
-  defaultPitch() { return this.view.mode === 'tp' ? (TV.tpPitch * Math.PI) / 180 : 0; }
+  /** the look pitch a spawn, a wake-up or a cut starts at: TP's default (S-050: the room camera's in an interior palette), FP level */
+  defaultPitch() {
+    if (this.view.mode !== 'tp') return 0;
+    const P = this.world && this.world.palette;
+    return ((P && P.interior ? TV.interior.pitch : TV.tpPitch) * Math.PI) / 180;
+  }
   /** title screen (boot and Save & Quit) */
   showTitle() {
     this.state = 'title';
@@ -625,7 +630,8 @@ export class Game {
         const R = this.regions[r], key = this.visitKey(r);
         if (!R) return;
         const seen = !!this.S.visited[key];
-        if (!first || !seen || this.regionCard) this.ui.showBanner(R.name, R.sub);   // regionCard: the realm was just entered
+        // regionCard: the realm was just entered. S-050: a region with card false (a dungeon room) shows none
+        if (R.card !== false && (!first || !seen || this.regionCard)) this.ui.showBanner(R.name, R.sub);
         this.regionCard = false;
         this.S.visited[key] = true;
         this.updateMusic();

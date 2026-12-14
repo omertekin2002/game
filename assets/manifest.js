@@ -90,6 +90,10 @@ window.ASSET_MANIFEST = {
     cobble_hd: { src: 'assets/textures/cobble_hd.jpg', lo: 'assets/textures/cobble_hd_lo.jpg' },
     planks_hd: { src: 'assets/textures/planks_hd.jpg', lo: 'assets/textures/planks_hd_lo.jpg' },
     cliff_hd: { src: 'assets/textures/cliff_hd.jpg', lo: 'assets/textures/cliff_hd_lo.jpg' },
+    // S-051 the interior kit's wall and floor sets (seamless, one repeat per 2 m; js/props-interior.js)
+    wall_stone_hd: { src: 'assets/textures/wall_stone_hd.webp', lo: 'assets/textures/wall_stone_hd_lo.webp' },
+    wall_brick_hd: { src: 'assets/textures/wall_brick_hd.webp', lo: 'assets/textures/wall_brick_hd_lo.webp' },
+    wall_moss_hd: { src: 'assets/textures/wall_moss_hd.webp', lo: 'assets/textures/wall_moss_hd_lo.webp' },
     // first-person conversion art (see docs/ARCHITECTURE.md §14 for the loader rules)
     stars: { src: 'assets/textures/stars.webp' },                                  // seamless RGBA star field (night dome)
     fx_atlas: { src: 'assets/textures/fx_atlas.webp', lo: 'assets/textures/fx_atlas_lo.webp', atlas: 'assets/textures/fx_atlas.json', loAtlas: 'assets/textures/fx_atlas_lo.json', wrap: 'clamp' },
@@ -125,6 +129,8 @@ window.ASSET_MANIFEST = {
     reason_tally: { src: 'assets/sprites/reason_tally.webp' },             // S-004: the chalk tally on the lighthouse door (drawn on a 0.5 × 0.7 m quad: authored 1.4× wide)
     decal_snow_cradle: { src: 'assets/sprites/decal_snow_cradle.webp' },   // S-004: the hollow of Frostbun's snow cradle (seen from above)
     tree_blossom_cluster: { src: 'assets/sprites/tree_blossom_cluster.webp' },   // S-009: the blossom card of the Great Tree's seed boughs
+    card_fx_torchflame: { src: 'assets/sprites/card_fx_torchflame.webp', frames: 6, fps: 10 },   // S-051: the torch flame, six 128 × 256 frames in a row
+    decal_plate: { src: 'assets/sprites/decal_plate.webp' },   // S-051: the pressure plate's top (seen from above)
   },
   models: {
     hero: { src: 'assets/models/hero.glb', height: 1.0 },
@@ -150,6 +156,35 @@ window.ASSET_MANIFEST = {
     // docs/roadmap/bible/atlas-home.md #placeThorns and the S-013 PR lands here; the ring keeps its 1.9 m collider):
     // thornvine_ring: { src: 'assets/models/thornvine_ring.glb', height: 1.1 },
     // home_gem_pouch: { src: 'assets/models/home_gem_pouch.glb', height: 0.5 },
+    // S-051 the interior kit (code-built in js/props-interior.js <piece>Parts until a GLB from the ART BRIEF in
+    // docs/roadmap/bible/dungeons.md#kit lands here; height = the piece's in-game height in m):
+    // int_wall: { src: 'assets/models/int_wall.glb', height: 3.2 },
+    // int_wall_corner: { src: 'assets/models/int_wall_corner.glb', height: 3.4 },
+    // int_arch: { src: 'assets/models/int_arch.glb', height: 3.2 },
+    // int_door_leaf: { src: 'assets/models/int_door_leaf.glb', height: 2.5 },
+    // int_door_locked: { src: 'assets/models/int_door_locked.glb', height: 2.5 },
+    // int_door_boss: { src: 'assets/models/int_door_boss.glb', height: 3.0 },
+    // int_door_glowbud: { src: 'assets/models/int_door_glowbud.glb', height: 2.6 },
+    // int_pillar: { src: 'assets/models/int_pillar.glb', height: 3.2 },
+    // int_stairs: { src: 'assets/models/int_stairs.glb', height: 0.6 },
+    // int_torch: { src: 'assets/models/int_torch.glb', height: 2.3 },
+    // int_lantern_wall: { src: 'assets/models/int_lantern_wall.glb', height: 2.6 },
+    // int_brazier: { src: 'assets/models/int_brazier.glb', height: 0.9 },
+    // int_crate: { src: 'assets/models/int_crate.glb', height: 1.0 },
+    // int_barrel: { src: 'assets/models/int_barrel.glb', height: 1.0 },
+    // int_block: { src: 'assets/models/int_block.glb', height: 1.9 },
+    // int_plate: { src: 'assets/models/int_plate.glb', height: 0.1 },
+    // int_switch: { src: 'assets/models/int_switch.glb', height: 1.3 },
+    // int_key_small: { src: 'assets/models/int_key_small.glb', height: 0.16 },
+    // int_key_big: { src: 'assets/models/int_key_big.glb', height: 0.3 },
+    // int_chest_small: { src: 'assets/models/int_chest_small.glb', height: 0.8 },
+    // int_chest_big: { src: 'assets/models/int_chest_big.glb', height: 1.05 },
+    // int_cracked_floor: { src: 'assets/models/int_cracked_floor.glb', height: 0.02 },
+    // int_rubble: { src: 'assets/models/int_rubble.glb', height: 0.5 },
+    // int_lever: { src: 'assets/models/int_lever.glb', height: 1.1 },
+    // int_sign: { src: 'assets/models/int_sign.glb', height: 2.3 },
+    // int_pedestal_root: { src: 'assets/models/int_pedestal_root.glb', height: 0.8 },
+    // int_stair_warp: { src: 'assets/models/int_stair_warp.glb', height: 0.1 },
   },
   ui: {
     title: { src: 'assets/ui/title.jpg' },
@@ -196,6 +231,9 @@ window.ASSET_MANIFEST = {
     // js/hud/icons.js; fallback: each caller's glyph) and its cover painting (js/hud/journal.js; fallback: the CSS spread)
     icons_journal: { src: 'assets/ui/icons_journal.webp', atlas: 'assets/ui/icons_journal.json' },
     ui_journal_cover: { src: 'assets/ui/ui_journal_cover.webp' },
+    // S-052b the item icons' atlas (8 × 6 cells of 128² when whole; a row per sheet of 8, appended with pack_atlas.py
+    // --append, so cells never move): row 4, keys and dungeon, came first. Read as 'icons_items:<cell>' (js/hud/icons.js)
+    icons_items: { src: 'assets/ui/icons_items.webp', atlas: 'assets/ui/icons_items.json' },
     // S-046 the Bestiary's painted cards (384², core; js/hud/journal-best.js; fallback: a cream disc with the sprite)
     card_slime: { src: 'assets/ui/cards/card_slime.webp' },
     card_mushroom: { src: 'assets/ui/cards/card_mushroom.webp' },

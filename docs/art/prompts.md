@@ -22,6 +22,12 @@ art-audio.md §1.1, copied exactly; the kind suffix follows it, then the subject
 | <a id="card_boss_crab"></a>`card_boss_crab` | S-046 | Gemini 4 Neon in T3 (Antigravity `generate_image`, the fallback generator as in S-037b), 1024² PNG | Preamble<br><br>A storybook field-guide painting of one creature in its home, the creature centred and filling 60 % of the frame, soft vignette background of its land, friendly pose.<br><br>Captain Pinch: a big red crab #d9483b in a small navy pirate captain's hat with an anchor badge, barnacles on the shell, one claw raised in salute, on a rocky shore under a lighthouse. Palette: #d9483b #2f3f6a #f6e6c4 #7fd3d0. | [the card command below](#cards-command) (Lanczos to 384², webp q 82, method 6): 19 KB | 2026-12-06 |
 | <a id="card_boss_frost"></a>`card_boss_frost` | S-046 | Gemini 4 Neon in T3 (Antigravity `generate_image`, the fallback generator as in S-037b), 1024² PNG | Preamble<br><br>A storybook field-guide painting of one creature in its home, the creature centred and filling 60 % of the frame, soft vignette background of its land, friendly pose.<br><br>Frostbun: a huge fluffy white rabbit guardian with icicle-tipped ears #ffffff, pale blue ice crystals in the fur #9fdcff, a cross sleepy face with a frosty breath puff, sitting in a snow nest on a mountain summit. Palette: #ffffff #9fdcff #e6eef8 #f6b6c8. | [the card command below](#cards-command) (Lanczos to 384², webp q 82, method 6): 26 KB | 2026-12-06 |
 
+| <a id="wall_stone_hd"></a>`wall_stone_hd` (+ `lo`) | S-051 | Gemini 4 Neon in T3 (Antigravity `generate_image`, the fallback generator: the GPT Sol request through the T3 Codex proxy failed with 429 Too Many Requests), 1024² (a JPEG saved as PNG) | Preamble<br><br>A flat top-down texture swatch filling the whole square edge to edge, even lighting, no perspective, no horizon, no single focal object, no vignette, small repeating detail about one tenth of the image wide, suitable for seamless tiling.<br><br>Rounded soft fieldstones of warm grey and lilac fitted in a wall with pale mortar, gentle moss in a few cracks. Palette: #b8b0b8 #8f8598 #d9d2c3 #8fae6a. | `python3 -I tools/make_seamless.py raw/wall_stone.png work/wall_stone_hd.png --size 1024 --band 0.22`, the same at `--size 512` to `work/wall_stone_hd_lo.png`, then [the kit tile command below](#kit-tiles-command) (the webp one-liner with a light Gaussian blur first: the gouache grain did not fit at q 74 unblurred, and the step's 520 KB core cap needs the sets under 96 / 35 KB): `_hd` blur 1.0 q 74: 94.6 KB; `lo` blur 0.9 q 76: 33.3 KB; 3 × 3 contact checked, no seam | 2026-12-14 |
+| <a id="wall_brick_hd"></a>`wall_brick_hd` (+ `lo`) | S-051 | Gemini 4 Neon in T3 (Antigravity `generate_image`, the fallback generator: the GPT Sol request through the T3 Codex proxy failed with 429 Too Many Requests), 1024² (a JPEG saved as PNG) | Preamble<br><br>A flat top-down texture swatch filling the whole square edge to edge, even lighting, no perspective, no horizon, no single focal object, no vignette, small repeating detail about one tenth of the image wide, suitable for seamless tiling.<br><br>Old rounded bricks in warm terracotta and honey colours, uneven soft edges, pale mortar. Palette: #c98b4b #b5674c #e8c89a #6f5a44. | `python3 -I tools/make_seamless.py raw/wall_brick.png work/wall_brick_hd.png --size 1024 --band 0.22`, the same at `--size 512` to `work/wall_brick_hd_lo.png`, then [the kit tile command below](#kit-tiles-command) (the webp one-liner with a light Gaussian blur first: the gouache grain did not fit at q 74 unblurred, and the step's 520 KB core cap needs the sets under 96 / 35 KB): `_hd` blur 0.8 q 74: 93.1 KB; `lo` blur 0.7 q 74: 33.5 KB; 3 × 3 contact checked, no seam | 2026-12-14 |
+| <a id="wall_moss_hd"></a>`wall_moss_hd` (+ `lo`) | S-051 | Gemini 4 Neon in T3 (Antigravity `generate_image`, the fallback generator: the GPT Sol request through the T3 Codex proxy failed with 429 Too Many Requests), 1024² (a JPEG saved as PNG) | Preamble<br><br>A flat top-down texture swatch filling the whole square edge to edge, even lighting, no perspective, no horizon, no single focal object, no vignette, small repeating detail about one tenth of the image wide, suitable for seamless tiling.<br><br>Stone floor thickly covered with soft green moss and tiny clover, a few flat stones peeking through. Palette: #6f9a4a #8fae6a #b8b0b8 #4a6a3a. | `python3 -I tools/make_seamless.py raw/wall_moss.png work/wall_moss_hd.png --size 1024 --band 0.22`, the same at `--size 512` to `work/wall_moss_hd_lo.png`, then [the kit tile command below](#kit-tiles-command) (the webp one-liner with a light Gaussian blur first: the gouache grain did not fit at q 74 unblurred, and the step's 520 KB core cap needs the sets under 96 / 35 KB): `_hd` blur 1.0 q 76: 95.2 KB; `lo` blur 0.7 q 74: 33.1 KB; 3 × 3 contact checked, no seam | 2026-12-14 |
+| <a id="card_fx_torchflame"></a>`card_fx_torchflame` | S-051 | Gemini 4 Neon in T3 (Antigravity `generate_image`, the fallback generator: the GPT Sol request through the T3 Codex proxy failed with 429 Too Many Requests), 1344 × 756 | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects. A grid of 6 animation frames of the same element, equal cells, left to right, all six frames in one single row.<br><br>a soft rounded cartoon flame, warm orange and gold, six animation frames of a gentle flicker | white-key one-liner → `raw/torch_a.png`; the six flames were not centred in equal cells, so `process_strip.py`'s grid cut them: `python3 -I tools/slice_sheet.py raw/torch_a.png work/flame/ --alpha 40 --down 4 --grow 3 --min 2000` (six parts) → [the strip command below](#flame-strip-command) (each part trimmed, all scaled by one factor to fit 124 × 252, bottom-aligned and centred in a 128 × 256 frame) → 768 × 256 webp q 85: 27 KB | 2026-12-14 |
+| <a id="decal_plate"></a>`decal_plate` | S-051 | Gemini 4 Neon in T3 (Antigravity `generate_image`, the fallback generator: the GPT Sol request through the T3 Codex proxy failed with 429 Too Many Requests), 1024² | Preamble<br><br>A single flat motif painted as if inlaid in stone, centred, symmetric where possible, on a plain pure white background, no perspective.<br><br>a round stone pressure plate with a raised leaf emblem, seen from above. Palette: #d9d2c3 #8fae6a #7fb6c9. | white-key one-liner → `python3 -I tools/slice_sheet.py raw/decal_plate_a.png work/decal/ --alpha 40 --down 4 --grow 3 --min 2000` (one part) → `python3 -I tools/export_sprites.py work/decal/ work/decal/out part_00=decal_plate:252` → webp q 85: 18 KB | 2026-12-14 |
+| <a id="icons_items"></a>`icons_items` (row 4) | S-052b | GPT Sol (Codex `image_gen.imagegen`), 1774 × 887 PNG (its size for a wide ask; 2048 × 1366 was asked) | Preamble<br><br>A grid sheet of 8 separate small game icons, each centred in its own equal cell with wide white gaps between cells, same scale and lighting, plain pure white background. Lay them out as a 4 × 2 grid (4 icons per row, two rows), each a single small game icon of one object, bold simple shape readable at 32 pixels, thick soft dark-brown outline, two-tone shading, no shadow.<br><br>The eight objects listed, in that order, left to right then top to bottom: a little brass key with a leaf bow; the Root Key: a brass key whose bow is a twist of tree root curled into a spiral; a folded paper map; the Chime Stone: a smooth round blue-grey pebble with a tiny brass bell set into it and a soft star-shaped glow; a ship's bell, polished #c9a24a; a frilly pink hanky with a rosette, no text; a soft cream hanky with a blue spiral embroidered; a cinnamon bun. Palette: #c9a24a #7fb6c9 #f6a6c0 #c98b4b. | White key limited to the background (the plain one-liner would make the cream hanky and the map's paper translucent): the near-white pixels (r+g+b ≥ 744) connected to the sheet's edge (flood-filled from the corners), that region grown 2 px (5 px max filter), alpha = clamp((720 − (r+g+b)) / 60, 0, 1) inside it and 1 elsewhere, RGB un-premultiplied toward the paint inside it → `python3 -I tools/slice_sheet.py raw/icons_items_r4_a.png work/ii/ --alpha 40 --down 4 --grow 3 --min 2000` (8 parts) → `python3 -I tools/export_sprites.py work/ii work/ii/out part_00=key_small:120 part_01=key_boss:120 part_02=map_dungeon:120 part_03=compass:120 part_04=ships_bell:120 part_05=hanky_miso:120 part_06=hanky_shellby:120 part_07=bun:120` → `python3 -I tools/pack_atlas.py assets/ui/icons_items.webp assets/ui/icons_items.json 128 128 8 key_small=work/ii/out/key_small.png key_boss=work/ii/out/key_boss.png map_dungeon=work/ii/out/map_dungeon.png compass=work/ii/out/compass.png ships_bell=work/ii/out/ships_bell.png hanky_miso=work/ii/out/hanky_miso.png hanky_shellby=work/ii/out/hanky_shellby.png bun=work/ii/out/bun.png` (the first row of the sheet; later rows use `--append assets/ui/icons_items.json`) → 1024 × 128 webp q 85: 46 KB | 2026-12-14 |
 ## Procedural commands
 
 <a id="sandbox_lilac_hd-command"></a>`sandbox_lilac_hd` (S-029a):
@@ -53,4 +59,42 @@ for f in sys.argv[1:]:
     k = os.path.basename(f)[:-4]
     Image.open(f).convert('RGB').resize((384, 384), Image.LANCZOS).save('assets/ui/cards/' + k + '.webp', 'WEBP', quality=82, method=6)
 " raw/card_*.png
+```
+
+<a id="kit-tiles-command"></a>The S-051 wall sets, run from the repo root with the seamless PNGs in `work/` (outside the repo): each file gets
+the lightest Gaussian blur (from 0.6 px for `_hd`, 0.4 px for `lo`, in 0.1 px steps) and the highest webp quality (82
+down to 74 in steps of 2) that fits under 96,000 / 35,000 bytes (the step's core cap, below the 110 / 40 KB limits):
+
+```sh
+python3 -I -c "
+import io, sys
+from PIL import Image, ImageFilter
+def fit(src, cap, blur0):
+    for blur in [blur0 + 0.1 * i for i in range(14)]:
+        x = src.filter(ImageFilter.GaussianBlur(blur))
+        for q in range(82, 73, -2):
+            b = io.BytesIO(); x.save(b, 'WEBP', quality=q, method=6)
+            if len(b.getvalue()) <= cap: return b.getvalue()
+    raise SystemExit('cannot fit')
+for n in ['wall_stone', 'wall_brick', 'wall_moss']:
+    for suf, cap, b0 in [('_hd', 96000, 0.6), ('_hd_lo', 35000, 0.4)]:
+        open('assets/textures/' + n + suf + '.webp', 'wb').write(fit(Image.open('work/' + n + suf + '.png').convert('RGB'), cap, b0))
+"
+```
+
+<a id="flame-strip-command"></a>`card_fx_torchflame` (S-051), from the six parts `slice_sheet.py` wrote:
+
+```sh
+python3 -I -c "
+import glob
+from PIL import Image
+ims = [Image.open(p).convert('RGBA') for p in sorted(glob.glob('work/flame/part_*.png'))]
+ims = [im.crop(im.getbbox()) for im in ims]
+k = min(124 / max(i.size[0] for i in ims), 252 / max(i.size[1] for i in ims))
+strip = Image.new('RGBA', (128 * 6, 256), (0, 0, 0, 0))
+for f, im in enumerate(ims):
+    im = im.resize((round(im.size[0] * k), round(im.size[1] * k)), Image.LANCZOS)
+    strip.paste(im, (f * 128 + (128 - im.size[0]) // 2, 254 - im.size[1]), im)
+strip.save('assets/sprites/card_fx_torchflame.webp', quality=85, method=6)
+"
 ```

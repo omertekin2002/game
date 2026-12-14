@@ -1,0 +1,179 @@
+// The dungeon puzzle rules (S-052, ENGINE F23 part 1; docs/roadmap/bible/dungeons.md#entities, #state): what a door, a
+// small key and a plate do, from the save (S.dungeons[id], R12 of docs/roadmap/steps/M05-M08.md) and the live state.
+// Pure: no Three.js, DOM or storage, so `bun test` runs it (tests/dungeon-puzzle.test.js). js/dungeon-mod.js calls these
+// every step and draws the result; the conditions themselves are S-049's doorOpen (js/realms/dungeon-compile.js).
+//  - A door `D` opens on its condition. `plate` / `plates` / `switch` doors (and `always`, a decor door that opens on
+//    approach) follow their trigger live; any other condition (`clear`, `lit`, `boss`, `flag`) opens it for good
+//    (S.dungeons[id].open[ent] = true). A locked door `L` and the boss door `B` are open only once unlocked (open[ent]).
+//  - A small key `k` shows while its condition holds (default `always`) and until it is taken (open[ent] = true: taken
+//    for good, so a Continue never offers it twice).
+//  - A plate `p` is down while Pip (a circle of r 0.32 m) or a block overlaps its tile centre ± 0.8 m; a hold plate `P`
+//    only under a block. Plates are never saved.
+//  - Waves (S-052b; dungeons.md R5): a room's `spawns` run wave by wave (wavePlan), at most WAVE_ALIVE alive at once.
+//    While a room's wave is live, its `clear` doors not yet opened for good, and any door beside it whose entity says
+//    `seal: true`, are sealed (doorSealed). The rooms cleared this visit feed the `clear` condition; a `clear` door that
+//    opened stays open (for good), so a later visit's wave never seals it again.
+//  - The map card in a dungeon (S-052b; dungeons.md R8): mapModel(c, half, D, chests) → what to draw, from the save.
+import { doorOpen, TILE, WALL, DOOR } from './realms/dungeon-compile.js';
+
+export const PLATE_HALF = 0.8, PIP_R = 0.32, KEY_REACH = 0.9, PLATE_DY = 0.5, DOOR_NEAR = 4;
+/** the condition kinds that open a door for good (the rest follow their trigger live) */
+export const FOR_GOOD = ['clear', 'lit', 'boss', 'flag'];
+const LIVE = ['plate', 'plates', 'switch'];
+const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+const kinds = (w) => (w == null ? [] : Array.isArray(w) ? w.flatMap(kinds) : [String(w).split(':')[0]]);
+
+/** S.dungeons[id] (a new empty entry when `make`, else null when there is none) */
+export function dstate(S, id, make = false) {
+  if (!S) return null;
+  const all = isObj(S.dungeons) ? S.dungeons : make ? (S.dungeons = {}) : null;
+  if (!all) return null;
+  if (isObj(all[id])) return all[id];
+  return make ? (all[id] = {}) : null;
+}
+/** set a for-good mark (`open`, `lit`, `rooms`) on dungeon id's state → true when it is new */
+export function mark(S, id, field, key) {
+  const D = dstate(S, id, true), m = isObj(D[field]) ? D[field] : (D[field] = {});
+  if (m[key] === true) return false;
+  m[key] = true;
+  return true;
+}
+/** is entity id opened (or taken) for good? */
+export const isOpen = (D, id) => !!(D && isObj(D.open) && D.open[id] === true);
+
+/** does a met condition `when` open its door for good? (no live atom, and at least one for-good one) */
+export function forGood(when) {
+  const k = kinds(when);
+  return k.length > 0 && !k.some((x) => LIVE.includes(x)) && k.some((x) => FOR_GOOD.includes(x));
+}
+
+/** the doorOpen query for an entity: live.plate(id) (a plate down now), switches from D.state (S-053), lanterns from
+ *  D.lit, live.clear(ent) (the waves beside it cleared), boss = the dungeon done, flags from S.flags */
+export function query(D, S, live, ent = null) {
+  const st = D && isObj(D.state) ? D.state : {}, lit = D && isObj(D.lit) ? D.lit : {}, F = S && isObj(S.flags) ? S.flags : {};
+  return {
+    plate: (id) => !!(live && live.plate && live.plate(id)),
+    switch: (id) => st[id] === true,
+    lit: (id) => lit[id] === true,
+    clear: () => !!(live && live.clear ? live.clear(ent) : false),
+    boss: () => !!(D && D.done === true),
+    flag: (name) => !!F[name],
+  };
+}
+
+/** should door entity e be open now? near: Pip within DOOR_NEAR m (an `always` door opens on approach) */
+export function doorWants(e, D, q, near = false) {
+  if (isOpen(D, e.id)) return true;
+  if (e.glyph === 'L' || e.glyph === 'B') return false;
+  if (e.when == null || e.when === 'always') return !!near;
+  return doorOpen(e.when, q);
+}
+
+/** is small key entity e out (its condition holds and it is not taken)? */
+export function keyShown(e, D, q) {
+  return !isOpen(D, e.id) && doorOpen(e.when ?? 'always', q);
+}
+
+/** does a circle (cx, cz, r) overlap the square (x, z) ± h? */
+export function circleBox(cx, cz, r, x, z, h) {
+  const dx = Math.max(Math.abs(cx - x) - h, 0), dz = Math.max(Math.abs(cz - z) - h, 0);
+  return dx * dx + dz * dz < r * r;
+}
+/** is plate entity e down? pip: { x, y, z } or null (a hold plate `P` ignores Pip); blocks: [{ x, z }] (S-053) */
+export function plateDown(e, pip, blocks = []) {
+  for (const b of blocks) if (Math.abs(b.x - e.x) < PLATE_HALF && Math.abs(b.z - e.z) < PLATE_HALF) return true;
+  if (e.glyph !== 'p' || !pip) return false;
+  return Math.abs((pip.y ?? e.y) - e.y) < PLATE_DY && circleBox(pip.x, pip.z, PIP_R, e.x, e.z, PLATE_HALF);
+}
+
+/** a dungeon's puzzle state for G.debug.dungeon.state(): the save's entry (a copy), the dungeon's opened chests
+ *  (S.chests['<id>:<ent>']), and the live doors and plates */
+export function snapshot(S, id, live = {}) {
+  const D = dstate(S, id), pre = id + ':';
+  const chests = {};
+  for (const k of Object.keys((S && S.chests) || {})) if (k.startsWith(pre) && S.chests[k]) chests[k.slice(pre.length)] = true;
+  return { id, save: D ? structuredClone(D) : {}, chests, doors: { ...(live.doors || {}) }, plates: { ...(live.plates || {}) }, keys: { ...(live.keys || {}) } };
+}
+
+// ------------------------------------------------------------------ S-052b: waves
+/** at most this many of a room's wave enemies alive at once (R5, the shipped rule) */
+export const WAVE_ALIVE = 4;
+/** how far apart the enemies of a wave that share a spawn point stand (m) */
+export const WAVE_SPREAD = 0.8;
+
+/** a room's compiled waves (c.waves[room]: [{ wave, species, n, at, points }]) → its waves in order, each the list of
+ *  its spawns [{ species, x, z }]: n per entry, over its points in turn (a point used again: a step around it) */
+export function wavePlan(list) {
+  const by = new Map();
+  for (const w of list || []) {
+    const k = Number.isFinite(w.wave) ? w.wave : 1, pts = w.points && w.points.length ? w.points : null;
+    if (!pts || !w.species) continue;
+    if (!by.has(k)) by.set(k, []);
+    const out = by.get(k), n = Math.max(0, Math.floor(w.n ?? 1));
+    for (let i = 0; i < n; i++) {
+      const p = pts[i % pts.length], ring = Math.floor(i / pts.length), a = ring * 2.4;
+      out.push({ species: w.species, x: p.x + (ring ? Math.sin(a) * WAVE_SPREAD : 0), z: p.z + (ring ? Math.cos(a) * WAVE_SPREAD : 0) });
+    }
+  }
+  return [...by.keys()].sort((a, b) => a - b).map((k) => by.get(k)).filter((g) => g.length);
+}
+
+/** is door entity e sealed by a live wave? beside: the rooms it joins; live: the room ids whose wave is live. A `clear`
+ *  door seals until it has opened for good; a `seal: true` door (the way in) seals whatever its own state */
+export function doorSealed(e, D, beside, live) {
+  if (!live || !live.size || !(beside || []).some((r) => live.has(r))) return false;
+  if (e.seal === true) return true;
+  return kinds(e.when).includes('clear') && !isOpen(D, e.id);
+}
+/** can door entity e ever be sealed in dungeon c (a `clear` or `seal: true` door beside a room with waves)? */
+export function canSeal(e, c, beside) {
+  if (!(e.seal === true || kinds(e.when).includes('clear'))) return false;
+  return (beside || []).some((r) => c.waves && c.waves[r] && c.waves[r].length);
+}
+
+// ------------------------------------------------------------------ S-052b: the map card
+/** door colours by glyph with the map (dungeons.md R8; the step's palette): locked, boss, glowbud, any other */
+export const MAP_DOOR = { L: '#c9a24a', B: '#c2563f', g: '#ffcf7a' }, MAP_DOOR_PLAIN = '#8a6a4a';
+export const MAP_ROOM = '#f3e6c4', MAP_WALL = '#7a5236';
+const CHESTS = 'c&%K$H';
+
+/** what the dungeon map card draws (pure; world metres, the tile's centre): c the compiled dungeon (W.dungeon), half
+ *  the World's half size, D its save entry (S.dungeons[id] or null), chests S.chests, id the dungeon's id.
+ *  → { rooms: [{ id, cells: [[x, z]] }] (visited ones; every room with the map), walls: [[x, z]] (the wall tiles
+ *  beside a room drawn), doors: [{ id, x, z, colour }] (beside a room drawn; coloured by kind with the map, else plain),
+ *  stars: [{ id, x, z }] (with the Chime Stone: the unopened chests but the Root Key's), gold: [{ id, x, z }] (with it:
+ *  the unopened Root Key chest), spiral: { x, z } | null (with it: the boss room's centre: the room holding `M`, else
+ *  the one behind the boss door), map, compass } */
+export function mapModel(c, half, D, chests = {}, id = c && c.id) {
+  const T = c.tiles, xz = (t) => [(t % T.w) * TILE + 1 - half, Math.floor(t / T.w) * TILE + 1 - half];
+  const map = !!(D && D.map === true), compass = !!(D && D.compass === true);
+  const seen = (R) => map || !!(D && isObj(D.rooms) && D.rooms[R.id] === true);
+  const shown = new Set(), rooms = [];
+  c.rooms.forEach((R, i) => { if (seen(R)) { shown.add(i); rooms.push({ id: R.id, cells: R.cells.map(xz) }); } });
+  const walls = [], doors = [], wallSeen = new Set();
+  const byTile = new Map(Object.values(c.ents).map((e) => [e.t, e]));
+  for (const ri of shown) for (const t of c.rooms[ri].cells) {
+    for (const u of [t - T.w - 1, t - T.w, t - T.w + 1, t - 1, t + 1, t + T.w - 1, t + T.w, t + T.w + 1]) {
+      if (u < 0 || u >= T.g.length || wallSeen.has(u)) continue;
+      if (T.cls[u] === WALL) { wallSeen.add(u); walls.push(xz(u)); }
+      else if (T.cls[u] === DOOR) {
+        wallSeen.add(u);
+        const e = byTile.get(u), g = e ? e.glyph : '';
+        doors.push({ id: e ? e.id : null, x: xz(u)[0], z: xz(u)[1], colour: map ? MAP_DOOR[g] || MAP_DOOR_PLAIN : MAP_DOOR_PLAIN });
+      }
+    }
+  }
+  const stars = [], gold = [];
+  let spiral = null;
+  if (compass) {
+    for (const e of Object.values(c.ents)) {
+      if (!CHESTS.includes(e.glyph) || (chests && chests[id + ':' + e.id])) continue;
+      (e.glyph === 'K' ? gold : stars).push({ id: e.id, x: e.x, z: e.z });
+    }
+    const E = Object.values(c.ents), M = E.find((e) => e.glyph === 'M'), B = E.find((e) => e.glyph === 'B');
+    let R = M ? c.rooms.find((r) => r.id === M.room) : null;
+    if (!R && B) R = c.rooms.find((r) => r.id !== B.room && r.cells.some((t) => [B.t - T.w, B.t + 1, B.t + T.w, B.t - 1].includes(t))) || null;
+    if (R) spiral = { x: R.centre.x, z: R.centre.z };
+  }
+  return { rooms, walls, doors, stars, gold, spiral, map, compass };
+}

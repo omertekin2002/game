@@ -189,3 +189,17 @@ test('?noaudio=1: the stub has every S-028 call as a no-op', () => {
   expect(S.check('village')).toEqual([]);
   expect(warns).toEqual([]);
 });
+
+test('audio never draws from Math.random (#184: the tests seed it for the simulation)', () => {
+  // what sounds is decided on the audio clock (wall time), so draws from Math.random moved the seeded stream by a
+  // different count each run; the engine has its own generator. (No AudioContext here: this covers load and the data API)
+  const box = { console: { warn() {}, log() {}, error() {} }, setTimeout, clearTimeout, setInterval, clearInterval };
+  vm.createContext(box);
+  vm.runInContext('var __draws = 0, __r = Math.random; Math.random = function () { __draws++; return __r(); };', box);
+  vm.runInContext(SRC, box);
+  const A = box.G.audio;
+  for (const name of SHIPPED) A.check(name);
+  A.addTrack('sandbox', SANDBOX);
+  expect(box.__draws).toBe(0);
+  expect(SRC).not.toMatch(/Math\.random\s*\(/);
+});

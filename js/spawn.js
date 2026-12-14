@@ -50,7 +50,7 @@ export const SpawnMixin = {
     this.spawnT -= dt;
     if (this.spawnT <= 0 && this.playing && !this.fight) { this.spawnT = 1.3; trySpawnEnemy(this); }
     for (const e of this.enemies) {
-      if (e.minion) continue;
+      if (e.minion || e.homeRoom != null) continue;   // S-052b: a dungeon wave's enemy stays until it poofs
       const d = len2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z);
       if (d > TC.despawnFar || (d > CFG.despawnDist && !inViewCone(this, e.pos.x, e.pos.z, TC.despawnCone))) { e.remove(); e.removed = true; }
     }

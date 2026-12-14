@@ -33,6 +33,8 @@ import { combat as TC, view as TV } from './tune.js';
 import { STEP } from './clock.js';
 import { GATES, gateFlag } from './gates.js';
 import { REALMS } from './realms/index.js';
+import { ENTRANCE_KINDS } from './realms/place.js';
+import { t as text } from './text/index.js';
 import { paramsOf } from './ai/index.js';
 
 const _v = new THREE.Vector3(), _q = new THREE.Vector3(), _hb = {}, _aim = {}, _probe = {}, _kd = { x: 0, z: 0 }, _near = [], _cuts = [];
@@ -156,11 +158,18 @@ export function hudFields(e) {
 }
 
 /** where Pip wakes after "Pip got dizzy!" (docs/roadmap/bible/systems.md#dizzy-rules) → { x, z, facing, spawn, toast }:
- *  home by the Great Tree (LOCKED line); any other realm at its arrival spawn, "Pip woke up by the <spawn name>." */
+ *  home by the Great Tree (LOCKED line); a dungeon or Hollow at its entrance (`entry`, bible dungeons.md#rules R3: every
+ *  puzzle state is kept), "Pip woke up at the entrance."; any other realm at its arrival spawn, "Pip woke up by the
+ *  <spawn name>." */
 export function wakeSpot(W) {
   const id = (W && W.realm) || 'home';
   if (id === 'home') return { x: W.spawn.x, z: W.spawn.z, facing: Math.PI, spawn: null, toast: 'Pip woke up by the Great Tree.' };
-  const R = REALMS[id], key = R && W.spawns && W.spawns[R.arrive] ? R.arrive : null, s = key ? W.spawns[key] : W.spawn;
+  const R = REALMS[id];
+  if (R && ENTRANCE_KINDS.has(R.kind)) {
+    const key = W.spawns && W.spawns.entry ? 'entry' : W.spawns && W.spawns[R.arrive] ? R.arrive : null, s = key ? W.spawns[key] : W.spawn;
+    return { x: s.x, z: s.z, facing: s.facing ?? Math.PI, spawn: key, toast: text('ui.dizzy.entrance') };
+  }
+  const key = R && W.spawns && W.spawns[R.arrive] ? R.arrive : null, s = key ? W.spawns[key] : W.spawn;
   return { x: s.x, z: s.z, facing: s.facing ?? Math.PI, spawn: key, toast: `Pip woke up by the ${s.name || 'start'}.` };
 }
 
@@ -487,7 +496,11 @@ export const CombatMixin = {
       T.hits++; T.hitT = this.time;
       this.fx.leaves(p.x, p.y - 0.2, p.z, 6, [0xb05ab8, 0xc77ad0, 0x9a4aa6]);
       sfx('hit', { x: p.x, y: p.y, z: p.z, vol: 0.6 });
-      if (T.hits >= g.hits) this.cutThorn(T);
+      if (T.hits >= g.hits) {
+        // S-048: through the gate registry (gates-mod.js openGate: the flag, then GATE_OPEN.thornvine = cutThorn, a save)
+        const gate = this.gateById ? this.gateById(o.id) : null;
+        if (gate && this.openGate) this.openGate(gate); else this.cutThorn(T);
+      }
     }
   },
   /** a ring cut for good: it withers (scenery), stops blocking, and the gate flag is saved. instant: from the save (no

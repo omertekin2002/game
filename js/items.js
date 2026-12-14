@@ -13,6 +13,7 @@
 import { CFG } from './data.js';
 import { test } from './cond.js';
 import { ITEM_IDS } from './content/registry.js';
+import { abilityOf } from './abilities.js';
 
 export const KINDS = ['tool', 'key', 'delivery', 'consumable', 'upgrade', 'furnishing', 'trim', 'view'];
 /** systems' tool table: a tool's number is its index + 1 */
@@ -94,22 +95,28 @@ export function count(S, id) {
 }
 export const has = (S, id) => count(S, id) > 0;
 
-/** add n of id (capped at its stack) → { added, beat }. A view item is never stored (0 added). beat: the item's beat is
- *  on and something was added. The first equippable tool given is equipped */
+/** add n of id (capped at its stack) → { added, beat, ability }. A view item is never stored (0 added). beat: the item's
+ *  beat is on and something was added. The first equippable tool given is equipped. A tool also applies its ability
+ *  (js/abilities.js: the ABILITIES entry whose `from` is id) → ability: that id when it was newly set, else null */
 export function give(S, id, n = 1) {
   const it = item(id);
-  if ((it && it.kind === 'view') || !Number.isInteger(n) || n < 1 || typeof id !== 'string') return { added: 0, beat: false };
+  if ((it && it.kind === 'view') || !Number.isInteger(n) || n < 1 || typeof id !== 'string') return { added: 0, beat: false, ability: null };
   const I = S.items = isObj(S.items) ? S.items : {};
   const had = Number.isInteger(I[id]) && I[id] >= 1 ? I[id] : 0;   // as stored: a save above the cap keeps its entry
   const cap = it ? it.stack : ITEM_MAX;
   const now = Math.max(had, Math.min(cap, had + n));
   if (now >= 1) I[id] = now;
   const added = now - had;
-  if (added > 0 && it && it.kind === 'tool') {
-    // S-048: a tool also applies ability:<its ability> here once js/abilities.js exists (a no-op until then)
-    if (equipped(S) === null) equip(S, id);
+  let ability = null;
+  if (it && it.kind === 'tool' && now >= 1) {
+    if (added > 0 && equipped(S) === null) equip(S, id);
+    const ab = abilityOf(id);   // S-048: ability:<the ability whose from is this item>
+    if (ab) {
+      const A = S.abilities = isObj(S.abilities) ? S.abilities : {};
+      if (A[ab] !== true) { A[ab] = true; ability = ab; }
+    }
   }
-  return { added, beat: added > 0 && !!(it && it.beat) };
+  return { added, beat: added > 0 && !!(it && it.beat), ability };
 }
 
 /** can id be taken? Only consumable and delivery items: a tool or key reward is never taken (tone rule 7) */

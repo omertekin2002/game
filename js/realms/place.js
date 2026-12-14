@@ -31,7 +31,9 @@ export function savedRealm(S, realms, debugAllowed = false) {
   if (R.debug && !debugAllowed) return null;
   const spawn = typeof r.spawn === 'string' && r.spawn ? r.spawn : R.arrive;
   const x = num(S.px), z = num(S.pz);
-  const at = x != null && z != null ? { x, z, facing: num(S.facing) ?? null, pitch: num(S.pitch) ?? null } : null;
+  // (a dungeon or Hollow save holds its entrance, not Pip's look: no pitch, so the arrival takes the room camera's)
+  const pitch = ENTRANCE_KINDS.has(R.kind) ? null : num(S.pitch) ?? null;
+  const at = x != null && z != null ? { x, z, facing: num(S.facing) ?? null, pitch } : null;
   return { id: r.id, spawn, at };
 }
 

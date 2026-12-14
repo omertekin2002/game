@@ -358,6 +358,17 @@ export default function register(suite) {
         t.ok(side < 0, 'camera on Pip\'s side of the midpoint (the speaker faces it)', side);
         t.ok(pip.x < sp.x, 'Pip left of the speaker', [pip.x, sp.x]);
         t.ok([pip, sp].every((q) => Math.abs(q.x) < 0.9 && Math.abs(q.y) < 0.9), 'both in frame');
+        // #184: the side is picked with the speaker at rest: a hop in flight changes no candidate's score
+        {
+          const cine = feelMod(t).cine, o = { pos: new THREE.Vector3(), fov: 0 }, h0 = npc.hop, at = (h) => {
+            npc.hop = h; cine.twoShot(o, true);
+            return { pick: cine.talk.pick, scores: cine.talk.scores.slice() };
+          };
+          const rest = at(0), hopped = at(1.2);   // (an exaggerated hop: one the fit would have to widen for)
+          npc.hop = h0;
+          t.note('hopPick', { rest, hopped });
+          t.eq(JSON.stringify(hopped), JSON.stringify(rest), 'the pick ignores the hop');
+        }
         t.dlgDone(); t.frames(40);
         const bear = yawOf(N.x - game.player.pos.x, N.z - game.player.pos.z);
         t.ok(view.shotW === 0, 'shot out', view.shotW);
@@ -399,11 +410,17 @@ export default function register(suite) {
           const P = game.player.root.position, N = npc.pos, cam = game.camera.position, f = D.cam.framing();
           const face = ndc(t, N.x, N.y + TV.talk.faceK * npc.height, N.z), fx = (face.x + 1) / 2, fy = (1 - face.y) / 2;
           const covered = f.pipLeft != null && fx > f.pipLeft && fx < f.pipRight && fy > f.pipTop && fy < f.pipBottom;
-          rows.push({ id, at: at ? at.join('/') : 'standAt', pick: cine.talk && cine.talk.pick, w: r3(view.shotW), covered, hides: cine.pipHides(cam, { x: N.x, y: N.y + TV.talk.faceK * npc.height, z: N.z }, P), face: [r3(fx), r3(fy)], pip: [f.pipLeft, f.pipRight, f.pipTop, f.pipBottom] });
+          rows.push({ id, at: at ? at.join('/') : 'standAt', pick: cine.talk && cine.talk.pick, scores: cine.talk && cine.talk.scores, w: r3(view.shotW), covered, hides: cine.pipHides(cam, { x: N.x, y: N.y + TV.talk.faceK * npc.height, z: N.z }, P), face: [r3(fx), r3(fy)], pip: [f.pipLeft, f.pipRight, f.pipTop, f.pipBottom] });
           t.dlgDone(); t.frames(30);
         };
         try {
+          // #184: each speaker starts from their own spot and facing (each talk then turns them to Pip, so the poses
+          // stack as before). Ribbit wandered while Pip talked to Miso and Shellby, and where he stood decided which
+          // sides his house and trees leave open; Shellby's facing at the start varied too. Pip then stays within
+          // npcLook, so neither moves off between talks
+          game.npcs.find((n) => n.id === 'shellby').resetHome();
           for (const at of [[1.3, 60], [2.0, 60], null]) talk('shellby', at);
+          game.npcs.find((n) => n.id === 'ribbit').resetHome();
           for (const b of [-60, -30, 0, 30, 60]) talk('ribbit', [1.6, b]);
         } finally { D.setView('fp', { instant: true }); t.frames(2); }
         t.note('talk', rows);
@@ -414,12 +431,14 @@ export default function register(suite) {
       {
         const npc = game.npcs.find((n) => n.id === 'ribbit'), rows = [];
         const inside = (q, mx = 0.8, my = 0.95) => Math.abs(q.x) <= mx && Math.abs(q.y) <= my && q.z < 1;
+        const cine = feelMod(t).cine;
+        npc.resetHome();   // #184: from his own spot again (see the five bearings above)
         const talkAt = (dist, tag) => {
           D.setView('tp'); D.standAt('ribbit', 0, { dist }); t.frames(5);
           game.interact({ o: npc, kind: 'npc', px: npc.pos.x, py: npc.pos.y + 0.62 * npc.height, pz: npc.pos.z });
           t.frames(45);
-          const P = game.player.root.position, N = npc.pos;
-          const r = { tag, d: r3(Math.hypot(N.x - P.x, N.z - P.z)), w: view.shotW, head: ndc(t, P.x, P.y + 0.95, P.z), chest: ndc(t, P.x, P.y + 0.5, P.z), face: ndc(t, N.x, N.y + TV.talk.faceK * npc.height, N.z), fov: r3(game.camera.fov) };
+          const P = game.player.root.position, N = npc.pos, tk = cine.talk;
+          const r = { tag, pick: tk && tk.pick, scores: tk && tk.scores, d: r3(Math.hypot(N.x - P.x, N.z - P.z)), w: view.shotW, head: ndc(t, P.x, P.y + 0.95, P.z), chest: ndc(t, P.x, P.y + 0.5, P.z), face: ndc(t, N.x, N.y + TV.talk.faceK * npc.height, N.z), fov: r3(game.camera.fov) };
           t.dlgDone(); t.frames(30);
           return r;
         };

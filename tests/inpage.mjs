@@ -11,6 +11,11 @@
 // INPAGE_VIEWPORT=<w>x<h> sets the browser viewport (default 1280x720), e.g. `INPAGE_VIEWPORT=390x844 node tests/inpage.mjs
 // journal` runs the journal suite on a portrait phone's screen. INPAGE_QUERY=<k=v&…> is appended to the page URL (and to
 // the failure artifacts' name), e.g. `INPAGE_QUERY='noassets=all' node tests/inpage.mjs journal` runs it with no art.
+// INPAGE_GPU=1 runs on the machine's GPU instead of software WebGL (local perf checkpoints only, e.g. `INPAGE_GPU=1
+// INPAGE_VIEWPORT=1920x1080 node tests/inpage.mjs wp7-sweep`); the boot line logs the WebGL renderer the page got.
+// INPAGE_JSON=1 writes the JSON results to test-results/ on a pass too (the log cuts each test's data at 4,000
+// characters; a perf sweep's rows need the whole of it). INPAGE_OPTS='<json>' is merged into every suite's run options
+// (the tests' t.opts), e.g. `INPAGE_OPTS='{"modes":["tp"]}' node tests/inpage.mjs wp7-sweep`.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -23,6 +28,7 @@ const SUITE_TIMEOUT = Number(process.env.INPAGE_SUITE_TIMEOUT || 20 * 60_000);
 const EXTRA = String(process.env.INPAGE_QUERY || '').trim().replace(/^[?&]+/, '');
 const QUERY = '?debug=1&nolock=1' + (EXTRA ? '&' + EXTRA : '');
 const OUT = new URL('../test-results/', import.meta.url);
+const OPTS = process.env.INPAGE_OPTS ? JSON.parse(process.env.INPAGE_OPTS) : {};
 /** INPAGE_VIEWPORT ('390x844'; unset or empty: 1280x720) → { width, height }; anything else throws */
 function viewport(v = process.env.INPAGE_VIEWPORT) {
   if (!v) return { width: 1280, height: 720 };
@@ -88,7 +94,11 @@ async function main() {
       if (Date.now() - s0 > BOOT_TIMEOUT) throw new Error(`timed out after ${BOOT_TIMEOUT} ms waiting for boot (G.debug.test ready, title shown)`);
       await new Promise((r) => setTimeout(r, 200));
     }
-    log(`booted to the title in ${Date.now() - s0} ms`);
+    const gl = await page.evaluate(() => {
+      const c = window.G.game.renderer.getContext(), e = c.getExtension('WEBGL_debug_renderer_info');
+      return e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : c.getParameter(c.RENDERER);
+    }).catch(() => '?');
+    log(`booted to the title in ${Date.now() - s0} ms (WebGL: ${gl})`);
 
     const all = await page.evaluate(() => window.G.debug.test.list());
     const runs = asked.length ? asked.map(parse) : all.filter((s) => !s.heavy).map((s) => parse(s.name));
@@ -108,10 +118,10 @@ async function main() {
       log(`${label}: running`);
       let timer;
       const res = await Promise.race([
-        page.evaluate(([name, skip, shard, RESULT]) => window.G.debug.test.run(name, {
-          skip, shard,
+        page.evaluate(([name, skip, shard, RESULT, OPTS]) => window.G.debug.test.run(name, {
+          ...OPTS, skip, shard,
           onResult: (r) => console.log(RESULT + JSON.stringify({ suite: r.suite, name: r.name, pass: r.pass, skipped: !!r.skipped, msg: r.msg, ms: r.ms, data: r.data })),
-        }), [name, skip, shard, RESULT]),
+        }), [name, skip, shard, RESULT, OPTS]),
         new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${label}: did not finish within ${SUITE_TIMEOUT} ms`)), SUITE_TIMEOUT); }),
       ]).finally(() => clearTimeout(timer));
       const skipped = res.results.filter((r) => r.skipped).length;
@@ -129,9 +139,11 @@ async function main() {
   } finally {
     const total = report.pass + report.fail + report.skip;
     log(`total: ${report.pass} passed, ${report.fail} failed, ${report.skip} skipped of ${total}${problems.length ? `; ${problems.length} page error(s)` : ''}`);
-    if (failed) {
+    if (failed || process.env.INPAGE_JSON === '1') {
       await mkdir(OUT, { recursive: true });
       await writeFile(fileURLToPath(new URL(`inpage-${tag}.json`, OUT)), JSON.stringify(report, null, 1));
+    }
+    if (failed) {
       if (page) await page.screenshot({ path: fileURLToPath(new URL(`inpage-${tag}.png`, OUT)) }).catch(() => {});
       console.log(`[inpage] results and a screenshot in test-results/inpage-${tag}.*`);
     }

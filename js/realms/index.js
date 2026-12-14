@@ -7,6 +7,7 @@ import { PALETTES } from './palettes.js';
 import { REGIONS } from '../data.js';
 import './recipes/sandbox.js';
 import './recipes/cloudbell.js';
+import './recipes/dungeon.js';
 
 export { RECIPES };
 export { RealmWorld } from './world-realm.js';
@@ -42,6 +43,30 @@ export const REALMS = {
     views: [
       { x: 0, z: 10, yaw: Math.PI, pitch: 0 }, { x: 0, z: -24, yaw: 0, pitch: 0 },
       { x: 24, z: 0, yaw: -Math.PI / 2, pitch: 0 }, { x: -20, z: 20, yaw: 2.4, pitch: -0.1 },
+    ],
+  },
+  // S-048: the sandbox recipe's 'gap' layout (js/realms/recipes/sandbox.js GAP): two platforms joined by nothing and a
+  // `gap` gate record, for the movement-ability tests (the `tools` in-page suite). Debug only, never unhidden
+  sandbox_gates: {
+    id: 'sandbox_gates', name: 'Sandbox gates', kind: 'overworld', size: 64, seed: 9002, recipe: 'sandbox', layout: 'gap',
+    palette: 'sandbox', music: 'sandbox', hidden: true, debug: true, parent: 'home', arrive: 'ground',
+    tracks: { sandbox: { from: 'meadow', transpose: 2, bpm: 96, drop: ['perc'] } },
+    views: [
+      { x: 0, z: 14, yaw: Math.PI, pitch: 0 }, { x: -8, z: 0, yaw: Math.PI / 2, pitch: -0.1 },
+      { x: 8, z: 0, yaw: -Math.PI / 2, pitch: -0.1 }, { x: 0, z: -14, yaw: 0, pitch: 0.05 },
+    ],
+  },
+  // S-050: the test dungeon (js/realms/dungeons/sandbox_dungeon.js, built by the dungeon recipe): four rooms the dungeon
+  // steps fill with the kit and the puzzle entities. Debug only, never unhidden. size is the compiled grid (the recipe
+  // checks it); the views: the entrance looking south, r2's centre facing north, r3 (dark) facing east from two tiles
+  // west of its centre (the centre is the pit), r4's centre facing north
+  sandbox_dungeon: {
+    id: 'sandbox_dungeon', name: 'Sandbox Dungeon', kind: 'dungeon', size: 56, seed: 9003, recipe: 'dungeon', data: 'sandbox_dungeon',
+    palette: 'sandbox_dungeon', music: 'sandbox', hidden: true, debug: true, parent: 'sandbox', arrive: 'entry', tod: 0.5,
+    tracks: { sandbox: { from: 'meadow', transpose: 2, bpm: 96, drop: ['perc'] } },
+    views: [
+      { x: -7, z: -17, yaw: 0, pitch: 0 }, { x: -13, z: 0, yaw: Math.PI, pitch: 0 },
+      { x: -3, z: 0, yaw: Math.PI / 2, pitch: 0 }, { x: -5, z: 13, yaw: Math.PI, pitch: 0 },
     ],
   },
 };

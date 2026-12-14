@@ -603,6 +603,31 @@ export function giftBoxBuilt() {
     return b.build();
   });
 }
+/** the dungeon item-gets (S-052, js/dungeon-mod.js; dungeons.md#entities): the small key (a brass key with a leaf bow),
+ *  the Root Key (a brass key whose bow is a curl of root), the dungeon map (a folded paper map) and the Chime Stone (a
+ *  round blue-grey pebble with a tiny brass bell) */
+export function dungeonItemBuilt(kind) {
+  return cached('dng_' + kind, () => {
+    const b = new GB();
+    if (kind === 'key' || kind === 'rootkey') {
+      const big = kind === 'rootkey', k = big ? 1.4 : 1;
+      if (big) b.torus(0.13, 0.045, 0x8a5a36, { ts: 16, x: -0.22, glow: 0.2 });   // the root bow
+      else b.sphere(0.1, 0xc9a24a, { x: -0.2, sx: 1.3, sz: 0.4, ws: 10, hs: 6, glow: 0.3 });   // the leaf bow
+      b.box(0.36 * k, 0.05 * k, 0.05 * k, 0xc9a24a, { x: 0.06, glow: 0.3 });
+      b.box(0.06 * k, 0.12 * k, 0.05 * k, 0xc9a24a, { x: 0.2 * k, y: -0.07 * k, glow: 0.3 });
+      if (big) b.sphere(0.05, 0x7fb6c9, { x: -0.22, ws: 8, hs: 6, glow: 0.8, outline: false });
+    } else if (kind === 'map') {
+      b.box(0.44, 0.32, 0.03, 0xf4e6c6, { glow: 0.3 });
+      b.box(0.012, 0.32, 0.035, 0xc98b4b, { outline: false });
+      b.box(0.16, 0.012, 0.035, 0xc2563f, { x: 0.1, y: 0.05, outline: false });
+    } else {
+      b.sphere(0.2, 0x8fa4ad, { sy: 0.75, ws: 14, hs: 10, glow: 0.25 });
+      b.cone(0.07, 0.1, 0xc9a24a, { y: 0.17, seg: 10, glow: 0.4 });
+      b.sphere(0.05, 0xffe9a8, { y: 0.06, z: 0.17, ws: 8, hs: 6, glow: 0.9, outline: false });
+    }
+    return b.build();
+  });
+}
 export function projectileBuilt(kind) {
   return cached('proj_' + kind, () => {
     const b = new GB();

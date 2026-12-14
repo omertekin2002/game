@@ -6,7 +6,9 @@
 // portalState(p, S, ctx) → 'hidden' | 'locked' | 'open':
 //   hidden  p.needs fails (cond.test), or p's destination realm is not in REALMS, or it is `hidden` there (a realm
 //           nobody may enter yet: "Hidden until whole"); G.debug.portals.showHidden(true) lifts the last rule on ?debug=1
-//           loads. A hidden portal leaves what it stands on as shipped (the well still Peeks, a door still Knocks)
+//           loads. A hidden portal leaves what it stands on as shipped (the well still Peeks, a door still Knocks). A portal
+//           marked `debug` (one inside a debug realm, such as the test dungeon's way out, S-050) may lead to a hidden
+//           realm: only a ?debug=1 load ever stands next to it
 //   locked  p.locked is set and p.locked.needs fails: offered, and Use says p.locked.say
 //   open    otherwise: Use (how 'use') or walking in (how 'walk' / 'climb') takes Pip through
 // A forced portal (G.debug.portals.force(id, to?), page session only, never saved) has its needs lifted, and the hidden-
@@ -40,7 +42,7 @@ export function portalState(p, S, ctx = {}) {
   const force = forced.has(p.id);
   if (!force && !condTest(S, p.needs, ctx)) return 'hidden';
   const to = portalDest(p);
-  if (!to || !realmOpen(to.realm, force)) return 'hidden';
+  if (!to || !realmOpen(to.realm, force || p.debug === true)) return 'hidden';
   if (p.locked && !condTest(S, p.locked.needs, ctx)) return 'locked';
   return 'open';
 }

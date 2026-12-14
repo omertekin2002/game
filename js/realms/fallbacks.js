@@ -25,6 +25,14 @@ const CARD = 'F-canvas:cream disc with the shipped sprite (js/hud/journal-best.j
 /** an NPC portrait: the dialogue box hides it; the journal shows the speaker's initial on a cream disc */
 const portrait = (ch) => 'F-glyph:' + ch;
 
+/** S-052b: the icons_items cells that exist, in row order, with the glyph each shows under ?noassets or a 404
+ *  (art-audio.md #ui 7.2; row 4 came first, later rows are appended) */
+export const ITEM_CELLS = [['key_small', '⚷'], ['key_boss', '⚿'], ['map_dungeon', '▤'], ['compass', '✧'], ['ships_bell', '♫'],
+  ['hanky_miso', '❀'], ['hanky_shellby', '❀'], ['bun', '◎']];
+/** an atlas cell's own fallback glyph by key ('icons_items:key_small' → '⚷'), for a caller with no glyph of its own (the
+ *  item-get portraits: js/ui.js say through js/hud/icons.js) */
+export const CELL_GLYPH = Object.fromEntries(ITEM_CELLS.map(([k, g]) => ['icons_items:' + k, g]));
+
 export const FALLBACKS = {
   // ---------------------------------------------------------------- sprites
   'sprites.bat': MESH,
@@ -102,6 +110,9 @@ export const FALLBACKS = {
   'textures.cobble_hd': 'F-home:dirt',         // js/terrain.js homeTex: tex('cobble', 'dirt')
   'textures.planks_hd': 'F-flat:#c88a4a',
   'textures.cliff_hd': 'F-home:rock',          // js/terrain.js homeTex: tex('cliff', 'rock')
+  'textures.wall_stone_hd': 'F-flat:#a8a0ac',  // S-051 (js/props-interior.js KIT_TEX)
+  'textures.wall_brick_hd': 'F-flat:#b97a52',
+  'textures.wall_moss_hd': 'F-flat:#7a9a5a',
   'textures.stars': 'F-none',                  // the night dome without its star field (js/sky.js uHasStars)
   'textures.fx_atlas': 'F-canvas:procedural 2×2 particle cells (soft glow, star sparkle, leaf, dot; js/fx.js)',
   'textures.fx_foam': 'F-none',                // the shader's own shoreline foam band stays; only the lace goes
@@ -134,6 +145,8 @@ export const FALLBACKS = {
   'billboards.reason_tally': 'F-canvas:37 chalk strokes in groups of five (js/props.js tallyCanvas)',   // S-004
   'billboards.decal_snow_cradle': MESH,        // S-004: the lathe disc colour
   'billboards.tree_blossom_cluster': 'F-canvas:three overlapping #f6c6d8 circles with #fff1e6 centres (js/scatter.js blossomFallback)',   // S-009
+  'billboards.card_fx_torchflame': 'F-canvas:six frames of two layered teardrops #f2b45a / #ffe9a8 (js/props-interior.js flameStrip)',   // S-051
+  'billboards.decal_plate': MESH,              // S-051: the code plate's spiral inlay (js/props-interior.js plateParts)
 
   // ---------------------------------------------------------------- models (all code-built without their GLB)
   'models.hero': MESH,
@@ -154,6 +167,33 @@ export const FALLBACKS = {
   'models.heal_spring': MESH,                  // S-011 (js/props.js healSpringModel)
   'models.thornvine_ring': MESH,               // S-013 (js/props.js thornRingModel)
   'models.home_gem_pouch': MESH,               // S-013 (js/props.js gemPouchModel)
+  'models.int_wall': MESH,                        // S-051 (js/props-interior.js wallParts)
+  'models.int_wall_corner': MESH,                 // S-051 (js/props-interior.js wall_cornerParts)
+  'models.int_arch': MESH,                        // S-051 (js/props-interior.js archParts)
+  'models.int_door_leaf': MESH,                   // S-051 (js/props-interior.js door_leafParts)
+  'models.int_door_locked': MESH,                 // S-051 (js/props-interior.js door_lockedParts)
+  'models.int_door_boss': MESH,                   // S-051 (js/props-interior.js door_bossParts)
+  'models.int_door_glowbud': MESH,                // S-051 (js/props-interior.js door_glowbudParts)
+  'models.int_pillar': MESH,                      // S-051 (js/props-interior.js pillarParts)
+  'models.int_stairs': MESH,                      // S-051 (js/props-interior.js stairsParts)
+  'models.int_torch': MESH,                       // S-051 (js/props-interior.js torchParts)
+  'models.int_lantern_wall': MESH,                // S-051 (js/props-interior.js lantern_wallParts)
+  'models.int_brazier': MESH,                     // S-051 (js/props-interior.js brazierParts)
+  'models.int_crate': MESH,                       // S-051 (js/props-interior.js crateParts)
+  'models.int_barrel': MESH,                      // S-051 (js/props-interior.js barrelParts)
+  'models.int_block': MESH,                       // S-051 (js/props-interior.js blockParts)
+  'models.int_plate': MESH,                       // S-051 (js/props-interior.js plateParts)
+  'models.int_switch': MESH,                      // S-051 (js/props-interior.js switchParts)
+  'models.int_key_small': MESH,                   // S-051 (js/props-interior.js key_smallParts)
+  'models.int_key_big': MESH,                     // S-051 (js/props-interior.js key_bigParts)
+  'models.int_chest_small': MESH,                 // S-051 (js/props-interior.js chest_smallParts)
+  'models.int_chest_big': MESH,                   // S-051 (js/props-interior.js chest_bigParts)
+  'models.int_cracked_floor': MESH,               // S-051 (js/props-interior.js cracked_floorParts)
+  'models.int_rubble': MESH,                      // S-051 (js/props-interior.js rubbleParts)
+  'models.int_lever': MESH,                       // S-051 (js/props-interior.js leverParts)
+  'models.int_sign': MESH,                        // S-051 (js/props-interior.js signParts)
+  'models.int_pedestal_root': MESH,               // S-051 (js/props-interior.js pedestal_rootParts)
+  'models.int_stair_warp': MESH,                  // S-051 (js/props-interior.js stair_warpParts)
 
   // ---------------------------------------------------------------- ui
   'ui.title': 'F-canvas:the drawn title sky (js/ui.js titleArt)',
@@ -197,6 +237,7 @@ export const FALLBACKS = {
   'ui.pictos': 'F-none',                       // as action_icons, for the pic_* keys
   'ui.icons_journal': 'F-glyph:✎ ◆ ♞ ❦ ⌖ ✿ ✲ · ‥ ✉ ✺ ↺',   // S-037b: one per cell, each caller's glyph (js/hud/icons.js)
   'ui.ui_journal_cover': 'F-canvas:CSS two-page spread (js/hud/journal.js)',   // S-037b
+  'ui.icons_items': 'F-glyph:' + ITEM_CELLS.map(([, g]) => g).join(' '),   // S-052b row 4: one per cell (CELL_GLYPH)
   'ui.card_slime': CARD,   // S-046
   'ui.card_mushroom': CARD,
   'ui.card_bat': CARD,

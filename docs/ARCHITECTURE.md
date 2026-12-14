@@ -78,7 +78,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/realms/palettes.js`, `js/realms/fallbacks.js` | the realm palettes (S-027, `docs/roadmap/bible/art-audio.md#palettes`): `PALETTES`, `paletteOf`, `skyFrom`, `cloudFrom`, `fogOf`, `waterOf`, `HOME_LAYERS` (pure; `tests/palettes.test.js`); every manifest key's fallback code `FALLBACKS` (S-029b; `tests/assets.test.js`) | §9a.7, §14.1 |
 | `js/world-view.js` | the world's GPU view (S-019): `buildWorldView(W, scene)` → `{ terrain, water, scenery }` (main boots through it), `rebuildWorldView(game, o)`: disposes all three (`buildTerrain` / `buildWater` → `{ …, dispose() }`, `Scenery.dispose()`: what each build made, recorded with `own()`; shared materials and cached models stay), builds them again from the same World and hands them to `game.setWorld` (S-020: the core's world-bound state and, unless `o.modules === false`, every module's `onWorld` rebuild), then the WP7 warm-up; `G.debug.world.rebuild(o)` | §9a |
 | `js/world-post.js` | `attachPost(W)`: post-pass solids become colliders after generation (`POST_LISTS`) | §9.5 |
-| `js/gates.js` | gate objects as pure data (S-013): `GATES` (the thornvine row: tool, hits, wither, line, cue), `gateFlag(id)` → `gate:<id>`, the home rings `THORNS` and `THORN_RING`, `thornCut(S, id)` | §9.5, §10 |
+| `js/gates.js`, `js/gates-mod.js`, `js/abilities.js`, `js/abilities-mod.js`, `js/progress-graph.js` | S-048: `ABILITIES` (one per tool, `from` its item; `items.give` of a tool sets `S.abilities[id]`) and the derived `sword2` / `sword3` / `boat`, `has(S, id)` behind the `ability:<id>` atom; `GATES`, the 17 gate types as frozen rows (`needs`, `size`, `verb` / `toolVerb`, `by`, `name` / `no` text ids, `cue`), `registerGate` / `unregisterGate`, `gateKey(g, realm)` → its flag (`gate:<realm>:<id>`, or the record's own `flag`), the home thornvine rings (`THORNS`, `thornGates` → the `W.gates` records); module `gates` (`gates-mod.js`): `game.openGate(g)` (flag, `GATE_OPEN[type]`, save), the approach line and FP cue, the context tool target (`game.toolTarget.gate`); module `abilities` (`abilities-mod.js`): movement hooks (`MOVE_ABILITIES`, `player.mods` reset each step, `debug_float`), `G.debug.ability`; `progress-graph.js`: `solve(graph)` (soft-lock, sibling-tool and unreachable rules) and `graphFromContent(W)` | §8, §9 |
 | `js/combat.js`, `js/targeting.js`, `js/interact.js`, `js/spawn.js` | sword hit test, damage, kills, hurt, dizzy; module `wp4-targeting` (lock-on, aim friction, crosshair interaction); gameplay input, talk, shop, chests, pedestal, sim-time scheduler; spawner | §10, [WP4](wp/WP4.md) |
 | `js/entities.js`, `js/ai/`, `js/bosses.js`, `js/boss/`, `js/fight.js`, `js/npcs.js`, `js/fx-ground.js`, `js/actors-mod.js`, `js/lights-mod.js`, `js/audio-bus.js`, `js/audio.js` | enemies and projectiles, enemy archetypes, bosses, the boss framework (S-043), boss fights, villagers, ground telegraphs, module `wp5-actors`, light sources (module `lights`, S-042), event-driven audio, the sound engine | §10, §14.4, [WP5](wp/WP5.md) |
 | `js/cutscenes.js` | pedestal and ending cutscenes (the bloom watchers), world anchors, and the scene runtime (S-034, `SceneMixin`): `playScene` / `replayScene` with a queue of 2 that waits for `calm`, the shot presets, `say` boxes (one box per speaker run), poses, fades, `SCENE_EVENTS`, skip to the same save state, `EV.SCENE_END` | §7.5, §15c, [WP1](wp/WP1.md) |
@@ -222,7 +222,8 @@ The registry, in call order: `wp1-feel` (`view/feel.js`), `wp2-viewmodel` (`view
 (`player-fx.js`), `wp4-targeting` (`targeting.js`), `wp5-actors` (`actors-mod.js`), `wp6-hud` (`hud/hud.js`), `wp7-perf`
 (`perf/perf.js`), `wp8-atmo` (`atmo.js`), `wp9-world` (`world-mod.js`), `act1` (`act1-mod.js`), `quests` (`quests-mod.js`, §15e),
 `portals` (`portals-mod.js`), `lights` (`lights-mod.js`, S-042 light sources), `bestiary` (`bestiary-mod.js`, S-046:
-the Bestiary's records, §15f).
+the Bestiary's records, §15f), `abilities` (`abilities-mod.js`, S-048 movement hooks), `gates` (`gates-mod.js`, S-048
+gate objects).
 
 - World-bound state (S-020): a module that builds from the world (meshes from `W`, lists or references into
   `game.scenery`) builds it in `onWorld(W, prev)`, disposing its old build first, and calls `this.onWorld(game.world,
@@ -763,7 +764,8 @@ the end of its 0.42 s lid beat.
 can hurt) with a coral halo, body pulse, glint and pose; one off the screen first announces for 0.7 s (`announce: true`,
 then a 0.25 s longer wind-up). Only attacks hurt (the slime's hop, bat swoop, bee dive, crab charge, projectiles); other
 contact bumps it away (`TUNE.actors.passiveContact` false). Projectiles cast blob shadows, can all be popped by the sword,
-and an aimed snowball shows a landing reticle. Helpers: `telegraph(source, kind, x, y, z, t, extra)`, `offView(x, z, y)`,
+and an aimed snowball shows a landing reticle. Each projectile kind draws as one `InstancedMesh` and its outline hull
+(`projBatch` in `js/entities.js`, S-047): a volley costs 2 draw calls whatever its size; `p.root` is only its transform. Helpers: `telegraph(source, kind, x, y, z, t, extra)`, `offView(x, z, y)`,
 `hint(id, text)`.
 
 **Archetypes** (`js/ai/`, S-040). What a species does lives in its archetype module, so a species is an `ENEMY` entry
@@ -896,6 +898,62 @@ the camera in TP) closer than 24 m; weighted 2:1 toward the direction of travel;
 night in the woods and meadow), at most `CFG.maxEnemies` 8 and the region's `max`; despawn only out of view beyond 44 m
 or anywhere beyond 70 m; cut grass, bushes and pots regrow out of view beyond 20 m (anywhere beyond 90 m).
 `inViewCone(game, x, z, addDeg)`.
+
+### 10.7 How to add a species
+
+A species is data plus a model; its behaviour is an archetype module (§10.4) it never changes. Bible:
+`docs/roadmap/bible/creatures.md` (its entry, `#archetype-table` for the allowed params, `#spawn-tables`).
+
+1. **`ENEMY` entry** (`js/data.js`): `<id>: { hp, r, flying, name, emerge, archetype, params, model, gems, poof, realm,
+   lore, tip, card }`. `archetype` is a registered module id; `params` are only the keys that differ from its
+   `defaults`, each inside the module's `ranges` (`tests/creatures.test.js` fails otherwise); `gems` a drop table
+   (`GEMS` for the home tier); `poof` the poof colour; `realm` the realm that owns its assets.
+2. **Model** (`js/models.js` `enemyDef`): a `case '<model>'` that builds the rig with `GB` parts and `buildRig`, in the
+   bible's model rules (chunky, toon, an ink outline, a face). A GLB slot is optional and stays commented in
+   `assets/manifest.js` until the owner's file lands.
+3. **Card**: `card_<id>` in the manifest's `ui` section (384² webp under `assets/ui/cards/`, or under
+   `assets/realms/<realm>/` with `realm: '<realm>'`) and its `'ui.card_<id>'` row in `js/realms/fallbacks.js`
+   (`tests/assets.test.js` checks both); the prompt goes in the PR's art brief.
+4. **Bestiary text** (`js/text/en/best.js`): `best.<id>.hoot` and `best.<id>.clover`, named by `lore` and `tip`. The
+   Bestiary lists every `ENEMY` entry whose realm is not `'debug'` (`js/bestiary.js entries()`); nothing else registers
+   it.
+5. **Spawn-table row**: `[id, weight]` in the region's `enemies` (`REGIONS` for home, the realm's region table
+   otherwise), with the region `max` ≤ 7 and none in a town. A placed archetype (`PLACED_ARCHETYPES`: turret, mimic) is
+   placed by its realm's pass instead; the content lint fails a table that names one.
+6. **One `species` test** (`js/debug/tests/species.js`): spawn it with `G.debug.actors.spawn('<id>')`, assert the
+   telegraph is drawn ≥ 0.55 s before the first damage frame (`leadRun` from `wp5.js`), a poof at 0 HP and the bestiary
+   count (`G.debug.bestiary()`).
+
+### 10.8 How to add a boss
+
+A boss is one def plus one move module (§10.5, "Boss framework"). Bible: `creatures.md#boss-def`, its entry,
+`#balance-targets`.
+
+1. **The def**: `registerBoss(def, mod)` (`js/boss/defs.js`, or the realm's own module that imports it), with `id`
+   (`<realm>:<name>` outside home), `name`, `title`, `kind`, `realm`, `model`, `height`, `r`, `hp` (a number, or
+   `{ group, base, perCalmed }` for HP by count, `GROUPS` in `js/boss/rules.js`), `enrageAt`, `cool`, `arena`
+   (`{ anchor, r, shape, seal }`), `reward`, `phases` (`[{ below, table }]`, each row `[move, weight, predicate?]`) and
+   `moves` (`telegraph, wind, act, recover, open, dmg, threats`). `registerBoss` throws on an unknown move, a missing
+   predicate or a move with no `start`; `tests/creatures.test.js` checks the move grammar. Pure rules (HP, groups,
+   the handover script) belong in `js/boss/rules.js`, which has no imports.
+2. **The move module** (`js/boss/<name>.js`): `{ moves: { <move>: { start(b, ctx) } }, states: { <state>(b, dt, ctx) },
+   predicates, always? }`. A `start` calls `b.windUp` (the telegraph, ≥ 0.55 s ahead of any damage); states read their
+   numbers from `TUNE.actors`. Phases are the def's `phases` rows: the runner picks from the one with the smallest
+   `below` still ≥ hp / maxHp.
+3. **Arena anchor**: the realm's generator puts `W.arenas[<anchor>] = { x, z, r, h, entAng, outside }`;
+   `realmBosses()` spawns the boss there on every swap into its realm (`spawnWorldActors`).
+4. **Handover**: `handover: { lines: [three text ids], reward, sit }` registers `handoverScene(def)` (`handover-<short>`),
+   or `handover.scene` names a hand-written story scene; `after: { anchor, talk }` is what Talk says while it sits and
+   where it naps.
+5. **Plushie and rematch**: `plushie: { name, desc, got, price?, icon?, when? }` adds Miso's row (`plushieRows()`);
+   `rematch: { hpK, enrage, gems, verb? }` makes the nap and Wake rematch, available on `flag:nap:<key>` once Pip leaves
+   the realm after the handover.
+6. **Bestiary page**: `bestiary: { card: 'card_boss_<short>', lore, tip }` on the def, the card in the manifest with its
+   fallback row, and the `best.<key>.hoot` / `.clover` lines in `js/text/en/best.js`.
+7. **Tests**: the `bosses` suite (`js/debug/tests/bosses.js`) forces each move with `G.debug.actors.boss(name)` and
+   checks its states, telegraph kinds and leads; a balance test in the WP5 style (`wp5.js` `r3 balance`, `rematch
+   balance`) holds the bible's `#balance-targets` row for its loadout; `bosses-perf` (heavy, local) adds it to the
+   checkpoint fights when it is in a shipped realm.
 
 ## 11. Input (`js/input.js`, `js/touch.js`, `js/input-lock.js`) — detail: [WP6](wp/WP6.md)
 
@@ -1045,7 +1103,7 @@ Every content step from M05 on follows these:
 | Version | Adds (`MIGRATIONS[n]`, `js/save.js`) | `normalize` |
 |---|---|---|
 | v7 (S-003) | `flags` (`v7Flags`: `bloom` for a bloomed save, `calm:<id>` = n and `handover:<id>` for each guardian beaten) | a key matching `FLAG_KEY` (`/^[A-Za-z0-9:_.-]{1,48}$/`) with `true` or a finite number (0 included); anything else dropped |
-| v8 (S-024) | `realm: { id, spawn }` (`'home'`, null) and the containers `items`, `quests`, `abilities`, `travel`, `bestiary`, `dungeons` (`v8Fields`) | **shape-only**: any `ID_RE` key (`/^[a-z0-9_-]+(:[a-z0-9_.-]+)*$/`, ≤ 64 characters) is kept, only its value's shape is checked (`items` integer 1-999, `quests` integer 0-63 or `'done'`, `abilities` `true`, `travel` a `TRAVEL_KEY` key → `true`, `bestiary` integer 0-9999, `dungeons` the dungeon record); `bosses`, `plushies`, `rematches`, `secrets` take the bare v6 ids and any `ID_RE` key; `visited` takes `"0".."4"` and `"<realm>:<regionId>"`; a malformed `realm` → home with the position dropped, a well-formed unknown one is kept |
+| v8 (S-024) | `realm: { id, spawn }` (`'home'`, null) and the containers `items`, `quests`, `abilities`, `travel`, `bestiary`, `dungeons` (`v8Fields`) | **shape-only**: any `ID_RE` key (`/^[a-z0-9_-]+(:[a-z0-9_.-]+)*$/`, ≤ 64 characters) is kept, only its value's shape is checked (`items` integer 1-999, `quests` integer 0-63 or `'done'`, `abilities` `true`, `travel` a `TRAVEL_KEY` key → `true`, `bestiary` integer 0-9999, `dungeons` the dungeon record: R12's `{ keys 0-9, bigKey, map, compass, done, open, lit, rooms (entity / room id → true), blocks (→ [c, r] 0-255), state (→ string ≤ 64, finite number or boolean) }`, entity keys matching `ENT_RE` (`r1:L1`, `r3:&1`), S-052; dungeon chests go in `chests` as `'<dungeon>:<ent>'`); `bosses`, `plushies`, `rematches`, `secrets` take the bare v6 ids and any `ID_RE` key; `visited` takes `"0".."4"` and `"<realm>:<regionId>"`; a malformed `realm` → home with the position dropped, a well-formed unknown one is kept |
 
 - **Never delete progress.** `normalize` never consults a content registry (`js/save.js` imports nothing from
   `js/content/` or `js/realms/`), so an unknown, renamed or lazily loaded id survives; the registries serve the content
@@ -1375,7 +1433,10 @@ bible `art-audio.md#bundles`). Only `_site/` has a service worker.
 - `registerServiceWorker(ready)` (called by `main.js`): with the marker it registers `sw.js` once the title is up and
   the deferred textures have arrived (≤ 10 s); without it (the repo, `bun run start`, the smoke test) it does nothing,
   so `sw.js` is never requested. `?nosw=1`, or a page a worker controls without the marker, removes this scope's
-  registration and its caches at once, even if the boot then fails. Errors are swallowed.
+  registration and its caches at once, even if the boot then fails. An update under way at that moment still
+  activates after `unregister()` (its install is waited for, then `skipWaiting`), and its activate handler opens its
+  cache again, so the caches are deleted a second time once that version (installing, waiting or already activating)
+  is activated or redundant. Errors are swallowed.
 - Kill switch, if a bad worker ships: revert the registration (so pages stop registering), and ship this file as the
   site's `sw.js` (add it to `SITE_FILES`). Browsers check `sw.js` on every navigation, so each player's next load
   installs it, and it deletes the caches, unregisters itself and reloads open pages from the network:
@@ -1513,7 +1574,12 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   The tool ring arrives with the second equippable tool (S-122).
 - **The `tool` action** (§11; T, pad D-pad ↑, touch Tool): `useTool()` uses the context tool (`game.toolTarget.needs`,
   owned) else the equipped one, runs its handler's `use` and emits `EV.TOOL { id }`; no tool, or a tool with no handler,
-  does nothing. `registerTool(id, { use, hold?, release? })` adds a handler (`TOOL_USE`; S-057 adds the Lantern's);
+  does nothing. A context gate (`game.toolTarget.gate`, S-048 module `gates`: a closed gate with a `toolVerb` within 3 m
+  whose need holds) is opened instead (`game.openGate`), with `EV.TOOL { id, gate }`.
+- **Abilities and gates** (S-048): a tool's first `give` sets its ability (`js/abilities.js`, `S.abilities[id] = true`;
+  `cond.apply` also returns `{ ev: 'ability', id }`); gate types (`js/gates.js` `GATES`) read their need as a condition
+  (`ability:<id>`), and `js/progress-graph.js` checks a content graph for soft-locks (`bun test
+  tests/progress-graph.test.js`, which also solves the shipped home content). `registerTool(id, { use, hold?, release? })` adds a handler (`TOOL_USE`; S-057 adds the Lantern's);
   `toolFrame` runs `hold` while the button stays down and `release` once.
 - **Item-get**: `itemGetFor(id)` is the shipped item-get beat for any registered item (`ITEM_MODELS`, else a gift box;
   lines `item.get.<id>.1/.2`); `itemBeats(evs)` plays the `ITEM_BEAT`s a `cond.apply` returned, one at a time (scenes,
@@ -1656,10 +1722,15 @@ Namespaces added by modules:
 | `G.debug.tree` | `boughs()` → `{ north, east, south, west }`, each blossomed or not (S-009, module `act1`) |
 | `G.debug.heal` | `heal()` → `{ woods: { ringGlow, moss }, shores: { dayLamp }, peaks: { spring } }`: the healed states shown now (S-011, module `act1`) |
 | `G.debug.thorns` | `thorns()` → `{ id: { cut, hits, blocks, ringShown, scaleY, opened, x, z } }` for every thornvine ring (S-013, module `act1`) |
+| `G.debug.dungeon` | `info()`, `fall()`, `roomDark(v)` (S-050); S-052: `state()` → `{ id, save (a copy of S.dungeons[id]), chests (its opened `S.chests['<id>:<ent>']`), doors, plates, keys (live: open, down, shown) }`, `press(entId, on)` (force a plate; null: the rule), `open(entId)` (a door opened for good), `give('key' \| 'bigKey')`, `warp(roomId)`; S-052b: `waves()` → `{ live: { room: { wave, waves, alive, queued, poofs } }, cleared: [room], sealed: [entId] }` (this visit's waves, R5) (module `dungeon`) |
 | `G.debug.portals` | `list()` → `[{ id, how, x, z, to, needs, back, state, forced }]` of the active realm's portals; `force(id, to?)`, `unforce(id?)`, `showHidden(on)` (S-026, module `portals`, §9a.6) |
 | `G.debug.quest` | `list()` → `[{ id, n, step, done }]`; `set(id, step)` a data quest's step (an integer, `'done'`, or null to clear) → the step, or `false` for an unknown or adapter quest; `advance(ev)` → the `QUEST` results of an event (an `EV` key name or `{ type, ... }`) (S-036, module `quests`, §15e) |
 
-## 18. In-page tests (`js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js`, `realm.js`)
+## 18. In-page tests (`js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js`, `realm.js`, `tools.js`)
+
+The `tools` suite (S-048, `js/debug/tests/tools.js`; CI runs it after `realm` in the `realm` entry) covers the thornvine
+through the gate registry, `debug_float` over the debug realm `sandbox_gates`' gap, the movement-hook reset and the
+context-first tool pill.
 
 CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`, one matrix
 entry each: `wp1`, `wp2:1/3`–`wp2:3/3`, `wp3`–`wp7`, `wp8:1/3`–`wp8:3/3`, `wp9`, `act1`, `story`, `journal` three
@@ -1751,8 +1822,10 @@ gems once, Continue keeping both, and the rings' main-pass calls in the Woods an
 
 Each test starts from a deterministic state: manual clock, `Math.random` seeded, play with no modal, cutscene or fight,
 no enemies, full hearts, noon, FP unless `prepare.view`, default look settings, Pip at `prepare.pose` or `prepare.at`,
-render clocks and walk phase at 0. After the run the save and the settings are restored and the session reloads from
-the save (`{ keep: true }` skips the reload). An area registers its suites in its own file (a sketch):
+render clocks and walk phase at 0. The sound engine draws from its own generator, never `Math.random`: it runs on the
+audio clock, so its draws would move the seeded stream by a wall-time-dependent count (#184). After the run the save and
+the settings are restored and the session reloads from the save (`{ keep: true }` skips the reload). An area registers
+its suites in its own file (a sketch):
 
 ```js
 export default function register(suite) {

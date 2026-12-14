@@ -141,6 +141,7 @@ export class Enemy {
     this.spawnT = 0;
     this.lastSwing = -1;
     this.token = false; this.noticed = false; this.forgetT = 0; this.noticeT = 0;
+    this.homeRoom = null;                     // S-052b: a dungeon wave's room index (canGo keeps it there)
     this.windT = 0; this.windDur = 0; this.emergeT = null;
     const model = this.def.model || type, glb = makeModel(model);
     this.root = new THREE.Group();
@@ -200,9 +201,11 @@ export class Enemy {
   dist() { const p = G.player.pos; return len2(p.x - this.pos.x, p.z - this.pos.z); }
   dirTo() { const p = G.player.pos; return Math.atan2(p.x - this.pos.x, p.z - this.pos.z); }
   /** where it may walk: home keeps it 36 m from the origin (Sprout Village); a realm's safe places are its regions'
-   *  (S-041: the sandbox island is only 30 m across) */
+   *  (S-041: the sandbox island is only 30 m across); a dungeon wave's enemy (S-052b, js/dungeon-mod.js: homeRoom, the
+   *  room's index) only its own room's tiles (R5: enemies never leave their room; doors and walls belong to none) */
   canGo = (x, z) => {
     if (this.minion) return true;
+    if (this.homeRoom != null) return !!G.world.roomAt && G.world.roomAt(x, z) === this.homeRoom;
     if ((G.world.realm || 'home') === 'home' && len2(x, z) < 36) return false;
     return !G.world.inArena(x, z, 3);
   };
@@ -425,6 +428,30 @@ export class Enemy {
 
 // ---------------------------------------------------------------- projectiles
 const TRAIL = { spore: 0xe0b8ff, bubble: 0xc8f0ff, snowball: 0xffffff };
+// Every live projectile of a kind is one instance of a shared InstancedMesh and its outline hull (S-047, charter.md
+// #budgets-over step 2): a Pinch volley of 6-9 bubbles at a mesh and a hull each took the fight's worst frame to 205 main
+// calls; now a kind costs 2 calls whatever its count. Built once per scene, kept (count 0 draws nothing); main.js's
+// warm-up shows one of each kind (warmProjectiles) so their instanced programs compile before play
+const PROJ_MAX = 48;
+const projBatches = new Map();
+function projBatch(kind) {
+  let B = projBatches.get(kind);
+  if (B && B.scene === G.scene) return B;
+  const built = projectileBuilt(kind);
+  const inst = (geo, mat) => {
+    const m = new THREE.InstancedMesh(geo, mat, PROJ_MAX);
+    m.count = 0; m.frustumCulled = false; m.castShadow = false; m.matrixAutoUpdate = false; m.raycast = () => {};
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    G.scene.add(m);
+    return m;
+  };
+  B = { scene: G.scene, mesh: inst(built.geo, projectileMat()), ol: built.ol ? inst(built.ol, sharedOutline('char')) : null, items: [] };
+  projBatches.set(kind, B);
+  return B;
+}
+/** one projectile of each kind at (x, y, z) for the boot warm-up → the list (pop(false) each to clear it) */
+export function warmProjectiles(x, y, z) { return ['spore', 'bubble', 'snowball'].map((k) => new Projectile(k, x, y, z, 0, 0, { life: 1e9 })); }
+
 export class Projectile {
   constructor(kind, x, y, z, ang, speed, o = {}) {
     this.kind = kind;
@@ -439,10 +466,15 @@ export class Projectile {
     this.alive = true;
     this.t = 0; this.trailT = 0;
     this.scale = o.scale ?? 1;
-    this.root = meshWithOutline(projectileBuilt(kind), projectileMat(), sharedOutline('char'), { cast: false });
+    // root: the transform only (blob, render); the batch draws it (projBatch)
+    this.root = new THREE.Object3D();
     this.root.position.copy(this.pos);
     this.root.scale.setScalar(this.scale);
-    G.scene.add(this.root);
+    this.batch = projBatch(kind);
+    if (this.batch.items.length >= PROJ_MAX) this.batch.items[0].pop(false);   // never more than the buffer holds
+    this.slot = this.batch.items.length;
+    this.batch.items.push(this);
+    this.place();
     // a lobbed ball's landing reticle: a coral ring + 0.4 m light band shrinking 1.0 → 0.3 m over the flight
     this.target = o.target || null;
     if (this.target && G.fx) this.reticle = G.fx.ground.band(this.target.x, this.target.y, this.target.z, { r: TA.reticle[0], w: 0.025, h: TA.reticleH, wallA: 0.32, floorA: 0.55, top: 0.14 });
@@ -505,13 +537,25 @@ export class Projectile {
       else if (this.kind === 'bubble') { G.fx.splash(p.x, p.y, p.z, 8); sfx('bubble', p); }
       else { G.fx.poof(p.x, p.y, p.z, 0xe0b8ff, 6, 0.6); sfx('pop', p); }
     }
-    G.scene.remove(this.root);
+    // out of the batch: the last instance takes this slot
+    const B = this.batch, last = B.items.pop();
+    if (last !== this) { B.items[this.slot] = last; last.slot = this.slot; last.place(); }
+    B.mesh.count = B.items.length; if (B.ol) B.ol.count = B.items.length;
+  }
+  /** write root's transform into the batch at this.slot */
+  place() {
+    const B = this.batch;
+    this.root.updateMatrix();
+    B.mesh.setMatrixAt(this.slot, this.root.matrix); B.mesh.instanceMatrix.needsUpdate = true;
+    if (B.ol) { B.ol.setMatrixAt(this.slot, this.root.matrix); B.ol.instanceMatrix.needsUpdate = true; }
+    B.mesh.count = B.items.length; if (B.ol) B.ol.count = B.items.length;
   }
   render(alpha, time) {
     this.root.position.lerpVectors(this.prev, this.pos, alpha);
     this.root.rotation.y = time * 3;
     const w = this.kind === 'bubble' ? 1 + Math.sin(time * 9 + this.t) * 0.08 : 1;
     this.root.scale.set(this.scale * w, this.scale / w, this.scale * w);
+    if (this.alive) this.place();
   }
 }
 

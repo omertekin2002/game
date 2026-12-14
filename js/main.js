@@ -21,7 +21,7 @@ import { Input } from './input.js';
 import { UI } from './ui.js';
 import { Game } from './game.js';
 import { Clock } from './clock.js';
-import { Enemy } from './entities.js';
+import { Enemy, warmProjectiles } from './entities.js';
 import { settings } from './settings.js';
 import { LAYER } from './util.js';
 import { Boss } from './bosses.js';
@@ -185,11 +185,12 @@ async function boot() {
   // GPUs this runs behind the opaque title in short slices after deferred HD textures land (or synchronously in
   // game.startSession if the player clicks Play first); on software WebGL (SwiftShader / llvmpipe) we finish it under
   // the loading bar so CPU shader compiles do not freeze the title or starve Assets.loadDeferred()
-  const sp = world.spawn, gy = world.ground(sp.x, sp.z), warm = [], warmBoss = [], warmFx = [];
+  const sp = world.spawn, gy = world.ground(sp.x, sp.z), warm = [], warmBoss = [], warmFx = [], warmProj = [];
   const lateOpts = {
     build: [
       ...['slime', 'mushroom', 'bat', 'bee', 'crab', 'snowpuff'].map((t) => () => { warm.push(new Enemy(t, sp.x, sp.z)); }),
       ...game.realmBosses().map(([id, a]) => () => { warmBoss.push(new Boss(id, a)); }),
+      () => { warmProj.push(...warmProjectiles(sp.x, gy + 1.2, sp.z)); },   // the instanced projectile batches (S-047)
       () => {
         for (const f of [() => fx.ground.shockwave(sp.x, gy, sp.z), () => fx.ground.disc(sp.x, gy, sp.z, 1), () => fx.ground.line(sp.x, gy, sp.z, 0, 2, 1),
           () => fx.ground.crack(sp.x, gy, sp.z, 2), () => fx.ground.alert({ x: sp.x, y: gy, z: sp.z }, 1), () => fx.ground.glint(sp.x, gy + 1, sp.z),
@@ -205,6 +206,7 @@ async function boot() {
       for (const e of warm) e.remove();
       for (const b of warmBoss) b.remove();
       for (const it of warmFx) if (it) fx.ground.remove(it);
+      for (const p of warmProj) p.pop(false);
     },
     onDone: (ctl) => {
       game._finishWarm = null;

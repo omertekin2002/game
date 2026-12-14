@@ -19,7 +19,7 @@ export const EV = {
   ITEM_GET: 'itemGet',          // itemGet              { built, portrait, kind }
   ITEM_DONE: 'itemDone',        // itemGet onDone       the ITEM_GET payload object { built, portrait, kind }
   INTERACT: 'interact',         // interact             { kind, target }
-  TOOL: 'tool',                 // useTool (S-035b)     { id }  the tool a press of `tool` used (the context tool, else the equipped one)
+  TOOL: 'tool',                 // useTool (S-035b)     { id, gate? }  the tool a press of `tool` used (the context tool, else the equipped one); gate: the S-048 gate it opened
   TALK_START: 'talkStart',      // talkTo / intro       { npc }
   TALK_END: 'talkEnd',          // talkTo / intro       { npc }
   SHOP_OPEN: 'shopOpen',        // talkTo (Miso)        {}
@@ -50,6 +50,7 @@ export const EV = {
   PORTAL_SEEN: 'portalSeen',    // RealmManager.seePortals (S-026; S-029 caches the bundle)  { id, bundle, realm }  an open portal first within 40 m and in view (page session)
   QUEST: 'quest',               // quests module (S-036)  { id, step (integer | 'done'), done }  a quest started or moved on
   HINT: 'hint',                 // ask the HUD for a hint (any package → WP6 queues it)  { id, text }
+  PUZZLE: 'puzzle',             // a dungeon puzzle entity changed (S-052, js/dungeon-mod.js)  { dungeon, id, on }  a plate down / up, a door open / shut, a key taken
 };
 
 const LOG_MAX = 64;
