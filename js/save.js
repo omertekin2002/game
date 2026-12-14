@@ -89,16 +89,22 @@ function idMap(x, val, key = isId) {
 const onlyTrue = (v) => (v === true ? true : undefined);
 const truthy = (v) => (v ? true : undefined);
 
-// One dungeon's state (v8): only the known fields with the right shape are kept, so a sparse entry stays sparse
-// (a dungeon never entered stores nothing). blocks cells are bounded to 0..255; the dungeon checks its own grid on load.
+// One dungeon's state (v8, R12 of docs/roadmap/steps/M05-M08.md; dungeons.md#state): only the known fields with the
+// right shape are kept, so a sparse entry stays sparse (a dungeon never entered stores nothing). Shape only: no content
+// registry is read, so a dungeon this build does not know keeps its state (blocks cells are bounded to 0..255; the
+// dungeon checks its own grid on load, js/dungeon-mod.js). Entity ids are the compiler's (`r1:L1`, `r3:&1`): an id of
+// letters, digits and the entity glyphs. Opened dungeon chests live in S.chests['<dungeon>:<ent>'], not here
+export const ENT_RE = /^[A-Za-z0-9_.-]+(:[A-Za-z0-9_.&%$+*^?!-]+)*$/;
+const isEnt = (k) => typeof k === 'string' && k.length <= ID_MAX && ENT_RE.test(k);
+const stateVal = (v) => (typeof v === 'boolean' || num(v) !== null || (typeof v === 'string' && v.length <= ID_MAX) ? v : undefined);
 function dungeon(x) {
   if (!isObj(x)) return undefined;
   const o = {};
   if (isInt(x.keys, 0, 9)) o.keys = x.keys;
-  for (const k of ['bigKey', 'map', 'compass', 'flip']) if (typeof x[k] === 'boolean') o[k] = x[k];
-  if (isInt(x.stage, 0, 2)) o.stage = x.stage;
-  for (const k of ['open', 'plates', 'levers']) if (isObj(x[k])) o[k] = idMap(x[k], onlyTrue);
-  if (isObj(x.blocks)) o.blocks = idMap(x.blocks, (c) => (Array.isArray(c) && c.length === 2 && isInt(c[0], 0, 255) && isInt(c[1], 0, 255) ? [c[0], c[1]] : undefined));
+  for (const k of ['bigKey', 'map', 'compass', 'done']) if (typeof x[k] === 'boolean') o[k] = x[k];
+  for (const k of ['open', 'lit', 'rooms']) if (isObj(x[k])) o[k] = idMap(x[k], onlyTrue, isEnt);
+  if (isObj(x.blocks)) o.blocks = idMap(x.blocks, (c) => (Array.isArray(c) && c.length === 2 && isInt(c[0], 0, 255) && isInt(c[1], 0, 255) ? [c[0], c[1]] : undefined), isEnt);
+  if (isObj(x.state)) o.state = idMap(x.state, stateVal, isEnt);
   return o;
 }
 

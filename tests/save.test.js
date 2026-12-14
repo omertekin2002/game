@@ -36,7 +36,9 @@ function midGame() {
     abilities: { glide: true },
     travel: { 'bench:kettle:b2': true, 'gate:home': true, 'chart:duskwick': true },
     bestiary: { slime: 12, bat: 0, 'whistlehollow:mossmantle': 1 },
-    dungeons: { under_roots: { keys: 2, bigKey: true, map: true, compass: false, flip: false, stage: 1, open: { d1: true }, plates: { p2: true }, levers: {}, blocks: { b1: [3, 4], b2: [0, 255] } } },
+    // R12 (docs/roadmap/steps/M05-M08.md): the dungeon state's shape, entity ids as the compiler writes them
+    dungeons: { under_roots: { keys: 2, bigKey: true, map: true, compass: false, done: false, open: { 'r2:D1': true, 'r1:L1': true }, lit: { 'r7:l1': true },
+      blocks: { 'r3:b1': [3, 4], 'r3:b2': [0, 255] }, state: { 'r9:G1': 'EW', 'tide:A': 'high', 'r4:v1': true, n: 2 }, rooms: { r1: true, r2: true } } },
   };
 }
 
@@ -576,24 +578,39 @@ describe('v8: realm position and content containers', () => {
     expect(loadSave({ ...roundTrip(midGame()), bestiary: { a: -3, b: 1.5, c: '4', d: 0, e: 9999, f: 10000 } }, SEED).bestiary).toEqual({ d: 0, e: 9999, f: 9999 });
   });
 
-  test('dungeons: only well-shaped known fields are kept; unknown inner fields dropped; the dungeon id kept', () => {
+  test('dungeons: only well-shaped R12 fields are kept; unknown inner fields dropped; the dungeon id kept', () => {
     const dungeons = {
       zz_future_dungeon: { keys: 1 },
       empty: {},
       junk: 'x', arr: [1], nul: null,
       d: {
-        keys: 10, bigKey: 1, map: true, compass: 'yes', flip: false, stage: 3, extra: 5,
-        open: { door1: true, door2: 1, 'Bad!': true }, plates: [], levers: { l1: true },
-        blocks: { b1: [3, 4], b2: [300, 1], b3: [1, -1], b4: [1.5, 2], b5: [1, 2, 3], b6: 'x', b7: [255, 0] },
+        keys: 10, bigKey: 1, map: true, compass: 'yes', done: true, extra: 5,
+        // systems v8's flip / stage / plates / levers are not R12 fields: plates are live, a lever is an action
+        flip: false, stage: 1, plates: { 'r2:P1': true }, levers: { 'r1:r1': true },
+        open: { 'r1:L1': true, 'r3:B1': true, 'r1:D2': 1, 'Bad!': true, 'r1:a b': true }, lit: { 'r7:l1': true, 'r7:l2': false },
+        blocks: { 'r2:b1': [3, 4], b2: [300, 1], b3: [1, -1], b4: [1.5, 2], b5: [1, 2, 3], b6: 'x', b7: [255, 0] },
+        state: { 'r9:G1': 'EW', 'tide:A': 'high', 'r4:v1': true, n: 2.5, inf: Infinity, nan: NaN, o: {}, a: [1], long: 'x'.repeat(65) },
+        rooms: { r1: true, r2: 'yes', r3: false },
       },
-      e: { keys: 9, stage: 2, bigKey: false },
+      e: { keys: 9, bigKey: false, rooms: [] },
     };
     expect(loadSave({ ...roundTrip(midGame()), dungeons }, SEED).dungeons).toEqual({
       zz_future_dungeon: { keys: 1 },
       empty: {},
-      d: { map: true, flip: false, open: { door1: true }, levers: { l1: true }, blocks: { b1: [3, 4], b7: [255, 0] } },
-      e: { keys: 9, stage: 2, bigKey: false },
+      d: {
+        map: true, done: true, open: { 'r1:L1': true, 'r3:B1': true }, lit: { 'r7:l1': true },
+        blocks: { 'r2:b1': [3, 4], b7: [255, 0] }, state: { 'r9:G1': 'EW', 'tide:A': 'high', 'r4:v1': true, n: 2.5 }, rooms: { r1: true },
+      },
+      e: { keys: 9, bigKey: false },
     });
+  });
+
+  test('dungeons: every R12 field of a valid state survives a save round trip unchanged', () => {
+    const d = { keys: 3, bigKey: true, map: true, compass: true, done: false, open: { 'r1:L1': true, 'r3:&1': true }, lit: { 'r7:l1': true },
+      blocks: { 'r2:b1': [4, 12] }, state: { 'r9:G1': 'EW', 'tide:A': 'high', 'r4:v1': true }, rooms: { r1: true, r3: true } };
+    const s = loadSave({ ...roundTrip(midGame()), dungeons: { sandbox_dungeon: d }, chests: { 'sandbox_dungeon:r2:c1': true } }, SEED);
+    expect(s.dungeons.sandbox_dungeon).toEqual(d);
+    expect(s.chests['sandbox_dungeon:r2:c1']).toBe(true);
   });
 
   test('a JSON __proto__ key never reaches a prototype', () => {

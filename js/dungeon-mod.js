@@ -14,17 +14,35 @@
 //   climbed back out." (ui.dungeon.whoops).
 // - R1 name card: the first entry only (no room of the dungeon visited yet): the dungeon's name, then data.sub. The rooms
 //   themselves are regions with card: false, so walking between them shows no banner.
-// - G.debug.dungeon: info(), fall() (drop Pip into the nearest pit tile), roomDark(v) (force the darkness at once; null: the rule's blend).
+// - S-052 (dungeons.md#entities; the rules in js/dungeon-puzzle.js): doors `D` on their condition (the leaf rolls up
+//   into its arch in 0.6 s, door_open; a closed door is a body collider, `ddoor`), locked doors `L` ([E] Unlock · Door
+//   with a small key; else Look: "It needs a small key.") and the boss door `B` ([E] Unlock · Big door with the Root Key,
+//   kept; 1.2 s), small keys `k` (walk within 0.9 m: keys + 1 and the item-get beat), the chests (`c & % K $ H`: the
+//   shipped openChest beat, saved as S.chests['<dungeon>:<ent>'], R12), plates `p` / `P` (down: sunk 0.08 m and lit;
+//   EV.PUZZLE on every change; never saved) and the rooms visited (S.dungeons[id].rooms). Everything is read from the
+//   save and the live state each step, so a Continue (or a loadSave) shows the saved doors, keys and chests at once.
+//   Waves (R5), the map card and the item icons are S-052b.
+// - G.debug.dungeon: info(), fall() (drop Pip into the nearest pit tile), roomDark(v) (force the darkness at once; null:
+//   the rule's blend); S-052: state(), press(entId, on) (force a plate; null: the rule), open(entId) (for good),
+//   give('key' | 'bigKey'), warp(roomId).
 // R3 (dizzy at the entrance) is js/combat.js wakeSpot's.
 import * as THREE from 'three';
 import { sfx } from './core.js';
 import { EV } from './events.js';
 import { t as text } from './text/index.js';
-import { CELL_PIT, CELL_DEEP, TILE, STEP } from './realms/dungeon-compile.js';
+import { CELL_PIT, CELL_DEEP, TILE, STEP, FLOOR, WALL } from './realms/dungeon-compile.js';
 import { INTERIOR } from './realms/recipes/dungeon.js';
 import { InteriorKit, layoutDungeon } from './props-interior.js';
+import { dstate, mark, isOpen, forGood, query, doorWants, keyShown, plateDown, snapshot, KEY_REACH, DOOR_NEAR } from './dungeon-puzzle.js';
+import { dungeonItemBuilt } from './models.js';
+import * as items from './items.js';
 
 const SAFE_EVERY = 0.5, FALL_BELOW = 1.5, FADE = 0.4;
+/** S-052: door leaves (piece, height m, seconds to open), plates, chests */
+const LEAF = { D: ['door_leaf', 2.5, 0.6], L: ['door_locked', 2.5, 0.6], B: ['door_boss', 3.0, 1.2] };
+const PLATE_SINK = 0.08, PLATE_LIT = 0xffe7a0, CHEST_DONE = 0x8c8378;
+/** the chest glyphs → the openChest kind ('gems' and 'heart' take the shipped rewards) */
+const CHEST = { c: 'gems', '&': 'map', '%': 'chime', K: 'rootkey', $: 'treasure', H: 'heart' };
 const _c = new THREE.Color(), _b = new THREE.Color(), _w = new THREE.Color(), _v = new THREE.Vector3();
 
 /** the floor colour of height band `dig` (digits 0-9; a pit band below): the palette's trim lifted toward its stone a
@@ -62,10 +80,18 @@ export default {
       info: () => this.info(),
       fall: () => this.debugFall(),
       roomDark: (v = null) => { this.force = v == null ? null : Math.max(0, Math.min(1, +v)); return this.force; },
+      state: () => this.state(),
+      press: (id, on = true) => this.press(id, on),
+      open: (id) => this.debugOpen(id),
+      give: (what) => this.debugGive(what),
+      warp: (room) => this.warp(room),
     });
+    game.dungeonUse = (o) => this.use(o);   // interact.js: Use on a locked or boss door
     this.onWorld(game.world);
   },
   onTitle() { this.game.roomDark = 0; this.fading = false; },
+  /** a session start (a new game, a Continue): the doors and keys show the save at once, no slide */
+  onSession() { if (this.pz) this.pz.snap = true; },
 
   /** a new world: the old dungeon view out and freed; a dungeon's built */
   onWorld(W) {
@@ -74,8 +100,10 @@ export default {
     g.roomDark = 0;
     this.W = W && W.dungeon ? W : null;
     this.room = -1; this.safe = null; this.safeT = 0; this.fading = false; this.cardFor = null;
+    this.pz = null;
     if (!this.W) return;
     this.view = this.build(W);
+    this.pz = this.buildPuzzle(W);
     // R1: the name card on the first entry only (no room of this dungeon visited yet), once the swap has faded in
     const S = g.S, pre = W.realm + ':';
     if (S && !Object.keys(S.visited || {}).some((k) => String(k).startsWith(pre))) {
@@ -147,6 +175,7 @@ export default {
     const step = dt / INTERIOR.blend;
     if (this.force != null) g.roomDark = this.force;   // G.debug.dungeon.roomDark(v): at once
     else g.roomDark = want > g.roomDark ? Math.min(want, g.roomDark + step) : Math.max(want, g.roomDark - step);
+    this.puzzle(dt);
     if (this.fading || !g.playing || pl.state === 'dizzy') return;   // a dizzy respawn wins over the pit rule
     // R4: the last safe tile, every 0.5 s while grounded on a tile that is not a pit or deep water
     const kind = W.cellKind(p.x, p.z), pit = kind === CELL_PIT || kind === CELL_DEEP;
@@ -156,6 +185,199 @@ export default {
     }
     // (or standing in it: the rim of a pit block slopes down its first metre, and Pip may land there)
     if (pit && this.safe && (p.y < this.safe.y - FALL_BELOW || (pl.grounded && p.y < this.safe.y - STEP))) this.fall(kind);
+  },
+
+  // ------------------------------------------------------------------ S-052: the puzzle entities
+  /** the puzzle records of dungeon World W: each door (its body collider and, for `L` / `B`, its Use record), small
+   *  key, plate and chest (a W.interact chest for the shipped openChest). They live on the World (W._puzzle), so a World
+   *  entered again (a cached one) adds no second collider or record. → this visit's state (forced plates, the rooms
+   *  whose waves are cleared: S-052b) */
+  buildPuzzle(W) {
+    const c = W.dungeon, T = c.tiles, id = W.realm;
+    if (!W._puzzle) {
+      const doors = [], keys = [], plates = [], chests = [];
+      for (const e of Object.values(c.ents)) {
+        if (LEAF[e.glyph]) {
+          // the leaf spans the passage: across x when the walls run east and west of the door tile, else across z
+          const alongZ = T.cls[e.t - 1] === WALL || T.cls[e.t + 1] === WALL, h = LEAF[e.glyph][1];
+          const hx = alongZ ? TILE / 2 : 0.3, hz = alongZ ? 0.3 : TILE / 2, r = Math.hypot(hx, hz);
+          const col = W.addDynamicCollider({ kind: 'ddoor', id: e.id, shape: 'obb', x: e.x, z: e.z, hx, hz, rot: 0, r, y0: e.y - 0.1, y1: e.y + h + 0.3,
+            camTop: e.y + h + 0.3, rEye: r, fixed: true });
+          const use = e.glyph === 'D' ? null : W.addInteract(e.glyph === 'L' ? 'lock' : 'bigdoor', e.x, e.z, { y: e.y, r: 1.6, h: h + 0.2, ent: e, dng: true, off: false });
+          const beside = [...new Set([e.room, ...[e.t - T.w, e.t + 1, e.t + T.w, e.t - 1].map((u) => T.room[u]).filter((r) => r >= 0).map((r) => c.rooms[r].id)])];
+          doors.push({ e, col, use, beside, k: 0, open: false, posed: -1 });
+        } else if (e.glyph === 'k') keys.push({ e, beside: [e.room], shown: null });
+        else if (e.glyph === 'p' || e.glyph === 'P') plates.push({ e, down: false, posed: null });
+        else if (CHEST[e.glyph]) {
+          const room = c.rooms.find((r) => r.id === e.room);
+          // faced like the kit's model (js/props-interior.js layoutDungeon): toward its room's centre, a quarter turn
+          const rot = room ? Math.round(Math.atan2(room.centre.x - e.x, room.centre.z - e.z) / (Math.PI / 2)) * (Math.PI / 2) : 0;
+          let kind = CHEST[e.glyph];
+          if (kind === 'treasure' && !items.item(e.item)) kind = 'gems';   // a `$` naming no known item: its gems
+          const ch = { id: id + ':' + e.id, x: e.x, z: e.z, y: e.y, rot, kind, amount: e.gems ?? 40, ent: e, dng: true, posed: null };
+          ch.setOpen = () => this.poseChest(ch, true);
+          if (kind !== 'gems' && kind !== 'heart') ch.reward = () => this.reward(ch);
+          W.addInteract('chest', e.x, e.z, { y: e.y, chest: ch, r: 1.7, h: 1.2, dng: true });
+          chests.push(ch);
+        }
+      }
+      W._puzzle = { doors, keys, plates, chests, plateBy: new Map(plates.map((q) => [q.e.id, q])) };
+    }
+    const P = W._puzzle;
+    for (const d of P.doors) { d.k = 0; d.open = false; d.posed = -1; }
+    for (const q of P.plates) { q.down = false; q.posed = null; }
+    for (const k of P.keys) k.shown = null;
+    for (const ch of P.chests) ch.posed = null;
+    return { ...P, forced: new Map(), cleared: new Set(), snap: true };
+  },
+  /** the live half of the doorOpen query: plates down now; `clear`: every wave room beside the entity cleared (S-052b) */
+  live() {
+    const P = this.pz, waves = this.W.dungeon.waves || {};
+    return {
+      plate: (pid) => { const q = P.plateBy.get(pid); return !!(q && q.down); },
+      clear: (r) => (r ? r.beside : []).every((room) => !(waves[room] && waves[room].length) || P.cleared.has(room)),
+    };
+  },
+  emit(id, on) { this.game.events.emit(EV.PUZZLE, { dungeon: this.W.realm, id, on }); },
+  /** each step: the rooms visited, the plates, the doors (state, collider, leaf), the keys (shown, picked up), the
+   *  chests' look, all from the save and the live state */
+  puzzle(dt) {
+    const g = this.game, P = this.pz, W = this.W, S = g.S;
+    if (!P || !S) return;
+    const id = W.realm, pl = g.player, p = pl.pos, kit = this.view && this.view.kit, snap = P.snap;
+    P.snap = false;
+    if (this.room >= 0) {   // the room under Pip is visited (read from the save each step: a loadSave or a wipe marks it again)
+      const rid = W.dungeon.rooms[this.room].id, D0 = dstate(S, id);
+      if (!(D0 && D0.rooms && D0.rooms[rid] === true)) mark(S, id, 'rooms', rid);
+    }
+    // Pip's body holds a plate whenever he is in the world (a dialogue or an item-get on it keeps it down)
+    const live = this.live(), pip = g.state === 'play' && pl.state !== 'dizzy' ? p : null;
+    for (const q of P.plates) {
+      const f = P.forced.get(q.e.id), down = f != null ? f : plateDown(q.e, pip);
+      if (down !== q.down) { q.down = down; this.emit(q.e.id, down); }
+      if (kit && q.posed !== down) { q.posed = down; kit.pose(q.e.id, ['plate'], { dy: down ? -PLATE_SINK : 0, color: down ? PLATE_LIT : 0xffffff }); }
+    }
+    let D = dstate(S, id);
+    for (const d of P.doors) {
+      const e = d.e, want = doorWants(e, D, query(D, S, live, d), Math.hypot(p.x - e.x, p.z - e.z) < DOOR_NEAR);
+      if (want && e.glyph === 'D' && forGood(e.when) && mark(S, id, 'open', e.id)) D = dstate(S, id);   // opened for good
+      if (want !== d.open) {
+        d.open = want;
+        if (!snap) { if (want) sfx('door_open'); this.emit(e.id, want); }
+      }
+      d.col.active = !want;
+      if (d.use) d.use.off = want;
+      const [piece, h, secs] = LEAF[e.glyph], to = want ? 1 : 0;
+      d.k = snap ? to : to > d.k ? Math.min(1, d.k + dt / secs) : Math.max(0, d.k - dt / secs);
+      // the leaf rolls up into its arch: its top stays put while it shortens toward it
+      if (kit && d.posed !== d.k) { d.posed = d.k; kit.pose(e.id, [piece], { dy: h * d.k, sy: Math.max(0.001, 1 - d.k) }); }
+    }
+    for (const kr of P.keys) {
+      const e = kr.e, shown = keyShown(e, D, query(D, S, live, kr));
+      if (kit && shown !== kr.shown) kit.pose(e.id, ['key_small'], { s: shown ? 1 : 0.001 });
+      kr.shown = shown;
+      if (shown && g.playing && pl.state === 'normal' && !g.ui.dlg && Math.hypot(p.x - e.x, p.z - e.z) < KEY_REACH && Math.abs(p.y - e.y) < 1.5) this.takeKey(kr);
+    }
+    for (const ch of P.chests) this.poseChest(ch, !!S.chests[ch.id] || !!ch._opening);
+  },
+  /** a chest's look: an opened (or opening) chest is dimmed */
+  poseChest(ch, open) {
+    const kit = this.view && this.view.kit;
+    if (!kit || ch.posed === open) return;
+    ch.posed = open;
+    kit.pose(ch.ent.id, ['chest_small', 'chest_big'], { color: open ? CHEST_DONE : 0xffffff });
+  },
+  /** Pip walks onto a small key: keys + 1 (at most 9), taken for good, the item-get beat */
+  takeKey(kr) {
+    const g = this.game, S = g.S, id = this.W.realm, e = kr.e;
+    mark(S, id, 'open', e.id);
+    const D = dstate(S, id, true);
+    D.keys = Math.min(9, (Number.isInteger(D.keys) ? D.keys : 0) + 1);
+    kr.shown = false;
+    if (this.view) this.view.kit.pose(e.id, ['key_small'], { s: 0.001 });
+    this.emit(e.id, true);
+    sfx('fanfare');
+    g.itemGet(dungeonItemBuilt('key'), 'key_small', [text('ui.dungeon.get.key.1'), text('ui.dungeon.get.key.2')]);
+    g.save(true);
+  },
+  /** a story chest's reward (openChest, after the lid's beat; S.chests is already set): the map, the Chime Stone, the
+   *  Root Key or a `$` chest's item, each with its item-get beat */
+  reward(ch) {
+    const g = this.game, S = g.S, D = dstate(S, this.W.realm, true), e = ch.ent;
+    this.emit(e.id, true);
+    sfx('fanfare');
+    if (ch.kind === 'treasure') { items.give(S, e.item); g.itemGetFor(e.item); return; }
+    const [field, model, icon] = { map: ['map', 'map', 'map_dungeon'], chime: ['compass', 'chime', 'compass'], rootkey: ['bigKey', 'rootkey', 'key_boss'] }[ch.kind];
+    D[field] = true;
+    g.itemGet(dungeonItemBuilt(model), icon, [text(`ui.dungeon.get.${ch.kind}.1`), text(`ui.dungeon.get.${ch.kind}.2`)]);
+  },
+  /** Use on a locked door (a small key: one is used) or the boss door (the Root Key: kept); without one, its Look line */
+  use(o) {
+    const g = this.game, S = g.S, W = this.W;
+    if (!W || !S || !o || !o.ent) return false;
+    const e = o.ent, id = W.realm, D = dstate(S, id), big = e.glyph === 'B';
+    if (isOpen(D, e.id)) return false;
+    if (!(big ? D && D.bigKey === true : D && D.keys > 0)) {
+      sfx('talk');
+      g.ui.say([text(big ? 'ui.dungeon.needbig' : 'ui.dungeon.needkey')], {});
+      return false;
+    }
+    if (!big) D.keys -= 1;
+    mark(S, id, 'open', e.id);
+    sfx('chest');
+    g.save(true);
+    return true;
+  },
+  /** G.debug.dungeon.state() */
+  state() {
+    const P = this.pz;
+    if (!P) return null;
+    const doors = {}, plates = {}, keys = {};
+    for (const d of P.doors) doors[d.e.id] = d.open;
+    for (const q of P.plates) plates[q.e.id] = q.down;
+    for (const k of P.keys) keys[k.e.id] = !!k.shown;
+    return snapshot(this.game.S, this.W.realm, { doors, plates, keys });
+  },
+  /** G.debug.dungeon.press(entId, on): force a plate down (true) or up (false); null gives it back to the rule */
+  press(eid, on = true) {
+    const P = this.pz;
+    if (!P || !P.plateBy.has(eid)) return null;
+    if (on == null) P.forced.delete(eid); else P.forced.set(eid, !!on);
+    return on == null ? null : !!on;
+  },
+  /** G.debug.dungeon.open(entId): a door opened for good → true, or false (no such door) */
+  debugOpen(eid) {
+    const P = this.pz;
+    if (!P || !P.doors.some((d) => d.e.id === eid)) return false;
+    mark(this.game.S, this.W.realm, 'open', eid);
+    return true;
+  },
+  /** G.debug.dungeon.give('key' | 'bigKey') → the dungeon's state, or null */
+  debugGive(what) {
+    if (!this.W || !this.game.S || (what !== 'key' && what !== 'bigKey')) return null;
+    const D = dstate(this.game.S, this.W.realm, true);
+    if (what === 'key') D.keys = Math.min(9, (Number.isInteger(D.keys) ? D.keys : 0) + 1);
+    else D.bigKey = true;
+    return structuredClone(D);
+  },
+  /** G.debug.dungeon.warp(roomId): Pip onto the plain floor tile nearest the room's centre → [col, row], or null */
+  warp(rid) {
+    const g = this.game, W = this.W;
+    const R = W && W.dungeon.rooms.find((r) => r.id === rid);
+    if (!R) return null;
+    const T = W.dungeon.tiles, taken = new Set(Object.values(W.dungeon.ents).map((e) => e.t));
+    let best = -1, bd = Infinity;
+    for (const t of R.cells) {
+      if (T.cls[t] !== FLOOR || taken.has(t)) continue;
+      const x = (t % T.w) * TILE + 1 - W.half, z = Math.floor(t / T.w) * TILE + 1 - W.half, d = (x - R.centre.x) ** 2 + (z - R.centre.z) ** 2;
+      if (W.walkable(x, z) && d < bd) { bd = d; best = t; }
+    }
+    if (best < 0) return null;
+    const x = (best % T.w) * TILE + 1 - W.half, z = Math.floor(best / T.w) * TILE + 1 - W.half;
+    g.player.place(x, z, g.player.facing);
+    g.view.snap();
+    this.remember(x, z);
+    return [T.col[best], T.row[best]];
   },
 
   /** R4: fade out, Pip back on the last safe tile (no damage), the sound, the first-fall hint */

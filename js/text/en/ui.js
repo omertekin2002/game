@@ -67,6 +67,17 @@ export default {
   // the dungeon rules (S-050, dungeons.md#rules R3, R4; js/combat.js wakeSpot, js/dungeon-mod.js)
   'ui.dizzy.entrance': 'Pip woke up at the entrance.',
   'ui.dungeon.whoops': 'Whoops! Pip climbed back out.',
+  // the puzzle entities (S-052, dungeons.md#entities; js/dungeon-mod.js): a door's Look line, the item-get beats
+  'ui.dungeon.needkey': 'It needs a small key.',
+  'ui.dungeon.needbig': 'A big spiral lock. It needs the Root Key.',
+  'ui.dungeon.get.key.1': 'You got a small key!',
+  'ui.dungeon.get.key.2': 'It opens one locked door in this dungeon.',
+  'ui.dungeon.get.map.1': 'You got the dungeon map!',
+  'ui.dungeon.get.map.2': 'Every room is on it now.',
+  'ui.dungeon.get.chime.1': 'You got the Chime Stone! It hums near treasure.',
+  'ui.dungeon.get.chime.2': 'Treasure shows as little stars on the map.',
+  'ui.dungeon.get.rootkey.1': 'You got the Root Key!',
+  'ui.dungeon.get.rootkey.2': 'It opens the big spiral door.',
   'ui.gate.thornvine.name': 'Thornvine',
   'ui.gate.thornvine.no': 'Too tough for this sword.',
   'ui.gate.thornglass.name': 'Thornglass',

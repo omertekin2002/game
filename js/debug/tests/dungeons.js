@@ -18,13 +18,25 @@
 //   no hitch          S-051: out to the sandbox (the kit's materials freed) and in again: the swap's warm-up compiles
 //                     the kit (dungeon-mod warmRoots), so touring the 4 views in both cameras, lit and dark, compiles no
 //                     new shader program (renderer.info.programs)
+//   key and locked door      S-052: r1:L1 is shut (a body collider) and says "It needs a small key."; walking onto r1:k1
+//                     gives the key with its beat; Unlock · Door uses it, the door opens for good and the key is gone
+//   Root Key and boss door   S-052: r3:B1 says its line without the Root Key; the map, Chime Stone and Root Key chests
+//                     give their items with their beats (S.chests['sandbox_dungeon:<ent>']); Unlock · Big door keeps
+//                     the key; the gem chest pays 40 gems
+//   plate door follows the plate   S-052: forcing r2:P1 opens r2:D1 live, releasing it shuts it; Pip on r1:p1 emits
+//                     EV.PUZZLE on, stepping off emits it off; the plate sinks
+//   Continue keeps puzzle state    S-052: the keys, opened doors, chests and visited rooms survive a Continue
+//                     (G.debug.loadSave of the live save object), and the doors show it at once
+import * as THREE from 'three';
 import { shapeDist } from '../../world-collide.js';
 import { t as text } from '../../text/index.js';
 import { TILE, MARGIN } from '../../realms/dungeon-compile.js';
 import { Assets } from '../../assets.js';
 import { REALMS } from '../../realms/index.js';
+import { EV } from '../../events.js';
 
 const ID = 'sandbox_dungeon', D2R = Math.PI / 180;
+const _m = new THREE.Matrix4();
 const feedLines = (game) => game.ui.feed.lines.filter((l) => !l.out).map((l) => l.e.textContent);
 const until = (t, cond, max) => { for (let i = 0; i < max; i++) { if (cond()) return i; t.frames(1); } return cond() ? max : -1; };
 /** the centre of map tile (col, row) (L1 at [0, 0], inside the compiler's margin) in world metres */
@@ -47,6 +59,22 @@ async function enter(t, spawn = null) {
   t.frames(2);
   return game.world;
 }
+/** the dungeon module (js/dungeon-mod.js) */
+const mod = (game) => game.modules.find((m) => m && m.name === 'dungeon');
+/** the test dungeon's puzzle state wiped from the save (S.dungeons and its S.chests), as on a first visit */
+function fresh(game) {
+  const S = game.S;
+  if (S.dungeons) delete S.dungeons[ID];
+  for (const k of Object.keys(S.chests)) if (k.startsWith(ID + ':')) delete S.chests[k];
+}
+/** the lines of the dialogue box open now (null: none) */
+/** deep equality of plain data (JSON, object keys in any order) */
+const canon = (x) => (Array.isArray(x) ? x.map(canon) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, canon(x[k])])) : x);
+const same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+const dlgLines = (game) => (game.ui.dlg ? game.ui.dlg.lines.map(String) : null);
+/** the prompt a target record would show ('Unlock · Door') */
+const label = (game, o, kind) => game.labelTarget({ o, kind, verb: '', name: '', label: '', key: '' }).label;
+
 /** a walkable point near (x, z): (x, z) itself, else the nearest of a ring search out to 2 m */
 function walkableNear(W, x, z) {
   if (W.walkable(x, z)) return [x, z];
@@ -324,5 +352,153 @@ export default function register(suite) {
       t.note('programs', { before: before.size, after: game.renderer.info.programs.length, added, kitMeshes: kitMats });
       t.eq(added.length, 0, `no new program after entry (${before.size} compiled on entry)`, added);
     }],
-  ], { desc: 'S-050 dungeon realms: enter and leave sandbox_dungeon, the room camera, the interior far plane and fog, dizzy at the entrance, pits, the dark room\'s floor; S-051: the kit\'s budget and its warm-up', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
+
+    ['key and locked door: r1:k1 is picked up with its beat, unlocks r1:L1 and is used', async (t) => {
+      const { game, D } = t;
+      const W = await enter(t);
+      if (!W) return;
+      fresh(game);
+      D.dungeon.warp('r1');
+      t.frames(3);
+      const P = mod(game).pz, L = P.doors.find((d) => d.e.id === 'r1:L1'), key = W.dungeon.ents['r1:k1'], rec = L.use;
+      t.ok(!L.open && L.col.active && rec && !rec.off, 'r1:L1 starts shut: its collider is a wall, its Use record offered');
+      t.eq(label(game, rec, 'lock'), 'Look · Locked door', 'no key: the prompt is Look · Locked door');
+      game.interact({ o: rec, kind: 'lock', px: rec.x, py: rec.y + 1.3, pz: rec.z });
+      t.ok(same(dlgLines(game), [text('ui.dungeon.needkey')]), 'Look says "It needs a small key."', dlgLines(game));
+      t.dlgDone(); t.frames(2);
+      t.ok(!L.open, 'still shut');
+      t.eq(D.dungeon.state().keys['r1:k1'], true, 'the key is out (when: always)');
+      D.teleport(key.x, key.z + 0.5, Math.PI, 0);
+      t.frames(3);
+      t.eq(game.S.dungeons[ID].keys, 1, 'walking onto it: keys 1');
+      t.ok(same(dlgLines(game), [text('ui.dungeon.get.key.1'), text('ui.dungeon.get.key.2')]), 'the item-get beat: "You got a small key!"', dlgLines(game));
+      t.ok(game.player.state === 'item', 'Pip holds it up');
+      t.dlgDone(); t.frames(2);
+      t.eq(D.dungeon.state().keys['r1:k1'], false, 'the key is gone from its pedestal');
+      t.eq(game.S.dungeons[ID].open['r1:k1'], true, 'taken for good (open[r1:k1])');
+      t.eq(label(game, rec, 'lock'), 'Unlock · Door', 'with the key: Unlock · Door');
+      t.ok(game.dungeonUse(rec) === true, 'Unlock opens it');
+      t.eq(game.S.dungeons[ID].keys, 0, 'the key is used');
+      t.eq(game.S.dungeons[ID].open['r1:L1'], true, 'open for good (open[r1:L1])');
+      t.frames(2);
+      t.ok(L.open && !L.col.active && rec.off, 'the collider is out and the door no longer offered');
+      const nL = until(t, () => L.k === 1, 90);
+      t.ok(nL >= 30, `the leaf rolled up over 0.6 s (${nL} frames, k ${L.k})`);
+      t.ok(game.dungeonUse(rec) === false && game.S.dungeons[ID].keys === 0, 'an open door takes no key');
+    }],
+
+    ['Root Key and boss door: the map, Chime Stone and Root Key chests give their items; r3:B1 opens with the Root Key', async (t) => {
+      const { game, D } = t;
+      const W = await enter(t);
+      if (!W) return;
+      fresh(game);
+      t.ok(!!D.dungeon.warp('r3'), 'warped into r3');
+      t.frames(3);
+      const P = mod(game).pz, B = P.doors.find((d) => d.e.id === 'r3:B1');
+      t.eq(label(game, B.use, 'bigdoor'), 'Look · Big door', 'no Root Key: Look · Big door');
+      game.interact({ o: B.use, kind: 'bigdoor', px: B.use.x, py: B.use.y + 1.5, pz: B.use.z });
+      t.ok(same(dlgLines(game), [text('ui.dungeon.needbig')]), 'Look says "A big spiral lock. It needs the Root Key."', dlgLines(game));
+      t.dlgDone(); t.frames(2);
+      const rows = [];
+      for (const [eid, field, k] of [['r3:&1', 'map', 'map'], ['r3:%1', 'compass', 'chime'], ['r3:K1', 'bigKey', 'rootkey']]) {
+        const ch = P.chests.find((c) => c.ent.id === eid);
+        const tgt = game.world.interact.find((it) => it.chest === ch);
+        t.ok(!!tgt && label(game, tgt, 'chest') === 'Open · Chest', `${eid}: Open · Chest`);
+        game.openChest(ch);
+        t.frames(30);
+        const lines = dlgLines(game);
+        rows.push({ eid, lines });
+        t.eq(game.S.chests[ID + ':' + eid], true, `${eid}: saved as S.chests['${ID}:${eid}']`);
+        t.eq(game.S.dungeons[ID][field], true, `${eid}: S.dungeons.${ID}.${field}`);
+        t.ok(same(lines, [text(`ui.dungeon.get.${k}.1`), text(`ui.dungeon.get.${k}.2`)]), `${eid}: its item-get beat`, lines);
+        t.dlgDone(); t.frames(2);
+        t.ok(!game.interactables([]).some((c) => c.o === tgt), `${eid}: an open chest is not offered again`);
+      }
+      t.note('chests', rows);
+      t.eq(label(game, B.use, 'bigdoor'), 'Unlock · Big door', 'with the Root Key: Unlock · Big door');
+      t.ok(game.dungeonUse(B.use) === true, 'Unlock opens it');
+      t.eq(game.S.dungeons[ID].bigKey, true, 'the Root Key is kept');
+      const nB = until(t, () => B.k === 1, 150);
+      t.ok(B.open && !B.col.active && nB >= 60, `r3:B1 open, its collider out, the leaf up over 1.2 s (${nB} frames, k ${B.k})`);
+      // the gem chest in r2: 40 gems
+      const gc = P.chests.find((c) => c.ent.id === 'r2:c1');
+      const before = game.pickups.length;
+      game.openChest(gc);
+      t.frames(30);
+      const gems = game.pickups.slice(before).filter((p) => p.kind === 'gem').reduce((a, p) => a + p.value, 0);
+      t.eq(gems, 40, 'r2:c1 spills 40 gems');
+      t.eq(game.S.chests[ID + ':r2:c1'], true, 'saved as S.chests[sandbox_dungeon:r2:c1]');
+    }],
+
+    ['plate door follows the plate: r2:P1 opens r2:D1 while held; Pip on r1:p1 emits EV.PUZZLE on and off', async (t) => {
+      const { game, D } = t;
+      const W = await enter(t);
+      if (!W) return;
+      fresh(game);
+      D.dungeon.warp('r1');
+      t.frames(3);
+      const P = mod(game).pz, d = P.doors.find((x) => x.e.id === 'r2:D1');
+      t.ok(!d.open && d.col.active, 'r2:D1 starts shut');
+      t.eq(D.dungeon.press('r2:P1', true), true, 'forced r2:P1 down');
+      t.frames(2);
+      t.ok(d.open && !d.col.active, 'r2:D1 opens while the plate is down');
+      const nd = until(t, () => d.k === 1, 90);
+      t.ok(nd >= 0, `its leaf up (${nd} frames, k ${d.k})`);
+      D.dungeon.press('r2:P1', false);
+      t.frames(2);
+      t.ok(!d.open && d.col.active, 'released: r2:D1 shuts again');
+      t.ok(!(game.S.dungeons && game.S.dungeons[ID] && game.S.dungeons[ID].open && game.S.dungeons[ID].open['r2:D1']), 'a plate door is never opened for good');
+      D.dungeon.press('r2:P1', null);
+      const seen = [], off = game.events.on(EV.PUZZLE, (e) => { if (e.id === 'r1:p1') seen.push(e.on); });
+      const p1 = W.dungeon.ents['r1:p1'], slot = mod(game).view.kit.slots['r1:p1'].find((s) => s.piece === 'plate');
+      const y0 = slot.p.y;
+      try {
+        D.teleport(p1.x + 0.3, p1.z, 0, 0);
+        t.frames(3);
+        t.eq(D.dungeon.state().plates['r1:p1'], true, 'Pip on r1:p1: it is down');
+        slot.mesh.getMatrixAt(slot.i, _m);
+        t.ok(Math.abs(_m.elements[13] - (y0 - 0.08)) < 1e-4, `it sank 0.08 m (${(_m.elements[13] - y0).toFixed(3)})`);
+        D.teleport(p1.x + 2.4, p1.z, 0, 0);
+        t.frames(3);
+        t.eq(D.dungeon.state().plates['r1:p1'], false, 'stepped off: up again');
+      } finally { off(); }
+      t.ok(same(seen, [true, false]), 'EV.PUZZLE r1:p1 on, then off', seen);
+    }],
+
+    ['Continue keeps puzzle state: keys, opened doors, chests and visited rooms (G.debug.loadSave of the live save)', async (t) => {
+      const { game, D } = t;
+      let W = await enter(t);
+      if (!W) return;
+      fresh(game);
+      D.dungeon.warp('r1');
+      t.frames(3);
+      const key = W.dungeon.ents['r1:k1'];
+      D.teleport(key.x, key.z + 0.5, Math.PI, 0);
+      t.frames(3);
+      t.dlgDone(); t.frames(2);
+      game.dungeonUse(mod(game).pz.doors.find((d) => d.e.id === 'r1:L1').use);
+      D.dungeon.give('key');
+      D.dungeon.warp('r3');
+      t.frames(3);
+      game.openChest(mod(game).pz.chests.find((c) => c.ent.id === 'r3:&1'));
+      t.frames(30);
+      t.dlgDone(); t.frames(2);
+      const want = structuredClone(game.S.dungeons[ID]);
+      t.note('saved', want);
+      t.ok(want.keys === 1 && want.open['r1:L1'] && want.open['r1:k1'] && want.map && want.rooms.r1 && want.rooms.r3, 'the state to keep', want);
+      D.loadSave(structuredClone(game.S));
+      t.frames(2);
+      await settleSwap(t);
+      t.frames(3);
+      t.eq(game.realms.id, ID, 'Continue went back into the dungeon');
+      W = game.world;
+      t.ok(same(game.S.dungeons[ID], want), 'S.dungeons.sandbox_dungeon is kept whole', game.S.dungeons[ID]);
+      t.eq(game.S.chests[ID + ':r3:&1'], true, "the map chest stays open (S.chests['sandbox_dungeon:r3:&1'])");
+      const P = mod(game).pz, L = P.doors.find((d) => d.e.id === 'r1:L1');
+      t.ok(L.open && !L.col.active && L.k === 1 && L.use.off, 'r1:L1 shows open at once (no slide, no collider)');
+      t.eq(D.dungeon.state().keys['r1:k1'], false, 'the taken key is not offered again');
+      const ch = P.chests.find((c) => c.ent.id === 'r3:&1');
+      t.ok(!game.world.interact.some((it) => it.chest === ch && !game.S.chests[ch.id]), 'the opened chest is not offered');
+    }],
+  ], { desc: 'S-050 dungeon realms: enter and leave sandbox_dungeon, the room camera, the interior far plane and fog, dizzy at the entrance, pits, the dark room\'s floor; S-051: the kit\'s budget and its warm-up; S-052: keys, locked and boss doors, the chests, plates and Continue', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
 }

@@ -16,7 +16,8 @@
 //    torches and lanterns on the wall beside their tile (wallMount), and the static dressing (rubble in some room
 //    corners, cracked floor here and there) merged into one mesh per material.
 //  - InteriorKit: build(layout) → this.root (a Group of the instanced meshes), slots (entity id → its instances, for
-//    S-052's doors, chests and levers), warm roots, info(), dispose().
+//    S-052's doors, chests and levers), pose(id, pieces, o) (S-052: move / scale / tint them), warm roots, info(),
+//    dispose().
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonMat, outlineMat, outlineGeometry } from './toon.js';
@@ -650,7 +651,7 @@ export class InteriorKit {
       _m.compose(_p.set(p.x, p.y, p.z), _q, _s.set(1, 1, 1));
       im.setMatrixAt(i, _m);
       im.setColorAt(i, _c.setHex(0xffffff));
-      if (p.id) (this.slots[p.id] || (this.slots[p.id] = [])).push({ piece: p.piece, mesh: im, i });
+      if (p.id) (this.slots[p.id] || (this.slots[p.id] = [])).push({ piece: p.piece, mesh: im, i, p });
     });
     this.finish(im, 'int_' + name.replace(':', '_'));
     this.geos.push(geo);
@@ -702,6 +703,26 @@ export class InteriorKit {
     }
   }
 
+  /** S-052 (js/dungeon-mod.js): entity id's instances of the pieces named in `pieces` (base names: 'door_leaf' also
+   *  moves a variant's) posed from their placement: lifted o.dy m, scaled o.s (o.sy more in y), instance colour o.color
+   *  (a hex; omitted: unchanged) → the instances moved */
+  pose(id, pieces, o = {}) {
+    const list = this.slots[id];
+    if (!list) return 0;
+    let n = 0;
+    const s = o.s ?? 1;
+    for (const sl of list) {
+      if (!pieces.includes(sl.piece.split(':')[0])) continue;
+      const p = sl.p;
+      _q.setFromAxisAngle(_n.set(0, 1, 0), p.rot || 0);
+      _m.compose(_p.set(p.x, p.y + (o.dy || 0), p.z), _q, _s.set(s, s * (o.sy ?? 1), s));
+      sl.mesh.setMatrixAt(sl.i, _m);
+      sl.mesh.instanceMatrix.needsUpdate = true;
+      if (o.color != null && sl.mesh.instanceColor) { sl.mesh.setColorAt(sl.i, _c.setHex(o.color)); sl.mesh.instanceColor.needsUpdate = true; }
+      n++;
+    }
+    return n;
+  }
   /** per frame: the torch flames' strip frame (all torches flicker together; uv offset only, no new program) */
   update(dt) {
     this.t += dt;
