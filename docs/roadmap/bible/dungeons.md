@@ -4487,3 +4487,9 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
 30. **Deep Hollows are composites** (§7): one 31 × 11 map per Deep Hollow replaces the one-room map in the same block
     id; room 3 has its own exit so nothing is backtracked. Each Deep Hollow takes the land's highest-numbered found Lamp
     Log; ordinary Hollows put the prize under a reliquary.
+31. **Puzzle entities at runtime** (2026-12-14, S-052a). A small key once taken is recorded as `open['<room>:k<n>']`
+    (taken for good), so a Continue never offers it twice. A `boss` door opens when its dungeon is `done`; an
+    `always` door opens while Pip is within 4 m (decor). A door leaf (and the boss door's two leaves) rolls up into its
+    arch while it opens (0.6 s, the boss door 1.2 s): the kit's boss door and its spiral are one model, so the spiral
+    does not turn on its own, and the locked door's keyhole plate stays on its leaf. An opened chest is drawn dimmed
+    (the kit's chests are one model each, lid included). Entity ids in the save keep their glyph (`r1:L1`, `r3:&1`).

@@ -252,6 +252,10 @@ Console helpers live on `G.debug` (full list in `docs/ARCHITECTURE.md` §17), fo
 at it, so Use reads it; `G.game.S.secrets` holds the ones found (the tracker's Secrets chip counts them).
 `standAt('reason', id)` does the same for a guardian's reason (`G.world.reasons`, e.g. `'home:reason-grumble-2'`).
 `thorns()` lists each thornvine ring of `G.world.thorns` (cut, hits, blocking, pouch opened, position).
+In a dungeon (`G.debug.realm('sandbox_dungeon')`), `dungeon.state()` shows its keys, doors, plates and chests,
+`dungeon.press('r2:P1', true)` holds a plate down (`null` lets go), `dungeon.open(id)` opens a door for good,
+`dungeon.give('key')` / `give('bigKey')` puts a small key or the Root Key in Pip's pocket and `dungeon.warp('r3')` puts
+Pip in a room.
 
 In-page tests (`docs/ARCHITECTURE.md` §18) run in the page itself, with `?debug=1`, from the browser console:
 
