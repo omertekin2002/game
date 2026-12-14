@@ -543,7 +543,8 @@ a fix forward.
 is in, `realm: { id: 'home', spawn: null }` (`px`/`pz`/`facing` belong to `realm.id`), and the generic content
 containers every later system stores its state in: `items` (id → count 1-999), `quests` (id → step 0-63 or `'done'`),
 `abilities` (id → true), `travel` (`bench:<realm>:<id>`, `gate:<realm>`, `chart:<realm>` → true), `bestiary` (id →
-times 0-9999) and `dungeons` (id → `{ keys, bigKey, map, compass, flip, stage, open, plates, levers, blocks }`).
+times 0-9999) and `dungeons` (id → `{ keys, bigKey, map, compass, done, open, lit, blocks, state, rooms }`, R12 of
+`docs/roadmap/steps/M05-M08.md`, S-052; a dungeon's opened chests are kept in `chests` as `'<dungeon>:<entity>'`).
 `normalize` checks only shapes: every key matching `ID_RE` (`/^[a-z0-9_-]+(:[a-z0-9_.-]+)*$/`, at most 64 characters)
 is kept, whether or not this build knows the id, so an unknown, renamed or lazily loaded id never deletes progress; it
 never consults the content registries (`js/content/registry.js`, which serve the content lint). `bosses`, `plushies`,
