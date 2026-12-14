@@ -9,6 +9,7 @@
 import { Assets } from '../assets.js';
 import { spriteUrl } from '../core.js';
 import { esc } from './keys.js';
+export { CELL_GLYPH } from '../realms/fallbacks.js';   // S-052b: an atlas cell's own glyph (the item-get portraits)
 
 const cache = new Map();   // key → HTMLImageElement | null (failed / absent)
 /** URL of a ui key, else of a sprite key (potion, coin, boss_*), else null */

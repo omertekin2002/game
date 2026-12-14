@@ -2,12 +2,17 @@
 // W.arenas, W.shop, W.pedestal), the compass ribbon (top centre, 180° span, markers clamp to its edges), the heading-up
 // minimap (real horizontal-FOV wedge, N badge orbiting the rim) and the parchment map card with a click-to-place
 // waypoint (also keyboard / pad: a cursor driven by the move keys / stick). Canvas 2D only, redrawn on change.
+// S-052b: in a dungeon (W.dungeon) the map card draws its rooms instead of the terrain (dungeons.md R8; the model is
+// js/dungeon-puzzle.js mapModel): the rooms visited (every room with the map), the wall tiles beside them, the doors
+// (coloured by kind with the map), and with the Chime Stone the unopened chests as stars, the Root Key's as a gold dot
+// and the boss room as a spiral.
 import { SEED_ORDER, SEEDS, BOSSES, HANDOVER } from '../data.js';
 import { hud as TH } from '../tune.js';
 import { drawIcon, iconImg, iconUrl } from './icons.js';
 import { hudObjective, questMarker } from '../quests.js';
 import { labelChart } from '../cloudbell/chart.js';
 import { gardenGoal } from '../cloudbell/gardens.js';
+import { mapModel, MAP_ROOM, MAP_WALL } from '../dungeon-puzzle.js';
 
 const TAU = Math.PI * 2, D2R = Math.PI / 180;
 const wrap = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
@@ -396,6 +401,15 @@ export class MapCard {
     x.setTransform(d, 0, 0, d, 0, 0);
     x.fillStyle = '#7cc3e0'; x.fillRect(0, 0, w, w);
     x.save(); x.translate(w / 2, w / 2);
+    if (c.W.dungeon) this.drawDungeon(c, s);
+    else this.drawLand(c, s, w);
+    for (const m of c.list) badge(x, m, m.x * s, m.z * s, m.kind === 'landmark' ? 9 : 12, { ring: c.obj && c.obj.id === m.id ? C.gold : m.kind === 'arena' && !m.beaten ? C.coral : null });
+    this.drawPip(c, s);
+    x.restore();
+  }
+  /** the island (or a realm's land): the painted map, the region names, the opened chests */
+  drawLand(c, s, w) {
+    const x = this.x;
     if (c.mapImg) { x.globalAlpha = 0.96; x.drawImage(c.mapImg, -c.W.half * s, -c.W.half * s, c.W.size * s, c.W.size * s); x.globalAlpha = 1; }
     if (c.W.realm === 'cloudbell') labelChart(x, w, s, c.S);
     // region names (unvisited: ???), each moved off the marker badges (the village name sat under the tree + shop) and
@@ -426,7 +440,33 @@ export class MapCard {
       if (!drawIcon(x, 'icon_chest', ch.x * s, ch.z * s, 16)) { x.fillStyle = '#c8873a'; x.fillRect(ch.x * s - 4, ch.z * s - 3, 8, 6); }
       x.restore();
     }
-    for (const m of c.list) badge(x, m, m.x * s, m.z * s, m.kind === 'landmark' ? 9 : 12, { ring: c.obj && c.obj.id === m.id ? C.gold : m.kind === 'arena' && !m.beaten ? C.coral : null });
+  }
+  /** S-052b: a dungeon's rooms (mapModel), each tile a 2 m square: cream floors, brown walls, the doors, the Chime
+   *  Stone's marks. this.dmodel keeps what was drawn (tests) */
+  drawDungeon(c, s) {
+    const x = this.x, W = c.W, id = W.realm, D = c.S && c.S.dungeons && c.S.dungeons[id];
+    const M = (this.dmodel = mapModel(W.dungeon, W.half, D || null, (c.S && c.S.chests) || {}, id)), h = s;   // a tile: 2 m = 2s px
+    x.fillStyle = '#4a3a2c'; x.fillRect(-this.cw / 2, -this.cw / 2, this.cw, this.cw);
+    x.fillStyle = MAP_WALL;
+    for (const [wx, wz] of M.walls) x.fillRect((wx - 1) * s, (wz - 1) * s, 2 * s, 2 * s);
+    x.fillStyle = MAP_ROOM;
+    for (const R of M.rooms) for (const [rx, rz] of R.cells) x.fillRect((rx - 1) * s - 0.3, (rz - 1) * s - 0.3, 2 * s + 0.6, 2 * s + 0.6);
+    for (const d of M.doors) { x.fillStyle = d.colour; x.fillRect((d.x - 0.8) * s, (d.z - 0.8) * s, 1.6 * s, 1.6 * s); }
+    if (M.spiral) {
+      const cx = M.spiral.x * s, cz = M.spiral.z * s;
+      x.strokeStyle = '#c2563f'; x.lineWidth = 2.5; x.beginPath();
+      for (let i = 0; i <= 40; i++) { const a = i * 0.45, r = 1.5 + (i / 40) * 2.6 * s; x.lineTo(cx + Math.cos(a) * r, cz + Math.sin(a) * r); }
+      x.stroke();
+    }
+    for (const st of M.stars) star(x, st.x * s, st.z * s, Math.max(4, s * 1.1), '#ffd36b', '#7a4b2a');
+    for (const g of M.gold) {
+      x.fillStyle = '#e6b53a'; x.strokeStyle = '#7a4b2a'; x.lineWidth = 1.5;
+      x.beginPath(); x.arc(g.x * s, g.z * s, Math.max(3.5, s * 0.8), 0, TAU); x.fill(); x.stroke();
+    }
+  }
+  /** Pip + a translucent view cone, and the keyboard / pad cursor */
+  drawPip(c, s) {
+    const x = this.x;
     // Pip + a translucent view cone
     const p = c.pl;
     x.save(); x.translate(p.x * s, p.z * s);
@@ -445,6 +485,11 @@ export class MapCard {
       x.beginPath(); x.arc(cx, cz, 10, 0, TAU); x.moveTo(cx - 16, cz); x.lineTo(cx - 6, cz); x.moveTo(cx + 6, cz); x.lineTo(cx + 16, cz); x.moveTo(cx, cz - 16); x.lineTo(cx, cz - 6); x.moveTo(cx, cz + 6); x.lineTo(cx, cz + 16); x.stroke();
       x.strokeStyle = '#fff6e2'; x.lineWidth = 1.2; x.beginPath(); x.arc(cx, cz, 10, 0, TAU); x.stroke();
     }
-    x.restore();
   }
+}
+/** a five-point star at (cx, cy), outer radius r */
+function star(x, cx, cy, r, fill, line) {
+  x.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? r * 0.45 : r; x.lineTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q); }
+  x.closePath(); x.fillStyle = fill; x.fill(); x.strokeStyle = line; x.lineWidth = 1.2; x.stroke();
 }

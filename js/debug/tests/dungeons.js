@@ -27,11 +27,21 @@
 //                     EV.PUZZLE on, stepping off emits it off; the plate sinks
 //   Continue keeps puzzle state    S-052: the keys, opened doors, chests and visited rooms survive a Continue
 //                     (G.debug.loadSave of the live save object), and the doors show it at once
+//   wave once per visit   S-052b: walking into r4 starts its wave (one slime, kept to r4), r3:B1 (seal: true) is sealed
+//                     (collider in, vines up); the poof clears r4 and the vines fall; back into r4 spawns nothing; out
+//                     to the sandbox and in again, the wave spawns once more and the opened door stays open for good
+//   map and Chime Stone on the map card   S-052b: the card titled with the dungeon's name and its four legend words;
+//                     the visited room only, every room with the map (doors coloured), stars, a gold dot and the boss
+//                     spiral with the Chime Stone
+//   item-get portraits   S-052b: the small key, map, Chime Stone and Root Key beats show their icons_items cells (with
+//                     ?noassets=all: each cell's glyph)
 import * as THREE from 'three';
 import { shapeDist } from '../../world-collide.js';
 import { t as text } from '../../text/index.js';
 import { TILE, MARGIN } from '../../realms/dungeon-compile.js';
 import { Assets } from '../../assets.js';
+import { sheetReady } from '../../hud/icons.js';
+import { CELL_GLYPH } from '../../realms/fallbacks.js';
 import { REALMS } from '../../realms/index.js';
 import { EV } from '../../events.js';
 
@@ -500,5 +510,162 @@ export default function register(suite) {
       const ch = P.chests.find((c) => c.ent.id === 'r3:&1');
       t.ok(!game.world.interact.some((it) => it.chest === ch && !game.S.chests[ch.id]), 'the opened chest is not offered');
     }],
-  ], { desc: 'S-050 dungeon realms: enter and leave sandbox_dungeon, the room camera, the interior far plane and fog, dizzy at the entrance, pits, the dark room\'s floor; S-051: the kit\'s budget and its warm-up; S-052: keys, locked and boss doors, the chests, plates and Continue', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
+
+    ['wave once per visit: r4\'s wave seals r3:B1 while it lives, its poof opens it; it spawns again only after leaving the dungeon', async (t) => {
+      const { game, D } = t;
+      let W = await enter(t);
+      if (!W) return;
+      fresh(game);
+      t.clearEnemies();
+      D.dungeon.warp('r3');
+      t.frames(3);
+      D.dungeon.give('bigKey');
+      const B0 = mod(game).pz.doors.find((d) => d.e.id === 'r3:B1');
+      t.ok(game.dungeonUse(B0.use) === true, 'r3:B1 unlocked with the Root Key');
+      t.frames(80);
+      t.ok(B0.open && !B0.col.active && !B0.sealed, 'r3:B1 open, no wave yet: not sealed');
+      t.ok(same(D.dungeon.waves().live, {}), 'no wave live before Pip walks into r4', D.dungeon.waves());
+      t.eq(game.enemies.length, 0, 'no enemy yet');
+      D.dungeon.warp('r4');
+      t.frames(3);
+      const info = D.dungeon.waves();
+      t.note('live', info);
+      t.ok(info.live.r4 && info.live.r4.alive === 1 && info.live.r4.queued === 0, 'walking into r4 starts its wave: one alive', info);
+      const e = game.enemies.find((x) => x.alive && x.homeRoom != null);
+      const ent = W.dungeon.ents['r4:e1'], r4 = W.dungeon.rooms.findIndex((r) => r.id === 'r4');
+      t.ok(!!e && e.type === 'slime' && Math.hypot(e.pos.x - ent.x, e.pos.z - ent.z) < 0.01, 'a slime emerged at r4:e1', e && [e.type, e.pos.x, e.pos.z]);
+      t.eq(e && e.homeRoom, r4, 'kept to r4 (its homeRoom)');
+      const B = mod(game).pz.doors.find((d) => d.e.id === 'r3:B1');
+      t.ok(e && e.canGo(ent.x, ent.z) && !e.canGo(B.e.x, B.e.z) && !e.canGo(W.dungeon.ents['r3:K1'].x, W.dungeon.ents['r3:K1'].z), 'canGo: its room yes, the doorway and r3 no');
+      t.ok(B.sealed && B.col.active && info.sealed.includes('r3:B1'), 'r3:B1 sealed: its collider is in');
+      const vine = mod(game).view.vines.get('r3:B1');
+      until(t, () => vine.k > 0.95, 120);
+      t.ok(vine.g.visible && vine.k > 0.95, `the vines rose over the doorway (k ${vine.k.toFixed(2)})`);
+      t.ok(B.use.off, 'a sealed door offers no Use');
+      t.ok(B.open && B.k > 0.97, 'its leaf stays open behind the vines', { open: B.open, k: B.k, want: B.e.id });
+      // the poof
+      e.hp = 0; e.alive = false;
+      t.frames(2);
+      const after = D.dungeon.waves();
+      t.ok(after.cleared.includes('r4') && !after.live.r4 && !after.sealed.length, 'the last poof clears r4: nothing sealed', after);
+      t.ok(!B.col.active && !B.sealed, 'r3:B1 passable again');
+      until(t, () => vine.k < 0.02, 120);
+      t.ok(!vine.g.visible, 'the vines fell');
+      t.eq(game.S.dungeons[ID].open['r3:B1'], true, 'r3:B1 stays open for good');
+      D.dungeon.warp('r3'); t.frames(3);
+      D.dungeon.warp('r4'); t.frames(5);
+      t.ok(!D.dungeon.waves().live.r4 && !game.enemies.some((x) => x.alive), 'back into r4 this visit: no new wave');
+      // a new visit: out to the sandbox and in again
+      const r = await D.realm('sandbox');
+      t.ok(r && r.ok !== false && game.realms.id === 'sandbox', 'out to the sandbox');
+      t.frames(2);
+      W = await enter(t);
+      if (!W) return;
+      t.ok(same(D.dungeon.waves().cleared, []), 'a new visit: no room cleared yet', D.dungeon.waves());
+      D.dungeon.warp('r4');
+      t.frames(3);
+      const again = D.dungeon.waves();
+      t.ok(again.live.r4 && again.live.r4.alive === 1 && game.enemies.filter((x) => x.alive).length === 1, 'the r4 wave spawned again (once)', again);
+      const B2 = mod(game).pz.doors.find((d) => d.e.id === 'r3:B1');
+      t.ok(B2.open && B2.sealed && B2.col.active, 'r3:B1 is open for good, sealed again behind Pip');
+      for (const x of game.enemies) { x.hp = 0; x.alive = false; }
+      t.frames(2);
+      t.ok(D.dungeon.waves().cleared.includes('r4') && !B2.col.active, 'its poof opens it again');
+    }],
+
+    ['map and Chime Stone on the map card: visited rooms, every room with the map, stars with the Chime Stone', async (t) => {
+      const { game, D } = t;
+      const W = await enter(t);
+      if (!W) return;
+      fresh(game);
+      t.clearEnemies();
+      D.dungeon.warp('r1');
+      t.frames(3);
+      const ui = game.ui, S = game.S, open = () => { ui.openMap(game.player.pos, game.view.yaw, S); t.frames(1); return ui.mapCard.dmodel; };
+      try {
+        let M = open();
+        t.eq(ui.mapEl.querySelector('.mhead h2').textContent, 'Sandbox Dungeon', 'the card is titled with the dungeon\'s name');
+        const leg = [...ui.mapEl.querySelectorAll('.legend span')].map((x) => x.textContent.replace('★', '').trim());
+        t.ok(same(leg, ['ui.map.dungeon.room', 'ui.map.dungeon.locked', 'ui.map.dungeon.boss', 'ui.map.dungeon.treasure'].map((k) => text(k))), 'the legend: Room / Locked / Boss / Treasure', leg);
+        t.ok(!!M, 'a dungeon model was drawn');
+        t.ok(same(M.rooms.map((r) => r.id), ['r1']), 'no map: the visited room only', M.rooms.map((r) => r.id));
+        t.ok(M.doors.length === 3 && M.doors.every((d) => d.colour === '#8a6a4a'), 'its doors plain', M.doors);
+        t.ok(same([M.stars.length, M.gold.length, M.spiral], [0, 0, null]), 'no Chime Stone: no marks');
+        // a pixel in the middle of r2 (not visited): the dark ground, not a room
+        const px = (wx, wz) => {
+          const c = ui.mapCard, x = c.x, s = c.sc, d = c.d;
+          const q = x.getImageData(Math.round((wx * s + c.cw / 2) * d), Math.round((wz * s + c.cw / 2) * d), 1, 1).data;
+          return [q[0], q[1], q[2]];
+        };
+        const r2 = W.dungeon.rooms.find((r) => r.id === 'r2'), c2 = [r2.centre.x - 3, r2.centre.z];
+        const dark = px(...c2);
+        t.ok(dark[0] < 110 && dark[1] < 100, 'r2 unvisited: not drawn', dark);
+        ui.closeMenu(true); t.frames(1);
+        S.dungeons[ID].map = true;
+        M = open();
+        t.ok(same(M.rooms.map((r) => r.id), ['r1', 'r2', 'r3', 'r4']), 'with the map: every room', M.rooms.map((r) => r.id));
+        const col = Object.fromEntries(M.doors.map((d) => [d.id, d.colour]));
+        t.ok(col['r1:L1'] === '#c9a24a' && col['r3:B1'] === '#c2563f' && col['r1:D1'] === '#8a6a4a', 'doors coloured: locked gold, boss red, plain brown', col);
+        const cream = px(...c2);
+        t.ok(cream[0] > 220 && cream[1] > 200 && cream[2] > 170, 'r2 now drawn as a cream room', cream);
+        t.ok(same([M.stars.length, M.spiral], [0, null]), 'the map alone: no stars');
+        ui.closeMenu(true); t.frames(1);
+        S.dungeons[ID].compass = true;
+        S.chests[ID + ':r3:&1'] = true;
+        M = open();
+        t.ok(same(M.stars.map((x) => x.id).sort(), ['r2:c1', 'r3:%1']), 'with the Chime Stone: the unopened chests as stars (the opened map chest is not)', M.stars);
+        t.ok(same(M.gold.map((x) => x.id), ['r3:K1']), 'the Root Key chest a gold dot', M.gold);
+        const r4 = W.dungeon.rooms.find((r) => r.id === 'r4');
+        t.ok(M.spiral && M.spiral.x === r4.centre.x && M.spiral.z === r4.centre.z, 'the boss room (r4, with M) as a spiral', M.spiral);
+        const st = W.dungeon.ents['r2:c1'], sp = px(st.x, st.z);
+        t.ok(sp[0] > 200 && sp[1] > 160 && sp[2] < 140, 'a star drawn on r2:c1', sp);
+        t.note('model', { rooms: M.rooms.length, walls: M.walls.length, doors: M.doors.length });
+      } finally { ui.closeMenu(true); t.frames(1); }
+    }],
+
+    ['item-get portraits: the small key, map, Chime Stone and Root Key beats show their icons_items cells (glyphs with ?noassets)', async (t) => {
+      const { game, D } = t;
+      const W = await enter(t);
+      if (!W) return;
+      fresh(game);
+      t.clearEnemies();
+      const art = !!Assets.url('ui', 'icons_items');
+      t.note('art', { art, noassets: Assets.noassets });
+      if (art) t.eq(await sheetReady('icons_items'), 'ok', 'the icons_items sheet loaded');
+      const got = [], off = game.events.on(EV.ITEM_GET, (p) => got.push(p.portrait));
+      const shots = [];
+      const look = (key) => {
+        const P = game.ui.dlgEl.querySelector('.portrait'), cell = P.querySelector('.pcell'), ic = P.querySelector('.icell'), fb = P.querySelector('.ifb');
+        const r = { key, cell: !!cell, shown: !game.ui.dlgEl.classList.contains('noportrait'), bg: ic ? ic.style.backgroundImage : '', glyph: fb ? fb.textContent : '',
+          glyphShown: !!(fb && getComputedStyle(fb).display !== 'none') };
+        shots.push(r);
+        return r;
+      };
+      try {
+        D.dungeon.warp('r1');
+        t.frames(3);
+        const key = W.dungeon.ents['r1:k1'];
+        D.teleport(key.x, key.z + 0.5, Math.PI, 0);
+        t.frames(3);
+        look('icons_items:key_small');
+        t.dlgDone(); t.frames(2);
+        D.dungeon.warp('r3');
+        t.frames(3);
+        const P = mod(game).pz;
+        for (const [eid, k] of [['r3:&1', 'icons_items:map_dungeon'], ['r3:%1', 'icons_items:compass'], ['r3:K1', 'icons_items:key_boss']]) {
+          game.openChest(P.chests.find((c) => c.ent.id === eid));
+          t.frames(30);
+          look(k);
+          t.dlgDone(); t.frames(2);
+        }
+        t.ok(same(got, ['icons_items:key_small', 'icons_items:map_dungeon', 'icons_items:compass', 'icons_items:key_boss']), 'the four beats name their icons_items cells', got);
+        for (const r of shots) {
+          t.ok(r.cell && r.shown, `${r.key}: the portrait box shows`, r);
+          if (art) t.ok(/icons_items\.webp/.test(r.bg) && !r.glyphShown, `${r.key}: its atlas cell`, r);
+          else t.ok(r.glyphShown && r.glyph === CELL_GLYPH[r.key], `${r.key}: its glyph ${CELL_GLYPH[r.key]}`, r);
+        }
+        t.note('portraits', shots);
+      } finally { off(); }
+    }],
+  ], { desc: 'S-050 dungeon realms: enter and leave sandbox_dungeon, the room camera, the interior far plane and fog, dizzy at the entrance, pits, the dark room\'s floor; S-051: the kit\'s budget and its warm-up; S-052: keys, locked and boss doors, the chests, plates and Continue; S-052b: waves, the map card, the item-get portraits', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
 }

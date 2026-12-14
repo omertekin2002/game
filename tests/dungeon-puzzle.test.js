@@ -4,7 +4,9 @@
 import { describe, expect, test } from 'bun:test';
 import { compile } from '../js/realms/dungeon-compile.js';
 import SANDBOX from '../js/realms/dungeons/sandbox_dungeon.js';
-import { dstate, mark, isOpen, forGood, query, doorWants, keyShown, plateDown, circleBox, snapshot, PLATE_HALF, PIP_R } from '../js/dungeon-puzzle.js';
+import { dstate, mark, isOpen, forGood, query, doorWants, keyShown, plateDown, circleBox, snapshot, PLATE_HALF, PIP_R,
+  wavePlan, doorSealed, canSeal, mapModel, WAVE_SPREAD, MAP_DOOR, MAP_DOOR_PLAIN } from '../js/dungeon-puzzle.js';
+import { TILE, MARGIN } from '../js/realms/dungeon-compile.js';
 
 const C = compile(SANDBOX), E = C.ents, ID = 'sandbox_dungeon';
 const live = (down = [], cleared = true) => ({ plate: (id) => down.includes(id), clear: () => cleared });
@@ -136,5 +138,96 @@ describe('snapshot', () => {
     expect(s).toEqual({ id: ID, save: { keys: 1, open: { 'r1:L1': true } }, chests: { 'r2:c1': true }, doors: { 'r1:L1': true }, plates: { 'r1:p1': false }, keys: {} });
     s.save.keys = 5;
     expect(S.dungeons[ID].keys).toBe(1);   // a copy
+  });
+});
+
+// S-052b: a wave room whose `clear` door leads on (the sandbox's r4 has only its way in, sealed with `seal: true`)
+const FX_WAVE = {
+  id: 'fx_wave', name: 'Fixture: wave', kind: 'dungeon', tile: 2, legend: {}, parent: 'sandbox', door: 'fx',
+  levels: { L1: { at: [0, 0], base: 0, map: ['###X###', '#..@..#', '#.....#', '###D###', '#.e.e.#', '#.....#', '###D###', '#..c..#', '#######'] } },
+  rooms: [{ id: 'r1', level: 'L1', box: [0, 0, 7, 4] }, { id: 'r2', level: 'L1', box: [0, 3, 7, 4] }, { id: 'r3', level: 'L1', box: [0, 6, 7, 3] }],
+  entities: { 'r1:D1': { when: 'always', seal: true }, 'r2:D1': { when: 'clear' } },
+  chests: { 'r3:c1': { gems: 40 } },
+  spawns: { r2: [{ wave: 1, species: 'slime', n: 3, at: 'e' }, { wave: 2, species: 'mushroom', n: 1, at: 'e' }] },
+};
+const CW = compile(FX_WAVE);
+const besideOf = (c, e) => {
+  const T = c.tiles;
+  return [...new Set([e.room, ...[e.t - T.w, e.t + 1, e.t + T.w, e.t - 1].map((u) => T.room[u]).filter((r) => r >= 0).map((r) => c.rooms[r].id)])];
+};
+
+describe('S-052b waves', () => {
+  test('wavePlan: waves in order, n enemies each over the points in turn, a reused point a step around it', () => {
+    const P = wavePlan(CW.waves.r2), pts = CW.waves.r2[0].points;
+    expect(pts).toHaveLength(2);
+    expect(P.map((w) => w.map((x) => x.species))).toEqual([['slime', 'slime', 'slime'], ['mushroom']]);
+    expect(P[0].slice(0, 2).map((x) => [x.x, x.z])).toEqual(pts.map((p) => [p.x, p.z]));
+    expect(Math.hypot(P[0][2].x - pts[0].x, P[0][2].z - pts[0].z)).toBeCloseTo(WAVE_SPREAD, 6);
+    expect(wavePlan([{ wave: 2, species: 'slime', n: 1, points: [{ x: 1, z: 1 }] }, { wave: 1, species: 'bat', n: 1, points: [{ x: 0, z: 0 }] }]).map((w) => w[0].species)).toEqual(['bat', 'slime']);
+    expect(wavePlan([{ wave: 1, species: 'slime', n: 2, points: [] }])).toEqual([]);   // nowhere to stand: nothing
+    expect(wavePlan(undefined)).toEqual([]);
+  });
+  test("the sandbox's r4 wave: one slime at r4:e1, and r3:B1 (the way in, seal: true) can be sealed", () => {
+    expect(wavePlan(C.waves.r4)).toEqual([[{ species: 'slime', x: E['r4:e1'].x, z: E['r4:e1'].z }]]);
+    const B = E['r3:B1'];
+    expect(B.seal).toBe(true);
+    expect(besideOf(C, B)).toEqual(['r3', 'r4']);
+    expect(canSeal(B, C, besideOf(C, B))).toBe(true);
+    expect(['r1:L1', 'r1:D1', 'r2:D1'].map((id) => canSeal(E[id], C, besideOf(C, E[id])))).toEqual([false, false, false]);
+  });
+  test('a live wave seals its clear doors until they open for good, and a seal: true door whatever its state', () => {
+    const clr = CW.ents['r2:D1'], way = CW.ents['r1:D1'], live = new Set(['r2']);
+    expect([clr, way].map((e) => canSeal(e, CW, besideOf(CW, e)))).toEqual([true, true]);
+    expect(doorSealed(clr, null, besideOf(CW, clr), live)).toBe(true);
+    expect(doorSealed(way, null, besideOf(CW, way), live)).toBe(true);
+    expect(doorSealed(clr, null, besideOf(CW, clr), new Set())).toBe(false);   // no live wave: nothing sealed
+    expect(doorSealed(clr, null, besideOf(CW, clr), new Set(['r9']))).toBe(false);   // a wave elsewhere
+    const D = { open: { 'r2:D1': true, 'r1:D1': true } };   // a later visit: the clear door opened for good stays open
+    expect(doorSealed(clr, D, besideOf(CW, clr), live)).toBe(false);
+    expect(doorSealed(way, D, besideOf(CW, way), live)).toBe(true);
+  });
+  test('the clear door opens (for good) once its wave room is cleared', () => {
+    const clr = CW.ents['r2:D1'], S = {};
+    const lv = (cleared) => ({ plate: () => false, clear: (r) => r.beside.every((room) => !(CW.waves[room] && CW.waves[room].length) || cleared.has(room)) });
+    const rec = { beside: besideOf(CW, clr) };
+    expect(doorWants(clr, null, query(null, S, lv(new Set()), rec))).toBe(false);
+    expect(doorWants(clr, null, query(null, S, lv(new Set(['r2'])), rec))).toBe(true);
+    expect(forGood(clr.when)).toBe(true);
+  });
+});
+
+describe('S-052b the map card in a dungeon (mapModel)', () => {
+  const half = C.size / 2;
+  const tile = (col, row) => [col * TILE + 1 + MARGIN - half, row * TILE + 1 + MARGIN - half];
+  test('no map: only the rooms visited, their walls and doors in the plain colour; no marks', () => {
+    const M = mapModel(C, half, { rooms: { r1: true } }, {}, ID);
+    expect(M.rooms.map((r) => r.id)).toEqual(['r1']);
+    expect(M.rooms[0].cells).toHaveLength(C.rooms[0].cells.length);
+    expect(M.rooms[0].cells).toContainEqual(tile(6, 1));   // the entry '@' (6, 1)
+    expect(M.doors.map((d) => d.id).sort()).toEqual(['r1:D1', 'r1:L1', 'r1:X1']);
+    expect(M.doors.every((d) => d.colour === MAP_DOOR_PLAIN)).toBe(true);
+    expect(M.walls.length).toBeGreaterThan(20);
+    expect([M.stars, M.gold, M.spiral, M.map, M.compass]).toEqual([[], [], null, false, false]);
+    expect(mapModel(C, half, null, {}, ID).rooms).toEqual([]);
+  });
+  test('with the map: every room, doors coloured by kind', () => {
+    const M = mapModel(C, half, { map: true, rooms: { r1: true } }, {}, ID);
+    expect(M.rooms.map((r) => r.id)).toEqual(['r1', 'r2', 'r3', 'r4']);
+    const col = Object.fromEntries(M.doors.map((d) => [d.id, d.colour]));
+    expect(col['r1:L1']).toBe(MAP_DOOR.L);
+    expect(col['r3:B1']).toBe(MAP_DOOR.B);
+    expect(col['r1:D1']).toBe(MAP_DOOR_PLAIN);
+    expect(M.doors.find((d) => d.id === 'r3:B1')).toMatchObject({ x: tile(10, 13)[0], z: tile(10, 13)[1] });
+    expect(MAP_DOOR.g).toBe('#ffcf7a');   // glowbud doors (S-057) take theirs
+  });
+  test('with the Chime Stone: unopened chests as stars, the Root Key chest a gold dot, the boss room a spiral', () => {
+    const M = mapModel(C, half, { compass: true, rooms: { r3: true } }, { [ID + ':r3:&1']: true }, ID);
+    expect(M.stars.map((s) => s.id).sort()).toEqual(['r2:c1', 'r3:%1']);   // the map chest is open
+    expect(M.gold).toEqual([{ id: 'r3:K1', x: E['r3:K1'].x, z: E['r3:K1'].z }]);
+    const r4 = C.rooms.find((r) => r.id === 'r4');
+    expect(M.spiral).toEqual({ x: r4.centre.x, z: r4.centre.z });   // r4 holds the boss marker M
+    expect(M.rooms.map((r) => r.id)).toEqual(['r3']);   // the Chime Stone alone shows no new rooms
+    const all = mapModel(C, half, { compass: true }, { [ID + ':r3:K1']: true, [ID + ':r3:&1']: true, [ID + ':r3:%1']: true, [ID + ':r2:c1']: true }, ID);
+    expect([all.stars, all.gold]).toEqual([[], []]);
   });
 });

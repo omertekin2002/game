@@ -141,6 +141,7 @@ export class Enemy {
     this.spawnT = 0;
     this.lastSwing = -1;
     this.token = false; this.noticed = false; this.forgetT = 0; this.noticeT = 0;
+    this.homeRoom = null;                     // S-052b: a dungeon wave's room index (canGo keeps it there)
     this.windT = 0; this.windDur = 0; this.emergeT = null;
     const model = this.def.model || type, glb = makeModel(model);
     this.root = new THREE.Group();
@@ -200,9 +201,11 @@ export class Enemy {
   dist() { const p = G.player.pos; return len2(p.x - this.pos.x, p.z - this.pos.z); }
   dirTo() { const p = G.player.pos; return Math.atan2(p.x - this.pos.x, p.z - this.pos.z); }
   /** where it may walk: home keeps it 36 m from the origin (Sprout Village); a realm's safe places are its regions'
-   *  (S-041: the sandbox island is only 30 m across) */
+   *  (S-041: the sandbox island is only 30 m across); a dungeon wave's enemy (S-052b, js/dungeon-mod.js: homeRoom, the
+   *  room's index) only its own room's tiles (R5: enemies never leave their room; doors and walls belong to none) */
   canGo = (x, z) => {
     if (this.minion) return true;
+    if (this.homeRoom != null) return !!G.world.roomAt && G.world.roomAt(x, z) === this.homeRoom;
     if ((G.world.realm || 'home') === 'home' && len2(x, z) < 36) return false;
     return !G.world.inArena(x, z, 3);
   };
