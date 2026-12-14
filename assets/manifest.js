@@ -231,6 +231,9 @@ window.ASSET_MANIFEST = {
     // js/hud/icons.js; fallback: each caller's glyph) and its cover painting (js/hud/journal.js; fallback: the CSS spread)
     icons_journal: { src: 'assets/ui/icons_journal.webp', atlas: 'assets/ui/icons_journal.json' },
     ui_journal_cover: { src: 'assets/ui/ui_journal_cover.webp' },
+    // S-052b the item icons' atlas (8 × 6 cells of 128² when whole; a row per sheet of 8, appended with pack_atlas.py
+    // --append, so cells never move): row 4, keys and dungeon, came first. Read as 'icons_items:<cell>' (js/hud/icons.js)
+    icons_items: { src: 'assets/ui/icons_items.webp', atlas: 'assets/ui/icons_items.json' },
     // S-046 the Bestiary's painted cards (384², core; js/hud/journal-best.js; fallback: a cream disc with the sprite)
     card_slime: { src: 'assets/ui/cards/card_slime.webp' },
     card_mushroom: { src: 'assets/ui/cards/card_mushroom.webp' },

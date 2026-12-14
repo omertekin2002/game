@@ -21,10 +21,18 @@
 //   shipped openChest beat, saved as S.chests['<dungeon>:<ent>'], R12), plates `p` / `P` (down: sunk 0.08 m and lit;
 //   EV.PUZZLE on every change; never saved) and the rooms visited (S.dungeons[id].rooms). Everything is read from the
 //   save and the live state each step, so a Continue (or a loadSave) shows the saved doors, keys and chests at once.
-//   Waves (R5), the map card and the item icons are S-052b.
+// - S-052b waves (R5; the rules in js/dungeon-puzzle.js): Pip stepping into a room with `spawns` starts its waves, once
+//   per dungeon visit (a visit ends when Pip leaves the realm: onWorld starts a new one): wave 1's enemies emerge at
+//   their points, at most 4 alive (the rest come as others poof), each kept to its room (Enemy.homeRoom: canGo refuses
+//   any other tile, spawn.js never despawns it); the next wave follows the last poof, and the last wave's last poof
+//   clears the room (pz.cleared, so `clear` doors and keys see it; a `clear` door opens for good). While a wave is live
+//   the room's `clear` doors not yet opened and any `seal: true` door beside it are sealed: a body collider and a wall
+//   of glowing vines (the shipped boss-arena look, js/fight.js) rising over the doorway; a door's own leaf keeps its
+//   state. Enemies that vanish without a poof (Pip got dizzy: combat.js clears every enemy) leave the room unstarted,
+//   so walking back in starts it again. The item-get portraits are atlas cells (icons_items:key_small, …; js/ui.js say).
 // - G.debug.dungeon: info(), fall() (drop Pip into the nearest pit tile), roomDark(v) (force the darkness at once; null:
 //   the rule's blend); S-052: state(), press(entId, on) (force a plate; null: the rule), open(entId) (for good),
-//   give('key' | 'bigKey'), warp(roomId).
+//   give('key' | 'bigKey'), warp(roomId); S-052b: waves() (the live waves, the rooms cleared, the doors sealed).
 // R3 (dizzy at the entrance) is js/combat.js wakeSpot's.
 import * as THREE from 'three';
 import { sfx } from './core.js';
@@ -33,8 +41,11 @@ import { t as text } from './text/index.js';
 import { CELL_PIT, CELL_DEEP, TILE, STEP, FLOOR, WALL } from './realms/dungeon-compile.js';
 import { INTERIOR } from './realms/recipes/dungeon.js';
 import { InteriorKit, layoutDungeon } from './props-interior.js';
-import { dstate, mark, isOpen, forGood, query, doorWants, keyShown, plateDown, snapshot, KEY_REACH, DOOR_NEAR } from './dungeon-puzzle.js';
+import { dstate, mark, isOpen, forGood, query, doorWants, keyShown, plateDown, snapshot, KEY_REACH, DOOR_NEAR, wavePlan, doorSealed, canSeal, WAVE_ALIVE } from './dungeon-puzzle.js';
 import { dungeonItemBuilt } from './models.js';
+import { Enemy } from './entities.js';
+import { ENEMY } from './data.js';
+import { GB, toonMat, sharedOutline, meshWithOutline } from './toon.js';
 import * as items from './items.js';
 
 const SAFE_EVERY = 0.5, FALL_BELOW = 1.5, FADE = 0.4;
@@ -43,6 +54,12 @@ const LEAF = { D: ['door_leaf', 2.5, 0.6], L: ['door_locked', 2.5, 0.6], B: ['do
 const PLATE_SINK = 0.08, PLATE_LIT = 0xffe7a0, CHEST_DONE = 0x8c8378;
 /** the chest glyphs → the openChest kind ('gems' and 'heart' take the shipped rewards) */
 const CHEST = { c: 'gems', '&': 'map', '%': 'chime', K: 'rootkey', $: 'treasure', H: 'heart' };
+/** S-052b: the item-get portraits (icons_items row 4; js/hud/icons.js CELL_GLYPH their glyphs under ?noassets) */
+export const PORTRAIT = { key: 'icons_items:key_small', map: 'icons_items:map_dungeon', chime: 'icons_items:compass', rootkey: 'icons_items:key_boss' };
+/** the vines' rise rate (the fight's: js/fight.js updateFight) */
+const VINE_RATE = 4;
+/** realm:species already warmed this page (warmWaves) */
+const WARMED = new Set();
 const _c = new THREE.Color(), _b = new THREE.Color(), _w = new THREE.Color(), _v = new THREE.Vector3();
 
 /** the floor colour of height band `dig` (digits 0-9; a pit band below): the palette's trim lifted toward its stone a
@@ -71,6 +88,7 @@ export default {
     this.whooped = new Set();   // dungeons where the first-fall hint was shown (this page session)
     this.view = null;
     this.falls = 0;
+    this.warmActors = [];   // S-052b: the warm-up's wave stand-ins (warmWaves), dropped on the next step
     game.events.on(EV.REALM, (e) => {
       if (!this.cardFor || !e || e.id !== this.cardFor.id) return;
       const c = this.cardFor; this.cardFor = null;
@@ -85,6 +103,7 @@ export default {
       open: (id) => this.debugOpen(id),
       give: (what) => this.debugGive(what),
       warp: (room) => this.warp(room),
+      waves: () => this.waveInfo(),
     });
     game.dungeonUse = (o) => this.use(o);   // interact.js: Use on a locked or boss door
     this.onWorld(game.world);
@@ -104,6 +123,7 @@ export default {
     if (!this.W) return;
     this.view = this.build(W);
     this.pz = this.buildPuzzle(W);
+    this.view.vines = this.buildVines(W);
     // R1: the name card on the first entry only (no room of this dungeon visited yet), once the swap has faded in
     const S = g.S, pre = W.realm + ':';
     if (S && !Object.keys(S.visited || {}).some((k) => String(k).startsWith(pre))) {
@@ -141,10 +161,43 @@ export default {
     return { kit, floorMat, chunks, layout };
   },
   /** the kit's group: the realm swap's warm-up compiles and uploads it with the new view (no first-sight hitch) */
-  warmRoots() { return this.view ? [this.view.kit.root] : []; },
+  warmRoots() {
+    if (!this.view) return [];
+    return [this.view.kit.root, ...[...this.view.vines.values()].map((x) => x.g), ...this.warmWaves()];
+  },
+  /** S-052b: one stand-in of each wave species this dungeon spawns, at its entry, for the swap's warm-up to draw under
+   *  the dungeon's lights (the boot's warm actors were lit as home is); the next step removes them with their materials
+   *  kept (wp7-perf keepPrograms, as main.js does for its own), so the first wave compiles nothing. Once per realm and
+   *  species a page */
+  warmWaves() {
+    const W = this.W;
+    if (!W || !W.dungeon.waves) return [];
+    const sp = W.spawns.entry, out = [];
+    for (const list of Object.values(W.dungeon.waves)) for (const w of list) {
+      const k = W.realm + ':' + w.species;
+      if (WARMED.has(k) || !ENEMY[w.species]) continue;
+      WARMED.add(k);
+      try { const e = new Enemy(w.species, sp.x, sp.z); this.warmActors.push(e); out.push(e.root); } catch (err) { /* it compiles at first sight */ }
+    }
+    return out;
+  },
+  /** the warm-up's stand-ins out, their programs kept */
+  dropWarm() {
+    const g = this.game, A = this.warmActors;
+    if (!A.length) return;
+    this.warmActors = [];
+    const perf = (g.modules || []).find((m) => m && m.name === 'wp7-perf');
+    const drop = () => { for (const e of A) e.remove(); };
+    if (perf && perf.keepPrograms) perf.keepPrograms(drop); else drop();
+  },
   dispose() {
     const v = this.view;
     if (!v) return;
+    for (const x of (v.vines || new Map()).values()) {
+      if (x.g.parent) x.g.parent.remove(x.g);
+      x.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    }
+    if (v.vineMat) v.vineMat.dispose();
     // the chunks get their own material and uvs back (a terrain the swap already disposed keeps no reference to ours)
     for (const [m, mat, uv] of v.chunks) {
       if (m.material !== v.floorMat) continue;
@@ -165,6 +218,7 @@ export default {
 
   afterStep(dt) {
     const g = this.game, W = this.W;
+    if (this.warmActors.length) this.dropWarm();
     if (this.view) this.view.kit.update(dt);
     if (!W || g.world !== W || !g.S) return;
     const pl = g.player, p = pl.pos;
@@ -205,7 +259,7 @@ export default {
             camTop: e.y + h + 0.3, rEye: r, fixed: true });
           const use = e.glyph === 'D' ? null : W.addInteract(e.glyph === 'L' ? 'lock' : 'bigdoor', e.x, e.z, { y: e.y, r: 1.6, h: h + 0.2, ent: e, dng: true, off: false });
           const beside = [...new Set([e.room, ...[e.t - T.w, e.t + 1, e.t + T.w, e.t - 1].map((u) => T.room[u]).filter((r) => r >= 0).map((r) => c.rooms[r].id)])];
-          doors.push({ e, col, use, beside, k: 0, open: false, posed: -1 });
+          doors.push({ e, col, use, beside, alongZ, seals: canSeal(e, c, beside), k: 0, open: false, sealed: false, posed: -1 });
         } else if (e.glyph === 'k') keys.push({ e, beside: [e.room], shown: null });
         else if (e.glyph === 'p' || e.glyph === 'P') plates.push({ e, down: false, posed: null });
         else if (CHEST[e.glyph]) {
@@ -224,11 +278,48 @@ export default {
       W._puzzle = { doors, keys, plates, chests, plateBy: new Map(plates.map((q) => [q.e.id, q])) };
     }
     const P = W._puzzle;
-    for (const d of P.doors) { d.k = 0; d.open = false; d.posed = -1; }
+    for (const d of P.doors) { d.k = 0; d.open = false; d.sealed = false; d.posed = -1; }
     for (const q of P.plates) { q.down = false; q.posed = null; }
     for (const k of P.keys) k.shown = null;
     for (const ch of P.chests) ch.posed = null;
-    return { ...P, forced: new Map(), cleared: new Set(), snap: true };
+    // S-052b: this visit's waves (room id → { plan, wave, queue, alive }) and the rooms they cleared
+    return { ...P, forced: new Map(), cleared: new Set(), waves: new Map(), snap: true };
+  },
+  /** S-052b: a wall of glowing vines over each door that can be sealed (dungeon-puzzle canSeal), hidden until it is:
+   *  the boss arenas' look (js/fight.js buildVineWalls: wavy tubes, leaves, glowing pink buds, two posts), straight
+   *  across the passage (TILE m) on the door tile, 2.9 m tall → Map(entId → { g, k, door }) */
+  buildVines(W) {
+    const out = new Map(), P = this.pz, v = this.view;
+    if (!P || !v || !P.doors.some((d) => d.seals)) return out;
+    const mat = (v.vineMat = toonMat({ glow: true, nightGlow: false, glowBase: 1, occ: true }));
+    for (const d of P.doors) {
+      if (!d.seals) continue;
+      const b = new GB(), half = TILE / 2;
+      for (let k = 0; k < 7; k++) {
+        const pts = [];
+        for (let s = 0; s <= 8; s++) {
+          const t = s / 8;
+          pts.push([-half + t * TILE, 0.2 + k * 0.4 + Math.sin(t * Math.PI * 4 + k * 1.3) * 0.22, Math.sin(t * Math.PI * 3 + k) * 0.12]);
+        }
+        b.tube(pts, 0.11, k % 2 ? 0x5aa83a : 0x6fc04a, { tseg: 20, rs: 6, glow: 0.25 });
+      }
+      for (let k = 0; k < 10; k++) {
+        const t = (k + 0.5) / 10, x = -half + t * TILE, y = 0.3 + (k % 7) * 0.4;
+        b.sphere(0.15, 0x9ad04e, { x, y, z: 0.06, sx: 1.6, sy: 0.4, rz: k, ws: 8, hs: 5, glow: 0.3 });
+        if (k % 3 === 0) b.sphere(0.11, 0xffd0f0, { x, y: y + 0.2, z: 0.16, ws: 8, hs: 6, glow: 0.9, outline: false });
+      }
+      for (const side of [-1, 1]) b.cyl(0.18, 0.24, 2.9, 0x4a8a2a, { x: side * (half - 0.1), y: 1.45, z: 0, glow: 0.15 });
+      const g = meshWithOutline(b.build(), mat, sharedOutline('propOcc'));
+      // the leaf's axis (buildPuzzle): alongZ spans x; otherwise the passage runs along x and the vines span z
+      g.position.set(d.e.x, d.e.y, d.e.z);
+      g.rotation.y = d.alongZ ? 0 : Math.PI / 2;
+      g.visible = false;
+      g.userData.warm = true;   // the swap's warm-up (warmRoots) draws it once although hidden: no compile at first seal
+      g.scale.set(1, 0.01, 1);
+      this.game.scene.add(g);
+      out.set(d.e.id, { g, k: 0, door: d });
+    }
+    return out;
   },
   /** the live half of the doorOpen query: plates down now; `clear`: every wave room beside the entity cleared (S-052b) */
   live() {
@@ -257,16 +348,32 @@ export default {
       if (down !== q.down) { q.down = down; this.emit(q.e.id, down); }
       if (kit && q.posed !== down) { q.posed = down; kit.pose(q.e.id, ['plate'], { dy: down ? -PLATE_SINK : 0, color: down ? PLATE_LIT : 0xffffff }); }
     }
+    this.waves();
     let D = dstate(S, id);
+    const liveWaves = P.waves, vines = this.view ? this.view.vines : null;
     for (const d of P.doors) {
-      const e = d.e, want = doorWants(e, D, query(D, S, live, d), Math.hypot(p.x - e.x, p.z - e.z) < DOOR_NEAR);
-      if (want && e.glyph === 'D' && forGood(e.when) && mark(S, id, 'open', e.id)) D = dstate(S, id);   // opened for good
+      const e = d.e, sealed = d.seals && doorSealed(e, D, d.beside, liveWaves);
+      // the leaf follows the door's own state (a `clear` door is shut anyway; the way in may stand open behind its vines)
+      const want = doorWants(e, D, query(D, S, live, d), Math.hypot(p.x - e.x, p.z - e.z) < DOOR_NEAR);
+      if (want && !sealed && e.glyph === 'D' && forGood(e.when) && mark(S, id, 'open', e.id)) D = dstate(S, id);   // opened for good
       if (want !== d.open) {
         d.open = want;
-        if (!snap) { if (want) sfx('door_open'); this.emit(e.id, want); }
+        if (!snap) { if (want && !sealed) sfx('door_open'); this.emit(e.id, want); }
       }
-      d.col.active = !want;
-      if (d.use) d.use.off = want;
+      if (sealed !== d.sealed) {
+        d.sealed = sealed;
+        if (!sealed && want && !snap) sfx('door_open');   // the vines fall from an open door: it is passable again
+      }
+      d.col.active = !want || sealed;
+      if (d.use) d.use.off = want || sealed;
+      const vn = vines && vines.get(e.id);
+      if (vn) {
+        const to = sealed ? 1 : 0;
+        vn.k = snap ? to : vn.k + (to - vn.k) * Math.min(1, dt * VINE_RATE);
+        if (Math.abs(vn.k - to) < 0.005) vn.k = to;
+        vn.g.visible = vn.k > 0.02;
+        vn.g.scale.set(1, Math.max(0.01, vn.k), 1);
+      }
       const [piece, h, secs] = LEAF[e.glyph], to = want ? 1 : 0;
       d.k = snap ? to : to > d.k ? Math.min(1, d.k + dt / secs) : Math.max(0, d.k - dt / secs);
       // the leaf rolls up into its arch: its top stays put while it shortens toward it
@@ -279,6 +386,53 @@ export default {
       if (shown && g.playing && pl.state === 'normal' && !g.ui.dlg && Math.hypot(p.x - e.x, p.z - e.z) < KEY_REACH && Math.abs(p.y - e.y) < 1.5) this.takeKey(kr);
     }
     for (const ch of P.chests) this.poseChest(ch, !!S.chests[ch.id] || !!ch._opening);
+  },
+  /** S-052b, each step (R5): Pip standing in a room with waves not started this visit starts them; each live room's
+   *  enemies are counted (a poof: gone with alive false), topped up to WAVE_ALIVE from its queue, and once the last
+   *  one has poofed the next wave comes, or the room is cleared. Enemies gone without a poof (a dizzy wake-up clears
+   *  them all) drop the room's waves: it starts again when Pip walks back in */
+  waves() {
+    const g = this.game, P = this.pz, W = this.W, c = W.dungeon, pl = g.player, p = pl.pos;
+    const here = W.roomAt(p.x, p.z), R = here >= 0 ? c.rooms[here] : null;
+    if (R && !P.cleared.has(R.id) && !P.waves.has(R.id) && c.waves && c.waves[R.id] && c.waves[R.id].length && g.playing && pl.state !== 'dizzy') {
+      const plan = wavePlan(c.waves[R.id]);
+      if (plan.length) P.waves.set(R.id, { room: here, plan, wave: 0, queue: plan[0].slice(), alive: [], poofs: 0 });
+      else P.cleared.add(R.id);
+    }
+    for (const [rid, w] of P.waves) {
+      if (w.alive.some((e) => e.removed && e.alive)) {   // vanished without a poof: the room starts again on re-entry
+        for (const e of w.alive) if (!e.removed) { e.remove(); e.removed = true; }
+        P.waves.delete(rid);
+        continue;
+      }
+      const n0 = w.alive.length;
+      w.alive = w.alive.filter((e) => e.alive && !e.removed);
+      w.poofs += n0 - w.alive.length;
+      while (w.alive.length < WAVE_ALIVE && w.queue.length) this.spawnWave(w, w.queue.shift());
+      if (w.alive.length || w.queue.length) continue;
+      if (++w.wave < w.plan.length) { w.queue = w.plan[w.wave].slice(); continue; }
+      P.waves.delete(rid);
+      P.cleared.add(rid);
+      this.emit(rid, true);
+    }
+  },
+  /** one wave enemy (s: { species, x, z }) emerges, kept to its room */
+  spawnWave(w, s) {
+    const g = this.game;
+    if (!ENEMY[s.species]) return;
+    const e = new Enemy(s.species, s.x, s.z);
+    e.homeRoom = w.room;
+    e.emerge();
+    g.addEnemy(e);
+    w.alive.push(e);
+  },
+  /** G.debug.dungeon.waves() → { live: { room: { wave, alive, queued, poofs } }, cleared: [room], sealed: [entId] } */
+  waveInfo() {
+    const P = this.pz;
+    if (!P) return null;
+    const live = {};
+    for (const [rid, w] of P.waves) live[rid] = { wave: w.wave + 1, waves: w.plan.length, alive: w.alive.filter((e) => e.alive && !e.removed).length, queued: w.queue.length, poofs: w.poofs };
+    return { live, cleared: [...P.cleared], sealed: P.doors.filter((d) => d.sealed).map((d) => d.e.id) };
   },
   /** a chest's look: an opened (or opening) chest is dimmed */
   poseChest(ch, open) {
@@ -297,7 +451,7 @@ export default {
     if (this.view) this.view.kit.pose(e.id, ['key_small'], { s: 0.001 });
     this.emit(e.id, true);
     sfx('fanfare');
-    g.itemGet(dungeonItemBuilt('key'), 'key_small', [text('ui.dungeon.get.key.1'), text('ui.dungeon.get.key.2')]);
+    g.itemGet(dungeonItemBuilt('key'), PORTRAIT.key, [text('ui.dungeon.get.key.1'), text('ui.dungeon.get.key.2')]);
     g.save(true);
   },
   /** a story chest's reward (openChest, after the lid's beat; S.chests is already set): the map, the Chime Stone, the
@@ -307,9 +461,9 @@ export default {
     this.emit(e.id, true);
     sfx('fanfare');
     if (ch.kind === 'treasure') { items.give(S, e.item); g.itemGetFor(e.item); return; }
-    const [field, model, icon] = { map: ['map', 'map', 'map_dungeon'], chime: ['compass', 'chime', 'compass'], rootkey: ['bigKey', 'rootkey', 'key_boss'] }[ch.kind];
+    const [field, model] = { map: ['map', 'map'], chime: ['compass', 'chime'], rootkey: ['bigKey', 'rootkey'] }[ch.kind];
     D[field] = true;
-    g.itemGet(dungeonItemBuilt(model), icon, [text(`ui.dungeon.get.${ch.kind}.1`), text(`ui.dungeon.get.${ch.kind}.2`)]);
+    g.itemGet(dungeonItemBuilt(model), PORTRAIT[ch.kind], [text(`ui.dungeon.get.${ch.kind}.1`), text(`ui.dungeon.get.${ch.kind}.2`)]);
   },
   /** Use on a locked door (a small key: one is used) or the boss door (the Root Key: kept); without one, its Look line */
   use(o) {

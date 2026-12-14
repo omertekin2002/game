@@ -14,7 +14,7 @@ import { settings } from './settings.js';
 import { Assets } from './assets.js';
 import { hud as TH } from './tune.js';
 import { fmtKeys, keyParts, deviceKind, esc } from './hud/keys.js';
-import { iconHtml, iconUrl, preloadIcons } from './hud/icons.js';
+import { iconHtml, iconUrl, preloadIcons, splitKey, CELL_GLYPH } from './hud/icons.js';
 import { Feedback, sty } from './hud/feedback.js';
 import { uiSfx } from './hud/sound.js';
 import { Feed, Notices, Coach, KeyHints, hudMem } from './hud/notify.js';
@@ -633,14 +633,17 @@ export class UI {
     this.menu = 'map';
     this.journal.loadCover();                 // (its Field Notes tab: the cover starts loading)
     this.showOverlay(this.mapEl, true);
-    const g = G.game, v = G.view, garden = this.W.realm === 'cloudbell';
-    $('.mhead h2', this.mapEl).textContent = garden ? this.W.R.name : 'Starseed Isle';
+    const g = G.game, v = G.view, garden = this.W.realm === 'cloudbell', dng = this.W.dungeon || null;
+    // S-052b: a dungeon's card is titled with its name (dungeons.md R8), its legend the rooms' colours
+    $('.mhead h2', this.mapEl).textContent = dng ? dng.name || (this.W.R && this.W.R.name) || this.W.realm : garden ? this.W.R.name : 'Starseed Isle';
     this.obj = objective(this.W, S, pl, g && g.npcs);
     navMarkers(this.W, S, this.markers, this.obj);
-    this.mapCard.open({ mapImg: this.mapImg, labels: garden ? [] : this.regionLabels, W: this.W, S, pl: { x: pl.x, z: pl.z }, facing: g ? g.player.facing : facing, viewYaw: facing, halfFov: v ? (v.fovH * Math.PI) / 360 : 0.8, list: this.markers.slice(), obj: this.obj });
+    this.mapCard.open({ mapImg: dng ? null : this.mapImg, labels: garden || dng ? [] : this.regionLabels, W: this.W, S, pl: { x: pl.x, z: pl.z }, facing: g ? g.player.facing : facing, viewYaw: facing, halfFov: v ? (v.fovH * Math.PI) / 360 : 0.8, list: this.markers.slice(), obj: this.obj });
     const L = [['icon_tree', '✿', 'Great Tree'], ['icon_woods', '!', 'Guardian'], ['icon_shop', '$', 'Miso\'s shop'], ['icon_chest', '▣', 'Chest found'], ['icon_waypoint', '★', 'Your marker']];
-    $('.legend', this.mapEl).innerHTML = garden ? esc(this.obj.text) : L.map(([k, f, n]) => `<span>${iconHtml(k, f, 'lico')}${esc(n)}</span>`).join('');
-    $('.mtrack', this.mapEl).innerHTML = garden ? '' : trackerHtml(this.W, S);
+    const swatch = (col, n) => `<span><i class="lsw" style="background:${col}"></i>${esc(text(n))}</span>`;
+    $('.legend', this.mapEl).innerHTML = dng ? [swatch('#f3e6c4', 'ui.map.dungeon.room'), swatch('#c9a24a', 'ui.map.dungeon.locked'), swatch('#c2563f', 'ui.map.dungeon.boss'), `<span><i class="lsw star">★</i>${esc(text('ui.map.dungeon.treasure'))}</span>`].join('')
+      : garden ? esc(this.obj.text) : L.map(([k, f, n]) => `<span>${iconHtml(k, f, 'lico')}${esc(n)}</span>`).join('');
+    $('.mtrack', this.mapEl).innerHTML = garden || dng ? '' : trackerHtml(this.W, S);
     const dev = deviceKind();
     $('.mhint', this.mapEl).innerHTML = fmtKeys(dev === 'touch' ? 'Tap the map to drop a marker · tap it again to remove it' : dev === 'pad' ? '{move} move · {ok} drop a marker · {tabNext} Field Notes · {back} close' : 'Click to drop a marker (click it again to remove) · {map} close', { html: true });
     uiSfx('uiOpen');
@@ -769,9 +772,12 @@ export class UI {
     for (const c of [...this.dlgEl.classList]) if (c.startsWith('frame-')) this.dlgEl.classList.remove(c);
     if (frame !== 'default') this.dlgEl.classList.add('frame-' + frame);
     const P = $('.portrait', this.dlgEl);
-    const u = o.portrait ? spriteUrl(o.portrait) : null;
-    P.innerHTML = u ? `<img src="${u}" alt="" onerror="this.parentNode.parentNode.classList.add('noportrait')">` : '';
-    this.dlgEl.classList.toggle('noportrait', !u);
+    // S-052b: an atlas cell ('icons_items:key_small') shows through js/hud/icons.js, its glyph while the sheet is absent
+    // (?noassets, a 404) or loading; any other key is a sprite (an NPC's or a boss's face, an item's sprite)
+    const sp = o.portrait ? splitKey(o.portrait) : null, cell = !!(sp && sp[0] !== 'sprites');
+    const u = o.portrait && !cell ? spriteUrl(sp ? sp[1] : o.portrait) : null;
+    P.innerHTML = cell ? iconHtml(o.portrait, CELL_GLYPH[o.portrait] || '✦', 'pcell') : u ? `<img src="${u}" alt="" onerror="this.parentNode.parentNode.classList.add('noportrait')">` : '';
+    this.dlgEl.classList.toggle('noportrait', !u && !cell);
     // an NPC speaking in first person: the real face is framed in view, the portrait hides (C14) — r4: unless the speaker
     // stands more than TUNE.hud.dlgFar m from the eye (Elder Shellby's opening, 7.6 m off: a 60 px face)
     this.dlg.npc = !!(o.portrait && /^npc_/.test(o.portrait));

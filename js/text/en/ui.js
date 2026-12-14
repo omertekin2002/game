@@ -55,6 +55,11 @@ export default {
   'ui.best.unknown': '???',
   'ui.pause.journal': 'Field Notes',
   'ui.map.tab.map': 'Map',
+  // the map card in a dungeon (S-052b, dungeons.md R8; js/ui.js openMap): its legend
+  'ui.map.dungeon.room': 'Room',
+  'ui.map.dungeon.locked': 'Locked',
+  'ui.map.dungeon.boss': 'Boss',
+  'ui.map.dungeon.treasure': 'Treasure',
   'ui.realm.home': 'Starseed Isle',
 
   // Hoot's margin notes: hoot.margin.<tab>.<act> (js/cond.js act)

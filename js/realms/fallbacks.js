@@ -25,6 +25,14 @@ const CARD = 'F-canvas:cream disc with the shipped sprite (js/hud/journal-best.j
 /** an NPC portrait: the dialogue box hides it; the journal shows the speaker's initial on a cream disc */
 const portrait = (ch) => 'F-glyph:' + ch;
 
+/** S-052b: the icons_items cells that exist, in row order, with the glyph each shows under ?noassets or a 404
+ *  (art-audio.md #ui 7.2; row 4 came first, later rows are appended) */
+export const ITEM_CELLS = [['key_small', '⚷'], ['key_boss', '⚿'], ['map_dungeon', '▤'], ['compass', '✧'], ['ships_bell', '♫'],
+  ['hanky_miso', '❀'], ['hanky_shellby', '❀'], ['bun', '◎']];
+/** an atlas cell's own fallback glyph by key ('icons_items:key_small' → '⚷'), for a caller with no glyph of its own (the
+ *  item-get portraits: js/ui.js say through js/hud/icons.js) */
+export const CELL_GLYPH = Object.fromEntries(ITEM_CELLS.map(([k, g]) => ['icons_items:' + k, g]));
+
 export const FALLBACKS = {
   // ---------------------------------------------------------------- sprites
   'sprites.bat': MESH,
@@ -229,6 +237,7 @@ export const FALLBACKS = {
   'ui.pictos': 'F-none',                       // as action_icons, for the pic_* keys
   'ui.icons_journal': 'F-glyph:✎ ◆ ♞ ❦ ⌖ ✿ ✲ · ‥ ✉ ✺ ↺',   // S-037b: one per cell, each caller's glyph (js/hud/icons.js)
   'ui.ui_journal_cover': 'F-canvas:CSS two-page spread (js/hud/journal.js)',   // S-037b
+  'ui.icons_items': 'F-glyph:' + ITEM_CELLS.map(([, g]) => g).join(' '),   // S-052b row 4: one per cell (CELL_GLYPH)
   'ui.card_slime': CARD,   // S-046
   'ui.card_mushroom': CARD,
   'ui.card_bat': CARD,
