@@ -377,6 +377,8 @@ async function main() {
       // a mouse click (a tap's path) on the Frostbun row buys it, with the 80 gems it costs
       const clickRow = async (i) => { await page.click(`#shop .shop-item[data-i="${i}"]`); await page.evaluate((STEP) => { for (let k = 0; k < 3; k++) window.G.game.runFrame(STEP, true, false); }, STEP); return shopState(); };
       await page.evaluate(() => window.G.debug.gems(1));
+      // Fast GPUs can finish the keyboard purchases inside the overlay's 350 ms ghost-click guard.
+      await waitFor('shop accepts clicks', () => performance.now() - window.G.ui.shopWrap.shownAt > 350);
       e = await clickRow(5);
       if (e.coins !== 0 || e.plushies.join() !== 'peaks,shores,woods' || e.shown.join() !== 'peaks,shores,woods' || e.rows.slice(3).some((r) => r.price !== 'SOLD OUT')) fail(`a click did not buy the Frostbun plushie: ${JSON.stringify(e)}`);
       e = await shopKey('Escape');

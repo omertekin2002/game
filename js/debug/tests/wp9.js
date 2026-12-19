@@ -7,6 +7,7 @@
 //              and warm), carving on other seeds, the package's draw calls / triangles per view (module objects on vs off)
 //              and the whole scene against the foundation's numbers per view
 import { SIGNS, SAVE_KEY, REASONS } from '../../data.js';
+import { shadowCounter } from '../debug.js';
 import { world as TW } from '../../tune.js';
 import { propModel, ALTAR, WELL, HOUSE_WINDOWS, SHOP_COUNTER } from '../../props.js';
 import { store } from '../../core.js';
@@ -20,16 +21,29 @@ const POSES = ['village', 'woods', 'peaks', 'shores', 'meadow', 'hilltop', 'aren
 /** main-pass draw calls / triangles at every pose × 4 directions with enemies hidden (no sim step: no boss wakes) */
 function viewCosts(G, game, D, set) {
   const r = game.renderer, rows = {}, hid = game.enemies.filter((e) => e.root && e.root.visible);
+  const shadows = shadowCounter(game), autoReset = r.info.autoReset;
+  // Same split as the WP7 sweep. This direct scene draw has no viewmodel pass.
+  const measure = () => {
+    r.info.reset();
+    r.render(game.scene, game.camera);
+    const { calls, triangles } = r.info.render;
+    return [calls - shadows.last.calls, triangles - shadows.last.tris, shadows.last.calls, shadows.last.tris];
+  };
   hid.forEach((e) => { e.root.visible = false; });
   try {
+    r.info.autoReset = false;
     for (const name of POSES) for (let k = 0; k < 4; k++) {
       D.pose(name); D.look(G.view.yaw + (k * Math.PI) / 2, 0); game.render(1, 0);
-      const m = () => { const ar = r.info.autoReset; r.info.autoReset = false; r.info.reset(); r.render(game.scene, game.camera); r.info.autoReset = ar; return [r.info.render.calls, r.info.render.triangles]; };
-      if (!set) { rows[name + '-' + k] = m(); continue; }
-      set(true); const on = m(); set(false); const off = m(); set(true);
-      rows[name + '-' + k] = [on[0] - off[0], on[1] - off[1], on[0]];
+      if (!set) { rows[name + '-' + k] = measure(); continue; }
+      set(true); const on = measure(); set(false); const off = measure(); set(true);
+      rows[name + '-' + k] = on.map((n, i) => n - off[i]);
     }
-  } finally { hid.forEach((e) => { e.root.visible = true; }); }
+  } finally {
+    shadows.off();
+    r.info.autoReset = autoReset;
+    if (set) set(true);
+    hid.forEach((e) => { e.root.visible = true; });
+  }
   return rows;
 }
 
@@ -421,7 +435,7 @@ export default function register(suite) {
     ['package cost per view: module objects on vs off (9 locations × 4 directions, FP)', (t) => {
       const { G, D, game } = t, mod = wp9(G), crown = mod.crown;
       const set = (on) => { mod.root.visible = on; crown.a.visible = on && !crown.bloomed; crown.cards.visible = on; };
-      const rows = Object.entries(viewCosts(G, game, D, set)).map(([v, [calls, tris, total]]) => ({ v, calls, tris, total }));
+      const rows = Object.entries(viewCosts(G, game, D, set)).map(([v, [calls, tris, shadowCalls, shadowTris]]) => ({ v, calls, tris, shadowCalls, shadowTris }));
       const worst = rows.reduce((a, b) => (b.calls > a.calls ? b : a)), worstT = rows.reduce((a, b) => (b.tris > a.tris ? b : a));
       t.note('worstCalls', worst); t.note('worstTris', worstT);
       t.ok(worst.calls <= 40 && worstT.tris <= 150000, 'module adds ≤ 40 calls / 150k tris to any view', { worst, worstT });
