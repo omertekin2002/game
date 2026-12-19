@@ -1066,9 +1066,17 @@ const mod = {
     const W = game.world, well = (W.props || []).find((p) => p.type === 'well');
     if (!well) return;
     const GR = 0x8cbf4a, body = new GB(), arm = new GB();
-    body.cyl(0.32, 0.32, 0.02, 0x7cc048, { y: 0.0, seg: 16, outline: false });
-    body.box(0.2, 0.025, 0.16, 0x2f4f6a, { x: 0.22, y: 0.005, z: 0.0, ry: 0.6, outline: false });
-    for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; body.sphere(0.04, 0xffb0c8, { x: -0.18 + Math.sin(a) * 0.035, y: 0.04, z: 0.1 + Math.cos(a) * 0.035, sy: 0.6, ws: 6, hs: 4, outline: false }); }
+    // Cut a real notch so the water shows through at any light level.
+    const pad = new THREE.Shape();
+    pad.moveTo(0.072, 0);
+    pad.absarc(0, 0, 0.32, 0.29, TAU - 0.29, false);
+    pad.closePath();
+    body.shape(pad, 0.013, 0x7cc048, { rx: -Math.PI / 2, bevel: 0.003, curve: 12, outline: false });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU;
+      body.sphere(0.042, i % 2 ? 0xffb0c8 : 0xffdeeb, { x: -0.18 + Math.sin(a) * 0.042, y: 0.04, z: 0.1 + Math.cos(a) * 0.042, sx: 0.65, sy: 0.52, ry: a, rx: -0.42, order: 'YXZ', ws: 6, hs: 4, outline: false });
+    }
+    body.sphere(0.026, 0xffc04c, { x: -0.18, y: 0.059, z: 0.1, ws: 6, hs: 4, outline: false });
     body.sphere(0.1, GR, { y: 0.09, sy: 0.75, ws: 12, hs: 9 });
     body.sphere(0.07, 0xf4e8b0, { y: 0.07, z: 0.04, sy: 0.6, ws: 10, hs: 7, outline: false });
     for (const sd of [-1, 1]) {

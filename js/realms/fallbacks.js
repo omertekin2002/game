@@ -157,6 +157,9 @@ export const FALLBACKS = {
   'models.great_tree_bloom': MESH,
   'models.npc_turtle': MESH,
   'models.npc_cat': MESH,
+  'models.kit_village': MESH,   // js/props.js: pedestal, lamp, pot
+  'models.kit_chests': MESH,    // js/props.js: both bodies and lids
+  'models.prop_home_well': MESH,
   // commented slots in assets/manifest.js: code-built until their GLB lands
   'models.reason_nightlight': MESH,            // S-004 (js/props.js)
   'models.reason_spyglass': MESH,

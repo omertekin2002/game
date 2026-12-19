@@ -1,7 +1,7 @@
 // Procedural prop models (instanced nature + village buildings + Great Tree + bridges + chests).
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GB } from './toon.js';
+import { GB, outlineGeometry } from './toon.js';
 import { treeRound, treePine, treePalm } from './grove.js';
 import { mushroomGills, crownJewels, iceSpire, beaconTrim, millTrim } from './landmark-art.js';
 import { TAU, hash2 } from './util.js';
@@ -665,11 +665,43 @@ export const PROP_KIND = {
   sunflower: 'bush',
 };
 const cache = {};
+
+// The village meshes are already in local metres. Each object's scene
+// transform only lays out the studio shot. Keep the worker's world generation
+// independent of asset loading by installing the kit just before scene assembly.
+const village = new Map();
+export function installVillageModels(models) {
+  village.clear();
+  for (const key of ['kit_village', 'kit_chests', 'prop_home_well']) {
+    models[key]?.scene?.traverse(o => { if (o.isMesh) village.set(o.name, o.geometry); });
+  }
+  for (const key of ['well', 'pedestal', 'pot', 'lamp']) delete cache[key];
+}
+
+function villagePart(name) {
+  const src = village.get(name);
+  if (!src?.index || !src.attributes.color || !src.attributes.normal || !src.attributes._glow || !src.attributes._ink) return null;
+  // Match GB's non-indexed layout for LOD and welding. Make a fresh copy since
+  // the mimic rig translates its lid into body space. Only silhouette pieces
+  // get ink, so the hull never covers the inlaid trim or the well water.
+  const geo = src.toNonIndexed();
+  const { _glow, _ink, position } = geo.attributes;
+  geo.setAttribute('glow', _glow);
+  geo.deleteAttribute('_glow');
+  geo.deleteAttribute('_ink');
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  const idx = [];
+  for (let i = 0; i < position.count; i += 3) if (_ink.getX(i)) idx.push(i, i + 1, i + 2);
+  const hull = new THREE.BufferGeometry().setAttribute('position', position).setIndex(idx);
+  return { geo, ol: outlineGeometry([hull]) };
+}
+
 export function propModel(type) {
   if (cache[type]) return cache[type];
   const f = PROP_BUILDERS[type];
   if (!f) return null;
-  return (cache[type] = f());
+  return (cache[type] = villagePart(type) || f());
 }
 
 // ---------------------------------------------------------------- village buildings
@@ -1135,6 +1167,9 @@ export function bridgeGeo(br) {
 
 // ---------------------------------------------------------------- chest (body + lid separately)
 export function chestParts(heart) {
+  const name = heart ? 'heart' : 'coin';
+  const base = villagePart(name), top = villagePart(name + 'Lid');
+  if (base && top) return { body: base, lid: top };
   const wood = heart ? 0xa8603a : 0x9a6034, gold = 0xf5c040;
   const body = new GB();
   body.rbox(1.0, 0.55, 0.7, wood, { y: 0.29, radius: 0.06 });

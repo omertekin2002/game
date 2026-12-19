@@ -141,6 +141,10 @@ window.ASSET_MANIFEST = {
     great_tree_bloom: { src: 'assets/models/great_tree_bloom.glb', height: 9.5 },
     npc_turtle: { src: 'assets/models/npc_turtle.glb', height: 1.15 },
     npc_cat: { src: 'assets/models/npc_cat.glb', height: 1.1 },
+    // Named prop meshes in local metres. The chest lids pivot at their back hinges.
+    kit_village: { src: 'assets/models/kit_village.glb' },
+    kit_chests: { src: 'assets/models/kit_chests.glb' },
+    prop_home_well: { src: 'assets/models/prop_home_well.glb' },
     // S-004 reason props (code-built in js/props.js until a GLB from the ART BRIEF lands here):
     // reason_nightlight: { src: 'assets/models/reason_nightlight.glb', height: 0.42 },
     // reason_spyglass: { src: 'assets/models/reason_spyglass.glb', height: 0.7 },
