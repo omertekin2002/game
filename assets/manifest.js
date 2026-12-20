@@ -142,6 +142,10 @@ window.ASSET_MANIFEST = {
     great_tree_bloom: { src: 'assets/models/great_tree_bloom.glb', height: 9.5 },
     npc_turtle: { src: 'assets/models/npc_turtle.glb', height: 1.15 },
     npc_cat: { src: 'assets/models/npc_cat.glb', height: 1.1 },
+    kit_npc_frog: { src: 'assets/models/kit_npc_frog.glb' },
+    kit_npc_bunny: { src: 'assets/models/kit_npc_bunny.glb' },
+    kit_npc_owl: { src: 'assets/models/kit_npc_owl.glb' },
+    kit_npc_mole: { src: 'assets/models/kit_npc_mole.glb' },
     // Named prop meshes in local metres. The chest lids pivot at their back hinges.
     kit_village: { src: 'assets/models/kit_village.glb' },
     kit_chests: { src: 'assets/models/kit_chests.glb' },

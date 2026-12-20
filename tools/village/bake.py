@@ -81,6 +81,9 @@ def bake_parts(objects, path, distance):
         mesh.materials[0] = paint
         obj.location, obj.rotation_euler = layout[obj]
 
+    if path is None:  # Caller attaches textures before export.
+        return
+
     # Preserve each local pivot and the two custom scalar attributes. The game
     # uses the mesh data directly. The node transforms are for the display only.
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB',

@@ -1,6 +1,6 @@
 // Procedural character models (rigged as nested pivot groups) matching the 2D sprite designs.
 import * as THREE from 'three';
-import { GB, toonMat, sharedOutline } from './toon.js';
+import { GB, toonMat, sharedOutline, outlineGeometry } from './toon.js';
 import { starShape, heartShape, CHEST, chestParts, paintedPart } from './props.js';
 import { TAU } from './util.js';
 import { ENEMY } from './data.js';
@@ -267,6 +267,47 @@ export function blobRig(color) {
 }
 
 // ---------------------------------------------------------------- NPCs
+// The four mesh origins are the joints, in metres relative to the feet. Keep the
+// painted face on the head and omit inlays and embroidery from the ink hull.
+const kitHulls = new WeakMap();
+function kitHull(geo) {
+  if (!kitHulls.has(geo)) {
+    const { position, _ink } = geo.attributes, indices = geo.index.array;
+    const ink = [];
+    for (let i = 0; i < indices.length; i += 3) {
+      if (_ink.getX(indices[i])) ink.push(indices[i], indices[i + 1], indices[i + 2]);
+    }
+    const hull = new THREE.BufferGeometry().setAttribute('position', position).setIndex(ink);
+    kitHulls.set(geo, outlineGeometry([hull]));
+  }
+  return kitHulls.get(geo);
+}
+
+export function villagerRig(def, scene) {
+  const names = ['body', 'head', 'armL', 'armR'];
+  const parts = names.map(name => scene?.getObjectByName(def.id + '_' + name));
+  const map = parts[1]?.material?.map;
+  if (!map || !parts[1].geometry?.attributes.uv || parts.some(p => !p?.geometry?.index ||
+      !p.geometry.attributes.color || !p.geometry.attributes._ink || !p.geometry.attributes._glow)) {
+    return instRig(npcDef(def.id));
+  }
+  const root = new THREE.Group(), nodes = { root };
+  const cloth = toonMat({ glow: true }), face = toonMat({ map, glow: true });
+  for (const [i, src] of parts.entries()) {
+    const geo = src.geometry;
+    geo.setAttribute('glow', geo.attributes._glow);
+    const joint = new THREE.Mesh(geo, names[i] === 'head' ? face : cloth);
+    joint.position.copy(src.position);
+    joint.castShadow = true;
+    const outline = new THREE.Mesh(kitHull(geo), sharedOutline('char'));
+    outline.raycast = () => {};
+    joint.add(outline);
+    (nodes.body || root).add(joint);
+    nodes[names[i]] = joint;
+  }
+  return { root, nodes, mats: [cloth, face], painted: true };
+}
+
 export function npcDef(id) {
   return cached('npc_' + id, () => {
     const body = new GB(), head = new GB(), armL = new GB(), armR = new GB(), extra = new GB();

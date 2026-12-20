@@ -9,8 +9,8 @@
 // the village circle (TUNE.world.paradeR) he waits at its edge. Leaving it (goHome) walks him back to his spot.
 import * as THREE from 'three';
 import { G, sfx } from './core.js';
-import { makeModel } from './assets.js';
-import { instRig, npcDef } from './models.js';
+import { Assets, makeModel } from './assets.js';
+import { villagerRig } from './models.js';
 import { moveCircle, penetration } from './phys.js';
 import { dampAngle, wrapAngle, rand, len2, TAU, angDiff, clamp, damp } from './util.js';
 import { actors as TA, world as TW } from './tune.js';
@@ -57,7 +57,13 @@ export class NPC {
     this.root = new THREE.Group();
     const glb = makeModel(def.key);
     if (glb) { this.root.add(glb.group); this.nodes = {}; this.mats = glb.materials; this.glbGroup = glb.group; }
-    else { const r = instRig(npcDef(def.id)); this.root.add(r.root); this.nodes = r.nodes; this.mats = r.mats; }
+    else {
+      const r = villagerRig(def, Assets.gltf['kit_' + def.key]?.scene);
+      this.root.add(r.root);
+      this.nodes = r.nodes;
+      this.mats = r.mats;
+      this.painted = !!r.painted;
+    }
     if (!glb) this.root.scale.setScalar(def.id === 'shellby' ? 1.1 : 1.05);
     G.scene.add(this.root);
     // model height (once): hurtbox top and the face point the crosshair aims at
@@ -291,11 +297,16 @@ export class NPC {
     // eye contact: the head turns toward Pip (and tilts a little while listening)
     if (n.head) n.head.rotation.set(this.scenePose === 'lookUp' ? -0.35 : this.talking ? Math.sin(time * 8) * 0.06 : 0, this.lookYaw * this.look, this.talking ? Math.sin(time * 3) * 0.08 : Math.sin(time * 0.9 + this.ph) * 0.05 + wave * 0.12);
     if (n.armL) {
-      n.armL.rotation.x = walking ? -Math.sin(ph) * 0.5 : 0;
+      // A held book or spade has a longer lever than an empty paw.
+      const holding = this.painted && (this.id === 'digby' || this.id === 'hoot');
+      n.armL.rotation.x = walking ? -Math.sin(ph) * (holding ? 0.16 : 0.5) : 0;
       n.armR.rotation.x = walking ? Math.sin(ph) * 0.5 : 0;
-      n.armL.rotation.z = this.talking ? -0.4 - Math.abs(Math.sin(time * 6)) * 0.4 : 0;
-      // a wave: the right arm up and swinging
-      n.armR.rotation.z = wave > 0 ? -(2.3 * wave + Math.sin(time * 14) * 0.35 * wave) : 0;
+      // Gesture away from the satchel or cape. Keep a held prop near the chest.
+      const gesture = holding ? -0.12 : this.painted ? 0.28 : -0.4;
+      n.armL.rotation.z = this.talking ? gesture * (1 + Math.abs(Math.sin(time * 6))) : 0;
+      // The painted sleeves already flare out. Keep the wave beside the cheek.
+      if (this.painted) n.armR.rotation.x += wave * 0.32;
+      n.armR.rotation.z = wave > 0 ? -wave * ((this.painted ? 1.64 : 2.3) + Math.sin(time * 14) * 0.35) : 0;
     }
   }
 }
