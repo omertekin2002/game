@@ -9,6 +9,23 @@ import * as THREE from 'three';
 import { atmo as TA } from '../../tune.js';
 import { ATMO, buildSkyAtlas, displayed } from '../../sky.js';
 import { Assets } from '../../assets.js';
+import { layersState } from '../../terrain.js';
+
+const SPLAT = ['grass', 'forest', 'meadow', 'sand', 'snow', 'dirt', 'rock'];
+/** the terrain's splat array checks (tLayers: one sampler2DArray of the 7 slots) */
+function checkLayers(t, game, what) {
+  const u = game.terrain.material.userData.uniforms, L = layersState(u);
+  t.note('tLayers' + (what ? ' ' + what : ''), { kind: L.kind, format: L.format, size: L.size, sizes: L.sizes, aniso: L.aniso });
+  t.ok(L.depth === 7 && (L.kind === 'compressed' || L.kind === 'data'), 'tLayers: the 7 splat slots in one 2D array texture', L);
+  const allK = !!L.compressed && L.compressed.every(Boolean);
+  t.eq(L.kind, allK ? 'compressed' : 'data', allK ? 'every slot a KTX2 file: the compressed fast path (CompressedArrayTexture)' : 'a slot without a KTX2 file (?noassets, a fallback): the RGBA8 DataArrayTexture');
+  if (L.kind === 'compressed') {
+    t.eq(L.size, Math.min(...L.sizes), 'the array is as large as its smallest slot');
+    t.ok(L.match.every(Boolean), 'each slice holds its slot texture\'s levels', L.match);
+  }
+  t.eq(L.aniso, Assets.maxAniso, 'its anisotropy follows Assets.maxAniso');
+  return L;
+}
 
 export default function register(suite) {
   suite('wp8', [
@@ -128,6 +145,12 @@ export default function register(suite) {
         const w = want(k);
         if (w) t.ok(u[slot].value === w, slot + ' holds the best loaded file', u[slot].value.userData.key);
       }
+      const L = checkLayers(t, game);
+      const fullHd = SPLAT.every((k) => Assets.textures[k + '_hd'] && Assets.textures[k + '_hd'].userData.ktx2 && !Assets.textures[k + '_hd'].userData.lo);
+      if (fullHd) t.eq(L.size, 1024, 'every slot\'s full HD file in: the array is promoted to 1024²');
+      t.frames(1, { draw: true });
+      const prog = game.renderer.properties.get(game.terrain.material).currentProgram, map = prog && prog.getUniforms().map;
+      if (map) t.ok(!!map.tLayers && !map.tGrass && !map.tForest && !map.tRock && !!map.tCliff && !!map.tCobble, 'the shader samples tLayers (not tGrass … tRock) beside tCliff and tCobble', Object.keys(map).filter((k) => /^t[A-Z]/.test(k)));
       if (Assets.textures.cliff_hd) t.ok(u.tCliff.value === Assets.textures.cliff_hd, 'cliff_hd on steep slopes');
       if (Assets.textures.cobble_hd) t.ok(u.uPlaza.value.w === 1 && u.tCobble.value === Assets.textures.cobble_hd, 'plaza cobble on');
       t.near(u.uPlaza.value.z, game.world.plaza.r, 1e-6, 'plaza radius from W.plaza');
@@ -225,11 +248,15 @@ export default function register(suite) {
       const e = window.ASSET_MANIFEST && window.ASSET_MANIFEST.textures && window.ASSET_MANIFEST.textures.grass_hd;
       if (!Assets.textures.grass_hd || Assets.textures.grass_hd.userData.lo || !(e && e.lo) || q0 === 'low') { t.ok(true, 'no full HD grass in this load: nothing to lower'); return; }
       const arr = Object.assign({}, Assets.arrivals);
-      let lo, aniso, detail, cliff, grain;
+      let lo, aniso, detail, cliff, grain, arrLo = null;
+      const ktx = SPLAT.every((k) => Assets.textures[k + '_hd'] && Assets.textures[k + '_hd'].userData.ktx2);
       try {
         S.set('quality', 'low');
-        for (let i = 0; i < 150 && !u.tGrass.value.userData.lo; i++) await t.wait(20);
+        // the terrain's slots (the onTex listeners set them after Assets' slots), every splat slot on its lo file
+        const slotsLo = () => ['tGrass', 'tForest', 'tMeadow', 'tSand', 'tSnow', 'tDirt', 'tRock'].every((n) => u[n].value.userData.lo);
+        for (let i = 0; i < 150 && !slotsLo(); i++) await t.wait(20);
         t.frames(1);
+        arrLo = layersState(u);
         lo = u.tGrass.value.userData.lo === true && u.tGrass.value === Assets.textures.grass_hd;
         aniso = Object.values(Assets.textures).every((x) => !x || x.userData.fallback || x.anisotropy <= TA.anisoLow);
         detail = u.uDetail.value.z; cliff = u.uCliff.value.x; grain = u.uGrain ? u.uGrain.value.z : 0;
@@ -245,6 +272,11 @@ export default function register(suite) {
       t.ok(aniso, 'resident anisotropy ≤ anisoLow');
       t.ok(detail === 0 && cliff < -1 && grain === 0, 'near detail, cliff and (r3) grain off', [detail, cliff, grain]);
       t.ok(!u.tGrass.value.userData.lo && u.uDetail.value.z === TA.detailAmt && u.uGrain.value.z === TA.grain.amt, 'raised again: the full file, the detail and the grain are back');
+      if (ktx) {
+        t.ok(arrLo.kind === 'compressed' && arrLo.size === 512 && arrLo.match.every(Boolean) && arrLo.aniso <= TA.anisoLow, 'low: tLayers drops to the 512² lo files (anisotropy ≤ anisoLow)', arrLo);
+        const L = checkLayers(t, game, 'raised');
+        t.eq(L.size, 1024, 'raised again: tLayers is promoted back to the 1024² HD files');
+      }
     }],
     ['r3 near-ground grain: a boot-generated layer (no asset) is in place, and it fades out by ≈ 4.5 m', (t) => {
       const u = t.game.terrain.material.userData.uniforms, tex = u.tGrain && u.tGrain.value;

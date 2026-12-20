@@ -446,6 +446,10 @@ const mod = {
     const g = this.game, sky = g.sky, sh = sky.sun.shadow, S = sky.sprites, T = g.terrain && g.terrain.material && g.terrain.material.userData.uniforms;
     const terr = {};
     if (T) for (const k of ['tGrass', 'tForest', 'tMeadow', 'tSand', 'tSnow', 'tDirt', 'tRock', 'tCliff', 'tCobble']) { const x = T[k].value; terr[k] = x ? (x.userData.key || (x.userData.fallback ? 'fallback' : 'base')) + (x.userData.lo ? ' (lo)' : '') : null; }
+    // the splat slots above are sampled as one sampler2DArray: its kind (compressed: the slots' KTX2 levels; data: RGBA8
+    // slices) and size
+    const LA = T && T.tLayers && T.tLayers.value;
+    if (LA) terr.tLayers = (LA.isCompressedArrayTexture ? 'compressed' : LA.isDataArrayTexture ? 'data' : '?') + ' ' + LA.image.width + '² × ' + LA.image.depth;
     return {
       far: g.camera.far, fog: { near: +this.fog.near.toFixed(1), far: +this.fog.far.toFixed(1), tintK: +this.fog.tintK.toFixed(3) },
       night: +sky.night.toFixed(3), sunVis: sky.sunVis.toArray().map((x) => +x.toFixed(3)), sunDir: sky.sunDir.toArray().map((x) => +x.toFixed(3)),

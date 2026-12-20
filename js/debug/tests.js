@@ -469,7 +469,7 @@ suite('smoke', [
     t.ok(Array.isArray(A.missing) && typeof A.loadDeferred === 'function' && typeof A.onTex === 'function', 'api');
     // an HD-only key with a lo (like cobble_hd): HD off → its lo answers tex(base); HD on → the full file replaces it
     const M = window.ASSET_MANIFEST.textures, k = 'f3t' + Date.now(), pol = [A.hdOk, A.lowRes], got = [];
-    M[k + '_hd'] = { src: 'assets/textures/cobble_hd.jpg', lo: 'assets/textures/cobble_hd_lo.jpg' };
+    M[k + '_hd'] = { src: 'assets/textures/cobble_hd.ktx2', lo: 'assets/textures/cobble_hd_lo.ktx2' };
     const off = A.onTex((key, tx) => { if (key === k + '_hd') got.push(tx.image.width); });
     try {
       A.hdOk = false; A.lowRes = true;

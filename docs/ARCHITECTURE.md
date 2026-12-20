@@ -1256,8 +1256,8 @@ cpuMs, fov, … }`; `G.debug.vm.pose(name)`, `vm.check(aspect)`, `vm.present(ite
 
 **14.1 Assets** (`js/assets.js`, `G.assets === Assets`) — detail: [WP8](wp/WP8.md). Manifest sections: `sprites` (DOM
 images), `textures`, `billboards` (sky cards, grass and flower cards, effect cards), `models` (GLB), `ui`. An entry is
-`'path'` or `{ src, lo?, atlas? (or json), loAtlas?, deferred?, eager?, wrap?, srgb?, mips?, height? }`; adding keys needs
-no code change.
+`'path'` or `{ src, lo?, atlas? (or json), loAtlas?, deferred?, eager?, wrap?, srgb?, mips?, avg?, height? }`; adding keys
+needs no code change.
 
 - Every key may be missing; a file that 404s or fails to decode is treated as absent (`Assets.missing`, `Assets.failed`,
   one `console.info` under `?debug=1`), never an error. Everything has a procedural fallback.
@@ -1265,6 +1265,12 @@ no code change.
   quality low or a coarse pointer. `_hd` and `deferred` keys load after the title (`loadDeferred()`). Raising the
   quality fetches the full files; lowering it swaps resident `_hd` textures to their `lo` files. One slot per key;
   `texture.userData.lo` marks the small file. Anisotropy follows `TUNE.atmo.aniso` (16, GPU-capped; 4 on low / phones).
+- `.ktx2` files (the 7 splat layers, the cliff, the cobble and realm ground tiles, both `src` and `lo`; encoded offline by
+  `tools/encode-ktx2.mjs`: UASTC + Zstandard, sRGB, their own full mip chain, rows flipped) load through three's
+  `KTX2Loader` (vendored with its basis transcoder under `vendor/three/examples/jsm/`, a relative transcoder path, two
+  workers) as a `THREE.CompressedTexture` in the GPU's best format (BC7 / ASTC / ETC2), else RGBA8 (software WebGL).
+  `userData.ktx2`; the entry's `avg` (linear RGB mean) is `userData.avg`, which the near grass reads in place of a
+  `<canvas>` readback.
 - `Assets.tex(key, ...fallbackKeys, opts) → texture` (never null: HD, key, base key, fallbacks, `opts.make()`, a 4×4
   colour). Consumers call it again from an `Assets.onTex(fn(key, texture, section)) → off` listener to pick up later
   arrivals; a replaced texture is not disposed (its owner may still hold it until its swap).
@@ -1347,10 +1353,15 @@ no code change.
   arenas, full before 270 m. The Great Tree and every `W.landmarks` entry are capped (0.30 / 0.45) so they read across the
   island. A custom `ShaderMaterial` with `fog: true` must include `<fog_pars_vertex>` and `<fog_vertex>` (they declare
   `vFogDir`); `fogCap(obj, cap)` caps one object's own materials.
-- Terrain (`buildTerrain`, program `terrainSplat6`): top-3 splat of grass, forest, meadow, sand, snow, dirt and rock;
+- Terrain (`buildTerrain`, program `terrainSplat9`): top-3 splat of grass, forest, meadow, sand, snow, dirt and rock;
   HD layers after the title; a near-detail layer (4–10 m); rock and snow projected from the side on steep faces; a
   stratified cliff layer on faces ≥ ≈ 50°; cobbles on the plaza; a boot-generated grain texture within 2.2–4.2 m
-  (`grainTexture`, no asset needed). `watchTerrainTextures(mat)` swaps late arrivals.
+  (`grainTexture`, no asset needed). `watchTerrainTextures(mat)` swaps late arrivals. The 7 splat slots are one
+  `sampler2DArray` (`tLayers`, slice i = `HOME_LAYERS[i]`; `LayerArray`): a `CompressedArrayTexture` of the slots' own
+  KTX2 levels when every slot is a compressed texture of one format (as large as the smallest slot, so staggered HD
+  arrivals keep one coherent 512² array until every slot is 1024²; a slot change within that layout rewrites only its
+  slice), else an RGBA8 `DataArrayTexture` (`?noassets`, the solid fallbacks, a `.png` / `.webp` in a slot). The
+  material's `tGrass … tRock` uniforms stay as bookkeeping (each slot's texture) and are not bound to the shader.
 - Water (`buildWater`): Fresnel to the sky, sun and moon glints, shore foam, wading ripples (from `EV.STEP` / `EV.LAND`),
   far sea faded into the dome. `wp8-atmo.afterCamera` sets its light every frame.
 - Shadows: one 2048² map (1024² on low), box half-size 24 m centred 14 m ahead of the eye along `view.shadowFocus()`,

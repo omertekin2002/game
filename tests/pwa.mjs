@@ -30,7 +30,7 @@ const BASE = '/game/';
 const BOOT_TIMEOUT = Number(process.env.SMOKE_BOOT_TIMEOUT || 120_000);
 const STEP_TIMEOUT = 60_000;
 const SW_TIMEOUT = 120_000;        // the title, then the deferred textures (≤ 10 s), then precaching ~25 MB from localhost
-const BUNDLE_FILE = 'assets/realms/sandbox/sandbox_lilac_hd.webp';   // the sandbox's bundle (S-029)
+const BUNDLE_FILE = 'assets/realms/sandbox/sandbox_lilac_hd.ktx2';   // the sandbox's bundle (S-029)
 const SHOT = new URL('../test-results/pwa-failure.png', import.meta.url);
 const step = (msg) => console.log(`[pwa] ${msg}`);
 const fail = (msg) => { throw new Error(msg); };

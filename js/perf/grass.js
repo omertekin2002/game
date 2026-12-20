@@ -21,8 +21,10 @@ const H = { short: [0.22, 0.32], airy: [0.30, 0.45], clover: [0.16, 0.24], seed_
 // hand-tuned tints per splat layer: the fallback when the ground textures cannot be read (see groundTints)
 const TINT0 = { grass: [0.92, 0.96, 0.88], forest: [0.56, 0.68, 0.52], meadow: [1.04, 1.04, 0.84] };
 const lin = (v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
-/** average linear colour of a texture's image (null when it cannot be read) */
+/** average linear colour of a texture's image (null when it cannot be read): a compressed .ktx2 texture has no image to
+ *  draw, its manifest entry's avg (userData.avg, the same mean of lin() over the file's pixels) stands in */
 function texAvg(tex) {
+  if (tex && tex.userData && Array.isArray(tex.userData.avg) && tex.userData.avg.length === 3) return tex.userData.avg.slice();
   const img = tex && tex.image;
   if (!img) return null;
   try {

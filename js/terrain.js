@@ -8,6 +8,7 @@ import { clamp, smoothstep } from './util.js';
 import { atmo as TA } from './tune.js';
 import { ATMO_GLSL } from './sky.js';
 import { G } from './core.js';
+import { settings } from './settings.js';
 import { HOME_LAYERS, PALETTES, waterOf } from './realms/palettes.js';
 
 const TCH = 45; // cells per terrain chunk
@@ -131,6 +132,9 @@ export function getGrainTex() { return sharedGrain || (sharedGrain = grainTextur
 // home's keys and each slot's role; a realm's palette (S-027, W.palette.layers) puts its own keys in the same slots
 export const TERRAIN_LAYERS = HOME_LAYERS;
 const UNI = { grass: 'tGrass', forest: 'tForest', meadow: 'tMeadow', sand: 'tSand', snow: 'tSnow', dirt: 'tDirt', rock: 'tRock', cliff: 'tCliff', cobble: 'tCobble' };
+/** the splat slots' uniform names (tGrass … tRock): bookkeeping on m.userData.uniforms (each slot's texture now, what
+ *  the debug / test code reads); the shader samples them through tLayers, slice i = HOME_LAYERS[i] */
+const SLOT_UNI = HOME_LAYERS.map((k) => UNI[k]);
 /** home's texture for a slot now: the HD file (or its lo) when loaded, else the base art, else a fallback */
 function homeTex(k) {
   if (k === 'cliff') return Assets.tex('cliff', 'rock');
@@ -179,6 +183,209 @@ function pointLightsEarlyOut(chunk) {
     chunk.slice(a, e + 1) + '\n\t\t}' + chunk.slice(e + 1);
 }
 
+// ---------------------------------------------------------------- the splat layers as one sampler2DArray
+/** the compressed fast path's layout of 7 slot textures, or null: every slot a (non-array) CompressedTexture with its own
+ *  mip chain (KTX2: BC7 / ASTC / ETC2, or RGBA8 where the GPU has none of those) of one format, type and colour space,
+ *  square power-of-two levels. The array is as large as the smallest slot (S): a larger slot contributes its chain from
+ *  the level that is S wide (base[i]), so a staggered HD arrival (1024² next to 512² lo files) keeps one coherent 512²
+ *  array until every slot is 1024², then promotes it at once. levels: the levels every slot has from its base */
+function compressedLayout(slots) {
+  const t0 = slots[0];
+  for (const t of slots) {
+    if (!t || !t.isCompressedTexture || t.isCompressedArrayTexture || t.isCompressedCubeTexture) return null;
+    if (!Array.isArray(t.mipmaps) || !t.mipmaps.length || !t.mipmaps[0] || !t.mipmaps[0].data) return null;
+    if (t.format !== t0.format || t.type !== t0.type || t.colorSpace !== t0.colorSpace) return null;
+    const w = t.mipmaps[0].width;
+    if (!(w > 0) || w !== t.mipmaps[0].height || (w & (w - 1))) return null;
+  }
+  const S = Math.min(...slots.map((t) => t.mipmaps[0].width));
+  const base = slots.map((t) => Math.log2(t.mipmaps[0].width / S));
+  const levels = Math.min(...slots.map((t, i) => t.mipmaps.length - base[i]));
+  if (!(levels >= 1)) return null;
+  for (let l = 0; l < levels; l++) {
+    const m0 = t0.mipmaps[base[0] + l];
+    for (let i = 0; i < slots.length; i++) {
+      const m = slots[i].mipmaps[base[i] + l];
+      if (!m || !m.data || m.width !== m0.width || m.height !== m0.height || m.data.length !== m0.data.length || m.data.constructor !== m0.data.constructor) return null;
+    }
+  }
+  return { S, base, levels, format: t0.format, type: t0.type, colorSpace: t0.colorSpace };
+}
+const sameLayout = (a, b) => !!a && !!b && a.S === b.S && a.levels === b.levels && a.format === b.format && a.type === b.type && a.colorSpace === b.colorSpace;
+
+/** RGBA8 pixels (S × S, row 0 at v 0) of texture t's picture, or null: an <img> / canvas / bitmap (flipY: its top row at
+ *  v 1) or a data / RGBA8 compressed texture (row 0 at v 0) through a canvas, a GPU-compressed one (BC7 / ASTC / ETC2:
+ *  no CPU decode) drawn into a render target with the renderer and read back */
+function slicePixels(t, S, renderer) {
+  if (t && t.isCompressedTexture && t.format !== THREE.RGBAFormat) return renderer ? gpuPixels(t, S, renderer) : null;
+  let src = null, w = 0, h = 0, bottomUp = false;
+  if (t && t.isCompressedTexture) {
+    // the smallest level still ≥ S (a plain copy when one is S wide)
+    let m = t.mipmaps[0];
+    for (const x of t.mipmaps) if (x && x.width >= S) m = x;
+    if (!m || !m.data || t.type !== THREE.UnsignedByteType) return null;
+    if (m.width === S && m.height === S) return new Uint8Array(m.data.buffer, m.data.byteOffset, S * S * 4).slice();
+    src = new ImageData(new Uint8ClampedArray(m.data.buffer, m.data.byteOffset, m.width * m.height * 4).slice(), m.width, m.height);
+    w = m.width; h = m.height; bottomUp = true;
+  } else if (t && t.image && t.image.data && t.image.width) {
+    const im = t.image;
+    if (!(im.data instanceof Uint8Array || im.data instanceof Uint8ClampedArray) || im.data.length < im.width * im.height * 4) return null;
+    src = new ImageData(new Uint8ClampedArray(im.data.buffer, im.data.byteOffset, im.width * im.height * 4).slice(), im.width, im.height);
+    w = im.width; h = im.height; bottomUp = !t.flipY;
+  } else if (t && t.image && (t.image.width || t.image.videoWidth)) {
+    src = t.image; w = t.image.width || t.image.videoWidth; h = t.image.height || t.image.videoHeight; bottomUp = !t.flipY;
+  }
+  if (!src || !(w > 0) || !(h > 0)) return null;
+  try {
+    let draw = src;
+    if (src instanceof ImageData) { const c0 = document.createElement('canvas'); c0.width = w; c0.height = h; c0.getContext('2d').putImageData(src, 0, 0); draw = c0; }
+    const c = document.createElement('canvas'); c.width = c.height = S;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+    // the canvas's row 0 must be v 0: a top-down picture (flipY) is drawn upside down, a bottom-up one as it is
+    if (!bottomUp) { x.translate(0, S); x.scale(1, -1); }
+    x.drawImage(draw, 0, 0, S, S);
+    return new Uint8Array(x.getImageData(0, 0, S, S).data.buffer);
+  } catch (e) { return null; }
+}
+/** a GPU-compressed texture's picture at S × S (the level of that footprint, trilinear) as sRGB RGBA8, row 0 at v 0 */
+function gpuPixels(t, S, renderer) {
+  const rt = new THREE.WebGLRenderTarget(S, S, { depthBuffer: false, generateMipmaps: false });
+  const lod = Math.max(0, Math.log2((t.mipmaps[0] && t.mipmaps[0].width ? t.mipmaps[0].width : S) / S));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { tSrc: { value: t }, uLod: { value: lod } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    // the texture decodes to linear (an sRGB format); the target is plain RGBA8, so the bytes are encoded back here
+    fragmentShader: `uniform sampler2D tSrc; uniform float uLod; varying vec2 vUv;
+      void main() { vec3 c = textureLod(tSrc, vUv, uLod).rgb;
+        ${t.colorSpace === THREE.SRGBColorSpace ? 'c = mix(c * 12.92, pow(c, vec3(1.0 / 2.4)) * 1.055 - 0.055, step(vec3(0.0031308), c));' : ''}
+        gl_FragColor = vec4(c, 1.0); }`,
+    depthTest: false, depthWrite: false,
+  });
+  const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+  scene.add(quad);
+  const prev = renderer.getRenderTarget(), out = new Uint8Array(S * S * 4);
+  try {
+    renderer.setRenderTarget(rt);
+    renderer.render(scene, cam);
+    renderer.readRenderTargetPixels(rt, 0, 0, S, S, out);
+  } catch (e) { return null; } finally {
+    renderer.setRenderTarget(prev);
+    quad.geometry.dispose(); mat.dispose(); rt.dispose();
+  }
+  return out;
+}
+
+/** the 7 splat slot textures as one sampler2DArray (tLayers; slice i = HOME_LAYERS[i]'s slot). update(slots) → the array
+ *  for these slot textures, re-made only when they change:
+ *  - fast path: every slot a compressed texture of one layout (compressedLayout): a THREE.CompressedArrayTexture of their
+ *    own mip levels (GPU-compressed, or RGBA8 transcodes on software WebGL), no decode, no generated mips. A slot
+ *    changing within the same layout (a realm's ground in slice 0, an HD file under a 512² array) rewrites only its
+ *    slice (addLayerUpdate). A larger layout (the last HD slot arrived) is a new array.
+ *  - fallback: any other mix (?noassets, the solid 4 × 4 fallbacks, the procedural rock, a base .png, a palette's .webp):
+ *    a THREE.DataArrayTexture of RGBA8 slices at one size (the largest slot's, ≤ 1024²; smaller ones are scaled up),
+ *    mipmaps generated at upload.
+ *  The replaced array is disposed (its slot textures are Assets' and stay). Sampler: sRGB, repeat, trilinear,
+ *  Assets.maxAniso (sync() follows a quality change) */
+export class LayerArray {
+  constructor(renderer = null) { this.renderer = renderer; this.tex = null; this.slots = []; this.layout = null; this.mode = null; }
+  update(slots) {
+    if (this.tex && slots.length === this.slots.length && slots.every((t, i) => t === this.slots[i])) { this.sync(); return this.tex; }
+    const L = compressedLayout(slots);
+    if (L && this.mode === 'compressed' && sameLayout(L, this.layout)) {
+      const tex = this.tex, r = this.renderer || G.renderer, p = r && r.properties.get(tex);
+      // only an array already on the GPU takes per-slice uploads (a first upload of a pending layer update would fill
+      // just that slice: before it, the whole array goes up)
+      const onGpu = !!(p && p.__webglTexture && p.__version === tex.version);
+      for (let i = 0; i < slots.length; i++) {
+        if (slots[i] === this.slots[i]) continue;
+        for (let l = 0; l < L.levels; l++) { const d = slots[i].mipmaps[L.base[i] + l].data; tex.mipmaps[l].data.set(d, i * d.length); }
+        if (onGpu) tex.addLayerUpdate(i);
+      }
+      if (!onGpu) tex.clearLayerUpdates();
+      tex.needsUpdate = true;
+      this.slots = slots.slice(); this.layout = L;
+      this.sync();
+      return tex;
+    }
+    const old = this.tex;
+    this.tex = L ? this.compressed(slots, L) : this.fallback(slots);
+    this.slots = slots.slice();
+    if (old && old !== this.tex) old.dispose();
+    return this.tex;
+  }
+  compressed(slots, L) {
+    const n = slots.length, mipmaps = [];
+    for (let l = 0; l < L.levels; l++) {
+      const m0 = slots[0].mipmaps[L.base[0] + l], len = m0.data.length, data = new m0.data.constructor(n * len);
+      for (let i = 0; i < n; i++) data.set(slots[i].mipmaps[L.base[i] + l].data, i * len);
+      mipmaps.push({ width: m0.width, height: m0.height, data });
+    }
+    const t = new THREE.CompressedArrayTexture(mipmaps, L.S, L.S, n, L.format, L.type);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.minFilter = L.levels > 1 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.generateMipmaps = false;
+    t.anisotropy = Assets.maxAniso;
+    t.needsUpdate = true;
+    t.name = 'tLayers';
+    this.mode = 'compressed'; this.layout = L;
+    return t;
+  }
+  fallback(slots) {
+    const side = (t) => (t && t.isCompressedTexture ? t.mipmaps[0] && t.mipmaps[0].width : t && t.image && (t.image.width || t.image.videoWidth)) || 4;
+    const S = Math.min(1024, 2 ** Math.ceil(Math.log2(Math.max(4, ...slots.map(side)))));
+    const n = slots.length, data = new Uint8Array(n * S * S * 4);
+    for (let i = 0; i < n; i++) {
+      const px = slicePixels(slots[i], S, this.renderer || G.renderer || null);
+      if (px) data.set(px, i * S * S * 4);
+      else for (let o = i * S * S * 4, e = o + S * S * 4; o < e; o += 4) { data[o] = data[o + 1] = data[o + 2] = 154; data[o + 3] = 255; }   // unreadable: grey
+    }
+    const t = new THREE.DataArrayTexture(data, S, S, n);
+    t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType;
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.generateMipmaps = true;
+    t.anisotropy = Assets.maxAniso;
+    t.needsUpdate = true;
+    t.name = 'tLayers';
+    this.mode = 'data'; this.layout = null;
+    return t;
+  }
+  /** the array follows Assets.maxAniso (the quality setting) */
+  sync() {
+    const t = this.tex;
+    if (t && t.anisotropy !== Assets.maxAniso) { t.anisotropy = Assets.maxAniso; t.needsUpdate = true; }
+  }
+  dispose() { if (this.tex) this.tex.dispose(); this.tex = null; this.slots = []; this.layout = null; this.mode = null; }
+}
+
+/** debug / tests: a terrain material's splat array (u: its userData.uniforms, or any { tLayers, tGrass … tRock } of
+ *  { value }) against the slot textures → { kind: 'compressed' | 'data' | null, size, depth, aniso, compressed: per slot
+ *  a CompressedTexture, sizes: per slot its level-0 side, match: per slice, its level-0 bytes are the slot's level of
+ *  that size (compressed path; null for the data path, whose slices are resampled) } */
+export function layersState(u) {
+  const A = u && u.tLayers && u.tLayers.value;
+  if (!A) return { kind: null };
+  const slots = SLOT_UNI.map((n) => u[n] && u[n].value);
+  const side = (t) => (t && t.isCompressedTexture ? t.mipmaps[0].width : t && t.image ? t.image.width : 0);
+  const out = { kind: A.isCompressedArrayTexture ? 'compressed' : A.isDataArrayTexture ? 'data' : '?', format: A.format, size: A.image.width, depth: A.image.depth, aniso: A.anisotropy,
+    compressed: slots.map((t) => !!(t && t.isCompressedTexture)), sizes: slots.map(side), match: null };
+  if (out.kind === 'compressed') {
+    const all = A.mipmaps[0].data, len = all.length / A.image.depth;
+    out.match = slots.map((t, i) => {
+      const lv = t && t.isCompressedTexture && t.mipmaps.find((m) => m.width === A.image.width);
+      if (!lv || lv.data.length !== len) return false;
+      for (let j = 0, o = i * len; j < len; j++) if (all[o + j] !== lv.data[j]) return false;
+      return true;
+    });
+  }
+  return out;
+}
+
 function terrainMaterial(W) {
   const m = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: gradientTex('terrain') });
   const uniforms = { tNoise: { value: getNoiseTex() }, tGrain: { value: getGrainTex() } };
@@ -188,6 +395,11 @@ function terrainMaterial(W) {
   uniforms.uAltar = { value: new THREE.Vector2(W.pedestal?.x ?? 0, W.pedestal?.z ?? 0) };
   const keys = layerKeys(W);
   for (const k in UNI) uniforms[UNI[k]] = { value: layerTex(k, keys) };
+  // the 7 slots in one sampler2DArray (13 → 7 terrain texture units: tLayers, tCliff, tCobble, tNoise, tGrain,
+  // tOcclusion, tInlay)
+  const layers = new LayerArray(G.renderer || null);
+  uniforms.tLayers = { value: layers.update(SLOT_UNI.map((u) => uniforms[u].value)) };
+  m.userData.layers = layers;
   const pz = W.plaza || { x: 0, z: 0, r: 11 };
   // x, z, radius, cobble on (only once the cobble art is resident: a flat colour disc would read as a hole)
   uniforms.uPlaza = { value: new THREE.Vector4(pz.x, pz.z, pz.r, hasArt('cobble') ? 1 : 0) };
@@ -204,8 +416,10 @@ function terrainMaterial(W) {
   m.userData.uniforms = uniforms;
   m.userData.layerKeys = keys;
   const ramp = rampGLSL(m.gradientMap);
+  // the shader's uniforms: every one but the slot bookkeeping (tGrass … tRock: sampled through tLayers)
+  const bound = Object.fromEntries(Object.entries(uniforms).filter(([k]) => !SLOT_UNI.includes(k)));
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, uniforms, { uNight: U.uNight });
+    Object.assign(sh.uniforms, bound, { uNight: U.uNight });
     if (ramp) sh.fragmentShader = sh.fragmentShader.replace('#include <gradientmap_pars_fragment>', ramp);
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', () => pointLightsEarlyOut(THREE.ShaderChunk.lights_fragment_begin));
     sh.vertexShader = `
@@ -216,7 +430,9 @@ function terrainMaterial(W) {
       // the macro noise (≈ 140 m period, its finest octave ≈ 9 m) per vertex (1–4 m grid): one fetch per vertex, not per pixel
       vNz2 = textureLod(tNoise, vWPos.xz * 0.0071 + 0.31, 0.0);`);
     sh.fragmentShader = `
-      uniform sampler2D tGrass, tForest, tMeadow, tSand, tSnow, tDirt, tRock, tNoise, tCliff, tCobble, tGrain;
+      // the 7 splat layers, slice i = HOME_LAYERS[i] (grass forest meadow sand snow dirt rock)
+      uniform highp sampler2DArray tLayers;
+      uniform sampler2D tNoise, tCliff, tCobble, tGrain;
       uniform sampler2D tOcclusion, tInlay; uniform float uInvSize; uniform vec2 uAltar;
       uniform vec4 uPlaza, uDetail, uCliff; uniform vec3 uCliffSnow; uniform vec4 uSide; uniform vec2 uRock; uniform vec4 uGrain; uniform float uNight;
       varying vec4 vSplatA; varying vec4 vSplatB; varying vec3 vWPos; varying vec3 vWNorm; varying vec4 vNz2;
@@ -244,27 +460,24 @@ function terrainMaterial(W) {
       vec3 dirtTone(vec3 dc) { return mix(vec3(dot(dc, vec3(0.3, 0.55, 0.15))), dc, 0.72) * vec3(1.08, 1.04, 1.0); }
       // rock_hd is stacked stones: bigger (uRock.x) and softened toward its own mean (uRock.y) it reads as ledges, not paving
       vec3 rockTone(vec3 rc) { float m = dot(rc, LUM); return mix(rc, vec3(m) * vec3(1.05, 1.0, 0.94), uRock.y); }
+      // each layer's uv scale (per 7 m tile): grass 1, forest 1.1, meadow 1, sand 0.9, snow 0.8, dirt 1.2, rock uRock.x
+      float layerK(int i) { return i == 1 ? 1.1 : i == 3 ? 0.9 : i == 4 ? 0.8 : i == 5 ? 1.2 : i == 6 ? uRock.x : 1.0; }
       // one layer by index at an explicit mip level (lod: log2 of the uv footprint; the near-detail resample of the
       // dominant layer: one plain trilinear fetch, valid in any branch, no 16-tap anisotropic filter, no gradients)
-      float lodOf(sampler2D t, float lod, float k) { return lod + log2(float(textureSize(t, 0).x) * k); }
       vec3 layerLod(int i, vec2 uv, float lod) {
-        if (i == 0) return textureLod(tGrass, uv, lodOf(tGrass, lod, 1.0)).rgb;
-        if (i == 1) return textureLod(tForest, uv * 1.1, lodOf(tForest, lod, 1.1)).rgb;
-        if (i == 2) return textureLod(tMeadow, uv, lodOf(tMeadow, lod, 1.0)).rgb;
-        if (i == 3) return textureLod(tSand, uv * 0.9, lodOf(tSand, lod, 0.9)).rgb;
-        if (i == 4) return textureLod(tSnow, uv * 0.8, lodOf(tSnow, lod, 0.8)).rgb;
-        if (i == 5) return dirtTone(textureLod(tDirt, uv * 1.2, lodOf(tDirt, lod, 1.2)).rgb);
-        return rockTone(textureLod(tRock, uv * uRock.x, lodOf(tRock, lod, uRock.x)).rgb);
+        float k = layerK(i);
+        vec3 c = textureLod(tLayers, vec3(uv * k, float(i)), lod + log2(float(textureSize(tLayers, 0).x) * k)).rgb;
+        return i == 5 ? dirtTone(c) : i == 6 ? rockTone(c) : c;
       }
       // the mip level of a 2:1-anisotropy fetch from uv gradients (dx.xy, dy.zw): the larger axis halved
       float lodOfGrad(vec4 g) { float a = dot(g.xy, g.xy), b = dot(g.zw, g.zw); return 0.5 * log2(max(max(a, b) * 0.25, min(a, b)) + 1e-12); }
       // a ground layer on a steep face: top-down (w.x) blended into the two side projections (w.y on z/y, w.z on x/y, the
       // cliff layer's axis weights), with explicit gradients (textureGrad: valid inside the per-layer branches)
-      vec3 projTex(sampler2D t, float k, vec2 tu, vec2 ua, vec2 ub, vec4 gT, vec4 gA, vec4 gB, vec3 w) {
-        vec3 c = vec3(0.0); float n = 0.0;
-        if (w.x > 0.03) { c += textureGrad(t, tu * k, gT.xy * k, gT.zw * k).rgb * w.x; n += w.x; }
-        if (w.y > 0.03) { c += textureGrad(t, ua * k, gA.xy * k, gA.zw * k).rgb * w.y; n += w.y; }
-        if (w.z > 0.03) { c += textureGrad(t, ub * k, gB.xy * k, gB.zw * k).rgb * w.z; n += w.z; }
+      vec3 projTexLayer(int layer, float k, vec2 tu, vec2 ua, vec2 ub, vec4 gT, vec4 gA, vec4 gB, vec3 w) {
+        vec3 c = vec3(0.0); float n = 0.0, z = float(layer);
+        if (w.x > 0.03) { c += textureGrad(tLayers, vec3(tu * k, z), gT.xy * k, gT.zw * k).rgb * w.x; n += w.x; }
+        if (w.y > 0.03) { c += textureGrad(tLayers, vec3(ua * k, z), gA.xy * k, gA.zw * k).rgb * w.y; n += w.y; }
+        if (w.z > 0.03) { c += textureGrad(tLayers, vec3(ub * k, z), gB.xy * k, gB.zw * k).rgb * w.z; n += w.z; }
         return c / max(n, 1e-4);
       }
       // the near-detail sample of rock (i 6) / snow (i 4) with the same projection weights, at an explicit mip level
@@ -335,13 +548,13 @@ function terrainMaterial(W) {
           if (wb.x > top) { top = wb.x; ti = 4; } if (wb.y > top) { top = wb.y; ti = 5; } if (wb.z > top) { top = wb.z; ti = 6; }
           // the splat sum; ct keeps the dominant layer's sample (the near detail's coarse reference, never fetched twice)
           vec3 s, ct = vec3(0.0);
-          if (wa.x > 0.0) { s = texture2D(tGrass, tuv).rgb; c += s * wa.x; if (ti == 0) ct = s; }
-          if (wa.y > 0.0) { s = texture2D(tForest, tuv * 1.1).rgb; c += s * wa.y; if (ti == 1) ct = s; }
-          if (wa.z > 0.0) { s = texture2D(tMeadow, tuv).rgb; c += s * wa.z; if (ti == 2) ct = s; }
-          if (wa.w > 0.0) { s = texture2D(tSand, tuv * 0.9).rgb; c += s * wa.w; if (ti == 3) ct = s; }
-          if (wb.x > 0.0) { s = sk > 0.03 ? projTex(tSnow, 0.8, tuv, sua, sub, gT, gA, gB, sw) : texture2D(tSnow, tuv * 0.8).rgb; c += s * wb.x; if (ti == 4) ct = s; }
+          if (wa.x > 0.0) { s = texture(tLayers, vec3(tuv, 0.0)).rgb; c += s * wa.x; if (ti == 0) ct = s; }
+          if (wa.y > 0.0) { s = texture(tLayers, vec3(tuv * 1.1, 1.0)).rgb; c += s * wa.y; if (ti == 1) ct = s; }
+          if (wa.z > 0.0) { s = texture(tLayers, vec3(tuv, 2.0)).rgb; c += s * wa.z; if (ti == 2) ct = s; }
+          if (wa.w > 0.0) { s = texture(tLayers, vec3(tuv * 0.9, 3.0)).rgb; c += s * wa.w; if (ti == 3) ct = s; }
+          if (wb.x > 0.0) { s = sk > 0.03 ? projTexLayer(4, 0.8, tuv, sua, sub, gT, gA, gB, sw) : texture(tLayers, vec3(tuv * 0.8, 4.0)).rgb; c += s * wb.x; if (ti == 4) ct = s; }
           if (wb.y > 0.0) {
-            s = dirtTone(texture2D(tDirt, tuv * 1.2).rgb);
+            s = dirtTone(texture(tLayers, vec3(tuv * 1.2, 5.0)).rgb);
             // Two soft footworn ruts in the sunlit centre, darker soil at the verges.
             float pathD = vSplatB.w + (nz.r - .5) * .55;
             float worn = 1. - smoothstep(.18, 1.81, pathD);
@@ -350,7 +563,7 @@ function terrainMaterial(W) {
             c += wb.y * s * (1. + vec3(.16,.2,.22)*worn + .124*track - vec3(.28,.31,.23)*verge);
             if (ti == 5) ct = s;
           }
-          if (wb.z > 0.0) { s = rockTone(sk > 0.03 ? projTex(tRock, uRock.x, tuv, sua, sub, gT, gA, gB, sw) : texture2D(tRock, tuv * uRock.x).rgb); c += s * wb.z; if (ti == 6) ct = s; }
+          if (wb.z > 0.0) { s = rockTone(sk > 0.03 ? projTexLayer(6, uRock.x, tuv, sua, sub, gT, gA, gB, sw) : texture(tLayers, vec3(tuv * uRock.x, 6.0)).rgb); c += s * wb.z; if (ti == 6) ct = s; }
           // Side projection for rock shelves and snow. The two value
           // breaks follow the painted stone, with cool ink under each lip.
           float ck = (1.0 - smoothstep(uCliff.x, uCliff.y, vWNorm.y)) * smoothstep(0.16, 0.58, wb.z);
@@ -437,24 +650,29 @@ function terrainMaterial(W) {
     `);
     patchDaylight(sh);
   };
-  m.customProgramCacheKey = () => 'terrainSplat8' + (ramp ? 'r' : '');
+  m.customProgramCacheKey = () => 'terrainSplat9' + (ramp ? 'r' : '');
   return m;
 }
 
-/** swap terrain slots to newly arrived files (deferred HD, a quality raise replacing a lo); → off() */
+/** swap terrain slots to newly arrived files (deferred HD, a quality raise replacing a lo); → off(). A splat slot's
+ *  texture goes into its slice of tLayers (LayerArray.update: one slice rewritten, or a new array once every slot is HD) */
 export function watchTerrainTextures(mat) {
-  const u = mat.userData.uniforms, keys = mat.userData.layerKeys || null;
-  return Assets.onTex((key) => {
+  const u = mat.userData.uniforms, keys = mat.userData.layerKeys || null, layers = mat.userData.layers || null;
+  const offQ = settings.on('quality', () => { if (layers) layers.sync(); });   // Assets' listener set the new maxAniso first
+  const offT = Assets.onTex((key) => {
     const base = key.replace(/_hd$/, '');
     const touch = base === 'rock' ? ['rock', 'cliff'] : base === 'dirt' ? ['dirt', 'cobble'] : [base];
     // a palette's own key arriving (S-027) touches the slots it fills
     if (keys) for (const k in keys) if (keys[k] === base && !touch.includes(k)) touch.push(k);
     for (const k of touch) if (UNI[k] && u[UNI[k]]) u[UNI[k]].value = layerTex(k, keys);
     if (base === 'cobble') u.uPlaza.value.w = 1;
-    // upload now (they arrive while the title is up): the first play frame does not pay for 11 HD textures
-    const k0 = touch.find((k) => UNI[k]);
-    if (k0) { const t = layerTex(k0, keys); try { if (G.renderer && t && !t.userData.fallback) G.renderer.initTexture(t); } catch (e) { /* uploads on first use */ } }
+    const ups = [];
+    if (layers && touch.some((k) => SLOT_UNI.includes(UNI[k]))) ups.push(u.tLayers.value = layers.update(SLOT_UNI.map((n) => u[n].value)));
+    for (const k of touch) if (UNI[k] && !SLOT_UNI.includes(UNI[k])) ups.push(u[UNI[k]].value);
+    // upload now (they arrive while the title is up): the first play frame does not pay for the HD textures
+    for (const t of ups) { try { if (G.renderer && t && !(t.userData && t.userData.fallback)) G.renderer.initTexture(t); } catch (e) { /* uploads on first use */ } }
   });
+  return () => { offT(); if (typeof offQ === 'function') offQ(); };
 }
 
 /** distance LOD of the terrain chunks (m from the camera to a chunk's bounding box): full 1 m grid nearer than `near`,
@@ -516,8 +734,9 @@ function lodIndices() {
 /** the terrain chunks of W in one group added to `scene` → { group, material, chunks, updateLod(camera, snap), dispose() }.
  *  chunks: per chunk { mesh, box, center, radius, lod }; updateLod (wp8-atmo, each frame after the camera) picks each chunk's
  *  index list by its distance (TERRAIN_LOD; snap: no hysteresis), every chunk at LOD 0 until then. dispose() (S-019) removes
- *  the group and frees what this build made: every chunk geometry, the terrain material and its texture listener. The
- *  textures the material samples are shared (Assets' splat art, the boot noise and grain) and stay, as do the LOD lists */
+ *  the group and frees what this build made: every chunk geometry, the terrain material, its splat array (tLayers) and its
+ *  texture listener. The textures the material samples otherwise are shared (Assets' splat art, the boot noise and
+ *  grain) and stay, as do the LOD lists */
 export function buildTerrain(W, scene) {
   const { size, half, n } = W;
   const mat = terrainMaterial(W);
@@ -597,6 +816,7 @@ export function buildTerrain(W, scene) {
       group.clear();
       mat.userData.uniforms.tOcclusion.value.dispose();
       mat.userData.uniforms.tInlay.value.dispose();
+      if (mat.userData.layers) mat.userData.layers.dispose();   // the splat array is this build's (its slots stay)
       mat.dispose();
     },
   };

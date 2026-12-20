@@ -9,9 +9,24 @@ import { join } from 'node:path';
 import { FALLBACKS, fallbackKind, CELL_GLYPH } from '../js/realms/fallbacks.js';
 
 const ROOT = join(import.meta.dir, '..');
-/** [width, height] from a PNG, JPEG or WebP file's header, or null when it is none of those (no dependencies) */
+/** the KTX2 file identifier («KTX 20»\r\n\x1A\n) */
+const KTX2_MAGIC = Buffer.from([0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a]);
+/** a KTX2 file's header fields (KTX 2.0 §3), or null when it is not one */
+function ktx2Header(b) {
+  if (b.length < 80 || !b.subarray(0, 12).equals(KTX2_MAGIC)) return null;
+  const dfd = b.readUInt32LE(48);
+  return {
+    vkFormat: b.readUInt32LE(12), width: b.readUInt32LE(20), height: b.readUInt32LE(24), depth: b.readUInt32LE(28),
+    layers: b.readUInt32LE(32), faces: b.readUInt32LE(36), levels: b.readUInt32LE(40), supercompression: b.readUInt32LE(44),
+    // the basic data format descriptor block: colour model (166 = UASTC) and transfer function (2 = sRGB)
+    colorModel: b[dfd + 12], transfer: b[dfd + 14],
+  };
+}
+/** [width, height] from a PNG, JPEG, WebP or KTX2 file's header, or null when it is none of those (no dependencies) */
 function imageSize(file) {
   const b = readFileSync(file);
+  const k = ktx2Header(b);
+  if (k) return [k.width, k.height];
   if (b.length >= 24 && b.readUInt32BE(0) === 0x89504e47 && b.toString('latin1', 12, 16) === 'IHDR') return [b.readUInt32BE(16), b.readUInt32BE(20)];
   if (b.length >= 4 && b[0] === 0xff && b[1] === 0xd8) {
     let i = 2;
@@ -175,11 +190,13 @@ const SIDE_OK = {
 /** the per-asset limits (art-audio.md #bundles §4.1) that apply to one file of one entry: [{ rule, bytes? , side? }] */
 function limitsOf(sec, key, field, file) {
   const out = [];
-  const image = /\.(?:png|jpe?g|webp)$/i.test(file);
+  const image = /\.(?:png|jpe?g|webp|ktx2)$/i.test(file), ktx2 = /\.ktx2$/i.test(file);
   // one texture ≤ 1024² (each side), in every image section; key art and loading cards are exempt by name or in SIDE_OK
   if (image && !/^(?:title|ending_art$|load_|actcard_)/.test(key) && !Object.hasOwn(SIDE_OK, sec + '.' + key)) out.push({ rule: 'image ≤ 1024²', side: 1024 });
-  if (field === 'src' && /_hd$/.test(key)) out.push({ rule: '*_hd ≤ 110 KB', bytes: 110 * KB });
-  if (field === 'lo' && /_hd$/.test(key)) out.push({ rule: '*_hd lo ≤ 40 KB', bytes: 40 * KB });
+  // a GPU-ready .ktx2 (UASTC 4×4 ≈ 8 bpp with its mip chain, Zstandard over a mild RDO: tools/encode-ktx2.mjs) holds
+  // ≈ 10× the bytes of a .webp of the same art and replaces its upload-time decode and mip generation
+  if (field === 'src' && /_hd$/.test(key)) out.push(ktx2 ? { rule: '*_hd .ktx2 ≤ 1280 KB', bytes: 1280 * KB } : { rule: '*_hd ≤ 110 KB', bytes: 110 * KB });
+  if (field === 'lo' && /_hd$/.test(key)) out.push(ktx2 ? { rule: '*_hd lo .ktx2 ≤ 384 KB', bytes: 384 * KB } : { rule: '*_hd lo ≤ 40 KB', bytes: 40 * KB });
   if (field === 'src' && /^portrait_/.test(key)) out.push({ rule: 'portrait_* ≤ 60 KB', bytes: 60 * KB });
   if (field === 'src' && (/^card_/.test(key) || (sec === 'billboards' && /\.webp$/i.test(file)))) out.push({ rule: 'card_* / painted billboard webp ≤ 150 KB', bytes: 150 * KB });
   if ((field === 'src' || field === 'lo') && /^(?:load|map)_/.test(key)) out.push({ rule: 'load_* / map_* ≤ 200 KB', bytes: 200 * KB });
@@ -190,25 +207,12 @@ function limitsOf(sec, key, field, file) {
  *  [w, h] } the 1024² rule, each only up to the recorded value (they may not grow); a row covers only what it records.
  *  S-309 re-encodes them and empties the list; a row whose file is back within every limit must go. */
 const LEGACY = {
-  // the WP8 terrain layers: jpgs (the bible's limits assume webp, art-audio.md #bundles §4.1)
-  'assets/textures/grass_hd.jpg': { bytes: 162778 },
-  'assets/textures/grass_hd_lo.jpg': { bytes: 52220 },
-  'assets/textures/forest_hd.jpg': { bytes: 233539 },
-  'assets/textures/forest_hd_lo.jpg': { bytes: 68238 },
-  'assets/textures/meadow_hd.jpg': { bytes: 230607 },
-  'assets/textures/meadow_hd_lo.jpg': { bytes: 76065 },
-  'assets/textures/sand_hd.jpg': { bytes: 148746 },
-  'assets/textures/dirt_hd.jpg': { bytes: 142277 },
-  'assets/textures/rock_hd.jpg': { bytes: 124649 },
-  'assets/textures/rock_hd_lo.jpg': { bytes: 43374 },
+  // the WP8 water and planks: jpgs (the bible's limits assume webp, art-audio.md #bundles §4.1); the splat layers, the
+  // cliff and the cobble are .ktx2 now (their own limits above)
   'assets/textures/water_hd.jpg': { bytes: 170909 },
   'assets/textures/water_hd_lo.jpg': { bytes: 57700 },
-  'assets/textures/cobble_hd.jpg': { bytes: 279162 },
-  'assets/textures/cobble_hd_lo.jpg': { bytes: 92637 },
   'assets/textures/planks_hd.jpg': { bytes: 182042 },
   'assets/textures/planks_hd_lo.jpg': { bytes: 53167 },
-  'assets/textures/cliff_hd.jpg': { bytes: 142475 },
-  'assets/textures/cliff_hd_lo.jpg': { bytes: 49044 },
 };
 
 /** every limit check over the manifest → { over: ['file: rule (have)'], grew: [...], stale: [...] } */
@@ -238,6 +242,35 @@ function auditLimits(M) {
   const stale = Object.keys(LEGACY).filter((f) => !hit.has(f));
   return { over, grew, stale };
 }
+
+describe('the KTX2 terrain textures (tools/encode-ktx2.mjs)', () => {
+  const M = manifest(), SLOTS = ['grass', 'forest', 'meadow', 'sand', 'snow', 'dirt', 'rock'];
+  const ktx = entries(M).filter(([, , e]) => /\.ktx2$/i.test(e.src));
+  test('the 7 splat layers, the cliff and the cobble (src 1024², lo 512²) and the sandbox ground (1024²) are .ktx2', () => {
+    expect(ktx.map(([sec, k]) => sec + '.' + k).sort()).toEqual([...SLOTS, 'cliff', 'cobble'].map((k) => `textures.${k}_hd`).concat('textures.sandbox_lilac_hd').sort());
+    for (const [, k, e] of ktx) {
+      expect([k, imageSize(join(ROOT, e.src))]).toEqual([k, [1024, 1024]]);
+      if (k !== 'sandbox_lilac_hd') expect([k, imageSize(join(ROOT, e.lo))]).toEqual([k, [512, 512]]);
+    }
+  });
+  test('each file: UASTC (Basis), Zstandard, sRGB, a 2D texture with its full mip chain', () => {
+    const bad = [];
+    for (const [, k, e] of ktx) {
+      for (const f of [e.src, e.lo].filter(Boolean)) {
+        const h = ktx2Header(readFileSync(join(ROOT, f)));
+        const want = { vkFormat: 0, supercompression: 2, colorModel: 166, transfer: 2, depth: 0, faces: 1, levels: Math.log2(h ? h.width : 1) + 1 };
+        const have = h && Object.fromEntries(Object.keys(want).map((n) => [n, h[n]]));
+        if (!h || JSON.stringify(have) !== JSON.stringify(want) || !(h.layers <= 1)) bad.push(`${k} ${f}: ${JSON.stringify(h)}`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+  test('each entry carries avg: its linear RGB mean (js/perf/grass.js reads it, a compressed texture has no <img>)', () => {
+    for (const [, k, e] of ktx) {
+      expect([k, Array.isArray(e.avg) && e.avg.length === 3 && e.avg.every((v) => typeof v === 'number' && v >= 0 && v <= 1)]).toEqual([k, true]);
+    }
+  });
+});
 
 describe('the manifest audit (S-029b, art-audio.md #bundles)', () => {
   const M = manifest();
@@ -288,7 +321,7 @@ describe('the manifest audit (S-029b, art-audio.md #bundles)', () => {
     expect(bad).toEqual([]);
   });
 
-  test('per-asset limits: 1024² images (key art and loading cards exempt), *_hd 110 / lo 40 KB, portraits 60, cards 150, loading cards and maps 200, GLBs 700', () => {
+  test('per-asset limits: 1024² images (key art and loading cards exempt), *_hd 110 / lo 40 KB (.ktx2: 1280 / 384 KB), portraits 60, cards 150, loading cards and maps 200, GLBs 700', () => {
     const { over, grew } = auditLimits(M);
     expect(over).toEqual([]);
     expect(grew).toEqual([]);

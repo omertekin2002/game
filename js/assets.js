@@ -1,7 +1,8 @@
 // Asset loading (arch §12): textures, billboards (sky sprites), GLB models, UI images; every manifest key may be absent
 // and any file may 404 or fail to decode: it is then treated as absent (procedural fallback, never a thrown error; one
 // console.info listing them under ?debug=1). Manifest entries are 'path' or { src, lo?, atlas?, deferred?, eager?,
-// wrap?: 'repeat' | 'clamp', srgb?, mips?, height? (models) }; .png / .jpg / .webp all work. New keys need no code:
+// wrap?: 'repeat' | 'clamp', srgb?, mips?, avg?, height? (models) }; .png / .jpg / .webp / .ktx2 all work. New keys need
+// no code:
 // - textures: Repeat, aniso, sRGB. Keys ending in _hd (or deferred: true) load after the title (loadDeferred). lo = a
 //   smaller file of the same art: an _hd key loads its lo while HD is not allowed (quality 'low', a coarse pointer or
 //   maxTextureSize < 2048; an _hd key without lo then loads nothing), any other key while quality is low / on phones.
@@ -15,6 +16,11 @@
 //   A texture a later file replaces (a quality change, the full HD over its lo, the HD over the boot stand-in) has its
 //   GPU copy freed once the onTex listeners have swapped their slots, unless another slot still answers with it (its
 //   image stays, so a late user re-uploads it rather than failing).
+// - .ktx2 (the terrain layers, the cliff, the cobble, realm ground tiles; tools/encode-ktx2.mjs): UASTC + Zstandard with
+//   its own full mip chain, transcoded by three's KTX2Loader (vendored basis transcoder, a worker) to the GPU's best
+//   compressed format (BC7 / ASTC / ETC2), else to plain RGBA8 (software WebGL): a THREE.CompressedTexture either way
+//   (userData.ktx2; no <img>, so `avg` in the entry, its linear RGB mean, stands in for a <canvas> readback:
+//   userData.avg, on the boot stand-in too). The terrain packs its 7 layer slots into one sampler2DArray (js/terrain.js).
 // - billboards (new section): ClampToEdge, mipmaps, sRGB (clouds, horizon isles, sun, moon).
 // - atlas: a JSON file of named cells loaded with the image → Assets.atlas[key] (texture.userData.atlas).
 // - realm (S-029): an entry tagged realm: '<realmId>' (its file under assets/realms/<realmId>/, the realm's PWA bundle)
@@ -24,6 +30,7 @@
 // ?noassets=<csv> hides sections (textures, billboards, models, sprites, ui), 'hd' (every *_hd key) or single keys.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { toonMat, sharedOutline, outlineGeometry, punchHull } from './toon.js';
@@ -151,7 +158,7 @@ function loadAtlas(section, key, url) {
 /** a resident texture of `section` made from file `url` with the same sampler settings, or null */
 function residentOf(section, url, lo, cs, clamp, mips) {
   for (const t of Object.values(Assets[section])) {
-    if (t && t.userData.src === url && t.userData.lo === lo && !t.userData.atlas && t.colorSpace === cs && t.generateMipmaps === mips
+    if (t && t.userData.src === url && t.userData.lo === lo && !t.userData.atlas && t.colorSpace === cs && (t.userData.ktx2 ? t.userData.mips : t.generateMipmaps) === mips
       && (t.wrapS === THREE.ClampToEdgeWrapping) === clamp) return t;
   }
   return null;
@@ -182,6 +189,11 @@ function retire(section, key, t) {
 }
 /** which file of an entry the policy wants now: an _hd key's lo while HD is not allowed, another key's lo on low res */
 const wantLo = (k, e) => !!e.lo && (isHd(k) ? !Assets.hdOk : Assets.lowRes);
+const isKtx2 = (src) => /\.ktx2(?:$|[?#])/i.test(src);
+/** the KTX2 loader (loadAll makes it: it needs the renderer for the GPU's compressed formats); a .ktx2 load before that
+ *  rejects (the key is absent: its fallback applies) */
+let ktx2Loader = null;
+function ktx2() { if (!ktx2Loader) throw new Error('KTX2Loader before loadAll'); return ktx2Loader; }
 /** one texture-like entry → THREE.Texture (rejects on 404 / decode failure; the caller records it as absent). lo: load
  *  the entry's lo file (and its loAtlas). Resolves null when a full file already took the slot (a quality raise while
  *  the lo was in flight): the small file never replaces the full one. url: another file of the same art (a boot
@@ -193,7 +205,20 @@ async function loadTexture(section, key, e, lo = wantLo(key, e), replace = false
   const cs = e.srgb === false ? THREE.NoColorSpace : THREE.SRGBColorSpace, mips = e.mips !== false;
   const aj = url ? null : (lo && e.loAtlas) || e.atlas || e.json;
   let t = aj ? null : residentOf(section, src, lo, cs, clamp, mips), atlas = null, own = false;
-  if (!t) {
+  if (!t && isKtx2(src)) {
+    // the file's own mip chain (never generated at upload); flipY stays false (the encoder flipped the rows)
+    const [k2, a] = await Promise.all([ktx2().loadAsync(src), aj ? loadAtlas(section, key, aj) : null]);
+    t = k2;
+    t.colorSpace = cs;
+    t.wrapS = t.wrapT = clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+    t.generateMipmaps = false;
+    t.minFilter = mips && t.mipmaps && t.mipmaps.length > 1 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.anisotropy = section === 'textures' ? Assets.maxAniso : 1;
+    t.userData = { key, lo, src, ktx2: true, mips, avg: e.avg || null };
+    if (a) atlas = t.userData.atlas = a;
+    own = true;
+  } else if (!t) {
     const [im, a] = await Promise.all([loadImage(src), aj ? loadAtlas(section, key, aj) : null]);
     t = new THREE.Texture(im);
     t.needsUpdate = true;
@@ -390,6 +415,11 @@ function proceduralRockTexture() {
 export async function loadAll(renderer, onProgress) {
   const M = window.ASSET_MANIFEST || {};
   const caps = renderer.capabilities, gpuAniso = caps.getMaxAnisotropy ? caps.getMaxAnisotropy() : 4;
+  if (!ktx2Loader) {
+    // a relative path (the game may be served from a subpath); two workers: the boot's lo files transcode in parallel
+    try { ktx2Loader = new KTX2Loader().setTranscoderPath('./vendor/three/examples/jsm/libs/basis/').setWorkerLimit(2).detectSupport(renderer); }
+    catch (err) { ktx2Loader = null; Assets.missing.push('ktx2 loader (' + (err && err.message) + ')'); }
+  }
   let coarse = false;
   try { coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { /* ignore */ }
   // HD policy, live: a quality change re-evaluates it. Raising it fetches the full files (deferred HD never loaded, and
@@ -418,7 +448,8 @@ export async function loadAll(renderer, onProgress) {
       // a base terrain key boots on its _hd key's lo (the same art, a fraction of the bytes); its own file only if that fails
       const hd = sec === 'textures' && BOOT_LO.includes(k) && !e.lo ? entry(M.textures[k + '_hd']) : null;
       if (hd && hd.src && hd.lo && !realmOf(hd)) {
-        jobs.push(() => loadTexture(sec, k, e, true, false, hd.lo).then((t) => { if (t) t.userData.boot = true; })
+        // (a compressed file has no <img> to measure: it takes its _hd entry's avg)
+        jobs.push(() => loadTexture(sec, k, e, true, false, hd.lo).then((t) => { if (t) { t.userData.boot = true; if (!t.userData.avg && hd.avg) t.userData.avg = hd.avg; } })
           .catch(() => loadTexture(sec, k, e, false)).catch(() => absent(sec, k, 'failed')));
         continue;
       }

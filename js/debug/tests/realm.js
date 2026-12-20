@@ -28,6 +28,7 @@
 //          frees it; with the art hidden (?noassets=all, or the key) the sandbox still renders on home's grass
 import { store } from '../../core.js';
 import { Assets } from '../../assets.js';
+import { LayerArray, layersState } from '../../terrain.js';
 import { ATMO } from '../../sky.js';
 import { fogOf } from '../../realms/palettes.js';
 import { SAVE_KEY, SEED_ORDER, progress } from '../../data.js';
@@ -530,6 +531,24 @@ export default function register(suite, testFn) {
         t.note('hdOk', Assets.hdOk);
         t.ok(!!lilac() && !lilac().userData.fallback, `${KEY} is loaded`);
         t.ok(slot0() === lilac(), `the sandbox terrain's slot 0 shows ${KEY}`);
+        // the splat array: slice 0 holds the tile's levels (its own .ktx2: the compressed fast path), 1 … 6 home's
+        const L = layersState(game.terrain.material.userData.uniforms);
+        t.note('tLayers', { kind: L.kind, size: L.size, sizes: L.sizes });
+        t.ok(L.kind === 'compressed' && L.depth === 7 && L.match.every(Boolean), `tLayers: slice 0 holds ${KEY}'s levels, the other six home's (CompressedArrayTexture)`, L);
+        // a realm swap under a built array: home's slots with slot 0 replaced by the tile rewrite slice 0 of the same array
+        const home = ['grass', 'forest', 'meadow', 'sand', 'snow', 'dirt', 'rock'].map((k) => Assets.tex(k));
+        const LA = new LayerArray(game.renderer);
+        try {
+          const a0 = LA.update(home);
+          game.renderer.initTexture(a0);   // on the GPU: a later slot change uploads its slice alone
+          const a1 = LA.update([lilac(), ...home.slice(1)]);
+          const fake = { tLayers: { value: a1 } };
+          ['tGrass', 'tForest', 'tMeadow', 'tSand', 'tSnow', 'tDirt', 'tRock'].forEach((n, i) => { fake[n] = { value: i ? home[i] : lilac() }; });
+          const S2 = layersState(fake);
+          t.ok(a0.isCompressedArrayTexture && a1 === a0 && a1.layerUpdates.size === 1 && a1.layerUpdates.has(0) && S2.match.every(Boolean), 'swapping slot 0 rewrites only slice 0 of the same CompressedArrayTexture (addLayerUpdate)', { same: a1 === a0, updates: [...a1.layerUpdates], match: S2.match });
+          game.renderer.initTexture(a1);
+          t.eq(a1.layerUpdates.size, 0, 'the slice upload consumed the layer update');
+        } finally { LA.dispose(); }
         await D.realm('home');
         t.eq(game.realms.id, 'home', 'back home');
         t.ok(!!lilac() && Assets.realms.has('sandbox'), `back home ${KEY} stays loaded (home is the sandbox's parent)`);

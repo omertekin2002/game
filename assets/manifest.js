@@ -79,17 +79,17 @@ window.ASSET_MANIFEST = {
     dirt: { src: 'assets/textures/dirt.png' },
     water: { src: 'assets/textures/water.png' },
     rock: { src: 'assets/textures/rock.png' },
-    grass_hd: { src: 'assets/textures/grass_hd.jpg', lo: 'assets/textures/grass_hd_lo.jpg' },
-    forest_hd: { src: 'assets/textures/forest_hd.jpg', lo: 'assets/textures/forest_hd_lo.jpg' },
-    meadow_hd: { src: 'assets/textures/meadow_hd.jpg', lo: 'assets/textures/meadow_hd_lo.jpg' },
-    sand_hd: { src: 'assets/textures/sand_hd.jpg', lo: 'assets/textures/sand_hd_lo.jpg' },
-    snow_hd: { src: 'assets/textures/snow_hd.jpg', lo: 'assets/textures/snow_hd_lo.jpg' },
-    dirt_hd: { src: 'assets/textures/dirt_hd.jpg', lo: 'assets/textures/dirt_hd_lo.jpg' },
-    rock_hd: { src: 'assets/textures/rock_hd.jpg', lo: 'assets/textures/rock_hd_lo.jpg' },
+    grass_hd: { src: 'assets/textures/grass_hd.ktx2', lo: 'assets/textures/grass_hd_lo.ktx2', avg: [0.15073, 0.39122, 0.03789] },
+    forest_hd: { src: 'assets/textures/forest_hd.ktx2', lo: 'assets/textures/forest_hd_lo.ktx2', avg: [0.04928, 0.10402, 0.00846] },
+    meadow_hd: { src: 'assets/textures/meadow_hd.ktx2', lo: 'assets/textures/meadow_hd_lo.ktx2', avg: [0.37225, 0.55454, 0.12129] },
+    sand_hd: { src: 'assets/textures/sand_hd.ktx2', lo: 'assets/textures/sand_hd_lo.ktx2', avg: [0.94585, 0.53318, 0.12767] },
+    snow_hd: { src: 'assets/textures/snow_hd.ktx2', lo: 'assets/textures/snow_hd_lo.ktx2', avg: [0.7477, 0.83083, 0.95649] },
+    dirt_hd: { src: 'assets/textures/dirt_hd.ktx2', lo: 'assets/textures/dirt_hd_lo.ktx2', avg: [0.47023, 0.17894, 0.0681] },
+    rock_hd: { src: 'assets/textures/rock_hd.ktx2', lo: 'assets/textures/rock_hd_lo.ktx2', avg: [0.42388, 0.28794, 0.19851] },
     water_hd: { src: 'assets/textures/water_hd.jpg', lo: 'assets/textures/water_hd_lo.jpg' },
-    cobble_hd: { src: 'assets/textures/cobble_hd.jpg', lo: 'assets/textures/cobble_hd_lo.jpg' },
+    cobble_hd: { src: 'assets/textures/cobble_hd.ktx2', lo: 'assets/textures/cobble_hd_lo.ktx2', avg: [0.79218, 0.54549, 0.38144] },
     planks_hd: { src: 'assets/textures/planks_hd.jpg', lo: 'assets/textures/planks_hd_lo.jpg' },
-    cliff_hd: { src: 'assets/textures/cliff_hd.jpg', lo: 'assets/textures/cliff_hd_lo.jpg' },
+    cliff_hd: { src: 'assets/textures/cliff_hd.ktx2', lo: 'assets/textures/cliff_hd_lo.ktx2', avg: [0.43986, 0.28732, 0.19399] },
     // S-051 the interior kit's wall and floor sets (seamless, one repeat per 2 m; js/props-interior.js)
     wall_stone_hd: { src: 'assets/textures/wall_stone_hd.webp', lo: 'assets/textures/wall_stone_hd_lo.webp' },
     wall_brick_hd: { src: 'assets/textures/wall_brick_hd.webp', lo: 'assets/textures/wall_brick_hd_lo.webp' },
@@ -101,7 +101,7 @@ window.ASSET_MANIFEST = {
     interiors: { src: 'assets/textures/interiors.jpg', atlas: 'assets/textures/interiors.json', wrap: 'clamp' },   // 2×2 room cards behind windows
     surf_detail: { src: 'assets/textures/surf_detail.jpg', atlas: 'assets/textures/surf_detail.json', deferred: true, srgb: false }, // 6 greyscale 512² detail layers in a vertical strip (each tiles alone)
     // realm bundles (S-029)
-    sandbox_lilac_hd: { src: 'assets/realms/sandbox/sandbox_lilac_hd.webp', realm: 'sandbox' },   // debug only: the sandbox's slot-0 ground (procedural, docs/art/prompts.md); fallback home's grass_hd
+    sandbox_lilac_hd: { src: 'assets/realms/sandbox/sandbox_lilac_hd.ktx2', avg: [0.5475, 0.45133, 0.8402], realm: 'sandbox' },   // debug only: the sandbox's slot-0 ground (procedural, docs/art/prompts.md); fallback home's grass_hd
   },
   // billboards: transparent painted cards loaded as clamped, mip-mapped sRGB textures (sky, foliage, effects).
   billboards: {
