@@ -28,7 +28,7 @@ import { CHUNK } from './world-const.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonMat, sharedOutline, outlineMat, meshWithOutline, outlineGeometry, radialProfile, setHullProfile, weldIndexed, GB, U } from './toon.js';
 import { makeModel, Assets } from './assets.js';
-import { propModel, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, chestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE, healSpringModel, SPRING, thornRingModel, gemPouchModel } from './props.js';
+import { propModel, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, CHEST, chestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE, healSpringModel, SPRING, thornRingModel, gemPouchModel } from './props.js';
 import { hash2, Ease } from './util.js';
 import { GATES } from './gates.js';
 import { perf as TP, world as TW } from './tune.js';
@@ -913,11 +913,11 @@ export class Scenery {
       g.rotation.y = c.rot;
       const body = meshWithOutline(p.body, solid.m, solid.ol, { receive: true });
       const lidPivot = new THREE.Group();
-      lidPivot.position.set(0, 0.56, -0.35);
+      lidPivot.position.fromArray(CHEST.hinge);
       const lid = meshWithOutline(p.lid, solid.m, solid.ol);
       lidPivot.add(lid);
       g.add(body, lidPivot);
-      if (c.kind === 'heart') g.scale.setScalar(1.15);
+      if (c.kind === 'heart') g.scale.setScalar(CHEST.heartScale);
       this.root.add(g);
       this.chests.set(c.id, { group: g, lid: lidPivot, data: c, open: 0, target: 0 });
     }

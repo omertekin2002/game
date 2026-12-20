@@ -1,7 +1,7 @@
 // Procedural character models (rigged as nested pivot groups) matching the 2D sprite designs.
 import * as THREE from 'three';
 import { GB, toonMat, sharedOutline } from './toon.js';
-import { starShape, heartShape, chestParts, paintedPart } from './props.js';
+import { starShape, heartShape, CHEST, chestParts, paintedPart } from './props.js';
 import { TAU } from './util.js';
 import { ENEMY } from './data.js';
 
@@ -246,7 +246,7 @@ export function enemyDef(type) {
 }
 /** the mimic's chest rig: body, lid (hinged at its back-top edge, like scatter.buildChests) and eyes */
 export function mimicChestRig() {
-  const p = chestParts(false), hinge = [0, 0.56, -0.35];
+  const p = chestParts(false), hinge = CHEST.hinge;
   // the lid is authored round its hinge: moved into model space so the rig's pivot puts it back
   for (const g of [p.lid.geo, p.lid.ol]) if (g) { g.translate(hinge[0], hinge[1], hinge[2]); g.computeBoundingSphere(); g.computeBoundingBox(); }
   const eyes = new GB();

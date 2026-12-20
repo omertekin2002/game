@@ -3,7 +3,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { installPropModels, propModel, chestParts, WELL, ALTAR } from '../js/props.js';
+import { installPropModels, propModel, chestParts, CHEST, WELL, ALTAR } from '../js/props.js';
+import { COLLIDER_H } from '../js/world-collide.js';
 import { mimicChestRig } from '../js/models.js';
 
 const models = {};
@@ -84,6 +85,21 @@ test('both lids sit on the rim and building a mimic leaves the shared kit unchan
   const mimic = mimicChestRig().byName.lid;
   expect(mimic.built.geo.boundingBox.min.y).toBeCloseTo(before.min.y + .56, 4);
   expect(chestParts(false).lid.geo.boundingBox.equals(before)).toBe(true);
+});
+
+test('closed chest colliders match both the painted and fallback lids within a millimetre', () => {
+  try {
+    for (const assets of [models, {}]) {
+      installPropModels(assets);
+      for (const heart of [false, true]) {
+        const scale = heart ? CHEST.heartScale : 1;
+        const top = CHEST.hinge[1] + chestParts(heart).lid.geo.boundingBox.max.y;
+        expect(Math.abs(top - COLLIDER_H.chest.h) * scale).toBeLessThan(0.001);
+      }
+    }
+  } finally {
+    installPropModels(models);
+  }
 });
 
 test('a missing part falls back to a matching body and lid together', () => {

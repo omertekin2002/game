@@ -1194,6 +1194,10 @@ export function bridgeGeo(br) {
 }
 
 // ---------------------------------------------------------------- chest (body + lid separately)
+// The world worker bakes collision before the models load. Keep the hinge,
+// height of the brass trim above it, and heart scale identical in both paths.
+export const CHEST = { hinge: [0, 0.56, -0.35], lidHeight: 0.289, heartScale: 1.15 };
+
 export function chestParts(heart) {
   const name = heart ? 'heart' : 'coin';
   const base = paintedPart(name), top = paintedPart(name + 'Lid');
@@ -1207,9 +1211,9 @@ export function chestParts(heart) {
   body.sphere(0.04, 0x5a3a24, { y: 0.45, z: 0.4, ws: 6, hs: 4, outline: false });
   if (heart) body.shape(heartShape(0.2), 0.04, 0xff5a7a, { y: 0.24, z: 0.37, glow: 0.25, outline: false });
   const lid = new GB();
-  // lid authored with pivot at back-top edge (0, 0, -0.35) → geometry offset
-  lid.add(new THREE.CylinderGeometry(0.36, 0.36, 1.0, 14, 1, false, 0, Math.PI), wood, { z: 0.35, rz: Math.PI / 2, sx: 0.7 });
-  for (const x of [-0.42, 0.42]) lid.add(new THREE.CylinderGeometry(0.375, 0.375, 0.1, 14, 1, false, 0, Math.PI), gold, { x, z: 0.35, rz: Math.PI / 2, sx: 0.72 });
+  // Rotate the cylinder onto its side. Local X sets the height above the hinge.
+  lid.add(new THREE.CylinderGeometry(0.36, 0.36, 1.0, 14, 1, false, 0, Math.PI), wood, { z: 0.35, rz: Math.PI / 2, sx: (CHEST.lidHeight - 0.018) / 0.36 });
+  for (const x of [-0.42, 0.42]) lid.add(new THREE.CylinderGeometry(0.375, 0.375, 0.1, 14, 1, false, 0, Math.PI), gold, { x, z: 0.35, rz: Math.PI / 2, sx: CHEST.lidHeight / 0.375 });
   lid.rbox(0.18, 0.14, 0.06, gold, { y: 0.02, z: 0.71, radius: 0.02 });
   return { body: body.build(), lid: lid.build() };
 }

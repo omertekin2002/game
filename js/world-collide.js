@@ -27,7 +27,7 @@
 // FIT, the other fields override COLLIDER_H. A building may carry `collider: [parts]` the same way.
 import { len2, clamp, TAU, hashKey } from './util.js';
 import { move as TM, view as TV } from './tune.js';
-import { propModel } from './props.js';
+import { CHEST, propModel } from './props.js';
 
 // per kind at scale 1: h = mesh top above the base (bbox of the prop geometry), cam = spring-arm top (default h),
 // eye = FP keep-out radius (× s when eyeS, else absolute; eyeAdd: r + eyeAdd), sink = how far the mesh is sunk
@@ -47,7 +47,7 @@ export const COLLIDER_H = {
   well: { h: 2.82, eye: 1.27 },
   pedestal: { h: 0.72, eye: 1.21 },
   fence: { h: 0.94, eyeAdd: 0.1 },
-  chest: { h: 0.83, eyeS: 0.64 },                                 // closed lid top (body 0.58); heart chests are scaled 1.15
+  chest: { h: CHEST.hinge[1] + CHEST.lidHeight, eyeS: 0.64 },      // top of the closed lid
   house: { h: 4.86, eyeAdd: 0.12 },                               // per building below (house_a / house_b / shop)
   tree: { h: 9.0, eyeAdd: 0.3 },                                  // Great Tree trunk + roots: the built model's height
   rail: { h: 1.5 },                                               // bridge rails: their own heights from the deck (railShapes)
@@ -448,7 +448,7 @@ export const WorldCollide = {
     }
     // chests: their box, yawed like the chest (heart chests are scaled 1.15)
     for (const ch of this.chests) {
-      const s = ch.kind === 'heart' ? 1.15 : 1;
+      const s = ch.kind === 'heart' ? CHEST.heartScale : 1;
       out.push(part('chest', null, ch.x, ch.z, ch.rot || 0, s, CHEST_FIT, { chest: ch }));
     }
     // the Great Tree: the fit from its built model once fitTreeColliders ran, else the generator's ring
@@ -851,7 +851,7 @@ export const WorldCollide = {
     if (!k && globalThis.G && globalThis.G.debugOn && !(this._unk || (this._unk = new Set())).has(c.kind)) { this._unk.add(c.kind); console.info('[Starseed] collider kind without heights (declare it with addProp collider):', c.kind); }
     // chests carry no prop: their scale is the heart chest's 1.15 (scatter.buildChests)
     const ch = c.kind === 'chest' ? c.chest || this.chests.find((q) => Math.abs(q.x - c.x) < 0.05 && Math.abs(q.z - c.z) < 0.05) : null;
-    const s = p ? p.s || 1 : ch && ch.kind === 'heart' ? 1.15 : 1, P = c.part || null;
+    const s = p ? p.s || 1 : ch && ch.kind === 'heart' ? CHEST.heartScale : 1, P = c.part || null;
     let y0, h = P && P.h != null ? P.h * s : k && k.h != null ? k.h * s : UNKNOWN_H, cam = k && k.cam != null ? k.cam * s : null;
     if (c.y0 != null && c.y1 != null && !p && !ch) { y0 = c.y0; h = c.y1 - c.y0; }   // given heights (buildings, rails)
     else if (p) y0 = p.y - (k && k.sink ? k.sink * s : 0) + (P && P.y0 ? P.y0 * s : 0);
