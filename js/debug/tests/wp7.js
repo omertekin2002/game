@@ -529,22 +529,35 @@ export default function register(suite) {
       t.ok(out.far >= 1.6 && out.far <= 3.3, 'char line at 30 m stays pixel-thin', out.far);
       t.ok(out.phoneK >= TP.outlinePxKMin - 1e-6, 'phone px scale floor', out.phoneK);
     }],
-    ['outline hulls are never decimated: every hull (Pip, NPCs, props) has its source mesh’s triangles (less the GLB’s olHoles)', (t) => {
+    ['outline hulls are never decimated: every hull keeps all source triangles selected by olHoles or _INK', (t) => {
       const { game } = t, bad = [], seen = { pip: 0, npc: 0, other: 0 };
       const owner = (o) => { for (let p = o; p; p = p.parent) { if (p === game.player.root) return 'pip'; if (game.npcs && game.npcs.some((n) => n.root === p)) return 'npc'; } return 'other'; };
       const tris0 = (g) => (g.index ? g.index.count / 3 : g.attributes.position.count / 3);
-      // a mesh whose node marks olHoles (hero.glb: his eyes and cheeks) has a hull cut there on purpose
-      const tris = (g, m) => (m && Array.isArray(m.userData.olHoles) ? tris0(punchHull(outlineGeometry([g]), m.userData.olHoles)) : tris0(g));
+      const expected = (m) => {
+        const g = m.geometry, ink = g.attributes._ink;
+        if (Array.isArray(m.userData.olHoles)) return tris0(punchHull(outlineGeometry([g]), m.userData.olHoles));
+        if (!ink) return tris0(g);
+        // Painted villagers omit inlays. Count every marked corner independently
+        // of the rig builder, and reject triangles with a mixed ink mask.
+        let marked = 0;
+        for (let i = 0; i < g.index.count; i += 3) {
+          const a = ink.getX(g.index.getX(i)), b = ink.getX(g.index.getX(i + 1)), c = ink.getX(g.index.getX(i + 2));
+          if (a !== b || b !== c || (a !== 0 && a !== 1)) bad.push(['invalid _INK', g.name, i / 3]);
+          marked += a + b + c;
+        }
+        return marked / 3;
+      };
       game.scene.traverse((o) => {
         if (o.geometry && o.geometry.userData.decimated) bad.push(['decimated', o.name || o.type]);
         if (!o.isMesh || !o.parent || !o.parent.isMesh || !o.material || o.material.side !== THREE.BackSide || !o.material.isShaderMaterial) return;
         seen[owner(o)]++;
-        if (tris(o.geometry) !== tris(o.parent.geometry, o.parent)) bad.push([owner(o), tris(o.geometry), tris(o.parent.geometry, o.parent)]);
+        const actual = tris0(o.geometry), want = expected(o.parent);
+        if (actual !== want) bad.push([owner(o), actual, want]);
       });
       t.note('hulls', seen);
       const glb = Object.keys((window.G.assets && window.G.assets.gltf) || {}).length > 0;   // ?noassets: procedural models only
       t.ok(!glb || (seen.pip > 0 && seen.npc > 0), 'GLB hulls found', { seen, glb });
-      t.eq(bad.length, 0, 'hulls with fewer triangles than their mesh: ' + JSON.stringify(bad.slice(0, 5)));
+      t.eq(bad.length, 0, 'outline mismatches: ' + JSON.stringify(bad.slice(0, 5)));
     }],
     ['boot warm-up: the warm enemies / bosses / telegraphs went through their owners’ remove(); their materials are kept undisposed (programs alive) and drawn by nothing', (t) => {
       const { game } = t, P = mod(game), keep = new Set(P.keep), used = [];
