@@ -32,6 +32,8 @@ export class SlashTrail {
   constructor() {
     const map = Assets.billboards.fx_slash_swoosh || null;
     this.u = { uHead: { value: 0 }, uTail: { value: 0.45 }, uAlpha: { value: 0 }, uColor: { value: new THREE.Color(0xfff3d8) }, uMap: { value: map }, uHasMap: { value: map ? 1 : 0 } };
+    // the brush is deferred art (loaded after the title): uniforms only, so the program stays the same when it lands
+    if (!map) Assets.onTex((k, t) => { if (k === 'fx_slash_swoosh' && t && !t.userData.fallback) { this.u.uMap.value = t; this.u.uHasMap.value = 1; } });
     // r2: drawn without the depth test (renderOrder 7, after Pip): over the shoulder the arc in front of Pip is behind
     // his own body, and a hidden blade with a hidden trail read as Pip twitching while the enemy gets hit by nothing
     this.mat = new THREE.ShaderMaterial({

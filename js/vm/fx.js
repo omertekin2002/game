@@ -72,6 +72,8 @@ export class VmTrail {
     g.setDrawRange(0, 0);
     const map = Assets.billboards.fx_slash_swoosh || null;
     this.uniforms = { uMap: { value: map }, uHasMap: { value: map ? 1 : 0 }, uColor: { value: new THREE.Color(0xffd9a0) }, uEdge: { value: new THREE.Color(0xb8642a) }, uK: { value: 1 } };
+    // the brush is deferred art (loaded after the title): uniforms only, so the program stays the same when it lands
+    if (!map) Assets.onTex((k, t) => { if (k === 'fx_slash_swoosh' && t && !t.userData.fallback) { this.uniforms.uMap.value = t; this.uniforms.uHasMap.value = 1; } });
     this.mat = new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide, blending: THREE.NormalBlending,
       vertexShader: /* glsl */`attribute float aA; varying float vA; varying vec2 vUv;
@@ -245,5 +247,7 @@ export function raysCard() {
   const m = new THREE.Mesh(new THREE.CircleGeometry(0.5, 20), mat);
   m.frustumCulled = false; m.renderOrder = 2; m.name = 'vm-rays';
   m.visible = false;
+  // the painted rays are deferred art (loaded after the title): the drawn burst until they land (a uniform: same program)
+  if (!Assets.billboards.fx_raysburst) Assets.onTex((k, t) => { if (k === 'fx_raysburst' && t && !t.userData.fallback) mat.uniforms.uMap.value = t; });
   return m;
 }

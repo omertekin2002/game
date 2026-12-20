@@ -21,7 +21,14 @@
 //   compressed format (BC7 / ASTC / ETC2), else to plain RGBA8 (software WebGL): a THREE.CompressedTexture either way
 //   (userData.ktx2; no <img>, so `avg` in the entry, its linear RGB mean, stands in for a <canvas> readback:
 //   userData.avg, on the boot stand-in too). The terrain packs its 7 layer slots into one sampler2DArray (js/terrain.js).
+//   deferred: true on a non-HD key (the sky sprites, the star field, the fx atlas, the foam lace, the window interiors…):
+//   art nothing shows before the title, loaded after it with the HD files; each consumer draws its fallback first and
+//   takes the art through onTex when it lands.
 // - billboards (new section): ClampToEdge, mipmaps, sRGB (clouds, horizon isles, sun, moon).
+// - models: deferred: true (the bloom tree, the guardians): not waited for by loadAll; Assets.loadModels() fetches them
+//   (main.js starts it as soon as loadAll is done; loadDeferred joins it). modelPending(key) says one is still coming,
+//   onModel(fn) announces each arrival: the Great Tree's bloom, Miso's plushies and a guardian built before its model
+//   landed attach it then.
 // - atlas: a JSON file of named cells loaded with the image → Assets.atlas[key] (texture.userData.atlas).
 // - realm (S-029): an entry tagged realm: '<realmId>' (its file under assets/realms/<realmId>/, the realm's PWA bundle)
 //   belongs to that realm. loadAll and loadDeferred skip it until Assets.loadRealm(id) loads the realm's entries (the
@@ -50,7 +57,9 @@ const realmOf = (e) => (e && typeof e.realm === 'string' && e.realm ? e.realm : 
 /** a realm-tagged entry whose realm is not loaded now (loadAll / loadDeferred / lowerQuality leave it alone) */
 const parked = (e) => { const r = realmOf(e); return !!r && !Assets.realms.has(r); };
 const listeners = [];
+const modelListeners = [];
 const inflight = new Map();
+const modelInflight = new Map();   // deferred model key → Promise<boolean> (loadModels)
 const solidCache = new Map();
 
 export const Assets = {
@@ -88,9 +97,22 @@ export const Assets = {
   /** fn(key, texture, section) whenever a texture arrives (deferred HD swaps); returns off() */
   onTex(fn) { listeners.push(fn); return () => { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); }; },
   /** load deferred textures / billboards (default: every deferred key not loaded yet, and every key holding its lo
-   *  once the policy allows the full file) after the title is up; never rejects → { loaded: [keys], failed: [keys] };
-   *  arrivals notify onTex listeners */
-  loadDeferred(keys = null) { return loadDeferred(keys); },
+   *  once the policy allows the full file, plus the deferred models: loadModels) after the title is up; never rejects →
+   *  { loaded: [keys], failed: [keys] }; arrivals notify onTex (onModel) listeners */
+  loadDeferred(keys = null) {
+    if (keys) return loadDeferred(keys);
+    return Promise.all([loadDeferred(null), loadModels(null)]).then(([a, b]) => ({ loaded: a.loaded.concat(b.loaded), failed: a.failed.concat(b.failed) }));
+  },
+  /** load the deferred models (default: every model tagged deferred: true not loaded yet; or `keys`), once each; never
+   *  rejects → { loaded: [keys], failed: [keys] }; each arrival notifies onModel listeners */
+  loadModels(keys = null) { return loadModels(keys); },
+  /** true while model `key` is in the manifest, deferred and neither loaded nor failed (its arrival will be announced) */
+  modelPending(key) {
+    const M = window.ASSET_MANIFEST || {}, e = entry(M.models && M.models[key]);
+    return !!(e && e.src && e.deferred === true && !realmOf(e) && !this.gltf[key] && !this.failed.has('models.' + key));
+  },
+  /** fn(key) whenever a deferred model arrives (loadModels); returns off() */
+  onModel(fn) { modelListeners.push(fn); return () => { const i = modelListeners.indexOf(fn); if (i >= 0) modelListeners.splice(i, 1); }; },
   /** S-029: load every entry tagged realm `id` (textures and billboards with the HD policy, models; one that failed on
    *  an earlier call is tried again) and keep them until unloadRealm(id); never rejects → { loaded: [keys], failed: [keys] } once done (a missing file is absent: its
    *  fallback applies). Arrivals notify onTex listeners */
@@ -320,6 +342,23 @@ function loadModel(k, v) {
   }).catch(() => { absent('models', k, 'failed'); return false; });
 }
 
+function loadModels(keys) {
+  const M = window.ASSET_MANIFEST || {}, want = [];
+  for (const [k, v] of Object.entries(M.models || {})) {
+    const e = entry(v);
+    if (!e || !e.src || realmOf(e) || !(keys ? keys.includes(k) : e.deferred === true)) continue;
+    if (!modelInflight.has(k)) {
+      if (Assets.gltf[k] || Assets.failed.has('models.' + k)) continue;
+      modelInflight.set(k, loadModel(k, v).then((ok) => {
+        if (ok) for (const fn of modelListeners.slice()) { try { fn(k); } catch (err) { /* a listener never breaks loading */ } }
+        return ok;
+      }));
+    }
+    want.push(k);
+  }
+  return Promise.all(want.map((k) => modelInflight.get(k))).then((ok) => ({ loaded: want.filter((_, i) => ok[i]), failed: want.filter((_, i) => !ok[i]) }));
+}
+
 /** the manifest keys tagged realm `id`: [section, key, entry] */
 function realmEntries(id) {
   const M = window.ASSET_MANIFEST || {}, out = [];
@@ -459,7 +498,7 @@ export async function loadAll(renderer, onProgress) {
     }
   }
   for (const [k, v] of Object.entries(M.models || {})) {
-    if (!srcOf(v) || realmOf(entry(v))) continue;
+    if (!srcOf(v) || realmOf(entry(v)) || entry(v).deferred === true) continue;   // deferred: loadModels, after this
     jobs.push(() => loadModel(k, v));
   }
   // the title art: title_fp_v2 (eager) is the one shown (ui.titleArt); `title` preloads only without it (?noassets)

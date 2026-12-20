@@ -4,7 +4,6 @@
 //
 // sprites:  transparent PNGs, tightly trimmed (2px pad), bottom edge = feet/ground contact.
 //           Optional animation strips: { src, frames, fps } — a horizontal strip of equal-width frames.
-//           chest_closed/chest_open share one canvas height (same scale); so do great_tree/great_tree_bloom.
 // textures: seamless tiles (THREE textures, repeat). `<name>_hd` = 1024² version, loaded after the title; its `lo`
 //           (512²) is used on phones / low quality. `atlas` = JSON of named cells { cells: { name: {x,y,w,h} }, size }.
 // billboards: transparent painted cards (THREE textures, clamped): sky sprites, foliage / grass cards, effects.
@@ -21,54 +20,27 @@ window.ASSET_MANIFEST = {
     boss_crab: { src: 'assets/sprites/boss_crab.png' },
     boss_frost: { src: 'assets/sprites/boss_frost.png' },
     boss_shroom: { src: 'assets/sprites/boss_shroom.png' },
-    boulder: { src: 'assets/sprites/boulder.png' },
-    bush: { src: 'assets/sprites/bush.png' },
-    chest_closed: { src: 'assets/sprites/chest_closed.png' },
-    chest_open: { src: 'assets/sprites/chest_open.png' },
     coin: { src: 'assets/sprites/coin.png' },
     crab: { src: 'assets/sprites/crab.png' },
-    fence: { src: 'assets/sprites/fence.png' },
-    flowers: { src: 'assets/sprites/flowers.png' },
-    grass_tuft: { src: 'assets/sprites/grass_tuft.png' },
-    great_tree: { src: 'assets/sprites/great_tree.png' },
-    great_tree_bloom: { src: 'assets/sprites/great_tree_bloom.png' },
     heart: { src: 'assets/sprites/heart.png' },
     heart_container: { src: 'assets/sprites/heart_container.png' },
     heart_empty: { src: 'assets/sprites/heart_empty.png' },
-    hero_down: { src: 'assets/sprites/hero_down.png' },
-    hero_right: { src: 'assets/sprites/hero_right.png' },
-    hero_up: { src: 'assets/sprites/hero_up.png' },
-    house_a: { src: 'assets/sprites/house_a.png' },
-    house_b: { src: 'assets/sprites/house_b.png' },
-    lamp: { src: 'assets/sprites/lamp.png' },
     mushroom: { src: 'assets/sprites/mushroom.png' },
-    mushroom_deco: { src: 'assets/sprites/mushroom_deco.png' },
     npc_bunny: { src: 'assets/sprites/npc_bunny.png' },
     npc_cat: { src: 'assets/sprites/npc_cat.png' },
     npc_frog: { src: 'assets/sprites/npc_frog.png' },
     npc_mole: { src: 'assets/sprites/npc_mole.png' },
     npc_owl: { src: 'assets/sprites/npc_owl.png' },
     npc_turtle: { src: 'assets/sprites/npc_turtle.png' },
-    pedestal: { src: 'assets/sprites/pedestal.png' },
-    pot: { src: 'assets/sprites/pot.png' },
     potion: { src: 'assets/sprites/potion.png' },
-    rock: { src: 'assets/sprites/rock.png' },
     seed_forest: { src: 'assets/sprites/seed_forest.png' },
     seed_frost: { src: 'assets/sprites/seed_frost.png' },
     seed_sea: { src: 'assets/sprites/seed_sea.png' },
     shell_deco: { src: 'assets/sprites/shell_deco.png' },
-    shop: { src: 'assets/sprites/shop.png' },
-    sign: { src: 'assets/sprites/sign.png' },
     slime: { src: 'assets/sprites/slime.png' },
     snowpuff: { src: 'assets/sprites/snowpuff.png' },
-    stump: { src: 'assets/sprites/stump.png' },
     sword_shiny: { src: 'assets/sprites/sword_shiny.png' },
     sword_wood: { src: 'assets/sprites/sword_wood.png' },
-    tree_palm: { src: 'assets/sprites/tree_palm.png' },
-    tree_pine: { src: 'assets/sprites/tree_pine.png' },
-    tree_round: { src: 'assets/sprites/tree_round.png' },
-    tree_snow: { src: 'assets/sprites/tree_snow.png' },
-    well: { src: 'assets/sprites/well.png' },
   },
   textures: {
     grass: { src: 'assets/textures/grass.png' },
@@ -95,51 +67,51 @@ window.ASSET_MANIFEST = {
     wall_brick_hd: { src: 'assets/textures/wall_brick_hd.webp', lo: 'assets/textures/wall_brick_hd_lo.webp' },
     wall_moss_hd: { src: 'assets/textures/wall_moss_hd.webp', lo: 'assets/textures/wall_moss_hd_lo.webp' },
     // first-person conversion art (see docs/ARCHITECTURE.md §14 for the loader rules)
-    stars: { src: 'assets/textures/stars.webp' },                                  // seamless RGBA star field (night dome)
-    fx_atlas: { src: 'assets/textures/fx_atlas.webp', lo: 'assets/textures/fx_atlas_lo.webp', atlas: 'assets/textures/fx_atlas.json', loAtlas: 'assets/textures/fx_atlas_lo.json', wrap: 'clamp' },
-    fx_foam: { src: 'assets/textures/fx_foam.webp' },                              // seamless white foam lace (shoreline)
-    interiors: { src: 'assets/textures/interiors.jpg', atlas: 'assets/textures/interiors.json', wrap: 'clamp' },   // 2×2 room cards behind windows
+    stars: { src: 'assets/textures/stars.webp', deferred: true },                                  // seamless RGBA star field (night dome)
+    fx_atlas: { src: 'assets/textures/fx_atlas.webp', lo: 'assets/textures/fx_atlas_lo.webp', atlas: 'assets/textures/fx_atlas.json', loAtlas: 'assets/textures/fx_atlas_lo.json', wrap: 'clamp', deferred: true },
+    fx_foam: { src: 'assets/textures/fx_foam.webp', deferred: true },                              // seamless white foam lace (shoreline)
+    interiors: { src: 'assets/textures/interiors.jpg', atlas: 'assets/textures/interiors.json', wrap: 'clamp', deferred: true },   // 2×2 room cards behind windows
     surf_detail: { src: 'assets/textures/surf_detail.jpg', atlas: 'assets/textures/surf_detail.json', deferred: true, srgb: false }, // 6 greyscale 512² detail layers in a vertical strip (each tiles alone)
     // realm bundles (S-029)
     sandbox_lilac_hd: { src: 'assets/realms/sandbox/sandbox_lilac_hd.ktx2', avg: [0.5475, 0.45133, 0.8402], realm: 'sandbox' },   // debug only: the sandbox's slot-0 ground (procedural, docs/art/prompts.md); fallback home's grass_hd
   },
   // billboards: transparent painted cards loaded as clamped, mip-mapped sRGB textures (sky, foliage, effects).
   billboards: {
-    cloud_a: { src: 'assets/sprites/cloud_a.webp' },
-    cloud_b: { src: 'assets/sprites/cloud_b.webp' },
-    cloud_c: { src: 'assets/sprites/cloud_c.webp' },
-    cloud_d: { src: 'assets/sprites/cloud_d.webp' },
-    cloud_e: { src: 'assets/sprites/cloud_e.webp' },
-    cloud_f: { src: 'assets/sprites/cloud_f.webp' },
-    horizon_isle_a: { src: 'assets/sprites/horizon_isle_a.webp' },
-    horizon_isle_b: { src: 'assets/sprites/horizon_isle_b.webp' },
-    horizon_isle_c: { src: 'assets/sprites/horizon_isle_c.webp' },
-    horizon_isle_d: { src: 'assets/sprites/horizon_isle_d.webp' },
-    sun: { src: 'assets/sprites/sun.webp' },
-    moon: { src: 'assets/sprites/moon.webp' },
-    sky_isle: { src: 'assets/sprites/sky_isle.webp' },
+    cloud_a: { src: 'assets/sprites/cloud_a.webp', deferred: true },
+    cloud_b: { src: 'assets/sprites/cloud_b.webp', deferred: true },
+    cloud_c: { src: 'assets/sprites/cloud_c.webp', deferred: true },
+    cloud_d: { src: 'assets/sprites/cloud_d.webp', deferred: true },
+    cloud_e: { src: 'assets/sprites/cloud_e.webp', deferred: true },
+    cloud_f: { src: 'assets/sprites/cloud_f.webp', deferred: true },
+    horizon_isle_a: { src: 'assets/sprites/horizon_isle_a.webp', deferred: true },
+    horizon_isle_b: { src: 'assets/sprites/horizon_isle_b.webp', deferred: true },
+    horizon_isle_c: { src: 'assets/sprites/horizon_isle_c.webp', deferred: true },
+    horizon_isle_d: { src: 'assets/sprites/horizon_isle_d.webp', deferred: true },
+    sun: { src: 'assets/sprites/sun.webp', deferred: true },
+    moon: { src: 'assets/sprites/moon.webp', deferred: true },
+    sky_isle: { src: 'assets/sprites/sky_isle.webp', deferred: true },
     grass_cards: { src: 'assets/sprites/grass_cards.webp', atlas: 'assets/sprites/grass_cards.json' },     // cells: short, airy, clover, seed_heads (bottom-aligned)
     flower_cards: { src: 'assets/sprites/flower_cards.webp', atlas: 'assets/sprites/flower_cards.json' },  // cells: daisies, cosmos, forget_me_nots, buttercups
     gt_foliage_card: { src: 'assets/sprites/gt_foliage_card.webp' },
     gt_foliage_card_b: { src: 'assets/sprites/gt_foliage_card_b.webp' },
-    fx_slash_swoosh: { src: 'assets/sprites/fx_slash_swoosh.webp' },   // white crescent, bright head on the right
-    fx_raysburst: { src: 'assets/sprites/fx_raysburst.webp' },         // additive rays behind a held-up item
+    fx_slash_swoosh: { src: 'assets/sprites/fx_slash_swoosh.webp', deferred: true },   // white crescent, bright head on the right
+    fx_raysburst: { src: 'assets/sprites/fx_raysburst.webp', deferred: true },         // additive rays behind a held-up item
     fx_footprint: { src: 'assets/sprites/fx_footprint.webp' },
     fx_crack: { src: 'assets/sprites/fx_crack.webp' },
-    reason_tally: { src: 'assets/sprites/reason_tally.webp' },             // S-004: the chalk tally on the lighthouse door (drawn on a 0.5 × 0.7 m quad: authored 1.4× wide)
+    reason_tally: { src: 'assets/sprites/reason_tally.webp', deferred: true },             // S-004: the chalk tally on the lighthouse door (drawn on a 0.5 × 0.7 m quad: authored 1.4× wide)
     decal_snow_cradle: { src: 'assets/sprites/decal_snow_cradle.webp' },   // S-004: the hollow of Frostbun's snow cradle (seen from above)
-    tree_blossom_cluster: { src: 'assets/sprites/tree_blossom_cluster.webp' },   // S-009: the blossom card of the Great Tree's seed boughs
+    tree_blossom_cluster: { src: 'assets/sprites/tree_blossom_cluster.webp', deferred: true },   // S-009: the blossom card of the Great Tree's seed boughs
     card_fx_torchflame: { src: 'assets/sprites/card_fx_torchflame.webp', frames: 6, fps: 10 },   // S-051: the torch flame, six 128 × 256 frames in a row
     decal_plate: { src: 'assets/sprites/decal_plate.webp' },   // S-051: the pressure plate's top (seen from above)
   },
   models: {
     hero: { src: 'assets/models/hero.glb', height: 1.0 },
     kit_pip: { src: 'assets/models/kit_pip.glb' },   // fitted embroidery, bracers and both sword tiers in each camera
-    boss_shroom: { src: 'assets/models/boss_shroom.glb', height: 3.2 },
-    boss_crab: { src: 'assets/models/boss_crab.glb', height: 2.6 },
-    boss_frost: { src: 'assets/models/boss_frost.glb', height: 3.4 },
+    boss_shroom: { src: 'assets/models/boss_shroom.glb', height: 3.2, deferred: true },
+    boss_crab: { src: 'assets/models/boss_crab.glb', height: 2.6, deferred: true },
+    boss_frost: { src: 'assets/models/boss_frost.glb', height: 3.4, deferred: true },
     great_tree: { src: 'assets/models/great_tree.glb', height: 9.0 },
-    great_tree_bloom: { src: 'assets/models/great_tree_bloom.glb', height: 9.5 },
+    great_tree_bloom: { src: 'assets/models/great_tree_bloom.glb', height: 9.5, deferred: true },
     npc_turtle: { src: 'assets/models/npc_turtle.glb', height: 1.15 },
     npc_cat: { src: 'assets/models/npc_cat.glb', height: 1.1 },
     kit_npc_frog: { src: 'assets/models/kit_npc_frog.glb' },

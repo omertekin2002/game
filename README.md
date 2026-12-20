@@ -24,14 +24,17 @@ No build step and no runtime dependencies. It needs a browser with WebGL2.
 ### Publishing (GitHub Pages)
 
 `.github/workflows/pages.yml` publishes the game to https://omertekin2002.github.io/game/ on every push to `main`
-(and on demand from the Actions tab via *Run workflow*). It runs `node tools/build-pages.mjs`, which copies only the
-runtime files (`index.html`, `styles.css`, `manifest.webmanifest`, `js/`, `assets/`, `vendor/three/`) into `_site/` and
-fails if a referenced file is missing or a path is root-absolute (`/assets/...`); the game is served from the `/game/`
-subpath, so every path must stay relative. It then writes the service worker `_site/sw.js` (from
+(and on demand from the Actions tab via *Run workflow*). It runs `node tools/build-pages.mjs` (it needs Bun on the PATH),
+which copies only the runtime files (`index.html`, `styles.css`, `manifest.webmanifest`, `assets/`) into `_site/`,
+bundles the code with `bun build` (minified ESM: `js/main.bundle.js` and its chunks, three.js included, the debug tests a
+chunk loaded only with `?debug=1`; the world worker as `js/world-worker.bundle.js`, whose worldgen chunk loads only when
+IndexedDB has no cached World; `js/audio.js` minified), points `index.html` at the bundle, and fails if a referenced file
+is missing or a path is root-absolute (`/assets/...`); the game is served from the `/game/` subpath, so every path must
+stay relative. Neither `js/`'s source modules nor `vendor/three/` ship: `bun run start` keeps serving them unbundled. It then writes the service worker `_site/sw.js` (from
 `tools/sw-template.js`, with the core precache list, one bundle per `assets/realms/<realmId>/` directory and a version
 hashed from their contents), adds the marker that lets `js/pwa.js` register it to `_site/index.html`, and fails if a
 web-manifest icon or a precache entry is missing or root-absolute, a file is in neither core nor exactly one bundle,
-core is over 40.0 MB or a bundle over 2.5 MB. It prints core's size (about 27 MB) and each bundle's. A realm's bundle is
+core is over 40.0 MB or a bundle over 2.5 MB. It prints core's size (about 21 MB) and each bundle's. A realm's bundle is
 cached when the game first sees a portal to it or enters it, not at install. Pull requests run the same build and checks
 without deploying. The repo's Pages source must be set to **GitHub Actions**.
 
@@ -40,7 +43,7 @@ without deploying. The repo's Pages source must be set to **GitHub Actions**.
 The published game is an installable web app: Chrome, Edge and Android offer *Install*, and Safari offers *Add to
 Home Screen*. It opens full screen with the starseed icon (`manifest.webmanifest`; the icons in `assets/ui/app-icon-*.png`
 come from `node tools/make-app-icons.mjs`). After one online visit, the whole game is stored in the browser (about
-25 MB), so it loads without a network, `?seed=` and the other URL flags included. A new deploy reaches players on
+21 MB), so it loads without a network, `?seed=` and the other URL flags included. A new deploy reaches players on
 their next load at the latest. Only files that changed are downloaded again, and the old copy is deleted. Only the
 Pages build has a service worker: `bun run start` and the tests never register one, so local development never serves
 stale files. `?nosw=1` skips the service worker and removes an installed one with its stored files, as an escape hatch

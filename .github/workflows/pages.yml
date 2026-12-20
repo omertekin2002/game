@@ -21,6 +21,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      # tools/build-pages.mjs bundles the code with `bun build`
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
       - name: Assemble and check _site/
         run: node tools/build-pages.mjs _site
       - uses: actions/upload-pages-artifact@v5

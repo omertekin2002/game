@@ -196,6 +196,7 @@ export class UI {
     $('[data-close]', this.logEl).addEventListener('click', () => this.closeMenu());
     this.tapClose(this.endingEl, () => this.closeEnding());
     this.initLoading();
+    this.bootTitle();
     // a mouse-clicked button must not keep focus: Enter/Space (interact, dialogue) would click it again natively
     R.addEventListener('click', (e) => { const b = e.target && e.target.closest && e.target.closest('button'); if (b) b.blur(); });
     // ghost clicks: a tap that made the game open a card (the tap that ends Miso's dialogue opens the shop) delivers its
@@ -318,10 +319,6 @@ export class UI {
   // ---------------------------------------------------------------- loading / title
   initLoading() {
     const L = this.loadingEl;
-    const e = Assets.entry('ui', 'loading_bg');
-    let coarse = false; try { coarse = matchMedia('(pointer: coarse)').matches; } catch (err) { /* ignore */ }
-    const u = e ? (coarse && e.lo ? e.lo : e.src) : null;
-    if (u) { const im = new Image(); im.onload = () => { $('.lbg', L).style.backgroundImage = `url("${u}")`; L.classList.add('art'); }; im.src = u; }
     let i = Math.floor(Math.random() * TIPS.length);
     const tip = () => { $('.tip', L).innerHTML = fmtKeys(TIPS[i++ % TIPS.length], { html: true }); };
     tip(); this.tipT = setInterval(tip, 4000);
@@ -356,7 +353,18 @@ export class UI {
     };
     next(0);
   }
-  showTitle(hasSave, cb) {
+  /** the boot's screen: the title painting and logo at once (its menu hidden and inert until showTitle), the loading
+   *  card only its bar, status and tip along the bottom over it (#loading.ontitle). game.state stays 'boot' meanwhile */
+  bootTitle() {
+    const t = this.titleEl;
+    this.prepTitle();
+    t.classList.add('boot');
+    t.style.transition = 'none'; t.classList.remove('gone', 'away'); void t.offsetHeight; t.style.transition = '';
+    t.inert = true;
+    this.loadingEl.classList.add('ontitle');
+  }
+  /** the title's painting (titleArt) and its parallax, once */
+  prepTitle() {
     const t = this.titleEl;
     const bg = $('.bg', t);
     if (!this.titleArtDone) {
@@ -373,6 +381,11 @@ export class UI {
         if (!raf) raf = requestAnimationFrame(put);
       }, { passive: true });
     }
+  }
+  showTitle(hasSave, cb) {
+    const t = this.titleEl;
+    this.prepTitle();
+    t.classList.remove('boot');   // (the boot's screen: the menu fades in as the loading strip fades out)
     // boot: the loading card is still on top (fading out). The title comes in at full opacity under it, with no fade of its
     // own, so the two never stack half-transparent over the raw WebGL canvas; the loading card's fade is the transition
     clearTimeout(this.titleAwayT);
@@ -476,6 +489,7 @@ export class UI {
     const heading = (Math.atan2(Math.sin(v.yaw), -Math.cos(v.yaw)) * 180) / Math.PI;
     this.compass.draw(heading, pl, this.markers, this.obj);
     if ((this.objT = (this.objT || 0) + dt) > 0.25) { this.objT = 0; this.updateObjective(g); }
+    if (this.miniMode !== 'off' && this.lay === 'desk' && !this.mapImg) this.ensureMap();
     if (this.miniMode !== 'off' && this.lay === 'desk') this.minimap.draw(pl, v.yaw, g.player.facing, (v.fovH * Math.PI) / 360, this.miniMode === 'heading', this.markers, this.obj, this.markersVer);
     // hurt flash + low-HP beat (one 0.9 s clock for the heart, the vignette and the heartbeat)
     const low = S.hp > 0 && S.hp <= 2, crit = S.hp > 0 && S.hp <= 1;
@@ -608,11 +622,14 @@ export class UI {
   bumpHearts() { [...this.hearts.children].forEach((h, i) => { setTimeout(() => { if (h.animate) h.animate([{ transform: 'scale(1.5)' }, { transform: 'scale(1)' }], { duration: 350, easing: 'cubic-bezier(.3,1.8,.6,1)' }); }, i * 30); }); }
 
   // ---------------------------------------------------------------- minimap & map
+  /** the world W and its map image: a canvas, or a function that makes it (the boot: built when the map is first
+   *  needed, ensureMap, instead of before the title) */
   setMap(mapCanvas, W) {
     if (this.mapCard) this.mapCard.ctx = null; // release the previous realm and its canvas
-    this.mapImg = mapCanvas;
-    this.minimap.setMap(mapCanvas, W);
     this.W = W;
+    this.mapMake = typeof mapCanvas === 'function' ? mapCanvas : null;
+    this.mapImg = this.mapMake ? null : mapCanvas;
+    if (this.mapImg) this.minimap.setMap(this.mapImg, W);
     // region label positions (centroids) from the world's own region table (S-027); key: the region's S.visited key
     const { half, n } = W, RS = W.regions || [], home = !W.realm || W.realm === 'home', acc = RS.map(() => ({ x: 0, z: 0, n: 0 }));
     for (let j = 0; j < n; j += 3) for (let i = 0; i < n; i += 3) {
@@ -625,11 +642,25 @@ export class UI {
     if (home && this.regionLabels[0]) this.regionLabels[0].z += 14;   // home's village name off the Tree
     this.markersDirty = true;
   }
+  /** the map image of the world shown, made now if setMap was handed its maker (idle after the title, or the first map
+   *  or minimap draw) → the canvas or null */
+  ensureMap() {
+    if (!this.mapImg && this.mapMake) {
+      const make = this.mapMake;
+      this.mapMake = null;
+      this.mapImg = make();
+      if (this.mapImg) this.minimap.setMap(this.mapImg, this.W);
+    }
+    return this.mapImg;
+  }
   /** the minimap (kept for callers): heading-up per the setting; the wedge is the real horizontal FOV */
-  drawMinimap(pl, facing, viewYaw, S, halfFov = 0.45) { this.markersVer = (this.markersVer || 0) + 1; this.minimap.draw(pl, viewYaw, facing, halfFov, this.miniMode !== 'north', navMarkers(this.W, S, this.markers, this.obj), this.obj, this.markersVer); }
+  drawMinimap(pl, facing, viewYaw, S, halfFov = 0.45) {
+    if (!this.mapImg) this.ensureMap();
+    this.markersVer = (this.markersVer || 0) + 1; this.minimap.draw(pl, viewYaw, facing, halfFov, this.miniMode !== 'north', navMarkers(this.W, S, this.markers, this.obj), this.obj, this.markersVer); }
   /** the parchment map card: north-up, markers, opened chests, Pip + view cone; click / tap or cursor + confirm places
    *  a waypoint (shown on the compass), on the waypoint removes it */
   openMap(pl, facing, S) {
+    if (!this.mapImg) this.ensureMap();
     this.menu = 'map';
     this.journal.loadCover();                 // (its Field Notes tab: the cover starts loading)
     this.showOverlay(this.mapEl, true);

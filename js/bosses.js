@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { G, sfx } from './core.js';
 import { REMATCH } from './data.js';
-import { makeModel } from './assets.js';
+import { makeModel, Assets } from './assets.js';
 import { instRig, bossDef } from './models.js';
 import { telegraph } from './entities.js';
 import { clamp, lerp, dampAngle, wrapAngle, rand, TAU, len2, Ease } from './util.js';
@@ -78,7 +78,12 @@ export class Boss {
     this.root = new THREE.Group();
     this.root.rotation.order = 'YXZ';   // lean / roll in the boss's own frame after the facing yaw
     const body = bossBody(id, 'prop');
-    this.root.add(body.group); this.mats = body.mats; this.nodes = body.nodes; this.height = body.height; this.glb = body.glb;
+    this.root.add(body.group); this.bodyGroup = body.group; this.mats = body.mats; this.nodes = body.nodes; this.height = body.height; this.glb = body.glb;
+    // the guardians' models are deferred (assets/manifest.js: loaded right after the boot's assets): a boss made before
+    // its model landed (a very quick Play) wears the procedural rig until then, and its model after
+    if (!body.glb && Assets.modelPending(def.model)) {
+      this.offModel = Assets.onModel((k) => { if (k === def.model) this.wearModel(); });
+    }
     // the handover sit (S-005): sitting = lowering into the pose (updateSitting), sat = sitting down for good (until the
     // bloom: talks, never fights); sitK 0 → 1 is how far into the pose. A sat boss keeps dying = true (never dead): every
     // fight path (sword, lock-on, aim assist, lunge) already leaves a dying boss alone
@@ -407,5 +412,19 @@ export class Boss {
       if (m.userData.flashColor) m.userData.flashColor.value.copy(c);
     }
   }
-  remove() { G.scene.remove(this.root); this.clearTells(); for (const m of this.mats || []) m.dispose(); this.mats = []; }
+  /** its deferred model arrived: the body becomes it (the rig's materials freed; same root, state and transform) */
+  wearModel() {
+    if (this.offModel) { this.offModel(); this.offModel = null; }
+    if (this.removed || this.glb) return;
+    const body = bossBody(this.id, 'prop');
+    if (!body.glb) { for (const m of body.mats) m.dispose(); return; }
+    if (this.bodyGroup) this.root.remove(this.bodyGroup);
+    for (const m of this.mats || []) m.dispose();
+    this.root.add(body.group); this.bodyGroup = body.group; this.mats = body.mats; this.nodes = body.nodes; this.height = body.height; this.glb = true;
+  }
+  remove() {
+    if (this.offModel) { this.offModel(); this.offModel = null; }
+    this.removed = true;
+    G.scene.remove(this.root); this.clearTells(); for (const m of this.mats || []) m.dispose(); this.mats = [];
+  }
 }

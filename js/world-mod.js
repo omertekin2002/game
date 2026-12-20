@@ -813,6 +813,32 @@ const mod = {
   buildWindows(game) {
     const W = game.world;
     const tex = Assets.tex('interiors', { make: () => this.interiorFallback() });
+    const geo = this.windowGeo(W, tex);
+    if (!geo) return;
+    const m = toonMat({ map: tex, glow: true, nightGlow: true, glowBase: 0.11, nightGlowAmt: 2.12 });
+    const mesh = new THREE.Mesh(geo, m);
+    this.root.add(this.spanCull(mesh, (W.houses || []).concat(W.shop ? [W.shop] : []).flatMap((b) => [b.x, b.z]), 110));
+    this.windows = mesh;
+    this.stats.windows = geo.attributes.position.count;   // (vertices)
+    // the interiors art is deferred (loaded after the title): when it lands, the same mesh takes it (its cells' UVs and
+    // the map; the same material, so the same program)
+    if (!this.offInteriors) {
+      this.offInteriors = Assets.onTex((key, t) => {
+        const ms = this.windows, g = this.game;
+        if (key !== 'interiors' || !ms || !g || !g.world || !t || t.userData.fallback || ms.material.map === t) return;
+        const ng = this.windowGeo(g.world, t);
+        if (!ng) return;
+        const old = ms.material.map;
+        ms.geometry.dispose();
+        ms.geometry = ng;
+        ms.material.map = t;
+        if (old && old.userData.wp9) old.dispose();
+      });
+    }
+  },
+  /** the window cards of W's houses and shop (UVs on `tex`'s cells: the interiors atlas, or the whole fallback card) →
+   *  their geometry, or null without windows */
+  windowGeo(W, tex) {
     const at = Assets.atlas.interiors || (tex.userData && tex.userData.atlas) || { cells: { fireplace: { x: 0, y: 0, w: 384, h: 384 }, kitchen: { x: 384, y: 0, w: 384, h: 384 }, bedroom: { x: 0, y: 384, w: 384, h: 384 }, library: { x: 384, y: 384, w: 384, h: 384 } }, size: [768, 768] };
     const [SW, SH] = at.size || [768, 768];
     const fallback = !!(tex.userData && tex.userData.fallback) || !Assets.atlas.interiors;
@@ -834,12 +860,8 @@ const mod = {
     };
     (W.houses || []).forEach((h, k) => place(h, HOUSE_WINDOWS[h.type] || [], (i) => rooms[(k + i) % 4]));
     if (W.shop) place(W.shop, HOUSE_WINDOWS.shop, (i) => ['kitchen', 'library', 'bedroom', 'fireplace'][i % 4]);
-    if (!A.pos.length) return;
-    const m = toonMat({ map: tex, glow: true, nightGlow: true, glowBase: 0.11, nightGlowAmt: 2.12 });
-    const mesh = new THREE.Mesh(rawGeo(A.pos, A.nor, A.uv, A.col, A.glow), m);
-    this.root.add(this.spanCull(mesh, (W.houses || []).concat(W.shop ? [W.shop] : []).flatMap((b) => [b.x, b.z]), 110));
-    this.windows = mesh;
-    this.stats.windows = A.pos.length / 3;
+    if (!A.pos.length) return null;
+    return rawGeo(A.pos, A.nor, A.uv, A.col, A.glow);
   },
   interiorFallback() {
     const cv = canvas(128, 128);

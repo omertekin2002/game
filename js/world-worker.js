@@ -1,21 +1,16 @@
-// Home's worldgen off the main thread (Wave 3; main.js homeWorld). Started with the page, it loads the worldgen modules
-// (realms/index.js and world-post.js with everything they import), then, asked for { seed, cache }:
-//  - cache: reads IndexedDB (DB starseed-world-v1, key home:<seed>:<hash of every worldgen module's source>) and, on a
-//    hit, posts that World back without generating anything;
-//  - otherwise runs generateRealm('home', { seed }) + attachPost, as the main thread would, writes the result to
-//    IndexedDB (cache) and posts it.
-// The posted World is the structured clone of the generated one (internal references such as c.prop / o.collider
-// survive the clone); a cached one hands its big typed arrays over (transferred, not copied). main.js puts the prototypes back (World,
-// CellGrid, Noise) and the shared tables decorateHome links (palette, regions). W.rng is a closure, so it stays here.
+// Home's worldgen off the main thread (Wave 3; main.js homeWorld), the local-dev entry: no build step, so this worker
+// loads the worldgen modules itself (realms/index.js and world-post.js with everything they import) as the page starts,
+// then answers the page through js/world-worker-core.js (IndexedDB cache, generation, the terrain detail maps). The
+// Pages build ships js/world-worker.bundle.js instead (tools/build-pages.mjs bundles js/world-worker-bundle.js).
 // Module workers do not read the page's import map: the bare 'three' / 'three/addons/' imports inside the worldgen
 // graph are rewritten here to the vendored files (the same targets as index.html's map), each of our modules loaded
-// from a blob of its rewritten source. Editing any worldgen module changes the cache key, so a stale World is never read.
-// Errors post { error }; main.js then generates on the main thread.
+// from a blob of its rewritten source. The cache key's tag hashes every worldgen module's source, so editing one never
+// reads a stale World.
+import { serveWorld } from './world-worker-core.js';
 
 const ROOT = new URL('../', import.meta.url).href;
 const THREE_DIR = ROOT + 'vendor/three/build/';
 const THREE_URL = THREE_DIR + 'three.module.js', ADDONS = ROOT + 'vendor/three/examples/jsm/';
-const DB = 'starseed-world-v1', STORE = 'worlds';
 // a static or dynamic import's specifier (tools/build-pages.mjs reads imports with the same pattern)
 const RX = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])([^"']+)\2/g;
 
@@ -78,72 +73,8 @@ const graph = Promise.all([
 ]);
 graph.catch(() => {});
 
-// ------------------------------------------------------------------ IndexedDB (one World kept: the last seed generated)
-const req = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-function openDb() {
-  return new Promise((ok, no) => {
-    const r = indexedDB.open(DB, 1);
-    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(STORE)) r.result.createObjectStore(STORE); };
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => no(r.error);
-    r.onblocked = () => no(new Error('blocked'));
-  });
-}
-const idbGet = (db, key) => req(db.transaction(STORE, 'readonly').objectStore(STORE).get(key));
-/** replace the store's content with `rec` under `key` → resolves when committed */
-function idbPut(db, key, rec) {
-  return new Promise((ok, no) => {
-    const tx = db.transaction(STORE, 'readwrite'), st = tx.objectStore(STORE);
-    st.clear();
-    st.put(rec, key);   // (the value is cloned here, synchronously)
-    tx.oncomplete = () => ok();
-    tx.onerror = tx.onabort = () => no(tx.error);
-  });
-}
-
-/** the database, opening from the start (null: no IndexedDB here, or it refused) */
-const dbP = typeof indexedDB !== 'undefined' ? new Promise((ok) => { try { openDb().then(ok, () => ok(null)); } catch (e) { ok(null); } }) : null;
-
-/** the ArrayBuffers behind the World's typed arrays (top level and one level down), each once */
-function buffers(w) {
-  const out = new Set();
-  const add = (v) => { if (ArrayBuffer.isView(v) && v.buffer.byteLength > 0 && !(typeof SharedArrayBuffer === 'function' && v.buffer instanceof SharedArrayBuffer)) out.add(v.buffer); };
-  for (const k in w) {
-    const v = w[k];
-    if (ArrayBuffer.isView(v)) add(v);
-    else if (v && typeof v === 'object' && !Array.isArray(v)) for (const j in v) add(v[j]);
-  }
-  return [...out];
-}
-
-self.onmessage = async (e) => {
-  const { seed, cache } = e.data || {};
-  let db = null;
-  try {
-    const [realmsUrl, postUrl] = await graph;
-    const key = `home:${seed}:${sourceHash()}`;
-    if (cache && dbP) {
-      try {
-        db = await dbP;
-        const hit = db && (await idbGet(db, key));
-        if (hit && hit.realm === 'home' && hit.seed === seed && hit.H) {
-          self.postMessage({ world: hit, src: 'cache', key }, buffers(hit));
-          db.close();
-          self.close();
-          return;
-        }
-      } catch (err) { db = null; }   // private mode, quota, a blocked upgrade: generate without the cache
-    } else if (dbP) dbP.then((d) => d && d.close());   // ?nocache=1: neither read nor written
-    const [{ generateRealm }, { attachPost }] = await Promise.all([import(realmsUrl), import(postUrl)]);
-    const w = generateRealm('home', { seed });
-    attachPost(w);
-    w.rng = null;   // a closure (mulberry32): not cloneable; nothing reads home's W.rng after generate (main.js makes a fresh one)
-    // posted first, copied (not transferred: the cache below clones the same World after it, off the page's path)
-    self.postMessage({ world: w, src: 'worker', key });
-    if (db) { try { await idbPut(db, key, w); } catch (err) { /* not cached: generated again next time */ } }
-  } catch (err) {
-    self.postMessage({ error: String((err && err.stack) || err) });
-  }
-  if (db) db.close();
-  self.close();
-};
+serveWorld({
+  ready: graph,
+  tag: sourceHash,
+  modules: () => graph.then(([realmsUrl, postUrl]) => Promise.all([import(realmsUrl), import(postUrl)])),
+});

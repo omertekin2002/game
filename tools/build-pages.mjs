@@ -2,11 +2,22 @@
 // Assemble the static site that GitHub Pages serves, then check it.
 // Usage: node tools/build-pages.mjs [outDir]   (default _site)
 //
-// Copies only what the game needs at runtime (see SITE_FILES) and fails if:
+// Copies only what the game needs at runtime (see SITE_FILES), bundles the code (bundle(): `bun build`, minified ESM)
+// and fails if:
 //  - a file referenced by index.html, the import map, styles.css, a JS import or
 //    the asset manifest is missing from the site, or
 //  - anything uses a root-absolute path ("/assets/..."), which would break when
 //    the game is served from a project subpath such as https://<user>.github.io/game/.
+// The code ships bundled; local dev (`bun run start`) keeps running the plain modules in js/ with no build step:
+//  - js/main.js → js/main.bundle.js plus chunk-<hash>.js files (three.js resolved from vendor/three through jsconfig.json's
+//    paths; the debug tests behind ?debug=1 stay a chunk loaded on demand), STARSEED_BUNDLE defined (main.js then starts
+//    the bundled worker);
+//  - js/world-worker-bundle.js → js/world-worker.bundle.js plus wchunk-<hash>.js (the worldgen code, imported on an
+//    IndexedDB cache miss), STARSEED_WORLD_TAG defined as a hash of those chunks (the World cache key's code tag);
+//  - js/audio.js (a classic script) minified in place.
+// index.html then loads js/main.bundle.js with modulepreload hints for its static chunks, and no import map: neither
+// js/'s source modules nor vendor/three/'s JS modules ship (only vendor/three/examples/jsm/libs/basis/ ships for
+// KTX2Loader's runtime WASM transcoder).
 // Then it makes the site installable and offline-playable: it adds the service-worker marker to index.html (js/pwa.js
 // registers sw.js only when it is there), writes sw.js (tools/sw-template.js plus the precache list and a version hashed
 // from every file's contents), and fails if the web manifest or a precache entry is missing, invalid or root-absolute.
@@ -15,6 +26,7 @@
 // build fails when a file is in neither or in two, when core is over 40.0 MB, or a bundle over 2.5 MB (4.0 MB when it
 // holds a .glb): docs/roadmap/bible/art-audio.md#bundles. Sizes are decimal MB (1 MB = 1,000,000 bytes), as printed.
 // The other modules import { buildPages, checkPwa } (tests/pwa.mjs, tests/pwa.test.js).
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, posix, relative, resolve, sep } from 'node:path';
@@ -23,8 +35,12 @@ import vm from 'node:vm';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
-// Runtime files only: no tests, tools, docs, CI config or dev dependencies.
-const SITE_FILES = ['index.html', 'styles.css', 'manifest.webmanifest', 'js', 'assets', 'vendor/three'];
+// Runtime files only: no tests, tools, docs, CI config or dev dependencies. The code (js/, vendor/three/ JS) ships as
+// the bundles bundle() writes; vendor/three/examples/jsm/libs/basis ships as static assets for KTX2Loader's worker.
+const SITE_FILES = ['index.html', 'styles.css', 'manifest.webmanifest', 'assets', 'vendor/three/examples/jsm/libs/basis'];
+/** the page's entry module (index.html) and its bundle */
+const MAIN_SRC = 'js/main.js', MAIN_OUT = 'js/main.bundle.js';
+const WORKER_TAG = '__STARSEED_WORLD_TAG__';
 export const SW_FILE = 'sw.js';
 export const SW_MARKER = `<meta name="starseed-sw" content="${SW_FILE}">`;
 const SW_TEMPLATE = join(root, 'tools', 'sw-template.js');
@@ -81,7 +97,52 @@ async function build() {
     await mkdir(dirname(join(out, f)), { recursive: true });
     await cp(from, join(out, f), { recursive: true });
   }
+  await bundle();
 }
+
+/** run `bun build` with args (cwd: the repo, so jsconfig.json's paths resolve 'three') → true when it succeeded */
+function bun(args) {
+  const r = spawnSync(process.env.BUN || 'bun', ['build', ...args], { cwd: root, encoding: 'utf8' });
+  if (r.error) { fail(`bun build could not run (${r.error.message}): the Pages build bundles with Bun (https://bun.sh)`); return false; }
+  if (r.status !== 0) { fail(`bun build ${args[0]} failed:\n${(r.stderr || r.stdout || '').trim()}`); return false; }
+  return true;
+}
+const COMMON = ['--minify', '--target=browser', '--format=esm', '--splitting'];
+
+/** the bundles (see the header): the page's code, the world worker's, the audio script; then index.html points at them */
+async function bundle() {
+  const js = join(out, 'js');
+  await mkdir(js, { recursive: true });
+  if (!bun([MAIN_SRC, '--outdir', js, ...COMMON, '--entry-naming=[name].bundle.[ext]', '--chunk-naming=chunk-[hash].[ext]',
+    '--define', 'STARSEED_BUNDLE=true'])) return;
+  // the worker: its own chunks (never shared with the page's: a chunk runs every module in it, and the page's touch the DOM)
+  if (!bun(['js/world-worker-bundle.js', '--outdir', js, ...COMMON, '--entry-naming=world-worker.bundle.[ext]',
+    '--chunk-naming=wchunk-[hash].[ext]', '--define', `STARSEED_WORLD_TAG=${JSON.stringify(WORKER_TAG)}`])) return;
+  const wfile = join(js, 'world-worker.bundle.js');
+  const wsrc = await readFile(wfile, 'utf8');
+  if (!wsrc.includes(WORKER_TAG)) fail('js/world-worker.bundle.js does not carry the worldgen tag placeholder');
+  // the tag: the worldgen chunks' contents (any change to the worldgen code, three included, changes it)
+  const h = createHash('sha256');
+  for (const f of (await readdir(js)).filter((f) => /^wchunk-.*\.js$/.test(f)).sort()) h.update(f + '\n').update(await readFile(join(js, f)));
+  await writeFile(wfile, wsrc.split(WORKER_TAG).join('b' + h.digest('hex').slice(0, 16)));
+  if (!bun(['js/audio.js', '--outfile', join(js, 'audio.js'), '--minify', '--target=browser', '--format=iife'])) return;
+  // index.html: the bundle instead of js/main.js, no import map (nothing bare is left to map), its static chunks preloaded
+  const indexPath = join(out, 'index.html');
+  let html = await readFile(indexPath, 'utf8');
+  const main = await readFile(join(out, MAIN_OUT), 'utf8');
+  const chunks = [...new Set([...main.matchAll(/\bfrom\s*["']\.\/(chunk-[\w-]+\.js)["']/g)].map((m) => m[1]))];
+  const preload = [MAIN_OUT, ...chunks.map((c) => 'js/' + c)].map((h) => `<link rel="modulepreload" href="${h}">`).join('\n  ');
+  const before = html;
+  html = html.replace(/\s*<script\s+type=["']importmap["']\s*>[\s\S]*?<\/script>/, '');
+  html = html.replace(/<link rel="modulepreload" href="js\/main\.js">/, preload);
+  html = html.replace(/\s*<link rel="modulepreload" href="vendor\/[^"]+">/g, '');
+  html = html.replace(/<script type="module" src="js\/main\.js"><\/script>/, `<script type="module" src="${MAIN_OUT}"></script>`);
+  if (html === before || !html.includes(`src="${MAIN_OUT}"`) || /importmap|vendor\/three/.test(html)) fail('index.html: could not point it at the bundle (its <script> / modulepreload / import map lines changed?)');
+  await writeFile(indexPath, html);
+}
+
+/** a file bundle() wrote (js/main.bundle.js, js/world-worker.bundle.js, js/chunk-*.js, js/wchunk-*.js) */
+const isBundleOutput = (f) => /^js\/(?:[\w-]+\.bundle|w?chunk-[\w-]+)\.js$/.test(relative(out, f).split(sep).join('/'));
 
 async function check() {
   const indexPath = join(out, 'index.html');
@@ -114,7 +175,9 @@ async function check() {
         .sort((a, b) => b.length - a.length)[0];
       if (mapped !== undefined) await checkRef(indexPath, importMap[mapped] + spec.slice(mapped.length), `import "${spec}" in ${relative(out, f)}`);
       else if (spec.startsWith('.') || spec.startsWith('/')) await checkRef(f, spec, 'import');
-      else fail(`${relative(out, f)}: bare import "${spec}" is not in the import map`);
+      // (bun resolved every bare import of a bundle or failed: in its output this pattern also meets text, e.g. a
+      // minified string such as 'came from', so only its relative imports are checked)
+      else if (!isBundleOutput(f)) fail(`${relative(out, f)}: bare import "${spec}" is not in the import map`);
     }
     // String literals like '/assets/…' or `/js/…` that would load from the domain root.
     for (const m of src.matchAll(/["'`]\/(?:assets|js|vendor|styles\.css)\b[^"'`]*["'`]/g)) {
