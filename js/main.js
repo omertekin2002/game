@@ -13,7 +13,7 @@ import { Noise, RNG } from './util.js';
 import { REGIONS } from './data.js';
 import { buildMapCanvas } from './terrain.js';
 import { buildWorldView } from './world-view.js';
-import { installVillageModels } from './props.js';
+import { installPropModels } from './props.js';
 import { Sky } from './sky.js';
 import { FX } from './fx.js';
 import { ViewController } from './view/view.js';
@@ -140,7 +140,7 @@ async function boot() {
     console.assert(world.unreachable.length === 0, '[Starseed] unreachable targets', world.unreachable);
   }
   await loadP;
-  installVillageModels(Assets.gltf);
+  installPropModels(Assets.gltf);
   ui.setLoading(0.72, 'Planting trees...');
   const { terrain, water, scenery } = buildWorldView(world, scene);   // each with its dispose() (S-019)
   G.scenery = scenery;

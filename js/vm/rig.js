@@ -1,4 +1,4 @@
-// WP2 viewmodel rig (art §1.2): Pip's arms as procedural toon meshes. Each arm is ONE skinned mesh + ONE outline with
+// WP2 viewmodel rig (art §1.2): fitted sleeves and procedural hands. Each arm is ONE skinned mesh + ONE outline with
 // two rigid bones (forearm, hand), so a whole arm costs 2 draw calls however it bends. The hand bone carries two hand
 // shapes in the same buffer, a fist (holding the sword) and an open paw (item-get, chest, seed); the geometry is
 // ordered [paw | forearm | fist] so one contiguous draw range picks the variant at no cost.
@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GB } from '../toon.js';
 import { swordCol } from '../models.js';
+import { addPaintedPart, paintedPart } from '../props.js';
 
 export const VM_COL = {
   skin: 0xec9e6c, skinD: 0xd8875a, bracer: 0x6e4026, stitch: 0xd7a85a, cuff: 0xf4e4c1, sleeve: 0xe2c896,
@@ -37,6 +38,7 @@ function roundedBox3(w, h, d, r) {
 }
 /** forearm parts (shared by both arms: it is round, mirroring changes nothing) */
 function forearm(b) {
+  if (addPaintedPart(b, 'sleeve')) return;
   const C = VM_COL;
   // a short bracer band at the wrist, so the cream cuff and the sleeve come into the frame at rest
   b.cyl(0.043, 0.039, 0.038, C.bracer, { y: 0.014, seg: 12 });                                    // leather bracer
@@ -49,28 +51,39 @@ function forearm(b) {
   b.lathe(SLEEVE, C.sleeve, { seg: 10 });
 }
 const SLEEVE = [[0, 0.03], [0.042, 0.034], [0.046, 0.058], [0.0445, 0.1], [0.04, 0.15], [0.036, 0.21], [0.034, 0.3], [0.033, 0.42], [0.028, 0.455], [0.016, 0.471], [0, 0.476]];
+// A soft crease between curled fingers reads at arm’s length without
+// individual ink hulls. The warm underside also separates thumb from palm.
+function knuckle(x, y, z, nx, ny, nz) {
+  if (Math.abs(ny) > 0.72) return 0xbe6443;
+  return nz < -0.64 ? 0xffb881 : VM_COL.skin;
+}
+function palm(x, y, z, nx, ny, nz) {
+  return ny < -0.48 ? 0xce754d : ny > 0.5 || nz < -0.6 ? 0xffb47f : VM_COL.skin;
+}
 /** the fist around the grip (sd = +1 right hand, −1 left, mirrored in X): a soft mitten-like fist, the curled fingers'
  *  ridge on the far side from the forearm (−Z), the thumb wrapped over the index finger near the guard */
 function fist(b, sd) {
   const C = VM_COL;
-  rbox(b, 0.074, 0.068, 0.07, 0.03, C.skin, { y: 0.002 });
-  for (let i = 0; i < 4; i++) cap(b, 0.0145, 0.026, C.skin, { x: sd * 0.004, y: 0.022 - i * 0.0155, z: -0.03, rz: Math.PI / 2, seg: 6, outline: false });
-  cap(b, 0.0165, 0.03, C.skin, { x: -sd * 0.03, y: 0.03, z: -0.012, rx: Math.PI / 2 - 0.35, rz: -sd * 0.2, seg: 7 });
+  rbox(b, 0.074, 0.068, 0.07, 0.03, C.skin, { y: 0.002, colorFn: palm });
+  for (let i = 0; i < 4; i++) cap(b, 0.012, 0.029, C.skin, { colorFn: knuckle, x: sd * 0.004, y: 0.024 - i * 0.016, z: -0.032, rz: Math.PI / 2, seg: 6, outline: false });
+  cap(b, 0.0165, 0.03, C.skin, { colorFn: palm, x: -sd * 0.03, y: 0.03, z: -0.012, rx: Math.PI / 2 - 0.35, rz: -sd * 0.2, seg: 7 });
 }
 /** the open paw (fingers along +Y, palm pad on −X·sd): holds the item, pushes the lid */
 function paw(b, sd) {
   const C = VM_COL;
-  rbox(b, 0.032, 0.066, 0.072, 0.015, C.skin, { y: 0.01 });                                          // palm
+  rbox(b, 0.032, 0.066, 0.072, 0.015, C.skin, { y: 0.01, colorFn: palm });                                          // palm
   for (let i = 0; i < 4; i++) {
     const z = 0.024 - i * 0.016;
-    cap(b, 0.012, 0.03, C.skin, { x: -sd * 0.007, y: 0.062 - Math.abs(i - 1.5) * 0.006, z, rz: sd * 0.3, seg: 6 });
+    cap(b, 0.012, 0.03, C.skin, { colorFn: palm, x: -sd * 0.007, y: 0.062 - Math.abs(i - 1.5) * 0.006, z, rz: sd * 0.3, seg: 6 });
   }
-  cap(b, 0.0145, 0.028, C.skin, { x: -sd * 0.012, y: 0.012, z: 0.046, rx: 0.9, rz: -sd * 0.4, seg: 6 }); // thumb
+  cap(b, 0.0145, 0.028, C.skin, { colorFn: palm, x: -sd * 0.012, y: 0.012, z: 0.046, rx: 0.9, rz: -sd * 0.4, seg: 6 }); // thumb
   b.sphere(0.019, C.skinD, { x: -sd * 0.0165, y: 0.008, z: 0.004, sx: 0.4, outline: false, ws: 8, hs: 5 }); // palm pad
 }
 /** the first-person sword (model units like models.swordBuilt: grip centre at y 0.01, guard 0.112, point 0.66), with
- *  close-up proportions: a broader blade (one piece, base to point), a short guard; colours from models.swordCol */
+ *  close-up proportions: a broader blade, short guard and no pommel inside the wrist */
 export function vmSwordBuilt(shiny) {
+  const sword = paintedPart(shiny ? 'shinyFP' : 'steelFP');
+  if (sword) return sword;
   const b = new GB(), C = swordCol(shiny), gg = shiny ? 0.15 : 0;
   b.blade(0.56, 0.125, 0.044, 0, { y0: 0.1, olFrom: 0.141, tipLen: 0.17, colorFn: C.blade, glow: C.glow }); // blade + point
   rbox(b, 0.25, 0.058, 0.08, 0.028, C.guard, { y: 0.112, glow: gg });                                      // guard (clear of the thumb)
@@ -216,5 +229,7 @@ export function bootBuilt() {
   b.capsule(0.046, 0.04, 0x7a4a2e, { y: 0.09, seg: 12 });                                          // short shaft
   b.torus(0.045, 0.008, 0xf3e3c3, { y: 0.125, rx: Math.PI / 2, ts: 16, rs: 4, outline: false });  // cream cuff
   b.sphere(0.046, 0x6e4128, { y: 0.122, sy: 0.55, ws: 12, hs: 7, outline: false });                // rounded top
+  b.box(0.056, 0.021, 0.009, 0x955127, { y: 0.098, z: 0.043, outline: false });
+  b.box(0.015, 0.015, 0.006, 0xffdc72, { y: 0.098, z: 0.05, rz: Math.PI / 4, outline: false });
   return b.build();
 }

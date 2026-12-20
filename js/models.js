@@ -1,7 +1,7 @@
 // Procedural character models (rigged as nested pivot groups) matching the 2D sprite designs.
 import * as THREE from 'three';
 import { GB, toonMat, sharedOutline } from './toon.js';
-import { starShape, heartShape, chestParts } from './props.js';
+import { starShape, heartShape, chestParts, paintedPart } from './props.js';
 import { TAU } from './util.js';
 import { ENEMY } from './data.js';
 
@@ -79,6 +79,8 @@ export function swordCol(shiny) {
 
 /** grip centre at y 0.01, the guard at 0.09, the point at 0.59 (a short, broad chibi blade), the pommel's end at −0.071 */
 export function swordBuilt(shiny) {
+  const sword = paintedPart(shiny ? 'shinyTP' : 'steelTP');
+  if (sword) return sword;
   return cached('sword' + (shiny ? 1 : 0), () => {
     const b = new GB(), C = swordCol(shiny);
     b.blade(0.5, 0.095, 0.03, 0, { y0: 0.09, olFrom: 0.115, tipLen: 0.15, colorFn: C.blade, glow: C.glow });

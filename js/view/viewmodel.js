@@ -383,18 +383,21 @@ const vm = {
       return recoverPose(out, this.tmp, this.rest, this.key(this.lowP, T.carry), recoverEase(clamp((t - T.chopHoldTo) / (TC.swingC - T.chopHoldTo), 0, 1)), T.recDip);
     }
     const [s0, s1] = TC.sweepAB, dir = kind === 'B' ? -1 : 1, arc = TC.arc * D2R, e0 = this.sw ? this.sw.elev || 0 : 0;
-    const fl = T.recFloor == null ? null : T.recFloor * Math.tan((this.camera.fov * D2R) / 2);   // r3: grip floor (tan)
+    // Keep the fist near the edge as a narrow screen widens the vertical FOV.
+    // Its radius stays fixed in metres, so the overhang uses the design FOV.
+    const th = Math.tan((this.camera.fov * D2R) / 2), edge = th * this.camera.aspect * 0.96;
+    const fl = T.recFloor == null ? null : th * (-1 + (1 + T.recFloor) / this.thK);
     if (t < s0) {
       slashPose(this.tmp, T, dir, 0, -dir * arc, kx, ky, off, S, e0);
       this.tmp.P.add(_v.set(dir * T.anticip[0], T.anticip[1], T.anticip[2]));
       return out.lerp(this.from, this.tmp, Ease.outQuad(t / s0));
     }
-    if (t < s1) { const a = sweepAt(TC, kind, t); return slashPose(out, T, dir, (dir * a / arc + 1) / 2, a, kx, ky, off, S, e0); }
+    if (t < s1) { const a = sweepAt(TC, kind, t); return slashPose(out, T, dir, (dir * a / arc + 1) / 2, a, kx, ky, off, S, e0, fl, edge); }
     // r3: the follow-through eases in and out (the sweep ends at rest speed: an outCubic follow-through started at full
     // speed, and since r2's holdTo 0.15 cut it short the recovery started from the full overrun — B's blade flipped upright
     // and A's hand dropped 0.4 NDC in one frame); it keeps travelling under the recovery, which pulls it home from there
     const fu = 1 + 0.25 * Ease.inOutSine(clamp((t - s1) / T.follow, 0, 1));
-    slashPose(this.tmp, T, dir, fu, dir * arc, kx, ky, off, S, e0, fl);
+    slashPose(this.tmp, T, dir, fu, dir * arc, kx, ky, off, S, e0, fl, edge);
     if (t < T.holdTo) return out.copy(this.tmp);
     return recoverPose(out, this.tmp, this.rest, this.key(this.lowP, T.carry), recoverEase(clamp((t - T.holdTo) / (TC.swingAB - T.holdTo), 0, 1)), dir > 0 ? T.recDip : T.recDip * 0.3, fl);
   },
@@ -443,7 +446,13 @@ const vm = {
         this.key(tR, T.itemR, true); this.key(tL, T.itemL, true);
         this.liftItem(ui, dt, tR, tL);
         tR.P.y -= (1 - up) * 0.32; tL.P.y -= (1 - up) * 0.32;
-        if (drop < 1) { this.key(tR, T.lowered); tR.P.y -= drop * 0.3; handR = 'fist'; swordOn = 1; }
+        if (drop < 1) {
+          this.key(tR, T.lowered);
+          // Portrait has already lowered the grip. Avoid a second full drop
+          // and a large spring impulse when the fist opens to take the item.
+          tR.P.y -= drop * clamp(0.3 + this.off.y, 0, 0.3);
+          handR = 'fist'; swordOn = 1;
+        }
         wantL = up > 0.02 ? 1 : 0; lamb = 30; itemK = up; raysK = up;
         break;
       }

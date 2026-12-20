@@ -13,9 +13,15 @@ if not (work / dist / 'blender').exists():
          '-o', archive], cwd=work, check=True)
     run(['sha256sum', '-c', '-'], cwd=work, check=True, text=True, input=f'{sha}  {archive}\n')
     run(['tar', '-xf', archive], cwd=work, check=True)
-run([str(work / dist / 'blender'), '-b', '/content/village.blend', '--python-exit-code', '1',
-     '-P', '/content/bake.py'], cwd=work, check=True)
-with ZipFile(work / 'sprout.zip', 'w') as output:
-    for name in ('village.glb', 'village.png'):
+if (work / 'pip.blend').exists():
+    scene, script, package = 'pip.blend', 'studio.py', 'pip.zip'
+    files = ('pip.glb', 'pip.png', 'Pip-Studio.blend')
+else:
+    scene, script, package = 'village.blend', 'bake.py', 'sprout.zip'
+    files = ('village.glb', 'village.png')
+run([str(work / dist / 'blender'), '-b', str(work / scene), '--python-exit-code', '1',
+     '-P', str(work / script)], cwd=work, check=True)
+with ZipFile(work / package, 'w') as output:
+    for name in files:
         output.write(work / name, name)
-print('Ready:', (work / 'sprout.zip').stat().st_size)
+print('Ready:', (work / package).stat().st_size)

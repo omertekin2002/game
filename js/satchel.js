@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GB, meshWithOutline } from './toon.js';
 import { SEEDS, SEED_ORDER } from './data.js';
-import { starShape } from './props.js';
+import { starShape, paintedPart } from './props.js';
 
 const PI = Math.PI;
 const hide = 0x8b4332, flap = 0xcb6635, seam = 0xffc275, ink = 0x592e34;
@@ -82,6 +82,14 @@ function sew() {
 // torso, the same ink, fade and scene layer as the rest of Pip.
 export function satchel(parent, glb, mat, inkMat) {
   built ||= sew();
+  // The tailoring is fitted to hero.glb. Share its transform and dither
+  // in both the game and Tansy's fitting mirror.
+  const suit = glb && paintedPart('tailoring');
+  if (suit) {
+    const trim = meshWithOutline(suit, mat, null, { cast: false });
+    trim.name = 'Pip’s embroidery';
+    parent.add(trim);
+  }
   const bag = meshWithOutline(built, mat, inkMat, { cast: false });
   bag.name = 'Pip’s field bag';
   bag.position.set(0, glb ? 0.251 : 0.086, glb ? -0.177 : -0.224);

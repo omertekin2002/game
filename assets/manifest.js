@@ -134,6 +134,7 @@ window.ASSET_MANIFEST = {
   },
   models: {
     hero: { src: 'assets/models/hero.glb', height: 1.0 },
+    kit_pip: { src: 'assets/models/kit_pip.glb' },   // fitted embroidery, bracers and both sword tiers in each camera
     boss_shroom: { src: 'assets/models/boss_shroom.glb', height: 3.2 },
     boss_crab: { src: 'assets/models/boss_crab.glb', height: 2.6 },
     boss_frost: { src: 'assets/models/boss_frost.glb', height: 3.4 },

@@ -495,6 +495,10 @@ function template(key) {
       let ol = null;
       try {
         ol = outlineGeometry([o.geometry]);
+        // The inverted hull also peeks through the fold below Pip’s painted smile.
+        if (key === 'hero' && o.name === 'body') {
+          o.userData.olHoles = [...(o.userData.olHoles || []), [0.006, 0.493, 0.15, 0.043, 0.026, 0.033]];
+        }
         if (Array.isArray(o.userData.olHoles)) punchHull(ol, o.userData.olHoles);   // node extras: where no ink belongs
       } catch (e) { ol = null; }
       olByGeo.set(o.geometry, ol);

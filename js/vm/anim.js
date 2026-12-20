@@ -67,7 +67,7 @@ function bez(out, p0, p1, p2, u) {
  * T = TUNE.vm. The hand travels a Bézier arc; the blade points from the hand through K (the sweep point at radius
  * T.slashK, elevation from T.slashE), so the blade covers the target's screen x when the sim hits it.
  */
-export function slashPose(out, T, dir, u, a, kx, ky, off, S, e0 = 0, floor = null) {
+export function slashPose(out, T, dir, u, a, kx, ky, off, S, e0 = 0, floor = null, edge = null) {
   const path = dir > 0 ? T.pathA : T.pathB, el = dir > 0 ? T.elevA : T.elevB;
   const uu = clamp(u, 0, 1), w = u > 1 ? Math.min(1, (u - 1) / 0.25) : 0, fi = dir > 0 ? 0 : 1;
   // past the sweep end the blade wraps on: its point drifts back toward the centre and up (B) / down (A), on screen
@@ -81,6 +81,12 @@ export function slashPose(out, T, dir, u, a, kx, ky, off, S, e0 = 0, floor = nul
   const d = _b.length();
   if (d > T.reachMax) _p.copy(_k).addScaledVector(_b.normalize(), -T.reachMax);   // K stays on the blade
   else if (d < T.reachMin) _p.copy(_k).addScaledVector(_b.normalize(), -T.reachMin);
+  // On a portrait screen the end of the swipe can carry the whole hand
+  // past a side edge. Ease the grip inward before aiming the blade at K.
+  if (edge != null && u > 0.5) {
+    const limit = -_p.z * edge;
+    _p.x = lerp(_p.x, clamp(_p.x, -limit, limit), Ease.inOutSine(2 * uu - 1));
+  }
   // r3: past the sweep the grip never sinks below floor (tan of its screen height, at unit depth): the fist stays at the
   // bottom edge instead of dropping out of the frame for the follow-through and the recovery (recoverPose)
   if (floor != null && u > 1) _p.y = Math.max(_p.y, floor * -_p.z);

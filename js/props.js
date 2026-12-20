@@ -666,20 +666,20 @@ export const PROP_KIND = {
 };
 const cache = {};
 
-// The village meshes are already in local metres. Each object's scene
+// The painted meshes are already in local metres. Each object's scene
 // transform only lays out the studio shot. Keep the worker's world generation
 // independent of asset loading by installing the kit just before scene assembly.
-const village = new Map();
-export function installVillageModels(models) {
-  village.clear();
-  for (const key of ['kit_village', 'kit_chests', 'prop_home_well']) {
-    models[key]?.scene?.traverse(o => { if (o.isMesh) village.set(o.name, o.geometry); });
+const kit = new Map();
+export function installPropModels(models) {
+  kit.clear();
+  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip']) {
+    models[key]?.scene?.traverse(o => { if (o.isMesh) kit.set(o.name, o.geometry); });
   }
   for (const key of ['well', 'pedestal', 'pot', 'lamp']) delete cache[key];
 }
 
-function villagePart(name) {
-  const src = village.get(name);
+export function paintedPart(name) {
+  const src = kit.get(name);
   if (!src?.index || !src.attributes.color || !src.attributes.normal || !src.attributes._glow || !src.attributes._ink) return null;
   // Match GB's non-indexed layout for LOD and welding. Make a fresh copy since
   // the mimic rig translates its lid into body space. Only silhouette pieces
@@ -693,15 +693,35 @@ function villagePart(name) {
   geo.computeBoundingSphere();
   const idx = [];
   for (let i = 0; i < position.count; i += 3) if (_ink.getX(i)) idx.push(i, i + 1, i + 2);
+  if (!idx.length) return { geo, ol: null };
   const hull = new THREE.BufferGeometry().setAttribute('position', position).setIndex(idx);
   return { geo, ol: outlineGeometry([hull]) };
+}
+
+// Join painted details to an existing procedural mesh without a new draw call.
+// GB needs float colours on every part, including the meshopt kit's packed RGB.
+export function addPaintedPart(builder, name, transform) {
+  const part = paintedPart(name);
+  if (!part) return false;
+  const { geo, ol } = part;
+  const color = geo.attributes.color;
+  const rgb = new THREE.BufferAttribute(new Float32Array(color.count * 3), 3);
+  for (let i = 0; i < color.count; i++) rgb.setXYZ(i, color.getX(i), color.getY(i), color.getZ(i));
+  geo.setAttribute('color', rgb);
+  if (transform) {
+    geo.applyMatrix4(transform);
+    ol?.applyMatrix4(transform);
+  }
+  builder.parts.push(geo);
+  if (ol) builder.ol.push(ol);
+  return true;
 }
 
 export function propModel(type) {
   if (cache[type]) return cache[type];
   const f = PROP_BUILDERS[type];
   if (!f) return null;
-  return (cache[type] = villagePart(type) || f());
+  return (cache[type] = paintedPart(type) || f());
 }
 
 // ---------------------------------------------------------------- village buildings
@@ -996,9 +1016,17 @@ export function shopModel() {
     b.cyl(0.022, 0.025, 0.07, 0xe8f4ff, { x, y: ct + 0.155, z: 2.6, seg: 6, outline: false });
     b.cyl(0.026, 0.026, 0.025, WOOD, { x, y: ct + 0.205, z: 2.6, seg: 6, outline: false });
   }
-  b.box(0.06, 0.14, 0.06, WOOD, { x: 1.6, y: ct + 0.065, z: 2.4 });
-  b.box(0.06, 0.03, 0.42, 0xdcecff, { x: 1.6, y: ct + 0.165, z: 2.48, rx: -0.25, glow: 0.25 });
-  b.box(0.16, 0.03, 0.05, 0xf5c040, { x: 1.6, y: ct + 0.185, z: 2.3, rx: -0.25 });
+  // The same sword that Miso hands over, fitted into a brass display socket.
+  const stand = new THREE.Matrix4().makeRotationZ(0.21).multiply(new THREE.Matrix4().makeRotationY(-0.31));
+  stand.scale(new THREE.Vector3().setScalar(0.86)).setPosition(1.6, ct + 0.086, 2.43);
+  if (addPaintedPart(b, 'shinyFP', stand)) {
+    b.cyl(0.087, 0.106, 0.05, 0x125659, { x: 1.6, y: ct + 0.025, z: 2.43, seg: 12 });
+    b.cyl(0.053, 0.089, 0.024, 0xffba40, { x: 1.6, y: ct + 0.062, z: 2.43, seg: 12, outline: false });
+  } else {
+    b.box(0.06, 0.14, 0.06, WOOD, { x: 1.6, y: ct + 0.065, z: 2.4 });
+    b.box(0.06, 0.03, 0.42, 0xdcecff, { x: 1.6, y: ct + 0.165, z: 2.48, rx: -0.25, glow: 0.25 });
+    b.box(0.16, 0.03, 0.05, 0xf5c040, { x: 1.6, y: ct + 0.185, z: 2.3, rx: -0.25 });
+  }
   // crates at the counter's ends (world.js colliders): a basket of apples on the left one, flowers on the right one
   for (const [x, z, c] of [[-0.62, 2.0, 0], [1.95, 2.0, 0xffb0c8]]) {
     b.box(0.52, 0.5, 0.52, 0xb07a48, { x, y: 0.25, z });
@@ -1168,7 +1196,7 @@ export function bridgeGeo(br) {
 // ---------------------------------------------------------------- chest (body + lid separately)
 export function chestParts(heart) {
   const name = heart ? 'heart' : 'coin';
-  const base = villagePart(name), top = villagePart(name + 'Lid');
+  const base = paintedPart(name), top = paintedPart(name + 'Lid');
   if (base && top) return { body: base, lid: top };
   const wood = heart ? 0xa8603a : 0x9a6034, gold = 0xf5c040;
   const body = new GB();

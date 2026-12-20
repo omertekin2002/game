@@ -125,7 +125,7 @@ export const vm = {
   glowDist: 3.6,              // Pip's night glow reaches the hands from this far (the 21:00 hands stay ≥ 30 % darker than noon)
   // rest composition, solved per aspect: grip at NDC (x, y) and depth; blade tip at NDC (feel §7.2 tip 0.66 W, 0.56 H);
   // the fist stays on screen (lead: the hand is the first-person signal); portrait pulls both inward
-  restHand: [0.50, -0.60, 0.40], restTip: [0.32, -0.12], restRoll: 15, // roll about the grip: the guard reads as a bar
+  restHand: [0.50, -0.60, 0.40], restTip: [0.33, 0.19], restRoll: 38, // keep the fuller and the guard visible over the fist
   restHandPortrait: [0.52, -0.62, 0.40], restTipPortrait: [0.30, -0.30], // blended in over aspect 1.2 → 0.9
   restTipMinX: 0.26,          // wider than 16:9 the rest keeps its 16:9 width, shifted right so the tip stays ≥ this NDC x
   // r2 part 3: with the touch controls up the rest moves left / up until the paw clears the thumb buttons: the paw's box
@@ -214,7 +214,7 @@ export const vm = {
   lowerY: 0.35, lowerRot: 0.9, hideT: 0.15, talkT: 0.25,
   talkGap: 0.04,              // r2 part 3: FP dialogue keeps the lowered blade's tip this NDC under the dialogue box's top
   introTipY: -0.6,            // r4: FP boss intro (name card up): the lowered blade's tip at or under this NDC y (0.8 H)
-  dizzyT: 0.6, dizzyY: -0.40, dizzyRoll: 40,
+  dizzyT: 0.6, dizzyY: -0.54, dizzyRoll: 40,
   // FP boots (art §2): visible when the look pitch is below bootsPitch[1]°, fading in from bootsPitch[0]°
   bootsPitch: [-35, -40], bootsSide: 0.085, bootsFwd: 0.11, bootsStep: 0.08,
 };

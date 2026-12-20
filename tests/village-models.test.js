@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { installVillageModels, propModel, chestParts, WELL, ALTAR } from '../js/props.js';
+import { installPropModels, propModel, chestParts, WELL, ALTAR } from '../js/props.js';
 import { mimicChestRig } from '../js/models.js';
 
 const models = {};
@@ -13,9 +13,9 @@ beforeAll(async () => {
     const bytes = await Bun.file(new URL('../assets/models/' + key + '.glb', import.meta.url)).arrayBuffer();
     models[key] = await loader.parseAsync(bytes, '');
   }
-  installVillageModels(models);
+  installPropModels(models);
 });
-afterAll(() => installVillageModels({}));
+afterAll(() => installPropModels({}));
 
 test('each model file stays within the triangle budget', () => {
   for (const { scene } of Object.values(models)) {
@@ -91,11 +91,11 @@ test('a missing part falls back to a matching body and lid together', () => {
   const lid = scene.getObjectByName('coinLid');
   lid.name = 'missing';
   try {
-    installVillageModels(models);
+    installPropModels(models);
     const { body } = chestParts(false);
     expect(body.geo.attributes.position.count).not.toBe(scene.getObjectByName('coin').geometry.index.count);
   } finally {
     lid.name = 'coinLid';
-    installVillageModels(models);
+    installPropModels(models);
   }
 });
