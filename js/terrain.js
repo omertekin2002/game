@@ -282,7 +282,6 @@ function terrainMaterial(W) {
         // flow: the larger axis halved (an anisotropy of 2:1 in one fetch, a bit soft at grazing angles; the full 16-tap
         // anisotropic filter on this soft overlay cost ≈ 1 ms in the village at 1080p)
         vec4 gT = vec4(dFdx(tuv), dFdy(tuv));
-        float dLod = lodOfGrad(gT * 4.0);
         // steep faces (r2): rock and snow are projected from the side there, blended in from normal y uSide.x (≈ 31°) to
         // uSide.y (≈ 52°). Top-down they stretched 1.7–2.2× down the fall line on the peaks' 50–60° faces right at Pip's
         // feet (the smoothed slope field there reads only ≈ 30°), a brown / white smear in both views. Only within uSide.w m
@@ -290,15 +289,22 @@ function terrainMaterial(W) {
         // (a sharp axis blend): ≤ 2 fetches per layer where it applies
         float eyeD = length(vWPos - cameraPosition);
         float sk = (1.0 - smoothstep(uSide.y, uSide.x, vWNorm.y)) * (1.0 - smoothstep(uSide.w * 0.6, uSide.w, eyeD));
-        // the side axes' weights: |n.xz|^4 (the cliff's blend) and ^8 (the sharp one), by squaring, not pow
-        vec2 an = abs(vWNorm.xz) + 1e-3;
-        an *= an; an *= an;
-        vec2 sa8 = an * an;
-        an /= an.x + an.y;
-        sa8 /= sa8.x + sa8.y;
         vec2 sua = vWPos.zy / 7.0, sub = vWPos.xy / 7.0;
         vec4 gA = vec4(dFdx(sua), dFdy(sua)), gB = vec4(dFdx(sub), dFdy(sub));
-        vec3 sw = vec3(1.0 - sk, sk * sa8.x, sk * sa8.y);
+        // the side axes' weights: |n.xz|^4 (the cliff's blend) and ^8 (the sharp one), by squaring, not pow;
+        // skipped on flat terrain where neither side projection nor cliffs apply
+        vec2 an = vec2(0.0);
+        vec3 sw = vec3(1.0, 0.0, 0.0);
+        if (sk > 0.03 || vWNorm.y < uCliff.y) {
+          an = abs(vWNorm.xz) + 1e-3;
+          an *= an; an *= an;
+          if (sk > 0.03) {
+            vec2 sa8 = an * an;
+            sa8 /= sa8.x + sa8.y;
+            sw = vec3(1.0 - sk, sk * sa8.x, sk * sa8.y);
+          }
+          an /= an.x + an.y;
+        }
         vec4 nz = texture2D(tNoise, vWPos.xz * 0.031);
         vec4 nz2 = vNz2;
         vec4 wa = vSplatA * (0.25 + nz * 1.5);
@@ -375,6 +381,7 @@ function terrainMaterial(W) {
           bool steep = ti == 4 || ti == 6;
           if (steep) dk *= uSide.z;
           if (dk > 0.004) {
+            float dLod = lodOfGrad(gT * 4.0);
             vec3 fine = steep && sk > 0.03
               ? projLod(ti, tuv * 4.0 + 0.37, sua * 4.0 + 0.37, sub * 4.0 + 0.37, vec3(dLod, lodOfGrad(gA * 4.0), lodOfGrad(gB * 4.0)), sw)
               : layerLod(ti, tuv * 4.0 + 0.37, dLod);
@@ -394,7 +401,7 @@ function terrainMaterial(W) {
         // follows the view direction). Steep faces take the side projection's axis (no stretch down the fall line)
         if (eyeD < uGrain.y && uGrain.z > 0.0) {
           float gk = (1.0 - smoothstep(uGrain.x, uGrain.y, eyeD)) * uGrain.z;
-          vec2 gp = sk > 0.5 ? (sa8.x > sa8.y ? vWPos.zy : vWPos.xy) : vWPos.xz;
+          vec2 gp = sk > 0.5 ? (sw.y > sw.z ? vWPos.zy : vWPos.xy) : vWPos.xz;
           vec4 g1 = texture2D(tGrain, gp / uGrain.w), g2 = texture2D(tGrain, mat2(0.8, -0.6, 0.6, 0.8) * gp / (uGrain.w * 1.618) + 0.37);
           float wGr = 0.35 * (wa.x + wa.z) + 0.6 * wa.y + wa.w + 0.6 * wb.x + wb.y + 0.85 * wb.z + 0.5 * pk;
           float wPb = (0.12 * (wa.x + wa.z) + 0.3 * wa.y + 0.35 * wa.w + wb.y + 0.75 * wb.z) * (1.0 - pk) * smoothstep(0.38, 0.62, g2.a);

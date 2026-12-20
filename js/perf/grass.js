@@ -51,11 +51,18 @@ function groundTints(cardAvg) {
   return out;
 }
 const STRIDE = 12;   // per clump: x, y, z, rot, h, w, cell, r, g, b, flower (0/1), unused
+const IB_STRIDE = 10; // interleaved GPU instance buffer: iPos (4), iCard (3: h, w, cell), iTint (3)
 // view-cone packing: only the tiles the camera can see (the frustum's XZ cone, CONE_MARGIN wider) plus a full circle of
 // CONE_NEAR m round the eye (looking down, spinning) are packed; the cone is re-packed when the look turns by more than
 // half the margin or the eye moves REPACK_MOVE m (so a card beyond KEEP_PAD past the fade end can never come inside it)
 const D2R = Math.PI / 180, CONE_MARGIN = 30 * D2R, CONE_NEAR = 7, REPACK_MOVE = 1, KEEP_PAD = 1.2;
 const _cd = new THREE.Vector3(), _cr = new THREE.Vector3();
+/** adapt wp7-perf's already-computed frustum view cone to grass's wider CONE_MARGIN (avoids redundant 20-ray transforms) */
+function coneFromView(v, out) {
+  out.x = v.x; out.z = v.z; out.fx = v.fx; out.fz = v.fz; out.maxA = v.half;
+  out.full = v.rawFull || v.half + CONE_MARGIN >= Math.PI * 0.98;
+  return out;
+}
 /** the camera's XZ view cone → out { x, z, fx, fz, maxA (frustum half-angle, rad), full } (rays steeper than 40° down
  *  land inside CONE_NEAR and are skipped; a ray sideways / back or through the zenith makes it a full circle) */
 function viewCone(cam, out) {
@@ -144,7 +151,11 @@ function cardGeometry(cap) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
   g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
   g.setIndex(I);
-  for (const [k, n] of [['iPos', 4], ['iCard', 4], ['iTint', 3]]) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(cap * n), n).setUsage(THREE.DynamicDrawUsage));
+  const ib = new THREE.InstancedInterleavedBuffer(new Float32Array(cap * IB_STRIDE), IB_STRIDE, 1).setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('iPos', new THREE.InterleavedBufferAttribute(ib, 4, 0));
+  g.setAttribute('iCard', new THREE.InterleavedBufferAttribute(ib, 3, 4));
+  g.setAttribute('iTint', new THREE.InterleavedBufferAttribute(ib, 3, 7));
+  g.userData.ib = ib;
   g.instanceCount = 0;
   return g;
 }
@@ -159,7 +170,7 @@ function cardMaterial(tex, rects) {
     Object.assign(sh.uniforms, { uTime: U.uTime, uPip: U.uPip, uRects, uFade, uSwayG, uNearFadeF: U.uNearFadeF });
     sh.vertexShader = `
       uniform float uTime; uniform vec3 uPip; uniform vec4 uRects[4]; uniform vec2 uFade; uniform float uSwayG;
-      attribute vec4 iPos; attribute vec4 iCard; attribute vec3 iTint;
+      attribute vec4 iPos; attribute vec3 iCard; attribute vec3 iTint;
       varying float vViewDepth;
     ` + sh.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
@@ -237,7 +248,7 @@ export class NearGrass {
     mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = true; mesh.userData.grass = kind;
     mesh.visible = false;
     scene.add(mesh);
-    return { kind, mesh, geo, cap, rects, n: 0 };
+    return { kind, mesh, geo, ib: geo.userData.ib, cap, rects, n: 0 };
   }
   setEnabled(on) { this.on = !!on; if (!on) this.hideAll(); else this.dirty = true; }
   hideAll() { for (const s of this.sets) s.mesh.visible = false; if (this.blades) this.blades.mesh.visible = false; }
@@ -329,7 +340,7 @@ export class NearGrass {
    *  instance buffers re-filled. Tiles nearer than syncR are made at once; the rest (and a prefetch ring one tile beyond
    *  the window, so walking finds its next row ready) are made within budgetMs per frame, re-filling every refillEvery
    *  frames while the window is still filling (a teleport), so no frame pays for a whole window */
-  update(cam, dt, force = false) {
+  update(cam, dt, force = false, view = null) {
     if (!this.on) return;
     const S = T.tile, ti = Math.floor(cam.position.x / S), tj = Math.floor(cam.position.z / S);
     this.frame = (this.frame || 0) + 1;
@@ -349,7 +360,7 @@ export class NearGrass {
       for (const w of want) if (!this.tiles.has(w[0] * 4096 + w[1])) this.queue.push(w);
       this.missing = this.queue.length;
       for (const w of ring) if (!this.tiles.has(w[0] * 4096 + w[1])) this.queue.push(w);
-      this.refill();
+      this.refill(view);
       return;
     }
     if (this.queue && this.queue.length) {
@@ -362,69 +373,82 @@ export class NearGrass {
         if (this.missing > 0) { this.missing--; made++; }
       }
       if (made) this.pendingFill = true;
-      if (this.pendingFill && (this.missing === 0 || this.frame - (this.lastFill || 0) >= T.refillEvery)) { this.refill(); return; }
+      if (this.pendingFill && (this.missing === 0 || this.frame - (this.lastFill || 0) >= T.refillEvery)) { this.refill(view); return; }
     }
     // the same window, another look: re-packed when the view cone left the packed one (a turn past half the margin, a
     // wider cone) or the eye moved REPACK_MOVE m
-    if (this.cards && this.active.length && this.coneStale(cam)) this.fillCards();
+    if (this.cards && this.active.length && this.coneStale(cam, view)) this.fillCards(this.cone);
   }
   /** true when the cards packed last no longer cover what `cam` can see (the cone is measured into this.cone) */
-  coneStale(cam) {
+  coneStale(cam, view = null) {
     const P = this.pack;
+    const C = view ? coneFromView(view, this.cone) : viewCone(cam, this.cone);
     if (!P) return true;
-    const C = viewCone(cam, this.cone), dx = C.x - P.x, dz = C.z - P.z;
+    const dx = C.x - P.x, dz = C.z - P.z;
     if (dx * dx + dz * dz > REPACK_MOVE * REPACK_MOVE) return true;
     if (P.full) return !C.full;                   // looking up again from a full circle: pack the cone (fewer cards)
     if (C.full) return true;
     const turn = Math.acos(Math.max(-1, Math.min(1, C.fx * P.fx + C.fz * P.fz)));
     return turn + C.maxA > P.maxA + CONE_MARGIN * 0.5;
   }
-  refill() {
+  refill(view = null) {
     this.active = [];
     for (const w of this.want) { const t = this.tiles.get(w[0] * 4096 + w[1]); if (t) { t.used = this.game.time; this.active.push(t); } }
     this.pendingFill = false; this.lastFill = this.frame;
-    if (this.cards) this.fillCards(); else this.fillBlades(this.game.camera);
+    if (this.cards) this.fillCards(view ? coneFromView(view, this.cone) : null); else this.fillBlades(this.game.camera);
   }
-  fillCards() {
+  fillCards(vc = null) {
     // a card that cannot come inside the fade end before the next pack (the eye moves ≤ REPACK_MOVE before the cards are
     // re-packed) is not drawn at all: it would only be a zero-size instance (vertex work). Neither is a tile wholly
     // outside the view cone (CONE_MARGIN wider than the frustum; a full circle within CONE_NEAR m)
-    const vc = viewCone(this.game.camera, this.cone), cx = vc.x, cz = vc.z, keepR = T.fade[1] + KEEP_PAD, keepR2 = keepR * keepR;
+    vc = vc || viewCone(this.game.camera, this.cone);
+    const cx = vc.x, cz = vc.z, keepR = T.fade[1] + KEEP_PAD, keepR2 = keepR * keepR;
     const pk = this.pack || (this.pack = {});
     pk.x = vc.x; pk.z = vc.z; pk.fx = vc.fx; pk.fz = vc.fz; pk.maxA = vc.maxA; pk.full = vc.full;
-    const S = T.tile, tileR = S * 0.7072, half = vc.maxA + CONE_MARGIN, act = this.active, inView = this._inView || (this._inView = []);
+    const S = T.tile, tileR = S * 0.7072, tileR2 = tileR * tileR, half = vc.maxA + CONE_MARGIN;
+    const cosH = Math.cos(half), sinH = Math.sin(half), act = this.active, inView = this._inView || (this._inView = []);
     inView.length = act.length;
     for (let k = 0; k < act.length; k++) {
-      const t = act[k], dx = (t.ti + 0.5) * S - cx, dz = (t.tj + 0.5) * S - cz, d = Math.sqrt(dx * dx + dz * dz);
+      const t = act[k], dx = (t.ti + 0.5) * S - cx, dz = (t.tj + 0.5) * S - cz, d2 = dx * dx + dz * dz, d = Math.sqrt(d2);
       let v = d - tileR <= keepR;
       if (v && !vc.full && d > CONE_NEAR + tileR) {
-        const ang = Math.acos(Math.max(-1, Math.min(1, (dx * vc.fx + dz * vc.fz) / d)));
-        v = ang - Math.asin(Math.min(1, tileR / d)) <= half;
+        if (!(cosH < 0 && tileR >= sinH * d)) {
+          v = dx * vc.fx + dz * vc.fz >= cosH * Math.sqrt(d2 - tileR2) - sinH * tileR;
+        }
       }
       inView[k] = v;
     }
-    this.sets.forEach((s, si) => {
-      const a = s.geo.attributes, P = a.iPos.array, C = a.iCard.array, Tn = a.iTint.array, rects = s.rects;
+    for (let si = 0; si < this.sets.length; si++) {
+      const s = this.sets[si], ib = s.ib, arr = ib.array, rects = s.rects;
       let n = 0;
       for (let k = 0; k < act.length; k++) {
-        const t = act[k], d = t.data[si], cut = t.cutT[si], sl = t.slots[si] || (t.slots[si] = new Int32Array(d.length / STRIDE));
+        const t = act[k], d = t.data[si], cut = t.cutT[si];
+        let sl = t.slots[si];
+        if (!sl) { sl = t.slots[si] = new Int32Array(d.length / STRIDE); sl.fill(-1); }
+        if (!inView[k]) {
+          if (t.inView && t.inView[si]) { sl.fill(-1); t.inView[si] = 0; }
+          continue;
+        }
         sl.fill(-1);
-        if (!inView[k]) continue;
+        if (!t.inView) t.inView = [0, 0];
+        t.inView[si] = 1;
         for (let i = 0, c = 0; i < d.length; i += STRIDE, c++) {
           if (n >= s.cap) break;
-          if ((d[i] - cx) ** 2 + (d[i + 2] - cz) ** 2 > keepR2) continue;
+          const ex = d[i] - cx, ez = d[i + 2] - cz;
+          if (ex * ex + ez * ez > keepR2) continue;
           sl[c] = n;
           const r = rects[d[i + 6]] || rects[0];
           const live = cut[c] <= 0, h = live ? d[i + 4] : 0;
-          P[n * 4] = d[i]; P[n * 4 + 1] = d[i + 1]; P[n * 4 + 2] = d[i + 2]; P[n * 4 + 3] = d[i + 3];
-          C[n * 4] = h; C[n * 4 + 1] = h * (r ? r.aspect : 0.7); C[n * 4 + 2] = d[i + 6]; C[n * 4 + 3] = 0;
-          Tn[n * 3] = d[i + 7]; Tn[n * 3 + 1] = d[i + 8]; Tn[n * 3 + 2] = d[i + 9];
+          const o = n * IB_STRIDE;
+          arr[o] = d[i]; arr[o + 1] = d[i + 1]; arr[o + 2] = d[i + 2]; arr[o + 3] = d[i + 3];
+          arr[o + 4] = h; arr[o + 5] = h * (r ? r.aspect : 0.7); arr[o + 6] = d[i + 6];
+          arr[o + 7] = d[i + 7]; arr[o + 8] = d[i + 8]; arr[o + 9] = d[i + 9];
           n++;
         }
       }
       s.n = n; s.geo.instanceCount = n; s.mesh.visible = n > 0;
-      for (const k of ['iPos', 'iCard', 'iTint']) { const at = a[k]; at.clearUpdateRanges(); at.addUpdateRange(0, Math.max(1, n) * at.itemSize); at.needsUpdate = true; }
-    });
+      ib.clearUpdateRanges(); ib.addUpdateRange(0, Math.max(1, n) * IB_STRIDE); ib.needsUpdate = true;
+    }
   }
   fillBlades(cam) {
     const B = this.blades;
@@ -482,10 +506,11 @@ export class NearGrass {
     if (!this.cards) { this.dirty = true; return; }
     const s = this.sets[si];
     if (!s) return;
-    const k = t.slots[si] ? t.slots[si][c] : -1, at = s.geo.attributes.iCard;
+    const k = t.slots[si] ? t.slots[si][c] : -1, ib = s.ib;
     if (k < 0 || k >= s.n) return;
-    at.array[k * 4] = 0; at.array[k * 4 + 1] = 0;
-    at.addUpdateRange(k * 4, 2); at.needsUpdate = true;
+    const o = k * IB_STRIDE + 4;
+    ib.array[o] = 0; ib.array[o + 1] = 0;
+    ib.addUpdateRange(o, 2); ib.needsUpdate = true;
   }
   /** cut cards grow back once their timer ran out and they are out of view (beyond regrowNear or behind the eye) */
   regrow(cam) {

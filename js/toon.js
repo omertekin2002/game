@@ -136,11 +136,13 @@ float bayer4(vec2 p) {
 
 const OCC_FRAG = /* glsl */`
   {
-    vec2 occd = gl_FragCoord.xy - uOccC;
-    float od = length(occd * vec2(1.0, 0.8)) / uOccR;
-    if (od < 1.0 && vViewDepth < uOccDepth) {
-      float a = smoothstep(0.35, 1.0, od);
-      if (a * 0.95 < bayer4(gl_FragCoord.xy)) discard;
+    if (vViewDepth < uOccDepth) {
+      vec2 occd = gl_FragCoord.xy - uOccC;
+      float od = length(occd * vec2(1.0, 0.8)) / uOccR;
+      if (od < 1.0) {
+        float a = smoothstep(0.35, 1.0, od);
+        if (a * 0.95 < bayer4(gl_FragCoord.xy)) discard;
+      }
     }
   }`;
 

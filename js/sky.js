@@ -743,11 +743,13 @@ export class Sky {
     su.uSunMoonW.value.set(lerp(TA.sunSize, TA.sunDusk, dusk), TA.moonSize);
     su.uSunVis.value.copy(this.sunVis); su.uMoonVis.value.copy(this.moonVis);
     su.uCamY.value = camera.position.y;
-    // the moon's lit limb (the image's left side) turns toward the sun below the horizon
-    _v.set(-this.moonVis.z, 0, this.moonVis.x).normalize();                     // billboard right
-    _w.crossVectors(_v, this.moonVis).normalize();                              // billboard up
-    arc(fd, _x, () => -0.6);                                                     // where the sun is (under the world)
-    su.uMoonRot.value = Math.atan2(_x.dot(_w), _x.dot(_v)) - Math.PI;
+    // the moon's lit limb (the image's left side) turns toward the sun below the horizon (skipped by day while invisible)
+    if (this.moonK > 0 && n > 0.15) {
+      _v.set(-this.moonVis.z, 0, this.moonVis.x).normalize();                     // billboard right
+      _w.crossVectors(_v, this.moonVis).normalize();                              // billboard up
+      arc(fd, _x, () => -0.6);                                                     // where the sun is (under the world)
+      su.uMoonRot.value = Math.atan2(_x.dot(_w), _x.dot(_v)) - Math.PI;
+    }
     this.dome.position.copy(camera.position);
     this.dome.updateMatrix();
 
@@ -769,19 +771,34 @@ export class Sky {
     this.sun.position.copy(tgt).addScaledVector(this.sunDir, TA.shadowDist);
     this.sun.target.updateMatrixWorld();
 
-    // ---- lamps
+    // ---- lamps (skipped by day while off; top-K insertion at night instead of sorting all lamps every frame)
     if (lamps && lamps.length) {
-      if (this._lampSrc !== lamps || this._lampSort.length !== lamps.length) { this._lampSrc = lamps; this._lampSort = lamps.map((l) => ({ l, d: 0 })); }
-      const sorted = this._lampSort;
-      for (const s of sorted) s.d = (s.l.x - focus.x) ** 2 + (s.l.z - focus.z) ** 2;
-      sorted.sort((p, q) => p.d - q.d);
-      this.lampLights.forEach((L, k) => {
-        const s = sorted[k];
-        const on = IN ? 1 : n;   // S-050: torches indoors burn at any hour
-        if (!s || s.d > 40 * 40 || on < 0.02) { L.intensity = 0; return; }
-        L.position.set(s.l.x + Math.cos(s.l.rot) * 1.1, s.l.y + 1.7, s.l.z - Math.sin(s.l.rot) * 1.1);
-        L.intensity = on * 6 * (0.92 + 0.08 * Math.sin(time * 9 + k));
-      });
+      const on = IN ? 1 : n;   // S-050: torches indoors burn at any hour
+      const K = this.lampLights.length;
+      if (on < 0.02) {
+        for (let k = 0; k < K; k++) this.lampLights[k].intensity = 0;
+      } else {
+        const top = this._lampTop || (this._lampTop = new Array(K));
+        const topD = this._lampTopD || (this._lampTopD = new Float64Array(K));
+        let found = 0;
+        const fx = focus.x, fz = focus.z;
+        for (let j = 0; j < lamps.length; j++) {
+          const l = lamps[j], dx = l.x - fx, dz = l.z - fz, d = dx * dx + dz * dz;
+          if (d > 1600) continue;
+          if (found < K || d < topD[K - 1]) {
+            let pos = found < K ? found++ : K - 1;
+            while (pos > 0 && d < topD[pos - 1]) { top[pos] = top[pos - 1]; topD[pos] = topD[pos - 1]; pos--; }
+            top[pos] = l; topD[pos] = d;
+          }
+        }
+        for (let k = 0; k < K; k++) {
+          const L = this.lampLights[k];
+          if (k >= found) { L.intensity = 0; continue; }
+          const l = top[k];
+          L.position.set(l.x + Math.cos(l.rot) * 1.1, l.y + 1.7, l.z - Math.sin(l.rot) * 1.1);
+          L.intensity = on * 6 * (0.92 + 0.08 * Math.sin(time * 9 + k));
+        }
+      }
     }
     // ---- Pip's night light: over Pip (0.72 m over the FP eye) in both views, at the foundation's strength. Placed ahead of
     // the eye it painted a hot spot on every door / sign / chest at interaction distance, and WP2's viewmodel copies this

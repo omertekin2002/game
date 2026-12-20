@@ -73,16 +73,15 @@ export function dprFor(quality) {
 const perf = {
   name: 'wp7-perf',
   game: null, dyn: 1, dynHold: false, pass: null, up: null, lightsOn: null, lightsForced: null, lights: [], objs: [], objHidden: 0, lastLightScan: -1e9, keep: [], warmed: 0,
-  view: { x: 0, z: 0, fx: 0, fz: 1, cosH: -1, half: Math.PI, full: true, box: null },
+  view: { x: 0, z: 0, fx: 0, fz: 1, cosH: -1, half: Math.PI, full: true, rawFull: true, box: null },
   gt: null, frameN: 0, hiWins: 0, loWins: 0, lastDyn: -1e9, loNeed: 0, probe: 0, pace: 0, paceRaf: 0, rafDts: [], timing: true, ctxLost: false, stats: { cullMs: 0, grassMs: 0, objMs: 0 },
-  shadowCache: true, _shadowForced: 0, _shValid: false, _shSig: [], _shCur: null, _shTol: null, _shSun: { dx: 0, dy: 0, dz: 0, tx: 0, ty: 0, tz: 0 }, _shStack: [], shadowSkips: 0, shadowDraws: 0,
+  shadowCache: true, _shadowForced: 0, _shValid: false, _shSig: [], _shCur: null, _shTol: null, _shSun: { dx: 0, dy: 0, dz: 0, tx: 0, ty: 0, tz: 0 }, _shCasters: null, _shCastersDirty: true, _shWatched: null, _shDirtyFn: null, shadowSkips: 0, shadowDraws: 0,
   attach(game) {
     this.game = game;
     const sky = game.sky, S = game.settings;
     if (sky && sky.sun && sky.sun.shadow) sky.sun.shadow.camera.layers.enable(LAYER_SHADOW);
     game.camera.far = TP.far; game.camera.updateProjectionMatrix();
     try { this.grass = new NearGrass(game); } catch (e) { this.grass = null; if (G.debugOn) console.warn('[Starseed] near grass off', e); }
-    this.scanLights(true);
     this.scanObjects();
     this.applyQuality(true);
     S.on('quality', () => this.applyQuality());
@@ -125,6 +124,9 @@ const perf = {
     if (this.grass) this.grass.setWorld(W);
     this._objScan = 0;
     this.lastLightScan = -1e9;
+    if (this._shCasters) this._shCasters.length = 0;
+    this._shCastersDirty = true;
+    this._shValid = false;
   },
   onResize() { const r = this.game.renderer; r.getDrawingBufferSize(_sz); setBufferSize(_sz.x, _sz.y); },
   contextLost() { this.ctxLost = true; this._shValid = false; },
@@ -185,11 +187,11 @@ const perf = {
     if (game.scenery && game.scenery.cull) game.scenery.cull(this.view);
     const t1 = performance.now();
     this.stats.cullMs = t1 - t0;
-    this.updateLights();
     this.cullObjects(cam);
+    this.updateLights();
     const t2 = performance.now();
     this.stats.objMs = t2 - t1;
-    if (this.grass && this.grassOn) this.grass.update(cam, dt);
+    if (this.grass && this.grassOn) this.grass.update(cam, dt, false, this.view);
     this.stats.grassMs = performance.now() - t2;
   },
   /** the sword cuts near grass cards in its hit window (the same 3D swing volume as the cuttables; not while talking) */
@@ -228,6 +230,7 @@ const perf = {
       }
     }
     const half = maxA + TP.coneMargin * D2R;
+    v.rawFull = full;
     v.full = full || half >= Math.PI * 0.98;
     v.half = maxA; v.cosH = v.full ? -1 : Math.cos(half);
     v.box = this.lightBox(v.box);
@@ -275,7 +278,7 @@ const perf = {
    *  direct children of scenery.root without it, classified by bounding radius (TUNE.perf.objCull). Instanced meshes manage
    *  themselves (scatter layers, near grass) unless they carry userData.cull. Re-scanned every objScanEvery s */
   scanObjects() {
-    const game = this.game, root = game.scenery && game.scenery.root, list = [];
+    const game = this.game, root = game.scenery && game.scenery.root, list = [], lights = [];
     const add = (o, auto) => {
       const c = o.userData.cull;
       if (!c && (!auto || o.isInstancedMesh || o.isLight || o.isCamera)) return;
@@ -304,12 +307,20 @@ const perf = {
       if (dist !== Infinity || e.hid || e.k < 1) list.push(o);
     };
     if (root) for (const o of root.children) add(o, true);
-    game.scene.traverse((o) => { if (o !== game.scene && o.parent !== root && o.userData.cull) add(o, false); });
+    game.scene.traverse((o) => {
+      if ((o.isPointLight || o.isSpotLight) && !o.userData.alwaysOn) lights.push(o);
+      if (o !== game.scene && o.parent !== root && o.userData.cull) add(o, false);
+    });
     // an object that left the scene (or the culler) while culled gets its own visibility and scale back
     const inList = new Set(list);
     for (const o of this.objs) if (!inList.has(o)) release(o);
     this.objs = list;
-    this._objScan = performance.now();
+    const now = performance.now();
+    this._objScan = now;
+    if (lights.length !== this.lights.length && this.lightsOn !== null) for (const l of lights) l.visible = this.lightsOn;
+    this.lights = lights;
+    this.lastLightScan = now;
+    this._shCastersDirty = true;
   },
   /** per frame: hide what is beyond its dist (+ 3 m without a fade); shrink what is inside its fade band (scale × k, the
    *  owner's own scale kept: a scale the owner changes meanwhile becomes the new base). Hiding never writes the owner's
@@ -377,13 +388,31 @@ const perf = {
     this._shValid = true; this.shadowDraws++;
     return false;
   },
+  /** flat cache of every shadow-casting mesh in `scene` with its ancestor chain (invalidated on any childadded/childremoved,
+   *  onWorld, or scanObjects), so shadowSig never walks non-casting scene subtrees on live frames */
+  rebuildShadowCasters(scene) {
+    const casters = this._shCasters || (this._shCasters = []), watched = this._shWatched || (this._shWatched = new WeakSet());
+    const onMut = this._shDirtyFn || (this._shDirtyFn = () => { this._shCastersDirty = true; });
+    casters.length = 0;
+    const walk = (o, anc) => {
+      if (!watched.has(o)) { watched.add(o); o.addEventListener('childadded', onMut); o.addEventListener('childremoved', onMut); }
+      if (o.castShadow && (o.isMesh || o.isLine || o.isPoints)) casters.push({ o, anc });
+      const ch = o.children;
+      if (!ch.length) return;
+      const nextAnc = o === scene ? anc : anc.concat(o);
+      for (let i = 0; i < ch.length; i++) walk(ch[i], nextAnc);
+    };
+    walk(scene, []);
+    this._shCastersDirty = false;
+    return casters;
+  },
   /** this frame's caster signature against the one of the last drawn shadow map: true when a value moved past its
    *  tolerance (or the list changed). Ids, versions and counts must match exactly; a caster's matrix (and bones) may
    *  drift by under half a texel at its own size (an idle sway, a breathing NPC: the map would not change by a texel),
    *  measured from the drawn state, so a slow drift still redraws once it adds up. The drawn state is stored only when
    *  the map is drawn (keep = true on the caller's draw) */
   shadowSig(sun, T, lx, ly, lz, E, mapSize, type, texel) {
-    const cur = this._shCur || (this._shCur = []), tol = this._shTol || (this._shTol = []), layers = sun.shadow.camera.layers, st = this._shStack;
+    const cur = this._shCur || (this._shCur = []), tol = this._shTol || (this._shTol = []), layers = sun.shadow.camera.layers, scene = this.game.scene;
     // light-space axes (the shadow camera looks from the sun at the target, up +Y)
     _x.set(0, 1, 0).cross(_z.set(lx, ly, lz)); if (_x.lengthSq() < 1e-8) _x.set(1, 0, 0); _x.normalize();
     _y.crossVectors(_z, _x);
@@ -392,37 +421,40 @@ const perf = {
     const put = (v, t) => { cur[n] = v; tol[n] = t; n++; };
     const mat = (e, tr) => { for (let k = 0; k < 11; k++) if (k !== 3 && k !== 7) put(e[k], tr); put(e[12], half); put(e[13], half); put(e[14], half); };
     put(mapSize, 0); put(type, 0);
-    st.length = 0; st.push(this.game.scene);
-    while (st.length) {
-      const o = st.pop();
-      if (o.visible === false) continue;
-      const ch = o.children;
-      for (let i = 0; i < ch.length; i++) st.push(ch[i]);
-      if (!o.castShadow || !(o.isMesh || o.isLine || o.isPoints) || !o.layers.test(layers)) continue;
-      const m = o.matrixWorld.elements, g = o.geometry;
-      let R = 1;
-      if (!o.isInstancedMesh && g) {
-        if (!g.boundingSphere) g.computeBoundingSphere();
-        const bs = g.boundingSphere;
-        const s2 = Math.max(m[0] * m[0] + m[1] * m[1] + m[2] * m[2], m[4] * m[4] + m[5] * m[5] + m[6] * m[6], m[8] * m[8] + m[9] * m[9] + m[10] * m[10]);
-        R = (bs ? bs.radius + bs.center.length() : 0) * Math.sqrt(s2);
-        const ox = m[12] - T.x, oy = m[13] - T.y, oz = m[14] - T.z, lim = E + R + 0.5;
-        if (Math.abs(ox * ax + oy * ay + oz * az) > lim || Math.abs(ox * bx + oy * by + oz * bz) > lim) continue;
+    const casters = this._shCastersDirty || !this._shCasters ? this.rebuildShadowCasters(scene) : this._shCasters;
+    if (scene.visible !== false) {
+      for (let ci = 0; ci < casters.length; ci++) {
+        const entry = casters[ci], o = entry.o;
+        if (o.visible === false || !o.castShadow || !o.layers.test(layers)) continue;
+        const anc = entry.anc;
+        let vis = true;
+        for (let a = 0; a < anc.length; a++) if (anc[a].visible === false) { vis = false; break; }
+        if (!vis) continue;
+        const m = o.matrixWorld.elements, g = o.geometry;
+        let R = 1;
+        if (!o.isInstancedMesh && g) {
+          if (!g.boundingSphere) g.computeBoundingSphere();
+          const bs = g.boundingSphere;
+          const s2 = Math.max(m[0] * m[0] + m[1] * m[1] + m[2] * m[2], m[4] * m[4] + m[5] * m[5] + m[6] * m[6], m[8] * m[8] + m[9] * m[9] + m[10] * m[10]);
+          R = (bs ? bs.radius + bs.center.length() : 0) * Math.sqrt(s2);
+          const ox = m[12] - T.x, oy = m[13] - T.y, oz = m[14] - T.z, lim = E + R + 0.5;
+          if (Math.abs(ox * ax + oy * ay + oz * az) > lim || Math.abs(ox * bx + oy * by + oz * bz) > lim) continue;
+        }
+        put(o.id, 0);
+        // a rotation / scale element moved by d shifts the caster's far edge by about d × R; an instanced mesh (whole layers
+        // of the island) is exact
+        mat(m, o.isInstancedMesh ? 0 : half / Math.max(0.25, R));
+        if (g) {
+          put(g.id, 0); put(g.drawRange.start, 0); put(g.drawRange.count, 0);
+          const pa = g.attributes.position; put(pa ? pa.version : -1, 0);
+          if (g.isInstancedBufferGeometry) put(g.instanceCount, 0);
+        }
+        if (o.isInstancedMesh) { put(o.count, 0); put(o.instanceMatrix.version, 0); }
+        const mt = o.material;
+        if (mt && !Array.isArray(mt)) { put(mt.id, 0); put(mt.version, 0); put(mt.side, 0); }
+        if (o.morphTargetInfluences) for (let k = 0; k < o.morphTargetInfluences.length; k++) put(o.morphTargetInfluences[k], 0.02);
+        if (o.isSkinnedMesh && o.skeleton) { const B = o.skeleton.bones; for (let b = 0; b < B.length; b++) mat(B[b].matrixWorld.elements, half / Math.max(0.25, R)); }
       }
-      put(o.id, 0);
-      // a rotation / scale element moved by d shifts the caster's far edge by about d × R; an instanced mesh (whole layers
-      // of the island) is exact
-      mat(m, o.isInstancedMesh ? 0 : half / Math.max(0.25, R));
-      if (g) {
-        put(g.id, 0); put(g.drawRange.start, 0); put(g.drawRange.count, 0);
-        const pa = g.attributes.position; put(pa ? pa.version : -1, 0);
-        if (g.isInstancedBufferGeometry) put(g.instanceCount, 0);
-      }
-      if (o.isInstancedMesh) { put(o.count, 0); put(o.instanceMatrix.version, 0); }
-      const mt = o.material;
-      if (mt && !Array.isArray(mt)) { put(mt.id, 0); put(mt.version, 0); put(mt.side, 0); }
-      if (o.morphTargetInfluences) for (let k = 0; k < o.morphTargetInfluences.length; k++) put(o.morphTargetInfluences[k], 0.02);
-      if (o.isSkinnedMesh && o.skeleton) { const B = o.skeleton.bones; for (let b = 0; b < B.length; b++) mat(B[b].matrixWorld.elements, half / Math.max(0.25, R)); }
     }
     cur.length = n; tol.length = n;
     const sig = this._shSig;
@@ -580,7 +612,7 @@ const perf = {
     const game = this.game;
     this.computeView(camera);
     if (game.scenery && game.scenery.cull) game.scenery.cull(this.view, true);
-    if (this.grass) this.grass.update(camera, 0, true);
+    if (this.grass) this.grass.update(camera, 0, true, this.view);
     this.scanLights(true);
     const counts = new Map(), forced = [], culled = [];
     for (const root of roots ? [].concat(roots) : [scene]) root.traverse((o) => {
