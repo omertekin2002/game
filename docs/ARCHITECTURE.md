@@ -1394,7 +1394,7 @@ bible `art-audio.md#bundles`). Only `_site/` has a service worker.
 
   | | What | Cached | In memory | Limit (decimal MB) |
   |---|---|---|---|---|
-  | core | every site file not under `assets/realms/` (code, home's art, the UI) | at install (`PRECACHE`) | from boot (`Assets.loadAll`, `loadDeferred`) | 30.0 MB |
+  | core | every site file not under `assets/realms/` (code, home's art, the UI) | at install (`PRECACHE`) | from boot (`Assets.loadAll`, `loadDeferred`) | 40.0 MB |
   | bundle `<realmId>` | the files of `assets/realms/<realmId>/`, its manifest keys tagged `realm: '<realmId>'` | when the game first sees a portal to the realm (`EV.PORTAL_SEEN`) or enters it, through `requestBundle(id)` (`BUNDLES`) | from entry (`Assets.loadRealm(id)` under the loading card, 9a.4 step 5) until a third realm enters (`Assets.unloadRealm`, `keepAssets`) | 2.5 MB, 4.0 MB with a `.glb` |
 
   The build fails when a file is in neither list or in two, or a list is over its limit, and prints core's MB and each
@@ -1415,7 +1415,7 @@ bible `art-audio.md#bundles`). Only `_site/` has a service worker.
   `assets/realms/`) and `BUNDLES` (S-029: `{ realmId: [[url, integrity], …] }`, the files of each
   `assets/realms/<realmId>/`), then the template. `checkPwa(site, precache, bundles)` fails the build on a missing or
   invalid manifest member, a missing 192 / 512 / maskable icon, a root-absolute or missing path, a site file in neither
-  core nor a bundle or in two lists, a core over 30.0 MB, or a bundle over 2.5 MB (4.0 MB with a `.glb`); decimal MB
+  core nor a bundle or in two lists, a core over 40.0 MB, or a bundle over 2.5 MB (4.0 MB with a `.glb`); decimal MB
   (`art-audio.md#bundles`). The build prints core MB and each bundle's KB.
 - `sw.js` install: precache into `starseed-isle <scope> <VERSION>` (`cachePrefix(scope)`: deployments under two paths of
   one origin never delete each other's caches). A file with the same integrity in an older version's cache

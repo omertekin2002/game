@@ -31,7 +31,7 @@ subpath, so every path must stay relative. It then writes the service worker `_s
 `tools/sw-template.js`, with the core precache list, one bundle per `assets/realms/<realmId>/` directory and a version
 hashed from their contents), adds the marker that lets `js/pwa.js` register it to `_site/index.html`, and fails if a
 web-manifest icon or a precache entry is missing or root-absolute, a file is in neither core nor exactly one bundle,
-core is over 30.0 MB or a bundle over 2.5 MB. It prints core's size (about 27 MB) and each bundle's. A realm's bundle is
+core is over 40.0 MB or a bundle over 2.5 MB. It prints core's size (about 27 MB) and each bundle's. A realm's bundle is
 cached when the game first sees a portal to it or enters it, not at install. Pull requests run the same build and checks
 without deploying. The repo's Pages source must be set to **GitHub Actions**.
 

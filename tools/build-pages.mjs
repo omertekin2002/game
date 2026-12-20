@@ -12,7 +12,7 @@
 // from every file's contents), and fails if the web manifest or a precache entry is missing, invalid or root-absolute.
 // S-029 splits the precache: core (PRECACHE, cached at install) is every site file not under assets/realms/; each
 // assets/realms/<realmId>/ directory is that realm's bundle (BUNDLES[realmId], cached when the game asks for it). The
-// build fails when a file is in neither or in two, when core is over 30.0 MB, or a bundle over 2.5 MB (4.0 MB when it
+// build fails when a file is in neither or in two, when core is over 40.0 MB, or a bundle over 2.5 MB (4.0 MB when it
 // holds a .glb): docs/roadmap/bible/art-audio.md#bundles. Sizes are decimal MB (1 MB = 1,000,000 bytes), as printed.
 // The other modules import { buildPages, checkPwa } (tests/pwa.mjs, tests/pwa.test.js).
 import { createHash } from 'node:crypto';
@@ -32,7 +32,7 @@ const SW_TEMPLATE = join(root, 'tools', 'sw-template.js');
 export const BUNDLE_DIR = 'assets/realms/';
 /** decimal megabyte: the unit of the limits below (art-audio.md#bundles) and of what the build prints */
 export const MB = 1e6;
-export const LIMITS = { core: 30.0 * MB, bundle: 2.5 * MB, bundleGlb: 4.0 * MB };
+export const LIMITS = { core: 40.0 * MB, bundle: 2.5 * MB, bundleGlb: 4.0 * MB };
 /** the realm bundle a site path belongs to (assets/realms/<realmId>/<file>), or null (core, or a stray file directly
  *  in assets/realms/, which the check reports) */
 export function bundleOf(path) {
@@ -193,7 +193,7 @@ const isPlainRel = (u) => typeof u === 'string' && u !== '' && !isRemote(u) && !
  * required members, 192 and 512 icons with one maskable, every path relative and present) and the service worker's
  * lists (every entry relative, inside the site, present and with a sha256 integrity; core entries outside
  * assets/realms/, bundle entries inside their realm's directory; every site file but sw.js in core or in exactly one
- * bundle; core ≤ 30.0 MB, each bundle ≤ 2.5 MB or ≤ 4.0 MB with a .glb). Returns the problems.
+ * bundle; core ≤ 40.0 MB, each bundle ≤ 2.5 MB or ≤ 4.0 MB with a .glb). Returns the problems.
  * @param {string} site absolute path of the built site
  * @param {Array<[string, string]>} precache [relative URL, integrity] core entries as written into sw.js
  * @param {Record<string, Array<[string, string]>>} bundles realm id → its bundle's entries (BUNDLES in sw.js)

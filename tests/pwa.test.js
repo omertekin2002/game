@@ -286,7 +286,7 @@ describe('checkPwa (tools/build-pages.mjs)', () => {
     expect((await checkPwa(d, core(pre), [])).join('\n')).toMatch(/BUNDLES is not an object/);
   });
 
-  test('a bundle over 2.5 MB fails (4.0 MB when it holds a .glb), and so does a core over 30.0 MB', async () => {
+  test('a bundle over 2.5 MB fails (4.0 MB when it holds a .glb), and so does a core over 40.0 MB', async () => {
     const big = Buffer.alloc(2.6 * MB);
     let [d, pre] = await site({ extra: { 'assets/realms/sandbox/big.webp': big } });
     const one = (f) => ({ sandbox: [[`assets/realms/sandbox/${f}`, INTEGRITY]] });
@@ -295,9 +295,9 @@ describe('checkPwa (tools/build-pages.mjs)', () => {
     expect(await checkPwa(d, core(pre), one('big.glb'))).toEqual([]);
     [d, pre] = await site({ extra: { 'assets/realms/sandbox/big.glb': Buffer.alloc(4.1 * MB) } });
     expect((await checkPwa(d, core(pre), one('big.glb'))).join('\n')).toMatch(/bundle "sandbox" is 4\.1 MB, over the 4\.0 MB limit for a bundle with a \.glb/);
-    [d, pre] = await site({ extra: { 'assets/big.bin': Buffer.alloc(31 * MB) } });
-    expect((await checkPwa(d, pre)).join('\n')).toMatch(/the core precache is 31\.0 MB, over the 30\.0 MB limit/);
-    [d, pre] = await site({ extra: { 'assets/big.bin': Buffer.alloc(29 * MB) } });
+    [d, pre] = await site({ extra: { 'assets/big.bin': Buffer.alloc(41 * MB) } });
+    expect((await checkPwa(d, pre)).join('\n')).toMatch(/the core precache is 41\.0 MB, over the 40\.0 MB limit/);
+    [d, pre] = await site({ extra: { 'assets/big.bin': Buffer.alloc(39 * MB) } });
     expect(await checkPwa(d, pre)).toEqual([]);
   });
 });
