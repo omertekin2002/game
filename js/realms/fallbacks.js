@@ -40,54 +40,27 @@ export const FALLBACKS = {
   'sprites.boss_crab': 'F-none',               // the plushie's shop row and the boss banner show no picture
   'sprites.boss_frost': 'F-none',              // as boss_crab
   'sprites.boss_shroom': 'F-glyph:♡',          // the completion tracker's Plushies row (js/completion.js)
-  'sprites.boulder': MESH,
-  'sprites.bush': MESH,
-  'sprites.chest_closed': MESH,
-  'sprites.chest_open': MESH,
   'sprites.coin': 'F-canvas:gem SVG (js/ui.js gemFb)',
   'sprites.crab': MESH,
-  'sprites.fence': MESH,
-  'sprites.flowers': MESH,
-  'sprites.grass_tuft': MESH,
-  'sprites.great_tree': MESH,
-  'sprites.great_tree_bloom': MESH,
   'sprites.heart': 'F-canvas:HUD heart SVG (js/ui.js heartSvg)',
   'sprites.heart_container': 'F-glyph:♥',
   'sprites.heart_empty': 'F-canvas:HUD heart SVG (js/ui.js heartSvg)',
-  'sprites.hero_down': MESH,
-  'sprites.hero_right': MESH,
-  'sprites.hero_up': MESH,
-  'sprites.house_a': MESH,
-  'sprites.house_b': MESH,
-  'sprites.lamp': MESH,
   'sprites.mushroom': MESH,
-  'sprites.mushroom_deco': MESH,
   'sprites.npc_bunny': portrait('C'),          // Clover
   'sprites.npc_cat': portrait('M'),            // Miso
   'sprites.npc_frog': portrait('R'),           // Mayor Ribbit
   'sprites.npc_mole': portrait('D'),           // Digby
   'sprites.npc_owl': portrait('H'),            // Professor Hoot
   'sprites.npc_turtle': portrait('S'),         // Elder Shellby
-  'sprites.pedestal': MESH,
-  'sprites.pot': MESH,
   'sprites.potion': 'F-canvas:potion SVG (js/ui.js potFb)',
-  'sprites.rock': MESH,
   'sprites.seed_forest': 'F-glyph:✦',
   'sprites.seed_frost': 'F-glyph:✦',
   'sprites.seed_sea': 'F-glyph:✦',
   'sprites.shell_deco': 'F-glyph:✿',
-  'sprites.shop': MESH,
-  'sprites.sign': MESH,
   'sprites.slime': MESH,
   'sprites.snowpuff': MESH,
-  'sprites.stump': MESH,
   'sprites.sword_shiny': 'F-glyph:⚔',          // the Field Notes' upgrades glyph (js/hud/journal-items.js GLYPH)
   'sprites.sword_wood': 'F-none',              // only warmed into the cache
-  'sprites.tree_palm': MESH,
-  'sprites.tree_pine': MESH,
-  'sprites.tree_round': MESH,
-  'sprites.tree_snow': MESH,
-  'sprites.well': MESH,
 
   // ---------------------------------------------------------------- textures
   'textures.grass': 'F-flat:#8ccf63',

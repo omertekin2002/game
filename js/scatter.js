@@ -30,6 +30,7 @@ import { toonMat, sharedOutline, outlineMat, meshWithOutline, outlineGeometry, r
 import { makeModel, Assets } from './assets.js';
 import { propModel, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, CHEST, chestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE, healSpringModel, SPRING, thornRingModel, gemPouchModel } from './props.js';
 import { hash2, Ease } from './util.js';
+import { G } from './core.js';
 import { GATES } from './gates.js';
 import { perf as TP, world as TW } from './tune.js';
 import { treeProxy } from './grove.js';
@@ -286,6 +287,19 @@ export class Scenery {
   ownBuilt(b) { if (b) this.own(b.geo, b.ol); return b; }
   /** a makeModel result: its toon materials are made per call (its geometries are the asset cache's) → it */
   ownModel(m) { if (m) this.own(...m.materials); return m; }
+  /** an Assets.onTex / onModel listener for this build only (off at dispose) → off() */
+  listen(off) { this.own({ dispose: off }); return off; }
+  /** a deferred texture (assets/manifest.js deferred: true) for material `m`'s map: when `key`'s art lands, it replaces
+   *  the fallback this build drew (a texture own()ed here, freed at once); the same material, so the same program */
+  lateMap(key, m) {
+    if (Assets.billboards[key] || Assets.textures[key]) return;
+    this.listen(Assets.onTex((k, t) => {
+      if (k !== key || this.disposed || !t || t.userData.fallback || m.map === t) return;
+      const old = m.map;
+      m.map = t;
+      if (old && this._own.has(old)) { this._own.delete(old); old.dispose(); }
+    }));
+  }
   /** S-019: take the build out of the scene and free every geometry, material, texture and instance buffer it made
    *  (own()); the shared materials and cached models stay for the next build. Clears every map and list and each prop's
    *  p._inst, so nothing reaches a disposed layer. Readers that cached parts of this Scenery are rebuilt in S-020 */
@@ -753,6 +767,10 @@ export class Scenery {
         branchEnds: [0, 1, 2, 3, 4, 5].map((i) => { const a = (i / 6) * Math.PI * 2 + 0.5; return [Math.sin(a) * h * 0.33, h * 0.62, Math.cos(a) * h * 0.33]; }),
       };
       this.greatTree.footprint = footprintRadius(glbA.group, h);
+      // the bloom model is deferred (loaded after the boot's assets): it joins the tree when it lands
+      if (!glbB && Assets.modelPending('great_tree_bloom')) {
+        const off = this.listen(Assets.onModel((k) => { if (k === 'great_tree_bloom' && !this.disposed) { off(); this.attachBloom(); } }));
+      }
     } else {
       const parts = treeParts();   // cached for the session
       const big = mats().big, can = mats().canopy;
@@ -816,6 +834,7 @@ export class Scenery {
     const n = BOUGHS.length * B.cards;
     const leaf = this.own(new THREE.InstancedMesh(card(Assets.billboards.gt_foliage_card_b ? 0.5 : 0), cardMat(leafTex), n));
     const bloom = this.own(new THREE.InstancedMesh(card(0), cardMat(bloomTex), n));
+    this.lateMap('tree_blossom_cluster', bloom.material);   // (deferred art: the drawn blossom until it lands)
     leaf.name = 'boughLeaf'; bloom.name = 'boughBlossom';
     // per card: an offset inside the ball and an orientation, from hash2(bough, k, 7…) (no RNG)
     const cards = [];
@@ -882,8 +901,24 @@ export class Scenery {
     if (this.boughs) for (const b of this.boughs.list) out[b.name] = b.on;
     return out;
   }
+  /** the deferred bloom model arrived after buildGreatTree: put it on the tree (shown per the current bloom), then let
+   *  the game show the tree seeds as it would have with it from the start */
+  attachBloom() {
+    const t = this.greatTree, W = this.W;
+    if (!t || !t.glb || t.glb.b) return;
+    const sh = W.greatTree.scaleHeight;
+    const glbB = this.ownModel(makeModel('great_tree_bloom', { outline: 'big', occ: true, receive: true, height: sh && sh * bloomK() }));
+    if (!glbB) return;
+    glbB.group.visible = false;
+    t.group.add(glbB.group);   // (matrixAutoUpdate kept: like the GLBs buildGreatTree adds, it is in the moving set)
+    t.glb.b = glbB.group;
+    this.setBloom(!!this.bloomOn);
+    const g = G.game;
+    if (g && g.scenery === this && g.S && g.treeSeeds && g.state === 'play' && !g.cutscene) g.treeSeeds.forEach((x) => (x.visible = !!g.S.ending && g.treeSeedsWanted()));
+  }
   setBloom(on) {
     const t = this.greatTree;
+    this.bloomOn = !!on;
     if (!t) return;
     if (t.glb) {
       if (t.glb.b) { t.glb.a.visible = !on; t.glb.b.visible = on; }
@@ -976,7 +1011,7 @@ export class Scenery {
     g.userData.cull = { dist: 60 };
     const keys = { woods: 'boss_shroom', shores: 'boss_crab', peaks: 'boss_frost' }, tint = { woods: 0xb07ad8, shores: 0xff7a5a, peaks: 0xc8ecff };
     const box = new THREE.Box3(), size = new THREE.Vector3();
-    for (const [id, [x, z, ry]] of Object.entries(PLUSHIE_SPOTS)) {
+    const make = (id) => {
       const m = this.ownModel(makeModel(keys[id], { outline: 'prop', cast: false, height: 1 }));
       let o;
       if (m) {
@@ -990,11 +1025,33 @@ export class Scenery {
         o.position.y = PLUSHIE_SIZE.w * 0.4;
         o = new THREE.Group().add(o);
       }
+      const [x, z, ry] = PLUSHIE_SPOTS[id];
       o.position.set(x, SHOP_COUNTER.top, z);
       o.rotation.y = ry;
+      return { o, glb: !!m };
+    };
+    for (const id of Object.keys(PLUSHIE_SPOTS)) {
+      const { o, glb } = make(id);
       o.visible = false;
       g.add(o);
       this.plushies.set(id, o);
+      // the guardians' models are deferred (loaded after the boot's assets): the toon blob stands in until one lands
+      if (!glb && Assets.modelPending(keys[id])) {
+        const off = this.listen(Assets.onModel((k) => {
+          if (k !== keys[id] || this.disposed) return;
+          off();
+          const was = this.plushies.get(id), n = make(id);
+          if (!was || !n.glb) return;
+          n.o.visible = was.visible;
+          g.remove(was);
+          was.traverse((c) => {
+            if (!c.isMesh) return;
+            for (const x of [c.geometry, c.material]) if (x && this._own.has(x)) { this._own.delete(x); x.dispose(); }
+          });
+          g.add(n.o);
+          this.plushies.set(id, n.o);
+        }));
+      }
     }
     this.root.add(g);
   }
@@ -1059,6 +1116,7 @@ export class Scenery {
         let tex = Assets.billboards.reason_tally || null;
         if (!tex) { tex = this.own(new THREE.CanvasTexture(tallyCanvas())); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; }
         const m = flat(tex, 0xffffff);
+        this.lateMap('reason_tally', m);   // (deferred art: the drawn tally until it lands)
         m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
         const q = new THREE.Mesh(this.own(new THREE.PlaneGeometry(TALLY_SIZE.w, TALLY_SIZE.h)), m);
         q.renderOrder = 2;

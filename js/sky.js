@@ -232,6 +232,8 @@ export function fogCap(obj, cap, scene = G.scene) {
 // ---------------------------------------------------------------- sky sprites (one atlas, one draw)
 // horizon_window: the small glow on the sky isle (S-011b); a canvas gradient until S-064 ships its 64 × 64 sprite
 const SPRITE_KEYS = ['sun', 'moon', 'cloud_a', 'cloud_b', 'cloud_c', 'cloud_d', 'cloud_e', 'cloud_f', 'horizon_isle_a', 'horizon_isle_b', 'horizon_isle_c', 'horizon_isle_d', 'sky_isle', 'horizon_window'];
+/** the deferred sky art (assets/manifest.js deferred: true): the sprites with a file, and the star field */
+const SKY_ART = ['stars', ...SPRITE_KEYS.filter((k) => k !== 'horizon_window')];
 export const KIND = { sun: 0, moon: 1, cloud: 2, cirrus: 3, isle: 4, skyIsle: 5, moteLight: 6 };
 // bound until Sky.upload(renderer) swaps the real textures in (after the title: they stay out of the boot-to-title time)
 const EMPTY = (() => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; })();
@@ -377,8 +379,49 @@ const SPRITE_FS = /* glsl */`
     gl_FragColor = vec4( c, a * ( 1.0 - vAdd ) );
   }`;
 
+/** which sky sprites have their painted art now ('1' per SPRITE_KEYS entry with a decoded image) */
+const artSig = () => SPRITE_KEYS.map((k) => { const t = Assets.billboards[k], im = t && t.image; return im && im.width > 0 && im.height > 0 ? 1 : 0; }).join('');
+
 class SkySprites {
   constructor(scene, sky) {
+    const geo = this.layout();
+    this.u = {
+      tAtlas: { value: EMPTY }, uTime: U.uTime, uCamY: { value: 0 }, uPeaksAz: { value: 2.0 }, uMoonRot: { value: 0 }, uSkyR: { value: TA.skyR },
+      uSunVis: { value: new THREE.Vector3(0, 1, 0) }, uMoonVis: { value: new THREE.Vector3(0, -1, 0) },
+      uSunCol: { value: new THREE.Vector4(1, 1, 1, 1) }, uMoonCol: { value: new THREE.Vector4(1, 1, 1, 0) },
+      uCloudCol: { value: new THREE.Vector4(1, 1, 1, 1) }, uIsleCol: { value: new THREE.Vector4(1, 1, 1, 1) },
+      uSunMoonW: { value: new THREE.Vector2(TA.sunSize, TA.moonSize) },
+      uMote: { value: new THREE.Vector4(0, 0, 0, 0) },
+      atmoSkyA: { value: ATMO.A }, atmoSkyB: { value: ATMO.B },
+    };
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: this.u, vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, transparent: true, depthWrite: false, depthTest: true, fog: false, toneMapped: false, side: THREE.DoubleSide,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+    });
+    this.mesh = new THREE.Mesh(geo, this.mat);
+    this.mesh.name = 'skySprites';
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = -9;
+    this.mesh.userData.cull = { dist: Infinity };
+    this.mesh.matrixAutoUpdate = false;   // at the origin: the vertex shader places every quad around the camera
+    scene.add(this.mesh);
+  }
+  /** the painted art changed since the atlas was built (deferred sky art landed after the boot) */
+  get stale() { return artSig() !== this.sig; }
+  /** the atlas and the quads again from the art there is now (same material and uniforms: no new program); the old
+   *  atlas texture and geometry are freed (the empty texture is bound until the caller binds the new one) → the new
+   *  atlas texture */
+  rebuild() {
+    const oldTex = this.atlas.tex, oldGeo = this.mesh.geometry;
+    this.mesh.geometry = this.layout();
+    oldGeo.dispose();
+    if (this.u.tAtlas.value === oldTex) this.u.tAtlas.value = EMPTY;   // (the caller uploads and binds the new one)
+    oldTex.dispose();
+    return this.atlas.tex;
+  }
+  /** the atlas (this.atlas) and the quad list (this.list, this.isle) from the art there is now → their geometry */
+  layout() {
+    this.sig = artSig();
     this.atlas = buildSkyAtlas();
     const C = this.atlas.cells, r = rng(20261115), list = [];
     const add = (key, kind, o) => { const cell = C[key]; if (!cell) return; list.push({ key, kind, cell, ...o }); };
@@ -434,26 +477,7 @@ class SkySprites {
     geo.setAttribute('a2', new THREE.BufferAttribute(a2, 4));
     geo.setAttribute('a3', new THREE.BufferAttribute(a3, 2));
     geo.setIndex(idx);
-    this.u = {
-      tAtlas: { value: EMPTY }, uTime: U.uTime, uCamY: { value: 0 }, uPeaksAz: { value: 2.0 }, uMoonRot: { value: 0 }, uSkyR: { value: TA.skyR },
-      uSunVis: { value: new THREE.Vector3(0, 1, 0) }, uMoonVis: { value: new THREE.Vector3(0, -1, 0) },
-      uSunCol: { value: new THREE.Vector4(1, 1, 1, 1) }, uMoonCol: { value: new THREE.Vector4(1, 1, 1, 0) },
-      uCloudCol: { value: new THREE.Vector4(1, 1, 1, 1) }, uIsleCol: { value: new THREE.Vector4(1, 1, 1, 1) },
-      uSunMoonW: { value: new THREE.Vector2(TA.sunSize, TA.moonSize) },
-      uMote: { value: new THREE.Vector4(0, 0, 0, 0) },
-      atmoSkyA: { value: ATMO.A }, atmoSkyB: { value: ATMO.B },
-    };
-    this.mat = new THREE.ShaderMaterial({
-      uniforms: this.u, vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, transparent: true, depthWrite: false, depthTest: true, fog: false, toneMapped: false, side: THREE.DoubleSide,
-      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-    });
-    this.mesh = new THREE.Mesh(geo, this.mat);
-    this.mesh.name = 'skySprites';
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = -9;
-    this.mesh.userData.cull = { dist: Infinity };
-    this.mesh.matrixAutoUpdate = false;   // at the origin: the vertex shader places every quad around the camera
-    scene.add(this.mesh);
+    return geo;
   }
   count(kind) { return this.list.filter((s) => s.kind === kind).length; }
 }
@@ -532,6 +556,8 @@ export class Sky {
     // dome (its own layer: depth 1, no depth writes, drawn first)
     const stars = Assets.textures.stars || null;
     this.late = [];          // [uniform, texture, flag uniform]: uploaded by upload() once the title is up
+    this.bound = false;      // upload() ran: later art (refreshArt) is uploaded and bound at once
+    this.starsTex = stars;
     this.domeMat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
       uniforms: { tStars: { value: EMPTY }, uHasStars: { value: 0 }, uStarTile: { value: TA.starTile }, uStars: { value: 0 }, uTime: U.uTime, uCurtain: { value: 0 }, atmoSkyA: { value: ATMO.A }, atmoSkyB: { value: ATMO.B } },
@@ -606,9 +632,33 @@ export class Sky {
   /** upload the sky textures held back at boot (the star field, the 2048 × 1024 sprite atlas: ≈ 70–150 ms here) and
    *  bind them; wp8-atmo calls it once the title is up (and before the first play frame at the latest). → done */
   upload(renderer) {
+    this.renderer = renderer;
+    this.bound = true;
+    this.refreshArt();
+    // the sky art is deferred (assets/manifest.js: loaded after the title): once every key has landed or failed, the
+    // atlas is built again with it (and the star field bound)
+    const keys = SKY_ART.filter((k) => Assets.entry(k === 'stars' ? 'textures' : 'billboards', k) && !(Assets.textures[k] || Assets.billboards[k]));
+    if (keys.length && Assets.loadDeferred) Assets.loadDeferred(keys).then(() => this.refreshArt(), () => this.refreshArt());
+    return true;
+  }
+  /** take the sky art that arrived since the boot: the star field, and the sprite atlas built again if a painted sprite
+   *  is new (SkySprites.rebuild: the same material). Uploaded and bound at once after upload(), else held for it */
+  refreshArt() {
+    const st = Assets.textures.stars || null, du = this.domeMat.uniforms;
+    if (st && st !== this.starsTex) {
+      this.starsTex = st;
+      this.late = this.late.filter(([u]) => u !== du.tStars);
+      this.late.push([du.tStars, st, du.uHasStars]);
+    }
+    if (this.sprites.stale) {
+      const su = this.sprites.u.tAtlas, tex = this.sprites.rebuild();
+      this.late = this.late.filter(([u]) => u !== su);
+      this.late.push([su, tex, null]);
+    }
+    if (!this.bound) return;
+    const renderer = this.renderer;
     for (const [u, tex, flag] of this.late) { try { if (renderer) renderer.initTexture(tex); } catch (e) { /* bound below: uploads on first use */ } u.value = tex; if (flag) flag.value = 1; }
     this.late.length = 0;
-    return true;
   }
   get uploaded() { return this.late.length === 0; }
   /** one 2048² map (1024² on quality low, RULINGS); box half-size E */

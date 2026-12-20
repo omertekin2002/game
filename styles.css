@@ -795,7 +795,10 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #title .logo .l1 .s { color: #b9f07a; }
 #title .logo .l2 { font-size: clamp(15px, 1.8vw, 22px); color: #fff3d0; text-shadow: 0 2px 0 #7a4b2a, 0 0 6px #7a4b2a; margin-top: 4px; }
 @keyframes logobob { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-8px) rotate(1deg); } }
-#title .menu { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); }
+#title .menu { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); transition: opacity 0.5s; }
+/* the boot (ui.js bootTitle): the painting and the logo show while the island is made; the menu and the device line
+   wait for the title (showTitle), and the loading card is only its strip along the bottom (#loading.ontitle) */
+#title.boot .menu, #title.boot .foot { opacity: 0; visibility: hidden; }
 #title .menu .btn[data-a="settings"] { font-size: 17px; padding: 6px 20px; min-width: 180px; }
 /* the device line sits bottom-left: the painted sword hand fills the bottom-right corner of the title art. A soft dark
    chip (the shade's brown) keeps it readable over whatever part of the painting a given aspect ratio puts there */
@@ -826,6 +829,11 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #loading .sprout b:last-child { left: 9px; transform: scaleX(-1) rotate(-10deg); }
 #loading .ls { font-size: 16px; color: var(--brown); font-weight: 600; }
 #loading .tip { margin-top: 10px; font-size: 16px; color: var(--ink); min-height: 22px; background: rgba(255,246,226,0.8); border-radius: 12px; padding: 4px 12px; display: inline-block; }
+#loading.ontitle { background: none; place-items: end center; }
+#loading.ontitle :is(.lbg, .lveil, .lt) { display: none; }
+#loading.ontitle .lstack { padding: 0 16px calc(5vh + var(--sb, 0px)); }
+#loading.ontitle .bar { margin-top: 0; }
+#loading.ontitle .ls { color: #fff8e6; text-shadow: 0 1px 2px rgba(0,0,0,0.6), 0 0 6px #7a4b2a; }
 
 /* ======================================================================= pointer lock veil, debug */
 #veil { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(42, 26, 18, 0.25); pointer-events: auto; cursor: pointer; }

@@ -11,7 +11,7 @@ import { World } from './world.js';
 import { CellGrid } from './world-collide.js';
 import { Noise, RNG } from './util.js';
 import { REGIONS } from './data.js';
-import { buildMapCanvas } from './terrain.js';
+import { buildMapCanvas, seedNoiseGrain } from './terrain.js';
 import { buildWorldView } from './world-view.js';
 import { installPropModels } from './props.js';
 import { Sky } from './sky.js';
@@ -44,8 +44,9 @@ function softwareGl(renderer) {
 
 /** home's World for `seed` (Wave 3): generated off the main thread by js/world-worker.js, which also keeps it in
  *  IndexedDB and reads it back on the next boot (?nocache=1 skips the cache), so worldgen runs on another core while the
- *  assets load and decode. Without a worker (?noworker=1), or when it fails or takes over 30 s, the main thread
- *  generates it as before (generateRealm + attachPost) → World */
+ *  assets load and decode. The worker also computes the terrain's noise and grain bytes (terrain.js seedNoiseGrain).
+ *  Without a worker (?noworker=1), or when it fails or takes over 30 s, the main thread generates it as before
+ *  (generateRealm + attachPost; terrain.js then computes the noise and grain itself) → World */
 function homeWorld(seed) {
   const q = location.search;
   const here = () => { const w = generateRealm('home', { seed }); attachPost(w); w._src = 'main'; return w; };
@@ -59,17 +60,21 @@ function homeWorld(seed) {
       try { if (wk) wk.terminate(); } catch (e) { /* gone */ }
       out(null);
     };
-    try { wk = new Worker(new URL('./world-worker.js', import.meta.url), { type: 'module' }); } catch (e) { fail(e); return; }
+    // the Pages build (tools/build-pages.mjs) bundles the worker and defines STARSEED_BUNDLE; local dev runs the source
+    const file = typeof STARSEED_BUNDLE !== 'undefined' ? './world-worker.bundle.js' : './world-worker.js';
+    try { wk = new Worker(new URL(file, import.meta.url), { type: 'module' }); } catch (e) { fail(e); return; }
     timer = setTimeout(() => fail('no world after 30 s'), 30000);
     // (after the World arrives the worker may still be writing it to IndexedDB: it closes itself when done)
     wk.onmessage = (e) => {
       const d = e.data || {};
       if (!d.world) { fail(d.error || 'no world'); return; }
+      // the terrain's noise / grain bytes came along: terrain.js makes its shared textures from them
+      if (d.detail) { try { seedNoiseGrain(d.detail.noise, d.detail.grain); } catch (err) { /* computed here instead */ } }
       try { out(hydrateWorld(d.world, d.src)); } catch (err) { fail(err); }
     };
     wk.onerror = (e) => { if (e && e.preventDefault) e.preventDefault(); fail((e && e.message) || 'worker error'); };
     wk.onmessageerror = () => fail('message could not be read');
-    wk.postMessage({ seed, cache: !/[?&]nocache=1/.test(q) && typeof indexedDB !== 'undefined' });
+    wk.postMessage({ seed, cache: !/[?&]nocache=1/.test(q) && typeof indexedDB !== 'undefined', detail: true });
   }).then((w) => w || nextFrame().then(here));
 }
 /** a structured-clone World (worker / IndexedDB) made whole again: the class prototypes come back (World, the collider
@@ -140,6 +145,9 @@ async function boot() {
     console.assert(world.unreachable.length === 0, '[Starseed] unreachable targets', world.unreachable);
   }
   await loadP;
+  // the deferred models (the bloom tree, the guardians: assets/manifest.js) load now, behind the scene build and the
+  // warm-up; what is built before one lands takes it when it does (Assets.onModel)
+  const modelsP = Assets.loadModels();
   installPropModels(Assets.gltf);
   ui.setLoading(0.72, 'Planting trees...');
   const { terrain, water, scenery } = buildWorldView(world, scene);   // each with its dispose() (S-019)
@@ -156,7 +164,9 @@ async function boot() {
   const input = new Input(canvas, uiRoot, lock);
   G.input = input;
   const view = new ViewController({ camera, renderer, settings });
-  ui.setMap((world.mapCanvas = buildMapCanvas(world)), world);   // kept on the World: a realm swap back home reuses it (S-021)
+  // the map image is made after the title is up (idle below), or at the first map / minimap draw if play comes first;
+  // kept on the World: a realm swap back home reuses it (S-021)
+  ui.setMap(() => world.mapCanvas || (world.mapCanvas = buildMapCanvas(world)), world);
   const clock = new Clock();
   clock.manual = /[?&]fixed=1/.test(query);
   G.clock = clock;
@@ -220,6 +230,7 @@ async function boot() {
   let late = null;
   if (swGl) {
     ui.setLoading(0.97, 'Brewing potions...');
+    await modelsP;   // (the warm guardians compile their models' programs, not the procedural rigs')
     late = perfMod.warmLate(renderer, scene, camera, { ...lateOpts, sync: true });
   }
   // the last boot frame stays on the canvas behind the fading title (nothing draws there): redraw it with the view's own
@@ -246,6 +257,10 @@ async function boot() {
   ui.hideLoading();
   game.showTitle();
   const deferred = Assets.loadDeferred();   // HD / deferred textures after the title is up (Assets.onTex listeners swap them in)
+  // the map image (a pixel pass over the whole island) once the browser is idle behind the title (ui.ensureMap: at once
+  // if play needs it first)
+  const idle = window.requestIdleCallback ? (fn) => window.requestIdleCallback(fn, { timeout: 2000 }) : (fn) => setTimeout(fn, 200);
+  idle(() => { try { ui.ensureMap(); } catch (e) { /* made at the first map draw */ } });
   if (!swGl) {
     late = perfMod.warmLate(renderer, scene, camera, {
       ...lateOpts,
