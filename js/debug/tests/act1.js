@@ -530,8 +530,9 @@ export default function register(suite) {
         if (fam.heal) row.heal = healCalls(game);
         return row;
       };
-      const rows = [];
+      const rows = [], wasSpawnT = game.spawnT;
       D.setTime(12); D.freezeTime(true); D.freezeAI(true);
+      game.spawnT = Infinity;   // no enemy spawns while measuring (js/spawn.js: one try every 1.3 s, frozen AI or not)
       try {
         for (const L of perfLocations(W).filter((l) => l.name === 'village' || l.arena || HEAL_AT.includes(l.name) || THORN_AT.includes(l.name))) {
           const fam = { boughs: L.name === 'village' || !!L.arena, heal: HEAL_AT.includes(L.name), thorns: THORN_AT.includes(L.name) };
@@ -548,7 +549,7 @@ export default function register(suite) {
         D.teleport(cairn.x + Math.sin(a) * r, cairn.z + Math.cos(a) * r, a, 0); t.clearEnemies(); t.frames(10);
         D.look(a + Math.PI, 0); t.frames(3); rows.push(measure('summit-cairn', { heal: true }));
         D.lookAt(sp.x, sp.y + 0.5, sp.z); t.frames(3); rows.push(measure('summit-spring', { heal: true }));
-      } finally { D.freezeTime(false); D.freezeAI(false); if (game.fight) game.endFight(true); }
+      } finally { game.spawnT = wasSpawnT; D.freezeTime(false); D.freezeAI(false); if (game.fight) game.endFight(true); }
       t.note('views', rows);
       const over = (r) => (r.boughs || 0) > 4 || (!!r.thorns && r.thorns.d > 4) || (!!r.heal && r.heal.d > 4);
       t.ok(!rows.some(over), 'every view: at most +4 main-pass calls per family', rows.filter(over));

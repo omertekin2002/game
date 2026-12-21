@@ -66,11 +66,11 @@ const memOf = (game) => ({ geometries: game.renderer.info.memory.geometries, tex
 /** tests/lib/world-print.js (outside the site: the URL is built, so the Pages build's import scan leaves it alone) */
 const printLib = () => import(new URL('../../../tests/lib/world-print.js', import.meta.url).href);
 /** frames (and real time for the loading card's paint) until no realm swap or fade is running → frames run */
-async function settleSwap(t, max = 20000) {
-  const { game } = t;
+async function settleSwap(t, max = 2000) {
+  const { game } = t, t0 = performance.now();
   let n = 0;
-  for (let i = 0; i < max && (game.realms.busy || game.trans); i++) {
-    if (game.trans && game.trans.phase !== 'hold') { t.frames(1); n++; } else await new Promise((r) => setTimeout(r, 0));
+  while (n < max && (game.realms.busy || game.trans) && performance.now() - t0 < 600_000) {
+    if (game.trans && game.trans.phase !== 'hold') { t.frames(1); n++; } else await new Promise((r) => setTimeout(r, 16));
   }
   return n;
 }

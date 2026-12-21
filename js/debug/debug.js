@@ -402,9 +402,12 @@ export const DebugMixin = {
         const p = game.realms.enter(id, spawn, 'debug').finally(() => { done = true; });
         if (game.clock.manual) {
           await Promise.resolve();
-          for (let i = 0; !done && i < 20000; i++) {
-            if (game.trans && game.trans.phase !== 'hold') game.runFrame(1 / 60, true, false);
-            else await new Promise((r) => setTimeout(r, 0));
+          // only count ticked fade frames against the cap (waiting on rAF/assets during `hold` yields at 16 ms so it
+          // neither starves rAF on slow software WebGL nor exhausts the loop before fadeIn starts)
+          const t0 = performance.now();
+          for (let frames = 0; !done && frames < 2000 && performance.now() - t0 < 600_000;) {
+            if (game.trans && game.trans.phase !== 'hold') { game.runFrame(1 / 60, true, false); frames++; }
+            else await new Promise((r) => setTimeout(r, 16));
           }
         }
         const r = await p;
