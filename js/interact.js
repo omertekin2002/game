@@ -13,7 +13,7 @@ import { seedBuilt, heartContainerBuilt } from './models.js';
 import { rand, pick, len2, LAYER, setLayer } from './util.js';
 import { EV } from './events.js';
 import { thornCut } from './gates.js';
-import { portalState } from './portals.js';
+import { portalState, doorPortal, doorSeen } from './portals.js';
 import { HOME_REALM } from './save.js';
 import { afterTalk, introLines, pick as pickDialogue, textOf } from './dialogue.js';
 import { t as text } from './text/index.js';
@@ -198,7 +198,11 @@ export const InteractMixin = {
     switch (t.kind === 'reason' || t.kind === 'pouch' ? t.kind : o.kind) {
       case 'reason': { const r = reasonFor(o); if (r) { sfx('talk'); this.ui.say([r.text], {}); } break; }   // a Catcher's reason: no flag, no gems
       case 'sign': sfx('talk'); this.ui.say(o.lines, { name: 'Sign' }); break;
-      case 'door': sfx('door'); this.ui.say(o.lines, {}); break;
+      case 'door':
+        sfx('door'); this.ui.say(o.lines, {});
+        // S-054: a house door whose portal is offered: its line was heard, so from the next Use on it is the portal
+        if (doorPortal(o, this.S, this.talkCtx())) { this.S.flags[doorSeen(o.n)] = true; this.save(true); }
+        break;
       case 'well': sfx('splash'); this.ui.say(o.lines, {}); break;
       case 'harp':
       case 'gardenbell': this.cloudbell.use(o); break;
@@ -225,7 +229,9 @@ export const InteractMixin = {
       this.ui.say([p.locked.say], {});
       return;
     }
-    if (this.realms) this.realms.usePortal(p);
+    if (!this.realms) return;
+    if (p.door != null && !this.realms.refuse()) sfx('door');   // (a refused swap, in mid-air say, opens nothing)
+    this.realms.usePortal(p);
   },
   /** the ctx dialogue conditions read (js/cond.js in:, tod:, hour): the save's realm, the current region (at home a
    *  REGIONS index, -1 before the first region check; elsewhere the region's id in the world's own table, S-027, or null)

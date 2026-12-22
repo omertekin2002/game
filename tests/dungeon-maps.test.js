@@ -1,5 +1,5 @@
 // The dungeon map test (S-049; docs/roadmap/bible/dungeons.md §8.1, decision 28): every data module in
-// js/realms/dungeons/ and js/realms/hollows/ compiles and solves, and each level whose dungeon has a ```map <id>
+// js/realms/dungeons/, js/realms/hollows/ and js/realms/interiors/ (S-054) compiles and solves, and each level whose dungeon has a ```map <id>
 // <level>``` block in the bible is that block line for line (a level may opt out with `mapFromBible: false` and a
 // `reason`). Test and interior realms (sandbox_*, nook) have no block and are only compiled and solved. A missing
 // directory is zero files. Run with `bun test`.
@@ -10,7 +10,7 @@ import { compile, solve } from '../js/realms/dungeon-compile.js';
 import { mapBlocks } from './lib/bible-maps.js';
 
 const ROOT = join(import.meta.dir, '..'), BIBLE = join(ROOT, 'docs/roadmap/bible/dungeons.md');
-const DIRS = ['js/realms/dungeons', 'js/realms/hollows'];
+const DIRS = ['js/realms/dungeons', 'js/realms/hollows', 'js/realms/interiors'];
 const FILES = DIRS.flatMap((d) => (existsSync(join(ROOT, d)) ? readdirSync(join(ROOT, d)).filter((f) => f.endsWith('.js')).sort().map((f) => `${d}/${f}`) : []));
 const BLOCKS = existsSync(BIBLE) ? mapBlocks(readFileSync(BIBLE, 'utf8')) : [];
 

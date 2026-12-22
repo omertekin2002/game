@@ -75,6 +75,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/realms/index.js`, `js/realms/world-realm.js`, `js/realms/recipes/*.js` | the realm registry (S-018, `docs/roadmap/bible/systems.md#realm-registry`): `REALMS` (pure data), `generateRealm(id, o)`, `decorateHome`, `RealmWorld` (a `World` built by a recipe pipeline), `RECIPES`; the hidden 96 m debug `sandbox` recipe. Main boots through `generateRealm('home', { seed })` (unit-tested in `tests/realms.test.js`; frozen prints in `tests/fixtures/realm-prints/<id>.json`, written by `tools/realm-print.mjs`) | §9a |
 | `js/realms/manager.js`, `js/realms/place.js` | the realm swap (S-021, `docs/roadmap/bible/systems.md#realm-swap`): `RealmManager` (`game.realms`, `G.realms`): `enter(id, spawnId, how)` and its refusals, the resident parent, `afterSession`, `homeNow`, `last`; `place.js` (pure, `tests/realm-swap.test.js`): `walkableNear`, `savedRealm`, `bootRealm`, `realmSave` | §9a |
 | `js/portals.js`, `js/portals-mod.js`, `js/content/portals.js` | portals (S-026, `docs/roadmap/bible/systems.md#portals`): `portalState(p, S, ctx)` → `hidden` / `locked` / `open`, `portalDest`, the debug force and `showHidden` (pure; unit-tested in `tests/portals.test.js`); module `portals` (the walk-in check each fixed step and first sight each frame, both in `RealmManager`; `G.debug.portals`); `HOME_PORTALS`, the home portal table `placePortals` places (content lint in `tests/content.test.js`) | §9.2, §9a |
+| `js/realms/recipes/interior.js`, `js/realms/interiors/*.js`, `js/props-interior-home.js` | home interiors (S-054, `docs/roadmap/bible/atlas-home.md#interiors`): `InteriorWorld` (a `DungeonWorld` with furniture), `INTERIOR_DATA`, `FURNITURE` (footprints and boxes; pure), `PALETTES.home_interior`; one data file per interior (`sandbox_cottage`); the house furniture, walls, ceiling and windows the interior kit draws (`HOME_PIECES`) (`tests/interior-realm.test.js`) | §9a.8 |
 | `js/realms/palettes.js`, `js/realms/fallbacks.js` | the realm palettes (S-027, `docs/roadmap/bible/art-audio.md#palettes`): `PALETTES`, `paletteOf`, `skyFrom`, `cloudFrom`, `fogOf`, `waterOf`, `HOME_LAYERS` (pure; `tests/palettes.test.js`); every manifest key's fallback code `FALLBACKS` (S-029b; `tests/assets.test.js`) | §9a.7, §14.1 |
 | `js/world-view.js` | the world's GPU view (S-019): `buildWorldView(W, scene)` → `{ terrain, water, scenery }` (main boots through it), `rebuildWorldView(game, o)`: disposes all three (`buildTerrain` / `buildWater` → `{ …, dispose() }`, `Scenery.dispose()`: what each build made, recorded with `own()`; shared materials and cached models stay), builds them again from the same World and hands them to `game.setWorld` (S-020: the core's world-bound state and, unless `o.modules === false`, every module's `onWorld` rebuild), then the WP7 warm-up; `G.debug.world.rebuild(o)` | §9a |
 | `js/world-post.js` | `attachPost(W)`: post-pass solids become colliders after generation (`POST_LISTS`) | §9.5 |
@@ -565,7 +566,9 @@ gate catches one that does not.
 | `views [4 × { x, z, yaw, pitch }]` | the 4 fixed views the `realm` suite's budget gate measures in both cameras (home's are four WP7 perf views, `perfLocations` in `js/perf/locations.js`) |
 | `tod` | optional: a number 0-1 renders the realm frozen at that hour (`game.realmTod`) and holds `S.tod` (leaving resumes the global clock where it was) |
 
-Shipped: `home` and the hidden debug `sandbox` (96 m, seed 9001, `parent: 'home'`, spawns `centre`, `north`, `east`).
+Shipped: `home` and the hidden debug `sandbox` (96 m, seed 9001, `parent: 'home'`, spawns `centre`, `north`, `east`, and `cottage` at its
+house front, S-054), with its debug children `sandbox_dungeon` (S-050) and `sandbox_cottage` (S-054), and `sandbox_gates`
+(S-048).
 
 `generateRealm(id, o)` → a World: home is `decorateHome(generateWorld(o.seed ?? R.seed, o))` (adds `realm`, `spawns`,
 `portals`; prints byte-identical to `generateWorld(7151)`); any other realm is `new RECIPES[R.recipe](R, o)` then
@@ -585,7 +588,7 @@ generation-only arrays dropped, as on home (§9.5). A recipe draws only from `W.
    `terrain` and `places`), then `RECIPES.<recipe> = <Name>World`. Import the file from `js/realms/index.js`.
 2. Its `REALMS` entry with every field above, `hidden: true`, and its 4 `views` on reachable land.
 3. Freeze its prints: `bun tools/realm-print.mjs <id>` writes `tests/fixtures/realm-prints/<id>.json` (`realmPrint` in
-   `tests/lib/world-print.js`); `--check` compares. Once written, only post-passes on their own RNG add to it
+   `tests/lib/world-print.js`, `dungeonPrint` for a compiled map); `--check` compares. Once written, only post-passes on their own RNG add to it
    (`systems.md#realm-kinds`).
 4. Unit tests in `tests/realms.test.js`: the registry test covers the entry; add the realm's own shape, determinism,
    prints, reachability (no `unreachable`, every spawn walked and reached) and `genMs` checks, as the sandbox's.
@@ -605,7 +608,7 @@ generation-only arrays dropped, as on home (§9.5). A recipe draws only from `W.
 - **Rebuild in place** (`rebuildWorldView`, `G.debug.world.rebuild()`): the same World, a new view, every `onWorld`
   again, then the WP7 warm-up; `renderer.info.memory` must come back within ± 2 (the `realm` suite runs it 3 times).
 - **The resident set**: at most two realms, the active one and its parent. Entering a realm whose `parent` is the realm
-  Pip leaves keeps that one: its terrain group, water mesh and Scenery root are taken **out of the scene** (not hidden,
+  Pip leaves, or an interior by a door (S-054, 9a.6: whichever realm the door is in), keeps that one: its terrain group, water mesh and Scenery root are taken **out of the scene** (not hidden,
   so no traversal sees them: the WP7 culler and light scans, the atmosphere's water lookup, warm-ups) and the World
   stays in `game.realms.resident`. Two costly module parts also keep their build: wp9-world's dressing
   (`stashBuild`) and the villagers (`W.keptNpcs`); the Great Tree's collider fit is not redone for the same tree.
@@ -633,7 +636,7 @@ The steps (`systems.md#realm-swap`):
 8. Pip placed at the spawn on walkable ground (`walkableNear`, ≤ 6 m), facing it (Continue: his saved spot when it is
    walkable and outside an arena); save again, now in the new realm.
 9. Fade in 0.35 s; the arrival card (home: its region card; another realm: its name); `EV.REALM { id, prev, spawn,
-   how }` (`how`: `debug`, `boot`, `continue`, `portal`).
+   how }` (`how`: `debug`, `boot`, `continue`, `portal`, `door`, `skyride`).
 
 `realms.last = { id, prev, ms, genMs, buildMs, worldMs, warmMs }`: `ms` the swap's own work (steps 3-8, not the fades
 or the card's frame), `buildMs` the build, `setWorld` and warm-up (`worldMs`, `warmMs` its parts); logged under
@@ -672,6 +675,15 @@ hidden-realm rule, `to` replaces the destination; page session only, never saved
 systems.md registry ids, `PLANNED_REALMS`) are linted in `tests/content.test.js`. The sandbox's `sandbox:home` (a
 walk-in portal at (0, 8) to home's `tree`, back `centre`) replaced S-021's `portal-debug` interactable.
 
+**Doors** (S-054). A record with `door` set is a door: a house door of home's by its index (`placePortals` rows anchored
+on `door:<n>`; `0`-`4`, the same `n` its `W.interact` record carries, its `DOOR_LINES` index), or `true` for any other (an
+interior's way out, the sandbox's house front). `DOOR_PORTALS` maps a house door's index to its record, filled from the
+active world on every `onWorld` (`fillDoorPortals`). While `doorPortal(it, S, ctx)` is null (the portal hidden: every home
+door today) the door is as shipped. Once it is offered, the first Use still says the door's own line and sets
+`seen:door:<n>`; after that the portal takes the door's place. `usePortal` through a door passes `how: 'door'`, and into an
+interior also `{ from: { realm, spawn: p.back } }`: the realm left stays resident and the interior's `<id>:exit` portal is
+pointed at that door's back spawn (after a Continue inside, at the data's `exit`).
+
 **Home's portal records** are the post-pass `placePortals` (§9.2 `W.portalAnchors`; pass row 3 of
 `atlas-home.md#passes`, its own stream `new RNG(7151 * 61 + 11)`, of which only the root-gate draws). They come from
 `HOME_PORTALS` in `js/content/portals.js`, append-only (the row's index is its place in `W.portalAnchors`), with the
@@ -709,6 +721,32 @@ music and ambience are its own `tracks` and `beds` (9a.2), so a new land changes
 - **To add a realm's look and sound**: its `PALETTES` row (the bible's palette table, in its own form), `palette:` on
   its `REALMS` entry, its texture keys in the manifest tagged `realm: '<id>'` (§14.1, its bundle), its `tracks` /
   `beds`, then `bun test tests/palettes.test.js tests/audio.test.js` and the `realm` suite (fog applied, budgets).
+
+**9a.8 Home interiors** (S-054; bible `atlas-home.md#interiors`). `kind: 'interior'`, `recipe: 'interior'`, `data` a key of
+`INTERIOR_DATA`: a tile map in the dungeon format with `kind: 'interior'`, built by `InteriorWorld extends DungeonWorld`,
+so the compiler, the room camera, the kit, the map card and the puzzle entities are the dungeons' own. What differs:
+- **Letters**: `w` a wall tile with a window (an entity, `<room>:w<n>`), `u` a door to a deck spawn (a wall until its
+  entity has `to: { realm, spawn }`, then an exit), `O` a solid prop (a 1.8 m box; draws `piece`, default `crate`). An
+  interior with `spawns`, `e` or `M` does not compile, and `regions[].max` is 0.
+- **Clock and light**: no `tod`, so `S.tod` runs. `PALETTES.home_interior`: fog 6-60 m, far plane 120 m, `hemi`
+  `{ sky, ground, full, fill, fillK, night }` (the ambient colour mixed into both ends; × `night` at night), `floor` (the
+  boards' tint), track `nook` and bed `nook` (both core, `js/audio.js`). No fireflies or petals (`updateAmbient`).
+- **Furniture**: `data.furniture: [{ piece, at: [col, row], off: [x, z] m, rot: degrees, wall }]` (`wall`: its back on that
+  wall tile's inner face) → `W.furniture`, a `dprop` box collider per solid piece (`FURNITURE`), and
+  `clearAt(x, z)`, which keeps the spots Pip is put down on (`standable`, `js/realms/place.js`: arrivals, Continue) 0.3 m
+  out of them. `walkable()` stays the compiled floor: his steps meet the boxes and slide along them (a margin in the walk
+  gate stops him dead at a corner). `home_fireplace` is also a `W.lamps` record (`light`, `halo` heights,
+  `power`).
+- **View**: `layoutDungeon` places `home_wall`, `home_ceiling` (at `HOME_CEIL`, 3 m: give each room `ceil: 3`),
+  `home_window` and a shut `door_leaf` in the way out, whose collider is solid. The window card is a canvas with a day and a
+  night half: `kit.setNight` at `TOD_EDGES` (19:48 and 04:36). The fire card's glow flickers 0.6-0.9 (`FIRE_GLOW`).
+- **Saves**: Pip's own spot (not in `ENTRANCE_KINDS`), and the rooms visited in `S.dungeons[<id>]` for the map card (which
+  shows no legend in a house).
+
+**To add one**: `js/realms/interiors/<id>.js`, a row in `INTERIOR_DATA`, a `REALMS` entry (`palette: 'home_interior'`, no
+`tod`, 4 views), its prints (`bun tools/realm-print.mjs <id>`), and its door's portal. New furniture: a row in `FURNITURE`,
+a builder and a `HOME_PIECES` row (≤ 600 tris, ≤ 24 types a realm), a commented `models` slot and its `FALLBACKS` row.
+`recipes/*.js` must not import `js/realms/index.js` (it imports them all): `REGISTRY.realms` (`world-realm.js`) is the table.
 
 ## 10. Actors and combat — detail: [WP4](wp/WP4.md), [WP5](wp/WP5.md)
 

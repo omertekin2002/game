@@ -7,15 +7,18 @@ const num = (v) => (v != null && v !== '' && Number.isFinite(+v) ? +v : null);
 /** realm kinds whose save stores the entrance spawn, not Pip's spot (bible: dungeons and Hollows restart at the door) */
 export const ENTRANCE_KINDS = new Set(['dungeon', 'hollow']);
 
-/** (x, z) when it is walkable on W, else the nearest walkable point within maxR m (rings every `step` m, each ring
+/** may Pip be put down at (x, z) on W: walkable, and clear of an interior's furniture (W.clearAt, S-054) */
+export const standable = (W, x, z) => W.walkable(x, z) && (!W.clearAt || W.clearAt(x, z));
+
+/** (x, z) when it is standable on W, else the nearest standable point within maxR m (rings every `step` m, each ring
  *  walked clockwise from +Z), else null */
 export function walkableNear(W, x, z, maxR = 6, step = 0.5) {
-  if (W.walkable(x, z)) return { x, z };
+  if (standable(W, x, z)) return { x, z };
   for (let r = step; r <= maxR + 1e-9; r += step) {
     const n = Math.max(8, Math.ceil((TAU * r) / step));
     for (let k = 0; k < n; k++) {
       const a = (k / n) * TAU, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r;
-      if (W.walkable(px, pz)) return { x: px, z: pz };
+      if (standable(W, px, pz)) return { x: px, z: pz };
     }
   }
   return null;

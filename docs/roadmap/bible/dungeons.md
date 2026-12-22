@@ -134,6 +134,9 @@ Rules of the format:
 | `?` | sign | `[E] Read · Sign`; text in the room notes |
 | `!` | beacon or great lamp | the land's beacon in the Warden's room; `[E] Kindle · Beacon` with the Glowbud Lantern after the Warden is calmed ([systems.md](./systems.md#beacons)) |
 
+A home interior (`kind: 'interior'`) gives three of these letters its own meaning: `w` a window in the wall, `u` a door to
+a deck spawn, `O` a solid prop ([atlas-home.md#interiors](./atlas-home.md#interiors), S-054).
+
 Extension glyphs (each dungeon declares only the ones it uses, with the meanings in its section): lowercase
 `a d f g h i j m n o q u v x y z` and uppercase `A E F G J N Q R S T U V W Y Z`, plus `,` `;` `<` `>` `/` `\` `{`
 `}`. An extension glyph means the same thing in every dungeon that uses it **where this file says so in the

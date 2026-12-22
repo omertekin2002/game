@@ -74,7 +74,7 @@ describe('realmSave (game.saveData)', () => {
 describe('the sandbox for the swap', () => {
   const W = generateRealm('sandbox');
   test('its spawns are named (the dizzy toast)', () => {
-    expect(Object.fromEntries(Object.entries(W.spawns).map(([k, s]) => [k, s.name]))).toEqual({ centre: 'centre stone', north: 'north stone', east: 'east stone' });
+    expect(Object.fromEntries(Object.entries(W.spawns).map(([k, s]) => [k, s.name]))).toEqual({ centre: 'centre stone', north: 'north stone', east: 'east stone', cottage: 'cottage door' });
   });
   test('its way home is a walk-in portal record (S-026), on walkable reached ground, with no interactable', () => {
     expect(W.interact.some((it) => /portal/.test(it.kind))).toBe(false);

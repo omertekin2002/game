@@ -2085,7 +2085,7 @@ ambWaterfall: function (t) { N({ t: t, d: 2.0, v: 0.04, a: 0.6, type: 'bandpass'
 | Bed | Used in | Data |
 |---|---|---|
 | `under_roots` | dungeon 1 | `{ drone: [55, 0.05, 300], ev: [['ambDrip', 0.25, -1]] }` |
-| `nook` | Pip's Nook, cottages | `{ wind: [400, 0.5, 0.012, 0.008], ev: [['ambCricket', 0.15, 1]] }` (a faint outside breeze) |
+| `nook` | Pip's Nook, cottages | `{ drone: [65, 0.02, 300], wind: [400, 0.5, 0.012, 0.008], ev: [['ambCricket', 0.15, 1]] }` (a low room hum, a faint outside breeze) |
 | `dungeon` | dungeons 2-9 default | `{ drone: [62, 0.04, 280], ev: [['ambDrip', 0.12, -1]] }` |
 | `duskwick_town` | Wickhaven | `{ waves: [480, 0.07], wind: [520, 0.6, 0.03, 0.02], ev: [['ambMoth', 0.3, 1], ['ambBird', 0.2, 0], ['ambChime', 0.03, -1]], dim: { ev: 0.3 } }` |
 | `duskwick_shore` | Ember Sands, Coral Steps, Tower Head | `{ waves: [520, 0.1], wind: [450, 0.6, 0.04, 0.03], ev: [['ambGull', 0.08, 0], ['ambCricket', 0.3, 1], ['ambBubble', 0.1, -1]] }` |
@@ -2364,3 +2364,5 @@ file without touching anything else.
 27. **Glassway water clarity** 0.85 (floor visible to 3 m) as a new water uniform in S-202.
 28. **Rootdeep glow rule**: at least one emissive source within 25 m of every walkable cell, proved by the coverage test.
 29. **Mote's bestiary entry** sits under a "Friends" heading with no poof count.
+30. **The `nook` bed** (2026-12-22, S-054) joins the step's room drone to this file's breeze and crickets; core, not a
+    realm's, since every interior plays it.

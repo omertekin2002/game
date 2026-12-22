@@ -167,6 +167,15 @@ window.ASSET_MANIFEST = {
     // int_sign: { src: 'assets/models/int_sign.glb', height: 2.3 },
     // int_pedestal_root: { src: 'assets/models/int_pedestal_root.glb', height: 0.8 },
     // int_stair_warp: { src: 'assets/models/int_stair_warp.glb', height: 0.1 },
+    // the house furniture (S-054, js/props-interior-home.js, ART BRIEF cottage_kit): origin on the floor, front toward +z
+    // (home_fireplace: its back at z = 0; the fire is the game's own card)
+    // home_bed: { src: 'assets/models/home_bed.glb', height: 1.1 },
+    // home_table: { src: 'assets/models/home_table.glb', height: 0.62 },
+    // home_chair: { src: 'assets/models/home_chair.glb', height: 0.86 },
+    // home_shelf: { src: 'assets/models/home_shelf.glb', height: 1.6 },
+    // home_rug: { src: 'assets/models/home_rug.glb', height: 0.03 },
+    // home_fireplace: { src: 'assets/models/home_fireplace.glb', height: 1.4 },
+    // home_armchair: { src: 'assets/models/home_armchair.glb', height: 1.0 },
   },
   ui: {
     title: { src: 'assets/ui/title.jpg' },

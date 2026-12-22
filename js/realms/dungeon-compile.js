@@ -25,6 +25,10 @@
 //    cleared; a room is lit when it is not dark or any of its lanterns is lit; levers, switches, chests and pillars are
 //    solid props used from a neighbouring tile at most 1 digit higher or lower (a switch: any of the 8 within sword
 //    reach); Pip pushes a block from its own height.
+//  S-054, data `kind: 'interior'` (docs/roadmap/bible/atlas-home.md#interiors): three home letters replace the base
+//    meaning of theirs. `w` a wall tile with a window (an entity, `<room>:w<n>`, for the kit's window card); `u` a door to
+//    an overworld deck spawn once its entity has `to: { realm, spawn }` (an exit like X), a plain wall until then; `O` a
+//    solid one-tile prop. An interior has no enemies: `spawns`, `e` or `M` is a fault.
 import { ENEMY } from '../data.js';
 
 export const TILE = 2, MARGIN = 8, WALL_H = 3.2, STEP = 0.3, CEIL = 5, CAP = 200000, LAMP_Y = 2;
@@ -41,6 +45,8 @@ export const CELL_NONE = 0, CELL_PIT = 1, CELL_DEEP = 2, CELL_WADE = 3, CELL_BRI
 const CELL = { _: CELL_PIT, '~': CELL_DEEP, w: CELL_WADE, '=': CELL_BRIDGE };
 const DIRS = ['N', 'E', 'S', 'W'], DXZ = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
 const COND = { plate: 'pP', plates: 'pP', switch: 's', lit: 'lt', clear: null, boss: null, flag: null, always: null };
+/** the interior letters (S-054): what `w`, `u` and `O` are when data.kind is 'interior' */
+const HOME_KIND = { w: 'window', u: 'deck', O: 'solid' };
 const at2 = (a) => (Array.isArray(a) ? a : [a?.x || 0, a?.z || 0]);
 const list = (s) => s.replace(/^\[|\]$/g, '').split(',').map((x) => x.trim()).filter(Boolean);
 /** a condition's parts: [kind, arg] for each atom (an array is all of its atoms) */
@@ -95,7 +101,8 @@ function fail(errs) { const e = new Error(errs.join('\n')); e.errors = errs; ret
 
 /** compile dungeon data (bible #format) → the realm layout */
 export function compile(data) {
-  const id = data.id, errs = [], warnings = [], legend = data.legend || {};
+  const id = data.id, errs = [], warnings = [], legend = data.legend || {}, home = data.kind === 'interior';
+  const terrain = home ? TERRAIN.replace('w', '') : TERRAIN, kindOf = (g) => (home && HOME_KIND[g]) || KIND[g];
   const ents0 = Object.fromEntries(Object.entries(data.entities || {}).map(([k, v]) => [k, typeof v === 'string' ? { when: v } : v]));
   for (const [name, L] of Object.entries(data.levels || {})) {
     if (!Array.isArray(L?.map) || !L.map.every((s) => typeof s === 'string')) errs.push(`${id}: level ${name} has no map rows`);
@@ -121,17 +128,17 @@ export function compile(data) {
     const t = (r + L.az + 4) * TW + col + L.ax + 4;
     if (g === ' ') return;
     if (T.lv[t] >= 0) errs.push(`${id}: levels ${levels[T.lv[t]].name} and ${L.name} overlap at (${col},${r})`);
-    if (!BASE.includes(g) && !(g in legend)) errs.push(`${id}: unknown glyph '${g}' at (${col},${r}) in ${L.name}`);
+    if (!BASE.includes(g) && !(g in legend) && !(home && g in HOME_KIND)) errs.push(`${id}: unknown glyph '${g}' at (${col},${r}) in ${L.name}`);
     T.g[t] = g.charCodeAt(0); T.lv[t] = L.i; T.col[t] = col; T.row[t] = r;
-    T.cls[t] = g === '#' ? WALL : '_~'.includes(g) ? GAP : DOORS.includes(g) || legend[g]?.door ? DOOR : SOLIDS.includes(g) ? SOLID : FLOOR;
+    T.cls[t] = g === '#' || (home && g === 'w') ? WALL : home && g === 'O' ? SOLID : home && g === 'u' ? DOOR : '_~'.includes(g) ? GAP : DOORS.includes(g) || legend[g]?.door ? DOOR : SOLIDS.includes(g) ? SOLID : FLOOR;
   }));
   const nb4 = (t) => [t - TW, t + 1, t + TW, t - 1], nb8 = (t) => [t - TW - 1, t - TW, t - TW + 1, t - 1, t + 1, t + TW - 1, t + TW, t + TW + 1];
   const isFloor = (t) => T.lv[t] >= 0 && (glyph(t) === '.' || (glyph(t) >= '1' && glyph(t) <= '9'));
   // heights: terrain glyphs, then entity tiles (rule 8: the most common floor digit of the 8 neighbours, ties upward),
   // then doors (rule 9: the floors they join)
-  for (let t = 0; t < N; t++) if (T.lv[t] >= 0 && TERRAIN.includes(glyph(t))) { const g = glyph(t); T.dig[t] = g === 'w' ? -1 : g >= '1' && g <= '9' ? +g : 0; }
+  for (let t = 0; t < N; t++) if (T.lv[t] >= 0 && terrain.includes(glyph(t))) { const g = glyph(t); T.dig[t] = g === 'w' ? -1 : g >= '1' && g <= '9' ? +g : 0; }
   for (let t = 0; t < N; t++) {
-    if (T.lv[t] < 0 || TERRAIN.includes(glyph(t)) || T.cls[t] === WALL || T.cls[t] === DOOR) continue;
+    if (T.lv[t] < 0 || terrain.includes(glyph(t)) || T.cls[t] === WALL || T.cls[t] === DOOR) continue;
     const n = new Array(10).fill(0);
     for (const u of nb8(t)) if (T.lv[u] === T.lv[t] && isFloor(u)) n[T.dig[u]]++;
     let best = 0;
@@ -186,17 +193,17 @@ export function compile(data) {
   const ents = {}, count = {};
   for (const L of levels) for (let r = 0; r < L.h; r++) for (let col = 0; col < L.w; col++) {
     const t = (r + L.az + 4) * TW + col + L.ax + 4, g = glyph(t);
-    if (T.lv[t] !== L.i || '# '.includes(g) || TERRAIN.includes(g)) continue;
+    if (T.lv[t] !== L.i || '# '.includes(g) || terrain.includes(g)) continue;
     let ri = T.room[t];
-    if (T.cls[t] === DOOR) {
+    if (T.cls[t] === DOOR || T.cls[t] === WALL) {   // (WALL: an interior's window, by the room it looks into)
       const [up, right, down, left] = nb4(t).map((u) => (T.lv[u] === L.i ? T.room[u] : -1));
       ri = up >= 0 && down >= 0 ? up : left >= 0 && right >= 0 ? left : [up, left, down, right].find((x) => x >= 0) ?? -1;
-      if (ri < 0) { errs.push(`${id}: door ${at(t)} joins no room`); continue; }
+      if (ri < 0) { errs.push(`${id}: ${T.cls[t] === WALL ? 'window' : 'door'} ${at(t)} joins no room`); continue; }
     }
     const room = rooms[ri].id, k = room + ':' + g, eid = `${room}:${g}${(count[k] = (count[k] || 0) + 1)}`;
-    ents[eid] = { id: eid, glyph: g, kind: KIND[g] || legend[g]?.kind || legend[g], col, row: r, x: wx(t), z: wz(t), y: T.y[t], room, level: L.name,
+    ents[eid] = { id: eid, glyph: g, kind: kindOf(g) || legend[g]?.kind || legend[g], col, row: r, x: wx(t), z: wz(t), y: T.y[t], room, level: L.name,
       t, ...(data.chests || {})[eid], ...ents0[eid] };
-    if (!KIND[g]) warnings.push(`${id}: ${eid} glyph '${g}' has no solver rule; treated as ${T.cls[t] === DOOR ? 'a closed door' : 'floor'}`);
+    if (!kindOf(g)) warnings.push(`${id}: ${eid} glyph '${g}' has no solver rule; treated as ${T.cls[t] === DOOR ? 'a closed door' : 'floor'}`);
   }
   for (const k of [...Object.keys(ents0), ...Object.keys(data.chests || {})]) if (!ents[k]) errs.push(`${id}: ${k} is named in the data but is not on the map`);
   for (const [eid, e] of Object.entries(ents)) {
@@ -207,6 +214,15 @@ export function compile(data) {
     }
     if (e.glyph === '^' && !ents[e.pair]) errs.push(`${id}: ${eid} warp pair ${e.pair} is not on the map`);
     for (const x of e.lights || []) if (ents[x]?.glyph !== 'l') errs.push(`${id}: ${eid} lights unknown lantern ${x}`);
+  }
+  if (home) {
+    if (Object.keys(data.spawns || {}).length || Object.values(ents).some((e) => 'eM'.includes(e.glyph))) errs.push(`${id}: an interior has no enemies (spawns, e or M)`);
+    // a `u` with nowhere to go yet is the wall it stands in
+    for (const e of Object.values(ents)) {
+      if (e.kind !== 'deck' || e.to) continue;
+      T.cls[e.t] = WALL; T.dig[e.t] = 0; T.y[e.t] = levels[T.lv[e.t]].base;
+      delete ents[e.id];
+    }
   }
   const waves = {};
   for (const [room, list0] of Object.entries(data.spawns || {})) {
@@ -234,7 +250,7 @@ export function compile(data) {
   const cells = { n: size, H: new Float32Array(size * size).fill(-4), walk: new Uint8Array(size * size), tile: new Int16Array(size * size).fill(-1),
     kind: new Uint8Array(size * size) };
   const paint = (t, H) => {
-    const i0 = (t % TW) * 2, j0 = Math.floor(t / TW) * 2, kind = CELL[glyph(t)] || 0;
+    const i0 = (t % TW) * 2, j0 = Math.floor(t / TW) * 2, kind = T.cls[t] === WALL ? 0 : CELL[glyph(t)] || 0;
     for (let j = j0; j < j0 + 2; j++) for (let i = i0; i < i0 + 2; i++) { const k = j * size + i; cells.H[k] = H; cells.tile[k] = t; cells.kind[k] = kind; cells.walk[k] = T.cls[t] === FLOOR || T.cls[t] === DOOR ? 1 : 0; }
   };
   for (let t = 0; t < N; t++) if (T.lv[t] >= 0) paint(t, T.y[t]);
@@ -247,7 +263,7 @@ export function compile(data) {
     ceilings: rooms.map((R) => ({ room: R.id, x: R.centre.x, z: R.centre.z, hx: R._hx, hz: R._hz, y: R._y })),
     ents,
     spawns: { entry: { x: entry.x, z: entry.z, facing: entry.facing ?? (X0 ? Math.atan2(entry.x - X0.x, entry.z - X0.z) : 0) } },
-    exits: E.filter((e) => e.glyph === 'X').map((e) => ({ id: e.id, x: e.x, z: e.z, to: e.to || { realm: data.parent, door: data.door } })),
+    exits: E.filter((e) => e.glyph === 'X' || e.kind === 'deck').map((e) => ({ id: e.id, x: e.x, z: e.z, to: e.to || { realm: data.parent, door: data.door } })),
     warps: E.filter((e) => e.glyph === '^').map((e) => ({ id: e.id, pair: e.pair })),
     lamps: E.filter((e) => e.glyph === 't' || e.glyph === 'l').map((e) => ({ x: e.x, y: e.y + LAMP_Y, z: e.z, id: e.id })),
     waves,
@@ -261,7 +277,7 @@ export function solve(c, opts = {}) {
   const T = c.tiles, W = T.w, N = T.g.length, id = c.id, cap = opts.cap ?? CAP, warnings = [];
   const E = Object.values(c.ents), by = (gs) => E.filter((e) => gs.includes(e.glyph)), at = (e) => `(${e.col},${e.row})`;
   const keys = by('k'), locks = by('LB'), chests = by(CHESTS + PICKUPS), sws = by('s'), lans = by('l'), blocks = by('b');
-  const exits = by('X'), bdoors = by('B'), levers = by('r'), warps = by('^');
+  const exits = E.filter((e) => e.glyph === 'X' || e.kind === 'deck'), bdoors = by('B'), levers = by('r'), warps = by('^');
   const roomIx = Object.fromEntries(c.rooms.map((R, i) => [R.id, i]));
   const waveRooms = c.rooms.filter((R) => c.waves[R.id]?.length || E.some((e) => e.glyph === 'M' && e.room === R.id)).map((R) => R.id);
   const oL = keys.length, oC = oL + locks.length, oS = oC + chests.length, ol = oS + sws.length, oW = ol + lans.length, NF = oW + waveRooms.length;
@@ -284,7 +300,7 @@ export function solve(c, opts = {}) {
     switch: (x) => f[oS + sI[x]] === 1, lit: (x) => c.ents[x].glyph === 't' || f[ol + lI[x]] === 1,
     clear: () => cleared(f, rooms, false), boss: () => cleared(f, rooms, true), flag,
   });
-  const doorPass = (e, f, bl) => (e.glyph === 'X' || e.glyph === 'O' ? true : e.glyph === 'D' ? doorOpen(e.when, q(f, bl, sides.get(e.t))) : f[oL + lockI[e.id]] === 1);
+  const doorPass = (e, f, bl) => (e.glyph === 'X' || e.glyph === 'O' || e.kind === 'deck' ? true : e.glyph === 'D' ? doorOpen(e.when, q(f, bl, sides.get(e.t))) : f[oL + lockI[e.id]] === 1);
   const entAt = new Map(E.map((e) => [e.t, e])), heard = new Set(E.flatMap((e) => atoms(e.when).filter(([k]) => k === 'switch').map(([, x]) => x)));
   const sides = new Map(E.filter((e) => T.cls[e.t] === DOOR).map((e) => [e.t, sideRooms(e.t)]));
   // Pip's static steps (reach rules) per standable tile, forward and backward; a search then checks only doors and blocks

@@ -12,13 +12,11 @@
 //    W.lamps from the torches (`t`: the 4-light pool takes the nearest; S-051: each on the face of the wall beside its
 //    tile, wallMount, where js/props-interior.js hangs its bracket), W.dungeon the compiled object, W.palette the
 //    interior light profile (dungeonPalette).
-import { RealmWorld, RECIPES } from '../world-realm.js';
+import { RealmWorld, RECIPES, REGISTRY } from '../world-realm.js';
 import { compile, WALL, VOID, SOLID, TILE, WALL_H, STEP, CELL_PIT, CELL_DEEP } from '../dungeon-compile.js';
 import { DUNGEON_IDS } from '../../content/registry.js';
 import { HOME_LAYERS, PALETTES, hexOf } from '../palettes.js';
 import SANDBOX_DUNGEON from '../dungeons/sandbox_dungeon.js';
-// (an import cycle: index.js imports this recipe; REALMS is read only at generate time, after both have loaded)
-import { REALMS } from '../index.js';
 
 /** dungeon data by id (REALMS[id].data names one) */
 export const DUNGEON_DATA = { sandbox_dungeon: SANDBOX_DUNGEON };
@@ -49,8 +47,10 @@ export function dungeonPalette(data) {
 }
 
 export class DungeonWorld extends RealmWorld {
+  /** the data table REALMS[id].data names a row of (S-054: the interior recipe has its own) */
+  static DATA = DUNGEON_DATA;
   constructor(R, o = {}) {
-    const data = Object.hasOwn(DUNGEON_DATA, R.data) ? DUNGEON_DATA[R.data] : null;
+    const DATA = new.target.DATA, data = Object.hasOwn(DATA, R.data) ? DATA[R.data] : null;
     if (!data) throw new Error(`realm ${R.id}: no dungeon data ${R.data}`);
     const t0 = performance.now(), c = compile(data);
     if (c.size !== R.size) throw new Error(`realm ${R.id}: size ${R.size} but the map compiles to ${c.size} m`);
@@ -145,12 +145,13 @@ export class DungeonWorld extends RealmWorld {
     const e = c.spawns.entry;
     this.spawns = { entry: { x: e.x, z: e.z, facing: e.facing, name: 'entrance' } };
     this.spawn = this.spawns.entry;
-    // the exits: a `use` portal on each X tile, facing out of the room (away from the entry side)
-    const to = data.exit || { realm: data.parent, spawn: data.door };
-    const P = Object.hasOwn(REALMS, to.realm) ? REALMS[to.realm] : null;
+    // the exits: a `use` portal on each X tile, facing out of the room (away from the entry side); an interior's `u` door
+    // (S-054) leads where its entity says
+    const way = data.exit || { realm: data.parent, spawn: data.door }, REALMS = REGISTRY.realms;
     for (const x of c.exits) {
-      const out = this.outward(x);
-      this.portals.push({ id: `${c.id}:exit`, x: x.x, z: x.z, r: 1.4, facing: out, how: 'use', verb: 'Enter', name: P ? P.name : to.realm,
+      const out = this.outward(x), deck = c.ents[x.id].kind === 'deck', to = deck ? x.to : way;
+      const P = Object.hasOwn(REALMS, to.realm) ? REALMS[to.realm] : null;
+      this.portals.push({ id: `${c.id}:${deck ? x.id : 'exit'}`, x: x.x, z: x.z, r: 1.4, facing: out, how: 'use', verb: 'Enter', name: P ? P.name : to.realm,
         to: { realm: to.realm, spawn: to.spawn ?? null }, back: 'entry', needs: null, locked: null, bundle: to.realm, debug: !!R.debug });
       // a camera-only stop over the X tile's outer half: the opening never shows the camera the outside
       const fx = Math.sin(out), fz = Math.cos(out), hx = Math.abs(fx) > 0.5 ? TILE / 4 : TILE / 2, hz = Math.abs(fz) > 0.5 ? TILE / 4 : TILE / 2;
@@ -169,10 +170,15 @@ export class DungeonWorld extends RealmWorld {
     }
     // the solid entity tiles (chest, switch, lever ...): camera-only boxes matching dungeon-mod's placeholders (the walk
     // grid already keeps Pip off them); low, so the TP camera rides over them instead of pulling in
-    const T = c.tiles;
+    const T = c.tiles, solid = new Set(Object.values(c.ents).filter((e) => e.kind === 'solid').map((e) => e.t));
     for (let t = 0; t < T.cls.length; t++) {
       if (T.lv[t] < 0 || T.cls[t] !== SOLID) continue;
       const x = (t % T.w) * TILE + 1 - this.half, z = Math.floor(t / T.w) * TILE + 1 - this.half;
+      if (solid.has(t)) {   // an interior's `O` (S-054): a 1.8 m box
+        this.colliders.push({ kind: 'dsolid', shape: 'obb', x, z, hx: 0.9, hz: 0.9, rot: 0, r: 1.28, y0: T.y[t] - 0.1, y1: T.y[t] + 1.8,
+          camTop: T.y[t] + 1.8, rEye: 1.28, fixed: true });
+        continue;
+      }
       this.colliders.push({ kind: 'dsolid', shape: 'obb', x, z, hx: 0.7, hz: 0.7, rot: 0, r: 0.99, y0: T.y[t] - 0.1, y1: T.y[t] + 0.8,
         camTop: T.y[t] + 0.8, rEye: 0.99, body: false, fixed: true });
     }
@@ -218,6 +224,16 @@ export function wallMount(c, e) {
   if (best) return { x: e.x - best.dx * (TILE / 2), z: e.z - best.dz * (TILE / 2), dx: best.dx, dz: best.dz };
   const l = Math.hypot(cx, cz) || 1;
   return { x: e.x, z: e.z, dx: cx / l, dz: cz / l };
+}
+/** the inner face of wall tile t of compiled dungeon c (S-054: a window's card, a wall-mounted piece): the side a room is
+ *  on → { x, z, dx, dz } (the point on the face, 1 m from the tile's centre, and the unit direction into the room), or
+ *  null (no room beside it) */
+export function wallFace(c, t) {
+  const T = c.tiles, TW = T.w, half = c.size / 2, x = (t % TW) * TILE + 1 - half, z = Math.floor(t / TW) * TILE + 1 - half;
+  for (const [u, dx, dz] of [[t + TW, 0, 1], [t - TW, 0, -1], [t + 1, 1, 0], [t - 1, -1, 0]]) {
+    if (T.lv[u] === T.lv[t] && T.room[u] >= 0) return { x: x + dx * (TILE / 2), z: z + dz * (TILE / 2), dx, dz };
+  }
+  return null;
 }
 /** a dungeon's map size in tiles: the levels' extent (each level's `at` plus its rows) → { cols, rows } */
 export function mapSize(data) {

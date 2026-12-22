@@ -750,7 +750,7 @@ export class World {
       }
       for (const [a, b, rr, hh] of HOUSE_DRESSING[hs.type] || []) this.colliders.push({ x: hs.x + rx * a + fx * b, z: hs.z + rz * a + fz * b, r: rr, kind: 'dressing', decl: { h: hh, eyeAdd: 0.12 }, wp9: true });
       const dx = hs.x + fx * 2.55, dz = hs.z + fz * 2.55;
-      this.addInteract('door', dx, dz, { lines: [DOOR_LINES[n % DOOR_LINES.length]], h: 2.4, r: 1.5 });
+      this.addInteract('door', dx, dz, { lines: [DOOR_LINES[n % DOOR_LINES.length]], h: 2.4, r: 1.5, n });   // n: a portal may take this door over (js/portals.js DOOR_PORTALS)
       // garden: fence + flowers + pots
       for (const side of [-1, 1]) {
         const bx = hs.x + rx * side * 3.4 + fx * 1.2, bz = hs.z + rz * side * 3.4 + fz * 1.2;
@@ -2117,7 +2117,7 @@ export class World {
       if (!at) continue;
       const back = at.back || backOf(at.x, at.z, at.facing);
       out.push({ id: row.id, x: at.x, y: r3(this.hAt(at.x, at.z)), z: at.z, r: PORTAL_R, facing: r4(at.facing), to: { ...row.to }, how: 'use',
-        verb: row.verb, name: row.name, needs: row.needs, locked: null, bundle: row.to.realm, back: row.back });
+        verb: row.verb, name: row.name, needs: row.needs, locked: null, bundle: row.to.realm, back: row.back, ...(kind === 'door' ? { door: +n } : null) });
       if (back) spawns[row.back] = { x: back.x, z: back.z, facing: r4(at.facing) };
     }
     // 10 (reserved, S-300): Hoot's study, only if atlas-isles.md#hoots-margins puts it on home

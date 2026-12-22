@@ -14,6 +14,12 @@
 // A forced portal (G.debug.portals.force(id, to?), page session only, never saved) has its needs lifted, and the hidden-
 // realm rule with it (forcing is the debug way to reach a hidden realm such as the sandbox); `to` replaces its
 // destination. portalDest(p) is where a portal leads, force included.
+// House doors (S-054). A portal record with `door` set is a door: `door: <n>` one of home's house doors (its index in
+// DOOR_LINES, on the W.interact record as `n`), `door: true` any other (a debug realm's house front, an interior's way
+// out). DOOR_PORTALS maps a house door's index to its portal (the active world's records, filled on every world by
+// js/portals-mod.js). A house door stays a door until its portal is offered: then the first Use still says its shipped
+// line and sets flag seen:door:<n>, and from then on the portal stands there (js/targeting.js, js/interact.js). Going
+// through a door swaps realms with how 'door', and an interior's way out leads back to the door Pip came in by.
 import { test as condTest } from './cond.js';
 import { REALMS } from './realms/index.js';
 
@@ -24,6 +30,21 @@ export const SEEN_R = 40;
 
 const forced = new Map();   // portal id → { to: { realm, spawn } | null }
 let hiddenShown = false;
+
+/** house door index → its portal record (see the header) */
+export const DOOR_PORTALS = {};
+/** DOOR_PORTALS from world W's portal records */
+export function fillDoorPortals(W) {
+  for (const n of Object.keys(DOOR_PORTALS)) delete DOOR_PORTALS[n];
+  for (const p of (W && W.portals) || []) if (Number.isInteger(p.door)) DOOR_PORTALS[p.door] = p;
+}
+/** the flag a house door sets once its line was heard with its portal offered */
+export const doorSeen = (n) => 'seen:door:' + n;
+/** house door `it`'s portal when it is offered now, else null (the door is as shipped) */
+export function doorPortal(it, S, ctx) {
+  const p = it.n != null && Object.hasOwn(DOOR_PORTALS, it.n) ? DOOR_PORTALS[it.n] : null;
+  return p && S && portalState(p, S, ctx) !== 'hidden' ? p : null;
+}
 
 /** where portal p leads ({ realm, spawn }), a debug force's destination included */
 export function portalDest(p) {

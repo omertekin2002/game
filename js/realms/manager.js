@@ -4,8 +4,8 @@
 // dungeon and memory goes through enter(). Portals (S-026, js/portals.js) reach it too: a `use` portal through Use
 // (interact.js usePortal), a walk-in one through stepPortals each fixed step; seePortals reports first sight.
 //
-// Resident parent: entering a realm whose `parent` is the realm Pip leaves keeps that one: its terrain group, water mesh
-// and Scenery root leave the scene (kept, not freed: so no traversal of the scene, from the WP7 culler and light scans
+// Resident parent: entering a realm whose `parent` is the realm Pip leaves (or, S-054, an interior by a door) keeps that
+// one: its terrain group, water mesh and Scenery root leave the scene (kept, not freed: so no traversal of the scene, from the WP7 culler and light scans
 // to the atmosphere's water lookup and the warm-ups, ever sees them) and its World stays in this.resident. Going back
 // reuses them with no generation. What binds to the world (S-020: game.setWorld → rebuildWorldState and each module's
 // onWorld) is built again on return, except the two costly parts, which keep the resident's build: WP9's world dressing
@@ -29,7 +29,7 @@ import { Assets } from '../assets.js';
 import { attachPost } from '../world-post.js';
 import { buildWorldView } from '../world-view.js';
 import { REALMS, generateRealm } from './index.js';
-import { walkableNear, bootRealm, savedRealm } from './place.js';
+import { walkableNear, standable, bootRealm, savedRealm } from './place.js';
 import { portalState, portalDest, WALK_HOLD, SEEN_R } from '../portals.js';
 import { requestBundle } from '../pwa.js';
 
@@ -95,7 +95,7 @@ export class RealmManager {
 
   /** take Pip to realm `id` at spawn `spawnId` (default: the realm's arrive) → Promise of { ok: true, ...this.last } once
    *  the fade in is done, or { ok: false, why } at once when the swap cannot start (refuse(), an unknown realm) */
-  enter(id, spawnId = null, how = 'debug') {
+  enter(id, spawnId = null, how = 'debug', o = {}) {
     const R = Object.hasOwn(REALMS, id) ? REALMS[id] : null;
     if (!R) return Promise.resolve({ ok: false, why: 'unknown realm ' + id });
     const why = this.refuse();
@@ -113,7 +113,7 @@ export class RealmManager {
     g.player.frozen = true;          // 1: input lock (the fade also stops gameplay input: game.playing)
     g.player.vel.set(0, 0);
     return new Promise((resolve) => {
-      g.fadeOutIn(FADE, () => { this.run(id, spawnId, how, {}).then(resolve, (e) => resolve(this.failed(e))); });
+      g.fadeOutIn(FADE, () => { this.run(id, spawnId, how, o).then(resolve, (e) => resolve(this.failed(e))); });
     });
   }
 
@@ -180,7 +180,8 @@ export class RealmManager {
   }
 
   /** the synchronous middle (steps 3, 4, 6, 7, 8) → this.last. o: { save (default true), at: { x, z, facing, pitch }
-   *  (Continue: Pip's saved spot, used when walkable), actors (default true: the realm's bosses, home's seeds) } */
+   *  (Continue: Pip's saved spot, used when standable), actors (default true: the realm's bosses, home's seeds), from:
+   *  { realm, spawn } (the door Pip came in by, usePortal) } */
   swap(id, spawnId, o = {}) {
     const g = this.game, R = REALMS[id], prevW = g.world, prev = realmOf(prevW);
     const t0 = now();
@@ -188,11 +189,13 @@ export class RealmManager {
     if (o.save !== false) g.save(true);                         // 3: the realm Pip leaves, his spot there
     // 4: teardown, unless the realm left is the new one's parent (then it is kept, out of the scene)
     g.resetEntities();
+    for (const P of [g.fx.norm, g.fx.add]) { P.free.push(...P.list); P.list.length = 0; }   // S-054: its motes, petals and fireflies stay behind
     const parts = { terrain: g.terrain, water: g.water, scenery: g.scenery };
     const back = !!(this.resident && realmOf(this.resident) === id);
     prevW.regrowList = g.regrow;                                // its props cut now regrow when it is active again
     g.regrow = [];
-    if (R.parent === prev && prev !== id) {
+    const keep = prev !== id && (R.parent === prev || !!(o.from && o.from.realm === prev));   // the realm left waits as the resident parent
+    if (keep) {
       this.disposeResident();
       this.detach(parts);
       this.resident = prevW; this.residentParts = parts;
@@ -201,7 +204,7 @@ export class RealmManager {
       prevW.regrowList = null;
       if (this.resident && !back && realmOf(this.resident) !== R.parent) this.disposeResident();
     }
-    this.keepAssets(id, prev);                                  // (S-029) the realm assets leaving go before the new view is built
+    this.keepAssets(id, prev, keep);                            // (S-029) the realm assets leaving go before the new view is built
     // 6: the resident parent again, or a new World (home again from its seed, with its post-pass solids)
     const tGen = now();
     let W, built = null;
@@ -213,6 +216,9 @@ export class RealmManager {
       // (attachPost returns the colliders it added, not the World: home is generated, then its post-pass solids attached)
       W = id === 'home' ? generateRealm('home', { seed: g.homeSeed }) : generateRealm(id);
       if (id === 'home') attachPost(W);
+      // S-054: an interior entered by a door: its way out leads back there
+      const out = o.from && W.portals.find((q) => q.door === true && q.id === id + ':exit');
+      if (out) { out.to = { ...o.from }; out.name = REALMS[prev].name; out.bundle = prev; }
     }
     const genMs = back ? 0 : now() - tGen;
     // 7: build (or show) the view, hand it to the game and the modules, warm up what is new
@@ -233,7 +239,7 @@ export class RealmManager {
     const hasSpawn = !!(W.spawns && Object.hasOwn(W.spawns, spawnId));
     const sp = hasSpawn ? W.spawns[spawnId] : W.spawn;
     this.lastSpawn = hasSpawn ? spawnId : R.arrive;
-    const at = o.at && W.walkable(o.at.x, o.at.z) && !(W.inArena && W.inArena(o.at.x, o.at.z, 1)) ? o.at : null;
+    const at = o.at && standable(W, o.at.x, o.at.z) && !(W.inArena && W.inArena(o.at.x, o.at.z, 1)) ? o.at : null;
     const p = at || walkableNear(W, sp.x, sp.z, 6) || sp;
     const facing = at && at.facing != null ? at.facing : sp.facing ?? Math.PI;
     const pitch = at && at.pitch != null ? Math.max(-0.6, Math.min(0.6, at.pitch)) : sp.pitch ?? g.defaultPitch();
@@ -249,11 +255,14 @@ export class RealmManager {
   }
 
   // ------------------------------------------------------------------ portals (S-026)
-  /** take Pip through portal p (open: portalState): to its destination (a debug force's included), how 'portal' */
+  /** take Pip through portal p (open: portalState): to its destination (a debug force's included), how 'portal', or 'door'
+   *  through a door (S-054). A door into an interior: the realm Pip leaves waits outside (o.from: kept resident whichever
+   *  realm it is) and the interior's way out leads back to this door's `back` spawn */
   usePortal(p) {
-    const to = portalDest(p);
+    const to = portalDest(p), R = REALMS[to.realm];
     this.lastPortal = p;
-    return this.enter(to.realm, to.spawn, 'portal');
+    const from = p.door != null && p.back && R && R.kind === 'interior' && REALMS[this.id].kind !== 'interior' ? { realm: this.id, spawn: p.back } : null;
+    return this.enter(to.realm, to.spawn, p.door != null ? 'door' : 'portal', from ? { from } : {});
   }
   /** each fixed step (js/portals-mod.js afterStep): a walk-in portal (how 'walk' / 'climb') takes Pip through when he
    *  stands grounded inside its radius, it is open, WALK_HOLD s have passed since he arrived and a swap may start now
@@ -292,9 +301,9 @@ export class RealmManager {
 
   /** S-029: after a swap from `prev` to `id`, the realms whose tagged assets stay loaded are `id` and, when one is the
    *  other's parent, `prev`; every other loaded realm's assets are disposed (Assets.unloadRealm) */
-  keepAssets(id, prev) {
+  keepAssets(id, prev, kept = false) {
     const R = REALMS[id], P = Object.hasOwn(REALMS, prev) ? REALMS[prev] : null, keep = new Set([id]);
-    if (prev !== id && (R.parent === prev || (P && P.parent === id))) keep.add(prev);
+    if (prev !== id && (kept || R.parent === prev || (P && P.parent === id))) keep.add(prev);
     for (const r of [...Assets.realms]) if (!keep.has(r)) Assets.unloadRealm(r);
   }
 

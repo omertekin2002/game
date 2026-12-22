@@ -734,6 +734,8 @@ export class Sky {
       // a room's own hemisphere (W.palette.hemi: warm light over the stone's bounce, not the outdoor sky), × ambientK
       const L = IN.hemi;
       if (L) { this.hemi.color.setHex(L.sky); this.hemi.groundColor.setHex(L.ground); this.hemi.intensity = L.full; }
+      if (L && L.fill != null) { _c.setHex(L.fill); this.hemi.color.lerp(_c, L.fillK); this.hemi.groundColor.lerp(_c, L.fillK); }   // S-054: a home interior's ambient colour, mixed into both ends
+      if (L && L.night != null) this.hemi.intensity *= lerp(1, L.night, n);
       this.hemi.intensity *= this.ambientK;
       if (IN.sun !== true) this.sun.intensity = 0;
     }
@@ -845,8 +847,8 @@ export class Sky {
           const L = this.lampLights[k];
           if (k >= found) { L.intensity = 0; continue; }
           const l = top[k];
-          L.position.set(l.x + Math.cos(l.rot) * 1.1, l.y + 1.7, l.z - Math.sin(l.rot) * 1.1);
-          L.intensity = on * 6 * (0.92 + 0.08 * Math.sin(time * 9 + k));
+          L.position.set(l.x + Math.cos(l.rot) * 1.1, l.y + (l.light ?? 1.7), l.z - Math.sin(l.rot) * 1.1);
+          L.intensity = on * 6 * (l.power ?? 1) * (0.92 + 0.08 * Math.sin(time * 9 + k));
         }
       }
     }
@@ -854,6 +856,6 @@ export class Sky {
     // the eye it painted a hot spot on every door / sign / chest at interaction distance, and WP2's viewmodel copies this
     // light's intensity and direction for the hands / sword (ARCHITECTURE §13), so its contract stays unchanged
     this.pipLight.position.set(focus.x, focus.y + TA.pipUp, focus.z);
-    this.pipLight.intensity = n * TA.pipI;
+    this.pipLight.intensity = n * TA.pipI * (IN && IN.hemi && IN.hemi.night != null ? 0.4 : 1);   // S-054: a lit room at night needs little of it
   }
 }

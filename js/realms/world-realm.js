@@ -7,6 +7,9 @@ import { paletteOf } from './palettes.js';
 
 /** recipe name → class extending RealmWorld; each recipe module registers itself (js/realms/recipes/<recipe>.js) */
 export const RECIPES = {};
+/** the realm registry for the recipes (`REGISTRY.realms`: js/realms/index.js puts REALMS here). A recipe never imports
+ *  index.js, which imports every recipe: S-054's interior recipe extends the dungeon one, so a cycle would break it */
+export const REGISTRY = { realms: {} };
 
 export class RealmWorld extends World {
   /** R: the realm's REALMS entry; o.seed overrides R.seed */

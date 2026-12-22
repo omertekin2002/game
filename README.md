@@ -260,6 +260,8 @@ In a dungeon (`G.debug.realm('sandbox_dungeon')`), `dungeon.state()` shows its k
 `dungeon.give('key')` / `give('bigKey')` puts a small key or the Root Key in Pip's pocket and `dungeon.warp('r3')` puts
 Pip in a room. `dungeon.waves()` shows the room waves alive this visit, the rooms cleared and the doors sealed.
 `dungeon.push('r2:b1', 'S')` pushes a block one tile (false when it can't move) and `dungeon.hit('r1:s1')` hits a switch.
+`G.debug.realm('sandbox_cottage')` goes inside the test cottage (a home interior); its door is the house front in
+`G.debug.realm('sandbox', 'cottage')`.
 
 In-page tests (`docs/ARCHITECTURE.md` §18) run in the page itself, with `?debug=1`, from the browser console:
 

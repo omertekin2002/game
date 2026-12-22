@@ -19,6 +19,38 @@ const dungeon = (id, map, rooms, more = {}) => ({ id, name: id, kind: 'dungeon',
 const tileAt = (c, col, row, at = [0, 0]) => (row + at[1] + 4) * c.tiles.w + col + at[0] + 4;
 const yAt = (c, col, row) => Math.round(c.tiles.y[tileAt(c, col, row)] * 100) / 100;
 
+describe('home interiors (S-054): the letters w, u and O', () => {
+  const house = (map, more = {}) => dungeon('house', map, [['r1', [0, 0, 7, 5]]], { kind: 'interior', ...more });
+  const MAP = ['#w###w#', '#.....#', '#..O..u', '#..@..#', '###X###'];
+  test('w: a wall with a window entity; O: a solid tile; u: a wall until its entity has `to`', () => {
+    const c = compile(house(MAP)), T = c.tiles;
+    expect([T.cls[tileAt(c, 1, 0)], T.cls[tileAt(c, 5, 0)], T.cls[tileAt(c, 6, 2)], T.cls[tileAt(c, 3, 2)]]).toEqual([1, 1, 1, 4]);
+    expect(Object.values(c.ents).map((e) => [e.id, e.kind])).toEqual([['r1:w1', 'window'], ['r1:w2', 'window'], ['r1:O1', 'solid'], ['r1:@1', 'entry'], ['r1:X1', 'exit']]);
+    expect(yAt(c, 1, 0)).toBe(0);   // (a dungeon's `w` is 0.3 m deep)
+    expect(c.exits.map((e) => e.id)).toEqual(['r1:X1']);
+    expect(c.warnings).toEqual([]);
+    expect(solve(c).errors).toEqual([]);
+  });
+  test('u with `to` is a way out like X: walkable, an exit, reached', () => {
+    const to = { realm: 'home', spawn: 'nook_balcony' }, c = compile(house(MAP, { entities: { 'r1:u1': { to } } }));
+    expect(c.tiles.cls[tileAt(c, 6, 2)]).toBe(5);
+    expect(c.exits.map((e) => [e.id, e.to])).toEqual([['r1:u1', to], ['r1:X1', { realm: 'sandbox', door: 'fx' }]]);
+    expect(solve(c).errors).toEqual([]);
+    const shut = compile(house(['#w###w#', '#...#.#', '#..O#.u', '#..@#.#', '###X###'], { rooms: [{ id: 'r1', level: 'L1', box: [0, 0, 5, 5] }, { id: 'r2', level: 'L1', box: [4, 0, 3, 5] }], entities: { 'r2:u1': { to } } }));
+    expect(solve(shut).errors).toEqual(['house: r2:u1 (6,2) unreachable; needs a way in']);
+  });
+  test('an interior has no enemies: spawns, e and M are faults', () => {
+    const why = 'house: an interior has no enemies (spawns, e or M)';
+    expect(() => compile(house(MAP, { spawns: { r1: [{ wave: 1, species: 'slime', n: 1, at: 'e' }] } }))).toThrow(why);
+    for (const g of 'eM') expect(() => compile(house(['#w###w#', `#...${g}.#`, ...MAP.slice(2)]))).toThrow(why);
+  });
+  test('in a dungeon w is still water, O an arch and u an unknown letter', () => {
+    const c = compile(dungeon('d', ['#######', '#.w.O.#', '#.#.#.#', '#.@.#.#', '###X###'], [['r1', [0, 0, 5, 5]], ['r2', [4, 0, 3, 5]]]));
+    expect([yAt(c, 2, 1), c.tiles.cls[tileAt(c, 4, 1)], c.ents['r1:O1'].kind]).toEqual([-0.3, 5, 'arch']);
+    expect(() => compile(dungeon('d', MAP, [['r1', [0, 0, 7, 5]]]))).toThrow("unknown glyph 'u'");
+  });
+});
+
 describe('the four fixtures', () => {
   test('fx_keys passes: take the key, unlock r1:L1, open r2:c1', () => {
     const r = solve(compile(FX_KEYS));

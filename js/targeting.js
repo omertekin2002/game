@@ -35,7 +35,7 @@ import { hudFields } from './combat.js';
 import { MOUSE_K } from './view/view.js';
 import { thornCut, GATES } from './gates.js';
 import { t as text, has as hasText } from './text/index.js';
-import { portalState } from './portals.js';
+import { portalState, doorPortal, doorSeen } from './portals.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 const VERB = { sign: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', lock: 'Unlock', bigdoor: 'Unlock' };
@@ -98,13 +98,14 @@ export const TargetingMixin = {
       cand(out, bell, 'skybell', bell.x, bell.y + 1.26, bell.z, 0.75, 2.3, bell.x, bell.y, bell.z, 2.4);
     }
     // use portals (S-026, W.portals how 'use'): offered while open or locked (js/portals.js portalState). One standing on
-    // an interactable (the well, a door) takes its place, aim and reach; while hidden, that interactable is as shipped
+    // an interactable (the well, a door) takes its place, aim and reach; while hidden, that interactable is as shipped.
+    // A house door's (S-054, DOOR_PORTALS) also waits until the door has said its line (flag seen:door:<n>)
     const ports = this._ports || (this._ports = []);
     ports.length = 0;
     if (S) {
       let ctx = null;
       for (const p of this.world.portals || []) {
-        if (p.how !== 'use' || Math.abs(p.x - pl.pos.x) > 5 || Math.abs(p.z - pl.pos.z) > 5) continue;
+        if (p.how !== 'use' || Number.isInteger(p.door) || Math.abs(p.x - pl.pos.x) > 5 || Math.abs(p.z - pl.pos.z) > 5) continue;
         if (portalState(p, S, ctx || (ctx = this.talkCtx())) !== 'hidden') ports.push(p);
       }
     }
@@ -113,7 +114,7 @@ export const TargetingMixin = {
       if (it.kind === 'chest' && (S.chests[it.chest.id] || it.chest._opening)) continue;   // open, or in its lid beat
       if (it.off) continue;   // a dungeon door already open (S-052)
       const a = A[it.kind] || [0.8, 0.5];
-      let port = null;
+      let port = it.kind === 'door' && S && S.flags[doorSeen(it.n)] ? doorPortal(it, S, this.talkCtx()) : null;
       for (let k = 0; k < ports.length; k++) {
         const p = ports[k];
         if (Math.abs(p.x - it.x) < 0.01 && Math.abs(p.z - it.z) < 0.01) { port = p; ports.splice(k, 1); break; }

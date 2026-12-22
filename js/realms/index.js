@@ -2,12 +2,13 @@
 // is a realm. REALMS is pure data; generateRealm builds one. Home is today's untouched generateWorld; every other realm
 // is built by its recipe (RECIPES, filled by js/realms/recipes/*.js). No Three.js here.
 import { generateWorld } from '../world.js';
-import { RECIPES } from './world-realm.js';
+import { RECIPES, REGISTRY } from './world-realm.js';
 import { PALETTES } from './palettes.js';
 import { REGIONS } from '../data.js';
 import './recipes/sandbox.js';
 import './recipes/cloudbell.js';
 import './recipes/dungeon.js';
+import './recipes/interior.js';
 
 export { RECIPES };
 export { RealmWorld } from './world-realm.js';
@@ -69,7 +70,20 @@ export const REALMS = {
       { x: -3, z: 0, yaw: Math.PI / 2, pitch: 0 }, { x: -5, z: 13, yaw: Math.PI, pitch: 0 },
     ],
   },
+  // S-054: the test cottage (js/realms/interiors/sandbox_cottage.js, built by the interior recipe) behind the sandbox's
+  // house front. Debug only, never unhidden. No `tod`: an interior's clock runs. The views: the entry looking north, the
+  // bed corner, the table from the rug, the way out from the fireplace
+  sandbox_cottage: {
+    id: 'sandbox_cottage', name: 'A Test Cottage', kind: 'interior', size: 48, seed: 9004, recipe: 'interior', data: 'sandbox_cottage',
+    palette: 'home_interior', music: 'nook', hidden: true, debug: true, parent: 'sandbox', arrive: 'entry',
+    views: [
+      { x: -9, z: -7, yaw: Math.PI, pitch: 0 }, { x: -9, z: -9, yaw: -2.4, pitch: -0.1 },
+      { x: -9, z: -9, yaw: 2.4, pitch: -0.1 }, { x: -9, z: -12, yaw: 0, pitch: 0 },
+    ],
+  },
 };
+
+REGISTRY.realms = REALMS;   // what the recipes read (a portal's destination name)
 
 /** home's realm fields on a World from generateWorld; the generated data is not touched. W.spawns: the Tree first,
  *  then the portals' back spawns placePortals wrote (S-026). W.palette / W.regions (S-027): the shipped look and home's

@@ -21,6 +21,7 @@ import * as items from '../items.js';
 import { askCtx, askHint } from '../hints.js';
 import { rebuildWorldView } from '../world-view.js';
 import { REALMS } from '../realms/index.js';
+import { standable } from '../realms/place.js';
 import { ENEMY } from '../data.js';
 export { perfLocations };   // moved to js/perf/locations.js (pure) in S-018; the in-page suites import it from here
 
@@ -119,7 +120,7 @@ export async function perfViews(game, id = null, o = {}) {
 function spotRound(W, x, z, dist, front = 0) {
   for (let k = 0; k < 24; k++) {
     const a = front + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (TAU / 24), px = x + Math.sin(a) * dist, pz = z + Math.cos(a) * dist;
-    if (W.walkable(px, pz)) return { x: px, z: pz, yaw: yawOf(x - px, z - pz) };
+    if (standable(W, px, pz)) return { x: px, z: pz, yaw: yawOf(x - px, z - pz) };
   }
   return null;
 }
@@ -355,7 +356,7 @@ export const DebugMixin = {
         for (let k = 0; k < 24; k++) {
           const a = front + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (TAU / 24);
           const x = pt.x + Math.sin(a) * dist, z = pt.z + Math.cos(a) * dist;
-          if (!W.walkable(x, z)) continue;
+          if (!standable(W, x, z)) continue;
           const yaw = yawOf(pt.x - x, pt.z - z);
           G.debug.teleport(x, z, yaw, 0);
           G.debug.aimAt(pt.x, pt.y, pt.z);

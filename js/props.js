@@ -647,13 +647,42 @@ function leafFlag() {
   return b.build();
 }
 
+// S-054: the sandbox's house front (debug realm sandbox): a 4 × 3 m wall box, 1.6 m deep, with a door in its +z face, a
+// window each side and a tiled eave
+function houseFront() {
+  const b = new GB(), z = 0.74;
+  b.box(4, 0.24, 1.6, 0, { y: 0.12, colorFn: (x, y, q) => ((Math.floor(x * 1.6) + Math.floor(q * 1.6)) % 2 ? 0xb8aca0 : 0xa89c8e) });
+  b.box(3.8, 2.4, 1.46, 0xf6e6c8, { y: 1.42 });
+  for (const x of [-1.85, 1.85]) for (const q of [-0.7, 0.7]) b.box(0.17, 2.4, 0.17, WOOD, { x, z: q, y: 1.42 });
+  for (const q of [-0.72, 0.72]) b.box(3.86, 0.16, 0.17, WOOD, { y: 2.56, z: q });
+  for (const x of [-1.9, 1.9]) b.box(0.15, 0.16, 1.5, WOOD, { x, y: 2.56 });
+  // the eave: a ridge board and three courses of tiles down each side
+  for (const d of [-1, 1]) for (let j = 0; j < 3; j++) for (let i = 0; i < 9; i++) {
+    b.box(0.46, 0.07, 0.36, [0x3a6ca3, 0x5187ba, 0x4576a6][(i * 2 + j) % 3], { x: (i - 4) * 0.47, y: 2.97 - j * 0.15, z: d * (0.16 + j * 0.29), rx: d * 0.48, outline: j === 2 });
+  }
+  b.cyl(0.11, 0.11, 4.3, 0x337782, { y: 3.03, rz: Math.PI / 2, seg: 8 });
+  rbox3(b, 0.95, 1.5, 0.12, 0x9a6038, { y: 0.95, z, radius: 0.05 });
+  b.cyl(0.475, 0.475, 0.12, 0x9a6038, { y: 1.7, z, rx: Math.PI / 2, seg: 12 });
+  b.sphere(0.06, 0xf5c040, { x: 0.3, y: 1.0, z: z + 0.1, glow: 0.2, ws: 6, hs: 4, outline: false });
+  doorTrim(b, z + 0.08, 1.7);
+  for (const x of [-1.2, 1.2]) {
+    const w = { x, y: 1.4, z, ry: 0, w: 0.6, h: 0.6 };
+    b.box(w.w, w.h, 0.02, 0xffdc8a, { x, y: w.y, z, glow: 0.35, outline: false });
+    squareWindow(b, w);
+    flowerBox(b, x, w.y - 0.47, z + 0.13, 0, 0.8);
+  }
+  for (const s of [-1, 1]) b.box(0.2, 0.3, 0.2, STONE, { x: s * 0.508, y: 0.27, z: z + 0.08, outline: false });
+  rbox3(b, 1.3, 0.18, 0.42, STONE, { y: 0.09, z: 1.0, radius: 0.04 });
+  return b.build();
+}
+
 const PROP_BUILDERS = {
   tree_round: () => treeRound(), tree_pine: () => treePine(false), tree_snow: () => treePine(true), tree_palm: () => treePalm(),
   bush: () => bush(), rock: () => rock(false), boulder: () => rock(true), stump: () => stump(),
   flowers: () => flowers(), grass: () => grassTuft(false), tallgrass: () => grassTuft(true), fern: () => fern(),
   pebble: () => pebble(), shell: () => shell(), crystal: () => crystal(), glowshroom: () => glowshroom(),
   fence: () => fence(), lamp: () => lamp(), sign: () => sign(), pot: () => pot(), well: () => well(), pedestal: () => pedestal(),
-  sunflower: () => sunflower(), leaf_flag: () => leafFlag(),
+  sunflower: () => sunflower(), leaf_flag: () => leafFlag(), house_front: () => houseFront(),
 };
 export function waymarkerModel() { return cache.waymarker || (cache.waymarker = waymarker()); }
 // material kind per type
@@ -662,7 +691,7 @@ export const PROP_KIND = {
   flowers: 'grass', grass: 'grass', tallgrass: 'grass', fern: 'grass', pebble: 'deco', shell: 'deco', crystal: 'decoGlow', glowshroom: 'decoGlow',
   // WP9: no `lamp` here: world-mod.js draws every lamp as one island-wide instanced mesh (2 draw calls, not 2 per chunk)
   fence: 'solid', sign: 'solid', pot: 'solid', well: 'big', pedestal: 'solid',
-  sunflower: 'bush',
+  sunflower: 'bush', house_front: 'big',
 };
 const cache = {};
 

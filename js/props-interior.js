@@ -15,6 +15,10 @@
 //    (a quarter-round post at a convex corner), an arch per door tile with its leaf, the entity props on their tiles,
 //    torches and lanterns on the wall beside their tile (wallMount), and the static dressing (rubble in some room
 //    corners, cracked floor here and there) merged into one mesh per material.
+//  - S-054, a home interior (W.furniture: js/realms/recipes/interior.js): its pieces come from js/props-interior-home.js,
+//    which adds them here (addPieces); no rubble or cracked floor; a window on every `w` tile, the way out a shut door. Two
+//    more cards, made only when a piece has one: `fire` (the flame strip, its glow flickering 0.6-0.9) and `window` (a canvas
+//    of the outside, day and night halves: setNight). They draw with the cards' program.
 //  - InteriorKit: build(layout) → this.root (a Group of the instanced meshes), slots (entity id → its instances, for
 //    S-052's doors, chests and levers), pose(id, pieces, o) (S-052: move / scale / tint them), warm roots, info(),
 //    dispose().
@@ -24,7 +28,7 @@ import { toonMat, outlineMat, outlineGeometry } from './toon.js';
 import { perf as TP } from './tune.js';
 import { Assets, makeModel } from './assets.js';
 import { WALL, DOOR, FLOOR, TILE, WALL_H } from './realms/dungeon-compile.js';
-import { wallMount } from './realms/recipes/dungeon.js';
+import { wallMount, wallFace } from './realms/recipes/dungeon.js';
 
 /** the kit's own colours (art-audio.md #dungeon-kit, the ART BRIEF): wood, iron, brass and the glow colours */
 export const KIT = {
@@ -32,8 +36,10 @@ export const KIT = {
   petal: 0x6f8f3a, vein: 0xffcf7a, crystal: 0x9fdcff, crystalOn: 0xffd36b, spiral: 0xffe9a8, flame: 0xffcf7a, root: 0x6b4a32,
 };
 /** the textures: the wall and floor sets (texture key → its F-flat colour), the cards */
-export const KIT_TEX = { wall_stone: '#a8a0ac', wall_brick: '#b97a52', wall_moss: '#7a9a5a' };
+export const KIT_TEX = { wall_stone: '#a8a0ac', wall_brick: '#b97a52', wall_moss: '#7a9a5a', plaster: '#f1e2c4', planks: '#c88a4a' };
 export const FLAME = { frames: 6, fps: 10 };
+/** a fireplace's fire: its glow's range */
+export const FIRE_GLOW = [0.6, 0.9];
 
 /** every piece: size (m), the code model's tris budget, occ (it can stand between the camera and Pip) */
 export const PIECES = {
@@ -76,6 +82,12 @@ const OVERLAY = {
   'plate:hold': (o, P) => o.wall.quad(0.8, 0.8, P.key, { rx: -Math.PI / 2, y: 0.104, outline: false }),                     // the square inlay
   'switch:on': (o) => o.prop.octa(0.32, KIT.crystalOn, { y: 0.98, sy: 1.4, glow: 0.35 }),                                     // the crystal in gold
 };
+
+/** pieces other modules add (S-054: js/props-interior-home.js): name → { size, tris, occ, build(P) → parts(), slot (its
+ *  manifest models key), overlay(parts, P) (what the game still draws over its GLB) } */
+const ADDED = {};
+export const addPieces = (o) => Object.assign(ADDED, o);
+const pieceDef = (base) => PIECES[base] || ADDED[base];
 
 // ---------------------------------------------------------------- geometry
 /** a non-indexed geometry's triangles wound the other way (every attribute's 2nd and 3rd corner swapped) */
@@ -194,8 +206,9 @@ function boxUV(g) {
 }
 
 /** the parts of one piece by material: { wall, prop, card } kit builders (card: the flame; decal and crack are
- *  the plate's and the floor's cards) */
-const parts = () => ({ wall: new KB(), prop: new KB(), flame: new KB(), decal: new KB(), crack: new KB() });
+ *  the plate's and the floor's cards; fire and window a home interior's, S-054) */
+export const parts = () => ({ wall: new KB(), prop: new KB(), flame: new KB(), decal: new KB(), crack: new KB(), fire: new KB(), window: new KB() });
+const CARDS = ['flame', 'decal', 'crack', 'fire', 'window'];
 /** the palette's colours (W.palette.colours: stone, trim, accent, dark) as the kit's tints */
 export function kitColours(C = {}) {
   const stone = C.stone ?? 0x7d7468, trim = C.trim ?? 0x4f4840, accent = C.accent ?? 0xffd36b;
@@ -425,7 +438,7 @@ const BUILDERS = {
 /** a piece's (or variant's, 'chest_small:map') parts for palette colours P (kitColours) */
 export function pieceParts(name, P) {
   const [base, variant] = name.split(':');
-  const f = BUILDERS[base];
+  const f = BUILDERS[base] || (ADDED[base] && ADDED[base].build);
   if (!f) throw new Error(`no interior piece ${name}`);
   return f(P, variant || null);
 }
@@ -460,7 +473,7 @@ export function layoutDungeon(W) {
   const cx = (t) => (t % TW) * TILE + 1 - half, cz = (t) => Math.floor(t / TW) * TILE + 1 - half;
   const isWall = (t) => T.lv[t] >= 0 && T.cls[t] === WALL;
   const open = (t) => T.lv[t] >= 0 && T.cls[t] !== WALL && T.cls[t] !== 0;   // floor, gap, solid, door: not wall, not void
-  const ent = new Map(Object.values(c.ents).map((e) => [e.t, e]));
+  const ent = new Map(Object.values(c.ents).map((e) => [e.t, e])), home = !!W.furniture;
   // walls: one per wall tile; a quarter-round post where two open sides meet at a convex corner
   for (let t = 0; t < T.cls.length; t++) {
     if (!isWall(t)) continue;
@@ -468,6 +481,7 @@ export function layoutDungeon(W) {
     const N = open(t - TW), S = open(t + TW), E = open(t + 1), Wt = open(t - 1);
     const corner = [[E, S, t + TW + 1, 0], [E, N, t - TW + 1, Math.PI / 2], [Wt, N, t - TW - 1, Math.PI], [Wt, S, t + TW - 1, -Math.PI / 2]]
       .find(([a, b, d]) => a && b && open(d) && !(N && S) && !(E && Wt));
+    if (home) { out.push({ piece: 'home_wall', x, y, z, rot: 0 }); continue; }
     out.push(corner ? { piece: 'wall_corner', x, y, z, rot: corner[3] } : { piece: 'wall', x, y, z, rot: 0 });
   }
   // entities: doors (an arch and its leaf), the props on their tiles, torches and lanterns on the wall beside them
@@ -478,7 +492,12 @@ export function layoutDungeon(W) {
       out.push({ piece: MOUNTED[e.glyph], x: m.x, y, z: m.z, rot: Math.atan2(m.dx, m.dz), id: e.id });
       continue;
     }
-    const list = GLYPH[e.glyph] || (T.cls[t] === DOOR ? ['arch'] : null);
+    if (e.kind === 'window') {
+      const f = wallFace(c, t);
+      out.push({ piece: 'home_window', x: f.x, y, z: f.z, rot: Math.atan2(f.dx, f.dz), id: e.id });
+      continue;
+    }
+    const list = e.kind === 'solid' ? [e.piece || 'crate'] : GLYPH[e.glyph] || (T.cls[t] === DOOR ? ['arch'] : null);
     if (!list) continue;
     let rot = 0;
     if (T.cls[t] === DOOR) {
@@ -491,6 +510,12 @@ export function layoutDungeon(W) {
       const [piece, dy] = Array.isArray(p) ? p : [p, 0];
       out.push({ piece, x, y: y + dy, z, rot, id: e.id });
     }
+    // a home's way out is a shut door, a little outside the middle of its tile (the recipe's box behind it is solid)
+    if (home && (e.glyph === 'X' || e.kind === 'deck')) out.push({ piece: 'door_leaf', x: x - Math.sin(rot) * 0.15, y, z: z - Math.cos(rot) * 0.15, rot, id: e.id });
+  }
+  if (home) {
+    for (const r of c.rooms) for (const t of r.cells) out.push({ piece: 'home_ceiling', x: cx(t), y: 0, z: cz(t), rot: 0 });
+    return out.concat(W.furniture);
   }
   // the static dressing: rubble in some room corners (plain floor between two walls), cracked floor on a few tiles
   for (let t = 0; t < T.cls.length; t++) {
@@ -532,11 +557,37 @@ function flameStrip() {
   return t;
 }
 
+/** S-054: the outside through a home interior's window: a canvas of two halves, day (left) and night (right), each a sky
+ *  gradient over a rounded hill; two stars at night (atlas-home.md #interiors: no image file) */
+export const WINDOW_SKY = { day: ['#bfe4f7', '#e8f6d8'], night: ['#1c2a63', '#3d4c8f'] };
+function windowCard() {
+  const w = 192, h = 160, cv = document.createElement('canvas');
+  cv.width = w * 2; cv.height = h;
+  const x = cv.getContext('2d');
+  [WINDOW_SKY.day, WINDOW_SKY.night].forEach(([top, low], i) => {
+    const g = x.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, top); g.addColorStop(1, low);
+    x.save();
+    x.beginPath(); x.rect(w * i, 0, w, h); x.clip();
+    x.fillStyle = g; x.fillRect(w * i, 0, w, h);
+    x.fillStyle = i ? '#2f4a5e' : '#a9d58a';
+    x.beginPath(); x.ellipse(w * (i + 0.68), h * 1.12, w * 0.62, h * 0.42, 0, 0, Math.PI * 2); x.fill();
+    x.fillStyle = i ? '#263c52' : '#8cc46e';
+    x.beginPath(); x.ellipse(w * (i + 0.2), h * 1.1, w * 0.5, h * 0.3, 0, 0, Math.PI * 2); x.fill();
+    if (i) { x.fillStyle = '#fff6d0'; for (const [u, v, r] of [[0.27, 0.26, 4.5], [0.72, 0.42, 3.4]]) { x.beginPath(); x.arc(w * (i + u), h * v, r, 0, Math.PI * 2); x.fill(); } }
+    x.restore();
+  });
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.repeat.set(0.5, 1);
+  return t;
+}
+
 /** a piece's GLB (Assets.makeModel('int_<name>'), the owner's art) as [{ geo, mat }] in the piece's frame (out.mats: the
  *  toon materials makeModel made for it, the kit's to free), or null */
 function modelParts(name, occ) {
   let m = null;
-  try { m = makeModel('int_' + name, { occ }); } catch (e) { m = null; }
+  try { m = makeModel((ADDED[name] && ADDED[name].slot) || 'int_' + name, { occ }); } catch (e) { m = null; }
   if (!m) return null;
   m.group.updateMatrixWorld(true);
   const out = [];
@@ -594,6 +645,24 @@ export class InteriorKit {
       if (base === this.floorKey) this.mats.floor.map = this.tex(this.floorKey);
     });
   }
+  /** card material k: made on first use (`fire`, `window`: a kit whose pieces have none never makes them) */
+  cardMat(k) {
+    if (this.mats[k] || (k !== 'fire' && k !== 'window')) return this.mats[k];
+    const map = k === 'fire' ? this.flameTex : windowCard();
+    const m = (this.mats[k] = toonMat({ map, color: k === 'fire' ? 0xffa860 : 0xffffff, vc: false, glow: true, glowBase: k === 'fire' ? FIRE_GLOW[0] : 0.7, side: THREE.DoubleSide, rim: 0 }));
+    m.alphaTest = 0.4;
+    m.userData.card = true;
+    m.name = 'int_' + k;
+    if (k === 'window') { this.windowTex = map; this.night = null; }
+    return m;
+  }
+  /** the window cards show the day or the night half */
+  setNight(on) {
+    if (!this.windowTex || this.night === on) return;
+    this.night = on;
+    this.windowTex.offset.x = on ? 0.5 : 0;
+    this.mats.window.userData.glowK.value.x = on ? 0.45 : 0.7;
+  }
   /** a wall / floor set's texture (its _hd file, else its F-flat colour) */
   tex(key) {
     const t = Assets.tex(key + '_hd', { color: KIT_TEX[key] });
@@ -619,7 +688,7 @@ export class InteriorKit {
     for (const [piece, list] of byPiece) this.instance(piece, list);
     // a dressing piece with a GLB in its slot is instanced with it (its own materials can't join the merged mesh)
     for (const [piece, list] of [...dress]) {
-      const base = piece.split(':')[0], glb = modelParts(base, !!PIECES[base].occ);
+      const base = piece.split(':')[0], glb = modelParts(base, !!pieceDef(base).occ);
       if (glb) { this.instance(piece, list, glb); dress.delete(piece); }
     }
     if (dress.size) this.merged(dress);
@@ -630,22 +699,23 @@ export class InteriorKit {
    *  piece's slot (glb: modelParts' result, looked up when undefined) replaces the code model; a variant draws its
    *  overlay (OVERLAY) over it */
   instance(piece, list, glb = undefined) {
-    const base = piece.split(':')[0], def = PIECES[base], occ = !!def.occ;
+    const base = piece.split(':')[0], occ = !!pieceDef(base).occ;
     if (glb === undefined) glb = modelParts(base, occ);
     if (glb) {
       if (!this.models.includes(base)) this.models.push(base);
       for (const mat of glb.mats) this.glbMats.add(mat);
       for (const { geo, mat } of glb) this.mesh(piece, geo, mat, list, null);
-      if (OVERLAY[piece]) { const o = parts(); OVERLAY[piece](o, this.P); this.draw(piece, o, list, occ); }
+      const over = OVERLAY[piece] || (ADDED[piece] && ADDED[piece].overlay);
+      if (over) { const o = parts(); over(o, this.P); this.draw(piece, o, list, occ); }
       return;
     }
     this.draw(piece, pieceParts(piece, this.P), list, occ);
   }
   /** a piece's code parts (by material) as instanced meshes at list's placements */
   draw(piece, o, list, occ) {
-    for (const k of ['wall', 'prop', 'flame', 'decal', 'crack']) {
+    for (const k of ['wall', 'prop', ...CARDS]) {
       if (o[k].empty) continue;
-      const mat = k === 'prop' ? (occ ? this.mats.propOcc : this.mats.prop) : this.mats[k];
+      const mat = k === 'prop' ? (occ ? this.mats.propOcc : this.mats.prop) : this.cardMat(k);
       if (!mat) { o[k].build(false); continue; }
       const { geo, ol } = o[k].build(k === 'prop');
       this.mesh(piece + (k === 'prop' || k === 'wall' ? '' : '_' + k), geo, mat, list, ol, occ ? this.mats.olOcc : this.mats.ol);
@@ -743,6 +813,10 @@ export class InteriorKit {
     this.t += dt;
     const f = Math.floor(this.t * FLAME.fps) % FLAME.frames;
     this.flameTex.offset.x = f / FLAME.frames;
+    if (this.mats.fire) {
+      const t = this.t, k = 0.5 + 0.3 * Math.sin(t * 7.3) + 0.2 * Math.sin(t * 17.1 + 1.3);
+      this.mats.fire.userData.glowK.value.x = FIRE_GLOW[0] + (FIRE_GLOW[1] - FIRE_GLOW[0]) * k;
+    }
   }
   /** the materials the kit draws with (the four programs: wall, floor, prop / propOcc, the cards; and the hull) */
   materials() { return Object.values(this.mats).filter(Boolean); }
@@ -766,6 +840,8 @@ export class InteriorKit {
     this.glbMats.clear();
     for (const k of ['flame', 'decal', 'crack']) { const m = this.mats[k]; if (m && m.map && !m.map.userData.fallback) m.map.dispose(); }
     if (this.flameTex.userData.fallback) this.flameTex.dispose();
+    if (this.windowTex) this.windowTex.dispose();
+    this.windowTex = null;
     this.meshes = []; this.geos = []; this.slots = {};
   }
 }

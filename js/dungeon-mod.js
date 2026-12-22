@@ -52,7 +52,10 @@ import { EV } from './events.js';
 import { t as text } from './text/index.js';
 import { CELL_PIT, CELL_DEEP, TILE, STEP, FLOOR, WALL, DOOR, pushFrom } from './realms/dungeon-compile.js';
 import { INTERIOR, wallMount } from './realms/recipes/dungeon.js';
+import { standable } from './realms/place.js';
 import { InteriorKit, KIT, layoutDungeon } from './props-interior.js';
+import './props-interior-home.js';   // S-054: the house furniture, for the home interiors
+import { TOD_EDGES } from './cond.js';
 import { dstate, mark, isOpen, forGood, query, doorWants, keyShown, plateDown, snapshot, KEY_REACH, DOOR_NEAR, wavePlan, doorSealed, canSeal, WAVE_ALIVE,
   toggle, blockEnts, blockTiles, cellOf, saveBlock, dropBlocks, pushTarget, doorTakesBlock, leanDir, BLOCK_HALF, PUSH_T } from './dungeon-puzzle.js';
 import { dungeonItemBuilt } from './models.js';
@@ -90,6 +93,7 @@ export function bandColour(P, y, out = new THREE.Color()) {
 /** the floor's vertex colour at height y: its height band (bandColour) lifted toward white, so the floor texture
  *  carries the look and the bands only shade it (a pit stays dark) */
 export function floorTint(P, y, out = new THREE.Color()) {
+  if (P.floor != null && y >= -1) return out.setHex(P.floor);   // S-054: a home's boards, no bands
   bandColour(P, y, out);
   return y < -1 ? out : out.lerp(_w.setRGB(1, 1, 1), 0.55);
 }
@@ -237,7 +241,7 @@ export default {
     const W = this.W, t = W.tileAt(x, z), T = W.dungeon.tiles;
     if (t < 0) return;
     const cx = (t % T.w) * TILE + 1 - W.half, cz = Math.floor(t / T.w) * TILE + 1 - W.half;
-    this.safe = W.walkable(cx, cz) ? { x: cx, z: cz, y: T.y[t] } : { x, z, y: T.y[t] };
+    this.safe = standable(W, cx, cz) ? { x: cx, z: cz, y: T.y[t] } : { x, z, y: T.y[t] };
   },
 
   /** S-053, before Pip moves: a block he was put down inside of since the last step (he woke at the entrance with a block
@@ -253,7 +257,11 @@ export default {
   afterStep(dt) {
     const g = this.game, W = this.W;
     if (this.warmActors.length) this.dropWarm();
-    if (this.view) this.view.kit.update(dt);
+    if (this.view) {
+      this.view.kit.update(dt);
+      const h = ((g.realmTod ?? (g.S ? g.S.tod : 0.5)) * 24) % 24;
+      this.view.kit.setNight(h >= TOD_EDGES.night || h < TOD_EDGES.dawn);   // S-054: a home's windows, by the clock
+    }
     if (!W || g.world !== W || !g.S) return;
     const pl = g.player, p = pl.pos;
     // dark rooms: the room under Pip (a door or a wall keeps the last one), the blend toward its darkness over 0.6 s
@@ -756,7 +764,7 @@ export default {
     for (const t of R.cells) {
       if (T.cls[t] !== FLOOR || taken.has(t)) continue;
       const x = (t % T.w) * TILE + 1 - W.half, z = Math.floor(t / T.w) * TILE + 1 - W.half, d = (x - R.centre.x) ** 2 + (z - R.centre.z) ** 2;
-      if (W.walkable(x, z) && d < bd) { bd = d; best = t; }
+      if (standable(W, x, z) && d < bd) { bd = d; best = t; }
     }
     if (best < 0) return null;
     const x = (best % T.w) * TILE + 1 - W.half, z = Math.floor(best / T.w) * TILE + 1 - W.half;

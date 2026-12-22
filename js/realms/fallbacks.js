@@ -176,6 +176,13 @@ export const FALLBACKS = {
   'models.int_sign': MESH,                        // S-051 (js/props-interior.js signParts)
   'models.int_pedestal_root': MESH,               // S-051 (js/props-interior.js pedestal_rootParts)
   'models.int_stair_warp': MESH,                  // S-051 (js/props-interior.js stair_warpParts)
+  'models.home_bed': MESH,                        // S-054, the house furniture (js/props-interior-home.js)
+  'models.home_table': MESH,
+  'models.home_chair': MESH,
+  'models.home_shelf': MESH,
+  'models.home_rug': MESH,
+  'models.home_fireplace': MESH,
+  'models.home_armchair': MESH,
 
   // ---------------------------------------------------------------- ui
   'ui.title': 'F-canvas:the drawn title sky (js/ui.js titleArt)',

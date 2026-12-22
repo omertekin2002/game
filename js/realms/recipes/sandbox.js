@@ -7,6 +7,8 @@
 // between them (W.gates) and a leaf-flag post on B. Its world sets W.airOver: an airborne walker passes over terrain
 // below its feet (the platforms' cliff faces), which the walk gate otherwise refuses (js/phys.js standOK), so a hop off
 // A lands on the ground or, floating, on B.
+// S-054: the house front whose door leads into the test cottage (SANDBOX.house, .cottage): placed after every draw but the
+// decoration's, which skips its footprint (the draws themselves are unchanged). Not in the 'gap' layout.
 import { RealmWorld, RECIPES } from '../world-realm.js';
 import { lerp, smoothstep, TAU } from '../../util.js';
 
@@ -17,6 +19,10 @@ export const SANDBOX = {
   // the way home (S-026; it replaces S-021's debug interactable): a walk-in portal 2 m in front of the sign. A portal
   // record adds no prop, collider or interactable, so the frozen print is unchanged
   portal: { id: 'sandbox:home', x: 0, z: 8, r: 1.2, facing: 0, to: { realm: 'home', spawn: 'tree' }, how: 'walk', verb: 'Enter', name: 'Home', back: 'centre' },
+  // S-054: a small house front (a prop, 4 × 3 m, w × d its box) with its door on the box's −x face at (10, 0): the way into
+  // the test cottage. `door: true`: the portal is a door (js/portals.js); its back spawn 1.5 m out
+  house: { x: 10.8, z: 0, rot: -Math.PI / 2, w: 4, d: 1.6, h: 3 },
+  cottage: { id: 'sandbox:cottage', x: 10, z: 0, r: 1.2, facing: -Math.PI / 2, to: { realm: 'sandbox_cottage', spawn: 'entry' }, how: 'use', verb: 'Enter', name: 'A Test Cottage', back: 'cottage', door: true, debug: true },
   grass: { n: 300, r: 28, s: [0.8, 1.5] },      // scales: the home scatter's grass and flower ranges
   flowers: { n: 40, r: 24, s: [0.7, 1.15] },
 };
@@ -87,6 +93,8 @@ export class SandboxWorld extends RealmWorld {
     };
     this.spawn = this.spawns.centre;
     this.portals.push({ ...C.portal, to: { ...C.portal.to }, needs: null, locked: null, bundle: 'home' });
+    this.spawns.cottage = { x: C.cottage.x - 1.5, z: C.cottage.z, facing: C.cottage.facing, name: 'cottage door' };
+    this.portals.push({ ...C.cottage, to: { ...C.cottage.to }, needs: null, locked: null, bundle: C.cottage.to.realm });
     // a ring of rocks, one every 30°
     for (let k = 0; k < C.rocks.n; k++) {
       const a = (k / C.rocks.n) * TAU + R.range(-C.rocks.jitter, C.rocks.jitter), s = R.range(C.rocks.s[0], C.rocks.s[1]);
@@ -94,12 +102,16 @@ export class SandboxWorld extends RealmWorld {
     }
     // the sign faces south (+Z)
     this.addSign(C.sign.x, C.sign.z, C.sign.lines, C.sign.x, C.sign.z + 1);
+    // the house front (its rot is given: no draw), clear of the decoration below
+    const h = C.house, inside = (x, z) => Math.abs(x - h.x) < h.d / 2 + 0.3 && Math.abs(z - h.z) < h.w / 2 + 0.3;
+    this.addProp('house_front', h.x, h.z, { rot: h.rot, collider: { shape: 'obb', hx: h.w / 2, hz: h.d / 2, h: h.h } });
     // decoration, uniform over a disc
     for (const type of ['grass', 'flowers']) {
       const D = C[type];
       for (let k = 0; k < D.n; k++) {
         const a = R.range(0, TAU), d = D.r * Math.sqrt(R.next());
-        this.addDeco(type, Math.sin(a) * d, Math.cos(a) * d, { s: R.range(D.s[0], D.s[1]) });
+        const x = Math.sin(a) * d, z = Math.cos(a) * d, s = R.range(D.s[0], D.s[1]), rot = R.range(0, TAU);
+        if (!inside(x, z)) this.addDeco(type, x, z, { rot, s });
       }
     }
   }

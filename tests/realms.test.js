@@ -91,7 +91,10 @@ describe('sandbox', () => {
     expect(W.size).toBe(96);
     expect(W.n).toBe(97);
     expect(W.seed).toBe(9001);
-    expect(W.portals.map((p) => [p.id, p.how, p.x, p.z, p.to, p.needs, p.back])).toEqual([['sandbox:home', 'walk', 0, 8, { realm: 'home', spawn: 'tree' }, null, 'centre']]);
+    expect(W.portals.map((p) => [p.id, p.how, p.x, p.z, p.to, p.needs, p.back])).toEqual([
+      ['sandbox:home', 'walk', 0, 8, { realm: 'home', spawn: 'tree' }, null, 'centre'],
+      ['sandbox:cottage', 'use', 10, 0, { realm: 'sandbox_cottage', spawn: 'entry' }, null, 'cottage'],   // S-054
+    ]);
     expect(W.arenas).toEqual({});
     expect(W.chests).toEqual([]);
     expect(W.landmarks).toEqual([]);
@@ -122,7 +125,7 @@ describe('sandbox', () => {
     expect(W.carved).toBe(0);   // nothing needed a corridor
     // the rocks and the sign
     const rocks = W.props.filter((p) => p.type === 'rock'), signs = W.props.filter((p) => p.type === 'sign');
-    expect(W.props).toHaveLength(13);
+    expect(W.props).toHaveLength(14);
     expect(rocks).toHaveLength(12);
     rocks.forEach((p, k) => {
       expect(Math.hypot(p.x, p.z)).toBeCloseTo(20, 6);
@@ -135,6 +138,13 @@ describe('sandbox', () => {
     expect(signs[0]).toMatchObject({ x: 0, z: 6, rot: 0 });
     expect(W.interact).toHaveLength(1);
     expect(W.interact[0]).toMatchObject({ kind: 'sign', x: 0, z: 6, lines: SANDBOX.sign.lines, prop: signs[0] });
+    // S-054: the house front, its door face (x 10) toward −x, its box in the way, nothing growing in it
+    const front = W.props.filter((p) => p.type === 'house_front'), h = SANDBOX.house;
+    expect(front).toHaveLength(1);
+    expect(front[0]).toMatchObject({ x: 10.8, z: 0, rot: -Math.PI / 2, solid: true });
+    expect(h.x - h.d / 2).toBeCloseTo(SANDBOX.cottage.x, 9);
+    expect(W.walkF(10.8, 1.5) >= 0 && W.isReached(W.reach, 10.8, 1.5, false)).toBe(false);
+    for (const d of W.deco) expect(Math.abs(d.x - h.x) < h.d / 2 && Math.abs(d.z - h.z) < h.w / 2).toBe(false);
     // the grass and the flowers
     const grass = W.deco.filter((d) => d.type === 'grass'), flowers = W.deco.filter((d) => d.type === 'flowers');
     expect(grass).toHaveLength(300);
@@ -154,10 +164,11 @@ describe('sandbox', () => {
 
   test('fully reachable: no unreachable targets, every spawn walkable and reached, every walkable land cell reached', () => {
     expect(W.unreachable).toEqual([]);
-    expect(Object.keys(W.spawns)).toEqual(['centre', 'north', 'east']);
+    expect(Object.keys(W.spawns)).toEqual(['centre', 'north', 'east', 'cottage']);
     expect(W.spawns.centre).toMatchObject({ x: 0, z: 0, facing: Math.PI });
     expect(W.spawns.north).toMatchObject({ x: 0, z: -24, facing: 0 });
     expect(W.spawns.east).toMatchObject({ x: 24, z: 0, facing: -Math.PI / 2 });
+    expect(W.spawns.cottage).toMatchObject({ x: 8.5, z: 0, facing: -Math.PI / 2 });   // 1.5 m out from the house front's door
     for (const s of Object.values(W.spawns)) {
       expect(W.walkable(s.x, s.z)).toBe(true);
       expect(W.isReached(W.reach, s.x, s.z, false)).toBe(true);
@@ -183,7 +194,7 @@ describe('sandbox', () => {
     expect(W.inWoodsGap(0, 0)).toBe(false);
     expect(W.inArena(0, 0)).toBeNull();
     expect(W.regionAt(0, 0)).toBe(0);
-    expect(W.colliders.length).toBe(13);
+    expect(W.colliders.length).toBe(14);
   });
 });
 

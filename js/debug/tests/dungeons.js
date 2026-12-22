@@ -45,6 +45,24 @@
 //   block on the entrance   S-053: Pip gets dizzy with a block on the `@` tile: he wakes there, walks out, then it is solid
 //   blocked push does nothing   S-053: against a wall, into a shut door and at 45°, the block stays
 //   full solution     S-053: the map's own `solution`, played with real swings and walking, reaches and clears r4
+//   Home interiors (S-054), in the test cottage behind the sandbox's house front:
+//   sandbox door      Use · Enter at the house front enters sandbox_cottage, its door leads back to the front's apron: the
+//                     resident sandbox, no generation, under 100 ms (the swap's own work: realms.last.ms; the time from Use to
+//                     EV.REALM, with the fades, is noted)
+//   no enemies        its region row has no species and max 0: 200 forced spawn rolls with that row in home's woods (where
+//                     home's own row spawns), a species in its table or not, spawn nothing
+//   the clock runs    S.tod advances inside; the nook track and bed play
+//   home door         a temporary DOOR_PORTALS[0] to the cottage, needs flag:test:door: without the flag door 0 Knocks as
+//                     shipped, for ever; with it the first Use says the shipped line, the second enters; the way out puts
+//                     Pip 1.5 m outside door 0, facing away from it, in the same home World (kept, not generated)
+//   window card       day until 19:48, night until 04:36
+//   cottage cameras   TP and FP, every 30° at spots all over the room: the camera stays in the room, under the ceiling, out
+//                     of the walls and the tall furniture; Pip walks into no piece
+//   round the furniture   walked diagonally at the armchair's and the chairs' corners, Pip slides past, never held still
+//   map card          titled with the house's name, no dungeon legend
+//   door sound        Use on the way out in mid-air (the swap is refused) is silent; on the ground it sounds once
+//   save inside       Continue puts Pip back on his own spot in the cottage, against the armchair's corner too; the door then
+//                     leads to the sandbox
 import * as THREE from 'three';
 import { shapeDist } from '../../world-collide.js';
 import { t as text } from '../../text/index.js';
@@ -55,8 +73,12 @@ import { CELL_GLYPH } from '../../realms/fallbacks.js';
 import { REALMS } from '../../realms/index.js';
 import { EV } from '../../events.js';
 import SANDBOX from '../../realms/dungeons/sandbox_dungeon.js';
+import { DOOR_LINES, SAVE_KEY } from '../../data.js';
+import { DOOR_PORTALS, fillDoorPortals } from '../../portals.js';
+import { trySpawnEnemy } from '../../spawn.js';
+import { store } from '../../core.js';
 
-const ID = 'sandbox_dungeon', D2R = Math.PI / 180;
+const ID = 'sandbox_dungeon', HOUSE = 'sandbox_cottage', D2R = Math.PI / 180;
 const _m = new THREE.Matrix4();
 const feedLines = (game) => game.ui.feed.lines.filter((l) => !l.out).map((l) => l.e.textContent);
 const until = (t, cond, max) => { for (let i = 0; i < max; i++) { if (cond()) return i; t.frames(1); } return cond() ? max : -1; };
@@ -79,6 +101,23 @@ async function enter(t, spawn = null) {
   }
   t.frames(2);
   return game.world;
+}
+/** Pip in the test cottage (S-054) → its World, or null */
+async function enterHouse(t) {
+  const { game, D } = t;
+  if (game.realms.id !== HOUSE) {
+    const r = await D.realm(HOUSE);
+    if (!t.ok(r && r.ok !== false && game.realms.id === HOUSE, `entered ${HOUSE}`, r)) return null;
+  }
+  t.frames(2);
+  return game.world;
+}
+/** Use on what Pip looks at, and the swap it starts, to its end */
+async function useDoor(t) {
+  t.press('interact');
+  t.frames(1);
+  await settleSwap(t);
+  t.frames(2);
 }
 /** the dungeon module (js/dungeon-mod.js) */
 const mod = (game) => game.modules.find((m) => m && m.name === 'dungeon');
@@ -969,5 +1008,278 @@ export default function register(suite) {
       t.eq(room(), 'r4', 'Pip is in r4');
       t.ok(P.doors.find((d) => d.e.id === 'r2:D1').open, 'r2:D1 is still held open');
     }],
-  ], { desc: 'S-050 dungeon realms: enter and leave sandbox_dungeon, the room camera, the interior far plane and fog, dizzy at the entrance, pits, the dark room\'s floor; S-051: the kit\'s budget and its warm-up; S-052: keys, locked and boss doors, the chests, plates and Continue; S-052b: waves, the map card, the item-get portraits; S-053: switches, push-blocks, the lever, the whole map solved', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
+
+    // ---------------------------------------------------------------- S-054: home interiors
+    ['sandbox door enters the cottage and back in under 100 ms, into the same resident sandbox', async (t) => {
+      const { game, D } = t, events = [];
+      if (game.realms.id !== 'sandbox') await D.realm('sandbox');
+      const S = game.world, door = S.portals.find((p) => p.id === 'sandbox:cottage'), out = S.spawns.cottage;
+      if (!t.ok(!!door && S.props.some((p) => p.type === 'house_front'), 'the sandbox has the house front and its door')) return;
+      const off = game.events.on(EV.REALM, (e) => events.push({ ...e, at: performance.now() }));
+      const banners = [], banner = game.ui.showBanner;
+      game.ui.showBanner = function (...a) { banners.push(a.slice(0, 2)); return banner.apply(this, a); };
+      for (const k of Object.keys(game.S.visited)) if (k.startsWith(HOUSE + ':')) delete game.S.visited[k];
+      try {
+        D.teleport(out.x, out.z, Math.PI / 2, 0);
+        t.frames(3);
+        t.eq(game.target && game.target.label, 'Enter · A Test Cottage', 'the prompt at the door');
+        await useDoor(t);
+        const W = game.world, sp = W.spawns.entry, p = game.player.pos;
+        if (!t.eq(game.realms.id, HOUSE, 'Use took Pip inside')) return;
+        t.frames(90);   // the room under him counts as visited (after 0.75 s)
+        t.ok(Math.hypot(p.x - sp.x, p.z - sp.z) < 0.6, `at the entry (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`);
+        const inn = events[events.length - 1];
+        t.ok(inn && inn.id === HOUSE && inn.prev === 'sandbox' && inn.how === 'door', 'EV.REALM how: door', inn);
+        t.ok(game.realms.resident === S, 'the sandbox waits outside (resident)');
+        const X = W.portals.find((q) => q.id === HOUSE + ':exit');
+        D.teleport(X.x, X.z - 1.6, 0, 0);
+        t.frames(3);
+        t.eq(game.target && game.target.label, 'Enter · Sandbox', 'the prompt at the way out');
+        const t0 = performance.now();
+        await useDoor(t);
+        const e = events[events.length - 1], ms = e.at - t0, last = game.realms.last, q = game.player.pos;
+        t.note('back', { ms: +ms.toFixed(1), last });
+        t.ok(game.world === S && e.id === 'sandbox', 'back in the same sandbox World');
+        t.eq(last.genMs, 0, 'nothing generated');
+        // (ms holds the two fades' 42 simulated frames and the loading card's painted one too, so a slow runner's is only noted)
+        t.ok(last.ms < 100, `the swap back took ${last.ms} ms < 100 (${ms.toFixed(0)} ms from Use to EV.REALM, fades included)`);
+        t.ok(Math.hypot(q.x - out.x, q.z - out.z) < 0.05 && Math.abs(Math.hypot(q.x - door.x, q.z - door.z) - 1.5) < 0.05, `on the door's apron, 1.5 m out (${q.x.toFixed(2)}, ${q.z.toFixed(2)})`);
+        const cards = () => banners.filter((b) => b[0] === 'A Test Cottage');
+        t.eq(JSON.stringify(cards()), JSON.stringify([['A Test Cottage', 'Please wipe your paws']]), 'the name card, once');
+        t.frames(3);
+        D.teleport(out.x, out.z, Math.PI / 2, 0);
+        t.frames(3);
+        await useDoor(t);
+        t.frames(90);
+        t.eq(game.realms.id, HOUSE, 'in again');
+        t.eq(cards().length, 1, 'no name card the second time');
+      } finally { off(); game.ui.showBanner = banner; }
+    }],
+
+    ['no enemies in interiors: 200 forced spawn rolls with the cottage\'s region row spawn nothing where home\'s own row does', async (t) => {
+      const { game, D } = t, H = await enterHouse(t);
+      if (!H) return;
+      const row = H.regions[0];
+      t.ok(H.regions.every((r) => r.max === 0 && !r.enemies.length) && !Object.keys(H.dungeon.waves).length, 'every room: max 0, no table, no wave', H.regions);
+      t.frames(180);
+      t.eq(game.enemies.length, 0, 'none after 3 s of play');
+      // the rolls themselves, in home's woods: a house is smaller than the 38 m round a world's middle where none ever lands,
+      // so rolling inside it would show nothing
+      await D.realm('home');
+      D.pose('woods'); t.frames(2);
+      const W = game.world, reg = W.regionAt(game.player.pos.x, game.player.pos.z), own = W.regions[reg];
+      const roll = (R) => { W.regions[reg] = R; let n = 0; for (let i = 0; i < 200; i++) { t.clearEnemies(); if (trySpawnEnemy(game)) n++; } return n; };
+      try {
+        const n = { home: roll(own), house: roll(row), table: roll({ ...row, enemies: [['slime', 1]] }), max: roll({ ...row, enemies: [['slime', 1]], max: 1 }) };
+        t.note('rolls that spawned', n);
+        t.ok(n.home > 20, `home's row spawns there (${n.home} of 200)`);
+        t.eq(n.house, 0, 'the cottage\'s row');
+        t.eq(n.table, 0, 'its max 0 with a species in its table');
+        t.ok(n.max > 20, `the same with a max of 1 does spawn (${n.max})`);
+      } finally { W.regions[reg] = own; t.clearEnemies(); }
+    }],
+
+    ['the clock runs inside; the nook theme and room bed play', async (t) => {
+      const { game } = t, W = await enterHouse(t), A = t.G.audio;
+      if (!W) return;
+      const t0 = game.S.tod;
+      t.frames(120);
+      t.ok(game.realmTod === null && game.S.tod > t0, `S.tod ${t0.toFixed(5)} → ${game.S.tod.toFixed(5)}`);
+      if (A && !A.stub) {
+        t.eq(A.track(), 'nook', 'the interior track');
+        t.eq(W.regions[0].ambient, 'nook', 'the interior bed');
+        t.ok(A.beds.includes('nook') && A.check('nook').length === 0, 'both are in js/audio.js');
+      }
+      // under a roof at night: no fireflies, and none of the bloomed village's petals
+      const ending = game.S.ending;
+      try {
+        game.S.ending = true;
+        t.D.setTime(23);
+        const n = game.fx.add.count('fly') + game.fx.norm.count('amb');
+        t.eq(n, 0, 'the sandbox\'s motes stayed behind');
+        t.frames(300);
+        t.eq(game.fx.add.count('fly') + game.fx.norm.count('amb'), 0, 'no outdoor motes inside');
+      } finally { game.S.ending = ending; }
+    }],
+
+    ['a home door keeps its first line, then leads into the cottage and back to its apron', async (t) => {
+      const { game, D } = t, S = game.S;
+      if (game.realms.id !== 'home') await D.realm('home');
+      const W = game.world, door = W.interact.find((i) => i.kind === 'door' && i.n === 0), out = W.spawns.cottage_1, flag = 'seen:door:0';
+      const had = { seen: S.flags[flag], test: S.flags['test:door'] };
+      delete S.flags[flag]; delete S.flags['test:door'];
+      const knock = (what) => {
+        D.teleport(out.x, out.z, Math.atan2(door.x - out.x, door.z - out.z), 0);
+        t.frames(3);
+        t.eq(game.target && game.target.label, 'Knock · Door', `${what}: the prompt`);
+        t.press('interact'); t.frames(2);
+        t.eq((dlgLines(game) || [])[0], DOOR_LINES[0], `${what}: door 0's shipped line`);
+        t.dlgDone(); t.frames(3);
+      };
+      try {
+        const own = DOOR_PORTALS[0];
+        t.ok(own && own.id === 'home:cottage1' && Object.keys(DOOR_PORTALS).length === 5, 'DOOR_PORTALS holds home\'s five house doors', Object.keys(DOOR_PORTALS));
+        knock('as shipped'); knock('as shipped, again');
+        t.eq(S.flags[flag], undefined, 'no flag without an offered portal');
+        DOOR_PORTALS[0] = { ...own, id: 'test:door', name: 'A Test Cottage', to: { realm: HOUSE, spawn: 'entry' }, needs: 'flag:test:door', debug: true };
+        knock('the portal\'s need unmet');
+        t.eq(S.flags[flag], undefined, 'still no flag');
+        S.flags['test:door'] = true;
+        knock('the first Use once it is met');
+        t.eq(S.flags[flag], true, 'the line was heard (seen:door:0)');
+        t.eq(game.target && game.target.label, 'Enter · A Test Cottage', 'then the prompt is the portal\'s');
+        await useDoor(t);
+        if (!t.eq(game.realms.id, HOUSE, 'the second Use enters')) return;
+        t.ok(game.realms.resident === W, 'home waits outside (resident)');
+        const X = game.world.portals.find((q) => q.id === HOUSE + ':exit');
+        D.teleport(X.x, X.z - 1.6, 0, 0);
+        t.frames(3);
+        t.eq(game.target && game.target.label, 'Enter · Starseed Isle', 'the way out leads home');
+        await useDoor(t);
+        const p = game.player.pos, last = game.realms.last, away = Math.atan2(p.x - door.x, p.z - door.z);
+        t.note('back', last);
+        t.ok(game.world === W && last.genMs === 0, 'the same home World, nothing generated');
+        t.near(Math.hypot(p.x - door.x, p.z - door.z), 1.5, 0.05, 'metres out from door 0');
+        t.ok(Math.abs(Math.atan2(Math.sin(away - game.view.yaw), Math.cos(away - game.view.yaw))) < 0.1, `facing away from it (yaw ${game.view.yaw.toFixed(2)}, away ${away.toFixed(2)})`);
+        t.ok(W.walkable(p.x, p.z), 'on walkable ground');
+      } finally {
+        for (const [k, v] of [[flag, had.seen], ['test:door', had.test]]) if (v === undefined) delete S.flags[k]; else S.flags[k] = v;
+        if (game.realms.id !== 'home') await D.realm('home');
+        fillDoorPortals(game.world);
+      }
+      t.eq(DOOR_PORTALS[0].id, 'home:cottage1', 'door 0\'s own record again');
+    }],
+
+    ['the window cards turn from day to night at 19:48, and back at 04:36', async (t) => {
+      const { D, game } = t, W = await enterHouse(t);
+      if (!W) return;
+      const kit = mod(game).view.kit, half = (h) => { D.setTime(h); t.frames(1); return kit.windowTex.offset.x; };
+      D.freezeTime(true);
+      const cards = kit.slots['r1:w1'].concat(kit.slots['r1:w2']).filter((s) => s.mesh.material === kit.mats.window);
+      t.eq(cards.length, 2, 'a card on each `w` tile');
+      const got = [12, 19.79, 19.81, 0, 4.59, 4.61].map((h) => [h, half(h)]);
+      t.note('halves', got);
+      t.eq(JSON.stringify(got.map((g) => g[1])), JSON.stringify([0, 0, 0.5, 0.5, 0.5, 0]), 'day, day, night, night, night, day');
+    }],
+
+    ['cottage cameras: both stay in the room, under the ceiling and out of the walls and tall furniture; Pip walks into no piece', async (t) => {
+      const { game, D } = t, W = await enterHouse(t);
+      if (!W) return;
+      const cam = game.camera.position, q = W.dungeon.ceilings[0], walls = W.colliders.filter((c) => c.kind === 'dwall' || c.kind === 'dexit'), furn = W.colliders.filter((c) => c.kind === 'dprop');
+      const spots = [];
+      for (let x = q.x - q.hx + 2.5; x < q.x + q.hx - 2; x += 1) for (let z = q.z - q.hz + 2.5; z < q.z + q.hz - 2; z += 1) if (W.walkable(x, z) && W.clearAt(x, z)) spots.push([x, z]);
+      t.ok(spots.length > 15 && furn.length === 7, 'spots over the floor, seven solid pieces', { spots: spots.length, furn: furn.length });
+      for (const mode of ['tp', 'fp']) {
+        D.setView(mode);
+        let ceil = Infinity, wall = Infinity, piece = Infinity, at = null;
+        for (const [x, z] of spots) for (const pitch of [-20, 25]) for (let deg = 0; deg < 360; deg += 30) {
+          D.teleport(x, z, deg * D2R, pitch * D2R);
+          t.frames(4);
+          ceil = Math.min(ceil, q.y - cam.y);
+          for (const c of walls) wall = Math.min(wall, shapeDist(c, cam.x, cam.z));
+          for (const c of furn) if (cam.y < c.y1 - 0.05) { const d = shapeDist(c, cam.x, cam.z); if (d < piece) { piece = d; at = { mode, x, z, deg, pitch, id: c.id, y: +cam.y.toFixed(2) }; } }
+        }
+        t.note(mode, { ceil: +ceil.toFixed(2), wall: +wall.toFixed(2), piece: +piece.toFixed(2), at });
+        t.ok(ceil >= 0.1, `${mode}: ≥ 0.1 m under the ceiling (${ceil.toFixed(2)})`);
+        t.ok(wall >= 0, `${mode}: out of the walls (${wall.toFixed(2)})`);
+        t.ok(piece >= 0, `${mode}: out of the furniture (${piece.toFixed(2)})`, at);
+      }
+      // walking: from the middle of the room toward every piece, and into the shut way out
+      const pl = game.player;
+      let worst = Infinity;
+      for (const c of furn.concat(W.colliders.filter((k) => k.kind === 'dexit'))) {
+        D.teleport(-9, -9, Math.atan2(c.x + 9, c.z + 9), 0);
+        D.move(0, 1); t.frames(70); D.move(0, 0);
+        for (const k of furn) worst = Math.min(worst, shapeDist(k, pl.pos.x, pl.pos.z));
+        if (c.kind === 'dexit') t.ok(pl.pos.z < c.z - c.hz, `the way out is shut: Pip stops at it (z ${pl.pos.z.toFixed(2)})`);
+      }
+      t.ok(worst > 0.15, `Pip's middle stays ${worst.toFixed(2)} m out of every piece`);
+    }],
+
+    ['Pip slides round the furniture: walked at the armchair\'s and the chairs\' corners he keeps moving, on into the room', async (t) => {
+      const { game, D } = t, W = await enterHouse(t);
+      if (!W) return;
+      const p = game.player.pos, rows = [];
+      // [what, from x, z, yaw, frames of holding forward, the metres that must take him]: each meets a piece on a corner's
+      // diagonal, where a walk gate that kept a margin round the furniture held him still
+      for (const [what, x, z, yaw, n, far] of [['armchair, from the bed', -12, -12, 1.37, 180, 6], ['armchair, from the shelf', -11, -10, 1.77, 180, 6],
+        ['chair, from the hearth', -8.74, -12.14, 1.085, 40, 1.6], ['chair, from the rug', -8.74, -9.86, 2.056, 40, 1.6],
+        ['far chair, from the window', -4.56, -12.14, -1.085, 40, 1.6], ['far chair, from the south', -4.56, -9.86, -2.056, 40, 1.6]]) {
+        D.teleport(x, z, yaw, 0); t.frames(2);
+        D.move(0, 1);
+        let still = 0, run = 0, near = Infinity, px = p.x, pz = p.z;
+        for (let i = 0; i < n; i++) {
+          t.frames(1);
+          run = i > 12 && Math.hypot(p.x - px, p.z - pz) < 0.003 ? run + 1 : 0;
+          still = Math.max(still, run); px = p.x; pz = p.z;
+          for (const c of W.solids) near = Math.min(near, shapeDist(c, px, pz));
+        }
+        D.move(0, 0); t.frames(5);
+        const d = Math.hypot(px - x, pz - z);
+        rows.push([what, +d.toFixed(2), still, +near.toFixed(3)]);
+        t.ok(d > far && still < 4, `${what}: ${d.toFixed(2)} m on, ${still} frames still`, [px, pz]);
+        t.near(near, game.player.r, 0.02, `${what}: along the piece, not through it`);
+      }
+      t.note('walks', rows);
+    }],
+
+    ['the cottage\'s map card: its name, and no dungeon legend', async (t) => {
+      const { game } = t, W = await enterHouse(t), ui = game.ui;
+      if (!W) return;
+      ui.openMap(game.player.pos, game.view.yaw, game.S); t.frames(1);
+      t.eq(ui.mapEl.querySelector('.mhead h2').textContent, 'A Test Cottage', 'the title');
+      t.eq(ui.mapEl.querySelector('.legend').textContent, '', 'no Room / Locked / Boss / Treasure');
+      ui.closeMenu(true); t.frames(2);
+    }],
+
+    ['the cottage\'s door is silent when Use is refused in mid-air, and sounds once when it opens', async (t) => {
+      const { game, D } = t, W = await enterHouse(t), A = t.G.audio;
+      if (!W) return;
+      const X = W.portals.find((q) => q.id === HOUSE + ':exit'), heard = [], play = A.sfx;
+      A.sfx = function (n, ...r) { heard.push(n); return play.call(this, n, ...r); };
+      const doors = () => heard.filter((n) => n === 'door').length;
+      try {
+        D.teleport(X.x, X.z - 1.6, 0, 0); t.frames(3);
+        t.press('jump'); t.frames(6);
+        t.ok(!game.player.grounded && game.target && game.target.label === 'Enter · Sandbox', 'in mid-air, the prompt still up', game.target && game.target.label);
+        for (let i = 0; i < 3; i++) { t.press('interact'); t.frames(2); }
+        t.ok(!game.player.grounded && !game.realms.busy, 'still in the air, no swap');
+        t.eq(doors(), 0, 'door sounds in the air');
+        t.frames(60);
+        await useDoor(t);
+        t.eq(game.realms.id, 'sandbox', 'on the ground it opens');
+        t.eq(doors(), 1, 'and sounds once');
+      } finally { A.sfx = play; }
+    }],
+
+    ['a save in the cottage Continues there, on Pip\'s own spot; its door then leads to the sandbox', async (t) => {
+      const { game, D } = t, W = await enterHouse(t);
+      if (!W) return;
+      D.teleport(-10.2, -8.4, 1.1, 0);
+      t.frames(3);
+      const at = game.player.pos.clone();
+      game.save(true);
+      const saved = store.get(SAVE_KEY);
+      t.ok(saved && saved.realm && saved.realm.id === HOUSE && Math.abs(saved.px - at.x) < 1e-6 && Math.abs(saved.pz - at.z) < 1e-6, 'the save holds the cottage and Pip\'s spot', saved && saved.realm);
+      D.loadSave(saved);
+      await settleSwap(t);
+      t.frames(3);
+      const p = game.player.pos;
+      t.ok(game.realms.id === HOUSE && game.world !== W && Math.hypot(p.x - at.x, p.z - at.z) < 0.3, `Continue: in the cottage at (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`);
+      // against the armchair's corner (as near as he can stand), and inside the bed (an old save's spot: never put down there)
+      const again = async (x, z) => { D.loadSave({ ...structuredClone(store.get(SAVE_KEY)), px: x, pz: z }); await settleSwap(t); t.frames(3); return game.player.pos; };
+      const c = W.solids.find((q) => W.furniture.find((f) => f.id === q.id).piece === 'home_armchair'), k = (game.player.r + 0.001) * Math.SQRT1_2;
+      const lx = -c.hx - k, lz = -c.hz - k, cx = c.x + lx * Math.cos(c.rot) + lz * Math.sin(c.rot), cz = c.z - lx * Math.sin(c.rot) + lz * Math.cos(c.rot);
+      const a = await again(cx, cz);
+      t.ok(game.realms.id === HOUSE && Math.hypot(a.x - cx, a.z - cz) < 0.05, `against the armchair's corner: there again (${a.x.toFixed(2)}, ${a.z.toFixed(2)})`, [cx, cz]);
+      const bed = W.solids[0], e = game.world.spawns.entry, b = await again(bed.x, bed.z);
+      t.ok(Math.hypot(b.x - e.x, b.z - e.z) < 0.6, `a spot inside the bed: the entry instead (${b.x.toFixed(2)}, ${b.z.toFixed(2)})`);
+      const X = game.world.portals.find((q) => q.id === HOUSE + ':exit');
+      D.teleport(X.x, X.z - 1.6, 0, 0);
+      t.frames(3);
+      await useDoor(t);
+      const o = game.world.spawns.cottage, r = game.player.pos;
+      t.ok(game.realms.id === 'sandbox' && Math.hypot(r.x - o.x, r.z - o.z) < 0.05, 'the way out leads to the house front');
+    }],
+  ], { desc: 'S-050 dungeon realms: enter and leave sandbox_dungeon, the room camera, the interior far plane and fog, dizzy at the entrance, pits, the dark room\'s floor; S-051: the kit\'s budget and its warm-up; S-052: keys, locked and boss doors, the chests, plates and Continue; S-052b: waves, the map card, the item-get portraits; S-053: switches, push-blocks, the lever, the whole map solved; S-054: the test cottage, its doors, clock, windows and cameras', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
 }

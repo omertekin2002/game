@@ -577,8 +577,8 @@ Shared rules for every home interior: realm `kind: 'interior'` compiled from the
 pickup, `t` lamp), plus three home letters: `w` wall with a painted window card, `u` a door to an overworld deck
 spawn, `O` a solid one-tile prop. Grid 48 m. Overworld stays resident (fade < 100 ms back). No enemies
 (`regions[0].max = 0`). Palette `home_interior`: ambient `#ffe9c8`, hemisphere sky `#fff2dc` ground `#6e4526`, fog
-`#2a1e16` near 6 m far 60 m, time frozen at the outside time of day for window cards. Lamps (`t` and lamp props) feed
-the shipped 4-light pool. Music: the village theme through a 1.2 kHz low-pass at −6 dB plus a room ambience. A name
+`#2a1e16` near 6 m far 60 m; the clock runs, and the window cards show the outside time of day. Lamps (`t` and lamp
+props) feed the shipped 4-light pool. Music: the `nook` track and the `nook` room bed (decision 36 below). A name
 card shows on first entry only. Furniture comes from one code-built kit (`js/props-interior-home.js`, ≤ 24 instanced
 types per realm). Every interior gets a prints fixture in its step.
 
@@ -1570,3 +1570,14 @@ CANON left these open; this file decides them. Writers of the other bible files 
 34. **Golden grove** centre near (−84, 12); **Planting** spots p1-p4 as listed.
 35. **Visitor spots**: one per land on the plaza ring at fixed bearings, occupied from the step that completes the
     land, 08:00-20:00.
+36. **Home interiors as built** (2026-12-22, S-054). Music is art-audio's `nook` track, not a filtered village theme. The
+    ambient colour is mixed 35 % into the one hemisphere light, which is halved at night (and Pip's own night light
+    cut to 40 %) so the fire carries the room. Rooms have a drawn plaster ceiling with beams at 3 m and a skirting board; the floor is the shipped
+    `planks` texture. The way out is a shut door leaf. An `O` tile draws its entity's `piece`, else a crate. A window's
+    canvas has low hills under the two gradients, and turns to night at 19:48 and back to day at 04:36 (`TOD_EDGES`).
+    Pip's steps are gated by the floor alone and slide along the furniture's boxes; only the spots he is put down on keep
+    0.3 m clear of them. A house's map card shows its rooms with no legend.
+37. **House doors and portals** (2026-12-22, S-054). The first knock's line is remembered as `seen:door:<n>`, only once the
+    door's portal is offered (so nobody has "used up" the line before its house opens). An interior's way out leads back to
+    the door Pip came in by, and that door's realm is the one kept resident; after a Continue inside it leads to the data's
+    `exit`.

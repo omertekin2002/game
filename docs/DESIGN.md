@@ -441,6 +441,12 @@ the world generator checks it.
 Dirt paths run from the plaza to each arena and into the meadow, with waymarker posts every 30 m, edge stones near the
 village and lamps along the first stretch. A river runs down the east side to the sea, crossed by wooden bridges.
 
+**House doors.** Knock on a house door and it says its line. A door can also lead inside (S-054): once its owner lets Pip
+in, the first knock still says that line, and from then on the prompt is `Enter · <the house's name>`. Inside is a small
+furnished room or two: a fire, windows that show day or night by the clock, a quiet harp tune, no enemies, time still
+passing. The door leads back out to its own doorstep at once. No door opens yet in this build: each opens with its
+resident's story. A hidden test cottage stands behind the debug sandbox's house front.
+
 ## 12. Atmosphere and sound
 
 - A day lasts 8 real minutes; a new game starts mid-morning. Sun, sky, fog and light colours change through dawn, day,

@@ -31,6 +31,7 @@ export const AmbientMixin = {
   updateAmbient(dt) {
     const fx = this.fx, reg = this.curRegion, night = this.sky.night;
     const RS = this.world.regions || [], id = RS[reg] ? RS[reg].ambient : null;   // S-027: the world's region table
+    if (this.world.palette && this.world.palette.interior) return;   // S-054: no fireflies at night nor bloom petals under a roof
     const N_ = fx.norm, A = fx.add;
     let p;
     if (id === 'leaves' && N_.count('amb') < 40 && Math.random() < dt * 9 && (p = this.ambPoint(1, 7))) {

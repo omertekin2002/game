@@ -804,7 +804,9 @@
     woods: { wind: [900, 0.8, 0.065, 0.045], ev: [['ambBird', 0.22, 0], ['ambOwl', 0.06, 1], ['ambCricket', 0.35, 1]] },
     peaks: { wind: [650, 1.2, 0.1, 0.07], ev: [['ambTinkle', 0.12, -1]] },
     shores: { wind: [420, 0.6, 0.03, 0.02], waves: [520, 0.1], ev: [['ambGull', 0.1, 0], ['ambCricket', 0.2, 1]] },
-    meadow: { wind: [700, 0.7, 0.045, 0.03], ev: [['ambBird', 0.4, 0], ['ambCricket', 0.7, 1]] }
+    meadow: { wind: [700, 0.7, 0.045, 0.03], ev: [['ambBird', 0.4, 0], ['ambCricket', 0.7, 1]] },
+    // S-054, a home interior: a low room hum under a faint breeze and crickets outside
+    nook: { drone: [65, 0.02, 300], wind: [400, 0.5, 0.012, 0.008], ev: [['ambCricket', 0.15, 1]] }
   };
   var SHIPPED_BEDS = Object.keys(BEDS);
   // S-028 (art-audio #ambience 13.1): beds a realm adds (addAmbience) may also carry `drone: [Hz, gain, lowpassHz]`,
@@ -1300,6 +1302,16 @@
       comp: { pat: '. . c . . . c . . . c . . . c .', voice: 'stab', vol: 0.75, oct: 1 },
       perc: [{ pat: 'k . . . s . . k . . k . s . . .', vol: 0.85 }, { pat: 'h . h . h . h . h . h . h . h h', vol: 0.7 }],
       sparkle: false
+    },
+    nook: {   // S-054: Pip's Nook, the cottages, every interior (art-audio.md #track-data)
+      bpm: 80, bpb: 4, sp: 8, swing: 0.1, rev: 0.3,
+      chords: 'G Em C D G Bm C D',
+      melody: ['D5:2 G5:2 B5:4', 'G5:2 E5:2 B4:4', 'C5:2 E5:2 G5:2 E5:2', 'F#5:4 A5:2 D5:2',
+        'B5:2 D6:2 G6:4', 'F#6:2 D6:2 B5:4', 'E6:2 C6:2 G5:2 E5:2', 'D5:4 F#5:2 A5:2'],
+      lead: 'harp', leadVol: 1,
+      bass: { pat: 'r . . . f . . .', voice: 'bassSoft', vol: 0.7 },
+      comp: { pat: '. 3 . 2 . 3 . 4', voice: 'glock', vol: 0.25, oct: 1 },
+      pad: { voice: 'pad', vol: 0.45 }, sparkle: true
     },
     ending: {
       bpm: 92, bpb: 4, sp: 8, swing: 0, rev: 0.4,
