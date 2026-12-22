@@ -36,6 +36,7 @@ import { audit } from '../../hud/hud.js';
 import { sheetReady } from '../../hud/icons.js';
 import { EV } from '../../events.js';
 import { LANTERN } from '../../tools/lantern.js';
+import { Pickup } from '../../entities.js';
 
 const FIX = {};
 /** a save fixture by name (fetched once from the served repo) → a fresh copy */
@@ -414,6 +415,14 @@ export default function register(suite) {
         let W = await darkRealm(t);
         if (!W) return;
         own(t);
+        // the first gem and heart dropped in a dungeon compile nothing (js/dungeon-mod.js warmWaves). Only the page's first
+        // dungeon can tell, and only one with no slime in its waves (they share the program): in this suite, this one
+        D.teleport(0, -9, 0, -0.3); t.frames(4, { draw: true });
+        const progs = () => game.renderer.info.programs.map((q) => q.name + '#' + q.id), had = new Set(progs());
+        const drops = ['gem', 'heart'].map((k, i) => new Pickup(k, i - 0.5, -7, { vy: 0, spread: 0 }));
+        t.frames(4, { draw: true });
+        for (const d of drops) d.remove();
+        t.eq(progs().filter((q) => !had.has(q)).join(), '', 'no new shader program for the first drops');
         t.eq(D.dungeon.kindle('r2:zz'), null, 'no such thing to kindle');
         const mod = game.modules.find((m) => m.name === 'dungeon'), S = game.S;
         let P = mod.pz;

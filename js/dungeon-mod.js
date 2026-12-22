@@ -69,7 +69,7 @@ import { portalState } from './portals.js';
 import { dstate, mark, isOpen, forGood, query, doorWants, staysOpen, keyShown, plateDown, snapshot, KEY_REACH, DOOR_NEAR, wavePlan, doorSealed, canSeal, clearMet, WAVE_ALIVE,
   toggle, blockEnts, blockTiles, cellOf, saveBlock, dropBlocks, pushTarget, doorTakesBlock, leanDir, BLOCK_HALF, PUSH_T } from './dungeon-puzzle.js';
 import { dungeonItemBuilt } from './models.js';
-import { Enemy } from './entities.js';
+import { Enemy, Pickup } from './entities.js';
 import { ENEMY } from './data.js';
 import { GB, toonMat, sharedOutline, meshWithOutline } from './toon.js';
 import * as items from './items.js';
@@ -223,20 +223,25 @@ export default {
     if (!this.view) return [];
     return [this.view.kit.root, ...[...this.view.vines.values()].map((x) => x.g), ...this.view.veins.map((v) => v.mesh), ...this.warmWaves()];
   },
-  /** S-052b: one stand-in of each wave species this dungeon spawns, at its entry, for the swap's warm-up to draw under
-   *  the dungeon's lights (the boot's warm actors were lit as home is); the next step removes them with their materials
-   *  kept (wp7-perf keepPrograms, as main.js does for its own), so the first wave compiles nothing. Once per realm and
-   *  species a page */
+  /** S-052b: one stand-in of each wave species this dungeon spawns, and a gem (hearts share its material), at its entry,
+   *  for the swap's warm-up to draw under the dungeon's lights (the boot's warm actors were lit as home is); the next step
+   *  removes them with their materials kept (wp7-perf keepPrograms, as main.js does for its own), so the first wave and the
+   *  first drop compile nothing. Once per realm and species a page */
   warmWaves() {
     const W = this.W;
-    if (!W || !W.dungeon.waves) return [];
+    if (!W) return [];
     const sp = W.spawns.entry, out = [];
-    for (const list of Object.values(W.dungeon.waves)) for (const w of list) {
-      const id = this.recast || w.species, k = W.realm + ':' + id;
-      if (WARMED.has(k) || !ENEMY[id]) continue;
+    const warm = (id, make) => {
+      const k = W.realm + ':' + id;
+      if (WARMED.has(k)) return;
       WARMED.add(k);
-      try { const e = new Enemy(id, sp.x, sp.z); this.warmActors.push(e); out.push(e.root); } catch (err) { /* it compiles at first sight */ }
+      try { const e = make(); this.warmActors.push(e); out.push(e.root); } catch (err) { /* it compiles at first sight */ }
+    };
+    for (const list of Object.values(W.dungeon.waves || {})) for (const w of list) {
+      const id = this.recast || w.species;
+      if (ENEMY[id]) warm(id, () => new Enemy(id, sp.x, sp.z));
     }
+    warm('gem', () => new Pickup('gem', sp.x, sp.z));
     return out;
   },
   /** the warm-up's stand-ins out, their programs kept */
