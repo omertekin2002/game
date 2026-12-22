@@ -79,8 +79,8 @@ the format of [bible/charter.md#progress-template](bible/charter.md#progress-tem
   size, a wrong solution step), through the realm suite and a played solution; the dungeon was then removed. That and
   writing the tables found **two bugs, both fixed with a test**: an exit past a pit or a stair warp got a ramp carved
   through the map (ten bible maps draw one), and a `clear` door between two wave rooms never opened. The charter's glossary gains the
-  dungeon items and Sledding's names. Known gaps, listed in §9b.6: the solver accepts a key held by Pip's own weight on a plate; a missing wall compiles. Waiting for the
-  owner: the sled run's start and its 0.6 m of noise (atlas-home decision 38)
+  dungeon items and Sledding's names. Known gaps, listed in §9b.6: the solver accepts a key held by Pip's own weight on a plate; a missing wall compiles. The owner
+  agreed to the sled run's start and its 0.6 m of noise on 2026-12-22 (atlas-home decision 38)
 
 ## 2026-12-22 · S-158a Sledding: views over the main-pass target (M07 still open)
 

@@ -1587,7 +1587,7 @@ CANON left these open; this file decides them. Writers of the other bible files 
     of walkable descent; the shore below it gives at most 110 m of beach, and seeds 1-6 do no better. So the run starts
     at the arena's mouth, 36 m from (125, 0). The longest line there with 0.3 m of noise is about 85 m; 120 m needs 0.6 m
     (a few small humps by the river), and that is the rule `js/sled/route.js` searches by, with no random draws. The owner
-    has not confirmed either change yet (S-158a's first acceptance criterion). An island whose
+    agreed to both on 2026-12-22. An island whose
     Peaks have no such line (about nine in ten test seeds) gets neither the run nor the board; the shipped seed has both.
 39. **The sled run between the trees** (2026-12-22, S-158a). No 120 m line in the Peaks keeps 2 m clear on both sides, so
     the search pays for every squeeze, most of all at a gate and over the last 4 m (free for 1.5 m to either side there on
