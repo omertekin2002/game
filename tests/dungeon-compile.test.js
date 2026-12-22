@@ -7,6 +7,11 @@ import FX_KEYS from './fixtures/dungeons/fx_keys.js';
 import FX_BLOCKS from './fixtures/dungeons/fx_blocks.js';
 import FX_SOFTKEY from './fixtures/dungeons/fx_softkey.js';
 import FX_CORNER from './fixtures/dungeons/fx_corner.js';
+import SANDBOX from '../js/realms/dungeons/sandbox_dungeon.js';
+import { pushFrom } from '../js/realms/dungeon-compile.js';
+import { blockEnts, blockTiles, saveBlock, pushTarget, doorTakesBlock } from '../js/dungeon-puzzle.js';
+import { loadSave, freshState } from '../js/save.js';
+import { mulberry32 } from '../js/util.js';
 
 /** a one-level dungeon from map rows and rooms [id, box, extra] */
 const dungeon = (id, map, rooms, more = {}) => ({ id, name: id, kind: 'dungeon', tile: 2, legend: {}, parent: 'sandbox', door: 'fx',
@@ -234,4 +239,65 @@ describe('solve: each rule', () => {
     const map = FX_CORNER.levels.L1.map.map((s, r) => (r === 3 ? '#....r#' : s));
     expect(solve(compile({ ...FX_CORNER, levels: { L1: { ...FX_CORNER.levels.L1, map } } })).errors).toEqual([]);
   });
+});
+
+describe('S-053: the game pushes blocks where the solver says they can go', () => {
+  /** 1,000 seeded sequences of pushes played with the game's own bookkeeping (js/dungeon-puzzle.js on a save entry), every
+   *  lock, switch and wave already done, Pip walking only where the reach rules and the doors let him → every tile each
+   *  block stood on. Each sequence ends with the save written and loaded: the blocks must come back where they were */
+  function play(data, len) {
+    const c = compile(data), T = c.tiles, W = T.w, list = blockEnts(c), E = Object.values(c.ents), rnd = mulberry32(7);
+    const D0 = { open: Object.fromEntries(E.filter((e) => 'LB'.includes(e.glyph)).map((e) => [e.id, true])), state: Object.fromEntries(E.filter((e) => e.glyph === 's').map((e) => [e.id, true])) };
+    const doorAt = new Map(E.map((e) => [e.t, e])), cleared = new Set(c.rooms.map((r) => r.id)), entry = E.find((e) => e.glyph === '@').t;
+    const seen = Object.fromEntries(list.map((e) => [e.id, new Set([e.t])])), memo = new Map();
+    let pushes = 0;
+    /** the pushes open to Pip at `pos` with the blocks on bl: [{ i, dir, to, pos }] */
+    const options = (bl, pos, D) => {
+      const pass = (t) => doorTakesBlock(doorAt.get(t), D, {}, { clear: () => true }, (pid) => bl.includes(c.ents[pid].t));
+      const R = new Set([pos]), stack = [pos];
+      while (stack.length) {
+        const a = stack.pop();
+        for (const d of [-W, 1, W, -1, -2 * W, 2, 2 * W, -2]) {
+          const b = a + d;
+          if (b < 0 || b >= T.g.length || R.has(b) || !reachStep(c, a, b) || bl.includes(b) || (T.cls[b] === 5 && !pass(b))) continue;
+          R.add(b); stack.push(b);
+        }
+      }
+      const out = [];
+      bl.forEach((t, i) => { for (const dir of 'NESW') {
+        const from = pushFrom(c, t, dir);
+        if (!R.has(from)) continue;
+        const to = pushTarget(c, list, bl, i, dir, { pass, cleared, done: true });
+        if (to >= 0) out.push({ i, dir, to, pos: from });
+      } });
+      return out;
+    };
+    for (let n = 0; n < 1000; n++) {
+      const S = freshState(1);
+      S.dungeons = { [c.id]: structuredClone(D0) };
+      let pos = entry, last = null;
+      for (let k = 0; k < len; k++) {
+        const D = S.dungeons[c.id], bl = blockTiles(c, D, list), key = bl.join() + '|' + pos;
+        const ms = memo.get(key) || memo.set(key, options(bl, pos, D)).get(key);
+        if (!ms.length) break;
+        // three times in four he keeps pushing the same way when he can, so a sequence crosses a room
+        const on = last && rnd() < 0.75 ? ms.find((x) => x.i === last.i && x.dir === last.dir) : null;
+        const m = (last = on || ms[Math.floor(rnd() * ms.length)]);
+        saveBlock(S, c.id, c, list[m.i].id, m.to);
+        seen[list[m.i].id].add(m.to);
+        pos = m.pos; pushes++;
+      }
+      const back = loadSave(JSON.parse(JSON.stringify(S)), 1);
+      expect(blockTiles(c, back.dungeons[c.id], list)).toEqual(blockTiles(c, S.dungeons[c.id], list));
+    }
+    return { pushes, c, seen: Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, [...v].sort((a, b) => a - b)])) };
+  }
+  for (const [data, len] of [[FX_BLOCKS, 40], [FX_CORNER, 40], [SANDBOX, 60]]) {
+    test(`${data.id}: 1,000 random push sequences reach exactly the solver's block tiles`, () => {
+      const r = play(data, len), solved = solve(r.c).blocks;
+      console.log(`[agree] ${data.id}: ${r.pushes} pushes, block tiles`, Object.fromEntries(Object.entries(solved).map(([k, v]) => [k, v.length])));
+      expect(r.pushes).toBeGreaterThan(1000);
+      expect(r.seen).toEqual(solved);
+    });
+  }
 });

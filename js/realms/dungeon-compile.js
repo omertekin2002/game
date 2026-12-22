@@ -1,7 +1,7 @@
 // The dungeon tile-map compiler and lock-and-key solver (S-049, ENGINE F21; docs/roadmap/bible/dungeons.md#format,
 // #legend, #reach, #solver, #entities). Pure: no Three.js, DOM or storage, so `bun test` runs it
 // (tests/dungeon-compile.test.js, tests/dungeon-maps.test.js). S-050 builds a realm from compile()'s output and S-053
-// reuses canPush, reachStep and doorOpen at runtime.
+// pushes blocks at runtime by the same rule functions the solver uses (pushTo over canPush, doorOpen).
 //  compile(data) → { id, size, cells, rooms, walls, ceilings, ents, spawns, exits, warps, lamps, waves, warnings, tiles,
 //    needsOnEntry, solution } (the S-049 shape) or throws an Error whose message lists every fault, one per line.
 //    Tiles are 2 m: tile (col, row) of a level at `at` = [ax, az] (tiles) is tile index (row + az + 4) · tiles.w + (col
@@ -9,13 +9,14 @@
 //    likewise z). `tiles` holds the grid the solver reads: glyph code `g`, class `cls` (VOID WALL FLOOR GAP SOLID
 //    DOOR), height in digits `dig` (0.3 m; `w` is −1), height `y` (m), `room` (index into rooms, −1 off-room), `lv`.
 //    cells (1 m): H is the floor height (a wall cell: its top; void −4), walk 1 on floor and doors, tile = tile index.
-//  solve(compiled, opts) → { ok, errors, warnings, states }: a breadth-first search over states (Pip's reachable
+//  solve(compiled, opts) → { ok, errors, warnings, states, blocks }: a breadth-first search over states (Pip's reachable
 //    tiles, keys taken, locks opened, chests opened, switches, lanterns lit, waves cleared, block tiles; keys held,
 //    the Root Key and tools derive from them). Pip's position is the tile where his last action happened, or any area
 //    he can drop into and not climb back from; two states with the same reachable tiles and the same flags are one.
 //    Safe moves (take, open, kindle, clear, unlock a boss door, hit a switch nothing listens to) only add options, so
 //    each state takes every one Pip can walk back from. Error order: rule 1, rule 4, rule 2, rule 3 (the first state
-//    found that loses a target), rule 5 (a missing key explains a missing chest). opts: { cap (200000), flags (names
+//    found that loses a target), rule 5 (a missing key explains a missing chest). blocks: each push-block's id → every
+//    tile it stands on in some reachable state (sorted). opts: { cap (200000), flags (names
 //    set; default every flag held, with a warning), ghosts (species ids; default the ENEMY rows whose archetype is
 //    'ghost') }.
 //  Choices the bible leaves open: a gap hop may land at most 1 digit higher; a `plate:` key appears when Pip can step
@@ -76,6 +77,18 @@ export function canPush(c, t, dir, blocked = () => false) {
   const T = c.tiles, [dx, dz] = DXZ[dir], n = t + dx + dz * T.w, g = String.fromCharCode(T.g[n]);
   if (T.lv[n] !== T.lv[t] || (T.cls[n] !== FLOOR && T.cls[n] !== DOOR) || g === 'w' || g === '=') return -1;
   return T.dig[n] === T.dig[t] && !blocked(n) ? n : -1;
+}
+
+/** the tile Pip stands on to push a block on tile t `dir` */
+export const pushFrom = (c, t, dir) => t - DXZ[dir][0] - DXZ[dir][1] * c.tiles.w;
+/** the push rule the solver and the game share (S-053): where block i of `bl` (every block's tile) goes when Pip pushes
+ *  it `dir`, else −1. Pip pushes from the block's own height, and a tile is blocked by another block or by a door that
+ *  doorPass(tile) says is shut. (Where Pip can stand, and waves, are the caller's: the solver's reach, js/dungeon-puzzle.js
+ *  blockHeld) */
+export function pushTo(c, bl, i, dir, doorPass) {
+  const T = c.tiles;
+  if (T.dig[pushFrom(c, bl[i], dir)] !== T.dig[bl[i]]) return -1;
+  return canPush(c, bl[i], dir, (t) => bl.indexOf(t) >= 0 || (T.cls[t] === DOOR && !doorPass(t)));
 }
 
 function fail(errs) { const e = new Error(errs.join('\n')); e.errors = errs; return e; }
@@ -243,7 +256,7 @@ export function compile(data) {
 
 const PAST = { take: 'taken', unlock: 'unlocked', open: 'opened', hit: 'hit', kindle: 'kindled', pull: 'pulled', warp: 'taken', clear: 'cleared' };
 
-/** prove a compiled dungeon (bible #solver) → { ok, errors, warnings, states } */
+/** prove a compiled dungeon (bible #solver) → { ok, errors, warnings, states, blocks } */
 export function solve(c, opts = {}) {
   const T = c.tiles, W = T.w, N = T.g.length, id = c.id, cap = opts.cap ?? CAP, warnings = [];
   const E = Object.values(c.ents), by = (gs) => E.filter((e) => gs.includes(e.glyph)), at = (e) => `(${e.col},${e.row})`;
@@ -334,9 +347,9 @@ export function solve(c, opts = {}) {
       const room = T.room[bl[i]] >= 0 ? c.rooms[T.room[bl[i]]].id : e.room;
       if (waveRooms.includes(room) && !f[oW + waveRooms.indexOf(room)]) return;
       for (const dir of DIRS) {
-        const [dx, dz] = DXZ[dir], a = bl[i] - dx - dz * W;
-        if (!inR(a) || T.dig[a] !== T.dig[bl[i]]) continue;   // Pip pushes from the block's own height
-        const n = canPush(c, bl[i], dir, (t) => blockAt(bl, t) >= 0 || (T.cls[t] === DOOR && !doorPass(entAt.get(t), f, bl)));
+        const a = pushFrom(c, bl[i], dir);
+        if (!inR(a)) continue;
+        const n = pushTo(c, bl, i, dir, (t) => doorPass(entAt.get(t), f, bl));
         if (n < 0) continue;
         const bl2 = bl.slice(); bl2[i] = n;
         mk('push', e, a, [], bl2, { dir, to: n });
@@ -368,7 +381,7 @@ export function solve(c, opts = {}) {
   const entry = E.find((e) => e.glyph === '@').t;
   add(new Uint8Array(NF), Int32Array.from(blocks.map((e) => e.t)), entry, null);
   for (let i = 0; i < st.length; i++) {
-    if (st.length > cap) return { ok: false, errors: [`${id}: state space over ${cap}`], warnings, states: st.length };
+    if (st.length > cap) return { ok: false, errors: [`${id}: state space over ${cap}`], warnings, states: st.length, blocks: {} };
     const { f, bl, sg } = st[i], R = unsig(sg), touch = (e) => nb4(e.t).some((u) => R[u] && T.lv[u] === T.lv[e.t]);
     for (let t = 0; t < N; t++) if (R[t]) reached[t] = 1;
     goal.push(targets.map((e, k) => (k < exits.length ? R[e.t] === 1 : k < exits.length + bdoors.length ? touch(e) || f[oL + lockI[e.id]] === 1 : f[oC + k - exits.length - bdoors.length] === 1)));
@@ -456,5 +469,6 @@ export function solve(c, opts = {}) {
       ({ f, bl, pos } = m);
     }
   }
-  return { ok: errors.length === 0, errors, warnings, states: st.length };
+  const at4 = Object.fromEntries(blocks.map((e, i) => [e.id, [...new Set(st.map((s) => s.bl[i]))].sort((a, b) => a - b)]));
+  return { ok: errors.length === 0, errors, warnings, states: st.length, blocks: at4 };
 }

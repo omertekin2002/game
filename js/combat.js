@@ -41,6 +41,8 @@ const _v = new THREE.Vector3(), _q = new THREE.Vector3(), _hb = {}, _aim = {}, _
 const D2R = Math.PI / 180;
 // cuttable hurt [radius, height] above their base
 const CUT_H = { grass: [0.25, 0.5], bush: [0.4, 1.0], pot: [0.3, 0.6] };
+// a dungeon's crystal switch (S-053): hurt [radius, bottom, top] above its tile's floor
+const SWITCH_HB = [0.4, 0.3, 1.2];
 // display names for the HUD (C5) when an enemy has none of its own (WP5 names them; theirs win)
 const NAMES = { slime: 'Slime', mushroom: 'Mushroom', bat: 'Bat', bee: 'Bee', crab: 'Crab', snowpuff: 'Snowpuff' };
 // line of sight through trees: the trunk the eye sees at body height is about this share of the movement radius
@@ -449,6 +451,22 @@ export const CombatMixin = {
       o.lastSwing = pl.swingId;
       this.events.emit(EV.HIT, { kind: 'cut', swing: s.kind, swingId: pl.swingId, x: o.x, y, z: o.z, dmg, target: o, killed: true, contactT: s.contactT });
       this.cutObject(o);
+    }
+    // S-053: a dungeon's crystal switches (js/dungeon-mod.js sets the list in a dungeon and flips the one EV.HIT names)
+    const sws = this.switches;
+    if (sws) for (let i = 0; i < sws.length; i++) {
+      const w = sws[i];
+      if (w.lastSwing === pl.swingId) continue;
+      _hb.x = w.x; _hb.z = w.z; _hb.r = SWITCH_HB[0]; _hb.y0 = w.y + SWITCH_HB[1]; _hb.y1 = w.y + SWITCH_HB[2];
+      this.groundFields(_hb, s);
+      _hb.base = w.y;                                           // it stands on its tile's floor
+      if (!swordTest(_hb, s)) continue;
+      const cp = contact(_hb, s, _v), ct = s.contactT;
+      if (!this.swordLos(s, cp, w.solid, _hb)) continue;
+      w.lastSwing = pl.swingId;
+      const p = this.fxPoint(s, cp);
+      this.fx.sparks(p.x, p.y, p.z, 6, 0xffffff);
+      this.events.emit(EV.HIT, { kind: 'switch', swing: s.kind, swingId: pl.swingId, x: p.x, y: p.y, z: p.z, dmg, target: w, killed: false, contactT: ct });
     }
     this.swingThorns(s);
     if (stop) this.clock.hitStopFor(stop);                    // whole steps; simultaneous hits take the max

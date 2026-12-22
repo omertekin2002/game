@@ -172,6 +172,7 @@ export const FALLBACKS = {
   'models.int_cracked_floor': MESH,               // S-051 (js/props-interior.js cracked_floorParts)
   'models.int_rubble': MESH,                      // S-051 (js/props-interior.js rubbleParts)
   'models.int_lever': MESH,                       // S-051 (js/props-interior.js leverParts)
+  'models.int_lever_arm': MESH,                   // S-053 (js/props-interior.js lever_armParts)
   'models.int_sign': MESH,                        // S-051 (js/props-interior.js signParts)
   'models.int_pedestal_root': MESH,               // S-051 (js/props-interior.js pedestal_rootParts)
   'models.int_stair_warp': MESH,                  // S-051 (js/props-interior.js stair_warpParts)

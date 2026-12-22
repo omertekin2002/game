@@ -41,7 +41,7 @@ function outward(g) {
 describe('the pieces', () => {
   test('every part faces outward (front faces where its normals point), the mirrored boss-door leaf too', () => {
     const P = K.kitColours(), bad = [];
-    for (const k of [...Object.keys(K.PIECES), 'chest_small:map', 'chest_small:chime', 'plate:hold']) {
+    for (const k of [...Object.keys(K.PIECES), 'chest_small:map', 'chest_small:chime', 'plate:hold', 'switch:on']) {
       const o = K.pieceParts(k, P);
       for (const m of Object.keys(o)) o[m].parts.forEach((g, i) => { const f = outward(g); if (f < 0.9) bad.push(`${k} ${m}[${i}]: ${(f * 100).toFixed(0)} %`); });
       for (const m of Object.keys(o)) for (const g of o[m].parts) g.dispose();
@@ -63,13 +63,13 @@ describe('the pieces', () => {
   });
   test('every piece of the bible\'s table, each with a builder, a size and a tris budget', () => {
     expect(Object.keys(K.PIECES).sort()).toEqual(['arch', 'barrel', 'block', 'brazier', 'chest_big', 'chest_small', 'cracked_floor', 'crate',
-      'door_boss', 'door_glowbud', 'door_leaf', 'door_locked', 'key_big', 'key_small', 'lantern_wall', 'lever', 'pedestal_root', 'pillar',
+      'door_boss', 'door_glowbud', 'door_leaf', 'door_locked', 'key_big', 'key_small', 'lantern_wall', 'lever', 'lever_arm', 'pedestal_root', 'pillar',
       'plate', 'rubble', 'sign', 'stair_warp', 'stairs', 'switch', 'torch', 'wall', 'wall_corner']);
     for (const [k, d] of Object.entries(K.PIECES)) expect([k, d.size.length, d.tris > 0]).toEqual([k, 3, true]);
   });
   test('each code model stays within 1.5 × its tris budget (variants too); the walls and the doorways are low-poly', () => {
     const over = [], rows = {};
-    for (const k of [...Object.keys(K.PIECES), 'chest_small:map', 'chest_small:chime', 'plate:hold']) {
+    for (const k of [...Object.keys(K.PIECES), 'chest_small:map', 'chest_small:chime', 'plate:hold', 'switch:on']) {
       const n = K.pieceTris(k), budget = K.PIECES[k.split(':')[0]].tris;
       rows[k] = n;
       if (!(n > 0 && n <= budget * 1.5)) over.push(`${k}: ${n} tris > 1.5 × ${budget}`);
@@ -132,13 +132,13 @@ describe('layoutDungeon (sandbox_dungeon)', () => {
   });
   test('every entity prop on its tile: chests, the key on its root pedestal, plates, the block, the switch, the lever', () => {
     const lay = L(), at = (id) => lay.filter((p) => p.id === id).map((p) => p.piece);
-    expect(at('r1:s1')).toEqual(['switch']);
+    expect(at('r1:s1')).toEqual(['switch', 'switch:on']);   // S-053: blue and gold, one shown
     expect(at('r1:k1')).toEqual(['pedestal_root', 'key_small']);
     expect(lay.find((p) => p.piece === 'key_small').y).toBeCloseTo(1.05, 5);
     expect(at('r1:p1')).toEqual(['plate']);
     expect(at('r2:P1')).toEqual(['plate:hold']);
     expect(at('r2:b1')).toEqual(['block']);
-    expect(at('r2:r1')).toEqual(['lever']);
+    expect(at('r2:r1')).toEqual(['lever', 'lever_arm']);
     expect(at('r2:c1')).toEqual(['chest_small']);
     expect(at('r3:&1')).toEqual(['chest_small:map']);
     expect(at('r3:%1')).toEqual(['chest_small:chime']);

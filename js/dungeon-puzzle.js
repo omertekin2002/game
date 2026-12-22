@@ -13,8 +13,12 @@
 //    While a room's wave is live, its `clear` doors not yet opened for good, and any door beside it whose entity says
 //    `seal: true`, are sealed (doorSealed). The rooms cleared this visit feed the `clear` condition; a `clear` door that
 //    opened stays open (for good), so a later visit's wave never seals it again.
+//  - Crystal switches `s` (S-053): state[ent] true (on) or false, flipped by each hit (toggle).
+//  - Push-blocks `b` (S-053): blocks[ent] = [col, row], the block's tile on the dungeon's whole grid (every level's `at`
+//    included); no entry: its start tile. blockTiles reads them back, pushTarget is the solver's push rule on them, and a
+//    block in a room whose wave or boss is still to be cleared does not move (blockHeld).
 //  - The map card in a dungeon (S-052b; dungeons.md R8): mapModel(c, half, D, chests) → what to draw, from the save.
-import { doorOpen, TILE, WALL, DOOR } from './realms/dungeon-compile.js';
+import { doorOpen, pushTo, TILE, MARGIN, WALL, DOOR, FLOOR } from './realms/dungeon-compile.js';
 
 export const PLATE_HALF = 0.8, PIP_R = 0.32, KEY_REACH = 0.9, PLATE_DY = 0.5, DOOR_NEAR = 4;
 /** the condition kinds that open a door for good (the rest follow their trigger live) */
@@ -93,6 +97,74 @@ export function snapshot(S, id, live = {}) {
   const chests = {};
   for (const k of Object.keys((S && S.chests) || {})) if (k.startsWith(pre) && S.chests[k]) chests[k.slice(pre.length)] = true;
   return { id, save: D ? structuredClone(D) : {}, chests, doors: { ...(live.doors || {}) }, plates: { ...(live.plates || {}) }, keys: { ...(live.keys || {}) } };
+}
+
+// ------------------------------------------------------------------ S-053: switches and push-blocks
+/** flip switch `key` in dungeon id's state → its new value (true: on) */
+export function toggle(S, id, key) {
+  const D = dstate(S, id, true), m = isObj(D.state) ? D.state : (D.state = {});
+  return (m[key] = m[key] !== true);
+}
+/** dungeon c's push-blocks, in the solver's order (the order of `bl` below) */
+export const blockEnts = (c) => Object.values(c.ents).filter((e) => e.glyph === 'b');
+const EDGE = MARGIN / TILE;   // the grid's empty margin, in tiles
+/** tile t as the [col, row] the save keeps, and back (−1: off the grid) */
+export const cellOf = (c, t) => [(t % c.tiles.w) - EDGE, Math.floor(t / c.tiles.w) - EDGE];
+export function tileOf(c, cell) {
+  const w = c.tiles.w, col = cell[0] + EDGE, row = cell[1] + EDGE;
+  return col >= 0 && row >= 0 && col < w && row < w ? row * w + col : -1;
+}
+/** can block e rest on tile t: floor or a doorway of its own level and height, no water or planks (canPush's own terms) */
+function blockFits(c, e, t) {
+  const T = c.tiles, g = t >= 0 ? String.fromCharCode(T.g[t]) : '';
+  return t >= 0 && T.lv[t] === T.lv[e.t] && (T.cls[t] === FLOOR || T.cls[t] === DOOR) && T.dig[t] === T.dig[e.t] && g !== 'w' && g !== '=';
+}
+/** every block's tile (blockEnts order) from the save entry D. If any saved tile is not one a block can rest on (another
+ *  map's save), or two share one, they all start over: the start tiles are always a state the solver proved */
+export function blockTiles(c, D, list = blockEnts(c)) {
+  const saved = D && isObj(D.blocks) ? D.blocks : {};
+  const bl = list.map((e) => (Array.isArray(saved[e.id]) ? tileOf(c, saved[e.id]) : e.t));
+  return bl.every((t, i) => blockFits(c, list[i], t) && bl.indexOf(t) === i) ? bl : list.map((e) => e.t);
+}
+/** save block key's tile t → the entry written */
+export function saveBlock(S, id, c, key, t) {
+  const D = dstate(S, id, true), m = isObj(D.blocks) ? D.blocks : (D.blocks = {});
+  return (m[key] = cellOf(c, t));
+}
+/** forget the saved tiles of blocks `keys` (the lever: back to their start) */
+export function dropBlocks(S, id, keys) {
+  const D = dstate(S, id);
+  if (!D || !isObj(D.blocks)) return;
+  for (const k of keys) delete D.blocks[k];
+  if (!Object.keys(D.blocks).length) delete D.blocks;
+}
+/** is block e, now on tile t, held still by its room (R5; the solver's rule): a wave not cleared this visit (cleared: the
+ *  room ids), or a boss room whose dungeon is not done? In a doorway it counts as in its own room */
+export function blockHeld(c, e, t, cleared, done = false) {
+  const r = c.tiles.room[t], room = r >= 0 ? c.rooms[r].id : e.room;
+  if (c.waves && c.waves[room] && c.waves[room].length && !cleared.has(room)) return true;
+  return !done && Object.values(c.ents).some((x) => x.glyph === 'M' && x.room === room);
+}
+/** where block i of bl goes when Pip, standing behind it, pushes it `dir`, or −1 (held, or the shared rule refuses).
+ *  o: { pass(tile): may a block enter that door now?, cleared, done } */
+export function pushTarget(c, list, bl, i, dir, o) {
+  return blockHeld(c, list[i], bl[i], o.cleared, o.done) ? -1 : pushTo(c, bl, i, dir, o.pass);
+}
+/** may a block enter door entity e's tile (the solver's rule: only a block holds a plate for it, never Pip's weight)?
+ *  on(plateId): is a block on that plate? */
+export function doorTakesBlock(e, D, S, live, on) {
+  if (e.glyph === 'X' || e.glyph === 'O' || isOpen(D, e.id)) return true;
+  return e.glyph === 'D' && doorOpen(e.when, { ...query(D, S, live, e), plate: on });
+}
+/** half a block (m), how close Pip's body counts as touching it, how long he leans on it and how straight (cos 30°) */
+export const BLOCK_HALF = 0.95, TOUCH = 0.05, PUSH_T = 0.35, PUSH_COS = Math.cos(Math.PI / 6);
+/** the way Pip at (px, pz) with body radius r, wishing to go (mx, mz), leans on a block centred at (x, z): 'N' 'E' 'S'
+ *  'W', or null (not touching a face, or more than 30° off its normal) */
+export function leanDir(px, pz, r, mx, mz, x, z) {
+  const dx = x - px, dz = z - pz, ax = Math.abs(dx), az = Math.abs(dz), l = Math.sqrt(mx * mx + mz * mz);
+  if (l < 1e-6 || Math.max(ax, az) > BLOCK_HALF + r + TOUCH || Math.min(ax, az) >= BLOCK_HALF) return null;
+  if (ax > az) return (mx / l) * Math.sign(dx) >= PUSH_COS ? (dx > 0 ? 'E' : 'W') : null;
+  return (mz / l) * Math.sign(dz) >= PUSH_COS ? (dz > 0 ? 'S' : 'N') : null;
 }
 
 // ------------------------------------------------------------------ S-052b: waves

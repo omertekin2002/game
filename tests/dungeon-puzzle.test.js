@@ -5,6 +5,7 @@ import { describe, expect, test } from 'bun:test';
 import { compile } from '../js/realms/dungeon-compile.js';
 import SANDBOX from '../js/realms/dungeons/sandbox_dungeon.js';
 import { dstate, mark, isOpen, forGood, query, doorWants, keyShown, plateDown, circleBox, snapshot, PLATE_HALF, PIP_R,
+  toggle, blockEnts, blockTiles, cellOf, tileOf, saveBlock, dropBlocks, blockHeld, pushTarget, doorTakesBlock, leanDir, BLOCK_HALF,
   wavePlan, doorSealed, canSeal, mapModel, WAVE_SPREAD, MAP_DOOR, MAP_DOOR_PLAIN } from '../js/dungeon-puzzle.js';
 import { TILE, MARGIN } from '../js/realms/dungeon-compile.js';
 
@@ -229,5 +230,74 @@ describe('S-052b the map card in a dungeon (mapModel)', () => {
     expect(M.rooms.map((r) => r.id)).toEqual(['r3']);   // the Chime Stone alone shows no new rooms
     const all = mapModel(C, half, { compass: true }, { [ID + ':r3:K1']: true, [ID + ':r3:&1']: true, [ID + ':r3:%1']: true, [ID + ':r2:c1']: true }, ID);
     expect([all.stars, all.gold]).toEqual([[], []]);
+  });
+});
+
+describe('S-053: switches and push-blocks', () => {
+  const B = blockEnts(C), b1 = E['r2:b1'], w = C.tiles.w, shut = { pass: () => false, cleared: new Set() };
+  const at = (col, row) => tileOf(C, [col, row]);
+  test('a switch flips between true and false in state', () => {
+    const S = {};
+    expect([toggle(S, ID, 'r1:s1'), toggle(S, ID, 'r1:s1'), toggle(S, ID, 'r1:s1')]).toEqual([true, false, true]);
+    expect(S.dungeons[ID]).toEqual({ state: { 'r1:s1': true } });
+  });
+  test('cells: a tile and its [col, row] on the map, both ways; off the grid is −1', () => {
+    expect(cellOf(C, b1.t)).toEqual([b1.col, b1.row]);
+    expect(at(b1.col, b1.row)).toBe(b1.t);
+    expect([tileOf(C, [255, 255]), tileOf(C, [-9, 0])]).toEqual([-1, -1]);
+  });
+  test('saved tiles come back; dropBlocks forgets them and leaves no empty record', () => {
+    const S = {}, t = b1.t + w;
+    expect(blockTiles(C, null)).toEqual([b1.t]);
+    expect(saveBlock(S, ID, C, 'r2:b1', t)).toEqual([b1.col, b1.row + 1]);
+    expect(blockTiles(C, S.dungeons[ID])).toEqual([t]);
+    dropBlocks(S, ID, ['r2:b1']);
+    expect(S.dungeons[ID]).toEqual({});
+    expect(() => dropBlocks({}, ID, ['r2:b1'])).not.toThrow();
+  });
+  test('a saved tile no block can rest on starts the blocks over: a wall, a pit, a chest, off the map, a shared tile', () => {
+    const cell = (col, row) => ({ blocks: { 'r2:b1': [col, row] } });
+    for (const c of [cell(0, 0), cell(9, 9), cell(3, 12), cell(200, 200)]) expect(blockTiles(C, c)).toEqual([b1.t]);
+    const two = [b1, { ...b1, id: 'r2:b2', t: b1.t + 1 }];
+    expect(blockTiles(C, { blocks: { 'r2:b2': [b1.col, b1.row + 1], 'r2:b1': [b1.col, b1.row + 1] } }, two)).toEqual([b1.t, b1.t + 1]);
+  });
+  test('pushTarget: one tile over open floor; never into a wall, a chest, a shut door or another block', () => {
+    const go = (t, dir, o = shut, more = []) => pushTarget(C, [b1, ...more.map(() => b1)], [t, ...more], 0, dir, o);
+    expect(go(b1.t, 'S')).toBe(b1.t + w);
+    expect(go(b1.t, 'S', shut, [b1.t + w])).toBe(-1);
+    expect(go(at(3, 7), 'N')).toBe(-1);                                     // r1:D1, shut
+    expect(go(at(3, 7), 'N', { ...shut, pass: () => true })).toBe(at(3, 6));   // open
+    expect(go(at(1, 8), 'W')).toBe(-1);
+    expect(go(at(3, 11), 'S')).toBe(-1);                                    // onto the chest r2:c1
+  });
+  test('a block is held while its room\'s wave is not cleared, and in a boss room until the dungeon is done', () => {
+    const c = { ...C, waves: { r2: [{ wave: 1, species: 'slime', n: 1 }] } };
+    expect(blockHeld(c, b1, b1.t, new Set())).toBe(true);
+    expect(blockHeld(c, b1, b1.t, new Set(['r2']))).toBe(false);
+    expect(blockHeld(c, b1, E['r2:D1'].t, new Set())).toBe(true);           // in a doorway: its own room's rule
+    expect(pushTarget(c, [b1], [b1.t], 0, 'S', shut)).toBe(-1);
+    const r4 = at(5, 15);
+    expect([blockHeld(C, b1, r4, new Set(['r4'])), blockHeld(C, b1, r4, new Set(['r4']), true)]).toEqual([true, false]);
+  });
+  test('a door takes a block when it is open for the solver: Pip\'s weight on a plate does not count', () => {
+    const d = { id: 'x', glyph: 'D', when: 'plate:r1:p1' }, pipOnIt = live(['r1:p1']);
+    expect(doorTakesBlock(d, null, {}, pipOnIt, () => false)).toBe(false);
+    expect(doorTakesBlock(d, null, {}, pipOnIt, () => true)).toBe(true);
+    expect(doorTakesBlock(E['r1:D1'], { state: { 'r1:s1': true } }, {}, live(), () => false)).toBe(true);
+    expect(doorTakesBlock(E['r1:L1'], null, {}, live(), () => true)).toBe(false);
+    expect(doorTakesBlock(E['r1:L1'], { open: { 'r1:L1': true } }, {}, live(), () => false)).toBe(true);
+    expect(doorTakesBlock(E['r1:X1'], null, {}, live(), () => false)).toBe(true);
+  });
+  test('leanDir: touching a face and within 30° of straight at it', () => {
+    const r = PIP_R, d = BLOCK_HALF + r, ang = (deg) => [Math.sin((deg * Math.PI) / 180), Math.cos((deg * Math.PI) / 180)];
+    expect(leanDir(0, -d, r, 0, 1, 0, 0)).toBe('S');
+    expect(leanDir(0, d, r, 0, -1, 0, 0)).toBe('N');
+    expect(leanDir(-d, 0.5, r, 1, 0, 0, 0)).toBe('E');
+    expect(leanDir(d, 0, r, -0.4, 0, 0, 0)).toBe('W');                       // a half-tilted stick
+    expect([leanDir(0, -d, r, ...ang(29), 0, 0), leanDir(0, -d, r, ...ang(31), 0, 0)]).toEqual(['S', null]);
+    expect(leanDir(0, -d - 0.1, r, 0, 1, 0, 0)).toBe(null);                  // not touching
+    expect(leanDir(0, -d, r, 0, -1, 0, 0)).toBe(null);                       // walking away
+    expect(leanDir(-d, -d, r, 0.7, 0.7, 0, 0)).toBe(null);                   // a corner
+    expect(leanDir(0, -d, r, 0, 0, 0, 0)).toBe(null);
   });
 });

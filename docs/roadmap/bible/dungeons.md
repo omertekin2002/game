@@ -234,7 +234,8 @@ All sizes in metres; tris are the code model's budget. Colours default to the du
 | `chest_big` | 1.4 × 1.0 × 0.9 domed chest, gold trim, spiral on the lid, soft glow from the seam | wood, gold, glow | 160 | `K $ H` |
 | `cracked_floor` | floor tile with painted cracks | decal | 2 | decor / hints |
 | `rubble` | three rounded stones 0.3-0.6 m | stone | 60 | decor |
-| `lever` | 1 m wooden lever on a round stone base, a ball knob | wood, stone | 50 | `r` |
+| `lever` | round stone base 0.6 m, 0.2 m high | stone | 50 | `r` |
+| `lever_arm` | 0.9 m wooden arm with a ball knob, its origin at the pivot (S-053) | wood, accent | 40 | `r`; swings on use |
 | `sign_int` | small hanging wooden sign 0.8 × 0.5 on two ropes | wood | 30 | `?` |
 | `pedestal_root` | root-wrapped stone stump 0.8 m, holds `+` `*` `k` | root texture, glow | 80 | - |
 | `stair_warp` | ring of six small glowing pebbles round the stairs mouth | glow | 30 | `^` hint |
@@ -4493,3 +4494,10 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
     arch while it opens (0.6 s, the boss door 1.2 s): the kit's boss door and its spiral are one model, so the spiral
     does not turn on its own, and the locked door's keyhole plate stays on its leaf. An opened chest is drawn dimmed
     (the kit's chests are one model each, lid included). Entity ids in the save keep their glyph (`r1:L1`, `r3:&1`).
+32. **Switches, blocks and levers at runtime** (2026-12-22, S-053). The game and the solver share one push rule
+    (`pushTo`: `canPush`, the other blocks, shut doors, Pip on the block's own height). `blocks['<ent>'] = [col, row]`
+    counts from the whole map's corner (a level's `at` included); a saved tile no block can rest on sends every block of
+    the dungeon to its start. A door takes a block only when it is open for the solver too: Pip's weight on a `p` does
+    not count. A block in a boss room stays put until the dungeon is `done`. The lever's fade is a shrink into the floor
+    and back (the kit's instanced materials have no per-instance alpha), and a block waits to come back while Pip stands
+    on its start tile. The lever's arm is its own kit piece (`int_lever_arm`).

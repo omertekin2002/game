@@ -944,6 +944,23 @@ export const WorldCollide = {
     c.active = true;
     this.bakeCollider(c);
     this.colliders.push(c);
+    this.hashCollider(c);
+    return c;
+  },
+  /** S-053: a dynamic collider (a push-block) moved to (x, z): out of the hash cells it was in, into its new ones */
+  moveDynamicCollider(c, x, z) {
+    const G = this.cHash, r = c.r, F = Math.floor;
+    const a0 = F((c.x - r) / CELL), a1 = F((c.x + r) / CELL), b0 = F((c.z - r) / CELL), b1 = F((c.z + r) / CELL);
+    c.x = x; c.z = z;
+    if (a0 === F((x - r) / CELL) && a1 === F((x + r) / CELL) && b0 === F((z - r) / CELL) && b1 === F((z + r) / CELL)) return;
+    for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) {
+      const arr = G.get(hashKey(a, b)), i = arr ? arr.indexOf(c) : -1;
+      if (i >= 0) arr.splice(i, 1);
+    }
+    this.hashCollider(c);
+  },
+  /** put collider c into the hash cells its bounding square touches */
+  hashCollider(c) {
     const G = this.cHash;
     if (G instanceof CellGrid) G.addSquare(c, c.x, c.z, c.r);
     else {
@@ -956,7 +973,6 @@ export const WorldCollide = {
         arr.push(c);
       }
     }
-    return c;
   },
   /** active colliders whose hash cells overlap the square around (x, z) ± r; each once (query stamp, not includes), in
    *  cell order (x cells outer, z cells inner) and push order within a cell */

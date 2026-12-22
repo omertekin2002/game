@@ -35,6 +35,16 @@
 //                     spiral with the Chime Stone
 //   item-get portraits   S-052b: the small key, map, Chime Stone and Root Key beats show their icons_items cells (with
 //                     ?noassets=all: each cell's glyph)
+//   switch toggles and door follows   S-053: a real swing turns r1:s1 on (EV.HIT 'switch', the gold crystal), r1:D1 opens;
+//                     no second flip within 0.5 s; the next swing turns it off and the door shuts; a switch with `lights`
+//                     lights its lantern for good, with its vein on the floor for 0.6 s
+//   push onto hold plate   S-053: Pip walking south into r2:b1 slides it a tile after 0.35 s, twice: r2:P1 down, r2:D1 open
+//   Continue keeps the block   S-053: after a loadSave the block stands on r2:P1 and r2:D1 is open, at once
+//   lever resets      S-053: Use · Lever: the block fades out, comes back on its start tile, r2:D1 shuts; it waits while Pip
+//                     stands there
+//   block on the entrance   S-053: Pip gets dizzy with a block on the `@` tile: he wakes there, walks out, then it is solid
+//   blocked push does nothing   S-053: against a wall, into a shut door and at 45°, the block stays
+//   full solution     S-053: the map's own `solution`, played with real swings and walking, reaches and clears r4
 import * as THREE from 'three';
 import { shapeDist } from '../../world-collide.js';
 import { t as text } from '../../text/index.js';
@@ -44,6 +54,7 @@ import { sheetReady } from '../../hud/icons.js';
 import { CELL_GLYPH } from '../../realms/fallbacks.js';
 import { REALMS } from '../../realms/index.js';
 import { EV } from '../../events.js';
+import SANDBOX from '../../realms/dungeons/sandbox_dungeon.js';
 
 const ID = 'sandbox_dungeon', D2R = Math.PI / 180;
 const _m = new THREE.Matrix4();
@@ -85,6 +96,37 @@ const dlgLines = (game) => (game.ui.dlg ? game.ui.dlg.lines.map(String) : null);
 /** the prompt a target record would show ('Unlock · Door') */
 const label = (game, o, kind) => game.labelTarget({ o, kind, verb: '', name: '', label: '', key: '' }).label;
 
+/** the scale entity `id`'s piece is drawn at (its instance matrix) */
+function drawn(game, id, piece) {
+  const s = mod(game).view.kit.slots[id].find((q) => q.piece === piece);
+  s.mesh.getMatrixAt(s.i, _m);
+  const e = _m.elements;
+  return { s: Math.hypot(e[0], e[1], e[2]), x: e[12], z: e[14] };
+}
+/** one real swing at switch `id` from the tile south of it, then the swing's end (a press within 120 ms of a dialogue
+ *  closing never swings: js/interact.js) */
+async function swingAt(t, W, id) {
+  await t.wait(130);
+  const e = W.dungeon.ents[id];
+  t.D.teleport(e.x, e.z + 1.25, Math.PI, 0);
+  t.frames(2);
+  t.press('attack');
+  t.frames(30);
+}
+const DIR = { N: [0, -1, Math.PI], E: [1, 0, Math.PI / 2], S: [0, 1, 0], W: [-1, 0, -Math.PI / 2] };
+/** Pip walks into block `id` toward `dir` from the tile behind it until it starts to slide (at most max frames), then
+ *  waits for the slide's end → the frames it took, or -1 (it never moved) */
+function walkPush(t, id, dir, max = 120) {
+  const { game, D } = t, b = mod(game).pz.blocks.find((q) => q.e.id === id), [dx, dz, yaw] = DIR[dir];
+  D.teleport(b.x - dx * 1.6, b.z - dz * 1.6, yaw, 0);
+  t.frames(1);
+  D.move(0, 1);
+  const n = until(t, () => b.mode === 'slide', max);
+  D.move(0, 0);
+  if (n >= 0) until(t, () => !b.mode, 40);
+  t.frames(2);
+  return n;
+}
 /** a walkable point near (x, z): (x, z) itself, else the nearest of a ring search out to 2 m */
 function walkableNear(W, x, z) {
   if (W.walkable(x, z)) return [x, z];
@@ -316,7 +358,7 @@ export default function register(suite) {
       t.eq(P.arch, 5, 'an arch on each door tile (X, two D, L, B)');
       t.ok(P.door_leaf === 2 && P.door_locked === 1 && P.door_boss === 1, 'the door leaves: two plain, one locked, the boss door', P);
       t.eq(P.torch, 6, 'six wall torches');
-      for (const k of ['switch', 'pedestal_root', 'key_small', 'plate', 'plate:hold', 'block', 'lever', 'chest_small', 'chest_small:map', 'chest_small:chime', 'chest_big']) t.ok(P[k] === 1, `one ${k}`, P[k]);
+      for (const k of ['switch', 'pedestal_root', 'key_small', 'plate', 'plate:hold', 'block', 'lever', 'switch:on', 'lever_arm', 'chest_small', 'chest_small:map', 'chest_small:chime', 'chest_big']) t.ok(P[k] === 1, `one ${k}`, P[k]);
       t.ok((P.rubble || 0) + (P.cracked_floor || 0) > 0, 'some dressing (rubble, cracked floor)', P);
       t.ok(!game.scene.getObjectByName('dungeonWalls'), 'the S-050 placeholder boxes are gone');
       const noArt = Assets.noassets.length > 0;
@@ -667,5 +709,265 @@ export default function register(suite) {
         t.note('portraits', shots);
       } finally { off(); }
     }],
-  ], { desc: 'S-050 dungeon realms: enter and leave sandbox_dungeon, the room camera, the interior far plane and fog, dizzy at the entrance, pits, the dark room\'s floor; S-051: the kit\'s budget and its warm-up; S-052: keys, locked and boss doors, the chests, plates and Continue; S-052b: waves, the map card, the item-get portraits', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
+
+    ['switch toggles and door follows: a swing turns r1:s1 on and r1:D1 opens, no second flip within 0.5 s, the next swing shuts it', async (t) => {
+      const { game, D } = t;
+      const W = await enter(t);
+      if (!W) return;
+      fresh(game);
+      t.clearEnemies();
+      t.frames(2);
+      const P = mod(game).pz, d = P.doors.find((x) => x.e.id === 'r1:D1'), st = () => ((game.S.dungeons[ID] || {}).state || {})['r1:s1'];
+      const hits = [], puz = [];
+      const offs = [game.events.on(EV.HIT, (p) => hits.push([p.kind, p.target && p.target.e && p.target.e.id])), game.events.on(EV.PUZZLE, (p) => { if (p.id === 'r1:s1') puz.push(p.on); })];
+      const ent = W.dungeon.ents['r1:s1'];
+      try {
+        t.ok(!d.open && d.col.active && drawn(game, 'r1:s1', 'switch').s > 0.99 && drawn(game, 'r1:s1', 'switch:on').s < 0.01, 'off: the blue crystal, r1:D1 shut');
+        await swingAt(t, W, 'r1:s1');
+        t.ok(same(hits, [['switch', 'r1:s1']]), 'the swing hit it once (EV.HIT kind switch)', hits);
+        t.eq(st(), true, "saved on: state['r1:s1']");
+        t.ok(drawn(game, 'r1:s1', 'switch').s < 0.01 && drawn(game, 'r1:s1', 'switch:on').s > 0.99, 'the gold crystal');
+        t.ok(d.open && !d.col.active, 'r1:D1 opened');
+        t.frames(40);
+        t.eq(D.dungeon.hit('r1:s1'), false, 'a hit after the cooldown turns it off');
+        t.eq(D.dungeon.hit('r1:s1'), null, 'a second hit at once does nothing');
+        t.frames(20);
+        t.eq(D.dungeon.hit('r1:s1'), null, 'nor one a third of a second later');
+        t.eq(st(), false, 'still off');
+        t.ok(!d.open && d.col.active, 'r1:D1 shut again');
+        t.frames(20);
+        await swingAt(t, W, 'r1:s1');
+        t.eq(st(), true, 'another swing turns it on');
+        t.ok(same(puz, [true, false, true]), 'EV.PUZZLE on, off, on', puz);
+        // a switch with `lights` (none in this map: a torch stands in for the lantern)
+        ent.lights = ['r1:t1'];
+        fresh(game);
+        mod(game).onWorld(W);
+        t.frames(3);
+        const v = mod(game).view.veins[0];
+        t.ok(!!v && !v.mesh.visible, 'its vein is built, hidden');
+        D.dungeon.hit('r1:s1');
+        t.frames(20);
+        t.ok(v.mesh.visible && v.mesh.geometry.drawRange.count > 0, 'the vein runs along the floor');
+        t.eq(game.S.dungeons[ID].lit && game.S.dungeons[ID].lit['r1:t1'], true, "lit for good: lit['r1:t1']");
+        t.frames(30);
+        t.ok(!v.mesh.visible, 'gone after 0.6 s');
+        D.dungeon.hit('r1:s1'); t.frames(40); D.dungeon.hit('r1:s1'); t.frames(2);
+        t.ok(!v.mesh.visible, 'on again later: no second vein');
+      } finally {
+        for (const off of offs) off();
+        delete ent.lights;
+        fresh(game);
+        mod(game).onWorld(W);
+        t.frames(2);
+      }
+    }],
+
+    ['push onto hold plate: walking south into r2:b1 slides it a tile after 0.35 s; twice, and r2:P1 holds r2:D1 open', async (t) => {
+      const { game, D } = t;
+      const W = await enter(t);
+      if (!W) return;
+      fresh(game);
+      t.clearEnemies();
+      D.dungeon.warp('r2');
+      t.frames(3);
+      const P = mod(game).pz, b = P.blocks[0], d = P.doors.find((x) => x.e.id === 'r2:D1'), e = b.e;
+      t.ok(!d.open && !D.dungeon.state().plates['r2:P1'], 'r2:P1 up, r2:D1 shut');
+      // Pip against its north face already: the push comes after 0.35 s of walking into it
+      D.teleport(b.x, b.z - 1.28, 0, 0);
+      t.frames(1);
+      D.move(0, 1);
+      const n = until(t, () => b.mode === 'slide', 60);
+      D.move(0, 0);
+      t.ok(n >= 20 && n <= 28, `it gives way after about 0.35 s (${n} frames)`);
+      t.ok(same(game.S.dungeons[ID].blocks, { 'r2:b1': [e.col, e.row + 1] }), 'saved on its new tile', game.S.dungeons[ID].blocks);
+      const m = until(t, () => !b.mode, 40);
+      t.ok(m >= 14 && m <= 22, `one tile in about 0.3 s (${m} frames)`);
+      t.ok(Math.abs(b.z - (e.z + 2)) < 1e-6 && b.x === e.x, 'exactly one tile south');
+      t.frames(1);
+      const at = drawn(game, 'r2:b1', 'block');
+      t.ok(Math.abs(at.x - b.x) < 1e-4 && Math.abs(at.z - b.z) < 1e-4 && b.col.z === b.z, 'its model and collider moved with it', at);
+      t.ok(!d.open, 'not on the plate yet');
+      t.ok(walkPush(t, 'r2:b1', 'S') >= 0, 'a second push');
+      t.eq(D.dungeon.state().plates['r2:P1'], true, 'r2:P1 is down under the block');
+      t.ok(d.open && !d.col.active, 'r2:D1 is open');
+      t.ok(game.player.pos.z < b.z - 1.2, 'Pip stands behind it');
+    }],
+
+    ['Continue keeps the block: it stands on r2:P1 and r2:D1 is open at once', async (t) => {
+      const { game, D } = t;
+      if (!(await enter(t))) return;
+      fresh(game);
+      t.clearEnemies();
+      D.dungeon.warp('r2');
+      t.frames(3);
+      t.ok(walkPush(t, 'r2:b1', 'S') >= 0 && walkPush(t, 'r2:b1', 'S') >= 0, 'pushed onto the plate');
+      const want = structuredClone(game.S.dungeons[ID]);
+      D.loadSave(structuredClone(game.S));
+      t.frames(2);
+      await settleSwap(t);
+      t.frames(2);
+      const P = mod(game).pz, b = P.blocks[0], plate = game.world.dungeon.ents['r2:P1'], d = P.doors.find((x) => x.e.id === 'r2:D1');
+      t.ok(same(game.S.dungeons[ID].blocks, want.blocks), 'blocks kept', game.S.dungeons[ID].blocks);
+      t.ok(b.x === plate.x && b.z === plate.z && b.col.x === plate.x && b.col.z === plate.z && b.col.active && !b.mode, 'the block stands on the plate, solid');
+      t.ok(d.open && d.k === 1 && !d.col.active, 'r2:D1 open at once', { open: d.open, k: d.k, active: d.col.active, sealed: d.sealed });
+      const ks = [];
+      for (let i = 0; i < 6; i++) { t.frames(1); ks.push(d.k); }
+      t.ok(ks.every((k) => k === 1), 'and its leaf holds still', ks);
+      fresh(game);
+      t.frames(2);
+      t.ok(b.x === b.e.x && b.z === b.e.z && !d.open, 'a wiped save: back on its start tile');
+    }],
+
+    ['lever resets: Use · Lever sends the block home, r2:D1 shuts; the block waits while Pip stands on its tile', async (t) => {
+      const { game, D } = t;
+      const W = await enter(t);
+      if (!W) return;
+      fresh(game);
+      t.clearEnemies();
+      D.dungeon.warp('r2');
+      t.frames(3);
+      const P = mod(game).pz, b = P.blocks[0], d = P.doors.find((x) => x.e.id === 'r2:D1'), rec = W.interact.find((x) => x.kind === 'lever');
+      t.ok(D.dungeon.push('r2:b1', 'S') === true, 'pushed'); t.frames(30);
+      t.ok(D.dungeon.push('r2:b1', 'S') === true, 'and again'); t.frames(30);
+      t.ok(d.open, 'r2:D1 open');
+      D.teleport(rec.x, rec.z + 1.3, Math.PI, -0.1);
+      t.frames(3);
+      t.eq(game.target && game.target.label, 'Use · Lever', 'the prompt');
+      t.press('interact');
+      t.frames(9);
+      t.ok(b.mode === 'out' && b.s < 1 && b.s > 0 && P.levers[0].posed > 0.2, 'the arm swings and the block shrinks away', { s: b.s, arm: P.levers[0].posed });
+      t.ok(!game.S.dungeons[ID].blocks, 'its saved tile is forgotten', game.S.dungeons[ID]);
+      const n = until(t, () => !b.mode, 60);
+      t.ok(n > 15 && n < 45, `back in about 0.6 s in all (${n + 9} frames)`);
+      t.ok(b.x === b.e.x && b.z === b.e.z && b.s === 1 && b.col.active, 'on its start tile, solid');
+      t.frames(2);
+      t.ok(!d.open && d.col.active, 'r2:D1 shut');
+      t.eq(P.levers[0].posed, 0, 'the arm is back');
+      // Pip on the start tile: nothing lands on him
+      D.dungeon.push('r2:b1', 'S'); t.frames(30);
+      D.teleport(b.e.x, b.e.z, 0, 0);
+      t.frames(2);
+      game.dungeonUse(rec);
+      t.frames(60);
+      const p = game.player.pos;
+      t.ok(b.mode === 'in' && b.s === 0 && !b.col.active, 'Pip stands there: the block waits');
+      t.ok(Math.hypot(p.x - b.e.x, p.z - b.e.z) < 0.1, 'and does not shove him');
+      D.teleport(b.e.x, b.e.z - 2, 0, 0);
+      t.frames(30);
+      t.ok(!b.mode && b.s === 1 && b.col.active, 'he steps off: it comes back');
+    }],
+
+    ['block on the entrance: Pip wakes from dizzy on its tile, is not shoved, walks out, and then it is solid', async (t) => {
+      const { game, D } = t;
+      const W = await enter(t);
+      if (!W) return;
+      fresh(game);
+      t.clearEnemies();
+      const at = W.dungeon.ents['r1:@1'], sp = W.spawns.entry, b = mod(game).pz.blocks[0], p = game.player.pos;
+      D.dungeon.warp('r2');
+      t.frames(3);
+      game.S.dungeons[ID].blocks = { 'r2:b1': [at.col, at.row] };
+      t.frames(3);
+      t.ok(b.x === at.x && b.z === at.z && b.col.active, 'the block stands on the entrance tile, solid');
+      D.down();
+      until(t, () => game.player.state !== 'dizzy' && !game.trans, 600);
+      t.frames(30);
+      t.ok(Math.hypot(p.x - sp.x, p.z - sp.z) < 0.1 && !b.col.active, 'Pip woke at the entrance, not shoved', [p.x, p.z]);
+      D.teleport(p.x, p.z, 0, 0);
+      t.frames(1);
+      D.move(0, 1);
+      t.frames(50);
+      D.move(0, 0);
+      t.frames(2);
+      t.ok(p.z > b.z + 1.27 && b.col.active, 'he walked out south; it is solid again', p.z - b.z);
+      fresh(game);
+      t.frames(2);
+    }],
+
+    ['blocked push does nothing: at a wall, into a shut door and at 45° the block stays', async (t) => {
+      const { game, D } = t;
+      const W = await enter(t);
+      if (!W) return;
+      fresh(game);
+      t.clearEnemies();
+      D.dungeon.warp('r2');
+      t.frames(3);
+      const b = mod(game).pz.blocks[0], cell = () => D.dungeon.state().blocks['r2:b1'];
+      D.teleport(b.x + 0.2, b.z - 1.28, Math.PI / 4, 0);
+      t.frames(1);
+      D.move(0, 1);
+      t.frames(30);
+      D.move(0, 0);
+      t.ok(same(cell(), [3, 8]), 'walking into it at 45°: no push', cell());
+      t.ok(walkPush(t, 'r2:b1', 'W') >= 0 && walkPush(t, 'r2:b1', 'W') >= 0, 'pushed west twice, to the wall');
+      t.ok(same(cell(), [1, 8]), 'against the west wall', cell());
+      t.eq(walkPush(t, 'r2:b1', 'W', 90), -1, 'walking into it for 1.5 s: it stays');
+      t.ok(same(cell(), [1, 8]) && same(game.S.dungeons[ID].blocks['r2:b1'], [1, 8]) && b.x === W.dungeon.ents['r2:b1'].x - 4, 'not a step into the wall', cell());
+      t.eq(D.dungeon.push('r2:b1', 'W'), false, 'push(W) says false');
+      fresh(game);
+      t.frames(2);
+      t.ok(walkPush(t, 'r2:b1', 'N') >= 0, 'north, to the door r1:D1');
+      t.eq(walkPush(t, 'r2:b1', 'N', 60), -1, 'the shut door stops it');
+      D.dungeon.hit('r1:s1');
+      t.frames(3);
+      t.ok(walkPush(t, 'r2:b1', 'N') >= 0 && same(cell(), [3, 6]), 'with the switch on it slides into the doorway', cell());
+      fresh(game);
+      t.frames(2);
+    }],
+
+    ['full solution: the map\'s own solution, played with real swings and walking, reaches r4 and clears it', async (t) => {
+      const { game, D } = t;
+      // a new visit, so r4's wave is still to come
+      await D.realm('sandbox');
+      t.frames(2);
+      const W = await enter(t);
+      if (!W) return;
+      fresh(game);
+      t.clearEnemies();
+      t.frames(2);
+      const E = W.dungeon.ents, P = mod(game).pz, room = () => D.dungeon.info().room, log = [];
+      const beat = () => { t.frames(30); t.dlgDone(); t.frames(3); };
+      const near = (e) => { const p = walkableNear(W, e.x, e.z + 1.3) || walkableNear(W, e.x, e.z - 1.3); D.teleport(p[0], p[1], Math.atan2(e.x - p[0], e.z - p[1]), 0); t.frames(3); };
+      for (const [act, id, dir] of SANDBOX.solution) {
+        const e = E[id];
+        let ok = true;
+        if (act === 'take') { D.teleport(e.x, e.z + 0.5, Math.PI, 0); beat(); ok = game.S.dungeons[ID].open[id] === true; }
+        else if (act === 'unlock') { ok = game.dungeonUse(P.doors.find((d) => d.e.id === id).use) === true; t.frames(80); ok = ok && P.doors.find((d) => d.e.id === id).open; }
+        else if (act === 'open') { near(e); game.openChest(P.chests.find((c) => c.ent.id === id)); beat(); ok = game.S.chests[ID + ':' + id] === true; }
+        else if (act === 'hit') { await swingAt(t, W, id); ok = D.dungeon.state().switches[id] === true && P.doors.find((d) => d.e.id === 'r1:D1').open; }
+        else if (act === 'goto') {
+          // through the open door on foot: from r1 south over r1:D1 into r2
+          const door = E['r1:D1'];
+          t.frames(45);
+          D.teleport(door.x, door.z - 1.8, 0, 0);
+          t.frames(2);
+          D.move(0, 1);
+          until(t, () => game.player.pos.z > door.z + 1.2, 120);
+          D.move(0, 0);
+          t.frames(2);
+          ok = room() === 'r2';
+        } else if (act === 'push') ok = walkPush(t, id, dir) >= 0;
+        else if (act === 'clear') {
+          const door = E['r3:B1'];
+          D.teleport(door.x, door.z - 1.8, 0, 0);
+          t.frames(2);
+          D.move(0, 1);
+          until(t, () => room() === id, 150);
+          D.move(0, 0);
+          t.frames(3);
+          const live = !!D.dungeon.waves().live[id];
+          for (const x of game.enemies) { x.hp = 0; x.alive = false; }
+          t.frames(3);
+          ok = live && room() === id && D.dungeon.waves().cleared.includes(id);
+        }
+        log.push([act, id, dir, ok]);
+        if (!t.ok(ok, `${act} ${id}${dir ? ' ' + dir : ''}`, D.dungeon.state())) break;
+      }
+      t.note('steps', log);
+      t.eq(log.length, SANDBOX.solution.length, 'every step of the solution');
+      t.eq(room(), 'r4', 'Pip is in r4');
+      t.ok(P.doors.find((d) => d.e.id === 'r2:D1').open, 'r2:D1 is still held open');
+    }],
+  ], { desc: 'S-050 dungeon realms: enter and leave sandbox_dungeon, the room camera, the interior far plane and fog, dizzy at the entrance, pits, the dark room\'s floor; S-051: the kit\'s budget and its warm-up; S-052: keys, locked and boss doors, the chests, plates and Continue; S-052b: waves, the map card, the item-get portraits; S-053: switches, push-blocks, the lever, the whole map solved', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
 }

@@ -60,18 +60,21 @@ export const PIECES = {
   chest_big: { size: [1.4, 1.05, 0.9], tris: 160 },
   cracked_floor: { size: [1.6, 0, 1.6], tris: 2, card: true },
   rubble: { size: [1.2, 0.5, 1.0], tris: 60 },
-  lever: { size: [0.6, 1.1, 0.6], tris: 50 },
+  lever: { size: [0.6, 0.2, 0.6], tris: 50 },
+  lever_arm: { size: [0.2, 0.9, 0.5], tris: 40 },   // its origin is the pivot, on top of the base (S-053: it swings)
   sign: { size: [0.8, 2.3, 0.5], tris: 30 },
   pedestal_root: { size: [0.8, 0.8, 0.8], tris: 80 },
   stair_warp: { size: [2, 0.1, 2], tris: 30 },
 };
-/** a piece's variants (another geometry under the same model slot): chest lid icons, the hold plate's square inlay */
-const VARIANTS = { 'chest_small:map': 'chest_small', 'chest_small:chime': 'chest_small', 'plate:hold': 'plate' };
+/** a piece's variants (another geometry under the same model slot): chest lid icons, the hold plate's square inlay, a
+ *  crystal switch that is on (S-053: both stand on the tile, js/dungeon-mod.js shows one) */
+const VARIANTS = { 'chest_small:map': 'chest_small', 'chest_small:chime': 'chest_small', 'plate:hold': 'plate', 'switch:on': 'switch' };
 /** what a variant adds over its base piece (drawn over the base's GLB too, when one lands in the slot) */
 const OVERLAY = {
   'chest_small:map': (o) => o.prop.cyl(0.07, 0.07, 0.5, 0xf4e6c6, { seg: 6, rz: Math.PI / 2, y: 0.83, outline: false }),   // a rolled map
   'chest_small:chime': (o, P) => o.prop.ico(0.12, P.accent, { y: 0.86, glow: 0.6, outline: false }),                        // the Chime Stone's star
   'plate:hold': (o, P) => o.wall.quad(0.8, 0.8, P.key, { rx: -Math.PI / 2, y: 0.104, outline: false }),                     // the square inlay
+  'switch:on': (o) => o.prop.octa(0.32, KIT.crystalOn, { y: 0.98, sy: 1.4, glow: 0.35 }),                                     // the crystal in gold
 };
 
 // ---------------------------------------------------------------- geometry
@@ -86,7 +89,7 @@ function flipWinding(g) {
     a.needsUpdate = true;
   }
 }
-const _c = new THREE.Color(), _c2 = new THREE.Color(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
+const _c = new THREE.Color(), _c2 = new THREE.Color(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler();
 const _p = new THREE.Vector3(), _s = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _n = new THREE.Vector3();
 /** hex `a` mixed toward hex `b` by k (in linear light) → a hex */
 export function mix(a, b, k) { return _c.setHex(a).lerp(_c2.setHex(b), k).getHex(); }
@@ -329,10 +332,11 @@ export function plateParts(P, variant) {
   if (variant !== 'hold') o.decal.add(new THREE.PlaneGeometry(1.5, 1.5), 0xffffff, { rx: -Math.PI / 2, y: 0.105, uv: 'own', outline: false });
   return o;
 }
-export function switchParts(P) {
+export function switchParts(P, variant) {
   const o = parts();
   o.prop.cyl(0.22, 0.3, 0.6, P.rock, { seg: 6, y: 0.3 });
-  o.prop.octa(0.3, KIT.crystal, { y: 0.98, sy: 1.4, glow: 0.6 });
+  if (variant === 'on') OVERLAY['switch:on'](o, P);
+  else o.prop.octa(0.3, KIT.crystal, { y: 0.98, sy: 1.4, glow: 0.6 });
   return o;
 }
 export function key_smallParts() {
@@ -383,8 +387,12 @@ export function rubbleParts(P) {
 export function leverParts(P) {
   const o = parts();
   o.prop.cyl(0.3, 0.3, 0.2, P.rock, { seg: 6, y: 0.1 });
-  o.prop.box(0.08, 0.9, 0.08, KIT.wood, { y: 0.6, rx: 0.45, z: 0.2 });       // the arm (tilted toward +z: off)
-  o.prop.ico(0.1, P.accent, { y: 1.0, z: 0.39 });
+  return o;
+}
+export function lever_armParts(P) {
+  const o = parts();
+  o.prop.box(0.08, 0.9, 0.08, KIT.wood, { y: 0.4, rx: 0.45, z: 0.2 });       // the arm (tilted toward +z: at rest)
+  o.prop.ico(0.1, P.accent, { y: 0.8, z: 0.39 });
   return o;
 }
 export function signParts() {
@@ -411,7 +419,7 @@ const BUILDERS = {
   door_boss: door_bossParts, door_glowbud: door_glowbudParts, pillar: pillarParts, stairs: stairsParts, torch: torchParts,
   lantern_wall: lantern_wallParts, brazier: brazierParts, crate: crateParts, barrel: barrelParts, block: blockParts,
   plate: plateParts, switch: switchParts, key_small: key_smallParts, key_big: key_bigParts, chest_small: chest_smallParts,
-  chest_big: chest_bigParts, cracked_floor: cracked_floorParts, rubble: rubbleParts, lever: leverParts, sign: signParts,
+  chest_big: chest_bigParts, cracked_floor: cracked_floorParts, rubble: rubbleParts, lever: leverParts, lever_arm: lever_armParts, sign: signParts,
   pedestal_root: pedestal_rootParts, stair_warp: stair_warpParts,
 };
 /** a piece's (or variant's, 'chest_small:map') parts for palette colours P (kitColours) */
@@ -436,7 +444,7 @@ const GLYPH = {
   X: ['arch'], O: ['arch'], D: ['arch', 'door_leaf'], L: ['arch', 'door_locked'], B: ['arch', 'door_boss'],
   k: ['pedestal_root', ['key_small', 1.05]], '+': ['pedestal_root'], '*': ['pedestal_root'],
   K: ['chest_big'], $: ['chest_big'], H: ['chest_big'], c: ['chest_small'], '&': ['chest_small:map'], '%': ['chest_small:chime'],
-  p: ['plate'], P: ['plate:hold'], b: ['block'], s: ['switch'], r: ['lever'], '^': ['stairs', 'stair_warp'], I: ['pillar'],
+  p: ['plate'], P: ['plate:hold'], b: ['block'], s: ['switch', 'switch:on'], r: ['lever', ['lever_arm', 0.2]], '^': ['stairs', 'stair_warp'], I: ['pillar'],
   '?': ['sign'], '!': ['brazier'],
 };
 const MOUNTED = { t: 'torch', l: 'lantern_wall' };
@@ -660,6 +668,7 @@ export class InteriorKit {
       om.instanceMatrix = im.instanceMatrix;
       om.raycast = () => {};
       this.finish(om, im.name + '_ol');
+      im.userData.hull = om;
       this.geos.push(olGeo);
     }
     return im;
@@ -704,20 +713,26 @@ export class InteriorKit {
   }
 
   /** S-052 (js/dungeon-mod.js): entity id's instances of the pieces named in `pieces` (base names: 'door_leaf' also
-   *  moves a variant's) posed from their placement: lifted o.dy m, scaled o.s (o.sy more in y), instance colour o.color
-   *  (a hex; omitted: unchanged) → the instances moved */
+   *  moves a variant's; a variant's own name, 'switch:on', moves only it) posed from their placement: lifted o.dy m,
+   *  scaled o.s (o.sy more in y), instance colour o.color (a hex; omitted: unchanged); S-053: moved o.dx, o.dz m over the
+   *  floor, tipped o.rx rad about the piece's own x axis → the instances moved */
   pose(id, pieces, o = {}) {
     const list = this.slots[id];
     if (!list) return 0;
     let n = 0;
     const s = o.s ?? 1;
     for (const sl of list) {
-      if (!pieces.includes(sl.piece.split(':')[0])) continue;
+      if (!pieces.includes(sl.piece) && !pieces.includes(sl.piece.split(':')[0])) continue;
       const p = sl.p;
       _q.setFromAxisAngle(_n.set(0, 1, 0), p.rot || 0);
-      _m.compose(_p.set(p.x, p.y + (o.dy || 0), p.z), _q, _s.set(s, s * (o.sy ?? 1), s));
+      if (o.rx) _q.multiply(_q2.setFromAxisAngle(_n.set(1, 0, 0), o.rx));
+      _m.compose(_p.set(p.x + (o.dx || 0), p.y + (o.dy || 0), p.z + (o.dz || 0)), _q, _s.set(s, s * (o.sy ?? 1), s));
       sl.mesh.setMatrixAt(sl.i, _m);
       sl.mesh.instanceMatrix.needsUpdate = true;
+      if (o.dx != null) {   // it left its place: the culling sphere (all instances, made at build) is measured again on the next draw
+        sl.mesh.boundingSphere = null;
+        if (sl.mesh.userData.hull) sl.mesh.userData.hull.boundingSphere = null;
+      }
       if (o.color != null && sl.mesh.instanceColor) { sl.mesh.setColorAt(sl.i, _c.setHex(o.color)); sl.mesh.instanceColor.needsUpdate = true; }
       n++;
     }

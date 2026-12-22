@@ -203,7 +203,8 @@ export const InteractMixin = {
       case 'harp':
       case 'gardenbell': this.cloudbell.use(o); break;
       case 'chest': this.openChest(o.chest); break;
-      case 'lock':                                  // a dungeon's locked door / boss door (S-052, js/dungeon-mod.js)
+      case 'lever':                                 // a dungeon's reset lever (S-053), locked door / boss door (S-052, js/dungeon-mod.js)
+      case 'lock':
       case 'bigdoor': if (this.dungeonUse) this.dungeonUse(o); break;
       case 'pedestal': this.usePedestal(); break;
       case 'secret': this.findSecret(o); break;   // a landmark keepsake

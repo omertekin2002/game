@@ -3,7 +3,7 @@
 
 export const EV = {
   SWING: 'swing',               // player.startAttack   { id, kind: 'A'|'B'|'C', level, side: 'R'|'L'|'C' (A/B/C), aimYaw, aimPitch }
-  HIT: 'hit',                   // combat, per target   { kind: 'enemy'|'boss'|'projectile'|'cut', swing: 'A'|'B'|'C', x, y, z (contact), dmg, target, killed }
+  HIT: 'hit',                   // combat, per target   { kind: 'enemy'|'boss'|'projectile'|'cut'|'switch' (S-053: target = its record in game.switches), swing: 'A'|'B'|'C', x, y, z (contact), dmg, target, killed }
   CLINK: 'clink',               // combat (crab guard)  { x, y, z (contact), target, kind: swing kind }
   KILL: 'kill',                 // killEnemy            { type, x, y, z }
   HURT: 'hurt',                 // playerHurt           { dmg, fromX, fromY, fromZ, knock, source: 'enemy'|'boss'|'ring'|'projectile', hurtDir: {x, z} (toward the source), rel (its bearing from the look yaw, + = left) }
@@ -50,7 +50,7 @@ export const EV = {
   PORTAL_SEEN: 'portalSeen',    // RealmManager.seePortals (S-026; S-029 caches the bundle)  { id, bundle, realm }  an open portal first within 40 m and in view (page session)
   QUEST: 'quest',               // quests module (S-036)  { id, step (integer | 'done'), done }  a quest started or moved on
   HINT: 'hint',                 // ask the HUD for a hint (any package → WP6 queues it)  { id, text }
-  PUZZLE: 'puzzle',             // a dungeon puzzle entity changed (S-052, js/dungeon-mod.js)  { dungeon, id, on }  a plate down / up, a door open / shut, a key taken
+  PUZZLE: 'puzzle',             // a dungeon puzzle entity changed (S-052, js/dungeon-mod.js)  { dungeon, id, on }  a plate down / up, a door open / shut, a key taken; S-053: a switch on / off, a lantern lit, a block pushed / sent home, a lever pulled
 };
 
 const LOG_MAX = 64;

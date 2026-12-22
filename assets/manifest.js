@@ -162,7 +162,8 @@ window.ASSET_MANIFEST = {
     // int_chest_big: { src: 'assets/models/int_chest_big.glb', height: 1.05 },
     // int_cracked_floor: { src: 'assets/models/int_cracked_floor.glb', height: 0.02 },
     // int_rubble: { src: 'assets/models/int_rubble.glb', height: 0.5 },
-    // int_lever: { src: 'assets/models/int_lever.glb', height: 1.1 },
+    // int_lever: { src: 'assets/models/int_lever.glb', height: 0.2 },   // the stone base (S-053: the arm is its own piece)
+    // int_lever_arm: { src: 'assets/models/int_lever_arm.glb', height: 0.9 },   // the wooden arm, its origin at the pivot
     // int_sign: { src: 'assets/models/int_sign.glb', height: 2.3 },
     // int_pedestal_root: { src: 'assets/models/int_pedestal_root.glb', height: 0.8 },
     // int_stair_warp: { src: 'assets/models/int_stair_warp.glb', height: 0.1 },

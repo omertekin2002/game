@@ -30,18 +30,31 @@
 //   of glowing vines (the shipped boss-arena look, js/fight.js) rising over the doorway; a door's own leaf keeps its
 //   state. Enemies that vanish without a poof (Pip got dizzy: combat.js clears every enemy) leave the room unstarted,
 //   so walking back in starts it again. The item-get portraits are atlas cells (icons_items:key_small, …; js/ui.js say).
+// - S-053 (dungeons.md#entities; the rules in js/dungeon-puzzle.js, shared with the solver):
+//   - switches `s`: game.switches is the list combat.js resolveSword tests; any EV.HIT { kind: 'switch', target } (the
+//     sword now, a beam or an ember later) flips it (state[ent], 0.5 s cooldown): the blue crystal or the gold one,
+//     switch_on / switch_off. The first "on" of one with `lights` lights its lanterns for good (lit[ent]), each with a gold
+//     vein running along the floor to it for 0.6 s.
+//   - push-blocks `b`: Pip leaning on a face (within 30° of straight) for 0.35 s slides it one tile in 0.3 s when
+//     pushTarget allows it. The save gets its new tile at once (blocks[ent]); its collider, its look and the plate under it
+//     follow the slide. A saved tile this step did not write itself (a Continue, a loadSave, a wipe) is placed at once.
+//   - levers `r`: [E] Use · Lever: the arm swings (0.3 s) while every block that belongs to its room and left its start
+//     shrinks away (0.3 s) and grows back on its start tile (0.3 s; it waits while Pip stands there); their saved tiles go.
 // - G.debug.dungeon: info(), fall() (drop Pip into the nearest pit tile), roomDark(v) (force the darkness at once; null:
 //   the rule's blend); S-052: state(), press(entId, on) (force a plate; null: the rule), open(entId) (for good),
-//   give('key' | 'bigKey'), warp(roomId); S-052b: waves() (the live waves, the rooms cleared, the doors sealed).
+//   give('key' | 'bigKey'), warp(roomId); S-052b: waves() (the live waves, the rooms cleared, the doors sealed); S-053:
+//   push(entId, dir) (the real push, 'N' 'E' 'S' 'W' → did it move), hit(entId) (a hit on a switch → on, or null while it
+//   cools down).
 // R3 (dizzy at the entrance) is js/combat.js wakeSpot's.
 import * as THREE from 'three';
 import { sfx } from './core.js';
 import { EV } from './events.js';
 import { t as text } from './text/index.js';
-import { CELL_PIT, CELL_DEEP, TILE, STEP, FLOOR, WALL } from './realms/dungeon-compile.js';
-import { INTERIOR } from './realms/recipes/dungeon.js';
-import { InteriorKit, layoutDungeon } from './props-interior.js';
-import { dstate, mark, isOpen, forGood, query, doorWants, keyShown, plateDown, snapshot, KEY_REACH, DOOR_NEAR, wavePlan, doorSealed, canSeal, WAVE_ALIVE } from './dungeon-puzzle.js';
+import { CELL_PIT, CELL_DEEP, TILE, STEP, FLOOR, WALL, DOOR, pushFrom } from './realms/dungeon-compile.js';
+import { INTERIOR, wallMount } from './realms/recipes/dungeon.js';
+import { InteriorKit, KIT, layoutDungeon } from './props-interior.js';
+import { dstate, mark, isOpen, forGood, query, doorWants, keyShown, plateDown, snapshot, KEY_REACH, DOOR_NEAR, wavePlan, doorSealed, canSeal, WAVE_ALIVE,
+  toggle, blockEnts, blockTiles, cellOf, saveBlock, dropBlocks, pushTarget, doorTakesBlock, leanDir, BLOCK_HALF, PUSH_T } from './dungeon-puzzle.js';
 import { dungeonItemBuilt } from './models.js';
 import { Enemy } from './entities.js';
 import { ENEMY } from './data.js';
@@ -58,6 +71,9 @@ const CHEST = { c: 'gems', '&': 'map', '%': 'chime', K: 'rootkey', $: 'treasure'
 export const PORTRAIT = { key: 'icons_items:key_small', map: 'icons_items:map_dungeon', chime: 'icons_items:compass', rootkey: 'icons_items:key_boss' };
 /** the vines' rise rate (the fight's: js/fight.js updateFight) */
 const VINE_RATE = 4;
+/** S-053: a switch's cooldown, a block's slide, its fade out (and in again), a lever's swing (there, then back), a vein (s) */
+const SWITCH_CD = 0.5, SLIDE_T = 0.3, BLOCK_FADE = 0.3, LEVER_T = 0.3, VEIN_T = 0.6, LEVER_SWING = -0.9;
+const BLOCK_H = 1.9, STONE_DUST = 0xcfc6b8;
 /** realm:species already warmed this page (warmWaves) */
 const WARMED = new Set();
 const _c = new THREE.Color(), _b = new THREE.Color(), _w = new THREE.Color(), _v = new THREE.Vector3();
@@ -104,7 +120,10 @@ export default {
       give: (what) => this.debugGive(what),
       warp: (room) => this.warp(room),
       waves: () => this.waveInfo(),
+      push: (id, dir) => this.debugPush(id, dir),
+      hit: (id) => { const w = this.pz && this.pz.switches.find((x) => x.e.id === id); return w ? this.hitSwitch(w) : null; },
     });
+    game.events.on(EV.HIT, (p) => { if (p && p.kind === 'switch') this.hitSwitch(p.target); });
     game.dungeonUse = (o) => this.use(o);   // interact.js: Use on a locked or boss door
     this.onWorld(game.world);
   },
@@ -120,10 +139,13 @@ export default {
     this.W = W && W.dungeon ? W : null;
     this.room = -1; this.safe = null; this.safeT = 0; this.fading = false; this.cardFor = null;
     this.pz = null;
+    g.switches = null;
     if (!this.W) return;
     this.view = this.build(W);
     this.pz = this.buildPuzzle(W);
+    g.switches = this.pz.switches;
     this.view.vines = this.buildVines(W);
+    this.view.veins = this.buildVeins(W);
     // R1: the name card on the first entry only (no room of this dungeon visited yet), once the swap has faded in
     const S = g.S, pre = W.realm + ':';
     if (S && !Object.keys(S.visited || {}).some((k) => String(k).startsWith(pre))) {
@@ -163,7 +185,7 @@ export default {
   /** the kit's group: the realm swap's warm-up compiles and uploads it with the new view (no first-sight hitch) */
   warmRoots() {
     if (!this.view) return [];
-    return [this.view.kit.root, ...[...this.view.vines.values()].map((x) => x.g), ...this.warmWaves()];
+    return [this.view.kit.root, ...[...this.view.vines.values()].map((x) => x.g), ...this.view.veins.map((v) => v.mesh), ...this.warmWaves()];
   },
   /** S-052b: one stand-in of each wave species this dungeon spawns, at its entry, for the swap's warm-up to draw under
    *  the dungeon's lights (the boot's warm actors were lit as home is); the next step removes them with their materials
@@ -198,6 +220,8 @@ export default {
       x.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     }
     if (v.vineMat) v.vineMat.dispose();
+    for (const n of v.veins || []) { if (n.mesh.parent) n.mesh.parent.remove(n.mesh); n.mesh.geometry.dispose(); }
+    if (v.veinMat) v.veinMat.dispose();
     // the chunks get their own material and uvs back (a terrain the swap already disposed keeps no reference to ours)
     for (const [m, mat, uv] of v.chunks) {
       if (m.material !== v.floorMat) continue;
@@ -216,6 +240,16 @@ export default {
     this.safe = W.walkable(cx, cz) ? { x: cx, z: cz, y: T.y[t] } : { x, z, y: T.y[t] };
   },
 
+  /** S-053, before Pip moves: a block he was put down inside of since the last step (he woke at the entrance with a block
+   *  on its tile) is not solid until he has walked out (blocks()), instead of shoving him aside */
+  beforeStep() {
+    const P = this.pz;
+    if (!P || this.game.world !== this.W) return;
+    const p = this.game.player.pos;
+    for (const b of P.blocks) {
+      if (b.solid && !b.mode && Math.abs(p.x - b.x) < BLOCK_HALF && Math.abs(p.z - b.z) < BLOCK_HALF) b.solid = b.col.active = false;
+    }
+  },
   afterStep(dt) {
     const g = this.game, W = this.W;
     if (this.warmActors.length) this.dropWarm();
@@ -249,7 +283,7 @@ export default {
   buildPuzzle(W) {
     const c = W.dungeon, T = c.tiles, id = W.realm;
     if (!W._puzzle) {
-      const doors = [], keys = [], plates = [], chests = [];
+      const doors = [], keys = [], plates = [], chests = [], switches = [], levers = [];
       for (const e of Object.values(c.ents)) {
         if (LEAF[e.glyph]) {
           // the leaf spans the passage: across x when the walls run east and west of the door tile, else across z
@@ -262,7 +296,15 @@ export default {
           doors.push({ e, col, use, beside, alongZ, seals: canSeal(e, c, beside), k: 0, open: false, sealed: false, posed: -1 });
         } else if (e.glyph === 'k') keys.push({ e, beside: [e.room], shown: null });
         else if (e.glyph === 'p' || e.glyph === 'P') plates.push({ e, down: false, posed: null });
-        else if (CHEST[e.glyph]) {
+        else if (e.glyph === 's') {
+          // solid: its camera-only box (the recipe's dsolid), which the sword's line of sight ignores
+          const solid = W.colliders.find((q) => q.kind === 'dsolid' && q.x === e.x && q.z === e.z) || null;
+          switches.push({ e, x: e.x, y: e.y, z: e.z, solid, lastSwing: -1, cd: 0, posed: null });
+        } else if (e.glyph === 'r') {
+          const r = { e, t: 0, posed: 0 };
+          W.addInteract('lever', e.x, e.z, { y: e.y, r: 1.6, h: 1.3, ent: e, dng: true, lever: r });
+          levers.push(r);
+        } else if (CHEST[e.glyph]) {
           const room = c.rooms.find((r) => r.id === e.room);
           // faced like the kit's model (js/props-interior.js layoutDungeon): toward its room's centre, a quarter turn
           const rot = room ? Math.round(Math.atan2(room.centre.x - e.x, room.centre.z - e.z) / (Math.PI / 2)) * (Math.PI / 2) : 0;
@@ -275,15 +317,26 @@ export default {
           chests.push(ch);
         }
       }
-      W._puzzle = { doors, keys, plates, chests, plateBy: new Map(plates.map((q) => [q.e.id, q])) };
+      // S-053: the blocks in the solver's order. t: the block's tile (its new one from the start of a push); x, z: where it
+      // is now; mode: 'slide' | 'out' | 'in' | null; k: the slide 0-1; s: its size 0-1 (the lever's fade); solid: its
+      // collider is in (not while Pip stands where it appears); saved: the save's entry it was last placed from
+      const blockList = blockEnts(c), r = Math.hypot(BLOCK_HALF, BLOCK_HALF);
+      const blocks = blockList.map((e, i) => ({ e, i, t: e.t, x: e.x, z: e.z, fx: e.x, fz: e.z, mode: null, k: 1, s: 1, solid: true, saved: undefined, px: e.x, pz: e.z, ps: 1,
+        col: W.addDynamicCollider({ kind: 'dblock', id: e.id, shape: 'obb', x: e.x, z: e.z, hx: BLOCK_HALF, hz: BLOCK_HALF, rot: 0, r, y0: e.y - 0.1, y1: e.y + BLOCK_H,
+          camTop: e.y + BLOCK_H, rEye: r, fixed: true }) }));
+      const doorEnts = new Map(Object.values(c.ents).filter((e) => T.cls[e.t] === DOOR).map((e) => [e.t, e]));
+      W._puzzle = { doors, keys, plates, chests, switches, levers, blocks, blockList, doorEnts, plateBy: new Map(plates.map((q) => [q.e.id, q])) };
     }
     const P = W._puzzle;
     for (const d of P.doors) { d.k = 0; d.open = false; d.sealed = false; d.posed = -1; }
     for (const q of P.plates) { q.down = false; q.posed = null; }
     for (const k of P.keys) k.shown = null;
     for (const ch of P.chests) ch.posed = null;
+    for (const w of P.switches) { w.cd = 0; w.posed = null; w.lastSwing = -1; }
+    for (const r of P.levers) { r.t = 0; r.posed = 0; }
+    for (const b of P.blocks) { b.px = b.e.x; b.pz = b.e.z; b.ps = 1; }   // (a new kit: drawn at their start tiles)
     // S-052b: this visit's waves (room id → { plan, wave, queue, alive }) and the rooms they cleared
-    return { ...P, forced: new Map(), cleared: new Set(), waves: new Map(), snap: true };
+    return { ...P, forced: new Map(), cleared: new Set(), waves: new Map(), lean: { b: null, dir: null, t: 0 }, snap: true };
   },
   /** S-052b: a wall of glowing vines over each door that can be sealed (dungeon-puzzle canSeal), hidden until it is:
    *  the boss arenas' look (js/fight.js buildVineWalls: wavy tubes, leaves, glowing pink buds, two posts), straight
@@ -321,6 +374,26 @@ export default {
     }
     return out;
   },
+  /** S-053: a gold vein along the floor from each switch to each lantern it lights (`lights`), hidden until it does: a thin
+   *  glowing tube whose triangles run from the switch to the lantern, so a growing draw range draws it → [{ sw, id, mesh, n, t }] */
+  buildVeins(W) {
+    const out = [], P = this.pz, c = W.dungeon, v = this.view;
+    for (const sw of P.switches) for (const id of sw.e.lights || []) {
+      const l = c.ents[id];
+      if (!l) continue;
+      const m = wallMount(c, l), dx = m.x - sw.x, dz = m.z - sw.z, n = Math.max(2, Math.ceil(Math.hypot(dx, dz) / 0.5)), pts = [];
+      for (let i = 0; i <= n; i++) { const x = sw.x + (dx * i) / n, z = sw.z + (dz * i) / n; pts.push([x, W.hAt(x, z) + 0.03, z]); }
+      const mat = v.veinMat || (v.veinMat = toonMat({ glow: true, nightGlow: false, glowBase: 1 }));
+      const mesh = new THREE.Mesh(new GB().tube(pts, 0.045, KIT.crystalOn, { tseg: n * 2, rs: 5, glow: 0.45, outline: false }).build().geo, mat);
+      mesh.name = 'dungeonVein';
+      mesh.visible = false;
+      mesh.userData.warm = true;               // drawn once by the swap's warm-up although hidden (as the vines)
+      mesh.userData.cull = { dist: Infinity };   // built in world coordinates
+      this.game.scene.add(mesh);
+      out.push({ sw, id, mesh, n: mesh.geometry.index ? mesh.geometry.index.count : mesh.geometry.attributes.position.count, t: 0 });
+    }
+    return out;
+  },
   /** the live half of the doorOpen query: plates down now; `clear`: every wave room beside the entity cleared (S-052b) */
   live() {
     const P = this.pz, waves = this.W.dungeon.waves || {};
@@ -341,10 +414,12 @@ export default {
       const rid = W.dungeon.rooms[this.room].id, D0 = dstate(S, id);
       if (!(D0 && D0.rooms && D0.rooms[rid] === true)) mark(S, id, 'rooms', rid);
     }
+    this.blocks(dt, snap);
+    this.switches(dt);
     // Pip's body holds a plate whenever he is in the world (a dialogue or an item-get on it keeps it down)
     const live = this.live(), pip = g.state === 'play' && pl.state !== 'dizzy' ? p : null;
     for (const q of P.plates) {
-      const f = P.forced.get(q.e.id), down = f != null ? f : plateDown(q.e, pip);
+      const f = P.forced.get(q.e.id), down = f != null ? f : plateDown(q.e, pip, P.blocks);
       if (down !== q.down) { q.down = down; this.emit(q.e.id, down); }
       if (kit && q.posed !== down) { q.posed = down; kit.pose(q.e.id, ['plate'], { dy: down ? -PLATE_SINK : 0, color: down ? PLATE_LIT : 0xffffff }); }
     }
@@ -375,7 +450,7 @@ export default {
         vn.g.scale.set(1, Math.max(0.01, vn.k), 1);
       }
       const [piece, h, secs] = LEAF[e.glyph], to = want ? 1 : 0;
-      d.k = snap ? to : to > d.k ? Math.min(1, d.k + dt / secs) : Math.max(0, d.k - dt / secs);
+      d.k = snap ? to : to > d.k ? Math.min(1, d.k + dt / secs) : Math.max(to, d.k - dt / secs);   // (to: an open leaf stays put)
       // the leaf rolls up into its arch: its top stays put while it shortens toward it
       if (kit && d.posed !== d.k) { d.posed = d.k; kit.pose(e.id, [piece], { dy: h * d.k, sy: Math.max(0.001, 1 - d.k) }); }
     }
@@ -386,6 +461,160 @@ export default {
       if (shown && g.playing && pl.state === 'normal' && !g.ui.dlg && Math.hypot(p.x - e.x, p.z - e.z) < KEY_REACH && Math.abs(p.y - e.y) < 1.5) this.takeKey(kr);
     }
     for (const ch of P.chests) this.poseChest(ch, !!S.chests[ch.id] || !!ch._opening);
+  },
+  // ------------------------------------------------------------------ S-053: switches, push-blocks, levers
+  /** a hit on switch w (EV.HIT kind 'switch'): on ↔ off, at most once per SWITCH_CD → on, or null (cooling down) */
+  hitSwitch(w) {
+    const g = this.game, P = this.pz, S = g.S;
+    if (!P || !S || !P.switches.includes(w) || w.cd > 0) return null;
+    const id = this.W.realm, on = toggle(S, id, w.e.id);
+    w.cd = SWITCH_CD;
+    this.emit(w.e.id, on);
+    sfx(on ? 'switch_on' : 'switch_off', { x: w.x, y: w.y + 1, z: w.z });
+    if (on) for (const l of w.e.lights || []) {
+      if (!mark(S, id, 'lit', l)) continue;
+      this.emit(l, true);
+      const v = this.view && this.view.veins.find((q) => q.sw === w && q.id === l);
+      if (v) v.t = VEIN_T;
+    }
+    g.save(true);
+    return on;
+  },
+  /** each step: the switches' cooldown and crystal (from the save), the veins, the levers' arms */
+  switches(dt) {
+    const P = this.pz, kit = this.view && this.view.kit, D = dstate(this.game.S, this.W.realm), st = D && D.state;
+    for (const w of P.switches) {
+      if (w.cd > 0) w.cd = Math.max(0, w.cd - dt);
+      const on = !!st && st[w.e.id] === true;
+      if (!kit || w.posed === on) continue;
+      w.posed = on;
+      kit.pose(w.e.id, ['switch'], { s: on ? 0.001 : 1 });      // (the base name poses both crystals, then the gold one its own way)
+      kit.pose(w.e.id, ['switch:on'], { s: on ? 1 : 0.001 });
+    }
+    if (this.view) for (const v of this.view.veins) {
+      v.mesh.visible = v.t > 0;
+      if (!v.mesh.visible) continue;
+      // it runs out to the lantern in the first half and stays for the rest
+      v.mesh.geometry.setDrawRange(0, Math.ceil((v.n / 3) * Math.min(1, (1 - v.t / VEIN_T) * 2)) * 3);
+      v.t = Math.max(0, v.t - dt);
+    }
+    for (const r of P.levers) {
+      if (r.t > 0) r.t = Math.max(0, r.t - dt);
+      const k = r.t > LEVER_T ? (2 * LEVER_T - r.t) / LEVER_T : r.t / LEVER_T;
+      if (kit && r.posed !== k) { r.posed = k; kit.pose(r.e.id, ['lever_arm'], { rx: LEVER_SWING * k }); }
+    }
+  },
+  /** is Pip's body clear of the block standing at (b.x, b.z)? */
+  pipClear(b) {
+    const pl = this.game.player, m = BLOCK_HALF + pl.r;
+    return Math.abs(pl.pos.x - b.x) >= m || Math.abs(pl.pos.z - b.z) >= m;
+  },
+  /** put block b's body at (x, z) */
+  moveBlock(b, x, z) { b.x = x; b.z = z; this.W.moveDynamicCollider(b.col, x, z); },
+  tileXZ(t) { const W = this.W, w = W.dungeon.tiles.w; return [(t % w) * TILE + 1 - W.half, Math.floor(t / w) * TILE + 1 - W.half]; },
+  /** each step: the blocks where the save has them (snap, or an entry this module did not write: at once), Pip leaning on
+   *  one, the slides and the lever's fades, their colliders and looks */
+  blocks(dt, snap) {
+    const P = this.pz, W = this.W, kit = this.view && this.view.kit;
+    if (!P.blocks.length) return;
+    const D = dstate(this.game.S, W.realm), saved = (D && D.blocks) || null;
+    let stale = snap;
+    for (const b of P.blocks) if ((saved ? saved[b.e.id] : undefined) !== b.saved) stale = true;
+    if (stale) {
+      const bl = blockTiles(W.dungeon, D, P.blockList);
+      for (const b of P.blocks) {
+        b.saved = saved ? saved[b.e.id] : undefined;
+        b.t = bl[b.i]; b.mode = null; b.s = 1;
+        const [x, z] = this.tileXZ(b.t);
+        this.moveBlock(b, x, z);
+        b.solid = this.pipClear(b);
+      }
+    }
+    this.leanOn(dt);
+    for (const b of P.blocks) {
+      if (b.mode === 'slide') {
+        b.k = Math.min(1, b.k + dt / SLIDE_T);
+        const [x, z] = this.tileXZ(b.t);
+        this.moveBlock(b, b.fx + (x - b.fx) * b.k, b.fz + (z - b.fz) * b.k);
+        if (b.k === 1) b.mode = null;
+      } else if (b.mode === 'out') {
+        b.s = Math.max(0, b.s - dt / BLOCK_FADE);
+        if (b.s === 0) { const [x, z] = this.tileXZ(b.t); this.moveBlock(b, x, z); b.mode = 'in'; b.solid = false; }
+      } else {
+        if (!b.solid) b.solid = this.pipClear(b);
+        if (b.mode === 'in' && b.solid) { b.s = Math.min(1, b.s + dt / BLOCK_FADE); if (b.s === 1) b.mode = null; }
+      }
+      b.col.active = b.solid;
+      if (kit && (b.px !== b.x || b.pz !== b.z || b.ps !== b.s)) {
+        b.px = b.x; b.pz = b.z; b.ps = b.s;
+        kit.pose(b.e.id, ['block'], { dx: b.x - b.e.x, dz: b.z - b.e.z, s: Math.max(0.001, b.s) });
+      }
+    }
+  },
+  /** Pip walking into a block's face: after PUSH_T of it, a push (a refused one is tried again after as long) */
+  leanOn(dt) {
+    const g = this.game, P = this.pz, L = P.lean, pl = g.player, p = pl.pos, it = g.intent;
+    let b = null, dir = null;
+    if (g.playing && !this.fading && pl.state === 'normal' && pl.grounded && it.ml > 0.3) {
+      for (const q of P.blocks) {
+        if (q.mode || !q.solid || Math.abs(p.y - q.e.y) > STEP) continue;
+        dir = leanDir(p.x, p.z, pl.r, it.mx, it.mz, q.x, q.z);
+        // (he stands on the tile behind it: the solver's own stance)
+        if (dir && this.W.tileAt(p.x, p.z) === pushFrom(this.W.dungeon, q.t, dir)) { b = q; break; }
+      }
+    }
+    if (!b) { L.b = null; L.t = 0; return; }
+    if (L.b !== b || L.dir !== dir) { L.b = b; L.dir = dir; L.t = 0; }
+    L.t += dt;
+    if (L.t < PUSH_T - 1e-6) return;
+    L.t = 0;
+    this.push(b, dir);
+  },
+  /** push block b one tile `dir` if the shared rule lets it → did it move */
+  push(b, dir) {
+    const g = this.game, P = this.pz, W = this.W, c = W.dungeon, S = g.S, id = W.realm;
+    if (b.mode) return false;
+    const D = dstate(S, id), live = this.live(), onPlate = (pid) => P.blocks.some((q) => q.t === c.ents[pid].t);
+    // a door takes a block while it stands open in play and would for the solver too (blocks alone hold its plates)
+    const pass = (t) => {
+      const e = P.doorEnts.get(t), d = P.doors.find((q) => q.e === e);
+      if (d && (!d.open || d.sealed)) return false;
+      return !!e && doorTakesBlock(e, D, S, { ...live, clear: () => live.clear(d) }, onPlate);
+    };
+    const t = pushTarget(c, P.blockList, P.blocks.map((q) => q.t), b.i, dir, { pass, cleared: P.cleared, done: !!D && D.done === true });
+    if (t < 0) return false;
+    b.t = t; b.fx = b.x; b.fz = b.z; b.k = 0; b.mode = 'slide';
+    b.saved = saveBlock(S, id, c, b.e.id, t);
+    sfx('block_slide', { x: b.x, y: b.e.y + 0.3, z: b.z });
+    g.fx.dust(b.x, b.e.y, b.z, 6, STONE_DUST);
+    this.emit(b.e.id, true);
+    g.save(true);
+    return true;
+  },
+  /** Use on a lever: its arm swings, and every block of its room (the room it started in, as the solver has it) that has
+   *  left its start tile fades out, moves there and fades in; their saved tiles are forgotten */
+  pull(r) {
+    const g = this.game, P = this.pz, room = r.e.room;
+    if (r.t > 0) return false;
+    r.t = 2 * LEVER_T;
+    sfx('creak', { x: r.e.x, y: r.e.y + 0.6, z: r.e.z });
+    this.emit(r.e.id, true);
+    const own = P.blocks.filter((b) => b.e.room === room);
+    dropBlocks(g.S, this.W.realm, own.map((b) => b.e.id));
+    for (const b of own) {
+      b.saved = undefined;
+      if (b.t === b.e.t) continue;
+      b.t = b.e.t; b.mode = 'out';
+      g.fx.dust(b.x, b.e.y, b.z, 6, STONE_DUST);
+      this.emit(b.e.id, false);
+    }
+    g.save(true);
+    return true;
+  },
+  /** G.debug.dungeon.push(entId, dir) → did it move, or null (no such block or direction) */
+  debugPush(eid, dir) {
+    const b = this.pz && this.pz.blocks.find((q) => q.e.id === eid);
+    return b && 'NESW'.includes(dir) && dir.length === 1 ? this.push(b, dir) : null;
   },
   /** S-052b, each step (R5): Pip standing in a room with waves not started this visit starts them; each live room's
    *  enemies are counted (a poof: gone with alive false), topped up to WAVE_ALIVE from its queue, and once the last
@@ -465,10 +694,11 @@ export default {
     D[field] = true;
     g.itemGet(dungeonItemBuilt(model), PORTRAIT[ch.kind], [text(`ui.dungeon.get.${ch.kind}.1`), text(`ui.dungeon.get.${ch.kind}.2`)]);
   },
-  /** Use on a locked door (a small key: one is used) or the boss door (the Root Key: kept); without one, its Look line */
+  /** Use on a lever (S-053), on a locked door (a small key: one is used) or the boss door (the Root Key: kept); without one, its Look line */
   use(o) {
     const g = this.game, S = g.S, W = this.W;
     if (!W || !S || !o || !o.ent) return false;
+    if (o.lever) return this.pull(o.lever);
     const e = o.ent, id = W.realm, D = dstate(S, id), big = e.glyph === 'B';
     if (isOpen(D, e.id)) return false;
     if (!(big ? D && D.bigKey === true : D && D.keys > 0)) {
@@ -486,11 +716,13 @@ export default {
   state() {
     const P = this.pz;
     if (!P) return null;
-    const doors = {}, plates = {}, keys = {};
+    const doors = {}, plates = {}, keys = {}, blocks = {}, switches = {};
     for (const d of P.doors) doors[d.e.id] = d.open;
     for (const q of P.plates) plates[q.e.id] = q.down;
     for (const k of P.keys) keys[k.e.id] = !!k.shown;
-    return snapshot(this.game.S, this.W.realm, { doors, plates, keys });
+    for (const b of P.blocks) blocks[b.e.id] = cellOf(this.W.dungeon, b.t);
+    for (const w of P.switches) switches[w.e.id] = !!w.posed;
+    return { ...snapshot(this.game.S, this.W.realm, { doors, plates, keys }), blocks, switches };
   },
   /** G.debug.dungeon.press(entId, on): force a plate down (true) or up (false); null gives it back to the rule */
   press(eid, on = true) {
@@ -519,7 +751,7 @@ export default {
     const g = this.game, W = this.W;
     const R = W && W.dungeon.rooms.find((r) => r.id === rid);
     if (!R) return null;
-    const T = W.dungeon.tiles, taken = new Set(Object.values(W.dungeon.ents).map((e) => e.t));
+    const T = W.dungeon.tiles, taken = new Set([...Object.values(W.dungeon.ents).map((e) => e.t), ...this.pz.blocks.map((b) => b.t)]);
     let best = -1, bd = Infinity;
     for (const t of R.cells) {
       if (T.cls[t] !== FLOOR || taken.has(t)) continue;
