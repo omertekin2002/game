@@ -362,7 +362,8 @@ export const actors = {
   rimCalm: 0.6, dieCalm: 0.5, // motion comfort: the wind-up rim holds at rimFlash × this (about the pulse's mean) and a
                               // dying boss at this flash, instead of pulsing at rimHz / flickering at 5 Hz (WCAG 2.3.1)
   rimColor: 0xffa985,         // … or, for the olive slime and the yellow bee, a vivid version of their own hue (coral or
-  rimColors: { slime: 0xd8ff4a, bee: 0xfff36a }, // cream turn them muddy / grey; the coral halo carries the colour code)
+  rimColors: { slime: 0xd8ff4a, bee: 0xfff36a, dimling: 0xfff2dc }, // cream turn them muddy / grey; the coral halo
+                              // carries the colour code); the Dimling brightens to a warm white (creatures.md)
   passiveContact: false,      // difficulty knob: true = touching an idle enemy hurts (the old rule); false = a bump
   bodyH: 1.0,                 // Pip's body height for the vertical contact overlap
   emerge: 0.7,                // emerge animation (s), harmless while it runs (C16)

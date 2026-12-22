@@ -50,8 +50,11 @@ export const REGIONS = [
 // (js/ai/, S-040) and params: overrides of that module's defaults (empty: the defaults are the shipped numbers); model:
 // the manifest / enemyDef model key; gems: the drop (a gem with this chance, worth one of the values); poof: the poof
 // colour; realm: its asset bundle tag; lore, tip, card: its Bestiary page (S-046, js/bestiary.js): Hoot's note and
-// Clover's crayon (text ids, js/text/en/best.js) and its card (a ui manifest key). Bible: docs/roadmap/bible/creatures.md#archetypes
+// Clover's crayon (text ids, js/text/en/best.js) and its card (a ui manifest key); from: the story flag that brings its
+// Bestiary page (before it only a creature Pip has seen is listed); voice: sounds of its own over its archetype's ({ wind:
+// the wind-up, shy: a flinch }). `archetype` is a code word and never shown. Bible: docs/roadmap/bible/creatures.md#archetypes
 export const GEMS = { chance: 0.45, values: [1, 1, 3, 3, 5] };   // the six home species' shared drop (KEEP)
+export const TIER1 = { chance: 0.45, values: [1, 3] };   // gem tier 1 (creatures.md#poof), the Interlude's and Act II's species
 // S-042: archetypes a map places (atlas or dungeon anchors, mimic slots) and spawn tables never roll (js/spawn.js; the
 // content lint fails a spawn table that names one). Bible: creatures.md#archetype-table
 export const PLACED_ARCHETYPES = new Set(['turret', 'mimic']);
@@ -62,7 +65,13 @@ export const ENEMY = {
   bee: { hp: 2, r: 0.36, flying: true, name: 'Buzzy Bee', emerge: 'bush', archetype: 'diver', params: {}, model: 'bee', gems: GEMS, poof: 0xfff0a0, realm: 'home', lore: 'best.bee.hoot', tip: 'best.bee.clover', card: 'card_bee' },
   crab: { hp: 3, r: 0.48, flying: false, name: 'Snippy Crab', emerge: 'ground', archetype: 'charger', params: {}, model: 'crab', gems: GEMS, poof: 0xffc8a0, realm: 'home', lore: 'best.crab.hoot', tip: 'best.crab.clover', card: 'card_crab' },
   snowpuff: { hp: 2, r: 0.45, flying: true, name: 'Snowpuff', emerge: 'sky', archetype: 'lobber', params: {}, model: 'snowpuff', gems: GEMS, poof: 0xffffff, realm: 'home', lore: 'best.snowpuff.hoot', tip: 'best.snowpuff.clover', card: 'card_snowpuff' },
+  // S-058: the shy little light of dark places (creatures.md#enemy-dimling): only lamplight makes it solid
+  dimling: { hp: 2, r: 0.40, flying: true, name: 'Dimling', emerge: 'fade', archetype: 'ghost', params: { drift: 1.2, bumpWind: 0.65, bump: 3, bumpT: 0.3, shyBack: 1.0, tier: 1, alt: [0.4, 1.2] }, model: 'dimling', gems: TIER1, poof: 0xffd98a, realm: 'home', lore: 'best.dimling.hoot', tip: 'best.dimling.clover', card: 'card_dimling', from: 'wennaAwake', voice: { wind: 'dimChime', shy: 'dimSqueak' } },
 };
+/** S-058: what a realm's dark places roll (realm id → a region table's { enemies, max }; creatures.md#spawn-tables): home's
+ *  grottos, caves and hollows, from S-073 and S-077. Nothing on the home island itself reads it; a dungeon's waves name
+ *  their species on the map */
+export const DARK_SPAWNS = { home: { enemies: [['dimling', 1]], max: 3 } };
 
 export const SEED_ORDER = ['woods', 'peaks', 'shores'];
 export const SEEDS = {

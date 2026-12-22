@@ -2,11 +2,14 @@
 // splitter, kiter, swarm, turret, mimic and ghost archetypes on their debug test species (js/ai/test-species.js) in the
 // sandbox realm. Every test enters the
 // sandbox with G.debug.realm('sandbox') (prepare() brings Pip home again before the next one) and stands Pip at SPOT,
-// clear of the sign, the portal home and the rock ring. Bible: docs/roadmap/bible/creatures.md#archetype-table
+// clear of the sign, the portal home and the rock ring. S-058: the Dimling, a real species, in the dark test dungeon's r3
+// (sandbox_dark; G.debug.dungeon.species swaps its wave) and over the test dungeon's pit. Bible: docs/roadmap/bible/creatures.md#archetype-table
 import { EV } from '../../events.js';
-import { CFG } from '../../data.js';
+import { CFG, ENEMY } from '../../data.js';
 import { yawOf } from '../../util.js';
+import { shapeDist } from '../../world-collide.js';
 import { leadRun, rec, stubHurt, noSpawns } from './wp5.js';
+import { SHAPE } from '../../fx.js';
 
 const SPOT = [0, -6, Math.PI];   // x, z, yaw: looking toward −z, away from the sign and the portal home
 const TYPES = ['test_burrower', 'test_shield', 'test_splitter', 'test_kiter', 'test_swarm', 'test_turret', 'test_mimic', 'test_ghost'];
@@ -51,6 +54,34 @@ function spy(t) {
 }
 /** Pip at (x, z), looking at (tx, tz) */
 function standFacing(D, x, z, tx, tz) { D.teleport(x, z, yawOf(tx - x, tz - z), 0); }
+
+/** realm `id` and the end of its fade in */
+async function goRealm(t, id) {
+  const { game, D } = t, r = await D.realm(id);
+  for (let i = 0; i < 20000 && (game.realms.busy || game.trans); i++) { if (game.trans && game.trans.phase !== 'hold') t.frames(1); else await t.wait(0); }
+  return t.ok(r && r.id === id, `G.debug.realm('${id}')`, r);
+}
+/** Pip in the dark r3 of sandbox_dark, the Lantern equipped and lowered, r3's one wave enemy a Dimling just appearing → it */
+async function dimlingRoom(t) {
+  const { game, D } = t;
+  D.dungeon.species('dimling');
+  if (!await goRealm(t, 'sandbox_dark')) return null;
+  D.give('lantern'); game.S.flags.equip = 1; t.frames(2);
+  D.dungeon.warp('r3'); t.frames(1);
+  lower(t);
+  const e = game.enemies.find((q) => q.type === 'dimling');
+  t.ok(!!e, 'r3\'s wave spawned a Dimling', D.dungeon.waves());
+  return e || null;
+}
+const lower = (t) => { if (t.game.lantern.on) { t.press('tool'); t.frames(1); } };
+const raise = (t) => { if (!t.game.lantern.on) { t.press('tool'); t.frames(1); } };
+/** back out of the Dimling's room: the override, the Lantern and the realm */
+async function leaveRoom(t) {
+  const { game, D } = t, S = game.S;
+  D.dungeon.species(null); D.freezeAI(false); D.setView('fp');
+  delete S.items.lantern; delete S.flags.equip; delete S.abilities.lantern;
+  if (game.realms.id !== 'home') await D.realm('home');
+}
 
 export default function register(suite) {
   suite('species', [
@@ -424,5 +455,215 @@ export default function register(suite) {
       t.note('wall', { closest: +worst.toFixed(3) });
       t.ok(worst >= -0.02, 'it stays outside the wall', { worst });
     }],
-  ], { desc: 'S-041 / S-042: burrower, shield, splitter, kiter, swarm, turret, mimic and ghost on the debug test species in the sandbox', prepare: { view: 'fp' } });
+    ['dimling: fades in harmless; whiffs unlit; the Lantern makes it flinch once and solid; two wooden swings poof it, its wick gold; +1 in the Bestiary', async (t) => {
+      const { game, D } = t, S = game.S;
+      let H = null;
+      try {
+        const e = await dimlingRoom(t);
+        if (!e) return;
+        const pl = game.player, A = e.p.alphaUnlit;
+        t.ok(e.maxHp === 2 && S.swordLevel === 1, 'HP 2, against the wooden sword', { hp: e.maxHp, sword: S.swordLevel });
+        // the fade: from nothing to its unlit opacity over 0.7 s, in place and harmless with Pip right on it
+        H = stubHurt(game);
+        D.teleport(e.pos.x, e.pos.z - 0.3, 0, 0);
+        t.ok(e.emerging && e.emergeKind === 'fade' && e.mats.every((m) => m.opacity < 0.05), 'it starts from nothing', { t: e.emergeT, a: e.mats.map((m) => m.opacity) });
+        t.eq(e.hit(1, pl.pos.x, pl.pos.z), null, 'not there to be hit yet');
+        t.frames(20);
+        const half = e.mats[0].opacity, x0 = e.pos.x, y = e.root.position.y;
+        t.ok(half > A * 0.3 && half < A * 0.7, 'half way through, half of it', half);
+        t.ok(e.root.scale.x > 0.9 && y > e.pos.y + 0.39 && y < e.pos.y + 0.56, 'full size where it floats', { s: e.root.scale.x, y });
+        until(t, () => !e.emerging, 60);
+        t.ok(H.calls.length === 0 && e.pos.x === x0, 'no harm and no move while it fades in');
+        t.near(e.emergeDur, 0.7, 1e-9, 'emerge, s');
+        // it keeps between 0.4 and 1.2 m up while it bobs
+        D.freezeAI(true);
+        let lo = Infinity, hi = -Infinity;
+        for (let i = 0; i < 110; i++) { t.frames(1); const q = e.root.position.y - e.pos.y; lo = Math.min(lo, q); hi = Math.max(hi, q); }
+        t.ok(lo >= 0.4 - 1e-6 && hi + 0.64 <= 1.2 + 0.01 && hi - lo > 0.13, 'its body stays 0.4-1.2 m up, bobbing 0.15 m', { lo, hi });
+        const hb = e.hurtbox({});
+        t.ok(Math.abs(hb.y0 - e.pos.y - 0.4) < 1e-6 && Math.abs(hb.y1 - e.pos.y - 1.2) < 1e-6, 'and so does its hurt volume', hb);
+        // unlit: the swing goes through
+        const swing = () => { t.resetPlayer(); D.teleport(e.pos.x, e.pos.z - 1.2, 0, 0); t.frames(2); e.iframes = 0; const h0 = e.hp; t.press('attack'); t.frames(45); return h0 - e.hp; };
+        t.ok(!game.lantern.on && !e.hittable && e.targetable, 'unlit: not to be hit, still a lock-on target');
+        let Q = spy(t), d;
+        try { d = swing(); } finally { Q.off(); }
+        t.ok(d === 0 && Q.stops.length === 0 && (!Q.audio || Q.sounds.includes('whoosh')), 'an unlit swing whiffs', { d, stops: Q.stops, sounds: Q.sounds });
+        // first light: one flinch, one squeak of its own
+        D.freezeAI(false);
+        Q = spy(t);
+        try {
+          raise(t);
+          const n = until(t, () => e.state === 'shy', 3);
+          t.ok(n >= 0 && e.shies === 1, 'the raised Lantern makes it flinch', { n, shies: e.shies });
+          until(t, () => e.state !== 'shy', 60);
+          lower(t); t.frames(20); raise(t); t.frames(20);
+        } finally { Q.off(); }
+        t.eq(e.shies, 1, 'once');
+        if (Q.audio) t.eq(Q.sounds.filter((s) => s === 'dimSqueak' || s === 'squeak').join(), 'dimSqueak', 'with its own squeak');
+        D.freezeAI(true); t.frames(1);
+        t.near(Math.max(...e.mats.map((m, i) => (e.wick.includes(m) ? 0 : m.opacity))), 0.85, 1e-6, 'lit: the body at 0.85');
+        t.ok(e.wick.length === 1 && e.wick[0].emissive.getHex() === 0, 'its wick is out');
+        // two swings
+        const n0 = S.bestiary.dimling || 0, R = rec(game, [EV.KILL]);
+        try {
+          t.eq(swing(), 1, 'the first swing takes 1');
+          t.ok(e.alive && !e.removed, 'it is still there');
+          t.resetPlayer(); D.teleport(e.pos.x, e.pos.z - 1.2, 0, 0); t.frames(2); e.iframes = 0;
+          t.press('attack');
+          t.ok(until(t, () => e.removed, 60) > 0, 'the second poofs it');
+          t.eq(R.got.filter((q) => q.p.target === e && q.p.type === 'dimling').length, 1, 'one EV.KILL');
+        } finally { R.off(); }
+        t.eq(S.bestiary.dimling, n0 + 1, 'the Bestiary counts it');
+        const w = e.wick[0];
+        t.ok(e.root.parent === game.scene && w.emissive.getHex() === ENEMY.dimling.poof && w.emissiveIntensity === 1.2, 'the poof: the wick is lit gold', { hex: w.emissive.getHexString(), k: w.emissiveIntensity });
+        t.frames(35);
+        const body = e.mats.find((m) => m !== w);
+        t.ok(e.root.parent === game.scene && w.opacity === 1 && body.opacity === 0, 'the wick outlasts the body', { wick: w.opacity, body: body.opacity });
+        t.frames(25);
+        t.ok(!e.root.parent && game.fx.lingers.length === 0, 'and is gone within a second');
+        t.ok(D.dungeon.waves().cleared.includes('r3'), 'the room is cleared');
+        // left early: what a poof leaves goes with a new session's actors
+        const f = D.actors.spawn('dimling', pl.pos.x, pl.pos.z + 2);
+        f.hp = 0; f.alive = false; t.frames(1);
+        t.eq(game.fx.lingers.length, 1, 'another poof');
+        game.resetEntities();
+        t.ok(game.fx.lingers.length === 0 && !f.root.parent, 'a realm swap or a Continue takes it away at once');
+      } finally { if (H) H.restore(); await leaveRoom(t); }
+    }],
+    ['dimling: without the Lantern a lit room or a torch\'s 4 m make it solid, and the dark does not (what the solver assumes)', async (t) => {
+      const { game, D } = t;
+      let rooms = null;
+      try {
+        if (!await goRealm(t, 'sandbox_dungeon')) return;
+        const W = game.world, c = W.dungeon, room = (id) => c.rooms.find((r) => r.id === id), r1 = room('r1'), r3 = room('r3');
+        rooms = [r1, r1.dark];
+        delete game.S.items.lantern; delete game.S.flags.equip;
+        t.clearEnemies(); D.freezeAI(true); D.god(true); D.light.clear();
+        t.ok(!game.lantern.on, 'the Lantern is down');
+        // a Dimling at (x, z) with Pip 1.2 m north of it: is it solid, and what does a swing take?
+        const at = (x, z) => {
+          t.clearEnemies(); t.resetPlayer();
+          const e = D.actors.spawn('dimling', x, z, { face: true });
+          D.teleport(x, z - 1.2, 0, 0); t.frames(2); e.iframes = 0;
+          const h0 = e.hp, solid = e.hittable;
+          t.press('attack'); t.frames(30);
+          return solid + ' ' + (h0 - e.hp);
+        };
+        // the torches light 4 m round them, all of them
+        t.eq(W.lamps.length, 6, 'six torches');
+        for (const l of W.lamps) {
+          const sx = l.x < 0 ? 1 : -1;   // toward the middle of the hall: the next torch there is over 8 m away
+          t.ok(game.litAt(l.x + sx * 3.9, l.z) && !game.litAt(l.x + sx * 4.1, l.z), l.id + ': lit 3.9 m from it, not at 4.1 m');
+        }
+        const m1 = r1.centre, far = (x, z) => Math.min(...W.lamps.map((l) => Math.hypot(l.x - x, l.z - z)));
+        t.ok(!r1.dark && far(m1.x, m1.z) > 5, 'the middle of the lit hall, away from its torches', far(m1.x, m1.z));
+        t.eq(at(m1.x, m1.z), 'true 1', 'the lit room: solid, the swing lands');
+        r1.dark = true;
+        t.eq(at(m1.x, m1.z), 'false 0', 'the same place in a dark room: the swing passes through');
+        const l1 = W.lamps.find((l) => l.id === 'r1:t1'), tx = l1.x + 2, tz = l1.z + 2;
+        t.eq(at(tx, tz), 'true 1', 'by a torch in a dark room: solid, the swing lands');
+        r1.dark = rooms[1];
+        const k = c.ents['r3:%1'], x3 = k.x, z3 = k.z - 2;
+        t.ok(r3.dark && W.roomAt(x3, z3) === c.rooms.indexOf(r3) && far(x3, z3) > 5, 'the dark room, away from every torch', { x3, z3, far: far(x3, z3) });
+        t.eq(at(x3, z3), 'false 0', 'there it is not to be hit');
+      } finally { if (rooms) rooms[0].dark = rooms[1]; D.freezeAI(false); t.clearEnemies(); if (game.realms.id !== 'home') await D.realm('home'); }
+    }],
+    ['dimling: the light round its lit wick is as bright at 30, 60 and 144 frames a second, stays on the wick and goes with it', async (t) => {
+      const { game, D } = t, rnd = Math.random, P = game.fx.add;
+      try {
+        await enter(t);
+        D.freezeAI(true);
+        const sums = {};
+        for (const hz of [30, 60, 144]) {
+          t.clearEnemies(); game.fx.clearLingers(); t.frames(90);
+          const e = D.actors.spawn('dimling', SPOT[0], SPOT[1] - 3, { face: true });
+          t.frames(1);
+          Math.random = () => 0.99;   // (no drop)
+          e.hp = 0; e.alive = false;
+          t.frames(Math.round(0.5 * hz), { dt: 1 / hz });
+          Math.random = rnd;
+          const w = new t.THREE.Vector3().setFromMatrixPosition(e.wickNode.matrixWorld);
+          const glows = () => P.list.map((p, i) => [p, P.col[i * 4] * P.col[i * 4 + 3], Math.hypot(p.x - w.x, p.y - w.y, p.z - w.z)]).filter(([p, , d]) => p.shape === SHAPE.SOFT && d < 0.12);
+          sums[hz] = glows().reduce((s, g) => s + g[1], 0);
+          t.ok(game.fx.lingers.length === 1 && sums[hz] > 0.1, hz + ': a warm light on the wick', sums);
+          t.frames(Math.round(0.45 * hz), { dt: 1 / hz });
+          t.ok(game.fx.lingers.length === 0 && glows().length === 0, hz + ': gone with it');
+        }
+        t.note('light', sums);
+        for (const hz of [30, 144]) t.near(sums[hz] / sums[60], 1, 0.05, hz + ' frames a second against 60');
+        // taken away early (a realm swap, a Continue): the light too
+        const f = D.actors.spawn('dimling', SPOT[0], SPOT[1] - 3, { face: true }), n0 = P.list.length;
+        f.hp = 0; f.alive = false; t.frames(3);
+        const at = f.wickNode.getWorldPosition(new t.THREE.Vector3());
+        game.fx.clearLingers(); t.frames(1);
+        t.ok(!P.list.some((p) => p.life > 1.5 && Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z) < 0.3), 'cleared early: no light stays behind', { n0, n: P.list.length });
+      } finally { Math.random = rnd; D.freezeAI(false); t.clearEnemies(); }
+    }],
+    ['dimling: unlit in its dark room the chime comes ≥ 0.55 s before the bump, in view and behind', async (t) => {
+      const { game, D } = t;
+      try {
+        const e = await dimlingRoom(t);
+        if (!e) return;
+        // the wave poofed first: a cleared room spawns nothing more
+        e.hp = 0; e.alive = false; t.frames(70);
+        t.ok(D.dungeon.waves().cleared.includes('r3') && !game.enemies.length, 'the room is empty');
+        const rows = {};
+        for (const rel of [0, 180]) {
+          t.clearEnemies(); t.resetPlayer(); D.teleport(0, 4, Math.PI / 2, 0); lower(t);
+          const A = t.G.audio, orig = A && A.play, cues = [];   // the bus's own calls (js/audio-bus.js)
+          if (orig) A.play = function (n, o) { cues.push([n, o]); return orig.call(this, n, o); };
+          let r;
+          try { r = leadRun(t, 'dimling', rel, 7, 4); } finally { if (orig) A.play = orig; }
+          rows[rel] = { first: r.first == null ? null : +r.first.toFixed(3), worst: +r.worst.toFixed(3), tel: r.tel, hits: r.hits };
+          t.ok(!game.lantern.on && r.hits > 0, rel + ': in the dark the bump connects', rows[rel]);
+          t.ok(r.first >= 0.55 - 1e-6 && r.worst >= 0.55 - 1e-6, rel + ': first TELEGRAPH → damage ≥ 0.55 s', rows[rel]);
+          const chimes = cues.filter(([n]) => n === 'dimChime');
+          if (orig) t.ok(chimes.length > 0 && !cues.some(([n]) => n === 'ghostChime') && chimes.every(([, o]) => Number.isFinite(o.x) && o.dur >= 0.65 - 1e-9), rel + ': with its own chime, from where it is, as long as the wind-up', cues.map(([n]) => n));
+        }
+        t.note('lead', rows);
+      } finally { await leaveRoom(t); }
+    }],
+    ['dimling: it drifts over a pit at the height of the floor, casts no shadow there, drops its gem on the floor and never leaves through a wall', async (t) => {
+      const { game, D } = t, rnd = Math.random;
+      let H = null;
+      try {
+        if (!await goRealm(t, 'sandbox_dungeon')) return;
+        const W = game.world;
+        t.clearEnemies(); t.resetPlayer();
+        // the middle of r3's pit (its 2 × 2 `_` tiles); Pip on its east side, the Dimling on its west
+        let n = 0, px = 0, pz = 0;
+        for (let z = -20; z < 20; z++) for (let x = -20; x < 20; x++) if (W.hazard(x + 0.5, z + 0.5)) { n++; px += x + 0.5; pz += z + 0.5; }
+        px /= n; pz /= n;
+        t.ok(W.hazard(px, pz) && W.ground(px, pz) < -3, 'the middle of the pit', { px, pz, y: W.ground(px, pz) });
+        D.teleport(px + 3, pz, -Math.PI / 2, 0); t.frames(2);
+        H = stubHurt(game);
+        const e = D.actors.spawn('dimling', px - 3, pz, { face: true });
+        let over = 0, low = 0, shade = 0, wall = Infinity;
+        const near = [];
+        for (let i = 0; i < 9 * 60 && over < 60; i++) {
+          t.frames(1);
+          if (!W.hazard(e.pos.x, e.pos.z)) continue;
+          over++; if (Math.abs(e.pos.y) > 1e-6) low++; if (e.blob({})) shade++;
+        }
+        t.ok(over >= 60, 'it comes straight over the pit', { over, pos: e.pos.toArray() });
+        t.ok(low === 0 && shade === 0, 'at the floor\'s height, with no shadow in the air', { low, shade });
+        // a gem from a poof over the pit
+        D.freezeAI(true); e.pos.set(px, 0, pz); e.prev.copy(e.pos); Math.random = () => 0; const had = new Set(game.pickups);
+        e.hp = 0; e.alive = false; t.frames(1); Math.random = rnd;
+        const g = game.pickups.find((q) => !had.has(q) && q.kind === 'gem');
+        let gy = Infinity, off = 0;
+        for (let i = 0; g && i < 60; i++) { gy = Math.min(gy, g.pos.y); if (W.hazard(g.pos.x, g.pos.z)) off++; t.frames(1); }
+        t.ok(!!g && off === 0 && gy > 0, 'its gem falls on the floor on Pip\'s side', { off, gy, at: g && g.pos.toArray(), pip: game.player.pos.toArray() });
+        D.freezeAI(false);
+        // Pip on the far side of r3's west wall (its middle 7 m west of the pit's): it presses against the wall for 6 s
+        const wx = px - 8;
+        t.clearEnemies(); D.teleport(wx - 2.5, pz + 3, Math.PI / 2, 0); t.frames(2);
+        const f = D.actors.spawn('dimling', wx + 2.5, pz + 3, { face: true });
+        f.noticed = true;
+        for (let i = 0; i < 6 * 60; i++) { t.frames(1); W.nearColliders(f.pos.x, f.pos.z, 2, near); for (const c of near) if (c.body !== false && c.active !== false) wall = Math.min(wall, shapeDist(c, f.pos.x, f.pos.z) - f.r); }
+        t.note('wall', { closest: +wall.toFixed(3), x: +f.pos.x.toFixed(2) });
+        t.ok(wall > -0.02 && wall < 0.3 && f.pos.x > wx, 'it reaches the wall and stays on its side', { wall, x: f.pos.x });
+      } finally { Math.random = rnd; if (H) H.restore(); D.freezeAI(false); if (game.realms.id !== 'home') await D.realm('home'); }
+    }],
+  ], { desc: 'S-041 / S-042: burrower, shield, splitter, kiter, swarm, turret, mimic and ghost on the debug test species in the sandbox; S-058: the Dimling in the test dungeons', prepare: { view: 'fp' } });
 }

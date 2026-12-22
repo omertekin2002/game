@@ -1297,7 +1297,23 @@ never rolled by `trySpawnEnemy`, and the content lint fails a spawn table naming
   `spring` s, then hops and bites along a stripe (the shield's `lungeShape` / `inLunge`), tired after `bites`; a poof
   drops `gems` and leaves the empty chest in the scenery. `findable: false` is for the Chime Bell.
 - `ghost`: drifts; swells with `ghostChime` and bumps; unlit (`game.litAt`) it is drawn at `alphaUnlit` without its ink
-  hulls and is not `hittable`; the first light makes it flinch back once with a `squeak`; it walks with colliders.
+  hulls and is not `hittable`; the first light makes it flinch back once with a `squeak`. Its body and hurt volume stay
+  between the two heights of `params.alt` (`e.alt` is the lower), bobbing `bob` m. `params.solid` (`Enemy.canGo`, `move`):
+  it goes where a walker could, plus over pits and deep water, and collides with props and walls. "Ghost" is a code word: a
+  player never reads it (charter N2).
+
+**The Dimling** (S-058, `ENEMY.dimling`, `enemyDef('dimling')`) is the first real `ghost`. What came with it:
+- **`emerge: 'fade'`**: it stays in place while its archetype fades it in (`ghost.js render`, 0 to its opacity over the 0.7 s;
+  harmless as every emerge). Only the ghosts draw it.
+- **`voice: { wind, shy }`** on an `ENEMY` entry: sounds of its own over its archetype's (`dimChime`, `dimSqueak`).
+- **The poof**: `G.fx.linger(root, dur, step, end)` keeps a gone actor's rig in the scene for `dur` s, `step(k)` posing it each
+  frame; `clearLingers()` (called by `game.resetEntities`) drops them all. The ghost's `onPoof` uses it for a rig with a
+  `wick` node: the wick's own material turns `#ffd98a` (emissive 1.2), the body fades and the lit wick floats up for 0.9 s,
+  with one glow particle moved along (`fx.glow` returns it; one spawned per frame would shine with the frame rate). A
+  GLB does the same if its `wick` object has a material nothing else wears; its `tail` sways in the code rig.
+- **Over a pit** (`W.hazard`): any flyer stays at the height of the rim (`DungeonWorld.rimY`) without a blob shadow, and what a
+  poof there drops falls straight down on Pip's side of it (`killEnemy`).
+- `DARK_SPAWNS` (`js/data.js`): what a realm's dark places roll, for S-073 and S-077; nothing reads it yet.
 
 **Light sources** (`js/lights-mod.js`, module `lights`): `game.lightSources` (`{ id, x, z, r, on }`),
 `game.litAt(x, z)`, `game.addLightSource(src)` and `game.removeLightSource(id)`. Each world keeps its own list (a WeakMap
@@ -1398,12 +1414,13 @@ A species is data plus a model; its behaviour is an archetype module (§10.4) it
 2. **Model** (`js/models.js` `enemyDef`): a `case '<model>'` that builds the rig with `GB` parts and `buildRig`, in the
    bible's model rules (chunky, toon, an ink outline, a face). A GLB slot is optional and stays commented in
    `assets/manifest.js` until the owner's file lands.
-3. **Card**: `card_<id>` in the manifest's `ui` section (384² webp under `assets/ui/cards/`, or under
+3. **Card** (a species without a shipped sprite also gets a small SVG in `DRAWN`, `js/hud/journal-best.js`, for its fallback):
+   `card_<id>` in the manifest's `ui` section (384² webp under `assets/ui/cards/`, or under
    `assets/realms/<realm>/` with `realm: '<realm>'`) and its `'ui.card_<id>'` row in `js/realms/fallbacks.js`
    (`tests/assets.test.js` checks both); the prompt goes in the PR's art brief.
 4. **Bestiary text** (`js/text/en/best.js`): `best.<id>.hoot` and `best.<id>.clover`, named by `lore` and `tip`. The
-   Bestiary lists every `ENEMY` entry whose realm is not `'debug'` (`js/bestiary.js entries()`); nothing else registers
-   it.
+   Bestiary lists every `ENEMY` entry whose realm is not `'debug'` (`js/bestiary.js entries(S)`); nothing else registers
+   it. An optional `from: '<story flag>'` keeps the page out of a save until that flag is set or Pip has seen the creature.
 5. **Spawn-table row**: `[id, weight]` in the region's `enemies` (`REGIONS` for home, the realm's region table
    otherwise), with the region `max` ≤ 7 and none in a town. A placed archetype (`PLACED_ARCHETYPES`: turret, mimic) is
    placed by its realm's pass instead; the content lint fails a table that names one.
@@ -2272,7 +2289,7 @@ The `tools` suite (S-048, `js/debug/tests/tools.js`; CI runs it after `realm` in
 through the gate registry, `debug_float` over the debug realm `sandbox_gates`' gap, the movement-hook reset and the
 context-first tool pill; and the Glowbud Lantern (S-057) in the debug dungeon `sandbox_dark`: the tool key, the light pool
 and its programs, the 6 m of light, its strength by day and in the dark, Kindle (its sparks, chime, lit paper and folded petals)
-and glowbud doors through a Continue, a `glowbud_door` gate outside, the ghost, the auto-raise, the lines
+and glowbud doors through a Continue, a `glowbud_door` gate outside, the shy light in the dark room, the auto-raise, the lines
 without it, its place on the screen and at Pip's side. Its pure rules are `tests/lantern.test.js`.
 
 The `act-home` suite (S-158a, `js/debug/tests/act-home.js`; its own CI entry) rides the sled run with the real inputs:

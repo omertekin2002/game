@@ -33,7 +33,8 @@ export function inViewCone(game, x, z, addDeg = TC.coneAdd) {
   return Math.abs(angDiff(v.yaw, yawOf(x - p.x, z - p.z))) < (v.fovH / 2 + addDeg) * D2R;
 }
 /** the emerge style for a spawn (C16): out of the bush, else its archetype's params.spawnEmerge ('sky' for the flyers
- *  that drop in), out of the water next to water for params.waterEmerge, else out of the ground */
+ *  that drop in, 'fade' for the ones that fade in), out of the water next to water for params.waterEmerge, else out of the
+ *  ground */
 function emergeKind(W, type, x, z, bush) {
   if (bush) return 'bush';
   const P = paramsOf(type);

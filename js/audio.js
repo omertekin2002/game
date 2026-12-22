@@ -576,6 +576,11 @@
     // comes before the shape) and its squeak when light first touches it
     swarmBuzz: function (t, o) { var d = o.dur || 0.6; T({ t: t, f: 220, f1: 520, fd: d, d: d + 0.04, v: 0.06, a: 0.04, type: 'sawtooth', lp: 1500, vib: [38, 18] }); return d + 0.06; },
     ghostChime: function (t, o) { var d = o.dur || 0.65; for (var i = 0; i < 4; i++) bell(t + i * d * 0.22, [1568, 1865, 2217, 2637][i], 0.5, 0.18 + i * 0.05, null, 0.35); T({ t: t, f: 880, f1: 1760, d: d, v: 0.025, a: d * 0.5, type: 'triangle', rev: 0.3 }); return d + 0.4; },
+    // S-058 the Dimling: its wind-up, one pure note rising a fifth; its small flinch when light first touches it;
+    // and how it comes into sight, a breath
+    dimChime: function (t, o) { var d = o.dur || 0.65; T({ t: t, f: 880, f1: 1320, fd: d, d: d + 0.05, h: d * 0.8, v: 0.05, a: 0.04, rev: 0.35 }); return d + 0.3; },
+    dimSqueak: function (t) { var p = rv(0.05); chirp(t, 1250 * p, 1900 * p, 0.09, 0.05); chirp(t + 0.11, 1700 * p, 1150 * p, 0.12, 0.035); return 0.25; },
+    emerge_fade: function (t) { N({ t: t, d: 0.6, v: 0.035, a: 0.25, type: 'bandpass', f: 900, f1: 1600, q: 0.8 }); T({ t: t + 0.1, f: 660, f1: 740, d: 0.5, v: 0.02, a: 0.2, rev: 0.4 }); return 0.7; },
     squeak: function (t) { var p = rv(0.06); chirp(t, 1400 * p, 2300 * p, 0.07, 0.06, 'triangle'); chirp(t + 0.08, 2000 * p, 1500 * p, 0.06, 0.04, 'triangle'); return 0.16; },
     rumble: function (t, o) { var d = Math.max(0.5, o.dur || 2.2); N({ t: t, d: d, v: 0.22, a: 0.05, type: 'lowpass', f: 220, f1: 120, q: 0.7 }); T({ t: t, f: 58, f1: 46, d: d, v: 0.14, vib: [7, 4] }); return d + 0.05; },
     slide: function (t) { N({ t: t, d: 0.5, v: 0.12, a: 0.03, type: 'bandpass', f: 3200, f1: 1400, q: 0.9 }); return 0.55; },

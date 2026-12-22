@@ -177,7 +177,7 @@ Archetype details that every implementer needs:
   inside 4 m of a torch, a lit wall-lantern or brazier, anywhere in a dungeon room that is not `dark` (S-057: the solver
   lets Pip clear a ghost wave there without the Lantern), inside a moon-lantern's 5 m (Moonmere), or touched by the Sunglass
   beam (lit for 2 s). Unlit swings pass through with a soft whiff (no hit-stop). Unlit ghosts still telegraph and
-  still bump. Ghosts never pass through walls.
+  still bump. Ghosts never pass through walls; they may drift over a pit or deep water (S-058).
 
 <a id="tiers"></a>
 ### Pattern tiers (harder by pattern, never by damage)
@@ -217,7 +217,8 @@ versions, the Jamboree and the Moonmere silver variants are not separate entries
 - Page layout: the painted card (384 × 384), the name, the land(s) as small chips, **Hoot's note** (the lore: kind,
   cheerful and often wrong), **Clover's crayon** (the real tip, in a hand-drawn font, added only after the first
   poof or calm), and the counts "Seen" and "Poofed × n" (a guardian: "Calmed × n"). Before first sight the entry is a
-  silhouette with "???".
+  silhouette with "???". An entry whose `ENEMY` row names `from`, a story flag, is not listed at all before that flag
+  unless Pip has seen the creature (the Dimling: `wennaAwake`, S-058).
 - Card art: `card_<id>` for enemies and `card_boss_<short>` for bosses, 384 × 384 webp, q 82, ≤ 45 KB, painted
   vignette on a cream paper ground (`#f6efdc`) with a soft torn edge; realm-tagged; the canvas fallback draws the
   species' main colour as a blob with two dot eyes on the same paper ground and the name in the journal font.
@@ -381,7 +382,8 @@ Each entry: id · archetype · HP · radius · movement · emerge · gem tier ·
 - **Behaviour:** drifts toward Pip at 1.2 m/s, wobbling; at 3 m it **swells and its face brightens for 0.65 s with a
   rising glass-chime**, then bumps 3 m in 0.3 s. Unlit it is 25 % opaque and swings whiff through it. The first time
   light touches it, it flinches back 1.0 m with a squeak (0.4 s) and stays hittable while lit.
-- **Params:** `{ drift: 1.2, bumpWind: 0.65, bump: 3, bumpT: 0.3, shyBack: 1.0, tier: 1 }`.
+- **Params:** `{ drift: 1.2, bumpWind: 0.65, bump: 3, bumpT: 0.3, shyBack: 1.0, tier: 1, alt: [0.4, 1.2] }`: its body stays
+  between those two heights.
 - **Answer:** raise the Lantern (tool), then two wooden-sword swings.
 - **Model:** a 0.6 m teardrop of soft lilac-grey (sphere + cone tail), a round paler face disc, two dot eyes, and an
   unlit wick tuft on top that **lights gold as it poofs** (it was only looking for a light).
@@ -2054,3 +2056,17 @@ Owner GLB briefs from this file (32 species, 12 new bosses, `seal_deckhand`, `dr
     170); Scarabelle's papers combined 120-180 s. Old Gloop is a `puzzle` boss ("Arms let go n/8", tide stones show the
     order), so Act II has a bout, a puzzle, a bout and a bout. These override CANON §9.1's single 45-90 s target and
     CANON's "56+" for Gloop; CANON's owner should fold them in at the next CANON edit.
+26. **The Dimling's height** (2026-12-22, S-058): the step gives `alt: [0.4, 1.2]`, a 0.15 m bob and a 0.6 m body. All three
+    hold when 0.4-1.2 m is the band the whole body stays in (feet at 0.4-0.55 m, the wick's tip under 1.2 m). Swinging the
+    feet through the whole band would lift it over Pip's head twice a second, out of its own bump's reach. The hurt volume
+    fills the band and does not bob.
+27. **The Dimling's Bestiary page** (2026-12-22, S-058) is left out until `wennaAwake` or until Pip has seen one (`from` on its
+    `ENEMY` row), so the book in Act I still shows nine entries and never a "???" nobody can fill.
+28. **The Dimling's poof** (2026-12-22, S-058): `killEnemy` takes an enemy out of the scene at once, so its rig stays 0.9 s more
+    as an effect: the wick turns gold, the body fades and the lit wick floats up 0.35 m with a small glow, the same at any
+    frame rate.
+29. **The Dimling's colours** (2026-12-22, S-058): its lilac is painted bluer than `#b9b3d6` in the vertex colours (`#aaa2e0` to
+    `#8478c4` at the tail) with a little glow, because lamplight is warm and washed the brief's hex to beige. It has no
+    cast shadow, only the blob.
+30. **Ghosts over pits** (2026-12-22, S-058): d1's r7 has Dimlings over the pit, so a ghost goes where a walker could plus over
+    pits and deep water, at the height of the floor round them. A drop from a poof there lands on Pip's side.

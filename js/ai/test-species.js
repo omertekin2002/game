@@ -4,10 +4,8 @@
 // content lint fails any content table that names one. Real species arrive with their lands. Each is a 0.8 m blob in its
 // archetype's tint (js/models.js enemyDef, from `tint`); the swarm's members are that blob, small, and the mimic wears the
 // shipped chest ('mimic_chest'). Bible: docs/roadmap/bible/creatures.md#archetype-table
-import { ENEMY } from '../data.js';
+import { ENEMY, TIER1 } from '../data.js';
 
-/** gem tier 1 (creatures.md#poof: 1 or 3 gems), in ENEMY's drop shape */
-const TIER1 = { chance: 0.45, values: [1, 3] };
 /** archetype → its blob's tint */
 export const TINTS = { burrower: 0xa07850, shield: 0x7f8fa8, splitter: 0x8cc63f, kiter: 0xc98bd8, swarm: 0xe0b040, turret: 0x8a8f78, mimic: 0x9a6034, ghost: 0xd8e4ff };
 const PARAMS = { burrower: { anyGround: true }, splitter: { childType: 'slime' } };

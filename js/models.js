@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GB, toonMat, sharedOutline, outlineGeometry } from './toon.js';
 import { starShape, heartShape, CHEST, chestParts, paintedPart } from './props.js';
-import { TAU } from './util.js';
+import { TAU, clamp } from './util.js';
 import { ENEMY } from './data.js';
 
 const INK = 0x2a1a12;
@@ -43,7 +43,7 @@ export function instRig(def, o = {}) {
     if (p.built.geo) {
       let m;
       if (p.transparent) {
-        matT = matT || toonMat({ glow: true, transparent: true, opacity: 0.82, rim: 1.4 });
+        matT = matT || toonMat({ glow: true, transparent: true, opacity: p.transparent === true ? 0.82 : p.transparent, rim: 1.4 });   // true, or the opacity itself
         m = new THREE.Mesh(p.built.geo, matT);
       } else m = new THREE.Mesh(p.built.geo, mat);
       m.position.set(-p.pivot[0], -p.pivot[1], -p.pivot[2]);
@@ -233,6 +233,34 @@ export function enemyDef(type) {
         top.add(new THREE.OctahedronGeometry(0.06, 0), 0xc8f0ff, { x: -0.08, y: 0.72, rz: 0.6, sy: 1.6, flat: true, glow: 0.35 });
         for (const [x, y, r] of [[0.05, 0.02, 0.05], [-0.06, -0.06, 0.035], [0.02, -0.12, 0.025]]) body.sphere(r, 0xffffff, { x, y, z: 0.05, ws: 8, hs: 6 });
         return buildRig([{ name: 'body', pivot: [0, 0, 0], b: body }, { name: 'top', parent: 'body', pivot: [0, 0.7, 0], b: top }]);
+      }
+      // S-058, creatures.md#enemy-dimling: an upside-down teardrop with a round pale face and an unlit wick, 0.6 m tall,
+      // its tail's tip at the origin (js/ai/ghost.js floats it, sways the tail and lights the wick)
+      case 'dimling': {
+        const body = new GB(), tail = new GB(), wick = new GB();
+        const R = 0.26, SY = 0.88, CY = 0.32, J = 0.72;   // the body's radius, squash and centre; the tail joins it J rad under its waist
+        // its lilac-grey (#b9b3d6) is painted bluer, darker toward the tail: the only light it is seen in is warm lamplight
+        const top = new THREE.Color(0xaaa2e0), tip = new THREE.Color(0x8478c4), t = new THREE.Color();
+        const shade = (x, y) => t.copy(tip).lerp(top, clamp((y - 0.04) / 0.36, 0, 1)).getHex();
+        body.sphere(R, 0, { y: CY, sy: SY, ws: 17, hs: 8, t1: Math.PI / 2 + J + 0.12, colorFn: shade, glow: 0.28 });
+        // the face: a cap of a slightly larger sphere, looking along +z; two dot eyes with a glint each
+        body.sphere(R + 0.008, 0xece8ff, { y: CY, rx: Math.PI / 2, sz: SY, ws: 16, hs: 2, t1: 0.74, glow: 0.35, outline: false });
+        for (const sd of [-1, 1]) {
+          body.sphere(0.03, 0x2a2440, { x: sd * 0.075, y: CY + 0.02, z: 0.252, sy: 1.35, sz: 0.5, ws: 6, hs: 4, outline: false });
+          body.add(new THREE.CircleGeometry(0.01, 5), 0xffffff, { x: sd * 0.075 + 0.009, y: CY + 0.037, z: 0.2665, glow: 1, outline: false });
+        }
+        // the tail: from the body's underside to a soft tip, down and back
+        const jy = CY - R * SY * Math.sin(J), jr = R * Math.cos(J), pts = [[0, 0], [0.2, 0.19], [0.5, 0.51], [0.82, 0.845], [1.1, 1.06]];
+        const g = new THREE.LatheGeometry(pts.map(([y, r]) => new THREE.Vector2(r * jr, y * jy)), 10), P = g.attributes.position;
+        for (let i = 0; i < P.count; i++) { const k = 1 - Math.min(1, P.getY(i) / jy); P.setZ(i, P.getZ(i) - 0.13 * k * k); }
+        tail.add(g, 0, { colorFn: shade, glow: 0.28 });
+        const wy = CY + R * SY;
+        wick.tube([[0, wy - 0.01, 0], [-0.004, wy + 0.035, 0], [0.018, wy + 0.062, 0.004]], 0.014, 0x8a86b0, { tseg: 3, rs: 4, outline: false });
+        return buildRig([
+          { name: 'body', pivot: [0, CY, 0], b: body, transparent: 0.85, noShadow: true },
+          { name: 'tail', parent: 'body', pivot: [0, jy, 0], b: tail, transparent: 0.85, noShadow: true },
+          { name: 'wick', parent: 'body', pivot: [0, CY + R * SY, 0], b: wick, noShadow: true },
+        ]);
       }
     }
     // S-042 the mimic's disguise (js/ai/mimic.js): the shipped chest (props.js chestParts, the coin chest) with its lid on

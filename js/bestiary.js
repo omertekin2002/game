@@ -4,21 +4,23 @@
 //  Save (steps/M05-M08.md R1): S.bestiary = { <key>: n }. The key present means seen; n is the times poofed (an enemy,
 //    its ENEMY id) or calmed (a boss, its boss-def id: first wins and rematch wins), an integer 0-9999 (js/save.js
 //    normalize clamps it there too).
-//  entries(): the enemies in ENEMY order, leaving out the debug test species (realm 'debug', js/ai/test-species.js), then
+//  entries(S): the enemies in ENEMY order, leaving out the debug test species (realm 'debug', js/ai/test-species.js), then
 //    the bosses in BOSS_DEFS order that have a `bestiary` page (js/boss/defs.js), each
 //    { key, kind: 'enemy' | 'boss', name, card, lands: [realm], hoot, clover }: card a ui manifest key, hoot and clover
-//    text ids (js/text/en/best.js).
+//    text ids (js/text/en/best.js). S-058: a creature whose ENEMY entry names `from`, a story flag, has no page in save S
+//    until that flag is set or Pip has seen it (a "???" nobody can fill yet would only puzzle); without S, all of them.
 import { ENEMY } from './data.js';
 import { BOSS_DEFS } from './boss/rules.js';
 
 /** the highest count a key holds */
 export const BEST_MAX = 9999;
 
-/** every Bestiary entry, creatures first, then guardians */
-export function entries() {
+/** every Bestiary entry (that save S lists), creatures first, then guardians */
+export function entries(S = null) {
   const out = [];
   for (const [key, d] of Object.entries(ENEMY)) {
     if (!d || d.realm === 'debug') continue;
+    if (S && d.from && !(S.flags && S.flags[d.from]) && !seen(S, key)) continue;
     out.push({ key, kind: 'enemy', name: d.name, card: d.card || 'card_' + key, lands: [d.realm], hoot: d.lore || null, clover: d.tip || null });
   }
   for (const [key, d] of Object.entries(BOSS_DEFS)) {
@@ -68,6 +70,6 @@ export function bump(S, key) {
 
 /** the header counter: { n: entries poofed or calmed at least once, total: entries } */
 export function tally(S) {
-  const E = entries();
+  const E = entries(S);
   return { n: E.filter((e) => count(S, e.key) > 0).length, total: E.length };
 }

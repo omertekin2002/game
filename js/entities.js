@@ -62,6 +62,8 @@ export function offView(x, z, y) {
   }
   return Math.abs(angDiff(v.yaw, Math.atan2(x - p.x, z - p.z))) > TA.offView * D2R;
 }
+/** over a dungeon's pit or deep water (W.hazard, js/realms/recipes/dungeon.js): a flyer keeps to the height of its rim */
+const overPit = (p) => !!(G.world.hazard && G.world.hazard(p.x, p.z));
 /** attack tokens: at most TA.tokens living enemies hold one (announce, wind-up or attack) */
 function takeToken(e) {
   if (e.token) return true;
@@ -110,7 +112,7 @@ function partBox(o, out) {
 // halo ends at its feet instead of sinking into the ground)
 const _ctx = { game: null, pl: null, d: 0, toP: 0, active: false, ready: false, mx: 0, mz: 0, e: null, token: () => _ctx.e.tryAttack() };
 const _k = { n: null, wind: 0, breathe: 0, sx: 1, sy: 1 };
-const EMERGE_KINDS = new Set(['ground', 'sky', 'water', 'bush']);
+const EMERGE_KINDS = new Set(['ground', 'sky', 'water', 'bush', 'fade']);
 
 export class Enemy {
   constructor(type, x, z, o = {}) {
@@ -122,7 +124,7 @@ export class Enemy {
     this.maxHp = this.def.hp;                 // C5: the HUD's pips
     this.name = this.def.name || type;        // C5: the HUD's display name
     this.r = this.def.r;
-    this.pos = new THREE.Vector3(x, G.world.ground(x, z), z);
+    this.pos = new THREE.Vector3(x, this.def.flying && overPit({ x, z }) ? G.world.rimY(x, z) : G.world.ground(x, z), z);
     this.prev = this.pos.clone();
     this.vel = new THREE.Vector2();
     this.knock = new THREE.Vector2();
@@ -170,8 +172,9 @@ export class Enemy {
   }
   /** a group member's hurt volume (S-042): a ball of radius m.r round m.pos */
   partHurtbox(m, out = {}) { return partBox(m, out); }
-  /** C16: the spawner calls it for spawns that could be in view: 'ground' | 'sky' | 'water' | 'bush' ('spawn' or
-   *  anything else → the type's own way, ENEMY[type].emerge). emergeDur s (TA.emerge), harmless while it runs */
+  /** C16: the spawner calls it for spawns that could be in view: 'ground' | 'sky' | 'water' | 'bush' | 'fade' (S-058: it
+   *  stays in place while its archetype fades it in) ('spawn' or anything else → the type's own way, ENEMY[type].emerge).
+   *  emergeDur s (TA.emerge), harmless while it runs */
   emerge(kind = 'spawn') {
     if (!EMERGE_KINDS.has(kind)) kind = this.def.emerge || 'ground';
     this.emergeKind = kind; this.emergeT = 0; this.spawnT = 1;
@@ -195,6 +198,7 @@ export class Enemy {
   /** blob shadow (render): { x, y, z, r } into out, or null for none (arch §8.2 extension point; game.render adds it) */
   blob(out) {
     if ((this.emerging && this.emergeKind !== 'sky') || !this.root.visible) return null;
+    if (this.def.flying && overPit(this.pos)) return null;   // nothing under it to fall on
     out.x = this.root.position.x; out.y = this.pos.y; out.z = this.root.position.z; out.r = this.r * (this.def.flying ? 0.8 : 1.05);
     return out;
   }
@@ -204,6 +208,8 @@ export class Enemy {
    *  (S-041: the sandbox island is only 30 m across); a dungeon wave's enemy (S-052b, js/dungeon-mod.js: homeRoom, the
    *  room's index) only its own room's tiles (R5: enemies never leave their room; doors and walls belong to none) */
   canGo = (x, z) => {
+    // S-058: a flyer that keeps to rooms (params.solid) goes where a walker could, and over pits and deep water
+    if (this.p.solid && !G.world.walkable(x, z) && !(G.world.hazard && G.world.hazard(x, z))) return false;
     if (this.minion) return true;
     if (this.homeRoom != null) return !!G.world.roomAt && G.world.roomAt(x, z) === this.homeRoom;
     if ((G.world.realm || 'home') === 'home' && len2(x, z) < 36) return false;
@@ -212,7 +218,7 @@ export class Enemy {
   move(dx, dz) {
     const o = _mv, g = G.game;
     o.extra = g.enemyColliders(this);
-    o.r = this.r; o.flying = this.def.flying && !this.p.groundMove; o.custom = this.canGo;
+    o.r = this.r; o.flying = this.def.flying && !this.p.groundMove; o.collideProps = !!this.p.solid; o.custom = this.canGo;
     o.arena = this.minion && g.fight ? g.fight.arenaClamp : null;
     const res = moveCircle(G.world, this, dx, dz, o);
     o.custom = null; o.extra = null; o.arena = null;   // no refs held between calls
@@ -320,7 +326,7 @@ export class Enemy {
     }
     if (blocked) this.ai.hooks.onBlocked(this);
     const gy = W.ground(this.pos.x, this.pos.z);
-    this.pos.y = Math.max(gy, this.def.flying ? -0.2 : gy);
+    this.pos.y = Math.max(gy, this.def.flying ? (overPit(this.pos) ? W.rimY(this.pos.x, this.pos.z) : -0.2) : gy);
     this.altCur = damp(this.altCur, this.alt, this.state === 'swoop' || this.state === 'dive' ? 8 : 4, dt);
     this.contact(pl, d);
   }
@@ -403,6 +409,7 @@ export class Enemy {
       if (k === 'sky') { p.y += (1 - Ease.outCubic(e)) * 3.2; sp = es ?? 1; this.root.rotation.y += (1 - e) * 6; }
       else if (k === 'water') p.y -= (1 - Ease.outCubic(e)) * 0.9;
       else if (es != null) sp = es;
+      else if (k === 'fade') sp = 1;
       else { p.y -= (1 - Ease.outBack(e)) * 0.85; sx += Math.sin(e * Math.PI) * 0.15; }
     }
     this.root.scale.set(sx * sp, sy * sp, sx * sp);

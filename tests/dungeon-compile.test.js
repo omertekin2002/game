@@ -203,7 +203,11 @@ describe('solve: each rule', () => {
     expect(solve(compile(GHOST()), { ghosts: ['hushling'] }).errors).toEqual(['fx_ghost: r2:c1 (3,4) unreachable; needs r1:D1 opened (clear)']);
     expect(solve(compile(GHOST({ needsOnEntry: ['lantern'] })), { ghosts: ['hushling'] }).errors).toEqual([]);
     expect(solve(compile(GHOST({}, false)), { ghosts: ['hushling'] }).errors).toEqual([]);
-    expect(solve(compile(GHOST())).errors).toEqual([]);   // no ghost species ships yet: the sword clears it
+    expect(solve(compile(GHOST())).errors).toEqual([]);   // hushling is in no table yet: the sword clears it
+    // the Dimling (S-058) is in ENEMY: known by itself
+    const DIM = { spawns: { r1: [{ wave: 1, species: 'dimling', n: 2, at: 'e' }] } };
+    expect(solve(compile(GHOST(DIM))).errors).toEqual(['fx_ghost: r2:c1 (3,4) unreachable; needs r1:D1 opened (clear)']);
+    expect(solve(compile(GHOST({ ...DIM, needsOnEntry: ['lantern'] }))).errors).toEqual([]);
     expect(compile(GHOST()).waves.r1[0].points).toHaveLength(1);
   });
   test('a switch door follows its switch; the solution replays hit then open', () => {

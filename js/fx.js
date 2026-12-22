@@ -270,9 +270,19 @@ export class FX {
     // a later fx_atlas (quality raised: the full file replaces the lo one; or the art arrived late) is swapped in
     if (Assets.onTex) Assets.onTex((key) => { if (key !== 'fx_atlas') return; const p = paintedAtlas(); if (p) { this.painted = p; this.norm.setPainted(p); this.add.setPainted(p); } });
     this.ground = new GroundFX(scene);
+    this.scene = scene; this.lingers = [];
   }
   setScale(px) { this.norm.uScale.value = px; this.add.uScale.value = px; }
-  update(dt) { this.norm.update(dt); this.add.update(dt); this.ground.update(dt); }
+  update(dt) {
+    this.norm.update(dt); this.add.update(dt); this.ground.update(dt);
+    const L = this.lingers;
+    for (let i = L.length - 1; i >= 0; i--) { const q = L[i]; q.t += dt; if (q.t >= q.dur) this.dropLinger(i); else q.step(q.t / q.dur); }
+  }
+  /** what is left of an actor that has gone (S-058: a Dimling's poof): its root stays in the scene for dur s, step(k), k
+   *  0 → 1, posing it each frame; then it is taken out and end() frees it. clearLingers(): all of them at once */
+  linger(root, dur, step, end) { this.scene.add(root); this.lingers.push({ root, dur, step, end, t: 0 }); step(0); }
+  dropLinger(i) { const [q] = this.lingers.splice(i, 1); this.scene.remove(q.root); if (q.end) q.end(); }
+  clearLingers() { while (this.lingers.length) this.dropLinger(0); }
   // every spawner fills the one shared option record (particleOpt) in the order the old literals did: same rand() calls
   dust(x, y, z, n = 4, color = 0xe8d6b8) {
     for (let i = 0; i < n; i++) {
@@ -382,7 +392,7 @@ export class FX {
   glow(x, y, z, color, size = 1, life = 0.1) {
     const o = particleOpt();
     o.x = x; o.y = y; o.z = z; o.life = life; o.size = size; o.color = color; o.alpha = 0.8; o.shape = SHAPE.SOFT; o.fadeIn = 0;
-    this.add.spawn(o);
+    return this.add.spawn(o);   // (the live particle, or null when the pool is full: a caller may move it while it lives)
   }
 }
 

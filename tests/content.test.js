@@ -3,7 +3,7 @@
 // to CONTENT below, its ids to js/content/registry.js and its flags to js/content/flags.js.
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { CATCHER_TALK, CFG, DOOR_LINES, ENEMY, PLACED_ARCHETYPES, ERRANDS, HANDOVER, HOOT_STAR, INSTALMENTS, MEMORY_LINES, MISO_THORN, NPCS, PLUSHIES, REASONS, REGIONS, SECRETS, SEED_ORDER, SHOP, SIGNS } from '../js/data.js';
+import { BOSSES, CATCHER_TALK, CFG, DARK_SPAWNS, DOOR_LINES, ENEMY, PLACED_ARCHETYPES, ERRANDS, HANDOVER, HOOT_STAR, INSTALMENTS, MEMORY_LINES, MISO_THORN, NPCS, PLUSHIES, REASONS, REGIONS, SECRETS, SEED_ORDER, SHOP, SIGNS } from '../js/data.js';
 import { GATES, THORNS, gateFlag } from '../js/gates.js';
 import { DAY_FLAG } from '../js/sky-home.js';
 import { freshState, loadSave } from '../js/save.js';
@@ -370,13 +370,37 @@ function lintEnemyTables(tables, enemy = ENEMY) {
 }
 /** every region spawn table: home's REGIONS and each realm's own */
 const enemyTables = () => [
+  ...Object.entries(DARK_SPAWNS).map(([id, d]) => ({ src: id + ':dark', enemies: d.enemies })),   // S-058
   ...REGIONS.map((r) => ({ src: 'home:' + r.id, enemies: r.enemies })),
   ...Object.keys(REALMS).filter((id) => id !== 'home').flatMap((id) => generateRealm(id).regions.map((r) => ({ src: id + ':' + r.id, enemies: r.enemies }))),
 ];
 
 const allPortals = () => [...HOME_PORTALS, ROOT_DOOR, ...Object.keys(REALMS).filter((id) => id !== 'home').flatMap((id) => generateRealm(id).portals)];
 
+// The gentle-words lint (charter.md#gentle-words, its "lint fails on" column; S-058): whole words, any case
+const HARSH = ['kill', 'killed', 'die', 'died', 'dies', 'dead', 'death', 'slay', 'slain', 'murder', 'game over', 'knocked out', 'defeated', 'crushed', 'dying', 'wounded', 'wound',
+  'injured', 'blood', 'bleed', 'poison', 'poisoned', 'perished', 'passed away', 'grave', 'funeral', 'corpse', 'skeleton', 'devour', 'devoured', 'drain', 'drained', 'evil', 'curse',
+  'cursed', 'corrupt', 'corrupted', 'corruption', 'possessed', 'haunted', 'ghost', 'ghosts', 'spirit of', 'doom', 'demon', 'burn', 'burned', 'burnt', 'scorched', 'stab', 'stabbed',
+  'slash', 'failed', 'you lose'];
+const HARSH_RE = new RegExp(`\\b(${HARSH.join('|')})\\b`, 'i');
+/** [[text, src]] → `<src>: <word>` for each text that uses one of them */
+const lintGentle = (rows) => rows.flatMap(([s, src]) => { const m = HARSH_RE.exec(String(s)); return m ? [`${src}: ${m[1].toLowerCase()}`] : []; });
+/** what a player reads that is not in a text table: the names of creatures, bosses, realms, regions and rooms */
+const nameRows = () => [
+  ...Object.entries(ENEMY).filter(([, e]) => e.realm !== 'debug').map(([id, e]) => [e.name, 'ENEMY.' + id]),
+  ...Object.entries(BOSSES).flatMap(([id, d]) => [[d.name, 'boss ' + id], [d.title || '', 'boss ' + id]]),
+  ...REGIONS.flatMap((r) => [[r.name, 'home:' + r.id], [r.sub, 'home:' + r.id]]),
+  ...Object.keys(REALMS).filter((id) => id !== 'home').flatMap((id) => [[REALMS[id].name || '', id], ...generateRealm(id).regions.map((r) => [r.name + ' / ' + (r.sub || ''), id + ':' + r.id])]),
+];
+
 describe('the content lint on today\'s content', () => {
+  test('gentle words: no text and no name uses a word of the charter\'s "lint fails on" column', () => {
+    const rows = [...Object.entries(allText()).map(([id, s]) => [s, id]), ...nameRows()];
+    expect(rows.length).toBeGreaterThan(300);
+    expect(lintGentle(rows)).toEqual([]);
+    expect(rows.filter(([s]) => /dimling/i.test(s)).length).toBeGreaterThanOrEqual(2);
+    expect(rows.filter(([s]) => /dimling/i.test(s) && /spirit|spook/i.test(s))).toEqual([]);
+  });
   test('S-026: every portal\'s needs and locked.needs parse with known ids, and every to.realm is in REALMS or planned', () => {
     const P = allPortals();
     expect(P.length).toBeGreaterThanOrEqual(10);
@@ -462,6 +486,9 @@ describe('the lint catches a planted typo (one brief case per lint function)', (
       ['lintQuests', () => lintQuests([quest]), ['mq-test: unknown kind quest', 'mq-test: unknown title id qt.nope', 'mq-test: start flag:nope:x: unknown flag nope:x', 'mq-test: effect take:lantern: take: is for consumable and delivery items only']],
     ];
     for (const [name, run, want] of cases) expect([name, run()]).toEqual([name, want]);
+  });
+  test('gentle words: whole words only, any case', () => {
+    expect(lintGentle([['A Ghost!', 'a'], ['Ghostly soldiers diet and burnish', 'b'], ['You LOSE', 'c'], ['It poofed', 'd']])).toEqual(['a: ghost', 'c: you lose']);
   });
   test('the rules: conditions, effects, dialogue entries and story flags', () => {
     const ok = { id: 'home.hoot.ok', npc: 'hoot', when: ['boss:woods', '!flag:moteNamed'], lines: ['ui.test.dialogue'], vars: ['seedsLeft'], frame: 'default', set: ['set:met:hoot'], once: true, prepend: true, priority: PRI.COUNT, port: false };

@@ -173,6 +173,9 @@ window.ASSET_MANIFEST = {
     // int_sign: { src: 'assets/models/int_sign.glb', height: 2.3 },
     // int_pedestal_root: { src: 'assets/models/int_pedestal_root.glb', height: 0.8 },
     // int_stair_warp: { src: 'assets/models/int_stair_warp.glb', height: 0.1 },
+    // S-058 the Dimling (code-built in js/models.js enemyDef until a GLB from the ART BRIEF in docs/roadmap/steps/M05-M08.md
+    // S-058 lands here; its node `wick`, with a material of its own, is what lights as it poofs, its node `tail` sways):
+    // dimling: { src: 'assets/models/dimling.glb', height: 0.6 },
     // S-057 the Glowbud Lantern (code-built in js/models.js lanternBuilt until a GLB from the ART BRIEF in
     // docs/roadmap/steps/M05-M08.md S-057 lands here; its node `bulb` is the part that glows):
     // tool_lantern: { src: 'assets/models/tool_lantern.glb', height: 0.25 },
@@ -253,6 +256,7 @@ window.ASSET_MANIFEST = {
     card_bee: { src: 'assets/ui/cards/card_bee.webp' },
     card_crab: { src: 'assets/ui/cards/card_crab.webp' },
     card_snowpuff: { src: 'assets/ui/cards/card_snowpuff.webp' },
+    card_dimling: { src: 'assets/ui/cards/card_dimling.webp' },   // S-058 (fallback: a drawn teardrop)
     card_boss_shroom: { src: 'assets/ui/cards/card_boss_shroom.webp' },
     card_boss_crab: { src: 'assets/ui/cards/card_boss_crab.webp' },
     card_boss_frost: { src: 'assets/ui/cards/card_boss_frost.webp' },

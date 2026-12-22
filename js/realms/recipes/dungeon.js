@@ -13,7 +13,7 @@
 //    tile, wallMount, where js/props-interior.js hangs its bracket), W.dungeon the compiled object, W.palette the
 //    interior light profile (dungeonPalette).
 import { RealmWorld, RECIPES, REGISTRY } from '../world-realm.js';
-import { compile, WALL, VOID, SOLID, TILE, WALL_H, STEP, CELL_PIT, CELL_DEEP } from '../dungeon-compile.js';
+import { compile, WALL, VOID, SOLID, TILE, WALL_H, STEP, PIT_DEPTH, CELL_PIT, CELL_DEEP } from '../dungeon-compile.js';
 import { DUNGEON_IDS } from '../../content/registry.js';
 import { HOME_LAYERS, PALETTES, hexOf } from '../palettes.js';
 import SANDBOX_DUNGEON from '../dungeons/sandbox_dungeon.js';
@@ -90,6 +90,8 @@ export class DungeonWorld extends RealmWorld {
   /** a pit or deep-water cell (R4): never walkable or reachable, but the player may step off the edge into one
    *  (js/phys.js standOK, the player's slide walker only); dungeon-mod brings him back out */
   hazard(x, z) { const c = this.cellKind(x, z); return c === CELL_PIT || c === CELL_DEEP; }
+  /** the floor height round a pit or deep-water cell (it is cut PIT_DEPTH m into its level): where a flyer over it stays */
+  rimY(x, z) { const t = this.tileAt(x, z); return t < 0 ? 0 : this.dungeon.tiles.y[t] + PIT_DEPTH; }
   /** a ledge (reach rules: a rise of 2+ digits per tile is a hop or a wall): the heightfield turns the step between two
    *  floor heights into a 1 m slope across the lower cell, which Pip could walk up. On such a cell (ledgeCells) the
    *  player's walker (js/phys.js standOK) may only go where the ground is not above his feet: a drop or the end of a

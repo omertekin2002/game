@@ -22,17 +22,25 @@ beforeAll(async () => {
 });
 afterAll(() => { for (const [n, d] of before) { if (d) Object.defineProperty(globalThis, n, d); else delete globalThis[n]; } });
 
-const SPECIES = ['slime', 'mushroom', 'bat', 'bee', 'crab', 'snowpuff'];
+const SPECIES = ['slime', 'mushroom', 'bat', 'bee', 'crab', 'snowpuff', 'dimling'];
 const GUARDIANS = ['woods', 'peaks', 'shores'];   // BOSS_DEFS order (SEED_ORDER)
 
 describe('entries()', () => {
-  test('six creatures in ENEMY order, then three guardians in BOSS_DEFS order', () => {
+  test('seven creatures in ENEMY order, then three guardians in BOSS_DEFS order', () => {
     const E = entries();
     expect(E.map((e) => e.key)).toEqual([...SPECIES, ...GUARDIANS]);
     expect(E.map((e) => e.kind)).toEqual([...SPECIES.map(() => 'enemy'), ...GUARDIANS.map(() => 'boss')]);
     expect(E.find((e) => e.key === 'slime')).toEqual({ key: 'slime', kind: 'enemy', name: 'Jelly Slime', card: 'card_slime', lands: ['home'], hoot: 'best.slime.hoot', clover: 'best.slime.clover' });
     expect(E.find((e) => e.key === 'woods')).toEqual({ key: 'woods', kind: 'boss', name: 'Grumble Shroom', card: 'card_boss_shroom', lands: ['home'], hoot: 'best.woods.hoot', clover: 'best.woods.clover' });
     expect(E.filter((e) => e.kind === 'boss').map((e) => e.card)).toEqual(['card_boss_shroom', 'card_boss_frost', 'card_boss_crab']);
+  });
+  test('S-058: a save lists the Dimling once Wenna is awake, or once Pip has seen one; the counter goes with it', () => {
+    const keys = (S) => entries(S).map((e) => e.key), S = freshState();
+    expect(keys(S)).toEqual([...SPECIES.slice(0, 6), ...GUARDIANS]);
+    expect(keys({ ...S, flags: { wennaAwake: 1 } })).toEqual([...SPECIES, ...GUARDIANS]);
+    markSeen(S, 'dimling');
+    expect(keys(S)).toContain('dimling');
+    expect(tally(S)).toEqual({ n: 0, total: 10 });
   });
   test('leaves out the debug test species and a boss def without a bestiary page', () => {
     ENEMY.test_kiter = { name: 'Test Kiter', realm: 'debug' };
@@ -87,7 +95,7 @@ describe('seen, count, markSeen, bump (R1: { <key>: n })', () => {
     expect(bump(T, 'bat')).toBe(1);
     expect(T.bestiary).toEqual({ bat: 1 });
   });
-  test('tally counts entries poofed or calmed at least once, of all nine', () => {
+  test('tally counts entries poofed or calmed at least once, of the nine of Act I', () => {
     const S = freshState();
     markSeen(S, 'bee'); bump(S, 'slime'); bump(S, 'shores');
     expect(tally(S)).toEqual({ n: 2, total: 9 });

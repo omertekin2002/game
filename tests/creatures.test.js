@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { BOSSES, ENEMY, PLACED_ARCHETYPES, PLUSHIES, REMATCH, rematch } from '../js/data.js';
+import { BOSSES, DARK_SPAWNS, ENEMY, PLACED_ARCHETYPES, PLUSHIES, REMATCH, rematch } from '../js/data.js';
 import { actors as TA } from '../js/tune.js';
 
 // the ENEMY ids before anything in this file runs: what ships (no debug test species, S-041)
@@ -66,6 +66,37 @@ describe('ENEMY entries', () => {
       expect(e.gems.values.length).toBeGreaterThan(0);
       for (const v of e.gems.values) expect(Number.isInteger(v) && v > 0).toBe(true);
     }
+  });
+});
+
+describe('the Dimling (S-058, creatures.md#enemy-dimling)', () => {
+  test('its entry: a shy ghost-archetype flyer of HP 2 with a card, both notes, tier 1 gems and a registered flag for its page', async () => {
+    const e = ENEMY.dimling, { has } = await import('../js/text/index.js'), { matchFlag } = await import('../js/content/flags.js');
+    expect(e).toMatchObject({ name: 'Dimling', archetype: 'ghost', hp: 2, r: 0.40, flying: true, emerge: 'fade', poof: 0xffd98a, realm: 'home', model: 'dimling', card: 'card_dimling', lore: 'best.dimling.hoot', tip: 'best.dimling.clover' });
+    expect(e.gems).toEqual({ chance: 0.45, values: [1, 3] });
+    expect(e.params).toEqual({ drift: 1.2, bumpWind: 0.65, bump: 3, bumpT: 0.3, shyBack: 1.0, tier: 1, alt: [0.4, 1.2] });
+    expect([has(e.lore), has(e.tip)]).toEqual([true, true]);
+    expect(matchFlag(e.from)).toBeTruthy();
+    // what floats between params.alt is 0.8 m of hurt volume and never bobs out of it
+    const [lo, hi] = e.params.alt;
+    expect(AI.ghost.hurtY[1]).toBeCloseTo(hi - lo, 9);
+    expect(0.64 + paramsOf('dimling').bob).toBeLessThanOrEqual(hi - lo + 1e-9);
+  });
+  test('its model: at most 500 triangles, 0.6 m tall on the origin, a wick with a material of its own, a tail', async () => {
+    const { enemyDef, instRig } = await import('../js/models.js'), def = enemyDef('dimling');
+    let tris = 0, y0 = Infinity, y1 = -Infinity;
+    for (const p of def.parts) { const g = p.built.geo; tris += g.attributes.position.count / 3; g.computeBoundingBox(); y0 = Math.min(y0, g.boundingBox.min.y); y1 = Math.max(y1, g.boundingBox.max.y); }
+    expect(tris).toBeLessThanOrEqual(500);
+    expect([y0 > -0.02 && y0 < 0.05, y1 > 0.55 && y1 < 0.66]).toEqual([true, true]);
+    expect(def.parts.map((p) => p.name)).toEqual(['body', 'tail', 'wick']);
+    const r = instRig(def), of = (n) => r.nodes[n].children.find((c) => c.isMesh).material;
+    expect(of('body').opacity).toBe(0.85);
+    expect([of('tail') === of('body'), of('wick') === of('body')]).toEqual([true, false]);
+  });
+  test('home\'s dark places roll Dimlings, at most 3; no region of the island does', async () => {
+    expect(DARK_SPAWNS).toEqual({ home: { enemies: [['dimling', 1]], max: 3 } });
+    const { REGIONS } = await import('../js/data.js');
+    expect(REGIONS.flatMap((r) => r.enemies.map(([id]) => id))).not.toContain('dimling');
   });
 });
 
@@ -492,6 +523,12 @@ describe('S-042 archetypes', () => {
     expect(AI.ghost.cue).toBe('ghostChime');
     for (const n of ['swarmBuzz', 'ghostChime', 'squeak', 'whoosh', 'creak']) expect({ n, has: new RegExp('\\b' + n + ': function').test(src) }).toEqual({ n, has: true });
     for (const m of Object.values(AI)) if (m.cue) expect(['swarmBuzz', 'ghostChime']).toContain(m.cue);
+    // S-058: a species' own sounds (ENEMY voice) and every emerge's
+    for (const ty of TYPES) {
+      const v = ENEMY[ty].voice || {};
+      expect({ ty, keys: Object.keys(v).filter((k) => !['wind', 'shy'].includes(k)) }).toEqual({ ty, keys: [] });
+      for (const n of [...Object.values(v), 'emerge_' + ENEMY[ty].emerge]) expect({ ty, n, has: new RegExp('\\b' + n + ': function').test(src) }).toEqual({ ty, n, has: true });
+    }
   });
   test('the hooks they change, and nothing else: anchored, targetable, hittable, notice, gems, parts', () => {
     const mimic = AI.mimic.hooks, e = stubOf('mimic');

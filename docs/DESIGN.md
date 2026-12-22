@@ -333,7 +333,13 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
     goes down when the dark ends; pressing Tool in between wins until then. Up, it glows at the lower left of the
     first-person view or in Pip's left hand; down, it hangs on his belt. With it, Use on a dark wall-lantern or on a
     closed glowbud door reads **Kindle**: the lantern stays lit, the bud folds its petals out on the floor, for good.
-    Without it they only say they are waiting for a light. The shy ghosts of dark rooms can be bonked only in light.
+    Without it they only say they are waiting for a light.
+  - The first creature of the dark is the **Dimling** (built in S-058; no player meets one until Under the Roots opens): a
+    shy lilac wisp 0.6 m tall with a round pale face and an unlit wick, floating 0.4-1.2 m up. Outside light it is a quarter
+    opaque and the sword goes through it; the first light makes it start back a metre with a squeak, and in light two
+    wooden-sword swings poof it. It chimes and brightens for 0.65 s before it bumps, lit or not. As it poofs its wick
+    lights gold and floats up: it was only looking for a light. It is made of the dark and afraid of it; nothing the
+    player reads calls it a ghost. Its Bestiary page appears once Wenna is awake, or once Pip has seen one.
 - **Lore**: The Myth (each of Elder Shellby's instalments once he has told it), Keepsakes (the four landmark keepsakes:
   a found one shows its lines word for word in the letter frame with its landmark; an unfound one only "Keepsake n ·
   ???") and Scenes (every scene seen, today the three handovers). **Watch again** replays a scene: the journal closes,

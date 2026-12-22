@@ -9,7 +9,8 @@
 //    Hoot's note, Clover's crayon (only after the first poof or calm: steps/M05-M08.md R18) and the counts ("Seen",
 //    "Poofed × n" for a creature, "Calmed × n" for a guardian).
 //  Card fallback (F-canvas; ?noassets, a 404): a #f4e9c4 cream disc (home has no land swatch: js/realms/palettes.js) with
-//    the creature's shipped sprite (sprites.<id>, a boss its def's model sprite), or its initial ("?" unseen) without one.
+//    the creature's shipped sprite (sprites.<id>, a boss its def's model sprite), a small drawing for a species the 2D game
+//    never had (DRAWN, S-058), or its initial ("?" unseen) without either.
 import { spriteUrl } from '../core.js';
 import { Assets } from '../assets.js';
 import { BOSS_DEFS } from '../boss/rules.js';
@@ -20,13 +21,18 @@ import { REALM_TEXT, registerTab } from './journal.js';
 
 const SECS = [['enemy', 'ui.best.creatures'], ['boss', 'ui.best.guardians']];
 
+/** creatures without a sprite: their fallback card's drawing, an inline SVG (S-058 the Dimling: a teardrop, two dots) */
+const DRAWN = {
+  dimling: '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 16c-4-3-4-7 1-10" fill="none" stroke="#8a86b0" stroke-width="5" stroke-linecap="round"/><path d="M50 14C72 14 86 30 84 50C82 70 62 76 54 94C52 97 48 97 46 94C38 76 18 70 16 50C14 30 28 14 50 14Z" fill="#b9b3d6"/><ellipse cx="50" cy="47" rx="23" ry="20" fill="#ece8ff"/><ellipse cx="41" cy="46" rx="3.4" ry="4.6" fill="#2a2440"/><ellipse cx="59" cy="46" rx="3.4" ry="4.6" fill="#2a2440"/></svg>',
+};
+
 /** the sprite the fallback card shows: a creature's own, a boss's model sprite */
 const spriteKey = (e) => (e.kind === 'boss' ? (BOSS_DEFS[e.key] && BOSS_DEFS[e.key].model) || e.key : e.key);
 
 /** the card's art (the painting once seen, else the transparent sprite silhouette or initial; without art, the cream disc) for entry e; known: seen */
 export function cardHtml(e, known) {
-  const ini = esc(known ? (String(e.name).trim()[0] || '?').toUpperCase() : '?'), su = spriteUrl(spriteKey(e));
-  const fb = `<span class="jbfb${su ? '' : ' noimg'}">${su ? `<img src="${esc(su)}" alt="" draggable="false" onerror="this.parentNode.classList.add('noimg');this.remove()">` : ''}<b>${ini}</b></span>`;
+  const ini = esc(known ? (String(e.name).trim()[0] || '?').toUpperCase() : '?'), su = spriteUrl(spriteKey(e)), dr = su ? '' : DRAWN[e.key] || '';
+  const fb = `<span class="jbfb${su || dr ? '' : ' noimg'}">${dr}${su ? `<img src="${esc(su)}" alt="" draggable="false" onerror="this.parentNode.classList.add('noimg');this.remove()">` : ''}<b>${ini}</b></span>`;
   const u = known ? Assets.url('ui', e.card) : null;
   // the painting sits over the disc once seen (opaque webps cannot silhouette); a failed load removes it and the disc shows
   const img = u ? `<img class="jbimg" src="${esc(u)}" alt="" draggable="false" onerror="this.parentNode.classList.add('fb');this.remove()">` : '';
@@ -41,7 +47,7 @@ registerTab({
   glyph: '♞',
   visible: () => true,
   render(S, el) {
-    const E = entries(), rows = [], { n, total } = tally(S);
+    const E = entries(S), rows = [], { n, total } = tally(S);
     let html = `<div class="jbcount">${esc(t('ui.best.count', { n, total }))}</div>`;
     for (const [kind, title] of SECS) {
       const list = E.filter((e) => e.kind === kind);

@@ -179,7 +179,7 @@ Each item names what to do instead. The ids `N1`-`N16` are what reviews cite.
 
 ### Gentle words
 
-Player-facing text uses the left column. Content lint (`tests/content.test.js`, S-025) fails on the words in the
+Player-facing text uses the left column. Content lint (`tests/content.test.js`, built in S-058) fails on the words in the
 "lint fails on" column, matched as whole words, case-insensitive, outside an allow-list of LOCKED shipped strings.
 
 | Use | Instead of | Lint fails on |

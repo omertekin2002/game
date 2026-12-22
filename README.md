@@ -277,6 +277,8 @@ Pip in a room. `dungeon.waves()` shows the room waves alive this visit, the room
 `dungeon.push('r2:b1', 'S')` pushes a block one tile (false when it can't move) and `dungeon.hit('r1:s1')` hits a switch.
 `G.debug.realm('sandbox_dark')` is a second one with wall-lanterns, glowbud doors and dark rooms: `give('lantern')` first,
 then T raises and lowers it (or `lantern(true)` / `lantern(false)`), and `dungeon.kindle('r1:l1')` lights one from anywhere.
+`dungeon.species('dimling')` before entering makes its wave a Dimling, which only light makes solid (`null` puts the map's own
+species back).
 `G.debug.realm('sandbox_cottage')` goes inside the test cottage (a home interior); its door is the house front in
 `G.debug.realm('sandbox', 'cottage')`. `G.debug.flags.set('wennaAwake', true)` shows the root door on the Great
 Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it); `G.debug.realm('nook')` goes straight into Pip's Nook;

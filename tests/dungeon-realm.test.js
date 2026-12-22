@@ -84,6 +84,24 @@ describe('generation', () => {
       }
     } finally { delete DUNGEON_DATA.far_exit; }
   });
+  test('over a pit in a raised level a flyer keeps to that level\'s floor (rimY)', () => {
+    const base = { ...DUNGEON_DATA.sandbox_dungeon, id: 'high_pit', entities: {}, chests: {}, spawns: {}, solution: null };
+    const data = { ...base, levels: { L1: { at: [0, 0], base: 3, map: ['#######', '#..@..#', '#..__.#', '#.....#', '###X###'] } }, rooms: [{ id: 'r1', name: 'r1', level: 'L1', box: [0, 0, 7, 5] }] };
+    DUNGEON_DATA.high_pit = data;
+    try {
+      const c = compile(data), L = new DungeonWorld({ ...R, id: 'high_pit', data: 'high_pit', size: c.size });
+      L.generate();
+      let n = 0;
+      c.tiles.cls.forEach((cls, t) => {
+        if (cls !== GAP) return;
+        const x = (t % c.tiles.w) * 2 + 1 - L.half, z = Math.floor(t / c.tiles.w) * 2 + 1 - L.half;
+        n++;
+        expect([L.hazard(x, z), L.rimY(x, z)]).toEqual([true, 3]);
+        expect(L.ground(x, z)).toBeLessThan(0);
+      });
+      expect(n).toBe(2);
+    } finally { delete DUNGEON_DATA.high_pit; }
+  });
   test('floors are flat per tile at the compiled height; pits drop inside their own tiles', () => {
     for (const [col, row] of [[6, 1], [1, 1], [13, 5], [3, 9], [12, 11], [7, 18], [13, 14]]) {
       const p = tile(col, row);

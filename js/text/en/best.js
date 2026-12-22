@@ -15,6 +15,8 @@ export default {
   'best.crab.clover': 'Claws block the front. Use the big chop!',
   'best.snowpuff.hoot': 'Snowpuffs are clouds that were left out overnight.',
   'best.snowpuff.clover': 'Watch the ring on the ground, then step off it.',
+  'best.dimling.hoot': 'Dimlings are made of the dark, and they are afraid of the dark. I have not worked out how.',
+  'best.dimling.clover': 'Hold up the Lantern. Then you can bonk them.',
   'best.woods.hoot': 'Grumble Shroom. Grumpy, crowned, warm-hearted. Hat may be too small (unconfirmed).',
   'best.woods.clover': 'Hop the glowing ring!',
   'best.shores.hoot': 'Captain Pinch. A skipper without a ship. Has a lamp instead, which is cleverer.',

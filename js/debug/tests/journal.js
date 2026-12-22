@@ -571,6 +571,35 @@ export default function register(suite) {
         ui.closeMenu(true); t.frames(1);
       } finally { if (ui.menu) ui.closeMenu(true); D.freezeAI(false); t.clearEnemies(); S.bestiary = {}; t.frames(1); }
     }],
+    ['the Dimling (S-058): no page before it is seen or Wenna is awake; its texts and card after', async (t) => {
+      const { game, ui, D } = t;
+      load(t, await fixture('act1-fresh'));
+      const S = game.S, keys = (r) => r.rows.map((x) => x.key), awake = S.flags.wennaAwake;
+      S.bestiary = {};
+      try {
+        let r = openBest(t, 'slime');
+        t.ok(!keys(r).includes('dimling') && r.count === '0 of 9', 'in Act I the book does not hint at it', r.count);
+        ui.closeMenu(true); t.frames(1);
+        S.flags.wennaAwake = 1;
+        r = openBest(t, 'dimling');
+        t.ok(keys(r)[6] === 'dimling' && r.count === '0 of 10' && r.title === '???' && r.unseen, 'once Wenna is awake: ???, after the six', r);
+        ui.closeMenu(true); t.frames(1);
+        delete S.flags.wennaAwake;
+        // met before that all the same
+        t.clearEnemies(); t.resetPlayer();
+        D.spawn('dimling', 3, 0, { face: true }); const e = D.last; D.freezeAI(true);
+        t.frames(40);
+        t.eq(S.bestiary.dimling, 0, 'one 3 m away is seen');
+        r = openBest(t, 'dimling');
+        t.ok(r.title === 'Dimling' && r.hoot === 'Dimlings are made of the dark, and they are afraid of the dark. I have not worked out how.' && !r.crayon && r.counts === 'Seen', 'seen: its page, Hoot\'s note, no crayon yet', r);
+        t.eq(r.card, 'card_dimling', 'its card');
+        ui.closeMenu(true); t.frames(1);
+        D.freezeAI(false); e.hp = 0; e.alive = false; t.frames(2);
+        r = openBest(t, 'dimling');
+        t.ok(r.crayon === 'Hold up the Lantern. Then you can bonk them.' && r.counts === 'Seen · Poofed × 1' && r.count === '1 of 10', 'poofed: Clover\'s crayon and the count', r);
+        t.ok(!/ghost|spirit/i.test(ui.journalEl.textContent), 'and nobody calls it a ghost');
+      } finally { if (ui.menu) ui.closeMenu(true); D.freezeAI(false); t.clearEnemies(); S.bestiary = {}; if (awake) S.flags.wennaAwake = awake; else delete S.flags.wennaAwake; t.frames(1); }
+    }],
     ['a guardian counts as calmed', async (t) => {
       const { game, ui, D } = t;
       load(t, await fixture('act1-1seed'));
@@ -705,7 +734,7 @@ export default function register(suite) {
       const { game, ui } = t;
       load(t, await fixture('act1-fresh'));
       const S = game.S;
-      S.bestiary = { slime: 1 };
+      S.bestiary = { slime: 1, dimling: 1 };
       try {
         openBest(t, 'slime');
         const card = ui.journalEl.querySelector('.jdbody .jbcard'), img = card && card.querySelector('.jbimg');
@@ -713,6 +742,15 @@ export default function register(suite) {
           for (let i = 0; i < 60 && img && !img.complete; i++) await t.wait(50);
           t.ok(img && img.naturalWidth === 384 && /card_slime\.webp/.test(img.src), 'the painted card', img && [img.src, img.naturalWidth]);
         } else t.ok(!img && !!card && card.classList.contains('fb') && !!card.querySelector('.jbfb'), 'no art: the cream disc');
+        // the Dimling has no sprite: its disc holds a drawing (S-058)
+        ui.closeMenu(true); t.frames(1);
+        openBest(t, 'dimling');
+        const c2 = ui.journalEl.querySelector('.jdbody .jbcard'), i2 = c2 && c2.querySelector('.jbimg'), svg = c2 && c2.querySelector('.jbfb svg');
+        t.ok(!!svg && svg.getBoundingClientRect().height > 60 && !c2.querySelector('.jbfb.noimg'), 'the Dimling: a drawn teardrop on the disc', svg && svg.getBoundingClientRect().height);
+        if (Assets.url('ui', 'card_dimling')) {
+          for (let i = 0; i < 60 && i2 && !i2.complete; i++) await t.wait(50);
+          t.ok(i2 && i2.naturalWidth === 384 && /card_dimling\.webp/.test(i2.src), 'under its painted card', i2 && [i2.src, i2.naturalWidth]);
+        } else t.ok(!i2, 'no art: the drawing alone');
       } finally { if (ui.menu) ui.closeMenu(true); S.bestiary = {}; t.frames(1); }
     }],
   ], { desc: 'Hoot\'s Field Notes layout: the tab icons, the HUD audit with the journal open, touch Notes, the letter frame contrast and the painted bestiary card (run on a phone and with ?noassets)', heavy: true, prepare: { view: 'fp', pose: 'spawn', god: true } });

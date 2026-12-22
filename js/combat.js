@@ -630,9 +630,17 @@ export const CombatMixin = {
     e.remove();
     if (e.ai) e.ai.hooks.onPoof(e, this);   // a splitter's children (js/ai/splitter.js)
     if (!e.minion || Math.random() < 0.5) {
-      const S = this.S;
-      if (Math.random() < gems.chance) this.pickups.push(new Pickup('gem', e.pos.x, e.pos.z, { value: pick(gems.values) }));
-      if (S.hp < S.maxHp && Math.random() < 0.15) this.pickups.push(new Pickup('heart', e.pos.x, e.pos.z));
+      const S = this.S, W = this.world, p = this.player.pos;
+      let { x, z } = e.pos, spread;
+      // over a pit or deep water (S-058): the drop falls straight down on Pip's side of it, 0.4 m in from the edge
+      if (W.hazard && W.hazard(x, z)) {
+        const a = Math.atan2(p.x - x, p.z - z), d = Math.sqrt((p.x - x) ** 2 + (p.z - z) ** 2), s = Math.sin(a), c = Math.cos(a);
+        let r = 0;
+        while (r < d && W.hazard(x + s * r, z + c * r)) r += 0.1;
+        r = Math.min(d, r + 0.4); x += s * r; z += c * r; spread = 0;
+      }
+      if (Math.random() < gems.chance) this.pickups.push(new Pickup('gem', x, z, { value: pick(gems.values), spread }));
+      if (S.hp < S.maxHp && Math.random() < 0.15) this.pickups.push(new Pickup('heart', x, z, { spread }));
     }
   },
 };

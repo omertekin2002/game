@@ -340,6 +340,7 @@ export class Game {
     this.dropScenes();   // a running scene's parts and the queue go (no effects)
     this.fight = null; this.cutscene = null; this.skipScene = null;
     this.fx.ground.clear();
+    this.fx.clearLingers();
     this.clearHeldItem();
     this.view.clearShot();
     this.ui.bossBar(null);

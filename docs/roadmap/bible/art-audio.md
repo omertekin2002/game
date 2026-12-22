@@ -2207,7 +2207,10 @@ New species and bosses reuse the shipped telegraph family (`windup_*`, `alert`, 
 | `windup_dive` | divers and swoopers (Needle Wasp, Gullgrab, Drip Bat, Ash Moth, Gust Kite) | `swoop` with `whistle` over the last 0.3 s |
 | `windup_split` | splitters (Pinecone Puff) | `windup_mushroom` at rate 1.2 + `pop` × 2 |
 | `windup_swarm` | swarms (Field Vole gang, Stardust Sprite) | 4 × `squish` at 0.08 s, rising pitch |
-| `windup_ghost` | ghosts (Dimling, Hushling, Wisp Lantern) | `T({f: 600, f1: 400, d: dur, v: 0.04, vib: [6, 30], rev: 0.5})` |
+| `dimChime` (S-058) | the Dimling's wind-up | a sine 880 → 1320 Hz over the wind-up (0.65 s), v 0.05, rev 0.35 |
+| `dimSqueak` (S-058) | the Dimling's flinch at first light | `chirp` 1250 → 1900 Hz, then 1700 → 1150 Hz, v 0.05 |
+| `emerge_fade` (S-058) | a creature fading in (Dimling, later Hushling, Wisp Lantern) | a breath of bandpass noise 900 → 1600 Hz, v 0.035, and a sine 660 → 740 Hz, v 0.02 |
+| `windup_ghost` | ghosts (Hushling, Wisp Lantern; built as `ghostChime`, S-042) | `T({f: 600, f1: 400, d: dur, v: 0.04, vib: [6, 30], rev: 0.5})` |
 | `honkRing` | Lady Honksworth's HONK | `T({f: 330, f1: 280, d: 0.5, v: 0.18, type: 'sawtooth', lp: 1500, vib: [25, 20]})` |
 | `inkGulp` | Old Gloop's ink tell (the gulp before the 1.2 s swell) | `T({f: 160, f1: 90, d: 0.3, v: 0.15})` + `bubble` × 3 |
 | `lensSweep` | Wickwork Moth beam | `sunglassHum` at rate 0.7 with a 2 Hz wobble |

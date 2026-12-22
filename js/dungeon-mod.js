@@ -50,7 +50,8 @@
 //     a ghost can be hit without the Lantern, as the solver has it (js/ai/ghost.js litAt).
 // - G.debug.dungeon: info(), fall() (drop Pip into the nearest pit tile), roomDark(v) (force the darkness at once; null:
 //   the rule's blend); S-052: state(), press(entId, on) (force a plate; null: the rule), open(entId) (for good),
-//   give('key' | 'bigKey'), warp(roomId); S-052b: waves() (the live waves, the rooms cleared, the doors sealed); S-053:
+//   give('key' | 'bigKey'), warp(roomId); S-052b: waves() (the live waves, the rooms cleared, the doors sealed); S-058:
+//   species(id) (every wave enemy spawns as this species; null: the map's); S-053:
 //   push(entId, dir) (the real push, 'N' 'E' 'S' 'W' → did it move), hit(entId) (a hit on a switch → on, or null while it
 //   cools down); S-057: kindle(entId) (Use on a lantern or a glowbud door, from anywhere → did it light or open).
 // R3 (dizzy at the entrance) is js/combat.js wakeSpot's.
@@ -130,6 +131,7 @@ export default {
     game.roomDark = 0;
     game.darkRoom = false;
     game.roomLit = (x, z) => { const W = this.W; if (!W || game.world !== W) return false; const i = W.roomAt(x, z); return i >= 0 && !W.dungeon.rooms[i].dark; };
+    this.recast = null;         // G.debug.dungeon.species(id): every wave enemy spawns as this species, null = the map's
     this.force = null;          // G.debug.dungeon.roomDark(v): a forced darkness, null = the rule
     this.whooped = new Set();   // dungeons where the first-fall hint was shown (this page session)
     this.view = null;
@@ -150,6 +152,7 @@ export default {
       give: (what) => this.debugGive(what),
       warp: (room) => this.warp(room),
       waves: () => this.waveInfo(),
+      species: (id = null) => (this.recast = id && ENEMY[id] ? id : null),
       push: (id, dir) => this.debugPush(id, dir),
       hit: (id) => { const w = this.pz && this.pz.switches.find((x) => x.e.id === id); return w ? this.hitSwitch(w) : null; },
       kindle: (id) => { const o = this.pz && this.pz.kindles.find((x) => x.ent.id === id); return o && !o.off && game.kindle ? game.kindle(o) : null; },
@@ -229,10 +232,10 @@ export default {
     if (!W || !W.dungeon.waves) return [];
     const sp = W.spawns.entry, out = [];
     for (const list of Object.values(W.dungeon.waves)) for (const w of list) {
-      const k = W.realm + ':' + w.species;
-      if (WARMED.has(k) || !ENEMY[w.species]) continue;
+      const id = this.recast || w.species, k = W.realm + ':' + id;
+      if (WARMED.has(k) || !ENEMY[id]) continue;
       WARMED.add(k);
-      try { const e = new Enemy(w.species, sp.x, sp.z); this.warmActors.push(e); out.push(e.root); } catch (err) { /* it compiles at first sight */ }
+      try { const e = new Enemy(id, sp.x, sp.z); this.warmActors.push(e); out.push(e.root); } catch (err) { /* it compiles at first sight */ }
     }
     return out;
   },
@@ -754,8 +757,9 @@ export default {
   /** one wave enemy (s: { species, x, z }) emerges, kept to its room */
   spawnWave(w, s) {
     const g = this.game;
-    if (!ENEMY[s.species]) return;
-    const e = new Enemy(s.species, s.x, s.z);
+    const sp = this.recast || s.species;
+    if (!ENEMY[sp]) return;
+    const e = new Enemy(sp, s.x, s.z);
     e.homeRoom = w.room;
     e.emerge();
     g.addEnemy(e);

@@ -36,7 +36,7 @@
 //    (`kindle`, a safe move, as for an `l`). A torch `t` in a dark room lights it for a ghost wave like a lit lantern.
 import { ENEMY } from '../data.js';
 
-export const TILE = 2, MARGIN = 8, WALL_H = 3.2, STEP = 0.3, CEIL = 5, CAP = 200000, LAMP_Y = 2;
+export const TILE = 2, MARGIN = 8, WALL_H = 3.2, STEP = 0.3, PIT_DEPTH = 4, CEIL = 5, CAP = 200000, LAMP_Y = 2;
 export const VOID = 0, WALL = 1, FLOOR = 2, GAP = 3, SOLID = 4, DOOR = 5;
 const BASE = '# .123456789_~w=@XODLBkK$c&%H+*pPbstlreM^I?!', TERRAIN = '.123456789_~w=', DOORS = 'XODLB';
 const CHESTS = 'c&%K$H', PICKUPS = '+*', SOLIDS = 'Isr!' + CHESTS + PICKUPS;
@@ -165,7 +165,7 @@ export function compile(data) {
     if (new Set(hs).size > 1) warnings.push(`${id}: door ${at(t)} joins floors at different heights`);
     T.dig[t] = hs.length ? Math.max(...hs) : 0;
   }
-  for (let t = 0; t < N; t++) if (T.lv[t] >= 0) T.y[t] = levels[T.lv[t]].base + (T.cls[t] === GAP ? -4 : T.dig[t] * STEP);
+  for (let t = 0; t < N; t++) if (T.lv[t] >= 0) T.y[t] = levels[T.lv[t]].base + (T.cls[t] === GAP ? -PIT_DEPTH : T.dig[t] * STEP);
   // rooms (rule 6): 4-connected regions of floor, gap and solid tiles, matched to the data's boxes
   const regions = [], regOf = new Int32Array(N).fill(-1), inRoom = (t) => T.cls[t] === FLOOR || T.cls[t] === GAP || T.cls[t] === SOLID;
   for (let t = 0; t < N; t++) {

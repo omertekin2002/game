@@ -1,9 +1,10 @@
 // The dark test dungeon (S-057; docs/roadmap/steps/M05-M08.md S-057): a hidden debug realm (REALMS.sandbox_dark, recipe
 // 'dungeon') for the Glowbud Lantern: two wall-lanterns whose door opens once both are lit, a dark room with a door only
-// the Lantern opens, and a dark room with a ghost only its light makes solid. Its X leads back to the sandbox's start.
+// the Lantern opens, and a dark room with a shy light only lamplight makes solid. Its X leads back to the sandbox's start.
 // The step's map has the gem chest straight above the lantern-only door, (7,7) over (7,8): a chest is solid, so nobody
 // could reach that door. The chest stands at (11,7) here.
 // test_ghost is a debug species (js/ai/test-species.js): the wave spawns only under ?debug=1, as the realm itself.
+// The `species` suite plays it as a Dimling (G.debug.dungeon.species, S-058).
 export default {
   id: 'sandbox_dark', name: 'Sandbox Dark', sub: 'a test of lanterns', kind: 'dungeon', tile: 2,
   palette: { stone: '#5a3d2b', trim: '#8a5a3c', accent: '#ffcf7a', dark: '#1e1610' },
@@ -32,7 +33,7 @@ export default {
   rooms: [
     { id: 'r1', name: 'The Lantern Hall', level: 'L1', box: [0, 0, 15, 6] },
     { id: 'r2', name: 'The Dark Room', level: 'L1', box: [0, 5, 15, 4], dark: true },
-    { id: 'r3', name: 'The Ghost Room', level: 'L1', box: [0, 8, 15, 4], dark: true },
+    { id: 'r3', name: 'The Shy Room', level: 'L1', box: [0, 8, 15, 4], dark: true },
   ],
   entities: {
     'r1:@1': { facing: 0 },   // Pip arrives facing south, into the hall
