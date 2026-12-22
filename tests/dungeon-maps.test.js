@@ -1,7 +1,7 @@
 // The dungeon map test (S-049; docs/roadmap/bible/dungeons.md §8.1, decision 28): every data module in
 // js/realms/dungeons/, js/realms/hollows/ and js/realms/interiors/ (S-054) compiles and solves, and each level whose dungeon has a ```map <id>
 // <level>``` block in the bible is that block line for line (a level may opt out with `mapFromBible: false` and a
-// `reason`). Test and interior realms (sandbox_*, nook) have no block and are only compiled and solved. A missing
+// `reason`; one a later step builds is named in `levelsToCome` with that step). Test and interior realms (sandbox_*, nook) have no block and are only compiled and solved. A missing
 // directory is zero files. Run with `bun test`.
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -49,7 +49,8 @@ describe('dungeon and Hollow data files', () => {
       }
       // every bible level of this id is in the data, line for line, unless that level opts out
       for (const block of BLOCKS.filter((b) => b.id === data.id)) {
-        const L = data.levels[block.level];
+        const L = data.levels[block.level], later = (data.levelsToCome || {})[block.level];
+        if (!L && later) { expect(typeof later).toBe('string'); expect(later.length).toBeGreaterThan(0); continue; }
         expect(L ? block.level : `${block.level} missing`).toBe(block.level);
         if (L.mapFromBible !== false) expect(L.map).toEqual(block.lines);
       }

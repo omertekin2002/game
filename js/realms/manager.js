@@ -32,6 +32,7 @@ import { REALMS, generateRealm } from './index.js';
 import { walkableNear, standable, bootRealm, savedRealm } from './place.js';
 import { portalState, portalDest, WALK_HOLD, SEEN_R } from '../portals.js';
 import { requestBundle } from '../pwa.js';
+import { dstate } from '../dungeon-puzzle.js';
 
 const FADE = 0.35;   // s, the fade out and the fade in
 const now = () => performance.now();
@@ -262,7 +263,10 @@ export class RealmManager {
     const to = portalDest(p), R = REALMS[to.realm];
     this.lastPortal = p;
     const from = p.door != null && p.back && R && R.kind === 'interior' && REALMS[this.id].kind !== 'interior' ? { realm: this.id, spawn: p.back } : null;
-    return this.enter(to.realm, to.spawn, p.door != null ? 'door' : 'portal', from ? { from } : {});
+    const id = this.id, idle = !this.busy, r = this.enter(to.realm, to.spawn, p.door != null ? 'door' : 'portal', from ? { from } : {});
+    // S-059: a dungeon's way out that finishes it (`done`), once the swap has begun (a refused one leaves nothing), before its save
+    if (p.done && idle && this.busy) dstate(this.game.S, id, true).done = true;
+    return r;
   }
   /** each fixed step (js/portals-mod.js afterStep): a walk-in portal (how 'walk' / 'climb') takes Pip through when he
    *  stands grounded inside its radius, it is open, WALK_HOLD s have passed since he arrived and a swap may start now

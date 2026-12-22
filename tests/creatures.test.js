@@ -542,8 +542,10 @@ describe('S-042 archetypes', () => {
     expect(AI.turret.hooks.noticeRange(stubOf('turret'))).toBe(14); // it notices Pip as far out as it aims (TA.notice is shorter)
     expect(AI.swarm.hooks.parts({ members: [1, 2] })).toEqual([1, 2]);
     for (const id of ['hopper', 'shooter', 'swooper', 'diver', 'charger', 'lobber', 'burrower', 'shield', 'splitter', 'kiter']) {
-      for (const h of ['hittable', 'focus', 'parts', 'hitPart', 'whileAnnounce', 'anchored', 'noticeRange', 'gems']) expect({ id, h, same: AI[id].hooks[h] === NEUTRAL[h] }).toEqual({ id, h, same: true });
+      for (const h of ['hittable', 'focus', 'parts', 'hitPart', 'whileAnnounce', 'anchored', 'noticeRange', 'gems']) expect({ id, h, same: AI[id].hooks[h] === NEUTRAL[h] }).toEqual({ id, h, same: id !== 'swooper' || h !== 'noticeRange' });
     }
+    // S-059: a bat asleep on its roost wakes only from near by; any other notices as they all do
+    expect([AI.swooper.hooks.noticeRange({ ...stubOf('swooper'), roost: 2.6 }), AI.swooper.hooks.noticeRange(stubOf('swooper'))]).toEqual([4.5, null]);
     expect(NEUTRAL.hittable()).toBe(true);
     expect(NEUTRAL.focus()).toBeNull();
     expect(NEUTRAL.parts()).toBeNull();

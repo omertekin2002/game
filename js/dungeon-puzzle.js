@@ -182,7 +182,7 @@ export const WAVE_ALIVE = 4;
 export const WAVE_SPREAD = 0.8;
 
 /** a room's compiled waves (c.waves[room]: [{ wave, species, n, at, points }]) → its waves in order, each the list of
- *  its spawns [{ species, x, z }]: n per entry, over its points in turn (a point used again: a step around it) */
+ *  its spawns [{ species, x, z, alt?, roost? }]: n per entry, over its points in turn (a point used again: a step around it) */
 export function wavePlan(list) {
   const by = new Map();
   for (const w of list || []) {
@@ -192,7 +192,7 @@ export function wavePlan(list) {
     const out = by.get(k), n = Math.max(0, Math.floor(w.n ?? 1));
     for (let i = 0; i < n; i++) {
       const p = pts[i % pts.length], ring = Math.floor(i / pts.length), a = ring * 2.4;
-      out.push({ species: w.species, x: p.x + (ring ? Math.sin(a) * WAVE_SPREAD : 0), z: p.z + (ring ? Math.cos(a) * WAVE_SPREAD : 0) });
+      out.push({ species: w.species, ...(w.alt != null ? { alt: w.alt } : {}), ...(w.roost ? { roost: true } : {}), x: p.x + (ring ? Math.sin(a) * WAVE_SPREAD : 0), z: p.z + (ring ? Math.cos(a) * WAVE_SPREAD : 0) });
     }
   }
   return [...by.keys()].sort((a, b) => a - b).map((k) => by.get(k)).filter((g) => g.length);

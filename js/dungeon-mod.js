@@ -48,6 +48,12 @@
 //     good (open[ent]): the petals fold out in 0.8 s (kit.poseBud). A shut one hums once per approach in first person.
 //   - game.darkRoom: Pip is in a dark room (the Lantern raises itself). game.roomLit(x, z): in a room that is not dark, where
 //     a ghost can be hit without the Lantern, as the solver has it (js/ai/ghost.js litAt).
+// - S-059:
+//   - signs `?` with a `say` (a text id): Read · Sign.
+//   - a room's `echo` [s, dB]: while Pip is in it every sound comes back once (G.audio.echo); off in any other room, at the
+//     title and in the next world.
+//   - a wave's `alt` and `roost` (spawnWave), and Pip leaning on a block its room's wave holds still: said once a visit.
+//   - Ask the Tree (js/hints.js) asks js/dungeon-hints.js first: the data's `hints`.
 // - G.debug.dungeon: info(), fall() (drop Pip into the nearest pit tile), roomDark(v) (force the darkness at once; null:
 //   the rule's blend); S-052: state(), press(entId, on) (force a plate; null: the rule), open(entId) (for good),
 //   give('key' | 'bigKey'), warp(roomId); S-052b: waves() (the live waves, the rooms cleared, the doors sealed); S-058:
@@ -56,12 +62,13 @@
 //   cools down); S-057: kindle(entId) (Use on a lantern or a glowbud door, from anywhere → did it light or open).
 // R3 (dizzy at the entrance) is js/combat.js wakeSpot's.
 import * as THREE from 'three';
-import { sfx } from './core.js';
+import { echo, sfx } from './core.js';
 import { EV } from './events.js';
 import { t as text } from './text/index.js';
 import { CELL_PIT, CELL_DEEP, TILE, STEP, FLOOR, WALL, DOOR, pushFrom } from './realms/dungeon-compile.js';
-import { INTERIOR, wallMount } from './realms/recipes/dungeon.js';
+import { INTERIOR, wallMount, propRot } from './realms/recipes/dungeon.js';
 import { standable } from './realms/place.js';
+import { drawRooms } from './terrain.js';
 import { InteriorKit, KIT, layoutDungeon } from './props-interior.js';
 import './props-interior-home.js';   // S-054: the house furniture, for the home interiors
 import { TOD_EDGES } from './cond.js';
@@ -74,6 +81,8 @@ import { ENEMY } from './data.js';
 import { GB, toonMat, sharedOutline, meshWithOutline } from './toon.js';
 import * as items from './items.js';
 import { GATES } from './gates.js';
+import { registerHintSource } from './hints.js';
+import { dungeonHint } from './dungeon-hints.js';
 
 const SAFE_EVERY = 0.5, FALL_BELOW = 1.5, FADE = 0.4;
 /** S-052: door leaves (piece, height m, seconds to open), plates, chests */
@@ -91,6 +100,8 @@ const VINE_RATE = 4;
 /** S-053: a switch's cooldown, a block's slide, its fade out (and in again), a lever's swing (there, then back), a vein (s) */
 const SWITCH_CD = 0.5, SLIDE_T = 0.3, BLOCK_FADE = 0.3, LEVER_T = 0.3, VEIN_T = 0.6, LEVER_SWING = -0.9;
 const BLOCK_H = 1.9, STONE_DUST = 0xcfc6b8;
+/** the id of the room block b stands in now */
+const roomOfBlock = (W, b) => { const r = W.dungeon.tiles.room[b.t]; return r >= 0 ? W.dungeon.rooms[r].id : b.e.room; };
 /** realm:species already warmed this page (warmWaves) */
 const WARMED = new Set();
 const _c = new THREE.Color(), _b = new THREE.Color(), _w = new THREE.Color(), _v = new THREE.Vector3();
@@ -158,10 +169,11 @@ export default {
       kindle: (id) => { const o = this.pz && this.pz.kindles.find((x) => x.ent.id === id); return o && !o.off && game.kindle ? game.kindle(o) : null; },
     });
     game.events.on(EV.HIT, (p) => { if (p && p.kind === 'switch') this.hitSwitch(p.target); });
+    registerHintSource(dungeonHint);
     game.dungeonUse = (o) => this.use(o);   // interact.js: Use on a locked or boss door
     this.onWorld(game.world);
   },
-  onTitle() { this.game.roomDark = 0; this.game.darkRoom = false; this.fading = false; },
+  onTitle() { this.echo(null); this.game.roomDark = 0; this.game.darkRoom = false; this.fading = false; },
   /** a session start (a new game, a Continue): the doors and keys show the save at once, no slide */
   onSession() { if (this.pz) this.pz.snap = true; },
 
@@ -169,6 +181,7 @@ export default {
   onWorld(W) {
     const g = this.game;
     this.dispose();
+    this.echo(null);
     g.roomDark = 0; g.darkRoom = false;
     this.W = W && W.dungeon ? W : null;
     this.room = -1; this.safe = null; this.safeT = 0; this.fading = false; this.cardFor = null;
@@ -217,6 +230,12 @@ export default {
     const layout = layoutDungeon(W);
     g.scene.add(kit.build(layout));
     return { kit, floorMat, chunks, layout, lid: new Map() };
+  },
+  /** S-059: the echo of the room Pip is in ([s, dB]), or null */
+  echo(e) {
+    if ((this.echoing || null) === (e || null)) return;
+    this.echoing = e || null;
+    echo(this.echoing);
   },
   /** the kit's group: the realm swap's warm-up compiles and uploads it with the new view (no first-sight hitch) */
   warmRoots() {
@@ -308,6 +327,7 @@ export default {
     if (r >= 0) this.room = r;
     const want = this.room >= 0 && W.dungeon.rooms[this.room].dark ? 1 : 0;
     g.darkRoom = want === 1;
+    this.echo((this.room >= 0 && g.state === 'play' && W.dungeon.rooms[this.room].echo) || null);
     const step = dt / INTERIOR.blend;
     if (this.force != null) g.roomDark = this.force;   // G.debug.dungeon.roomDark(v): at once
     else g.roomDark = want > g.roomDark ? Math.min(want, g.roomDark + step) : Math.max(want, g.roomDark - step);
@@ -375,10 +395,11 @@ export default {
           const r = { e, t: 0, posed: 0 };
           W.addInteract('lever', e.x, e.z, { y: e.y, r: 1.6, h: 1.3, ent: e, dng: true, lever: r });
           levers.push(r);
+        } else if (e.glyph === '?' && e.say) {
+          // its board hangs 1.85 m up: a level look finds it, from its front
+          W.addInteract('sign', e.x, e.z, { y: e.y, r: 1.8, h: 2.3, tall: [1.1, 2.1, 0.45], rot: propRot(c, e), lines: [text(e.say)], dng: true });
         } else if (CHEST[e.glyph]) {
-          const room = c.rooms.find((r) => r.id === e.room);
-          // faced like the kit's model (js/props-interior.js layoutDungeon): toward its room's centre, a quarter turn
-          const rot = room ? Math.round(Math.atan2(room.centre.x - e.x, room.centre.z - e.z) / (Math.PI / 2)) * (Math.PI / 2) : 0;
+          const rot = propRot(c, e);   // (faced like the kit's model: js/props-interior.js layoutDungeon)
           let kind = CHEST[e.glyph];
           if (kind === 'treasure' && !items.item(e.item)) kind = 'gems';   // a `$` naming no known item: its gems
           const ch = { id: id + ':' + e.id, x: e.x, z: e.z, y: e.y, rot, kind, amount: e.gems ?? 40, ent: e, dng: true, posed: null };
@@ -408,7 +429,7 @@ export default {
     for (const r of P.levers) { r.t = 0; r.posed = 0; }
     for (const b of P.blocks) { b.px = b.e.x; b.pz = b.e.z; b.ps = 1; }   // (a new kit: drawn at their start tiles)
     // S-052b: this visit's waves (room id → { plan, wave, queue, alive }) and the rooms they cleared
-    return { ...P, forced: new Map(), cleared: new Set(), waves: new Map(), lean: { b: null, dir: null, t: 0 }, snap: true };
+    return { ...P, forced: new Map(), cleared: new Set(), waves: new Map(), lean: { b: null, dir: null, t: 0, told: false }, snap: true };
   },
   /** S-057: a thing Pip kindles with the Lantern (js/tools/lantern.js game.kindle): the interactable of lantern or glowbud
    *  door entity e, aimed at anywhere from `tall[0]` to `tall[1]` m up over (x, z), tall[2] m round. name / no: text ids */
@@ -488,7 +509,7 @@ export default {
       const l = c.ents[id];
       if (!l) continue;
       const m = wallMount(c, l), dx = m.x - sw.x, dz = m.z - sw.z, n = Math.max(2, Math.ceil(Math.hypot(dx, dz) / 0.5)), pts = [];
-      for (let i = 0; i <= n; i++) { const x = sw.x + (dx * i) / n, z = sw.z + (dz * i) / n; pts.push([x, W.hAt(x, z) + 0.03, z]); }
+      for (let i = 0; i <= n; i++) { const x = sw.x + (dx * i) / n, z = sw.z + (dz * i) / n; pts.push([x, (W.hazard(x, z) ? W.rimY(x, z) : W.hAt(x, z)) + 0.03, z]); }   // (over a trench it leaps from rim to rim)
       const mat = v.veinMat || (v.veinMat = toonMat({ glow: true, nightGlow: false, glowBase: 1 }));
       const mesh = new THREE.Mesh(new GB().tube(pts, 0.045, KIT.crystalOn, { tseg: n * 2, rs: 5, glow: 0.45, outline: false }).build().geo, mat);
       mesh.name = 'dungeonVein';
@@ -520,6 +541,7 @@ export default {
       const rid = W.dungeon.rooms[this.room].id, D0 = dstate(S, id);
       if (!(D0 && D0.rooms && D0.rooms[rid] === true)) mark(S, id, 'rooms', rid);
     }
+    this.minimap(dstate(S, id));
     this.blocks(dt, snap);
     this.switches(dt);
     // Pip's body holds a plate whenever he is in the world (a dialogue or an item-get on it keeps it down)
@@ -569,6 +591,15 @@ export default {
       if (shown && g.playing && pl.state === 'normal' && !g.ui.dlg && Math.hypot(p.x - e.x, p.z - e.z) < KEY_REACH && Math.abs(p.y - e.y) < 1.5) this.takeKey(kr);
     }
     for (const ch of P.chests) this.poseChest(ch, !!S.chests[ch.id] || !!ch._opening);
+  },
+  /** S-059: a dungeon's minimap shows what its map card does: drawn again when a room is entered or the map found */
+  minimap(D) {
+    const W = this.W, cv = W.mapCanvas;
+    if (!cv || (W.R && W.R.kind === 'interior')) return;
+    const key = Object.keys((D && D.rooms) || {}).join() + '|' + !!(D && D.map);
+    if (W._mapKey === key) return;
+    W._mapKey = key;
+    drawRooms(cv, W, D);
   },
   /** S-057: the first-person cue of a shut glowbud door (gates.js): once per approach, dist m away */
   hum(d, dist, open) {
@@ -682,7 +713,7 @@ export default {
     L.t += dt;
     if (L.t < PUSH_T - 1e-6) return;
     L.t = 0;
-    this.push(b, dir);
+    if (!this.push(b, dir) && !L.told && P.waves.size && P.waves.has(roomOfBlock(this.W, b))) { L.told = true; g.ui.toast(text('ui.dungeon.blockbusy')); }
   },
   /** push block b one tile `dir` if the shared rule lets it → did it move */
   push(b, dir) {
@@ -759,14 +790,16 @@ export default {
       this.emit(rid, true);
     }
   },
-  /** one wave enemy (s: { species, x, z }) emerges, kept to its room */
+  /** one wave enemy (s: { species, x, z, alt, roost }: wavePlan's) emerges, kept to its room; alt (S-059, a flyer's): m over the
+   *  floor where it starts; roost: it sleeps there until Pip comes near (js/ai/swooper.js) */
   spawnWave(w, s) {
     const g = this.game;
     const sp = this.recast || s.species;
     if (!ENEMY[sp]) return;
     const e = new Enemy(sp, s.x, s.z);
     e.homeRoom = w.room;
-    e.emerge();
+    if (s.alt != null && e.def.flying) { e.alt = e.altCur = s.alt; if (s.roost) { e.roost = s.alt; e.hang = 1; } }
+    if (!s.roost) e.emerge();   // (a sleeper has been there all along: no drop from above, no leaves)
     g.addEnemy(e);
     w.alive.push(e);
   },

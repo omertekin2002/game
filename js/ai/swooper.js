@@ -1,13 +1,17 @@
 // swooper (bat): flutters high and circles Pip, rises (the wind-up), then swoops through him. Bible: creatures.md#archetype-table
+// S-059, e.roost (m; a dungeon wave's, js/dungeon-mod.js): it hangs there asleep, head down and wings folded, until Pip comes
+// within roostNotice or hits it, then turns over and flutters down
 import { sfx } from '../core.js';
 import { dampAngle, rand, TAU, len2 } from '../util.js';
 import { actors as TA } from '../tune.js';
 
+const TURN = 0.3;   // s to turn over as it wakes
+
 export default {
   id: 'swooper',
   // rise: the wind-up (s); swoopSpeed (m/s) and swoopT (s): the swoop; reach: it swoops from within this (m); alt: its
-  // flying height (m); spawnEmerge: a spawn drops in from the sky
-  defaults: { rise: TA.windup.bat, swoopSpeed: 8.5, swoopT: 0.55, reach: TA.reach.bat, alt: 1.5, spawnEmerge: 'sky' },
+  // flying height (m); roostNotice: how near Pip wakes a sleeping one (m); spawnEmerge: a spawn drops in from the sky
+  defaults: { rise: TA.windup.bat, swoopSpeed: 8.5, swoopT: 0.55, reach: TA.reach.bat, alt: 1.5, roostNotice: 4.5, spawnEmerge: 'sky' },
   attack: { wind: 'rise', states: ['rise', 'swoop'], kind: 'lunge' },
   glint: [0, 0.05, 0.24],
   hurtY: [-0.3, 0.38],
@@ -16,6 +20,9 @@ export default {
     const { pl, d, toP, active, ready } = ctx, P = e.p;
     let mx = 0, mz = 0;
     e.ph += dt;
+    if (e.roost != null && e.noticed) e.roost = null;
+    e.hang = Math.max(0, Math.min(1, (e.hang || 0) + (e.roost != null ? 1 : -dt / TURN)));
+    if (e.roost != null) { e.alt = e.roost; return; }   // (ctx.mx, mz stay 0: it hangs still)
     if (e.state === 'idle') {
       if (active) {
         e.orbitA = (e.orbitA ?? toP + Math.PI) + dt * 0.9;
@@ -48,17 +55,19 @@ export default {
     ctx.mx = mx; ctx.mz = mz;
   },
   render(e, alpha, time, k) {
-    const n = k.n, folded = e.state === 'rise';
+    const asleep = e.roost != null, n = k.n, folded = e.state === 'rise';   // (asleep: the wings drawn together over its feet, up on the root it hangs from)
+    e.root.rotation.z = (e.hang || 0) * Math.PI;
     const f = e.state === 'swoop' ? 22 : 14;
     if (n.wingL) {
       // wings fold back during the rise (a dart-shaped silhouette), flap hard in the swoop
-      n.wingL.rotation.z = folded ? 1.25 + Math.sin(time * 30) * 0.08 : Math.sin(time * f + e.ph) * 0.9;
-      n.wingR.rotation.z = folded ? -1.25 - Math.sin(time * 30) * 0.08 : -Math.sin(time * f + e.ph) * 0.9;
+      n.wingL.rotation.z = asleep ? -1.35 : folded ? 1.25 + Math.sin(time * 30) * 0.08 : Math.sin(time * f + e.ph) * 0.9;
+      n.wingR.rotation.z = asleep ? 1.35 : folded ? -1.25 - Math.sin(time * 30) * 0.08 : -Math.sin(time * f + e.ph) * 0.9;
     }
     if (n.body) n.body.rotation.x = e.state === 'swoop' ? 0.6 : folded ? -0.35 * k.wind : 0.1;
   },
   hooks: {
     windup: (e) => e.p.rise,
+    noticeRange: (e) => (e.roost != null ? e.p.roostNotice : null),
     onWind: (e) => { e.waitT = 0; },
     hurtsOnContact: (e, s) => s === 'swoop',
     // a hit breaks off the attack

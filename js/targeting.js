@@ -49,7 +49,7 @@ const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3
 /** signs are read (from the viewer's side) and chests opened (from Pip's side) from the front hemisphere only: a chest's
  *  lid hinges at its back, so opened from behind it swings up into the FP eye and hides the reward */
 function frontOk(c, x, z) {
-  const r = c.kind === 'sign' ? (c.o.prop ? c.o.prop.rot || 0 : null) : c.kind === 'chest' ? c.o.chest.rot : null;
+  const r = c.kind === 'sign' ? (c.o.prop ? c.o.prop.rot || 0 : c.o.rot ?? null) : c.kind === 'chest' ? c.o.chest.rot : null;
   if (r == null) return true;
   return (x - c.px) * Math.sin(r) + (z - c.pz) * Math.cos(r) >= 0;
 }

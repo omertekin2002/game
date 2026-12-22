@@ -52,4 +52,10 @@ export default {
   'ht.act-sledding.board.a': 'Lean into the bends so you miss no gate, and press {dash} on the way down for a push.',
   'ht.act-sledding.proud.n': 'He only ever pushes off once between two gates.',
   'ht.act-sledding.proud.a': 'Go through all eight gates and press {dash} again as soon as each push fades.',
+
+  // Under the Roots' own hints (dungeons.md #d1, S-059: js/dungeon-hints.js)
+  'ht.under_roots.1.n': 'That little crystal up on the root looks like it wants a bonk.',
+  'ht.under_roots.1.a': 'Hop onto the raised root in the Drip Hall and swing at the crystal. Both lanterns light and the bud door opens.',
+  'ht.under_roots.2.n': 'The square plate only listens to stone.',
+  'ht.under_roots.2.a': 'Push the carved block in the Rolled Tunnel south three times, onto the square plate. A key pops up beside it.',
 };

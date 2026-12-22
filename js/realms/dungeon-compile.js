@@ -34,12 +34,17 @@
 //    Its entity has `lit: [lantern ids]` and / or `lanternOnly: true`. It opens once all its lanterns are lit (budWhen;
 //    never by them when `lanternOnly`), or for good when Pip kindles it with the Lantern from a neighbouring tile
 //    (`kindle`, a safe move, as for an `l`). A torch `t` in a dark room lights it for a ghost wave like a lit lantern.
+//  S-059, for every dungeon: `data.size` keeps the realm's grid (m) while the map grows; an `X` may have its own way out
+//    (`to`, `name`, `verb`, `portal`, `needs`, `done`: js/realms/recipes/dungeon.js); a sign `?` is solid, and its `say` is
+//    what it reads; a wave's `at` may be a list of the room's own tiles, with `alt` (m over the floor, for a flyer) and
+//    `roost` (it sleeps there); a room's `echo` is [s, dB]; a `$` naming a tool item gives the solver its ability.
 import { ENEMY } from '../data.js';
+import { abilityOf } from '../abilities.js';
 
 export const TILE = 2, MARGIN = 8, WALL_H = 3.2, STEP = 0.3, PIT_DEPTH = 4, CEIL = 5, CAP = 200000, LAMP_Y = 2;
 export const VOID = 0, WALL = 1, FLOOR = 2, GAP = 3, SOLID = 4, DOOR = 5;
 const BASE = '# .123456789_~w=@XODLBkK$c&%H+*pPbstlreM^I?!', TERRAIN = '.123456789_~w=', DOORS = 'XODLB';
-const CHESTS = 'c&%K$H', PICKUPS = '+*', SOLIDS = 'Isr!' + CHESTS + PICKUPS;
+const CHESTS = 'c&%K$H', PICKUPS = '+*', SOLIDS = 'Isr!?' + CHESTS + PICKUPS;
 const KIND = { '@': 'entry', X: 'exit', O: 'arch', D: 'door', L: 'locked', B: 'bossdoor', k: 'key', K: 'rootkey',
   $: 'treasure', c: 'gems', '&': 'map', '%': 'chime', H: 'heart', '+': 'petal', '*': 'gembag', p: 'plate', P: 'holdplate',
   b: 'block', s: 'switch', t: 'torch', l: 'lantern', r: 'lever', e: 'spawn', M: 'boss', '^': 'warp', I: 'pillar',
@@ -133,7 +138,8 @@ export function compile(data) {
   for (const L of levels) ext = Math.max(ext, (L.ax + L.w) * TILE, (L.az + L.h) * TILE);
   const raw = Math.ceil((ext + 2 * MARGIN) / 2) * 2;
   if (raw > 192) throw fail([`${id}: grid ${raw} m over 192`]);
-  const size = Math.max(48, raw), TW = size / TILE, N = TW * TW, half = size / 2;
+  if (data.size != null && !(Number.isInteger(data.size) && data.size % 2 === 0 && data.size >= raw && data.size <= 192)) throw fail([`${id}: size ${data.size} must be an even number of metres from ${raw} (the map) to 192`]);
+  const size = Math.max(48, data.size ?? raw), TW = size / TILE, N = TW * TW, half = size / 2;
   const T = { w: TW, g: new Uint8Array(N).fill(32), cls: new Uint8Array(N), dig: new Int8Array(N), y: new Float32Array(N),
     room: new Int16Array(N).fill(-1), lv: new Int16Array(N).fill(-1), col: new Int16Array(N), row: new Int16Array(N) };
   const wx = (t) => (t % TW) * TILE + 1 - half, wz = (t) => Math.floor(t / TW) * TILE + 1 - half;
@@ -198,7 +204,7 @@ export function compile(data) {
     }
     if (found.join() !== R.box.join()) errs.push(`${id}: room ${R.id} box [${R.box.join(',')}] does not match its tiles (found [${found.join(',')}])`);
     const x = (bc + L.ax) * TILE + MARGIN - half + bw, z = (br + L.az) * TILE + MARGIN - half + bh;
-    return { id: R.id, name: R.name || R.id, level: R.level, box: R.box, cells: reg ? reg.tiles : [], dark: !!R.dark, ceil: R.ceil ?? CEIL,
+    return { id: R.id, name: R.name || R.id, level: R.level, box: R.box, cells: reg ? reg.tiles : [], dark: !!R.dark, ceil: R.ceil ?? CEIL, ...(R.echo ? { echo: R.echo } : {}),
       centre: { x, z }, _y: L.base + (R.ceil ?? CEIL), _hx: bw, _hz: bh };
   });
   for (const reg of regions) if (reg.room == null) errs.push(`${id}: tiles at ${at(reg.tiles[0])} belong to no room`);
@@ -220,6 +226,7 @@ export function compile(data) {
     if (!kindOf(g)) warnings.push(`${id}: ${eid} glyph '${g}' has no solver rule; treated as ${T.cls[t] === DOOR ? 'a closed door' : 'floor'}`);
   }
   for (const k of [...Object.keys(ents0), ...Object.keys(data.chests || {})]) if (!ents[k]) errs.push(`${id}: ${k} is named in the data but is not on the map`);
+  for (const R of data.rooms || []) if (R.echo && !(Array.isArray(R.echo) && R.echo.length === 2 && R.echo[0] > 0 && R.echo[0] <= 1 && R.echo[1] <= 0)) errs.push(`${id}: room ${R.id} echo must be [seconds up to 1, dB up to 0]`);
   for (const [eid, e] of Object.entries(ents)) {
     if (e.glyph === 'D' && e.when == null) warnings.push(`${id}: ${eid} has no condition; it is always open`);
     for (const [kind, arg] of atoms(e.when)) {
@@ -245,10 +252,20 @@ export function compile(data) {
     // a stair to another realm is a hole in the floor: used from the tiles beside it, never stood on
     for (const e of Object.values(ents)) if (e.glyph === '^' && e.to) { e.kind = 'stair'; T.cls[e.t] = SOLID; }
   }
+  /** S-059: tile [col, row] (the room's level's own) of a wave with `at: [[col, row], …]` → its point: on the room's floor, or
+   *  over its pit for a flyer */
+  const wavePoint = (room, ri, w, p) => {
+    const L = ri >= 0 && levels.find((l) => l.name === rooms[ri].level), t = L && Array.isArray(p) ? (p[1] + L.az + 4) * TW + p[0] + L.ax + 4 : -1;
+    const ok = t >= 0 && T.room[t] === ri && (T.cls[t] === FLOOR || (T.cls[t] === GAP && !!ENEMY[w.species]?.flying));
+    if (!ok) { errs.push(`${id}: spawns ${room} wave ${w.wave ?? 1} (${w.species}) cannot start at (${p})`); return null; }
+    return { x: wx(t), z: wz(t) };
+  };
   const waves = {};
   for (const [room, list0] of Object.entries(data.spawns || {})) {
     if (!rooms.some((R) => R.id === room)) errs.push(`${id}: spawns name unknown room ${room}`);
-    waves[room] = list0.map((w) => ({ ...w, points: Object.values(ents).filter((e) => e.room === room && e.glyph === (w.at || 'e')).map((e) => ({ x: e.x, z: e.z })) }));
+    const ri = rooms.findIndex((R) => R.id === room);
+    waves[room] = list0.map((w) => ({ ...w, points: Array.isArray(w.at) ? w.at.map((p) => wavePoint(room, ri, w, p)).filter(Boolean)
+      : Object.values(ents).filter((e) => e.room === room && e.glyph === (w.at || 'e')).map((e) => ({ x: e.x, z: e.z })) }));
   }
   const entry = Object.values(ents).find((e) => e.glyph === '@');
   if (!entry) errs.push(`${id}: no entry '@'`);
@@ -348,7 +365,7 @@ export function solve(c, opts = {}) {
   for (let t = 0; t < N; t++) if (T.cls[t] === FLOOR || T.cls[t] === DOOR) { sIdx[t] = sT.length; sT.push(t); }
   const sigOf = (R) => { const w = new Uint16Array(Math.ceil(sT.length / 16)); sT.forEach((t, k) => { if (R[t]) w[k >> 4] |= 1 << (k & 15); }); return String.fromCharCode(...w); };
   const unsig = (s) => { const R = new Uint8Array(N); sT.forEach((t, k) => { if ((s.charCodeAt(k >> 4) >> (k & 15)) & 1) R[t] = 1; }); return R; };
-  const tools = (f) => new Set([...c.needsOnEntry, ...chests.filter((e, i) => e.glyph === '$' && f[oC + i] && e.tool).map((e) => e.tool)]);
+  const tools = (f) => new Set([...c.needsOnEntry, ...chests.filter((e, i) => e.glyph === '$' && f[oC + i]).map((e) => e.tool ?? abilityOf(e.item)).filter(Boolean)]);
   const held = (f) => keys.reduce((n, _, i) => n + f[i], 0) - locks.reduce((n, e, i) => n + (e.glyph === 'L' ? f[oL + i] : 0), 0);
   const rootKey = (f) => chests.some((e, i) => e.glyph === 'K' && f[oC + i]);
   const roomLit = (r, f) => !c.rooms[roomIx[r]].dark || E.some((e) => e.glyph === 't' && e.room === r) || lans.some((e, i) => e.room === r && f[ol + i]);

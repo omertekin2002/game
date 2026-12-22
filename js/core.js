@@ -17,6 +17,7 @@ function A(name, ...args) {
 export const sfx = (n, o) => A('sfx', n, o); // opts ({ x, y, z, vol, rate }) are ignored until positional audio lands
 export const music = (t) => A('music', t);
 export const musicLayer = (n) => A('layer', n);   // the music layer level 0-9 (S-010: the village theme's layers)
+export const echo = (e) => A('echo', e);            // S-059: a room's echo, [s, dB] or null (js/dungeon-mod.js)
 export const audioInit = () => A('init');
 // S-028: a realm's tracks and ambience beds (art-audio #music-format): true when stored, false (with a warning) or undefined
 export const addTrack = (name, def) => A('addTrack', name, def);

@@ -2373,3 +2373,5 @@ file without touching anything else.
     realm's, since every interior plays it.
 31. **The Nook's own bed** (2026-12-22, S-056a): `nook_room`, registered by its realm (`REALMS.nook.beds`), with a new one-shot
     `ambCreak` for atlas-home's soft creaks. The music stays the shared `nook` track.
+32. **Room beds** (2026-12-23, S-059): a region whose `ambient` names a bed plays it. Before, the game asked for a bed of the
+    region's own id, so `nook` and `nook_room` were never heard.

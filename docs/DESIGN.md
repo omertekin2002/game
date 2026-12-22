@@ -478,7 +478,7 @@ Great Tree's north side: `Enter · Pip's Nook`. Inside is Pip's own room, all ro
 sleepy. Too much to do."), a desk, an empty cabinet, hooks and frames waiting for what he will bring home, two knot-hole
 windows on the Woods path (one painting by day, one by night) and glowroot lights. A door leads on to the Keepsake Hollow,
 shut until he has the Lantern (`Look · Door`: "Shut tight, and so dark behind it. I'll come back when I have a light."), and
-a stair goes down to Under the Roots; its lid stays on until there is somewhere to go. Before Wenna wakes there is no door
+a stair goes down to Under the Roots. Before Wenna wakes there is no door
 and nothing to notice.
 
 **The Keepsake Hollow** (S-056b) has a shelf for each of the eleven lands, carved into the roots: four round niches over a brass
@@ -487,6 +487,15 @@ niche shows a faint dotted ring. A plaque carries its land's name only once Pip 
 offers nothing. `Look · Plaque` counts: "Starseed Isle · 2 of 4". With all four the plaque lights up as he walks in, and
 `Read · Plaque` shows the land's fifth line on letter paper; Starseed Isle's is "Something kept awake, something carried up,
 something written down, something planted. That is how a home is kept."
+
+**Under the Roots** (S-059: rooms 1-5 of the first dungeon; built, not yet open to players). The stair in the Nook goes down to a
+warm root cellar. The Root Stair has a sign ("Lanterns by the Lamplighters. If one goes out, please light it again."). In the
+Drip Hall two Dozy Bats sleep head down until Pip comes near, and a crystal stands on a raised root: hop up, swing, and two
+lanterns light and the bud door between them opens. In the Rolled Tunnel two Jelly Slimes come first; then the carved block goes
+south three times onto the square plate and a small key pops up. The key opens the Echo Gallery, where every sound comes back
+once: a crystal on each side of a one-tile trench lights the three lanterns of the last door. Behind it, in the Bud Chamber,
+the big chest holds the **Glowbud Lantern**. Falling in the trench costs nothing. Ask the Tree has a nudge and an answer for the
+crystal and for the plate. The minimap and the map card show the rooms Pip has been in, all of them with the dungeon map.
 
 ## 12. Atmosphere and sound
 

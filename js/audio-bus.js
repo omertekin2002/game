@@ -96,7 +96,7 @@ export function bindAudio(game) {
   });
   on(EV.BOSS_INTRO, () => go('bossIntro', 'bossIntro'));
   on(EV.FIGHT_END, () => stopRings());
-  on(EV.REGION, (p) => { S.regionId = p.id; call('ambience', p.id, { night: night() }); });
+  on(EV.REGION, (p) => { S.regionId = bedOf(game, p.id); call('ambience', S.regionId, { night: night() }); });
   on(EV.MODAL, (p) => call('duck', p.modal === 'dlg' ? 0.45 : p.modal === 'shop' ? 0.7 : 1));
   // the title silences everything; the cached heartbeat level goes with it, so a Continue at low hp starts it again
   on(EV.TITLE, () => { call('ambience', null); call('heartbeat', 0); S.heart = 0; call('duck', 1); stopRings(); S.regionId = null; });
@@ -105,6 +105,12 @@ export function bindAudio(game) {
   const vols = () => call('setVolumes', { music: settings.get('musicVol'), sfx: settings.get('sfxVol'), amb: settings.get('ambVol') });
   vols();
   for (const k of ['musicVol', 'sfxVol', 'ambVol']) S.offs.push(settings.on(k, vols));
+}
+/** the bed region `id` plays: the one its row names (`ambient`: a room's, S-054, S-059), else its own id's (home's regions, whose
+ *  `ambient` is what drifts in the air) */
+function bedOf(game, id) {
+  const R = (game.regions || []).find((r) => r.id === id), A = G.audio;
+  return R && R.ambient && A && Array.isArray(A.beds) && A.beds.includes(R.ambient) ? R.ambient : id;
 }
 function stopRings() { for (const q of S.rings) q.em.stop(); S.rings = []; }
 function night() { const s = G.sky; return s && Number.isFinite(s.night) ? s.night : 0; }

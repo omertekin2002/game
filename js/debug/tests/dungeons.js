@@ -71,6 +71,7 @@
 //     cameras and walking  both cameras stay in the two rooms, no sconce hangs in front of the third-person one; Pip walks into no piece, nor into the stair's well
 //   The Keepsake Hollow (S-056b): home's shelf with two keepsakes and two dotted rings, its count; all four: the plaque lights as
 //     he steps in and reads its fifth line; every other plaque blank and silent; the painted windows by day and night
+//   Under the Roots (S-059): js/debug/tests/under-roots.js
 import * as THREE from 'three';
 import { shapeDist } from '../../world-collide.js';
 import { t as text } from '../../text/index.js';
@@ -86,6 +87,7 @@ import { MAP_ROOM, MAP_WALL } from '../../dungeon-puzzle.js';
 import { DOOR_PORTALS, fillDoorPortals, portalState } from '../../portals.js';
 import { trySpawnEnemy } from '../../spawn.js';
 import { store } from '../../core.js';
+import underRoots from './under-roots.js';
 
 const ID = 'sandbox_dungeon', HOUSE = 'sandbox_cottage', D2R = Math.PI / 180;
 const _m = new THREE.Matrix4();
@@ -1125,6 +1127,7 @@ export default function register(suite) {
       if (A && !A.stub) {
         t.eq(A.track(), 'nook', 'the interior track');
         t.eq(W.regions[0].ambient, 'nook', 'the interior bed');
+        t.eq(A.info().bed, 'nook', 'and it plays');   // (S-059: the region's own id was asked for, and no bed has that name)
         t.ok(A.beds.includes('nook') && A.check('nook').length === 0, 'both are in js/audio.js');
       }
       // under a roof at night: no fireflies, and none of the bloomed village's petals
@@ -1640,5 +1643,6 @@ export default function register(suite) {
         t.eq(late.map.offset.x, 0, 'and day again');
       }
     }],
-  ], { desc: 'S-050 dungeon realms: enter and leave sandbox_dungeon, the room camera, the interior far plane and fog, dizzy at the entrance, pits, the dark room\'s floor; S-051: the kit\'s budget and its warm-up; S-052: keys, locked and boss doors, the chests, plates and Continue; S-052b: waves, the map card, the item-get portraits; S-053: switches, push-blocks, the lever, the whole map solved; S-054: the test cottage, its doors, clock, windows and cameras; S-056a: the root door and Pip\'s Nook', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
+    ...underRoots,   // S-059
+  ], { desc: 'S-050 dungeon realms: enter and leave sandbox_dungeon, the room camera, the interior far plane and fog, dizzy at the entrance, pits, the dark room\'s floor; S-051: the kit\'s budget and its warm-up; S-052: keys, locked and boss doors, the chests, plates and Continue; S-052b: waves, the map card, the item-get portraits; S-053: switches, push-blocks, the lever, the whole map solved; S-054: the test cottage, its doors, clock, windows and cameras; S-056a: the root door and Pip\'s Nook; S-059: Under the Roots', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
 }

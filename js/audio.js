@@ -15,6 +15,8 @@
  *   G.audio.heartbeat(k, o?)            low-health beat (0 = off; 0..1 = how urgent, still soft) on the HUD's wall-clock
  *                                       beat: o = { period (s, TUNE.hud.beat), lead (fraction of a period) }
  *   G.audio.duck(k)                     music gain multiplier, eased (dialogue ducking)
+ *   G.audio.echo([s, dB] | null)        S-059: every sound and the ambience heard once more, s later and dB quieter (one
+ *                                       room's `echo`, js/dungeon-mod.js); null: none. Never the music
  *   G.audio.claim(names) / defer(names) event layer: claimed names drop direct calls; deferred ones wait for this task
  *   G.audio.config(o) / setVolumes({ music, sfx, amb })   TUNE.actors.audio / settings multipliers (0..1)
  *   G.audio.layer(n?)                   music layer level 0-9 (a track's `layers` parts play while level ≥ their minLevel),
@@ -41,7 +43,7 @@
   if (/[?&]noaudio=1/.test((root.location && root.location.search) || '')) {
     root.G.audio = {
       init: function () { return false; }, sfx: noop, play: noop, music: noop, listener: noop, place: function () { return null; },
-      emitter: function () { return DEAD; }, ambience: noop, heartbeat: noop, duck: noop, claim: noop, defer: noop, config: noop,
+      emitter: function () { return DEAD; }, ambience: noop, heartbeat: noop, duck: noop, echo: noop, claim: noop, defer: noop, config: noop,
       setVolumes: noop, setMuted: function (m) { return !!m; }, toggleMute: function () { return false; }, setMusicVolume: noop, layer: function () { return 0; },
       setSfxVolume: noop, muted: false, current: null, ready: false, tracks: [], beds: [], sfxNames: [], stub: true,
       addTrack: function () { return false; }, addAmbience: function () { return false; }, track: function () { return null; },
@@ -60,6 +62,7 @@
   var ctx = null, offline = false;
   var master = null, comp = null, lim = null, musicBus = null, duckG = null, sfxBus = null, ambBus = null;
   var mRevIn = null, sRevIn = null, mSend = null, sSend = null;   // reverb sends (into the one shared convolver)
+  var echoD = null, echoG = null, echoNow = null;                 // S-059: the echo's delay and gain, [s, dB] or null
   var noiseBuf = null;
   var timer = null;
   var cur = null;                 // current music instance
@@ -207,7 +210,7 @@
   }
 
   /** the whole bus graph on context c: music → duck → comp, sfx → comp, ambience → comp, comp → master → limiter */
-  function makeGraph(c, live) {
+  function makeGraph(c, live, echo) {
     var g = {};
     g.master = c.createGain(); g.master.gain.value = live && muted ? 0 : 1;
     g.comp = c.createDynamicsCompressor();
@@ -222,6 +225,9 @@
     g.ambBus = c.createGain(); g.ambBus.gain.value = AMB_VOL * volK.amb;
     g.musicBus.connect(g.duckG); g.duckG.connect(g.comp); g.sfxBus.connect(g.comp); g.ambBus.connect(g.comp);
     g.comp.connect(g.master); g.master.connect(g.lim); g.lim.connect(c.destination);
+    g.echoD = c.createDelay(1); g.echoG = c.createGain();      // one copy, no feedback (echo())
+    g.echoD.delayTime.value = echo ? echo[0] : 0.25; g.echoG.gain.value = echo ? Math.pow(10, echo[1] / 20) : 0;
+    g.sfxBus.connect(g.echoD); g.ambBus.connect(g.echoD); g.echoD.connect(g.echoG); g.echoG.connect(g.comp);
     var sr = c.sampleRate;
     g.noiseBuf = c.createBuffer(1, sr * 2, sr);
     var nd = g.noiseBuf.getChannelData(0);
@@ -243,9 +249,10 @@
   function useGraph(c, g) {
     ctx = c; master = g.master; comp = g.comp; lim = g.lim; musicBus = g.musicBus; duckG = g.duckG; sfxBus = g.sfxBus;
     ambBus = g.ambBus; mRevIn = g.mRevIn; sRevIn = g.sRevIn; mSend = g.mSend; sSend = g.sSend; noiseBuf = g.noiseBuf;
+    echoD = g.echoD; echoG = g.echoG;
   }
   function graphNow() {
-    return { ctx: ctx, g: { master: master, comp: comp, lim: lim, musicBus: musicBus, duckG: duckG, sfxBus: sfxBus, ambBus: ambBus, mRevIn: mRevIn, sRevIn: sRevIn, mSend: mSend, sSend: sSend, noiseBuf: noiseBuf } };
+    return { ctx: ctx, g: { master: master, comp: comp, lim: lim, musicBus: musicBus, duckG: duckG, sfxBus: sfxBus, ambBus: ambBus, mRevIn: mRevIn, sRevIn: sRevIn, mSend: mSend, sSend: sSend, noiseBuf: noiseBuf, echoD: echoD, echoG: echoG } };
   }
 
   function build() {
@@ -253,7 +260,7 @@
     if (!AC) return false;
     var c;
     try { c = new AC({ latencyHint: 'interactive' }); } catch (e) { c = new AC(); }
-    useGraph(c, makeGraph(c, true));
+    useGraph(c, makeGraph(c, true, echoNow));
     return true;
   }
 
@@ -979,6 +986,18 @@
     try { if (ctx) { duckG.gain.setTargetAtTime(duckK, ctx.currentTime, 0.25); sendLevels(ctx.currentTime, 0.25); } } catch (e) { /* ignore */ }
     return duckK;
   }
+  /** S-059: every sound and the ambience play once more, e[0] s later and e[1] dB quieter (null: no echo) → what is set */
+  function echo(e) {
+    if (e === undefined) return echoNow;
+    echoNow = Array.isArray(e) && fin(e[0]) && fin(e[1]) ? [clamp(e[0], 0.02, 1), Math.min(0, e[1])] : null;
+    try {
+      if (ctx) {
+        if (echoNow) echoD.delayTime.setValueAtTime(echoNow[0], ctx.currentTime);
+        echoG.gain.setTargetAtTime(echoNow ? Math.pow(10, echoNow[1] / 20) : 0, ctx.currentTime, 0.06);
+      }
+    } catch (x) { /* ignore */ }
+    return echoNow;
+  }
   function listener(x, y, z, yaw) {
     if (!fin(x) || !fin(z)) return;
     lis.x = x; lis.y = fin(y) ? y : lis.y; lis.z = z; if (fin(yaw)) lis.yaw = yaw; lis.set = true;
@@ -1002,8 +1021,9 @@
   }
 
   /* --------------------------------------------- offline render (tests: levels) */
-  function analyze(buf) {
+  function analyze(buf, win) {
     var L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
+    if (win) { L = L.subarray(Math.floor(win[0] * buf.sampleRate), Math.floor(win[1] * buf.sampleRate)); R = R.subarray(Math.floor(win[0] * buf.sampleRate), Math.floor(win[1] * buf.sampleRate)); }
     var peak = 0, sl = 0, sr = 0, hp = 0, prev = 0, eHi = 0, eAll = 0, n = L.length;
     var a = Math.exp(-2 * Math.PI * 3000 / buf.sampleRate);   // one-pole high-pass at 3 kHz
     for (var i = 0; i < n; i++) {
@@ -1018,7 +1038,8 @@
     return { peak: f6(peak), peakDb: +(20 * Math.log10(Math.max(1e-9, peak))).toFixed(2), rmsL: f6(Math.sqrt(sl / n)), rmsR: f6(Math.sqrt(sr / n)), hf: eAll > 0 ? f6(eHi / eAll) : 0, sec: +(n / buf.sampleRate).toFixed(3) };
   }
   /** render sounds into an OfflineAudioContext through the real bus graph (compressor + limiter): what = name or
-   *  [[name, o], …] played together; R = { sec = 1.5, sr = 44100, listener: { x, y, z, yaw } } */
+   *  [[name, o], …] played together; R = { sec = 1.5, sr = 44100, listener: { x, y, z, yaw }, echo: [s, dB], win: [s, s]
+   *  (measure only this part) } */
   function render(what, o, R) {
     R = R || {};
     var OAC = root.OfflineAudioContext || root.webkitOfflineAudioContext;
@@ -1028,7 +1049,7 @@
     var oc, ok = 0;
     try {
       oc = new OAC(2, Math.ceil((R.sr || 44100) * (R.sec || 1.5)), R.sr || 44100);
-      useGraph(oc, makeGraph(oc, false));
+      useGraph(oc, makeGraph(oc, false, R.echo));
       offline = true; live = {}; lastT = {}; liveAll = [];
       if (R.listener) lis = { x: R.listener.x || 0, y: R.listener.y || 0, z: R.listener.z || 0, yaw: R.listener.yaw || 0, set: true };
       if (R.bed) startBed(R.bed);                      // an ambience bed's noise layers (tests: its level)
@@ -1039,7 +1060,7 @@
       for (k in sCfg) CFG[k] = sCfg[k];
     }
     if (!oc || ok < 0) return Promise.resolve(null);
-    return oc.startRendering().then(function (buf) { var r = analyze(buf); r.played = ok; return r; }, function () { return null; });
+    return oc.startRendering().then(function (buf) { var r = analyze(buf, R.win); r.played = ok; return r; }, function () { return null; });
   }
 
   /* ---------------------------------------------------------- music: voices */
@@ -1324,6 +1345,19 @@
       bass: { pat: 'r . . . f . . .', voice: 'bassSoft', vol: 0.7 },
       comp: { pat: '. 3 . 2 . 3 . 4', voice: 'glock', vol: 0.25, oct: 1 },
       pad: { voice: 'pad', vol: 0.45 }, sparkle: true
+    },
+    under_roots: {   // S-059: the first dungeon (art-audio.md #track-data)
+      bpm: 70, bpb: 4, sp: 8, swing: 0, rev: 0.5, delay: { beats: 1.5, fb: 0.4, mix: 0.3 },
+      chords: 'Em C Am B Em G Am B',
+      melody: [
+        'E5:3 G5:1 B5:4', 'C6:2 B5:2 G5:4', 'A5:3 C6:1 E6:4', 'D#6:4 B5:2 -:2',
+        'G5:2 B5:2 E6:4', 'D6:3 B5:1 G5:4', 'C6:2 A5:2 E5:4', 'F#5:4 D#5:2 -:2'
+      ],
+      lead: 'bell', leadVol: 0.8,
+      bass: { pat: 'r . . . . . . .', voice: 'bassSoft', vol: 0.75 },
+      comp: { pat: '1 . . 3 . . 2 .', voice: 'harp', vol: 0.3, oct: 1 },
+      pad: { voice: 'pad', vol: 0.8 },
+      perc: [{ pat: 'd . . . . . d .', vol: 0.3 }], sparkle: false
     },
     ending: {
       bpm: 92, bpb: 4, sp: 8, swing: 0, rev: 0.4,
@@ -1848,7 +1882,7 @@
     try { if (ctx) { var now = ctx.currentTime; for (var i = 0; i < liveAll.length; i++) if (liveAll[i] > now) lv++; } } catch (e) { /* ignore */ }
     return {
       state: ctx ? ctx.state : 'none', now: ctx ? ctx.currentTime : null, listener: { x: +lis.x.toFixed(3), y: +lis.y.toFixed(3), z: +lis.z.toFixed(3), yaw: +lis.yaw.toFixed(4), set: lis.set },
-      voices: lv, emitters: emitters.length, bed: bedId, night: night, dim: dimOn, duck: duckK, duckGain: duckG ? +duckG.gain.value.toFixed(3) : null,
+      voices: lv, emitters: emitters.length, bed: bedId, night: night, dim: dimOn, echo: echoNow, duck: duckK, duckGain: duckG ? +duckG.gain.value.toFixed(3) : null,
       heart: hbK, heartBeat: { period: hbPer, lead: hbLead, last: hbLog.slice() }, layer: level, playingLayer: cur ? cur.level : null, volumes: { music: volK.music, sfx: volK.sfx, amb: volK.amb }, muted: muted, music: cur ? cur.name : (wanted || null), cfg: CFG
     };
   }
@@ -1865,6 +1899,7 @@
     ambience: ambience,
     heartbeat: heartbeat,
     duck: duck,
+    echo: function (e) { try { return echo(e); } catch (x) { return null; } },
     claim: function (n) { try { claim([].concat(n)); } catch (e) { /* ignore */ } },
     defer: function (n) { try { defer([].concat(n)); } catch (e) { /* ignore */ } },
     config: config,

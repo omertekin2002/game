@@ -30,8 +30,8 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { toonMat, outlineMat, outlineGeometry } from './toon.js';
 import { perf as TP } from './tune.js';
 import { Assets, makeModel } from './assets.js';
-import { WALL, DOOR, FLOOR, TILE, WALL_H } from './realms/dungeon-compile.js';
-import { wallMount, wallFace } from './realms/recipes/dungeon.js';
+import { WALL, DOOR, FLOOR, GAP, TILE, WALL_H } from './realms/dungeon-compile.js';
+import { wallMount, wallFace, propRot } from './realms/recipes/dungeon.js';
 
 /** the kit's own colours (art-audio.md #dungeon-kit, the ART BRIEF): wood, iron, brass and the glow colours */
 export const KIT = {
@@ -310,6 +310,18 @@ addPieces({
   bud_petal: { size: [1.3, BUD.h, 1.0], tris: 32, occ: true, build: () => { const o = parts(); budPetal(o.prop, 0); return o; } },
   bud_root: { size: [1.8, 2.5, 1.0], tris: 40, occ: true, build: () => { const o = parts(); budRoot(o.prop); return o; } },
 });
+/** S-059: the edge of a raised floor that takes a hop (2 digits or more): three gnarled roots lying along it, over the heightfield's
+ *  slope, which nobody can walk up. Its origin is the middle of the edge on the lower floor, +z toward it; LEDGE_H high */
+export const LEDGE_H = 0.6;
+export function ledgeParts(P) {
+  const o = parts(), c = mix(P.rock, P.trim, 0.75);
+  for (const [y, z, r, w] of [[0.44, 0.17, 0.19, 1], [0.27, 0.46, 0.18, -1], [0.08, 0.74, 0.15, 1]]) {
+    const at = new THREE.CatmullRomCurve3([[-1.45, y - 0.16, z - 0.05], [-0.7, y, z + 0.04 * w], [0.1, y + 0.02, z - 0.04 * w], [0.8, y - 0.01, z + 0.03 * w], [1.45, y - 0.16, z - 0.05]].map((p) => new THREE.Vector3(...p)));
+    o.prop.add(new THREE.TubeGeometry(at, 6, r, 5, false), c);
+  }
+  return o;
+}
+addPieces({ ledge: { size: [2.9, 0.65, 0.9], tris: 180, occ: true, build: ledgeParts } });
 /** the petals' and roots' placements of glowbud door placement p */
 function budPlaces(p) {
   const s = Math.sin(p.rot || 0), c = Math.cos(p.rot || 0);
@@ -548,7 +560,7 @@ export function layoutDungeon(W) {
       const alongZ = isWall(t - 1) || isWall(t + 1);
       const d = room ? (alongZ ? room.centre.z - z : room.centre.x - x) : 1;
       rot = alongZ ? (d < 0 ? Math.PI : 0) : (d < 0 ? -Math.PI / 2 : Math.PI / 2);
-    } else if (room) rot = quarter(Math.atan2(room.centre.x - x, room.centre.z - z));
+    } else rot = propRot(c, e);
     for (const p of list) {
       let [piece, dy] = Array.isArray(p) ? p : [p, 0];
       if (home && piece === 'arch') piece = shell.arch;
@@ -560,6 +572,14 @@ export function layoutDungeon(W) {
   if (home) {
     for (const r of c.rooms) for (const t of r.cells) out.push({ piece: shell.ceiling, x: cx(t), y: 0, z: cz(t), rot: 0 });
     return out.concat(W.furniture);
+  }
+  // a raised floor's edges (S-059): a rise of 2 digits or more is a hop, never a walk
+  for (let t = 0; t < T.cls.length; t++) {
+    if (T.room[t] < 0 || T.cls[t] === GAP) continue;
+    for (const [u, dx, dz] of [[t - TW, 0, -1], [t + TW, 0, 1], [t - 1, -1, 0], [t + 1, 1, 0]]) {
+      if (T.room[u] !== T.room[t] || T.cls[u] === GAP || T.dig[t] - T.dig[u] < 2) continue;
+      out.push({ piece: 'ledge', x: cx(t) + dx, y: T.y[u], z: cz(t) + dz, rot: Math.atan2(dx, dz), sy: ((T.y[t] - T.y[u]) / LEDGE_H) });
+    }
   }
   // the static dressing: rubble in some room corners (plain floor between two walls), cracked floor on a few tiles
   for (let t = 0; t < T.cls.length; t++) {
@@ -787,7 +807,7 @@ export class InteriorKit {
     const im = new THREE.InstancedMesh(geo, mat, list.length);
     list.forEach((p, i) => {
       _q.setFromAxisAngle(_n.set(0, 1, 0), p.rot || 0);
-      _m.compose(_p.set(p.x, p.y, p.z), _q, _s.set(1, 1, 1));
+      _m.compose(_p.set(p.x, p.y, p.z), _q, _s.set(1, p.sy || 1, 1));
       im.setMatrixAt(i, _m);
       im.setColorAt(i, _c.setHex(0xffffff));
       if (p.id) (this.slots[p.id] || (this.slots[p.id] = [])).push({ piece: p.piece, mesh: im, i, p });

@@ -99,6 +99,7 @@ export default {
   'ui.dizzy.entrance': 'Pip woke up at the entrance.',
   'ui.dungeon.whoops': 'Whoops! Pip climbed back out.',
   // the puzzle entities (S-052, dungeons.md#entities; js/dungeon-mod.js): a door's Look line, the item-get beats
+  'ui.dungeon.blockbusy': 'Not with the critters about! See them off first.',
   'ui.dungeon.needkey': 'It needs a small key.',
   'ui.dungeon.needbig': 'A big spiral lock. It needs the Root Key.',
   'ui.dungeon.get.key.1': 'You got a small key!',

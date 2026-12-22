@@ -8,7 +8,9 @@
 //    dungeon-mod's, never region rolls); a vertex takes the room of a cell beside it.
 //  - colliders: each wall box (kind 'dwall', the camera stops at it up to the highest ceiling) and each room's ceiling
 //    (kind 'dceil', an overhead `over` box the spring arm and the FP eye stay under; never the body's).
-//  - W.spawns.entry from `@`, W.portals from each `X` (a `use` portal to data.exit, else the parent's `door` spawn),
+//  - W.spawns.entry from `@`, W.portals from each `X` (a `use` portal to data.exit, else the parent's `door` spawn; S-059: or
+//    where its own entity says, `to`, with its own `name`, `verb` and `needs`; `done: true`: going through it finishes the
+//    dungeon). The first X is `<id>:exit`, any other `<id>:<its portal, else its entity id>`,
 //    W.lamps from the torches (`t`: the 4-light pool takes the nearest; S-051: each on the face of the wall beside its
 //    tile, wallMount, where js/props-interior.js hangs its bracket), W.dungeon the compiled object, W.palette the
 //    interior light profile (dungeonPalette).
@@ -18,14 +20,19 @@ import { DUNGEON_IDS } from '../../content/registry.js';
 import { HOME_LAYERS, PALETTES, hexOf } from '../palettes.js';
 import SANDBOX_DUNGEON from '../dungeons/sandbox_dungeon.js';
 import SANDBOX_DARK from '../dungeons/sandbox_dark.js';
+import UNDER_ROOTS from '../dungeons/under_roots.js';
 
 /** dungeon data by id (REALMS[id].data names one) */
-export const DUNGEON_DATA = { sandbox_dungeon: SANDBOX_DUNGEON, sandbox_dark: SANDBOX_DARK };
+export const DUNGEON_DATA = { sandbox_dungeon: SANDBOX_DUNGEON, sandbox_dark: SANDBOX_DARK, under_roots: UNDER_ROOTS };
 
 /** the interior light profile (bible R6, R11; R10 of the M05-M08 reconciliations: dark rooms at ambient 0.22) */
 //   hemi: a room has no sky: its hemisphere is warm light from above over the stone's bounce, `full` at ambient 1 (the
 //   ambient scales it; noon outdoors is 1.45 plus a 2.6 sun, so a lit room at 0.55 reads a little under the open air)
 export const INTERIOR = { far: 120, fog: [6, 60], dark: { ambient: 0.22, fog: [2, 14] }, ambient: 0.55, blend: 0.6, hemi: { sky: 0xfff1de, full: 3 } };
+/** S-059: how far over the lower floor (m) Pip's feet must be to be on a 2-digit ledge */
+const HOP_ON = 0.12;
+/** S-059: how far under a pit's rim (m) his feet may be as he reaches it, and still land */
+const CATCH = 0.4;
 const DEFAULT_COLOURS = { stone: '#7d7468', trim: '#4f4840', accent: '#ffd36b', dark: '#1a1612' };
 
 /** the dungeon's W.palette from its data: the interior flag, the 120 m far plane, fog 6-60 m in its dark tint (one row
@@ -40,7 +47,8 @@ export function dungeonPalette(data) {
     fog: { all: [INTERIOR.fog[0], INTERIOR.fog[1], tint, 1] },
     dark: { ambient: INTERIOR.dark.ambient, fog: [INTERIOR.dark.fog[0], INTERIOR.dark.fog[1], tint, 1] },
     colours: { stone: hexOf(C.stone), trim: hexOf(C.trim), accent: hexOf(C.accent), dark: tint },
-    hemi: { sky: INTERIOR.hemi.sky, ground: hexOf(C.stone), full: INTERIOR.hemi.full },
+    // (light.fill, fillK: a colour mixed into both ends, S-059: a dungeon of dark stone or root whose walls would be black)
+    hemi: { sky: INTERIOR.hemi.sky, ground: hexOf(C.stone), full: INTERIOR.hemi.full, ...(L.fill ? { fill: hexOf(L.fill), fillK: L.fillK ?? 0.25 } : {}) },
     swatch: [C.dark, C.stone, C.trim, C.accent], sky: null, skyFixed: null, cloud: null,
     water: { deep: C.dark, shallow: C.trim, foam: C.stone }, layers: HOME_LAYERS.slice(), cliff: 'cliff', grade: null,
     music: data.music || null, ambience: {},
@@ -61,7 +69,7 @@ export class DungeonWorld extends RealmWorld {
     this.compileMs = performance.now() - t0;
     this.dry = true;   // no sea level: ground under 0 is a pit or a pool's floor, never the shallows (js/player.js groundAt)
     // (super set W.palette from REALMS[id].palette: each dungeon's palette is registered below under its data id)
-    this.regions = c.rooms.map((r) => ({ id: r.id, name: r.name, sub: '', music: null, ambient: null, enemies: [], max: 0, card: false }));
+    this.regions = c.rooms.map((r) => ({ id: r.id, name: r.name, sub: '', music: null, ambient: data.ambience || null, enemies: [], max: 0, card: false }));
   }
 
   /** generate(), with the compile counted in genMs (the budget is the whole build) */
@@ -92,13 +100,25 @@ export class DungeonWorld extends RealmWorld {
   hazard(x, z) { const c = this.cellKind(x, z); return c === CELL_PIT || c === CELL_DEEP; }
   /** the floor height round a pit or deep-water cell (it is cut PIT_DEPTH m into its level): where a flyer over it stays */
   rimY(x, z) { const t = this.tileAt(x, z); return t < 0 ? 0 : this.dungeon.tiles.y[t] + PIT_DEPTH; }
+  /** S-059: a pit is as deep at its rim as in its middle for whoever is over it (the heightfield slopes down its first metre):
+   *  Pip runs off the edge into the air, with the moment every edge gives him to still hop */
+  ground(x, z) { return this.hazard(x, z) ? this.rimY(x, z) - PIT_DEPTH : super.ground(x, z); }
+  groundFor(x, z, feetY, stand, out) {
+    if (!this.hazard(x, z)) return super.groundFor(x, z, feetY, stand, out);
+    if (out) out.on = null;
+    return this.rimY(x, z) - PIT_DEPTH;
+  }
   /** a ledge (reach rules: a rise of 2+ digits per tile is a hop or a wall): the heightfield turns the step between two
    *  floor heights into a 1 m slope across the lower cell, which Pip could walk up. On such a cell (ledgeCells) the
    *  player's walker (js/phys.js standOK) may only go where the ground is not above his feet: a drop or the end of a
-   *  hop, never a walk up. The walk and reach grids are unchanged */
+   *  hop, never a walk up. A rise of just 2 digits is a hop's (ledgeCells 2): with his feet HOP_ON m over the lower floor he
+   *  is on it, and goes on up. The walk and reach grids are unchanged */
   ledge(x, z, feetY) {
-    const k = this.cellAt(x, z);
-    return k >= 0 && this.ledgeCells[k] === 1 && this.hAt(x, z) > feetY + 0.02;
+    const k = this.cellAt(x, z), L = k < 0 ? 0 : this.ledgeCells[k];
+    // out of a pit: a hop that comes down no more than CATCH m short of the far rim still lands on it, a deeper one falls
+    if (k >= 0 && feetY < this.dungeon.cells.H[k] - CATCH) return true;
+    // (1e-4: any more and the slide walker creeps up it, a sliver a step)
+    return L > 0 && this.hAt(x, z) > feetY + 1e-4 && !(L === 2 && feetY > this.dungeon.cells.H[k] + HOP_ON);
   }
 
   /** H from the cells: each vertex the highest floor among the (up to 4) cells around it, a wall cell counting as the
@@ -125,7 +145,7 @@ export class DungeonWorld extends RealmWorld {
       const k = cj * size + ci;
       if (C.walk[k] !== 1) continue;
       const top = Math.max(H[cj * n + ci], H[cj * n + ci + 1], H[(cj + 1) * n + ci], H[(cj + 1) * n + ci + 1]);
-      if (top - C.H[k] > STEP + 0.05) this.ledgeCells[k] = 1;
+      if (top - C.H[k] > STEP + 0.05) this.ledgeCells[k] = top - C.H[k] > 2 * STEP + 0.05 ? 1 : 2;
     }
   }
   /** reg: each vertex takes the room of a cell around it (the first in reading order that has one), else room 0 */
@@ -151,12 +171,15 @@ export class DungeonWorld extends RealmWorld {
     // the exits: a `use` portal on each X tile, facing out of the room (away from the entry side); an interior's `u` door
     // (S-054) leads where its entity says
     const way = data.exit || { realm: data.parent, spawn: data.door }, REALMS = REGISTRY.realms;
+    let first = true;
     for (const x of c.exits) {
       if (c.ents[x.id].kind === 'stair') continue;   // (an interior's, js/realms/recipes/interior.js)
-      const out = this.outward(x), deck = c.ents[x.id].kind === 'deck', to = deck ? x.to : way;
+      const e = c.ents[x.id], out = this.outward(x), deck = e.kind === 'deck', to = e.to || way;
+      const pid = deck ? x.id : e.portal || (first ? 'exit' : x.id);
+      if (!deck) first = false;
       const P = Object.hasOwn(REALMS, to.realm) ? REALMS[to.realm] : null;
-      this.portals.push({ id: `${c.id}:${deck ? x.id : 'exit'}`, x: x.x, z: x.z, r: 1.4, facing: out, how: 'use', verb: 'Enter', name: P ? P.name : to.realm,
-        to: { realm: to.realm, spawn: to.spawn ?? null }, back: 'entry', needs: null, locked: null, bundle: to.realm, debug: !!R.debug });
+      this.portals.push({ id: `${c.id}:${pid}`, x: x.x, z: x.z, r: 1.4, facing: out, how: 'use', verb: e.verb || 'Enter', name: e.name || (P ? P.name : to.realm),
+        to: { realm: to.realm, spawn: to.spawn ?? null }, back: 'entry', needs: e.needs ?? null, locked: null, bundle: to.realm, debug: !!R.debug, ...(e.done ? { done: true } : {}) });
       // a camera-only stop over the X tile's outer half: the opening never shows the camera the outside
       const fx = Math.sin(out), fz = Math.cos(out), hx = Math.abs(fx) > 0.5 ? TILE / 4 : TILE / 2, hz = Math.abs(fz) > 0.5 ? TILE / 4 : TILE / 2;
       this.colliders.push({ kind: 'dexit', shape: 'obb', x: x.x + fx * TILE / 4, z: x.z + fz * TILE / 4, hx, hz, rot: 0, r: Math.hypot(hx, hz),
@@ -237,6 +260,12 @@ export function wallMount(c, e) {
   if (best) return { x: e.x - best.dx * (TILE / 2), z: e.z - best.dz * (TILE / 2), dx: best.dx, dz: best.dz };
   const l = Math.hypot(cx, cz) || 1;
   return { x: e.x, z: e.z, dx: cx / l, dz: cz / l };
+}
+/** which way a prop entity of compiled dungeon c faces (rad): its own `facing`, else its room's centre, to a quarter turn */
+export function propRot(c, e) {
+  if (e.facing != null) return e.facing;
+  const room = c.rooms.find((r) => r.id === e.room);
+  return room ? Math.round(Math.atan2(room.centre.x - e.x, room.centre.z - e.z) / (Math.PI / 2)) * (Math.PI / 2) : 0;
 }
 /** the inner face of wall tile t of compiled dungeon c (S-054: a window's card, a wall-mounted piece): the side a room is
  *  on → { x, z, dx, dz } (the point on the face, 1 m from the tile's centre, and the unit direction into the room), or

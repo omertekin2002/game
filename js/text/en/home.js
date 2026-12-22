@@ -121,6 +121,9 @@ export default {
   'home.nook.hollow': 'Shut tight, and so dark behind it. I\'ll come back when I have a light.',   // the Keepsake Hollow's door, until lanternGot
   'home.nook.plaque.home': 'Something kept awake, something carried up, something written down, something planted. That is how a home is kept.',   // Starseed Isle's fifth line (S-056b)
 
+  // ---- Under the Roots, the first dungeon (S-059)
+  'home.ur.sign.1': 'Lanterns by the Lamplighters. If one goes out, please light it again.',
+
   // ---- the Catchers' handovers (story.md #I.2-I.4, S-005): their three lines, said by the scenes in
   // js/content/scenes/home.js (S-034; js/data.js HANDOVER stays as the word-for-word reference)
   'home.handover.woods.1': 'Hmph. Fine. FINE. Take it.',

@@ -4532,3 +4532,15 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
 36. **`sandbox_dark`'s chest** (2026-12-22, S-057): the step's map has the gem chest (7,7) straight in front of the
     lantern-only door (7,8). A chest is solid, so nobody could reach that door; the solver refuses the step's own solution
     there. The chest stands at (11,7). Its id and the solution are unchanged.
+37. **Under the Roots r1-r5 as built** (2026-12-23, S-059). The solution clears r3 before the first push: a block keeps still while
+    its room's wave is live ([entities](#entities)), and Pip is told so once. The step's `size: 112` is a field of the data now (the
+    map alone would compile to 78 m, all of L1 to 98 m), so nothing moves when S-060 adds its rooms; S-060b's annex makes it 124. The
+    `LA` block waits under `levelsToCome`. The data's `darkTint` is `dark`, the name the code reads.
+38. **Roosting bats** (2026-12-23, S-059): "roosting in the ceiling roots" is asleep, head down, 2.6 m up, until Pip comes within 4.5 m
+    or hits one. S-062 should hang r2's two root curtains over them, at (12,10) and (18,10).
+39. **Raised floors and pits at play** (2026-12-23, S-059). A two-digit rise is edged with roots so it reads as a hop, cannot be
+    walked up however long Pip leans on it, and takes a tapped hop as well as a held one. A pit begins at its very edge: a hop a
+    moment late still leaves the ground, and one that comes down up to 0.4 m under the far rim still lands. The solver's rules
+    (§1.2) are unchanged.
+40. **An echo is one copy of every sound and of the ambience, never of the music** (2026-12-23, S-059); it ends with the room, a dizzy
+    wake-up, the title or a realm swap.
