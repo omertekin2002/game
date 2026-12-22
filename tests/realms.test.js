@@ -1,6 +1,8 @@
 // The realm registry and the sandbox realm (S-018, docs/roadmap/bible/systems.md#realm-registry). Run with `bun test`.
 // One home generation (the shared cache's generateWorld(7151)) plus generateRealm('home'), and the 96 m sandbox.
 import { describe, expect, test } from 'bun:test';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, relative, resolve } from 'node:path';
 import { PALETTES, REALMS, RECIPES, RealmWorld, generateRealm } from '../js/realms/index.js';
 import { REGIONS } from '../js/data.js';
 import { SANDBOX, SandboxWorld, GAP } from '../js/realms/recipes/sandbox.js';
@@ -36,6 +38,19 @@ describe('registry', () => {
   test('an unknown id throws', () => {
     expect(() => generateRealm('nowhere')).toThrow('unknown realm nowhere');
     expect(() => generateRealm('toString')).toThrow('unknown realm toString');   // not an Object.prototype key either
+  });
+
+  test('the modules local dev\'s world worker loads import each other in no cycle (js/world-worker.js would wait for ever)', () => {
+    const root = resolve(import.meta.dir, '..'), RX = /^\s*(?:(?:import|export)\b[^;'"]*?\bfrom|import)\s*['"](\.[^'"]+)['"]/gm, done = new Set(), cycles = [];
+    const walk = (f, path) => {
+      if (path.includes(f)) { cycles.push([...path.slice(path.indexOf(f)), f].map((p) => relative(root, p)).join(' > ')); return; }
+      if (done.has(f)) return;
+      for (const m of readFileSync(f, 'utf8').matchAll(RX)) { const g = resolve(dirname(f), m[1]); if (existsSync(g)) walk(g, [...path, f]); }
+      done.add(f);
+    };
+    for (const f of ['js/realms/index.js', 'js/world-post.js']) walk(resolve(root, f), []);
+    expect(done.size).toBeGreaterThan(20);
+    expect(cycles).toEqual([]);
   });
 });
 

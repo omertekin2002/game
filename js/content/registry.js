@@ -4,7 +4,8 @@
 // js/save.js never imports this module: save normalisation is shape-only, so it must not depend on which content
 // modules happen to be loaded (bun tests import save.js alone, and per-realm modules load lazily), and a renamed id
 // must never delete a player's progress.
-export { TRAVEL_KEY } from '../save.js';   // bench:<realm>:<id>, gate:<realm>, chart:<realm>
+// (nor does this one import js/save.js: data.js > gates.js > abilities.js lead here and save.js reads data.js, and an import
+// cycle hangs local dev's world worker, js/world-worker.js: TRAVEL_KEY is js/save.js's)
 
 export const ITEM_IDS = new Map();      // id → { stack, kind } (js/items.js addItems fills it from ITEMS, S-035a)
 export const QUEST_IDS = new Map();     // id → { steps } (S-036 fills it from js/quests.js)

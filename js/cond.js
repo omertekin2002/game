@@ -15,7 +15,7 @@
 //  setQuestStep(fn): the `quest:` atoms read a quest's step through fn(S, id) (S-036: js/quests.js stepOf, so an adapter
 //    quest's derived step counts; quests.js imports this module, so it hands the hook in rather than being imported).
 import { CFG, REGIONS, SEED_ORDER, errands, progress, rematch, setCondTest, shop } from './data.js';
-import { TRAVEL_KEY } from './content/registry.js';
+import { TRAVEL_KEY } from './save.js';
 import { matchFlag } from './content/flags.js';
 import { count as itemCount, give as giveItem, take as takeItem, takeable } from './items.js';
 import { has as hasAbility } from './abilities.js';
