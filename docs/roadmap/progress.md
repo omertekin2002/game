@@ -4,6 +4,83 @@ Dated close-out entries, newest first: the steps a milestone closed, its measure
 save size), its hours and its test results. Each `chore: close Mxx` and `perf: checkpoint n` step appends one entry in
 the format of [bible/charter.md#progress-template](bible/charter.md#progress-template).
 
+## 2026-12-22 · M07 Abilities and the dungeon engine closed (S-048 - S-055, S-158a)
+
+- **State: local only.** S-048 - S-052b are on `main` through PR #183, S-053 as a direct commit (`9b3ae85`). S-054,
+  S-158a and this close-out are commits on the local branch `feat/sledding`: not pushed, no PR, **CI has not run on
+  them**. The milestone counts as closed once they are on `main` with CI green
+- Steps: S-048 (#187), S-049 (#191), S-050 (#193), S-051 (#195), S-052a (#197), S-052b (#199), S-053 (`9b3ae85`), S-054
+  (`6089771`), S-158a (`6252540`), S-055 (this close-out); splits: S-052 → S-052a/S-052b (planned in INDEX), S-158 →
+  S-158a (here) / S-158b (M18); fallbacks used: `wall_stone`, `wall_brick` and `wall_moss` were painted by the fallback
+  generator; the kit, the house furniture and the sled's models are code-built
+- Hours: engine +0 h; Sledding +0.3 h by its milestone's estimate (steps/M05-M08.md; not timed: one ride is 14.3 s at
+  par); cumulative 4.3 h (an estimate, as before S-078b); INDEX target 4.0 h (its M07 row counts no play for S-158a);
+  CANON §11 bucket(s): activities
+- Realms: shipped home, cloudbell; still hidden sandbox, sandbox_gates, sandbox_dungeon, sandbox_cottage (all `debug:
+  true`). No home door leads anywhere yet
+- Machine: hardware WebGL (`INPAGE_GPU=1`, AMD Radeon RENOIR through ANGLE), 1920 × 1080, noon, dynamic resolution off.
+  The laptop was short of memory and busy all along (about 1 GB free, 9 GB swapped, load 5-8): calls and triangles do
+  not depend on that, **times do** and read high
+- Dungeon and cottage (`G.debug.perf.views`; no shadow pass indoors, so main and total differ by the FP hands' 5 calls).
+  Budget 120 calls, 150 k triangles:
+
+  | View | `sandbox_dungeon` FP main / total, tris | TP calls, tris | `sandbox_cottage` FP main / total, tris | TP calls, tris |
+  |---|---|---|---|---|
+  | 0 | 40 / 45, 24.2 k | 53, 55.3 k | 24 / 29, 12.2 k | 32, 37.5 k |
+  | 1 | 28 / 33, 19.2 k | 39, 51.0 k | 22 / 27, 11.6 k | 36, 44.6 k |
+  | 2 | 25 / 30, 23.3 k | 37, 55.3 k | 21 / 26, 14.6 k | 31, 46.4 k |
+  | 3 | 51 / 56, 26.8 k | 61, 58.6 k | 27 / 32, 23.7 k | 40, 56.3 k |
+
+  - genMs (compile included; budget 150 ms): `sandbox_dungeon` in the page 30.4 ms first, then 4.0-11.8 ms; in `bun`
+    15-30 ms first, then 2.4-9 ms. `sandbox_cottage` in the page 8.7 ms first, then 2.1-2.8 ms
+  - Round trip sandbox → `sandbox_cottage` → sandbox (`realms.last.ms`, five): in 429 ms the first time (its shaders),
+    then 192-275 ms; **out 9.8-12.8 ms** (limit 100 ms; the resident sandbox, nothing generated). `sandbox_dungeon`: in
+    2.9 s the first time in a page, then 213-271 ms; out 15-27 ms
+- Budgets, the other realms (worst view per realm, FP / TP):
+  - home, fresh save (`wp7-sweep`, 9 places × 4 directions): calls main 194/200, total 228/230; tris main 1.04 M/1.04 M,
+    total 1.18 M/1.19 M (all `arena-woods-S`); 59.9 fps or better in all 72 views; main-pass GPU median view 8.3/8.0 ms,
+    worst 12.8 ms (`woods-W`) / 10.9 ms (`arena-woods-S`), worst 90th percentile 14.1/11.6 ms. Against M06: calls the
+    same, main-pass triangles +0.08 M and over the 1.0 M target (hard limit 1.3 M total), GPU times over the 8.5 / 11 ms
+    targets on this loaded machine. M07 draws nothing on a fresh home; between the two sweeps came the baked props,
+    Pip's gear, the villagers' painted rigs and the KTX2 terrain
+  - home after the ending, with the sled run (18 places × 8 directions; in brackets the same view without the run): main
+    over 200 in five views: FP `run-55` NW 204 (202), FP `arena-peaks` W 203 (200), TP `arena-woods` S 205 (205), TP
+    `run-40` NW 205 (203), TP `run-55` NW 202 (200). Totals at most 234, triangles at most 1.20 M. The run adds at most
+    5 main calls (FP) and 6 (TP) to any view
+  - cloudbell: main 72/81, total 91/95, total tris 0.41 M/0.44 M. sandbox: 27/37, 37/43, 0.09 M/0.12 M. sandbox_gates:
+    14/24, 21/27, 0.06 M/0.09 M
+  - swap (`realm` suite, 1920 × 1080, two rounds): home → cloudbell 1.8 and 3.8 s (0.77 and 0.74 s at 1280 × 720 on the
+    same branch earlier that day), back 75-76 ms; home → sandbox 196-204 ms, back 64-69 ms
+  - **home's genMs has grown by the sled run's search and is over its limit cold**: `generateWorld(7151)` in `bun`
+    0.87-1.32 s cold (the limit is 1.2 s) and 0.38-0.50 s warm, of which `placeCourses` is 0.55-0.70 s and 0.24-0.29 s;
+    without that pass 152-192 ms warm. M06 measured 343 ms cold, 166 ms warm, on a quieter machine. The search runs at
+    every boot for a course that is always the same on the shipped seed: the next step that touches it should make it
+    cheaper
+- Precache: core 30.4 MB (194 files; the tool's limit is 40 MB since the owner's `3c137fb`, the charter still says 30);
+  bundle sandbox 291.4 KB
+- Save: v8 (no bump in M07; `S.dungeons[id]` is R12's shape); fixture `act1-bloomed` 0.66 KB compact (895 B as stored)
+- Tests, all local. On the final code: `bun test` 743 pass, 0 fail (24.5 s wall); on the GPU `tools` 4/4 and `dungeons`
+  32/32, `realm` 27/27, `act-home` 16/16. On the GPU just before this step's two fixes: `realm` 27/27 and `wp7-sweep`
+  1/1 at 1920 × 1080, chapters `sandbox` and `ch0` pass. Run for S-158a, before the fixes, and not repeated: on the GPU
+  `smoke`, `look`, `feel-basic`, `save-migrate`, `wp1`-`wp9` and `act1` (125 + 53 + 143), `story bosses species journal
+  journal-layout` 45 passed and **1 failed** (`bosses`, S-045 "dizzy toast matches the after-spot respawn"; the same
+  failure is in the GPU logs of clean `9b3ae85`, and the test passes in software WebGL); in software WebGL the same
+  groups, `realm`, `act-home` and `dungeons` in two shards all pass; smoke, opening, skyride, playthrough, the Pages
+  build and pwa pass. `dungeons` unsplit ran past the suite's 20 minutes on two cores (18 passed, none failed), so CI
+  runs it in two shards; here the shards took 768 and 1102 s, on a laptop measured 2.75 times slower than a CI runner
+- Art: no brief batch scheduled (the next is S-063); assets added by the milestone: three wall textures, the torch
+  flame, the plate decal, the dungeon item icons
+- Notes: reconciliations R10 (dark rooms at ambient 0.22), R11 (`wall_*_hd` keys) and R12 (`S.dungeons[id]`, chests in
+  `S.chests`) are folded into dungeons and systems; R17 of steps/M18-M20.md (Sledding's geometry, Frostbun is he) was
+  already applied by S-158a. ARCHITECTURE gains §9b "Dungeons and interiors", with the authoring guide (§9b.10) and
+  every compiler and solver message (§9b.6), and §9c "Abilities and gates". The guide was tried by building a four-room
+  dungeon from it, with six planned mistakes (a wrong box, a wrong id, a key behind its own lock, no lever, a wrong
+  size, a wrong solution step), through the realm suite and a played solution; the dungeon was then removed. That and
+  writing the tables found **two bugs, both fixed with a test**: an exit past a pit or a stair warp got a ramp carved
+  through the map (ten bible maps draw one), and a `clear` door between two wave rooms never opened. The charter's glossary gains the
+  dungeon items and Sledding's names. Known gaps, listed in §9b.6: the solver accepts a key held by Pip's own weight on a plate; a missing wall compiles. Waiting for the
+  owner: the sled run's start and its 0.6 m of noise (atlas-home decision 38)
+
 ## 2026-12-22 · S-158a Sledding: views over the main-pass target (M07 still open)
 
 - Main-pass calls on a bloomed island with the sled run drawn (`INPAGE_GPU=1`, 1280 × 720, noon, no critters, eight

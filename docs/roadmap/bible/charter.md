@@ -962,6 +962,8 @@ Links whose anchor is cited by a step (INDEX Appendix B) are enforced from S-001
 | Hood trims | cosmetic tints of the hood | C | [systems.md#items-tools](./systems.md#items-tools); art [art-audio.md#hood-trims](./art-audio.md#hood-trims) |
 | Miso's Hundred-Year Hanky; Shellby's hanky | joke item; true-ending gift | C | [systems.md#items-tools](./systems.md#items-tools); [story.md#ch22](./story.md#ch22) |
 | Star splinter; the ship's bell; dream plushie variants | rewards | C | [side-content.md#ss-39](./side-content.md#ss-39); [#ss-36](./side-content.md#ss-36); [creatures.md#dreams](./creatures.md#dreams) |
+| Small key; Root Key; Chime Stone; dungeon map | dungeon items | C | [dungeons.md#entities](./dungeons.md#entities) |
+| Tea Tray; Sled Plaque; the Sledding Times board | Sledding's tray, top reward and plaza board | C | [side-content.md#act-sledding](./side-content.md#act-sledding) |
 
 <a id="glossary-systems"></a>
 

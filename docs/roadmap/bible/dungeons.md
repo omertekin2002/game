@@ -191,8 +191,7 @@ Error messages name the room and tile, e.g. `under_roots: r7:c1 (4,21) unreachab
 `js/props-interior.js` (S-051) builds every interior prop as a code-built toon model with `occ: true` materials, all
 drawn through `Scenery` instancing by type. A whole dungeon must draw in **≤ 120 calls** (target 40-60) and
 **≤ 150 k triangles**. Each prop has a manifest key `int_<name>` with `realm: 'shared'`; a painted GLB the owner adds
-later replaces the code model with no code change. Texture keys (`tex_dungeon_*`) are generated in S-051 and owned
-by [art-audio.md](./art-audio.md#dungeon-kit); the prompts below are the ones S-051 uses.
+later replaces the code model with no code change. The wall and floor textures are [§2.1](#kit)'s.
 
 **Shared style line for every prompt in this file** (prepend it): "Soft painterly storybook style, gentle rounded
 shapes, warm hand-painted texture, cosy and friendly, soft rim light, muted saturated colours, no text, no logos,
@@ -200,12 +199,16 @@ original design."
 
 ### 2.1 Textures (S-051)
 
-| Key | Size | Prompt (after the style line) | Processing | Fallback |
-|---|---|---|---|---|
-| `tex_dungeon_stone` | 1024² + 512² webp | "Seamless top-down texture of old rounded cobble stones in warm grey and soft umber, moss in the cracks, even lighting, tileable" | `tools/make_seamless.py --blend 64`, then `_hd`/`_lo` webp q82 | canvas noise: base `#7d7468`, cracks `#4f4840`, moss dots `#6f8f3a` |
-| `tex_dungeon_brick` | 1024² + 512² | "Seamless texture of small hand-made bricks in faded terracotta and cream mortar, slightly uneven, soft painted edges, tileable" | same | canvas brick grid `#a4573f` on `#e9dcc3` |
-| `tex_dungeon_moss` | 1024² + 512² | "Seamless top-down texture of soft green moss with tiny round leaves and a few pale flowers, tileable" | same | noise `#5f7f34` / `#8fb35a` |
-| `tex_dungeon_root` | 1024² + 512² | "Seamless texture of smooth tree-root bark in warm brown with faint glowing amber veins, tileable" | same (S-062 `realm: under_roots`) | stripes `#5a3d2b` / `#ffcf7a` at 10 % |
+[art-audio.md](./art-audio.md#dungeon-kit) owns the keys, prompts and palettes; the prompts as sent are in
+`docs/art/prompts.md`.
+
+| Key | Size | What | Fallback |
+|---|---|---|---|
+| `wall_stone_hd` (+ `_lo`) | 1024² + 512² webp | rounded grey-lilac fieldstone, soft mortar; the kit's default | flat `#a8a0ac` |
+| `wall_brick_hd` (+ `_lo`) | 1024² + 512² | warm rounded old brick | flat `#b97a52` |
+| `wall_moss_hd` (+ `_lo`) | 1024² + 512² | moss-covered stone, for floors and walls | flat `#7a9a5a` |
+| `wall_rootwood_hd` (+ `_lo`) | 1024² + 512² | packed earth threaded with warm root (S-062, `realm: under_roots`) | flat `#7a5038` |
+| `wall_glowroot_hd` (+ `_lo`) | 1024² + 512² | glowing roots, lit from their own light veins (S-062, `realm: under_roots`) | flat `#8a5a3c`, no glow |
 
 ### 2.2 Kit models
 
@@ -267,7 +270,7 @@ entity (listed with the step). All emit `EV.PUZZLE { id, on }` when they change.
 | Locked door | `L` | `[E] Unlock · Door` consumes one key from `S.dungeons[id].keys`; open for good | S-052 |
 | Boss door | `B` | `[E] Unlock · Big door` with the Root Key; the Root Key is not consumed | S-052 |
 | Small key | `k` | Condition as for doors (`always` by default). Pickup: item-get beat "You got a small key! It opens one locked door in this dungeon." | S-052 |
-| Root Key / treasure / heart / map / Chime Stone chest | `K $ H & %` | `[E] Open · Chest`; item-get beat; saved in `S.dungeons[id].chests` | S-052 |
+| Root Key / treasure / heart / map / Chime Stone chest | `K $ H & %` | `[E] Open · Chest`; item-get beat; saved in `S.chests['<dungeon>:<entityId>']` | S-052 |
 | Gem chest | `c` | 40 gems; "+40 gems!" | S-052 |
 | Pressure plate | `p` | down while Pip (circle 0.32 m) or a block overlaps its tile centre ± 0.8 m | S-052 |
 | Hold plate | `P` | down only under a block | S-052 |
@@ -318,10 +321,14 @@ by `normalize`; unknown keys dropped):
   open: { 'r2:g1': true },          // doors, lanterns, plugs, ice, dug earth: anything opened for good
   lit: { 'r7:l1': true },           // lanterns and braziers lit (kept apart for the map card's lantern icons)
   blocks: { 'r3:b1': [4, 12] },     // current tile of every moved block (composite col,row)
-  state: { 'r9:G1': 'EW', 'tide:A': 'high', 'r4:v1': true },   // rotations, tides, valves, mirrors
-  chests: { 'r4:c1': true },
+  state: { 'r1:s1': true, 'r9:G1': 'EW', 'tide:A': 'high', 'flip': true },   // switches, rotations, tides, valves,
+                                    // mirrors, the flip (§5A.1), a Hollow's stage: true, false, a number or a word
   rooms: { r1: true, r2: true } }   // visited, for the map card
 ```
+
+Chests are not here: an opened one, gem or story chest alike, is `S.chests['<dungeon>:<entityId>']` (for example
+`S.chests['under_roots:r4:c1']`; systems decision 17). Plates and waves are live and never saved, and a lever is a reset
+action with no state of its own.
 
 Hollows store only `collect.hollow['hollow_<land>_<n>'] = true` (v9; the key is the Hollow's realm id, the only
 form S-071's `normalize` keeps; petals are `collect.petal['hollow_<land>_<n>:p<k>']`) plus their block positions in
@@ -345,8 +352,10 @@ form S-071's `normalize` keeps; petals are `collect.petal['hollow_<land>_<n>:p<k
 - **R5 Enemies.** At most 4 alive in a room, at most 2 attacking at once (the shipped rule). Waves listed per room
   respawn only when Pip re-enters the dungeon from outside, never on room changes; a `clear` door that opened stays
   open. Enemies never leave their room. Drops follow the shipped rule (gems 45 %, a heart 15 % when hurt).
-- **R6 Lighting.** `dark: true` rooms: ambient 0.08, fog 2-14 m in the realm's dark tint; only lit lanterns,
-  torches, glow materials and Pip's Lantern light them. Other rooms: ambient 0.55. The 4-point-light pool takes the
+- **R6 Lighting.** `dark: true` rooms: ambient at least **0.22** ([charter.md](./charter.md#decisions) decision 3), fog
+  2-14 m in the realm's dark tint; beyond that only lit lanterns, torches, glow materials and Pip's Lantern light them. The
+  mean frame luminance at each dark room's entrance with the Lantern off is at least 0.10 (an in-page check). Other rooms:
+  ambient 0.55. The 4-point-light pool takes the
   nearest lit lamps (no extra lights).
 - **R7 First person.** Every gate is readable in first person: each puzzle room has its trigger and its result
   **both visible from the room's entry door** or joined by a visible cue (a glowing vein, a chain, a pipe) that runs
@@ -408,7 +417,7 @@ step split, and art (ART BRIEFs for every dungeon-specific asset, with fallbacks
 | Boss | **Sir Rollo** in r8 ([creatures.md](./creatures.md#boss-rollo)) |
 | Grid | 31 × 41 tiles (62 × 82 m); realm grid 112 m |
 | Palette | stone `#5a3d2b`, trim `#8a5a3c`, accent `#ffcf7a`, moss `#6f8f3a`, dark tint `#1e1610` |
-| Light / music | ambient 0.55 (dark rooms 0.08), torches on, sun off · track `under_roots` (soft cello drone, music-box drips, 72 bpm; [art-audio.md](./art-audio.md#under-roots)) |
+| Light / music | ambient 0.55 (dark rooms 0.22), torches on, sun off · track `under_roots` (soft cello drone, music-box drips, 72 bpm; [art-audio.md](./art-audio.md#under-roots)) |
 | Enemies | Dimling (ghost, HP 2) ×5, Jelly Slime ×2, Dozy Bat ×2 |
 | Chests | 3 gem `c` · map · Chime Stone · Root Key · treasure |
 | Keys | 2 small, 1 big |
@@ -540,8 +549,8 @@ and `lanternGot`.
 
 | Asset | Key | What to generate / build | Processing | Fallback |
 |---|---|---|---|---|
-| Root wall texture | `tex_dungeon_root` (`realm: under_roots`) | prompt in [kit](#kit) §2.1 | make_seamless, 1024/512 webp | canvas stripes |
-| Glowroot texture | `tex_glowroot` (`realm: under_roots`) | "<style line> Seamless texture of smooth pale root wood with branching glowing amber veins like gentle lightning, dark umber between, tileable" | make_seamless, 512 webp (emissive map) | glow lines `#ffcf7a` on `#3a2a1f` |
+| Root wall texture | `wall_rootwood_hd` (`realm: under_roots`) | prompt in [art-audio.md](./art-audio.md#under-roots) | make_seamless, 1024/512 webp | flat `#7a5038` |
+| Glowroot texture | `wall_glowroot_hd` (`realm: under_roots`) | prompt in [art-audio.md](./art-audio.md#under-roots) | make_seamless, 1024/512 webp (its light veins glow) | flat `#8a5a3c`, no glow |
 | Heartwood knot | `int_heartwood` | code-built: a 2.2 m tall rounded knot of twisted root, slightly heart-shaped from the front, amber veins that pulse slowly (2.5 s), seven small hanging root-tips | - | the code model is the fallback |
 | Hanging roots | `int_root_curtain` | code-built: 6-9 tapering root strands 1-2.5 m hanging from the ceiling, sway 0.3 Hz | - | - |
 | Block skin | `int_block_root` | the kit block wrapped with two root bands | - | kit block |
@@ -1070,7 +1079,7 @@ door, beacon tile; prints refreshed. S-147 puts Lady Honksworth in r12.
 
 | Asset | Key | What to generate / build | Processing | Fallback |
 |---|---|---|---|---|
-| Brick and beam texture | `tex_granary` (`realm: threemills`) | "<style line> Seamless texture of an old granary wall, warm terracotta bricks with oak beams and a dusting of flour and straw, tileable" | make_seamless 1024/512 | `tex_dungeon_brick` |
+| Brick and beam texture | `tex_granary` (`realm: threemills`) | "<style line> Seamless texture of an old granary wall, warm terracotta bricks with oak beams and a dusting of flour and straw, tileable" | make_seamless 1024/512 | `wall_brick_hd` |
 | Hay bale | `int_bale` | code-built: 1.9 m rounded hay cube, two twine bands, stray straw quads | - | kit block tinted `#e7c45a` |
 | Gear-bridge | `int_gear_bridge` | code-built: an oak hub 1.8 m with an iron gear rim (16 teeth), plank arms 2 m wide per tile, iron edge bands | - | plank deck + grey disc |
 | Crank | `int_crank` | code-built: 1 m iron crank handle on a small gearbox post, turns 180° when used | - | lever |
@@ -1437,7 +1446,7 @@ Lumbra in r14; S-191 plays ch13.
 
 | Asset | Key | What to generate / build | Processing | Fallback |
 |---|---|---|---|---|
-| Root cavern wall | `tex_rootwall` (`realm: rootdeep`) | "<style line> Seamless texture of a cavern wall woven from thick tree roots, dark plum-brown with teal and gold glowing threads, tileable" | make_seamless 1024/512 | `tex_dungeon_root` |
+| Root cavern wall | `tex_rootwall` (`realm: rootdeep`) | "<style line> Seamless texture of a cavern wall woven from thick tree roots, dark plum-brown with teal and gold glowing threads, tileable" | make_seamless 1024/512 | `wall_rootwood_hd` |
 | Light-root | `int_light_root` | code-built: a tapering root 0.5 m thick lying in the pit; dim `#5a4a3a`; when woken it rises to floor height, swells to a 1.8 m wide flat-topped root bridge glowing `#ffcf7a` with teal flecks `#7be0c8` | - | plank deck tinted gold |
 | Soft earth mound | `int_soft_earth` | code-built (shared with S-181): 1.6 m rounded brown mound `#7a5232` with three twinkling sparkle sprites | - | brown hemisphere |
 | Worm hole | `int_worm_hole` | code-built: 2.4 m ring of loose dark earth with small pebbles, a slightly sunken centre | - | dark disc decal |
@@ -1594,7 +1603,7 @@ duel in r11.
 
 | Asset | Key | What to generate / build | Processing | Fallback |
 |---|---|---|---|---|
-| Chapel stone | `tex_chapel_stone` (`realm: glassway`) | "<style line> Seamless texture of pale sea-washed chapel stone blocks with soft teal water stains and tiny shells in the mortar, tileable" | make_seamless 1024/512 | `tex_dungeon_stone` tinted `#9fc9c4` |
+| Chapel stone | `tex_chapel_stone` (`realm: glassway`) | "<style line> Seamless texture of pale sea-washed chapel stone blocks with soft teal water stains and tiny shells in the mortar, tileable" | make_seamless 1024/512 | `wall_stone_hd` tinted `#9fc9c4` |
 | Pitch bells | `int_bell_low` / `_mid` / `_high` | code-built: bronze bells 1.2 / 0.9 / 0.6 m on wooden frames, each with a coloured ribbon (rose, gold, sky) | - | bronze cones |
 | Pitch / song door | `int_door_pitch` | code-built: a round bronze door with one big engraved note (one dot low, two mid, three high) or a three-dot staff (song door); the dots glow when heard | - | kit door leaf + coloured disc |
 | Speaking tube | `int_tube` | code-built: brass funnel mouth 0.8 m on a curled pipe that runs along the wall | - | brass cone |
@@ -1798,7 +1807,7 @@ Pip's feet are on a flow tile he moves with it at 6 m/s plus his own input acros
 keeps the flow's speed. A **block** pushed onto a flow is carried until it leaves the flow onto the next non-flow tile
 (it stops there if that tile is free; otherwise it stops on the last flow tile). Nameplates: **"A. Wick"** (young
 Granny Wick), **"Pelagia"** (young Pelagia), **"F. Ashmoth"** (a Lamplighter student of the last class). Each opens one
-`N` door: `[E] Place · Nameplate`. They are dungeon items (`S.dungeons.buried_academy.plates`), not saved keys of the
+`N` door: `[E] Place · Nameplate`. They are dungeon items (`S.dungeons.buried_academy.state['plate:<id>']`), not saved keys of the
 game; after the dungeon, the two named ones also count for side story 43 *Roll Call*
 ([side-content.md](./side-content.md#ss-43)).
 
@@ -4504,3 +4513,11 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
     not count. A block in a boss room stays put until the dungeon is `done`. The lever's fade is a shrink into the floor
     and back (the kit's instanced materials have no per-instance alpha), and a block waits to come back while Pip stands
     on its start tile. The lever's arm is its own kit piece (`int_lever_arm`).
+33. **What the solver proves is what the game allows** (2026-12-22, S-055). A `clear` door between two wave rooms opens once
+    **one** of them is cleared: the far wave starts only when Pip walks in. Every floor tile of a compiled map counts as
+    reached and the map is never changed to make an exit walkable, so an `X` may lie past a pit or a stair warp. A small
+    key with `plate:<id>` is there only while the plate is down (S-052a), so its plate is a hold plate `P`, or the key can be
+    gone before Pip gets to it. Today the solver does not catch that one; ARCHITECTURE §9b.6 lists it.
+34. **Dungeon save state** (2026-12-22, S-055, reconciliation R12 of steps/M05-M08.md). `state` holds everything that is not a
+    door, a lantern or a block. A Hollow's stage (`state.stage`), the flip (`state.flip`), the Undercap's levers and the
+    Academy's nameplates belong there; as fields of their own `normalize` would drop them.

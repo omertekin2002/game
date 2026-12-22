@@ -50,7 +50,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 |---|---|---|
 | `js/main.js` | boot (renderer, assets, world, scene, warm-up, title), the frame loop `runFrame` | §3 |
 | `js/clock.js`, `js/events.js` | fixed-step clock and hit-stop; event bus and `EV` names | §4, §5 |
-| `js/modules.js` | the module registry (eleven modules) | §6 |
+| `js/modules.js` | the module registry | §6 |
 | `js/core.js`, `js/util.js` | `G`, guarded audio calls, `store`, `spriteUrl`; maths, RNG, noise, easing, conventions, `LAYER` | §1 |
 | `js/tune.js`, `js/settings.js` | `TUNE` groups; settings schema and persistence | §16, §12 |
 | `js/game.js` | session, save, transitions, input routing, step and render orchestration, module host | §3, §6 |
@@ -75,12 +75,14 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/realms/index.js`, `js/realms/world-realm.js`, `js/realms/recipes/*.js` | the realm registry (S-018, `docs/roadmap/bible/systems.md#realm-registry`): `REALMS` (pure data), `generateRealm(id, o)`, `decorateHome`, `RealmWorld` (a `World` built by a recipe pipeline), `RECIPES`; the hidden 96 m debug `sandbox` recipe. Main boots through `generateRealm('home', { seed })` (unit-tested in `tests/realms.test.js`; frozen prints in `tests/fixtures/realm-prints/<id>.json`, written by `tools/realm-print.mjs`) | §9a |
 | `js/realms/manager.js`, `js/realms/place.js` | the realm swap (S-021, `docs/roadmap/bible/systems.md#realm-swap`): `RealmManager` (`game.realms`, `G.realms`): `enter(id, spawnId, how)` and its refusals, the resident parent, `afterSession`, `homeNow`, `last`; `place.js` (pure, `tests/realm-swap.test.js`): `walkableNear`, `savedRealm`, `bootRealm`, `realmSave` | §9a |
 | `js/portals.js`, `js/portals-mod.js`, `js/content/portals.js` | portals (S-026, `docs/roadmap/bible/systems.md#portals`): `portalState(p, S, ctx)` → `hidden` / `locked` / `open`, `portalDest`, the debug force and `showHidden` (pure; unit-tested in `tests/portals.test.js`); module `portals` (the walk-in check each fixed step and first sight each frame, both in `RealmManager`; `G.debug.portals`); `HOME_PORTALS`, the home portal table `placePortals` places (content lint in `tests/content.test.js`) | §9.2, §9a |
-| `js/realms/recipes/interior.js`, `js/realms/interiors/*.js`, `js/props-interior-home.js` | home interiors (S-054, `docs/roadmap/bible/atlas-home.md#interiors`): `InteriorWorld` (a `DungeonWorld` with furniture), `INTERIOR_DATA`, `FURNITURE` (footprints and boxes; pure), `PALETTES.home_interior`; one data file per interior (`sandbox_cottage`); the house furniture, walls, ceiling and windows the interior kit draws (`HOME_PIECES`) (`tests/interior-realm.test.js`) | §9a.8 |
+| `js/realms/dungeon-compile.js`, `js/realms/dungeons/*.js`, `js/realms/recipes/dungeon.js` | dungeons (S-049, S-050, `docs/roadmap/bible/dungeons.md#format`): the text-map compiler `compile` and the lock-and-key solver `solve`, with the reach and push rules the game shares (`reachStep`, `canPush`, `pushTo`, `doorOpen`); one data file per dungeon (`sandbox_dungeon`); the recipe `DungeonWorld`, `DUNGEON_DATA`, the light profile `INTERIOR` / `dungeonPalette` (all pure; `tests/dungeon-compile.test.js`, `dungeon-maps.test.js`, `dungeon-realm.test.js`) | §9b |
+| `js/dungeon-mod.js`, `js/dungeon-puzzle.js`, `js/props-interior.js` | dungeons at play (S-050 - S-053): module `dungeon` (doors, keys, plates, chests, switches, blocks, levers, waves, pits, dark rooms, `G.debug.dungeon`) over the pure rules and save marks in `dungeon-puzzle.js` (`tests/dungeon-puzzle.test.js`); the instanced prop kit (`PIECES`, `layoutDungeon`, `InteriorKit`; `tests/props-interior.test.js`) | §9b |
+| `js/realms/recipes/interior.js`, `js/realms/interiors/*.js`, `js/props-interior-home.js` | home interiors (S-054, `docs/roadmap/bible/atlas-home.md#interiors`): `InteriorWorld` (a `DungeonWorld` with furniture), `INTERIOR_DATA`, `FURNITURE` (footprints and boxes; pure), `PALETTES.home_interior`; one data file per interior (`sandbox_cottage`); the house furniture, walls, ceiling and windows the interior kit draws (`HOME_PIECES`) (`tests/interior-realm.test.js`) | §9b.9 |
 | `js/realms/palettes.js`, `js/realms/fallbacks.js` | the realm palettes (S-027, `docs/roadmap/bible/art-audio.md#palettes`): `PALETTES`, `paletteOf`, `skyFrom`, `cloudFrom`, `fogOf`, `waterOf`, `HOME_LAYERS` (pure; `tests/palettes.test.js`); every manifest key's fallback code `FALLBACKS` (S-029b; `tests/assets.test.js`) | §9a.7, §14.1 |
 | `js/world-view.js` | the world's GPU view (S-019): `buildWorldView(W, scene)` → `{ terrain, water, scenery }` (main boots through it), `rebuildWorldView(game, o)`: disposes all three (`buildTerrain` / `buildWater` → `{ …, dispose() }`, `Scenery.dispose()`: what each build made, recorded with `own()`; shared materials and cached models stay), builds them again from the same World and hands them to `game.setWorld` (S-020: the core's world-bound state and, unless `o.modules === false`, every module's `onWorld` rebuild), then the WP7 warm-up; `G.debug.world.rebuild(o)` | §9a |
 | `js/world-post.js` | `attachPost(W)`: post-pass solids become colliders after generation (`POST_LISTS`) | §9.5 |
 | `js/sled/*.js`, `js/content/activities.js` | Sledding with Frostbun (S-158a): `route.js` (where the run goes) and `ride.js` (the ride, the careful bot, the clock), both pure and unit-tested in `tests/courses.test.js`; `models.js`, `hud.js`, module `sled` (`sled.js`); the activity tiers (`SLED_TIERS`, `tiersFor`, `activityEffects` for the content lint) | §15g |
-| `js/gates.js`, `js/gates-mod.js`, `js/abilities.js`, `js/abilities-mod.js`, `js/progress-graph.js` | S-048: `ABILITIES` (one per tool, `from` its item; `items.give` of a tool sets `S.abilities[id]`) and the derived `sword2` / `sword3` / `boat`, `has(S, id)` behind the `ability:<id>` atom; `GATES`, the 17 gate types as frozen rows (`needs`, `size`, `verb` / `toolVerb`, `by`, `name` / `no` text ids, `cue`), `registerGate` / `unregisterGate`, `gateKey(g, realm)` → its flag (`gate:<realm>:<id>`, or the record's own `flag`), the home thornvine rings (`THORNS`, `thornGates` → the `W.gates` records); module `gates` (`gates-mod.js`): `game.openGate(g)` (flag, `GATE_OPEN[type]`, save), the approach line and FP cue, the context tool target (`game.toolTarget.gate`); module `abilities` (`abilities-mod.js`): movement hooks (`MOVE_ABILITIES`, `player.mods` reset each step, `debug_float`), `G.debug.ability`; `progress-graph.js`: `solve(graph)` (soft-lock, sibling-tool and unreachable rules) and `graphFromContent(W)` | §8, §9 |
+| `js/gates.js`, `js/gates-mod.js`, `js/abilities.js`, `js/abilities-mod.js`, `js/progress-graph.js` | S-048: `ABILITIES` (one per tool, `from` its item; `items.give` of a tool sets `S.abilities[id]`) and the derived `sword2` / `sword3` / `boat`, `has(S, id)` behind the `ability:<id>` atom; `GATES`, the 17 gate types as frozen rows (`needs`, `size`, `verb` / `toolVerb`, `by`, `name` / `no` text ids, `cue`), `registerGate` / `unregisterGate`, `gateKey(g, realm)` → its flag (`gate:<realm>:<id>`, or the record's own `flag`), the home thornvine rings (`THORNS`, `thornGates` → the `W.gates` records); module `gates` (`gates-mod.js`): `game.openGate(g)` (flag, `GATE_OPEN[type]`, save), the approach line and FP cue, the context tool target (`game.toolTarget.gate`); module `abilities` (`abilities-mod.js`): movement hooks (`MOVE_ABILITIES`, `player.mods` reset each step, `debug_float`), `G.debug.ability`; `progress-graph.js`: `solve(graph)` (soft-lock, sibling-tool and unreachable rules) and `graphFromContent(W)` | §9c |
 | `js/combat.js`, `js/targeting.js`, `js/interact.js`, `js/spawn.js` | sword hit test, damage, kills, hurt, dizzy; module `wp4-targeting` (lock-on, aim friction, crosshair interaction); gameplay input, talk, shop, chests, pedestal, sim-time scheduler; spawner | §10, [WP4](wp/WP4.md) |
 | `js/entities.js`, `js/ai/`, `js/bosses.js`, `js/boss/`, `js/fight.js`, `js/npcs.js`, `js/fx-ground.js`, `js/actors-mod.js`, `js/lights-mod.js`, `js/audio-bus.js`, `js/audio.js` | enemies and projectiles, enemy archetypes, bosses, the boss framework (S-043), boss fights, villagers, ground telegraphs, module `wp5-actors`, light sources (module `lights`, S-042), event-driven audio, the sound engine | §10, §14.4, [WP5](wp/WP5.md) |
 | `js/cutscenes.js` | pedestal and ending cutscenes (the bloom watchers), world anchors, and the scene runtime (S-034, `SceneMixin`): `playScene` / `replayScene` with a queue of 2 that waits for `calm`, the shot presets, `say` boxes (one box per speaker run), poses, fades, `SCENE_EVENTS`, skip to the same save state, `EV.SCENE_END` | §7.5, §15c, [WP1](wp/WP1.md) |
@@ -225,7 +227,7 @@ The registry, in call order: `wp1-feel` (`view/feel.js`), `wp2-viewmodel` (`view
 (`perf/perf.js`), `wp8-atmo` (`atmo.js`), `wp9-world` (`world-mod.js`), `act1` (`act1-mod.js`), `quests` (`quests-mod.js`, §15e),
 `portals` (`portals-mod.js`), `lights` (`lights-mod.js`, S-042 light sources), `bestiary` (`bestiary-mod.js`, S-046:
 the Bestiary's records, §15f), `abilities` (`abilities-mod.js`, S-048 movement hooks), `gates` (`gates-mod.js`, S-048
-gate objects), `sled` (`sled/sled.js`, S-158a, §15g).
+gate objects, §9c), `dungeon` (`dungeon-mod.js`, S-050, §9b), `sled` (`sled/sled.js`, S-158a, §15g).
 
 - World-bound state (S-020): a module that builds from the world (meshes from `W`, lists or references into
   `game.scenery`) builds it in `onWorld(W, prev)`, disposing its old build first, and calls `this.onWorld(game.world,
@@ -524,7 +526,7 @@ Every land, dungeon, interior and variant is a **realm**: one loadable World wit
 views and spawns. One realm is active at a time, plus at most one resident parent. Home is today's island, generated by
 the untouched `generateWorld(7151)`. Built in M03 (S-016 - S-022); every land step reads this section. Numbered 9a so
 §10 - §20 keep their numbers. The other sections point here: §2 lists the files, §12 the save's `realm` field and
-Continue, §17 `G.debug.realm` and `G.debug.perf.views`, §18 the `realm` suite. M04 added the portals (9a.6, S-026) and each realm's own
+Continue, §17 `G.debug.realm` and `G.debug.perf.views`, §18 the `realm` suite, §9b dungeons and house interiors. M04 added the portals (9a.6, S-026) and each realm's own
 look and sound (9a.7, S-027 / S-028); its saves, conditions, bundles and chapter tests are §12, §12a, §14.5 and §18a.
 
 **9a.1 The realm contract.** What code may read on any `W` (`game.world`), whatever the realm:
@@ -725,31 +727,423 @@ music and ambience are its own `tracks` and `beds` (9a.2), so a new land changes
   its `REALMS` entry, its texture keys in the manifest tagged `realm: '<id>'` (§14.1, its bundle), its `tracks` /
   `beds`, then `bun test tests/palettes.test.js tests/audio.test.js` and the `realm` suite (fog applied, budgets).
 
-**9a.8 Home interiors** (S-054; bible `atlas-home.md#interiors`). `kind: 'interior'`, `recipe: 'interior'`, `data` a key of
-`INTERIOR_DATA`: a tile map in the dungeon format with `kind: 'interior'`, built by `InteriorWorld extends DungeonWorld`,
-so the compiler, the room camera, the kit, the map card and the puzzle entities are the dungeons' own. What differs:
+## 9b. Dungeons and interiors (`js/realms/dungeon-compile.js`, `recipes/dungeon.js`, `recipes/interior.js`, `dungeons/*.js`, `interiors/*.js`; `js/dungeon-mod.js`, `js/dungeon-puzzle.js`, `js/props-interior.js`) — bible: `docs/roadmap/bible/dungeons.md#format`, `atlas-home.md#interiors`
+
+A dungeon is a text map in a data file. The compiler turns it into a grid, rooms and entities, the solver proves that
+Pip can finish it whatever he does first, and the recipe makes it a realm (§9a). To write one, go to 9b.10 and use the
+rest as its reference. Numbered 9b, like 9a, so §10 - §20 keep their numbers.
+
+| Stage | File | What it does |
+|---|---|---|
+| data | `js/realms/dungeons/<id>.js` | `export default { … }` (9b.1): the map, rooms, entities, waves, the intended solution. No code |
+| compile | `compile(data)` | the layout: `{ id, size, cells, tiles, rooms, walls, ceilings, ents, spawns, exits, warps, lamps, waves, warnings, … }`, or an Error listing the faults (9b.6). Pure |
+| prove | `solve(compiled)` | `{ ok, errors, warnings, states, blocks }` (9b.5). Pure; run by `tests/dungeon-maps.test.js` for every data file, never in the game |
+| realm | `DungeonWorld` (`recipes/dungeon.js`) | a `RealmWorld`: heights, walk grid, one region per room, wall and ceiling colliders, the exit portals, torches, the light profile. `W.dungeon` is the compiled layout |
+| look | `InteriorKit`, `layoutDungeon` (`js/props-interior.js`) | every piece instanced by type; the floor is the terrain mesh under the kit's floor material |
+| rules | module `dungeon` (`js/dungeon-mod.js`) over `js/dungeon-puzzle.js` (pure) | doors, keys, plates, switches, blocks, levers, chests, waves, pits, dark rooms, the name card, the save |
+
+`js/realms/dungeons/sandbox_dungeon.js` is the worked example (four rooms, most entities),
+`interiors/sandbox_cottage.js` the house; the small fixtures in `tests/fixtures/dungeons/` each show one puzzle or one
+fault.
+
+**9b.1 The data file.**
+
+| Field | |
+|---|---|
+| `id`, `name`, `sub` | `id`: letters, digits and `_`, the same as the file, the `REALMS` key and the bible's map block. The card on the first entry shows the `REALMS` entry's `name` over `sub` |
+| `kind`, `tile` | `'dungeon'`, `'hollow'` or `'interior'` (only `'interior'` changes the compiler: 9b.9); `tile: 2`, documentation: a tile is always 2 m |
+| `levels` | `{ L1: { at: [col, row], base, map: [rows] } }`. `at` (whole tiles ≥ 0) places the level on the dungeon's one grid, `base` lifts it (m). Levels may not overlap; only stair warps `^` join them. `mapFromBible: false` with a `reason` lets a level differ from its bible block |
+| `rooms` | `[{ id, name, level, box: [col, row, width, height], dark, ceil }]`. The box **includes the walls round the room**, in its level's own columns and rows. Neighbours share a wall, so their boxes overlap by one. `dark: true`: 9b.8. `ceil`: ceiling height over the level's base in m, default 5 |
+| `entities` | `{ '<room>:<glyph><n>': { … } }`, the fields in 9b.3. A bare string is short for `{ when: '…' }` |
+| `chests` | the same ids for chests: `{ gems }` (default 40; paid in fives, at least 10), or for a `$` `{ item, tool }`: `item` is what the game gives (an `ITEMS` id; an unknown one pays gems), `tool` the ability the solver then has |
+| `spawns` | waves by room: `{ r4: [{ wave: 1, species, n, at: 'e' }] }`. `species` is an `ENEMY` key, `at` the glyph of the tiles they rise from (default `e`), used in turn |
+| `solution` | the intended way through: `[action, entity id, direction?]` steps (9b.5) |
+| `needsOnEntry` | tools Pip surely has on the way in, for the solver: `['lantern']` (the only one it uses today) |
+| `legend` | extension glyphs: `{ g: 'glowbud' }`, or `{ g: { kind: 'glowbud', door: true } }` for one that stands in a wall. The compiler accepts them, the solver has no rule for them: a floor letter is plain floor, a door letter never opens. The step that ships the entity adds its rule |
+| `palette` | `{ stone, trim, accent, dark }` colours (`#rrggbb`) and `{ wall, floor }` texture sets of the kit: `wall_stone` (default), `wall_brick`, `wall_moss`, `plaster`, `planks` (`KIT_TEX`) |
+| `light` | `{ ambient, sun, tod }`: 9b.8 |
+| `music` | the track it plays; a track of its own comes from its `REALMS` entry's `tracks` |
+| `exit` | `{ realm, spawn }`: where every `X` leads. Without it, `{ realm: parent, spawn: door }`, the bible's two fields |
+
+**Coordinates.** Column 0 is a row's first character, row 0 the first row; + column is east (+x), + row south (+z). The
+realm grid is the map plus 8 m each side, rounded up to an even number, 48 to 192 m (`compiled.size`), centred on (0,
+0): tile (col, row) of a level at `[ax, az]` has its centre at **x = 2·(col + ax) + 9 − size/2, z = 2·(row + az) + 9 −
+size/2**.
+
+**Entity ids** are `<room>:<glyph><n>`, n counting that glyph in that room in reading order from 1: the second torch of
+r4 is `r4:t2`. A door belongs to the room **above** it, or **left** of it in a wall that runs north-south; an outer door
+to the only room it touches. Moving a tile can renumber its glyph, and a shipped dungeon's ids are in saves, so only
+append to one.
+
+**9b.2 The tiles.** `floor` is walked on, `solid` is used from a tile beside it, `door` stands in a wall. The last
+column is what the game does with it today: a letter whose step has not shipped is compiled, drawn and solved, but does
+nothing.
+
+| Glyph | Meaning | Tile | In the game |
+|---|---|---|---|
+| `#` | wall, 3.2 m over the highest floor beside it | wall | ✓ |
+| space | nothing: no floor, no wall, never drawn | void | ✓ |
+| `.` | floor at height 0 | floor | ✓ |
+| `1` - `9` | floor at 0.3 m × the digit | floor | ✓ |
+| `_` | pit, 4 m deep: fade, back on the last safe tile, no damage | gap | ✓ |
+| `~` | deep water: a pit with a splash sound | gap | the fall; no water is drawn indoors yet |
+| `w` | shallow water, floor at −0.3 m | floor | a low floor: no water, no wading yet |
+| `=` | plank bridge, floor at 0 no block may enter | floor | a plain floor to look at |
+| `@` | the entry: where Pip arrives, wakes when dizzy and Continues. Exactly one | floor | ✓ |
+| `X` | a way out (`exit`); any number | door | ✓ `Enter · <realm name>` |
+| `O` | open arch | door | ✓ |
+| `D` | door, open while its `when` holds | door | ✓ |
+| `L` | locked door: one small key, open for good | door | ✓ |
+| `B` | boss door: needs the Root Key and keeps it | door | ✓ |
+| `k` | small key, there while its `when` holds | floor | ✓ |
+| `K` | big chest: the Root Key | solid | ✓ |
+| `$` | big chest: a tool or prize (`chests`: `item`, `tool`) | solid | ✓ |
+| `c` | small chest: gems | solid | ✓ |
+| `&` / `%` | small chest: the dungeon map / the Chime Stone | solid | ✓ |
+| `H` | big chest: a heart container | solid | ✓ |
+| `+` / `*` | heart petal / gem bag on a pedestal | solid | the bare pedestal only |
+| `p` | plate: down under Pip or a block | floor | ✓ |
+| `P` | hold plate: down under a block only | floor | ✓ |
+| `b` | push-block | floor | ✓ |
+| `r` | lever: sends the blocks that began in its room back to their start | solid | ✓ |
+| `s` | crystal switch: a sword hit flips it | solid | ✓ |
+| `t` | torch on the wall beside its tile, always lit | floor | ✓ |
+| `l` | wall-lantern, unlit | floor | lit by a switch's `lights`; Kindle is S-057 / S-059 |
+| `e` | where a wave's enemies rise | floor | ✓ |
+| `M` | the boss's spot | floor | the map card's spiral; the first boss is S-061a |
+| `^` | stair warp to its `pair` | floor | drawn; no step has built the warp yet |
+| `I` | pillar | solid | ✓ |
+| `?` | sign | solid | drawn; not read yet |
+| `!` | beacon or great lamp | solid | a cold brazier; S-095a kindles it |
+
+**Heights.** An entity's tile takes the commonest floor height among its eight neighbours (`.` and digits; a tie goes to
+the higher), a door the height of the floors it joins (draw both sides level).
+
+**Reach.** Straight steps between tiles, never diagonal: **up one digit** is a walk, **up two** a hop, three or more a
+wall; down is always possible (and is a trap if there is no way back up); a hop crosses **one** gap tile and lands at
+most one digit higher. A solid is used from one of its four neighbours, a switch from any of its eight, at most one
+digit up or down. The solver and the game share these rules (`reachStep`, `pushTo`).
+
+**9b.3 Entity fields and conditions.**
+
+| Field | On | |
+|---|---|---|
+| `when` | `D` `k` (`^`) | the condition below. A `D` with none is open whenever Pip is within 4 m (and gives a warning); a `k` with none is always there |
+| `seal: true` | `D` `L` `B` beside a wave room | glowing vines close it while that room's wave is live. `clear` doors do it by themselves |
+| `lights: [ids]` | `s` | wall-lanterns `l` its first "on" lights for good, with a gold vein along the floor |
+| `pair: id` | `^` | the warp at the other end (write both) |
+| `facing` | `@` | the way Pip arrives looking, in radians (0 south, π north, π/2 east). Default: away from the room's `X` |
+| `to`, `piece` | `u`, `O` in a house | 9b.9 |
+
+| Condition | Holds | In a door |
+|---|---|---|
+| `always` | always | opens when Pip comes within 4 m |
+| `plate:<id>`, `plates:[a,b]` | while the plate is (all of them are) down | follows it |
+| `switch:<id>` | while the switch is on | follows it |
+| `lit:[a,b]` | all these lanterns `l` are lit | opens for good |
+| `clear` | a wave room beside it is cleared this visit (for a key: its own room); no waves there: at once | opens for good; sealed while the wave is live |
+| `boss` | the dungeon is done (`S.dungeons[id].done`; no step sets it yet, so today such a door stays shut) | opens for good |
+| `flag:<name>` | the save flag is set | opens for good |
+| `['a', 'b']` | all of them | for good only if no part is a plate or a switch |
+
+Ids inside brackets take no quotes: `'lit:[r7:l1,r7:l2]'`.
+
+**9b.4 At play** (bible `dungeons.md#rules`, `#entities`). Pip leans on a block for 0.35 s and it slides one tile in 0.3
+s, if the next tile is floor of the same height and free; it never enters `w`, `=` or a gap, nor moves while its room's
+wave is live or its boss undefeated. A block enters an open door, but not one that only Pip's own weight on a `p` holds
+open. A switch cools down for 0.5 s. A wave starts when Pip steps into its room, once per visit, at most four enemies
+alive, each kept to its room; the last poof clears it. A visit ends when Pip leaves the realm. At no hearts he wakes at
+`@` with everything he solved kept. The rooms never show a name card; the map card draws those he has seen, all of them
+with the map, and chests, Root Key and boss room with the Chime Stone. Every change emits `EV.PUZZLE { dungeon, id, on
+}`. `G.debug.dungeon` (§17) plays with all of it.
+
+**The save** (R12 of `docs/roadmap/steps/M05-M08.md`; `js/save.js` `dungeon()`, `dungeons.md#state`).
+`S.dungeons[<id>]`, every field optional, absent until first written:
+
+| Field | |
+|---|---|
+| `keys` | small keys in the pocket, 0-9 |
+| `bigKey`, `map`, `compass`, `done` | `true`: has the Root Key, the map, the Chime Stone; finished |
+| `open { ent: true }` | doors open for good, and small keys taken |
+| `lit { ent: true }` | lanterns lit |
+| `blocks { ent: [col, row] }` | moved blocks, in the whole grid's tiles (the level's `at` included). One tile that no longer fits sends every block home |
+| `state { ent: value }` | switches: `true` on, `false` off |
+| `rooms { room: true }` | rooms visited |
+
+Opened chests are not here but in `S.chests['<dungeon>:<ent>']`, like every container. Plates and waves are never saved.
+Loading checks shape only, so an unknown dungeon keeps its record. None of this needs a save version.
+
+**9b.5 The solver.** `solve(compile(data))` searches every state the dungeon can get into: which tiles Pip can reach,
+keys taken, doors unlocked, chests open, switches, lanterns, cleared waves, where each block stands. It fails unless:
+
+1. every `X` (and a house's `u`) and every `B` can be reached from `@`;
+2. every chest, petal and gem bag can be opened;
+3. from every state he can get into, each of those is still possible: no key spent on the wrong door, no block stuck, no
+   drop without a way back;
+4. before each `L` there are enough small keys;
+5. `solution` replays, each step legal when it comes.
+
+It assumes the sword clears any wave (a ghost species needs the `lantern`, a lit room or a lamp), and that every `flag:`
+is set (a warning). It looks only at the targets of rules 1 and 2: **a key nobody can reach or needs, or a door that
+never opens on an empty room, passes silently**.
+
+`solution` actions: `take` (`k` `+` `*`), `open` (a chest), `unlock` (`L` `B`), `hit` (`s`), `kindle` (`l`), `pull`
+(`r`), `warp` (`^`), `clear` (a room id), `push` (a `b`, plus `'N'` `'E'` `'S'` or `'W'`) and `goto` (walk to any
+entity, or beside it). Walking is implied: `goto` only records where the way leads.
+
+**9b.6 Every message and its fix.** Each starts with `<id>: ` and names a tile as `(col,row)` of its level. `compile`
+checks in four rounds and stops after the first round with faults, so mending one lot can show the next. In a `needs …`
+message, `or` lists alternatives: any one of them would do.
+
+| `compile` error | Fix |
+|---|---|
+| **1** `level L1 has no map rows` | `map` must be an array of strings |
+| `level L1 at must be whole tiles ≥ 0` | `at: [col, row]`, whole and not negative |
+| `room r1 needs a box [col,row,w,h]` | four numbers |
+| `solution must be a list of [action, entityId, dir?] steps` | each step is itself an array: `[['take', 'r1:k1']]` |
+| **2** `grid 194 m over 192` | the map is over 88 tiles across or down: place levels in a block (`at`), or split the dungeon |
+| **3** `levels L1 and L2 overlap at (c,r)` | move L2's `at`; leave a column or row between them |
+| `unknown glyph 'Q' at (c,r) in L1` | a typo, or declare the letter in `legend` |
+| `room r2 is on unknown level L9` | `level` must be a key of `levels` |
+| `room r2 box [0,4,7,3] does not match its tiles (found [0,4,7,4])` | if the map is right, copy the `found` box. If it is far too big, a wall has a hole and two rooms ran together; if `[]`, the box holds no floor |
+| `rooms r1 and r2 claim the same tiles` | two boxes on one room, or no wall between two rooms: close it with `#` or a door |
+| `tiles at (c,r) belong to no room` | a closed-off space with no entry in `rooms`: add one, or fill it with `#` |
+| **4** `door (c,r) joins no room` / `window (c,r) joins no room` | it stands in the open or in a corner: put it in a wall with floor straight in front |
+| `r2:c2 is named in the data but is not on the map` | the id is miscounted (9b.1), or a door belongs to the other room. List the ids with the command in 9b.10 |
+| `r1:D1 condition plat:r1:p1 has unknown kind plat` | one of 9b.3's conditions |
+| `r1:D1 condition plate:r1:P2 names unknown r1:P2` | no such entity, or the wrong kind: `plate` takes `p` `P`, `switch` takes `s`, `lit` takes `l` |
+| `r1:^1 warp pair r2:^1 is not on the map` | give both `^` a `pair` that exists |
+| `r1:s1 lights unknown lantern r1:l9` | `lights` takes ids of `l` |
+| `an interior has no enemies (spawns, e or M)` | take them out: a house is safe |
+| `spawns name unknown room r9` | the keys of `spawns` are room ids |
+| `no entry '@'` | add one `@` |
+
+| `compile` / `solve` warning | |
+|---|---|
+| `door (c,r) joins floors at different heights` | draw both sides of a door at one height |
+| `r1:g1 glyph 'g' has no solver rule; treated as a closed door` (`… as floor`) | expected for a `legend` letter until its step adds the rule |
+| `r1:D1 has no condition; it is always open` | give it a `when`, or `'always'` / an `O` if you meant it |
+| `320 wall boxes (over 300)` | straighten ragged walls: each straight run is one collider |
+| `flags are assumed set (flag:x)` | make sure the story sets it before Pip needs the door |
+
+| `solve` error | Fix |
+|---|---|
+| `r3:c1 (3,7) unreachable; needs r1:L1 opened` | nothing ever opens that door: a key too few, or behind it |
+| `… needs r1:D1 opened (plate:r1:p1)` | its condition cannot stay true. On a `p`, Pip steps off to walk through: use a `P` and a block, or a `switch` |
+| `… needs r1:b1 moved` | a block stands in the only way and cannot be pushed out of it |
+| `… needs a way to (3,4)` | an open tile nobody gets to: a rise of 3 digits, a height with no step, a prop in the only tile |
+| `… needs a way in` | cut off altogether: walls, props, or a gap 2 tiles wide |
+| `r1:L1 (3,3) needs 1 small key, 0 reachable before it` | put a `k` before the door, or make it a `D` with a plate or a switch |
+| `r2:L1 (3,4) needs 2 small keys, 1 reachable before it` | it is the second lock Pip meets and only one key comes before it: add a `k`, or take a lock away |
+| `after r1:L1 unlocked, r3:c1 (6,3) can no longer be reached` | he can spend the key on the wrong door: as many keys as doors in reach at once, or put one door behind the other |
+| `after r1:b1 pushed N to (2,1), r2:c1 (3,6) can no longer be reached (no reset lever in r1)` | the block sticks: add an `r` **in the room the block starts in**, or make room round it |
+| `after a drop to (4,1), r1:X1 (3,0) can no longer be reached` | he can fall where there is no way back: a step of 2 digits up, or a door out |
+| `solution step 3 (open r2:c1) is not legal here` | the first step that cannot be done at that point: a missing step before it, the wrong action for the glyph, or a wrong id. Mend it and run again |
+| `state space over 200000` | too many blocks and switches free at once: put a door between them. Nothing else is checked until it fits |
+
+| `generateRealm` error | Fix |
+|---|---|
+| `unknown realm <id>` / `realm <id>: no recipe <name>` | the `REALMS` entry, its `recipe` |
+| `realm <id>: no dungeon data <name>` | the file is not in `DUNGEON_DATA` (a house: `INTERIOR_DATA`), or `data` is misspelt |
+| `realm <id>: size 48 but the map compiles to 56 m` | set `size` to the second number |
+| `<id>: unknown furniture <piece>` / `<piece> at (c,r) is on no wall beside a room` | a `FURNITURE` key; `wall: true` needs `at` on a wall tile with floor in front |
+
+**Nothing warns you about these**; look for them yourself:
+- a missing wall. A floor tile beside a space, the edge of the map or a short row compiles: Pip stops at an invisible
+  edge and sees outside. Every floor tile needs a `#` or a door on each side;
+- no `X`, or a second `@` (the first one counts);
+- a `species` that is not in `ENEMY`, or an `at` glyph the room does not have: that wave is over as it starts;
+- a field name that does not exist (`cond:` for `when:`), or an unknown wall texture (stone is used);
+- a key on a plate Pip stands on (`k` with `plate:<p>`): the solver lets him take it later, in the game it is gone as he
+  steps off. Use a `P` and a block;
+- `lit:` naming a torch `t`: lit for the solver, but the game waits for a lantern to be lit;
+- a letter 9b.2 marks as not in the game yet. The solver walks through `^` and lights an `l`, and Pip cannot.
+
+**9b.7 The realm** (`DungeonWorld`). Built by the pipeline of §9a.2 with the compile counted in `genMs` (budget 150 ms).
+`W.walkable` is the compiled walk grid. Pip alone may step off an edge into a gap (`W.hazard`) and is kept from walking
+up a ledge (`W.ledge`). Reachability is the solver's: every floor cell counts as reached and nothing is carved (on the
+island a corridor would be). `W.roomAt(x, z)`, `tileAt` and `cellKind` ask where something is. Its spawn is `entry`, its
+portals `<id>:exit`; a save inside a dungeon or Hollow Continues at the entrance. `W.palette` is registered under the
+data's id, `S.dungeons` ids in `DUNGEON_IDS`, both from `DUNGEON_DATA`. `recipes/*.js` must not import
+`js/realms/index.js` (it imports them all): `REGISTRY.realms` (`world-realm.js`) is the table.
+
+**9b.8 Room camera, light and look.**
+- **Camera** (`TUNE.view.interior`, on while `W.palette.interior`): third-person boom 1.9 m (wheel 1.4 - 2.8), pitch
+  −12°, lock-on within 12 m. Walls stop it up to the highest ceiling, each ceiling is an `over` box it stays 0.15 m
+  under, and pieces marked `occ` fade when they stand before Pip. A room under 3 tiles wide is tight in third person:
+  look at it in both.
+- **Light** (`dungeonPalette`, `INTERIOR`): no sky, no sun and no shadow pass (unless `light.sun: true`), the clock held
+  at `REALMS[id].tod`; no ceiling is drawn, above the walls is the `dark` colour; one hemisphere light, warm from above
+  and `stone` from below, × `light.ambient` (default 0.55); fog 6 - 60 m in the `dark` colour, far plane 120 m. Torches
+  join the lamp pool: the nearest 4 give light, so four or five a room is plenty.
+- **Dark rooms** (`dark: true`; R10): over 0.6 s ambient goes to **0.22** and fog to 2 - 14 m (`game.roomDark`). With no
+  lamp at all the mean luminance at the entrance must stay ≥ 0.10 (tested for r3 of the sandbox).
+- **The kit** (`PIECES`): four shared material programs, so a new dungeon compiles no shader. Budget **120 draw calls
+  and 150 k triangles** in any view, asserted by the `realm` suite. A new piece: a `PIECES` row and a `<name>Parts`
+  builder, its `GLYPH` entry, a commented `models` slot with its ART BRIEF.
+
+**9b.9 Home interiors** (S-054; bible `atlas-home.md#interiors`). `kind: 'interior'`, `recipe: 'interior'`, `data` a key
+of `INTERIOR_DATA`: a tile map in the dungeon format with `kind: 'interior'`, built by `InteriorWorld extends
+DungeonWorld`, so the compiler, the room camera, the kit, the map card and the puzzle entities are the dungeons' own.
+What differs:
 - **Letters**: `w` a wall tile with a window (an entity, `<room>:w<n>`), `u` a door to a deck spawn (a wall until its
   entity has `to: { realm, spawn }`, then an exit), `O` a solid prop (a 1.8 m box; draws `piece`, default `crate`). An
   interior with `spawns`, `e` or `M` does not compile, and `regions[].max` is 0.
-- **Clock and light**: no `tod`, so `S.tod` runs. `PALETTES.home_interior`: fog 6-60 m, far plane 120 m, `hemi`
-  `{ sky, ground, full, fill, fillK, night }` (the ambient colour mixed into both ends; × `night` at night), `floor` (the
+- **Clock and light**: no `tod`, so `S.tod` runs. `PALETTES.home_interior`: fog 6-60 m, far plane 120 m, `hemi` `{ sky,
+  ground, full, fill, fillK, night }` (the ambient colour mixed into both ends; × `night` at night), `floor` (the
   boards' tint), track `nook` and bed `nook` (both core, `js/audio.js`). No fireflies or petals (`updateAmbient`).
-- **Furniture**: `data.furniture: [{ piece, at: [col, row], off: [x, z] m, rot: degrees, wall }]` (`wall`: its back on that
-  wall tile's inner face) → `W.furniture`, a `dprop` box collider per solid piece (`FURNITURE`), and
-  `clearAt(x, z)`, which keeps the spots Pip is put down on (`standable`, `js/realms/place.js`: arrivals, Continue) 0.3 m
-  out of them. `walkable()` stays the compiled floor: his steps meet the boxes and slide along them (a margin in the walk
-  gate stops him dead at a corner). `home_fireplace` is also a `W.lamps` record (`light`, `halo` heights,
-  `power`).
+- **Furniture**: `data.furniture: [{ piece, at: [col, row], off: [x, z] m, rot: degrees, wall }]` (`wall`: its back on
+  that wall tile's inner face) → `W.furniture`, a `dprop` box collider per solid piece (`FURNITURE`), and `clearAt(x,
+  z)`, which keeps the spots Pip is put down on (`standable`, `js/realms/place.js`: arrivals, Continue) 0.3 m out of
+  them. `walkable()` stays the compiled floor: his steps meet the boxes and slide along them (a margin in the walk gate
+  stops him dead at a corner). `home_fireplace` is also a `W.lamps` record (`light`, `halo` heights, `power`).
 - **View**: `layoutDungeon` places `home_wall`, `home_ceiling` (at `HOME_CEIL`, 3 m: give each room `ceil: 3`),
-  `home_window` and a shut `door_leaf` in the way out, whose collider is solid. The window card is a canvas with a day and a
-  night half: `kit.setNight` at `TOD_EDGES` (19:48 and 04:36). The fire card's glow flickers 0.6-0.9 (`FIRE_GLOW`).
-- **Saves**: Pip's own spot (not in `ENTRANCE_KINDS`), and the rooms visited in `S.dungeons[<id>]` for the map card (which
-  shows no legend in a house).
+  `home_window` and a shut `door_leaf` in the way out, whose collider is solid. The window card is a canvas with a day
+  and a night half: `kit.setNight` at `TOD_EDGES` (19:48 and 04:36). The fire card's glow flickers 0.6-0.9
+  (`FIRE_GLOW`).
+- **Saves**: Pip's own spot (not in `ENTRANCE_KINDS`), and the rooms visited in `S.dungeons[<id>]` for the map card
+  (which shows no legend in a house).
+- **Doors and the first knock**: a house door of home's stays a door until its portal is offered. Then the first Use
+  says the door's own line once more and sets `seen:door:<n>`, and from then on it reads `Enter`. `DOOR_PORTALS`, the
+  resident realm and the way back are §9a.6 "Doors".
 
-**To add one**: `js/realms/interiors/<id>.js`, a row in `INTERIOR_DATA`, a `REALMS` entry (`palette: 'home_interior'`, no
-`tod`, 4 views), its prints (`bun tools/realm-print.mjs <id>`), and its door's portal. New furniture: a row in `FURNITURE`,
-a builder and a `HOME_PIECES` row (≤ 600 tris, ≤ 24 types a realm), a commented `models` slot and its `FALLBACKS` row.
-`recipes/*.js` must not import `js/realms/index.js` (it imports them all): `REGISTRY.realms` (`world-realm.js`) is the table.
+**To add one**: the six steps below with `js/realms/interiors/<id>.js`, `kind: 'interior'` and a row in `INTERIOR_DATA`
+(`recipes/interior.js`); its `REALMS` entry has `kind: 'interior'`, `recipe: 'interior'`, `palette: 'home_interior'`,
+`music: 'nook'` and no `tod`. Then its door's portal (§9a.6). New furniture: a row in `FURNITURE`, a builder and a
+`HOME_PIECES` row (≤ 600 tris, ≤ 24 types a realm), a commented `models` slot and its `FALLBACKS` row.
+
+**9b.10 How to add a dungeon in 6 steps.** The example is a dungeon `my_cave` reached from the sandbox.
+
+1. **Draw it**: `js/realms/dungeons/my_cave.js`. Copy the fields of `sandbox_dungeon.js`, then the map, one box per
+   room, `entities`, `chests`, `spawns`; `exit: { realm: 'sandbox', spawn: 'centre' }`. A bible dungeon's rows are
+   copied from its ` ```map my_cave L1 ` block, never retyped. Leave `solution: null` for now. Then ask the compiler,
+   and again after every edit:
+
+   ```sh
+   bun -e "import d from './js/realms/dungeons/my_cave.js'; import { compile, solve } from './js/realms/dungeon-compile.js'; try { const c = compile(d), r = solve(c); console.log('size', c.size, 'states', r.states); console.log(Object.values(c.ents).map((e) => e.id + ' (' + e.col + ',' + e.row + ')').join('  ')); for (const m of [...c.warnings, ...r.warnings]) console.log('warning', m); for (const m of r.errors) console.log('ERROR', m); } catch (e) { console.log(e.message); }"
+   ```
+
+   It prints the realm's `size`, every entity's id and tile, the warnings (no test shows them) and the solver's errors;
+   while the map does not compile, only the faults, one per line. Mend them with 9b.6. When no error is left, write the
+   `solution` from your own way through and run it once more. Last, read "Nothing warns you about these".
+2. **Register it.** In `js/realms/recipes/dungeon.js`: `import MY_CAVE from '../dungeons/my_cave.js'` and a row
+   `my_cave: MY_CAVE` in `DUNGEON_DATA`. In `js/realms/index.js`, its `REALMS` entry:
+
+   ```js
+   my_cave: {
+     id: 'my_cave', name: 'My Cave', kind: 'dungeon', size: 48, seed: 9005, recipe: 'dungeon', data: 'my_cave',
+     palette: 'my_cave', music: 'sandbox', hidden: true, debug: true, parent: 'sandbox', arrive: 'entry', tod: 0.5,
+     tracks: { sandbox: { from: 'meadow', transpose: 2, bpm: 96, drop: ['perc'] } },
+     views: [{ x: -7, z: -13, yaw: 0, pitch: 0 }, …],
+   },
+   ```
+
+   `size` is the number step 1 printed, `seed` any unused integer, `palette` and `data` the id, `parent` the realm its
+   door is in (it stays loaded), `tracks` only if the music is not a core track. **Views**: four, on floor, with x and z
+   from 9b.1's formula: the entry looking in, the busiest room, a dark or long one, the biggest room. Yaw 0 looks south,
+   π north, π/2 east, −π/2 west. `hidden: true` stays until the whole dungeon is done. `debug: true` is for a test realm
+   only: without it an `X` that leads to a hidden realm, as here to the sandbox, is not offered.
+3. **Freeze it**: `bun tools/realm-print.mjs my_cave` writes `tests/fixtures/realm-prints/my_cave.json`. While the realm
+   is hidden a step that edits the map writes it again on purpose; once players can enter, never.
+4. **Unit tests**: `bun test tests/dungeon-maps.test.js tests/realms.test.js`. The first finds the file by itself: it
+   compiles, solves, and matches each level with the bible's block line for line (no block: only compiled and solved).
+   Add its own test to `tests/dungeon-realm.test.js`: the prints as frozen, `unreachable` and `carved` empty, every view
+   on `walkable` ground.
+5. **The realm suite**: `INPAGE_GPU=1 node tests/inpage.mjs realm` gives the new entry its gates with no test code: in
+   and out twice with no leak, fog, the budgets at the four views in both cameras. Keep the rows for the PR.
+6. **Play it**, then test that: open `?debug=1&realm=my_cave`, or `await G.debug.realm('my_cave')` in the console;
+   `G.debug.dungeon.warp('r3')`, `.state()`, `.give('key')`. Walk your own solution in both cameras. Then add to the
+   `dungeons` suite (`js/debug/tests/dungeons.js`) a test that plays the map's `solution` as "full solution" does for
+   the sandbox, and one for anything new in it. A dungeon players reach also needs its door: a portal in the parent
+   (§9a.6) whose back spawn is `exit.spawn`.
+
+## 9c. Abilities and gates (`js/abilities.js`, `js/abilities-mod.js`, `js/gates.js`, `js/gates-mod.js`, `js/progress-graph.js`) — bible: `docs/roadmap/bible/systems.md#abilities`, `#gates`
+
+A tool gives Pip an **ability**; a **gate** in the world asks for one; the **progression solver** proves that nobody can
+be stuck because of the two (S-048). `abilities.js`, `gates.js` and `progress-graph.js` are pure. A dungeon's own doors
+and plates are not gates: they are §9b's and save in `S.dungeons`.
+
+**9c.1 Abilities.** `ABILITIES` maps an ability to the tool item that gives it (`{ from }`). The first `items.give` of
+that item sets `S.abilities[id] = true`; nothing takes it away. `DERIVED` ones are worked out from the save and never
+stored. Everything asks through `has(S, id)`; content does with the condition `ability:<id>` (§12a).
+
+| Ability | From | Ability | From |
+|---|---|---|---|
+| `lantern` | item `lantern` | `starsong` | `starsong` |
+| `glide` | `glider` | `sling` | `sling` |
+| `tide` | `tide_bell` | `climb` | `gloves` |
+| `hook` | `hook` | `cloudstep` | `cloudstep` |
+| `sunglass` | `sunglass` | `sword2` / `sword3` | derived: `S.swordLevel` ≥ 2 / ≥ 3 |
+| `dig` | `mitts` | `boat` | derived: flag `ch14` |
+
+**`player.mods`** is the only way an ability changes how Pip moves: no tool edits `js/player.js`. Each step, module
+`abilities` puts the fields back to `MOD_DEFAULTS` and then runs the `intent(game, it)` of every movement ability the
+save has.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `gravityK` | 1 | × gravity, rising and falling |
+| `airCap` | null | cap on sideways speed in the air, m/s |
+| `fallCap` | null | cap on falling speed, m/s |
+| `extraHop`, `climb` | 0, false | reserved: read once S-268 and S-248 ship them |
+
+`registerMove(id, { intent })` (`MOVE_ABILITIES`) adds one. The only one today is `debug_float`, which crosses the gap
+of the debug realm `sandbox_gates`. `G.debug.ability(id, on)` switches any stored ability; with no arguments it lists
+what the save has.
+
+**9c.2 Gates.** `GATES` has one frozen row per type, so a kind of gate looks, asks and answers the same everywhere:
+`needs` (a condition), `size` in m, `verb` (a Use prompt) or `toolVerb` (a `{tool}` prompt), `by` (how it opens), `name`
+and `no` (text ids `ui.gate.<type>.name` / `.no`; `no` is what Pip hears without the tool), `cue` (the first-person
+sound and its radius).
+
+| Needs | Types (`by`) |
+|---|---|
+| `sword2`, `sword3` | `thornvine`, `thornglass` (sword) |
+| `lantern` | `glowbud_door` (use: Kindle), `dark_mouth` (walk) |
+| `glide` | `updraft`, `gap` (glide) |
+| `tide` / `hook` | `tide_stone` (tool: Ring) / `hookbloom` (tool: Hook) |
+| `sunglass` | `receiver` (beam) |
+| `dig` | `soft_earth`, `root_gate` (tool: Dig) |
+| `starsong` | `star_door` (song) |
+| `sling` | `bell_target`, `cold_brazier`, `ice_wall` (sling) |
+| `climb` / `cloudstep` | `ivy` (walk) / `cloud_mote` (hop) |
+
+A gate in the world is a record in `W.gates`: `{ id, type, x, z, rot, flag? }`. Open is a save flag, for good: the
+record's own `flag`, else `gate:<realm>:<id>` (`gateKey`). Today's records are home's four thornvine rings
+(`thornGates`, with their shipped flags) and the `sandbox_gates` gap.
+
+Module `gates` runs them: `game.openGate(g)` sets the flag, calls **`GATE_OPEN[type](game, g)`** (what opening does in
+the world) and saves; false when it was open. Once the need holds, Use opens a gate with a `verb`, and the tool button
+one with a `toolVerb` (the nearest within 3 m that Pip faces, before the equipped tool). Every other `by` waits for its
+tool's step to call `openGate`. Without the need, the `no` line is said once per approach, within 2 m (a sword gate
+answers with the bounce). Cues sound once per approach, in first person only. `G.debug.gates()` lists the realm's.
+
+**To add a gated find**: push the record onto `W.gates` in the land's finds pass or recipe, with an id that never
+changes. **To ship a tool**: its item (§15d; the ability sets itself), then either `registerMove` or a tool handler
+(`registerTool`), and `registerGateOpen(type, fn)` for each gate it opens. Only `thornvine` has an opener so far.
+
+**9c.3 The progression solver.** `solve(graph)` plays a graph from a fresh save: open every edge and take every item
+whose `needs` hold, apply its effects, until nothing changes. A graph is `{ nodes, edges: [{ from, to, needs }], items:
+[{ id, at, needs, effects, main, find, tool, land, v6 }], lands: { id: { act, tool } }, start }`: a node is a zone, an
+edge goes one way, `effects` are §12a's strings, `v6` patches an old save field no effect writes. It answers `{ ok,
+order, unreached, errors, opensByAbility }`.
+
+| Error | Meaning and fix |
+|---|---|
+| `main quest <id> never completes; stuck at <needs>` | a `main` item is never taken. The key lies behind its own gate, or nothing gives what it names: move the source before the gate |
+| `<land>: critical path <id> needs sibling tool <ability> (from <other>)` | a land's main path needs a tool of a land of the same or a later act, but lands of an act are visited in any order: gate it by the land's own tool, the Lantern or an earlier act's |
+| `<id> unreachable; needs <needs>` | a `find` is never taken: nothing gives that ability or flag |
+| `… no way to <node>` | as `<needs>`: no edge leads there; add the portal or path |
+
+**The report**, `opensByAbility[ability][land]`, counts the finds that go missing when that ability is withheld: what
+each tool opens. It fails nothing until S-108.
+
+`graphFromContent(W)` builds the shipped game's graph from the home world (`generateWorld(7151)`): one node `home`, the
+steps of `mq-act1` as main items, the guardians, the Shiny Sword, every chest, and each thornvine gate with the pouch in
+it. It passes, and reports `sword2` → 4 finds on home. A quest step it has no model for throws (`graphFromContent: no
+model for mq-act1 step …`): add it to `ACT1_DONE`. A new land adds its nodes, edges and items here. `bun test
+tests/progress-graph.test.js` runs it with four fixture graphs (`tests/fixtures/graphs/`: one passes, one fails each
+rule).
 
 ## 10. Actors and combat — detail: [WP4](wp/WP4.md), [WP5](wp/WP5.md)
 
@@ -1628,7 +2022,7 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   owned) else the equipped one, runs its handler's `use` and emits `EV.TOOL { id }`; no tool, or a tool with no handler,
   does nothing. A context gate (`game.toolTarget.gate`, S-048 module `gates`: a closed gate with a `toolVerb` within 3 m
   whose need holds) is opened instead (`game.openGate`), with `EV.TOOL { id, gate }`.
-- **Abilities and gates** (S-048): a tool's first `give` sets its ability (`js/abilities.js`, `S.abilities[id] = true`;
+- **Abilities and gates** (S-048, §9c): a tool's first `give` sets its ability (`js/abilities.js`, `S.abilities[id] = true`;
   `cond.apply` also returns `{ ev: 'ability', id }`); gate types (`js/gates.js` `GATES`) read their need as a condition
   (`ability:<id>`), and `js/progress-graph.js` checks a content graph for soft-locks (`bun test
   tests/progress-graph.test.js`, which also solves the shipped home content). `registerTool(id, { use, hold?, release? })` adds a handler (`TOOL_USE`; S-057 adds the Lantern's);
@@ -1797,6 +2191,8 @@ Namespaces added by modules:
 | `G.debug.heal` | `heal()` → `{ woods: { ringGlow, moss }, shores: { dayLamp }, peaks: { spring } }`: the healed states shown now (S-011, module `act1`) |
 | `G.debug.thorns` | `thorns()` → `{ id: { cut, hits, blocks, ringShown, scaleY, opened, x, z } }` for every thornvine ring (S-013, module `act1`) |
 | `G.debug.dungeon` | `info()`, `fall()`, `roomDark(v)` (S-050); S-052: `state()` → `{ id, save (a copy of S.dungeons[id]), chests (its opened `S.chests['<id>:<ent>']`), doors, plates, keys (live: open, down, shown) }`, `press(entId, on)` (force a plate; null: the rule), `open(entId)` (a door opened for good), `give('key' \| 'bigKey')`, `warp(roomId)`; S-052b: `waves()` → `{ live: { room: { wave, waves, alive, queued, poofs } }, cleared: [room], sealed: [entId] }` (this visit's waves, R5); S-053: `state()` adds `blocks` (`{ id: [col, row] }`) and `switches` (on), `push(entId, 'N' \| 'E' \| 'S' \| 'W')` → did it move, `hit(entId)` → on, or null while it cools down (module `dungeon`) |
+| `G.debug.ability` | `ability(id, on = true)` sets or clears a stored ability → whether the save has it (a derived one is only read); `ability()` → the ids it has (S-048, §9c) |
+| `G.debug.gates` | `gates()` → `[{ id, type, x, z, flag, open, need }]` of the active realm (S-048, §9c) |
 | `G.debug.portals` | `list()` → `[{ id, how, x, z, to, needs, back, state, forced }]` of the active realm's portals; `force(id, to?)`, `unforce(id?)`, `showHidden(on)` (S-026, module `portals`, §9a.6) |
 | `G.debug.quest` | `list()` → `[{ id, n, step, done }]`; `set(id, step)` a data quest's step (an integer, `'done'`, or null to clear) → the step, or `false` for an unknown or adapter quest; `advance(ev)` → the `QUEST` results of an event (an `EV` key name or `{ type, ... }`) (S-036, module `quests`, §15e) |
 | `G.debug.sled` | `start()` (on the tray at the top, from anywhere on home once the activity is open), `stop()`, `state()` → `{ phase, s, d, v, speed, t, boost, next, hits, missed, ms }` or null, `course()` (S-158a, module `sled`) |
@@ -1812,11 +2208,10 @@ hidden before the ending, the careful bot against the recorded par, missed gates
 every way a ride can end, through a house door (S-054) and back out to the one run, critters in the way, full lock into the trees, a ride along each edge of the snow, a last heart lost under the fade,
 quitting before a tier's beats, Motion comfort, the tray's pixels in first person, the board and the draw calls.
 
-CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`, one matrix
-entry each: `wp1`, `wp2:1/3`–`wp2:3/3`, `wp3`–`wp7`, `wp8:1/3`–`wp8:3/3`, `wp9`, `act1`, `story`, `journal` three
-times (ids `journal`; `journal-phone`, with `INPAGE_VIEWPORT=390x844`, which sets the browser viewport, default
-1280×720; `journal-noassets`, with `INPAGE_QUERY='noassets=all'`, appended to the page URL), `realm:1/2`–`realm:2/2`, `tools` with `dungeons:1/2`, `dungeons:2/2`, `act-home`, and `core` = `smoke look
-feel-basic combat-basic interact-basic save-migrate`); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
+CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`; the
+matrix entries: `smoke look feel-basic save-migrate wp1 wp2 wp3` then, in a fresh page, `wp8 wp9 act1`; `wp4`-`wp7`;
+`story bosses species journal journal-layout`, with `journal-layout` once more at `INPAGE_VIEWPORT=390x844` and
+`INPAGE_QUERY='noassets=all'`; `realm:1/2`; `realm:2/2`; `tools dungeons:1/2`; `dungeons:2/2`; `act-home`); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
 tables, save schema, the settings store, the dynamic-resolution controller against simulated displays, the service-worker
 registration and the PWA build checks), `tests/smoke.mjs` (headless Chromium with software WebGL: New Game, then Continue a valid, a
 corrupt and a newer-version save, each load with stored settings: valid, wrong-typed, unreadable; no service worker;
@@ -1890,7 +2285,7 @@ await G.debug.test.list()                // [{ name, desc, tests, heavy }]
 
 | Suites | |
 |---|---|
-| in `'all'` | `smoke` (boot contracts, viewmodel composition and night lighting, extension points, collider / touch / projector / heart contracts, the debug-key gate), `look`, `feel-basic`, `combat-basic`, `interact-basic`, `save-migrate` (v6 → v7 through `loadSave`, the backup key, `flags.set / get`), one per area: `wp1` … `wp9`, and `act1` (`js/debug/tests/act1.js`, S-005 / S-006 / S-008 / S-009 / S-010 / S-011 / S-011b / S-012: each Catcher's handover played, a skip giving the same save state, a mid-scene save replaying it on Talk, Talk until the bloom, Continue keeps it sitting, the bloom sends it to nap, the bloom watchers, Shellby's first instalment, one seed bough blossomed per placed seed (at once on Continue, within 10 s of a Place beat), each cluster in sight from the plaza, the boughs' draw calls in the four WP7 views; S-010: the village theme's layer level per fixture and after the Place beat; S-011: the healed states per fixture (at once on Continue), a placement healing within 10 s with its one sound, the lighthouse back to shipped at `nellHome`, the Cairn's night pulse and hum, the heal parts picked by their glow, the main-pass calls of the Woods arena, Peaks arena and Peaks Summit views with every region healed; S-011b: Mote's light
+| in `'all'` | `smoke` (boot contracts, viewmodel composition and night lighting, extension points, collider / touch / projector / heart contracts, the debug-key gate), `look`, `feel-basic`, `save-migrate` (v6 → v7 through `loadSave`, the backup key, `flags.set / get`), one per area: `wp1` … `wp9`, and `act1` (`js/debug/tests/act1.js`, S-005 / S-006 / S-008 / S-009 / S-010 / S-011 / S-011b / S-012: each Catcher's handover played, a skip giving the same save state, a mid-scene save replaying it on Talk, Talk until the bloom, Continue keeps it sitting, the bloom sends it to nap, the bloom watchers, Shellby's first instalment, one seed bough blossomed per placed seed (at once on Continue, within 10 s of a Place beat), each cluster in sight from the plaza, the boughs' draw calls in the four WP7 views; S-010: the village theme's layer level per fixture and after the Place beat; S-011: the healed states per fixture (at once on Continue), a placement healing within 10 s with its one sound, the lighthouse back to shipped at `nellHome`, the Cairn's night pulse and hum, the heal parts picked by their glow, the main-pass calls of the Woods arena, Peaks arena and Peaks Summit views with every region healed; S-011b: Mote's light
 shown and moving on night 0, hidden on night 1 and by day, inside the one sky-sprite draw, the 05:00 day rollover, Hoot's
 star line once at night; S-012: each villager's Act I memory line once, never in the same Talk as Shellby's instalment or
 Hoot's star line, none before a guardian is calmed; S-013: the starter sword bouncing off a thornvine ring with its line

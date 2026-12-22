@@ -372,7 +372,7 @@ player's progress. `js/save.js` imports nothing from `js/content/` or `js/realms
 | `abilities` | `{ abilityId: true }` | any `ID_RE` key, `true` only |
 | `travel` | `{ key: true }` | keys `bench:<realm>:<id>`, `gate:<realm>`, `chart:<realm>`; `true` only |
 | `bestiary` | `{ typeOrBossKey: n }` | key present = seen; `n` = times poofed / calmed, integer 0-9999 |
-| `dungeons` | `{ dungeonId: { keys, bigKey, map, compass, flip, stage, open {}, plates {}, blocks {}, levers {} } }` | any `ID_RE` dungeon id; `keys` integer 0-9; `bigKey/map/compass/flip` boolean (`flip`: the R14 state flip); `stage` integer 0-2 (Hollow stages, R15); `open/plates/levers` id → true; `blocks` id → `[col, row]` integers 0-255 (the map checks its own grid on load) |
+| `dungeons` | `{ dungeonId: { keys, bigKey, map, compass, done, open {}, lit {}, blocks {}, state {}, rooms {} } }` ([dungeons.md#state](./dungeons.md#state)) | any `ID_RE` dungeon id; `keys` integer 0-9; `bigKey/map/compass/done` boolean; `open/lit/rooms` entity or room id → true; `blocks` id → `[col, row]` integers 0-255 (the map checks its own grid on load); `state` id → boolean, finite number or a string of at most 64 characters (switches, rotations, tides, the R14 `flip`, a Hollow's R15 `stage`). Unknown fields are dropped. Opened dungeon chests are in `S.chests['<dungeon>:<entityId>']` (decision 17); plates are live and a lever is a reset action, so neither is saved |
 
 Also in v8 `normalize`:
 - `secrets`, `plushies`, `rematches`, `bosses` accept the bare v6 ids **and** any `ID_RE` key, so new realms'
@@ -992,7 +992,7 @@ my ear-trumpet." Effects `give:acorn_ear` (item-get beat: "The Acorn Ear! It chi
 
 ## Abilities and the progression solver
 
-`js/abilities.js` (pure, S-048): `ABILITIES { id: { name, from: itemId } }` and `has(S, id)`. Ids: `lantern`,
+`js/abilities.js` (pure, S-048): `ABILITIES { id: { from: itemId } }` and `has(S, id)`. Ids: `lantern`,
 `glide`, `tide`, `hook`, `sunglass`, `dig`, `starsong`, `sling`, `climb`, `cloudstep`, plus derived `sword2`
 (`swordLevel ≥ 2`), `sword3` (`≥ 3`) and `boat` (`flag:ch14`). Getting a tool item applies `ability:<id>` in the same
 effect list. Movement abilities change the player only through data hooks (`player.mods.gravityK`, `airCap`,
@@ -1012,8 +1012,8 @@ effect list. Movement abilities change the player only through data hooks (`play
   3. every chest, keepsake, acorn, vista, petal, bottle, Lamp Log, Hollow, bench and NPC is reachable in the final
      state;
   4. **pacing rule 5:** every tool opens ≥ 1 home find and every land re-opens ≥ 3 finds in earlier lands.
-- **Report:** `bun test` prints, per ability, the finds it opens per land (the "what each tool opens" table that the
-  close-out steps paste into DESIGN.md).
+- **Report:** `opensByAbility`: per ability, the finds it opens per land (the "what each tool opens" table that the
+  close-out steps paste into DESIGN.md). `bun test` checks home's and prints the whole table from S-108.
 - **Failure cases** in the fixture suite: a soft-locked key, a sibling-tool path, an unreachable chest.
 
 <a id="gates"></a>
@@ -1882,3 +1882,7 @@ CANON left these open; this file decides them. A later writer who needs a differ
     a placed seed is in the pedestal, not in Pip's pocket); `take` refuses an id the registry does not know (only a
     registered `consumable` or `delivery` item is ever taken), while `give` of an unknown id stores it under the save's
     999 cap (the content lint refuses both); `G.debug.give` stores without the item-get beat.
+32. **Dungeon save state** (2026-12-22, S-055, reconciliation R12 of steps/M05-M08.md, as S-052 built it): v8's `plates`,
+    `levers`, `flip` and `stage` fields are gone; what a dungeon has to remember beyond doors, lanterns and blocks is a key of
+    `state`. The step files after M08 that write `S.dungeons[id].stage`, `.levers`, `.plates` or `.chests` mean
+    `state.stage`, `state['<lever>']`, `state['plate:<id>']` and `S.chests['<dungeon>:<entityId>']`.
