@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { PALETTES, REALMS, RECIPES, generateRealm } from '../js/realms/index.js';
 import { DungeonWorld, DUNGEON_DATA, INTERIOR, dungeonPalette, mapSize } from '../js/realms/recipes/dungeon.js';
 import { DUNGEON_IDS } from '../js/content/registry.js';
-import { compile, WALL_H, CELL_PIT } from '../js/realms/dungeon-compile.js';
+import { compile, solve, GAP, WALL, WALL_H, CELL_PIT } from '../js/realms/dungeon-compile.js';
 import { fogOf } from '../js/realms/palettes.js';
 import { realmSave, savedRealm, walkableNear } from '../js/realms/place.js';
 import { portalState } from '../js/portals.js';
@@ -61,6 +61,28 @@ describe('generation', () => {
   test('nothing unreachable and nothing carved', () => {
     expect(W.unreachable).toEqual([]);
     expect(W.carved).toBe(0);
+  });
+  test('an exit past a pit, or on a level only a stair warp reaches, leaves the map as drawn: nothing carved, its floor reached', () => {
+    const base = { ...DUNGEON_DATA.sandbox_dungeon, id: 'far_exit', entities: {}, chests: {}, spawns: {}, solution: null };
+    const rooms = (...l) => l.map(([id, level, box]) => ({ id, name: id, level, box }));
+    const pit = { ...base, levels: { L1: { at: [0, 0], base: 0, map: ['#######', '#..@..#', '#_____#', '#.....#', '###X###'] } }, rooms: rooms(['r1', 'L1', [0, 0, 7, 5]]) };
+    const warp = { ...base, levels: { L1: { at: [0, 0], base: 0, map: ['#######', '#@..^.#', '#######'] }, L2: { at: [9, 0], base: 0, map: ['#######', '#^....#', '###X###'] } },
+      rooms: rooms(['r1', 'L1', [0, 0, 7, 3]], ['r2', 'L2', [0, 0, 7, 3]]), entities: { 'r1:^1': { pair: 'r2:^1' }, 'r2:^1': { pair: 'r1:^1' } } };
+    try {
+      for (const data of [pit, warp]) {
+        DUNGEON_DATA.far_exit = data;
+        const c = compile(data);
+        expect(solve(c).errors).toEqual([]);
+        const L = new DungeonWorld({ ...R, id: 'far_exit', data: 'far_exit', size: c.size });
+        L.generate();
+        expect([L.carved, L.unreachable]).toEqual([0, []]);
+        c.tiles.cls.forEach((cls, t) => {   // every tile's middle is still at its compiled height
+          if (c.tiles.lv[t] >= 0 && cls !== WALL && cls !== GAP) expect(L.hAt((t % c.tiles.w) * 2 + 1 - L.half, Math.floor(t / c.tiles.w) * 2 + 1 - L.half)).toBeCloseTo(c.tiles.y[t], 5);
+        });
+        const X = L.portals[0], k = Math.floor(X.z + L.half - 1.5) * L.size + Math.floor(X.x + L.half);
+        expect(L.reach[k]).toBe(1);   // the floor before the exit: Pip's last safe spot is kept there (js/player.js safety)
+      }
+    } finally { delete DUNGEON_DATA.far_exit; }
   });
   test('floors are flat per tile at the compiled height; pits drop inside their own tiles', () => {
     for (const [col, row] of [[6, 1], [1, 1], [13, 5], [3, 9], [12, 11], [7, 18], [13, 14]]) {

@@ -197,6 +197,14 @@ export class DungeonWorld extends RealmWorld {
     return Math.PI;
   }
 
+  /** what Pip can get to is the solver's to prove (hops over a pit, 2-digit ledges, doors, stair warps: the island's
+   *  walking search follows none of them, and would carve a ramp to an exit it missed). So every cell he can stand on
+   *  counts as reached and the map's floor is never touched; a target with no such cell beside it is unreachable */
+  reachability() {
+    this.reach = this.buildWalk().slice();
+    this.unreachable = this.reachTargets().filter((t) => !this.isReached(this.reach, t.x, t.z, t.adj));
+  }
+
   /** splat: the dungeon floor has no splat art (dungeon-mod colours it by height band); all slot 0 */
   splat() { this.splatA.fill(0); this.splatB.fill(0); for (let k = 0; k < this.n * this.n; k++) this.splatA[k * 4] = 1; }
 }

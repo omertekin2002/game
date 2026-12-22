@@ -92,6 +92,12 @@ export class InteriorWorld extends DungeonWorld {
     });
     this.solids = this.colliders.filter((q) => q.kind === 'dprop');
   }
+  /** a house is one floor to walk on, and the solver knows no furniture: what Pip reaches is the walking search's (a
+   *  piece that shuts something off shows in `unreachable`; nothing is carved) */
+  reachability() {
+    const R = this.bfs(this.buildWalk());   // (bfs sets W.reach)
+    this.unreachable = this.reachTargets().filter((t) => !this.isReached(R, t.x, t.z, t.adj));
+  }
   /** a floor of boards: Pip's steps and the dust under them */
   surfaceAt() { return 'wood'; }
   dustColor() { return 0xd8b088; }
