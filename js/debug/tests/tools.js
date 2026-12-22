@@ -17,6 +17,7 @@
 //                     lantern-only r2:g1 ignores them and opens by Kindle; both stay after a Continue, with no slide
 //   no lamp lit       a world without lamps leaves no pool light of the last one shining (home at night, a save before)
 //   its strength      full in the dark and indoors, a glimmer by day, full in a cavern by day (where it raises itself)
+//   in Pip's Nook     by night it takes one of the sconces' four lights and gives it back by day; nothing compiles; a Continue there
 //   a gate outside    game.openGate on a glowbud_door gate: its colliders out, the Lantern up, its chime and sparks
 //   the ghost         a swing whiffs with the Lantern lowered and lands with it raised
 //   auto-raise        up in the dark r2, down again in r1; a press wins until the dark ends; at night, and after a Continue
@@ -539,6 +540,31 @@ export default function register(suite) {
         for (const [list, o] of [[W.gates, rec], [W.colliders, col], [W.colliders, other]]) { const k = list.indexOf(o); if (k >= 0) list.splice(k, 1); }
         delete game.S.flags['gate:home:test-bud'];
         own(t, false); game.S.tod = tod; D.freezeTime(false); if (game.realms.id !== 'home') await D.realm('home');
+      }
+    }],
+    ['Lantern in Pip\'s Nook: up by night among the sconces it takes one of their four lights and gives it back, compiles nothing, and is up after a Continue', async (t) => {
+      const { game, D } = t, sky = game.sky, tod = game.S.tod;
+      const held = () => sky.lampHeld.filter((h) => h === 'lantern').length, sconces = () => sky.lampLights.filter((l, i) => sky.lampHeld[i] === null && l.intensity > 0).length;
+      const progs = () => game.renderer.info.programs.map((q) => q.name + '#' + q.id);
+      try {
+        own(t); D.flags.set('wennaAwake', true); D.flags.set('lanternGot', true);
+        D.freezeTime(true); D.setTime(12);
+        await D.realm('nook'); await settleSwap(t); D.setView('fp', { instant: true }); t.frames(60, { draw: true });
+        t.eq(game.world.lamps.length, 4, 'four sconces');
+        t.ok(!game.lantern.on && held() === 0 && sconces() === 4, 'by day it stays down and all four burn', [held(), sconces()]);
+        const had = new Set(progs());
+        D.setTime(22); t.frames(60, { draw: true });
+        t.ok(game.lantern.on && held() === 1 && sconces() === 3, 'by night it comes up: one light is its own, three are the sconces\'', [held(), sconces()]);
+        t.ok(D.lantern().light.i > LANTERN.power * 0.93, 'at full strength', D.lantern().light);
+        D.setView('tp', { instant: true }); t.frames(5, { draw: true });
+        t.eq(progs().filter((q) => !had.has(q)).join(), '', 'no new shader program');
+        D.loadSave(structuredClone(game.S)); t.frames(2); await settleSwap(t); t.frames(30);
+        t.ok(game.realms.id === 'nook' && game.lantern.on && held() === 1 && sconces() === 3, 'after a Continue there: the same', [game.realms.id, held(), sconces()]);
+        D.setTime(12); t.frames(30);
+        t.ok(!game.lantern.on && held() === 0 && sconces() === 4, 'by day the light is the sconces\' again', [held(), sconces()]);
+      } finally {
+        own(t, false); D.flags.set('wennaAwake', null); D.flags.set('lanternGot', null);
+        game.S.tod = tod; D.freezeTime(false); D.setView('fp', { instant: true }); if (game.realms.id !== 'home') await D.realm('home');
       }
     }],
     ['Lantern: test_ghost in the dark r3 is hit with it raised, and a swing whiffs with it lowered', async (t) => {
