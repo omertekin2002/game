@@ -290,8 +290,8 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   every time a 3-2-1 chime starts the clock. The run is a 4 m strip of packed snow, 120 m from the Peaks down to the
   north-east beach, with eight pairs of blue flags; it narrows between the trees, and whoever keeps to it hits nothing. The slope sets the speed (4–11 m/s), left and right steer, bends slide
   the tray outward, and each Roll is a short push at top speed; a missed gate adds 2 seconds and its flags droop. Nothing
-  can bump Pip and nothing spawns meanwhile, menus hold the clock, **Use** hops off, and there is no losing: the finish
-  post offers **Back to the top**. Frostbun's time is 0:14.2. Under 1.4 × that: 80 gems, once. Under 1.15 ×: Pip's best
+  can bump Pip and nothing spawns meanwhile, menus hold the clock, **Use** hops off (once the ride has begun), and there is no losing: the
+  card at the end gives the time to beat next, and the finish post offers **Back to the top**. Frostbun's time is 0:14.2. Under 1.4 × that: 80 gems, once. Under 1.15 ×: Pip's best
   is chalked up on the **Sledding Times** board on the plaza (**Read**; it also says where the run is). Faster than
   Frostbun: the Sled Plaque and a word from him (after Continue, if the player quit before them). In third person Pip sits on the tray; in first person the view sits 0.3 m
   lower with the tray's rim at the foot of the screen, and it eases round to face down the run unless the player looks

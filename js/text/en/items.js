@@ -25,7 +25,7 @@ export default {
   'item.seed_shores.desc': 'Bring it to the pedestal by the Great Tree.',
   // S-158a: Sledding with Frostbun
   'item.tea_tray.name': 'Tea Tray',
-  'item.tea_tray.desc': 'Frostbun\'s frosty tea tray. It has never held a cup of tea. It goes down hills.',
+  'item.tea_tray.desc': 'Frostbun\'s frosty tea tray. It has never seen tea, only hills.',
   'item.get.tea_tray.1': 'You got the Tea Tray!',
   'item.get.tea_tray.2': 'Sit on it, point it downhill, and hold on.',
   'item.nook_gift_sled_plaque.name': 'Sled Plaque',

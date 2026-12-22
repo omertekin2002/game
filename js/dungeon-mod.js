@@ -404,10 +404,10 @@ export default {
   },
   /** the live half of the doorOpen query: plates down now; `clear`: a wave room beside the entity cleared (S-052b) */
   live() {
-    const P = this.pz, c = this.W.dungeon;
+    const P = this.pz, c = this.W.dungeon, D = dstate(this.game.S, this.W.realm);
     return {
       plate: (pid) => { const q = P.plateBy.get(pid); return !!(q && q.down); },
-      clear: (r) => clearMet(c, r && r.beside, P.cleared),
+      clear: (r) => clearMet(c, r && r.beside, P.cleared, !!D && D.done === true),
     };
   },
   emit(id, on) { this.game.events.emit(EV.PUZZLE, { dungeon: this.W.realm, id, on }); },

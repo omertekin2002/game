@@ -58,7 +58,7 @@ export function postBuilt(kind, p, o) {
   } else {
     g.cyl(0.07, 0.09, 2.1, WOOD, { y: 1.02, seg: 7 });
     g.sphere(0.12, FROST, { y: 2.13, ws: 8, hs: 6 });
-    for (let i = 0; i < 6; i++) g.box(0.2, 0.2, 0.03, (i + (i > 2)) % 2 ? BLUE : SNOW, { x: 0.18 + (i % 3) * 0.2, y: i > 2 ? 1.62 : 1.82, outline: false });
+    for (let i = 0; i < 6; i++) g.box(0.2, 0.2, 0.03, i % 2 ? BLUE : SNOW, { x: 0.18 + (i % 3) * 0.2, y: i > 2 ? 1.62 : 1.82, outline: false });
   }
   return b.merge(g, { x: p.x - o.x, y: p.y - o.y, z: p.z - o.z, ry: p.rot + Math.PI }).build();
 }

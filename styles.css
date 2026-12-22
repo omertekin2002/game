@@ -1292,7 +1292,8 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 .sled-pips .hit { background: #3d6fb5; border-color: #2a4f86; }
 .sled-pips .miss { height: 0.2em; margin-top: 0.15em; border: 0; border-radius: 3px; background: #d2603f; }
 .sled-call { margin-top: 0.5em; color: #fffdf6; font-weight: 700; font-size: 1.9em; line-height: 1.1; text-shadow: 0 2px 2px #1f3d6b, 1px 0 2px #1f3d6b, -1px 0 2px #1f3d6b, 0 -1px 2px #1f3d6b; opacity: 0; transition: opacity 0.2s; }
-.sled-call.show { opacity: 1; }
+.sled-aside { margin-top: 0.2em; color: #fffdf6; font-weight: 600; font-size: 1.05em; line-height: 1.25; text-shadow: 0 1px 2px #1f3d6b, 1px 0 2px #1f3d6b, -1px 0 2px #1f3d6b, 0 -1px 2px #1f3d6b; opacity: 0; transition: opacity 0.2s; }
+.sled-call.show, .sled-aside.show { opacity: 1; }
 .sled-call.late { color: #ffd2bf; }
 #ui.sledding #touch .tb:not(.roll, .use, .pause), #ui.sledding #touch :is(.roll, .use) img { display: none; }
 #ui.sledding #touch .cluster .tb :is(.tl) { display: block; position: static; font-size: 15px; text-transform: none; letter-spacing: normal; }

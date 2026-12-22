@@ -84,6 +84,7 @@ describe('the sled run on the shipped island', () => {
     // (the atlas starts it within 25 m of (125, 0); see its note: nothing there can be ridden, so it is the arena's mouth)
     expect(Math.hypot(c.line[0][0] - a.x, c.line[0][1] - a.z)).toBeLessThanOrEqual(a.r + 8);
     expect(c.par).toBe(14290);
+    expect(Math.floor((c.par * 1.4) / 1000)).toBe(20);   // the journal says "in under 20 seconds" (js/text/en/quests.js)
     // every gate can be ridden through from pole to pole, a metre before and behind it, and so can the last 4 m
     const run = runOf(w, c), shut = [];
     for (let s = 0; s <= LEN; s += 0.25) if ((s >= LEN - LAST || c.gates.some((g) => Math.abs(g.s - s) <= REACH)) && Math.min(...freeAt(w, run, s)) < OPEN) shut.push(s);

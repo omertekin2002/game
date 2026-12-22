@@ -53,21 +53,22 @@ the format of [bible/charter.md#progress-template](bible/charter.md#progress-tem
     same branch earlier that day), back 75-76 ms; home → sandbox 196-204 ms, back 64-69 ms
   - **home's genMs has grown by the sled run's search and is over its limit cold**: `generateWorld(7151)` in `bun`
     0.87-1.32 s cold (the limit is 1.2 s) and 0.38-0.50 s warm, of which `placeCourses` is 0.55-0.70 s and 0.24-0.29 s;
-    without that pass 152-192 ms warm. M06 measured 343 ms cold, 166 ms warm, on a quieter machine. The search runs at
-    every boot for a course that is always the same on the shipped seed: the next step that touches it should make it
-    cheaper
+    without that pass 152-192 ms warm. M06 measured 343 ms cold, 166 ms warm, on a quieter machine. The search runs
+    whenever home is generated: the first visit, after a change to the worldgen code, or without IndexedDB (later boots
+    read the stored world). Its course is always the same on the shipped seed: the next step that touches it should make
+    it cheaper. A quieter run measured 0.85-0.89 s cold, against 0.39-0.41 s on `main`
 - Precache: core 30.4 MB (194 files; the tool's limit is 40 MB since the owner's `3c137fb`, the charter still says 30);
   bundle sandbox 291.4 KB
 - Save: v8 (no bump in M07; `S.dungeons[id]` is R12's shape); fixture `act1-bloomed` 0.66 KB compact (895 B as stored)
-- Tests, all local. On the final code: `bun test` 743 pass, 0 fail (24.5 s wall); on the GPU `tools` 4/4 and `dungeons`
-  32/32, `realm` 27/27, `act-home` 16/16. On the GPU just before this step's two fixes: `realm` 27/27 and `wp7-sweep`
-  1/1 at 1920 × 1080, chapters `sandbox` and `ch0` pass. Run for S-158a, before the fixes, and not repeated: on the GPU
-  `smoke`, `look`, `feel-basic`, `save-migrate`, `wp1`-`wp9` and `act1` (125 + 53 + 143), `story bosses species journal
-  journal-layout` 45 passed and **1 failed** (`bosses`, S-045 "dizzy toast matches the after-spot respawn"; the same
-  failure is in the GPU logs of clean `9b3ae85`, and the test passes in software WebGL); in software WebGL the same
-  groups, `realm`, `act-home` and `dungeons` in two shards all pass; smoke, opening, skyride, playthrough, the Pages
-  build and pwa pass. `dungeons` unsplit ran past the suite's 20 minutes on two cores (18 passed, none failed), so CI
-  runs it in two shards; here the shards took 768 and 1102 s, on a laptop measured 2.75 times slower than a CI runner
+- Tests, all local. On the final code: `bun test` 744 pass, 0 fail; on the GPU `tools` 4/4 and `dungeons` 32/32, `realm`
+  27/27, `act-home` 16/16, `story bosses species journal journal-layout` 45 passed and **1 failed** (`bosses`, S-045
+  "dizzy toast matches the after-spot respawn"; the same failure is in the GPU logs of clean `9b3ae85`, and the test
+  passes in software WebGL, which CI uses); smoke, the Pages build, pwa and playthrough pass. Just before the last small
+  fixes to the sled run's texts and the `clear` door by a boss room, on the GPU: `smoke`, `look`, `feel-basic`,
+  `save-migrate`, `wp1`-`wp9` and `act1` (125 + 53 + 143) pass. Earlier on this branch: `wp7-sweep` 1/1 at 1920 × 1080,
+  chapters `sandbox` and `ch0`, opening and skyride, and every CI group in software WebGL, all pass. `dungeons` unsplit
+  ran past the suite's 20 minutes on two cores (18 passed, none failed), so CI runs it in two shards; here the shards
+  took 768 and 1102 s, on a laptop measured 2.75 times slower than a CI runner
 - Art: no brief batch scheduled (the next is S-063); assets added by the milestone: three wall textures, the torch
   flame, the plate decal, the dungeon item icons
 - Notes: reconciliations R10 (dark rooms at ambient 0.22), R11 (`wall_*_hd` keys) and R12 (`S.dungeons[id]`, chests in

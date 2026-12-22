@@ -192,7 +192,8 @@ export default {
   /** is (x, z) on the open strip? (it sounds and prints like snow: game.surfaceAt) */
   onStrip(x, z) { const W = this.game.world; return this.open && this.cells.has(Math.floor(z + W.half) * W.size + Math.floor(x + W.half)); },
 
-  onSession() { this.stop(); this.sync(true); },
+  onSession() { this.lifted = false;   // (has Pip used the finish post's lift this session? until then a ride's end names it)
+    this.stop(); this.sync(true); },
   onTitle() { this.stop(); this.sync(true); },
 
   // ---------------------------------------------------------------- Use
@@ -209,7 +210,7 @@ export default {
       if (!g.S || has(g.S, 'tea_tray')) return;
       apply(g.S, SLED_TRAY);
       g.save(true);
-      g.itemGetFor('tea_tray', () => this.begin());
+      g.itemGetFor('tea_tray', () => this.begin(false));   // (he has just said it)
     } });
   },
   ready() { const g = this.game; return this.open && !this.run && g.playing && !g.fight && !g.player.frozen && g.player.grounded && g.player.state === 'normal'; },
@@ -225,6 +226,7 @@ export default {
   backUp() {
     const g = this.game, c = this.course;
     if (!this.ready()) return;
+    this.lifted = true;
     g.clearPresses(); g.releaseLock();
     g.fadeOutIn(0.3, () => {
       if (!this.awake()) return;
@@ -236,7 +238,8 @@ export default {
   },
 
   // ---------------------------------------------------------------- the ride
-  begin() {
+  /** words: his line shows as a caption under the 3-2-1 */
+  begin(words = true) {
     const g = this.game;
     if (!this.ready()) return;
     g.clearPresses(); g.releaseLock();
@@ -255,7 +258,7 @@ export default {
       this.lookT = 0; this.low = 1; this.rush = 0;
       this.droop.fill(0); this.hang();
       this.hud.display(true, this.course.gates.length);
-      this.hud.say(t('home.frostbun.sled.1'), 2.2);
+      if (words) this.hud.aside(t('home.frostbun.sled.1'), 3 * TICK + 1.2);
     });
   },
   /** end the ride where it is, paying nothing (also when there is none) */
@@ -270,8 +273,8 @@ export default {
     if (pl.state === 'sled') { pl.state = 'normal'; pl.vel.set(0, 0); pl.dashBuffer = pl.attackBuffer = pl.jumpBuffer = 0; }   // (a last push is no roll)
     this.sync(false);
   },
-  /** {interact}: Pip hops off */
-  hopOff() { if (this.run && this.run.phase !== 'out') { sfx('jump'); this.stop(); } },
+  /** {interact}: Pip hops off (not in the 3-2-1: a press too many through the first ride's boxes would end it there) */
+  hopOff() { if (this.run && this.run.phase === 'ride') { sfx('jump'); this.stop(); } },
 
   beforeStep(dt) {
     const R = this.run, g = this.game, pl = g.player;
@@ -365,9 +368,16 @@ export default {
   finish(R) {
     const g = this.game, r = R.r, ms = timeOf(r);
     this.stop();
-    g.ui.showBanner(clock(ms), r.missed ? t(r.missed === 1 ? 'ui.sled.missed1' : 'ui.sled.missed', { n: r.missed, total: r.missed * (SLED.late / 1000) }) : t('ui.sled.his', { n: clock(this.course.par) }));
+    const lost = r.missed ? t(r.missed === 1 ? 'ui.sled.missed1' : 'ui.sled.missed', { n: r.missed, total: r.missed * (SLED.late / 1000) }) + ' ' : '';
+    g.ui.showBanner(clock(ms), lost + this.goal());
+    if (!this.lifted) g.ui.toast('✿ ' + t('ui.sled.back'));
     this.tell();
     g.ui.updateHud(g.S);
+  },
+  /** what there is still to beat: the next tier's time, or Frostbun's own */
+  goal() {
+    const n = this.tiers(), k = n < 2 ? n : 2;
+    return t('ui.sled.goal' + (k + 1), { n: clock(this.course.par * SLED_TIERS[k].k) });
   },
   /** how many tiers the save has (they come in order: a time under one is under those before it) */
   tiers() { const F = this.game.S.flags || {}; let n = 0; while (n < SLED_TIERS.length && F[SLED_TIERS[n].flag]) n++; return n; },

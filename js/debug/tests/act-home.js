@@ -155,7 +155,7 @@ export default function register(suite) {
       const { game, D } = t, M = await bloomed(t, false), par = M.course.par, S = game.S, coins = S.coins;
       setTracked(S, 206);
       const obj = hudObjective(S, 'home', { W: game.world, npcs: game.npcs });
-      t.ok(obj && obj.text === 'Ride the sled run' && obj.x === M.course.x && obj.z === M.course.z, 'tracked, the objective points at the start post', obj);
+      t.ok(obj && obj.text === 'Sled run in under 20 seconds' && obj.x === M.course.x && obj.z === M.course.z, 'tracked, the objective points at the start post', obj);
       t.eq(standAt(t, 'run'), 'Use · Sled run', 'the prompt');
       game.interact(game.target); t.frames(2);
       const d = game.ui.dlg;
@@ -169,6 +169,9 @@ export default function register(suite) {
       const shows = (el) => getComputedStyle(el).visibility;
       t.eq([shows(game.ui.feedEl), shows(game.ui.hud.querySelector('#tl'))].join(), 'visible,hidden', 'the adventure HUD steps aside, all but the feed');
       t.ok(M.run.r.t === 0 && /^[321]$/.test(M.hud.root.querySelector('.sled-call').textContent), 'counting down, the clock at rest', M.hud.root.querySelector('.sled-call').textContent);
+      t.ok(!M.hud.root.querySelector('.sled-aside').classList.contains('show'), 'he does not say it twice');
+      t.press('interact'); t.frames(2);
+      t.ok(M.run && M.run.phase === 'count' && game.player.state === 'sled', 'a press too many does not throw Pip off in the 3-2-1');
       t.ok(until(t, () => M.run && M.run.phase === 'ride', 200) >= 0, 'off');
       careful(t);
       const r = M.run.r, ms = timeOf(r);
@@ -184,7 +187,11 @@ export default function register(suite) {
       t.eq(stepOf(S, 'act-sledding'), 2, 'the journal is at his time');
       const saved = store.get(SAVE_KEY);
       t.ok(saved.flags['act.sled.t1'] === true && saved.coins === S.coins, 'saved');
-      t.ok(go(t), 'again'); careful(t); after(t);
+      M.begin(); t.ok(until(t, () => M.run && M.run.n === 3, 200) >= 0, 'again');
+      const words = M.hud.root.querySelector('.sled-aside');
+      t.ok(words.classList.contains('show') && words.textContent === d.lines[0] && M.hud.root.querySelector('.sled-call').textContent === '1', 'his words stay up under the 3-2-1', words.textContent);
+      t.ok(until(t, () => M.run && M.run.phase === 'ride', 200) >= 0, 'off again');
+      careful(t); after(t);
       t.eq(S.coins - coins, 80, 'the gems pay once');
       t.eq(S.flags['act.sled.best'], ms, 'the same ride keeps the best');
     }],
@@ -206,6 +213,8 @@ export default function register(suite) {
       t.eq(M.run.r.missed, 2, 'the rest were good');
       t.frames(80);
       t.ok(/2 gates missed: \+4 seconds/.test(game.ui.banner.textContent), 'the card says so', game.ui.banner.textContent);
+      t.ok(game.ui.banner.textContent.includes(ms < M.course.par * 1.4 ? 'Under 0:16.4 goes up on the board.' : 'Under 0:20.0 wins a prize.'), 'and what to beat next', [ms, game.ui.banner.textContent]);
+      t.ok(/back to the top/.test(game.ui.feedEl.textContent), 'the feed names the way back up', game.ui.feedEl.textContent);
       t.eq(game.S.flags['act.sled.best'], ms, 'the best holds them too');
       t.ok(go(t) && [...M.droop].every((v) => v === 0), 'the flags are up again for the next ride');
       M.stop();

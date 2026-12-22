@@ -841,7 +841,7 @@ digit up or down. The solver and the game share these rules (`reachStep`, `pushT
 | `plate:<id>`, `plates:[a,b]` | while the plate is (all of them are) down | follows it |
 | `switch:<id>` | while the switch is on | follows it |
 | `lit:[a,b]` | all these lanterns `l` are lit | opens for good |
-| `clear` | a wave room beside it is cleared this visit (for a key: its own room); no waves there: at once | opens for good; sealed while the wave is live |
+| `clear` | a wave room beside it is cleared this visit, or the boss's room (its `M`) once the dungeon is `done` (for a key: its own room); no waves there: at once | opens for good; sealed while the wave is live |
 | `boss` | the dungeon is done (`S.dungeons[id].done`; no step sets it yet, so today such a door stays shut) | opens for good |
 | `flag:<name>` | the save flag is set | opens for good |
 | `['a', 'b']` | all of them | for good only if no part is a plate or a switch |
@@ -2071,7 +2071,7 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   roll): `beforeStep` advances the ride and writes `player.ride = { x, z, yaw }`, `player.update` moves and collides him
   as always, and `afterStep` reads where that left him (`locate`). 0.3 s without half a metre's progress slides him back
   to the middle, 2 s sets him down there. A menu, a box or a fade holds the ride. It ends without paying when anything
-  else changes Pip's state, on `onWorld`, `onSession` and `onTitle`, and with {interact}. Meanwhile `spawn.js` spawns
+  else changes Pip's state, on `onWorld`, `onSession` and `onTitle`, and with {interact} (not in the 3-2-1). Meanwhile `spawn.js` spawns
   nothing and `cutscenes.js` starts no scene. The world runs on under the fade before a ride, so its callback checks that
   Pip still has a heart (`awake()`).
 - **Paying**: at the finish line `crossed()` writes `act.sled.best` and applies the new tiers (`cond.apply`) and saves;

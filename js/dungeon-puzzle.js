@@ -199,10 +199,12 @@ export function doorSealed(e, D, beside, live) {
 }
 /** the `clear` condition of an entity beside rooms `beside` (cleared: the room ids cleared this visit): one of the wave
  *  rooms beside it is cleared, or none of them has waves. One is enough, as in the solver: the door between two wave
- *  rooms opens from the side Pip has cleared (the far room's wave only starts once he is through it) */
-export function clearMet(c, beside, cleared) {
-  const rs = (beside || []).filter((r) => c.waves && c.waves[r] && c.waves[r].length);
-  return !rs.length || rs.some((r) => cleared.has(r));
+ *  rooms opens from the side Pip has cleared (the far room's wave only starts once he is through it). The boss's room
+ *  (its `M`) counts as a wave room, cleared once the dungeon is `done` */
+export function clearMet(c, beside, cleared, done = false) {
+  const wave = (r) => !!(c.waves && c.waves[r] && c.waves[r].length), boss = (r) => Object.values(c.ents).some((e) => e.glyph === 'M' && e.room === r);
+  const rs = (beside || []).filter((r) => wave(r) || boss(r));
+  return !rs.length || rs.some((r) => (wave(r) && cleared.has(r)) || (done && boss(r)));
 }
 /** can door entity e ever be sealed in dungeon c (a `clear` or `seal: true` door beside a room with waves)? */
 export function canSeal(e, c, beside) {

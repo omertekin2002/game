@@ -195,6 +195,11 @@ describe('S-052b waves', () => {
     expect(doorWants(clr, null, query(null, S, lv(new Set(['r2'])), rec))).toBe(true);
     expect(forGood(clr.when)).toBe(true);
   });
+  test('a clear door between the boss room and a wave room opens from either side, as the solver proves it', () => {
+    const c = { waves: { r2: [{ wave: 1 }] }, ents: { 'r1:M1': { glyph: 'M', room: 'r1' } } }, at = (l, done) => clearMet(c, ['r1', 'r2'], new Set(l), done);
+    expect([at([], false), at([], true), at(['r2'], false)]).toEqual([false, true, true]);
+    expect([clearMet(c, ['r1'], new Set(), false), clearMet(c, ['r1'], new Set(), true)]).toEqual([false, true]);   // the boss's own door
+  });
   test('a clear door between two wave rooms opens once the near one is cleared, as the solver proves it', () => {
     const c = compile({ ...FX_WAVE, id: 'fx_waves', spawns: { ...FX_WAVE.spawns, r3: [{ wave: 1, species: 'slime', n: 1, at: 'c' }] } }), door = c.ents['r2:D1'];
     expect(solve(c).errors).toEqual([]);   // r3:c1 lies behind it

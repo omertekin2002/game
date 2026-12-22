@@ -2415,8 +2415,9 @@ template, style guide and image-prompt **preamble** in [art-audio.md#brief-templ
 | `icon_fish_sheet` | 24 fish, side view | per §6 table | - | "a sheet of 24 cute storybook fish in side view on a plain background, each distinct, colours as listed" (one prompt per row of 6 using the table's names and colours) | 4 sheets of 6 × 128 px |
 | `prop_regatta_gate` | painted wooden arch on floats with a duck flag · 1.8 wide | `#f2c94c` `#3fa79a` | 2 posts + arch + float (120) | "a little floating wooden arch with a yellow duck flag" | icon 128 px |
 | `fx_spore_ball` | big soft glowing spore · Ø 0.9 | `#f2c94c` `#fff1b8` | sphere + fuzz sprite | "a big soft glowing golden spore puff" | sprite 256 px |
-| `prop_tea_tray` | round tin tea-tray · Ø 0.8 | `#9fdcff` `#f7f7f0` | disc (32) | (no image) | - |
+| `prop_tea_tray` | round tin tea-tray · Ø 0.8 | `#9fdcff` `#f7f7f0` | disc (32) | "a round frosty-blue tin tea tray with a white rim, seen at a slight angle" (the journal's icon; today the generic key-item glyph) | icon 128 px |
 | `prop_sled_flag` | blue pennant pole · 1.8 | `#3d6fb5` `#f7f7f0` | pole + flag (16), 16 instances | (no image) | - |
+| `nook_gift_sled_plaque` | small sled-shaped wooden plaque with a snowflake · 0.3 | `#8a6a4a` `#f7f7f0` `#9fdcff` | (js/sled/models.js) | "a little wooden plaque shaped like a sled, with a carved snowflake" (the journal's icon; today the Keepsakes glyph) | icon 128 px |
 | `prop_sled_board` | "Sledding Times" chalkboard · 1.2 | `#3b3540` `#f7f7f0` | board + canvas text (12) | "a small wooden chalkboard titled Sledding Times with a bunny doodle" | decal 256 px |
 | `prop_knit_urchin` | round knitted urchin with soft spikes · Ø 0.35 | `#6b4a8c` `#ff8f7a` | icosphere + cones (120) | "a round knitted sea urchin toy with soft yarn spikes" | tex 128 px |
 | `prop_wheat_square` | 1 m square of wheat (cut / uncut) | `#e7c45a` `#c9a46b` | instanced grass card (8 per square) | "a tuft of ripe golden wheat, side view" | card 256 px, transparent |
@@ -2564,7 +2565,9 @@ CANON leaves these open; this file decides them. A later owner call or a CANON e
     gate, one push out of each), ridden on the course when it is placed: 14.3 s on the shipped island. Pushing off again
     as each push fades takes 11.1 s, so the top tier leaves room for a missed gate.
 22. **Sledding restarts in place** (2026-12-22, S-158a; [charter.md](./charter.md) N10): the finish post lifts Pip back to
-    the top. After the first ride his line shows as a caption over the 3-2-1, not as a box to press through.
+    the top. After the first ride his line shows as a caption under the 3-2-1, not as a box to press through. The card at
+    the bottom gives the time to beat next (the next tier's, then his), the journal's first step says "in under 20
+    seconds", and until Pip has used the lift once in a session the feed names it. Hopping off waits for the "Go!".
 23. **An activity's quest starts by itself** once its `start` holds (2026-12-22, S-158a), with a feed line ("New in the
     Field Notes: ..."), so the journal is where players learn it is there; a quest with no `start` waits for its giver.
 24. **A tier's beats are never lost** (2026-12-22, S-158a). A tier is saved as Pip crosses the line, a second before the

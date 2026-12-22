@@ -4514,7 +4514,7 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
     and back (the kit's instanced materials have no per-instance alpha), and a block waits to come back while Pip stands
     on its start tile. The lever's arm is its own kit piece (`int_lever_arm`).
 33. **What the solver proves is what the game allows** (2026-12-22, S-055). A `clear` door between two wave rooms opens once
-    **one** of them is cleared: the far wave starts only when Pip walks in. Every floor tile of a compiled map counts as
+    **one** of them is cleared: the far wave starts only when Pip walks in. The boss's room counts, cleared once `done`. Every floor tile of a compiled map counts as
     reached and the map is never changed to make an exit walkable, so an `X` may lie past a pit or a stair warp. A small
     key with `plate:<id>` is there only while the plate is down (S-052a), so its plate is a hold plate `P`, or the key can be
     gone before Pip gets to it. Today the solver does not catch that one; ARCHITECTURE §9b.6 lists it.
