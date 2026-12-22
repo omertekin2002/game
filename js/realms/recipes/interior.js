@@ -4,21 +4,26 @@
 // (tests/interior-realm.test.js). js/dungeon-mod.js draws it with the kit and js/props-interior-home.js's furniture.
 // What it adds to a DungeonWorld:
 //  - W.furniture: data.furniture placed ({ id, piece, x, y, z, rot }, the piece's +z turned to (sin rot, cos rot)), and
-//    a body and camera box for each solid piece (kind 'dprop'). walkable() is the compiled floor, as in a dungeon: Pip's
-//    steps meet the boxes and slide along them (js/phys.js); clearAt() keeps the spots he is put down on out of them.
+//    a body and camera box for each solid piece (kind 'dprop'; 'dhang': the cameras' only, a sconce's). walkable() is the
+//    compiled floor, as in a dungeon: Pip's steps meet the boxes and slide along them (js/phys.js); clearAt() keeps the
+//    spots he is put down on out of them.
 //  - A fireplace is a lamp (W.lamps; `light`, `halo`, `power`: js/sky.js, js/game.js) and the way out a closed door: its leaf
 //    stands over the outer half of the X tile, solid.
+//  - S-056a: more arrival spawns (data.arrivals), Use records on furniture (`use`: W.interact), and a stair `^` with `to`
+//    (js/realms/dungeon-compile.js): a `use` portal on its tile (id `<id>:<its portal>`), offered from beside it. Its well
+//    is a hole in the floor (W.holes: js/dungeon-mod.js cuts the floor mesh there).
 //  - W.palette home_interior, the `nook` track and bed; the clock runs (the REALMS entry has no `tod`).
-import { RECIPES } from '../world-realm.js';
+import { RECIPES, REGISTRY } from '../world-realm.js';
 import { DungeonWorld, INTERIOR, mapSize, wallFace } from './dungeon.js';
 import { TILE } from '../dungeon-compile.js';
 import { shapeDist } from '../../world-collide.js';
 import { DUNGEON_IDS } from '../../content/registry.js';
 import { HOME_LAYERS, PALETTES, hexOf } from '../palettes.js';
 import SANDBOX_COTTAGE from '../interiors/sandbox_cottage.js';
+import NOOK from '../interiors/nook.js';
 
 /** interior data by id (REALMS[id].data names one) */
-export const INTERIOR_DATA = { sandbox_cottage: SANDBOX_COTTAGE };
+export const INTERIOR_DATA = { sandbox_cottage: SANDBOX_COTTAGE, nook: NOOK };
 
 /** the light every home interior is lit by (atlas-home.md#interiors): a hemisphere of its sky over its ground colour with
  *  the ambient colour mixed into both by `fillK` (one light instead of two), dimmer at night (× `night`: the fire and the
@@ -53,6 +58,19 @@ export const FURNITURE = {
   home_fireplace: { size: [1.6, 1.4, 0.6], solid: { hx: 0.8, hz: 0.3, h: 1.4, z: 0.3 }, lamp: { light: 0.8, halo: 0.5, power: 0.5 } },
   home_armchair: { size: [0.95, 1.0, 0.85], solid: { hx: 0.47, hz: 0.42, h: 0.7 } },
 };
+/** Pip's Nook's own pieces (S-056a; atlas-home.md#pips-nook, ART BRIEF `nook_kit`): the same fields. The wall pieces hang
+ *  with their back at z = 0, their height the top of the piece as it hangs. cam: the box (y: from, to) only the cameras meet,
+ *  of a piece that stands far enough out of its wall to fill a third-person view */
+export const NOOK_FURNITURE = {
+  nook_bed: { size: [1.2, 1.12, 2.2], solid: { hx: 0.6, hz: 1.1, h: 0.62 } },
+  nook_cabinet: { size: [2.0, 2.4, 0.42], solid: { hx: 1.0, hz: 0.21, h: 2.4, z: 0.21 } },
+  nook_desk: { size: [2.0, 0.95, 0.9], solid: { hx: 1.0, hz: 0.45, h: 0.72 } },
+  nook_hook: { size: [0.3, 1.9, 0.24], solid: null },
+  nook_rail: { size: [1.3, 1.25, 0.2], solid: null },
+  nook_hatstand: { size: [0.56, 1.6, 0.56], solid: { hx: 0.16, hz: 0.16, h: 1.6 } },
+  nook_frame: { size: [0.8, 1.9, 0.08], solid: null },
+  nook_sconce: { size: [0.34, 2.1, 0.44], solid: null, cam: { hx: 0.17, hz: 0.22, y: [1.35, 1.95], z: 0.22 }, lamp: { light: 1.7, halo: 1.78, power: 0.8 } },
+};
 /** a home's ceiling (m): its rooms' `ceil`, drawn (js/props-interior-home.js home_ceiling) and the camera's stop */
 export const HOME_CEIL = 3;
 const CLEAR = 0.3;   // clearAt() keeps this far (m) out of a solid piece: a hair under Pip's body (0.32), so a spot he stood on is clear
@@ -71,11 +89,11 @@ export class InteriorWorld extends DungeonWorld {
     for (const p of this.portals) p.door = true;
     for (const q of this.colliders) if (q.kind === 'dexit') q.body = true;
     (this.data.furniture || []).forEach((f, i) => {
-      const def = FURNITURE[f.piece], [col, row] = f.at, [ox, oz] = f.off || [0, 0];
+      const def = FURNITURE[f.piece] || NOOK_FURNITURE[f.piece], [col, row] = f.at, [ox, oz] = f.off || [0, 0];
       if (!def) throw new Error(`${c.id}: unknown furniture ${f.piece}`);
       let x = col * TILE + 9 - this.half, z = row * TILE + 9 - this.half, rot = ((f.rot || 0) * Math.PI) / 180;
       if (f.wall) {   // hung on (or built into) a wall tile: its back on the wall's inner face, looking into the room
-        const w = wallFace(c, this.tileAt(x, z));
+        const w = wallFace(c, this.tileAt(x, z), f.room);
         if (!w) throw new Error(`${c.id}: ${f.piece} at (${f.at}) is on no wall beside a room`);
         x = w.x; z = w.z; rot = Math.atan2(w.dx, w.dz);
       }
@@ -88,8 +106,28 @@ export class InteriorWorld extends DungeonWorld {
         this.colliders.push({ kind: 'dprop', id: it.id, shape: 'obb', x: x + Math.sin(rot) * k, z: z + Math.cos(rot) * k, hx: s.hx, hz: s.hz, rot, r,
           y0: y - 0.1, y1: y + s.h, camTop: y + s.h, rEye: r, fixed: true });
       }
+      if (def.cam) {   // (over: a first-person hop beside it stops the eye under it, not the body)
+        const k = def.cam, r = Math.hypot(k.hx, k.hz);
+        this.colliders.push({ kind: 'dhang', id: it.id, shape: 'obb', x: x + Math.sin(rot) * k.z, z: z + Math.cos(rot) * k.z, hx: k.hx, hz: k.hz, rot, r,
+          y0: y + k.y[0], y1: y + k.y[1], camTop: y + k.y[1], rEye: r, over: true, body: false, fixed: true });
+      }
       if (def.lamp) this.lamps.push({ id: it.id, x, y, z, rot: Math.atan2(-Math.cos(rot), Math.sin(rot)), ...def.lamp });
+      if (f.use) this.addInteract(f.use.kind, x, z, { y, r: 1.4, h: def.size[1] + 0.2, say: f.use.say });   // [E] Use: a line (js/interact.js)
     });
+    // more places to arrive at than `@`: { <spawn id>: { at: [col, row], facing } }
+    for (const [id, a] of Object.entries(this.data.arrivals || {})) {
+      this.spawns[id] = { x: a.at[0] * TILE + 9 - this.half, z: a.at[1] * TILE + 9 - this.half, facing: a.facing };
+    }
+    // the stairs to other realms: Pip uses one from beside its well. An unbuilt or hidden realm leaves it unoffered, and
+    // js/dungeon-mod.js keeps the lid on
+    this.holes = [];
+    for (const e of Object.values(c.ents)) {
+      if (e.kind !== 'stair') continue;
+      const R = Object.hasOwn(REGISTRY.realms, e.to.realm) ? REGISTRY.realms[e.to.realm] : null;
+      this.portals.push({ id: `${c.id}:${e.portal || e.id}`, x: e.x, y: e.y, z: e.z, r: 1.4, facing: e.facing ?? 0, how: 'use', verb: 'Enter', name: e.name || (R ? R.name : e.to.realm),
+        to: { ...e.to }, back: e.back ?? 'entry', needs: e.needs ?? null, locked: null, bundle: e.to.realm, debug: !!this.R.debug, ent: e.id, aim: 0.35 });
+      this.holes.push({ x: e.x, z: e.z });
+    }
     this.solids = this.colliders.filter((q) => q.kind === 'dprop');
   }
   /** a house is one floor to walk on, and the solver knows no furniture: what Pip reaches is the walking search's (a

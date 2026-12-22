@@ -461,6 +461,13 @@ furnished room or two: a fire, windows that show day or night by the clock, a qu
 passing. The door leads back out to its own doorstep at once. No door opens yet in this build: each opens with its
 resident's story. A hidden test cottage stands behind the debug sandbox's house front.
 
+**Pip's Nook** (S-056a; built, not yet open to players). Once Wenna wakes, a little leaf-green door shows in the roots on the
+Great Tree's north side: `Enter · Pip's Nook`. Inside is Pip's own room, all root ribs and warm earth, with his bed ("Not
+sleepy. Too much to do."), a desk, an empty cabinet, hooks and frames waiting for what he will bring home, two knot-hole
+windows and glowroot lights. A door leads on to the Keepsake Hollow, shut until he has the Lantern (`Look · Door`: "Shut
+tight, and so dark behind it. I'll come back when I have a light."), and a stair goes down to Under the Roots; its lid stays
+on until there is somewhere to go. Before Wenna wakes there is no door and nothing to notice.
+
 ## 12. Atmosphere and sound
 
 - A day lasts 8 real minutes; a new game starts mid-morning. Sun, sky, fog and light colours change through dawn, day,

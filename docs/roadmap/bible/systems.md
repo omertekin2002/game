@@ -98,6 +98,7 @@ duskwick: {
   id: 'duskwick', name: 'Duskwick', kind: 'overworld', size: 448, seed: 40211, recipe: 'lagoon',
   palette: 'duskwick', music: 'duskwick', ambience: 'duskwick',
   hidden: true,                 // until the step that ships its main quest sets it false
+  hiddenTill: null,             // a condition: portals may lead here once it holds for the save, though hidden (S-056a: the Nook)
   open: 'flag:ch7',             // condition: the chart may list it (see #conditions)
   parent: null,                 // resident parent realm id (interiors, dungeons, variants)
   variantOf: null,              // parent realm id for kind 'variant' (same seed + generator)
@@ -237,7 +238,7 @@ count in the parent land's [completion](#completion) group (the Remembered Isle'
 A portal is an anchor in `W.portals`:
 
 ```js
-{ id: 'home:rootdoor', x, z, r: 1.2, to: { realm: 'nook', spawn: 'door' },
+{ id: 'home:rootdoor', x, z, r: 1.2, to: { realm: 'nook', spawn: 'entry' },
   how: 'use' | 'walk' | 'climb' | 'sail' | 'touch',
   verb: 'Enter', name: 'Pip\'s Nook',            // prompt `[E] Enter · Pip's Nook`
   needs: 'flag:wennaAwake',                       // condition; hidden (no prop, no prompt) until it holds
@@ -1886,3 +1887,5 @@ CANON left these open; this file decides them. A later writer who needs a differ
     `levers`, `flip` and `stage` fields are gone; what a dungeon has to remember beyond doors, lanterns and blocks is a key of
     `state`. The step files after M08 that write `S.dungeons[id].stage`, `.levers`, `.plates` or `.chests` mean
     `state.stage`, `state['<lever>']`, `state['plate:<id>']` and `S.chests['<dungeon>:<entityId>']`.
+33. **`hiddenTill`** (2026-12-22, S-056a). A realm built before its story opens it stays `hidden`, but its portals are offered
+    once `hiddenTill` holds. The Nook has `'flag:wennaAwake'`; nothing sets that flag before S-066.

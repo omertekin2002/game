@@ -186,6 +186,15 @@ export const FALLBACKS = {
   'models.home_rug': MESH,
   'models.home_fireplace': MESH,
   'models.home_armchair': MESH,
+  'models.root_door': MESH,                       // S-056a (js/props.js rootDoorBuilt)
+  'models.nook_bed': MESH,                        // S-056a, Pip's Nook (js/props-interior-home.js)
+  'models.nook_cabinet': MESH,
+  'models.nook_desk': MESH,
+  'models.nook_hook': MESH,
+  'models.nook_rail': MESH,
+  'models.nook_hatstand': MESH,
+  'models.nook_frame': MESH,
+  'models.nook_sconce': MESH,
 
   // ---------------------------------------------------------------- ui
   'ui.title': 'F-canvas:the drawn title sky (js/ui.js titleArt)',

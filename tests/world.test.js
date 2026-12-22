@@ -9,7 +9,7 @@ import { fnv, placementPrint, postpassPrint, POST_PASSES } from './lib/world-pri
 import { worldAll } from './lib/world-cache.js';
 import { LIGHTHOUSE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, healMossModel, healSpringModel, MOSS, SPRING, thornRingModel, gemPouchModel, propModel } from '../js/props.js';
 import { THORNS, THORN_RING } from '../js/gates.js';
-import { HOME_PORTALS } from '../js/content/portals.js';
+import { HOME_PORTALS, ROOT_DOOR } from '../js/content/portals.js';
 import PRINTS from './fixtures/world-prints.json';
 import POSTPASS from './fixtures/postpass-prints.json';
 
@@ -541,7 +541,7 @@ describe('grid size from the instance (S-017)', () => {
 
 // ---------------------------------------------------------------- the home portals (S-026, atlas-home.md #placePortals)
 // placePortals is pass row 3: W.portalAnchors (nine portal records, content/portals.js HOME_PORTALS order) and their
-// back spawns in W.spawns; W.portals is assembled from it at the end of generate(). It adds no prop, collider or
+// back spawns in W.spawns; W.portals is assembled from it and the root door's (S-056a) at the end of generate(). It adds no prop, collider or
 // interactable, so it is not in POST_PASSES (tests/fixtures/postpass-prints.json stays as it is)
 const PORTAL_IDS = HOME_PORTALS.map((r) => r.id);
 /** the reach grid placePortals proves its spots in: the walk grid with the reason and thornvine solids stamped in */
@@ -552,9 +552,9 @@ const rootgateAnchor = (w) => { const m = w.landmarks.find((l) => l.id === 'mead
  *  walkable and reached (in W.reach and in the stamped reach) */
 function portalFaults(w, reach) {
   const bad = [], ids = w.portals.map((p) => p.id);
-  if (ids.join() !== PORTAL_IDS.join()) return [['ids', ids]];
-  if (w.portals.some((p, i) => p !== w.portalAnchors[i])) bad.push('W.portals is not portalAnchors');
-  w.portals.forEach((p, i) => {
+  if (ids.join() !== [...PORTAL_IDS, ROOT_DOOR.id].join()) return [['ids', ids]];
+  if (w.portals.some((p, i) => p !== (w.portalAnchors[i] || w.rootDoor.portal))) bad.push('W.portals is not portalAnchors, then the root door');
+  w.portalAnchors.forEach((p, i) => {
     const row = HOME_PORTALS[i], s = w.spawns && w.spawns[row.back];
     if (p.r !== 1.2 || p.how !== 'use' || p.verb !== row.verb || p.name !== row.name || p.needs !== row.needs || p.locked !== null || p.back !== row.back
       || JSON.stringify(p.to) !== JSON.stringify(row.to) || !Number.isFinite(p.facing) || !Number.isFinite(p.y)) bad.push([p.id, 'record', p]);
@@ -576,8 +576,8 @@ describe.each(PASS_SEEDS)('seed %p, the portals pass on and off', (seed) => {
   test('the portals pass changes nothing else in the world', () => {
     const w = world(seed), bare = generateWorld(seed, { portals: false });
     expect(bare.portalAnchors).toEqual([]);
-    expect(bare.portals).toEqual([]);
-    expect(bare.spawns).toBeUndefined();
+    expect(bare.portals).toEqual([w.rootDoor.portal]);   // the root door's own pass
+    expect(Object.keys(bare.spawns)).toEqual([ROOT_DOOR.back]);
     for (const k of POST_PASSES) expect({ k, list: bare[k] }).toEqual({ k, list: w[k] });
     expect(postpassPrint(bare)).toEqual(postpassPrint(w));
     sameIsland(w, bare);
@@ -620,4 +620,41 @@ test('on seeds 1–12 and 23 all nine portal records exist, record 9 obeys its r
     if (bad.length) off.push([seed, bad]);
   }
   expect(off).toEqual([]);
+}, SWEEP_SLOW);
+
+// ---------------------------------------------------------------- the root door (S-056a, atlas-home.md#pips-nook)
+// placeRootDoor is pass row 4: W.rootDoor (one record, its hash in postpass-prints.json), its portal last in W.portals and
+// the spawn nook_door on its apron, 1.5 m out
+/** the problems with world w's root door → [] when it stands on the anchor and its apron obeys the pass's ok() */
+function rootDoorFaults(w) {
+  const D = w.rootDoor, s = w.spawns && w.spawns.nook_door, bad = [];
+  if (!D || !s) return ['missing'];
+  if (D.id !== 'rootDoor' || !(Math.abs(D.x) <= 0.6) || D.z !== -8 || D.rot !== Math.PI || D.x !== +D.x.toFixed(3) || Math.abs(D.y - w.hAt(D.x, D.z)) > 0.001) bad.push('anchor');
+  if (s.x !== D.x || s.z !== -9.5 || s.facing !== Math.PI) bad.push('apron');
+  if (!(w.hAt(s.x, s.z) > 0.3) || !w.walkable(s.x, s.z) || !(w.slopeAt(s.x, s.z) < 0.5)) bad.push('ground');
+  if (w.solidNear(s.x, s.z, 1.0) || w.colliders.some((c) => shapeDist(c, s.x, s.z) < 1.0)) bad.push('collider');
+  if (!w.isReached(portalReach(w), s.x, s.z, false)) bad.push('unreachable');
+  if (w.portals.at(-1) !== D.portal) bad.push('portal');
+  return bad;
+}
+describe.each(PASS_SEEDS)('seed %p, the root door pass on and off', (seed) => {
+  test('the root door pass changes nothing else in the world', () => {
+    const w = world(seed), bare = generateWorld(seed, { placeRootDoor: false });
+    expect(bare.rootDoor).toBeNull();
+    expect(bare.portals).toEqual(w.portalAnchors);
+    expect(Object.keys(bare.spawns)).toEqual(HOME_PORTALS.map((r) => r.back));
+    for (const k of POST_PASSES) expect({ k, list: bare[k] }).toEqual({ k, list: w[k] });
+    sameIsland(w, bare);
+  }, SLOW);
+});
+test('the root door on 7151: at the Great Tree\'s north side, facing north, its portal record', () => {
+  const w = world(CFG.seed), D = w.rootDoor;
+  expect(rootDoorFaults(w)).toEqual([]);
+  expect(D.x).toBe(-0.181);   // the stream's first draw, valid as drawn
+  expect(D.portal).toEqual({ id: 'home:rootdoor', x: D.x, y: D.y, z: -8, r: 1.2, facing: Math.PI, to: { realm: 'nook', spawn: 'entry' }, how: 'use', verb: 'Enter',
+    name: 'Pip\'s Nook', needs: 'flag:wennaAwake', locked: null, bundle: 'nook', back: 'nook_door', door: true });
+  expect(Object.keys(w.genT)).toContain('rootDoor');
+}, SLOW);
+test('on seeds 1–12 and 23 the root door stands within 0.6 m of its anchor, its apron dry, clear and reached', () => {
+  expect(SWEEP.map((seed) => [seed, rootDoorFaults(worldAll(seed))]).filter(([, bad]) => bad.length)).toEqual([]);
 }, SWEEP_SLOW);

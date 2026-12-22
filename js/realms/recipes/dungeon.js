@@ -149,6 +149,7 @@ export class DungeonWorld extends RealmWorld {
     // (S-054) leads where its entity says
     const way = data.exit || { realm: data.parent, spawn: data.door }, REALMS = REGISTRY.realms;
     for (const x of c.exits) {
+      if (c.ents[x.id].kind === 'stair') continue;   // (an interior's, js/realms/recipes/interior.js)
       const out = this.outward(x), deck = c.ents[x.id].kind === 'deck', to = deck ? x.to : way;
       const P = Object.hasOwn(REALMS, to.realm) ? REALMS[to.realm] : null;
       this.portals.push({ id: `${c.id}:${deck ? x.id : 'exit'}`, x: x.x, z: x.z, r: 1.4, facing: out, how: 'use', verb: 'Enter', name: P ? P.name : to.realm,
@@ -171,8 +172,9 @@ export class DungeonWorld extends RealmWorld {
     // the solid entity tiles (chest, switch, lever ...): camera-only boxes matching dungeon-mod's placeholders (the walk
     // grid already keeps Pip off them); low, so the TP camera rides over them instead of pulling in
     const T = c.tiles, solid = new Set(Object.values(c.ents).filter((e) => e.kind === 'solid').map((e) => e.t));
+    const stairs = new Set(Object.values(c.ents).filter((e) => e.kind === 'stair').map((e) => e.t));
     for (let t = 0; t < T.cls.length; t++) {
-      if (T.lv[t] < 0 || T.cls[t] !== SOLID) continue;
+      if (T.lv[t] < 0 || T.cls[t] !== SOLID || stairs.has(t)) continue;   // (a stair well stands no higher than its kerb)
       const x = (t % T.w) * TILE + 1 - this.half, z = Math.floor(t / T.w) * TILE + 1 - this.half;
       if (solid.has(t)) {   // an interior's `O` (S-054): a 1.8 m box
         this.colliders.push({ kind: 'dsolid', shape: 'obb', x, z, hx: 0.9, hz: 0.9, rot: 0, r: 1.28, y0: T.y[t] - 0.1, y1: T.y[t] + 1.8,
@@ -235,11 +237,11 @@ export function wallMount(c, e) {
 }
 /** the inner face of wall tile t of compiled dungeon c (S-054: a window's card, a wall-mounted piece): the side a room is
  *  on → { x, z, dx, dz } (the point on the face, 1 m from the tile's centre, and the unit direction into the room), or
- *  null (no room beside it) */
-export function wallFace(c, t) {
+ *  null (no room beside it). A wall between two rooms has two faces: `room` (an id) picks the one looking into that room */
+export function wallFace(c, t, room = null) {
   const T = c.tiles, TW = T.w, half = c.size / 2, x = (t % TW) * TILE + 1 - half, z = Math.floor(t / TW) * TILE + 1 - half;
   for (const [u, dx, dz] of [[t + TW, 0, 1], [t - TW, 0, -1], [t + 1, 1, 0], [t - 1, -1, 0]]) {
-    if (T.lv[u] === T.lv[t] && T.room[u] >= 0) return { x: x + dx * (TILE / 2), z: z + dz * (TILE / 2), dx, dz };
+    if (T.lv[u] === T.lv[t] && T.room[u] >= 0 && (room == null || c.rooms[T.room[u]].id === room)) return { x: x + dx * (TILE / 2), z: z + dz * (TILE / 2), dx, dz };
   }
   return null;
 }

@@ -1,5 +1,5 @@
 // Records every home post-pass's output for seeds 1-150 (S-016): tests/fixtures/postpass-prints.json is
-// { seed: { shells, lanterns, secrets, reasons, thorns, courses } }, each the FNV-1a hash of JSON.stringify of that pass's list.
+// { seed: { shells, lanterns, secrets, reasons, thorns, courses, rootDoor } }, each the FNV-1a hash of JSON.stringify of that pass's list.
 // A pass is listed only if the world has it. tests/world.test.js checks the lists against this fixture, so a refactor of
 // the passes (or a later pass) can never move an earlier pass's items. A new pass adds its key in the PR that adds it;
 // an earlier pass's hash never changes.

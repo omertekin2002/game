@@ -8,7 +8,7 @@ import { world as TW } from './tune.js';
 import { WorldCollide, shapeDist, TERRAIN_BASE, CellGrid } from './world-collide.js';
 import { SIZE } from './world-const.js';   // the home island's grid size: the default when no dims.size is given
 import { HOUSE_DRESSING, LANDMARK_R, PARADE_PAPER, LIGHTHOUSE } from './props.js';
-import { HOME_PORTALS, PORTAL_R, BACK_D } from './content/portals.js';
+import { HOME_PORTALS, ROOT_DOOR, PORTAL_R, BACK_D } from './content/portals.js';
 import { sledRoute, sledSides, gateAt, GATES, LEN as SLED_LEN } from './sled/route.js';
 import { SLED, makeRun, placeAt, careful } from './sled/ride.js';
 
@@ -70,6 +70,7 @@ export class World {
     this.thorns = [];     // thornvine rings round small gem caches (placeThorns, a post-pass)
     this.gates = [];      // S-048 gate object records { id, type, x, z, rot, flag? } (js/gates.js; js/gates-mod.js runs them)
     this.portalAnchors = [];   // the home portals' records (placePortals, a post-pass, S-026)
+    this.rootDoor = null; // the door in the Great Tree's roots (placeRootDoor, a post-pass, S-056a)
     this.portals = [];    // every pass's portal records, assembled at the end of generate() (S-026)
     this.courses = [];    // the activity courses and their boards (placeCourses, a post-pass, S-158a)
     this.carved = 0;
@@ -127,7 +128,8 @@ export class World {
   // ------------------------------------------------------------------ generation
   /** o.shells = false skips the rainbow-shell post-pass, o.lanterns = false the parade-lantern one, o.secrets = false
    *  the landmark-keepsake one, o.reasons = false the Catchers' reasons, o.thorns = false the thornvine rings and
-   *  o.portals = false the home portals, o.courses = false the activity courses (tests compare the island with and without them); o.postPasses = false skips every post-pass. The post-passes share one
+   *  o.portals = false the home portals, o.placeRootDoor = false the Great Tree's root door, o.courses = false the activity
+   *  courses (tests compare the island with and without them); o.postPasses = false skips every post-pass. The post-passes share one
    *  walk grid and BFS (postReach, S-016). The generation-only arrays (RW, pathH, flatF, trailD, D) are dropped at the
    *  end: nothing reads them after generate() */
   generate(o = {}) {
@@ -172,10 +174,11 @@ export class World {
       if (o.reasons !== false) { this.placeReasons(); lap('reasons'); }
       if (o.thorns !== false) { this.placeThorns(); lap('thorns'); }
       if (o.portals !== false) { this.placePortals(); lap('portals'); }
+      if (o.placeRootDoor !== false) { this.placeRootDoor(); lap('rootDoor'); }
       if (o.courses !== false) { this.placeCourses(); lap('courses'); }
     }
-    // W.portals: every pass's portal records in pass-table order (atlas-home.md #passes rule 8; today only portalAnchors)
-    this.portals = [...this.portalAnchors];
+    // W.portals: every pass's portal records in pass-table order (atlas-home.md #passes rule 8)
+    this.portals = [...this.portalAnchors, ...(this.rootDoor ? [this.rootDoor.portal] : [])];
     this.RW = this.pathH = this.flatF = this.trailD = this.D = null;   // generation-only (S-016): no reader after this
     this._post = null;
     this._gen = false; this._arenaL = this._wm = this._cq = null;
@@ -2126,6 +2129,32 @@ export class World {
     }
     // 10 (reserved, S-300): Hoot's study, only if atlas-isles.md#hoots-margins puts it on home
     this.portalAnchors = out;
+  }
+
+  /** the root door to Pip's Nook (S-056a; docs/roadmap/bible/atlas-home.md#pips-nook, pass row 4): W.rootDoor = { id:
+   *  'rootDoor', x, y, z, rot: π, portal }, its portal record (content/portals.js ROOT_DOOR, the last of W.portals) and
+   *  the back spawn W.spawns.nook_door on its apron, BACK_D (1.5 m) out. It stands at (0, −8) on the Great Tree's north
+   *  side, facing north, jittered ≤ 0.6 m along x: the stream's first draw is the jitter, its second is reserved (drawn,
+   *  unused), then the nearest x in 0.1 m steps from the drawn one whose apron is dry, walkable, slope < 0.5, ≥ 1 m from
+   *  solids and colliders and reached (the walk grid with the earlier passes' solids stamped in). The apron is on the plaza
+   *  where the Woods path starts, so the default rule's path band does not count here. Adds nothing to the world's lists;
+   *  the door is drawn, and solid, only while its `needs` holds (world-mod.js buildRootDoor). W.walk / W.reach are put back */
+  placeRootDoor() {
+    const R = new RNG(this.seed * 73 + 19), reach = this.postWalkWith(this.postSolids(['reasons', 'thorns']));
+    const r3 = (v) => +v.toFixed(3), J = 0.6, z = -8, az = r3(z - BACK_D), x0 = R.range(-J, J);
+    R.next();   // reserved
+    const ok = (x) => this.hAt(x, az) > 0.3 && this.walkable(x, az) && this.slopeAt(x, az) < 0.5 && !this.solidNear(x, az, 1.0)
+      && !this.collidersSome(x, az, 1.0, (c) => shapeDist(c, x, az) < 1.0) && this.isReached(reach, x, az, false);
+    this.rootDoor = null;
+    for (let k = 0; k <= 12 && !this.rootDoor; k++) for (const s of k ? [1, -1] : [1]) {
+      const x = r3(x0 + s * k * 0.1);
+      if (Math.abs(x) > J || !ok(x)) continue;
+      const y = r3(this.hAt(x, z)), D = ROOT_DOOR;
+      this.rootDoor = { id: 'rootDoor', x, y, z, rot: Math.PI, portal: { id: D.id, x, y, z, r: PORTAL_R, facing: Math.PI, to: { ...D.to }, how: 'use',
+        verb: D.verb, name: D.name, needs: D.needs, locked: null, bundle: D.to.realm, back: D.back, door: true } };
+      (this.spawns = this.spawns || {})[D.back] = { x, z: az, facing: Math.PI };
+      break;
+    }
   }
 
   /** the activity courses (S-158a; docs/roadmap/bible/atlas-home.md #courses, pass row 11): W.courses, append-only:

@@ -40,6 +40,7 @@ export const POST_PASSES = ['shells', 'lanterns', 'secrets', 'reasons', 'thorns'
 export function postpassPrint(w) {
   const out = {};
   for (const k of POST_PASSES) if (Array.isArray(w[k])) out[k] = fnvStr(JSON.stringify(w[k]));
+  if (w.rootDoor) out.rootDoor = fnvStr(JSON.stringify(w.rootDoor));   // S-056a: one record, not a list
   return out;
 }
 

@@ -28,7 +28,8 @@
 //  S-054, data `kind: 'interior'` (docs/roadmap/bible/atlas-home.md#interiors): three home letters replace the base
 //    meaning of theirs. `w` a wall tile with a window (an entity, `<room>:w<n>`, for the kit's window card); `u` a door to
 //    an overworld deck spawn once its entity has `to: { realm, spawn }` (an exit like X), a plain wall until then; `O` a
-//    solid one-tile prop. An interior has no enemies: `spawns`, `e` or `M` is a fault.
+//    solid one-tile prop. An interior has no enemies: `spawns`, `e` or `M` is a fault. S-056a: a `^` with `to: { realm,
+//    spawn }` is a stair out of the house into another realm (an exit used from beside its tile; it needs no `pair`).
 import { ENEMY } from '../data.js';
 
 export const TILE = 2, MARGIN = 8, WALL_H = 3.2, STEP = 0.3, CEIL = 5, CAP = 200000, LAMP_Y = 2;
@@ -96,6 +97,9 @@ export function pushTo(c, bl, i, dir, doorPass) {
   if (T.dig[pushFrom(c, bl[i], dir)] !== T.dig[bl[i]]) return -1;
   return canPush(c, bl[i], dir, (t) => bl.indexOf(t) >= 0 || (T.cls[t] === DOOR && !doorPass(t)));
 }
+
+/** an entity that leads out of the map: `X`, an interior's `u` with somewhere to go, its `^` to another realm */
+const isExit = (e) => e.glyph === 'X' || e.kind === 'deck' || e.kind === 'stair';
 
 function fail(errs) { const e = new Error(errs.join('\n')); e.errors = errs; return e; }
 
@@ -212,7 +216,7 @@ export function compile(data) {
       if (!(kind in COND)) errs.push(`${id}: ${eid} condition ${fmtWhen(e.when)} has unknown kind ${kind}`);
       else if (COND[kind]) for (const x of list(arg)) if (!ents[x] || !COND[kind].includes(ents[x].glyph)) errs.push(`${id}: ${eid} condition ${fmtWhen(e.when)} names unknown ${x}`);
     }
-    if (e.glyph === '^' && !ents[e.pair]) errs.push(`${id}: ${eid} warp pair ${e.pair} is not on the map`);
+    if (e.glyph === '^' && !(home && e.to) && !ents[e.pair]) errs.push(`${id}: ${eid} warp pair ${e.pair} is not on the map`);
     for (const x of e.lights || []) if (ents[x]?.glyph !== 'l') errs.push(`${id}: ${eid} lights unknown lantern ${x}`);
   }
   if (home) {
@@ -223,6 +227,8 @@ export function compile(data) {
       T.cls[e.t] = WALL; T.dig[e.t] = 0; T.y[e.t] = levels[T.lv[e.t]].base;
       delete ents[e.id];
     }
+    // a stair to another realm is a hole in the floor: used from the tiles beside it, never stood on
+    for (const e of Object.values(ents)) if (e.glyph === '^' && e.to) { e.kind = 'stair'; T.cls[e.t] = SOLID; }
   }
   const waves = {};
   for (const [room, list0] of Object.entries(data.spawns || {})) {
@@ -263,8 +269,8 @@ export function compile(data) {
     ceilings: rooms.map((R) => ({ room: R.id, x: R.centre.x, z: R.centre.z, hx: R._hx, hz: R._hz, y: R._y })),
     ents,
     spawns: { entry: { x: entry.x, z: entry.z, facing: entry.facing ?? (X0 ? Math.atan2(entry.x - X0.x, entry.z - X0.z) : 0) } },
-    exits: E.filter((e) => e.glyph === 'X' || e.kind === 'deck').map((e) => ({ id: e.id, x: e.x, z: e.z, to: e.to || { realm: data.parent, door: data.door } })),
-    warps: E.filter((e) => e.glyph === '^').map((e) => ({ id: e.id, pair: e.pair })),
+    exits: E.filter(isExit).map((e) => ({ id: e.id, x: e.x, z: e.z, to: e.to || { realm: data.parent, door: data.door } })),
+    warps: E.filter((e) => e.glyph === '^' && e.kind !== 'stair').map((e) => ({ id: e.id, pair: e.pair })),
     lamps: E.filter((e) => e.glyph === 't' || e.glyph === 'l').map((e) => ({ x: e.x, y: e.y + LAMP_Y, z: e.z, id: e.id })),
     waves,
   };
@@ -277,7 +283,7 @@ export function solve(c, opts = {}) {
   const T = c.tiles, W = T.w, N = T.g.length, id = c.id, cap = opts.cap ?? CAP, warnings = [];
   const E = Object.values(c.ents), by = (gs) => E.filter((e) => gs.includes(e.glyph)), at = (e) => `(${e.col},${e.row})`;
   const keys = by('k'), locks = by('LB'), chests = by(CHESTS + PICKUPS), sws = by('s'), lans = by('l'), blocks = by('b');
-  const exits = E.filter((e) => e.glyph === 'X' || e.kind === 'deck'), bdoors = by('B'), levers = by('r'), warps = by('^');
+  const exits = E.filter(isExit), bdoors = by('B'), levers = by('r'), warps = by('^').filter((e) => e.kind !== 'stair');
   const roomIx = Object.fromEntries(c.rooms.map((R, i) => [R.id, i]));
   const waveRooms = c.rooms.filter((R) => c.waves[R.id]?.length || E.some((e) => e.glyph === 'M' && e.room === R.id)).map((R) => R.id);
   const oL = keys.length, oC = oL + locks.length, oS = oC + chests.length, ol = oS + sws.length, oW = ol + lans.length, NF = oW + waveRooms.length;
@@ -400,7 +406,7 @@ export function solve(c, opts = {}) {
     if (st.length > cap) return { ok: false, errors: [`${id}: state space over ${cap}`], warnings, states: st.length, blocks: {} };
     const { f, bl, sg } = st[i], R = unsig(sg), touch = (e) => nb4(e.t).some((u) => R[u] && T.lv[u] === T.lv[e.t]);
     for (let t = 0; t < N; t++) if (R[t]) reached[t] = 1;
-    goal.push(targets.map((e, k) => (k < exits.length ? R[e.t] === 1 : k < exits.length + bdoors.length ? touch(e) || f[oL + lockI[e.id]] === 1 : f[oC + k - exits.length - bdoors.length] === 1)));
+    goal.push(targets.map((e, k) => (k < exits.length ? (e.kind === 'stair' ? touch(e) : R[e.t] === 1) : k < exits.length + bdoors.length ? touch(e) || f[oL + lockI[e.id]] === 1 : f[oC + k - exits.length - bdoors.length] === 1)));
     locks.forEach((e, j) => {
       if (e.glyph !== 'L' || f[oL + j] || !touch(e)) return;
       const taken = keys.reduce((n, _, k) => n + f[k], 0), opened = taken - held(f);

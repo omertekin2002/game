@@ -5,10 +5,12 @@
 //    FURNITURE's (js/realms/recipes/interior.js, which places it and gives it its collider box); ≤ 600 tris.
 //  - The house itself: home_wall and home_ceiling on each wall and floor tile (js/props-interior.js layoutDungeon), and
 //    home_window, the frame of a `w` wall tile's window, whose card (day or night) is the kit's `window` material.
+//  - Pip's Nook (S-056a): its own furniture (NOOK_FURNITURE) and its own shell: nook_wall and nook_ceiling (roots for ribs),
+//    nook_knothole (a round window), nook_stairwell (the stair down, under the floor) and the nook_lid over it.
 //  - Models: a GLB under the piece's own key (the commented slots in assets/manifest.js) replaces the code model.
 import * as THREE from 'three';
-import { addPieces, parts } from './props-interior.js';
-import { FURNITURE, HOME_CEIL } from './realms/recipes/interior.js';
+import { addPieces, mix, parts } from './props-interior.js';
+import { FURNITURE, NOOK_FURNITURE, HOME_CEIL } from './realms/recipes/interior.js';
 
 /** the kit's colours (atlas-home.md `cottage_kit`, `nook_kit`) */
 export const HOME = {
@@ -19,7 +21,8 @@ const H = HOME, UP = -Math.PI / 2, plain = { outline: false };
 /** four legs at ±x, ±z, h tall */
 function legs(b, x, z, h, w, c = H.dark) { for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box(w, h, w, c, { x: sx * x, y: h / 2, z: sz * z }); }
 
-function bed() {
+/** a bed under a patchwork quilt; patch: its patches' colours over H.quilt */
+function bed(P, variant, patch = H.patch) {
   const o = parts(), b = o.prop;
   b.rbox(1.2, 0.98, 0.12, 0.05, H.wood, { y: 0.51, z: -1.04 });                  // the headboard and its foot
   b.rbox(1.2, 0.56, 0.12, 0.05, H.wood, { y: 0.3, z: 1.04 });
@@ -31,7 +34,7 @@ function bed() {
   b.rbox(0.78, 0.18, 0.42, 0.08, 0xfff8ea, { y: 0.58, z: -0.72 });
   b.rbox(1.14, 0.24, 1.36, 0.07, H.quilt, { y: 0.46, z: 0.3 });                  // the quilt, its patches on top
   for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) {
-    if ((i + j) % 2) b.quad(0.23, 0.23, H.patch[(i * 2 + j) % 4], { rx: UP, x: (i - 1.5) * 0.24, y: 0.584, z: -0.2 + j * 0.25, ...plain });
+    if ((i + j) % 2) b.quad(0.23, 0.23, patch[(i * 2 + j) % patch.length], { rx: UP, x: (i - 1.5) * 0.24, y: 0.584, z: -0.2 + j * 0.25, ...plain });
   }
   b.box(1.0, 0.03, 0.14, H.cloth, { y: 0.585, z: -0.33, ...plain });             // its turned-down edge
   return o;
@@ -142,7 +145,167 @@ function homeCeiling(P) {
   return o;
 }
 
+// ---------------------------------------------------------------- Pip's Nook (S-056a; atlas-home.md#pips-nook, `nook_kit`)
+/** the Nook's own colours: root wood and its shaded side, brass, the glowroot's glow, the sprout */
+export const NOOK = { root: 0x6e4526, rootDark: 0x553420, rootLight: 0x8a5a34, brass: 0xc9a14a, glow: 0xffcf8a, sprout: 0x8fd14f, leaf: 0x7aa63a, quilt: [0x8fd14f, 0xf3e3c3] };
+const N = NOOK;
+/** a root: a tube of radius r through pts */
+function root(b, pts, r, c, o = {}) {
+  const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
+  return b.add(new THREE.TubeGeometry(curve, o.tseg || 6, r, o.rs || 5, false), c, o);
+}
+/** a two-leaf sprout at (x, y, z), s its size */
+function sprout(b, x, y, z, s) {
+  b.cyl(0.02 * s, 0.03 * s, 0.14 * s, N.leaf, { x, y: y + 0.06 * s, z, seg: 5, ...plain });
+  for (const k of [-1, 1]) b.ico(0.11 * s, N.sprout, { x: x + k * 0.1 * s, y: y + 0.16 * s, z, sy: 0.45, sz: 0.4, rz: k * 0.5, ...plain });
+}
+/** Pip's bed: the house bed in leaf greens and cream, a sprout on its headboard */
+function nookBed() {
+  const o = bed(null, null, N.quilt);
+  sprout(o.prop, 0, 0.98, -1.04, 0.7);
+  return o;
+}
+/** the plushie cabinet: four shelves of four slots, empty until S-305 */
+function nookCabinet() {
+  const o = parts(), b = o.prop, D = 0.4, W = 1.96;
+  b.box(W, 2.2, 0.04, H.dark, { y: 1.14, z: 0.03 });
+  for (const s of [-1, 1]) b.box(0.08, 2.24, D, H.wood, { x: s * (W / 2 - 0.04), y: 1.12, z: D / 2 });
+  for (let i = 0; i < 5; i++) b.box(W - 0.12, 0.06, D - 0.02, H.light, { y: 0.09 + i * 0.53, z: D / 2, ...plain });
+  for (const x of [-0.46, 0, 0.46]) b.box(0.04, 2.1, D - 0.06, H.wood, { x, y: 1.14, z: D / 2 - 0.02, ...plain });
+  b.rbox(2.0, 0.12, 0.42, 0.04, H.wood, { y: 2.26, z: 0.21 }).rbox(2.0, 0.1, 0.42, 0.03, H.dark, { y: 0.05, z: 0.21 });
+  sprout(b, 0, 2.2, 0.36, 0.7);
+  return o;
+}
+function nookDesk() {
+  const o = parts(), b = o.prop;
+  b.rbox(2.0, 0.09, 0.9, 0.04, H.wood, { y: 0.675 });
+  b.box(0.5, 0.6, 0.72, H.light, { x: 0.68, y: 0.33 });
+  for (const y of [0.2, 0.46]) b.box(0.42, 0.2, 0.03, H.wood, { x: 0.68, y, z: 0.37, ...plain }).ico(0.03, N.brass, { x: 0.68, y, z: 0.4, ...plain });
+  for (const z of [-0.34, 0.34]) b.box(0.09, 0.64, 0.09, H.dark, { x: -0.9, y: 0.32, z });
+  b.box(1.36, 0.08, 0.05, H.dark, { x: -0.24, y: 0.5, z: -0.34, ...plain });
+  // two sheets, an inkpot with a quill, a stack of books
+  b.quad(0.34, 0.26, H.cloth, { x: -0.28, y: 0.725, z: 0.12, rx: UP, rz: 0.2, ...plain }).quad(0.3, 0.24, 0xfff8ea, { x: -0.02, y: 0.729, z: 0.06, rx: UP, rz: -0.15, ...plain });
+  b.cyl(0.05, 0.06, 0.08, 0x3f5a78, { x: 0.32, y: 0.76, z: -0.14, seg: 7, ...plain }).box(0.015, 0.22, 0.05, 0xfff8ea, { x: 0.35, y: 0.85, z: -0.14, rz: -0.35, ...plain });
+  [[0xb8574a, 0.36], [0x5f8f6a, 0.32], [0xd9a54a, 0.28]].forEach(([c, w], i) => b.box(w, 0.07, 0.24, c, { x: -0.72, y: 0.755 + i * 0.07, z: -0.18, ry: i * 0.18, ...plain }));
+  return o;
+}
+/** a brass hook on a little plate (the Bell Duel bell's) */
+function nookHook() {
+  const o = parts(), b = o.prop;
+  b.cyl(0.11, 0.13, 0.04, H.wood, { y: 1.72, z: 0.02, rx: Math.PI / 2, seg: 8 });
+  b.cyl(0.022, 0.022, 0.14, N.brass, { y: 1.74, z: 0.1, rx: Math.PI / 2, seg: 6 });
+  b.torus(0.06, 0.02, N.brass, { y: 1.68, z: 0.17, ry: Math.PI / 2, arc: Math.PI * 1.3, rz: Math.PI * 0.7, order: 'YXZ', rs: 4, ts: 8 });
+  return o;
+}
+/** a towel rail (Soakley's bath towel) */
+function nookRail() {
+  const o = parts(), b = o.prop;
+  for (const s of [-1, 1]) b.rbox(0.1, 0.18, 0.14, 0.03, H.dark, { x: s * 0.56, y: 1.15, z: 0.07 });
+  b.cyl(0.03, 0.03, 1.2, H.light, { y: 1.15, z: 0.13, rz: Math.PI / 2, seg: 7 });
+  for (const s of [-1, 1]) b.ico(0.045, H.wood, { x: s * 0.6, y: 1.15, z: 0.13, ...plain });
+  return o;
+}
+function nookHatstand() {
+  const o = parts(), b = o.prop;
+  b.lathe([[0.001, 0.09], [0.1, 0.09], [0.24, 0.03], [0.26, 0]], H.dark, { seg: 9 });
+  b.cyl(0.03, 0.045, 1.4, H.wood, { y: 0.78, seg: 7 }).ico(0.07, H.light, { y: 1.52, ...plain });
+  for (let i = 0; i < 4; i++) {   // four pegs, turned up
+    const a = (i / 4) * Math.PI * 2 + 0.4;
+    b.cyl(0.018, 0.024, 0.24, H.light, { x: Math.sin(a) * 0.1, y: 1.36, z: Math.cos(a) * 0.1, rx: 0.95, ry: a, order: 'YXZ', seg: 5 });
+  }
+  return o;
+}
+/** an empty picture frame (Shellby's hanky, S-289) */
+function nookFrame() {
+  const o = parts(), b = o.prop, y = 1.58;
+  b.quad(0.7, 0.5, 0xe9d8b4, { y, z: 0.02, ...plain });
+  for (const s of [-1, 1]) b.box(0.8, 0.07, 0.07, H.wood, { y: y + s * 0.265, z: 0.04 }).box(0.07, 0.48, 0.07, H.wood, { x: s * 0.365, y, z: 0.04 });
+  sprout(b, 0, y + 0.24, 0.05, 0.4);
+  return o;
+}
+/** a glowroot sconce: a root curling out of the wall round a glowing bud */
+function nookSconce() {
+  const o = parts(), b = o.prop;
+  root(b, [[0, 1.15, 0.02], [0.03, 1.32, 0.13], [-0.02, 1.48, 0.24], [0, 1.6, 0.27]], 0.045, N.rootLight, { tseg: 6 });
+  root(b, [[-0.1, 1.95, 0.01], [-0.13, 1.8, 0.12], [-0.08, 1.62, 0.2], [0, 1.52, 0.26]], 0.03, N.root, { tseg: 5, rs: 4 });
+  b.lathe([[0.02, 0], [0.1, 0.05], [0.13, 0.15], [0.09, 0.27], [0.001, 0.34]], N.glow, { y: 1.6, z: 0.27, seg: 8, glow: 0.6, ...plain });
+  for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + 0.5; b.ico(0.09, N.leaf, { x: Math.sin(a) * 0.09, y: 1.62, z: 0.27 + Math.cos(a) * 0.09, sx: 0.55, sz: 0.35, ry: a, ...plain }); }
+  return o;
+}
+/** a wall tile of the Nook: packed earth between roots standing at its corners (so on every seam of a wall), a low root
+ *  along its foot */
+function nookWall() {
+  const o = parts(), b = o.prop;
+  o.wall.box(2, 3.2, 2, 0xffffff, { y: 1.6 });   // (the texture's own colour, no plaster tint)
+  for (const x of [-1, 1]) for (const z of [-1, 1]) b.lathe([[0.27, 0], [0.17, 0.28], [0.12, 1.1], [0.13, 2.2], [0.24, HOME_CEIL]], N.root, { x, z, seg: 6, ry: 0.5, ...plain });
+  b.box(2.09, 0.13, 2.09, N.rootDark, { y: 0.065, ...plain });
+  return o;
+}
+/** the ceiling over one floor tile: earth, and a root across it */
+function nookCeiling() {
+  const o = parts(), y = HOME_CEIL;
+  o.wall.quad(2, 2, 0xffffff, { rx: Math.PI / 2, y, outline: false });
+  root(o.prop, [[-1, y - 0.02, 0], [-0.4, y - 0.07, 0.05], [0.3, y - 0.05, -0.04], [1, y - 0.02, 0]], 0.13, N.rootDark, { tseg: 5, ...plain });
+  return o;
+}
+/** a doorway of the Nook: the kit's round opening in earth, a root bent over it on either face */
+function nookArch() {
+  const o = parts(), s = new THREE.Shape();
+  s.moveTo(-1, 3.2); s.lineTo(-1, 1.9); s.absellipse(0, 1.9, 1, 0.7, Math.PI, 0, true); s.lineTo(1, 3.2); s.lineTo(-1, 3.2);
+  o.wall.extrude(s, 2, 0xffffff, { curve: 7 });
+  for (const z of [-1, 1]) root(o.prop, [[-1, 1.45, z], [-0.93, 2.0, z], [-0.52, 2.53, z], [0.05, 2.66, z], [0.56, 2.48, z], [0.94, 1.95, z], [1, 1.4, z]], 0.115, N.rootLight, { tseg: 9, ...plain });   // (it springs from the ribs at the jambs)
+  return o;
+}
+/** the way out: the inside of the root door, leaf green with its round window */
+function nookExit() {
+  const o = parts(), b = o.prop, W = 1.9, HT = 2.5;
+  b.box(W, HT, 0.16, N.leaf, { y: HT / 2 });
+  for (const x of [-0.5, 0, 0.5]) b.box(0.03, HT, 0.02, 0x5f8a2c, { x, y: HT / 2, z: 0.085, ...plain });
+  for (const y of [0.5, 2.05]) b.box(W, 0.16, 0.05, H.wood, { y, z: 0.1, ...plain });
+  b.disc(0.27, 0xffe7a0, { y: 1.45, z: 0.1, seg: 14, glow: 0.5, ...plain }).torus(0.28, 0.05, H.dark, { y: 1.45, z: 0.1, rs: 4, ts: 14, ...plain });
+  b.ico(0.07, N.brass, { x: 0.68, y: 1.12, z: 0.13, ...plain });
+  return o;
+}
+/** a round knot-hole window on a `w` tile: the card in a ring of root */
+function nookKnothole() {
+  const o = parts(), b = o.prop, y = 1.6, R = 0.54;
+  o.window.add(new THREE.CircleGeometry(R, 20), 0xffffff, { y, z: 0.03, uv: 'own', glow: 1, outline: false });
+  b.torus(R + 0.05, 0.1, N.rootLight, { y, z: 0.05, rs: 5, ts: 16 }).torus(R + 0.17, 0.055, N.rootDark, { y, z: 0.02, rs: 4, ts: 14, ...plain });
+  root(b, [[-0.62, y - 0.3, 0.05], [-0.3, y - R - 0.1, 0.16], [0.25, y - R - 0.12, 0.16], [0.66, y - 0.22, 0.05]], 0.05, N.root, { tseg: 7, ...plain });
+  sprout(b, 0.34, y - R - 0.06, 0.17, 0.55);
+  return o;
+}
+/** the stair down (a `^` that leaves the house; +z the side Pip steps in from): six steps in a root-walled well under the
+ *  floor, a warm glow from the arch at the bottom. js/dungeon-mod.js cuts the floor over it: the whole tile, so the well is as
+ *  wide (half), a sill closes the floor's edge on the open side and the roots round the others lie on theirs */
+const WELL = { half: 1, deep: 1.2, steps: 6 };
+function nookStairwell() {
+  const o = parts(), b = o.prop, { half: h, deep: D, steps: n } = WELL, run = (h * 2) / n, warm = (y) => Math.max(0, Math.min(1, -y / D));
+  const wall = (w, x, z, ry) => b.quad(w, D, 0, { x, y: -D / 2, z, ry, colorFn: (px, y) => mix(N.rootDark, N.glow, warm(y) * 0.45), glowFn: (px, y) => 0.45 * warm(y), ...plain });
+  wall(h * 2, -h, 0, Math.PI / 2); wall(h * 2, h, 0, -Math.PI / 2); wall(h * 2, 0, -h, 0);
+  for (let i = 0; i < n; i++) {
+    const y = -(D / n) * (i + 1) + 0.06, k = (i + 1) / n;
+    b.box(h * 2, 0.5, run + 0.02, 0, { y: y - 0.25, z: h - run * (i + 0.5), colorFn: () => mix(H.light, N.glow, k * 0.3), glow: 0.04 + 0.2 * k * k, ...plain });
+  }
+  b.disc(0.62, N.glow, { y: -D + 0.26, z: -h + 0.02, seg: 14, glow: 0.6, ...plain });   // the lit way on, under the wall
+  b.box(h * 2, 0.24, 0.1, H.wood, { y: -0.11, z: h - 0.03, ...plain });   // the sill, a hair over the floor
+  // roots round the hole, half sunk in the floor, open on Pip's side, where the two ends dive into it
+  for (const s of [-1, 1]) root(b, [[s * 0.98, -0.1, h + 0.24], [s * 0.96, 0.04, h - 0.02], [s * 0.93, 0.06, 0.4], [s * 0.96, 0.05, -0.35], [s * 0.94, 0.045, -h]], 0.09, N.rootLight, { tseg: 7 });
+  root(b, [[-h, 0.045, -0.95], [0, 0.06, -0.94], [h, 0.045, -0.95]], 0.09, N.rootLight, { tseg: 5 });
+  return o;
+}
+/** the lid on the stair while its way is not open: a round root lid with a ring to lift it by */
+function nookLid() {
+  const o = parts(), b = o.prop, h = WELL.half, D = h + 0.95, z0 = (h - 0.95) / 2;   // (a hair over the floor's edge on the open side, to the middle of the roots on the others)
+  b.box(1.9, 0.05, D + 0.04, N.rootDark, { y: 0.03, z: z0 + 0.01, ...plain });
+  for (let i = 0; i < 5; i++) b.box(0.36, 0.06, D - 0.02, i % 2 ? H.wood : H.light, { x: (i - 2) * 0.375, y: 0.08, z: z0, ...plain });
+  for (const z of [-0.6, 0.6]) b.box(1.84, 0.05, 0.16, H.dark, { y: 0.12, z, ...plain });
+  b.torus(0.14, 0.025, N.brass, { y: 0.145, rx: Math.PI / 2, rs: 4, ts: 10, ...plain });
+  return o;
+}
+
 const F = (name, build, tris, occ = false) => ({ [name]: { size: FURNITURE[name].size, tris, occ, build, slot: name } });
+const K = (name, build, tris, occ = false) => ({ [name]: { size: NOOK_FURNITURE[name].size, tris, occ, build, slot: name } });
 /** the pieces this module adds to the interior kit */
 export const HOME_PIECES = {
   ...F('home_bed', bed, 600), ...F('home_table', table, 400), ...F('home_chair', chair, 300), ...F('home_shelf', shelf, 600, true),
@@ -150,6 +313,16 @@ export const HOME_PIECES = {
   home_wall: { size: [2, 3.2, 2], tris: 24, occ: true, build: homeWall },
   home_ceiling: { size: [2, 0.16, 2], tris: 14, occ: true, build: homeCeiling },
   home_window: { size: [1.6, 1.4, 0.3], tris: 400, occ: false, build: homeWindow },
+  // S-056a, Pip's Nook
+  ...K('nook_bed', nookBed, 600), ...K('nook_cabinet', nookCabinet, 400, true), ...K('nook_desk', nookDesk, 400), ...K('nook_hook', nookHook, 160),
+  ...K('nook_rail', nookRail, 200), ...K('nook_hatstand', nookHatstand, 200), ...K('nook_frame', nookFrame, 120), ...K('nook_sconce', nookSconce, 260),
+  nook_wall: { size: [2.54, 3.2, 2.54], tris: 230, occ: true, build: nookWall },
+  nook_ceiling: { size: [2, 0.2, 2], tris: 60, occ: true, build: nookCeiling },
+  nook_arch: { size: [2.2, 3.2, 2.24], tris: 260, occ: true, build: nookArch },
+  nook_exit: { size: [1.9, 2.5, 0.25], tris: 240, occ: true, build: nookExit },
+  nook_knothole: { size: [1.5, 1.5, 0.25], tris: 480, occ: false, build: nookKnothole },
+  nook_stairwell: { size: [2.14, 0.2, 2.4], tris: 320, occ: false, build: nookStairwell },
+  nook_lid: { size: [1.9, 0.17, 2], tris: 200, occ: false, build: nookLid },
 };
 HOME_PIECES.home_fireplace.overlay = fire;
 addPieces(HOME_PIECES);

@@ -18,7 +18,7 @@ import { ANCHOR_RE, FADES, MAX_RUN, NO_REPLAY, SHOT_PRESETS, START_RE, STEP_KIND
 import { EV } from '../js/events.js';
 import { KINDS as QUEST_KINDS, N_RANGE, QUESTS } from '../js/quests.js';
 import { VARS as DIALOGUE_VARS, VAR_TOKENS } from '../js/dialogue.js';
-import { HOME_PORTALS } from '../js/content/portals.js';
+import { HOME_PORTALS, ROOT_DOOR } from '../js/content/portals.js';
 import { REALMS, generateRealm } from '../js/realms/index.js';
 import { activityEffects } from '../js/content/activities.js';
 
@@ -374,7 +374,7 @@ const enemyTables = () => [
   ...Object.keys(REALMS).filter((id) => id !== 'home').flatMap((id) => generateRealm(id).regions.map((r) => ({ src: id + ':' + r.id, enemies: r.enemies }))),
 ];
 
-const allPortals = () => [...HOME_PORTALS, ...Object.keys(REALMS).filter((id) => id !== 'home').flatMap((id) => generateRealm(id).portals)];
+const allPortals = () => [...HOME_PORTALS, ROOT_DOOR, ...Object.keys(REALMS).filter((id) => id !== 'home').flatMap((id) => generateRealm(id).portals)];
 
 describe('the content lint on today\'s content', () => {
   test('S-026: every portal\'s needs and locked.needs parse with known ids, and every to.realm is in REALMS or planned', () => {

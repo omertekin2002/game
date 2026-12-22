@@ -429,6 +429,7 @@ streams, so the main stream (and with it the scatter) of a seed stays stable.
 | `W.secrets [{ id, landmark, kind: 'secret', x, y, z, rot, at }]` | The landmark keepsakes (`SECRETS` in `js/data.js`: `acorn` woods, `stone` peaks, `bottle` shores, `pouch` meadow; none at the Great Tree). `placeSecrets()` runs last in `generate()`, after `placeLanterns()`, as a pure scan with no RNG draws and the same guarantees: nothing added to any other list (a keepsake has no collider), `W.walk` / `W.reach` restored. Each spot is on rings 0.6–3 m outside its landmark's collider (`prop.r`), every 5°: dry, walkable (slope < 0.7), off bridges and arenas, clear of every solid and collider but its own landmark's (by 0.5 m), of chests, interactables, NPC spots, rainbow shells and parade lanterns, and reachable. The lowest cost wins: the angle (`at`, rad) off the side away from the region's path (the lighthouse: toward the nearest sea), then 0.35 per metre out. Only with nothing valid within 3 m (the cairn's needle summit, unreachable on most seeds) does it widen out to 40 m (`SECRET_RING`), so the stone lies as close below the cairn as Pip can stand. `rot`: facing out from the landmark. `generateWorld(seed, { secrets: false })` skips the pass. Not in `W.interact`: `interactables()` offers the ones not found |
 | `W.reasons [{ id, kind, x, y, z, rot, attach?, local?, solid?, rings? }]` | The Catchers' kind reasons (S-004, `docs/roadmap/bible/atlas-home.md#placeReasons`), in this save-stable order: `home:reason-grumble-2`, `-1`, `-3` (`nightlight`: three unlit night-lights 1.2 m apart along the Woods arena sign's facing, the middle one 1.5–3.5 m from the sign on its side away from the path), `home:reason-rings` (`rings`: per woods clearing, the indices of the `glowshroom` deco within 2.2 m of its fairy ring; data only until S-011), `home:reason-pinch-spyglass` and `-tally` (`attach: 'shores'`: on the lighthouse gallery at r 1.3 m, bearing 200°, and on its door; positions go through the landmark's model transform, `LIGHTHOUSE` in `js/props.js`), `home:reason-frost-scarf` (`solid: { r: 0.5 }`) and `-cradle`, ≥ 20 m from the Peaks arena centre, then entry 9, `home:heal-spring` (`spring`: the warm spring of the healed Peaks, S-011, ≥ 20 m from the Peaks arena centre within 8 m of (arena − 18, arena + 13); appended last, so entries 1-8 and their draws are unchanged and prints stay the same; not an interactable, Scenery draws it once the Frost Starseed is placed). `placeReasons()` runs after `placeSecrets()` on its own stream `RNG(seed × 67 + 13)` with the atlas default rule (dry, walkable, slope < 0.5, off the path band, off bridges and arenas, clear of solids, colliders, chests, interactables, NPC spots and every earlier pass item, reachable); nothing added to any other list, `W.walk` / `W.reach` restored. `generateWorld(seed, { reasons: false })` skips it. `attachPost(W)` (`js/world-post.js`, called by `main.js` only) adds the scarf rock's circle collider (kind `post`) after generation, so prints and walk are unchanged. The middle night-light, the tally and the cradle are interactables of kind `reason` (`Look`, `REASONS` in `js/data.js`) |
 | `W.portalAnchors [{ id, x, y, z, r: 1.2, facing, to: { realm, spawn }, how: 'use', verb, name, needs, locked: null, bundle, back }]` | The home portals (S-026, `docs/roadmap/bible/atlas-home.md#placePortals`), in `HOME_PORTALS` order (`js/content/portals.js`, append-only): `home:well` (the well), `home:cottage1`-`5` (the five house doors, `W.houses` order), `home:lighthouse` (the `shores` landmark's door through its transform, `LIGHTHOUSE.door`), `home:miso_back` (the shop door), `home:windmill_gate`. `placePortals()` runs after `placeThorns()` on its own stream `RNG(seed × 61 + 11)`; only the root-gate draws: `postNear(meadow windmill + 7 m on bearing 315° (0 = north = −Z, clockwise), 0, 5)` where the default rule holds, ≥ 2 m from every earlier pass item, with its back spawn walkable and reached. Each record's `back` spawn goes into `W.spawns` (1.5 m out on its facing side; for records 1-8, when that point fails, the nearest bearing within ±90° at 1.5-3 m). Its reach is `postWalkWith(postSolids(['reasons', 'thorns']))`. `generateWorld(seed, { portals: false })` skips it. It adds no prop, collider or interactable; `W.portals` is assembled from it at the end of `generate()`. None is offered in play until its realm is in `REALMS` (§9a.6) |
+| `W.rootDoor { id: 'rootDoor', x, y, z, rot: π, portal }` | The door to Pip's Nook in the Great Tree's north side (S-056a, `docs/roadmap/bible/atlas-home.md#pips-nook`): (0, −8) jittered ≤ 0.6 m along x (at x −0.181 on 7151). `placeRootDoor()` runs after `placePortals()` on `RNG(seed × 73 + 19)`: draw 1 the jitter, draw 2 reserved, then the nearest x in 0.1 m steps whose apron, 1.5 m out, is dry, walkable, slope < 0.5, ≥ 1 m from solids and colliders and reached (the apron is on the plaza where the Woods path starts, so the path band does not count). `portal` is `ROOT_DOOR` of `js/content/portals.js`, last in `W.portals`; its back spawn is `W.spawns.nook_door`. Null with `generateWorld(seed, { placeRootDoor: false })`. `wp9-world` `buildRootDoor` draws it (`js/props.js` `rootDoorBuilt`), makes it solid (one `rootdoor` box) and leaves the festival planting out where it stands, all only while its portal is offered (needs `flag:wennaAwake`); `rootDoorSet({ show, open })` is for the I.6 scene (S-066) |
 | `W.thorns [{ id, region, kind: 'thornvine', x, y, z, solid: { r: 1.9, h: 1.1 }, cache: { gems: 15 } }]` | The thornvine rings the Shiny Sword cuts (S-013, `docs/roadmap/bible/atlas-home.md#placeThorns`), in this save-stable order: `home:thorn-woods`, `-peaks`, `-shores`, `-meadow` (`THORNS` in `js/gates.js`: anchors (−22, −60), (85, 30), (30, 95), (−80, 40)). `placeThorns()` runs after `placeReasons()` on its own stream `RNG(seed × 71 + 17)`: `postNear(anchor, 0, 14)` (the ring doubled when nothing is valid) where the default rule (`postOk`) holds in the anchor's region, every 1 m cell centre within 2.4 m is walkable, reached and clear of solids and colliders (1 m), interactables and NPC spots (2.5 m), ≥ 6 m from chests and ≥ 2 m from every earlier pass item. Its reach is `postWalkWith(postSolids(['reasons']))`: a copy of the shared walk grid with the scarf rock stamped in. `generateWorld(seed, { thorns: false })` skips it. `attachPost` gives each ring a circle collider of kind `thornvine` from the highest ground under it to 1.1 m above; a cut ring's collider goes inactive. The pouch at the centre is an interactable of kind `pouch` (`Open · Gem pouch`) once the ring is cut, until `S.chests[id]`; it is no `W.chests` entry |
 | `W.courses [{ id, kind, x, y, z, rot, solid, … }]` | The activity courses (S-158a, `docs/roadmap/bible/atlas-home.md#courses`), append-only: `home:course-sled` (`sled`: its start post, `surface`, `width`, `len`, `line` [[x, z]] every 1 m with the run-out past `len`, `sides` [[left, right]] how far the snow reaches at each metre, `cells` under it, eight `gates [{ s, x, y, z, rot }]`, `finish`, `par` in ms) and `home:sled-board` (`sledboard`). `placeCourses()` runs last on `RNG(seed × 107 + 47)` (only the board draws): `js/sled/route.js sledRoute` searches the Peaks for the smoothest and most open 120 m descent from the arena's mouth (about 300-350 ms), `sledSides` keeps the snow off whatever stands beside it, `js/sled/ride.js careful` rides it for the par. An island without such a line has an empty list. Solids: `sledpost` colliders, active only once the activity is open |
 
@@ -511,10 +512,12 @@ writes only its own list. The rules:
 | 1 | `placeReasons` (guard `reasons`) | 67, 13 (`7151 × 67 + 13` on the home seed) | S-004 | `reasons` |
 | 2 | `placeThorns` (guard `thorns`) | 71, 17 (`7151 × 71 + 17` on the home seed) | S-013 | `thorns` |
 | 3 | `placePortals` (guard `portals`) | 61, 11 (`7151 × 61 + 11` on the home seed) | S-026 | `portalAnchors`, `spawns` (back spawns) |
+| 4 | `placeRootDoor` (guard `placeRootDoor`) | 73, 19 (`7151 × 73 + 19` on the home seed) | S-056a | `rootDoor`, `spawns.nook_door` |
 | 11 | `placeCourses` (guard `courses`) | 107, 47 (`7151 × 107 + 47` on the home seed) | S-158a | `courses` |
 
 g1–g5 are the generator's own streams; g6–g8 and the numbered rows are post-passes (`placePortals` is not in `POST_PASSES` /
-`postpass-prints.json`: its own tests in `tests/world.test.js` cover it). A new pass takes the next row of the atlas
+`postpass-prints.json`: its own tests in `tests/world.test.js` cover it; `placeRootDoor` writes one record, not a list, so
+it has its key in the fixture and its own on / off test). A new pass takes the next row of the atlas
 table; append, never renumber. No two streams collide on seeds 1–200 except the
 generator's own pair at seed 1 (g2 and g5, shipped). To add one: a `place<Name>()` method with the rules above, its
 guard line after the last pass in `generate()`, its list in §9.2, its key in `POST_LISTS` if it has solids, and the
@@ -535,8 +538,8 @@ look and sound (9a.7, S-027 / S-028); its saves, conditions, bundles and chapter
 |---|---|
 | `W.realm` | the realm id (`'home'` from `decorateHome`; a `RealmWorld` sets it from `R.id`). Code that is home-only checks `W.realm !== 'home'` (a missing `realm` reads as home: `(W && W.realm) \|\| 'home'`) |
 | `W.size`, `W.half`, `W.n` | the grid (S-017): `size` m square, `half = size / 2`, `n = size + 1` height samples per side, from `new World(seed, { size })` (home 360, sandbox 96). Never read the module constant `SIZE` for a world: water, the minimap and hash keys follow the instance (keys are safe to ±4 km) |
-| `W.spawns { id: { x, z, facing, name?, y } }` | the named arrival points; `REALMS[id].arrive` names the default. Home has `tree` (the old `W.spawn`, facing π), then its portals' back spawns (`well`, `cottage_1`-`5`, `lighthouse_door`, `miso_back`, `rootgate`; S-026). `y` is filled by `anchors()`. `W.spawn` stays the reachability seed and dizzy fallback |
-| `W.portals [ … ]` | the realm's portal records (S-026, 9a.6), the `systems.md#portals` shape with a paired `to: { realm, spawn }` and a `back` spawn in this realm; home's nine from `placePortals` (§9.2), a recipe's from `places()` (the sandbox's `sandbox:home`) |
+| `W.spawns { id: { x, z, facing, name?, y } }` | the named arrival points; `REALMS[id].arrive` names the default. Home has `tree` (the old `W.spawn`, facing π), then its portals' back spawns (`well`, `cottage_1`-`5`, `lighthouse_door`, `miso_back`, `rootgate`; S-026; `nook_door`, S-056a). `y` is filled by `anchors()`. `W.spawn` stays the reachability seed and dizzy fallback |
+| `W.portals [ … ]` | the realm's portal records (S-026, 9a.6), the `systems.md#portals` shape with a paired `to: { realm, spawn }` and a `back` spawn in this realm; home's nine from `placePortals` and the root door's (§9.2), a recipe's from `places()` (the sandbox's `sandbox:home`) |
 | `W.regions` | the realm's own region table (S-027), rows shaped like `data.js` `REGIONS` (`id`, `name`, `sub`, `music`, `ambient`, `enemies`, `max`); `W.reg` holds indices into it. Home's is `REGIONS` itself (`decorateHome`, by reference); a `RealmWorld` takes its recipe's static `REGIONS` (the sandbox: one `sandbox` region), else one region named after the realm, and `fillRegions()` fills `reg` (default 0). Every "region Pip is in" lookup reads it (`game.regions`, `atmo` fog, `spawn`, `ambient`, the minimap labels, the region card, debug); `REGION` (home's index enum) and `completion.js` stay home-only. Region visits: home `S.visited[index]` as shipped, elsewhere `S.visited['<realm>:<regionId>']` (`game.visitKey`) |
 | `W.palette` | the realm's look (S-027, `js/realms/palettes.js`, `art-audio.md#palettes`): `PALETTES[R.palette]`. Home's is the shipped values themselves (`TUNE.atmo.fog`, `sky-home.js` `KEYS` / `CLOUD` / `WATER`, the 7 splat keys), so home is unchanged. Consumers: `atmo.js` fog per region (`fogOf`: the palette's row, else `TUNE.atmo.fog`'s), `Sky.onWorld` (sky rows from `skyFrom(KEYS, palette.sky)`, cloud tints from `cloudFrom`, the far sea, `skyFixed`), `terrain.js` (the 7 layer keys and the cliff, each falling back to home's slot texture while its art is missing; the water colours) |
 | `W.genMs`, `W.genT` | generation time and its per-stage laps (home: one lap per pass, `postReach` included; a `RealmWorld`: `terrain`, `regions`, `places`, `reach`, `splat`, `post`) |
@@ -662,12 +665,15 @@ spawns, every portal's back spawn and (its realm in `REALMS`) its paired spawn w
 locked: null | { needs, say }, bundle, back }`. `portalState(p, S, ctx)` (ctx: `game.talkCtx()`) decides what it is:
 - `hidden` while `needs` fails (`cond.test`), or while `to.realm` is not in `REALMS` or is `hidden` there ("Hidden until
   whole"). Nothing is offered: a portal standing on an interactable leaves it as shipped (the well Peeks, doors Knock).
+  A realm whose `REALMS` entry has `hiddenTill` (a condition; S-056a, the Nook's `'flag:wennaAwake'`) is hidden only until
+  that holds for the save, so what is built early opens with its story and needs no second switch. `under_roots` takes the
+  same field.
 - `locked` while `locked.needs` fails: offered, and Use says `locked.say`.
 - `open` otherwise.
 
 A `use` portal is a targeting candidate of kind `portal` (`js/targeting.js`): one standing on an interactable (within
 0.01 m: the well, a door) takes that interactable's place, aim point and reach; one on nothing (the lighthouse door, the
-root-gate) is aimed like a door with reach `TUNE.combat.portalRange` (1.6 m). Its prompt is `verb · name` (`Enter ·
+root-gate) is aimed like a door (or `aim` m up: a stair in the floor) with reach `TUNE.combat.portalRange` (1.6 m). Its prompt is `verb · name` (`Enter ·
 Puddle's Grotto`). Use (`game.usePortal`, `js/interact.js`) on an open one sets `realms.lastPortal` and calls
 `realms.enter(to.realm, to.spawn, 'portal')`. A `walk` / `climb` portal is checked each fixed step
 (`RealmManager.stepPortals`, module `portals` `afterStep`): Pip grounded inside `r`, the portal open, at least
@@ -688,6 +694,9 @@ door today) the door is as shipped. Once it is offered, the first Use still says
 `seen:door:<n>`; after that the portal takes the door's place. `usePortal` through a door passes `how: 'door'`, and into an
 interior also `{ from: { realm, spawn: p.back } }`: the realm left stays resident and the interior's `<id>:exit` portal is
 pointed at that door's back spawn (after a Continue inside, at the data's `exit`).
+
+The root door (`home:rootdoor`, S-056a) is a door with no line of its own: `door: true`, `Enter · Pip's Nook` from the first
+time it shows.
 
 **Home's portal records** are the post-pass `placePortals` (§9.2 `W.portalAnchors`; pass row 3 of
 `atlas-home.md#passes`, its own stream `new RNG(7151 * 61 + 11)`, of which only the root-gate draws). They come from
@@ -829,6 +838,7 @@ digit up or down. The solver and the game share these rules (`reachStep`, `pushT
 | Field | On | |
 |---|---|---|
 | `when` | `D` `k` (`^`) | the condition below. A `D` with none is open whenever Pip is within 4 m (and gives a warning); a `k` with none is always there |
+| `say` | `D` | a text id: while the door is shut it answers Use with that line (`Look · Door`, `W.interact` kind `shutdoor`). Without one a shut `D` is silent, so give one to a door whose key is not in the same map (the Nook's Hollow) |
 | `seal: true` | `D` `L` `B` beside a wave room | glowing vines close it while that room's wave is live. `clear` doors do it by themselves |
 | `lights: [ids]` | `s` | wall-lanterns `l` its first "on" lights for good, with a gold vein along the floor |
 | `pair: id` | `^` | the warp at the other end (write both) |
@@ -912,7 +922,7 @@ message, `or` lists alternatives: any one of them would do.
 | `r2:c2 is named in the data but is not on the map` | the id is miscounted (9b.1), or a door belongs to the other room. List the ids with the command in 9b.10 |
 | `r1:D1 condition plat:r1:p1 has unknown kind plat` | one of 9b.3's conditions |
 | `r1:D1 condition plate:r1:P2 names unknown r1:P2` | no such entity, or the wrong kind: `plate` takes `p` `P`, `switch` takes `s`, `lit` takes `l` |
-| `r1:^1 warp pair r2:^1 is not on the map` | give both `^` a `pair` that exists |
+| `r1:^1 warp pair r2:^1 is not on the map` | give both `^` a `pair` that exists (in a house, one with `to` needs none: 9b.9) |
 | `r1:s1 lights unknown lantern r1:l9` | `lights` takes ids of `l` |
 | `an interior has no enemies (spawns, e or M)` | take them out: a house is safe |
 | `spawns name unknown room r9` | the keys of `spawns` are room ids |
@@ -1006,6 +1016,25 @@ What differs:
 - **Doors and the first knock**: a house door of home's stays a door until its portal is offered. Then the first Use
   says the door's own line once more and sets `seen:door:<n>`, and from then on it reads `Enter`. `DOOR_PORTALS`, the
   resident realm and the way back are §9a.6 "Doors".
+
+- **Pip's Nook** (S-056a, `js/realms/interiors/nook.js`; tests `tests/nook.test.js`) is the first real house and uses what the
+  test cottage does not:
+  - `arrivals: { <spawn>: { at: [col, row], facing } }` adds spawns to `entry` (the Nook's `stair` and `lift`).
+  - `^` with `to: { realm, spawn }` is a **stair to another realm**, not a warp: it needs no `pair`, `compile` lists it
+    under `exits`, the solver wants one of its sides reached. Its tile is solid, with a `use` portal `<id>:<portal>`
+    (fields `portal`, `name`, `needs`, `back`, `facing`: the side it opens to). `W.holes` has `dungeon-mod.js` cut the floor
+    mesh over the well (`cutFloor`); `nook_lid` lies on it while the portal is `hidden` (`lids()`), so nobody meets an open
+    stair he cannot take. Today that is always so: S-059 adds `under_roots`, with nothing to change here.
+  - The well (`nook_stairwell`) fills the 2 m tile `cutFloor` takes out, edge to edge: a narrower one shows the void.
+  - A `cam` box in a furniture row (`nook_sconce`) is a `dhang` collider only the cameras meet: for a piece that is not solid but
+    stands far enough out of its wall to hang before a third-person camera.
+  - `furniture[].use: { kind, say }` makes a piece answer Use with a line (`W.interact`; the bed). `furniture[].room` says
+    which face of a wall between two rooms a piece hangs on.
+  - `shell: { wall, ceiling, window, arch, exit }` names the pieces the house itself is drawn with (default `home_wall`,
+    `home_ceiling`, `home_window`, `arch`, `door_leaf`). Texture sets `wall_rootwood` and `floor_earth` (flat colours until
+    painted).
+  - Its furniture's footprints are `NOOK_FURNITURE`; `js/content/nook.js` holds the 24 furnishing spots (S-302) and the
+    `WALKWAY` tiles that stay clear.
 
 **To add one**: the six steps below with `js/realms/interiors/<id>.js`, `kind: 'interior'` and a row in `INTERIOR_DATA`
 (`recipes/interior.js`); its `REALMS` entry has `kind: 'interior'`, `recipe: 'interior'`, `palette: 'home_interior'`,
@@ -2186,7 +2215,7 @@ Namespaces added by modules:
 | `G.debug.hud` | `state()`, `audit()` (overlapping HUD, touch and card rectangles now), `petal(relDeg, dist)`, `telegraph(relDeg, dist, t, y)`, `hint(id, text)`, `fmt(text, device)`, `coach(step)`, `layout()` |
 | `G.debug.perf.*` | `state()`, `cull(on)` (false = everything at full detail), `dyn(k?)`, `lights(on?)`, `grass(on)`, `repack()`, `views(realmId, { settle, frames, cams })` (S-022: enters the realm if needed; for each of `REALMS[id].views` in FP and TP (TP adds the WP7 sweep's −6° pitch) at noon, time and AI frozen, god on, dynamic resolution off, no enemies and no spawns, 30 undrawn frames and the grass window filled, then 3 drawn frames (`{ settle, frames }`) → `[{ view, cam, mainCalls, totalCalls, mainTris, totalTris, shadowCalls, shadowTris, vmCalls }]`; the split is the WP7 sweep's: `shadowCounter` in `js/debug/debug.js`, main = total − shadow − viewmodel calls) |
 | `G.debug.atmo` | `info()`, `caps()`, `applyCaps()`, `fogCap(obj, cap)`, `ripple(x, z, k)`, `snapFog()`, `features(patch)` (switch fog, caps, terrain layers incl. `terrainGrain`, sprites, water, gulls, shafts) |
-| `G.debug.wp9` | `info()`, `objects()`, `signInk()`, `losCrown(o)`, `losLandmarks(o)` |
+| `G.debug.wp9` | `info()`, `objects()`, `rootDoor({ show, open })` (S-056a), `signInk()`, `losCrown(o)`, `losLandmarks(o)` |
 | `G.debug.tree` | `boughs()` → `{ north, east, south, west }`, each blossomed or not (S-009, module `act1`) |
 | `G.debug.heal` | `heal()` → `{ woods: { ringGlow, moss }, shores: { dayLamp }, peaks: { spring } }`: the healed states shown now (S-011, module `act1`) |
 | `G.debug.thorns` | `thorns()` → `{ id: { cut, hits, blocks, ringShown, scaleY, opened, x, z } }` for every thornvine ring (S-013, module `act1`) |
@@ -2207,6 +2236,10 @@ The `act-home` suite (S-158a, `js/debug/tests/act-home.js`; its own CI entry) ri
 hidden before the ending, the careful bot against the recorded par, missed gates, each tier once, keyboard / pad / touch,
 every way a ride can end, through a house door (S-054) and back out to the one run, critters in the way, full lock into the trees, a ride along each edge of the snow, a last heart lost under the fade,
 quitting before a tier's beats, Motion comfort, the tray's pixels in first person, the board and the draw calls.
+
+The `dungeons` suite's S-056a tests play the root door and Pip's Nook on the `act1-bloomed` fixture: nothing drawn, offered
+or solid at the anchor before `wennaAwake`; in and back out in under 100 ms with it; the bed, the stair's lid, the Keepsake
+Hollow's door (its line while shut), Continue in the room, and both cameras all over it, the sconces included.
 
 CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`; the
 matrix entries: `smoke look feel-basic save-migrate wp1 wp2 wp3` then, in a fresh page, `wp8 wp9 act1`; `wp4`-`wp7`;

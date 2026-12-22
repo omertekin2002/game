@@ -681,6 +681,7 @@
     ambPencil:    function (t) { N({ t: t, d: 0.4, v: 0.03, a: 0.05, type: 'bandpass', f: 3000, q: 2 }); return 0.45; },
     ambPage:      function (t) { N({ t: t, d: 0.3, v: 0.04, a: 0.04, type: 'bandpass', f: 1800, f1: 4000, q: 0.8 }); return 0.35; },
     ambFrog:      function (t) { for (var i = 0; i < 2; i++) T({ t: t + i * 0.2, f: 240, f1: 200, d: 0.15, v: 0.03, type: 'square', lp: 800 }); return 0.5; },
+    ambCreak:     function (t) { var p = rv(0.15); T({ t: t, f: 92 * p, f1: 74 * p, d: 0.7, v: 0.03, a: 0.12, type: 'sawtooth', lp: 420, vib: [13, 9] }); N({ t: t + 0.1, d: 0.5, v: 0.02, a: 0.15, type: 'bandpass', f: 240, f1: 170, q: 2 }); return 0.9; },   // S-056a: a root settling
     ambWaterfall: function (t) { N({ t: t, d: 2.0, v: 0.04, a: 0.6, type: 'bandpass', f: 1200, q: 0.5 }); return 2.0; }
   };
   for (var mk in MORE) SFX[mk] = MORE[mk];
@@ -704,7 +705,7 @@
   var LOW_PRI = { step: 1, talk: 1, swing: 1, menu: 1, bubble: 1, snow: 1, bush: 1, tink: 1, ambBird: 1, ambCricket: 1, ambGull: 1, ambTinkle: 1, ambChime: 1, ambOwl: 1,
     step_grass: 1, step_dirt: 1, step_sand: 1, step_snow: 1, step_wood: 1, step_stone: 1, step_wade: 1 };
   ['ambMoth', 'ambSaw', 'ambDrip', 'ambBubble', 'ambSteam', 'ambAnvil', 'ambGlassChime', 'ambBuoyBell', 'ambMill', 'ambBaa', 'ambQuack',
-    'ambWhale', 'ambCloud', 'ambTwinkle', 'ambPencil', 'ambPage', 'ambFrog', 'ambWaterfall'].forEach(function (n) { LIM[n] = [2, 0.4]; LOW_PRI[n] = 1; });
+    'ambWhale', 'ambCreak', 'ambCloud', 'ambTwinkle', 'ambPencil', 'ambPage', 'ambFrog', 'ambWaterfall'].forEach(function (n) { LIM[n] = [2, 0.4]; LOW_PRI[n] = 1; });
 
   /** one sound now. o.x/z → positional chain (cut below CFG.minGain); o.vol / o.pan / o.rate / o.dur / o.bus */
   function play(name, o) {

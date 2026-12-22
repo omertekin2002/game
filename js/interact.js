@@ -217,6 +217,8 @@ export const InteractMixin = {
       case 'lock':
       case 'bigdoor': if (this.dungeonUse) this.dungeonUse(o); break;
       case 'pedestal': this.usePedestal(); break;
+      case 'bed':                                   // Pip's, in his Nook (S-056a)
+      case 'shutdoor': sfx('talk'); this.ui.say([text(o.say)], {}); break;   // a dungeon `D` with a line, while shut
       case 'secret': this.findSecret(o); break;   // a landmark keepsake
       case 'pouch': this.openPouch(o); break;     // the gem pouch in a cut thornvine ring (S-013)
       default: { const e = errands.forItem(o.kind); if (e && e.how === 'use') this.findErrandItem(e, o); }   // a rainbow shell

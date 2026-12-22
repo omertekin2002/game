@@ -63,6 +63,12 @@
 //   door sound        Use on the way out in mid-air (the swap is refused) is silent; on the ground it sounds once
 //   save inside       Continue puts Pip back on his own spot in the cottage, against the armchair's corner too; the door then
 //                     leads to the sandbox
+//   Pip's Nook (S-056a), behind the Great Tree's root door:
+//     before Wenna wakes   on act1-bloomed: no door drawn, no prompt, nothing in Pip's way, the planting whole
+//     home and back        with wennaAwake: the prompt, the door solid, Use → `entry`, its way out → nook_door in < 100 ms
+//     the room             the name card once, the bed's line, the lid on the stair while Under the Roots cannot be entered (and
+//                          off when it can: up again at `stair`), the Keepsake Hollow's door on lanternGot (shut, it says what it waits for), Continue in the room
+//     cameras and walking  both cameras stay in the two rooms, no sconce hangs in front of the third-person one; Pip walks into no piece, nor into the stair's well
 import * as THREE from 'three';
 import { shapeDist } from '../../world-collide.js';
 import { t as text } from '../../text/index.js';
@@ -74,7 +80,7 @@ import { REALMS } from '../../realms/index.js';
 import { EV } from '../../events.js';
 import SANDBOX from '../../realms/dungeons/sandbox_dungeon.js';
 import { DOOR_LINES, SAVE_KEY } from '../../data.js';
-import { DOOR_PORTALS, fillDoorPortals } from '../../portals.js';
+import { DOOR_PORTALS, fillDoorPortals, portalState } from '../../portals.js';
 import { trySpawnEnemy } from '../../spawn.js';
 import { store } from '../../core.js';
 
@@ -111,6 +117,17 @@ async function enterHouse(t) {
   }
   t.frames(2);
   return game.world;
+}
+/** the fixture save act1-bloomed (Act I done, Wenna asleep) Continued, Pip at home */
+async function loadBloomed(t) {
+  const { game, D } = t;
+  if (game.realms.id !== 'home') await D.realm('home');
+  D.loadSave(await (await fetch(new URL('../../../tests/fixtures/saves/act1-bloomed.json', import.meta.url))).json());
+  await settleSwap(t);
+  t.frames(3);
+  if (game.ui.dlg) t.dlgDone();
+  D.setTime(12); D.freezeTime(true); D.freezeAI(true); D.god(true); D.setView('fp', { instant: true });
+  t.frames(2);
 }
 /** Use on what Pip looks at, and the swap it starts, to its end */
 async function useDoor(t) {
@@ -1281,5 +1298,220 @@ export default function register(suite) {
       const o = game.world.spawns.cottage, r = game.player.pos;
       t.ok(game.realms.id === 'sandbox' && Math.hypot(r.x - o.x, r.z - o.z) < 0.05, 'the way out leads to the house front');
     }],
-  ], { desc: 'S-050 dungeon realms: enter and leave sandbox_dungeon, the room camera, the interior far plane and fog, dizzy at the entrance, pits, the dark room\'s floor; S-051: the kit\'s budget and its warm-up; S-052: keys, locked and boss doors, the chests, plates and Continue; S-052b: waves, the map card, the item-get portraits; S-053: switches, push-blocks, the lever, the whole map solved; S-054: the test cottage, its doors, clock, windows and cameras', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
+
+    // ---------------------------------------------------------------- S-056a: the root door and Pip's Nook
+    ['the door is invisible before Wenna wakes: on act1-bloomed no prop, no prompt and nothing solid at the anchor', async (t) => {
+      const { game, D } = t;
+      await loadBloomed(t);
+      const W = game.world, door = W.rootDoor, d = D.wp9.objects().rootDoor, out = W.spawns.nook_door;
+      t.ok(game.S.ending === true && !game.S.flags.wennaAwake, 'a bloomed save, Wenna asleep');
+      D.teleport(out.x, out.z, 0, 0);
+      t.frames(3, { draw: true });
+      t.eq(d.g.visible, false, 'the door is not drawn');
+      t.eq(d.col.active, false, 'nor solid');
+      t.eq(d.weeds.geo.index, d.weeds.all, 'the planting under the roots is whole');
+      t.ok(!game.target && !game.interactables([]).some((c) => c.o === door.portal), 'no prompt', game.target && game.target.label);
+      D.move(0, 1); t.frames(60); D.move(0, 0); t.frames(2);
+      const open = game.player.pos.z;
+      t.ok(open > door.z - 0.6, `Pip walks up between the roots as ever (z ${open.toFixed(2)})`);
+      t.press('interact'); t.frames(5);
+      t.ok(game.realms.id === 'home' && !game.realms.busy, 'Use does nothing there');
+    }],
+
+    ['the root door leads home and back', async (t) => {
+      const { game, D } = t, events = [];
+      await loadBloomed(t);
+      const W = game.world, out = W.spawns.nook_door, d = D.wp9.objects().rootDoor;
+      const off = game.events.on(EV.REALM, (e) => events.push(e));
+      const banners = [], banner = game.ui.showBanner;
+      game.ui.showBanner = function (...a) { banners.push(a.slice(0, 2)); return banner.apply(this, a); };
+      try {
+        D.flags.set('wennaAwake', true);
+        D.teleport(out.x, out.z, 0, 0);
+        t.frames(3, { draw: true });
+        t.ok(d.g.visible && d.col.active, 'the door is drawn, and solid');
+        t.ok(d.weeds.geo.index === d.weeds.cut && d.weeds.cut.count < d.weeds.all.count && d.weeds.cut.count > d.weeds.all.count * 0.8, 'the leaves where it stands are gone, the rest stay', [d.weeds.cut.count, d.weeds.all.count]);
+        t.eq(game.target && game.target.label, 'Enter · Pip\'s Nook', 'the prompt at nook_door');
+        D.move(0, 1); t.frames(60); D.move(0, 0); t.frames(2);
+        const z = game.player.pos.z;
+        t.ok(shapeDist(d.col, game.player.pos.x, z) > 0.25 && z < W.rootDoor.z - 0.6, `Pip stops at its steps (z ${z.toFixed(2)})`);
+        t.eq(game.target && game.target.label, 'Enter · Pip\'s Nook', 'the prompt there too');
+        // round its corners he slides on, both ways, and is never held
+        for (const s of [-1, 1]) {
+          D.teleport(out.x + s * 0.7, out.z, 0, 0); t.frames(1);
+          D.move(s * 0.7, 0.7); t.frames(70); D.move(0, 0); t.frames(1);
+          t.ok(Math.hypot(game.player.pos.x - out.x - s * 0.7, game.player.pos.z - out.z) > 0.8, `along the door and off its ${s < 0 ? 'one' : 'other'} corner`, [game.player.pos.x, game.player.pos.z]);
+        }
+        D.teleport(out.x, out.z, 0, 0); t.frames(3);
+        await useDoor(t);
+        const N = game.world, p = game.player.pos, e = N.spawns.entry;
+        if (!t.eq(game.realms.id, 'nook', 'Use took Pip into his Nook')) return;
+        t.ok(Math.hypot(p.x - e.x, p.z - e.z) < 0.05 && Math.abs(Math.abs(game.view.yaw) - Math.PI) < 0.1, `at the entry, looking in (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`);
+        t.ok(events.at(-1).how === 'door' && game.realms.resident === W, 'by the door; home waits outside (resident)');
+        t.frames(90);
+        const X = N.portals.find((q) => q.id === 'nook:exit');
+        D.teleport(X.x, X.z - 1.6, 0, 0); t.frames(3);
+        t.eq(game.target && game.target.label, 'Enter · Starseed Isle', 'the prompt at the way out');
+        await useDoor(t);
+        const last = game.realms.last, q = game.player.pos;
+        t.note('back', last);
+        t.ok(game.world === W && last.genMs === 0, 'the same home, nothing generated');
+        t.ok(last.ms < 100, `back in ${last.ms} ms < 100`);
+        t.ok(Math.hypot(q.x - out.x, q.z - out.z) < 0.05, `at nook_door (${q.x.toFixed(2)}, ${q.z.toFixed(2)})`);
+        t.frames(3, { draw: true });
+        const again = D.wp9.objects().rootDoor;
+        t.ok(again.g.visible && again.col === d.col && W.colliders.filter((c) => c.kind === 'rootdoor').length === 1, 'the door still there, one body');
+        const cards = () => banners.filter((b) => b[0] === 'Pip\'s Nook');
+        t.eq(JSON.stringify(cards()), JSON.stringify([['Pip\'s Nook', 'Home sweet roots']]), 'the name card, once');
+        D.teleport(out.x, out.z, 0, 0); t.frames(3);
+        await useDoor(t);
+        t.frames(60);
+        t.ok(game.realms.id === 'nook' && cards().length === 1, 'in again: no second card');
+        // the I.6 scene's hands on it: shown whatever the save says, and swung open
+        await D.realm('home');
+        D.flags.set('wennaAwake', null); t.frames(2);
+        const r = D.wp9.objects().rootDoor;
+        t.eq(r.g.visible, false, 'Wenna asleep again: gone');
+        D.wp9.rootDoor({ show: true, open: 1 }); t.frames(60);
+        t.ok(r.g.visible && r.k === 1 && r.leaf.rotation.y > 1.5, 'the scene shows it and opens it');
+        D.wp9.rootDoor({ show: null, open: 0 }); t.frames(2);
+        t.eq(r.g.visible, false, 'and lets go');
+      } finally { off(); game.ui.showBanner = banner; D.wp9.rootDoor({ show: null, open: 0 }); D.flags.set('wennaAwake', null); }
+    }],
+
+    ['Pip\'s Nook: the bed\'s line, the lid on the stair until its realm can be entered, the Hollow\'s door on lanternGot, Continue in the room', async (t) => {
+      const { game, D } = t;
+      await loadBloomed(t);
+      D.flags.set('wennaAwake', true);
+      try {
+        await D.realm('nook'); t.frames(3);
+        const W = game.world, m = mod(game), at = (col, row) => tileXZ(W, col, row), p = game.player.pos;
+        const bed = W.solids[0];
+        D.teleport(bed.x, bed.z + bed.hz + 0.4, Math.PI, -0.4); t.frames(3);
+        t.eq(game.target && game.target.label, 'Use · Bed', 'the prompt at its foot');
+        D.teleport(bed.x + bed.hx + 0.4, bed.z, -Math.PI / 2, -0.4); t.frames(3);
+        t.eq(game.target && game.target.label, 'Use · Bed', 'the prompt at the bed\'s side');
+        t.press('interact'); t.frames(2);
+        t.eq((dlgLines(game) || [])[0], 'Not sleepy. Too much to do.', 'its line');
+        t.dlgDone(); t.frames(3);
+        // the stair
+        const [sx, sz] = at(2, 6), stair = W.portals.find((q) => q.id === 'nook:stair'), lid = () => m.view.lid.get('n1:^1'), size = () => drawn(game, 'n1:^1', 'nook_lid').s;
+        const look = () => { D.teleport(sx, sz, -Math.PI / 2, -0.4); t.frames(3); };
+        look();
+        const built = !!REALMS.under_roots;
+        t.eq(portalState(stair, game.S, game.talkCtx()), built ? 'open' : 'hidden', 'the stair\'s portal');
+        t.ok(lid() === !built && (size() > 0.9) === !built, 'the lid lies on it while it leads nowhere', size());
+        t.eq(game.target ? game.target.label : null, built ? 'Enter · Under the Roots' : null, 'and no prompt then');
+        D.portals.force('nook:stair', { realm: 'sandbox_cottage', spawn: 'entry' });
+        look();
+        t.ok(lid() === false && size() < 0.01, 'its way open: the lid is off', size());
+        t.eq(game.target && game.target.label, 'Enter · Under the Roots', 'the prompt beside the well');
+        D.move(0, 1); t.frames(60); D.move(0, 0); t.frames(2);
+        t.ok(p.x > at(1, 6)[0] + 0.99 && Math.abs(p.y) < 0.05, `he stands at its edge, not over it (x ${p.x.toFixed(2)})`);
+        t.press('jump'); t.frames(4); D.move(0, 1); t.frames(50); D.move(0, 0); t.frames(30);
+        t.ok(p.x > at(1, 6)[0] + 0.99 && Math.abs(p.y) < 0.05, `nor does a hop take him in (x ${p.x.toFixed(2)})`);
+        D.portals.unforce('nook:stair'); t.frames(2);
+        t.eq(lid(), !built, 'the lid as before');
+        // its floor is whole but for the well
+        const floor = m.view.chunks.reduce((n, c) => n + c[0].geometry.index.count / 3, 0), whole = m.view.chunks.reduce((n, c) => n + (c[3] || c[0].geometry.index).count / 3, 0);
+        t.eq(whole - floor, 8, 'triangles cut out of the floor');
+        // up from Under the Roots
+        await D.realm('home'); await D.realm('nook', 'stair'); t.frames(3);
+        t.ok(Math.hypot(p.x - sx, p.z - sz) < 0.05 && Math.abs(game.view.yaw - Math.PI / 2) < 0.1, `the stair\'s arrival: beside it, looking into the room (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`);
+        // the Keepsake Hollow
+        const N = game.world, D1 = () => mod(game).pz.doors.find((q) => q.e.id === 'n1:D1'), [dx, dz] = at(7, 3);
+        const walk = () => { D.teleport(dx, dz, Math.PI / 2, 0); D.move(0, 1); t.frames(80); D.move(0, 0); t.frames(2); return p.x; };
+        t.eq(D1().open, false, 'the Hollow is shut');
+        const shut = walk();
+        t.ok(shut < at(8, 3)[0], `Pip stops at its door (x ${shut.toFixed(2)})`);
+        for (const mode of ['tp', 'fp']) {
+          D.setView(mode, { instant: true });
+          for (const x of mode === 'fp' ? [dx, shut] : [shut]) {   // (third person: from up close, as any door)
+            D.teleport(x, dz, Math.PI / 2, 0); t.frames(20);
+            t.eq(game.target && game.target.label, 'Look · Door', `${mode}: the shut door's prompt (x ${x.toFixed(2)})`);
+          }
+        }
+        t.press('interact'); t.frames(2);
+        t.eq((dlgLines(game) || []).join('|'), text('home.nook.hollow'), 'he says what it waits for, in one box');
+        t.dlgDone(); t.frames(3);
+        D.flags.set('lanternGot', true); t.frames(60);
+        t.eq(D1().open, true, 'open once he has the Lantern');
+        D.teleport(dx, dz, Math.PI / 2, 0); t.frames(5);
+        t.ok(!game.target && !dlgLines(game), 'and nothing left to press there', game.target && game.target.label);
+        const through = walk();
+        t.ok(through > at(9, 3)[0] - 0.5 && N.roomAt(p.x, p.z) === 1, `and he walks in (x ${through.toFixed(2)})`);
+        // Continue: on his own spot, in the room
+        const here = p.clone();
+        game.save(true);
+        D.loadSave(store.get(SAVE_KEY)); await settleSwap(t); t.frames(3);
+        t.ok(game.realms.id === 'nook' && Math.hypot(game.player.pos.x - here.x, game.player.pos.z - here.z) < 0.3, 'Continue: in the Nook, where he was');
+        const X = game.world.portals.find((q) => q.id === 'nook:exit');
+        D.teleport(X.x, X.z - 1.6, 0, 0); t.frames(3);
+        await useDoor(t);
+        const o = game.world.spawns.nook_door;
+        t.ok(game.realms.id === 'home' && Math.hypot(game.player.pos.x - o.x, game.player.pos.z - o.z) < 0.05, 'and its door leads to the Tree');
+      } finally { D.portals.unforce(); D.flags.set('wennaAwake', null); D.flags.set('lanternGot', null); }
+    }],
+
+    ['Nook cameras: both stay in the rooms, under the ceiling and out of the walls and tall furniture; Pip walks into no piece', async (t) => {
+      const { game, D } = t;
+      await D.realm('nook'); t.frames(3);
+      const W = game.world, cam = game.camera.position, walls = W.colliders.filter((c) => c.kind === 'dwall' || c.kind === 'dexit'), furn = W.solids;
+      const spots = [];
+      for (let x = -13.5; x < 0; x += 1.5) for (let z = -13.5; z < -2; z += 1.5) if (W.walkable(x, z) && W.clearAt(x, z)) spots.push([x, z]);
+      t.ok(spots.length > 40 && furn.length === 4, 'spots over the floor, four solid pieces', { spots: spots.length, furn: furn.length });
+      for (const mode of ['tp', 'fp']) {
+        D.setView(mode);
+        let ceil = Infinity, wall = Infinity, piece = Infinity, at = null;
+        for (const [x, z] of spots) for (const pitch of [-25, 20]) for (let deg = 0; deg < 360; deg += 45) {
+          D.teleport(x, z, deg * D2R, pitch * D2R);
+          t.frames(4);
+          ceil = Math.min(ceil, 3 - cam.y);
+          for (const c of walls) wall = Math.min(wall, shapeDist(c, cam.x, cam.z));
+          for (const c of furn) if (cam.y < c.y1 - 0.05) { const d = shapeDist(c, cam.x, cam.z); if (d < piece) { piece = d; at = { mode, x, z, deg, pitch, id: c.id }; } }
+        }
+        t.note(mode, { ceil: +ceil.toFixed(2), wall: +wall.toFixed(2), piece: +piece.toFixed(2), at });
+        t.ok(ceil >= 0.1 && wall >= 0 && piece >= 0, `${mode}: ${ceil.toFixed(2)} m under the ceiling, ${wall.toFixed(2)} m out of the walls, ${piece.toFixed(2)} m out of the furniture`, at);
+      }
+      // the sconces stand 0.4 m out of the walls: along the walls beside each, none hangs near the middle of a third-person
+      // view with the camera right behind it (their boxes stop the boom; with those off the same poses do find it there)
+      D.setView('tp', { instant: true });
+      const hung = W.colliders.filter((c) => c.kind === 'dhang'), v = new THREE.Vector3();
+      const inView = () => {
+        const bad = [];
+        let n = 0;
+        for (const c of hung) for (const out of [0.4, 0.8, 1.2]) for (const along of [0.3, 0.7, 1.1, 1.5]) for (const s of [-1, 1]) for (const turn of [0, 0.25]) for (const pitch of [-0.3, -0.1]) {
+          const f = W.furniture.find((q) => q.id === c.id), dx = Math.sin(f.rot), dz = Math.cos(f.rot), x = f.x + dx * out - dz * along * s, z = f.z + dz * out + dx * along * s;
+          if (!W.walkable(x, z) || !W.clearAt(x, z)) continue;
+          D.teleport(x, z, Math.atan2(-dz * s, dx * s) + turn, pitch); t.frames(4); n++;
+          v.set(f.x + dx * 0.27, f.y + 1.75, f.z + dz * 0.27);
+          const d = v.distanceTo(cam);
+          game.camera.updateMatrixWorld(); v.project(game.camera);
+          if (d < 0.75 && v.z < 1 && Math.abs(v.x) < 0.6 && Math.abs(v.y) < 0.8) bad.push([c.id, +x.toFixed(1), +z.toFixed(1), +d.toFixed(2)]);
+        }
+        return { n, bad };
+      };
+      const on = inView();
+      for (const c of hung) c.active = false;
+      const off = inView();
+      for (const c of hung) c.active = true;
+      t.note('sconces', { poses: on.n, near: on.bad, without: off.bad.length });
+      t.ok(hung.length === 2 && on.n > 100 && off.bad.length > 0, `${on.n} poses beside two sconces; ${off.bad.length} of them would have one in the way`);
+      t.eq(on.bad.length, 0, 'and none has');
+      // walked at each piece from the middle, a little to either side of it: never into it, and sliding on past its corner
+      D.setView('fp');
+      const p = game.player.pos;
+      for (const c of furn) {
+        const a0 = Math.atan2(c.x + 7, c.z + 8);
+        for (const da of [-0.12, 0.12]) {
+          D.teleport(-7, -8, a0 + da, 0); t.frames(1);
+          D.move(0, 1);
+          let near = Infinity;
+          for (let i = 0; i < 110; i++) { t.frames(1); for (const k of furn) near = Math.min(near, shapeDist(k, p.x, p.z)); }
+          D.move(0, 0); t.frames(2);
+          t.ok(near > game.player.r - 0.03, `${W.furniture.find((f) => f.id === c.id).piece}: Pip's body stays out of it (${near.toFixed(2)})`);
+        }
+      }
+    }],
+  ], { desc: 'S-050 dungeon realms: enter and leave sandbox_dungeon, the room camera, the interior far plane and fog, dizzy at the entrance, pits, the dark room\'s floor; S-051: the kit\'s budget and its warm-up; S-052: keys, locked and boss doors, the chests, plates and Continue; S-052b: waves, the map card, the item-get portraits; S-053: switches, push-blocks, the lever, the whole map solved; S-054: the test cottage, its doors, clock, windows and cameras; S-056a: the root door and Pip\'s Nook', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
 }

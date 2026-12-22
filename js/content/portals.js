@@ -25,6 +25,10 @@ export const HOME_PORTALS = [
   // 10 (reserved, S-300): Hoot's study, only if atlas-isles.md#hoots-margins puts it on home
 ];
 
+/** the root door of the Great Tree (S-056a, pass row 4: js/world.js placeRootDoor puts it on W.rootDoor and its record
+ *  last on W.portals). Its realm stays `hidden` until Wenna wakes: REALMS.nook.hiddenTill is the same flag */
+export const ROOT_DOOR = { id: 'home:rootdoor', verb: 'Enter', name: 'Pip\'s Nook', to: { realm: 'nook', spawn: 'entry' }, needs: 'flag:wennaAwake', back: 'nook_door' };
+
 /** the portal record's defaults (systems.md#portals): radius 1.2 m, no lock, the destination realm's bundle */
 export const PORTAL_R = 1.2;
 /** how far out from a portal, on its facing side, its `back` spawn stands (atlas-home.md#placePortals) */

@@ -180,6 +180,17 @@ window.ASSET_MANIFEST = {
     // home_rug: { src: 'assets/models/home_rug.glb', height: 0.03 },
     // home_fireplace: { src: 'assets/models/home_fireplace.glb', height: 1.4 },
     // home_armchair: { src: 'assets/models/home_armchair.glb', height: 1.0 },
+    // S-056a the root door (code-built in js/props.js rootDoorBuilt; ART BRIEF: atlas-home.md#pips-nook) and Pip's Nook's own
+    // pieces (js/props-interior-home.js, ART BRIEF nook_kit; the wall pieces' backs at z = 0, their heights as they hang):
+    // root_door: { src: 'assets/models/root_door.glb', height: 2.6 },
+    // nook_bed: { src: 'assets/models/nook_bed.glb', height: 1.12 },
+    // nook_cabinet: { src: 'assets/models/nook_cabinet.glb', height: 2.4 },
+    // nook_desk: { src: 'assets/models/nook_desk.glb', height: 0.95 },
+    // nook_hook: { src: 'assets/models/nook_hook.glb', height: 1.85 },
+    // nook_rail: { src: 'assets/models/nook_rail.glb', height: 1.25 },
+    // nook_hatstand: { src: 'assets/models/nook_hatstand.glb', height: 1.6 },
+    // nook_frame: { src: 'assets/models/nook_frame.glb', height: 1.9 },
+    // nook_sconce: { src: 'assets/models/nook_sconce.glb', height: 1.95 },
   },
   ui: {
     title: { src: 'assets/ui/title.jpg' },

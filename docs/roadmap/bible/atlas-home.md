@@ -1592,3 +1592,23 @@ CANON left these open; this file decides them. Writers of the other bible files 
 39. **The sled run between the trees** (2026-12-22, S-158a). No 120 m line in the Peaks keeps 2 m clear on both sides, so
     the search pays for every squeeze, most of all at a gate and over the last 4 m (free for 1.5 m to either side there on
     7151), and the snow narrows where something stands closer than its 2 m, to 0.4 m on one side at the tightest.
+40. **The root door as built** (2026-12-22, S-056a). Its apron is tested by the step's `ok()` (dry, walkable, slope < 0.5, 1 m
+    from colliders, reached): the default rule of section 1.3 would always fail there, since the Woods path starts on it. On
+    7151 the door stands at x −0.181. It is solid while it shows (a box from its first step back into the roots; not a
+    `solid` in the record, because it comes and goes with the save), and the leaves of the festival planting in its way
+    are not drawn then. Its green and its arch carry a little glow by day: the Tree's north side is in its own shade.
+41. **When the Nook opens** (2026-12-22, S-056a). The realm stays `hidden: true`, with `hiddenTill: 'flag:wennaAwake'` in its
+    registry entry: its portals open by that condition alone, so S-066 only has to set the flag. `under_roots` should carry the
+    same field when S-059 adds it.
+42. **The stair before Under the Roots exists** (2026-12-22, S-056a). A root lid lies on the well and there is no prompt until
+    `nook:stair` is offered; then the lid is off and `[E] Enter · Under the Roots` shows from beside it. The well is a real
+    hole with six steps down into the light (its own piece, `nook_stairwell`: `int_stairs` climbs), and Pip never walks into it.
+43. **The Nook's walkway and two double bookings** (2026-12-22, S-056a). The hat stand (7,5) and spot f08 (1,5) each touch the
+    `u` or `^` tile, so "the tiles next to `^`, `u` and `X`" means the tile Pip uses each from: (2,6), (6,6), and (3,6), (4,6),
+    (5,6) at the door. The east sconce shares its wall tile (8,2) with spot f16, so it hangs 0.7 m south of the middle, by the
+    doorway. The 24 spots are already data (`js/content/nook.js` `FURNISHING_SPOTS`, planned for S-056b) because the walkway
+    test needs them. The ways out are drawn as the root door's green inside, and the doorways, walls and ceiling have
+    roots for ribs in place of the kit's keystones and beams.
+44. **The Hollow's shut door says why** (2026-12-22, S-056a). The spec gives it no text, and Pip can meet it from the day Wenna
+    wakes until he has the Lantern. `Look · Door` reads `home.nook.hollow`: "Shut tight, and so dark behind it. I'll come back when
+    I have a light." The prompt goes when `lanternGot` opens the door, so S-067 has nothing to add.

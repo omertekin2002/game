@@ -352,6 +352,38 @@ export function tallyCanvas(size = 256) {
   return c;
 }
 
+// ---------------------------------------------------------------- the root door (S-056a, world.js placeRootDoor)
+/** the door to Pip's Nook in the Great Tree's roots (the code fallback of the `root_door` model slot; ART BRIEF:
+ *  docs/roadmap/bible/atlas-home.md#pips-nook), in metres, standing on the origin and facing +z: a round-topped leaf-green
+ *  door 1.1 × 1.6 m with a round lit window and a two-leaf sprout knocker, in a hump of root under a 2.6 m root arch, two
+ *  little root steps before it. { frame, leaf, hinge }: the leaf's own origin is its hinge's foot (hinge: [x, y, z] in the
+ *  frame's space), so it swings inward about y into the lit hollow behind it. ≤ 500 tris in all */
+export const ROOT_DOOR_SIZE = { w: 1.1, h: 1.6, arch: 2.6, sill: 0.16, deep: 1.35, half: 1.06 };
+function rootDoor() {
+  const { w, h, arch, sill, deep, half } = ROOT_DOOR_SIZE, BARK = 0x6e4526, DARK = 0x553420, GREEN = 0x7aa63a, r = w / 2, seg = 5;
+  /** a round-topped outline hw wide each side of 0, from y0 up to y1 */
+  const arched = (S, hw, y0, y1) => { const s = new S(); s.moveTo(-hw, y0); s.lineTo(hw, y0); s.lineTo(hw, y1 - hw); s.absarc(0, y1 - hw, hw, 0, Math.PI, false); s.lineTo(-hw, y0); return s; };
+  const slab = (b, shape, d, c, o) => { const g = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: seg }); return b.add(g, c, o); };
+  const b = new GB(), hump = arched(THREE.Shape, half - 0.08, 0, arch - 0.2);
+  hump.holes.push(arched(THREE.Path, r + 0.03, sill, sill + h + 0.03));
+  slab(b, hump, deep, 0, { z: -deep, glow: 0.1, colorFn: (x, y, z, nx, ny, nz) => (nz > 0.5 ? BARK : DARK) });
+  // the arch: a thick root up one side and down the other, a thinner one twisting over it, toes at its feet
+  b.tube([[-half, -0.05, 0.12], [-half + 0.02, 1.2, 0.05], [-0.72, 2.12, 0.04], [0, arch - 0.17, 0.06], [0.74, 2.1, 0.04], [half - 0.04, 1.15, 0.05], [half, -0.05, 0.14]], 0.17, BARK, { tseg: 9, rs: 5, glow: 0.22 });
+  b.tube([[-half - 0.02, 0.5, 0.2], [-0.86, 1.75, 0.2], [-0.2, 2.34, 0.22], [0.62, 2.1, 0.17]], 0.07, 0x8a5a34, { tseg: 6, rs: 3, outline: false, glow: 0.2 });
+  for (const s of [-1, 1]) b.tube([[s * half, 0.22, 0.1], [s * (half + 0.12), 0.06, 0.34], [s * (half + 0.05), -0.02, 0.62]], 0.1, BARK, { tseg: 3, rs: 3, glow: 0.2 });
+  b.box(w + 0.28, 0.08, 0.34, 0x8a5a34, { y: 0.04, z: 0.42, glow: 0.15 }).box(w + 0.1, 0.16, 0.26, 0x9a6a3e, { y: 0.08, z: 0.14, glow: 0.15 });          // the steps
+  b.add(new THREE.ShapeGeometry(arched(THREE.Shape, r, sill, sill + h), seg), 0xffcf8a, { z: -deep + 0.03, glow: 0.5, outline: false });          // the hollow's warm light
+  const l = new GB(), x0 = r, wy = h - 0.5;
+  slab(l, arched(THREE.Shape, r - 0.01, 0, h), 0.09, GREEN, { x: x0, z: -0.09, glow: 0.2 });
+  for (const x of [-0.24, 0.24]) l.box(0.025, h - 0.25, 0.015, 0x5f8a2c, { x: x0 + x, y: (h - 0.25) / 2, z: 0.004, glow: 0.12, outline: false });
+  l.add(new THREE.CircleGeometry(0.2, 10), 0xffe7a0, { x: x0, y: wy, z: 0.012, glow: 0.6, outline: false });
+  l.torus(0.2, 0.035, DARK, { x: x0, y: wy, z: 0.015, rs: 3, ts: 9, outline: false });
+  l.box(0.03, 0.16, 0.03, 0xc9a14a, { x: x0, y: 0.68, z: 0.025, outline: false });                                 // the knocker: a brass stem, two leaves
+  for (const s of [-1, 1]) l.ico(0.1, 0x8fd14f, { x: x0 + s * 0.085, y: 0.77, z: 0.04, detail: 0, sy: 0.5, sz: 0.35, rz: s * 0.5, glow: 0.3, outline: false });
+  return { frame: b.build(), leaf: l.build(), hinge: [-r, sill, -0.05] };
+}
+export function rootDoorBuilt() { return cache.rootDoor || (cache.rootDoor = rootDoor()); }
+
 // ---------------------------------------------------------------- healed states (S-011, atlas-home #healed-states)
 // Code-built fallbacks for the heal_glowmoss and heal_spring model slots (assets/manifest.js); no outlines (one draw
 // each). ART BRIEFs: docs/roadmap/bible/atlas-home.md #healed-states

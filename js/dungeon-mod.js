@@ -56,6 +56,7 @@ import { standable } from './realms/place.js';
 import { InteriorKit, KIT, layoutDungeon } from './props-interior.js';
 import './props-interior-home.js';   // S-054: the house furniture, for the home interiors
 import { TOD_EDGES } from './cond.js';
+import { portalState } from './portals.js';
 import { dstate, mark, isOpen, forGood, query, doorWants, keyShown, plateDown, snapshot, KEY_REACH, DOOR_NEAR, wavePlan, doorSealed, canSeal, clearMet, WAVE_ALIVE,
   toggle, blockEnts, blockTiles, cellOf, saveBlock, dropBlocks, pushTarget, doorTakesBlock, leanDir, BLOCK_HALF, PUSH_T } from './dungeon-puzzle.js';
 import { dungeonItemBuilt } from './models.js';
@@ -96,6 +97,17 @@ export function floorTint(P, y, out = new THREE.Color()) {
   if (P.floor != null && y >= -1) return out.setHex(P.floor);   // S-054: a home's boards, no bands
   bandColour(P, y, out);
   return y < -1 ? out : out.lerp(_w.setRGB(1, 1, 1), 0.55);
+}
+
+/** the triangles of index `idx` that do not lie wholly over one of the 2 m tiles centred at `holes` ({ x, z }), or null when
+ *  none does (S-056a: a stair well under a house's floor). pos: the chunk's world positions */
+export function cutFloor(idx, pos, holes) {
+  const over = (v, h) => Math.abs(pos.getX(v) - h.x) < TILE / 2 + 0.01 && Math.abs(pos.getZ(v) - h.z) < TILE / 2 + 0.01, out = [];
+  for (let i = 0; i + 2 < idx.count; i += 3) {
+    const a = idx.getX(i), b = idx.getX(i + 1), c = idx.getX(i + 2);
+    if (!holes.some((h) => over(a, h) && over(b, h) && over(c, h))) out.push(a, b, c);
+  }
+  return out.length < idx.count ? new THREE.BufferAttribute(new Uint16Array(out), 1) : null;
 }
 
 export default {
@@ -177,14 +189,16 @@ export default {
         col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b;
         uv[i * 2] = _v.x / TILE; uv[i * 2 + 1] = _v.z / TILE;
       }
-      chunks.push([m, m.material, geo.attributes.uv || null]);
+      const idx = geo.index, cut = W.holes && W.holes.length ? cutFloor(idx, pos, W.holes) : null;   // (the index list is every chunk's: a hole gets its own)
+      if (cut) geo.setIndex(cut);
+      chunks.push([m, m.material, geo.attributes.uv || null, cut ? idx : null]);
       geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       m.material = floorMat;
     }
     const layout = layoutDungeon(W);
     g.scene.add(kit.build(layout));
-    return { kit, floorMat, chunks, layout };
+    return { kit, floorMat, chunks, layout, lid: new Map() };
   },
   /** the kit's group: the realm swap's warm-up compiles and uploads it with the new view (no first-sight hitch) */
   warmRoots() {
@@ -227,9 +241,10 @@ export default {
     for (const n of v.veins || []) { if (n.mesh.parent) n.mesh.parent.remove(n.mesh); n.mesh.geometry.dispose(); }
     if (v.veinMat) v.veinMat.dispose();
     // the chunks get their own material and uvs back (a terrain the swap already disposed keeps no reference to ours)
-    for (const [m, mat, uv] of v.chunks) {
+    for (const [m, mat, uv, idx] of v.chunks) {
       if (m.material !== v.floorMat) continue;
       m.material = mat;
+      if (idx && m.geometry.index) m.geometry.setIndex(idx);
       if (uv) m.geometry.setAttribute('uv', uv); else m.geometry.deleteAttribute('uv');
     }
     v.kit.dispose();
@@ -262,6 +277,7 @@ export default {
       const h = ((g.realmTod ?? (g.S ? g.S.tod : 0.5)) * 24) % 24;
       this.view.kit.setNight(h >= TOD_EDGES.night || h < TOD_EDGES.dawn);   // S-054: a home's windows, by the clock
     }
+    this.lids();
     if (!W || g.world !== W || !g.S) return;
     const pl = g.player, p = pl.pos;
     // dark rooms: the room under Pip (a door or a wall keeps the last one), the blend toward its darkness over 0.6 s
@@ -283,6 +299,21 @@ export default {
     if (pit && this.safe && (p.y < this.safe.y - FALL_BELOW || (pl.grounded && p.y < this.safe.y - STEP))) this.fall(kind);
   },
 
+  /** S-056a: a house's stair to another realm wears its lid while its portal is not offered (its realm not built, or its
+   *  need unmet): no open stair Pip cannot take */
+  lids() {
+    const g = this.game, W = this.W;
+    if (!this.view || !W || !W.holes || !g.S) return;
+    let ctx = null;
+    for (const p of W.portals) {
+      if (!p.ent) continue;
+      const on = portalState(p, g.S, ctx || (ctx = g.talkCtx())) === 'hidden';
+      if (this.view.lid.get(p.ent) === on) continue;
+      this.view.lid.set(p.ent, on);
+      this.view.kit.pose(p.ent, ['nook_lid'], { s: on ? 1 : 0.001 });
+    }
+  },
+
   // ------------------------------------------------------------------ S-052: the puzzle entities
   /** the puzzle records of dungeon World W: each door (its body collider and, for `L` / `B`, its Use record), small
    *  key, plate and chest (a W.interact chest for the shipped openChest). They live on the World (W._puzzle), so a World
@@ -299,7 +330,9 @@ export default {
           const hx = alongZ ? TILE / 2 : 0.3, hz = alongZ ? 0.3 : TILE / 2, r = Math.hypot(hx, hz);
           const col = W.addDynamicCollider({ kind: 'ddoor', id: e.id, shape: 'obb', x: e.x, z: e.z, hx, hz, rot: 0, r, y0: e.y - 0.1, y1: e.y + h + 0.3,
             camTop: e.y + h + 0.3, rEye: r, fixed: true });
-          const use = e.glyph === 'D' ? null : W.addInteract(e.glyph === 'L' ? 'lock' : 'bigdoor', e.x, e.z, { y: e.y, r: 1.6, h: h + 0.2, ent: e, dng: true, off: false });
+          // (a `D` has a Use record only while shut and with a line of its own to say: `say`, a text id)
+          const how = { L: 'lock', B: 'bigdoor', D: e.say ? 'shutdoor' : null }[e.glyph];
+          const use = how && W.addInteract(how, e.x, e.z, { y: e.y, r: 1.6, h: h + 0.2, ent: e, dng: true, off: false, say: e.say });
           const beside = [...new Set([e.room, ...[e.t - T.w, e.t + 1, e.t + T.w, e.t - 1].map((u) => T.room[u]).filter((r) => r >= 0).map((r) => c.rooms[r].id)])];
           doors.push({ e, col, use, beside, alongZ, seals: canSeal(e, c, beside), k: 0, open: false, sealed: false, posed: -1 });
         } else if (e.glyph === 'k') keys.push({ e, beside: [e.room], shown: null });

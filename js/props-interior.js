@@ -36,7 +36,8 @@ export const KIT = {
   petal: 0x6f8f3a, vein: 0xffcf7a, crystal: 0x9fdcff, crystalOn: 0xffd36b, spiral: 0xffe9a8, flame: 0xffcf7a, root: 0x6b4a32,
 };
 /** the textures: the wall and floor sets (texture key → its F-flat colour), the cards */
-export const KIT_TEX = { wall_stone: '#a8a0ac', wall_brick: '#b97a52', wall_moss: '#7a9a5a', plaster: '#f1e2c4', planks: '#c88a4a' };
+export const KIT_TEX = { wall_stone: '#a8a0ac', wall_brick: '#b97a52', wall_moss: '#7a9a5a', plaster: '#f1e2c4', planks: '#c88a4a',
+  wall_rootwood: '#6e4526', floor_earth: '#a8723e' };   // S-056a, Pip's Nook (S-062 paints wall_rootwood_hd)
 export const FLAME = { frames: 6, fps: 10 };
 /** a fireplace's fire: its glow's range */
 export const FIRE_GLOW = [0.6, 0.9];
@@ -474,6 +475,7 @@ export function layoutDungeon(W) {
   const isWall = (t) => T.lv[t] >= 0 && T.cls[t] === WALL;
   const open = (t) => T.lv[t] >= 0 && T.cls[t] !== WALL && T.cls[t] !== 0;   // floor, gap, solid, door: not wall, not void
   const ent = new Map(Object.values(c.ents).map((e) => [e.t, e])), home = !!W.furniture;
+  const shell = { wall: 'home_wall', ceiling: 'home_ceiling', window: 'home_window', arch: 'arch', exit: 'door_leaf', ...((W.data && W.data.shell) || {}) };   // (a home's own: Pip's Nook)
   // walls: one per wall tile; a quarter-round post where two open sides meet at a convex corner
   for (let t = 0; t < T.cls.length; t++) {
     if (!isWall(t)) continue;
@@ -481,7 +483,7 @@ export function layoutDungeon(W) {
     const N = open(t - TW), S = open(t + TW), E = open(t + 1), Wt = open(t - 1);
     const corner = [[E, S, t + TW + 1, 0], [E, N, t - TW + 1, Math.PI / 2], [Wt, N, t - TW - 1, Math.PI], [Wt, S, t + TW - 1, -Math.PI / 2]]
       .find(([a, b, d]) => a && b && open(d) && !(N && S) && !(E && Wt));
-    if (home) { out.push({ piece: 'home_wall', x, y, z, rot: 0 }); continue; }
+    if (home) { out.push({ piece: shell.wall, x, y, z, rot: 0 }); continue; }
     out.push(corner ? { piece: 'wall_corner', x, y, z, rot: corner[3] } : { piece: 'wall', x, y, z, rot: 0 });
   }
   // entities: doors (an arch and its leaf), the props on their tiles, torches and lanterns on the wall beside them
@@ -494,7 +496,11 @@ export function layoutDungeon(W) {
     }
     if (e.kind === 'window') {
       const f = wallFace(c, t);
-      out.push({ piece: 'home_window', x: f.x, y, z: f.z, rot: Math.atan2(f.dx, f.dz), id: e.id });
+      out.push({ piece: shell.window, x: f.x, y, z: f.z, rot: Math.atan2(f.dx, f.dz), id: e.id });
+      continue;
+    }
+    if (e.kind === 'stair') {   // S-056a: a stair out of the house, and the lid js/dungeon-mod.js takes off it
+      for (const piece of ['nook_stairwell', 'nook_lid']) out.push({ piece, x, y, z, rot: e.facing ?? 0, id: e.id });
       continue;
     }
     const list = e.kind === 'solid' ? [e.piece || 'crate'] : GLYPH[e.glyph] || (T.cls[t] === DOOR ? ['arch'] : null);
@@ -507,14 +513,15 @@ export function layoutDungeon(W) {
       rot = alongZ ? (d < 0 ? Math.PI : 0) : (d < 0 ? -Math.PI / 2 : Math.PI / 2);
     } else if (room) rot = quarter(Math.atan2(room.centre.x - x, room.centre.z - z));
     for (const p of list) {
-      const [piece, dy] = Array.isArray(p) ? p : [p, 0];
+      let [piece, dy] = Array.isArray(p) ? p : [p, 0];
+      if (home && piece === 'arch') piece = shell.arch;
       out.push({ piece, x, y: y + dy, z, rot, id: e.id });
     }
     // a home's way out is a shut door, a little outside the middle of its tile (the recipe's box behind it is solid)
-    if (home && (e.glyph === 'X' || e.kind === 'deck')) out.push({ piece: 'door_leaf', x: x - Math.sin(rot) * 0.15, y, z: z - Math.cos(rot) * 0.15, rot, id: e.id });
+    if (home && (e.glyph === 'X' || e.kind === 'deck')) out.push({ piece: shell.exit, x: x - Math.sin(rot) * 0.15, y, z: z - Math.cos(rot) * 0.15, rot, id: e.id });
   }
   if (home) {
-    for (const r of c.rooms) for (const t of r.cells) out.push({ piece: 'home_ceiling', x: cx(t), y: 0, z: cz(t), rot: 0 });
+    for (const r of c.rooms) for (const t of r.cells) out.push({ piece: shell.ceiling, x: cx(t), y: 0, z: cz(t), rot: 0 });
     return out.concat(W.furniture);
   }
   // the static dressing: rubble in some room corners (plain floor between two walls), cracked floor on a few tiles

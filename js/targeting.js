@@ -38,8 +38,8 @@ import { t as text, has as hasText } from './text/index.js';
 import { portalState, doorPortal, doorSeen } from './portals.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
-const VERB = { sign: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', lock: 'Unlock', bigdoor: 'Unlock' };
-const NAME = { sign: 'Sign', door: 'Door', chest: 'Chest', pedestal: 'Starseed Pedestal', well: 'Well', shell: 'Rainbow shell', pouch: 'Gem pouch', lock: 'Door', bigdoor: 'Big door', lever: 'Lever' };
+const VERB = { sign: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', lock: 'Unlock', bigdoor: 'Unlock', shutdoor: 'Look' };
+const NAME = { sign: 'Sign', door: 'Door', chest: 'Chest', pedestal: 'Starseed Pedestal', well: 'Well', shell: 'Rainbow shell', pouch: 'Gem pouch', lock: 'Door', bigdoor: 'Big door', lever: 'Lever', bed: 'Bed', shutdoor: 'Door' };
 /** S-052 (js/dungeon-mod.js): a dungeon's locked door and boss door say Unlock with the key in Pip's pocket, else Look
  *  ('Look · Locked door', 'Look · Big door') */
 const LOCKS = { lock: ['Door', 'Locked door'], bigdoor: ['Big door', 'Big door'] };
@@ -129,7 +129,7 @@ export const TargetingMixin = {
     // a use portal on nothing (the lighthouse door, the root-gate): aimed like a door
     for (const p of ports) {
       const a = A.portal || A.door, y = p.y ?? this.world.ground(p.x, p.z);
-      cand(out, p, 'portal', p.x, y + a[0], p.z, a[1], TC.portalRange || 1.6, p.x, y, p.z, 2.2);
+      cand(out, p, 'portal', p.x, y + (p.aim ?? a[0]), p.z, a[1], TC.portalRange || 1.6, p.x, y, p.z, 2.2);
     }
     ports.length = 0;
     // a boss napping for a rematch (fight.js): woken with Use, never by walking in; or a boss sitting after its handover

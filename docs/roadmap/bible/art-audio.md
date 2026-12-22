@@ -2072,6 +2072,7 @@ ambMill:      function (t) { T({ t: t, f: 150, f1: 210, d: 0.7, v: 0.03, type: '
 ambBaa:       function (t) { var p = rv(0.1); T({ t: t, f: 420 * p, f1: 380 * p, d: 0.5, v: 0.035, type: 'sawtooth', lp: 1400, vib: [18, 25] }); return 0.6; },
 ambQuack:     function (t) { for (var i = 0; i < 2; i++) T({ t: t + i * 0.16, f: 700, f1: 500, d: 0.12, v: 0.03, type: 'sawtooth', lp: 1500 }); return 0.4; },
 ambWhale:     function (t) { T({ t: t, f: 180, f1: 320, fd: 1.2, d: 2.2, v: 0.04, a: 0.4, vib: [2, 6], rev: 0.6 }); return 2.4; },
+ambCreak:     function (t) { var p = rv(0.15); T({ t: t, f: 92 * p, f1: 74 * p, d: 0.7, v: 0.03, a: 0.12, type: 'sawtooth', lp: 420, vib: [13, 9] }); N({ t: t + 0.1, d: 0.5, v: 0.02, a: 0.15, type: 'bandpass', f: 240, f1: 170, q: 2 }); return 0.9; },
 ambCloud:     function (t) { N({ t: t, d: 1.2, v: 0.03, a: 0.5, type: 'lowpass', f: 900, f1: 500 }); return 1.3; },
 ambTwinkle:   function (t) { var n = [1568, 2093, 2637]; for (var i = 0; i < 3; i++) T({ t: t + i * 0.11, f: n[(rnd() * 3) | 0], d: 0.3, v: 0.02, a: 0.002, rev: 0.4 }); return 0.6; },
 ambPencil:    function (t) { N({ t: t, d: 0.4, v: 0.03, a: 0.05, type: 'bandpass', f: 3000, q: 2 }); return 0.45; },
@@ -2085,7 +2086,8 @@ ambWaterfall: function (t) { N({ t: t, d: 2.0, v: 0.04, a: 0.6, type: 'bandpass'
 | Bed | Used in | Data |
 |---|---|---|
 | `under_roots` | dungeon 1 | `{ drone: [55, 0.05, 300], ev: [['ambDrip', 0.25, -1]] }` |
-| `nook` | Pip's Nook, cottages | `{ drone: [65, 0.02, 300], wind: [400, 0.5, 0.012, 0.008], ev: [['ambCricket', 0.15, 1]] }` (a low room hum, a faint outside breeze) |
+| `nook_room` | Pip's Nook | `{ drone: [55, 0.02, 280], ev: [['ambCreak', 0.05, -1]] }` (a slow root hum, a soft creak now and then) |
+| `nook` | the cottages and every other interior | `{ drone: [65, 0.02, 300], wind: [400, 0.5, 0.012, 0.008], ev: [['ambCricket', 0.15, 1]] }` (a low room hum, a faint outside breeze) |
 | `dungeon` | dungeons 2-9 default | `{ drone: [62, 0.04, 280], ev: [['ambDrip', 0.12, -1]] }` |
 | `duskwick_town` | Wickhaven | `{ waves: [480, 0.07], wind: [520, 0.6, 0.03, 0.02], ev: [['ambMoth', 0.3, 1], ['ambBird', 0.2, 0], ['ambChime', 0.03, -1]], dim: { ev: 0.3 } }` |
 | `duskwick_shore` | Ember Sands, Coral Steps, Tower Head | `{ waves: [520, 0.1], wind: [450, 0.6, 0.04, 0.03], ev: [['ambGull', 0.08, 0], ['ambCricket', 0.3, 1], ['ambBubble', 0.1, -1]] }` |
@@ -2366,3 +2368,5 @@ file without touching anything else.
 29. **Mote's bestiary entry** sits under a "Friends" heading with no poof count.
 30. **The `nook` bed** (2026-12-22, S-054) joins the step's room drone to this file's breeze and crickets; core, not a
     realm's, since every interior plays it.
+31. **The Nook's own bed** (2026-12-22, S-056a): `nook_room`, registered by its realm (`REALMS.nook.beds`), with a new one-shot
+    `ambCreak` for atlas-home's soft creaks. The music stays the shared `nook` track.

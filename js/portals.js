@@ -6,7 +6,8 @@
 // portalState(p, S, ctx) → 'hidden' | 'locked' | 'open':
 //   hidden  p.needs fails (cond.test), or p's destination realm is not in REALMS, or it is `hidden` there (a realm
 //           nobody may enter yet: "Hidden until whole"); G.debug.portals.showHidden(true) lifts the last rule on ?debug=1
-//           loads. A hidden portal leaves what it stands on as shipped (the well still Peeks, a door still Knocks). A portal
+//           loads. A realm with `hiddenTill` (a condition: Pip's Nook, S-056a) counts as hidden only until it holds for the
+//           save. A hidden portal leaves what it stands on as shipped (the well still Peeks, a door still Knocks). A portal
 //           marked `debug` (one inside a debug realm, such as the test dungeon's way out, S-050) may lead to a hidden
 //           realm: only a ?debug=1 load ever stands next to it
 //   locked  p.locked is set and p.locked.needs fails: offered, and Use says p.locked.say
@@ -52,10 +53,10 @@ export function portalDest(p) {
   return (f && f.to) || p.to;
 }
 
-/** is realm id one a portal may lead to now (in REALMS, and not hidden unless shown or forced)? */
-function realmOpen(id, force) {
+/** is realm id one a portal may lead to now (in REALMS, and not hidden unless shown, forced or its hiddenTill holds)? */
+function realmOpen(id, force, S, ctx) {
   const R = id && Object.hasOwn(REALMS, id) ? REALMS[id] : null;
-  return !!R && (!R.hidden || force || hiddenShown);
+  return !!R && (!R.hidden || force || hiddenShown || (R.hiddenTill != null && condTest(S, R.hiddenTill, ctx)));
 }
 
 /** portal p for save S (ctx: cond.js's { realm, region, hour }) → 'hidden' | 'locked' | 'open' */
@@ -63,7 +64,7 @@ export function portalState(p, S, ctx = {}) {
   const force = forced.has(p.id);
   if (!force && !condTest(S, p.needs, ctx)) return 'hidden';
   const to = portalDest(p);
-  if (!to || !realmOpen(to.realm, force || p.debug === true)) return 'hidden';
+  if (!to || !realmOpen(to.realm, force || p.debug === true, S, ctx)) return 'hidden';
   if (p.locked && !condTest(S, p.locked.needs, ctx)) return 'locked';
   return 'open';
 }

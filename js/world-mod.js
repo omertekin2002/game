@@ -20,17 +20,19 @@ import { G } from './core.js';
 import { EV } from './events.js';
 import { world as TW, perf as TP } from './tune.js';
 import { GB, toonMat, sharedOutline, outlineMat, weldIndexed, U } from './toon.js';
-import { Assets } from './assets.js';
+import { Assets, makeModel } from './assets.js';
 import { treeFestival } from './festival.js';
 import { buildVillage, chimneySteam } from './village.js';
 import { canopy } from './canopy.js';
 import { Halos } from './fx.js';
 import { SIGNS, SEED_ORDER } from './data.js';
-import { HOUSE_WINDOWS, SIGN_BOARD, WAYMARK_PLAQUE, ALTAR, WELL, starShape, landmarkParts, waymarkerModel, propModel, PROP_KIND, healMossModel, MOSS } from './props.js';
+import { HOUSE_WINDOWS, SIGN_BOARD, WAYMARK_PLAQUE, ALTAR, WELL, starShape, landmarkParts, waymarkerModel, propModel, PROP_KIND, healMossModel, MOSS, rootDoorBuilt, ROOT_DOOR_SIZE } from './props.js';
+import { portalState } from './portals.js';
 import { len2, TAU, angDiff, yawOf, lerp } from './util.js';
 
 const _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 const _near = [];
+const NOCTX = {};   // (a condition's ctx for one that reads only flags: no object a frame)
 const frac = (v) => v - Math.floor(v);
 /** S-011 healed states (atlas-home #healed-states): the lamp room's per-vertex glow (props.js) and the day glow it takes
  *  (lampDay, the effective day factor: glow × glowBase), the beam's day opacity (of its night one), the crystals' glow and
@@ -189,7 +191,7 @@ function drawIconFallback(x, id, cx, cy, r) {
 
 /** what one build of the world is (S-021: kept whole for a resident parent realm, stashBuild) */
 const BUILD_KEYS = ['root', 'crown', 'lanternHalos', 'landmarkObjs', 'moss', 'beam', 'beamDay', 'signTex', 'iconTex', 'signCanvas', 'iconCanvas', 'redrawSigns', 'signBoards',
-  'waymarkIcons', 'windows', 'bunting', 'buntingStrings', 'pools', 'edgeStones', 'lampMesh', 'waymarkPosts', 'gates', 'sockets', 'frog', 'anim', 'spans', 'keep', 'stats'];
+  'waymarkIcons', 'windows', 'bunting', 'buntingStrings', 'pools', 'edgeStones', 'lampMesh', 'waymarkPosts', 'gates', 'sockets', 'frog', 'rootDoor', 'anim', 'spans', 'keep', 'stats'];
 
 // ------------------------------------------------------------------ the module
 const mod = {
@@ -201,6 +203,7 @@ const mod = {
     const lmOpts = { glow: true, nightGlow: true, glowBase: TW_LM.glowBase, nightGlowAmt: 2.2, occ: true, nearFade: true };
     this.mats = {
       solid: toonMat({ glow: true }), ring: toonMat(lmOpts),
+      door: toonMat({ glow: true, nightGlow: true, glowBase: 1, nightGlowAmt: 0.7, occ: true }),   // S-056a: the root door stands in the Tree's own shade
       lm: capFog(toonMat(lmOpts), this.fogCap), olLm: capFog(outlineMat({ width: 0.05, occ: true }), this.fogCap),
       // S-011: the lighthouse and the Cairn have their own copy of the landmark material (same program) for their heal part
       lmShores: capFog(healMask(toonMat(lmOpts), HEAL.lampLo), this.fogCap), lmPeaks: capFog(healMask(toonMat(lmOpts), HEAL.crystalLo), this.fogCap),
@@ -257,6 +260,7 @@ const mod = {
     tryBuild('arenas', this.buildArenaEdges);
     tryBuild('sockets', this.buildSockets);
     tryBuild('frog', this.buildFrog);
+    tryBuild('rootDoor', this.buildRootDoor);
     freeze(this.root, this.moving);
     if (this.crown) for (const o of [this.crown.a, this.crown.b, this.crown.cards]) freeze(o);
     if (prev === W) for (const id in this.gates) { const o = gates[id], q = this.gates[id]; if (o) { q.k = o.k; q.target = o.target; q.g.position.y = -0.55 + q.k * 0.55; q.g.visible = q.k > 0.001; } }
@@ -316,7 +320,7 @@ const mod = {
     for (const g of geos) if (!keep.has(g)) g.dispose();
     for (const o of objs) if (o.isInstancedMesh) o.dispose();   // its instance buffers
     for (const t of texs) if (t && t.userData && t.userData.wp9) t.dispose();
-    for (const k of ['root', 'crown', 'lanternHalos', 'landmarkObjs', 'moss', 'beam', 'beamDay', 'signTex', 'iconTex', 'signCanvas', 'iconCanvas', 'redrawSigns', 'signBoards', 'waymarkIcons', 'windows', 'bunting', 'buntingStrings', 'pools', 'edgeStones', 'lampMesh', 'waymarkPosts', 'gates', 'sockets', 'frog']) this[k] = null;
+    for (const k of ['root', 'crown', 'lanternHalos', 'landmarkObjs', 'moss', 'beam', 'beamDay', 'signTex', 'iconTex', 'signCanvas', 'iconCanvas', 'redrawSigns', 'signBoards', 'waymarkIcons', 'windows', 'bunting', 'buntingStrings', 'pools', 'edgeStones', 'lampMesh', 'waymarkPosts', 'gates', 'sockets', 'frog', 'rootDoor']) this[k] = null;
     this.anim = []; this.spans = [];
   },
   /** old saves: a saved position inside a prop that did not exist when it was saved goes to the nearest free spot */
@@ -421,6 +425,7 @@ const mod = {
     // The lanterns, strings and garden survive the change of season together.
     const trim = treeFestival(W, lanterns);
     const festival = meshPair({ geo: weldIndexed(trim.geo), ol: trim.ol }, this.mats.ring, this.mats.olProp);
+    festival.name = 'tree festival';
     festival.position.copy(T.group.position);
     this.root.add(cullTag(festival, 74));
     const crownMat = toonMat({ sway: 0.01, swayBase: sb, glow: true, nightGlow: true, glowBase: 0.4, nightGlowAmt: 1.6 });
@@ -1084,6 +1089,78 @@ const mod = {
   },
 
   // ---------------------------------------------------------------- the well frog
+  // ---------------------------------------------------------------- the root door (S-056a)
+  /** the door to Pip's Nook on the Great Tree's north side (W.rootDoor, world.js placeRootDoor): drawn, and solid, only while
+   *  its portal is offered (js/portals.js portalState: Wenna is awake), or while the I.6 scene shows it (rootDoorSet).
+   *  this.rootDoor = { g, leaf (null: a GLB), col, show, open, k }. A GLB in the root_door slot replaces the code model */
+  buildRootDoor(game) {
+    const W = game.world, D = W.rootDoor;
+    if (!D) return;
+    const g = new THREE.Group(), glb = Assets.has('models', 'root_door') ? makeModel('root_door', { outline: 'prop', occ: true }) : null;
+    g.name = 'root door';
+    g.position.set(D.x, D.y - 0.01, D.z);
+    g.rotation.y = D.rot;
+    let leaf = null;
+    if (glb) g.add(glb.group);
+    else {
+      const m = rootDoorBuilt();
+      for (const q of [m.frame, m.leaf]) { this.keep.add(q.geo); this.keep.add(q.ol); }
+      g.add(meshPair(m.frame, this.mats.door, this.mats.olProp, { receive: true }));
+      leaf = meshPair(m.leaf, this.mats.door, this.mats.olProp, { receive: true, cast: false });
+      leaf.position.set(...m.hinge);
+      this.moving.add(leaf);
+      g.add(leaf);
+    }
+    g.traverse((o) => { o.userData.warm = true; });   // (hidden until Wenna wakes: compiled with the rest)
+    g.visible = false;
+    this.root.add(cullTag(g, Infinity));
+    // its body: the hump and the steps, one box from the first step back into the roots. It lives on the World, once
+    const z0 = 0.6, z1 = -ROOT_DOOR_SIZE.deep, mid = (z0 + z1) / 2, hx = ROOT_DOOR_SIZE.half, hz = (z0 - z1) / 2, r = Math.hypot(hx, hz);
+    const col = W._rootDoorCol || (W._rootDoorCol = W.addDynamicCollider({ kind: 'rootdoor', shape: 'obb', x: D.x + Math.sin(D.rot) * mid, z: D.z + Math.cos(D.rot) * mid, hx, hz, rot: D.rot, r,
+      y0: D.y - 0.1, y1: D.y + ROOT_DOOR_SIZE.arch, camTop: D.y + ROOT_DOOR_SIZE.arch, rEye: r, fixed: true }));
+    col.active = false;
+    // the planting between the roots (js/festival.js) grows where the door stands: while it shows, the leaves in its way are
+    // left out of the index
+    const fest = this.root.getObjectByName('tree festival'), geo = fest && fest.userData.mesh.geometry, weeds = geo && geo.index ? { geo, all: geo.index, cut: null } : null;
+    if (weeds) {
+      const pos = geo.attributes.position, idx = weeds.all, keep = [], sn = Math.sin(D.rot), cs = Math.cos(D.rot);
+      const inWay = (v) => {
+        const dx = pos.getX(v) + fest.position.x - D.x, dy = pos.getY(v) + fest.position.y - D.y, dz = pos.getZ(v) + fest.position.z - D.z;
+        const x = dx * cs - dz * sn, z = dx * sn + dz * cs;
+        return dy < ROOT_DOOR_SIZE.arch && Math.abs(x) < hx + 0.3 && z < z0 + 0.35 && z > z1 - 0.05;
+      };
+      for (let i = 0; i < idx.count; i += 3) {
+        const t = [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)];
+        if (!t.some(inWay)) keep.push(...t);
+      }
+      weeds.cut = new THREE.BufferAttribute(pos.count > 65535 ? new Uint32Array(keep) : new Uint16Array(keep), 1);
+    }
+    this.rootDoor = { g, leaf, col, weeds, show: null, open: 0, k: 0 };
+    this.anim.push((t, dt) => {
+      const d = this.rootDoor;
+      // (every frame: a rehash of the colliders switches them all on)
+      const on = d.show != null ? d.show : !!(game.S && game.state === 'play' && portalState(D.portal, game.S, NOCTX) !== 'hidden');
+      col.active = on;
+      if (g.visible !== on) {
+        g.visible = on;
+        if (weeds) weeds.geo.setIndex(on ? weeds.cut : weeds.all);
+        game._sceneDirty = true;
+      }
+      if (!on || !leaf || d.k === d.open) return;
+      d.k = d.open > d.k ? Math.min(d.open, d.k + dt / 0.8) : Math.max(d.open, d.k - dt / 0.8);
+      leaf.rotation.y = 1.75 * d.k * d.k * (3 - 2 * d.k);   // inward, about its hinge
+    });
+  },
+  /** the I.6 scene's hands on the root door (S-066 `fx.rootDoorOpen`): show true / false draws it or not whatever the save
+   *  says (null: the rule), open 0..1 swings it inward over 0.8 s → { show, open } */
+  rootDoorSet(o = {}) {
+    const d = this.rootDoor;
+    if (!d) return null;
+    if ('show' in o) d.show = o.show == null ? null : !!o.show;
+    if ('open' in o) d.open = Math.max(0, Math.min(1, +o.open || 0));
+    return { show: d.show, open: d.open };
+  },
+
   buildFrog(game) {
     const W = game.world, well = (W.props || []).find((p) => p.type === 'well');
     if (!well) return;
@@ -1187,7 +1264,9 @@ const mod = {
         };
       },
       /** the module's scene objects by name (tests, screenshots) */
-      objects() { return { root: self.root, crown: self.crown, lamps: self.lampMesh, landmarks: self.landmarkObjs, signBoards: self.signBoards, waymarkIcons: self.waymarkIcons, windows: self.windows, bunting: self.bunting, pools: self.pools, edgeStones: self.edgeStones, gates: self.gates, sockets: self.sockets, frog: self.frog, beam: self.beam }; },
+      objects() { return { root: self.root, crown: self.crown, lamps: self.lampMesh, landmarks: self.landmarkObjs, signBoards: self.signBoards, waymarkIcons: self.waymarkIcons, windows: self.windows, bunting: self.bunting, pools: self.pools, edgeStones: self.edgeStones, gates: self.gates, sockets: self.sockets, frog: self.frog, rootDoor: self.rootDoor, beam: self.beam }; },
+      /** the root door's hands (rootDoorSet): { show: true | false | null, open: 0..1 } */
+      rootDoor(o) { return self.rootDoorSet(o); },
       /** fraction of non-transparent pixels in the sign atlas (headless sign check) */
       signInk() {
         const c = self.signCanvas;

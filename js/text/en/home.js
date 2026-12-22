@@ -116,6 +116,10 @@ export default {
   'home.npc.digby.mem.1.2': 'Frostbun sat on my roof again. Said you hop well. High praise, from a bun.',
   'home.npc.digby.mem.1.3': 'You walk like somebody with somewhere to be. I can hear it. Good for you.',
 
+  // ---- Pip's Nook (S-056a)
+  'home.nook.bed': 'Not sleepy. Too much to do.',
+  'home.nook.hollow': 'Shut tight, and so dark behind it. I\'ll come back when I have a light.',   // the Keepsake Hollow's door, until lanternGot
+
   // ---- the Catchers' handovers (story.md #I.2-I.4, S-005): their three lines, said by the scenes in
   // js/content/scenes/home.js (S-034; js/data.js HANDOVER stays as the word-for-word reference)
   'home.handover.woods.1': 'Hmph. Fine. FINE. Take it.',
