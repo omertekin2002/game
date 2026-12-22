@@ -158,6 +158,9 @@ export const vm = {
   hiddenL: [-0.30, -0.55, -0.36, 0, 0.8, -0.6, -0.4, -0.6, 0.6],
   itemNdc: [0, 0.08, 0.50],   // presented item: NDC (x, y) and depth (above the dialogue box at every aspect)
   itemS: 0.12,                // presented item: its larger face dimension (m)
+  // S-057: a tool in the left fist (setLeftItem): its pose at the lower left, its scale, the height of its grip over its
+  // foot (m, unscaled), the light it throws on the hands (colour, strength)
+  leftItem: [-0.2, -0.18, -0.42, 0.12, 0.95, 0.12, -0.45, -0.75, 0.48], leftItemS: 0.58, leftGrip: 0.05, leftGlow: [0xffd98a, 0.05],
   raysS: 0.28, raysK: 0.8,    // fx_raysburst card behind it: size (m), additive strength
   heldS: 0.62,                // TP: Pip's overhead item group scale (the item itself is built at 1.3)
   rimTP: 1.6,                 // TP: Pip's toon rim × this (art §3; 1.0 in FP, where only his shadow is seen)

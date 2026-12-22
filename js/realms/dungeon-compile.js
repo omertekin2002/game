@@ -30,6 +30,10 @@
 //    an overworld deck spawn once its entity has `to: { realm, spawn }` (an exit like X), a plain wall until then; `O` a
 //    solid one-tile prop. An interior has no enemies: `spawns`, `e` or `M` is a fault. S-056a: a `^` with `to: { realm,
 //    spawn }` is a stair out of the house into another realm (an exit used from beside its tile; it needs no `pair`).
+//  S-057, the extension letters the engine knows (EXT; a dungeon still declares them in its `legend`): `g` a glowbud door.
+//    Its entity has `lit: [lantern ids]` and / or `lanternOnly: true`. It opens once all its lanterns are lit (budWhen;
+//    never by them when `lanternOnly`), or for good when Pip kindles it with the Lantern from a neighbouring tile
+//    (`kindle`, a safe move, as for an `l`). A torch `t` in a dark room lights it for a ghost wave like a lit lantern.
 import { ENEMY } from '../data.js';
 
 export const TILE = 2, MARGIN = 8, WALL_H = 3.2, STEP = 0.3, CEIL = 5, CAP = 200000, LAMP_Y = 2;
@@ -45,6 +49,8 @@ const KIND = { '@': 'entry', X: 'exit', O: 'arch', D: 'door', L: 'locked', B: 'b
 export const CELL_NONE = 0, CELL_PIT = 1, CELL_DEEP = 2, CELL_WADE = 3, CELL_BRIDGE = 4;
 const CELL = { _: CELL_PIT, '~': CELL_DEEP, w: CELL_WADE, '=': CELL_BRIDGE };
 const DIRS = ['N', 'E', 'S', 'W'], DXZ = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
+/** extension letters with a rule of their own (S-057): a dungeon's `legend` declares the ones it uses */
+const EXT = { g: { kind: 'glowbud', door: true } };
 const COND = { plate: 'pP', plates: 'pP', switch: 's', lit: 'lt', clear: null, boss: null, flag: null, always: null };
 /** the interior letters (S-054): what `w`, `u` and `O` are when data.kind is 'interior' */
 const HOME_KIND = { w: 'window', u: 'deck', O: 'solid' };
@@ -53,6 +59,10 @@ const list = (s) => s.replace(/^\[|\]$/g, '').split(',').map((x) => x.trim()).fi
 /** a condition's parts: [kind, arg] for each atom (an array is all of its atoms) */
 const atoms = (w) => (w == null ? [] : Array.isArray(w) ? w.flatMap(atoms) : [[String(w).split(':')[0], String(w).slice(String(w).indexOf(':') + 1)]]);
 const fmtWhen = (w) => (Array.isArray(w) ? w.join(' + ') : String(w));
+
+/** the lanterns that open glowbud door entity e by themselves, as a `lit:` condition, or null (`lanternOnly`, or none
+ *  named: only the Lantern opens it). The solver, the game (js/dungeon-puzzle.js) and the checks below share it */
+export const budWhen = (e) => (e.lanternOnly === true || !Array.isArray(e.lit) || !e.lit.length ? null : `lit:[${e.lit.join(',')}]`);
 
 /** is door/key/hatch condition `when` met? q answers plate(id), switch(id), lit(id), clear(), boss(), flag(name) */
 export function doorOpen(when, q) {
@@ -106,7 +116,7 @@ function fail(errs) { const e = new Error(errs.join('\n')); e.errors = errs; ret
 /** compile dungeon data (bible #format) → the realm layout */
 export function compile(data) {
   const id = data.id, errs = [], warnings = [], legend = data.legend || {}, home = data.kind === 'interior';
-  const terrain = home ? TERRAIN.replace('w', '') : TERRAIN, kindOf = (g) => (home && HOME_KIND[g]) || KIND[g];
+  const terrain = home ? TERRAIN.replace('w', '') : TERRAIN, kindOf = (g) => (home && HOME_KIND[g]) || KIND[g] || (g in legend && EXT[g]?.kind);
   const ents0 = Object.fromEntries(Object.entries(data.entities || {}).map(([k, v]) => [k, typeof v === 'string' ? { when: v } : v]));
   for (const [name, L] of Object.entries(data.levels || {})) {
     if (!Array.isArray(L?.map) || !L.map.every((s) => typeof s === 'string')) errs.push(`${id}: level ${name} has no map rows`);
@@ -134,7 +144,7 @@ export function compile(data) {
     if (T.lv[t] >= 0) errs.push(`${id}: levels ${levels[T.lv[t]].name} and ${L.name} overlap at (${col},${r})`);
     if (!BASE.includes(g) && !(g in legend) && !(home && g in HOME_KIND)) errs.push(`${id}: unknown glyph '${g}' at (${col},${r}) in ${L.name}`);
     T.g[t] = g.charCodeAt(0); T.lv[t] = L.i; T.col[t] = col; T.row[t] = r;
-    T.cls[t] = g === '#' || (home && g === 'w') ? WALL : home && g === 'O' ? SOLID : home && g === 'u' ? DOOR : '_~'.includes(g) ? GAP : DOORS.includes(g) || legend[g]?.door ? DOOR : SOLIDS.includes(g) ? SOLID : FLOOR;
+    T.cls[t] = g === '#' || (home && g === 'w') ? WALL : home && g === 'O' ? SOLID : home && g === 'u' ? DOOR : '_~'.includes(g) ? GAP : DOORS.includes(g) || legend[g]?.door || (g in legend && EXT[g]?.door) ? DOOR : SOLIDS.includes(g) ? SOLID : FLOOR;
   }));
   const nb4 = (t) => [t - TW, t + 1, t + TW, t - 1], nb8 = (t) => [t - TW - 1, t - TW, t - TW + 1, t - 1, t + 1, t + TW - 1, t + TW, t + TW + 1];
   const isFloor = (t) => T.lv[t] >= 0 && (glyph(t) === '.' || (glyph(t) >= '1' && glyph(t) <= '9'));
@@ -216,6 +226,11 @@ export function compile(data) {
       if (!(kind in COND)) errs.push(`${id}: ${eid} condition ${fmtWhen(e.when)} has unknown kind ${kind}`);
       else if (COND[kind]) for (const x of list(arg)) if (!ents[x] || !COND[kind].includes(ents[x].glyph)) errs.push(`${id}: ${eid} condition ${fmtWhen(e.when)} names unknown ${x}`);
     }
+    if (e.kind === 'glowbud') {
+      if (e.lit != null && !Array.isArray(e.lit)) errs.push(`${id}: ${eid} lit must be a list of lantern ids`);
+      else for (const x of e.lit || []) if (!ents[x] || !COND.lit.includes(ents[x].glyph)) errs.push(`${id}: ${eid} lit names unknown lantern ${x}`);
+      if (e.when != null) errs.push(`${id}: ${eid} is a glowbud door: it opens by lit and lanternOnly, not when`);
+    }
     if (e.glyph === '^' && !(home && e.to) && !ents[e.pair]) errs.push(`${id}: ${eid} warp pair ${e.pair} is not on the map`);
     for (const x of e.lights || []) if (ents[x]?.glyph !== 'l') errs.push(`${id}: ${eid} lights unknown lantern ${x}`);
   }
@@ -284,10 +299,11 @@ export function solve(c, opts = {}) {
   const E = Object.values(c.ents), by = (gs) => E.filter((e) => gs.includes(e.glyph)), at = (e) => `(${e.col},${e.row})`;
   const keys = by('k'), locks = by('LB'), chests = by(CHESTS + PICKUPS), sws = by('s'), lans = by('l'), blocks = by('b');
   const exits = E.filter(isExit), bdoors = by('B'), levers = by('r'), warps = by('^').filter((e) => e.kind !== 'stair');
+  const buds = E.filter((e) => e.kind === 'glowbud');
   const roomIx = Object.fromEntries(c.rooms.map((R, i) => [R.id, i]));
   const waveRooms = c.rooms.filter((R) => c.waves[R.id]?.length || E.some((e) => e.glyph === 'M' && e.room === R.id)).map((R) => R.id);
-  const oL = keys.length, oC = oL + locks.length, oS = oC + chests.length, ol = oS + sws.length, oW = ol + lans.length, NF = oW + waveRooms.length;
-  const ix = (arr) => Object.fromEntries(arr.map((e, i) => [e.id, i])), sI = ix(sws), lI = ix(lans), lockI = ix(locks);
+  const oL = keys.length, oC = oL + locks.length, oS = oC + chests.length, ol = oS + sws.length, oW = ol + lans.length, oG = oW + waveRooms.length, NF = oG + buds.length;
+  const ix = (arr) => Object.fromEntries(arr.map((e, i) => [e.id, i])), sI = ix(sws), lI = ix(lans), lockI = ix(locks), budI = ix(buds);
   const isGhost = (sp) => (opts.ghosts ? opts.ghosts.includes(sp) : ENEMY[sp]?.archetype === 'ghost');
   const ghostRoom = Object.fromEntries(waveRooms.map((r) => [r, (c.waves[r] || []).some((w) => isGhost(w.species))]));
   let flagWarned = false;
@@ -306,7 +322,9 @@ export function solve(c, opts = {}) {
     switch: (x) => f[oS + sI[x]] === 1, lit: (x) => c.ents[x].glyph === 't' || f[ol + lI[x]] === 1,
     clear: () => cleared(f, rooms, false), boss: () => cleared(f, rooms, true), flag,
   });
-  const doorPass = (e, f, bl) => (e.glyph === 'X' || e.glyph === 'O' || e.kind === 'deck' ? true : e.glyph === 'D' ? doorOpen(e.when, q(f, bl, sides.get(e.t))) : f[oL + lockI[e.id]] === 1);
+  /** glowbud door e is open: kindled, or all the lanterns it listens to are lit */
+  const budOpen = (e, f, bl) => { const w = budWhen(e); return f[oG + budI[e.id]] === 1 || (w != null && doorOpen(w, q(f, bl, sides.get(e.t)))); };
+  const doorPass = (e, f, bl) => (e.kind === 'glowbud' ? budOpen(e, f, bl) : e.glyph === 'X' || e.glyph === 'O' || e.kind === 'deck' ? true : e.glyph === 'D' ? doorOpen(e.when, q(f, bl, sides.get(e.t))) : f[oL + lockI[e.id]] === 1);
   const entAt = new Map(E.map((e) => [e.t, e])), heard = new Set(E.flatMap((e) => atoms(e.when).filter(([k]) => k === 'switch').map(([, x]) => x)));
   const sides = new Map(E.filter((e) => T.cls[e.t] === DOOR).map((e) => [e.t, sideRooms(e.t)]));
   // Pip's static steps (reach rules) per standable tile, forward and backward; a search then checks only doors and blocks
@@ -333,7 +351,7 @@ export function solve(c, opts = {}) {
   const tools = (f) => new Set([...c.needsOnEntry, ...chests.filter((e, i) => e.glyph === '$' && f[oC + i] && e.tool).map((e) => e.tool)]);
   const held = (f) => keys.reduce((n, _, i) => n + f[i], 0) - locks.reduce((n, e, i) => n + (e.glyph === 'L' ? f[oL + i] : 0), 0);
   const rootKey = (f) => chests.some((e, i) => e.glyph === 'K' && f[oC + i]);
-  const roomLit = (r, f) => !c.rooms[roomIx[r]].dark || lans.some((e, i) => e.room === r && f[ol + i]);
+  const roomLit = (r, f) => !c.rooms[roomIx[r]].dark || E.some((e) => e.glyph === 't' && e.room === r) || lans.some((e, i) => e.room === r && f[ol + i]);
   /** every legal move from (f, bl) with reachable tiles R → [{ act, ent, dir?, to?, f, bl, pos, set, safe? }]; a safe
    *  move only sets flags and never costs anything (take, open, kindle, clear, unlock a boss door) */
   const moves = (f, bl, R, safeOnly = false) => {
@@ -345,6 +363,7 @@ export function solve(c, opts = {}) {
     locks.forEach((e, i) => { if (!f[oL + i] && (e.glyph === 'L' ? held(f) >= 1 : rootKey(f))) for (const a of adj(e.t)) mk('unlock', e, a, [oL + i], bl, { safe: e.glyph === 'B' }); });
     chests.forEach((e, i) => { if (!f[oC + i]) for (const a of adj(e.t)) mk(PICKUPS.includes(e.glyph) ? 'take' : 'open', e, a, [oC + i]); });
     lans.forEach((e, i) => { if (!f[ol + i] && tk.has('lantern')) for (const a of inR(e.t) ? [e.t] : adj(e.t)) mk('kindle', e, a, [ol + i]); });
+    buds.forEach((e, i) => { if (tk.has('lantern') && !budOpen(e, f, bl)) for (const a of adj(e.t)) mk('kindle', e, a, [oG + i]); });
     waveRooms.forEach((r, w) => {
       const a = c.rooms[roomIx[r]].cells.find(inR);
       if (!f[oW + w] && a !== undefined && (!ghostRoom[r] || tk.has('lantern') || roomLit(r, f))) mk('clear', r, a, [oW + w]);
@@ -447,7 +466,7 @@ export function solve(c, opts = {}) {
       for (const b of nb4(a)) if (!seenT[b] && !reached[b] && T.lv[b] === T.lv[a] && T.cls[b] !== WALL && T.cls[b] !== VOID) { seenT[b] = 1; queue.push(b); }
     }
     doors.sort((a, b) => a.t - b.t);
-    if (doors.length) return doors.map((x) => (x.glyph === 'b' ? `${x.id} moved` : x.glyph === 'D' ? `${x.id} opened (${fmtWhen(x.when)})` : `${x.id} opened`)).join(' or ');
+    if (doors.length) return doors.map((x) => (x.glyph === 'b' ? `${x.id} moved` : x.glyph === 'D' ? `${x.id} opened (${fmtWhen(x.when)})` : x.kind === 'glowbud' ? `${x.id} opened (${[budWhen(x), 'the lantern'].filter(Boolean).join(' or ')})` : `${x.id} opened`)).join(' or ');
     return other.length ? `a way to (${T.col[other[0]]},${T.row[other[0]]})` : 'a way in';
   };
   const errors = [], hit = (k) => goal.some((g) => g[k]);

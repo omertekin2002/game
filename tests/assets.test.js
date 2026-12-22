@@ -81,13 +81,15 @@ describe('the manifest\'s ui atlases', () => {
     expect(Object.values(j.cells).every((c) => c.w === 128 && c.h === 128)).toBe(true);
     expect(imageSize(join(ROOT, M.ui.ui_journal_cover.src))).toEqual([1536, 1024]);
   });
-  test('icons_items (S-052b): row 4, the eight keys-and-dungeon cells of 128² in a 1024 × 128 sheet, ≤ 6 KB a cell, core', () => {
+  test('icons_items: row 4 (S-052b, the eight keys-and-dungeon cells), then row 1 (S-057, the eight tools), cells of 128² in a 1024 × 256 sheet, ≤ 6 KB a cell, core', () => {
     // art-audio.md #ui 7.2: rows of 8 are appended with pack_atlas.py --append, so these cells keep their place
     const e = M.ui.icons_items, j = JSON.parse(readFileSync(join(ROOT, e.atlas), 'utf8'));
     expect(e.realm).toBe(undefined);
-    expect(Object.keys(j.cells)).toEqual(['key_small', 'key_boss', 'map_dungeon', 'compass', 'ships_bell', 'hanky_miso', 'hanky_shellby', 'bun']);
-    expect(j.size).toEqual([1024, 128]);
-    expect(Object.values(j.cells).every((c) => c.w === 128 && c.h === 128 && c.y === 0)).toBe(true);
+    expect(Object.keys(j.cells)).toEqual(['key_small', 'key_boss', 'map_dungeon', 'compass', 'ships_bell', 'hanky_miso', 'hanky_shellby', 'bun',
+      'lantern', 'glider', 'tide_bell', 'hook', 'sunglass', 'mitts', 'starsong', 'sling']);
+    expect(j.size).toEqual([1024, 256]);
+    // no cell of the first row moved
+    expect(Object.values(j.cells).every((c, i) => c.w === 128 && c.h === 128 && c.x === (i % 8) * 128 && c.y === Math.floor(i / 8) * 128)).toBe(true);
     expect(statSync(join(ROOT, e.src)).size).toBeLessThanOrEqual(Object.keys(j.cells).length * 6 * 1024);
     // the glyphs, in cell order, are the ones js/hud/icons.js CELL_GLYPH gives the item-get portraits
     const glyphs = FALLBACKS['ui.icons_items'].slice('F-glyph:'.length).trim().split(/\s+/);

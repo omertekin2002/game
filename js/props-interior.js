@@ -9,6 +9,9 @@
 //    attribute) and `card` (an alpha-tested painted card: the torch flame strip, the plate decal, the floor cracks).
 //    Instanced meshes only (the merged dressing is one instance at the origin), every one with instance colours, so a
 //    material only ever draws one sort of mesh. Prop pieces get the scenery's prop outline (one instanced hull each).
+//  - S-057: a glowbud door `g` is BUD.petals petals and two roots (pieces of their own, so they can move: poseBud folds the
+//    petals out flat on the floor and draws the roots aside); its GLB, when one lands in int_door_glowbud, is one model that
+//    sinks into the floor instead. A wall-lantern `l` stands twice, unlit and lit ('lantern_wall:on'); the module shows one.
 //  - Models: Assets.makeModel('int_<name>') is tried first (the commented `models` slots in assets/manifest.js); a GLB
 //    that lands there replaces the code model with no code change.
 //  - layoutDungeon(W): where every piece goes in a compiled dungeon (pure, `bun test` reads it): a wall per wall tile
@@ -33,7 +36,7 @@ import { wallMount, wallFace } from './realms/recipes/dungeon.js';
 /** the kit's own colours (art-audio.md #dungeon-kit, the ART BRIEF): wood, iron, brass and the glow colours */
 export const KIT = {
   wood: 0x7a5232, woodDark: 0x5e3e26, iron: 0x5b5e66, brass: 0xc9a24a, paper: 0xa9b8c8, ash: 0x8a8580,
-  petal: 0x6f8f3a, vein: 0xffcf7a, crystal: 0x9fdcff, crystalOn: 0xffd36b, spiral: 0xffe9a8, flame: 0xffcf7a, root: 0x6b4a32,
+  petal: 0x6f8f3a, vein: 0xffcf7a, crystal: 0x9fdcff, crystalOn: 0xffd36b, spiral: 0xffe9a8, flame: 0xffcf7a, root: 0x6b4a32, lit: 0xffb84a,
 };
 /** the textures: the wall and floor sets (texture key → its F-flat colour), the cards */
 export const KIT_TEX = { wall_stone: '#a8a0ac', wall_brick: '#b97a52', wall_moss: '#7a9a5a', plaster: '#f1e2c4', planks: '#c88a4a',
@@ -75,13 +78,14 @@ export const PIECES = {
 };
 /** a piece's variants (another geometry under the same model slot): chest lid icons, the hold plate's square inlay, a
  *  crystal switch that is on (S-053: both stand on the tile, js/dungeon-mod.js shows one) */
-const VARIANTS = { 'chest_small:map': 'chest_small', 'chest_small:chime': 'chest_small', 'plate:hold': 'plate', 'switch:on': 'switch' };
+const VARIANTS = { 'chest_small:map': 'chest_small', 'chest_small:chime': 'chest_small', 'plate:hold': 'plate', 'switch:on': 'switch', 'lantern_wall:on': 'lantern_wall' };
 /** what a variant adds over its base piece (drawn over the base's GLB too, when one lands in the slot) */
 const OVERLAY = {
   'chest_small:map': (o) => o.prop.cyl(0.07, 0.07, 0.5, 0xf4e6c6, { seg: 6, rz: Math.PI / 2, y: 0.83, outline: false }),   // a rolled map
   'chest_small:chime': (o, P) => o.prop.ico(0.12, P.accent, { y: 0.86, glow: 0.6, outline: false }),                        // the Chime Stone's star
   'plate:hold': (o, P) => o.wall.quad(0.8, 0.8, P.key, { rx: -Math.PI / 2, y: 0.104, outline: false }),                     // the square inlay
   'switch:on': (o) => o.prop.octa(0.32, KIT.crystalOn, { y: 0.98, sy: 1.4, glow: 0.35 }),                                     // the crystal in gold
+  'lantern_wall:on': (o) => o.prop.ico(0.27, KIT.lit, { y: 1.97, z: 0.5, glow: 0.36, outline: false }),                           // the paper lit from inside
 };
 
 /** pieces other modules add (S-054: js/props-interior-home.js): name → { size, tris, occ, build(P) → parts(), slot (its
@@ -275,11 +279,44 @@ export function door_bossParts(P) {
   o.prop.torus(0.27, 0.045, P.accent, { ts: 12, arc: Math.PI * 1.6, y: 1.5, z: 0.25, glow: 0.4, outline: false });
   return o;
 }
+/** the glowbud door (S-057): a round bud of `petals` petals, `h` tall and `r` m in radius at its widest, held by two roots.
+ *  Open (poseBud, k 1): each petal tipped out by `tip` rad and flattened to `flat` of its size on the floor of the doorway */
+export const BUD = { petals: 5, h: 2.5, r: 0.74, tip: 1.5, flat: [0.62, 0.36, 0.1] };
+/** one petal at bearing `a` round the door's middle (its hinge on the floor), added to builder b: a leaf shape bulging
+ *  out, green with a gold vein down its outside and gold within */
+function budPetal(b, a) {
+  const g = new THREE.SphereGeometry(1, 4, 5), pos = g.attributes.position, step = (Math.PI * 2) / BUD.petals;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), t = (y + 1) / 2;
+    pos.setXYZ(i, x * 0.62, t * BUD.h, 0.05 + BUD.r * Math.sin(Math.PI * Math.pow(t, 0.8)) + z * 0.09 - x * x * 0.2);
+  }
+  g.computeVertexNormals();
+  const mid = (x, z) => { const q = Math.atan2(x, z) / step; return Math.abs(q - Math.round(q)) * step < 0.06; };
+  const out = (x, y, z) => Math.hypot(x, z) > 0.05 + BUD.r * Math.sin(Math.PI * Math.pow(Math.max(0, y / BUD.h), 0.8));
+  b.add(g, 0, { ry: a, colorFn: (x, y, z) => (mid(x, z) ? (out(x, y, z) ? 0xf2b45a : KIT.lit) : KIT.petal), glowFn: (x, y, z) => (mid(x, z) ? 0.35 : 0) });
+}
+/** the root of one jamb (side ±1), from its foot across the front (or the back) of the bud; its origin is the jamb */
+function budRoot(b, x0 = 0, ry = 0) {
+  const at = new THREE.CatmullRomCurve3([[0, 0, 0.2], [0.35, 0.9, 0.86], [1.05, 1.55, 0.95], [1.75, 2.45, 0.35]].map((p) => new THREE.Vector3(...p)));
+  b.add(new THREE.TubeGeometry(at, 5, 0.09, 4, false), KIT.root, { x: x0, ry });
+}
 export function door_glowbudParts() {
-  const o = parts(), pts = [[0.05, 0], [0.75, 0.25], [1.0, 1.0], [0.85, 1.9], [0.4, 2.45], [0.02, 2.6]];
-  const vein = (x, y, z) => (Math.abs(Math.sin(Math.atan2(x, z) * 3)) < 0.22 ? 1 : 0);
-  o.prop.lathe(pts, 0, { seg: 8, sz: 0.3, colorFn: (x, y, z) => (vein(x, y, z) ? KIT.vein : KIT.petal), glowFn: (x, y, z) => vein(x, y, z) * 0.8 });
+  const o = parts();
+  for (let i = 0; i < BUD.petals; i++) budPetal(o.prop, (i / BUD.petals) * Math.PI * 2);
+  budRoot(o.prop, -1); budRoot(o.prop, 1, Math.PI);
   return o;
+}
+addPieces({
+  bud_petal: { size: [1.3, BUD.h, 1.0], tris: 32, occ: true, build: () => { const o = parts(); budPetal(o.prop, 0); return o; } },
+  bud_root: { size: [1.8, 2.5, 1.0], tris: 40, occ: true, build: () => { const o = parts(); budRoot(o.prop); return o; } },
+});
+/** the petals' and roots' placements of glowbud door placement p */
+function budPlaces(p) {
+  const s = Math.sin(p.rot || 0), c = Math.cos(p.rot || 0);
+  return {
+    petals: Array.from({ length: BUD.petals }, (_, i) => ({ ...p, piece: 'bud_petal', rot: (p.rot || 0) + (i / BUD.petals) * Math.PI * 2 })),
+    roots: [-1, 1].map((k) => ({ ...p, piece: 'bud_root', x: p.x + c * k, z: p.z - s * k, rot: (p.rot || 0) + (k > 0 ? Math.PI : 0) })),
+  };
 }
 export function pillarParts(P) {
   const o = parts();
@@ -307,10 +344,10 @@ function flameCard(o, x, y, z, w, h) {
     o.flame.add(g, 0xffffff, { x, y, z, ry, uv: 'own', glow: 1, outline: false });
   }
 }
-export function lantern_wallParts() {
-  const o = parts();
+export function lantern_wallParts(P, variant = null) {
+  const o = parts(), on = variant === 'on';
   o.prop.box(0.06, 0.06, 0.46, KIT.brass, { y: 2.3, z: 0.23, rx: -0.12 });   // the bracket, curling up a little
-  o.prop.lathe([[0.001, 0], [0.18, 0.06], [0.24, 0.25], [0.18, 0.44], [0.001, 0.5]], KIT.paper, { seg: 6, y: 1.72, z: 0.5 });
+  o.prop.lathe([[0.001, 0], [0.18, 0.06], [0.24, 0.25], [0.18, 0.44], [0.001, 0.5]], on ? KIT.lit : KIT.paper, { seg: 6, y: 1.72, z: 0.5, glow: on ? 0.36 : 0 });
   o.prop.cyl(0.12, 0.14, 0.06, KIT.brass, { seg: 6, y: 2.24, z: 0.5, outline: false });
   return o;
 }
@@ -458,10 +495,10 @@ const GLYPH = {
   X: ['arch'], O: ['arch'], D: ['arch', 'door_leaf'], L: ['arch', 'door_locked'], B: ['arch', 'door_boss'],
   k: ['pedestal_root', ['key_small', 1.05]], '+': ['pedestal_root'], '*': ['pedestal_root'],
   K: ['chest_big'], $: ['chest_big'], H: ['chest_big'], c: ['chest_small'], '&': ['chest_small:map'], '%': ['chest_small:chime'],
-  p: ['plate'], P: ['plate:hold'], b: ['block'], s: ['switch', 'switch:on'], r: ['lever', ['lever_arm', 0.2]], '^': ['stairs', 'stair_warp'], I: ['pillar'],
+  g: ['arch', 'door_glowbud'], p: ['plate'], P: ['plate:hold'], b: ['block'], s: ['switch', 'switch:on'], r: ['lever', ['lever_arm', 0.2]], '^': ['stairs', 'stair_warp'], I: ['pillar'],
   '?': ['sign'], '!': ['brazier'],
 };
-const MOUNTED = { t: 'torch', l: 'lantern_wall' };
+const MOUNTED = { t: ['torch'], l: ['lantern_wall', 'lantern_wall:on'] };   // (S-057: a lantern unlit and lit, one shown)
 /** a deterministic 0-1 hash of an integer */
 const hash = (n) => (((n + 0x9e3779b9) * 2654435761) >>> 0) / 4294967296;
 /** snap an angle to the nearest quarter turn */
@@ -491,7 +528,7 @@ export function layoutDungeon(W) {
     const t = e.t, x = e.x, z = e.z, y = e.y, room = c.rooms.find((r) => r.id === e.room);
     if (MOUNTED[e.glyph]) {
       const m = wallMount(c, e);
-      out.push({ piece: MOUNTED[e.glyph], x: m.x, y, z: m.z, rot: Math.atan2(m.dx, m.dz), id: e.id });
+      for (const piece of MOUNTED[e.glyph]) out.push({ piece, x: m.x, y, z: m.z, rot: Math.atan2(m.dx, m.dz), id: e.id });
       continue;
     }
     if (e.kind === 'window') {
@@ -703,7 +740,13 @@ export class InteriorKit {
       m.get(p.piece).push(p);
       this.counts[p.piece] = (this.counts[p.piece] || 0) + 1;
     }
-    for (const [piece, list] of byPiece) this.instance(piece, list);
+    for (const [piece, list] of byPiece) {
+      const glb = piece === 'door_glowbud' ? modelParts(piece, true) : undefined;
+      if (glb !== null) { this.instance(piece, list, glb); continue; }
+      const P = list.map(budPlaces);   // S-057: the code bud, in pieces that can move
+      this.instance('bud_petal', P.flatMap((x) => x.petals), null);
+      this.instance('bud_root', P.flatMap((x) => x.roots), null);
+    }
     // a dressing piece with a GLB in its slot is instanced with it (its own materials can't join the merged mesh)
     for (const [piece, list] of [...dress]) {
       const base = piece.split(':')[0], glb = modelParts(base, !!pieceDef(base).occ);
@@ -822,6 +865,30 @@ export class InteriorKit {
         if (sl.mesh.userData.hull) sl.mesh.userData.hull.boundingSphere = null;
       }
       if (o.color != null && sl.mesh.instanceColor) { sl.mesh.setColorAt(sl.i, _c.setHex(o.color)); sl.mesh.instanceColor.needsUpdate = true; }
+      n++;
+    }
+    return n;
+  }
+  /** S-057: glowbud door id opened by k (0 shut … 1 open): the petals fold out onto the floor round the middle of the
+   *  doorway while the roots draw back into the jambs; a GLB bud (one model) sinks away. → the instances moved */
+  poseBud(id, k) {
+    const list = this.slots[id] || [], e = k * k * (3 - 2 * k), mix1 = (b) => 1 + (b - 1) * e;
+    let n = 0;
+    for (const sl of list) {
+      const p = sl.p;
+      _q.setFromAxisAngle(_n.set(0, 1, 0), p.rot || 0);
+      _p.set(p.x, p.y, p.z);
+      if (sl.piece === 'bud_petal') {
+        _q.multiply(_q2.setFromAxisAngle(_n.set(1, 0, 0), BUD.tip * e));
+        _p.y += 0.03 * e;
+        _s.set(mix1(BUD.flat[0]), mix1(BUD.flat[1]), mix1(BUD.flat[2]));
+      } else if (sl.piece === 'bud_root') _s.set(mix1(0.12), 1, mix1(0.7));
+      else if (sl.piece === 'door_glowbud') _s.set(1, Math.max(0.03, 1 - e), 1);
+      else continue;
+      sl.mesh.setMatrixAt(sl.i, _m.compose(_p, _q, _s));
+      sl.mesh.instanceMatrix.needsUpdate = true;
+      sl.mesh.boundingSphere = null;
+      if (sl.mesh.userData.hull) sl.mesh.userData.hull.boundingSphere = null;
       n++;
     }
     return n;

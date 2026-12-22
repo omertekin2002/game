@@ -1889,3 +1889,14 @@ CANON left these open; this file decides them. A later writer who needs a differ
     `state.stage`, `state['<lever>']`, `state['plate:<id>']` and `S.chests['<dungeon>:<entityId>']`.
 33. **`hiddenTill`** (2026-12-22, S-056a). A realm built before its story opens it stays `hidden`, but its portals are offered
     once `hiddenTill` holds. The Nook has `'flag:wennaAwake'`; nothing sets that flag before S-066.
+34. **The Lantern at runtime** (2026-12-22, S-057). Raised by day it needs the point-light pool, which is off then: the whole
+    pool (the light set compiled at boot) comes on while a light is reserved, instead of that one light with `userData.alwaysOn`,
+    because a scene with one point light would compile every lit program anew. The light hangs 1.1 m over his left hand: at the
+    hand it burnt out Pip's face and the floor at his feet. In third person the step's (−0.22, 0.62, 0.18) and
+    (−0.18, 0.45, 0.05) put it inside his hood, and Pip's left is +x: its foot is held at (0.34, 0.38, 0.17), tipped outward, and
+    hangs at (0.21, 0.195, −0.04). While Pip rolls, sleds or is dizzy it hangs on his belt, still lit. Kindle works
+    whichever tool is equipped. Nothing about it is saved: a Continue in the dark raises it again. By day the light keeps only
+    12 % of its strength (`LANTERN.day`; full at night, indoors and in caverns): at full strength it outshone the noon sun
+    close to Pip and took his shadow away. Its 6 m reach for shy lights does not change.
+35. **The prompt verbs' list** (2026-12-22, S-057) is `PROMPT_VERBS` in `js/content/registry.js`; `tests/content.test.js` holds
+    it to the charter's two tables. `js/interact.js` never had a verb set: the verbs of targets are `js/targeting.js`'s.

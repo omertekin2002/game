@@ -28,8 +28,9 @@ import abilities from './abilities-mod.js';   // S-048 movement abilities: playe
 import gates from './gates-mod.js';           // S-048 gate objects: W.gates, game.openGate, the context tool target
 import dungeon from './dungeon-mod.js';       // S-050 dungeon realms: the placeholder view, dark rooms, pits, the name card
 import shelves from './shelves-mod.js';       // S-056b the Keepsake Hollow's shelves: keepsakes, dotted rings, plaques
+import lantern from './tools/lantern.js';     // S-057 the Glowbud Lantern: game.lantern, its light, Kindle
 import sled from './sled/sled.js';            // S-158a Sledding with Frostbun: the run, the ride, the Sledding Times board
 
-export const MODULES = [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, quests, portals, lights, bestiary, skyride, cloudbell, market, abilities, gates, dungeon, shelves, sled];
+export const MODULES = [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, quests, portals, lights, bestiary, skyride, cloudbell, market, abilities, gates, dungeon, shelves, lantern, sled];
 
 export const HOOKS = ['attach', 'onSession', 'onTitle', 'onModal', 'onResize', 'frameInput', 'beforeStep', 'intent', 'afterStep', 'beforeCamera', 'afterCamera', 'afterRender', 'onWorld'];

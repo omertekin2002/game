@@ -263,8 +263,9 @@ const perf = {
   updateLights() {
     this.scanLights(false);
     if (this.lightsForced !== null) { if (this.lightsOn !== this.lightsForced) this.setLights(this.lightsForced); return; }   // G.debug.perf.lights(on)
-    // S-050: an interior (a dungeon) keeps its torches lit at any hour
-    const W = this.game.world, inside = !!(W && W.palette && W.palette.interior);
+    // S-050: an interior (a dungeon) keeps its torches lit at any hour; S-057: so does a light the Lantern holds (the whole
+    // pool, the set warmed at boot: one light alone would be a third light count, and every lit program compiled again)
+    const W = this.game.world, inside = !!(W && W.palette && W.palette.interior) || !!(this.game.sky && this.game.sky.lightHeld);
     const n = inside ? 1 : this.game.sky ? this.game.sky.night || 0 : 0;
     const on = this.lightsOn ? n > 0.012 : n >= 0.02;
     if (on === this.lightsOn) return;

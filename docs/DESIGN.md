@@ -328,6 +328,12 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
 - **Items**: Tools (ten slots in the order they are earned; an empty slot is a leaf outline), Key items (the Starseeds
   while carried, Frostbun's Tea Tray), Consumables (potions with their count), Upgrades (the sword's level) and
   Keepsakes (shown once one is owned: the Sled Plaque). Picking an owned tool that the `tool` action uses equips it, and the HUD's tool slot changes at once.
+  - The first tool is the **Glowbud Lantern** (built in S-057; no player can get it until Under the Roots opens). The Tool
+    button holds it up or lowers it, and it lights 6 m round Pip. In a dark room and at night it comes up by itself, and
+    goes down when the dark ends; pressing Tool in between wins until then. Up, it glows at the lower left of the
+    first-person view or in Pip's left hand; down, it hangs on his belt. With it, Use on a dark wall-lantern or on a
+    closed glowbud door reads **Kindle**: the lantern stays lit, the bud folds its petals out on the floor, for good.
+    Without it they only say they are waiting for a light. The shy ghosts of dark rooms can be bonked only in light.
 - **Lore**: The Myth (each of Elder Shellby's instalments once he has told it), Keepsakes (the four landmark keepsakes:
   a found one shows its lines word for word in the letter frame with its landmark; an unfound one only "Keepsake n ·
   ???") and Scenes (every scene seen, today the three handovers). **Watch again** replays a scene: the journal closes,

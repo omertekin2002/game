@@ -623,6 +623,11 @@
     block_slide: function (t) { N({ t: t, d: 0.3, v: 0.3, a: 0.03, type: 'bandpass', f: 300, f1: 260, q: 0.8 }); T({ t: t + 0.27, f: 110, f1: 70, d: 0.09, v: 0.12 }); return 0.4; },
     switch_on: function (t) { bell(t, 784, 0.4, 0.5, null, 0.2); bell(t + 0.12, 1175, 0.6, 0.55, null, 0.25); return 0.75; },
     switch_off: function (t) { bell(t, 1175, 0.4, 0.45, null, 0.2); bell(t + 0.12, 784, 0.6, 0.45, null, 0.25); return 0.75; },
+    // S-057 (art-audio.md #sfx 14.1): the Lantern raised (a short sweep up and a sparkle) and lowered (the sweep back), and
+    // something kindled with it: three rising bells over a breath of light
+    lanternOn: function (t) { T({ t: t, f: 660, f1: 990, d: 0.18, v: 0.1, type: 'triangle' }); SFX.sparkle(t + 0.06); return 0.6; },
+    lanternOff: function (t) { T({ t: t, f: 990, f1: 660, d: 0.18, v: 0.1, type: 'triangle' }); return 0.2; },
+    lantern_pop: function (t) { bell(t, 523, 1.2, 0.5); bell(t + 0.12, 784, 1.4, 0.45); bell(t + 0.24, 1047, 1.8, 0.4); N({ t: t, d: 0.5, v: 0.06, type: 'bandpass', f: 3000, f1: 6000 }); return 2.0; },
     splashBig: function (t) { N({ t: t, d: 0.6, v: 0.36, a: 0.02, type: 'bandpass', f: 1200, f1: 380, q: 0.6, rev: 0.2 }); T({ t: t + 0.06, f: 300, f1: 760, d: 0.12, v: 0.12 }); T({ t: t + 0.16, f: 420, f1: 980, d: 0.1, v: 0.1 }); return 0.65; },
     leaves: function (t) { var p = rv(0.1); N({ t: t, d: 0.14, v: 0.1, a: 0.02, type: 'bandpass', f: 3200 * p, f1: 4800 * p, q: 0.7 }); N({ t: t + 0.07, d: 0.14, v: 0.08, a: 0.02, type: 'bandpass', f: 2800 * p, f1: 4200 * p, q: 0.7 }); return 0.25; },
     bell: function (t) { bell(t, 1046.5, 1.2, 0.8, null, 0.3); return 1.2; },
@@ -699,7 +704,8 @@
     swingA: [2, 0.05], swingB: [2, 0.05], swingC: [2, 0.05], clink: [2, 0.05], squish: [3, 0.04], pop: [4, 0.03], tink: [3, 0.05],
     alert: [3, 0.08], announce: [2, 0.12], heartbeat: [1, 0.3], uiMove: [2, 0.03], uiTick: [2, 0.02], uiSlider: [2, 0.03],
     ambBird: [3, 0.2], ambCricket: [4, 0.05], ambGull: [2, 0.5], ambOwl: [1, 1], ambChime: [1, 2], ambTinkle: [2, 0.4], rumble: [3, 0.1], whistle: [3, 0.05],
-    cairnHum: [1, 3], thornRustle: [1, 2], fall_whoops: [1, 0.3], splash_paddle: [1, 0.3], door_open: [2, 0.1], block_slide: [2, 0.1], switch_on: [2, 0.1], switch_off: [2, 0.1]
+    cairnHum: [1, 3], thornRustle: [1, 2], fall_whoops: [1, 0.3], splash_paddle: [1, 0.3], door_open: [2, 0.1], block_slide: [2, 0.1], switch_on: [2, 0.1], switch_off: [2, 0.1],
+    lanternOn: [1, 0.15], lanternOff: [1, 0.15], lantern_pop: [2, 0.1]
   };
   var DEF_LIM = [6, 0.02];
   var LOW_PRI = { step: 1, talk: 1, swing: 1, menu: 1, bubble: 1, snow: 1, bush: 1, tink: 1, ambBird: 1, ambCricket: 1, ambGull: 1, ambTinkle: 1, ambChime: 1, ambOwl: 1,

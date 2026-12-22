@@ -588,7 +588,8 @@ state and, for the Starsong, the tune name in the objective line while it plays.
 
 ### Adding a verb
 
-A new verb needs a PR that edits this table, `js/interact.js`'s verb set and the content lint's verb list together.
+A new verb needs a PR that edits this table, `PROMPT_VERBS` (`js/content/registry.js`, the content lint's verb list) and
+the prompt that says it (`js/targeting.js`) together.
 Before adding one, reuse: `Use` covers levers, cranks and valves; `Open` covers gates that are not locked. The list
 is capped at 30 verbs (25 today).
 

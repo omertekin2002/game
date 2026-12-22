@@ -591,7 +591,7 @@ export class UI {
     if (force || sh.tool !== tool) {
       const it = tool && itemDef(tool), name = it ? text(itemText(S, tool, 'name')) : '';
       this.toolEl.classList.toggle('hidden', !it);
-      this.toolEl.innerHTML = it ? iconHtml(it.icon, name, 'tico') : '';   // 'sheet:cell' (js/hud/icons.js)
+      this.toolEl.innerHTML = it ? iconHtml(it.icon, CELL_GLYPH[it.icon] || name, 'tico') : '';   // 'sheet:cell' (js/hud/icons.js)
       this.toolEl.title = name;
       sh.tool = tool;
     }
@@ -807,9 +807,11 @@ export class UI {
     const P = $('.portrait', this.dlgEl);
     // S-052b: an atlas cell ('icons_items:key_small') shows through js/hud/icons.js, its glyph while the sheet is absent
     // (?noassets, a 404) or loading; any other key is a sprite (an NPC's or a boss's face, an item's sprite)
-    const sp = o.portrait ? splitKey(o.portrait) : null, cell = !!(sp && sp[0] !== 'sprites');
-    const u = o.portrait && !cell ? spriteUrl(sp ? sp[1] : o.portrait) : null;
-    P.innerHTML = cell ? iconHtml(o.portrait, CELL_GLYPH[o.portrait] || '✦', 'pcell') : u ? `<img src="${u}" alt="" onerror="this.parentNode.parentNode.classList.add('noportrait')">` : '';
+    // (S-057: a tool's item-get names its cell alone, 'lantern')
+    const key = o.portrait && !spriteUrl(o.portrait) && CELL_GLYPH['icons_items:' + o.portrait] ? 'icons_items:' + o.portrait : o.portrait;
+    const sp = key ? splitKey(key) : null, cell = !!(sp && sp[0] !== 'sprites');
+    const u = key && !cell ? spriteUrl(sp ? sp[1] : key) : null;
+    P.innerHTML = cell ? iconHtml(key, CELL_GLYPH[key] || '✦', 'pcell') : u ? `<img src="${u}" alt="" onerror="this.parentNode.parentNode.classList.add('noportrait')">` : '';
     this.dlgEl.classList.toggle('noportrait', !u && !cell);
     // an NPC speaking in first person: the real face is framed in view, the portrait hides (C14) — r4: unless the speaker
     // stands more than TUNE.hud.dlgFar m from the eye (Elder Shellby's opening, 7.6 m off: a 60 px face)

@@ -70,6 +70,18 @@ export const REALMS = {
       { x: -3, z: 0, yaw: Math.PI / 2, pitch: 0 }, { x: -5, z: 13, yaw: Math.PI, pitch: 0 },
     ],
   },
+  // S-057: the dark test dungeon (js/realms/dungeons/sandbox_dark.js): wall-lanterns, glowbud doors and a ghost for the
+  // Glowbud Lantern. Debug only, never unhidden. The views: the entrance looking south, the lit hall facing west, the
+  // dark room facing east, the ghost's room facing west
+  sandbox_dark: {
+    id: 'sandbox_dark', name: 'Sandbox Dark', kind: 'dungeon', size: 48, seed: 9005, recipe: 'dungeon', data: 'sandbox_dark',
+    palette: 'sandbox_dark', music: 'sandbox', hidden: true, debug: true, parent: 'sandbox', arrive: 'entry', tod: 0.5,
+    tracks: { sandbox: { from: 'meadow', transpose: 2, bpm: 96, drop: ['perc'] } },
+    views: [
+      { x: -3, z: -13, yaw: 0, pitch: 0 }, { x: 5, z: -9, yaw: -Math.PI / 2, pitch: 0 },
+      { x: -9, z: -3, yaw: Math.PI / 2, pitch: 0 }, { x: 5, z: 5, yaw: -Math.PI / 2, pitch: 0 },
+    ],
+  },
   // S-054: the test cottage (js/realms/interiors/sandbox_cottage.js, built by the interior recipe) behind the sandbox's
   // house front. Debug only, never unhidden. No `tod`: an interior's clock runs. The views: the entry looking north, the
   // bed corner, the table from the rug, the way out from the fireplace

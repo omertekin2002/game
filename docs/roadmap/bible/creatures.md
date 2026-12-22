@@ -174,7 +174,8 @@ Archetype details that every implementer needs:
   counted collectible or a key. The Chime Bell ignores them; the Lantern makes their eyes glint (a hint). A poofed
   mimic leaves its disguise behind as a harmless prop.
 - **ghost.** "Light" = inside the Glowbud Lantern's radius around Pip (6 m, 9 m with Bright Wick) while it is raised,
-  inside 4 m of a lit wall-lantern or brazier, inside a moon-lantern's 5 m (Moonmere), or touched by the Sunglass
+  inside 4 m of a torch, a lit wall-lantern or brazier, anywhere in a dungeon room that is not `dark` (S-057: the solver
+  lets Pip clear a ghost wave there without the Lantern), inside a moon-lantern's 5 m (Moonmere), or touched by the Sunglass
   beam (lit for 2 s). Unlit swings pass through with a soft whiff (no hit-stop). Unlit ghosts still telegraph and
   still bump. Ghosts never pass through walls.
 

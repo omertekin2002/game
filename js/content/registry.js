@@ -13,4 +13,8 @@ export const ABILITY_IDS = new Set();   // (S-048)
 export const DUNGEON_IDS = new Map();   // id → { cols, rows } (S-050)
 export const SECRET_IDS = new Set();    // namespaced keepsake ids of new realms ('<realm>:k<n>')
 export const BOSS_KEYS = new Set();     // '<arena realm>:<boss>' (S-043 on)
+/** the prompt pill's verbs (docs/roadmap/bible/charter.md #verbs-shipped, #verbs-new; at most 30): a new one goes into the
+ *  charter's table, here and into the prompt that says it together (S-057, tests/content.test.js) */
+export const PROMPT_VERBS = new Set(['Talk', 'Shop', 'Read', 'Knock', 'Open', 'Peek', 'Pick up', 'Wake', 'Look', 'Place', 'Use',
+  'Enter', 'Sail', 'Sit', 'Ring', 'Dig', 'Hook', 'Climb', 'Touch', 'Kindle', 'Give', 'Dream', 'Fish', 'Sketch', 'Unlock']);
 export const PLUSH_IDS = new Set();     // 'plush:mote' ... and boss keys

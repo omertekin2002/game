@@ -37,9 +37,10 @@ import { thornCut, GATES } from './gates.js';
 import { t as text, has as hasText } from './text/index.js';
 import { portalState, doorPortal, doorSeen } from './portals.js';
 import { plaqueOf } from './shelves.js';
+import { has as hasAbility } from './abilities.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
-const VERB = { sign: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', lock: 'Unlock', bigdoor: 'Unlock', shutdoor: 'Look' };
+const VERB = { sign: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', lock: 'Unlock', bigdoor: 'Unlock', shutdoor: 'Look', kindle: 'Kindle' };
 const NAME = { sign: 'Sign', door: 'Door', chest: 'Chest', pedestal: 'Starseed Pedestal', well: 'Well', shell: 'Rainbow shell', pouch: 'Gem pouch', lock: 'Door', bigdoor: 'Big door', lever: 'Lever', bed: 'Bed', shutdoor: 'Door' };
 /** S-052 (js/dungeon-mod.js): a dungeon's locked door and boss door say Unlock with the key in Pip's pocket, else Look
  *  ('Look · Locked door', 'Look · Big door') */
@@ -125,7 +126,13 @@ export const TargetingMixin = {
         const p = ports[k];
         if (Math.abs(p.x - it.x) < 0.01 && Math.abs(p.z - it.z) < 0.01) { port = p; ports.splice(k, 1); break; }
       }
-      cand(out, port || it, port ? 'portal' : it.kind, it.x, it.y + a[0], it.z, a[1], it.r, it.x, it.y, it.z, it.h);
+      // S-057: something tall (a lantern high on a wall, a bud as tall as its arch) is aimed at where the look meets it
+      let up = a[0], R = a[1];
+      if (it.tall) {
+        const e = this.view.bodyOut ? this.camera.position : this.view.eye, dx = it.x - e.x, dz = it.z - e.z;
+        up = clamp(e.y + Math.tan(clamp(this.view.pitch, -1.2, 1.2)) * Math.sqrt(dx * dx + dz * dz) - it.y, it.tall[0], it.tall[1]); R = it.tall[2];
+      }
+      cand(out, port || it, port ? 'portal' : it.kind, it.x, it.y + up, it.z, R, it.r, it.x, it.y, it.z, it.h);
     }
     // a use portal on nothing (the lighthouse door, the root-gate): aimed like a door
     for (const p of ports) {
@@ -260,7 +267,7 @@ export const TargetingMixin = {
       if (pick) { pick.ang = null; pick.dist = bd; }
     }
     if (!pick) { this._tgt = null; return null; }
-    if (cur && cur.o === pick.o) { copyCand(cur, pick); cur.lostAt = -1; if (LOCKS[cur.kind] || cur.kind === 'plaque') this.labelTarget(cur); return cur; }   // a key picked up meanwhile: Look → Unlock
+    if (cur && cur.o === pick.o) { copyCand(cur, pick); cur.lostAt = -1; if (LOCKS[cur.kind] || cur.kind === 'plaque' || cur.kind === 'kindle') this.labelTarget(cur); return cur; }   // a key picked up meanwhile: Look → Unlock
     const t = copyCand({ o: null, kind: '', px: 0, py: 0, pz: 0, R: 0, range: 0, x: 0, y: 0, z: 0, h: 0, ang: 0, dist: 0, lostAt: -1, since: now, verb: '', name: '', label: '', key: '' }, pick);
     return (this._tgt = this.labelTarget(t));
   },
@@ -291,6 +298,7 @@ export const TargetingMixin = {
     else if (t.kind === 'gardenbell') { t.verb = 'Ring'; t.name = o.name; }
     else if (t.kind === 'harp') { t.verb = 'Play'; t.name = o.name; }
     else if (t.kind === 'gate') { const T = GATES[o.type]; t.verb = T.verb; t.name = hasText(T.name) ? text(T.name) : T.name; }   // 'Kindle · Glowbud door' (S-048)
+    else if (t.kind === 'kindle') { t.verb = hasAbility(this.S, 'lantern') ? VERB.kindle : 'Look'; t.name = text(o.name); }   // S-057, a dungeon's wall-lantern or glowbud door: 'Kindle · Lantern', without the Lantern 'Look · Lantern'
     else if (LOCKS[t.kind]) {
       const D = this.S && this.S.dungeons && this.S.dungeons[this.world.realm], has = t.kind === 'bigdoor' ? !!(D && D.bigKey === true) : !!(D && D.keys > 0);
       t.verb = has ? VERB[t.kind] : 'Look'; t.name = LOCKS[t.kind][has ? 0 : 1];

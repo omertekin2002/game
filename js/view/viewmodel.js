@@ -7,6 +7,8 @@
 // the sweep point, so it crosses the crosshair when the hit test does; the hit-stop freezes on the contact pose),
 // keyed poses for dialogue / boss intro / item-get / potion / chest / seed placing, and procedural motion layers (look
 // sway, stride bob, strafe tilt, breathing, jump / land, dash tuck, sprint carry, hurt jolt, i-frame flash, dizzy drop).
+// S-057: the left fist is a slot for a held tool (setLeftItem, leftUp: the Lantern, js/tools/lantern.js), up at the lower
+// left while leftUp, out of view otherwise and while the hands do something else.
 // Also owns Pip's boots in FP (vm/boots.js). Hidden in TP (first 0.15 s of the switch), during shots, menus and the shop.
 import * as THREE from 'three';
 import { seedBuilt, heartContainerBuilt } from '../models.js';
@@ -114,6 +116,7 @@ const vm = {
     this.from = new Pose(); this.tmp = new Pose(); this.tmp2 = new Pose(); this.lowP = new Pose(); this.pv = new THREE.Vector3(); this.lv = new THREE.Vector3();
     this.off = new THREE.Vector3(); this.offL = new THREE.Vector3(); this.offC = new THREE.Vector3(); this.itemPos = new THREE.Vector3();
     this.SR = V(T.shoulderR); this.SL = V(T.shoulderL); this.SS = V(T.shoulderSwing || T.shoulderR);
+    this.leftUp = false;   // S-057: the left hand's tool is held up (setLeftItem)
     this.low = 1; this.wL = 0; this.handR = 'fist'; this.handL = 'fist'; this.now = 0;
     this.sw = null; this.ev = {}; this.mode = 'rest'; this.force = null;
     this.visible = false;
@@ -339,6 +342,33 @@ const vm = {
     inner.scale.setScalar(size / Math.max(0.05, sz.x, sz.y));
     this.item.add(inner);
   },
+  /** S-057: the tool the left fist holds while this.leftUp: a GB build { geo, ol } standing on its foot (baked into the arm:
+   *  no draw call more than the arm's own two), or an Object3D (a GLB: its own calls). One tool today; a second needs its
+   *  own range in the arm */
+  setLeftItem(item) {
+    if (!item) return;
+    const s = T.leftItemS, y = -T.leftGrip * s;
+    if (item.isObject3D) {
+      item.scale.multiplyScalar(s); item.position.y = y;
+      item.traverse((o) => { o.frustumCulled = false; if (o.isMesh && o.material && o.material.side === THREE.BackSide) { o.material = this.ol; o.renderOrder = 1; } });
+      this.armL.bones[1].add(item);
+      this.leftObj = item; item.visible = false;
+      this.leftBox = new THREE.Box3().setFromObject(item);
+    } else {
+      const put = (g) => g.clone().scale(s, s, s).translate(0, y, 0), geo = put(item.geo);
+      this.armL.addItem({ geo, ol: put(item.ol) });
+      geo.computeBoundingBox();
+      this.leftBox = geo.boundingBox;
+    }
+  },
+  /** the pose the held left tool rests in: the same place on the screen at any shape (never mirrored from the right hand,
+   *  which the touch buttons push across a phone held upright) */
+  leftPose(out, aspect = this.aspect) {
+    const th = Math.tan((vmFovFor(aspect) * D2R) / 2), th0 = Math.tan((T.fov * D2R) / 2);
+    out.arr(T.leftItem, 1, null);
+    out.P.x *= (th * Math.min(aspect, 16 / 9)) / (th0 * 16 / 9); out.P.y *= th / th0;
+    return out;
+  },
   /** arch §15.2 `vm.present(item)`: both paws raise an item for hold s with no dialogue, then lower it by themselves;
    *  item = 'potion' | 'heart' | 'sword' | 'seed' or a GB build. A swing, a real item-get or a hidden viewmodel ends it */
   present(item, hold = 1.4) {
@@ -500,6 +530,9 @@ const vm = {
       }
       default: tR.copy(this.rest);
     }
+    // S-057: the held tool, up at the lower left (the sprint's pumping fist gives way to it)
+    const tool = this.leftUp && this.leftBox && (mode === 'rest' || mode === 'sprint' || mode === 'guard');
+    if (tool) { this.leftPose(tL); handL = 'item'; wantL = 1; }
     // potion (non-blocking overlay on the left paw)
     if (ev.potion != null && mode !== 'item' && mode !== 'dizzy') {
       const k = now - ev.potion;
@@ -514,7 +547,7 @@ const vm = {
     // dash: both fists tuck (the left appears at the mirror spot)
     const dashK = this.dashK(now);
     if (dashK > 0.01 && mode !== 'item' && mode !== 'chest' && mode !== 'seed' && handL !== 'prop') {
-      tL.copy(this.rest); tL.P.x = -tL.P.x - 0.02; this.mirrorQ(tL); wantL = Math.max(wantL, dashK > 0.2 ? 1 : 0);
+      if (!tool) { tL.copy(this.rest); tL.P.x = -tL.P.x - 0.02; this.mirrorQ(tL); wantL = Math.max(wantL, dashK > 0.2 ? 1 : 0); }
       lamb = Math.max(lamb, 34);   // the dash lasts 0.2 s: the left fist has to arrive within a few frames
     }
     // ---- right hand: exact swing, or ease toward the target
@@ -569,14 +602,16 @@ const vm = {
     // a broken tunable must never put NaN into the bones (it would blank the pass): fall back to rest
     if (!finPose(this.R) || !fin3(this.pv)) { this.R.copy(this.rest); this.pv.set(0, 0, 0); }
     if (!finPose(this.L)) this.key(this.L, T.hiddenL, 'L');
+    if (!wantL && this.handL === 'item' && this.wL > 0) handL = 'item';   // the tool stays in the fist as it sinks out of view
     this.handR = handR; this.handL = handL;
+    if (this.leftObj) this.leftObj.visible = handL === 'item' && this.wL > 0.01;
     if (mode !== 'seed' && this.seed.visible) this.dropSeed();
     // ---- motion layers → one camera-space rigid offset for both arms
     const lay = this.layers(pl, v, now, dt, frozen, motion, mode, swinging, dashK);
     // ---- write bones
     const low = Ease.inOutSine(this.low);
     this.armR.setHand(handR);
-    this.armL.setHand(handL);
+    this.armL.setHand(handL === 'item' && this.leftObj ? 'fist' : handL);
     this.armL.visible = this.wL > 0.01;
     this.place(this.armR, this.R, lay, low);
     this.place(this.armL, this.L, lay, low);
@@ -852,6 +887,10 @@ const vm = {
     const L = sky.lampLights[0];
     this.lamp.intensity = L ? L.intensity : 0;
     if (L) { this.lamp.color.copy(L.color); this.lamp.position.copy(L.position).sub(mc.position); }
+    if (this.handL === 'item' && this.wL > 0.01) {   // S-057: the tool in the left hand lights the hands (one lamp: it takes the nearest lamp's place)
+      this.lamp.color.setHex(T.leftGlow[0]); this.lamp.intensity = T.leftGlow[1] * this.wL;
+      this.lamp.position.set(0, (T.leftGrip + 0.11) * T.leftItemS, 0).applyQuaternion(this.L.Q).add(this.L.P).add(_v.set(0.03, 0.05, 0.12)).applyQuaternion(c.quaternion);
+    }
     // Pip's glow sits 0.72 m over the eye and lights the ground 1.6–3 m away; at that true offset it would light the
     // hands from ~1 m at full strength (brighter than noon). Keep its direction, move it out to glowDist from the hand
     const P = sky.pipLight;
@@ -934,6 +973,20 @@ const vm = {
       shade: +this.shade.toFixed(3), flash: +this.mat.userData.flash.value.toFixed(2), boots: +this.boots.k.toFixed(3),
       calls: this.stats.calls, tris: this.stats.tris, cpuMs: +this.stats.cpuMs.toFixed(3), fov: +this.camera.fov.toFixed(2),
     };
+  },
+  /** S-057: the held left tool's bounds on the screen (NDC: { x0, x1, y0, y1 }; the upper part of it, over the fist), or
+   *  null while it is out of view; `aspect`: for another screen shape, at its rest pose */
+  leftBounds(aspect = null) {
+    if (!this.visible || this.handL !== 'item' || this.wL < 1 || !this.leftBox) return null;
+    const cam = aspect ? new THREE.PerspectiveCamera(vmFovFor(aspect), aspect, 0.01, 5) : this.camera, p = this.tmp;
+    if (aspect) { cam.updateProjectionMatrix(); this.leftPose(p, aspect); } else { p.P.copy(this.armL.bones[1].position); p.Q.copy(this.armL.bones[1].quaternion); }
+    const B = this.leftBox, y0 = (0.1 - T.leftGrip) * T.leftItemS, o = { x0: 9, x1: -9, y0: 9, y1: -9 };
+    for (let i = 0; i < 8; i++) {
+      _v.set(i & 1 ? B.max.x : B.min.x, i & 2 ? B.max.y : y0, i & 4 ? B.max.z : B.min.z).applyQuaternion(p.Q).add(p.P).applyMatrix4(cam.projectionMatrix);
+      o.x0 = Math.min(o.x0, _v.x); o.x1 = Math.max(o.x1, _v.x); o.y0 = Math.min(o.y0, _v.y); o.y1 = Math.max(o.y1, _v.y);
+    }
+    for (const k in o) o[k] = +o[k].toFixed(3);
+    return o;
   },
   /** geometric composition check for an aspect without resizing the page: the rest pose's blade samples, fist and tip in
    *  screen fractions (x from the left, y from the top) through a temporary vm camera */

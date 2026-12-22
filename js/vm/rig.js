@@ -200,6 +200,22 @@ export function buildArm(sd, mat, olMat, parent, prop = null) {
       mesh.geometry.setDrawRange(r.mesh[0], r.mesh[1]);
       ol.geometry.setDrawRange(r.ol[0], r.ol[1]);
     },
+    /** S-057: a tool in this fist: `built` (a GB build with vertex colours, its grip at the hand's origin) joins the
+     *  arm's buffers after the fist, as hand 'item' = [forearm | fist | tool]: no draw call of its own */
+    addItem(built) {
+      if (A.ranges.item) return;
+      const add = (s, g, tail) => {
+        const old = s.geometry, m = mergeGeometries([old, skin(g.clone(), 1)], false);
+        m.boundingSphere = old.boundingSphere;
+        old.dispose();
+        s.geometry = m;
+        return tail(g);
+      };
+      const F = A.ranges.fist, nv = add(mesh, built.geo, (g) => g.attributes.position.count), ni = add(ol, built.ol, (g) => g.index.count);
+      A.ranges.item = { mesh: [F.mesh[0], F.mesh[1] + nv], ol: [F.ol[0], F.ol[1] + ni], tris: F.tris + (nv + ni) / 3 };
+      const k = arm.kind;
+      arm.kind = null; arm.setHand(k);
+    },
     set visible(v) { mesh.visible = ol.visible = v; },
     get visible() { return mesh.visible; },
   };

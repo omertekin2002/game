@@ -17,9 +17,10 @@ import { compile, WALL, VOID, SOLID, TILE, WALL_H, STEP, CELL_PIT, CELL_DEEP } f
 import { DUNGEON_IDS } from '../../content/registry.js';
 import { HOME_LAYERS, PALETTES, hexOf } from '../palettes.js';
 import SANDBOX_DUNGEON from '../dungeons/sandbox_dungeon.js';
+import SANDBOX_DARK from '../dungeons/sandbox_dark.js';
 
 /** dungeon data by id (REALMS[id].data names one) */
-export const DUNGEON_DATA = { sandbox_dungeon: SANDBOX_DUNGEON };
+export const DUNGEON_DATA = { sandbox_dungeon: SANDBOX_DUNGEON, sandbox_dark: SANDBOX_DARK };
 
 /** the interior light profile (bible R6, R11; R10 of the M05-M08 reconciliations: dark rooms at ambient 0.22) */
 //   hemi: a room has no sky: its hemisphere is warm light from above over the stone's bounce, `full` at ambient 1 (the
@@ -185,7 +186,7 @@ export class DungeonWorld extends RealmWorld {
         camTop: T.y[t] + 0.8, rEye: 0.99, body: false, fixed: true });
     }
     // the torches (`t`, lit from the start): lamp records (the light pool and the lamp posts read { x, y, z, rot }); rot
-    // points into the room. Lanterns (`l`) join the pool when their kindle state does (S-052)
+    // points into the room. Lanterns (`l`) join the pool once lit (S-057, js/dungeon-mod.js)
     this.lamps = c.lamps.filter((l) => c.ents[l.id] && c.ents[l.id].glyph === 't').map((l) => {
       const ent = c.ents[l.id], m = wallMount(c, ent);
       return { id: l.id, x: m.x, y: ent.y, z: m.z, rot: Math.atan2(-m.dz, m.dx), lamp: l.y };

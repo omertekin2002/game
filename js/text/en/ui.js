@@ -109,6 +109,9 @@ export default {
   'ui.dungeon.get.chime.2': 'Treasure shows as little stars on the map.',
   'ui.dungeon.get.rootkey.1': 'You got the Root Key!',
   'ui.dungeon.get.rootkey.2': 'It opens the big spiral door.',
+  // the Lantern's Kindle on a dungeon's wall-lantern, with and without the Lantern (S-057, js/tools/lantern.js)
+  'ui.kindle.name': 'Lantern',
+  'ui.kindle.no': 'An unlit lantern.',
   'ui.gate.thornvine.name': 'Thornvine',
   'ui.gate.thornvine.no': 'Too tough for this sword.',
   'ui.gate.thornglass.name': 'Thornglass',

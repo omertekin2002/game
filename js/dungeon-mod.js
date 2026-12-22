@@ -40,11 +40,19 @@
 //     follow the slide. A saved tile this step did not write itself (a Continue, a loadSave, a wipe) is placed at once.
 //   - levers `r`: [E] Use · Lever: the arm swings (0.3 s) while every block that belongs to its room and left its start
 //     shrinks away (0.3 s) and grows back on its start tile (0.3 s; it waits while Pip stands there); their saved tiles go.
+// - S-057 (dungeons.md#entities; the Lantern itself is js/tools/lantern.js, which game.kindle belongs to):
+//   - wall-lanterns `l`: a `kindle` interactable (Kindle · Lantern within 2 m; without the Lantern it only looks); lit
+//     for good (lit[ent]) by it or by a switch's `lights`: the lit paper shows, the lantern joins W.lamps (the light
+//     pool) and is a light source of r LAMP_R. The torches are light sources too, from the start.
+//   - glowbud doors `g`: shut until the lanterns of their `lit:` list are lit, or Kindle · Glowbud door within 3 m; open for
+//     good (open[ent]): the petals fold out in 0.8 s (kit.poseBud). A shut one hums once per approach in first person.
+//   - game.darkRoom: Pip is in a dark room (the Lantern raises itself). game.roomLit(x, z): in a room that is not dark, where
+//     a ghost can be hit without the Lantern, as the solver has it (js/ai/ghost.js litAt).
 // - G.debug.dungeon: info(), fall() (drop Pip into the nearest pit tile), roomDark(v) (force the darkness at once; null:
 //   the rule's blend); S-052: state(), press(entId, on) (force a plate; null: the rule), open(entId) (for good),
 //   give('key' | 'bigKey'), warp(roomId); S-052b: waves() (the live waves, the rooms cleared, the doors sealed); S-053:
 //   push(entId, dir) (the real push, 'N' 'E' 'S' 'W' → did it move), hit(entId) (a hit on a switch → on, or null while it
-//   cools down).
+//   cools down); S-057: kindle(entId) (Use on a lantern or a glowbud door, from anywhere → did it light or open).
 // R3 (dizzy at the entrance) is js/combat.js wakeSpot's.
 import * as THREE from 'three';
 import { sfx } from './core.js';
@@ -57,17 +65,21 @@ import { InteriorKit, KIT, layoutDungeon } from './props-interior.js';
 import './props-interior-home.js';   // S-054: the house furniture, for the home interiors
 import { TOD_EDGES } from './cond.js';
 import { portalState } from './portals.js';
-import { dstate, mark, isOpen, forGood, query, doorWants, keyShown, plateDown, snapshot, KEY_REACH, DOOR_NEAR, wavePlan, doorSealed, canSeal, clearMet, WAVE_ALIVE,
+import { dstate, mark, isOpen, forGood, query, doorWants, staysOpen, keyShown, plateDown, snapshot, KEY_REACH, DOOR_NEAR, wavePlan, doorSealed, canSeal, clearMet, WAVE_ALIVE,
   toggle, blockEnts, blockTiles, cellOf, saveBlock, dropBlocks, pushTarget, doorTakesBlock, leanDir, BLOCK_HALF, PUSH_T } from './dungeon-puzzle.js';
 import { dungeonItemBuilt } from './models.js';
 import { Enemy } from './entities.js';
 import { ENEMY } from './data.js';
 import { GB, toonMat, sharedOutline, meshWithOutline } from './toon.js';
 import * as items from './items.js';
+import { GATES } from './gates.js';
 
 const SAFE_EVERY = 0.5, FALL_BELOW = 1.5, FADE = 0.4;
 /** S-052: door leaves (piece, height m, seconds to open), plates, chests */
-const LEAF = { D: ['door_leaf', 2.5, 0.6], L: ['door_locked', 2.5, 0.6], B: ['door_boss', 3.0, 1.2] };
+const LEAF = { D: ['door_leaf', 2.5, 0.6], L: ['door_locked', 2.5, 0.6], B: ['door_boss', 3.0, 1.2], g: [null, 2.6, 0.8] };   // (g: kit.poseBud)
+/** S-057: the body of a shut bud (half its depth, m); Kindle's reach to a lantern and to a glowbud door, less the
+ *  targeting's own rangeAdd (0.6: 2 m and 3 m); a lit lantern's and a torch's light on a ghost */
+const BUD_HALF = 0.8, KINDLE_R = { l: 1.4, g: 2.4 }, LAMP_R = 4;
 const PLATE_SINK = 0.08, PLATE_LIT = 0xffe7a0, CHEST_DONE = 0x8c8378;
 /** the chest glyphs → the openChest kind ('gems' and 'heart' take the shipped rewards) */
 const CHEST = { c: 'gems', '&': 'map', '%': 'chime', K: 'rootkey', $: 'treasure', H: 'heart' };
@@ -116,6 +128,8 @@ export default {
   attach(game) {
     this.game = game;
     game.roomDark = 0;
+    game.darkRoom = false;
+    game.roomLit = (x, z) => { const W = this.W; if (!W || game.world !== W) return false; const i = W.roomAt(x, z); return i >= 0 && !W.dungeon.rooms[i].dark; };
     this.force = null;          // G.debug.dungeon.roomDark(v): a forced darkness, null = the rule
     this.whooped = new Set();   // dungeons where the first-fall hint was shown (this page session)
     this.view = null;
@@ -138,12 +152,13 @@ export default {
       waves: () => this.waveInfo(),
       push: (id, dir) => this.debugPush(id, dir),
       hit: (id) => { const w = this.pz && this.pz.switches.find((x) => x.e.id === id); return w ? this.hitSwitch(w) : null; },
+      kindle: (id) => { const o = this.pz && this.pz.kindles.find((x) => x.ent.id === id); return o && !o.off && game.kindle ? game.kindle(o) : null; },
     });
     game.events.on(EV.HIT, (p) => { if (p && p.kind === 'switch') this.hitSwitch(p.target); });
     game.dungeonUse = (o) => this.use(o);   // interact.js: Use on a locked or boss door
     this.onWorld(game.world);
   },
-  onTitle() { this.game.roomDark = 0; this.fading = false; },
+  onTitle() { this.game.roomDark = 0; this.game.darkRoom = false; this.fading = false; },
   /** a session start (a new game, a Continue): the doors and keys show the save at once, no slide */
   onSession() { if (this.pz) this.pz.snap = true; },
 
@@ -151,7 +166,7 @@ export default {
   onWorld(W) {
     const g = this.game;
     this.dispose();
-    g.roomDark = 0;
+    g.roomDark = 0; g.darkRoom = false;
     this.W = W && W.dungeon ? W : null;
     this.room = -1; this.safe = null; this.safeT = 0; this.fading = false; this.cardFor = null;
     this.pz = null;
@@ -284,6 +299,7 @@ export default {
     const r = W.roomAt(p.x, p.z);
     if (r >= 0) this.room = r;
     const want = this.room >= 0 && W.dungeon.rooms[this.room].dark ? 1 : 0;
+    g.darkRoom = want === 1;
     const step = dt / INTERIOR.blend;
     if (this.force != null) g.roomDark = this.force;   // G.debug.dungeon.roomDark(v): at once
     else g.roomDark = want > g.roomDark ? Math.min(want, g.roomDark + step) : Math.max(want, g.roomDark - step);
@@ -322,19 +338,25 @@ export default {
   buildPuzzle(W) {
     const c = W.dungeon, T = c.tiles, id = W.realm;
     if (!W._puzzle) {
-      const doors = [], keys = [], plates = [], chests = [], switches = [], levers = [];
+      const doors = [], keys = [], plates = [], chests = [], switches = [], levers = [], lanterns = [], kindles = [];
       for (const e of Object.values(c.ents)) {
         if (LEAF[e.glyph]) {
           // the leaf spans the passage: across x when the walls run east and west of the door tile, else across z
           const alongZ = T.cls[e.t - 1] === WALL || T.cls[e.t + 1] === WALL, h = LEAF[e.glyph][1];
-          const hx = alongZ ? TILE / 2 : 0.3, hz = alongZ ? 0.3 : TILE / 2, r = Math.hypot(hx, hz);
+          const deep = e.glyph === 'g' ? BUD_HALF : 0.3, hx = alongZ ? TILE / 2 : deep, hz = alongZ ? deep : TILE / 2, r = Math.hypot(hx, hz);
           const col = W.addDynamicCollider({ kind: 'ddoor', id: e.id, shape: 'obb', x: e.x, z: e.z, hx, hz, rot: 0, r, y0: e.y - 0.1, y1: e.y + h + 0.3,
             camTop: e.y + h + 0.3, rEye: r, fixed: true });
           // (a `D` has a Use record only while shut and with a line of its own to say: `say`, a text id)
           const how = { L: 'lock', B: 'bigdoor', D: e.say ? 'shutdoor' : null }[e.glyph];
-          const use = how && W.addInteract(how, e.x, e.z, { y: e.y, r: 1.6, h: h + 0.2, ent: e, dng: true, off: false, say: e.say });
+          const use = e.glyph === 'g' ? this.kindleSpot(W, kindles, e, e.x, e.z, [0.6, 2.2, 0.95], GATES.glowbud_door.name, GATES.glowbud_door.no)
+            : how && W.addInteract(how, e.x, e.z, { y: e.y, r: 1.6, h: h + 0.2, ent: e, dng: true, off: false, say: e.say });
           const beside = [...new Set([e.room, ...[e.t - T.w, e.t + 1, e.t + T.w, e.t - 1].map((u) => T.room[u]).filter((r) => r >= 0).map((r) => c.rooms[r].id)])];
           doors.push({ e, col, use, beside, alongZ, seals: canSeal(e, c, beside), k: 0, open: false, sealed: false, posed: -1 });
+        } else if (e.glyph === 'l') {
+          // the glass hangs 0.5 m out from the wall, 1.97 m up; a level look finds it too
+          const m = wallMount(c, e), use = this.kindleSpot(W, kindles, e, m.x + m.dx * 0.5, m.z + m.dz * 0.5, [0.8, 2.0, 0.5], 'ui.kindle.name', 'ui.kindle.no');
+          lanterns.push({ e, use, lit: null, src: null, glass: { x: use.x, y: e.y + 1.97, z: use.z }, lamp: { id: e.id, x: m.x, y: e.y, z: m.z, rot: Math.atan2(-m.dz, m.dx), lamp: e.y + 2 } });
+          use.fx = lanterns.at(-1).glass;
         } else if (e.glyph === 'k') keys.push({ e, beside: [e.room], shown: null });
         else if (e.glyph === 'p' || e.glyph === 'P') plates.push({ e, down: false, posed: null });
         else if (e.glyph === 's') {
@@ -366,10 +388,11 @@ export default {
         col: W.addDynamicCollider({ kind: 'dblock', id: e.id, shape: 'obb', x: e.x, z: e.z, hx: BLOCK_HALF, hz: BLOCK_HALF, rot: 0, r, y0: e.y - 0.1, y1: e.y + BLOCK_H,
           camTop: e.y + BLOCK_H, rEye: r, fixed: true }) }));
       const doorEnts = new Map(Object.values(c.ents).filter((e) => T.cls[e.t] === DOOR).map((e) => [e.t, e]));
-      W._puzzle = { doors, keys, plates, chests, switches, levers, blocks, blockList, doorEnts, plateBy: new Map(plates.map((q) => [q.e.id, q])) };
+      W._puzzle = { doors, keys, plates, chests, switches, levers, lanterns, kindles, blocks, blockList, doorEnts, plateBy: new Map(plates.map((q) => [q.e.id, q])) };
     }
     const P = W._puzzle;
-    for (const d of P.doors) { d.k = 0; d.open = false; d.sealed = false; d.posed = -1; }
+    for (const d of P.doors) { d.k = 0; d.open = false; d.sealed = false; d.posed = -1; d.hummed = false; }
+    for (const l of P.lanterns) l.lit = l.src = null;
     for (const q of P.plates) { q.down = false; q.posed = null; }
     for (const k of P.keys) k.shown = null;
     for (const ch of P.chests) ch.posed = null;
@@ -379,6 +402,40 @@ export default {
     // S-052b: this visit's waves (room id → { plan, wave, queue, alive }) and the rooms they cleared
     return { ...P, forced: new Map(), cleared: new Set(), waves: new Map(), lean: { b: null, dir: null, t: 0 }, snap: true };
   },
+  /** S-057: a thing Pip kindles with the Lantern (js/tools/lantern.js game.kindle): the interactable of lantern or glowbud
+   *  door entity e, aimed at anywhere from `tall[0]` to `tall[1]` m up over (x, z), tall[2] m round. name / no: text ids */
+  kindleSpot(W, list, e, x, z, tall, name, no) {
+    const o = W.addInteract('kindle', x, z, { y: e.y, r: KINDLE_R[e.glyph], h: 2.7, tall, ent: e, dng: true, off: false, name, no, fx: { x, y: e.y + 1.2, z } });
+    o.light = () => this.kindled(e);
+    list.push(o);
+    return o;
+  },
+  /** S-057: Kindle on lantern or glowbud door e: lit (open) for good, saved at once → true when it was not */
+  kindled(e) {
+    const g = this.game;
+    if (!this.pz || !g.S || !mark(g.S, this.W.realm, e.glyph === 'l' ? 'lit' : 'open', e.id)) return false;
+    if (e.glyph === 'l') this.emit(e.id, true);   // (a door's change is puzzle()'s to tell)
+    g.save(true);
+    return true;
+  },
+  /** S-057, each step: every lantern as the save has it: its look, its place in W.lamps and its light source */
+  lanterns(D) {
+    const g = this.game, P = this.pz, W = this.W, kit = this.view && this.view.kit, lit = D && D.lit;
+    if (!P.torched) { P.torched = true; for (const l of W.lamps) if (W.dungeon.ents[l.id]) this.glowAt(l.id, l.x, l.z); }
+    for (const l of P.lanterns) {
+      const on = !!lit && lit[l.e.id] === true;
+      if (l.lit === on) continue;
+      l.lit = l.use.off = on;
+      if (kit) {
+        kit.pose(l.e.id, ['lantern_wall'], { s: on ? 0.001 : 1 });      // (the base name poses both, then the lit one its own way)
+        kit.pose(l.e.id, ['lantern_wall:on'], { s: on ? 1 : 0.001 });
+      }
+      const i = W.lamps.indexOf(l.lamp);
+      if (on && i < 0) W.lamps.push(l.lamp); else if (!on && i >= 0) W.lamps.splice(i, 1);
+      if (on) this.glowAt(l.e.id, l.glass.x, l.glass.z); else if (g.removeLightSource) g.removeLightSource('lamp:' + l.e.id);
+    }
+  },
+  glowAt(id, x, z) { if (this.game.addLightSource) this.game.addLightSource({ id: 'lamp:' + id, x, z, r: LAMP_R }); },
   /** S-052b: a wall of glowing vines over each door that can be sealed (dungeon-puzzle canSeal), hidden until it is:
    *  the boss arenas' look (js/fight.js buildVineWalls: wavy tubes, leaves, glowing pink buds, two posts), straight
    *  across the passage (TILE m) on the door tile, 2.9 m tall → Map(entId → { g, k, door }) */
@@ -466,12 +523,13 @@ export default {
     }
     this.waves();
     let D = dstate(S, id);
+    this.lanterns(D);
     const liveWaves = P.waves, vines = this.view ? this.view.vines : null;
     for (const d of P.doors) {
       const e = d.e, sealed = d.seals && doorSealed(e, D, d.beside, liveWaves);
       // the leaf follows the door's own state (a `clear` door is shut anyway; the way in may stand open behind its vines)
       const want = doorWants(e, D, query(D, S, live, d), Math.hypot(p.x - e.x, p.z - e.z) < DOOR_NEAR);
-      if (want && !sealed && e.glyph === 'D' && forGood(e.when) && mark(S, id, 'open', e.id)) D = dstate(S, id);   // opened for good
+      if (want && !sealed && staysOpen(e) && mark(S, id, 'open', e.id)) D = dstate(S, id);   // opened for good
       if (want !== d.open) {
         d.open = want;
         if (!snap) { if (want && !sealed) sfx('door_open'); this.emit(e.id, want); }
@@ -493,7 +551,8 @@ export default {
       const [piece, h, secs] = LEAF[e.glyph], to = want ? 1 : 0;
       d.k = snap ? to : to > d.k ? Math.min(1, d.k + dt / secs) : Math.max(to, d.k - dt / secs);   // (to: an open leaf stays put)
       // the leaf rolls up into its arch: its top stays put while it shortens toward it
-      if (kit && d.posed !== d.k) { d.posed = d.k; kit.pose(e.id, [piece], { dy: h * d.k, sy: Math.max(0.001, 1 - d.k) }); }
+      if (kit && d.posed !== d.k) { d.posed = d.k; if (piece) kit.pose(e.id, [piece], { dy: h * d.k, sy: Math.max(0.001, 1 - d.k) }); else kit.poseBud(e.id, d.k); }
+      if (!piece) this.hum(d, Math.hypot(p.x - e.x, p.z - e.z), want);
     }
     for (const kr of P.keys) {
       const e = kr.e, shown = keyShown(e, D, query(D, S, live, kr));
@@ -502,6 +561,12 @@ export default {
       if (shown && g.playing && pl.state === 'normal' && !g.ui.dlg && Math.hypot(p.x - e.x, p.z - e.z) < KEY_REACH && Math.abs(p.y - e.y) < 1.5) this.takeKey(kr);
     }
     for (const ch of P.chests) this.poseChest(ch, !!S.chests[ch.id] || !!ch._opening);
+  },
+  /** S-057: the first-person cue of a shut glowbud door (gates.js): once per approach, dist m away */
+  hum(d, dist, open) {
+    const c = GATES.glowbud_door.cue, g = this.game;
+    if (open || dist > c.r + 1) d.hummed = open;
+    else if (!d.hummed && dist <= c.r && g.playing && !g.view.bodyOut) { d.hummed = true; sfx(c.sfx, { x: d.e.x, y: d.e.y + 1.2, z: d.e.z }); }
   },
   // ------------------------------------------------------------------ S-053: switches, push-blocks, levers
   /** a hit on switch w (EV.HIT kind 'switch'): on ↔ off, at most once per SWITCH_CD → on, or null (cooling down) */
@@ -757,13 +822,14 @@ export default {
   state() {
     const P = this.pz;
     if (!P) return null;
-    const doors = {}, plates = {}, keys = {}, blocks = {}, switches = {};
+    const doors = {}, plates = {}, keys = {}, blocks = {}, switches = {}, lanterns = {};
     for (const d of P.doors) doors[d.e.id] = d.open;
     for (const q of P.plates) plates[q.e.id] = q.down;
     for (const k of P.keys) keys[k.e.id] = !!k.shown;
     for (const b of P.blocks) blocks[b.e.id] = cellOf(this.W.dungeon, b.t);
     for (const w of P.switches) switches[w.e.id] = !!w.posed;
-    return { ...snapshot(this.game.S, this.W.realm, { doors, plates, keys }), blocks, switches };
+    for (const l of P.lanterns) lanterns[l.e.id] = !!l.lit;
+    return { ...snapshot(this.game.S, this.W.realm, { doors, plates, keys }), blocks, switches, lanterns };
   },
   /** G.debug.dungeon.press(entId, on): force a plate down (true) or up (false); null gives it back to the rule */
   press(eid, on = true) {

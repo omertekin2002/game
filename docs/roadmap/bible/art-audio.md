@@ -2137,7 +2137,7 @@ last column. `LIM` entries default to `[3, 0.05]`.
 | Name | When | Recipe | Visual twin |
 |---|---|---|---|
 | `lanternOn` / `lanternOff` | tool toggle | on: `T({f: 660, f1: 990, d: 0.18, v: 0.1, type: 'triangle'})` + `sparkle`; off: the reverse sweep, no sparkle | bud opens / closes in hand |
-| `kindle` | `[E] Kindle` lands | `bell(t, 523, 1.2, 0.5)`, `bell(t+0.12, 784, 1.4, 0.45)`, `bell(t+0.24, 1047, 1.8, 0.4)` + `N({d: 0.5, v: 0.06, type: 'bandpass', f: 3000, f1: 6000})` | `card_fx_kindle` burst |
+| `kindle` (S-057 ships it as `lantern_pop`; a scene that emits `sfx.kindle` adds that name for the same recipe) | `[E] Kindle` lands | `bell(t, 523, 1.2, 0.5)`, `bell(t+0.12, 784, 1.4, 0.45)`, `bell(t+0.24, 1047, 1.8, 0.4)` + `N({d: 0.5, v: 0.06, type: 'bandpass', f: 3000, f1: 6000})` | `card_fx_kindle` burst |
 | `glideOpen` | Glider opens | `N({d: 0.25, v: 0.12, a: 0.02, type: 'bandpass', f: 600, f1: 1800})` + `T({f: 300, f1: 500, d: 0.15, v: 0.05, type: 'triangle'})` | leaf unfurls above |
 | `glideWind` (loop emitter) | while gliding | emitter: bandpass noise 900 Hz, Q 0.7, gain 0.04 × speed / 6 | leaf edge flutter |
 | `tideRing` | Tide Bell rung | `bell(t, 392, 2.4, 0.7)` + `splashBig` 0.4 s later | water level animates |

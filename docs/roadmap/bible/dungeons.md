@@ -279,7 +279,7 @@ entity (listed with the step). All emit `EV.PUZZLE { id, on }` when they change.
 | Push-block | `b` | Pip pushes into it for 0.35 s → slides 1 tile in 0.3 s if the next tile is floor of the same height, free of blocks, pillars, chests and closed doors; never onto `_ ~ w =`. Blocks are **not** pushable while a wave is live in the room | S-053 |
 | Reset lever | `r` | returns every block of its room to its start tile in 0.6 s (blocks fade out and in) | S-053 |
 | Wall-lantern | `l` | `[E] Kindle · Lantern` (needs the Glowbud Lantern) or its listed trigger lights it; lit for good, saved | S-057 / S-059 |
-| Glowbud door | `g` | A bud in an arch. Opens for good when **(a)** every lantern in its `lit:` list is lit, or **(b)** Pip holds the lit Glowbud Lantern within 1.5 tiles (3 m) of it. Doors marked `lanternOnly` ignore (a) | S-057 / S-059 |
+| Glowbud door | `g` | A bud in an arch. Opens for good when **(a)** every lantern in its `lit:` list is lit, or **(b)** Pip uses `[E] Kindle · Glowbud door` within 1.5 tiles (3 m) of it with the Glowbud Lantern. Doors marked `lanternOnly` ignore (a) | S-057 / S-059 |
 | Updraft knot-hole | `u` | A knot-hole vent. When open, a column 1 tile wide and `top` m tall lifts Pip at 5 m/s; leaves spiral in it. Opened by a plate or switch (live, follows its trigger) | S-103 |
 | Hookbloom | `h` | A big purple thistle on a post 2.4 m tall; target of the Thistle Hook within 7 tiles | S-143 / S-146 |
 | Mirror | `/` `\` `m` | A brass mirror on a turntable. A sword hit turns it 45° clockwise (as seen from above): `/` → `m`(N-S blocking) → `\` → `m`(E-W blocking) → `/`. `/` and `\` reflect a beam 90°; `m` stops it. The map shows the start state | S-162 |
@@ -4522,3 +4522,13 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
 34. **Dungeon save state** (2026-12-22, S-055, reconciliation R12 of steps/M05-M08.md). `state` holds everything that is not a
     door, a lantern or a block. A Hollow's stage (`state.stage`), the flip (`state.flip`), the Undercap's levers and the
     Academy's nameplates belong there; as fields of their own `normalize` would drop them.
+35. **Lanterns and glowbud doors at runtime** (2026-12-22, S-057). A lantern-owning Pip opens **any** glowbud door by Kindle
+    (Use within 3 m); standing near one with the Lantern lit is not enough, so no door opens by accident. `lanternOnly` only
+    stops the lanterns from opening it. A lantern is reached within 2 m, a level look finds it. The bud is five petals
+    that fold flat on the floor of the doorway in 0.8 s while its two roots draw back to the jambs; the kit's instances are not
+    animated, so each petal is a piece of its own. In a room that is not dark a ghost can be hit without the Lantern, as the
+    solver always had it; a torch in a dark room lights it for the solver too, and a torch in a `lit:` list counts as lit in
+    the game too.
+36. **`sandbox_dark`'s chest** (2026-12-22, S-057): the step's map has the gem chest (7,7) straight in front of the
+    lantern-only door (7,8). A chest is solid, so nobody could reach that door; the solver refuses the step's own solution
+    there. The chest stands at (11,7). Its id and the solution are unchanged.

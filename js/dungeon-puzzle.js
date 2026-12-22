@@ -17,8 +17,11 @@
 //  - Push-blocks `b` (S-053): blocks[ent] = [col, row], the block's tile on the dungeon's whole grid (every level's `at`
 //    included); no entry: its start tile. blockTiles reads them back, pushTarget is the solver's push rule on them, and a
 //    block in a room whose wave or boss is still to be cleared does not move (blockHeld).
+//  - Wall-lanterns `l` and glowbud doors `g` (S-057): a lantern is lit for good (lit[ent]) by a switch's `lights` or by
+//    Kindle; a glowbud door opens for good (open[ent]) once the lanterns of its `lit:` list are lit (budWhen: never by
+//    them when `lanternOnly`), or by Kindle (js/dungeon-mod.js). A torch in a `lit:` condition counts as lit, as in the solver.
 //  - The map card in a dungeon (S-052b; dungeons.md R8): mapModel(c, half, D, chests) → what to draw, from the save.
-import { doorOpen, pushTo, TILE, MARGIN, WALL, DOOR, FLOOR } from './realms/dungeon-compile.js';
+import { doorOpen, budWhen, pushTo, TILE, MARGIN, WALL, DOOR, FLOOR } from './realms/dungeon-compile.js';
 
 export const PLATE_HALF = 0.8, PIP_R = 0.32, KEY_REACH = 0.9, PLATE_DY = 0.5, DOOR_NEAR = 4;
 /** the condition kinds that open a door for good (the rest follow their trigger live) */
@@ -51,6 +54,9 @@ export function forGood(when) {
   return k.length > 0 && !k.some((x) => LIVE.includes(x)) && k.some((x) => FOR_GOOD.includes(x));
 }
 
+/** does door entity e stay open once its condition has held (a glowbud door always does)? */
+export const staysOpen = (e) => e.kind === 'glowbud' || (e.glyph === 'D' && forGood(e.when));
+
 /** the doorOpen query for an entity: live.plate(id) (a plate down now), switches from D.state (S-053), lanterns from
  *  D.lit, live.clear(ent) (the waves beside it cleared), boss = the dungeon done, flags from S.flags */
 export function query(D, S, live, ent = null) {
@@ -58,7 +64,7 @@ export function query(D, S, live, ent = null) {
   return {
     plate: (id) => !!(live && live.plate && live.plate(id)),
     switch: (id) => st[id] === true,
-    lit: (id) => lit[id] === true,
+    lit: (id) => lit[id] === true || /:t\d+$/.test(id),   // a torch always burns
     clear: () => !!(live && live.clear ? live.clear(ent) : false),
     boss: () => !!(D && D.done === true),
     flag: (name) => !!F[name],
@@ -69,6 +75,7 @@ export function query(D, S, live, ent = null) {
 export function doorWants(e, D, q, near = false) {
   if (isOpen(D, e.id)) return true;
   if (e.glyph === 'L' || e.glyph === 'B') return false;
+  if (e.kind === 'glowbud') { const w = budWhen(e); return w != null && doorOpen(w, q); }
   if (e.when == null || e.when === 'always') return !!near;
   return doorOpen(e.when, q);
 }
@@ -154,6 +161,7 @@ export function pushTarget(c, list, bl, i, dir, o) {
  *  on(plateId): is a block on that plate? */
 export function doorTakesBlock(e, D, S, live, on) {
   if (e.glyph === 'X' || e.glyph === 'O' || isOpen(D, e.id)) return true;
+  if (e.kind === 'glowbud') return doorWants(e, D, query(D, S, live, e));
   return e.glyph === 'D' && doorOpen(e.when, { ...query(D, S, live, e), plate: on });
 }
 /** half a block (m), how close Pip's body counts as touching it, how long he leans on it and how straight (cos 30°) */

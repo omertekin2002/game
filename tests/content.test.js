@@ -7,7 +7,7 @@ import { CATCHER_TALK, CFG, DOOR_LINES, ENEMY, PLACED_ARCHETYPES, ERRANDS, HANDO
 import { GATES, THORNS, gateFlag } from '../js/gates.js';
 import { DAY_FLAG } from '../js/sky-home.js';
 import { freshState, loadSave } from '../js/save.js';
-import { ABILITY_IDS, BOSS_KEYS, ITEM_IDS, QUEST_IDS } from '../js/content/registry.js';
+import { ABILITY_IDS, BOSS_KEYS, ITEM_IDS, PROMPT_VERBS, QUEST_IDS } from '../js/content/registry.js';
 import { FLAGS, matchFlag } from '../js/content/flags.js';
 import { parse, parseEffect } from '../js/cond.js';
 import { KEY_TOKENS, TEXT_ID, TEXT_PREFIXES, TEXT_VARS } from '../js/text/tokens.js';
@@ -686,5 +686,18 @@ describe('the text lint catches a bad table (tests/fixtures/text/bad.js)', () =>
     expect(lintText([ok('ui.x.vars', TEXT_VARS.map((v) => `{${v}}`).join(' ') + ' {tabNext}')])).toEqual([]);
     expect(lintText([ok('ui.x.from', 'A gift from Wenna, from the "old" days... imported goods.')])).toEqual([]);
     expect(lintText([ok('ui.x.from', 'From "here" on.')])).toEqual([]);   // \bfrom is case-sensitive, as the build's regex is
+  });
+});
+
+describe('the prompt verbs (S-057; charter.md #verbs-shipped, #verbs-new)', () => {
+  test('PROMPT_VERBS is the charter\'s two tables, at most 30; every gate, home portal, keepsake and targeting verb is one of them', () => {
+    const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8'), md = read('docs/roadmap/bible/charter.md');
+    const rows = md.slice(md.indexOf('id="verbs-shipped"'), md.indexOf('id="verbs-rules"')).split('\n').filter((l) => /^\| [A-Z]/.test(l) && !l.startsWith('| Verb '));
+    expect([...PROMPT_VERBS].sort()).toEqual(rows.map((l) => l.split('|')[1].trim()).sort());
+    expect(PROMPT_VERBS.size).toBeLessThanOrEqual(30);
+    const VERB = /const VERB = \{([^}]*)\}/.exec(read('js/targeting.js'))[1];   // (the module needs a window)
+    const used = [...Object.values(GATES).flatMap((g) => [g.verb, g.toolVerb]), ...HOME_PORTALS.map((p) => p.verb), ...SECRETS.map((s) => s.verb), ...[...VERB.matchAll(/: '([^']+)'/g)].map((m) => m[1])].filter(Boolean);
+    expect(used).toContain('Kindle');
+    expect(used.filter((v) => !PROMPT_VERBS.has(v))).toEqual([]);
   });
 });

@@ -646,6 +646,21 @@ export function giftBoxBuilt() {
     return b.build();
   });
 }
+/** the Glowbud Lantern (S-057, the ART BRIEF's code fallback; js/tools/lantern.js): a round glass bud in a two-leaf cap on a
+ *  twig handle, its foot at the origin, 0.25 × s m tall. Only the bulb glows: by `glow` × the material's own glow */
+export function lanternBuilt(s = 1, glow = 1) {
+  return cached('lantern' + s + ':' + glow, () => {
+    const b = new GB(), at = (x, y, z = 0) => ({ x: x * s, y: y * s, z: z * s });
+    b.tube([[0, 0, 0], [0.008, 0.04, 0], [-0.004, 0.08, 0.003], [0, 0.115, 0]].map((p) => p.map((v) => v * s)), 0.0125 * s, 0x8a5a3c, { tseg: 4, rs: 5 });
+    b.cyl(0.02 * s, 0.013 * s, 0.018 * s, 0x6b4430, { ...at(0, 0.006), seg: 6, outline: false });
+    // the glass: a closed bud, a gold vein on every other rib
+    const rib = (x, y, z) => (Math.cos(Math.atan2(x, z) * 5) > 0.7 ? 0xe8912e : y > 0.21 * s ? 0xf2a040 : 0xffc45a);
+    b.lathe([[0.001, 0.1], [0.05, 0.118], [0.074, 0.155], [0.06, 0.2], [0.022, 0.236], [0.001, 0.25]].map((p) => p.map((v) => v * s)), 0, { seg: 10, colorFn: rib, glow: 0.36 * glow });
+    // the two leaves that hold it
+    for (const k of [-1, 1]) b.sphere(0.05 * s, 0x7aa63a, { ...at(k * 0.056, 0.122), sx: 0.32, sy: 1.0, sz: 0.95, rz: -k * 0.5, ws: 6, hs: 5 });
+    return b.build();
+  });
+}
 /** the dungeon item-gets (S-052, js/dungeon-mod.js; dungeons.md#entities): the small key (a brass key with a leaf bow),
  *  the Root Key (a brass key whose bow is a curl of root), the dungeon map (a folded paper map) and the Chime Stone (a
  *  round blue-grey pebble with a tiny brass bell) */

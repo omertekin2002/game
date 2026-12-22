@@ -173,6 +173,9 @@ window.ASSET_MANIFEST = {
     // int_sign: { src: 'assets/models/int_sign.glb', height: 2.3 },
     // int_pedestal_root: { src: 'assets/models/int_pedestal_root.glb', height: 0.8 },
     // int_stair_warp: { src: 'assets/models/int_stair_warp.glb', height: 0.1 },
+    // S-057 the Glowbud Lantern (code-built in js/models.js lanternBuilt until a GLB from the ART BRIEF in
+    // docs/roadmap/steps/M05-M08.md S-057 lands here; its node `bulb` is the part that glows):
+    // tool_lantern: { src: 'assets/models/tool_lantern.glb', height: 0.25 },
     // the house furniture (S-054, js/props-interior-home.js, ART BRIEF cottage_kit): origin on the floor, front toward +z
     // (home_fireplace: its back at z = 0; the fire is the game's own card)
     // home_bed: { src: 'assets/models/home_bed.glb', height: 1.1 },

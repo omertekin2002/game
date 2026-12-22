@@ -7,7 +7,7 @@ export default {
   'item.lantern.desc': 'A little bud with the Great Tree\'s light inside. It lights the dark, opens glowbud doors and Kindles lanterns.',
   'item.lantern.stat': 'Light: 6 m',
   'item.get.lantern.1': 'You got the Glowbud Lantern!',
-  'item.get.lantern.2': 'The Great Tree\'s light glows inside it. Hold it up with {tool} to light the dark.',
+  'item.get.lantern.2': 'It glows with the Great Tree\'s own light. Hold it up with {tool}.',
   'item.potion.name': 'Potion',
   'item.potion.desc': 'Heals every heart. Carry up to 3.',
   'item.potion.stat': 'Carried: {n}',

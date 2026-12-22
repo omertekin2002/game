@@ -6,8 +6,8 @@
 // does not matter (a source added in any module's onWorld lands in the new world's list).
 //   game.addLightSource({ id?, x, z, r, on? }) → the source (an id given twice replaces the first);
 //   game.removeLightSource(id) → true when one went
-// Who adds sources: dungeon `t` torches and lit `l` lanterns, r 4 m (S-052 onward); the Glowbud Lantern, r 6 m round Pip
-// while raised (S-057); the Sunglass beam for 2 s (S-160); moon-lanterns, r 5 m (S-218); and the test light
+// Who adds sources: dungeon `t` torches and lit `l` lanterns, r 4 m (S-057, js/dungeon-mod.js); the Glowbud Lantern, r 6 m
+// round Pip while raised (S-057, js/tools/lantern.js); the Sunglass beam for 2 s (S-160); moon-lanterns, r 5 m (S-218); and the test light
 // G.debug.light(x, z, r = 6) → the source (toggle its `on`; G.debug.light.clear() drops the debug ones).
 
 /** inside any source of list that is on (the edge counts) */

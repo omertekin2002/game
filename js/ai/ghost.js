@@ -11,8 +11,9 @@ import { dampAngle, rand, TAU, Ease } from '../util.js';
 
 const FLOAT = 0.3;   // it floats this high over the ground (m)
 
-/** inside a light source (game.litAt; none registered: unlit) */
-export const litAt = (x, z) => !!(G.game && typeof G.game.litAt === 'function' && G.game.litAt(x, z));
+/** inside a light source (game.litAt; none registered: unlit), or in a dungeon room that is not dark (S-057, game.roomLit,
+ *  js/dungeon-mod.js: the solver lets Pip clear a ghost wave there without the Lantern) */
+export const litAt = (x, z) => { const g = G.game; return !!g && ((typeof g.litAt === 'function' && g.litAt(x, z)) || (typeof g.roomLit === 'function' && g.roomLit(x, z))); };
 
 export default {
   id: 'ghost',

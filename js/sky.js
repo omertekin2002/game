@@ -481,6 +481,8 @@ class SkySprites {
   }
   count(kind) { return this.list.filter((s) => s.kind === kind).length; }
 }
+/** a pool light as the lamps use it: colour, distance, decay */
+const LAMP = [0xffc27a, 10, 2];
 const _mp = [0, 0];
 
 // ---------------------------------------------------------------- dome
@@ -599,11 +601,13 @@ export class Sky {
     // point light pool: lamps + Pip glow (constant count → no shader recompiles)
     this.lampLights = [];
     for (let i = 0; i < 4; i++) {
-      const l = new THREE.PointLight(0xffc27a, 0, 10, 2);
+      const l = new THREE.PointLight(LAMP[0], 0, LAMP[1], LAMP[2]);
       l.castShadow = false;
       scene.add(l);
       this.lampLights.push(l);
     }
+    this.lampHeld = [null, null, null, null];   // S-057: who holds each slot (reserveLight), null: the lamps' own
+    this.lightHeld = false;   // any slot held: the pool then stays on by day too (js/perf/perf.js updateLights)
     this.pipLight = new THREE.PointLight(0xfff0d0, 0, TA.pipRange, TA.pipDecay);
     scene.add(this.pipLight);
 
@@ -613,6 +617,25 @@ export class Sky {
     // alpha (fades toward on over MOTE_LIGHT.fade s), t (s since it began to show: the crossing starts at the first
     // waypoint each night), x / y (card units)
     this.mote = { force: null, on: false, alpha: 0, t: 0, x: MOTE_LIGHT.waypoints[0][0], y: MOTE_LIGHT.waypoints[0][1] };
+  }
+  /** S-057: take one light of the lamp pool for `id` (the Lantern): the lamp assignment leaves it to its holder, who sets
+   *  its colour, distance, decay, position and intensity. The farthest slot first, so lampLights[0] stays the nearest
+   *  lamp (the viewmodel copies it) → the PointLight (the same one while it is held), or null when all are taken */
+  reserveLight(id) {
+    const H = this.lampHeld;
+    let k = H.indexOf(id);
+    if (k < 0) k = H.lastIndexOf(null);
+    if (k < 0) return null;
+    H[k] = id; this.lightHeld = true;
+    return this.lampLights[k];
+  }
+  /** give `id`'s light back to the lamps, dark and as they use it → was one held? */
+  releaseLight(id) {
+    const k = this.lampHeld.indexOf(id), L = this.lampLights[k];
+    if (k < 0) return false;
+    this.lampHeld[k] = null; this.lightHeld = this.lampHeld.some((x) => x !== null);
+    L.color.setHex(LAMP[0]); L.intensity = 0; L.distance = LAMP[1]; L.decay = LAMP[2];
+    return true;
   }
   /** Mote's light for this frame: S the save, h the hour, dt the frame's game seconds (0 while the world is paused:
    *  the light holds still with it). Sets the sprite quad's uniform; hidden (alpha 0, discarded) when off */
@@ -826,12 +849,14 @@ export class Sky {
     // ---- lamps (skipped by day while off; top-K insertion at night instead of sorting all lamps every frame)
     if (lamps && lamps.length) {
       const on = IN ? 1 : n;   // S-050: torches indoors burn at any hour
-      const K = this.lampLights.length;
+      const N = this.lampLights.length, held = this.lampHeld;   // S-057: a reserved light is its holder's
+      let K = 0;
+      for (let k = 0; k < N; k++) if (held[k] === null) K++;
       if (on < 0.02) {
-        for (let k = 0; k < K; k++) this.lampLights[k].intensity = 0;
+        for (let k = 0; k < N; k++) if (held[k] === null) this.lampLights[k].intensity = 0;
       } else {
-        const top = this._lampTop || (this._lampTop = new Array(K));
-        const topD = this._lampTopD || (this._lampTopD = new Float64Array(K));
+        const top = this._lampTop || (this._lampTop = new Array(N));
+        const topD = this._lampTopD || (this._lampTopD = new Float64Array(N));
         let found = 0;
         const fx = focus.x, fz = focus.z;
         for (let j = 0; j < lamps.length; j++) {
@@ -843,12 +868,13 @@ export class Sky {
             top[pos] = l; topD[pos] = d;
           }
         }
-        for (let k = 0; k < K; k++) {
-          const L = this.lampLights[k];
+        for (let j = 0, k = 0; j < N; j++) {
+          if (held[j] !== null) continue;
+          const L = this.lampLights[j];
           if (k >= found) { L.intensity = 0; continue; }
-          const l = top[k];
+          const l = top[k++];
           L.position.set(l.x + Math.cos(l.rot) * 1.1, l.y + (l.light ?? 1.7), l.z - Math.sin(l.rot) * 1.1);
-          L.intensity = on * 6 * (l.power ?? 1) * (0.92 + 0.08 * Math.sin(time * 9 + k));
+          L.intensity = on * 6 * (l.power ?? 1) * (0.92 + 0.08 * Math.sin(time * 9 + j));
         }
       }
     }

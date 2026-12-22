@@ -227,16 +227,21 @@ const mod = {
     if (game.camera.far !== far) { game.camera.far = far; game.camera.updateProjectionMatrix(); }
     this.fog.snap = true;                                   // the new realm's fog at once (not a 3 s blend from the old)
     this.water = game.waterMat || null;
-    for (const o of [this.gulls, this.shafts]) {
+    const old = [this.gulls, this.shafts];
+    this.gulls = P && P.interior ? null : buildGulls(W);
+    this.shafts = buildShafts(W);
+    game.atmoShafts = this.shafts;                  // ambient.js drifts dust motes in them
+    if (this.lateDone) {
+      const add = [this.gulls, this.shafts].filter(Boolean);
+      for (const o of add) game.scene.add(o);
+      this.compileSets(add);   // S-057: the Lantern raised at noon lights the pool while the gulls fly
+    }
+    for (const o of old) {   // (freed after the new ones have picked up their programs)
       if (!o) continue;
       if (o.parent) o.parent.remove(o);
       o.geometry.dispose(); o.material.dispose();
       if (o.isInstancedMesh) o.dispose();
     }
-    this.gulls = P && P.interior ? null : buildGulls(W);
-    this.shafts = buildShafts(W);
-    game.atmoShafts = this.shafts;                  // ambient.js drifts dust motes in them
-    if (this.lateDone) for (const o of [this.gulls, this.shafts]) if (o) game.scene.add(o);
     this.applyCaps(true);
     const a = W.arenas && W.arenas.peaks;
     if (a && game.sky.sprites) game.sky.sprites.u.uPeaksAz.value = Math.atan2(a.x, a.z);
@@ -254,6 +259,11 @@ const mod = {
     const g = this.game, add = [this.gulls, this.shafts].filter(Boolean);
     g.sky.upload(g.renderer);
     for (const o of add) g.scene.add(o);
+    this.compileSets(add);
+  },
+  /** compile the objects `add` (already in the scene) for the day and the night set of point lights */
+  compileSets(add) {
+    const g = this.game;
     // compiled for both point-light sets (three keys a program by the light count, and the lamps are still on at dawn
     // while the gulls fly): the night set, then the day set; the lights' own visibility is put back
     const L = [];
