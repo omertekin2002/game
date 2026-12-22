@@ -477,7 +477,7 @@ export class Game {
   // ground surface queries live on the world (world-collide.js, WP3); these delegates keep the old Game API
   splatK(p) { return this.world.splatK(p.x, p.z); }
   dustColor(p) { return this.world.dustColor(p.x, p.z); }
-  surfaceAt(p) { return this.world.surfaceAt(p.x, p.z); }
+  surfaceAt(p) { return this.sled && this.sled.onStrip(p.x, p.z) ? 'snow' : this.world.surfaceAt(p.x, p.z); }   // the sled run's packed snow (S-158a)
   get inControl() { return this.state === 'play' && !this.ui.dlg && !this.ui.shop && !this.ui.menu && !this.cutscene && !this.trans; }
   get skyScene() { return this.skyride?.flight || this.cloudbell?.concert; }
   get playing() { return this.inControl && !this.skyScene; }

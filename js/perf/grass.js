@@ -271,7 +271,7 @@ export class NearGrass {
     const W = this.W, h = W.hAt(x, z);
     if (h < 0.18 || W.slopeAt(x, z) > 0.8) return 0;
     if (W.pathDAt && W.pathDAt(x, z) < T.pathD) return 0;
-    if (W.village?.paved(x, z, 0.09)) return 0;
+    if (W.village?.paved(x, z, 0.09) || this.game.sled?.onStrip(x, z)) return 0;   // (the open sled run is packed snow, S-158a)
     if (W.bridgeAt && W.bridges && W.bridges.length && W.bridgeAt(x, z) !== null) return 0;
     if (!W.splatA || !W.splatB || !W.splatK) {   // the splat layout changed (WP8): plain grass wherever the footsteps say grass
       if (!W.surfaceAt || W.surfaceAt(x, z) !== 'grass') return 0;

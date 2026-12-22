@@ -30,8 +30,8 @@ describe('the registry', () => {
     expect(N_RANGE).toEqual({ main: [1, 99], side: [101, 153], activity: [201, 212], errand: [301, 302] });
     expect(TRACK_FLAG).toBe('track');
   });
-  test('this step registers Act I and the two errands, each an adapter, by id and n, and fills QUEST_IDS', () => {
-    expect(Object.keys(QUESTS)).toEqual(['mq-act1', 'errand-clover', 'errand-ribbit']);
+  test('the home table: Act I and the two errands, each an adapter, then the activities (S-158a), by id and n, in QUEST_IDS', () => {
+    expect(Object.keys(QUESTS)).toEqual(['mq-act1', 'errand-clover', 'errand-ribbit', 'act-sledding']);
     expect(quest('mq-act1')).toMatchObject({ n: 1, kind: 'main', realm: 'home', title: 'qt.mq-act1.title', owner: 'shellby', start: null, adapter: 'act1' });
     expect(quest('mq-act1').steps.map((s) => s.id)).toEqual(['talk', 'seeds', 'bloom']);
     expect(quest('errand-clover')).toMatchObject({ n: 301, kind: 'errand', owner: 'clover', adapter: 'errand:clover' });
@@ -39,7 +39,8 @@ describe('the registry', () => {
     expect([byN(1), byN(301), byN(302)].map((q) => q.id)).toEqual(['mq-act1', 'errand-clover', 'errand-ribbit']);
     expect(byN(7)).toBe(null);
     expect(quest('nope')).toBe(null);
-    for (const q of Object.values(QUESTS)) expect(QUEST_IDS.get(q.id)).toEqual({ steps: q.steps.length, adapter: true });
+    expect(quest('act-sledding')).toMatchObject({ n: 206, kind: 'activity', owner: 'frostbun', start: 'ending', adapter: null, reward: [], set: [] });
+    for (const q of Object.values(QUESTS)) expect(QUEST_IDS.get(q.id)).toEqual({ steps: q.steps.length, adapter: q.kind !== 'activity' });
   });
   test('a bad entry, a duplicate id or a duplicate n throws', () => {
     expect(() => addQuests([{ id: 'Bad Id', kind: 'main', n: 40, steps: [step('a')] }])).toThrow('bad entry');

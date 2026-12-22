@@ -134,6 +134,8 @@ export default {
   'home.catcher.peaks.placed': 'Can feel the spring from up here. Warrrm. Good seed.',
   'home.catcher.peaks.before.1': 'Mmm. Sleepy now.',
   'home.catcher.peaks.before.2': 'You are keeping it warm? Good. Good little bun.',
+  'home.frostbun.sled.1': 'Tray. Hill. Down. ...That\'s all of it.',   // S-158a (side-content.md#act-sledding), from his nap
+  'home.frostbun.sled.2': 'Fast. Faster than me. Brrr-rrr... proud.',
   'home.catcher.shores.placed': 'The lamp\'s burnin\' by day an\' all now. Won\'t stop till Nell\'s home, an\' neither will I.',
   'home.catcher.shores.before.1': 'I\'m restin\' me claws, is all. Ye go on.',
   'home.catcher.shores.before.2': 'Keep an eye on the sea for me, would ye? Look for a little lantern.',

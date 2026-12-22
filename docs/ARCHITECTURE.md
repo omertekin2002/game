@@ -79,6 +79,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/realms/palettes.js`, `js/realms/fallbacks.js` | the realm palettes (S-027, `docs/roadmap/bible/art-audio.md#palettes`): `PALETTES`, `paletteOf`, `skyFrom`, `cloudFrom`, `fogOf`, `waterOf`, `HOME_LAYERS` (pure; `tests/palettes.test.js`); every manifest key's fallback code `FALLBACKS` (S-029b; `tests/assets.test.js`) | §9a.7, §14.1 |
 | `js/world-view.js` | the world's GPU view (S-019): `buildWorldView(W, scene)` → `{ terrain, water, scenery }` (main boots through it), `rebuildWorldView(game, o)`: disposes all three (`buildTerrain` / `buildWater` → `{ …, dispose() }`, `Scenery.dispose()`: what each build made, recorded with `own()`; shared materials and cached models stay), builds them again from the same World and hands them to `game.setWorld` (S-020: the core's world-bound state and, unless `o.modules === false`, every module's `onWorld` rebuild), then the WP7 warm-up; `G.debug.world.rebuild(o)` | §9a |
 | `js/world-post.js` | `attachPost(W)`: post-pass solids become colliders after generation (`POST_LISTS`) | §9.5 |
+| `js/sled/*.js`, `js/content/activities.js` | Sledding with Frostbun (S-158a): `route.js` (where the run goes) and `ride.js` (the ride, the careful bot, the clock), both pure and unit-tested in `tests/courses.test.js`; `models.js`, `hud.js`, module `sled` (`sled.js`); the activity tiers (`SLED_TIERS`, `tiersFor`, `activityEffects` for the content lint) | §15g |
 | `js/gates.js`, `js/gates-mod.js`, `js/abilities.js`, `js/abilities-mod.js`, `js/progress-graph.js` | S-048: `ABILITIES` (one per tool, `from` its item; `items.give` of a tool sets `S.abilities[id]`) and the derived `sword2` / `sword3` / `boat`, `has(S, id)` behind the `ability:<id>` atom; `GATES`, the 17 gate types as frozen rows (`needs`, `size`, `verb` / `toolVerb`, `by`, `name` / `no` text ids, `cue`), `registerGate` / `unregisterGate`, `gateKey(g, realm)` → its flag (`gate:<realm>:<id>`, or the record's own `flag`), the home thornvine rings (`THORNS`, `thornGates` → the `W.gates` records); module `gates` (`gates-mod.js`): `game.openGate(g)` (flag, `GATE_OPEN[type]`, save), the approach line and FP cue, the context tool target (`game.toolTarget.gate`); module `abilities` (`abilities-mod.js`): movement hooks (`MOVE_ABILITIES`, `player.mods` reset each step, `debug_float`), `G.debug.ability`; `progress-graph.js`: `solve(graph)` (soft-lock, sibling-tool and unreachable rules) and `graphFromContent(W)` | §8, §9 |
 | `js/combat.js`, `js/targeting.js`, `js/interact.js`, `js/spawn.js` | sword hit test, damage, kills, hurt, dizzy; module `wp4-targeting` (lock-on, aim friction, crosshair interaction); gameplay input, talk, shop, chests, pedestal, sim-time scheduler; spawner | §10, [WP4](wp/WP4.md) |
 | `js/entities.js`, `js/ai/`, `js/bosses.js`, `js/boss/`, `js/fight.js`, `js/npcs.js`, `js/fx-ground.js`, `js/actors-mod.js`, `js/lights-mod.js`, `js/audio-bus.js`, `js/audio.js` | enemies and projectiles, enemy archetypes, bosses, the boss framework (S-043), boss fights, villagers, ground telegraphs, module `wp5-actors`, light sources (module `lights`, S-042), event-driven audio, the sound engine | §10, §14.4, [WP5](wp/WP5.md) |
@@ -224,7 +225,7 @@ The registry, in call order: `wp1-feel` (`view/feel.js`), `wp2-viewmodel` (`view
 (`perf/perf.js`), `wp8-atmo` (`atmo.js`), `wp9-world` (`world-mod.js`), `act1` (`act1-mod.js`), `quests` (`quests-mod.js`, §15e),
 `portals` (`portals-mod.js`), `lights` (`lights-mod.js`, S-042 light sources), `bestiary` (`bestiary-mod.js`, S-046:
 the Bestiary's records, §15f), `abilities` (`abilities-mod.js`, S-048 movement hooks), `gates` (`gates-mod.js`, S-048
-gate objects).
+gate objects), `sled` (`sled/sled.js`, S-158a, §15g).
 
 - World-bound state (S-020): a module that builds from the world (meshes from `W`, lists or references into
   `game.scenery`) builds it in `onWorld(W, prev)`, disposing its old build first, and calls `this.onWorld(game.world,
@@ -427,6 +428,7 @@ streams, so the main stream (and with it the scatter) of a seed stays stable.
 | `W.reasons [{ id, kind, x, y, z, rot, attach?, local?, solid?, rings? }]` | The Catchers' kind reasons (S-004, `docs/roadmap/bible/atlas-home.md#placeReasons`), in this save-stable order: `home:reason-grumble-2`, `-1`, `-3` (`nightlight`: three unlit night-lights 1.2 m apart along the Woods arena sign's facing, the middle one 1.5–3.5 m from the sign on its side away from the path), `home:reason-rings` (`rings`: per woods clearing, the indices of the `glowshroom` deco within 2.2 m of its fairy ring; data only until S-011), `home:reason-pinch-spyglass` and `-tally` (`attach: 'shores'`: on the lighthouse gallery at r 1.3 m, bearing 200°, and on its door; positions go through the landmark's model transform, `LIGHTHOUSE` in `js/props.js`), `home:reason-frost-scarf` (`solid: { r: 0.5 }`) and `-cradle`, ≥ 20 m from the Peaks arena centre, then entry 9, `home:heal-spring` (`spring`: the warm spring of the healed Peaks, S-011, ≥ 20 m from the Peaks arena centre within 8 m of (arena − 18, arena + 13); appended last, so entries 1-8 and their draws are unchanged and prints stay the same; not an interactable, Scenery draws it once the Frost Starseed is placed). `placeReasons()` runs after `placeSecrets()` on its own stream `RNG(seed × 67 + 13)` with the atlas default rule (dry, walkable, slope < 0.5, off the path band, off bridges and arenas, clear of solids, colliders, chests, interactables, NPC spots and every earlier pass item, reachable); nothing added to any other list, `W.walk` / `W.reach` restored. `generateWorld(seed, { reasons: false })` skips it. `attachPost(W)` (`js/world-post.js`, called by `main.js` only) adds the scarf rock's circle collider (kind `post`) after generation, so prints and walk are unchanged. The middle night-light, the tally and the cradle are interactables of kind `reason` (`Look`, `REASONS` in `js/data.js`) |
 | `W.portalAnchors [{ id, x, y, z, r: 1.2, facing, to: { realm, spawn }, how: 'use', verb, name, needs, locked: null, bundle, back }]` | The home portals (S-026, `docs/roadmap/bible/atlas-home.md#placePortals`), in `HOME_PORTALS` order (`js/content/portals.js`, append-only): `home:well` (the well), `home:cottage1`-`5` (the five house doors, `W.houses` order), `home:lighthouse` (the `shores` landmark's door through its transform, `LIGHTHOUSE.door`), `home:miso_back` (the shop door), `home:windmill_gate`. `placePortals()` runs after `placeThorns()` on its own stream `RNG(seed × 61 + 11)`; only the root-gate draws: `postNear(meadow windmill + 7 m on bearing 315° (0 = north = −Z, clockwise), 0, 5)` where the default rule holds, ≥ 2 m from every earlier pass item, with its back spawn walkable and reached. Each record's `back` spawn goes into `W.spawns` (1.5 m out on its facing side; for records 1-8, when that point fails, the nearest bearing within ±90° at 1.5-3 m). Its reach is `postWalkWith(postSolids(['reasons', 'thorns']))`. `generateWorld(seed, { portals: false })` skips it. It adds no prop, collider or interactable; `W.portals` is assembled from it at the end of `generate()`. None is offered in play until its realm is in `REALMS` (§9a.6) |
 | `W.thorns [{ id, region, kind: 'thornvine', x, y, z, solid: { r: 1.9, h: 1.1 }, cache: { gems: 15 } }]` | The thornvine rings the Shiny Sword cuts (S-013, `docs/roadmap/bible/atlas-home.md#placeThorns`), in this save-stable order: `home:thorn-woods`, `-peaks`, `-shores`, `-meadow` (`THORNS` in `js/gates.js`: anchors (−22, −60), (85, 30), (30, 95), (−80, 40)). `placeThorns()` runs after `placeReasons()` on its own stream `RNG(seed × 71 + 17)`: `postNear(anchor, 0, 14)` (the ring doubled when nothing is valid) where the default rule (`postOk`) holds in the anchor's region, every 1 m cell centre within 2.4 m is walkable, reached and clear of solids and colliders (1 m), interactables and NPC spots (2.5 m), ≥ 6 m from chests and ≥ 2 m from every earlier pass item. Its reach is `postWalkWith(postSolids(['reasons']))`: a copy of the shared walk grid with the scarf rock stamped in. `generateWorld(seed, { thorns: false })` skips it. `attachPost` gives each ring a circle collider of kind `thornvine` from the highest ground under it to 1.1 m above; a cut ring's collider goes inactive. The pouch at the centre is an interactable of kind `pouch` (`Open · Gem pouch`) once the ring is cut, until `S.chests[id]`; it is no `W.chests` entry |
+| `W.courses [{ id, kind, x, y, z, rot, solid, … }]` | The activity courses (S-158a, `docs/roadmap/bible/atlas-home.md#courses`), append-only: `home:course-sled` (`sled`: its start post, `surface`, `width`, `len`, `line` [[x, z]] every 1 m with the run-out past `len`, `sides` [[left, right]] how far the snow reaches at each metre, `cells` under it, eight `gates [{ s, x, y, z, rot }]`, `finish`, `par` in ms) and `home:sled-board` (`sledboard`). `placeCourses()` runs last on `RNG(seed × 107 + 47)` (only the board draws): `js/sled/route.js sledRoute` searches the Peaks for the smoothest and most open 120 m descent from the arena's mouth (about 300-350 ms), `sledSides` keeps the snow off whatever stands beside it, `js/sled/ride.js careful` rides it for the par. An island without such a line has an empty list. Solids: `sledpost` colliders, active only once the activity is open |
 
 **9.3 Colliders.** `W.colliders`, hashed in 4 m cells: `{ x, z, r (bounding), kind, shape: 'circle'|'obb'|'star', hx, hz,
 rot, y0, y1, camTop, rEye, stand, over, canopy, body, … }`. Heights are baked from `COLLIDER_H` (per kind) unless a prop
@@ -478,7 +480,7 @@ writes only its own list. The rules:
   earlier pass's items, never the other way round. Positions are rounded to 0.001 m. Placement never reads the save:
   what shows is decided at runtime from `S.flags`.
 - **`attachPost` rule.** An item that must block Pip declares `solid: { r, h? }` in its own record instead of adding a
-  collider. `attachPost(W)` (`js/world-post.js`) walks every list in `POST_LISTS` (today `['reasons', 'thorns']`) and adds
+  collider. `attachPost(W)` (`js/world-post.js`) walks every list in `POST_LISTS` (today `['reasons', 'thorns', 'courses']`) and adds
   one circle collider per solid item with `W.addDynamicCollider`: kind `post` (`COLLIDER_H.post`: h 0.67) or the item's
   own kind where `POST_KIND` names one (`thornvine`), `h` m above the highest ground under it when `solid.h` is given; a
   gate that opens sets the collider's `active` to false. It runs once
@@ -507,8 +509,9 @@ writes only its own list. The rules:
 | 1 | `placeReasons` (guard `reasons`) | 67, 13 (`7151 × 67 + 13` on the home seed) | S-004 | `reasons` |
 | 2 | `placeThorns` (guard `thorns`) | 71, 17 (`7151 × 71 + 17` on the home seed) | S-013 | `thorns` |
 | 3 | `placePortals` (guard `portals`) | 61, 11 (`7151 × 61 + 11` on the home seed) | S-026 | `portalAnchors`, `spawns` (back spawns) |
+| 11 | `placeCourses` (guard `courses`) | 107, 47 (`7151 × 107 + 47` on the home seed) | S-158a | `courses` |
 
-g1–g5 are the generator's own streams; g6–g8 and rows 1–3 are post-passes (`placePortals` is not in `POST_PASSES` /
+g1–g5 are the generator's own streams; g6–g8 and the numbered rows are post-passes (`placePortals` is not in `POST_PASSES` /
 `postpass-prints.json`: its own tests in `tests/world.test.js` cover it). A new pass takes the next row of the atlas
 table; append, never renumber. No two streams collide on seeds 1–200 except the
 generator's own pair at seed 1 (g2 and g5, shipped). To add one: a `place<Name>()` method with the rules above, its
@@ -1639,20 +1642,21 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
 - **Shape**: `{ id, n, kind, realm, title, owner, start, steps: [{ id, text, obj, short, vars, target, done, on,
   hint: [nudgeId, answerId] }], reward, set, journal, adapter }`. Kinds (`KINDS`) `main`, `side`, `activity`, `errand`;
   `n` in its kind's `N_RANGE` (main 1-99, side 101-153, activities 201-212, errands 301-302). `obj` is the objective line
-  (≤ 32 characters) and `short` the compass label (≤ 14). `target`: null, `{ npc }`, `{ spawn }`, `[x, z]` or
-  `{ realm }` (S-080). `on` is an `EV` key name, or omitted for any event. `addQuests(list)` registers them and fills
+  (≤ 32 characters) and `short` the compass label (≤ 14). `target`: null, `{ npc }`, `{ spawn }`, `{ course }`
+  (S-158a: its start in `W.courses`), `[x, z]` or `{ realm }` (S-080). `on` is an `EV` key name, or omitted for any event. `addQuests(list)` registers them and fills
   `QUEST_IDS`. Pure; unit-tested in `tests/quests.test.js`.
 - **Adapters**: `adapter: 'act1'` or `'errand:<id>'` makes a read-only quest derived from v6 fields: not started while
   `start` fails, else the number of leading steps whose `done` holds, `'done'` when all do. Adapters never write
-  `S.quests`. The shipped quests are all adapters: `mq-act1` (n 1: `talk`, `seeds`, `bloom`), `errand-clover` (301) and
-  `errand-ribbit` (302). A data quest keeps its step in `S.quests[id]` (an integer, `'done'`, or absent = not started).
+  `S.quests`. Act I and the errands are adapters: `mq-act1` (n 1: `talk`, `seeds`, `bloom`), `errand-clover` (301) and
+  `errand-ribbit` (302). `act-sledding` (206, S-158a) is a data quest with a step per tier. A data quest keeps its step in `S.quests[id]` (an integer, `'done'`, or absent = not started).
 - **`advance(S, ev, ctx)`**: every started, not-done data quest moves on while its step's `on` matches `ev.type` (or is
   omitted) and its `done` holds, several steps at once if they all hold; past the last step it applies `reward`, then
   `set`, and is `'done'`. Never backwards, no fail state. The `quests` module calls it on `TALK_END`, `ITEM_GET`,
   `KILL`, `CHEST_OPEN`, `BOSS_DEFEATED`, `COLLECT` and `SCENE_END` (`ADVANCE_ON`; `REALM` and `PUZZLE` once those
   events exist) and emits `EV.QUEST { id, step, done }` per moved quest, with the feed line "✿ {title}" (main) or "✿
-  Side story done: {title}" (side), the reward's item-get beats and a save. Data main quests whose `start` holds start
-  on each `EV.SAVE` and session start (`EV.QUEST { id, step: 0 }`).
+  Side story done: {title}" (side), the reward's item-get beats and a save. Data main quests whose `start` holds, and
+  activities whose own `start` does (with the feed line "✿ New in the Field Notes: {title}"; not on an island without
+  their place), start on each `EV.SAVE` and session start (`EV.QUEST { id, step: 0 }`).
 - **Objective order**: `objective(S, realm, ctx)`: (1) the active main quest whose step's target is in `realm`, or can
   be reached from it (`ctx.reachable`); `mq-act1` answers `{ legacy: true }`, so the HUD keeps its shipped Act I rules;
   (2) the quest whose `n` is the `track` flag; (3) null: today's rules in `hud/nav.js`. `hudObjective` turns it into the
@@ -1662,6 +1666,27 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   journal's Track button sets it.
 - **Journal**: `journalQuests(S)` → `{ main, side, activities, done }` (errands sit in `side`); `doneSteps(q, step, k)`
   → the last `k` step defs behind `step`. `G.debug.quest` lists, sets and advances quests.
+
+## 15g. Activities: Sledding with Frostbun (`js/sled/`, S-158a) — bible: `docs/roadmap/bible/side-content.md#act-sledding`
+
+- **Open** once `S.ending` is set: until then the group is hidden, the `sledpost` colliders are inactive and
+  `game.sled.spots` (what `targeting.js` offers as kind `sled`) is empty. Opening also counts the tufts under the strip as
+  cut (`sledCut`), drops them from `game.regrow`, asks the near grass again (`perf/grass.js ground`) and makes `game.surfaceAt` say `snow` there.
+- **The ride** (`game.sled.run`, `{ phase: 'count' | 'ride' | 'out', t, r }`) lives in run coordinates: `r.s` metres down
+  the line, `r.d` metres to its right (`ride.js advance`, one fixed step). Pip's state is `'sled'` (invulnerable, like a
+  roll): `beforeStep` advances the ride and writes `player.ride = { x, z, yaw }`, `player.update` moves and collides him
+  as always, and `afterStep` reads where that left him (`locate`). 0.3 s without half a metre's progress slides him back
+  to the middle, 2 s sets him down there. A menu, a box or a fade holds the ride. It ends without paying when anything
+  else changes Pip's state, on `onWorld`, `onSession` and `onTitle`, and with {interact}. Meanwhile `spawn.js` spawns
+  nothing and `cutscenes.js` starts no scene. The world runs on under the fade before a ride, so its callback checks that
+  Pip still has a heart (`awake()`).
+- **Paying**: at the finish line `crossed()` writes `act.sled.best` and applies the new tiers (`cond.apply`) and saves;
+  `tell()` shows them after the glide and counts them in `act.sled.told`; `afterStep` calls it again after a second of calm
+  when some are still untold (the player quit in the glide).
+- **Drawing**: two halves, each a strip, an `InstancedMesh` of eight flags and a post (its ink line within 8 m): at most 3
+  draw calls a half and the ink line, 2 for the board. `show()` picks each frame what the camera faces and fades it in
+  between 40 and 28 m (the strip by opacity, flags and posts by size). In first person the tray is held at 0.3 × its size
+  and distance, so the ground never comes between it and the eye. Everything is compiled at the warm-up (`userData.warm`).
 
 ## 15f. Journal (`js/hud/journal.js`, `journal-items.js`, `journal-best.js`, `journal-lore.js`; `js/hints.js`, `js/bestiary.js`) — bible: `docs/roadmap/bible/systems.md#journal`, `#hints`
 
@@ -1675,7 +1700,7 @@ is open (`EV.MODAL { modal: 'journal' }`).
   click or `{ok}` on a row; `input` sees the menu edges first. `TAB_ORDER`: Quests 10, Items 20, Bestiary 30, Lore 40,
   Map 50, Completion 60. `icon` is an `icons_journal` atlas cell with `glyph` as its fallback (`?noassets`, a 404).
   Shipped: Quests (`journal.js`), Items (`journal-items.js`, over `items.js journalItems`: Tools as 10 slots, Key
-  items, Consumables, Upgrades, Keepsakes worn), Bestiary (`journal-best.js`) and Lore (`journal-lore.js`).
+  items, Consumables, Upgrades, Keepsakes: trims and, until the Nook shows them, furnishings marked `gift`), Bestiary (`journal-best.js`) and Lore (`journal-lore.js`).
 - **Bestiary** (S-046; creatures `#bestiary`): `js/bestiary.js` (pure; `tests/bestiary.test.js`) gives `entries()` (the
   `ENEMY` species in order, minus `realm: 'debug'`, then every boss def with a `bestiary: { card, lore, tip }` page, as
   `{ key, kind, name, card, lands, hoot, clover }`), `seen`, `count`, `markSeen` and `bump` (capped at 9999) over
@@ -1774,6 +1799,7 @@ Namespaces added by modules:
 | `G.debug.dungeon` | `info()`, `fall()`, `roomDark(v)` (S-050); S-052: `state()` → `{ id, save (a copy of S.dungeons[id]), chests (its opened `S.chests['<id>:<ent>']`), doors, plates, keys (live: open, down, shown) }`, `press(entId, on)` (force a plate; null: the rule), `open(entId)` (a door opened for good), `give('key' \| 'bigKey')`, `warp(roomId)`; S-052b: `waves()` → `{ live: { room: { wave, waves, alive, queued, poofs } }, cleared: [room], sealed: [entId] }` (this visit's waves, R5); S-053: `state()` adds `blocks` (`{ id: [col, row] }`) and `switches` (on), `push(entId, 'N' \| 'E' \| 'S' \| 'W')` → did it move, `hit(entId)` → on, or null while it cools down (module `dungeon`) |
 | `G.debug.portals` | `list()` → `[{ id, how, x, z, to, needs, back, state, forced }]` of the active realm's portals; `force(id, to?)`, `unforce(id?)`, `showHidden(on)` (S-026, module `portals`, §9a.6) |
 | `G.debug.quest` | `list()` → `[{ id, n, step, done }]`; `set(id, step)` a data quest's step (an integer, `'done'`, or null to clear) → the step, or `false` for an unknown or adapter quest; `advance(ev)` → the `QUEST` results of an event (an `EV` key name or `{ type, ... }`) (S-036, module `quests`, §15e) |
+| `G.debug.sled` | `start()` (on the tray at the top, from anywhere on home once the activity is open), `stop()`, `state()` → `{ phase, s, d, v, speed, t, boost, next, hits, missed, ms }` or null, `course()` (S-158a, module `sled`) |
 
 ## 18. In-page tests (`js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js`, `realm.js`, `tools.js`)
 
@@ -1781,10 +1807,15 @@ The `tools` suite (S-048, `js/debug/tests/tools.js`; CI runs it after `realm` in
 through the gate registry, `debug_float` over the debug realm `sandbox_gates`' gap, the movement-hook reset and the
 context-first tool pill.
 
+The `act-home` suite (S-158a, `js/debug/tests/act-home.js`; its own CI entry) rides the sled run with the real inputs:
+hidden before the ending, the careful bot against the recorded par, missed gates, each tier once, keyboard / pad / touch,
+every way a ride can end, through a house door (S-054) and back out to the one run, critters in the way, full lock into the trees, a ride along each edge of the snow, a last heart lost under the fade,
+quitting before a tier's beats, Motion comfort, the tray's pixels in first person, the board and the draw calls.
+
 CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`, one matrix
 entry each: `wp1`, `wp2:1/3`–`wp2:3/3`, `wp3`–`wp7`, `wp8:1/3`–`wp8:3/3`, `wp9`, `act1`, `story`, `journal` three
 times (ids `journal`; `journal-phone`, with `INPAGE_VIEWPORT=390x844`, which sets the browser viewport, default
-1280×720; `journal-noassets`, with `INPAGE_QUERY='noassets=all'`, appended to the page URL), `realm:1/2`–`realm:2/2`, and `core` = `smoke look
+1280×720; `journal-noassets`, with `INPAGE_QUERY='noassets=all'`, appended to the page URL), `realm:1/2`–`realm:2/2`, `tools` with `dungeons:1/2`, `dungeons:2/2`, `act-home`, and `core` = `smoke look
 feel-basic combat-basic interact-basic save-migrate`); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
 tables, save schema, the settings store, the dynamic-resolution controller against simulated displays, the service-worker
 registration and the PWA build checks), `tests/smoke.mjs` (headless Chromium with software WebGL: New Game, then Continue a valid, a

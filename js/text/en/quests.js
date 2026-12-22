@@ -36,4 +36,20 @@ export default {
   'ht.errand-ribbit.lead.n': 'Mayor Ribbit hung his lanterns all around the village.',
   'ht.errand-ribbit.return.n': 'The Mayor is bursting to croak about it.',
   'ht.errand-ribbit.return.a': 'Mayor Ribbit hopped back to the plaza. Talk to him there.',
+
+  // S-158a
+  'qt.act-sledding.title': 'Sledding with Frostbun',
+  'qt.act-sledding.short': 'Sled run',
+  'qt.act-sledding.ride': 'Ride Frostbun\'s tea tray down the sled run, through the flag gates.',
+  'qt.act-sledding.ride.obj': 'Ride the sled run',
+  'qt.act-sledding.board': 'Get Pip\'s time chalked up on the Sledding Times board.',
+  'qt.act-sledding.board.obj': 'Get on the Sledding Times board',
+  'qt.act-sledding.proud': 'Beat Frostbun\'s own time down the hill.',
+  'qt.act-sledding.proud.obj': 'Beat Frostbun\'s time',
+  'ht.act-sledding.ride.n': 'Somebody has put blue flags up outside Frostbun\'s arena.',
+  'ht.act-sledding.ride.a': 'The sled run starts at the post beside the way into Frostbun\'s arena, in the Peaks. Press {interact} there. A missed gate adds two seconds.',
+  'ht.act-sledding.board.n': 'Frostbun\'s own time is on the board on the plaza. Get close to it.',
+  'ht.act-sledding.board.a': 'Lean into the bends so you miss no gate, and press {dash} on the way down for a push.',
+  'ht.act-sledding.proud.n': 'He only ever pushes off once between two gates.',
+  'ht.act-sledding.proud.a': 'Go through all eight gates and press {dash} again as soon as each push fades.',
 };

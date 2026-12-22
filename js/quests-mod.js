@@ -3,7 +3,8 @@
 //     EV names exist) calls advance(S, { ...payload, type: <EV key>, payload }, talkCtx). Every moved quest emits EV.QUEST
 //     { id, step, done }; a finished one shows "✿ {title}" (main) or "✿ Side story done: {title}" (side) in the feed, its
 //     reward's item-get beats (game.itemBeats) and saves.
-//   start: every data main quest whose `start` holds starts on each EV.SAVE and onSession (EV.QUEST { id, step: 0 }).
+//   start: every data main quest whose `start` holds, and every activity with a `start` that holds (S-158a), starts on each
+//     EV.SAVE and onSession (EV.QUEST { id, step: 0 }; a feed line for the activity).
 //   G.debug.quest.list() → [{ id, n, step, done }]; set(id, step) a data quest's step (an integer, 'done', or null to
 //     clear) → the step, or false (unknown or adapter quest, bad step); advance(ev) → the QUEST results of an event (an
 //     EV key name or { type, ... }).
@@ -12,7 +13,7 @@
 //     rematch (data.js rematch.napOnLeave sets nap:<key>), so it is at its after spot when he comes back.
 import { EV } from './events.js';
 import { rematch } from './data.js';
-import { QUESTS, advance, quest, start, stepOf } from './quests.js';
+import { QUESTS, advance, quest, start, stepOf, targetPos } from './quests.js';
 import { t } from './text/index.js';
 
 /** the events that advance quests: EV key names (a quest step's `on`) */
@@ -53,13 +54,16 @@ export default {
     if (step !== null) g.events.emit(EV.QUEST, { id, step, done: step === 'done' });
     return step;
   },
-  /** start every data main quest whose start holds → the ids started */
+  /** start every data main quest whose start holds, and every activity whose own start does → the ids started */
   starts() {
     const g = this.game, S = g && g.S, out = [];
     if (!S) return out;
     for (const q of Object.values(QUESTS)) {
-      if (q.kind !== 'main' || q.adapter || !start(S, q.id, this.ctx())) continue;
+      // (an activity waits for its place: a test island may have none)
+      const place = () => targetPos(q.steps[0].target, { W: g.world, npcs: g.npcs });
+      if (!(q.kind === 'main' || (q.kind === 'activity' && q.start && place())) || q.adapter || !start(S, q.id, this.ctx())) continue;
       out.push(q.id);
+      if (q.kind === 'activity' && g.ui) g.ui.toast('✿ ' + t('ui.quest.new', { title: t(q.title) }));
       g.events.emit(EV.QUEST, { id: q.id, step: 0, done: false });
     }
     if (out.length && g.ui) g.ui.markersDirty = true;

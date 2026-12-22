@@ -2,13 +2,14 @@
 // never adds to the generator's lists, so the prints, W.walk and W.reach are the same with or without it. Items that
 // must block Pip declare `solid: { r, h? }` in their own record instead; attachPost(W) turns them into colliders after
 // generateWorld returns (main.js). Tests and the prints never call it.
-export const POST_LISTS = ['reasons', 'thorns'];
+export const POST_LISTS = ['reasons', 'thorns', 'courses'];
 /** the collider kind (world-collide.js COLLIDER_H) of a post-pass item kind; anything else is a 'post' (the scarf rock) */
-const POST_KIND = { thornvine: 'thornvine' };
+const POST_KIND = { thornvine: 'thornvine', sled: 'sledpost', sledboard: 'sledpost' };
 
 /** append a circle collider for every post-pass item with `solid`. An item with `solid.h` gets that height above the
  *  highest ground under its circle (a ring on a slope is as tall on its uphill side), else its kind's height. A gate
- *  that opens sets the collider's `active` to false (combat.js thornvine). Returns the colliders added. Calling it twice
+ *  that opens sets the collider's `active` to false (combat.js thornvine), a course's is active once its activity is
+ *  open (js/sled/sled.js). Returns the colliders added. Calling it twice
  *  adds nothing more */
 export function attachPost(W) {
   const added = [];

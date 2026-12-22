@@ -3,7 +3,7 @@
 //  Sections, in this order: Tools (the 10 slots of TOOL_ORDER as tiles: an owned tool shows its icon and name, an unowned
 //    slot a dashed leaf outline and no name), Key items (kind key and delivery, plus view items whose `show` holds: the
 //    carried Starseeds), Consumables (the potion view, always listed with its count; later buns), Upgrades (the sword
-//    view), Keepsakes worn (kind trim; the section shows only once one is owned, S-303).
+//    view), Keepsakes (kind trim, S-303, and an earned gift, S-158a; the section shows only once one is owned).
 //  Rows: the owned tools and every listed item; empty tool slots are not rows. Detail: a 128 px icon, the name, the desc,
 //    the stat line (its {n} is the count), and for an equippable tool the hint "Press {tool} to use it." with the
 //    Equipped chip or an Equip button. Picking an owned equippable tool (Enter / {interact} on it, a click or tap on its

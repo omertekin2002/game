@@ -7,6 +7,8 @@
 //    carrying a Starseed (carried>=1, or carried>=3), Ask the Tree's hintIf gives pedestal-placement advice instead of
 //    pointing at the guardians.
 //  errand-clover, errand-ribbit: started once S.errands[id] leaves 0; no compass target.
+//  act-sledding (S-158a): a data quest that starts by itself once the bloom has played; a step per tier (js/sled/sled.js
+//    sets the flags and pays the tiers, js/content/activities.js, so the quest itself rewards nothing).
 const hint = (q, s, answer) => [`ht.${q}.${s}.n`, answer || `ht.${q}.${s}.a`];
 
 export default [
@@ -40,6 +42,14 @@ export default [
       { id: 'return', text: 'qt.errand-ribbit.return', obj: 'qt.errand-ribbit.return.obj', short: 'qt.errand-ribbit.return.short',
         target: null, done: 'errand:ribbit=2', hint: hint('errand-ribbit', 'return') },
     ],
+    reward: [], set: [], journal: null,
+  },
+  {
+    id: 'act-sledding', n: 206, kind: 'activity', realm: 'home', title: 'qt.act-sledding.title', owner: 'frostbun', start: 'ending',
+    steps: ['ride', 'board', 'proud'].map((id, i) => ({
+      id, text: `qt.act-sledding.${id}`, obj: `qt.act-sledding.${id}.obj`, short: 'qt.act-sledding.short', target: { course: 'home:course-sled' },
+      done: 'flag:act.sled.t' + (i + 1), hint: hint('act-sledding', id),
+    })),
     reward: [], set: [], journal: null,
   },
 ];

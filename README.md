@@ -125,6 +125,20 @@ as soon as the song starts. It gives Nori a star-patterned mantle and unlocks a 
 their own sky chart on the map. Board Nori at the return dock to fly home with your village waypoint and Starseed
 progress unchanged.
 
+### Sledding with Frostbun
+
+After the ending, a post with a rack of tea trays stands outside Frostbun's arena in the Frostcap Peaks, and a Sledding
+Times board goes up on the plaza. **Use** the post to ride down through eight flag gates against Frostbun's time.
+
+| On the tray | Keyboard | Gamepad | Touch |
+| --- | --- | --- | --- |
+| Steer | A / D | Left stick | Floating stick |
+| Push off (as often as you like) | Shift | B | Boost |
+| Hop off | E | Y | Off |
+
+A missed gate adds two seconds. Your best time and the three rewards are saved; hopping off or quitting half-way costs
+nothing. The post at the bottom takes Pip back to the top.
+
 ### Sprout Village market
 
 Two finches keep stalls beside the plaza. Fig gives Pip a sunpear once per in-game day, which restores one heart. If
@@ -212,10 +226,10 @@ stay within their size limits, atlas JSON cells fit their images, realm tags mat
 a fallback in `js/realms/fallbacks.js`.
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
-(`.github/workflows/ci.yml`) runs 8 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
-only): `unit`, `e2e` (`smoke`, `opening` and `skyride`), `pwa`, `playthrough`, and 4 grouped `inpage` jobs (`core-wp1-wp3-wp8-wp9-act1`
+(`.github/workflows/ci.yml`) runs 12 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
+only): `unit`, `e2e` (`smoke`, `opening` and `skyride`), `pwa`, `playthrough`, and 8 grouped `inpage` jobs (`core-wp1-wp3-wp8-wp9-act1`
 in two pages, `wp4-wp7`, `story-bosses-species-journal` plus `journal-layout` once more at `390x844` with
-`?noassets=all`, and `realm`); heavy suites stay out of CI. The push of a PR's merge commit to `main` runs only `unit`
+`?noassets=all`, `realm` in two shards, `tools` with `dungeons` in two shards, and `act-home`); heavy suites stay out of CI. The push of a PR's merge commit to `main` runs only `unit`
 (the PR's run covered the merge); Playwright's Chromium is cached between runs.
 
 Chapters (`tests/chapter.mjs`, S-030): each chapter is a spec in `tests/fixtures/chapters/<id>.json` (`id`, `start` (a
@@ -271,7 +285,8 @@ await G.debug.test.run('wp6')       // one suite
 await G.debug.test.list()           // suite names, test counts, which are heavy
 ```
 
-`'all'` runs `smoke`, `look`, `feel-basic`, `save-migrate`, `wp1` … `wp9`, `act1`, `story`, `journal`, `realm`, `species` and `bosses`. Heavy /
+`'all'` runs `smoke`, `look`, `feel-basic`, `save-migrate`, `wp1` … `wp9`, `act1`, `story`, `journal`, `realm`, `species`, `bosses`,
+`tools`, `dungeons` and `act-home`. Heavy /
 opt-in suites run only by name: `journal-layout`, `wp1-heavy`, `wp2-heavy`, `wp3-heavy`, `wp4-matrix`, `wp5-heavy`,
 `wp6-heavy`, `wp7-hitch` (first thing in a fresh page), `wp7-sweep`, `wp8-perf`, `wp9-heavy`, `bosses-perf`; the GPU
 ones are meant for a 1920×1080 window. The tests restore your save and settings when they finish. A few timing checks

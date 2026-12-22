@@ -67,6 +67,8 @@ export const FLAGS = [
   { pattern: 'ladder:*', kind: 'family', setBy: 'ch20', doc: 'that land\'s light freed on the Ladder of Lights' },
   { pattern: 'mem:*:*', kind: 'family', setBy: 'memory lines, S-012', doc: 'that villager\'s memory line for that act was shown' },
   { pattern: 'stoneHeld:*', kind: 'family', setBy: 'ch15-17 Warden', doc: 'Pip carries that Stair Stone (story.md: cleared when set)', rewritable: true },
+  // activity tiers (S-158a; js/content/activities.js): each paid once
+  ...n('act.sled.t', 1, 3).map((key) => ({ key, kind: 'family', setBy: 'Sledding with Frostbun, S-158a', doc: 'that Sledding tier was earned and paid' })),
   // knot:<n> is not stored (systems.md#flags): its count condition is the knot
 
   // ---- counters, toggles and choices
@@ -79,6 +81,8 @@ export const FLAGS = [
   { key: 'tide:home', kind: 'toggle', setBy: 'Tide Bell', doc: '0 low, 1 high', rewritable: true, absent: 1 },
   { key: 'track', kind: 'choice', setBy: 'the journal', doc: 'the pinned quest\'s n; 0 = none', rewritable: true },
   { key: 'equip', kind: 'choice', setBy: 'js/items.js equip, S-035a', doc: 'the equipped tool\'s number 1-10 (items.js TOOL_ORDER); unset = none', rewritable: true },
+  { key: 'act.sled.best', kind: 'choice', setBy: 'js/sled/sled.js, S-158a', doc: 'Pip\'s best time down the sled run (ms); only a faster one replaces it', rewritable: true },
+  { key: 'act.sled.told', kind: 'counter', setBy: 'js/sled/sled.js, S-158a', doc: 'Sledding tiers whose beats (the plaque held up, Frostbun\'s word) have been shown, 0-3' },
   { key: 'planting', kind: 'choice', setBy: 'ss-53', doc: 'where Wenna\'s new seed was planted, 1-4' },
   // the three phrases of the 13th letter: story.md spells it letter:<n>, systems.md letter.<n>. steps/M30-M33.md R2
   // settles it for systems' letter.<n>; the step that ships the letter drops letter:<n>

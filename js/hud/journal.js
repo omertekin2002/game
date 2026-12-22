@@ -31,7 +31,7 @@
 //    has one). The level lives in ASKED, in memory only, per save object and keyed by <questId>:<step>: it survives
 //    redraws, resets when the step changes or a new game / a load replaces the save, and is never saved or counted. Asking writes nothing to the save.
 import { G, spriteUrl } from '../core.js';
-import { NPCS } from '../data.js';
+import { BOSSES, NPCS } from '../data.js';
 import { act } from '../cond.js';
 import { JOURNAL_SECTIONS, doneSteps, journalQuests, setTracked, stepVars, targetPos, tracked } from '../quests.js';
 import { HINT_VOICES, askCtx, askHint } from '../hints.js';
@@ -60,10 +60,11 @@ export const journalTabs = () => TABS.slice();
 
 /** a realm's display name for the journal's realm chip (ui.realm.<id>, else the id) */
 export const REALM_TEXT = (r) => (has('ui.realm.' + r) ? t('ui.realm.' + r) : r);
-/** a quest owner's portrait: the NPC's sprite (data.js NPCS key, else npc_<id>), else a cream disc with the initial */
+/** a quest owner's portrait: the NPC's sprite (data.js NPCS key, else a Catcher's by his cast id, S-158a, else npc_<id>),
+ *  else a cream disc with the initial */
 function portrait(owner) {
   if (!owner) return '<span class="jpor nop"></span>';
-  const npc = NPCS.find((n) => n.id === owner), name = npc ? npc.name : owner;
+  const npc = NPCS.find((n) => n.id === owner) || Object.values(BOSSES).find((b) => b.name.toLowerCase().split(' ').includes(owner)), name = npc ? npc.name : owner;
   const ini = esc((String(name).split(' ').pop() || '?')[0].toUpperCase());
   const u = (npc && spriteUrl(npc.key)) || spriteUrl('npc_' + owner);
   return u ? `<span class="jpor"><img src="${u}" alt="" draggable="false" onerror="this.parentNode.classList.add('nop');this.remove()"><b>${ini}</b></span>`

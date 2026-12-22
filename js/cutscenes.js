@@ -501,7 +501,7 @@ export const SceneMixin = {
     const pl = this.player, ui = this.ui, f = this.fight, S = this.S;
     const near = this.enemies.some((e) => e.alive && !e.removed && len2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < SC.calmR);
     const calm = !(f && f.phase !== 'won') && !ui.dlg && !ui.shop && !(ui.menu && ui.menu !== ignoreMenu) && pl.grounded !== false &&
-      pl.state !== 'dizzy' && pl.state !== 'item' && pl.state !== 'frozen' && !near && !this.trans && !this.cutscene;
+      pl.state !== 'dizzy' && pl.state !== 'item' && pl.state !== 'frozen' && pl.state !== 'sled' && !near && !this.trans && !this.cutscene;
     const W = this.world, realm = (W && W.realm) || 'home';
     const ri = W && typeof W.regionAt === 'function' ? W.regionAt(pl.pos.x, pl.pos.z) : this.curRegion;
     const R = W && W.regions && W.regions[ri];

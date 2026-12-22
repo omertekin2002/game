@@ -119,6 +119,7 @@ export const FALLBACKS = {
   'billboards.decal_snow_cradle': MESH,        // S-004: the lathe disc colour
   'billboards.tree_blossom_cluster': 'F-canvas:three overlapping #f6c6d8 circles with #fff1e6 centres (js/scatter.js blossomFallback)',   // S-009
   'billboards.card_fx_torchflame': 'F-canvas:six frames of two layered teardrops #f2b45a / #ffe9a8 (js/props-interior.js flameStrip)',   // S-051
+  'billboards.prop_sled_board': 'F-canvas:a framed slate with a chalk bunny (js/sled/models.js frame)',   // S-158a
   'billboards.decal_plate': MESH,              // S-051: the code plate's spiral inlay (js/props-interior.js plateParts)
 
   // ---------------------------------------------------------------- models (all code-built without their GLB)
@@ -143,6 +144,8 @@ export const FALLBACKS = {
   'models.reason_spyglass': MESH,
   'models.reason_scarf': MESH,
   'models.reason_cradle': MESH,
+  'models.prop_tea_tray': MESH,                   // S-158a (js/sled/models.js trayGeo)
+  'models.prop_sled_flag': MESH,                  // S-158a (js/sled/models.js flagGeo)
   'models.tree_bough': MESH,                   // S-009 (js/scatter.js buildBoughs)
   'models.heal_glowmoss': MESH,                // S-011 (js/props.js healMossModel)
   'models.heal_spring': MESH,                  // S-011 (js/props.js healSpringModel)

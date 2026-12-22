@@ -48,7 +48,8 @@ export const SpawnMixin = {
   updateSpawning(dt) {
     const pl = this.player;
     this.spawnT -= dt;
-    if (this.spawnT <= 0 && this.playing && !this.fight) { this.spawnT = 1.3; trySpawnEnemy(this); }
+    // (nothing spawns while Pip rides the tea tray, S-158a)
+    if (this.spawnT <= 0 && this.playing && !this.fight && !this.sled?.run) { this.spawnT = 1.3; trySpawnEnemy(this); }
     for (const e of this.enemies) {
       if (e.minion || e.homeRoom != null) continue;   // S-052b: a dungeon wave's enemy stays until it poofs
       const d = len2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z);

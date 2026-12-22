@@ -138,6 +138,7 @@ describe('the journal\'s Items tab (S-037b)', () => {
     expect(ITEM_SECTIONS).toEqual(['tools', 'key', 'consumables', 'upgrades', 'keepsakes']);
     expect(['lantern', 'potion', 'sword', 'seed_woods'].map((id) => sectionOf(item(id)))).toEqual(['tools', 'consumables', 'upgrades', 'key']);
     expect(['key', 'delivery', 'consumable', 'upgrade', 'trim', 'furnishing'].map((kind) => sectionOf({ kind }))).toEqual(['key', 'key', 'consumables', 'upgrades', 'keepsakes', null]);
+    expect([sectionOf({ kind: 'furnishing', gift: true }), sectionOf(item('nook_gift_sled_plaque')), sectionOf(item('tea_tray'))]).toEqual(['keepsakes', 'keepsakes', 'key']);   // an earned gift (S-158a)
     expect(sectionOf(null)).toBe(null);
   });
   test('a fresh save: ten empty tool slots, the potion (0 carried) and the sword; no seed', () => {

@@ -1847,7 +1847,7 @@ that goes wrong simply ends and can be started again at once. During any timed r
 | [act-fishing](#act-fishing) | Fishing | Nell Pelliwick | 18 spots, 24 species | `flag:wennaAwake` | S-206, S-207 + per land |
 | [act-regatta](#act-regatta) | Duck Regatta | the Quackenbushes | home village pond | `bloom` | S-136 |
 | [act-spore-rally](#act-spore-rally) | Spore Rally | Grumble Shroom | Grumble Shroom's Hollow | `bloom` | S-158 |
-| [act-sledding](#act-sledding) | Sledding | Frostbun | Frostcap Peaks | `bloom` | S-158 |
+| [act-sledding](#act-sledding) | Sledding | Frostbun | Frostcap Peaks | `bloom` | S-158a |
 | [act-juggling](#act-juggling) | Gloop's Juggling | Old Gloop | Archwater, the Moon Pool | `boss:gloop` | S-133 |
 | [act-harvest-cut](#act-harvest-cut) | Harvest Cut | Lady Honksworth | Threemills, Tumble Hill | `boss:honksworth` | S-154 |
 | [act-lagoon-lights](#act-lagoon-lights) | Lagoon Lights | the Wicklings (Flick) | Duskwick lagoon | `flag:ch8` | S-133 |
@@ -2013,20 +2013,25 @@ Lines: `grumble.spore.1` "Keep it up. Don't let it land. If it lands, you lose. 
 <a id="act-sledding"></a>
 ### act-sledding Sledding
 
-**Owner** [Frostbun](./cast.md#catchers) · **Verbs** roll · **Save** flag `act.sled.best` (ms) · **Build** S-158
+**Owner** [Frostbun](./cast.md#catchers) · **Verbs** roll · **Save** flags `act.sled.best` (ms), `act.sled.t1`-`t3`, `act.sled.told` · **Build** S-158a
 
-Rules: a marked **sled run** (a 280 m snow strip with blue flag poles) from the snowfield below Frostbun's Summit down
-toward the Peaks bridge; post-pass `placeSledRun` ([§12](#passes-needed)). Talk to Frostbun at the top: she lends a
-tea-tray (shown under Pip in third person; in first person the view lowers 0.3 m). On the run, Roll has no cooldown,
-chains, and moves at 1.5× roll speed; steering is the move stick. Eight flag gates (pass between the poles; a missed
-gate adds 2 s). The run ends at the bottom post.
+Rules: a marked **sled run** (`home:course-sled`, geometry in [atlas-home.md#courses](./atlas-home.md#courses): 120 m, eight
+blue flag gates) from the mouth of Frostbun's arena down the Peaks to the north-east beach. `[E] Use · Sled run` at the
+start post: Frostbun mumbles from his nap, he lends a tea tray (`tea_tray`, a key item, kept) and a 3-2-1 chime starts
+the clock (`m:ss.t`, top centre). The ride is one long roll that nothing can bump: speed by the slope (4 m/s² × the
+downhill slope, 4-11 m/s), the move stick steers ±6 m/s, bends slide the tray outward, and each **Roll** is a 0.4 s push
+at top speed with no cooldown. More than 3 m past the strip's edge a soft wall pushes Pip back. Eight flag gates (pass
+between the poles, 2.4 m apart); a missed gate plinks, its flags droop and it adds 2 s. The tray shows under Pip in third
+person; in first person the view lowers 0.3 m and the tray's rim shows at the foot of the screen. **Use** hops off. The
+run ends at the finish post, which also takes Pip back to the top (`[E] Use · Back to the top`). A **Sledding Times**
+chalkboard on the plaza (`home:sled-board`) shows Frostbun's time, the par.
 
 Tiers: **finish under par × 1.4** 80 gems; **under par × 1.15** Pip's time is chalked on the **Sledding Times** board
-on the plaza under Frostbun's; **under par × 1.0** a **sled plaque** for Pip's Nook with his best time burnt in (gift
-`nook_gift_sled_plaque`) and a word from Frostbun.
+on the plaza under Frostbun's; **under par × 1.0** a **sled plaque** for Pip's Nook with his best time on it (gift
+`nook_gift_sled_plaque`; in the journal's Items tab under Keepsakes until S-302a) and a word from Frostbun.
 
-Lines: `frostbun.sled.1` "Tray. Hill. Down. ...That's all of it." · `frostbun.sled.2` (top tier) "Fast. Faster than me.
-Hmph. ...Proud."
+Lines: `home.frostbun.sled.1` "Tray. Hill. Down. ...That's all of it." · `home.frostbun.sled.2` (top tier) "Fast. Faster
+than me. Brrr-rrr... proud." ("Hmph" is Grumble Shroom's marker.)
 
 <a id="act-juggling"></a>
 ### act-juggling Gloop's Juggling
@@ -2494,7 +2499,7 @@ Props in other lands go in that land's finds or side-story post-pass ([atlas-isl
 |---|---|---|---|---|
 | `placeSproutTrail` | S-114 | the Meadow pond (−94.1, −29.2) | 6 golden sprouts spaced 12-25 m apart leading from the windmill (−108.1, −6.6) to the pond; the bare patch; the 7 grove rings (S-193 adds their saplings by flag) | `ss01` started; grove at `ss01.done` |
 | `placeRegatta` | S-136 | the village pond (−13, 25) | 6 floating gates round the pond and bank; the start buoy | `bloom` |
-| `placeSledRun` | S-158 | the snowfield below Frostbun's Summit (114, −19), heading west-south-west | 280 m run strip (a ground decal and a speed-boost surface tag, no collider change), 8 gate pairs, top and bottom posts, the Sledding Times board on the plaza | `bloom` |
+| `placeCourses` (atlas-home row 11; was `placeSledRun` here) | S-158a | the mouth of Frostbun's arena | the 120 m sled run (a ground decal and a `sled` surface tag, no collider change), 8 gate pairs, the start and finish posts, the Sledding Times board on the plaza | `bloom` |
 | `placeDashHome` | S-112 | the plaza signpost (4, 17.5) | the Dash post and 10 rings to the Meadow Windmill along paths and meadow | `bloom` |
 | `placeSlowWalk` | S-172 | the four landmarks | 4 spiral-shell markers (one per landmark, 3 m off its main path) and Shellby's waypoints (walkable path points, 6-10 per leg) | per leg done |
 | `placeLetterboxes` | S-215 | the six home destinations of [ss-34](#ss-34) | 6 letterbox posts, 2-4 m from each landmark's path side | per delivery |
@@ -2552,6 +2557,19 @@ CANON leaves these open; this file decides them. A later owner call or a CANON e
     journal credits him as owner.
 20. **Conditions and flag names** in §3 and the `ssNN.*` flag scheme are this file's; systems.md's dictionary wins on
     spelling.
+21. **Sledding speeds** (2026-12-22, S-158a). "Roll × 1.5" (19.5 m/s) is faster than the ride's own cap of 11 m/s, so it
+    would have made every ride the same: the slope sets the speed (4-11 m/s) and a **Roll** press is the push at that top
+    speed. Bends slide the tray outward (speed² × bend × 0.3 s, at most 4.5 m/s, less than Pip can steer), so the gates
+    have to be steered for. **The par** is the time of the careful bot (`js/sled/ride.js careful`: the middle of every
+    gate, one push out of each), ridden on the course when it is placed: 14.3 s on the shipped island. Pushing off again
+    as each push fades takes 11.1 s, so the top tier leaves room for a missed gate.
+22. **Sledding restarts in place** (2026-12-22, S-158a; [charter.md](./charter.md) N10): the finish post lifts Pip back to
+    the top. After the first ride his line shows as a caption over the 3-2-1, not as a box to press through.
+23. **An activity's quest starts by itself** once its `start` holds (2026-12-22, S-158a), with a feed line ("New in the
+    Field Notes: ..."), so the journal is where players learn it is there; a quest with no `start` waits for its giver.
+24. **A tier's beats are never lost** (2026-12-22, S-158a). A tier is saved as Pip crosses the line, a second before the
+    plaque is held up and Frostbun says his word. `act.sled.told` counts the tiers whose beats were shown, and a player who
+    quit in between gets the rest at the next calm moment on the island.
 
 <a id="cross-anchors"></a>
 ## 14. Anchors this file links in other bible files

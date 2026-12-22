@@ -22,6 +22,7 @@ const BTN = [
 const VERB_ICON = { npc: 'icon_talk', shop: 'icon_shop', chest: 'icon_chest', sign: 'act_use', pedestal: 'icon_tree' };
 const SKIP = { kind: 'harp', verb: 'Skip' };
 const LAND = { kind: 'skybell', verb: 'Land' };
+const HOP_OFF = { kind: 'sled', verb: 'Off' };   // S-158a
 const url = (k) => (k ? Assets.url('ui', k) || Assets.url('sprites', k) : null);
 const icon = (k, label) => { const u = url(k); return `${u ? `<img src="${u}" alt="" draggable="false" onerror="this.parentNode.classList.add('noimg');this.remove()">` : ''}<span class="tl">${label}</span>`; };
 
@@ -131,7 +132,13 @@ export const TouchMixin = {
     this.touchMode = mode;
     this.setTouchVisible(mode === 'play');
     if (mode !== 'play' || !this.touchVisible) return;
-    const g = G.game, flying = !!g?.skyride?.flight, tg = flying ? LAND : g?.cloudbell?.concert ? SKIP : g && g.target;
+    const g = G.game, flying = !!g?.skyride?.flight, sled = !!g?.sled?.run, tg = flying ? LAND : sled ? HOP_OFF : g?.cloudbell?.concert ? SKIP : g && g.target;
+    if (this.sledding !== sled) {
+      this.sledding = sled;
+      const b = this.touchRoot.querySelector('.tb.roll');
+      b.querySelector('.tl').textContent = sled ? 'Boost' : 'Roll';
+      b.setAttribute('aria-label', sled ? 'Boost' : 'Roll');
+    }
     if (this.flying !== flying) {
       this.flying = flying;
       this.jumpBtn.querySelector('.tl').textContent = flying ? 'Boost' : 'Hop';

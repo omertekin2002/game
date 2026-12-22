@@ -416,7 +416,7 @@ const vm = {
     this.visible = false;
     const inPlay = g.state === 'play' && !ui.menu && !ui.shop;
     this.ph = this.stride.at(alpha);                          // the stride phase at this frame (interpolated, never backwards)
-    this.boots.update(pl, v, inPlay && !v.bodyOut && v.mode === 'fp' && v.shotW <= 0.02, dt, this.ph);
+    this.boots.update(pl, v, inPlay && !v.bodyOut && v.mode === 'fp' && v.shotW <= 0.02 && pl.state !== 'sled', dt, this.ph);
     if (!inPlay) return;
     this.corsage(worn(g.S));
     // own monotonic render clock (game.time is reset by the test harness; event stamps must never run backwards)
@@ -424,7 +424,7 @@ const vm = {
     const frozen = g.clock.hitStopT > 0 || g.clock.frozenFrame, now = this.now;
     const settings = g.settings, calm = !!settings.get('reduceMotion'), motion = calm ? 0 : clamp(settings.get('headBob') ?? 1, 0, 1);
     // hidden / lowered: TP (out over the first 0.15 s of the switch), shots
-    const want = Math.max(clamp(v.blend / 0.43, 0, 1), clamp(v.shotW * 2, 0, 1));
+    const want = pl.state === 'sled' ? 1 : Math.max(clamp(v.blend / 0.43, 0, 1), clamp(v.shotW * 2, 0, 1));   // (sledding: both hands hold the tray)
     this.low = want >= this.low ? Math.min(want, this.low + dt / T.hideT) : damp(this.low, want, 12, dt);
     this.updateMapping();
     this.checkTouch();

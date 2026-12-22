@@ -97,6 +97,11 @@ export const TargetingMixin = {
     if (bell && S?.introDone && !this.fight && !pl.frozen && pl.grounded && Math.abs(pl.pos.x - bell.x) < 4 && Math.abs(pl.pos.z - bell.z) < 4) {
       cand(out, bell, 'skybell', bell.x, bell.y + 1.26, bell.z, 0.75, 2.3, bell.x, bell.y, bell.z, 2.4);
     }
+    // the sled run's start and finish posts and the Sledding Times board (S-158a; none before the ending or mid-run)
+    if (this.sled && !this.fight && pl.grounded) for (const s of this.sled.spots) {
+      if (Math.abs(s.x - pl.pos.x) > 5 || Math.abs(s.z - pl.pos.z) > 5) continue;
+      cand(out, s, 'sled', s.x, s.y + s.h, s.z, s.R, 1.7, s.x, s.y, s.z, s.h + 0.35);
+    }
     // use portals (S-026, W.portals how 'use'): offered while open or locked (js/portals.js portalState). One standing on
     // an interactable (the well, a door) takes its place, aim and reach; while hidden, that interactable is as shipped.
     // A house door's (S-054, DOOR_PORTALS) also waits until the door has said its line (flag seen:door:<n>)
@@ -276,6 +281,7 @@ export const TargetingMixin = {
     else if (isBoss(o)) { t.verb = o.sat ? 'Talk' : (o.def && o.def.rematch && o.def.rematch.verb) || VERB.guardian; t.name = o.name; }   // 'Wake · Grumble Shroom' napping (def.rematch.verb), 'Talk · Grumble Shroom' sat
     else if (t.kind === 'reason') { const r = reasonFor(o); t.verb = 'Look'; t.name = (r && r.name) || 'Something'; }   // 'Look · Night-lights'
     else if (t.kind === 'portal') { t.verb = o.verb || 'Enter'; t.name = o.name || 'Somewhere'; }   // 'Enter · Puddle's Grotto'
+    else if (t.kind === 'sled') { t.verb = o.verb; t.name = o.name; }   // 'Use · Sled run' (S-158a)
     else if (t.kind === 'skybell') { t.verb = 'Ride'; t.name = 'Nori the sky ray'; }
     else if (t.kind === 'market') {
       t.verb = o.kind === 'flowers' ? 'Try on' : 'Snack';

@@ -1277,3 +1277,27 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
   #fitting .fit-turn { bottom: 0; }
   #fitting p { margin-bottom: .48em; min-height: 2.36em; }
 }
+
+/* Sledding with Frostbun (S-158a, js/sled/hud.js): the clock at the top centre; the adventure HUD steps aside for it,
+   all but the feed. */
+#ui.sledding #hud > :not(#sledhud), #ui.sledding :is(#crosshair, #prompt) { visibility: hidden; }
+#ui.sledding #feed { visibility: visible; }
+#sledhud { position: absolute; pointer-events: none; inset: calc(var(--st) + 2.4vh) var(--sr) calc(var(--sb) + 3vh) var(--sl); text-align: center; font-size: clamp(16px, 1.5vw, 22px); }
+#sledhud[hidden] { display: none; }
+.sled-clock { display: inline-block; min-width: 7.4em; padding: 0.3em 1.1em 0.5em; border-radius: 1.4em; color: var(--ink); background: linear-gradient(#fffdf6, #e9f4fb); border: 0.16em solid #3d6fb5; box-shadow: 0 0 0 2px #f7f7f0, 0 0.24em 0 #1f3d6b66; }
+.sled-clock b { display: block; font-size: 1.95em; line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+.sled-pips { display: flex; justify-content: center; gap: 0.34em; }
+.sled-pips i { width: 0.5em; height: 0.5em; border-radius: 50%; background: #c9dcea; border: 1px solid #7d9cba; }
+.sled-pips .next { background: #fff; border-color: #3d6fb5; transform: scale(1.3); }
+.sled-pips .hit { background: #3d6fb5; border-color: #2a4f86; }
+.sled-pips .miss { height: 0.2em; margin-top: 0.15em; border: 0; border-radius: 3px; background: #d2603f; }
+.sled-call { margin-top: 0.5em; color: #fffdf6; font-weight: 700; font-size: 1.9em; line-height: 1.1; text-shadow: 0 2px 2px #1f3d6b, 1px 0 2px #1f3d6b, -1px 0 2px #1f3d6b, 0 -1px 2px #1f3d6b; opacity: 0; transition: opacity 0.2s; }
+.sled-call.show { opacity: 1; }
+.sled-call.late { color: #ffd2bf; }
+#ui.sledding #touch .tb:not(.roll, .use, .pause), #ui.sledding #touch :is(.roll, .use) img { display: none; }
+#ui.sledding #touch .cluster .tb :is(.tl) { display: block; position: static; font-size: 15px; text-transform: none; letter-spacing: normal; }
+#ui.sledding #touch .tb.roll { right: 18px; bottom: 22px; width: 78px; height: 78px; background: #d7ecfb; }
+#ui.sledding #touch .tb.use { right: 25px; bottom: 114px; width: 62px; height: 62px; background: #fff8e7; }
+#ui.lay-port #sledhud { font-size: clamp(13px, 4vw, 17px); top: calc(12px + var(--st)); }
+#ui.lay-port #sledhud .ride-keys { bottom: 40vh; }
+#ui.lay-land #sledhud { font-size: 13px; }

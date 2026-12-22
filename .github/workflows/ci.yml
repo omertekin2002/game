@@ -110,7 +110,7 @@ jobs:
           if-no-files-found: ignore
 
   inpage:
-    # the in-page suites (js/debug/tests.js, js/debug/tests/wpN.js) in six jobs, each one Playwright install; `then`
+    # the in-page suites (js/debug/tests.js, js/debug/tests/wpN.js) in eight jobs, each one Playwright install; `then`
     # runs more suites in the same job but in a fresh page (and even when the first run failed). The compact
     # journal-layout suite runs once more in the story job, on a portrait phone with no art (390x844 and ?noassets=all
     # in one run: each differs from the desktop run with art in what it covers)
@@ -127,7 +127,9 @@ jobs:
           - { id: story-bosses-species-journal, args: 'story bosses species journal journal-layout' }
           - { id: realm-1, args: 'realm:1/2' }
           - { id: realm-2, args: 'realm:2/2' }
-          - { id: tools-dungeons, args: 'tools dungeons' }
+          - { id: tools-dungeons-1, args: 'tools dungeons:1/2' }
+          - { id: dungeons-2, args: 'dungeons:2/2' }
+          - { id: act-home, args: 'act-home' }
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2

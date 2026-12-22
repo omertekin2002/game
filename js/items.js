@@ -64,6 +64,8 @@ addItems([
   // two levels: itemText gives level 2 its `.2` ids
   { id: 'sword', kind: 'view', stat: txt('sword', 'stat'), icon: 'ui_icons:sword_shiny', view: 'swordLevel', stack: 2 },
   seed('seed_woods', 'seed_forest'), seed('seed_peaks', 'seed_frost'), seed('seed_shores', 'seed_sea'),
+  { id: 'tea_tray', kind: 'key' },   // S-158a: Frostbun's, for the sled run; kept
+  { id: 'nook_gift_sled_plaque', kind: 'furnishing', stack: 1, beat: true, gift: true },   // S-158a: for the Nook's trophy stand (S-302a)
 ]);
 
 /** the registry entry of id, or null */
@@ -140,7 +142,8 @@ export function owned(S) {
 /** the journal's Items tab sections, in order (S-037b, js/hud/journal-items.js) */
 export const ITEM_SECTIONS = ['tools', 'key', 'consumables', 'upgrades', 'keepsakes'];
 const VIEW_SECTION = { potions: 'consumables', swordLevel: 'upgrades', seeds: 'key' };
-/** the Items tab section of a registry entry, or null (not listed there: furnishings) */
+/** the Items tab section of a registry entry, or null (not listed there: furnishings, but an earned gift is, under
+ *  Keepsakes, until the Nook shows it: S-158a, S-302a) */
 export function sectionOf(it) {
   if (!it) return null;
   switch (it.kind) {
@@ -149,6 +152,7 @@ export function sectionOf(it) {
     case 'consumable': return 'consumables';
     case 'upgrade': return 'upgrades';
     case 'trim': return 'keepsakes';
+    case 'furnishing': return it.gift ? 'keepsakes' : null;
     case 'view': return VIEW_SECTION[it.view] || 'key';
     default: return null;
   }

@@ -4,6 +4,16 @@ Dated close-out entries, newest first: the steps a milestone closed, its measure
 save size), its hours and its test results. Each `chore: close Mxx` and `perf: checkpoint n` step appends one entry in
 the format of [bible/charter.md#progress-template](bible/charter.md#progress-template).
 
+## 2026-12-22 · S-158a Sledding: views over the main-pass target (M07 still open)
+
+- Main-pass calls on a bloomed island with the sled run drawn (`INPAGE_GPU=1`, 1280 × 720, noon, no critters, eight
+  directions per place; without the run in brackets): FP `arena-peaks` W 203 (200), FP on the run at 55 m facing NW 204
+  (202), TP at 40 m 205 (203) and at 55 m 202 (200). The target is 200. Every total is at most 234 (300).
+- Done, in the order of charter #budgets-over: (1) cull: each half shows only from 40 m, its strip, flags and post each
+  only while the camera faces them, ink lines within 8 m; the run adds 2 calls to these views and 3 in the arena. (2)
+  The flags are instanced, eight to a half. What is left is the strip, the flags and the post, one call each.
+  The next checkpoint should take a few calls off the Peaks themselves: these views stand at 200-203 without the run.
+
 ## 2026-12-12 · M06 Combat frameworks: archetypes, bosses, bestiary closed; perf checkpoint 1 (S-040 - S-047)
 
 - Steps: S-040 #164 (PR #165), S-041 #166 (PR #167), S-042 #169 (PR #170), S-043 #171 (PR #172), S-044 #173

@@ -62,6 +62,7 @@ export class Player {
     this.r = CFG.playerR;
     // vertical (contract C2): vy, grounded, alt (getter), sprint; EV.JUMP / EV.LAND
     this.vy = 0; this.grounded = true; this.jumpHeld = false; this.sprint = false;
+    this.ride = { x: 0, z: 0, yaw: 0 };   // state 'sled' (S-158a): the velocity and the way down, written each step by js/sled/sled.js
     this.mods = { ...MOD_DEFAULTS };   // S-048 movement hooks (js/abilities-mod.js resets and fills them each step)
     this.coyoteT = 0; this.airT = 0; this.jumping = false; this.cutDone = false; this.airCap = TM.airCap;
     this.groundY = 0; this.standOn = null; this.surface = 'grass'; this.landImpact = 0;
@@ -140,7 +141,7 @@ export class Player {
   get attacking() { return this.state === 'attack'; }
   /** inside this swing's hit window (A/B 36–186 ms, C 80–200 ms) */
   get attackActive() { const w = this.combo === 'C' ? TC.winC : TC.winAB; return this.state === 'attack' && this.attackT > w[0] && this.attackT < w[1]; }
-  get invulnerable() { return this.iframes > 0 || this.state === 'dash' || this.state === 'dizzy'; }
+  get invulnerable() { return this.iframes > 0 || this.state === 'dash' || this.state === 'sled' || this.state === 'dizzy'; }
 
   /** ground for the feet here: terrain / one-way deck / standable top (W.groundFor); water is waded at −0.25 */
   groundAt(x, z, feetY) {
@@ -242,6 +243,11 @@ export class Player {
             this.vel.set(this.dashDir.x * TM.sprint, this.dashDir.y * TM.sprint);
           } else this.vel.multiplyScalar(0.45);
         }
+        break;
+      }
+      case 'sled': {   // riding Frostbun's tea tray: one long roll down the run
+        this.vel.set(this.ride.x, this.ride.z);
+        if (!fp) this.facing = dampAngle(this.facing, this.ride.yaw, 12, dt);
         break;
       }
       case 'hurt': {

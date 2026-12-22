@@ -103,6 +103,7 @@ window.ASSET_MANIFEST = {
     tree_blossom_cluster: { src: 'assets/sprites/tree_blossom_cluster.webp', deferred: true },   // S-009: the blossom card of the Great Tree's seed boughs
     card_fx_torchflame: { src: 'assets/sprites/card_fx_torchflame.webp', frames: 6, fps: 10 },   // S-051: the torch flame, six 128 × 256 frames in a row
     decal_plate: { src: 'assets/sprites/decal_plate.webp' },   // S-051: the pressure plate's top (seen from above)
+    // prop_sled_board: { src: 'assets/sprites/prop_sled_board.webp' },   // S-158a: the painted slate of the Sledding Times board; fallback: drawn (js/sled/models.js)
   },
   models: {
     hero: { src: 'assets/models/hero.glb', height: 1.0 },
@@ -127,6 +128,9 @@ window.ASSET_MANIFEST = {
     // reason_spyglass: { src: 'assets/models/reason_spyglass.glb', height: 0.7 },
     // reason_scarf: { src: 'assets/models/reason_scarf.glb', height: 0.45 },
     // reason_cradle: { src: 'assets/models/reason_cradle.glb', height: 0.25 },
+    // S-158a the sled run (code-built in js/sled/models.js until a GLB from the ART BRIEF lands here):
+    // prop_tea_tray: { src: 'assets/models/prop_tea_tray.glb', height: 0.09 },
+    // prop_sled_flag: { src: 'assets/models/prop_sled_flag.glb', height: 1.8 },
     // S-009 seed bough (code-built in js/scatter.js buildBoughs until a GLB from the ART BRIEF lands here):
     // tree_bough: { src: 'assets/models/tree_bough.glb', height: 3.6 },
     // S-011 healed states (code-built in js/props.js healMossModel / healSpringModel until a GLB from the ART BRIEF in

@@ -9,6 +9,8 @@ import { WorldCollide, shapeDist, TERRAIN_BASE, CellGrid } from './world-collide
 import { SIZE } from './world-const.js';   // the home island's grid size: the default when no dims.size is given
 import { HOUSE_DRESSING, LANDMARK_R, PARADE_PAPER, LIGHTHOUSE } from './props.js';
 import { HOME_PORTALS, PORTAL_R, BACK_D } from './content/portals.js';
+import { sledRoute, sledSides, gateAt, GATES, LEN as SLED_LEN } from './sled/route.js';
+import { SLED, makeRun, placeAt, careful } from './sled/ride.js';
 
 // placeSecrets: how far out from a landmark's collider ring a keepsake may sit (m). The near rings (≤ 3 m) are the rule;
 // the far ones are for the Summit Crystal Cairn, whose needle summit is too steep to walk up to on most seeds, so its
@@ -69,6 +71,7 @@ export class World {
     this.gates = [];      // S-048 gate object records { id, type, x, z, rot, flag? } (js/gates.js; js/gates-mod.js runs them)
     this.portalAnchors = [];   // the home portals' records (placePortals, a post-pass, S-026)
     this.portals = [];    // every pass's portal records, assembled at the end of generate() (S-026)
+    this.courses = [];    // the activity courses and their boards (placeCourses, a post-pass, S-158a)
     this.carved = 0;
     this.terrainV = 0;    // bumped by every terrain edit that goes through computeSlope (walkMask keys on it)
     // WP9 foundation shadow (scatter()): what the foundation had and WP9 does not (ghost solids and colliders, reservations
@@ -124,7 +127,7 @@ export class World {
   // ------------------------------------------------------------------ generation
   /** o.shells = false skips the rainbow-shell post-pass, o.lanterns = false the parade-lantern one, o.secrets = false
    *  the landmark-keepsake one, o.reasons = false the Catchers' reasons, o.thorns = false the thornvine rings and
-   *  o.portals = false the home portals (tests compare the island with and without them); o.postPasses = false skips every post-pass. The post-passes share one
+   *  o.portals = false the home portals, o.courses = false the activity courses (tests compare the island with and without them); o.postPasses = false skips every post-pass. The post-passes share one
    *  walk grid and BFS (postReach, S-016). The generation-only arrays (RW, pathH, flatF, trailD, D) are dropped at the
    *  end: nothing reads them after generate() */
   generate(o = {}) {
@@ -169,6 +172,7 @@ export class World {
       if (o.reasons !== false) { this.placeReasons(); lap('reasons'); }
       if (o.thorns !== false) { this.placeThorns(); lap('thorns'); }
       if (o.portals !== false) { this.placePortals(); lap('portals'); }
+      if (o.courses !== false) { this.placeCourses(); lap('courses'); }
     }
     // W.portals: every pass's portal records in pass-table order (atlas-home.md #passes rule 8; today only portalAnchors)
     this.portals = [...this.portalAnchors];
@@ -2122,6 +2126,57 @@ export class World {
     }
     // 10 (reserved, S-300): Hoot's study, only if atlas-isles.md#hoots-margins puts it on home
     this.portalAnchors = out;
+  }
+
+  /** the activity courses (S-158a; docs/roadmap/bible/atlas-home.md #courses, pass row 11): W.courses, append-only:
+   *   { id: 'home:course-sled', kind: 'sled', x, y, z, rot, solid (the start post with the tray rack), surface: 'sled',
+   *     width, len, line: [[x, z]] every 1 m (the finish at `len`, then the run-out), sides: [[left, right]] how far the snow
+   *     reaches at each metre (narrower where a tree or a cliff stands), cells: [the walk cells under it],
+   *     gates: [{ s, x, y, z, rot }] (eight, evenly spaced; rot the way down), finish: { x, y, z, rot }, par } —
+   *     js/sled/route.js finds the line, js/sled/ride.js rides it once with the careful bot: its time is `par` (ms);
+   *   { id: 'home:sled-board', kind: 'sledboard', x, y, z, rot, solid }: the Sledding Times board, near bearing 100° of the
+   *     plaza at r 14-17 m, facing it, ≥ 3 m from every solid, collider and NPC spot, off the z = 9 test line. (S-068's
+   *     placeSpots will keep its spots off it.)
+   *  An island whose Peaks have no run of the length gets neither row (the shipped seed has both). A post-pass like
+   *  placeReasons: its own RNG stream (only the board draws), nothing added to the world's lists, W.walk / W.reach put
+   *  back. Reach: the walk grid with the earlier passes' solids stamped in */
+  placeCourses() {
+    const R = new RNG(this.seed * 107 + 47), reach = this.postWalkWith(this.postSolids(['reasons', 'thorns']));
+    const r3 = (v) => +v.toFixed(3), out = (this.courses = []);
+    const earlier = (this.shells || []).concat(this.lanterns || [], this.secrets || [], (this.reasons || []).filter((q) => q.x != null), this.thorns || []);
+    const line = sledRoute(this, reach, earlier.map((q) => ({ x: q.x, z: q.z, r: (q.solid ? q.solid.r : 0) + SLED.half })));
+    if (!line) return;
+    const run = makeRun(line, SLED_LEN, (x, z) => this.hAt(x, z)), sides = sledSides(this, run), pt = {};
+    const spot = (s, d) => { placeAt(run, s, d, pt); return { x: r3(pt.x), y: r3(this.hAt(pt.x, pt.z)), z: r3(pt.z), rot: +pt.yaw.toFixed(4) }; };
+    const gates = Array.from({ length: GATES }, (_, i) => { const s = r3(gateAt(i)); return { s, ...spot(s, 0) }; });
+    // a post stands beside the strip within 4 m of its line, off the path if it can, on whichever spot has the most room
+    const beside = (s) => {
+      let best = null, room = -Infinity;
+      for (const ds of [0, 1, 2, 3, 4]) for (const d of [2.7, -2.7, 3.2, -3.2]) {
+        const p = spot(s + ds, d);
+        if (!this.walkable(p.x, p.z) || !this.isReached(reach, p.x, p.z, false) || this.inArena(p.x, p.z, 5) || earlier.some((q) => len2(q.x - p.x, q.z - p.z) < 2.5)) continue;
+        let near = Math.min(3, this.pathDAt(p.x, p.z));
+        for (const c of this.collidersNear(p.x, p.z, 3, (q) => shapeDist(q, p.x, p.z) < 3)) near = Math.min(near, shapeDist(c, p.x, p.z));
+        near -= ds * 0.2 + Math.abs(d) * 0.2;
+        if (near > room) { room = near; best = p; }
+      }
+      return best || spot(s, 2.7);
+    };
+    const cells = new Set(), { size, half } = this;
+    for (let s = 0; s <= SLED_LEN; s += 0.5) for (let d = -SLED.half; d <= SLED.half; d += 0.5) {
+      if (Math.abs(d) > sides[Math.round(s)][d < 0 ? 0 : 1]) continue;
+      placeAt(run, s, d, pt);
+      cells.add(Math.floor(pt.z + half) * size + Math.floor(pt.x + half));
+    }
+    out.push({ id: 'home:course-sled', kind: 'sled', ...beside(0), solid: { r: 0.35, h: 1.2 }, surface: 'sled', width: SLED.half * 2, len: SLED_LEN,
+      line: line.map((q) => [q.x, q.z]), sides, cells: [...cells].sort((a, b) => a - b), gates, finish: beside(SLED_LEN), par: Math.floor(careful(run, gates).ms / 10) * 10 });   // (rounded down: riding just as he does never beats him)
+    const b = (100 * Math.PI) / 180, clear = (x, z) => {
+      const r = len2(x, z);
+      return r >= 14 && r <= 17 && !(Math.abs(z - 9) < 1.2 && Math.abs(x) < 14) && this.postOk(x, z, reach) && !this.solidNear(x, z, 3) && !this.collidersSome(x, z, 3, (c) => shapeDist(c, x, z) < 3)
+        && !this.npcSome((q) => len2(q.x - x, q.z - z) < 3) && !earlier.some((q) => len2(q.x - x, q.z - z) < 3);
+    };
+    const p = this.postNear(R, Math.sin(b) * 15.5, -Math.cos(b) * 15.5, 0, 2, clear);
+    if (p) out.push({ id: 'home:sled-board', kind: 'sledboard', x: p.x, y: r3(this.hAt(p.x, p.z)), z: p.z, rot: +Math.atan2(-p.x, -p.z).toFixed(4), solid: { r: 0.5, h: 1.2 } });
   }
 
   // ------------------------------------------------------------------ reachability

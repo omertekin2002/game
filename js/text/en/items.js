@@ -23,4 +23,13 @@ export default {
   'item.seed_woods.desc': 'Bring it to the pedestal by the Great Tree.',
   'item.seed_peaks.desc': 'Bring it to the pedestal by the Great Tree.',
   'item.seed_shores.desc': 'Bring it to the pedestal by the Great Tree.',
+  // S-158a: Sledding with Frostbun
+  'item.tea_tray.name': 'Tea Tray',
+  'item.tea_tray.desc': 'Frostbun\'s frosty tea tray. It has never held a cup of tea. It goes down hills.',
+  'item.get.tea_tray.1': 'You got the Tea Tray!',
+  'item.get.tea_tray.2': 'Sit on it, point it downhill, and hold on.',
+  'item.nook_gift_sled_plaque.name': 'Sled Plaque',
+  'item.nook_gift_sled_plaque.desc': 'A little wooden sled plaque with Pip\'s best time on it. Frostbun carved it himself, in between naps.',
+  'item.get.nook_gift_sled_plaque.1': 'You got the Sled Plaque!',
+  'item.get.nook_gift_sled_plaque.2': 'A little wooden sled with your best time carved into it.',
 };

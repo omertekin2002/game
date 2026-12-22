@@ -5,7 +5,7 @@
 //      { id, text, obj, short, vars, target, done, on, hint: [nudgeId, answerId] } ], reward, set, journal, adapter }
 //    text / obj (the objective line, ≤ 32 characters) / short (the compass label, ≤ 14) / title / hint are text ids
 //    (js/text/en/quests.js); vars names js/dialogue.js VARS providers that fill their {tokens}. target: null, { npc },
-//    { spawn }, [x, z] or { realm } (S-080), with an optional realm. on: an EV key name ('TALK_END' ...), or omitted (any).
+//    { spawn }, { course } (S-158a: its start in W.courses), [x, z] or { realm } (S-080), with an optional realm. on: an EV key name ('TALK_END' ...), or omitted (any).
 //  adapter: null for a data quest (its step lives in S.quests[id]: an integer step, 'done', or absent = not started), or
 //    'act1' / 'errand:<id>' for a read-only quest derived from v6 fields: not started while `start` fails, else the
 //    number of leading steps whose `done` holds, 'done' when all do. Adapters never write S.quests.
@@ -170,12 +170,13 @@ export function objective(S, realm = 'home', ctx = {}) {
 }
 
 /** a step target → { x, z } Pip can be pointed at, or null: an npc at its current spot (ctx.npcs [{ id, pos }]), a spawn
- *  (ctx.W.spawns[id]), a literal [x, z]; a realm waits for S-080 */
+ *  (ctx.W.spawns[id]), a course's start (ctx.W.courses), a literal [x, z]; a realm waits for S-080 */
 export function targetPos(target, ctx = {}) {
   const ok = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.z) ? { x: p.x, z: p.z } : null);
   if (Array.isArray(target)) return target.length === 2 ? ok({ x: target[0], z: target[1] }) : null;
   if (!isObj(target)) return null;
   if (typeof target.npc === 'string') { const n = (ctx.npcs || []).find((m) => m && m.id === target.npc); return ok(n && n.pos); }
+  if (typeof target.course === 'string') return ok(((ctx.W && ctx.W.courses) || []).find((c) => c.id === target.course));
   if (typeof target.spawn === 'string') { const W = ctx.W, s = W && isObj(W.spawns) ? W.spawns[target.spawn] : null; return ok(s); }
   return null;
 }

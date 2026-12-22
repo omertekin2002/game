@@ -34,7 +34,7 @@ export function placementPrint(w) {
 
 // the home post-passes (world.js generate(), after publishAnchors()), in pass order. S-016's fixture
 // (tests/fixtures/postpass-prints.json, tools/postpass-print.mjs) hashes each one's list
-export const POST_PASSES = ['shells', 'lanterns', 'secrets', 'reasons', 'thorns'];
+export const POST_PASSES = ['shells', 'lanterns', 'secrets', 'reasons', 'thorns', 'courses'];
 
 /** { shells, lanterns, … }: FNV-1a of JSON.stringify of each post-pass list the world has */
 export function postpassPrint(w) {

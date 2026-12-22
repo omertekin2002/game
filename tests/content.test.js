@@ -20,6 +20,7 @@ import { KINDS as QUEST_KINDS, N_RANGE, QUESTS } from '../js/quests.js';
 import { VARS as DIALOGUE_VARS, VAR_TOKENS } from '../js/dialogue.js';
 import { HOME_PORTALS } from '../js/content/portals.js';
 import { REALMS, generateRealm } from '../js/realms/index.js';
+import { activityEffects } from '../js/content/activities.js';
 
 // ---------------------------------------------------------------- the lint
 // The realms the lint knows: only home until the realm registry lands (S-018, INDEX §1.8). Its regions are REGIONS.
@@ -134,9 +135,9 @@ function lintDialogue(entries) {
 }
 
 // ---------------------------------------------------------------- the content on this branch
-// Every condition and effect string the content tables carry: REALMS[*].open (once S-018 lands) and js/content/**
-// (from S-032). None exist yet, so both lists are empty; the lint itself is tested on planted rows below.
-const CONTENT = { conditions: [], effects: [] };   // conditions: [cond, src]; effects: [effect, src, where]
+// Every condition and effect string the content tables carry outside dialogue, scenes and quests (those have their own
+// lints): the activity tiers (S-158a). The lint itself is tested on planted rows below.
+const CONTENT = { conditions: [], effects: activityEffects() };   // conditions: [cond, src]; effects: [effect, src, where]; the activity tiers (S-158a)
 
 // The dialogue tables: js/content/dialogue/<realm>.js, each `export default [entries]` (systems.md#dialogue). home.js
 // ships from S-033a (Shellby, Ribbit, Miso); 7f is also tested on planted entries below.

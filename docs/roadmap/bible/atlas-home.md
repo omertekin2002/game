@@ -132,7 +132,7 @@ empty).
 | 8 | `placeVistas` | 97, 37 | S-076 | `vistas`, `hootsBoard` | always ([#vistas](#vistas)) |
 | 9 | `placeBenches` | 101, 41 | S-082 | `benches` | always ([#benches](#benches)) |
 | 10 | `placeGlideFinds` | 103, 43 | S-102 | `glideFinds` | Glider ([#glide-finds](#glide-finds)) |
-| 11 | `placeCourses` | 107, 47 | S-112 (+S-136, S-158) | `courses` | per activity ([#courses](#courses)) |
+| 11 | `placeCourses` | 107, 47 | S-158a (+S-112, S-136) | `courses` | per activity ([#courses](#courses)) |
 | 12 | `placeGrove` | 109, 53 | S-114 (+S-193) | `grove` | ss-01 flags ([#grove](#grove)) |
 | 13 | `placeTideFinds` | 113, 59 | S-122 | `tideFinds` | Tide Bell ([#tide-finds](#tide-finds)) |
 | 14 | `placeHookFinds` | 127, 61 | S-143 | `hookFinds` | Hook ([#hook-finds](#hook-finds)) |
@@ -1187,7 +1187,8 @@ Rules and tiers live in [side-content.md](./side-content.md); this is geometry.
 |---|---|---|---|
 | `home:course-dash` | Clover's Dash, home course | S-112 | start post at the plaza edge, bearing 260°, r 17-20; 10 ring gates (r 1.6 m, 2.4 m tall arches of ribbon) along the Meadow path, each 6-10 m off the path alternately left and right, ≥ 9 m apart; finish post by `home:bench-5`; length ≈ 115 m; par gold 38 s, silver 50 s |
 | `home:course-regatta` | the Duck Regatta | S-136 | start at the jetty root; 8 buoy flags in walkable shallows (`h` −0.4 to 0.2) along the beach westward, ≥ 8 m apart; finish at the islet-1 bridge foot; the ducks' guide line 6 m further out to sea |
-| `home:course-sled` | Sledding with Frostbun | S-158 | start = the highest reachable Peaks cell within 25 m of (125, 0) outside the arena ring; the run follows the steepest walkable descent for 120-160 m; 8 flag gates every ~15 m; finish board at the bottom |
+| `home:course-sled` | Sledding with Frostbun | S-158a | start = the highest clear ground outside the Peaks arena's mouth, 0.2-3 m beyond its ring and the ring's 5 m margin (see decision 38 for why not near (125, 0)); a smooth 120 m line down from there (points every 1 m, ≥ 1.1 m from anything solid when it is searched, never more than 0.6 m above its lowest point so far), then a 6 m run-out; a strip 4 m wide, narrower wherever a tree, a rock or a cliff stands closer (`sides`: Pip touches nothing while he keeps to the snow); 8 flag gates 13.3 m apart, each free from pole to pole; a start post with the tray rack and a finish post beside the strip. On 7151: (94.8, −18.9) at Y 11.2 to (87.2, −81.0) at Y 1.7, par 14.29 s |
+| `home:sled-board` | the Sledding Times board | S-158a | `near(bearing 100°, r 15.5)` within r 14-17 of the plaza centre, ≥ 3 m from every solid, collider and NPC spot, off the path band and the z = 9 test line, facing the plaza; `solid` r 0.5. On 7151: (14.8, 3.7) |
 
 Spore Rally uses Grumble Shroom's arena (no placement). **ART BRIEF `course_gate`** · a ribbon-wrapped hoop of bent
 willow on two pegs, a pennant on top · 3.2 m wide, 2.4 m tall · ribbons `#ffb0c8` `#9fdcff` `#ffe27a` · toon ·
@@ -1565,8 +1566,8 @@ CANON left these open; this file decides them. Writers of the other bible files 
 31. **Fairy-ring shrooms** are drawn as their own instanced mesh (same count) so their glow can be dark, shipped or
     healed without touching prints.
 32. **The moonpath** is a toggled post-deck strip on the water, active from *Calling* until dawn.
-33. **Courses**: Dash par times 38 s / 50 s, regatta along the Shores shallows, sled run by steepest descent from
-    near (125, 0) (rules stay with [side-content.md](./side-content.md)).
+33. **Courses**: Dash par times 38 s / 50 s, regatta along the Shores shallows, the sled run down from the Peaks arena
+    (decision 38; rules stay with [side-content.md](./side-content.md)).
 34. **Golden grove** centre near (−84, 12); **Planting** spots p1-p4 as listed.
 35. **Visitor spots**: one per land on the plaza ring at fixed bearings, occupied from the step that completes the
     land, 08:00-20:00.
@@ -1581,3 +1582,13 @@ CANON left these open; this file decides them. Writers of the other bible files 
     door's portal is offered (so nobody has "used up" the line before its house opens). An interior's way out leads back to
     the door Pip came in by, and that door's realm is the one kept resident; after a Continue inside it leads to the data's
     `exit`.
+38. **Where the sled run goes** (2026-12-22, S-158a). It was to start at the highest reachable cell within 25 m of (125, 0)
+    and fall for 120-160 m within 0.3 m of noise. On 7151 that cell is a ledge at (103.5, 1) walled in by cliffs, with 16 m
+    of walkable descent; the shore below it gives at most 110 m of beach, and seeds 1-6 do no better. So the run starts
+    at the arena's mouth, 36 m from (125, 0). The longest line there with 0.3 m of noise is about 85 m; 120 m needs 0.6 m
+    (a few small humps by the river), and that is the rule `js/sled/route.js` searches by, with no random draws. The owner
+    has not confirmed either change yet (S-158a's first acceptance criterion). An island whose
+    Peaks have no such line (about nine in ten test seeds) gets neither the run nor the board; the shipped seed has both.
+39. **The sled run between the trees** (2026-12-22, S-158a). No 120 m line in the Peaks keeps 2 m clear on both sides, so
+    the search pays for every squeeze, most of all at a gate and over the last 4 m (free for 1.5 m to either side there on
+    7151), and the snow narrows where something stands closer than its 2 m, to 0.4 m on one side at the tightest.

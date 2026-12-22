@@ -284,6 +284,19 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   says so ("Wake one if you fancy a friendly rematch!"), and each guardian's tip-giver (Hoot, Clover, Digby) has one
   short line once its rematch is won. The arenas keep their ✓ on the map and the compass shows no rematch markers.
 
+- **Sledding with Frostbun** (S-158a, `js/sled/`; bible: docs/roadmap/bible/side-content.md#act-sledding): the first
+  activity, open after the ending; before it nothing of the run is there. A post with a rack of trays stands by the way
+  into Frostbun's arena: **Use · Sled run**. The first time he mumbles in his nap and the **Tea Tray** is Pip's to keep;
+  every time a 3-2-1 chime starts the clock. The run is a 4 m strip of packed snow, 120 m from the Peaks down to the
+  north-east beach, with eight pairs of blue flags; it narrows between the trees, and whoever keeps to it hits nothing. The slope sets the speed (4–11 m/s), left and right steer, bends slide
+  the tray outward, and each Roll is a short push at top speed; a missed gate adds 2 seconds and its flags droop. Nothing
+  can bump Pip and nothing spawns meanwhile, menus hold the clock, **Use** hops off, and there is no losing: the finish
+  post offers **Back to the top**. Frostbun's time is 0:14.2. Under 1.4 × that: 80 gems, once. Under 1.15 ×: Pip's best
+  is chalked up on the **Sledding Times** board on the plaza (**Read**; it also says where the run is). Faster than
+  Frostbun: the Sled Plaque and a word from him (after Continue, if the player quit before them). In third person Pip sits on the tray; in first person the view sits 0.3 m
+  lower with the tray's rim at the foot of the screen, and it eases round to face down the run unless the player looks
+  about. Motion comfort drops the FOV push and most of the flying snow.
+
 ### 9.1 Hoot's Field Notes
 
 The journal (M05, S-037a – S-038b) is **Professor Hoot's Field Notes**: Hoot writes the headings and one cheerfully
@@ -304,16 +317,17 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
   come later in that order of the strip (Quests, Items, Bestiary, Lore, Map, Completion); a tab with nothing to show
   yet is hidden.
 - **Quests**: sections Main, Side (the errands sit here), Activities and Done. Today it lists **The Sneeze** (talk,
-  seeds "(n of 3)", bloom) and Clover's and Ribbit's errands with their counts. A row's detail shows the current step
+  seeds "(n of 3)", bloom), Clover's and Ribbit's errands with their counts and, after the ending, the activity
+  **Sledding with Frostbun** (it starts by itself, with a line in the feed). A row's detail shows the current step
   and the last three done steps struck through.
   - **Track** pins a quest (the `track` flag holds its number); the objective line then shows that quest's step, for
     example "Rainbow shells · 2 of 5", whenever no main quest step is in reach (during Act I the objective line keeps
     its shipped rules). Pressed again it clears.
-  - **Show on map** drops the map marker on the step's target. It shows only for a step with a target; none of the
-    shipped steps has one yet.
+  - **Show on map** drops the map marker on the step's target. It shows only for a step with a target (Sledding with
+    Frostbun's start post).
 - **Items**: Tools (ten slots in the order they are earned; an empty slot is a leaf outline), Key items (the Starseeds
-  while carried), Consumables (potions with their count), Upgrades (the sword's level) and Keepsakes worn (shown once
-  one is owned). Picking an owned tool that the `tool` action uses equips it, and the HUD's tool slot changes at once.
+  while carried, Frostbun's Tea Tray), Consumables (potions with their count), Upgrades (the sword's level) and
+  Keepsakes (shown once one is owned: the Sled Plaque). Picking an owned tool that the `tool` action uses equips it, and the HUD's tool slot changes at once.
 - **Lore**: The Myth (each of Elder Shellby's instalments once he has told it), Keepsakes (the four landmark keepsakes:
   a found one shows its lines word for word in the letter frame with its landmark; an unfound one only "Keepsake n ·
   ???") and Scenes (every scene seen, today the three handovers). **Watch again** replays a scene: the journal closes,
