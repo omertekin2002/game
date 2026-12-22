@@ -1612,3 +1612,13 @@ CANON left these open; this file decides them. Writers of the other bible files 
 44. **The Hollow's shut door says why** (2026-12-22, S-056a). The spec gives it no text, and Pip can meet it from the day Wenna
     wakes until he has the Lantern. `Look · Door` reads `home.nook.hollow`: "Shut tight, and so dark behind it. I'll come back when
     I have a light." The prompt goes when `lanternGot` opens the door, so S-067 has nothing to add.
+45. **The keepsake shelves as built** (2026-12-22, S-056b). The four niches stand in a low arch, two over two, so the shelf reads as a
+    mound of root and all of them are near Pip's eyes (0.9 m and 1.2 m up). The plaque lights when Pip steps into the Hollow and
+    stays lit until he leaves the Nook, so the 0.6 s fade is seen; its line can be read at once. A blank plaque has no prompt at
+    all. A plaque's name is the realm's own registry name, so a land that is not built cannot be named. `KEEPSAKE_SHELVES`
+    rows carry a fourth field, `line`, the text id of the fifth line. Until a land's text exists a full shelf is lit and still counts.
+46. **The Hollow's sconces** (2026-12-22, S-056b) hang on the walls beside the tiles (9,1) and (13,5): the west wall (8,1), whose other
+    face is furnishing spot f15's, and the east wall (14,5). The shelves have the north, east and south walls.
+47. **The window paintings** (2026-12-22, S-056b) are cropped to just inside their painted rim, so a little of it lines the 3D root ring;
+    the window is a disc, so nothing is masked in the file. They load after the title like the other deferred art. The
+    cottages keep the drawn sky.

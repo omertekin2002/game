@@ -8,7 +8,9 @@ import { NOOK_FURNITURE, INTERIOR_DATA } from '../js/realms/recipes/interior.js'
 import { compile, solve, SOLID, WALL, FLOOR } from '../js/realms/dungeon-compile.js';
 import { standable, walkableNear } from '../js/realms/place.js';
 import { ROOT_DOOR } from '../js/content/portals.js';
-import { FURNISHING_SPOTS, WALKWAY } from '../js/content/nook.js';
+import { FURNISHING_SPOTS, KEEPSAKE_SHELVES, WALKWAY } from '../js/content/nook.js';
+import { plaqueOf, shelfState } from '../js/shelves.js';
+import { SECRETS } from '../js/data.js';
 import { forcePortal, portalState, unforcePortal } from '../js/portals.js';
 import { shapeDist } from '../js/world-collide.js';
 import { freshState } from '../js/save.js';
@@ -133,11 +135,13 @@ describe('the root door\'s rule', () => {
 
 describe('its furniture', () => {
   const by = (piece) => W.furniture.filter((f) => f.piece === piece), solids = W.colliders.filter((c) => c.kind === 'dprop');
-  const n1 = { x0: -14, x1: 0, z0: -14, z1: -2 };
-  test('the eight pieces of the step where atlas-home puts them, each looking into Pip\'s room', () => {
+  const n1 = { x0: -14, x1: 0, z0: -14, z1: -2 }, n2 = { x0: 2, x1: 12, z0: -14, z1: -4 }, inside = (b, c) => c.x > b.x0 && c.x < b.x1 && c.z > b.z0 && c.z < b.z1;
+  test('the eight pieces of S-056a where atlas-home puts them, each looking into Pip\'s room; the Hollow\'s two sconces', () => {
     const at = (piece, i = 0) => { const f = by(piece)[i]; return [+f.x.toFixed(2), +f.z.toFixed(2), +f.rot.toFixed(3)]; };
     expect([...new Set(W.furniture.map((f) => f.piece))].sort()).toEqual(Object.keys(NOOK_FURNITURE).sort());
-    expect(by('nook_sconce')).toHaveLength(2);
+    expect(by('nook_sconce')).toHaveLength(4);
+    expect(at('nook_sconce', 2)).toEqual([2, -13, 1.571]);                 // n2, north-west: beside the floor tile (9,1)
+    expect(at('nook_sconce', 3)).toEqual([12, -5, -1.571]);                // south-east: beside (13,5)
     expect(at('nook_cabinet')).toEqual([-7, -14, 0]);                      // north wall (4,0)
     expect(at('nook_hook')).toEqual([0, -7, -1.571]);                      // east wall (8,4), its n1 face
     expect(at('nook_rail')).toEqual([0, -5, -1.571]);
@@ -152,7 +156,7 @@ describe('its furniture', () => {
     expect(tiles(by('nook_hatstand')[0])).toEqual(T([7, 5]));
   });
   test('the sconces are lamps, their light falling into the room', () => {
-    expect(W.lamps.map((l) => [l.x, Math.round(Math.cos(l.rot))])).toEqual([[-14, 1], [0, -1]]);
+    expect(W.lamps.map((l) => [l.x, Math.round(Math.cos(l.rot))])).toEqual([[-14, 1], [0, -1], [2, 1], [12, -1]]);
     for (const l of W.lamps) expect(l.light > 1 && l.halo > 1 && l.power > 0).toBe(true);
   });
   test('a sconce stops the camera and nothing else: a box over Pip\'s head round its bud', () => {
@@ -168,16 +172,22 @@ describe('its furniture', () => {
     });
   });
   test('no solid piece in a wall or in another; Pip is never put down in one', () => {
-    expect(solids).toHaveLength(4);   // the bed, the cabinet, the desk, the hat stand
-    for (const c of solids) {
-      expect([c.id, c.x - c.hx >= n1.x0 - 0.02 && c.x + c.hx <= n1.x1 + 0.02 && c.z - c.hz >= n1.z0 - 0.02 && c.z + c.hz <= n1.z1 + 0.02]).toEqual([c.id, true]);   // (all four stand square to the room)
+    expect(solids.filter((c) => inside(n1, c))).toHaveLength(4);   // the bed, the cabinet, the desk, the hat stand
+    expect(solids.filter((c) => inside(n2, c))).toHaveLength(11);  // the shelves
+    expect(solids).toHaveLength(15);
+    for (const q of solids) {
+      const b = inside(n1, q) ? n1 : n2, side = Math.abs(Math.sin(q.rot)) > 0.5, c = { ...q, hx: side ? q.hz : q.hx, hz: side ? q.hx : q.hz };   // (all stand square to the room)
+      expect([c.id, c.x - c.hx >= b.x0 - 0.02 && c.x + c.hx <= b.x1 + 0.02 && c.z - c.hz >= b.z0 - 0.02 && c.z + c.hz <= b.z1 + 0.02]).toEqual([c.id, true]);
       expect(standable(W, c.x, c.z)).toBe(false);
       expect(walkableNear(W, c.x, c.z)).not.toBeNull();
-      for (const q of solids) if (q !== c) expect([c.id, q.id, Math.abs(c.x - q.x) >= c.hx + q.hx || Math.abs(c.z - q.z) >= c.hz + q.hz]).toEqual([c.id, q.id, true]);
+      for (const o of solids) if (o !== q) {
+        const s = Math.abs(Math.sin(o.rot)) > 0.5, hx = s ? o.hz : o.hx, hz = s ? o.hx : o.hz;
+        expect([c.id, o.id, Math.abs(c.x - o.x) >= c.hx + hx || Math.abs(c.z - o.z) >= c.hz + hz]).toEqual([c.id, o.id, true]);
+      }
     }
   });
   test('the bed answers Use with its line', () => {
-    expect(W.interact.map((i) => [i.kind, i.say])).toEqual([['bed', 'home.nook.bed']]);
+    expect(W.interact.filter((i) => i.kind !== 'plaque').map((i) => [i.kind, i.say])).toEqual([['bed', 'home.nook.bed']]);
     expect(has('home.nook.bed')).toBe(true);
     expect(text('home.nook.bed')).toBe('Not sleepy. Too much to do.');
   });
@@ -198,8 +208,70 @@ describe('its furniture', () => {
       expect([s.id, C.tiles.cls[t]]).toEqual([s.id, s.cls === 'W' ? WALL : FLOOR]);
       if (s.cls !== 'W') expect([s.id, C.rooms[C.tiles.room[t]].id]).toEqual([s.id, s.room]);
       if (s.cls === 'F') expect([s.id, solids.some((c) => shapeDist(c, x, z) < 0.3)]).toEqual([s.id, false]);
-      if (s.cls === 'W') expect([s.id, DATA.furniture.filter((f) => f.wall && f.at.join() === s.at.join() && !(f.off && Math.abs(f.off[1]) > 0.5)).length]).toEqual([s.id, 0]);
+      if (s.cls === 'W') expect([s.id, DATA.furniture.filter((f) => f.wall && (f.room || s.room) === s.room && f.at.join() === s.at.join() && !(f.off && Math.abs(f.off[1]) > 0.5)).length]).toEqual([s.id, 0]);
     }
+  });
+});
+
+describe('the Keepsake Hollow (S-056b)', () => {
+  const LANDS = ['home', 'duskwick', 'pinewhistle', 'archwater', 'threemills', 'rootdeep', 'glassway', 'kettle', 'saltglass', 'driftholm', 'starmeadow'];
+  const NAMES = ['Duskwick', 'Pinewhistle', 'Archwater', 'Threemills', 'Rootdeep', 'Glassway', 'Kettle Isle', 'Saltglass Flats', 'Driftholm', 'Starmeadow'];
+  const shelves = W.furniture.filter((f) => f.piece === 'nook_shelf'), home = KEEPSAKE_SHELVES[0];
+  const save = (found = [], more = {}) => ({ ...freshState(), secrets: Object.fromEntries(found.map((id) => [id, true])), ...more });
+  /** fn with a stand-in realm `id` in the registry (the lands are not built yet) */
+  const withLand = (id, name, fn) => { if (REALMS[id]) return fn(); REALMS[id] = { id, name }; try { return fn(); } finally { delete REALMS[id]; } };
+
+  test('eleven shelves of four niches, 44 ids, none twice; home\'s are the shipped keepsakes in their order', () => {
+    expect(KEEPSAKE_SHELVES.map((s) => s.land)).toEqual(LANDS);
+    expect(home.ids).toEqual(SECRETS.map((s) => s.id));
+    for (const s of KEEPSAKE_SHELVES.slice(1)) expect(s.ids).toEqual([1, 2, 3, 4].map((n) => `${s.land}:k${n}`));
+    expect(new Set(KEEPSAKE_SHELVES.flatMap((s) => s.ids)).size).toBe(44);
+    expect(new Set(KEEPSAKE_SHELVES.map((s) => s.line)).size).toBe(11);
+    expect(H.SHELF.niches).toHaveLength(4);
+    expect(H.SHELF.niches.map((n) => n[0])).toEqual(H.SHELF.niches.map((n) => n[0]).sort((a, b) => a - b));   // left to right
+  });
+  test('each on its wall tile as atlas-home lists them (north, east, south), looking into the Hollow, its plaque in front', () => {
+    expect(KEEPSAKE_SHELVES.map((s) => s.tile)).toEqual([[9, 0], [10, 0], [11, 0], [12, 0], [14, 1], [14, 2], [14, 3], [14, 4], [10, 6], [11, 6], [12, 6]]);
+    expect(shelves.map((f) => f.land)).toEqual(LANDS);
+    shelves.forEach((f, i) => {
+      const { x, z } = tile(...KEEPSAKE_SHELVES[i].tile), dx = Math.round(Math.sin(f.rot)), dz = Math.round(Math.cos(f.rot));
+      expect([f.land, +f.x.toFixed(3), +f.z.toFixed(3)]).toEqual([f.land, x + dx, z + dz]);
+      expect([f.land, C.rooms[W.roomAt(f.x + dx, f.z + dz)].id]).toEqual([f.land, 'n2']);
+      const it = W.interact.filter((o) => o.kind === 'plaque' && o.land === f.land);
+      expect(it).toHaveLength(1);
+      expect((it[0].x - f.x) * dx + (it[0].z - f.z) * dz).toBeCloseTo(0.34, 6);
+      expect(standable(W, f.x + dx * 1.1, f.z + dz * 1.1)).toBe(true);   // Pip can stand before it
+    });
+  });
+  test('two of home\'s four found: those two niches, "Starseed Isle · 2 of 4"', () => {
+    const S = save(['acorn', 'bottle']);
+    expect(shelfState(S, home)).toEqual({ found: [true, false, true, false], n: 2, visited: true, lit: false, name: 'Starseed Isle' });
+    expect(plaqueOf(S, 'home')).toEqual({ verb: 'Look', line: 'Starseed Isle · 2 of 4', frame: 'default' });
+    expect(plaqueOf(freshState(), 'home').line).toBe('Starseed Isle · 0 of 4');
+  });
+  test('all four: lit, and Read shows the fifth line in the letter frame', () => {
+    const S = save(home.ids);
+    expect(shelfState(S, home).lit).toBe(true);
+    expect(plaqueOf(S, 'home')).toEqual({ verb: 'Read', frame: 'letter', line: 'Something kept awake, something carried up, something written down, something planted. That is how a home is kept.' });
+  });
+  test('a land not visited is blank, whatever the save holds; visited, it shows its own name and count', () => {
+    const all = save(KEEPSAKE_SHELVES.flatMap((s) => s.ids));
+    for (const s of KEEPSAKE_SHELVES.slice(1)) {
+      withLand(s.land, 'A Far Land', () => {
+        expect([s.land, plaqueOf(all, s.land), shelfState(all, s).name, shelfState(all, s).lit]).toEqual([s.land, null, '', false]);
+        const S = { ...save([s.ids[1]]), visited: { [s.land + ':r1']: true } };
+        expect(plaqueOf(S, s.land)).toEqual({ verb: 'Look', line: 'A Far Land · 1 of 4', frame: 'default' });
+        // its line comes with its atlas step: until the text exists a full shelf is lit but still only counts
+        const full = { ...all, visited: S.visited };
+        expect(shelfState(full, s).lit).toBe(true);
+        expect(plaqueOf(full, s.land).verb).toBe(has(s.line) ? 'Read' : 'Look');
+      });
+    }
+    expect(plaqueOf(all, 'atlantis')).toBeNull();
+  });
+  test('no other land is named in the Nook: not in its map, its texts or its plaques', () => {
+    const said = [JSON.stringify(DATA), text('ui.nook.plaque.count'), text('ui.nook.plaque.read'), ...KEEPSAKE_SHELVES.map((s) => { const st = shelfState(save(home.ids), s), p = plaqueOf(save(home.ids), s.land); return st.name + (p ? p.line : ''); })].join('\n');
+    for (const n of NAMES) expect([n, said.includes(n)]).toEqual([n, false]);
   });
 });
 

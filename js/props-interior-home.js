@@ -6,7 +6,7 @@
 //  - The house itself: home_wall and home_ceiling on each wall and floor tile (js/props-interior.js layoutDungeon), and
 //    home_window, the frame of a `w` wall tile's window, whose card (day or night) is the kit's `window` material.
 //  - Pip's Nook (S-056a): its own furniture (NOOK_FURNITURE) and its own shell: nook_wall and nook_ceiling (roots for ribs),
-//    nook_knothole (a round window), nook_stairwell (the stair down, under the floor) and the nook_lid over it.
+//    nook_knothole (a round window), nook_stairwell (the stair down, under the floor) and the nook_lid over it; S-056b: the Keepsake Hollow's nook_shelf.
 //  - Models: a GLB under the piece's own key (the commented slots in assets/manifest.js) replaces the code model.
 import * as THREE from 'three';
 import { addPieces, mix, parts } from './props-interior.js';
@@ -232,6 +232,31 @@ function nookSconce() {
   for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + 0.5; b.ico(0.09, N.leaf, { x: Math.sin(a) * 0.09, y: 1.62, z: 0.27 + Math.cos(a) * 0.09, sx: 0.55, sz: 0.35, ry: a, ...plain }); }
   return o;
 }
+/** a keepsake shelf (S-056b): what stands in it is js/shelves-mod.js's. Four round niches (radius r, a flat floor `sill` under
+ *  the middle, `back` m off the wall to `depth`) at niches [x, y] left to right, a brass plaque (its face at z) under them */
+export const SHELF = { r: 0.205, sill: 0.14, back: 0.012, depth: 0.3, niches: [[-0.69, 0.92], [-0.25, 1.24], [0.25, 1.24], [0.69, 0.92]], plaque: { y: 0.42, w: 1.24, h: 0.174, z: 0.348 } };
+/** the triangles of non-indexed geometry g whose normal's z passes keep(nz), as a geometry of their own */
+function faces(g, keep) {
+  const p = g.attributes.position, m = g.attributes.normal, pos = [], nor = [];
+  for (let i = 0; i < p.count; i += 3) if (keep(m.getZ(i))) for (let k = i; k < i + 3; k++) { pos.push(p.getX(k), p.getY(k), p.getZ(k)); nor.push(m.getX(k), m.getY(k), m.getZ(k)); }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+}
+export function keepsakeShelf() {
+  const o = parts(), b = o.prop, { r, sill, back, depth: D, niches, plaque: P } = SHELF, a = Math.asin(sill / r);
+  const s = new THREE.Shape();   // a mound of root wood against the wall, a hole for each niche
+  s.moveTo(-0.95, 0.1); s.lineTo(0.95, 0.1); s.lineTo(0.95, 1.1); s.absellipse(0, 1.1, 0.95, 0.56, 0, Math.PI, false); s.lineTo(-0.95, 0.1);
+  for (const [x, y] of niches) { const h = new THREE.Path(); h.absarc(x, y, r, -a, Math.PI + a, false); s.holes.push(h); }
+  const g = new THREE.ExtrudeGeometry(s, { depth: D, bevelEnabled: false, curveSegments: 7 });
+  b.add(faces(g, (z) => z > 0.9), 0, { colorFn: (x, y) => mix(N.rootLight, H.wood, Math.min(1, y / 1.3)), ...plain });
+  b.add(faces(g, (z) => Math.abs(z) < 0.5), 0, { colorFn: (x, y, z) => (z > D / 2 ? N.rootLight : N.rootDark), ...plain });
+  g.dispose();
+  b.quad(1.8, 0.44, N.rootDark, { y: 0.92, z: back, ...plain }).quad(0.92, 0.44, N.rootDark, { y: 1.24, z: back, ...plain });   // the niches' backs
+  for (const [x, y] of niches) b.add(new THREE.RingGeometry(r, r + 0.03, 12, 1, -a, Math.PI + 2 * a), H.light, { x, y, z: D + 0.004, ...plain });
+  root(b, [[-0.93, 0.12, D - 0.04], [-0.95, 0.7, D - 0.02], [-0.9, 1.26, D - 0.02], [-0.5, 1.58, D - 0.02], [0, 1.66, D - 0.02], [0.5, 1.58, D - 0.02], [0.9, 1.26, D - 0.02], [0.95, 0.7, D - 0.02], [0.93, 0.12, D - 0.04]], 0.055, N.root, { tseg: 14, rs: 4 });
+  sprout(b, 0, 0.68, D + 0.01, 0.9);
+  b.box(P.w + 0.06, P.h + 0.06, 0.05, N.brass, { y: P.y, z: P.z - 0.03 });
+  return o;
+}
 /** a wall tile of the Nook: packed earth between roots standing at its corners (so on every seam of a wall), a low root
  *  along its foot */
 function nookWall() {
@@ -316,6 +341,7 @@ export const HOME_PIECES = {
   // S-056a, Pip's Nook
   ...K('nook_bed', nookBed, 600), ...K('nook_cabinet', nookCabinet, 400, true), ...K('nook_desk', nookDesk, 400), ...K('nook_hook', nookHook, 160),
   ...K('nook_rail', nookRail, 200), ...K('nook_hatstand', nookHatstand, 200), ...K('nook_frame', nookFrame, 120), ...K('nook_sconce', nookSconce, 260),
+  ...K('nook_shelf', keepsakeShelf, 600, true),   // S-056b
   nook_wall: { size: [2.54, 3.2, 2.54], tris: 230, occ: true, build: nookWall },
   nook_ceiling: { size: [2, 0.2, 2], tris: 60, occ: true, build: nookCeiling },
   nook_arch: { size: [2.2, 3.2, 2.24], tris: 260, occ: true, build: nookArch },

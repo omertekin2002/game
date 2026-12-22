@@ -464,9 +464,17 @@ resident's story. A hidden test cottage stands behind the debug sandbox's house 
 **Pip's Nook** (S-056a; built, not yet open to players). Once Wenna wakes, a little leaf-green door shows in the roots on the
 Great Tree's north side: `Enter · Pip's Nook`. Inside is Pip's own room, all root ribs and warm earth, with his bed ("Not
 sleepy. Too much to do."), a desk, an empty cabinet, hooks and frames waiting for what he will bring home, two knot-hole
-windows and glowroot lights. A door leads on to the Keepsake Hollow, shut until he has the Lantern (`Look · Door`: "Shut
-tight, and so dark behind it. I'll come back when I have a light."), and a stair goes down to Under the Roots; its lid stays
-on until there is somewhere to go. Before Wenna wakes there is no door and nothing to notice.
+windows on the Woods path (one painting by day, one by night) and glowroot lights. A door leads on to the Keepsake Hollow,
+shut until he has the Lantern (`Look · Door`: "Shut tight, and so dark behind it. I'll come back when I have a light."), and
+a stair goes down to Under the Roots; its lid stays on until there is somewhere to go. Before Wenna wakes there is no door
+and nothing to notice.
+
+**The Keepsake Hollow** (S-056b) has a shelf for each of the eleven lands, carved into the roots: four round niches over a brass
+plaque. A keepsake Pip has found stands in its niche (home's are the four landmark secrets, the bottle opened); an empty
+niche shows a faint dotted ring. A plaque carries its land's name only once Pip has been there; until then it is blank brass and
+offers nothing. `Look · Plaque` counts: "Starseed Isle · 2 of 4". With all four the plaque lights up as he walks in, and
+`Read · Plaque` shows the land's fifth line on letter paper; Starseed Isle's is "Something kept awake, something carried up,
+something written down, something planted. That is how a home is kept."
 
 ## 12. Atmosphere and sound
 

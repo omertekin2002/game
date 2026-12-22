@@ -3,13 +3,14 @@
 // Wenna wakes (REALMS.nook). Built by the interior recipe; its pieces are js/props-interior-home.js nook_*.
 // The map is atlas-home's two rooms in one: n2 shares n1's east wall. Column 4 from the entry to the windows, row 3 from
 // there to the doorway and the tiles Pip uses the ways out from stay clear (js/content/nook.js WALKWAY).
+import { KEEPSAKE_SHELVES } from '../../content/nook.js';
 const SOUTH = 0, NORTH = Math.PI, EAST = Math.PI / 2;
 export default {
   id: 'nook', name: "Pip's Nook", sub: 'Home sweet roots', kind: 'interior', tile: 2,
   palette: { wall: 'wall_rootwood', floor: 'floor_earth' },
   // the house itself (js/props-interior.js layoutDungeon): root ribs on the walls, ceiling and doorways, round
-  // knot-hole windows, the inside of the root door
-  shell: { wall: 'nook_wall', ceiling: 'nook_ceiling', window: 'nook_knothole', arch: 'nook_arch', exit: 'nook_exit' },
+  // knot-hole windows (the painting in them: nook_window, by night nook_window_night), the inside of the root door
+  shell: { wall: 'nook_wall', ceiling: 'nook_ceiling', window: 'nook_knothole', arch: 'nook_arch', exit: 'nook_exit', card: 'nook_window' },
   ambience: 'nook_room',
   parent: 'home', door: 'nook_door',
   exit: { realm: 'home', spawn: 'nook_door' },
@@ -51,5 +52,9 @@ export default {
     { piece: 'nook_frame', at: [0, 3], wall: true },
     { piece: 'nook_sconce', at: [0, 4], wall: true },
     { piece: 'nook_sconce', at: [8, 2], off: [0, 0.68], wall: true, room: 'n1' },   // beside the doorway: the tile's middle is furnishing spot f16's
+    // the Keepsake Hollow (S-056b): a shelf a land, each plaque answering Use (js/shelves-mod.js), and two sconces
+    ...KEEPSAKE_SHELVES.map((s) => ({ piece: 'nook_shelf', at: s.tile, wall: true, room: 'n2', land: s.land, use: { kind: 'plaque' } })),
+    { piece: 'nook_sconce', at: [8, 1], wall: true, room: 'n2' },
+    { piece: 'nook_sconce', at: [14, 5], wall: true, room: 'n2' },
   ],
 };

@@ -18,6 +18,18 @@ export const FURNISHING_SPOTS = [
   { id: 'f23', room: 'n2', cls: 'F', at: [13, 5] }, { id: 'f24', room: 'n2', cls: 'C', at: [11, 3] },
 ];
 
+/** the Keepsake Hollow's eleven shelves (S-056b), in the order the lands open: the wall tile each hangs on, its four niches'
+ *  keepsake ids left to right (S.secrets: home's are the shipped SECRETS in their table order, the others filled as their
+ *  lands ship) and the text id of the land's fifth line, read off the plaque once all four are home (js/shelves.js; each
+ *  land's atlas step adds its own) */
+const shelf = (land, tile, short) => ({ land, tile, ids: [1, 2, 3, 4].map((n) => `${land}:k${n}`), line: short + '.nook.plaque' });
+export const KEEPSAKE_SHELVES = [
+  { land: 'home', tile: [9, 0], ids: ['acorn', 'stone', 'bottle', 'pouch'], line: 'home.nook.plaque.home' },
+  shelf('duskwick', [10, 0], 'cc'), shelf('pinewhistle', [11, 0], 'pw'), shelf('archwater', [12, 0], 'aw'),
+  shelf('threemills', [14, 1], 'tm'), shelf('rootdeep', [14, 2], 'rd'), shelf('glassway', [14, 3], 'gw'), shelf('kettle', [14, 4], 'ke'),
+  shelf('saltglass', [10, 6], 'sg'), shelf('driftholm', [11, 6], 'dh'), shelf('starmeadow', [12, 6], 'sm'),
+];
+
 /** the floor tiles nothing solid may stand on: column 4 from the entry to the windows, row 3 on to the doorway (and the tile
  *  beyond it), and where Pip uses each way out from: beside the stair (1,6), the Lookout stair (7,6) and the door (4,7) */
 export const WALKWAY = [

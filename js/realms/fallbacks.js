@@ -120,6 +120,8 @@ export const FALLBACKS = {
   'billboards.tree_blossom_cluster': 'F-canvas:three overlapping #f6c6d8 circles with #fff1e6 centres (js/scatter.js blossomFallback)',   // S-009
   'billboards.card_fx_torchflame': 'F-canvas:six frames of two layered teardrops #f2b45a / #ffe9a8 (js/props-interior.js flameStrip)',   // S-051
   'billboards.prop_sled_board': 'F-canvas:a framed slate with a chalk bunny (js/sled/models.js frame)',   // S-158a
+  'billboards.nook_window': 'F-canvas:a day sky over a green hill (js/props-interior.js windowCard)',   // S-056b
+  'billboards.nook_window_night': 'F-canvas:a night sky over a hill, two stars (js/props-interior.js windowCard)',
   'billboards.decal_plate': MESH,              // S-051: the code plate's spiral inlay (js/props-interior.js plateParts)
 
   // ---------------------------------------------------------------- models (all code-built without their GLB)
@@ -195,6 +197,7 @@ export const FALLBACKS = {
   'models.nook_hatstand': MESH,
   'models.nook_frame': MESH,
   'models.nook_sconce': MESH,
+  'models.nook_shelf': MESH,                      // S-056b
 
   // ---------------------------------------------------------------- ui
   'ui.title': 'F-canvas:the drawn title sky (js/ui.js titleArt)',

@@ -69,6 +69,7 @@ export const NOOK_FURNITURE = {
   nook_rail: { size: [1.3, 1.25, 0.2], solid: null },
   nook_hatstand: { size: [0.56, 1.6, 0.56], solid: { hx: 0.16, hz: 0.16, h: 1.6 } },
   nook_frame: { size: [0.8, 1.9, 0.08], solid: null },
+  nook_shelf: { size: [2.0, 1.72, 0.38], solid: { hx: 0.96, hz: 0.17, h: 1.7, z: 0.17 } },   // a keepsake shelf (S-056b)
   nook_sconce: { size: [0.34, 2.1, 0.44], solid: null, cam: { hx: 0.17, hz: 0.22, y: [1.35, 1.95], z: 0.22 }, lamp: { light: 1.7, halo: 1.78, power: 0.8 } },
 };
 /** a home's ceiling (m): its rooms' `ceil`, drawn (js/props-interior-home.js home_ceiling) and the camera's stop */
@@ -99,6 +100,7 @@ export class InteriorWorld extends DungeonWorld {
       }
       x += ox; z += oz;
       const y = c.tiles.y[this.tileAt(x + Math.sin(rot) * 0.1, z + Math.cos(rot) * 0.1)], it = { id: `furn:${i}`, piece: f.piece, x, y, z, rot };
+      if (f.land) it.land = f.land;   // a keepsake shelf (S-056b): whose
       this.furniture.push(it);
       const s = def.solid;
       if (s) {
@@ -112,7 +114,10 @@ export class InteriorWorld extends DungeonWorld {
           y0: y + k.y[0], y1: y + k.y[1], camTop: y + k.y[1], rEye: r, over: true, body: false, fixed: true });
       }
       if (def.lamp) this.lamps.push({ id: it.id, x, y, z, rot: Math.atan2(-Math.cos(rot), Math.sin(rot)), ...def.lamp });
-      if (f.use) this.addInteract(f.use.kind, x, z, { y, r: 1.4, h: def.size[1] + 0.2, say: f.use.say });   // [E] Use: a line (js/interact.js)
+      if (f.use) {   // [E] Use: a line (js/interact.js); a wall piece from its front
+        const k = f.wall && s ? (s.z || 0) + s.hz : 0;
+        this.addInteract(f.use.kind, x + Math.sin(rot) * k, z + Math.cos(rot) * k, { y, r: 1.4, h: def.size[1] + 0.2, say: f.use.say, ...(f.land ? { land: f.land } : {}) });
+      }
     });
     // more places to arrive at than `@`: { <spawn id>: { at: [col, row], facing } }
     for (const [id, a] of Object.entries(this.data.arrivals || {})) {

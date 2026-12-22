@@ -15,6 +15,7 @@ import { EV } from './events.js';
 import { thornCut } from './gates.js';
 import { portalState, doorPortal, doorSeen } from './portals.js';
 import { HOME_REALM } from './save.js';
+import { plaqueOf } from './shelves.js';
 import { afterTalk, introLines, pick as pickDialogue, textOf } from './dialogue.js';
 import { t as text } from './text/index.js';
 import { combat as TC, actors as TA } from './tune.js';
@@ -219,6 +220,7 @@ export const InteractMixin = {
       case 'pedestal': this.usePedestal(); break;
       case 'bed':                                   // Pip's, in his Nook (S-056a)
       case 'shutdoor': sfx('talk'); this.ui.say([text(o.say)], {}); break;   // a dungeon `D` with a line, while shut
+      case 'plaque': { const p = plaqueOf(this.S, o.land); if (p) { sfx('talk'); this.ui.say([p.line], { frame: p.frame }); } break; }   // a keepsake shelf's (S-056b)
       case 'secret': this.findSecret(o); break;   // a landmark keepsake
       case 'pouch': this.openPouch(o); break;     // the gem pouch in a cut thornvine ring (S-013)
       default: { const e = errands.forItem(o.kind); if (e && e.how === 'use') this.findErrandItem(e, o); }   // a rainbow shell

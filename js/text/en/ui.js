@@ -79,6 +79,8 @@ export default {
   'ui.sled.keys.touch': 'Steer with the stick',
   'ui.pause.journal': 'Field Notes',
   'ui.map.tab.map': 'Map',
+  'ui.nook.plaque.read': 'Plaque',   // S-056b: a keepsake shelf's
+  'ui.nook.plaque.count': '{name} · {n} of 4',
   // the map card in a dungeon (S-052b, dungeons.md R8; js/ui.js openMap): its legend
   'ui.map.dungeon.room': 'Room',
   'ui.map.dungeon.locked': 'Locked',

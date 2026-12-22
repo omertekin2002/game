@@ -69,6 +69,8 @@
 //     the room             the name card once, the bed's line, the lid on the stair while Under the Roots cannot be entered (and
 //                          off when it can: up again at `stair`), the Keepsake Hollow's door on lanternGot (shut, it says what it waits for), Continue in the room
 //     cameras and walking  both cameras stay in the two rooms, no sconce hangs in front of the third-person one; Pip walks into no piece, nor into the stair's well
+//   The Keepsake Hollow (S-056b): home's shelf with two keepsakes and two dotted rings, its count; all four: the plaque lights as
+//     he steps in and reads its fifth line; every other plaque blank and silent; the painted windows by day and night
 import * as THREE from 'three';
 import { shapeDist } from '../../world-collide.js';
 import { t as text } from '../../text/index.js';
@@ -152,6 +154,23 @@ const dlgLines = (game) => (game.ui.dlg ? game.ui.dlg.lines.map(String) : null);
 /** the prompt a target record would show ('Unlock · Door') */
 const label = (game, o, kind) => game.labelTarget({ o, kind, verb: '', name: '', label: '', key: '' }).label;
 
+/** Pip in the Keepsake Hollow with the keepsakes `found` (S-056b): fn({ W, v: the shelves' view, at, stand(land): before that
+ *  shelf }), then the save as it was */
+async function inHollow(t, found, fn) {
+  const { game, D } = t;
+  await D.realm('nook');
+  const S0 = game.S.secrets;
+  try {
+    game.S.secrets = Object.fromEntries(found.map((id) => [id, true]));
+    D.flags.set('wennaAwake', true); D.flags.set('lanternGot', true);
+    D.setTime(12); D.setView('fp', { instant: true }); t.frames(60);
+    const W = game.world, stand = (land) => {
+      const f = game.world.furniture.find((q) => q.land === land), s = Math.sin(f.rot), c = Math.cos(f.rot);
+      D.teleport(f.x + s * 1.9, f.z + c * 1.9, Math.atan2(-s, -c), 0); t.frames(20);
+    };
+    await fn({ W, v: game.modules.find((m) => m.name === 'shelves').view, at: (c, r) => tileXZ(W, c, r), stand });
+  } finally { game.S.secrets = S0; D.flags.set('wennaAwake', null); D.flags.set('lanternGot', null); if (game.ui.dlg) t.dlgDone(); }
+}
 /** the scale entity `id`'s piece is drawn at (its instance matrix) */
 function drawn(game, id, piece) {
   const s = mod(game).view.kit.slots[id].find((q) => q.piece === piece);
@@ -1456,10 +1475,12 @@ export default function register(suite) {
     ['Nook cameras: both stay in the rooms, under the ceiling and out of the walls and tall furniture; Pip walks into no piece', async (t) => {
       const { game, D } = t;
       await D.realm('nook'); t.frames(3);
-      const W = game.world, cam = game.camera.position, walls = W.colliders.filter((c) => c.kind === 'dwall' || c.kind === 'dexit'), furn = W.solids;
+      const W = game.world, cam = game.camera.position, walls = W.colliders.filter((c) => c.kind === 'dwall' || c.kind === 'dexit'), furn = W.solids, at = (c, r) => tileXZ(W, c, r);
       const spots = [];
       for (let x = -13.5; x < 0; x += 1.5) for (let z = -13.5; z < -2; z += 1.5) if (W.walkable(x, z) && W.clearAt(x, z)) spots.push([x, z]);
-      t.ok(spots.length > 40 && furn.length === 4, 'spots over the floor, four solid pieces', { spots: spots.length, furn: furn.length });
+      const n1 = spots.length;
+      for (let x = 2.7; x < 12; x += 1.7) for (let z = -13.3; z < -4; z += 1.7) if (W.walkable(x, z) && W.clearAt(x, z)) spots.push([x, z]);   // the Keepsake Hollow
+      t.ok(n1 > 40 && spots.length > n1 + 25 && furn.length === 15, 'spots over both floors; four solid pieces and eleven shelves', { n1, spots: spots.length, furn: furn.length });
       for (const mode of ['tp', 'fp']) {
         D.setView(mode);
         let ceil = Infinity, wall = Infinity, piece = Infinity, at = null;
@@ -1496,21 +1517,120 @@ export default function register(suite) {
       const off = inView();
       for (const c of hung) c.active = true;
       t.note('sconces', { poses: on.n, near: on.bad, without: off.bad.length });
-      t.ok(hung.length === 2 && on.n > 100 && off.bad.length > 0, `${on.n} poses beside two sconces; ${off.bad.length} of them would have one in the way`);
+      t.ok(hung.length === 4 && on.n > 100 && off.bad.length > 0, `${on.n} poses beside four sconces; ${off.bad.length} of them would have one in the way`);
       t.eq(on.bad.length, 0, 'and none has');
-      // walked at each piece from the middle, a little to either side of it: never into it, and sliding on past its corner
+      // walked at each piece from its room's middle, a little to either side of it: never into it, and sliding on past its corner
       D.setView('fp');
       const p = game.player.pos;
       for (const c of furn) {
-        const a0 = Math.atan2(c.x + 7, c.z + 8);
+        const [mx, mz] = c.x > 0 ? at(11, 3) : [-7, -8], a0 = Math.atan2(c.x - mx, c.z - mz);
         for (const da of [-0.12, 0.12]) {
-          D.teleport(-7, -8, a0 + da, 0); t.frames(1);
+          D.teleport(mx, mz, a0 + da, 0); t.frames(1);
           D.move(0, 1);
           let near = Infinity;
           for (let i = 0; i < 110; i++) { t.frames(1); for (const k of furn) near = Math.min(near, shapeDist(k, p.x, p.z)); }
           D.move(0, 0); t.frames(2);
           t.ok(near > game.player.r - 0.03, `${W.furniture.find((f) => f.id === c.id).piece}: Pip's body stays out of it (${near.toFixed(2)})`);
         }
+      }
+    }],
+
+    ['home shelf shows found keepsakes: two of four stand in their niches, the plaque counts them; no other land is named', async (t) => {
+      const { game, D } = t;
+      await inHollow(t, ['acorn', 'bottle'], async ({ W, v, at, stand }) => {
+        const ids = v.shelves[0].niches.map((n) => n.id);
+        stand('home');
+        t.eq(JSON.stringify(ids), JSON.stringify(['acorn', 'stone', 'bottle', 'pouch']), 'home\'s four niches, left to right');
+        const model = (id) => drawn(game, id, 'keepsake').s, ring = (id) => drawn(game, 'ring:' + id, 'nook_ring').s;
+        t.eq(JSON.stringify(ids.map((id) => [model(id) > 0.1, ring(id) > 0.5])), JSON.stringify([[true, false], [false, true], [true, false], [false, true]]), 'two models, two dotted rings');
+        for (const id of ['acorn', 'bottle']) {   // fitted to 0.3 m, inside its niche
+          const s = v.kit.slots[id][0], b = new THREE.Box3().copy(s.mesh.geometry.boundingBox);
+          s.mesh.getMatrixAt(s.i, _m); b.applyMatrix4(_m);
+          const size = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), n = drawn(game, 'ring:' + id, 'nook_ring');
+          t.ok(Math.abs(Math.max(size.x, size.y, size.z) - 0.3) < 0.02 && Math.abs(c.x - n.x) < 0.03 && b.min.z > n.z && b.max.z < n.z + 0.33, `${id}: 0.3 m, in its niche`, { size: size.toArray(), z: [b.min.z, b.max.z], ring: n });
+        }
+        const other = v.shelves.slice(1);
+        t.ok(other.every((q) => q.niches.every((n) => drawn(game, n.ring, 'nook_ring').s > 0.9)), 'the other ten shelves: forty dotted rings');
+        t.eq(game.target && game.target.label, 'Look · Plaque', 'the prompt');
+        t.press('interact'); t.frames(5);
+        t.eq((dlgLines(game) || [])[0], 'Starseed Isle · 2 of 4', 'the count');
+        t.dlgDone(); t.frames(3);
+        // the plaques: home's is lettered, the others are bare brass and offer nothing
+        const ink = v.shelves.map((q, i) => { const [w, h] = [v.cv.width, v.cv.height / v.shelves.length], d = v.cv.getContext('2d').getImageData(80, h * i, w - 160, h).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] < 120) n++; return n; });
+        t.ok(ink[0] > 500 && ink.slice(1).every((n) => n === 0), 'one plaque lettered, ten blank', ink);
+        for (const q of other) {
+          stand(q.data.land);
+          t.ok(!game.target || game.target.o.land === 'home', q.data.land + ': nothing to press', game.target && game.target.label);
+          t.press('interact'); t.frames(2);
+          if (!t.eq(dlgLines(game), null, q.data.land + ': nothing said')) t.dlgDone();
+        }
+        // one found while he looks on (the save is read four times a second)
+        stand('home');
+        game.S.secrets.stone = true; t.frames(20);
+        t.ok(model('stone') > 0.1 && ring('stone') < 0.01, 'the stone takes its place');
+        t.eq(v.shelves[0].k, 0, 'three found: not lit');
+        for (const mode of ['fp', 'tp']) {   // the whole room, from its south-west corner
+          D.setView(mode, { instant: true });
+          const [x, z] = at(9, 5); D.teleport(x, z, 2.4, 0); t.frames(10, { draw: true });
+          const r = game.renderer.info.render;
+          t.note(mode, [r.calls, r.triangles]);
+          t.ok(r.calls <= 120, `${mode}: the Hollow in ${r.calls} draw calls ≤ 120 (${r.triangles} triangles)`);
+        }
+      });
+    }],
+
+    ['plaque lights at four: as Pip steps in, over 0.6 s; it reads the fifth line in the letter frame, and again after a Continue', async (t) => {
+      const { game, D } = t;
+      await inHollow(t, ['acorn', 'stone', 'bottle', 'pouch'], async ({ at, stand }) => {
+        const mod4 = () => game.modules.find((m) => m.name === 'shelves').view, k = () => mod4().shelves[0].k, glow = () => mod4().geo.attributes.glow.getX(0);
+        const from = () => { const [x, z] = at(6, 3); D.teleport(x, z, Math.PI / 2, 0); t.frames(60); };
+        await D.realm('home'); await D.realm('nook'); from();
+        t.ok(k() === 0 && glow() === 0, 'brass while he is in his own room');
+        const [x, z] = at(9, 3); D.teleport(x, z, Math.PI, 0);
+        t.frames(18);
+        t.ok(k() > 0.35 && k() < 0.65, `half lit after 0.3 s (${k().toFixed(2)})`);
+        t.frames(30);
+        t.ok(k() === 1 && glow() > 0.2, 'lit', glow());
+        t.ok(mod4().shelves.slice(1).every((q) => q.k === 0), 'and no other');
+        stand('home');
+        t.eq(game.target && game.target.label, 'Read · Plaque', 'the prompt');
+        t.press('interact'); t.frames(5);
+        t.eq((dlgLines(game) || []).join('|'), text('home.nook.plaque.home'), 'Starseed Isle\'s fifth line, one box');
+        t.ok(game.ui.dlgEl.classList.contains('frame-letter'), 'in the letter frame');
+        t.dlgDone(); t.frames(3);
+        from();
+        t.eq(k(), 1, 'still lit when he goes back to his room');
+        stand('home'); game.save(true);
+        D.loadSave(store.get(SAVE_KEY)); await settleSwap(t); t.frames(60);
+        t.ok(game.realms.id === 'nook' && k() === 1 && game.target && game.target.label === 'Read · Plaque', 'Continue before it: lit, and read again', [game.realms.id, k(), game.target && game.target.label]);
+      });
+    }],
+
+    ['the Nook\'s windows: the painted Woods path by day and by night (the drawn sky under ?noassets)', async (t) => {
+      const { game, D } = t;
+      await D.realm('nook'); t.frames(3);
+      const kit = mod(game).view.kit, has = Assets.has('billboards', 'nook_window') && Assets.has('billboards', 'nook_window_night');
+      D.setTime(12); t.frames(3);
+      const map = () => kit.mats.window.map;
+      t.eq(map().image.width, has ? 1024 : 384, has ? 'both paintings on the card' : 'the drawn card');
+      t.eq(!!map().userData.painted, has, 'painted');
+      const px = (x) => [...map().image.getContext('2d').getImageData(Math.round(map().image.width * x), Math.round(map().image.height * 0.25), 1, 1).data];
+      const day = px(0.32), night = px(0.82);   // the open sky, right of the middle
+      t.ok(day[0] + day[1] + day[2] > night[0] + night[1] + night[2] + 150, 'a bright half and a dark half', { day, night });
+      t.eq(map().offset.x, 0, 'day at noon');
+      D.setTime(22); t.frames(3);
+      t.eq(map().offset.x, 0.5, 'night at 22:00');
+      D.setTime(12); t.frames(3);
+      if (has) {   // the paintings are deferred art: one that lands after the room was built takes the drawn card's place
+        for (const k of ['nook_window', 'nook_window_night']) delete Assets.billboards[k];
+        const off = Assets.onTex((k, tex, sec) => { if (sec === 'billboards') Assets.billboards[k] = tex; });   // (the loader keeps a file it has had: it announces it again, the slot is ours to fill)
+        await D.realm('home'); await D.realm('nook'); D.setTime(22); t.frames(3);
+        const late = mod(game).view.kit.mats.window;
+        t.eq(late.map.image.width, 384, 'not here yet: the drawn card');
+        await Assets.loadDeferred(['nook_window', 'nook_window_night']); off(); t.frames(3);
+        t.ok(late.map.image.width === 1024 && late.map.offset.x === 0.5, 'landed: painted, and still night', [late.map.image.width, late.map.offset.x]);
+        D.setTime(12); t.frames(3);
+        t.eq(late.map.offset.x, 0, 'and day again');
       }
     }],
   ], { desc: 'S-050 dungeon realms: enter and leave sandbox_dungeon, the room camera, the interior far plane and fog, dizzy at the entrance, pits, the dark room\'s floor; S-051: the kit\'s budget and its warm-up; S-052: keys, locked and boss doors, the chests, plates and Continue; S-052b: waves, the map card, the item-get portraits; S-053: switches, push-blocks, the lever, the whole map solved; S-054: the test cottage, its doors, clock, windows and cameras; S-056a: the root door and Pip\'s Nook', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });

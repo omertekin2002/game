@@ -119,6 +119,7 @@ export default {
   // ---- Pip's Nook (S-056a)
   'home.nook.bed': 'Not sleepy. Too much to do.',
   'home.nook.hollow': 'Shut tight, and so dark behind it. I\'ll come back when I have a light.',   // the Keepsake Hollow's door, until lanternGot
+  'home.nook.plaque.home': 'Something kept awake, something carried up, something written down, something planted. That is how a home is kept.',   // Starseed Isle's fifth line (S-056b)
 
   // ---- the Catchers' handovers (story.md #I.2-I.4, S-005): their three lines, said by the scenes in
   // js/content/scenes/home.js (S-034; js/data.js HANDOVER stays as the word-for-word reference)

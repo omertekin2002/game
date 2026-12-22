@@ -103,6 +103,8 @@ window.ASSET_MANIFEST = {
     tree_blossom_cluster: { src: 'assets/sprites/tree_blossom_cluster.webp', deferred: true },   // S-009: the blossom card of the Great Tree's seed boughs
     card_fx_torchflame: { src: 'assets/sprites/card_fx_torchflame.webp', frames: 6, fps: 10 },   // S-051: the torch flame, six 128 × 256 frames in a row
     decal_plate: { src: 'assets/sprites/decal_plate.webp' },   // S-051: the pressure plate's top (seen from above)
+    nook_window: { src: 'assets/sprites/nook_window.webp', deferred: true },               // S-056b: the Woods path through the Nook's knot-hole windows (a round card)
+    nook_window_night: { src: 'assets/sprites/nook_window_night.webp', deferred: true },   // ... by night
     // prop_sled_board: { src: 'assets/sprites/prop_sled_board.webp' },   // S-158a: the painted slate of the Sledding Times board; fallback: drawn (js/sled/models.js)
   },
   models: {
@@ -191,6 +193,7 @@ window.ASSET_MANIFEST = {
     // nook_hatstand: { src: 'assets/models/nook_hatstand.glb', height: 1.6 },
     // nook_frame: { src: 'assets/models/nook_frame.glb', height: 1.9 },
     // nook_sconce: { src: 'assets/models/nook_sconce.glb', height: 1.95 },
+    // nook_shelf: { src: 'assets/models/nook_shelf.glb', height: 1.72 },   // S-056b: its niches and plaque where SHELF has them
   },
   ui: {
     title: { src: 'assets/ui/title.jpg' },

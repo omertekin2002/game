@@ -277,7 +277,8 @@ Pip in a room. `dungeon.waves()` shows the room waves alive this visit, the room
 `dungeon.push('r2:b1', 'S')` pushes a block one tile (false when it can't move) and `dungeon.hit('r1:s1')` hits a switch.
 `G.debug.realm('sandbox_cottage')` goes inside the test cottage (a home interior); its door is the house front in
 `G.debug.realm('sandbox', 'cottage')`. `G.debug.flags.set('wennaAwake', true)` shows the root door on the Great
-Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it); `G.debug.realm('nook')` goes straight into Pip's Nook.
+Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it); `G.debug.realm('nook')` goes straight into Pip's Nook;
+`G.debug.flags.set('lanternGot', true)` opens the Keepsake Hollow beside it.
 
 In-page tests (`docs/ARCHITECTURE.md` §18) run in the page itself, with `?debug=1`, from the browser console:
 

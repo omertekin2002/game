@@ -142,6 +142,15 @@ describe('S-051 the interior kit\'s art (art-audio.md #dungeon-kit)', () => {
   });
 });
 
+test('S-056b: the Nook\'s window paintings: core, 512², ≤ 50 KB by day and ≤ 40 KB by night', () => {
+  const M = manifest();
+  for (const [k, max] of [['nook_window', 50], ['nook_window_night', 40]]) {
+    const e = M.billboards[k];
+    expect([k, !!e, e && e.realm, e && imageSize(join(ROOT, e.src))]).toEqual([k, true, undefined, [512, 512]]);
+    expect(statSync(join(ROOT, e.src)).size).toBeLessThanOrEqual(max * 1000);
+  }
+});
+
 // ------------------------------------------------------------------ S-029b: the manifest audit
 const KB = 1024;   // the limits below are in KiB (× 1024 bytes), like LIMITS above
 const SECTIONS = ['sprites', 'textures', 'billboards', 'models', 'ui'];

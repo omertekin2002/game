@@ -565,10 +565,12 @@ function flameStrip() {
 }
 
 /** S-054: the outside through a home interior's window: a canvas of two halves, day (left) and night (right), each a sky
- *  gradient over a rounded hill; two stars at night (atlas-home.md #interiors: no image file) */
+ *  gradient over a rounded hill; two stars at night (atlas-home.md #interiors: no image file). key (S-056b, a house whose
+ *  shell names a `card`): the billboards painted for it, <key> and <key>_night, in place of the drawn halves */
 export const WINDOW_SKY = { day: ['#bfe4f7', '#e8f6d8'], night: ['#1c2a63', '#3d4c8f'] };
-function windowCard() {
-  const w = 192, h = 160, cv = document.createElement('canvas');
+function windowCard(key) {
+  const art = [key, key + '_night'].map((k) => (key && Assets.billboards[k] ? Assets.billboards[k].image : null)), painted = art.some(Boolean);
+  const w = painted ? 512 : 192, h = painted ? 512 : 160, cv = document.createElement('canvas');
   cv.width = w * 2; cv.height = h;
   const x = cv.getContext('2d');
   [WINDOW_SKY.day, WINDOW_SKY.night].forEach(([top, low], i) => {
@@ -576,6 +578,7 @@ function windowCard() {
     g.addColorStop(0, top); g.addColorStop(1, low);
     x.save();
     x.beginPath(); x.rect(w * i, 0, w, h); x.clip();
+    if (art[i]) { x.drawImage(art[i], w * i, 0, w, h); x.restore(); return; }
     x.fillStyle = g; x.fillRect(w * i, 0, w, h);
     x.fillStyle = i ? '#2f4a5e' : '#a9d58a';
     x.beginPath(); x.ellipse(w * (i + 0.68), h * 1.12, w * 0.62, h * 0.42, 0, 0, Math.PI * 2); x.fill();
@@ -587,6 +590,7 @@ function windowCard() {
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
   t.repeat.set(0.5, 1);
+  t.userData.painted = painted;
   return t;
 }
 
@@ -613,11 +617,12 @@ export function texSet(k) { return String(k ?? '').replace(/_lo$/, '').replace(/
 
 export class InteriorKit {
   /** P: the dungeon palette (W.palette: its colours); o: { wall, floor } texture sets (KIT_TEX keys, default
-   *  wall_stone) */
+   *  wall_stone), card: the billboard key of a house's painted window (windowCard) */
   constructor(Pal, o = {}) {
     this.P = kitColours(Pal && Pal.colours);
     this.wallKey = Object.hasOwn(KIT_TEX, texSet(o.wall)) ? texSet(o.wall) : 'wall_stone';
     this.floorKey = Object.hasOwn(KIT_TEX, texSet(o.floor)) ? texSet(o.floor) : this.wallKey;
+    this.windowKey = o.card || null;
     const wallTex = this.tex(this.wallKey), floorTex = this.tex(this.floorKey);
     const flame = this.card('card_fx_torchflame', flameStrip);
     flame.repeat.set(1, 1);
@@ -650,12 +655,17 @@ export class InteriorKit {
       const base = String(key).replace(/_hd$/, '').replace(/_lo$/, '');
       if (base === this.wallKey) this.mats.wall.map = this.tex(this.wallKey);
       if (base === this.floorKey) this.mats.floor.map = this.tex(this.floorKey);
+      if (this.windowTex && this.windowKey && base.replace(/_night$/, '') === this.windowKey) {   // the painted window, over its canvas
+        const old = this.windowTex, on = this.night;
+        this.mats.window.map = this.windowTex = windowCard(this.windowKey);
+        old.dispose(); this.night = null; this.setNight(!!on);
+      }
     });
   }
   /** card material k: made on first use (`fire`, `window`: a kit whose pieces have none never makes them) */
   cardMat(k) {
     if (this.mats[k] || (k !== 'fire' && k !== 'window')) return this.mats[k];
-    const map = k === 'fire' ? this.flameTex : windowCard();
+    const map = k === 'fire' ? this.flameTex : windowCard(this.windowKey);
     const m = (this.mats[k] = toonMat({ map, color: k === 'fire' ? 0xffa860 : 0xffffff, vc: false, glow: true, glowBase: k === 'fire' ? FIRE_GLOW[0] : 0.7, side: THREE.DoubleSide, rim: 0 }));
     m.alphaTest = 0.4;
     m.userData.card = true;
@@ -668,7 +678,8 @@ export class InteriorKit {
     if (!this.windowTex || this.night === on) return;
     this.night = on;
     this.windowTex.offset.x = on ? 0.5 : 0;
-    this.mats.window.userData.glowK.value.x = on ? 0.45 : 0.7;
+    const [day, dark] = this.windowTex.userData.painted ? [0.05, 0.3] : [0.7, 0.45];   // (a painting has its own light: less glow, or it washes out)
+    this.mats.window.userData.glowK.value.x = on ? dark : day;
   }
   /** a wall / floor set's texture (its _hd file, else its F-flat colour) */
   tex(key) {
