@@ -6,9 +6,9 @@ the format of [bible/charter.md#progress-template](bible/charter.md#progress-tem
 
 ## 2026-12-22 · M07 Abilities and the dungeon engine closed (S-048 - S-055, S-158a)
 
-- **State: local only.** S-048 - S-052b are on `main` through PR #183, S-053 as a direct commit (`9b3ae85`). S-054,
-  S-158a and this close-out are commits on the local branch `feat/sledding`: not pushed, no PR, **CI has not run on
-  them**. The milestone counts as closed once they are on `main` with CI green
+- **State: on `main`, closed.** S-048 - S-052b came through PR #183, S-053 as a direct commit (`9b3ae85`), S-054, S-158a and
+  this close-out as direct commits (`9b3ae85..56ad534`). CI on `56ad534` passed, 12 of 12 jobs (run 51110804649; the
+  longest, `realm-1`, 11.3 min), and Pages deployed it (run 51110804706)
 - Steps: S-048 (#187), S-049 (#191), S-050 (#193), S-051 (#195), S-052a (#197), S-052b (#199), S-053 (`9b3ae85`), S-054
   (`6089771`), S-158a (`6252540`), S-055 (this close-out); splits: S-052 → S-052a/S-052b (planned in INDEX), S-158 →
   S-158a (here) / S-158b (M18); fallbacks used: `wall_stone`, `wall_brick` and `wall_moss` were painted by the fallback
@@ -60,7 +60,7 @@ the format of [bible/charter.md#progress-template](bible/charter.md#progress-tem
 - Precache: core 30.4 MB (194 files; the tool's limit is 40 MB since the owner's `3c137fb`, the charter still says 30);
   bundle sandbox 291.4 KB
 - Save: v8 (no bump in M07; `S.dungeons[id]` is R12's shape); fixture `act1-bloomed` 0.66 KB compact (895 B as stored)
-- Tests, all local. On the final code: `bun test` 744 pass, 0 fail; on the GPU `tools` 4/4 and `dungeons` 32/32, `realm`
+- Tests, local, before the push. On the final code: `bun test` 744 pass, 0 fail; on the GPU `tools` 4/4 and `dungeons` 32/32, `realm`
   27/27, `act-home` 16/16, `story bosses species journal journal-layout` 45 passed and **1 failed** (`bosses`, S-045
   "dizzy toast matches the after-spot respawn"; the same failure is in the GPU logs of clean `9b3ae85`, and the test
   passes in software WebGL, which CI uses); smoke, the Pages build, pwa and playthrough pass. Just before the last small
