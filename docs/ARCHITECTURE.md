@@ -2289,8 +2289,8 @@ The `tools` suite (S-048, `js/debug/tests/tools.js`; CI runs it after `realm` in
 through the gate registry, `debug_float` over the debug realm `sandbox_gates`' gap, the movement-hook reset and the
 context-first tool pill; and the Glowbud Lantern (S-057) in the debug dungeon `sandbox_dark`: the tool key, the light pool
 and its programs, the 6 m of light, its strength by day and in the dark, Kindle (its sparks, chime, lit paper and folded petals)
-and glowbud doors through a Continue, a `glowbud_door` gate outside, the shy light in the dark room, the auto-raise, the lines
-without it, its place on the screen and at Pip's side. Its pure rules are `tests/lantern.test.js`.
+and glowbud doors through a Continue, a `glowbud_door` gate outside, no pool light left where no lamp is
+lit, the shy light in the dark room, the auto-raise, the lines without it, its place on the screen and at Pip's side. Its pure rules are `tests/lantern.test.js`.
 
 The `act-home` suite (S-158a, `js/debug/tests/act-home.js`; its own CI entry) rides the sled run with the real inputs:
 hidden before the ending, the careful bot against the recorded par, missed gates, each tier once, keyboard / pad / touch,

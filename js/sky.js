@@ -846,8 +846,9 @@ export class Sky {
     this.sun.position.copy(tgt).addScaledVector(this.sunDir, TA.shadowDist);
     this.sun.target.updateMatrixWorld();
 
-    // ---- lamps (skipped by day while off; top-K insertion at night instead of sorting all lamps every frame)
-    if (lamps && lamps.length) {
+    // ---- lamps (skipped by day while off; top-K insertion at night instead of sorting all lamps every frame). A world
+    // without lamps runs it too: it puts out the pool lights the last world's lamps left on
+    if (lamps) {
       const on = IN ? 1 : n;   // S-050: torches indoors burn at any hour
       const N = this.lampLights.length, held = this.lampHeld;   // S-057: a reserved light is its holder's
       let K = 0;

@@ -15,6 +15,7 @@
 //   Kindle            Use on both lanterns of sandbox_dark opens r1:g1 (lit, saved, in the light pool, its collider out), with
 //                     its chime and sparks, the paper lit, the petals on the floor and the roots at the jambs; the
 //                     lantern-only r2:g1 ignores them and opens by Kindle; both stay after a Continue, with no slide
+//   no lamp lit       a world without lamps leaves no pool light of the last one shining (home at night, a save before)
 //   its strength      full in the dark and indoors, a glimmer by day, full in a cavern by day (where it raises itself)
 //   a gate outside    game.openGate on a glowbud_door gate: its colliders out, the Lantern up, its chime and sparks
 //   the ghost         a swing whiffs with the Lantern lowered and lands with it raised
@@ -465,6 +466,33 @@ export default function register(suite) {
         t.ok(P.doors.filter((d) => d.e.glyph === 'g').every((d) => isOpen(bud(t, d.e))) && ['r1:l1', 'r1:l2'].every((id) => paper(t, id) === 'lit'), 'and are drawn so, the papers lit');
         t.eq(W.lamps.length, 2, 'each lit lantern is one lamp of the pool');
       } finally { t.dlgDone(); D.move(0, 0); own(t, false); if (game.realms.id !== 'home') await D.realm('home'); }
+    }],
+    ['Lantern: where no lamp is lit no pool light shines: after home at night, with a save from before a Kindle, by day with it raised', async (t) => {
+      const { game, D } = t, sky = game.sky, tod = game.S.tod;
+      const lamps = () => sky.lampLights.filter((l, i) => sky.lampHeld[i] === null && l.intensity > 0).map((l) => [+l.intensity.toFixed(2), ...l.position.toArray().map((v) => +v.toFixed(1))]);
+      try {
+        own(t);
+        D.freezeTime(true);
+        const night = () => { D.setTime(22); const l = game.world.lamps[0]; D.teleport(l.x + 2, l.z, 0, 0); t.frames(3); return lamps().length; };
+        t.ok(night() > 0, 'home at night: its lamps shine', lamps());
+        const W = await darkRealm(t);
+        if (!W) return;
+        t.frames(2);
+        t.eq(W.lamps.length, 0, 'sandbox_dark has no lamp yet');
+        t.eq(JSON.stringify(lamps()), '[]', 'and none of home\'s shines there');
+        const before = structuredClone(game.S);
+        D.dungeon.kindle('r1:l1'); D.dungeon.kindle('r1:l2'); D.dungeon.warp('r1'); t.frames(70);
+        t.ok(lamps().length > 0, 'both lanterns kindled: they shine', lamps());
+        D.loadSave(before); t.frames(2); await settleSwap(t); t.frames(2);
+        t.ok(game.realms.id === DARK && game.world.lamps.length === 0, 'a save from before: both are out');
+        t.eq(JSON.stringify(lamps()), '[]', 'and so are their lights');
+        await D.realm('home'); await settleSwap(t);
+        t.ok(night() > 0, 'home at night again');
+        await D.realm('sandbox'); await settleSwap(t);
+        D.setTime(12); own(t); t.press('tool'); t.frames(4);
+        t.ok(!!D.lantern().light && !game.world.lamps.length, 'the lampless sandbox at noon, the Lantern raised', D.lantern());
+        t.eq(JSON.stringify(lamps()), '[]', 'it is the only light');
+      } finally { own(t, false); game.S.tod = tod; D.freezeTime(false); if (game.realms.id !== 'home') await D.realm('home'); }
     }],
     ['Lantern: its light is full in the dark and indoors and a glimmer by day; a cavern raises it at noon; a glowbud_door gate outside opens by it', async (t) => {
       const { game, D } = t, L = game.lantern, W = game.world, R = W.R, tod = game.S.tod, full = LANTERN.power * 0.93, i = () => D.lantern().light.i;
