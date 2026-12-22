@@ -10,6 +10,8 @@ import { atmo as TA } from './tune.js';
 import { ATMO_GLSL } from './sky.js';
 import { G } from './core.js';
 import { settings } from './settings.js';
+import { TILE, WALL } from './realms/dungeon-compile.js';
+import { MAP_ROOM, MAP_WALL } from './dungeon-puzzle.js';
 import { HOME_LAYERS, PALETTES, waterOf } from './realms/palettes.js';
 
 const TCH = 45; // cells per terrain chunk
@@ -1037,11 +1039,21 @@ export function buildWater(W, scene) {
 
 // ---------------------------------------------------------------- minimap image
 const LAYER_COL = [[140, 207, 99], [86, 146, 72], [169, 218, 120], [241, 219, 162], [238, 245, 251], [196, 147, 93], [163, 158, 152]];
+/** a house's rooms on the minimap: floors and walls in the map card's colours, not water (its floor is at 0 m) */
+function drawHouse(x, W) {
+  const T = W.dungeon.tiles;
+  for (let t = 0; t < T.cls.length; t++) {
+    if (T.lv[t] < 0) continue;
+    x.fillStyle = T.cls[t] === WALL ? MAP_WALL : MAP_ROOM;
+    x.fillRect((t % T.w) * TILE, Math.floor(t / T.w) * TILE, TILE, TILE);
+  }
+}
 export function buildMapCanvas(W) {
   const { size, half, n } = W;
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const x = c.getContext('2d');
+  if (W.dungeon && W.R && W.R.kind === 'interior') { drawHouse(x, W); return c; }
   const img = x.createImageData(size, size);
   const d = img.data, H = W.H, SA = W.splatA, SB = W.splatB, [C0, C1, C2, C3, C4, C5, C6] = LAYER_COL;
   // the cells inside a bridge's box (a metre of margin): bridgeAt is asked only there (it is null everywhere else)

@@ -627,6 +627,7 @@ export class UI {
   setMap(mapCanvas, W) {
     if (this.mapCard) this.mapCard.ctx = null; // release the previous realm and its canvas
     this.W = W;
+    this.root.classList.toggle('in-house', !!(W.dungeon && W.R && W.R.kind === 'interior'));   // (the minimap: dark round the rooms, no sea)
     this.mapMake = typeof mapCanvas === 'function' ? mapCanvas : null;
     this.mapImg = this.mapMake ? null : mapCanvas;
     if (this.mapImg) this.minimap.setMap(this.mapImg, W);

@@ -218,6 +218,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 /* ---- top-right: minimap (heading-up: the map turns, the N badge orbits the rim) */
 #minimap { position: absolute; right: calc(24px * var(--u) + var(--sr)); top: calc(20px * var(--u) + var(--st)); width: calc(156px * var(--u)); height: calc(156px * var(--u)); border-radius: 50%;
   border: calc(5px * var(--u)) solid var(--brown); background: #57bfe6; overflow: hidden; box-shadow: 0 5px 0 rgba(74,44,26,0.35), inset 0 0 0 3px rgba(255,246,226,0.8); }
+#ui.in-house #minimap { background: #4a3a2c; }   /* the map card's ground round a house's rooms (hud/nav.js drawDungeon) */
 #minimap.off { display: none; }
 #minimap { contain: layout style paint; }   /* (overflow: hidden already: paint containment clips nothing more) */
 #minimap .wedge, #minimap .arrow, #minimap .n { will-change: transform; }   /* turned / orbited every frame while the view turns */

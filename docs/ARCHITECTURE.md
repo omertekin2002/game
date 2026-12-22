@@ -1028,6 +1028,8 @@ What differs:
   - The well (`nook_stairwell`) fills the 2 m tile `cutFloor` takes out, edge to edge: a narrower one shows the void.
   - A `cam` box in a furniture row (`nook_sconce`) is a `dhang` collider only the cameras meet: for a piece that is not solid but
     stands far enough out of its wall to hang before a third-person camera.
+  - A house's minimap image is its floors and walls in the map card's colours (`buildMapCanvas`, `drawHouse`), on `#ui.in-house`'s
+    dark ground.
   - `furniture[].use: { kind, say }` makes a piece answer Use with a line (`W.interact`; the bed). `furniture[].room` says
     which face of a wall between two rooms a piece hangs on.
   - `shell: { wall, ceiling, window, arch, exit }` names the pieces the house itself is drawn with (default `home_wall`,
@@ -2254,7 +2256,7 @@ quitting before a tier's beats, Motion comfort, the tray's pixels in first perso
 
 The `dungeons` suite's S-056a tests play the root door and Pip's Nook on the `act1-bloomed` fixture: nothing drawn, offered
 or solid at the anchor before `wennaAwake`; in and back out in under 100 ms with it; the bed, the stair's lid, the Keepsake
-Hollow's door (its line while shut), Continue in the room, and both cameras all over it, the sconces included. S-056b's look at
+Hollow's door (its line while shut), the minimap, Continue in the room, and both cameras all over it, the sconces included. S-056b's look at
 the shelves (found keepsakes and dotted rings, the count, ten blank plaques that say nothing, the plaque lighting at four and
 its line, a Continue before it) and at the painted windows by day, by night and landing late.
 

@@ -82,6 +82,7 @@ import { REALMS } from '../../realms/index.js';
 import { EV } from '../../events.js';
 import SANDBOX from '../../realms/dungeons/sandbox_dungeon.js';
 import { DOOR_LINES, SAVE_KEY } from '../../data.js';
+import { MAP_ROOM, MAP_WALL } from '../../dungeon-puzzle.js';
 import { DOOR_PORTALS, fillDoorPortals, portalState } from '../../portals.js';
 import { trySpawnEnemy } from '../../spawn.js';
 import { store } from '../../core.js';
@@ -1405,6 +1406,10 @@ export default function register(suite) {
       try {
         await D.realm('nook'); t.frames(3);
         const W = game.world, m = mod(game), at = (col, row) => tileXZ(W, col, row), p = game.player.pos;
+        // the minimap: rooms and walls in the map card's colours on its dark ground, never the sea's
+        const mini = game.ui.minimap.mapImg, dot = (c, r) => { const [x, z] = at(c, r), d = mini.getContext('2d').getImageData(Math.floor(x + W.half), Math.floor(z + W.half), 1, 1).data; return '#' + [d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, '0')).join('') + (d[3] ? '' : ' clear'); };
+        t.eq([dot(4, 6), dot(11, 3), dot(8, 3), dot(0, 3), dot(12, 8)].join(), [MAP_ROOM, MAP_ROOM, MAP_ROOM, MAP_WALL, '#000000 clear'].join(), 'the minimap: both rooms, the doorway, a wall, nothing outside');
+        const sea = () => getComputedStyle(game.ui.mini).backgroundColor, inside = sea();
         const bed = W.solids[0];
         D.teleport(bed.x, bed.z + bed.hz + 0.4, Math.PI, -0.4); t.frames(3);
         t.eq(game.target && game.target.label, 'Use · Bed', 'the prompt at its foot');
@@ -1435,7 +1440,9 @@ export default function register(suite) {
         const floor = m.view.chunks.reduce((n, c) => n + c[0].geometry.index.count / 3, 0), whole = m.view.chunks.reduce((n, c) => n + (c[3] || c[0].geometry.index).count / 3, 0);
         t.eq(whole - floor, 8, 'triangles cut out of the floor');
         // up from Under the Roots
-        await D.realm('home'); await D.realm('nook', 'stair'); t.frames(3);
+        await D.realm('home');
+        t.ok(inside === 'rgb(74, 58, 44)' && sea() !== inside, 'dark round the rooms; the sea again outside', [inside, sea()]);
+        await D.realm('nook', 'stair'); t.frames(3);
         t.ok(Math.hypot(p.x - sx, p.z - sz) < 0.05 && Math.abs(game.view.yaw - Math.PI / 2) < 0.1, `the stair\'s arrival: beside it, looking into the room (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`);
         // the Keepsake Hollow
         const N = game.world, D1 = () => mod(game).pz.doors.find((q) => q.e.id === 'n1:D1'), [dx, dz] = at(7, 3);
