@@ -548,7 +548,7 @@ export const atmo = {
   capTreeR: 9, capY0: 1.2,    // Great Tree cylinder radius ≥ capTreeR (else 0.55 × height); caps start capY0 m over the ground
   // sky layer
   hazeK: 0.55, hazeNightK: 0.25,
-  clouds: 18, cirrus: 6, isles: 6,
+  clouds: 18, cirrus: 6, isles: 6,   // isles: superseded by js/sky-home.js (S-064)
   sunSize: 105, sunDusk: 125, moonSize: 78, skyR: 650, // billboard widths at the virtual distance skyR (m): ≈ 9° / 7°
   starTile: 2.6,              // stars texture repeats across the stereographic dome
   starsLum: [0.30, 0.50],     // stars fade out as the zenith's displayed luminance rises over this band (× night)

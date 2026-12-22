@@ -95,7 +95,8 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/perf/locations.js` | `perfLocations(W)`: the perf sweep's nine fixed points on home (pure; `js/debug/debug.js` re-exports it; `REALMS.home.views` are four of them, checked in `tests/realms.test.js`) | §18 |
 | `js/sky.js`, `js/terrain.js`, `js/atmo.js`, `js/ambient.js`, `js/assets.js`, `assets/manifest.js` | sky and fog, terrain and water, module `wp8-atmo`, ambient particles, asset loader, manifest | §14, [WP8](wp/WP8.md) |
 | `js/debug/debug.js`, `js/debug/gpu-timer.js`, `js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js`, `realm.js` | `G.debug`, GPU timer, test runner and suites | §17, §18 |
-| `js/sky-home.js` | what the home sky shows by save and hour: the day counter (`dayIndex`, `rollDay`: `S.flags['clock.day']` +1 at each 05:00 of the running clock) and Mote's light on the sky isle (`moteLightOn`, `MOTE_LIGHT`, `motePos`) (pure; unit-tested in `tests/sky.test.js`) | §14.3 |
+| `js/sky-home.js` | what the home sky shows by save and hour: the day counter (`dayIndex`, `rollDay`: `S.flags['clock.day']` +1 at each 05:00 of the running clock) and Mote's light on the sky isle (`moteLightOn`, `MOTE_LIGHT`, `motePos`); the isles on the horizon (S-064): `SKY_HOME` (bearings, widths, window points, conditions), `cardState`, `windowLit`, `windowAlpha` (pure; unit-tested in `tests/sky.test.js` and `tests/sky-home.test.js`) | §14.3 |
+| `js/sky-keys.js` | the shipped sky's colours by hour (`KEYS`, `CLOUD`, `WATER`; `sky-home.js` re-exports them). Import-free, so the world worker's bundle does not carry the conditions `sky-home.js` reads | §14.3 |
 | `js/pwa.js`, `manifest.webmanifest`, `assets/ui/app-icon-*.png` | service-worker registration for the Pages build only (`swPlan`, `registerServiceWorker`; unit-tested in `tests/pwa.test.js`); the web manifest and its icons | §14.5 |
 | `tools/build-pages.mjs`, `tools/sw-template.js`, `tools/make-app-icons.mjs` | the Pages build and its checks (`buildPages`, `checkPwa`), the service worker's code, the icon generator | §14.5 |
 
@@ -542,7 +543,7 @@ look and sound (9a.7, S-027 / S-028); its saves, conditions, bundles and chapter
 | `W.spawns { id: { x, z, facing, name?, y } }` | the named arrival points; `REALMS[id].arrive` names the default. Home has `tree` (the old `W.spawn`, facing π), then its portals' back spawns (`well`, `cottage_1`-`5`, `lighthouse_door`, `miso_back`, `rootgate`; S-026; `nook_door`, S-056a). `y` is filled by `anchors()`. `W.spawn` stays the reachability seed and dizzy fallback |
 | `W.portals [ … ]` | the realm's portal records (S-026, 9a.6), the `systems.md#portals` shape with a paired `to: { realm, spawn }` and a `back` spawn in this realm; home's nine from `placePortals` and the root door's (§9.2), a recipe's from `places()` (the sandbox's `sandbox:home`) |
 | `W.regions` | the realm's own region table (S-027), rows shaped like `data.js` `REGIONS` (`id`, `name`, `sub`, `music`, `ambient`, `enemies`, `max`); `W.reg` holds indices into it. Home's is `REGIONS` itself (`decorateHome`, by reference); a `RealmWorld` takes its recipe's static `REGIONS` (the sandbox: one `sandbox` region), else one region named after the realm, and `fillRegions()` fills `reg` (default 0). Every "region Pip is in" lookup reads it (`game.regions`, `atmo` fog, `spawn`, `ambient`, the minimap labels, the region card, debug); `REGION` (home's index enum) and `completion.js` stay home-only. Region visits: home `S.visited[index]` as shipped, elsewhere `S.visited['<realm>:<regionId>']` (`game.visitKey`) |
-| `W.palette` | the realm's look (S-027, `js/realms/palettes.js`, `art-audio.md#palettes`): `PALETTES[R.palette]`. Home's is the shipped values themselves (`TUNE.atmo.fog`, `sky-home.js` `KEYS` / `CLOUD` / `WATER`, the 7 splat keys), so home is unchanged. Consumers: `atmo.js` fog per region (`fogOf`: the palette's row, else `TUNE.atmo.fog`'s), `Sky.onWorld` (sky rows from `skyFrom(KEYS, palette.sky)`, cloud tints from `cloudFrom`, the far sea, `skyFixed`), `terrain.js` (the 7 layer keys and the cliff, each falling back to home's slot texture while its art is missing; the water colours) |
+| `W.palette` | the realm's look (S-027, `js/realms/palettes.js`, `art-audio.md#palettes`): `PALETTES[R.palette]`. Home's is the shipped values themselves (`TUNE.atmo.fog`, `sky-keys.js` `KEYS` / `CLOUD` / `WATER`, the 7 splat keys), so home is unchanged. Consumers: `atmo.js` fog per region (`fogOf`: the palette's row, else `TUNE.atmo.fog`'s), `Sky.onWorld` (sky rows from `skyFrom(KEYS, palette.sky)`, cloud tints from `cloudFrom`, the far sea, `skyFixed`), `terrain.js` (the 7 layer keys and the cliff, each falling back to home's slot texture while its art is missing; the water colours) |
 | `W.genMs`, `W.genT` | generation time and its per-stage laps (home: one lap per pass, `postReach` included; a `RealmWorld`: `terrain`, `regions`, `places`, `reach`, `splat`, `post`) |
 | `W.reach`, `W.walk`, `W.unreachable`, `W.carved` | as on home (§9.1); a recipe must leave `unreachable` empty |
 | `W.props`, `W.deco`, `W.colliders`, `W.interact`, `W.chests`, `W.reserved`, `W.bridges`, `W.lamps`, `W.houses`, `W.npcSpots` | as on home; empty lists (`npcSpots`: `{}`) when the recipe places none |
@@ -1871,10 +1872,19 @@ needs no code change.
 
 - Camera far plane 300 m. The sky lives in the main scene at depth 1: a gradient dome drawn after the opaque world, then
   one sprite draw for the painted sun, moon, clouds, horizon isles and sky isle; stars only on a darkened sky. One more
-  quad in that draw is Mote's light (S-011b): additive, on the sky-isle card right after it (atlas key `horizon_window`,
-  a canvas gradient until S-064's sprite), placed by the `uMote` uniform each frame (`Sky.updateMote`); on one night in
+  quad in that draw is Mote's light (S-011b): additive, on the sky-isle card right after it (atlas key `mote_light`,
+  always a canvas gradient), placed by the `uMote` uniform each frame (`Sky.updateMote`); on one night in
   three (`sky-home.js moteLightOn`), fading over 2 s, crossing the card in ≈ 22 s and back after a 60 s pause. Not added
   without the painted sky isle.
+- The horizon (S-064, `sky-home.js SKY_HOME`): the six isles are cards at fixed bearings (R 760 m), Pinewhistle 330°,
+  Archwater 112.5°, Duskwick 157.5°, Threemills 247.5°, Kettle Isle 67.5° and Saltglass Flats 202.5°. Each has window
+  points `[u, v, size]` measured on its painting, each a quad of its own in the same draw (`KIND.window`, additive, atlas key
+  `horizon_window`, tint `uWinCol`). `SkySprites.setHome(S, night, winT)` runs every frame from `Sky.update` and writes the
+  cards' haze and the windows' alpha into the buffers only when one changed: haze 0.95 while `fogUntil` fails (e and f until
+  `act2done`), else 0.5; the windows shine over night 0.35-0.65 while `lit` holds (a-d before `wennaAwake`, then with their own
+  `beacon:<land>`; e and f with their `stone:<id>`). A scene drives an isle's light with `sky.setWin(cardKey, 0..1 | null)`
+  (`sky.winT`: never saved, empty again on every session and world). Other realms show the cards with every window dark. To add or
+  nudge a window, edit its row; a new card also needs its manifest key and fallback row. The atlas must stay within 2048 × 1024.
 - Fog: `sky.js` replaces three.js's fog chunks at import: radial distance, coloured by the dome in the fragment's own
   direction (no seam at the horizon), per region near / far and tint (`TUNE.atmo.fog`), closer at dusk, night and in
   arenas, full before 270 m. The Great Tree and every `W.landmarks` entry are capped (0.30 / 0.45) so they read across the
@@ -2301,6 +2311,7 @@ Namespaces added by modules:
 | `G.debug.gates` | `gates()` → `[{ id, type, x, z, flag, open, need }]` of the active realm (S-048, §9c) |
 | `G.debug.portals` | `list()` → `[{ id, how, x, z, to, needs, back, state, forced }]` of the active realm's portals; `force(id, to?)`, `unforce(id?)`, `showHidden(on)` (S-026, module `portals`, §9a.6) |
 | `G.debug.quest` | `list()` → `[{ id, n, step, done }]`; `set(id, step)` a data quest's step (an integer, `'done'`, or null to clear) → the step, or `false` for an unknown or adapter quest; `advance(ev)` → the `QUEST` results of an event (an `EV` key name or `{ type, ... }`) (S-036, module `quests`, §15e) |
+| `G.debug.sky` | `moteLight(on?)` (S-011b); `cards()` → `[{ key, az, w, haze, windows: [alpha, …] }]` as drawn; `win(key, t)` an isle's windows at 0..1 × the night, as a scene does, `null` hands them back (S-064, §14.3) |
 | `G.debug.sled` | `start()` (on the tray at the top, from anywhere on home once the activity is open), `stop()`, `state()` → `{ phase, s, d, v, speed, t, boost, next, hits, missed, ms }` or null, `course()` (S-158a, module `sled`) |
 
 ## 18. In-page tests (`js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js`, `realm.js`, `tools.js`)
@@ -2317,6 +2328,11 @@ hidden before the ending, the careful bot against the recorded par, missed gates
 every way a ride can end, through a house door (S-054) and back out to the one run, critters in the way, full lock into the trees, a ride along each edge of the snow, a last heart lost under the fade,
 quitting before a tier's beats, Motion comfort, the tray's pixels in first person, the board and the draw calls.
 
+The `wenna` suite (M09, `js/debug/tests/wenna.js`; its own CI entry) is for the Interlude's second half. S-064's four tests: the six
+isles at their bearings with each window's light read back from the picture at its painted spot, a card gone with its painting; the
+lights from dusk to dawn, before and after `wennaAwake`, per beacon, under a scene's `winT`, across a session and a realm; the mist on
+the two far isles and their stones; and all of it in the one sky-sprite call, the atlas cells 8 px apart.
+
 The `dungeons` suite's S-056a tests play the root door and Pip's Nook on the `act1-bloomed` fixture: nothing drawn, offered
 or solid at the anchor before `wennaAwake`; in and back out in under 100 ms with it; the bed, the stair's lid, the Keepsake
 Hollow's door (its line while shut), the minimap, Continue in the room, and both cameras all over it, the sconces included. S-056b's look at
@@ -2328,7 +2344,7 @@ a wave, the trench hop early and late, and the stair both ways; its map, solver 
 CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`; the
 matrix entries: `smoke look feel-basic save-migrate wp1 wp2 wp3` then, in a fresh page, `wp8 wp9 act1`; `wp4`-`wp7`;
 `story bosses species journal journal-layout`, with `journal-layout` once more at `INPAGE_VIEWPORT=390x844` and
-`INPAGE_QUERY='noassets=all'`; `realm:1/4` to `realm:4/4`; `tools dungeons:1/2`; `dungeons:2/2`; `act-home`); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
+`INPAGE_QUERY='noassets=all'`; `realm:1/4` to `realm:4/4`; `tools dungeons:1/2`; `dungeons:2/2`; `act-home`; `wenna`); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
 tables, save schema, the settings store, the dynamic-resolution controller against simulated displays, the service-worker
 registration and the PWA build checks), `tests/smoke.mjs` (headless Chromium with software WebGL: New Game, then Continue a valid, a
 corrupt and a newer-version save, each load with stored settings: valid, wrong-typed, unreadable; no service worker;

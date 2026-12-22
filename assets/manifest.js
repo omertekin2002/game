@@ -87,6 +87,9 @@ window.ASSET_MANIFEST = {
     horizon_isle_b: { src: 'assets/sprites/horizon_isle_b.webp', deferred: true },
     horizon_isle_c: { src: 'assets/sprites/horizon_isle_c.webp', deferred: true },
     horizon_isle_d: { src: 'assets/sprites/horizon_isle_d.webp', deferred: true },
+    horizon_isle_e: { src: 'assets/sprites/horizon_isle_e.webp', deferred: true },   // S-064: Kettle Isle
+    horizon_isle_f: { src: 'assets/sprites/horizon_isle_f.webp', deferred: true },   // S-064: Saltglass Flats
+    horizon_window: { src: 'assets/sprites/horizon_window.webp', deferred: true },   // S-064: the glow of a lit window on the isles, additive
     sun: { src: 'assets/sprites/sun.webp', deferred: true },
     moon: { src: 'assets/sprites/moon.webp', deferred: true },
     sky_isle: { src: 'assets/sprites/sky_isle.webp', deferred: true },

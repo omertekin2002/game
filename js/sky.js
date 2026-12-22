@@ -2,8 +2,9 @@
 // - Sky layer: every sky object writes depth 1 (gl_Position.z = w) and is drawn first / without depth writes, so the world
 //   (camera far = TUNE.atmo.far) always covers it. The dome is an output-space gradient (top, horizon, haze band, far sea
 //   below the horizon, sun / moon glow) + the `stars` texture at night. The painted sun, moon, cumulus + cirrus clouds,
-//   horizon isles and the sky isle are packed into one canvas atlas and drawn in ONE call (SkySprites). One more quad in
-//   that call is Mote's light on the sky isle (S-011b, js/sky-home.js decides when it shows).
+//   horizon isles and the sky isle are packed into one canvas atlas and drawn in ONE call (SkySprites). In that call too: the
+//   lit windows of the horizon isles by night (S-064) and Mote's light on the sky isle (S-011b); js/sky-home.js holds the isles'
+//   bearings and decides what shows.
 // - Fog: three's fog chunks are replaced once at import (installFog): radial distance; the fog colour is the dome colour
 //   in the fragment's own direction (atmoSky, the same function the dome draws), so fogged geometry melts into the sky
 //   with no seam; a region tint at mid distance; landmark caps by position (atmoCap cylinders, filled by wp8-atmo
@@ -14,11 +15,11 @@
 import * as THREE from 'three';
 import { G } from './core.js';
 import { U } from './toon.js';
-import { clamp, lerp, smoothstep, TAU, wrapAngle } from './util.js';
+import { clamp, lerp, smoothstep, TAU } from './util.js';
 import { atmo as TA } from './tune.js';
 import { Assets } from './assets.js';
 import { settings } from './settings.js';
-import { CLOUD, KEYS, MOTE_LIGHT, WATER as HOME_WATER, moteLightOn, motePos } from './sky-home.js';
+import { CLOUD, KEYS, MOTE_LIGHT, SKY_HOME, WATER as HOME_WATER, cardState, moteLightOn, motePos, windowAlpha } from './sky-home.js';
 import { PALETTES, cloudFrom, skyFrom, waterOf } from './realms/palettes.js';
 export { dayIndex } from './sky-home.js';
 
@@ -230,17 +231,18 @@ export function fogCap(obj, cap, scene = G.scene) {
 }
 
 // ---------------------------------------------------------------- sky sprites (one atlas, one draw)
-// horizon_window: the small glow on the sky isle (S-011b); a canvas gradient until S-064 ships its 64 × 64 sprite
-const SPRITE_KEYS = ['sun', 'moon', 'cloud_a', 'cloud_b', 'cloud_c', 'cloud_d', 'cloud_e', 'cloud_f', 'horizon_isle_a', 'horizon_isle_b', 'horizon_isle_c', 'horizon_isle_d', 'sky_isle', 'horizon_window'];
+// horizon_window: the glow of a lit window (S-064); mote_light: the small glow on the sky isle (S-011b), always drawn here (a
+// paler light than a window's, so it has its own cell)
+const SPRITE_KEYS = ['sun', 'moon', 'cloud_a', 'cloud_b', 'cloud_c', 'cloud_d', 'cloud_e', 'cloud_f', ...SKY_HOME.cards.map((c) => c.key), 'sky_isle', 'horizon_window', 'mote_light'];
 /** the deferred sky art (assets/manifest.js deferred: true): the sprites with a file, and the star field */
-const SKY_ART = ['stars', ...SPRITE_KEYS.filter((k) => k !== 'horizon_window')];
-export const KIND = { sun: 0, moon: 1, cloud: 2, cirrus: 3, isle: 4, skyIsle: 5, moteLight: 6 };
+const SKY_ART = ['stars', ...SPRITE_KEYS.filter((k) => k !== 'mote_light')];
+export const KIND = { sun: 0, moon: 1, cloud: 2, cirrus: 3, isle: 4, skyIsle: 5, moteLight: 6, window: 7 };
 // bound until Sky.upload(renderer) swaps the real textures in (after the title: they stay out of the boot-to-title time)
 const EMPTY = (() => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; })();
 function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
 
 /** procedural stand-ins for missing billboards (clouds: soft puff clusters; sun: rayed disc; moon: crescent; the
- *  sky-isle glow: a radial gradient, white core → MOTE_LIGHT.tint → transparent) */
+ *  sky-isle glow: a radial gradient, white core → MOTE_LIGHT.tint → transparent; a window: SKY_HOME.tint → transparent) */
 function drawFallback(x, k, X, Y, w, h) {
   x.save();
   if (k.startsWith('cloud')) {
@@ -265,11 +267,12 @@ function drawFallback(x, k, X, Y, w, h) {
     x.fillStyle = '#fff6dc'; x.beginPath(); x.arc(cx, cy, R, 0, TAU); x.fill();
     x.globalCompositeOperation = 'destination-out';
     x.beginPath(); x.arc(cx + R * 0.55, cy - R * 0.1, R * 0.92, 0, TAU); x.fill();
-  } else if (k === 'horizon_window') {
-    const cx = X + w / 2, cy = Y + h / 2, R = Math.min(w, h) / 2;
-    const g = x.createRadialGradient(cx, cy, 0, cx, cy, R), c = parseInt(MOTE_LIGHT.tint.slice(1), 16);
+  } else if (k === 'mote_light' || k === 'horizon_window') {
+    const mote = k === 'mote_light', cx = X + w / 2, cy = Y + h / 2, R = Math.min(w, h) / 2;
+    const g = x.createRadialGradient(cx, cy, 0, cx, cy, R), c = parseInt((mote ? MOTE_LIGHT : SKY_HOME).tint.slice(1), 16);
     const t = (a) => 'rgba(' + (c >> 16) + ',' + ((c >> 8) & 255) + ',' + (c & 255) + ',' + a + ')';
-    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.18, 'rgba(255,255,255,1)'); g.addColorStop(0.42, t(0.75)); g.addColorStop(1, t(0));
+    if (mote) { g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.18, 'rgba(255,255,255,1)'); g.addColorStop(0.42, t(0.75)); } else g.addColorStop(0, t(1));
+    g.addColorStop(1, t(0));
     x.fillStyle = g; x.fillRect(X, Y, w, h);
   }
   x.restore();
@@ -280,18 +283,22 @@ export function buildSkyAtlas() {
     const t = Assets.billboards[k], im = t && t.image, ok = !!(im && im.width > 0 && im.height > 0);
     // source widths sized to their largest on-screen size at 1080p (isles ≤ 280 px, the sky isle ≤ 120 px), so the
     // whole atlas packs into 2048 × 1024 (half the upload of a 2048² sheet)
-    const maxW = k === 'horizon_window' ? 64 : k === 'sun' || k === 'moon' || k === 'sky_isle' ? 256 : k.startsWith('horizon_isle') ? 448 : 512;
+    const maxW = k === 'horizon_window' || k === 'mote_light' ? 64 : k === 'sun' || k === 'moon' || k === 'sky_isle' ? 256 : k.startsWith('horizon_isle') ? 448 : 512;
     let w = maxW, h = k === 'cloud_e' ? 128 : k === 'cloud_d' ? 448 : k.startsWith('cloud') ? 256 : maxW;
     if (ok) { const s = Math.min(1, maxW / im.width); w = Math.round(im.width * s); h = Math.round(im.height * s); }
     const draw = ok || !k.startsWith('horizon_isle') && k !== 'sky_isle';   // no stand-in for the painted isles
     return { k, im: ok ? im : null, w, h, ok, draw };
   });
-  // first-fit shelf packing into a 2048-wide canvas, tallest first (8 px gutters so mip levels never bleed between cells)
-  const W = 2048, P = 8, order = items.filter((i) => i.draw).sort((a, b) => b.h - a.h || b.w - a.w), shelves = [];
+  // first-fit shelf packing into a 2048-wide canvas, tallest first (8 px gutters so mip levels never bleed between cells); a
+  // small one goes into the space under a shorter one on its shelf first (S-064: with six isles the sheet would be 2048² otherwise)
+  const W = 2048, P = 8, order = items.filter((i) => i.draw).sort((a, b) => b.h - a.h || b.w - a.w), shelves = [], gaps = [];
   for (const it of order) {
+    const gap = gaps.find((q) => it.w <= q.w && it.h <= q.h);
+    if (gap) { it.x = gap.x; it.y = gap.y; gap.y += it.h + P; gap.h -= it.h + P; continue; }
     let sh = shelves.find((q) => q.x + it.w <= W && it.h <= q.h);
     if (!sh) { const l = shelves[shelves.length - 1]; shelves.push((sh = { x: 0, y: l ? l.y + l.h + P : 0, h: it.h })); }
     it.x = sh.x; it.y = sh.y; sh.x += it.w + P;
+    gaps.push({ x: it.x, y: it.y + it.h + P, w: it.w, h: sh.h - it.h - P });
   }
   const last = shelves[shelves.length - 1];
   let H = 64;
@@ -318,7 +325,7 @@ const SPRITE_VS = /* glsl */`
   ${ATMO_GLSL}
   uniform float uTime, uCamY, uPeaksAz, uMoonRot, uSkyR;
   uniform vec3 uSunVis, uMoonVis;
-  uniform vec4 uSunCol, uMoonCol, uCloudCol, uIsleCol;
+  uniform vec4 uSunCol, uMoonCol, uCloudCol, uIsleCol, uWinCol;
   uniform vec2 uSunMoonW;
   uniform vec4 uMote;   // Mote's light: x, y on the sky-isle card (m from its bottom centre along right / up), alpha
   attribute vec2 corner; attribute vec4 a0; attribute vec4 a1; attribute vec4 a2; attribute vec2 a3;
@@ -351,10 +358,11 @@ const SPRITE_VS = /* glsl */`
       p = base + right * corner.x * 0.5 * w * a3.y + up * ( corner.y * 0.5 + 0.5 ) * h;
       // Mote's light: centred on its point of the sky-isle card (same az / R / y as the isle; geometry stays static)
       if ( kind > 5.5 ) p = base + right * ( uMote.x + corner.x * 0.5 * w ) + up * ( uMote.y + corner.y * 0.5 * h );
-      vClip = kind > 3.5 && kind < 4.5 ? ( a0.z - uCamY ) / R - 0.002 : 0.0;
+      if ( kind > 6.5 ) p = base + right * corner.x * 0.5 * w + up * corner.y * 0.5 * h;   // a lit window: centred on its point
+      vClip = kind > 6.5 ? -1.0 : kind > 3.5 && kind < 4.5 ? ( a0.z - uCamY ) / R - 0.002 : 0.0;   // (a window is on its card, never below it)
     }
     vUv = vec2( mix( a2.x, a2.z, corner.x * 0.5 + 0.5 ), mix( a2.y, a2.w, corner.y * 0.5 + 0.5 ) );
-    vec4 tint = kind < 0.5 ? uSunCol : kind < 1.5 ? uMoonCol : kind < 3.5 ? uCloudCol : kind < 5.5 ? uIsleCol : vec4( 1.0, 1.0, 1.0, uMote.z );
+    vec4 tint = kind < 0.5 ? uSunCol : kind < 1.5 ? uMoonCol : kind < 3.5 ? uCloudCol : kind < 5.5 ? uIsleCol : kind < 6.5 ? vec4( 1.0, 1.0, 1.0, uMote.z ) : uWinCol;
     vTint = vec4( tint.rgb, tint.a * a3.x );
     vAdd = kind > 5.5 ? 1.0 : 0.0;   // additive (premultiplied blend with alpha 0)
     vDir = p;
@@ -390,6 +398,7 @@ class SkySprites {
       uSunVis: { value: new THREE.Vector3(0, 1, 0) }, uMoonVis: { value: new THREE.Vector3(0, -1, 0) },
       uSunCol: { value: new THREE.Vector4(1, 1, 1, 1) }, uMoonCol: { value: new THREE.Vector4(1, 1, 1, 0) },
       uCloudCol: { value: new THREE.Vector4(1, 1, 1, 1) }, uIsleCol: { value: new THREE.Vector4(1, 1, 1, 1) },
+      uWinCol: { value: new THREE.Vector4(...[16, 8, 0].map((s) => ((parseInt(SKY_HOME.tint.slice(1), 16) >> s) & 255) / 255), 1) },   // displayed values
       uSunMoonW: { value: new THREE.Vector2(TA.sunSize, TA.moonSize) },
       uMote: { value: new THREE.Vector4(0, 0, 0, 0) },
       atmoSkyA: { value: ATMO.A }, atmoSkyB: { value: ATMO.B },
@@ -419,7 +428,8 @@ class SkySprites {
     oldTex.dispose();
     return this.atlas.tex;
   }
-  /** the atlas (this.atlas) and the quad list (this.list, this.isle) from the art there is now → their geometry */
+  /** the atlas (this.atlas), the quad list (this.list, this.isle) and the horizon's quads (this.cards) from the art there is now
+   *  → their geometry */
   layout() {
     this.sig = artSig();
     this.atlas = buildSkyAtlas();
@@ -438,14 +448,22 @@ class SkySprites {
     // Mote's light (S-011b): one quad on the sky-isle card, right after it (nearer clouds still cover it), only when the
     // painted isle exists. Placed by uMote each frame (Sky.updateMote); no r() call, so the cloud layout is unchanged
     this.isle = list.length && list[list.length - 1].key === 'sky_isle' ? { ...isle, h: isle.w * C.sky_isle.aspect } : null;
-    if (this.isle) add('horizon_window', KIND.moteLight, { az: isle.az, R: isle.R, y: isle.y, w: MOTE_LIGHT.size, alpha: 1, drift: 0, haze: 0, flip: 1 });
-    // horizon isles: one per 60° sector, never on the plaza → Great Tree line from the spawn (north, yaw π)
-    const isles = ['horizon_isle_a', 'horizon_isle_b', 'horizon_isle_c', 'horizon_isle_d'];
-    for (let i = 0; i < TA.isles; i++) {
-      let az = (i / TA.isles) * TAU + 0.35 + r() * 0.5;
-      if (Math.abs(wrapAngle(az - Math.PI)) < 0.32) az += 0.5;
-      add(isles[i % 4], KIND.isle, { az, R: 760, y: 0, w: 125 + r() * 70, alpha: 1, drift: 0, haze: 0.5, flip: i >= 4 ? -1 : 1 });
+    if (this.isle) add('mote_light', KIND.moteLight, { az: isle.az, R: isle.R, y: isle.y, w: MOTE_LIGHT.size, alpha: 1, drift: 0, haze: 0, flip: 1 });
+    // horizon isles (S-064): each painted card at its true bearing, then its windows on its plane (setHome lights them)
+    const H = SKY_HOME;
+    this.cards = [];
+    for (const card of H.cards) {
+      if (!C[card.key]) continue;
+      this.cards.push({ card, i: list.length, win: [], haze: H.haze, alpha: 0 });
+      add(card.key, KIND.isle, { az: card.az, R: H.R, y: H.y, w: card.w, alpha: 1, drift: 0, haze: H.haze, flip: 1 });
     }
+    for (const q of this.cards) {
+      for (const [u, v, size] of q.card.windows) {
+        q.win.push(list.length);
+        add('horizon_window', KIND.window, { az: q.card.az - ((u - 0.5) * q.card.w) / H.R, R: H.R - H.inFront, y: H.y + (1 - v) * q.card.w * C[q.card.key].aspect, w: size * q.card.w, alpha: 0, drift: 0, haze: 0, flip: 1 });
+      }
+    }
+    for (let i = 0; i < 12; i++) r();   // the numbers the random isles took until S-064: the clouds keep their places
     // Two overlapping heights of cumulus. Leave windows between banks to see the sky isle.
     const cu = ['cloud_a', 'cloud_b', 'cloud_c', 'cloud_d', 'cloud_f'];
     for (let i = 0; i < TA.clouds; i++) {
@@ -480,6 +498,25 @@ class SkySprites {
     return geo;
   }
   count(kind) { return this.list.filter((s) => s.kind === kind).length; }
+  /** S-064: the horizon for save S at night factor `night` (0..1): each card's haze and the light of its windows
+   *  (js/sky-home.js; winT = a scene's own light by card key). The buffers are written only when a value has moved by more than
+   *  0.004, or has come to 0 or 1 */
+  setHome(S, night, winT) {
+    const { a1, a3 } = this.mesh.geometry.attributes;
+    for (const q of this.cards) {
+      const haze = cardState(S, q.card).haze, alpha = windowAlpha(S, q.card, night, winT);
+      if (Math.abs(haze - q.haze) > 0.004) {
+        q.haze = haze;
+        for (let j = 0; j < 4; j++) a1.setW(q.i * 4 + j, haze);
+        a1.needsUpdate = true;
+      }
+      if (alpha !== q.alpha && (Math.abs(alpha - q.alpha) > 0.004 || alpha === 0 || alpha === 1)) {
+        q.alpha = alpha;
+        for (const i of q.win) for (let j = 0; j < 4; j++) a3.setX(i * 4 + j, alpha);
+        a3.needsUpdate = true;
+      }
+    }
+  }
 }
 /** a pool light as the lamps use it: colour, distance, decay */
 const LAMP = [0xffc27a, 10, 2];
@@ -617,6 +654,15 @@ export class Sky {
     // alpha (fades toward on over MOTE_LIGHT.fade s), t (s since it began to show: the crossing starts at the first
     // waypoint each night), x / y (card units)
     this.mote = { force: null, on: false, alpha: 0, t: 0, x: MOTE_LIGHT.waypoints[0][0], y: MOTE_LIGHT.waypoints[0][1] };
+    // the horizon (S-064): home, is the world home (only its sky lights the windows); winT, the light (0..1) a scene gives an
+    // isle's windows, by card key (setWin). Never saved; a new session or world starts without any
+    this.home = true; this.winT = {};
+  }
+  /** S-064: a scene's own light for the windows of the isle `key` (js/sky-home.js card key): t 0..1 (× the night), null hands
+   *  them back to the save's rule → winT */
+  setWin(key, t) {
+    if (t == null) delete this.winT[key]; else this.winT[key] = clamp(t, 0, 1);
+    return this.winT;
   }
   /** S-057: take one light of the lamp pool for `id` (the Lantern): the lamp assignment leaves it to its holder, who sets
    *  its colour, distance, decay, position and intensity. The farthest slot first, so lampLights[0] stays the nearest
@@ -697,6 +743,7 @@ export class Sky {
   onWorld(W) {
     const P = (W && W.palette) || PALETTES.home;
     this.palette = P;
+    this.home = !W || !W.realm || W.realm === 'home'; this.winT = {};
     this.keys = P.sky === KEYS || P.sky == null ? KEYS : skyFrom(KEYS, P.sky);
     this.cloudRows = P.cloud === CLOUD || P.cloud == null ? CLOUD : cloudFrom(CLOUD, P.cloud);
     this.waterDeep.setHex(waterOf(P).deep);
@@ -818,6 +865,7 @@ export class Sky {
     su.uSunMoonW.value.set(lerp(TA.sunSize, TA.sunDusk, dusk), TA.moonSize);
     su.uSunVis.value.copy(this.sunVis); su.uMoonVis.value.copy(this.moonVis);
     su.uCamY.value = camera.position.y;
+    if (!IN) this.sprites.setHome(G.game && G.game.S, this.home ? n : 0, this.winT);   // other realms: the isles, no windows (until they have a sky table)
     // the moon's lit limb (the image's left side) turns toward the sun below the horizon (skipped by day while invisible)
     if (this.moonK > 0 && n > 0.15) {
       _v.set(-this.moonVis.z, 0, this.moonVis.x).normalize();                     // billboard right

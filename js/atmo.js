@@ -277,6 +277,7 @@ const mod = {
   },
   onSession() {
     this.fog.snap = true;
+    this.game.sky.winT = {};   // S-064: a scene cut short leaves no window lit or dark
     this.applyCaps(true);
     const W = this.game.world, u = this.game.terrain && this.game.terrain.material && this.game.terrain.material.userData.uniforms;
     if (u && W.plaza) u.uPlaza.value.set(W.plaza.x, W.plaza.z, W.plaza.r, u.uPlaza.value.w);   // WP9 may move / grow the plaza

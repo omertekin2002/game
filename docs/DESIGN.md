@@ -389,6 +389,12 @@ Act I deepened (milestone M02, S-008 – S-014) makes the first act read as a st
   - Peaks: a warm spring with steam grows in over 1.5 s by the Peaks arena (≥ 20 m from it; `home:heal-spring`), and at
     night (night amount > 0.5) the Summit Cairn crystal pulses 0.7–1.0 at 0.25 Hz and hums every 4 s within 40 m.
   `G.debug.heal()` reads them.
+- **The isles on the horizon** (S-064, `js/sky-home.js` `SKY_HOME`): six painted isles stand at their true compass bearings, the
+  same ones the chart and the story use: Pinewhistle (north-north-west), Archwater and Kettle Isle (east), Duskwick (south-south-east),
+  Saltglass Flats (south-south-west) and Threemills (west). At night the four near ones have lit windows: the old pine, the arch,
+  Duskwick's Tower and village, the three mills. They go out for good when Wenna wakes (I.6) and come back one isle at a time
+  as its beacon is kindled. Kettle Isle and Saltglass Flats are only pale shapes in the mist until Act Two ends; their windows wait for
+  their Stair Stones. Nothing in the game points at them yet.
 - **The sky-isle light** (S-011b, `js/sky-home.js`): a small moving light on the sky isle on night 0 and every third
   night, 21:00–04:00, counted by the `clock.day` flag (+1 at 05:00 of the running clock). Once a seed is home, a Talk
   with Hoot at night starts with his star line, once (`seen:hoot.star`). Nothing explains it in Act I.

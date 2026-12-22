@@ -374,11 +374,11 @@ unchanged at `az` 2.30, R 900, y 135, w 92).
 | Card key | Land | Bearing θ | `az` | Width (m) | Night windows (u, v, size on the card, 0-1) | Fog until |
 |---|---|---|---|---|---|---|
 | `horizon_isle_a` (shipped) | Pinewhistle | 330° | 3.665 | 190 | the pine's knot-holes: (0.52, 0.30, 0.03), (0.55, 0.42, 0.03), (0.50, 0.55, 0.03) | - |
-| `horizon_isle_b` (shipped) | Archwater | 112.5° | 1.178 | 165 | the arch beacon: (0.47, 0.28, 0.05) | - |
-| `horizon_isle_c` (shipped) | Duskwick | 157.5° | 0.393 | 140 | the tower window: measured on the shipped painting (lit spot) | - |
-| `horizon_isle_d` (shipped) | Threemills | 247.5° | −1.178 | 190 | mill windows: one per windmill, measured on the painting | - |
-| `horizon_isle_e` (new) | Kettle Isle | 67.5° | 1.963 | 165 | forge glow at the cone's foot (0.38, 0.78, 0.06); spout glow (0.50, 0.08, 0.04) | `act2done` |
-| `horizon_isle_f` (new) | Saltglass Flats | 202.5° | −0.393 | 210 | Academy bell-tower window (0.62, 0.40, 0.03) | `act2done` |
+| `horizon_isle_b` (shipped) | Archwater | 112.5° | 1.178 | 165 | the arch's keystone: (0.53, 0.36, 0.05) | - |
+| `horizon_isle_c` (shipped) | Duskwick | 157.5° | 0.393 | 140 | the tower window (0.69, 0.32, 0.04); Wickhaven (0.30, 0.70, 0.02), (0.42, 0.72, 0.02) | - |
+| `horizon_isle_d` (shipped) | Threemills | 247.5° | −1.178 | 190 | one per windmill: (0.37, 0.43, 0.03), (0.49, 0.30, 0.03), (0.63, 0.43, 0.03) | - |
+| `horizon_isle_e` (new) | Kettle Isle | 67.5° | 1.963 | 165 | forge glow at the cone's foot (0.36, 0.89, 0.06); spout glow (0.68, 0.31, 0.04) | `act2done` |
+| `horizon_isle_f` (new) | Saltglass Flats | 202.5° | −0.393 | 210 | Academy bell-tower window (0.63, 0.57, 0.03) | `act2done` |
 
 Pinewhistle sits at 330°, not 337.5°, so the card stays 0.52 rad clear of the plaza-to-Tree line the shipped code
 protects (`az` π ± 0.32). A window offset marked "measured" is read off the painting in the PR and recorded in
@@ -1622,3 +1622,9 @@ CANON left these open; this file decides them. Writers of the other bible files 
 47. **The window paintings** (2026-12-22, S-056b) are cropped to just inside their painted rim, so a little of it lines the 3D root ring;
     the window is a disc, so nothing is masked in the file. They load after the title like the other deferred art. The
     cottages keep the drawn sky.
+48. **The horizon as built** (2026-12-23, S-064). The windows of Threemills, Kettle Isle and Saltglass Flats sit where the paintings
+    have them, which is a little lower than the step's table (its Threemills points were on the mills' caps, its Kettle spout beside
+    the painted vent). `js/sky-home.js` `SKY_HOME` and the table in [#sky](#sky) agree. Mote's light keeps its own paler glow
+    (atlas cell `mote_light`, drawn in code) and does not take the warm `horizon_window` sprite, so the two never look alike. The clouds
+    keep the places they had. Duskwick's window follows `beacon:duskwick`, the flag ch12 sets with `ch12`. A scene's own window light
+    (`winT`) ends with the session and the realm. Other realms show the same six isles, windows dark, until they have a sky table.
