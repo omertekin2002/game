@@ -70,6 +70,7 @@
 //     eyes, with oil_run and the cue's line, once (state['flip:<room>']); the rules hold from the hit on.
 //   - a dry lantern and a bud that waits for its lanterns answer Use with a line (`wont`). A boss door's `when` is a second bar beside
 //     the Root Key: a clunk at the door and "A bar lifts" as it comes to hold, its `say` to whoever has the key too soon.
+// - S-062: the data's `dress` (js/props-interior.js) and its drips (js/dungeon-drips.js).
 // - G.debug.dungeon: info(), fall() (drop Pip into the nearest pit tile), roomDark(v) (force the darkness at once; null:
 //   the rule's blend); S-052: state(), press(entId, on) (force a plate; null: the rule), open(entId) (a door or a hidden bridge, for good),
 //   give('key' | 'bigKey'), warp(roomId); S-052b: waves() (the live waves, the rooms cleared, the doors sealed); S-058:
@@ -88,6 +89,7 @@ import { INTERIOR, wallMount, propRot } from './realms/recipes/dungeon.js';
 import { standable } from './realms/place.js';
 import { drawRooms } from './terrain.js';
 import { InteriorKit, KIT, layoutDungeon } from './props-interior.js';
+import { Drips } from './dungeon-drips.js';
 import './props-interior-home.js';   // S-054: the house furniture, for the home interiors
 import { LID_TIP } from './props-dungeon.js';   // S-060: the dungeons' own pieces
 import { TOD_EDGES } from './cond.js';
@@ -257,7 +259,9 @@ export default {
     }
     const layout = layoutDungeon(W);
     g.scene.add(kit.build(layout));
-    return { kit, floorMat, chunks, layout, lid: new Map() };
+    const drips = W.dungeon.dress.drips ? new Drips(W) : null;   // S-062
+    if (drips) g.scene.add(drips.root);
+    return { kit, floorMat, chunks, layout, lid: new Map(), drips };
   },
   /** S-059: the echo of the room Pip is in ([s, dB]), or null */
   echo(e) {
@@ -268,7 +272,7 @@ export default {
   /** the kit's group: the realm swap's warm-up compiles and uploads it with the new view (no first-sight hitch) */
   warmRoots() {
     if (!this.view) return [];
-    return [this.view.kit.root, ...[...this.view.vines.values()].map((x) => x.g), ...this.view.veins.map((v) => v.mesh), ...this.warmWaves()];
+    return [this.view.kit.root, ...(this.view.drips ? [this.view.drips.root] : []), ...[...this.view.vines.values()].map((x) => x.g), ...this.view.veins.map((v) => v.mesh), ...this.warmWaves()];
   },
   /** S-052b: one stand-in of each wave species this dungeon spawns, and a gem (hearts share its material), at its entry,
    *  for the swap's warm-up to draw under the dungeon's lights (the boot's warm actors were lit as home is); the next step
@@ -320,6 +324,7 @@ export default {
       if (uv) m.geometry.setAttribute('uv', uv); else m.geometry.deleteAttribute('uv');
     }
     v.kit.dispose();
+    if (v.drips) v.drips.dispose();
     this.view = null;
   },
 
@@ -345,7 +350,9 @@ export default {
     const g = this.game, W = this.W;
     if (this.warmActors.length) this.dropWarm();
     if (this.view) {
-      this.view.kit.update(dt);
+      const at = W && this.room >= 0 ? W.dungeon.rooms[this.room].id : null;
+      this.view.kit.update(dt, at);
+      if (this.view.drips) this.view.drips.update(dt, at, g.camera.position);
       const h = ((g.realmTod ?? (g.S ? g.S.tod : 0.5)) * 24) % 24;
       this.view.kit.setNight(h >= TOD_EDGES.night || h < TOD_EDGES.dawn);   // S-054: a home's windows, by the clock
     }
@@ -1159,7 +1166,7 @@ export default {
     const R = W.dungeon.rooms[this.room];
     return {
       id: W.realm, room: R ? R.id : null, dark: +g.roomDark.toFixed(3), safe: this.safe && { ...this.safe }, falls: this.falls,
-      fading: this.fading, kit: this.view ? this.view.kit.info() : null, genMs: +W.genMs.toFixed(1), far: g.camera.far,
+      fading: this.fading, kit: this.view ? this.view.kit.info() : null, drips: this.view && this.view.drips ? this.view.drips.info() : null, genMs: +W.genMs.toFixed(1), far: g.camera.far,
     };
   },
 };

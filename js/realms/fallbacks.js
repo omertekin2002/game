@@ -88,6 +88,8 @@ export const FALLBACKS = {
   'textures.wall_stone_hd': 'F-flat:#a8a0ac',  // S-051 (js/props-interior.js KIT_TEX)
   'textures.wall_brick_hd': 'F-flat:#b97a52',
   'textures.wall_moss_hd': 'F-flat:#7a9a5a',
+  'textures.wall_rootwood_hd': 'F-flat:#7a5038',   // S-062 (KIT_TEX)
+  'textures.wall_glowroot_hd': 'F-flat:#8a5a3c',   // S-062: flat, and it does not glow
   'textures.stars': 'F-none',                  // the night dome without its star field (js/sky.js uHasStars)
   'textures.fx_atlas': 'F-canvas:procedural 2×2 particle cells (soft glow, star sparkle, leaf, dot; js/fx.js)',
   'textures.fx_foam': 'F-none',                // the shader's own shoreline foam band stays; only the lace goes
@@ -125,6 +127,9 @@ export const FALLBACKS = {
   'billboards.nook_window': 'F-canvas:a day sky over a green hill (js/props-interior.js windowCard)',   // S-056b
   'billboards.nook_window_night': 'F-canvas:a night sky over a hill, two stars (js/props-interior.js windowCard)',
   'billboards.decal_plate': MESH,              // S-051: the code plate's spiral inlay (js/props-interior.js plateParts)
+
+  'billboards.decal_glowbud_door': MESH,       // S-062: the code bud (js/props-interior.js door_glowbudParts)
+  'billboards.fx_drip': 'F-canvas:a falling white dot and its ring (js/dungeon-drips.js dripStrip)',   // S-062
 
   // ---------------------------------------------------------------- models (all code-built without their GLB)
   'models.hero': MESH,
@@ -195,6 +200,7 @@ export const FALLBACKS = {
   'models.int_oil_pipe': MESH,
   'models.int_wick_wheel': MESH,
   'models.int_wick_rim': MESH,
+  'models.int_root_curtain': MESH,                // S-062 (js/props-interior.js root_curtainParts)
   'models.home_bed': MESH,                        // S-054, the house furniture (js/props-interior-home.js)
   'models.home_table': MESH,
   'models.home_chair': MESH,
@@ -266,6 +272,9 @@ export const FALLBACKS = {
   'ui.card_boss_shroom': CARD,
   'ui.card_boss_crab': CARD,
   'ui.card_boss_frost': CARD,
+  'ui.card_boss_rollo': 'F-canvas:a slate disc with two dots on the cream disc (js/hud/journal-best.js DRAWN)',   // S-062
+  'ui.portrait_rollo': 'F-canvas:a #5d7391 disc with an R in Fredoka (js/hud/portraits.js)',
+  'ui.load_under_roots': 'F-home:loading_bg',
 };
 
 /** the code's kind: 'home' | 'flat' | 'canvas' | 'mesh' | 'glyph' | 'none', or null when it is not a valid code */

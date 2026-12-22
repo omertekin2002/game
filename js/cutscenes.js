@@ -697,7 +697,7 @@ export const SceneMixin = {
     const ref = c.def.cast && Object.hasOwn(c.def.cast, who) ? c.def.cast[who] : who;
     const m = /^(boss|npc):(.+)$/.exec(ref || '');
     if (m && m[1] === 'boss' && BOSSES[m[2]]) return { name: BOSSES[m[2]].name, portrait: BOSSES[m[2]].key };
-    if (m && m[1] === 'boss' && Object.hasOwn(BOSS_DEFS, m[2])) return { name: BOSS_DEFS[m[2]].name, portrait: BOSS_DEFS[m[2]].model };
+    if (m && m[1] === 'boss' && Object.hasOwn(BOSS_DEFS, m[2])) return { name: BOSS_DEFS[m[2]].name, portrait: BOSS_DEFS[m[2]].portrait || BOSS_DEFS[m[2]].model };
     const n = m && m[1] === 'npc' ? NPCS.find((x) => x.id === m[2]) : null;
     return n ? { name: n.name, portrait: n.key } : {};
   },

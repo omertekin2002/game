@@ -446,7 +446,8 @@ const tests = [
       }
       D.dungeon.kindle('r7:l1');
       for (const view of ['fp', 'tp']) for (const up of [false, true]) {
-        D.setView(view, { instant: true }); D.teleport(...at(W, 9, 20), WEST, 0.05); D.lantern(up); t.frames(60); D.atmo.snapFog();
+        D.setView(view, { instant: true }); D.teleport(...at(W, 9, 18.4), Math.atan2(-4, 1.1), 0.05);   // (past the block by the door, both islands in view)
+        D.lantern(up); t.frames(60); D.atmo.snapFog();
         const f = lumaOf(t), lit = f.at(lamp('r7:l1')), dark = f.at(lamp('r7:l3'));
         notes[`${view} lamps ${up ? 'up' : 'down'}`] = [lit, dark].map((k) => k && +k.toFixed(3));
         t.ok(lit != null && dark != null && lit > 0.55 && lit > dark * 2, `${view}, the Lantern ${up ? 'up' : 'down'}: the lit one ${lit && lit.toFixed(2)}, the other ${dark && dark.toFixed(2)}`);

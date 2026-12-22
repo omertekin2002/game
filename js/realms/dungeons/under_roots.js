@@ -89,7 +89,7 @@ export default {
     'r1:?1': { say: 'home.ur.sign.1', facing: Math.PI },   // its board toward the way in
     'r2:s1': { lights: ['r2:l1', 'r2:l2'] },
     'r3:g1': { lit: ['r2:l1', 'r2:l2'] },                  // (a door in a wall that runs north-south is its west room's)
-    'r3:b1': { stays: true }, 'r7:b1': { stays: true }, 'r11:b1': { stays: true },
+    'r3:b1': { stays: true, piece: 'block:root' }, 'r7:b1': { stays: true, piece: 'block:root' }, 'r11:b1': { stays: true, piece: 'block:root' },
     'r3:k1': { when: 'plate:r3:P1' },
     'r4:s1': { lights: ['r4:l1', 'r4:l2'] },
     'r4:s2': { lights: ['r4:l3'] },
@@ -129,6 +129,9 @@ export default {
     r7: [{ wave: 1, species: 'dimling', n: 2, at: [[4, 19], [4, 21]], alt: 1 }],                // over the pit, clear of every landing
     r10: [{ wave: 1, species: 'dimling', n: 3, at: 'e' }],
   },
+  // S-062: what is only looked at
+  dress: { drips: true, walls: { r5: 'wall_glowroot_hd', r9: 'wall_glowroot_hd' },
+    curtains: { r1: [[13, 6], [17, 6]], r2: [[12, 10], [18, 10]], r6: [[12, 19], [18, 19]], r9: [[24, 26], [24, 30]] } },
   hints: [
     { id: 'under_roots.1', until: ['r3:g1', 'r10:s1'] },
     { id: 'under_roots.2', after: ['r3:g1'], until: ['r3:k1', 'r2:L1'] },

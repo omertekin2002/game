@@ -9,14 +9,15 @@
 //  2. a realm bundle: online, G.debug.realm('sandbox') loads its texture and makes the worker cache the bundle; then
 //     offline (context offline and the server down) a reload, Continue and G.debug.realm('sandbox') load the texture
 //     from the cache with no failed request, and the play that follows boots offline with a query string (the cache
-//     ignores query strings);
+//     ignores query strings). So too the first dungeon's (S-062): Pip's Nook asks for it online, offline Under the Roots has
+//     its paintings;
 //  3. an update: one file changes and the site is re-finished; the next load installs the new version, downloading only
 //     the changed file (the cached bundle is copied forward, not downloaded), the old version's cache is deleted, the
 //     page that was open keeps working, and the load after serves the new file;
 //  4. ?nosw=1 on a page the worker controls: it removes the worker and its caches.
 // Fails on any page error, console error, failed same-origin request or HTTP error.
 // Usage: node tests/pwa.mjs   (or `bun run test:pwa`). On failure a screenshot lands in test-results/.
-import { appendFile, mkdir, readFile, stat } from 'node:fs/promises';
+import { appendFile, mkdir, readdir, readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -185,9 +186,14 @@ async function main() {
     await enterRealm('sandbox');
     if (!(await lilac())) fail('online: the sandbox entered without its sandbox_lilac_hd texture');
     const cachedMs = await waitFor(`the worker to cache ${BUNDLE_FILE}`, async ([u, name]) => !!(await caches.match(u, { cacheName: name })), STEP_TIMEOUT, [bundleUrl, PREFIX + v1.version]);
+    // S-062: the Nook asks for Under the Roots' bundle, whose walls it wears: every file of it is cached before the stair
+    const roots = (await readdir(join(OUT, 'assets/realms/under_roots'))).map((f) => `${url}assets/realms/under_roots/${f}`);
+    if (roots.length < 8) fail(`the under_roots bundle has ${roots.length} files`);
+    await enterRealm('nook');
+    await waitFor('the worker to cache the under_roots bundle', async ([us, name]) => (await Promise.all(us.map((u) => caches.match(u, { cacheName: name })))).every(Boolean), STEP_TIMEOUT, [roots, PREFIX + v1.version]);
     await enterRealm('home');
     await page.evaluate(() => window.G.game.save(true));
-    step(`online: G.debug.realm('sandbox') loaded sandbox_lilac_hd and the worker cached the bundle (${cachedMs} ms)`);
+    step(`online: G.debug.realm('sandbox') loaded sandbox_lilac_hd and the worker cached the bundle (${cachedMs} ms); the Nook had it cache under_roots' ${roots.length} files`);
     await page.context().setOffline(true);
     await site.stop();
     await open(`${BASE}?debug=1&nolock=1`);
@@ -197,9 +203,12 @@ async function main() {
     await waitFor("G.game.state === 'play' after Continue", () => window.G.game.state === 'play', STEP_TIMEOUT);
     await enterRealm('sandbox');
     if (!(await lilac())) fail('offline: the sandbox entered without its sandbox_lilac_hd texture');
+    await enterRealm('under_roots');
+    const bare = await page.evaluate(() => { const A = window.G.assets; return ['wall_rootwood_hd', 'wall_glowroot_hd'].filter((k) => !A.textures[k]).concat(['decal_glowbud_door', 'fx_drip'].filter((k) => !A.billboards[k])); });
+    if (bare.length) fail(`offline: Under the Roots entered without ${bare.join(', ')}`);
     await page.waitForTimeout(1000);
-    if (problems.length) fail('errors in the sandbox offline');
-    step('offline: reload, Continue, G.debug.realm(\'sandbox\') loaded sandbox_lilac_hd from the cache, no failed request');
+    if (problems.length) fail('errors in the sandbox or Under the Roots offline');
+    step('offline: reload, Continue, G.debug.realm(\'sandbox\') loaded sandbox_lilac_hd from the cache, then Under the Roots its paintings, no failed request');
     // the next part starts with no save (Enter is New Game there): clear it from a page that does not save on unload
     await idle(page);
     await page.goto(`${origin}${BASE}manifest.webmanifest`, { waitUntil: 'load', timeout: BOOT_TIMEOUT });

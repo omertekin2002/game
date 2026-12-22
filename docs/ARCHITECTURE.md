@@ -76,7 +76,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/realms/manager.js`, `js/realms/place.js` | the realm swap (S-021, `docs/roadmap/bible/systems.md#realm-swap`): `RealmManager` (`game.realms`, `G.realms`): `enter(id, spawnId, how)` and its refusals, the resident parent, `afterSession`, `homeNow`, `last`; `place.js` (pure, `tests/realm-swap.test.js`): `walkableNear`, `savedRealm`, `bootRealm`, `realmSave` | §9a |
 | `js/portals.js`, `js/portals-mod.js`, `js/content/portals.js` | portals (S-026, `docs/roadmap/bible/systems.md#portals`): `portalState(p, S, ctx)` → `hidden` / `locked` / `open`, `portalDest`, the debug force and `showHidden` (pure; unit-tested in `tests/portals.test.js`); module `portals` (the walk-in check each fixed step and first sight each frame, both in `RealmManager`; `G.debug.portals`); `HOME_PORTALS`, the home portal table `placePortals` places (content lint in `tests/content.test.js`) | §9.2, §9a |
 | `js/realms/dungeon-compile.js`, `js/realms/dungeons/*.js`, `js/realms/recipes/dungeon.js` | dungeons (S-049, S-050, `docs/roadmap/bible/dungeons.md#format`): the text-map compiler `compile` and the lock-and-key solver `solve`, its rules one move at a time (`machine`, `replay`, S-060b), with the reach and push rules the game shares (`reachStep`, `canPush`, `pushTo`, `doorOpen`); one data file per dungeon (`under_roots`, the first; `sandbox_dungeon`, `sandbox_dark`); the recipe `DungeonWorld`, `DUNGEON_DATA`, the light profile `INTERIOR` / `dungeonPalette` (all pure; `tests/dungeon-compile.test.js`, `dungeon-maps.test.js`, `dungeon-realm.test.js`) | §9b |
-| `js/dungeon-mod.js`, `js/dungeon-puzzle.js`, `js/props-interior.js`, `js/props-dungeon.js` | dungeons at play (S-050 - S-053, S-057, S-060): module `dungeon` (doors, keys, plates, chests, switches, blocks, levers, lanterns, glowbud doors, hidden bridges, stairs and hatches, the flip, waves, pits, dark rooms, `G.debug.dungeon`) over the pure rules and save marks in `dungeon-puzzle.js` (`tests/dungeon-puzzle.test.js`); `dungeon-hints.js`, a dungeon's own hints (S-059, §15f); the instanced prop kit (`PIECES`, `layoutDungeon`, `InteriorKit`; `tests/props-interior.test.js`) and the dungeons' own pieces (`DUNGEON_PIECES`); `js/debug/dungeon-solve.js`, `G.debug.dungeon.solve` | §9b |
+| `js/dungeon-mod.js`, `js/dungeon-puzzle.js`, `js/props-interior.js`, `js/props-dungeon.js` | dungeons at play (S-050 - S-053, S-057, S-060): module `dungeon` (doors, keys, plates, chests, switches, blocks, levers, lanterns, glowbud doors, hidden bridges, stairs and hatches, the flip, waves, pits, dark rooms, `G.debug.dungeon`) over the pure rules and save marks in `dungeon-puzzle.js` (`tests/dungeon-puzzle.test.js`); `dungeon-hints.js`, a dungeon's own hints (S-059, §15f); `dungeon-drips.js`, its drips (S-062, 9b.8); the instanced prop kit (`PIECES`, `layoutDungeon`, `InteriorKit`; `tests/props-interior.test.js`) and the dungeons' own pieces (`DUNGEON_PIECES`); `js/debug/dungeon-solve.js`, `G.debug.dungeon.solve` | §9b |
 | `js/realms/recipes/interior.js`, `js/realms/interiors/*.js`, `js/props-interior-home.js`, `js/content/nook.js`, `js/shelves.js`, `js/shelves-mod.js` | home interiors (S-054, `docs/roadmap/bible/atlas-home.md#interiors`): `InteriorWorld` (a `DungeonWorld` with furniture), `INTERIOR_DATA`, `FURNITURE` (footprints and boxes; pure), `PALETTES.home_interior`; one data file per interior (`sandbox_cottage`); the house furniture, walls, ceiling and windows the interior kit draws (`HOME_PIECES`) (`tests/interior-realm.test.js`) | §9b.9 |
 | `js/realms/palettes.js`, `js/realms/fallbacks.js` | the realm palettes (S-027, `docs/roadmap/bible/art-audio.md#palettes`): `PALETTES`, `paletteOf`, `skyFrom`, `cloudFrom`, `fogOf`, `waterOf`, `HOME_LAYERS` (pure; `tests/palettes.test.js`); every manifest key's fallback code `FALLBACKS` (S-029b; `tests/assets.test.js`) | §9a.7, §14.1 |
 | `js/world-view.js` | the world's GPU view (S-019): `buildWorldView(W, scene)` → `{ terrain, water, scenery }` (main boots through it), `rebuildWorldView(game, o)`: disposes all three (`buildTerrain` / `buildWater` → `{ …, dispose() }`, `Scenery.dispose()`: what each build made, recorded with `own()`; shared materials and cached models stay), builds them again from the same World and hands them to `game.setWorld` (S-020: the core's world-bound state and, unless `o.modules === false`, every module's `onWorld` rebuild), then the WP7 warm-up; `G.debug.world.rebuild(o)` | §9a |
@@ -638,7 +638,8 @@ The steps (`systems.md#realm-swap`):
    (`Assets.unloadRealm`), so the sandbox's art stays back home and goes when a third realm enters.
 5. (Ahead of 3 and 4, under the card: the world is never half gone while the network works) `requestBundle(id)` asks
    the service worker to cache the realm's bundle (§14.5; also on `EV.PORTAL_SEEN`, for the portal's `bundle` or its
-   target realm), then `await Assets.loadRealm(id)` (S-029); missing keys fall back.
+   target realm), then `await Assets.loadRealm(id)` (S-029); missing keys fall back. The bundle is the one the `REALMS` entry's
+   `bundle` names (`bundleOf`, S-062: the Nook wears Under the Roots' walls), else the realm's own.
 6. `generateRealm(id)`, or the resident parent again (home from `game.homeSeed`, with `attachPost`).
 7. `buildWorldView` (or re-attach the resident's), `game.setWorld`, home's actors when in play, the WP7 warm-up on the
    new view only.
@@ -774,7 +775,8 @@ fault.
 | `solution` | the intended way through: `[action, entity id, direction?]` steps (9b.5) |
 | `needsOnEntry` | tools Pip surely has on the way in, for the solver: `['lantern']` (the only one it uses today) |
 | `legend` | extension glyphs: `{ g: 'glowbud' }`. A letter the engine knows (`EXT` in `dungeon-compile.js`; today only `g`) needs no more than its name here. Any other is accepted without a rule: `{ q: 'thing' }` is plain floor, `{ q: { kind: 'thing', door: true } }` stands in a wall and never opens. The step that ships the entity adds it to `EXT` |
-| `palette` | `{ stone, trim, accent, dark }` colours (`#rrggbb`) and `{ wall, floor }` texture sets of the kit: `wall_stone` (default), `wall_brick`, `wall_moss`, `plaster`, `planks` (`KIT_TEX`) |
+| `palette` | `{ stone, trim, accent, dark }` colours (`#rrggbb`) and `{ wall, floor }` texture sets of the kit: `wall_stone` (default), `wall_brick`, `wall_moss`, `plaster`, `planks`, `floor_earth`, and `wall_rootwood`, `wall_glowroot` from the bundle `under_roots` (`KIT_TEX`) |
+| `dress` | what only the eye meets (S-062): `{ walls: { r5: 'wall_glowroot_hd' }, curtains: { r1: [[col, row], …] }, drips: true }`: a texture set of its own for the walls of a room, roots hanging from its ceiling over those tiles, a drip a room. Nothing of it is solid |
 | `light` | `{ ambient, sun, tod, fill, fillK, dark }`: 9b.8 |
 | `music` | the track it plays; a track of its own comes from its `REALMS` entry's `tracks` |
 | `ambience` | the ambience bed of every room; its own comes from its `REALMS` entry's `beds` |
@@ -862,6 +864,7 @@ digit up or down. The solver and the game share these rules (`reachStep`, `pushT
 | `dry: true` | `l` | no oil: nobody kindles it, and it says so (`dg.dry`) |
 | `stays: true` | `b` | it never enters a doorway. Give it to every block of a dungeon with more than one (9b.5) |
 | `flip: '<flag>'` | one `s` | hit once, for good: the dungeon's flip. `say`: the line after it |
+| `piece: 'block:root'` | `b` | the block is bound in two roots (S-062) |
 | `lights: [ids]` | `s` | wall-lanterns `l` its first "on" lights for good, with a gold vein along the floor |
 | `pair: id` | `^` | the warp at the other end (write both) |
 | `lanternOnly`, `up`, `pipe`, `say`, `facing` | `^` | `lanternOnly: true`: a hatch that Lantern light opens for good, the raised Lantern within 3 m or Kindle. `up: true`: steps out of the room. `pipe: [[col, row], …]`: the corners of an oil pipe along the floor (halves too), to show what opens it. `say`: its line while shut. `facing`: the side the well or the steps open to; Pip comes out there |
@@ -1069,6 +1072,11 @@ data's id, `S.dungeons` ids in `DUNGEON_IDS`, both from `DUNGEON_DATA`. `recipes
   in play. Veins that breathe go on the `pulse` part (2.5 s, `PULSE_T`; the prop program). Budget **120 draw calls
   and 150 k triangles** in any view, asserted by the `realm` suite. A new piece: a `PIECES` row and a `<name>Parts`
   builder, its `GLYPH` entry, a commented `models` slot with its ART BRIEF.
+- **Dressings** (S-062, the data's `dress`): `wall_face` pieces lie a hair in front of a wall's own face; a set in `KIT_GLOW` shines
+  where its painting is light (`toonMat` `glowLum`), one in `KIT_TINT` is tinted, because the warm lamps turn a brown painting
+  brick red (its flat fallback does neither). Hanging roots and drips (`js/dungeon-drips.js`) show in the room Pip is in only: above
+  3.2 m nothing closes a room, and those of the next one would hang over its walls. The bud door is painted (two leaves that swing
+  toward its own room) where `decal_glowbud_door` is loaded, else the code bud.
 
 **9b.9 Home interiors** (S-054; bible `atlas-home.md#interiors`). `kind: 'interior'`, `recipe: 'interior'`, `data` a key
 of `INTERIOR_DATA`: a tile map in the dungeon format with `kind: 'interior'`, built by `InteriorWorld extends
@@ -1166,7 +1174,8 @@ What differs:
    door is in (it stays loaded), `tracks` only if the music is not a core track. **Views**: four, on floor, with x and z
    from 9b.1's formula: the entry looking in, the busiest room, a dark or long one, the biggest room. Yaw 0 looks south,
    π north, π/2 east, −π/2 west. `hidden: true` stays until the whole dungeon is done. `debug: true` is for a test realm
-   only: without it an `X` that leads to a hidden realm, as here to the sandbox, is not offered.
+   only: without it an `X` that leads to a hidden realm, as here to the sandbox, is not offered. `bundle`: the art bundle it
+   loads, when that is another realm's (a set in `KIT_TEX` that is not core shows flat without it).
 3. **Freeze it**: `bun tools/realm-print.mjs my_cave` writes `tests/fixtures/realm-prints/my_cave.json`. While the realm
    is hidden a step that edits the map writes it again on purpose; once players can enter, never.
 4. **Unit tests**: `bun test tests/dungeon-maps.test.js tests/realms.test.js`. The first finds the file by itself: it
@@ -1525,6 +1534,8 @@ A boss is one def plus one move module (§10.5, "Boss framework"). Bible: `creat
 5. **Plushie and rematch**: `plushie: { name, desc, got, price?, icon?, when? }` adds Miso's row (`plushieRows()`);
    `rematch: { hpK, enrage, gems, verb? }` makes the nap and Wake rematch, available on `flag:nap:<key>` once Pip leaves
    the realm after the handover.
+   Its painted face (S-062): `portrait: 'portrait_<castId>'` on the def, a manifest `ui` key with a row in `FACES`
+   (`js/hud/portraits.js`: the colour and initial of the disc that stands in for it); without one the box shows the model's sprite.
 6. **Bestiary page**: `bestiary: { card: 'card_boss_<short>', lore, tip }` on the def, the card in the manifest with its
    fallback row, and the `best.<key>.hoot` / `.clover` lines in `js/text/en/best.js`.
 7. **Tests**: the `bosses` suite (`js/debug/tests/bosses.js`) forces each move with `G.debug.actors.boss(name)` and
@@ -1873,7 +1884,8 @@ needs no code change.
 
 - Materials (`toon.js`): `toonMat(o)` (toon ramp; options `nearFade` (default on: fragments nearer than 0.32 m dither out,
   gone at 0.10 m; `false` for the viewmodel), `instFade: [a, b]` (instances shrink by camera distance), `lod` + `lodBand`
-  (Bayer crossfade between full model and proxy), `cut` (canopy cutaway)); `outlineMat(o)` (inverted-hull ink in pixels
+  (Bayer crossfade between full model and proxy), `cut` (canopy cutaway), `glowLum: [lo, hi]` (only what is light in the map
+  glows, a uniform)); `outlineMat(o)` (inverted-hull ink in pixels
   at 1080p, never thinner near the eye than the world-space width, capped at 8 px, faded per kind's far band; options
   `px, w, far, lodBand, lod, instFade, cut`); `sharedOutline(kind)`, `radialProfile`, `setHullProfile` (an instanced hull is
   not drawn while the eye is inside its model + 0.45 m), shared uniforms `U` (`uRes, uPxK, uPassK, uCutK, uCutBand,
@@ -2385,6 +2397,8 @@ run at the pit's last two tiles; hidden bridges and pit-plates for the solver ar
 cellars on foot from the Lantern's chest to the Root Key, `under_roots_depth` plays the whole solution and three other orders with
 `G.debug.dungeon.solve`, one takes twice 170 random moves the solver allows and compares what each side offers next, and the rest leave the flip and the
 stairs in the middle (a quit, home, dizzy, a block on the landing).
+S-062's (`js/debug/tests/under-roots-art.js`) check its painted walls, bud door, hanging roots and drips, and Sir Rollo's portrait, card and
+loading card; run them with `INPAGE_QUERY=noassets=all` too, where they check the fallbacks. `tests/dungeon-dress.test.js` has the pure half.
 
 CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`; the
 matrix entries: `smoke look feel-basic save-migrate wp1 wp2 wp3` then, in a fresh page, `wp8 wp9 act1`; `wp4`-`wp7`;

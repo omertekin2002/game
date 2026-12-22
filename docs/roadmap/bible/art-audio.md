@@ -2378,3 +2378,14 @@ file without touching anything else.
     `ambCreak` for atlas-home's soft creaks. The music stays the shared `nook` track.
 32. **Room beds** (2026-12-23, S-059): a region whose `ambient` names a bed plays it. Before, the game asked for a bed of the
     region's own id, so `nook` and `nook_room` were never heard.
+33. **The Nook and Under the Roots share one bundle** (2026-12-23, S-062): both have walls of `wall_rootwood_hd`, and a file has one realm tag.
+    `REALMS.nook.bundle` is `under_roots`, so the root door already asks for it and the stair finds it cached.
+34. **Where `wall_glowroot_hd` goes** (2026-12-23, S-062; the step names no place): the Bud Chamber (r5) and the Heartwood (r9). Its painting
+    had next to nothing over luma 0.7 but its veins were plain to see, so they were found by colour and lifted over it; all else stays under 0.5.
+35. **Root paintings are tinted in the kit** (2026-12-23, S-062, `KIT_TINT`): under warm lamps they turned brick red, green at 0.2 of the red
+    where the painting has 0.33. The files are as painted; the flat fallbacks are not tinted.
+36. **Roots, drips and the room they are in** (2026-12-23, S-062). No ceiling is drawn, so both show only in Pip's room, and the roots come
+    out of the dark (their tops are the void's colour). A drip falls on the plain floor tile nearest the middle, for the middle of r2, r5
+    and r6 is a prop. The strip's drop is drawn 0.7 m a frame and placed so that it falls at 9 m/s²; the ring keeps 12 frames a second.
+37. **A painted portrait fills the dialogue box** (2026-12-23, S-062): keys `portrait_<castId>`, listed with the disc that stands in for them in
+    `js/hud/portraits.js`. A boss def names its own in `portrait`; the three Catchers keep their sprites until theirs are painted.

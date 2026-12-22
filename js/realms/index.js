@@ -109,10 +109,10 @@ export const REALMS = {
   // S-056a: Pip's Nook (js/realms/interiors/nook.js) behind the Great Tree's root door. `hidden` like every unfinished realm,
   // but its portals open once `hiddenTill` holds for the save (js/portals.js): the I.6 scene sets it (S-066), nothing before.
   // Its bed is the step's: a slow root hum and a creak now and then. The views: the entry looking north, the bed corner, the
-  // stair, the doorway to the Keepsake Hollow
+  // stair, the doorway to the Keepsake Hollow. S-062: its root walls are Under the Roots' painted ones, so it loads that bundle
   nook: {
     id: 'nook', name: "Pip's Nook", sub: 'Home sweet roots', kind: 'interior', size: 48, seed: 40307, recipe: 'interior', data: 'nook',
-    palette: 'home_interior', music: 'nook', hidden: true, hiddenTill: 'flag:wennaAwake', parent: 'home', arrive: 'entry',
+    bundle: 'under_roots', palette: 'home_interior', music: 'nook', hidden: true, hiddenTill: 'flag:wennaAwake', parent: 'home', arrive: 'entry',
     beds: { nook_room: { drone: [55, 0.02, 280], ev: [['ambCreak', 0.05, -1]] } },
     views: [
       { x: -7, z: -3, yaw: Math.PI, pitch: 0 }, { x: -9.4, z: -9.4, yaw: -2.3, pitch: -0.1 },

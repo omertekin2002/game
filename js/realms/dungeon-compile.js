@@ -57,6 +57,8 @@
 //    - `stays: true` on a `b`: it never enters a doorway. A room with one such block and a lever is searched by itself (slide below):
 //      where the block stands in nobody's way, and holds no plate, its place changes nothing, so three rooms add up, not multiply.
 //    - machine(c) is the solver's rules one move at a time; replay(c, steps) runs a list of solution steps through them.
+//  S-062: `dress`, what only the eye meets: { walls: { <room>: texture set } (its walls' faces wear another set), curtains:
+//    { <room>: [[col, row], …] } (roots hanging from its ceiling over those tiles of the room), drips: true (a drip a room) }.
 import { ENEMY } from '../data.js';
 import { abilityOf } from '../abilities.js';
 
@@ -332,6 +334,17 @@ export function compile(data) {
     waves[room] = list0.map((w) => ({ ...w, points: Array.isArray(w.at) ? w.at.map((p) => wavePoint(room, ri, w, p)).filter(Boolean)
       : Object.values(ents).filter((e) => e.room === room && e.glyph === (w.at || 'e')).map((e) => ({ x: e.x, z: e.z })) }));
   }
+  const D0 = data.dress || {}, dress = { walls: { ...D0.walls }, curtains: [], drips: D0.drips === true };
+  for (const room of Object.keys(dress.walls)) if (!rooms.some((R) => R.id === room)) errs.push(`${id}: dress names unknown room ${room}`);
+  for (const [room, spots] of Object.entries(D0.curtains || {})) {
+    const ri = rooms.findIndex((R) => R.id === room), L = ri >= 0 && levels.find((l) => l.name === rooms[ri].level);
+    if (!L) { errs.push(`${id}: dress names unknown room ${room}`); continue; }
+    for (const [col, r] of spots) {
+      const t = (r + L.az + 4) * TW + col + L.ax + 4;
+      if (T.room[t] !== ri) errs.push(`${id}: dress curtain ${room} (${col},${r}) is not over that room's floor`);
+      else dress.curtains.push({ room, x: wx(t), z: wz(t), y: L.base + Math.min(CEIL, rooms[ri].ceil) });   // (a higher ceiling is out of sight)
+    }
+  }
   const entry = Object.values(ents).find((e) => e.glyph === '@');
   if (!entry) errs.push(`${id}: no entry '@'`);
   if (errs.length) throw fail(errs);
@@ -376,7 +389,7 @@ export function compile(data) {
     exits: E.filter(isExit).map((e) => ({ id: e.id, x: e.x, z: e.z, to: e.to || { realm: data.parent, door: data.door } })),
     warps: E.filter((e) => e.glyph === '^' && e.kind !== 'stair' && !e.sealed).map((e) => ({ id: e.id, pair: e.pair })),
     lamps: E.filter((e) => e.glyph === 't' || e.glyph === 'l').map((e) => ({ x: e.x, y: e.y + LAMP_Y, z: e.z, id: e.id })),
-    waves, flip,
+    waves, flip, dress,
     stays: E.filter((e) => e.glyph === 'b').map((e) => e.stays === true),
   };
 }

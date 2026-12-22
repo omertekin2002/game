@@ -10,7 +10,7 @@
 //    "Poofed × n" for a creature, "Calmed × n" for a guardian).
 //  Card fallback (F-canvas; ?noassets, a 404): a #f4e9c4 cream disc (home has no land swatch: js/realms/palettes.js) with
 //    the creature's shipped sprite (sprites.<id>, a boss its def's model sprite), a small drawing for a species the 2D game
-//    never had (DRAWN, S-058), or its initial ("?" unseen) without either.
+//    never had (DRAWN, S-058, by its Bestiary key), or its initial ("?" unseen) without either.
 import { spriteUrl } from '../core.js';
 import { Assets } from '../assets.js';
 import { BOSS_DEFS } from '../boss/rules.js';
@@ -23,6 +23,8 @@ const SECS = [['enemy', 'ui.best.creatures'], ['boss', 'ui.best.guardians']];
 
 /** creatures without a sprite: their fallback card's drawing, an inline SVG (S-058 the Dimling: a teardrop, two dots) */
 const DRAWN = {
+  // (S-062: Sir Rollo, a slate disc with two dots)
+  'under_roots:rollo': '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="#5d7391"/><circle cx="38" cy="50" r="5" fill="#2a2440"/><circle cx="62" cy="50" r="5" fill="#2a2440"/></svg>',
   dimling: '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 16c-4-3-4-7 1-10" fill="none" stroke="#8a86b0" stroke-width="5" stroke-linecap="round"/><path d="M50 14C72 14 86 30 84 50C82 70 62 76 54 94C52 97 48 97 46 94C38 76 18 70 16 50C14 30 28 14 50 14Z" fill="#b9b3d6"/><ellipse cx="50" cy="47" rx="23" ry="20" fill="#ece8ff"/><ellipse cx="41" cy="46" rx="3.4" ry="4.6" fill="#2a2440"/><ellipse cx="59" cy="46" rx="3.4" ry="4.6" fill="#2a2440"/></svg>',
 };
 

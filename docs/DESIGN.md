@@ -515,6 +515,10 @@ stone one that only lifts while the carved block on the lit side stands on the s
 heartwood, a knot of roots in the shape of a heart, its amber veins glowing slowly in and out, and a root lift goes up to the Nook.
 A leap over a pit clears one tile, whatever Pip does first: a roll off the edge carries him no further than a sprint. Ask the Tree
 has a nudge and an answer for the crystal, the plate, the four lanterns, the hatch in the Echo Gallery and the Tunnel's lantern, and picks the one for the room Pip is in. The minimap and the map card show the rooms Pip has been in, all of them with the dungeon map.
+Its walls are packed brown earth threaded with roots (S-062; the Nook's are the same), and the Bud Chamber's roots have veins of soft
+gold light. Roots hang from the ceilings of the first two rooms and sway a little, the sleeping bats among them; somewhere in every room a
+drop falls now and then and leaves a small gold ring. A bud door is a round root door with a closed flower on it, in two halves that
+swing aside.
 
 ## 12. Atmosphere and sound
 

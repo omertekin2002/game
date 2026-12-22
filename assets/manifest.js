@@ -74,6 +74,9 @@ window.ASSET_MANIFEST = {
     surf_detail: { src: 'assets/textures/surf_detail.jpg', atlas: 'assets/textures/surf_detail.json', deferred: true, srgb: false }, // 6 greyscale 512² detail layers in a vertical strip (each tiles alone)
     // realm bundles (S-029)
     sandbox_lilac_hd: { src: 'assets/realms/sandbox/sandbox_lilac_hd.ktx2', avg: [0.5475, 0.45133, 0.8402], realm: 'sandbox' },   // debug only: the sandbox's slot-0 ground (procedural, docs/art/prompts.md); fallback home's grass_hd
+    // S-062 Under the Roots' bundle (js/realms/index.js REALMS.nook uses it too): the kit's root walls; the second one's gold veins glow
+    wall_rootwood_hd: { src: 'assets/realms/under_roots/wall_rootwood_hd.webp', lo: 'assets/realms/under_roots/wall_rootwood_hd_lo.webp', realm: 'under_roots' },
+    wall_glowroot_hd: { src: 'assets/realms/under_roots/wall_glowroot_hd.webp', lo: 'assets/realms/under_roots/wall_glowroot_hd_lo.webp', realm: 'under_roots' },
   },
   // billboards: transparent painted cards loaded as clamped, mip-mapped sRGB textures (sky, foliage, effects).
   billboards: {
@@ -105,6 +108,8 @@ window.ASSET_MANIFEST = {
     decal_plate: { src: 'assets/sprites/decal_plate.webp' },   // S-051: the pressure plate's top (seen from above)
     nook_window: { src: 'assets/sprites/nook_window.webp', deferred: true },               // S-056b: the Woods path through the Nook's knot-hole windows (a round card)
     nook_window_night: { src: 'assets/sprites/nook_window_night.webp', deferred: true },   // ... by night
+    decal_glowbud_door: { src: 'assets/realms/under_roots/decal_glowbud_door.webp', realm: 'under_roots' },   // S-062: the glowbud door's painted face (fallback: the code bud)
+    fx_drip: { src: 'assets/realms/under_roots/fx_drip.webp', frames: 8, fps: 12, realm: 'under_roots' },     // S-062: a drop falling (5 frames), its gold ring (3), 64² each
     // prop_sled_board: { src: 'assets/sprites/prop_sled_board.webp' },   // S-158a: the painted slate of the Sledding Times board; fallback: drawn (js/sled/models.js)
   },
   models: {
@@ -188,6 +193,8 @@ window.ASSET_MANIFEST = {
     // int_oil_pipe: { src: 'assets/models/int_oil_pipe.glb', height: 0.05 },
     // int_wick_wheel: { src: 'assets/models/int_wick_wheel.glb', height: 1.2 },
     // int_wick_rim: { src: 'assets/models/int_wick_rim.glb', height: 1.0 },
+    // S-062 hanging roots (code-built in js/props-interior.js root_curtainParts): its origin on the ceiling, 2.5 m down
+    // int_root_curtain: { src: 'assets/models/int_root_curtain.glb', height: 2.5 },
     // S-058 the Dimling (code-built in js/models.js enemyDef until a GLB from the ART BRIEF in docs/roadmap/steps/M05-M08.md
     // S-058 lands here; its node `wick`, with a material of its own, is what lights as it poofs, its node `tail` sways):
     // dimling: { src: 'assets/models/dimling.glb', height: 0.6 },
@@ -275,5 +282,10 @@ window.ASSET_MANIFEST = {
     card_boss_shroom: { src: 'assets/ui/cards/card_boss_shroom.webp' },
     card_boss_crab: { src: 'assets/ui/cards/card_boss_crab.webp' },
     card_boss_frost: { src: 'assets/ui/cards/card_boss_frost.webp' },
+    card_boss_rollo: { src: 'assets/ui/cards/card_boss_rollo.webp' },   // S-062 (fallback: a drawn slate disc with two dots)
+    // S-062 the painted faces of the dialogue box (512², core; js/ui.js say; fallback: a drawn disc with the initial)
+    portrait_rollo: { src: 'assets/ui/portraits/portrait_rollo.webp' },
+    // S-062 loading cards (js/ui.js showRealmCard; fallback: loading_bg)
+    load_under_roots: { src: 'assets/realms/under_roots/load_under_roots.webp', lo: 'assets/realms/under_roots/load_under_roots_lo.webp', realm: 'under_roots' },
   },
 };

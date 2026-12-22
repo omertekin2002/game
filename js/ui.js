@@ -7,6 +7,7 @@
 // Layout: one scale unit --u (desktop) or the phone layouts (#ui.lay-land / .lay-port), set by layout().
 import * as THREE from 'three';
 import { G, sfx, spriteUrl, isMuted, toggleMute } from './core.js';
+import { FACES, isFace, faceHtml } from './hud/portraits.js';
 import { SEED_ORDER, SEEDS, CFG, shop } from './data.js';
 import { clamp } from './util.js';
 import { project, refreshViewport } from './hud/projector.js';
@@ -47,7 +48,7 @@ const heartSprites = () => !!(spriteUrl('heart') && spriteUrl('heart_empty')) &&
 const gemFb = '<svg class="cfb" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 9 12 22 3 9Z" fill="#7fe3d6" stroke="#4a2c1a" stroke-width="2" stroke-linejoin="round"/></svg>';
 const potFb = '<svg class="cfb" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v4l4 5v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-7l4-5Z" fill="#ff9fb6" stroke="#4a2c1a" stroke-width="2" stroke-linejoin="round"/></svg>';
 const cimg = (key, fb) => { const u = spriteUrl(key); return u ? `<span class="ci">${fb}<img src="${u}" alt="" draggable="false" onerror="this.remove()"></span>` : `<span class="ci">${fb}</span>`; };
-const NAME_COL = { npc_turtle: '#7a9a4a', npc_frog: '#d84a3a', npc_cat: '#f59a50', npc_bunny: '#f08aa0', npc_owl: '#8a5a7a', npc_mole: '#8a5a3a' };
+const NAME_COL = { npc_turtle: '#7a9a4a', npc_frog: '#d84a3a', npc_cat: '#f59a50', npc_bunny: '#f08aa0', npc_owl: '#8a5a7a', npc_mole: '#8a5a3a', ...Object.fromEntries(Object.entries(FACES).map(([k, f]) => [k, f[0]])) };
 const TIPS = ['Look at something and press {interact} to talk or read.', 'Your compass knows where the next guardian is.', 'Hop over shockwave rings!',
   'Pip\'s shadow has fox ears. Look down on a sunny day.', 'Keep swinging: the third hit of a combo is a big chop.', 'Lost? Open the map with {map} and drop a marker.'];
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _p = new THREE.Vector3(), _scr = {};
@@ -811,8 +812,9 @@ export class UI {
     const key = o.portrait && !spriteUrl(o.portrait) && CELL_GLYPH['icons_items:' + o.portrait] ? 'icons_items:' + o.portrait : o.portrait;
     const sp = key ? splitKey(key) : null, cell = !!(sp && sp[0] !== 'sprites');
     const u = key && !cell ? spriteUrl(sp ? sp[1] : key) : null;
-    P.innerHTML = cell ? iconHtml(key, CELL_GLYPH[key] || '✦', 'pcell') : u ? `<img src="${u}" alt="" onerror="this.parentNode.parentNode.classList.add('noportrait')">` : '';
-    this.dlgEl.classList.toggle('noportrait', !u && !cell);
+    const face = isFace(key);   // (S-062: a painted portrait, portrait_<castId>)
+    P.innerHTML = face ? faceHtml(key) : cell ? iconHtml(key, CELL_GLYPH[key] || '✦', 'pcell') : u ? `<img src="${u}" alt="" onerror="this.parentNode.parentNode.classList.add('noportrait')">` : '';
+    this.dlgEl.classList.toggle('noportrait', !u && !cell && !face);
     // an NPC speaking in first person: the real face is framed in view, the portrait hides (C14) — r4: unless the speaker
     // stands more than TUNE.hud.dlgFar m from the eye (Elder Shellby's opening, 7.6 m off: a 60 px face)
     this.dlg.npc = !!(o.portrait && /^npc_/.test(o.portrait));

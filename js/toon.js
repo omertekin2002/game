@@ -276,7 +276,8 @@ const CUT_PARS = /* glsl */`
  * o: { color, map, vc (vertex colours, default true), grad, glow (uses 'glow' attribute), nightGlow,
  *      glowBase, sway, swayBase, push, occ, transparent, opacity, side, rim,
  *      nearFade (WP7, default true: dithered out near the camera; false = off (viewmodel); [a, b] = own band in m),
- *      px (accepted: every shared outline is pixel-width since WP7), instFade [a, b] (instanced: scale to 0 by camera
+ *      glowLum [lo, hi] (S-062): only what is light in the map glows: the glow comes in from luminance lo to hi (0-1, as the
+ *      painter sees it), px (accepted: every shared outline is pixel-width since WP7), instFade [a, b] (instanced: scale to 0 by camera
  *      distance), lod 0 | 1 + lodBand [a, b] (instanced: Bayer crossfade between a full model and its proxy),
  *      cut [canopy base, canopy radius, trunk radius, top] (r3, instanced trees: canopy cutaway beside the TP camera) }
  */
@@ -296,6 +297,8 @@ export function toonMat(o = {}) {
   const sway = { value: o.sway || 0 };
   const swayBase = { value: o.swayBase || 0 };
   const glowK = { value: new THREE.Vector2(o.glowBase ?? 1, o.nightGlow ? (o.nightGlowAmt ?? 1.6) : 0) };
+  // (S-062: linear light; the default lets everything glow. A uniform, not a define: no new program)
+  const glowLum = { value: new THREE.Vector2(...(o.glowLum ? o.glowLum.map((v) => Math.pow(v, 2.2)) : [-2, -1])) };
   const rimStr = { value: o.rim ?? 1 };
   const nearOn = o.nearFade !== false;
   const nearM = Array.isArray(o.nearFade) ? { value: new THREE.Vector2(o.nearFade[0], o.nearFade[1]) } : U.uNearFade;
@@ -306,6 +309,7 @@ export function toonMat(o = {}) {
   m.userData.flashColor = flashColor;
   m.userData.sway = sway;
   m.userData.glowK = glowK;
+  m.userData.glowLum = glowLum;
   m.userData.instFade = instFade;
   m.userData.lodBand = lodBand;
   m.userData.px = !!o.px;
@@ -318,7 +322,7 @@ export function toonMat(o = {}) {
   const gates = { uGlowOn: { value: o.glow ? 1 : 0 }, uSwayOn: { value: o.sway ? 1 : 0 }, uPushOn: { value: o.sway && o.push ? 1 : 0 }, uOccOn: { value: o.occ ? 1 : 0 } };
   const ramp = rampUniforms(o.grad || 'char');
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U, gates, { uFlash: flash, uFlashColor: flashColor, uSway: sway, uSwayBase: swayBase, uGlowK: glowK, uRimK: rimStr, uNearFadeM: nearM, uInstFade: instFade, uLodBand: lodBand, uLodSide: lodSide, uCut: cut });
+    Object.assign(sh.uniforms, U, gates, { uFlash: flash, uFlashColor: flashColor, uSway: sway, uSwayBase: swayBase, uGlowK: glowK, uGlowLum: glowLum, uRimK: rimStr, uNearFadeM: nearM, uInstFade: instFade, uLodBand: lodBand, uLodSide: lodSide, uCut: cut });
     let vs = sh.vertexShader;
     let fs = sh.fragmentShader;
     const defs = (flags.near ? '#define NEAR_FADE\n#define NEAR_FOLIAGE\n' : '') + (flags.cut ? '#define CUTAWAY\n' : '');
@@ -335,7 +339,7 @@ export function toonMat(o = {}) {
     vs = vs.replace('#include <project_vertex>', SWAY_PROJECT);
     vs = vs.replace('#include <fog_vertex>', '#include <fog_vertex>\n vViewDepth = -mvPosition.z;');
     fs = defs + CUT_PARS + `
-      uniform float uFlash; uniform vec3 uFlashColor; uniform float uNight; uniform vec2 uGlowK;
+      uniform float uFlash; uniform vec3 uFlashColor; uniform float uNight; uniform vec2 uGlowK; uniform vec2 uGlowLum;
       uniform vec3 uRim; uniform float uRimStr; uniform float uRimK;
       uniform vec2 uOccC; uniform float uOccR; uniform float uOccDepth; uniform float uOccOn;
       uniform vec2 uNearFadeM; uniform vec2 uNearFadeF; uniform vec2 uLodBand; uniform float uLodSide;
@@ -352,7 +356,12 @@ export function toonMat(o = {}) {
     if (lc) fs = fs.replace('#include <lights_fragment_begin>', lc);
     fs = fs.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (uOccOn > 0.5)' + OCC_FRAG + NEAR_FRAG);
     fs = fs.replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
-        totalEmissiveRadiance += diffuseColor.rgb * vGlow * (uGlowK.x + uNight * uGlowK.y);`);
+        #ifdef USE_MAP
+          float glowL = smoothstep(uGlowLum.x, uGlowLum.y, dot(sampledDiffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)));
+        #else
+          const float glowL = 1.0;
+        #endif
+        totalEmissiveRadiance += diffuseColor.rgb * vGlow * glowL * (uGlowK.x + uNight * uGlowK.y);`);
     fs = fs.replace('#include <opaque_fragment>', `
       {
         float rimF = 1.0 - max(dot(normalize(vViewPosition), normal), 0.0);

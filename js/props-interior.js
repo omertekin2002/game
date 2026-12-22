@@ -12,6 +12,9 @@
 //  - S-057: a glowbud door `g` is BUD.petals petals and two roots (pieces of their own, so they can move: poseBud folds the
 //    petals out flat on the floor and draws the roots aside); its GLB, when one lands in int_door_glowbud, is one model that
 //    sinks into the floor instead. A wall-lantern `l` stands twice, unlit and lit ('lantern_wall:on'); the module shows one.
+//    S-062: once its painting is loaded (decal_glowbud_door, a realm's bundle) the door is two painted leaves that swing.
+//  - S-062, a dungeon's `dress`: a room's own wall set (faces over its walls, wallMat), roots hanging from the ceilings and
+//    swaying (root_curtain), a push-block bound in roots (`piece: 'block:root'`). Its drips are js/dungeon-drips.js.
 //  - Models: Assets.makeModel('int_<name>') is tried first (the commented `models` slots in assets/manifest.js); a GLB
 //    that lands there replaces the code model with no code change.
 //  - layoutDungeon(W): where every piece goes in a compiled dungeon (pure, `bun test` reads it): a wall per wall tile
@@ -43,7 +46,14 @@ export const KIT = {
 };
 /** the textures: the wall and floor sets (texture key → its F-flat colour), the cards */
 export const KIT_TEX = { wall_stone: '#a8a0ac', wall_brick: '#b97a52', wall_moss: '#7a9a5a', plaster: '#f1e2c4', planks: '#c88a4a',
-  wall_rootwood: '#6e4526', floor_earth: '#a8723e' };   // S-056a, Pip's Nook (S-062 paints wall_rootwood_hd)
+  floor_earth: '#a8723e',                            // S-056a, Pip's Nook
+  wall_rootwood: '#7a5038', wall_glowroot: '#8a5a3c' };   // S-062 (realm 'under_roots': its bundle)
+/** S-062: the sets with light of their own: what is lighter than `lum` (luminance, 0.7 in the middle) glows by `k`. The painted
+ *  set's veins alone are; a flat colour is not */
+export const KIT_GLOW = { wall_glowroot: { lum: [0.62, 0.78], k: 0.3 } };
+/** S-062: a painted set's tint (linear light, over 1 is lighter): the warm lamps and the toon ramp turn a brown painting brick
+ *  red, and the glowing one was painted dark. A flat colour takes none */
+export const KIT_TINT = { wall_rootwood: [1.15, 1.6, 1.5], wall_glowroot: [1.8, 2.5, 2.3] };
 export const FLAME = { frames: 6, fps: 10 };
 /** a fireplace's fire: its glow's range */
 export const FIRE_GLOW = [0.6, 0.9];
@@ -86,7 +96,7 @@ export const PIECES = {
 };
 /** a piece's variants (another geometry under the same model slot): chest lid icons, the hold plate's square inlay, a
  *  crystal switch that is on (S-053: both stand on the tile, js/dungeon-mod.js shows one) */
-const VARIANTS = { 'chest_small:map': 'chest_small', 'chest_small:chime': 'chest_small', 'plate:hold': 'plate', 'switch:on': 'switch', 'lantern_wall:on': 'lantern_wall' };
+const VARIANTS = { 'chest_small:map': 'chest_small', 'chest_small:chime': 'chest_small', 'plate:hold': 'plate', 'switch:on': 'switch', 'lantern_wall:on': 'lantern_wall', 'block:root': 'block' };
 /** what a variant adds over its base piece (drawn over the base's GLB too, when one lands in the slot) */
 const OVERLAY = {
   'chest_small:map': (o) => o.prop.cyl(0.07, 0.07, 0.5, 0xf4e6c6, { seg: 6, rz: Math.PI / 2, y: 0.83, outline: false }),   // a rolled map
@@ -94,6 +104,7 @@ const OVERLAY = {
   'plate:hold': (o, P) => o.wall.quad(0.8, 0.8, P.key, { rx: -Math.PI / 2, y: 0.104, outline: false }),                     // the square inlay
   'switch:on': (o) => o.prop.octa(0.32, KIT.crystalOn, { y: 0.98, sy: 1.4, glow: 0.35 }),                                     // the crystal in gold
   'lantern_wall:on': (o) => o.prop.ico(0.27, KIT.lit, { y: 1.97, z: 0.5, glow: 0.36, outline: false }),                           // the paper lit from inside
+  'block:root': (o) => blockBands(o),                                                                                             // two roots round it (S-062)
 };
 
 /** pieces other modules add (S-054: js/props-interior-home.js): name → { size, tris, occ, build(P) → parts(), slot (its
@@ -219,14 +230,14 @@ function boxUV(g) {
 }
 
 /** the parts of one piece by material: { wall, prop, card } kit builders (card: the flame; decal and crack are
- *  the plate's and the floor's cards; fire and window a home interior's, S-054; pulse: glowing veins that breathe, lamp: a lit glass the fog hardly dims, S-060) */
-export const parts = () => ({ wall: new KB(), prop: new KB(), flame: new KB(), decal: new KB(), crack: new KB(), fire: new KB(), window: new KB(), pulse: new KB(), lamp: new KB() });
-const CARDS = ['flame', 'decal', 'crack', 'fire', 'window', 'pulse', 'lamp'];
+ *  the plate's and the floor's cards; fire and window a home interior's, S-054; pulse: glowing veins that breathe, lamp: a lit glass the fog hardly dims, S-060; bud the painted glowbud door's, S-062) */
+export const parts = () => ({ wall: new KB(), prop: new KB(), flame: new KB(), decal: new KB(), crack: new KB(), fire: new KB(), window: new KB(), pulse: new KB(), lamp: new KB(), bud: new KB() });
+const CARDS = ['flame', 'decal', 'crack', 'fire', 'window', 'pulse', 'lamp', 'bud'];
 /** the palette's colours (W.palette.colours: stone, trim, accent, dark) as the kit's tints */
 export function kitColours(C = {}) {
-  const stone = C.stone ?? 0x7d7468, trim = C.trim ?? 0x4f4840, accent = C.accent ?? 0xffd36b;
+  const dark = C.dark ?? 0x1a1612, stone = C.stone ?? 0x7d7468, trim = C.trim ?? 0x4f4840, accent = C.accent ?? 0xffd36b;
   return {
-    stone, trim, accent,
+    stone, trim, accent, dark,
     body: mix(0xffffff, stone, 0.3),      // the wall texture's tint (the texture carries the colour)
     cap: mix(0xffffff, trim, 0.5),        // the bevelled cap / rings: darker, from the trim
     key: mix(0xffffff, accent, 0.55),     // a keystone, an inlay
@@ -238,9 +249,10 @@ export function kitColours(C = {}) {
 const SQ2 = Math.SQRT2;
 export function wallParts(P) {
   const o = parts();
-  // four sides (no bottom), the bevelled cap (a square frustum) and its flat top
-  o.wall.cyl(SQ2, SQ2, 3.0, P.body, { seg: 4, open: true, ry: Math.PI / 4, y: 1.5 });
-  o.wall.cyl(1.245, SQ2, 0.2, P.cap, { seg: 4, open: true, ry: Math.PI / 4, y: 3.1 });
+  // four sides (no bottom), the bevelled cap (a square frustum) and its flat top. (S-062: flat faces; shaded round, every tile of a
+  // long wall had a bright side and a hard edge)
+  o.wall.cyl(SQ2, SQ2, 3.0, P.body, { seg: 4, open: true, ry: Math.PI / 4, y: 1.5, flat: true });
+  o.wall.cyl(1.245, SQ2, 0.2, P.cap, { seg: 4, open: true, ry: Math.PI / 4, y: 3.1, flat: true });
   o.wall.quad(1.76, 1.76, P.cap, { rx: -Math.PI / 2, y: WALL_H });
   return o;
 }
@@ -330,10 +342,56 @@ export function ledgeParts(P) {
   return o;
 }
 addPieces({ ledge: { size: [2.9, 0.65, 0.9], tris: 180, occ: true, build: ledgeParts } });
-/** the petals' and roots' placements of glowbud door placement p */
+/** S-062: the painted glowbud door (decal_glowbud_door, `d` m across): two leaves that fill the doorway, half the painting on each
+ *  side of each, hinged `in` m inside the jambs so that they lie along them when open (the door's own side) */
+export const BUD_LEAF = { d: 1.98, y: 1.24, thick: 0.16, in: 0.1 };
+/** its left leaf, seen from +z: the hinge at x = 0. Turned round it is the right one, and its back shows the half that belongs there */
+function budLeaf(P) {
+  const o = parts(), B = BUD_LEAF, s = new THREE.Shape(), w = B.d / 2, mid = 1 - B.in, h = B.d * (508 / 503);
+  s.moveTo(-B.in + 0.01, 0); s.lineTo(mid, 0); s.lineTo(mid, 2.58); s.absellipse(mid, 1.9, 0.99, 0.68, Math.PI / 2, Math.PI, false); s.lineTo(-B.in + 0.01, 0);
+  o.wall.extrude(s, B.thick, P.cap, { curve: 5 });
+  for (const side of [1, -1]) {
+    const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, side > 0 ? uv.getX(i) / 2 : 0.5 + uv.getX(i) / 2);
+    o.bud.add(g, 0xffffff, { x: mid - w / 2, y: B.y, z: side * (B.thick / 2 + 0.012), ry: side > 0 ? 0 : Math.PI, uv: 'own', glow: 1, outline: false });
+  }
+  return o;
+}
+/** S-062: roots hanging from a ceiling: `n` tapering strands 1 to 2.5 m long, the longer ones outside, darker where they come out of
+ *  the unlit roof. Its origin is on the ceiling, where it sways from (kit.update) */
+export const CURTAIN = { n: 8, long: [1, 2.5], hz: 0.3, tilt: 0.045 };
+export function root_curtainParts(P) {
+  const o = parts(), base = mix(KIT.root, P.trim, 0.5), top = P.dark;
+  for (let i = 0; i < CURTAIN.n; i++) {
+    const a = i * 2.4, k = (i + 0.5) / CURTAIN.n, r = 0.12 + 0.5 * Math.sqrt(k), L = CURTAIN.long[0] + (CURTAIN.long[1] - CURTAIN.long[0]) * (i / (CURTAIN.n - 1));
+    const x = Math.cos(a) * r, z = Math.sin(a) * r * 0.7, w = 0.05 + 0.1 * hash(i * 13);
+    const at = new THREE.CatmullRomCurve3([[x, 0, z], [x + w, -L * 0.3, z - w], [x - w, -L * 0.62, z + w * 0.6], [x + w * 0.7, -L, z]].map((p) => new THREE.Vector3(...p)));
+    const g = new THREE.TubeGeometry(at, 6, 1, 4, false), pos = g.attributes.position, R = 0.075 - 0.02 * hash(i * 7);
+    for (let j = 0; j <= 6; j++) {   // each ring drawn in round its centre: thick at the root, a point at the tip
+      const c = at.getPointAt(j / 6), t = R * (1 - 0.88 * (j / 6));
+      for (let q = 0; q <= 4; q++) { const v = j * 5 + q; pos.setXYZ(v, c.x + (pos.getX(v) - c.x) * t, c.y + (pos.getY(v) - c.y) * t, c.z + (pos.getZ(v) - c.z) * t); }
+    }
+    o.prop.add(g, 0, { colorFn: (px, y) => mix(top, i % 3 ? base : 0x7a5638, Math.min(1, -y / 0.9)), glowFn: (px, y) => 0.6 * Math.max(0, 1 + y / 0.9), outline: false });   // (its top is the void's own colour, and no ink: the cut would show)
+  }
+  return o;
+}
+addPieces({
+  bud_leaf: { size: [1, 2.6, 0.2], tris: 60, occ: true, build: budLeaf },
+  root_curtain: { size: [1.4, CURTAIN.long[1], 1.1], tris: 400, occ: true, build: root_curtainParts },
+  /** S-062: the face of a wall toward a room whose walls wear another set (the variant, 'wall_face:wall_glowroot'): over the wall's
+   *  own, a hair in front; +z into the room */
+  wall_face: { size: [2, 3.2, 0.2], tris: 4, occ: true, build: (P) => {
+    const o = parts();
+    o.wall.quad(2, 3, P.body, { y: 1.5, z: 1.008, glow: 1, outline: false });
+    o.wall.quad(1.88, 0.235, P.body, { y: 3.1, z: 0.952, rx: -Math.atan2(0.12, 0.2), glow: 1, outline: false });
+    return o;
+  } },
+});
+/** the placements of glowbud door placement p: the code bud's petals and roots, the painted door's leaves */
 function budPlaces(p) {
   const s = Math.sin(p.rot || 0), c = Math.cos(p.rot || 0);
   return {
+    leaves: [-1, 1].map((k) => ({ ...p, piece: 'bud_leaf', side: k, x: p.x + c * k * (1 - BUD_LEAF.in), z: p.z - s * k * (1 - BUD_LEAF.in), rot: (p.rot || 0) + (k > 0 ? Math.PI : 0) })),
     petals: Array.from({ length: BUD.petals }, (_, i) => ({ ...p, piece: 'bud_petal', rot: (p.rot || 0) + (i / BUD.petals) * Math.PI * 2 })),
     roots: [-1, 1].map((k) => ({ ...p, piece: 'bud_root', x: p.x + c * k, z: p.z - s * k, rot: (p.rot || 0) + (k > 0 ? Math.PI : 0) })),
   };
@@ -389,11 +447,24 @@ export function barrelParts() {
   o.prop.lathe([[0.3, 0], [0.36, 0.2], [0.37, 0.5], [0.36, 0.8], [0.3, 1]], 0, { seg: 8, colorFn: (x, y) => (Math.abs(y - 0.2) < 0.06 || Math.abs(y - 0.8) < 0.06 ? KIT.iron : KIT.wood) });
   return o;
 }
-export function blockParts(P) {
+export function blockParts(P, variant) {
   const o = parts();
+  if (variant) OVERLAY['block:' + variant](o, P);
   o.wall.rbox(1.9, 1.9, 1.9, 0.22, P.body, { y: 0.95 });
   for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; o.wall.disc(0.36, KIT.spiral, { seg: 4, ry: a, x: Math.sin(a) * 0.96, z: Math.cos(a) * 0.96, y: 0.95, glow: 0.3, outline: false }); }
   return o;
+}
+/** S-062: two knotted roots round a push-block, a little out of its faces: one lying, one upright (int_block_root) */
+function blockBands(o) {
+  const band = (flat) => {
+    const pts = [], n = 16, R = 0.99;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, k = R / Math.pow(Math.abs(Math.cos(a)) ** 8 + Math.abs(Math.sin(a)) ** 8, 1 / 8), u = Math.cos(a) * k, v = Math.sin(a) * k, w = 0.42 + 0.09 * Math.sin(a * 3);
+      pts.push(flat ? new THREE.Vector3(u, 0.95 + w * 0.9, v) : new THREE.Vector3(-w * 0.95, 0.97 + v * 0.96, u));
+    }
+    o.prop.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 28, 0.085, 4, true), flat ? KIT.root : 0x7a5638);
+  };
+  band(true); band(false);
 }
 export function plateParts(P, variant) {
   const o = parts();
@@ -551,6 +622,7 @@ function hatchLayout(e, rot, out) {
 export function layoutDungeon(W) {
   const c = W.dungeon, T = c.tiles, TW = T.w, half = W.half, out = [];
   const cx = (t) => (t % TW) * TILE + 1 - half, cz = (t) => Math.floor(t / TW) * TILE + 1 - half;
+  const dress = c.dress || { walls: {}, curtains: [] }, posts = new Set();   // (S-062)
   const isWall = (t) => T.lv[t] >= 0 && T.cls[t] === WALL;
   const open = (t) => T.lv[t] >= 0 && T.cls[t] !== WALL && T.cls[t] !== 0;   // floor, gap, solid, door: not wall, not void
   const ent = new Map(Object.values(c.ents).map((e) => [e.t, e])), home = !!W.furniture;
@@ -563,8 +635,17 @@ export function layoutDungeon(W) {
     const corner = [[E, S, t + TW + 1, 0], [E, N, t - TW + 1, Math.PI / 2], [Wt, N, t - TW - 1, Math.PI], [Wt, S, t + TW - 1, -Math.PI / 2]]
       .find(([a, b, d]) => a && b && open(d) && !(N && S) && !(E && Wt));
     if (home) { out.push({ piece: shell.wall, x, y, z, rot: 0 }); continue; }
+    if (corner) posts.add(t);
     out.push(corner ? { piece: 'wall_corner', x, y, z, rot: corner[3] } : { piece: 'wall', x, y, z, rot: 0 });
   }
+  // S-062: the faces toward a room whose walls wear another set, and the roots hanging from the ceilings
+  c.rooms.forEach((R) => {
+    const set = dress.walls[R.id] && (Object.hasOwn(KIT_TEX, texSet(dress.walls[R.id])) ? texSet(dress.walls[R.id]) : 'wall_stone');
+    if (set) for (const t of R.cells) for (const [u, rot] of [[t - TW, 0], [t + TW, Math.PI], [t - 1, Math.PI / 2], [t + 1, -Math.PI / 2]]) {
+      if (isWall(u) && !posts.has(u)) out.push({ piece: 'wall_face:' + set, x: cx(u), y: c.cells.H[W.cellAt(cx(u), cz(u))] - WALL_H, z: cz(u), rot });
+    }
+  });
+  dress.curtains.forEach((q, i) => out.push({ piece: 'root_curtain', x: q.x, y: q.y, z: q.z, rot: hash(i * 31) * 6, id: 'curtain:' + i, room: q.room }));
   // entities: doors (an arch and its leaf), the props on their tiles, torches and lanterns on the wall beside them
   for (const e of Object.values(c.ents)) {
     const t = e.t, x = e.x, z = e.z, y = e.y, room = c.rooms.find((r) => r.id === e.room);
@@ -713,21 +794,22 @@ export class InteriorKit {
     this.wallKey = Object.hasOwn(KIT_TEX, texSet(o.wall)) ? texSet(o.wall) : 'wall_stone';
     this.floorKey = Object.hasOwn(KIT_TEX, texSet(o.floor)) ? texSet(o.floor) : this.wallKey;
     this.windowKey = o.card || null;
-    const wallTex = this.tex(this.wallKey), floorTex = this.tex(this.floorKey);
+    const floorTex = this.tex(this.floorKey);
     const flame = this.card('card_fx_torchflame', flameStrip);
     flame.repeat.set(1, 1);
     this.mats = {
-      wall: toonMat({ map: wallTex, glow: true, occ: true }),
+      wall: this.wear(toonMat({ map: this.tex(this.wallKey), glow: true, occ: true }), this.wallKey),
       floor: toonMat({ map: floorTex, nearFade: false }),
       prop: toonMat({ glow: true }),
       propOcc: toonMat({ glow: true, occ: true }),
       flame: toonMat({ map: flame, vc: false, glow: true, glowBase: 0.45, side: THREE.DoubleSide, rim: 0 }),
       decal: Assets.has('billboards', 'decal_plate') ? toonMat({ map: this.card('decal_plate'), vc: false, side: THREE.DoubleSide, rim: 0 }) : null,
+      bud: Assets.has('billboards', 'decal_glowbud_door') ? toonMat({ map: this.card('decal_glowbud_door'), vc: false, glow: true, glowBase: 0.4, glowLum: [0.74, 0.86], rim: 0, occ: true }) : null,
       crack: Assets.has('billboards', 'fx_crack') ? toonMat({ map: this.card('fx_crack'), vc: false, side: THREE.DoubleSide, rim: 0 }) : null,
       ol: outlineMat({ ...TP.outline.prop }),
       olOcc: outlineMat({ ...TP.outline.prop, occ: true }),   // the hull of a piece that dithers away in front of Pip (a uniform: the same program)
     };
-    for (const k of ['flame', 'decal', 'crack']) if (this.mats[k]) { this.mats[k].alphaTest = 0.4; this.mats[k].userData.card = true; }
+    for (const k of ['flame', 'decal', 'crack', 'bud']) if (this.mats[k]) { this.mats[k].alphaTest = 0.4; this.mats[k].userData.card = true; }
     this.mats.flame.defines = { ...this.mats.flame.defines, FOG_CAP: LAMP_FOG };   // S-060b: a torch, too, is seen from across a dark room (R6)
     for (const [k, m] of Object.entries(this.mats)) if (m) m.name = 'int_' + k;
     this.flameTex = flame;
@@ -740,11 +822,13 @@ export class InteriorKit {
     this.models = [];           // pieces drawn from a GLB
     this.glbMats = new Set();   // the toon materials makeModel made for them
     this.t = 0;
+    this.curtains = [];         // S-062: the hanging roots { id, room, k: how much of them shows } (update)
     // a deferred texture (an _hd file arriving after the title, a quality change) takes its slot: the map changes, the
     // program does not
     this.offTex = Assets.onTex((key) => {
       const base = String(key).replace(/_hd$/, '').replace(/_lo$/, '');
-      if (base === this.wallKey) this.mats.wall.map = this.tex(this.wallKey);
+      if (base === this.wallKey) this.wear(this.mats.wall, base);
+      if (this.mats['wall:' + base]) this.wear(this.mats['wall:' + base], base);
       if (base === this.floorKey) this.mats.floor.map = this.tex(this.floorKey);
       if (this.windowTex && this.windowKey && base.replace(/_night$/, '') === this.windowKey) {   // the painted window, over its canvas
         const old = this.windowTex, on = this.night;
@@ -752,6 +836,21 @@ export class InteriorKit {
         old.dispose(); this.night = null; this.setNight(!!on);
       }
     });
+  }
+  /** S-062: wall material `m` wears texture set `set` (its painting, tinted: KIT_TINT; or its flat colour) → m */
+  wear(m, set) {
+    m.map = this.tex(set);
+    m.color.setRGB(...((!m.map.userData.fallback && KIT_TINT[set]) || [1, 1, 1]));
+    return m;
+  }
+  /** S-062: the wall material of another texture set (a room's own walls): the wall's program, its light parts glowing (KIT_GLOW) */
+  wallMat(set) {
+    const k = 'wall:' + set, G = KIT_GLOW[set];
+    if (!this.mats[k]) {
+      this.mats[k] = this.wear(toonMat({ map: this.tex(set), glow: !!G, occ: true, ...(G ? { glowBase: G.k, glowLum: G.lum } : {}) }), set);
+      this.mats[k].name = 'int_' + k;
+    }
+    return this.mats[k];
   }
   /** card material k: made on first use (`fire`, `window`, `pulse`, `lamp`: a kit whose pieces have none never makes them) */
   cardMat(k) {
@@ -801,8 +900,9 @@ export class InteriorKit {
     }
     for (const [piece, list] of byPiece) {
       const glb = piece === 'door_glowbud' ? modelParts(piece, true) : undefined;
-      if (glb !== null) { this.instance(piece, list, glb); continue; }
-      const P = list.map(budPlaces);   // S-057: the code bud, in pieces that can move
+      if (glb !== null) { this.instance(piece, list, glb); if (piece === 'root_curtain') this.curtains = list.map((p) => ({ id: p.id, room: p.room, k: 0 })); continue; }
+      const P = list.map(budPlaces);   // S-057: the code bud, in pieces that can move; S-062: the painted door once its art is there
+      if (this.mats.bud) { this.instance('bud_leaf', P.flatMap((x) => x.leaves), null); continue; }
       this.instance('bud_petal', P.flatMap((x) => x.petals), null);
       this.instance('bud_root', P.flatMap((x) => x.roots), null);
     }
@@ -835,7 +935,7 @@ export class InteriorKit {
   draw(piece, o, list, occ) {
     for (const k of ['wall', 'prop', ...CARDS]) {
       if (o[k].empty) continue;
-      const mat = k === 'prop' ? (occ ? this.mats.propOcc : this.mats.prop) : this.cardMat(k);
+      const mat = k === 'prop' ? (occ ? this.mats.propOcc : this.mats.prop) : k === 'wall' && piece.startsWith('wall_face:') ? this.wallMat(piece.slice(10)) : this.cardMat(k);
       if (!mat) { o[k].build(false); continue; }
       const { geo, ol } = o[k].build(k === 'prop' || k === 'lamp');
       this.mesh(piece + (k === 'prop' || k === 'wall' ? '' : '_' + k), geo, mat, list, ol, occ ? this.mats.olOcc : this.mats.ol);
@@ -930,7 +1030,8 @@ export class InteriorKit {
     return n;
   }
   /** S-057: glowbud door id opened by k (0 shut … 1 open): the petals fold out onto the floor round the middle of the
-   *  doorway while the roots draw back into the jambs; a GLB bud (one model) sinks away. → the instances moved */
+   *  doorway while the roots draw back into the jambs; S-062: the painted door's two leaves swing toward its own room and lie
+   *  along the jambs; a GLB bud (one model) sinks away. → the instances moved */
   poseBud(id, k) {
     const list = this.slots[id] || [], e = k * k * (3 - 2 * k), mix1 = (b) => 1 + (b - 1) * e;
     let n = 0;
@@ -942,6 +1043,9 @@ export class InteriorKit {
         _q.multiply(_q2.setFromAxisAngle(_n.set(1, 0, 0), BUD.tip * e));
         _p.y += 0.03 * e;
         _s.set(mix1(BUD.flat[0]), mix1(BUD.flat[1]), mix1(BUD.flat[2]));
+      } else if (sl.piece === 'bud_leaf') {
+        _q.multiply(_q2.setFromAxisAngle(_n.set(0, 1, 0), p.side * e * Math.PI / 2));
+        _s.set(1, 1, 1);
       } else if (sl.piece === 'bud_root') _s.set(mix1(0.12), 1, mix1(0.7));
       else if (sl.piece === 'door_glowbud') _s.set(1, Math.max(0.03, 1 - e), 1);
       else continue;
@@ -967,12 +1071,20 @@ export class InteriorKit {
     }
     return list.length;
   }
-  /** per frame: the torch flames' strip frame (all torches flicker together; uv offset only, no new program) */
-  update(dt) {
+  /** per frame: the torch flames' strip frame (all torches flicker together; uv offset only, no new program);
+   *  room: the id of the room Pip is in */
+  update(dt, room = null) {
     this.t += dt;
     const f = Math.floor(this.t * FLAME.fps) % FLAME.frames;
     this.flameTex.offset.x = f / FLAME.frames;
     if (this.mats.pulse) this.mats.pulse.userData.glowK.value.x = PULSE_GLOW[0] + (PULSE_GLOW[1] - PULSE_GLOW[0]) * (0.5 + 0.5 * Math.sin((this.t / PULSE_T) * Math.PI * 2));
+    // the hanging roots of Pip's room sway; the other rooms' would stand over the walls (nothing closes a room above 3.2 m)
+    this.curtains.forEach((q, i) => {
+      const on = q.room === room, was = q.k;
+      q.k = on ? Math.min(1, q.k + dt * 4) : 0;
+      if (q.k || was || q.k0 == null) this.pose(q.id, ['root_curtain'], { s: Math.max(0.001, q.k), rx: CURTAIN.tilt * Math.sin(this.t * CURTAIN.hz * Math.PI * 2 + i * 1.9) });
+      q.k0 = true;
+    });
     if (this.mats.fire) {
       const t = this.t, k = 0.5 + 0.3 * Math.sin(t * 7.3) + 0.2 * Math.sin(t * 17.1 + 1.3);
       this.mats.fire.userData.glowK.value.x = FIRE_GLOW[0] + (FIRE_GLOW[1] - FIRE_GLOW[0]) * k;
@@ -987,7 +1099,7 @@ export class InteriorKit {
       tris += (n / 3) * im.count; calls++;
     }
     return { pieces: { ...this.counts }, meshes: this.meshes.length, calls, tris, models: this.models.slice(), wall: this.wallKey, floor: this.floorKey,
-      flame: !this.flameTex.userData.fallback, decal: !!this.mats.decal, crack: !!this.mats.crack };
+      flame: !this.flameTex.userData.fallback, bud: !!this.mats.bud, decal: !!this.mats.decal, crack: !!this.mats.crack };
   }
   dispose() {
     if (this.offTex) this.offTex();
@@ -998,7 +1110,7 @@ export class InteriorKit {
     for (const m of this.materials()) m.dispose();
     for (const m of this.glbMats) m.dispose();   // (their textures are the assets' own: kept)
     this.glbMats.clear();
-    for (const k of ['flame', 'decal', 'crack']) { const m = this.mats[k]; if (m && m.map && !m.map.userData.fallback) m.map.dispose(); }
+    for (const k of ['flame', 'decal', 'crack', 'bud']) { const m = this.mats[k]; if (m && m.map && !m.map.userData.fallback) m.map.dispose(); }
     if (this.flameTex.userData.fallback) this.flameTex.dispose();
     if (this.windowTex) this.windowTex.dispose();
     this.windowTex = null;

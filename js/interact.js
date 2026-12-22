@@ -126,7 +126,7 @@ export const InteractMixin = {
     const n = (this.catcherTalks || (this.catcherTalks = {}))[id] || 0;
     this.catcherTalks[id] = n + 1;
     sfx('talk');
-    this.ui.say([text(lines[n % lines.length])], { name: def.name, portrait: def.model });
+    this.ui.say([text(lines[n % lines.length])], { name: def.name, portrait: def.portrait || def.model });
     return true;
   },
   /** item-get: Pip holds the item up. FP never turns the view: the item is presented in front of the eye (viewmodel.js);

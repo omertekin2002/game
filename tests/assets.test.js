@@ -100,7 +100,8 @@ describe('the manifest\'s ui atlases', () => {
 describe('size limits (art-audio.md: the generated keys of each art step)', () => {
   // S-037b: the journal's sheet and cover; S-046: the nine Bestiary cards, 384² webp, ≤ 40 KB each
   const CARDS = ['card_slime', 'card_mushroom', 'card_bat', 'card_bee', 'card_crab', 'card_snowpuff', 'card_boss_shroom', 'card_boss_crab', 'card_boss_frost',
-    'card_dimling'];   // S-058
+    'card_dimling',   // S-058
+    'card_boss_rollo'];   // S-062
   const LIMITS = { icons_journal: 70 * 1024, ui_journal_cover: 160 * 1024, ...Object.fromEntries(CARDS.map((k) => [k, 40 * 1024])) };
   test('every generated key is in the manifest and within its byte limit', () => {
     const M = manifest();
@@ -152,6 +153,38 @@ test('S-056b: the Nook\'s window paintings: core, 512², ≤ 50 KB by day and �
     expect([k, !!e, e && e.realm, e && imageSize(join(ROOT, e.src))]).toEqual([k, true, undefined, [512, 512]]);
     expect(statSync(join(ROOT, e.src)).size).toBeLessThanOrEqual(max * 1000);
   }
+});
+
+describe('S-062 Under the Roots and Sir Rollo (art-audio.md #under-roots)', () => {
+  const M = manifest(), KB1 = 1024, size = (f) => statSync(join(ROOT, f)).size, dims = (f) => imageSize(join(ROOT, f));
+  test('the bundle: two wall sets (1024² ≤ 110 KB, 512² ≤ 40 KB), the bud door ≤ 512² and 40 KB, the drip\'s 8 frames of 64², the loading card and its lo', () => {
+    for (const k of ['wall_rootwood_hd', 'wall_glowroot_hd']) {
+      const e = M.textures[k];
+      expect([k, e.realm, dims(e.src), dims(e.lo), size(e.src) <= 110 * KB1, size(e.lo) <= 40 * KB1]).toEqual([k, 'under_roots', [1024, 1024], [512, 512], true, true]);
+    }
+    const d = M.billboards.decal_glowbud_door, f = M.billboards.fx_drip, l = M.ui.load_under_roots;
+    expect([d.realm, Math.max(...dims(d.src)) <= 512 && Math.min(...dims(d.src)) > 480, size(d.src) <= 40 * KB1]).toEqual(['under_roots', true, true]);
+    expect([f.realm, f.frames, f.fps, dims(f.src)]).toEqual(['under_roots', 8, 12, [8 * 64, 64]]);
+    expect([l.realm, dims(l.src), dims(l.lo), size(l.src) <= 200 * KB1, size(l.lo) <= 70 * KB1]).toEqual(['under_roots', [1600, 900], [960, 540], true, true]);
+    const files = new Set(SECTIONS.flatMap((s) => Object.values(M[s]).filter((e) => e && e.realm === 'under_roots').flatMap((e) => [e.src, e.lo].filter(Boolean))));
+    const total = [...files].reduce((s, x) => s + size(x), 0);
+    console.log('[assets] S-062 the under_roots bundle', (total / 1000).toFixed(1), 'KB in', files.size, 'files');
+    expect(files.size).toBe(8);
+    expect(total).toBeLessThanOrEqual(800 * 1000);
+  });
+  test('core: Sir Rollo\'s portrait (512² ≤ 60 KB) and card (384²); the step\'s new core files ≤ 110 KB together; his turnaround sheet stays in the docs', () => {
+    const p = M.ui.portrait_rollo, c = M.ui.card_boss_rollo;
+    expect([p.realm, dims(p.src), size(p.src) <= 60 * KB1, c.realm, dims(c.src)]).toEqual([undefined, [512, 512], true, undefined, [384, 384]]);
+    expect([p.src, c.src, 'js/dungeon-drips.js', 'js/hud/portraits.js'].reduce((s, f) => s + size(f), 0)).toBeLessThanOrEqual(110 * 1000);
+    expect(dims('docs/art/ref/boss_rollo.webp')).toEqual([1600, 800]);
+  });
+  test('every painted image of the step is in the prompt log: the preamble, its prompt and how it was processed', () => {
+    const log = readFileSync(join(ROOT, 'docs/art/prompts.md'), 'utf8').split('\n').filter((l) => l.startsWith('| <a id='));
+    for (const k of ['wall_rootwood_hd', 'wall_glowroot_hd', 'decal_glowbud_door', 'portrait_rollo', 'docs/art/ref/boss_rollo.webp', 'card_boss_rollo', 'load_under_roots', 'fx_drip']) {
+      const row = log.find((l) => l.split(' | ')[0].includes('</a>`' + k + '`'));
+      expect([k, !!row, /S-062/.test(row) && / \| Preamble<br><br>.{200,} \| .*webp/.test(row)]).toEqual([k, true, true]);
+    }
+  });
 });
 
 // ------------------------------------------------------------------ S-029b: the manifest audit

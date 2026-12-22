@@ -4558,7 +4558,7 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
     map alone would compile to 78 m, all of L1 to 98 m), so nothing moves when S-060 adds its rooms; S-060b's annex makes it 124. The
     `LA` block waits under `levelsToCome`. The data's `darkTint` is `dark`, the name the code reads.
 38. **Roosting bats** (2026-12-23, S-059): "roosting in the ceiling roots" is asleep, head down, 2.6 m up, until Pip comes within 4.5 m
-    or hits one. S-062 should hang r2's two root curtains over them, at (12,10) and (18,10).
+    or hits one. S-062 hung r2's two root curtains over them, at (12,10) and (18,10).
 39. **Raised floors and pits at play** (2026-12-23, S-059). A two-digit rise is edged with roots so it reads as a hop, cannot be
     walked up however long Pip leans on it, and takes a tapped hop as well as a held one. A pit begins at its very edge: a hop a
     moment late still leaves the ground, and one that comes down up to 0.4 m under the far rim still lands. The solver's rules
