@@ -56,7 +56,7 @@ import { standable } from './realms/place.js';
 import { InteriorKit, KIT, layoutDungeon } from './props-interior.js';
 import './props-interior-home.js';   // S-054: the house furniture, for the home interiors
 import { TOD_EDGES } from './cond.js';
-import { dstate, mark, isOpen, forGood, query, doorWants, keyShown, plateDown, snapshot, KEY_REACH, DOOR_NEAR, wavePlan, doorSealed, canSeal, WAVE_ALIVE,
+import { dstate, mark, isOpen, forGood, query, doorWants, keyShown, plateDown, snapshot, KEY_REACH, DOOR_NEAR, wavePlan, doorSealed, canSeal, clearMet, WAVE_ALIVE,
   toggle, blockEnts, blockTiles, cellOf, saveBlock, dropBlocks, pushTarget, doorTakesBlock, leanDir, BLOCK_HALF, PUSH_T } from './dungeon-puzzle.js';
 import { dungeonItemBuilt } from './models.js';
 import { Enemy } from './entities.js';
@@ -402,12 +402,12 @@ export default {
     }
     return out;
   },
-  /** the live half of the doorOpen query: plates down now; `clear`: every wave room beside the entity cleared (S-052b) */
+  /** the live half of the doorOpen query: plates down now; `clear`: a wave room beside the entity cleared (S-052b) */
   live() {
-    const P = this.pz, waves = this.W.dungeon.waves || {};
+    const P = this.pz, c = this.W.dungeon;
     return {
       plate: (pid) => { const q = P.plateBy.get(pid); return !!(q && q.down); },
-      clear: (r) => (r ? r.beside : []).every((room) => !(waves[room] && waves[room].length) || P.cleared.has(room)),
+      clear: (r) => clearMet(c, r && r.beside, P.cleared),
     };
   },
   emit(id, on) { this.game.events.emit(EV.PUZZLE, { dungeon: this.W.realm, id, on }); },

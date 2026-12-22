@@ -2,11 +2,11 @@
 // conditions (live or for good), locked and boss doors, small keys, plates under Pip and blocks, on the test dungeon's
 // compiled entities. Run with `bun test`. The in-page `dungeons` suite plays them in the running game.
 import { describe, expect, test } from 'bun:test';
-import { compile } from '../js/realms/dungeon-compile.js';
+import { compile, solve } from '../js/realms/dungeon-compile.js';
 import SANDBOX from '../js/realms/dungeons/sandbox_dungeon.js';
 import { dstate, mark, isOpen, forGood, query, doorWants, keyShown, plateDown, circleBox, snapshot, PLATE_HALF, PIP_R,
   toggle, blockEnts, blockTiles, cellOf, tileOf, saveBlock, dropBlocks, blockHeld, pushTarget, doorTakesBlock, leanDir, BLOCK_HALF,
-  wavePlan, doorSealed, canSeal, mapModel, WAVE_SPREAD, MAP_DOOR, MAP_DOOR_PLAIN } from '../js/dungeon-puzzle.js';
+  wavePlan, doorSealed, canSeal, clearMet, mapModel, WAVE_SPREAD, MAP_DOOR, MAP_DOOR_PLAIN } from '../js/dungeon-puzzle.js';
 import { TILE, MARGIN } from '../js/realms/dungeon-compile.js';
 
 const C = compile(SANDBOX), E = C.ents, ID = 'sandbox_dungeon';
@@ -189,11 +189,18 @@ describe('S-052b waves', () => {
   });
   test('the clear door opens (for good) once its wave room is cleared', () => {
     const clr = CW.ents['r2:D1'], S = {};
-    const lv = (cleared) => ({ plate: () => false, clear: (r) => r.beside.every((room) => !(CW.waves[room] && CW.waves[room].length) || cleared.has(room)) });
+    const lv = (cleared) => ({ plate: () => false, clear: (r) => clearMet(CW, r.beside, cleared) });
     const rec = { beside: besideOf(CW, clr) };
     expect(doorWants(clr, null, query(null, S, lv(new Set()), rec))).toBe(false);
     expect(doorWants(clr, null, query(null, S, lv(new Set(['r2'])), rec))).toBe(true);
     expect(forGood(clr.when)).toBe(true);
+  });
+  test('a clear door between two wave rooms opens once the near one is cleared, as the solver proves it', () => {
+    const c = compile({ ...FX_WAVE, id: 'fx_waves', spawns: { ...FX_WAVE.spawns, r3: [{ wave: 1, species: 'slime', n: 1, at: 'c' }] } }), door = c.ents['r2:D1'];
+    expect(solve(c).errors).toEqual([]);   // r3:c1 lies behind it
+    expect(besideOf(c, door)).toEqual(['r2', 'r3']);
+    expect([[], ['r2'], ['r3'], ['r2', 'r3']].map((l) => clearMet(c, besideOf(c, door), new Set(l)))).toEqual([false, true, true, true]);
+    expect([clearMet(c, ['r1'], new Set()), clearMet(c, [], new Set())]).toEqual([true, true]);   // no waves beside it
   });
 });
 
