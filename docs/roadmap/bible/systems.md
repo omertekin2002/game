@@ -401,6 +401,9 @@ of 12).
 | `dash` | `dash:<realm>` | best time in **tenths of a second**, integer 1-36000 |
 | `dream` | `dream_<boss>` | `true` (first clear) |
 
+`COLLECT` in `js/save.js` has the exact key patterns; `normalize` and `mark` (`js/content/collect.js`) both read it, so what
+is marked is what the next load keeps. Unlike the v8 containers, a key or value outside them is dropped.
+
 The same bump widens the `maxHp` clamp 20 → 32 (`CFG.maxHp`), per INDEX §3's clamp-widening rule.
 
 Tests: v6/v7/v8 → v9; the bottle carry-over; unknown kinds dropped; `fish:puddle-minnow` kept; `maxHp: 40` → 32.
@@ -513,7 +516,7 @@ game code to decide what is unlocked.
 | `heart` | `maxHp += 2`, `hp = maxHp`, the shipped container toast | containers only |
 | `ability:<id>` | grants an ability | tools only |
 | `quest:<id>.start` / `.next` / `.done` | quest progress | any quest |
-| `collect:<kind>:<key>` | marks a collectible | the collectible's own pickup |
+| `collect:<kind>:<key>` | marks a collectible (not `fish` or `dash`, which need a number); an event only the first time | the collectible's own pickup |
 | `travel:<key>` | marks a bench, gate or chart node | travel anchors |
 | `scene:<id>` | queues a scene | any |
 | `toast:<textId>` | shows a feed toast (✿ prefix for good news) | any |
@@ -1900,3 +1903,9 @@ CANON left these open; this file decides them. A later writer who needs a differ
     close to Pip and took his shadow away. Its 6 m reach for shy lights does not change.
 35. **The prompt verbs' list** (2026-12-22, S-057) is `PROMPT_VERBS` in `js/content/registry.js`; `tests/content.test.js` holds
     it to the charter's two tables. `js/interact.js` never had a verb set: the verbs of targets are `js/targeting.js`'s.
+36. **The collect maps at runtime** (2026-12-23, S-071). `mark(S, kind, key, v)` answers "did this change the save": false for a
+    find marked before and for a key or value the save would drop. The two kinds with a number only improve: `fish` keeps the
+    higher count, `dash` the faster time, and a `mark` that is no better is false. `collect:` with an unknown kind or a malformed
+    key is an unknown atom or effect, so the content lint fails it. The bottle's carry-over runs on every load
+    (`normalize`), not in the migration: a bottle opened in a v9 game becomes `home:12` at the next Continue, and S-075a, which
+    first shows it, may mark it at once.

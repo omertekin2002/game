@@ -54,8 +54,9 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/core.js`, `js/util.js` | `G`, guarded audio calls, `store`, `spriteUrl`; maths, RNG, noise, easing, conventions, `LAYER` | §1 |
 | `js/tune.js`, `js/settings.js` | `TUNE` groups; settings schema and persistence | §16, §12 |
 | `js/game.js` | session, save, transitions, input routing, step and render orchestration, module host | §3, §6 |
-| `js/save.js` | save schema: `SAVE_VERSION`, `FLAG_KEY`, `ID_RE`, `TRAVEL_KEY`, `freshState`, `migrate`, `v7Flags`, `v8Fields`, `normalize`, `loadSave` (pure; unit-tested in `tests/save.test.js`) | §12 |
+| `js/save.js` | save schema: `SAVE_VERSION`, `FLAG_KEY`, `ID_RE`, `TRAVEL_KEY`, `COLLECT` / `isCollect` (the collect maps' keys and values), `freshState`, `migrate`, `v7Flags`, `v8Fields`, `v9Fields`, `normalize`, `loadSave` (pure; unit-tested in `tests/save.test.js`) | §12 |
 | `js/content/registry.js` | the content id sets (`ITEM_IDS`, `QUEST_IDS`, `ABILITY_IDS`, `DUNGEON_IDS`, `SECRET_IDS`, `BOSS_KEYS`, `PLUSH_IDS`) the content lint validates against; pure, and never imported by `js/save.js` | §12 |
+| `js/content/collect.js` | the collectibles in the save (S-071): `has(S, kind, key)`, `count(S, kind)`, `mark(S, kind, key, v = true)` over `S.collect` (pure; unit-tested in `tests/save.test.js`) | §12 |
 | `js/cond.js` | the condition and effect language every content table uses (S-025, `docs/roadmap/bible/systems.md#conditions`): `test(S, cond, ctx)`, `apply(S, effects, ctx)` → events (`give:` also `{ ev: 'ITEM_BEAT', id }` for a new item whose `beat` is on), `parse` / `parseEffect` for the lint, the derived counts (`lanterns`, `act`, `storyAct`, `todBand`); no effect clears a flag (pure; unit-tested in `tests/cond.test.js`) | §12 |
 | `js/items.js` | items and tools (S-035a, `docs/roadmap/bible/systems.md#items-tools`): the `ITEMS` registry (`addItems` also fills `ITEM_IDS`; this build registers the Glowbud Lantern and the view items potion, sword and the three Starseeds), `KINDS`, `TOOL_ORDER`, `EQUIPPABLE`; `give` / `take` / `has` / `count` / `owned` over the v8 container `S.items`, `equip` / `equipped` (the rewritable choice flag `equip` = the tool's number). A `view` item mirrors a v6 field (`S.potions`, `S.swordLevel`, a carried `S.seeds[id]`) and is never stored; the stack cap applies when read or given, never by rewriting the save; only `consumable` and `delivery` items are ever taken. `js/cond.js` `give:` / `take:` call it (pure; unit-tested in `tests/items.test.js`) | §15d |
 | `js/tool-run.js` | the tool action and the item-get beat (S-035b, Game mixin `ToolMixin`): `TOOL_USE` / `registerTool(id, { use, hold?, release? })`; `useTool()` on a press of `tool` uses the context tool (`game.toolTarget.needs`, owned; S-048's gates fill it) else the equipped one, and emits `EV.TOOL { id }` (no tool or no handler: nothing happens); `toolFrame(input, dt)` runs `hold` while the button stays down and `release` once; `itemGetFor(id)` is the shipped item-get for any registered item (`builtFor(id)`: `ITEM_MODELS`, else a gift box; lines `item.get.<id>.1/.2`, else its name and description); `itemBeats(evs)` plays the `ITEM_BEAT`s `cond.apply` returns, one at a time (the scene runner and a Talk's effects call it) | §11, §15d |
@@ -1580,7 +1581,7 @@ from `META` (`js/hud/menus.js`); a key without `META` still gets a row.
 | `hudScale`, `minimap` | 1 (0.8–1.2), `heading` (`heading`, `north`, `off`) | HUD |
 | `quality`, `dynRes` | `auto` (`auto`, `low`, `high`), true | perf (DPR, grass, shadow map, dynamic resolution), assets (HD / lo, anisotropy), atmosphere (terrain layers) |
 
-Save (`game.S`, key `starseed-isle-save-v2`, `v: 8`): seed, position, facing, hp, maxHp, coins, potions, swordLevel,
+Save (`game.S`, key `starseed-isle-save-v2`, `v: 9`): seed, position, facing, hp, maxHp, coins, potions, swordLevel,
 seeds (0 none, 1 carried, 2 placed), chests, bosses, shopHeart, ending, time of day, visited regions, playTime, intro and
 controls flags, `errands` (errand id → 1 started, 2 done; `ERRANDS` and the `errands` helpers in `js/data.js`), `shells`
 (the errand item flags: item id → true, a rainbow shell picked up `shell1`… or a parade lantern lit `lantern1`…; no two
@@ -1590,7 +1591,8 @@ landmark keepsakes found, keepsake id → true; `SECRETS` and the `secrets` help
 flags, seen lines, gates and choices, key → `true` or a finite number; keys match `FLAG_KEY`
 `/^[A-Za-z0-9:_.-]{1,48}$/`; docs/roadmap/bible/systems.md#flags), `realm` (v8: `{ id, spawn }`, the realm the saved
 position belongs to; always `home` in play in this build, `sandbox` only after a debug swap, §9a) and the v8 content containers `items`, `quests`, `abilities`,
-`travel`, `bestiary` and `dungeons` (docs/roadmap/bible/systems.md#save-v8; empty until their steps use them), plus the optional `pitch` (restored clamped ±0.6
+`travel`, `bestiary` and `dungeons` (docs/roadmap/bible/systems.md#save-v8; empty until their steps use them), `collect` (v9: the collectibles found, a map per
+kind, read and written through `js/content/collect.js`), plus the optional `pitch` (restored clamped ±0.6
 rad), `controlsV` (< 2 → the first-run coach marks once)
 and `waypoint { x, z }` (the map marker). Non-numeric optional fields fall back to defaults. Autosave every 30 s outside
 fights and at key events. `wp9-world.onSession` moves a Continue whose saved spot is now inside a collider to the
@@ -1607,7 +1609,7 @@ and fills, clamps or coerces the known fields; unknown fields such as `pitch`, `
 `handover:<id>` = true. `normalize` keeps a flag only for a `FLAG_KEY` key with `true` or a finite number (0 included).
 `MIGRATIONS[7]` (v7 → v8) adds `v8Fields()`: `realm: { id: 'home', spawn: null }` and the six empty containers.
 `normalize` is shape-only for them (any `ID_RE` key, the value's shape checked; `js/save.js` imports nothing from
-`js/content/` or `js/realms/`). `Game.startSession` restores the saved spot only when `realm.id` is home
+`js/content/` or `js/realms/`). `MIGRATIONS[8]` (v8 → v9) adds `v9Fields()`: `collect` with its nine empty maps. `Game.startSession` restores the saved spot only when `realm.id` is home
 (`Game.savedAtHome`). A save in a realm this build has (`REALMS`; a debug realm only on a `?debug=1` load) Continues
 there: the session starts at the Tree and `RealmManager.afterSession` enters the realm under the opening fade, at the
 saved spot when it is walkable (S-021, §9a.4). Any other id is a newer build's: Pip plays at home and `saveData` leaves the
@@ -1616,8 +1618,10 @@ realm and its spot as they were (`Game.inSavedRealm` false). In a known realm `s
 (`realmSave`, `js/realms/place.js`). Saves and New Game always use home's seed (`game.homeSeed`).
 Before `loadSave`, `Game.continueGame` copies the raw string of a save whose `v` is below `SAVE_VERSION` to
 `SAVE_BAK_KEY` (`starseed-isle-save-v2-bak`, `js/data.js`), overwriting an older backup; nothing reads it yet. Save
-fixtures for tests are in `tests/fixtures/saves/` (`v6-bloomed`, `v7-act1` (the v7 copy of `act1-2seed`), and the v8 Act I
-chain `act1-fresh`, `act1-1seed`, `act1-2seed`, `act1-3carried`, `act1-bloomed`).
+fixtures for tests are in `tests/fixtures/saves/`: `v6-bloomed`, `v7-act1` (the v7 copy of `act1-2seed`) and `v8-ch7` (the end of
+chapter 7, saved in the Nook by the v8 build) stay at their version for ever; the Act I chain `act1-fresh`, `act1-1seed`,
+`act1-2seed`, `act1-3carried`, `act1-bloomed` and the chapter starts (`sandbox-start`) are kept at the current one, so a bump
+adds its new fields to them.
 
 **Save rules for new state** (S-024, S-031; bible `docs/roadmap/bible/systems.md#save-v8`, `#save-where`, `#ids`).
 Every content step from M05 on follows these:
@@ -1626,6 +1630,7 @@ Every content step from M05 on follows these:
 |---|---|---|
 | v7 (S-003) | `flags` (`v7Flags`: `bloom` for a bloomed save, `calm:<id>` = n and `handover:<id>` for each guardian beaten) | a key matching `FLAG_KEY` (`/^[A-Za-z0-9:_.-]{1,48}$/`) with `true` or a finite number (0 included); anything else dropped |
 | v8 (S-024) | `realm: { id, spawn }` (`'home'`, null) and the containers `items`, `quests`, `abilities`, `travel`, `bestiary`, `dungeons` (`v8Fields`) | **shape-only**: any `ID_RE` key (`/^[a-z0-9_-]+(:[a-z0-9_.-]+)*$/`, ≤ 64 characters) is kept, only its value's shape is checked (`items` integer 1-999, `quests` integer 0-63 or `'done'`, `abilities` `true`, `travel` a `TRAVEL_KEY` key → `true`, `bestiary` integer 0-9999, `dungeons` the dungeon record: R12's `{ keys 0-9, bigKey, map, compass, done, open, lit, rooms (entity / room id → true), blocks (→ [c, r] 0-255), state (→ string ≤ 64, finite number or boolean) }`, entity keys matching `ENT_RE` (`r1:L1`, `r3:&1`), S-052; dungeon chests go in `chests` as `'<dungeon>:<ent>'`); `bosses`, `plushies`, `rematches`, `secrets` take the bare v6 ids and any `ID_RE` key; `visited` takes `"0".."4"` and `"<realm>:<regionId>"`; a malformed `realm` → home with the position dropped, a well-formed unknown one is kept |
+| v9 (S-071) | `collect`: the maps `acorn`, `bottle`, `log`, `petal`, `vista`, `fish`, `hollow`, `dash`, `dream` (`v9Fields`); the `maxHp` clamp `CFG.maxHp` 20 → 32 | per kind only the keys and values of `COLLECT` (`isCollect(kind, key, v)`): `true`, or a whole number for `fish` (1-999) and `dash` (1-36000, tenths of a second); any other key, value or kind is dropped, never clamped; `secrets.bottle` → `collect.bottle['home:12']`, on every load |
 
 - **Never delete progress.** `normalize` never consults a content registry (`js/save.js` imports nothing from
   `js/content/` or `js/realms/`), so an unknown, renamed or lazily loaded id survives; the registries serve the content
@@ -1639,9 +1644,10 @@ Every content step from M05 on follows these:
 - **Where new state goes** ([systems.md#save-where](roadmap/bible/systems.md#save-where)): a beat, a seen line or scene,
   an opened gate, a choice or a toggle is a flag (`flags`, registered in §12a); tools, key items and consumables are
   `items`; quest progress `quests`; chests `chests`; keepsakes `secrets`; bosses, plushies and rematches their maps;
-  benches, root-gates and chart nodes `travel`. None of these needs a bump. A new **field** needs `SAVE_VERSION` + 1, a
+  benches, root-gates and chart nodes `travel`; acorns, bottles, Lamp Logs, petals, vistas, fish, Hollows, Dash times and
+  Dreams `collect`. None of these needs a bump. A new **field** needs `SAVE_VERSION` + 1, a
   `MIGRATIONS[old]` step, its `normalize` rule and tests (v6 → new, previous → new, the fixtures Continue); the roadmap
-  plans v9 (S-071), v10 (S-199) and v11 (S-233) only.
+  plans v10 (S-199) and v11 (S-233) only.
 
 Errands (`js/interact.js`), driven by their `ERRANDS` entry (`js/data.js`): `item` (the id prefix and the scenery kind),
 `list` (the world list of its spots), `how` (`'use'`: picked up with Use; `'walk'`: lit by walking past), `keep` (a found
@@ -1709,7 +1715,8 @@ anything else.
 
 **Effects.** `apply(S, effects, ctx)` runs effect strings in order on `S` and returns events, never touching the game:
 `set:<key>[=n]`, `inc:<key>`, `toggle:<key>`, `give:<item>[*n]`, `take:<item>[*n]` (both through `js/items.js`),
-`gems:±n`, `heart`, `ability:<id>`, `quest:<id>.start|.next|.done`, `collect:<kind>:<key>` (a no-op until save v9),
+`gems:±n`, `heart`, `ability:<id>`, `quest:<id>.start|.next|.done`, `collect:<kind>:<key>` (marks it in `S.collect`; an event
+only the first time),
 `travel:<key>`, `scene:<id>`, `toast:<textId>` ([systems.md#conditions](roadmap/bible/systems.md#conditions) has what each
 is allowed on). The events are `{ ev: 'flag', key, value }`, `itemGet`, `itemTake`, `gems`, `heart`, `ability`, `quest`,
 `collect`, `travel`, `scene`, `toast`, and `{ ev: 'ITEM_BEAT', id }` for a new item whose `beat` is on, which

@@ -3,7 +3,7 @@
 import { CFG, SEED_ORDER } from './data.js';
 
 // Bump when the save layout changes, and add a MIGRATIONS step from the previous version.
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 // A story flag key (S.flags): letters (camelCase milestones like `wennaAwake`), digits and `:_.-`, 1-48 characters
 export const FLAG_KEY = /^[A-Za-z0-9:_.-]{1,48}$/;
@@ -19,6 +19,26 @@ export const isId = (k) => typeof k === 'string' && k.length <= ID_MAX && ID_RE.
 export const TRAVEL_KEY = /^(bench|gate|chart):[a-z_]{1,16}(:[a-z0-9_]{1,16})?$/;
 // A visited key (v8): home's region index "0".."4", or "<realm>:<regionId>" for any other realm
 const isVisitedKey = (k) => /^[0-4]$/.test(k) || (isId(k) && k.includes(':'));
+// The collect maps (v9, docs/roadmap/bible/systems.md#save-v9): kind → the keys its map keeps, and `max` when the value is a
+// whole number 1..max (else it is just `true`). Here and not in js/content/collect.js (the helpers) because this module
+// imports no content. A hollow key is the Hollow's realm id; a petal is `<realm>:p<n>` or an activity's `act-<name>`
+export const COLLECT = {
+  acorn: { key: /^[a-z_]+:a\d{1,3}$/ },                     // Sleeping Acorns woken
+  bottle: { key: /^[a-z_]+:([1-9]|1[0-2])$/ },              // the Bottle Chain, by its number in the chain
+  log: { key: /^[a-z_]+:([1-9]|[12]\d|30)$/ },              // Lamp Logs, by their number
+  petal: { key: /^([a-z0-9_]+:p\d{1,2}|act-[a-z-]+)$/ },    // heart petals
+  vista: { key: /^[a-z_]+:v\d{1,2}$/ },                     // Vistas sketched
+  fish: { key: /^fish:[a-z_-]+$/, max: 999 },               // species → how many caught
+  hollow: { key: /^hollow_[a-z]+_\d$/ },                    // Hollows cleared
+  dash: { key: /^dash:[a-z_]+$/, max: 36000 },              // Clover's Dash courses → the best time in tenths of a second
+  dream: { key: /^dream_[a-z]+$/ },                         // Dreams cleared
+};
+/** may the save's collect[kind] hold `key` with value `v`? (a key is at most ID_MAX characters, like every id) */
+export function isCollect(kind, key, v = true) {
+  if (!Object.hasOwn(COLLECT, kind) || typeof key !== 'string' || key.length > ID_MAX) return false;
+  const c = COLLECT[kind];
+  return c.key.test(key) && (c.max ? isInt(v, 1, c.max) : v === true);
+}
 // The realm a save without a usable one is in: home, at its saved spot (or the Tree)
 export const HOME_REALM = 'home';
 
@@ -33,12 +53,18 @@ export function freshState(seed) {
     secrets: {},               // v6: landmark keepsakes found: keepsake id (data.js SECRETS) → true
     flags: {},                 // v7: story flags, seen lines, gates and choices: key → true | finite number (docs/roadmap/bible/systems.md#flags)
     ...v8Fields(),             // v8: the realm Pip is in and the content containers (docs/roadmap/bible/systems.md#save-v8)
+    ...v9Fields(),             // v9: the collectibles found, one map per kind (docs/roadmap/bible/systems.md#save-v9)
   };
 }
 
 // The fields v8 adds, empty: Pip in home (px/pz/facing belong to realm.id), and nothing in any container yet
 export function v8Fields() {
   return { realm: { id: HOME_REALM, spawn: null }, items: {}, quests: {}, abilities: {}, travel: {}, bestiary: {}, dungeons: {} };
+}
+
+// The field v9 adds: an empty map for each of the nine collectible kinds
+export function v9Fields() {
+  return { collect: Object.fromEntries(Object.keys(COLLECT).map((kind) => [kind, {}])) };
 }
 
 // MIGRATIONS[n] turns a version-n save into a version-(n + 1) save. Steps run in order up to SAVE_VERSION.
@@ -56,6 +82,9 @@ export const MIGRATIONS = {
   6: (s) => ({ ...s, flags: v7Flags(s) }),
   // v7 → v8: the realm position and the generic content containers. Every v7 field (flags included) is kept; Pip is in home
   7: (s) => ({ ...s, ...v8Fields() }),
+  // v8 → v9: the collect maps. Every v8 field is kept; what a v8 save already found (the shipped bottle) normalize carries over.
+  // The same bump widens the maxHp clamp 20 → 32 (CFG.maxHp): an older build refuses a v9 save instead of cutting its hearts
+  8: (s) => ({ ...s, ...v9Fields() }),
 };
 
 // The flags a v6 save has already earned: `bloom` mirrors the shipped `ending`, and each guardian beaten gets its calm
@@ -158,6 +187,15 @@ export function normalize(s, seed) {
   out.travel = idMap(s.travel, onlyTrue, (k) => TRAVEL_KEY.test(k));
   out.bestiary = idMap(s.bestiary, (v) => (Number.isInteger(v) && v >= 0 ? Math.min(v, 9999) : undefined));   // times poofed / calmed
   out.dungeons = idMap(s.dungeons, dungeon);
+  // v9: each kind keeps only its own keys and values; a kind this build does not know is dropped
+  const found = isObj(s.collect) ? s.collect : {};
+  out.collect = {};
+  for (const kind of Object.keys(COLLECT)) {
+    out.collect[kind] = {};
+    if (isObj(found[kind])) for (const [k, v] of Object.entries(found[kind])) if (isCollect(kind, k, v)) out.collect[kind][k] = v;
+  }
+  // the shipped keepsake bottle is number 12 of the chain, whenever it was opened
+  if (out.secrets.bottle === true) out.collect.bottle['home:12'] = true;
   out.flags = {};
   if (isObj(s.flags)) {   // valid keys only, each true or a finite number (0 included); anything else is dropped
     for (const [k, v] of Object.entries(s.flags)) if (FLAG_KEY.test(k) && (v === true || (typeof v === 'number' && Number.isFinite(v)))) out.flags[k] = v;

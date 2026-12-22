@@ -16,7 +16,7 @@ export const CFG = {
   dashCooldown: 0.55,
   hurtIframes: 1.0,
   startHp: 6,
-  maxHp: 20,
+  maxHp: 32,                   // the clamp (save v9, js/save.js), not what the game hands out
   potionMax: 3,
   pickupMagnet: 2.5,
   pickupLife: 12,

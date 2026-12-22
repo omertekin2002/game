@@ -3222,7 +3222,7 @@ Flurry's Hollow (ceiling 12): arena 19 × 15 tiles, boss spawn `M` (10,30) aslee
 heart petal `+` (10,38) rises on a snow pedestal; `X` (10,40) to Frostcap.
 
 **Ledger.** `r4:k1` → L (10,12); `K` → B (15,24). Gem chests `r3:c1`, `r9:c2` = 80 gems. Petal 1 (`collect.petal
-'snowglobe:1'`).
+'snowglobe:p1'`).
 
 **Solver notes.** r1 → r2 (Z S) → r3 (`&`, `c1`, melt) → r4 (Z1 S; Z2 E, S; `k1`) → r5 (Z1 W; Z2 S, W; `%`) → unlock →
 r6 (melt) → r7 (Z S, E) → r8 (melt) → r9 (`K`, `c2`) → r8 → B → r10. The solver models sliding blocks and pit filling.
@@ -3696,7 +3696,7 @@ are one-way down until F10).
   8 (east); a cloud bridge (row 6): rose (2-3), lamp post (4,6), gold (5-6), stone (7,6), sky (8-9), lamp post (10,6),
   rose (11-12), **solo** (one colour at a time); ivy `i` (4,10) and (10,10) up onto the corner ledges (digit 9).
   Lamps (1,1), (13,1), (3,2), (11,2), (4,6), (10,6), (4,9), (10,9), (2,10), (12,10). The **heart petal** `+` (7,9)
-  rises on a root pedestal when all ten are lit (the 24th petal, `collect.petal 'hundred_lamps:1'`). Harder: lanes and
+  rises on a root pedestal when all ten are lit (the 24th petal, `collect.petal 'hundred_lamps:p1'`). Harder: lanes and
   solo clouds together; Dust Puff ×2, Sandsnoot ×2, Gust Kite ×1.
 - **F10 The Jamboree Floor** (ceiling 14). Arena 21 × 17 tiles. Ten wall-lanterns at (1,1), (6,1), (16,1), (21,1),
   (1,9), (21,9), (1,17), (6,17), (16,17), (21,17) light one by one as the Jamboree goes (creatures.md decides which

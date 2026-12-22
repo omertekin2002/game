@@ -279,10 +279,18 @@ describe('apply(S, effects): each effect does its thing and returns its event', 
     apply(S, 'quest:mq-ch8.next');
     expect(S.quests['mq-ch8']).toBe(1);
   });
-  test('collect:<kind>:<key> is a no-op with an event until save v9', () => {
-    const S = save(), snap = JSON.stringify(S);
-    expect(apply(S, 'collect:acorn:saltglass:a7')).toEqual([{ ev: 'collect', kind: 'acorn', key: 'saltglass:a7' }]);
-    expect(JSON.stringify(S)).toBe(snap);
+  test('collect:<kind>:<key> marks it once (save v9): a second time does and says nothing', () => {
+    const S = save(), none = structuredClone(S.collect);
+    expect(apply(S, ['collect:acorn:saltglass:a7', 'collect:acorn:saltglass:a7', 'collect:petal:act-spore-rally', 'collect:dream:dream_grumble'])).toEqual([
+      { ev: 'collect', kind: 'acorn', key: 'saltglass:a7' }, { ev: 'collect', kind: 'petal', key: 'act-spore-rally' }, { ev: 'collect', kind: 'dream', key: 'dream_grumble' }]);
+    expect(S.collect).toEqual({ ...none, acorn: { 'saltglass:a7': true }, petal: { 'act-spore-rally': true }, dream: { dream_grumble: true } });
+    expect([holds(S, 'collect:acorn>=1'), holds(S, 'collect:acorn>=2'), holds(S, 'collect:vista>=1')]).toEqual([true, false, false]);
+  });
+  test('collect: an unknown kind, a key its map would not keep, or a kind that takes a number is an unknown effect', () => {
+    for (const e of ['collect:spoon:home:s1', 'collect:acorn:home:1', 'collect:hollow:archwater:1', 'collect:petal:act:juggling', 'collect:fish:fish:skyfin', 'collect:dash:dash:home', 'collect:acorn']) {
+      expect(() => apply(save(), e)).toThrow('cond: unknown effect ' + e);
+    }
+    for (const a of ['collect:spoon>=1', 'collect:acorn', 'collect:>=1', 'collect:constructor>=1']) expect(() => holds(save(), a)).toThrow('cond: unknown atom ' + a);
   });
   test('travel:<key>', () => {
     const S = save();

@@ -563,7 +563,7 @@ the guardian rematches won, the landmark secrets found, the story flags (`flags`
 arena. Continue resumes there; Save & Quit returns to the title.
 
 The schema lives in `js/save.js` (pure, unit-tested in `tests/save.test.js`). Every save carries a `v` field,
-`SAVE_VERSION` (currently 8); the version comes from `v`, not from the storage key, which stays
+`SAVE_VERSION` (currently 9); the version comes from `v`, not from the storage key, which stays
 `starseed-isle-save-v2`. Loading runs `loadSave(raw, seed)`: `migrate` applies the `MIGRATIONS[n]` steps
 (version n → n + 1) up to `SAVE_VERSION` and rejects non-objects, saves without `seed`, saves newer than
 `SAVE_VERSION` or with no migration path; then `normalize` fills missing fields from `freshState` and
@@ -609,6 +609,14 @@ never consults the content registries (`js/content/registry.js`, which serve the
 home in this build (the hidden debug sandbox, M03, is entered and Continued in only on a `?debug=1` load; elsewhere a
 sandbox save starts at the Tree): a save from any other realm (a newer build's) starts at the Tree for that session
 and keeps its realm and spot in the save. Do not revert v8 once released either.
+`MIGRATIONS[8]` (v8 → v9, S-071; docs/roadmap/bible/systems.md#save-v9) keeps every v8 field and adds `collect`, one map per
+collectible kind: `acorn`, `bottle`, `log`, `petal`, `vista`, `hollow` and `dream` (id → true), `fish` (species → times caught,
+1-999) and `dash` (course → best time in tenths of a second, 1-36000). The key patterns are `COLLECT` in `js/save.js`;
+`normalize` drops any other key, value or kind, and marks the shipped keepsake bottle as number 12 of the Bottle Chain
+(`collect.bottle['home:12']`) in every save that has found it. Nothing in the game gives any of the others yet. The same
+version widens the heart clamp, `CFG.maxHp`, from 20 to 32 HP (16 hearts): it is headroom, the hearts to be found are the same
+eight. A build from before v9 treats a v9 save as newer, so as no save, and would otherwise cut its hearts: once released,
+v9 is fixed forward, never reverted.
 
 The first-person build adds two optional fields without a version bump (`normalize` keeps unknown fields): `pitch`,
 the look angle, which `Game.startSession` restores clamped; and `controlsV`, the version of the controls card the

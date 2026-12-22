@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 // Headless-browser smoke test: serve the repo, boot the game in Chromium (software WebGL via SwiftShader) and check
-// the core path in two boots: a New Game (with the completion tracker on the pause menu and the map) and a continued
-// valid v2 save (migrated to v8, its string backed up untouched first, with stored settings applied and saved). The v6
-// bloomed fixture's migration is tests/save.test.js's, a bloomed tree after Continue tests/playthrough.mjs's. Running
-// from the repo registers no service worker. Rebound keys and buttons are covered by the
+// the core path in three boots: a New Game (with the completion tracker on the pause menu and the map), a continued
+// valid v2 save (migrated to v9, its string backed up untouched first, with stored settings applied and saved) and the
+// v8 save of the end of chapter 7, continued in Pip's Nook. The v6 bloomed fixture's migration is tests/save.test.js's, a
+// bloomed tree after Continue tests/playthrough.mjs's. Running from the repo registers no service worker. Rebound keys and buttons are covered by the
 // unit tests (keys.test.js, padbinds.test.js) and the in-page wp6 suite; corrupt and newer-version saves by save.test.js.
 // Fails on any page error, console error or failed request.
 // Usage: node tests/smoke.mjs   (or `node tests/smoke.mjs core`, or `bun run test:smoke`). On failure a screenshot lands
 // in test-results/smoke-core-failure.png.
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { LAUNCH, SAVE_BAK_KEY, SAVE_KEY, SETTINGS_KEY, idle, startServer } from './lib/browser.mjs';
+import { same } from './lib/chapters.mjs';
 const BOOT_TIMEOUT = Number(process.env.SMOKE_BOOT_TIMEOUT || 120_000);
 // Starting a session compiles every shader on its first frame; in software WebGL on a two-core runner that frame
 // alone takes around 10 s.
@@ -20,6 +21,8 @@ const STEP_TIMEOUT = 60_000;
 // moves to a page that holds the pointer lock; at software-WebGL frame rates the page cannot drain them and the
 // browser process grows by about 100 MB a second until the runner is out of memory.
 const QUERY = '?debug=1&nolock=1';
+/** S.collect with nothing found (save v9) */
+const NO_FINDS = '{"acorn":{},"bottle":{},"log":{},"petal":{},"vista":{},"fish":{},"hollow":{},"dash":{},"dream":{}}';
 const shot = () => new URL('../test-results/smoke-core-failure.png', import.meta.url);
 
 const step = (msg) => console.log(`[smoke] ${msg}`);
@@ -199,16 +202,17 @@ async function main() {
       if (Math.hypot(resumed.pos.x - save.px, resumed.pos.z - save.pz) > 0.5) fail(`resumed at ${JSON.stringify(resumed.pos)}, saved at ${save.px}, ${save.pz}`);
       // the beaten Grumble Shroom sits in his arena after his handover until the bloom (S-005); the other two sleep
       if (resumed.liveBosses.length !== 3 || resumed.sat.join() !== 'woods') fail(`unexpected live bosses after continue: ${resumed.liveBosses} (sat: ${resumed.sat})`);
-      // migrated to v8 on load (MIGRATIONS[2]–[7] in js/save.js): no errand started, no rainbow shell out, no plushie, no
-      // rematch won, no keepsake found (all four still in the world); the Woods guardian beaten gives calm:woods and its handover
+      // migrated to v9 on load (MIGRATIONS[2]–[8] in js/save.js): no errand started, no rainbow shell out, no plushie, no
+      // rematch won, no keepsake found (all four still in the world); the Woods guardian beaten gives calm:woods and its handover;
+      // nothing collected
       const v7flags = JSON.stringify({ 'calm:woods': 1, 'handover:woods': true });
-      if (resumed.S.v !== 8 || JSON.stringify(resumed.S.realm) !== '{"id":"home","spawn":null}' || JSON.stringify(resumed.S.items) !== '{}' || JSON.stringify(resumed.S.errands) !== '{}' || JSON.stringify(resumed.S.shells) !== '{}' || JSON.stringify(resumed.S.plushies) !== '{}' || JSON.stringify(resumed.S.rematches) !== '{}' || JSON.stringify(resumed.S.secrets) !== '{}' || JSON.stringify(resumed.S.flags) !== v7flags) fail(`the v2 save was not migrated to v8: ${JSON.stringify({ v: resumed.S.v, realm: resumed.S.realm, items: resumed.S.items, errands: resumed.S.errands, shells: resumed.S.shells, plushies: resumed.S.plushies, rematches: resumed.S.rematches, secrets: resumed.S.secrets, flags: resumed.S.flags })}`);
+      if (resumed.S.v !== 9 || JSON.stringify(resumed.S.collect) !== NO_FINDS || JSON.stringify(resumed.S.realm) !== '{"id":"home","spawn":null}' || JSON.stringify(resumed.S.items) !== '{}' || JSON.stringify(resumed.S.errands) !== '{}' || JSON.stringify(resumed.S.shells) !== '{}' || JSON.stringify(resumed.S.plushies) !== '{}' || JSON.stringify(resumed.S.rematches) !== '{}' || JSON.stringify(resumed.S.secrets) !== '{}' || JSON.stringify(resumed.S.flags) !== v7flags) fail(`the v2 save was not migrated to v9: ${JSON.stringify({ v: resumed.S.v, collect: resumed.S.collect, realm: resumed.S.realm, items: resumed.S.items, errands: resumed.S.errands, shells: resumed.S.shells, plushies: resumed.S.plushies, rematches: resumed.S.rematches, secrets: resumed.S.secrets, flags: resumed.S.flags })}`);
       // the backup is the old save's string untouched (read raw: the bloomed v6 fixture's migration is save.test.js's)
       if (await page.evaluate((k) => localStorage.getItem(k), SAVE_BAK_KEY) !== JSON.stringify(save)) fail('Continue of the v2 save did not back its string up untouched first');
       if (await page.evaluate(() => [...window.G.game.scenery.secrets.values()].filter((o) => o.shown).length) !== 4) fail('the four landmark keepsakes are not in the world after continuing a save without any found');
       if (await page.evaluate(() => [...window.G.game.scenery.plushies.values()].some((o) => o.visible))) fail('plushies on Miso\'s counter after continuing a save without any');
       if (problems.length) fail('errors after continuing a valid save');
-      step('valid v2 save continued (migrated to v8, backed up) with the same chests, bosses, seeds and position');
+      step('valid v2 save continued (migrated to v9, backed up) with the same chests, bosses, seeds and position');
 
       // 2b. The stored settings are in effect (Low: the small shadow map; motion comfort: the calm HUD), and a change
       // made now is written back next to the ones that were there, the unknown key included.
@@ -246,6 +250,37 @@ async function main() {
       if (changed.shadowMap !== 2048) fail(`graphics quality High not applied live: shadow map ${changed.shadowMap}`);
       if (problems.length) fail('errors after changing settings');
       step('stored settings applied (flash cap and inverted look included), changed live and saved');
+
+      // 3. Continue the v8 save of the end of chapter 7 (S-071): Pip stands in his Nook with the Lantern, Under the Roots
+      // behind him and the shipped bottle found. v9 keeps every field and makes that bottle number 12 of the chain.
+      const ch7 = JSON.parse(await readFile(new URL('./fixtures/saves/v8-ch7.json', import.meta.url), 'utf8'));
+      await openGame(ch7);
+      if (!(await continueVisible())) fail('Continue is hidden for the v8 save');
+      await page.keyboard.press('Enter');
+      await waitFor('the Nook after Continue of the v8 save', () => {
+        const g = window.G.game;
+        return g.state === 'play' && g.realms.id === 'nook' && !g.realms.busy && !g.trans;
+      }, STEP_TIMEOUT);
+      await page.waitForTimeout(1000);
+      const nook = await page.evaluate(() => {
+        const g = window.G.game;
+        g.save(true);   // what the next Continue reads
+        return { S: g.S, saved: JSON.parse(localStorage.getItem('starseed-isle-save-v2')), at: { x: g.player.pos.x, z: g.player.pos.z }, room: g.world.roomAt(g.player.pos.x, g.player.pos.z), modErrs: [...g.modErrs.keys()] };
+      });
+      const wantFinds = JSON.stringify({ ...JSON.parse(NO_FINDS), bottle: { 'home:12': true } });
+      for (const [what, S] of [['in play', nook.S], ['saved again', nook.saved]]) {
+        if (S.v !== 9 || JSON.stringify(S.collect) !== wantFinds) fail(`the v8 save was not migrated to v9 (${what}): ${JSON.stringify({ v: S.v, collect: S.collect })}`);
+        for (const k of ['seed', 'hp', 'maxHp', 'coins', 'potions', 'swordLevel', 'seeds', 'chests', 'bosses', 'errands', 'shells', 'secrets', 'realm', 'items', 'abilities', 'dungeons']) {
+          if (!same(S[k], ch7[k])) fail(`the continued v8 save differs in ${k} (${what}): ${JSON.stringify(S[k])} vs ${JSON.stringify(ch7[k])}`);
+        }
+        for (const [k, v] of Object.entries(ch7.flags)) if (S.flags[k] !== v) fail(`the continued v8 save lost flag ${k} (${what}): ${JSON.stringify(S.flags[k])}`);
+        for (const [k, v] of Object.entries(ch7.quests)) if (S.quests[k] !== v) fail(`the continued v8 save lost quest ${k} (${what}): ${JSON.stringify(S.quests[k])}`);
+      }
+      if (nook.room < 0 || Math.hypot(nook.at.x - ch7.px, nook.at.z - ch7.pz) > 0.5) fail(`Pip is not where he stood in the Nook: ${JSON.stringify({ at: nook.at, room: nook.room })}, saved at ${ch7.px}, ${ch7.pz}`);
+      if (nook.modErrs.length) fail(`module errors in the Nook: ${nook.modErrs.join(', ')}`);
+      if (await page.evaluate((k) => localStorage.getItem(k), SAVE_BAK_KEY) !== JSON.stringify(ch7)) fail('Continue of the v8 save did not back its string up untouched first');
+      if (problems.length) fail('errors after continuing the v8 save');
+      step("v8 save of chapter 7's end continued in Pip's Nook (migrated to v9, backed up), the shipped bottle number 12 of the chain");
     };
 
     await core();

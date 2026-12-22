@@ -498,6 +498,11 @@ describe('the lint catches a planted typo (one brief case per lint function)', (
       ['lintEffect', () => ['set:wenaAwake', 'gems:-80', 'heart', 'give:potion', 'take:lantern'].flatMap((e) => lintEffect(e)), [
         'set:wenaAwake: unknown flag wenaAwake', 'gems:-80: gems are taken only by a shop', 'heart: heart is for containers only',
         'give:potion: a view item mirrors a save field and is never given', 'take:lantern: take: is for consumable and delivery items only']],
+      // S-071: a collectible's kind and key are held to the save's own maps (js/save.js COLLECT)
+      ['lintCond', () => lintCond(['collect:acorn>=50', 'collect:acrn>=50']), ['cond: unknown atom collect:acrn>=50']],
+      ['lintEffect', () => ['collect:log:duskwick:1', 'collect:log:duskwick:31', 'collect:acrn:home:a1', 'collect:hollow:archwater:1'].flatMap((e) => lintEffect(e, { kind: 'collectible' })), [
+        'cond: unknown effect collect:log:duskwick:31', 'cond: unknown effect collect:acrn:home:a1', 'cond: unknown effect collect:hollow:archwater:1']],
+      ['lintEffect', () => lintEffect('collect:log:duskwick:1'), ["collect:log:duskwick:1: collect: is for the collectible's own pickup"]],
       ['lintDialogue', () => lintDialogue([{ ...ok, id: 'a.pri', priority: 120 }]), ['a.pri: 7f priority 120 outside 10-100']],
       ['lintStorySources', () => lintStorySources([['set:wennaAwake', 'scene i6'], ['set:wennaAwake', 'quest ch7']]), ['story flag wennaAwake is set from scene i6, quest ch7']],
     ];

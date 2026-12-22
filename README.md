@@ -212,7 +212,7 @@ Roadmap and game bible: docs/roadmap/README.md.
 ```sh
 bun install
 bun test             # unit tests: world generation, content tables, shop stock, save schema, completion tally, settings, key bindings, dynamic resolution, music track validation
-bun run test:smoke   # headless Chromium: New Game, completion tracker, Continue a v2 save (migration + untouched backup), stored settings, no service worker; fails on any error
+bun run test:smoke   # headless Chromium: New Game, completion tracker, Continue a v2 save (migration + untouched backup) and a v8 save in Pip's Nook, stored settings, no service worker; fails on any error
 bun run test:skyride # keyboard and touch flight, pause, landing, Save & Quit, perfect lap and persistent crown
 bun run test:pwa     # headless Chromium on the Pages build under /game/: install, offline play, an update, ?nosw=1
 bun run test:opening # headless Chromium, real input only: New Game, Shellby's intro, then look, walk and swing until the first-run coach marks are done; desktop (keyboard + mouse) and a portrait phone (taps, swipe, stick, Swing); checks the portrait objective line keeps "N m" whole; fails on any error
