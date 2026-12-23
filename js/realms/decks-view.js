@@ -72,6 +72,8 @@ function rails(b, D, posts) {
 /** the merged meshes of W's decks: [{ group, built: { geo, ol } }] */
 export function deckMeshes(W) {
   const groups = new Map(), stood = [], posts = [];
+  // S-084a: where one of the kit's pilings stands (a prop, on the rail line) it is the post and the stilt
+  for (const p of W.props) if (p.type === 'kit_jetty_post') { stood.push([p.x, p.z]); posts.push([p.x, p.z, p.y]); }
   W.bridges.forEach((D, i) => {
     if (!D.deck) return;
     const g = D.deck.group;

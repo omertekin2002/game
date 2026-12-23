@@ -3,10 +3,13 @@
 // Sands); the east falls to the reef in coral terraces (Coral Steps); Wickhaven stands on stilts over the lagoon. LAGOON holds every
 // number, so the steps that dress the land (S-084a on) read the same coordinates. Each stage that draws has its own stream,
 // new RNG(seed * 3 + c): 1 the outline and the Mouth Rocks, 3 the knoll, 5 the plateau, 7 the dunes, 9 the terraces and the tide pools.
+// What grows and lies on it (S-084a: dress(), SCATTER; the models: js/realms/props/duskwick.js) draws from new RNG(seed * 5 + 1).
 // Bearings are compass degrees (0 north, clockwise); d is the distance inland from the shore line, dL from the lagoon's edge.
 import { RealmWorld, RECIPES } from '../world-realm.js';
 import { RNG, clamp, lerp, smoothstep, sampleSpline, distToSeg, len2, TAU } from '../../util.js';
 import { addDeck, deckRails, layRails } from '../decks.js';
+import { bareMask, onLine, scatterTable } from '../scatter-table.js';
+import { CORAL_TINTS, RIM, SOLID as KIT } from '../props/duskwick.js';
 
 const D2R = Math.PI / 180;
 /** compass bearing (degrees) → the engine's facing (rad, 0 south, π north) */
@@ -62,6 +65,35 @@ export const LAGOON = {
   /** ground a later step builds on: flat within r (h: at that height) */
   flats: [{ id: 'tower', x: 126, z: -124, r: 7.5, h: 14 }, { id: 'oldFan', x: 136, z: 40, r: 3, h: 12 }],
   town: { band: 20, blend: 12 },
+  /** each region's landmark (S-084b builds them; the Chimneys stand) and its top's height; S-086a's benches and the landmark each looks at.
+   *  From every entry and bench the view to it is kept clear: sightlines() */
+  landmarks: { wickhaven: [-8, 86, 17.6], towerhead: [126, -124, 42], coralsteps: [136, 40, 27], embersands: [-152, -22, 18] },
+  benches: { jetty: [-2, 97, 'wickhaven'], knoll: [24, -26, 'towerhead'], saddle: [80, -88, 'towerhead'], pools: [-108, -44, 'embersands'], fan: [126, 30, 'coralsteps'] },
+  sight: 3,
+  /** the Coco Grove: a ring of palms, those the path runs through a step aside; the coconuts piled in it and on Tower Head */
+  grove: { x: -90, z: 40, r: 9, n: 14 },
+  stashes: [[-84, 46], [-98, 30], [77, -126.5]],   // (the last 8 m from the atlas's spot, up off the slope)
+  /** the Lamp Hooks: along the top terrace's edge between two bearings */
+  hooks: { from: 98, to: 115, every: 2 },
+  /** ground kept bare for what S-084b, S-086a and S-182 put there (x, z, radius): the Tower with its stair and door, the Old Fan, the ruin ring,
+   *  the Saddle Arch, the root-gate, the head of the Vault Stair, the thornglass chest's place */
+  keep: [[123.5, -122, 11], [136, 40, 4.5], [20, -32, 4.5], [84, -86, 3.5], [52, -112, 8], [138.5, -126, 4], [120, 4, 3]],
+};
+/** the lines of sight nothing may stand in, each to its landmark's top: from every region's entry point and bench, and from the jetty to the
+ *  Tower → [{ id, x, z, tx, tz, top }]; LAGOON.sight m either side of each is bare */
+export function sightlines() {
+  const L = LAGOON, out = [], add = (id, x, z, region) => { const [tx, tz, top] = L.landmarks[region]; out.push({ id, x, z, tx, tz, top }); };
+  for (const r in L.entries) add('entry ' + r, ...L.entries[r], r);
+  for (const b in L.benches) add('bench ' + b, ...L.benches[b]);
+  add('jetty to the Tower', ...L.entries.wickhaven, 'towerhead');
+  return out;
+}
+/** how many of each kind for 100 m² of a region's free ground (the step's table; what is free, and where in it each kind keeps to: dress()) */
+export const SCATTER = {
+  wickhaven: { palm: 0.6, shrub: 0.2, bush: 0.4, rock: 0.1, driftwood: 0.1, grass: 6, flowers: 3, shell: 0.5 },
+  embersands: { palm: 0.3, bush: 0.1, rock: 0.4, driftwood: 0.15, grass: 3, flowers: 1, shell: 0.3 },
+  coralsteps: { palm: 0.15, shrub: 0.8, fan: 0.6, bush: 0.4, rock: 0.2, driftwood: 0.05, grass: 4, flowers: 2, shell: 0.4 },
+  towerhead: { palm: 0.25, bush: 0.3, rock: 0.5, grass: 6, flowers: 3 },
 };
 
 /** Wickhaven's decks (top h 1.6; #duskwick-wickhaven): [id, ax, az, bx, bz, width, group, options]. The planks to the houses are as
@@ -83,6 +115,10 @@ export const TOWN = {
   house: 8, plank: 2.4,
   /** where moths flutter on Wickhaven's evenings (S-085: x, z, how far they stray): the square, the boardwalks, the jetty's head */
   moths: [[-15, 82, 3], [-4, 84, 2.5], [-9, 93, 3], [1, 90, 3], [-8, 62, 2], [-8, 40, 2], [-44, 91, 2.5], [-68, 91.5, 2.5], [28, 89.5, 2.5], [56, 88.5, 2.5], [-8, 112, 2], [-8, 134, 2.5]],
+  /** the pots (S-084a): x, z, size: one by each house's plank, a pair by the Long House's door, three in the square's corners */
+  pots: [[-20.9, 79.1, 1], [-20.1, 79, 0.8], [5, 96.9, 0.95], [-31.3, 99.6, 1], [-37, 99.8, 0.85]],
+  /** the decks a boat ties up at: a round piling every 4 m in place of every other thin rail post (the kit's jetty post) */
+  piers: ['jetty', 'jettyHead', 'pier'],
   mast: { x: -8, z: 86, r: 1.6 }, longHouse: { x: -34, z: 108, r: 8.6 }, bollard: { x: -6, z: 140, r: 0.22 },
   /** the shore heads: ground raised to the planks where a boardwalk lands */
   heads: [[-8, 27.6], [-86.4, 92.1], [70.4, 87.9]],
@@ -391,10 +427,104 @@ export class LagoonWorld extends RealmWorld {
     const B = L.rocks;
     for (const x of B.x) for (let z = B.z[0]; z <= B.z[1]; z += B.every) {
       const s = this.R1.range(B.r[0], B.r[1]) / 1.29, rot = this.R1.range(0, TAU);
-      this.addProp('boulder', x + this.R1.range(-0.4, 0.4), z, { s, rot, extra: { tint: [0.55, 0.47, 0.56] } });   // basalt
+      this.addProp('boulder', x + this.R1.range(-0.4, 0.4), z, { s, rot });
     }
     this.placeTidePools();
     this.R1 = this.R9 = null;
+    this.dress();
+  }
+
+  /** S-084a: what grows and lies here, on a stream of its own. First what has a place of its own (the pools' stones, the coconuts, the grove,
+   *  the Lamp Hooks, the town's pots and pilings), then SCATTER's table on what ground is left */
+  dress() {
+    const L = LAGOON, T = TOWN, R = new RNG(this.seed * 5 + 1), lines = sightlines(), put = (type, x, z, o = {}) => this.addProp(type, x, z, { collider: KIT[type], ...o });
+    for (const [x, z, r] of L.keep) this.reserveCircle(x, z, r);
+    for (const id in this.spawns) this.reserveCircle(this.spawns[id].x, this.spawns[id].z, 2.5);
+    for (const [x, z] of Object.values(L.entries)) this.reserveCircle(x, z, 2.5);
+    this.reserveCircle(this.sites.coralCupboard.x, this.sites.coralCupboard.z, 4.5);
+    // a ring of stones round each hot pool, its way in toward the nearest path
+    for (const [x, z, r, y] of L.pools) {
+      let to = null, bd = Infinity;
+      for (const id of ['P2', 'P5']) for (const p of this.paths[id]) { const d = len2(p.x - x, p.z - z); if (d < bd) { bd = d; to = p; } }
+      put('duskwick_hot_pool_rim', x, z, { y, s: r / RIM.r, rot: Math.atan2(to.x - x, to.z - z) });
+      this.reserveCircle(x, z, r + 1.8);
+    }
+    for (const [x, z] of L.stashes) put('duskwick_coconut_pile', x, z, { rot: R.range(0, TAU) });
+    const G = L.grove;
+    for (let k = 0; k < G.n; k++) {
+      const a0 = (k / G.n) * TAU;
+      for (const [dr, da] of GROVE_STEPS) {
+        const a = a0 + da, x = G.x + Math.sin(a) * (G.r + dr), z = G.z + Math.cos(a) * (G.r + dr);
+        if (this.pathDAt(x, z) < 2.4 || this.solidNear(x, z, 1.6)) continue;
+        put('tree_palm', x, z, { s: R.range(0.95, 1.2), rot: a + R.range(-0.5, 0.5), extra: { grove: true, stretch: R.range(1, 1.25) } });   // (each leans outward: its trunk bends toward its own +x)
+        break;
+      }
+    }
+    for (const h of this.hookLine()) if (!onLine(lines, h.x, h.z, L.sight)) put('duskwick_lamp_hook_post', h.x, h.z, { rot: h.rot, s: R.range(0.95, 1.05) });
+    for (const [x, z, s] of T.pots) put('pot', x, z, { s, rot: R.range(0, TAU), extra: { breakable: true } });
+    for (const [, x, z, px, pz] of T.houses) {
+      const l = len2(px - x, pz - z), ux = (px - x) / l, uz = (pz - z) / l, side = R.chance(0.5) ? 1 : -1;
+      put('pot', x + ux * 3.4 + uz * 2.8 * side, z + uz * 3.4 - ux * 2.8 * side, { s: R.range(0.85, 1), rot: R.range(0, TAU), extra: { breakable: true } });
+    }
+    for (const p of this.pilings()) put('kit_jetty_post', p.x, p.z, { y: DECK_H, solid: false, rot: R.range(0, TAU) });
+
+    // ground nothing is scattered on: the paths, 2 m round the decks, the reserved discs, the sightlines, the ramps, the Tube, the pools
+    const bare = bareMask(this), S = L.steps, tb = L.tube;
+    for (const b of this.bridges) bare.strip(b.ax, b.az, b.bx, b.bz, b.w / 2 + 1.9);
+    for (const c of this.reserved) bare.disc(c.x, c.z, c.r - 0.6);
+    for (const p of this.tidePools) bare.disc(p.x, p.z, p.r + 1);
+    const crowns = bareMask(this);   // (a palm keeps its whole crown out of a sightline)
+    for (const l of lines) { bare.strip(l.x, l.z, l.tx, l.tz, L.sight + 0.75); crowns.strip(l.x, l.z, l.tx, l.tz, L.sight + 3); }   // (a cell's middle: what stands in it is within 0.71 m)
+    for (const a of S.ramps) { const r = this.shoreAt(a); bare.strip(...xz(a, r), ...xz(a, r - 62), S.w / 2 + 1.2); }
+    bare.strip(tb.x, tb.z, tb.bx, tb.bz, 9);
+    const coast = (x, z) => Math.min(this.sampleA(this.dS, x, z), this.sampleA(this.dL, x, z));   // metres from the nearest water's edge
+    const free = (q) => {
+      if (q.h <= 0.1 || bare.at(q.i) || this.pathDAt(q.x, q.z) < 2.4 || this.dark[q.i]) return false;
+      q.shore = coast(q.x, q.z);
+      return true;
+    };
+    // what covers the ground there decides what grows: no plant on bare rock, tufts but no flowers on black sand, coral by the sea only
+    this.splat();
+    const A = this.splatA, B = this.splatB, k4 = (q) => this.splatK(q.x, q.z) * 4, sea = (q) => this.sampleA(this.dS, q.x, q.z);
+    const green = (q) => { const k = k4(q); return A[k] + A[k + 1] + A[k + 2]; }, rock = (q) => B[k4(q) + 2], pale = (q) => B[k4(q)];
+    const reef = (q) => (this.regionAt(q.x, q.z) === 0 ? q.shore < 14 : sea(q) < 66);   // round the lagoon, or on the terraces
+    const solid = (type, r, gap, o) => ({ type, r, gap, ...o }), size = (type, o) => ({ collider: KIT[type], ...o });
+    const kinds = {
+      palm: solid('tree_palm', 0.42, 2.2, { s: [0.9, 1.25], clump: 26, ok: (q) => q.slope < 0.5 && q.h > 0.75 && q.shore > 2.5 && !crowns.at(q.i), more: (q, r) => ({ extra: { stretch: r.range(0.85, 1.3) } }) }),
+      rock: solid('rock', 0.55, 1.1, { s: [0.8, 1.8], clump: 14, ok: (q) => q.slope < 0.6 && q.h > 0.5 }),
+      shrub: solid('duskwick_coral_shrub', 0.46, 0.25, { s: [0.6, 1.4], clump: 11, ok: (q) => q.slope < 0.6 && q.h > 0.35 && q.shore > 1.5 && reef(q), more: (q, r) => size('duskwick_coral_shrub', { extra: { tint: r.pick(CORAL_TINTS) } }) }),
+      fan: solid('duskwick_coral_small', 0.36, 0.25, { s: [0.75, 1.2], clump: 11, ok: (q) => q.slope < 0.5 && q.h > 0.35 && q.shore > 1 && reef(q), more: (q, r) => size('duskwick_coral_small', { extra: { tint: r.pick(CORAL_TINTS) } }) }),
+      bush: solid('bush', 0.62, 0.6, { s: [0.8, 1.25], clump: 16, ok: (q) => q.slope < 0.6 && q.h > 1 && q.shore > 7 && rock(q) < 0.4, more: () => ({ extra: { cuttable: true } }) }),
+      // a log lies along the shore, as the sea left it
+      driftwood: solid('duskwick_driftwood', 1.43, 0.8, { s: [0.7, 1.3], ok: (q) => q.slope < 0.4 && q.h > 0.12 && q.h < 1.6 && q.shore > 1.2 && q.shore < 7.5,
+        more: (q, r) => size('duskwick_driftwood', { rot: Math.atan2(coast(q.x + 1, q.z) - coast(q.x - 1, q.z), coast(q.x, q.z + 1) - coast(q.x, q.z - 1)) + (r.chance(0.5) ? Math.PI : 0) + r.range(-0.3, 0.3) }) }),
+      grass: { type: 'grass', deco: true, s: [0.8, 1.5], clump: 9, ok: (q) => q.slope < 0.75 && q.h > 0.9 && q.shore > 8 && rock(q) < 0.3 && pale(q) < 0.4 },
+      flowers: { type: 'flowers', deco: true, s: [0.8, 1.25], clump: 12, ok: (q) => q.slope < 0.75 && q.h > 0.9 && q.shore > 8 && green(q) > 0.55 },
+      shell: { type: 'shell', deco: true, s: [0.8, 1.3], ok: (q) => q.slope < 0.45 && q.h < 1.7 && q.shore > 0.5 && q.shore < 9 && green(q) < 0.4 },
+    };
+    this.freeGround = scatterTable(this, R, { kinds, table: SCATTER, free });
+    this.scatterTypes = [...new Set([...this.props, ...this.deco].map((p) => p.type))].sort();
+  }
+  /** where the Lamp Hooks stand: every 2 m along the lip of the top terrace, each with its hook out over the drop → [{ x, z, rot }] */
+  hookLine() {
+    const { from, to, every } = LAGOON.hooks, foot = LAGOON.steps.d[3], top = LAGOON.steps.h[3], out = [];
+    for (let deg = from; deg <= to; deg += 0.02) {
+      const r = this.shoreAt(deg);
+      let d = foot - 2;
+      while (d < foot + 6 && (this.hAt(...xz(deg, r - d)) < top - 0.15 || this.slopeAt(...xz(deg, r - d)) > 0.35)) d += 0.1;
+      const [x, z] = xz(deg, r - d - 0.45), last = out[out.length - 1];
+      if (d < foot + 6 && this.pathDAt(x, z) > 2.2 && (!last || len2(x - last.x, z - last.z) >= every)) out.push({ x, z, rot: facingOf(deg) });
+    }
+    return out;
+  }
+  /** where the pilings of the jetty and the bazaar pier stand: on the rail line, every other of its posts */
+  pilings() {
+    const out = [];
+    for (const b of this.bridges) if (b.deck && TOWN.piers.includes(b.id)) for (const r of b.deck.rails) {
+      const n = Math.max(1, Math.round(len2(r.bx - r.ax, r.bz - r.az) / 2));   // (the thin posts' own spacing: decks-view.js rails)
+      for (let i = 0; i <= n; i += 2) { const x = lerp(r.ax, r.bx, i / n), z = lerp(r.az, r.bz, i / n); if (!out.some((q) => len2(q.x - x, q.z - z) < 1.2)) out.push({ x, z }); }
+    }
+    return out;
   }
 
   townDecks() {
@@ -458,6 +588,8 @@ export class LagoonWorld extends RealmWorld {
   /** slots: 0 palm grass, 1 jungle, 2 blossom, 3 black-gold sand, 4 pale coral, 5 red earth, 6 basalt. Laid from the top down: each
    *  layer covers its share of what is still bare, and what grows takes the rest */
   splat() {
+    if (this.laid === this.carved) return;   // (dress() laid it already; again only if a way had to be carved since)
+    this.laid = this.carved;
     const { n, half, H, S, splatA, splatB, noise, pathD, pathK, regW, dL, dS, dark, size } = this, T = LAGOON.tube, M = LAGOON.mouth, w = new Float64Array(7);
     let bare = 1;
     const lay = (slot, f) => { if (f > 0) { if (f > 1) f = 1; w[slot] += bare * f; bare *= 1 - f; } };
@@ -481,6 +613,7 @@ export class LagoonWorld extends RealmWorld {
           // nothing grows in the Tube; round it and the hot pools the rock is bare
           if (i < size && j < size && dark[j * size + i]) lay(6, 1);
           const hot = Math.max(1 - smoothstep(14, 21, len2(x + 118, z + 57) + n2 * 2), 1 - smoothstep(5, 9, distToSeg(x, z, T.x, T.z, T.bx, T.bz) + n2));
+          if (hot > 0) for (const [px, pz, r] of LAGOON.pools) if (len2(x - px, z - pz) < r + 0.5) lay(6, 1);   // (no grass through a pool's water)
           lay(6, hot * (0.55 + 0.45 * smoothstep(-0.2, 0.3, n2)));
         }
         // sand on every beach (the reef's is coral), in the dune band and in scraps inland of it
@@ -524,6 +657,10 @@ export class LagoonWorld extends RealmWorld {
   dustColor(x, z) { return this.splatB[this.splatK(x, z) * 4] > 0.5 ? 0xf6ddcf : super.dustColor(x, z); }
 }
 
+/** the tries of a palm of the Coco Grove, on its own spot first: [m out from the ring, rad round it] */
+const GROVE_STEPS = [0, 0.13, -0.13, 0.22, -0.22].flatMap((da) => [0, 1.2, -1.2, 2.4].map((dr) => [dr, da])).sort((a, b) => Math.abs(a[0]) + Math.abs(a[1]) * 9 - Math.abs(b[0]) - Math.abs(b[1]) * 9);
+/** [x, z] at `rho` m from the middle on compass bearing `deg` */
+const xz = (deg, rho) => [Math.sin(deg * D2R) * rho, -Math.cos(deg * D2R) * rho];
 /** 1 inside the compass sector from → to (clockwise), 0 outside, blended over `blend` degrees just inside each border */
 function sector(deg, from, to, blend) {
   const w = (to - from + 360) % 360, a = (deg - from + 360) % 360;

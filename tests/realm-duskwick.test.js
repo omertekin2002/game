@@ -1,14 +1,19 @@
 // Duskwick (S-083, js/realms/recipes/lagoon.js; docs/roadmap/bible/atlas-isles.md#duskwick): the first land beyond home. Its frozen prints,
 // its generation time, how much of it can be walked, its regions, the coordinates later steps build on, Wickhaven's decks and the
-// Vault Stair. Run with `bun test`.
+// Vault Stair; what grows and lies on it (S-084a). Run with `bun test`.
 import { describe, expect, test } from 'bun:test';
+import * as THREE from 'three';
 import { PALETTES, REALMS, RECIPES, generateRealm } from '../js/realms/index.js';
 import { HOME_LAYERS, fogOf, hexOf } from '../js/realms/palettes.js';
-import { DECK_H, LAGOON, LagoonWorld, TOWN, ellipseDist, facingOf } from '../js/realms/recipes/lagoon.js';
+import { DECK_H, LAGOON, LagoonWorld, SCATTER, TOWN, ellipseDist, facingOf, sightlines } from '../js/realms/recipes/lagoon.js';
+import { CORAL_TINTS, DUSK, MODELS, RIM, SKINS, SOLID } from '../js/realms/props/duskwick.js';
+import { PROP_KIND, installLandModels, installPropModels, landCards, propModel } from '../js/props.js';
+import { distToSeg } from '../js/util.js';
 import { deckTop, onDeck } from '../js/realms/decks.js';
 import { shapeDist } from '../js/world-collide.js';
 import { landPrint } from './lib/world-print.js';
 import PRINT from './fixtures/realm-prints/duskwick.json';
+import ATLAS from '../assets/realms/duskwick/duskwick_card_palmfrond.json';
 
 const R = REALMS.duskwick, W = generateRealm('duskwick'), { size, half } = W;
 const cell = (x, z) => Math.floor(z + half) * size + Math.floor(x + half);
@@ -340,5 +345,211 @@ describe('the Vault Stair', () => {
     const g = W.gates.vaultGate.collider, top = W.bridges.find((b) => b.id === 'vaultTop');
     expect(onDeck(top, g.x, g.z, 0.9)).toBe(true);
     expect(g.hz * 2).toBeGreaterThan(top.w - 0.1);
+  });
+});
+
+describe('what grows and lies on it (S-084a)', () => {
+  const up = W.props.filter((p) => !p.removed), of = (t) => up.filter((p) => p.type === t), dist = (p, x, z) => Math.hypot(p.x - x, p.z - z);
+  const TYPE = { palm: 'tree_palm', rock: 'rock', bush: 'bush', shrub: 'duskwick_coral_shrub', fan: 'duskwick_coral_small', driftwood: 'duskwick_driftwood', grass: 'grass', flowers: 'flowers', shell: 'shell' };
+  const LINES = sightlines(), deckAt = (x, z, pad) => W.bridges.some((b) => distToSeg(x, z, b.ax, b.az, b.bx, b.bz) < b.w / 2 + pad);
+
+  test('fifteen instanced types, each with a model; the shipped ones keep their type and wear this land\'s colours', () => {
+    const types = [...new Set([...W.props, ...W.deco].map((p) => p.type))].sort();
+    expect(types).toEqual(['boulder', 'bush', 'duskwick_coconut_pile', 'duskwick_coral_shrub', 'duskwick_coral_small', 'duskwick_driftwood', 'duskwick_hot_pool_rim', 'duskwick_lamp_hook_post',
+      'flowers', 'grass', 'kit_jetty_post', 'pot', 'rock', 'shell', 'tree_palm']);
+    expect(W.scatterTypes).toEqual(types);
+    expect(W.palette.props).toBe('duskwick');
+    for (const id in PALETTES) if (id !== 'duskwick') expect(PALETTES[id].props).toBeUndefined();   // no other land's rocks and palms change
+    const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
+    const LIMIT = { duskwick_coral_shrub: 220, duskwick_coral_small: 140, duskwick_driftwood: 120, duskwick_coconut_pile: 200, duskwick_hot_pool_rim: 300, duskwick_lamp_hook_post: 120, kit_jetty_post: 40 };
+    for (const t in LIMIT) { const m = propModel(t); expect([t, tris(m.geo) <= LIMIT[t], PROP_KIND[t]]).toEqual([t, true, 'solid']); expect(m.ol).not.toBeNull(); }
+    expect(Object.keys(MODELS).every((t) => types.includes(t))).toBe(true);
+    const size = (t) => { const g = propModel(t).geo; g.computeBoundingBox(); return g.boundingBox; };
+    expect(size('duskwick_coral_shrub').max.y).toBeCloseTo(1, 1);
+    expect(size('duskwick_coral_small').max.y).toBeCloseTo(0.8, 1);
+    expect(size('duskwick_lamp_hook_post').max.y).toBeCloseTo(1.45, 1);
+    expect(size('duskwick_driftwood').max.x - size('duskwick_driftwood').min.x).toBeCloseTo(3, 0);
+    // the coral brings its own proxy, for 38-48 m
+    const lod = propModel('duskwick_coral_shrub').lod;
+    expect(lod.band).toEqual([38, 48]);
+    expect(tris(lod.geo)).toBeLessThan(80);
+  });
+
+  test('a painted model in a slot takes the place of the code\'s, once its land\'s bundle is there', () => {
+    const slot = 'duskwick_coconut_pile', code = propModel(slot).geo, g = new THREE.BoxGeometry(1, 1, 1), n = g.attributes.position.count, one = (k, size) => g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * size).fill(1), size));
+    one('color', 3); one('_glow', 1); one('_ink', 1);
+    const mesh = new THREE.Mesh(g), scene = new THREE.Group();
+    mesh.name = slot; scene.add(mesh);
+    try {
+      installLandModels({ [slot]: { scene } }, 'sandbox');   // another land's bundle
+      expect(propModel(slot).geo).toBe(code);
+      installLandModels({ [slot]: { scene } }, 'duskwick');
+      const painted = propModel(slot);
+      expect(painted.geo.attributes.position.count).toBe(36);
+      expect(painted.ol).not.toBeNull();
+      installLandModels({ [slot]: { scene } }, 'duskwick');   // a second visit makes nothing new
+      expect(propModel(slot)).toBe(painted);
+      installLandModels({}, 'duskwick');
+      expect(propModel(slot)).toBe(painted);
+    } finally { installPropModels({}); }
+    expect(propModel(slot).geo.attributes.position.count).toBe(code.attributes.position.count);
+  });
+
+  test('its colours: brown trunks and teal leaves, black stone, coral blossoms on the bush; home\'s models are not touched', () => {
+    const mean = (g, keep) => { const c = g.attributes.color, a = [0, 0, 0]; let n = 0; for (let i = 0; i < c.count; i++) { const v = [c.getX(i), c.getY(i), c.getZ(i)]; if (keep(v, i)) { v.forEach((q, k) => { a[k] += q; }); n++; } } return a.map((q) => q / n); };
+    const lin = (hex) => [16, 8, 0].map((s) => { const v = ((hex >> s) & 255) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) < tol), bark = (v) => v[0] > v[1] * 1.2;
+    const home = JSON.stringify([...propModel('tree_palm').geo.attributes.color.array.slice(0, 900)]);
+    const palm = propModel('tree_palm', 'duskwick').geo;
+    expect(near(mean(palm, bark), lin(DUSK.trunk), 0.07)).toBe(true);
+    expect(near(mean(palm, (v) => !bark(v)), lin(DUSK.leaf), 0.13)).toBe(true);
+    expect(palm.attributes.position).toBe(propModel('tree_palm').geo.attributes.position);   // the same shape, shared
+    expect(near(mean(propModel('rock', 'duskwick').geo, () => true), lin(DUSK.basalt), 0.08)).toBe(true);
+    const bush = propModel('bush', 'duskwick').geo.attributes.color, coral = lin(DUSK.coral);
+    let blossom = 0;
+    for (let i = 0; i < bush.count; i++) if (bush.getX(i) > 0.9 && bush.getY(i) < 0.62 && bush.getZ(i) > 0.15) blossom++;
+    expect(blossom).toBeGreaterThan(100);
+    expect(coral[0]).toBeCloseTo(1, 6);
+    expect(JSON.stringify([...propModel('tree_palm').geo.attributes.color.array.slice(0, 900)])).toBe(home);
+    expect(propModel('tree_palm').geo).not.toBe(palm);
+    expect(propModel('tree_round', 'duskwick')).toBe(propModel('tree_round'));   // a type this land has no colours for
+    expect(Object.keys(SKINS).sort()).toEqual(['boulder', 'bush', 'flowers', 'grass', 'rock', 'tree_palm']);
+    // the tufts become the land's painted cards once they are here, from cells the atlas has
+    for (const t of ['grass', 'flowers']) for (const [cell] of landCards(t, 'duskwick').quads) expect(ATLAS.cells[cell]).toBeDefined();
+    expect(landCards('grass', 'home') || landCards('grass', null)).toBeNull();
+    // the coral's three tones
+    const tones = new Set([...of(TYPE.shrub), ...of(TYPE.fan)].map((p) => p.tint));
+    expect(tones.size).toBe(3);
+    CORAL_TINTS.forEach((t, i) => expect(near(t.map((v, k) => v * coral[k]), lin([DUSK.coral, DUSK.peach, DUSK.rose][i]), 0.002)).toBe(true));
+  });
+
+  test('as many of each for 100 m² of free ground as the table says, region by region', () => {
+    // the free ground, counted again from what the land shows: dry, reached, off the paths, 2 m clear of the decks, out of the kept discs and the sightlines
+    const free = {}, T = LAGOON.tube, ramps = LAGOON.steps.ramps.map((a) => [ray(a, W.shoreAt(a)), ray(a, W.shoreAt(a) - 62)]);
+    for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+      const x = i - half + 0.5, z = j - half + 0.5;
+      if (!W.walk[j * size + i] && !(W.walkable(x, z) && W.solidNear(x, z, 0.3)) || W.hAt(x, z) <= 0.1 || W.pathDAt(x, z) < 2.4 || W.darkAt(x, z)) continue;
+      if (!W.reach[j * size + i] && !W.solidNear(x, z, 0.3)) continue;
+      if (deckAt(x, z, 1.9) || W.reserved.some((c) => dist(c, x, z) < c.r - 0.6) || LINES.some((l) => distToSeg(x, z, l.x, l.z, l.tx, l.tz) < 3.75)) continue;
+      if (W.tidePools.some((p) => dist(p, x, z) < p.r + 1) || distToSeg(x, z, T.x, T.z, T.bx, T.bz) < 9 || ramps.some(([a, b]) => distToSeg(x, z, ...a, ...b) < 2.7)) continue;
+      const id = region(x, z);
+      free[id] = (free[id] || 0) + 1;
+    }
+    expect(Object.keys(W.freeGround).sort()).toEqual(Object.keys(SCATTER).sort());
+    for (const id in SCATTER) expect([id, Math.abs(free[id] / W.freeGround[id] - 1) < 0.03]).toEqual([id, true]);
+    expect(SCATTER).toEqual({
+      wickhaven: { palm: 0.6, shrub: 0.2, bush: 0.4, rock: 0.1, driftwood: 0.1, grass: 6, flowers: 3, shell: 0.5 },
+      embersands: { palm: 0.3, bush: 0.1, rock: 0.4, driftwood: 0.15, grass: 3, flowers: 1, shell: 0.3 },
+      coralsteps: { palm: 0.15, shrub: 0.8, fan: 0.6, bush: 0.4, rock: 0.2, driftwood: 0.05, grass: 4, flowers: 2, shell: 0.4 },
+      towerhead: { palm: 0.25, bush: 0.3, rock: 0.5, grass: 6, flowers: 3 },
+    });
+    const n = {};
+    for (const p of [...up.filter((q) => !q.grove), ...W.deco]) { const k = region(p.x, p.z) + ' ' + p.type; n[k] = (n[k] || 0) + 1; }
+    for (const id in SCATTER) for (const kind in TYPE) {
+      const want = ((SCATTER[id][kind] || 0) * W.freeGround[id]) / 100, got = n[id + ' ' + TYPE[kind]] || 0;
+      expect([id, kind, got, Math.abs(got - want) <= 3 + want * 0.04]).toEqual([id, kind, got, true]);
+    }
+    expect(W.props.filter((p) => p.removed).length).toBeLessThan(6);   // taken away again: they shut a spot off
+  });
+
+  test('none on a path, a deck, in the lagoon, on ground kept for what comes, or in water; coral by the sea, logs and shells on the beaches', () => {
+    const kinds = Object.values(TYPE), all = [...up.filter((p) => kinds.includes(p.type) && !p.grove), ...W.deco];
+    expect(all.length).toBeGreaterThan(5000);
+    for (const p of all) {
+      const at = `${p.type} (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`, L = LAGOON.lagoon;
+      if (W.pathDAt(p.x, p.z) < 2.4) throw new Error(at + ' on a path');
+      if (deckAt(p.x, p.z, 1)) throw new Error(at + ' at a deck');
+      if (ellipseDist(p.x - L.x, p.z - L.z, L.rx, L.rz) < 0 || W.hAt(p.x, p.z) < 0) throw new Error(at + ' in the water');
+      for (const [x, z, r] of LAGOON.keep) if (dist(p, x, z) < r - 1.4) throw new Error(at + ' on kept ground');
+      if (W.tidePools.some((q) => dist(p, q.x, q.z) < q.r)) throw new Error(at + ' in a pool');
+    }
+    const shore = (p) => Math.min(W.inland(p.x, p.z), ellipseDist(p.x - LAGOON.lagoon.x, p.z - LAGOON.lagoon.z, LAGOON.lagoon.rx, LAGOON.lagoon.rz));
+    for (const p of [...of(TYPE.shrub), ...of(TYPE.fan)]) expect([p.x, p.z, W.inland(p.x, p.z) < 68 || shore(p) < 15]).toEqual([p.x, p.z, true]);
+    for (const p of of(TYPE.driftwood)) {
+      expect(shore(p)).toBeLessThan(9);
+      expect(p.y).toBeLessThan(1.8);
+      // it lies along the water's edge: its two ends are about as far from it
+      const c = Math.cos(p.rot) * 1.2, s = -Math.sin(p.rot) * 1.2;
+      expect(Math.abs(shore({ x: p.x + c, z: p.z + s }) - shore({ x: p.x - c, z: p.z - s }))).toBeLessThan(1.1);
+    }
+    for (const p of W.deco) if (p.type === 'shell') expect(shore(p)).toBeLessThan(10);
+    // flowers on green ground, no tuft on bare rock
+    const all4 = (t, f) => W.deco.filter((p) => p.type === t).every((p) => f(W.splatK(p.x, p.z) * 4));
+    expect(all4('flowers', (k) => W.splatA[k] + W.splatA[k + 1] + W.splatA[k + 2] > 0.5)).toBe(true);
+    expect(all4('grass', (k) => W.splatB[k + 2] < 0.35)).toBe(true);
+  });
+
+  test('from every entry point and bench the landmark\'s top is in sight: the land does not hide it, and nothing stands within 3 m of the line', () => {
+    const top = { wickhaven: [-8, 86, 17.6], towerhead: [126, -124, 42], coralsteps: [136, 40, 27], embersands: [-152, -22, 18] };
+    expect(LINES.map((l) => [l.x, l.z, l.tx, l.tz, l.top])).toEqual([
+      [-8, 128, ...top.wickhaven], [44, -40, ...top.towerhead], [64, 36, ...top.coralsteps], [-64, 28, ...top.embersands],
+      [-2, 97, ...top.wickhaven], [24, -26, ...top.towerhead], [80, -88, ...top.towerhead], [-108, -44, ...top.embersands], [126, 30, ...top.coralsteps],
+      [-8, 128, ...top.towerhead],
+    ]);
+    const chimney = LAGOON.chimneys[0];
+    for (const l of LINES) {
+      const y = W.ground(l.x, l.z) + 1.5, L = Math.hypot(l.tx - l.x, l.tz - l.z), own = l.tx === chimney.x ? chimney.r + 1.5 : 0.5;   // (the Chimney is terrain: the ray ends on it)
+      for (let s = 0.25; s < L - own; s += 0.25) {
+        const t = s / L, x = l.x + (l.tx - l.x) * t, z = l.z + (l.tz - l.z) * t;
+        if (W.ground(x, z) >= y + (l.top - y) * t) throw new Error(`${l.id}: the ground hides it at (${x.toFixed(1)}, ${z.toFixed(1)})`);
+      }
+      const inWay = up.filter((p) => p.type !== 'kit_jetty_post' && distToSeg(p.x, p.z, l.x, l.z, l.tx, l.tz) < 3);
+      expect([l.id, inWay.map((p) => p.type)]).toEqual([l.id, []]);
+      for (const p of of('tree_palm')) expect([l.id, distToSeg(p.x, p.z, l.x, l.z, l.tx, l.tz) > 4.5]).toEqual([l.id, true]);   // nor does a crown reach in
+      for (const d of W.deco) if (distToSeg(d.x, d.z, l.x, l.z, l.tx, l.tz) < 3) throw new Error(`${l.id}: ${d.type} in it`);
+    }
+    // (the jetty's pilings stand beside the first of them, lower than anyone's eye on the planks)
+    for (const p of of('kit_jetty_post')) expect(p.y + 1.0).toBeLessThan(DECK_H + 1.5);
+  });
+
+  test('what has a place of its own: the Coco Grove, the Lamp Hooks, the pools\' stones, the coconuts, the pots and the pilings', () => {
+    const G = LAGOON.grove, grove = up.filter((p) => p.grove);
+    expect([G.x, G.z, G.r, grove.length]).toEqual([-90, 40, 9, 14]);
+    const round = grove.map((p) => { const d = dist(p, G.x, G.z); expect(d).toBeGreaterThan(7.5); expect(d).toBeLessThan(11.6); expect(W.pathDAt(p.x, p.z)).toBeGreaterThanOrEqual(2.4); return Math.atan2(p.x - G.x, p.z - G.z); }).sort((a, b) => a - b);
+    round.forEach((a, i) => expect(((round[(i + 1) % 14] - a + Math.PI * 4) % (Math.PI * 2)) * (180 / Math.PI)).toBeLessThan(48));   // a ring, with no side open
+    expect(grove.filter((p) => Math.abs(dist(p, G.x, G.z) - 9) < 0.01).length).toBeGreaterThanOrEqual(11);   // only those the path runs through step aside
+
+    const hooks = of('duskwick_lamp_hook_post').sort((a, b) => a.z - b.z);
+    expect(hooks.length).toBeGreaterThanOrEqual(17);
+    expect(hooks[0].z).toBeLessThan(21);
+    expect(hooks[hooks.length - 1].z).toBeGreaterThan(58);
+    let gaps = 0;
+    hooks.forEach((p, i) => {
+      expect(p.y).toBeCloseTo(12, 0);
+      const ox = Math.sin(p.rot), oz = Math.cos(p.rot);   // its hook hangs out over the drop
+      expect([p.z, W.hAt(p.x + ox * 2.8, p.z + oz * 2.8) < 10.5]).toEqual([p.z, true]);
+      if (!i) return;
+      const d = dist(p, hooks[i - 1].x, hooks[i - 1].z);
+      if (d > 2.2) { gaps++; expect(d).toBeLessThan(13); expect(distToSeg(136, 40, p.x, p.z, hooks[i - 1].x, hooks[i - 1].z)).toBeLessThan(4); } else expect(d).toBeGreaterThanOrEqual(2);
+    });
+    expect(gaps).toBe(1);   // where the Old Fan stands
+
+    const rims = of('duskwick_hot_pool_rim');
+    expect(rims.map((p) => [p.x, p.z, p.s * RIM.r, p.y])).toEqual(LAGOON.pools);
+    for (const p of rims) {
+      // twelve stones to hop on to, and a way in that is clear to the water
+      expect(W.colliders.filter((c) => c.prop === p).length).toBe(12);
+      expect(W.colliders.filter((c) => c.prop === p).every((c) => c.stand)).toBe(true);
+      for (let d = 0; d < RIM.r * p.s + 2; d += 0.25) { const x = p.x + Math.sin(p.rot) * d, z = p.z + Math.cos(p.rot) * d; expect([p.x, d, W.colliders.some((c) => c.prop === p && shapeDist(c, x, z) < 0.45)]).toEqual([p.x, d, false]); }
+      expect(reached(p.x, p.z)).toBe(true);
+    }
+    const piles = of('duskwick_coconut_pile');
+    expect(piles).toHaveLength(3);
+    for (const [i, [x, z]] of [[-84, 46], [-98, 30], [70, -130]].entries()) { expect(dist(piles[i], x, z)).toBeLessThanOrEqual(12); expect(W.slopeAt(piles[i].x, piles[i].z)).toBeLessThan(0.2); }
+    expect(of('pot')).toHaveLength(13);
+    for (const p of of('pot')) { expect(p.breakable).toBe(true); expect(W.bridges.some((b) => onDeck(b, p.x, p.z, 0.25))).toBe(true); }
+    for (const [id, x, z] of TOWN.houses) {   // clear of the 6 m house that comes, and of its plank
+      const p = of('pot').filter((q) => dist(q, x, z) < 5.6);
+      expect([id, p.length, Math.max(Math.abs(p[0].x - x), Math.abs(p[0].z - z)) > 3.35]).toEqual([id, 1, true]);
+    }
+    const posts = of('kit_jetty_post');
+    expect(posts.length).toBeGreaterThan(28);
+    for (const p of posts) { expect([p.y, p.solid]).toEqual([DECK_H, false]); expect(W.colliders.some((c) => c.kind === 'rail' && shapeDist(c, p.x, p.z) < 0.02)).toBe(true); }
+  });
+
+  test('solid as it looks: palms, stones, coral and logs stop a walker, a bush and a pot do until they are cut', () => {
+    for (const t of ['tree_palm', 'rock', ...Object.keys(SOLID)]) for (const p of of(t)) expect([t, W.colliders.some((c) => c.prop === p)]).toEqual([t, true]);
+    for (const p of of('bush')) expect(p.cuttable).toBe(true);
+    for (const t of ['duskwick_driftwood', 'duskwick_hot_pool_rim', 'rock']) { const low = W.colliders.filter((c) => c.kind === t && c.stand); expect([t, low.length > 0]).toEqual([t, true]); for (const c of low) expect(c.y1 - c.y0).toBeLessThanOrEqual(0.75 + 1e-9); }
   });
 });

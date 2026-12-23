@@ -518,7 +518,11 @@ coral and gold blossoms, black sand with gold in its ripples, pale coral rubble,
 cliffs banded in gold with hanging vines; palm sprouts, beach grass and coral flowers grow on it. Steam rises from the hot pools and the
 Chimneys. At night cream moths flutter over the planks and rings of teal light drift on the lagoon. A light tune in B flat plays, and
 something is missing from it: until the Tower's lamp burns again (chapter 12) it has no marimba, and fewer moths rustle in the town. The
-map card shows a painted map that lies true to the land. The Tower, the houses, the palms and the people come with later steps.
+map card shows a painted map that lies true to the land. Palms with teal leaves stand all over the isle (S-084a), thickest round the lagoon, with bushes in coral
+blossom and black boulders between them. The terraces and the reef grow coral in three pinks, in knobbly bushes and small fans. Bleached logs and shells lie on the
+beaches, a ring of black stones with a way in goes round each hot pool, fourteen palms make the Coco Grove, and three neat piles of coconuts show that somebody counts
+them. Along the lip of the top terrace runs a row of empty brass lamp hooks. The jetty and the pier stand on roped pilings, and there are pots to break by the house decks.
+From wherever a player enters a region, the view to its landmark is kept clear of trees. The Tower, the houses and the people come with later steps.
 
 **Lamplighter benches** (S-080, S-082a). Five old limestone benches stand on the island, with moth-wing armrests and a gold spiral
 pierced through the back: Shellby's Bench on the plaza, facing the Great Tree, and one each in the Woods (by Hoot, over the

@@ -2400,3 +2400,17 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     third solid, the arch itself from 1.2 m up, a ceiling for a hop and for the first-person eye. *The star door's* slate is drawn lighter
     than `#2a3358` alone, which was black in its own shade. *The unread log's* page and the gate's earth are pieces of their own. *A
     curio* with a `sign` answers from its front only, like a sign.
+34. **What grows on Duskwick, as built** (2026-12-23, S-084a):
+    - "Eligible ground" is a region's free ground: dry at high water, reached on foot, off the paths, 2 m clear of decks, out of the
+      reserved discs, the sightlines, the ramps, the pools and the Tube. A kind that belongs to a part of it keeps to that part and is as
+      many as the table gives the whole region: logs and shells on the beaches, coral on the terraces and within 14 m of the lagoon, flowers
+      where the ground is green, no plant on bare rock.
+    - The shipped palm, rock, bush, grass and flowers keep their prop types and wear the land's colours. The fifteenth type is the shipped
+      boulder of the Mouth Rocks. The bush got ten coral blossoms, since its own six light leaves hardly show. Grass and flower tufts are drawn
+      with the palm-frond atlas.
+    - The Lamp Hooks follow the top terrace's lip, from (133, 19) to (130, 60), and leave a gap where the Old Fan stands: the line given above ends
+      on the riser below. The coconut pile of Tower Head is at (77, −126.5), up off the slope.
+    - The way through the Coco Grove (31, P2b) crosses its ring: the palms it meets step up to 2.4 m aside.
+    - The ring round a hot pool has twelve stones and a gap toward the nearest path; Pip can hop on to a stone or a log.
+    - The bench at the hot pools and the entry of Ember Sands look at the tallest Chimney.
+    - `kit_jetty_post` stands on the jetty and the bazaar pier, every other of their rail posts (about 4 m); the boardwalks keep the thin ones.

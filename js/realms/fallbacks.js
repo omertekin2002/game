@@ -214,6 +214,8 @@ export const FALLBACKS = {
   'models.kit_bench': MESH,                       // S-082a, the Lamplighter kit (js/props-kit.js)
   'models.kit_beacon': MESH,
   'models.kit_jetty_lamp': MESH,
+  'models.duskwick_coral_shrub': MESH,            // S-084a, Duskwick's own props (js/realms/props/duskwick.js)
+  'models.duskwick_coconut_pile': MESH,
   'models.kit_ruin_pillar': MESH,                 // S-082b
   'models.kit_ruin_arch': MESH,
   'models.kit_ruin_lampstump': MESH,

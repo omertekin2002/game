@@ -230,6 +230,10 @@ window.ASSET_MANIFEST = {
     // kit_rootgate: { src: 'assets/models/kit_rootgate.glb', height: 2.8 },
     // kit_rootgate_plug: { src: 'assets/models/kit_rootgate_plug.glb', height: 1.0 },
     // gate_star_door: { src: 'assets/models/gate_star_door.glb', height: 2.8 },
+    // S-084a Duskwick's own props (code-built in js/realms/props/duskwick.js; ART BRIEFs: atlas-isles.md#brief-duskwick-coral, #brief-duskwick-small). One mesh, named after
+    // its slot, in local metres with kit_village's vertex data, origin at its foot. The coral is painted in its first colour, #ff8f7a: an instance's tint makes peach and rose of it:
+    // duskwick_coral_shrub: { src: 'assets/realms/duskwick/duskwick_coral_shrub.glb', height: 1.0, realm: 'duskwick' },
+    // duskwick_coconut_pile: { src: 'assets/realms/duskwick/duskwick_coconut_pile.glb', height: 0.75, realm: 'duskwick' },
     // nook_bed: { src: 'assets/models/nook_bed.glb', height: 1.12 },
     // nook_cabinet: { src: 'assets/models/nook_cabinet.glb', height: 2.4 },
     // nook_desk: { src: 'assets/models/nook_desk.glb', height: 0.95 },

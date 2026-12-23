@@ -8,13 +8,17 @@
 //   its paintings    S-085: the ground's eight tiles, at both qualities; the grass and flowers; the steam, moths and glow
 //   its sound        S-085: the theme without its marimba while the Tower is dark, a bed for the town and one for the shores, home's again back home
 //   its cards        S-085: the loading card, the painted map lying on the land under the markers (each with its stand-in under ?noassets)
+//   what grows there S-084a: the palms, coral, stones and tufts drawn in the land's colours (the painted tufts, or their stand-ins), nothing
+//                     compiled at first sight; what stops Pip, what he hops on to, what the sword cuts; into every hot pool by its way in
 //   there and back   leaving Duskwick and coming again leaves nothing behind
 // The realm's budgets, leaks from home and fog are the `realm` suite's, as every realm's.
 import { Assets } from '../../assets.js';
 import { EV } from '../../events.js';
 import { fogOf } from '../../realms/palettes.js';
 import { REALMS } from '../../realms/index.js';
-import { LAGOON, TOWN } from '../../realms/recipes/lagoon.js';
+import { LAGOON, TOWN, sightlines } from '../../realms/recipes/lagoon.js';
+import { RIM } from '../../realms/props/duskwick.js';
+import { propModel } from '../../props.js';
 import { DRAWN_KEYS } from '../../realms/air-cards.js';
 import { layersState } from '../../terrain.js';
 import { iconReady } from '../../hud/icons.js';
@@ -361,6 +365,120 @@ export default function register(suite) {
       } finally { ui.closeMenu(true); }
     }],
 
+    ['what grows there (S-084a): palms, coral, stones and tufts in the land\'s colours, seen on the screen in both cameras, and no shader compiled at first sight', async (t) => {
+      const { game, D } = t, W = await enter(t);
+      if (!W) return;
+      const sc = game.scenery, gl = game.renderer.getContext(), M = window.ASSET_MANIFEST.billboards, layer = (type) => sc.layers.find((L) => L.type === type);
+      t.eq(sc.layers.map((L) => L.type).sort().join(' '), W.scatterTypes.join(' '), 'a layer for each of its fifteen types');
+      const skinned = (type) => layer(type).m0.geometry.attributes.color.array.length > 0 && propModel(type, 'duskwick').geo !== propModel(type).geo;
+      t.ok(['tree_palm', 'rock', 'boulder', 'bush'].every(skinned), 'the shipped palms, rocks and bushes have a model of their own here');
+      const own = !!M.duskwick_card_palmfrond;
+      for (const type of ['grass', 'flowers']) {
+        const m = layer(type).m0;
+        t.ok(own ? m.material.map === Assets.billboards.duskwick_card_palmfrond && m.material.alphaTest > 0 : !m.material.map && !m.geometry.attributes.uv, `${type}: ${own ? 'the painted cards' : 'tufts of blades in their stead'}`);
+      }
+      // the pixels a type changes: the frame with it against the frame without it
+      const shoot = () => { game.renderer.render(game.scene, game.camera); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
+      const seen = (type) => {
+        const L = layer(type), ms = [L.m0, L.ol0, L.m1, L.olP].filter(Boolean), was = ms.map((m) => m.visible), a = shoot();
+        ms.forEach((m) => { m.visible = false; });
+        const b = shoot(); ms.forEach((m, i) => { m.visible = was[i]; });
+        let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 12) n++;
+        return +((100 * n) / (a.length / 4)).toFixed(2);
+      };
+      const at = (type, f = () => true) => W.props.find((p) => p.type === type && !p.removed && f(p)), rim = at('duskwick_hot_pool_rim'), hook = at('duskwick_lamp_hook_post'), stash = at('duskwick_coconut_pile'), pot = at('pot', (p) => p.z < 80);
+      const back = (p, d, a) => [p.x + Math.sin(a) * d, p.z + Math.cos(a) * d];
+      const clear = (p, d) => { for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2, [x, z] = back(p, d, a); if (W.walkable(x, z) && !W.nearColliders(x, z, 0.8, []).length && Math.abs(W.hAt(x, z) - p.y) < 1 && !W.nearColliders((x + p.x) / 2, (z + p.z) / 2, 0.4, []).some((c) => c.prop !== p)) return [x, z]; } return back(p, d, 0); };
+      const spots = { tree_palm: [[-76, 30], [-92, 42]], duskwick_hot_pool_rim: [back(rim, RIM.r * rim.s + 4, rim.rot), [rim.x, rim.z]], duskwick_lamp_hook_post: [back(hook, 4, hook.rot + Math.PI), [hook.x, hook.z]], duskwick_coconut_pile: [clear(stash, 2.5), [stash.x, stash.z]], pot: [[pot.x + 2, pot.z + 2], [pot.x, pot.z]], kit_jetty_post: [[-8, 126], [-8, 120]] };
+      for (const type of ['duskwick_coral_shrub', 'duskwick_coral_small', 'duskwick_driftwood', 'rock', 'bush', 'grass', 'flowers', 'shell']) {
+        const deco = ['grass', 'flowers', 'shell'].includes(type), list = deco ? W.deco : W.props;
+        const p = list.find((q) => q.type === type && !q.removed && W.hAt(q.x, q.z) < 4 && W.slopeAt(q.x, q.z) < 0.25 && !W.nearColliders(q.x, q.z, 1.2, []).some((c) => c.prop !== q));
+        spots[type] = [clear(p, deco ? 1.6 : 3), [p.x, p.z]];
+      }
+      D.setTime(11); t.frames(30, { draw: true });
+      const progs = () => game.renderer.info.programs.map((p) => p.cacheKey), first = new Set(progs()), px = {};
+      for (const cam of ['fp', 'tp']) {
+        D.setView(cam);
+        for (const type in spots) {
+          const [[x, z], [tx, tz]] = spots[type];
+          D.teleport(x, z, Math.atan2(tx - x, tz - z), cam === 'fp' ? -0.32 : -0.2); t.frames(40); t.frames(1, { draw: true });
+          (px[type] = px[type] || {})[cam] = seen(type);
+        }
+      }
+      D.setView('fp');
+      t.note('% of the frame', px);
+      const MIN = { grass: 0.02, flowers: 0.02, shell: 0.01 };
+      for (const type in px) t.ok(Math.max(px[type].fp, px[type].tp) > (MIN[type] ?? 0.2), `${type} is seen`, px[type]);
+      const more = progs().filter((k) => !first.has(k));
+      t.eq(more.length, 0, 'nothing was compiled on the way');
+      // the sightlines, looked along: from each entry point the ray to the landmark's top meets no trunk or crown
+      for (const l of sightlines()) t.eq(W.props.filter((p) => p.type === 'tree_palm' && !p.removed && Math.abs((p.x - l.x) * (l.tz - l.z) - (p.z - l.z) * (l.tx - l.x)) / Math.hypot(l.tx - l.x, l.tz - l.z) < 3 && (p.x - l.x) * (l.tx - l.x) + (p.z - l.z) * (l.tz - l.z) > 0 && Math.hypot(p.x - l.x, p.z - l.z) < Math.hypot(l.tx - l.x, l.tz - l.z)).length, 0, l.id);
+    }],
+
+    ['in his way (S-084a): palms, coral and stones stop him and let him slide by, a log and the pools\' stones he hops on to, the sword cuts a bush and a pot, and every hot pool has a way in', async (t) => {
+      const { game, D } = t, W = await enter(t);
+      if (!W) return;
+      const p = game.player.pos, up = W.props.filter((q) => !q.removed), of = (type) => up.filter((q) => q.type === type);
+      const alone = (q, r) => W.slopeAt(q.x, q.z) < 0.3 && !W.nearColliders(q.x, q.z, r, []).some((c) => c.prop !== q) && [0, 1, 2, 3, 4, 5, 6, 7].every((k) => { const a = (k / 8) * Math.PI * 2, x = q.x + Math.sin(a) * r, z = q.z + Math.cos(a) * r; return W.walkable(x, z) && Math.abs(W.hAt(x, z) - W.hAt(q.x, q.z)) < 1.2; });
+      const body = game.player.r ?? 0.3;
+      for (const type of ['tree_palm', 'duskwick_coral_shrub', 'duskwick_coral_small', 'duskwick_coconut_pile', 'duskwick_lamp_hook_post', 'rock']) {
+        // (a Lamp Hook has the drop on one side and the next hook 2 m on: he comes along the edge)
+        const hook = type === 'duskwick_lamp_hook_post', q = hook ? of(type)[3] : of(type).find((a) => alone(a, type === 'duskwick_coconut_pile' ? 1.8 : 3)), from = hook ? 1.1 : 2.2;
+        if (!t.ok(!!q, `a ${type} on open ground`)) continue;
+        const cs = W.colliders.filter((c) => c.prop === q), a = q.rot + (hook ? Math.PI / 2 : 0), dx = -Math.sin(a), dz = -Math.cos(a), gap = () => Math.min(...cs.map((c) => W.colliderDist(c, p.x, p.z)));
+        // straight at it: he stops at its edge, never inside
+        put(t, q.x - dx * from, q.z - dz * from, q.x, q.z);
+        let least = 9;
+        D.look(Math.atan2(dx, dz), 0); D.move(0, 1);
+        for (let i = 0; i < 70; i++) { t.frames(1); least = Math.min(least, gap()); }
+        D.move(0, 0); t.frames(10);
+        t.ok(least > body - 0.06 && least < body + 0.2, `${type}: he comes up against it (${least.toFixed(2)} m)`, p.toArray());
+        // a little off its middle: he slides by
+        const off = 0.55 * Math.min(1, cs[0].r), sx = q.x - dx * from + dz * off, sz = q.z - dz * from - dx * off;
+        put(t, sx, sz, sx + dx, sz + dz);
+        push(t, dx, dz, hook ? 60 : 130);
+        t.ok((p.x - sx) * dx + (p.z - sz) * dz > from + 0.6, `${type}: and slides round it`, { from: [sx, sz], to: p.toArray() });
+      }
+      // hopped on to: a log, a stone of a pool's rim
+      const hopOn = (q, x, z, fx, fz, name) => {
+        put(t, x, z, fx, fz);
+        D.look(Math.atan2(fx - x, fz - z), 0);
+        let on = null;
+        // (over its middle he lets go of the stick, or a hop carries him right across)
+        for (let i = 0; i < 160 && !on; i++) { const far = Math.hypot(fx - p.x, fz - p.z) > 0.25; if (far) D.look(Math.atan2(fx - p.x, fz - p.z), 0); D.move(0, far ? 1 : 0); if (i % 50 === 4) t.press('jump'); t.frames(1); const st = game.player.grounded && W.standTop(p.x, p.z, p.y); if (st && st.c.prop === q && Math.abs(p.y - st.y) < 0.06) on = st.y; }
+        D.move(0, 0); t.frames(4);
+        t.ok(on !== null && on > W.hAt(q.x, q.z) + 0.12, `${name}: on top of it`, { on, at: p.toArray(), ground: W.hAt(q.x, q.z) });
+      };
+      const log = of('duskwick_driftwood').find((a) => alone(a, 2.6)), lx = Math.sin(log.rot), lz = Math.cos(log.rot);
+      hopOn(log, log.x + lx * 1.5, log.z + lz * 1.5, log.x, log.z, 'a log');
+      // the hot pools: in by the way in, a soak, out again; and on to the stones from outside
+      for (const q of of('duskwick_hot_pool_rim')) {
+        const d = RIM.r * q.s, ox = Math.sin(q.rot), oz = Math.cos(q.rot);
+        put(t, q.x + ox * (d + 2.6), q.z + oz * (d + 2.6), q.x, q.z);
+        t.eq(JSON.stringify(walk(t, [[q.x, q.z], [q.x + ox * (d + 2.4), q.z + oz * (d + 2.4)]])), 'null', `into the pool at (${q.x}, ${q.z}) and out`);
+      }
+      const rim = of('duskwick_hot_pool_rim')[0], stone = W.colliders.filter((c) => c.prop === rim)[5], sa = Math.atan2(stone.x - rim.x, stone.z - rim.z);
+      hopOn(rim, stone.x + Math.sin(sa) * 1.7, stone.z + Math.cos(sa) * 1.7, stone.x, stone.z, 'a stone of the rim');
+      // a bush and a pot are cut, and let him through
+      for (const [type, r, d] of [['bush', 2.4, 1.35], ['pot', 0, 1.05]]) {
+        const q = type === 'pot' ? of('pot').find((a) => a.z < 80) : of(type).find((a) => alone(a, r));
+        const dirs = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => (k / 8) * Math.PI * 2), a = dirs.find((b) => { const x = q.x + Math.sin(b) * d, z = q.z + Math.cos(b) * d; return W.walkable(x, z) && !W.nearColliders(x, z, 0.35, []).some((c) => c.prop !== q && W.colliderDist(c, x, z) < 0.35); });
+        put(t, q.x + Math.sin(a) * d, q.z + Math.cos(a) * d, q.x, q.z);
+        D.look(Math.atan2(q.x - p.x, q.z - p.z), -0.35);
+        const L = q._inst.L, k = q._inst.k;
+        t.ok(!q.cut && !L.hidden[k], `${type}: there it stands`);
+        for (let i = 0; i < 90 && !q.cut; i++) { if (i % 30 === 0) t.press('attack'); t.frames(1); }
+        t.frames(40);   // (the swing runs out)
+        t.ok(q.cut && L.hidden[k] === 1 && W.colliders.filter((c) => c.prop === q).every((c) => c.active === false), `${type}: cut, gone from the picture and out of the way`);
+      }
+      // and the paths stay clear of all of it: P2b through the Coco Grove, P5 along the north coast
+      put(t, -84.6, 90, -96, 66);
+      t.eq(JSON.stringify(walk(t, every(W.paths.P2b, 3))), 'null', 'through the Coco Grove');
+      put(t, W.paths.P5[2].x, W.paths.P5[2].z, W.paths.P5[8].x, W.paths.P5[8].z);
+      t.eq(JSON.stringify(walk(t, every(W.paths.P5, 5))), 'null', 'the whole Old Shore Walk');
+      t.eq(errsOf(game), '{}', 'no module error');
+    }],
+
     ['there and back: a second visit finds as much in memory as the first', async (t) => {
       const { game, D } = t, mem = () => ({ geometries: game.renderer.info.memory.geometries, textures: game.renderer.info.memory.textures, children: game.scene.children.length });
       if (!(await enter(t))) return;
@@ -378,5 +496,5 @@ export default function register(suite) {
       t.eq(b.children, a.children, 'as many scene children');
       t.eq(errsOf(game), e0, 'no module error');
     }],
-  ], { desc: 'Duskwick (S-083): the jetty, every region on foot with its card, the stilt town and its rails, the ramps, the caves, the Vault Stair, no leaks; its paintings, its sound and its cards (S-085)', prepare: { view: 'fp', god: true, freeze: true, time: 12 } });
+  ], { desc: 'Duskwick (S-083): the jetty, every region on foot with its card, the stilt town and its rails, the ramps, the caves, the Vault Stair, no leaks; its paintings, its sound and its cards (S-085); what grows there (S-084a)', prepare: { view: 'fp', god: true, freeze: true, time: 12 } });
 }

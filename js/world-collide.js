@@ -23,7 +23,7 @@
 //                  (an overhead part blocks only a walker whose head reaches it); cam: camera / eye-only, never the body)
 //   COLLIDER_H     per-kind heights (mesh top, spring-arm top, sink, default eye radius), as the foundation baked them
 // A prop declares its own shape where it is made (WP9): W.addProp(type, x, z, { s, collider: { r | hx, hz, h, cam,
-// eye | eyeS | eyeAdd, sink, stand, shape, parts: [{ x, z, r | hx, hz, h }] } }); a declared r / hx / parts replaces
+// eye | eyeS | eyeAdd, sink, stand, shape, parts: [{ x, z, r | hx, hz, h, stand }] } }); a declared r / hx / parts replaces
 // FIT, the other fields override COLLIDER_H. A building may carry `collider: [parts]` the same way.
 import { len2, clamp, TAU, hashKey } from './util.js';
 import { move as TM, view as TV } from './tune.js';
@@ -884,7 +884,7 @@ export const WorldCollide = {
     c.y0 = y0; c.y1 = y0 + h;
     c.camTop = cam != null ? Math.min(y0 + cam, c.y1) : c.y1;
     c.rEye = P ? (P.eye != null ? P.eye * s : c.r) : !k ? c.r + 0.1 : k.eyeS ? k.eyeS * s : k.eye != null ? k.eye : c.r + (k.eyeAdd || 0);
-    c.stand = !!(k && k.stand && (!P || c.main !== false) && h <= STAND_MAX);
+    c.stand = !!(k && k.stand && (!P || c.main !== false || P.stand) && h <= STAND_MAX);
     return c;
   },
   /** FP eye keep-out (arch §4.2 / §7.3): keep eye (Vector3, moved in place) ≥ TUNE.move.eyeClear (M, 0.12 m) from the

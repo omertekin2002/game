@@ -28,6 +28,7 @@ import { EV } from '../events.js';
 import { Assets } from '../assets.js';
 import { attachPost } from '../world-post.js';
 import { buildWorldView } from '../world-view.js';
+import { installLandModels } from '../props.js';
 import { REALMS, generateRealm } from './index.js';
 import { walkableNear, standable, bootRealm, savedRealm } from './place.js';
 import { portalState, portalDest, WALK_HOLD, SEEN_R } from '../portals.js';
@@ -156,6 +157,7 @@ export class RealmManager {
     // the service worker caches it for offline play (not awaited: the assets load from the network or the cache anyway)
     if (id !== 'home') requestBundle(id);
     try { await Assets.loadRealm(id); } catch (e) { if (G.debugOn) console.warn('[Starseed] realm assets ' + id, e); }   // missing keys fall back
+    installLandModels(Assets.gltf, id);   // S-084a: the painted models of the land's own props, before its scene is built
     const r = this.swap(id, spawnId, o);   // 3, 4, 6, 7, 8
     this.saveHold = false;
     g.ui.hideRealmCard();

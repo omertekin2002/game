@@ -85,6 +85,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/realms/recipes/interior.js`, `js/realms/interiors/*.js`, `js/props-interior-home.js`, `js/content/nook.js`, `js/shelves.js`, `js/shelves-mod.js` | home interiors (S-054, `docs/roadmap/bible/atlas-home.md#interiors`): `InteriorWorld` (a `DungeonWorld` with furniture), `INTERIOR_DATA`, `FURNITURE` (footprints and boxes; pure), `PALETTES.home_interior`; one data file per interior (`sandbox_cottage`); the house furniture, walls, ceiling and windows the interior kit draws (`HOME_PIECES`) (`tests/interior-realm.test.js`) | §9b.9 |
 | `js/realms/palettes.js`, `js/realms/fallbacks.js` | the realm palettes (S-027, `docs/roadmap/bible/art-audio.md#palettes`): `PALETTES`, `paletteOf`, `skyFrom`, `cloudFrom`, `fogOf`, `waterOf`, `HOME_LAYERS` (pure; `tests/palettes.test.js`); every manifest key's fallback code `FALLBACKS` (S-029b; `tests/assets.test.js`) | §9a.7, §14.1 |
 | `js/layer-tint.js` | a land's ground before its paintings land (S-083): the palette's `tint` over home's textures: `slotTint` (terrain), `tintOf` (grass cards), `mapColours` (the map), `texAvg` | §9a.7 |
+| `js/realms/props/duskwick.js`, `js/realms/scatter-table.js` | what grows and lies on Duskwick (S-084a, `docs/roadmap/bible/atlas-isles.md#duskwick-kit`): its own prop models (`MODELS`, `SOLID`), the shipped props in its colours (`SKINS`, `EXTRAS`), its painted tufts (`CARDS`); `scatterTable`, a land's scatter by a table of densities, and `bareMask` (pure) (`tests/realm-duskwick.test.js`) | §9a.8 |
 | `js/realms/duskwick.js`, `js/realms/air-cards.js` | Duskwick's own track and ambience beds (S-085; pure data for its `REALMS` row); what hangs in a land's air (`W.air`: steam, moths, light on the water): `airCards(W)` for `Scenery.buildAir`, `landCard(key)` (a painted card, or its drawing) | §9a.7, §9a.8 |
 | `tools/quilt_tile.py`, `tools/maps/` | art tools (S-085): a painted swatch re-laid as a seamless tile with no motif repeating inside it; a land's painted map laid out on the land as it is (`geometry.mjs`, one `.py` a land) | §14.1 |
 | `js/world-view.js` | the world's GPU view (S-019): `buildWorldView(W, scene)` → `{ terrain, water, scenery }` (main boots through it), `rebuildWorldView(game, o)`: disposes all three (`buildTerrain` / `buildWater` → `{ …, dispose() }`, `Scenery.dispose()`: what each build made, recorded with `own()`; shared materials and cached models stay), builds them again from the same World and hands them to `game.setWorld` (S-020: the core's world-bound state and, unless `o.modules === false`, every module's `onWorld` rebuild), then the WP7 warm-up; `G.debug.world.rebuild(o)` | §9a |
@@ -448,7 +449,7 @@ streams, so the main stream (and with it the scatter) of a seed stays stable.
 rot, y0, y1, camTop, rEye, stand, over, canopy, body, … }`. Heights are baked from `COLLIDER_H` (per kind) unless a prop
 declares its own. A prop declares its shape where it is made:
 `W.addProp(type, x, z, { s, collider: { r | hx, hz | parts: [...], h, cam, eye | eyeS | eyeAdd, sink, stand, shape } })`
-at scale 1 (× `s`). Declared boxes are exact, so a declaration must describe the mesh's real footprint. `camTop` is what
+at scale 1 (× `s`; `stand` holds for the first part, and for another only if it says so itself, S-084a). Declared boxes are exact, so a declaration must describe the mesh's real footprint. `camTop` is what
 the TP arm treats as solid (tree trunks end where the canopy starts); `rEye` is the FP eye's keep-out radius for
 circles; `over` marks overhead parts (eaves, awnings), the only colliders ever passable by height; `canopy` carries a tree
 crown's measured underside. House A is a circle plus porch and step parts, house B and the shop are boxes plus parts
@@ -756,7 +757,8 @@ music and ambience are its own `tracks` and `beds` (9a.2), so a new land changes
   colour the far sea keeps under a low sun. S-085, all optional: `ground: { rock: [uv scale, softening], cliff: [how much of home's drawn stone
   face covers the painting, luminance gain] }` lays a land's own rock and cliff paintings (home's numbers suit home's art and stand
   in with it: `groundLook`); `cards: { grass, flower }`, each `{ key, cells: [4], h: [4 ranges] }`, names the atlas the near grass takes
-  its cards from (`NearGrass.setCards`); `air: { steam, moth, glow }` the cards of `W.air`. Colours are `'#rrggbb'` strings or numbers (`hexOf`). Home's palette is the
+  its cards from (`NearGrass.setCards`); `air: { steam, moth, glow }` the cards of `W.air`. `props` (S-084a, optional) names the land set of `js/props.js`
+  `LANDS` whose colours the shipped props wear there (9a.8). Colours are `'#rrggbb'` strings or numbers (`hexOf`). Home's palette is the
   shipped values themselves (the same objects), so home renders exactly as before.
 - **Regions**: a recipe's static `REGIONS` (rows like `data.js` `REGIONS`: `id`, `name`, `sub`, `music`, `ambient`,
   `enemies`, `max`) and its `regions()` stage filling `W.reg`; visits are saved as `S.visited['<realm>:<regionId>']`.
@@ -798,6 +800,24 @@ that dress the land read the same coordinates.
   `.webp`, so its splat array is the RGBA8 one (§14.3: 28 MB on the GPU, 37 with mips; a quarter of that on phones). `W.air`: steam over the
   hot pools and off the Chimneys, moths over the planks (`TOWN.moths`) and rings of light on the lagoon (`LAGOON.glows`) by night.
   `duskwick_card_lantern_string` and `duskwick_fan_card` wait for S-084b: `landCard(key)` gives either, painted or drawn.
+- **What grows and lies there** (S-084a). `dress()` runs at the end of `places()` on `RNG(seed × 5 + 1)`: first what has a place of its own, from
+  `LAGOON` and `TOWN` (the pools' rings of stones, the coconuts, the Coco Grove's 14 palms, the Lamp Hooks along the top terrace's lip, the pots,
+  the pilings of the jetty and the pier), then the table `SCATTER`: how many of each kind for 100 m² of a region's free ground. Fifteen instanced types
+  (`W.scatterTypes`; S-084b's bring them to 22 of the 24 a land may have). It asks the splat what covers a spot, so it has `splat()` run early.
+  - **`scatterTable(W, R, { kinds, table, free })`** (`js/realms/scatter-table.js`, for any land): `free(q)` says which cells are free ground at all,
+    a kind's `ok(q)` where in it that kind stands (a log on the beach: as many as the table gives the region, and the denser there), `clump` that it comes in
+    patches. Only ground Pip reaches gets anything; a solid that would shut a spot off is taken away again. `bareMask(W)`: a cell mask of discs and strips to
+    keep bare. → `W.freeGround`, m² by region.
+  - **Sightlines**: `sightlines()` lists the view from every entry point and bench (`LAGOON.entries`, `.benches`) to its region's landmark (`.landmarks`: x, z, top)
+    and from the jetty to the Tower. Nothing stands within 3 m of one, no palm within 5. `LAGOON.keep`: discs kept bare for S-084b, S-086a and S-182.
+  - **A land's own props** (`js/realms/props/<land>.js`, listed in `LANDS` of `js/props.js`): `MODELS` (type → builder and material kind) become prop types
+    like any other; a recipe passes `SOLID[type]` as `collider`. Each part of such a collider may have `stand: true`, so the stones round a pool can all be
+    hopped on to. **Shipped props keep their type** (`tree_palm`, `rock`, `boulder`, `bush`, `grass`, `flowers`), and with it their collider, their sound,
+    the sword that cuts them and the creatures that look for them. `propModel(type, skin)`, `skin` the palette's `props`, gives the same shape with its vertex
+    colours laid again (`SKINS`: shipped colour → this land's) and what it wears besides (`EXTRAS`: the bush's coral blossoms). A deco type with a
+    `CARDS` row is drawn as crossed quads of the land's atlas once that is loaded, else as the recoloured tuft. `installLandModels` puts a land's GLBs in the
+    place of its code models (slots `duskwick_coral_shrub`, `duskwick_coconut_pile`, commented).
+  - `kit_jetty_post` (`js/props-kit.js`) stands on the rail line of the decks in `TOWN.piers`; `decks-view.js` leaves out its own thin post and its stilt there.
 - **To see it**: `?debug=1&realm=duskwick`, or `await G.debug.realm('duskwick', 'tower')`.
 
 **9a.9 Benches, fast travel and the chart** (S-080; bible `systems.md#benches`, `#travel`, `#chart`). A land lists its
@@ -2465,7 +2485,9 @@ and tinted ground, P1, P2 and P3 to their ends with each region's card, every de
 hops, the ramps, the Tube, the Cupboard, the wading rim, the Vault Stair shut and open, and a second visit's memory. Its
 ground, prints and numbers are `tests/realm-duskwick.test.js`. S-085's tests look at its paintings at both qualities (and home's coming
 back), count the pixels of steam, moths and glow by day and night, follow the theme's layer and the beds from region to region, through the
-beacon and home, and read the map card's colours at known places. `INPAGE_QUERY='noassets=all'` runs it all on the stand-ins.
+beacon and home, and read the map card's colours at known places. S-084a's look at every type that grows there in both cameras (its share of the
+frame's pixels, no shader compiled on the way) and walk into them: what stops Pip and lets him slide by, what he hops on to, what the sword cuts, each hot
+pool by its way in, the paths through the grove and along the north coast. `INPAGE_QUERY='noassets=all'` runs it all on the stand-ins.
 
 The `travel` suite (S-080, S-082a, S-082b, `js/debug/tests/travel.js`; its own CI entry) plays home's five benches, and the sandbox's with real inputs: sitting
 in both cameras, what it saves, every way up, the card, a trip and its leaves, a Continue off the seat, waking up at the last
