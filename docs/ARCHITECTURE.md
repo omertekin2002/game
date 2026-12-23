@@ -2255,8 +2255,10 @@ is open (`EV.MODAL { modal: 'journal' }`).
   Map 50, Completion 60. `icon` is an `icons_journal` atlas cell with `glyph` as its fallback (`?noassets`, a 404).
   Shipped: Quests (`journal.js`), Items (`journal-items.js`, over `items.js journalItems`: Tools as 10 slots, Key
   items, Consumables, Upgrades, Keepsakes: trims and, until the Nook shows them, furnishings marked `gift`), Bestiary (`journal-best.js`), Lore (`journal-lore.js`) and Completion (`journal-completion.js`).
-  `Journal.fitTabs()` measures the strip when the card opens and on a resize: too wide for the title's line (a phone: for the card), it takes
-  `.jtight` and only the open tab keeps its label, so a tab may be added without checking widths.
+  `Journal.fitTabs()` measures the strip, with its longest name open, when the card opens and on a resize: too wide for the title's line (an upright
+  phone: for the card), it takes `.jtight` (only the open tab keeps its label), then `.jclose` (less room round the tabs), then `.jbare` (icons only), so a
+  tab may be added without checking widths. `fitPage()` does the same for a detail after every `select`: when the text would run under Hoot's note, the note
+  moves from the foot of the page to the end of the text; `journal.long` then says the page has to be scrolled and has no button: left / right scroll it.
 - **Bestiary** (S-046; creatures `#bestiary`): `js/bestiary.js` (pure; `tests/bestiary.test.js`) gives `entries()` (the
   `ENEMY` species in order, minus `realm: 'debug'`, then every boss def with a `bestiary: { card, lore, tip }` page, as
   `{ key, kind, name, card, lands, hoot, clover }`), `seen`, `count`, `markSeen` and `bump` (capped at 9999) over
@@ -2276,15 +2278,15 @@ is open (`EV.MODAL { modal: 'journal' }`).
   `game.replayCalm()`). Later steps add Bottles, Lamp Logs, Memories, Mote's Letters and Dormy's Stories as sections.
 - **Completion** (S-074; systems `#completion`). `js/realms/stats.js` holds `STATS = { <land>: { chests, chestGems, keepsakes,
   acorns, hollows, vistas, regions, benches, toolFinds, bottles, logs, petals } }`: the save ids, exactly as the game stores them, of everything
-  in every realm that is not `debug`, hidden ones included; a dungeon's, a Hollow's, a house's and a variant's go to the land up their
-  `parent` chain (`landOf`). **After any change that adds, renames or reorders a find run `node tools/realm-stats.mjs`**; `tests/stats.test.js`
+  in every realm that is not `debug`, hidden ones included; a dungeon's, a Hollow's and a house's go to the land up their
+  `parent` chain, a variant's to its `variantOf` (`landOf`). **After any change that adds, renames or reorders a find run `node tools/realm-stats.mjs`**; `tests/stats.test.js`
   names the land and list that went stale. The tool reads `W.chests`, `W.thorns` and a dungeon's `c` chests (dungeons.md R9), `W.secrets`,
   `W.regions`, realm kind `hollow` and `PETALS`, and the lists later passes fill: `W.waystones` (`id`), `W.bottles` and `W.logs` (`key`),
   `W.acorns` and `W.vistas` (`id`, the save's whole key), `W.toolFinds` (`flag`). A new source of finds is a line in its `LISTS`.
   `completionV2(S, STATS, REALMS)` → `{ groups: [{ id, visited, rows, found, total, full }], game: { rows, … }, pct, done }`, a row
   `{ k, found, total, full }`. It counts only ids whose realm the save can get into (not `hidden`, or its `hiddenTill` holds, js/portals.js's rule), so a land needs nothing here
   to appear: its `hidden: false` and a fresh `stats.js` do it. Whole-game rows come from their own tables: `QUESTS` of kind `side` and `activity` (done is the
-  last step, an activity's top tier), `HEARTS` without a `step`, `plushieRows()`, `rematch.keys()`, the Bestiary's `entries(S)`, realms whose id is a Dream's key,
+  last step, an activity's top tier), `HEARTS` without a `step`, `plushieRows()`, `rematch.keys()`, the Bestiary's `entries(S)` (a guardian in `S.bosses` is done there too), realms whose id is a Dream's key,
   `STORY_BEATS` (a beacon or a stone counts once the realm it is earned in is out). `pct` counts distinct things: a row's `count(…, key)` gives two rows the same key
   for one deed. The tab draws a row from `ICON[k]` and the texts `ui.comp.<k>` and `ui.comp.<k>.d`; folds live in a `WeakMap` by save object. The tracker's percentage and Ask the
   Tree's "nothing" line read the same function. `tests/lib/finished-save.js` `finishSave(S)` does everything there is, for the unit tests and the smoke test.
@@ -2414,7 +2416,7 @@ a wave, the trench hop early and late, and the stair both ways; its map, solver 
 CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`; the
 matrix entries: `smoke look feel-basic save-migrate wp1 wp2 wp3` then, in a fresh page, `wp8 wp9 act1`; `wp4`-`wp7`;
 `story bosses species journal journal-layout`, with `journal-layout` once more at `INPAGE_VIEWPORT=390x844` and
-`INPAGE_QUERY='noassets=all'`; `realm:1/4` to `realm:4/4`; `tools dungeons:1/2`; `dungeons:2/2`; `act-home`; `collect` at `INPAGE_VIEWPORT=1920x1080`, then once more at `390x844`); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
+`INPAGE_QUERY='noassets=all'` and once at `INPAGE_VIEWPORT=667x375`; `realm:1/4` to `realm:4/4`; `tools dungeons:1/2`; `dungeons:2/2`; `act-home`; `collect` at `INPAGE_VIEWPORT=1920x1080`, then once more at `390x844`); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
 tables, save schema, the settings store, the dynamic-resolution controller against simulated displays, the service-worker
 registration and the PWA build checks), `tests/smoke.mjs` (headless Chromium with software WebGL, three boots: a New Game with
 the completion tracker on the pause menu and the map; Continue of a valid v2 save, migrated and its string backed up untouched

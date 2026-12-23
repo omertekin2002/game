@@ -328,9 +328,11 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
   otherwise a CSS two-page spread; on a phone (≤ 640 px) the card fills the screen. `{tabPrev}` / `{tabNext}` (R / V, pad
   LB / RB) or a click or tap switch tabs; `{tabPrev}` on the first tab goes back to the map card when the journal came
   from it. Up / down move the row, left / right move between the list and the detail's buttons, `{ok}` picks.
+  A detail too long for its page with no button on it is scrolled by left / right, and the hints then say so; Hoot's note
+  stands at the foot of the page while there is room under the text, else after it.
 - **Tabs today**: **Quests**, **Items**, **Bestiary**, **Lore** and **Completion**. A tab with nothing to show yet is
   hidden. Where the names do not fit beside the title (a small window, a phone) only the open tab keeps its own; the others
-  are their pictures.
+  are their pictures, closer together on the narrowest.
 - **Quests**: sections Main, Side (the errands sit here), Activities and Done. Today it lists **The Sneeze** (talk,
   seeds "(n of 3)", bloom), Clover's and Ribbit's errands with their counts and, after the ending, the activity
   **Sledding with Frostbun** (it starts by itself, with a line in the feed). A row's detail shows the current step
@@ -368,8 +370,9 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
   Benches, Tool finds, and at home Guardians and Errands. The whole game's: Story, Hearts (all Pip has, of all there are),
   Side stories, Activities (each at its top prize), Plushies, Rematches, Dreams, Bestiary, Bottles, Lamp Logs, Fish. A row
   of nothing is not shown, and neither is anything in a place the player cannot get into yet; a land Pip has not been to
-  says "Not yet visited" and counts all the same. The detail says what counts for a row, and of a land what is still to go,
-  never where. A full row or land has a ✓ as well as its green.
+  says "Not yet visited" and counts all the same. The detail says what counts for a row, and of a land how many of each kind are
+  still to go, never where; it is as large as the window lets it be and never cut off by the note. A land unfolded at the foot of
+  the list comes into view. A full row or land has a ✓ as well as its green.
 - **Ask the Tree**: every quest not done has the button in its detail. The first press drops a leaf card (a 0.8 s
   flutter, none with Motion comfort) with the nudge; the button then reads **Ask again**, and the second press adds the
   plain answer and drops the map marker on the step's target when it has one. It is free: nothing is counted or saved,
@@ -477,7 +480,8 @@ generated icons that each have a drawn fallback.
 - **The percentage** (S-074) is the whole game's, the same in every land: distinct things done of all there are in every
   realm that is out, rounded down, and 99 at most until every row of the Field Notes' Completion tab (§9.1) is full. So it
   can be short of 100 with all nine chips full, and it goes down when a new land opens. A thing that fills two rows counts once
-  (a heart chest, the keepsake bottle, a calmed guardian).
+  (a heart chest, the keepsake bottle, a calmed guardian). A guardian calmed before the Bestiary was there (an older save) is done
+  in both rows, though his Bestiary page stays "???" until Pip meets him again.
 - **Title and loading**: painted key art, a loading card with rotating tips, an ending card over its own art.
 - **Phones**: fixed layouts for landscape (first person) and portrait (third person, controls in a deck at the bottom),
   within the safe-area insets.

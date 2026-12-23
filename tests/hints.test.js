@@ -4,7 +4,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { CFG } from '../js/data.js';
 import { freshState, loadSave } from '../js/save.js';
-import { HINT_VOICES, askCtx, askHint, hintVoice, mainInReach, registerHintSource } from '../js/hints.js';
+import { HINT_VOICES, askCtx, askHint, emptiest, hintVoice, mainInReach, registerHintSource } from '../js/hints.js';
 import { addQuests, removeQuests } from '../js/quests.js';
 import { has, t } from '../js/text/index.js';
 import { finishSave } from './lib/finished-save.js';
@@ -154,6 +154,17 @@ describe('asking is free', () => {
     expect(ask(S, undefined, 1, askCtx(S, null, undefined, 1)).id).toBe('ui.ask.nothing.home');
     // asked from the gardens, whose one row is full: home, where the chest is
     expect(askCtx({ ...S, realm: { id: 'cloudbell', spawn: null }, visited: { ...S.visited, 'cloudbell:cloudbell': true } }, null, undefined, 1).land).toBe('home');
+  });
+  test('S-074: of two lands with things left to find, the emptier one', () => {
+    const g = (id, found, total) => ({ id, found, total, full: found >= total }), id = (...gs) => { const e = emptiest(gs); return e && e.id; };
+    expect([id(g('a', 5, 10), g('b', 1, 10)), id(g('b', 1, 10), g('a', 5, 10))]).toEqual(['b', 'b']);
+    expect(id(g('a', 3, 30), g('b', 2, 4), g('c', 4, 5))).toBe('a');   // by its share, not by what is left
+    expect(id(g('a', 1, 2), g('b', 0, 1), g('c', 9, 9))).toBe('b');
+    expect([id(g('a', 1, 2), g('b', 2, 4)), id(g('c', 9, 9)), id()]).toEqual(['a', null, null]);   // alike: the first
+    // standing in the gardens with nothing found there and half of home done: they are the emptiest, so no other land is named
+    const S = finishSave({ ...freshState(CFG.seed), introDone: true, ending: true });
+    delete S.chests.coin_3; delete S.visited['cloudbell:cloudbell']; S.realm = { id: 'cloudbell', spawn: null };
+    expect(askCtx(S, null, undefined, 1)).toMatchObject({ complete: false, land: undefined });
   });
   test('S-074: the "nothing" line names the emptiest land when it is another one', () => {
     const S = fixture('act1-bloomed');

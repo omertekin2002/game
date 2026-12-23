@@ -5,6 +5,7 @@
 import { completion, completionV2, COMPLETION_ROWS } from '../completion.js';
 import { REALMS } from '../realms/index.js';
 import { STATS } from '../realms/stats.js';
+import { t } from '../text/index.js';
 import { iconHtml } from './icons.js';
 import { esc } from './keys.js';
 
@@ -16,7 +17,7 @@ export function trackerHtml(W, S) {
     return `<span class="tchip${v.full ? ' full' : ''}" data-k="${r.k}" role="img" title="${esc(label)}" aria-label="${esc(label)}">`
       + `${iconHtml(r.icon, r.fb, 'tico')}<b>${v.found}/${v.total}</b>${v.full ? '<i class="tok" aria-hidden="true">✓</i>' : ''}</span>`;
   });
-  const all = `Completion: ${whole.pct}%${whole.done ? ', everything found' : '. The Field Notes list what is left'}`;
+  const all = t(whole.done ? 'ui.comp.chip.done' : 'ui.comp.chip', { n: whole.pct });
   chips.push(`<span class="tchip tpct${whole.done ? ' full' : ''}" data-k="pct" role="img" title="${esc(all)}" aria-label="${esc(all)}">`
     + `<b>${whole.done ? '★ ' : ''}${whole.pct}%</b></span>`);
   return chips.join('');

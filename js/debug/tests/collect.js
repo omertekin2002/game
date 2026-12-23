@@ -546,7 +546,7 @@ export default function register(suite) {
         t.eq(ui.journalEl.querySelector('.jmargin').textContent, text('hoot.margin.completion.1').slice(0, S.flags.ch7 ? 0 : undefined), 'Hoot has a word in the margin');
         t.eq(J.sel, 0, 'on the first heading');
         const left = [...ui.journalEl.querySelectorAll('.jcleft li')].map((e) => e.textContent.replace(/^[^A-Za-z]+/, ''));
-        t.eq(left.join('|'), 'Chests11 to go|Keepsakes2 to go|Vistas3 to go|Errands1 to go', 'whose page says what is left', left);
+        t.eq([ui.journalEl.querySelector('.jctogo').textContent, ...left].join('|'), 'Still to go|Chests11|Keepsakes2|Vistas3|Errands1', 'whose page says what is left', left);
         D.press('interact', 0); t.frames(1);
         r = readTab(ui);
         t.ok(!r.groups[0].open && !Object.keys(r.groups[0].rows).length && J.sel === 0, '{ok} on the heading folds it', r.groups[0]);
@@ -574,6 +574,29 @@ export default function register(suite) {
         load(t, JSON.parse(before));
         t.eq(openTab(t).groups.map((g) => g.open).join(), 'true,false,true', 'after a load everything is as at first');
       } finally { input.setDevice('keyboard'); if (ui.menu) ui.closeMenu(true); t.frames(1); }
+    }],
+
+    ['the Completion tab: a group unfolded at the foot of the list comes into view, as much of it as there is room for', async (t) => {
+      const { game, D } = t, { ui } = game, J = ui.journal, L = J.listEl;
+      await ch7(t);
+      const shown = () => { const l = box(L); return [...L.querySelectorAll('.jrow')].filter((e) => { const b = box(e); return b.top >= l.top - 1 && b.bottom <= l.bottom + 1; }).map((e) => e.dataset.k || e.dataset.g); };
+      try {
+        openTab(t);
+        for (const [high, want] of [[230, ['cloudbell', 'regions']], [560, ['game', 'story', 'hearts', 'activities', 'plushies', 'rematches', 'bestiary', 'bottles']], [230, ['game', 'story', 'hearts']]]) {
+          L.style.cssText = `height:${high}px;max-height:none;align-self:start`;
+          const h = want[0];
+          if (readTab(ui).groups.find((g) => g.id === h).open) { heading(ui, h).click(); t.frames(1); }
+          const i = J.rows.findIndex((r) => !r.row && r.group.id === h);
+          J.select(0); t.frames(1);
+          while (J.sel !== i) { D.press('down', 0); t.frames(1); }
+          t.eq(shown().at(-1), h, `${h}: its heading is the last line of the ${high} px list`);
+          D.press('interact', 0); t.frames(1);
+          const now = shown();
+          t.ok(want.every((k) => now.includes(k)) && J.sel === i, `${h}: {ok} unfolds it and its rows are there to see`, now);
+          D.press('interact', 0); t.frames(1);
+          t.ok(shown().includes(h), `${h}: folded again, the heading is still in view`, shown());
+        }
+      } finally { L.style.cssText = ''; if (ui.menu) ui.closeMenu(true); t.frames(1); }
     }],
 
     ['the Completion tab by touch: a tap on the tab, a heading and a row, each with nothing over it; every row has its picture', async (t) => {

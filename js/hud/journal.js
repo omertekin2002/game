@@ -23,9 +23,9 @@
 //    picks (the list → the first button; a button → presses it); {back}, Esc, the journal key and pad Start close
 //    (UI.menuInput); {tabPrev} / {tabNext} switch tabs, and {tabPrev} on the first tab goes back to the map card when
 //    the journal was opened from it. Mouse: hover selects, click picks; touch taps tabs, rows and buttons, and the list
-//    scrolls natively.
+//    scrolls natively. A detail too long for its page with no button on it is scrolled by left / right, and the hints say so.
 //  Hoot's margin note: the tab's margin(row, S) when it has one to give, else t('hoot.margin.<tab>.<act>') (js/cond.js act); none
-//    when that id is missing.
+//    when that id is missing. It stands at the page's foot while the detail fits above it, else it follows the detail's text (fitPage).
 //  Ask the Tree (S-038b, js/hints.js): every quest row that is not done has the button. The first press drops a leaf card
 //    (.jask: the voice's portrait and name, its `pre` line, the nudge; a 0.8 s flutter-down skipped under #ui.calm) and
 //    the button reads Ask again; the second shows the answer too and drops the map marker on the step's target (when it
@@ -160,7 +160,7 @@ export class Journal {
     this.tabsEl = card.querySelector('.jtabs'); this.listEl = card.querySelector('.jlist');
     this.detEl = card.querySelector('.jdbody'); this.marginEl = card.querySelector('.jmargin'); this.footEl = card.querySelector('.fkeys');
     card.querySelector('h2').textContent = t('ui.journal.title');
-    this.tab = 'quests'; this.sel = 0; this.f = -1; this.rows = []; this.btns = []; this.open = false; this.from = 'play';
+    this.tab = 'quests'; this.sel = 0; this.f = -1; this.rows = []; this.btns = []; this.open = false; this.from = 'play'; this.long = false;
     this.tabsEl.addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b && b.dataset.t !== this.tab) { this.setTab(b.dataset.t); uiSfx('uiTab'); } });
     // hover selects only when the pointer really moved (rows re-rendered under a resting cursor get synthetic events)
     this.listEl.addEventListener('mousemove', (e) => {
@@ -218,13 +218,32 @@ export class Journal {
     this.foot();
   }
   hide() { this.open = false; }
-  /** the tab strip in the room there is: when the labels do not fit beside the title (on a phone, across the card), only the
-   *  open tab keeps its own and the others are their icons (.jtight). Measured, so a card at any width takes any number of tabs */
+  /** the tab strip in the room there is: beside the title, or across the card under it on an upright phone. When the labels do
+   *  not fit only the open tab keeps its own and the others are their icons (.jtight); then the tabs stand closer (.jclose), and
+   *  last the open one is its icon too (.jbare). Measured with the longest name open, so the strip is the same on every tab */
   fitTabs() {
-    const el = this.tabsEl, head = el.parentNode, h2 = head.querySelector('h2');
-    el.classList.remove('jtight');
+    const el = this.tabsEl, head = el.parentNode, h2 = head.querySelector('h2'), tabs = [...el.children];
+    const steps = ['jtight', 'jclose', 'jbare'], beside = innerWidth > 640 || innerWidth > innerHeight;
+    el.classList.remove(...steps);
     if (!this.open || !el.offsetWidth) return;
-    el.classList.toggle('jtight', el.offsetWidth > head.clientWidth || (innerWidth > 640 && el.offsetTop >= h2.offsetTop + h2.offsetHeight));
+    const name = (b) => b.lastElementChild.offsetWidth, long = tabs.reduce((a, b) => (name(b) > name(a) ? b : a));
+    const show = (on) => tabs.forEach((b) => b.classList.toggle('on', on(b)));
+    show((b) => b === long);
+    for (const c of steps) {
+      if (el.offsetWidth <= head.clientWidth && !(beside && el.offsetTop >= h2.offsetTop + h2.offsetHeight)) break;
+      el.classList.add(c);
+    }
+    show((b) => b.dataset.t === this.tab);
+    this.fitPage();
+  }
+  /** the detail in the room there is: Hoot's note stands at the page's foot, unless the text then runs under it: it follows
+   *  the text instead. `long`: the page still does not fit and has nothing to press, so left / right scroll it (input) */
+  fitPage() {
+    const d = this.detEl, over = () => d.scrollHeight > d.clientHeight + 1, was = this.long;
+    if (d.nextSibling !== this.marginEl) d.after(this.marginEl);
+    if (over()) d.append(this.marginEl);
+    this.long = !this.btns.length && over();
+    if (was !== this.long) this.foot();
   }
   get def() { return TABS.find((d) => d.id === this.tab) || null; }
   setTab(id) {
@@ -248,6 +267,7 @@ export class Journal {
     const moved = i !== this.sel;
     this.sel = i;
     const d = this.def, r = this.rows[i];
+    this.detEl.after(this.marginEl);
     this.detEl.innerHTML = '';
     if (moved) this.detEl.scrollTop = 0;
     if (d && r) d.select(r, this.detEl, this.S, this);
@@ -256,6 +276,7 @@ export class Journal {
     this.btns = [...this.detEl.querySelectorAll('button.btn')];
     if (this.f >= this.btns.length) this.f = this.btns.length - 1;
     this.mark();
+    this.fitPage();
     const row = this.listEl.querySelector(`.jrow[data-i="${i}"]`);
     if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
   }
@@ -264,9 +285,9 @@ export class Journal {
     this.btns.forEach((b, i) => b.classList.toggle('sel', i === this.f));
   }
   foot() {
-    const dev = deviceKind();
-    this.footEl.innerHTML = fmtKeys(dev === 'touch' ? '' : dev === 'pad' ? '↑↓ choose · ◂▸ buttons · {ok} pick · {tabPrev} {tabNext} tabs · {back} close'
-      : '↑↓ choose · ←→ buttons · {ok} pick · {tabPrev} {tabNext} tabs · {journal} close', { html: true });
+    const dev = deviceKind(), side = this.long ? 'scroll' : 'buttons';
+    this.footEl.innerHTML = fmtKeys(dev === 'touch' ? '' : dev === 'pad' ? `↑↓ choose · ◂▸ ${side} · {ok} pick · {tabPrev} {tabNext} tabs · {back} close`
+      : `↑↓ choose · ←→ ${side} · {ok} pick · {tabPrev} {tabNext} tabs · {journal} close`, { html: true });
   }
   /** one frame of menu input → 'close' (back, the journal key: UI closes it), 'map' ({tabPrev} on the first tab, opened
    *  from the map card) or null */
@@ -285,6 +306,7 @@ export class Journal {
     if (o.x) {
       const f = Math.max(-1, Math.min(this.btns.length - 1, this.f + o.x));
       if (f !== this.f) { this.f = f; this.mark(); uiSfx('uiMove'); }
+      if (this.long) this.detEl.scrollTop += o.x * 60;
     }
     if (o.ok) {
       if (this.f < 0) {

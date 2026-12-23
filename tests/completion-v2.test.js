@@ -3,9 +3,11 @@
 // rows tests/completion.test.js. The boss defs come from js/boss/defs.js, which loads the boss modules (Three.js), so the globals
 // they read are stubbed as tests/bestiary.test.js does.
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
-import { completionV2, landOf, STORY_BEATS } from '../js/completion.js';
+import { completionV2, landOf, openIds, STORY_BEATS } from '../js/completion.js';
 import { HEARTS, PETALS } from '../js/content/collect.js';
+import { readFileSync } from 'node:fs';
 import { CFG, ENEMY } from '../js/data.js';
+import { BOSS_DEFS } from '../js/boss/rules.js';
 import { addQuests, removeQuests } from '../js/quests.js';
 import { REALMS } from '../js/realms/index.js';
 import { STATS } from '../js/realms/stats.js';
@@ -21,7 +23,7 @@ beforeAll(async () => {
   await import('../js/boss/defs.js');
 });
 afterAll(() => { for (const [n, d] of before) { if (d) Object.defineProperty(globalThis, n, d); else delete globalThis[n]; } });
-afterEach(() => removeQuests(['ss-99', 'ss-98']));   // the planted stories
+afterEach(() => { removeQuests(['ss-99', 'ss-98']); delete BOSS_DEFS[HONK]; delete ENEMY.gull; });   // what a test planted
 
 const fresh = () => freshState(CFG.seed), of = (S, stats = STATS, realms = REALMS) => completionV2(S, stats, realms);
 const counts = (g) => Object.fromEntries(g.rows.map((r) => [r.k, [r.found, r.total]]));
@@ -35,6 +37,11 @@ const withDusk = (hidden, tower = hidden) => ({ ...REALMS,
   lamplighters_tower: { id: 'lamplighters_tower', name: 'The Tower', kind: 'dungeon', parent: 'duskwick', hidden: tower },
   hollow_duskwick_1: { id: 'hollow_duskwick_1', name: 'A Hollow', kind: 'hollow', parent: 'duskwick', hidden } });
 const STATS2 = { ...STATS, duskwick: DUSK };
+const HONK = 'lamplighters_tower:honk';
+/** a boss with all a boss can bring, in the Tower */
+const plantHonk = () => { BOSS_DEFS[HONK] = { id: HONK, realm: 'lamplighters_tower', name: 'Honk', model: 'boss_crab', bestiary: { card: 'card_honk' }, plushie: { desc: '', got: '' }, rematch: { hpK: 1, enrage: 1, gems: 1 } }; };
+/** the totals of the rows `ks` of the whole game */
+const totals = (c, ks) => Object.fromEntries(ks.map((k) => [k, (rowOf(c.game, k) || { total: 0 }).total]));
 
 describe('the land groups and the whole-game rows', () => {
   test('a new game: home and Cloudbell, nothing found, the shipped totals', () => {
@@ -101,6 +108,27 @@ describe('hidden until whole', () => {
     expect(chests()).toBe(n + STATS.home.chests.filter((id) => id.startsWith('under_roots:')).length);
     expect(chests()).toBeGreaterThan(n);
   });
+  test('a boss, a creature and a Dream wait for their realm: 100 % is never out of reach', () => {
+    const KS = ['plushies', 'rematches', 'bestiary', 'dreams'], now = totals(of(fresh()), KS), S = finishSave(fresh());
+    plantHonk();
+    ENEMY.gull = { name: 'Gull', realm: 'duskwick' };
+    const realms = (land, tower) => ({ ...withDusk(land, tower), dream_honk: { id: 'dream_honk', kind: 'dungeon', parent: 'duskwick', hidden: tower } });
+    const more = (land, tower) => { const c = totals(of(fresh(), STATS, realms(land, tower)), KS); return KS.map((k) => c[k] - now[k]); };
+    expect(more(true, true)).toEqual([0, 0, 0, 0]);
+    expect(of(S, STATS, realms(true, true))).toMatchObject({ pct: 100, done: true });
+    expect(more(false, true)).toEqual([0, 0, 1, 0]);    // the land is out: its creature; the Tower's boss and the Dream not yet
+    expect(more(true, false)).toEqual([0, 0, 0, 0]);    // a dungeon that is out, under a land that is not, is out of reach
+    expect(more(false, false)).toEqual([1, 1, 2, 1]);
+    expect(of(S, STATS, realms(false, false)).done).toBe(false);
+  });
+  test('a dungeon that is out counts nothing under a land that is not: its chests, its bottles, its beat of the story', () => {
+    const S = fresh(); S.flags['beacon:duskwick'] = 4;
+    // (as if the Tower's finds had a list of their own: a list goes by the realm in the id)
+    const stats = { ...STATS, home: { ...STATS.home, logs: ['lamplighters_tower:1'] } };
+    expect(of(S, stats, withDusk(true, false))).toEqual(of(fresh()));
+    expect(rowOf(of(S, stats, withDusk(false, false)).game, 'logs').total).toBe(1);
+    expect(openIds(S, STATS2, withDusk(true, false), 'chests')).toEqual(openIds(S, STATS, REALMS, 'chests'));
+  });
   test('a beat of the story counts once the realm it is earned in is out', () => {
     const S = fresh(); S.flags['beacon:duskwick'] = 4;
     expect(rowOf(of(S, STATS2, withDusk(false, true)).game, 'story')).toMatchObject({ found: 0, total: 3 });
@@ -112,6 +140,15 @@ describe('hidden until whole', () => {
   test('landOf: a dungeon, a house and a Hollow belong to the land above them', () => {
     const R = { ...withDusk(false), dream_deep: { kind: 'dungeon', parent: 'lamplighters_tower' } };
     expect(['home', 'cloudbell', 'under_roots', 'nook', 'duskwick', 'hollow_duskwick_1', 'dream_deep', 'nowhere'].map((id) => landOf(R, id))).toEqual(['home', 'cloudbell', 'home', 'home', 'duskwick', 'duskwick', 'duskwick', 'nowhere']);
+  });
+  test('landOf: a variant belongs to the land it shows in another light, not to the one its way in is in', () => {
+    // the Remembered Isle as its step has it (steps/M21-M23.md S-188), with a house of its own
+    const R = { ...REALMS, rootdeep: { id: 'rootdeep', kind: 'cavern', parent: null, hidden: false }, remembered: { id: 'remembered', kind: 'variant', variantOf: 'home', parent: 'rootdeep', hidden: false },
+      old_mill: { kind: 'interior', parent: 'remembered' }, night: { kind: 'variant', variantOf: 'home' } };
+    expect(['rootdeep', 'remembered', 'old_mill', 'night'].map((id) => landOf(R, id))).toEqual(['rootdeep', 'home', 'home', 'home']);
+    const S = fresh(); S.realm = { id: 'remembered', spawn: null };
+    const stats = { ...STATS, home: { ...STATS.home, acorns: ['remembered:a1'] }, rootdeep: EMPTY }, c = of(S, stats, R);
+    expect([land(c, 'home').visited, land(c, 'rootdeep').visited, rowOf(land(c, 'home'), 'acorns').total]).toEqual([true, false, 1]);
   });
 });
 
@@ -145,7 +182,7 @@ describe('the percentage', () => {
     for (const id of [...STATS.home.regions, ...STATS.cloudbell.regions]) drop(id, 'regions', (S) => { delete S.visited[id]; });
     for (const id of ['woods', 'peaks', 'shores']) {
       drop(id, 'guardians', (S) => { delete S.bosses[id]; }); drop(id, 'story', (S) => { S.seeds[id] = 1; });
-      drop(id, 'plushies', (S) => { delete S.plushies[id]; }); drop(id, 'rematches', (S) => { delete S.rematches[id]; }); drop(id, 'bestiary', (S) => { S.bestiary[id] = 0; });
+      drop(id, 'plushies', (S) => { delete S.plushies[id]; }); drop(id, 'rematches', (S) => { delete S.rematches[id]; });
     }
     for (const id of Object.keys(ENEMY).filter((k) => ENEMY[k].realm === 'home' && !ENEMY[k].from)) drop(id, 'bestiary', (S) => { S.bestiary[id] = 0; });
     drop('clover', 'errands', (S) => { S.errands.clover = 1; }); drop('heart', 'hearts', (S) => { S.maxHp -= 2; });
@@ -174,6 +211,25 @@ describe('the percentage', () => {
     expect(pct((S) => { S.secrets.bottle = true; S.collect.bottle['home:12'] = true; })).toBe(one(1));
     expect(pct((S) => { S.bosses.woods = true; S.bestiary.woods = 1; })).toBe(one(1));
     expect(pct((S) => { S.maxHp += 2; })).toBe(one(1));   // Miso's heart: no chest opened for it
+  });
+  test('guardians calmed before the Bestiary shipped are done in both rows: a finished v6 save can come to 100 %', () => {
+    const v6 = JSON.parse(readFileSync(new URL('./fixtures/saves/v6-bloomed.json', import.meta.url), 'utf8')), S = loadSave(v6, CFG.seed);
+    expect([Object.keys(S.bosses).sort(), S.bestiary]).toEqual([['peaks', 'shores', 'woods'], {}]);
+    let c = of(S);
+    expect([rowOf(land(c, 'home'), 'guardians'), rowOf(c.game, 'bestiary')]).toMatchObject([{ found: 3, total: 3 }, { found: 3, total: 9 }]);
+    // all that is new since then done, and no guardian met a second time but for his rematch
+    const F = finishSave(fresh());
+    for (const k of ['chests', 'secrets', 'visited', 'travel', 'flags', 'collect', 'errands', 'quests', 'plushies', 'rematches', 'seeds', 'maxHp']) S[k] = F[k];
+    for (const e of Object.keys(F.bestiary)) if (!S.bosses[e]) S.bestiary[e] = 1;
+    c = of(S);
+    expect([rowOf(c.game, 'bestiary').full, c.pct, c.done]).toEqual([true, 100, true]);
+    // seen again and not calmed again: still done. One never calmed, only seen, is not
+    S.bestiary.woods = 0;
+    expect(of(S).done).toBe(true);
+    for (const id of ['woods', 'peaks', 'shores']) {
+      const T = structuredClone(S); delete T.bosses[id]; T.bestiary[id] = 0;
+      expect([rowOf(land(of(T), 'home'), 'guardians').found, rowOf(of(T).game, 'bestiary').found, of(T).done]).toEqual([2, 8, false]);
+    }
   });
   test('the keepsake bottle is Bottle 12 the moment it is opened, before the next load marks it', () => {
     const S = fresh(); S.secrets.bottle = true;

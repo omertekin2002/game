@@ -8,9 +8,11 @@
 //            tab selects a tool and equips it (S-037b); the Lore tab lists the keepsakes found, the myth instalments heard
 //            and the three handovers, and Watch again replays each with the save deep-equal (S-038a); Ask the Tree drops the
 //            leaf card with a nudge, then the answer, and changes no save and no HUD marker (S-038b); the Bestiary counts
-//            sightings and poofs (S-046); closing leaves no menu, the world running, and the closing press never swings.
+//            sightings and poofs (S-046); a page too long for the book with no button on it is scrolled by left and right, Hoot's note
+//            after its text (S-074); closing leaves no menu, the world running, and the closing press never swings.
 //   journal-layout  what depends on the viewport or the art: the tab icons from icons_journal (or the glyphs), the HUD audit
-//            with the journal open (the card's size, the list over the detail on a phone, the tab strip beside the title),
+//            with the journal open (the card's size, the list over the detail on a phone, the tab strip beside the title), every
+//            page of the Completion tab whole, whatever is chosen (S-074; run on a sideways phone too, 667x375),
 //            touch: Notes among the top buttons with the audit clean, the letter frame's 4.5:1 contrast and the audit with a
 //            keepsake open, and the bestiary's painted card (or the cream disc).
 import { Assets } from '../../assets.js';
@@ -21,6 +23,8 @@ import { fmtKeys } from '../../hud/keys.js';
 import { forgetAsked } from '../../hud/journal.js';
 import { addQuests, removeQuests, start as startQuest } from '../../quests.js';
 import { SECRETS } from '../../data.js';
+import { REALMS } from '../../realms/index.js';
+import { STATS } from '../../realms/stats.js';
 import { t as text } from '../../text/index.js';
 
 /** a save fixture by name (fetched from the served repo) → a fresh copy */
@@ -617,6 +621,34 @@ export default function register(suite) {
         t.eq(r.rows.find((x) => x.key === 'woods').title, '???', 'Grumble Shroom, beaten before the Bestiary, waits to be met again');
       } finally { if (ui.menu) ui.closeMenu(true); t.frames(1); }
     }],
+    ['a page too long for the book: Hoot\'s note follows its text, and with nothing to press left and right scroll it (S-074)', async (t) => {
+      const { game, ui, D } = t;
+      load(t, await fixture('act1-fresh'));
+      const S = game.S, j = J(ui), C = j.card, note = () => (j.marginEl.parentNode === j.detEl ? 'after the text' : 'at the foot'), foot = () => j.footEl.textContent;
+      S.bestiary = { slime: 1 };
+      try {
+        C.style.maxHeight = 'none'; C.style.height = '1000px';
+        openBest(t, 'slime'); j.fitTabs();
+        t.ok(note() === 'at the foot' && !j.long && /buttons/.test(foot()), 'a tall book: the page fits over the note', [note(), foot()]);
+        D.press('right', 0); t.frames(1);
+        t.eq(j.detEl.scrollTop, 0, 'and right does nothing');
+        C.style.height = '380px'; j.fitTabs();
+        const last = () => j.detEl.getBoundingClientRect().bottom - j.marginEl.getBoundingClientRect().bottom;
+        t.ok(note() === 'after the text' && last() < -20, 'a short one: the note is under the text, out of sight', last());
+        t.ok(/scroll/.test(foot()) && !/buttons/.test(foot()), 'and the hints say how to get there', foot());
+        for (let i = 0; i < 12; i++) { D.press('right', 0); t.frames(1); }
+        t.ok(last() >= -1, 'right, to its end', last());
+        for (let i = 0; i < 12; i++) { D.press('left', 0); t.frames(1); }
+        t.eq(j.detEl.scrollTop, 0, 'left, back to the top');
+        D.press('right', 0); t.frames(1); D.press('down', 0); t.frames(1);
+        t.eq(j.detEl.scrollTop, 0, 'the next row starts at its top');
+        j.setTab('quests'); t.frames(1);
+        t.ok(/buttons/.test(foot()), 'a page with buttons: left and right are theirs', foot());
+        const at = j.detEl.scrollTop;
+        D.press('right', 0); t.frames(1);
+        t.ok(j.f === 0 && j.detEl.scrollTop === at, 'right goes to the first', j.f);
+      } finally { C.style.height = C.style.maxHeight = ''; if (ui.menu) ui.closeMenu(true); S.bestiary = {}; t.frames(1); }
+    }],
     ['closing: no menu, the world runs again, and the closing press never swings', async (t) => {
       const { game, ui, D } = t;
       load(t, await fixture('act1-fresh'));
@@ -692,16 +724,22 @@ export default function register(suite) {
       const L = ui.journalEl.querySelector('.jlist').getBoundingClientRect(), Dt = ui.journalEl.querySelector('.jdetail').getBoundingClientRect();
       if (W <= 640) t.ok(L.bottom <= Dt.top + 1 && L.height <= H * 0.4 + 1, 'the list sits over the detail, at most 40 % high', [L.top, L.bottom, Dt.top, H]);
       else t.ok(L.right <= Dt.left + 1, 'the list page left of the detail page', [L.right, Dt.left]);
-      // S-046, S-074: the tabs sit beside the title (a wrapped strip steals the detail page's height), on a phone under it; whichever is
-      // open, the strip stays on the card, and the open tab has its name
-      const strip = ui.journalEl.querySelector('.jtabs'), head = strip.parentNode.getBoundingClientRect();
-      for (const d of ['quests', 'completion']) {
-        J(ui).setTab(d); t.frames(1);
-        const h2 = ui.journalEl.querySelector('.jhead h2').getBoundingClientRect(), tb = strip.getBoundingClientRect(), on = strip.querySelector('.jtab.on > span:not(.ico)');
-        if (W > 640) t.ok(tb.left >= h2.right && tb.top < h2.bottom, d + ': the tab strip shares the title\'s line', [h2.right, h2.bottom, tb.left, tb.top]);
-        t.ok(tb.left >= head.left - 0.5 && tb.right <= head.right + 0.5, d + ': the strip is on the card', [head.left, head.right, tb.left, tb.right]);
-        t.ok(on && on.offsetWidth > 20, d + ': the open tab shows its name', on && on.offsetWidth);
-      }
+      // S-046, S-074: the tabs sit beside the title (a wrapped strip steals the detail page's height), on an upright phone under it;
+      // whichever is open, the strip stays on the card, and the open tab has its name. The narrowest upright phone too
+      const strip = ui.journalEl.querySelector('.jtabs'), C = ui.journalEl.querySelector('.card');
+      try {
+        for (const width of W <= 640 && H > W ? ['', '320px'] : ['']) {
+          C.style.width = width; J(ui).fitTabs();
+          const head = strip.parentNode.getBoundingClientRect();
+          for (const { id } of J(ui).tabs) {
+            J(ui).setTab(id); t.frames(1);
+            const d = id + (width && ' at ' + width), h2 = ui.journalEl.querySelector('.jhead h2').getBoundingClientRect(), tb = strip.getBoundingClientRect(), on = strip.querySelector('.jtab.on > span:not(.ico)');
+            if (W > 640 || W > H) t.ok(tb.left >= h2.right && tb.top < h2.bottom, d + ': the tab strip shares the title\'s line', [h2.right, h2.bottom, tb.left, tb.top]);
+            t.ok(tb.left >= head.left - 0.5 && tb.right <= head.right + 0.5, d + ': the strip is on the card', [head.left, head.right, tb.left, tb.right]);
+            t.ok(on && on.offsetWidth > 20 && on.getBoundingClientRect().right < tb.right, d + ': the open tab shows its name', on && on.offsetWidth);
+          }
+        }
+      } finally { C.style.width = ''; J(ui).fitTabs(); }
       J(ui).setTab('quests'); t.frames(1);
       ui.closeMenu(true); t.frames(1);
       ui.openPause(); ui.onPauseChoice(4); t.frames(1); await A('journal-pause');
@@ -709,6 +747,48 @@ export default function register(suite) {
       const total = out.reduce((s, x) => s + x[1], 0);
       if (total) t.note('list', out.filter((x) => x[1]));
       t.eq(total, 0, 'forbidden overlaps');
+    }],
+    ['the Completion pages: whatever is chosen, its text and what is to go stand whole on the page, and no name is cut (S-074)', async (t) => {
+      const { game, ui } = t, j = J(ui), D = j.detEl, q = (e) => e.getBoundingClientRect(), cut = (e) => e.scrollWidth > e.clientWidth + 1;
+      const low = (e) => { const R = document.createRange(); R.selectNodeContents(e); return Math.max(...[...R.getClientRects()].map((r) => r.bottom)); };
+      /** every page of the save in play → what is wrong; `room`: each has to fit (else one that scrolls will do) */
+      const look = (what, room = true) => {
+        const out = [];
+        if (ui.menu) ui.closeMenu(true);
+        t.D.press('journal', 0); t.frames(2); j.setTab('completion');
+        for (const h of j.listEl.querySelectorAll('.jcgroup[aria-expanded="false"]')) j.listEl.querySelector(`[data-g="${h.dataset.g}"]`).click();
+        for (const e of j.listEl.querySelectorAll('.jtt')) if (cut(e) || q(e).right > q(e.closest('.jrow').querySelector('.jcn')).left + 0.5) out.push([what, 'the list', e.textContent]);
+        for (let i = 0; i < j.rows.length; i++) {
+          j.select(i);
+          const r = j.rows[i], name = r.row ? r.row.k : r.group.id, text = [...D.querySelectorAll('.jdt, .jstat, .jstep, .jcleft li > span:not(.ico)')], over = Math.max(...text.map(low)) - q(D).bottom;
+          if (text.length < 2 || !!r.row !== !!D.querySelector('.jstep') || (!r.row && !r.group.full) !== !!D.querySelector('.jcleft li')) out.push([what, name, 'is not all there']);
+          if (over > 1 && (room || !j.long)) out.push([what, name, 'runs off the page', Math.round(over)]);
+          for (const e of text) if (cut(e)) out.push([what, name, 'cut', e.textContent]);
+          for (const e of D.querySelectorAll('.ico')) if (!q(e).width || (e.classList.contains('noimg') && !e.querySelector('.ifb').textContent)) out.push([what, name, 'no picture']);
+        }
+        return out;
+      };
+      const home = STATS.home, was = { ...home };
+      try {
+        load(t, await fixture('act1-fresh'));
+        t.eq(JSON.stringify(look('a new game')), '[]', 'a new game, where every row has something to go');
+        t.ok(j.rows.length > 12, 'all of it was looked at', j.rows.length);
+        load(t, { ...(await fixture('v8-ch7')), realm: { id: 'home', spawn: null }, px: null, pz: null });
+        (await import(new URL('../../../tests/lib/finished-save.js', import.meta.url).href)).finishSave(game.S);
+        t.eq(JSON.stringify(look('all found')), '[]', 'a finished one, with a tick in every heading');
+        t.ok(j.rows.every((r) => (r.row || r.group).full), 'it is finished');
+        // the kinds of find that later steps bring: each row has its picture, its name and its text; a page may have to scroll
+        load(t, await fixture('act1-fresh'));
+        Object.assign(home, { acorns: ['home:a1'], hollows: ['hollow_home_1'], benches: ['bench:home:b1'], toolFinds: ['gate:home:test'], logs: ['home:14'], fish: ['fish:minnow'] });
+        REALMS.dream_test = { id: 'dream_test', name: 'Test Dream', kind: 'dungeon', parent: 'home', hidden: false };
+        addQuests([{ id: 'ss-99', n: 152, kind: 'side', title: 'qt.errand-ribbit.title', steps: [{ id: 'a', text: 'ui.comp.side' }] }]);
+        t.eq(JSON.stringify(look('everything', false)), '[]', 'with a find of every kind');
+        t.eq(['home', 'game'].map((id) => j.rows.filter((r) => r.row && r.group.id === id).length).join(), '10,11', 'every row there will be');
+      } finally {
+        for (const k of Object.keys(home)) if (!Object.hasOwn(was, k)) delete home[k];
+        Object.assign(home, was); delete REALMS.dream_test; removeQuests(['ss-99']);
+        if (ui.menu) ui.closeMenu(true); t.frames(1);
+      }
     }],
     ['touch: Notes sits in the top buttons, the HUD audit stays clean with the touch controls, and a tap opens it', async (t) => {
       const { ui, input } = t;

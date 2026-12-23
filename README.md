@@ -236,7 +236,7 @@ screenshot to `test-results/` (the PWA test builds its site into `test-results/p
 (`.github/workflows/ci.yml`) runs 15 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
 only): `unit`, `e2e` (`smoke`, `opening` and `skyride`), `pwa`, `playthrough`, and 11 grouped `inpage` jobs (`core-wp1-wp3-wp8-wp9-act1`
 in two pages, `wp4-wp7`, `story-bosses-species-journal` plus `journal-layout` once more at `390x844` with
-`?noassets=all`, `realm` in four shards, `tools` with `dungeons` in two shards, `act-home`, and `collect` at `1920x1080` and `390x844`); heavy suites stay out of CI. The push of a PR's merge commit to `main` runs only `unit`
+`?noassets=all` and at `667x375`, `realm` in four shards, `tools` with `dungeons` in two shards, `act-home`, and `collect` at `1920x1080` and `390x844`); heavy suites stay out of CI. The push of a PR's merge commit to `main` runs only `unit`
 (the PR's run covered the merge); Playwright's Chromium is cached between runs.
 
 Chapters (`tests/chapter.mjs`, S-030): each chapter is a spec in `tests/fixtures/chapters/<id>.json` (`id`, `start` (a

@@ -67,12 +67,14 @@ export function mainInReach(S, realm = 'home', ctx = {}) {
   return null;
 }
 
+/** of the groups given (completionV2's), the emptiest that is not full, or null: the first of two alike */
+export const emptiest = (groups) => groups.filter((g) => !g.full).reduce((a, b) => (a && a.found / a.total <= b.found / b.total ? a : b), null);
+
 /** the ctx the game asks with for save S in world W (see the header) */
 export function askCtx(S, W, questId, level) {
   const realm = (S && S.realm && typeof S.realm.id === 'string' && S.realm.id) || 'home';
-  const c = completionV2(S, STATS, REALMS), been = c.groups.filter((g) => g.visited), left = been.filter((g) => !g.full);
-  const land = left.length ? left.reduce((a, b) => (b.found / b.total < a.found / a.total ? b : a)).id : undefined;
-  return { questId, level, realm, complete: been.length > 0 && !left.length && c.game.full, land: land === landOf(REALMS, realm) ? undefined : land };
+  const c = completionV2(S, STATS, REALMS), been = c.groups.filter((g) => g.visited), left = emptiest(been), here = landOf(REALMS, realm);
+  return { questId, level, realm, complete: been.length > 0 && !left && c.game.full, land: left && left.id !== here ? left.id : undefined };
 }
 
 /** Ask the Tree (see the header) */

@@ -1936,3 +1936,8 @@ CANON left these open; this file decides them. A later writer who needs a differ
     (Guardians and Bestiary). An activity is full when its quest is done, whose last step is the top tier. Ask the Tree's "all yours"
     now wants every row of the lands Pip has been to and of the whole game, in whatever realm he asks; short of that it names the
     emptiest of those lands. The tab strip shows only the open tab's name where five names do not fit beside the title (1280 × 720, phones).
+    After its reviews (2026-12-23): a guardian in `S.bosses` is done in the Bestiary row as well, whenever he was calmed. Older saves have an
+    empty `S.bestiary`, and 100 % would else need three rematches won a second time. The save is not touched: the Bestiary tab still says "???" of him
+    until Pip meets him again, as S-046 decided. A variant's finds go to its `variantOf` and not up its `parent`: the Remembered Isle hangs from the
+    Rootdeep and counts for home. A land's page lists how many are still to go in two columns, and pictures and text go by the size of the card,
+    so nothing on a Completion page is cut from 1024 × 768 up or on a phone from 360 px; on a smaller phone a page scrolls under the finger.

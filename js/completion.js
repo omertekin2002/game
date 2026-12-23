@@ -70,9 +70,11 @@ export function completion(W, S) {
  *  for the land they hang from */
 const LAND_KINDS = new Set(['overworld', 'cavern', 'sea', 'floating', 'sky']);
 const realmAt = (REALMS, id) => (Object.hasOwn(REALMS, id) ? REALMS[id] : null);
-/** the land realm `id` belongs to: itself, or up its `parent` chain (an unknown realm: itself) */
+/** the realm that realm R is a part of: a variant's is the land it shows in another light, wherever its way in is */
+const partOf = (R) => (R.kind === 'variant' && R.variantOf) || R.parent;
+/** the land realm `id` belongs to: itself, or up the chain of what it is a part of (an unknown realm: itself) */
 export function landOf(REALMS, id) {
-  for (let R = realmAt(REALMS, id); R && !LAND_KINDS.has(R.kind) && realmAt(REALMS, R.parent); R = realmAt(REALMS, id)) id = R.parent;
+  for (let R = realmAt(REALMS, id); R && !LAND_KINDS.has(R.kind) && realmAt(REALMS, partOf(R)); R = realmAt(REALMS, id)) id = partOf(R);
   return id;
 }
 /** can save S have been in realm `id`: it and its land are not hidden, or their `hiddenTill` holds (as js/portals.js has it) */
@@ -161,7 +163,8 @@ export function completionV2(S, STATS, REALMS) {
     count('plushies', plushieRows().filter((p) => bossOut(p.boss || p.key)).map((p) => p.key), (key) => has(st.plushies, key)),
     count('rematches', rematch.keys().filter(bossOut), (key) => rematch.won(st, key)),
     count('dreams', Object.keys(REALMS).filter((id) => isCollect('dream', id) && out(id)), (id) => collected(st, 'dream', id)),
-    count('bestiary', [...page.keys()], (key) => calmed(st, key) > 0, (key) => (page.get(key).kind === 'boss' ? 'boss:' : 'page:') + key),
+    // (a guardian calmed before the Bestiary shipped is in S.bosses alone: his page waits to be met again, but this is done)
+    count('bestiary', [...page.keys()], (key) => calmed(st, key) > 0 || (page.get(key).kind === 'boss' && has(st.bosses, key)), (key) => (page.get(key).kind === 'boss' ? 'boss:' : 'page:') + key),
     count('bottles', all('bottles'), (id) => collected(st, 'bottle', id) || (id === SHIPPED_BOTTLE && has(st.secrets, 'bottle')), (id) => (id === SHIPPED_BOTTLE ? 'keepsakes:bottle' : 'bottles:' + id)),
     count('logs', all('logs'), (id) => collected(st, 'log', id)),
     count('fish', all('fish'), (id) => collected(st, 'fish', id)),

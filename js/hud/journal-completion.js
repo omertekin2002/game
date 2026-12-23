@@ -6,7 +6,8 @@
 //    each kind, "Chests 9/14". The land Pip is in and Whole game start unfolded. What is folded is kept in memory, per save
 //    object (FOLDS), and never saved.
 //  A land Pip has not been to says "Not yet visited" and counts all the same.
-//  Detail: of a row, its picture, its count and what counts; of a group, its share and the rows not full yet.
+//  Detail: of a row, its picture, its count and what counts; of a group, its share and, in two columns, how many each row not
+//    full yet has still to go.
 //  Pictures: icons_collect cells (else the shipped icon the tracker uses), with the cell's glyph as the fallback; a land's
 //    roundel is the icons_lands cell of its id (S-080), a dot in its colour until there is one.
 //  A full row or group has a ✓ too, so "complete" never rests on colour alone.
@@ -72,20 +73,22 @@ registerTab({
   select({ group: g, row: r }, el) {
     const name = groupName(g.id);
     if (r) {
-      el.innerHTML = `<div class="jitop">${iconHtml(...ICON[r.k], 'jibig')}<div class="jitxt"><h3 class="jdt">${esc(t('ui.comp.' + r.k))}</h3><span class="jchip realm">${esc(name)}</span></div></div>`
-        + `<p class="jstat">${tick(r.full)}${esc(t('ui.best.count', { n: r.found, total: r.total }))}</p><p class="jstep">${esc(t(`ui.comp.${r.k}.d`))}</p>`;
+      el.innerHTML = `<div class="jcpage"><div class="jitop">${iconHtml(...ICON[r.k], 'jibig jcpic')}<div class="jitxt"><h3 class="jdt">${esc(t('ui.comp.' + r.k))}</h3><span class="jchip realm">${esc(name)}</span>`
+        + `<p class="jstat">${tick(r.full)}${esc(t('ui.best.count', { n: r.found, total: r.total }))}</p></div></div><p class="jstep jcsay">${esc(t(`ui.comp.${r.k}.d`))}</p></div>`;
       return;
     }
-    const left = g.rows.filter((x) => !x.full).map((x) => `<li>${iconHtml(...ICON[x.k], 'jcico')}<span>${esc(t('ui.comp.' + x.k))}</span><b>${esc(t('ui.comp.left', { n: x.total - x.found }))}</b></li>`).join('');
-    el.innerHTML = `<div class="jitop">${badge(g.id, 'jcbig')}<div class="jitxt"><h3 class="jdt">${esc(name)}</h3>${g.visited ? '' : `<span class="jist">${esc(t('ui.comp.unvisited'))}</span>`}</div></div>`
-      + `<p class="jstat">${tick(g.full)}${esc(t(g.full ? 'ui.comp.full' : 'ui.comp.share', { n: share(g) }))}</p>${left ? `<ul class="jcleft">${left}</ul>` : ''}`;
+    const left = g.rows.filter((x) => !x.full).map((x) => `<li>${iconHtml(...ICON[x.k], 'jcico')}<span>${esc(t('ui.comp.' + x.k))}</span><b>${x.total - x.found}</b></li>`).join('');
+    el.innerHTML = `<div class="jcpage"><div class="jitop">${badge(g.id, 'jcbig')}<div class="jitxt"><h3 class="jdt">${esc(name)}</h3>${g.visited ? '' : `<span class="jist">${esc(t('ui.comp.unvisited'))}</span>`}`
+      + `<p class="jstat">${tick(g.full)}${esc(t(g.full ? 'ui.comp.full' : 'ui.comp.share', { n: share(g) }))}</p></div></div>${left ? `<div><p class="jctogo">${esc(t('ui.comp.togo'))}</p><ul class="jcleft">${left}</ul></div>` : ''}</div>`;
   },
-  /** a pick on a group's heading folds or unfolds it */
+  /** a pick on a group's heading folds or unfolds it; unfolded, as much of it as there is room for is brought into view */
   pick(r, S, J) {
     if (!r || r.row) return false;
-    folds(S).set(r.group.id, !open(S, r.group.id));
+    const id = r.group.id, on = !open(S, id);
+    folds(S).set(id, on);
     uiSfx('uiMove');
     J.render();
+    if (on) for (const i of [J.rows.findLastIndex((x) => x.group.id === id), J.sel]) J.listEl.querySelector(`.jrow[data-i="${i}"]`).scrollIntoView({ block: 'nearest' });
     return true;
   },
 });

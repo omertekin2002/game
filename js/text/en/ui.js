@@ -61,7 +61,9 @@ export default {
   'ui.comp.unvisited': 'Not yet visited',
   'ui.comp.share': '{n}% found',
   'ui.comp.full': 'Everything found',
-  'ui.comp.left': '{n} to go',
+  'ui.comp.togo': 'Still to go',
+  'ui.comp.chip': 'Completion: {n}%. The Field Notes list what is left',   // the tracker's percentage, read aloud and on hover
+  'ui.comp.chip.done': 'Completion: {n}%, everything found',
   'ui.comp.chests': 'Chests',
   'ui.comp.chests.d': 'Treasure chests and gem pouches, wherever they are hiding.',
   'ui.comp.keepsakes': 'Keepsakes',
