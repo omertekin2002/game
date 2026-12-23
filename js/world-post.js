@@ -35,7 +35,7 @@ export function decoCovered(W) {
 /** append a collider for every post-pass item with `solid`: a circle, or a box turned by the item's `facing` (or `rot`). An
  *  item with `solid.h` gets that height above the highest ground under its edge (a ring on a slope is as tall on its uphill
  *  side), a box above its own y, where its model stands; without h its kind's height. A part with `over` starts that high above
- *  the item's y and is walked under (a ceiling). A gate
+ *  the item's y and is walked under (a ceiling); one that is a `cover` goes when the piece is opened (js/kit-mod.js). A gate
  *  that opens sets the collider's `active` to false (combat.js thornvine), a course's is active once its activity is
  *  open (js/sled/sled.js). Returns the colliders added. Calling it twice
  *  adds nothing more */
@@ -46,6 +46,7 @@ export function attachPost(W) {
   for (const key of POST_LISTS) for (const it of W[key] || []) for (const { s, ...c } of solidShapesOf(it)) {
     Object.assign(c, { kind: LIST_KIND[key] || POST_KIND[it.kind] || 'post', post: it.id });
     if (s.body === false) c.body = false;
+    if (s.cover) c.cover = true;   // (module kit takes it away and puts it back with what it stands for)
     if (s.over > 0) Object.assign(c, { over: true, bare: false, part: { y0: s.over }, y0: it.y + s.over, y1: it.y + s.h });   // (bare: grass grows under it, js/perf/grass.js; part: buildWalk leaves it open)
     else if (s.h > 0) {
       let lo = W.ground(c.x, c.z), hi = lo;

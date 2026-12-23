@@ -47,9 +47,10 @@ const NAME = { sign: 'Sign', door: 'Door', chest: 'Chest', pedestal: 'Starseed P
 const LOCKS = { lock: ['Door', 'Locked door'], bigdoor: ['Big door', 'Big door'] };
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Vector3(), _ce = new THREE.Vector3(), _se = new THREE.Vector3(), _hb = {}, _probe = {};
 /** signs are read (from the viewer's side) and chests opened (from Pip's side) from the front hemisphere only: a chest's
- *  lid hinges at its back, so opened from behind it swings up into the FP eye and hides the reward */
+ *  lid hinges at its back, so opened from behind it swings up into the FP eye and hides the reward. A door that stands free (a
+ *  portal's `piece`, the Hollow door) is entered by its face: its back is blank stone */
 function frontOk(c, x, z) {
-  const r = c.kind === 'sign' ? (c.o.prop ? c.o.prop.rot || 0 : c.o.rot ?? null) : c.kind === 'chest' ? c.o.chest.rot : c.kind === 'curio' && c.o.prop === 'sign' ? c.o.rot : null;
+  const r = c.kind === 'sign' ? (c.o.prop ? c.o.prop.rot || 0 : c.o.rot ?? null) : c.kind === 'chest' ? c.o.chest.rot : c.kind === 'curio' && c.o.prop === 'sign' ? c.o.rot : c.kind === 'portal' && c.o.piece ? c.o.facing ?? null : null;
   if (r == null) return true;
   return (x - c.px) * Math.sin(r) + (z - c.pz) * Math.cos(r) >= 0;
 }
@@ -160,11 +161,12 @@ export const TargetingMixin = {
       }
     }
     // S-082b: a curio (W.curios: { id, kind: 'curio', prop, verb, label, lines, x, y, z, rot }): a thing to look at or read, for its line
-    // alone. Aimed at its own height (`aim`, else its prop's), within reach of its edge
+    // alone. Aimed at its own height (`aim`, else its prop's), within reach of its edge; one of several solids (the ruined arch: its
+    // middle is thin air) at the first of them (`at`, js/realms/place.js dressKit)
     if (S) for (const it of this.world.curios || []) {
       if (it.off || Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5) continue;
-      const a = A['curio:' + it.prop] || A.curio, q = it.solid && !it.solid.parts ? it.solid.r || it.solid.hz || 0 : 0;
-      cand(out, it, 'curio', it.x, it.y + (it.aim ?? a[0] * (it.s ?? 1)), it.z, a[1], TC.curioRange + q, it.x, it.y, it.z, a[2] ?? a[0] + 0.55);
+      const a = A['curio:' + it.prop] || A.curio, c = it.at || it, q = it.at ? it.at.r : it.solid && it.solid.body !== false ? it.solid.r || it.solid.hz || 0 : 0;
+      cand(out, it, 'curio', c.x, it.y + (it.aim ?? a[0] * (it.s ?? 1)), c.z, a[1], TC.curioRange + q, c.x, it.y, c.z, a[2] ?? a[0] + 0.55);
     }
     // the keepsakes not found yet (W.secrets, data.js SECRETS and content/keepsakes.js): read with Use, before and after the bloom
     if (S) for (const it of this.world.secrets || []) {
@@ -202,7 +204,7 @@ export const TargetingMixin = {
     const pl = this.player;
     const qx = c.px - pl.pos.x, qz = c.pz - pl.pos.z, xz = Math.sqrt(qx * qx + qz * qz);
     if (xz > c.range + TC.rangeAdd + (keep ? TC.keepDist : 0)) return null;
-    if (c.kind === 'chest' ? !frontOk(c, pl.pos.x, pl.pos.z) : !frontOk(c, o.x, o.z)) return null;
+    if (c.kind === 'chest' || c.kind === 'portal' ? !frontOk(c, pl.pos.x, pl.pos.z) : !frontOk(c, o.x, o.z)) return null;
     const dx = c.px - o.x, dy = c.py - o.y, dz = c.pz - o.z, dist = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-3;
     const ang = Math.acos(clamp((dx * d.x + dy * d.y + dz * d.z) / dist, -1, 1));
     const touch = this.input && this.input.lastDevice === 'touch' ? TC.touchTol : 1;

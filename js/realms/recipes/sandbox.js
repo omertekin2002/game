@@ -44,7 +44,7 @@ export const SANDBOX = {
   keepsake: { id: 'sandbox:k1', x: 8.91, z: -24.36, rot: Math.PI - 0.35 },
   hollow: { id: 'sandbox:hollow', x: 22.5, z: 11.5, r: 1.2, to: { realm: 'sandbox_dungeon', spawn: 'entry' }, how: 'use', verb: 'Enter', name: 'Spiral door', back: 'centre', piece: 'kit_hollow_door', debug: true },
   star: { id: 'star', type: 'star_door', x: 17.5, z: 18.5 },
-  rootgate: { id: 'sandbox:rootgate', x: -20.5, z: -15, home: 37 },   // (along the shore: home lies nowhere from here)
+  rootgate: { id: 'sandbox:rootgate', x: -20.5, z: -15, home: 37, door: 'away' },   // (along the shore: home lies nowhere from here)
   grass: { n: 300, r: 28, s: [0.8, 1.5] },      // scales: the home scatter's grass and flower ranges
   flowers: { n: 40, r: 24, s: [0.7, 1.15] },
 };

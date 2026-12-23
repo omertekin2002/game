@@ -467,8 +467,9 @@ fight boss and nearby enemies are dynamic circles (`game.dynamicColliders`, `gam
 **9.4 Movement collision** (`phys.js`). `moveCircle(W, e, dx, dz, o)` pushes every shape out along its surface normal
 (walls slide at any angle); with `o.slide` (Pip) it also slides along the edge of the walkable area (cliffs, deep water)
 and uses `walkOK(W, x, z)` as the ground test (`W.walkable` without hairline slivers under 0.2 m). Walkers that pass
-their feet (`feetY`, `grounded`, `on`) get standable tops, overhead parts and one-way deck walls. `headroom(…)` is the
-jump ceiling, `penetration(…)` the overlap, `HEAD` (1.0 m) a walker's height. Enemies and NPCs keep `W.walkable`.
+their feet (`feetY`, `grounded`, `on`) get standable tops and one-way deck walls. An overhead part (`c.over`) is no wall to any
+walker whose head is under it, creatures and villagers too: `goesUnder(c, y, tall = HEAD)`, which code that looks before it steps
+(`kiter.js` `freeAhead`) must ask as well. `headroom(…)` is the jump ceiling, `penetration(…)` the overlap, `HEAD` (1.0 m) a walker's height. Enemies and NPCs keep `W.walkable`.
 
 **9.5 Post-passes** (the full plan: `docs/roadmap/bible/atlas-home.md#passes`). Everything the island gains after the
 shipped generator is a post-pass: a `World` method that runs at the end of `generate()`, after `publishAnchors()`, and
@@ -493,6 +494,7 @@ writes only its own list. The rules:
   `facing` or `rot` (S-082a), or several in its own frame, `solid: { parts: [{ x?, z?, … }] }` (S-082b), in its own record instead of
   adding a collider. A part with `over: m` starts that high and is walked under: a ceiling for a hop and the first-person eye, nothing
   to the third-person camera (the model dithers), and grass grows below it. `body: false` stops nobody and only keeps the grass away.
+  A part with `cover: true` is there only while what covers the piece is (`c.cover`; module `kit` sets its `active`).
   `attachPost(W)` (`js/world-post.js`) walks every list in `POST_LISTS` (`reasons`, `thorns`, `courses`, `waystones`, `beacons`, and
   S-082b's `ruins`, `curios`, `rootGates`, `portals`, `gates`) and adds one collider per solid with `W.addDynamicCollider`; the shapes come
   from `solidShapesOf(item)`, which `postSolids` and the scenery's grass rule read too. Its kind is `post` (`COLLIDER_H.post`: h
@@ -810,11 +812,11 @@ in the kit's palette (`KIT`).
 
   | List | Record | |
   |---|---|---|
-  | `W.ruins` | `{ id, kind, x, z, rot?, s?, h? }` | `kind` a `kit_ruin_*` or `kit_log_niche`; `h`: a pillar's height (1.2, 2.2 or 3.2 m; it stretches, its Spiral stays at 1 m). A niche needs `y`, its foot on the wall behind it; the logs of S-075a (`W.logs`) draw their own. A recipe that owns its props may `addProp` a ruin instead: it is solid by the same table |
-  | `W.curios` | see 9a.1 | a thing that answers Use with a line or two and no more: `prop` any prop type (drawn and made solid here; a pillar takes `h`), or null for what stands there already. Each is a point of interest for the coverage rule |
-  | `W.rootGates` | `{ id, x, z, home, open? }` | `home`: home's compass bearing from that land; `rootGateYaw` turns the 12 m arch along it with the door at the far end, facing away, where Pip comes out. Solid at both ends, walked under between |
-  | `W.portals` | a portal with `piece: 'kit_hollow_door'` | the door stands at the portal and faces its `facing` |
-  | `W.gates` | `{ id, type: 'star_door', x, z, rot }` | shut: S-208 opens them. Its line, "The stars on it are asleep.", is said by day only (`noBy`) |
+  | `W.ruins` | `{ id, kind, x, z, rot?, s?, h? }` | `kind` a `kit_ruin_*` or `kit_log_niche`; `h`: a pillar's height (1.2, 2.2 or 3.2 m; it stretches, its Spiral stays at 1 m). A niche needs `y`, its foot on the wall behind it; the logs of S-075a (`W.logs`) draw their own. A recipe that owns its props may `addProp` a ruin instead: it is solid by the same table. The ring lies on the slope under it (`layOn`), its slab 2 cm over the ground, so that Pip's boots show; a record of it keeps the grass 1.75 m off by itself, an `addProp` one needs that much reserved |
+  | `W.curios` | see 9a.1 | a thing that answers Use with a line or two and no more: `prop` any prop type (drawn and made solid here; a pillar takes `h`), or null for what stands there already. One of several solids (the arch) is aimed at the first of them (`at`, from `dressKit`). Each is a point of interest for the coverage rule |
+  | `W.rootGates` | `{ id, x, z, home, door?, open? }` | `home`: home's compass bearing from that land; the 12 m arch lies along it. Its door is in one end and looks outward: `door: 'home'` or `'away'`, or left out, the end that looks the way the land's spawn `rootgate` faces, where Pip comes out (`rootGateDoor`: away on Duskwick, toward home on Pinewhistle, Archwater and Threemills). Solid at both ends, walked under between, by creatures too; the earth before a sealed door is solid until `setOpen(true)` |
+  | `W.portals` | a portal with `piece: 'kit_hollow_door'` | the door stands at the portal and faces its `facing`; it is offered from that side only |
+  | `W.gates` | `{ id, type: 'star_door', x, z, rot }` | shut: S-208 opens them. Its line, "The stars on it are asleep.", is said by day only (`noBy`), while none of its stars shines (`STARLIGHT`, `js/gates.js`, for both) |
 - **What lights up** is module `kit` (`game.kit`): eight instanced meshes made once for the session, repacked each frame with
   what can be seen, so a realm swap builds and compiles nothing.
   - A bench's Spiral (`inlayGeo`, a card on each face of its pierced slab) is dull gold until `S.travel` has the bench, then
@@ -2409,7 +2411,7 @@ Namespaces added by modules:
 | `G.debug.quest` | `list()` → `[{ id, n, step, done }]`; `set(id, step)` a data quest's step (an integer, `'done'`, or null to clear) → the step, or `false` for an unknown or adapter quest; `advance(ev)` → the `QUEST` results of an event (an `EV` key name or `{ type, ... }`) (S-036, module `quests`, §15e) |
 | `G.debug.sled` | `start()` (on the tray at the top, from anywhere on home once the activity is open), `stop()`, `state()` → `{ phase, s, d, v, speed, t, boost, next, hits, missed, ms }` or null, `course()` (S-158a, module `sled`) |
 | `G.debug.travel` | `list()` → `[{ id, label, found, front }]` of the active realm's benches; `sit(id)`, `stand()`, `go(id)` (a row of `travelMenu`; `false` when refused); `state()` → `{ seat, going, low, block }` (S-080, module `travel`, §9a.9) |
-| `G.debug.kit` | `beacon(on, animate = true, id?)` lights or puts out a beacon of the active realm (its first one without an id; null where there is none); `open(on, animate = true, id?)` a root-gate, `read(on, id?)` a log niche (S-082b); `state()` → `{ pieces: [{ id, kind, on, k, cover }], cards (Spirals drawn), lit: [Hollow doors, root-gates, star doors shining], benches: [{ id, fill }], beacons: [{ id, on, lit (0-8 panes), glow }], drawn: [Spirals, glass, glows], light }` (S-082a, module `kit`, §9a.10) |
+| `G.debug.kit` | `beacon(on, animate = true, id?)` lights or puts out a beacon of the active realm (its first one without an id; null where there is none); `open(on, animate = true, id?)` a root-gate, `read(on, id?)` a log niche (S-082b); `state()` → `{ pieces: [{ id, kind, on, k, cover, spiral: [fill, strength] as drawn or null, glow }], cards (Spirals drawn), lit: [Hollow doors, root-gates, star doors shining], benches: [{ id, fill }], beacons: [{ id, on, lit (0-8 panes), glow }], drawn: [Spirals, glass, glows], light }` (S-082a, module `kit`, §9a.10) |
 
 ## 18. In-page tests (`js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js`, `realm.js`, `tools.js`)
 
@@ -2428,8 +2430,9 @@ quitting before a tier's beats, Motion comfort, the tray's pixels in first perso
 The `travel` suite (S-080, S-082a, S-082b, `js/debug/tests/travel.js`; its own CI entry) plays home's five benches, and the sandbox's with real inputs: sitting
 in both cameras, what it saves, every way up, the card, a trip and its leaves, a Continue off the seat, waking up at the last
 bench, the map card's bench by click, pad and keyboard, the refusals, the tabs and the chart; the bench as an obstacle, its Spiral filling,
-the beacon kindled, its one light and no shader compiled, a jetty lamp; a curio looked at and read, a keepsake of another land from its
-shimmer to its toast, the root-gate opened, sealed and walked under in both cameras, the Hollow door, the log niche and the star door. `travel-layout` (heavy) audits the
+the beacon kindled, its one light and no shader compiled, a jetty lamp; a curio looked at and read, one on each
+ruin of the kit, a keepsake of another land from its shimmer to its toast, the root-gate opened, sealed and walked under in both cameras (and
+by the creatures that are after him), the Hollow door from both sides, the log niche, and the star door through a day. `travel-layout` (heavy) audits the
 seated card (home's with every row too), the chosen bench and the chart at the viewport it is run at: CI adds 1920x1080 and 390x844.
 
 The `dungeons` suite's S-056a tests play the root door and Pip's Nook on the `act1-bloomed` fixture: nothing drawn, offered

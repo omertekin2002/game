@@ -1,9 +1,9 @@
 // The Lamplighter kit's models and records (S-082a, S-082b; js/props-kit.js, js/kit-mod.js Beacon, js/realms/place.js dressKit): sizes and
 // triangle budgets of docs/roadmap/bible/atlas-isles.md#shared, the Spiral's turn, the kindling, a record made whole and its solids.
-import { describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import * as THREE from 'three';
-import { BEACON, BENCH, JETTY_LAMP, LOG_NICHE, PILLAR_H, ROOT_DOOR, SPIRALS, gateStarDoor, inlayGeo, kitBeacon, kitBench, kitHollowDoor, kitJettyLamp, kitLogNiche, kitRootgate, kitRootgatePlug,
-  kitRuinArch, kitRuinLampstump, kitRuinPillar, kitRuinRing, litGeo, panesGeo, paneYaw, spiralPoints } from '../js/props-kit.js';
+import { BEACON, BENCH, JETTY_LAMP, LOG_NICHE, PILLAR_H, RING_TOP, ROOT_DOOR, SPIRALS, gateStarDoor, inlayGeo, kitBeacon, kitBench, kitHollowDoor, kitJettyLamp, kitLogNiche, kitRootgate, kitRootgatePlug,
+  kitRuinArch, kitRuinLampstump, kitRuinPillar, kitRuinRing, layOn, litGeo, panesGeo, paneYaw, spiralPoints } from '../js/props-kit.js';
 import { installPropModels, propModel, PROP_KIND } from '../js/props.js';
 import { dressKit, rootGateYaw } from '../js/realms/place.js';
 import { attachPost, decoCovered } from '../js/world-post.js';
@@ -14,6 +14,16 @@ import { PIECE_SOLID } from '../js/world-const.js';
 import { has, txt } from '../js/text/index.js';
 import { secrets } from '../js/data.js';
 import { secretModel } from '../js/props.js';
+
+// js/phys.js and js/ai/kiter.js load js/core.js, which needs a window (as tests/dungeon-realm.test.js does it)
+const HAD = new Map(['window', 'location'].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+let moveCircle, freeAhead;
+beforeAll(async () => {
+  if (!globalThis.window) globalThis.window = {};
+  if (!globalThis.location) globalThis.location = { search: '' };
+  ({ moveCircle } = await import('../js/phys.js')); ({ freeAhead } = await import('../js/ai/kiter.js'));
+});
+afterAll(() => { for (const [k, d] of HAD) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; } });
 
 const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
 const bounds = (g) => { g.computeBoundingBox(); return g.boundingBox; };
@@ -199,9 +209,10 @@ describe('S-082b: the ruins, the log niche and the doors', () => {
     const arch = W.ruins.find((r) => r.id === 'arch'), post = of('arch');
     expect(post.length).toBe(1);   // the post alone: under the stub Pip walks
     expect(shapeDist(post[0], arch.x + 0.9 * Math.cos(arch.rot), arch.z - 0.9 * Math.sin(arch.rot))).toBeGreaterThan(1);
-    // the root-gate: two ends and a ceiling; its door end away from home's bearing
+    // the root-gate: two ends, a ceiling and its earth; its door in the end the record names, away from home's bearing here
     const G = W.rootGates[0], r = of(G.id), out = [Math.sin(G.rot), Math.cos(G.rot)];
-    expect(r.map((q) => [q.shape, !!q.over])).toEqual([['circle', false], ['circle', false], ['obb', true]]);
+    expect(r.map((q) => [q.shape, !!q.over])).toEqual([['circle', false], ['circle', false], ['obb', true], ['circle', false]]);
+    expect(r.map((q) => !!q.cover)).toEqual([false, false, false, true]);
     expect(r[2].y0 - G.y).toBeCloseTo(1.2, 9);
     expect((r[0].x - G.x) * out[0] + (r[0].z - G.z) * out[1]).toBeCloseTo(4.5, 6);
     expect(shapeDist(r[0], G.x, G.z)).toBeGreaterThan(2.5); expect(shapeDist(r[1], G.x, G.z)).toBeGreaterThan(2.5);
@@ -209,10 +220,75 @@ describe('S-082b: the ruins, the log niche and the doors', () => {
     const D = W.bfs(W.buildWalk());
     for (const t of [...Object.values(W.spawns), ...W.portals, ...W.secrets, ...W.curios, ...W.rootGates]) expect(W.isReached(D, t.x, t.z, true)).toBe(true);
   });
-  test('rootGateYaw: the long axis points at home, the door the other way (Duskwick: home at 337.5°, Pip comes out facing 157.5°)', () => {
-    const y = rootGateYaw(337.5), bearing = (x, z) => ((Math.atan2(x, -z) * 180) / Math.PI + 360) % 360;
-    expect(bearing(Math.sin(y), Math.cos(y))).toBeCloseTo(157.5, 6);
-    expect(bearing(-Math.sin(y), -Math.cos(y))).toBeCloseTo(337.5, 6);
+  test('the root-gate points at home and its door looks where Pip does as he comes out, on all four isles', () => {
+    const bearing = (yaw) => ((180 - (yaw * 180) / Math.PI) % 360 + 360) % 360, off = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+    const doorOf = (home, facing, more = {}) => { const W = { ground: () => 0, spawns: facing == null ? {} : { rootgate: { x: 0, z: 0, facing: Math.PI - (facing * Math.PI) / 180 } }, rootGates: [{ id: 'g', x: 0, z: 0, home, ...more }] }; dressKit(W); return bearing(W.rootGates[0].rot); };
+    // atlas-isles.md: home's bearing (#horizon), the way the spawn `rootgate` faces (each isle's card)
+    for (const [isle, home, facing] of [['duskwick', 337.5, 157], ['pinewhistle', 157.5, 157], ['archwater', 292.5, 292], ['threemills', 67.5, 67]]) {
+      const d = doorOf(home, facing);
+      expect([isle, off(d, facing) < 1]).toEqual([isle, true]);
+      expect(Math.min(off(d, home), off(d, home + 180))).toBeCloseTo(0, 6);   // along the line home either way
+    }
+    // what the record says wins; without a spawn the door is in the end toward home
+    expect([doorOf(337.5, 157, { door: 'home' }), doorOf(67.5, 67, { door: 'away' }), doorOf(67.5, null)].map((q) => +q.toFixed(3))).toEqual([337.5, 247.5, 67.5]);
+    expect([rootGateYaw(180), rootGateYaw(0, 'away')].map((q) => Math.abs(q))).toEqual([0, 0]);   // (yaw 0 looks south, +z)
+  });
+  test('the ruin ring lies in the ground: its slab a little over it, on a slope too, its Spiral on it; no grass grows up to the kerb\'s outer edge', () => {
+    const g = kitRuinRing().geo, p = g.attributes.position, q = new THREE.Quaternion(), v = new THREE.Vector3();
+    let top = -Infinity, reach = 0;
+    for (let i = 0; i < p.count; i++) { const r = Math.hypot(p.getX(i), p.getZ(i)); if (r < 1.19) top = Math.max(top, p.getY(i)); if (p.getY(i) > 0) reach = Math.max(reach, r); }
+    expect(RING_TOP).toBeGreaterThan(0.01); expect(top).toBeGreaterThan(RING_TOP); expect(top).toBeLessThan(0.035);   // (boots show down to their soles)
+    expect(SPIRALS.kit_ruin_ring.at[1]).toBeGreaterThan(top); expect(SPIRALS.kit_ruin_ring.at[1]).toBeLessThan(0.04);
+    expect(reach).toBeGreaterThan(1.6); expect(PIECE_SOLID.kit_ruin_ring.r).toBeGreaterThanOrEqual(reach);
+    // on a slope of 1 in 5 its plane is the ground's
+    layOn({ ground: (x, z) => 0.2 * x - 0.1 * z }, 3, 4, 1, q);
+    for (const [x, z] of [[1, 0], [0, 1], [-0.7, 0.7]]) { v.set(x, 0, z).applyQuaternion(q); expect(v.y).toBeCloseTo(0.2 * v.x - 0.1 * v.z, 6); }
+    const W = { ground: () => 0, spawns: {}, ruins: [{ id: 'r', kind: 'kit_ruin_ring', x: 0, z: 0 }] };
+    dressKit(W); expect([1.0, 1.55, 1.7, 2.0].map((x) => decoCovered(W)({ x, z: 0 }))).toEqual([true, true, true, false]);
+  });
+  test('the lamp-stand\'s empty hook reads as a hook from its front and from its side', () => {
+    const p = kitRuinLampstump().geo.attributes.position, w = { x: [9, -9], z: [9, -9] };
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.85) for (const [k, q] of [['x', p.getX(i)], ['z', p.getZ(i)]]) { w[k][0] = Math.min(w[k][0], q); w[k][1] = Math.max(w[k][1], q); }
+    expect(w.x[1] - w.x[0]).toBeGreaterThan(0.25); expect(w.z[1] - w.z[0]).toBeGreaterThan(0.18);
+  });
+  test('a curio of several solids is looked at where its stone is: the ruined arch at its post', () => {
+    const W = { ground: () => 0, spawns: {}, curios: [{ id: 'a', prop: 'kit_ruin_arch', x: 10, z: 5, rot: Math.PI / 2 }, { id: 's', prop: 'kit_ruin_lampstump', x: 0, z: 0 }] };
+    dressKit(W);
+    expect([W.curios[0].at.x, W.curios[0].at.z, W.curios[0].at.r]).toEqual([expect.closeTo(10, 9), expect.closeTo(5.82, 9), 0.44]);
+    expect(W.curios[1].at).toBeUndefined();
+  });
+  test('the arch of the root-gate is a wall to nobody: a walker that tells no feet (a creature) goes under it, and round its two ends', () => {
+    const W = generateRealm('sandbox'); attachPost(W);
+    const G = W.rootGates[0], side = [Math.cos(G.rot), -Math.sin(G.rot)], out = [Math.sin(G.rot), Math.cos(G.rot)];
+    /** walk from 3 m on one side toward the other, `along` m from the middle toward the door → how far across it got */
+    const cross = (along, o) => {
+      const x = G.x + side[0] * 3 + out[0] * along, z = G.z + side[1] * 3 + out[1] * along, e = { pos: { x, y: W.ground(x, z), z } };
+      for (let i = 0; i < 120; i++) { moveCircle(W, e, -side[0] * 0.05, -side[1] * 0.05, o); e.pos.y = W.ground(e.pos.x, e.pos.z); }
+      return (e.pos.x - G.x) * side[0] + (e.pos.z - G.z) * side[1];
+    };
+    for (const r of [0.36, 0.42, 0.48]) for (const along of [-2, 0, 2]) expect(cross(along, { r })).toBeLessThan(-2.5);
+    expect(cross(0, { r: 0.4, flying: true, collideProps: true })).toBeLessThan(-2.5);   // (a Dimling: a flyer that collides)
+    expect(cross(4.5, { r: 0.42 })).toBeGreaterThan(1.8);    // the knot stops it
+    expect(cross(0, { r: 0.42, tall: 1.6 })).toBeGreaterThan(1);   // and the arch one that is taller than it
+    const e = { r: 0.42, pos: { x: G.x + side[0] * 1.3, y: W.ground(G.x, G.z), z: G.z + side[1] * 1.3 }, canGo: () => true };
+    expect(freeAhead(W, e, Math.atan2(-side[0], -side[1]))).toBe(true);   // the kiter's retreat sees no wall there either
+  });
+  test('the earth before a sealed root-gate stops him before he stands in it; with it gone he gets to the door', () => {
+    const W = generateRealm('sandbox'); attachPost(W);
+    const G = W.rootGates[0], out = [Math.sin(G.rot), Math.cos(G.rot)], r = 0.35, c = W.colliders.find((q) => q.post === G.id && q.cover);
+    /** walk at the door from 9 m out, `side` m off its middle → how far out he ends */
+    const walk = (side) => {
+      const x = G.x + out[0] * 9 + out[1] * side, z = G.z + out[1] * 9 - out[0] * side, e = { pos: { x, y: W.ground(x, z), z } };
+      for (let i = 0; i < 120; i++) { moveCircle(W, e, -out[0] * 0.05, -out[1] * 0.05, { r, slide: true, feetY: e.pos.y, grounded: true, step: 0.35 }); e.pos.y = W.ground(e.pos.x, e.pos.z); }
+      return (e.pos.x - G.x) * out[0] + (e.pos.z - G.z) * out[1];
+    };
+    const p = kitRootgatePlug().geo.attributes.position, knot = PIECE_SOLID.kit_rootgate.parts[0], cover = PIECE_SOLID.kit_rootgate.parts.at(-1);
+    let in_ = 0, reach = 0;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.05) { const x = p.getX(i), z = p.getZ(i); reach = Math.max(reach, z); in_ = Math.max(in_, Math.min(Math.hypot(x, z - knot.z) - knot.r, Math.hypot(x, z - cover.z) - cover.r)); }
+    expect(in_).toBeLessThan(0.25);   // none of it comes near his middle (r 0.35)
+    expect(walk(0)).toBeGreaterThan(reach + 0.25);
+    c.active = false;
+    expect(walk(0)).toBeLessThan(ROOT_DOOR.face + 0.55);
   });
   test('a record keeps what it says of itself: its height above the ground, `solid: null`, a size', () => {
     const W = { ground: () => 2, ruins: [{ id: 'a', kind: 'kit_ruin_pillar', x: 0, z: 0, h: 1.2 }, { id: 'n', kind: 'kit_log_niche', x: 0, z: 0, y: 2.8, solid: null }], curios: [{ id: 'c', prop: 'sign', x: 0, z: 0, s: 2 }, { id: 'd', prop: null, x: 1, z: 1 }] };

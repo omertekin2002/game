@@ -5,14 +5,17 @@
 // their shipped flags (gateFlag('home:thorn-woods') → `gate:home:thorn-woods`). Each row:
 //   type, needs (a cond condition: `ability:<id>`, js/abilities.js), size [w, h] m (null: any), verb (the Use prompt
 //   verb, or null), toolVerb (the {tool} prompt verb, or null), name / no (text ids ui.gate.<type>.name / .no: the line
-//   Pip hears without the need, or null; noBy: 'day': by day only), cue { sfx, r } (the first-person sound within r m, or null;
-//   `night`: only at night; `every`: repeats every n s from its own runtime instead of once per approach), by (how it opens: 'sword' |
-//   'use' | 'tool' | 'walk' | 'glide' | 'sling' | 'song' | 'beam' | 'hop'; a sword gate's `no` is its blade bouncing,
-//   js/combat.js, never an approach line).
+//   Pip hears without the need, or null; noBy: 'day': by day only, while no star shines on it, STARLIGHT), cue { sfx, r } (the
+//   first-person sound within r m, or null; `night`: only at night; `every`: repeats every n s from its own runtime instead
+//   of once per approach), by (how it opens: 'sword' | 'use' | 'tool' | 'walk' | 'glide' | 'sling' | 'song' | 'beam' |
+//   'hop'; a sword gate's `no` is its blade bouncing, js/combat.js, never an approach line).
 // thornvine's S-013 runtime fields: `hits` sword hits open it (runtime count, back to 0 after `reset` s without a hit);
 // it withers over `wither` s; the starter sword bounces with `say` (in the feed at most once per `sayEvery` s); the cue
 // rustles within cue.r m of an uncut ring every cue.every s (js/act1-mod.js).
 import { has as hasAbility } from './abilities.js';
+
+/** a star door's moon and stars: they begin to shine at this much night (0-1, js/sky.js nightAmount) and are bright from that on */
+export const STARLIGHT = Object.freeze([0.2, 0.6]);
 
 const row = (type, needs, size, o = {}) => Object.freeze({
   type, needs, size, verb: null, toolVerb: null, by: 'tool', name: `ui.gate.${type}.name`, no: `ui.gate.${type}.no`, cue: null, ...o,

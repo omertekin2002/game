@@ -33,7 +33,7 @@ import { hash2, Ease } from './util.js';
 import { G } from './core.js';
 import { GATES } from './gates.js';
 import { decoCovered } from './world-post.js';
-import { PILLAR_H } from './props-kit.js';
+import { PILLAR_H, layOn } from './props-kit.js';
 import { perf as TP, world as TW } from './tune.js';
 import { treeProxy } from './grove.js';
 import { proxyGeometry } from './perf/lod.js';
@@ -43,7 +43,7 @@ const TAU_ = Math.PI * 2;
 const THORN_GLB = { ring: 'thornvine_ring', pouch: 'home_gem_pouch' };   // S-013 model slots
 export const THORN_CULL = { ring: 45, fade: 5, pouch: 25 };               // S-013 cull distances (m)
 const REASON_GLB = { nightlight: 'reason_nightlight', spyglass: 'reason_spyglass', scarf: 'reason_scarf', cradle: 'reason_cradle' };   // S-004 model slots
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
 
 /** S-009: the Great Tree's four seed boughs (atlas-home #great-tree). `bearing` θ in degrees (0 north, 90 east), tree-local
  *  azimuth az = π − θ·π/180 (az 0 = +z, the face); `seed` the Starseed whose placing blossoms it (west: side story 14,
@@ -619,6 +619,7 @@ export class Scenery {
   composeFor(p) {
     _e.set(0, p.rot || 0, 0);
     _q.setFromEuler(_e);
+    if (p.type === 'kit_ruin_ring') _q.premultiply(layOn(this.W, p.x, p.z, 1, _q2));
     const sink = p.type.startsWith('tree') ? 0.08 : p.type === 'boulder' || p.type === 'rock' ? 0.12 : 0;
     _p.set(p.x, p.y - sink, p.z);
     const s = p.s || 1;

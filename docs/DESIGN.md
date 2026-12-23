@@ -528,8 +528,9 @@ with the gold spiral that means "this leads somewhere" on everything that does:
 - **A log niche**: a small stone arch in a wall with a candle stub and a rolled page. Its spiral glows faintly until the page is read.
 - **A Hollow's door**: a round stone door with the spiral across all of it and a brass moth for a knocker. The little lamp over it burns once
   the Hollow behind it is done.
-- **A root-gate**: one of Wenna's great roots, twelve metres long, breaks out of the ground in an arch Pip can walk under and points the way
-  home. In the knot at its far end is a bark door, packed shut with earth. Open, amber light shows in its seams and along the root.
+- **A root-gate**: one of Wenna's great roots, twelve metres long, breaks out of the ground in an arch that Pip, and
+  whatever is after him, can walk under, and points the way home. In the knot at one end is a bark door, packed shut with earth. Open, amber
+  light shows in its seams and along the root.
 - **A star door**: dark blue stone with a moon and seven stars, dull by day ("The stars on it are asleep.") and twinkling at night. Shut for now.
 
 ## 12. Atmosphere and sound

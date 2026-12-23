@@ -1924,4 +1924,5 @@ CANON left these open; this file decides them. A later writer who needs a differ
     longer `hidden` and of the land Pip is in: a hidden land's four must not turn home's 1/4 into 1/8 before anybody can go there. *The
     shimmer* is a cue, once an approach at the twinkle's 6 m; home's four keep the silence they shipped with. *Digby's thank-you* for "what
     every tall thing on this isle was keeping" asks for home's four (`secretsHome>=4`), as four finds of any land would now have
-    triggered it. *Field Notes* lists a land's keepsakes once Pip has been there. *A star door's line* is said by day only.
+    triggered it. *Field Notes* lists a land's keepsakes once Pip has been there. *A star door's line* is said by day only,
+    while none of its stars shines (they come up with the dusk, from a fifth of the night on).

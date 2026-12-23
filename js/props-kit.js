@@ -177,14 +177,17 @@ export const PILLAR_H = 2.2;
 export const LOG_NICHE = { w: 0.45, h: 0.6, d: 0.35, page: 0.137, spiral: [0, 0.505, 0.192] };
 /** the Hollow door: the round door's radius, its frame's, the middle of both (y), the door's face and the lamp's glass */
 export const HOLLOW_DOOR = { r: 1, frame: 1.3, y: 1.3, face: 0.08, lamp: [0, 2.79, 0.16] };
-/** the root-gate, its long axis along z: the door's half width, half height, middle and face (it looks along +z, away from home) */
+/** the root-gate, its long axis along z: the door's half width, half height, middle and face (it looks along +z; which way that is on a
+ *  land: js/realms/place.js rootGateDoor) */
 export const ROOT_DOOR = { hx: 0.7, hy: 1.1, y: 1.14, face: 5.86 };
 /** the star door: width, height, depth */
 export const STAR_DOOR = { w: 2, h: 2.8, d: 0.34 };
+/** the ruin ring's slab: how far it stands out of the ground (Pip's feet are on the ground: a higher one would hide his boots) */
+export const RING_TOP = 0.022;
 /** the Spiral on each piece: [x, y, z] of its middle, half its size, and `flat` where it lies on the ground */
 export const SPIRALS = {
   kit_ruin_pillar: { at: [0, 1, 0.326], r: 0.155 },          // (at 1 m on every pillar, whatever its height)
-  kit_ruin_ring: { at: [0, 0.112, 0], r: 0.92, flat: true },
+  kit_ruin_ring: { at: [0, RING_TOP + 0.012, 0], r: 0.92, flat: true },
   kit_log_niche: { at: LOG_NICHE.spiral, r: 0.062 },
   kit_hollow_door: { at: [0, HOLLOW_DOOR.y, HOLLOW_DOOR.face + 0.012], r: 0.93, far: true },
   kit_rootgate: { at: [0, 1.52, ROOT_DOOR.face + 0.03], r: 0.42, far: true },
@@ -244,11 +247,17 @@ export function kitRuinLampstump() {
   b.add(chamfer(0.52, 0.42, 0.52, 0.04), 0, { ...o, y: -0.03 });
   b.cyl(0.235, 0.275, 0.5, 0, { ...o, y: 0.42, seg: 4, ry: Math.PI / 4, open: true });
   b.add(chamfer(0.46, 0.13, 0.46, 0.03), 0, { ...o, y: 0.73 });
-  b.tube([[0.02, 0.76, -0.1], [0.02, 0.95, -0.1], [0.02, 1.07, -0.02], [0.02, 1.05, 0.13], [0.02, 0.93, 0.19], [0.02, 0.86, 0.15]], 0.026, KIT.brassDark, { tseg: 8, rs: 3 });
+  const hook = 0.98, hs = Math.sin(hook), hc = Math.cos(hook);   // turned to the side: from the front one sees that it is a hook, and empty
+  b.tube([[-0.1, 0.76], [-0.1, 0.95], [-0.02, 1.07], [0.13, 1.05], [0.19, 0.93], [0.15, 0.86]].map(([q, y]) => [q * hs, y, q * hc]), 0.026, KIT.brassDark, { tseg: 8, rs: 3 });
   moss(b, -0.17, 0.17, 0.17, 0.12);
   return b.build();
 }
-/** an old beacon's base: eight kerb stones that have leaned over, round a cracked slab (≤ 400). Pip walks over it */
+const _n = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0);
+/** the turn that lays something flat, r wide each way, on the slope at (x, z) of world W → out: the ruin ring's (level, a slab so low
+ *  would lie half in the ground on the gentlest slope) */
+export const layOn = (W, x, z, r, out) => out.setFromUnitVectors(_y, _n.set(W.ground(x - r, z) - W.ground(x + r, z), 2 * r, W.ground(x, z - r) - W.ground(x, z + r)).normalize());
+/** an old beacon's base: eight kerb stones that have leaned over, round a cracked slab (≤ 400). Pip walks over it; it is drawn lying on
+ *  the slope (layOn) */
 export function kitRuinRing() {
   const b = new GB();
   for (let i = 0; i < 8; i++) {
@@ -261,9 +270,9 @@ export function kitRuinRing() {
     const s = new THREE.Shape(), z = cut[(i + 1) % 3] + (i === 2 ? TAU : 0), g = 0.022;
     s.moveTo(e[0] + Math.cos((a + z) / 2) * 0.03, e[1] + Math.sin((a + z) / 2) * 0.03);
     for (let k = 0; k <= 6; k++) { const q = a + g + (k / 6) * (z - a - 2 * g); s.lineTo(Math.cos(q) * R, Math.sin(q) * R); }
-    b.add(new THREE.ExtrudeGeometry(s, { depth: 0.36, bevelEnabled: false }).rotateX(-Math.PI / 2), 0, { y: -0.26 + [0, 0.006, -0.012][i], colorFn: (x, y, w, nx, ny) => (ny > 0.5 ? mix(KIT.stone, KIT.stoneDark, 0.18) : KIT.stoneDark) });
+    b.add(new THREE.ExtrudeGeometry(s, { depth: 0.36, bevelEnabled: false }).rotateX(-Math.PI / 2), 0, { y: RING_TOP - 0.36 + [0, 0.006, -0.012][i], colorFn: (x, y, w, nx, ny) => (ny > 0.5 ? mix(KIT.stone, KIT.stoneDark, 0.18) : KIT.stoneDark) });
   });
-  b.add(new THREE.RingGeometry(1.0, 1.05, 24).rotateX(-Math.PI / 2), KIT.stoneDark, { y: 0.108, outline: false });
+  b.add(new THREE.RingGeometry(1.0, 1.05, 24).rotateX(-Math.PI / 2), KIT.stoneDark, { y: RING_TOP + 0.008, outline: false });
   for (const [a, r, q] of [[0.4, 1.32, 0.17], [2.4, 1.3, 0.14], [4.4, 1.36, 0.18]]) moss(b, Math.sin(a) * r, 0.02, Math.cos(a) * r, q);
   return b.build();
 }
@@ -336,7 +345,7 @@ function rootTube(pts, seg, sides, knots = 0.07, out = null) {
   for (let j = 0; j < seg; j++) for (let s = 0; s < sides; s++) { const s2 = (s + 1) % sides, A = rows[j][s], B = rows[j][s2], C = rows[j + 1][s2], D = rows[j + 1][s]; P.push(...A, ...B, ...C, ...A, ...C, ...D); }
   return soup(P);
 }
-/** the great root's line: out of the ground at the home end (-z), up over 2.8 m, down into the knot with the door (+z) */
+/** the great root's line: out of the ground at -z, up over 2.8 m, down into the knot with the door (+z) */
 const ROOT = [[0, -1.0, -5.55, 0.86], [0, 0.35, -5.2, 0.8], [0.05, 1.5, -4.35, 0.72], [0.1, 2.02, -3.0, 0.68], [0.05, 2.08, -0.9, 0.69], [-0.05, 2.08, 1.3, 0.7], [-0.03, 1.95, 3.0, 0.74], [0, 1.5, 4.1, 0.86], [0, 0.7, 4.6, 0.92], [0, -0.5, 4.75, 0.88]];
 const bark = (x, y, z, nx, ny) => mix(KIT.barkDark, KIT.bark, 0.55 + 0.35 * ny + 0.3 * Math.sin(x * 9 + z * 2.3 + y * 7) + 0.18 * Math.min(1, y));
 /** the root-gate's root and door (≤ 1,400 with its plug, a proxy ≤ 180): 12 m long, 2.8 m high, the arch free to walk under */

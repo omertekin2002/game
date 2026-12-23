@@ -3,6 +3,7 @@
 // tests/realm-swap.test.js; js/realms/manager.js and js/game.js use them.
 import { TAU } from '../util.js';
 import { BENCH_FRONT, KIT_SOLID, PIECE_SOLID } from '../world-const.js';
+import { solidShapesOf } from '../world-post.js';
 
 const num = (v) => (v != null && v !== '' && Number.isFinite(+v) ? +v : null);
 /** realm kinds whose save stores the entrance spawn, not Pip's spot (bible: dungeons and Hollows restart at the door) */
@@ -40,8 +41,14 @@ function pieceSolid(type, r) {
   return o;
 }
 /** the way a root-gate must turn so that its long axis points at compass bearing `deg` (home's from that land, atlas-isles.md
- *  #horizon) and its door looks away from it: that is where Pip comes out */
-export const rootGateYaw = (deg) => (-deg * Math.PI) / 180;
+ *  #horizon), with its door in the end toward home, looking there, or in the other one, looking away ('away') */
+export const rootGateYaw = (deg, door = 'home') => Math.PI * (door === 'away' ? 0 : 1) - (deg * Math.PI) / 180;
+/** which end of root-gate r has the door: what its record says; else the one that looks the way Pip does as he comes out (the land's
+ *  spawn `rootgate`: toward home on three isles, away from it on Duskwick); else 'home' */
+export function rootGateDoor(W, r) {
+  const out = W.spawns && W.spawns.rootgate;
+  return r.door ?? (out && Math.cos((out.facing ?? 0) - rootGateYaw(r.home ?? 0)) < 0 ? 'away' : 'home');
+}
 /** the Lamplighter kit's records made whole (S-082a, S-082b; generateRealm runs it for every realm, so a land lists what it has
  *  and no more) → W. Each stands on the ground unless its record has a y, and gets the kit's `solid` (world-post.js; a beacon with a y
  *  of its own stands on something solid already; `solid: null` in a record keeps it from being one). A bench also gets its arrival
@@ -63,8 +70,11 @@ export function dressKit(W) {
     if (r.solid === undefined) { const o = pieceSolid(type, r); if (o) r.solid = o; }
   };
   for (const r of W.ruins || []) { r.rot ??= 0; piece(r, r.kind); }
-  for (const r of W.curios || []) { r.kind ??= 'curio'; r.rot ??= 0; piece(r, r.prop); }
-  for (const r of W.rootGates || []) { r.rot ??= rootGateYaw(r.home ?? 0); piece(r, 'kit_rootgate'); }
+  for (const r of W.curios || []) {
+    r.kind ??= 'curio'; r.rot ??= 0; piece(r, r.prop);
+    if (r.solid && r.solid.parts && !r.at) { const c = solidShapesOf(r)[0]; r.at = { x: c.x, z: c.z, r: c.r }; }   // (the stone one looks at)
+  }
+  for (const r of W.rootGates || []) { r.rot ??= rootGateYaw(r.home ?? 0, rootGateDoor(W, r)); piece(r, 'kit_rootgate'); }
   for (const p of W.portals || []) if (p.piece) piece(p, p.piece);
   for (const g of W.gates || []) if (g.type === 'star_door') { g.rot ??= 0; piece(g, 'gate_star_door'); }
   for (const k of W.secrets || []) { k.kind ??= 'secret'; k.rot ??= 0; k.y ??= W.ground(k.x, k.z); }

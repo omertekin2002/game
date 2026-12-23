@@ -32,7 +32,7 @@ function flyTo(e, m, x, z, sp, dt) {
   const dx = x - m.pos.x, dz = z - m.pos.z, d = Math.hypot(dx, dz);
   if (d < 1e-4) return 0;
   const s = Math.min(d, sp * dt);
-  _mo.r = m.r; _mo.custom = e.canGo;
+  _mo.r = _mo.tall = m.r; _mo.custom = e.canGo;   // (its height is its middle's: it fits under what is over that and its radius)
   moveCircle(G.world, m, (dx / d) * s, (dz / d) * s, _mo);
   return d - s;
 }

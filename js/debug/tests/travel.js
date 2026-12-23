@@ -9,8 +9,9 @@
 //           a key cap, none twice; nothing left behind by a session's end. S-082a: each of home's benches; what a
 //           bench is to walk round and look at; its Spiral filling when it is found, from the middle out (pixels); the beacon dark, kindled
 //           and lit, its one light, its glow at the ground (pixels); what is about while he travels.
-//           S-082b: a curio looked at and read; a keepsake of another land; the root-gate opened, sealed and walked under; the Hollow
-//           door's prompt and lamp, a log niche, the star door by day and by night.
+//           S-082b: a curio looked at and read, and one on each ruin; a keepsake of another land; the root-gate opened, sealed (its earth
+//           is solid) and walked under, by creatures too; the Hollow door's prompt (its front only) and lamp, a log niche, the star door
+//           by day, through the dusk and by night.
 //   travel-layout  hud.audit() with the seated card, a bench chosen on the map and the chart open, at this viewport (heavy: CI
 //           runs it at 1920x1080 and 390x844), and that every control is on the screen and big enough for a thumb on a phone.
 import { store } from '../../core.js';
@@ -22,7 +23,10 @@ import { REALMS } from '../../realms/index.js';
 import { benchFront } from '../../travel.js';
 import { landProgress, setLandProgress } from '../../chart.js';
 import { GRACE } from '../../hud/bench-card.js';
-import { BENCH } from '../../props-kit.js';
+import { BENCH, ROOT_DOOR } from '../../props-kit.js';
+import { propModel } from '../../props.js';
+import { dressKit } from '../../realms/place.js';
+import { POST_LISTS, attachPost } from '../../world-post.js';
 import { SIT, TRAVEL_T } from '../../travel-mod.js';
 import { INLAY, KINDLE, LIGHT } from '../../kit-mod.js';
 import { angDiff } from '../../util.js';
@@ -808,6 +812,30 @@ export default function register(suite) {
       for (let i = 0; i < 60; i++) { t.frames(1); p0.push(W.colliderDist(col, pl.pos.x, pl.pos.z)); } t.move(0, 0);
       t.ok(Math.min(...p0) > 0.25 && p0.at(-1) > 1, 'he slides round it and on', [Math.min(...p0), p0.at(-1)]);
     }],
+    ['S-082b: a curio on each ruin of the kit answers whoever looks at its stone, in both cameras; the ruined arch at its post, not at the air beside it', async (t) => {
+      const { game, D } = t, { W } = await sandbox(t), at = { x: 0, z: -12 }, y = W.ground(at.x, at.z), post = -0.82, label = () => (game.target ? game.target.label : null);
+      for (const prop of ['kit_ruin_pillar', 'kit_ruin_arch', 'kit_ruin_lampstump', 'kit_ruin_ring']) {
+        const o = { id: 'x', prop, verb: 'Look', label: 'A ruin', lines: ['Old.'], ...at, rot: 0 }, n = W.colliders.length;
+        W.curios.push(o); dressKit(W);
+        attachPost(Object.assign(Object.create(W), { _postAttached: false, ...Object.fromEntries(POST_LISTS.map((k) => [k, k === 'curios' ? [o] : []])) }));   // (its own solids alone: the rest stand already)
+        t.G.debug.world.rebuild({ modules: true });
+        try {
+          const arch = prop === 'kit_ruin_arch', mid = arch ? post : 0, up = prop === 'kit_ruin_ring' ? 0.05 : 0.9;
+          // [Pip off the stone's middle (m), how far before it]
+          for (const cam of ['fp', 'tp']) for (const [dx, dz] of [[0, 1.6], [0, 1.1], ...(arch ? [[-post, 1.6]] : [])]) {
+            D.setView(cam, { instant: true });
+            D.teleport(at.x + mid + dx, at.z + dz, Math.atan2(-dx, -dz), 0); t.frames(8);
+            D.aimAt(at.x + mid, y + up, at.z); t.frames(8);
+            t.eq(label(), 'Look · A ruin', `${prop}, ${cam}, from ${dx} / ${dz} m, looking at the stone`);
+          }
+          if (arch) {
+            D.setView('fp', { instant: true }); D.teleport(at.x + 0.3, at.z + 1.6, Math.PI, 0.1); t.frames(8);
+            t.eq(label(), null, 'the sky beside the post is nothing to look at');
+          }
+        } finally { W.curios.pop(); for (const c of W.colliders.slice(n)) c.active = false; }
+      }
+      t.G.debug.world.rebuild({ modules: true }); t.frames(2);
+    }],
     ['S-082b: a keepsake of another land: its shimmer once an approach, the twinkle within 6 m, its lines, 25 gems once, "Secret found", gone for good', async (t) => {
       const { game, D, ui, view } = t, { W, S } = await sandbox(t), k = W.secrets[0], sfx = [], fl = [], A = t.G.audio, was = A && A.sfx, floater = ui.selfFloater, sparkle = game.fx.sparkle;
       delete S.secrets[k.id]; game.applyWorldState(true);
@@ -852,15 +880,30 @@ export default function register(suite) {
       const plug = () => { const p = game.scenery.kit.get(G.id + ':cover'); return !p._inst.L.hidden[p._inst.k]; };
       const out = [Math.sin(G.rot), Math.cos(G.rot)];
       D.setTime(12); D.teleport(G.x + out[0] * 9.5, G.z + out[1] * 9.5, G.rot + Math.PI, 0); t.frames(10, { draw: true });
-      t.eq([st().on, st().k, plug(), lit()].join(), 'false,0,true,0', 'sealed: the earth is there, nothing glows');
+      t.eq([st().on, st().k, plug(), lit(), st().spiral, st().glow].join(), 'false,0,true,0,0,1.4,', 'sealed: the earth is there, nothing glows, its Spiral is drawn and dull');
+      // he walks at the door, straight and from the side: the earth stops him before he stands in it
+      const heap = [], P = game.scenery.kit.get(G.id + ':cover'), v = pl.pos.clone(), hp = propModel('kit_rootgate_plug').geo.attributes.position;
+      for (let i = 0; i < hp.count; i++) { v.fromBufferAttribute(hp, i); if (v.y > 0.05) heap.push([P.x + v.x * out[1] + v.z * out[0], P.z - v.x * out[0] + v.z * out[1]]); }
+      const deep = () => { let d = 9; for (const [x, z] of heap) d = Math.min(d, Math.hypot(x - pl.pos.x, z - pl.pos.z)); return d; };
+      const atDoor = (off) => { D.teleport(G.x + out[0] * 9 + out[1] * off, G.z + out[1] * 9 - out[0] * off, G.rot + Math.PI, 0); t.frames(3); t.move(0, 1); t.frames(90); t.move(0, 0); t.frames(5); return (pl.pos.x - G.x) * out[0] + (pl.pos.z - G.z) * out[1]; };
+      for (const cam of ['fp', 'tp']) for (const off of [0, 0.4, -0.4]) { D.setView(cam, { instant: true }); const z = atDoor(off), d = deep(); t.ok(z < 8 && d > 0.15, `${cam}: he stops at the earth, not in it (${off} m off its middle)`, [z, d]); }
+      // a line about the sealed door (a curio with no prop of its own, at the door) can be read from there
+      W.curios.push({ id: 'seal', kind: 'curio', prop: null, verb: 'Look', label: 'Root-gate', lines: ['Sealed.'], x: G.x + out[0] * ROOT_DOOR.face, z: G.z + out[1] * ROOT_DOOR.face, y: G.y, aim: ROOT_DOOR.y, rot: 0 });
+      for (const cam of ['fp', 'tp']) { D.setView(cam, { instant: true }); atDoor(0); t.frames(6); t.eq(game.target && game.target.label, 'Look · Root-gate', cam + ': its line, over the earth'); }
+      W.curios.pop();
+      D.setView('fp', { instant: true }); D.teleport(G.x + out[0] * 9.5, G.z + out[1] * 9.5, G.rot + Math.PI, 0); t.frames(10, { draw: true });
       const n0 = game.renderer.info.programs.length;
       t.eq(K.open(true), true, 'opened');
       const ks = []; for (let i = 0; i < 60; i++) { t.frames(1); ks.push(st().k); }
       t.ok(!plug() && lit() === 1 && ks.every((k, i) => !i || k >= ks[i - 1]) && ks[0] < 0.1 && ks.findIndex((k) => k === 1) < 52, 'the earth is gone, the light comes up in 0.8 s', [ks[0], ks.findIndex((k) => k === 1)]);
       t.frames(2, { draw: true });
       t.eq(game.renderer.info.programs.length, n0, 'and no shader was compiled for it');
+      t.eq(st().spiral.join(), '1,1.4', 'its Spiral is full of light'); t.ok(st().glow > 0.05, 'with a glow at the door', st().glow);
+      const door = atDoor(0); t.ok(door < ROOT_DOOR.face + 0.6, 'with the earth gone he gets to the door', door);
+      D.teleport(G.x + out[0] * 9.5, G.z + out[1] * 9.5, G.rot + Math.PI, 0); t.frames(4);
       game.kit.rootGate(G.id).setOpen(false); t.frames(2);
-      t.eq([st().k, plug(), lit()].join(), '0,true,0', 'setOpen(false): sealed at once');
+      t.eq([st().k, plug(), lit(), st().spiral].join(), '0,true,0,0,1.4', 'setOpen(false): sealed at once');
+      const shut = atDoor(0); t.ok(shut > 6.7, 'and solid again', shut);
       K.open(true, false); t.frames(2); t.eq(plug(), false, '(open)');
       t.G.debug.world.rebuild({ modules: true }); t.frames(3);
       t.eq([st().on, plug()].join(), 'false,true', 'a rebuilt world: as its record says');
@@ -885,14 +928,39 @@ export default function register(suite) {
         t.ok(near > 0.25 && Math.abs((pl.pos.x - p0.x) * out[0] + (pl.pos.z - p0.z) * out[1]) > 0.8, name + ': solid, and he slides round it', [near, pl.pos.x - p0.x, pl.pos.z - p0.z]);
       }
     }],
-    ['S-082b: the Hollow door: Enter · Spiral door from either side of its middle; its lamp burns once that Hollow is cleared; a log niche read and waiting; the star door sleeps by day and shines at night', async (t) => {
+    ['S-082b: the root-gate is no shelter: creatures come under the arch after him, and hurt him there', async (t) => {
+      const { game, D, pl } = t, { W, S } = await sandbox(t), G = W.rootGates[0], side = [Math.cos(G.rot), -Math.sin(G.rot)], out = [Math.sin(G.rot), Math.cos(G.rot)];
+      const across = (p) => (p.x - G.x) * side[0] + (p.z - G.z) * side[1], put = (d) => { pl.pos.x = G.x + side[0] * d; pl.pos.z = G.z + side[1] * d; game.spawnT = 99; };
+      D.setView('fp', { instant: true });
+      for (const type of ['slime', 'crab', 'dimling', 'mushroom']) {
+        t.clearEnemies(); D.god(true); D.teleport(G.x + side[0] * 2.6, G.z + side[1] * 2.6, Math.atan2(-side[0], -side[1]), 0); t.frames(2);
+        const e = D.actors.spawn(type, G.x - side[0] * 2.6 + out[0] * 0.4, G.z - side[1] * 2.6 + out[1] * 0.4, { face: true });
+        // (the Shroomlet keeps its distance and shoots: it is only walked through)
+        let far = -9; for (let i = 0; i < 600 && far < 0.6; i++) { put(2.6); if (type === 'mushroom') e.move(side[0] * 0.03, side[1] * 0.03); t.frames(1); far = Math.max(far, across(e.pos)); }
+        t.ok(far >= 0.6, type + ' comes through under the arch', far);
+      }
+      for (const type of ['slime', 'crab', 'dimling']) {
+        t.clearEnemies(); D.god(false); t.resetPlayer(); S.hp = S.maxHp; put(0); t.frames(2);
+        D.actors.spawn(type, G.x - side[0] * 3, G.z - side[1] * 3, { face: true });
+        let hurt = false; for (let i = 0; i < 1200 && !hurt; i++) { put(0); t.frames(1); hurt = S.hp < S.maxHp; }
+        t.ok(hurt, type + ' reaches him under it', game.enemies.map((e) => [e.state, across(e.pos)]));
+      }
+      t.clearEnemies(); S.hp = S.maxHp;
+    }],
+    ['S-082b: the Hollow door: Enter · Spiral door from either side of its middle, never from its blank back; its lamp burns once that Hollow is cleared; a log niche read and waiting; the star door sleeps by day and shines at night', async (t) => {
       const { game, D, ui } = t, { W, S } = await sandbox(t), K = D.kit, P = W.portals.find((p) => p.piece), kept = S.collect, tod = S.tod, st = (id) => K.state().pieces.find((q) => q.id === id), lit = () => K.state().lit;
       const front = (o, yaw, d, side = 0) => { D.teleport(o.x + Math.sin(yaw) * d + Math.cos(yaw) * side, o.z + Math.cos(yaw) * d - Math.sin(yaw) * side, yaw + Math.PI, 0); t.frames(12); };
       try {
         D.setTime(12);
         for (const side of [-0.6, 0, 0.6]) { front(P, P.facing, 1.5, side); D.lookAt(P.x, P.y + 1.1, P.z); t.frames(4); t.eq(game.target && game.target.label, 'Enter · Spiral door', 'the prompt, ' + side + ' m off its middle'); }
+        for (const cam of ['fp', 'tp']) for (const [yaw, side] of [[P.facing + Math.PI, 0], [P.facing + Math.PI, 0.7], [P.facing, 0]]) {   // from behind, twice, and with his back to its face
+          D.setView(cam, { instant: true }); front(P, yaw, 1.2, side);
+          if (yaw !== P.facing) { D.aimAt(P.x, P.y + 1.1, P.z); t.frames(4); t.ok(!(game.target && game.target.o === P), cam + ': no prompt at its back', game.target && game.target.label); }
+          else { D.aimAt(P.x, P.y + 1.1, P.z); t.frames(4); t.eq(game.target && game.target.label, 'Enter · Spiral door', cam + ': and at its front as ever'); }
+        }
+        D.setView('fp', { instant: true });
         front(P, P.facing, 5);
-        t.eq([st(P.id).k, lit()[0]].join(), '0,0', 'its lamp is dark');
+        t.eq([st(P.id).k, lit()[0], st(P.id).spiral].join(), '0,0,0,0', 'its lamp is dark, its Spiral plain gold');
         S.collect = { ...(kept || {}), hollow: { [P.to.realm]: true } }; t.frames(3);
         t.ok(st(P.id).k > 0 && st(P.id).k < 1, 'cleared while he looks on: it comes up'); t.frames(50, { draw: true });
         t.eq([st(P.id).k, lit()[0]].join(), '1,1', 'and burns');
@@ -900,8 +968,8 @@ export default function register(suite) {
         S.collect = { hollow: { other: true } }; t.frames(60); t.eq(st(P.id).k, 0, 'another Hollow\'s is not this one\'s');
         // the niche
         const n = W.ruins.find((r) => r.kind === 'kit_log_niche'), page = () => { const p = game.scenery.kit.get(n.id + ':cover'); return !p._inst.L.hidden[p._inst.k]; };
-        front(n, n.rot, 1.6); t.eq([st(n.id).on, page()].join(), 'false,true', 'a log waits: its page is there');
-        K.read(true); t.frames(30); t.eq([st(n.id).on, page()].join(), 'true,false', 'read: the page is gone');
+        front(n, n.rot, 1.6); t.eq([st(n.id).on, page(), st(n.id).spiral].join(), 'false,true,1,0.6', 'a log waits: its page is there, its Spiral faintly lit'); t.ok(st(n.id).glow > 0.05, 'with a small glow round it', st(n.id).glow);
+        K.read(true); t.frames(30); t.eq([st(n.id).on, page(), st(n.id).spiral, st(n.id).glow].join(), 'true,false,0,0,', 'read: the page is gone, the Spiral dull, no glow');
         game.kit.niche(n.id).setRead(false); t.frames(2); t.eq(page(), true, 'and back');
         // the star door
         const g = W.gates.find((q) => q.type === 'star_door'), feed = [], push = ui.feed.push;
@@ -911,6 +979,14 @@ export default function register(suite) {
           t.eq([st(g.id).k, lit()[2], feed.filter((m) => /asleep/.test(m)).join()].join(), '0,0,The stars on it are asleep.', 'by day: dull, and its line');
           front(g, g.rot, 8); feed.length = 0; D.setTime(23); front(g, g.rot, 1.4);
           t.eq([st(g.id).k, lit()[2], feed.filter((m) => /asleep/.test(m)).length].join(), '1,1,0', 'at night they shine, and nobody says they sleep');
+          // through the dusk and the dawn: the line and the light never together
+          const seen = [];
+          for (const h of [17.6, 18.2, 18.35, 18.5, 18.55, 18.7, 19.5, 5.0, 5.6, 6.0, 6.3, 7]) {
+            D.setTime(h); front(g, g.rot, 8); feed.length = 0; front(g, g.rot, 1.4);
+            const k = st(g.id).k, said = feed.some((m) => /asleep/.test(m)); seen.push([h, k, said]);
+            t.eq(said, k === 0, `${h} h: asleep only while no star shines`);
+          }
+          t.note('dusk', seen);
         } finally { ui.feed.push = push; }
         const box = W.colliders.find((q) => q.post === g.id); t.move(0, 1); t.frames(40); t.move(0, 0);
         t.ok(W.colliderDist(box, t.pl.pos.x, t.pl.pos.z) > 0.25, 'and it is shut', W.colliderDist(box, t.pl.pos.x, t.pl.pos.z));

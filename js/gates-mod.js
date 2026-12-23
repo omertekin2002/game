@@ -19,7 +19,7 @@
 import { sfx } from './core.js';
 import { test } from './cond.js';
 import { itemOf } from './abilities.js';
-import { GATES, gateKey, needsAbility } from './gates.js';
+import { GATES, STARLIGHT, gateKey, needsAbility } from './gates.js';
 import { nightAmount } from './sky.js';
 import { t, has as hasText } from './text/index.js';
 import { angDiff, yawOf, dir3, clamp } from './util.js';
@@ -90,7 +90,7 @@ export default {
     const g = this.game, W = g && g.world, S = g && g.S, list = W && W.gates;
     if (!g || !S || g.state !== 'play' || !list || !list.length) { this.setTarget(null); return; }
     const pl = g.player, p = pl.pos, fp = !g.view.bodyOut, play = g.playing && !g.cutscene && !g.ui.dlg && !g.ui.menu;
-    const night = nightAmount((S.tod || 0) * 24) > 0.5;
+    const dark = nightAmount((S.tod || 0) * 24), night = dark > 0.5;
     let best = null, bestScore = Infinity;
     for (const gate of list) {
       const T = GATES[gate.type];
@@ -100,7 +100,7 @@ export default {
       const met = g.gateNeedMet(gate);
       // the `no` line, once per approach
       if (edge > SAY_R + 2) st.said = false;
-      else if (play && !met && T.no && T.by !== 'sword' && !(T.noBy === 'day' && night) && !st.said && edge <= SAY_R) { st.said = true; g.ui.feed.push(txt(T.no), { kind: 'note', key: 'gate:' + gate.id }); }
+      else if (play && !met && T.no && T.by !== 'sword' && !(T.noBy === 'day' && dark > STARLIGHT[0]) && !st.said && edge <= SAY_R) { st.said = true; g.ui.feed.push(txt(T.no), { kind: 'note', key: 'gate:' + gate.id }); }
       // the first-person cue, once per approach
       const c = T.cue;
       if (c && !c.every) {
