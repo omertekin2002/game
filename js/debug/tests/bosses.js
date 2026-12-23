@@ -110,8 +110,7 @@ export default function register(suite) {
     ["Grumble's moves fire by name: the shipped states, telegraph kinds and leads", (t) => {
       const rows = {};
       for (const [name, want] of Object.entries(GRUMBLE_SHIPPED)) {
-        t.clearEnemies(); t.resetPlayer();
-        const b = fight(t, 'woods', 6);
+        const b = still(t, 'woods');   // (a fresh fight each: in the last one's he goes on attacking, and a spore that lands as the move is forced freezes its first frame)
         const r = runMove(t, b, name);
         rows[name] = { states: r.states, tels: r.tels.map((q) => ({ kind: q.kind, lead: +q.lead.toFixed(6) })) };
         t.ok(r.ok, name + ': G.debug.actors.boss queues it', r.ok);
