@@ -36,6 +36,8 @@ import { dstate } from '../dungeon-puzzle.js';
 
 const FADE = 0.35;   // s, the fade out and the fade in
 const now = () => performance.now();
+/** how long the loading card waits for its own painting (ms) */
+const CARD_WAIT = 300;
 /** one rendering opportunity: the loading card is on screen before the work starts */
 const paint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 const modOf = (game, name) => (game.modules || []).find((m) => m && m.name === name) || null;
@@ -153,7 +155,8 @@ export class RealmManager {
   async run(id, spawnId, how, o) {
     const g = this.game, R = REALMS[id], prev = this.id;
     g.fadeHold();
-    g.ui.showRealmCard(R.name, id);   // 2: the loading card
+    g.ui.showRealmCard(R.name, id);   // 2: the loading card, its own painting on it (S-062: it waits a moment for one not fetched yet)
+    await Promise.race([g.ui.cardArt(id), new Promise((ok) => setTimeout(ok, CARD_WAIT))]);
     await paint();
     // 5 (ahead of the teardown, so the world is never half gone while the network works): the realm's bundle (S-029):
     // the service worker caches it for offline play (not awaited: the assets load from the network or the cache anyway)
@@ -168,6 +171,7 @@ export class RealmManager {
       g.player.frozen = false;
       this.sinceArrive = 0;
       g.events.emit(EV.REALM, { id, prev, spawn: this.lastSpawn, how });
+      this.nextCards();
       if (G.debugOn) console.log(`[Starseed] realm ${id} in ${r.ms.toFixed(0)} ms (generate ${r.genMs.toFixed(0)}, build ${r.buildMs.toFixed(0)})`);
     };
     const res = { ok: true, ...this.last };
@@ -181,6 +185,14 @@ export class RealmManager {
     await new Promise((r2) => g.fadeIn(FADE, r2));   // 9
     done();
     return res;
+  }
+
+  /** S-062: the loading cards of the realms the portals here lead to, fetched ahead of the first Use */
+  nextCards() {
+    const g = this.game, W = g.world;
+    if (!g.S || !g.ui.cardArt) return;
+    const ctx = g.talkCtx ? g.talkCtx() : {};
+    for (const p of W.portals || []) if (p.to && p.to.realm !== this.id && portalState(p, g.S, ctx) === 'open') g.ui.cardArt(p.to.realm);
   }
 
   /** the synchronous middle (steps 3, 4, 6, 7, 8) → this.last. o: { save (default true), at: { x, z, facing, pitch }

@@ -146,6 +146,9 @@ def veins(a, r):                        # the gold veins, found by colour in the
     k = Image.fromarray((np.pad(m, 16, mode='wrap') * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(2 * r + 1)).filter(ImageFilter.GaussianBlur(r * .7))
     m = np.asarray(k)[16:-16, 16:-16, None] / 255.
     return ceil(a, .5) * (1 - m) + np.array([255, 219, 138]) / 255 * m
+def earth(a, gain=(1, 1.75, 2.3)):     # the glowing one was painted redder than its sister: its earth back to #3a2a20 / #6f4a32 (in
+    l = np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4) * gain   # linear light, green a third of the red as there)
+    return np.clip(np.where(l <= .0031308, l * 12.92, 1.055 * np.maximum(l, 1e-6) ** (1 / 2.4) - .055), 0, 1)
 def fit(im, cap, b0):
     for blur in [b0 + .1 * i for i in range(20)]:
         x = Image.fromarray(np.pad(np.asarray(im), ((16, 16), (16, 16), (0, 0)), mode='wrap')).filter(ImageFilter.GaussianBlur(blur)).crop((16, 16, 16 + im.size[0], 16 + im.size[1])) if blur else im
@@ -155,7 +158,7 @@ def fit(im, cap, b0):
 for n in ['wall_rootwood', 'wall_glowroot']:
     for suf, cap, r in [('_hd', 110 * 1024, 2), ('_hd_lo', 40 * 1024, 1)]:
         a = np.asarray(Image.open('work/' + n + suf + '.png').convert('RGB')) / 255.
-        a = veins(a, r) if 'glow' in n else ceil(a, .6)
+        a = veins(earth(a), r) if 'glow' in n else ceil(a, .6)
         im = Image.fromarray((a * 255 + .5).astype(np.uint8)); print(n + suf, end=' ')
         open('work/' + n + suf + '.webp', 'wb').write(fit(im, cap, 0))
 ```

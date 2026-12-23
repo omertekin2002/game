@@ -240,7 +240,8 @@ export function kitColours(C = {}) {
     stone, trim, accent, dark,
     body: mix(0xffffff, stone, 0.3),      // the wall texture's tint (the texture carries the colour)
     cap: mix(0xffffff, trim, 0.5),        // the bevelled cap / rings: darker, from the trim
-    key: mix(0xffffff, accent, 0.55),     // a keystone, an inlay
+    key: mix(0xffffff, accent, 0.55),     // an inlay
+    carved: mix(mix(trim, stone, 0.3), accent, 0.3),   // a keystone, untextured: the trim, a little gilt
     rock: mix(0xd9d2c3, stone, 0.45),     // untextured stone (rubble, stands, pedestals)
   };
 }
@@ -256,11 +257,11 @@ export function wallParts(P) {
   o.wall.quad(1.76, 1.76, P.cap, { rx: -Math.PI / 2, y: WALL_H });
   return o;
 }
-export function wall_cornerParts(P) {
+export function wall_cornerParts(P, set = null) {   // (set: its walls' own texture set, S-062)
   const o = parts(), s = new THREE.Shape();
   // a quarter-round post: the (+x, +z) corner rounded (shape y = −z after the turn upright)
   s.moveTo(-1, 1); s.lineTo(-1, -1); s.lineTo(0, -1); s.absarc(0, 0, 1, -Math.PI / 2, 0, false); s.lineTo(1, 1); s.lineTo(-1, 1);
-  o.wall.extrude(s, 3.4, P.body, { rx: -Math.PI / 2, y: 1.7, curve: 5 });
+  o.wall.extrude(s, 3.4, P.body, { rx: -Math.PI / 2, y: 1.7, curve: 5, glow: set ? 1 : 0 });
   return o;
 }
 export function archParts(P) {
@@ -269,7 +270,7 @@ export function archParts(P) {
   s.moveTo(-1, WALL_H); s.lineTo(-1, 1.9); s.absellipse(0, 1.9, 1, 0.7, Math.PI, 0, true); s.lineTo(1, WALL_H); s.lineTo(-1, WALL_H);
   o.wall.extrude(s, 2, P.body, { curve: 7 });
   for (const z of [-1.04, 1.04]) {
-    o.wall.box(0.42, 0.5, 0.1, P.key, { y: 2.78, z });                   // the keystone
+    o.prop.box(0.42, 0.5, 0.1, P.carved, { y: 2.78, z, outline: false });   // the keystone (S-062: plain, or it is one more patch of a painted wall)
     o.prop.disc(0.13, P.accent, { y: 2.8, z: z * 1.03, ry: z < 0 ? Math.PI : 0, glow: 0.25, seg: 5, outline: false });   // its carved spiral
   }
   return o;
@@ -364,7 +365,7 @@ export function root_curtainParts(P) {
   const o = parts(), base = mix(KIT.root, P.trim, 0.5), top = P.dark;
   for (let i = 0; i < CURTAIN.n; i++) {
     const a = i * 2.4, k = (i + 0.5) / CURTAIN.n, r = 0.12 + 0.5 * Math.sqrt(k), L = CURTAIN.long[0] + (CURTAIN.long[1] - CURTAIN.long[0]) * (i / (CURTAIN.n - 1));
-    const x = Math.cos(a) * r, z = Math.sin(a) * r * 0.7, w = 0.05 + 0.1 * hash(i * 13);
+    const x = Math.cos(a) * r, z = Math.sin(a) * r * 0.7, w = L * (0.02 + 0.03 * hash(i * 13));   // (a short one bends as gently as a long one)
     const at = new THREE.CatmullRomCurve3([[x, 0, z], [x + w, -L * 0.3, z - w], [x - w, -L * 0.62, z + w * 0.6], [x + w * 0.7, -L, z]].map((p) => new THREE.Vector3(...p)));
     const g = new THREE.TubeGeometry(at, 6, 1, 4, false), pos = g.attributes.position, R = 0.075 - 0.02 * hash(i * 7);
     for (let j = 0; j <= 6; j++) {   // each ring drawn in round its centre: thick at the root, a point at the tip
@@ -451,15 +452,15 @@ export function blockParts(P, variant) {
   const o = parts();
   if (variant) OVERLAY['block:' + variant](o, P);
   o.wall.rbox(1.9, 1.9, 1.9, 0.22, P.body, { y: 0.95 });
-  for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; o.wall.disc(0.36, KIT.spiral, { seg: 4, ry: a, x: Math.sin(a) * 0.96, z: Math.cos(a) * 0.96, y: 0.95, glow: 0.3, outline: false }); }
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; o.prop.disc(0.36, KIT.spiral, { seg: 4, ry: a, x: Math.sin(a) * 0.96, z: Math.cos(a) * 0.96, y: 0.95, glow: 0.3, outline: false }); }
   return o;
 }
-/** S-062: two knotted roots round a push-block, a little out of its faces: one lying, one upright (int_block_root) */
+/** S-062: two knotted roots round a push-block, a little out of its faces: one lying over its inlays, one upright beside them (int_block_root) */
 function blockBands(o) {
   const band = (flat) => {
     const pts = [], n = 16, R = 0.99;
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2, k = R / Math.pow(Math.abs(Math.cos(a)) ** 8 + Math.abs(Math.sin(a)) ** 8, 1 / 8), u = Math.cos(a) * k, v = Math.sin(a) * k, w = 0.42 + 0.09 * Math.sin(a * 3);
+      const a = (i / n) * Math.PI * 2, k = R / Math.pow(Math.abs(Math.cos(a)) ** 8 + Math.abs(Math.sin(a)) ** 8, 1 / 8), u = Math.cos(a) * k, v = Math.sin(a) * k, w = 0.59 + 0.08 * Math.sin(a * 3);   // (clear of the inlay in the middle of each face)
       pts.push(flat ? new THREE.Vector3(u, 0.95 + w * 0.9, v) : new THREE.Vector3(-w * 0.95, 0.97 + v * 0.96, u));
     }
     o.prop.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 28, 0.085, 4, true), flat ? KIT.root : 0x7a5638);
@@ -638,9 +639,10 @@ export function layoutDungeon(W) {
     if (corner) posts.add(t);
     out.push(corner ? { piece: 'wall_corner', x, y, z, rot: corner[3] } : { piece: 'wall', x, y, z, rot: 0 });
   }
-  // S-062: the faces toward a room whose walls wear another set, and the roots hanging from the ceilings
+  // S-062: the faces toward a room whose walls wear another set (a round post is all of that room's), and the roots hanging from the ceilings
   c.rooms.forEach((R) => {
     const set = dress.walls[R.id] && (Object.hasOwn(KIT_TEX, texSet(dress.walls[R.id])) ? texSet(dress.walls[R.id]) : 'wall_stone');
+    if (set) for (const p of out) if (p.piece === 'wall_corner') { const t = W.tileAt(p.x, p.z); if ([t - TW, t + TW, t - 1, t + 1].some((u) => c.rooms[T.room[u]] === R)) p.piece += ':' + set; }
     if (set) for (const t of R.cells) for (const [u, rot] of [[t - TW, 0], [t + TW, Math.PI], [t - 1, Math.PI / 2], [t + 1, -Math.PI / 2]]) {
       if (isWall(u) && !posts.has(u)) out.push({ piece: 'wall_face:' + set, x: cx(u), y: c.cells.H[W.cellAt(cx(u), cz(u))] - WALL_H, z: cz(u), rot });
     }
@@ -804,7 +806,7 @@ export class InteriorKit {
       propOcc: toonMat({ glow: true, occ: true }),
       flame: toonMat({ map: flame, vc: false, glow: true, glowBase: 0.45, side: THREE.DoubleSide, rim: 0 }),
       decal: Assets.has('billboards', 'decal_plate') ? toonMat({ map: this.card('decal_plate'), vc: false, side: THREE.DoubleSide, rim: 0 }) : null,
-      bud: Assets.has('billboards', 'decal_glowbud_door') ? toonMat({ map: this.card('decal_glowbud_door'), vc: false, glow: true, glowBase: 0.4, glowLum: [0.74, 0.86], rim: 0, occ: true }) : null,
+      bud: Assets.has('billboards', 'decal_glowbud_door') ? toonMat({ map: this.card('decal_glowbud_door'), vc: false, glow: true, glowBase: 0.4, glowLum: [0.74, 0.86], side: THREE.DoubleSide, rim: 0, occ: true }) : null,
       crack: Assets.has('billboards', 'fx_crack') ? toonMat({ map: this.card('fx_crack'), vc: false, side: THREE.DoubleSide, rim: 0 }) : null,
       ol: outlineMat({ ...TP.outline.prop }),
       olOcc: outlineMat({ ...TP.outline.prop, occ: true }),   // the hull of a piece that dithers away in front of Pip (a uniform: the same program)
@@ -843,11 +845,19 @@ export class InteriorKit {
     m.color.setRGB(...((!m.map.userData.fallback && KIT_TINT[set]) || [1, 1, 1]));
     return m;
   }
+  /** the wall material piece `piece` wears: the dungeon's own; S-062: a room's own set (`wall_face:<set>`, `wall_corner:<set>`), and the kit's stone
+   *  for a plate among root walls, whose painting would make it a patch of wall on the floor */
+  wallOf(piece) {
+    const [base, set] = piece.split(':');
+    if (set && (base === 'wall_face' || base === 'wall_corner')) return this.wallMat(set);
+    return this.wallMat(base === 'plate' && KIT_TINT[this.wallKey] ? 'wall_stone' : this.wallKey);
+  }
   /** S-062: the wall material of another texture set (a room's own walls): the wall's program, its light parts glowing (KIT_GLOW) */
   wallMat(set) {
+    if (set === this.wallKey) return this.mats.wall;
     const k = 'wall:' + set, G = KIT_GLOW[set];
     if (!this.mats[k]) {
-      this.mats[k] = this.wear(toonMat({ map: this.tex(set), glow: !!G, occ: true, ...(G ? { glowBase: G.k, glowLum: G.lum } : {}) }), set);
+      this.mats[k] = this.wear(toonMat({ map: this.tex(set), glow: true, occ: true, ...(G ? { glowBase: G.k, glowLum: G.lum } : {}) }), set);
       this.mats[k].name = 'int_' + k;
     }
     return this.mats[k];
@@ -935,7 +945,7 @@ export class InteriorKit {
   draw(piece, o, list, occ) {
     for (const k of ['wall', 'prop', ...CARDS]) {
       if (o[k].empty) continue;
-      const mat = k === 'prop' ? (occ ? this.mats.propOcc : this.mats.prop) : k === 'wall' && piece.startsWith('wall_face:') ? this.wallMat(piece.slice(10)) : this.cardMat(k);
+      const mat = k === 'prop' ? (occ ? this.mats.propOcc : this.mats.prop) : k === 'wall' ? this.wallOf(piece) : this.cardMat(k);
       if (!mat) { o[k].build(false); continue; }
       const { geo, ol } = o[k].build(k === 'prop' || k === 'lamp');
       this.mesh(piece + (k === 'prop' || k === 'wall' ? '' : '_' + k), geo, mat, list, ol, occ ? this.mats.olOcc : this.mats.ol);

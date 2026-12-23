@@ -631,7 +631,8 @@ Promise of `{ ok: true, …realms.last }` once the fade in is done, or `{ ok: fa
 `fade` (a transition), `beat` (a `game.later` beat pending, Pip frozen or holding an item up), `dizzy`, `airborne`.
 The steps (`systems.md#realm-swap`):
 1. Input lock (`player.frozen`), fade out 0.35 s.
-2. The loading card (`ui.showRealmCard(name, id)`: `load_<id>` art when it exists), one painted frame.
+2. The loading card (`ui.showRealmCard(name, id)`: `load_<id>` art when it exists), one painted frame. The art of every realm an open portal
+   leads to is fetched and decoded as Pip arrives (`nextCards`, `ui.cardArt(id)`); one that is not there yet is waited for, 0.3 s at most.
 3. Save (`S.realm = { id, spawn }` of the realm left, Pip's spot there; `realmSave`, §12).
 4. Teardown: `resetEntities`; the view disposed, or kept as the resident parent (9a.3). Then `keepAssets(id, prev)`
    (S-029): every loaded realm's assets except `id`'s and, when one is the other's parent, `prev`'s are freed
@@ -1086,14 +1087,15 @@ data's id, `S.dungeons` ids in `DUNGEON_IDS`, both from `DUNGEON_DATA`. `recipes
   Roots' four, in both cameras). `light.dark` asks for more ambient where the stone itself is dark (`under_roots`: 0.34; never less
   than 0.22). The fog closes on the `dark` colour exactly as the empty space beyond shows it. A **lit** lantern's glass has a
   material of its own whose fog stops at a quarter (`LAMP_FOG`), so the ones Pip has lit can be counted from across the room; a torch's flame too.
-- **The kit** (`PIECES`): four shared material programs and a lit lantern's glass (a fifth, warmed with the realm), so nothing compiles
+- **The kit** (`PIECES`): what is carved or painted by itself (a keystone, a block's inlay) goes on the `prop` part: on `wall` it is a patch of the wall's painting. Four shared material programs and a lit lantern's glass (a fifth, warmed with the realm), so nothing compiles
   in play. Veins that breathe go on the `pulse` part (2.5 s, `PULSE_T`; the prop program). Budget **120 draw calls
   and 150 k triangles** in any view, asserted by the `realm` suite. A new piece: a `PIECES` row and a `<name>Parts`
   builder, its `GLYPH` entry, a commented `models` slot with its ART BRIEF.
-- **Dressings** (S-062, the data's `dress`): `wall_face` pieces lie a hair in front of a wall's own face; a set in `KIT_GLOW` shines
+- **Dressings** (S-062, the data's `dress`): `wall_face` pieces lie a hair in front of a wall's own face (a round post is drawn in the set itself), and
+  a plate among root walls keeps the kit's stone (`wallOf`); a set in `KIT_GLOW` shines
   where its painting is light (`toonMat` `glowLum`), one in `KIT_TINT` is tinted, because the warm lamps turn a brown painting
   brick red (its flat fallback does neither). Hanging roots and drips (`js/dungeon-drips.js`) show in the room Pip is in only: above
-  3.2 m nothing closes a room, and those of the next one would hang over its walls. The bud door is painted (two leaves that swing
+  3.2 m nothing closes a room, and those of the next one would hang over its walls. A drip keeps clear of what Pip uses and of the straight way in from a door (`dripSpots`). The bud door is painted (two leaves that swing
   toward its own room) where `decal_glowbud_door` is loaded, else the code bud.
 
 **9b.9 Home interiors** (S-054; bible `atlas-home.md#interiors`). `kind: 'interior'`, `recipe: 'interior'`, `data` a key

@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { generateRealm, REALMS } from '../js/realms/index.js';
-import { compile, TILE, WALL, FLOOR } from '../js/realms/dungeon-compile.js';
+import { compile, TILE, WALL, FLOOR, DOOR } from '../js/realms/dungeon-compile.js';
 import DATA from '../js/realms/dungeons/under_roots.js';
 
 const NAMES = ['window', 'location'];
@@ -66,12 +66,41 @@ describe('the pieces', () => {
     free(o);
     expect(K.pieceTris('root_curtain')).toBeLessThanOrEqual(600);
   });
+  test('no strand of a root curtain folds back on itself: 35° at the sharpest, the short ones too', () => {
+    const o = K.pieceParts('root_curtain', K.kitColours());
+    for (const g of o.prop.parts) {   // (six rings along each: their middles)
+      const p = g.attributes.position, y = [], b = box(g), at = [], seen = new Map();
+      for (let i = 0; i < p.count; i++) { const k = p.getY(i).toFixed(3) + p.getX(i).toFixed(3) + p.getZ(i).toFixed(3); if (!seen.has(k)) seen.set(k, [p.getX(i), p.getY(i), p.getZ(i)]); }
+      const V = [...seen.values()], n = 7, H = b.max.y - b.min.y;
+      for (let j = 0; j < n; j++) { const near = V.filter(([, vy]) => Math.abs(b.max.y - (H * j) / (n - 1) - vy) < H / 9); y.push(near.length); at.push(near.reduce((a, v) => a.map((q, k) => q + v[k] / near.length), [0, 0, 0])); }
+      expect(Math.min(...y)).toBeGreaterThan(0);
+      for (let j = 1; j < n - 1; j++) {
+        const u = at[j].map((v, k) => v - at[j - 1][k]), v = at[j + 1].map((q, k) => q - at[j][k]), dot = u.reduce((s, q, k) => s + q * v[k], 0) / (Math.hypot(...u) * Math.hypot(...v));
+        expect((Math.acos(Math.min(1, dot)) * 180) / Math.PI).toBeLessThan(35);
+      }
+    }
+    free(o);
+  });
+  test('a wall\'s sides are flat and its glowing face stands in front of them; a keystone and an inlay are plain, never a patch of the wall\'s painting', () => {
+    const P = K.kitColours(), w = K.pieceParts('wall', P), f = K.pieceParts('wall_face:wall_glowroot', P), a = K.pieceParts('arch', P);
+    const n = w.wall.parts[0].attributes.normal;
+    for (let i = 0; i < n.count; i++) expect(Math.max(Math.abs(n.getX(i)), Math.abs(n.getZ(i)))).toBeCloseTo(1, 5);
+    const z = f.wall.parts[0].attributes.position;
+    for (let i = 0; i < z.count; i++) expect(z.getZ(i)).toBeGreaterThan(1);
+    // (the cap leans back: in front of the wall's own at every height)
+    const c = f.wall.parts[1].attributes.position;
+    for (let i = 0; i < c.count; i++) expect(c.getZ(i)).toBeGreaterThan(1 - ((c.getY(i) - 3) / 0.2) * 0.12);
+    expect([a.wall.parts.length, a.prop.parts.length]).toEqual([1, 4]);
+    for (const o of [w, f, a]) free(o);
+  });
   test('the root-bound block is the kit\'s block with two bands round it, a little out of its faces', () => {
     const P = K.kitColours(), a = K.pieceParts('block', P), b = K.pieceParts('block:root', P);
-    expect([a.prop.parts.length, b.prop.parts.length, b.wall.parts.length]).toEqual([0, 2, a.wall.parts.length]);
-    for (const g of b.prop.parts) {
-      const q = box(g);
+    expect([a.prop.parts.length, b.prop.parts.length, b.wall.parts.length]).toEqual([4, 6, a.wall.parts.length]);
+    const flat = (g) => g.attributes.position.count === 12, bands = b.prop.parts.filter((g) => !flat(g));   // (the four inlays: a disc of four sides)
+    for (const g of bands) {
+      const q = box(g), p = g.attributes.position;
       expect([q.min.y > -0.1, q.max.y < 2.1, Math.max(q.max.x, q.max.z) > 0.96, Math.max(q.max.x, q.max.z, -q.min.x, -q.min.z) < 1.12]).toEqual([true, true, true, true]);
+      for (let i = 0; i < p.count; i++) if (Math.max(Math.abs(p.getX(i)), Math.abs(p.getZ(i))) > 0.9) expect(Math.min(Math.abs(p.getX(i)), Math.abs(p.getZ(i))) + Math.abs(p.getY(i) - 0.95)).toBeGreaterThan(0.36);   // clear of every inlay
     }
     free(a); free(b);
   });
@@ -91,7 +120,8 @@ describe('the layout', () => {
     expect(L.filter((p) => p.piece === 'root_curtain').map((p) => [p.room, p.x, p.y, p.z])).toEqual(C.dress.curtains.map((q) => [q.room, q.x, q.y, q.z]));
   });
   test('r5\'s and r9\'s glowing faces: one on every wall tile that borders their floor, turned to it; none seen from another room', () => {
-    const L = K.layoutDungeon(W), posts = new Set(L.filter((p) => p.piece === 'wall_corner').map((p) => tileAt(p.x, p.z)));   // (the round posts beside the lift take no face)
+    const L = K.layoutDungeon(W), posts = new Set(L.filter((p) => p.piece.startsWith('wall_corner')).map((p) => tileAt(p.x, p.z)));   // (the round posts beside the lift take no face: they wear the set themselves)
+    expect(L.filter((p) => p.piece === 'wall_corner:wall_glowroot').map((p) => [T.col[tileAt(p.x, p.z)], T.row[tileAt(p.x, p.z)]])).toEqual([[30, 27], [30, 29]]);
     const F = L.filter((p) => p.piece.startsWith('wall_face')), glow = ['r5', 'r9'].map((r) => C.rooms.findIndex((x) => x.id === r)), want = new Set();
     expect(new Set(F.map((p) => p.piece))).toEqual(new Set(['wall_face:wall_glowroot']));
     for (const ri of glow) for (const t of C.rooms[ri].cells) for (const u of [t - 1, t + 1, t - T.w, t + T.w]) if (T.cls[u] === WALL && T.lv[u] >= 0 && !posts.has(u)) want.add(u + '>' + t);
@@ -106,18 +136,25 @@ describe('the layout', () => {
     try { expect(new Set(K.layoutDungeon(W).filter((p) => p.piece.startsWith('wall_face')).map((p) => p.piece))).toEqual(new Set(['wall_face:wall_stone'])); } finally { C.dress.walls = was; }
   });
   test('a dungeon without `dress` is laid out as before: no new piece', () => {
-    for (const id of ['sandbox_dungeon', 'sandbox_dark']) expect(K.layoutDungeon(generateRealm(id)).filter((p) => /^(wall_face|root_curtain|block:)/.test(p.piece))).toEqual([]);
+    for (const id of ['sandbox_dungeon', 'sandbox_dark']) expect(K.layoutDungeon(generateRealm(id)).filter((p) => /^(wall_face|wall_corner:|root_curtain|block:)/.test(p.piece))).toEqual([]);
   });
 });
 
 describe('the drips', () => {
-  test('one place a room, on plain floor near its middle, no prop, door, pit or wall by it', () => {
+  test('one place a room, on plain floor near its middle, no prop, door, pit or wall by it; not where he stands to use something, nor straight on from a door', () => {
     const S = D.dripSpots(W), taken = new Set(Object.values(C.ents).map((e) => e.t));
+    for (const [room, col, row] of [['r2', 15, 11], ['r5', 25, 19], ['r5', 25, 18], ['r1', 15, 4]]) { const s = S.find((x) => x.room === room); expect([room, T.col[tileAt(s.x, s.z)], T.row[tileAt(s.x, s.z)]]).not.toEqual([room, col, row]); }
+    const things = Object.values(C.ents).filter((e) => 'scr?$&%K^bPkI'.includes(e.glyph)), doors = Object.values(C.ents).filter((e) => T.cls[e.t] === DOOR);
+    for (const s of S) {
+      const t = tileAt(s.x, s.z), off = (e) => [Math.abs(T.col[e.t] - T.col[t]), Math.abs(T.row[e.t] - T.row[t])], here = T.lv[t];
+      for (const e of things.filter((x) => T.lv[x.t] === here)) expect([s.room, e.id, Math.max(...off(e)) > 1]).toEqual([s.room, e.id, true]);
+      for (const e of doors.filter((x) => [x.t - 1, x.t + 1, x.t - T.w, x.t + T.w].some((u) => C.rooms[T.room[u]]?.id === s.room))) expect([s.room, e.id, Math.min(...off(e)) > 0]).toEqual([s.room, e.id, !(s.room === 'r7' && e.id === 'r7:B1')]);   // (all of r7's west bank lies before that door)
+    }
     expect(S.map((s) => s.room)).toEqual(C.rooms.map((r) => r.id));
     for (const s of S) {
       const t = tileAt(s.x, s.z), R = C.rooms.find((r) => r.id === s.room);
       expect([s.room, T.cls[t], taken.has(t), T.y[t]]).toEqual([s.room, FLOOR, false, s.y]);
-      expect(Math.hypot(s.x - R.centre.x, s.z - R.centre.z)).toBeLessThan(6);
+      expect(Math.hypot(s.x - R.centre.x, s.z - R.centre.z)).toBeLessThan(7);
     }
   });
   test('it falls faster and faster from under the roof, never up, touches the floor, leaves a ring for three frames at 12 a second, and is over', () => {
@@ -128,7 +165,7 @@ describe('the drips', () => {
       if (!a) { expect(t).toBeGreaterThan(T0); break; }
       if (seen[seen.length - 1] !== a.frame) seen.push(a.frame);
       if (t >= T0) { expect(a.y).toBe(0); continue; }
-      const y = a.y + D.DRIP.up[a.frame] * D.DRIP.frame;   // the painted drop's middle
+      const y = a.y + D.DRIP.up[a.frame] * D.DRIP.drop;   // the painted drop's middle
       if (a.y > 0) { expect(y).toBeCloseTo(h - (D.DRIP.g * t * t) / 2, 9); expect(last - y).toBeGreaterThanOrEqual(step - 1e-9); step = Number.isFinite(last) ? last - y : 0; }
       expect(y).toBeLessThanOrEqual(last + 1e-9);
       last = y;
@@ -142,6 +179,7 @@ describe('the drips', () => {
     const e = win.ASSET_MANIFEST.billboards.fx_drip;
     expect([e.frames, e.fps]).toEqual([D.DRIP.frames, D.DRIP.fps]);
     expect(D.DRIP.every).toEqual([2, 4]);
+    expect([D.dripFor(4.6) < 1.3, D.DRIP.drop <= 0.45]).toEqual([true, true]);   // (over well before the next; a drop, not a melon)
   });
 });
 

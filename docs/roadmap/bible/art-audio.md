@@ -2383,9 +2383,11 @@ file without touching anything else.
 34. **Where `wall_glowroot_hd` goes** (2026-12-23, S-062; the step names no place): the Bud Chamber (r5) and the Heartwood (r9). Its painting
     had next to nothing over luma 0.7 but its veins were plain to see, so they were found by colour and lifted over it; all else stays under 0.5.
 35. **Root paintings are tinted in the kit** (2026-12-23, S-062, `KIT_TINT`): under warm lamps they turned brick red, green at 0.2 of the red
-    where the painting has 0.33. The files are as painted; the flat fallbacks are not tinted.
+    where the painting has 0.33. The rootwood file is as painted; the glowing one was painted redder (0.18), so its earth is brought to its sister's
+    hue in the file, the veins left alone (2026-12-23, `earth()` in docs/art/prompts.md). The flat fallbacks are not tinted.
 36. **Roots, drips and the room they are in** (2026-12-23, S-062). No ceiling is drawn, so both show only in Pip's room, and the roots come
-    out of the dark (their tops are the void's colour). A drip falls on the plain floor tile nearest the middle, for the middle of r2, r5
-    and r6 is a prop. The strip's drop is drawn 0.7 m a frame and placed so that it falls at 9 m/s²; the ring keeps 12 frames a second.
+    out of the dark (their tops are the void's colour). A drip falls on the plain floor tile nearest the middle that is not beside a thing Pip
+    uses nor straight on from a door. The strip's drop is drawn 0.42 m a frame (its ring 0.62) and placed so that it falls at 9 m/s²; the ring
+    keeps 12 frames a second. The 2 to 4 s are from one drop to the next.
 37. **A painted portrait fills the dialogue box** (2026-12-23, S-062): keys `portrait_<castId>`, listed with the disc that stands in for them in
     `js/hud/portraits.js`. A boss def names its own in `portrait`; the three Catchers keep their sprites until theirs are painted.

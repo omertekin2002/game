@@ -332,15 +332,27 @@ export class UI {
   /** the realm swap's loading card (S-021, realms/manager.js): the realm's name in the title font, on its painted card
    *  (ui `load_<id>`, S-081) when the manifest has one, else on the boot's loading backdrop, else on the plain card */
   showRealmCard(name, id = null) {
-    const C = this.realmCardEl, e = (id && Assets.entry('ui', 'load_' + id)) || Assets.entry('ui', 'loading_bg');
-    let coarse = false; try { coarse = matchMedia('(pointer: coarse)').matches; } catch (err) { /* ignore */ }
-    const u = e ? (coarse && e.lo ? e.lo : e.src) : null;
+    const C = this.realmCardEl, u = this.cardUrl(id) || this.cardUrl(null);
     $('.lbg', C).style.backgroundImage = u ? `url("${u}")` : '';
     C.classList.toggle('art', !!u);
     $('.lt', C).textContent = name;
     C.classList.add('show');
   }
   hideRealmCard() { this.realmCardEl.classList.remove('show'); }
+  /** the file of realm id's own loading card (null: the shared one), or null */
+  cardUrl(id) {
+    const e = Assets.entry('ui', id ? 'load_' + id : 'loading_bg');
+    let coarse = false; try { coarse = matchMedia('(pointer: coarse)').matches; } catch (err) { /* ignore */ }
+    return e ? (coarse && e.lo ? e.lo : e.src) : null;
+  }
+  /** S-062: realm id's own loading card fetched and decoded, kept for the next swap (js/realms/manager.js asks as soon as Pip can go
+   *  there: the swap blocks the page long before a file of its size would arrive) → a promise, done at once when there is none */
+  cardArt(id) {
+    const u = this.cardUrl(id), M = this.cards || (this.cards = new Map());
+    if (!u) return Promise.resolve(null);
+    if (!M.has(u)) { const im = new Image(); im.src = u; M.set(u, im.decode().then(() => im, () => { M.delete(u); return null; })); }
+    return M.get(u);
+  }
   /** the title background: title_fp_v2, else title_fp, else title, else the drawn sky (each probed, a 404 falls through) */
   titleArt(cb) {
     const keys = ['title_fp_v2', 'title_fp', 'title'];

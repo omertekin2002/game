@@ -1,6 +1,7 @@
 // The `dungeons` in-page suite's tests of Under the Roots' painted art and dressings (S-062), registered by js/debug/tests/dungeons.js.
 // Each one holds with the art and, under ?noassets=all, with its fallbacks.
-//   its walls and door    the bundle on the walls (r5's veins glow, nothing else does), in the Nook too, and freed two realms on; the bud
+//   its walls and door    the bundle on the walls (r5's veins glow, nothing else does: seen in the drawn frame), in the Nook too, where the
+//                     loading card waits for the stair, and freed two realms on; the bud
 //                     door's two painted leaves (or the code bud) shut the doorway and lie along its jambs once open
 //   its dressings     the hanging roots of Pip's room sway at 0.3 Hz, no other room's show; a drip a room every 2 to 4 s, its drop down to
 //                     the floor, then the ring; the kit within its calls with all of it on screen
@@ -51,8 +52,25 @@ const tests = [
     let n = 0, gold = 0;
     for (let i = 0; i < d.length; i += 4) if (lin(d[i]) * 0.2126 + lin(d[i + 1]) * 0.7152 + lin(d[i + 2]) * 0.0722 > lo) { n++; if (d[i] > d[i + 2] + 60) gold++; }
     t.ok(painted ? n > 100 && n < 128 * 128 * 0.12 && gold === n : n === 0, painted ? 'the veins and only they' : 'nothing', { n, gold });
+    // and in the frame: close to a wall of r5, away from its torches, a few pixels are brighter for it; without the threshold most are
+    const el = game.renderer.domElement, V = mod(game).view, shot = document.createElement('canvas'); shot.width = 320; shot.height = 180;
+    const frame = () => { t.frames(1, { draw: true }); const c = shot.getContext('2d', { willReadFrequently: true }); c.drawImage(el, 0, 0, 320, 180); return c.getImageData(0, 0, 320, 180).data; };
+    const more = (a, b) => { let k = 0; for (let i = 0; i < a.length; i += 4) if (a[i] + a[i + 1] + a[i + 2] > b[i] + b[i + 1] + b[i + 2] + 24) k++; return k / (320 * 180); };
+    D.freezeAI(true); D.hud(false); V.drips.root.visible = false;
+    D.teleport(...at(W, 28, 21), Math.PI / 2, 0); t.frames(30);
+    const K1 = glow.userData.glowK.value, L1 = glow.userData.glowLum.value, k1 = K1.x, l1 = L1.toArray();
+    const lit = frame(); K1.x = 0; const off = frame(); K1.x = k1; L1.set(-2, -1); const all = frame(); L1.fromArray(l1); D.hud(true);
+    const some = more(lit, off), most = more(all, off);
+    t.note('glow', { some, most });
+    t.ok(painted ? some > 0.01 && some < 0.2 : some < 0.004, `the glowing share of the frame: ${(some * 100).toFixed(1)} %`);
+    t.ok(most > 0.4, `and with no threshold: ${(most * 100).toFixed(0)} %`);
     if (painted) {
-      await D.realm('nook'); t.frames(2);
+      const card = game.ui.cardUrl(ID); game.ui.cards && game.ui.cards.delete(card);
+      D.flags.set('wennaAwake', true);
+      try { await D.realm('nook'); } finally { D.flags.set('wennaAwake', null); }
+      t.frames(2);
+      const im = game.ui.cards && await game.ui.cards.get(card);
+      t.ok(im && im.complete && im.naturalWidth > 900, 'and the painted loading card is fetched before he takes the stair', card);
       t.ok(game.realms.id === 'nook' && kit().mats.wall.map === Assets.textures.wall_rootwood_hd && Assets.realms.has(ID), 'the Nook wears the same root walls');
       t.ok(!Assets.realms.has('nook'), 'from the same bundle');
     } else { await D.realm('nook'); t.frames(2); t.ok(kit().mats.wall.map.userData.fallback, 'the Nook: flat too'); }
@@ -98,18 +116,18 @@ const tests = [
     t.near(Math.max(...tip.map(Math.abs)), CURTAIN.tilt, 0.01, 'its lean');
     // the drip of r1
     const q = V.drips.spots.find((d) => d.room === 'r1'), was = q.drops, y = [], waits = [];
-    let gap = 0, seen = false, ring = 0, calls = 0;
+    let since = 0, seen = false, ring = 0, calls = 0;
     for (let i = 0; i < 960; i++) {
       t.frames(1);
       const on = q.mesh.visible, f = on ? V.drips.frames.indexOf(q.mesh.geometry) : -1;
       if (V.drips.spots.some((d) => d !== q && d.mesh.visible)) { t.ok(false, 'a drip in another room'); break; }
-      if (on && !seen) { if (y.length) waits.push(gap / 60); gap = 0; }
-      if (!on) gap++;
+      since++;
+      if (on && !seen) { if (y.length) waits.push(since / 60); since = 0; }   // (from one drop to the next)
       if (on) { const m = new t.THREE.Matrix4(); q.mesh.getMatrixAt(0, m); y.push(m.elements[13] - q.y); if (f >= 5) { ring++; if (m.elements[13] - q.y > 0.02) t.ok(false, 'the ring is off the floor'); } calls = Math.max(calls, V.drips.info().showing); }
       seen = on;
     }
     const n = q.drops - was;
-    t.ok(n >= 3 && n <= 7, `drops in 16 s: ${n}`);
+    t.ok(n >= 4 && n <= 8, `drops in 16 s: ${n}`);
     t.ok(waits.length > 1 && waits.every((w) => w >= DRIP.every[0] - 0.05 && w <= DRIP.every[1] + 0.05), 'every 2 to 4 s', waits.map((w) => +w.toFixed(2)));
     t.ok(Math.max(...y) > 3.4 && Math.min(...y) < 0.02 && ring >= n * 10, 'from the roof to the floor, then its ring', { top: Math.max(...y), ring });
     t.eq(calls, 1, 'one card at a time');
@@ -117,6 +135,12 @@ const tests = [
     const I = V.kit.info();
     t.note('kit', { calls: I.calls, tris: I.tris });
     t.ok(I.calls + 1 <= 84 && I.tris < 60000, `the whole kit, all eleven rooms: ${I.calls} calls, ${I.tris} triangles`);   // (a view's budget, 120, is the realm suite's)
+    if (V.kit.mats.bud) {
+      D.teleport(...at(W, 13, 12), -Math.PI / 2, 0); t.frames(3, { draw: true });
+      const prog = (m) => game.renderer.properties.get(m).currentProgram;
+      const mates = ['crack', 'decal', 'flame'].filter((k) => V.kit.mats[k] && prog(V.kit.mats[k]) === prog(V.kit.mats.bud));
+      t.ok(mates.length > 0, 'the painted bud draws with another card\'s program, none of its own', Object.fromEntries(['bud', 'crack', 'decal', 'flame'].map((k) => [k, V.kit.mats[k] && prog(V.kit.mats[k]) && prog(V.kit.mats[k]).id])));
+    }
   }],
 
   ['Sir Rollo\'s painted face in the dialogue box and on his Bestiary card, the loading card (their fallbacks under ?noassets); the next speaker has his own', async (t) => {
