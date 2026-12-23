@@ -10,7 +10,8 @@
 // S-054: the house front whose door leads into the test cottage (SANDBOX.house, .cottage): placed after every draw but the
 // decoration's, which skips its footprint (the draws themselves are unchanged). Not in the 'gap' layout.
 // S-080: two Lamplighter benches (W.waystones, js/travel.js), 1.8 m in from the step's (∓20, 0), where two rocks of the ring
-// stand. A record is no prop, collider or interactable: the frozen print is unchanged. Not in the 'gap' layout.
+// stand; S-082a: a beacon (W.beacons, js/kit-mod.js), dark, in sight of all four views (G.debug.kit.beacon(on) lights it). A record is
+// no prop, collider or interactable: the frozen print is unchanged. Not in the 'gap' layout.
 import { RealmWorld, RECIPES } from '../world-realm.js';
 import { lerp, smoothstep, TAU } from '../../util.js';
 
@@ -29,6 +30,7 @@ export const SANDBOX = {
     { id: 'b1', name: 'West Bench', region: 'sandbox', x: -18.2, z: 0, facing: Math.PI / 2 },
     { id: 'b2', name: 'East Bench', region: 'sandbox', x: 18.2, z: 0, facing: -Math.PI / 2 },
   ],
+  beacons: [{ id: 'sandbox', kind: 'beacon', x: -9, z: -12 }],
   grass: { n: 300, r: 28, s: [0.8, 1.5] },      // scales: the home scatter's grass and flower ranges
   flowers: { n: 40, r: 24, s: [0.7, 1.15] },
 };
@@ -102,6 +104,7 @@ export class SandboxWorld extends RealmWorld {
     this.spawns.cottage = { x: C.cottage.x - 1.5, z: C.cottage.z, facing: C.cottage.facing, name: 'cottage door' };
     this.portals.push({ ...C.cottage, to: { ...C.cottage.to }, needs: null, locked: null, bundle: C.cottage.to.realm });
     this.waystones = C.benches.map((b) => ({ ...b }));
+    this.beacons = C.beacons.map((b) => ({ ...b }));
     // a ring of rocks, one every 30°
     for (let k = 0; k < C.rocks.n; k++) {
       const a = (k / C.rocks.n) * TAU + R.range(-C.rocks.jitter, C.rocks.jitter), s = R.range(C.rocks.s[0], C.rocks.s[1]);

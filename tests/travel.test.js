@@ -125,7 +125,7 @@ describe('waking up', () => {
   afterAll(() => { for (const [n, d] of before) { if (d) Object.defineProperty(globalThis, n, d); else delete globalThis[n]; } });
   test('in front of the last bench of this land; before one, or with a bench it lacks, at the arrival spawn', () => {
     const b2 = benchFront(W, W.waystones[1]), at = (flags) => wakeSpot(W, save({ flags }));
-    expect(at({ 'wake:sandbox': 2 })).toEqual({ ...b2, spawn: 'centre', toast: 'Pip woke up by the bench.' });
+    expect(at({ 'wake:sandbox': 2 })).toEqual({ ...b2, spawn: 'bench_2', toast: 'Pip woke up by the bench.' });
     expect(at({})).toMatchObject({ x: 0, z: 0, toast: 'Pip woke up by the centre stone.' });
     expect(at({ 'wake:other': 2 }).x).toBe(0);
     expect(at({ 'wake:sandbox': 9 }).x).toBe(0);

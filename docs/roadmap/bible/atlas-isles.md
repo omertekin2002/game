@@ -2366,3 +2366,10 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     `./cast.md#kinako` supplies one.
 29. **Vista names and Hoot's captions** for all eleven isle vistas.
 30. **Wickhaven, Acornet Hollow, the Raft and Haybury door lines** (each with a restored-state second line).
+32. **The bench, the beacon and the Spiral as built** (2026-12-23, S-082a). "Right-handed" is read as clockwise from the centre, as
+    `./art-audio.md` rule 9 says; the painting turned the other way and is mirrored. From behind a bench it turns the other way, since the slab
+    is pierced through. The Spiral's first fill waits until the player can see it: in first person Pip sits with his back to it. The
+    pooled light of a lit beacon is held only from dusk to dawn (or indoors): by day it lights nothing one can see, and it would
+    keep the whole pool in every shader. By day the glow is a fifth of its strength, at night 55 %, so that the cage stays readable
+    inside it. The lit panes are drawn in the lamp's own colours, not at emissive 2.2 through the tone mapping, which made them white. The
+    jetty lamp's little beacon has simpler glass (258 triangles with the post) and comes on at dusk by itself.

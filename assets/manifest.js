@@ -105,6 +105,8 @@ window.ASSET_MANIFEST = {
     decal_plate: { src: 'assets/sprites/decal_plate.webp' },   // S-051: the pressure plate's top (seen from above)
     nook_window: { src: 'assets/sprites/nook_window.webp', deferred: true },               // S-056b: the Woods path through the Nook's knot-hole windows (a round card)
     nook_window_night: { src: 'assets/sprites/nook_window_night.webp', deferred: true },   // ... by night
+    kit_spiral: { src: 'assets/sprites/kit_spiral.webp', lo: 'assets/sprites/kit_spiral_lo.webp', deferred: true },   // S-082a: the Lamplighters' Spiral, a carved groove of gold in pale stone (js/kit-mod.js)
+    fx_beacon_glow: { src: 'assets/sprites/fx_beacon_glow.webp', deferred: true },         // S-082a: a lamp's round glow (additive)
     // prop_sled_board: { src: 'assets/sprites/prop_sled_board.webp' },   // S-158a: the painted slate of the Sledding Times board; fallback: drawn (js/sled/models.js)
   },
   models: {
@@ -191,6 +193,12 @@ window.ASSET_MANIFEST = {
     // S-056a the root door (code-built in js/props.js rootDoorBuilt; ART BRIEF: atlas-home.md#pips-nook) and Pip's Nook's own
     // pieces (js/props-interior-home.js, ART BRIEF nook_kit; the wall pieces' backs at z = 0, their heights as they hang):
     // root_door: { src: 'assets/models/root_door.glb', height: 2.6 },
+    // S-082a the Lamplighter kit (code-built in js/props-kit.js; ART BRIEFs: docs/roadmap/bible/atlas-isles.md#kit-bench, #kit-beacon,
+    // #kit-jetty). One mesh, named after its slot, in local metres with kit_village's vertex data (js/props.js paintedPart); its
+    // Spiral, its panes and its light stay the game's own, so it leaves the round hole and the eight round windows open:
+    // kit_bench: { src: 'assets/models/kit_bench.glb', height: 1.35 },
+    // kit_beacon: { src: 'assets/models/kit_beacon.glb', height: 1.6 },
+    // kit_jetty_lamp: { src: 'assets/models/kit_jetty_lamp.glb', height: 3.24 },
     // nook_bed: { src: 'assets/models/nook_bed.glb', height: 1.12 },
     // nook_cabinet: { src: 'assets/models/nook_cabinet.glb', height: 2.4 },
     // nook_desk: { src: 'assets/models/nook_desk.glb', height: 0.95 },

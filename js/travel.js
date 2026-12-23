@@ -7,12 +7,12 @@
 //  travelMenu(S, realm, W) → where a bench can take him: { id, label, x, z, facing } each, x / z where he arrives.
 //  travelBlock(game) → why he cannot travel now, or null: 'indoors', 'chased', 'air' or 'busy' (text ui.travel.no.<why>).
 import { REALMS } from './realms/index.js';
-import { walkableNear } from './realms/place.js';
+import { benchFront } from './realms/place.js';
+import { BENCH_FRONT } from './world-const.js';
 import { test as condTest } from './cond.js';
 import { t } from './text/index.js';
 
-/** Pip arrives, and stands up, this far (m) in front of a bench */
-export const BENCH_FRONT = 1.2;
+export { BENCH_FRONT, benchFront };
 /** the third-person look (rad) in front of a bench: down over Pip, so the camera behind him looks over its back slab */
 export const BENCH_TP_PITCH = -0.5;
 /** the realm kinds with a sky to travel under: not a dungeon, Hollow, house, variant or the Crown */
@@ -34,11 +34,6 @@ export function foundBenches(S, realm, W) {
 export function benchLabel(W, b) {
   const RS = (W && W.regions) || [], R = RS.find((r) => r.id === b.region) || RS[b.region];
   return R ? R.name + ' · ' + b.name : b.name;
-}
-/** the spot in front of bench b, on ground Pip can stand on, facing the way it faces */
-export function benchFront(W, b) {
-  const x = b.x + Math.sin(b.facing) * BENCH_FRONT, z = b.z + Math.cos(b.facing) * BENCH_FRONT;
-  return { ...(walkableNear(W, x, z, 3) || { x, z }), facing: b.facing };
 }
 
 /** where a bench of `realm` can take Pip: its found benches, then the Great Tree (home) or the land's jetty; after the main

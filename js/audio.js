@@ -598,6 +598,8 @@
     // ---- healed regions (S-011, story.md #healed-regions): played once on the Place beat (non-positional), except the
     // Cairn's night hum (positional, every 4 s within 40 m: module act1)
     glowUp: function (t) { T({ t: t, f: 523, f1: 784, d: 0.5, v: 0.06, type: 'triangle' }); SFX.sparkle(t + 0.1); return 0.65; },
+    // S-082a (atlas-isles.md #kit-bench): a Lamplighter bench found, its Spiral filling with light
+    benchMark: function (t) { bell(t, 659, 1.0, 0.4); bell(t + 0.2, 988, 1.2, 0.35); return 1.4; },
     lampOn: function (t) { bell(t, 659, 1.0, 0.4); T({ t: t, f: 330, d: 0.3, v: 0.05 }); return 1.0; },
     springBubble: function (t) { for (var i = 0; i < 3; i++) T({ t: t + i * 0.09, f: 400 + 120 * i, f1: 900, d: 0.08, v: 0.05 }); return 0.3; },
     cairnHum: function (t) { T({ t: t, f: 110, d: 2.5, a: 0.6, v: 0.05 }); T({ t: t, f: 165, d: 2.5, a: 0.6, v: 0.05 }); return 2.5; },

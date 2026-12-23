@@ -7,16 +7,13 @@
 //    a save meanwhile stores `front` (js/game.js saveData), so a Continue never starts inside a bench.
 //  go(row): a row of travelMenu. One second of drifting leaves, and Pip stands at its spot; no realm swap (only a row of
 //    another land's, after the main ending, is one). Refused as travelBlock says.
-//  The bench's own model is S-082a's kit_bench. Until then a plain stone seat stands in for it (standIns), and only the
-//    sandbox has benches.
+//  The bench itself is the Lamplighter kit's (S-082a): its model js/props-kit.js, its collider js/world-post.js, its Spiral and the first
+//    Sit's fill of light js/kit-mod.js.
 //  G.debug.travel: list(), sit(id), stand(), go(id), state().
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sfx } from './core.js';
 import { EV } from './events.js';
 import { apply } from './cond.js';
 import { t } from './text/index.js';
-import { toonMat } from './toon.js';
 import { Ease, angDiff, clamp, damp, lerp } from './util.js';
 import { BENCH_FRONT, BENCH_TP_PITCH, benchFront, benchKey, benchLabel, benchNum, foundBenches, travelBlock, travelMenu, wakeKey } from './travel.js';
 import { BenchCard } from './hud/bench-card.js';
@@ -25,8 +22,6 @@ import { BenchCard } from './hud/bench-card.js';
  *  the first-person eye sits this much lower; edge (m): Pip sits this far in front of the bench's middle; lift, back (m), lean
  *  (rad): his body on the seat; tpYaw (rad): third person looks back at him from this far off straight ahead */
 export const SIT = { fade: 0.22, up: 0.35, turn: 0.7, eye: 0.3, edge: 0.3, lift: 0.17, back: 0.14, lean: -0.1, tpYaw: 0.6 };
-/** half its length and depth, and its height (m; atlas-isles.md#kit-bench) */
-const BENCH = { hx: 0.9, hz: 0.275, h: 1.35 };
 /** the leaf-swirl fade, out and in (s) */
 export const TRAVEL_T = 1.0;
 
@@ -35,7 +30,7 @@ export default {
   attach(game) {
     this.game = game;
     game.travel = this;
-    this.seat = null; this.going = null; this.turn = null; this.low = 0; this.stones = null;
+    this.seat = null; this.going = null; this.turn = null; this.low = 0;
     game.view.addPoseMod((M) => { M.eye.y -= SIT.eye * this.low; });
     game.view.addLookMod((L, view) => this.swing(L, view));
     this.card = game.ui.benchCard = new BenchCard(game.ui, (row) => this.go(row));
@@ -55,30 +50,8 @@ export default {
   // ---------------------------------------------------------------- the world
   onWorld(W) {
     this.reset();
-    if (this.stones) { this.stones.removeFromParent(); this.stones.geometry.dispose(); this.stones.material.dispose(); this.stones.dispose(); this.stones = null; }
-    const list = (W && W.waystones) || [];
-    if (!list.length) return;
     // (a World kept as the resident parent already has its records)
-    for (const b of list) if (!W.interact.some((it) => it.bench === b)) W.addInteract('bench', b.x, b.z, { bench: b, r: 1.6, h: 1.5 });
-    this.standIns(W, list.filter((b) => !b.prop));   // S-082a: a bench with its own prop needs none
-  },
-  /** a plain limestone seat with a back per bench: one instanced mesh, and the box kit_bench will have */
-  standIns(W, list) {
-    if (!list.length) return;
-    const parts = [new THREE.BoxGeometry(1.8, 0.45, 0.55).translate(0, 0.225, 0), new THREE.BoxGeometry(1.8, 0.3, 0.13).translate(0, 0.6, -0.21),
-      new THREE.CylinderGeometry(0.62, 0.62, 0.13, 16, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2).translate(0, 0.73, -0.21)];
-    const geo = mergeGeometries(parts, false), m = (this.stones = new THREE.InstancedMesh(geo, toonMat({ color: 0xd9cdb4, vc: false }), list.length));
-    for (const p of parts) p.dispose();
-    list.forEach((b, i) => m.setMatrixAt(i, new THREE.Matrix4().makeRotationY(b.facing).setPosition(b.x, W.ground(b.x, b.z) - 0.03, b.z)));
-    m.computeBoundingSphere();
-    for (const b of list) {
-      const y = W.ground(b.x, b.z), r = Math.hypot(BENCH.hx, BENCH.hz);
-      if (!W.colliders.some((c) => c.kind === 'bench' && c.id === b.id)) W.addDynamicCollider({ kind: 'bench', id: b.id, shape: 'obb', x: b.x, z: b.z, hx: BENCH.hx, hz: BENCH.hz, rot: b.facing, r, y0: y - 0.1, y1: y + BENCH.h, camTop: y + BENCH.h, rEye: r, fixed: true });
-    }
-    m.name = 'benches'; m.castShadow = m.receiveShadow = true;
-    m.userData.warm = true;
-    this.game.scene.add(m);
-    this.game._sceneDirty = true;
+    for (const b of (W && W.waystones) || []) if (!W.interact.some((it) => it.bench === b)) W.addInteract('bench', b.x, b.z, { bench: b, r: 1.6, h: 1.5 });
   },
   /** nobody sits and nobody travels (a new world, a new session, the title) */
   reset() {
@@ -124,7 +97,7 @@ export default {
     if (realm !== 'home') S.flags[wakeKey(realm)] = benchNum(b.id);
     g.save(true);
     g.ui.updateHud(S);
-    sfx(first ? 'sparkle' : 'heart');
+    sfx(first ? 'benchMark' : 'heart');
     if (first) g.ui.toast('✿ ' + t('ui.travel.found', { name: b.name }));
     g.events.emit(EV.BENCH, { id: b.id, realm, first });
   },

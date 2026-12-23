@@ -284,8 +284,9 @@ species back).
 Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it); `G.debug.realm('nook')` goes straight into Pip's Nook;
 `G.debug.flags.set('lanternGot', true)` opens the Keepsake Hollow beside it, and the open stair (or
 `G.debug.realm('under_roots')`, `?debug=1&realm=under_roots`) leads into the first dungeon, rooms 1-5 so far.
-`G.debug.realm('sandbox')` also has two Lamplighter benches (S-080): sit on both, then travel from the card or from the map
-(`G.debug.travel.sit('b1')`, `.go('b2')`). `G.debug.flags.set('jettyOpen', true)` puts the World tab on the map card, `G.debug.give('chart')`
+`G.debug.travel.sit('b1')` sits Pip on Shellby's Bench, `b2` to `b5` on the other four Lamplighter benches of the island (from where he
+stands), and `.go('b2')` travels to a found one. `G.debug.realm('sandbox')` has two more, and a beacon: `G.debug.kit.beacon(true)` kindles it, `false`
+puts it out. `G.debug.flags.set('jettyOpen', true)` puts the World tab on the map card, `G.debug.give('chart')`
 its painted chart, and the flags `ch7`, `ch8`, `ch13`, `ch14` list the lands on it.
 
 In-page tests (`docs/ARCHITECTURE.md` §18) run in the page itself, with `?debug=1`, from the browser console:

@@ -1,11 +1,12 @@
-// Lamplighter benches, fast travel and the map card's tabs in the page (S-080; registered by js/debug/tests.js; only loaded with
-// ?debug=1). Everything plays in the sandbox, on its West Bench (b1) and East Bench (b2); the rules alone are
-// tests/travel.test.js and tests/chart.test.js.
+// Lamplighter benches, fast travel and the map card's tabs in the page (S-080), and the kit's lights (S-082a; registered by
+// js/debug/tests.js; only loaded with ?debug=1). It plays in the sandbox, on its West Bench (b1) and East Bench (b2), and by its beacon, but for
+// home's five benches; the rules alone are tests/travel.test.js and tests/chart.test.js, the models tests/props-kit.test.js.
 //   travel  Use on b1 sits Pip down (hearts, key, wake flag, toast, save; the potions stay), in both cameras, and Esc gets him up
 //           on his feet; the card lists the benches and takes him to another; a save on the seat Continues in front of it; dizzy
 //           wakes him at the last bench, at home by the Great Tree; the map card: b1 chosen by click, by pad and by keyboard, and
 //           Travel; refused with its line while an enemy is near; the tabs by Q / E, LB / RB, click and tap; the sketch, the
-//           chart, its fog; nothing left behind by a session's end; no key turns up twice.
+//           chart, its fog; nothing left behind by a session's end; no key turns up twice. S-082a: each of home's benches; what a
+//           bench is to walk round and look at; its Spiral filling when it is found; the beacon dark, kindled and lit, its one light.
 //   travel-layout  hud.audit() with the seated card, a bench chosen on the map and the chart open, at this viewport (heavy: CI
 //           runs it at 1920x1080 and 390x844), and that every control is on the screen and big enough for a thumb on a phone.
 import { store } from '../../core.js';
@@ -15,6 +16,7 @@ import { audit } from '../../hud/hud.js';
 import { REALMS } from '../../realms/index.js';
 import { benchFront } from '../../travel.js';
 import { SIT, TRAVEL_T } from '../../travel-mod.js';
+import { INLAY, KINDLE, LIGHT } from '../../kit-mod.js';
 import { angDiff } from '../../util.js';
 
 const dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
@@ -327,7 +329,144 @@ export default function register(suite) {
       till(t, () => pl.state === 'normal' && !game.trans, 400);
       t.eq([...game.modErrs.values()].reduce((a, q) => a + q, 0), n0, 'no module error');
     }],
-  ], { desc: 'Lamplighter benches, fast travel and the map card\'s tabs (S-080)', prepare: { view: 'fp', pose: 'spawn', freeze: false } });
+    ['home: each of the five benches heals, saves and is marked once, faces its view and lets him up; the card and the map have the Great Tree; from bench to bench', async (t) => {
+      const { game, ui, pl, D } = t, S = game.S, W = game.world, T = game.travel, calm = () => { t.clearEnemies(); game.spawnT = 60; };   // (critters live out there)
+      S.travel = {}; delete S.flags['wake:home'];
+      t.eq(W.waystones.map((b) => b.name).join(), 'Shellby\'s Bench,Woods Bench,Peaks Bench,Shores Bench,Meadow Bench', 'the five');
+      for (const [i, b] of W.waystones.entries()) {
+        calm(); S.hp = 1;
+        let label;
+        const said1 = heard(game, () => { label = sitDown(t, b); });
+        t.eq(label, 'Sit · Bench', b.id + ': the prompt');
+        t.eq([ui.menu, pl.state, S.hp, S.travel['bench:home:' + b.id]].join(), ['bench', 'sit', S.maxHp, true].join(), b.id + ': seated, healed, marked');
+        t.eq(said1.filter((m) => /Bench found/.test(m)).join(), '✿ Bench found: ' + b.name, b.id + ': its toast');
+        t.ok(!!store.get(SAVE_KEY).travel['bench:home:' + b.id], b.id + ': saved');
+        const rows = [...ui.benchCard.el.querySelectorAll('.brow')].map((q) => q.querySelector('span:not(.ico):not(.ifb)').textContent);
+        t.ok(rows.length === i + 2 && rows[i].endsWith(' · ' + b.name) && rows.at(-1) === 'The Great Tree', b.id + ': the card lists what he has found, then the Tree', rows);
+        t.near(t.view.yaw, b.facing, 0.01, b.id + ': looking its way');
+        ui.closeMenu(true);
+        t.ok(till(t, () => pl.state === 'normal', 60) > 0 && dist(pl.pos, benchFront(W, b)) < 0.05 && dist(pl.pos, W.spawns['bench_' + b.id.slice(1)]) < 0.05, b.id + ': up in front of it', [pl.pos.x, pl.pos.z]);
+        t.frames(30);
+        const p0 = pl.pos.clone(); t.move(0, 1); t.frames(25); t.move(0, 0); t.frames(5);
+        t.ok(dist(pl.pos, p0) > 0.8, b.id + ': and off he walks', dist(pl.pos, p0));
+      }
+      t.eq(S.flags['wake:home'], undefined, 'home still wakes him by the Tree');
+      calm(); const again = heard(game, () => sitDown(t, W.waystones[0])); t.ok(!again.some((m) => /Bench found/.test(m)), 'found once only', again);
+      const swaps = t.events(EV.REALM).length;
+      ui.benchCard.el.querySelectorAll('.brow')[4].click(); t.frames(1);
+      arrived(t, W.waystones[4], 'b1 to b5');
+      calm(); openMap(t); t.eq(ui.mapCard.ctx.benches.length, 5, 'all five on the map'); clickBench(ui, W.waystones[2]); t.frames(1);
+      t.ok(!travelBtn(ui).disabled, 'Travel is offered', bar(ui).textContent);
+      travelBtn(ui).click(); t.frames(1);
+      arrived(t, W.waystones[2], 'b5 to b3, from the map');
+      calm(); sitDown(t, W.waystones[2]); [...ui.benchCard.el.querySelectorAll('.brow')].at(-1).click(); till(t, () => !game.trans && !T.going, 180);
+      t.ok(dist(pl.pos, W.spawns.tree) < 0.3 && t.events(EV.REALM).length === swaps, 'and to the Great Tree, all without a realm swap', [pl.pos.x, pl.pos.z]);
+      D.teleport(W.spawn.x, W.spawn.z, Math.PI, 0);
+    }],
+    ['a bench is solid stone: Pip stops at it and slides along it, from every side, and his eye stays out of it', async (t) => {
+      const { game, D, pl } = t, { W, b1 } = await sandbox(t), c = W.colliders.filter((q) => q.kind === 'bench');
+      t.eq(c.length, 2, 'one collider each');
+      const box = c.find((q) => q.post === 'b1');
+      const along = [Math.cos(b1.facing), -Math.sin(b1.facing)], front = [Math.sin(b1.facing), Math.cos(b1.facing)];
+      for (const [name, f, u, slant] of [['the front', 1.3, 0, 0], ['the back', -1.3, 0, 0], ['an end', 0, 1.9, 0], ['the front, at a slant', 1.3, 0.3, 0.7], ['the back, at a slant', -1.3, 0.3, 0.7]]) {
+        const x = b1.x + front[0] * f + along[0] * u, z = b1.z + front[1] * f + along[1] * u, yaw = Math.atan2(b1.x + along[0] * (f ? u : 0) - x, b1.z + along[1] * (f ? u : 0) - z) + slant;
+        D.teleport(x, z, yaw, 0); t.frames(3);
+        const p0 = pl.pos.clone();
+        t.move(0, 1); let near = 9; for (let i = 0; i < 50; i++) { t.frames(1); near = Math.min(near, W.colliderDist(box, pl.pos.x, pl.pos.z)); } t.move(0, 0); t.frames(2);
+        t.ok(near > 0.25, name + ': he never gets into it', near);
+        const slid = Math.abs((pl.pos.x - p0.x) * along[0] + (pl.pos.z - p0.z) * along[1]);
+        if (slant) t.ok(slid > 1, name + ': he slides along it and on', slid);
+        t.ok(W.colliderDist(box, t.view.eye.x, t.view.eye.z) > 0.05, name + ': nor does his eye');
+      }
+      t.ok(W.reach && !W.unreachable.length, 'nothing cut off');
+      t.eq(game.scenery.layers.filter((L) => L.type === 'kit_bench').map((L) => [L.n, !!L.olP]).join(), '2,true', 'both in one layer, with its proxy');
+    }],
+    ['the first Sit fills the Spiral with light, from the middle out, once the player sees it; after that it is simply lit; the chime is its own', async (t) => {
+      const { game, D, ui } = t, { S, b1, b2 } = await sandbox(t), K = D.kit, fill = (id) => K.state().benches.find((b) => b.id === id).fill, sfx = [], A = t.G.audio, was = A && A.sfx;
+      if (was) A.sfx = function (n, ...r) { sfx.push(n); return was.call(this, n, ...r); };
+      try {
+        t.eq([fill('b1'), fill('b2')].join(), '0,0', 'dull before');
+        // third person: the camera looks back at him, so it fills behind the open card, while the world waits
+        D.setView('tp', { instant: true }); t.frames(3);
+        sitDown(t, b1);
+        const ks = []; for (let i = 0; i < 70; i++) { t.frames(1); ks.push(fill('b1')); }
+        const from = ks.findIndex((k) => k > 0), to = ks.findIndex((k) => k >= 1);
+        t.ok(to > 0 && ks.every((k, i) => !i || k >= ks[i - 1]) && to - from <= INLAY.fill * 60 + 2, 'it fills once, in ' + INLAY.fill + ' s', [from, to]);
+        t.eq(ui.menu, 'bench', 'behind the card');
+        if (was) t.ok(sfx.includes('benchMark') && !sfx.includes('sparkle'), 'its own chime', sfx);
+        ui.closeMenu(true); t.frames(50);
+        // first person: his back is to it; it waits for him to turn round
+        D.setView('fp', { instant: true });
+        sitDown(t, b2); t.frames(80);
+        t.eq(fill('b2'), 0, 'unseen, it waits');
+        ui.closeMenu(true); t.frames(60);
+        t.eq(fill('b2'), 0, 'also when he is up');
+        t.view.setLook(b2.facing + Math.PI, 0); t.frames(20);
+        const k = fill('b2'); t.ok(k > 0 && k < 1, 'he turns round: it fills', k);
+        t.frames(60); t.eq(fill('b2'), 1, 'and is lit');
+        sfx.length = 0; sitDown(t, b1); t.frames(5);
+        t.ok(fill('b1') === 1 && !sfx.includes('benchMark'), 'a second Sit changes nothing', sfx);
+        ui.closeMenu(true); t.frames(50);
+        // left before he looked: lit when he comes back
+        delete S.travel['bench:sandbox:b2']; t.frames(2); t.eq(fill('b2'), 0, '(dull again without its mark)');
+        sitDown(t, b2); ui.closeMenu(true); t.frames(50);
+        await D.realm('home'); t.frames(2); await D.realm('sandbox'); t.frames(2);
+        t.eq([fill('b1'), fill('b2')].join(), '1,1', 'a realm away and back: both lit');
+      } finally { if (was) A.sfx = was; }
+    }],
+    ['the beacon: dark; kindled, its panes light one by one and the glow blooms; put out; one pooled light at most, only by night and within 40 m; nothing compiles', async (t) => {
+      const { game, D } = t, { W } = await sandbox(t), K = D.kit, sky = game.sky, r = W.beacons[0], st = () => K.state().beacons[0], held = () => sky.lampHeld.filter((q) => q !== null).length;
+      const tod = game.S.tod;
+      D.setTime(12); D.teleport(r.x + 4, r.z + 5, Math.atan2(-4, -5), 0); t.frames(10, { draw: true });
+      t.eq([st().on, st().lit, st().glow, held()].join(), 'false,0,0,0', 'dark by day');
+      t.eq(K.state().drawn.slice(1).join(), '1,0', 'its glass is drawn, no glow');
+      const programs = () => game.renderer.info.programs.length, n0 = programs();
+      t.eq(K.beacon(true), true, 'lit');
+      const lit = []; let bloom = -1;
+      for (let i = 1; i <= 130; i++) { t.frames(1); const s = st(); lit.push(s.lit); if (bloom < 0 && s.glow > 0) bloom = i; }
+      t.ok(lit.every((v, i) => !i || v >= lit[i - 1]) && Math.abs(lit[29] - 8 * 0.5 / KINDLE.panes) < 0.3 && lit[Math.round(KINDLE.panes * 60) + 1] === 8, 'pane after pane over 1.2 s', [lit[29], lit[73]]);
+      t.ok(Math.abs(bloom / 60 - KINDLE.panes) < 0.1 && st().glow === 1, 'then the glow blooms', bloom);
+      t.eq(held(), 0, 'by day it takes no light from the lamps');
+      D.setTime(23); t.frames(10, { draw: true });
+      t.eq(held(), 1, 'by night one of the four');
+      const L = sky.lampLights.find((q, i) => sky.lampHeld[i] === 'kit');
+      t.ok(L && L.intensity > 1 && Math.hypot(L.position.x - r.x, L.position.z - r.z) < 0.01, 'and it stands in the beacon', L && [L.intensity, L.position.x]);
+      t.eq(sky.lampLights.length, 4, 'the pool is still four');
+      const g = []; for (let i = 0; i < 180; i++) { t.frames(1); g.push(L.intensity); }
+      t.ok(Math.max(...g) / Math.min(...g) > 1.1 && Math.max(...g) / Math.min(...g) < 1.25, 'it breathes', [Math.min(...g), Math.max(...g)]);
+      D.teleport(r.x + 33, r.z + 26, 0, 0); t.frames(3);
+      t.eq([held(), sky.lightHeld].join(), '0,false', LIGHT.near + ' m away: given back');
+      D.teleport(r.x + 4, r.z + 5, 0, 0); t.frames(3); t.eq(held(), 1, 'near again');
+      K.beacon(false); t.frames(10); const h = st(); t.ok(!h.on && h.lit > 0 && h.lit < 8, 'going out');
+      K.beacon(true); t.frames(1); t.ok(st().lit >= h.lit - 0.5, 'lit again half-way: from there', [h.lit, st().lit]);
+      t.frames(130);
+      K.beacon(false, false); t.frames(2); t.eq([st().lit, held()].join(), '0,0', 'out at once, the light with it');
+      t.eq(programs(), n0, 'and no shader was compiled for any of it');
+      // a realm swap with the light held gives it back
+      K.beacon(true, false); t.frames(3); t.eq(held(), 1, '(held)');
+      await D.realm('home'); t.frames(2);
+      t.eq(sky.lampHeld.includes('kit'), false, 'home: no light kept');
+      t.eq(K.beacon(true), null, 'home has no beacon');
+      game.S.tod = tod;
+    }],
+    ['a jetty lamp: dark by day, lit from dusk; one that needs a flag is neither there nor solid without it', async (t) => {
+      const { game, D } = t, { W, S } = await sandbox(t), y = W.ground(-2, -12), keep = W.beacons, tod = S.tod;
+      try {
+        W.beacons = [...keep, { id: 'lamp', kind: 'lamp', x: -2, z: -12, y, s: 1, rot: 0, lit: 'night', needs: 'flag:jettyOpen', solid: { r: 0.14, h: 3.2 } }];
+        const c = W.addDynamicCollider({ kind: 'beacon', x: -2, z: -12, r: 0.14, post: 'lamp', y0: y, y1: y + 3.2 });
+        t.G.debug.world.rebuild(); D.teleport(-4, -2, Math.atan2(-1.5, -10), 0.05); D.setTime(12); t.frames(3);
+        const st = () => D.kit.state(), drawn = () => { const p = game.scenery.kit.get('lamp'); return !p._inst.L.hidden[p._inst.k]; };
+        t.eq([c.active, drawn(), st().drawn[1]].join(), 'false,false,1', 'not without its flag: only the beacon\'s glass');
+        S.flags.jettyOpen = true; t.frames(3);
+        t.eq([c.active, drawn(), st().drawn[1], st().beacons[1].lit].join(), 'true,true,2,0', 'there with it, dark at noon');
+        D.setTime(22); t.frames(3); t.eq(st().beacons[1].lit, 8, 'lit at night');
+        t.eq(game.sky.lampHeld.filter((q) => q === 'kit').length, 1, 'by one light');
+      } finally {
+        delete S.flags.jettyOpen; W.beacons = keep; W.colliders.filter((q) => q.post === 'lamp').forEach((q) => { q.active = false; });
+        t.G.debug.world.rebuild(); S.tod = tod; t.frames(2);
+      }
+    }],
+  ], { desc: 'Lamplighter benches, fast travel and the map card\'s tabs (S-080); home\'s benches and the kit\'s lights (S-082a)', prepare: { view: 'fp', pose: 'spawn', freeze: false } });
 
   suite('travel-layout', [
     ['hud.audit() clean and every control on the screen: the seated card, a bench chosen on This land, the sketch and the chart', async (t) => {
@@ -368,6 +507,23 @@ export default function register(suite) {
         S.items.chart = 1;
         openMap(t); ui.setMapTab('world'); t.frames(1);
         await look('chart', ui.mapEl.querySelectorAll('.cchart, .ccap, .mtab, [data-close]'));
+        // home, every bench found: the longest card there is
+        ui.closeMenu(true); t.frames(1);
+        await t.D.realm('home'); t.clearEnemies();
+        const W = t.game.world;
+        for (const b of W.waystones) S.travel['bench:home:' + b.id] = true;
+        sitDown(t, W.waystones[0]);
+        t.eq(ui.benchCard.el.querySelectorAll('.brow').length, 6, 'home: five benches and the Tree');
+        await look('seated at home', ui.benchCard.el.querySelectorAll('button'));
+        const C = ui.benchCard.card.getBoundingClientRect(), up = ui.benchCard.el.querySelector('.bup').getBoundingClientRect();
+        t.ok(C.width < innerWidth * 0.5 || C.height < innerHeight * 0.75, 'and it leaves the view', [C.width, C.height]);
+        t.ok(up.bottom <= C.bottom + 1, 'its last button in it', [up.bottom, C.bottom]);
+        ui.closeMenu(true); t.frames(40); t.clearEnemies();
+        openMap(t);
+        for (const b of W.waystones) { clickBench(ui, b); t.frames(1); t.eq(ui.mapCard.sel && ui.mapCard.sel.id, b.id, 'the map: ' + b.name + ' can be chosen'); await look('home map ' + b.id, [travelBtn(ui)]); }
+        ui.closeMenu(true); t.frames(1);
+        await sandbox(t); Object.assign(S.flags, { jettyOpen: true, ch7: true, ch8: true, ch13: true, ch14: true }); S.items.chart = 1;
+        openMap(t); ui.setMapTab('world'); t.frames(1); await t.nextFrame();
         const L = ui.chart.labels;
         t.ok(L.length >= 7 && L.every((a, i) => L.every((q, j) => j <= i || Math.abs(a.x - q.x) >= a.w + q.w || Math.abs(a.y - q.y) >= a.h + q.h)), 'its names stand apart', L.map((q) => q.id));
       } finally { input.setDevice(was); delete S.items.chart; for (const f of ['ch8', 'ch13', 'ch14', 'ch7', 'jettyOpen']) delete S.flags[f]; if (ui.menu) ui.closeMenu(true); t.frames(1); }

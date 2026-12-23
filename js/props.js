@@ -4,6 +4,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GB, outlineGeometry } from './toon.js';
 import { treeRound, treePine, treePalm } from './grove.js';
 import { mushroomGills, crownJewels, iceSpire, beaconTrim, millTrim } from './landmark-art.js';
+import { kitBench, kitBeacon, kitJettyLamp } from './props-kit.js';
 import { TAU, hash2 } from './util.js';
 import { world as TW } from './tune.js';
 
@@ -715,6 +716,7 @@ const PROP_BUILDERS = {
   pebble: () => pebble(), shell: () => shell(), crystal: () => crystal(), glowshroom: () => glowshroom(),
   fence: () => fence(), lamp: () => lamp(), sign: () => sign(), pot: () => pot(), well: () => well(), pedestal: () => pedestal(),
   sunflower: () => sunflower(), leaf_flag: () => leafFlag(), house_front: () => houseFront(),
+  kit_bench: () => kitBench(), kit_beacon: () => kitBeacon(), kit_jetty_lamp: () => kitJettyLamp(),   // S-082a (js/props-kit.js)
 };
 export function waymarkerModel() { return cache.waymarker || (cache.waymarker = waymarker()); }
 // material kind per type
@@ -724,6 +726,7 @@ export const PROP_KIND = {
   // WP9: no `lamp` here: world-mod.js draws every lamp as one island-wide instanced mesh (2 draw calls, not 2 per chunk)
   fence: 'solid', sign: 'solid', pot: 'solid', well: 'big', pedestal: 'solid',
   sunflower: 'bush', house_front: 'big',
+  kit_bench: 'solid', kit_beacon: 'big', kit_jetty_lamp: 'solid',
 };
 const cache = {};
 
@@ -731,12 +734,13 @@ const cache = {};
 // transform only lays out the studio shot. Keep the worker's world generation
 // independent of asset loading by installing the kit just before scene assembly.
 const kit = new Map();
+const LAMPLIGHTER = ['kit_bench', 'kit_beacon', 'kit_jetty_lamp'];   // S-082a: each a GLB slot whose mesh carries the slot's name
 export function installPropModels(models) {
   kit.clear();
-  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip']) {
+  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', ...LAMPLIGHTER]) {
     models[key]?.scene?.traverse(o => { if (o.isMesh) kit.set(o.name, o.geometry); });
   }
-  for (const key of ['well', 'pedestal', 'pot', 'lamp']) delete cache[key];
+  for (const key of ['well', 'pedestal', 'pot', 'lamp', ...LAMPLIGHTER]) delete cache[key];
 }
 
 export function paintedPart(name) {

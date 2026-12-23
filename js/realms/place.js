@@ -2,6 +2,7 @@
 // the ?realm= debug flag asks for, and what a save stores of the realm Pip is in. No Three.js, no DOM: unit-tested in
 // tests/realm-swap.test.js; js/realms/manager.js and js/game.js use them.
 import { TAU } from '../util.js';
+import { BENCH_FRONT, KIT_SOLID } from '../world-const.js';
 
 const num = (v) => (v != null && v !== '' && Number.isFinite(+v) ? +v : null);
 /** realm kinds whose save stores the entrance spawn, not Pip's spot (bible: dungeons and Hollows restart at the door) */
@@ -22,6 +23,30 @@ export function walkableNear(W, x, z, maxR = 6, step = 0.5) {
     }
   }
   return null;
+}
+
+/** the spot in front of bench b (a W.waystones record), on ground Pip can stand on, facing the way it faces */
+export function benchFront(W, b) {
+  const x = b.x + Math.sin(b.facing) * BENCH_FRONT, z = b.z + Math.cos(b.facing) * BENCH_FRONT;
+  return { ...(walkableNear(W, x, z, 3) || { x, z }), facing: b.facing };
+}
+/** the Lamplighter kit's records made whole (S-082a; generateRealm runs it for every realm, so a land lists its benches and beacons and
+ *  no more) → W. Each stands on the ground unless its record has a y, and gets the kit's `solid` (world-post.js; a beacon with a y
+ *  of its own stands on something solid already). A bench also gets its arrival spawn `bench_<n>` (reconciliation R28), where
+ *  Pip stands up from it */
+export function dressKit(W) {
+  for (const b of W.waystones || []) {
+    b.y ??= W.ground(b.x, b.z);
+    b.solid ??= { ...KIT_SOLID.bench };
+    const f = benchFront(W, b);
+    (W.spawns = W.spawns || {})['bench_' + String(b.id).slice(1)] = { ...f, y: W.ground(f.x, f.z), name: b.name };
+  }
+  for (const b of W.beacons || []) {
+    const s = (b.s ??= 1), T = KIT_SOLID[b.kind];
+    b.rot ??= 0;
+    if (b.y == null) { b.y = W.ground(b.x, b.z); b.solid ??= { r: T.r * s, h: T.h * s }; }
+  }
+  return W;
 }
 
 /** the realm a save Continues in, when it is not home → { id, spawn, at: { x, z, facing, pitch } | null } or null (home,

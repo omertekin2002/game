@@ -503,11 +503,18 @@ once: a crystal on each side of a one-tile trench lights the three lanterns of t
 the big chest holds the **Glowbud Lantern**. Falling in the trench costs nothing. Ask the Tree has a nudge and an answer for the
 crystal and for the plate. The minimap and the map card show the rooms Pip has been in, all of them with the dungeon map.
 
-**Lamplighter benches** (S-080; built, only in the test realm until S-082a sets five on this island). `Sit · Bench`: Pip climbs up, his
-hearts fill (the potions stay as they are), the game saves, and the first time "✿ Bench found". From the seat, or from the map
+**Lamplighter benches** (S-080, S-082a). Five old limestone benches stand on the island, with moth-wing armrests and a gold spiral
+pierced through the back: Shellby's Bench on the plaza, facing the Great Tree, and one each in the Woods (by Hoot, over the
+path), the Peaks (over the river), on the Shores (over the sea) and in the Meadow (before the windmill). `Sit · Bench`: Pip climbs up, his
+hearts fill (the potions stay as they are) and the game saves. The first time "✿ Bench found" and a soft chime, and the spiral fills
+with light from its middle out; a found bench glows from then on. From the seat, or from the map
 anywhere outdoors in the same land, he can go to any bench he has found there, and to the Great Tree (another land: its jetty):
 one second of drifting leaves. Not while something is chasing him, not from indoors, not mid-hop. On the other lands the last bench
 he sat on is also where he wakes up when he gets dizzy; at home that is always the Great Tree.
+
+**Lamplighter beacons** (S-082a; built, only in the test realm until the isles have them). An eight-sided brass cage with round smoky
+panes, a pointed cap and a little spiral on it, on a stone plinth. Kindled, its panes light one after the other, then a warm glow
+opens round it and slowly breathes. A jetty has a small one on a post, which comes on at dusk.
 
 ## 12. Atmosphere and sound
 

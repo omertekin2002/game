@@ -124,6 +124,8 @@ export const FALLBACKS = {
   'billboards.prop_sled_board': 'F-canvas:a framed slate with a chalk bunny (js/sled/models.js frame)',   // S-158a
   'billboards.nook_window': 'F-canvas:a day sky over a green hill (js/props-interior.js windowCard)',   // S-056b
   'billboards.nook_window_night': 'F-canvas:a night sky over a hill, two stars (js/props-interior.js windowCard)',
+  'billboards.kit_spiral': 'F-canvas:arc spiral, #c9a24a in a groove of pale stone (js/props-kit.js spiralCanvas)',   // S-082a
+  'billboards.fx_beacon_glow': 'F-canvas:radial gradient #fff1c4 to #ffd27a (js/props-kit.js glowCanvas)',   // S-082a
   'billboards.decal_plate': MESH,              // S-051: the code plate's spiral inlay (js/props-interior.js plateParts)
 
   // ---------------------------------------------------------------- models (all code-built without their GLB)
@@ -193,6 +195,9 @@ export const FALLBACKS = {
   'models.home_fireplace': MESH,
   'models.home_armchair': MESH,
   'models.root_door': MESH,                       // S-056a (js/props.js rootDoorBuilt)
+  'models.kit_bench': MESH,                       // S-082a, the Lamplighter kit (js/props-kit.js)
+  'models.kit_beacon': MESH,
+  'models.kit_jetty_lamp': MESH,
   'models.nook_bed': MESH,                        // S-056a, Pip's Nook (js/props-interior-home.js)
   'models.nook_cabinet': MESH,
   'models.nook_desk': MESH,

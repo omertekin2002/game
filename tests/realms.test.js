@@ -11,6 +11,7 @@ import { perfLocations } from '../js/perf/locations.js';
 import { angDiff, TAU } from '../js/util.js';
 import { fnv, placementPrint, realmPrint } from './lib/world-print.js';
 import { worldAll } from './lib/world-cache.js';
+import { HOME_BENCHES } from '../js/content/benches.js';
 import { HOME_PORTALS, ROOT_DOOR } from '../js/content/portals.js';
 import PRINTS from './fixtures/world-prints.json';
 import SANDBOX_PRINT from './fixtures/realm-prints/sandbox.json';
@@ -63,8 +64,11 @@ describe('home', () => {
     expect(fnv(W.H)).toBe(fnv(plain.H));
     expect(fnv(W.reg)).toBe(fnv(plain.reg));
     expect(W.realm).toBe('home');
-    // the Tree first, then the portals' back spawns (S-026 placePortals, S-056a placeRootDoor); W.portals is the passes' records
-    expect(Object.keys(W.spawns)).toEqual(['tree', ...HOME_PORTALS.map((r) => r.back), ROOT_DOOR.back]);
+    // the Tree first, then the portals' back spawns (S-026 placePortals, S-056a placeRootDoor) and the benches' (S-082a dressKit);
+    // W.portals is the passes' records
+    expect(Object.keys(W.spawns)).toEqual(['tree', ...HOME_PORTALS.map((r) => r.back), ROOT_DOOR.back, ...HOME_BENCHES.map((b) => 'bench_' + b.id.slice(1))]);
+    expect(W.waystones).toEqual(plain.waystones);
+    expect(REALMS.home.benches).toEqual(Object.fromEntries(W.waystones.map((b) => [b.id, b.name])));
     expect(W.spawns.tree).toEqual({ x: W.spawn.x, z: W.spawn.z, facing: Math.PI });
     expect(W.portals.map((p) => p.id)).toEqual([...HOME_PORTALS.map((r) => r.id), ROOT_DOOR.id]);
     expect(W.portals).toEqual([...plain.portalAnchors, plain.rootDoor.portal]);
@@ -164,7 +168,7 @@ describe('sandbox', () => {
 
   test('fully reachable: no unreachable targets, every spawn walkable and reached, every walkable land cell reached', () => {
     expect(W.unreachable).toEqual([]);
-    expect(Object.keys(W.spawns)).toEqual(['centre', 'north', 'east', 'cottage']);
+    expect(Object.keys(W.spawns)).toEqual(['centre', 'north', 'east', 'cottage', 'bench_1', 'bench_2']);
     expect(W.spawns.centre).toMatchObject({ x: 0, z: 0, facing: Math.PI });
     expect(W.spawns.north).toMatchObject({ x: 0, z: -24, facing: 0 });
     expect(W.spawns.east).toMatchObject({ x: 24, z: 0, facing: -Math.PI / 2 });
