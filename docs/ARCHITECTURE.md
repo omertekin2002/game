@@ -569,7 +569,7 @@ gate catches one that does not.
 | `recipe` | `'home'` (`generateWorld` + `decorateHome`) or a key of `RECIPES` |
 | `palette`, `music` | the palette id (`PALETTES` in `js/realms/palettes.js`, S-027; an unknown id is home's) and the realm's main track id (documentation: what plays is each region's `music`, else `W.palette.music`, `game.updateMusic`) |
 | `tracks`, `beds` | optional `{ name: def }` music tracks and `{ name: bed }` ambience beds the realm brings (S-028, `art-audio.md#music-format`): `RealmManager.swap` registers them with `G.audio.addTrack` / `addAmbience` before the realm's first build, once per page, on every way in (enter, portal, Continue, `?realm=`). The sandbox: `tracks: { sandbox: { from: 'meadow', transpose: 2, bpm: 96, drop: ['perc'] } }` |
-| `hidden`, `debug` | `hidden: true` until the step that makes the realm whole (the close-out checks it); a `debug: true` realm is entered by `?realm=` and Continued in only on a `?debug=1` load (`bootRealm`, `savedRealm`) |
+| `hidden`, `debug` | `hidden: true` until the step that makes the realm whole (the close-out checks it); a `debug: true` realm is entered by `?realm=` and Continued in only on a `?debug=1` load (`bootRealm`, `savedRealm`); so is a `hidden` one whose `hiddenTill` does not hold for the save (a tester's `?realm=under_roots` must not shut his save in there) |
 | `parent` | the realm kept resident while this one is active (9a.3), or `null` |
 | `arrive` | the default spawn id |
 | `views [4 × { x, z, yaw, pitch }]` | the 4 fixed views the `realm` suite's budget gate measures in both cameras (home's are four WP7 perf views, `perfLocations` in `js/perf/locations.js`) |
@@ -670,7 +670,8 @@ locked: null | { needs, say }, bundle, back }`. `portalState(p, S, ctx)` (ctx: `
   whole"). Nothing is offered: a portal standing on an interactable leaves it as shipped (the well Peeks, doors Knock).
   A realm whose `REALMS` entry has `hiddenTill` (a condition; S-056a, the Nook's `'flag:wennaAwake'`) is hidden only until
   that holds for the save, so what is built early opens with its story and needs no second switch. `under_roots` takes the
-  same field.
+  same field. While Pip is himself in a realm still hidden for his save (`?realm=` on a debug load) its portals lead into hidden realms,
+  too: a tester gets out again.
 - `locked` while `locked.needs` fails: offered, and Use says `locked.say`.
 - `open` otherwise.
 
@@ -1753,7 +1754,7 @@ and fills, clamps or coerces the known fields; unknown fields such as `pitch`, `
 `MIGRATIONS[7]` (v7 → v8) adds `v8Fields()`: `realm: { id: 'home', spawn: null }` and the six empty containers.
 `normalize` is shape-only for them (any `ID_RE` key, the value's shape checked; `js/save.js` imports nothing from
 `js/content/` or `js/realms/`). `Game.startSession` restores the saved spot only when `realm.id` is home
-(`Game.savedAtHome`). A save in a realm this build has (`REALMS`; a debug realm only on a `?debug=1` load) Continues
+(`Game.savedAtHome`). A save in a realm this build has (`REALMS`; a debug realm, or one still hidden for this save, only on a `?debug=1` load) Continues
 there: the session starts at the Tree and `RealmManager.afterSession` enters the realm under the opening fade, at the
 saved spot when it is walkable (S-021, §9a.4). Any other id is a newer build's: Pip plays at home and `saveData` leaves the
 realm and its spot as they were (`Game.inSavedRealm` false). In a known realm `saveData` writes

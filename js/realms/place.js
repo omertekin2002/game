@@ -2,6 +2,7 @@
 // the ?realm= debug flag asks for, and what a save stores of the realm Pip is in. No Three.js, no DOM: unit-tested in
 // tests/realm-swap.test.js; js/realms/manager.js and js/game.js use them.
 import { TAU } from '../util.js';
+import { test as condTest } from '../cond.js';
 
 const num = (v) => (v != null && v !== '' && Number.isFinite(+v) ? +v : null);
 /** realm kinds whose save stores the entrance spawn, not Pip's spot (bible: dungeons and Hollows restart at the door) */
@@ -25,13 +26,14 @@ export function walkableNear(W, x, z, maxR = 6, step = 0.5) {
 }
 
 /** the realm a save Continues in, when it is not home → { id, spawn, at: { x, z, facing, pitch } | null } or null (home,
- *  no realm, an id this build lacks (S-024's shape-only rule: kept in the save, Pip plays at home), or a debug realm
- *  without ?debug=1: debug realms are hidden until whole) */
+ *  no realm, an id this build lacks (S-024's shape-only rule: kept in the save, Pip plays at home), or, without ?debug=1, a
+ *  debug realm or one still hidden for this save (its `hiddenTill` does not hold: only a tester's ?realm= has been there, and
+ *  its ways out may lead to hidden realms, too): hidden until whole) */
 export function savedRealm(S, realms, debugAllowed = false) {
   const r = S && S.realm;
   if (!r || typeof r.id !== 'string' || r.id === 'home' || !Object.hasOwn(realms, r.id)) return null;
   const R = realms[r.id];
-  if (R.debug && !debugAllowed) return null;
+  if (!debugAllowed && (R.debug || (R.hidden && !(R.hiddenTill != null && condTest(S, R.hiddenTill))))) return null;
   const spawn = typeof r.spawn === 'string' && r.spawn ? r.spawn : R.arrive;
   const x = num(S.px), z = num(S.pz);
   // (a dungeon or Hollow save holds its entrance, not Pip's look: no pitch, so the arrival takes the room camera's)

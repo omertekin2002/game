@@ -36,6 +36,14 @@ describe('savedRealm (Continue)', () => {
     expect(savedRealm(S({ id: 'sandbox', spawn: 'north' }), REALMS, false)).toBeNull();
     expect(savedRealm(S({ id: 'sandbox', spawn: 'north' }), REALMS, true)).toEqual({ id: 'sandbox', spawn: 'north', at: { x: 3, z: -20, facing: 0.5, pitch: 0.1 } });
   });
+  test('a realm still hidden for the save (a tester\'s ?realm=under_roots) is no place to Continue in without ?debug=1: its ways out are hidden too', () => {
+    for (const id of ['under_roots', 'nook']) {
+      const asleep = S({ id, spawn: 'entry' }), awake = { ...S({ id, spawn: 'entry' }), flags: { wennaAwake: true } };
+      expect(savedRealm(asleep, REALMS, false)).toBeNull();
+      expect(savedRealm(asleep, REALMS, true)).toMatchObject({ id, spawn: 'entry' });
+      expect(savedRealm(awake, REALMS, false)).toMatchObject({ id, spawn: 'entry' });
+    }
+  });
   test('no spawn → the realm\'s arrive; no usable spot → at null (the spawn)', () => {
     expect(savedRealm(S({ id: 'sandbox', spawn: null }, null, null), REALMS, true)).toEqual({ id: 'sandbox', spawn: 'centre', at: null });
     expect(savedRealm(S({ id: 'sandbox', spawn: 'east' }, 'x', 2), REALMS, true).at).toBeNull();

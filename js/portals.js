@@ -9,7 +9,8 @@
 //           loads. A realm with `hiddenTill` (a condition: Pip's Nook, S-056a) counts as hidden only until it holds for the
 //           save. A hidden portal leaves what it stands on as shipped (the well still Peeks, a door still Knocks). A portal
 //           marked `debug` (one inside a debug realm, such as the test dungeon's way out, S-050) may lead to a hidden
-//           realm: only a ?debug=1 load ever stands next to it
+//           realm: only a ?debug=1 load ever stands next to it. The same goes for every portal while Pip is in a realm
+//           that is itself still hidden for this save (?realm=under_roots before Wenna wakes): a tester gets out again
 //   locked  p.locked is set and p.locked.needs fails: offered, and Use says p.locked.say
 //   open    otherwise: Use (how 'use') or walking in (how 'walk' / 'climb') takes Pip through
 // A forced portal (G.debug.portals.force(id, to?), page session only, never saved) has its needs lifted, and the hidden-
@@ -59,12 +60,18 @@ function realmOpen(id, force, S, ctx) {
   return !!R && (!R.hidden || force || hiddenShown || (R.hiddenTill != null && condTest(S, R.hiddenTill, ctx)));
 }
 
+/** is Pip in a realm that is still hidden for save S (js/realms/place.js savedRealm: only a debug load gets him there)? Not a debug
+ *  realm: its own ways out are marked */
+function astray(S, ctx) {
+  const id = ctx.realm || (S && S.realm && S.realm.id), R = id && Object.hasOwn(REALMS, id) ? REALMS[id] : null;
+  return !!R && !!R.hidden && !R.debug && !realmOpen(id, false, S, ctx);
+}
 /** portal p for save S (ctx: cond.js's { realm, region, hour }) → 'hidden' | 'locked' | 'open' */
 export function portalState(p, S, ctx = {}) {
   const force = forced.has(p.id);
   if (!force && !condTest(S, p.needs, ctx)) return 'hidden';
   const to = portalDest(p);
-  if (!to || !realmOpen(to.realm, force || p.debug === true, S, ctx)) return 'hidden';
+  if (!to || !realmOpen(to.realm, force || p.debug === true || astray(S, ctx), S, ctx)) return 'hidden';
   if (p.locked && !condTest(S, p.locked.needs, ctx)) return 'locked';
   return 'open';
 }

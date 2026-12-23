@@ -245,11 +245,12 @@ export const InteractMixin = {
     if (p.door != null && !this.realms.refuse()) sfx('door');   // (a refused swap, in mid-air say, opens nothing)
     this.realms.usePortal(p);
   },
-  /** the ctx dialogue conditions read (js/cond.js in:, tod:, hour): the save's realm, the current region (at home a
+  /** the ctx dialogue conditions read (js/cond.js in:, tod:, hour): the realm Pip is in (the save says so only from its next
+   *  save on: ?realm=, a save from a realm this build lacks), the current region (at home a
    *  REGIONS index, -1 before the first region check; elsewhere the region's id in the world's own table, S-027, or null)
    *  and the game hour */
   talkCtx() {
-    const S = this.S, r = S && S.realm, realm = (r && r.id) || HOME_REALM;
+    const S = this.S, realm = (this.world && this.world.realm) || HOME_REALM;
     const RS = (this.world && this.world.regions) || [], R = RS[this.curRegion];
     return { realm, region: realm === HOME_REALM ? this.curRegion : R ? R.id : null, hour: ((S && S.tod) || 0) * 24 };
   },

@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { portalState, portalDest, forcePortal, unforcePortal, isForced, showHiddenPortals, hiddenPortalsShown } from '../js/portals.js';
 import { HOME_PORTALS } from '../js/content/portals.js';
-import { REALMS } from '../js/realms/index.js';
+import { REALMS, generateRealm } from '../js/realms/index.js';
 import { freshState } from '../js/save.js';
 import { give } from '../js/items.js';
 
@@ -27,6 +27,16 @@ describe('portalState', () => {
     expect(hiddenPortalsShown()).toBe(true);
     expect(portalState(home({ to: { realm: 'sandbox', spawn: 'north' } }), S)).toBe('open');
     expect(portalState(home({ to: { realm: 'puddles_grotto', spawn: 'entry' } }), S)).toBe('hidden');   // still not in REALMS
+  });
+  test('whoever is in a realm still hidden for his save (?realm=under_roots before Wenna wakes) finds its ways out open, and only from in there', () => {
+    const S = freshState(), W = generateRealm('under_roots'), N = generateRealm('nook'), of = (V, id) => V.portals.find((p) => p.id === id);
+    const all = (ctx) => ['under_roots:exit', 'under_roots:lift'].map((id) => portalState(of(W, id), S, ctx));
+    expect(all({ realm: 'home' })).toEqual(['hidden', 'hidden']);
+    expect(all({ realm: 'under_roots' })).toEqual(['open', 'open']);
+    S.realm = { id: 'under_roots', spawn: 'entry' };
+    expect(all()).toEqual(['open', 'open']);
+    expect([portalState(of(N, 'nook:exit'), S, { realm: 'nook' }), portalState(of(N, 'nook:stair'), S, { realm: 'nook' })]).toEqual(['open', 'hidden']);   // (the stair's own need stands)
+    expect(portalState(home({ to: { realm: 'nook', spawn: 'entry' } }), S, { realm: 'sandbox' })).toBe('hidden');   // a debug realm's portals are as they are marked
   });
   test('locked: offered while locked.needs fails, open once it holds', () => {
     const S = freshState(), p = home({ locked: { needs: 'flag:act2done', say: 'Not yet.' } });
