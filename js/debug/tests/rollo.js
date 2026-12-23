@@ -18,6 +18,7 @@
 //                     naps once Pip has been away; the win kept when Pip goes in the second he sits down
 //   his armour        S-061b: walking and rolling the sword clinks off him (the string still ends in a shrug, and a hint says why);
 //                     stamping, getting his breath back and dizzy he feels it
+//   Watch again       from the Field Notes: in his dungeon only, from a dark room and from afar in his hall's light
 //   Wake              S-061b: walking up to him napping starts nothing, Use does: the Rematch card, 55 HP, both doors sealed, five pebbles
 //                     from 75 %, the same three sulks; 60 gems once, calmed × 2 in the Bestiary, no handover; dizzy, a quit in the middle
 //                     and a save as he bursts
@@ -634,6 +635,35 @@ export default [
       t.ok(r.curl === 0 && r.pos.x === a.x && r.pos.z === a.z, 'on his spot, stretched out, not curled up', [r.curl, r.pos.x - a.x, r.pos.z - a.z]);
       t.ok(D.dungeon.state().doors['r8:D1'], 'his door is still open');
     } finally { await leave(t); }
+  }],
+  ['Sir Rollo: his scene watched again: from the Field Notes in his dungeon only; from a dark room it plays in the light of his hall, and the door is seen from his side', async (t) => {
+    const { game, D } = t, id = REALM(), ui = game.ui, cam = game.camera.position;
+    const row = () => { D.press('journal', 0); t.frames(2); ui.journal.setTab('lore'); const i = ui.journal.rows.findIndex((r) => r.id === 'handover-rollo'); if (i >= 0) ui.journal.select(i); t.frames(1); return i; };
+    const btn = () => ui.journalEl.querySelector('.jdbody [data-a="replay"]'), why = () => (ui.journalEl.querySelector('.jdbody .jbusy') || {}).textContent || '';
+    if (!await enter(t)) return;
+    try {
+      const S = game.S; S.bosses[KEY] = true; for (const k of FLAGS) if (!k.startsWith('scene:')) S.flags[k] = true; S.dungeons[id].open['r8:D1'] = true;
+      await D.realm('home'); t.frames(90);
+      t.ok(row() >= 0, 'listed by its handover flag alone (Pip gone as the camera looked at the door)');
+      t.ok(btn().disabled && why() === text('ui.lore.away', { name: text('ui.realm.under_roots') }), 'at home: where to watch it', why()); ui.closeMenu(true); t.frames(1);
+      await D.realm(id); const a = hall(t), E = game.world.dungeon.ents, d1 = E['r8:D1'];
+      for (const [room, dark] of [['r7', true], ['r1', false], ['r8', false]]) {
+        D.freezeAI(true); D.dungeon.warp(room); t.frames(5); for (let i = 0; i < 4; i++) { for (const e of game.enemies) { e.hp = 0; e.alive = false; } t.frames(30); }
+        t.eq(game.roomDark, dark ? 1 : 0, `${room}: ${dark ? 'dark' : 'light'}`);
+        t.ok(row() >= 0 && !btn().disabled, `${room}: offered`); btn().click(); t.frames(1);
+        const p0 = game.player.pos.clone(), seen = []; let front = null, lit = 9;
+        until(t, () => !!game.cutscene, 30);
+        for (let i = 0; i < 1500 && game.cutscene; i++) {
+          if (ui.dlg) { if (lit === 9) lit = game.roomDark; if (i % 6 === 0) D.press('interact', 0); }
+          if (game.cutscene.stage && game.cutscene.stage.x === d1.x && game.cutscene.stage.z === d1.z) { t.frames(1, { draw: i % 20 === 0 }); front = [cam.x, cam.z]; } else t.frames(1);
+          seen.push(game.roomDark);
+        }
+        t.eq(lit, 0, `${room}: his first line in the light of his hall`);
+        t.ok(front && front[0] > a.x0 && front[0] < a.x1 && front[1] > a.z0 && front[1] < a.z1, `${room}: the door from inside his hall`, front);
+        t.ok(!game.cutscene && game.player.pos.distanceTo(p0) < 0.01, `${room}: Pip where he stood`); t.frames(60);
+        t.eq(game.roomDark, dark ? 1 : 0, `${room}: and the dark is back as it was`); if (ui.menu) ui.closeMenu(true); t.frames(1);
+      }
+    } finally { D.freezeAI(false); if (ui.menu) ui.closeMenu(true); await leave(t); }
   }],
   ['Sir Rollo: walking and rolling his armour turns the sword: a clink, no HP, the string shrugged off as ever, and a hint; stamping, catching his breath or dizzy he feels it', async (t) => {
     const { game, D } = t;

@@ -377,8 +377,9 @@ export default {
       const e = this.room >= 0 && W.data.kind === 'dungeon' ? wayOut(W.dungeon, this.room) : null;
       W.wayOut = e && { x: e.x, z: e.z };
     }
-    const want = this.room >= 0 && W.dungeon.rooms[this.room].dark ? 1 : 0;
-    g.darkRoom = want === 1;
+    g.darkRoom = this.room >= 0 && !!W.dungeon.rooms[this.room].dark;
+    // (a scene watched again from another room: the darkness of the room on the picture)
+    const stage = g.cutscene && g.cutscene.stage ? W.roomAt(g.cutscene.stage.x, g.cutscene.stage.z) : -1, want = (stage >= 0 ? W.dungeon.rooms[stage].dark : g.darkRoom) ? 1 : 0;
     this.echo((this.room >= 0 && g.state === 'play' && W.dungeon.rooms[this.room].echo) || null);
     const step = dt / INTERIOR.blend;
     if (this.force != null) g.roomDark = this.force;   // G.debug.dungeon.roomDark(v): at once

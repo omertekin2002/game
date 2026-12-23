@@ -13,7 +13,8 @@
 //      its realm chip. Its detail has Watch again: the journal closes silently, game.replayScene(id) plays it changing
 //      nothing, and on its SCENE_END (watched or skipped) the journal reopens on Lore with that scene's row selected and
 //      the same way back (journalFrom, and the map card's mapFromPause). The button is disabled with "Not right now. Somewhere quieter?" unless the world
-//      behind the journal is calm (game.replayCalm, the runtime's own replay gate).
+//      behind the journal is calm (game.replayCalm, the runtime's own replay gate), and with where to go in any realm but the
+//      scene's own: whoever and whatever it shows is only there.
 //  Later steps add Bottles, Lamp Logs, Memories, Mote's Letters and Dormy's Stories as sections of their own.
 import { G } from '../core.js';
 import { REGIONS, SECRETS, secrets } from '../data.js';
@@ -124,11 +125,11 @@ export function watchAgain(id, J) {
 }
 registerLoreSection({
   id: 'scenes', order: 90, title: 'ui.lore.scenes',
-  rows: (S) => allScenes().filter((d) => replayable(d) && sceneSeen(d, S)).map((d) => ({ id: d.id, title: sceneTitle(d), chips: [REALM_TEXT(d.realm)] })),
+  rows: (S) => allScenes().filter((d) => replayable(d) && sceneSeen(d, S)).map((d) => ({ id: d.id, realm: d.realm || 'home', title: sceneTitle(d), chips: [REALM_TEXT(d.realm)] })),
   detail(r, el, S, J) {
-    const game = G.game, calm = !!(game && game.replayCalm && game.replayCalm());
+    const game = G.game, here = r.realm === ((G.world && G.world.realm) || 'home'), calm = here && !!(game && game.replayCalm && game.replayCalm());
     el.innerHTML = `<h3 class="jdt">${esc(r.title)}</h3><div class="jbtns"><button class="btn sm jreplay" data-a="replay"${calm ? '' : ' disabled'}>${iconHtml('icons_journal:replay', '↺', 'jbico')}<span class="jbl">${esc(t('ui.lore.replay'))}</span></button></div>`
-      + (calm ? '' : `<p class="jhint jbusy">${esc(t('ui.lore.busy'))}</p>`);
+      + (calm ? '' : `<p class="jhint jbusy">${esc(here ? t('ui.lore.busy') : t('ui.lore.away', { name: REALM_TEXT(r.realm) }))}</p>`);
     const b = el.querySelector('[data-a="replay"]');
     b.addEventListener('click', () => { if (!watchAgain(r.id, J)) uiSfx('uiBack'); });
   },

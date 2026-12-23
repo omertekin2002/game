@@ -14,7 +14,7 @@
 //    ui.ask.done.<realm> once ctx.complete, else ui.ask.nothing.<realm> (home's when the realm has none). Never a
 //    specific collectible (systems.md#hints).
 //  askCtx(S, W, questId, level) → the ctx the game asks with: the realm Pip is in (S.realm.id, else home) and complete from
-//    completion(W, S).done (false without a world).
+//    completion(W, S).done (false without a world; W: home's, or game.homeFinds, for the rows are the island's).
 //  Voice: 'shellby' while !flag:wennaAwake, 'wenna' after. HINT_VOICES[voice] = { name, portrait, frame, pre } (pre is a
 //    text id); this step registers only shellby, S-065 adds wenna. A voice with no entry speaks with shellby's.
 import { test } from './cond.js';

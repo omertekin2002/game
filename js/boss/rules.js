@@ -58,7 +58,7 @@ export function handoverScene(def) {
   return {
     id: handoverSceneId(def), realm: def.realm, title: H.title || def.name,
     start: 'event:BOSS_DEFEATED', when: ['boss:' + key, '!flag:handover:' + key],
-    cast: { [sp]: at }, skippable: true, replay: true, ...(opened ? { endFace: opened } : {}),
+    cast: { [sp]: at }, skippable: true, replay: true, seen: 'flag:handover:' + key /* (Pip gone while the camera looks at the door) */, ...(opened ? { endFace: opened } : {}),
     steps: [
       { shot: 'wide', at, dur: 0.6, go: true },
       { pose: sp, anim: 'sitDizzy' },

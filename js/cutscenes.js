@@ -780,6 +780,7 @@ export const SceneMixin = {
     const view = this.view, preset = step.shot, dur = Math.max(0, +step.dur || 0), cine = view.feel && view.feel.cine;
     c.move = null;
     if (preset === 'hold') return 0;
+    c.stage = null;
     if (preset === 'pov') { this.sceneClearShot(c, dur); return dur; }
     if (preset === 'look') {
       // from Pip's eye, the body hidden: first person (a TP view comes back at the end)
@@ -797,10 +798,13 @@ export const SceneMixin = {
     let ux = P.x - at.x, uz = P.z - at.z;
     const l = Math.hypot(ux, uz) || 1;
     ux /= l; uz /= l;                      // from the target toward Pip
-    // replay from afar (e.g. the journal in the village): stage the shot in front of the target without moving Pip
-    if (c.run.replay && l > 10) {
-      const a = this.sceneActor(c, step.at);
+    // replay from afar (e.g. the journal in the village, or in another room): stage the shot in front of the target without
+    // moving Pip; a thing by itself (a door) is seen from the main speaker's side, as it was the first time
+    if (c.run.replay) c.stage = { x: at.x, z: at.z };   // (js/dungeon-mod.js: the darkness is the room's on the picture)
+    if (c.run.replay && (l > 10 || this.sceneApart(c, at))) {
+      const a = this.sceneActor(c, step.at), who = a ? null : this.sceneActor(c, Object.keys(c.def.cast || {})[0]);
       if (a && a.o && Number.isFinite(a.o.facing)) { const f = fwdXZ(a.o.facing); ux = f.x; uz = f.z; }
+      else if (who) { const dx = who.pos.x - at.x, dz = who.pos.z - at.z, d = Math.hypot(dx, dz); if (d > 0.5) { ux = dx / d; uz = dz / d; } }
       const sx = at.x + ux * 5, sz = at.z + uz * 5;
       P = _v.set(sx, this.world.ground(sx, sz), sz);
     }
@@ -839,10 +843,15 @@ export const SceneMixin = {
     c.shot = view.setShot({ pos, look, fov: cine ? cine.shotFov(fovH) : 50, speed: shotIn(dur), priority: 2 });
     return dur;
   },
+  /** is Pip in another room of the dungeon than the one the scene is played in: its main speaker's, else that of the point `at`? */
+  sceneApart(c, at) {
+    const W = this.world, a = this.sceneActor(c, Object.keys(c.def.cast || {})[0]), q = a ? a.pos : at;
+    return !!W.roomAt && W.roomAt(this.player.pos.x, this.player.pos.z) !== W.roomAt(q.x, q.z);
+  },
   /** the pov preset / the end: the shot blends out over `dur` s, handed back facing the main speaker */
   sceneClearShot(c, dur) {
     const view = this.view;
-    c.move = null;
+    c.move = c.stage = null;
     if (c.shot) view.clearShot(c.shot, { face: c.run.replay ? null : this.sceneEndFace(c), speed: shotOut(dur) });
     c.shot = 0;
   },

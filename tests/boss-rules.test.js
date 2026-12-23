@@ -7,6 +7,7 @@ import { BOSSES, CFG, NPCS, PLUSHIES, PLUSH_PRICE, SEED_ORDER, plushieRows, rema
 import { BOSS_DEFS, handoverScene, handoverSceneId, hpMax, shortKey } from '../js/boss/rules.js';
 import { freshState, loadSave, normalize, SAVE_VERSION } from '../js/save.js';
 import { test as cond } from '../js/cond.js';
+import { sceneSeen } from '../js/scenes.js';
 import { completion } from '../js/completion.js';
 
 const KEY = 'test:dummy';
@@ -168,6 +169,8 @@ test('handoverScene: the story-format steps for a def with three lines, keyed by
     'flag:handover:' + KEY, 'emit:item',
   ]);
   expect(s.steps[0]).toEqual({ shot: 'wide', at: 'boss:' + KEY, dur: 0.6, go: true });
+  // Pip gone after its flag, before its end: the Field Notes list it all the same (nothing plays it again)
+  expect([sceneSeen(s, {}), sceneSeen(s, { flags: { ['handover:' + KEY]: true } }), sceneSeen(s, { flags: { 'scene:handover-dummy': true } })]).toEqual([false, true, true]);
   expect(s.steps[5]).toMatchObject({ shot: 'two', at: 'boss:' + KEY, from: 'pip' });
   expect(s.steps.at(-1)).toEqual({ emit: 'item', id: 'lantern' });
   // the rewards: a Starseed's item-get, a dungeon entity opened, a flag

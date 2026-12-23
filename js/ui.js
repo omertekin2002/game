@@ -1003,7 +1003,7 @@ export class UI {
     const ps = $('.pseeds', this.pauseEl);
     if (!ps.children.length) { ps.innerHTML = this.seedsEl.innerHTML; }
     if (G.game && G.game.S) this.updateHud(G.game.S, true);
-    $('.ptrack', this.pauseEl).innerHTML = G.game && G.game.S ? trackerHtml(this.W, G.game.S) : '';
+    $('.ptrack', this.pauseEl).innerHTML = G.game && G.game.S ? trackerHtml(G.game.homeFinds || this.W, G.game.S) : '';   // (the island's, in a dungeon too)
     this.pauseGuardUntil = sub ? performance.now() + 200 : 0;
     this.syncPause();
     this.showOverlay(this.pauseEl, true);

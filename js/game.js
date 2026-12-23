@@ -65,6 +65,7 @@ export class Game {
     G.player = this.player;
     this.blobs = new Blobs(this.scene);
     this.vines = {}; this.pedSeeds = []; this.treeSeeds = []; this.halos = null;
+    this.keepHomeFinds(this.world);
     this.rebuildWorldState(this.world, null);   // tree colliders, cut hash, seeds, vine walls, lamp halos, villagers
     // the realm swap (S-021, js/realms/manager.js): the boot world is home's; its seed (?seed= or the save's) is the one
     // every save and New Game uses, whichever realm is active
@@ -175,6 +176,7 @@ export class Game {
    *  the old view (world-view.js rebuildWorldView) */
   setWorld(W, parts = {}, o = {}) {
     const prev = this.world;
+    this.keepHomeFinds(W);
     this.world = G.world = W;
     if (parts.terrain) this.terrain = parts.terrain;
     if (parts.water) { this.water = parts.water; this.waterMat = parts.water.material; }
@@ -184,6 +186,9 @@ export class Game {
     // the map card of W (kept on W: a resident parent realm gets its own back, S-021)
     if (W !== prev && this.ui && this.ui.setMap) this.ui.setMap(W.mapCanvas || (W.mapCanvas = buildMapCanvas(W)), W);
   }
+  /** what the completion tracker counts on home (js/completion.js: its chests), kept while Pip is in another realm: the nine rows
+   *  are the island's wherever he pauses, and no other World has any of them */
+  keepHomeFinds(W) { if (!W.realm || W.realm === HOME_REALM) this.homeFinds = { chests: (W.chests || []).map((c) => ({ id: c.id, kind: c.kind })) }; }
   /** the core's world-bound state, each old part disposed first and built again from W (the constructor: prev null;
    *  setWorld): the Great Tree's colliders from the built tree, the cut hash (combat.js), the pedestal and tree seeds
    *  (cutscenes.js: none without W.pedestal / W.greatTree), the vine walls per arena (fight.js), the lamp halos and the

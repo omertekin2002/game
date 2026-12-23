@@ -375,11 +375,12 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
   a found one shows its lines word for word in the letter frame with its landmark; an unfound one only "Keepsake n ·
   ???") and Scenes (every scene seen, today the three handovers). **Watch again** replays a scene: the journal closes,
   the scene plays changing nothing in the save, and the journal reopens on its row. While the world behind the journal
-  is not calm (a fight, enemies near) the button is disabled with "Not right now. Somewhere quieter?".
+  is not calm (a fight, enemies near) the button is disabled with "Not right now. Somewhere quieter?", and anywhere but in
+  the land it happened in with "This one plays again where it happened: <the land>."
 - **Ask the Tree**: every quest not done has the button in its detail. The first press drops a leaf card (a 0.8 s
   flutter, none with Motion comfort) with the nudge; the button then reads **Ask again**, and the second press adds the
   plain answer and drops the map marker on the step's target when it has one. It is free: nothing is counted or saved,
-  and the reveal resets when the step changes or a save is loaded. The voice is Elder Shellby's ("Hmm, let me think,
+  and the reveal resets when the step changes, a dungeon has its next puzzle for him, or a save is loaded. The voice is Elder Shellby's ("Hmm, let me think,
   dear...") until Wenna wakes (S-065). With no quest to help with he says "There's still plenty asleep on Starseed
   Isle, dear.", and once the isle is complete "The isle is all yours, dear. Go and enjoy it." A nudge names a place or
   a person, never a button; only the answer may.
@@ -474,7 +475,7 @@ generated icons that each have a drawn fallback.
   visited, Starseeds home, errands done (an errand counts once, not its shells), Miso's guardian plushies bought,
   guardian rematches won and landmark secrets found (0/4; shown from the start, like the errands, so ★ 100% means
   everything), then the overall percentage of
-  distinct things found. A full chip turns green and gets a
+  distinct things found. They are the island's, and the same wherever he pauses, in the Nook or a dungeon too. A full chip turns green and gets a
   ✓ badge, and the finished tally reads ★ 100%, so completion never rests on colour alone. It is read-only over the save
   (`js/completion.js`, a pure module): totals come from the generated island and `data.js`, and save keys for things
   this island does not have are not counted. It is filled each time the card opens.

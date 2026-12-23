@@ -13,6 +13,11 @@
 //   the gem chests    forty gems each, from the edge of the prompt, in both cameras; none in a wall
 //                     quit while they fly: they are his on Continue, once
 //   down into a cellar   over the shoulder: the camera never within the steps
+//   the ways in       over the shoulder, on a wide screen: at the Nook's door, at the dungeon's and out by the Great Tree there is room between
+//                     the camera and Pip
+//   the cellars' marks   the Wick Wheel turns, the hatch's lid tips, the map card draws the stairs
+//   Ask the Tree      the next puzzle starts unasked, whatever was asked at the last
+//   the pause menu    counts the island's finds in the Nook and down here as at home
 //   the trench        a hop across from a run, early and late, at every column; a tap says what it lacks; a walk off the edge puts him back
 //   the stair         Use on the Nook's open stair and on the way back up; a way out marked `done` (S-060's root lift)
 //   rooms 6-9 by real inputs   with the Lantern in hand, on foot from the Bud Chamber: Kindle on the bud, the three Dimlings and the
@@ -45,6 +50,7 @@ import { PULSE_GLOW, PULSE_T } from '../../props-interior.js';
 import { navMarkers } from '../../hud/nav.js';
 import { EV } from '../../events.js';
 import { t as text } from '../../text/index.js';
+import { forgetAsked } from '../../hud/journal.js';
 
 const ID = 'under_roots', ROLLO = 'under_roots:rollo';
 const mod = (game) => game.modules.find((m) => m && m.name === 'dungeon');
@@ -355,6 +361,33 @@ const tests = [
     delete game.S.chests[ID + ':r4:c1']; D.dungeon.warp('r4'); t.frames(3); await open();
     until(t, () => { const q = game.pickups.find((x) => x.alive); if (q) D.teleport(q.pos.x, q.pos.z); return !q; }, 600); game.save(true);
     t.eq([saved().coins, saved().owed].join(), `${c0 + 80},`, 'picked up: nothing owed');
+  }],
+
+  ['Under the Roots, Ask the Tree: asked twice at one puzzle, the next one starts unasked, with the button to ask', async (t) => {
+    const { game, D } = t, W = await enter(t), ui = game.ui, card = () => ui.journalEl.querySelector('.jdbody .jask'), btn = () => ui.journalEl.querySelector('.jdbody [data-a="ask"]');
+    if (!W) return;
+    const open = () => { D.press('journal', 0); t.frames(2); const J = ui.journal, i = J.rows.findIndex((r) => r.step !== 'done'); J.select(i); t.frames(1); return i >= 0; }, says = (id) => !!card() && card().textContent.includes(text(id));
+    forgetAsked();
+    try {
+      t.eq(D.hint(undefined, 1).id, 'ht.under_roots.1.n', 'the first puzzle');
+      t.ok(open() && !card() && btn(), 'nothing said unasked');
+      btn().click(); t.frames(1); t.ok(says('ht.under_roots.1.n') && !says('ht.under_roots.1.a'), 'asked: the nudge');
+      btn().click(); t.frames(1); t.ok(says('ht.under_roots.1.a'), 'asked again: the answer');
+      ui.closeMenu(true); t.frames(1); t.ok(open() && says('ht.under_roots.1.a'), 'opened again at the same puzzle: still there'); ui.closeMenu(true); t.frames(1);
+      D.dungeon.open('r3:g1'); t.frames(5);
+      t.eq(D.hint(undefined, 1).id, 'ht.under_roots.2.n', 'the next puzzle');
+      t.ok(open() && !card(), 'nothing given away'); t.eq(btn().querySelector('.jbl').textContent, text('ui.ask.button'), 'Ask the Tree');
+      btn().click(); t.frames(1); t.ok(says('ht.under_roots.2.n') && !says('ht.under_roots.2.a'), 'and it starts with the nudge');
+    } finally { if (ui.menu) ui.closeMenu(true); forgetAsked(); t.frames(1); }
+  }],
+
+  ['Under the Roots, the pause menu: the same chips at home, in the Nook and down here: the island\'s chests, not 0 of 0', async (t) => {
+    const { game, D } = t, ui = game.ui, chips = () => { ui.openPause(); t.frames(1); const c = [...ui.pauseEl.querySelectorAll('.ptrack .tchip')].map((e) => e.title); ui.closeMenu(true); t.frames(1); return c; };
+    await D.realm('home'); t.frames(60);
+    const home = chips(), n = game.world.chests.length;
+    t.ok(home.length === 10 && home[0].startsWith('Chests: ') && home[0].includes(` of ${n}`), 'at home', home);
+    for (const id of ['nook', ID]) { await D.realm(id); t.frames(3); t.eq(chips().join(' | '), home.join(' | '), id); t.eq(game.world.chests.length, 0, `${id} has none of its own`); }
+    await D.realm('home');
   }],
 
   ['Under the Roots, coming down into a cellar over the shoulder: the camera is never within the steps, as he arrives, steps back or looks about', async (t) => {
