@@ -1455,7 +1455,8 @@ before and never reads the registry.
 **10.6 NPCs and encounters.** `NPC` (`npcs.js`): head (or body) turns to Pip within 4 m, waves within 2.6 m, faces him
 while talking, hops back when a talk starts closer than 1.1 m (never one with `wander: 0`: Miso at her counter, Nell at her door).
 **Newcomers** (S-068a): the six villagers are `NPCS` (`js/data.js`) at `W.npcSpots`; everyone after them is a row of `FOLK`
-(`js/content/folk.js`: `{ id, name, key, portrait, r, wander, talk, realm, spot, when, cue }`) at a `W.spots` entry, and is in `game.npcs` only while
+(`js/content/folk.js`: `{ id, name, key, portrait, r, berth, wander, talk, realm, spot, when, cue }`; `berth`: what Pip's
+body keeps out of where that is more than her own `r`, as Nell's bill needs) at a `W.spots` entry, and is in `game.npcs` only while
 `when` holds for the save. `game.syncFolk()` adds and drops them: at a session's start, after a world is rebuilt, and every 0.25 s in play
 outside a scene or a talk. `cue` is a sound of their own with its visual twin: Nell's `reel` every 12 s within 10 m, her rod's node `tip`
 jumping 8° with each of its four clicks. **Places** (S-068b): `PLACES[id]` lists where one of them, or of the six, stands instead of his own spot while a condition holds
@@ -2138,7 +2139,8 @@ disc with the initial) where a sprite would be, in third person or from afar as 
   `seen:<id>` for a `once` one; it returns `cond.apply`'s events, so a `give:` of a beat item plays its item-get
   (`itemBeats`, §15d). `introLines(def)` gives an NPC's opening pages (`def.intro`).
 - **The village, beat by beat** (S-068a, `reactions(beat, when)` in `js/content/dialogue/home.js`; `story.md#act-II-reactions`): one line for each of the six at
-  priority 50, over their everyday lines, from a story beat until the next. Ribbit's parade and Clover's shells start and end with a Talk, so
+  priority 50, over their everyday lines, from a story beat until the next. What Shellby, Miso and Digby still
+  point at (`POINTS`, the same rows as in their everyday lines) comes after it. Ribbit's parade and Clover's shells start and end with a Talk, so
   until such an errand is done its own lines are still said: there the beat's line is a `once` prepend. The next beat is one more call and six texts.
   `atStep(quest, step)` (`js/content/quests/home.js`) writes a `quest:<id>>=<n>` condition by the step's name.
 - **Adding lines**: write the text in the realm's table, the entries in `js/content/dialogue/<realm>.js` (registered

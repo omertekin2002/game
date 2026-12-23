@@ -3,8 +3,8 @@
 // Where her spot is on the island: tests/world.test.js. Run with `bun test`.
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { Box3 } from 'three';
-import { CFG, NPCS } from '../js/data.js';
+import { Box3, Color } from 'three';
+import { CFG, NPCS, SECRETS } from '../js/data.js';
 import { FOLK, personOf, personSpot } from '../js/content/folk.js';
 import { NPC_LOOKS } from '../js/content/looks.js';
 import { birdDef, instRig, npcDef } from '../js/models.js';
@@ -14,7 +14,8 @@ import { parse, test as cond } from '../js/cond.js';
 import { matchFlag } from '../js/content/flags.js';
 import { give } from '../js/items.js';
 import { loadSave } from '../js/save.js';
-import { has } from '../js/text/index.js';
+import { has, t } from '../js/text/index.js';
+import { TUNE } from '../js/tune.js';
 import { worldAll } from './lib/world-cache.js';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -84,9 +85,49 @@ describe('the bird rig', () => {
     const L = size(npcDef('nell'), 'armL').b, R = size(npcDef('nell'), 'armR').b;
     expect([L.max.x + R.min.x, L.min.x + R.max.x, L.max.y - R.max.y].every((d) => Math.abs(d) < 5e-3)).toBe(true);
   });
-  test('the colours are the record\'s: every palette entry of cast.md shows on her', () => {
+  // where each entry of her palette shows on her (js/models.js birdDef; m, her front toward +z): the part, the place on it, and the piece that brings it
+  const PLACES = {
+    body: ['head', (x, y) => y > 0.9], wingtip: ['armL', (x, y) => y < 0.45], bill: ['head', (x, y, z) => z > 0.3 && y < 1.05], pouch: ['pouch', () => true], feet: ['body', (x, y) => y < 0.12],
+    hat: ['head', (x, y) => y > 1.05, 'rainhat'], jumper: ['body', (x, y) => y > 0.2 && y < 0.75, 'jumper'], patch: ['body', (x, y, z) => z > 0.2 && y > 0.4 && y < 0.6, 'patch'],
+    scarf: ['body', (x, y) => y > 0.45 && y < 0.9, 'scarf'], rod: ['extra', (x, y, z) => z < -0.2, 'rod'],
+  };
+  /** how many corners of `def` at the place of palette entry k have (nearly) colour `hex` */
+  const shows = (def, k, hex) => {
+    const [name, there] = PLACES[k], part = def.parts.find((p) => p.name === name);
+    if (!part) return 0;
+    const P = part.built.geo.attributes.position, C = part.built.geo.attributes.color, want = new Color(hex).convertLinearToSRGB(), c = new Color();
+    let n = 0;
+    for (let i = 0; i < P.count; i++) if (there(P.getX(i), P.getY(i), P.getZ(i)) && Math.hypot(...['r', 'g', 'b'].map((q) => c.setRGB(C.getX(i), C.getY(i), C.getZ(i)).convertLinearToSRGB()[q] - want[q])) < 0.1) n++;
+    return n;
+  };
+  test('her palette is cast.md\'s, colour by colour', () => {
     const cast = read('docs/roadmap/bible/cast.md'), entry = cast.slice(cast.indexOf('<a id="nell"></a>'), cast.indexOf('<a id="hazel-thimble"></a>'));
-    for (const [k, c] of Object.entries(NPC_LOOKS.nell.pal)) if (k !== 'rod') expect({ k, inCast: entry.includes('`' + c + '`') }).toEqual({ k, inCast: true });
+    const line = entry.slice(entry.indexOf('- **Palette:**'), entry.indexOf('- **Look:**')), names = { body: 'feathers', wingtip: 'wing tips', bill: 'bill', pouch: 'pouch', feet: 'feet', hat: 'rain hat', jumper: 'jumper', patch: 'dandelion patch', scarf: 'scarf' };
+    const bible = Object.fromEntries(Object.entries(names).map(([k, w]) => [k, (new RegExp(w + '[^`]*`(#[0-9a-f]{6})`').exec(line) || [])[1]]));
+    const { rod, ...pal } = NPC_LOOKS.nell.pal;   // (cast.md gives the rod no colour)
+    expect(pal).toEqual(bible);
+    expect(line.match(/#[0-9a-f]{6}/g).sort()).toEqual(Object.values(pal).sort());
+  });
+  test('every colour of it is on her, where it belongs', () => {
+    const def = npcDef('nell');
+    expect(Object.keys(PLACES).sort()).toEqual(Object.keys(NPC_LOOKS.nell.pal).sort());
+    for (const [k, c] of Object.entries(NPC_LOOKS.nell.pal)) expect({ k, shows: shows(def, k, c) >= 40 }).toEqual({ k, shows: true });
+  });
+  test('she wears the step\'s five pieces, and each is there because the record names it', () => {
+    const look = NPC_LOOKS.nell, all = npcDef('nell');
+    expect(look.acc).toEqual(['rainhat', 'scarf', 'jumper', 'patch', 'rod']);
+    for (const [k, [, , piece]] of Object.entries(PLACES)) if (piece) {
+      const without = birdDef({ ...look, acc: look.acc.filter((a) => a !== piece) });
+      expect({ piece, shows: shows(without, k, look.pal[k]), fewer: tris(without) < tris(all) }).toEqual({ piece, shows: 0, fewer: true });
+    }
+    expect(Object.values(PLACES).filter((p) => p[2]).map((p) => p[2]).sort()).toEqual([...look.acc].sort());
+  });
+  test('Pip is kept off whatever sticks out of her: her bill\'s end is well past the near fade of his eye', () => {
+    for (const n of FOLK.filter((q) => Object.hasOwn(NPC_LOOKS, q.id))) {
+      let reach = 0;
+      for (const p of npcDef(n.id).parts) { const a = p.built.geo.attributes.position; for (let i = 0; i < a.count; i++) if (a.getZ(i) > 0) reach = Math.max(reach, Math.hypot(a.getX(i), a.getZ(i))); }
+      expect({ id: n.id, room: (n.berth ?? n.r) + CFG.playerR - reach > TUNE.perf.nearFade[1] + 0.1, reach }).toEqual({ id: n.id, room: true, reach });
+    }
   });
   test('the other users are data only: every beak, with and without a neck, builds inside the budget', () => {
     const pal = { body: '#8a7a6a', bill: '#e0a040', feet: '#e0a040' };
@@ -170,9 +211,40 @@ describe('the village on the Lantern', () => {
       expect(talkLines(n.id, evening({ lanternGot: true, ch8: true }, true), {})).not.toContain(lines[n.name]);
     }
   });
-  test('it is their whole Talk, every time, but where the parade or the shells still wait for a Talk: there it comes first, once', () => {
+  /** what the villagers point at that nothing else in the game does, by text id */
+  const POINTS = {
+    shellby: ['rematch.nap'], hoot: [], miso: ['plush.first', 'plush.more', 'thorn'], digby: ['hearts', 'keep'],
+  };
+  /** a save with everything they point at done, and what undoes it, one thing at a time */
+  const allDone = (S) => Object.assign(S, {
+    shopHeart: true, swordLevel: 2, rematches: { woods: true, peaks: true, shores: true }, plushies: { woods: true, peaks: true, shores: true }, chests: { hc_meadow: true, hc_shores: true, hc_peaks: true, hc_woods: true },
+    secrets: Object.fromEntries(SECRETS.map((q) => [q.id, true])), flags: { ...S.flags, ...Object.fromEntries(['woods', 'peaks', 'shores', 'meadow'].map((k) => ['gate:home:thorn-' + k, true])) },
+  });
+  const LEFT = {
+    shellby: [[(S) => { delete S.rematches.peaks; }, ['rematch.nap']], [(S) => { S.rematches = {}; }, ['rematch.nap']]],
+    miso: [[(S) => { delete S.flags['gate:home:thorn-meadow']; }, ['thorn']], [(S) => { delete S.plushies.shores; }, ['plush.more']], [(S) => { S.plushies = {}; delete S.flags['gate:home:thorn-woods']; }, ['plush.first', 'thorn']]],
+    digby: [[(S) => { delete S.chests.hc_woods; }, ['hearts']], [(S) => { delete S.secrets[SECRETS[0].id]; }, ['keep']], [(S) => { S.chests = {}; S.secrets = {}; }, ['hearts', 'keep']]],
+  };
+  test('it is their whole Talk, every time, once nothing is left that they point at; what is left comes after it, every time', () => {
     const lines = story(), who = Object.fromEntries(NPCS.map((n) => [n.id, lines[n.name]]));
-    for (const id of ['shellby', 'miso', 'hoot', 'digby']) { const S = evening({ lanternGot: true }); expect([talk(S, id), talk(S, id)]).toEqual([[who[id]], [who[id]]]); }
+    for (const id of ['shellby', 'miso', 'hoot', 'digby']) {
+      const S = allDone(evening({ lanternGot: true }));
+      expect([talk(S, id), talk(S, id)]).toEqual([[who[id]], [who[id]]]);
+      for (const [undo, ids] of LEFT[id] || []) {
+        const Q = allDone(evening({ lanternGot: true })); undo(Q);
+        const want = [who[id], ...ids.map((k) => t(`home.npc.${id}.${k}`))];
+        expect([talk(Q, id), talk(Q, id)]).toEqual([want, want]);
+      }
+    }
+  });
+  test('no direction of theirs is lost to it: each they give without the Lantern they give with it, in the same words', () => {
+    for (const [id, ids] of Object.entries(POINTS)) for (const undo of [() => {}, ...(LEFT[id] || []).map((q) => q[0]), (S) => { Object.assign(S, { rematches: {}, plushies: {}, chests: {}, secrets: {} }); for (const k of Object.keys(S.flags)) if (k.startsWith('gate:')) delete S.flags[k]; }]) {
+      const say = (flags) => { const S = allDone(evening(flags)); undo(S); return talkLines(id, S, {}); }, points = ids.map((k) => t(`home.npc.${id}.${k}`));
+      expect(say({ lanternGot: true }).slice(1)).toEqual(say({}).filter((l) => points.includes(l)));
+    }
+  });
+  test('where the parade or the shells still wait for a Talk it comes first, once, and their own words follow', () => {
+    const lines = story(), who = Object.fromEntries(NPCS.map((n) => [n.id, lines[n.name]]));
     for (const id of ['ribbit', 'clover']) {
       for (const state of [0, 1]) {
         const S = evening({ lanternGot: true }), old = talkLines(id, Object.assign(evening(), { errands: { ...S.errands, [id]: state } }), {});
@@ -186,14 +258,14 @@ describe('the village on the Lantern', () => {
     }
   });
   test('an instalment Shellby has not told yet still comes before it', () => {
-    const S = evening({ lanternGot: true });
+    const S = allDone(evening({ lanternGot: true }));
     for (const k of [1, 2, 3]) delete S.flags['inst:' + k];
     const said = talk(S, 'shellby');
     expect(said).toHaveLength(2);
     expect(said[1]).toBe(story()['Elder Shellby']);
   });
   test('every text id it names is there, and the conditions read known flags', () => {
-    for (const e of allDialogue().filter((x) => /\.ch7(\.first)?$/.test(x.id))) { expect(e.lines.every(has)).toBe(true); expect(cond(evening({ lanternGot: true }), e.when[0], {})).toBe(true); expect(e.priority).toBe(50); }
+    for (const e of allDialogue().filter((x) => /\.ch7(\.first)?$/.test(x.id))) { expect(e.lines.every((l) => has(l.t ?? l))).toBe(true); expect(cond(evening({ lanternGot: true }), e.when[0], {})).toBe(true); expect(e.priority).toBe(50); }
     expect(allDialogue().filter((x) => /\.ch7(\.first)?$/.test(x.id))).toHaveLength(8);
   });
 });

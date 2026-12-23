@@ -29,10 +29,10 @@
 //   watched again        from the Lore tab, by day: at the same evening hour, changing nothing; only at home. Motion comfort: cuts, no turns
 //   chapter 7            the compass to the root door, and its first step done in the Nook
 //   S-068a, Nell Pelliwick (js/content/folk.js, js/models.js birdDef, js/content/dialogue/home.js):
-//   at her door          from nellHome on, facing the plaza, walked up to, never stood in; the reel's clicks and the tip of her rod; gone with an
+//   at her door          from nellHome on, facing the plaza, walked up to, her bill clear of Pip's eye and hood; the reel's clicks and the tip of her rod; gone with an
 //                     older session, the same after the Nook
 //   Talk                 her lines by the Lantern and the chapter's step, her portrait, the compass to her; a save that had finished chapter 7
-//   the village          the six on the Lantern, and the parade's own words after it
+//   the village          the six on the Lantern, then what they still point at (rematches, plushies, thornvine, hearts, keepsakes), and the parade's own words after it
 //   S-068b, Nell's Jetty, Mayor Ribbit's speech and the sea chart: js/debug/tests/wenna-jetty.js
 // `wenna-layout`: her frame at this viewport (CI runs it on a portrait phone with no art too): the HUD audit, 4.5:1 for the line and
 // the name, the ornament on screen, her two paintings in their places (with no art: the gradient, no corner), no glint with motion comfort. I.6's wide shot
@@ -44,7 +44,8 @@ import { SKY_HOME } from '../../sky-home.js';
 import { ROOT_DOOR_SIZE } from '../../props.js';
 import { store } from '../../core.js';
 import { MOUSE_K } from '../../view/view.js';
-import { DOOR_LINES, SAVE_KEY } from '../../data.js';
+import { TUNE } from '../../tune.js';
+import { DOOR_LINES, SAVE_KEY, SECRETS } from '../../data.js';
 import { WENNA_STAGES, wennaSeen, wennaText } from '../../content/wenna.js';
 import { HUM } from '../../wenna-mod.js';
 import { addScenes, getScene, removeScenes } from '../../scenes.js';
@@ -86,6 +87,29 @@ function mainCalls(game) {
   return r.info.render.calls;
 }
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const len2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+/** fn(v) for every vertex of what is drawn under `root`, in the world (v is reused) */
+function eachVertex(root, fn) {
+  const v = new THREE.Vector3();
+  root.updateWorldMatrix(true, true);
+  root.traverseVisible((o) => { const p = o.isMesh && o.geometry.attributes.position; if (p) for (let i = 0; i < p.count; i++) fn(v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)); });
+}
+/** the view depth of the nearest vertex of `root` in the drawn picture (m) */
+function nearest(t, root) {
+  const c = t.game.camera, q = new THREE.Vector3(); let d = 9;
+  c.updateMatrixWorld();
+  eachVertex(root, (v) => { const z = -q.copy(v).applyMatrix4(c.matrixWorldInverse).z; if (z > 0 && z < d && Math.abs(q.applyMatrix4(c.projectionMatrix).x) < 1 && Math.abs(q.y) < 1) d = z; });
+  return d;
+}
+/** the room (m) between the end of Nell's bill and Pip's hood in front of it, both as drawn; under 0 it is in his face */
+function billGap(pl, n) {
+  const a = Math.atan2(pl.root.position.x - n.root.position.x, pl.root.position.z - n.root.position.z), s = Math.sin(a), c = Math.cos(a), P = n.root.position;
+  const on = (v) => [(v.x - P.x) * s + (v.z - P.z) * c, (v.x - P.x) * c - (v.z - P.z) * s, v.y];   // [toward Pip, across, up]
+  let tip = [0], hood = 9;
+  eachVertex(n.nodes.head || n.root, (v) => { const q = on(v); if (q[0] > tip[0]) tip = q; });
+  eachVertex(pl.root, (v) => { const q = on(v); if (Math.hypot(q[1] - tip[1], q[2] - tip[2]) < 0.08) hood = Math.min(hood, q[0]); });
+  return hood - tip[0];
+}
 /** the horizon as drawn, by card key ({ az, w, haze, windows }) */
 const horizon = (t) => Object.fromEntries(t.D.sky.cards().map((c) => [c.key, c]));
 /** the windows' light by isle: 1 or 0 when all of its windows agree on it */
@@ -830,9 +854,19 @@ export default function register(suite) {
       t.move(0, 0);
       t.ok(got, 'Pip walks up to her from the Tree', [path, t.pl.pos.toArray()]);
       for (const mode of ['fp', 'tp']) { D.setView(mode, { instant: true }); t.ok(!!D.standAt('nell'), mode + ': standAt'); t.frames(4); t.eq(game.target && game.target.label, 'Talk · Nell Pelliwick', mode + ': the prompt'); }
-      // Pip cannot stand in her bill
-      D.setView('fp', { instant: true }); D.teleport(n.pos.x + Math.sin(n.facing) * 1.6, n.pos.z + Math.cos(n.facing) * 1.6, n.facing + Math.PI, 0); t.move(0, 1); t.frames(60); t.move(0, 0);
-      t.ok(Math.hypot(t.pl.pos.x - n.pos.x, t.pl.pos.z - n.pos.z) > 0.8, 'nor walk into her', Math.hypot(t.pl.pos.x - n.pos.x, t.pl.pos.z - n.pos.z)); t.near(Math.hypot(n.pos.x - spot.x, n.pos.z - spot.z), 0, 0.05, 'and she stays put');
+      // walked straight into her, Pip stops clear of her bill as it is drawn: in first person all of her is past the near fade, in third its end is out of his hood; in the Talk too
+      for (const mode of ['fp', 'tp']) {
+        D.setView(mode, { instant: true }); D.teleport(n.pos.x + Math.sin(n.facing) * 2, n.pos.z + Math.cos(n.facing) * 2, n.facing + Math.PI, 0); t.frames(20);
+        t.move(0, 1); t.frames(70); t.move(0, 0); t.frames(20);
+        for (const when of ['walked up to', 'in the Talk']) {
+          if (when === 'in the Talk') { t.press('interact'); t.frames(2); t.ok(!!t.ui.dlg, mode + ': talking'); }
+          let gap = 9; for (let i = 0; i < 40; i++) { t.frames(1); gap = Math.min(gap, mode === 'fp' ? nearest(t, n.root) - TUNE.perf.nearFade[1] : billGap(t.pl, n)); }
+          t.ok(gap > 0.05, `${mode}, ${when}: her bill is clear of ${mode === 'fp' ? 'his eye' : 'his hood'}`, { gap, dist: len2(t.pl.pos, n.pos) });
+        }
+        t.dlgDone(); t.frames(3);
+        t.near(len2(n.pos, spot), 0, 0.05, mode + ': and she stays put');
+      }
+      D.setView('fp', { instant: true });
       // the reel: four clicks every 12 s within 10 m, the tip of her rod jumping 8 degrees with each
       await hearing(t, async (heard) => {
         const reels = () => heard.filter((k) => k === 'reel').length, away = (d) => { D.teleport(n.pos.x + Math.sin(n.facing) * d, n.pos.z + Math.cos(n.facing) * d, n.facing + Math.PI, 0); };
@@ -876,7 +910,7 @@ export default function register(suite) {
       load(t, S); t.frames(20); t.eq(game.S.quests['mq-ch7'], step, 'Continue: chapter 7 goes on at Nell'); t.eq(ui.obj && ui.obj.short, 'Nell', 'and the compass says so');
       D.setView('fp', { instant: true }); D.freezeTime(false);
     }],
-    ['the village on the Lantern: each of the six has a line about it from lanternGot until chapter 8 is done; the parade still starts with its own words (S-068a)', async (t) => {
+    ['the village on the Lantern: each of the six has a line about it from lanternGot until chapter 8 is done, and what they still point at after it; the parade still starts with its own words (S-068a)', async (t) => {
       const { game, D, ui } = t, F = D.flags;
       // (each at his own spot: Shellby wanders up to the Tree's roots, where nobody can stand before him. And a press within 120 ms of a dialogue's end is
       // dropped, js/interact.js: a quick machine is there sooner)
@@ -887,7 +921,10 @@ export default function register(suite) {
       for (const id of six) { const l = await say(id); t.ok(l && l[0] === line(id), id + ': the Lantern first', l); }
       t.eq(game.S.errands.ribbit, 1, 'and the parade has begun'); t.ok(text('home.errand.ribbit.hint') === (await say('ribbit')).at(-1), 'with its directions said');
       game.S.errands.ribbit = 2; game.npcs.find((n) => n.id === 'ribbit').resetHome();   // (done, and home again)
-      for (const id of ['shellby', 'ribbit', 'miso', 'hoot', 'digby']) t.eq((await say(id)).join(), line(id), id + ': again');
+      const left = { shellby: ['rematch.nap'], miso: ['plush.first', 'thorn'], digby: ['hearts', 'keep'] };
+      for (const id of ['shellby', 'ribbit', 'miso', 'hoot', 'digby']) t.eq((await say(id)).join('|'), [line(id), ...(left[id] || []).map((k) => text(`home.npc.${id}.${k}`))].join('|'), id + ': again, and what is still to be found');
+      game.S.chests = { ...game.S.chests, hc_meadow: true, hc_shores: true, hc_peaks: true, hc_woods: true }; for (const q of SECRETS) game.S.secrets[q.id] = true;
+      t.eq((await say('digby')).join('|'), line('digby'), 'digby, with nothing left to find: that alone');
       F.set('ch8', true);
       for (const id of six) { const l = await say(id); t.ok(l && !l.includes(line(id)), id + ': not after chapter 8', l); }
       D.freezeTime(false);

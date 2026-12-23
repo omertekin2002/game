@@ -1985,7 +1985,9 @@ CANON leaves these open; this file decides them. A later owner decision override
 33. **The bird rig as built** (2026-12-23, S-068a). `birdDef` in `js/models.js` builds Nell and the ducks from `NPC_LOOKS`; `tall` (how high the pear is for
     its width) and `neck` are records' fields beside `beak`, for the ducks, Goody Gander and Rook. The wings are flattened balls and not `rbox` plates,
     the feet a webbed fan and not cones: both looked like boards beside the painted villagers. The pouch hangs on its own node and wobbles as she
-    talks; the rod's last third is the node `tip`, which her reel twitches. She keeps Pip 0.85 m off, or he would stand in her bill.
+    talks; the rod's last third is the node `tip`, which her reel twitches. Her bill's end is 0.74 m
+    in front of her, so Pip is kept 1.22 m off (`berth` 0.9 in `js/content/folk.js` and his own 0.32): nearer, the bill was in his hood in third person, and in first person it and her face
+    dissolved in the near fade. She does not step back in a Talk as the wandering villagers do. On the jetty this leaves him 9 cm to walk past her: enough, he slides along, but no more.
 34. **Nell's own lines round the chapter's** (2026-12-23, S-068a). With the Lantern in his paws but the chapter not there yet she says only her first line: she
     must not say that she has no lamp, nor what the step is for. After "Now that's a lamp" and until the jetty stands (S-068b) she says her second line of
     that Talk again. `met:nell` is set by her first Talk, whichever entry it is.

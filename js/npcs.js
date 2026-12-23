@@ -44,6 +44,7 @@ export class NPC {
     this.facing = spot.rot ?? 0;
     this.prevFacing = this.facing;
     this.r = def.r ?? 0.38;
+    this.berth = def.berth ?? this.r;       // what Pip's body keeps out of (game.dynamicColliders): Nell's bill reaches far past her body
     this.state = 'idle'; this.st = rand(1, 3);
     this.talking = false;
     this.scenePose = null;                  // scene script pose (S-034, cutscenes.js scenePose)
@@ -256,7 +257,7 @@ export class NPC {
       if (away > 0.02) {
         const a = Math.atan2(this.home.x - this.pos.x, this.home.z - this.pos.z), s = Math.min(away, TA.npcHome * dt);
         const nx = this.pos.x + Math.sin(a) * s, nz = this.pos.z + Math.cos(a) * s;
-        if (len2(pl.pos.x - nx, pl.pos.z - nz) >= this.r + pl.r) { this.pos.x = nx; this.pos.z = nz; }
+        if (len2(pl.pos.x - nx, pl.pos.z - nz) >= this.berth + pl.r) { this.pos.x = nx; this.pos.z = nz; }
         this.pos.y = G.world.ground(this.pos.x, this.pos.z);
         homing = true;
         if (d >= TA.npcWave) { this.state = 'walk'; this.facing = dampAngle(this.facing, a, 6, dt); return; }

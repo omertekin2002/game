@@ -1749,9 +1749,12 @@ radial gradient in the listed colours.
     dusk or at night has that evening to itself; until it is over the step says "Visit the Great Tree tomorrow at dusk." (`qt.mq-act1.dusk.wait`), and
     its hint is "She's only just bloomed. Let the Tree have tonight to herself, dear." / "Nothing more tonight. Be in Sprout Village tomorrow, when the sky
     turns orange." Nell's new note has the charter's single quotes inside the line; the shipped `DOOR_LINES` keep their double ones.
-31. **The village on a beat, and errands** (2026-12-23, S-068a). [The Act II reactions](#act-II-reactions) are a villager's whole Talk from the beat on, but Mayor
-    Ribbit's parade and Clover's shells begin and end with a Talk and their directions are in it. Until such an errand is done the beat's line is one box
-    before the errand's own, once; after it, it is the whole Talk like the others'. Shellby's untold instalments still come before it.
+31. **The village on a beat, and what they still point at** (2026-12-23, S-068a). [The Act II reactions](#act-II-reactions) are a villager's top line from the beat on, every Talk, over the
+    everyday lines. Directions that nothing else in the game gives are not lost to it: they come after the beat's line, every Talk, while there is something left to find. These are
+    Shellby's offer of a rematch (until all three are won), Miso's plushies in stock and her thornvine hint (a ring uncut, the Shiny Sword in hand), Digby's four heart chests and his
+    keepsake hint (`POINTS` in `js/content/dialogue/home.js`; a later beat gets them by itself, so a line that must stand alone, as Shellby's on Mote, has to leave them out). With nothing left the beat's line is the whole Talk; greetings, thanks, the lines for a
+    rematch won and Digby's general advice about gem chests and bushes rest. Mayor Ribbit's parade and Clover's shells begin and end with a Talk and their directions are in it: until such
+    an errand is done the beat's line is one box before the errand's own, once. Shellby's untold instalments still come before it.
 32. **The speech on the beach as built** (2026-12-23, S-068b). `ch7-jetty` starts as Pip steps within 8 m of the old posts, at any hour, and is all or nothing like I.6: one the player quits in the
     middle of starts again. It does not need Ribbit's call; whoever walks straight to the beach meets the speech there. While it waits no critter comes up within 34 m of the posts, because on the Shores
     `calm` would hardly ever hold. Pip is put behind the ducks (0.9 m east, 8.6 m north of the root) in the dark. Ribbit, Nell and Clover are the villagers themselves, so nobody is there twice; the ducks and

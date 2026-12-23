@@ -1631,7 +1631,7 @@ CANON left these open; this file decides them. Writers of the other bible files 
     (`winT`) ends with the session and the realm. Other realms show the same six isles, windows dark, until they have a sky table.
 49. **`placeSpots` as built** (2026-12-23, S-068a). It runs after `placeCourses` (row 11), which shipped first, and keeps 2 m off the sled's posts and board as off
     every earlier item. A spot is ≥ 2.5 m from every prompt, so Nell stands 3.9 m from her own door on seed 7151, at (11.99, −10.42), on the grass beside the
-    garden walk. Until the jetty (S-068b) she stands there at every hour.
+    garden walk, whose middle stays clear of the 1.22 m Pip is kept off her (cast.md decision 33). Until the jetty (S-068b) she stands there at every hour. The pass's rules hold on seeds 1-40.
 53. **Nell's Jetty as built** (2026-12-23, S-068b; 50-52 are other tracks'). The deck stands 1.3 m over the sea, 0.8 m over the sand at its root, which nobody can step up: a **3 m ramp** comes down to the sand
     north of the root. The root is `near((−14, 126), 0, 1)`, then the wider rings of rule 5, so on seed 7151 it is the pass's first draw, (−13.215, 125.876), 0.8 m from the anchor; the pass also wants the
     sand before it open for the ramp and the speech. Three of the first 150 seeds have no such beach and no jetty. The run has rails as a shipped bridge has (the ropes); the T-head has none, because the sea

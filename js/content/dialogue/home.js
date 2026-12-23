@@ -16,12 +16,25 @@ const RIBBIT_HINT = 'home.errand.ribbit.hint', CLOVER_HINT = 'home.errand.clover
 const HEARTS = ['hc_meadow', 'hc_shores', 'hc_peaks', 'hc_woods'];
 /** a thornvine ring is still uncut (js/gates.js THORNS, gateFlag) */
 const THORN_LEFT = { any: ['!flag:gate:home:thorn-woods', '!flag:gate:home:thorn-peaks', '!flag:gate:home:thorn-shores', '!flag:gate:home:thorn-meadow'] };
+/** what a villager still has to point at, that nothing else in the game says: in his everyday lines, and after his line on a story beat (reactions) */
+const POINTS = {
+  shellby: [{ t: S('rematch.nap'), when: '!rematches>=3' }],
+  miso: [
+    { t: M('plush.first'), when: ['!plushies>=3', 'plushStock>=1', '!plushies>=1'] },
+    { t: M('plush.more'), when: ['!plushies>=3', 'plushStock>=1', 'plushies>=1'] },
+    { t: M('thorn'), when: ['sword>=2', THORN_LEFT] },
+  ],
+  digby: [
+    { t: D('hearts'), when: { any: HEARTS.map((k) => '!chest:' + k) } },
+    { t: D('keep'), when: ['!secrets>=4', 'seeds>=1'] },
+  ],
+};
 
 export default [
   // ---- Elder Shellby
   {
     id: 'home.shellby.bloom', npc: 'shellby', when: 'ending', port: true, priority: 24,
-    lines: [S('bloom.1'), S('bloom.2'), { t: S('rematch.all'), when: 'rematches>=3' }, { t: S('rematch.nap'), when: '!rematches>=3' }],
+    lines: [S('bloom.1'), S('bloom.2'), { t: S('rematch.all'), when: 'rematches>=3' }, ...POINTS.shellby],
   },
   { id: 'home.shellby.carried', npc: 'shellby', when: 'carried>=1', port: true, priority: 23, lines: [S('carried.1')] },
   { id: 'home.shellby.placed', npc: 'shellby', when: 'seeds>=1', port: true, priority: 22, lines: [S('placed.1'), S('placed.2')], vars: ['seedsLeft'] },
@@ -77,10 +90,8 @@ export default [
       { t: M('hello.bloom'), when: 'ending' },
       { t: M('hello'), when: '!ending' },
       { t: M('plush.all'), when: 'plushies>=3' },
-      { t: M('plush.first'), when: ['!plushies>=3', 'plushStock>=1', '!plushies>=1'] },
-      { t: M('plush.more'), when: ['!plushies>=3', 'plushStock>=1', 'plushies>=1'] },
       { t: M('plush.kept'), when: ['!plushies>=3', '!plushStock>=1', 'plushies>=1'] },
-      { t: M('thorn'), when: ['sword>=2', THORN_LEFT] },
+      ...POINTS.miso,
     ],
   },
 
@@ -122,10 +133,9 @@ export default [
       D('hello'),
       { t: D('rematch'), when: 'rematch:peaks' },
       { t: D('frost'), when: '!boss:peaks' },
-      { t: D('hearts'), when: { any: HEARTS.map((k) => '!chest:' + k) } },
       { t: D('heartsAll'), when: HEARTS.map((k) => 'chest:' + k) },
+      ...POINTS.digby,
       { t: D('keepAll'), when: 'secrets>=4' },
-      { t: D('keep'), when: ['!secrets>=4', 'seeds>=1'] },
       D('chests'),
       D('bushes'),
     ],
@@ -160,12 +170,12 @@ export default [
   ].map(([npc, facts]) => memoryEntry(npc, facts)),
 ];
 
-/** the six villagers' lines on a beat (home.npc.<id>.<beat>), while `when` holds: priority 50, over their everyday lines. Mayor Ribbit's parade
- *  and Clover's shells start and end with a Talk, so until such an errand is done its own lines still have to be said: there the beat's line is
- *  one box before them, once */
+/** the six villagers' lines on a beat (home.npc.<id>.<beat>), while `when` holds: priority 50, over their everyday lines, but for what they still
+ *  have to point at (POINTS), which comes after it. Mayor Ribbit's parade and Clover's shells start and end with a Talk, so until such an errand is
+ *  done its own lines still have to be said: there the beat's line is one box before them, once */
 function reactions(beat, when) {
   return ['shellby', 'ribbit', 'miso', 'clover', 'hoot', 'digby'].flatMap((npc) => {
-    const e = { id: `home.${npc}.${beat}`, npc, when, priority: 50, lines: [`home.npc.${npc}.${beat}`] }, errand = npc === 'ribbit' || npc === 'clover';
+    const e = { id: `home.${npc}.${beat}`, npc, when, priority: 50, lines: [`home.npc.${npc}.${beat}`, ...(POINTS[npc] || [])] }, errand = npc === 'ribbit' || npc === 'clover';
     return errand ? [{ ...e, when: [...when, `errand:${npc}=2`] }, { ...e, id: e.id + '.first', when: [...when, `!errand:${npc}=2`], prepend: true, once: true }] : [e];
   });
 }

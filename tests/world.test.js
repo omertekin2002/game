@@ -13,6 +13,7 @@ import { HOME_PORTALS, JETTY_PORTAL, ROOT_DOOR } from '../js/content/portals.js'
 import { generateRealm } from '../js/realms/index.js';
 import { attachPost, syncPost } from '../js/world-post.js';
 import { JETTY } from '../js/content/jetty.js';
+import { personOf } from '../js/content/folk.js';
 import { test as holds } from '../js/cond.js';
 import { villagePlan } from '../js/village-layout.js';
 import { installBell } from '../js/skyride/course.js';
@@ -700,6 +701,11 @@ test('the village furniture, the bell and the garden walks leave Nell room on 71
   attachPost(w);
   const s = w.spots[0], plan = villagePlan(w), bell = installBell(w);
   for (const q of [...plan.props, bell]) expect({ q: q.kind, near: Math.hypot(q.x - s.x, q.z - s.z) < 1.5 }).toEqual({ q: q.kind, near: false });
+  // down the middle of every garden walk Pip passes her without being pushed off it
+  const berth = personOf('nell').berth + CFG.playerR;
+  expect(plan.steps.length).toBeGreaterThan(20);
+  expect(plan.steps.filter((q) => Math.hypot(q.x - s.x, q.z - s.z) < berth)).toEqual([]);
+  expect(plan.paved(s.x, s.z)).toBe(false);
   expect(w.colliders.some((c) => c.active !== false && shapeDist(c, s.x, s.z) < 1)).toBe(false);
 }, SLOW);
 

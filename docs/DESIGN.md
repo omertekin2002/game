@@ -257,7 +257,8 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   the isle's past and the Great Tree) and gives **25 gems once**, with the usual gem feed line and a "Secret found 1/4"
   note. Then it is gone, or for the bottle, left opened. It works before and after the bloom. Digby's hint, once the first
   Starseed is home: "Every tall thing on this isle keeps something tucked round its back. Digby's dug near all of them."
-  With all four found he thanks Pip instead. The tracker's Secrets chip counts them.
+  With all four found he thanks Pip instead (until he has a story beat to talk about: the village on the Lantern, below). The tracker's Secrets chip
+  counts them.
 - **Shop (Miso)**: Potion 25 gems (carry 3), Heart Container 120 (once), Shiny Sword 150 (once: double damage, longer
   reach, sparkly). In first person the purchase is held up in Pip's paws. Once the heart and the sword are both sold,
   Miso's keepsakes give spare gems a use: a guardian plushie (Grumble Shroom, Captain Pinch, Frostbun; `PLUSHIES` in
@@ -304,8 +305,8 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   leaf where a portrait would be; gold light rims the screen, and her own tune, a slow bell waltz, takes the place of the music while she speaks.
   Within 12 m of the pedestal she hums two low notes every 9 s, and the three star sockets light up with it.
 - **Nell Pelliwick** (S-068a, `js/content/folk.js`; bible: docs/roadmap/bible/cast.md#nell): a tall, calm pelican in a mustard rain hat and a thick
-  teal jumper with a dandelion on it, home from past the reef since I.6. She stands by the second cottage's door, facing the plaza; near her the reel
-  on her back clicks now and then, and the tip of her rod twitches with it. Dry and unhurried: "Pelliwick. Out past the reef longer than I
+  teal jumper with a dandelion on it, home from past the reef since I.6. She stands by the second cottage's door, facing the plaza; Pip
+  stops a good step before her, clear of her long bill. Near her the reel on her back clicks now and then, and the tip of her rod twitches with it. Dry and unhurried: "Pelliwick. Out past the reef longer than I
   meant." Her boat is sound but has no lamp, and nobody sails the Wide Blue at night without one. Chapter 7's step after the roots is
   **Show Nell your Lantern**: "Now that's a lamp." She still wants a jetty, which Mayor Ribbit has been "about to build" for years.
 - **Nell's Jetty** (S-068b, `js/content/jetty.js`; bible: docs/roadmap/bible/atlas-home.md#placeJetty). From I.6 on her boat, the *Dandelion*, lies off the beach below the lighthouse, tied to the three posts
@@ -319,11 +320,14 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
 - **To be continued** (S-068b): with chapter 7 done and every land still behind the fog, the line under the compass reads "To be continued ✿", the Field Notes end their main quests with a greyed "Chapter 8", and Nell says "The fog's thick past
   the reef this season. When it lifts, we sail. I'll know before you do."
 - **The village on the Lantern** (S-068a; bible: docs/roadmap/bible/story.md#act-II-reactions): once Pip has it, and until chapter 8 is done, each of the
-  six villagers has a line about it as their whole Talk. While Ribbit's parade or Clover's shells are still to do, it comes first, once, and their errand's
-  own lines follow.
+  six villagers has a line about it, over their everyday lines. What they still point at comes after it, every time, because nothing else in the game says it: Shellby's offer
+  of a rematch until all three are won, Miso's plushies in stock and the thornvine still uncut, Digby's four heart chests and his keepsake hint until all are found. With nothing
+  left, the Lantern line is the whole Talk; their greetings, thanks and general advice rest meanwhile. While Ribbit's parade or Clover's shells are still to do, it comes first,
+  once, and their errand's own lines follow.
 - **After the ending**: the three guardians nap in their arenas again for an opt-in, harder rematch (§8); Elder Shellby
   says so ("Wake one if you fancy a friendly rematch!"), and each guardian's tip-giver (Hoot, Clover, Digby) has one
-  short line once its rematch is won. The arenas keep their ✓ on the map and the compass shows no rematch markers.
+  short line once its rematch is won. From the Lantern on (above) Shellby still offers it after his line about the Lantern, and the lines for a win are not said.
+  The arenas keep their ✓ on the map and the compass shows no rematch markers.
 
 - **Sledding with Frostbun** (S-158a, `js/sled/`; bible: docs/roadmap/bible/side-content.md#act-sledding): the first
   activity, open after the ending; before it nothing of the run is there. A post with a rack of trays stands by the way
@@ -453,7 +457,8 @@ Act I deepened (milestone M02, S-008 – S-014) makes the first act read as a st
   bounces off ("Too tough for this sword.", in the feed at most every 3 s); the Shiny Sword cuts one in 3 hits (the count
   resets after 4 s without a hit), and it withers over 0.8 s and stops blocking. That sets `gate:home:thorn-<region>`.
   The pouch inside (`Open · Gem pouch`) gives 15 gems once (`S.chests[id]`). In first person a dry rustle plays at the
-  nearest uncut ring within 8 m every 5 s, and Miso hints at them while Pip has the Shiny Sword and a ring is uncut.
+  nearest uncut ring within 8 m every 5 s, and Miso hints at them while Pip has the Shiny Sword and a ring is uncut
+  (after her line about the Lantern too).
   Rings are hidden past 45 m and pouches past 25 m. The economy gains 60 gems (§9).
 
 ## 10. HUD and menus

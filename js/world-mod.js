@@ -392,13 +392,13 @@ const mod = {
     pl.place(W.spawn.x, W.spawn.z, Math.PI); g.view.setLook(Math.PI, 0); g.view.snap();
     this.moved = { from: [p0.x, p0.z], to: [W.spawn.x, W.spawn.z] };
   },
-  /** walkable, outside arenas, clear of every static and dynamic collider by Pip's radius */
+  /** walkable, outside arenas, clear of every static and dynamic collider by Pip's radius (a touch is clear: he walked up to that villager and saved) */
   freeSpot(x, z) {
     const g = this.game, W = g.world, r = g.player.r;
     if (!W.walkable(x, z) || W.inArena(x, z, 1)) return false;
     W.nearColliders(x, z, r + 3, _near);
     for (const c of _near) if (c.body !== false && W.colliderDist(c, x, z) < r) return false;
-    for (const d of g.dynamicColliders(g.player)) if (len2(d.x - x, d.z - z) < d.r + r) return false;
+    for (const d of g.dynamicColliders(g.player)) if (len2(d.x - x, d.z - z) < d.r + r - 0.01) return false;
     return true;
   },
 
