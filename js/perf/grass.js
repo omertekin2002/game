@@ -13,6 +13,7 @@ import { swordTest } from '../combat.js';
 import { sfx } from '../core.js';
 import { perf as TP } from '../tune.js';
 import { hash2 } from '../util.js';
+import { texAvg, tintOf } from '../layer-tint.js';
 
 const T = TP.grass;
 const GRASS_CELLS = ['short', 'airy', 'clover', 'seed_heads'], FLOWER_CELLS = ['daisies', 'cosmos', 'forget_me_nots', 'buttercups'];
@@ -21,33 +22,13 @@ const H = { short: [0.22, 0.32], airy: [0.30, 0.45], clover: [0.16, 0.24], seed_
 // hand-tuned tints per splat layer: the fallback when the ground textures cannot be read (see groundTints)
 const TINT0 = { grass: [0.92, 0.96, 0.88], forest: [0.56, 0.68, 0.52], meadow: [1.04, 1.04, 0.84] };
 const lin = (v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
-/** average linear colour of a texture's image (null when it cannot be read): a compressed .ktx2 texture has no image to
- *  draw, its manifest entry's avg (userData.avg, the same mean of lin() over the file's pixels) stands in */
-function texAvg(tex) {
-  if (tex && tex.userData && Array.isArray(tex.userData.avg) && tex.userData.avg.length === 3) return tex.userData.avg.slice();
-  const img = tex && tex.image;
-  if (!img) return null;
-  try {
-    let d;
-    if (img.data && img.width) d = img.data;   // DataTexture (solid fallback)
-    else {
-      const c = document.createElement('canvas'); c.width = c.height = 16;
-      const x = c.getContext('2d', { willReadFrequently: true });
-      x.drawImage(img, 0, 0, 16, 16);
-      d = x.getImageData(0, 0, 16, 16).data;
-    }
-    const a = [0, 0, 0];
-    let n = 0;
-    for (let i = 0; i < d.length; i += 4) { a[0] += lin(d[i]); a[1] += lin(d[i + 1]); a[2] += lin(d[i + 2]); n++; }
-    return n ? a.map((v) => v / n) : null;
-  } catch (e) { return null; }
-}
 /** per splat layer, the tint that turns the cards' average colour into the ground's (the terrain texture of that layer),
- *  so a card is the colour of the ground it grows from (TUNE grass.groundMatch blends it with the hand-tuned tint) */
-function groundTints(cardAvg) {
+ *  so a card is the colour of the ground it grows from (TUNE grass.groundMatch blends it with the hand-tuned tint). P: a
+ *  palette whose layers have a colour of their own (its `tint`, S-083) */
+function groundTints(cardAvg, P = null) {
   const out = {}, k = T.groundMatch ?? 1, mid = T.tintMid ?? 0.85;
   for (const key of ['grass', 'forest', 'meadow']) {
-    const g = cardAvg && texAvg(Assets.textures[key]);
+    const g = cardAvg && (tintOf(P, key) || texAvg(Assets.textures[key]));
     out[key] = TINT0[key].map((v, c) => (g ? v + (Math.min(2.2, Math.max(0.3, g[c] / Math.max(1e-4, cardAvg[c]) / mid)) - v) * k : v));
   }
   return out;
@@ -228,7 +209,8 @@ export class NearGrass {
     this.tint = TINT0;
     if (this.cards) {
       const rects = cellRects(gTex, gAt, GRASS_CELLS);
-      this.tint = groundTints(rects.avg);
+      this.cardAvg = rects.avg;
+      this.tint = this.homeTint = groundTints(rects.avg);
       this.sets.push(this.makeSet(scene, gTex, rects, Math.ceil(area * 9.5), 'grass'));
       if (fTex && fAt && fAt.cells) this.sets.push(this.makeSet(scene, fTex, cellRects(fTex, fAt, FLOWER_CELLS), Math.ceil(area * 1.4), 'flower'));
     } else {
@@ -259,6 +241,7 @@ export class NearGrass {
    *  cards with them, and the next frame fills the cards from W. The card meshes stay (sized by the radius, not the world) */
   setWorld(W) {
     this.W = W;
+    if (this.homeTint) this.tint = W.palette && W.palette.tint ? groundTints(this.cardAvg, W.palette) : this.homeTint;
     this.tiles.clear(); this.active = []; this.cutTiles.clear(); this.pack = null;
     this.hideAll(); this.center = null; this.dirty = true;
   }

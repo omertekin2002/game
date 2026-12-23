@@ -96,18 +96,19 @@ export const AmbientMixin = {
       o.x = p.x; o.y = 0.12; o.z = p.z; o.life = rand(0.5, 1.0); o.size = rand(0.2, 0.4); o.size1 = 0.02; o.color = 0xffffff; o.shape = SH('STAR', 1); o.tag = 'amb'; o.fadeIn = 0.2;
       A.spawn(o);
     }
-    // nights: fireflies everywhere but the peaks, which get a faint snow sparkle on the ground instead
-    if (night > 0.35 && reg !== REGION.PEAKS && A.count('fly') < 26 && Math.random() < dt * 5 * night && (p = this.ambPoint(0.4, 1.8, 'ground'))) {
+    // nights: fireflies everywhere but where it snows (home's peaks; S-083: by what drifts there, not by the region's index), which get a faint snow sparkle on the ground instead
+    if (night > 0.35 && id !== 'snow' && A.count('fly') < 26 && Math.random() < dt * 5 * night && (p = this.ambPoint(0.4, 1.8, 'ground'))) {
       const o = particleOpt();
       o.x = p.x; o.y = p.y; o.z = p.z; o.life = rand(4, 7); o.size = rand(0.16, 0.26); o.color = pick(FLY_C); o.shape = SH('SOFT', 0); o.wander = 1.2; o.flutter = 3; o.tag = 'fly'; o.fadeIn = 1;
       A.spawn(o);
     }
-    if (night > 0.35 && reg === REGION.PEAKS && A.count('glint') < 20 && Math.random() < dt * 8 * night && (p = this.ambPoint(0.03, 0.06, 'ground'))) {
+    if (night > 0.35 && id === 'snow' && A.count('glint') < 20 && Math.random() < dt * 8 * night && (p = this.ambPoint(0.03, 0.06, 'ground'))) {
       const o = particleOpt();
       o.x = p.x; o.y = p.y; o.z = p.z; o.life = rand(0.5, 1.1); o.size = rand(0.06, 0.12); o.size1 = 0.01; o.color = 0xdfeaff; o.shape = SH('STAR', 1); o.tag = 'glint'; o.fadeIn = 0.2;
       A.spawn(o);
     }
-    if (this.S.ending && reg === REGION.VILLAGE && N_.count('amb') < 40 && Math.random() < dt * 4 && (p = this.ambPoint(3, 5))) fx.petals(p.x, p.y, p.z, 1, 4);
+    if (this.S.ending && reg === REGION.VILLAGE && !RS[reg]?.town && N_.count('amb') < 40 && Math.random() < dt * 4 && (p = this.ambPoint(3, 5))) fx.petals(p.x, p.y, p.z, 1, 4);
+    // (the bloom's petals above fall on home's village, not on another land's town: `town`)
     // pedestal seed sparkles (none in a realm without the altar)
     for (let i = 0; i < this.pedSeeds.length; i++) if (this.pedSeeds[i].visible && Math.random() < dt * 3) { const q = this.pedSeeds[i].position; fx.sparkle(q.x, q.y, q.z, SEEDS[SEED_ORDER[i]].glow, 1, 0.3); }
   },

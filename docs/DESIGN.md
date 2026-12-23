@@ -497,6 +497,15 @@ once: a crystal on each side of a one-tile trench lights the three lanterns of t
 the big chest holds the **Glowbud Lantern**. Falling in the trench costs nothing. Ask the Tree has a nudge and an answer for the
 crystal and for the plate. The minimap and the map card show the rooms Pip has been in, all of them with the dungeon map.
 
+**Duskwick** (S-083: the ground of the first land beyond home; built, not yet open to players). A palm isle round a lagoon that opens to
+the south. Pip lands on the jetty of **Wickhaven** ("Stilts, moths and lamplight"), a town of planks and rope rails over the water: a
+wide square, boardwalks to three shores, eight house decks, a Long House and a pier. Three paths lead out. North, over Candle Knoll
+and a saddle, to **Tower Head** ("The last light"), a headland with cliffs into the sea; a lattice gate shuts the stair down its
+north face. East to the **Coral Steps** ("Mind the coral"), four terraces that fall to a reef dotted with tide pools, climbed only by
+three ramps. West to the **Ember Sands** ("Black sand, warm toes"): black dunes, six hot pools on small terraces, three basalt
+stacks and a dark tube of rock. A fainter path, the old night round, follows the north coast. All round the lagoon the water is
+shallow enough to wade. The Tower, the houses, the palms and the people come with later steps.
+
 ## 12. Atmosphere and sound
 
 - A day lasts 8 real minutes; a new game starts mid-morning. Sun, sky, fog and light colours change through dawn, day,

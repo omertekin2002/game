@@ -115,6 +115,30 @@ export const PALETTES = {
     water: { deep: '#c99fda', shallow: '#fff5d8', foam: '#ffffff' },
     layers: HOME_LAYERS.slice(), cliff: 'cliff', grade: null, music: 'cloudbell', ambience: { cloudbell: 'fluff' },
   },
+  // S-083: a warm palm isle at dusk (art-audio.md#palettes). `tint`: what colour each slot has on average while its own art is
+  // missing: home's texture in that slot, coloured to it (js/layer-tint.js; the means of S-085's paintings); the map takes them too.
+  // `cliffSnow: false`: no snow on the high cliffs. `seaDusk`: how much of its own teal the far sea keeps under a low sun (js/sky.js;
+  // home's 0 let the orange light turn this one to brown, a desert to the eye)
+  duskwick: {
+    id: 'duskwick',
+    swatch: ['#2b2238', '#f2b45a', '#ff8f7a', '#3fa79a'],
+    sky: { day: ['#6fb3e8', '#ffe6c2'], gold: '#ffc27a', dusk: ['#5a4a9a', '#ff9f7a'], night: ['#2b2238', '#4a3560'] },
+    skyFixed: null,
+    cloud: { day: '#fff4e6', dusk: '#ffc8b0', night: '#6a5a8a' },
+    fog: {
+      wickhaven: [30, 230, 0xf6e2c0, 0.12], towerhead: [36, 262, 0xf4e8d8, 0.12], coralsteps: [32, 245, 0xe9f2ee, 0.15],
+      embersands: [34, 250, 0xf2d6b8, 0.18], arena: [26, 150],
+    },
+    water: { deep: '#1f8f95', shallow: '#3fa79a', foam: '#fff4e0' },
+    seaDusk: 0.55,
+    layers: ['duskwick_palmgrass', 'duskwick_jungle', 'duskwick_blossom', 'duskwick_goldsand', 'duskwick_coral', 'duskwick_redearth', 'duskwick_basalt'],
+    cliff: 'duskwick_cliff',
+    tint: { grass: '#7e9d4c', forest: '#4f6b42', meadow: '#a9a45a', sand: '#8e7258', snow: '#ddb89a', dirt: '#c0694a', rock: '#554149', cliff: '#6c5a5e' },
+    cliffSnow: false,
+    grade: null,
+    music: 'duskwick',
+    ambience: { wickhaven: 'sea', towerhead: 'butterflies', coralsteps: 'sea', embersands: 'fluff' },
+  },
   // the debug realm (S-018): chosen to be visibly different, so a test can tell a palette took
   sandbox: {
     id: 'sandbox',

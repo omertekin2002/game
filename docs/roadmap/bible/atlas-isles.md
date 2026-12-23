@@ -2366,3 +2366,22 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     `./cast.md#kinako` supplies one.
 29. **Vista names and Hoot's captions** for all eleven isle vistas.
 30. **Wickhaven, Acornet Hollow, the Raft and Haybury door lines** (each with a restored-state second line).
+31. **Duskwick's ground as built** (2026-12-23, S-083; R39 of the M09-M12 step file applies on top). Where two numbers above could not both
+    hold, or one was missing:
+    - Wickhaven's band is 20 m from the lagoon, not 26: the entry points of Coral Steps (64, 36) and Ember Sands (−64, 28) lie
+      21-24 m from it and must be in their own regions.
+    - The Coral Cupboard is on bearing 124.5°, beside the 120° ramp, which cuts the same riser on bearing 120° itself. Its mouth
+      is `W.sites.coralCupboard`, about (148, 102).
+    - The six hot pools stand between P2 and P5, which both cross the r 18 circle; the largest is at (−122.5, −50.5).
+    - The Coral Steps run out toward the lagoon and the middle of the isle in one walkable slope, and at both ends of their sector. On
+      bearing 160° the strip is only wide enough for the lowest terrace, so that ramp climbs one riser.
+    - Planks to the houses are as long as the gap at the given coordinates, 5-10 m, not 4 m. The bazaar pier (its start is 6 m off
+      the square) has a link of its own to the square, and the jetty ends in a 6 m wide head, which the bollard (−6, 140) stands on.
+    - The Long House stands lengthwise north to south (10 × 14 m), so its door (−34, 101) is in its north end.
+    - P3 ends down the 120° ramps. A branch of P2, from the west boardwalk through the Coco Grove, joins it at (−64, 28).
+    - The Vault Stair hangs in a cut open to the north, its flights running west and east (5.2 m each) from (138.5, −128); the ledge
+      is flat out to the `vault` spawn.
+    - Sand lies on slopes up to about 0.5 within 14 m of the shore (the beach itself is 0.2 steep, so 0.15 would leave it bare),
+      and only below 3 m. The reef's beach and the lagoon's floor take the pale coral layer.
+    - The far sea keeps 55 % of its teal at dusk (`seaDusk`): under the orange light it came out brown, like a desert.
+    - Until S-085: home's textures tinted to the mean colours of its paintings, and home's shores theme two semitones down at 84 bpm.

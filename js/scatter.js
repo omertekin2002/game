@@ -35,6 +35,7 @@ import { GATES } from './gates.js';
 import { perf as TP, world as TW } from './tune.js';
 import { treeProxy } from './grove.js';
 import { proxyGeometry } from './perf/lod.js';
+import { deckMeshes, latticeGate, poolsGeo } from './realms/decks-view.js';
 
 export const LAYER_SHADOW = 4;   // WP7: shadow-only casters (enabled on the sun's shadow camera by the perf module)
 const TAU_ = Math.PI * 2;
@@ -312,7 +313,7 @@ export class Scenery {
     this.root.clear();
     this.meshes.length = 0; this.layers.length = 0;
     for (const m of [this.chests, this.shells, this.lanterns, this.plushies, this.secrets, this.reasons, this.thorns]) m.clear();
-    this.greatTree = this.boughs = this.rings = this.spring = null;
+    this.greatTree = this.boughs = this.rings = this.spring = this.vaultGate = null;
     this._base = null; this._v = null;
     this.disposed = true;
   }
@@ -325,6 +326,7 @@ export class Scenery {
     this.buildBuildings();
     this.buildGreatTree();
     this.buildBridges();
+    this.buildDecks();
     this.buildChests();
     this.buildShells();
     this.buildLanterns();
@@ -519,6 +521,7 @@ export class Scenery {
             L.C[k * 3 + 1] *= 0.94 + tint * 0.10;
             L.C[k * 3 + 2] *= 1.13 - tint * 0.47;
           }
+          if (p.tint) for (let c = 0; c < 3; c++) L.C[k * 3 + c] *= p.tint[c];   // S-083: a land's own stone (linear r, g, b factors)
         }
         p._inst = { L, k };
       });
@@ -930,9 +933,44 @@ export class Scenery {
   buildBridges() {
     const solid = mats().solid;
     for (const br of this.W.bridges || []) {
+      if (br.deck) continue;   // a stilt town's (buildDecks)
       const built = this.ownBuilt(bridgeGeo(br));
       const g = meshWithOutline(built, solid.m, solid.ol, { receive: true });
       g.userData.cull = { dist: Infinity };   // built in world coordinates (origin at 0, 0): never by distance
+      this.root.add(g);
+    }
+  }
+  /** S-083: a land's stilt decks (W.bridges with `deck`: one mesh and one outline per group), its still pools above the sea
+   *  (W.tidePools) and the lattice gate of a shut stair (W.gates.vaultGate: shown while its collider is active) */
+  buildDecks() {
+    const W = this.W, solid = mats().solid, far = { dist: Infinity };   // (world coordinates: never culled by distance)
+    if ((W.bridges || []).some((b) => b.deck)) for (const { group, built } of deckMeshes(W)) {
+      const g = meshWithOutline(this.ownBuilt(weldBuilt(built)), solid.m, solid.ol, { receive: true });
+      this.own(built.geo);
+      g.name = 'decks-' + group;
+      g.userData.cull = far;
+      this.root.add(g);
+    }
+    if ((W.tidePools || []).length) {
+      const mat = this.own(toonMat({ rim: 0, transparent: true, opacity: 0.9, depthWrite: false }));
+      mat.polygonOffset = true; mat.polygonOffsetFactor = -3; mat.polygonOffsetUnits = -3;
+      for (const kind of ['tide', 'hot']) {
+        const geo = poolsGeo(W, kind);
+        if (!geo) continue;
+        const m = new THREE.Mesh(this.own(geo), mat);
+        m.name = 'pools-' + kind;
+        m.receiveShadow = true; m.renderOrder = 2;
+        m.userData.cull = far;
+        this.root.add(m);
+      }
+    }
+    const gate = W.gates && W.gates.vaultGate;
+    if (gate) {
+      const g = (this.vaultGate = meshWithOutline(this.ownBuilt(latticeGate(gate)), solid.m, solid.ol, { receive: true }));
+      g.name = 'vaultGate';
+      g.position.set(gate.x, gate.y, gate.z);
+      g.rotation.y = gate.rot;
+      g.visible = gate.collider.active !== false;
       this.root.add(g);
     }
   }

@@ -9,10 +9,15 @@ import './recipes/sandbox.js';
 import './recipes/cloudbell.js';
 import './recipes/dungeon.js';
 import './recipes/interior.js';
+import './recipes/lagoon.js';
 
 export { RECIPES };
 export { RealmWorld } from './world-realm.js';
 export { PALETTES } from './palettes.js';
+
+/** a land's views as its atlas gives them: `yaw` a compass bearing in degrees (0 north, clockwise), `pitch` degrees up, `y` the
+ *  eye's height when it is not Pip's own → the engine's radians (yaw 0 south, π north). Every land from Duskwick on uses it */
+const bearings = (L) => L.map((v) => ({ ...v, yaw: Math.PI - (v.yaw * Math.PI) / 180, pitch: (v.pitch * Math.PI) / 180 }));
 
 export const REALMS = {
   home: {
@@ -118,6 +123,21 @@ export const REALMS = {
       { x: -7, z: -3, yaw: Math.PI, pitch: 0 }, { x: -9.4, z: -9.4, yaw: -2.3, pitch: -0.1 },
       { x: -8.6, z: -5, yaw: -1.35, pitch: -0.3 }, { x: -7, z: -9, yaw: Math.PI / 2, pitch: 0 },
     ],
+  },
+  // S-083: Duskwick, the first land beyond home (js/realms/recipes/lagoon.js; docs/roadmap/bible/atlas-isles.md#duskwick). Hidden until
+  // S-091 ships chapter 8. `open`: when the chart may list it; `bollard`: where the Dandelion ties up (S-081); its track is home's
+  // shores theme in another key until S-085 brings its own. The views: the jetty spawn, the Tower's headland from the saddle, the
+  // Coco Grove toward Wickhaven, the whole isle from the height of the Tower's window ledge
+  duskwick: {
+    id: 'duskwick', name: 'Duskwick', kind: 'overworld', size: 448, seed: 40211, recipe: 'lagoon',
+    palette: 'duskwick', music: 'duskwick', hidden: true, open: 'flag:ch7', parent: null, arrive: 'jetty',
+    tod: null, bundle: 'duskwick', enemies: 'duskwick', dash: true, benches: 5, rootgate: true,
+    bollard: { x: -6, z: 140 },
+    tracks: { duskwick: { from: 'shores', transpose: -2, bpm: 84, drop: ['perc'] } },
+    views: bearings([
+      { x: -8, z: 128, yaw: 0, pitch: 0 }, { x: 66, z: -72, yaw: 45, pitch: 12 },
+      { x: -90, z: 40, yaw: 90, pitch: -2 }, { x: 120, z: -118, y: 33.5, yaw: 220, pitch: -12 },
+    ]),
   },
 };
 

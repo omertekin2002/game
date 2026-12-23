@@ -73,12 +73,14 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/phys.js`, `js/world-collide.js` | movement collision; colliders, ground, probes, eye keep-out (World mixin) | §9, [WP3](wp/WP3.md) |
 | `js/world.js`, `js/world-const.js`, `js/props.js`, `js/models.js`, `js/world-mod.js` | world generation, prop and character models, module `wp9-world` (landmarks, signs, lamps, animation, culling of world-space meshes) | §9, [WP9](wp/WP9.md) |
 | `js/realms/index.js`, `js/realms/world-realm.js`, `js/realms/recipes/*.js` | the realm registry (S-018, `docs/roadmap/bible/systems.md#realm-registry`): `REALMS` (pure data), `generateRealm(id, o)`, `decorateHome`, `RealmWorld` (a `World` built by a recipe pipeline), `RECIPES`; the hidden 96 m debug `sandbox` recipe. Main boots through `generateRealm('home', { seed })` (unit-tested in `tests/realms.test.js`; frozen prints in `tests/fixtures/realm-prints/<id>.json`, written by `tools/realm-print.mjs`) | §9a |
+| `js/realms/recipes/lagoon.js`, `js/realms/decks.js`, `js/realms/decks-view.js` | Duskwick's ground (S-083, `docs/roadmap/bible/atlas-isles.md#duskwick-recipe`): `LAGOON` and `TOWN` (every number), `LagoonWorld`; stilt decks as data for any land (`addDeck`, `layRails`, `deckRails`; pure) and their merged meshes, still pools and the lattice gate (`Scenery.buildDecks`) (`tests/realm-duskwick.test.js`) | §9a.8 |
 | `js/realms/manager.js`, `js/realms/place.js` | the realm swap (S-021, `docs/roadmap/bible/systems.md#realm-swap`): `RealmManager` (`game.realms`, `G.realms`): `enter(id, spawnId, how)` and its refusals, the resident parent, `afterSession`, `homeNow`, `last`; `place.js` (pure, `tests/realm-swap.test.js`): `walkableNear`, `savedRealm`, `bootRealm`, `realmSave` | §9a |
 | `js/portals.js`, `js/portals-mod.js`, `js/content/portals.js` | portals (S-026, `docs/roadmap/bible/systems.md#portals`): `portalState(p, S, ctx)` → `hidden` / `locked` / `open`, `portalDest`, the debug force and `showHidden` (pure; unit-tested in `tests/portals.test.js`); module `portals` (the walk-in check each fixed step and first sight each frame, both in `RealmManager`; `G.debug.portals`); `HOME_PORTALS`, the home portal table `placePortals` places (content lint in `tests/content.test.js`) | §9.2, §9a |
 | `js/realms/dungeon-compile.js`, `js/realms/dungeons/*.js`, `js/realms/recipes/dungeon.js` | dungeons (S-049, S-050, `docs/roadmap/bible/dungeons.md#format`): the text-map compiler `compile` and the lock-and-key solver `solve`, with the reach and push rules the game shares (`reachStep`, `canPush`, `pushTo`, `doorOpen`); one data file per dungeon (`under_roots`, the first; `sandbox_dungeon`, `sandbox_dark`); the recipe `DungeonWorld`, `DUNGEON_DATA`, the light profile `INTERIOR` / `dungeonPalette` (all pure; `tests/dungeon-compile.test.js`, `dungeon-maps.test.js`, `dungeon-realm.test.js`) | §9b |
 | `js/dungeon-mod.js`, `js/dungeon-puzzle.js`, `js/props-interior.js` | dungeons at play (S-050 - S-053, S-057): module `dungeon` (doors, keys, plates, chests, switches, blocks, levers, lanterns, glowbud doors, waves, pits, dark rooms, `G.debug.dungeon`) over the pure rules and save marks in `dungeon-puzzle.js` (`tests/dungeon-puzzle.test.js`); `dungeon-hints.js`, a dungeon's own hints (S-059, §15f); the instanced prop kit (`PIECES`, `layoutDungeon`, `InteriorKit`; `tests/props-interior.test.js`) | §9b |
 | `js/realms/recipes/interior.js`, `js/realms/interiors/*.js`, `js/props-interior-home.js`, `js/content/nook.js`, `js/shelves.js`, `js/shelves-mod.js` | home interiors (S-054, `docs/roadmap/bible/atlas-home.md#interiors`): `InteriorWorld` (a `DungeonWorld` with furniture), `INTERIOR_DATA`, `FURNITURE` (footprints and boxes; pure), `PALETTES.home_interior`; one data file per interior (`sandbox_cottage`); the house furniture, walls, ceiling and windows the interior kit draws (`HOME_PIECES`) (`tests/interior-realm.test.js`) | §9b.9 |
 | `js/realms/palettes.js`, `js/realms/fallbacks.js` | the realm palettes (S-027, `docs/roadmap/bible/art-audio.md#palettes`): `PALETTES`, `paletteOf`, `skyFrom`, `cloudFrom`, `fogOf`, `waterOf`, `HOME_LAYERS` (pure; `tests/palettes.test.js`); every manifest key's fallback code `FALLBACKS` (S-029b; `tests/assets.test.js`) | §9a.7, §14.1 |
+| `js/layer-tint.js` | a land's ground before its paintings land (S-083): the palette's `tint` over home's textures: `slotTint` (terrain), `tintOf` (grass cards), `mapColours` (the map), `texAvg` | §9a.7 |
 | `js/world-view.js` | the world's GPU view (S-019): `buildWorldView(W, scene)` → `{ terrain, water, scenery }` (main boots through it), `rebuildWorldView(game, o)`: disposes all three (`buildTerrain` / `buildWater` → `{ …, dispose() }`, `Scenery.dispose()`: what each build made, recorded with `own()`; shared materials and cached models stay), builds them again from the same World and hands them to `game.setWorld` (S-020: the core's world-bound state and, unless `o.modules === false`, every module's `onWorld` rebuild), then the WP7 warm-up; `G.debug.world.rebuild(o)` | §9a |
 | `js/world-post.js` | `attachPost(W)`: post-pass solids become colliders after generation (`POST_LISTS`) | §9.5 |
 | `js/sled/*.js`, `js/content/activities.js` | Sledding with Frostbun (S-158a): `route.js` (where the run goes) and `ride.js` (the ride, the careful bot, the clock), both pure and unit-tested in `tests/courses.test.js`; `models.js`, `hud.js`, module `sled` (`sled.js`); the activity tiers (`SLED_TIERS`, `tiersFor`, `activityEffects` for the content lint) | §15g |
@@ -572,10 +574,11 @@ gate catches one that does not.
 | `hidden`, `debug` | `hidden: true` until the step that makes the realm whole (the close-out checks it); a `debug: true` realm is entered by `?realm=` and Continued in only on a `?debug=1` load (`bootRealm`, `savedRealm`) |
 | `parent` | the realm kept resident while this one is active (9a.3), or `null` |
 | `arrive` | the default spawn id |
-| `views [4 × { x, z, yaw, pitch }]` | the 4 fixed views the `realm` suite's budget gate measures in both cameras (home's are four WP7 perf views, `perfLocations` in `js/perf/locations.js`) |
+| `views [4 × { x, z, yaw, pitch }]` | the 4 fixed views the `realm` suite's budget gate measures in both cameras (home's are four WP7 perf views, `perfLocations` in `js/perf/locations.js`). The engine's radians (yaw 0 south, π north). A land from Duskwick on writes them as its atlas does, through `bearings([...])`: `yaw` a compass bearing in degrees (0 north, clockwise), `pitch` in degrees, and an optional `y`, the height `perf.views` holds the eye at |
+| `open`, `bollard`, `enemies`, `dash`, `benches`, `rootgate` | a land players sail to (S-083, `systems.md#realm-registry`): when the chart may list it, where the *Dandelion* ties up, its enemy table and what the land grammar expects of it. Read by later steps (S-080 on) |
 | `tod` | optional: a number 0-1 renders the realm frozen at that hour (`game.realmTod`) and holds `S.tod` (leaving resumes the global clock where it was) |
 
-Shipped: `home` and the hidden debug `sandbox` (96 m, seed 9001, `parent: 'home'`, spawns `centre`, `north`, `east`, and `cottage` at its
+Shipped: `home`, `cloudbell`, the hidden `duskwick` (S-083, 9a.8) and the hidden debug `sandbox` (96 m, seed 9001, `parent: 'home'`, spawns `centre`, `north`, `east`, and `cottage` at its
 house front, S-054), with its debug children `sandbox_dungeon` (S-050) and `sandbox_cottage` (S-054), and `sandbox_gates`
 (S-048).
 
@@ -596,8 +599,8 @@ generation-only arrays dropped, as on home (§9.5). A recipe draws only from `W.
 1. `js/realms/recipes/<recipe>.js`: `class <Name>World extends RealmWorld`, overriding the stages it needs (at least
    `terrain` and `places`), then `RECIPES.<recipe> = <Name>World`. Import the file from `js/realms/index.js`.
 2. Its `REALMS` entry with every field above, `hidden: true`, and its 4 `views` on reachable land.
-3. Freeze its prints: `bun tools/realm-print.mjs <id>` writes `tests/fixtures/realm-prints/<id>.json` (`realmPrint` in
-   `tests/lib/world-print.js`, `dungeonPrint` for a compiled map); `--check` compares. Once written, only post-passes on their own RNG add to it
+3. Freeze its prints: `bun tools/realm-print.mjs <id>` writes `tests/fixtures/realm-prints/<id>.json` (`printOf` in
+   `tests/lib/world-print.js`: `landPrint`, with the walk and reach grids, for a land; `realmPrint` for a debug realm; `dungeonPrint` for a compiled map); `--check` compares. Once written, only post-passes on their own RNG add to it
    (`systems.md#realm-kinds`).
 4. Unit tests in `tests/realms.test.js`: the registry test covers the entry; add the realm's own shape, determinism,
    prints, reachability (no `unreachable`, every spawn walked and reached) and `genMs` checks, as the sandbox's.
@@ -726,7 +729,10 @@ music and ambience are its own `tracks` and `beds` (9a.2), so a new land changes
   `TUNE.atmo.fog`'s, else home's village). `water` `{ deep, shallow, foam }` (`waterOf`: a missing one is home's).
   `layers` are the 7 splat slots in `HOME_LAYERS` order (grass, forest, meadow, sand, snow, dirt, rock): each names a
   manifest texture key, and `terrain.js` uses home's texture for that slot while the realm's art is missing (the
-  sandbox's slot 0 `sandbox_lilac`). Colours are `'#rrggbb'` strings or numbers (`hexOf`). Home's palette is the
+  sandbox's slot 0 `sandbox_lilac`). `tint` (S-083, optional: `{ grass … rock, cliff }`) is the average colour each slot should have
+  while its own art is missing: home's texture is multiplied to it (`js/layer-tint.js`; a program of its own, so home's is unchanged),
+  the grass cards follow it and the map takes it. `cliffSnow: false`: no snow on high cliffs. `seaDusk` (0-1): how much of its own
+  colour the far sea keeps under a low sun. Colours are `'#rrggbb'` strings or numbers (`hexOf`). Home's palette is the
   shipped values themselves (the same objects), so home renders exactly as before.
 - **Regions**: a recipe's static `REGIONS` (rows like `data.js` `REGIONS`: `id`, `name`, `sub`, `music`, `ambient`,
   `enemies`, `max`) and its `regions()` stage filling `W.reg`; visits are saved as `S.visited['<realm>:<regionId>']`.
@@ -736,6 +742,27 @@ music and ambience are its own `tracks` and `beds` (9a.2), so a new land changes
 - **To add a realm's look and sound**: its `PALETTES` row (the bible's palette table, in its own form), `palette:` on
   its `REALMS` entry, its texture keys in the manifest tagged `realm: '<id>'` (§14.1, its bundle), its `tracks` /
   `beds`, then `bun test tests/palettes.test.js tests/audio.test.js` and the `realm` suite (fog applied, budgets).
+
+**9a.8 Duskwick: the lagoon recipe** (S-083, `js/realms/recipes/lagoon.js`; bible `atlas-isles.md#duskwick`). The first land beyond
+home, 448 m, seed 40211, hidden until S-091. `LAGOON` holds every number of the ground and `TOWN` those of Wickhaven, so the steps
+that dress the land read the same coordinates.
+- **The ground** (`terrain()`): one pass over the grid composes the beach, the low inland ground, the dunes, Candle Knoll, the Coral
+  Steps (`stepsAt`: terraces by the distance from the shore, ramps through them on three bearings), the headland, the lagoon and its
+  mouth; then come the pieces cut into it: the saddle, the stacks, the hot pools, the Tube, the banks under the Mouth Rocks, the shore
+  heads, the paths (`makePaths`: `W.paths`, `W.pathD`), the ground kept flat for the Tower and the Old Fan (`LAGOON.flats`), the
+  Coral Cupboard and the Vault's cut. Each stage that draws has its own `RNG(seed × 3 + c)`: c 1 outline and Mouth Rocks, 3 knoll,
+  5 plateau, 7 dunes, 9 terraces and tide pools.
+- **On its World**, besides 9a.1: `W.shoreAt(deg)` (the shore's radius on a compass bearing) and `W.inland(x, z)`; `W.dark` (a
+  `Uint8Array` indexed as `W.walk`: 1 under a roof) and `W.darkAt(x, z)`; `W.sites` (`tube`, `tubeRoom`, `coralCupboard`); `W.tidePools`
+  (`{ x, z, r, y, kind: 'tide' | 'hot' }`: still water above the sea); `W.gates.vaultGate` (a named record beside the list: its
+  `collider` is `active` until S-297 opens it, and `reachTargets` leaves the `vault` spawn out).
+- **Decks** (`js/realms/decks.js`, for any land). `addDeck(W, ax, az, bx, bz, w, y0, y1, { id, group, plank, open, shut })` adds a bridge
+  record with `deck` set, flat or a flight; every query knows it as a bridge. `layRails(W)`, once all decks and the ground are final,
+  rails each edge that leads nowhere: open where another deck goes on at the same height, where the ground beside it is level with
+  the planks (never on a `shut` deck) and on the sides named in `open`. The recipe routes `railShapes` to `deckRails`. `Scenery.buildDecks`
+  draws each `group` as one mesh and one outline. Two rules: a deck narrower than about 2 m must run along a row or column of the 1 m
+  walk grid (across it the reach reads it as broken), and two decks may not lie over each other (`bridgeAt` answers with the first).
+- **To see it**: `?debug=1&realm=duskwick`, or `await G.debug.realm('duskwick', 'tower')`.
 
 ## 9b. Dungeons and interiors (`js/realms/dungeon-compile.js`, `recipes/dungeon.js`, `recipes/interior.js`, `dungeons/*.js`, `interiors/*.js`; `js/dungeon-mod.js`, `js/dungeon-puzzle.js`, `js/props-interior.js`) — bible: `docs/roadmap/bible/dungeons.md#format`, `atlas-home.md#interiors`
 
@@ -2317,6 +2344,11 @@ hidden before the ending, the careful bot against the recorded par, missed gates
 every way a ride can end, through a house door (S-054) and back out to the one run, critters in the way, full lock into the trees, a ride along each edge of the snow, a last heart lost under the fade,
 quitting before a tier's beats, Motion comfort, the tray's pixels in first person, the board and the draw calls.
 
+The `duskwick` suite (S-083, `js/debug/tests/duskwick.js`; its own CI entry) walks the land with the stick: the arrival with its card, fog
+and tinted ground, P1, P2 and P3 to their ends with each region's card, every deck of the town and its rails against a walk, a roll and
+hops, the ramps, the Tube, the Cupboard, the wading rim, the Vault Stair shut and open, and a second visit's memory. Its
+ground, prints and numbers are `tests/realm-duskwick.test.js`.
+
 The `dungeons` suite's S-056a tests play the root door and Pip's Nook on the `act1-bloomed` fixture: nothing drawn, offered
 or solid at the anchor before `wennaAwake`; in and back out in under 100 ms with it; the bed, the stair's lid, the Keepsake
 Hollow's door (its line while shut), the minimap, Continue in the room, and both cameras all over it, the sconces included. S-056b's look at
@@ -2328,7 +2360,7 @@ a wave, the trench hop early and late, and the stair both ways; its map, solver 
 CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`; the
 matrix entries: `smoke look feel-basic save-migrate wp1 wp2 wp3` then, in a fresh page, `wp8 wp9 act1`; `wp4`-`wp7`;
 `story bosses species journal journal-layout`, with `journal-layout` once more at `INPAGE_VIEWPORT=390x844` and
-`INPAGE_QUERY='noassets=all'`; `realm:1/4` to `realm:4/4`; `tools dungeons:1/2`; `dungeons:2/2`; `act-home`); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
+`INPAGE_QUERY='noassets=all'`; `realm:1/4` to `realm:4/4`; `tools dungeons:1/2`; `dungeons:2/2`; `act-home`; `duskwick`); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
 tables, save schema, the settings store, the dynamic-resolution controller against simulated displays, the service-worker
 registration and the PWA build checks), `tests/smoke.mjs` (headless Chromium with software WebGL: New Game, then Continue a valid, a
 corrupt and a newer-version save, each load with stored settings: valid, wrong-typed, unreadable; no service worker;

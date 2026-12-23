@@ -700,6 +700,7 @@ export class Sky {
     this.keys = P.sky === KEYS || P.sky == null ? KEYS : skyFrom(KEYS, P.sky);
     this.cloudRows = P.cloud === CLOUD || P.cloud == null ? CLOUD : cloudFrom(CLOUD, P.cloud);
     this.waterDeep.setHex(waterOf(P).deep);
+    this.seaDusk = P.seaDusk || 0;   // S-083: how much of its own colour the far sea keeps under a low sun
     this.skyFixed = Number.isFinite(P.skyFixed) ? P.skyFixed : null;
     const inside = P.interior ? P : null;
     if (inside !== this.interior) {
@@ -778,7 +779,7 @@ export class Sky {
     // far sea: the lit deep-water colour toward the horizon (the water fades into exactly this, no hard line)
     this.waterLight.copy(this.hemi.color).multiplyScalar(0.55).add(_c.copy(this.sun.color).multiplyScalar(0.45 * Math.min(1, this.sun.intensity / 2.6)));
     displayed(_c.copy(this.waterDeep).multiply(this.waterLight).lerp(this.horizon, 0.29 + 0.26 * n), O.sea);
-    O.sea.lerp(_c.copy(this.waterDeep).convertLinearToSRGB(), 0.27 * (1 - n) * this.sunK);
+    O.sea.lerp(_c.copy(this.waterDeep).convertLinearToSRGB(), (1 - n) * (0.27 * this.sunK + (this.seaDusk || 0) * (1 - this.sunK)));
     displayed(this.fogTint, O.tint);
     displayed(_c.copy(this.sun.color).multiplyScalar(0.55 + 0.25 * (1 - this.sunK)), O.glow);
     O.glow.multiplyScalar(smoothstep(-0.12, 0.05, this.sunVis.y) * (1 - n * 0.7));
