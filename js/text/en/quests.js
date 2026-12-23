@@ -60,4 +60,8 @@ export default {
   'ht.under_roots.2.a': 'Push the carved block in the Rolled Tunnel south three times, onto the square plate. A key pops up beside it.',
   'ht.under_roots.3.n': 'Four lanterns in the Glow Pit, and two of them are on little islands.',
   'ht.under_roots.3.a': 'Hop over the one-tile gaps to both islands and Kindle every lantern in the Glow Pit. A bridge grows across.',
+  'ht.under_roots.4.n': 'The old Lamplighters kept their oil somewhere below the Echo Gallery.',
+  'ht.under_roots.4.a': 'In the Echo Gallery, hold up the Lantern by the root hatch, go down, light both lanterns, poof the Dimlings and turn the Wick Wheel.',
+  'ht.under_roots.5.n': 'The Rolled Tunnel\'s dry lamp has oil now.',
+  'ht.under_roots.5.a': 'Light the new lantern in the Rolled Tunnel; its hatch leads down to the Oil Cellar and the Root Key.',
 };

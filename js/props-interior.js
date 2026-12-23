@@ -47,7 +47,7 @@ export const KIT_TEX = { wall_stone: '#a8a0ac', wall_brick: '#b97a52', wall_moss
 export const FLAME = { frames: 6, fps: 10 };
 /** a fireplace's fire: its glow's range */
 export const FIRE_GLOW = [0.6, 0.9];
-/** S-060: the fog's most over a lit lantern's glass: in a dark room, whose fog closes at 14 m, a lantern Pip has lit stays a light
+/** S-060: the fog's most over a lit lantern's glass (and a flame, S-060b): in a dark room, whose fog closes at 14 m, a lantern Pip has lit stays a light
  *  he can count from its far side (dungeons.md R6), and an unlit one a pale shape */
 const LAMP_FOG = '0.250';
 /** S-060: a pulsing vein: its glow's range, and how long a breath takes (s) */
@@ -535,6 +535,17 @@ function bridgeLayout(c, e, out) {
   });
 }
 
+/** S-060b: stair `^` e with a well or steps of its own (kind 'hatch'), and the oil pipe to it: [col, row] corners in its level's tiles (halves too), a metre a piece */
+function hatchLayout(e, rot, out) {
+  const at = (p) => [e.x + (p[0] - e.col) * TILE, e.z + (p[1] - e.row) * TILE];
+  if (e.up) out.push({ piece: 'stair_up', x: e.x, y: e.y, z: e.z, rot, id: e.id });
+  else out.push({ piece: 'nook_stairwell', x: e.x, y: e.y, z: e.z, rot, id: e.id }, { piece: 'sealed_hatch', x: e.x - Math.sin(rot), y: e.y, z: e.z - Math.cos(rot), rot, id: e.id });
+  for (let i = 1; i < (e.pipe || []).length; i++) {
+    const [ax, az] = at(e.pipe[i - 1]), [bx, bz] = at(e.pipe[i]), l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l));
+    for (let k = 0; k < n; k++) out.push({ piece: 'oil_pipe', x: ax + ((bx - ax) * (k + 0.5)) / n, y: e.y, z: az + ((bz - az) * (k + 0.5)) / n, rot: Math.atan2(bx - ax, bz - az), id: e.id });
+  }
+}
+
 /** where the kit goes in dungeon World W → [{ piece, x, y, z, rot, id?, dress? }] (rot: about +y, the piece's +z
  *  turned to face (sin rot, cos rot)). dress: true = static dressing (merged per material) */
 export function layoutDungeon(W) {
@@ -572,8 +583,9 @@ export function layoutDungeon(W) {
       continue;
     }
     if (e.kind === 'bridge') { bridgeLayout(c, e, out); continue; }
+    if (e.kind === 'hatch') { hatchLayout(e, propRot(c, e), out); continue; }
     let list = e.kind === 'solid' ? [e.piece || 'crate'] : e.kind === 'pitplate' ? ['pitplate'] : GLYPH[e.glyph] || (T.cls[t] === DOOR ? ['arch'] : null);
-    if (list && e.piece && e.kind !== 'solid') list = [...list.filter((p) => p === 'arch'), e.piece];   // S-060: its own look
+    if (list && e.piece && e.kind !== 'solid') list = [...list.filter((p) => p === 'arch'), ...(Array.isArray(e.piece) ? e.piece : [e.piece])];   // S-060: its own look (S-060b: or several, [name, y] one off the floor)
     if (!list) continue;
     let rot = 0;
     if (T.cls[t] === DOOR) {
@@ -716,6 +728,7 @@ export class InteriorKit {
       olOcc: outlineMat({ ...TP.outline.prop, occ: true }),   // the hull of a piece that dithers away in front of Pip (a uniform: the same program)
     };
     for (const k of ['flame', 'decal', 'crack']) if (this.mats[k]) { this.mats[k].alphaTest = 0.4; this.mats[k].userData.card = true; }
+    this.mats.flame.defines = { ...this.mats.flame.defines, FOG_CAP: LAMP_FOG };   // S-060b: a torch, too, is seen from across a dark room (R6)
     for (const [k, m] of Object.entries(this.mats)) if (m) m.name = 'int_' + k;
     this.flameTex = flame;
     this.root = new THREE.Group();
@@ -892,7 +905,7 @@ export class InteriorKit {
   /** S-052 (js/dungeon-mod.js): entity id's instances of the pieces named in `pieces` (base names: 'door_leaf' also
    *  moves a variant's; a variant's own name, 'switch:on', moves only it) posed from their placement: lifted o.dy m,
    *  scaled o.s (o.sy more in y), instance colour o.color (a hex; omitted: unchanged); S-053: moved o.dx, o.dz m over the
-   *  floor, tipped o.rx rad about the piece's own x axis → the instances moved */
+   *  floor, tipped o.rx rad about the piece's own x axis; S-060b: turned o.rz about its own z → the instances moved */
   pose(id, pieces, o = {}) {
     const list = this.slots[id];
     if (!list) return 0;
@@ -903,6 +916,7 @@ export class InteriorKit {
       const p = sl.p;
       _q.setFromAxisAngle(_n.set(0, 1, 0), p.rot || 0);
       if (o.rx) _q.multiply(_q2.setFromAxisAngle(_n.set(1, 0, 0), o.rx));
+      if (o.rz) _q.multiply(_q2.setFromAxisAngle(_n.set(0, 0, 1), o.rz));
       _m.compose(_p.set(p.x + (o.dx || 0), p.y + (o.dy || 0), p.z + (o.dz || 0)), _q, _s.set(s, s * (o.sy ?? 1), s));
       sl.mesh.setMatrixAt(sl.i, _m);
       sl.mesh.instanceMatrix.needsUpdate = true;

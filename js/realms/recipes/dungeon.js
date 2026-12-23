@@ -224,7 +224,8 @@ export class DungeonWorld extends RealmWorld {
     // the solid entity tiles (chest, switch, lever ...): camera-only boxes matching dungeon-mod's placeholders (the walk
     // grid already keeps Pip off them); low, so the TP camera rides over them instead of pulling in
     const T = c.tiles, solid = new Set(Object.values(c.ents).filter((e) => e.kind === 'solid').map((e) => e.t));
-    const stairs = new Set(Object.values(c.ents).filter((e) => e.kind === 'stair').map((e) => e.t));
+    const wells = Object.values(c.ents).filter((e) => e.kind === 'hatch' && !e.up), stairs = new Set([...Object.values(c.ents).filter((e) => e.kind === 'stair'), ...wells].map((e) => e.t));
+    this.holes = wells.map((e) => ({ x: e.x, z: e.z }));   // S-060b: a hatch's stair well (js/dungeon-mod.js cuts the floor mesh there)
     for (let t = 0; t < T.cls.length; t++) {
       if (T.lv[t] < 0 || T.cls[t] !== SOLID || stairs.has(t)) continue;   // (a stair well stands no higher than its kerb)
       const x = (t % T.w) * TILE + 1 - this.half, z = Math.floor(t / T.w) * TILE + 1 - this.half;

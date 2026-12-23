@@ -216,6 +216,7 @@ export const InteractMixin = {
       case 'chest': this.openChest(o.chest); break;
       case 'lever':                                 // a dungeon's reset lever (S-053), locked door / boss door (S-052, js/dungeon-mod.js)
       case 'lock':
+      case 'stair':                                 // a stair to another level of the dungeon, or its shut hatch (S-060b)
       case 'bigdoor': if (this.dungeonUse) this.dungeonUse(o); break;
       case 'kindle': if (this.kindle) this.kindle(o); break;   // S-057: a lantern or a glowbud door (js/tools/lantern.js)
       case 'pedestal': this.usePedestal(); break;

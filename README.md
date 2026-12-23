@@ -285,6 +285,7 @@ Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it); `G.de
 `G.debug.flags.set('lanternGot', true)` opens the Keepsake Hollow beside it, and the open stair (or
 `G.debug.realm('under_roots')`, `?debug=1&realm=under_roots`) leads into the first dungeon, Under the Roots: `G.debug.give('lantern')`, then
 `G.debug.dungeon.warp('r7')` stands Pip in the Glow Pit, and `G.debug.dungeon.open('r8:D1')` opens the door its boss will.
+`await G.debug.dungeon.solve('under_roots', { to: 'r10:s1' })` plays the solution up to the Wick Wheel, for a look at what it does (leave `to` out for all of it).
 
 In-page tests (`docs/ARCHITECTURE.md` §18) run in the page itself, with `?debug=1`, from the browser console:
 

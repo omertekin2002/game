@@ -190,6 +190,11 @@ export const FALLBACKS = {
   'models.int_pitplate': MESH,
   'models.int_heartwood': MESH,
   'models.int_root_lift': MESH,
+  'models.int_sealed_hatch': MESH,               // S-060b
+  'models.int_stair_up': MESH,
+  'models.int_oil_pipe': MESH,
+  'models.int_wick_wheel': MESH,
+  'models.int_wick_rim': MESH,
   'models.home_bed': MESH,                        // S-054, the house furniture (js/props-interior-home.js)
   'models.home_table': MESH,
   'models.home_chair': MESH,

@@ -488,7 +488,7 @@ offers nothing. `Look · Plaque` counts: "Starseed Isle · 2 of 4". With all fou
 `Read · Plaque` shows the land's fifth line on letter paper; Starseed Isle's is "Something kept awake, something carried up,
 something written down, something planted. That is how a home is kept."
 
-**Under the Roots** (S-059, S-060: the first dungeon's nine rooms; built, not yet open to players; its boss is S-061a's). The stair in the Nook goes down to a
+**Under the Roots** (S-059, S-060, S-060b: the first dungeon's eleven rooms; built, not yet open to players; its boss is S-061a's). The stair in the Nook goes down to a
 warm root cellar. The Root Stair has a sign ("Lanterns by the Lamplighters. If one goes out, please light it again."). In the
 Drip Hall two Dozy Bats sleep head down until Pip comes near, and a crystal stands on a raised root: hop up, swing, and two
 lanterns light and the bud door between them opens. In the Rolled Tunnel two Jelly Slimes come first; then the carved block goes
@@ -496,15 +496,25 @@ south three times onto the square plate and a small key pops up. The key opens t
 once: a crystal on each side of a one-tile trench lights the three lanterns of the last door. Behind it, in the Bud Chamber,
 the big chest holds the **Glowbud Lantern**. Falling in the trench costs nothing.
 
-With the Lantern the bud beside the chest opens, and the second half begins. The Dark Root Run is dark: the Lantern goes up by itself,
+Two root hatches lie in rooms he has solved, and the Lantern is what they wait for. The one in the Echo Gallery leans toward the light: held up
+beside it (or by Kindle), the Lantern opens it for good, and a stair goes down to the Lamplighters' cellars. In the dark Wick Room three
+Dimlings, two lanterns and a hidden bridge stand between Pip and the **Wick Wheel**. He gives it a whack, it turns with a long rumble, and
+"Oil gurgles off through the old pipes, somewhere back the way you came." As he walks back into the Drip Hall its two lanterns go out and the bud to the
+Rolled Tunnel folds shut; the crystal lights nothing now, so he kindles both himself. In the tunnel oil trickles into the lantern by the
+bud, dry until now; lit, it sends a gold vein along a brass pipe to the second hatch. Below it, in the Oil Cellar, a block goes three
+tiles east and one south onto its plate, two lanterns light, a bridge grows, and the big chest holds the **Root Key**. A lever puts the
+block back if it gets stuck. Pip may do this before the rooms below or after them.
+
+With the Lantern the bud beside the chest opens too, and the second half begins. The Dark Root Run is dark: the Lantern goes up by itself,
 three Dimlings come to look, and when they have gone a small key stands in the middle; two chests hold the Chime Stone and gems, and a
 bud in the north wall opens the short way back to the Drip Hall. Behind the locked door the Glow Pit splits its room. Four wall-lanterns
 hang round it, two of them on islands one hop out; each one Pip kindles sends a gold vein along the floor to a pair of root ends, and
 the fourth raises a bridge of root planks in a second. A lit lantern shows from right across the dark, an unlit one is a pale shape. On
-the far side are the Root Key, gems and the big door to Sir Rollo's Rolling Hall, with its three round grates. Past it stands the
+the far side are gems and the big door to Sir Rollo's Rolling Hall, with its three round grates. That door has two bars: the Root Key, and a
+stone one that only lifts while the carved block on the lit side stands on the square plate, three pushes north; a clunk tells him when it does. Past it stands the
 heartwood, a knot of roots in the shape of a heart, its amber veins glowing slowly in and out, and a root lift goes up to the Nook.
 A leap over a pit clears one tile, whatever Pip does first: a roll off the edge carries him no further than a sprint. Ask the Tree
-has a nudge and an answer for the crystal, the plate and the four lanterns. The minimap and the map card show the rooms Pip has been in, all of them with the dungeon map.
+has a nudge and an answer for the crystal, the plate, the four lanterns, the hatch in the Echo Gallery and the Tunnel's lantern, and picks the one for the room Pip is in. The minimap and the map card show the rooms Pip has been in, all of them with the dungeon map.
 
 ## 12. Atmosphere and sound
 

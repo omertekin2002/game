@@ -695,7 +695,7 @@ export class UI {
   /** region chapter card in the notification slot (never together with the boss card) */
   showBanner(title, sub) { return this.notices.showBanner(title, sub); }
   /** gameplay toasts are pickup-feed lines now (top-left), never over the dialogue, boss bar or thumbs */
-  toast(msg) { return this.feed.push(msg, { kind: /^✿/.test(msg) ? 'note' : 'warn', key: 't:' + msg }); }
+  toast(msg, life) { return this.feed.push(msg, { kind: /^✿/.test(msg) ? 'note' : 'warn', key: 't:' + msg, life }); }   // (life: s, S-060b; the feed's own without it)
   /** EV.HINT / anyone: a hint in the coach slot (queued, one at a time; the same id not again within a minute) */
   hint(id, text, life) { return this.coach.pushHint(id, text, life); }
   /** world point → CSS px through the HUD projector (hud/projector.js; behind the eye: null, never NaN). The record is

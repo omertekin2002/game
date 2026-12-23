@@ -6,6 +6,11 @@
 //   heartwood     the glowing knot of Under the Roots' last room: two roots curling up and over into a heart, a third up the
 //                 middle, a soft spiral where they meet; its veins are on the kit's `pulse` material (2.5 s)
 //   root_lift     the way up: a round woven platform on two roots in a shaft that is lit from above
+//  S-060b, the shared pieces of the annexes (dungeons.md#depth-common): a hatch is the Nook's stair well (nook_stairwell) under a
+//   sealed_hatch  a root lid 2 m square, its origin the hinge at its back edge: js/dungeon-mod.js tips it up when it opens
+//   stair_up      the other end: steps up into a shaft lit from above, +z the side they start from
+//   oil_pipe      a metre of flat brass pipe along the floor (its +z), from a lantern to what it opens
+//   wick_wheel, wick_rim   Under the Roots' flip prop: a post with two oil pipes, and the brass hand wheel on it (its origin its hub)
 import * as THREE from 'three';
 import { addPieces, parts, mix, KIT } from './props-interior.js';
 
@@ -81,11 +86,52 @@ function rootLift() {
   return o;
 }
 
+/** the tip of a hatch's lid (rad) and the height of the wheel's hub (m) */
+export const LID_TIP = -1.45, HUB_Y = 0.7;
+function sealedHatch() {
+  const o = parts(), b = o.prop, C = 0x6f5a44;
+  for (let i = 0; i < 3; i++) b.box(0.62, 0.1, 1.96, i % 2 ? C : mix(C, R.bark, 0.35), { x: (i - 1) * 0.65, y: 0.07, z: 1 });
+  limb(b, [[-0.98, 0.1, 0.5], [-0.2, 0.17, 0.85], [0.35, 0.16, 1.15], [0.98, 0.1, 1.5]], 0.09, 0.07, R.light, { tseg: 4, rs: 3, ...plain });   // the root that holds it shut
+  return o;
+}
+function stairUp() {
+  const o = parts(), b = o.prop, n = 6, run = 1.9 / n, lit = (y) => Math.max(0, Math.min(1, (y - 1.3) / 1.9));
+  for (let i = 0; i < n; i++) b.box(1.62, 0.26 * (i + 1), run, mix(i % 2 ? R.light : mix(R.light, R.bark, 0.4), R.day, i * 0.035), { y: 0.13 * (i + 1), z: 0.95 - run * (i + 0.5) });
+  b.quad(1.7, 1.7, 0, { y: 2.35, z: -0.96, colorFn: (x, y) => mix(R.pit, R.day, lit(y) * 0.7), glowFn: (x, y) => 0.6 * lit(y), ...plain });   // the shaft it climbs into
+  for (const s of [-1, 1]) limb(b, [[s * 0.92, 0, 0.9], [s * 0.94, 0.9, 0.1], [s * 0.9, 1.9, -0.7], [s * 0.6, 3.1, -0.86]], 0.1, 0.08, R.bark, { tseg: 5, rs: 4 });
+  limb(b, [[-0.6, 3.05, -0.86], [0, 3.2, -0.82], [0.6, 3.05, -0.86]], 0.09, 0.09, R.bark, { tseg: 3, rs: 4 });
+  return o;
+}
+function oilPipe() {
+  const o = parts(), b = o.prop;
+  b.box(0.11, 0.035, 1, KIT.brass, { y: 0.018, ...plain });
+  b.box(0.17, 0.05, 0.08, mix(KIT.brass, R.bark, 0.5), { y: 0.025, z: -0.46, ...plain });
+  return o;
+}
+function wickWheel() {
+  const o = parts(), b = o.prop;
+  b.cyl(0.08, 0.13, HUB_Y - 0.04, R.bark, { seg: 4, open: true, y: (HUB_Y - 0.04) / 2, z: -0.1 });
+  for (const s of [-1, 1]) limb(b, [[s * 0.06, HUB_Y - 0.06, -0.12], [s * 0.42, 0.5, -0.3], [s * 0.72, 0.62, -0.62], [s * 0.62, 1.15, -0.98]], 0.075, 0.075, KIT.brass, { tseg: 4, rs: 3 });   // two oil pipes, curling away into the wall
+  return o;
+}
+function wickRim() {
+  const o = parts(), b = o.prop;
+  b.torus(0.45, 0.055, KIT.brass, { rs: 3, ts: 10 });
+  for (const a of [0, Math.PI / 2]) b.box(0.86, 0.07, 0.05, R.light, { rz: a + 0.4 });
+  b.octa(0.11, R.day, { z: 0.05, glow: 0.35, ...plain });
+  return o;
+}
+
 export const DUNGEON_PIECES = {
   bridge_root: { size: [2, 0.3, 2], tris: 220, occ: false, build: bridgeRoot },
   bridge_stub: { size: [2.2, 0.6, 1.2], tris: 170, occ: false, build: bridgeStub },
   pitplate: { size: [2.4, 0.06, 2.4], tris: 220, occ: false, build: pitplate },
   heartwood: { size: [1.8, 2.2, 1], tris: 300, occ: true, build: heartwoodParts },
   root_lift: { size: [2, 3.2, 2], tris: 290, occ: true, build: rootLift },
+  sealed_hatch: { size: [2, 0.3, 2], tris: 60, occ: true, build: sealedHatch },
+  stair_up: { size: [2.1, 3.3, 2], tris: 200, occ: true, build: stairUp },
+  oil_pipe: { size: [0.17, 0.05, 1], tris: 24, occ: false, build: oilPipe },
+  wick_wheel: { size: [1.6, 1.25, 1.1], tris: 60, occ: false, build: wickWheel },   // (with its rim at most 150)
+  wick_rim: { size: [1.02, 1.02, 0.25], tris: 92, occ: false, build: wickRim },
 };
 addPieces(DUNGEON_PIECES);

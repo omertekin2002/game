@@ -11,7 +11,8 @@
 //  - The look (js/models.js lanternBuilt, or the GLB tool_lantern): in third person a child of Pip's root, on his belt while
 //    lowered, held out on his left while raised; in first person the viewmodel's left hand holds it up (setLeftItem).
 //  - game.kindle(o): Use on a `kindle` interactable { name, no, fx: { x, y, z }, light() → was it dark? } (a dungeon's
-//    wall-lantern or glowbud door today; braziers and beacons later): without the ability its `no` line; else o.light(),
+//    wall-lantern or glowbud door today; braziers and beacons later): without the ability its `no` line (S-060b: with `wont`, a text
+//    id, that line for everybody: a dry lantern); else o.light(),
 //    the Lantern raised, a flower of sparks at o.fx and lantern_pop.
 //  - G.debug.lantern(on) → its state; on true / false sets `raised` as a press would.
 import { sfx } from '../core.js';
@@ -121,7 +122,7 @@ const mod = {
   kindle(o) {
     const g = this.game;
     if (!o) return false;
-    if (!hasAbility(g.S, ID)) { sfx('talk'); g.ui.say([text(o.no)], {}); return false; }
+    if (o.wont || !hasAbility(g.S, ID)) { sfx('talk'); g.ui.say([text(o.wont || o.no)], {}); return false; }
     if (!o.light || !o.light()) return false;
     this.pop(o.fx.x, o.fx.y, o.fx.z);
     return true;

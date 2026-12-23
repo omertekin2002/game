@@ -60,28 +60,40 @@
 //     everywhere the game asks. Each lantern a bridge waits for sends a gold vein along the floor to it as it is lit.
 //   - a small key that comes out (its wave gone, its plate down) sparkles and chimes, from where it stands.
 //   - pit-plates (`P`, kind 'pitplate'): neither Pip nor a block holds one; whoever may (a boss) calls game.dungeonPress(ent, on).
+// - S-060b (dungeons.md#depth-common; the rules in js/dungeon-puzzle.js and the solver's machine):
+//   - stairs `^` (stairs()): Use from beside one (or on a plain one): a 0.35 s fade, and Pip stands beside its pair, looking into the room. A
+//     hatch is shut until its condition holds or, `lanternOnly`, the raised Lantern is HATCH_LIGHT m from it (Kindle on it does as well);
+//     then the lid tips up, for good (open[ent]). Shut, it answers Use with its `say`; `sealed`, with "Sealed tight".
+//   - the flip (flip()): a hit on the switch that has it: state.flip and the marks of all it shuts gone in one save, then FLIP_T s of
+//     rumble, a nudge of the camera and its prop (`wick_rim`) turning, and its `say`. What it changed in a room keeps its old look until
+//     Pip walks into one of the rooms its `cues` name (held()): there the lanterns go out, the bud shuts, the oil arrives before his
+//     eyes, with oil_run and the cue's line, once (state['flip:<room>']); the rules hold from the hit on.
+//   - a dry lantern and a bud that waits for its lanterns answer Use with a line (`wont`). A boss door's `when` is a second bar beside
+//     the Root Key: a clunk at the door and "A bar lifts" as it comes to hold, its `say` to whoever has the key too soon.
 // - G.debug.dungeon: info(), fall() (drop Pip into the nearest pit tile), roomDark(v) (force the darkness at once; null:
 //   the rule's blend); S-052: state(), press(entId, on) (force a plate; null: the rule), open(entId) (a door or a hidden bridge, for good),
 //   give('key' | 'bigKey'), warp(roomId); S-052b: waves() (the live waves, the rooms cleared, the doors sealed); S-058:
 //   species(id) (every wave enemy spawns as this species; null: the map's); S-053:
 //   push(entId, dir) (the real push, 'N' 'E' 'S' 'W' → did it move), hit(entId) (a hit on a switch → on, or null while it
-//   cools down); S-057: kindle(entId) (Use on a lantern or a glowbud door, from anywhere → did it light or open).
+//   cools down); S-057: kindle(entId) (Use on a lantern, a glowbud door or a hatch, from anywhere → did it light or open); S-060b:
+//   stair(entId) (Use on a stair, from anywhere → does it take him), solve(id, { from, to, steps, step }) (js/debug/dungeon-solve.js: plays the
+//   solution, or `steps`, by the game's own rules and compares it with the solver's after each).
 // R3 (dizzy at the entrance) is js/combat.js wakeSpot's.
 import * as THREE from 'three';
 import { echo, sfx } from './core.js';
 import { EV } from './events.js';
 import { t as text } from './text/index.js';
-import { CELL_PIT, CELL_DEEP, TILE, STEP, FLOOR, WALL, DOOR, pushFrom, condIds } from './realms/dungeon-compile.js';
+import { CELL_PIT, CELL_DEEP, TILE, STEP, FLOOR, WALL, DOOR, pushFrom, condIds, now } from './realms/dungeon-compile.js';
 import { INTERIOR, wallMount, propRot } from './realms/recipes/dungeon.js';
 import { standable } from './realms/place.js';
 import { drawRooms } from './terrain.js';
 import { InteriorKit, KIT, layoutDungeon } from './props-interior.js';
 import './props-interior-home.js';   // S-054: the house furniture, for the home interiors
-import './props-dungeon.js';         // S-060: the dungeons' own pieces
+import { LID_TIP } from './props-dungeon.js';   // S-060: the dungeons' own pieces
 import { TOD_EDGES } from './cond.js';
 import { portalState } from './portals.js';
 import { dstate, mark, isOpen, forGood, query, doorWants, bridgeUp, staysOpen, keyShown, plateDown, snapshot, KEY_REACH, DOOR_NEAR, wavePlan, doorSealed, canSeal, clearMet, WAVE_ALIVE,
-  toggle, blockEnts, blockTiles, cellOf, saveBlock, dropBlocks, pushTarget, doorTakesBlock, leanDir, BLOCK_HALF, PUSH_T } from './dungeon-puzzle.js';
+  flipped, flipNow, hatchWants, barred, toggle, blockEnts, blockTiles, cellOf, saveBlock, dropBlocks, pushTarget, doorTakesBlock, leanDir, BLOCK_HALF, PUSH_T } from './dungeon-puzzle.js';
 import { dungeonItemBuilt } from './models.js';
 import { Enemy, Pickup } from './entities.js';
 import { ENEMY } from './data.js';
@@ -89,6 +101,7 @@ import { GB, toonMat, sharedOutline, meshWithOutline } from './toon.js';
 import * as items from './items.js';
 import { GATES } from './gates.js';
 import { registerHintSource } from './hints.js';
+import { has as hasAbility } from './abilities.js';
 import { dungeonHint } from './dungeon-hints.js';
 
 const SAFE_EVERY = 0.5, FALL_BELOW = 1.5, FADE = 0.4;
@@ -108,6 +121,9 @@ const VINE_RATE = 4;
 const SWITCH_CD = 0.5, SLIDE_T = 0.3, BLOCK_FADE = 0.3, LEVER_T = 0.3, VEIN_T = 0.6, LEVER_SWING = -0.9;
 /** S-060: a hidden bridge's rise (s) */
 const BRIDGE_T = 1.0;
+/** S-060b: a stair's fade and a lid's opening (s), how near the raised Lantern opens a hatch that wants its light (m), the flip's rumble (s) and
+ *  how far its wheel turns (rad), the colour of a lantern without oil, how long the line about a changed room stays (s) */
+const STAIR_FADE = 0.35, LID_T = 0.6, HATCH_LIGHT = 3, FLIP_T = 1.5, FLIP_TURN = Math.PI * 3, DRY = 0x59606e, CUE_LIFE = 5;
 const BLOCK_H = 1.9, STONE_DUST = 0xcfc6b8;
 /** the id of the room block b stands in now */
 const roomOfBlock = (W, b) => { const r = W.dungeon.tiles.room[b.t]; return r >= 0 ? W.dungeon.rooms[r].id : b.e.room; };
@@ -175,10 +191,12 @@ export default {
       species: (id = null) => (this.recast = id && ENEMY[id] ? id : null),
       push: (id, dir) => this.debugPush(id, dir),
       hit: (id) => { const w = this.pz && this.pz.switches.find((x) => x.e.id === id); return w ? this.hitSwitch(w) : null; },
-      kindle: (id) => { const o = this.pz && this.pz.kindles.find((x) => x.ent.id === id); return o && !o.off && game.kindle ? game.kindle(o) : null; },
+      kindle: (id) => { const o = this.pz && (this.pz.kindles.find((x) => x.ent.id === id) || this.pz.ways.find((w) => w.e.id === id && w.kindle)?.kindle); return o && !o.off && game.kindle ? game.kindle(o) : null; },
+      stair: (id) => { const w = this.pz && this.pz.ways.find((x) => x.e.id === id); return w ? this.climb(w) : null; },
+      solve: async (id, o = {}) => (await import('./debug/dungeon-solve.js')).playSolution(game, this, id, o),
     });
     game.events.on(EV.HIT, (p) => { if (p && p.kind === 'switch') this.hitSwitch(p.target); });
-    registerHintSource(dungeonHint);
+    registerHintSource((S, ctx) => dungeonHint(S, { room: this.room >= 0 && this.W ? this.W.dungeon.rooms[this.room].id : null, ...ctx }));
     game.dungeonUse = (o) => this.use(o);   // interact.js: Use on a locked or boss door
     game.dungeonPress = (id, on = true) => this.press(id, on);   // S-060: a boss holds a pit-plate down (true), or lets it up (null)
     this.onWorld(game.world);
@@ -378,7 +396,7 @@ export default {
   buildPuzzle(W) {
     const c = W.dungeon, T = c.tiles, id = W.realm;
     if (!W._puzzle) {
-      const doors = [], keys = [], plates = [], chests = [], switches = [], levers = [], lanterns = [], kindles = [], bridges = [];
+      const doors = [], keys = [], plates = [], chests = [], switches = [], levers = [], lanterns = [], kindles = [], bridges = [], ways = [];
       for (const e of Object.values(c.ents)) {
         if (LEAF[e.glyph]) {
           // the leaf spans the passage: across x when the walls run east and west of the door tile, else across z
@@ -397,6 +415,12 @@ export default {
           const m = wallMount(c, e), use = this.kindleSpot(W, kindles, e, m.x + m.dx * 0.5, m.z + m.dz * 0.5, [0.8, 2.0, 0.5], 'ui.kindle.name', 'ui.kindle.no');
           lanterns.push({ e, use, lit: null, src: null, glass: { x: use.x, y: e.y + 1.97, z: use.z }, lamp: { id: e.id, x: m.x, y: e.y, z: m.z, rot: Math.atan2(-m.dz, m.dx), lamp: e.y + 2 } });
           use.fx = lanterns.at(-1).glass;
+        } else if (e.glyph === '^' && e.kind !== 'stair') {
+          const w = { e, beside: [e.room], open: null, k: 0, posed: -1, to: e.sealed ? null : c.ents[e.pair] };
+          // low in the floor, or as tall as its steps: a level look finds it too
+          w.use = W.addInteract('stair', e.x, e.z, { y: e.y, r: 1.7, h: e.up ? 2 : 1, tall: [0.1, 1.6, 0.9], ent: e, dng: true, way: w, verb: 'Look', name: '' });
+          if (!e.sealed && [e, e.after].some((x) => x && x.lanternOnly)) w.kindle = { ent: e, no: e.say || 'dg.hatch.shut', fx: { x: e.x, y: e.y + 0.5, z: e.z }, light: () => this.kindled(e) };
+          ways.push(w);
         } else if (e.kind === 'bridge') bridges.push({ e, beside: [e.room], up: false, k: 0, posed: -1 });
         else if (e.glyph === 'k') keys.push({ e, beside: [e.room], shown: null });
         else if (e.glyph === 'p' || e.glyph === 'P') plates.push({ e, down: false, posed: null });
@@ -430,11 +454,12 @@ export default {
         col: W.addDynamicCollider({ kind: 'dblock', id: e.id, shape: 'obb', x: e.x, z: e.z, hx: BLOCK_HALF, hz: BLOCK_HALF, rot: 0, r, y0: e.y - 0.1, y1: e.y + BLOCK_H,
           camTop: e.y + BLOCK_H, rEye: r, fixed: true }) }));
       const doorEnts = new Map(Object.values(c.ents).filter((e) => T.cls[e.t] === DOOR).map((e) => [e.t, e]));
-      W._puzzle = { doors, keys, plates, chests, switches, levers, lanterns, kindles, bridges, blocks, blockList, doorEnts, plateBy: new Map(plates.map((q) => [q.e.id, q])) };
+      W._puzzle = { doors, keys, plates, chests, switches, levers, lanterns, kindles, bridges, ways, blocks, blockList, doorEnts, plateBy: new Map(plates.map((q) => [q.e.id, q])) };
     }
     const P = W._puzzle;
-    for (const d of P.doors) { d.k = 0; d.open = false; d.sealed = false; d.posed = -1; d.hummed = false; }
-    for (const l of P.lanterns) l.lit = l.src = null;
+    for (const d of P.doors) { d.k = 0; d.open = false; d.sealed = false; d.posed = -1; d.hummed = false; d.bar = null; }
+    for (const l of P.lanterns) l.lit = l.src = l.dry = null;
+    for (const w of P.ways) { w.open = null; w.k = 0; w.posed = -1; w.use.name = ''; }
     for (const q of P.plates) { q.down = false; q.posed = null; }
     for (const b of P.bridges) { b.up = false; b.k = 0; b.posed = -1; }
     for (const k of P.keys) k.shown = null;
@@ -443,7 +468,7 @@ export default {
     for (const r of P.levers) { r.t = 0; r.posed = 0; }
     for (const b of P.blocks) { b.px = b.e.x; b.pz = b.e.z; b.ps = 1; }   // (a new kit: drawn at their start tiles)
     // S-052b: this visit's waves (room id → { plan, wave, queue, alive }) and the rooms they cleared
-    return { ...P, forced: new Map(), cleared: new Set(), waves: new Map(), lean: { b: null, dir: null, t: 0, told: false }, snap: true };
+    return { ...P, forced: new Map(), cleared: new Set(), waves: new Map(), lean: { b: null, dir: null, t: 0, told: false }, snap: true, flipT: 0 };
   },
   /** S-057: a thing Pip kindles with the Lantern (js/tools/lantern.js game.kindle): the interactable of lantern or glowbud
    *  door entity e, aimed at anywhere from `tall[0]` to `tall[1]` m up over (x, z), tall[2] m round. name / no: text ids */
@@ -455,8 +480,8 @@ export default {
   },
   /** S-057: Kindle on lantern or glowbud door e: lit (open) for good, saved at once → true when it was not */
   kindled(e) {
-    const g = this.game;
-    if (!this.pz || !g.S || !mark(g.S, this.W.realm, e.glyph === 'l' ? 'lit' : 'open', e.id)) return false;
+    const g = this.game, x = now(e, flipped(dstate(g.S, this.W && this.W.realm)));
+    if (!this.pz || !g.S || x.dry || x.lampsOnly || !mark(g.S, this.W.realm, e.glyph === 'l' ? 'lit' : 'open', e.id)) return false;
     if (e.glyph === 'l') this.emit(e.id, true);   // (a door's change is puzzle()'s to tell)
     g.save(true);
     return true;
@@ -482,21 +507,124 @@ export default {
   },
   /** S-057, each step: every lantern as the save has it: its look, its place in W.lamps and its light source */
   lanterns(D, snap = false) {
-    const g = this.game, P = this.pz, W = this.W, kit = this.view && this.view.kit, lit = D && D.lit;
+    const g = this.game, P = this.pz, W = this.W, lit = D && D.lit;
     if (!P.torched) { P.torched = true; for (const l of W.lamps) if (W.dungeon.ents[l.id]) this.glowAt(l.id, l.x, l.z); }
     for (const l of P.lanterns) {
-      const on = !!lit && lit[l.e.id] === true;
+      // S-060b: dry, or as it was before the flip while nobody has seen what that did
+      const held = this.held(D, l.e, [l.e.room]), dry = !!now(l.e, flipped(D) && !held).dry, on = held && W.dungeon.flip.shut.includes(l.e.id) ? l.lit ?? true : !!lit && lit[l.e.id] === true;
+      if (l.dry !== dry) {
+        if (l.dry && !snap && g.fx) g.fx.sparkle(l.glass.x, l.glass.y, l.glass.z, 0xffcf7a, 14, 0.35);   // its oil has come
+        l.dry = dry; l.use.wont = dry ? 'dg.dry' : null;
+        if (l.lit !== null) this.poseLamp(l, on);
+      }
       if (l.lit === on) continue;
       if (on && l.lit === false && !snap && this.view) for (const v of this.view.veins) if (v.sw === l) v.t = VEIN_T;   // S-060: toward the bridge that waits for it
+      if (!on && l.lit && !snap && g.fx) g.fx.dust(l.glass.x, l.glass.y, l.glass.z, 5, 0x8f8a86);   // out, with a wisp of smoke
       l.lit = l.use.off = on;
-      if (kit) {
-        kit.pose(l.e.id, ['lantern_wall'], { s: on ? 0.001 : 1 });      // (the base name poses both, then the lit one its own way)
-        kit.pose(l.e.id, ['lantern_wall:on'], { s: on ? 1 : 0.001 });
-      }
+      this.poseLamp(l, on);
       const i = W.lamps.indexOf(l.lamp);
       if (on && i < 0) W.lamps.push(l.lamp); else if (!on && i >= 0) W.lamps.splice(i, 1);
       if (on) this.glowAt(l.e.id, l.glass.x, l.glass.z); else if (g.removeLightSource) g.removeLightSource('lamp:' + l.e.id);
     }
+  },
+  /** lantern l's glass unlit or lit (S-060b: dull while it has no oil) */
+  poseLamp(l, on) {
+    const kit = this.view && this.view.kit;
+    if (!kit) return;
+    kit.pose(l.e.id, ['lantern_wall'], { s: on ? 0.001 : 1, color: l.dry ? DRY : 0xffffff });      // (the base name poses both, then the lit one its own way)
+    kit.pose(l.e.id, ['lantern_wall:on'], { s: on ? 1 : 0.001, color: 0xffffff });
+  },
+  /** S-060b: does what the flip did to entity e (beside rooms `beside`) still wait to be seen? In none of its rooms that have a cue has Pip
+   *  been since */
+  held(D, e, beside) {
+    const F = this.W.dungeon.flip;
+    if (!F || !flipped(D) || !(F.shut.includes(e.id) || F.then[e.id])) return false;
+    const rs = beside.filter((r) => F.cues[r]);
+    return rs.length > 0 && !rs.some((r) => D.state['flip:' + r] === true);
+  },
+  /** S-060b: a hit on the flip w: its mark and what it shuts at once, in one save; the rest is show (flipShow) */
+  flip(w) {
+    const g = this.game, S = g.S, id = this.W.realm, at = { x: w.x, y: w.y + 0.7, z: w.z };
+    if (!flipNow(S, id, this.W.dungeon)) { sfx('tink', at); return null; }   // (it will not turn again)
+    this.pz.flipT = FLIP_T;
+    this.emit(w.e.id, true);
+    sfx('rumble', { ...at, dur: FLIP_T });
+    sfx('oil_run', at);
+    g.view.shake(0.5);
+    g.save(true);
+    return true;
+  },
+  /** S-060b, each step: the flip's rumble and its wheel, then its line; and, as Pip first walks into a room it changed, what it did there */
+  flipShow(dt, D) {
+    const g = this.game, P = this.pz, F = this.W.dungeon.flip, kit = this.view && this.view.kit;
+    if (!F || !flipped(D)) return;
+    if (P.flipT > 0) {
+      const was = P.flipT, k = 1 - Math.max(0, was - dt) / FLIP_T;
+      P.flipT = Math.max(0, was - dt);
+      g.view.shake(0.03 * (1 - k * k));   // (against its decay: a long small tremor)
+      if (kit) kit.pose(F.ent, ['wick_rim'], { rz: -FLIP_TURN * k * k * (3 - 2 * k) });
+      if (P.flipT === 0) P.flipSay = true;
+    }
+    if (P.flipSay && g.player.state === 'dizzy') P.flipSay = false;
+    if (P.flipSay && g.playing) { P.flipSay = false; const say = this.W.dungeon.ents[F.ent].say; if (say) { sfx('talk'); g.ui.say([text(say)], {}); } }
+    const R = this.room >= 0 ? this.W.dungeon.rooms[this.room].id : null;
+    if (!F.cues[R] || !g.playing || D.state['flip:' + R] === true) return;
+    D.state['flip:' + R] = true;
+    const c = this.W.dungeon, here = [...F.shut, ...Object.keys(F.then)].map((x) => c.ents[x]).filter((e) => e.room === R && e.glyph === 'l');
+    for (const e of here.length ? here.slice(0, 1) : [g.player.pos]) sfx('oil_run', { x: e.x, y: e.y + 1.5, z: e.z });
+    g.ui.toast(text(F.cues[R]), CUE_LIFE);
+    g.save(true);
+  },
+  /** S-060b, each step: every stair: open or shut, its lid, its prompt; the raised Lantern near a hatch that wants its light opens it */
+  stairs(dt, D, live, snap) {   // (D: the save's own entry, or null in a dungeon never touched: puzzle() has marked its first room by now)
+    const g = this.game, P = this.pz, W = this.W, S = g.S, id = W.realm, p = g.player.pos, kit = this.view && this.view.kit;
+    for (const w of P.ways) {
+      const e = now(w.e, flipped(D));
+      if (w.kindle && e.lanternOnly && !isOpen(D, e.id) && g.playing && g.lantern && g.lantern.on && Math.hypot(p.x - e.x, p.z - e.z) < HATCH_LIGHT && Math.abs(p.y - e.y) < 2) this.kindled(w.e);
+      const open = hatchWants(w.e, D, query(D, S, live, w));
+      if (open && e.when != null && forGood(e.when)) mark(S, id, 'open', e.id);
+      if (open !== w.open) {
+        if (w.open !== null && !snap) {
+          if (open) { sfx('door_open', { x: e.x, y: e.y + 0.5, z: e.z }); g.fx.dust(e.x, e.y + 0.1, e.z, 8, STONE_DUST); g.save(true); }
+          this.emit(e.id, open);
+        }
+        w.open = open;
+      }
+      const verb = open ? 'Enter' : w.kindle && e.lanternOnly && hasAbility(S, 'lantern') ? 'Kindle' : 'Look';
+      if (w.use.verb !== verb || !w.use.name) { w.use.verb = verb; w.use.name = open ? W.dungeon.rooms.find((r) => r.id === w.to.room).name : text('dg.hatch.name'); }
+      const to = open ? 1 : 0;
+      w.k = snap ? to : to > w.k ? Math.min(1, w.k + dt / LID_T) : Math.max(to, w.k - dt / LID_T);
+      if (kit && w.posed !== w.k) { w.posed = w.k; kit.pose(e.id, ['sealed_hatch'], { rx: LID_TIP * w.k * w.k * (3 - 2 * w.k) }); }
+    }
+  },
+  /** S-060b: Use on stair w: through it, or what keeps it shut → is he on his way? */
+  climb(w) {
+    const g = this.game, W = this.W, S = g.S, e = now(w.e, flipped(dstate(S, W.realm)));
+    if (!w.open) {
+      if (w.kindle && e.lanternOnly && hasAbility(S, 'lantern')) return g.kindle(w.kindle) && false;
+      sfx('talk'); g.ui.say([text(e.sealed ? 'dg.hatch.sealed' : e.say || 'dg.hatch.shut')], {});
+      return false;
+    }
+    // out onto the first tile beside the other end that no block stands on: the solver's (dungeon-compile.js landing)
+    const taken = this.pz.blocks.map((b) => b.t), t = w.to.lands.find((u) => !taken.includes(u));
+    if (this.fading || g.trans || !g.player.grounded || g.player.state === 'dizzy' || t === undefined) return false;
+    const [x, z] = this.tileXZ(t), at = W.dungeon.rooms.find((r) => r.id === w.to.room).centre, f = Math.atan2(at.x - x, at.z - z);   // (looking into the room, not along the wall his stair stands by)
+    this.fading = true;
+    g.player.vel.set(0, 0);
+    sfx('step_wood'); sfx('creak', { x: e.x, y: e.y, z: e.z });
+    g.fadeOutIn(STAIR_FADE, () => {
+      if (g.player.state === 'dizzy' || g.world !== W) return;   // (hurt on the way: combat.js's respawn takes him to the entrance)
+      g.player.place(x, z, f);
+      g.view.setLook(f, g.defaultPitch());
+      g.view.snap();
+      g.clock.resetPhase();
+      this.remember(x, z);
+      this.room = W.roomAt(x, z);
+      g.darkRoom = this.room >= 0 && !!W.dungeon.rooms[this.room].dark;
+      if (this.force == null) g.roomDark = g.darkRoom ? 1 : 0;   // (under the black: no blend to watch)
+      sfx('step_wood');
+    }, () => { this.fading = false; });
+    return true;
   },
   glowAt(id, x, z) { if (this.game.addLightSource) this.game.addLightSource({ id: 'lamp:' + id, x, z, r: LAMP_R }); },
   /** S-052b: a wall of glowing vines over each door that can be sealed (dungeon-puzzle canSeal), hidden until it is:
@@ -540,6 +668,11 @@ export default {
    *  the other, so a growing draw range draws it → [{ sw, id, mesh, n, t }] */
   buildVeins(W) {
     const out = [], P = this.pz, c = W.dungeon, v = this.view, runs = [];
+    for (const w of P.ways) for (const l of P.lanterns) {   // S-060b: and from each a hatch waits for, to its edge
+      if (!condIds([w.e.when ?? [], w.e.after?.when ?? []], 'lit').includes(l.e.id)) continue;
+      const m = wallMount(c, l.e), d = Math.hypot(m.x - w.e.x, m.z - w.e.z);
+      runs.push([l, w.e.id, m, { x: w.e.x + ((m.x - w.e.x) / d) * 1.1, z: w.e.z + ((m.z - w.e.z) / d) * 1.1 }]);
+    }
     for (const sw of P.switches) for (const id of sw.e.lights || []) if (c.ents[id]) runs.push([sw, id, sw, wallMount(c, c.ents[id])]);
     for (const b of P.bridges) {
       const ends = v.layout.filter((p) => p.piece === 'bridge_stub' && p.id === b.e.id), waits = condIds(b.e.when, 'lit');
@@ -584,6 +717,7 @@ export default {
       if (!(D0 && D0.rooms && D0.rooms[rid] === true)) mark(S, id, 'rooms', rid);
     }
     this.minimap(dstate(S, id));
+    this.flipShow(dt, dstate(S, id));
     this.blocks(dt, snap);
     this.switches(dt);
     // Pip's body holds a plate whenever he is in the world (a dialogue or an item-get on it keeps it down)
@@ -597,6 +731,7 @@ export default {
     let D = dstate(S, id);
     this.lanterns(D, snap);
     if (P.bridges.length) { this.bridges(dt, D, live, snap); D = dstate(S, id); }
+    if (P.ways.length) { this.stairs(dt, D, live, snap); D = dstate(S, id); }
     const liveWaves = P.waves, vines = this.view ? this.view.vines : null;
     for (const d of P.doors) {
       const e = d.e, sealed = d.seals && doorSealed(e, D, d.beside, liveWaves);
@@ -613,6 +748,13 @@ export default {
       }
       d.col.active = !want || sealed;
       if (d.use) d.use.off = want || sealed;
+      const cur = now(e, flipped(D));
+      if (e.kind === 'glowbud') d.use.wont = cur.lampsOnly ? 'ui.gate.glowbud_door.lamps' : null;
+      if (e.glyph === 'B' && cur.when != null) {   // S-060b: its second bar
+        const bar = barred(e, D, query(D, S, live, d));
+        if (d.bar !== null && bar !== d.bar && !snap && !want) { sfx('latch_clunk', { x: e.x, y: e.y + 1.2, z: e.z }); if (!bar) g.ui.toast(text('dg.latch')); }
+        d.bar = d.use.barred = bar;
+      }
       const vn = vines && vines.get(e.id);
       if (vn) {
         const to = sealed ? 1 : 0;
@@ -621,7 +763,8 @@ export default {
         vn.g.visible = vn.k > 0.02;
         vn.g.scale.set(1, Math.max(0.01, vn.k), 1);
       }
-      const [piece, h, secs] = LEAF[e.glyph], to = want ? 1 : 0;
+      const [piece, h, secs] = LEAF[e.glyph], shown = want || this.held(D, e, d.beside), to = shown ? 1 : 0;   // (held: the flip shut it, unseen)
+      if (!shown && d.k === 1 && !snap && flipped(D) && W.dungeon.flip.shut.includes(e.id)) sfx('creak', { x: e.x, y: e.y + 1, z: e.z });
       d.k = snap ? to : to > d.k ? Math.min(1, d.k + dt / secs) : Math.max(to, d.k - dt / secs);   // (to: an open leaf stays put)
       // the leaf rolls up into its arch: its top stays put while it shortens toward it
       if (kit && d.posed !== d.k) { d.posed = d.k; if (piece) kit.pose(e.id, [piece], { dy: h * d.k, sy: Math.max(0.001, 1 - d.k) }); else kit.poseBud(e.id, d.k); }
@@ -656,11 +799,14 @@ export default {
   hitSwitch(w) {
     const g = this.game, P = this.pz, S = g.S;
     if (!P || !S || !P.switches.includes(w) || w.cd > 0) return null;
-    const id = this.W.realm, on = toggle(S, id, w.e.id);
+    const id = this.W.realm, e = now(w.e, flipped(dstate(S, id)));
     w.cd = SWITCH_CD;
+    if (e.flip) return this.flip(w);
+    const on = toggle(S, id, w.e.id);
     this.emit(w.e.id, on);
     sfx(on ? 'switch_on' : 'switch_off', { x: w.x, y: w.y + 1, z: w.z });
-    if (on) for (const l of w.e.lights || []) {
+    if (e !== w.e && e.say) g.ui.toast(text(e.say), CUE_LIFE);   // S-060b: a crystal the flip took its lanterns' oil from
+    if (on) for (const l of e.lights || []) {
       if (!mark(S, id, 'lit', l)) continue;
       this.emit(l, true);
       const v = this.view && this.view.veins.find((q) => q.sw === w && q.id === l);
@@ -886,16 +1032,22 @@ export default {
     D[field] = true;
     g.itemGet(dungeonItemBuilt(model), PORTRAIT[ch.kind], [text(`ui.dungeon.get.${ch.kind}.1`), text(`ui.dungeon.get.${ch.kind}.2`)]);
   },
-  /** Use on a lever (S-053), on a locked door (a small key: one is used) or the boss door (the Root Key: kept); without one, its Look line */
+  /** Use on a lever (S-053), a stair (S-060b), on a locked door (a small key: one is used) or the boss door (the Root Key: kept); without one, its Look line */
   use(o) {
     const g = this.game, S = g.S, W = this.W;
     if (!W || !S || !o || !o.ent) return false;
     if (o.lever) return this.pull(o.lever);
+    if (o.way) return this.climb(o.way);
     const e = o.ent, id = W.realm, D = dstate(S, id), big = e.glyph === 'B';
     if (isOpen(D, e.id)) return false;
     if (!(big ? D && D.bigKey === true : D && D.keys > 0)) {
       sfx('talk');
       g.ui.say([text(big ? 'ui.dungeon.needbig' : 'ui.dungeon.needkey')], {});
+      return false;
+    }
+    if (big && o.barred) {   // S-060b
+      sfx('error');
+      g.ui.say([text(e.say || 'dg.barred')], {});
       return false;
     }
     if (!big) D.keys -= 1;
@@ -908,7 +1060,7 @@ export default {
   state() {
     const P = this.pz;
     if (!P) return null;
-    const doors = {}, plates = {}, keys = {}, blocks = {}, switches = {}, lanterns = {}, bridges = {};
+    const doors = {}, plates = {}, keys = {}, blocks = {}, switches = {}, lanterns = {}, bridges = {}, hatches = {}, bars = {};
     for (const d of P.doors) doors[d.e.id] = d.open;
     for (const q of P.plates) plates[q.e.id] = q.down;
     for (const k of P.keys) keys[k.e.id] = !!k.shown;
@@ -916,7 +1068,9 @@ export default {
     for (const w of P.switches) switches[w.e.id] = !!w.posed;
     for (const l of P.lanterns) lanterns[l.e.id] = !!l.lit;
     for (const b of P.bridges) bridges[b.e.id] = b.k;
-    return { ...snapshot(this.game.S, this.W.realm, { doors, plates, keys }), blocks, switches, lanterns, bridges };
+    for (const w of P.ways) if (w.e.kind === 'hatch' && !w.e.up) hatches[w.e.id] = !!w.open;
+    for (const d of P.doors) if (d.bar != null) bars[d.e.id] = d.bar;
+    return { ...snapshot(this.game.S, this.W.realm, { doors, plates, keys }), blocks, switches, lanterns, bridges, hatches, bars, flip: flipped(dstate(this.game.S, this.W.realm)) };
   },
   /** a plate pressed from outside the rule (a boss in a pit-plate, S-061a; G.debug.dungeon.press(entId, on)): down (true) or up
    *  (false); null gives it back to the rule */
@@ -926,10 +1080,10 @@ export default {
     if (on == null) P.forced.delete(eid); else P.forced.set(eid, !!on);
     return on == null ? null : !!on;
   },
-  /** G.debug.dungeon.open(entId): a door opened (a hidden bridge raised) for good → true, or false (no such one) */
+  /** G.debug.dungeon.open(entId): a door or a hatch opened (a hidden bridge raised) for good → true, or false (no such one) */
   debugOpen(eid) {
     const P = this.pz;
-    if (!P || ![...P.doors, ...P.bridges].some((d) => d.e.id === eid)) return false;
+    if (!P || ![...P.doors, ...P.bridges, ...P.ways].some((d) => d.e.id === eid)) return false;
     mark(this.game.S, this.W.realm, 'open', eid);
     return true;
   },

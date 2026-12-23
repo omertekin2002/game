@@ -1,4 +1,4 @@
-// The `dungeons` in-page suite's tests of Under the Roots (S-059, S-060; js/realms/dungeons/under_roots.js), registered by
+// The `dungeons` in-page suite's tests of Under the Roots (S-059, S-060, S-060b; js/realms/dungeons/under_roots.js), registered by
 // js/debug/tests/dungeons.js.
 //   rooms 1-5 by real inputs   from `entry` on foot, no warp: the sign, the hop onto the raised root and the crystal, the two
 //                     lanterns and the bud, the Jelly Slimes, the map, the block pushed onto its plate, the key, the locked
@@ -12,10 +12,22 @@
 //   the stair         Use on the Nook's open stair and on the way back up; a way out marked `done` (S-060's root lift)
 //   rooms 6-9 by real inputs   with the Lantern in hand, on foot from the Bud Chamber: Kindle on the bud, the three Dimlings and the
 //                     key they leave, both chests, the locked door, the Glow Pit's Dimlings, its four lanterns (two of them over a
-//                     hop and back), the bridge that grows, the Root Key, the boss door, the grates; r8:D1 opened for the boss
-//                     (S-061a), the heartwood, and the root lift up to the Nook, which finishes the dungeon
-//   the dark rooms    r6 from both its buds and r7 from its door, in both cameras: mean luminance ≥ 0.10 with the Lantern down,
-//                     more with it up; from r7's door a lit island lantern stands out from an unlit one
+//                     hop and back), the bridge that grows, the boss door shut for the Root Key alone until the block is on its
+//                     plate, the grates; r8:D1 opened for the boss (S-061a), the heartwood, and the root lift up to the Nook, which
+//                     finishes the dungeon
+//   the cellars by real inputs   (S-060b) with the Lantern fresh in hand, on foot: the dry lantern and both hatches before, the raised
+//                     Lantern opens the one in r4, down, the Dimlings, two lanterns, the bridge, the Wick Wheel and its line; back in r2
+//                     the lanterns go out before his eyes and the bud shuts, the crystal lights nothing, Kindle on the bud neither; both
+//                     kindled, r3's lantern has oil, its hatch opens, the Oil Cellar's block, lanterns, bridge and the Root Key
+//   under_roots_depth   G.debug.dungeon.solve from the annex's stair, then the whole dungeon in three other orders: the game and the
+//                     solver the same after every step
+//   the flip left behind   hit, and then: quit at once, home and back, dizzy, quit in each room that shows it: always the same dungeon,
+//                     each room's change shown once
+//   any order         twice 170 random moves the solver allows, the game after each as the solver has it, and what the one offers the other does
+//   the stairs        a quit, a dizzy spell and a block on the landing; no second press; the dark is there at once; a hatch to a level still to
+//                     come is sealed
+//   the dark rooms    r6 from both its buds, r7 from its door and the cellars from their stairs, in both cameras: mean luminance ≥ 0.10
+//                     with the Lantern down, more with it up; from r7's door a lit island lantern stands out from an unlit one
 //   the bridge        a pit before and as it rises, for whoever is over it too; a quit half way up keeps it; a visit home and back;
 //                     no new shader program as it and the rest of r6-r9 first come into view
 //   the pit's width   no roll or run with a hop takes him from an island to the west bank; the hop to the island works from both
@@ -360,11 +372,12 @@ const tests = [
       try {
         for (const [i, [id, col, row]] of lamps.entries()) {
           const isle = col === 5, inner = row === 17 ? row + 0.2 : row - 0.2;
+          if (row === 23 && p.z < at(W, 0, 22)[1]) t.ok(go(t, 7.1, 18) && go(t, 7.1, 21) && go(t, 7.3, 22.8), `${id}: round the block`);
           if (isle) {
             t.ok(go(t, 8.4, inner, 0.15), `${id}: on the bank`);
             t.ok(hop(t, WEST, () => p.x <= edge + 0.15, () => p.y > -0.05 && p.x < X(5) + 1.3 && p.x > X(5) - 1) >= 0, `${id}: a hop onto its island`, [p.x - X(5), p.y]);
             t.ok(go(t, 5, inner, 0.25), `${id}: under it`);
-          } else t.ok(go(t, 8, 20) && go(t, 8.6, inner), `${id}: under it`);
+          } else t.ok((row === 23 || go(t, 8, 20)) && go(t, 8.6, inner), `${id}: under it`);
           t.eq(kindle(id), 'Kindle · Lantern', `${id}: its prompt`);
           t.eq(st().bridges['r7:bridge'], 0, `${i} lit: no bridge yet`);
           t.press('interact'); t.frames(2);
@@ -378,13 +391,25 @@ const tests = [
         t.eq(heard.filter((n) => n === 'bridge_rise').length, 1, 'with its sound, once');
       } finally { A.sfx = sf; }
       t.ok(D.hint(undefined, 1).id !== 'ht.under_roots.3.n', 'the hint is over');
-      t.ok(go(t, 8, 20) && go(t, 2, 20) && p.y > -0.05 && D.dungeon.info().falls === falls, 'over it to the west bank, and never once in the pit', D.dungeon.info().falls - falls);
-      t.ok(go(t, 2, 18) && go(t, 1.9, 18, 0.15), 'to the big chest'); face(t, E['r7:K1'], 0.4);
-      t.eq(label(game), 'Open · Chest', 'its prompt'); t.press('interact'); beat();
-      t.ok(my().bigKey === true, 'the Root Key');
+      t.ok(go(t, 7.3, 22.8) && go(t, 7.1, 20) && go(t, 2, 20) && p.y > -0.05 && D.dungeon.info().falls === falls, 'over it to the west bank, and never once in the pit', D.dungeon.info().falls - falls);
       t.ok(go(t, 2, 21) && go(t, 1.9, 22, 0.15), 'to the gems'); face(t, E['r7:c1'], 0.4); const g1 = S.coins; t.press('interact'); t.frames(120); go(t, 2, 21); go(t, 2, 22.4); t.frames(60);
       t.ok(S.chests[ID + ':r7:c1'] === true && S.coins > g1, `its gems (${S.coins - g1})`);
-      t.ok(go(t, 2, 23), 'to the big door'); D.look(SOUTH, 0); t.frames(3);
+      // the big door has two bars (S-060b): the Root Key, and the block on its plate
+      const toDoor = () => { t.ok(go(t, 2, 23), 'to the big door'); D.look(SOUTH, 0); t.frames(3); };
+      toDoor(); t.eq(label(game), 'Look · Big door', 'its prompt'); t.press('interact'); t.eq(beat()[0], text('ui.dungeon.needbig'), 'it wants the Root Key');
+      D.dungeon.give('bigKey'); await t.wait(130); t.frames(3);
+      t.eq(label(game), 'Look · Big door', 'and with it'); t.press('interact'); t.eq(beat()[0], text('dg.ur.barred'), 'a bar still holds it');
+      t.ok(!door('r7:B1').open && st().bars['r7:B1'] === true, 'shut');
+      const toasts = [], toast = game.ui.toast, clunks = [], A1 = t.G.audio, sf1 = A1.sfx;
+      game.ui.toast = function (m, ...r) { toasts.push(String(m)); return toast.call(this, m, ...r); };
+      A1.sfx = function (n, o) { if (n === 'latch_clunk') clunks.push(o && Math.hypot(o.x - E['r7:B1'].x, o.z - E['r7:B1'].z) < 0.01); return sf1.call(this, n, o); };
+      try {
+        t.ok(go(t, 2, 20) && go(t, 7.1, 20) && go(t, 7.1, 22) && go(t, 8, 22.4), 'back over, behind the block'); D.look(N, 0); D.move(0, 1);
+        const nb = until(t, () => st().plates['r7:P1'], 600); D.move(0, 0); t.frames(3);
+        t.ok(nb >= 0 && st().bars['r7:B1'] === false, `three pushes north, and the bar is up (${nb} frames)`, my().blocks);
+      } finally { game.ui.toast = toast; A1.sfx = sf1; }
+      t.eq([toasts.filter((m) => m === text('dg.latch')).length, clunks.join()].join(), '1,true', 'said once, and heard at the door');
+      t.ok(go(t, 7.1, 20) && go(t, 2, 20), 'over once more'); toDoor();
       t.eq(label(game), 'Unlock · Big door', 'its prompt'); t.press('interact');
       t.ok(until(t, () => door('r7:B1').k === 1, 150) >= 0, 'the Root Key opens it');
       // the hall: its grates are only floor to him
@@ -409,7 +434,7 @@ const tests = [
     const { game, D } = t, W = await enter(t);
     if (!W) return;
     D.give('lantern'); D.freezeAI(true);
-    const WEST = -Math.PI / 2, ways = [['r6 from the Bud Chamber', 19, 20, WEST], ['r6 from the Drip Hall', 15, 17, 0], ['r7 from its door', 9, 20, WEST]], notes = {};
+    const WEST = -Math.PI / 2, ways = [['r6 from the Bud Chamber', 19, 20, WEST], ['r6 from the Drip Hall', 15, 17, 0], ['r7 from its door', 9, 20, WEST], ['r10 from its stair', 35, 7, Math.PI * 0.75], ['r11 from its stair', 45, 7, Math.PI * 0.75]], notes = {};
     const lamp = (id) => { const l = mod(game).pz.lanterns.find((q) => q.e.id === id); return l.glass; };
     try {
       for (const view of ['fp', 'tp']) for (const [what, col, row, yaw] of ways) {
@@ -430,14 +455,14 @@ const tests = [
     } finally { D.setView('fp', { instant: true }); D.lantern(false); }
   }],
 
-  ['Under the Roots, the hidden bridge: a pit until it is up, even under him; half way up a quit keeps it; home and back leaves it as the save has it; nothing of r6-r9 compiles a shader', async (t) => {
+  ['Under the Roots, the hidden bridge: a pit until it is up, even under him; half way up a quit keeps it; home and back leaves it as the save has it; nothing of the second half compiles a shader', async (t) => {
     const { game, D } = t, W = await enter(t), p = game.player.pos;
     if (!W) return;
     D.give('lantern'); D.freezeAI(true);
     const k = () => D.dungeon.state().bridges['r7:bridge'], [bx, bz] = at(W, 4, 20), over = (w = game.world) => [w.hazard(bx, bz), w.walkable(bx, bz), Math.round(w.ground(bx, bz))].join();
     const progs = () => game.renderer.info.programs.map((q) => q.name + '#' + q.id), had = new Set(progs()), look = (col, row, yaw) => { D.teleport(...at(W, col, row), yaw, -0.1); t.frames(4, { draw: true }); };
     const WEST = -Math.PI / 2, EAST = Math.PI / 2, all = ['r7:l1', 'r7:l2', 'r7:l3', 'r7:l4'];
-    look(18.5, 20, WEST); look(8.6, 20, WEST); look(3, 26, 0.6); look(22, 28, EAST); look(28, 28, EAST);
+    look(18.5, 20, WEST); look(8.6, 20, WEST); look(3, 26, 0.6); look(22, 28, EAST); look(28, 28, EAST); look(22, 12, 2.4); look(8, 12, WEST); look(35, 7, 2.6); look(45, 7, 2.4);
     t.eq(over(), 'true,false,-4', 'a pit');
     D.teleport(...at(W, 8, 20), WEST, 0); for (const id of all) D.dungeon.kindle(id);
     until(t, () => k() > 0.4, 60); t.frames(1, { draw: true });
@@ -485,6 +510,221 @@ const tests = [
     t.eq(over.join(), '', 'none of them reaches the west bank');
     const east = X(7) - 1;
     t.eq([leap(east, 2, 'run', 0.3, 3), leap(east, 2, 'roll', 0.3, 3)].join(), 'true,true', 'onto the island from a run and out of a roll');
+  }],
+  ['Under the Roots, the cellars by real inputs: from the Lantern\'s chest down the Lantern-lit hatch to the Wick Wheel, back through the hall and the tunnel in their new state, and down the other one to the Root Key', async (t) => {
+    const { game, D } = t, W = await enter(t);
+    if (!W) return;
+    const E = W.dungeon.ents, S = game.S, p = game.player.pos, N = Math.PI, SOUTH = 0, EAST = Math.PI / 2, WEST = -Math.PI / 2, my = () => S.dungeons[ID], A = 33;   // (A: the cellars' first column)
+    const door = (id) => mod(game).pz.doors.find((d) => d.e.id === id), room = () => D.dungeon.info().room, st = () => D.dungeon.state(), z = (row) => at(W, 0, row)[1];
+    const beat = (n = 60) => { until(t, () => !!game.ui.dlg, n); const l = game.ui.dlg ? game.ui.dlg.lines.map(String) : []; t.dlgDone(); t.frames(3); return l; };
+    const lamp = (id) => { face(t, mod(game).pz.lanterns.find((l) => l.e.id === id).glass, 0); return label(game); };
+    const kindle = async (id) => { await t.wait(130); const l = lamp(id); t.press('interact'); t.frames(2); return l === 'Kindle · Lantern' && st().lanterns[id]; };
+    const stair = async (id, want, to) => { await t.wait(130); face(t, E[id], 0.3); t.eq(label(game), want, `${id}: its prompt`); t.press('interact'); until(t, () => !!game.trans, 10); until(t, () => !game.trans, 120); t.frames(3); return t.eq(room(), to, `${id}: into ${to}`); };
+    const hint = () => D.hint(undefined, 1).id, bars = () => st().bars['r7:B1'];
+    const toasts = [], toast = game.ui.toast, heard = [], G2 = t.G.audio, sf = G2.sfx;
+    game.ui.toast = function (m, ...r) { toasts.push(String(m)); return toast.call(this, m, ...r); };
+    G2.sfx = function (n, o) { heard.push([n, o && Number.isFinite(o.x) ? Math.round(W.roomAt(o.x, o.z)) : null, room()]); return sf.call(this, n, o); };
+    const heardIn = (n, r) => heard.filter((h) => h[0] === n && h[2] === r).length;
+    // the way he came: the hall's lanterns lit by the crystal, its bud, the locked door, r4's three lanterns and their door
+    S.dungeons[ID] = { open: { 'r3:g1': true, 'r3:k1': true, 'r2:L1': true, 'r4:D1': true }, lit: { 'r2:l1': true, 'r2:l2': true, 'r4:l1': true, 'r4:l2': true, 'r4:l3': true }, state: { 'r2:s1': true, 'r4:s1': true, 'r4:s2': true }, blocks: { 'r3:b1': [4, 14] }, rooms: { r1: true, r2: true, r3: true, r4: true, r5: true } };
+    S.chests[ID + ':r5:$1'] = true;
+    for (const r of ['r2', 'r3']) mod(game).pz.cleared.add(r);   // (their bats and slimes, too, this visit)
+    D.give('lantern'); D.freezeAI(true);   // (the Dimlings wait while he lights up; then they may)
+    try {
+      // before the wheel: a dry lantern, a shut hatch in the tunnel
+      D.teleport(...at(W, 8.6, 13.6), 1, 0); t.frames(3);
+      t.eq(lamp('r3:l1'), 'Look · Lantern', 'the tunnel\'s lantern'); t.press('interact'); t.eq(beat()[0], text('dg.dry'), 'it is dry'); t.ok(!st().lanterns['r3:l1'], 'and stays dark');
+      await t.wait(130); t.ok(go(t, 4, 12.6) && go(t, 2.9, 12, 0.15), 'to the hatch'); face(t, E['r3:^1'], 0.3);
+      t.eq(label(game), 'Look · Root hatch', 'its prompt'); t.press('interact'); t.eq(beat()[0], text('dg.ur.hatch.lamp'), 'what it says');
+      // the Echo Gallery: the other hatch leans toward the light
+      D.teleport(...at(W, 26, 17.4), N, 0); t.frames(3);
+      t.ok(go(t, 26, 14.4), 'out of the chest\'s room', [p.x, p.z, z(14)]);
+      await t.wait(130);   // (the hatch's line has only just closed)
+      t.ok(hop(t, N, () => p.z < z(13) + 1.35, () => p.y > -0.05 && p.z < z(12) + 1) >= 0, 'over the trench', [p.y, p.z, z(12)]);
+      t.eq(hint(), 'ht.under_roots.4.n', 'the hint in this room'); t.ok(!game.lantern.on, 'the Lantern down');
+      t.ok(go(t, 23, 10.9, 0.15), 'to the hatch'); face(t, E['r4:^1'], 0.3);
+      t.eq(label(game), 'Kindle · Root hatch', 'its prompt'); t.ok(!st().hatches['r4:^1'], 'shut');
+      t.press('tool'); t.frames(4);
+      t.ok(game.lantern.raised && st().hatches['r4:^1'] && my().open['r4:^1'] === true && store.get(SAVE_KEY).dungeons[ID].open['r4:^1'] === true, 'the Lantern held up opens it, for good');
+      t.ok(until(t, () => mod(game).pz.ways.find((w) => w.e.id === 'r4:^1').k === 1, 60) >= 0, 'the lid tips up');
+      await stair('r4:^1', 'Enter · The Wick Room', 'r10');
+      t.ok(game.roomDark === 1 && Math.hypot(p.x - E['r10:^1'].x, p.z - E['r10:^1'].z) < 2.4, 'at the foot of its steps, in the dark at once', [game.roomDark, p.x - E['r10:^1'].x]);
+      t.eq((D.dungeon.waves().live.r10 || {}).alive, 3, 'three Dimlings');
+      t.ok(go(t, A + 1.5, 4.3) && await kindle('r10:l1'), 'the first lantern', [label(game), p.toArray()]);
+      t.ok(go(t, A + 8.5, 4.3) && await kindle('r10:l2'), 'the second', [label(game), p.toArray()]); t.eq(st().bridges['r10:bridge'], 0, 'no bridge while a Dimling is about');
+      D.freezeAI(false);
+      for (let k = 0; k < 60 && !D.dungeon.waves().cleared.includes('r10'); k++) {
+        const e = game.enemies.filter((x) => x.homeRoom === mod(game).room && x.alive).sort((a, b) => a.dist() - b.dist())[0];
+        if (!e) { t.frames(20); continue; }
+        until(t, () => { D.look(Math.atan2(e.pos.x - p.x, e.pos.z - p.z), -0.15); const over = W.hazard(p.x + Math.sin(game.view.yaw) * 1.2, p.z + Math.cos(game.view.yaw) * 1.2); D.move(0, e.dist() > 1.3 && !over ? 1 : 0); return !e.alive || e.dist() < 1.5; }, 420);
+        D.move(0, 0); await swing(t);
+      }
+      t.ok(D.dungeon.waves().cleared.includes('r10') && until(t, () => st().bridges['r10:bridge'] === 1, 90) >= 0, 'the last one gone, the bridge grows', D.dungeon.waves());
+      D.freezeAI(true);
+      t.ok(go(t, A + 5, 5) && go(t, A + 5, 1.72, 0.12) && p.y > -0.05, 'over it to the wheel', [p.x, p.y, p.z]); face(t, E['r10:s1'], 0.7);
+      const saves = [], off = game.events.on(EV.SAVE, () => saves.push(JSON.stringify(store.get(SAVE_KEY).dungeons[ID].state)));
+      await swing(t);
+      t.ok(st().flip && saves.some((x) => JSON.parse(x).flip === true), 'it turns, saved at once', saves);
+      off();
+      t.ok(!my().lit['r2:l1'] && !my().lit['r2:l2'] && !my().open['r3:g1'] && my().lit['r4:l1'] && my().open['r2:L1'], 'the hall\'s lanterns and their bud are what it shut, no more', my());
+      t.eq(beat(120)[0], text('dg.ur.flip'), 'the line, once it has turned');
+      t.eq(hint(), 'ht.under_roots.5.n', 'the hint now');
+      await t.wait(130); face(t, E['r10:s1'], 0.7); await swing(t); t.frames(120);
+      t.ok(!game.ui.dlg && st().flip, 'a second hit does nothing');
+      // back the way he came
+      t.ok(go(t, A + 5, 5) && go(t, A + 1.95, 6.9, 0.2), 'back to the steps'); await stair('r10:^1', 'Enter · The Echo Gallery', 'r4');
+      t.ok(st().lanterns['r2:l1'] && door('r3:g1').k === 1 && !door('r3:g1').open && door('r3:g1').col.active, 'unseen, the hall still looks as it did; the bud is shut all the same');
+      t.eq(toasts.filter((m) => m === text('dg.ur.flip.r2')).length, 0, 'nothing said yet');
+      t.ok(go(t, 22, 12) && go(t, 18.4, 12), 'into the hall'); t.eq(room(), 'r2', 'the Drip Hall'); t.frames(3);
+      t.ok(!st().lanterns['r2:l1'] && !st().lanterns['r2:l2'] && heardIn('oil_run', 'r2') === 1 && heardIn('creak', 'r2') >= 1, 'its lanterns go out as he comes in', heard.slice(-6));
+      t.ok(until(t, () => door('r3:g1').k === 0, 70) >= 0, 'and the bud folds shut before him');
+      t.eq(toasts.filter((m) => m === text('dg.ur.flip.r2')).length, 1, 'said once');
+      t.ok(go(t, 18, 14.4) && go(t, 12.4, 14.4) && go(t, 11.4, 12.1), 'round the root to the bud'); D.look(WEST, 0); t.frames(3);
+      t.eq(label(game), 'Look · Glowbud door', 'its prompt'); t.press('interact'); t.eq(beat()[0], text('ui.gate.glowbud_door.lamps'), 'it waits for its lanterns'); t.ok(!door('r3:g1').open, 'Kindle on the bud does not open it');
+      const c0 = my().state['r2:s1']; t.eq(D.dungeon.hit('r2:s1'), !c0, 'the crystal turns'); t.frames(40); D.dungeon.hit('r2:s1'); t.frames(5);
+      t.ok(!st().lanterns['r2:l1'] && !st().lanterns['r2:l2'] && toasts.includes(text('dg.ur.crystal')), 'and lights nothing: it says why');
+      t.ok(go(t, 11.5, 11.3) && await kindle('r2:l1') && !door('r3:g1').open, 'one lantern, and it is still shut', [label(game), p.toArray()]);
+      t.ok(go(t, 11.5, 12.7) && await kindle('r2:l2') && until(t, () => door('r3:g1').k === 1, 90) >= 0 && my().open['r3:g1'] === true, 'both, and it opens for good');
+      // the tunnel: oil in its lantern
+      t.ok(go(t, 12, 12) && go(t, 8.3, 12), 'through it'); t.eq(room(), 'r3', 'the Rolled Tunnel'); t.frames(3);
+      t.ok(heardIn('oil_run', 'r3') === 1 && toasts.filter((m) => m === text('dg.ur.flip.r3')).length === 1, 'the oil comes', heard.slice(-5));
+      t.ok(go(t, 8.6, 13.6) && await kindle('r3:l1'), 'its lantern takes the light', [label(game), p.toArray()]);
+      t.ok(mod(game).view.veins.some((v) => v.id === 'r3:^1' && v.sw.e.id === 'r3:l1' && v.t > 0) && st().hatches['r3:^1'], 'a gold vein runs to the hatch, and it opens');
+      t.ok(go(t, 4, 12.6) && go(t, 2.9, 12, 0.15), 'to it'); await stair('r3:^1', 'Enter · The Oil Cellar', 'r11');
+      // the Oil Cellar: three east, one south
+      t.ok(go(t, A + 12.2, 5) && go(t, A + 12.9, 5, 0.12), 'behind the block'); D.look(EAST, 0); D.move(0, 1);
+      t.ok(until(t, () => String(my().blocks['r11:b1']) === String([A + 17, 5]), 600) >= 0, 'three pushes east', my().blocks); D.move(0, 0); t.frames(25);
+      t.ok(go(t, A + 15.8, 4.2) && go(t, A + 17, 3.95, 0.12), 'and round it'); D.look(SOUTH, 0); D.move(0, 1);
+      t.ok(until(t, () => st().plates['r11:P1'], 200) >= 0, 'one south, onto the plate', my().blocks); D.move(0, 0); t.frames(10);
+      t.eq(st().bridges['r11:bridge'], 0, 'the bridge wants its lanterns too');
+      t.ok(go(t, A + 18.5, 4.2) && await kindle('r11:l2') && go(t, A + 11.5, 4.2) && await kindle('r11:l1'), 'both lanterns', [label(game), p.toArray()]);
+      t.ok(until(t, () => st().bridges['r11:bridge'] === 1, 90) >= 0, 'and it grows');
+      t.ok(go(t, A + 15, 4.4) && go(t, A + 15, 1.9, 0.15) && p.y > -0.05, 'over it'); face(t, E['r11:K1'], 0.4);
+      await t.wait(130); t.eq(label(game), 'Open · Chest', 'the big chest'); t.press('interact'); beat();
+      t.ok(my().bigKey === true && S.chests[ID + ':r11:K1'] === true, 'the Root Key'); t.ok(hint() !== 'ht.under_roots.5.n', 'its hint is over');
+      t.ok(bars() === true, 'the boss door still has its other bar');
+      // up again, and by the short way to the second half
+      t.ok(go(t, A + 15, 4.6) && go(t, A + 11.95, 6.9, 0.2), 'back to the steps'); await stair('r11:^1', 'Enter · The Rolled Tunnel', 'r3');
+      t.ok(go(t, 4, 12.6) && go(t, 8.3, 12) && go(t, 12, 12) && go(t, 12.5, 14.6) && go(t, 15, 14.6), 'through the tunnel and the hall to the south bud'); D.look(SOUTH, 0); t.frames(3);
+      t.eq(label(game), 'Kindle · Glowbud door', 'its prompt'); await t.wait(130); t.press('interact');
+      t.ok(until(t, () => door('r2:g1').k === 1, 90) >= 0 && go(t, 15, 17.4), 'it opens'); t.eq(room(), 'r6', 'and there is the dark run');
+      t.eq([toasts.filter((m) => m === text('dg.ur.flip.r2')).length, toasts.filter((m) => m === text('dg.ur.flip.r3')).length].join(), '1,1', 'each change told once in all of it');
+    } finally { game.ui.toast = toast; G2.sfx = sf; D.move(0, 0); D.lantern(false); }
+  }],
+
+  ['under_roots_depth: the annex and the whole dungeon by G.debug.dungeon.solve, in four orders: the game and the solver agree after every step; the wheel changes the two rooms, the boss door waits for both its bars', async (t) => {
+    const { game, D } = t, sol = (await import('../../realms/dungeons/under_roots.js')).default.solution, i = (e, a) => sol.findIndex(([x, y]) => y === e && (!a || x === a));
+    const at0 = {}, watch = (n, [act, ent], v) => { at0[`${act} ${ent}`] = { r2: v.lit['r2:l1'] + ',' + v.lit['r2:l2'], bud: D.dungeon.state().doors['r3:g1'], B: D.dungeon.state().doors['r7:B1'], bar: D.dungeon.state().bars['r7:B1'], key: !!game.S.dungeons[ID].bigKey }; };
+    if (game.realms.id === ID) await D.realm('home');
+    const r = await D.dungeon.solve(ID, { from: 'annex', step: watch });
+    if (!t.ok(r.ok, 'from the hatch to the lift', r.bad)) return;
+    t.eq([at0['kindle r10:l2'], at0['hit r10:s1'], at0['kindle r2:l1']].map((x) => `${x.r2} ${x.bud}`).join('; '), 'true,true true; false,false false; true,true true', 'Q: the hall\'s lanterns and its bud, before the wheel, after it, kindled again');
+    t.eq(['open r11:K1', 'push r7:b1', 'unlock r7:B1'].map((k) => `${at0[k].key} ${at0[k].bar} ${at0[k].B}`).join('; '), 'true true false; true false false; true false true', 'B: the Root Key alone, the block on its plate, unlocked');
+    // early (nothing done that the wheel does not need), late (the Glow Pit first, its block on the plate), the cellars by the bud in r5
+    const wheel = i('r10:s1'), up = sol.slice(0, i('r5:$1') + 1), cellars = sol.slice(i('r4:^1'), i('r2:g1')), end = [['unlock', 'r7:B1'], ['clear', 'r8'], ['goto', 'r9:X1']];
+    const west = [['kindle', 'r6:g1'], ...sol.slice(i('r6', 'clear'), i('r7:B1'))], quick = sol.slice(0, wheel + 1).filter(([a, e]) => a !== 'goto' && !['r3:&1', 'r4:c1'].includes(e));
+    const orders = { early: [...quick, ['warp', 'r10:^1'], ['kindle', 'r2:l1'], ['kindle', 'r2:l2'], ['open', 'r3:&1'], ...sol.slice(i('r3:l1'))], late: [...up, ...west, ...cellars, ...end], 'by the bud in r5': [...up, ...cellars, ...west, ...end] };
+    for (const [name, steps] of Object.entries(orders)) { const q = await D.dungeon.solve(ID, { steps }); t.ok(q.ok && q.n === steps.length, `${name}: ${q.n} of ${steps.length} steps`, q.bad); }
+  }],
+
+  ['Under the Roots, the flip left behind: after a quit in the same breath, a visit home, a dizzy spell and a quit in each room it is the same dungeon, and each change is shown once, where Pip can see it', async (t) => {
+    const { game, D } = t, sol = (await import('../../realms/dungeons/under_roots.js')).default.solution;
+    const toasts = [], toast = game.ui.toast; game.ui.toast = function (m, ...r) { toasts.push(String(m)); return toast.call(this, m, ...r); };
+    const said = (k) => toasts.filter((m) => m === text(k)).length, S = () => game.S.dungeons[ID], st = () => D.dungeon.state(), door = () => mod(game).pz.doors.find((d) => d.e.id === 'r3:g1');
+    const shut = (what) => t.ok(S().state.flip === true && !(S().lit || {})['r2:l1'] && !(S().lit || {})['r2:l2'] && !S().open['r3:g1'] && !door().open && door().col.active, `${what}: the wheel turned, the bud shut`, S());
+    const again = async () => { await D.realm('home'); await D.realm(ID); t.frames(3); }, quit = async () => { game.saveAndQuit(); until(t, () => game.state === 'title', 200); D.loadSave(store.get(SAVE_KEY)); await settle(t); t.dlgDone(); t.frames(3); };
+    /** at the wheel, all before it done */
+    const ready = async () => { const r = await D.dungeon.solve(ID, { to: 'r10:s1', from: 'r10:l2' }); toasts.length = 0; return t.ok(r.ok, 'at the wheel', r.bad); };
+    try {
+      if (!await ready()) return;
+      D.dungeon.hit('r10:s1'); t.frames(1);
+      await quit();
+      t.eq(D.dungeon.info().room, 'r1', 'quit in the same breath: Continue at the entrance'); shut('after a Continue');
+      t.ok(!game.ui.dlg && door().k === 1 && st().lanterns['r2:l1'], 'the hall still to show it');
+      t.ok(go(t, 15, 4) && go(t, 15, 9), 'into the hall'); t.frames(80);
+      t.ok(said('dg.ur.flip.r2') === 1 && !st().lanterns['r2:l1'] && door().k === 0, 'there it is told and seen');
+      await quit(); t.ok(door().k === 0 && !st().lanterns['r2:l1'], 'quit in the hall: dark from the start now'); D.dungeon.warp('r2'); t.frames(5); t.eq(said('dg.ur.flip.r2'), 1, 'and not told again'); shut('after that');
+      D.dungeon.kindle('r2:l1'); await quit(); t.ok(S().lit['r2:l1'] && !door().open, 'one of the two kindled, a quit: one still to do');
+      D.dungeon.warp('r2'); D.dungeon.kindle('r2:l2'); t.frames(3); t.ok(door().open, 'both: open');
+      await again(); t.ok(door().open && door().k === 1 && S().state.flip === true, 'home and back: open still');
+      D.dungeon.warp('r3'); t.frames(5); t.eq(said('dg.ur.flip.r3'), 1, 'the tunnel\'s, once'); await quit(); D.dungeon.warp('r3'); t.frames(5); t.eq(said('dg.ur.flip.r3'), 1, 'and never again');
+      // dizzy while it still turns; home before he has seen a thing
+      if (!await ready()) return;
+      D.dungeon.hit('r10:s1'); t.frames(10); game.S.hp = 1; D.god(false); D.down();
+      until(t, () => game.player.state !== 'dizzy' && !game.trans, 600); t.frames(60);
+      t.ok(D.dungeon.info().room === 'r1' && !game.ui.dlg, 'dizzy: awake at the entrance, no line about pipes'); shut('dizzy');
+      D.god(true); await again(); shut('home and back'); t.ok(door().k === 1, 'unseen, it waits'); D.dungeon.warp('r2'); t.frames(70); t.ok(door().k === 0 && said('dg.ur.flip.r2') === 1, 'then shows itself');
+      // in the cellars: a quit in each keeps what was done there
+      const r = await D.dungeon.solve(ID, { from: 'r3:l1', to: 'r11:K1' });
+      t.ok(r.ok, 'to the Oil Cellar\'s bridge', r.bad); const b = JSON.stringify(S().blocks);
+      await quit(); t.ok(D.dungeon.info().room === 'r1' && st().bridges['r11:bridge'] === 1 && st().hatches['r3:^1'] && st().hatches['r4:^1'] && JSON.stringify(S().blocks) === b && st().plates['r11:P1'], 'quit in the Oil Cellar: bridge, block and hatches as he left them', st());
+      mod(game).pull(mod(game).pz.levers.find((l) => l.e.id === 'r11:r1')); t.frames(60);
+      t.ok(!st().plates['r11:P1'] && st().bridges['r11:bridge'] === 1, 'its lever takes the block home; the bridge stays');
+    } finally { game.ui.toast = toast; D.god(true); }
+  }],
+
+  ['Under the Roots, any order: twice 170 moves picked at random from what the solver allows, and after each the game is as the solver has it; what the solver does not offer the game refuses', async (t) => {
+    const { game, D } = t, { compile, machine } = await import('../../realms/dungeon-compile.js');
+    const data = (await import('../../realms/dungeons/under_roots.js')).default, c = compile(data), T = c.tiles, M = machine(c), raised = (s) => M.raise(s.f, s.bl, M.region(s.pos, s.f, s.bl)) || s.f;
+    const plate = Object.fromEntries(M.blocks.map((b) => [b.id, Object.values(c.ents).find((e) => e.glyph === 'P' && e.room === b.room).t])), far = (a, b) => Math.abs(T.col[a] - T.col[b]) + Math.abs(T.row[a] - T.row[b]);
+    for (const seed of [40308, 5]) {
+      let rnd = seed, s = M.start(); const pick = (n) => { rnd = (Math.imul(rnd, 1103515245) + 12345) >>> 0; return (rnd >>> 8) % n; };
+      // (four in ten something new, four a block nearer its plate, the rest anything at all: left to chance alone it would push blocks all day)
+      const steps = [], states = [], seen = new Set(), offers = [];   // offers: [step, entity, the solver's, the game's]
+      for (let k = 0; k < 170; k++) {
+        const f = raised(s), ms = M.moves(f, s.bl, M.region(s.pos, f, s.bl)), r = pick(10);
+        const fresh = ms.filter((m) => !['push', 'pull', 'warp'].includes(m.act) && !seen.has(m.act + ' ' + m.ent)), near = ms.filter((m) => m.act === 'push' && far(m.to, plate[m.ent]) < far(s.bl[M.blocks.findIndex((b) => b.id === m.ent)], plate[m.ent]));
+        const L = r < 4 && fresh.length ? fresh : r < 8 && near.length ? near : ms, m = L[pick(L.length)], step = [m.act, m.ent, m.dir].filter(Boolean);
+        steps.push(step); states.push((s = M.step({ ...s, f }, step))); seen.add(m.act + ' ' + m.ent);
+      }
+      const r = await D.dungeon.solve(ID, { steps, step: (n) => {
+        // every lantern, bud, hatch, stair and lock Pip can get to now: offered by both or by neither
+        const x = states[n], f = raised(x), R = M.region(x.pos, f, x.bl), can = new Set(M.moves(f, x.bl, R).map((m) => m.act + ' ' + m.ent)), P = mod(game).pz, my = game.S.dungeons[ID], own = !!game.S.abilities.lantern;
+        const near = (e) => (e.lands || [...M.nb4(e.t), ...(T.cls[e.t] === 2 ? [e.t] : [])]).some((u) => R[u] && Math.abs(T.dig[u] - T.dig[e.t]) <= 1);
+        const seen1 = (e) => !mod(game).held(my, e, [e.room]);   // (what the flip changed is his to use once he has walked in and seen it)
+        for (const k of P.kindles) if (near(c.ents[k.ent.id]) && seen1(k.ent)) offers.push([n, k.ent.id, can.has('kindle ' + k.ent.id), own && !k.off && !k.wont]);
+        for (const w of P.ways) if (near(c.ents[w.e.id])) { offers.push([n, w.e.id, can.has('warp ' + w.e.id), w.open]); if (w.kindle) offers.push([n, w.e.id + ' lid', can.has('kindle ' + w.e.id), own && !w.open]); }
+        for (const d of P.doors) if ('LB'.includes(d.e.glyph) && !d.open && near(c.ents[d.e.id])) offers.push([n, d.e.id, can.has('unlock ' + d.e.id), d.e.glyph === 'L' ? my.keys > 0 : !!my.bigKey && !d.use.barred]);
+      } });
+      t.ok(r.ok, `${seed}: ${r.n} moves alike`, r.bad);
+      const bad = offers.filter(([, , a, b]) => a !== b), at0 = (e) => steps.findIndex(([, x]) => x === e);
+      t.ok(['r10:s1', 'r11:K1', 'r7:B1'].every((e) => at0(e) >= 0) && seen.size > 40, `${seed}: the wheel, the Root Key and the boss door were among them, and ${seen.size} different things`);
+      t.ok(offers.length > 1000 && !bad.length, `${seed}: ${offers.length} offers compared`, bad.slice(0, 5));
+      t.note(seed, { offers: offers.length, wheel: at0('r10:s1'), key: at0('r11:K1'), boss: at0('r7:B1') });
+    }
+  }],
+
+  ['Under the Roots, the stairs: one press one trip; a quit or a dizzy spell on the way leaves nothing behind; a block on the landing moves him to the next tile; a hatch whose cellar is not built is sealed', async (t) => {
+    const { game, D } = t, W = await enter(t);
+    if (!W) return;
+    const E = W.dungeon.ents, p = game.player.pos, room = () => D.dungeon.info().room, on = (e) => { const [x, z] = mod(game).tileXZ(E[e].lands[0]); D.teleport(x, z, 0, 0); t.frames(2); };
+    D.give('lantern'); D.freezeAI(true); D.dungeon.open('r4:^1'); D.dungeon.open('r3:^1'); t.frames(3);
+    on('r4:^1'); t.ok(D.dungeon.stair('r4:^1') === true && D.dungeon.stair('r4:^1') === false, 'a second press on the way does nothing');
+    until(t, () => !game.trans, 120); t.frames(2);
+    t.ok(room() === 'r10' && game.world.tileAt(p.x, p.z) === E['r10:^1'].lands[0] && Math.abs(game.view.yaw - Math.PI * 0.75) < 0.01 && !D.dungeon.info().fading, 'beside the steps, looking into the room', [room(), game.view.yaw]);
+    t.eq((D.dungeon.waves().live.r10 || {}).alive, 3, 'its Dimlings are up');
+    D.dungeon.stair('r10:^1'); until(t, () => !game.trans, 120); t.frames(30);
+    t.ok(room() === 'r4' && game.enemies.filter((e) => e.alive).length === 3 && !game.darkRoom && game.roomDark === 0, 'up again: they stay below, the light is there at once', [room(), game.enemies.length, game.roomDark]);
+    // a quit in the fade; dizzy in the fade
+    D.dungeon.stair('r4:^1'); t.frames(5); game.saveAndQuit(); until(t, () => game.state === 'title', 200); D.loadSave(store.get(SAVE_KEY)); await settle(t); t.dlgDone(); t.frames(3);
+    t.ok(room() === 'r1' && !D.dungeon.info().fading && !game.trans, 'quit on the way down: at the entrance, free to go', D.dungeon.info());
+    on('r4:^1'); D.god(false); game.S.hp = 1; D.dungeon.stair('r4:^1'); t.frames(5); D.down(); until(t, () => game.player.state !== 'dizzy' && !game.trans, 600); t.frames(5);
+    t.ok(room() === 'r1' && !D.dungeon.info().fading, 'dizzy on the way down: awake at the entrance', D.dungeon.info()); D.god(true);
+    // the block stands where he would come out
+    const w = game.world.dungeon, edge = MARGIN / TILE, cell = (u) => [(u % w.tiles.w) - edge, Math.floor(u / w.tiles.w) - edge], L = w.ents['r11:^1'].lands;
+    (game.S.dungeons[ID].blocks || (game.S.dungeons[ID].blocks = {}))['r11:b1'] = cell(L[0]); t.frames(3);
+    on('r3:^1'); D.dungeon.stair('r3:^1'); until(t, () => !game.trans, 120); t.frames(2);
+    t.eq(game.world.tileAt(p.x, p.z), L[1], 'the block on the first landing: he comes out on the second');
+    // without its cellars (they come in a later step: `levelsToCome`) a hatch is sealed, and the rest of the dungeon stands
+    const { DUNGEON_DATA } = await import('../../realms/recipes/dungeon.js'), whole = DUNGEON_DATA[ID], up = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !/^r1[01]\b/.test(k)));
+    DUNGEON_DATA[ID] = { ...whole, levels: { L1: whole.levels.L1 }, levelsToCome: { LA: 'later' }, rooms: whole.rooms.filter((r) => r.level === 'L1'), entities: up(whole.entities), spawns: up(whole.spawns), flip: undefined, solution: null };
+    try {
+      if (!await enter(t)) return;
+      D.give('lantern'); D.dungeon.warp('r4'); t.frames(3); const h = game.world.dungeon.ents['r4:^1'];
+      t.ok(h.sealed && D.dungeon.state().hatches['r4:^1'] === false, 'a sealed hatch'); D.teleport(...at(game.world, 23, 11), Math.PI, 0); t.frames(3); face(t, h, 0.3);
+      t.eq(label(game), 'Look · Root hatch', 'its prompt, Lantern in hand'); await t.wait(130); t.press('interact'); t.frames(3);
+      t.eq(game.ui.dlg && String(game.ui.dlg.lines[0]), text('dg.hatch.sealed'), 'what it says'); t.dlgDone();
+    } finally { DUNGEON_DATA[ID] = whole; await D.realm('home'); }
   }],
 ];
 export default tests;

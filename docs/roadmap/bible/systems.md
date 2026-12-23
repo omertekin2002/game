@@ -637,7 +637,8 @@ replays every save fixture through old and new pickers and asserts identical lin
 (`{interact}`, `{jump}`, `{dash}`, `{attack}`, `{map}`, `{tool}`, `{journal}`, `{potion}`, `{lockOn}`, `{view}`); `~` only
 in Miso's lines; `!!` only in Kinako's; Pip never has a line; no text contains `from '` (the Pages build regex). Text
 ids are `<realm-short>.<npc>.<topic>.<n>`, realm shorts: `home`, `cc`, `pw`, `aw`, `tm`, `rd`, `gw`, `ke`, `sg`, `dh`,
-`sm`, `cr`, `rm`, `mm`, `nt`, `mg`.
+`sm`, `cr`, `rm`, `mm`, `nt`, `mg`. What is said in a dungeon (a shut hatch, the flip, a barred door) is `dg.<its short>.<name>`, the lines
+every dungeon shares `dg.<name>` (S-060b).
 
 **Dialogue frames** (`frame`):
 

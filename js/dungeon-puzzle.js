@@ -22,12 +22,15 @@
 //    them when `lanternOnly`), or by Kindle (js/dungeon-mod.js). A torch in a `lit:` condition counts as lit, as in the solver.
 //  - Hidden bridges (S-060): open[ent] once their condition has held (bridgeUp), whatever it asks: they stay. A pit-plate (`P`, kind
 //    'pitplate') answers to its boss only.
+//  - The flip (S-060b): state.flip === true for good once its switch is hit (flipNow: what it shuts loses its marks in the same
+//    breath). After it an entity is its e.after (now()), so every rule here reads the one that holds. A hatch `^` is open for good once
+//    Lantern light or its condition has opened it (open[ent]: hatchWants). The boss door may have a condition beside its key (barred).
 //  - The map card in a dungeon (S-052b; dungeons.md R8): mapModel(c, half, D, chests) → what to draw, from the save.
-import { doorOpen, budWhen, pushTo, TILE, MARGIN, WALL, DOOR, FLOOR } from './realms/dungeon-compile.js';
+import { doorOpen, budWhen, now, pushTo, TILE, MARGIN, WALL, DOOR, FLOOR } from './realms/dungeon-compile.js';
 
 export const PLATE_HALF = 0.8, PIP_R = 0.32, KEY_REACH = 0.9, PLATE_DY = 0.5, DOOR_NEAR = 4;
 /** the condition kinds that open a door for good (the rest follow their trigger live) */
-export const FOR_GOOD = ['clear', 'lit', 'boss', 'flag'];
+export const FOR_GOOD = ['clear', 'lit', 'boss', 'flag', 'flip'];
 const LIVE = ['plate', 'plates', 'switch'];
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const kinds = (w) => (w == null ? [] : Array.isArray(w) ? w.flatMap(kinds) : [String(w).split(':')[0]]);
@@ -50,6 +53,26 @@ export function mark(S, id, field, key) {
 /** is entity id opened (or taken) for good? */
 export const isOpen = (D, id) => !!(D && isObj(D.open) && D.open[id] === true);
 
+/** S-060b: has the flip of the dungeon whose save entry is D been hit? */
+export const flipped = (D) => !!(D && isObj(D.state) && D.state.flip === true);
+/** hit the flip of compiled dungeon c (S.dungeons[id]): its mark for good, the marks of all it shuts gone → true, or false (none, or hit
+ *  before) */
+export function flipNow(S, id, c) {
+  const D = c.flip && dstate(S, id, true);
+  if (!D || flipped(D)) return false;
+  (isObj(D.state) ? D.state : (D.state = {})).flip = true;
+  for (const x of c.flip.shut) { for (const f of ['open', 'lit']) if (isObj(D[f])) delete D[f][x]; if (c.ents[x].glyph === 's') delete D.state[x]; }
+  return true;
+}
+/** is hatch or stair `^` e open: nothing shuts it, or it was opened for good, or its condition holds (near nothing: a lid that wants
+ *  Lantern light stays shut until js/dungeon-mod.js marks it) */
+export function hatchWants(e0, D, q) {
+  const e = now(e0, flipped(D));
+  return !e.sealed && (isOpen(D, e.id) || (e.lanternOnly !== true && doorOpen(e.when, q)));
+}
+/** is a second bar still across boss door e (its `when`, beside the Root Key)? */
+export const barred = (e, D, q) => !doorOpen(now(e, flipped(D)).when, q);
+
 /** does a met condition `when` open its door for good? (no live atom, and at least one for-good one) */
 export function forGood(when) {
   const k = kinds(when);
@@ -70,11 +93,13 @@ export function query(D, S, live, ent = null) {
     clear: () => !!(live && live.clear ? live.clear(ent) : false),
     boss: () => !!(D && D.done === true),
     flag: (name) => !!F[name],
+    flip: () => st.flip === true,
   };
 }
 
 /** should door entity e be open now? near: Pip within DOOR_NEAR m (an `always` door opens on approach) */
-export function doorWants(e, D, q, near = false) {
+export function doorWants(e0, D, q, near = false) {
+  const e = now(e0, flipped(D));
   if (isOpen(D, e.id)) return true;
   if (e.glyph === 'L' || e.glyph === 'B') return false;
   if (e.kind === 'glowbud') { const w = budWhen(e); return w != null && doorOpen(w, q); }
@@ -83,11 +108,11 @@ export function doorWants(e, D, q, near = false) {
 }
 
 /** is hidden bridge e up (S-060)? For good, once its condition has held: a plate in it need not stay down */
-export const bridgeUp = (e, D, q) => isOpen(D, e.id) || doorOpen(e.when, q);
+export const bridgeUp = (e, D, q) => isOpen(D, e.id) || doorOpen(now(e, flipped(D)).when, q);
 
 /** is small key entity e out (its condition holds and it is not taken)? */
 export function keyShown(e, D, q) {
-  return !isOpen(D, e.id) && doorOpen(e.when ?? 'always', q);
+  return !isOpen(D, e.id) && doorOpen(now(e, flipped(D)).when ?? 'always', q);
 }
 
 /** does a circle (cx, cz, r) overlap the square (x, z) ± h? */
@@ -128,10 +153,10 @@ export function tileOf(c, cell) {
   const w = c.tiles.w, col = cell[0] + EDGE, row = cell[1] + EDGE;
   return col >= 0 && row >= 0 && col < w && row < w ? row * w + col : -1;
 }
-/** can block e rest on tile t: floor or a doorway of its own level and height, no water or planks (canPush's own terms) */
+/** can block e rest on tile t: floor or a doorway (not one that `stays`) of its own level and height, no water or planks (canPush's own terms) */
 function blockFits(c, e, t) {
   const T = c.tiles, g = t >= 0 ? String.fromCharCode(T.g[t]) : '';
-  return t >= 0 && T.lv[t] === T.lv[e.t] && (T.cls[t] === FLOOR || T.cls[t] === DOOR) && T.dig[t] === T.dig[e.t] && g !== 'w' && g !== '=';
+  return t >= 0 && T.lv[t] === T.lv[e.t] && (T.cls[t] === FLOOR || (T.cls[t] === DOOR && !e.stays)) && T.dig[t] === T.dig[e.t] && g !== 'w' && g !== '=' && g !== '^';
 }
 /** every block's tile (blockEnts order) from the save entry D. If any saved tile is not one a block can rest on (another
  *  map's save), or two share one, they all start over: the start tiles are always a state the solver proved */
@@ -166,7 +191,8 @@ export function pushTarget(c, list, bl, i, dir, o) {
 }
 /** may a block enter door entity e's tile (the solver's rule: only a block holds a plate for it, never Pip's weight)?
  *  on(plateId): is a block on that plate? */
-export function doorTakesBlock(e, D, S, live, on) {
+export function doorTakesBlock(e0, D, S, live, on) {
+  const e = now(e0, flipped(D));
   if (e.glyph === 'X' || e.glyph === 'O' || isOpen(D, e.id)) return true;
   if (e.kind === 'glowbud') return doorWants(e, D, query(D, S, live, e));
   return e.glyph === 'D' && doorOpen(e.when, { ...query(D, S, live, e), plate: on });
@@ -207,7 +233,8 @@ export function wavePlan(list) {
 
 /** is door entity e sealed by a live wave? beside: the rooms it joins; live: the room ids whose wave is live. A `clear`
  *  door seals until it has opened for good; a `seal: true` door (the way in) seals whatever its own state */
-export function doorSealed(e, D, beside, live) {
+export function doorSealed(e0, D, beside, live) {
+  const e = now(e0, flipped(D));
   if (!live || !live.size || !(beside || []).some((r) => live.has(r))) return false;
   if (e.seal === true) return true;
   return kinds(e.when).includes('clear') && !isOpen(D, e.id);
@@ -239,7 +266,8 @@ const CHESTS = 'c&%K$H';
  *  beside a room drawn), doors: [{ id, x, z, colour }] (beside a room drawn; coloured by kind with the map, else plain),
  *  stars: [{ id, x, z }] (with the Chime Stone: the unopened chests but the Root Key's), gold: [{ id, x, z }] (with it:
  *  the unopened Root Key chest), spiral: { x, z } | null (with it: the boss room's centre: the room holding `M`, else
- *  the one behind the boss door), map, compass } */
+ *  the one behind the boss door), stairs: [{ id, x, z, to: { x, z } | null }] (S-060b: the `^` of the rooms drawn; to: the far
+ *  end, when its room is drawn too), map, compass } */
 export function mapModel(c, half, D, chests = {}, id = c && c.id) {
   const T = c.tiles, xz = (t) => [(t % T.w) * TILE + 1 - half, Math.floor(t / T.w) * TILE + 1 - half];
   const map = !!(D && D.map === true), compass = !!(D && D.compass === true);
@@ -271,5 +299,7 @@ export function mapModel(c, half, D, chests = {}, id = c && c.id) {
     if (!R && B) R = c.rooms.find((r) => r.id !== B.room && r.cells.some((t) => [B.t - T.w, B.t + 1, B.t + T.w, B.t - 1].includes(t))) || null;
     if (R) spiral = { x: R.centre.x, z: R.centre.z };
   }
-  return { rooms, walls, doors, stars, gold, spiral, map, compass };
+  const drawn = (e) => shown.has(c.rooms.findIndex((r) => r.id === e.room));
+  const stairs = Object.values(c.ents).filter((e) => e.glyph === '^' && c.ents[e.pair] && drawn(e)).map((e) => ({ id: e.id, x: e.x, z: e.z, to: drawn(c.ents[e.pair]) ? { x: c.ents[e.pair].x, z: c.ents[e.pair].z } : null }));
+  return { rooms, walls, doors, stars, gold, spiral, stairs, map, compass };
 }

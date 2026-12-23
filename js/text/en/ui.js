@@ -1,4 +1,4 @@
-// text ids: ui.*, hoot.*
+// text ids: ui.*, dg.*, hoot.*
 export default {
   'ui.test.dialogue': 'Hoo! This line came from a table.',   // the in-page test's line (S-032b)
 
@@ -110,6 +110,21 @@ export default {
   'ui.dungeon.get.chime.2': 'Treasure shows as little stars on the map.',
   'ui.dungeon.get.rootkey.1': 'You got the Root Key!',
   'ui.dungeon.get.rootkey.2': 'It opens the big spiral door.',
+  // the depth steps' shared lines (S-060b, dungeons.md#depth-common; js/dungeon-mod.js): a hatch, one whose far side is not built, a
+  // lantern without oil, the boss door's second bar. Then Under the Roots' own (dg.ur): its hatches, its flip and what it changed
+  'dg.hatch.name': 'Root hatch',
+  'dg.hatch.shut': 'Roots hold the lid shut.',
+  'dg.hatch.sealed': 'Sealed tight. Something below is waiting.',
+  'dg.dry': 'The wick is dry.',
+  'dg.latch': 'A bar lifts somewhere far off.',
+  'dg.barred': 'The big key turns, but a bar still holds the door.',
+  'dg.ur.hatch.light': 'Roots hold the lid shut. They lean toward every bit of light.',
+  'dg.ur.hatch.lamp': 'Roots hold the lid shut. A pipe runs from it to the lantern by the bud.',
+  'dg.ur.barred': 'The big key turns, but a stone bar still holds the door. The square plate in this room lifts it.',
+  'dg.ur.flip': 'Oil gurgles off through the old pipes, somewhere back the way you came.',
+  'dg.ur.flip.r2': 'The hall\'s two lanterns have gone out, and their bud folds shut.',
+  'dg.ur.flip.r3': 'Oil trickles into the dry lantern by the bud.',
+  'dg.ur.crystal': 'The crystal rings, but there is no oil here now. The lanterns need a light of their own.',
   // the Lantern's Kindle on a dungeon's wall-lantern, with and without the Lantern (S-057, js/tools/lantern.js)
   'ui.kindle.name': 'Lantern',
   'ui.kindle.no': 'An unlit lantern.',
@@ -119,6 +134,7 @@ export default {
   'ui.gate.thornglass.no': 'Too tough for this sword.',
   'ui.gate.glowbud_door.name': 'Glowbud door',
   'ui.gate.glowbud_door.no': 'The bud is waiting for a light.',
+  'ui.gate.glowbud_door.lamps': 'Shut tight. This bud is waiting for both its lanterns.',   // (S-060b: Kindle on the bud itself does not open it)
   'ui.gate.dark_mouth.name': 'Dark mouth',
   'ui.gate.dark_mouth.no': 'Too dark to see. A light would help.',
   'ui.gate.updraft.name': 'Updraft',

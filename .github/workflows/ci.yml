@@ -110,7 +110,7 @@ jobs:
           if-no-files-found: ignore
 
   inpage:
-    # the in-page suites (js/debug/tests.js, js/debug/tests/wpN.js) in ten jobs, each one Playwright install; `then`
+    # the in-page suites (js/debug/tests.js, js/debug/tests/wpN.js) in eleven jobs, each one Playwright install; `then`
     # runs more suites in the same job but in a fresh page (and even when the first run failed). The compact
     # journal-layout suite runs once more in the story job, on a portrait phone with no art (390x844 and ?noassets=all
     # in one run: each differs from the desktop run with art in what it covers). `realm` has three tests a realm, the slow
@@ -130,7 +130,8 @@ jobs:
           - { id: realm-2, args: 'realm:2/4' }
           - { id: realm-3, args: 'realm:3/4' }
           - { id: realm-4, args: 'realm:4/4' }
-          - { id: tools-dungeons-1, args: 'tools dungeons:1/2' }
+          - { id: tools, args: 'tools' }
+          - { id: dungeons-1, args: 'dungeons:1/2' }
           - { id: dungeons-2, args: 'dungeons:2/2' }
           - { id: act-home, args: 'act-home' }
     steps:

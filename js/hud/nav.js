@@ -452,6 +452,12 @@ export class MapCard {
     x.fillStyle = MAP_ROOM;
     for (const R of M.rooms) for (const [rx, rz] of R.cells) x.fillRect((rx - 1) * s - 0.3, (rz - 1) * s - 0.3, 2 * s + 0.6, 2 * s + 0.6);
     for (const d of M.doors) { x.fillStyle = d.colour; x.fillRect((d.x - 0.8) * s, (d.z - 0.8) * s, 1.6 * s, 1.6 * s); }
+    // S-060b: stairs, three steps on their tile, and a dotted line to where they lead (a cellar is drawn apart from the rest), a colour a pair
+    const pairs = M.stairs.filter((q) => q.to).map((q) => [Math.min(q.x, q.to.x), q]).filter(([lo, q]) => q.x === lo), tone = (q) => STAIRS[Math.max(0, pairs.findIndex(([, e]) => e === q || (e.to.x === q.x && e.to.z === q.z))) % STAIRS.length];
+    x.save(); x.lineWidth = Math.max(1.5, s * 0.5); x.setLineDash([s, s * 1.3]);
+    for (const [, q] of pairs) { x.strokeStyle = tone(q); x.beginPath(); x.moveTo(q.x * s, q.z * s); x.lineTo(q.to.x * s, q.to.z * s); x.stroke(); }
+    x.restore();
+    for (const q of M.stairs) { x.fillStyle = tone(q); for (let i = 0; i < 3; i++) x.fillRect((q.x - 0.9 + i * 0.3) * s, (q.z - 0.9 + i * 0.65) * s, (1.8 - i * 0.6) * s, 0.45 * s); }
     if (M.spiral) {
       const cx = M.spiral.x * s, cz = M.spiral.z * s;
       x.strokeStyle = '#c2563f'; x.lineWidth = 2.5; x.beginPath();
@@ -487,6 +493,8 @@ export class MapCard {
     }
   }
 }
+/** the colours of a dungeon's pairs of stairs on the map card (S-060b) */
+const STAIRS = ['#d98a3a', '#4fa595', '#b678b0', '#7f93c9'];
 /** a five-point star at (cx, cy), outer radius r */
 function star(x, cx, cy, r, fill, line) {
   x.beginPath();

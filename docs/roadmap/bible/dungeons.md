@@ -129,7 +129,7 @@ Rules of the format:
 | `r` | reset lever | `[E] Use · Lever`: returns every block of its room to its start tile |
 | `e` | enemy spawn point | waves in `spawns` |
 | `M` | boss spawn | the boss's start tile (creatures.md owns the fight) |
-| `^` | stair warp | 0.35 s fade to the paired `^` in another level or room (`entities` pairs them) |
+| `^` | stair warp | Use: 0.35 s fade to the paired `^` in another level or room (`entities` pairs them); with a condition it is a **hatch**, a lid over a stair well ([entities](#entities)) |
 | `I` | pillar | 1-tile pillar collider (decor and cover) |
 | `?` | sign | `[E] Read · Sign`; text in the room notes |
 | `!` | beacon or great lamp | the land's beacon in the Warden's room; `[E] Kindle · Beacon` with the Glowbud Lantern after the Warden is calmed ([systems.md](./systems.md#beacons)) |
@@ -281,6 +281,10 @@ entity (listed with the step). All emit `EV.PUZZLE { id, on }` when they change.
 | Wall-lantern | `l` | `[E] Kindle · Lantern` (needs the Glowbud Lantern) or its listed trigger lights it; lit for good, saved | S-057 / S-059 |
 | Glowbud door | `g` | A bud in an arch. Opens for good when **(a)** every lantern in its `lit:` list is lit, or **(b)** Pip uses `[E] Kindle · Glowbud door` within 1.5 tiles (3 m) of it with the Glowbud Lantern. Doors marked `lanternOnly` ignore (a) | S-057 / S-059 |
 | Hidden bridge | `=` + an entity `kind: 'bridge'` | Its `=` tiles are a pit until its condition has held once; then root planks rise in 1.0 s (`bridge_rise`), one tile after the other, and stay for good. Until the last one lies nobody can stand on it. A root end waits on each bank; each lantern of the condition sends a gold vein to it when lit | S-060 |
+| Stair, hatch | `^` | `[E] Enter · <the far room's name>`: 0.35 s fade, Pip stands beside the paired `^`, looking into the room. With a condition (`when`) or `lanternOnly` it is a **hatch**: a root lid over a stair well, solid, used from beside it. A `lanternOnly` lid opens for good when the raised Lantern is within 3 m, or by `[E] Kindle · Root hatch`; one with a condition as a door does. Shut: `Look · Root hatch` and its own line. `up: true`: steps up instead of a well. `pipe`: corners of an oil pipe along the floor to what opens it (R7). A `^` to a room not built yet is **sealed** (§5A.1) | S-060b |
+| The flip | `s` + `flip: '<flag>'` | §5A.1. One hit, for good (`state.flip`); its own prop stands in the crystal's place | S-060b |
+| Dry lantern | `l` + `dry: true` | Cannot be kindled; `[E] Look · Lantern`: "The wick is dry." The flip may bring it oil | S-060b |
+| Second bar | `B` + `when` | The boss door wants the Root Key **and** its condition, live at the moment it is unlocked. A clunk at the door and "A bar lifts somewhere far off." when the condition comes to hold; with the key too soon, its own Look line | S-060b |
 | Pit-plate | `P` + `kind: 'pitplate'` | A round grate, radius 1.2 m, flush with the floor. Only its boss presses it (S-061a); Pip and blocks do nothing to it | S-060 |
 | Updraft knot-hole | `u` | A knot-hole vent. When open, a column 1 tile wide and `top` m tall lifts Pip at 5 m/s; leaves spiral in it. Opened by a plate or switch (live, follows its trigger) | S-103 |
 | Hookbloom | `h` | A big purple thistle on a post 2.4 m tall; target of the Thistle Hook within 7 tiles | S-143 / S-146 |
@@ -418,10 +422,10 @@ step split, and art (ART BRIEFs for every dungeon-specific asset, with fallbacks
 | Signature mechanic | darkness: glowbud doors and wall-lanterns; the Glowbud Lantern, found in room 5, lights 6 m, opens glowbud doors and shows Dimlings |
 | Reward | **Glowbud Lantern** (`$` in r5) |
 | Boss | **Sir Rollo** in r8 ([creatures.md](./creatures.md#boss-rollo)) |
-| Grid | 31 × 41 tiles (62 × 82 m); realm grid 112 m |
+| Grid | 54 × 41 tiles (108 × 82 m) with the annex; realm grid 124 m |
 | Palette | stone `#5a3d2b`, trim `#8a5a3c`, accent `#ffcf7a`, moss `#6f8f3a`, dark tint `#1e1610` |
 | Light / music | ambient 0.55 (dark rooms 0.22), torches on, sun off · track `under_roots` (soft cello drone, music-box drips, 72 bpm; [art-audio.md](./art-audio.md#under-roots)) |
-| Enemies | Dimling (ghost, HP 2) ×5, Jelly Slime ×2, Dozy Bat ×2 |
+| Enemies | Dimling (ghost, HP 2) ×8, Jelly Slime ×2, Dozy Bat ×2 |
 | Chests | 3 gem `c` · map · Chime Stone · Root Key · treasure |
 | Keys | 2 small, 1 big |
 
@@ -439,19 +443,19 @@ until `lit:[r7:l1,r7:l2,r7:l3,r7:l4]`, then root planks rise in 1.0 s (`bridge_r
           #.........#
 ###############O###############
 #t...r...t#t.......t#t...s...c#
-#.&.......#.........#.........#
+#.&.......#.........#..^......#
 #...b.....#l...2....#.........#
-#.........g...2s2...L.........#
+#.^.......g...2s2...L.........#
 #.........#l...2....#_________#
-#...P.k...#.........#l.....s..#
+#...P.k..l#.........#l.....s..#
 #.........#t.......t#...l...l.#
 ###############g##########D####
 #..__l_..l#%.I...I.c#t.......t#
-#K.____...#.........#.........#
+#..____.P.#.........#.........#
 #..____...#..e...e..#...111...#
 #..====...L....k....g...1$1...#
-#..____...#.I..e..I.#...111...#
-#c.____...#.........#.........#
+#..____.b.#.I..e..I.#...111...#
+#c.____..r#.........#.........#
 #..__l_..l#l.......l#t.......t#
 ##B############################
 #t.................t#t.......t#
@@ -476,13 +480,15 @@ until `lit:[r7:l1,r7:l2,r7:l3,r7:l4]`, then root planks rise in 1.0 s (`bridge_r
 |---|---|---|---|---|---|---|
 | r1 | The Root Stair | L1 | [10, 0, 11, 9] | - | 5 | `t`(11,1) `@`(15,1) `t`(19,1) `?`(13,3) `I`(11,5) `I`(19,5) |
 | r2 | The Drip Hall | L1 | [10, 8, 11, 9] | - | 5 | `t`(11,9) `t`(19,9) `l`(11,11) `s`(15,12) `l`(11,13) `t`(11,15) `t`(19,15) |
-| r3 | The Rolled Tunnel | L1 | [0, 8, 11, 9] | - | 5 | `t`(1,9) `r`(5,9) `t`(9,9) `&`(2,10) `b`(4,11) `P`(4,14) `k`(6,14) |
-| r4 | The Echo Gallery | L1 | [20, 8, 11, 9] | - | 5 | `t`(21,9) `s`(25,9) `c`(29,9) `l`(21,14) `s`(27,14) `l`(24,15) `l`(28,15) |
+| r3 | The Rolled Tunnel | L1 | [0, 8, 11, 9] | - | 5 | `t`(1,9) `r`(5,9) `t`(9,9) `&`(2,10) `b`(4,11) `^`(2,12) `P`(4,14) `k`(6,14) `l`(9,14) |
+| r4 | The Echo Gallery | L1 | [20, 8, 11, 9] | - | 5 | `t`(21,9) `s`(25,9) `c`(29,9) `^`(23,10) `l`(21,14) `s`(27,14) `l`(24,15) `l`(28,15) |
 | r5 | The Bud Chamber | L1 | [20, 16, 11, 9] | - | 5 | `t`(21,17) `t`(29,17) `$`(25,20) `t`(21,23) `t`(29,23) |
 | r6 | The Dark Root Run | L1 | [10, 16, 11, 9] | yes | 5 | `%`(11,17) `I`(13,17) `I`(17,17) `c`(19,17) `e`(13,19) `e`(17,19) `k`(15,20) `I`(12,21) `e`(15,21) `I`(18,21) `l`(11,23) `l`(19,23) |
-| r7 | The Glow Pit | L1 | [0, 16, 11, 9] | yes | 5 | `l`(5,17) `l`(9,17) `K`(1,18) `c`(1,22) `l`(5,23) `l`(9,23) |
+| r7 | The Glow Pit | L1 | [0, 16, 11, 9] | yes | 5 | `l`(5,17) `l`(9,17) `P`(8,18) `b`(8,21) `c`(1,22) `r`(9,22) `l`(5,23) `l`(9,23) |
 | r8 | Sir Rollo's Rolling Hall | L1 | [0, 24, 21, 17] | - | 7 | `t`(1,25) `t`(19,25) `P`(5,29) `P`(15,29) `M`(10,31) `P`(10,36) `t`(1,39) `t`(19,39) |
 | r9 | The Heartwood | L1 | [20, 24, 11, 9] | - | 8 | `t`(21,25) `t`(29,25) `I`(25,28) `t`(21,31) `t`(29,31) |
+
+(r10 and r11, the Lamplighters' cellars, are level `LA`: their map and table are in [§5A.3](#d1-depth).)
 
 **Room by room.**
 
@@ -491,15 +497,18 @@ until `lit:[r7:l1,r7:l2,r7:l3,r7:l4]`, then root planks rise in 1.0 s (`bridge_r
   from `@`: the open arch south (15,8) with dripping light beyond.
 - **r2 The Drip Hall.** Dim (not dark). A raised root dais (digit 2, a hop) holds crystal switch `r2:s1` (15,12).
   Hit it: lanterns `r2:l1` (11,11) and `r2:l2` (11,13) light (a gold vein runs along the floor from the dais to each
-  lantern, R7), and the glowbud door (10,12) into r3 (`lit:[r2:l1,r2:l2]`) opens. The locked door (20,12) east is
+  lantern, R7), and the glowbud door (10,12) into r3 (`lit:[r2:l1,r2:l2]`) opens. After the Wick Wheel ([§5A.3](#d1-depth)) both
+  lanterns are out and that door shut until Pip has kindled both; the crystal lights nothing any more. The locked door (20,12) east is
   visible from the arch. The south glowbud door (15,16) is **`lanternOnly`** (shortcut from r6). Enemies: 2 Dozy Bats,
   wave 1 on entry, roosting in the ceiling roots (`spawns` at the two torches).
 - **r3 The Rolled Tunnel.** Flattened smooth by Sir Rollo. Push-block `r3:b1` (4,11) pushed **south three times** to
   hold plate `r3:P1` (4,14): small key `r3:k1` (6,14) appears (`plate:r3:P1`, then `always` once picked up). Reset
-  lever `r3:r1` (5,9). Map chest `&` (2,10). Enemies: 2 Jelly Slimes wave 1 (not needed to clear).
+  lever `r3:r1` (5,9). Map chest `&` (2,10). A dry wall-lantern `r3:l1` (9,14) and, at the end of the pipe that runs from
+  it, the hatch `r3:^1` (2,12) down to r11: both wait for the Wick Wheel ([§5A.3](#d1-depth)). Enemies: 2 Jelly Slimes wave 1 (not needed to clear).
 - **r4 The Echo Gallery.** Entered by the locked door (20,12) with `r3:k1`. A one-tile trench (row 13) crosses the
   room: hop it. Switch `r4:s1` (25,9) lights `r4:l1` (21,14) and `r4:l2` (24,15); switch `r4:s2` (27,14) lights
   `r4:l3` (28,15). Door (26,16) to r5: `lit:[r4:l1,r4:l2,r4:l3]`. Gem chest `r4:c1` (29,9), north-east corner.
+  The root hatch `r4:^1` (23,10) opens in Lantern light only and leads down to r10.
   Every sound echoes once (a 0.25 s delayed copy at −8 dB): the room's name.
 - **r5 The Bud Chamber.** A round dais (digit 1) and the treasure chest `$` (25,20): the **Glowbud Lantern**. Opening
   it plays scene `ch7_spark` ([story.md](./story.md#ch7)): a gold bud on the chest opens, Wenna's spark settles into
@@ -513,8 +522,9 @@ until `lit:[r7:l1,r7:l2,r7:l3,r7:l4]`, then root planks rise in 1.0 s (`bridge_r
 - **r7 The Glow Pit.** `dark: true`. A pit 4 tiles wide (cols 3-6) splits the room. Two islands (5,17) and (5,23),
   each one hop from the east floor over col 6, each with a wall-lantern (`r7:l1` (5,17), `r7:l3` (5,23)); two more on
   the east wall `r7:l2` (9,17), `r7:l4` (9,23). Kindle all four: the hidden bridge row 20 (3,20)-(6,20) rises. West
-  floor: Root Key chest `K` (1,18), gem chest `r7:c1` (1,22), boss door `B` (2,24). Enemies: 2 Dimlings wave 1 drifting
-  over the pit (they never block a landing tile).
+  floor: gem chest `r7:c1` (1,22), boss door `B` (2,24). On the east bank push-block `r7:b1` (8,21) goes **north three
+  times** onto hold plate `r7:P1` (8,18), which lifts the boss door's second bar; reset lever `r7:r1` (9,22). Enemies: 2
+  Dimlings wave 1 drifting over the pit (they never block a landing tile); the block stays put while they are about.
 - **r8 Sir Rollo's Rolling Hall.** Arena 19 × 15 tiles (38 × 30 m), ceiling 7 m, no pillars. Boss spawn `M` (10,31)
   curled asleep. Three **pit-plates** `P` at (5,29), (15,29), (10,36): round grates over shallow pits that only a
   curled Rollo can press (Pip walks over them). Creatures.md owns the fight; the arena gives it the three plates and
@@ -523,16 +533,19 @@ until `lit:[r7:l1,r7:l2,r7:l3,r7:l4]`, then root planks rise in 1.0 s (`bridge_r
   dais. Entering plays scene `ch7_heartwood` (Wenna explains the beacons; [story.md](./story.md#ch7)). Exit `X`
   (30,28) is a **root lift** up to Pip's Nook; it sets `S.dungeons.under_roots.done` on first use.
 
-**Keys and chests ledger.** Small keys: `r3:k1` → door (20,12); `r6:k1` → door (10,20). Root Key in `K` (1,18) →
-boss door (2,24). Chests: `&` (2,10), `r4:c1` (29,9), `$` (25,20), `%` (11,17), `r6:c1` (19,17), `K` (1,18),
-`r7:c1` (1,22): 3 gem chests × 40 = 120 gems.
+**Keys and chests ledger.** Small keys: `r3:k1` → door (20,12); `r6:k1` → door (10,20). Root Key in `K` (r11,
+`LA` (15,1)) → boss door (2,24), whose second bar is `r7:P1`. Chests: `&` (2,10), `r4:c1` (29,9), `$` (25,20), `%` (11,17),
+`r6:c1` (19,17), `K` (`LA` (15,1)), `r7:c1` (1,22): 3 gem chests × 40 = 120 gems.
 
 **Solver notes (the intended path).** r1 → r2: hop the dais, hit `r2:s1` → glowbud (10,12) opens → r3: take `&`,
 push `b1` S×3 onto `P1`, take `k1` → r2 → unlock (20,12) → r4: hit `s1`, hop the trench, hit `s2` → door (26,16)
-opens; take `c1` (hop back over the trench) → r5: open `$` (Lantern) → glowbud (20,20) with the Lantern → r6: poof 3
-Dimlings, take `k1`, `%`, `c1` → unlock (10,20) → r7: hop to each island and Kindle 4 lanterns → bridge → `K`, `c1` →
-`B` (2,24) → r8: calm Sir Rollo → door (20,28) → r9 → `X`. Shortcut proof: glowbud (15,16) opens from either side once
-the Lantern is held, so r6 ↔ r2 makes a loop back to the entrance.
+opens; take `c1` (hop back over the trench) → r5: open `$` (Lantern) → back in r4: the hatch (23,10) in Lantern light → r10: poof 3
+Dimlings, Kindle 2 lanterns → bridge → the Wick Wheel → up to r4 → r2: Kindle both lanterns again → r3: Kindle `l1` → hatch (2,12) →
+r11: push `b1` E×3, S×1 onto `P1`, Kindle 2 lanterns → bridge → `K` → up to r3 → r2 → glowbud (15,16) with the Lantern → r6: poof 3
+Dimlings, take `k1`, `%`, `c1` → unlock (10,20) → r7: poof 2 Dimlings, push `b1` N×3 onto `P1`, hop to each island and Kindle 4 lanterns
+→ bridge → `c1` → `B` (2,24) → r8: calm Sir Rollo → door (20,28) → r9 → `X`. r6 and r7 can just as well come before the
+cellars: the bud (20,20) from r5 opens too. Shortcut proof: glowbud (15,16) opens from either side once the Lantern is held, so
+r6 ↔ r2 makes a loop back to the entrance.
 
 **Ask the Tree hints (nudge / plain).**
 1. "That little crystal up on the root looks like it wants a bonk." / "Hop onto the raised root in the Drip Hall and
@@ -541,6 +554,10 @@ the Lantern is held, so r6 ↔ r2 makes a loop back to the entrance.
    the square plate. A key pops up beside it."
 3. "Four lanterns in the Glow Pit, and two of them are on little islands." / "Hop over the one-tile gaps to both
    islands and Kindle every lantern in the Glow Pit. A bridge grows across."
+4. "The old Lamplighters kept their oil somewhere below the Echo Gallery." / "In the Echo Gallery, hold up the Lantern by the
+   root hatch, go down, light both lanterns, poof the Dimlings and turn the Wick Wheel." (until the wheel is turned)
+5. "The Rolled Tunnel's dry lamp has oil now." / "Light the new lantern in the Rolled Tunnel; its hatch leads down to the Oil
+   Cellar and the Root Key." (from the wheel to the Root Key)
 
 **Step split.** **Depth step S-060b** (after the second room step, before the boss step) adds the annex, the flip, the latch and the synthesis in [§5A](#d1-depth). S-059 builds r1-r5 (the realm hidden behind `?realm=under_roots` until S-067), the root palette, the
 hidden-bridge rule, the prints fixture and the realm-suite entry; the r5 chest gives the Lantern item from S-057.
@@ -2509,7 +2526,9 @@ realm data in the same PR (the map test then compares against the edited block),
   it sets the dungeon flag (saved in `S.dungeons[id].state.flip = true`), plays a 1.5 s rumble with a camera nudge and
   the line from the dungeon's table below, and from then on changes the two named earlier rooms (**Q** and **P**).
   Every change is an **entity-state** change in the room's entity table (no wall moves): a direction, a timer, a
-  start state, a new or removed entity. The solver models the flag as one more state bit.
+  start state, a new or removed entity. The solver models the flag as one more state bit. In the data: `flip: { shut: [ids], then:
+  { id: { fields } }, cues: { room: text } }` (`docs/ARCHITECTURE.md` §9b.3). What it changed in a room keeps its old look until Pip
+  first walks in: there the lanterns go out, the door shuts, the oil comes before his eyes, with the 0.4 s cue `oil_run` and one line.
 - **The latch.** Every boss door `B` in d2-d10 gains a second bar, **the Warden's latch**: `B` opens on
   `key:K && latch:<id>` (d1: `key:K && plate:r7:P1`). The latch switch is a crystal switch `s` with `latch: true`.
   In d3-d10 it is in `LB`, whose stair hatch sits in room **P** and stays sealed until the flip; in d2 it is in r9.
@@ -2544,7 +2563,7 @@ realm data in the same PR (the map test then compares against the edited block),
 
 | Dungeon | Rooms (was) | Counted | Beats needed | Planned beats | Compound rooms (planned) | Flip changes (Q, P) | Depth step |
 |---|---|---|---|---|---|---|---|
-| d1 Under the Roots | 11 (9) | 8 | ≥ 12 | 14 | r2, r3, r7, r10, r11 | r2, r3 | S-060b |
+| d1 Under the Roots | 11 (9) | 8 | ≥ 12 | 14 (the test counts 16) | r2, r3, r7, r10, r11 (the test: all but r3) | r2, r3 | S-060b |
 | d2 Whistlehollow | 15 (12) | 13 | ≥ 21 | 32 | r5, r9, r10, r11, r13, r14, r15 | r10, r9 | S-104b |
 | d3 Undertow Grotto | 16 (14) | 14 | ≥ 23 | 27 | r10, r11, r13, r15, r16, r3 | r10, r7 | S-125b |
 | d4 The Granary Vaults | 15 (12) | 13 | ≥ 21 | 24 | r5, r6, r8, r9, r13, r14, r15 | r8, r6 | S-146b |
@@ -2566,33 +2585,33 @@ realm data in the same PR (the map test then compares against the edited block),
 ```map under_roots LA
 #####################
 #t...s...t#t...K...t#
-#____=____#.........#
-#.........#____=____#
+#____=____#____=____#
+#____=____#____=____#
 #l.......l#l.......l#
 #..e...e..#...b.....#
 #....e....#......P..#
-#^.......t#^.......t#
+#^.......t#^...r...t#
 #####################
 ```
 
 | Room | Name | Level | Box | Dark | Ceil m | Special tiles |
 |---|---|---|---|---|---|---|
-| r10 | The Wick Room | LA | [0, 0, 11, 9] | yes | 5 | `s`(5,1) flip · `=`(5,2) · `l`(1,4) `l`(9,4) · `e`(3,5) `e`(7,5) `e`(5,6) · `^`(1,7) |
-| r11 | The Oil Cellar | LA | [10, 0, 11, 9] | yes | 5 | `K`(15,1) · `=`(15,3) · `l`(11,4) `l`(19,4) · `b`(14,5) · `P`(17,6) · `^`(11,7) |
+| r10 | The Wick Room | LA | [0, 0, 11, 9] | yes | 5 | `s`(5,1) flip · `=`(5,2) `=`(5,3) · `l`(1,4) `l`(9,4) · `e`(3,5) `e`(7,5) `e`(5,6) · `^`(1,7) |
+| r11 | The Oil Cellar | LA | [10, 0, 11, 9] | yes | 5 | `K`(15,1) · `=`(15,2) `=`(15,3) · `l`(11,4) `l`(19,4) · `b`(14,5) · `P`(17,6) · `^`(11,7) · `r`(15,7) |
 
 - **r10 The Wick Room** (dark). Stair `^`(1,7) ↔ r4 (23,10), a root hatch that opens only in Lantern light
   (`lanternOnly`). Wave: Dimling ×3 (only hittable in lamplight). Kindle `r10:l1`, `r10:l2` and clear the wave: the
-  hidden bridge (5,2) rises (`lit:[r10:l1,r10:l2] && clear`). Across it, the **Wick Wheel** `r10:s1` (5,1): the flip
+  hidden bridge (5,3)-(5,2) rises (`lit:[r10:l1,r10:l2] && clear`). Across it, the **Wick Wheel** `r10:s1` (5,1): the flip
   (`flag ur.wick`), line `dg.ur.flip` "Oil gurgles off through the old pipes, somewhere back the way you came."
   Beats 3 (kindle set, wave, flip); compound (Lantern + wave).
 - **r11 The Oil Cellar** (dark). Stair `^`(11,7) ↔ r3 (2,12), a hatch that opens when r3's new lantern is lit. Push
   block `r11:b1` (14,5) east ×3, then south ×1 onto hold plate `r11:P1` (17,6); kindle `r11:l1`, `r11:l2`; the
-  bridge (15,3) rises while the plate is held and both lanterns are lit, and stays once Pip is across. **Root Key**
+  bridge (15,3)-(15,2) rises while the plate is held and both lanterns are lit, and stays. Reset lever `r11:r1` (15,7). **Root Key**
   chest `K` (15,1) (moved here from r7). Beats 2; compound (block + Lantern).
 
 **Tile edits to the §5 map** (`under_roots L1`): r4 (23,10) `.` → `^`; r3 (2,12) `.` → `^`; r3 (9,14) `.` → `l`
-(new `r3:l1`); r7 (1,18) `K` → `.`; r7 (8,18) `.` → `P` (`r7:P1`); r7 (8,21) `.` → `b` (`r7:b1`). Update the room
-table, the ledger (Root Key now in r11) and the solver notes to match.
+(new `r3:l1`); r7 (1,18) `K` → `.`; r7 (8,18) `.` → `P` (`r7:P1`); r7 (8,21) `.` → `b` (`r7:b1`); r7 (9,22) `.` → `r`
+(`r7:r1`, added by S-060b: [decision 46](#decisions)). The room table, the ledger (Root Key now in r11) and the solver notes match.
 
 **The flip** (`ur.wick`): **Q = r2** — the oil leaves the Drip Hall's lamps: `r2:l1` and `r2:l2` go out and the
 glowbud door (10,12) closes until both are kindled again with the Lantern (beat 2 in r2, compound with the crystal
@@ -4564,3 +4583,27 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
     unlit ones are pale shapes. Measured at every way in, both cameras: 0.13 with the Lantern down, 0.19-0.21 with it up.
 45. **Pit-plates** (2026-12-23, S-060; reconciliation R17 of steps/M05-M08.md) are flush grates, radius 1.2 m, drawn over the floor.
     Pip, a block and the solver leave them up; the boss presses one with `game.dungeonPress(id, true)`.
+46. **The cellars as built** (2026-12-23, S-060b): three changes to §5A.3's maps, each because the solver or the game asked for it. (1) The pits
+    in front of the Wick Wheel and of the Root Key are two rows deep (rows 2 and 3 of `LA`), not one: one row is a hop (§1.2), so the
+    wheel could be hit and the key taken with no lantern lit, no block moved and the Dimlings about. (2) and (3) r7 and r11 each have a reset
+    lever, `r7:r1` (9,22) and `r11:r1` (15,7): without them one wrong push leaves the block in a corner for good and the solver
+    refuses the map ("after r7:b1 pushed E to (9,21) … no reset lever in r7"). The spec's order of the solution is kept.
+47. **A block that stays** (2026-12-23, S-060b): `stays: true` on a push-block: it never enters a doorway. All three of d1's have it.
+    Even so, three blocks are 124,491 states for the solver (4.5 minutes). A room with one such block and a lever is therefore searched by
+    itself: 265 states, under a second, with the same verdict and the same block tiles (checked once against the full search).
+48. **Stairs by Use** (2026-12-23, S-060b), like every other way through: nobody is whisked off by a step back in a fight. Enemies stay
+    in their room. A hatch and a flight of steps are solid; Pip comes out on the side they open to, or on the next free tile if a
+    block stands there, in the game as in the solver.
+49. **After the flip in d1** (2026-12-23, S-060b). "Closes until both are kindled again" is meant: Kindle on the bud itself, which opens
+    any other glowbud door (decision 35), says "This bud is waiting for both its lanterns." (`lampsOnly`). The crystal still turns but lights
+    nothing, and says why. The early order is proved too: the solver also hits the wheel with nothing done that the way to it does not need.
+50. **d1's second bar** (2026-12-23, S-060b) is the plate `r7:P1`: the clunk at `B` and the toast `dg.latch` come as the block settles on it. The
+    crystal-switch latch (`latch: true`) and the bar drawn across the door are S-104b's, as that step says.
+51. **Hints that know the room** (2026-12-23, S-060b): a hint pair may name `rooms`; while Pip is in one of them it goes before the others. So
+    the Glow Pit's comes first in the Glow Pit, the cellars' in the Echo Gallery, and after the wheel the Rolled Tunnel's nearly
+    everywhere. Their text ids are `ht.under_roots.4` and `.5`, as S-059's are; lines said in a dungeon are `dg.<short>.*`, a new prefix.
+52. **How the depth test counts** (2026-12-23, S-060b; `tests/lib/dungeon-depth.js`). A beat is counted in the room Pip acts from. A set of
+    lanterns is the lanterns one thing listens to; a hatch or a bud kindled is a tool used on a gate; lanterns nothing listens to are none. A wave
+    counts only where a `clear` waits for it, though a wave that holds a block still is one of the "three kinds" of the room before the boss.
+    Two beats are in one chain when they feed one condition, or when without the one the other, or one same later step of that room, cannot be done.
+    r3's two (the block for the key, the lantern for the hatch) never meet, so it is no compound room: d1 has four.

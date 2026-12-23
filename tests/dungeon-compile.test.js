@@ -2,7 +2,7 @@
 // tests/fixtures/dungeons/ (two pass, two fail with the exact messages), heights for every glyph, door ownership,
 // entity numbering, the wall merge, the grid size, the shared rule helpers and each solver rule. Run with `bun test`.
 import { describe, expect, test } from 'bun:test';
-import { compile, solve, canPush, reachStep, doorOpen, CELL_NONE, CELL_PIT, CELL_DEEP, CELL_WADE, CELL_BRIDGE } from '../js/realms/dungeon-compile.js';
+import { compile, solve, canPush, now, reachStep, replay, doorOpen, CELL_NONE, CELL_PIT, CELL_DEEP, CELL_WADE, CELL_BRIDGE } from '../js/realms/dungeon-compile.js';
 import FX_KEYS from './fixtures/dungeons/fx_keys.js';
 import FX_BLOCKS from './fixtures/dungeons/fx_blocks.js';
 import FX_SOFTKEY from './fixtures/dungeons/fx_softkey.js';
@@ -388,5 +388,100 @@ describe('hidden bridges and pit-plates (S-060)', () => {
     expect(solve(compile(d())).errors.filter((e) => e.includes('unreachable'))).toEqual([]);
     expect(solve(compile(d('pitplate'))).errors).toContain('fx_pit: r2:c1 (5,5) unreachable; needs r1:D1 opened (plate:r1:P1)');
     expect(why(fx({ 'r1:s1': { kind: 'pitplate', lights: ['r1:l1'] } }))).toContain('r1:s1 is a pitplate but no P');
+  });
+});
+
+describe('stairs, hatches, the flip and blocks that stay (S-060b)', () => {
+  const why = (d) => { try { compile(d); return ''; } catch (e) { return e.message; } };
+  // the annex (L2) holds the chest; its stair comes up beside r1's hatch
+  const two = (hatch, more = {}) => ({ ...dungeon('fx_hatch', [], []), legend: { g: 'glowbud' }, levels: { L1: { at: [0, 0], map: ['#######', '#@l.^.#', '#.....#', '###X###'] }, L2: { at: [9, 0], map: ['######', '#^..c#', '######'] } },
+    rooms: [{ id: 'r1', level: 'L1', box: [0, 0, 7, 4] }, { id: 'r2', level: 'L2', box: [0, 0, 6, 3] }], needsOnEntry: ['lantern'], entities: { 'r1:^1': { pair: 'r2:^1', ...hatch }, 'r2:^1': { pair: 'r1:^1', up: true } }, ...more });
+  test('a hatch and a flight of steps are solid, used from beside; Pip comes out on the side it opens to, or the next with no block on it', () => {
+    const c = compile(two({ lanternOnly: true, facing: Math.PI / 2 })), h = c.ents['r1:^1'], u = c.ents['r2:^1'];
+    expect([h.kind, c.tiles.cls[h.t], u.kind, c.tiles.cls[u.t]]).toEqual(['hatch', 4, 'hatch', 4]);
+    expect(h.lands).toEqual([tileAt(c, 5, 1), tileAt(c, 4, 2), tileAt(c, 3, 1)]);   // east first, then either side, never the wall
+    expect(u.lands).toEqual([tileAt(c, 2, 1, [9, 0])]);
+    expect(solve(c).errors).toEqual([]);
+    const plain = compile({ ...two({}), entities: { 'r1:^1': { pair: 'r2:^1' }, 'r2:^1': { pair: 'r1:^1' } } });
+    expect([plain.ents['r1:^1'].kind, plain.tiles.cls[plain.ents['r1:^1'].t], plain.ents['r1:^1'].lands]).toEqual(['warp', 2, [plain.ents['r1:^1'].t]]);
+  });
+  test('Lantern light opens one, a condition the other; until then what lies below is out of reach, and the message names the lid', () => {
+    const go = (d, solution) => solve(compile({ ...d, solution })).errors;
+    expect(go(two({ lanternOnly: true }), [['kindle', 'r1:^1'], ['warp', 'r1:^1'], ['open', 'r2:c1'], ['warp', 'r2:^1'], ['goto', 'r1:X1']])).toEqual([]);
+    expect(go(two({ lanternOnly: true }), [['warp', 'r1:^1']])).toEqual(['fx_hatch: solution step 1 (warp r1:^1) is not legal here']);
+    expect(solve(compile(two({ lanternOnly: true }, { needsOnEntry: [] }))).errors).toEqual(['fx_hatch: r2:c1 (4,1) unreachable; needs r1:^1 opened (the lantern)']);
+    expect(go(two({ when: 'lit:[r1:l1]' }), [['kindle', 'r1:l1'], ['warp', 'r1:^1'], ['open', 'r2:c1']])).toEqual([]);
+    expect(solve(compile(two({ when: 'lit:[r1:l1]' }, { needsOnEntry: [] }))).errors).toEqual(['fx_hatch: r2:c1 (4,1) unreachable; needs r1:^1 opened (lit:[r1:l1])']);
+  });
+  test('a lantern that is dry nobody kindles', () => {
+    const d = two({ when: 'lit:[r1:l1]' });
+    expect(solve(compile({ ...d, entities: { ...d.entities, 'r1:l1': { dry: true } } })).errors).toEqual(['fx_hatch: r2:c1 (4,1) unreachable; needs r1:^1 opened (lit:[r1:l1])']);
+  });
+  test('a hatch to a room still to come is sealed: it compiles, leads nowhere and is no error; a pair that is simply missing is', () => {
+    const d = two({ pair: 'r9:^1' }), rest = { ...d, levels: { L1: d.levels.L1 }, rooms: d.rooms.slice(0, 1), entities: { 'r1:^1': { pair: 'r9:^1' } } };
+    const c = compile({ ...rest, levelsToCome: { LA: 'later' } });
+    expect([c.ents['r1:^1'].sealed, c.ents['r1:^1'].kind, c.warps, solve(c).errors]).toEqual([true, 'hatch', [], []]);
+    expect(why(rest)).toBe('fx_hatch: r1:^1 warp pair r9:^1 is not on the map');
+    expect(why({ ...rest, entities: { 'r1:^1': { pair: 'r1:^9' } }, levelsToCome: { LA: 'later' } })).toContain('warp pair r1:^9 is not on the map');
+  });
+  test('a boss door\'s second bar: the Root Key alone does not open it, the block on the plate does the rest', () => {
+    const d = (o) => dungeon('fx_bar', ['#######', '#@.bP.#', '#K...r#', '###B###', '#c....#', '###X###'], [['r1', [0, 0, 7, 4]], ['r2', [0, 3, 7, 3]]], { entities: { 'r1:B1': { when: 'plate:r1:P1' } }, ...o });
+    expect(solve(compile(d({ solution: [['open', 'r1:K1'], ['push', 'r1:b1', 'E'], ['unlock', 'r1:B1'], ['open', 'r2:c1']] }))).errors).toEqual([]);
+    for (const [solution, n, what] of [[[['open', 'r1:K1'], ['unlock', 'r1:B1']], 2, 'unlock r1:B1'], [[['push', 'r1:b1', 'E'], ['unlock', 'r1:B1']], 2, 'unlock r1:B1']]) expect(solve(compile(d({ solution }))).errors).toEqual([`fx_bar: solution step ${n} (${what}) is not legal here`]);
+  });
+
+  // the crystal lights the lantern that opens the bud to the wheel and the chest; the wheel puts it out
+  const FLIP = (o = {}, ents = {}) => dungeon('fx_flip', ['#########', '#@.l.#..#', '#.s..g.s#', '#....#.c#', '###X#####'], [['r1', [0, 0, 6, 5]], ['r2', [5, 0, 4, 5]]], { legend: { g: 'glowbud' },
+    entities: { 'r1:s1': { lights: ['r1:l1'] }, 'r1:g1': { lit: ['r1:l1'] }, 'r2:s1': { flip: 'fx.wheel' }, ...ents }, flip: { shut: ['r1:l1', 'r1:g1'] }, ...o });
+  test('the flip shuts what it names once, the entities it changes are as `then` says, and the condition `flip` holds from it on', () => {
+    const c = compile(FLIP({ flip: { shut: ['r1:l1', 'r1:g1'], then: { 'r1:l1': { dry: true } }, cues: { r1: 'x' } } }));
+    expect(c.flip).toEqual({ ent: 'r2:s1', flag: 'fx.wheel', shut: ['r1:l1', 'r1:g1'], then: { 'r1:l1': { dry: true } }, cues: { r1: 'x' } });
+    expect([now(c.ents['r1:l1'], false).dry, now(c.ents['r1:l1'], true).dry, now(c.ents['r1:s1'], true) === c.ents['r1:s1']]).toEqual([undefined, true, true]);
+    const steps = [['hit', 'r1:s1'], ['goto', 'r2:c1'], ['hit', 'r2:s1']], { trace, bad, M } = replay(c, steps), v = trace.map((t) => M.view(t.f, t.bl));
+    expect([bad, v.map((x) => [x.lit['r1:l1'], x.doors['r1:g1'], x.flip])]).toEqual([-1, [[true, true, false], [true, true, false], [false, false, true]]]);
+    expect(replay(c, [...steps, ['hit', 'r2:s1']]).bad).toBe(3);   // it turns once
+    expect([doorOpen('flip', { flip: () => true }), doorOpen('flip', { flip: () => false }), doorOpen('flip', {})]).toEqual([true, false, false]);
+  });
+  test('a flip that shuts Pip in is a soft-lock, whenever he hits it; one he can undo is not', () => {
+    expect(solve(compile(FLIP())).errors).toEqual(['fx_flip: after r2:s1 hit, r1:X1 (3,4) can no longer be reached']);   // the crystal is on the other side
+    expect(solve(compile(FLIP({ needsOnEntry: ['lantern'] }))).errors).toEqual([]);   // he kindles the bud from where he stands
+    expect(solve(compile(FLIP({ needsOnEntry: ['lantern'], flip: { shut: ['r1:l1', 'r1:g1'], then: { 'r1:g1': { lampsOnly: true } } } }))).errors[0]).toContain('after r2:s1 hit');
+  });
+  test('early: what he left behind when he flipped as soon as he could must still be there for him after', () => {
+    // a chest behind a crystal's door that the flip shuts for good: he who opened it first never notices
+    const d = (solution) => dungeon('fx_early', ['#######', '#@l.s.#', '#.s...#', '###g###', '#..c..#', '###X###'], [['r1', [0, 0, 7, 4]], ['r2', [0, 3, 7, 3]]], { legend: { g: 'glowbud' }, solution,
+      entities: { 'r1:s1': { flip: 'fx.wheel' }, 'r1:s2': { lights: ['r1:l1'] }, 'r1:g1': { lit: ['r1:l1'] }, 'r2:X1': {} }, flip: { shut: ['r1:l1', 'r1:g1'], then: { 'r1:s2': { lights: [] } } } });
+    expect(solve(compile(d([['hit', 'r1:s2'], ['open', 'r2:c1'], ['hit', 'r1:s1']]))).errors.join()).toMatch(/fx_early: after r1:s1 hit, r2:(X1|c1) .* can no longer be reached/);
+  });
+  test('faults: a second flip, a flip on no switch, unknown names, a door left out that listens to a lantern it puts out', () => {
+    expect(why(FLIP({}, { 'r1:s1': { flip: 'two' } }))).toContain('fx_flip: r2:s1 is a second flip (one a dungeon)');
+    expect(why(FLIP({}, { 'r2:s1': {}, 'r1:l1': { flip: 'fx' } }))).toContain('r1:l1 has a flip but is no switch s');
+    expect(why(FLIP({}, { 'r2:s1': {} }))).toBe('fx_flip: no switch has a flip');
+    expect(why(FLIP({ flip: { shut: ['r1:l1'] } }))).toBe('fx_flip: the flip puts out r1:l1, which r1:g1 listens to: name it in shut too');
+    expect(why(FLIP({ flip: { shut: ['r1:l9'], then: { 'r1:s9': {} }, cues: { r9: 'x' } } }))).toBe("fx_flip: the flip shuts r1:l9, which is no lantern, door, hatch, switch or bridge\nfx_flip: the flip changes unknown r1:s9\nfx_flip: the flip's cue names unknown room r9");
+    expect(why(FLIP({ flip: { shut: ['r1:l1', 'r1:g1'], then: { 'r1:g1': { lit: ['r1:l7'] }, 'r1:s1': { lights: ['r1:l1'] } } } }))).toBe('fx_flip: after the flip r1:g1 names unknown r1:l7');
+    expect(why(FLIP({}, { 'r1:g1': { lampsOnly: true } }))).toContain('r1:g1 opens by its lanterns only (lampsOnly), but its lit list names none');
+  });
+
+  test('a block that stays never enters a doorway; one with a lever in its room is searched by itself, to the same end as in full', () => {
+    // two rooms with a block, a plate and a lever each: together 9 × 9 places and more
+    const d = (stays) => dungeon('fx_stay', ['#########', '#@..#...#', '#.b.O.b.#', '#..P#P..#', '#r..#..r#', '##X###D##', '#####..c#', '#########'],
+      [['r1', [0, 0, 5, 6]], ['r2', [4, 0, 5, 6]], ['r3', [4, 5, 5, 3]]], { entities: { 'r1:b1': { stays }, 'r2:b1': { stays }, 'r2:D1': { when: ['plate:r1:P1', 'plate:r2:P1'] } } });
+    const c = compile(d(true)), loose = compile(d(undefined)), door = c.ents['r1:O1'].t;
+    const quick = solve(c), full = solve(c, { exact: true }), out = solve(loose);
+    expect([quick.errors, full.errors]).toEqual([[], []]);
+    expect(quick.blocks).toEqual(full.blocks);
+    expect(quick.states * 4).toBeLessThan(full.states);
+    expect([quick.blocks['r1:b1'].includes(door), out.blocks['r1:b1'].includes(door)]).toEqual([false, true]);
+    // where a block does shut Pip off from something its place counts, though its room has a lever: here he cannot get to it any more
+    const cut = compile(dungeon('fx_cut', ['##########', '#@.....###', '#..b.#.r.#', '#....#...#', '######X###'], [['r1', [0, 0, 10, 5]]], { entities: { 'r1:b1': { stays: true } } }));
+    for (const o of [{}, { exact: true }]) expect(solve(cut, o).errors).toEqual(['fx_cut: after r1:b1 pushed E to (4,1), r1:X1 (6,4) can no longer be reached']);
+    // and here the block lies where the ledge he comes round to is jumped down from
+    const ledge = compile({ ...dungeon('fx_ledge', [], []), levels: { L1: { at: [0, 0], map: ['##########', '#@33..b..#', '#^3##....#', '#####^..r#', '######X###'] }, L2: { at: [12, 0], map: ['#####', '#^.^#', '#####'] } },
+      rooms: [{ id: 'r1', level: 'L1', box: [0, 0, 10, 5] }, { id: 'r2', level: 'L2', box: [0, 0, 5, 3] }], entities: { 'r1:b1': { stays: true }, 'r1:^2': { pair: 'r2:^1' }, 'r2:^1': { pair: 'r1:^2' }, 'r2:^2': { pair: 'r1:^1' }, 'r1:^1': { pair: 'r2:^2', when: 'flag:never' } } });
+    for (const o of [{}, { exact: true }]) expect(solve(ledge, { flags: [], ...o }).errors).toEqual(['fx_ledge: after r2:^2 taken, r1:X1 (6,4) can no longer be reached']);
+    // without its lever a corner is for ever, and still found
+    const lost = { ...d(true), levels: { L1: { at: [0, 0], base: 0, map: d(true).levels.L1.map.map((s) => s.replace('#r', '#.')) } } };
+    expect(solve(compile(lost)).errors.join()).toContain('(no reset lever in r1)');
   });
 });

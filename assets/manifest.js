@@ -180,6 +180,14 @@ window.ASSET_MANIFEST = {
     // int_pitplate: { src: 'assets/models/int_pitplate.glb', height: 0.06 },
     // int_heartwood: { src: 'assets/models/int_heartwood.glb', height: 2.2 },
     // int_root_lift: { src: 'assets/models/int_root_lift.glb', height: 3.2 },
+    // S-060b the annexes' shared pieces, and Under the Roots' flip prop (its ART BRIEF: docs/roadmap/steps/M05-M08.md S-060b): a hatch's root
+    // lid (its origin the hinge at its back edge, +z over the well), the steps up, a metre of floor pipe; the wheel's post and pipes, and
+    // its rim (its origin its hub: it turns)
+    // int_sealed_hatch: { src: 'assets/models/int_sealed_hatch.glb', height: 0.2 },
+    // int_stair_up: { src: 'assets/models/int_stair_up.glb', height: 3.2 },
+    // int_oil_pipe: { src: 'assets/models/int_oil_pipe.glb', height: 0.05 },
+    // int_wick_wheel: { src: 'assets/models/int_wick_wheel.glb', height: 1.2 },
+    // int_wick_rim: { src: 'assets/models/int_wick_rim.glb', height: 1.0 },
     // S-058 the Dimling (code-built in js/models.js enemyDef until a GLB from the ART BRIEF in docs/roadmap/steps/M05-M08.md
     // S-058 lands here; its node `wick`, with a material of its own, is what lights as it poofs, its node `tail` sways):
     // dimling: { src: 'assets/models/dimling.glb', height: 0.6 },

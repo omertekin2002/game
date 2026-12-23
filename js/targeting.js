@@ -267,7 +267,7 @@ export const TargetingMixin = {
       if (pick) { pick.ang = null; pick.dist = bd; }
     }
     if (!pick) { this._tgt = null; return null; }
-    if (cur && cur.o === pick.o) { copyCand(cur, pick); cur.lostAt = -1; if (LOCKS[cur.kind] || cur.kind === 'plaque' || cur.kind === 'kindle') this.labelTarget(cur); return cur; }   // a key picked up meanwhile: Look → Unlock
+    if (cur && cur.o === pick.o) { copyCand(cur, pick); cur.lostAt = -1; if (LOCKS[cur.kind] || cur.kind === 'plaque' || cur.kind === 'kindle' || cur.kind === 'stair') this.labelTarget(cur); return cur; }   // a key picked up meanwhile: Look → Unlock
     const t = copyCand({ o: null, kind: '', px: 0, py: 0, pz: 0, R: 0, range: 0, x: 0, y: 0, z: 0, h: 0, ang: 0, dist: 0, lostAt: -1, since: now, verb: '', name: '', label: '', key: '' }, pick);
     return (this._tgt = this.labelTarget(t));
   },
@@ -298,9 +298,10 @@ export const TargetingMixin = {
     else if (t.kind === 'gardenbell') { t.verb = 'Ring'; t.name = o.name; }
     else if (t.kind === 'harp') { t.verb = 'Play'; t.name = o.name; }
     else if (t.kind === 'gate') { const T = GATES[o.type]; t.verb = T.verb; t.name = hasText(T.name) ? text(T.name) : T.name; }   // 'Kindle · Glowbud door' (S-048)
-    else if (t.kind === 'kindle') { t.verb = hasAbility(this.S, 'lantern') ? VERB.kindle : 'Look'; t.name = text(o.name); }   // S-057, a dungeon's wall-lantern or glowbud door: 'Kindle · Lantern', without the Lantern 'Look · Lantern'
+    else if (t.kind === 'kindle') { t.verb = hasAbility(this.S, 'lantern') && !o.wont ? VERB.kindle : 'Look'; t.name = text(o.name); }   // S-057, a dungeon's wall-lantern or glowbud door: 'Kindle · Lantern', without the Lantern (S-060b: or one it cannot light) 'Look · Lantern'
+    else if (t.kind === 'stair') { t.verb = o.verb; t.name = o.name; }   // S-060b, a dungeon's stair (js/dungeon-mod.js): 'Enter · The Wick Room', a shut hatch 'Look · Root hatch'
     else if (LOCKS[t.kind]) {
-      const D = this.S && this.S.dungeons && this.S.dungeons[this.world.realm], has = t.kind === 'bigdoor' ? !!(D && D.bigKey === true) : !!(D && D.keys > 0);
+      const D = this.S && this.S.dungeons && this.S.dungeons[this.world.realm], has = t.kind === 'bigdoor' ? !!(D && D.bigKey === true) && !o.barred : !!(D && D.keys > 0);
       t.verb = has ? VERB[t.kind] : 'Look'; t.name = LOCKS[t.kind][has ? 0 : 1];
     }
     else if (t.kind === 'plaque') { const p = plaqueOf(this.S, o.land); t.verb = p ? p.verb : 'Look'; t.name = text('ui.nook.plaque.read'); }   // 'Look · Plaque', 'Read · Plaque' (S-056b)
