@@ -22,10 +22,11 @@ import { BenchCard } from './hud/bench-card.js';
 
 /** fade (s): each half of the fade onto the seat; up (s): getting up; turn (s): third person coming round behind him; eye (m):
  *  the first-person eye sits this much lower; edge (m): Pip sits this far in front of the bench's middle; tpYaw (rad): third person
- *  looks back at him from this far off straight ahead. pose: his body on the seat, the painted Pip's and the code-built one's:
+ *  looks back at him from this far off straight ahead; port (rad): on a portrait phone it also looks this much lower, and toward the
+ *  shoulder he sits off, so that he and the whole bench stand over the card at the screen's foot. pose: his body on the seat, the painted Pip's and the code-built one's:
  *  hip (m): what rests on the stone is this high on him; fwd (m): his middle from `edge`; lean (rad); arm: the sword arm's turn.
  *  The painted one's short legs are one piece with him, so he sits right on the edge and his boots hang down in front of it */
-export const SIT = { fade: 0.22, up: 0.35, turn: 0.7, eye: 0.3, edge: 0.3, tpYaw: 0.6,
+export const SIT = { fade: 0.22, up: 0.35, turn: 0.7, eye: 0.3, edge: 0.3, tpYaw: 0.6, port: [0.34, 0.33],
   pose: { painted: { hip: 0.11, fwd: 0.08, lean: -0.08, arm: [-0.9, 0, -0.25] }, built: { hip: 0.16, fwd: -0.14, lean: -0.1, arm: [-0.75, 0, 0], leg: -1.35 } } };
 /** the leaf-swirl fade, out and in (s) */
 export const TRAVEL_T = 1.0;
@@ -37,7 +38,10 @@ export default {
     game.travel = this;
     this.seat = null; this.going = null; this.turn = null; this.low = this.lift = 0;
     this.shift = { y: 0, z: 0 };   // how far his body is from its place on the ground: what hangs on him goes along (js/tools/lantern.js)
-    game.view.addPoseMod((M) => { M.eye.y -= SIT.eye * this.low; });
+    game.view.addPoseMod((M, v) => {
+      M.eye.y -= SIT.eye * this.low;
+      if (this.low && game.ui.lay === 'port') { const k = this.low * v.blend; M.pitch -= SIT.port[0] * k; M.yaw += SIT.port[1] * v.shoulderSide() * k; }
+    });
     game.view.addLookMod((L, view) => this.swing(L, view));
     game.events.on(EV.VIEW_MODE, () => this.viewed());
     this.card = game.ui.benchCard = new BenchCard(game.ui, (row) => this.go(row));

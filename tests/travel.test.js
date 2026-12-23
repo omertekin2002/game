@@ -4,8 +4,9 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { REALMS, generateRealm } from '../js/realms/index.js';
 import { freshState, loadSave } from '../js/save.js';
 import { matchFlag } from '../js/content/flags.js';
-import { BENCH_FRONT, TRAVEL_KINDS, benchFront, benchKey, benchLabel, canTravel, foundBenches, travelBlock, travelMenu, wakeBench, wakeKey } from '../js/travel.js';
+import { BENCH_FRONT, CHASE, TRAVEL_KINDS, benchFront, benchKey, benchLabel, canTravel, foundBenches, travelBlock, travelMenu, wakeBench, wakeKey } from '../js/travel.js';
 import { t } from '../js/text/index.js';
+import { actors as TA } from '../js/tune.js';
 
 const W = generateRealm('sandbox');
 const save = (o = {}) => ({ ...freshState(7151), ...o });
@@ -82,12 +83,9 @@ describe('travelMenu', () => {
 });
 
 describe('travelBlock / canTravel', () => {
-  /** a game with nothing going on, changed by o; near: an enemy within the scene runner's 24 m */
-  const game = (o = {}, near = false) => {
-    const g = { state: 'play', world: { realm: 'sandbox' }, fight: null, cutscene: null, trans: null, skyScene: null, ...o, ui: { dlg: null, shop: null, menu: null, ...o.ui }, player: { state: 'normal', grounded: true, frozen: false, glide: null, ...o.player } };
-    g.sceneCtx = ({ ignoreMenu } = {}) => ({ calm: !near && !(g.ui.menu && g.ui.menu !== ignoreMenu) });
-    return g;
-  };
+  /** a game with nothing going on, changed by o; enemies: [metres off, has it noticed Pip?, more] each */
+  const game = (o = {}, ...enemies) => ({ state: 'play', world: { realm: 'sandbox' }, fight: null, cutscene: null, trans: null, skyScene: null, ...o, ui: { dlg: null, shop: null, menu: null, ...o.ui },
+    player: { state: 'normal', grounded: true, frozen: false, glide: null, pos: { x: 3, z: 4 }, ...o.player }, enemies: enemies.map(([d, noticed = false, more], i) => ({ alive: true, noticed, pos: { x: 3 + Math.sin(i) * d, z: 4 + Math.cos(i) * d }, ...more })) });
   const ROWS = [
     ['free', {}, null], ['the map open', { ui: { menu: 'map' } }, null], ['on a bench', { ui: { menu: 'bench' }, player: { state: 'sit' } }, null],
     ['a fight won and winding down', { fight: { phase: 'won' } }, null],
@@ -100,9 +98,14 @@ describe('travelBlock / canTravel', () => {
     ['at home', { world: {} }, null], ['an unknown realm', { world: { realm: 'nowhere' } }, 'indoors'],
   ];
   for (const [name, o, why] of ROWS) test(`${name}: ${why || 'he can'}`, () => { expect(travelBlock(game(o))).toBe(why); expect(canTravel(game(o))).toBe(why === null); });
-  test('an enemy within 24 m: chased, the map open or not', () => {
-    expect(travelBlock(game({}, true))).toBe('chased');
-    expect(travelBlock(game({ ui: { menu: 'map' } }, true))).toBe('chased');
+  test('chased: a creature that has noticed Pip, or any right beside him, the map open or not; not one that minds its own business farther off', () => {
+    const why = (...e) => { const a = travelBlock(game({}, ...e)); expect(travelBlock(game({ ui: { menu: 'map' } }, ...e))).toBe(a); expect(travelBlock(game({ ui: { menu: 'bench' }, player: { state: 'sit' } }, ...e))).toBe(a); return a; };
+    expect([why([4]), why([9.9]), why([12, true]), why([23, true]), why([18], [20], [14, true])]).toEqual(Array(5).fill('chased'));
+    expect([why([10.5]), why([15], [16], [18], [21], [24]), why([25, true])]).toEqual([null, null, null]);
+    expect([why([5, true, { alive: false }]), why([5, true, { removed: true }])]).toEqual([null, null]);
+    const mimic = { ai: { hooks: { anchored: () => true } } };
+    expect([why([5, false, { roost: 3 }]), why([5, false, mimic]), why([5, true, mimic])]).toEqual([null, null, 'chased']);   // (asleep, or in disguise)
+    expect(CHASE.seen).toBeGreaterThan(TA.forget);   // (it gives up beyond that: js/entities.js)
   });
   test('every kind of realm is decided, and each reason has its line', () => {
     expect([...TRAVEL_KINDS].sort()).toEqual(['cavern', 'floating', 'overworld', 'sea', 'sky']);

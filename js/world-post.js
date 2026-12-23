@@ -25,6 +25,13 @@ export function solidShapesOf(it) {
   return out;
 }
 
+/** which of W.deco nobody sees: (d) => is it on the village's paving, or under a piece of the Lamplighter kit that stands on the ground?
+ *  Scenery draws none of them, and combat.js buildCuttables leaves them out too: no sword cuts, and no gem comes from, what is not there */
+export function decoCovered(W) {
+  const stones = ['waystones', 'beacons', 'ruins', 'curios', 'rootGates', 'portals', 'gates'].flatMap((k) => (W[k] || []).flatMap(solidShapesOf)).filter((c) => !c.s.over).map((c) => ({ x: c.x, z: c.z, r: c.r + 0.12 }));
+  return (d) => !!W.village?.paved(d.x, d.z, 0.12) || stones.some((q) => (d.x - q.x) ** 2 + (d.z - q.z) ** 2 < q.r * q.r);
+}
+
 /** append a collider for every post-pass item with `solid`: a circle, or a box turned by the item's `facing` (or `rot`). An
  *  item with `solid.h` gets that height above the highest ground under its edge (a ring on a slope is as tall on its uphill
  *  side), a box above its own y, where its model stands; without h its kind's height. A part with `over` starts that high above

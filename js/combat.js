@@ -36,6 +36,7 @@ import { REALMS } from './realms/index.js';
 import { ENTRANCE_KINDS } from './realms/place.js';
 import { t as text } from './text/index.js';
 import { wakeBench, benchFront, benchNum } from './travel.js';
+import { decoCovered } from './world-post.js';
 import { paramsOf } from './ai/index.js';
 
 const _v = new THREE.Vector3(), _q = new THREE.Vector3(), _hb = {}, _aim = {}, _probe = {}, _kd = { x: 0, z: 0 }, _near = [], _cuts = [];
@@ -190,7 +191,8 @@ export const CombatMixin = {
       if (!a) this.cutHash.set(key, (a = []));
       a.push(o);
     };
-    for (const d of W.deco) if (d.type === 'tallgrass') add(d, 'grass');
+    const covered = decoCovered(W);   // (what Scenery does not draw)
+    for (const d of W.deco) if (d.type === 'tallgrass' && !covered(d)) add(d, 'grass');
     for (const p of W.props) {
       if (p.removed) continue;
       if (p.type === 'bush') add(p, 'bush');

@@ -513,7 +513,7 @@ path), the Peaks (over the river), on the Shores (over the sea) and in the Meado
 hearts fill (the potions stay as they are) and the game saves. The first time "✿ Bench found" and a soft chime, and the spiral fills
 with light from its middle out; a found bench glows from then on. From the seat, or from the map
 anywhere outdoors in the same land, he can go to any bench he has found there, and to the Great Tree (another land: its jetty):
-one second of drifting leaves. Not while something is chasing him, not from indoors, not mid-hop. On the other lands the last bench
+one second of drifting leaves. Not while something is chasing him (a creature that has noticed him, or one right beside him; those that potter about farther off do not matter), not from indoors, not mid-hop. On the other lands the last bench
 he sat on is also where he wakes up when he gets dizzy; at home that is always the Great Tree.
 
 **Lamplighter beacons** (S-082a; built, only in the test realm until the isles have them). An eight-sided brass cage with round smoky

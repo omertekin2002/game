@@ -2372,7 +2372,9 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     pooled light of a lit beacon is held only from dusk to dawn (or indoors): by day it lights nothing one can see, and it would
     keep the whole pool in every shader. By day the glow is a fifth of its strength, at night 55 %, so that the cage stays readable
     inside it. The lit panes are drawn in the lamp's own colours, not at emissive 2.2 through the tone mapping, which made them white. The
-    jetty lamp's little beacon has simpler glass (258 triangles with the post) and comes on at dusk by itself.
+    jetty lamp's little beacon has simpler glass (258 triangles with the post) and comes on at dusk by itself. The glow fades to nothing at
+    the ground, or the ground would cut it off in a line. A kindling waits under a menu, as the rest of the world does. On a portrait phone the
+    seated camera looks lower, so that Pip and the whole bench, its Spiral filling, stand over the card.
 33. **The rest of the kit as built** (2026-12-23, S-082b). *The pillar* is stretched to its three heights, so it stays 0.7 m across, and has a
     flat strip in front: the Spiral lies on it at 1 m, whole, on the lowest one too. *The ruins* carry the Spiral on the pillar and the ring
     only: the arch and the lamp-stand lead nowhere. *The root-gate's door* is in the end that points away from home and faces that way, as

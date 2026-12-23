@@ -275,6 +275,7 @@ export class UI {
     this.markersDirty = true;
     this.promptSized = false;                   // the pill's size is measured again at the new scale (placePrompt)
     if (this.settingsCard && this.settingsCard.open) this.settingsCard.cue();
+    if (this.menu === 'map' && this.mapTab === 'land') { this.mapCard.fit(); this.placeBar(); }   // (a phone turned with the map open)
     if (G.input && G.input.layoutTouch) G.input.layoutTouch();
   }
   /** the top row on a desktop layout: hearts (one row of up to 10) at the left, the compass centred, the minimap at the
@@ -718,17 +719,28 @@ export class UI {
       this.chart.open({ S, realms: REALMS, here: chartHere(this.W.realm || 'home', REALMS) });
       const c = this.chart.view.caption;
       this.chartLine(c ? text(c) : null);
-    } else { this.chart.close(); this.mapCard.fit(); }
+    } else { this.chart.close(); this.mapCard.fit(); this.placeBar(); }
     $('.mhead h2', this.mapEl).textContent = world ? text(this.chart.view.title) : this.landTitle;
     $('.mhint', this.mapEl).innerHTML = fmtKeys(text(`ui.map.hint.${tab}.${dev}`) + (!world && known && dev !== 'touch' ? ' · ' + text('ui.map.hint.chart.' + dev) : ''), { html: true });
     if (!quiet) uiSfx('uiTab');
   }
-  /** the bar over This land's map while a found bench is chosen: its name, Travel, or why not now */
-  mapBar() {
-    const b = this.mapCard.sel, bar = $('.mbar', this.mapEl), why = b && travelBlock(G.game);
+  /** where that bar goes, settled as the map shows: over its foot, else over its head, else off it (over the legend), so that it lies
+   *  on no bench found here, the chosen one or another: a player who changes his mind taps the next one (S-082a) */
+  placeBar() {
+    const c = this.mapCard, L = c.ctx.benches, bar = $('.mbar', this.mapEl), y = L.map((b) => c.cw / 2 + b.z * c.sc), R = 16;   // (R: a bench's touch, as MapCard.benchAt)
+    bar.classList.remove('hidden', 'top', 'under');
+    const h = Math.max(0, ...L.map((b) => { this.mapBar(b); return bar.offsetHeight; })) + 8;   // (its tallest, 8 px in from the edge)
+    const top = y.some((q) => q + R > c.cw - h), under = top && y.some((q) => q - R < h);
+    bar.classList.toggle('top', top && !under);
+    bar.classList.toggle('under', under);
+    bar.parentNode.classList.toggle('open', under);
+    this.mapBar();
+  }
+  /** the bar on This land's map while a found bench is chosen: its name, Travel, or why not now */
+  mapBar(b = this.mapCard.sel) {
+    const bar = $('.mbar', this.mapEl), why = b && travelBlock(G.game);
     bar.classList.toggle('hidden', !b);
     if (!b) return;
-    bar.classList.toggle('top', this.mapCard.low(b));
     $('b', bar).textContent = b.name;
     $('button', bar).innerHTML = fmtKeys(text(deviceKind() === 'pad' ? 'ui.travel.go.pad' : 'ui.travel.go'), { html: true });
     $('button', bar).disabled = !!why;

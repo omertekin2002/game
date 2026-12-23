@@ -390,8 +390,6 @@ export class MapCard {
     return best;
   }
   select(b) { if (b === this.sel) return; this.sel = b; this.onSelect && this.onSelect(b); }
-  /** is bench b in the lowest third of the map (its bar goes to the top)? */
-  low(b) { return b.z * this.sc > this.cw / 6; }
   /** a click, a tap or a confirm at (x, z): it chooses the bench there, else moves the marker */
   at(x, z) {
     const b = this.benchAt(x, z);

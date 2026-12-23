@@ -1916,6 +1916,10 @@ CANON left these open; this file decides them. A later writer who needs a differ
     `atlas-far.md`: painted from the start, in the clear and unlabelled, and a node of the chart only once Pip can climb to it. *The bench and root-gate
     icons* stand right and left of a node (`S.travel` `bench:<land>:*`, `gate:<land>`; S-182 writes the second). *The hints* name the tab keys
     as {tabPrev} / {tabNext} on the keyboard too; Q and E work beside them.
+    *Chased* (2026-12-23, S-082a) is not S-080's "the scene runner's `calm` test fails (an enemy within 24 m)": the spawner keeps up to seven
+    creatures 16-30 m round Pip everywhere outside the village, so four of home's five benches refused nearly every trip (38 of 40 sits,
+    measured) with nothing after him. It is a fight, a creature that has noticed him (up to the same 24 m), or any awake within 10 m. Scenes keep `calm`.
+    *The map's bar* goes where it hides no found bench (its foot, its head, or off it over the legend).
 39. **Keepsakes of every land** (2026-12-23, S-082b). *N in "Secret found n/N"* counts home's four, the keepsakes of each land that is no
     longer `hidden` and of the land Pip is in: a hidden land's four must not turn home's 1/4 into 1/8 before anybody can go there. *The
     shimmer* is a cue, once an approach at the twinkle's 6 m; home's four keep the silence they shipped with. *Digby's thank-you* for "what

@@ -795,7 +795,9 @@ export function propModel(type) {
   if (cache[type]) return cache[type];
   const f = PROP_BUILDERS[type];
   if (!f) return null;
-  return (cache[type] = paintedPart(type) || f());
+  const painted = paintedPart(type);
+  // (a painted piece of the Lamplighter kit keeps the proxy its builder made, outline range and all: none is fitted to a few instances)
+  return (cache[type] = !painted ? f() : LAMPLIGHTER.includes(type) ? { ...painted, lod: f().lod } : painted);
 }
 
 // ---------------------------------------------------------------- village buildings

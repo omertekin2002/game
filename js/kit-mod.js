@@ -2,12 +2,12 @@
 // are prop types (js/props-kit.js, drawn by Scenery.buildKit); this adds the benches' Spirals and the beacons' glass and light.
 //  W.waystones: a bench's gold Spiral. Dull until Pip has found the bench (S.travel['bench:<realm>:b<n>']), then lamplit (INLAY.lit) with
 //    a small glow. The first Sit (EV.BENCH, first) fills it from the centre outward over INLAY.fill s, once the player can see
-//    it: in first person he sits with his back to it, so it waits until he looks round.
+//    it: in first person he sits with his back to it, so it waits until he looks round; under the seated card it waits too.
 //  W.beacons: [{ id, kind: 'beacon' | 'lamp', x, z, y?, rot?, s?, lit?, needs? }], beacons and jetty lamps. y: where it stands when that is
 //    not the ground; lit: true, false (default) or 'night' (a lamp that comes on at dusk); needs: a condition (js/cond.js) without
 //    which it is neither drawn nor solid. A land's step drives one through
 //    game.kit.beacon(id).setLit(on, animate): animate lights the panes one by one, clockwise, over KINDLE.panes s, then the glow
-//    blooms over KINDLE.bloom s. Nothing here is saved: the step that owns a beacon sets it from its flag (its record's `lit` is
+//    blooms over KINDLE.bloom s, in the world's time: it waits under a menu. Nothing here is saved: the step that owns a beacon sets it from its flag (its record's `lit` is
 //    how a new world or session starts it).
 //  One pooled light at most (sky.reserveLight): the nearest lit one's, while Pip is within LIGHT.near m of it and it is dark enough to
 //    show (from dusk on, or indoors): held by day too it would keep all four lights of the pool in every shader for nothing.
@@ -156,8 +156,8 @@ function litMat() {
   m.uniforms.uTime = U.uTime;   // (the shared one, not a copy)
   return m;
 }
-/** round glows that face the camera, one a slot: aGlow = (strength, the height it stands on: it fades out above the ground
- *  instead of being cut off by it) */
+/** round glows that face the camera, one a slot: aGlow = (strength, the height of the ground under it: it fades to nothing there,
+ *  instead of being cut off by it in a line) */
 function glowMat() {
   const map = { value: Assets.billboards.fx_beacon_glow || canvasTex(glowCanvas()) };
   Assets.onTex((k, t) => { if (k === 'fx_beacon_glow' && t) map.value = t; });
@@ -172,7 +172,7 @@ function glowMat() {
         vec2 q = position.xy * s;
         mv.xy += q; mv.z += 0.1 * s;   // a little before the thing it lies round
         vUv = uv;
-        vUp = (c.y + viewMatrix[1][0] * q.x + viewMatrix[1][1] * q.y - aGlow.y) / (0.16 * s) + 0.3;
+        vUp = (c.y + viewMatrix[1][0] * q.x + viewMatrix[1][1] * q.y + viewMatrix[1][2] * 0.1 * s - aGlow.y) / (0.12 * s);   // (how high this corner really is)
         vA = aGlow.x * smoothstep(0.15 * s, 0.6 * s, -mv.z) * (1.0 - 0.7 * smoothstep(120.0, 280.0, -mv.z));   // no fog bank round the eye
         gl_Position = projectionMatrix * mv;
       }`,
@@ -370,11 +370,21 @@ export default {
   },
   sees(x, y, z, r) { _ball.center.set(x, y, z); _ball.radius = r; return this.game.frustum.intersectsSphere(_ball); },
 
+  /** does the seated card lie over the point (x, y, z)? (on a portrait phone it takes the foot of the screen) */
+  behindCard(x, y, z) {
+    const { ui, camera } = this.game;
+    if (ui.menu !== 'bench') return false;
+    const r = ui.benchCard.card.getBoundingClientRect(), u = (_p.set(x, y, z).project(camera).x * 0.5 + 0.5) * innerWidth, v = (0.5 - _p.y * 0.5) * innerHeight;
+    return u > r.left && u < r.right && v > r.top && v < r.bottom;
+  },
+
   /** each frame, the camera placed: what can be seen of them is packed into the meshes */
   afterCamera(alpha, dt) {
     const g = this.game, S = g.S, e = g.camera.position, v = g.camera.matrixWorld.elements, night = U.uNight.value, all = this.all;
     if (!this.benches.length && !this.beacons.length && !this.pieces.length) { for (const m of all) m.visible = false; return; }
-    this.t += dt;
+    // the beacons, the doors and the breathing wait with the world; a bench's fill does not: it plays behind the bench's own card
+    const wdt = g.clock.hold || g.ui.menu || g.ui.shop ? 0 : dt;
+    this.t += wdt;
     for (const m of all) m.count = 0;
     for (const q of this.benches) {
       const b = q.b, x = b.x + Math.sin(b.facing) * BENCH.back, z = b.z + Math.cos(b.facing) * BENCH.back, y = b.y + BENCH.eye, d = Math.hypot(x - e.x, z - e.z);
@@ -382,20 +392,21 @@ export default {
       if (!(S && S.travel && S.travel[q.key] === true)) { q.fill = 0; q.t = null; } else if (q.t === null) q.fill = 1;
       else {   // just found: it fills once the player looks at it
         const ahead = -((x - e.x) * v[8] + (y - e.y) * v[9] + (z - e.z) * v[10]);   // (seated, he has the slab at his back)
-        if (seen && ahead > 0.4 && d < INLAY.see && !(g.trans && g.trans.phase !== 'in')) q.t += dt;
+        if (seen && ahead > 0.4 && d < INLAY.see && !(g.trans && g.trans.phase !== 'in') && !this.behindCard(x, y, z)) q.t += dt;
         q.fill = clamp((q.t - INLAY.wait) / INLAY.fill, 0, 1);
         if (q.fill >= 1) q.t = null;
       }
       if (!seen) continue;
-      this.put(this.inlay, b.x, b.y, b.z, b.facing, near, q.fill, INLAY.lit);
+      const k = 1 - near;   // (it shrinks into its own middle, up in the hole, not down to the bench's foot)
+      this.put(this.inlay, b.x + (x - b.x) * k, b.y + BENCH.eye * k, b.z + (z - b.z) * k, b.facing, near, q.fill, INLAY.lit);
       if (q.fill > 0) this.put(this.glows, x, y, z, 0, INLAY.glow * (1 + 0.6 * night), q.fill * lerp(0.2, 0.4, night) * near, y - 9);
     }
-    if (this.pieces.length) this.drawPieces(S, e, dt, night);
+    if (this.pieces.length) this.drawPieces(S, e, wdt, night);
     const pip = g.player.pos;
     let best = null, bd = LIGHT.near + (this.light ? 2 : 0);
     for (const b of this.beacons) {
       if (b.rec.needs && this.stand(b, !!S && condTest(S, b.rec.needs, NOCTX)) === false) continue;
-      b.update(dt, night);
+      b.update(wdt, night);
       const r = b.rec, s = r.s, k = s * (b.small ? JETTY_LAMP.s : 1), y = r.y + (b.small ? JETTY_LAMP.glass : BEACON.glass) * s;
       const breath = 1 + GLOW.breath * Math.sin((this.t / GLOW.period) * TAU);
       if (this.sees(r.x, y, r.z, 0.7 * s)) this.put(this.panes[b.small ? 1 : 0], r.x, r.y, r.z, r.rot, s, b.lit);

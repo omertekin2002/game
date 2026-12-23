@@ -9,7 +9,7 @@ import { WorldCollide, shapeDist, TERRAIN_BASE, CellGrid } from './world-collide
 import { SIZE, KIT_SOLID, PIECE_SOLID, BENCH_FRONT } from './world-const.js';   // SIZE: the home island's grid size: the default when no dims.size is given
 import { HOUSE_DRESSING, LANDMARK_R, PARADE_PAPER, LIGHTHOUSE } from './props.js';
 import { HOME_PORTALS, ROOT_DOOR, PORTAL_R, BACK_D } from './content/portals.js';
-import { HOME_BENCHES, JETTY, BENCH_LEVEL } from './content/benches.js';
+import { HOME_BENCHES, JETTY, BENCH_LEVEL, BENCH_VIEW } from './content/benches.js';
 import { solidShapesOf } from './world-post.js';
 import { sledRoute, sledSides, gateAt, GATES, LEN as SLED_LEN } from './sled/route.js';
 import { SLED, makeRun, placeAt, careful } from './sled/ride.js';
@@ -2221,7 +2221,8 @@ export class World {
    *  box), W.walk / W.reach put back. Each is postNear() its row's point, in its own region, and turned to its row's view, where:
    *  the default rule holds (postOk); both its ends too are ≥ 1 m from solids and colliders; the ground under it is level to
    *  BENCH_LEVEL; ahead of it, where Pip stands up (BENCH_FRONT) and out to 2.6 m, is open, walkable and reached; ≥ 2 m
-   *  from every earlier pass item, portal and arrival spawn and 1 m off the sled run's snow. b1 stands on
+   *  from every earlier pass item, portal and arrival spawn and 1 m off the sled run's snow; a row with an `open` view has
+   *  no tree and nothing tall in the middle of it (BENCH_VIEW). b1 stands on
    *  Shellby's side of the z = 9 test line ("beside Shellby's spot by the altar"), its whole box 1.2 m off it. (It runs after placeCourses, which shipped first; a pass that comes later, Nell's Jetty
    *  of row 5 among them, goes before this one and joins `earlier`.) */
   placeBenches() {
@@ -2245,6 +2246,15 @@ export class World {
     const box = { shape: 'obb', x: 0, z: 0, hx: S.hx, hz: S.hz, rot: 0 }, at = (d, u) => [box.x + Math.sin(box.rot) * d + Math.cos(box.rot) * u, box.z + Math.cos(box.rot) * d - Math.sin(box.rot) * u];
     const corners = [[S.hz, S.hx], [S.hz, -S.hx], [-S.hz, S.hx], [-S.hz, -S.hx]];
     const roomy = (x, z, m) => !this.solidNear(x, z, m) && !this.collidersSome(x, z, m, (c) => shapeDist(c, x, z) < m);
+    /** nothing tall in the middle of the view from (x, z) to v (BENCH_VIEW), as far as v itself */
+    const clear = (x, z, v) => {
+      const V = BENCH_VIEW, y = this.hAt(x, z), d = len2(v.x - x, v.z - z), end = Math.min(V.far, d - (v.prop ? v.prop.r + V.side : 0));
+      for (let t = 0.5; t <= end; t += 0.5) {
+        const a = x + ((v.x - x) / d) * t, b = z + ((v.z - z) / d) * t;
+        if (this.collidersSome(a, b, V.crown, (c) => c.y1 - y > V.tall && shapeDist(c, a, b) < (/^tree_/.test(c.kind) ? V.crown : V.side))) return false;
+      }
+      return true;
+    };
     for (const B of HOME_BENCHES) {
       const near = Array.isArray(B.near) ? B.near : points[B.near];
       if (!near) continue;
@@ -2256,7 +2266,8 @@ export class World {
         const foot = corners.map(([d, u]) => at(d, u)), h = foot.map(([a, b]) => this.hAt(a, b));
         if (Math.max(...h) - Math.min(...h) > BENCH_LEVEL || (B.id === 'b1' && foot.some(([, b]) => b > 9 - 1.2))) return false;
         if (![S.hx, -S.hx].every((u) => roomy(...at(0, u), 1))) return false;
-        return [BENCH_FRONT, 1.9, 2.6].every((d) => { const [a, b] = at(d, 0); return this.walkable(a, b) && this.hAt(a, b) > 0.3 && this.isReached(reach, a, b, false) && roomy(a, b, 0.6); });
+        if (![BENCH_FRONT, 1.9, 2.6].every((d) => { const [a, b] = at(d, 0); return this.walkable(a, b) && this.hAt(a, b) > 0.3 && this.isReached(reach, a, b, false) && roomy(a, b, 0.6); })) return false;
+        return !B.open || clear(x, z, views[B.faces](x, z));
       };
       const p = this.postNear(R, near[0], near[1], B.r[0], B.r[1], ok);
       if (p) out.push({ id: B.id, name: B.name, region: B.region, x: p.x, y: r3(this.hAt(p.x, p.z)), z: p.z, facing: turn(p.x, p.z), solid: { ...S } });

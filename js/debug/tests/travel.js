@@ -7,7 +7,8 @@
 //           Travel; refused with its line while an enemy is near; the tabs by Q / E, LB / RB, click and tap; the sketch, the
 //           chart, and what is drawn on them (pixels: the painting, the fog, the ring, the benches); every key of the card's hints is
 //           a key cap, none twice; nothing left behind by a session's end. S-082a: each of home's benches; what a
-//           bench is to walk round and look at; its Spiral filling when it is found; the beacon dark, kindled and lit, its one light.
+//           bench is to walk round and look at; its Spiral filling when it is found, from the middle out (pixels); the beacon dark, kindled
+//           and lit, its one light, its glow at the ground (pixels); what is about while he travels.
 //           S-082b: a curio looked at and read; a keepsake of another land; the root-gate opened, sealed and walked under; the Hollow
 //           door's prompt and lamp, a log niche, the star door by day and by night.
 //   travel-layout  hud.audit() with the seated card, a bench chosen on the map and the chart open, at this viewport (heavy: CI
@@ -72,6 +73,18 @@ function onStone(t, b) {
   each(pl.arm, (y, f, d) => { if (d > 0) out.fist++; });
   return out;
 }
+/** draw a frame → (x, y, z) → the brightness (0-255) of the few pixels round that point of the world */
+function drawn(t) {
+  const cam = t.game.camera, el = t.game.renderer.domElement, c = document.createElement('canvas'), v = t.pl.pos.clone();
+  t.frames(1, { draw: true });
+  c.width = el.width; c.height = el.height;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(el, 0, 0);
+  const lum = (px, py, w, h) => { const d = x.getImageData(Math.round(px - w / 2), Math.round(py - h / 2), w, h).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; return n / (d.length / 4); };
+  return { lum, px: (a, b, q) => { v.set(a, b, q).project(cam); return [((v.x + 1) / 2) * el.width, ((1 - v.y) / 2) * el.height]; } };
+}
+/** the client point of bench b's marker on the open map */
+const markerAt = (ui, b) => { const c = ui.mapCard, r = c.cv.getBoundingClientRect(), k = r.width / c.cw; return [r.left + r.width / 2 + b.x * c.sc * k, r.top + r.height / 2 + b.z * c.sc * k]; };
 /** what the game said meanwhile */
 function heard(game, fn) {
   const out = [], toast = game.ui.toast;
@@ -83,8 +96,8 @@ const both = (S) => { S.travel['bench:sandbox:b1'] = S.travel['bench:sandbox:b2'
 function openMap(t) { t.press('map'); t.frames(2); return t.ui.mapCard; }
 /** a click on the map where bench b is drawn */
 function clickBench(ui, b) {
-  const c = ui.mapCard, r = c.cv.getBoundingClientRect(), k = r.width / c.cw;
-  c.cv.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: r.left + r.width / 2 + b.x * c.sc * k, clientY: r.top + r.height / 2 + b.z * c.sc * k }));
+  const [clientX, clientY] = markerAt(ui, b);
+  ui.mapCard.cv.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX, clientY }));
 }
 const bar = (ui) => ui.mapEl.querySelector('.mbar'), travelBtn = (ui) => ui.mapEl.querySelector('[data-travel]');
 const tabs = (ui) => [...ui.mapEl.querySelectorAll('.mtab')].map((b) => b.textContent + (b.classList.contains('on') ? '*' : '')).join(' · ');
@@ -336,6 +349,11 @@ export default function register(suite) {
       D.spawn('slime', 10, 0); t.frames(2);
       t.eq(line(), 'true,Not while something\'s chasing you.', 'an enemy 10 m away');
       t.ok(dist(pl.pos, { x: 0, z: 12 }) < 0.5, 'Pip stays');
+      t.clearEnemies(); D.spawn('slime', 16, 0); D.last.noticed = true; t.frames(2);
+      t.eq(line(), 'true,Not while something\'s chasing you.', 'one 16 m away that is after him');
+      D.last.noticed = false; openMap(t); clickBench(ui, b1); t.frames(1);
+      t.eq([travelBtn(ui).disabled, bar(ui).querySelector('small').textContent].join(), 'false,', 'the same one, minding its own business');
+      ui.closeMenu(true); t.frames(2);
       t.clearEnemies(); t.frames(1);
       await t.wait(130);   // (a press this soon after a card is the card's)
       t.press('jump'); t.frames(6);
@@ -559,6 +577,54 @@ export default function register(suite) {
       t.ok(dist(pl.pos, W.spawns.tree) < 0.3 && t.events(EV.REALM).length === swaps, 'and to the Great Tree, all without a realm swap', [pl.pos.x, pl.pos.z]);
       D.teleport(W.spawn.x, W.spawn.z, Math.PI, 0);
     }],
+    ['home, creatures about: out on the island there is nearly always one 15-24 m off, and he travels all the same; not with one after him', async (t) => {
+      const { game, ui, D } = t, S = game.S, W = game.world, T = game.travel;
+      for (const b of W.waystones) S.travel['bench:home:' + b.id] = true;
+      const rows = () => [...ui.benchCard.el.querySelectorAll('.brow:not(.here)')], about = () => game.enemies.filter((e) => e.alive && !e.removed && dist(e.pos, t.pl.pos) < 24);
+      for (const [i, b] of W.waystones.entries()) {
+        if (!i) continue;   // (the village has none)
+        t.clearEnemies(); D.teleport(benchFront(W, b).x, benchFront(W, b).z, b.facing, 0); t.frames(2);
+        for (const [d, a] of [[17, 40], [19, -70], [22, 150]]) D.spawn('slime', d, a);
+        game.spawnT = 0;    // (and the game's own come too)
+        sitDown(t, b);
+        t.ok(ui.menu === 'bench' && about().length >= 3 && !about().some((e) => e.noticed), b.id + ': (seated, creatures about, none of them roused)', about().map((e) => [e.type, dist(e.pos, t.pl.pos), e.noticed]));
+        t.ok(rows().length === 5 && rows().every((r) => !r.disabled) && ui.benchCard.no.textContent === '', b.id + ': every row is open', ui.benchCard.no.textContent);
+        if (i === 1) { rested(t); rows()[0].click(); t.frames(1); t.ok(T.going, b.id + ': and he goes'); arrived(t, W.waystones[0], 'past them'); continue; }
+        ui.closeMenu(true); till(t, () => t.pl.state === 'normal', 60); await t.wait(130);
+      }
+      // one that has seen him comes after him, and then it is refused
+      const b = W.waystones[1];
+      t.clearEnemies(); game.spawnT = 60; D.teleport(benchFront(W, b).x, benchFront(W, b).z, b.facing, 0); t.frames(2);
+      D.spawn('slime', 12, 40); till(t, () => D.last.noticed, 30); t.ok(D.last.noticed, '(it saw him)');
+      T.sit(b); till(t, () => ui.menu === 'bench', 60);
+      t.ok(rows().length === 5 && rows().every((r) => r.disabled) && /chasing/.test(ui.benchCard.no.textContent), 'chased: no row, and why', [ui.menu, ui.benchCard.no.textContent]);
+      ui.closeMenu(true); t.clearEnemies(); t.frames(40);
+    }],
+    ['home, third person: on each of the five benches he sits on the stone, whatever the ground before it', async (t) => {
+      const { game, ui, D } = t, W = game.world;
+      D.setView('tp', { instant: true });
+      try {
+        for (const b of W.waystones) {
+          t.clearEnemies(); game.spawnT = 60; sitDown(t, b); t.frames(2);
+          const on = onStone(t, b);
+          t.ok(ui.menu === 'bench' && on.base > BENCH.seat - 0.06 && on.base < BENCH.seat + 0.06 && on.deep < 0.045 && on.fist === 0, b.id + ': on it, not in it', on);
+          ui.closeMenu(true); t.frames(60);
+        }
+      } finally { D.setView('fp', { instant: true }); }
+    }],
+    ['a tuft under a bench is neither drawn nor there to cut; the one beside it is both', async (t) => {
+      const { game } = t, { W, b1 } = await sandbox(t), y = W.ground(b1.x, b1.z), tuft = (d, u) => ({ type: 'tallgrass', x: b1.x + Math.sin(b1.facing) * d + Math.cos(b1.facing) * u, y, z: b1.z + Math.cos(b1.facing) * d - Math.sin(b1.facing) * u, s: 1, rot: 0 });
+      const under = tuft(0.1, 0.6), beside = tuft(1.6, 0.6);
+      W.deco.push(under, beside);
+      try {
+        t.G.debug.world.rebuild(); t.frames(2);
+        const cut = game.nearCuttables(b1.x, b1.z, 6);
+        t.eq([!!under._inst, cut.includes(under)].join(), 'false,false', 'under the bench');
+        t.eq([!!beside._inst, cut.includes(beside)].join(), 'true,true', 'beside it');
+      } finally { W.deco.splice(W.deco.indexOf(under), 2); t.G.debug.world.rebuild(); t.frames(2); }
+      const all = []; for (const a of game.cutHash.values()) all.push(...a);
+      t.eq(all.filter((o) => o.cutKind === 'grass' && !o._inst).length, 0, 'nothing in the cut list that is not drawn');
+    }],
     ['a bench is solid stone: Pip stops at it and slides along it, from every side, and his eye stays out of it', async (t) => {
       const { game, D, pl } = t, { W, b1 } = await sandbox(t), c = W.colliders.filter((q) => q.kind === 'bench');
       t.eq(c.length, 2, 'one collider each');
@@ -577,7 +643,7 @@ export default function register(suite) {
       t.ok(W.reach && !W.unreachable.length, 'nothing cut off');
       t.eq(game.scenery.layers.filter((L) => L.type === 'kit_bench').map((L) => [L.n, !!L.olP]).join(), '2,true', 'both in one layer, with its proxy');
     }],
-    ['the first Sit fills the Spiral with light, from the middle out, once the player sees it; after that it is simply lit; the chime is its own', async (t) => {
+    ['the first Sit fills the Spiral with light once the player sees it; after that it is simply lit; the chime is its own', async (t) => {
       const { game, D, ui } = t, { S, b1, b2 } = await sandbox(t), K = D.kit, fill = (id) => K.state().benches.find((b) => b.id === id).fill, sfx = [], A = t.G.audio, was = A && A.sfx;
       if (was) A.sfx = function (n, ...r) { sfx.push(n); return was.call(this, n, ...r); };
       try {
@@ -610,6 +676,40 @@ export default function register(suite) {
         t.eq([fill('b1'), fill('b2')].join(), '1,1', 'a realm away and back: both lit');
       } finally { if (was) A.sfx = was; }
     }],
+    ['the light in the Spiral runs from its middle outward (pixels); under the card it waits; far off it shrinks in its place', async (t) => {
+      const { game, D, ui } = t, { S, b1 } = await sandbox(t), K = game.kit, q = K.benches[0], tod = S.tod, s = Math.sin(b1.facing), c = Math.cos(b1.facing), eye = [b1.x + s * BENCH.back, b1.y + BENCH.eye, b1.z + c * BENCH.back];
+      const f = benchFront(game.world, b1), glow = K.glows.material;
+      try {
+        D.setTime(12); D.teleport(f.x + s * 0.3, f.z + c * 0.3, b1.facing + Math.PI, 0); D.lookAt(...eye); t.frames(5);
+        S.travel['bench:sandbox:b1'] = true; glow.visible = false;
+        /** the mean brightness of the card's inner and of its outer turns, `k` of the way through the fill */
+        const at = (k) => {
+          q.t = INLAY.wait + INLAY.fill * k - (k ? 1 / 60 : 1);
+          const d = drawn(t), z = BENCH.thick / 2 + 0.01;
+          return [[0.15, 0.4], [0.65, 0.9]].map(([a, b]) => { let n = 0, m = 0; for (let r = a; r <= b + 1e-9; r += 0.05) for (let i = 0; i < 32; i++) { const u = Math.cos(i * 0.196) * r * BENCH.card, v = Math.sin(i * 0.196) * r * BENCH.card; n += d.lum(...d.px(eye[0] + c * u + s * z, eye[1] + v, eye[2] - s * u + c * z), 2, 2); m++; } return n / m; });
+        };
+        const dull = at(0), half = at(0.5), full = at(0.999), gain = (a) => a.map((v, i) => +(v - dull[i]).toFixed(1)), H = gain(half), F = gain(full);
+        t.ok(H[0] > 8 && H[1] < H[0] * 0.25, 'half-way: the inner turns shine, the outer ones do not yet', [H, F]);
+        t.ok(F[1] > 8 && F[0] > 8, 'at the end both do', F);
+      } finally { glow.visible = true; S.tod = tod; }
+      // the card over it: it waits
+      delete S.travel['bench:sandbox:b1']; t.frames(2);
+      D.setView('tp', { instant: true });
+      const card = ui.benchCard.card, css = card.style.cssText, fill = () => D.kit.state().benches[0].fill;
+      try {
+        card.style.cssText = 'position: fixed; inset: 0; width: auto; max-width: none; margin: 0;';
+        sitDown(t, b1); t.frames(80); t.ok(ui.menu === 'bench' && K.behindCard(...eye), '(the card lies over the bench)'); t.eq(fill(), 0, 'not while the card hides it');
+        card.style.cssText = css; t.frames(20); const k = fill(); t.ok(k > 0 && k < 1, 'once it can be seen', k); t.frames(50); t.eq(fill(), 1, 'all of it');
+      } finally { card.style.cssText = css; ui.closeMenu(true); t.frames(60); D.setView('fp', { instant: true }); }
+      // 30-36 m off it goes, round its own middle: it never slides down through the seat
+      const m = new t.THREE.Matrix4(), v = new t.THREE.Vector3();
+      for (const d of [29, 31, 32, 33, 34, 35]) {
+        D.teleport(b1.x + s * d, b1.z + c * d, b1.facing + Math.PI, 0); D.lookAt(...eye); t.frames(3);
+        const n = K.inlay.count; if (n) K.inlay.getMatrixAt(0, m);
+        t.ok(n === 1 && v.set(0, BENCH.eye, BENCH.back).applyMatrix4(m).distanceTo(new t.THREE.Vector3(...eye)) < 0.01, d + ' m off: in the hole', [n, v.toArray(), eye]);
+      }
+      t.ok(m.getMaxScaleOnAxis() < 0.2, 'and all but gone at 35 m', m.getMaxScaleOnAxis());
+    }],
     ['the beacon: dark; kindled, its panes light one by one and the glow blooms; put out; one pooled light at most, only by night and within 40 m; nothing compiles', async (t) => {
       const { game, D } = t, { W } = await sandbox(t), K = D.kit, sky = game.sky, r = W.beacons[0], st = () => K.state().beacons[0], held = () => sky.lampHeld.filter((q) => q !== null).length;
       const tod = game.S.tod;
@@ -637,7 +737,20 @@ export default function register(suite) {
       K.beacon(true); t.frames(1); t.ok(st().lit >= h.lit - 0.5, 'lit again half-way: from there', [h.lit, st().lit]);
       t.frames(130);
       K.beacon(false, false); t.frames(2); t.eq([st().lit, held()].join(), '0,0', 'out at once, the light with it');
+      // under a menu it waits with the world, and goes on after it
+      K.beacon(true); t.frames(20); t.press('pause'); t.frames(1);
+      const p = [st().lit, st().glow].join(); t.eq(game.ui.menu, 'pause', '(the pause menu)'); t.frames(90); t.eq([st().lit, st().glow].join(), p, 'the kindling waits while the game is paused');
+      game.ui.closeMenu(true); t.frames(30); t.ok(st().lit > +p.split(',')[0] && st().lit < 8, 'and goes on from there', [p, st().lit]);
+      t.frames(100); await t.wait(130);
       t.eq(programs(), n0, 'and no shader was compiled for any of it');
+      // its glow ends on the ground without an edge: just over the grass at its foot there is next to nothing of it
+      K.beacon(true, false); D.teleport(r.x, r.z + 5.5, Math.PI, 0); D.lookAt(r.x, r.y + 0.4, r.z); t.frames(10);
+      const cam = game.camera.position, k = 0.6 / Math.hypot(cam.x - r.x, cam.z - r.z), glows = game.kit.glows.material;   // (the sprite stands 0.6 m nearer than its beacon)
+      const col = () => { const d = drawn(t), o = []; for (const y of [0.03, 0.06, 0.5, 0.7]) { let n = 0; for (const u of [-1.4, -1.2, -1, -0.8, 0.8, 1, 1.2, 1.4]) n += d.lum(...d.px(r.x + u, r.y + y, r.z + (cam.z - r.z) * k), 6, 1); o.push(n / 8); } return o; };
+      const lit1 = col(); glows.visible = false; const bare = col(); glows.visible = true;
+      const D1 = lit1.map((q, i) => +(q - bare[i]).toFixed(1));
+      t.ok(D1[2] > 6 && D1[3] > 6 && Math.max(D1[0], D1[1]) < 0.1 * Math.min(D1[2], D1[3]), 'its glow is gone where the ground begins', D1);
+      K.beacon(false, false); t.frames(2);
       // a realm swap with the light held gives it back
       K.beacon(true, false); t.frames(3); t.eq(held(), 1, '(held)');
       await D.realm('home'); t.frames(2);
@@ -820,6 +933,7 @@ export default function register(suite) {
         await t.nextFrame(); t.settle();
         const a = audit(); out.push([name, a.count, a.list]);
         for (const e of controls) {
+          if (e.classList.contains('brow')) e.scrollIntoView({ block: 'nearest' });   // (the seated card's list scrolls)
           const r = e.getBoundingClientRect();
           t.ok(r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && r.width > 0, `${name}: ${e.textContent.trim() || e.className} on the screen`, [r.left, r.top, r.right, r.bottom, innerWidth, innerHeight]);
           if (ui.menu === 'map') {   // (the title too is clear of the ✕, whatever its length)
@@ -839,9 +953,11 @@ export default function register(suite) {
         t.ok(pip.width < innerWidth * 0.5 || pip.height < innerHeight * 0.6, 'the card leaves the view clear', [pip.width, pip.height]);
         ui.closeMenu(true); t.frames(40);
         openMap(t);
+        /** the benches of list that a tap would not reach, for the bar over them */
+        const inCard = () => { const r = bar(ui).getBoundingClientRect(), c = ui.mapEl.querySelector('.card').getBoundingClientRect(); return r.top >= c.top && r.bottom <= c.bottom && r.left >= c.left && r.right <= c.right; };
+        const hidden = (list) => list.filter((q) => { const [x, y] = markerAt(ui, q); return [[0, 0], [0, -13], [0, 13], [-13, 0], [13, 0]].some(([a, b]) => document.elementFromPoint(x + a, y + b) !== ui.mapCard.cv); }).map((q) => q.id).join();
         for (const b of [b1, b2]) { clickBench(ui, b); t.frames(1); await look('map ' + b.id, [travelBtn(ui), ...ui.mapEl.querySelectorAll('.mtab, [data-close]')]); }
-        const br = bar(ui).getBoundingClientRect(), c = ui.mapCard, r = c.cv.getBoundingClientRect();
-        t.ok(br.top > r.top + r.height / 2 + b2.z * c.sc + 14 || br.bottom < r.top + r.height / 2 + b2.z * c.sc - 14, 'its bar is not over the bench');
+        t.eq(hidden([b1, b2]), '', 'its bar is over neither bench');
         ui.setMapTab('world'); t.frames(1);
         await look('sketch', ui.mapEl.querySelectorAll('.cchart, .ccap, .mtab, [data-close]'));
         t.near(ui.chart.cw / ui.chart.ch, 1.6, 0.01, 'the chart keeps its shape');
@@ -858,17 +974,31 @@ export default function register(suite) {
         t.eq(ui.benchCard.el.querySelectorAll('.brow').length, 6, 'home: five benches and the Tree');
         await look('seated at home', ui.benchCard.el.querySelectorAll('button'));
         const C = ui.benchCard.card.getBoundingClientRect(), up = ui.benchCard.el.querySelector('.bup').getBoundingClientRect();
-        t.ok(C.width < innerWidth * 0.5 || C.height < innerHeight * 0.75, 'and it leaves the view', [C.width, C.height]);
+        t.ok(C.width < innerWidth * 0.5 || C.height < innerHeight * 0.45, 'and it leaves the view', [C.width, C.height]);
         t.ok(up.bottom <= C.bottom + 1, 'its last button in it', [up.bottom, C.bottom]);
         ui.closeMenu(true); t.frames(40); t.clearEnemies();
         openMap(t);
-        for (const b of W.waystones) { clickBench(ui, b); t.frames(1); t.eq(ui.mapCard.sel && ui.mapCard.sel.id, b.id, 'the map: ' + b.name + ' can be chosen'); await look('home map ' + b.id, [travelBtn(ui)]); }
+        for (const b of W.waystones) { clickBench(ui, b); t.frames(1); t.eq(ui.mapCard.sel && ui.mapCard.sel.id, b.id, 'the map: ' + b.name + ' can be chosen'); await look('home map ' + b.id, [travelBtn(ui)]); t.eq(hidden(W.waystones), '', b.id + ' chosen: the bar lies on no bench'); t.ok(inCard(), b.id + ' chosen: all of the bar shows'); }
         ui.closeMenu(true); t.frames(1);
+        t.D.spawn('slime', 8, 180); t.D.last.noticed = true;   // (with its line the bar is at its tallest)
+        openMap(t);
+        for (const b of W.waystones) { clickBench(ui, b); t.frames(1); t.ok(/chasing/.test(bar(ui).textContent), b.id + ': refused'); await look('home map refused ' + b.id, [travelBtn(ui), bar(ui).querySelector('small')]); t.eq(hidden(W.waystones), '', b.id + ' refused: nor then'); t.ok(inCard(), b.id + ' refused: all of the bar shows'); }
+        ui.closeMenu(true); t.clearEnemies(); t.frames(1);
+        // third person, on every bench: he and the Spiral behind him can be seen beside the card, or over it
+        t.D.setView('tp', { instant: true });
+        for (const b of W.waystones) {
+          t.clearEnemies(); t.game.spawnT = 60; sitDown(t, b); t.frames(3); await t.nextFrame();
+          const V = new t.THREE.Vector3(), s = Math.sin(b.facing), c = Math.cos(b.facing), out1 = (y, u, d) => { const p = [b.x + c * u + s * d, b.y + y, b.z - s * u + c * d]; V.set(...p).project(t.game.camera); return t.game.kit.behindCard(...p) || Math.abs(V.x) > 1 || Math.abs(V.y) > 1; };
+          const gone = Object.entries({ Spiral: [BENCH.eye, 0, BENCH.back], 'its left end': [BENCH.seat, -0.9, 0], 'its right end': [BENCH.seat, 0.9, 0], head: [1.35, 0, 0.35], boots: [0.25, 0, 0.35] }).filter(([, p]) => out1(...p)).map(([k]) => k);
+          t.eq([ui.menu, gone.join()].join(' '), 'bench ', b.id + ', third person: he and his bench are in the picture');
+          ui.closeMenu(true); t.frames(60);
+        }
+        t.D.setView('fp', { instant: true });
         await sandbox(t); Object.assign(S.flags, { jettyOpen: true, ch7: true, ch8: true, ch13: true, ch14: true }); S.items.chart = 1;
         openMap(t); ui.setMapTab('world'); t.frames(1); await t.nextFrame();
         const L = ui.chart.labels;
         t.ok(L.length >= 7 && L.every((a, i) => L.every((q, j) => j <= i || Math.abs(a.x - q.x) >= a.w + q.w || Math.abs(a.y - q.y) >= a.h + q.h)), 'its names stand apart', L.map((q) => q.id));
-      } finally { input.setDevice(was); delete S.items.chart; for (const f of ['ch8', 'ch13', 'ch14', 'ch7', 'jettyOpen']) delete S.flags[f]; if (ui.menu) ui.closeMenu(true); t.frames(1); }
+      } finally { input.setDevice(was); t.D.setView('fp', { instant: true }); delete S.items.chart; for (const f of ['ch8', 'ch13', 'ch14', 'ch7', 'jettyOpen']) delete S.flags[f]; if (ui.menu) ui.closeMenu(true); t.frames(1); }
       const bad = out.filter((x) => x[1]);
       t.eq(JSON.stringify(bad), '[]', 'forbidden overlaps (' + innerWidth + '×' + innerHeight + ')');
     }],

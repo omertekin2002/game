@@ -5,7 +5,9 @@
 //    first Sit sets S.travel['bench:<realm>:b1'] for good; outside home every Sit makes it where Pip wakes when he gets dizzy
 //    in that land (flag wake:<realm> = its number).
 //  travelMenu(S, realm, W) → where a bench can take him: { id, label, x, z, facing } each, x / z where he arrives.
-//  travelBlock(game) → why he cannot travel now, or null: 'indoors', 'chased', 'air' or 'busy' (text ui.travel.no.<why>).
+//  travelBlock(game) → why he cannot travel now, or null: 'indoors', 'chased', 'air' or 'busy' (text ui.travel.no.<why>). Chased is a
+//    fight, a creature that has noticed him, or any this near (CHASE): one that dozes or potters about farther off is not after
+//    him, and out on the island there is nearly always one within the 24 m a scene wants to itself (S-082a).
 import { REALMS } from './realms/index.js';
 import { benchFront } from './realms/place.js';
 import { BENCH_FRONT } from './world-const.js';
@@ -17,6 +19,8 @@ export { BENCH_FRONT, benchFront };
 export const BENCH_TP_PITCH = -0.5;
 /** the realm kinds with a sky to travel under: not a dungeon, Hollow, house, variant or the Crown */
 export const TRAVEL_KINDS = new Set(['overworld', 'cavern', 'sea', 'floating', 'sky']);
+/** who is after Pip (m): near: any creature this close; seen: one that has noticed him, up to here (the scene runner's calm radius) */
+export const CHASE = { near: 10, seen: 24 };
 const BENCH_KEY = /^bench:([a-z_]+):b(\d+)$/;
 
 /** bench n of a realm in S.travel */
@@ -58,6 +62,11 @@ export function wakeBench(S, W) {
   return (n && (W.waystones || []).find((b) => benchNum(b.id) === n)) || null;
 }
 
+/** is a creature after Pip: has one noticed him, or is one right beside him? (a bat asleep on its root or a mimic playing the chest is after nobody) */
+export function chased(game) {
+  const p = game.player.pos, dozes = (e) => e.roost != null || !!(e.ai && e.ai.hooks.anchored(e));
+  return (game.enemies || []).some((e) => e.alive && !e.removed && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) <= (e.noticed ? CHASE.seen : dozes(e) ? 0 : CHASE.near));
+}
 /** why Pip cannot travel now, or null. The open map and the bench's own card do not count as a modal */
 export function travelBlock(game) {
   const W = game.world, R = REALMS[(W && W.realm) || 'home'], ui = game.ui, pl = game.player, f = game.fight;
@@ -66,6 +75,6 @@ export function travelBlock(game) {
   if (pl.grounded === false) return 'air';
   const menu = ui.menu === 'map' || ui.menu === 'bench' ? ui.menu : null;
   if (game.state !== 'play' || game.cutscene || game.trans || game.skyScene || ui.dlg || ui.shop || (ui.menu && !menu) || pl.frozen || pl.glide || (pl.state !== 'normal' && pl.state !== 'sit')) return 'busy';
-  return game.sceneCtx({ ignoreMenu: menu }).calm ? null : 'chased';   // what is left of the scene runner's test: an enemy within 24 m
+  return chased(game) ? 'chased' : null;
 }
 export const canTravel = (game) => travelBlock(game) === null;

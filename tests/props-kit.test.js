@@ -1,11 +1,12 @@
 // The Lamplighter kit's models and records (S-082a, S-082b; js/props-kit.js, js/kit-mod.js Beacon, js/realms/place.js dressKit): sizes and
 // triangle budgets of docs/roadmap/bible/atlas-isles.md#shared, the Spiral's turn, the kindling, a record made whole and its solids.
 import { describe, expect, test } from 'bun:test';
+import * as THREE from 'three';
 import { BEACON, BENCH, JETTY_LAMP, LOG_NICHE, PILLAR_H, ROOT_DOOR, SPIRALS, gateStarDoor, inlayGeo, kitBeacon, kitBench, kitHollowDoor, kitJettyLamp, kitLogNiche, kitRootgate, kitRootgatePlug,
   kitRuinArch, kitRuinLampstump, kitRuinPillar, kitRuinRing, litGeo, panesGeo, paneYaw, spiralPoints } from '../js/props-kit.js';
-import { propModel, PROP_KIND } from '../js/props.js';
+import { installPropModels, propModel, PROP_KIND } from '../js/props.js';
 import { dressKit, rootGateYaw } from '../js/realms/place.js';
-import { attachPost } from '../js/world-post.js';
+import { attachPost, decoCovered } from '../js/world-post.js';
 import { REALMS, generateRealm } from '../js/realms/index.js';
 import { RealmWorld } from '../js/realms/world-realm.js';
 import { shapeDist } from '../js/world-collide.js';
@@ -16,6 +17,15 @@ import { secretModel } from '../js/props.js';
 
 const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
 const bounds = (g) => { g.computeBoundingBox(); return g.boundingBox; };
+/** the highest point of a (non-indexed) model over (x, z): what a ray straight down meets first */
+function topAt(g, x, z) {
+  const p = g.attributes.position; let top = -Infinity;
+  for (let i = 0; i < p.count; i += 3) {
+    const [a, b, c] = [i, i + 1, i + 2].map((k) => [p.getX(k) - x, p.getZ(k) - z, p.getY(k)]), s = (q, r) => q[0] * r[1] - q[1] * r[0], u = s(b, c), v = s(c, a), w = s(a, b), n = u + v + w;
+    if (Math.abs(n) > 1e-12 && [u, v, w].every((q) => q / n >= 0)) top = Math.max(top, (u * a[2] + v * b[2] + w * c[2]) / n);
+  }
+  return top;
+}
 
 describe('the models', () => {
   test('the bench: 1.8 m long, its seat 0.45 m up, 1.35 m tall, at most 420 triangles with its Spiral; its proxy at most 120', () => {
@@ -27,10 +37,8 @@ describe('the models', () => {
     expect(l.max.y).toBeCloseTo(b.max.y, 2);                 // the proxy keeps the outline
     expect(l.max.x - l.min.x).toBeCloseTo(b.max.x - b.min.x, 1);
     expect([BENCH.w, BENCH.d, BENCH.seat, BENCH.h]).toEqual([1.8, 0.55, 0.45, 1.35]);
-    // the top of the seat, over its middle
-    const p = m.geo.attributes.position; let top = 0;
-    for (let i = 0; i < p.count; i++) if (Math.abs(p.getZ(i)) < 0.2 && Math.abs(p.getX(i)) > 0.86 && p.getY(i) < 0.46) top = Math.max(top, p.getY(i));
-    expect(top).toBeLessThanOrEqual(0.451);
+    // the top of the seat, where he sits and toward both ends; the proxy's is as high
+    for (const g of [m.geo, m.lod.geo]) for (const x of [0, -0.5, 0.5]) expect(topAt(g, x, 0.1)).toBeCloseTo(BENCH.seat, 2);
   });
   test('its back is pierced: nothing of the stone lies where the Spiral shows the sky', () => {
     for (const g of [kitBench().geo, kitBench().lod.geo]) {
@@ -78,6 +86,24 @@ describe('the models', () => {
   });
 });
 
+test('a painted model in a slot takes the shape\'s place and keeps its proxy; without one the slot is code-built again', () => {
+  const g = new THREE.BoxGeometry(1.8, 1.35, 0.55).translate(0, 0.675, 0), n = g.attributes.position.count;
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+  for (const k of ['_glow', '_ink']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n).fill(k === '_ink' ? 1 : 0), 1));
+  const glb = (name) => { const scene = new THREE.Group(), m = new THREE.Mesh(g); m.name = name; scene.add(m); return { scene }; };
+  try {
+    installPropModels({ kit_bench: glb('kit_bench'), kit_hollow_door: glb('kit_hollow_door'), kit_beacon: glb('kit_beacon') });
+    for (const [k, own] of [['kit_bench', kitBench()], ['kit_hollow_door', kitHollowDoor()]]) {
+      const m = propModel(k);
+      expect(tris(m.geo)).toBe(12);
+      expect([m.lod.band, m.lod.ink]).toEqual([own.lod.band, own.lod.ink]);
+      expect(tris(m.lod.geo)).toBe(tris(own.lod.geo));
+    }
+    expect(propModel('kit_beacon').lod).toBeUndefined();   // (it brings none)
+  } finally { installPropModels({}); }
+  expect(tris(propModel('kit_bench').geo)).toBe(tris(kitBench().geo));
+});
+
 describe('the records', () => {
   test('a land lists id, place and way: dressKit adds the rest, and attachPost makes them solid', () => {
     const W = generateRealm('sandbox'), b = W.beacons[0];
@@ -85,6 +111,15 @@ describe('the records', () => {
     const c = attachPost(W);
     expect(c.filter((q) => q.kind !== 'ruin').map((q) => [q.kind, q.post, q.shape])).toEqual([['bench', 'b1', 'obb'], ['bench', 'b2', 'obb'], ['beacon', 'sandbox', 'circle']]);
     expect(c[2].y1 - b.y).toBeGreaterThanOrEqual(1.6);
+  });
+  test('decoCovered: a tuft under a bench, a beacon or a pillar, or on the paving, is not there; one beside it, or under the arch of a root-gate, is', () => {
+    const W = { ground: () => 0, walkable: () => true, waystones: [{ id: 'b1', x: 0, z: 0, facing: Math.PI / 2 }], beacons: [{ id: 'a', kind: 'beacon', x: 10, z: 0 }], ruins: [{ id: 'p', kind: 'kit_ruin_pillar', x: 20, z: 0 }], rootGates: [{ id: 'g', x: 40, z: 0, home: 0 }], spawns: {} };
+    dressKit(W);
+    const on = decoCovered(W), at = (x, z) => on({ x, z });
+    expect([at(0.7, 0), at(0, 0.9), at(10.4, 0), at(20, 0.4)]).toEqual([true, true, true, true]);
+    expect([at(1.3, 0), at(11, 0), at(21, 0), at(40, 0)]).toEqual([false, false, false, false]);
+    W.village = { paved: (x, z, pad) => pad > 0 && x > 100 };
+    expect([decoCovered(W)({ x: 101, z: 0 }), decoCovered(W)({ x: 99, z: 0 })]).toEqual([true, false]);
   });
   test('one with a height of its own stands on a landmark: no collider; scale and lamps have theirs', () => {
     const W = { ground: () => 2, beacons: [{ id: 'a', kind: 'beacon', x: 0, z: 0, y: 30, s: 2.4 }, { id: 'b', kind: 'beacon', x: 0, z: 0, s: 2 }, { id: 'c', kind: 'lamp', x: 0, z: 0 }] };

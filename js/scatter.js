@@ -32,7 +32,7 @@ import { propModel, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridge
 import { hash2, Ease } from './util.js';
 import { G } from './core.js';
 import { GATES } from './gates.js';
-import { solidShapesOf } from './world-post.js';
+import { decoCovered } from './world-post.js';
 import { PILLAR_H } from './props-kit.js';
 import { perf as TP, world as TW } from './tune.js';
 import { treeProxy } from './grove.js';
@@ -324,9 +324,8 @@ export class Scenery {
     this.buildInstanced(W.props.filter((p) => !p.removed && PROP_KIND[p.type]));
     // S-011: the fairy rings' glowshrooms (W.reasons home:reason-rings) have their own mesh (buildRings); W.deco is unchanged
     const ringIds = new Set(this.ringIds());
-    // (no tuft comes up through a bench, a beacon's plinth or anything else of the kit that stands on the ground)
-    const stones = ['waystones', 'beacons', 'ruins', 'curios', 'rootGates', 'portals', 'gates'].flatMap((k) => (W[k] || []).flatMap(solidShapesOf)).filter((c) => !c.s.over).map((c) => ({ x: c.x, z: c.z, r: c.r + 0.12 }));
-    this.buildInstanced(W.deco.filter((d, i) => !ringIds.has(i) && !W.village?.paved(d.x, d.z, 0.12) && !stones.some((q) => (d.x - q.x) ** 2 + (d.z - q.z) ** 2 < q.r * q.r)));
+    const covered = decoCovered(W);   // (no tuft comes up through the paving, a bench, a beacon's plinth or anything else of the kit)
+    this.buildInstanced(W.deco.filter((d, i) => !ringIds.has(i) && !covered(d)));
     this.buildKit();
     this.buildBuildings();
     this.buildGreatTree();

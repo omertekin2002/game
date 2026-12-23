@@ -699,6 +699,12 @@ function benchFaults(w, reach) {
       const [x, z] = spotAt(b, f);
       if (!w.walkable(x, z) || w.hAt(x, z) < 0.3 || !w.isReached(reach, x, z, false) || w.colliders.some((c) => shapeDist(c, x, z) < 0.6)) say(`shut in ${f} m ahead`);
     }
+    // the wide views (the river, the sea, the windmill): 15 m of the line of sight, or as far as what it looks at, with nothing tall in
+    // its middle and no trunk so near that its crown hangs over it
+    if (['b3', 'b4', 'b5'].includes(b.id)) for (let f = 0.5; f <= Math.min(15, Math.hypot(v.x - b.x, v.z - b.z) - (b.id === 'b5' ? v.prop.r + 0.5 : 0)); f += 0.25) {
+      const [x, z] = spotAt(b, f), c = w.collidersNear(x, z, 1.5, (q) => q.y1 > b.y + 1.01 && shapeDist(q, x, z) < (q.kind.startsWith('tree_') ? 1.4 : 0.45))[0];
+      if (c) { say(`a ${c.kind} in its view, ${f} m ahead`); break; }
+    }
     if (b.id === 'b1') for (let x = -13.8; x <= 13.8; x += 0.1) if (shapeDist(box, x, 9) < 1.19 || b.z > 9) { say('by the z = 9 test line, or not on Shellby\'s side of it'); break; }
     for (const c of w.courses) if ((c.line || []).some(([x, z]) => shapeDist(box, x, z) < 2.9)) say('on the sled run');
   }
