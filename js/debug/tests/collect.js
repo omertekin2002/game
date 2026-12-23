@@ -24,6 +24,8 @@
 //   ends early         a menu, a line, dizziness, quitting and a realm swap under the pencil: paid once, said, nothing left over
 //   the tenth          its page and its note in the Field Notes' Lore tab, each sketch large with its caption
 //   the Board          read in the plaza by keyboard, pad and touch; thirty places, names in pencil, captions; the audit
+//   a full Board       thirty pinned up, in windows of many sizes: no card on the row below, the chosen one scrolled to
+//   the first easel    off the Peaks bridge, at its back: the line sends Pip round to its card, and says what it is for there
 //   what it costs      draw calls of the posts and the Board; the first sight of a sketch compiles nothing
 import { CFG, SAVE_KEY } from '../../data.js';
 import { store } from '../../core.js';
@@ -39,6 +41,7 @@ import { HEART_COLS, HEART_COLS_NARROW, ringAt, topFit } from '../../ui.js';
 import { completionV2 } from '../../completion.js';
 import { REALMS } from '../../realms/index.js';
 import { STATS } from '../../realms/stats.js';
+import { BOARD, VISTAS } from '../../content/vistas.js';
 import { cellStyle, sheetReady } from '../../hud/icons.js';
 import { COLLECT_CELLS } from '../../realms/fallbacks.js';
 import { Assets } from '../../assets.js';
@@ -79,14 +82,19 @@ function rows(ui) {
   for (const e of ui.hearts.children) { const y = Math.round(box(e).top); out.set(y, (out.get(y) || 0) + 1); }
   return [...out.entries()].sort((a, b) => a[0] - b[0]).map((r) => r[1]);
 }
-/** the HUD's top as it stands, copied into a frame as a portrait phone's: the style sheet's width rules look at the frame
- *  → { width(px), set(n hearts, k petals, gems), rects() → { name: rect }, done() } */
-async function phoneFrame(t) {
-  const { ui } = t.game, f = document.createElement('iframe'), KEEP = '#tl, #tc, #toolslot, #touch';
-  f.style.cssText = 'position:fixed;left:0;top:0;width:390px;height:740px;border:0;visibility:hidden';
+/** an empty hidden frame, w × h px, with the game's style sheet, whose window rules look at the frame → { f, doc } */
+async function frame(w, h) {
+  const f = document.createElement('iframe');
+  f.style.cssText = `position:fixed;left:0;top:0;width:${w}px;height:${h}px;border:0;visibility:hidden`;
   document.body.append(f);
   const doc = f.contentDocument, css = doc.createElement('link');
   await new Promise((ok, no) => { css.rel = 'stylesheet'; css.href = document.querySelector('link[rel="stylesheet"][href*="styles.css"]').href; css.onload = ok; css.onerror = () => no(new Error('no style sheet')); doc.head.append(css); });
+  return { f, doc };
+}
+/** the HUD's top as it stands, copied into a frame as a portrait phone's: the style sheet's width rules look at the frame
+ *  → { width(px), set(n hearts, k petals, gems), rects() → { name: rect }, done() } */
+async function phoneFrame(t) {
+  const { ui } = t.game, KEEP = '#tl, #tc, #toolslot, #touch', { f, doc } = await frame(390, 740);
   // (copied by way of a page that loads nothing, and only its boxes: a picture still on its way when the frame goes is a failed request)
   const root = document.implementation.createHTMLDocument('').importNode(ui.root, true), q = (s) => root.querySelector(s);
   root.classList.remove('lay-desk', 'lay-land'); root.classList.add('lay-port'); root.style.setProperty('--u', '1');
@@ -185,6 +193,51 @@ const cardUp = (ui) => !ui.sketchCard.el.classList.contains('hidden');
 function readBoard(ui) {
   const L = [...ui.boardEl.querySelectorAll('.bslot')];
   return { n: L.length, on: L.filter((e) => e.classList.contains('on')).map((e) => e.querySelector('.vsk b').textContent), known: L.filter((e) => e.classList.contains('known')).map((e) => e.textContent) };
+}
+/** how far (px) a pinned card reaches past the top of the place under it, at worst; below 0: the gap there is */
+const overrun = (L) => Math.max(...L.map((e, i) => (e.classList.contains('on') && L[i + BOARD.cols] ? box(e).bottom - box(L[i + BOARD.cols]).top : -99)));
+/** the open Board, copied into a frame: a desktop window of w × h px at HUD scale hs → { over, scrolls, last (the last card can be scrolled to) } */
+async function boardFrame(t) {
+  const { f, doc } = await frame(1280, 720), root = document.implementation.createHTMLDocument('').importNode(t.game.ui.root, false);
+  root.className = 'lay-desk';
+  root.append(doc.importNode(t.game.ui.boardEl, true));
+  for (const e of root.querySelectorAll('img')) e.remove();   // (a picture still on its way when the frame goes is a failed request; the page under it has its size)
+  root.querySelector('.bgrid').style.backgroundImage = '';
+  doc.body.append(root);
+  await doc.fonts.load('600 15px Fredoka', 'abc'); await doc.fonts.load('400 15px Fredoka', 'abc'); await doc.fonts.ready;
+  const g = root.querySelector('.bgrid'), L = [...g.children];
+  return {
+    at(w, h, hs) {
+      f.style.width = w + 'px'; f.style.height = h + 'px';
+      root.style.setProperty('--u', String(Math.min(TH.uMax, Math.max(TH.uMin, Math.min(w / 1920, h / 1080) * TH.uK)) * hs));
+      g.scrollTop = 0;
+      const over = +overrun(L).toFixed(1), scrolls = g.scrollHeight > g.clientHeight + 1;
+      g.scrollTop = 1e5;
+      const G = box(g), on = L.filter((e) => e.classList.contains('on')), last = on.length > 0 && box(on[on.length - 1]).bottom <= G.bottom;
+      return { over, scrolls, last, card: Math.round(box(L[0]).height), tall: Math.round(G.height) };
+    },
+    done() { f.remove(); },
+  };
+}
+/** what is drawn on the sheet that the posts and the Board in the world show → { 'card <id>' | 'place <1-30>': the mean colours of 6 × 4 patches of it } */
+function drawn(game) {
+  const { L, x, posts } = V(game).view, out = {}, cw = L.cork[2] / BOARD.cols, ch = L.cork[3] / BOARD.rows, NX = 6, NY = 4;
+  const patches = (a, b, w, h) => {
+    const W = Math.floor(w), H = Math.floor(h), d = x.getImageData(Math.round(a), Math.round(b), W, H).data, s = new Float64Array(NX * NY * 3), n = new Float64Array(NX * NY);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = Math.floor((j / H) * NY) * NX + Math.floor((i / W) * NX), p = (j * W + i) * 4; n[k]++; for (let c = 0; c < 3; c++) s[k * 3 + c] += d[p + c]; }
+    return s.map((v, k) => v / n[Math.floor(k / 3)]);
+  };
+  posts.forEach((o, i) => { out['card ' + o.id] = patches(...L.cards[i]); });
+  for (let i = 0; i < BOARD.slots; i++) out['place ' + (i + 1)] = patches(L.cork[0] + (i % BOARD.cols) * cw, L.cork[1] + Math.floor(i / BOARD.cols) * ch, cw, ch);
+  return out;
+}
+/** the names in b that look different in a (a patch more than 8 of 255 off: the same picture drawn again, by the GPU or not, is within 2) */
+const redrawn = (a, b) => Object.keys(b).filter((k) => b[k].some((v, i) => Math.abs(v - a[k][i]) > 8)).join(', ');
+/** ... drawn(), once every painting, the cork and the font are in (a late one draws the sheet again) */
+async function drawnStill(t) {
+  let a = null, b = drawn(t.game);
+  for (let i = 0; i < 40 && !(a && !V(t.game).stale && !redrawn(a, b)); i++) { a = b; await t.wait(250); t.frames(1); b = drawn(t.game); }
+  return b;
 }
 const NAMES = ['The Isle from the Bridge', 'The Lighthouse from Islet 1', 'Where the River Starts'];
 const heading = (ui, id) => ui.journalEl.querySelector(`.jrow[data-g="${id}"]`);
@@ -696,11 +749,12 @@ export default function register(suite) {
       t.eq(bad.length, 0, 'wrong: ' + JSON.stringify(bad));
     }],
 
-    ['sketching the three: the pencil, the card, five gems and "(n/3)" once each, on the post\'s card and the Board; again pays nothing', async (t) => {
+    ['sketching the three: the pencil, the card, five gems and "(n/3)" once each, drawn on the post\'s card and the Board; again pays nothing', async (t) => {
       const { game } = t, { ui } = game, S = await fresh(t), c0 = S.coins;
       for (const [i, id] of ['home:v3', 'home:v1', 'home:v2'].entries()) {   // (in another order than the Board's)
         const name = NAMES[+id.slice(-1) - 1];
         ui.feed.clear(); by(t, id);
+        const blank = await drawnStill(t), sent = V(game).view.map.version;
         const r = listen(t, () => { t.press('interact'); t.frames(2); });
         t.eq(r.sounds.filter((x) => x.n === 'sketch').length, 1, id + ': the pencil is heard');
         const kept = store.get(SAVE_KEY);
@@ -710,9 +764,12 @@ export default function register(suite) {
         t.ok(!Assets.url('ui', 'sketch_' + id.replace(':v', '_')) ? !im : im.getAttribute('src') === Assets.url('ui', 'sketch_' + id.replace(':v', '_')), 'its own painting');
         t.frames(20); t.eq(feedLines(game).join(), '', 'no word while he draws');
         t.eq(game.target, null, 'and no prompt under the card');
+        t.eq(redrawn(blank, drawn(game)), '', 'nothing drawn in the world yet');
         t.press('interact'); t.frames(60);
         t.eq(feedLines(game).join('|'), text('ui.vista.sketched', { name, n: i + 1, total: 3, gems: 5 }), 'then what it was and paid');
         t.ok(V(game).view.shown.includes(id), 'and it is on the post\'s card');
+        t.eq(redrawn(blank, drawn(game)), `card ${id}, place ${id.slice(-1)}`, 'drawn there and in its place on the Board, and nowhere else');
+        t.ok(V(game).view.map.version > sent, 'and the picture they show is sent to the screen again');
         t.frames(160); t.ok(cardUp(ui), 'it stays up'); t.frames(30); t.ok(!cardUp(ui) && !V(game).card, 'for three seconds');
         t.eq(S.coins, c0 + 5 * (i + 1), 'a press under the card did nothing');
       }
@@ -815,9 +872,78 @@ export default function register(suite) {
       } finally { if (ui.menu) ui.closeMenu(true); if (!was) { input.touchVisible = false; input.touchRoot.classList.add('hidden'); } input.setDevice('keyboard'); t.frames(1); }
     }],
 
+    ['a full Board, as later lands fill it: no card on the row under it in any window, and keys, pad and touch bring the chosen one into sight', async (t) => {
+      const { game, D } = t, { ui, input } = game, S = await fresh(t), had = VISTAS.length, was = input.touchVisible;
+      const LANDS = { duskwick: 2, pinewhistle: 3, archwater: 3, threemills: 3, rootdeep: 2, glassway: 3, kettle: 3, saltglass: 3, driftholm: 2, starmeadow: 2 };
+      const L = () => [...ui.boardEl.querySelectorAll('.bslot')], grid = () => ui.boardEl.querySelector('.bgrid'), sel = () => L().findIndex((e) => e.classList.contains('sel'));
+      const show = async (n) => { if (ui.menu) ui.closeMenu(true); S.collect.vista = Object.fromEntries(VISTAS.slice(0, n).map((v) => [v.id, true])); ui.openBoard(); t.frames(2); await t.wait(400); await t.nextFrame(); t.settle(); };
+      const inSight = (e) => { const r = box(e), G = box(grid()); return r.top >= G.top && r.bottom <= G.bottom; };
+      let F = null;
+      try {
+        for (const [land, n] of Object.entries(LANDS)) for (let i = 1; i <= n; i++) VISTAS.push({ ...VISTAS[VISTAS.length % had], id: `${land}:v${i}` });   // (home's words and paintings again)
+        t.eq(VISTAS.length, BOARD.slots, 'thirty views');
+        await show(30);
+        t.eq([ui.boardEl.querySelector('.bcount').textContent, L().filter((e) => e.classList.contains('on')).length].join(), '30 of 30,30', 'all up');
+        t.ok(overrun(L()) <= 0, 'every card clear of the one under it', overrun(L()));
+        t.ok(sel() === 0 && grid().scrollTop === 0, 'from the top', [sel(), grid().scrollTop]);
+        const a = audit(); t.eq(a.count, 0, 'the audit: ' + JSON.stringify(a.list));
+        for (const dev of ['keyboard', 'pad']) {
+          input.setDevice(dev); await t.wait(130);
+          const lost = [];
+          for (let i = 1; i <= 30; i++) { D.press('right', 0); t.frames(1); if (sel() !== i % 30 || !inSight(L()[i % 30])) lost.push([i, sel()]); }
+          t.eq(lost.length, 0, dev + ': each in sight as it is chosen: ' + JSON.stringify(lost));
+          D.press('left', 0); t.frames(1); t.ok(sel() === 29 && inSight(L()[29]), dev + ': left from the first is the last');
+          D.press('right', 0); t.frames(1);
+        }
+        L()[27].scrollIntoView({ block: 'end' }); L()[27].click(); t.frames(1); t.ok(sel() === 27 && inSight(L()[27]), 'a tap on one far down');
+        await show(30); t.ok(sel() === 0 && inSight(L()[0]), 'opened again it starts at the first', [sel(), grid().scrollTop]);
+        ui.closeMenu(true); S.collect.vista = { [VISTAS[28].id]: true }; ui.openBoard(); await t.wait(400); t.settle();
+        t.ok(inSight(L()[sel()]), 'with one far down only, the chosen one is still in sight', sel());
+        if (ui.lay === 'desk') {
+          const bad = [], seen = {};
+          for (const n of [3, 9, 18, 30]) {
+            await show(n); F = await boardFrame(t);
+            for (const [w, h, hs] of [[1920, 1080, 1], [1920, 1080, 1.2], [1366, 768, 1], [1366, 650, 1.2], [1280, 720, 1], [1280, 600, 1], [1280, 600, 1.2], [1024, 600, 1], [1024, 768, 1.2]]) {
+              const r = F.at(w, h, hs), what = `${n} in ${w}x${h} at ${hs}`;
+              seen[what] = [r.over, r.scrolls ? 'scrolls' : 'fits', r.card, r.tall].join(' ');
+              if (r.card < 60 || r.tall < 200) bad.push([what, 'not the Board', r]);
+              if (r.over > 0) bad.push([what, 'on the row under it', r.over]);
+              if (!r.last) bad.push([what, 'the last card cannot be reached']);
+            }
+            F.done(); F = null;
+          }
+          t.note('windows', seen);
+          t.eq(bad.length, 0, 'windows: ' + JSON.stringify(bad));
+          t.ok(/scrolls/.test(seen['30 in 1920x1080 at 1']) && /scrolls/.test(seen['3 in 1280x600 at 1.2']), 'and the cork scrolls when they do not fit', seen);
+        }
+      } finally { VISTAS.length = had; if (F) F.done(); if (ui.menu) ui.closeMenu(true); if (!was) { input.touchVisible = false; input.touchRoot.classList.add('hidden'); } input.setDevice('keyboard'); t.frames(1); }
+    }],
+
+    ['off the Peaks bridge a player comes to the back of the first easel: the line sends him round to its card, and there says what it is for', async (t) => {
+      const { game, D } = t, { coach } = game.ui, W = game.world, S = await fresh(t), o = post(game, 'home:v1'), b = W.bridges.find((q) => q.id === 'peaks'), P = game.player.pos;
+      const told = () => coach.hints.concat(coach.hint || []).map((h) => h.text), hush = () => { coach.hints.length = 0; coach.hint = null; }, forget = () => { coach.seen.delete('vista'); coach.seen.delete('vista.back'); hush(); };
+      const round = (d) => D.teleport(o.x + Math.sin(o.rot) * d, o.z + Math.cos(o.rot) * d, d > 0 ? o.look.yaw : o.rot, 0);   // d m on its card's side (or at its back), the look past it
+      try {
+        const [x, z] = b.ax > b.bx ? [b.ax, b.az] : [b.bx, b.bz];
+        forget(); D.teleport(x, z, Math.atan2(o.x - x, o.z - z), 0); t.move(0, 1);
+        for (let i = 0; i < 900 && Math.hypot(o.x - P.x, o.z - P.z) > 1.4; i++) t.frames(1);
+        t.move(0, 0);
+        t.ok(Math.hypot(o.x - P.x, o.z - P.z) < 1.5 && (P.x - o.x) * Math.sin(o.rot) + (P.z - o.z) * Math.cos(o.rot) < 0, 'he walks up to its back', [P.x, P.z]);
+        t.frames(240); t.eq(game.target, null, 'nothing to sketch there, looking at the mountain');
+        t.eq(told().join('|'), text('ui.vista.hint.back'), 'go round: said once, and nothing else'); hush(); t.frames(240); t.eq(told().length, 0, 'not again');
+        round(1.2); t.frames(3); t.eq(game.target && game.target.label, 'Sketch · ' + NAMES[0], 'at its card, looking back over it: the view');
+        t.frames(240); t.eq(told().join('|'), text('ui.vista.hint'), 'and what an easel is for'); hush();
+        round(-1.2); t.frames(240); round(1.2); t.frames(240); t.eq(told().length, 0, 'then nothing more');
+        load(t, { ...S }); forget(); round(-1.2); t.frames(130); t.eq(told().join('|'), text('ui.vista.hint.back'), 'a new session: the same again');
+        round(1.2); t.frames(35); t.eq(told().join('|'), text('ui.vista.hint'), 'gone round while it is up: it goes, and what an easel is for comes');
+        load(t, { ...S }); forget(); round(1.2); t.frames(240); t.eq(told().join('|'), text('ui.vista.hint'), 'straight to its card: just that');
+        load(t, { ...S, collect: { ...S.collect, vista: { 'home:v2': true } } }); forget(); round(-1.2); t.frames(240); t.eq(told().length, 0, 'who has sketched one knows them from behind');
+      } finally { t.move(0, 0); hush(); coach.stop(); t.frames(1); }
+    }],
+
     ['the sketch card at this viewport, with and without touch buttons: clear of everything; the hint shows until the first sketch', async (t) => {
       const { game } = t, { ui, input } = game, was = input.touchVisible, S = await fresh(t);
-      const hint = () => ui.coach.hints.concat(ui.coach.hint || []).some((h) => h.k === 'vista');
+      const hint = () => ui.coach.hints.concat(ui.coach.hint || []).some((h) => /^vista/.test(h.k));
       try {
         ui.coach.seen.delete('vista');   // (an earlier test's: a hint is not said twice within a minute)
         by(t, 'home:v1', { yaw: 60 }); t.frames(60); t.ok(!hint(), 'not at once'); t.frames(150); t.ok(hint(), 'a moment by an easel: what it is for');

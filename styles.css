@@ -827,13 +827,14 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 }
 
 /* Hoot's Board (S-076, js/hud/sketches.js): 6 × 5 places on cork; a sketch is pinned up with Hoot's caption under it. On a phone the
-   captions do not fit: the chosen sketch shows large with its own, beside the cork or under it */
+   captions do not fit: the chosen sketch shows large with its own, beside the cork or under it. A row is as tall as its tallest card, and
+   the cork scrolls when they do not all fit */
 #board .card.bcard { display: flex; flex-direction: column; width: min(calc(1500px * var(--u)), calc(100vw - 24px)); padding: calc(16px * var(--u)) calc(22px * var(--u)); background: #fdf6e3; }
 #board .bhead { display: flex; align-items: baseline; justify-content: center; gap: 16px; }
 #board .bhead h2 { margin: 0 0 6px; }
 #board .bcount { font-size: calc(22px * var(--u)); color: #7a5a3a; }
 #board .bbody { min-height: 0; display: flex; flex-direction: column; }
-#board .bgrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: calc(12px * var(--u)); padding: calc(16px * var(--u)) calc(18px * var(--u)); overflow: auto; scrollbar-width: thin; scrollbar-color: #84562c transparent;
+#board .bgrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: max-content; scroll-padding: calc(14px * var(--u)); overscroll-behavior: contain; gap: calc(12px * var(--u)); padding: calc(16px * var(--u)) calc(18px * var(--u)); overflow: auto; scrollbar-width: thin; scrollbar-color: #84562c transparent;
   background: #c98b4b center / 100% 100%; border: calc(8px * var(--u)) solid #a8723e; border-radius: 8px; box-shadow: inset 0 0 0 2px #84562c; }
 #board .bslot { position: relative; min-height: calc(84px * var(--u)); border-radius: 4px; }
 #board .bslot:not(.on, .known) { border: 2px dashed rgba(74,44,26,0.32); }

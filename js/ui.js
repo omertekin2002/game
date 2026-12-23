@@ -1116,6 +1116,7 @@ export class UI {
     this.menu = 'board';
     this.board.show(S);
     this.showOverlay(this.boardEl, true);
+    this.board.top();
     uiSfx('uiOpen');
   }
   openEnding() {

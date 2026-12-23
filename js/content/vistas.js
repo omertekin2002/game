@@ -1,6 +1,6 @@
 // Hoot's vistas (S-076; docs/roadmap/bible/atlas-home.md#vistas, side-content.md#act-vistas): the views Pip can sketch and what
 // sketching pays. Pure data, no imports (js/world.js reads it). The rules are js/vistas.js, the posts and the Board in the
-// world js/vistas-mod.js, the Board's card js/hud/board.js.
+// world js/vistas-mod.js, the Board's card js/hud/sketches.js.
 //  VISTAS, in id order, land by land as the lands open: { id: its key in the save, text: the text id of its name (the prompt says
 //    it) with `<text>.caption` for Hoot's words under it (at most 100 characters), pitch: how far up the view is (degrees), art:
 //    its painting's manifest key }. A land's finds step adds its rows and puts the posts in W.vistas; a row without a post is

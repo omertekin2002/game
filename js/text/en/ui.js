@@ -114,7 +114,8 @@ export default {
   // Hoot's vistas (S-076, js/vistas-mod.js, js/hud/sketches.js)
   'ui.vista.sketched': '✿ Sketched: {name} ({n}/{total}) · +{gems} gems',
   'ui.vista.page': '✿ A new page in Hoot\'s Sketchbook!',
-  'ui.vista.hint': 'One of Hoot\'s easels! Look past it at the view, and {interact} sketches it.',
+  'ui.vista.hint': 'One of Hoot\'s easels! Look past it at the view, and {interact} sketches it.',   // (on its card's side)
+  'ui.vista.hint.back': 'One of Hoot\'s easels! Its card is on the other side: go round, and look back this way.',
   'ui.vista.board': 'Hoot\'s Board',
   'ui.vista.count': '{n} of {total}',
   'ui.vista.board.hint': 'Look for the easels with an owl on top. One stands by every view.',

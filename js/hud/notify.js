@@ -163,6 +163,8 @@ export class Coach {
     if (this.hints.length > 4) this.hints.shift();
     return true;
   }
+  /** hint `id` off the screen and out of the queue: what it says no longer holds */
+  dropHint(id) { this.hints = this.hints.filter((h) => h.k !== id); if (this.hint && this.hint.k === id) this.hint = null; }
   /** per frame: progress, and which text shows (writes only when it changes) */
   frame(g, dt) {
     const base = g.state === 'play' && g.playing && !g.hudOff && g.player.state !== 'dizzy' && !(g.fight && g.fight.phase === 'intro');

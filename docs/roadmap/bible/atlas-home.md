@@ -1626,9 +1626,12 @@ CANON left these open; this file decides them. Writers of the other bible files 
     (r 15 m, bearing 300°), which is (300.8°, 15.1 m) on every seed tried, so the plaza is composed the same everywhere. It is also kept
     off the fruit cart's pitch, which would move otherwise, and takes the place of one flower box beside it. A post is solid too (r 0.3 m: Pip
     does not walk through an easel); its card faces the sketcher, who looks past it, since its top is above his eyes. Among the spots a ring
-    allows, one with no tree, bush or boulder in the first 16 m of the view wins. **`home:v3` looks at the river**, as far down it as can be seen
-    from beside the pond (27 m off on 7151, to the south-east): the Peaks bridge is 75 m away round the bend, and no spot in the ring sees it
-    over the bank. The window is the step's, ±20° and ±15° with nothing added; the note a player needs is a coach line until his first sketch, and
+    allows, one with no tree, bush or boulder in the first 16 m of the view and with room for the third person's camera behind the sketcher
+    wins, else the clear one with the most of that room. **`home:v3` looks at the river**, as far down it as such a spot allows
+    (31 m off on 7151, to the south-east), not at the Peaks bridge: that is 70 m away behind the Woods' bushes and trees, which hide it, though the ground
+    would let it be seen. On 7151 bushes and a tree stand all round the few spots with a clear view of the river, so over the shoulder the camera
+    is closer to Pip there: 2.3 m behind him, not 2.7, and 0.8 to 1.2 m if he stands half a metre to the right (0.9 m and see-through straight behind the
+    card before that rule). The window is the step's, ±20° and ±15° with nothing added; the note a player needs is a coach line until his first sketch, and
     the Board's names in pencil for the views whose easels he can reach. Pinned sketches keep their place in id order (row by row), so none moves
     when another is found. The first and the last word on the Board are side-content's `hoot.vista.1` and `.2` (`home.hoot.board.none`, `.all`). `act-vistas` is no
     quest yet: its top tier needs all thirty posts, and Completion's Activities row would be out of reach until then.

@@ -18,9 +18,10 @@ import { STALLS, STALL_ROOM } from './village-layout.js';
 // the far ones are for the Summit Crystal Cairn, whose needle summit is too steep to walk up to on most seeds, so its
 // keepsake sits where the climb ends, as close below the cairn as Pip can stand
 const SECRET_RING = [0.6, 0.8, 1.0, 1.3, 1.6, 2.0, 2.5, 3.0, 3.5, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40];
-// placeVistas: the first metres of a view that have nothing tall in them if they can, and how far (m) down the river home:v3
-// looks, the farthest first
-const VIEW_CLEAR = 16, RIVER_VIEW = [45, 40, 35, 30, 25];
+// placeVistas: the first metres of a view that have nothing tall in them if they can; the third person's camera behind the sketcher
+// (js/view/rig-tp.js): how far back it needs room (m), on which lines beside his own, how clear of a solid; and how far (m) down the
+// river home:v3 looks, the farthest first
+const VIEW_CLEAR = 16, CAM_ROOM = 2.6, CAM_LINES = [-1.4, -0.7, 0, 0.7, 1.4], CAM_GAP = 0.4, RIVER_VIEW = [45, 40, 35, 30, 25];
 const SOLID = {
   tree_round: 0.72, tree_pine: 0.6, tree_snow: 0.6, tree_palm: 0.42, bush: 0.62, rock: 0.55, boulder: 1.25,
   stump: 0.45, pot: 0.3, lamp: 0.22, sign: 0.28, well: 1.15, chest: 0.6, pedestal: 0.95,
@@ -2231,8 +2232,9 @@ export class World {
    *     are save keys): `look` is the view (radians), `to` the top of what is to be seen, `rot` where the easel's card faces: the
    *     sketcher, who stands on this side of it and looks past it. Each is postNear() its anchor, where the default rule holds,
    *     a ray from 1.5 m up reaches `to` over the ground, from there and from the sketcher's place a step back, and that place is open and
-   *     reached; in a spot with no tree, bush or boulder in the first VIEW_CLEAR m of the view, if its ring
-   *     has one. home:v4 has no post yet (S-248).
+   *     reached; in a spot with no tree, bush or boulder in the first VIEW_CLEAR m of the view and room for the third person's
+   *     camera behind him, if its ring has one; else in the clear spot with the most of that room (home:v3 on 7151, among the
+   *     Woods' bushes). home:v4 has no post yet (S-248).
    *  A post-pass like placeReasons: its own RNG stream, nothing added to the world's lists, W.walk / W.reach put back, ≥ 2 m from every
    *  earlier pass item, portal and arrival spawn. Reach: the walk grid with the earlier passes' solids stamped in. (`spots` and
    *  `hollowDoors` are the passes of rows 6 and 7: they run before this one and are heeded once they exist) */
@@ -2269,7 +2271,7 @@ export class World {
     const posts = {
       'home:v1': east && [east[0] + 3, east[1], 0, 4, [top(lm('great_tree'))]],
       'home:v2': isle && [isle.x, isle.z, 0, 5, [top(lm('shores'))]],
-      'home:v3': pond && [pond.x, pond.z + pond.r, 6, 9, RIVER_VIEW.map(down)],   // (the bridge itself is round the bend, behind the bank)
+      'home:v3': pond && [pond.x, pond.z + pond.r, 6, 9, RIVER_VIEW.map(down)],   // (not at the bridge, 70 m off behind the Woods' bushes and trees)
     };
     const wide = { bush: 1.3, boulder: 1.7 }, tall = this.props.filter((q) => q.solid && !q.removed && (wide[q.type] || /^tree_/.test(q.type)));   // (a crown's half width at scale 1: 2.4)
     const reaches = (x, z, t) => {   // the ray from 1.5 m over (x, z) to t, over the ground and the bridges
@@ -2278,19 +2280,39 @@ export class World {
       return true;
     };
     const clear = (near, x, z, t) => { const dx = t[0] - x, dz = t[2] - z, l = len2(dx, dz); return !near.some((q) => { const u = ((q.x - x) * dx + (q.z - z) * dz) / l; return u > 0 && u < Math.min(l, VIEW_CLEAR) && Math.abs(((q.x - x) * dz - (q.z - z) * dx) / l) < (wide[q.type] || 2.4) * (q.s || 1); }); };
+    // how far back (m, at most CAM_ROOM, the mean of CAM_LINES) there is nothing solid and no bank behind who sketches t at a post at (x, z)
+    const room = (x, z, t) => {
+      const l = len2(t[0] - x, t[2] - z), dx = (t[0] - x) / l, dz = (t[2] - z) / l, y = this.hAt(x - dx * 1.1, z - dz * 1.1) + 0.6;
+      let sum = 0;
+      for (const u of CAM_LINES) for (let d = 0.2; d < CAM_ROOM + 0.01; d += 0.2) {
+        const px = x - dx * (1.1 + d) - dz * u, pz = z - dz * (1.1 + d) + dx * u;
+        if (this.ground(px, pz) > y + d * 0.35 || !roomy(px, pz, CAM_GAP)) break;   // (the camera rides up a slope with him, not a bank)
+        sum += 0.2;
+      }
+      return sum / CAM_LINES.length;
+    };
     for (const V of VISTAS) {
       const P = posts[V.id];
       if (!P) continue;
       const [x0, z0, r0, r1, views] = P, spot = (x, z) => this.postOk(x, z, reach) && !earlier.some((e) => len2(e.x - x, e.z - z) < 2) && !snow.some(([u, v]) => len2(u - x, v - z) < SLED.half + 1);
       const before = (x, z, t) => { const l = len2(t[0] - x, t[2] - z), sx = x - ((t[0] - x) / l) * 1.1, sz = z - ((t[2] - z) / l) * 1.1; return open(sx, sz, 0.4) && reaches(sx, sz, t); };   // the sketcher's place, a step back
-      // in its ring with nothing tall near in the view, else in its ring, else as near as the rule allows; the best view first
       const near = tall.filter((t) => len2(t.x - x0, t.z - z0) < r1 + VIEW_CLEAR + 4);
       let q = null, to = null;
-      for (const tier of [0, 1, 2]) for (const t of views) {
-        if (q || !t) continue;
-        q = this.postNear(R, x0, z0, r0, r1, (x, z) => (tier > 0 || clear(near, x, z, t)) && reaches(x, z, t) && spot(x, z) && before(x, z, t), tier === 2);
-        to = t;
+      const first = (ok, twice) => {   // the best view first
+        for (const t of views) if (!q && t && (q = this.postNear(R, x0, z0, r0, r1, (x, z) => spot(x, z) && ok(x, z, t) && reaches(x, z, t) && before(x, z, t), twice))) to = t;
+      };
+      // in its ring with nothing tall near in the view and room for the camera at the sketcher's back
+      first((x, z, t) => clear(near, x, z, t) && room(x, z, t) > CAM_ROOM - 0.01, false);
+      if (!q) {   // else there with the most room, whichever the view
+        let best = -1;
+        for (let dz = -r1; dz <= r1; dz += 0.125) for (let dx = -r1; dx <= r1; dx += 0.125) {
+          const x = r3(x0 + dx), z = r3(z0 + dz), d = len2(dx, dz);
+          if (d < r0 || d > r1 || !spot(x, z)) continue;
+          for (const t of views) if (t && clear(near, x, z, t) && reaches(x, z, t) && before(x, z, t)) { const m = room(x, z, t); if (m > best) { best = m; q = { x, z }; to = t; } }
+        }
       }
+      first(() => true, false);   // else anywhere in its ring, else as near as the rule allows
+      first(() => true, true);
       if (!q) continue;
       const yaw = Math.atan2(to[0] - q.x, to[2] - q.z);
       out.push({ id: V.id, x: q.x, y: r3(this.hAt(q.x, q.z)), z: q.z, rot: +Math.atan2(q.x - to[0], q.z - to[2]).toFixed(4), look: { yaw: +yaw.toFixed(4), pitch: +(V.pitch * D2R).toFixed(4) }, to: to.map(r3), solid: { ...VISTA_SOLID.post } });

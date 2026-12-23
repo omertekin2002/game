@@ -8,7 +8,8 @@
 //    page it opens are saved at once; then the pencil goes over the paper for DRAW s in the lower right, the feed says what it
 //    was and paid, the post's card and the Board show it, and it stays up for STAY s. A sketch made before shows again and
 //    pays nothing. Anything that takes the screen or Pip away (a menu, a line, a scene, dizziness, a door) ends the card early, with its words said.
-//  Until Pip has sketched his first view, the coach line says what an easel is for once he has stood by one for a moment.
+//  Until Pip has sketched his first view, the coach line says what an easel is for once he has stood by one for a moment, on the
+//    side its card faces; at its back it says to go round first (home:v1's is what a player off the bridge meets). Once a session each.
 //  read(o): the Board's card.
 //  G.debug.vistas: go(id) stands Pip at that post with the look on its view; state().
 import * as THREE from 'three';
@@ -35,7 +36,7 @@ export default {
     this.game = game;
     game.vistas = this;
     this.card = null;   // the sketch on the screen: { v, r (what it did), t, told }
-    this.view = null; this.lookT = this.byT = 0; this.hinted = false;
+    this.view = null; this.lookT = this.byT = 0; this.hinted = this.sent = false;   // told what an easel is for; sent round to its card
     this.stale = false; this.paintedAt = 0;   // something landed since the sheet was painted (ms)
     for (const e of [EV.DOWN, EV.CUTSCENE_START]) game.events.on(e, () => this.finish());
     Assets.onTex((k) => { if (k === CORK) this.stale = true; });
@@ -54,7 +55,7 @@ export default {
     }
     this.onWorld(game.world);
   },
-  onSession() { this.drop(); this.paint(); this.byT = 0; this.hinted = false; },
+  onSession() { this.drop(); this.paint(); this.byT = 0; this.hinted = this.sent = false; },
   onTitle() { this.drop(); this.paint(); },
   onModal(modal) { if (modal) this.finish(); },
 
@@ -170,13 +171,19 @@ export default {
     }
     if ((this.lookT -= dt) > 0 || !S || !this.view) return;
     this.lookT = LOOK;
-    let by = false;
+    const p = g.player.pos;
+    let by = null;
     for (const o of this.view.posts) {
-      const d = Math.hypot(o.x - g.player.pos.x, o.z - g.player.pos.z);
+      const d = Math.hypot(o.x - p.x, o.z - p.z);
       if (d < WARM) sketchImage(vista(o.id));
-      if (d < BY) by = true;
+      if (d < BY) by = o;
     }
     this.byT = by && g.playing && !g.fight ? this.byT + LOOK : 0;
-    if (this.byT > WAIT && !this.hinted && !count(S, 'vista')) { this.hinted = true; g.ui.hint('vista', t('ui.vista.hint')); }
+    if (!by || this.hinted || count(S, 'vista')) return;
+    const front = (p.x - by.x) * Math.sin(by.rot) + (p.z - by.z) * Math.cos(by.rot) > 0;
+    if (front) g.ui.coach.dropHint('vista.back');   // (he has gone round)
+    if (this.byT <= WAIT) return;
+    if (front) this.hinted = g.ui.hint('vista', t('ui.vista.hint'));
+    else if (!this.sent) this.sent = g.ui.hint('vista.back', t('ui.vista.hint.back'));
   },
 };

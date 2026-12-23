@@ -3,7 +3,7 @@
 //  sketchHtml(v): the picture of a js/content/vistas.js row: its painting over a cream page with its name on it, which is what
 //    shows when the painting is absent. sketchImage(v, cb): the same painting for a canvas (js/vistas-mod.js), null when absent.
 //  SketchCard: show(v) (the pencil goes over the paper for DRAW s), hide(). js/vistas-mod.js times it.
-//  BoardCard: show(S), input(input, dt) → true to close. A place for each of BOARD.slots views in id order: a sketched one is
+//  BoardCard: show(S), top() once it is on the screen, input(input, dt) → true to close. A place for each of BOARD.slots views in id order: a sketched one is
 //    pinned up with Hoot's caption under it; one whose easel stands somewhere Pip can go is a pencilled name; the rest are bare
 //    cork. A phone has no room for the captions and the names: there the chosen place is shown large beside or under the cork.
 import { Assets } from '../assets.js';
@@ -82,18 +82,19 @@ export class BoardCard {
     const note = !n ? 'home.hoot.board.none' : n === BOARD.slots ? 'home.hoot.board.all' : null;
     this.card.querySelector('.bnote').innerHTML = (note ? `<q>${esc(t(note))}</q> ` : '') + (all.found < all.total ? `<span>${iconHtml('icons_collect:vista', '✐', 'bico')}${esc(t('ui.vista.board.hint'))}</span>` : '');
     this.pick(n ? [...this.up][0] : this.named[0] ?? -1);
-    this.grid.scrollTop = 0;
     const d = deviceKind();
     this.card.querySelector('.fkeys').innerHTML = fmtKeys(d === 'touch' ? '' : d === 'pad' ? '◂▸ look · {back} back' : '←→ look · {pause} back', { html: true });
   }
+  /** from its first row, or from the chosen place's when that is further down (a card that is not on the screen yet cannot scroll) */
+  top() { this.grid.scrollTop = 0; this.reveal(); }
+  reveal() { const e = this.grid.children[this.sel]; if (e && e.scrollIntoView) e.scrollIntoView({ block: 'nearest' }); }
   /** choose place i: the one shown large on a phone */
   pick(i) {
     this.sel = i;
     this.grid.querySelectorAll('.bslot').forEach((e, k) => e.classList.toggle('sel', k === i));
     const v = i >= 0 ? VISTAS[i] : null;
     this.look.innerHTML = !v ? '' : !this.up.has(i) ? `<span class="vsk vtodo"><b>${esc(t(v.text))}</b></span>` : `${sketchHtml(v)}<b>${esc(t(v.text))}</b><p>${esc(t(v.text + '.caption'))}</p>`;
-    const e = this.grid.children[i];
-    if (e && e.scrollIntoView) e.scrollIntoView({ block: 'nearest' });
+    this.reveal();
   }
   input(input, dt) {
     const o = this.nav.read(input, dt), n = this.named.length, d = o.x || o.y;

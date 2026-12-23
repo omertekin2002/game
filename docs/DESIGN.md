@@ -275,7 +275,8 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   person while its line plays.
 - **Gem economy** (home island, seed 7151): the fixed one-time sources are the 10 gem chests 150 (each chest holds
   10–30 gems, so 100–300 on other seeds), the four keepsakes 100, the two errands 100, the three rematches 120 and the
-  four thornvine pouches 4 × 15 = 60 (§9a, S-013): 470 → **530** with the thornvine. On top come drops and cuttables.
+  four thornvine pouches 4 × 15 = 60 (§9a, S-013): 470 → 530 with the thornvine. The sled run's first prize adds 80 (S-158a) and the
+  three vistas 3 × 5 = 15 (S-076): **625**. On top come drops and cuttables.
   The one-time sinks are 120 (heart) + 150 (sword) + 240 (plushies) = 510, plus potions.
 - **Pickups**: gems (worth 1, 3 or 5) and hearts (one heart) pop out, drift to Pip within 2.5 m and vanish after 12 s.
   In first person they pop out away from Pip and low, and drift in at his feet, never up past the eye.
@@ -303,13 +304,15 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   little wooden easel with a card on it and an owl on top. Three stand on the isle, from the start: *The Isle from the Bridge*
   (past the Peaks bridge), *The Lighthouse from Islet 1* and *Where the River Starts* (by the Woods' source pond). Beside one, with
   the look on its view (20° to either side, 15° up or down), Use reads **Sketch · <the view's name>**; looking elsewhere there is no
-  prompt, and until the first sketch a coach line says what an easel is for once Pip has stood by one for a moment. A pencil goes
+  prompt, and until the first sketch a coach line says what an easel is for once Pip has stood by one for a moment; at the easel's back
+  (where a walk off the Peaks bridge ends) it says to go round to the card and look back. A pencil goes
   over a paper card in the lower right for 1.2 s, the sketch stays there for 3, and the feed says "✿ Sketched: … (1/3) · +5 gems".
   The gems are paid once a view; sketching it again only shows it. From then on the easel's card has the sketch.
 - **Hoot's Board** stands at the plaza's edge, west of the Great Tree by the fruit cart: every sketch is pinned to its cork, there for
   all to see, and **Read** opens it as a card: 30 places, six to a row, one for each view of the finished game, in their order. A
   sketch has Hoot's caption under it, cheerfully wrong; a view still to be had, where Pip can go, is a name in pencil; the rest are bare
-  cork. On a phone the captions do not fit, so the chosen sketch is shown large with its own.
+  cork. When the rows do not all fit the window, the cork scrolls and follows the chosen place. On a phone the captions do not fit, so
+  the chosen sketch is shown large with its own.
   Ten, twenty and thirty sketches each open a page of Hoot's prose in the Field Notes (§9.1).
 
 ### 9.1 Hoot's Field Notes

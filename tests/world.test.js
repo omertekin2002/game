@@ -1,10 +1,12 @@
 // Unit tests for deterministic island generation (js/world.js). Run with `bun test`.
 import { describe, expect, test } from 'bun:test';
+import * as THREE from 'three';
 import { generateWorld, World } from '../js/world.js';
 import { hashKey } from '../js/util.js';
 import { CFG, REGION, SECRETS, SIGNS } from '../js/data.js';
 import { shapeDist } from '../js/world-collide.js';
 import { world as TW } from '../js/tune.js';
+import { RigTP } from '../js/view/rig-tp.js';
 import { fnv, placementPrint, postpassPrint, POST_PASSES } from './lib/world-print.js';
 import { worldAll } from './lib/world-cache.js';
 import { LIGHTHOUSE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, healMossModel, healSpringModel, MOSS, SPRING, thornRingModel, gemPouchModel, propModel } from '../js/props.js';
@@ -700,6 +702,22 @@ function vistaFaults(w, reach) {
   }
   return bad;
 }
+/** how far (m) the third person's camera (js/view/rig-tp.js) settles behind Pip, `side` m beside the middle of post o's card and a step back
+ *  from it, the look on the view at the default pitch; tan: of half the vertical FOV, on a wide screen or an upright phone's */
+const WIDE = [16 / 9, 0.5625], UPRIGHT = [390 / 844, Math.tan(50 * D2R)];
+function boomAt(w, o, side, [aspect, tan]) {
+  const s = Math.sin(o.look.yaw), c = Math.cos(o.look.yaw), x = o.x - s * 1.1 - c * side, z = o.z - c * 1.1 + s * side, p = -4 * D2R, rig = new RigTP();
+  const feet = new THREE.Vector3(x, w.ground(x, z), z), back = new THREE.Vector3(-s * Math.cos(p), -Math.sin(p), -c * Math.cos(p)), right = new THREE.Vector3(-c, 0, s);
+  rig.aspect = aspect; rig.narrow = WIDE[1] / tan; rig.snap(feet, 1);
+  let cam;
+  for (let i = 0; i < 90; i++) cam = rig.update(feet, back, right, 1 / 60, w, 1, tan);
+  return Math.hypot(cam.x - x, cam.z - z);
+}
+/** the trees, bushes and boulders within 1.6 m of the line 3.7 m back from post o, where the camera and what it looks past are */
+const atHisBack = (w, o) => w.props.filter((q) => {
+  const s = Math.sin(o.look.yaw), c = Math.cos(o.look.yaw), u = -(q.x - o.x) * s - (q.z - o.z) * c;
+  return q.solid && !q.removed && /^tree_|^bush$|^boulder$/.test(q.type) && u > 1 && u < 3.7 && Math.abs((q.x - o.x) * c - (q.z - o.z) * s) < 1.6;
+}).map((q) => q.type);
 /** the problems with Hoot's Board → [] */
 function boardFaults(w, reach) {
   const b = w.hootsBoard, bad = [];
@@ -738,6 +756,17 @@ test('on seeds 1–12 and 23 the Board and all three posts exist, obey their rul
   }
   expect(off).toEqual([]);
 }, SWEEP_SLOW);
+test('in third person the camera has room behind who sketches: all of it at the bridge and the islet, most of it among the Woods\' bushes', () => {
+  const at = (w, i, side, view) => boomAt(w, w.vistas[i], side, view), w = world(CFG.seed);
+  for (const i of [0, 1]) {
+    expect({ i, solid: atHisBack(w, w.vistas[i]) }).toEqual({ i, solid: [] });
+    for (const side of [-0.5, 0, 0.5]) { expect({ i, side, wide: at(w, i, side, WIDE) > 2.5, upright: at(w, i, side, UPRIGHT) > 1.8 }).toEqual({ i, side, wide: true, upright: true }); }
+  }
+  expect([at(w, 2, 0, WIDE) > 2, at(w, 2, 0, UPRIGHT) > 1.5]).toEqual([true, true]);
+  const off = [];   // (seed 23's pond has bushes all round: 1.8 m there)
+  for (const seed of SWEEP) for (const i of [0, 1, 2]) { const q = worldAll(seed); if (at(q, i, 0, WIDE) < (i < 2 ? 2.5 : 1.7) || (i < 2 && atHisBack(q, q.vistas[i]).length)) off.push([seed, i, at(q, i, 0, WIDE), atHisBack(q, q.vistas[i])]); }
+  expect(off).toEqual([]);
+}, SWEEP_SLOW);
 test('the Board and the posts as solids: Pip can stand and look from by every post, everything stays reachable, the market carts stay put', () => {
   const plan = (o) => { const w = generateRealm('home', { seed: CFG.seed, ...o }), before = w.bfs(w.buildWalk()), added = attachPost(w); return { w, before, added, village: villagePlan(w) }; };
   const a = plan(), w = a.w, own = a.added.filter((c) => c.kind === 'easel' || c.kind === 'noticeboard');
@@ -749,9 +778,9 @@ test('the Board and the posts as solids: Pip can stand and look from by every po
   expect(board.y1).toBeCloseTo(w.hootsBoard.y + 2.3, 5);
   const after = w.bfs(w.buildWalk());
   expect(w.reachTargets().filter((t) => w.isReached(a.before, t.x, t.z, t.adj) && !w.isReached(after, t.x, t.z, t.adj))).toEqual([]);
-  for (const o of w.vistas) {   // on the sketcher's side of the easel, a step back from it
-    const x = o.x + Math.sin(o.rot) * 1.1, z = o.z + Math.cos(o.rot) * 1.1;
-    expect({ id: o.id, stand: w.walkable(x, z) && w.isReached(after, x, z, false), view: hidden(w, x, z, o.to) }).toEqual({ id: o.id, stand: true, view: false });
+  for (const o of w.vistas) {   // on the sketcher's side of the easel, a step back from it: room for Pip, on ground he gets to (the walk grid's 1 m cell there may be the easel's own)
+    const at = (d) => [o.x + Math.sin(o.rot) * d, o.z + Math.cos(o.rot) * d], [x, z] = at(1.1), room = Math.min(...w.colliders.map((c) => shapeDist(c, x, z)));
+    expect({ id: o.id, stand: w.walkable(x, z) && room > 0.45 && [1.1, 1.4].some((d) => w.isReached(after, ...at(d), false)), view: hidden(w, x, z, o.to) }).toEqual({ id: o.id, stand: true, view: false });
   }
   // the village as it was, but for the one flower box whose place the Board takes
   const b = plan({ vistas: false }), row = (p) => [p.kind, +p.x.toFixed(3), +p.z.toFixed(3)].join(' '), now = a.village.props.map(row);

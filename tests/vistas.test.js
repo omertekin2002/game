@@ -125,6 +125,18 @@ describe('the models', () => {
     }
     expect([HOOTS_BOARD.w, HOOTS_BOARD.h]).toEqual([2.2, 1.4]);
   });
+  test('a post\'s card shows its own place on the sheet, the Board the cork, whole and the right way up; the wood reads the strip', () => {
+    for (const [name, m, rect, size] of [...[0, 1, 2, 3].map((i) => ['post ' + i, kitVista(L, i), L.cards[i], EASEL.card]), ['Board', hootsBoard(L), L.cork, HOOTS_BOARD.cork]]) {
+      const P = m.geo.attributes.position, U = m.geo.attributes.uv, at = [];   // the picture's corners: where in the model, where on the sheet (px)
+      for (let k = 0; k < U.count; k++) { const px = [U.getX(k) * L.w, (1 - U.getY(k)) * L.h]; if (px[1] > 8.01) at.push([P.getX(k), P.getY(k), ...px]); }
+      expect([name, at.length]).toEqual([name, 6]);   // two triangles; every other vertex is on the strip
+      const mid = at.reduce((s, q) => s + q[1], 0) / 6, [x, y, w, h] = rect;
+      for (const [mx, my, u, v] of at) {
+        expect(Math.abs(mx)).toBeCloseTo(size[0] / 2, 5);
+        expect({ name, u: +u.toFixed(2), v: +v.toFixed(2) }).toEqual({ name, u: mx < 0 ? x : x + w, v: my > mid ? y : y + h });   // (seen from its front, +z: x runs to the right)
+      }
+    }
+  });
   test('every picture has its own place on the sheet, clear of the white strip the wood reads', () => {
     for (const [n, board] of [[4, true], [3, false], [1, false]]) {
       const S = sheetLayout(n, board), all = [...S.cards, ...(S.cork ? [S.cork] : [])];
