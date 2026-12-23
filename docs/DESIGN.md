@@ -117,7 +117,7 @@ hide in dialogue, menus and cinematics.
   stick flick switches targets. "Lock-on turns the camera" off keeps the marker without any camera behaviour.
 - **Hearts.** Health is counted in half hearts: Pip starts with 3 hearts (6 HP) and can reach 8 (four heart-container
   chests and one from the shop); the whole game will hold 14. Six **heart petals** make one more heart (S-072): a small pink
-  heart that floats, turns, and chimes and glints when Pip comes within 8 m. Walked over, it is held up with "You found a heart
+  heart that floats, turns, and chimes and glints when Pip comes within 8 m. Walked, rolled or swung into, it is held up with "You found a heart
   petal! Six petals make a whole heart.", then the count, `Heart petal 3/6`; the sixth adds a heart and fills them all ("✿ Your max
   hearts grew by one!"). No petal is on the island yet: the first two come with home's Hollows (S-073). An enemy attack or a projectile takes half a heart; so does every big boss attack.
   Being hurt gives 1 s of invulnerability. At 0, "Pip got dizzy!": he wakes up by the Great Tree with full hearts, his

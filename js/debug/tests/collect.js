@@ -4,12 +4,15 @@
 //   rows of hearts     3, 8, 7, 8 and 14 of them: seven to a row (four on a narrow window), the counters under the last row
 //   the top row's fit  every screen from 568 px up: hearts, ring and counters clear of the compass and the minimap
 //   the audit          14 hearts, and 13 with the petal ring, with the tool slot and a real boss fight's bar
+//   narrow phones      320 to 430 px wide, in a frame of that width: hearts, ring and counters clear of the top row's buttons
 //   the ring           hidden, then one to five petals, right of the last heart in its row
 //   a petal in the world   chime and glint once per approach, walked into: the box, the count, the save; gone for good
+//   rolled, swung through   taken on the ground as on a walk, in both cameras; the box outlasts the swings still coming
 //   what holds it      a menu, a line, a hop, a wrong height, `off`; a realm swap takes it away
 //   six petals         "Heart petal 3/6", the sixth a whole heart, the seventh 1/6 again
 //   quit at its box    Continue: his, once, and no box
 //   beats in turn      petals from an activity's effects wait for the open line and show one after another
+//   while dizzy        a petal from an effect waits until Pip has woken at the Tree
 // S-074, the Field Notes' Completion tab (the counting is tests/completion-v2.test.js):
 //   keyboard and pad   {tabNext} to it, its groups and rows, {ok} folds a land; nothing is saved
 //   touch              taps on the tab, a heading and a row, with nothing in the way; every row has its picture
@@ -22,7 +25,7 @@
 //   the tenth          its page and its note in the Field Notes' Lore tab, each sketch large with its caption
 //   the Board          read in the plaza by keyboard, pad and touch; thirty places, names in pencil, captions; the audit
 //   what it costs      draw calls of the posts and the Board; the first sight of a sketch compiles nothing
-import { SAVE_KEY } from '../../data.js';
+import { CFG, SAVE_KEY } from '../../data.js';
 import { store } from '../../core.js';
 import { EV } from '../../events.js';
 import { apply } from '../../cond.js';
@@ -68,13 +71,47 @@ function hearts(t, n, k = 0) {
   t.frames(2);
   still(t.game.ui);
 }
-/** the pops of the ring and the hearts, finished (they are drawn bigger meanwhile) */
-const still = (ui) => { for (const e of [ui.petalRing, ...ui.hearts.children]) for (const a of e.getAnimations()) if (a.effect.getTiming().iterations !== Infinity) a.finish(); };
+/** the pops of the ring and the hearts, finished (they are drawn bigger meanwhile), and the row's shake when he has fewer than before */
+const still = (ui) => { for (const e of [ui.petalRing, ui.hearts, ...ui.hearts.children]) for (const a of e.getAnimations()) if (a.effect.getTiming().iterations !== Infinity) a.finish(); };
 /** the hearts on the screen, row by row from the top: how many in each */
 function rows(ui) {
   const out = new Map();
   for (const e of ui.hearts.children) { const y = Math.round(box(e).top); out.set(y, (out.get(y) || 0) + 1); }
   return [...out.entries()].sort((a, b) => a[0] - b[0]).map((r) => r[1]);
+}
+/** the HUD's top as it stands, copied into a frame as a portrait phone's: the style sheet's width rules look at the frame
+ *  → { width(px), set(n hearts, k petals, gems), rects() → { name: rect }, done() } */
+async function phoneFrame(t) {
+  const { ui } = t.game, f = document.createElement('iframe'), KEEP = '#tl, #tc, #toolslot, #touch';
+  f.style.cssText = 'position:fixed;left:0;top:0;width:390px;height:740px;border:0;visibility:hidden';
+  document.body.append(f);
+  const doc = f.contentDocument, css = doc.createElement('link');
+  await new Promise((ok, no) => { css.rel = 'stylesheet'; css.href = document.querySelector('link[rel="stylesheet"][href*="styles.css"]').href; css.onload = ok; css.onerror = () => no(new Error('no style sheet')); doc.head.append(css); });
+  // (copied by way of a page that loads nothing, and only its boxes: a picture still on its way when the frame goes is a failed request)
+  const root = document.implementation.createHTMLDocument('').importNode(ui.root, true), q = (s) => root.querySelector(s);
+  root.classList.remove('lay-desk', 'lay-land'); root.classList.add('lay-port'); root.style.setProperty('--u', '1');
+  q('#touch').classList.remove('hidden'); q('#touch').style.display = '';
+  for (const e of root.querySelectorAll('*')) if (e.matches('img, .tico') || !(e.closest(KEEP) || e.querySelector(KEEP))) e.remove();
+  doc.body.append(root);
+  await doc.fonts.load('700 15px Fredoka', '0123456789/'); await doc.fonts.ready;
+  return {
+    width(w) { f.style.width = w + 'px'; f.getBoundingClientRect(); },
+    set(n, k, gems) {
+      const H = q('#hearts'), R = q('#petalring'), at = ringAt(n, HEART_COLS);
+      H.replaceChildren(...Array.from({ length: n }, () => { const e = doc.createElement('div'); e.className = 'heart'; return e; }));
+      H.style.setProperty('--hcols', Math.min(n, HEART_COLS));
+      R.classList.toggle('hidden', !k); R.style.setProperty('--rx', at[0]); R.style.setProperty('--ry', at[1]);
+      q('.gems b').textContent = gems; q('.pots b').textContent = '3/3';
+    },
+    rects() {
+      const out = {}, add = (name, e) => { const r = box(e); if (r.width && r.height) out[name] = r; };
+      [...q('#hearts').children].forEach((e, i) => add('heart' + (i + 1), e));
+      add('petalring', q('#petalring')); add('counters', q('#counters')); add('compass', q('#compass')); add('toolslot', q('#toolslot'));
+      for (const e of root.querySelectorAll('#touch .tb')) add('touch.' + e.dataset.a, e);
+      return out;
+    },
+    done() { f.remove(); },
+  };
 }
 const chunks = (n, c) => Array.from({ length: Math.ceil(n / c) }, (_, i) => Math.min(c, n - i * c));
 /** a straight open walk of `len` m on level ground near the plaza → { x, z, yaw } with its unit way dx, dz */
@@ -216,6 +253,30 @@ export default function register(suite) {
       t.eq(out.reduce((s, r) => s + r[1], 0), 0, 'forbidden overlaps: ' + JSON.stringify(out.filter((r) => r[1])));
     }],
 
+    ['a portrait phone from 320 to 430 px wide: the hearts, the petal ring and the counters clear of each other, the buttons and the compass', async (t) => {
+      await fresh(t); t.D.give('lantern'); t.frames(2);
+      const bad = [], size = {}, F = await phoneFrame(t);
+      try {
+        for (const w of [320, 330, 340, 344, 349, 350, 353, 358, 359, 360, 371, 372, 375, 390, 430]) {
+          F.width(w);
+          for (const [n, k, gems] of [[3, 0, 180], [7, 0, 1230], [7, 5, 1230], [7, 5, 12345], [8, 1, 12345], [14, 0, 1230], [13, 5, 12345]]) {
+            F.set(n, k, gems);
+            const r = F.rects(), names = Object.keys(r), mine = names.filter((q) => /^heart|petalring|counters/.test(q));
+            if (names.filter((q) => /^touch/.test(q)).length < 8 || !r.toolslot || !r.compass || mine.length !== n + 1 + (k ? 1 : 0) || Math.abs(r['touch.pause'].right - (w - 14)) > 0.5) bad.push([w, n, k, 'not the phone', names]);
+            for (const [i, a] of mine.entries()) {
+              for (const b of [...mine.slice(i + 1), ...names.filter((q) => !mine.includes(q))]) { const px = inter(r[a], r[b]); if (px > 0.5) bad.push([w, n + 'h' + k + 'p', gems, a, b, Math.round(px)]); }
+              if (r[a].left < 4 || r[a].right > w) bad.push([w, n, k, a, 'off the screen']);
+            }
+            size[w] = +r.heart1.width.toFixed(1);
+            if (k) size[w + 'gap'] = Math.min(size[w + 'gap'] ?? 99, +Math.min(r['touch.journal'].left - r.petalring.right, r['touch.journal'].bottom > r.counters.top ? r['touch.journal'].left - r.counters.right : 99).toFixed(1));
+          }
+        }
+      } finally { F.done(); }
+      t.note('heart', size);
+      t.eq(bad.length, 0, 'overlaps: ' + JSON.stringify(bad.slice(0, 40)));
+      t.ok(size[320] >= 14 && size[360] >= 16 && size[390] === 18, 'the hearts stay big enough to read', size);
+    }],
+
     ['the petal ring: hidden with none, one to five petals, right of the last heart in its row', async (t) => {
       const { ui } = t.game, R = ui.petalRing;
       await fresh(t);
@@ -286,6 +347,55 @@ export default function register(suite) {
       load(t, store.get(SAVE_KEY)); at(t, L, 12); t.frames(10);
       t.ok(!ui.dlg && !petalOf(game, rec), 'nor after Continue');
       game.world.pickups.length = 0;
+    }],
+
+    ['rolled or swung through on the ground, a petal is taken as on a walk, in both cameras; its box outlasts the swings still coming', async (t) => {
+      const { game, D } = t, { ui, player: pl } = game, S = await fresh(t), L = lane(t), miss = [], as = {};
+      if (!t.ok(!!L, 'an open lane')) return;
+      // what he is in the middle of (a roll or a swing in its last frame is over)
+      const midst = () => (pl.state === 'dash' && pl.dashT + 0.02 < CFG.dashTime) || (pl.state === 'attack' && pl.attackT + 0.02 < pl.swingDur) ? pl.state : 'normal';
+      /** at a run from 9 m along the lane, the petal at 12 m, act(frame, his place) each frame → what he was in the middle of as he took it, or null: past it */
+      const run = async (act) => {
+        await t.wait(130);   // (presses are dropped for 120 ms after a box closes)
+        S.collect.petal = {}; game.world.pickups.length = 0; t.resetPlayer();
+        at(t, L, 9); put(t, L, 12); t.move(0, 1);
+        try {
+          for (let i = 0; i < 200; i++) {
+            const d = (pl.pos.x - L.x) * L.dx + (pl.pos.z - L.z) * L.dz;
+            if (ui.dlg) return as.now;
+            if (d > 14) break;
+            as.now = midst(); act(i, d); t.frames(1);
+          }
+        } finally { t.move(0, 0); }
+        return null;
+      };
+      try {
+        for (const v of ['tp', 'fp']) {
+          D.setView(v); const seen = [];
+          for (const from of [10.2, 10.6, 11]) {
+            let done = false;
+            const st = await run((i, d) => { if (!done && d >= from) { done = true; t.press('dash'); } });
+            if (st) seen.push(st); else miss.push([v, 'roll at', from]);
+            t.dlgDone();
+          }
+          for (const every of [4, 10, 15, 21]) for (const lag of [0, Math.floor(every / 2)]) {
+            const st = await run((i) => { if (i % every === lag) t.press('attack'); });
+            if (st) seen.push(st); else miss.push([v, 'a swing every', every, lag]);
+            if (st === 'attack') t.ok(pl.state === 'item' && !pl.trail.active && !pl.attackActive, v + ': the swing is over', { state: pl.state, trail: pl.trail.active });
+            t.dlgDone();
+          }
+          as[v] = seen.join(' ');
+          t.ok(seen.includes('dash') && seen.includes('attack'), v + ': taken in a roll and in a swing', seen);
+        }
+        t.eq(miss.length, 0, 'passed through: ' + JSON.stringify(miss));
+        // the sword key also turns a page: the presses meant for the next swings neither hurry nor close the box
+        const st = await run((i) => { if (i % 6 === 0) t.press('attack'); }), d = ui.dlg;
+        t.ok(!!st && !!d, 'taken');
+        for (let i = 0; i < 42; i++) { if (i % 6 === 0) t.press('attack'); t.frames(1); }
+        t.ok(ui.dlg === d && d.chars < d.lines[0].length, 'seven more presses in 0.7 s: the box is up and still writing', { up: ui.dlg === d, chars: d && d.chars });
+        t.frames(20); t.press('attack'); t.frames(2); t.press('attack'); t.frames(2);
+        t.ok(!ui.dlg && pl.state === 'normal' && count(S, 'petal') === 1, 'after that two close it');
+      } finally { game.world.pickups.length = 0; t.move(0, 0); t.note('taken in', { tp: as.tp, fp: as.fp }); }
     }],
 
     ['a menu, a line, a hop, another height or `off` hold it; a petal in a raised spot has a wider reach; a realm swap takes it away', async (t) => {
@@ -382,6 +492,28 @@ export default function register(suite) {
       const c = {}, one = apply(S, 'collect:petal:act-fishing');
       t.eq(game.sceneBeats(c, one), 1, 'a scene shows it'); t.dlgDone(); t.frames(2);
       t.eq(game.sceneBeats(c, one), 0, 'and not again');
+    }],
+
+    ['a petal that comes while Pip is dizzy waits until he has woken at the Tree, hearts full; so does one queued behind a line', async (t) => {
+      const { game } = t, { ui, player: pl } = game;
+      const down = () => { game.S.hp = 1; pl.iframes = 0; pl.state = 'normal'; game.playerHurt(2, pl.pos.x + 1, pl.pos.z); };
+      for (const [why, go] of [
+        ['from an effect', (S) => { down(); t.frames(30); game.itemBeats(apply(S, ['collect:petal:act-dash'])); }],
+        ['queued behind a line', (S) => { ui.say(['A line.'], {}); game.itemBeats(apply(S, ['collect:petal:act-dash'])); t.frames(2); down(); }],
+      ]) {
+        const S = await fresh(t), L = lane(t), W = game.world;
+        t.D.god(false); at(t, L, 8);
+        go(S);
+        t.ok(pl.state === 'dizzy' && count(S, 'petal') === 1, why + ': dizzy, the petal is his', { state: pl.state, petals: S.collect.petal });
+        let early = 0, i = 0;
+        for (; i < 600 && pl.state === 'dizzy'; i++) { if (ui.dlg) early++; t.frames(1); }
+        t.ok(!early && i < 600, why + ': no box while he is', { early, frames: i, state: pl.state });
+        for (i = 0; i < 300 && !ui.dlg; i++) t.frames(1);
+        t.ok(ui.dlg && ui.dlg.lines[0] === text('ui.petal.get') && pl.state === 'item', why + ': held up once he is awake', { dlg: ui.dlg && ui.dlg.lines, state: pl.state });
+        t.ok(S.hp === S.maxHp && !ui.dizzyEl.classList.contains('show') && Math.hypot(pl.pos.x - W.spawn.x, pl.pos.z - W.spawn.z) < 3, why + ': at the Tree, hearts full, the sign gone', { hp: S.hp, sign: ui.dizzyEl.className, at: [pl.pos.x, pl.pos.z] });
+        ui.feed.clear(); t.dlgDone(); t.frames(60);
+        t.ok(pl.state === 'normal' && !ui.dlg && !(game.beatQ || []).length && S.hp === S.maxHp && feedLines(game).includes('Heart petal 1/6'), why + ': then the count, once', { state: pl.state, hp: S.hp, feed: feedLines(game) });
+      }
     }],
 
     ['a petal\'s first sight compiles no shader once a gem has been seen', async (t) => {

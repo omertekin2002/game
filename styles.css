@@ -1071,9 +1071,11 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 
 /* ======================================================================= phone portrait (≈ 390 × 844, art §13.2) */
 #ui.lay-port #tl { --hw: 18px; --hg: 2px; left: calc(14px + var(--sl)); top: calc(12px + var(--st)); gap: 6px; }
-/* seven hearts and the petal ring end short of the Notes button (S-072) */
+/* seven hearts and the petal ring end short of the Notes button; on a phone too narrow for the counters beside it, they stand under
+   its row, over the compass (S-072) */
 @media (max-width: 371px) { #ui.lay-port #tl { --hw: 16px; } }
-@media (max-width: 339px) { #ui.lay-port #tl { --hw: 14px; } }
+@media (max-width: 358px) { #ui.lay-port #counters { position: absolute; left: 0; top: 45px; } }
+@media (max-width: 349px) { #ui.lay-port #tl { --hw: 14px; --hg: 1px; left: calc(10px + var(--sl)); } }
 #ui.lay-port .counter { height: 30px; font-size: 15px; border-width: 2px; padding: 0 10px 0 4px; gap: 4px; }
 #ui.lay-port .ci { width: 20px; height: 20px; }
 #ui.lay-port #counters { gap: 6px; }

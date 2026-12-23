@@ -1495,10 +1495,10 @@ shadowed, held under a dialogue and dropped at a realm swap or a session's end l
   2 m tile, so Pip gets no nearer than 1 m to its middle: give such a record `r: 1.3`**, and the pedestal's top as `y`. `off: true`:
   not there yet. All of them may change while it waits.
 - Within 8 m, once per approach (again after 9 m): `petalChime` and a pink star (`fx.glint`), the star again every 2.4 s.
-- It is taken on foot only, with play free: never in the air, under a line, a menu, a cutscene or while dizzy.
+- It is taken on the ground only, walked, rolled or swung into (the item-get ends the roll or the swing), with play free: never in the air, under a line, a menu, a cutscene or while dizzy.
 - `game.givePetal(key)` (`js/tool-run.js`) marks it, gives the heart if it is the sixth (+2 HP, every heart full) and saves, all at once;
-  then come the item-get's one box and, as it closes, `Heart petal n/6` or `✿ Your max hearts grew by one!`. An activity's tier may
-  call it too, or carry the effect `collect:petal:<key>`: both queue behind an open line (`game.itemBeats`).
+  then come the item-get's one box (deaf to presses for its first 0.8 s, `say`'s `hold`: the sword key turns pages) and, as it closes, `Heart petal n/6` or `✿ Your max hearts grew by one!`. An activity's tier may
+  call it too, or carry the effect `collect:petal:<key>`: both queue behind an open line, and until a dizzy Pip has woken (`game.itemBeats`).
 
 ### 10.10 Hoot's vistas and his Board (`js/vistas-mod.js`, S-076) — bible: `docs/roadmap/bible/atlas-home.md#vistas`, `side-content.md#act-vistas`
 
@@ -2062,7 +2062,7 @@ A missing sprite hides itself, except the hearts, which switch to drawn SVG hear
 
 **Hearts and petals** (S-072). `topFit` (pure) gives the top row's fit: seven hearts to a row (`HEART_COLS`), four on a window too
 narrow for that beside the compass (601–900 px); `ui.fitTop` sets `--hcols`. The size is `--hw` on `#tl`: 36 px × `u`, 18 px on
-phones (16 on a portrait one under 372 px, 14 under 340). The petal ring `#petalring` has six petals, the first `petalsHeld(S)` of them pink, and hides at 0; it stands one place
+phones (16 on a portrait one under 372 px, 14 under 350; under 359 px the counters stand below the top row's buttons). The petal ring `#petalring` has six petals, the first `petalsHeld(S)` of them pink, and hides at 0; it stands one place
 right of the last heart (`ringAt(n, cols)` → `--rx`, `--ry`) and the fit counts it as a heart. On a sideways phone the compass and the
 boss bar narrow too, to clear the hearts, the ring and the counters. `ui.bumpPetals()` pops it, as `bumpHearts()` does the hearts.
 `hud.audit()` holds the ring against each heart, not their block, whose last row it stands in.
@@ -2188,7 +2188,8 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   light() }`: `light()` marks and saves and returns true when it was dark. A brazier or beacon needs only such a record.
 - **Item-get**: `itemGetFor(id)` is the shipped item-get beat for any registered item (`ITEM_MODELS`, else a gift box;
   lines `item.get.<id>.1/.2`); `itemBeats(evs)` plays the `ITEM_BEAT`s a `cond.apply` returned, and each heart petal
-  (`petalGet`, §10.9), one at a time (scenes, Talks, quest rewards). `beatKey(ev)` names what an event's beat shows, or null.
+  (`petalGet`, §10.9), one at a time (scenes, Talks, quest rewards), never while Pip is dizzy: an item-get would end the state
+  that wakes him at the Tree. `beatKey(ev)` names what an event's beat shows, or null.
 
 ## 15e. Quests (`js/quests.js`, module `quests` in `js/quests-mod.js`, `js/content/quests/<realm>.js`) — bible: `docs/roadmap/bible/systems.md#quests`
 

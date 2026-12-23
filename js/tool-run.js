@@ -54,6 +54,9 @@ export function itemGetLines(S, id) {
 /** what the item-get beat of a cond.apply event shows: the item's id, 'petal:<key>', or null (no beat) */
 export const beatKey = (e) => (!e ? null : e.ev === 'ITEM_BEAT' && items.item(e.id) ? e.id : e.ev === 'collect' && e.kind === 'petal' ? 'petal:' + e.key : null);
 
+/** seconds a heart petal's box lets presses by (petalGet) */
+const BEAT_HOLD = 0.8;
+
 export const ToolMixin = {
   /** the tool a press uses now: the context tool (game.toolTarget.needs, owned), else the equipped one, else null */
   activeTool() {
@@ -79,7 +82,7 @@ export const ToolMixin = {
   },
   /** each frame (game.frame): drain any queued item-get beat once play is free; run the held tool's hold / release */
   toolFrame(input, dt) {
-    if (this.beatQ && this.beatQ.length && this.playing && this.player.state !== 'item') this.nextBeat();
+    if (this.beatQ && this.beatQ.length && this.playing && this.beatFree()) this.nextBeat();
     const id = this.toolHeld;
     if (!id) return;
     const h = TOOL_USE[id];
@@ -105,25 +108,28 @@ export const ToolMixin = {
     this.save(true);
     return r;
   },
-  /** Pip holds up a heart petal (one box), then the count toward the next heart, or the heart it made. p: givePetal's */
+  /** Pip holds up a heart petal (one box), then the count toward the next heart, or the heart it made. p: givePetal's.
+   *  He may be swinging as he walks into it, and the sword key turns pages: presses count after BEAT_HOLD s */
   petalGet(p, after) {
     this.itemGet(petalBuilt(), 'icons_collect:petal', [t('ui.petal.get')], () => {
       if (p.heart) { this.ui.toast(t('ui.petal.heart')); this.ui.bumpHearts(); }
       else { this.ui.feed.push(t('ui.petal.count', { n: p.n, total: PETALS_PER_HEART }), { kind: 'gain' }); this.ui.bumpPetals(); }
       if (after) after();
-    });
+    }, { hold: BEAT_HOLD });
   },
   /** the events cond.apply returned → plays each { ev: 'ITEM_BEAT', id } as an item-get, and each new heart petal. Beats
-   *  queue: one shows at a time, waiting while another item-get, dialogue, shop or menu is open, the next when it closes →
-   *  the number queued */
+   *  queue: one shows at a time, waiting while another item-get, dialogue, shop or menu is open or Pip is dizzy, the next
+   *  when that is over → the number queued */
   itemBeats(evs) {
     const list = (evs || []).filter(beatKey);
     if (!list.length) return 0;
     const q = this.beatQ || (this.beatQ = []);
     q.push(...list);
-    if (!this.ui.dlg && !this.ui.shop && !this.ui.menu && this.player.state !== 'item') this.nextBeat();
+    if (!this.ui.dlg && !this.ui.shop && !this.ui.menu && this.beatFree()) this.nextBeat();
     return list.length;
   },
+  /** may Pip hold something up now: not while he does already, nor dizzy (it would end the state that wakes him at the Tree) */
+  beatFree() { const s = this.player.state; return s !== 'item' && s !== 'dizzy'; },
   /** show the next queued item-get beat, if any */
   nextBeat() {
     const e = this.beatQ && this.beatQ.shift(), next = () => this.nextBeat();

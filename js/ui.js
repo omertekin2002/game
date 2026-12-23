@@ -833,9 +833,10 @@ export class UI {
   }
 
   // ---------------------------------------------------------------- dialogue
+  /** open the dialogue box: o = { name?, portrait?, frame?, onDone?, hold?: seconds at its start in which a press does nothing } */
   say(lines, o = {}) {
     const frame = typeof o.frame === 'string' && /^[a-z]+$/.test(o.frame) ? o.frame : 'default';
-    this.dlg = { lines: lines.slice(), i: 0, chars: 0, t: 0, blip: 0, onDone: o.onDone || null, name: o.name || null, portrait: o.portrait || null, frame, shown: -1, parts: null, dev: '' };
+    this.dlg = { lines: lines.slice(), i: 0, chars: 0, t: 0, blip: 0, onDone: o.onDone || null, name: o.name || null, portrait: o.portrait || null, frame, hold: o.hold || 0, shown: -1, parts: null, dev: '' };
     // a dialogue frame (S-032b; systems.md#dialogue): any but default adds frame-<name> to #dialogue, and the last
     // box's frame never carries over to the next
     for (const c of [...this.dlgEl.classList]) if (c.startsWith('frame-')) this.dlgEl.classList.remove(c);
@@ -884,7 +885,7 @@ export class UI {
     const dev = deviceKind();
     if (!d.parts || d.dev !== dev) { d.parts = keyParts(d.lines[d.i] || '', dev); d.dev = dev; d.len = d.parts.reduce((a, p) => a + (p.html ? 1 : p.s.length), 0); d.shown = -1; }
     const len = d.len;
-    const adv = input.confirm() || this.dlgClick;
+    const adv = (input.confirm() || this.dlgClick) && d.t >= d.hold;
     this.dlgClick = false;
     if (d.chars < len) {
       d.chars = Math.min(len, d.chars + dt * (settings.get('textSpeed') || 52));

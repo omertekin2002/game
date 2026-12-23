@@ -8,7 +8,7 @@
 // under a line of dialogue and goes with a realm swap or a session as they do.
 //   The petal: a pink heart (js/models.js petalBuilt) 0.6 m up, turning and bobbing. Within PETAL.cue m, once per approach,
 //   a bright chime (petalChime) and a pink glint, its visual twin; the glint comes again every few seconds while Pip is near.
-//   Walked into on his feet, with play free: game.givePetal (js/tool-run.js).
+//   Walked, rolled or swung into on his feet, with play free: game.givePetal (js/tool-run.js).
 //   G.debug.collect.petal(key): give one as a pickup does.
 import * as THREE from 'three';
 import { sfx } from './core.js';
@@ -20,6 +20,9 @@ import { len2 } from './util.js';
 /** up: the petal over its ground (m), bob: ± m, spin: rad/s; r: walked into within, reachY: and this far above or below;
  *  cue: the chime's radius (m), glint: seconds between glints */
 export const PETAL = { up: 0.6, bob: 0.1, spin: Math.PI / 3, r: 0.8, reachY: 1.5, cue: 8, glint: 2.4, color: 0xffb3d0 };
+
+/** Pip's states he can take one in: a roll or a swing ends in the item-get */
+const FREE = ['normal', 'dash', 'attack'];
 
 let mat = null;
 /** the heart petal of W.pickups record `rec` */
@@ -48,8 +51,9 @@ class Petal {
       if (!this.cued) { this.cued = true; this.glintT = 0; sfx('petalChime', { x: p.x, y: p.y, z: p.z }); }
       if ((this.glintT -= dt) <= 0) { this.glintT = PETAL.glint; this.glint(); }
     }
-    // (on his feet and free: an item-get in mid-air over a pit would drop him into it)
-    if (d < (this.rec.r ?? PETAL.r) && Math.abs(pl.pos.y - this.floor) < PETAL.reachY && pl.grounded && pl.state === 'normal' && g.playing && !g.leaving) {
+    // (on his feet: an item-get in mid-air over a pit would drop him into it)
+    if (d < (this.rec.r ?? PETAL.r) && Math.abs(pl.pos.y - this.floor) < PETAL.reachY && pl.grounded && FREE.includes(pl.state) && g.playing && !g.leaving) {
+      pl.endSwing();   // (its trail and the buffered next swing)
       this.remove();
       g.givePetal(this.rec.key);
     }

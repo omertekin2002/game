@@ -1407,7 +1407,8 @@ their land's pattern tier ([creatures.md#pattern-tiers](./creatures.md#pattern-t
 Typical: 8 at the end of Act I, 10 at the end of Act II, 12 at the end of Act III, 14 at 100 %.
 
 **HUD.** Hearts in rows of 7; a second row starts at the 8th heart. The heart keeps its shipped size, 36 px × the HUD scale
-(40 px at 1080p), and is 18 px on phones; a desktop window too narrow for seven beside the compass has rows of 4. A **petal
+(40 px at 1080p), and is 18 px on phones (16 px on a portrait one under 372 px wide, 14 px under 350 px, so that the ring clears
+the Notes button); a desktop window too narrow for seven beside the compass has rows of 4. A **petal
 ring** (a small six-petal flower, one petal filled per petal held, `petals mod 6`, hidden at 0) sits right of the last heart,
 in its row. `G.debug.hud.audit()` must show no overlap
 at 1080p and 390 × 844 with 14 hearts and a boss bar.
@@ -1803,7 +1804,7 @@ than 2 m. All are instanced per realm (one type each in the ≤ 24-type budget o
   `#efe3c8`.
 - **`ui_chart_clover`** (1600 × 1000 webp, alpha): "STYLE. A playful hand-painted border for a map, bunny paw prints,
   little flowers and doodled stars around the edge, empty middle, transparent centre." Fallback: none (the plain chart).
-- **`icon_petal_ring`** (128 px, alpha): "a small four-petal pink flower icon, each petal separate, flat, cream outline"
+- **`icon_petal_ring`** (128 px, alpha): "a small six-petal pink flower icon, each petal separate, flat, cream outline"
   (canvas draws the filled petals). **`icon_chime_bell`** (128 px): "a little golden hand bell icon with a leaf
   ribbon". **`icon_acorn_ear`** (128 px, S-161c): "a small dented brass ear-trumpet with a leather strap and a tiny
   acorn charm, as a round game icon on a cream disc, soft shadow"; fallback a canvas cone `#c99a4a` with a `#8a5a32`
@@ -1862,7 +1863,7 @@ CANON left these open; this file decides them. A later writer who needs a differ
 21. **Ask the Tree** speaks in Wenna's voice in every realm after `wennaAwake`; with no reachable main step it names the
     land with the emptiest completion group, never a single collectible.
 22. **Completion rows**: Rematches total 14 (Pelagia's Bell Duel and Scarabelle's Exam Retake count as theirs);
-    Activities count the top tier; Hearts row is 16; dungeon, Hollow and variant finds roll up into their land.
+    Activities count the top tier; Hearts row is 14; dungeon, Hollow and variant finds roll up into their land.
 23. **Economy additions**: the home thornvine caches (+60) enter the ledger (11,645 / 10,710 = 108.7 %); who sells
     what (Miso, Kinako, Hazel, Nell, Scoria, Ribbit) and every stock condition; Kinako's potions cost 30; the
     *Dandelion* upgrades' effects; a per-act availability check that warns but does not fail.
@@ -1914,7 +1915,11 @@ CANON left these open; this file decides them. A later writer who needs a differ
     opens; the effect `collect:petal:<key>` does the same as a pickup, so an activity's tier needs nothing more. The step's "40 % of
     the heart size" is each petal of the ring: a whole flower of 40 % would be 7 px on a phone. The ring is as tall as a heart and
     counts as one more place in its row. The sixth petal shows only "✿ Your max hearts grew by one!", as the step says, not "6/6"
-    before it. A petal is taken on foot only: an item-get in mid-air would drop Pip into the pit under it. Its record in the world
+    before it. A petal is taken on the ground only, walked, rolled or swung into: an item-get in mid-air would drop Pip into the pit
+    under it. Its box lets presses by for 0.8 s, since the sword key turns pages too. A petal or an item given while Pip is dizzy is
+    held up once he has woken. Seven hearts of the step's 18 px and the ring do not fit beside the Notes button on a portrait phone
+    under 372 px: the hearts are 16 px there and 14 px under 350 px, and under 359 px the counters stand below the button's row.
+    Its record in the world
     may give a wider reach, because a dungeon's pedestal keeps him 1 m from its middle. The heart sources and the 24 keys are data
     (`HEARTS`, `PETALS` in `js/content/collect.js`); a unit test adds them up to 14 hearts and fails when a realm holds a heart chest
     or a petal pedestal they lack. The model is a puffed fan of 40 triangles, not an extruded shape, which had ten corners at that
