@@ -541,7 +541,7 @@ look and sound (9a.7, S-027 / S-028); its saves, conditions, bundles and chapter
 | `W.size`, `W.half`, `W.n` | the grid (S-017): `size` m square, `half = size / 2`, `n = size + 1` height samples per side, from `new World(seed, { size })` (home 360, sandbox 96). Never read the module constant `SIZE` for a world: water, the minimap and hash keys follow the instance (keys are safe to ±4 km) |
 | `W.spawns { id: { x, z, facing, name?, y } }` | the named arrival points; `REALMS[id].arrive` names the default. Home has `tree` (the old `W.spawn`, facing π), then its portals' back spawns (`well`, `cottage_1`-`5`, `lighthouse_door`, `miso_back`, `rootgate`; S-026; `nook_door`, S-056a). `y` is filled by `anchors()`. `W.spawn` stays the reachability seed and dizzy fallback |
 | `W.portals [ … ]` | the realm's portal records (S-026, 9a.6), the `systems.md#portals` shape with a paired `to: { realm, spawn }` and a `back` spawn in this realm; home's nine from `placePortals` and the root door's (§9.2), a recipe's from `places()` (the sandbox's `sandbox:home`) |
-| `W.regions` | the realm's own region table (S-027), rows shaped like `data.js` `REGIONS` (`id`, `name`, `sub`, `music`, `ambient`, `enemies`, `max`); `W.reg` holds indices into it. Home's is `REGIONS` itself (`decorateHome`, by reference); a `RealmWorld` takes its recipe's static `REGIONS` (the sandbox: one `sandbox` region), else one region named after the realm, and `fillRegions()` fills `reg` (default 0). Every "region Pip is in" lookup reads it (`game.regions`, `atmo` fog, `spawn`, `ambient`, the minimap labels, the region card, debug); `REGION` (home's index enum) and `completion.js` stay home-only. Region visits: home `S.visited[index]` as shipped, elsewhere `S.visited['<realm>:<regionId>']` (`game.visitKey`) |
+| `W.regions` | the realm's own region table (S-027), rows shaped like `data.js` `REGIONS` (`id`, `name`, `sub`, `music`, `ambient`, `enemies`, `max`, and `town: true` for a town, where no enemy comes or walks, S-089); `W.reg` holds indices into it. Home's is `REGIONS` itself (`decorateHome`, by reference); a `RealmWorld` takes its recipe's static `REGIONS` (the sandbox: one `sandbox` region), else one region named after the realm, and `fillRegions()` fills `reg` (default 0). Every "region Pip is in" lookup reads it (`game.regions`, `atmo` fog, `spawn`, `ambient`, the minimap labels, the region card, debug); `REGION` (home's index enum) and `completion.js` stay home-only. Region visits: home `S.visited[index]` as shipped, elsewhere `S.visited['<realm>:<regionId>']` (`game.visitKey`) |
 | `W.palette` | the realm's look (S-027, `js/realms/palettes.js`, `art-audio.md#palettes`): `PALETTES[R.palette]`. Home's is the shipped values themselves (`TUNE.atmo.fog`, `sky-home.js` `KEYS` / `CLOUD` / `WATER`, the 7 splat keys), so home is unchanged. Consumers: `atmo.js` fog per region (`fogOf`: the palette's row, else `TUNE.atmo.fog`'s), `Sky.onWorld` (sky rows from `skyFrom(KEYS, palette.sky)`, cloud tints from `cloudFrom`, the far sea, `skyFixed`), `terrain.js` (the 7 layer keys and the cliff, each falling back to home's slot texture while its art is missing; the water colours) |
 | `W.genMs`, `W.genT` | generation time and its per-stage laps (home: one lap per pass, `postReach` included; a `RealmWorld`: `terrain`, `regions`, `places`, `reach`, `splat`, `post`) |
 | `W.reach`, `W.walk`, `W.unreachable`, `W.carved` | as on home (§9.1); a recipe must leave `unreachable` empty |
@@ -572,6 +572,7 @@ gate catches one that does not.
 | `hidden`, `debug` | `hidden: true` until the step that makes the realm whole (the close-out checks it); a `debug: true` realm is entered by `?realm=` and Continued in only on a `?debug=1` load (`bootRealm`, `savedRealm`) |
 | `parent` | the realm kept resident while this one is active (9a.3), or `null` |
 | `arrive` | the default spawn id |
+| `enemies` | the land whose spawn tables fill its region rows (`REALM_SPAWNS` key, S-089, §10.4); none: the recipe's rows as they are |
 | `views [4 × { x, z, yaw, pitch }]` | the 4 fixed views the `realm` suite's budget gate measures in both cameras (home's are four WP7 perf views, `perfLocations` in `js/perf/locations.js`) |
 | `tod` | optional: a number 0-1 renders the realm frozen at that hour (`game.realmTod`) and holds `S.tod` (leaving resumes the global clock where it was) |
 
@@ -1262,7 +1263,7 @@ sessionIntro, clearHeldItem, interact, talkTo, buy, openChest, usePedestal`) and
 `game.later(sec, fn, cancel) / tickLater / clearLater` (it holds under menus). A chest's reward and `S.chests[id]` come at
 the end of its 0.42 s lid beat.
 
-**10.4 Enemies** (`entities.js`). `Enemy` has `hurtbox(out)`, `blob(out)`, `emerge(kind)` (`'ground'|'sky'|'water'|'bush'`,
+**10.4 Enemies** (`entities.js`). `Enemy` has `hurtbox(out)`, `blob(out)`, `emerge(kind)` (`'ground'|'sky'|'water'|'bush'|'fade'|'sand'`,
 0.7 s, harmless and only hittable in its second half), `hit(dmg, fx, fz, knock, breakGuard, swing)`, `render(alpha, t)`,
 `remove()`, and `hp, maxHp, name, token, attacking, noticed, emerging`. An enemy starts an attack only within its reach
 (`TUNE.actors.reach`), holding one of at most 2 attack tokens; every wind-up emits `EV.TELEGRAPH` (`t` = seconds until it
@@ -1279,9 +1280,9 @@ and an aimed snowball shows a landing reticle. Each projectile kind draws as one
 defaults, attack: { wind, states, kind }, glint, hurtY, aura, init(e), update(e, dt, ctx), render(e, alpha, time, k),
 hooks }`; `Enemy` sets `this.ai` and `this.p` (`defaults` with the entry's `params` over them) and runs the shared
 rules, calling `update` for the behaviour and the hooks (`windup`, `armed`, `onAttackStart`, `lead`, `onWind`,
-`onBlocked`, `hurtsOnContact`, `guarding`, `onHit(e, brk)`, `emergeFx`, `emergeScale`, `targetable`, `onPoof`) for every
+`onBlocked`, `hurtsOnContact`, `guarding`, `onHit(e, brk)`, `emergeFx`, `emergeScale`, `emergeY`, `targetable`, `onPoof`) for every
 species-specific rule. The six shipped modules are `hopper` (slime), `shooter` (mushroom), `swooper` (bat; asleep on a roost: §9b.1 `spawns`), `diver`
-(bee), `charger` (crab) and `lobber` (snowpuff). A module never reads a species id; `tests/creatures.test.js` checks the
+(bee), `charger` (crab, Sizzle Beetle) and `lobber` (snowpuff, Coco Clonk). A module never reads a species id; `tests/creatures.test.js` checks the
 table against the registry, and each module's `ranges` (param → `[lo, hi]`, the bible's "allowed" column) against every
 species.
 
@@ -1331,7 +1332,35 @@ never rolled by `trySpawnEnemy`, and the content lint fails a spawn table naming
   GLB does the same if its `wick` object has a material nothing else wears; its `tail` sways in the code rig.
 - **Over a pit** (`W.hazard`): any flyer stays at the height of the rim (`DungeonWorld.rimY`) without a blob shadow, and what a
   poof there drops falls straight down on Pip's side of it (`killEnemy`).
-- `DARK_SPAWNS` (`js/data.js`): what a realm's dark places roll, for S-073 and S-077; nothing reads it yet.
+- `DARK_SPAWNS` (`js/data.js`): what a realm's dark places roll; home's row waits for S-073 and S-077, Duskwick's (S-089) is
+  read below.
+
+**A land's species** (S-089, Duskwick's Sizzle Beetle and Coco Clonk). `js/realms/<land>/enemies.js` is pure data with no
+imports: the `ENEMY` entries (`gems` a gem tier), the region tables and the dark zones' row. `js/data.js` merges the first into
+`ENEMY` and exports the others as `REALM_SPAWNS[<land>]` and `DARK_SPAWNS[<realm id>]`. An entry may bring its own `body: {
+hurtY, glint, aura }` over its archetype's (`Enemy.shape`), and `from` as above.
+- **Region tables**: `REALMS[id].enemies: '<land>'` makes `RealmWorld` lay `REALM_SPAWNS[<land>]` over the recipe's `REGIONS`
+  rows by region id (`withSpawns`; a row with `town: true` is never touched), so a recipe leaves `enemies: [], max: 0`.
+- **The spawner away from home** (`js/spawn.js`): no spawn in a town region or within `TUNE.combat.townGap` (12 m) of one, in a
+  region without a table, or in a dark cell; `Enemy.canGo` also keeps every wild critter out of `town` regions. Home keeps its
+  38 m circle and its night bats. A species with `params.perch` (a prop kind, `tree_palm`) comes only at the foot of such a prop
+  within `perchSnap` m, in the same region. A land's species emerge as their entry says (`emerge`), not by the archetype's rule.
+- **Dark zones** (`js/dark.js`): `W.dark`, a byte per walk cell (`size × size`) or per height vertex. `trySpawnDark` rolls the
+  realm's `DARK_SPAWNS` row at a dark cell `darkNear` to `spawnFar` m from Pip, by the view cone's rule and with a `max` of its
+  own; such an enemy has `e.inDark` and never leaves the dark cells.
+- **`charger`** gained params the crab leaves at 0: `stripeLock` (its lane, `e.lane`, is drawn from the start of the wind-up and
+  follows Pip until that long before it goes; as long as `chargeRun(W, e, a)` says it will get, plus its reach), `bonkOpen` (a
+  charge into any body collider or a cliff's foot flips it on its back for that long, `e.opening`; water, a drop and a town's
+  edge only stop it), `missCool` and `scuttle` (it walks where it looks).
+- **`lobber`** with `keep: [lo, hi]` walks: it sits under its `perch`, hops (`state 'hop'`) to one that is `lo`-`hi` m from Pip
+  when he is further off, hops back `hopBack` m in `hopBackT` s when he is within 3 m, once before each throw, and throws `shot`
+  from `hold` m up. The free bearing of a step or hop is `js/ai/walk.js` (the kiter's, moved there).
+- **The `coconut`** projectile cracks where it lands (or is swatted) into two halves drawn by `fx.linger`: no hurt, gone in 1.5 s.
+- **`G.fx.ground.layStripe(it, W, x, z, ang, len)`** moves a live stripe and lays it over uneven ground (its two edges follow
+  the ground at nine points, `uLay`); a plain `stripe` stays flat, as every boss floor is.
+- A rig part with `own: true` (`instRig`) gets a material to itself: the beetle's belly, whose `glowK` follows the wind-up.
+- In-page: `js/debug/tests/duskwick-species.js` exports `duskwickSpecies(enter)`, `spawnRules` and `littleDuskwick`; the
+  `species` suite runs them in the sandbox, and a land's own suite can pass its own `enter`.
 
 **Light sources** (`js/lights-mod.js`, module `lights`): `game.lightSources` (`{ id, x, z, r, on }`),
 `game.litAt(x, z)`, `game.addLightSource(src)` and `game.removeLightSource(id)`. Each world keeps its own list (a WeakMap
@@ -1418,7 +1447,7 @@ while talking, hops back when a talk starts closer than 1.1 m (never Miso, who s
 the camera in TP) closer than 24 m; weighted 2:1 toward the direction of travel; region tables from `REGIONS` (+ bats at
 night in the woods and meadow), at most `CFG.maxEnemies` 8 and the region's `max`; despawn only out of view beyond 44 m
 or anywhere beyond 70 m; cut grass, bushes and pots regrow out of view beyond 20 m (anywhere beyond 90 m).
-`inViewCone(game, x, z, addDeg)`.
+`inViewCone(game, x, z, addDeg)`. Away from home (towns, perches, dark zones): §10.4, "A land's species".
 
 ### 10.7 How to add a species
 
@@ -1428,7 +1457,8 @@ A species is data plus a model; its behaviour is an archetype module (§10.4) it
 1. **`ENEMY` entry** (`js/data.js`): `<id>: { hp, r, flying, name, emerge, archetype, params, model, gems, poof, realm,
    lore, tip, card }`. `archetype` is a registered module id; `params` are only the keys that differ from its
    `defaults`, each inside the module's `ranges` (`tests/creatures.test.js` fails otherwise); `gems` a drop table
-   (`GEMS` for the home tier); `poof` the poof colour; `realm` the realm that owns its assets.
+   (`GEMS` for the home tier); `poof` the poof colour; `realm` the realm that owns its assets. A land's species live in
+   `js/realms/<land>/enemies.js` (S-089, §10.4), where `gems` is the tier's number.
 2. **Model** (`js/models.js` `enemyDef`): a `case '<model>'` that builds the rig with `GB` parts and `buildRig`, in the
    bible's model rules (chunky, toon, an ink outline, a face). A GLB slot is optional and stays commented in
    `assets/manifest.js` until the owner's file lands.
@@ -1439,12 +1469,13 @@ A species is data plus a model; its behaviour is an archetype module (§10.4) it
 4. **Bestiary text** (`js/text/en/best.js`): `best.<id>.hoot` and `best.<id>.clover`, named by `lore` and `tip`. The
    Bestiary lists every `ENEMY` entry whose realm is not `'debug'` (`js/bestiary.js entries(S)`); nothing else registers
    it. An optional `from: '<story flag>'` keeps the page out of a save until that flag is set or Pip has seen the creature.
-5. **Spawn-table row**: `[id, weight]` in the region's `enemies` (`REGIONS` for home, the realm's region table
-   otherwise), with the region `max` ≤ 7 and none in a town. A placed archetype (`PLACED_ARCHETYPES`: turret, mimic) is
+5. **Spawn-table row**: `[id, weight]` in the region's `enemies` (`REGIONS` for home, the land's
+   `js/realms/<land>/enemies.js` otherwise, copied from creatures.md `#spawn-tables`), with the region `max` ≤ 7 and none in a town. A placed archetype (`PLACED_ARCHETYPES`: turret, mimic) is
    placed by its realm's pass instead; the content lint fails a table that names one.
 6. **One `species` test** (`js/debug/tests/species.js`): spawn it with `G.debug.actors.spawn('<id>')`, assert the
    telegraph is drawn ≥ 0.55 s before the first damage frame (`leadRun` from `wp5.js`), a poof at 0 HP and the bestiary
-   count (`G.debug.bestiary()`).
+   count (`G.debug.bestiary()`). A land's in a file of their own that the land's suite can run too (S-089,
+   `js/debug/tests/duskwick-species.js`).
 
 ### 10.8 How to add a boss
 
@@ -1934,7 +1965,7 @@ bible `art-audio.md#bundles`). Only `_site/` has a service worker.
   | | What | Cached | In memory | Limit (decimal MB) |
   |---|---|---|---|---|
   | core | every site file not under `assets/realms/` (code, home's art, the UI) | at install (`PRECACHE`) | from boot (`Assets.loadAll`, `loadDeferred`) | 40.0 MB |
-  | bundle `<realmId>` | the files of `assets/realms/<realmId>/`, its manifest keys tagged `realm: '<realmId>'` | when the game first sees a portal to the realm (`EV.PORTAL_SEEN`) or enters it, through `requestBundle(id)` (`BUNDLES`) | from entry (`Assets.loadRealm(id)` under the loading card, 9a.4 step 5) until a third realm enters (`Assets.unloadRealm`, `keepAssets`) | 2.5 MB, 4.0 MB with a `.glb` |
+  | bundle `<realmId>` | the files of `assets/realms/<realmId>/`, its manifest keys tagged `realm: '<realmId>'` | when the game first sees a portal to the realm (`EV.PORTAL_SEEN`) or enters it, or the Bestiary opens on a creature of it that Pip has met (S-089), through `requestBundle(id)` (`BUNDLES`) | from entry (`Assets.loadRealm(id)` under the loading card, 9a.4 step 5) until a third realm enters (`Assets.unloadRealm`, `keepAssets`) | 2.5 MB, 4.0 MB with a `.glb` |
 
   The build fails when a file is in neither list or in two, or a list is over its limit, and prints core's MB and each
   bundle's KB. Every key may be missing at run time: `Assets.tex` and the model loaders fall back, and

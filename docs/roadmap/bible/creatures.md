@@ -404,7 +404,8 @@ Each entry: id · archetype · HP · radius · movement · emerge · gem tier ·
 - **Behaviour:** scuttles; at ≤ 6.8 m it digs in its back feet, **its belly glows brighter and hisses for 0.65 s**,
   the stripe locks at 0.25 s before it goes; charges 7.5 m/s for 0.8 s. No claw guard. Hitting a rock, wall or palm
   flips it on its back, legs waving, for **1.2 s** (gold); a clean miss leaves it cooling 0.6 s.
-- **Params:** `{ windup: 0.65, speed: 7.5, dur: 0.8, reach: 6.8, guard: false, bonkOpen: 1.2, tier: 1 }`.
+- **Params:** `{ windup: 0.65, speed: 7.5, dur: 0.8, reach: 6.8, guard: false, bonkOpen: 1.2, stripeLock: 0.25, missCool: 0.6,
+  tier: 1 }`.
 - **Answer:** step out, ideally with a rock behind you.
 - **Model:** a dome shell (half sphere) black-violet with a gold rim line, a small head with two cream highlight eyes,
   six stubby capsule legs, and a warm glowing belly disc.
@@ -426,7 +427,7 @@ gems 1 · poof `#f3d7b0` · `duskwick` · S-089.
 - **Behaviour:** sits 8-12 m away under a palm, **lifts a coconut over its head and wobbles for 0.60 s**, then lobs a
   flat arc onto a shrinking reticle (KEEP snowpuff idiom, flight `clamp(d / 8, 0.45, 1.1)`). If Pip comes within 3 m
   it hops back 2 m (0.5 s) before its next throw. The coconut lands, cracks into two harmless halves.
-- **Params:** `{ windup: 0.60, range: 12, volley: 1, hopBack: 2, tier: 1 }`.
+- **Params:** `{ windup: 0.60, range: 12, volley: 1, hopBack: 2, hopBackT: 0.5, keep: [8, 12], tier: 1 }`.
 - **Answer:** step off the reticle and close in; it has no guard.
 - **Model:** a round tan monkey body, a cream face disc, round ears, a coconut-shell helmet with a teal palm-leaf tuft.
 - **ART BRIEF:** silhouette a ball-shaped little monkey wearing half a coconut as a helmet; 0.7 m; palette fur
@@ -2070,3 +2071,19 @@ Owner GLB briefs from this file (32 species, 12 new bosses, `seal_deckhand`, `dr
     cast shadow, only the blob.
 30. **Ghosts over pits** (2026-12-22, S-058): d1's r7 has Dimlings over the pit, so a ghost goes where a walker could plus over
     pits and deep water, at the height of the floor round them. A drop from a poof there lands on Pip's side.
+31. **The Sizzle Beetle's lane** (2026-12-23, S-089) is as long as the run it has: it ends where a rock, wall, palm or cliff will
+    stop it, so the lane shows the bonk coming. It is as wide as the body plus Pip's radius plus 0.15 m (the shield's rule) and
+    lies over the dunes' slopes. A hit during the charge slows it but never pushes it out of the lane.
+32. **What flips it** (2026-12-23, S-089): any solid prop or wall it runs into, and a cliff's foot. Water, a drop, a town's edge or
+    another creature only stop it, and it cools 0.6 s as after a miss: beetles flipping each other would be no lesson.
+33. **The Coco Clonk's 8-12 m** (2026-12-23, S-089) is where it chooses to sit, not a distance it defends. Past 12 m it hops to a palm
+    (or toward Pip where none grows); nearer than 8 m it keeps its seat and throws; nearer than 3 m it hops back once before each
+    throw. Its answer is "close in", which a creature that kept running away would not allow. It comes only where a palm stands.
+34. **Duskwick's Bestiary pages** (2026-12-23, S-089) are left out until `ch8` or until Pip has met the creature (item 27's rule), so
+    a save that finished chapter 7 before the isle opens shows no "???" it cannot fill.
+35. **Wild creatures and towns** (2026-12-23, S-089): besides never coming within 12 m of a town region's edge, none walks into one
+    (home keeps its 36 m circle). A dark zone's Dimlings stay inside its cells and have their own `max`, apart from the region's;
+    nothing else spawns in the dark cells.
+36. **Their looks** (2026-12-23, S-089): the beetle's eyes are cream with dark pupils (dark eyes with cream glints vanished on the
+    violet head past 5 m), and its wind-up flash is ember-red, because the shared light coral turned the black shell chalky. The
+    monkey is a round belly with a round head on it, as on its card, its arms stretch to reach round the coconut.

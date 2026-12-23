@@ -1102,8 +1102,8 @@ export default function register(suite) {
       t.ok(H.regions.every((r) => r.max === 0 && !r.enemies.length) && !Object.keys(H.dungeon.waves).length, 'every room: max 0, no table, no wave', H.regions);
       t.frames(180);
       t.eq(game.enemies.length, 0, 'none after 3 s of play');
-      // the rolls themselves, in home's woods: a house is smaller than the 38 m round a world's middle where none ever lands,
-      // so rolling inside it would show nothing
+      // the rolls themselves, in home's woods: a house is smaller than the 16 m round Pip where none ever lands, so rolling
+      // inside it would show nothing
       await D.realm('home');
       D.pose('woods'); t.frames(2);
       const W = game.world, reg = W.regionAt(game.player.pos.x, game.player.pos.z), own = W.regions[reg];

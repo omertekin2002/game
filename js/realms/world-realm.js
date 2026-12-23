@@ -4,12 +4,19 @@
 import { World } from '../world.js';
 import { smoothstep } from '../util.js';
 import { paletteOf } from './palettes.js';
+import { REALM_SPAWNS } from '../data.js';
 
 /** recipe name → class extending RealmWorld; each recipe module registers itself (js/realms/recipes/<recipe>.js) */
 export const RECIPES = {};
 /** the realm registry for the recipes (`REGISTRY.realms`: js/realms/index.js puts REALMS here). A recipe never imports
  *  index.js, which imports every recipe: S-054's interior recipe extends the dungeon one, so a cycle would break it */
 export const REGISTRY = { realms: {} };
+
+/** a recipe's region rows with a land's spawn table laid over them (S-089): the row's own `enemies` and `max` where the
+ *  table names its id, a town's never. The recipe's shared rows are not touched */
+export function withSpawns(rows, table) {
+  return table ? rows.map((r) => (r.town || !Object.hasOwn(table, r.id) ? r : { ...r, ...table[r.id] })) : rows;
+}
 
 export class RealmWorld extends World {
   /** R: the realm's REALMS entry; o.seed overrides R.seed */
@@ -18,10 +25,11 @@ export class RealmWorld extends World {
     this.realm = R.id;
     this.R = R;
     // S-027: the realm's look (REALMS[id].palette → js/realms/palettes.js) and its region table (W.reg holds indices into
-    // it): the recipe's static REGIONS, else one region named after the realm
+    // it): the recipe's static REGIONS, else one region named after the realm. S-089: with REALMS[id].enemies, that land's
+    // spawn table (data.js REALM_SPAWNS) fills their `enemies` and `max`
     this.palette = paletteOf(R.palette);
     const RS = this.constructor.REGIONS;
-    this.regions = Array.isArray(RS) && RS.length ? RS : [{ id: R.id, name: R.name, sub: '', music: R.music || null, ambient: null, enemies: [], max: 0 }];
+    this.regions = withSpawns(Array.isArray(RS) && RS.length ? RS : [{ id: R.id, name: R.name, sub: '', music: R.music || null, ambient: null, enemies: [], max: 0 }], REALM_SPAWNS[R.enemies]);
     this.spawns = {};      // id → { x, z, facing } (the recipe fills it; R.arrive names the default)
     this.portals = [];
     this.arenas = {};

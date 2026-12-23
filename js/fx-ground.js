@@ -7,7 +7,8 @@
 //   interpolated by the clock's alpha: what you see is what hits.
 // - band(x, y, z, o): the same shader at a set radius (snowball landing reticle, landing-zone rims)
 // - stripe(x, y, z, ang, len, width, { end }): a charge / snap / slide path, floor + 0.4 m sand-spray edge walls;
-//   it.flash = lock flash; end: a crisp far edge + end wall (the attack stops there) instead of a fade
+//   it.flash = lock flash; end: a crisp far edge + end wall (the attack stops there) instead of a fade; layStripe moves it
+//   and lays it over uneven ground (S-089)
 // - zone(x, y, z, r): Frostbun's landing disc, full radius from the start (it.fill 0 → 1 grows inward), a low light
 //   wall on its rim (reads at eye level from inside it) + a sky pillar (faint from inside)
 // - crack(x, y, z, size): landing crack decal (fx_crack; fallback: a flat ring band), fades over 1.5 s
@@ -67,9 +68,12 @@ const STRIPE_VS = /* glsl */`
   #include <fog_pars_vertex>
   attribute float aU; attribute float aV; attribute float aH; attribute float aFloor;
   uniform float uWidth, uLen, uH;
+  uniform vec2 uLay[9];                             // the ground under its left and right edge at each eighth (layStripe)
   varying float vU, vV, vH, vFloor;
   void main() {
-    vec4 mvPosition = modelViewMatrix * vec4(aU * 0.5 * uWidth, aH * uH + aFloor * 0.02, aV * uLen, 1.0);
+    float f = clamp(aV, 0.0, 1.0) * 8.0; int i = int(min(f, 7.0));
+    vec2 g = mix(uLay[i], uLay[i + 1], f - float(i));
+    vec4 mvPosition = modelViewMatrix * vec4(aU * 0.5 * uWidth, mix(g.x, g.y, aU * 0.5 + 0.5) + aH * uH + aFloor * 0.02, aV * uLen, 1.0);
     gl_Position = projectionMatrix * mvPosition;
     vU = aU; vV = aV; vH = aH; vFloor = aFloor;
     #include <fog_vertex>
@@ -479,8 +483,9 @@ export class GroundFX {
     const m = this.take('stripe', () => new THREE.Mesh(this.stripeGeo, shader(STRIPE_VS, STRIPE_FS, {
       uWidth: { value: width }, uLen: { value: len }, uH: { value: TA.stripeWall }, uTime: U.uTime,
       uColor: { value: col(TA.danger) }, uEdge: { value: col(TA.dangerEdge) }, uA: { value: 1 }, uFlash: { value: 0 },
-      uEnd: { value: 0 },
+      uEnd: { value: 0 }, uLay: { value: Array.from({ length: 9 }, () => new THREE.Vector2()) },
     }))), u = m.material.uniforms;
+    for (const g of u.uLay.value) g.set(0, 0);
     u.uWidth.value = width; u.uLen.value = len; u.uH.value = o.wall ?? TA.stripeWall;
     u.uColor.value.set(o.color ?? TA.danger); u.uEdge.value.set(TA.dangerEdge); u.uA.value = 1; u.uFlash.value = 0;
     u.uEnd.value = o.end ? 1 : 0;
@@ -488,6 +493,20 @@ export class GroundFX {
     m.rotation.y = ang;
     m.renderOrder = 3;
     return this.add({ kind: 'stripe', m, manual: true, width, len, flash: 0 }, m);
+  }
+  /** a live stripe moved to start at (x, z) along ang, len m long, laid over W's ground (S-089: a dune is not a boss's flat
+   *  floor): its edges follow the ground under them, lifted where the middle is higher */
+  layStripe(it, W, x, z, ang, len) {
+    if (!it || !it.active) return;
+    const m = it.m, u = m.material.uniforms, s = Math.sin(ang), c = Math.cos(ang), hw = it.width / 2;
+    const h = (a, b) => Math.max(W.ground(a, b), W.dungeon ? -Infinity : 0.04), y0 = h(x, z);   // (never under the shallows' water)
+    m.position.set(x, y0 + 0.03, z); m.rotation.y = ang;
+    u.uLen.value = it.len = len;
+    u.uLay.value.forEach((g, i) => {
+      const px = x + s * len * i / 8, pz = z + c * len * i / 8;
+      const a = h(px - c * hw, pz + s * hw) - y0, b = h(px + c * hw, pz - s * hw) - y0, up = Math.max(0, h(px, pz) - y0 - (a + b) / 2);
+      g.set(a + up, b + up);
+    });
   }
   /** landing zone: the full radius r at once, it.fill (0 → 1) grows inward; a light wall on the rim (o.wall m,
    *  default TA.zoneWall; 0 = none); o.pillar (default on) adds the sky column */

@@ -1,6 +1,7 @@
 // Tunables + content tables: regions, enemies, bosses, NPC dialogue, shop, signs.
 import { THORNS, thornCut } from './gates.js';
 import { BOSS_DEFS, hpMax } from './boss/rules.js';
+import { DUSKWICK_DARK, DUSKWICK_ENEMIES, DUSKWICK_SPAWNS } from './realms/duskwick/enemies.js';
 
 export const CFG = {
   seed: 7151,
@@ -52,7 +53,8 @@ export const REGIONS = [
 // colour; realm: its asset bundle tag; lore, tip, card: its Bestiary page (S-046, js/bestiary.js): Hoot's note and
 // Clover's crayon (text ids, js/text/en/best.js) and its card (a ui manifest key); from: the story flag that brings its
 // Bestiary page (before it only a creature Pip has seen is listed); voice: sounds of its own over its archetype's ({ wind:
-// the wind-up, shy: a flinch }). `archetype` is a code word and never shown. Bible: docs/roadmap/bible/creatures.md#archetypes
+// the wind-up, shy: a flinch }); body: its own { hurtY, glint, aura } over its archetype's (S-089). `archetype` is a code
+// word and never shown. Bible: docs/roadmap/bible/creatures.md#archetypes
 export const GEMS = { chance: 0.45, values: [1, 1, 3, 3, 5] };   // the six home species' shared drop (KEEP)
 export const TIER1 = { chance: 0.45, values: [1, 3] };   // gem tier 1 (creatures.md#poof), the Interlude's and Act II's species
 // S-042: archetypes a map places (atlas or dungeon anchors, mimic slots) and spawn tables never roll (js/spawn.js; the
@@ -70,8 +72,14 @@ export const ENEMY = {
 };
 /** S-058: what a realm's dark places roll (realm id → a region table's { enemies, max }; creatures.md#spawn-tables): home's
  *  grottos, caves and hollows, from S-073 and S-077. Nothing on the home island itself reads it; a dungeon's waves name
- *  their species on the map */
-export const DARK_SPAWNS = { home: { enemies: [['dimling', 1]], max: 3 } };
+ *  their species on the map. S-089: a land with dark cells (W.dark) rolls its row inside them (js/spawn.js) */
+export const DARK_SPAWNS = { home: { enemies: [['dimling', 1]], max: 3 }, duskwick: DUSKWICK_DARK };
+/** S-089: what a land's regions roll, by its REALMS entry's `enemies` key: region id → { enemies, max }
+ *  (js/realms/world-realm.js lays them over the recipe's region rows) */
+export const REALM_SPAWNS = { duskwick: DUSKWICK_SPAWNS };
+// the lands' own species (js/realms/<land>/enemies.js): the shape above, `gems` a gem tier
+const TIERS = { 1: TIER1 };
+for (const own of [DUSKWICK_ENEMIES]) for (const [id, d] of Object.entries(own)) ENEMY[id] = { ...d, gems: TIERS[d.gems] };
 
 export const SEED_ORDER = ['woods', 'peaks', 'shores'];
 export const SEEDS = {

@@ -152,6 +152,8 @@ export const FALLBACKS = {
   'models.prop_sled_flag': MESH,                  // S-158a (js/sled/models.js flagGeo)
   'models.tree_bough': MESH,                   // S-009 (js/scatter.js buildBoughs)
   'models.dimling': MESH,                         // S-058 (js/models.js enemyDef 'dimling')
+  'models.enemy_sizzle_beetle': MESH,             // S-089 (js/models.js enemyDef)
+  'models.enemy_coco_clonk': MESH,
   'models.tool_lantern': MESH,                    // S-057 (js/models.js lanternBuilt)
   'models.heal_glowmoss': MESH,                // S-011 (js/props.js healMossModel)
   'models.heal_spring': MESH,                  // S-011 (js/props.js healSpringModel)
@@ -253,6 +255,8 @@ export const FALLBACKS = {
   'ui.card_crab': CARD,
   'ui.card_snowpuff': CARD,
   'ui.card_dimling': 'F-canvas:a lilac teardrop with two dot eyes on the cream disc (js/hud/journal-best.js DRAWN)',   // S-058
+  'ui.card_sizzle_beetle': 'F-canvas:a violet dome beetle with two dot eyes on a gold swatch disc (js/hud/journal-best.js DRAWN)',   // S-089
+  'ui.card_coco_clonk': 'F-canvas:a tan monkey blob with two dot eyes on a teal swatch disc (js/hud/journal-best.js DRAWN)',
   'ui.card_boss_shroom': CARD,
   'ui.card_boss_crab': CARD,
   'ui.card_boss_frost': CARD,

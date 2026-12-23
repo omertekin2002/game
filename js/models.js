@@ -20,20 +20,24 @@ function face(b, o) {
   if (smile) b.torus(mouthR, mouthR * 0.28, INK, { y: mouthY, z: z + 0.005, arc: Math.PI, rz: Math.PI, ts: 10, rs: 4, outline: false, s });
 }
 
+/** a shallow round facing +z (an eye, a cheek, a face disc: S-089): r wide, `deep` m thick, its flat back at (x, y, z) */
+const dome = (b, r, color, o = {}) => b.sphere(r, color, { ...o, rx: Math.PI / 2, sx: o.sx ?? 1, sz: o.sy ?? 1, sy: (o.deep ?? r * 0.5) / r, ws: o.ws ?? 8, hs: o.hs ?? 2, t1: Math.PI / 2, outline: false });
+
 export function buildRig(spec) {
-  const parts = spec.map((p) => ({ name: p.name, parent: p.parent || null, pivot: p.pivot || [0, 0, 0], built: p.b.build(), noShadow: p.noShadow, transparent: p.transparent }));
+  const parts = spec.map((p) => ({ name: p.name, parent: p.parent || null, pivot: p.pivot || [0, 0, 0], built: p.b.build(), noShadow: p.noShadow, transparent: p.transparent, own: p.own }));
   const byName = {};
   parts.forEach((p) => (byName[p.name] = p));
   return { parts, byName };
 }
 
-/** Create meshes for a rig def. Returns { root, nodes, mat, matT } */
+/** Create meshes for a rig def. Returns { root, nodes, mat, matT, mats }. A part with `own` gets a material to itself (S-089:
+ *  a belly whose glow is driven alone; the same program) */
 export function instRig(def, o = {}) {
   const mat = toonMat({ glow: true, rim: o.rim ?? 1 });
   let matT = null;
   const ol = sharedOutline(o.outline || 'char');
   const root = new THREE.Group();
-  const nodes = { root };
+  const nodes = { root }, own = [];
   for (const p of def.parts) {
     const parent = p.parent ? nodes[p.parent] : root;
     const pp = p.parent ? def.byName[p.parent].pivot : [0, 0, 0];
@@ -45,7 +49,8 @@ export function instRig(def, o = {}) {
       if (p.transparent) {
         matT = matT || toonMat({ glow: true, transparent: true, opacity: p.transparent === true ? 0.82 : p.transparent, rim: 1.4 });   // true, or the opacity itself
         m = new THREE.Mesh(p.built.geo, matT);
-      } else m = new THREE.Mesh(p.built.geo, mat);
+      } else if (p.own) { own.push(toonMat({ glow: true, rim: o.rim ?? 1 })); m = new THREE.Mesh(p.built.geo, own[own.length - 1]); }
+      else m = new THREE.Mesh(p.built.geo, mat);
       m.position.set(-p.pivot[0], -p.pivot[1], -p.pivot[2]);
       m.castShadow = !p.noShadow;
       g.add(m);
@@ -59,7 +64,7 @@ export function instRig(def, o = {}) {
     parent.add(g);
     nodes[p.name] = g;
   }
-  return { root, nodes, mat, matT, mats: matT ? [mat, matT] : [mat] };
+  return { root, nodes, mat, matT, mats: [mat, ...(matT ? [matT] : []), ...own] };
 }
 
 const defCache = {};
@@ -260,6 +265,80 @@ export function enemyDef(type) {
           { name: 'body', pivot: [0, CY, 0], b: body, transparent: 0.85, noShadow: true },
           { name: 'tail', parent: 'body', pivot: [0, jy, 0], b: tail, transparent: 0.85, noShadow: true },
           { name: 'wick', parent: 'body', pivot: [0, CY + R * SY, 0], b: wick, noShadow: true },
+        ]);
+      }
+      // S-089, creatures.md#enemy-sizzle-beetle: a dome shell with a gold rim and seam, a small round head with big eyes, six
+      // stubby legs in two sets of three, a belly that glows by itself (js/ai/charger.js poses it, by its nodes); 0.55 m tall
+      case 'enemy_sizzle_beetle': {
+        const shell = new GB(), belly = new GB(), head = new GB(), A = new GB(), B = new GB();
+        const V = 0x2b2238, GOLD = 0xf2b45a, LEG = 0x4a3a50, R = 0.385, Y = 0.205, SZ = 1.1, H = 0.89;
+        // the shell: black-violet, a sheen of dusk toward the top so its round reads against black sand
+        const lo = new THREE.Color(V), hi = new THREE.Color(0x65528a), t = new THREE.Color();
+        shell.sphere(R, 0, { y: Y, sy: H, sz: SZ, ws: 18, hs: 6, t1: Math.PI / 2, colorFn: (x, y, z, nx, ny) => t.copy(lo).lerp(hi, 0.12 + 0.6 * clamp(ny, 0, 1) ** 3).getHex() });
+        shell.torus(R + 0.008, 0.032, GOLD, { y: Y + 0.012, rx: Math.PI / 2, sy: SZ, ts: 20, rs: 4, glow: 0.12 });
+        const seam = [];
+        for (let i = 0; i <= 5; i++) { const a = 0.32 + (i / 5) * 2.35; seam.push([0, Y + Math.sin(a) * (R * H + 0.002), Math.cos(a) * R * SZ * 1.004]); }
+        shell.tube(seam, 0.011, GOLD, { tseg: 7, rs: 3, outline: false, glow: 0.12 });
+        // the belly: a warm round lamp under it, seen as a glowing band below the rim and whole when it is on its back
+        belly.lathe([[0, Y - 0.17], [0.2, Y - 0.16], [0.335, Y - 0.115], [0.376, Y - 0.055], [0.37, Y]], 0xec5c20, { sz: SZ, seg: 12, glow: 0.55, outline: false });
+        // the head
+        const hy = 0.245, hz = 0.425, C = 0x5d4a68;
+        head.sphere(0.158, C, { y: hy, z: hz, sy: 0.94, ws: 12, hs: 7 });
+        for (const sd of [-1, 1]) {
+          dome(head, 0.055, 0xfff3d8, { x: sd * 0.071, y: hy + 0.02, z: hz + 0.108, sy: 1.12, deep: 0.05, ws: 9, glow: 0.25 });
+          dome(head, 0.036, 0x1d1626, { x: sd * 0.066, y: hy + 0.016, z: hz + 0.135, sy: 1.16, deep: 0.034 });
+          head.add(new THREE.CircleGeometry(0.013, 6), 0xffffff, { x: sd * 0.066 + 0.011, y: hy + 0.034, z: hz + 0.1675, glow: 1, outline: false });
+          dome(head, 0.032, 0xff9f8a, { x: sd * 0.112, y: hy - 0.042, z: hz + 0.098, ry: sd * 0.7, sy: 0.65, deep: 0.02, ws: 6, hs: 1 });
+          head.tube([[sd * 0.05, hy + 0.13, hz + 0.03], [sd * 0.09, hy + 0.205, hz + 0.06], [sd * 0.14, hy + 0.23, hz + 0.105]], 0.013, LEG, { tseg: 3, rs: 3, outline: false });
+          head.sphere(0.028, GOLD, { x: sd * 0.143, y: hy + 0.232, z: hz + 0.108, ws: 5, hs: 3, glow: 0.2 });
+        }
+        head.torus(0.026, 0.007, 0x1d1626, { y: hy - 0.05, z: hz + 0.148, rx: 0.3, arc: Math.PI, rz: Math.PI, ts: 5, rs: 3, outline: false });
+        // the legs: front and back of one side go with the middle of the other
+        for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) {
+          const b = (sd > 0) === (k !== 1) ? A : B, z = 0.25 - k * 0.24;
+          b.add(new THREE.CapsuleGeometry(0.046, 0.1, 2, 5), LEG, { x: sd * 0.335, y: 0.092, z, rz: sd * 0.55, rx: k === 0 ? -0.3 : k === 2 ? 0.3 : 0 });
+        }
+        return buildRig([
+          { name: 'body', pivot: [0, 0, 0], b: shell }, { name: 'belly', parent: 'body', pivot: [0, Y, 0], b: belly, own: true, noShadow: true },
+          { name: 'head', parent: 'body', pivot: [0, 0.23, 0.34], b: head },
+          { name: 'legsA', parent: 'body', pivot: [0, 0.16, 0], b: A, noShadow: true }, { name: 'legsB', parent: 'body', pivot: [0, 0.16, 0], b: B, noShadow: true },
+        ]);
+      }
+      // S-089, creatures.md#enemy-coco-clonk: a ball of a monkey, cream-faced, round-eared, under half a coconut with a teal
+      // leaf tuft; 0.7 m (js/ai/lobber.js poses its arms and puts the coconut in them)
+      case 'enemy_coco_clonk': {
+        const body = new GB(), hat = new GB(), aL = new GB(), aR = new GB(), tail = new GB();
+        const FUR = 0xb07a4a, FACE = 0xf3d7b0, EYE = 0x2a2440, SHELL = 0x6b4a2e, LEAF = 0x3fa79a;
+        const dark = new THREE.Color(0x9a6638), light = new THREE.Color(0xc48c58), t = new THREE.Color();
+        const fur = (x, y, z, nx, ny) => t.copy(dark).lerp(light, clamp(ny * 0.5 + 0.55, 0, 1)).getHex();
+        body.sphere(0.225, 0, { y: 0.225, sy: 0.94, ws: 12, hs: 7, colorFn: fur });                          // the round belly
+        body.sphere(0.215, 0, { y: 0.43, sx: 1.08, sy: 0.92, ws: 12, hs: 7, colorFn: fur });                  // the head sits right on it
+        dome(body, 0.13, 0xd9a878, { y: 0.2, z: 0.12, deep: 0.115 });                                 // a paler tummy
+        // the face: two cream rounds and a muzzle, big dark eyes (a little light of its own, to be seen by at night)
+        for (const sd of [-1, 1]) {
+          dome(body, 0.112, FACE, { x: sd * 0.06, y: 0.428, z: 0.132, deep: 0.09, ws: 9, glow: 0.28 });
+          dome(body, 0.037, EYE, { x: sd * 0.076, y: 0.437, z: 0.202, sy: 1.25, deep: 0.024 });
+          body.add(new THREE.CircleGeometry(0.0135, 6), 0xffffff, { x: sd * 0.076 + 0.011, y: 0.456, z: 0.2255, glow: 1, outline: false });
+          dome(body, 0.033, 0xff9f8a, { x: sd * 0.13, y: 0.39, z: 0.18, ry: sd * 0.5, sy: 0.65, deep: 0.02, ws: 6, hs: 1 });
+          body.sphere(0.074, FUR, { x: sd * 0.24, y: 0.425, z: 0.01, sz: 0.55, ws: 7, hs: 4 });                 // round ears
+          dome(body, 0.046, FACE, { x: sd * 0.246, y: 0.425, z: 0.044, deep: 0.014, ws: 7, hs: 1 });
+          body.sphere(0.075, 0x9a6638, { x: sd * 0.105, y: 0.045, z: 0.055, sy: 0.62, sz: 1.3, ws: 6, hs: 4 });      // feet
+        }
+        dome(body, 0.09, FACE, { y: 0.376, z: 0.16, sx: 1.08, sy: 0.7, deep: 0.066, ws: 9, glow: 0.28 });
+        body.torus(0.024, 0.007, 0x5a3420, { y: 0.38, z: 0.227, arc: Math.PI, rz: Math.PI, ts: 5, rs: 3, outline: false });
+        // the hat: half a coconut, its white rim, a tuft of three leaves
+        hat.sphere(0.226, 0, { y: 0.485, sx: 1.06, sy: 0.8, ws: 12, hs: 4, t1: Math.PI / 2, colorFn: (x, y, z) => (Math.sin(Math.atan2(x, z) * 7) > 0.4 ? 0x82603e : SHELL) });
+        hat.torus(0.226, 0.02, 0xf6ead6, { y: 0.485, rx: Math.PI / 2, sx: 1.06, ts: 12, rs: 3, outline: false, glow: 0.2 });
+        for (const [a, l] of [[0, 1], [2.2, 0.85], [-2.2, 0.85]]) hat.sphere(0.07, LEAF, { x: Math.sin(a) * 0.055, y: 0.7, z: Math.cos(a) * 0.045, sx: 0.4, sy: l, sz: 0.24, rz: -Math.sin(a) * 0.75, rx: Math.cos(a) * 0.25, ws: 5, hs: 4, glow: 0.08 });
+        for (const [b, sd] of [[aL, 1], [aR, -1]]) {
+          b.add(new THREE.CapsuleGeometry(0.046, 0.17, 2, 5), 0, { x: sd * 0.225, y: 0.255, colorFn: fur });
+          b.sphere(0.056, FACE, { x: sd * 0.225, y: 0.13, ws: 6, hs: 4 });
+        }
+        tail.tube([[0, 0.12, -0.19], [0.02, 0.1, -0.31], [0.05, 0.2, -0.38], [0.03, 0.3, -0.34], [0.0, 0.29, -0.28]], 0.024, FUR, { tseg: 6, rs: 4 });
+        return buildRig([
+          { name: 'body', pivot: [0, 0, 0], b: body }, { name: 'hat', parent: 'body', pivot: [0, 0.485, 0], b: hat },
+          { name: 'armL', parent: 'body', pivot: [0.205, 0.35, 0.02], b: aL }, { name: 'armR', parent: 'body', pivot: [-0.205, 0.35, 0.02], b: aR },
+          { name: 'tail', parent: 'body', pivot: [0, 0.12, -0.19], b: tail, noShadow: true },
         ]);
       }
     }
@@ -726,6 +805,15 @@ export function projectileBuilt(kind) {
     } else if (kind === 'bubble') {
       b.sphere(0.24, 0x9ae0ff, { ws: 14, hs: 10, glow: 0.4 });
       b.sphere(0.07, 0xffffff, { x: -0.09, y: 0.1, z: 0.15, glow: 1, ws: 6, hs: 4, outline: false });
+    } else if (kind === 'coconut') {
+      // S-089: brown husk with paler fibres and its three dark dots, bright enough to follow against black sand
+      b.sphere(0.18, 0, { ws: 12, hs: 9, sy: 1.06, glow: 0.12, colorFn: (x, y, z) => (Math.sin(Math.atan2(x, z) * 8) > 0.5 ? 0xb98a58 : 0x8f6238) });
+      for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU; b.sphere(0.026, 0x3a2618, { x: Math.sin(a) * 0.05, y: Math.cos(a) * 0.05 + 0.03, z: 0.172, sz: 0.4, ws: 6, hs: 4, outline: false }); }
+    } else if (kind === 'coconut_half') {
+      // cut side up: the husk below, white flesh and the hollow in it (its rim's middle at the origin)
+      b.sphere(0.17, 0x8f6238, { ws: 12, hs: 4, t0: Math.PI / 2, t1: Math.PI / 2, glow: 0.08 });
+      b.add(new THREE.CircleGeometry(0.17, 12), 0xfff6e6, { rx: -Math.PI / 2, y: 0.002, glow: 0.25, outline: false });
+      b.add(new THREE.CircleGeometry(0.105, 12), 0xe2cda8, { rx: -Math.PI / 2, y: 0.006, glow: 0.1, outline: false });
     } else {
       b.sphere(0.2, 0xffffff, { glow: 0.5 });
     }

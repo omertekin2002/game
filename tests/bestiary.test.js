@@ -22,11 +22,11 @@ beforeAll(async () => {
 });
 afterAll(() => { for (const [n, d] of before) { if (d) Object.defineProperty(globalThis, n, d); else delete globalThis[n]; } });
 
-const SPECIES = ['slime', 'mushroom', 'bat', 'bee', 'crab', 'snowpuff', 'dimling'];
+const SPECIES = ['slime', 'mushroom', 'bat', 'bee', 'crab', 'snowpuff', 'dimling', 'sizzle_beetle', 'coco_clonk'];
 const GUARDIANS = ['woods', 'peaks', 'shores'];   // BOSS_DEFS order (SEED_ORDER)
 
 describe('entries()', () => {
-  test('seven creatures in ENEMY order, then three guardians in BOSS_DEFS order', () => {
+  test('nine creatures in ENEMY order, then three guardians in BOSS_DEFS order', () => {
     const E = entries();
     expect(E.map((e) => e.key)).toEqual([...SPECIES, ...GUARDIANS]);
     expect(E.map((e) => e.kind)).toEqual([...SPECIES.map(() => 'enemy'), ...GUARDIANS.map(() => 'boss')]);
@@ -37,10 +37,20 @@ describe('entries()', () => {
   test('S-058: a save lists the Dimling once Wenna is awake, or once Pip has seen one; the counter goes with it', () => {
     const keys = (S) => entries(S).map((e) => e.key), S = freshState();
     expect(keys(S)).toEqual([...SPECIES.slice(0, 6), ...GUARDIANS]);
-    expect(keys({ ...S, flags: { wennaAwake: 1 } })).toEqual([...SPECIES, ...GUARDIANS]);
+    expect(keys({ ...S, flags: { wennaAwake: 1 } })).toEqual([...SPECIES.slice(0, 7), ...GUARDIANS]);
     markSeen(S, 'dimling');
     expect(keys(S)).toContain('dimling');
     expect(tally(S)).toEqual({ n: 0, total: 10 });
+  });
+  test('S-089: Duskwick\'s two are listed once chapter 8 is done, or one by one as Pip meets them; their page names the land', () => {
+    const keys = (S) => entries(S).map((e) => e.key), S = { ...freshState(), flags: { wennaAwake: 1, ch7: 1 } };
+    expect(keys(S)).toEqual([...SPECIES.slice(0, 7), ...GUARDIANS]);
+    expect(keys({ ...S, flags: { wennaAwake: 1, ch8: 1 } })).toEqual([...SPECIES, ...GUARDIANS]);
+    bump(S, 'coco_clonk');
+    expect(keys(S)).toEqual([...SPECIES.slice(0, 7), 'coco_clonk', ...GUARDIANS]);
+    expect(tally(S)).toEqual({ n: 1, total: 11 });
+    expect(entries().find((e) => e.key === 'sizzle_beetle')).toEqual({ key: 'sizzle_beetle', kind: 'enemy', name: 'Sizzle Beetle', card: 'card_sizzle_beetle', lands: ['duskwick'], hoot: 'best.sizzle_beetle.hoot', clover: 'best.sizzle_beetle.clover' });
+    for (const l of ['home', 'duskwick']) expect(has('ui.realm.' + l)).toBe(true);
   });
   test('leaves out the debug test species and a boss def without a bestiary page', () => {
     ENEMY.test_kiter = { name: 'Test Kiter', realm: 'debug' };
@@ -58,8 +68,10 @@ describe('entries()', () => {
     for (const e of entries()) {
       expect(has(e.hoot)).toBe(true);
       expect(has(e.clover)).toBe(true);
-      const m = src.match(new RegExp(`\\b${e.card}: \\{ src: '([^']+)' \\}`));
-      expect(m && m[1]).toBe(`assets/ui/cards/${e.card}.webp`);
+      // home's are core; a land's are in its bundle, tagged (art-audio.md#cards)
+      const land = e.lands[0] === 'home' ? null : e.lands[0];
+      const m = src.match(new RegExp(`\\b${e.card}: \\{ src: '([^']+)'${land ? `, realm: '${land}'` : ''} \\}`));
+      expect(m && m[1]).toBe(land ? `assets/realms/${land}/ui/${e.card}.webp` : `assets/ui/cards/${e.card}.webp`);
       const b = readFileSync(join(ROOT, m[1]));
       expect(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 12)).toBe('RIFFWEBP');
       expect(statSync(join(ROOT, m[1])).size).toBeLessThanOrEqual(40 * 1024);

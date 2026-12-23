@@ -332,9 +332,12 @@ export const combat = {
   // closer than spawnClear; in-cone spawns go spawnClear..spawnFar and emerge(); 2:1 weighting toward the forward cone
   // (±spawnFwdDeg of the movement direction, else the look); despawn only out of the cone (+despawnCone) beyond
   // CFG.despawnDist, or anywhere beyond despawnFar; regrow only out of the cone beyond regrowNear (or anywhere beyond
-  // regrowFar); a ground spawn next to a bush pops out of it (bushSnap m)
+  // regrowFar); a ground spawn next to a bush pops out of it (bushSnap m). S-089: a spawn stays townGap m from a land's
+  // town regions; a species that perches (the Coco Clonk's palms) comes at the foot of one within perchSnap m of the spot
+  // and perchNear m or more from Pip; a dark zone's own at least darkNear m from Pip
   spawnClear: 24, spawnFar: 30, spawnNear: 16, spawnRing: 28, coneAdd: 15, spawnFwdDeg: 70, spawnFwdW: 2,
   despawnCone: 10, despawnFar: 70, regrowNear: 20, regrowFar: 90, bushSnap: 3.0,
+  townGap: 12, perchSnap: 12, perchNear: 8, darkNear: 6,
 };
 
 // WP5 enemies, bosses, NPCs, audio
@@ -362,8 +365,9 @@ export const actors = {
   rimCalm: 0.6, dieCalm: 0.5, // motion comfort: the wind-up rim holds at rimFlash × this (about the pulse's mean) and a
                               // dying boss at this flash, instead of pulsing at rimHz / flickering at 5 Hz (WCAG 2.3.1)
   rimColor: 0xffa985,         // … or, for the olive slime and the yellow bee, a vivid version of their own hue (coral or
-  rimColors: { slime: 0xd8ff4a, bee: 0xfff36a, dimling: 0xfff2dc }, // cream turn them muddy / grey; the coral halo
-                              // carries the colour code); the Dimling brightens to a warm white (creatures.md)
+  rimColors: { slime: 0xd8ff4a, bee: 0xfff36a, dimling: 0xfff2dc, sizzle_beetle: 0xff7a34 }, // cream turn them muddy / grey; the coral halo
+                              // carries the colour code); the Dimling brightens to a warm white (creatures.md),
+                              // the black beetle heats up ember-red
   passiveContact: false,      // difficulty knob: true = touching an idle enemy hurts (the old rule); false = a bump
   bodyH: 1.0,                 // Pip's body height for the vertical contact overlap
   emerge: 0.7,                // emerge animation (s), harmless while it runs (C16)

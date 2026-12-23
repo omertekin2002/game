@@ -603,7 +603,7 @@ and `./systems.md#gates` (gate objects); heights there.
 | Key | Thing | Height | Look defined in | Code step | Batch |
 |---|---|---|---|---|---|
 | `npc_granny_wick`, `npc_flick`, `npc_wickling` (rig) | Wickhaven moths | 1.0 / 0.6 / 0.7 | `./cast.md#granny-wick`, `#flick` | S-088 | 04 |
-| `enemy_sizzle_beetle`, `enemy_coco_clonk` | Duskwick enemies | 0.6 / 0.8 | `./creatures.md` | S-089 | 04 |
+| `enemy_sizzle_beetle`, `enemy_coco_clonk` | Duskwick enemies | 0.55 / 0.7 | `./creatures.md` | S-089 | 04 |
 | `prop_duskwick_*` | Duskwick prop kit (stilt house, palm, coral shrub, hot pool rim, moth lamp, tower) | per atlas | `./atlas-isles.md#duskwick` | S-084, S-086 | 04 |
 | `npc_nutmeg`, `npc_acornet` (rig), `npc_pinfeather` | Pinewhistle folk | 0.7 / 0.5 / 0.8 | `./cast.md#elder-nutmeg`, `#professor-pinfeather` | S-099 | 05 |
 | `enemy_mossling`, `enemy_pinecone_puff`, `enemy_bark_beetle`, `enemy_needle_wasp` | Pinewhistle enemies | 0.5-0.9 | `./creatures.md` | S-100 | 05 |
@@ -2201,8 +2201,8 @@ New species and bosses reuse the shipped telegraph family (`windup_*`, `alert`, 
 
 | Name | For | Recipe |
 |---|---|---|
-| `windup_charge` | chargers (Sizzle Beetle, Woolly Ram, Soot Snuffle, Comet Pup) | `T({f: 200, f1: 320, d: dur, v: 0.08, type: 'sawtooth', lp: 900})` + 3 hoof/foot taps (`tink` at 0.15 s) |
-| `windup_lob` | lobbers and turrets (Coco Clonk, Squirt Urchin, Scarecrowlet, Steam Puff, Prickle Pear, Moonbeam Turret) | `T({f: 260, f1: 520, d: dur, v: 0.07, type: 'triangle', vib: [10, 20]})` ending in `pop` |
+| `windup_charge` | chargers (Woolly Ram, Soot Snuffle, Comet Pup) | `T({f: 200, f1: 320, d: dur, v: 0.08, type: 'sawtooth', lp: 900})` + 3 hoof/foot taps (`tink` at 0.15 s) |
+| `windup_lob` | lobbers and turrets (Squirt Urchin, Scarecrowlet, Steam Puff, Prickle Pear, Moonbeam Turret) | `T({f: 260, f1: 520, d: dur, v: 0.07, type: 'triangle', vib: [10, 20]})` ending in `pop` |
 | `windup_burrow` | burrowers (Sand Snapper, Sandsnoot) | `N({d: dur, v: 0.1, type: 'lowpass', f: 300, f1: 900})` + `emerge_ground` at the end |
 | `windup_dive` | divers and swoopers (Needle Wasp, Gullgrab, Drip Bat, Ash Moth, Gust Kite) | `swoop` with `whistle` over the last 0.3 s |
 | `windup_split` | splitters (Pinecone Puff) | `windup_mushroom` at rate 1.2 + `pop` × 2 |
@@ -2210,6 +2210,10 @@ New species and bosses reuse the shipped telegraph family (`windup_*`, `alert`, 
 | `dimChime` (S-058) | the Dimling's wind-up | a sine 880 → 1320 Hz over the wind-up (0.65 s), v 0.05, rev 0.35 |
 | `dimSqueak` (S-058) | the Dimling's flinch at first light | `chirp` 1250 → 1900 Hz, then 1700 → 1150 Hz, v 0.05 |
 | `emerge_fade` (S-058) | a creature fading in (Dimling, later Hushling, Wisp Lantern) | a breath of bandpass noise 900 → 1600 Hz, v 0.035, and a sine 660 → 740 Hz, v 0.02 |
+| `beetleHiss` (S-089) | the Sizzle Beetle's wind-up | `N({d: dur, v: 0.07, type: 'highpass', f: 2200, f1: 4200})` over the wind-up (0.65 s) |
+| `cocoWobble` (S-089) | the Coco Clonk's wind-up | `T({f: 300, f1: 520, d: dur, v: 0.05, type: 'triangle', vib: [9, 20]})` over the wind-up (0.60 s) |
+| `coconutCrack` (S-089) | its coconut landing, or swatted | `N({d: 0.12, v: 0.12, type: 'bandpass', f: 900})` + a woody knock `T({f: 430, f1: 230, d: 0.07, v: 0.16, type: 'triangle'})` |
+| `emerge_sand` (S-089) | a creature digging itself out of sand (Sizzle Beetle) | bandpass noise 3000 → 1800 Hz, v 0.07, and a sine 170 → 330 Hz, v 0.06 |
 | `windup_ghost` | ghosts (Hushling, Wisp Lantern; built as `ghostChime`, S-042) | `T({f: 600, f1: 400, d: dur, v: 0.04, vib: [6, 30], rev: 0.5})` |
 | `honkRing` | Lady Honksworth's HONK | `T({f: 330, f1: 280, d: 0.5, v: 0.18, type: 'sawtooth', lp: 1500, vib: [25, 20]})` |
 | `inkGulp` | Old Gloop's ink tell (the gulp before the 1.2 s swell) | `T({f: 160, f1: 90, d: 0.3, v: 0.15})` + `bubble` × 3 |
@@ -2375,3 +2379,9 @@ file without touching anything else.
     `ambCreak` for atlas-home's soft creaks. The music stays the shared `nook` track.
 32. **Room beds** (2026-12-23, S-059): a region whose `ambient` names a bed plays it. Before, the game asked for a bed of the
     region's own id, so `nook` and `nook_room` were never heard.
+33. **Duskwick's two wind-ups** (2026-12-23, S-089) are their own (`beetleHiss`, `cocoWobble`, from the step), not the family's
+    `windup_charge` / `windup_lob`; each rises in pitch through the wind-up as creatures.md asks. The step's crack alone measured -49 dB, as faint as a
+    footstep, so it has a knock under it. The model heights in the batch
+    table follow creatures.md's briefs (0.55 and 0.7 m).
+34. **A land's cards offline** (2026-12-23, S-089): opening the Bestiary asks for the bundles of the lands whose creatures Pip has
+    met (section 7.5's bundle rule), never for one he has not.

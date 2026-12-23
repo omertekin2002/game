@@ -13,6 +13,7 @@
 //    never had (DRAWN, S-058), or its initial ("?" unseen) without either.
 import { spriteUrl } from '../core.js';
 import { Assets } from '../assets.js';
+import { requestBundle } from '../pwa.js';
 import { BOSS_DEFS } from '../boss/rules.js';
 import { count, entries, seen, tally } from '../bestiary.js';
 import { has, t } from '../text/index.js';
@@ -21,9 +22,12 @@ import { REALM_TEXT, registerTab } from './journal.js';
 
 const SECS = [['enemy', 'ui.best.creatures'], ['boss', 'ui.best.guardians']];
 
-/** creatures without a sprite: their fallback card's drawing, an inline SVG (S-058 the Dimling: a teardrop, two dots) */
+/** creatures without a sprite: their fallback card's drawing, an inline SVG (S-058 the Dimling: a teardrop, two dots;
+ *  S-089 a land's: a disc in its swatch, `sw`, left out of the unseen silhouette, and the creature in its main colour) */
 const DRAWN = {
   dimling: '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 16c-4-3-4-7 1-10" fill="none" stroke="#8a86b0" stroke-width="5" stroke-linecap="round"/><path d="M50 14C72 14 86 30 84 50C82 70 62 76 54 94C52 97 48 97 46 94C38 76 18 70 16 50C14 30 28 14 50 14Z" fill="#b9b3d6"/><ellipse cx="50" cy="47" rx="23" ry="20" fill="#ece8ff"/><ellipse cx="41" cy="46" rx="3.4" ry="4.6" fill="#2a2440"/><ellipse cx="59" cy="46" rx="3.4" ry="4.6" fill="#2a2440"/></svg>',
+  sizzle_beetle: '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="sw" cx="50" cy="50" r="48" fill="#f2b45a"/><path d="M30 72v10M50 74v10M70 72v10" stroke="#4a3a50" stroke-width="7" stroke-linecap="round"/><ellipse cx="50" cy="69" rx="30" ry="8" fill="#ff8f4a"/><path d="M14 68C14 42 30 26 50 26S86 42 86 68Z" fill="#2b2238"/><circle cx="41" cy="54" r="4.6" fill="#fff3d8"/><circle cx="59" cy="54" r="4.6" fill="#fff3d8"/></svg>',
+  coco_clonk: '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="sw" cx="50" cy="50" r="48" fill="#3fa79a"/><circle cx="20" cy="54" r="9" fill="#b07a4a"/><circle cx="80" cy="54" r="9" fill="#b07a4a"/><circle cx="50" cy="56" r="32" fill="#b07a4a"/><ellipse cx="50" cy="61" rx="23" ry="17" fill="#f3d7b0"/><path d="M18 45C20 26 34 17 50 17S80 26 82 45Z" fill="#6b4a2e"/><circle cx="42" cy="58" r="4" fill="#2a2440"/><circle cx="58" cy="58" r="4" fill="#2a2440"/></svg>',
 };
 
 /** the sprite the fallback card shows: a creature's own, a boss's model sprite */
@@ -40,6 +44,15 @@ export function cardHtml(e, known) {
 }
 
 const text = (id) => (id && has(id) ? t(id) : '');
+/** S-089: a land's cards are in its bundle (art-audio.md#cards): the first look at the book asks for the bundles of the
+ *  creatures Pip has met, so their paintings are there offline too; until then the drawing stands in */
+const asked = new Set();
+function askBundles(S, E) {
+  for (const e of E) {
+    const c = seen(S, e.key) && Assets.entry('ui', e.card);
+    if (c && c.realm && !asked.has(c.realm)) { asked.add(c.realm); requestBundle(c.realm); }
+  }
+}
 
 registerTab({
   id: 'bestiary',
@@ -59,6 +72,7 @@ registerTab({
       }
     }
     el.innerHTML = html;
+    askBundles(S, E);
     return rows;
   },
   select(r, el, S) {

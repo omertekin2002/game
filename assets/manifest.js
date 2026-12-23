@@ -176,6 +176,10 @@ window.ASSET_MANIFEST = {
     // S-058 the Dimling (code-built in js/models.js enemyDef until a GLB from the ART BRIEF in docs/roadmap/steps/M05-M08.md
     // S-058 lands here; its node `wick`, with a material of its own, is what lights as it poofs, its node `tail` sways):
     // dimling: { src: 'assets/models/dimling.glb', height: 0.6 },
+    // S-089 Duskwick's creatures (code-built in js/models.js enemyDef until a GLB from the ART BRIEFs in
+    // docs/roadmap/bible/creatures.md#enemy-sizzle-beetle and #enemy-coco-clonk lands here):
+    // enemy_sizzle_beetle: { src: 'assets/realms/duskwick/models/enemy_sizzle_beetle.glb', height: 0.55, realm: 'duskwick' },
+    // enemy_coco_clonk: { src: 'assets/realms/duskwick/models/enemy_coco_clonk.glb', height: 0.7, realm: 'duskwick' },
     // S-057 the Glowbud Lantern (code-built in js/models.js lanternBuilt until a GLB from the ART BRIEF in
     // docs/roadmap/steps/M05-M08.md S-057 lands here; its node `bulb` is the part that glows):
     // tool_lantern: { src: 'assets/models/tool_lantern.glb', height: 0.25 },
@@ -257,6 +261,9 @@ window.ASSET_MANIFEST = {
     card_crab: { src: 'assets/ui/cards/card_crab.webp' },
     card_snowpuff: { src: 'assets/ui/cards/card_snowpuff.webp' },
     card_dimling: { src: 'assets/ui/cards/card_dimling.webp' },   // S-058 (fallback: a drawn teardrop)
+    // S-089 Duskwick's creatures (in the land's bundle; fallback: a small drawing, js/hud/journal-best.js DRAWN)
+    card_sizzle_beetle: { src: 'assets/realms/duskwick/ui/card_sizzle_beetle.webp', realm: 'duskwick' },
+    card_coco_clonk: { src: 'assets/realms/duskwick/ui/card_coco_clonk.webp', realm: 'duskwick' },
     card_boss_shroom: { src: 'assets/ui/cards/card_boss_shroom.webp' },
     card_boss_crab: { src: 'assets/ui/cards/card_boss_crab.webp' },
     card_boss_frost: { src: 'assets/ui/cards/card_boss_frost.webp' },

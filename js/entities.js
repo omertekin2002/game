@@ -19,6 +19,7 @@ import { moveCircle } from './phys.js';
 import { clamp, lerp, damp, dampAngle, wrapAngle, rand, pick, TAU, len2, angDiff, Ease } from './util.js';
 import { actors as TA } from './tune.js';
 import { emitter } from './audio-bus.js';
+import { darkAt } from './dark.js';
 import { AI } from './ai/index.js';
 
 const D2R = Math.PI / 180;
@@ -112,7 +113,7 @@ function partBox(o, out) {
 // halo ends at its feet instead of sinking into the ground)
 const _ctx = { game: null, pl: null, d: 0, toP: 0, active: false, ready: false, mx: 0, mz: 0, e: null, token: () => _ctx.e.tryAttack() };
 const _k = { n: null, wind: 0, breathe: 0, sx: 1, sy: 1 };
-const EMERGE_KINDS = new Set(['ground', 'sky', 'water', 'bush', 'fade']);
+const EMERGE_KINDS = new Set(['ground', 'sky', 'water', 'bush', 'fade', 'sand']);
 
 export class Enemy {
   constructor(type, x, z, o = {}) {
@@ -120,6 +121,7 @@ export class Enemy {
     this.def = ENEMY[type];
     this.ai = AI[this.def.archetype];
     this.p = { ...this.ai.defaults, ...this.def.params };
+    this.shape = this.def.body ? { hurtY: this.ai.hurtY, glint: this.ai.glint, aura: this.ai.aura, ...this.def.body } : this.ai;   // S-089
     this.hp = this.def.hp;
     this.maxHp = this.def.hp;                 // C5: the HUD's pips
     this.name = this.def.name || type;        // C5: the HUD's display name
@@ -143,6 +145,7 @@ export class Enemy {
     this.spawnT = 0;
     this.lastSwing = -1;
     this.token = false; this.noticed = false; this.forgetT = 0; this.noticeT = 0;
+    this.inDark = false;                      // S-089: it came from a dark zone's table (spawn.js) and keeps to it
     this.homeRoom = null;                     // S-052b: a dungeon wave's room index (canGo keeps it there)
     this.windT = 0; this.windDur = 0; this.emergeT = null;
     const model = this.def.model || type, glb = makeModel(model);
@@ -166,14 +169,15 @@ export class Enemy {
   hurtbox(out = {}) {
     const f = this.ai.hooks.focus(this);
     if (f) return partBox(f, out);
-    const b = this.ai.hurtY, y = this.pos.y + this.altCur + (this.hop || 0);
+    const b = this.shape.hurtY, y = this.pos.y + this.altCur + (this.hop || 0);
     out.x = this.pos.x; out.z = this.pos.z; out.r = this.r; out.y0 = y + b[0]; out.y1 = y + b[1];
     return out;
   }
   /** a group member's hurt volume (S-042): a ball of radius m.r round m.pos */
   partHurtbox(m, out = {}) { return partBox(m, out); }
   /** C16: the spawner calls it for spawns that could be in view: 'ground' | 'sky' | 'water' | 'bush' | 'fade' (S-058: it
-   *  stays in place while its archetype fades it in) ('spawn' or anything else → the type's own way, ENEMY[type].emerge).
+   *  stays in place while its archetype fades it in) | 'sand' (S-089: it digs itself out) ('spawn' or anything else → the
+   *  type's own way, ENEMY[type].emerge).
    *  emergeDur s (TA.emerge), harmless while it runs */
   emerge(kind = 'spawn') {
     if (!EMERGE_KINDS.has(kind)) kind = this.def.emerge || 'ground';
@@ -185,6 +189,7 @@ export class Enemy {
     else if (kind === 'sky') fx.leaves(x, y + this.alt + 2.8, z, 4);
     else if (kind === 'bush') fx.leaves(x, y + 0.4, z, 8);
     else if (kind === 'water') fx.splash(x, Math.max(0, y), z, 10);
+    else if (kind === 'sand') fx.dust(x, y, z, 12, G.world.dustColor(x, z));
     sfx('emerge_' + kind, { x, y: y + 0.3, z });
     return this;
   }
@@ -204,15 +209,18 @@ export class Enemy {
   }
   dist() { const p = G.player.pos; return len2(p.x - this.pos.x, p.z - this.pos.z); }
   dirTo() { const p = G.player.pos; return Math.atan2(p.x - this.pos.x, p.z - this.pos.z); }
-  /** where it may walk: home keeps it 36 m from the origin (Sprout Village); a realm's safe places are its regions'
-   *  (S-041: the sandbox island is only 30 m across); a dungeon wave's enemy (S-052b, js/dungeon-mod.js: homeRoom, the
-   *  room's index) only its own room's tiles (R5: enemies never leave their room; doors and walls belong to none) */
+  /** where it may walk: home keeps it 36 m from the origin (Sprout Village); a realm's safe places are its town
+   *  regions (S-041: the sandbox island is only 30 m across; S-089: `town` in its region table); a dungeon wave's enemy
+   *  (S-052b, js/dungeon-mod.js: homeRoom, the room's index) only its own room's tiles (R5: enemies never leave their
+   *  room; doors and walls belong to none) */
   canGo = (x, z) => {
+    if (this.inDark && !darkAt(G.world, x, z)) return false;   // S-089: a dark zone's own never leave it
     // S-058: a flyer that keeps to rooms (params.solid) goes where a walker could, and over pits and deep water
     if (this.p.solid && !G.world.walkable(x, z) && !(G.world.hazard && G.world.hazard(x, z))) return false;
     if (this.minion) return true;
     if (this.homeRoom != null) return !!G.world.roomAt && G.world.roomAt(x, z) === this.homeRoom;
-    if ((G.world.realm || 'home') === 'home' && len2(x, z) < 36) return false;
+    if ((G.world.realm || 'home') === 'home') { if (len2(x, z) < 36) return false; }
+    else { const R = G.world.regions && G.world.regions[G.world.regionAt(x, z)]; if (R && R.town) return false; }   // S-089
     return !G.world.inArena(x, z, 3);
   };
   move(dx, dz) {
@@ -234,7 +242,7 @@ export class Enemy {
       sfx('alert', { x: f.pos.x, y: f.pos.y + f.r, z: f.pos.z });
       return;
     }
-    const top = this.ai.hurtY[1] + this.alt;
+    const top = this.shape.hurtY[1] + this.alt;
     if (G.fx) G.fx.ground.alert(this, top);
     sfx('alert', { x: this.pos.x, y: this.pos.y + top, z: this.pos.z });
   }
@@ -260,14 +268,14 @@ export class Enemy {
   offView() {
     const f = this.ai.hooks.focus(this);   // a group: its darter (S-042)
     if (f) return offView(f.pos.x, f.pos.z, f.pos.y);
-    const b = this.ai.hurtY;
+    const b = this.shape.hurtY;
     return offView(this.pos.x, this.pos.z, this.pos.y + this.altCur + (b[0] + b[1]) / 2);
   }
   beginWind(wind, off) {
     const A = this.ai.attack;
     this.state = A.wind; this.st = wind; this.windDur = wind; this.windT = 0;
     this.ai.hooks.onWind(this);
-    const p = this.glintPos(), au = this.ai.aura;
+    const p = this.glintPos(), au = this.shape.aura;
     if (G.fx) {
       G.fx.ground.glint(p.x, p.y, p.z);
       G.fx.ground.aura(this.ai.hooks.focus(this) || this, { size: au[0], sizeY: au[1], h: au[2], dur: wind + 0.05, until: () => this.alive && this.state === A.wind });
@@ -277,7 +285,7 @@ export class Enemy {
   glintPos(out = {}) {
     const f = this.ai.hooks.focus(this);
     if (f) { out.x = f.pos.x; out.y = f.pos.y; out.z = f.pos.z; return out; }
-    const g = this.ai.glint, s = Math.sin(this.facing), c = Math.cos(this.facing);
+    const g = this.shape.glint, s = Math.sin(this.facing), c = Math.cos(this.facing);
     out.x = this.pos.x + g[0] * c + g[2] * s; out.y = this.pos.y + this.altCur + (this.hop || 0) + g[1]; out.z = this.pos.z - g[0] * s + g[2] * c;
     return out;
   }
@@ -405,8 +413,9 @@ export class Enemy {
     // C16 emerge: rise out of the ground / drop from the sky / sprout
     if (this.emerging) {
       const e = clamp(this.emergeT / this.emergeDur, 0, 1), k = this.emergeKind;
-      const es = this.ai.hooks.emergeScale(this, k, e);
-      if (k === 'sky') { p.y += (1 - Ease.outCubic(e)) * 3.2; sp = es ?? 1; this.root.rotation.y += (1 - e) * 6; }
+      const es = this.ai.hooks.emergeScale(this, k, e), ey = this.ai.hooks.emergeY(this, k, e);
+      if (ey != null) { p.y += ey; sp = es ?? 1; }
+      else if (k === 'sky') { p.y += (1 - Ease.outCubic(e)) * 3.2; sp = es ?? 1; this.root.rotation.y += (1 - e) * 6; }
       else if (k === 'water') p.y -= (1 - Ease.outCubic(e)) * 0.9;
       else if (es != null) sp = es;
       else if (k === 'fade') sp = 1;
@@ -434,7 +443,7 @@ export class Enemy {
 }
 
 // ---------------------------------------------------------------- projectiles
-const TRAIL = { spore: 0xe0b8ff, bubble: 0xc8f0ff, snowball: 0xffffff };
+const TRAIL = { spore: 0xe0b8ff, bubble: 0xc8f0ff, snowball: 0xffffff, coconut: 0xf6e6cc };
 // Every live projectile of a kind is one instance of a shared InstancedMesh and its outline hull (S-047, charter.md
 // #budgets-over step 2): a Pinch volley of 6-9 bubbles at a mesh and a hull each took the fight's worst frame to 205 main
 // calls; now a kind costs 2 calls whatever its count. Built once per scene, kept (count 0 draws nothing); main.js's
@@ -459,6 +468,28 @@ function projBatch(kind) {
 /** one projectile of each kind at (x, y, z) for the boot warm-up → the list (pop(false) each to clear it) */
 export function warmProjectiles(x, y, z) { return ['spore', 'bubble', 'snowball'].map((k) => new Projectile(k, x, y, z, 0, 0, { life: 1e9 })); }
 
+/** S-089 a coconut that landed (or was swatted): it cracks into two harmless halves, white side up, that hop apart, rock on
+ *  the ground and shrink away (fx.linger: gone with the session or the realm). a: which way it flew */
+const HALVES_T = 1.5, HALF_R = 0.17;
+function crackCoconut(p, a) {
+  // (they float in the shallows)
+  const root = new THREE.Group(), W = G.world, y1 = Math.max(W.ground(p.x, p.z), p.y - 3, W.dungeon ? -Infinity : -0.1), hop = Math.max(0, p.y - y1), S = [];
+  for (const sd of [-1, 1]) {
+    const m = meshWithOutline(projectileBuilt('coconut_half'), projectileMat(), sharedOutline('char'), { cast: false });
+    root.add(m); S.push([m, a + sd * (Math.PI / 2 - 0.35), sd]);
+  }
+  G.fx.dust(p.x, p.y - 0.1, p.z, 3, 0xf6ead6);
+  G.fx.linger(root, HALVES_T, (k) => {
+    const t = k * HALVES_T, u = Math.min(1, t / 0.32), out = 0.12 + 0.4 * Ease.outQuad(u), s = k > 0.8 ? (1 - k) / 0.2 : 1;
+    for (const [m, b, sd] of S) {
+      const x = p.x + Math.sin(b) * out, z = p.z + Math.cos(b) * out;
+      m.position.set(x, Math.max(y1, W.ground(x, z)) + HALF_R * s + hop * (1 - u * u) + 0.22 * Math.sin(Math.PI * u), z);
+      m.rotation.set(0, b, sd * (Math.exp(-3.2 * t) * Math.cos(t * 13) * 0.7 + (1 - u) * 1.6), 'YXZ');
+      m.scale.setScalar(Math.max(0.001, s));
+    }
+  });
+}
+
 export class Projectile {
   constructor(kind, x, y, z, ang, speed, o = {}) {
     this.kind = kind;
@@ -467,7 +498,7 @@ export class Projectile {
     this.vel = new THREE.Vector3(Math.sin(ang) * speed, o.vy || 0, Math.cos(ang) * speed);
     this.grav = o.grav || 0;
     this.r = o.r ?? (kind === 'bubble' ? 0.3 : 0.24);
-    this.life = o.life ?? (kind === 'snowball' ? 4 : 5);
+    this.life = o.life ?? (kind === 'snowball' || kind === 'coconut' ? 4 : 5);
     this.dmg = o.dmg ?? 1;
     this.poppable = o.poppable ?? true;    // snowballs too: at eye level they come straight at the face
     this.alive = true;
@@ -542,6 +573,7 @@ export class Projectile {
       const p = { x: this.pos.x, y: this.pos.y, z: this.pos.z };
       if (this.kind === 'snowball') { G.fx.snowBurst(p.x, p.y, p.z, 10, 0.7); sfx('snow', p); }
       else if (this.kind === 'bubble') { G.fx.splash(p.x, p.y, p.z, 8); sfx('bubble', p); }
+      else if (this.kind === 'coconut') { crackCoconut(p, Math.atan2(this.vel.x, this.vel.z)); sfx('coconutCrack', p); }
       else { G.fx.poof(p.x, p.y, p.z, 0xe0b8ff, 6, 0.6); sfx('pop', p); }
     }
     // out of the batch: the last instance takes this slot

@@ -697,6 +697,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #journal .jbart { position: relative; width: 100%; height: 100%; border-radius: 8px; overflow: hidden; }
 #journal .jbcard.unseen .jbart { filter: brightness(0) opacity(.25); }
 #journal .jbcard.unseen .jbfb { background: transparent; }
+#journal .jbcard.unseen .sw { display: none; }
 #journal .jbimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 #journal .jbfb { position: absolute; inset: 12px; border-radius: 50%; background: #f4e9c4; display: grid; place-items: center; overflow: hidden; }
 #journal .jbfb img, #journal .jbfb svg { width: 72%; height: 72%; object-fit: contain; }
