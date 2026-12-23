@@ -337,3 +337,56 @@ describe('S-053: the game pushes blocks where the solver says they can go', () =
     });
   }
 });
+
+describe('hidden bridges and pit-plates (S-060)', () => {
+  // @ and a crystal on this side, the chest and the way out over a pit two tiles wide
+  const MAP = ['########', '#l.__..#', '#s.==.c#', '#@.__..#', '#####X##'], BRIDGE = { kind: 'bridge', when: 'lit:[r1:l1]', tiles: [[3, 2], [4, 2]] };
+  const fx = (ents = {}, more = {}) => dungeon('fx_bridge', MAP, [['r1', [0, 0, 8, 5]]], { entities: { 'r1:s1': { lights: ['r1:l1'] }, 'r1:bridge': BRIDGE, ...ents }, ...more });
+  const why = (d) => { try { compile(d); return ''; } catch (e) { return e.message; } };
+  test('its tiles are a pit in the compiled map; the solver raises it when its condition holds', () => {
+    const c = compile(fx()), pit = tileAt(c, 3, 1);
+    expect(c.ents['r1:bridge'].tiles).toEqual([tileAt(c, 3, 2), tileAt(c, 4, 2)]);
+    for (const t of c.ents['r1:bridge'].tiles) expect([c.tiles.cls[t], c.tiles.y[t]]).toEqual([c.tiles.cls[pit], -4]);
+    const k = (col, row) => c.cells.kind[((row + 4) * 2) * c.size + (col + 4) * 2];
+    expect([k(3, 2), k(4, 2), k(3, 1)]).toEqual([CELL_PIT, CELL_PIT, CELL_PIT]);
+    const r = solve(c);
+    expect([r.errors, r.warnings, c.warnings]).toEqual([[], [], []]);
+    const go = (solution) => solve(compile(fx({}, { solution }))).errors;
+    expect(go([['hit', 'r1:s1'], ['open', 'r1:c1'], ['goto', 'r1:X1']])).toEqual([]);
+    expect(go([['open', 'r1:c1']])).toEqual(['fx_bridge: solution step 1 (open r1:c1) is not legal here']);
+  });
+  test('without its lantern everything beyond is out of reach, and the message names the bridge', () => {
+    const e = solve(compile(fx({ 'r1:s1': {} }))).errors;
+    expect(e).toEqual(['fx_bridge: r1:X1 (5,4) unreachable; needs r1:bridge raised (lit:[r1:l1])', 'fx_bridge: r1:c1 (6,2) unreachable; needs r1:bridge raised (lit:[r1:l1])']);
+  });
+  test('one tile of it is still a gap to hop, up or not; a tile left out of it stays a deck', () => {
+    const one = dungeon('fx_hop', ['#######', '#@.=.c#', '####X##'], [['r1', [0, 0, 7, 3]]], { entities: { 'r1:bridge': { kind: 'bridge', when: 'flag:never' } } });
+    expect(solve(compile(one), { flags: [] }).errors).toEqual([]);
+    const rest = compile(fx({ 'r1:bridge': { ...BRIDGE, tiles: [[3, 2]] } }));
+    expect(rest.cells.kind[((2 + 4) * 2) * rest.size + (4 + 4) * 2]).toBe(CELL_BRIDGE);
+    expect(solve(rest).errors).toEqual([]);   // (a hop over the one sunk tile onto the deck)
+  });
+  test('once raised it stays: a plate in its condition need not be held on', () => {
+    // he steps off the plate to cross, so a live door in the bridge's place would never let him over
+    const d = (when) => dungeon('fx_live', ['#########', '#@p.==.c#', '######X##'], [['r1', [0, 0, 9, 3]]], { entities: { 'r1:bridge': { kind: 'bridge', when } } });
+    expect(solve(compile(d('plate:r1:p1'))).errors).toEqual([]);
+    // Pip weighs down one plate, not two at once; with a block on the other he can
+    const two = (rows, when) => solve(compile(dungeon('fx_two', ['#########', ...rows, '######X##'], [['r1', [0, 0, 9, 5]]], { entities: { 'r1:bridge': { kind: 'bridge', when } } }))).errors.filter((m) => m.includes('unreachable'));
+    expect(two(['#@p.__.c#', '#...==..#', '#.p.__..#'], 'plates:[r1:p1,r1:p2]')).toContain('fx_two: r1:c1 (7,1) unreachable; needs r1:bridge raised (plates:[r1:p1,r1:p2])');
+    expect(two(['#@p.__.c#', '#...==..#', '#.bP__..#'], 'plates:[r1:p1,r1:P1]')).toEqual([]);
+  });
+  test('faults: no condition, no tile, a tile that is no free =, no such room', () => {
+    expect(why(fx({ 'r1:bridge': { ...BRIDGE, when: undefined } }))).toContain('r1:bridge is a hidden bridge: it needs the condition that raises it');
+    expect(why(fx({ 'r1:bridge': { ...BRIDGE, tiles: [] } }))).toContain('r1:bridge has no = tiles in r1');
+    expect(why(fx({ 'r1:bridge': { ...BRIDGE, tiles: [[3, 1]] } }))).toContain('r1:bridge tile (3,1) is not a free = of r1');
+    expect(why(fx({ 'r1:other': BRIDGE }))).toContain('r1:other tile (3,2) is not a free = of r1');
+    expect(why(fx({ 'r9:bridge': BRIDGE }))).toContain('r9:bridge names no room');
+    expect(why(fx({ 'r1:bridge': { ...BRIDGE, when: 'lit:[r1:l9]' } }))).toContain('r1:l9');
+  });
+  test('a pit-plate: a P no block holds for the solver; only a P may be one', () => {
+    const d = (kind) => dungeon('fx_pit', ['#######', '#@....#', '#.bP..#', '#.....#', '###D###', '#....c#', '###X###'], [['r1', [0, 0, 7, 5]], ['r2', [0, 4, 7, 3]]], { entities: { 'r1:D1': { when: 'plate:r1:P1' }, ...(kind ? { 'r1:P1': { kind } } : {}) } });
+    expect(solve(compile(d())).errors.filter((e) => e.includes('unreachable'))).toEqual([]);
+    expect(solve(compile(d('pitplate'))).errors).toContain('fx_pit: r2:c1 (5,5) unreachable; needs r1:D1 opened (plate:r1:P1)');
+    expect(why(fx({ 'r1:s1': { kind: 'pitplate', lights: ['r1:l1'] } }))).toContain('r1:s1 is a pitplate but no P');
+  });
+});

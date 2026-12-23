@@ -409,6 +409,51 @@ function rootDoor() {
 }
 export function rootDoorBuilt() { return cache.rootDoor || (cache.rootDoor = rootDoor()); }
 
+// ---------------------------------------------------------------- the Hollow doors (S-073, world.js placeHollowDoors)
+/** the door in a fairy ring's stump (the ART BRIEF kit_spiral_door_stump, docs/roadmap/bible/dungeons.md#hollows): a round-topped
+ *  bark panel 0.9 × 1.1 m under a low hood of root that grows out of the stump's side. In metres, on the ground, facing +z, the
+ *  panel's front at z = 0 and the stump's middle PANEL_D behind it. { frame, panel }: the panel sinks HOLLOW_DOOR.sink m into the
+ *  stump's foot to open. The Spirals (js/hollow-mod.js: a card on the panel, one on the back of the doorway behind it) lie at
+ *  HOLLOW_DOOR.spiral / .back: [y, z, half their size]. ≤ 300 tris in all */
+export const HOLLOW_DOOR = { w: 0.9, h: 1.1, half: 0.66, top: 1.42, deep: 0.95, sink: 1.24, spiral: [0.6, 0.012, 0.33], back: [0.68, -0.36, 0.25] };
+function hollowDoor() {
+  const { w, h, half, top, deep } = HOLLOW_DOOR, back = 0.375, BARK = 0x6e4526, DARK = 0x4a2e1b, LIGHT = 0x8a5a3c, MOSS = 0x7aa63a;
+  const slab = (b, shape, d, c, o = {}) => b.add(new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: 2 }), c, o);
+  /** a round-topped outline: hw wide each side of 0, from y0 up to y1 */
+  const arched = (S, hw, y0, y1, r = hw - 0.02) => { const s = new S(); s.moveTo(-hw, y0); s.lineTo(hw, y0); s.lineTo(hw, y1 - r); s.absarc(hw - r, y1 - r, r, 0, Math.PI / 2, false); s.absarc(-hw + r, y1 - r, r, Math.PI / 2, Math.PI, false); s.lineTo(-hw, y0); return s; };
+  const b = new GB(), hood = arched(THREE.Shape, half - 0.05, -0.12, top - 0.1);
+  hood.holes.push(arched(THREE.Path, w / 2 + 0.015, 0, h + 0.015));
+  slab(b, hood, back, 0, { z: -back, glow: 0.08, colorFn: (x, y, z, nx, ny, nz) => (nz > 0.5 ? BARK : ny > 0.3 ? LIGHT : DARK) });
+  // the rest of it, shrinking down to the stump; its front is the back of the doorway: dark, lit a little from below
+  const rear = new THREE.ExtrudeGeometry(arched(THREE.Shape, half - 0.05, -0.12, top - 0.1), { depth: deep - back, bevelEnabled: false, curveSegments: 2 }), pos = rear.attributes.position;
+  for (let i = 0; i < pos.count; i++) if (pos.getZ(i) < 0.01) pos.setXY(i, pos.getX(i) * 0.7, pos.getY(i) * 0.6);
+  rear.computeVertexNormals();
+  b.add(rear, 0, { z: -deep, glow: 0.2, colorFn: (x, y, z, nx, ny, nz) => (nz > 0.9 ? (y < 0.3 ? 0x7a4c2c : 0x24170e) : ny > 0.3 ? LIGHT : BARK) });
+  // the hood's edge: one root up, over and down again, its toes on the ground; a cushion of moss on its shoulder
+  b.tube([[-half - 0.02, -0.08, 0.1], [-half + 0.02, 0.7, 0.03], [-0.42, 1.18, 0.02], [0.02, top - 0.07, 0.05], [0.44, 1.16, 0.02], [half - 0.03, 0.68, 0.03], [half + 0.03, -0.08, 0.12]], 0.105, LIGHT, { tseg: 9, rs: 3, glow: 0.1 });
+  for (const s of [-1, 1]) b.tube([[s * half, 0.16, 0.08], [s * (half + 0.1), 0.04, 0.28], [s * (half + 0.02), -0.04, 0.5]], 0.075, BARK, { tseg: 2, rs: 3, glow: 0.1 });
+  b.ico(0.16, MOSS, { x: -0.36, y: top - 0.16, z: 0.02, detail: 0, rz: 0.6, sx: 1.5, sy: 0.5, outline: false });
+  // a root for a step in the doorway (the stump's own come through here)
+  b.box(w, 0.24, 0.24, DARK, { y: 0.07, z: -0.26, glow: 0.12, outline: false });
+  const p = new GB();
+  slab(p, arched(THREE.Shape, w / 2, 0, h), 0.09, 0, { z: -0.09, glow: 0.12, colorFn: (x, y, z, nx, ny, nz) => (nz > 0.9 ? BARK : LIGHT) });
+  return { frame: b.build(), panel: p.build() };
+}
+export function hollowDoorBuilt() { return cache.hollowDoor || (cache.hollowDoor = hollowDoor()); }
+
+/** a Hollow's 60-gem bag (S-073; the glyph `*`): a fat cloth pouch 0.4 m tall, tied, three gems at its neck. It stands on its
+ *  own foot */
+function gemBag() {
+  const b = new GB(), T = THORN;
+  b.sphere(0.19, T.cloth, { y: 0.14, sy: 0.78, ws: 10, hs: 6 });
+  b.cyl(0.05, 0.1, 0.1, T.cloth, { y: 0.29, seg: 8 });
+  b.cone(0.1, 0.1, T.cloth, { y: 0.37, seg: 7, rx: Math.PI });
+  b.torus(0.06, 0.016, T.string, { y: 0.31, rx: Math.PI / 2, ts: 10, rs: 3, outline: false });
+  for (const [x, y, z, k] of [[0.02, 0.43, 0, 1], [-0.05, 0.41, 0.03, 0.75], [0.04, 0.4, -0.04, 0.7]]) b.add(new THREE.OctahedronGeometry(0.055 * k, 0), T.gem, { x, y, z, sy: 1.4, outline: false, glow: 0.6 });
+  return b.build();
+}
+export function gemBagModel() { return cache.gemBag || (cache.gemBag = gemBag()); }
+
 // ---------------------------------------------------------------- healed states (S-011, atlas-home #healed-states)
 // Code-built fallbacks for the heal_glowmoss and heal_spring model slots (assets/manifest.js); no outlines (one draw
 // each). ART BRIEFs: docs/roadmap/bible/atlas-home.md #healed-states

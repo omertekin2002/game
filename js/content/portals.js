@@ -30,6 +30,17 @@ export const HOME_PORTALS = [
  *  last on W.portals). Its realm stays `hidden` until Wenna wakes: REALMS.nook.hiddenTill is the same flag */
 export const ROOT_DOOR = { id: 'home:rootdoor', verb: 'Enter', name: 'Pip\'s Nook', to: { realm: 'nook', spawn: 'entry' }, needs: 'flag:wennaAwake', back: 'nook_door' };
 
+/** the Hollow doors in the stumps of the Woods' fairy rings (S-073, pass row 7: js/world.js placeHollowDoors puts them on
+ *  W.hollowDoors and their records after the root door's on W.portals). ring: about where its ring lies on the island (the
+ *  nearest one is it; the third ring stays plain, atlas-home.md#hollows). Each is offered once its panel is open: the flag
+ *  js/hollow-mod.js sets when the lit Lantern comes near. Append-only */
+export const HOLLOW_DOORS = [
+  { id: 'home:hollow1', ring: [-16.9, -86.7], portal: 'home:fairyring1', verb: 'Enter', name: 'Fairy ring', to: { realm: 'hollow_home_1', spawn: 'entry' }, needs: ['item:lantern', 'flag:gate:home:hollow1'], back: 'hollow_1' },
+  { id: 'home:hollow2', ring: [23.6, -106.9], portal: 'home:fairyring2', verb: 'Enter', name: 'Fairy ring', to: { realm: 'hollow_home_2', spawn: 'entry' }, needs: ['item:lantern', 'flag:gate:home:hollow2'], back: 'hollow_2' },
+];
+/** how far the front of a stump's panel is from the middle of its stump (m) */
+export const PANEL_D = 1.0;
+
 /** the portal record's defaults (systems.md#portals): radius 1.2 m, no lock, the destination realm's bundle */
 export const PORTAL_R = 1.2;
 /** how far out from a portal, on its facing side, its `back` spawn stands (atlas-home.md#placePortals) */

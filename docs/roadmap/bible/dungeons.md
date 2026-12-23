@@ -3768,7 +3768,7 @@ Rules shared by all 24:
 
 | # | Realm id | Name | Land (step) | Tools | Prize | Dark |
 |---|---|---|---|---|---|---|
-| 1 | `hollow_home_1` | The Glow-Ring Hollow | home, fairy ring (−36.1, −44.8) (S-073; stage 2: S-093b) | Lantern; stage 2 block | petal | yes |
+| 1 | `hollow_home_1` | The Glow-Ring Hollow | home, fairy ring (−16.9, −86.7) (S-073; stage 2: S-093b) | Lantern; stage 2 block | petal | yes |
 | 2 | `hollow_home_2` | The Moonring Hollow | home, fairy ring (23.6, −106.9) (S-073; stage 2: S-093b) | Lantern | petal | yes |
 | 3 | `hollow_duskwick_1` | The Ember-Sand Hollow **(Deep)** | Duskwick (S-093; Deep: S-093b) | Lantern | petal | yes |
 | 4 | `hollow_duskwick_2` | The Coral Shelf Hollow | Duskwick (S-093; stage 2: S-093b) | Lantern | gem bag | - |
@@ -3797,6 +3797,12 @@ Totals: **16 petals, 8 gem bags (480 gems)**, matching CANON §10.3 and §10.4. 
 16 min ≈ **3.15 h** of real play (the old 3.2 h budget priced 24 one-step rooms that played in 2-3 min each). Per land: home 2 (2 petals) ·
 Duskwick 2 (1 + 1) · Pinewhistle 3 (2 + 1) · Archwater 3 (2 + 1) · Threemills 3 (2 + 1) · Rootdeep 3 (2 + 1) ·
 Glassway 2 (1 + 1) · Kettle 2 (1 + 1) · Saltglass 3 (2 + 1) · Driftholm 1 (1 + 0) · Starmeadow 0.
+
+**ART BRIEF `kit_spiral_door_stump`** (S-073; home's two doors) · a round-topped bark panel set into the side of a tree stump under a low
+hood of root, a two-and-a-half-turn spiral ending in an outward tick carved in it · the panel 0.9 × 1.1 m, the hood 1.42 m tall and 0.95 m
+deep · bark `#6e4526`, `#8a5a3c`, moss `#7aa63a`, spiral `#c9a24a` / glow `#ffcf7a` · toon bark + emissive inlay · slides into the stump in
+0.8 s · ≤ 300 tris · 3D prompt: "low-poly toon bark door panel set into a tree stump, carved glowing spiral, 300 tris" · Fallback: the
+code model (`js/props.js` `hollowDoorBuilt`), its Spiral a canvas until `kit_spiral` (S-082b).
 
 <a id="h01"></a>
 ### H01 The Glow-Ring Hollow
@@ -4482,7 +4488,7 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
     (F8), lanes with solo clouds (F9), and later-land enemy mixes. Its hood trim is named **"Lamplighter's Gold"**.
 22. **Hollow prizes per Hollow** as in the §7 table; Hollow tools never exceed what exists when the Hollow's step
     ships. Archwater's "mirror pool" Hollow is a reflection-sequence plate puzzle (no beam mirrors exist before S-162).
-23. **Hollow ids** `hollow_<land>_<n>`, files `js/realms/hollows/<land>_<n>.js`, grid 48 m.
+23. **Hollow ids** `hollow_<land>_<n>`, files `js/realms/hollows/<the id>.js` (S-073), grid 48 m.
 24. **Room and sign names** in this file (every room name, sign text and the minor props named in them, e.g. "the
     Clam Choir", Mote's "KEEP OUT. (Please.)" sign) are new canon at the "minor" level; the charter's glossary
     index should list each dungeon file's room names under "dungeons.md".
@@ -4544,3 +4550,12 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
     (§1.2) are unchanged.
 40. **An echo is one copy of every sound and of the ambience, never of the music** (2026-12-23, S-059); it ends with the room, a dizzy
     wake-up, the title or a realm swap.
+53. **Hollows at runtime** (2026-12-23, S-073). A hidden bridge `=` is S-060's entity (`'r1:bridge': { kind: 'bridge', when, tiles }`); `live: true` is
+    new: up while its condition holds, for the game and the solver, and never marked open. When the prize is taken the save drops the
+    puzzle at once, so what a solved Hollow looks like comes from its data: the lanterns lit, the bridges up (a live one too, or Pip
+    would be cut off on the far side) and the blocks where the solution leaves them. He may still push them about; it is never saved.
+    The Dimlings rise once a visit (R5) until the Hollow is solved, then no more. A Hollow writes no `rooms`; its map card shows its room at once.
+    The bible's "kept in `S.dungeons` until solved" covers the lanterns and the bridge of H01 as well as blocks.
+54. **The prize** (2026-12-23, S-073) is there from the start. A soft light of its own (pink for a petal, pale blue for gems) lies over it, and
+    the dark of the room dims that light only in part: from `@`, 16 m away in a fog that closes at 14, it is the one thing to go for (R7). Pip walks up to
+    it (its tile is solid: within 1.3 m of its middle). Petal keys are `<realm>:p<n>` by the map's reading order.

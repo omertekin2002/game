@@ -53,6 +53,11 @@ export default {
   'ht.act-sledding.proud.n': 'He only ever pushes off once between two gates.',
   'ht.act-sledding.proud.a': 'Go through all eight gates and press {dash} again as soon as each push fades.',
 
+  // the Hollows' own hints (dungeons.md #hollows, S-073: js/dungeon-hints.js): one pair each, until its prize is taken
+  'ht.hollow_home_1.n': 'Light the four lanterns.',
+  'ht.hollow_home_1.a': 'Kindle all four lanterns with the Glowbud Lantern; the root bridge grows to the petal.',
+  'ht.hollow_home_2.n': 'The square plate wants the stone.',
+  'ht.hollow_home_2.a': 'Push the block four times east and twice south onto the square plate; walk the bridge to the petal.',
   // Under the Roots' own hints (dungeons.md #d1, S-059: js/dungeon-hints.js)
   'ht.under_roots.1.n': 'That little crystal up on the root looks like it wants a bonk.',
   'ht.under_roots.1.a': 'Hop onto the raised root in the Drip Hall and swing at the crystal. Both lanterns light and the bud door opens.',

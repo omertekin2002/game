@@ -9,7 +9,7 @@ import { fnv, placementPrint, postpassPrint, POST_PASSES } from './lib/world-pri
 import { worldAll } from './lib/world-cache.js';
 import { LIGHTHOUSE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, healMossModel, healSpringModel, MOSS, SPRING, thornRingModel, gemPouchModel, propModel } from '../js/props.js';
 import { THORNS, THORN_RING } from '../js/gates.js';
-import { HOME_PORTALS, ROOT_DOOR } from '../js/content/portals.js';
+import { HOLLOW_DOORS, HOME_PORTALS, PANEL_D, ROOT_DOOR } from '../js/content/portals.js';
 import PRINTS from './fixtures/world-prints.json';
 import POSTPASS from './fixtures/postpass-prints.json';
 
@@ -541,7 +541,7 @@ describe('grid size from the instance (S-017)', () => {
 
 // ---------------------------------------------------------------- the home portals (S-026, atlas-home.md #placePortals)
 // placePortals is pass row 3: W.portalAnchors (nine portal records, content/portals.js HOME_PORTALS order) and their
-// back spawns in W.spawns; W.portals is assembled from it and the root door's (S-056a) at the end of generate(). It adds no prop, collider or
+// back spawns in W.spawns; W.portals is assembled from it, the root door's (S-056a) and the Hollow doors' (S-073) at the end of generate(). It adds no prop, collider or
 // interactable, so it is not in POST_PASSES (tests/fixtures/postpass-prints.json stays as it is)
 const PORTAL_IDS = HOME_PORTALS.map((r) => r.id);
 /** the reach grid placePortals proves its spots in: the walk grid with the reason and thornvine solids stamped in */
@@ -552,8 +552,9 @@ const rootgateAnchor = (w) => { const m = w.landmarks.find((l) => l.id === 'mead
  *  walkable and reached (in W.reach and in the stamped reach) */
 function portalFaults(w, reach) {
   const bad = [], ids = w.portals.map((p) => p.id);
-  if (ids.join() !== [...PORTAL_IDS, ROOT_DOOR.id].join()) return [['ids', ids]];
-  if (w.portals.some((p, i) => p !== (w.portalAnchors[i] || w.rootDoor.portal))) bad.push('W.portals is not portalAnchors, then the root door');
+  if (ids.join() !== [...PORTAL_IDS, ROOT_DOOR.id, ...HOLLOW_DOORS.map((d) => d.portal)].join()) return [['ids', ids]];
+  const all = [...w.portalAnchors, w.rootDoor.portal, ...w.hollowDoors.map((d) => d.portal)];
+  if (w.portals.some((p, i) => p !== all[i])) bad.push('W.portals is not portalAnchors, the root door, then the Hollow doors');
   w.portalAnchors.forEach((p, i) => {
     const row = HOME_PORTALS[i], s = w.spawns && w.spawns[row.back];
     if (p.r !== 1.2 || p.how !== 'use' || p.verb !== row.verb || p.name !== row.name || p.needs !== row.needs || p.locked !== null || p.back !== row.back
@@ -576,8 +577,8 @@ describe.each(PASS_SEEDS)('seed %p, the portals pass on and off', (seed) => {
   test('the portals pass changes nothing else in the world', () => {
     const w = world(seed), bare = generateWorld(seed, { portals: false });
     expect(bare.portalAnchors).toEqual([]);
-    expect(bare.portals).toEqual([w.rootDoor.portal]);   // the root door's own pass
-    expect(Object.keys(bare.spawns)).toEqual([ROOT_DOOR.back]);
+    expect(bare.portals).toEqual([w.rootDoor.portal, ...w.hollowDoors.map((d) => d.portal)]);   // the root door's own pass, the Hollow doors'
+    expect(Object.keys(bare.spawns)).toEqual([ROOT_DOOR.back, ...HOLLOW_DOORS.map((d) => d.back)]);
     for (const k of POST_PASSES) expect({ k, list: bare[k] }).toEqual({ k, list: w[k] });
     expect(postpassPrint(bare)).toEqual(postpassPrint(w));
     sameIsland(w, bare);
@@ -624,7 +625,7 @@ test('on seeds 1–12 and 23 all nine portal records exist, record 9 obeys its r
 }, SWEEP_SLOW);
 
 // ---------------------------------------------------------------- the root door (S-056a, atlas-home.md#pips-nook)
-// placeRootDoor is pass row 4: W.rootDoor (one record, its hash in postpass-prints.json), its portal last in W.portals and
+// placeRootDoor is pass row 4: W.rootDoor (one record, its hash in postpass-prints.json), its portal after the anchors' in W.portals and
 // the spawn nook_door on its apron, 1.5 m out
 /** the problems with world w's root door → [] when it stands on the anchor and its apron obeys the pass's ok() */
 function rootDoorFaults(w) {
@@ -635,15 +636,15 @@ function rootDoorFaults(w) {
   if (!(w.hAt(s.x, s.z) > 0.3) || !w.walkable(s.x, s.z) || !(w.slopeAt(s.x, s.z) < 0.5)) bad.push('ground');
   if (w.solidNear(s.x, s.z, 1.0) || w.colliders.some((c) => shapeDist(c, s.x, s.z) < 1.0)) bad.push('collider');
   if (!w.isReached(portalReach(w), s.x, s.z, false)) bad.push('unreachable');
-  if (w.portals.at(-1) !== D.portal) bad.push('portal');
+  if (w.portals[HOME_PORTALS.length] !== D.portal) bad.push('portal');
   return bad;
 }
 describe.each(PASS_SEEDS)('seed %p, the root door pass on and off', (seed) => {
   test('the root door pass changes nothing else in the world', () => {
     const w = world(seed), bare = generateWorld(seed, { placeRootDoor: false });
     expect(bare.rootDoor).toBeNull();
-    expect(bare.portals).toEqual(w.portalAnchors);
-    expect(Object.keys(bare.spawns)).toEqual(HOME_PORTALS.map((r) => r.back));
+    expect(bare.portals).toEqual([...w.portalAnchors, ...w.hollowDoors.map((d) => d.portal)]);
+    expect(Object.keys(bare.spawns)).toEqual([...HOME_PORTALS, ...HOLLOW_DOORS].map((r) => r.back));
     for (const k of POST_PASSES) expect({ k, list: bare[k] }).toEqual({ k, list: w[k] });
     sameIsland(w, bare);
   }, SLOW);
@@ -658,4 +659,58 @@ test('the root door on 7151: at the Great Tree\'s north side, facing north, its 
 }, SLOW);
 test('on seeds 1–12 and 23 the root door stands within 0.6 m of its anchor, its apron dry, clear and reached', () => {
   expect(SWEEP.map((seed) => [seed, rootDoorFaults(worldAll(seed))]).filter(([, bad]) => bad.length)).toEqual([]);
+}, SWEEP_SLOW);
+
+// ---------------------------------------------------------------- the Hollow doors (S-073, atlas-home.md#hollows)
+// placeHollowDoors is pass row 7: W.hollowDoors (two records, their hash in postpass-prints.json; on and off with the other
+// passes above), their portals last in W.portals and the spawns hollow_1, hollow_2 on the rings' floors, 1.5 m before the panels
+/** the clearing whose ring's stump door d is in, and its trail */
+const ringOf = (w, d) => { const G = w.woodsGaps, i = G.clearings.findIndex((c) => Math.abs(Math.hypot(c.ring.x - d.x, c.ring.z - d.z) - PANEL_D) < 0.01); return i < 0 ? null : { i, ...G.clearings[i].ring, trail: G.trails[i] }; };
+/** the problems with world w's Hollow doors → [] when both stand in a ring's stump of their own, facing its trail, and Pip can walk to them */
+function hollowDoorFaults(w) {
+  const bad = [], reach = portalReach(w), rings = [];
+  if (w.hollowDoors.map((d) => d.id).join() !== HOLLOW_DOORS.map((d) => d.id).join()) return [['ids', w.hollowDoors.map((d) => d.id)]];
+  w.hollowDoors.forEach((d, n) => {
+    const row = HOLLOW_DOORS[n], p = d.portal, s = w.spawns[row.back], r = ringOf(w, d);
+    if (!r) { bad.push([d.id, 'in no ring']); return; }
+    rings.push(r.i);
+    if (Math.abs(d.x - r.x - Math.sin(d.rot) * PANEL_D) > 0.002 || Math.abs(d.z - r.z - Math.cos(d.rot) * PANEL_D) > 0.002) bad.push([d.id, 'does not face out of its stump']);
+    if (d.x !== +d.x.toFixed(3) || Math.abs(d.y - w.hAt(d.x, d.z)) > 0.001 || w.regionAt(d.x, d.z) !== REGION.WOODS) bad.push([d.id, 'record']);
+    // the trail as it leaves the ring's floor: the panel is in one of the two quarters beside it, and looks out between two mushrooms
+    const q = r.trail.find((t) => Math.hypot(t.x - r.x, t.z - r.z) >= 5) || r.trail.at(-1), off = Math.abs(((d.rot - Math.atan2(q.x - r.x, q.z - r.z)) * 180 / Math.PI + 540) % 360 - 180);
+    if (off < 10 || off > 80) bad.push([d.id, `${off.toFixed(1)}° off the trail`]);
+    for (const c of w.deco) {
+      const k = (c.x - d.x) * Math.sin(d.rot) + (c.z - d.z) * Math.cos(d.rot), side = Math.abs((c.x - d.x) * Math.cos(d.rot) - (c.z - d.z) * Math.sin(d.rot));
+      if (c.type === 'glowshroom' && Math.hypot(c.x - r.x, c.z - r.z) <= 2.2 && k > 0 && side < 0.32) bad.push([d.id, `a mushroom ${side.toFixed(2)} m off its middle`]);
+    }
+    if (JSON.stringify([p.id, p.to, p.needs, p.verb, p.name, p.back, p.how, p.x, p.y, p.z, p.facing]) !== JSON.stringify([row.portal, row.to, row.needs, 'Enter', 'Fairy ring', row.back, 'use', d.x, d.y, d.z, d.rot])) bad.push([d.id, 'portal', p]);
+    if (Math.abs(Math.hypot(s.x - d.x, s.z - d.z) - 1.5) > 0.01 || s.facing !== d.rot) bad.push([d.id, 'back spawn', s]);
+    for (const k of [0.8, 1.5]) {   // where Pip stands before it, and the way there
+      const x = d.x + Math.sin(d.rot) * k, z = d.z + Math.cos(d.rot) * k;
+      if (!(w.hAt(x, z) > 0.3) || !w.walkable(x, z) || !(w.slopeAt(x, z) < 0.55) || !w.isReached(w.reach, x, z, false) || !w.isReached(reach, x, z, false)) bad.push([d.id, `ground at ${k} m`]);
+      if (w.colliders.some((c) => c.kind !== 'stump' && shapeDist(c, x, z) < 0.79)) bad.push([d.id, `a collider at ${k} m`]);
+      for (const list of ['shells', 'lanterns', 'secrets', 'reasons', 'thorns']) for (const e of w[list]) if (e.x != null && Math.hypot(e.x - x, e.z - z) < 1.49) bad.push([d.id, list]);
+    }
+  });
+  if (new Set(rings).size !== rings.length) bad.push('two doors in one ring');
+  return bad;
+}
+test('the Hollow doors on 7151: in the stumps of the rings the atlas names, the third ring plain', () => {
+  const w = world(CFG.seed);
+  expect(hollowDoorFaults(w)).toEqual([]);
+  expect(w.woodsGaps.clearings).toHaveLength(3);
+  const at = w.hollowDoors.map((d) => w.woodsGaps.clearings[ringOf(w, d).i]);
+  [[-16.9, -86.7], [23.6, -106.9]].forEach(([x, z], i) => expect(Math.hypot(at[i].x - x, at[i].z - z)).toBeLessThan(0.05));
+  const plain = w.woodsGaps.clearings.find((c) => !at.includes(c));
+  expect(Math.hypot(plain.x + 36.1, plain.z + 44.8)).toBeLessThan(0.05);
+  expect(w.portals.slice(-2)).toEqual(w.hollowDoors.map((d) => d.portal));
+  expect(Object.keys(w.genT)).toContain('hollowDoors');
+}, SLOW);
+test('on seeds 1–12 and 23 both Hollow doors face their ring\'s trail, clear, dry and reached', () => {
+  expect(SWEEP.map((seed) => [seed, hollowDoorFaults(worldAll(seed))]).filter(([, bad]) => bad.length)).toEqual([]);
+}, SWEEP_SLOW);
+test('the pass\'s draw picks the quarter: on seeds 1–12 and 23 each door takes either side of its trail', () => {
+  const seen = [new Set(), new Set()];
+  for (const seed of SWEEP) worldAll(seed).hollowDoors.forEach((d, i) => { const w = worldAll(seed), r = ringOf(w, d), q = r.trail.find((t) => Math.hypot(t.x - r.x, t.z - r.z) >= 5) || r.trail.at(-1); seen[i].add(Math.sign(Math.sin(d.rot - Math.atan2(q.x - r.x, q.z - r.z)))); });
+  expect(seen.map((s) => s.size)).toEqual([2, 2]);
 }, SWEEP_SLOW);

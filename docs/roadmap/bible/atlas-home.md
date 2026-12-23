@@ -838,7 +838,7 @@ Two of the three Woods fairy rings hide Hollow doors in their centre stumps: rin
 ring (23.6, −106.9) → `hollow_home_2`. The third ring (−36.1, −44.8) stays a plain ring (it is a Planting spot,
 [#planting](#planting)). The door is a spiral-carved bark panel on the stump's side facing the ring's game trail (the
 only draw: which of the two trail-facing quarters when both are clear). When the lit Lantern is within 6 m the
-spiral glows; within 3 m the panel slides open in 0.8 s and stays open (flag `find:home:hollow-<n>`). Prompt
+spiral glows; within 3 m the panel slides open in 0.8 s and stays open (flag `gate:home:hollow<n>`). Prompt
 `[E] Enter · Fairy ring` ([systems.md#portal-table](./systems.md#portal-table)). Rooms, puzzle and heart petal: [dungeons.md#hollows](./dungeons.md#hollows). Spawns
 `hollow_1`, `hollow_2` on the ring floor in front of each stump.
 
@@ -1632,3 +1632,11 @@ CANON left these open; this file decides them. Writers of the other bible files 
     day while `dayLamp`, js/act1-mod.js), so the two never disagree; out, it neither glows, turns nor lights the room. A found bottle whose
     letter has no text in this build stands on the shelf without a prompt. The bottle keeps its glass and its message, washed with
     the letter's paper colour. The shelf has a closed cupboard under the two rows, which puts both near Pip's eyes (0.57 m and 1.11 m up).
+50. **The Hollow doors as built** (2026-12-23, S-073). The panel and its hood are drawn, and solid, once Pip has the Lantern (the table's
+    "Visible when"); before that the three rings are as they shipped. The two trail-facing quarters are the 90° to the left and to
+    the right of the trail's bearing (its point 5 m from the stump); in the one drawn the panel looks out between the two mushrooms of
+    the ring nearest the quarter's middle, so none stands in the doorway. Its front is 1.0 m from the middle of the stump, whose roots
+    fill the first 0.8 m. The stump is 0.6 m tall and the panel 1.1 m, so a hood of root grows over it. The rings are found by the
+    nearest clearing to each anchor, on any seed. The flag is `gate:home:hollow1` / `2` (the gates' family), saved as the panel comes to rest.
+    Shut, the panel answers `Look · Spiral panel` with a line about lantern light: by day the Lantern does not raise itself, and
+    nothing else tells the player to. A solved Hollow's gold is on the back of the open doorway, since the panel itself is down in the stump.

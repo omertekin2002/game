@@ -8,7 +8,7 @@ import { world as TW } from './tune.js';
 import { WorldCollide, shapeDist, TERRAIN_BASE, CellGrid } from './world-collide.js';
 import { SIZE } from './world-const.js';   // the home island's grid size: the default when no dims.size is given
 import { HOUSE_DRESSING, LANDMARK_R, PARADE_PAPER, LIGHTHOUSE } from './props.js';
-import { HOME_PORTALS, ROOT_DOOR, PORTAL_R, BACK_D } from './content/portals.js';
+import { HOME_PORTALS, ROOT_DOOR, HOLLOW_DOORS, PANEL_D, PORTAL_R, BACK_D } from './content/portals.js';
 import { sledRoute, sledSides, gateAt, GATES, LEN as SLED_LEN } from './sled/route.js';
 import { SLED, makeRun, placeAt, careful } from './sled/ride.js';
 
@@ -71,6 +71,7 @@ export class World {
     this.gates = [];      // S-048 gate object records { id, type, x, z, rot, flag? } (js/gates.js; js/gates-mod.js runs them)
     this.portalAnchors = [];   // the home portals' records (placePortals, a post-pass, S-026)
     this.rootDoor = null; // the door in the Great Tree's roots (placeRootDoor, a post-pass, S-056a)
+    this.hollowDoors = [];     // the Hollow doors in the Woods' fairy rings (placeHollowDoors, a post-pass, S-073)
     this.portals = [];    // every pass's portal records, assembled at the end of generate() (S-026)
     this.courses = [];    // the activity courses and their boards (placeCourses, a post-pass, S-158a)
     this.carved = 0;
@@ -128,10 +129,10 @@ export class World {
   // ------------------------------------------------------------------ generation
   /** o.shells = false skips the rainbow-shell post-pass, o.lanterns = false the parade-lantern one, o.secrets = false
    *  the landmark-keepsake one, o.reasons = false the Catchers' reasons, o.thorns = false the thornvine rings and
-   *  o.portals = false the home portals, o.placeRootDoor = false the Great Tree's root door, o.courses = false the activity
-   *  courses (tests compare the island with and without them); o.postPasses = false skips every post-pass. The post-passes share one
-   *  walk grid and BFS (postReach, S-016). The generation-only arrays (RW, pathH, flatF, trailD, D) are dropped at the
-   *  end: nothing reads them after generate() */
+   *  o.portals = false the home portals, o.placeRootDoor = false the Great Tree's root door, o.hollowDoors = false the
+   *  fairy rings' Hollow doors, o.courses = false the activity courses (tests compare the island with and without them);
+   *  o.postPasses = false skips every post-pass. The post-passes share one walk grid and BFS (postReach, S-016). The
+   *  generation-only arrays (RW, pathH, flatF, trailD, D) are dropped at the end: nothing reads them after generate() */
   generate(o = {}) {
     const t0 = performance.now();
     const T = (this.genT = {});
@@ -175,10 +176,11 @@ export class World {
       if (o.thorns !== false) { this.placeThorns(); lap('thorns'); }
       if (o.portals !== false) { this.placePortals(); lap('portals'); }
       if (o.placeRootDoor !== false) { this.placeRootDoor(); lap('rootDoor'); }
+      if (o.hollowDoors !== false) { this.placeHollowDoors(); lap('hollowDoors'); }
       if (o.courses !== false) { this.placeCourses(); lap('courses'); }
     }
     // W.portals: every pass's portal records in pass-table order (atlas-home.md #passes rule 8)
-    this.portals = [...this.portalAnchors, ...(this.rootDoor ? [this.rootDoor.portal] : [])];
+    this.portals = [...this.portalAnchors, ...(this.rootDoor ? [this.rootDoor.portal] : []), ...this.hollowDoors.map((d) => d.portal)];
     this.RW = this.pathH = this.flatF = this.trailD = this.D = null;   // generation-only (S-016): no reader after this
     this._post = null;
     this._gen = false; this._arenaL = this._wm = this._cq = null;
@@ -2154,6 +2156,47 @@ export class World {
         verb: D.verb, name: D.name, needs: D.needs, locked: null, bundle: D.to.realm, back: D.back, door: true } };
       (this.spawns = this.spawns || {})[D.back] = { x, z: az, facing: Math.PI };
       break;
+    }
+  }
+
+  /** the Hollow doors (S-073; docs/roadmap/bible/atlas-home.md#hollows, pass row 7): W.hollowDoors = [{ id, kind: 'hollowdoor', x, y, z,
+   *  rot, portal }] in HOLLOW_DOORS order (js/content/portals.js), each a bark panel PANEL_D out from the middle of a fairy ring's
+   *  stump, facing `rot`; its portal records follow the root door's on W.portals, and its back spawn is W.spawns[hollow_<n>],
+   *  BACK_D (1.5 m) before the panel. Which ring: the nearest to the entry's `ring`, one door a ring. Which side: one of the two
+   *  quarters that face the ring's game trail (0-90° to its left or its right), picked by the pass's one draw a door when both are
+   *  clear; when neither is, the clear bearing nearest the trail's. In a quarter it looks out between two mushrooms of the ring,
+   *  the pair nearest the quarter's middle. Clear: the way from the panel to its spawn is dry, walkable, reached (the walk grid with
+   *  the earlier passes' solids stamped in), slope < 0.5, ≥ 0.8 m from other solids and colliders and ≥ 1.5 m from every earlier
+   *  pass's item. Adds nothing to the world's lists: js/hollow-mod.js draws it, and makes it solid, once Pip has the Lantern.
+   *  W.walk / W.reach are put back */
+  placeHollowDoors() {
+    const R = new RNG(this.seed * 89 + 31), reach = this.postWalkWith(this.postSolids(['reasons', 'thorns']));
+    const r3 = (v) => +v.toFixed(3), D2R = Math.PI / 180, out = (this.hollowDoors = []);
+    const earlier = (this.shells || []).concat(this.lanterns || [], this.secrets || [], (this.reasons || []).filter((q) => q.x != null), this.thorns || []);
+    const G = this.woodsGaps || { clearings: [], trails: [] }, rings = G.clearings.map((c, i) => ({ ...c.ring, trail: G.trails[i] })).filter((c) => c.x != null);
+    for (const D of HOLLOW_DOORS) {
+      const left = R.next() < 0.5;   // drawn whichever way it goes, so one door never moves another
+      const ring = rings.filter((c) => !c.taken).sort((a, b) => len2(a.x - D.ring[0], a.z - D.ring[1]) - len2(b.x - D.ring[0], b.z - D.ring[1]))[0];
+      if (!ring) continue;
+      const at = (a, d) => [r3(ring.x + Math.sin(a) * d), r3(ring.z + Math.cos(a) * d)];
+      const clear = (a) => a !== undefined && [0.8, 1.15, BACK_D].every((d) => {
+        const [x, z] = at(a, PANEL_D + d);
+        return this.hAt(x, z) > 0.3 && this.walkable(x, z) && this.slopeAt(x, z) < 0.5 && this.isReached(reach, x, z, false) && !earlier.some((q) => len2(q.x - x, q.z - z) < 1.5)
+          && !this.collidersSome(x, z, 0.8, (c) => shapeDist(c, x, z) < 0.8 && len2(c.x - ring.x, c.z - ring.z) > 0.1);
+      });
+      const q = ring.trail.find((p) => len2(p.x - ring.x, p.z - ring.z) >= 5) || ring.trail.at(-1), b = Math.atan2(q.x - ring.x, q.z - ring.z);
+      // the gaps between the ring's mushrooms, as bearings off the trail's
+      const caps = this.deco.filter((c) => c.type === 'glowshroom' && len2(c.x - ring.x, c.z - ring.z) <= 2.2).map((c) => angDiff(b, Math.atan2(c.x - ring.x, c.z - ring.z))).sort((x, y) => x - y);
+      const gaps = caps.map((a, i) => (i ? (caps[i - 1] + a) / 2 : angDiff(0, (caps.at(-1) + a + TAU) / 2)));
+      const quarter = (m) => { const g = gaps.filter((a) => a * m > 0 && Math.abs(a) < 90 * D2R).sort((x, y) => Math.abs(x - m * 45 * D2R) - Math.abs(y - m * 45 * D2R))[0]; return b + (g ?? m * 45 * D2R); };
+      let a = (left ? [1, -1] : [-1, 1]).map(quarter).find(clear);
+      for (let k = 0; k <= 12 && a === undefined; k++) a = [b + k * 15 * D2R, b - k * 15 * D2R].find(clear);
+      if (a === undefined) continue;
+      ring.taken = true;
+      const rot = +angDiff(0, a).toFixed(4), [x, z] = at(rot, PANEL_D), y = r3(this.hAt(x, z));
+      out.push({ id: D.id, kind: 'hollowdoor', x, y, z, rot, portal: { id: D.portal, x, y, z, r: PORTAL_R, aim: 0.65, facing: rot, to: { ...D.to }, how: 'use', verb: D.verb, name: D.name,
+        needs: [...D.needs], locked: null, bundle: D.to.realm, back: D.back } });
+      (this.spawns = this.spawns || {})[D.back] = { x: r3(x + Math.sin(rot) * BACK_D), z: r3(z + Math.cos(rot) * BACK_D), facing: rot };
     }
   }
 

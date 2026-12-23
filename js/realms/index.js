@@ -95,6 +95,27 @@ export const REALMS = {
       { x: -5, z: -23, yaw: 1.2, pitch: 0 }, { x: 5, z: -13, yaw: -0.3, pitch: 0 },
     ],
   },
+  // S-073: the two Hollows of home (js/realms/hollows/*.js), one-room puzzle caves behind the stumps of the Woods' fairy rings. Not
+  // hidden: their doors wait for the Lantern (js/content/portals.js HOLLOW_DOORS). Their walls are Under the Roots', so `bundle` names
+  // its art. The views: the entry looking north, the prize looking south, the two near corners looking across
+  hollow_home_1: {
+    id: 'hollow_home_1', name: 'The Glow-Ring Hollow', kind: 'hollow', size: 48, seed: 40373, recipe: 'dungeon', data: 'hollow_home_1', bundle: 'under_roots',
+    palette: 'hollow_home_1', music: 'hollow', hidden: false, parent: 'home', arrive: 'entry', tod: 0.5,
+    beds: { dungeon: { drone: [62, 0.04, 280], ev: [['ambDrip', 0.12, -1]] } },
+    views: [
+      { x: -5, z: 3, yaw: Math.PI, pitch: 0 }, { x: -5, z: -11, yaw: 0, pitch: 0 },
+      { x: -13, z: 3, yaw: 2.4, pitch: 0 }, { x: 3, z: 3, yaw: -2.4, pitch: 0 },
+    ],
+  },
+  hollow_home_2: {
+    id: 'hollow_home_2', name: 'The Moonring Hollow', kind: 'hollow', size: 48, seed: 40374, recipe: 'dungeon', data: 'hollow_home_2', bundle: 'under_roots',
+    palette: 'hollow_home_2', music: 'hollow', hidden: false, parent: 'home', arrive: 'entry', tod: 0.5,
+    beds: { dungeon: { drone: [62, 0.04, 280], ev: [['ambDrip', 0.12, -1]] } },
+    views: [
+      { x: -5, z: 3, yaw: Math.PI, pitch: 0 }, { x: -5, z: -11, yaw: 0, pitch: 0 },
+      { x: -13, z: 3, yaw: 2.4, pitch: 0 }, { x: 3, z: 3, yaw: -2.4, pitch: 0 },
+    ],
+  },
   // S-054: the test cottage (js/realms/interiors/sandbox_cottage.js, built by the interior recipe) behind the sandbox's
   // house front. Debug only, never unhidden. No `tod`: an interior's clock runs. The views: the entry looking north, the
   // bed corner, the table from the rug, the way out from the fireplace

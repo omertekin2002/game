@@ -56,8 +56,17 @@
 //   - Ask the Tree (js/hints.js) asks js/dungeon-hints.js first: the data's `hints`.
 // - S-075b, stairs `^` with a `pair`: Use · Climb fades Pip to its pair (climb), onto the tile it opens to (stairFoot), looking
 //   the way it faces. One whose `when` does not hold offers nothing.
+// - S-060:
+//   - hidden bridges (kind 'bridge'): a pit until their condition has held once, then root planks that rise tile after tile in
+//     BRIDGE_T s (bridge_rise) and carry Pip once all are up; open for good (open[ent]). W.setBridge switches the pit and the deck
+//     everywhere the game asks. Each lantern a bridge waits for sends a gold vein along the floor to it as it is lit.
+// - S-073, Hollows (`kind: 'hollow'`; their prize and their name are js/hollow-mod.js's):
+//   - a `live` bridge follows its condition both ways: down again (creak) as its plate comes up, and then a pit at once. Its plate
+//     sends the vein. Its deck is never the last safe tile of R4.
+//   - a Hollow has no name card and no rooms in the save. A solved one (S.collect.hollow) starts no wave and rests as its solution
+//     leaves it: js/dungeon-puzzle.js dstate, restOf; settle (game.settleHollow) is the moment the prize is taken.
 // - G.debug.dungeon: info(), fall() (drop Pip into the nearest pit tile), roomDark(v) (force the darkness at once; null:
-//   the rule's blend); S-052: state(), press(entId, on) (force a plate; null: the rule), open(entId) (for good),
+//   the rule's blend); S-052: state(), press(entId, on) (force a plate; null: the rule), open(entId) (a door or a hidden bridge, for good),
 //   give('key' | 'bigKey'), warp(roomId); S-052b: waves() (the live waves, the rooms cleared, the doors sealed); S-058:
 //   species(id) (every wave enemy spawns as this species; null: the map's); S-053:
 //   push(entId, dir) (the real push, 'N' 'E' 'S' 'W' → did it move), hit(entId) (a hit on a switch → on, or null while it
@@ -67,17 +76,18 @@ import * as THREE from 'three';
 import { echo, sfx } from './core.js';
 import { EV } from './events.js';
 import { t as text } from './text/index.js';
-import { CELL_PIT, CELL_DEEP, TILE, STEP, FLOOR, WALL, DOOR, pushFrom, doorOpen, stairFoot } from './realms/dungeon-compile.js';
+import { CELL_PIT, CELL_DEEP, TILE, STEP, FLOOR, WALL, DOOR, pushFrom, doorOpen, condIds, stairFoot } from './realms/dungeon-compile.js';
 import { INTERIOR, wallMount, propRot } from './realms/recipes/dungeon.js';
 import { STAIRS } from './realms/recipes/interior.js';
 import { standable } from './realms/place.js';
 import { drawRooms } from './terrain.js';
 import { InteriorKit, KIT, layoutDungeon } from './props-interior.js';
 import './props-interior-home.js';   // S-054: the house furniture, for the home interiors
+import './props-dungeon.js';         // S-060: the dungeons' own pieces
 import { TOD_EDGES } from './cond.js';
 import { portalState } from './portals.js';
-import { dstate, mark, isOpen, forGood, query, doorWants, staysOpen, keyShown, plateDown, snapshot, KEY_REACH, DOOR_NEAR, wavePlan, doorSealed, canSeal, clearMet, WAVE_ALIVE,
-  toggle, blockEnts, blockTiles, cellOf, saveBlock, dropBlocks, pushTarget, doorTakesBlock, leanDir, BLOCK_HALF, PUSH_T } from './dungeon-puzzle.js';
+import { dstate, mark, isOpen, forGood, query, doorWants, bridgeUp, staysOpen, keyShown, plateDown, snapshot, KEY_REACH, DOOR_NEAR, wavePlan, doorSealed, canSeal, clearMet, WAVE_ALIVE,
+  toggle, blockEnts, blockTiles, cellOf, saveBlock, dropBlocks, pushTarget, doorTakesBlock, leanDir, BLOCK_HALF, PUSH_T, solvedHollow, setRest, restOf } from './dungeon-puzzle.js';
 import { dungeonItemBuilt } from './models.js';
 import { Enemy, Pickup } from './entities.js';
 import { ENEMY } from './data.js';
@@ -102,6 +112,8 @@ export const PORTRAIT = { key: 'icons_items:key_small', map: 'icons_items:map_du
 const VINE_RATE = 4;
 /** S-053: a switch's cooldown, a block's slide, its fade out (and in again), a lever's swing (there, then back), a vein (s) */
 const SWITCH_CD = 0.5, SLIDE_T = 0.3, BLOCK_FADE = 0.3, LEVER_T = 0.3, VEIN_T = 0.6, LEVER_SWING = -0.9;
+/** S-060: a hidden bridge's rise (s) */
+const BRIDGE_T = 1.0;
 const BLOCK_H = 1.9, STONE_DUST = 0xcfc6b8;
 /** S-075b: a stair's fade (s, each way), its treads heard and the time between them */
 const CLIMB = 0.35, TREADS = 4, TREAD_T = 0.16;
@@ -176,6 +188,7 @@ export default {
     game.events.on(EV.HIT, (p) => { if (p && p.kind === 'switch') this.hitSwitch(p.target); });
     registerHintSource(dungeonHint);
     game.dungeonUse = (o) => this.use(o);   // interact.js: Use on a locked or boss door
+    game.settleHollow = () => this.settle();   // S-073: js/hollow-mod.js, as the prize is taken
     this.onWorld(game.world);
   },
   onTitle() { this.treads = 0; this.echo(null); this.game.roomDark = 0; this.game.darkRoom = false; this.fading = false; },
@@ -199,8 +212,8 @@ export default {
     this.view.vines = this.buildVines(W);
     this.view.veins = this.buildVeins(W);
     // R1: the name card on the first entry only (no room of this dungeon visited yet), once the swap has faded in
-    const S = g.S, pre = W.realm + ':';
-    if (S && !Object.keys(S.visited || {}).some((k) => String(k).startsWith(pre))) {
+    const S = g.S, pre = W.realm + ':', c0 = W.dungeon;
+    if (S && c0.kind !== 'hollow' && !Object.keys(S.visited || {}).some((k) => String(k).startsWith(pre))) {
       this.cardFor = { id: W.realm, name: W.dungeon.name || (W.R && W.R.name) || W.realm, sub: W.data.sub || '' };
     }
     const sp = W.spawns.entry;
@@ -279,6 +292,8 @@ export default {
   },
   dispose() {
     const v = this.view;
+    // (S-060: a World is kept while Pip is away, and the next view of it draws the pit under each hidden bridge)
+    if (this.W && this.W._puzzle) for (const b of this.W._puzzle.bridges) this.W.setBridge(b.e, false);
     if (!v) return;
     for (const x of (v.vines || new Map()).values()) {
       if (x.g.parent) x.g.parent.remove(x.g);
@@ -341,7 +356,7 @@ export default {
     if (this.fading || !g.playing || pl.state === 'dizzy') return;   // a dizzy respawn wins over the pit rule
     // R4: the last safe tile, every 0.5 s while grounded on a tile that is not a pit or deep water
     const kind = W.cellKind(p.x, p.z), pit = kind === CELL_PIT || kind === CELL_DEEP;
-    if (pl.grounded && !pit && W.walkable(p.x, p.z)) {
+    if (pl.grounded && !pit && W.walkable(p.x, p.z) && !this.onLive(p)) {
       this.safeT += dt;
       if (this.safeT >= SAFE_EVERY) { this.safeT = 0; this.remember(p.x, p.z); }
     }
@@ -372,7 +387,7 @@ export default {
   buildPuzzle(W) {
     const c = W.dungeon, T = c.tiles, id = W.realm;
     if (!W._puzzle) {
-      const doors = [], keys = [], plates = [], chests = [], switches = [], levers = [], lanterns = [], kindles = [], stairs = [];
+      const doors = [], keys = [], plates = [], chests = [], switches = [], levers = [], lanterns = [], kindles = [], stairs = [], bridges = [];
       for (const e of Object.values(c.ents)) {
         if (LEAF[e.glyph]) {
           // the leaf spans the passage: across x when the walls run east and west of the door tile, else across z
@@ -391,7 +406,8 @@ export default {
           const m = wallMount(c, e), use = this.kindleSpot(W, kindles, e, m.x + m.dx * 0.5, m.z + m.dz * 0.5, [0.8, 2.0, 0.5], 'ui.kindle.name', 'ui.kindle.no');
           lanterns.push({ e, use, lit: null, src: null, glass: { x: use.x, y: e.y + 1.97, z: use.z }, lamp: { id: e.id, x: m.x, y: e.y, z: m.z, rot: Math.atan2(-m.dz, m.dx), lamp: e.y + 2 } });
           use.fx = lanterns.at(-1).glass;
-        } else if (e.glyph === 'k') keys.push({ e, beside: [e.room], shown: null });
+        } else if (e.kind === 'bridge') bridges.push({ e, beside: [e.room], up: false, k: 0, posed: -1 });
+        else if (e.glyph === 'k') keys.push({ e, beside: [e.room], shown: null });
         else if (e.glyph === 'p' || e.glyph === 'P') plates.push({ e, down: false, posed: null });
         else if (e.glyph === 's') {
           // solid: its camera-only box (the recipe's dsolid), which the sword's line of sight ignores
@@ -426,17 +442,19 @@ export default {
         col: W.addDynamicCollider({ kind: 'dblock', id: e.id, shape: 'obb', x: e.x, z: e.z, hx: BLOCK_HALF, hz: BLOCK_HALF, rot: 0, r, y0: e.y - 0.1, y1: e.y + BLOCK_H,
           camTop: e.y + BLOCK_H, rEye: r, fixed: true }) }));
       const doorEnts = new Map(Object.values(c.ents).filter((e) => T.cls[e.t] === DOOR).map((e) => [e.t, e]));
-      W._puzzle = { doors, keys, plates, chests, switches, levers, lanterns, kindles, stairs, blocks, blockList, doorEnts, plateBy: new Map(plates.map((q) => [q.e.id, q])) };
+      W._puzzle = { doors, keys, plates, chests, switches, levers, lanterns, kindles, stairs, bridges, blocks, blockList, doorEnts, plateBy: new Map(plates.map((q) => [q.e.id, q])) };
     }
     const P = W._puzzle;
     for (const d of P.doors) { d.k = 0; d.open = false; d.sealed = false; d.posed = -1; d.hummed = false; }
     for (const l of P.lanterns) l.lit = l.src = null;
     for (const q of P.plates) { q.down = false; q.posed = null; }
+    for (const b of P.bridges) { b.up = false; b.k = 0; b.posed = -1; }
     for (const k of P.keys) k.shown = null;
     for (const ch of P.chests) ch.posed = null;
     for (const w of P.switches) { w.cd = 0; w.posed = null; w.lastSwing = -1; }
     for (const r of P.levers) { r.t = 0; r.posed = 0; }
     for (const b of P.blocks) { b.px = b.e.x; b.pz = b.e.z; b.ps = 1; }   // (a new kit: drawn at their start tiles)
+    if (c.kind === 'hollow') setRest(id, restOf(c));   // S-073: how it is from now on if it is solved
     // S-052b: this visit's waves (room id → { plan, wave, queue, alive }) and the rooms they cleared
     return { ...P, forced: new Map(), cleared: new Set(), waves: new Map(), lean: { b: null, dir: null, t: 0, told: false }, snap: true };
   },
@@ -456,13 +474,47 @@ export default {
     g.save(true);
     return true;
   },
+  /** S-060, each step: every hidden bridge as the save and its condition have it. snap: there at once (a Continue), no rise.
+   *  S-073: a live one is never marked open, and sinks as it rose once its condition no longer holds */
+  bridges(dt, D, live, snap) {
+    const g = this.game, P = this.pz, W = this.W, S = g.S, kit = this.view && this.view.kit;
+    for (const b of P.bridges) {
+      const e = b.e, up = bridgeUp(e, D, query(D, S, live, b)), fresh = e.live ? up !== b.up : up && mark(S, W.realm, 'open', e.id);
+      if (fresh && !snap) {
+        D = dstate(S, W.realm);
+        sfx(up ? 'bridge_rise' : 'creak', { x: e.x, y: e.y, z: e.z });
+        this.emit(e.id, up);
+        if (!e.live) g.save(true);
+      }
+      b.up = up;
+      b.k = snap ? (up ? 1 : 0) : up ? Math.min(1, b.k + dt / BRIDGE_T) : e.live ? Math.max(0, b.k - dt / BRIDGE_T) : 0;
+      if (b.posed === b.k) continue;
+      b.posed = b.k;
+      W.setBridge(e, b.k === 1);
+      if (kit) kit.poseBridge(e.id, b.k);
+    }
+  },
+  /** S-073: is p on the deck of a live bridge? */
+  onLive(p) {
+    const P = this.pz, t = this.W.tileAt(p.x, p.z);
+    return !!P && P.bridges.some((b) => b.e.live && b.e.tiles.includes(t));
+  },
+  /** S-073: the Hollow Pip is in is solved: what the save has of it goes, and it rests as it stands (its bridges for good) → the state */
+  settle() {
+    const S = this.game.S, W = this.W, id = W.realm, D = structuredClone(dstate(S, id) || {});
+    D.open = { ...D.open, ...Object.fromEntries(this.pz.bridges.map((b) => [b.e.id, true])) };
+    if (S.dungeons) delete S.dungeons[id];
+    setRest(id, D);
+    return D;
+  },
   /** S-057, each step: every lantern as the save has it: its look, its place in W.lamps and its light source */
-  lanterns(D) {
+  lanterns(D, snap = false) {
     const g = this.game, P = this.pz, W = this.W, kit = this.view && this.view.kit, lit = D && D.lit;
     if (!P.torched) { P.torched = true; for (const l of W.lamps) if (W.dungeon.ents[l.id]) this.glowAt(l.id, l.x, l.z); }
     for (const l of P.lanterns) {
       const on = !!lit && lit[l.e.id] === true;
       if (l.lit === on) continue;
+      if (on && l.lit === false && !snap && this.view) for (const v of this.view.veins) if (v.sw === l) v.t = VEIN_T;   // S-060: toward the bridge that waits for it
       l.lit = l.use.off = on;
       if (kit) {
         kit.pose(l.e.id, ['lantern_wall'], { s: on ? 0.001 : 1 });      // (the base name poses both, then the lit one its own way)
@@ -510,15 +562,29 @@ export default {
     }
     return out;
   },
-  /** S-053: a gold vein along the floor from each switch to each lantern it lights (`lights`), hidden until it does: a thin
-   *  glowing tube whose triangles run from the switch to the lantern, so a growing draw range draws it → [{ sw, id, mesh, n, t }] */
+  /** S-053: a gold vein along the floor from each switch to each lantern it lights (`lights`), S-060: and from each lantern a hidden
+   *  bridge waits for to that bridge's nearer end; hidden until it does: a thin glowing tube whose triangles run from the one to
+   *  the other, so a growing draw range draws it → [{ sw, id, mesh, n, t }] */
   buildVeins(W) {
-    const out = [], P = this.pz, c = W.dungeon, v = this.view;
-    for (const sw of P.switches) for (const id of sw.e.lights || []) {
-      const l = c.ents[id];
-      if (!l) continue;
-      const m = wallMount(c, l), dx = m.x - sw.x, dz = m.z - sw.z, n = Math.max(2, Math.ceil(Math.hypot(dx, dz) / 0.5)), pts = [];
-      for (let i = 0; i <= n; i++) { const x = sw.x + (dx * i) / n, z = sw.z + (dz * i) / n; pts.push([x, (W.hazard(x, z) ? W.rimY(x, z) : W.hAt(x, z)) + 0.03, z]); }   // (over a trench it leaps from rim to rim)
+    const out = [], P = this.pz, c = W.dungeon, v = this.view, runs = [];
+    for (const sw of P.switches) for (const id of sw.e.lights || []) if (c.ents[id]) runs.push([sw, id, sw, wallMount(c, c.ents[id])]);
+    for (const b of P.bridges) {
+      const ends = v.layout.filter((p) => p.piece === 'bridge_stub' && p.id === b.e.id), waits = condIds(b.e.when, 'lit');
+      for (const l of P.lanterns) {
+        if (!ends.length || !waits.includes(l.e.id)) continue;
+        const from = wallMount(c, l.e), far = (p) => Math.hypot(p.x - from.x, p.z - from.z);
+        runs.push([l, b.e.id, from, ends.reduce((a, p) => (far(p) < far(a) ? p : a))]);
+      }
+      // S-073: and from a live bridge's plates
+      if (b.e.live) for (const q of P.plates) {
+        if (!ends.length || ![...condIds(b.e.when, 'plate'), ...condIds(b.e.when, 'plates')].includes(q.e.id)) continue;
+        const far = (p) => Math.hypot(p.x - q.e.x, p.z - q.e.z);
+        runs.push([q, b.e.id, q.e, ends.reduce((a, p) => (far(p) < far(a) ? p : a))]);
+      }
+    }
+    for (const [sw, id, from, m] of runs) {
+      const dx = m.x - from.x, dz = m.z - from.z, n = Math.max(2, Math.ceil(Math.hypot(dx, dz) / 0.5)), pts = [];
+      for (let i = 0; i <= n; i++) { const x = from.x + (dx * i) / n, z = from.z + (dz * i) / n; pts.push([x, (W.hazard(x, z) ? W.rimY(x, z) : W.hAt(x, z)) + 0.03, z]); }   // (over a trench it leaps from rim to rim)
       const mat = v.veinMat || (v.veinMat = toonMat({ glow: true, nightGlow: false, glowBase: 1 }));
       const mesh = new THREE.Mesh(new GB().tube(pts, 0.045, KIT.crystalOn, { tseg: n * 2, rs: 5, glow: 0.45, outline: false }).build().geo, mat);
       mesh.name = 'dungeonVein';
@@ -546,7 +612,7 @@ export default {
     if (!P || !S) return;
     const id = W.realm, pl = g.player, p = pl.pos, kit = this.view && this.view.kit, snap = P.snap;
     P.snap = false;
-    if (this.room >= 0) {   // the room under Pip is visited (read from the save each step: a loadSave or a wipe marks it again)
+    if (this.room >= 0 && W.dungeon.kind !== 'hollow') {   // the room under Pip is visited (read from the save each step: a loadSave or a wipe marks it again)
       const rid = W.dungeon.rooms[this.room].id, D0 = dstate(S, id);
       if (!(D0 && D0.rooms && D0.rooms[rid] === true)) mark(S, id, 'rooms', rid);
     }
@@ -557,12 +623,16 @@ export default {
     const live = this.live(), pip = g.state === 'play' && pl.state !== 'dizzy' ? p : null;
     for (const q of P.plates) {
       const f = P.forced.get(q.e.id), down = f != null ? f : plateDown(q.e, pip, P.blocks);
-      if (down !== q.down) { q.down = down; this.emit(q.e.id, down); }
+      if (down !== q.down) {
+        q.down = down; this.emit(q.e.id, down);
+        if (down && !snap && this.view) for (const v of this.view.veins) if (v.sw === q) v.t = VEIN_T;   // S-073: toward its live bridge
+      }
       if (kit && q.posed !== down) { q.posed = down; kit.pose(q.e.id, ['plate'], { dy: down ? -PLATE_SINK : 0, color: down ? PLATE_LIT : 0xffffff }); }
     }
     this.waves();
     let D = dstate(S, id);
-    this.lanterns(D);
+    this.lanterns(D, snap);
+    if (P.bridges.length) { this.bridges(dt, D, live, snap); D = dstate(S, id); }
     const liveWaves = P.waves, vines = this.view ? this.view.vines : null;
     for (const d of P.doors) {
       const e = d.e, sealed = d.seals && doorSealed(e, D, d.beside, liveWaves);
@@ -778,6 +848,7 @@ export default {
   waves() {
     const g = this.game, P = this.pz, W = this.W, c = W.dungeon, pl = g.player, p = pl.pos;
     const here = W.roomAt(p.x, p.z), R = here >= 0 ? c.rooms[here] : null;
+    if (solvedHollow(g.S, W.realm)) for (const r of c.rooms) P.cleared.add(r.id);   // S-073
     if (R && !P.cleared.has(R.id) && !P.waves.has(R.id) && c.waves && c.waves[R.id] && c.waves[R.id].length && g.playing && pl.state !== 'dizzy') {
       const plan = wavePlan(c.waves[R.id]);
       if (plan.length) P.waves.set(R.id, { room: here, plan, wave: 0, queue: plan[0].slice(), alive: [], poofs: 0 });
@@ -875,14 +946,15 @@ export default {
   state() {
     const P = this.pz;
     if (!P) return null;
-    const doors = {}, plates = {}, keys = {}, blocks = {}, switches = {}, lanterns = {};
+    const doors = {}, plates = {}, keys = {}, blocks = {}, switches = {}, lanterns = {}, bridges = {};
     for (const d of P.doors) doors[d.e.id] = d.open;
     for (const q of P.plates) plates[q.e.id] = q.down;
     for (const k of P.keys) keys[k.e.id] = !!k.shown;
     for (const b of P.blocks) blocks[b.e.id] = cellOf(this.W.dungeon, b.t);
     for (const w of P.switches) switches[w.e.id] = !!w.posed;
     for (const l of P.lanterns) lanterns[l.e.id] = !!l.lit;
-    return { ...snapshot(this.game.S, this.W.realm, { doors, plates, keys }), blocks, switches, lanterns };
+    for (const b of P.bridges) bridges[b.e.id] = b.k;
+    return { ...snapshot(this.game.S, this.W.realm, { doors, plates, keys }), blocks, switches, lanterns, bridges };
   },
   /** G.debug.dungeon.press(entId, on): force a plate down (true) or up (false); null gives it back to the rule */
   press(eid, on = true) {
@@ -891,10 +963,10 @@ export default {
     if (on == null) P.forced.delete(eid); else P.forced.set(eid, !!on);
     return on == null ? null : !!on;
   },
-  /** G.debug.dungeon.open(entId): a door opened for good → true, or false (no such door) */
+  /** G.debug.dungeon.open(entId): a door opened (a hidden bridge raised) for good → true, or false (no such one) */
   debugOpen(eid) {
     const P = this.pz;
-    if (!P || !P.doors.some((d) => d.e.id === eid)) return false;
+    if (!P || ![...P.doors, ...P.bridges].some((d) => d.e.id === eid)) return false;
     mark(this.game.S, this.W.realm, 'open', eid);
     return true;
   },

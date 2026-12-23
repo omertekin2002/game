@@ -173,6 +173,9 @@ window.ASSET_MANIFEST = {
     // int_sign: { src: 'assets/models/int_sign.glb', height: 2.3 },
     // int_pedestal_root: { src: 'assets/models/int_pedestal_root.glb', height: 0.8 },
     // int_stair_warp: { src: 'assets/models/int_stair_warp.glb', height: 0.1 },
+    // S-060 the dungeons' own pieces (js/props-dungeon.js): a hidden bridge's 2 m tile along its +z and the root ends on its banks
+    // int_bridge_root: { src: 'assets/models/int_bridge_root.glb', height: 0.28 },
+    // int_bridge_stub: { src: 'assets/models/int_bridge_stub.glb', height: 0.6 },
     // S-058 the Dimling (code-built in js/models.js enemyDef until a GLB from the ART BRIEF in docs/roadmap/steps/M05-M08.md
     // S-058 lands here; its node `wick`, with a material of its own, is what lights as it poofs, its node `tail` sways):
     // dimling: { src: 'assets/models/dimling.glb', height: 0.6 },
@@ -211,6 +214,9 @@ window.ASSET_MANIFEST = {
     // lh_well: { src: 'assets/models/lh_well.glb', height: 0.96 },
     // lh_lamp: { src: 'assets/models/lh_lamp.glb', height: 1.98 },         // its glass stays the game's own: it turns and is lit
     // lh_shelf: { src: 'assets/models/lh_shelf.glb', height: 1.76 },       // its niches where BOTTLE_SLOTS has them
+    // S-073 the Hollow door in a fairy ring's stump (code-built in js/props.js hollowDoorBuilt; ART BRIEF: dungeons.md#hollows): facing +z,
+    // the panel's front at z = 0; its node `panel` is the part that sinks; the Spirals stay the game's own cards (HOLLOW_DOOR)
+    // kit_spiral_door_stump: { src: 'assets/models/kit_spiral_door_stump.glb', height: 1.42 },
   },
   ui: {
     title: { src: 'assets/ui/title.jpg' },

@@ -22,6 +22,7 @@
 //    which adds them here (addPieces); no rubble or cracked floor; a window on every `w` tile, the way out a shut door. Two
 //    more cards, made only when a piece has one: `fire` (the flame strip, its glow flickering 0.6-0.9) and `window` (a canvas
 //    of the outside, day and night halves: setNight). They draw with the cards' program.
+//  - S-060, js/props-dungeon.js adds the dungeons' own pieces the same way (a hidden bridge).
 //  - InteriorKit: build(layout) → this.root (a Group of the instanced meshes), slots (entity id → its instances, for
 //    S-052's doors, chests and levers), pose(id, pieces, o) (S-052: move / scale / tint them), warm roots, info(),
 //    dispose().
@@ -516,6 +517,17 @@ const hash = (n) => (((n + 0x9e3779b9) * 2654435761) >>> 0) / 4294967296;
 /** snap an angle to the nearest quarter turn */
 const quarter = (a) => Math.round(a / (Math.PI / 2)) * (Math.PI / 2);
 
+/** S-060: hidden bridge e's planks (in the order its tiles are listed) and the root ends waiting on the banks it joins */
+function bridgeLayout(c, e, out) {
+  const T = c.tiles, TW = T.w, half = c.size / 2, own = new Set(e.tiles), floor = (u) => T.lv[u] === T.lv[e.t] && !own.has(u) && (T.cls[u] === FLOOR || T.cls[u] === DOOR);
+  e.tiles.forEach((t, nth) => {
+    const x = (t % TW) * TILE + 1 - half, z = Math.floor(t / TW) * TILE + 1 - half;
+    const alongX = own.has(t - 1) || own.has(t + 1) || (!own.has(t - TW) && !own.has(t + TW) && floor(t - 1) && floor(t + 1));
+    out.push({ piece: 'bridge_root', x, y: e.y, z, rot: alongX ? Math.PI / 2 : 0, id: e.id, nth });
+    for (const [u, dx, dz] of alongX ? [[t - 1, -1, 0], [t + 1, 1, 0]] : [[t - TW, 0, -1], [t + TW, 0, 1]]) if (floor(u)) out.push({ piece: 'bridge_stub', x: x + dx, y: e.y, z: z + dz, rot: Math.atan2(-dx, -dz), id: e.id });
+  });
+}
+
 /** where the kit goes in dungeon World W → [{ piece, x, y, z, rot, id?, dress? }] (rot: about +y, the piece's +z
  *  turned to face (sin rot, cos rot)). dress: true = static dressing (merged per material) */
 export function layoutDungeon(W) {
@@ -552,6 +564,7 @@ export function layoutDungeon(W) {
       for (const piece of ['nook_stairwell', 'nook_lid']) out.push({ piece, x, y, z, rot: e.facing ?? 0, id: e.id });
       continue;
     }
+    if (e.kind === 'bridge') { bridgeLayout(c, e, out); continue; }
     let list = e.kind === 'solid' ? [e.piece || 'crate'] : GLYPH[e.glyph] || (T.cls[t] === DOOR ? ['arch'] : null);
     if (e.kind === 'warp' && e.piece) list = [e.piece];   // S-075b: a house's stair in its own look
     if (!list) continue;
@@ -913,6 +926,20 @@ export class InteriorKit {
       n++;
     }
     return n;
+  }
+  /** S-060: hidden bridge id risen by k (0 under the pit's rim, unseen … 1 its deck): tile after tile, in the order it is listed */
+  poseBridge(id, k) {
+    const list = (this.slots[id] || []).filter((s) => s.piece === 'bridge_root'), n = Math.max(0, ...list.map((s) => s.p.nth || 0)) + 1;
+    for (const sl of list) {
+      const p = sl.p, u = Math.max(0, Math.min(1, k * 2 - (p.nth || 0) / n)), e = 1 - (1 - u) ** 3;
+      _q.setFromAxisAngle(_n.set(0, 1, 0), p.rot || 0).multiply(_q2.setFromAxisAngle(_n.set(1, 0, 0), (1 - e) * 0.5));
+      const s = u > 0 ? 0.4 + 0.6 * e : 0.001;
+      sl.mesh.setMatrixAt(sl.i, _m.compose(_p.set(p.x, p.y - 2.2 * (1 - e), p.z), _q, _s.set(s, s, s)));
+      sl.mesh.instanceMatrix.needsUpdate = true;
+      sl.mesh.boundingSphere = null;
+      if (sl.mesh.userData.hull) sl.mesh.userData.hull.boundingSphere = null;
+    }
+    return list.length;
   }
   /** per frame: the torch flames' strip frame (all torches flicker together; uv offset only, no new program) */
   update(dt) {

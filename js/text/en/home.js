@@ -127,6 +127,10 @@ export default {
   'home.lh.ship.name': 'Ship in a bottle',
   'home.lh.ship': 'A tiny ship in a bottle. The ship has a tiny crab on it. Of course it does.',
 
+  // ---- the panels in the fairy rings' stumps (S-073), shut and with no light near
+  'home.hollow.name': 'Spiral panel',
+  'home.hollow.shut': 'A spiral, carved deep in the bark. The little mushrooms all lean in, as if they were waiting for some lantern light.',
+
   // ---- Under the Roots, the first dungeon (S-059)
   'home.ur.sign.1': 'Lanterns by the Lamplighters. If one goes out, please light it again.',
 
