@@ -272,7 +272,7 @@ export const FightMixin = {
     if (b.rematch) {
       // a rematch: no Starseed; the first win per boss gives its gems once (data.js rematch.win), then it naps again
       // (spawnRematches, once the fight has wound down)
-      const gems = rematch.win(S, b.id);
+      const gems = (f && f.gems) || rematch.win(S, b.id);   // (f.gems: a save in the middle of the burst has paid them, game.js saveData)
       sfx('fanfare');
       if (gems) this.events.emit(EV.COLLECT, { kind: 'gem', value: gems });   // the feed's "+<gems> gems" line and the gem sound
       this.ui.toast('✿ Rematch won: ' + b.name + '!');

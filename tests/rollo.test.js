@@ -53,6 +53,21 @@ describe('the def', () => {
     expect(['sulk', 'unsulk', 'hint.roll', 'hint.pebbles', 'hint.sulk', 'hint.plate'].filter((k) => !has('home.rollo.' + k))).toEqual([]);
     expect(matchFlag('rolloCalm')).toMatchObject({ key: 'rolloCalm', kind: 'story' });
   });
+  test('S-061b: his plushie, his rematch and the flag that brings him up at home, word for word', () => {
+    const d = BOSS_DEFS[KEY];
+    expect(d.plushie).toMatchObject({ key: KEY, name: 'Sir Rollo plushie', price: 100, when: 'boss:' + KEY,
+      desc: 'Rolls off the shelf if you look away. Stitched by Miso.', got: 'A Sir Rollo plushie! He\'s curled up. He\'ll uncurl when he trusts you~' });
+    expect([d.plushie.desc, d.plushie.got]).toEqual(['desc', 'got'].map((k) => text('home.npc.miso.plush.rollo.' + k)));   // (Miso's lines: the `~` is hers)
+    expect(d.rematch).toEqual({ hpK: 1.25, enrage: 0.75, gems: 60, verb: 'Wake' });
+    expect(d.from).toBe('wennaAwake');
+    expect(matchFlag(d.from)).toMatchObject({ kind: 'story' });
+  });
+  test('S-061b: his armour is shut while he walks and rolls, never while he is open to the sword or sulks', () => {
+    const d = BOSS_DEFS[KEY];
+    expect(d.guard).toEqual(['walk', 'rollWind', 'roll']);
+    for (const s of d.guard) expect(Object.keys(BOSS_MODS[KEY].states)).toContain(s);
+    expect(has('home.rollo.hint.armour')).toBe(true);
+  });
 });
 
 describe('his hall', () => {

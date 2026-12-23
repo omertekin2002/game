@@ -164,6 +164,9 @@ const plushGot = (S, id) => isObj(S && S.plushies) && S.plushies[id] === true;
 const flagOn = (S, k) => isObj(S && S.flags) && (S.flags[k] === true || (typeof S.flags[k] === 'number' && S.flags[k] !== 0));
 const isCatcher = (key) => typeof key === 'string' && Object.hasOwn(BOSSES, key);
 const defOf = (key) => (typeof key === 'string' && Object.hasOwn(BOSS_DEFS, key) ? BOSS_DEFS[key] : null);
+/** may the tracker speak of boss `key` to save S (S-061b)? A def with `from`, a story flag, waits for that flag, or until he is calmed: what
+ *  a hidden dungeon holds is no missing row of a finished island. Without S: every one */
+const told = (S, key) => { const d = defOf(key); return !S || !d || !d.from || flagOn(S, d.from) || beaten(S, key); };
 
 // A plushie row's `when` other than its boss beaten is a js/cond.js condition. cond.js imports this module, so it hands
 // its test in at import (setCondTest), as js/quests.js hands cond.js its quest steps
@@ -172,12 +175,13 @@ let condTest = null;
 export function setCondTest(fn) { condTest = fn; }
 
 /** Miso's plushie rows: the shipped PLUSHIES (LOCKED, 80 gems), then every other registered boss def's `plushie` (price
- *  PLUSH_PRICE unless it names one; key, boss and when default to the boss key and its beaten flag), in def order */
-export function plushieRows() {
+ *  PLUSH_PRICE unless it names one; key, boss and when default to the boss key and its beaten flag), in def order. With a
+ *  save S, only of the bosses it may know of (`told`): the tracker's total */
+export function plushieRows(S = null) {
   const out = PLUSHIES.slice();
   for (const key in BOSS_DEFS) {
     const def = BOSS_DEFS[key], p = def.plushie;
-    if (!p || isCatcher(key)) continue;
+    if (!p || isCatcher(key) || !told(S, key)) continue;
     const k = p.key || key;
     out.push({ id: p.id || 'plush:' + k, key: k, boss: key, name: p.name || def.name + ' plushie', price: p.price ?? PLUSH_PRICE,
       icon: p.icon || def.model, desc: p.desc, got: p.got, ...(p.when != null ? { when: p.when } : {}) });
@@ -222,8 +226,9 @@ export const shop = {
 const rematchOf = (key) => { const d = defOf(key); return d ? d.rematch || null : isCatcher(key) ? REMATCH : null; };
 /** a def's rematch HP: round(hpK × hpMax(def)) (hpK REMATCH's without def.rematch). js/boss/defs.js startHp reads it */
 export const rematchHp = (def) => Math.round((def.rematch ? def.rematch.hpK : REMATCH.hpK) * hpMax(def));
-/** every boss key with a rematch: the Catchers (BOSSES order), then the other registered defs with `rematch` */
-const rematchKeys = () => Object.keys(BOSSES).concat(Object.keys(BOSS_DEFS).filter((k) => !isCatcher(k) && BOSS_DEFS[k].rematch));
+/** every boss key with a rematch: the Catchers (BOSSES order), then the other registered defs with `rematch` (with a save S:
+ *  those it may know of) */
+const rematchKeys = (S = null) => Object.keys(BOSSES).concat(Object.keys(BOSS_DEFS).filter((k) => !isCatcher(k) && BOSS_DEFS[k].rematch && told(S, k)));
 
 /** rematch rules, pure so `bun test` covers them (fight.js applies them). A Catcher naps for a rematch after the ending;
  *  any other boss with `rematch` once Pip has left its realm after its handover (flag nap:<key>, napOnLeave) */
@@ -243,8 +248,8 @@ export const rematch = {
   won: (S, id) => isObj(S && S.rematches) && S.rematches[id] === true,
   /** rematches won (the tracker's row): every boss with a rematch, only true flags */
   count: (S) => rematchKeys().filter((id) => rematch.won(S, id)).length,
-  /** how many bosses have a rematch (the tracker's total: the three Catchers until more bosses are registered) */
-  total: () => rematchKeys().length,
+  /** how many bosses have a rematch (the tracker's total for save S: the three Catchers until it may know of more) */
+  total: (S = null) => rematchKeys(S).length,
   /** the three guardians' rematches won (Elder Shellby's "every guardian" line, the `rematches` condition count) */
   guardians: (S) => Object.keys(BOSSES).filter((id) => rematch.won(S, id)).length,
   /** a rematch win: the first one per boss sets S.rematches[id] and adds its rematch gems to S.coins → the gems given

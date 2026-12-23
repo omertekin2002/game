@@ -116,6 +116,16 @@ test('the rematch: available once napping, round(hpK × hpMax) HP, 60 gems once;
   expect([c.rematches.found, c.rematches.total]).toEqual([3, 4]);
 });
 
+test('S-061b: a def with `from`, a story flag, is in the tracker only once that flag is set or its boss is calmed', () => {
+  add({ ...DUMMY, from: 'testAwake' });
+  const all = { ending: true, bosses: { ...ALL }, plushies: { ...ALL }, rematches: { ...ALL } }, counts = (S) => { const c = completion({ chests: [] }, S); return [c.plushies.total, c.rematches.total, c.plushies.full, c.rematches.full]; };
+  expect(counts(save(all))).toEqual([3, 3, true, true]);                                            // a finished island stays finished
+  expect(counts(save({ ...all, flags: { testAwake: true } }))).toEqual([4, 4, false, false]);
+  expect(counts(save({ ...all, bosses: { ...ALL, [KEY]: true } }))).toEqual([4, 4, false, false]);
+  expect(counts(save({ ...all, bosses: { ...ALL, [KEY]: true }, plushies: { ...ALL, [KEY]: true }, rematches: { ...ALL, [KEY]: true } }))).toEqual([4, 4, true, true]);
+  expect([plushieRows().length, rematch.total()]).toEqual([4, 4]);                                  // without a save: every def
+});
+
 test('the Catchers keep the shipped rematch rule with a def registered: after the ending only', () => {
   add();
   const S = save({ bosses: { ...ALL }, flags: { 'nap:woods': true } });

@@ -298,13 +298,15 @@ export class Boss {
     sfx('stomp', this.at(0));
   }
   /** returns 'hit' | 'dead' | null; swing: the sword's swingId (i-frames only guard against the swing that caused them). how:
-   *  { yaw, kind }, the swing's way and whether it is the C chop; 'knock' (S-061a): it was moved, not hurt */
+   *  { yaw, kind }, the swing's way and whether it is the C chop; 'knock' (S-061a): it was moved, not hurt; 'clink' (S-061b): it is on
+   *  its guard (def.guard: the states in which its armour turns the sword), no HP, and the string counts for the shrug as ever */
   hit(dmg, fx, fz, swing = null, how = null) {
     if ((this.iframes > 0 && (swing == null || swing === this.iframeSwing)) || this.dying || this.state === 'sleep' || this.state === 'intro') return null;
     if (this.lift > 1.6) return null;
     if (this.mod.onHit) { const r = this.mod.onHit(this, { dmg, fx, fz, ...how }); if (r !== undefined) return r; }
     this.iframeSwing = swing;
-    this.hp = Math.max(0, this.hp - dmg);
+    const guard = !this.opening && !!this.def.guard && this.def.guard.includes(this.state);
+    if (!guard) this.hp = Math.max(0, this.hp - dmg);
     this.iframes = 0.15;
     // damage taken in a row outside an opening (a gap over TA.shrug.gap s starts a new string); an opening's hits are
     // free. Damage, not hits: the Shiny Sword (2 per hit) is shrugged off after two swings, so it pays off in openings
@@ -312,6 +314,7 @@ export class Boss {
     this.combo = this.opening ? 0 : (this.t - (this.comboT ?? -9) < TA.shrug.gap ? this.combo || 0 : 0) + Math.max(1, dmg);
     this.comboT = this.t;
     if (this.busy) this.windHits = (this.windHits || 0) + 1;
+    if (guard) return 'clink';
     this.flash = 1;
     const a = Math.atan2(this.pos.x - fx, this.pos.z - fz);
     if (this.state === 'walk' || this.state === 'stunned' || this.state === 'recover') { this.pos.x += Math.sin(a) * 0.15; this.pos.z += Math.cos(a) * 0.15; }

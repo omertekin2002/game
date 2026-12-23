@@ -16,6 +16,13 @@
 //   nothing is left   quit, or get dizzy, in the middle of each move; Continue is at the entrance
 //   the handover      three lines, the door seen and heard as it opens, no vines on it, rolloCalm, Talk; the same save when skipped; he
 //                     naps once Pip has been away; the win kept when Pip goes in the second he sits down
+//   his armour        S-061b: walking and rolling the sword clinks off him (the string still ends in a shrug, and a hint says why);
+//                     stamping, getting his breath back and dizzy he feels it
+//   Wake              S-061b: walking up to him napping starts nothing, Use does: the Rematch card, 55 HP, both doors sealed, five pebbles
+//                     from 75 %, the same three sulks; 60 gems once, calmed × 2 in the Bestiary, no handover; dizzy, a quit in the middle
+//                     and a save as he bursts
+//   at Miso's         S-061b: his plushie's row, its picture, bought once; nothing of him in the tracker before Wenna wakes
+//   his balance       S-061b: rollo-bots.js; one seed here, the bible's table in `bosses-heavy`
 //   in budget         his busiest frames ≤ 120 draw calls
 //   a GLB             the brief's six nodes are enough for the curl
 import { EV } from '../../events.js';
@@ -23,11 +30,14 @@ import { BOSS_DEFS } from '../../boss/defs.js';
 import { PEBBLES, SULK_GAP } from '../../boss/rollo.js';
 import { plateGap } from '../../boss/arena.js';
 import { hintReset } from '../../entities.js';
+import { entries } from '../../bestiary.js';
+import { completion } from '../../completion.js';
 import { store } from '../../core.js';
 import { SAVE_KEY } from '../../data.js';
 import { t as text } from '../../text/index.js';
 import { actors as TA, combat as TC } from '../../tune.js';
 import { rec, stubHurt } from './wp5.js';
+import { byState, inBand, kept, median, play, short, tuned } from './rollo-bots.js';
 
 const KEY = 'under_roots:rollo', DEF = () => BOSS_DEFS[KEY], REALM = () => DEF().realm, M = () => DEF().moves;
 const until = (t, cond, max) => { for (let i = 0; i < max; i++) { if (cond()) return i; t.frames(1); } return cond() ? max : -1; };
@@ -609,14 +619,143 @@ export default [
       t.ok(until(t, () => game.S.flags['nap:' + KEY] === true, 60) >= 0, 'leaving sets nap:' + KEY);
       await D.realm(id);
       const r = boss(t), a = hall(t);
-      t.ok(r && r.state === 'sleep' && !r.sat && (r.napping || r.rematch), 'he naps in his hall', r && [r.state, r.sat, r.napping]);
-      if (r && !DEF().rematch) {
-        t.ok(r.napping && r.curl === 0, 'stretched out, not curled up');
-        t.eq(talkTo(r) || null, null, 'with nothing to wake him for');
-        D.teleport(a.x + 3, a.z, null, 0); t.frames(30); t.ok(!game.fight, 'walking up to him starts nothing');
-      }
+      t.ok(r && r.state === 'sleep' && !r.sat && r.rematch, 'he naps in his hall', r && [r.state, r.sat, r.napping]);
+      t.ok(r.curl === 0 && r.pos.x === a.x && r.pos.z === a.z, 'on his spot, stretched out, not curled up', [r.curl, r.pos.x - a.x, r.pos.z - a.z]);
       t.ok(D.dungeon.state().doors['r8:D1'], 'his door is still open');
     } finally { await leave(t); }
+  }],
+  ['Sir Rollo: walking and rolling his armour turns the sword: a clink, no HP, the string shrugged off as ever, and a hint; stamping, catching his breath or dizzy he feels it', async (t) => {
+    const { game, D } = t;
+    if (!await enter(t)) return;
+    const R = rec(game, [EV.CLINK, EV.HIT, EV.HINT]), n = (ty) => R.got.filter((q) => q.type === ty && (ty !== EV.HIT || q.p.kind === 'boss')).length;
+    try {
+      const swing = (b) => { R.got.length = 0; const hp = b.hp; t.resetPlayer(); stand(t, 2.4, 0); t.press('attack'); until(t, () => n(EV.CLINK) + n(EV.HIT) > 0, 20); return [n(EV.CLINK), n(EV.HIT), hp - b.hp].join(); };
+      let b = fight(t, 2.4, 0);
+      hintReset('rollo-armour'); game.ui.coach.reset && game.ui.coach.reset();
+      t.eq(swing(b), '1,0,0', 'walking: a clink, no hit, no HP');
+      t.ok(R.got.some((q) => q.type === EV.HINT && q.p.text === text('home.rollo.hint.armour')), 'the first one says what to wait for', R.got.map((q) => [q.type, q.p.id]));
+      t.eq(b.flash, 0, 'he does not flash as if it had hurt');
+      // the third swing of the string is shrugged off, the chop with it: nothing has cost him anything
+      R.got.length = 0; t.resetPlayer(); stand(t, 2.4, 0); b.combo = 0; b.cool = 99;
+      let shrugs = 0; const sh = b.shrug; b.shrug = function (...a) { shrugs++; return sh.apply(this, a); };
+      for (let i = 0; i < 100 && !shrugs; i++) { D.lookAt(b.pos.x, 0.6, b.pos.z); D.move(0, 1); if (i % 11 === 0) t.press('attack'); t.frames(1); }
+      D.move(0, 0); delete b.shrug;
+      t.ok(shrugs === 1 && n(EV.CLINK) === 3 && b.hp === 44, `${n(EV.CLINK)} clinks, then he shoves Pip off`, [shrugs, b.hp]);
+      t.ok(b.cool <= TA.shrug.rest, 'and his answer comes soon', b.cool);
+      for (const [name, set, want] of [['winding up to roll', () => b.runner.mod.moves.roll.start(b, { toP: 0, d: 2.4 }), '1,0,0'], ['rolling', () => { b.cd = Math.PI; b.set('roll', 9); }, '1,0,0'], ['rearing up', () => b.runner.mod.moves.pebbles.start(b), '0,1,1'],
+        ['getting his breath back', () => b.set('recover', 2), '0,1,1'], ['dizzy', () => b.openFor('stunned', 2), '0,1,1']]) {
+        b = fight(t, 2.4, 0); game.player.iframes = 9; stand(t, 2.4, 0); set();
+        R.got.length = 0; const hp = b.hp; t.resetPlayer(); game.player.iframes = 9; t.press('attack'); until(t, () => n(EV.CLINK) + n(EV.HIT) > 0, 20);
+        t.eq([n(EV.CLINK), n(EV.HIT), hp - b.hp].join(), want, name);
+      }
+    } finally { R.off(); await leave(t); }
+  }],
+  ['Sir Rollo: Wake: from his nap, on Use only: the Rematch card, 55 HP, harder from 75 %, three sulks; 60 gems once and calmed × 2; dizzy, a quit and a save as he bursts lose nothing', async (t) => {
+    const { game, D } = t, id = REALM(), feed = () => game.ui.feed.lines.map((l) => l.txt.textContent);
+    const wakeAt = (b) => { const x = b.pos.x + Math.sin(b.facing) * 2.2, z = b.pos.z + Math.cos(b.facing) * 2.2; t.resetPlayer(); D.teleport(x, z, b.facing + Math.PI, 0); D.lookAt(b.pos.x, b.pos.y + TC.aimPts.guardian[0] * b.height, b.pos.z); t.frames(4); return game.target && game.target.label; };
+    const napping = () => { const b = boss(t); return !!b && b.rematch && b.state === 'sleep' && b.hp === 55 && b.curl === 0; };
+    const calm = () => { const S = game.S; S.bosses[KEY] = true; for (const k of FLAGS) S.flags[k] = true; S.dungeons[id].open['r8:D1'] = true; };
+    if (!await enter(t)) return;
+    const coins0 = game.S.coins, best0 = { ...game.S.bestiary };
+    try {
+      const S = game.S, a = hall(t);
+      await D.realm('home'); unmet(t); calm(); S.bestiary[KEY] = 1; S.coins = 7;
+      await D.realm(id); t.resetPlayer();
+      let b = boss(t);
+      t.ok(napping(), 'he naps, 55 HP', b && [b.state, b.hp, b.rematch]);
+      D.teleport(a.x + 6, a.z + 6, -2.4, 0); D.move(0, 1); t.frames(120); D.move(0, 0);
+      t.ok(!game.fight && b.state === 'sleep', 'walking up to him, and into him, starts nothing');
+      t.eq(wakeAt(b), 'Wake · Sir Rollo', '[E] Wake · Sir Rollo');
+      t.press('interact'); t.frames(2);
+      t.ok(game.fight && game.fight.boss === b, 'Use wakes him');
+      t.ok(until(t, () => game.ui.bosscard.classList.contains('show'), 120) >= 0 && game.ui.bosscard.textContent.includes('Sir Rollo · Rematch'), 'the card: Sir Rollo · Rematch', game.ui.bosscard.textContent);
+      t.ok(until(t, () => game.fight.phase === 'fight', 200) >= 0, 'the fight begins');
+      t.eq(D.dungeon.waves().sealed.sort().join(), 'r7:B1,r8:D1', 'both ways out sealed');
+      t.ok(Math.hypot(game.player.pos.x - b.pos.x, game.player.pos.z - b.pos.z) > 3, 'Pip a few steps off');
+      // harder from 75 % on, where a first fight is from half
+      b.cool = 99; b.hp = 42; t.ok(!b.enraged, '42 HP: calm'); b.hp = 41; b.sulks = 1; t.ok(b.enraged, '41 HP: his second half');
+      stand(t, 6, 0); D.actors.boss('pebbles'); b.cool = 0; t.ok(until(t, () => b.state === 'pebbleWind', 60) >= 0 && b.marks.length === 5, 'five pebbles'); until(t, () => b.state === 'walk', 240); b.cool = 99;
+      // the three sulks, at 75, 50 and 25 % of 55
+      b.sulks = 0; b.owes = false; b.pos.set(a.x, 0, a.z - 4); b.prev.copy(b.pos);
+      for (const [over, at] of [[42, 41], [28, 27], [14, 13]]) {
+        b.hp = over; t.frames(20); t.ok(b.state !== 'sulk', over + ' HP: no sulk');
+        b.hp = at; t.ok(until(t, () => b.state === 'sulk', 20) >= 0, at + ' HP: he sulks'); b.st = 0.01; until(t, () => b.state === 'walk', 120); b.cool = 99; game.player.iframes = 9;
+      }
+      // dizzy: Pip at the entrance, he naps again, whole; nothing won
+      S.hp = 0; game.playerDown();
+      t.ok(until(t, () => !game.fight && game.player.state === 'normal' && !game.trans, 6 * 60) >= 0, 'he wakes');
+      const e = game.world.spawns.entry;
+      t.ok(Math.hypot(game.player.pos.x - e.x, game.player.pos.z - e.z) < 0.6 && napping() && !S.rematches[KEY] && S.coins === 7, 'dizzy: Pip at the entrance, Rollo asleep, whole', [S.coins, S.rematches]);
+      t.frames(30); t.ok(!D.dungeon.waves().sealed.length && D.dungeon.state().doors['r8:D1'], 'the doors open, the way on too');
+      // Save & Quit in the middle of it
+      wakeAt(boss(t)); t.press('interact'); until(t, () => game.fight && game.fight.phase === 'fight', 240); boss(t).hp = 20;
+      await quitAndBack(t);
+      t.ok(game.realms.id === id && napping() && !game.fight && !game.S.rematches[KEY], 'quit in the middle: he naps again, whole', boss(t) && [boss(t).state, boss(t).hp]);
+      // won, by the sword: the gems once, the count, no handover, and he naps again
+      for (const [win, gems] of [[1, 60], [2, 0]]) {
+        const S = game.S, had = S.coins, H = heard(t); b = boss(t);
+        t.eq(wakeAt(b), 'Wake · Sir Rollo', win + ': Wake'); t.press('interact'); until(t, () => game.fight && game.fight.phase === 'fight', 240);
+        b.hp = 1; b.sulks = 3; b.openFor('stunned', 2); stand(t, 2.2, 0); game.ui.feed.clear(); t.press('attack');
+        t.ok(until(t, () => b.dying, 60) >= 0 && !b.sitting, win + ': the last hit; he does not sit down again');
+        let scene = false; t.ok(until(t, () => { scene = scene || !!game.cutscene; return !game.fight; }, 8 * 60) >= 0 && !scene, win + ': no handover again');
+        H.off();
+        t.eq([S.coins - had, S.rematches[KEY], S.bestiary[KEY]].join(), [gems, true, 1 + win].join(), `${win}: ${gems} gems, calmed × ${1 + win}`);
+        t.ok(feed().some((l) => /60 gems/.test(l)) === (win === 1) && feed().includes('✿ Rematch won: Sir Rollo!'), win + ': and Pip is told', feed());
+        D.teleport(a.x, a.z - 8, 0, 0); t.ok(until(t, napping, 120) >= 0, win + ': he naps again on his spot');
+        t.ok(!D.dungeon.waves().sealed.length, win + ': the hall is open');
+      }
+      // a save while he bursts (Pip quits, or the tab is closed): won, with its gems, and only once
+      {
+        const S = game.S; S.coins = 7; delete S.rematches[KEY];
+        for (const quit of [false, true]) {
+          wakeAt(boss(t)); t.press('interact'); until(t, () => game.fight && game.fight.phase === 'fight', 240);
+          b = boss(t); b.hp = 1; b.sulks = 3; b.openFor('stunned', 2); stand(t, 2.2, 0); t.press('attack'); until(t, () => b.dying, 60); t.frames(20);
+          game.save(true);
+          const now = store.get(SAVE_KEY); t.eq([now.coins, now.rematches[KEY]].join(), '67,true', 'saved as he bursts: the win and its 60 gems');
+          if (quit) { D.loadSave(store.get(SAVE_KEY)); for (let i = 0; i < 400 && (game.state !== 'play' || game.trans || game.realms.busy); i++) { t.frames(2); await t.wait(10); } }
+          else { game.ui.feed.clear(); until(t, () => !game.fight, 8 * 60); t.ok(feed().some((l) => /60 gems/.test(l)), 'played on: told as ever', feed()); D.teleport(a.x, a.z - 8, 0, 0); until(t, napping, 120); S.coins = 7; delete S.rematches[KEY]; }
+        }
+        t.eq([game.S.coins, game.S.rematches[KEY], napping()].join(), '67,true,true', 'Continue: won once, and he naps');
+      }
+    } finally { game.S.coins = coins0; game.S.bestiary = best0; delete game.S.rematches[KEY]; await leave(t); }
+  }],
+  ['Sir Rollo: at Miso\'s: his plushie is on sale once he is calmed and the shop is bought out: his picture, 100 gems, once; the tracker is silent about him until Wenna wakes', async (t) => {
+    const { game, ui } = t, S = game.S, keep = JSON.stringify(S);
+    const totals = () => { const c = completion(game.world, S); return [c.plushies.total, c.rematches.total].join(); };
+    try {
+      for (const k of FLAGS) delete S.flags[k];
+      delete S.flags.wennaAwake; delete S.bosses[KEY]; S.plushies = {}; S.rematches = {}; S.bestiary = {};
+      S.shopHeart = true; S.swordLevel = 2; S.bosses.woods = S.bosses.shores = S.bosses.peaks = true; S.coins = 130;
+      const row = () => [...ui.shopEl.querySelectorAll('.shop-item')].find((e) => e.textContent.includes('Rollo'));
+      const open = () => { ui.openShop(S, (it) => game.buy(it), () => {}); t.frames(1); };
+      t.eq(totals(), '3,3', 'before Wenna wakes: three plushies, three rematches');
+      t.ok(!entries(S).some((e) => e.key === KEY), 'and no page of his');
+      open(); t.ok(!row(), 'not calmed: Miso has nothing of his'); ui.closeShop();
+      S.bosses[KEY] = true; t.eq(totals(), '4,4', 'calmed: he counts');
+      open();
+      const el = row(), im = el && el.querySelector('img');
+      t.ok(!!el, 'his plushie is on sale');
+      t.eq(el.querySelector('.nm').textContent + '|' + el.querySelector('.ds').textContent + '|' + el.querySelector('.pr').textContent, 'Sir Rollo plushie|' + text('home.npc.miso.plush.rollo.desc') + '|100', 'name, words and price');
+      if (t.G.assets.url('ui', 'card_boss_rollo')) { for (let i = 0; i < 60 && !im.complete; i++) await t.wait(50); t.ok(im.naturalWidth === 384 && im.getBoundingClientRect().width > 24, 'his picture', [im.src, im.naturalWidth]); }
+      else t.eq(el.querySelector('.ifb').textContent, '♡', 'no art: a heart');
+      ui.shop.sel = +el.dataset.i; ui.buySelected();
+      t.eq([S.coins, S.plushies[KEY], ui.shop.msg].join('|'), '30|true|' + text('home.npc.miso.plush.rollo.got'), 'bought');
+      const out = ui.shopEl.querySelector('[data-leave]').getBoundingClientRect(), box = ui.shopEl.getBoundingClientRect();
+      if (innerHeight >= 700) t.ok(ui.shopEl.scrollHeight <= ui.shopEl.clientHeight + 1 && out.bottom < box.bottom, 'the whole shop, "Bye, Miso!" too, without scrolling', [ui.shopEl.scrollHeight, ui.shopEl.clientHeight]);
+      const msg = ui.shopEl.querySelector('.msg'); t.ok(msg.scrollWidth <= msg.clientWidth + 1 && msg.getBoundingClientRect().height > 0, 'her words fit', [msg.scrollWidth, msg.clientWidth]);
+      ui.buySelected(); t.ok(S.coins === 30 && row().textContent.includes('SOLD OUT'), 'once', S.coins);
+    } finally { if (ui.shop) ui.closeShop(); const was = JSON.parse(keep); for (const k of Object.keys(S)) delete S[k]; Object.assign(S, was); game.player.setSword(S.swordLevel); t.frames(2); }
+  }],
+  ['Sir Rollo: his balance, one fight each: a careful player wins in 45-90 s and loses three hearts at most; one who never dodges is not dizzy before 15 s, and his swings at the armour cost Rollo nothing', async (t) => {
+    if (!await enter(t)) return;
+    const back = kept(t);
+    try {
+      const [c] = await play(t, 'wooden', { seeds: 1 }), [n] = await play(t, 'never', { seeds: 1 });
+      t.note('careful', short([c])); t.note('never dodges', short([n]));
+      t.ok(inBand(c), 'the careful player', c);
+      t.ok(n.end !== 'no fight' && (n.end !== 'dizzy' || n.T >= 15) && n.lost >= 4, 'the other one is hit all the time', n);
+      t.ok(!n.dealt.walk && !n.dealt.roll && !n.dealt.rollWind, 'and hits the armour in vain', n.dealt);
+    } finally { back(); await leave(t); }
   }],
   ['Sir Rollo: his busiest frames stay within 120 draw calls and 150 k triangles in both cameras', async (t) => {
     const { game, D } = t;
@@ -653,4 +792,34 @@ export default [
       } finally { b.nodes = rig; for (const k of six) rig[k].visible = true; }
     } finally { await leave(t); }
   }],
+];
+
+/** his balance (S-061b): fn(rows of `row`) with Pip in his dungeon, who is put back as he was */
+const balance = (row, fn) => async (t) => {
+  if (!await enter(t)) return;
+  const back = kept(t), untune = tuned(t), o = t.opts || {};
+  try { const rows = await play(t, row, o); t.note(row, short(rows)); t.note('dealt, hurt', byState(rows)); await fn(t, rows, (name) => play(t, name, o)); }
+  finally { untune(); back(); await leave(t); }
+};
+/** `bosses-heavy` (creatures.md#balance-targets): local only */
+export const heavy = [
+  ['Sir Rollo, balance: a careful player with 4 hearts and the wooden sword wins 18 of 20 fights or more in 45-90 s with at most 3 hearts lost', balance('wooden', (t, rows) => {
+    t.note('median', median(rows.map((r) => r.T)));
+    t.ok(rows.filter(inBand).length >= Math.ceil(0.9 * rows.length), `${rows.filter(inBand).length} of ${rows.length} in the band`, short(rows.filter((r) => !inBand(r))));
+  })],
+  ['Sir Rollo, balance: with the Shiny Sword his median fight is under 60 s', balance('shiny', (t, rows) => {
+    const T = rows.map((r) => r.T);
+    t.note('median', median(T));
+    t.ok(rows.every((r) => r.end === 'win') && median(T) < 60, `median ${median(T)} s`, short(rows));
+  })],
+  ['Sir Rollo, balance: a player who never dodges wins 5 of 10 at most, and is never dizzy before 15 s', balance('never', (t, rows) => {
+    const won = rows.filter((r) => r.end === 'win').length;
+    t.ok(won <= rows.length / 2, `${won} of ${rows.length} won`, short(rows));
+    t.ok(rows.every((r) => r.end !== 'dizzy' || r.T >= 15), 'dizzy after 15 s at the earliest', short(rows));
+  })],
+  ['Sir Rollo, balance: a careful player\'s rematch (6 hearts, Shiny Sword) takes at most 1.3 times the first fight', balance('rematch', async (t, rows, first) => {
+    const T = median(rows.map((r) => r.T)), F = median((await first('shiny')).map((r) => r.T));
+    t.note('median', [T, 'first', F, +(T / F).toFixed(2)]);
+    t.ok(rows.every((r) => r.end === 'win') && T <= 1.3 * F, `median ${T} s, the first fight's ${F} s`, short(rows));
+  })],
 ];

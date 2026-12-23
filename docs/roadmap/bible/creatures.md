@@ -1192,6 +1192,9 @@ pit-plate he drops in with a clunk, the plate clicks, roots tighten round him, a
 penalty; the next sulk comes at the next threshold). A threshold crossed inside an opening waits for the opening's end
 ([decision 31](#decisions)). P2 at 50 %: cool 1.2-2.0 s instead of 1.6-2.6 s; pebbles 5.
 
+**His armour** (S-061b, [decision 41](#decisions)). While he walks, winds up to roll and rolls, the sword clinks off him: no HP, and the string still
+ends in the shrug. Rearing up, recovering or dizzy, every hit counts.
+
 **Handover.** "Oh. Ohh. Am I upside down? I'm upside down." / "Forty years I've rolled these tunnels flat. Nobody told
 me to stop, so I didn't." / "You're telling me to stop? Oh, thank goodness. My knees. All fourteen of them." Reward:
 the root door to the bottom chamber opens (where Wenna explains the beacons, [story#ch7](./story.md#ch7)).
@@ -1213,7 +1216,9 @@ knight, slate-blue armour bands with cream edges, small round head, two feelers,
 texture, game-ready low-poly under 12k triangles, neutral pose facing forward.* Bestiary: Hoot: "Sir Rollo was
 knighted by nobody, which is the hardest way." Clover: "When he sulks, knock him into the round plate!"
 
-Balance: careful bot with the wooden sword ≥ 90 % in 45-90 s losing ≤ 3 hearts; with the Shiny Sword under 60 s.
+Balance: careful bot with the wooden sword ≥ 90 % in 45-90 s losing ≤ 3 hearts; with the Shiny Sword under 60 s. Measured (S-061b, `bosses-heavy`):
+19 of 20 in the band (20 of 20 won, median 72 s, ≤ 1 heart lost); Shiny Sword median 43 s; never-dodging wins 3 of 10, dizzy after 71 s at the earliest; rematch
+median 48 s, 1.11 × the first fight. `cool`, the pebbles and `sulk.timeout` are as written above.
 
 <a id="boss-mossmantle"></a>
 ### Mossmantle
@@ -2107,3 +2112,18 @@ Owner GLB briefs from this file (32 species, 12 new bosses, `seal_deckhand`, `dr
 40. **The way on** (2026-12-23, review of S-061a). A handover whose reward opens a door looks at it as it opens (the shot `front`,
     [story.md](./story.md#scene-format)) and leaves Pip facing it, and the feed says so (`opened` on the door). The vines never cover it. The win is in the
     save from the first moment of the sit: whoever quits in that second finds him sitting, his thanks still to be heard.
+41. **Sir Rollo's armour** (2026-12-23, S-061b). The never-dodging player won 10 of 10 fights with 3-5 of his 8 HP to spare, against a target of 5 at most (CANON §9.1:
+    ≤ 50 %). None of the numbers the step lets us tune changes that: 10 of 10 with the shortest `cool` of the range, five pebbles in both phases and a sulk of
+    6 s, and still 10 of 10 with rests of 0.4-0.8 s and eight pebbles. 38 % of his hits landed while Rollo merely walked and 27 % while he wound up and rolled; a
+    roll or a pebble costs 1 HP and comes once in 7 HP of his. So his armour (a def's `guard`) turns the sword in those three states, as a crab's
+    claws do, and the first clink says what to wait for. It is the lesson he is there for: bosses open themselves up. The careful player never swings then
+    and his fights are the same to the tenth of a second.
+42. **Where the careful player's margin is** (2026-12-23, S-061b). He acts 0.25 s after a tell shows and turns at most 300° a second. At 0.35 s he still wins every fight,
+    losing one heart at most, but only 15 of 20 end within 90 s (58-105 s): long runs of pebbles, which give no opening, not mistakes. A shorter `cool`
+    does not help him (16 of 20), so the numbers stay as they are.
+43. **What home knows of him** (2026-12-23, S-061b). `from: 'wennaAwake'` stands on the def and covers the Bestiary page, the plushie and the rematch: until that flag is set
+    (or he is calmed) the tracker's Plushies and Rematches count three, or every finished island would drop from 100 % for a boss nobody can reach.
+44. **His plushie's picture** (2026-12-23, S-061b) in Miso's shop is his painted card until an `icon_plush_rollo` exists (the bible's "portrait icon or a ♡"; the ♡ shows without art).
+    A bought one is in the save and shows nowhere until the Nook's shelf (S-305).
+45. **A rematch counts from the last hit** (2026-12-23, S-061b), as a first win does ([decision 40](#decisions)): a save while the boss bursts holds the win and its gems, the Catchers'
+    too, and they are paid once.

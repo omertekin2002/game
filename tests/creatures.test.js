@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { BOSSES, DARK_SPAWNS, ENEMY, PLACED_ARCHETYPES, PLUSHIES, REMATCH, rematch } from '../js/data.js';
+import { BOSSES, DARK_SPAWNS, ENEMY, PLACED_ARCHETYPES, PLUSHIES, REMATCH, plushieRows, rematch } from '../js/data.js';
 import { actors as TA } from '../js/tune.js';
 
 // the ENEMY ids before anything in this file runs: what ships (no debug test species, S-041)
@@ -188,6 +188,14 @@ describe('boss defs (S-043, S-044)', () => {
       expect(d.after).toBeUndefined();   // a Catcher talks from CATCHER_TALK and naps in its arena
       expect(registry.BOSS_KEYS.has(id)).toBe(true);
       expect(registry.PLUSH_IDS.has(id)).toBe(true);
+    }
+  });
+  test('S-061b: a new boss\'s plushie costs 100 gems and its first rematch win pays 60 (the Catchers\' 80 and 40 stay); a guard leaves it open somewhere', () => {
+    for (const [id, d] of Object.entries(BOSS_DEFS)) {
+      const old = ['woods', 'peaks', 'shores'].includes(id), row = plushieRows().find((r) => r.key === ((d.plushie && d.plushie.key) || id));
+      if (d.plushie) expect({ id, price: row.price, boss: row.boss }).toEqual({ id, price: old ? 80 : 100, boss: id });
+      if (d.rematch) expect({ id, gems: d.rematch.gems, hpK: d.rematch.hpK, enrage: d.rematch.enrage }).toEqual({ id, gems: old ? 40 : 60, hpK: 1.25, enrage: 0.75 });
+      for (const s of d.guard || []) expect({ id, s, known: s in BOSS_MODS[id].states, open: s === 'stunned' || s === 'recover' }).toEqual({ id, s, known: true, open: false });
     }
   });
   test('S-045: a def with handover.lines registers its built handover-<short> scene; unregisterBoss takes it all back', () => {

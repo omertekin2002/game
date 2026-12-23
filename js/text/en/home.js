@@ -55,6 +55,9 @@ export default {
   'home.npc.miso.plush.first': 'Psst... I stitched little plushies of the guardians you calmed down. Soft as a sunny nap, and only 80 gems each~',
   'home.npc.miso.plush.more': 'Your plushies are keeping my counter company. I have another one ready if you want it~',
   'home.npc.miso.plush.kept': 'I keep your plushies right here on the counter, so the whole village can wave at them. Calm another guardian and I will stitch one more~',
+  // (the plushies of bosses beyond home: js/boss/<name>.js `plushie`)
+  'home.npc.miso.plush.rollo.desc': 'Rolls off the shelf if you look away. Stitched by Miso.',
+  'home.npc.miso.plush.rollo.got': 'A Sir Rollo plushie! He\'s curled up. He\'ll uncurl when he trusts you~',
   'home.npc.miso.thorn': 'That Shiny Sword cuts thornvine, you know. Those purple brambles out in the wilds are hiding something~',
 
   // ---- Clover
@@ -142,6 +145,7 @@ export default {
   'home.npc.rollo.after.1': 'Forty years of rolling, and all anybody had to say was \'stop\'. ...Nobody did, you know. Not once.',
   'home.rollo.sulk': 'Hmph. Not coming out.',
   'home.rollo.unsulk': 'Hmph. Rolling on.',
+  'home.rollo.hint.armour': 'His armour turns the sword aside. Wait until he lies dizzy, then {attack}!',
   'home.rollo.hint.roll': 'He rolls along the glowing stripe until he bonks a wall. Step aside, then {attack} while he is dizzy!',
   'home.rollo.hint.pebbles': 'Pebbles fall into the glowing circles: step out of them!',
   'home.rollo.hint.sulk': 'He has curled up. {attack} sends him rolling along the arrow: knock him into one of the glowing round plates!',

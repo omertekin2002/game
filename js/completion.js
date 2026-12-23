@@ -43,8 +43,8 @@ export function completion(W, S) {
     regions: row(REGIONS.filter((_, i) => has(st.visited, String(i))).length, REGIONS.length),
     seeds: row(SEED_ORDER.filter((id) => !!st.seeds && st.seeds[id] === 2).length, SEED_ORDER.length),
     errands: row(errands.done(st), ERRANDS.length),   // an errand counts once, when it is done (not its items)
-    plushies: row(shop.plushies(st), plushieRows().length), // Miso's plushies bought (plushie keys only; S-045: every boss def's)
-    rematches: row(rematch.count(st), rematch.total()),     // rematches won (boss keys only; S-045: every def with a rematch)
+    plushies: row(shop.plushies(st), plushieRows(st).length), // Miso's plushies bought (plushie keys only; S-045: every boss def's,
+    rematches: row(rematch.count(st), rematch.total(st)),     // S-061b: that this save may know of); rematches won (the same bosses)
     secrets: row(secrets.count(st), SECRETS.length),   // landmark keepsakes found (keepsake ids only)
   };
   // distinct things: every chest (heart chests included), the shop heart, guardians, regions, Starseeds, errands, plushies,

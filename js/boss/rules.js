@@ -8,7 +8,8 @@
 // - after: { anchor, talk: [text ids] }: what Talk says while it sits (interact.js talkCatcher), and where it naps for
 //   its rematch once Pip has left its realm (fight.js napSpot; its arena centre without an anchor)
 // - plushie: { key?, id?, name, price?, desc, got, icon?, when? }: Miso's row (data.js plushieRows): key (the S.plushies
-//   key) defaults to the boss key, price to 100, icon to the def's model, when (a js/cond.js condition) to the boss beaten
+//   key) defaults to the boss key, price to 100, icon (a sprite or a `ui` picture; a ♡ without either) to the def's model, when (a
+//   js/cond.js condition) to the boss beaten
 // - rematch: { hpK, enrage, gems, verb? }: round(hpK × hpMax) HP, enraged from `enrage`, `gems` once (data.js rematch),
 //   woken with Use (verb, default 'Wake')
 

@@ -13,7 +13,7 @@ import { combat as TC } from '../../tune.js';
 import { Boss } from '../../bosses.js';
 import { fight, rec, stubHurt } from './wp5.js';
 import { shadowCounter } from '../debug.js';
-import rollo from './rollo.js';
+import rollo, { heavy as rolloHeavy } from './rollo.js';
 
 // What each Grumble move does when forced with G.debug.actors.boss(name) from fight(t, 'woods', 6), recorded on the
 // stack before S-043 (the aiShroom state machine, cba103f): its state sequence and its EV.TELEGRAPH kinds and leads (s)
@@ -379,6 +379,10 @@ export default function register(suite) {
     }],
     ...rollo,   // S-061a: Sir Rollo, in his own dungeon
   ], { desc: 'S-043: the boss framework (defs, move runner) with Grumble Shroom ported; S-061a: Sir Rollo', prepare: { view: 'fp', pose: 'meadow', god: false, freeze: false, time: 12 } });
+
+  // the balance rows of the bosses that are no Catchers (theirs: wp5-heavy): 50 whole fights by bots (js/debug/tests/rollo-bots.js), local
+  // only. opts { seeds (how many, or a list), react (s), tune { cool, coolP2, n, nP2, timeout } }: other fights than the table's
+  suite('bosses-heavy', [...rolloHeavy], { desc: 'S-061b: Sir Rollo against the bible\'s balance targets', heavy: true, prepare: { view: 'fp', pose: 'meadow', god: false, freeze: false, time: 12 } });
 
   // perf checkpoint 1 (S-047, charter.md#budgets-checkpoints): heavy, local only (`node tests/inpage.mjs bosses-perf`;
   // INPAGE_GPU=1 for the machine's GPU). opts { secs (30), every (15: one drawn frame in `every`), ids, cams }

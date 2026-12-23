@@ -396,6 +396,8 @@ export class Game {
     if (fa && fa.outside) { S.px = fa.outside.x; S.pz = fa.outside.z; }
     // beaten and sitting down (bosses.js updateSitting): his win counts already, should Pip go this second. Talk brings his handover
     if (f && f.boss && f.boss.sitting) S.bosses[f.boss.id] = true;
+    // …and so does a rematch from the moment it is won, its gems with it (S-061b; fight.js onBossDefeated tells of them 2 s later)
+    if (f && f.boss && f.boss.rematch && f.boss.bursting && !f.gems) f.gems = rematch.win(S, f.boss.id);
     return S;
   }
   save(quiet) {

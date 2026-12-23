@@ -1501,8 +1501,9 @@ unplayed handover). `data.js`: `plushieRows()` is `PLUSHIES` then every other de
 price; `when`, a `cond.js` condition handed in through `setCondTest`, defaults to its boss beaten), and `shop` keys on
 `row.key`; `rematch.available` is the shipped `S.ending` rule for a Catcher and `flag:nap:<key>` for any other def, which
 the quests module sets on `EV.REALM` when Pip leaves the boss's realm after its handover (`rematch.napOnLeave`);
-`rematch.hp` and `startHp` share `rematchHp(def)`; `rematch.win` pays `def.rematch.gems` once; `rematch.count` and
-`shop.plushies` (the tracker) count every def, while `rematch.guardians` and `shop.guardianPlushies` (Elder Shellby's and
+`rematch.hp` and `startHp` share `rematchHp(def)`; `rematch.win` pays `def.rematch.gems` once (a save while the beaten boss still bursts
+has paid it already: `saveData`, `fight.gems`, S-061b); `rematch.count` and `shop.plushies` (the tracker) count every def that the save may know of
+(`from`, a story flag on the def, S-061b: until it is set or he is calmed, `plushieRows(S)`, `rematch.total(S)` and the Bestiary leave him out), while `rematch.guardians` and `shop.guardianPlushies` (Elder Shellby's and
 Miso's "every guardian" lines, the `rematches` / `plushies` condition counts) count the three Catchers only.
 `spawnRematches` spawns a napping boss at its nap spot (`napArena`: `after.anchor` in `W.arenas`, or a spot its arena moves
 onto; else its arena) with the prompt `[E] <rematch.verb> · <name>`. `save.js normalize` keeps every `ID_RE` key as
@@ -1516,7 +1517,9 @@ after the body is posed (a GLB's nodes are in `b.nodes` by name for such a modul
 `userData.rest`: `pose` must do with the brief's nodes alone); `onHit(b, { dmg, fx, fz, yaw, kind })`, which returns what the hit did (`'knock'`: moved, not hurt; `null`:
 nothing) or `undefined` for the common rule; `clear(b)`, which takes away what it drew (called by `clearTells`: every end of a
 fight); `rush`, the states that hurt on contact; `tell`, `glints`, `sit { drop, lean }`, `headAt(b)`; and `warm(b)`, what the swap's
-warm-up should draw. A def may set `keepOut`, `room` and `coolP2`. While `b.ballR` > 0 the boss is a ball of that radius for the sword,
+warm-up should draw. A def may set `keepOut`, `room`, `coolP2` and `guard` (S-061b): the states in which its armour turns the sword.
+`b.hit` returns `'clink'` there, which costs no HP and still counts for the string the shrug ends; `combat.js clinked` answers it as a crab's guard
+(`EV.CLINK`, "Clink!", Pip steps back). While `b.ballR` > 0 the boss is a ball of that radius for the sword,
 for Pip and for its own room. `b.lined` (the next hit does it) makes the body pulse gold, as an opening does but softer. `combat.js` gives `b.hit` the swing itself, and a knock is an `EV.HIT` with `dmg: 0` and no `BOSS_HIT`.
 
 **Sir Rollo** (`under_roots:rollo`, 44 HP) curls up and rolls along a stripe to the wall, where he bonks and lies dizzy; drops pebbles
@@ -1533,7 +1536,9 @@ would sit in the way out. Between moves he trundles to Pip's side toward the hal
 Pip mostly has a wall behind him: the hall is 38 × 30 m, and a roll across all of it would leave nobody near him for the 1.2 s of
 gold. He bounces 1.8 m off the wall, so Pip can get behind the ball that follows. The falling pebbles are `Projectile`s marked `harmless`
 (only seen); the circle does the hurting. His rig is `models.js rolloRig` (nodes `loaf`, `bands`, `head`, `eyes`, `shut`, `dizzy`,
-`feelerL/R`, `plume`, `legs0-2`, `ball`, `roots`; at most 4,000 triangles), posed by `rollo.js pose`. A calmed boss whose def has no `rematch`
+`feelerL/R`, `plume`, `legs0-2`, `ball`, `roots`; at most 4,000 triangles), posed by `rollo.js pose`. His `guard` is `walk`, `rollWind` and
+`roll` (S-061b): rearing up, getting his breath back and dizzy he is open to the sword. His rematch (`Wake`) is the same fight with 55 HP, in his second phase from
+75 % on; it seals both doors of the hall. A calmed boss whose def has no `rematch`
 naps too once Pip has left (`rematch.naps`, `new Boss(id, arena, { nap: true })`), with nothing to wake it for.
 
 **10.6 NPCs and encounters.** `NPC` (`npcs.js`): head (or body) turns to Pip within 4 m, waves within 2.6 m, faces him
@@ -1593,17 +1598,19 @@ A boss is one def plus one move module (§10.5, "Boss framework"). Bible: `creat
 4. **Handover**: `handover: { lines: [three text ids], reward, sit }` registers `handoverScene(def)` (`handover-<short>`),
    or `handover.scene` names a hand-written story scene; `after: { anchor, talk }` is what Talk says while it sits and
    where it naps.
-5. **Plushie and rematch**: `plushie: { name, desc, got, price?, icon?, when? }` adds Miso's row (`plushieRows()`);
+5. **Plushie and rematch**: `plushie: { name, desc, got, price?, icon?, when? }` adds Miso's row (`plushieRows()`; `desc` and `got` come from the
+   text table under `home.npc.miso.plush.<short>`, where her `~` is allowed; `icon` a sprite or a `ui` picture, the painted card until there is an `icon_plush_<short>`, a ♡ without art);
    `rematch: { hpK, enrage, gems, verb? }` makes the nap and Wake rematch, available on `flag:nap:<key>` once Pip leaves
    the realm after the handover.
    Its painted face (S-062): `portrait: 'portrait_<castId>'` on the def, a manifest `ui` key with a row in `FACES`
    (`js/hud/portraits.js`: the colour and initial of the disc that stands in for it); without one the box shows the model's sprite.
 6. **Bestiary page**: `bestiary: { card: 'card_boss_<short>', lore, tip }` on the def, the card in the manifest with its
-   fallback row, the `best.<short>.hoot` / `.clover` lines in `js/text/en/best.js` and its realm's name, `ui.realm.<id>`. `from: '<flag>'` while its
-   land is still to come.
+   fallback row, the `best.<short>.hoot` / `.clover` lines in `js/text/en/best.js` and its realm's name, `ui.realm.<id>`. `from: '<flag>'` on the def
+   itself while its land is still to come: no page, and nothing of it in the tracker.
 7. **Tests**: the `bosses` suite (`js/debug/tests/bosses.js`) forces each move with `G.debug.actors.boss(name)` and
    checks its states, telegraph kinds and leads; a balance test in the WP5 style (`wp5.js` `r3 balance`, `rematch
-   balance`) holds the bible's `#balance-targets` row for its loadout; `bosses-perf` (heavy, local) adds it to the
+   balance`) holds the bible's `#balance-targets` row for its loadout: Sir Rollo's players, `js/debug/tests/rollo-bots.js`, play whole fights
+   from the door (S-061b: `bosses-heavy`, local; one seed of each in `bosses`); `bosses-perf` (heavy, local) adds it to the
    checkpoint fights when it is in a shipped realm.
 
 ## 11. Input (`js/input.js`, `js/touch.js`, `js/input-lock.js`) — detail: [WP6](wp/WP6.md)
@@ -2330,8 +2337,8 @@ is open (`EV.MODAL { modal: 'journal' }`).
   Shipped: Quests (`journal.js`), Items (`journal-items.js`, over `items.js journalItems`: Tools as 10 slots, Key
   items, Consumables, Upgrades, Keepsakes: trims and, until the Nook shows them, furnishings marked `gift`), Bestiary (`journal-best.js`) and Lore (`journal-lore.js`).
 - **Bestiary** (S-046; creatures `#bestiary`): `js/bestiary.js` (pure; `tests/bestiary.test.js`) gives `entries()` (the
-  `ENEMY` species in order, minus `realm: 'debug'`, then every boss def with a `bestiary: { card, lore, tip, from? }` page (`from`, a story flag, on
-  either: no page till it is set or Pip has met one: the Dimling, Sir Rollo), as
+  `ENEMY` species in order, minus `realm: 'debug'`, then every boss def with a `bestiary: { card, lore, tip }` page (`from`, a story flag, on
+  either entry: no page till it is set or Pip has met one: the Dimling, Sir Rollo), as
   `{ key, kind, name, card, lands, hoot, clover }`), `seen`, `count`, `markSeen` and `bump` (capped at 9999) over
   `S.bestiary = { <key>: n }` (key present = seen, n = poofed or calmed). Module `bestiary` (`bestiary-mod.js`) records:
   `EV.KILL` → bump the type (a swarm group kills once), `EV.BOSS_DEFEATED` → bump the boss (first and rematch wins),
@@ -2451,7 +2458,11 @@ quitting before a tier's beats, Motion comfort, the tray's pixels in first perso
 The `bosses` suite's Sir Rollo tests (S-061a, `js/debug/tests/rollo.js`) play in the dungeon his def's `realm` names and take every place
 from its hall: the way in on foot, the roll to each wall, the pebbles of both phases, the three sulks, the knocks in both cameras, a
 pit-plate, dizzy and quitting in the middle of every move, the handover read and skipped, the nap, and the draw calls. His def, hall,
-`knockPath`, `pebbleSpots` and model are `tests/rollo.test.js`. One test alone: `INPAGE_OPTS='{"only":"Sir Rollo: roll"}'`.
+`knockPath`, `pebbleSpots` and model are `tests/rollo.test.js`. One test alone: `INPAGE_OPTS='{"only":"Sir Rollo: roll"}'`. S-061b's: his armour, Wake and
+all that can cut a rematch short, his plushie in the real shop, and one fight each of the two players of `rollo-bots.js`. The bible's whole table is the heavy
+suite `bosses-heavy` (50 fights, about 2 min on the GPU): `INPAGE_GPU=1 node tests/inpage.mjs bosses-heavy`. Its log gives each fight as `seed end time -HP lost
+(plates/sulks, rolls+pebbles)` and the HP either side lost by his state; `INPAGE_OPTS='{"seeds":30,"react":0.35,"tune":{"cool":[1.6,2.0],"n":4}}'` plays other
+seeds, a slower careful player or other numbers.
 
 The `dungeons` suite's S-056a tests play the root door and Pip's Nook on the `act1-bloomed` fixture: nothing drawn, offered
 or solid at the anchor before `wennaAwake`; in and back out in under 100 ms with it; the bed, the stair's lid, the Keepsake

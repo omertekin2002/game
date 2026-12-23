@@ -378,12 +378,7 @@ export const CombatMixin = {
     const p = this.fxPoint(s, cp);
     if (res === 'clink') {
       acc.stop = Math.max(acc.stop, TC.stopClink);
-      this.events.emit(EV.CLINK, { x: p.x, y: p.y, z: p.z, target: e, kind: s.kind, swingId: pl.swingId, contactT: ct });
-      sfx('hit'); this.fx.sparks(p.x, p.y + 0.1, p.z, 6, 0xffffff);
-      this.ui.floater(p, 'Clink!', '#e8f4ff', 18);
-      const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
-      pl.vel.set(-fx * 4, -fz * 4);
-      this.view.shake(TC.traumaClink / 0.75);
+      this.clinked(e, p, s, ct);
     } else {
       acc.hit = true;
       e.lastHitKind = s.kind;
@@ -392,6 +387,16 @@ export const CombatMixin = {
       sfx('hit');
       this.fx.sparks(p.x, p.y, p.z, 9, S.swordLevel >= 2 ? 0xffe27a : 0xfff4b0);
     }
+  },
+  /** the swing s turned aside at p by `target`'s guard (a crab's claws, a boss's armour): the clink, and Pip steps back from it */
+  clinked(target, p, s, contactT) {
+    const pl = this.player;
+    this.events.emit(EV.CLINK, { x: p.x, y: p.y, z: p.z, target, kind: s.kind, swingId: pl.swingId, contactT });
+    sfx('hit'); this.fx.sparks(p.x, p.y + 0.1, p.z, 6, 0xffffff);
+    this.ui.floater(p, 'Clink!', '#e8f4ff', 18);
+    const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
+    pl.vel.set(-fx * 4, -fz * 4);
+    this.view.shake(TC.traumaClink / 0.75);
   },
   resolveSword(dt = STEP) {
     const pl = this.player, S = this.S, s = this.swingState(dt, this._sw || (this._sw = {}));
@@ -418,7 +423,11 @@ export const CombatMixin = {
         const kd = this.knockDir(s, hb), ct = s.contactT;
         const res = b.hit(dmg, s.ex, s.ez, pl.swingId, s);     // from Pip (its small push goes away from Pip)
         const knock = res === 'knock';                         // S-061a: a boss curled up in a ball: sent rolling, not hurt
-        if (res) {
+        if (res === 'clink') {                                 // S-061b: a boss on its guard
+          b.lastSwing = pl.swingId;
+          stop = Math.max(stop, TC.stopClink);
+          this.clinked(b, this.fxPoint(s, cp), s, ct);
+        } else if (res) {
           b.lastSwing = pl.swingId;
           hit = boss = true;
           stop = Math.max(stop, res === 'dead' ? TC.stopKill : TC.stopBoss);

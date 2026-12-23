@@ -772,7 +772,8 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #shop .wallet { --u: 1; }
 #shop .items { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 .shop-item { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 16px; border: 3px solid #d9b98a; background: #fffaf0; cursor: pointer; transition: transform 0.12s, border-color 0.12s, background 0.12s; pointer-events: auto; }
-.shop-item > img { width: 46px; height: 46px; object-fit: contain; }
+.shop-item > :is(img, .sico) { width: 46px; height: 46px; object-fit: contain; }
+.shop-item > .sico img { border-radius: 26%; } .shop-item > .sico .ifb { font-size: 26px; line-height: 1; }   /* a plushie without a sprite: his painted card, or a ♡ */
 .shop-item .info { flex: 1; min-width: 0; }
 .shop-item .nm { font-weight: 700; font-size: 20px; }
 .shop-item .ds { font-size: 14px; color: var(--muted); }
@@ -1020,15 +1021,17 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #ui.lay-port .controls-grid { grid-template-columns: 1fr; }
 #ui.lay-port #mapview canvas { width: calc(100vw - 52px); height: calc(100vw - 52px); }
 #ui.lay-port .shop-item .ds { font-size: 12px; }
-/* the plushie rows (up to six): tighter rows on phones so the list and the Bye button fit a portrait screen */
+/* seven rows and more (S-061b) keep Miso's words, the keys and the way out in sight in a 720 px high window */
+@media (max-height: 860px) { #shop .items.more { gap: 6px; } #shop .items.more .shop-item { padding: 4px 14px; } #shop .items.more .shop-item > :is(img, .sico) { width: 40px; height: 40px; } }
+/* the plushie rows: tighter rows on phones so the list and the Bye button fit a portrait screen */
 #ui.lay-port #shop .items.many { gap: 6px; margin-top: 6px; }
 #ui.lay-port #shop .items.many .shop-item { padding: 5px 10px; gap: 10px; border-radius: 12px; }
-#ui.lay-port #shop .items.many .shop-item > img { width: 34px; height: 34px; }
+#ui.lay-port #shop .items.many .shop-item > :is(img, .sico) { width: 34px; height: 34px; }
 #ui.lay-port #shop .items.many .shop-item .nm { font-size: 16px; line-height: 1.15; }
 #ui.lay-port #shop .items.many .shop-item .pr { font-size: 16px; }
 #ui.lay-land #shop .items.many { gap: 4px; }
 #ui.lay-land #shop .items.many .shop-item { padding: 3px 10px; }
-#ui.lay-land #shop .items.many .shop-item > img { width: 32px; height: 32px; }
+#ui.lay-land #shop .items.many .shop-item > :is(img, .sico) { width: 32px; height: 32px; }
 #ui.lay-port #dizzy .dt { font-size: 34px; }
 
 /* phone menus: every tap target at least 40 px tall (a thumb, art §13); toggles and sliders get a taller hit area

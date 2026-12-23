@@ -529,8 +529,8 @@ const tests = [
       t.ok(p.y > -0.05 && !st().plates['r8:P1'] && !seen.some((q) => q.startsWith('r8:P1')), 'it does not move for him');
       game.dungeonPress('r8:P1', true); t.frames(2); const down = st().plates['r8:P1']; game.dungeonPress('r8:P1', null); t.frames(2);
       t.eq([down, st().plates['r8:P1'], seen.filter((q) => q.startsWith('r8:P1')).join()].join(' '), 'true false r8:P1:true,r8:P1:false', 'its boss can press it, and lets it up');
-      // the last of it with the sword (his 44 HP are rollo.js's), his three lines, and the door he opens
-      b.hp = 1; b.sulks = 3;
+      // the last of it with the sword while he lies dizzy (his armour and his 44 HP are rollo.js's), his three lines, and the door he opens
+      b.hp = 1; b.sulks = 3; b.openFor('stunned', 60);
       for (let k = 0; k < 12 && !b.dying; k++) { until(t, () => { D.look(Math.atan2(b.pos.x - p.x, b.pos.z - p.z), -0.1); D.move(0, b.dist() > 2.3 ? 1 : 0); return b.dying || b.dist() < 2.4; }, 240); D.move(0, 0); await swing(t); }
       t.ok(b.dying && S.dungeons[ID].open['r8:D1'] !== true, 'the last hit; the far door waits for his word');
       const said = [];

@@ -1,9 +1,10 @@
 // Miso's shop stock rules (js/data.js `shop`, PLUSHIES) and her plushie lines. Run with `bun test`.
-import { expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { BOSSES, CFG, MISO_THORN, PLUSHIES, SHOP, shop } from '../js/data.js';
 import { THORNS, gateFlag } from '../js/gates.js';
 import { freshState } from '../js/save.js';
 import { talkLines } from '../js/dialogue.js';
+import '../js/cond.js';   // (hands data.js the condition test a row's `when` runs through)
 
 const save = (patch = {}) => ({ ...freshState(CFG.seed), ...patch });
 const ALL = { woods: true, shores: true, peaks: true };
@@ -116,4 +117,35 @@ test("Miso's dialogue follows the shop (talkLines): plain until the shop is boug
   expect(states[0]).toContain('80 gems');
   expect(states[3]).toContain('All three');
   expect(say(boughtOut())).toContain(MISO_THORN.text);                             // the Shiny Sword, a ring still uncut (S-013)
+});
+
+// Sir Rollo's row (S-061b), with every boss def registered as the game has them (js/boss/defs.js reads window and location)
+describe('Sir Rollo\'s plushie', () => {
+  const KEY = 'under_roots:rollo', NAMES = ['window', 'location'];
+  let before = [];
+  beforeAll(async () => {
+    before = NAMES.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
+    if (!globalThis.location) globalThis.location = { search: '' };
+    if (!globalThis.window) globalThis.window = {};
+    await import('../js/boss/defs.js');
+  });
+  afterAll(() => { for (const [n, d] of before) { if (d) Object.defineProperty(globalThis, n, d); else delete globalThis[n]; } });
+  const row = (S) => shop.items(S).find((it) => it.key === KEY);
+
+  test('in stock once he is calmed and the shop is bought out, after the guardians\', and not before either', () => {
+    expect(row(save({ bosses: { ...ALL, [KEY]: true } }))).toBeUndefined();                          // not bought out
+    expect(row(boughtOut({ bosses: ALL }))).toBeUndefined();                                         // not calmed
+    expect(row(boughtOut({ bosses: ALL, flags: { wennaAwake: true } }))).toBeUndefined();
+    expect(ids(boughtOut({ bosses: { ...ALL, [KEY]: true } }))).toEqual([...BASE, 'plush_woods', 'plush_shores', 'plush_peaks', 'plush:' + KEY]);
+    expect(row(boughtOut({ bosses: { [KEY]: true } }))).toMatchObject({ name: 'Sir Rollo plushie', price: 100, boss: KEY, desc: 'Rolls off the shelf if you look away. Stitched by Miso.' });
+  });
+  test('100 gems, once; it counts as a plushie, not among Miso\'s three guardians', () => {
+    const S = boughtOut({ bosses: { ...ALL, [KEY]: true }, coins: 99 }), it = row(S);
+    expect(shop.check(it, S)).toBe('poor');
+    S.coins = 130;
+    expect(shop.check(it, S)).toBe('ok');
+    S.coins -= it.price; S.plushies = { ...S.plushies, [it.key]: true };   // interact.js buy
+    expect(S.plushies).toEqual({ [KEY]: true });
+    expect([shop.check(it, S), shop.plushies(S), shop.guardianPlushies(S)]).toEqual(['sold', 1, 0]);
+  });
 });

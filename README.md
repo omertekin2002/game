@@ -280,7 +280,8 @@ then T raises and lowers it (or `lantern(true)` / `lantern(false)`), and `dungeo
 `dungeon.species('dimling')` before entering makes its wave a Dimling, which only light makes solid (`null` puts the map's own
 species back).
 Sir Rollo waits in Under the Roots: `G.debug.realm('under_roots')`, `dungeon.open('r7:B1')`, `dungeon.warp('r8')`; in the fight
-`G.debug.actors.boss('roll')`, `('pebbles')` or `('sulk')` picks his next move, and `G.debug.killBoss()` ends it.
+`G.debug.actors.boss('roll')`, `('pebbles')` or `('sulk')` picks his next move, and `G.debug.killBoss()` ends it. Leave the dungeon after his
+handover and come back, and he naps: Use wakes him for his rematch.
 `G.debug.realm('sandbox_cottage')` goes inside the test cottage (a home interior); its door is the house front in
 `G.debug.realm('sandbox', 'cottage')`. `G.debug.flags.set('wennaAwake', true)` shows the root door on the Great
 Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it); `G.debug.realm('nook')` goes straight into Pip's Nook;
@@ -300,7 +301,7 @@ await G.debug.test.list()           // suite names, test counts, which are heavy
 `'all'` runs `smoke`, `look`, `feel-basic`, `save-migrate`, `wp1` … `wp9`, `act1`, `story`, `journal`, `realm`, `species`, `bosses`,
 `tools`, `dungeons` and `act-home`. Heavy /
 opt-in suites run only by name: `journal-layout`, `wp1-heavy`, `wp2-heavy`, `wp3-heavy`, `wp4-matrix`, `wp5-heavy`,
-`wp6-heavy`, `wp7-hitch` (first thing in a fresh page), `wp7-sweep`, `wp8-perf`, `wp9-heavy`, `bosses-perf`; the GPU
+`wp6-heavy`, `wp7-hitch` (first thing in a fresh page), `wp7-sweep`, `wp8-perf`, `wp9-heavy`, `bosses-perf`, `bosses-heavy` (Sir Rollo's balance: 50 fights by bots); the GPU
 ones are meant for a 1920×1080 window. The tests restore your save and settings when they finish. A few timing checks
 (`wp7-hitch`, the viewmodel GPU time) can fail on a busy machine; rerun them on an idle one. A perf checkpoint runs them
 headless on the machine's GPU: `INPAGE_GPU=1 INPAGE_VIEWPORT=1920x1080 INPAGE_JSON=1 node tests/inpage.mjs wp7-sweep`

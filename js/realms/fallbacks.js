@@ -39,7 +39,7 @@ export const FALLBACKS = {
   // ---------------------------------------------------------------- sprites
   'sprites.bat': MESH,
   'sprites.bee': MESH,
-  'sprites.boss_crab': 'F-none',               // the plushie's shop row and the boss banner show no picture
+  'sprites.boss_crab': 'F-none',               // the boss banner shows no picture, the plushie's shop row a ♡ (js/ui.js renderShop)
   'sprites.boss_frost': 'F-none',              // as boss_crab
   'sprites.boss_shroom': 'F-glyph:♡',          // the completion tracker's Plushies row (js/completion.js)
   'sprites.coin': 'F-canvas:gem SVG (js/ui.js gemFb)',

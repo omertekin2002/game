@@ -9,6 +9,10 @@
 //             walls, into a pit-plate), and an arrow on the floor shows where the next hit sends him, gold when that is a plate. In a
 //             plate the roots close round him and he pops out dizzy for much longer. Left alone he uncurls and goes on. A sulk never
 //             begins beside a plate, nor straight after one: he makes a move first, and trundles off it (SULK_GAP).
+// S-061b: his plushie at Miso's and his rematch (Wake, where he naps) are data, like any boss's (rules.js): the rematch is this fight with
+// 55 HP and its second half from 75 % on. js/debug/tests/rollo-bots.js plays both and holds them to the bible's balance.
+// guard     (S-061b) while he walks and while he rolls his armour is shut: the sword clinks off. Rearing up, getting his breath back or
+//             dizzy he is open. So whoever only swings at him gets nowhere, and whoever waits for the bonk loses nothing by it.
 // State names: walk, rollWind, roll, stunned (dizzy), pebbleWind, pebbleFall, recover, sulk, plated. The numbers are the def's.
 import { Vector3 } from 'three';
 import { G, sfx } from '../core.js';
@@ -33,6 +37,7 @@ export const ROLLO = {
     { below: 0.5, table: [['roll', 40], ['pebbles', 30]] },
   ],
   sulkAt: [0.75, 0.5, 0.25],
+  guard: ['walk', 'rollWind', 'roll'],
   moves: {
     // lock: the stripe stops turning this long before he goes. open: dizzy from the bonk
     roll: { telegraph: 'stripe', wind: 0.8, lock: 0.4, speed: 8, act: 'toWall', open: 1.2, dmg: 1, threats: 1 },
@@ -44,7 +49,10 @@ export const ROLLO = {
   handover: { lines: ['home.handover.rollo.1', 'home.handover.rollo.2', 'home.handover.rollo.3'], title: 'Nobody Said Stop',
     reward: { open: 'r8:D1', flag: 'rolloCalm' }, sit: 'dizzy' },
   after: { anchor: 'rollo', talk: ['home.npc.rollo.after.1'] },
-  bestiary: { card: 'card_boss_rollo', lore: 'best.rollo.hoot', tip: 'best.rollo.clover', from: 'wennaAwake' },
+  bestiary: { card: 'card_boss_rollo', lore: 'best.rollo.hoot', tip: 'best.rollo.clover' },
+  from: 'wennaAwake',
+  plushie: { key: 'under_roots:rollo', name: 'Sir Rollo plushie', price: 100, icon: 'card_boss_rollo', desc: text('home.npc.miso.plush.rollo.desc'), got: text('home.npc.miso.plush.rollo.got'), when: 'boss:under_roots:rollo' },
+  rematch: { hpK: 1.25, enrage: 0.75, gems: 60, verb: 'Wake' },
 };
 const M = ROLLO.moves;
 
@@ -372,9 +380,10 @@ export default {
       });
     }
   },
-  /** the sword on the ball: it rolls; nothing on him while the roots hold him; the common rule otherwise */
+  /** the sword on the ball: it rolls; nothing on him while the roots hold him; the common rule otherwise (on his guard: a clink) */
   onHit(b, h) {
     if (b.state === 'plated') return null;
+    if (ROLLO.guard.includes(b.state)) hint('rollo-armour', text('home.rollo.hint.armour'));
     if (b.state !== 'sulk') return undefined;
     const S = M.sulk, yaw = h.yaw ?? Math.atan2(b.pos.x - h.fx, b.pos.z - h.fz), path = knockPath(b.arena, b.pos.x, b.pos.z, yaw, h.kind === 'C' ? S.knockC : S.knock, ROLLO_BALL, PLATE_R);
     b.knock = { ...path, t: 0, d: 0 };
@@ -388,7 +397,7 @@ export default {
   clear(b) {
     if (b.state === 'sulk' && !b.sunk) hintReset('rollo-sulk');   // (he has not seen yet what to do: the next sulk says it again)
     b.lined = false;
-    if (b.dying) for (const k of ['roll', 'pebbles', 'sulk', 'plate']) hintDone('rollo-' + k);
+    if (b.dying) for (const k of ['armour', 'roll', 'pebbles', 'sulk', 'plate']) hintDone('rollo-' + k);
     for (const q of b.marks || []) G.fx.ground.remove(q.zone);
     for (const r of b.rings || []) G.fx.ground.remove(r);
     if (b.arrow) G.fx.ground.remove(b.arrow);

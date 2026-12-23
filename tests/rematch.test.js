@@ -1,8 +1,9 @@
 // Guardian rematches after the bloom: the pure rules in js/data.js (REMATCH, rematch) and the villager lines that point
 // at them. The fight itself runs in the browser (js/fight.js; tests/playthrough.mjs and the wp5 in-page suites). Run with
 // `bun test`.
-import { expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { BOSSES, CFG, SEED_ORDER, rematch } from '../js/data.js';
+import { completion } from '../js/completion.js';
 import { talkLines } from '../js/dialogue.js';
 import { freshState } from '../js/save.js';
 
@@ -77,4 +78,43 @@ test('the rematch state reaches dialogue through talkLines: Shellby names the ar
   expect(say('clover')).not.toBe(say('clover', { shores: true }));
   const before = { ...freshState(CFG.seed), bosses: { woods: true, shores: true, peaks: true } };
   for (const id of ['shellby', 'hoot', 'digby', 'clover']) expect((talkLines(id, before) || []).join(' ').toLowerCase()).not.toContain('rematch');
+});
+
+// Sir Rollo's (S-061b), with every boss def registered as the game has them (js/boss/defs.js reads window and location)
+describe('Sir Rollo\'s rematch', () => {
+  const KEY = 'under_roots:rollo', NAMES = ['window', 'location'];
+  let before = [], startHp, DEF;
+  beforeAll(async () => {
+    before = NAMES.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
+    if (!globalThis.location) globalThis.location = { search: '' };
+    if (!globalThis.window) globalThis.window = {};
+    const defs = await import('../js/boss/defs.js');
+    startHp = defs.startHp; DEF = defs.BOSS_DEFS[KEY];
+  });
+  afterAll(() => { for (const [n, d] of before) { if (d) Object.defineProperty(globalThis, n, d); else delete globalThis[n]; } });
+
+  test('55 HP; from his nap on, before the bloom or after it', () => {
+    expect([rematch.hp(KEY), startHp(DEF, {}, true), startHp(DEF, {})]).toEqual([55, 55, 44]);
+    const S = { ...freshState(CFG.seed), bosses: { [KEY]: true } };
+    expect(rematch.available(S, KEY)).toBe(false);
+    S.flags['nap:' + KEY] = true;
+    expect(rematch.available(S, KEY)).toBe(true);
+    expect(rematch.available({ ...S, ending: true }, KEY)).toBe(true);
+    expect(rematch.available({ ...S, bosses: {} }, KEY)).toBe(false);
+  });
+  test('60 gems for the first win, once; the guardians\' three stay three', () => {
+    const S = bloomed();
+    S.coins = 5; S.bosses[KEY] = true;
+    expect([rematch.win(S, KEY), S.coins, rematch.win(S, KEY), S.coins]).toEqual([60, 65, 0, 65]);
+    expect(S.rematches).toEqual({ [KEY]: true });
+    expect([rematch.count(S), rematch.guardians(S)]).toEqual([1, 0]);
+  });
+  test('hidden until Wenna wakes: a finished save is not short of a plushie or a rematch it has never heard of', () => {
+    const S = bloomed(), full = Object.fromEntries(IDS.map((id) => [id, true]));
+    S.plushies = { ...full }; S.rematches = { ...full };
+    const totals = () => { const c = completion({ chests: [] }, S); return [c.plushies.total, c.rematches.total]; };
+    expect(totals()).toEqual([3, 3]);
+    S.flags.wennaAwake = true;
+    expect(totals()).toEqual([4, 4]);
+  });
 });

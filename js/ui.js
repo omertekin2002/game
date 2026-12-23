@@ -943,10 +943,10 @@ export class UI {
     sh.sel = Math.min(Math.max(0, sh.sel), items.length - 1);
     const hint = dev === 'touch' ? 'Tap an item to buy it' : dev === 'pad' ? '↑↓ choose · {ok} buy · {back} leave' : '↑↓ choose · {interact} or click to buy · {pause} leave';
     this.shopEl.innerHTML = `<div class="shead"><h2>${img('npc_cat')}<span>Miso's Shop</span></h2><div class="counter wallet">${cimg('coin', gemFb)}<b>${S.coins}</b></div></div>
-      <div class="items${items.length > 3 ? ' many' : ''}">${items.map((it, i) => {
+      <div class="items${items.length > 3 ? ' many' : ''}${items.length > 6 ? ' more' : ''}">${items.map((it, i) => {
         const st = shop.state(it, S);
         const pr = st === 'sold' ? 'SOLD OUT' : st === 'full' ? 'FULL' : `${cimg('coin', gemFb)}${it.price}`;
-        return `<div class="shop-item ${i === sh.sel ? 'sel' : ''} ${st !== 'ok' ? 'out' : ''} ${st === 'ok' && S.coins < it.price ? 'poor' : ''}" data-i="${i}">${img(it.icon)}<div class="info"><div class="nm">${esc(it.name)}</div><div class="ds">${esc(it.desc)}</div></div><div class="pr">${pr}</div></div>`;
+        return `<div class="shop-item ${i === sh.sel ? 'sel' : ''} ${st !== 'ok' ? 'out' : ''} ${st === 'ok' && S.coins < it.price ? 'poor' : ''}" data-i="${i}">${img(it.icon) || (it.key ? iconHtml(it.icon, '♡', 'sico') : '')}<div class="info"><div class="nm">${esc(it.name)}</div><div class="ds">${esc(it.desc)}</div></div><div class="pr">${pr}</div></div>`;
       }).join('')}</div><div class="sfoot"><div class="msg">${esc(fmtKeys(sh.msg))}</div><div class="hint">${fmtKeys(hint, { html: true })}</div>
       <button class="btn sm" data-leave>Bye, Miso!</button></div>`;
     this.shopEl.querySelectorAll('.shop-item').forEach((e) => {
@@ -1180,7 +1180,7 @@ export class UI {
       $('.lag', this.bossbar).style.transform = `scaleX(${kk})`;
     }
     // "Now!": WP5's free-hit window (boss.opening: stunned, or recovering after a big attack), as the world's gold pulse
-    const en = !!boss.enraged, now = !!boss.opening || boss.state === 'stunned';
+    const en = !!boss.enraged, now = !boss.dying && (!!boss.opening || boss.state === 'stunned');
     if (this.bossEn !== en) { this.bossEn = en; this.bossbar.classList.toggle('enraged', en); }
     if (this.bossNow !== now) { this.bossNow = now; this.bossbar.classList.toggle('vuln', now); }
   }

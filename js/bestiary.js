@@ -7,7 +7,7 @@
 //  entries(S): the enemies in ENEMY order, leaving out the debug test species (realm 'debug', js/ai/test-species.js), then
 //    the bosses in BOSS_DEFS order that have a `bestiary` page (js/boss/defs.js), each
 //    { key, kind: 'enemy' | 'boss', name, card, lands: [realm], hoot, clover }: card a ui manifest key, hoot and clover
-//    text ids (js/text/en/best.js). S-058: a creature whose ENEMY entry (S-061a: a boss whose `bestiary`) names `from`, a story flag, has no page in save S
+//    text ids (js/text/en/best.js). S-058: a creature whose ENEMY entry (a boss whose def, S-061b) names `from`, a story flag, has no page in save S
 //    until that flag is set or Pip has seen it (a "???" nobody can fill yet would only puzzle); without S, all of them.
 import { ENEMY } from './data.js';
 import { BOSS_DEFS } from './boss/rules.js';
@@ -28,7 +28,7 @@ export function entries(S = null) {
   }
   for (const [key, d] of Object.entries(BOSS_DEFS)) {
     const b = d && d.bestiary;
-    if (!b || !told(S, b.from, key)) continue;
+    if (!b || !told(S, d.from, key)) continue;
     out.push({ key, kind: 'boss', name: d.name, card: b.card, lands: [d.realm], hoot: b.lore || null, clover: b.tip || null });
   }
   return out;
