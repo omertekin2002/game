@@ -508,10 +508,9 @@ export class LagoonWorld extends RealmWorld {
     }
     for (const p of this.pilings()) put('kit_jetty_post', p.x, p.z, { y: DECK_H, solid: false, rot: R.range(0, TAU) });
 
-    // ground nothing is scattered on: the paths, 2 m round the decks, the reserved discs, the sightlines, the ramps, the Tube, the pools
+    // ground nothing is scattered on: the paths, 2 m round the decks, the reserved discs (to the very spot: free()), the sightlines, the ramps, the Tube, the pools
     const bare = bareMask(this), S = L.steps, tb = L.tube;
     for (const b of this.bridges) bare.strip(b.ax, b.az, b.bx, b.bz, b.w / 2 + 1.9);
-    for (const c of this.reserved) bare.disc(c.x, c.z, c.r - 0.6);
     for (const p of this.tidePools) bare.disc(p.x, p.z, p.r + 1);
     const crowns = bareMask(this);   // (a palm keeps its whole crown out of a sightline)
     for (const l of lines) { bare.strip(l.x, l.z, l.tx, l.tz, L.sight + 0.75); crowns.strip(l.x, l.z, l.tx, l.tz, L.sight + 3); }   // (a cell's middle: what stands in it is within 0.71 m)
@@ -519,7 +518,7 @@ export class LagoonWorld extends RealmWorld {
     bare.strip(tb.x, tb.z, tb.bx, tb.bz, 9);
     const coast = (x, z) => Math.min(this.sampleA(this.dS, x, z), this.sampleA(this.dL, x, z));   // metres from the nearest water's edge
     const free = (q) => {
-      if (q.h <= 0.1 || bare.at(q.i) || this.pathDAt(q.x, q.z) < 2.4 || this.dark[q.i]) return false;
+      if (q.h <= 0.1 || bare.at(q.i) || this.pathDAt(q.x, q.z) < 2.4 || this.dark[q.i] || this.reserved.some((c) => len2(q.x - c.x, q.z - c.z) < c.r)) return false;
       q.shore = coast(q.x, q.z);
       return true;
     };
@@ -528,10 +527,13 @@ export class LagoonWorld extends RealmWorld {
     const A = this.splatA, B = this.splatB, k4 = (q) => this.splatK(q.x, q.z) * 4, sea = (q) => this.sampleA(this.dS, q.x, q.z);
     const green = (q) => { const k = k4(q); return A[k] + A[k + 1] + A[k + 2]; }, rock = (q) => B[k4(q) + 2], pale = (q) => B[k4(q)];
     const reef = (q) => (this.regionAt(q.x, q.z) === 0 ? q.shore < 14 : sea(q) < 66);   // round the lagoon, or on the terraces
+    // how far the ground falls away under the edge of a stone of size q.s: it is set deeper by most of that, or its downhill side would hang in the air;
+    // where it would be too far (a steep bank, the lip of a terrace) no stone lies
+    const falls = (q) => { let lo = q.h; for (let k = 0; k < 12; k++) lo = Math.min(lo, this.hAt(q.x + Math.sin((k / 12) * TAU) * 0.75 * q.s, q.z + Math.cos((k / 12) * TAU) * 0.75 * q.s)); return q.h - lo; };
     const solid = (type, r, gap, o) => ({ type, r, gap, ...o }), size = (type, o) => ({ collider: KIT[type], ...o });
     const kinds = {
       palm: solid('tree_palm', 0.42, 2.2, { s: [0.9, 1.25], clump: 26, ok: (q) => q.slope < 0.5 && q.h > 0.75 && q.shore > 2.5 && !crowns.at(q.i), more: (q, r) => ({ extra: { stretch: r.range(0.85, 1.3) } }) }),
-      rock: solid('rock', 0.55, 1.1, { s: [0.8, 1.8], clump: 14, ok: (q) => q.slope < 0.6 && q.h > 0.5 }),
+      rock: solid('rock', 0.55, 1.1, { s: [0.8, 1.8], clump: 14, ok: (q) => q.slope < 0.6 && q.h > 0.5 && (!q.s || falls(q) < 0.4 * q.s), more: (q) => ({ y: q.h - 0.85 * falls(q) }) }),
       shrub: solid('duskwick_coral_shrub', 0.46, 0.25, { s: [0.6, 1.4], clump: 11, ok: (q) => q.slope < 0.6 && q.h > 0.35 && q.shore > 1.5 && reef(q), more: (q, r) => size('duskwick_coral_shrub', { extra: { tint: r.pick(CORAL_TINTS) } }) }),
       fan: solid('duskwick_coral_small', 0.36, 0.25, { s: [0.75, 1.2], clump: 11, ok: (q) => q.slope < 0.5 && q.h > 0.35 && q.shore > 1 && reef(q), more: (q, r) => size('duskwick_coral_small', { extra: { tint: r.pick(CORAL_TINTS) } }) }),
       bush: solid('bush', 0.62, 0.6, { s: [0.8, 1.25], clump: 16, ok: (q) => q.slope < 0.6 && q.h > 1 && q.shore > 7 && rock(q) < 0.4, more: () => ({ extra: { cuttable: true } }) }),

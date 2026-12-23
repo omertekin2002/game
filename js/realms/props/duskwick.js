@@ -86,13 +86,14 @@ function coralSmall() {
 }
 
 // ---------------------------------------------------------------- what lies about
-/** a bleached log, 3 m long at scale 1 (2-4 m; ≤ 120 triangles), along x: a slow bend, broken stubs, grey grain */
+/** a bleached log, 3 m long at scale 1 (2-4 m; ≤ 120 triangles), along x: a slow bend, broken stubs, grey grain. Its top is level to a few centimetres and
+ *  its bend slight, since Pip walks along it on the one box in SOLID */
 function driftwood() {
   const b = new GB();
   const wood = (x, y, z, nx, ny) => mix(mix(D.drift, 0x7f6f5c, 0.8), mix(D.drift, 0xe6d8bf, 0.5), 0.36 + 0.36 * ny + 0.2 * Math.sin(x * 3.1 + z * 9) + (Math.abs(x) > 1.4 ? 0.3 : 0));
-  b.add(limb([[-1.5, 0.12, 0.12], [-0.8, 0.17, 0.02], [0, 0.17, -0.07], [0.8, 0.16, -0.03], [1.5, 0.24, 0.13]], [0.15, 0.2, 0.21, 0.17, 0.1], 7, { wob: 0.07, ref: [0, 0, 1] }), 0, { colorFn: wood });
+  b.add(limb([[-1.5, 0.17, 0.06], [-0.8, 0.17, 0.01], [0, 0.17, -0.04], [0.8, 0.18, -0.01], [1.5, 0.24, 0.07]], [0.15, 0.2, 0.21, 0.17, 0.1], 7, { wob: 0.07, ref: [0, 0, 1] }), 0, { colorFn: wood });
   b.add(limb([[-0.75, 0.24, 0.02], [-0.98, 0.52, 0.12]], [0.075, 0.04], 4, { open: true }), 0, { colorFn: wood });
-  b.add(limb([[0.45, 0.17, -0.12], [0.7, 0.24, -0.5]], [0.07, 0.035], 4, { open: true }), 0, { colorFn: wood });
+  b.add(limb([[0.45, 0.17, -0.09], [0.7, 0.24, -0.47]], [0.07, 0.035], 4, { open: true }), 0, { colorFn: wood });
   b.add(limb([[1.05, 0.2, 0.05], [1.32, 0.5, 0.0]], [0.055, 0.03], 4, { open: true }), 0, { colorFn: wood });
   return b.build();
 }

@@ -14,7 +14,8 @@
 //   its cards        S-085: the loading card, the painted map lying on the land under the markers (each with its stand-in under ?noassets); while the
 //                     card's painting is on its way home's backdrop, and a map that did not come once is asked for again
 //   what grows there S-084a: the palms, coral, stones and tufts drawn in the land's colours (the painted tufts, or their stand-ins), nothing
-//                     compiled at first sight; what stops Pip, what he hops on to, what the sword cuts; into every hot pool by its way in
+//                     compiled at first sight; what stops Pip, what he hops on to, what the sword cuts; along a log from end to end; into every
+//                     hot pool by its way in; a painted model in one of the land's slots drawn in place of the code's
 //   the Tower        S-084b: its door's knock and line, the outer stair with the stick to the window ledge and down again in both cameras, its ropes, no camera
 //                     under the boards, nothing offered through a floor
 //   the lanterns     S-084b: one in three burning by night, all of them once the beacon does, none by day
@@ -26,8 +27,8 @@ import { EV } from '../../events.js';
 import { fogOf } from '../../realms/palettes.js';
 import { REALMS } from '../../realms/index.js';
 import { LAGOON, ONCE, TOWN, sightlines } from '../../realms/recipes/lagoon.js';
-import { RIM } from '../../realms/props/duskwick.js';
-import { propModel } from '../../props.js';
+import { DUSK, RIM, SOLID } from '../../realms/props/duskwick.js';
+import { installPropModels } from '../../props.js';
 import { DRAWN_KEYS } from '../../realms/air-cards.js';
 import { layersState } from '../../terrain.js';
 import { iconImg, iconReady } from '../../hud/icons.js';
@@ -496,8 +497,17 @@ export default function register(suite) {
       if (!W) return;
       const sc = game.scenery, gl = game.renderer.getContext(), M = window.ASSET_MANIFEST.billboards, layer = (type) => sc.layers.find((L) => L.type === type);
       t.eq(sc.layers.map((L) => L.type).sort().join(' '), W.scatterTypes.filter((q) => q !== 'duskwick_moth_lantern').concat(ONCE).sort().join(' '), 'a layer for each of its instanced types (the lanterns are a mesh of their own) and each landmark that stands but once');
-      const skinned = (type) => layer(type).m0.geometry.attributes.color.array.length > 0 && propModel(type, 'duskwick').geo !== propModel(type).geo;
-      t.ok(['tree_palm', 'rock', 'boulder', 'bush'].every(skinned), 'the shipped palms, rocks and bushes have a model of their own here');
+      // the shipped palms, rocks and bushes, in the colours of what is drawn, near and (the palm's proxy) far off
+      const mean = (g, keep = () => true) => { const c = g.attributes.color, a = [0, 0, 0]; let n = 0; for (let i = 0; i < c.count; i++) { const v = [c.getX(i), c.getY(i), c.getZ(i)]; if (keep(v)) { v.forEach((q, k) => { a[k] += q; }); n++; } } return n ? a.map((q) => q / n) : [9, 9, 9]; };
+      const like = (a, hex, tol) => new t.THREE.Color(hex).toArray().every((v, k) => Math.abs(v - a[k]) < tol), bark = (v) => v[0] > v[1] * 1.2, seenIn = {};
+      for (const [far, m] of [['near', layer('tree_palm').m0], ['far', layer('tree_palm').m1]]) {
+        const w = mean(m.geometry, bark), l = mean(m.geometry, (v) => !bark(v)); seenIn[far] = [w, l].map((a) => a.map((v) => +v.toFixed(3)));
+        t.ok(like(w, DUSK.trunk, 0.09) && like(l, DUSK.leaf, 0.15), `the palm ${far}: brown trunk, teal leaves`, seenIn[far]);
+      }
+      for (const type of ['rock', 'boulder']) t.ok(like(mean(layer(type).m0.geometry), DUSK.basalt, 0.08), `the ${type} is basalt`, mean(layer(type).m0.geometry));
+      const petals = (g) => { const c = g.attributes.color; let n = 0; for (let i = 0; i < c.count; i++) if (c.getX(i) > 0.9 && c.getY(i) < 0.62 && c.getZ(i) > 0.15) n++; return n; };
+      t.ok(petals(layer('bush').m0.geometry) > 40, 'coral blossoms on the bush', petals(layer('bush').m0.geometry));
+      t.note('the palm\'s colours', seenIn);
       const own = !!M.duskwick_card_palmfrond;
       for (const type of ['grass', 'flowers']) {
         const m = layer(type).m0;
@@ -570,13 +580,28 @@ export default function register(suite) {
         put(t, x, z, fx, fz);
         D.look(Math.atan2(fx - x, fz - z), 0);
         let on = null;
-        // (a held hop: a tap is too low for the higher stones; over its middle he lets go of the stick, or a hop carries him right across)
-        for (let i = 0; i < 160 && !on; i++) { const far = Math.hypot(fx - p.x, fz - p.z) > 0.25; if (far) D.look(Math.atan2(fx - p.x, fz - p.z), 0); D.move(0, far ? 1 : 0); if (i % 50 === 4) t.hold('jump'); if (i % 50 === 12) t.release('jump'); t.frames(1); const st = game.player.grounded && W.standTop(p.x, p.z, p.y); if (st && st.c.prop === q && Math.abs(p.y - st.y) < 0.06) on = st.y; }
+        // (a held hop: a tap is too low for the higher stones; he eases off the stick as he nears its middle, or a hop carries him right across)
+        for (let i = 0; i < 160 && !on; i++) { const far = Math.hypot(fx - p.x, fz - p.z); if (far > 0.05) D.look(Math.atan2(fx - p.x, fz - p.z), 0); D.move(0, far > 0.05 ? Math.min(1, 0.7 * far) : 0); if (i % 50 === 4) t.hold('jump'); if (i % 50 === 12) t.release('jump'); t.frames(1); const st = game.player.grounded && W.standTop(p.x, p.z, p.y); if (st && st.c.prop === q && Math.abs(p.y - st.y) < 0.06) on = st.y; }
         t.release('jump'); D.move(0, 0); t.frames(4);
         t.ok(on !== null && on > W.hAt(q.x, q.z) + 0.12, `${name}: on top of it`, { on, at: p.toArray(), ground: W.hAt(q.x, q.z) });
       };
       const log = of('duskwick_driftwood').find((a) => alone(a, 2.6)), lx = Math.sin(log.rot), lz = Math.cos(log.rot);
+      // near its one end, along it to the other and off that; then at its middle, and off its side: the wood holds him up all the way, the air beside it does not
+      const C = W.colliders.find((c) => c.prop === log), ax = Math.cos(log.rot), az = -Math.sin(log.rot), end = SOLID.duskwick_driftwood.hx * log.s, u = () => (p.x - log.x) * ax + (p.z - log.z) * az, on = () => game.player.standOn === C;
+      hopOn(log, log.x + ax * 0.8 * end + lx * 1.5, log.z + az * 0.8 * end + lz * 1.5, log.x + ax * 0.8 * end, log.z + az * 0.8 * end, 'a log, near its end');
+      const go = (x, z, k) => { D.look(Math.atan2(x - p.x, z - p.z), 0); D.move(0, k); t.frames(1); };
+      let n = 0;
+      for (; n < 240 && on() && u() > -0.95 * end; n++) go(log.x - ax * (end + 1), log.z - az * (end + 1), 0.6);
+      t.ok(on() && u() <= -0.95 * end, 'and along it to the other end', { frames: n, along: u() / end, at: p.toArray() });
+      for (n = 0; n < 90 && on(); n++) go(log.x - ax * (end + 2), log.z - az * (end + 2), 0.6);
+      t.frames(30);
+      t.ok(u() < -end && !on() && game.player.grounded && Math.abs(p.y - W.hAt(p.x, p.z)) < 0.02, 'off its end he is back on the ground', { along: u() / end, at: p.toArray() });
+      D.move(0, 0);
       hopOn(log, log.x + lx * 1.5, log.z + lz * 1.5, log.x, log.z, 'a log');
+      let beside = -9;
+      for (n = 0; n < 90 && on(); n++) { beside = Math.max(beside, W.colliderDist(C, p.x, p.z)); go(p.x + lx, p.z + lz, 0.4); }
+      D.move(0, 0); t.frames(30);
+      t.ok(!on() && beside < 0.2 && Math.abs(p.y - W.hAt(p.x, p.z)) < 0.02, `nothing holds him up beside it (${beside.toFixed(2)} m from the wood)`, p.toArray());
       // the hot pools: in by the way in, a soak, out again; and on to the stones from outside
       for (const q of of('duskwick_hot_pool_rim')) {
         const d = RIM.r * q.s, ox = Math.sin(q.rot), oz = Math.cos(q.rot);
@@ -771,6 +796,21 @@ export default function register(suite) {
       t.ok(Math.abs(a.textures - b.textures) <= 2, `textures ${b.textures} vs ${a.textures}`);
       t.eq(b.children, a.children, 'as many scene children');
       t.eq(errsOf(game), e0, 'no module error');
+    }],
+
+    ['a painted model in one of the land\'s slots (S-084a) is what the scene draws, from the next visit on', async (t) => {
+      const { game } = t, slot = 'duskwick_coconut_pile', had = Assets.gltf[slot], g = new t.THREE.BoxGeometry(0.6, 0.6, 0.6), n = g.attributes.position.count;
+      for (const [k, size] of [['color', 3], ['_glow', 1], ['_ink', 1]]) g.setAttribute(k, new t.THREE.BufferAttribute(new Float32Array(n * size).fill(1), size));
+      const mesh = new t.THREE.Mesh(g), scene = new t.THREE.Group(), tris = () => game.scenery.layers.find((L) => L.type === slot).m0.geometry.index.count / 3;
+      mesh.name = slot; scene.add(mesh);
+      try {
+        Assets.gltf[slot] = { scene };   // (as if its file were in the land's bundle)
+        if (await enter(t)) t.eq(tris(), 12, 'the stand-in\'s twelve triangles');
+      } finally {
+        if (had) Assets.gltf[slot] = had; else delete Assets.gltf[slot];
+        installPropModels(Assets.gltf);
+        g.dispose();
+      }
     }],
   ], { desc: 'Duskwick (S-083): the jetty, every region on foot with its card, the stilt town and its rails, the way under its boardwalks, the ramps, the caves, the Vault Stair, its colours in shared files, no leaks; its paintings, its sound and its cards (S-085); what grows there (S-084a); the Tower and its stair, the lanterns, the landmarks (S-084b)', prepare: { view: 'fp', god: true, freeze: true, time: 12 } });
 }

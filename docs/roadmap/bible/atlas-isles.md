@@ -2420,9 +2420,13 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     - The Lamp Hooks follow the top terrace's lip, from (133, 19) to (130, 60), and leave a gap where the Old Fan stands: the line given above ends
       on the riser below. The coconut pile of Tower Head is at (77, −126.5), up off the slope.
     - The way through the Coco Grove (31, P2b) crosses its ring: the palms it meets step up to 2.4 m aside.
-    - The ring round a hot pool has twelve stones and a gap toward the nearest path; Pip can hop on to a stone or a log.
+    - The ring round a hot pool has twelve stones and a gap toward the nearest path; Pip can hop on to a stone or a log. A log holds him up from end
+      to end and no further than 0.15 m beside the wood, so it is nearly straight and level on top.
+    - A rock on a slope is set deeper by most of what the ground falls away under it, so that no underside hangs in the air, and none lies on a steep bank or
+      a terrace's lip. Nothing scattered stands inside a reserved disc, not even at its edge.
     - The bench at the hot pools and the entry of Ember Sands look at the tallest Chimney.
-    - `kit_jetty_post` stands on the jetty and the bazaar pier, every other of their rail posts (about 4 m); the boardwalks keep the thin ones.
+    - `kit_jetty_post` stands on the jetty and the bazaar pier, every other of their rail posts (about 4 m); the boardwalks keep the thin ones. Its turn of rope is
+      closed at the top, since the camera looks down on it, and has the kit's rope tone `#c9b48a`, as the rails have, not the step's `#e8dcc0`, which showed white.
 35. **Duskwick's landmarks, as built** (2026-12-23, S-084b; R40 of the M09-M12 step file gives the stair):
     - The Tower's flights lie over each other, as R40 has them. The engine learned that (high decks, ARCHITECTURE 9a.8); the walk grid still knows only the ground, so a
       find that belongs on the ledge or the stair carries its own height (`W.sites.towerLedge.y`, `towerF4.y`).

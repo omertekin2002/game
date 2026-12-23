@@ -115,9 +115,11 @@ const FENCE_FIT = { off: 0.045, hx: 0.15, end: 0.04 };            // pickets on 
 // rails: boxes from `end` m in from each deck end (arch §7.2 / feel §4.6 keep the mouths open), the end posts as circles
 const RAIL_FIT = { off: 0.08, hx: 0.11, seg: 3.0, below: 0.6, above: 0.92, end: 0.35, post: 0.12 };
 // standable tops (feel §4.5 / RULINGS: stumps and low rocks): the stand height falls off as a dome from the collider
-// centre (top radius tr × s, drop dome × s at its edge); support reaches ledge m past it
+// centre (top radius tr × s, drop dome × s at its edge); support reaches ledge m past it. A box (S-084a: a log) is level
+// and holds over all of its own footprint
 const STAND = { stump: { tr: 0.45, dome: 0.03 }, rock: { tr: 0.42, dome: 0.20 }, def: { tr: 0.5, dome: 0.05 } };
 export function standRim(c) {
+  if (c.shape === 'obb') return c.y1;
   return c.y1 - (STAND[c.kind] || STAND.def).dome * (c.ps || c.prop?.s || 1);
 }
 const STAND_MAX = 0.75;
@@ -729,8 +731,9 @@ export const WorldCollide = {
     }
     return h;
   },
-  /** stand height of a standable collider at (x, z) (its dome), or −Infinity off its top (+ ledge) */
+  /** stand height of a standable collider at (x, z) (its dome; a box's level top), or −Infinity off its top (+ ledge) */
   standY(c, x, z) {
+    if (c.shape === 'obb') return shapeDist(c, x, z) > (TM.ledge ?? 0.15) ? -Infinity : c.y1;
     const st = STAND[c.kind] || STAND.def, s = c.ps || (c.prop && c.prop.s) || 1, tr = st.tr * s;
     const u = len2(x - c.x, z - c.z) / tr;
     if (u > 1 + (TM.ledge ?? 0.15) / tr) return -Infinity;

@@ -18,6 +18,9 @@ import { attachPost } from '../js/world-post.js';
 import { portalState } from '../js/portals.js';
 import { t as text } from '../js/text/index.js';
 import { deckStilts, deckTop, onDeck } from '../js/realms/decks.js';
+import { deckMeshes } from '../js/realms/decks-view.js';
+import { groundOcclusion } from '../js/ground-art.js';
+import { move as TM } from '../js/tune.js';
 import { shapeDist } from '../js/world-collide.js';
 import { landPrint } from './lib/world-print.js';
 import PRINT from './fixtures/realm-prints/duskwick.json';
@@ -563,7 +566,7 @@ describe('what grows and lies on it (S-084a)', () => {
       const x = i - half + 0.5, z = j - half + 0.5;
       if (!W.walk[j * size + i] && !(W.walkable(x, z) && W.solidNear(x, z, 0.3)) || W.hAt(x, z) <= 0.1 || W.pathDAt(x, z) < 2.4 || W.darkAt(x, z)) continue;
       if (!W.reach[j * size + i] && !W.solidNear(x, z, 0.3)) continue;
-      if (deckAt(x, z, 1.9) || W.reserved.some((c) => dist(c, x, z) < c.r - 0.6) || LINES.some((l) => distToSeg(x, z, l.x, l.z, l.tx, l.tz) < 3.75)) continue;
+      if (deckAt(x, z, 1.9) || W.reserved.some((c) => dist(c, x, z) < c.r) || LINES.some((l) => distToSeg(x, z, l.x, l.z, l.tx, l.tz) < 3.75)) continue;
       if (W.tidePools.some((p) => dist(p, x, z) < p.r + 1) || distToSeg(x, z, T.x, T.z, T.bx, T.bz) < 9 || ramps.some(([a, b]) => distToSeg(x, z, ...a, ...b) < 2.7)) continue;
       const id = region(x, z);
       free[id] = (free[id] || 0) + 1;
@@ -593,9 +596,10 @@ describe('what grows and lies on it (S-084a)', () => {
       if (W.pathDAt(p.x, p.z) < 2.4) throw new Error(at + ' on a path');
       if (deckAt(p.x, p.z, 1)) throw new Error(at + ' at a deck');
       if (ellipseDist(p.x - L.x, p.z - L.z, L.rx, L.rz) < 0 || W.hAt(p.x, p.z) < 0) throw new Error(at + ' in the water');
-      for (const [x, z, r] of LAGOON.keep) if (dist(p, x, z) < r - 1.4) throw new Error(at + ' on kept ground');
+      for (const c of W.reserved) if (dist(p, c.x, c.z) < c.r) throw new Error(`${at} on kept ground (${c.x}, ${c.z}) r ${c.r}`);
       if (W.tidePools.some((q) => dist(p, q.x, q.z) < q.r)) throw new Error(at + ' in a pool');
     }
+    for (const [x, z, r] of LAGOON.keep) expect([x, z, W.reserved.some((c) => c.x === x && c.z === z && c.r === r)]).toEqual([x, z, true]);
     const shore = (p) => Math.min(W.inland(p.x, p.z), ellipseDist(p.x - LAGOON.lagoon.x, p.z - LAGOON.lagoon.z, LAGOON.lagoon.rx, LAGOON.lagoon.rz));
     for (const p of [...of(TYPE.shrub), ...of(TYPE.fan)]) expect([p.x, p.z, W.inland(p.x, p.z) < 68 || shore(p) < 15]).toEqual([p.x, p.z, true]);
     for (const p of of(TYPE.driftwood)) {
@@ -684,6 +688,71 @@ describe('what grows and lies on it (S-084a)', () => {
     for (const t of ['tree_palm', 'rock', ...Object.keys(SOLID)]) for (const p of of(t)) expect([t, W.colliders.some((c) => c.prop === p)]).toEqual([t, true]);
     for (const p of of('bush')) expect(p.cuttable).toBe(true);
     for (const t of ['duskwick_driftwood', 'duskwick_hot_pool_rim', 'rock']) { const low = W.colliders.filter((c) => c.kind === t && c.stand); expect([t, low.length > 0]).toEqual([t, true]); for (const c of low) expect(c.y1 - c.y0).toBeLessThanOrEqual(0.75 + 1e-9); }
+  });
+
+  /** a model's highest surface over (x, z), at scale 1, or -Infinity where there is none */
+  const surface = (type) => {
+    const a = propModel(type).geo.attributes.position, T = [];
+    for (let i = 0; i < a.count; i += 3) T.push([0, 1, 2].map((k) => [a.getX(i + k), a.getY(i + k), a.getZ(i + k)]));
+    return (x, z) => T.reduce((m, [p, q, r]) => {
+      const d = (q[0] - p[0]) * (r[2] - p[2]) - (r[0] - p[0]) * (q[2] - p[2]);
+      if (Math.abs(d) < 1e-9) return m;
+      const u = ((x - p[0]) * (r[2] - p[2]) - (r[0] - p[0]) * (z - p[2])) / d, v = ((q[0] - p[0]) * (z - p[2]) - (x - p[0]) * (q[2] - p[2])) / d;
+      return u >= 0 && v >= 0 && u + v <= 1 ? Math.max(m, p[1] + (q[1] - p[1]) * u + (r[1] - p[1]) * v) : m;
+    }, -Infinity);
+  };
+  test('a log holds Pip up from end to end, at the height of the wood, and not beside it', () => {
+    const top = surface('duskwick_driftwood'), hold = SOLID.duskwick_driftwood;
+    for (let u = -1.4; u <= 1.41; u += 0.1) expect([+u.toFixed(1), Math.abs(Math.min(0.42, Math.max(...[-0.08, 0, 0.08].map((v) => top(u, v)))) - hold.h) < 0.07]).toEqual([+u.toFixed(1), true]);   // (its stubs stand higher)
+    for (const p of of('duskwick_driftwood')) {
+      const s = p.s, cs = Math.cos(p.rot), sn = Math.sin(p.rot), c = W.colliders.find((q) => q.prop === p), at = (u, v) => { const st = W.standTop(p.x + (u * cs + v * sn) * s, p.z + (-u * sn + v * cs) * s, c.y1 + 0.1); return st && st.c === c ? st.y : null; };
+      expect(c.y1).toBeCloseTo(p.y + hold.h * s, 6);
+      for (let u = -1.6; u <= 1.61; u += 0.1) for (let v = -0.7; v <= 0.71; v += 0.1) {
+        const y = at(u, v), off = Math.hypot(Math.max(0, Math.abs(u) - hold.hx), Math.max(0, Math.abs(v) - hold.hz)) * s;   // m beside the box
+        if (Math.abs(off - TM.ledge) > 0.02) expect([p.x, +u.toFixed(1), +v.toFixed(1), y]).toEqual([p.x, +u.toFixed(1), +v.toFixed(1), off < TM.ledge ? c.y1 : null]);
+      }
+    }
+  });
+
+  test('a rock on a slope is set into it: its downhill side hangs no higher over the ground than it would on the flat', () => {
+    const a = propModel('rock').geo.attributes.position;
+    let steep = 0;
+    for (const p of of('rock')) {
+      const cs = Math.cos(p.rot), sn = Math.sin(p.rot), gx = W.hAt(p.x + 0.5, p.z) - W.hAt(p.x - 0.5, p.z), gz = W.hAt(p.x, p.z + 0.5) - W.hAt(p.x, p.z - 0.5), l = Math.hypot(gx, gz);
+      if (l < 0.02) continue;
+      let air = Infinity, flat = Infinity, top = -Infinity;
+      for (let i = 0; i < a.count; i++) {
+        const dx = (a.getX(i) * cs + a.getZ(i) * sn) * p.s, dz = (-a.getX(i) * sn + a.getZ(i) * cs) * p.s, up = a.getY(i) * p.s - 0.12, h = p.y + up - W.hAt(p.x + dx, p.z + dz);   // (0.12: Scenery sinks a rock so far)
+        top = Math.max(top, h);
+        if (-(dx * gx + dz * gz) / l < 0.35 * p.s) continue;
+        air = Math.min(air, h); flat = Math.min(flat, up);
+      }
+      if (l > 0.3) steep++;
+      expect([p.x, p.z, air - flat < 0.13, top > 0.25]).toEqual([p.x, p.z, true, true]);   // (nor is it buried)
+    }
+    expect(steep).toBeGreaterThan(20);
+  });
+
+  test('a piling: its rope lies against the wood, and the thin post and the stilt of the deck are gone where it stands', () => {
+    const top = surface('kit_jetty_post');
+    for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2, y = top(Math.sin(a) * 0.148, Math.cos(a) * 0.148); expect([k, y > 0.7 && y < 0.85]).toEqual([k, true]); }   // no gap to look down into
+    const posts = of('kit_jetty_post'), heads = [], feet = [];
+    for (const { built } of deckMeshes(W)) { const P = built.geo.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (Math.abs(y - DECK_H - 0.98) < 0.01) heads.push([P.getX(i), P.getZ(i)]); else if (y < -0.6) feet.push([P.getX(i), P.getZ(i)]); } }
+    const near = (L, x, z) => L.some((q) => Math.hypot(q[0] - x, q[1] - z) < 0.24);   // (house E1's own rail ends 0.34 m from a piling of the pier)
+    for (const p of posts) expect([p.x, p.z, near(heads, p.x, p.z), near(feet, p.x, p.z)]).toEqual([p.x, p.z, false, false]);
+    // (the same look finds the thin posts and the stilts where no piling stands: the two halfway between, the boardwalks')
+    const alone = W.bridges.filter((b) => ['north', 'west', 'east'].includes(b.id)).flatMap((b) => b.deck.rails).filter((r) => r.y0 === r.y1 && Math.abs(r.y0 - DECK_H) < 0.01);
+    expect(alone.length).toBeGreaterThan(4);
+    for (const r of alone) expect([r.ax, r.az, near(heads, r.ax, r.az)]).toEqual([r.ax, r.az, true]);
+    expect(feet.length).toBeGreaterThan(100);
+  });
+
+  test('the ground under it: a contact shadow by each solid thing, no wood\'s shade, bare rock in every hot pool', () => {
+    const tex = groundOcclusion(W), side = tex.image.width, D = tex.image.data, at = (x, z, ch = 0) => D[(Math.floor(((z + half) / size) * side) * side + Math.floor(((x + half) / size) * side)) * 2 + ch];
+    for (const t of ['duskwick_coral_shrub', 'duskwick_coral_small', 'duskwick_coconut_pile', 'duskwick_lamp_hook_post', 'duskwick_driftwood', 'rock']) for (const p of of(t)) { const u = t === 'duskwick_driftwood' ? 1.1 * p.s : 0, x = p.x + Math.cos(p.rot) * u, z = p.z - Math.sin(p.rot) * u; expect([t, p.x, p.z, at(x, z) > 100]).toEqual([t, p.x, p.z, true]); }
+    expect(at(20, 125)).toBe(0);   // (the open lagoon: no mark)
+    expect(D.some((v, i) => i % 2 === 1 && v > 0)).toBe(false);   // (Tower Head has the index of home's Woods)
+    for (const [x, z] of LAGOON.pools) expect([x, z, W.splatB[W.splatK(x, z) * 4 + 2] > 0.95]).toEqual([x, z, true]);
   });
 });
 

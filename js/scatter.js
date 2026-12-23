@@ -527,8 +527,8 @@ export class Scenery {
     for (const p of list) { let a = byType.get(p.type); if (!a) byType.set(p.type, (a = [])); a.push(p); }
     const skin = (this.W.palette && this.W.palette.props) || null;   // S-084a: a land's own colours for the shipped props (js/realms/props/<land>.js)
     for (const [type, items] of byType) {
-      const cards = landCards(type, skin), atlas = cards && Assets.billboards[cards.key] ? Assets.atlas[cards.key] : null;   // its painted tufts, once their picture is here
-      const model = atlas && atlas.cells ? cached('cards|' + type + '|' + skin, () => ({ geo: cardTuft(cards, atlas), ol: null })) : propModel(type, skin);
+      const cards = landCards(type, skin), atlas = cards && Assets.billboards[cards.key] ? Assets.atlas[cards.key] : null, tufts = !!(atlas && atlas.cells);   // its painted tufts, once their picture is here
+      const model = tufts ? cached('cards|' + type + '|' + skin, () => ({ geo: cardTuft(cards, atlas), ol: null })) : propModel(type, skin);
       if (!model || !model.geo) continue;
       const kind = KIND[PROP_KIND[type]] ? PROP_KIND[type] : 'solid';
       const base = mats()[kind];
@@ -606,7 +606,7 @@ export class Scenery {
         return m;
       };
       const fo = range ? { instFade: range } : {}, use = L.C ? 'instCol' : 'inst';
-      const mat0 = model.geo.attributes.uv ? this.own(toonMat({ ...KIND[kind].mat, ...fo, map: Assets.billboards[cards.key], alphaTest: TP.grass.alphaTest })) : band ? variant(kind, { lod: 0, lodBand: band, ...fo, ...(cut ? { cut } : {}) }, use) : variant(kind, fo, use);
+      const mat0 = tufts ? this.own(toonMat({ ...KIND[kind].mat, ...fo, map: Assets.billboards[cards.key], alphaTest: TP.grass.alphaTest })) : band ? variant(kind, { lod: 0, lodBand: band, ...fo, ...(cut ? { cut } : {}) }, use) : variant(kind, fo, use);
       L.m0 = inst(geo, mat0, base.cast);
       // draw order (three sorts opaque meshes by renderOrder, then material id, then depth): the trees' full models first
       // (the big near occluders), every outline hull after the terrain (renderOrder 1), so hull and ground fragments

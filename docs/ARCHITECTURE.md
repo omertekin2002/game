@@ -450,7 +450,8 @@ streams, so the main stream (and with it the scatter) of a seed stays stable.
 rot, y0, y1, camTop, rEye, stand, over, canopy, body, … }`. Heights are baked from `COLLIDER_H` (per kind) unless a prop
 declares its own. A prop declares its shape where it is made:
 `W.addProp(type, x, z, { s, collider: { r | hx, hz | parts: [...], h, cam, eye | eyeS | eyeAdd, sink, stand, shape } })`
-at scale 1 (× `s`; `stand` holds for the first part, and for another only if it says so itself, S-084a). Declared boxes are exact, so a declaration must describe the mesh's real footprint. `camTop` is what
+at scale 1 (× `s`; `stand` holds for the first part, and for another only if it says so itself, S-084a). Declared boxes are exact, so a declaration must describe the mesh's real footprint. A round
+standable top is a dome over the collider's middle (`STAND`); a box's is level and holds up to 0.15 m (`TUNE.move.ledge`) beyond the box, all along it (`standY`: Duskwick's logs). `camTop` is what
 the TP arm treats as solid (tree trunks end where the canopy starts); `rEye` is the FP eye's keep-out radius for
 circles; `over` marks overhead parts (eaves, awnings), passable from below; `level` (S-084b: the rails of high decks, the Tower's
 wall a storey at a time, the lids of rock over a cave) blocks only what is at its own height, a creature by its feet too: whoever stands at or over its top
@@ -817,8 +818,10 @@ that dress the land read the same coordinates.
   S-084b's seven (`W.scatterTypes`: 22 of the 24 a land may have; the four landmarks that stand but once, `ONCE`, are not counted). It asks the splat what covers a spot, so it has `splat()` run early.
   - **`scatterTable(W, R, { kinds, table, free })`** (`js/realms/scatter-table.js`, for any land): `free(q)` says which cells are free ground at all,
     a kind's `ok(q)` where in it that kind stands (a log on the beach: as many as the table gives the region, and the denser there), `clump` that it comes in
-    patches. Only ground Pip reaches gets anything; a solid that would shut a spot off is taken away again. `bareMask(W)`: a cell mask of discs and strips to
-    keep bare. → `W.freeGround`, m² by region.
+    patches, `q.s` the size drawn. Only ground Pip reaches gets anything; a solid that would shut a spot off is taken away again. `bareMask(W)`: a cell mask of discs and strips to
+    keep bare; the reserved discs are asked at the very spot, not by cell. → `W.freeGround`, m² by region.
+  - **Rocks on slopes**: a prop stands upright at its middle's height, so a scattered rock is set deeper by most of what the ground falls away under its edge (`falls` in `dress()`), and none
+    lies where that is more than 0.4 of its scale: a steep bank, the lip of a terrace.
   - **Sightlines**: `sightlines()` lists the view from every entry point and bench (`LAGOON.entries`, `.benches`) to its region's landmark (`.landmarks`: x, z, top)
     and from the jetty to the Tower. Nothing stands within 3 m of one, no palm within 5. `LAGOON.keep`: discs kept bare for S-084b, S-086a and S-182.
   - **A land's own props** (`js/realms/props/<land>.js`, listed in `LANDS` of `js/props.js`): `MODELS` (type → builder and material kind) become prop types
@@ -828,7 +831,8 @@ that dress the land read the same coordinates.
     colours laid again (`SKINS`: shipped colour → this land's) and what it wears besides (`EXTRAS`: the bush's coral blossoms). A deco type with a
     `CARDS` row is drawn as crossed quads of the land's atlas once that is loaded, else as the recoloured tuft. `installLandModels` puts a land's GLBs in the
     place of its code models (slots `duskwick_coral_shrub`, `duskwick_coconut_pile`, commented).
-  - `kit_jetty_post` (`js/props-kit.js`) stands on the rail line of the decks in `TOWN.piers`; `decks-view.js` leaves out its own thin post and its stilt there.
+  - `kit_jetty_post` (`js/props-kit.js`) stands on the rail line of the decks in `TOWN.piers`; `decks-view.js` leaves out its own thin post and its stilt there. Its
+    turn of rope is a band with a lid the post goes through, in the tone of the rails' ropes.
 - **Its landmarks** (S-084b). `towerStair()`, `landmarkProps()` and `strings()` run in `places()` before the scatter and draw from no stream. A landmark or house is a prop type
   like any other (`js/realms/props/duskwick-landmarks.js`, `duskwick-tower.js`; `MODELS` merged into `LANDS`), so Scenery culls, shadows and outlines it; its GLB slot is
   `prop_<type>`. `W.landmarks` (one a region) feeds the fog caps, the compass and the minimap; `drawn: true` keeps their badges off the painted map, which shows them itself.
@@ -2515,8 +2519,8 @@ and what the land asks of shared files (the grass's tint, the map's colours, the
 ground, prints and numbers are `tests/realm-duskwick.test.js`. S-085's tests look at its paintings at both qualities (and home's coming
 back), count the pixels of steam, moths and glow by day and night, follow the theme's layer and the beds from region to region, through the
 beacon and home, and read the map card's colours at known places. S-084a's look at every type that grows there in both cameras (its share of the
-frame's pixels, no shader compiled on the way) and walk into them: what stops Pip and lets him slide by, what he hops on to, what the sword cuts, each hot
-pool by its way in, the paths through the grove and along the north coast. S-084b's climb the Tower's stair to the ledge and come down, in both cameras (no
+frame's pixels, the colours of the shapes that are drawn, near and far, no shader compiled on the way) and walk into them: what stops Pip and lets him slide by, what he hops on to, a log from end to end,
+what the sword cuts, each hot pool by its way in, the paths through the grove and along the north coast; and a stand-in model in one of the land's GLB slots is what the scene draws. S-084b's climb the Tower's stair to the ledge and come down, in both cameras (no
 camera under the boards, no prompt through a floor, the ropes against a walk, a roll and hops), knock at its door, count the lanterns that burn and the light they give, look for
 the mast and the Tower from the jetty, and stand under the rock lids in third person. `INPAGE_QUERY='noassets=all'` runs it all on the stand-ins.
 
