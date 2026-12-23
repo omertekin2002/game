@@ -43,7 +43,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { id: smoke & opening, run: 'node tests/smoke.mjs && node tests/opening.mjs' }
+          - { id: smoke, run: 'node tests/smoke.mjs' }
+          - { id: opening, run: 'node tests/opening.mjs' }
           - { id: sky ride, run: 'node tests/skyride.mjs' }
     steps:
       - uses: actions/checkout@v5

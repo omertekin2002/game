@@ -24,7 +24,7 @@ No build step and no runtime dependencies. It needs a browser with WebGL2.
 ### Publishing (GitHub Pages)
 
 `.github/workflows/pages.yml` publishes the game to https://omertekin2002.github.io/game/ on every push to `main`
-(and on demand from the Actions tab via *Run workflow*). It runs `node tools/build-pages.mjs` (it needs Bun on the PATH),
+that changes more than Markdown, `docs/` or `tests/` (and on demand from the Actions tab via *Run workflow*). It runs `node tools/build-pages.mjs` (it needs Bun on the PATH),
 which copies only the runtime files (`index.html`, `styles.css`, `manifest.webmanifest`, `assets/`) into `_site/`,
 bundles the code with `bun build` (minified ESM: `js/main.bundle.js` and its chunks, three.js included, the debug tests a
 chunk loaded only with `?debug=1`; the world worker as `js/world-worker.bundle.js`, whose worldgen chunk loads only when
@@ -226,8 +226,8 @@ stay within their size limits, atlas JSON cells fit their images, realm tags mat
 a fallback in `js/realms/fallbacks.js`.
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
-(`.github/workflows/ci.yml`) runs 19 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
-only): `unit`, two `e2e` jobs (`smoke` and `opening`; `skyride`), `pwa`, `playthrough`, and 14 `inpage` jobs (`core-wp1-wp3`,
+(`.github/workflows/ci.yml`) runs 20 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
+only): `unit`, three `e2e` jobs (`smoke`, `opening`, `skyride`), `pwa`, `playthrough`, and 14 `inpage` jobs (`core-wp1-wp3`,
 `wp4-wp7`, `wp8-wp9-act1`, `bosses`, `story-species-journal` plus `journal-layout` once more at `390x844` with
 `?noassets=all`, `realm` in three shards, `tools`, `dungeons` in four, and `act-home`); heavy suites stay out of CI. Shards are balanced
 by the tests' measured times (`tests/inpage-times.json`; `node tests/inpage-times.mjs <CI log>` rewrites it). Software WebGL's time is

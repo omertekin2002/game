@@ -6,8 +6,8 @@ the format of [bible/charter.md#progress-template](bible/charter.md#progress-tem
 
 ## 2026-12-23 · M08 The Interlude I: Pip's Nook and Under the Roots built, hidden (S-056a - S-063)
 
-- **State: on the branch `feat/m08-nook`, 28 commits after `8b72d8b`, this entry's last one included. Nothing is pushed, so CI has not run on any of M08**; every
-  result below is local. The milestone counts as closed once the branch is on `main` with CI green
+- **State: closed.** On `main` since `40d85e3`, CI green on `02fe0ad` (16 of 16 jobs). The first runs there failed on three faults of the
+  tests, not the game: the unit tests' file order (`8ad013e`) and two of Sir Rollo's that relied on real time (`56955e4`, `02fe0ad`)
 - Steps: S-056a (`d714371`), S-056b (`f9316d7`), S-057 (`309739c`), S-058 (`41c1947`), S-059 (`25575a3`), S-060 (`48a5448`), S-060b
   (`f164f60`), S-062 (`5d535e7`), S-061a (`80197d1`), S-061b (`fc9b908`), S-063 (`1e607a4`); reviews of them fixed in `c3a22f6`, `747b810`,
   `df3140b`, `bceb078`, `cd218af`, `d4f098a`, the reviews of the whole milestone in `cfa0d36` - `970815b`, smaller faults in `cffbeb8`, `9587409`, `2b2f845`, `2d66e32`; splits as planned in INDEX; fallbacks used: none for the 2D art (twelve paintings), every new 3D
