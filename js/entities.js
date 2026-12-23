@@ -471,6 +471,7 @@ export function warmProjectiles(x, y, z) { return ['spore', 'bubble', 'snowball'
 /** S-089 a coconut that landed (or was swatted): it cracks into two harmless halves, white side up, that hop apart, rock on
  *  the ground and shrink away (fx.linger: gone with the session or the realm). a: which way it flew */
 const HALVES_T = 1.5, HALF_R = 0.17;
+const CRACK_BACK = 0.75, CRACK_Y = 0.15;   // on Pip in first person: this far back along its way and this high over his feet (m), not in his eyes
 function crackCoconut(p, a) {
   // (they float in the shallows)
   const root = new THREE.Group(), W = G.world, y1 = Math.max(W.ground(p.x, p.z), p.y - 3, W.dungeon ? -Infinity : -0.1), hop = Math.max(0, p.y - y1), S = [];
@@ -561,10 +562,11 @@ export class Projectile {
     // contact: horizontal reach + vertical overlap with Pip's body (a jump clears ground-skimming shots)
     const pl = G.player, r = this.r * this.scale;
     if (len2(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z) < r + pl.r && this.pos.y + r >= pl.pos.y && this.pos.y - r <= pl.pos.y + TA.bodyH) {
-      if (G.game.playerHurt(this.dmg, this.pos.x - this.vel.x, this.pos.z - this.vel.z, undefined, 'projectile')) return this.pop(true);
+      if (G.game.playerHurt(this.dmg, this.pos.x - this.vel.x, this.pos.z - this.vel.z, undefined, 'projectile')) return this.pop(true, pl);
     }
   }
-  pop(fx = true) {
+  /** on: Pip, when it goes off on him */
+  pop(fx = true, on = null) {
     if (!this.alive) return;
     this.alive = false;
     if (this.reticle) G.fx.ground.remove(this.reticle);
@@ -573,7 +575,11 @@ export class Projectile {
       const p = { x: this.pos.x, y: this.pos.y, z: this.pos.z };
       if (this.kind === 'snowball') { G.fx.snowBurst(p.x, p.y, p.z, 10, 0.7); sfx('snow', p); }
       else if (this.kind === 'bubble') { G.fx.splash(p.x, p.y, p.z, 8); sfx('bubble', p); }
-      else if (this.kind === 'coconut') { crackCoconut(p, Math.atan2(this.vel.x, this.vel.z)); sfx('coconutCrack', p); }
+      else if (this.kind === 'coconut') {
+        const a = Math.atan2(this.vel.x, this.vel.z);
+        if (on && G.view && G.view.mode === 'fp') { p.x -= Math.sin(a) * CRACK_BACK; p.z -= Math.cos(a) * CRACK_BACK; p.y = Math.min(p.y, on.pos.y + CRACK_Y); }
+        crackCoconut(p, a); sfx('coconutCrack', p);
+      }
       else { G.fx.poof(p.x, p.y, p.z, 0xe0b8ff, 6, 0.6); sfx('pop', p); }
     }
     // out of the batch: the last instance takes this slot

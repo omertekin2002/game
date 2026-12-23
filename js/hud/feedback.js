@@ -1,6 +1,6 @@
 // Combat and world feedback around the crosshair (arch §10, art §12.2): crosshair states (idle dot, target ring, enemy
 // in reach, hit marker, kill star), damage petals (EV.HURT), off-screen threat chevrons + a "look up" caret
-// (EV.TELEGRAPH), enemy HP pips (aimed / locked / last hit), the lock-on reticle (view.lockTarget), the TP target marker,
+// (EV.TELEGRAPH), enemy HP pips (aimed / locked / in an opening, with a gold "Now!" / last hit), the lock-on reticle (view.lockTarget), the TP target marker,
 // Pip's projected box in TP (the prompt pill and the coach keep off him) and the speed-line overlay (view.speedFx).
 // Per frame only transform / opacity writes, each written only on change, no allocations; pools: petals 4, chevrons 4,
 // pips 3. Every world point goes through the projector (never NaN, behind-eye guarded).
@@ -58,7 +58,7 @@ export class Feedback {
     P.style.setProperty('--chev-t', (0.5 / TH.chevHz).toFixed(3) + 's');   // the pulse runs in CSS (one half period)
     // world-anchored: enemy pips, lock reticle, TP target marker (#worldmarks)
     const Wm = this.wm = mk('div', '', ui.hud); Wm.id = 'worldmarks';
-    this.pips = []; for (let i = 0; i < 3; i++) { const e = mk('div', 'pips', Wm); this.pips.push({ e, in: mk('div', 'in', e), who: null, n: -1, hp: -1 }); }
+    this.pips = []; for (let i = 0; i < 3; i++) { const e = mk('div', 'pips', Wm), n = mk('div', 'in', e); mk('div', 'now', n, 'Now!'); this.pips.push({ e, in: n, bd: mk('div', 'bd', n), who: null, n: -1, hp: -1, lk: false, now: false }); }
     // lock reticle: four chunky rounded corners (cream on a brown outline) that hug the target, a soft breathe, no spin
     this.reticle = mk('div', 'reticle', Wm, `<div class="rin">${`<i>${CORNER}</i>`.repeat(4)}</div><b class="ra">${CHEV}</b>`);
     this.retIn = this.reticle.firstChild;
@@ -287,24 +287,34 @@ export class Feedback {
       out.push(e);
     }
   }
+  /** every enemy near Pip in a gold opening (S-089; a group: its member that is) shows its pips and a "Now!" over them */
+  addOpen(g) {
+    const E = g.enemies, p = g.player.pos, near = (o) => Math.hypot(o.pos.x - p.x, o.pos.z - p.z) <= TH.pipDist;
+    for (let i = 0; i < E.length; i++) {
+      const e = E[i], parts = e.ai && e.ai.hooks.parts(e);
+      if (!parts) { if (e.opening && near(e)) this.addPip(e); continue; }
+      for (let j = 0; j < parts.length; j++) if (parts[j].alive && parts[j].opening && near(parts[j])) { this.addPip(e, parts[j]); break; }
+    }
+  }
   pipFrame(g, W, H, calm, near) {
     const v = g.view, pl = g.player, lock = v.lockTarget, out = this._out, u = this.ui.u;
     out.length = 0;
     if (!calm) {
       this.addPip(lock);
-      if (near > 0) this.addPip(this.aimed(g), this._aimPart);
+      if (near > 0) { this.addPip(this.aimed(g), this._aimPart); this.addOpen(g); }
       if (this.lastHit.size) this.lastHit.forEach(this._hitFn);
     }
     for (let i = 0; i < 3; i++) {
       const P = this.pips[i], e = out[i], part = this._parts[i];
-      let x = 0, y = 0, ok = false;
+      let x = 0, y = 0, ok = false, now = false;
       if (e) {
+        now = !!(part || (e.ai && e.ai.hooks.focus(e)) || e).opening;
         const h0 = part && part.alive && typeof e.partHurtbox === 'function' ? e.partHurtbox(part, _hb) : hb(e);
         const d = h0 ? Math.hypot(h0.x - pl.pos.x, h0.z - pl.pos.z) : Infinity, h = (d <= TH.pipDist || e === lock) ? h0 : null;
         const s = h && project(at(h.x, h.y1 + TH.pipLift, h.z), _scr);
         // on screen or just past its edge (a tall enemy close by): just above the head, kept inside the free area
         if (s && !s.behind && Math.abs(s.ndcX) <= 1.15 && s.ndcY <= 1.6 && s.ndcY >= -1.15) {
-          ok = true; x = clamp(s.x, 40, W - 40); y = clamp(s.y - TH.pipPx * u, this.freeTop() + 30 * u, H - 40);
+          ok = true; x = clamp(s.x, 40, W - 40); y = clamp(s.y - TH.pipPx * u, this.freeTop() + (now ? 54 : 30) * u, H - 40);
         } else if (e === lock && this.ret.edge && this.retOn) {
           // the locked target is off screen: the pips hang on the inner side of the edge reticle
           const r = this.ret, k = (TH.retMin / 2 + 8) * u;
@@ -312,14 +322,15 @@ export class Feedback {
         }
       }
       if (!ok) { if (P.on) { P.on = false; this.writes += sty(P.e, 'opacity', '0'); P.who = null; } continue; }
-      const max = Math.min(TH.pipMax, Math.max(1, Math.round(actorMax(e)))), hp = clamp(Math.ceil(e.hp), 0, max);
-      if (P.who !== e || P.n !== max || P.hp !== hp) {
-        P.who = e; P.n = max; P.hp = hp;
+      const max = Math.min(TH.pipMax, Math.max(1, Math.round(actorMax(e)))), hp = clamp(Math.ceil(e.hp), 0, max), lk = e === lock;
+      if (P.who !== e || P.n !== max || P.hp !== hp || P.lk !== lk) {
+        P.who = e; P.n = max; P.hp = hp; P.lk = lk;
         let html = '';
         for (let k = 0; k < max; k++) html += `<span class="${k < hp ? 'f' : 'e'}">${HEART}</span>`;
-        P.in.innerHTML = (e === lock && e.name ? `<b>${String(e.name).replace(/[<>&]/g, '')}</b>` : '') + `<span class="hs">${html}</span>`;
+        P.bd.innerHTML = (lk && e.name ? `<b>${String(e.name).replace(/[<>&]/g, '')}</b>` : '') + `<span class="hs">${html}</span>`;
         this.writes++;
       }
+      if (P.now !== now) { P.now = now; P.e.classList.toggle('open', now); this.writes++; }
       P.on = true;
       this.writes += sty(P.e, 'opacity', '1');
       this.writes += sty(P.e, 'transform', 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)');

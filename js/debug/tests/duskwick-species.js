@@ -14,6 +14,11 @@ import { leadRun, rec, stubHurt } from './wp5.js';
 
 const TWO = ['sizzle_beetle', 'coco_clonk'];
 const len = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+/** what the HUD shows over e: null, 'pips', or 'Now!' with them */
+function shows(game, e) {
+  const P = game.ui.fx.pips.find((p) => p.on && p.who === e), n = P && P.in.querySelector('.now');
+  return !P ? null : n.offsetHeight > 6 && n.textContent === 'Now!' ? 'Now!' : 'pips';
+}
 /** run frames until pred() (at most n) → the frames run, or -1 */
 function until(t, pred, n) { for (let i = 1; i <= n; i++) { t.frames(1); if (pred()) return i; } return -1; }
 /** solid round props for one test → { add(kind, x, z, r) → the collider, off() } */
@@ -113,7 +118,7 @@ export function duskwickSpecies(arrive) {
     const sx = Math.sin(at[2]), sz = Math.cos(at[2]);
     try {
       const go = (dist) => {
-        t.clearEnemies(); t.resetPlayer(); D.teleport(...at, 0); H.calls.length = 0;
+        t.clearEnemies(); t.resetPlayer(); D.teleport(...at, 0); t.frames(1); H.calls.length = 0;   // (a frame: "off view" is asked of the camera as last drawn)
         const e = D.actors.spawn('sizzle_beetle', at[0] + sx * dist, at[1] + sz * dist, { face: true });
         e.noticed = true; e.noticeT = 0; e.cool = 0; e.st = 9; e.side = 1;
         t.ok(until(t, () => e.state === 'windup', 30) > 0, 'it winds up from ' + dist + ' m', { state: e.state });
@@ -157,19 +162,36 @@ export function duskwickSpecies(arrive) {
       t.ok(k > 0, 'it charges into the rock and flips', { state: e.state });
       if (orig) t.ok(heard.includes('bonk'), 'with a bonk', heard);
       t.ok(e.opening && !e.attacking && !e.lane, 'a gold opening, its attack over');
+      D.look(yawOf(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) + 0.3, -0.2);   // (in view, not aimed at)
       t.frames(20);
+      t.eq(shows(game, e), 'Now!', 'the HUD says "Now!" over its hearts');
       t.ok(Math.abs(Math.abs(e.nodes.body.rotation.z) - Math.PI) < 0.5 && e.nodes.body.position.y > 0.4, 'on its back', { roll: e.nodes.body.rotation.z, y: e.nodes.body.position.y });
       const m = 20 + until(t, () => e.state !== 'flip', 120);
       t.near(m / 60, 1.2, 1.5 / 60, 'for 1.2 s');
       t.ok(!e.opening, 'then the opening closes');
       t.frames(2);
+      t.ok(shows(game, e) !== 'Now!', 'and the "Now!" goes');
       t.near(Math.sin(e.nodes.body.rotation.z), 0, 1e-6, 'and it is back on its feet');
       t.eq(H.calls.length, 0, 'nobody was hurt');
-      // Pip hit in the open is hit once inside the lane, and a beetle poofed in its wind-up takes the lane along
+      // hit from the side in mid-charge: slower, but still in its lane and not past its end
+      e = go(5);
+      t.ok(until(t, () => e.state === 'charge', 60) > 0, 'off it goes');
+      { const M = e.lane.m, bx = M.position.x, bz = M.position.z, b = M.rotation.y, end = e.lane.len - e.r - pl.r - 0.05, off = () => [(e.pos.x - bx) * Math.sin(b) + (e.pos.z - bz) * Math.cos(b), Math.abs((e.pos.x - bx) * Math.cos(b) - (e.pos.z - bz) * Math.sin(b))];
+        t.frames(8);
+        t.eq(e.hit(1, e.pos.x + Math.cos(b), e.pos.z - Math.sin(b)), 'hit', 'a hit from the side'); t.eq(e.state, 'charge', 'does not stop it');
+        let way = 0, side = 0;
+        for (let i = 0; i < 90 && e.state === 'charge'; i++) { t.frames(1); const [f, s] = off(); way = Math.max(way, f); side = Math.max(side, s); }
+        t.ok(side < 0.05, 'nor push it out of the lane', side); t.ok(way > 2 && way < end + 0.05, 'nor past its end', { way, end }); }
+      // a beetle poofed in its wind-up takes the lane along
       e = go(5);
       t.eq(game.fx.ground.count('stripe'), 1, 'one lane');
       e.hp = 0; e.alive = false; t.frames(2);
       t.eq(game.fx.ground.count('stripe'), 0, 'gone with it');
+      // Pip, who stays in the lane, is hurt once by the whole charge
+      H.restore(); D.god(false);
+      const V = game.S, had = [V.hp, V.maxHp], Rh = rec(game, [EV.HURT]);
+      V.maxHp = V.hp = 8;
+      try { e = go(4.5); t.ok(until(t, () => e.state !== 'windup' && e.state !== 'charge', 120) > 0, 'the charge ends'); t.frames(30); t.eq(Rh.got.length, 1, 'in the lane he is hurt once'); t.eq(V.hp, 7, 'half a heart'); } finally { Rh.off(); [V.hp, V.maxHp] = had; }
     } finally { S.off(); H.restore(); D.god(false); t.clearEnemies(); }
   }],
 
@@ -245,6 +267,31 @@ export function duskwickSpecies(arrive) {
       e.noticed = true; e.noticeT = 0; e.cool = 0.4;
       t.ok(until(t, () => e.state === 'windup', 60) > 0 && len(e.pos, pl.pos) < 3, 'cornered it throws from there', { state: e.state, d: len(e.pos, pl.pos) });
     } finally { S.off(); H.restore(); t.clearEnemies(); }
+  }],
+
+  ['coco clonk: in first person a coconut that hits Pip cracks low before him, never across his view', async (t) => {
+    const { game, D } = t, at = await enter(t);
+    if (!at) return;
+    const S = game.S, had = [S.hp, S.maxHp], god = game.god, mode = game.view.mode, cam = game.camera, v = cam.position.clone(), rows = [];
+    const R = rec(game, [EV.HURT]);
+    S.maxHp = S.hp = 8; D.god(false); D.setView('fp'); t.frames(30);
+    try {
+      for (const dist of [4, 7]) {
+        t.clearEnemies(); t.resetPlayer(); D.teleport(at[0], at[1], at[2], 0); game.fx.clearLingers(); t.frames(1); R.got.length = 0; S.hp = 8;
+        const e = D.actors.spawn('coco_clonk', at[0] + Math.sin(at[2]) * dist, at[1] + Math.cos(at[2]) * dist, { face: true });
+        e.noticed = true; e.noticeT = 0; e.cool = 0; e.backed = true;
+        t.ok(until(t, () => R.got.length > 0, 300) > 0 && game.fx.lingers.length === 1, dist + ' m: it hits him and cracks', { hurts: R.got.length, cracked: game.fx.lingers.length });
+        const halves = game.fx.lingers[game.fx.lingers.length - 1].root.children, r = 0.17, k = cam.projectionMatrix.elements[5];
+        let top = -9, big = 0;
+        for (let i = 0; i < 12; i++) {
+          t.frames(1); cam.updateMatrixWorld();
+          for (const m of halves) { v.copy(m.position).applyMatrix4(cam.matrixWorldInverse); const z = -v.z; if (z < 0.05) continue; big = Math.max(big, r * k / z); top = Math.max(top, (v.y + r) * k / z); }
+        }
+        rows.push({ dist, top: +top.toFixed(2), big: +big.toFixed(2) });
+        t.ok(top < -0.15, dist + ' m: the halves stay under the middle of the view (−1 its foot, 1 its top)', rows);
+        t.ok(big < 0.45, dist + ' m: neither is as high as half the view', rows);
+      }
+    } finally { t.note('halves', rows); R.off(); D.god(god); D.setView(mode); [S.hp, S.maxHp] = had; t.clearEnemies(); }
   }],
 
   ['duskwick creatures: they poof in their own colour, count in the Bestiary, dig out of the sand and drop from a palm harmlessly', async (t) => {

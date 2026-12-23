@@ -111,14 +111,18 @@ ENEMY.sizzle_beetle = {
   name: 'Sizzle Beetle',          // HUD and bestiary name
   archetype: 'charger',           // key in js/ai/index.js
   hp: 4, r: 0.46, flying: false,  // r = hurt / contact radius (m)
-  emerge: 'ground',               // ground | sky | bush | sand | water | fade | still (turrets, mimics)
+  emerge: 'sand',                 // ground | sky | bush | sand | water | fade | still (turrets, mimics)
   gems: 1,                        // gem tier (1, 2, 3); KEEP species keep their old values
   poof: 0xffb36b,                 // poof puff colour
   realm: 'duskwick',            // asset bundle tag; home species: 'home'
-  params: { windup: 0.65, speed: 7.5, dur: 0.8, reach: 6.8, guard: false, turnMid: false },
-  model: 'sizzle_beetle',         // manifest model key; code-built rig is the fallback (enemyDef case)
+  params: { windup: 0.65, speed: 7.5, dur: 0.8, reach: 6.8, guard: false, bonkOpen: 1.2, stripeLock: 0.25, missCool: 0.6, tier: 1,
+    scuttle: true, waterEmerge: false },
+  body: { hurtY: [0, 0.6], glint: [0, 0.36, 0.5], aura: [1.8, 1.1, 0.36] },   // its own, over the archetype's (optional)
+  model: 'enemy_sizzle_beetle',   // manifest model key, enemy_<id>; code-built rig is the fallback (enemyDef case)
   card: 'card_sizzle_beetle',     // bestiary card (ui key)
-  lore: '...', tip: '...',        // bestiary text (Hoot's note, Clover's crayon)
+  lore: 'best.sizzle_beetle.hoot', tip: 'best.sizzle_beetle.clover',   // text ids (Hoot's note, Clover's crayon)
+  from: 'ch8',                    // its Bestiary page is listed from this flag on, or once Pip has met it (optional)
+  voice: { wind: 'beetleHiss' },  // its own sounds, over the archetype's (optional)
 };
 ```
 
@@ -2074,8 +2078,9 @@ Owner GLB briefs from this file (32 species, 12 new bosses, `seal_deckhand`, `dr
 31. **The Sizzle Beetle's lane** (2026-12-23, S-089) is as long as the run it has: it ends where a rock, wall, palm or cliff will
     stop it, so the lane shows the bonk coming. It is as wide as the body plus Pip's radius plus 0.15 m (the shield's rule) and
     lies over the dunes' slopes. A hit during the charge slows it but never pushes it out of the lane.
-32. **What flips it** (2026-12-23, S-089): any solid prop or wall it runs into, and a cliff's foot. Water, a drop, a town's edge or
-    another creature only stop it, and it cools 0.6 s as after a miss: beetles flipping each other would be no lesson.
+32. **What flips it** (2026-12-23, S-089): any solid prop or wall it runs into, however lightly, and a cliff's foot, every time.
+    Water, a drop, a town's edge or another creature only stop it, and it cools 0.6 s as after a miss: beetles flipping each
+    other would be no lesson.
 33. **The Coco Clonk's 8-12 m** (2026-12-23, S-089) is where it chooses to sit, not a distance it defends. Past 12 m it hops to a palm
     (or toward Pip where none grows); nearer than 8 m it keeps its seat and throws; nearer than 3 m it hops back once before each
     throw. Its answer is "close in", which a creature that kept running away would not allow. It comes only where a palm stands.
@@ -2086,4 +2091,11 @@ Owner GLB briefs from this file (32 species, 12 new bosses, `seal_deckhand`, `dr
     nothing else spawns in the dark cells.
 36. **Their looks** (2026-12-23, S-089): the beetle's eyes are cream with dark pupils (dark eyes with cream glints vanished on the
     violet head past 5 m), and its wind-up flash is ember-red, because the shared light coral turned the black shell chalky. The
-    monkey is a round belly with a round head on it, as on its card, its arms stretch to reach round the coconut.
+    monkey is a round belly with a round head on it, as on its card, its arms stretch to reach round the coconut. The belly is
+    painted `#ec5c20` with a glow of its own, which shows as `#f68941`, next to the brief's `#ff8f4a`; painted `#ff8f4a` it shows
+    as a pale `#f3be7e`, hardly another colour than the gold rim. The shell runs from `#2b2238` at the rim to `#65528a` at the top, so that its round reads against black sand.
+37. **"Now!" over a creature** (2026-12-23, S-089): the table's "the HUD shows Now!" was only true of the boss bar. Any enemy in a
+    gold opening within 8 m now shows its hearts, aimed at or not, with the boss bar's "Now!" over them, as does a swarm's resting
+    dart. A new archetype gets it by setting `opening`.
+38. **Model keys** (2026-12-23, S-089): a new species' model key, `enemyDef` case and GLB slot are `enemy_<id>` (art-audio.md's slot
+    table); the six home species and the Dimling keep their bare ids.

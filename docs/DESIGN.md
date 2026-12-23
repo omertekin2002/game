@@ -145,7 +145,7 @@ Duskwick has two of its own (built in S-089; no player meets one until chapter 8
 
 | Enemy | Where | HP | What it does (attack reach, wind-up) |
 |---|---|---|---|
-| Sizzle Beetle | Ember Sands, Coral Steps, Tower Head | 4 | scuttles in arcs, digs in its back legs so its hot belly shows and hisses, then charges down a drawn lane (6.8 m, 0.65 s). The lane follows Pip until 0.25 s before it goes and ends where a rock, wall or palm would stop it. Into one of those it flips on its back, legs waving, for 1.2 s of free hits ("Now!"); a clean miss leaves it steaming for 0.6 s. No guard |
+| Sizzle Beetle | Ember Sands, Coral Steps, Tower Head | 4 | scuttles in arcs, digs in its back legs so its hot belly shows and hisses, then charges down a drawn lane (6.8 m, 0.65 s). The lane follows Pip until 0.25 s before it goes and ends where a rock, wall or palm would stop it. Into one of those, or a cliff, it flips on its back, legs waving, for 1.2 s of free hits (gold, "Now!" over its hearts); a clean miss leaves it steaming for 0.6 s. No guard |
 | Coco Clonk | Coral Steps, Ember Sands, Tower Head | 3 | drops from a palm, sits under it 8-12 m off, lifts a coconut over its head and wobbles, then lobs it onto a shrinking circle (12 m, 0.60 s); the coconut cracks into two harmless halves. Nearer than 3 m it hops back 2 m once before its next throw: step off the circle and close in. A hit calls the throw off |
 
 Nothing wild comes within 12 m of a town or walks into one. In a land's dark places (Duskwick's Sizzle Sands Tube and Coral

@@ -1293,7 +1293,7 @@ pop, then `exposed` as a gold opening), `shield` (turns at `turn` °/s; `guardin
 staggers it; a `stripe` bash), `splitter` (the hopper's behaviour; `onPoof` spawns `n` `childType` children with
 `e.child`, outside the region `max` but inside `CFG.maxEnemies`) and `kiter` (keeps `band`, retreats along walkable
 ground, throws; cornered for `cornerT` → dizzy). `e.opening` pulses an enemy gold (`TUNE.actors.chance`) with
-sparkles, like a boss's. Their debug test species (`test_burrower`, `test_shield`, `test_splitter`, `test_kiter`,
+sparkles, like a boss's, and the HUD shows its pips with a "Now!" (S-089, `hud/feedback.js addOpen`). Their debug test species (`test_burrower`, `test_shield`, `test_splitter`, `test_kiter`,
 `realm: 'debug'`, a blob rig from their `tint`) live in `js/ai/test-species.js`, which only `js/debug/debug.js` loads,
 under `?debug=1` (`G.debug.testSpecies`); the in-page suite `species` runs them in the sandbox, and the content lint
 fails a spawn table that names a `test_*` id. Home's 36 m village keep-out (`Enemy.canGo`) applies to home only.
@@ -1352,11 +1352,14 @@ hurtY, glint, aura }` over its archetype's (`Enemy.shape`), and `from` as above.
 - **`charger`** gained params the crab leaves at 0: `stripeLock` (its lane, `e.lane`, is drawn from the start of the wind-up and
   follows Pip until that long before it goes; as long as `chargeRun(W, e, a)` says it will get, plus its reach), `bonkOpen` (a
   charge into any body collider or a cliff's foot flips it on its back for that long, `e.opening`; water, a drop and a town's
-  edge only stop it), `missCool` and `scuttle` (it walks where it looks).
+  edge only stop it), `missCool` and `scuttle` (it walks where it looks). `chargeRun` takes the charge's own steps by the rule
+  the charge itself asks (`meets`), and `meets` stops where `moveCircle` would: what the lane shows is what happens. A cliff is
+  told from a drop by the ground up to 1.5 m past the refused step (`W.slopeAt` refuses the level ground before a sheer face).
 - **`lobber`** with `keep: [lo, hi]` walks: it sits under its `perch`, hops (`state 'hop'`) to one that is `lo`-`hi` m from Pip
   when he is further off, hops back `hopBack` m in `hopBackT` s when he is within 3 m, once before each throw, and throws `shot`
   from `hold` m up. The free bearing of a step or hop is `js/ai/walk.js` (the kiter's, moved there).
 - **The `coconut`** projectile cracks where it lands (or is swatted) into two halves drawn by `fx.linger`: no hurt, gone in 1.5 s.
+  On Pip in first person they start 0.75 m back along its way and low (`pop(fx, on)`), or they would fill his view.
 - **`G.fx.ground.layStripe(it, W, x, z, ang, len)`** moves a live stripe and lays it over uneven ground (its two edges follow
   the ground at nine points, `uLay`); a plain `stripe` stays flat, as every boss floor is.
 - A rig part with `own: true` (`instRig`) gets a material to itself: the beetle's belly, whose `glowK` follows the wind-up.
@@ -2034,7 +2037,7 @@ each only on change; its CPU time is kept in `ui.frameMs` (budget p95 ≤ 0.3 ms
 | prompt | `ui.setPrompt(pos, label, camera, mode)`: `[key] Verb · Name`. FP: the pill under the crosshair. TP: above the target's head, never on Pip |
 | key tokens (`hud/keys.js`) | `fmtKeys(text, { html, device })` turns `{move} {look} {attack} {jump} {dash} {sprint} {interact} {potion} {view} {shoulder} {lock} {map} {tool} {journal} {pause} {zoom}` (aliases `{roll} {lockon} {use} {swing} {hop} {camera}`) into the device's glyphs; a control the device lacks becomes empty (`hasKeys`). Every on-screen text is formatted at display time |
 | hints | `EV.HINT { id, text, life }` → `ui.hint`: queued (≤ 4), one at a time in the coach slot, the same id not again within 60 s; in a boss fight only hints queued in it show (the others wait for its end); a phone in FP docks the pill at the top mid-fight |
-| feedback (`hud/feedback.js`) | crosshair ring on a target, coral petals with an enemy in reach, hit ticks and kill star; damage petals toward the source of `EV.HURT`; threat chevrons for `EV.TELEGRAPH` sources off the screen (behind the eye or past 0.95 of the half-width) and a "look up" caret; enemy heart pips (locked, aimed, last hit; ≤ 3); the lock reticle (an edge reticle with an arrow when off screen); speed lines from `view.speedFx` |
+| feedback (`hud/feedback.js`) | crosshair ring on a target, coral petals with an enemy in reach, hit ticks and kill star; damage petals toward the source of `EV.HURT`; threat chevrons for `EV.TELEGRAPH` sources off the screen (behind the eye or past 0.95 of the half-width) and a "look up" caret; enemy heart pips (locked, aimed, in an opening, last hit; ≤ 3), with a gold "Now!" over one whose `opening` is true (a group's: its member's); the lock reticle (an edge reticle with an arrow when off screen); speed lines from `view.speedFx` |
 | navigation (`hud/nav.js`) | `objective(W, S, pl)`, `navMarkers(W, S, out, obj)`, `Compass`, `Minimap` (heading-up or north-up), `MapCard` (a click places `S.waypoint`). Markers come from `W.landmarks`, `W.arenas`, `W.shop`, `W.pedestal` (while a seed is carried the altar is the objective); while the straight line to the next arena crosses the river, the objective is that arena's bridge (`via-<id>`: its near mouth, then its far mouth) |
 | notices (`hud/notify.js`) | `Feed` (pickup feed), `Notices` (region card and boss lower-third, never together), `Coach` (first-run coach marks: look 45°, walk 4 m, then swing, hop or roll; all three count from the start, done steps are skipped), `KeyHints`, `hudMem` (`starseed-isle-hud-v1`) |
 | journal (`hud/journal.js`, S-037a; `hud/journal-items.js`, S-037b) | Hoot's Field Notes: `Journal` (the frame: tab strip, list and detail pages, Hoot's margin note `hoot.margin.<tab>.<act>`, key hints; the `ui_journal_cover` painting as the card's background once loaded, else the CSS spread), `registerTab({ id, order, label, icon, glyph, render, select, pick?, input? })` (a tab whose `render` gives null is hidden; `TAB_ORDER`; `icon` an `icons_journal` cell with `glyph` as its fallback; `pick` runs on a click or `{ok}` on a row), the Quests tab (`quests.js journalQuests`: Main, Side with errands, Activities, Done; Track sets the `track` flag; Show on map → `ui.setWaypoint`), the Items tab (`items.js journalItems`: Tools as 10 slots, Key items, Consumables, Upgrades, Keepsakes worn; picking an owned equippable tool → `items.equip` and the HUD slot). `ui.openJournal(tab, from)` with `from` `'play'\|'pause'\|'map'`; closing returns there. The Lore tab (`hud/journal-lore.js`, S-038a) and Ask the Tree (S-038b): §15f |

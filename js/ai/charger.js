@@ -8,35 +8,41 @@
 import { G, sfx } from '../core.js';
 import { clamp, dampAngle, rand, angDiff, Ease } from '../util.js';
 import { actors as TA } from '../tune.js';
+import { STEP } from '../clock.js';
 
 const PAD = TA.stripePad;       // 0.15 m: the lane's margin past the contact width (Pinch's rule)
 const TOUCH = 0.05;             // Enemy.contact's slack (m)
-const GRAZE = 0.01;             // a collider it only slides along is no bonk (m)
-const RISE = 0.2;               // ground this much higher (m) half a metre past a step it may not take: a cliff's foot
+const SKIM = 0.005;             // it slides along a collider it nears by less than this (m per m of its way): no bonk
+const DEEP = -0.4, RISE = 0.2;  // where it may not step: water this deep (W.walkable), or ground this much higher within 1.5 m past it (m): a cliff
 const FLIP_T = 0.22, RIGHT_T = 0.25;   // over onto its back, and back onto its feet at the end of the opening (s)
 const _near = [];
 
-/** what a step of the charge to (x, z), from (x0, z0), runs into: 'bonk' (a body collider, or ground too steep to climb),
- *  'edge' (water, a drop, a place it may not go) or null */
+/** what a step of the charge to (x, z), from (x0, z0), runs into: 'bonk' (a body collider, however lightly: moveCircle stops
+ *  at any overlap; or ground too steep to climb), 'edge' (water, a drop, a place it may not go) or null */
 function meets(W, e, x0, z0, x, z) {
+  const l = Math.hypot(x - x0, z - z0) || 1;
   W.nearColliders(x, z, e.r + 1.5, _near);
   for (const c of _near) {
     if (c.body === false) continue;
     const d = W.colliderDist(c, x, z);
-    if (d < e.r - GRAZE && d < W.colliderDist(c, x0, z0)) return 'bonk';
+    if (d < e.r && d < W.colliderDist(c, x0, z0) - SKIM * l) return 'bonk';
   }
   if (W.walkable(x, z)) return e.canGo(x, z) ? null : 'edge';
-  const k = 0.5 / (Math.hypot(x - x0, z - z0) || 1);
-  return W.ground(x + (x - x0) * k, z + (z - z0) * k) - W.ground(x0, z0) > RISE ? 'bonk' : 'edge';
+  if (W.ground(x, z) < DEEP) return 'edge';
+  // too steep: up or down? (W.slopeAt refuses the level ground up to a metre before a sheer face)
+  const s = (x - x0) / l, c = (z - z0) / l, y = W.ground(x0, z0) + RISE;
+  for (let d = 0.5; d < 2; d += 0.5) if (W.ground(x + s * d, z + c * d) > y) return 'bonk';
+  return 'edge';
 }
-/** how far a charge from where e stands along bearing a gets → { len (m), end: 'bonk' | 'edge' | null (its whole dur) } */
+/** how far a charge from where e stands along bearing a gets, by the very steps it will take → { len (m), end: 'bonk' | 'edge' |
+ *  null (its whole dur) } */
 export function chargeRun(W, e, a) {
-  const full = e.p.speed * e.p.dur, s = Math.sin(a), c = Math.cos(a), step = 0.25, X = e.pos.x, Z = e.pos.z;
+  const full = e.p.speed * e.p.dur, s = Math.sin(a), c = Math.cos(a), step = e.p.speed * STEP, X = e.pos.x, Z = e.pos.z;
   for (let l = 0; l < full; l += step) {
     const m = Math.min(full, l + step), end = meets(W, e, X + s * l, Z + c * l, X + s * m, Z + c * m);
     if (!end) continue;
     let lo = l, hi = m;         // where on that step, to 3 cm
-    for (let i = 0; i < 3; i++) { const h = (lo + hi) / 2; if (meets(W, e, X + s * lo, Z + c * lo, X + s * h, Z + c * h)) hi = h; else lo = h; }
+    for (let i = 0; i < 2; i++) { const h = (lo + hi) / 2; if (meets(W, e, X + s * lo, Z + c * lo, X + s * h, Z + c * h)) hi = h; else lo = h; }
     return { len: lo, end };
   }
   return { len: full, end: null };
@@ -63,6 +69,12 @@ function flip(e) {
 }
 /** a miss, or a stop at the water's edge: it sits and steams */
 function cooling(e) { dropLane(e); e.state = 'rest'; e.st = e.p.missCool; }
+/** a step the world cut short though meets() saw nothing: did it still go its way? (it brushed along a rock's side, not into
+ *  another creature) */
+function brushed(e) {
+  const s = Math.sin(e.cd), c = Math.cos(e.cd), dx = e.pos.x - e.prev.x, dz = e.pos.z - e.prev.z;
+  return dx * s + dz * c > 0.005 && Math.abs(dx * c - dz * s) < 0.002;
+}
 
 export default {
   id: 'charger',
@@ -136,10 +148,10 @@ export default {
     if (n.body) n.body.position.y = Math.abs(Math.sin(time * 18)) * 0.03 + (e.state === 'windup' ? 0.06 * k.wind : 0);
   },
   hooks: {
-    // a charge into a wall or a rock ends in a bonk and a longer rest (with bonkOpen, update has seen those coming: what is
-    // left is another critter in the way, or a knock)
+    // a charge into a wall or a rock ends in a bonk and a longer rest (with bonkOpen, update has flipped it already: what is
+    // left is another critter in the way, which it only cools from)
     onBlocked: (e) => {
-      if (e.state === 'charge') { if (e.p.bonkOpen > 0) { cooling(e); return; } e.state = 'rest'; e.st = 0.9; G.fx.dust(e.pos.x, e.pos.y, e.pos.z, 4); }
+      if (e.state === 'charge') { if (e.p.bonkOpen > 0) { if (!brushed(e)) cooling(e); return; } e.state = 'rest'; e.st = 0.9; G.fx.dust(e.pos.x, e.pos.y, e.pos.z, 4); }
       // (scuttling into something it turns round, once: the turn takes a moment)
       else if (e.p.scuttle && e.state === 'idle' && e.bumpT <= 0) { e.bumpT = 0.9; e.wa = e.facing + Math.PI + rand(-0.7, 0.7); e.side = -(e.side || 1); e.st = rand(0.9, 1.4); }
     },

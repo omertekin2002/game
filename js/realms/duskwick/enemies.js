@@ -17,8 +17,8 @@ export const DUSKWICK_ENEMIES = {
   // shot: what it throws (js/entities.js Projectile); hold: how high it lifts it (m); perch: the prop it lives under
   coco_clonk: {
     name: 'Coco Clonk', archetype: 'lobber', hp: 3, r: 0.40, flying: false, emerge: 'bush', gems: 1, poof: 0xf3d7b0, realm: 'duskwick',
-    params: { windup: 0.60, range: 12, volley: 1, hopBack: 2, hopBackT: 0.5, keep: [8, 12], tier: 1, shot: 'coconut', hold: 0.85, perch: 'tree_palm' },
-    body: { hurtY: [0, 0.8], glint: [0, 0.95, 0.1], aura: [1.5, 1.5, 0.5] },
+    params: { windup: 0.60, range: 12, volley: 1, hopBack: 2, hopBackT: 0.5, keep: [8, 12], tier: 1, shot: 'coconut', hold: 0.78, perch: 'tree_palm' },
+    body: { hurtY: [0, 0.75], glint: [0, 0.88, 0.1], aura: [1.5, 1.5, 0.46] },
     model: 'enemy_coco_clonk', card: 'card_coco_clonk', lore: 'best.coco_clonk.hoot', tip: 'best.coco_clonk.clover', from: 'ch8',
     voice: { wind: 'cocoWobble' },
   },

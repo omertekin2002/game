@@ -124,14 +124,16 @@ describe("Duskwick's creatures (S-089, creatures.md#enemy-sizzle-beetle, #enemy-
     expect(paramsOf('snowpuff')).toEqual({ windup: 0.60, range: 12, snowK: 8, flight: [0.45, 1.1], volley: 1, alt: 0.35, groundMove: true, groundHit: true, shot: 'snowball', hold: 1.05, keep: null, perch: null, hopBack: 0, hopBackT: 0.5, tier: 1 });
     expect([ENEMY.crab.body, ENEMY.snowpuff.body]).toEqual([undefined, undefined]);
   });
-  test('their models: ≤ 1,200 triangles and ≤ 6 materials, feet on the ground, 0.55 m and 0.7 m tall, the belly a material of its own', async () => {
+  test('their models: ≤ 1,200 triangles and ≤ 6 materials, feet on the ground, 0.55 m tall and 0.9 m long, 0.7 m tall, the belly a material of its own', async () => {
     const { enemyDef, instRig, projectileBuilt } = await import('../js/models.js');
-    for (const [ty, h, parts] of [['sizzle_beetle', 0.55, ['body', 'belly', 'head', 'legsA', 'legsB']], ['coco_clonk', 0.72, ['body', 'hat', 'armL', 'armR', 'tail']]]) {
+    for (const [ty, h, parts] of [['sizzle_beetle', 0.55, ['body', 'belly', 'head', 'legsA', 'legsB']], ['coco_clonk', 0.7, ['body', 'hat', 'armL', 'armR', 'tail']]]) {
       const def = enemyDef(ENEMY[ty].model);
-      let tris = 0, y0 = Infinity, y1 = -Infinity;
-      for (const p of def.parts) { const g = p.built.geo; tris += g.attributes.position.count / 3; y0 = Math.min(y0, g.boundingBox.min.y); y1 = Math.max(y1, g.boundingBox.max.y); }
+      let tris = 0, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const p of def.parts) { const g = p.built.geo, b = g.boundingBox; tris += g.attributes.position.count / 3; y0 = Math.min(y0, b.min.y); y1 = Math.max(y1, b.max.y); z0 = Math.min(z0, b.min.z); z1 = Math.max(z1, b.max.z); }
       expect({ ty, tris, ok: tris <= 1200 }).toEqual({ ty, tris, ok: true });
-      expect({ ty, foot: Math.abs(y0) < 0.02, top: Math.abs(y1 - h) < 0.06, y1 }).toEqual({ ty, foot: true, top: true, y1 });
+      expect({ ty, foot: Math.abs(y0) < 0.02, top: Math.abs(y1 - h) < 0.02, y1 }).toEqual({ ty, foot: true, top: true, y1 });
+      // the beetle's nose is hardly past its body circle: it does not stand in the rock it ran into
+      if (ty === 'sizzle_beetle') expect({ len: Math.abs(z1 - z0 - 0.9) < 0.02, nose: z1 < ENEMY[ty].r + 0.05, z0, z1 }).toEqual({ len: true, nose: true, z0, z1 });
       expect(def.parts.map((p) => p.name)).toEqual(parts);
       const r = instRig(def);
       expect(r.mats.length).toBeLessThanOrEqual(6);
@@ -175,11 +177,99 @@ describe("Duskwick's creatures (S-089, creatures.md#enemy-sizzle-beetle, #enemy-
     expect(at({ C: [{ ...rock, body: false }] })).toEqual([null, 6]);       // nothing solid
     [end, len] = at({ walkable: (x, z) => z < 3, ground: (x, z) => (z < 3 ? 0 : (z - 3) * 1.5) });
     expect([end, Math.abs(len - 3) < 0.05]).toEqual(['bonk', true]);         // a cliff's foot
+    expect(at({ walkable: (x, z) => z < 3, ground: (x, z) => (z < 3 ? 0 : -4) })[0]).toBe('edge');     // its top
     expect(at({ walkable: (x, z) => z < 3, ground: (x, z) => (z < 3 ? 0 : -0.5) })[0]).toBe('edge');   // the water's edge
     expect(at({ ground: (x, z) => z * 0.4 }, 0, { ...e, canGo: (x, z) => z < 2 })[0]).toBe('edge');   // uphill to a town
     const G = core.G, had = G.player;
     G.player = { r: 0.32 };
     try { expect(laneWidth(e)).toBeCloseTo(2 * (0.46 + 0.32 + TA.stripePad), 9); } finally { G.player = had; }
+  });
+  // the real Enemy, moveCircle and terrain: what the drawn lane says is what happens, wherever a step of 12.5 cm happens to end
+  describe('a charge in the real world', () => {
+    let had, Enemy, RW, chargeRun, W;
+    const noop = () => {};
+    beforeAll(async () => {
+      ({ Enemy } = await import('../js/entities.js')); RW = await import('../js/realms/world-realm.js'); ({ chargeRun } = await import('../js/ai/charger.js'));
+      const G = core.G;
+      had = [G.game, G.fx, G.world, G.player, G.scene];
+    });
+    afterAll(() => { const G = core.G; [G.game, G.fx, G.world, G.player, G.scene] = had; });
+    /** a flat 60 m land; from z = 5 on it stands `step` m higher */
+    const flat = (step = 0) => {
+      class Flat extends RW.RealmWorld {
+        terrain() { this.H.fill(2); for (let j = this.half + 5; j < this.n; j++) for (let i = 0; i < this.n; i++) this.H[j * this.n + i] = 2 + step; }
+        places() { this.spawns = { c: { x: 0, z: 0, facing: 0 } }; this.spawn = this.spawns.c; }
+      }
+      const w = new Flat({ id: 'flat', name: 'Flat', size: 60, seed: 5, palette: 'sandbox', music: 'x' });
+      w.generate(); return w;
+    };
+    /** one charge from (x, z) along a, in(e, step) before each step → { run: what its lane said, state it ends in, far along it, side: its worst way off it } */
+    const charge = (x, z, a, others = [], each = null) => {
+      const G = core.G, game = { world: W, enemies: [], enemyColliders: () => others, playerHurt: noop };
+      Object.assign(G, { game, world: W, player: { pos: { x: 25, y: 2, z: -25 }, vel: { x: 0, y: 0 }, r: 0.32, state: 'idle' }, scene: { add: noop, remove: noop }, fx: { dust: noop, sparks: noop, sparkle: noop, ground: { remove: noop } } });
+      const e = new Enemy('sizzle_beetle', x, z);
+      Object.assign(e, { spawnT: 1, noticed: true, state: 'charge', st: e.p.dur, cd: a, facing: a, token: true });
+      const run = chargeRun(W, e, a), s = Math.sin(a), c = Math.cos(a);
+      let far = 0, side = 0;
+      for (let k = 0; k < 90 && e.state === 'charge'; k++) {
+        if (each) each(e, k);
+        e.update(1 / 60);
+        const dx = e.pos.x - x, dz = e.pos.z - z;
+        far = Math.max(far, dx * s + dz * c); side = Math.max(side, Math.abs(dx * c - dz * s));
+      }
+      return { run, state: e.state, far, side };
+    };
+    const solid = (o) => { const c = W.addDynamicCollider({ kind: 'rock', decl: { h: 2 }, ...o }); return () => { c.active = false; W.colliders.splice(W.colliders.indexOf(c), 1); W.rehash(); }; };
+    test('a rock, a palm or a wall flips it from every distance, at every angle and with the lightest touch', () => {
+      W = flat();
+      const rock = { x: 0, z: 0, r: 0.55 }, wall = (deg) => ({ x: 0, z: 0, r: 8, shape: 'obb', hx: 8, hz: 0.05, rot: deg * Math.PI / 180, kind: 'wall' });
+      const rows = [...[0, 0.3, 0.6, 0.8, 0.95, 1, 1.005].map((off) => ['rock, ' + off + ' m off its middle', rock, off]), ['palm', { x: 0, z: 0, r: 0.42, kind: 'tree_palm' }, 0],
+        ...[0, 30, 45, 60, 75, 80].map((deg) => ['wall at ' + deg, wall(deg), 0])];
+      for (const [name, o, x] of rows) {
+        const off = solid(o), bad = [];
+        try {
+          // (over two steps, by the 2 mm)
+          for (let i = 0; i < 125; i++) { const z = -3 - i * 0.002, r = charge(x, z, 0); if (r.run.end !== 'bonk' || r.state !== 'flip' || r.far > r.run.len + 0.001 || r.far < r.run.len - 0.13) bad.push([z, r.run.end, r.state, r.far - r.run.len]); }
+        } finally { off(); }
+        expect({ name, bad: bad.slice(0, 3), n: bad.length }).toEqual({ name, bad: [], n: 0 });
+      }
+    });
+    test('clean past a rock, or along one it already touches, it runs its whole way; into another creature it cools', () => {
+      W = flat();
+      let off = solid({ x: 0, z: 0, r: 0.55 });
+      try {
+        expect(charge(1.02, -3, 0)).toMatchObject({ run: { len: 6, end: null }, state: 'rest' });
+        expect(charge(1.01, 0, 0)).toMatchObject({ run: { end: null }, state: 'rest' });
+      } finally { off(); }
+      off = solid({ x: 0, z: 0, r: 8, shape: 'obb', hx: 0.05, hz: 8, rot: 0, kind: 'wall' });
+      // (its side on the wall, drifting toward it by a hair)
+      try { for (const lean of [0, -0.001, -0.004]) { const r = charge(0.51, -3, lean); expect({ lean, end: r.run.end, state: r.state, whole: r.far > 5.8, side: r.side < 0.05 }).toEqual({ lean, end: null, state: 'rest', whole: true, side: true }); } } finally { off(); }
+      for (const x of [0, 0.3, 0.6]) { const r = charge(0, -3, 0, [{ x, z: 0, r: 0.37 }]); expect({ x, end: r.run.end, state: r.state, stops: r.far < 3.1, side: r.side < 0.13 }).toEqual({ x, end: null, state: 'rest', stops: true, side: true }); }
+    });
+    test('a cliff flips it however steep it is, straight on or slantwise; its top and the water only stop it', () => {
+      for (const step of [2, 3, 4, 6, 8]) {
+        W = flat(step);
+        for (const a of [0, 0.4, 0.8]) for (let i = 0; i < 40; i++) {
+          const r = charge(0.37, 1 + i * 0.013, a);
+          if (r.run.end !== 'bonk' || r.state !== 'flip') throw new Error(`a step of ${step} m, bearing ${a}, from z ${1 + i * 0.013}: ${r.run.end}, ${r.state}`);
+        }
+      }
+      for (const drop of [-1.8, -4]) {                          // (the ground stands at 2 m: down to 0.2 m of dry land, or 2 m under water)
+        W = flat(drop);
+        const r = charge(0.37, 1.2, 0);
+        expect({ drop, end: r.run.end, state: r.state }).toEqual({ drop, end: 'edge', state: 'rest' });
+      }
+    });
+    test('a hit in mid-charge slows it, and never pushes it out of its lane or past its end', () => {
+      W = flat();
+      for (const [from, k0] of [[Math.PI / 2, 3], [-Math.PI / 2, 10], [Math.PI / 4, 20], [Math.PI, 8], [2.5, 30]]) for (const a of [0, 1.1]) {
+        const plain = charge(3, -3, a);
+        let was = 0;
+        const r = charge(3, -3, a, [], (e, k) => { if (k === k0) { was = 1; expect(e.hit(1, e.pos.x + Math.sin(a + from) * 1.2, e.pos.z + Math.cos(a + from) * 1.2)).toBe('hit'); } });
+        const front = Math.cos(from) > 0.1;
+        expect({ from, a, was, side: r.side < 0.05, far: r.far < plain.far + 0.001 && (!front || r.far < plain.far - 0.2) }).toEqual({ from, a, was: 1, side: true, far: true });
+      }
+    });
   });
   test('neither loses its way before it has noticed Pip: the beetle wanders, the monkey sits and looks about', () => {
     const G = core.G, had = [G.game, G.fx, G.world, G.player];

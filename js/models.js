@@ -268,10 +268,10 @@ export function enemyDef(type) {
         ]);
       }
       // S-089, creatures.md#enemy-sizzle-beetle: a dome shell with a gold rim and seam, a small round head with big eyes, six
-      // stubby legs in two sets of three, a belly that glows by itself (js/ai/charger.js poses it, by its nodes); 0.55 m tall
+      // stubby legs in two sets of three, a belly that glows by itself (js/ai/charger.js poses it, by its nodes); 0.55 m tall, 0.9 m long
       case 'enemy_sizzle_beetle': {
         const shell = new GB(), belly = new GB(), head = new GB(), A = new GB(), B = new GB();
-        const V = 0x2b2238, GOLD = 0xf2b45a, LEG = 0x4a3a50, R = 0.385, Y = 0.205, SZ = 1.1, H = 0.89;
+        const V = 0x2b2238, GOLD = 0xf2b45a, LEG = 0x4a3a50, R = 0.36, Y = 0.205, SZ = 1, H = 0.95;
         // the shell: black-violet, a sheen of dusk toward the top so its round reads against black sand
         const lo = new THREE.Color(V), hi = new THREE.Color(0x65528a), t = new THREE.Color();
         shell.sphere(R, 0, { y: Y, sy: H, sz: SZ, ws: 18, hs: 6, t1: Math.PI / 2, colorFn: (x, y, z, nx, ny) => t.copy(lo).lerp(hi, 0.12 + 0.6 * clamp(ny, 0, 1) ** 3).getHex() });
@@ -280,9 +280,9 @@ export function enemyDef(type) {
         for (let i = 0; i <= 5; i++) { const a = 0.32 + (i / 5) * 2.35; seam.push([0, Y + Math.sin(a) * (R * H + 0.002), Math.cos(a) * R * SZ * 1.004]); }
         shell.tube(seam, 0.011, GOLD, { tseg: 7, rs: 3, outline: false, glow: 0.12 });
         // the belly: a warm round lamp under it, seen as a glowing band below the rim and whole when it is on its back
-        belly.lathe([[0, Y - 0.17], [0.2, Y - 0.16], [0.335, Y - 0.115], [0.376, Y - 0.055], [0.37, Y]], 0xec5c20, { sz: SZ, seg: 12, glow: 0.55, outline: false });
+        belly.lathe([[0, Y - 0.17], [0.19, Y - 0.16], [0.313, Y - 0.115], [0.351, Y - 0.055], [0.346, Y]], 0xec5c20, { sz: SZ, seg: 12, glow: 0.55, outline: false });
         // the head
-        const hy = 0.245, hz = 0.425, C = 0x5d4a68;
+        const hy = 0.245, hz = 0.33, C = 0x5d4a68;
         head.sphere(0.158, C, { y: hy, z: hz, sy: 0.94, ws: 12, hs: 7 });
         for (const sd of [-1, 1]) {
           dome(head, 0.055, 0xfff3d8, { x: sd * 0.071, y: hy + 0.02, z: hz + 0.108, sy: 1.12, deep: 0.05, ws: 9, glow: 0.25 });
@@ -295,12 +295,12 @@ export function enemyDef(type) {
         head.torus(0.026, 0.007, 0x1d1626, { y: hy - 0.05, z: hz + 0.148, rx: 0.3, arc: Math.PI, rz: Math.PI, ts: 5, rs: 3, outline: false });
         // the legs: front and back of one side go with the middle of the other
         for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) {
-          const b = (sd > 0) === (k !== 1) ? A : B, z = 0.25 - k * 0.24;
-          b.add(new THREE.CapsuleGeometry(0.046, 0.1, 2, 5), LEG, { x: sd * 0.335, y: 0.092, z, rz: sd * 0.55, rx: k === 0 ? -0.3 : k === 2 ? 0.3 : 0 });
+          const b = (sd > 0) === (k !== 1) ? A : B, z = 0.21 - k * 0.21;
+          b.add(new THREE.CapsuleGeometry(0.046, 0.1, 2, 5), LEG, { x: sd * 0.315, y: 0.092, z, rz: sd * 0.55, rx: k === 0 ? -0.3 : k === 2 ? 0.3 : 0 });
         }
         return buildRig([
           { name: 'body', pivot: [0, 0, 0], b: shell }, { name: 'belly', parent: 'body', pivot: [0, Y, 0], b: belly, own: true, noShadow: true },
-          { name: 'head', parent: 'body', pivot: [0, 0.23, 0.34], b: head },
+          { name: 'head', parent: 'body', pivot: [0, 0.23, 0.25], b: head },
           { name: 'legsA', parent: 'body', pivot: [0, 0.16, 0], b: A, noShadow: true }, { name: 'legsB', parent: 'body', pivot: [0, 0.16, 0], b: B, noShadow: true },
         ]);
       }
@@ -335,10 +335,12 @@ export function enemyDef(type) {
           b.sphere(0.056, FACE, { x: sd * 0.225, y: 0.13, ws: 6, hs: 4 });
         }
         tail.tube([[0, 0.12, -0.19], [0.02, 0.1, -0.31], [0.05, 0.2, -0.38], [0.03, 0.3, -0.34], [0.0, 0.29, -0.28]], 0.024, FUR, { tseg: 6, rs: 4 });
+        // drawn 0.77 m tall to the tip of its leaves: K makes it 0.7 m, as its GLB will be
+        const K = 0.91, sm = (b) => new GB().merge(b, { s: K });
         return buildRig([
-          { name: 'body', pivot: [0, 0, 0], b: body }, { name: 'hat', parent: 'body', pivot: [0, 0.485, 0], b: hat },
-          { name: 'armL', parent: 'body', pivot: [0.205, 0.35, 0.02], b: aL }, { name: 'armR', parent: 'body', pivot: [-0.205, 0.35, 0.02], b: aR },
-          { name: 'tail', parent: 'body', pivot: [0, 0.12, -0.19], b: tail, noShadow: true },
+          { name: 'body', pivot: [0, 0, 0], b: sm(body) }, { name: 'hat', parent: 'body', pivot: [0, 0.485 * K, 0], b: sm(hat) },
+          { name: 'armL', parent: 'body', pivot: [0.205 * K, 0.35 * K, 0.02], b: sm(aL) }, { name: 'armR', parent: 'body', pivot: [-0.205 * K, 0.35 * K, 0.02], b: sm(aR) },
+          { name: 'tail', parent: 'body', pivot: [0, 0.12 * K, -0.19 * K], b: sm(tail), noShadow: true },
         ]);
       }
     }

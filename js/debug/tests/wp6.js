@@ -460,6 +460,27 @@ export default function register(suite) {
       ui.coach.stop(); t.frames(1);
       t.ok(!ui.coachEl.classList.contains('show'), 'stop (Save & Quit, new session) hides the pill that is up');
     }],
+    ['an enemy in a gold opening shows its hearts and a "Now!" over them, aimed at or not, near Pip only; with Motion comfort it does not pop (S-089)', (t) => {
+      const { ui, D } = t;
+      clean(t);
+      D.teleport(0, 9.5, 0, 0); t.frames(1);
+      D.spawn('slime', 4, 25); const e = D.last;
+      const P = () => ui.fx.pips.find((p) => p.on && p.who === e), tag = () => { const p = P(), n = p && p.in.querySelector('.now'); return n && n.offsetHeight ? n : null; };
+      t.frames(2); t.ok(!P(), 'neither aimed at nor hit: no pips');
+      e.opening = true; t.frames(2);
+      t.ok(tag() && tag().textContent === 'Now!' && P().in.querySelectorAll('.f').length === Math.ceil(e.hp), 'an opening: "Now!" and its hearts', P() && P().in.innerHTML);
+      const r = R(tag()), h = R(P().in.querySelector('.hs'));
+      t.ok(r.bottom <= h.top + 1 && r.top >= ui.safeTop && r.left >= 0 && r.right <= innerWidth, 'over the hearts, inside the view', { tag: [r.left, r.top, r.right, r.bottom].map(Math.round), hearts: Math.round(h.top) });
+      const calm = ui.root.classList.contains('calm');
+      ui.root.classList.add('calm'); t.eq(getComputedStyle(tag()).animationName, 'none', 'Motion comfort: no pop'); ui.root.classList.toggle('calm', calm);
+      t.view.lockOn(e); t.frames(2); t.ok(tag() && P().in.querySelector('b'), 'locked: with its name as well'); t.view.lockOn(null);
+      e.opening = false; t.frames(2); t.ok(!P(), 'the opening over: gone');
+      t.clearEnemies(); for (const r of [-20, 0, 20]) { D.spawn('slime', TH.pipDist + 1.5, r); D.last.opening = true; }
+      D.spawn('slime', 4, 25); const hit = D.last;
+      t.game.events.emit(t.EV.HIT, { kind: 'enemy', target: hit, x: hit.pos.x, y: hit.pos.y, z: hit.pos.z, dmg: 1, killed: false }); t.frames(2);
+      t.eq(ui.fx.pips.filter((p) => p.on).map((p) => p.who === hit).join(), 'true', 'farther off than pips show: none over them, and they take no place from one that was hit');
+      t.clearEnemies(); t.frames(2);
+    }],
     ['boss bar "Now!" follows WP5\'s boss.opening (the free-hit window: recovering after a big attack, or stunned)', (t) => {
       const { ui } = t;
       const b = { hp: 6, maxHp: 10, def: { name: 'Test Guardian' }, state: 'walk', opening: false, enraged: false }, now = () => ui.bossbar.classList.contains('vuln');

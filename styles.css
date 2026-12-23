@@ -332,6 +332,12 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 .pips svg { width: calc(14px * var(--u)); height: calc(13px * var(--u)); display: block; }
 .pips path { stroke: var(--brown); stroke-width: 3; }
 .pips .f path { fill: #ff5d70; } .pips .e path { fill: #e9d6b0; }
+.pips .bd { display: contents; }
+/* an enemy in a gold opening: the boss bar's "Now!" over its hearts */
+.pips .now { display: none; padding: 0 calc(9px * var(--u)); background: var(--chance); color: var(--brown-d); border: calc(3px * var(--u)) solid var(--brown-d); border-radius: calc(12px * var(--u)); font-weight: 700; font-size: calc(16px * var(--u));
+  animation: nowin 0.25s cubic-bezier(.3,1.8,.6,1); }
+.pips.open .now { display: block; }
+@keyframes nowin { from { transform: scale(0.5); } }
 /* lock reticle: four rounded corners (gold on a brown outline) hugging the target; they breathe in a little */
 /* the corner box stays TH.retMin × u (no layout per frame); feedback.js slides the corners out by --rd along their
    diagonals (each corner's transform runs in its own turned frame, so one translate serves all four) */
@@ -1059,7 +1065,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 
 /* motion comfort (setting or prefers-reduced-motion): no bobbing chrome */
 #ui.calm .seed-slot.got img, #ui.calm #dialogue .portrait img, #ui.calm #dialogue .arrow, #ui.calm #title .bg, #ui.calm #title .logo .l1, #ui.calm .tmark i,
-#ui.calm .lookup svg, #ui.calm #bossbar.enraged .track, #ui.calm .reticle .rin i, #ui.calm #dizzy .stars, #ui.calm .chev svg, #ui.calm .smore { animation: none !important; }
+#ui.calm .lookup svg, #ui.calm #bossbar.enraged .track, #ui.calm .reticle .rin i, #ui.calm #dizzy .stars, #ui.calm .chev svg, #ui.calm .smore, #ui.calm .pips .now { animation: none !important; }
 
 /* third person: the prompt pill sits on the target marker (ui.placePrompt sets its bottom-centre), never on Pip */
 #ui #prompt.anch { left: 0; right: auto; top: 0; margin: 0; translate: -50% -100%; }
