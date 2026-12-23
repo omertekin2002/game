@@ -535,7 +535,8 @@ can get in. Ten more lie on the story's way and four off it, all still to come.
 - **Things to work.** Crystals that ring when he swings at them, carved blocks he pushes by leaning on them, plates that sink
   under Pip or only under a block (the square mark), wall-lanterns, root bridges that grow across a pit, stairs between floors.
 - **Chests.** A small one holds 40 gems, the **dungeon map** or the **Chime Stone**; a big one the dungeon's tool or
-  the Root Key. Until he finds the map, the map card and the minimap draw only the rooms he has been in, and with it all of them; the
+  the Root Key. Until he finds the map, the map card and the minimap draw only the rooms he has been in, and with it all of them, and the
+  locks and buds still shut in their own colours; the
   Chime Stone adds the unopened chests as little stars, the Root Key as a gold dot and the boss's hall as a spiral.
 - **The tool.** About halfway a big chest holds something new, and the second half needs it, as does the short way back to the start. It is
   Pip's to keep: Under the Roots gives him the Glowbud Lantern (§9.1).
@@ -595,7 +596,7 @@ bud in the north wall opens the short way back to the Drip Hall. Behind the lock
 hang round it, two of them on islands one hop out; each one Pip kindles sends a gold vein along the floor to a pair of root ends, and
 the fourth raises a bridge of root planks in a second. A lit lantern shows from right across the dark, an unlit one is a pale shape. On
 the far side are gems and the big door to Sir Rollo's Rolling Hall, with its three round grates. That door has two bars: the Root Key, and a
-stone one that only lifts while the carved block on the lit side stands on the square plate, three pushes north; a clunk tells him when it does. Past it stands the
+stone one that only lifts while the carved block on the lit side stands on the square plate, three pushes north; a clunk, and "The stone bar lifts off the big door.", tell him when it does. Past it stands the
 heartwood, a knot of roots in the shape of a heart, its amber veins glowing slowly in and out, and a root lift goes up to the Nook.
 
 *The look.* Its walls are packed brown earth threaded with roots (S-062; the Nook's are the same), and the Bud Chamber's and the Heartwood's have veins of

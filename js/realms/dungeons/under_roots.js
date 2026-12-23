@@ -14,6 +14,7 @@ export default {
   light: { ambient: 0.55, torches: true, sun: false, tod: 0.5, fill: '#ffe9c8', fillK: 0.6, dark: 0.34 },   // (fill, dark: the root walls are dark)
   parent: 'home',
   exit: { realm: 'nook', spawn: 'stair' },
+  entryIn: 1,   // m past the `@`: a camera behind him has room
   legend: { g: 'glowbud' },
   needsOnEntry: [],
   boss: 'rollo',   // S-061a: the name his hall (the room of the `M`) goes by in W.arenas
@@ -103,7 +104,7 @@ export default {
     'r6:k1': { when: 'clear' },
     // a pit until all four burn, then root planks from the lit side over (its tiles in the order they rise)
     'r7:bridge': { kind: 'bridge', when: 'lit:[r7:l1,r7:l2,r7:l3,r7:l4]', tiles: [[6, 20], [5, 20], [4, 20], [3, 20]] },
-    'r7:B1': { when: 'plate:r7:P1', say: 'dg.ur.barred' },   // and the Root Key: a second bar, lifted while the block is on its plate
+    'r7:B1': { when: 'plate:r7:P1', say: 'dg.ur.barred', lifts: 'dg.ur.barred.up' },   // and the Root Key: a second bar, lifted while the block is on its plate
     // the cellars: a hatch in r4 that takes the Lantern's light, one in r3 that its own lantern opens, once there is oil in it
     'r4:^1': { pair: 'r10:^1', lanternOnly: true, facing: 0, say: 'dg.ur.hatch.light' }, 'r10:^1': { pair: 'r4:^1', up: true },
     'r3:^1': { pair: 'r11:^1', when: 'lit:[r3:l1]', facing: Math.PI / 2, say: 'dg.ur.hatch.lamp', pipe: [[9.42, 14], [9.42, 13], [2, 13], [2, 12.5]] }, 'r11:^1': { pair: 'r3:^1', up: true },

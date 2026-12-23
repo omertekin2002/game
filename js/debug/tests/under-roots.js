@@ -316,7 +316,7 @@ const tests = [
         const n = until(t, () => st().plates[plate], 300); t.frames(240);
         t.ok(n >= 0 && st().plates[plate] && String(st().blocks[id]) === on, `${view}, ${id}: four seconds on, it lies on its plate`, st().blocks);
         if (room === 'r3') t.ok(st().keys['r3:k1'], `${view}: and the key is out`);
-        else t.eq([st().bars['r7:B1'], toasts.join('|')].join(), `false,${text('dg.latch')}`, `${view}: and the bar is up, said once`);
+        else t.eq([st().bars['r7:B1'], toasts.join('|')].join(), `false,${text('dg.ur.barred.up')}`, `${view}: and the bar is up, said once, as this room's own`);
         D.move(0, 0); t.frames(4); D.move(0, 1); t.ok(until(t, () => !st().plates[plate], 120) >= 0, `${view}: a new push takes it off`); D.move(0, 0); t.frames(25);
         if (room === 'r7') t.eq(toasts.at(-1), text('dg.latch.back'), `${view}: and he is told that the bar is down again`);
       }
@@ -361,6 +361,21 @@ const tests = [
     delete game.S.chests[ID + ':r4:c1']; D.dungeon.warp('r4'); t.frames(3); await open();
     until(t, () => { const q = game.pickups.find((x) => x.alive); if (q) D.teleport(q.pos.x, q.pos.z); return !q; }, 600); game.save(true);
     t.eq([saved().coins, saved().owed].join(), `${c0 + 80},`, 'picked up: nothing owed');
+  }],
+
+  ['Under the Roots, the ways in over the shoulder: at the Nook\'s door, at the dungeon\'s and out by the Great Tree the camera has room behind Pip', async (t) => {
+    const { game, D } = t, p = game.player.pos, cam = game.camera.position, rows = [];
+    D.flags.set('wennaAwake', true); D.setView('tp', { instant: true });
+    try {
+      for (const [realm, spawn] of [['nook', 'entry'], [ID, 'entry'], ['nook', 'stair'], ['nook', 'lift'], ['home', 'nook_door']]) {
+        await D.realm(realm, spawn); let near = 9;
+        for (let i = 0; i < 60; i++) { t.frames(1, { draw: i % 30 === 0 }); near = Math.min(near, Math.hypot(cam.x - p.x, cam.z - p.z)); }
+        rows.push([realm, spawn, +near.toFixed(2)]);
+        t.ok(near > 1.6 && game.view.bodyFade === 1, `${realm}, ${spawn}: ${near.toFixed(2)} m behind him, and he is there, whole`, game.view.bodyFade);
+      }
+      // out of the root door the camera stands on the apron, not in the Tree's roots
+      t.ok(cam.z < game.world.rootDoor.z - 0.3, 'before the door', [cam.x, cam.z]);
+    } finally { t.note('rows', rows); D.setView('fp', { instant: true }); D.flags.set('wennaAwake', null); }
   }],
 
   ['Under the Roots, Ask the Tree: asked twice at one puzzle, the next one starts unasked, with the button to ask', async (t) => {
@@ -455,8 +470,8 @@ const tests = [
       const W = game.world, sp = W.spawns.entry, p = game.player.pos;
       t.ok(game.realms.id === ID && Math.hypot(p.x - sp.x, p.z - sp.z) < 0.6, 'down at its entrance', game.realms.id);
       t.eq(game.realms.resident && game.realms.resident.realm, 'home', 'home still waits outside');
-      D.look(Math.PI, 0); t.frames(3);
-      t.eq(label(game), "Enter · Pip's Nook", 'the way back');
+      D.teleport(sp.x, sp.z - 1, Math.PI, 0); t.frames(3);
+      t.eq(label(game), "Enter · Pip's Nook", 'the way back, a step behind him');
       const X = W.portals[0], done = () => !!(game.S.dungeons[ID] && game.S.dungeons[ID].done);
       delete game.S.dungeons[ID].done;
       X.done = true;
@@ -568,7 +583,7 @@ const tests = [
         const nb = until(t, () => st().plates['r7:P1'], 600); D.move(0, 0); t.frames(3);
         t.ok(nb >= 0 && st().bars['r7:B1'] === false, `three pushes north, and the bar is up (${nb} frames)`, my().blocks);
       } finally { game.ui.toast = toast; A1.sfx = sf1; }
-      t.eq([toasts.filter((m) => m === text('dg.latch')).length, clunks.join()].join(), '1,true', 'said once, and heard at the door');
+      t.eq([toasts.filter((m) => m === text('dg.ur.barred.up')).length, clunks.join()].join(), '1,true', 'said once, and heard at the door');
       t.ok(go(t, 7.1, 20) && go(t, 2, 20), 'over once more'); toDoor();
       t.eq(label(game), 'Unlock · Big door', 'its prompt'); t.press('interact');
       t.ok(until(t, () => door('r7:B1').k === 1, 150) >= 0, 'the Root Key opens it');

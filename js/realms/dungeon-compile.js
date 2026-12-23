@@ -398,13 +398,15 @@ export function compile(data) {
     e.lands = e.kind === 'hatch' ? nb4(e.t).filter((u) => T.lv[u] === T.lv[e.t] && T.cls[u] === FLOOR && Math.abs(T.dig[u] - T.dig[e.t]) <= 1).sort((a, b) => way(b) - way(a)) : [e.t];
   }
   const E = Object.values(ents), X0 = E.find((x) => x.glyph === 'X' && x.room === entry.room);
+  // where Pip is put down: on `@`, or data.entryIn m further on, the way he looks (room for a camera behind him)
+  const enter = entry.facing ?? (X0 ? Math.atan2(entry.x - X0.x, entry.z - X0.z) : 0), k = data.entryIn || 0;
   return {
     id, size, cells, tiles: T, warnings, needsOnEntry: data.needsOnEntry || [], solution: data.solution || null,
     rooms: rooms.map(({ _y, _hx, _hz, ...R }) => R),
     walls: walls.map(({ x, z, hx, hz, h }) => ({ x, z, hx, hz, h })),
     ceilings: rooms.map((R) => ({ room: R.id, x: R.centre.x, z: R.centre.z, hx: R._hx, hz: R._hz, y: R._y })),
     ents,
-    spawns: { entry: { x: entry.x, z: entry.z, facing: entry.facing ?? (X0 ? Math.atan2(entry.x - X0.x, entry.z - X0.z) : 0) } },
+    spawns: { entry: { x: k ? +(entry.x + Math.sin(enter) * k).toFixed(3) : entry.x, z: k ? +(entry.z + Math.cos(enter) * k).toFixed(3) : entry.z, facing: enter } },
     exits: E.filter(isExit).map((e) => ({ id: e.id, x: e.x, z: e.z, to: e.to || { realm: data.parent, door: data.door } })),
     warps: E.filter((e) => e.glyph === '^' && e.kind !== 'stair' && !e.sealed).map((e) => ({ id: e.id, pair: e.pair })),
     lamps: E.filter((e) => e.glyph === 't' || e.glyph === 'l').map((e) => ({ x: e.x, y: e.y + LAMP_Y, z: e.z, id: e.id })),

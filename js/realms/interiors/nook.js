@@ -14,6 +14,7 @@ export default {
   ambience: 'nook_room',
   parent: 'home', door: 'nook_door',
   exit: { realm: 'home', spawn: 'nook_door' },
+  entryIn: 1,   // m past the `@`: a camera behind him has room
   legend: {},
   levels: {
     L1: { at: [0, 0], base: 0, map: [

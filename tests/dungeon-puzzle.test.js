@@ -3,6 +3,7 @@
 // compiled entities. Run with `bun test`. The in-page `dungeons` suite plays them in the running game.
 import { describe, expect, test } from 'bun:test';
 import { compile, solve } from '../js/realms/dungeon-compile.js';
+import { generateRealm } from '../js/realms/index.js';
 import SANDBOX from '../js/realms/dungeons/sandbox_dungeon.js';
 import { dstate, mark, isOpen, forGood, query, doorWants, keyShown, plateDown, circleBox, snapshot, PLATE_HALF, PIP_R,
   toggle, blockEnts, blockTiles, cellOf, tileOf, saveBlock, dropBlocks, blockHeld, pushTarget, doorTakesBlock, leanDir, BLOCK_HALF,
@@ -232,6 +233,15 @@ describe('S-052b the map card in a dungeon (mapModel)', () => {
     expect(col['r1:D1']).toBe(MAP_DOOR_PLAIN);
     expect(M.doors.find((d) => d.id === 'r3:B1')).toMatchObject({ x: tile(10, 13)[0], z: tile(10, 13)[1] });
     expect(MAP_DOOR.g).toBe('#ffcf7a');   // glowbud doors (S-057) take theirs
+  });
+  test('a lock that is open for good has the plain colour, so the one that is left stands out; the boss door marks him, open or not', () => {
+    const at = (open) => Object.fromEntries(mapModel(C, half, { map: true, open }, {}, ID).doors.map((d) => [d.id, d.colour]));
+    expect([at({})['r1:L1'], at({ 'r1:L1': true })['r1:L1']]).toEqual([MAP_DOOR.L, MAP_DOOR_PLAIN]);
+    expect(at({ 'r3:B1': true })['r3:B1']).toBe(MAP_DOOR.B);
+    // a bud is drawn round while it is shut (its yellow is near a lock's)
+    const U = generateRealm('under_roots').dungeon, buds = (open) => mapModel(U, U.size / 2, { map: true, open }, {}, 'under_roots').doors.filter((d) => d.bud).map((d) => [d.id, d.colour]);
+    expect(buds({}).sort()).toEqual([['r2:g1', MAP_DOOR.g], ['r3:g1', MAP_DOOR.g], ['r6:g1', MAP_DOOR.g]]);
+    expect(buds({ 'r3:g1': true }).map(([id]) => id).sort()).toEqual(['r2:g1', 'r6:g1']);
   });
   test('with the Chime Stone: unopened chests as stars, the Root Key chest a gold dot, the boss room a spiral', () => {
     const M = mapModel(C, half, { compass: true, rooms: { r3: true } }, { [ID + ':r3:&1']: true }, ID);

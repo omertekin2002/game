@@ -595,6 +595,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 .legend span { display: inline-flex; align-items: center; gap: 4px; }
 .lico { width: 22px; height: 22px; }
 .lsw { display: inline-block; width: 14px; height: 14px; border: 2px solid #7a5236; border-radius: 3px; }   /* S-052b: a dungeon map's legend */
+.lsw.bud { border-radius: 50%; } .lsw.stairs { border: 0; clip-path: polygon(0 0, 100% 0, 100% 33%, 67% 33%, 67% 67%, 33% 67%, 33% 100%, 0 100%); }
 .lsw.star { border: 0; color: #e6a92e; font-style: normal; font-size: 16px; line-height: 14px; text-align: center; -webkit-text-stroke: 1px #7a4b2a; }
 .mhint { margin-top: 4px; }
 /* the map card's tab strip "Map · Field Notes" (S-037a): Field Notes opens the journal ({tabNext} on a pad) */

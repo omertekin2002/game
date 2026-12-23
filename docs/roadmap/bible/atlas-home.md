@@ -589,7 +589,7 @@ types per realm). Every interior gets a prints fixture in its step.
 **The root door (`placeRootDoor`, pass row 4, `new RNG(7151 * 73 + 19)`).** Anchor (0, −8), the Great Tree's north
 side, facing north (bearing 0°). The door is set into the root mound: its sill sits at the mound's surface; the pass
 only jitters it ≤ 0.6 m along the mound (draws: 2) to the nearest spot where the 1.5 m apron in front is `ok()`.
-Not drawn until `wennaAwake`; the I.6 scene opens it ([story.md#I.6](./story.md#I.6)). Spawn `nook_door` on the apron.
+Not drawn until `wennaAwake`; the I.6 scene opens it ([story.md#I.6](./story.md#I.6)). Spawn `nook_door` 2.7 m out ([decision 48](#decisions-made-here)).
 
 **ART BRIEF `root_door`** · a round-topped wooden door grown into a big root, leaf-green paint, a knocker shaped like a
 two-leaf sprout, a round window with a warm light behind it, little root steps · door 1.6 × 1.1 m, root frame 2.6 m
@@ -1625,3 +1625,5 @@ CANON left these open; this file decides them. Writers of the other bible files 
 47. **The window paintings** (2026-12-22, S-056b) are cropped to just inside their painted rim, so a little of it lines the 3D root ring;
     the window is a disc, so nothing is masked in the file. They load after the title like the other deferred art. The
     cottages keep the drawn sky.
+48. **Where Pip comes out** (2026-12-23, review of M08). `nook_door` stands 2.7 m from the root door (its apron, tested as before, is 1.5 m out), and the Nook's `entry` 1 m past its
+    `@` (`entryIn`), as Under the Roots' does: over the shoulder the camera hung on his back at both. On 7151 the spot is (−0.181, −10.7), on all tested seeds it is dry, clear and reached.

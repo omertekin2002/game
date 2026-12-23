@@ -33,3 +33,5 @@ export const ROOT_DOOR = { id: 'home:rootdoor', verb: 'Enter', name: 'Pip\'s Noo
 export const PORTAL_R = 1.2;
 /** how far out from a portal, on its facing side, its `back` spawn stands (atlas-home.md#placePortals) */
 export const BACK_D = 1.5;
+/** … and out of the root door: far enough that a third-person camera has room between it and his back */
+export const ROOT_BACK_D = 2.7;

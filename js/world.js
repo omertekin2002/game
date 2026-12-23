@@ -8,7 +8,7 @@ import { world as TW } from './tune.js';
 import { WorldCollide, shapeDist, TERRAIN_BASE, CellGrid } from './world-collide.js';
 import { SIZE } from './world-const.js';   // the home island's grid size: the default when no dims.size is given
 import { HOUSE_DRESSING, LANDMARK_R, PARADE_PAPER, LIGHTHOUSE } from './props.js';
-import { HOME_PORTALS, ROOT_DOOR, PORTAL_R, BACK_D } from './content/portals.js';
+import { HOME_PORTALS, ROOT_DOOR, ROOT_BACK_D, PORTAL_R, BACK_D } from './content/portals.js';
 import { sledRoute, sledSides, gateAt, GATES, LEN as SLED_LEN } from './sled/route.js';
 import { SLED, makeRun, placeAt, careful } from './sled/ride.js';
 
@@ -2133,7 +2133,7 @@ export class World {
 
   /** the root door to Pip's Nook (S-056a; docs/roadmap/bible/atlas-home.md#pips-nook, pass row 4): W.rootDoor = { id:
    *  'rootDoor', x, y, z, rot: π, portal }, its portal record (content/portals.js ROOT_DOOR, the last of W.portals) and
-   *  the back spawn W.spawns.nook_door on its apron, BACK_D (1.5 m) out. It stands at (0, −8) on the Great Tree's north
+   *  the back spawn W.spawns.nook_door before it, ROOT_BACK_D (2.7 m) out (on the apron, BACK_D, where that is no ground). It stands at (0, −8) on the Great Tree's north
    *  side, facing north, jittered ≤ 0.6 m along x: the stream's first draw is the jitter, its second is reserved (drawn,
    *  unused), then the nearest x in 0.1 m steps from the drawn one whose apron is dry, walkable, slope < 0.5, ≥ 1 m from
    *  solids and colliders and reached (the walk grid with the earlier passes' solids stamped in). The apron is on the plaza
@@ -2143,8 +2143,8 @@ export class World {
     const R = new RNG(this.seed * 73 + 19), reach = this.postWalkWith(this.postSolids(['reasons', 'thorns']));
     const r3 = (v) => +v.toFixed(3), J = 0.6, z = -8, az = r3(z - BACK_D), x0 = R.range(-J, J);
     R.next();   // reserved
-    const ok = (x) => this.hAt(x, az) > 0.3 && this.walkable(x, az) && this.slopeAt(x, az) < 0.5 && !this.solidNear(x, az, 1.0)
-      && !this.collidersSome(x, az, 1.0, (c) => shapeDist(c, x, az) < 1.0) && this.isReached(reach, x, az, false);
+    const ok = (x, z = az) => this.hAt(x, z) > 0.3 && this.walkable(x, z) && this.slopeAt(x, z) < 0.5 && !this.solidNear(x, z, 1.0)
+      && !this.collidersSome(x, z, 1.0, (c) => shapeDist(c, x, z) < 1.0) && this.isReached(reach, x, z, false);
     this.rootDoor = null;
     for (let k = 0; k <= 12 && !this.rootDoor; k++) for (const s of k ? [1, -1] : [1]) {
       const x = r3(x0 + s * k * 0.1);
@@ -2152,7 +2152,8 @@ export class World {
       const y = r3(this.hAt(x, z)), D = ROOT_DOOR;
       this.rootDoor = { id: 'rootDoor', x, y, z, rot: Math.PI, portal: { id: D.id, x, y, z, r: PORTAL_R, facing: Math.PI, to: { ...D.to }, how: 'use',
         verb: D.verb, name: D.name, needs: D.needs, locked: null, bundle: D.to.realm, back: D.back, door: true } };
-      (this.spawns = this.spawns || {})[D.back] = { x, z: az, facing: Math.PI };
+      const out = r3(z - ROOT_BACK_D);
+      (this.spawns = this.spawns || {})[D.back] = { x, z: ok(x, out) ? out : az, facing: Math.PI };
       break;
     }
   }

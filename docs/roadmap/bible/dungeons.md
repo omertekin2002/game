@@ -4648,3 +4648,8 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
 58. **Shut doors say what they wait for** (2026-12-23): `r4:D1` and `r8:D1` have a line, and Ask the Tree four more pairs (R10's three are the least).
 59. **Chest gems stay in the room** (2026-12-23). A dungeon's chests stand against walls: what they throw comes out of the front, and no drop in a dungeon
     leaves the floor. Under the Roots' three pay their 120 gems in full.
+60. **The big door of Under the Roots has its own line** (2026-12-23, review of M08): its plate is in its room, so "A bar lifts somewhere far off." sent Pip away. A `B` may name
+    `lifts`; `dg.latch` stays the Warden's latch's. The bar is still not drawn: S-104b's `int_latch_bar` is to stand across `r7:B1`, too.
+61. **The map card tells what is left to open** (2026-12-23, review of M08): a lock or a bud open for good is drawn plain, a shut bud round, and the legend names buds and stairs where a dungeon has any.
+    The boss's door keeps his colour: it says where he is.
+62. **A door shows its lock on both sides** (2026-12-23, review of M08), a plain one its knob: r7:L1 is met from the back.

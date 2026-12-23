@@ -270,7 +270,8 @@ export function wayOut(c, ri) {
 }
 
 // ------------------------------------------------------------------ S-052b: the map card
-/** door colours by glyph with the map (dungeons.md R8; the step's palette): locked, boss, glowbud, any other */
+/** door colours by glyph with the map (dungeons.md R8; the step's palette): locked, boss, glowbud, any other. A lock or a bud that is
+ *  open for good has the plain one: what is left to open stands out */
 export const MAP_DOOR = { L: '#c9a24a', B: '#c2563f', g: '#ffcf7a' }, MAP_DOOR_PLAIN = '#8a6a4a';
 export const MAP_ROOM = '#f3e6c4', MAP_WALL = '#7a5236';
 const CHESTS = 'c&%K$H';
@@ -278,7 +279,8 @@ const CHESTS = 'c&%K$H';
 /** what the dungeon map card draws (pure; world metres, the tile's centre): c the compiled dungeon (W.dungeon), half
  *  the World's half size, D its save entry (S.dungeons[id] or null), chests S.chests, id the dungeon's id.
  *  → { rooms: [{ id, cells: [[x, z]] }] (visited ones; every room with the map), walls: [[x, z]] (the wall tiles
- *  beside a room drawn), doors: [{ id, x, z, colour }] (beside a room drawn; coloured by kind with the map, else plain),
+ *  beside a room drawn), doors: [{ id, x, z, colour, bud? }] (beside a room drawn; coloured by kind with the map, else plain; bud: a
+ *  shut glowbud's, drawn round),
  *  stars: [{ id, x, z }] (with the Chime Stone: the unopened chests but the Root Key's), gold: [{ id, x, z }] (with it:
  *  the unopened Root Key chest), spiral: { x, z } | null (with it: the boss room's centre: the room holding `M`, else
  *  the one behind the boss door), stairs: [{ id, x, z, to: { x, z } | null }] (S-060b: the `^` of the rooms drawn; to: the far
@@ -297,8 +299,8 @@ export function mapModel(c, half, D, chests = {}, id = c && c.id) {
       if (T.cls[u] === WALL) { wallSeen.add(u); walls.push(xz(u)); }
       else if (T.cls[u] === DOOR) {
         wallSeen.add(u);
-        const e = byTile.get(u), g = e ? e.glyph : '';
-        doors.push({ id: e ? e.id : null, x: xz(u)[0], z: xz(u)[1], colour: map ? MAP_DOOR[g] || MAP_DOOR_PLAIN : MAP_DOOR_PLAIN });
+        const e = byTile.get(u), g = !map || !e || (e.glyph !== 'B' && isOpen(D, e.id)) ? '' : e.glyph;   // (B: that is where he is, open or not)
+        doors.push({ id: e ? e.id : null, x: xz(u)[0], z: xz(u)[1], colour: MAP_DOOR[g] || MAP_DOOR_PLAIN, ...(g === 'g' ? { bud: true } : {}) });
       }
     }
   }

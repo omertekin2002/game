@@ -156,6 +156,7 @@ export class RealmManager {
     const g = this.game, R = REALMS[id], prev = this.id;
     g.fadeHold();
     g.ui.showRealmCard(R.name, id);   // 2: the loading card, its own painting on it (S-062: it waits a moment for one not fetched yet)
+    g.ui.notices.hideBanner();        // (the name of the place he leaves stays behind)
     await Promise.race([g.ui.cardArt(id), new Promise((ok) => setTimeout(ok, CARD_WAIT))]);
     await paint();
     // 5 (ahead of the teardown, so the world is never half gone while the network works): the realm's bundle (S-029):

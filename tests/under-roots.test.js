@@ -212,6 +212,8 @@ describe('the Lamplighters\' cellars and the Wick Wheel (S-060b)', () => {
   });
   test('every line of it is in the table, the spec\'s own word for word', () => {
     for (const e of Object.values(E)) for (const x of [e, e.after]) if (x && x.say) expect([e.id, has(x.say)]).toEqual([e.id, true]);
+    // the plate that lifts the big door's bar is in the door's own room: "somewhere far off" would send Pip away
+    expect([E['r7:P1'].room, E['r7:B1'].room, text(E['r7:B1'].lifts)]).toEqual(['r7', 'r7', 'The stone bar lifts off the big door.']);
     for (const k of Object.values(C.flip.cues)) expect([k, has(k)]).toEqual([k, true]);
     expect(['dg.ur.flip', 'dg.latch', 'dg.dry', 'dg.hatch.sealed'].map((k) => text(k))).toEqual(['Oil gurgles off through the old pipes, somewhere back the way you came.', 'A bar lifts somewhere far off.', 'The wick is dry.', 'Sealed tight. Something below is waiting.']);
   });

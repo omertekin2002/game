@@ -71,7 +71,7 @@
 //     Pip walks into one of the rooms its `cues` name (held()): there the lanterns go out, the bud shuts, the oil arrives before his
 //     eyes, with oil_run and the cue's line, once (state['flip:<room>']); the rules hold from the hit on.
 //   - a dry lantern and a bud that waits for its lanterns answer Use with a line (`wont`). A boss door's `when` is a second bar beside
-//     the Root Key: a clunk at the door and "A bar lifts" as it comes to hold (or "drops back"), its `say` to whoever has the key too
+//     the Root Key: a clunk at the door and "A bar lifts" (or its own `lifts`) as it comes to hold (or "drops back"), its `say` to whoever has the key too
 //     soon. The flip's prop is turned by a hit or by Use (its `name`).
 // - S-062: the data's `dress` (js/props-interior.js) and its drips (js/dungeon-drips.js).
 // - G.debug.dungeon: info(), fall() (drop Pip into the nearest pit tile), roomDark(v) (force the darkness at once; null:
@@ -785,7 +785,7 @@ export default {
       if (e.kind === 'glowbud') d.use.wont = cur.lampsOnly ? 'ui.gate.glowbud_door.lamps' : null;
       if (e.glyph === 'B' && cur.when != null) {   // S-060b: its second bar
         const bar = barred(e, D, query(D, S, live, d));
-        if (d.bar !== null && bar !== d.bar && !snap && !want) { sfx('latch_clunk', { x: e.x, y: e.y + 1.2, z: e.z }); g.ui.toast(text(bar ? 'dg.latch.back' : 'dg.latch')); }
+        if (d.bar !== null && bar !== d.bar && !snap && !want) { sfx('latch_clunk', { x: e.x, y: e.y + 1.2, z: e.z }); g.ui.toast(text(bar ? 'dg.latch.back' : e.lifts || 'dg.latch')); }
         d.bar = d.use.barred = bar;
       }
       const vn = vines && vines.get(e.id);

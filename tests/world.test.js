@@ -600,10 +600,10 @@ test('nine portal records in order on 7151, at their anchors, each back spawn wa
   const a = rootgateAnchor(w);
   expect([+a.x.toFixed(2), +a.z.toFixed(2)]).toEqual([-113.04, -11.51]);
   expect(Math.hypot(P['home:windmill_gate'].x - a.x, P['home:windmill_gate'].z - a.z)).toBeLessThanOrEqual(5);
-  // every back spawn at exactly 1.5 m out on its portal's facing side, facing out
+  // every back spawn at exactly 1.5 m out on its portal's facing side (the root door's 2.7 m), facing out
   for (const p of w.portals) {
-    const s = w.spawns[p.back];
-    const off = Math.hypot(p.x + Math.sin(p.facing) * 1.5 - s.x, p.z + Math.cos(p.facing) * 1.5 - s.z);
+    const s = w.spawns[p.back], d = p.id === 'home:rootdoor' ? 2.7 : 1.5;
+    const off = Math.hypot(p.x + Math.sin(p.facing) * d - s.x, p.z + Math.cos(p.facing) * d - s.z);
     expect({ id: p.id, off: off < 0.01 }).toEqual({ id: p.id, off: true });
   }
   // the doors face out of their houses, the well toward the plaza
@@ -624,13 +624,14 @@ test('on seeds 1–12 and 23 all nine portal records exist, record 9 obeys its r
 
 // ---------------------------------------------------------------- the root door (S-056a, atlas-home.md#pips-nook)
 // placeRootDoor is pass row 4: W.rootDoor (one record, its hash in postpass-prints.json), its portal last in W.portals and
-// the spawn nook_door on its apron, 1.5 m out
+// the spawn nook_door before it, 2.7 m out: room for a third-person camera between it and Pip's back (1.5 m, on its apron, where that is no ground)
 /** the problems with world w's root door → [] when it stands on the anchor and its apron obeys the pass's ok() */
 function rootDoorFaults(w) {
   const D = w.rootDoor, s = w.spawns && w.spawns.nook_door, bad = [];
   if (!D || !s) return ['missing'];
   if (D.id !== 'rootDoor' || !(Math.abs(D.x) <= 0.6) || D.z !== -8 || D.rot !== Math.PI || D.x !== +D.x.toFixed(3) || Math.abs(D.y - w.hAt(D.x, D.z)) > 0.001) bad.push('anchor');
-  if (s.x !== D.x || s.z !== -9.5 || s.facing !== Math.PI) bad.push('apron');
+  if (s.x !== D.x || s.z !== -10.7 || s.facing !== Math.PI) bad.push('apron');
+  if (!(w.hAt(D.x, -9.5) > 0.3) || !w.walkable(D.x, -9.5) || w.solidNear(D.x, -9.5, 1.0)) bad.push('step');
   if (!(w.hAt(s.x, s.z) > 0.3) || !w.walkable(s.x, s.z) || !(w.slopeAt(s.x, s.z) < 0.5)) bad.push('ground');
   if (w.solidNear(s.x, s.z, 1.0) || w.colliders.some((c) => shapeDist(c, s.x, s.z) < 1.0)) bad.push('collider');
   if (!w.isReached(portalReach(w), s.x, s.z, false)) bad.push('unreachable');

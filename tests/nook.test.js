@@ -67,7 +67,7 @@ describe('the realm', () => {
     expect(C.tiles.cls[u]).toBe(WALL);
   });
   test('the arrivals: the entry looking in, up from the stair looking east, off the lift looking south', () => {
-    expect(W.spawns).toEqual({ entry: { ...tile(4, 6), y: 0, facing: Math.PI, name: 'entrance' }, stair: { ...tile(2, 6), y: 0, facing: Math.PI / 2 }, lift: { ...tile(3, 5), y: 0, facing: 0 } });
+    expect(W.spawns).toEqual({ entry: { ...tile(4, 6), z: tile(4, 6).z - 1 /* room for a camera behind him */, y: 0, facing: Math.PI, name: 'entrance' }, stair: { ...tile(2, 6), y: 0, facing: Math.PI / 2 }, lift: { ...tile(3, 5), y: 0, facing: 0 } });
     for (const s of Object.values(W.spawns)) expect(standable(W, s.x, s.z)).toBe(true);
   });
 });

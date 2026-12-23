@@ -109,6 +109,13 @@ describe('the pieces', () => {
     }
     expect(K.overlayOf('crate')).toBeNull();
   });
+  test('a door leaf shows its knob, a locked one its keyhole plate, on both sides: Pip may come from either', () => {
+    for (const [piece, y0, y1] of [['door_leaf', 1.1, 1.3], ['door_locked', 1, 1.6]]) {
+      const n = { '-1': 0, 1: 0 };   // what stands out over the planks (0.125 m) and the iron bands (0.145 m), between the bands
+      for (const g of K.pieceParts(piece, K.kitColours()).prop.parts) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > y0 && p.getY(i) < y1 && Math.abs(p.getZ(i)) > 0.146) n[Math.sign(p.getZ(i))]++; }
+      expect([piece, n[1] > 8, n[1] === n[-1]]).toEqual([piece, true, true]);
+    }
+  });
   test('the palette tints the pieces: another stone colour, other wall colours', () => {
     const a = K.kitColours({ stone: 0x7d7468, trim: 0x4f4840, accent: 0xffd36b }), b = K.kitColours({ stone: 0x5a7d68, trim: 0x2f4840, accent: 0x9fdcff });
     expect(a.body).not.toBe(b.body);

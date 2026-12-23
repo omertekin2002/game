@@ -85,7 +85,9 @@ export default {
   // the map card in a dungeon (S-052b, dungeons.md R8; js/ui.js openMap): its legend
   'ui.map.dungeon.room': 'Room',
   'ui.map.dungeon.locked': 'Locked',
+  'ui.map.dungeon.bud': 'Bud door',
   'ui.map.dungeon.boss': 'Boss',
+  'ui.map.dungeon.stairs': 'Stairs',
   'ui.map.dungeon.treasure': 'Treasure',
   'ui.realm.home': 'Starseed Isle',
   'ui.realm.under_roots': 'Under the Roots',
@@ -126,6 +128,7 @@ export default {
   'dg.ur.hatch.light': 'Roots hold the lid shut. They lean toward every bit of light.',
   'dg.ur.hatch.lamp': 'Roots hold the lid shut. A pipe runs from it to the lantern by the bud.',
   'dg.ur.barred': 'The big key turns, but a stone bar still holds the door. The square plate in this room lifts it.',
+  'dg.ur.barred.up': 'The stone bar lifts off the big door.',
   'dg.ur.door.r4': 'The door waits for all three lanterns in this gallery.',
   'dg.ur.door.r8': 'The door keeps shut until the hall is quiet.',
   'dg.ur.door.r8.open': 'The way to the Heartwood is open.',

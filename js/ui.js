@@ -19,7 +19,8 @@ import { iconHtml, iconUrl, preloadIcons, splitKey, CELL_GLYPH } from './hud/ico
 import { Feedback, sty } from './hud/feedback.js';
 import { uiSfx } from './hud/sound.js';
 import { Feed, Notices, Coach, KeyHints, hudMem } from './hud/notify.js';
-import { Compass, Minimap, MapCard, navMarkers, objective, placeWaypoint, markerStore } from './hud/nav.js';
+import { Compass, Minimap, MapCard, STAIRS, navMarkers, objective, placeWaypoint, markerStore } from './hud/nav.js';
+import { MAP_DOOR, MAP_ROOM } from './dungeon-puzzle.js';
 import { MenuList, SettingsCard, ControlsCard, Nav } from './hud/menus.js';
 import { trackerHtml } from './hud/tracker.js';
 import { Journal } from './hud/journal.js';
@@ -686,8 +687,9 @@ export class UI {
     navMarkers(this.W, S, this.markers, this.obj);
     this.mapCard.open({ mapImg: dng ? null : this.mapImg, labels: garden || dng ? [] : this.regionLabels, W: this.W, S, pl: { x: pl.x, z: pl.z }, facing: g ? g.player.facing : facing, viewYaw: facing, halfFov: v ? (v.fovH * Math.PI) / 360 : 0.8, list: this.markers.slice(), obj: this.obj });
     const L = [['icon_tree', '✿', 'Great Tree'], ['icon_woods', '!', 'Guardian'], ['icon_shop', '$', 'Miso\'s shop'], ['icon_chest', '▣', 'Chest found'], ['icon_waypoint', '★', 'Your marker']];
-    const swatch = (col, n) => `<span><i class="lsw" style="background:${col}"></i>${esc(text(n))}</span>`;
-    $('.legend', this.mapEl).innerHTML = dng ? this.W.R && this.W.R.kind === 'interior' ? '' : [swatch('#f3e6c4', 'ui.map.dungeon.room'), swatch('#c9a24a', 'ui.map.dungeon.locked'), swatch('#c2563f', 'ui.map.dungeon.boss'), `<span><i class="lsw star">★</i>${esc(text('ui.map.dungeon.treasure'))}</span>`].join('')
+    const has = (g) => Object.values(dng.ents).some((e) => e.glyph === g);
+    const swatch = (col, n, cls = '') => `<span><i class="lsw ${cls}" style="background:${col}"></i>${esc(text('ui.map.dungeon.' + n))}</span>`;
+    $('.legend', this.mapEl).innerHTML = dng ? this.W.R && this.W.R.kind === 'interior' ? '' : [swatch(MAP_ROOM, 'room'), swatch(MAP_DOOR.L, 'locked'), has('g') ? swatch(MAP_DOOR.g, 'bud', 'bud') : '', swatch(MAP_DOOR.B, 'boss'), has('^') ? swatch(STAIRS[0], 'stairs', 'stairs') : '', `<span><i class="lsw star">★</i>${esc(text('ui.map.dungeon.treasure'))}</span>`].join('')
       : garden ? esc(this.obj.text) : L.map(([k, f, n]) => `<span>${iconHtml(k, f, 'lico')}${esc(n)}</span>`).join('');
     $('.mtrack', this.mapEl).innerHTML = garden || dng ? '' : trackerHtml(this.W, S);
     const dev = deviceKind();

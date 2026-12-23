@@ -284,11 +284,14 @@ function leaf(o, w = 1.9, h = 2.5, d = 0.25) {
   for (const y of [0.6, 1.9]) o.prop.box(w + 0.02, 0.14, d + 0.04, KIT.iron, { y, outline: false });
   return o;
 }
-export function door_leafParts() { const o = leaf(parts()); o.prop.ico(0.08, KIT.brass, { x: 0.62, y: 1.2, z: 0.17 }); return o; }
+// (a leaf is seen from either side: its knob or its lock is on both)
+export function door_leafParts() { const o = leaf(parts()); for (const s of [1, -1]) o.prop.ico(0.08, KIT.brass, { x: 0.62, y: 1.2, z: 0.17 * s }); return o; }
 export function door_lockedParts() {
   const o = leaf(parts());
-  o.prop.cyl(0.25, 0.25, 0.06, KIT.brass, { seg: 8, rx: Math.PI / 2, y: 1.3, z: 0.15, glow: 0.1 });   // the keyhole plate
-  o.prop.box(0.07, 0.18, 0.04, KIT.iron, { y: 1.27, z: 0.19, outline: false });
+  for (const s of [1, -1]) {
+    o.prop.cyl(0.25, 0.25, 0.06, KIT.brass, { seg: 8, rx: Math.PI / 2, y: 1.3, z: 0.15 * s, glow: 0.1 });   // the keyhole plate
+    o.prop.box(0.07, 0.18, 0.04, KIT.iron, { y: 1.27, z: 0.19 * s, outline: false });
+  }
   return o;
 }
 export function door_bossParts(P) {
