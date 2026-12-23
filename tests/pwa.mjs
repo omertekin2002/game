@@ -23,7 +23,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { buildPages, SW_FILE } from '../tools/build-pages.mjs';
-import { LAUNCH, idle } from './lib/browser.mjs';
+import { DPR, LAUNCH, idle } from './lib/browser.mjs';
 
 const OUT_REL = 'test-results/pwa-site';
 const OUT = fileURLToPath(new URL(`../${OUT_REL}/`, import.meta.url));
@@ -101,7 +101,7 @@ async function main() {
       p.on('response', (r) => { if (r.status() >= 400 && r.url().startsWith(origin)) problems.push(`HTTP ${r.status()}: ${r.url()}`); });
     };
     const newPage = async () => {
-      const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: DPR });
       const p = await ctx.newPage();
       watch(p);
       return p;

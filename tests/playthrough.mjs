@@ -41,7 +41,7 @@
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { LAUNCH, SAVE_KEY, startServer } from './lib/browser.mjs';
+import { DPR, LAUNCH, SAVE_KEY, startServer } from './lib/browser.mjs';
 
 const BOOT_TIMEOUT = Number(process.env.SMOKE_BOOT_TIMEOUT || 120_000);
 // starting a session compiles every shader on its first frame (around 10 s in software WebGL on a two-core runner)
@@ -71,7 +71,7 @@ async function main() {
   let browser, page;
   try {
     browser = await chromium.launch(LAUNCH);
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: DPR });
     page = await ctx.newPage();
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.stack || e.message}`));
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console.error: ${m.text()}`); });

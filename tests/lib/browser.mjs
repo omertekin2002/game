@@ -21,6 +21,12 @@ export const LAUNCH = {
     : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 };
 
+/** device pixels per CSS pixel. TEST_DPR=0.5 draws the 3D canvas at half its resolution with the page's layout unchanged:
+ *  a software-WebGL frame's time is mostly its pixels, so CI runs the tests that draw a lot and judge no fine detail this
+ *  way (`dpr` in ci.yml). tests/inpage.mjs, playthrough.mjs and pwa.mjs read it */
+export const DPR = Number(process.env.TEST_DPR || 1);
+if (!(DPR > 0 && DPR <= 4)) throw new Error(`bad TEST_DPR ${process.env.TEST_DPR} (want a number up to 4)`);
+
 /** stop the game's frame loop drawing (the manual clock with no redraw) before a page is closed or navigated away from:
  *  a page still drawing in software WebGL took 10–37 s to close or unload on a two-core runner (CI logs, Dec 2026) */
 export const idle = (page) => page.evaluate(() => {
