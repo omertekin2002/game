@@ -17,7 +17,8 @@
 //    completion(W, S).done (false without a world).
 //  Voice: 'shellby' while !flag:wennaAwake, 'wenna' after (S-065). HINT_VOICES[voice] = { name, portrait, frame, pre } (pre is a
 //    text id; portrait null: her gold leaf). A voice may word a "nothing" line its own way: <the line's id>.<voice>.
-import { test } from './cond.js';
+//  marginNote(S, tab) → Hoot's note in the margin of a journal tab, hoot.margin.<tab>.<act>: this act's, else the newest one before it; '' for a tab without any.
+import { act, test } from './cond.js';
 import { completion } from './completion.js';
 import { active, quest, stepOf, stepVars, targetRealm } from './quests.js';
 import { has, t } from './text/index.js';
@@ -34,6 +35,12 @@ export function registerHintSource(fn) {
   if (typeof fn !== 'function') throw new TypeError('hints: a hint source is a function');
   SOURCES.push(fn);
   return () => { const i = SOURCES.indexOf(fn); if (i >= 0) SOURCES.splice(i, 1); };
+}
+
+/** Hoot's margin note on a journal tab: the act's, or in an act that brought none the last one he wrote (S-068b: chapter 7 ends act 1) */
+export function marginNote(S, tab) {
+  for (let n = act(S || {}); n > 0; n--) if (has(`hoot.margin.${tab}.${n}`)) return t(`hoot.margin.${tab}.${n}`);
+  return '';
 }
 
 /** the voice for save S: shellby until Wenna wakes */

@@ -553,9 +553,9 @@ What is there follows two flags, for the eye (module `jetty`: `state()`), the fe
 | `jettyOpen` | the ramp, the 22 m deck on pilings with rope rails, the T-head with two bollards, a crate of nets and the new mooring post, the boat at its east side | the decks, rails as on a bridge, every post | `Sail · the Dandelion` (the portal `home:jetty`) |
 
 The deck stands 1.3 m over the sea and 0.8 m over the sand at its root, so a 3 m ramp leads up to it. The T-head has no rails: the water round it is too deep to
-step into. The kit's pieces (`js/props-kit.js`) are merged into one mesh a state (`layout` in `js/jetty-mod.js`): five draw calls with the boat and the ink lines, three beyond 48 m (`INK`). `game.jetty.show('old' | 'built' | null)` is
-a scene's word on what is in the picture. While the speech waits for Pip nothing spawns within 34 m of the root (`game.jetty.quiet`, asked by `js/spawn.js`), so critters
-do not keep it from starting.
+step into. The kit's pieces (`js/props-kit.js`) are merged into one mesh a state (`layout` in `js/jetty-mod.js`): five draw calls with the boat and the ink lines, three beyond 48 m (`INK`). `game.jetty.show('' | 'old' | 'built' | null)` is
+a scene's word on what is in the picture (`''`: nothing; `null`: back to the save's). While the speech waits for Pip nothing spawns within 34 m of the root (`game.jetty.quiet`, asked by `js/spawn.js`), and the
+critters already there do not keep it from starting (`shoo`, §15c). The planks have no ink: `deckInk` puts one line round the deck's outer edge into the mesh's hull.
 
 A portal with `how: 'sail'` has `to: null`: it is open while its `needs` hold, whatever lies in the fog, and Use calls `ui.openChart(S, realm)` (`ui.menu = 'chart'`): a card with the
 `ChartCard` view of `js/hud/chart-card.js`, its caption line and three ways out (`{pause}` or pad B, the ✕, a press beside the card). `chartView` (`js/chart.js`) says what is on the chart and which
@@ -2167,7 +2167,8 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   (`PERSIST_EVENTS`), and any emit marked `persist`, change the save.
 - **`calm`**: `canStart(def, S, ctx)` needs the scene's `when` and `ctx.calm`: no fight (a won one winding down is over),
   no boss intro, no dialogue, shop or menu, Pip grounded and in control, no enemy alive within `SC.calmR` (24 m; in a town, one that stands
-  outside it, cannot come in and is not attacking does not count, S-066), no fade. `playScene(id)` queues a scene (at most 2 waiting) until it can start.
+  outside it, cannot come in and is not attacking does not count, S-066), no fade. A scene with **`shoo: true`** (S-068b, `ch7-jetty`) is held up only by an enemy that is
+  attacking just then: it begins with a fade out, and in that dark `sceneShoo` sends every critter home (a replay only leaves them out of the picture). `playScene(id)` queues a scene (at most 2 waiting) until it can start.
 - **Skip**: `{interact}` held `SC.skipHold` (0.8 s; a ring fills) or `G.debug.scene.skip()`. The touch buttons are hidden in a scene, so there a finger
   held still anywhere does it (S-066, `input.fingerHeld()`; one already down as the scene starts does not count), and the ring's label says "Hold to
   skip" for the first `SC.tip` s and after a tap with no line up. `SceneRun.skipRest(S)`
@@ -2199,7 +2200,8 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
 - **A wide shot of Wenna** (`TALL`) stands back until Pip's feet are above the dialogue box as the lines to come will make it (`ui.dlgShare(lines)`).
 - **S-068b's events**: `warp { who: <a villager of the cast>, at, face }` puts him there, still until a pose, and `despawn { actor: <him> }` sends him back at once (`sceneGoesBack`: to his
   place as it is now, after a replay to where he stood; every end does it too); `spawn` with a look record's id (`duck`) makes one of the folk (`js/npcs.js`, so `pose` works on it), with a guardian's model
-  its body at the anchor's own height, `scale` times its size; both take `face`. `jetty.old` and `jetty.build` show Nell's Jetty as it was and as it is.
+  its body at the anchor's own height, `scale` times its size; both take `face`. while that body is up the guardian himself is not in his arena. `jetty.none`, `jetty.old` and `jetty.build` show Nell's Jetty as it was
+  before she came home (I.6, watched again), before the speech, and as it is. A shot with `dur: 0` is a cut.
 - **`ch7-jetty`** (S-068b, story.md#ch7): the speech. Its marks are `W.jetty.stage`; the villagers are the real ones, put there and sent back in the dark.
 - **I.6** (`i6-wenna-wakes`) is story.md's block step for step (`tests/story-home.test.js` compares them). It waits for `bloomDusk` (module `story-home`).
 
@@ -2339,7 +2341,7 @@ is open (`EV.MODAL { modal: 'journal' }`).
   `<the line's id>.<voice>`. The journal keeps
   the reveal level per save object and `<questId>:<step>` in memory only (`askedLevel`, `forgetAsked`); asking writes
   nothing to the save.
-- **Hoot's margin note**: `t('hoot.margin.<tab>.<act>')` (`js/cond.js` `act`), none when the id is missing.
+- **Hoot's margin note**: `marginNote(S, tab)` (`js/hints.js`): `hoot.margin.<tab>.<act>` (`js/cond.js` `act`), or the newest note of an act before it; none for a tab without any.
 
 ## 16. TUNE groups (`js/tune.js`)
 
@@ -2446,8 +2448,8 @@ down; the hum's distance, timing and light; Ask the Tree, her card's painting to
 slime at the village's edge; watched, every beat and light as it is drawn, and the world after it; skipped and cut off at eight moments, each against the watched save; skipped with a finger; watched
 again from the Lore tab by day, with Motion comfort, and refused in the Nook; and through the root door, chapter 7's first step. S-068a's three: Nell at her
 door (when she is there, walked up to, her reel and the tip of her rod, the Nook and back, an older session); her lines, her portrait, the chapter's
-step and a save that goes on at it; the village on the Lantern. S-068b's (`js/debug/tests/wenna-jetty.js`): the jetty by flag, walked on foot in both cameras, pushed at from every side, on the map, saved on, over the Nook and by its spawn, with the draw calls of three views;
-Ribbit's call; the speech started on foot among the critters of the Shores, watched beat by beat, skipped at seven moments and quit at three, watched again from the village; the chart by keys, pad and pointer; and "To be continued" with and without a land in reach.
+step and a save that goes on at it; the village on the Lantern. S-068b's (`js/debug/tests/wenna-jetty.js`): the jetty by flag, walked on foot in both cameras, pushed at from every side, on the map, saved on, over the Nook and by its spawn, with the draw calls of three views and the deck as light far off as near;
+Ribbit's call; fifteen walks to the speech among the critters of the Shores, stopping on the way, and one crab that is just going for Pip; the speech watched beat by beat, skipped at seven moments and quit at three, watched again from the village; the chart by keys, pad and pointer; and "To be continued" with and without a land in reach.
 CI runs `wenna` in two shards. `wenna-layout` looks at her frame at the page's
 viewport: the HUD audit, 4.5:1 for the line and the name, the ornament on screen, no glint with motion comfort; at I.6's wide shot, Pip and Shellby clear of the box; and at the sea chart: the audit, all of it on the screen, its names apart.
 

@@ -24,7 +24,7 @@
 //    (UI.menuInput); {tabPrev} / {tabNext} switch tabs, and {tabPrev} on the first tab goes back to the map card when
 //    the journal was opened from it. Mouse: hover selects, click picks; touch taps tabs, rows and buttons, and the list
 //    scrolls natively.
-//  Hoot's margin note: t('hoot.margin.<tab>.<act>') (js/cond.js act); none when that id is missing.
+//  Hoot's margin note: js/hints.js marginNote, hoot.margin.<tab>.<act> or the act's before it; none for a tab that never had one.
 //  Ask the Tree (S-038b, js/hints.js): every quest row that is not done has the button. The first press drops a leaf card
 //    (.jask: the voice's portrait and name, its `pre` line, the nudge; a 0.8 s flutter-down skipped under #ui.calm) and
 //    the button reads Ask again; the second shows the answer too and drops the map marker on the step's target (when it
@@ -36,9 +36,8 @@
 //    main quests that says so and offers nothing (mq-ch8-tbc in js/content/quests/home.js). S-091 takes it out.
 import { G, spriteUrl } from '../core.js';
 import { BOSSES, NPCS } from '../data.js';
-import { act } from '../cond.js';
 import { JOURNAL_SECTIONS, doneSteps, journalQuests, setTracked, stepText, stepVars, targetPos, tracked } from '../quests.js';
-import { HINT_VOICES, askCtx, askHint, hintVoice } from '../hints.js';
+import { HINT_VOICES, askCtx, askHint, hintVoice, marginNote } from '../hints.js';
 import { has, t } from '../text/index.js';
 import { fmtKeys, deviceKind, esc } from './keys.js';
 import { Assets } from '../assets.js';
@@ -242,8 +241,7 @@ export class Journal {
     const d = this.def, S = this.S;
     this.rows = d ? d.render(S, this.listEl, this) || [] : [];
     this.select(Math.min(this.sel, Math.max(0, this.rows.length - 1)));
-    const k = `hoot.margin.${this.tab}.${act(S || {})}`;
-    this.marginEl.textContent = has(k) ? t(k) : '';
+    this.marginEl.textContent = marginNote(S, this.tab);
     this.card.classList.toggle('jnone', !this.rows.length);
   }
   /** a detail button changed the save (Track): redraw, keep the row and the focus, refresh the HUD's way-finding */

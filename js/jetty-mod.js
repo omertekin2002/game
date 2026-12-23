@@ -2,7 +2,7 @@
 // js/world-post.js makes the decks and the posts solid by the same conditions, js/portals.js offers `Sail · the Dandelion` on the mooring post.
 //  'old'    from I.6 on (wennaAwake): three pilings of the jetty before, the mooring post with Nell's note, the Dandelion tied to them
 //  'built'  from Mayor Ribbit's speech on (jettyOpen): the ramp, the deck with its ropes, the T-head with its bollards, a crate of nets and the mooring post, the Dandelion at its east side
-//  game.jetty.show('old' | 'built' | null): a scene's word on which it is in the picture (js/cutscenes.js jetty.old, jetty.build), null: the save's
+//  game.jetty.show('' | 'old' | 'built' | null): a scene's word on which it is in the picture, '' for neither (js/cutscenes.js jetty.none, jetty.old, jetty.build), null: the save's
 //  .spots: what Use finds here besides Sail (js/targeting.js): the note, read(o) reads it · .quiet(x, z): no critter comes up here while the speech waits for Pip (js/spawn.js)
 //  The jetty is one draw call and its ink, whatever it is made of (layout: from the T-head all of the Shores and the village behind are in view): the boat is three.
 //  The boat bobs and rolls (BOB) and has no body but by the old posts, where Pip could wade into her. A GLB in the slot model_dandelion replaces the code model.
@@ -13,7 +13,7 @@ import { test } from './cond.js';
 import { Assets, makeModel } from './assets.js';
 import { JETTY } from './content/jetty.js';
 import { atStep } from './content/quests/home.js';
-import { POST, PLANK, kitBollard, kitJettyPlank, kitJettyPost, lampHook, netCrate, pinnedNote, ropes } from './props-kit.js';
+import { POST, PLANK, deckInk, kitBollard, kitJettyPlank, kitJettyPost, lampHook, netCrate, pinnedNote, ropes } from './props-kit.js';
 import { dandelionCloth, dandelionModel } from './props.js';
 import { GB, toonMat, sharedOutline, meshWithOutline } from './toon.js';
 import { t as text } from './text/index.js';
@@ -30,11 +30,13 @@ function layout(J) {
   if (last && last.key === key) return last;
   const old = new GB(), now = new GB(), top = JETTY.top, local = (o) => [o.x - J.x, o.z - J.z], of = (kind) => J.items.filter((o) => o.kind === kind), piles = of('pile'), mooring = of('mooring')[0], note = of('note')[0];
   // the planks: the run and the T-head in pieces of about 1.8 m, the ramp in its own, tipped
-  const plank = kitJettyPlank(), post = kitJettyPost(), bollard = kitBollard();
+  const plank = kitJettyPlank(), post = kitJettyPost(), bollard = kitBollard(), edge = [];
   for (const it of J.items) if (it.deck) {
     const { ax, az, bz, w, h0, h1 } = it.deck, len = bz - az, n = Math.max(1, Math.round(len / PLANK.len)), k = len / n, pitch = Math.atan2(h1 - h0, len);
     for (let i = 0; i < n; i++) now.merge(plank, { x: ax - J.x, y: h0 + ((h1 - h0) * (i + 0.5)) / n, z: az - J.z + (i + 0.5) * k, rx: -pitch, sz: k / PLANK.len / Math.cos(pitch), sx: w / PLANK.w });
+    for (let i = edge.length && edge.at(-1).w === w ? 1 : 0; i <= n; i++) edge.push({ z: az - J.z + i * k, y: h0 + ((h1 - h0) * i) / n, w });
   }
+  now.ol.push(deckInk(edge));   // one line round all of it, ramp to T-head
   // the pilings, the old ones in both, and the mooring post with its lantern hook
   [...piles, mooring].forEach((o, i) => { const [x, z] = local(o); for (const b of o.old ? [old, now] : [now]) b.merge(post, { x, y: top, z, ry: i * 1.7 }); });
   { const [x, z] = local(mooring); now.merge(lampHook(1, 0), { x, y: top, z }); }
@@ -102,7 +104,7 @@ export default {
   },
   /** which of it is in the picture: the scene's word, else the save's */
   state() {
-    if (this.hand) return this.hand;
+    if (this.hand !== null) return this.hand;
     const g = this.game, F = g.state === 'play' && g.S ? g.S.flags : null;
     return !F ? '' : F.jettyOpen ? 'built' : F.wennaAwake ? 'old' : '';
   },
@@ -110,7 +112,7 @@ export default {
     const is = this.at ? this.state() : '';
     if (!force && is === this.shown) return;
     this.shown = is;
-    this.spots = this.at && is === 'old' && !this.hand ? [this.note] : [];
+    this.spots = this.at && is === 'old' && this.hand === null ? [this.note] : [];
     if (!this.group) return;
     this.group.visible = !!is;
     this.new.visible = is === 'built'; this.old.visible = is === 'old';

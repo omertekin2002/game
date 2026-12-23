@@ -166,7 +166,8 @@ frame), `crane` (rises from `from` to `at` over `dur`), `orbit` (circles `at` at
    then `after`, in order, so a skipped scene leaves exactly the save state of a watched one.
 2. **Replayable.** `replay: true` scenes are listed in the journal's Lore tab once seen; a replay runs with flags
    and `after` disabled and restores Pip where he stood.
-3. **Never mid-fight.** `when` always includes `calm` (no enemy within 24 m, no boss fight, no modal open). An
+3. **Never mid-fight.** `when` always includes `calm` (no enemy within 24 m, no boss fight, no modal open; a scene with `shoo` waits only for one that is
+   just attacking Pip, and sends the critters home in its first dark, [decision 32](#decisions)). An
    `auto` scene whose `when` becomes true during a fight waits.
 4. **Never more than 90 s** unskipped, except the finale's Given Light (180 s) and ch22 (150 s).
 5. **First person.** At scene start the runner remembers the view mode, shows Pip's GLB for every shot except `pov`
@@ -393,6 +394,7 @@ scene starts the moment he enters the village at dusk or night. It cannot be mis
 ```js
 steps: [
   { fade: 'out', dur: 0.4 },
+  { emit: 'jetty.none' },                                    // watched again: her boat is not there yet
   { emit: 'warp', who: 'pip', at: 'xyz:0,0,10.5', face: 'w:greatTree.face' },
   { emit: 'face', who: 'wenna', state: 'awake' },
   { shot: 'two', at: 'w:greatTree.face', from: 'pip', dur: 0 },
@@ -1756,8 +1758,10 @@ radial gradient in the listed colours.
     rematch won and Digby's general advice about gem chests and bushes rest. Mayor Ribbit's parade and Clover's shells begin and end with a Talk and their directions are in it: until such
     an errand is done the beat's line is one box before the errand's own, once. Shellby's untold instalments still come before it.
 32. **The speech on the beach as built** (2026-12-23, S-068b). `ch7-jetty` starts as Pip steps within 8 m of the old posts, at any hour, and is all or nothing like I.6: one the player quits in the
-    middle of starts again. It does not need Ribbit's call; whoever walks straight to the beach meets the speech there. While it waits no critter comes up within 34 m of the posts, because on the Shores
-    `calm` would hardly ever hold. Pip is put behind the ducks (0.9 m east, 8.6 m north of the root) in the dark. Ribbit, Nell and Clover are the villagers themselves, so nobody is there twice; the ducks and
-    Captain Pinch (at half his size, up on the railing: his gallery is narrower than he is, and the step's spot hung in the air beside it) are the scene's. No shot of the scene had him in it, so after "...and the treasury..." the picture cuts to him on his gallery for 1.6 s. Each duck
+    middle of starts again. It does not need Ribbit's call; whoever walks straight to the beach meets the speech there. On the Shores `calm` would hardly ever hold (a walk that stopped now and then found a crab within 24 m every other time, and Pip
+    stood there with nothing to tell him why), so the scene has `shoo`: only a critter that is just going for him holds it up, and in the first dark all of them go home. No new one comes up within 34 m of the posts while it waits. Should Pip get
+    to talk to Ribbit there first, he says what he is waiting for (`home.npc.ribbit.jetty.wait`), not his call again. Pip is put behind the ducks (0.9 m east, 8.6 m north of the root) in the dark. Ribbit, Nell and Clover are the villagers themselves, so nobody is there twice; the ducks and
+    Captain Pinch (at half his size, up on the railing: his gallery is narrower than he is, and the step's spot hung in the air beside it) are the scene's. No shot of the scene had him in it, so after "...and the treasury..." the picture cuts to him on his gallery for 1.6 s, and cuts back; the one asleep in his arena, which the same beach overlooks, is
+    out of the picture as long as this one is up. I.6 watched again shows nothing of the jetty nor of her moored boat, which is only just coming home in it. Each duck
     hops with its quack. Ribbit's call neither begins nor ends his parade; one under way goes on at his next Talk after the speech. New lines, from the step: his call (`home.npc.ribbit.jetty.1`), Nell's two
     after the jetty and the two notes on her old post.

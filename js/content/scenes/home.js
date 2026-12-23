@@ -10,7 +10,8 @@
 // (js/story-home.js bloomDusk) once Pip is in Sprout Village, and plays at 19:30 when the clock is earlier (hour): the isles' windows, the
 // lighthouse and the stars need the dark, and the evening has come when it ends.
 // ch7-jetty (S-068b, story.md #ch7): Mayor Ribbit's speech on the beach, which begins as Pip comes within 8 m of the old posts. The marks are W.jetty.stage's (js/content/jetty.js). Its
-// villagers are the real ones, put there and sent back in the dark; the ducks and Captain Pinch, up on his gallery, are the scene's own. The duck ripple is five hops, too.
+// villagers are the real ones, put there and sent back in the dark; the ducks and Captain Pinch, up on his gallery, are the scene's own. The duck ripple is five hops, too. The Shores are
+// never without crabs, so none of them holds the Mayor up but one that is just going for Pip, and they are gone when the picture comes back (shoo).
 import { atStep } from '../quests/home.js';
 
 const handover = (id, speaker, title) => ({
@@ -38,7 +39,7 @@ const handover = (id, speaker, title) => ({
 const at = (who) => 'w:jetty.stage.' + who, DUCKS = ['duck1', 'duck2', 'duck3', 'duck4', 'duck5'], CROWD = ['ribbit', 'nell', 'clover'];
 const jettySpeech = {
   id: 'ch7-jetty', realm: 'home', title: 'It\'s a Good Jetty',
-  start: 'enter:w:jetty', r: 8, when: [atStep('mq-ch7', 'jetty'), '!flag:jettyOpen', 'calm'],
+  start: 'enter:w:jetty', r: 8, when: [atStep('mq-ch7', 'jetty'), '!flag:jettyOpen', 'calm'], shoo: true,
   cast: { ribbit: 'npc:ribbit', nell: 'npc:nell', clover: 'npc:clover' }, skippable: true, replay: true, endFace: 'w:jetty.head',
   steps: [
     { fade: 'out', dur: 0.4 },
@@ -56,7 +57,7 @@ const jettySpeech = {
     { say: 'ribbit', t: 'home.scene.jetty.02' },
     { shot: 'wide', at: 'actor:pinch', from: at('cam'), dur: 0, fov: 17 },      // (he looks for his words: Captain Pinch, watching)
     { wait: 1.6 },
-    { shot: 'two', at: 'npc:ribbit', from: 'pip', dur: 0.5 },
+    { shot: 'two', at: 'npc:ribbit', from: 'pip', dur: 0 },                    // (a cut, as the one to the lighthouse: the way down from there tips the horizon)
     { say: 'ribbit', t: 'home.scene.jetty.03' },
     { fade: 'white', dur: 0.3 },
     { flag: 'jettyOpen' },
@@ -85,6 +86,7 @@ export default [
     cast: { wenna: 'w:greatTree.face', shellby: 'npc:shellby' }, skippable: true, replay: true, endFace: 'w:rootDoor',
     steps: [
       { fade: 'out', dur: 0.4 },
+      { emit: 'jetty.none' },                                    // watched again: her boat is not there yet
       { emit: 'warp', who: 'pip', at: 'xyz:0,0,10.5', face: 'w:greatTree.face' },
       { emit: 'face', who: 'wenna', state: 'awake' },
       { shot: 'two', at: 'w:greatTree.face', from: 'pip', dur: 0 },

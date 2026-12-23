@@ -2,7 +2,7 @@
 // Nell says while the lands are behind fog, the portal that sails and the kit's models. Where the jetty is on the island: tests/world.test.js; the chart's rules: tests/chart.test.js. Run with `bun test`.
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { Box3, BufferAttribute } from 'three';
+import { Box3, BufferAttribute, Vector3 } from 'three';
 import { CFG, NPCS } from '../js/data.js';
 import { test as cond } from '../js/cond.js';
 import { FOLK, PLACES, personSpot } from '../js/content/folk.js';
@@ -16,7 +16,7 @@ import { give } from '../js/items.js';
 import { loadSave } from '../js/save.js';
 import { portalState } from '../js/portals.js';
 import { t } from '../js/text/index.js';
-import { kitBollard, kitJettyPlank, kitJettyPost, lampHook, netCrate, pinnedNote, triangles } from '../js/props-kit.js';
+import { deckInk, kitBollard, kitJettyPlank, kitJettyPost, lampHook, netCrate, pinnedNote, triangles } from '../js/props-kit.js';
 import { DANDELION, dandelionModel } from '../js/props.js';
 import { worldAll } from './lib/world-cache.js';
 
@@ -42,10 +42,14 @@ describe('Mayor Ribbit\'s call', () => {
     afterTalk(p, S);
     expect(S.flags['seen:home.ribbit.jetty']).toBe(true);
     expect(say(S, 'ribbit')).toContain(CALL);
+    // on the beach, where he waits, he says for what (js/data.js REGIONS 3: the Shores)
+    const there = pick('ribbit', S, { realm: 'home', region: 3 });
+    expect([there.main.id, there.main.errand, say(S, 'ribbit', { region: 3 })]).toEqual(['home.ribbit.jettyWait', false, [t('home.npc.ribbit.jetty.wait')]]);
+    expect([t('home.npc.ribbit.jetty.wait').includes('old posts'), say(S, 'ribbit', { region: 0 })]).toEqual([true, [CALL]]);
     S.quests['mq-ch7'] = STEP - 1; expect(say(S, 'ribbit')).not.toContain(CALL);
     S.quests['mq-ch7'] = 'done'; S.flags.jettyOpen = true; expect(say(S, 'ribbit')).not.toContain(CALL);
   });
-  test('no other entry of the tables leaves an errand alone', () => expect(allDialogue().filter((e) => e.errand !== undefined).map((e) => e.id)).toEqual(['home.ribbit.jetty']));
+  test('no other entry of the tables leaves an errand alone', () => expect(allDialogue().filter((e) => e.errand !== undefined).map((e) => e.id)).toEqual(['home.ribbit.jetty', 'home.ribbit.jettyWait']));
 });
 
 describe('who stands where (PLACES)', () => {
@@ -85,7 +89,7 @@ describe('the speech', () => {
     expect(D.steps.filter((x) => x.say).map((x) => [who[x.say], t(x.t)])).toEqual(rows.map((r) => [r[2], r[3]]));
   });
   test('it starts where Pip steps, within 8 m of the root, at chapter 7\'s step and in peace; all or nothing', () => {
-    expect([D.start, D.r, D.replay, D.skippable, whole(D), bound(D), walkIns().includes(D)]).toEqual(['enter:w:jetty', 8, true, true, true, true, true]);
+    expect([D.start, D.r, D.replay, D.skippable, whole(D), bound(D), walkIns().includes(D), D.shoo]).toEqual(['enter:w:jetty', 8, true, true, true, true, true, true]);   // (shoo: the crabs of the Shores do not hold it up)
     const S = waiting();
     expect([canStart(D, S, { calm: true }), canStart(D, S, { calm: false })]).toEqual([true, false]);
     for (const patch of [{ quests: { 'mq-ch7': STEP - 1 } }, { flags: { ...S.flags, jettyOpen: true } }]) expect(canStart(D, { ...S, ...patch }, { calm: true })).toBe(false);
@@ -97,6 +101,10 @@ describe('the speech', () => {
     expect(placed).toEqual(['pip', 'ribbit', 'nell', 'clover', 'duck1', 'duck2', 'duck3', 'duck4', 'duck5', 'pinch']);
     expect(sent).toEqual(placed.slice(1));
     for (const s of D.steps) { if (s.emit) expect(isSceneEvent(s.emit)).toBe(true); for (const k of ['at', 'from', 'face']) { const m = /^w:(.+)$/.exec(s[k] || ''); if (m) { const o = m[1].split('.').reduce((v, q) => v && v[q], W); expect({ a: s[k], ok: Number.isFinite(o && o.x) }).toEqual({ a: s[k], ok: true }); } } }
+  });
+  test('the picture cuts to Captain Pinch and back: a turn of the camera down from the lighthouse tips the horizon', () => {
+    const k = D.steps.findIndex((s) => s.shot && s.at === 'actor:pinch'), back = D.steps.slice(k + 1).find((s) => s.shot);
+    expect([D.steps[k].dur, back.at, back.dur]).toEqual([0, 'npc:ribbit', 0]);
   });
   test('the jetty is built behind the white, with the croak and the five ducks; there is one hop a quack', () => {
     const k = D.steps.map((s) => s.emit || (s.flag && 'flag') || (s.fade && 'fade ' + s.fade) || stepKind(s)), w = k.indexOf('fade white');
@@ -155,6 +163,16 @@ describe('the models', () => {
     const ropes = J.filter((i) => i.kind === 'pile').length - 2 + 1;   // between the posts of a side, and the boat's
     const all = planks * n.plank + posts * n.post + 2 * n.bollard + n.crate + n.hook + ropes * 24;
     expect({ all, ok: all <= 2400 }).toEqual({ all, ok: true });
+  });
+  test('the planks have no ink of their own, only the deck\'s outer edge has: a line round each made one black slab of it from 8 m on', () => {
+    expect(kitJettyPlank().ol).toEqual([]);
+    // a ramp, a run and a wider head: a closed hull with its faces outward, from end to end, as wide as the widest planks
+    const g = deckInk([{ z: -3, y: 0.5, w: 2.4 }, { z: 0, y: 1.3, w: 2.4 }, { z: 22, y: 1.3, w: 2.4 }, { z: 22, y: 1.3, w: 4 }, { z: 26, y: 1.3, w: 4 }]), P = g.attributes.position, I = g.index.array, v = (i) => new Vector3().fromBufferAttribute(P, i);
+    let volume = 0; const edges = new Map();
+    for (let i = 0; i < I.length; i += 3) { volume += v(I[i]).dot(v(I[i + 1]).cross(v(I[i + 2]))) / 6; for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const e = [I[i + a], I[i + b]], k = e.join(); edges.set(k, (edges.get(k) || 0) + 1); } }
+    expect(volume).toBeCloseTo((25 * 2.44 + 4 * 4 * (2.44 / 2.4)) * 0.09, 2);
+    expect([...edges].every(([k, n]) => n === 1 && edges.has(k.split(',').reverse().join()))).toBe(true);
+    const b = new Box3().setFromBufferAttribute(P); expect([b.min.x, b.max.x, b.min.z, b.max.z].map((n) => +n.toFixed(3))).toEqual([-2.033, 2.033, -3, 26]);
   });
   test('the Dandelion: 5.5 x 2.0 m, a 6 m mast, at most 2,500 triangles, her deck over the waves; the sail and her name on both bows have a place on the painted cloth', () => {
     const { body, cloth } = dandelionModel(), b = new Box3().setFromBufferAttribute(new BufferAttribute(body.geo.attributes.position.array, 3)), uv = cloth.attributes.uv.array, P = cloth.attributes.position;

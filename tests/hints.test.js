@@ -4,7 +4,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { CFG } from '../js/data.js';
 import { freshState, loadSave } from '../js/save.js';
-import { HINT_VOICES, askCtx, askHint, hintVoice, mainInReach, registerHintSource } from '../js/hints.js';
+import { HINT_VOICES, askCtx, askHint, hintVoice, mainInReach, marginNote, registerHintSource } from '../js/hints.js';
 import { addQuests, removeQuests } from '../js/quests.js';
 import { has, t } from '../js/text/index.js';
 
@@ -147,6 +147,17 @@ describe('the voice', () => {
     expect(ask(S, undefined, 1)).toMatchObject({ id: 'ui.ask.nothing.home.wenna', text: 'There\'s still plenty asleep on Starseed Isle.', source: 'nothing' });
     expect(ask(S, undefined, 1, { complete: true, realm: 'cc' })).toMatchObject({ id: 'ui.ask.done.home.wenna', text: 'The isle is all yours. Go and enjoy it.' });
   });
+});
+
+test('Hoot\'s margin note: the act\'s own, or in an act that brought none the last he wrote; never an empty page (S-068b: chapter 7 ends act 1)', () => {
+  const S = (...flags) => ({ flags: Object.fromEntries(flags.map((f) => [f, true])) }), acts = [S(), S('ch7'), S('ch7', 'act2done'), S('ch7', 'act2done', 'act3done'), S('ch7', 'act2done', 'act3done', 'mainEnding')];
+  for (const tab of ['quests', 'items', 'bestiary', 'lore']) {
+    const notes = acts.map((s) => marginNote(s, tab));
+    expect({ tab, notes: notes.slice(0, 2) }).toEqual({ tab, notes: [t(`hoot.margin.${tab}.1`), t(`hoot.margin.${tab}.2`)] });
+    expect(notes.every((n) => n.length > 10)).toBe(true);
+    expect(notes[1]).not.toBe(notes[0]);
+  }
+  expect([marginNote(null, 'quests'), marginNote(acts[1], 'nope')]).toEqual([t('hoot.margin.quests.1'), '']);
 });
 
 describe('asking is free', () => {

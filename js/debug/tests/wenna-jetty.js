@@ -1,12 +1,14 @@
 // S-068b in the `wenna` in-page suite (js/debug/tests/wenna.js spreads these in, with its helpers): Nell's Jetty, Mayor Ribbit's speech and the sea chart.
 //   the jetty            nothing before I.6; the old posts, the note and the boat from it on; the deck from jettyOpen, walked on foot from the sand to the T-head in both cameras and never
-//                     fallen off or gone under; on the map, saved on, kept over the Nook and another session; the view's draw calls
-//   the call             Ribbit's Talk sends Pip to the beach and himself, when nobody looks; his parade is left alone
-//   the speech           it starts as Pip steps within 8 m, critters or none having come up there; every beat of it, the world it leaves
+//                     fallen off or gone under; on the map, saved on, kept over the Nook and another session; the view's draw calls; as pale far down it as at Pip's feet
+//   the call             Ribbit's Talk sends Pip to the beach and himself, when nobody looks; his parade is left alone; on the beach he says what he waits for
+//   the walk to it       from two sides, stopping to look about, with the critters of the Shores behind him: it starts as Pip steps within 8 m, and they are gone when the picture comes back;
+//                     only one that is just going for him holds it up
+//   the speech           every beat of it, cuts that are cuts, one Captain Pinch; the world it leaves
 //   skipped, cut off     at any moment: the save of the watched one; quitting in the middle saves nothing of it and it starts again
-//   watched again        the old posts and then the jetty, from the far side of the island, changing nothing
+//   watched again        the old posts and then the jetty, from the far side of the island, changing nothing; a crab on the beach only steps out of the picture
 //   the chart            Sail opens it; home and Duskwick in the fog, which says why; keys, pad, a click and a press beside it
-//   to be continued      the objective line, the journal's row and Nell while every land is behind fog; none of it once one is not
+//   to be continued      the objective line, the journal's row and Nell while every land is behind fog; none of it once one is not; a note of Hoot's on every page of act 2
 import { store } from '../../core.js';
 import { SAVE_KEY } from '../../data.js';
 import { getScene } from '../../scenes.js';
@@ -50,11 +52,35 @@ function leftovers(t) {
   const { game } = t, out = [];
   if (game.npcs.some((n) => n.id === 'duck')) out.push('ducks');
   if (game.npcs.some((n) => n.scenePose)) out.push('a pose');
+  if (Object.values(game.bosses).some((b) => !b.root.visible) || game.enemies.some((e) => !e.root.visible)) out.push('somebody out of the picture');
   if (t.D.jetty().hand !== null) out.push('its word on the jetty');
   if (t.ui.root.classList.contains('in-scene') || (t.ui.fadeEl.classList.contains('lit') && !game.trans) || t.ui.fadeEl.style.background) out.push('a fade, or the hidden HUD');
   return out;
 }
 const npc = (t, id) => t.game.npcs.find((n) => n.id === id);
+/** how light the picture is (0-1) at these points of the world, on average, as drawn */
+function light(t, pts) {
+  const { game } = t, el = game.renderer.domElement, c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+  t.frames(1, { draw: true }); c.width = el.width; c.height = el.height; x.drawImage(el, 0, 0);
+  return pts.reduce((s, p) => { const v = new t.THREE.Vector3(...p).project(game.camera), d = x.getImageData(Math.round((v.x + 1) / 2 * c.width) - 1, Math.round((1 - v.y) / 2 * c.height) - 1, 3, 3).data; let n = 0; for (let i = 0; i < 36; i += 4) n += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; return s + n / 9 / 255; }, 0) / pts.length;
+}
+/** Pip on foot from (dx, dz) off the old posts to them, round what is in his way, with the critters that came up in 8 s and those that come after him; `rest`: he stops for 2 s in every 4 →
+ *  { at: the frame he stepped within 8 m, start: the one it began in (-1: not in 20 s), near: critters within 24 m of him then } */
+async function walkTo(t, H, seed, [dx, dz], rest) {
+  const { game, D } = t, J = await waiting(t, H, { flags: { 'seen:home.ribbit.jetty': true } }), p = t.pl.pos;
+  D.seed(seed); D.god(true); D.freezeAI(false); D.teleport(J.x + dx, J.z + dz, 0, 0); game.spawnT = 0; t.frames(480);   // (the suite freezes them)
+  let at = -1, near = 0, side = 0, lx = 0, lz = 0;
+  for (let i = 0; i < 5400; i++) {
+    const d = len(p, J); let a = Math.atan2(J.x + 1 - p.x, J.z - 2 - p.z);
+    if (at < 0 && d <= 8) { at = i; near = game.enemies.filter((e) => e.alive && len(e.pos, p) < 24).length; }
+    if (playing(t)) { t.move(0, 0); return { J, at, start: i, near }; }
+    if (at >= 0 && i - at > 1200) break;
+    if (i % 30 === 0) { if (Math.hypot(p.x - lx, p.z - lz) < 0.4 && d > 9) side = 40; lx = p.x; lz = p.z; }
+    if (side > 0) { side--; a += 1.3; }
+    t.view.setLook(a, 0); t.move(0, d > 4 && !(rest && i % 240 < 120 && d > 9) ? 1 : 0); t.frames(1);
+  }
+  t.move(0, 0); return { J, at, start: -1, near };
+}
 
 export const jettyTests = (H) => [
   ['Nell\'s Jetty: nothing of it before I.6, the old posts, her note and the Dandelion from then on, the deck from jettyOpen: on foot from the sand to the T-head, and never off it (S-068b)', async (t) => {
@@ -97,6 +123,9 @@ export const jettyTests = (H) => [
     D.setView('fp', { instant: true });
     // not under it either: wading in from both sides, and at its mouth
     for (const [x, z, yaw] of [[-4, 4, Math.PI / 2], [4.6, 2, -Math.PI / 2], [-3, 0.6, 2.2], [-4, 5.5, Math.PI / 2]]) { D.teleport(J.x + x, J.z + z, yaw, 0); t.move(0, 1); t.frames(140); t.move(0, 0); const p = t.pl.pos; t.ok(Math.abs(p.x - J.x) > 1.1 || p.y > 1.2 || p.z < J.z, 'not under it', [p.x - J.x, p.y, p.z - J.z]); }
+    // looking down it: planks as far as one sees, not one black slab of their ink lines
+    D.teleport(J.x + 0.2, J.z + 0.5, 0, 0); t.frames(30);
+    { const row = (a, b) => Array.from({ length: 24 }, (_, i) => [J.x - 0.5 + 0.2 * (i % 4), 1.3, J.z + a + ((b - a) * i) / 23]), near = light(t, row(3, 5)), far = light(t, row(9, 17)); t.note('how light the deck is, near and far', [near, far]); t.ok(near > 0.25 && far > near * 0.75, 'the deck is as light 9-17 m on as at his feet', [near, far]); }
     // on the map, in the save, and the view from the beach
     D.teleport(J.x, J.z + 20, 0, 0); t.frames(3); ui.ensureMap(); { const c = ui.mapImg, x = c.getContext('2d'), q = x.getImageData(Math.round(J.x + W.half), Math.round(J.z + 10 + W.half), 1, 1).data; t.ok(q[0] > 150 && q[2] < 90, 'the deck is on the map', [...q]); }
     game.save(true); const S = structuredClone(store.get(SAVE_KEY));
@@ -125,31 +154,39 @@ export const jettyTests = (H) => [
     }
     D.freezeTime(false);
   }],
-  ['the speech on the beach: it starts as Pip comes within 8 m of the old posts, though critters live there; its lines, the jetty behind the white, the ducks, and the world after it (S-068b)', async (t) => {
+  ['on foot to the old posts among the critters of the Shores, stopping on the way: Mayor Ribbit begins as Pip gets there, and they are gone; only one just going for Pip holds him up, and he says so (S-068b)', async (t) => {
+    const { game, D, ui } = t, walks = [];
+    for (const [from, rest] of [[[8, -60], true], [[-30, -50], true], [[14, -44], false]]) for (let seed = 1; seed <= (rest ? 6 : 3); seed++) {
+      const w = await walkTo(t, H, seed, from, rest), name = `from ${from}, ${rest ? 'stopping' : 'straight'}, seed ${seed}`; walks.push([name, w.near, w.start - w.at]);
+      if (!t.ok(w.at >= 0 && w.start >= 0 && w.start - w.at <= 180, name + ': it begins as he steps up', [w.at, w.start, w.near, game.enemies.map((e) => [e.type, e.state, +len(e.pos, t.pl.pos).toFixed(1)])])) continue;
+      run(t, () => !!ui.dlg); t.eq(game.enemies.length + game.projectiles.filter((p) => p.alive).length, 0, name + ': and nobody else is there'); D.scene.skip();
+    }
+    t.note('critters within 24 m as he got there, frames until it began', walks); t.ok(walks.filter((w) => w[1] > 0).length >= 4, 'there were critters about', walks);
+    // one that is just going for him, a bubble in the air
+    const J = await waiting(t, H, { flags: { 'seen:home.ribbit.jetty': true } }), S = game.S; t.clearEnemies(); D.freezeAI(true); D.god(true);
+    const e = spawnAt(game, 'crab', J.x + 4, J.z - 14), idle = spawnAt(game, 'crab', J.x - 5, J.z - 12); e.token = true; e.state = e.ai.attack.states[0]; t.ok(e.attacking && !idle.attacking, 'a crab in the middle of its attack, and one that is not');
+    t.ok(stepIn(t, J, 90) < 0, 'not while it goes for him'); D.standAt('ribbit'); t.frames(3); t.eq(game.target && game.target.label, 'Talk · Mayor Ribbit', 'Pip gets to talk to him');
+    t.press('interact'); t.frames(2); t.eq(ui.dlg && ui.dlg.lines.at(-1), text('home.npc.ribbit.jetty.wait'), 'he says what he is waiting for'); t.dlgDone(); t.frames(2); t.eq(S.errands.ribbit || 0, 0, 'and nothing of his parade'); t.ok(!playing(t), 'still not');
+    game.spawnProjectile('bubble', J.x, 1.5, J.z - 9, 0, 0.01, { life: 60 }); e.token = false; e.state = 'idle'; t.frames(2); t.ok(playing(t), 'then at once, whoever else is about'); t.eq(game.enemies.length, 2, 'in the picture as it fades');
+    run(t, () => !!ui.dlg); t.eq(game.enemies.length + game.projectiles.filter((p) => p.alive).length, 0, 'the crabs and the bubble are gone when it comes back'); D.scene.skip(); D.freezeAI(false); D.freezeTime(false);
+  }],
+  ['the speech on the beach, not a step early; its lines, the jetty behind the white, the ducks, one Captain Pinch, and the world after it (S-068b)', async (t) => {
     const { game, D, ui } = t, F = D.flags;
     await t.G.assets.loadDeferred();
-    // on foot from the lighthouse path with the critters of the Shores about: none comes up on the beach, and it starts
-    let J = await waiting(t, H, { flags: { 'seen:home.ribbit.jetty': true } });
-    D.seed(3); D.teleport(J.x + 14, J.z - 44, 0, 0); D.god(true); game.spawnT = 0; let started = -1, near = 0;
-    for (let i = 0; i < 60 * 60 && started < 0; i++) {
-      const a = Math.atan2(J.x - t.pl.pos.x, J.z - t.pl.pos.z); t.view.setLook(a, 0); t.move(0, len(t.pl.pos, J) > 5 ? 1 : 0); t.frames(1);
-      near = Math.max(near, game.enemies.filter((e) => e.alive && len(e.pos, J) < 24).length);
-      if (playing(t)) started = i;
-    }
-    t.move(0, 0); t.ok(started > 0, 'he walks there and it starts by itself', { started, near, pos: t.pl.pos.toArray(), enemies: game.enemies.map((e) => [e.type, +len(e.pos, t.pl.pos).toFixed(1)]) }); t.note('frames, critters within 24 m of the beach', [started, near]);
-    // an enemy beside him: it waits; away from the beach or a step early: not at all
-    J = await waiting(t, H); t.clearEnemies(); D.freezeAI(true); spawnAt(game, 'slime', J.x + 4, J.z - 14); t.ok(stepIn(t, J, 90) < 0, 'not with a slime beside him'); t.clearEnemies(); t.frames(2); t.ok(playing(t), 'then at once'); D.scene.skip(); D.freezeAI(false);
-    J = await waiting(t, H); D.teleport(J.x + 2, J.z - 8.4, 0, 0); t.frames(60); t.ok(!playing(t), '8.6 m off: not yet');
+    // away from the beach or a step early: not at all
+    let J = await waiting(t, H); D.teleport(J.x + 2, J.z - 8.4, 0, 0); t.frames(60); t.ok(!playing(t), '8.6 m off: not yet');
     D.quest.set('mq-ch7', getQuest('mq-ch7').steps.length - 2); t.ok(stepIn(t, J, 60) < 0, 'nor before Nell has asked for it');
     // watched
     J = await waiting(t, H, { flags: { 'seen:home.ribbit.jetty': true } }); t.ok(stepIn(t, J) >= 0, 'it starts');
-    const lines = [], shown = [], hops = new Set(); let crowd = null, deckAt = null, pinch = null, white = 0, disk = JSON.stringify(store.get(SAVE_KEY));
+    const lines = [], shown = [], hops = new Set(), self = game.bosses.shores, white0 = getScene(ID).steps.findIndex((s) => s.fade === 'white'), right = new t.THREE.Vector3(); let tilt = 0, twins = 0, crowd = null, deckAt = null, pinch = null, white = 0, disk = JSON.stringify(store.get(SAVE_KEY));
     await H.hearing(t, async (heard) => {
       run(t, () => false, (c) => {
         const s = D.jetty().shown; if (shown.at(-1) !== s) { shown.push(s); if (s === 'built') deckAt = { fade: c.fadeA, bg: ui.fadeEl.style.background }; }
         if (ui.dlg) { const l = ui.dlg.lines[ui.dlg.i]; if (lines.at(-1)?.[1] !== l) lines.push([ui.dlgEl.querySelector('.name').textContent, l]); }
         if (!crowd && lines.length === 1) { crowd = game.npcs.map((n) => [n.id, +(n.pos.x - J.x).toFixed(2), +(n.pos.z - J.z).toFixed(2)]).filter(([, x, z]) => Math.abs(x) < 9 && Math.abs(z) < 9); pinch = c.actors.pinch && c.actors.pinch.root.position.toArray(); game.save(true); window.dispatchEvent(new Event('beforeunload')); t.eq(JSON.stringify(store.get(SAVE_KEY)), disk, 'nothing is saved in the middle of it'); }
         for (const [k, a] of Object.entries(c.actors)) if (a.npc && a.npc.hop > 0.02) hops.add(k);
+        if (c.actors.pinch && self.root.visible) twins++;
+        if (c.shot && c.run.i <= white0) tilt = Math.max(tilt, Math.abs(right.set(1, 0, 0).applyQuaternion(game.camera.quaternion).y));
         if (ui.fadeEl.style.background) white = Math.max(white, c.fadeA);
       });
       const n = (k) => heard.filter((q) => q === k).length; t.eq([n('croak'), n('duckRipple')].join(), '1,1', 'one croak, one ripple of quacks'); t.eq(n('hello'), 0, 'nobody waves hello in the middle of it');
@@ -158,6 +195,7 @@ export const jettyTests = (H) => [
     t.eq(shown.join(), 'old,built', 'the old posts, then the jetty'); t.ok(deckAt && deckAt.bg && deckAt.fade > 0.98 && white > 0.99, 'which came behind the white', deckAt);
     t.eq(JSON.stringify(crowd.sort()), JSON.stringify([['clover', 0, -5], ['duck', -2, -6.5], ['duck', -4, -6], ['duck', 0, -7], ['duck', 2, -6.5], ['duck', 4, -6], ['nell', 2, -3], ['ribbit', -2, -3]]), 'Ribbit, Nell, Clover and the five ducks on the sand');
     t.ok(pinch && len({ x: pinch[0], z: pinch[2] }, game.world.landmarks.find((l) => l.id === 'shores')) < 3 && pinch[1] > 13, 'Captain Pinch on his gallery', pinch); t.eq(hops.size, 5, 'every duck hops with its quack');
+    t.ok(self && twins === 0 && self.root.visible, 'one Captain Pinch: while he is up there nobody sleeps in his arena, and after it he does', [!!self, twins]); t.ok(tilt < 0.01, 'the horizon is level in every frame up to the white: up to him and back are cuts', tilt);
     const S = game.S; t.ok(S.flags.jettyOpen === true && S.flags.ch7 === true && S.quests['mq-ch7'] === 'done' && S.flags[SEEN] === true, 'jettyOpen, ch7, the chapter done', [S.flags, S.quests]);
     t.eq(kept(store.get(SAVE_KEY)), kept(game.saveData()), 'saved'); t.eq(leftovers(t).join(), '', 'nothing of it left');
     t.frames(60); t.ok(t.pl.state === 'normal' && t.view.shotW === 0 && Math.abs(Math.atan2(Math.sin(t.view.yaw - Math.atan2(J.head.x - t.pl.pos.x, J.head.z - t.pl.pos.z)), Math.cos(t.view.yaw - Math.atan2(J.head.x - t.pl.pos.x, J.head.z - t.pl.pos.z)))) < 0.03, 'Pip free to go, looking at the jetty', [t.pl.state, t.view.shotW, t.view.yaw]);
@@ -198,6 +236,10 @@ export const jettyTests = (H) => [
       t.eq([t.pl.pos.x, t.pl.pos.z, t.view.yaw].map((v) => +v.toFixed(3)).join(), at.join(), how + ': Pip is where he was'); t.eq(where(), n0, how + ': and everybody else'); t.eq(D.jetty().shown + D.jetty().decks, 'built3', how + ': the jetty stands');
       t.eq(JSON.stringify({ ...game.S, playTime: 0 }), S0, how + ': the save is untouched'); t.eq(leftovers(t).join(), '', how + ': nothing left');
     }
+    // with a crab on the beach, too far off to keep the journal from offering it
+    D.freezeAI(true); D.teleport(J.x + 6, J.z - 40, 0, 0); t.frames(40); const crab = spawnAt(game, 'crab', J.x - 3, J.z - 9), stood = crab.pos.toArray().join(); let inIt = 0, frames = 0;
+    { const b = go(); t.ok(b && !b.disabled, 'a crab 31 m off: still offered'); b.click(); t.frames(1); run(t, (c) => c.run.i > 24, (c) => { if (!ui.dlg) return; frames++; if (crab.root.visible) inIt++; }); D.scene.skip(); ui.closeMenu(true); t.frames(2); }
+    t.ok(frames > 10 && inIt === 0, 'it is not in the picture', [frames, inIt]); t.ok(game.enemies.includes(crab) && crab.root.visible && crab.pos.toArray().join() === stood, 'and still where it was after it'); t.clearEnemies(); D.freezeAI(false);
     D.freezeTime(false);
   }],
   ['Sail · the Dandelion opens the sea chart: home and Duskwick in the fog, which says why; keys, the pad, a click on a land, and four ways to close it (S-068b)', async (t) => {
@@ -229,6 +271,8 @@ export const jettyTests = (H) => [
     const obj = () => { ui.markersDirty = true; t.frames(40); return ui.objText.textContent; }, talk = () => { D.standAt('nell'); t.frames(3); t.press('interact'); t.frames(2); const l = ui.dlg && ui.dlg.lines.join(); t.dlgDone(); t.frames(2); return l; };
     const rows = () => { ui.openJournal('quests', 'play'); t.frames(2); const e = [...ui.journalEl.querySelectorAll('.jrow.tbc')].map((r) => r.textContent), i = ui.journal.rows.findIndex((r) => r.step === 'tbc'); if (i >= 0) ui.journal.select(i); const d = i >= 0 ? ui.journalEl.querySelector('.jdbody') : null, out = [e.join(), d ? d.querySelector('.jstep').textContent + d.querySelectorAll('button').length : '']; ui.closeMenu(true); t.frames(1); return out.join('|'); };
     t.eq(obj(), 'To be continued ✿', 'the objective line'); t.eq(rows(), 'Chapter 8To be continued ✿|To be continued ✿0', 'the journal: a row with nothing to press'); t.eq(talk(), text('home.npc.nell.fog'), 'Nell');
+    // chapter 7 ends act 1: Hoot has a note for every page of act 2 too
+    for (const tab of ['quests', 'items', 'bestiary', 'lore']) { ui.openJournal(tab, 'play'); t.frames(2); const m = ui.journalEl.querySelector('.jmargin'); t.ok(ui.journal.tab === tab && m.textContent === text(`hoot.margin.${tab}.2`) && m.offsetHeight > 0, tab + ': his note in the margin', [ui.journal.tab, m.textContent, m.offsetHeight]); ui.closeMenu(true); t.frames(1); }
     t.eq(D.quest.set('mq-ch8-tbc', 0), false, 'it is no quest'); game.save(true); t.eq(store.get(SAVE_KEY).quests['mq-ch8-tbc'], undefined, 'and never in a save');
     const was = REALMS.duskwick; REALMS.duskwick = { id: 'duskwick', kind: 'overworld', hidden: false };
     try { t.eq(obj(), 'The isle is blooming ✿', 'Duskwick there: the shipped line'); t.eq(rows(), '|', 'no row'); t.eq(talk(), text('home.npc.nell.ready'), 'Nell is ready'); } finally { if (was) REALMS.duskwick = was; else delete REALMS.duskwick; }

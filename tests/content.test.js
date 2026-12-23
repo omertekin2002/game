@@ -184,7 +184,7 @@ const sceneTables = async () => Promise.all(readdirSync(SCENE_DIR).filter((f) =>
   .map(async (f) => ({ file: 'js/content/scenes/' + f, scenes: (await import(new URL(f, SCENE_DIR).href)).default })));
 /** the scene lint (systems.md#scenes, story.md#scene-format) → problems, each `<id>: <what>`: ids unique, a known start
  *  (an event: start names an EV), `when` and `after` pass the condition and effect lint, an auto scene's `when` has calm,
- *  replay: true unless the id is on NO_REPLAY, a title, every step one of the seven kinds with its fields known (shot
+ *  replay: true unless the id is on NO_REPLAY, `shoo` only where the scene begins with a fade out, a title, every step one of the seven kinds with its fields known (shot
  *  presets, anchors or cast ids, text ids that exist, frames, fades, flag effects, emit names in SCENE_EVENT_NAMES) and
  *  at most MAX_RUN say steps in a row by one speaker (story rule 8) */
 function lintScenes(scenes) {
@@ -206,6 +206,7 @@ function lintScenes(scenes) {
     for (const [k, a] of Object.entries(cast)) if (!ANCHOR_RE.test(a)) bad(`cast ${k}: bad anchor ${a}`);
     if (s.endFace !== undefined && !anchorOk(s.endFace)) bad('bad endFace ' + s.endFace);
     if (!Array.isArray(s.steps) || !s.steps.length) { bad('no steps'); continue; }
+    if (s.shoo !== undefined && (s.shoo !== true || s.steps[0].fade !== 'out')) bad('shoo is true, for a scene that begins with a fade out (the critters go in the dark)');
     let run = 0, who = null;
     s.steps.forEach((st, i) => {
       const k = stepKind(st), at = 'step ' + i;
@@ -503,7 +504,7 @@ describe('the lint catches a planted typo (one brief case per lint function)', (
       ['lintTalkers', () => lintTalkers(npcs, [mem('a')]), ["b: talk is undefined, not 'home'", 'b: no port entry']],
       ['lintMemoryLines', () => lintMemoryLines(npcs.slice(0, 1), [mem('a', { priority: 40, prepend: false, when: null })], [1]), [
         't.a.mem1: a memory line is a prepend entry', 't.a.mem1: priority 40 outside the MEMORY band', 't.a.mem1: when lacks !flag:mem:a:1', 't.a.mem1: when lacks !flag:wennaAwake (Act I)']],
-      ['lintScenes', () => lintScenes([scene]), ['t.five: step 4: more than 4 say steps in a row by hoot']],
+      ['lintScenes', () => lintScenes([scene, { ...scene, id: 't.shoo', shoo: true, steps: [say] }]), ['t.five: step 4: more than 4 say steps in a row by hoot', 't.shoo: shoo is true, for a scene that begins with a fade out (the critters go in the dark)']],
       ['handoverScene', () => lintScenes([handoverScene(dummy)]), ['handover-dummy: when boss:test:dummy: unknown boss test:dummy']],
       ['lintQuests', () => lintQuests([quest]), ['mq-test: unknown kind quest', 'mq-test: unknown title id qt.nope', 'mq-test: start flag:nope:x: unknown flag nope:x', 'mq-test: effect take:lantern: take: is for consumable and delivery items only',
         'mq-test: step b: textIf flag:nope:y: unknown flag nope:y', 'mq-test: step b: textIf: unknown text id qt.no', 'mq-test: step b: textIf has no obj, and the step\'s own would say something else', 'mq-test: step b: textIf obj is 77 characters, over 32']],

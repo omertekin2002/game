@@ -107,11 +107,15 @@ export default {
   'ui.map.dungeon.treasure': 'Treasure',
   'ui.realm.home': 'Starseed Isle',
 
-  // Hoot's margin notes: hoot.margin.<tab>.<act> (js/cond.js act)
+  // Hoot's margin notes: hoot.margin.<tab>.<act> (js/cond.js act; in an act without one the note of the act before it stays, js/hints.js marginNote)
   'hoot.margin.quests.1': 'Every quest ends somewhere. I have checked most of them.',
   'hoot.margin.items.1': 'A satchel holds everything. Probably. I have not checked the bottom.',
   'hoot.margin.bestiary.1': 'Nobody here is scary. I checked under the beds.',
   'hoot.margin.lore.1': 'History is just yesterday with better handwriting.',
+  'hoot.margin.quests.2': 'That was the last chapter, I am nearly sure. The rest is for pressing flowers.',
+  'hoot.margin.items.2': 'Light is very heavy. That is why lanterns have handles.',
+  'hoot.margin.bestiary.2': 'Nothing lives across the sea. I had a good look from my branch.',
+  'hoot.margin.lore.2': 'The sea is there to keep the edges tidy. I read that somewhere. Possibly here.',
 
   // gate objects (S-048, js/gates.js; systems.md#gates): the name in a prompt and the line Pip hears without the need
   // the dungeon rules (S-050, dungeons.md#rules R3, R4; js/combat.js wakeSpot, js/dungeon-mod.js)

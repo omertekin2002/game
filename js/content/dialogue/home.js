@@ -60,6 +60,8 @@ export default [
   // ---- Mayor Ribbit's call to the beach (S-068b, chapter 7's step `jetty`), and from it on he waits there (js/content/folk.js PLACES). errand: false: this Talk neither
   // begins nor ends his parade, whose own words are for another time
   { id: 'home.ribbit.jetty', npc: 'ribbit', when: [atStep('mq-ch7', 'jetty'), '!flag:jettyOpen'], priority: 80, set: ['set:seen:home.ribbit.jetty'], errand: false, lines: [R('jetty.1')] },
+  // ...and there, should Pip get to talk to him before it begins (js/scenes.js shoo: only a critter that is just going for Pip holds it up), what he is waiting for
+  { id: 'home.ribbit.jettyWait', npc: 'ribbit', when: [atStep('mq-ch7', 'jetty'), '!flag:jettyOpen', 'in:home.shores'], priority: 82, errand: false, lines: [R('jetty.wait')] },
 
   // ---- Mayor Ribbit: after the bloom, the parade (ERRANDS 'ribbit'), as it stands before the Talk advances it
   { id: 'home.ribbit.paradeDone', npc: 'ribbit', when: ['ending', 'errand:ribbit=2'], port: true, priority: 27, lines: [R('parade.done.1'), R('parade.done.2')] },

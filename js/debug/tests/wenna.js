@@ -689,8 +689,8 @@ export default function register(suite) {
           end = game.camera.position.clone();
           if (ui.dlg) { const b = box(t), l = ui.dlg.lines[ui.dlg.i]; if (names.at(-1)?.[1] !== l) names.push([b.name, l, b.frame]); }
           opened = Math.max(opened, door().g.visible ? door().k : 0); lamp = Math.max(lamp, door().lit);
-          if (c.run.i >= 5) hours.add(+game.shownHour.toFixed(2));
-          if (c.run.i === 40 && !saved) { t.settle(); hud = +getComputedStyle(ui.compassEl.parentNode).opacity; game.save(true); window.dispatchEvent(new Event('beforeunload')); saved = JSON.stringify(store.get(SAVE_KEY)); }
+          if (c.run.i >= 6) hours.add(+game.shownHour.toFixed(2));
+          if (c.run.i === 41 && !saved) { t.settle(); hud = +getComputedStyle(ui.compassEl.parentNode).opacity; game.save(true); window.dispatchEvent(new Event('beforeunload')); saved = JSON.stringify(store.get(SAVE_KEY)); }
         });
         t.eq(saved, before, 'nothing is saved in the middle of it, not even as the page closes');
         const n = (k) => heard.filter((q) => q === k).length;
@@ -739,7 +739,7 @@ export default function register(suite) {
       const step = (n) => (c) => c.run.i >= n, flagAt = getScene(I6).steps.findIndex((s) => s.flag) + 1;
       await evening(t, 18.5); run(t); t.frames(2);
       const watched = kept(game.saveData()), hour = game.S.tod * 24;
-      const points = [['at once', step(0)], ['her first line', (c) => !!ui.dlg], ['rising over the Tree', step(11)], ['a light in the air', (c) => game.sceneFx.lights.length > 0], ['the boat', (c) => !!c.actors.dandelionFar && c.block && c.block.t < 2], ['just after nellHome', step(flagAt + 1)], ['Shellby walking', (c) => c.walks.some((w) => !w.done && w.actor.kind === 'npc')], ['the door open', (c) => c.run.i === c.run.steps.length && t.D.wp9.objects().rootDoor.k === 1]];
+      const points = [['at once', step(0)], ['her first line', (c) => !!ui.dlg], ['rising over the Tree', step(12)], ['a light in the air', (c) => game.sceneFx.lights.length > 0], ['the boat', (c) => !!c.actors.dandelionFar && c.block && c.block.t < 2], ['just after nellHome', step(flagAt + 1)], ['Shellby walking', (c) => c.walks.some((w) => !w.done && w.actor.kind === 'npc')], ['the door open', (c) => c.run.i === c.run.steps.length && t.D.wp9.objects().rootDoor.k === 1]];
       for (const [what, at] of points) {
         t.ok(await evening(t, 18.5) >= 0 && run(t, at), what + ': reached');
         const disk = JSON.stringify(store.get(SAVE_KEY));
@@ -768,7 +768,7 @@ export default function register(suite) {
       const { game, ui, input, D } = t, ring = () => document.querySelector('#skip-ring.show'), W = innerWidth, H = innerHeight, box = () => { const r = ui.dlgEl.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
       await Assets.loadDeferred();
       await onTouch(t, async () => {
-        const line = (c) => !!ui.dlg && c.run.i < 12, flight = (c) => c.run.i === 16;   // (turning from Threemills to Pinewhistle)
+        const line = (c) => !!ui.dlg && c.run.i < 13, flight = (c) => c.run.i === 17;   // (turning from Threemills to Pinewhistle)
         for (const [what, at, where] of [['on her line', line, box], ['on the picture over it', line, () => [W / 2, H * 0.3]], ['in the flight', flight, () => [W / 2, H / 2]], ['in the flight, where the stick is in play', flight, () => [W * 0.15, H * 0.85]]]) {
           t.ok(await evening(t, 18.5) >= 0 && run(t, at), what + ': reached'); t.settle();
           t.eq(input.touchRoot.style.display, 'none', 'no buttons');
@@ -801,23 +801,25 @@ export default function register(suite) {
       let b = open();
       t.ok(b && !b.disabled && ui.journalEl.querySelector('.jdbody .jdt').textContent === 'Wenna Wakes', 'listed: Wenna Wakes, Watch again');
       game.save(true);   // (what a save writes of where he stands)
-      const S0 = JSON.stringify({ ...game.S, playTime: 0 }), at = [t.pl.pos.x, t.pl.pos.z, t.view.yaw, t.view.pitch].map((v) => +v.toFixed(4)), names = new Set(), hours = new Set(), yaws = [];
+      const S0 = JSON.stringify({ ...game.S, playTime: 0 }), at = [t.pl.pos.x, t.pl.pos.z, t.view.yaw, t.view.pitch].map((v) => +v.toFixed(4)), names = new Set(), hours = new Set(), jetty = new Set(), yaws = [];
       t.settings.set('reduceMotion', true);
       b.click(); t.frames(1);
       t.ok(playing(t) && game.cutscene.run.replay, 'it plays');
       let first = null, pulse = 0;
-      run(t, () => false, (c) => { pulse = Math.max(pulse, game.modules.find((m) => m.name === 'act1').pulse); if (ui.dlg) names.add(box(t).name); if (ui.dlg && !first && ui.dlg.t > 0.1) first = game.camera.position.toArray(); if (c.run.i >= 5) hours.add(+game.shownHour.toFixed(2)); if (c.run.i >= 12 && c.run.i <= 33 && c.move) { const f = new THREE.Vector3(0, 0, -1).applyQuaternion(game.camera.quaternion), y = +Math.atan2(f.x, f.z).toFixed(2); if (yaws.at(-1) !== y) yaws.push(y); } });
+      run(t, () => false, (c) => { pulse = Math.max(pulse, game.modules.find((m) => m.name === 'act1').pulse); if (ui.dlg) names.add(box(t).name); if (ui.dlg && !first && ui.dlg.t > 0.1) first = game.camera.position.toArray(); if (c.run.i >= 6) { hours.add(+game.shownHour.toFixed(2)); jetty.add(D.jetty().shown); } if (c.run.i >= 13 && c.run.i <= 34 && c.move) { const f = new THREE.Vector3(0, 0, -1).applyQuaternion(game.camera.quaternion), y = +Math.atan2(f.x, f.z).toFixed(2); if (yaws.at(-1) !== y) yaws.push(y); } });
       t.eq([...names].join(), 'The Great Tree,Elder Shellby,Wenna', 'named as the first time');
       t.ok(first && Math.hypot(first[0], first[2] - 12.9) < 1, 'staged as the first time: behind Pip, under her face', first);
       t.ok(hours.size === 1 && hours.has(19.5), 'in the evening', [...hours]); t.eq(pulse, 1, 'and the Cairn crystal pulses as it does in the evening');
+      t.eq([...jetty].join('|'), '', 'nothing at the old jetty: her boat is only coming home'); t.eq(D.jetty().shown + D.jetty().hand, 'oldnull', 'where it lies again after it');
       t.ok(yaws.length >= 4 && yaws.length <= 7, 'the camera cut from isle to isle and never turned', yaws);
       t.eq(ui.menu, 'journal', 'the journal is back');
       const now = () => JSON.stringify([t.pl.pos.x, t.pl.pos.z, t.view.yaw, t.view.pitch].map((v) => +v.toFixed(4))), home = () => Math.hypot(sh.pos.x - sh.home.x, sh.pos.z - sh.home.z) < 1.3 && !sh.homing;
       t.eq(now(), JSON.stringify(at), 'Pip and his look are where they were'); t.ok(home(), 'Shellby at his spot', sh.pos.toArray()); t.eq(JSON.stringify({ ...game.S, playTime: 0 }), S0, 'the save is untouched');
       ui.closeMenu(true); t.frames(2); t.eq(leftovers(t).join(), '', 'nothing left'); t.ok(t.view.shotW === 0, 'no shot left');
       t.settings.set('reduceMotion', false);
-      // cut short, and from another realm
-      b = open(); b.click(); run(t, (c) => c.run.i >= 45); D.scene.skip(); t.frames(1);
+      // cut short, once the jetty stands, and from another realm
+      D.flags.set('jettyOpen', true); t.frames(2); jetty.clear(); b = open(); b.click(); run(t, (c) => c.run.i >= 46, (c) => { if (c.run.i >= 6) jetty.add(D.jetty().shown); }); D.scene.skip(); t.frames(1);
+      t.eq([...jetty].join('|'), '', 'nor the whole of it'); t.eq(D.jetty().shown + D.jetty().hand, 'builtnull', 'which stands again after it');
       t.eq(now(), JSON.stringify(at), 'skipped: the same'); t.ok(home(), 'and Shellby', sh.pos.toArray());
       ui.closeMenu(true); t.frames(1);
       if (await goRealm(t, 'nook')) { b = open(); t.ok(b && b.disabled && !D.scene.replay(I6) && !game.cutscene, 'in the Nook: not here', [b && b.disabled]); ui.closeMenu(true); t.frames(1); }

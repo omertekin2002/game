@@ -8,6 +8,7 @@
 //    after: effects applied when the scene ends (not in replay) · endFace: the anchor Pip faces at the end (default:
 //    the main speaker, the first cast entry) · seen: an optional condition that also counts the scene as seen (saves
 //    from before S-034 hold only the scene's old flag, e.g. handover:<id>; S-038a's Lore tab lists seen scenes)
+//    shoo: true (S-068b): critters about do not keep it waiting, only one in the middle of an attack; in its first black frame they are gone home, so it begins with a fade out
 //  addScenes(list), removeScenes(...ids), getScene(id), allScenes().
 //  class SceneRun(def, { replay, at }): next() → the next step or null (then done), peek(), rest() (the steps not run
 //    yet), effects(step, S) (a flag step's effects, [] in replay), skipRest(S) (every unrun flag step's effects, then
@@ -38,7 +39,7 @@ export const ANCHOR_RE = /^(pip|pip\.head|(npc|actor):[a-z0-9_-]+|boss:[a-z0-9_-
 /** the events the runtime handles (js/cutscenes.js SCENE_EVENTS); any `sfx.<id>` is one too. The lint checks every
  *  emit against this list, and the in-page story suite checks the runtime handles each */
 export const SCENE_EVENT_NAMES = ['item', 'fx.dizzyStars', 'music', 'toast', 'spawn', 'despawn', 'face', 'quest', 'open',
-  'jetty.old', 'jetty.build',   // S-068b
+  'jetty.none', 'jetty.old', 'jetty.build',   // S-068b
   'warp', 'label', 'sky.windowsOn', 'sky.windowsOut', 'sky.streak', 'fx.skyGlint', 'actor.path', 'fx.rootDoorOpen', 'light'];   // the second row: S-066
 export const isSceneEvent = (name) => typeof name === 'string' && (SCENE_EVENT_NAMES.includes(name) || /^sfx\.[A-Za-z0-9_]+$/.test(name));
 /** events that change the save (the item-get, a quest step, a dungeon entity opened): replay drops them, as it drops
@@ -102,7 +103,7 @@ export function stepEffects(step, S, { replay = false } = {}) {
 }
 
 /** does scene `def` start now? Its `when` holds and the world is calm (ctx.calm: no fight, boss intro, modal or realm
- *  swap, Pip on the ground and in control, no enemy alive within 24 m) */
+ *  swap, Pip on the ground and in control, no enemy alive within 24 m, or for a scene with `shoo` none attacking) */
 export function canStart(def, S, ctx = {}) {
   return !!def && ctx.calm === true && test(S, def.when ?? null, ctx);
 }

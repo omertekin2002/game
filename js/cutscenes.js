@@ -24,7 +24,8 @@
 //   is saved while it runs, so one the player quits in the middle of starts again at the next Continue, and nothing it does outlives it but what its
 //   end saves: watched, skipped or cut off, the save comes to be the same.
 // - S-068b, for the speech on the beach: a scene may start where Pip steps (enter:w:<anchor>, sceneEntered); `warp` puts a villager of the cast somewhere too, and `despawn` sends him
-//   back; `spawn` makes a body of a look record (js/content/looks.js: the ducks) or of a guardian. jetty.old / jetty.build show Nell's Jetty as it was and as it is (js/jetty-mod.js).
+//   back; `spawn` makes a body of a look record (js/content/looks.js: the ducks) or of a guardian, who is not in his arena meanwhile. jetty.none / jetty.old / jetty.build show Nell's
+//   Jetty as it was and as it is (js/jetty-mod.js). `shoo`: a scene the critters about do not keep waiting; they are sent home in its first dark (sceneShoo).
 import * as THREE from 'three';
 import { G, sfx, music, musicLayer } from './core.js';
 import { SEED_ORDER, SEEDS, BOSSES, progress } from './data.js';
@@ -509,7 +510,9 @@ export const SCENE_EVENTS = {
       const b = bossBody(beast, 'char'), g = new THREE.Group();
       g.add(b.group); g.scale.setScalar(step.scale || 1); g.position.copy(at); g.rotation.y = yaw;
       game.scene.add(g);
-      c.actors[id] = { root: g, mats: b.mats, height: b.height * (step.scale || 1) };
+      const twin = game.bosses[beast] || null;   // he himself, napping in his arena in the same view: there is one of him
+      if (twin) twin.root.visible = false;
+      c.actors[id] = { root: g, mats: b.mats, height: b.height * (step.scale || 1), twin };
       return;
     }
     const card = CARDS[step.model] ? game.sceneFx.card(step.model) : null;   // a painted one (S-066), on the water where there is no ground
@@ -524,7 +527,8 @@ export const SCENE_EVENTS = {
     const a = step.actor ? game.sceneActor(c, step.actor) : null;
     if (a && a.kind === 'npc') game.sceneGoesBack(c, a.o);
   },
-  /** Nell's Jetty in the picture (S-068b, js/jetty-mod.js show): as it was before the speech (which a replay needs), and built */
+  /** Nell's Jetty in the picture (S-068b, js/jetty-mod.js show): nothing of it, as on the evening she came home; as it was before the speech (a replay of either scene needs its own); and built */
+  'jetty.none'(game, step, c) { c.jetty = true; if (game.jetty) game.jetty.show(''); },
   'jetty.old'(game, step, c) { c.jetty = true; if (game.jetty) game.jetty.show('old'); },
   'jetty.build'(game, step, c) { c.jetty = true; game.syncPost(); if (game.jetty) game.jetty.show('built'); },
   /** Wenna's face: awake is how the bloomed Tree looks (steps/M09-M12.md R18); any other state waits for its decals (ch12) */
@@ -601,15 +605,15 @@ export const SceneMixin = {
   },
   /** the runtime atoms for a scene's `when` (cond.js ctx), with calm: no fight (a won one winding down is over), no boss
    *  intro, no modal, Pip on the ground and in control, no enemy alive within SC.calmR m, no realm swap (a fade) */
-  //  `ignoreMenu`: that menu counts as closed (replayCalm: the journal asks for the world behind it)
-  sceneCtx({ ignoreMenu = null } = {}) {
+  //  `ignoreMenu`: that menu counts as closed (replayCalm: the journal asks for the world behind it) · `shoo`: for a scene that sends the critters home, only one that is attacking counts
+  sceneCtx({ ignoreMenu = null, shoo = false } = {}) {
     const pl = this.player, ui = this.ui, f = this.fight, S = this.S;
     const W = this.world, realm = (W && W.realm) || 'home';
     const ri = W && typeof W.regionAt === 'function' ? W.regionAt(pl.pos.x, pl.pos.z) : this.curRegion;
     const R = W && W.regions && W.regions[ri];
     // (S-066) in a town, one that gave up at its edge and cannot come in (charter decision 4) keeps no scene waiting
     const town = !!R && (R.town === true || (realm === 'home' && R.id === 'village')), kept = (e) => town && !e.attacking && e.canGo(e.pos.x, e.pos.z) && !e.canGo(pl.pos.x, pl.pos.z);
-    const near = this.enemies.some((e) => e.alive && !e.removed && len2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < SC.calmR && !kept(e));
+    const near = this.enemies.some((e) => e.alive && !e.removed && (!shoo || e.attacking) && len2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < SC.calmR && !kept(e));
     const calm = !(f && f.phase !== 'won') && !ui.dlg && !ui.shop && !(ui.menu && ui.menu !== ignoreMenu) && pl.grounded !== false &&
       pl.state !== 'dizzy' && pl.state !== 'item' && pl.state !== 'frozen' && pl.state !== 'sled' && !near && !this.trans && !this.cutscene;
     const region = (R && R.id) ?? (realm === 'home' ? ri : null);
@@ -670,7 +674,7 @@ export const SceneMixin = {
   pumpScenes(dt) {
     if (this.state !== 'play' || this.cutscene || !this.S) return;
     const S = this.S, Q = this.sceneQueue || (this.sceneQueue = []);
-    for (const def of walkIns()) if (!test(S, 'flag:scene:' + def.id) && this.sceneEntered(def) && canStart(def, S, this.sceneCtx())) { this.startScene(def); return; }
+    for (const def of walkIns()) if (!test(S, 'flag:scene:' + def.id) && this.sceneEntered(def) && canStart(def, S, this.sceneCtx({ shoo: def.shoo }))) { this.startScene(def); return; }
     if ((this.autoSceneT -= dt) <= 0) {
       this.autoSceneT = 0.5;
       const ctx = this.sceneCtx();
@@ -678,9 +682,9 @@ export const SceneMixin = {
       if (this.cutscene) return;
     }
     if (!Q.length) return;
-    const ctx = this.sceneCtx(), ui = this.ui;
+    const calm = this.sceneCtx(), ui = this.ui;
     for (let i = 0; i < Q.length; i++) {
-      const q = Q[i], def = getScene(q.id);
+      const q = Q[i], def = getScene(q.id), ctx = def && def.shoo && !q.replay ? this.sceneCtx({ shoo: true }) : calm;
       if (!def || (!q.force && !q.replay && !test(S, def.when ?? null, { ...ctx, calm: true }))) { Q.splice(i--, 1); continue; }
       const ok = q.force ? !ui.dlg && !ui.shop && !ui.menu && !this.trans && this.player.state !== 'dizzy' : q.replay ? ctx.calm : canStart(def, S, ctx);
       if (!ok) continue;
@@ -698,7 +702,7 @@ export const SceneMixin = {
       type: 'scene', id: def.id, def, run, t: 0, shot: 0, move: null, mode: view.mode, looked: false,
       pip: { x: pl.pos.x, y: pl.pos.y, z: pl.pos.z, facing: pl.facing, yaw: view.yaw, pitch: view.pitch },
       block: null, holdT: 0, actors: {}, posed: new Set(), walks: [], seed: null, seedT: 0, b: null, fade: null, fadeA: 0, faded: false,
-      ended: false, whole: whole(def), hour: sceneHour(def, (this.S.tod || 0) * 24), wins: {}, sky: false, door: false, jetty: false, eye: null, moved: new Map(), named: false, tipT: SC.tip,
+      ended: false, whole: whole(def), hour: sceneHour(def, (this.S.tod || 0) * 24), wins: {}, sky: false, door: false, jetty: false, eye: null, moved: new Map(), hid: [], named: false, tipT: SC.tip,
     });
     this.input.dropFingers();                 // (a thumb still on the stick as he walks into it does not skip it)
     pl.state = 'frozen'; pl.vel.set(0, 0); pl.autoMove = null; pl.endSwing();
@@ -785,6 +789,15 @@ export const SceneMixin = {
   sceneDark(c) {
     if (c.hour !== null) this.sceneTod = c.hour / 24;
     if (c.def.steps.some((s) => s.at === 'w:rootDoor')) this.rootDoorSet({ ready: true });
+    if (c.def.shoo) this.sceneShoo(c);
+  },
+  /** the critters go home while it is dark, and what they threw with them; a replay, which changes nothing, only leaves them out of the picture (S-068b) */
+  sceneShoo(c) {
+    for (const e of this.enemies) {
+      if (e.minion || e.homeRoom != null || e.removed) continue;
+      if (!c.run.replay) { e.remove(); e.removed = true; } else if (e.root.visible) { e.root.visible = false; c.hid.push(e.root); }
+    }
+    if (!c.run.replay) for (const p of this.projectiles) if (p.alive) p.pop(false);
   },
   /** run steps until one blocks (go: true never does), or end the scene after its last */
   advanceScene(c, dt) {
@@ -1005,7 +1018,7 @@ export const SceneMixin = {
     } else return 0;
     if (from && cine && cine.safe) cine.safe(from, pos.clone(), pos);   // never through a tree, a rock or the vine wall
     const fovH = Number.isFinite(step.fov) ? step.fov : preset === 'wide' ? SC.wideFovH : SC.fovH;
-    c.shot = view.setShot({ pos, look, fov: cine ? cine.shotFov(fovH) : 50, speed: shotIn(dur), priority: 2 });
+    c.shot = view.setShot({ pos, look, fov: cine ? cine.shotFov(fovH) : 50, speed: shotIn(dur), snapIn: dur === 0, priority: 2 });   // (dur 0: a cut, with no frame between)
     return dur;
   },
   /** a shot of the free camera (S-066): at a card of the sky (`crane`: up to FLY.lookout; `orbit`: turning clockwise where it stands; `look`), or from
@@ -1063,6 +1076,7 @@ export const SceneMixin = {
     this.scene.remove(a.root);
     for (const m of a.mats || []) m.dispose();
     if (a.card) a.card.free();
+    if (a.twin) a.twin.root.visible = true;
     delete c.actors[id];
   },
   /** a villager the scene has moved is let go: he walks home from where it walked him, or is at his place at once if it put him there (`warp`; it may be another place by now: syncFolk).
@@ -1085,6 +1099,7 @@ export const SceneMixin = {
     if (c.sky) for (const k of isles('near4')) this.sky.setWin(k.key, null);
     if (c.door) this.rootDoorSet({ show: null, open: 0, light: 0, now: c.run.replay });   // (a replay puts Pip back where he stood, which may be before it)
     if (c.jetty && this.jetty) this.jetty.show(null);
+    for (const o of c.hid || []) o.visible = true;
     for (const n of [...(c.moved || new Map()).keys()]) this.sceneGoesBack(c, n);
     if (c.seed) { this.scene.remove(c.seed); c.seed = null; }
     for (const id of Object.keys(c.actors)) this.dropActor(c, id);

@@ -130,6 +130,7 @@ export default {
   'home.jetty.post.1': 'Nell\'s mooring. A note: "Back... eventually. No sailing without a lamp. — N."',
   'home.jetty.post.2': 'Nell\'s mooring. A new note: "Lamp: found. Jetty: Ribbit. — N."',
   'home.npc.ribbit.jetty.1': 'Ah, Pip! Nell says we need a jetty. I have been about to build it for years. To the beach below the lighthouse! There will be a speech.',
+  'home.npc.ribbit.jetty.wait': 'All is ready, Pip! Come right up to the old posts and I shall begin. As soon as nothing is snapping at you, that is. It puts me off my words.',
   'home.scene.jetty.01': 'Citizens! Ducks! Small frog in the well, if you can hear me! Ahem.',
   'home.scene.jetty.02': 'Today, on behalf of the town treasury, the town, and the treasury...',
   'home.scene.jetty.03': 'I hereby declare this jetty... jettied. RIBBIT!',

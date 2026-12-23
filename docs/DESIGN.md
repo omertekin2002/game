@@ -312,7 +312,7 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
 - **Nell's Jetty** (S-068b, `js/content/jetty.js`; bible: docs/roadmap/bible/atlas-home.md#placeJetty). From I.6 on her boat, the *Dandelion*, lies off the beach below the lighthouse, tied to the three posts
   that are left of the old jetty: a round-bellied little thing with a green stripe and a yellow sail with a dandelion clock on it, bobbing. On the post before them hangs a note (**Read · Mooring post**): "Back... eventually. No sailing
   without a lamp." With the Lantern Pip's, a new one: "Lamp: found. Jetty: Ribbit." Chapter 7's last step is **Meet Ribbit below the lighthouse**: Mayor Ribbit has been about to build it for years, and there will be a speech. Once
-  Pip has turned his back he is off to the beach himself. The speech (`ch7-jetty`, about 40 s, skippable, in the Lore tab after) begins as Pip comes up to the old posts: Ribbit, Nell, Clover and five ducks on the sand, Captain Pinch up on
+  Pip has turned his back he is off to the beach himself. The speech (`ch7-jetty`, about 40 s, skippable, in the Lore tab after) begins as Pip comes up to the old posts, crabs or no crabs (only one that is just going for him holds it up, and they are all gone when the picture comes back): Ribbit, Nell, Clover and five ducks on the sand, Captain Pinch up on
   his gallery. "I hereby declare this jetty... jettied. RIBBIT!", and there it is: 22 m of planks on pilings with rope rails, a square end with bollards and a crate of nets, the *Dandelion* alongside. With it the chapter is done. Nell is on the
   jetty from five in the morning to six in the evening, else at her door.
 - **The sea chart** (S-068b, `js/chart.js`, `js/hud/chart-card.js`; bible: docs/roadmap/bible/systems.md#chart): **Sail · the Dandelion** on the mooring post at the jetty's end opens it. For now it is a sketch, "Nell knows the way to Duskwick.":
@@ -345,7 +345,7 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
 ### 9.1 Hoot's Field Notes
 
 The journal (M05, S-037a – S-038b) is **Professor Hoot's Field Notes**: Hoot writes the headings and one cheerfully
-wrong margin note per tab (`hoot.margin.<tab>.<act>`). It is a list of what Pip is doing, has and has heard, never a
+wrong margin note per tab and act (`hoot.margin.<tab>.<act>`; in an act without one the last one stays). It is a list of what Pip is doing, has and has heard, never a
 checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and #hints.
 
 - **Opening it**: the rebindable `journal` action (default **L**; Settings → Controls → Keys), the pause menu's **Field
