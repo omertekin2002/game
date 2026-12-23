@@ -2,8 +2,8 @@
 // (js/boss/rules.js BOSS_DEFS, what js/boss/defs.js registerBoss fills) inside each test, without loading Three.js or a
 // boss module, and taken out again; the shipped Catcher rules are tests/shop.test.js's and tests/rematch.test.js's.
 // Run with `bun test`.
-import { afterEach, expect, test } from 'bun:test';
-import { BOSSES, CFG, NPCS, PLUSHIES, PLUSH_PRICE, SEED_ORDER, plushieRows, rematch, shop } from '../js/data.js';
+import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { CFG, NPCS, PLUSHIES, PLUSH_PRICE, SEED_ORDER, plushieRows, rematch, shop } from '../js/data.js';
 import { BOSS_DEFS, handoverScene, handoverSceneId, hpMax, shortKey } from '../js/boss/rules.js';
 import { freshState, loadSave, normalize, SAVE_VERSION } from '../js/save.js';
 import { test as cond } from '../js/cond.js';
@@ -19,7 +19,12 @@ const DUMMY = {
   rematch: { hpK: 1.25, enrage: 0.75, gems: 60, verb: 'Wake' },
 };
 const add = (def = DUMMY) => { BOSS_DEFS[def.id] = def; return def; };
-afterEach(() => { for (const k of Object.keys(BOSS_DEFS)) if (!Object.hasOwn(BOSSES, k)) delete BOSS_DEFS[k]; });
+// every test starts from an empty def table and gives back what it found, in its order: `bun test` runs all files in one
+// process in the file system's order, so another file may have loaded the real defs (Sir Rollo's too) before or need them after
+let found = [];
+const clear = () => { for (const k of Object.keys(BOSS_DEFS)) delete BOSS_DEFS[k]; };
+beforeEach(() => { found = Object.entries(BOSS_DEFS); clear(); });
+afterEach(() => { clear(); for (const [k, d] of found) BOSS_DEFS[k] = d; });
 
 const ALL = { woods: true, shores: true, peaks: true };
 const save = (patch = {}) => ({ ...freshState(CFG.seed), ...patch });

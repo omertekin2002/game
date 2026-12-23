@@ -440,7 +440,16 @@ describe('the content lint on today\'s content', () => {
   test('S-034: every scene script passes the scene lint, and every table in js/content/scenes is registered', async () => {
     const tables = await sceneTables();
     expect(tables.map((x) => x.file)).toContain('js/content/scenes/home.js');
-    const scenes = tables.flatMap((x) => x.scenes);
+    // and the handovers that registerBoss builds from a def's three lines (js/boss/defs.js; Sir Rollo's), loaded here so
+    // the answer is the same whichever test files ran before
+    const before = ['window', 'location'].map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);   // js/core.js reads both
+    if (!globalThis.location) globalThis.location = { search: '' };
+    if (!globalThis.window) globalThis.window = {};
+    const { BOSS_DEFS } = await import('../js/boss/defs.js'), { handoverScene } = await import('../js/boss/rules.js');
+    for (const [n, d] of before) { if (d) Object.defineProperty(globalThis, n, d); else delete globalThis[n]; }
+    const built = Object.values(BOSS_DEFS).filter((d) => d.handover && d.handover.lines && !d.handover.scene).map(handoverScene);
+    expect(built.map((s) => s.id)).toContain('handover-rollo');
+    const scenes = [...tables.flatMap((x) => x.scenes), ...built];
     expect(lintScenes(scenes)).toEqual([]);
     expect(scenes.map((s) => s.id).sort()).toEqual(allScenes().map((s) => s.id).sort());
   });
