@@ -16,7 +16,9 @@ concurrency:
 
 # The browser jobs (e2e, pwa, playthrough, inpage) skip the push of a PR's merge commit to main: the pull_request run
 # already ran them on that merge (refs/pull/N/merge). A direct push to main runs them all; `unit` runs on every event.
-# Each browser job restores Playwright's Chromium from the cache; `install --with-deps` then only adds the system packages.
+# Each browser job sets itself up with .github/actions/browser (Bun, dependencies, Playwright's Chromium from the cache).
+# TEST_DPR=0.5 draws the 3D canvas at half its resolution: software WebGL's time is mostly pixels, and with no idle redraws the
+# realm and dungeon suites take under half as long. Only the jobs that judge what is drawn in detail keep the full resolution (`dpr: 1`, and e2e).
 
 jobs:
   unit:
@@ -32,30 +34,26 @@ jobs:
       - run: bun test
 
   e2e:
-    # Share one Playwright installation across smoke, opening and sky ride.
-    name: E2E smoke & opening
+    # at full resolution, as a player's browser draws it
+    name: E2E ${{ matrix.id }}
     if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Merge pull request ')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: smoke & opening, run: 'node tests/smoke.mjs && node tests/opening.mjs' }
+          - { id: sky ride, run: 'node tests/skyride.mjs' }
     steps:
       - uses: actions/checkout@v5
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.4
-      - run: bun install --frozen-lockfile
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-      - run: bunx playwright install --with-deps chromium
-      - run: node tests/smoke.mjs
-      - run: bun run test:opening
-      - run: bun run test:skyride
+      - uses: ./.github/actions/browser
+      - run: ${{ matrix.run }}
       - name: Upload failure screenshot
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-failure
+          name: e2e-${{ strategy.job-index }}-failure
           path: test-results/
           if-no-files-found: ignore
 
@@ -66,16 +64,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.4
-      - run: bun install --frozen-lockfile
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-      - run: bunx playwright install --with-deps chromium
+      - uses: ./.github/actions/browser
       - run: bun run test:pwa
+        env:
+          TEST_DPR: 0.5
       - name: Upload failure screenshot
         if: failure()
         uses: actions/upload-artifact@v4
@@ -91,16 +83,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.4
-      - run: bun install --frozen-lockfile
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-      - run: bunx playwright install --with-deps chromium
+      - uses: ./.github/actions/browser
       - run: bun run test:playthrough
+        env:
+          TEST_DPR: 0.5
       - name: Upload failure screenshot
         if: failure()
         uses: actions/upload-artifact@v4
@@ -110,46 +96,40 @@ jobs:
           if-no-files-found: ignore
 
   inpage:
-    # the in-page suites (js/debug/tests.js, js/debug/tests/wpN.js) in twelve jobs, each one Playwright install; `then`
-    # runs more suites in the same job but in a fresh page (and even when the first run failed). The compact
-    # journal-layout suite runs once more in the story job, on a portrait phone with no art (390x844 and ?noassets=all
-    # in one run: each differs from the desktop run with art in what it covers). `realm` has three tests a realm, the slow
-    # one (enter, leave, re-enter: over 2 min here) first: never split it in 3, 6 or 9, or one shard gets all of those
+    # the in-page suites (js/debug/tests.js, js/debug/tests/*.js), one job a row. A new suite is one more row, and draws at
+    # half resolution unless it says `dpr: 1` (the wpN suites read pixels). `suite:k/n` is one shard, balanced by the
+    # tests' measured times (tests/inpage-times.json): when a suite is the slowest job, raise n and add a row; every shard
+    # of a suite has the same n (tests/shards.test.js). The compact journal-layout suite runs once more in the
+    # story job, on a portrait phone with no art (390x844 and ?noassets=all in one run: each differs from the desktop run
+    # with art in what it covers)
     name: In-page suite (${{ matrix.id }})
     if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Merge pull request ')
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      TEST_DPR: ${{ matrix.dpr || 0.5 }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { id: core-wp1-wp3-wp8-wp9-act1, args: 'smoke look feel-basic save-migrate wp1 wp2 wp3', then: 'wp8 wp9 act1' }
-          - { id: wp4-wp7, args: 'wp4 wp5 wp6 wp7' }
+          - { id: core-wp1-wp3, args: 'smoke look feel-basic save-migrate wp1 wp2 wp3', dpr: 1 }
+          - { id: wp8-wp9-act1, args: 'wp8 wp9 act1', dpr: 1 }
+          - { id: wp4-wp7, args: 'wp4 wp5 wp6 wp7', dpr: 1 }
           - { id: story-species-journal, args: 'story species journal journal-layout' }
           - { id: bosses, args: 'bosses' }
-          - { id: realm-1, args: 'realm:1/4' }
-          - { id: realm-2, args: 'realm:2/4' }
-          - { id: realm-3, args: 'realm:3/4' }
-          - { id: realm-4, args: 'realm:4/4' }
+          - { id: realm-1, args: 'realm:1/3' }
+          - { id: realm-2, args: 'realm:2/3' }
+          - { id: realm-3, args: 'realm:3/3' }
           - { id: tools, args: 'tools' }
-          - { id: dungeons-1, args: 'dungeons:1/2' }
-          - { id: dungeons-2, args: 'dungeons:2/2' }
+          - { id: dungeons-1, args: 'dungeons:1/4' }
+          - { id: dungeons-2, args: 'dungeons:2/4' }
+          - { id: dungeons-3, args: 'dungeons:3/4' }
+          - { id: dungeons-4, args: 'dungeons:4/4' }
           - { id: act-home, args: 'act-home' }
     steps:
       - uses: actions/checkout@v5
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.4
-      - run: bun install --frozen-lockfile
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-      - run: bunx playwright install --with-deps chromium
+      - uses: ./.github/actions/browser
       - run: node tests/inpage.mjs ${{ matrix.args }}
-      - name: Then, in a fresh page
-        if: matrix.then && !cancelled()
-        run: node tests/inpage.mjs ${{ matrix.then }}
       - name: Journal layout on a portrait phone (390x844) with no art (?noassets=all)
         if: matrix.id == 'story-species-journal'
         run: node tests/inpage.mjs journal-layout
