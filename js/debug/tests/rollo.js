@@ -98,15 +98,21 @@ function stand(t, d, ang) {
   t.D.teleport(x, z, ang + Math.PI, 0); t.D.lookAt(b.pos.x, b.pos.y + 0.6, b.pos.z);
   t.frames(2);
 }
+/** until Continue has ended: the title gone, the swap into the saved realm over, no fade left. The swap loads in real time
+ *  behind the held fade, so it waits in real time (up to 60 s: a CI runner needs a few), not for a number of frames */
+async function continued(t) {
+  const { game } = t, back = () => game.state === 'play' && !game.trans && !game.realms.busy, t0 = performance.now();
+  while (!back() && performance.now() - t0 < 60_000) { t.frames(2); await t.wait(10); }
+  return t.ok(back(), 'Continue', { state: game.state, trans: game.trans && game.trans.phase, busy: game.realms.busy });
+}
 /** Save & Quit, then Continue → once Pip is back in the world (a dungeon's swap waits for its files: real time as well as frames) */
 async function quitAndBack(t, atTitle = null) {
-  const { game } = t, back = () => game.state === 'play' && !game.trans && !game.realms.busy;
+  const { game } = t;
   game.saveAndQuit();
   t.ok(until(t, () => game.state === 'title', 120) >= 0, 'to the title');
   if (atTitle) atTitle();
   t.frames(40); game.continueGame();
-  for (let i = 0; i < 200 && !back(); i++) { t.frames(4); await t.wait(20); }
-  return t.ok(back(), 'Continue', { state: game.state, trans: game.trans && game.trans.phase, busy: game.realms.busy });
+  return continued(t);
 }
 /** the names of the sounds played until off() */
 function heard(t) {
@@ -592,7 +598,7 @@ export default [
         const b0 = fight(t, 4, 0); last(b0); t.frames(n);
         t.ok(b0.sitting && !b0.sat, `${n} frames into the sit`);
         game.save(true); D.loadSave(store.get(SAVE_KEY));
-        for (let i = 0; i < 400 && (game.state !== 'play' || game.trans || game.realms.busy); i++) { t.frames(2); await t.wait(10); }
+        await continued(t);
         const b = boss(t);
         t.ok(b && b.sat && game.S.bosses[KEY] && !game.S.flags.rolloCalm && !D.dungeon.state().doors['r8:D1'], `${n}: beaten, his word still to come`, b && [b.state, b.hp]);
         t.eq(game.S.bestiary[KEY], 1, `${n}: calmed × 1 on his page`);
@@ -779,7 +785,7 @@ export default [
           b = boss(t); b.hp = 1; b.sulks = 3; b.openFor('stunned', 2); stand(t, 2.2, 0); t.press('attack'); until(t, () => b.dying, 60); t.frames(20);
           game.save(true);
           const now = store.get(SAVE_KEY); t.eq([now.coins, now.rematches[KEY], now.bestiary[KEY]].join(), '67,true,2', 'saved as he bursts: the win, its 60 gems and its place on his page');
-          if (quit) { D.loadSave(store.get(SAVE_KEY)); for (let i = 0; i < 400 && (game.state !== 'play' || game.trans || game.realms.busy); i++) { t.frames(2); await t.wait(10); } }
+          if (quit) { D.loadSave(store.get(SAVE_KEY)); await continued(t); }
           else { game.ui.feed.clear(); until(t, () => !game.fight, 8 * 60); t.ok(feed().some((l) => /60 gems/.test(l)), 'played on: told as ever', feed()); t.eq(S.bestiary[KEY], 2, 'and counted once'); D.teleport(a.x, a.z - 8, 0, 0); until(t, napping, 120); S.coins = 7; delete S.rematches[KEY]; }
         }
         t.eq([game.S.coins, game.S.rematches[KEY], game.S.bestiary[KEY], napping()].join(), '67,true,2,true', 'Continue: won once, and he naps');
