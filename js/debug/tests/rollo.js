@@ -414,7 +414,8 @@ export default [
         t.ok(b.aim && b.aim.plate && b.aim.plate.id === 'r8:P2', 'the arrow ends in the plate');
         t.eq(D.dungeon.state().plates['r8:P2'], false, 'the plate is up');
         const S = heard(t), roots = () => b.nodes.roots.visible, C = game.ui.coach;
-        C.stop(); C.hints.length = 0; C.hint = null; C.pushHint('rollo-sulk', 'x', 7); t.frames(2); t.eq(C.hint && C.hint.k, 'rollo-sulk', 'the pill is up');
+        C.stop(); C.hints.length = 0; C.hint = null; C.forget('rollo-sulk');   // (the sulk's own is remembered if the pill of the test before had run out, in real time)
+        C.pushHint('rollo-sulk', 'x', 7); t.frames(2); t.eq(C.hint && C.hint.k, 'rollo-sulk', 'the pill is up');
         t.press('attack');
         t.ok(until(t, () => b.state === 'plated', 60) >= 0, 'in he goes');
         const hp = b.hp;
