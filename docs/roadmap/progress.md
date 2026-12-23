@@ -6,11 +6,11 @@ the format of [bible/charter.md#progress-template](bible/charter.md#progress-tem
 
 ## 2026-12-23 · M08 The Interlude I: Pip's Nook and Under the Roots built, hidden (S-056a - S-063)
 
-- **State: on the branch `feat/m08-nook`, 20 commits after `8b72d8b` and this close-out. Nothing is pushed, so CI has not run on any of M08**; every
+- **State: on the branch `feat/m08-nook`, 28 commits after `8b72d8b`, this entry's last one included. Nothing is pushed, so CI has not run on any of M08**; every
   result below is local. The milestone counts as closed once the branch is on `main` with CI green
 - Steps: S-056a (`d714371`), S-056b (`f9316d7`), S-057 (`309739c`), S-058 (`41c1947`), S-059 (`25575a3`), S-060 (`48a5448`), S-060b
-  (`f164f60`), S-062 (`5d535e7`), S-061a (`80197d1`), S-061b (`fc9b908`), S-063 (this close-out); reviews of them fixed in `c3a22f6`, `747b810`,
-  `df3140b`, `bceb078`, `cd218af`, `d4f098a`, smaller faults in `cffbeb8`, `9587409`, `2b2f845`, `2d66e32`; splits as planned in INDEX; fallbacks used: none for the 2D art (twelve paintings), every new 3D
+  (`f164f60`), S-062 (`5d535e7`), S-061a (`80197d1`), S-061b (`fc9b908`), S-063 (`1e607a4`); reviews of them fixed in `c3a22f6`, `747b810`,
+  `df3140b`, `bceb078`, `cd218af`, `d4f098a`, the reviews of the whole milestone in `cfa0d36` - `970815b`, smaller faults in `cffbeb8`, `9587409`, `2b2f845`, `2d66e32`; splits as planned in INDEX; fallbacks used: none for the 2D art (twelve paintings), every new 3D
   thing is code-built and waits for its GLB (brief batch 02)
 - Hours: 0 h visible, **+3.0 h built** (the plan's figure: ch7 2.0 h, home finds and the Nook 1.0 h; not timed with a player), shipped by M09;
   cumulative 4.3 h visible (an estimate, as before S-078b: M07's 4.0 h and Sledding's 0.3 h); INDEX target 4.0 h; CANON §11 bucket(s): none yet
@@ -35,10 +35,11 @@ the format of [bible/charter.md#progress-template](bible/charter.md#progress-tem
   - genMs (compile included; budget 150 ms), in the page: `under_roots` 39.1 ms the first time, then 9.7-18.7; `nook` 24.9, then 2.3-9.1. Alone in `bun`
     on the loaded machine `under_roots` settles at 10-15 ms, with single runs of up to 262 ms while it warms up
   - Swaps (`realms.last.ms`, five rounds): home → `nook` 2.18 s the first time in a page (its shaders), then 360-718 ms; **`nook` → home 62.6, 72.9, 73.9,
-    84.7 and 108.1 ms** (limit 100 ms: the resident island, nothing generated; the one over is the loaded machine's, but most of the limit is used).
+    84.7 and 108.1 ms** (limit 100 ms: the resident island, nothing generated; the one over is the loaded machine's, but most of the limit is used; the
+    test holds the quickest of up to four to it, 68.8 ms in the last run).
     `nook` → `under_roots` 1.05 s first, then 228-330 ms; back 176-344 ms
   - The solver: `under_roots` 519 states, 0.9 s; 11 rooms, 8 counted, 16 beats, 4 compound (R14 asks 12 and 2)
-- **Sir Rollo's balance** (`bosses-heavy`, 50 whole fights by scripted players, the same numbers in two runs): careful, 4 hearts, wooden sword: 20 of 20
+- **Sir Rollo's balance** (`bosses-heavy`, 50 whole fights by scripted players, the same numbers in every run since the page rehearses first, `970815b`): careful, 4 hearts, wooden sword: 20 of 20
   won, 19 inside 45-90 s (59.7-91.6 s, median 71.8 s), at most 1 heart lost; Shiny Sword median 43.05 s (32.5-70.6 s), 10 of 10; never dodging: 3 of 10 won, dizzy after
   71.7 s at the earliest; rematch (6 hearts, Shiny Sword) median 47.9 s, 1.11 × the first fight. The never-dodging row holds because of his
   armour, a rule the spec does not have (creatures decision 41); the numbers of his def are the spec's
@@ -49,15 +50,14 @@ the format of [bible/charter.md#progress-template](bible/charter.md#progress-tem
 - Precache: core 30.9 MB (203 files; M07 30.4 MB; the tool's limit is 40 MB, the charter still says 30); bundles under_roots 580.8 KB (8 files; plan 735 KB,
   limit 2.5 MB), sandbox 291.4 KB
 - Save: v8, no bump; new keys `S.items.lantern`, `S.abilities.lantern`, `S.dungeons.under_roots`, `S.chests['under_roots:…']`,
-  `S.bosses['under_roots:rollo']`; fixture `act1-bloomed` 0.66 KB compact, unchanged
-- Tests, local. The full matrix on `fc9b908` (S-061b), before this step: `bun test` 939 pass; on the GPU every in-page group of ci.yml: `smoke look feel-basic
-  save-migrate wp1 wp2 wp3` 125, `wp8 wp9 act1` 53, `wp4`-`wp7` 143, `story species journal journal-layout` 47 (and `journal-layout` on
-  a phone without art 5), `bosses` 21 of 22, `realm` 36, `tools` 15, `dungeons` 62, `act-home` 16, `bosses-heavy` 4; with `?noassets=all` `tools` 15
-  and `dungeons` 62; in software WebGL smoke, opening, skyride, the playthrough (as chapter `ch0`) and the Pages build with pwa pass; chapter `sandbox`
-  passes. The **one failure** is `bosses` S-045 "dizzy toast matches the after-spot respawn", which fails on the GPU on `main` too and passes in software
-  WebGL (22 of 22 in S-061b's run). On this step's final code all of it again, but
-  `bosses-heavy`: `bun test` 941 pass and the same counts throughout, `bosses` 21 of 22 with the same one failing; `wp7-sweep` once
-- CI time, estimated from local GPU times by the ratios main's last run gave: `realm` n/4 9-13 min, `dungeons` 1/2 9 and 2/2 12, `story-species-journal` 7,
+  `S.bosses['under_roots:rollo']`, and `owed` in the stored string while a chest's gems lie on the floor; fixture `act1-bloomed` 0.66 KB compact, unchanged
+- Tests, local, all on `970815b`, the last commit that changes code: `bun test` 948 pass; on the GPU every in-page group of ci.yml, none failing:
+  `smoke look feel-basic save-migrate wp1 wp2 wp3` 125, `wp8 wp9 act1` 53, `wp4`-`wp7` 143, `story species journal journal-layout` 47 (and
+  `journal-layout` on a phone without art 5), `bosses` 23, `realm` 36, `tools` 15, `dungeons` 34 and 33, `act-home` 16; `bosses-heavy` 4; with
+  `?noassets=all` `tools` 15, `dungeons` 67, `bosses` 23; in software WebGL smoke, opening, skyride, the playthrough and the Pages
+  build with pwa pass; chapter `sandbox` passes. `bosses` S-045, which failed on the GPU on `main` too, read the toasts of the
+  test before it (mended). `wp7-sweep` was last run on `1e607a4`; nothing since draws on home
+- CI time, estimated from local GPU times by the ratios main's last run gave: `realm` n/4 9-13 min, `dungeons` 1/2 10 and 2/2 13, `story-species-journal` 7,
   `tools` 5, `bosses` about 5, the others as on `main` (at most 7.5). Every job within the charter's 15 min
 - Art: [briefs/batch-02.md](briefs/batch-02.md) (61 briefs: every model slot of S-051 - S-062); assets added by the milestone: the dungeon's bundle (two wall
   sets, the bud door, the drip, the loading card), two window paintings, two Bestiary cards, Sir Rollo's portrait, the tools' icons
@@ -66,7 +66,8 @@ the format of [bible/charter.md#progress-template](bible/charter.md#progress-tem
   spoke as Pip ("I'll come back …"), who never speaks; Sir Rollo said "Hmph", which is Grumble Shroom's; a hint named the Lamplighters, whom nobody names
   before chapter 8. Trying a GLB in every slot of batch 02 found three faults, all mended with a test: a loaded Lantern stopped its own module every
   frame, a GLB torch had no flame, a GLB wall-lantern once lit was lost in the dark fog. Known gaps: a GLB root door does not swing (S-066 needs its `leaf`), the
-  heartwood's veins would not glow over a GLB; a wall of three digits can still be hopped twice (d2 must fix `W.ledge`); nobody has listened to Sir
+  heartwood's veins would not glow over a GLB; a wall of three digits can still be hopped twice (d2 must fix `W.ledge`); the stone bar of the big door is
+  spoken of and not drawn (S-104b); a bought Sir Rollo plushie shows nowhere before S-305, Miso says where it waits; nobody has listened to Sir
   Rollo's two sounds; nobody has played it by hand with touch or a pad
 
 ## 2026-12-22 · M07 Abilities and the dungeon engine closed (S-048 - S-055, S-158a)
