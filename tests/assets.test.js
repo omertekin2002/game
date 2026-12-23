@@ -81,6 +81,14 @@ describe('the manifest\'s ui atlases', () => {
     expect(Object.values(j.cells).every((c) => c.w === 128 && c.h === 128)).toBe(true);
     expect(imageSize(join(ROOT, M.ui.ui_journal_cover.src))).toEqual([1536, 1024]);
   });
+  test('S-080: icons_lands has a roundel per land, every node of the chart among them; icons_hud its sixteen markers', async () => {
+    const { CHART_NODES } = await import('../js/chart.js');
+    const cells = (k) => { const j = JSON.parse(readFileSync(join(ROOT, M.ui[k].atlas), 'utf8')); expect([k, M.ui[k].realm, j.size]).toEqual([k, undefined, [1024, 256]]); return Object.keys(j.cells); };
+    expect(cells('icons_lands')).toEqual(['home', 'duskwick', 'pinewhistle', 'archwater', 'threemills', 'rootdeep', 'glassway', 'kettle', 'saltglass', 'driftholm', 'starmeadow', 'crown', 'remembered', 'moonmere', 'night', 'margins']);
+    expect(CHART_NODES.map((n) => n.id).filter((id) => !cells('icons_lands').includes(id))).toEqual([]);
+    expect(cells('icons_hud')).toEqual(['chime', 'zpuff', 'marker_bench', 'marker_rootgate', 'marker_beacon', 'marker_stone', 'marker_dungeon', 'marker_jetty', 'marker_hollow', 'marker_memory', 'marker_star_door', 'marker_quest', 'boat', 'tool_ring', 'lock', 'fog']);
+    expect(imageSize(join(ROOT, M.ui.ui_chart_world.src))).toEqual([1600, 1000]);
+  });
   test('icons_items: row 4 (S-052b, the eight keys-and-dungeon cells), then row 1 (S-057, the eight tools), cells of 128² in a 1024 × 256 sheet, ≤ 6 KB a cell, core', () => {
     // art-audio.md #ui 7.2: rows of 8 are appended with pack_atlas.py --append, so these cells keep their place
     const e = M.ui.icons_items, j = JSON.parse(readFileSync(join(ROOT, e.atlas), 'utf8'));
@@ -101,7 +109,7 @@ describe('size limits (art-audio.md: the generated keys of each art step)', () =
   // S-037b: the journal's sheet and cover; S-046: the nine Bestiary cards, 384² webp, ≤ 40 KB each
   const CARDS = ['card_slime', 'card_mushroom', 'card_bat', 'card_bee', 'card_crab', 'card_snowpuff', 'card_boss_shroom', 'card_boss_crab', 'card_boss_frost',
     'card_dimling'];   // S-058
-  const LIMITS = { icons_journal: 70 * 1024, ui_journal_cover: 160 * 1024, ...Object.fromEntries(CARDS.map((k) => [k, 40 * 1024])) };
+  const LIMITS = { icons_journal: 70 * 1024, ui_journal_cover: 160 * 1024, ui_chart_world: 200 * 1024, icons_lands: 80 * 1024, icons_hud: 70 * 1024, ...Object.fromEntries(CARDS.map((k) => [k, 40 * 1024])) };
   test('every generated key is in the manifest and within its byte limit', () => {
     const M = manifest();
     const over = Object.entries(LIMITS).flatMap(([k, max]) => {
@@ -197,6 +205,7 @@ const notAsset = (rel) => /^assets\/(?:.*\/)?README[^/]*$/i.test(rel);
 const SIDE_OK = {
   'ui.loading_bg': 'the boot loading card (and every realm\'s card without its own load_<id>): loading cards are exempt',
   'ui.ui_journal_cover': '1536×1024, the key-art exception its row names (art-audio.md #ui)',
+  'ui.ui_chart_world': '1600×1000, the sea chart (steps/M09-M12.md S-080, R20)',
   'textures.surf_detail': 'a vertical strip of six 512² detail layers (each tiles alone): no layer is over 1024²',
 };
 /** the per-asset limits (art-audio.md #bundles §4.1) that apply to one file of one entry: [{ rule, bytes? , side? }] */

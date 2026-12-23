@@ -32,6 +32,9 @@ art-audio.md §1.1, copied exactly; the kind suffix follows it, then the subject
 | <a id="nook_window_night"></a>`nook_window_night` | S-056b | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask), an edit of `nook_window` | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects.<br><br>A forest path seen through a round knot-hole window in a tree's root, at night under a deep blue sky with a few soft stars and fireflies. Palette: #1c2a63 #3d4c8f #ffd98a #6e4526.<br><br>1024 × 1024 PNG. Repaint only lighting and time of day of the attached daylight window. Preserve the exact composition, aperture, white outside, ferns, blank signpost, stones and path. | no keying: cropped to the inside of the painted rim (936 px round (611, 642)), Lanczos to 512², `#6e4526` outside the window's circle, Gaussian blur 0.5 px (for the step's 90 KB of precache), webp q 82: 32.7 KB; [the command](#nook-window-command) | 2026-12-22 |
 | <a id="icons_items-row1"></a>`icons_items` (row 1, tools) | S-057 | GPT Sol (Codex `image_gen.imagegen`), 1536 × 1024 PNG (its size; 2048 × 1366 was asked) | Preamble<br><br>A grid sheet of 8 separate small game icons, each centred in its own equal cell with wide white gaps between cells, same scale and lighting, plain pure white background.<br><br>round green bud lamp glowing gold #ffd98a; a broad curled leaf #9cb84a with a twig grip; a small sea-green bell #3fa79a with a shell clapper; a purple thistle head #8a5a9c on a coil of twine; a round brass lens #c9a24a with a sunburst glint; a pair of brown digging mitts #8a5a3c with pale claws; a leaf whistle #8be07a with three tiny stars; a wooden Y-sling with a glowing ember seed #e66f4f. Palette: #ffd98a #9cb84a #3fa79a #8a5a9c.<br><br>2048 × 1366 PNG. Exactly two rows, four separate icons per row. First four listed objects go left to right on top, remaining four left to right below. Make the pair of mitts touch each other and make the three tiny stars meet the leaf whistle so each icon is a single cluster. Wide clear white gaps, no artwork touching adjacent cells. No cell outlines or captions. Existing atlas is for icon rendering style only. | The background-only white key of row 4 (above), plus the six holes through the ropes, loops and the sling's band (each the connected region of r+g+b ≥ 700 round a point picked in it; the lens's white glint stays) → `python3 -I tools/slice_sheet.py keyed.png parts/ --alpha 40 --down 4 --grow 3 --min 2000` (8 parts) → `python3 -I tools/export_sprites.py parts out part_00=lantern:120 part_01=glider:120 part_02=tide_bell:120 part_03=hook:120 part_04=sunglass:120 part_05=mitts:120 part_06=starsong:120 part_07=sling:120` → `python3 -I tools/pack_atlas.py assets/ui/icons_items.webp assets/ui/icons_items.json 128 128 8 --append assets/ui/icons_items.json lantern=out/lantern.png glider=out/glider.png tide_bell=out/tide_bell.png hook=out/hook.png sunglass=out/sunglass.png mitts=out/mitts.png starsong=out/starsong.png sling=out/sling.png` → 1024 × 256 webp q 85: 88 KB (row 4's cells stay in place) | 2026-12-22 |
 | <a id="card_dimling"></a>`card_dimling` | S-058 | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG; the third generation: the first gave it hands and feet, the second and third repainted that image with the second prompt | First: Preamble<br><br>A storybook field-guide painting of one creature in its home, the creature centred and filling 60 % of the frame, soft vignette background of its land, friendly pose.<br><br>a shy lilac-grey wisp shaped like a soft teardrop, round pale face with two dot eyes, a little unlit candle wick on its head, peeking out of the dark with a lantern glow touching it, in a dark root tunnel lit by a single glowbud. Palette: #8a5a3c #ffcf7a #9cb84a #3a2a20.<br><br>1024 × 1024 PNG. The character is a shy little living light with a solid pear-like teardrop silhouette and a tiny wick on the pointed top, with no ghost tail, shroud, spectral transparency or resemblance to a spirit of the dead. Attached card is only a rendering and framing reference.<br><br>Then: Preamble<br><br>A storybook field-guide painting of one creature in its home, the creature centred and filling 60 % of the frame, soft vignette background of its land, friendly pose.<br><br>Repaint only the Dimling in the supplied finished painting. Match its wood grain, dark tunnel, single glowing hanging glowbud, warm lighting, peeking position behind the root on the right, and soft vignette on cream. The Dimling is a tiny living light creature, about 60 cm tall. Its opaque, round lilac-grey body (#b9b3d6) is an upside-down teardrop: broadly domed at the top, narrowing DOWN and slightly back into a short soft rounded tail. It has no arms, hands, legs or feet. Leave a clearly visible gap below the whole creature and paint a faint soft shadow on the ground beneath it. Its round pale face disc (#ece8ff) has exactly two small dot eyes (#2a2440). A very tiny UNLIT candle-wick tuft (#8a86b0) sits on top of the smooth rounded dome. It peeks timidly by floating sideways from behind the root. Make it feel like a solid friendly floating candle creature, with warm reflected light from the glowbud. Avoid a ghost, spirit, shroud, eerie glow or transparency. Palette: #8a5a3c #ffcf7a #9cb84a #3a2a20. Square PNG, aim for 1024 × 1024.<br><br>Shape correction for this edit: round the upper outline into a broad hemispherical dome like the top of an egg, widest near the height of the eyes, with the tiny wick protruding from the middle of the round dome. Then narrow more quickly beneath the face to a soft little tapered tip that curves subtly back toward the right-hand root. The top should be much wider and rounder than the bottom. Keep the hover gap, soft shadow and all background elements exactly where they are. | [the card command below](#cards-command) (Lanczos to 384², webp q 82, method 6): 15 KB | 2026-12-22 |
+| <a id="ui_chart_world"></a>`ui_chart_world` | S-080 | GPT Sol (Codex `image_gen.imagegen`), 1659 × 948 PNG (its size; 1792 × 1024 was asked) | Preamble<br><br>A hand-painted storybook map of one island seen from directly above, parchment-coloured sea around it, soft painted terrain colours, small painted icons of landmarks only, no lettering, no compass rose, no grid.<br><br>An old hand-painted sea chart on parchment, a small island with a great tree in the middle, little painted islands around it on a turquoise sea (a palm isle with a stone tower to the south-south-east, a pine isle to the north-north-west, a rocky isle with a sea arch to the east-south-east, a hill isle with three windmills to the west-south-west, a volcano shaped like a teakettle to the east-north-east, a pale desert isle to the south-south-west), shallow glassy reefs to the south, a floating sky isle drawn in the north-east corner, a compass rose made of a spiral, no text.<br><br>1792 × 1024 PNG. Specific world chart exception to the single-island convention: show the islands at these normalized canvas centres measured from the upper-left corner: Great Tree (50%,52%); palm tower (56.6%,82%); pine (43.1%,17%); sea arch (78.1%,64%); three mills (20.6%,65%); reef (50%,90%); kettle (84.4%,36%); desert (35%,93%); sky isle (73.8%,12%). Keep the individual islands small and clearly separated with open water. One small decorative spiral in the far upper-left. Palette: #efe3c8 #3fa79a #6f8f3a #c98b4b. | Lanczos to 1600 × 1000 (from 1.75 : 1 to 1.6 : 1: 9 % taller, which the isles do not show), webp at the highest quality ≤ 141 KB (q 64), so that the whole step adds ≤ 350 KB to core. The node table of js/chart.js laid over it: every node lands on its painted isle, the four near ones within 60 units ([command](#ui_chart_world-command)) | 2026-12-23 |
+| <a id="icons_lands"></a>`icons_lands` | S-080 | GPT Sol (Codex `image_gen.imagegen`), 2172 × 724 PNG (its size; 2048 × 1024 was asked) | Preamble<br><br>A grid sheet of 16 separate small game icons, each centred in its own equal cell with wide white gaps between cells, same scale and lighting, plain pure white background.<br><br>One painted roundel per land. Row 1, from left to right: the Great Tree; the Tower; the Whistling Pine; the Great Arch; three mills on a hill; the Taproot; the bell spire in shallows; the kettle-shaped volcano. Row 2, from left to right: the Academy bell tower in dunes; the Spiral Arch on a floating isle; a ladder of lights; lanterns in a canopy; the Tree in sepia; the Moon Tree; the Tree under a new star; a sketched pine.<br><br>Canvas 2048 × 1024 PNG. Exactly eight columns and two rows, 16 equal circular silhouettes. White exterior and white gutters, no outer frame, labels or grid lines. Each circle fits entirely inside its cell. Respect the listed order. Use the attached world chart for the look of its shared landmarks only. | The roundels nearly touch, so no slicing: each one's circle is measured on the white key (its middle column and row), cut 4 px inside its edge with a smooth round alpha, scaled to 120 px → `python3 -I tools/pack_atlas.py assets/ui/icons_lands.webp assets/ui/icons_lands.json 128 128 8 home=… margins=…`, then the same cells again at the highest webp quality ≤ 80 KB (q 84) ([command](#icons_lands-command)) | 2026-12-23 |
+| <a id="icons_hud"></a>`icons_hud` | S-080 | GPT Sol (Codex `image_gen.imagegen`), 1774 × 887 PNG (its size; 2048 × 1024 was asked) | Preamble<br><br>A grid sheet of 16 separate small game icons, each centred in its own equal cell with wide white gaps between cells, same scale and lighting, plain pure white background.<br><br>Row 1 in order: three curved sound lines around a bell; a soft "z" cloud; marker_bench; a round root door; a flame on a pillar; a keystone; an arched door; a little boat. Row 2 in order: marker_hollow; a glowing knot; a door with a star; a gold leaf; the Dandelion from above; a cream ring frame for the HUD tool slot; a padlock with a leaf; a puff of grey-lilac fog for unbuilt isles on the chart.<br><br>Wide 2048 × 1024 PNG, exactly 8 columns × 2 rows. Use a tiny stone bench for marker_bench and a spiral carved round hillside door for marker_hollow. Keep every icon inside the middle 70% of its cell so nothing touches a neighbour or edge. The little jetty boat is a side-view wooden boat. The Dandelion is an overhead cream hull with a leaf-green stripe and yellow sail. Evoke the z-shaped sleep cloud through its soft zigzag silhouette with no printed glyph or lettering. No grid, panels, shadows or tint in the white gaps. | The background-only white key (as row 4 of `icons_items`), plus the holes in the bell, the bench, the knot (four), the ring and the lock → each icon cut by its own box (`tools/slice_sheet.py` merges neighbours here, or splits the bell's sound lines off), scaled to 120 px on its longer side → `tools/pack_atlas.py … 128 128 8 chime=… fog=…`, then the same cells at the highest webp quality ≤ 70 KB (q 77) ([command](#icons_lands-command)) | 2026-12-23 |
 ## Procedural commands
 
 <a id="sandbox_lilac_hd-command"></a>`sandbox_lilac_hd` (S-029a):
@@ -114,4 +117,85 @@ for n in ['nook_window', 'nook_window_night']:
     im = Image.composite(im, Image.new('RGB', (512, 512), (0x6e, 0x45, 0x26)), m).filter(ImageFilter.GaussianBlur(0.5))
     im.save('assets/sprites/' + n + '.webp', 'WEBP', quality=82, method=6)
 "
+```
+
+<a id="icons_lands-command"></a>`icons_hud` and `icons_lands` (S-080): `python3 -I key.py raw/icons_hud.png hud_a.png 1217,635 1440,575 112,208 332,668 334,576 278,632 382,632 566,304`,
+`python3 -I key.py raw/icons_lands.png lands_a.png`, `python3 -I cut.py`, `tools/pack_atlas.py` as in their rows, `python3 -I squeeze.py`.
+
+```python
+# python3 -I key.py raw.png keyed.png [hole x,y ...]: only the white that reaches the sheet's edge, and the holes at the points given, goes
+import sys, numpy as np
+from collections import deque
+from PIL import Image
+raw, out = sys.argv[1:3]
+a = np.asarray(Image.open(raw).convert('RGB')).astype(np.float32)
+s = a.sum(2); H, W = s.shape
+bg = s >= 700
+seen = np.zeros((H, W), bool); q = deque()
+def push(y, x):
+    if 0 <= y < H and 0 <= x < W and bg[y, x] and not seen[y, x]: seen[y, x] = True; q.append((y, x))
+for x in range(W): push(0, x); push(H - 1, x)
+for y in range(H): push(y, 0); push(y, W - 1)
+for h in sys.argv[3:]:
+    x, y = map(int, h.split(',')); assert bg[y, x], (h, s[y, x]); push(y, x)
+while q:
+    y, x = q.popleft(); push(y + 1, x); push(y - 1, x); push(y, x + 1); push(y, x - 1)
+near = seen.copy()
+for _ in range(4):
+    n = near.copy(); n[1:] |= near[:-1]; n[:-1] |= near[1:]; n[:, 1:] |= near[:, :-1]; n[:, :-1] |= near[:, 1:]; near = n
+k = np.clip((765 - s) / 60.0, 0, 1); k[~near] = 1
+k[seen & (k < 0.12)] = 0
+rgb = np.clip((a - 255 * (1 - k[..., None])) / np.maximum(k[..., None], 1e-3), 0, 255)
+Image.fromarray(np.dstack([rgb, k * 255]).astype(np.uint8), 'RGBA').save(out)
+```
+
+```python
+import os, numpy as np
+from PIL import Image, ImageDraw
+HUD = dict(chime=(10,182,209,360), zpuff=(246,176,419,359), marker_bench=(454,230,655,352), marker_rootgate=(674,166,878,358), marker_beacon=(910,136,1082,369), marker_stone=(1124,192,1310,356),
+  marker_dungeon=(1338,160,1545,363), marker_jetty=(1570,232,1763,339), marker_hollow=(8,536,223,727), marker_memory=(238,538,427,720), marker_star_door=(450,524,655,725), marker_quest=(702,538,848,722),
+  boat=(882,520,1092,713), tool_ring=(1110,544,1325,724), lock=(1358,526,1526,730), fog=(1554,544,1769,719))
+LANDS = 'home duskwick pinewhistle archwater threemills rootdeep glassway kettle saltglass driftholm starmeadow crown remembered moonmere night margins'.split()
+def save(im, d, n):
+    k = 120 / max(im.size); im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
+    os.makedirs(d, exist_ok=True); im.save(f'{d}/{n}.png')
+h = Image.open('hud_a.png')
+for n, (a, b, c, d) in HUD.items(): save(h.crop((a - 2, b - 2, c + 2, d + 2)), 'hud_out', n)
+raw = Image.open('raw/icons_lands.png').convert('RGB')
+al = np.asarray(Image.open('lands_a.png'))[..., 3] > 128
+for i, n in enumerate(LANDS):
+    r, c = divmod(i, 8); x0, x1 = round(c * 271.5), round((c + 1) * 271.5); y0, y1 = (40, 345) if r == 0 else (380, 690)
+    # the disc: its middle column and row, measured where no neighbour can touch
+    cx = (x0 + x1) // 2; ys = np.where(al[y0:y1, cx - 6:cx + 6].any(1))[0]; top, bot = y0 + ys[0], y0 + ys[-1]
+    cy, rad = (top + bot) / 2, (bot - top) / 2
+    row = al[int(cy)]; lo = cx
+    while row[lo]: lo -= 1
+    hi = cx
+    while row[hi]: hi += 1
+    if hi - lo < rad * 2.06: cx = (lo + hi) / 2
+    rad = min(rad, (hi - lo) / 2) - 4
+    print(n, cx, cy, round(rad, 1), hi - lo)
+    m = Image.new('L', (int(rad * 8) + 8,) * 2, 0); ImageDraw.Draw(m).ellipse((4, 4, 4 + rad * 8, 4 + rad * 8), fill=255)
+    s = int(rad * 2) + 2; m = m.resize((s, s), Image.LANCZOS); im = raw.crop((round(cx - rad) - 1, round(cy - rad) - 1, round(cx - rad) - 1 + s, round(cy - rad) - 1 + s)).convert('RGBA'); im.putalpha(m)
+    save(im, 'lands_out', n)
+```
+
+<a id="ui_chart_world-command"></a>`squeeze.py` (`chart_1600.png` is the raw chart at 1600 × 1000, Lanczos):
+
+```python
+# the packed sheets again from the same cells at the quality that meets their limits, and the chart
+import json, os, sys
+from PIL import Image
+O = 'assets/ui/'
+def fit(im, path, limit):
+    for q in range(85, 59, -1):
+        im.save(path, 'WEBP', quality=q, method=6)
+        if os.path.getsize(path) <= limit * 1024: break
+    print(path, q, os.path.getsize(path))
+for f, d, lim in (('icons_hud', 'hud_out', 70), ('icons_lands', 'lands_out', 80)):
+    j = json.load(open(O + f + '.json')); im = Image.new('RGBA', tuple(j['size']))
+    for n, c in j['cells'].items():
+        p = Image.open(f'{d}/{n}.png'); im.paste(p, (c['x'] + (c['w'] - p.width) // 2, c['y'] + (c['h'] - p.height) // 2))
+    fit(im, O + f + '.webp', lim)
+fit(Image.open('chart_1600.png'), O + 'ui_chart_world.webp', 141)
 ```

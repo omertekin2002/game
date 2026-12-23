@@ -495,13 +495,13 @@ export const SceneMixin = {
     this.events.on(EV.RESPAWN, () => { this.sceneQueue = []; });
   },
   /** the runtime atoms for a scene's `when` (cond.js ctx), with calm: no fight (a won one winding down is over), no boss
-   *  intro, no modal, Pip on the ground and in control, no enemy alive within SC.calmR m, no realm swap (a fade) */
+   *  intro, no modal, Pip on the ground and in control (not getting up from a bench), no enemy alive within SC.calmR m, no realm swap (a fade) */
   //  `ignoreMenu`: that menu counts as closed (replayCalm: the journal asks for the world behind it)
   sceneCtx({ ignoreMenu = null } = {}) {
     const pl = this.player, ui = this.ui, f = this.fight, S = this.S;
     const near = this.enemies.some((e) => e.alive && !e.removed && len2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < SC.calmR);
     const calm = !(f && f.phase !== 'won') && !ui.dlg && !ui.shop && !(ui.menu && ui.menu !== ignoreMenu) && pl.grounded !== false &&
-      pl.state !== 'dizzy' && pl.state !== 'item' && pl.state !== 'frozen' && pl.state !== 'sled' && !near && !this.trans && !this.cutscene;
+      pl.state !== 'dizzy' && pl.state !== 'item' && pl.state !== 'frozen' && pl.state !== 'sled' && !pl.glide && !near && !this.trans && !this.cutscene;
     const W = this.world, realm = (W && W.realm) || 'home';
     const ri = W && typeof W.regionAt === 'function' ? W.regionAt(pl.pos.x, pl.pos.z) : this.curRegion;
     const R = W && W.regions && W.regions[ri];

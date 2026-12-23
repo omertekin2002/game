@@ -249,6 +249,11 @@ window.ASSET_MANIFEST = {
     // S-052b the item icons' atlas (8 × 6 cells of 128² when whole; a row per sheet of 8, appended with pack_atlas.py
     // --append, so cells never move): row 4, keys and dungeon, came first. Read as 'icons_items:<cell>' (js/hud/icons.js)
     icons_items: { src: 'assets/ui/icons_items.webp', atlas: 'assets/ui/icons_items.json' },
+    // S-080 the map card: the World tab's painting (1600 × 1000: js/chart.js's node units; loaded on the first chart opened with
+    // the item; fallback: drawn parchment), a roundel per land and the map markers (16 cells of 128² each)
+    ui_chart_world: { src: 'assets/ui/ui_chart_world.webp' },
+    icons_lands: { src: 'assets/ui/icons_lands.webp', atlas: 'assets/ui/icons_lands.json' },
+    icons_hud: { src: 'assets/ui/icons_hud.webp', atlas: 'assets/ui/icons_hud.json' },
     // S-046 the Bestiary's painted cards (384², core; js/hud/journal-best.js; fallback: a cream disc with the sprite)
     card_slime: { src: 'assets/ui/cards/card_slime.webp' },
     card_mushroom: { src: 'assets/ui/cards/card_mushroom.webp' },

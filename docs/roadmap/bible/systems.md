@@ -1900,3 +1900,11 @@ CANON left these open; this file decides them. A later writer who needs a differ
     close to Pip and took his shadow away. Its 6 m reach for shy lights does not change.
 35. **The prompt verbs' list** (2026-12-22, S-057) is `PROMPT_VERBS` in `js/content/registry.js`; `tests/content.test.js` holds
     it to the charter's two tables. `js/interact.js` never had a verb set: the verbs of targets are `js/targeting.js`'s.
+37. **Benches, travel and the chart as built** (2026-12-23, S-080). *The World tab* is there from `flag:jettyOpen` (or with the
+    chart): before the jetty nobody in the story has named Duskwick, and Nell is not home, so its caption would give both away.
+    *Tabs*: Q and E go between the two maps, but on This land E stays Use (it drops the marker, as shipped); LB / RB and R / V run
+    through World, This land and Field Notes. *Fog lines* and the land's name show under the chart, where the player is looking,
+    not as a toast behind the card. *Sitting* is a menu (the world waits), so the card opens by itself and every way of closing it
+    is standing up; `{interact}` picks the chosen row, and with nowhere to go that row is "Get up". *Refusals* got two more lines
+    than the step's: "Not in the middle of a hop." and "Not just now." *Other lands' benches* need a name and a spawn without their
+    World: `REALMS[id].benches` and `bench_<n>`. *The camera* in third person looks down over a bench at Pip's back.

@@ -79,6 +79,43 @@ export default {
   'ui.sled.keys.touch': 'Steer with the stick',
   'ui.pause.journal': 'Field Notes',
   'ui.map.tab.map': 'Map',
+  // S-080: the map card's tabs and hints (js/ui.js), its found benches, and the sea chart (js/chart.js, js/hud/chart-card.js)
+  'ui.map.tab.land': 'This land',
+  'ui.map.tab.world': 'World',
+  'ui.map.bench': 'Bench: pick one to travel',
+  'ui.map.hint.land.kbm': 'Click to drop a marker (click it again to remove) · {map} close',
+  'ui.map.hint.land.pad': '{move} move · {ok} drop a marker · {tabNext} Field Notes · {back} close',
+  'ui.map.hint.land.touch': 'Tap the map to drop a marker · tap it again to remove it',
+  'ui.map.hint.chart.kbm': 'Q World',
+  'ui.map.hint.chart.pad': '{tabPrev} World',
+  'ui.map.hint.world.kbm': 'Click a land, or the arrows and Enter · E This land · {map} close',
+  'ui.map.hint.world.pad': '{move} choose · {tabNext} This land · {back} close',
+  'ui.map.hint.world.touch': 'Tap a land',
+  'ui.chart.title.sketch': 'The Wide Blue',
+  'ui.chart.title.chart': 'The Lamplighter\'s Chart',
+  'ui.chart.title.clover': 'Clover\'s Chart',
+  'ui.chart.caption.sketch': 'Nell knows the way to Duskwick.',
+  'ui.chart.here': '{name} · Pip is here',
+  'ui.chart.fog': 'Nell won\'t risk the fog yet.',
+  'ui.chart.fog.reef': 'Past the reef? Not without a good light, Pip.',
+  // S-080: the Lamplighter benches and fast travel (js/travel.js, js/travel-mod.js, js/hud/bench-card.js)
+  'ui.travel.found': 'Bench found: {name}',
+  'ui.travel.rested': 'Full hearts, and all saved.',
+  'ui.travel.none': 'Find another bench, and this one can take you there.',
+  'ui.travel.tree': 'The Great Tree',
+  'ui.travel.jetty': 'The jetty',
+  'ui.travel.other': 'Other lands',
+  'ui.travel.bench': 'Bench {n}',
+  'ui.travel.here': 'Pip is here',
+  'ui.travel.up': 'Get up',
+  'ui.travel.go': 'Travel',
+  'ui.travel.go.pad': '{ok} Travel',
+  'ui.travel.keys': '↑↓ choose · {ok} travel · {back} get up',
+  'ui.travel.keys.up': '{back} get up',
+  'ui.travel.no.chased': 'Not while something\'s chasing you.',
+  'ui.travel.no.indoors': 'Not from in here.',
+  'ui.travel.no.air': 'Not in the middle of a hop.',
+  'ui.travel.no.busy': 'Not just now.',
   'ui.nook.plaque.read': 'Plaque',   // S-056b: a keepsake shelf's
   'ui.nook.plaque.count': '{name} · {n} of 4',
   // the map card in a dungeon (S-052b, dungeons.md R8; js/ui.js openMap): its legend
@@ -97,6 +134,8 @@ export default {
   // gate objects (S-048, js/gates.js; systems.md#gates): the name in a prompt and the line Pip hears without the need
   // the dungeon rules (S-050, dungeons.md#rules R3, R4; js/combat.js wakeSpot, js/dungeon-mod.js)
   'ui.dizzy.entrance': 'Pip woke up at the entrance.',
+  'ui.dizzy.bench': 'Pip woke up by the bench.',   // S-080: at the last bench he sat on in that land, else on its jetty
+  'ui.dizzy.jetty': 'Pip woke up on the jetty.',
   'ui.dungeon.whoops': 'Whoops! Pip climbed back out.',
   // the puzzle entities (S-052, dungeons.md#entities; js/dungeon-mod.js): a door's Look line, the item-get beats
   'ui.dungeon.blockbusy': 'Not with the critters about! See them off first.',

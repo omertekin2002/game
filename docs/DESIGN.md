@@ -85,6 +85,7 @@ Every on-screen text shows the keys of the device you used last.
 | First ↔ third person | V | RB | View |
 | Shoulder swap · camera distance (third person) | X · mouse wheel | D-pad ← → | — |
 | Map | M / Tab | Back | Map |
+| The map card's tabs (§10) | Q World, E back, R / V | LB / RB | tap |
 | Tool | T | D-pad ↑ | Tool (once a tool is equipped) |
 | Hoot's Field Notes (§9.1) | L | Back, then RB (the map card's Field Notes tab) | Notes |
 | Pause | Esc / P | Start | Pause |
@@ -438,6 +439,11 @@ generated icons that each have a drawn fallback.
   Settings (tabs View, Controls, Sound, Comfort, built from the settings list; the device in use first); a controls
   reference per device; a parchment map where a click or tap drops a marker the compass follows; the shop over a dimmed
   backdrop. Everything works with mouse, keyboard, gamepad and touch.
+- **The map card's tabs** (S-080). Until Nell's Jetty is built it is one map beside the Field Notes. From then on it has
+  **World**, **This land** and Field Notes. World is a sketch of home and Duskwick ("Nell knows the way to Duskwick.") until Pip has the
+  Lamplighter's Chart, then a painted sea chart: a small round picture for each land he has heard of, a ring that fills with what he
+  has found there, and a fog bank over every land nobody can sail to yet ("Nell won't risk the fog yet."). On This land, the
+  benches he has found show as little benches; choosing one offers **Travel**.
 - **Completion tracker** (pause menu under the seed row, map card under the legend): a row of chips, each an icon and
   found / total, for chests opened, heart containers (the heart chests plus Miso's shop heart), guardians beaten, regions
   visited, Starseeds home, errands done (an errand counts once, not its shells), Miso's guardian plushies bought,
@@ -496,6 +502,12 @@ south three times onto the square plate and a small key pops up. The key opens t
 once: a crystal on each side of a one-tile trench lights the three lanterns of the last door. Behind it, in the Bud Chamber,
 the big chest holds the **Glowbud Lantern**. Falling in the trench costs nothing. Ask the Tree has a nudge and an answer for the
 crystal and for the plate. The minimap and the map card show the rooms Pip has been in, all of them with the dungeon map.
+
+**Lamplighter benches** (S-080; built, only in the test realm until S-082a sets five on this island). `Sit · Bench`: Pip climbs up, his
+hearts fill (the potions stay as they are), the game saves, and the first time "✿ Bench found". From the seat, or from the map
+anywhere outdoors in the same land, he can go to any bench he has found there, and to the Great Tree (another land: its jetty):
+one second of drifting leaves. Not while something is chasing him, not from indoors, not mid-hop. On the other lands the last bench
+he sat on is also where he wakes up when he gets dizzy; at home that is always the Great Tree.
 
 ## 12. Atmosphere and sound
 

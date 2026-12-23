@@ -75,6 +75,8 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/realms/index.js`, `js/realms/world-realm.js`, `js/realms/recipes/*.js` | the realm registry (S-018, `docs/roadmap/bible/systems.md#realm-registry`): `REALMS` (pure data), `generateRealm(id, o)`, `decorateHome`, `RealmWorld` (a `World` built by a recipe pipeline), `RECIPES`; the hidden 96 m debug `sandbox` recipe. Main boots through `generateRealm('home', { seed })` (unit-tested in `tests/realms.test.js`; frozen prints in `tests/fixtures/realm-prints/<id>.json`, written by `tools/realm-print.mjs`) | §9a |
 | `js/realms/manager.js`, `js/realms/place.js` | the realm swap (S-021, `docs/roadmap/bible/systems.md#realm-swap`): `RealmManager` (`game.realms`, `G.realms`): `enter(id, spawnId, how)` and its refusals, the resident parent, `afterSession`, `homeNow`, `last`; `place.js` (pure, `tests/realm-swap.test.js`): `walkableNear`, `savedRealm`, `bootRealm`, `realmSave` | §9a |
 | `js/portals.js`, `js/portals-mod.js`, `js/content/portals.js` | portals (S-026, `docs/roadmap/bible/systems.md#portals`): `portalState(p, S, ctx)` → `hidden` / `locked` / `open`, `portalDest`, the debug force and `showHidden` (pure; unit-tested in `tests/portals.test.js`); module `portals` (the walk-in check each fixed step and first sight each frame, both in `RealmManager`; `G.debug.portals`); `HOME_PORTALS`, the home portal table `placePortals` places (content lint in `tests/content.test.js`) | §9.2, §9a |
+| `js/travel.js`, `js/travel-mod.js`, `js/hud/bench-card.js` | the Lamplighter benches and fast travel (S-080, `docs/roadmap/bible/systems.md#benches`, `#travel`): `benchKey`, `foundBenches`, `travelMenu`, `travelBlock` / `canTravel`, `wakeBench` (pure; `tests/travel.test.js`); module `travel` (`game.travel`: sit, get up, travel, the stand-in seats); the seated card | §9a.9 |
+| `js/chart.js`, `js/hud/chart-card.js` | the sea chart (S-080; the files S-068b names): `CHART_NODES`, `chartView`, `chartKnown`, `chartHere`, `landProgress` (pure; `tests/chart.test.js`); `ChartCard`, the canvas view the map card's World tab shows | §9a.9, §15 |
 | `js/realms/dungeon-compile.js`, `js/realms/dungeons/*.js`, `js/realms/recipes/dungeon.js` | dungeons (S-049, S-050, `docs/roadmap/bible/dungeons.md#format`): the text-map compiler `compile` and the lock-and-key solver `solve`, with the reach and push rules the game shares (`reachStep`, `canPush`, `pushTo`, `doorOpen`); one data file per dungeon (`under_roots`, the first; `sandbox_dungeon`, `sandbox_dark`); the recipe `DungeonWorld`, `DUNGEON_DATA`, the light profile `INTERIOR` / `dungeonPalette` (all pure; `tests/dungeon-compile.test.js`, `dungeon-maps.test.js`, `dungeon-realm.test.js`) | §9b |
 | `js/dungeon-mod.js`, `js/dungeon-puzzle.js`, `js/props-interior.js` | dungeons at play (S-050 - S-053, S-057): module `dungeon` (doors, keys, plates, chests, switches, blocks, levers, lanterns, glowbud doors, waves, pits, dark rooms, `G.debug.dungeon`) over the pure rules and save marks in `dungeon-puzzle.js` (`tests/dungeon-puzzle.test.js`); `dungeon-hints.js`, a dungeon's own hints (S-059, §15f); the instanced prop kit (`PIECES`, `layoutDungeon`, `InteriorKit`; `tests/props-interior.test.js`) | §9b |
 | `js/realms/recipes/interior.js`, `js/realms/interiors/*.js`, `js/props-interior-home.js`, `js/content/nook.js`, `js/shelves.js`, `js/shelves-mod.js` | home interiors (S-054, `docs/roadmap/bible/atlas-home.md#interiors`): `InteriorWorld` (a `DungeonWorld` with furniture), `INTERIOR_DATA`, `FURNITURE` (footprints and boxes; pure), `PALETTES.home_interior`; one data file per interior (`sandbox_cottage`); the house furniture, walls, ceiling and windows the interior kit draws (`HOME_PIECES`) (`tests/interior-realm.test.js`) | §9b.9 |
@@ -184,6 +186,7 @@ fire from fixed steps: render-side listeners should record what happened and do 
 | `TOOL` | `useTool` (S-035b, §15d) | `{ id }`: the tool a press of `tool` used (the context tool, else the equipped one) |
 | `QUEST` | module `quests` (S-036, §15e) | `{ id, step, done }`: a quest started (`step: 0`) or moved on (`step`: an integer or `'done'`) |
 | `PORTAL_SEEN` | `RealmManager.seePortals` (S-026, §9a.6) | `{ id, bundle, realm }`: an open portal first within 40 m of Pip and in view (once per page session); `bundle` is the record's (or null), `realm` its destination (`portalDest`, S-029a). `RealmManager` caches `bundle \|\| realm` (§14.5) |
+| `BENCH` | `travel.rest` (S-080, §9a.9) | `{ id, realm, first }`: Pip sat on a bench; `first`: it was not found before |
 | `TALK_START` / `TALK_END` | talk, session intro | `{ npc }` |
 | `SHOP_OPEN` / `SHOP_CLOSE` / `CHEST_OPEN` | Miso / chests | `{}` / `{}` / `{ chest }` |
 | `CUTSCENE_START` / `CUTSCENE_END` | cutscenes, boss intro, scene scripts | `{ type: 'place'\|'ending'\|'bossIntro'\|'scene', id }` (`id`: the scene's, for `'scene'`) |
@@ -228,7 +231,7 @@ The registry, in call order: `wp1-feel` (`view/feel.js`), `wp2-viewmodel` (`view
 `portals` (`portals-mod.js`), `lights` (`lights-mod.js`, S-042 light sources), `bestiary` (`bestiary-mod.js`, S-046:
 the Bestiary's records, §15f), `abilities` (`abilities-mod.js`, S-048 movement hooks), `gates` (`gates-mod.js`, S-048
 gate objects, §9c), `dungeon` (`dungeon-mod.js`, S-050, §9b), `shelves` (`shelves-mod.js`, S-056b, §9b.9), `lantern` (`tools/lantern.js`, S-057, §15d),
-`sled` (`sled/sled.js`, S-158a, §15g).
+`sled` (`sled/sled.js`, S-158a, §15g), `travel` (`travel-mod.js`, S-080, §9a.9).
 
 - World-bound state (S-020): a module that builds from the world (meshes from `W`, lists or references into
   `game.scenery`) builds it in `onWorld(W, prev)`, disposing its old build first, and calls `this.onWorld(game.world,
@@ -389,7 +392,7 @@ module holds it), bodyShown (camera out of the head) }`.
 - Stuck recovery: inside a body collider or off the walkable area for > 0.5 s → `player.stuck`; `wp3-player-fx` fades out,
   warps to the last safe spot and fades in.
 
-States: `'normal'|'attack'|'dash'|'hurt'|'dizzy'|'frozen'|'item'`. Fields include `pos, prev, vel (Vector2), facing,
+States: `'normal'|'attack'|'dash'|'hurt'|'dizzy'|'frozen'|'item'|'sled'|'sit'` (`sled`: S-158a; `sit`: on a bench, §9a.9, `player.sit` / `rise`). Fields include `pos, prev, vel (Vector2), facing,
 vy, grounded, alt (getter: feet above the ground), sprint, sprintMode, wading, surface, combo, attackT, swingId, chainT,
 swingYaw, swingPitch, walkPhase, iframes, hurtDir, reach, swordLevel, r`; getters `attacking`, `attackActive`,
 `invulnerable`. Methods: `place(x, z, facing)`, `warp(x, z)`, `resync()` (after any external move of `pos`), `turnTo`,
@@ -541,6 +544,7 @@ look and sound (9a.7, S-027 / S-028); its saves, conditions, bundles and chapter
 | `W.size`, `W.half`, `W.n` | the grid (S-017): `size` m square, `half = size / 2`, `n = size + 1` height samples per side, from `new World(seed, { size })` (home 360, sandbox 96). Never read the module constant `SIZE` for a world: water, the minimap and hash keys follow the instance (keys are safe to ±4 km) |
 | `W.spawns { id: { x, z, facing, name?, y } }` | the named arrival points; `REALMS[id].arrive` names the default. Home has `tree` (the old `W.spawn`, facing π), then its portals' back spawns (`well`, `cottage_1`-`5`, `lighthouse_door`, `miso_back`, `rootgate`; S-026; `nook_door`, S-056a). `y` is filled by `anchors()`. `W.spawn` stays the reachability seed and dizzy fallback |
 | `W.portals [ … ]` | the realm's portal records (S-026, 9a.6), the `systems.md#portals` shape with a paired `to: { realm, spawn }` and a `back` spawn in this realm; home's nine from `placePortals` and the root door's (§9.2), a recipe's from `places()` (the sandbox's `sandbox:home`) |
+| `W.waystones` | the Lamplighter benches (S-080, 9a.9): `[{ id: 'b1', name, region, x, z, facing }]`, in id order, `region` an id (or index) of `W.regions`; `prop: true` once the land draws and collides its own `kit_bench` (S-082a). Unset where there are none |
 | `W.regions` | the realm's own region table (S-027), rows shaped like `data.js` `REGIONS` (`id`, `name`, `sub`, `music`, `ambient`, `enemies`, `max`); `W.reg` holds indices into it. Home's is `REGIONS` itself (`decorateHome`, by reference); a `RealmWorld` takes its recipe's static `REGIONS` (the sandbox: one `sandbox` region), else one region named after the realm, and `fillRegions()` fills `reg` (default 0). Every "region Pip is in" lookup reads it (`game.regions`, `atmo` fog, `spawn`, `ambient`, the minimap labels, the region card, debug); `REGION` (home's index enum) and `completion.js` stay home-only. Region visits: home `S.visited[index]` as shipped, elsewhere `S.visited['<realm>:<regionId>']` (`game.visitKey`) |
 | `W.palette` | the realm's look (S-027, `js/realms/palettes.js`, `art-audio.md#palettes`): `PALETTES[R.palette]`. Home's is the shipped values themselves (`TUNE.atmo.fog`, `sky-home.js` `KEYS` / `CLOUD` / `WATER`, the 7 splat keys), so home is unchanged. Consumers: `atmo.js` fog per region (`fogOf`: the palette's row, else `TUNE.atmo.fog`'s), `Sky.onWorld` (sky rows from `skyFrom(KEYS, palette.sky)`, cloud tints from `cloudFrom`, the far sea, `skyFixed`), `terrain.js` (the 7 layer keys and the cliff, each falling back to home's slot texture while its art is missing; the water colours) |
 | `W.genMs`, `W.genT` | generation time and its per-stage laps (home: one lap per pass, `postReach` included; a `RealmWorld`: `terrain`, `regions`, `places`, `reach`, `splat`, `post`) |
@@ -555,7 +559,7 @@ look and sound (9a.7, S-027 / S-028); its saves, conditions, bundles and chapter
 the Great Tree, the shop and the plaza paving (`js/scatter.js`, `js/terrain.js`), `rebuildWorldState` builds no seeds,
 vines or villagers without a pedestal, tree, arena or `npcSpots` (`js/game.js`), wp9-world skips the crown, landmarks,
 plaza dressing and waymarkers it has no anchors for (`js/world-mod.js`), the minimap and compass drop the tree, altar and arena marks
-(`js/hud/nav.js`), `act1` does nothing outside home (`js/act1-mod.js`), and dizzy wakes Pip at the realm's arrive spawn
+(`js/hud/nav.js`), `act1` does nothing outside home (`js/act1-mod.js`), and dizzy wakes Pip at the land's last bench (9a.9), else the realm's arrive spawn
 (`wakeSpot`, `js/combat.js`). A new reader of a home anchor must do the same; the `realm` suite's "no module errors"
 gate catches one that does not.
 
@@ -645,7 +649,7 @@ The steps (`systems.md#realm-swap`):
 8. Pip placed at the spawn on walkable ground (`walkableNear`, ≤ 6 m), facing it (Continue: his saved spot when it is
    walkable and outside an arena); save again, now in the new realm.
 9. Fade in 0.35 s; the arrival card (home: its region card; another realm: its name); `EV.REALM { id, prev, spawn,
-   how }` (`how`: `debug`, `boot`, `continue`, `portal`, `door`, `skyride`).
+   how }` (`how`: `debug`, `boot`, `continue`, `portal`, `door`, `skyride`, `bench`).
 
 `realms.last = { id, prev, ms, genMs, buildMs, worldMs, warmMs }`: `ms` the swap's own work (steps 3-8, not the fades
 or the card's frame), `buildMs` the build, `setWorld` and warm-up (`worldMs`, `warmMs` its parts); logged under
@@ -736,6 +740,34 @@ music and ambience are its own `tracks` and `beds` (9a.2), so a new land changes
 - **To add a realm's look and sound**: its `PALETTES` row (the bible's palette table, in its own form), `palette:` on
   its `REALMS` entry, its texture keys in the manifest tagged `realm: '<id>'` (§14.1, its bundle), its `tracks` /
   `beds`, then `bun test tests/palettes.test.js tests/audio.test.js` and the `realm` suite (fog applied, budgets).
+
+**9a.9 Benches, fast travel and the chart** (S-080; bible `systems.md#benches`, `#travel`, `#chart`). A land lists its
+benches in `W.waystones` (9a.1). Module `travel` gives each a `W.interact` record of kind `bench` (`Sit · Bench`) and, until
+its record has `prop: true`, a plain stone seat with `kit_bench`'s size and collider. Today only the sandbox has two.
+- **Sitting** (`game.travel.sit(b)`): a 0.22 s fade each way, `player.sit` on the seat, the first-person eye 0.3 m lower,
+  third person looking back at him from in front. `rest(b)`: full hearts, `S.travel['bench:<realm>:b<n>'] = true`, outside home
+  the flag `wake:<realm> = n`, a save, `EV.BENCH { id, realm, first }` (S-082a's inlay fill listens for `first`), the toast.
+  Then the seated card (`ui.benchCard`, `ui.menu === 'bench'`: the world waits). However it closes, the next step gets him up: a
+  0.35 s glide to `benchFront(W, b)`, 1.2 m ahead. A save meanwhile stores that spot (`saveData`).
+- **`travelMenu(S, realm, W)`** → `[{ id, label, x, z, facing }]`: the found benches, then `tree` (home) or `jetty` (a land
+  with that spawn). After `mainEnding` also `{ id, group: 'other', realm, spawn: 'bench_<n>', label }` for the found benches of
+  every other open land; their Worlds are not loaded, so a land puts its bench names in its `REALMS` entry (`benches: { b1:
+  'Jetty Bench' }`) and a spawn `bench_<n>` in front of each.
+- **`game.travel.go(row)`**: closes the card or the map, 1.0 s of drifting leaves (`ui.setLeaves`: the fade's own element),
+  Pip at the row's spot, a save; a row with `realm` is a realm swap (`how: 'bench'`). `travelBlock(game)` → why not, or null:
+  `indoors` (kinds outside `TRAVEL_KINDS`), `chased` (a fight, or the scene runner's `calm` fails), `air`, `busy`; its line is
+  `ui.travel.no.<why>`.
+- **Waking up** (`wakeSpot(W, S)`, `js/combat.js`): `wakeBench` first (never at home), then the arrival spawn.
+- With a bench at his back (`travel.behind()`) third person's `defaultPitch()` looks down over its slab (`BENCH_TP_PITCH`), or the
+  camera would sit in the stone.
+- **The chart** (`js/chart.js`): `CHART_NODES` in the painting's 1600 × 1000 units; `chartView(S, REALMS)` → `{ mode: 'sketch' |
+  'chart', title, caption, nodes: [{ …, state: 'home' | 'open' | 'fog' }] }`. A land is fog while its realm is missing, `hidden`
+  (`hiddenTill` as portals read it) or its `REALMS` entry's `open` condition fails. `chartKnown(S)` (`flag:jettyOpen` or the
+  item): before it there is no World tab. `setLandProgress(fn)`: `(S, id) → 0..1 | null`, the ring round a visited land;
+  `js/ui.js` counts home from `completion`, S-074's `completionV2` takes over with one call. `ChartCard` (`js/hud/chart-card.js`)
+  is the view on any canvas: `open({ S, realms, here })`, `move`, `pick`, `click`, `onPick(node)`.
+- **To give a land benches**: its finds pass fills `W.waystones` (ids `b1`…, each with 1.2 m of walkable ground ahead) and the
+  spawns `bench_<n>`; its `REALMS` entry gets `benches`. Nothing else: sitting, the card, the map and the wake spot follow.
 
 ## 9b. Dungeons and interiors (`js/realms/dungeon-compile.js`, `recipes/dungeon.js`, `recipes/interior.js`, `dungeons/*.js`, `interiors/*.js`; `js/dungeon-mod.js`, `js/dungeon-puzzle.js`, `js/props-interior.js`) — bible: `docs/roadmap/bible/dungeons.md#format`, `atlas-home.md#interiors`
 
@@ -2003,12 +2035,12 @@ each only on change; its CPU time is kept in `ui.frameMs` (budget p95 ≤ 0.3 ms
 | key tokens (`hud/keys.js`) | `fmtKeys(text, { html, device })` turns `{move} {look} {attack} {jump} {dash} {sprint} {interact} {potion} {view} {shoulder} {lock} {map} {tool} {journal} {pause} {zoom}` (aliases `{roll} {lockon} {use} {swing} {hop} {camera}`) into the device's glyphs; a control the device lacks becomes empty (`hasKeys`). Every on-screen text is formatted at display time |
 | hints | `EV.HINT { id, text, life }` → `ui.hint`: queued (≤ 4), one at a time in the coach slot, the same id not again within 60 s; in a boss fight only hints queued in it show (the others wait for its end); a phone in FP docks the pill at the top mid-fight |
 | feedback (`hud/feedback.js`) | crosshair ring on a target, coral petals with an enemy in reach, hit ticks and kill star; damage petals toward the source of `EV.HURT`; threat chevrons for `EV.TELEGRAPH` sources off the screen (behind the eye or past 0.95 of the half-width) and a "look up" caret; enemy heart pips (locked, aimed, last hit; ≤ 3); the lock reticle (an edge reticle with an arrow when off screen); speed lines from `view.speedFx` |
-| navigation (`hud/nav.js`) | `objective(W, S, pl)`, `navMarkers(W, S, out, obj)`, `Compass`, `Minimap` (heading-up or north-up), `MapCard` (a click places `S.waypoint`). Markers come from `W.landmarks`, `W.arenas`, `W.shop`, `W.pedestal` (while a seed is carried the altar is the objective); while the straight line to the next arena crosses the river, the objective is that arena's bridge (`via-<id>`: its near mouth, then its far mouth) |
+| navigation (`hud/nav.js`) | `objective(W, S, pl)`, `navMarkers(W, S, out, obj)`, `Compass`, `Minimap` (heading-up or north-up), `MapCard` (a click places `S.waypoint`; S-080: on a found bench it chooses it: `sel`, `onSelect`, `onTravel`). Markers come from `W.landmarks`, `W.arenas`, `W.shop`, `W.pedestal` (while a seed is carried the altar is the objective); while the straight line to the next arena crosses the river, the objective is that arena's bridge (`via-<id>`: its near mouth, then its far mouth) |
 | notices (`hud/notify.js`) | `Feed` (pickup feed), `Notices` (region card and boss lower-third, never together), `Coach` (first-run coach marks: look 45°, walk 4 m, then swing, hop or roll; all three count from the start, done steps are skipped), `KeyHints`, `hudMem` (`starseed-isle-hud-v1`) |
 | journal (`hud/journal.js`, S-037a; `hud/journal-items.js`, S-037b) | Hoot's Field Notes: `Journal` (the frame: tab strip, list and detail pages, Hoot's margin note `hoot.margin.<tab>.<act>`, key hints; the `ui_journal_cover` painting as the card's background once loaded, else the CSS spread), `registerTab({ id, order, label, icon, glyph, render, select, pick?, input? })` (a tab whose `render` gives null is hidden; `TAB_ORDER`; `icon` an `icons_journal` cell with `glyph` as its fallback; `pick` runs on a click or `{ok}` on a row), the Quests tab (`quests.js journalQuests`: Main, Side with errands, Activities, Done; Track sets the `track` flag; Show on map → `ui.setWaypoint`), the Items tab (`items.js journalItems`: Tools as 10 slots, Key items, Consumables, Upgrades, Keepsakes worn; picking an owned equippable tool → `items.equip` and the HUD slot). `ui.openJournal(tab, from)` with `from` `'play'\|'pause'\|'map'`; closing returns there. The Lore tab (`hud/journal-lore.js`, S-038a) and Ask the Tree (S-038b): §15f |
 | menus (`hud/menus.js`) | `Nav`, `MenuList`, `SettingsCard` (tabs View / Controls / Sound / Comfort from `SCHEMA` + `META`; the device's group first; keyboard + mouse rows hidden on a touch-only screen), `ControlsCard`, `kbmRowsHidden()` |
 | boss UI | `ui.showBossCard(name, title, on, delay)` (a lower-third; in TP it moves to the right when Pip stands in the left half; the boss intro shows it on its own clock, which holds under the pause), `ui.bossBar(boss)` (under the compass; enraged border; "Now!" while `boss.opening`) |
-| other | `ui.layout()` (`lay`: `'desk'\|'land'\|'port'`, scale unit `u`), `fitTop`, `toast`, `selfFloater`, `floater`, `collected`, `say`, `showBanner`, `openPause` (Resume, Settings, Controls, Map, Field Notes, Chat log, Save & Quit), `openLockPause`, `openSettings`, `openControls`, `openMap` (its header's Map · Field Notes strip; `{tabNext}` opens the journal), `setWaypoint(x, z)`, `openJournal`, `openLog`, `setVeil`, `setCrosshair`, `setFade`, `setDizzy`, `beatPhase()`; `ui.menu` ∈ `'pause'\|'settings'\|'controls'\|'map'\|'log'\|'journal'\|'ending'` |
+| other | `ui.layout()` (`lay`: `'desk'\|'land'\|'port'`, scale unit `u`), `fitTop`, `toast`, `selfFloater`, `floater`, `collected`, `say`, `showBanner`, `openPause` (Resume, Settings, Controls, Map, Field Notes, Chat log, Save & Quit), `openLockPause`, `openSettings`, `openControls`, `openMap(pos, yaw, S, tab)` (its header's strip Map · Field Notes, from `chartKnown` on World · This land · Field Notes; `setMapTab('world' \| 'land' \| 'journal')`: `{tabPrev}` / `{tabNext}`, Q / E between the two maps, a click or a tap; `mapBar`: the chosen bench and Travel, §9a.9), `setWaypoint(x, z)`, `openJournal`, `openLog`, `setVeil`, `setCrosshair`, `setFade`, `setDizzy`, `beatPhase()`; `ui.menu` ∈ `'pause'\|'settings'\|'controls'\|'map'\|'log'\|'journal'\|'bench'\|'ending'` |
 
 A missing sprite hides itself, except the hearts, which switch to drawn SVG hearts.
 
@@ -2302,6 +2334,7 @@ Namespaces added by modules:
 | `G.debug.portals` | `list()` → `[{ id, how, x, z, to, needs, back, state, forced }]` of the active realm's portals; `force(id, to?)`, `unforce(id?)`, `showHidden(on)` (S-026, module `portals`, §9a.6) |
 | `G.debug.quest` | `list()` → `[{ id, n, step, done }]`; `set(id, step)` a data quest's step (an integer, `'done'`, or null to clear) → the step, or `false` for an unknown or adapter quest; `advance(ev)` → the `QUEST` results of an event (an `EV` key name or `{ type, ... }`) (S-036, module `quests`, §15e) |
 | `G.debug.sled` | `start()` (on the tray at the top, from anywhere on home once the activity is open), `stop()`, `state()` → `{ phase, s, d, v, speed, t, boost, next, hits, missed, ms }` or null, `course()` (S-158a, module `sled`) |
+| `G.debug.travel` | `list()` → `[{ id, label, found, front }]` of the active realm's benches; `sit(id)`, `stand()`, `go(id)` (a row of `travelMenu`; `false` when refused); `state()` → `{ seat, going, low, block }` (S-080, module `travel`, §9a.9) |
 
 ## 18. In-page tests (`js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js`, `realm.js`, `tools.js`)
 
@@ -2317,6 +2350,11 @@ hidden before the ending, the careful bot against the recorded par, missed gates
 every way a ride can end, through a house door (S-054) and back out to the one run, critters in the way, full lock into the trees, a ride along each edge of the snow, a last heart lost under the fade,
 quitting before a tier's beats, Motion comfort, the tray's pixels in first person, the board and the draw calls.
 
+The `travel` suite (S-080, `js/debug/tests/travel.js`; its own CI entry) plays the benches in the sandbox with real inputs: sitting
+in both cameras, what it saves, every way up, the card, a trip and its leaves, a Continue off the seat, waking up at the last
+bench, the map card's bench by click, pad and keyboard, the refusals, the tabs and the chart. `travel-layout` (heavy) audits the
+seated card, the chosen bench and the chart at the viewport it is run at: CI adds 1920x1080 and 390x844.
+
 The `dungeons` suite's S-056a tests play the root door and Pip's Nook on the `act1-bloomed` fixture: nothing drawn, offered
 or solid at the anchor before `wennaAwake`; in and back out in under 100 ms with it; the bed, the stair's lid, the Keepsake
 Hollow's door (its line while shut), the minimap, Continue in the room, and both cameras all over it, the sconces included. S-056b's look at
@@ -2328,7 +2366,7 @@ a wave, the trench hop early and late, and the stair both ways; its map, solver 
 CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`; the
 matrix entries: `smoke look feel-basic save-migrate wp1 wp2 wp3` then, in a fresh page, `wp8 wp9 act1`; `wp4`-`wp7`;
 `story bosses species journal journal-layout`, with `journal-layout` once more at `INPAGE_VIEWPORT=390x844` and
-`INPAGE_QUERY='noassets=all'`; `realm:1/4` to `realm:4/4`; `tools dungeons:1/2`; `dungeons:2/2`; `act-home`); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
+`INPAGE_QUERY='noassets=all'`; `realm:1/4` to `realm:4/4`; `tools dungeons:1/2`; `dungeons:2/2`; `act-home`; `travel`, with `travel-layout` at 1920x1080 and 390x844); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
 tables, save schema, the settings store, the dynamic-resolution controller against simulated displays, the service-worker
 registration and the PWA build checks), `tests/smoke.mjs` (headless Chromium with software WebGL: New Game, then Continue a valid, a
 corrupt and a newer-version save, each load with stored settings: valid, wrong-typed, unreadable; no service worker;

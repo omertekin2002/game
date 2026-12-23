@@ -9,6 +9,8 @@
 // A lands on the ground or, floating, on B.
 // S-054: the house front whose door leads into the test cottage (SANDBOX.house, .cottage): placed after every draw but the
 // decoration's, which skips its footprint (the draws themselves are unchanged). Not in the 'gap' layout.
+// S-080: two Lamplighter benches (W.waystones, js/travel.js), 1.8 m in from the step's (∓20, 0), where two rocks of the ring
+// stand. A record is no prop, collider or interactable: the frozen print is unchanged. Not in the 'gap' layout.
 import { RealmWorld, RECIPES } from '../world-realm.js';
 import { lerp, smoothstep, TAU } from '../../util.js';
 
@@ -23,6 +25,10 @@ export const SANDBOX = {
   // the test cottage. `door: true`: the portal is a door (js/portals.js); its back spawn 1.5 m out
   house: { x: 10.8, z: 0, rot: -Math.PI / 2, w: 4, d: 1.6, h: 3 },
   cottage: { id: 'sandbox:cottage', x: 10, z: 0, r: 1.2, facing: -Math.PI / 2, to: { realm: 'sandbox_cottage', spawn: 'entry' }, how: 'use', verb: 'Enter', name: 'A Test Cottage', back: 'cottage', door: true, debug: true },
+  benches: [
+    { id: 'b1', name: 'West Bench', region: 'sandbox', x: -18.2, z: 0, facing: Math.PI / 2 },
+    { id: 'b2', name: 'East Bench', region: 'sandbox', x: 18.2, z: 0, facing: -Math.PI / 2 },
+  ],
   grass: { n: 300, r: 28, s: [0.8, 1.5] },      // scales: the home scatter's grass and flower ranges
   flowers: { n: 40, r: 24, s: [0.7, 1.15] },
 };
@@ -95,6 +101,7 @@ export class SandboxWorld extends RealmWorld {
     this.portals.push({ ...C.portal, to: { ...C.portal.to }, needs: null, locked: null, bundle: 'home' });
     this.spawns.cottage = { x: C.cottage.x - 1.5, z: C.cottage.z, facing: C.cottage.facing, name: 'cottage door' };
     this.portals.push({ ...C.cottage, to: { ...C.cottage.to }, needs: null, locked: null, bundle: C.cottage.to.realm });
+    this.waystones = C.benches.map((b) => ({ ...b }));
     // a ring of rocks, one every 30°
     for (let k = 0; k < C.rocks.n; k++) {
       const a = (k / C.rocks.n) * TAU + R.range(-C.rocks.jitter, C.rocks.jitter), s = R.range(C.rocks.s[0], C.rocks.s[1]);
