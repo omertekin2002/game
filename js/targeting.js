@@ -51,9 +51,10 @@ const LOCKS = { lock: ['Door', 'Locked door'], bigdoor: ['Big door', 'Big door']
 const LETTER_LISTS = ['bottles', 'logs'];
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Vector3(), _ce = new THREE.Vector3(), _se = new THREE.Vector3(), _hb = {}, _probe = {};
 /** signs are read (from the viewer's side), chests opened and Lamp Logs read (from Pip's side) from the front hemisphere only: a chest's
- *  lid hinges at its back, so opened from behind it swings up into the FP eye and hides the reward */
+ *  lid hinges at its back, so opened from behind it swings up into the FP eye and hides the reward. A record may say where its front is
+ *  (`front`, a bearing; from Pip's side and the viewer's both): a Hollow door's hood is blank bark on its other sides (S-073) */
 function frontOk(c, x, z) {
-  const r = c.kind === 'sign' ? (c.o.prop ? c.o.prop.rot || 0 : c.o.rot ?? null) : c.kind === 'chest' ? c.o.chest.rot : c.kind === 'log' ? c.o.rot : null;
+  const r = c.o.front != null ? c.o.front : c.kind === 'sign' ? (c.o.prop ? c.o.prop.rot || 0 : c.o.rot ?? null) : c.kind === 'chest' ? c.o.chest.rot : c.kind === 'log' ? c.o.rot : null;
   if (r == null) return true;
   return (x - c.px) * Math.sin(r) + (z - c.pz) * Math.cos(r) >= 0;
 }
@@ -207,7 +208,8 @@ export const TargetingMixin = {
     const pl = this.player;
     const qx = c.px - pl.pos.x, qz = c.pz - pl.pos.z, xz = Math.sqrt(qx * qx + qz * qz);
     if (xz > c.range + TC.rangeAdd + (keep ? TC.keepDist : 0)) return null;
-    if (c.kind === 'chest' || c.kind === 'log' ? !frontOk(c, pl.pos.x, pl.pos.z) : !frontOk(c, o.x, o.z)) return null;
+    const own = c.kind === 'chest' || c.kind === 'log';
+    if ((own || c.o.front != null) && !frontOk(c, pl.pos.x, pl.pos.z) || !own && !frontOk(c, o.x, o.z)) return null;
     const dx = c.px - o.x, dy = c.py - o.y, dz = c.pz - o.z, dist = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-3;
     const ang = Math.acos(clamp((dx * d.x + dy * d.y + dz * d.z) / dist, -1, 1));
     const touch = this.input && this.input.lastDevice === 'touch' ? TC.touchTol : 1;

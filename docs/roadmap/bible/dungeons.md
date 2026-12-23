@@ -4556,6 +4556,9 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
     would be cut off on the far side) and the blocks where the solution leaves them. He may still push them about; it is never saved.
     The Dimlings rise once a visit (R5) until the Hollow is solved, then no more. A Hollow writes no `rooms`; its map card shows its room at once.
     The bible's "kept in `S.dungeons` until solved" covers the lanterns and the bridge of H01 as well as blocks.
+    A Hollow's gold veins stay lit while their lantern burns or their plate is held, and a light lies over the raised bridge (its deck and the buds
+    at its ends): the 0.6 s of a dungeon's vein passed behind Pip's back, who faces a side wall or the stone, and from `@` a bridge that was up
+    looked like one that was not (R7). Its map card has no legend: it has no locked door, boss or chest.
 54. **The prize** (2026-12-23, S-073) is there from the start. A soft light of its own (pink for a petal, pale blue for gems) lies over it, and
     the dark of the room dims that light only in part: from `@`, 16 m away in a fog that closes at 14, it is the one thing to go for (R7). Pip walks up to
     it (its tile is solid: within 1.3 m of its middle). Petal keys are `<realm>:p<n>` by the map's reading order.

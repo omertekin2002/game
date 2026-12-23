@@ -671,14 +671,14 @@ export class UI {
     this.showOverlay(this.mapEl, true);
     const g = G.game, v = G.view, garden = this.W.realm === 'cloudbell', dng = this.W.dungeon || null;
     // S-052b: a dungeon's card is titled with its name (dungeons.md R8), its legend the rooms' colours; a house's
-    // (S-054: one to three rooms, never a boss) has none
+    // (S-054: one to three rooms, never a boss) and a Hollow's (S-073: one room, nothing locked) have none
     $('.mhead h2', this.mapEl).textContent = dng ? dng.name || (this.W.R && this.W.R.name) || this.W.realm : garden ? this.W.R.name : 'Starseed Isle';
     this.obj = objective(this.W, S, pl, g && g.npcs);
     navMarkers(this.W, S, this.markers, this.obj);
     this.mapCard.open({ mapImg: dng ? null : this.mapImg, labels: garden || dng ? [] : this.regionLabels, W: this.W, S, pl: { x: pl.x, z: pl.z }, facing: g ? g.player.facing : facing, viewYaw: facing, halfFov: v ? (v.fovH * Math.PI) / 360 : 0.8, list: this.markers.slice(), obj: this.obj });
     const L = [['icon_tree', '✿', 'Great Tree'], ['icon_woods', '!', 'Guardian'], ['icon_shop', '$', 'Miso\'s shop'], ['icon_chest', '▣', 'Chest found'], ['icon_waypoint', '★', 'Your marker']];
     const swatch = (col, n) => `<span><i class="lsw" style="background:${col}"></i>${esc(text(n))}</span>`;
-    $('.legend', this.mapEl).innerHTML = dng ? this.W.R && this.W.R.kind === 'interior' ? '' : [swatch('#f3e6c4', 'ui.map.dungeon.room'), swatch('#c9a24a', 'ui.map.dungeon.locked'), swatch('#c2563f', 'ui.map.dungeon.boss'), `<span><i class="lsw star">★</i>${esc(text('ui.map.dungeon.treasure'))}</span>`].join('')
+    $('.legend', this.mapEl).innerHTML = dng ? this.W.R && ['interior', 'hollow'].includes(this.W.R.kind) ? '' : [swatch('#f3e6c4', 'ui.map.dungeon.room'), swatch('#c9a24a', 'ui.map.dungeon.locked'), swatch('#c2563f', 'ui.map.dungeon.boss'), `<span><i class="lsw star">★</i>${esc(text('ui.map.dungeon.treasure'))}</span>`].join('')
       : garden ? esc(this.obj.text) : L.map(([k, f, n]) => `<span>${iconHtml(k, f, 'lico')}${esc(n)}</span>`).join('');
     $('.mtrack', this.mapEl).innerHTML = garden || dng ? '' : trackerHtml(this.W, S);
     const dev = deviceKind();

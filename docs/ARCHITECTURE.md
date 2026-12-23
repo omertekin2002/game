@@ -681,7 +681,8 @@ A `use` portal is a targeting candidate of kind `portal` (`js/targeting.js`): on
 0.01 m: the well, a door) takes that interactable's place, aim point and reach; one on nothing (the lighthouse door, the
 root-gate) is aimed like a door (or `aim` m up: a stair in the floor) with reach `TUNE.combat.portalRange` (1.6 m). Pinch's chalk marks are on
 the lighthouse door over its portal's aim (`aim: 1`): of the two the one nearer the crosshair answers, by angle and in the third-person fallback alike
-(`findTarget`; the one held for `markDeg` 0.5° more). Its prompt is `verb · name` (`Enter ·
+(`findTarget`; the one held for `markDeg` 0.5° more). A portal, or any interactable, with a `front` (a bearing) is offered only while Pip and the
+camera are both on that side of it (a Hollow's door, §9b.11). Its prompt is `verb · name` (`Enter ·
 Puddle's Grotto`). Use (`game.usePortal`, `js/interact.js`) on an open one sets `realms.lastPortal` and calls
 `realms.enter(to.realm, to.spawn, 'portal')`. A `walk` / `climb` portal is checked each fixed step
 (`RealmManager.stepPortals`, module `portals` `afterStep`): Pip grounded inside `r`, the portal open, at least
@@ -1174,11 +1175,17 @@ with a row in `DUNGEON_DATA`; the `REALMS` entry has `kind: 'hollow'`, `size: 48
   of the puzzle may be read from the save any more: `dstate` (`js/dungeon-puzzle.js`) answers with the state the Hollow rests in instead, kept in memory only: as
   it stands with every bridge open for this visit, and `restOf(compiled)` on the next ones: lanterns lit, bridges up, blocks and switches where `solution` leaves
   them. What Pip still moves there is not saved. No wave starts in it, and Ask the Tree has nothing to say of it.
-- **No name card, no rooms in the save**: a toast has its name each time he comes in, and the map card draws its room at once. No map, Chime Stone, keys or chests.
+- **The light tells of the bridge** (R7; `js/dungeon-mod.js` `buildVeins`, `bridgeLight`). In a dungeon a vein shows for 0.6 s; in a Hollow it stays while its lantern is
+  lit or its plate is down, and one more lies over each bridge as far as that has risen: the buds at the near bank, a line down the deck, the far buds. Their fog
+  stops at `VEIN_FOG`, so a raised bridge and a lowered one differ from the way in and from wherever Pip did the last thing. Nothing of it is saved.
+- **No name card, no rooms in the save**: a toast has its name each time he comes in, and the map card draws its room at once, without a legend. No map, Chime Stone,
+  keys or chests.
 - `hints` is one pair, `ht.<realm>.n` / `.a`, with no `until`.
 - **Its door on home** is a row of `HOLLOW_DOORS` and a record of `W.hollowDoors` (§9.2). Module `hollow` draws it once Pip has the Lantern. With `game.lantern.on` its Spiral
   glows within 6 m (`cairnHum` once an approach); within 3 m the panel sinks in 0.8 s and, down, sets `gate:<door id>` and saves; the portal needs that flag.
-  Shut, a `look` record answers Use. On the back of the open doorway the Spiral is gold once the Hollow is solved, and the map card draws one at the door
+  Shut, a `look` record answers Use. Both records carry `front`, the bearing the panel looks: `js/targeting.js` offers a record with one only from before it
+  (the hood is blank bark on its other sides). The third-person camera goes through the door (its collider's `camTop` is the ground), which dithers away while it
+  stands between the camera and Pip (`inWay`, `hide`: the near fade of its own materials), as it does each time he comes out. On the back of the open doorway the Spiral is gold once the Hollow is solved, and the map card draws one at the door
   (`MapCard.spirals`). `kit_spiral` in the billboards takes the drawn Spiral's place by itself. An isle's Hollow door is S-082b's `kit_hollow_door`.
 
 **To add one**: the six steps of 9b.10, then its prize in the petals' table (S-072) or the gem ledger, its door, and `needsOnEntry` with every tool its puzzle takes.
@@ -1880,7 +1887,7 @@ needs no code change.
 **14.2 Rendering core and performance** — detail: [WP7](wp/WP7.md).
 
 - Materials (`toon.js`): `toonMat(o)` (toon ramp; options `nearFade` (default on: fragments nearer than 0.32 m dither out,
-  gone at 0.10 m; `false` for the viewmodel), `instFade: [a, b]` (instances shrink by camera distance), `lod` + `lodBand`
+  gone at 0.10 m; `false` for the viewmodel; `[a, b]` a band of its own, which `userData.nearFade` moves), `instFade: [a, b]` (instances shrink by camera distance), `lod` + `lodBand`
   (Bayer crossfade between full model and proxy), `cut` (canopy cutaway)); `outlineMat(o)` (inverted-hull ink in pixels
   at 1080p, never thinner near the eye than the world-space width, capped at 8 px, faded per kind's far band; options
   `px, w, far, lodBand, lod, instFade, cut`); `sharedOutline(kind)`, `radialProfile`, `setHullProfile` (an instanced hull is
@@ -1903,7 +1910,8 @@ needs no code change.
 - Generic object culler: any `Object3D` with `userData.cull = { dist, fade }` is hidden beyond `dist` (`Infinity` =
   never), shrinking over the last `fade` metres; objects whose bounds reach > 6 m from their origin are measured by
   their nearest point and only hidden. Direct children of `scenery.root` without a tag are classified by size. The culler
-  never writes the owner's `visible` flag. World-space meshes built at the world origin (edge stones, waymarkers, signs,
+  never writes the owner's `visible` flag, and the warm-up's forced draw (`drawSet`, `userData.warm`) puts back the owner's own value, also of an object
+  the culler is hiding then. World-space meshes built at the world origin (edge stones, waymarkers, signs,
   window cards, bunting) are tagged `Infinity` and culled by `wp9-world`'s own `spanCull` instead.
 - Lights: point and spot lights are visible only at night (`sky.night ≥ 0.02`, with hysteresis) unless they carry
   `userData.alwaysOn`; both light sets are compiled at boot. The whole pool also stays on while `sky.lightHeld` (S-057):

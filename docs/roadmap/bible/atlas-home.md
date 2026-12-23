@@ -1644,3 +1644,5 @@ CANON left these open; this file decides them. Writers of the other bible files 
     nearest clearing to each anchor, on any seed. The flag is `gate:home:hollow1` / `2` (the gates' family), saved as the panel comes to rest.
     Shut, the panel answers `Look · Spiral panel` with a line about lantern light: by day the Lantern does not raise itself, and
     nothing else tells the player to. A solved Hollow's gold is on the back of the open doorway, since the panel itself is down in the stump.
+    Both prompts are offered from before the panel only: the hood is blank bark on its other sides. In third person the camera goes through the hood,
+    which fades out while it stands between the camera and Pip, since `hollow_1` / `hollow_2` put him 1.5 m before it with the camera behind it.

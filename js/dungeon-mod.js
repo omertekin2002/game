@@ -64,6 +64,8 @@
 // - S-073, Hollows (`kind: 'hollow'`; their prize and their name are js/hollow-mod.js's):
 //   - a `live` bridge follows its condition both ways: down again (creak) as its plate comes up, and then a pit at once. Its plate
 //     sends the vein. Its deck is never the last safe tile of R4.
+//   - in a Hollow the veins stay while what sent them holds, and one more runs over the bridge, with the buds at its ends, as far as that has
+//     risen: whoever turns round, or looks from the way in, sees whether it is up (R7).
 //   - a Hollow has no name card and no rooms in the save. A solved one (S.collect.hollow) starts no wave and rests as its solution
 //     leaves it: js/dungeon-puzzle.js dstate, restOf; settle (game.settleHollow) is the moment the prize is taken.
 // - G.debug.dungeon: info(), fall() (drop Pip into the nearest pit tile), roomDark(v) (force the darkness at once; null:
@@ -115,9 +117,28 @@ const VINE_RATE = 4;
 const SWITCH_CD = 0.5, SLIDE_T = 0.3, BLOCK_FADE = 0.3, LEVER_T = 0.3, VEIN_T = 0.6, LEVER_SWING = -0.9;
 /** S-060: a hidden bridge's rise (s) */
 const BRIDGE_T = 1.0;
+/** S-073: how much of a Hollow's veins its dark may take (js/sky.js FOG_CAP) */
+const VEIN_FOG = '0.250';
 const BLOCK_H = 1.9, STONE_DUST = 0xcfc6b8;
 /** S-075b: a stair's fade (s, each way), its treads heard and the time between them */
 const CLIMB = 0.35, TREADS = 4, TREAD_T = 0.16;
+/** S-073: a light over a hidden bridge, from its planks (layoutDungeon's bridge_root, in the order they rise) and the root ends on its banks
+ *  (bridge_stub): the buds at the near bank's ends, a line down the middle of the deck, the buds of the far bank, in that order in one
+ *  geometry, so a growing draw range lights them one after the other. (Its edges are out of sight behind the root ends from the way in) */
+function bridgeLight(planks, stubs) {
+  const b = new GB(), N = 4, o = { glow: 0.45, outline: false }, line = [];
+  planks.forEach((p, i) => {
+    const s = Math.sin(p.rot || 0), c = Math.cos(p.rot || 0), a = planks[i - 1] || p, z = planks[i + 1] || p, dir = (z.x - a.x) * s + (z.z - a.z) * c < 0 ? -1 : 1;
+    const at = (k) => { const l = dir * (2 * k / N - 1) * (TILE / 2); return [p.x + l * s, p.y + 0.06, p.z + l * c]; };
+    for (let k = 0; k < N; k++) line.push([at(k), at(k + 1)]);
+  });
+  const far = (q) => Math.hypot(q.x - line[0][0][0], q.z - line[0][0][2]), [near, ...rest] = [...stubs].sort((p, q) => far(p) - far(q));
+  const buds = (q) => { const s = Math.sin(q.rot), c = Math.cos(q.rot); for (const x of [-0.6, 0.6]) b.ico(0.11, KIT.lit, { x: q.x + x * c + 0.28 * s, y: q.y + 0.32, z: q.z - x * s + 0.28 * c, ...o }); };
+  if (near) buds(near);
+  for (const pts of line) b.tube(pts, 0.05, KIT.lit, { tseg: 1, rs: 5, ...o });
+  rest.forEach(buds);
+  return b.build().geo;
+}
 /** the id of the room block b stands in now */
 const roomOfBlock = (W, b) => { const r = W.dungeon.tiles.room[b.t]; return r >= 0 ? W.dungeon.rooms[r].id : b.e.room; };
 /** realm:species already warmed this page (warmWaves) */
@@ -583,17 +604,25 @@ export default {
         runs.push([q, b.e.id, q.e, ends.reduce((a, p) => (far(p) < far(a) ? p : a))]);
       }
     }
-    for (const [sw, id, from, m] of runs) {
-      const dx = m.x - from.x, dz = m.z - from.z, n = Math.max(2, Math.ceil(Math.hypot(dx, dz) / 0.5)), pts = [];
-      for (let i = 0; i <= n; i++) { const x = from.x + (dx * i) / n, z = from.z + (dz * i) / n; pts.push([x, (W.hazard(x, z) ? W.rimY(x, z) : W.hAt(x, z)) + 0.03, z]); }   // (over a trench it leaps from rim to rim)
-      const mat = v.veinMat || (v.veinMat = toonMat({ glow: true, nightGlow: false, glowBase: 1 }));
-      const mesh = new THREE.Mesh(new GB().tube(pts, 0.045, KIT.crystalOn, { tseg: n * 2, rs: 5, glow: 0.45, outline: false }).build().geo, mat);
+    // S-073: in a Hollow a vein stays while its lantern is lit (its plate is down), and each bridge has one more, over its deck, as far as
+    // it has risen (`b`): whoever turns round, or stands at the way in, sees whether it is up. The dark hardly dims either
+    const stays = c.kind === 'hollow', mat = v.veinMat || (v.veinMat = toonMat({ glow: true, nightGlow: false, glowBase: 1 }));
+    if (stays) mat.defines = { ...mat.defines, FOG_CAP: VEIN_FOG };
+    const vein = (sw, id, geo, more) => {
+      const mesh = new THREE.Mesh(geo, mat);
       mesh.name = 'dungeonVein';
       mesh.visible = false;
       mesh.userData.warm = true;               // drawn once by the swap's warm-up although hidden (as the vines)
       mesh.userData.cull = { dist: Infinity };   // built in world coordinates
       this.game.scene.add(mesh);
-      out.push({ sw, id, mesh, n: mesh.geometry.index ? mesh.geometry.index.count : mesh.geometry.attributes.position.count, t: 0 });
+      out.push({ sw, id, mesh, n: geo.index ? geo.index.count : geo.attributes.position.count, t: 0, stays, ...more });
+    };
+    const parts = (piece, b) => v.layout.filter((p) => p.piece === piece && p.id === b.e.id);
+    if (stays) for (const b of P.bridges) vein(null, b.e.id, bridgeLight(parts('bridge_root', b), parts('bridge_stub', b)), { b });
+    for (const [sw, id, from, m] of runs) {
+      const dx = m.x - from.x, dz = m.z - from.z, n = Math.max(2, Math.ceil(Math.hypot(dx, dz) / 0.5)), pts = [];
+      for (let i = 0; i <= n; i++) { const x = from.x + (dx * i) / n, z = from.z + (dz * i) / n; pts.push([x, (W.hazard(x, z) ? W.rimY(x, z) : W.hAt(x, z)) + 0.03, z]); }   // (over a trench it leaps from rim to rim)
+      vein(sw, id, new GB().tube(pts, 0.045, stays ? KIT.lit : KIT.crystalOn, { tseg: n * 2, rs: 5, glow: 0.45, outline: false }).build().geo);
     }
     return out;
   },
@@ -718,10 +747,10 @@ export default {
       kit.pose(w.e.id, ['switch:on'], { s: on ? 1 : 0.001 });
     }
     if (this.view) for (const v of this.view.veins) {
-      v.mesh.visible = v.t > 0;
+      v.mesh.visible = v.b ? v.b.k > 0 : v.t > 0 || (v.stays && (v.sw.lit === true || v.sw.down === true));
       if (!v.mesh.visible) continue;
-      // it runs out to the lantern in the first half and stays for the rest
-      v.mesh.geometry.setDrawRange(0, Math.ceil((v.n / 3) * Math.min(1, (1 - v.t / VEIN_T) * 2)) * 3);
+      // it runs out to the lantern in the first half and stays for the rest (a bridge's: as far as that has risen)
+      v.mesh.geometry.setDrawRange(0, Math.ceil((v.n / 3) * (v.b ? v.b.k : Math.min(1, (1 - v.t / VEIN_T) * 2))) * 3);
       v.t = Math.max(0, v.t - dt);
     }
     for (const r of P.levers) {

@@ -1,12 +1,16 @@
 // The Hollows in the page (S-073; js/hollow-mod.js, js/realms/hollows/*.js, js/dungeon-mod.js bridges, settle): part of the `collect` suite
 // (js/debug/tests/collect.js; these alone: INPAGE_OPTS='{"only":"Hollows"}'). The `realm` suite has their budgets, fog and leaks.
 //   the panel         in the fairy ring's stump: not there without the Lantern; its line, its glow, open for good; left half open
+//   its front         the prompts are offered from before the panel only, not through the hood's sides or back
+//   made anew         home left for a land that is not its child, and back: every part of both doors is drawn
+//   the hood          out of a Hollow in third person it is not in the picture between the camera and Pip
 //   the Glow-Ring     from its ring on foot: the toast, the four lanterns by Use, the two shy lights, the bridge, the petal, the way back;
 //                     solved, it is gold outside and on the map, and rests inside
 //   the Moonring      the block leaned on, the live bridge up and down, the lever, the second petal, "Heart petal 2/6"
 //   left half-way     Save & Quit with two lanterns lit; dizzy; a block on its plate: what is kept, and what is not
 //   no way round      the pit is not crossed without its bridge, nor by a roll and a hop; a bridge that sinks under Pip
 //   a gem bag         the prize `*`: 60 gems, once
+//   the light         from the lit lantern (the plate) to the bridge and over it, for as long as the bridge stands: up and down differ from the way in
 //   dark, never black the entrances' luminance in both cameras, and no shader compiled inside
 import { SAVE_KEY } from '../../data.js';
 import { store } from '../../core.js';
@@ -14,7 +18,6 @@ import { EV } from '../../events.js';
 import { TILE, MARGIN } from '../../realms/dungeon-compile.js';
 import { shapeDist } from '../../world-collide.js';
 import { t as text } from '../../text/index.js';
-import { DOOR } from '../../hollow-mod.js';
 
 const H1 = 'hollow_home_1', H2 = 'hollow_home_2', NORTH = Math.PI, SOUTH = 0;
 const mod = (game, name) => game.modules.find((m) => m && m.name === name);
@@ -98,6 +101,33 @@ function luma(t) {
   for (let i = 0; i < d.length; i += 4) n += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
   return n / (64 * 36);
 }
+/** how much of the picture (0-1; `box`: [x0, y0, x1, y1] of it, 0-1 from the top left) is of a colour `is(r, g, b)` (0-255) holds for, as drawn now */
+function share(t, is, box = [0, 0, 1, 1]) {
+  const w = 320, h = 180, c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+  c.width = w; c.height = h;
+  t.frames(1, { draw: true });
+  x.drawImage(t.game.renderer.domElement, 0, 0, w, h);
+  const [x0, y0, x1, y1] = [box[0] * w, box[1] * h, box[2] * w, box[3] * h].map(Math.round), d = x.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+  let n = 0;
+  for (let i = 0; i < d.length; i += 4) if (is(d[i], d[i + 1], d[i + 2])) n++;
+  return n / (d.length / 4);
+}
+/** how much of the picture (0-1) door n's bark covers: drawn once in plain magenta */
+function barkShare(t, n) {
+  const g = mod(t.game, 'hollow').views[n].g, m = [];
+  g.traverse((o) => { if (o.material && o.material.userData.flash && !o.material.map && !m.includes(o.material)) m.push(o.material); });
+  const was = m.map((q) => [q.userData.flash.value, q.userData.flashColor.value.clone()]);
+  for (const q of m) { q.userData.flash.value = 1; q.userData.flashColor.value.setRGB(1, 0, 1); }
+  try { return share(t, (r, g, b) => r > 110 && b > 110 && g < 70); } finally { m.forEach((q, i) => { q.userData.flash.value = was[i][0]; q.userData.flashColor.value.copy(was[i][1]); }); }
+}
+/** where Pip's middle is across the picture, -1 (left edge) to 1, on a screen of this shape, once the camera has settled over the shoulder s */
+function across(t, s, w, h) {
+  const { game, view, settings } = t, p = game.player.pos;
+  settings.set('tpShoulder', s); view.onResize(w, h); view.snap(); t.frames(90);
+  const x = p.clone().setY(p.y + 0.5).project(game.camera).x;
+  settings.set('tpShoulder', 'right'); view.onResize(innerWidth, innerHeight); view.snap(); t.frames(1);
+  return +x.toFixed(2);
+}
 /** into Hollow n through its open door, by Use → its World */
 async function enter(t, n) {
   const { game, D } = t;
@@ -137,18 +167,20 @@ export const hollowTests = [
       const heard = [], A = t.G.audio, play = A.sfx;
       A.sfx = function (n, ...r) { heard.push(n); return play.call(this, n, ...r); };
       try {
-        before(t, 0, DOOR.glow + 0.4); D.lantern(true); t.frames(60);
+        before(t, 0, 6.3); D.lantern(true); t.frames(60);
         t.ok(st().glow < 0.01 && !heard.includes('cairnHum'), 'lit, a step too far away: dull', st());
-        before(t, 0, DOOR.glow - 0.3); t.frames(60);
+        before(t, 0, 5.8); t.frames(60);
         t.ok(st().glow > 0.95 && !st().open && st().k === 0, 'within 6 m the Spiral glows; the panel stays', st());
         t.eq(heard.filter((n) => n === 'cairnHum').length, 1, 'with one hum');
         D.lantern(false); t.frames(90);
         t.ok(st().glow < 0.05, 'the Lantern lowered: dull again', st());
-        before(t, 0, DOOR.open - 0.3); t.frames(60);
+        before(t, 0, 3.2); D.lantern(true); t.frames(60);
+        t.ok(!st().open && st().k === 0 && st().glow > 0.95, 'at 3.2 m it glows, and stays shut', st());
+        D.lantern(false); before(t, 0, 2.8); t.frames(60);
         t.ok(!st().open && st().k === 0, 'near, but with no light: shut');
         D.lantern(true); heard.length = 0;
         const n = until(t, () => st().open, 120);
-        t.near(n / 60, DOOR.t, 0.05, 'the panel is down after 0.8 s');
+        t.near(n / 60, 0.8, 0.05, 'within 3 m of the light the panel is down after 0.8 s');
         t.eq(heard.filter((x) => x === 'door_open').length, 1, 'heard once');
       } finally { A.sfx = play; }
       t.eq(store.get(SAVE_KEY).flags['gate:home:hollow1'], true, 'saved');
@@ -157,16 +189,102 @@ export const hollowTests = [
       t.ok(st().open && st().k === 1 && !st(1).open, 'open without a light from now on; the other ring\'s is not', [st(), st(1)]);
       // left half-way: nothing of it is in the save, and it is shut again
       const S = structuredClone(store.get(SAVE_KEY));
-      before(t, 1, DOOR.open - 0.2); D.lantern(true); t.frames(20);
+      before(t, 1, 2.8); D.lantern(true); t.frames(20);
       t.ok(st(1).k > 0.2 && st(1).k < 1 && !store.get(SAVE_KEY).flags['gate:home:hollow2'], 'the second panel on its way: not saved yet', st(1));
       D.loadSave(S); await settle(t); if (game.ui.dlg) t.dlgDone(); calm(t); D.lantern(false); t.frames(2);
       t.ok(st(1).k === 0 && !st(1).open && st().k === 1, 'that save read again: shut, and the first open', [st(), st(1)]);
-      before(t, 1, DOOR.open - 0.2); D.lantern(true);
+      before(t, 1, 2.8); D.lantern(true);
       t.ok(until(t, () => st(1).open, 120) >= 0, 'it opens the next time');
       // the third ring
       const plain = W.woodsGaps.clearings.find((c) => !W.hollowDoors.some((d) => Math.hypot(d.x - c.ring.x, d.z - c.ring.z) < 2)).ring;
       D.teleport(plain.x, plain.z + 1.6, NORTH, -0.2); D.lantern(true); t.frames(60);
       t.ok(label(game) == null && !game.world.hollowDoors.some((d) => Math.hypot(d.x - plain.x, d.z - plain.z) < 20), 'the third ring has none');
+    } finally { await done(t); }
+  }],
+
+  ['Hollows: the door answers from its front only: from twelve bearings round the stump, shut and open, in both cameras, no prompt through the hood\'s sides or back', async (t) => {
+    const { game, D } = t, p = game.player.pos;
+    await start(t);
+    D.lantern(false);
+    try {
+      for (const n of [0, 1]) for (const open of [false, true]) {
+        const d = game.world.hollowDoors[n], cx = d.x - Math.sin(d.rot), cz = d.z - Math.cos(d.rot), S = game.S, bad = [], front = {};
+        if (open) S.flags[`gate:home:hollow${n + 1}`] = true;
+        for (const mode of ['fp', 'tp']) {
+          D.setView(mode, { instant: true });
+          for (let a = 0; a < 360; a += 30) for (const r of [1.4, 1.8, 2.2, 2.6]) {
+            const b = d.rot + (a * Math.PI) / 180, x = cx + Math.sin(b) * r, z = cz + Math.cos(b) * r;
+            D.teleport(x, z, Math.atan2(d.x - x, d.z - z), -0.15); t.frames(14);   // (past the hold of the last target)
+            const l = label(game), out = (p.x - d.x) * Math.sin(d.rot) + (p.z - d.z) * Math.cos(d.rot);
+            if (l && out < 0) bad.push([mode, a, r, l]);
+            if (a === 0 && l) (front[mode] = front[mode] || new Set()).add(l);
+          }
+        }
+        const want = open ? 'Enter · Fairy ring' : 'Look · Spiral panel';
+        t.eq(JSON.stringify(bad), '[]', `door ${n + 1}, ${open ? 'open' : 'shut'}: nothing from behind the panel`);
+        t.eq([...(front.fp || [])].join() + '|' + [...(front.tp || [])].join(), want + '|' + want, `door ${n + 1}, ${open ? 'open' : 'shut'}: and from the front, in both cameras`);
+      }
+      // by hand from the side: Use does nothing there
+      const d = game.world.hollowDoors[0], b = d.rot + Math.PI / 2, x = d.x - Math.sin(d.rot) + Math.sin(b) * 1.4, z = d.z - Math.cos(d.rot) + Math.cos(b) * 1.4;
+      D.setView('fp', { instant: true }); D.teleport(x, z, Math.atan2(d.x - x, d.z - z), -0.15); t.frames(14);
+      t.press('interact'); t.frames(20);
+      t.ok(game.realms.id === 'home' && !game.trans, 'Use on the side of an open door\'s hood: nothing');
+    } finally { await done(t); }
+  }],
+
+  ['Hollows: home left for a land that is not its child, and made anew: every part of both doors is drawn again from 4 m, and after a visit to a Hollow too', async (t) => {
+    const { game, D } = t, H = () => mod(game, 'hollow');
+    await start(t, { flags: { 'gate:home:hollow1': true } });
+    D.lantern(false);
+    /** the meshes of each door that are drawn from 4 m, of all it has */
+    const drawn = () => [0, 1].map((n) => {
+      before(t, n, 4, 0.5); t.frames(3, { draw: true });
+      let on = 0, all = 0;
+      H().views[n].g.traverse((o) => { if (!o.isMesh) return; all++; let q = o; while (q && q.visible) q = q.parent; if (!q) on++; });
+      return on + '/' + all;
+    }).join(' ');
+    try {
+      D.setView('tp', { instant: true });
+      const was = drawn(), W = game.world;
+      t.ok(/^[1-9]\d*\/\d+ (\d+)\/\1$/.test(was), 'at first: all of the shut one, the open one without its panel', was);
+      for (const [to, anew] of [['sandbox_dark', true], [H1, false]]) {
+        D.teleport(0, 9.5, NORTH, 0); t.frames(4, { draw: true });   // (far from both: the culler has put them away)
+        await D.realm(to); await settle(t); t.frames(4, { draw: true });
+        await D.realm('home'); await settle(t);
+        t.eq(game.world !== W, true, `${to} and home again${anew ? ': made anew' : ''}`);
+        t.eq(drawn(), was, `after ${to}: the same parts are drawn`);
+      }
+    } finally { await done(t); }
+  }],
+
+  ['Hollows: out of a Hollow in third person the stump\'s hood is not in the picture between the camera and Pip, and Pip is, on a wide screen and on a phone; he turns round and it is there', async (t) => {
+    const { game, D } = t, notes = {};
+    await start(t);
+    try {
+      for (const n of [0, 1]) {
+        await enter(t, n);
+        const [x, z] = at(game.world, 5, 9);
+        D.setView('tp', { instant: true }); D.teleport(x, z, SOUTH, 0); D.freezeAI(true); t.frames(10);
+        t.eq(label(game), 'Enter · Starseed Isle', 'the way out');
+        t.press('interact'); t.frames(1); await settle(t);
+        t.ok(game.realms.id === 'home' && game.view.bodyOut, 'outside, in third person');
+        const shares = [];
+        for (const f of [20, 120]) { t.frames(f); shares.push(+barkShare(t, n).toFixed(4)); }   // (few looks: each is a frame of the island, seconds in software WebGL)
+        const yaw = game.view.yaw, where = [[1280, 720], [390, 844], [360, 640]].flatMap(([w, h]) => ['right', 'left', 'center'].map((s) => across(t, s, w, h)));
+        for (const a of [-0.8, -0.35, 0, 0.35, 0.8]) {
+          D.look(yaw + a, 0); t.frames(40);
+          t.eq(label(game), null, `door ${n + 1}: no prompt for the door behind him, though the camera looks through it (${a} rad aside)`);
+        }
+        D.look(yaw + Math.PI, -0.1); t.frames(60);
+        const back = +barkShare(t, n).toFixed(4);
+        D.setView('fp', { instant: true }); t.frames(30);
+        const fp = +barkShare(t, n).toFixed(4);
+        notes[n + 1] = { shares, back, fp, where };
+        t.ok(Math.max(...shares) < 0.01, `door ${n + 1}: none of its hood before him`, notes[n + 1]);
+        t.ok(where.every((v) => Math.abs(v) <= 0.6), `door ${n + 1}: Pip is in the picture (his middle within 0.6 of its middle)`, where);
+        t.ok(back > 0.02 && fp > 0.05, `door ${n + 1}: looked at, it is solid in both cameras`, notes[n + 1]);
+      }
+      t.note('hood', notes);
     } finally { await done(t); }
   }],
 
@@ -187,6 +305,17 @@ export const hollowTests = [
       t.eq(JSON.stringify(dims.map((x) => [x.pos.x, x.pos.z].map(Math.round)).sort((a, b) => a[0] - b[0])), JSON.stringify([at(W, 3, 6), at(W, 7, 6)]), 'over their tiles');
       t.eq(D.hint(undefined, 1).text, 'Light the four lanterns.', 'Ask the Tree');
       t.ok(D.hollow.state().prize.waits && !cell(5, 3) && !cell(5, 4), 'the petal waits past the pit');
+      // its light, in the picture from here: rose where the petal is, and nowhere once it is put out
+      const shine = game.scene.getObjectByName('hollow prize light'), rose = (r, g, b) => r > g * 1.2 && b > g && r > 30;
+      const spot = () => { const v = shine.position.clone().project(game.camera), [u, w] = [v.x * 0.5 + 0.5, 0.5 - v.y * 0.5]; return [u - 0.03, w - 0.05, u + 0.03, w + 0.05]; };
+      D.look(NORTH, 0); t.frames(4, { draw: true });
+      const lit0 = share(t, rose, spot());
+      shine.layers.set(31); const lit1 = share(t, rose, spot()); shine.layers.set(0);
+      t.ok(shine.visible && lit0 > 0.06 && lit0 > lit1 * 3, 'the light over it is seen from the entrance', [shine.visible, lit0, lit1]);
+      // the map card in here: its room and its way out, and no list of what a Hollow has not
+      D.press('map', 0); t.frames(3);
+      t.eq([game.ui.mapEl.querySelector('.mhead h2').textContent, game.ui.mapEl.querySelector('.legend').textContent].join('|'), 'The Glow-Ring Hollow|', 'the map card has its name, and no legend');
+      game.ui.closeMenu(true); await t.wait(130); t.frames(2);
       // the four lanterns, by Use, in both cameras
       const spots = { 'r1:l3': [1.4, 8], 'r1:l1': [1.4, 6], 'r1:l2': [8.6, 6], 'r1:l4': [8.6, 8] };
       let lit = 0;
@@ -212,7 +341,8 @@ export const hollowTests = [
       t.ok(feed(game).some((l) => l.includes('Heart petal 1/6')), 'its count', feed(game));
       t.frames(60);
       t.ok(cell(5, 3) && ds().bridges['r1:bridge'] === 1 && Object.values(ds().lanterns).every(Boolean), 'the way back is still there, and the light');
-      t.ok(!D.hollow.state().prize.waits && game.pickups.length === 0, 'nothing on the pedestal');
+      t.frames(1, { draw: true });
+      t.ok(!D.hollow.state().prize.waits && game.pickups.length === 0 && !shine.visible, 'nothing on the pedestal, and no light over it');
       t.ok(go(t, 5, 5) && go(t, 5, 9), 'and he walks it');
       D.look(SOUTH, 0); t.frames(4);
       t.eq(label(game), 'Enter · Starseed Isle', 'the way out');
@@ -224,6 +354,13 @@ export const hollowTests = [
       t.ok(d[0].solved && d[0].back === 'gold' && !d[1].solved && d[1].back === 'dull', 'its Spiral is gold, the other\'s is not', d);
       D.press('map', 0); t.frames(3);
       t.eq(JSON.stringify(game.ui.mapCard.spirals), '["home:hollow1"]', 'and one gold Spiral on the map');
+      const M = game.ui.mapCard, px = M.cv.width / M.cw, golden = home.hollowDoors.map((q) => {
+        const r = 12 * px, d = M.x.getImageData(Math.round((M.cw / 2 + q.x * M.sc) * px - r), Math.round((M.cw / 2 + q.z * M.sc) * px - r), Math.round(2 * r), Math.round(2 * r)).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i] > 240 && Math.abs(d[i + 1] - 207) < 20 && Math.abs(d[i + 2] - 74) < 40) n++;
+        return +(n / (d.length / 4)).toFixed(3);
+      });
+      t.ok(golden[0] > 0.03 && golden[1] < 0.01, 'drawn on the card at its door, and not at the other\'s', golden);
       game.ui.closeMenu(true); t.frames(2);
       // back in: it rests
       await enter(t, 0); t.frames(90);
@@ -287,6 +424,51 @@ export const hollowTests = [
     } finally { await done(t); }
   }],
 
+  ['Hollows: a light tells of the bridge: it runs from each lit lantern (from the plate) to the pit and stays; over the raised bridge it is seen from the entrance and from the last lantern, over a lowered one it is not', async (t) => {
+    const { game, D } = t, notes = {}, p = game.player.pos, gold = (r, g, b) => r > 95 && g > 55 && r > b * 1.9 && r > g * 1.1;
+    await start(t);
+    /** how much gold is in the picture over the pit where the bridge is (from 0.4 m out: the veins end at its rim) */
+    const bridge = (W) => {
+      const [x, z0] = at(W, 5, 3), z1 = at(W, 5, 4)[1], P = [[x - 1.1, 0.1, z0 - 1], [x + 1.1, 0.1, z0 - 1], [x - 1.1, 0.1, z1 + 0.6], [x + 1.1, 0.1, z1 + 0.6]].map(([X, Y, Z]) => p.clone().set(X, Y, Z).project(game.camera));
+      const u = P.map((v) => v.x * 0.5 + 0.5), w = P.map((v) => 0.5 - v.y * 0.5), c = (v) => Math.max(0, Math.min(1, v));
+      return +share(t, gold, [c(Math.min(...u)), c(Math.min(...w) - 0.02), c(Math.max(...u)), c(Math.max(...w))]).toFixed(3);
+    };
+    const veins = () => mod(game, 'dungeon').view.veins.filter((v) => !v.b && v.mesh.visible).length;
+    try {
+      for (const n of [0, 1]) {
+        const W = await enter(t, n), e = W.spawns.entry, k = () => D.dungeon.state().bridges['r1:bridge'];
+        const views = () => ['fp', 'tp'].map((m) => { D.setView(m, { instant: true }); D.teleport(e.x, e.z, NORTH, 0); t.frames(40); return bridge(W); });
+        const down = views();
+        t.eq(veins(), 0, 'nothing sent yet: no light on the floor');
+        if (n === 0) {
+          for (const id of ['r1:l1', 'r1:l2', 'r1:l3']) D.dungeon.kindle(id);
+          t.frames(90); t.eq(veins(), 3, 'three lanterns lit: their three veins stay');
+          D.setView('fp', { instant: true }); go(t, 8.6, 8, 0.4);
+          t.ok(kindle(t, 'r1:l4'), 'the last, by Use');
+        } else {
+          for (const c of 'EEEES') { D.dungeon.push('r1:b1', c); t.frames(30); }
+          D.setView('fp', { instant: true }); D.teleport(...at(W, 7, 6), SOUTH, -0.1); t.frames(4);
+          D.dungeon.push('r1:b1', 'S');
+        }
+        t.frames(150);   // long after the old 0.6 s, and the bridge up
+        t.ok(k() === 1 && veins() === (n ? 1 : 4), 'the bridge is up, and its veins are still lit', [k(), veins()]);
+        const [bx, bz] = at(W, 5, 4); D.look(Math.atan2(bx - p.x, bz - p.z), -0.1); t.frames(30);
+        const turned = bridge(W), up = views();
+        notes[W.realm] = { down, up, turned };
+        t.ok(Math.max(...down) < 0.01 && Math.min(...up) > 0.04 && turned > 0.04, `${W.realm}: gold on the bridge that is up, none on the pit`, notes[W.realm]);
+        if (n) {   // it goes with the plate, and the light with it
+          D.dungeon.press('r1:P1', false); t.frames(90);
+          t.ok(k() === 0 && veins() === 0 && Math.max(...views()) < 0.01, 'down again: dark again', [k(), veins()]);
+          D.dungeon.press('r1:P1', null);
+        }
+      }
+      // read again: there at once
+      await D.realm('home'); await enter(t, 0); t.frames(5);
+      t.eq(veins(), 4, 'after a walk outside the four are lit');
+      t.note('gold', notes);
+    } finally { D.dungeon.press('r1:P1', null); await done(t); }
+  }],
+
   ['Hollows: left half-way: two lanterns lit, a Continue is at the entrance with both and without the bridge; dizzy keeps them; the stone on its plate brings the bridge back at once', async (t) => {
     const { game, D } = t, p = game.player.pos;
     await start(t);
@@ -334,9 +516,20 @@ export const hollowTests = [
     try {
       const W = await enter(t, 1), far = at(W, 5, 2)[1] + 1;
       const back = () => { until(t, () => !game.trans && game.player.grounded, 200); t.frames(5); };
+      // a roll begun at the very edge, with a held hop k frames on: the timings that cross it where a roll is not slowed over a pit (S-060)
+      const pl = game.player, edge = at(W, 5, 5)[1] - 1, falls = () => D.dungeon.info().falls, over = [];
+      for (const col of [5, 2]) for (const [d, k] of [[0.02, 3], [0.02, 5], [0.02, 6], [0.1, 4], [0.1, 6], [0.2, 5], [0.2, 6], [0.3, 6], [0.5, 6]]) {
+        D.release(); D.move(0, 0); until(t, () => !game.trans && !D.dungeon.info().fading && pl.grounded, 240); t.frames(25);
+        D.teleport(at(W, col, 5)[0], edge + d, NORTH, 0); t.frames(2); pl.dashCD = 0; pl.vel.set(0, 0);
+        const f0 = falls(); let on = false;
+        D.move(0, 1); D.hold('dash');
+        for (let i = 0; i < 70 && !on && falls() === f0; i++) { if (i === k) D.hold('jump'); t.frames(1); on = pl.grounded && p.z < far + 0.1 && p.y > -0.1; }
+        D.release(); D.move(0, 0);
+        if (on) over.push(`${d} m, frame ${k}, column ${col}`);
+      }
+      t.eq(over.join('; '), '', 'a roll at the edge and a hop out of it: he never lands on the far bank'); back();
       for (const [how, col] of [['run', 5], ['run', 2], ['roll', 5], ['roll', 8]]) for (const lead of [0.05, 0.3]) {
         const [x, z] = at(W, col, 7); D.teleport(x, z, NORTH, 0); t.frames(3);
-        const edge = at(W, col, 5)[1] - 1;
         D.move(0, 1);
         if (how === 'roll') { until(t, () => p.z < edge + 2.2, 120); t.press('dash'); }
         until(t, () => p.z < edge + lead, 120);
@@ -361,22 +554,25 @@ export const hollowTests = [
     try {
       for (const n of [0, 1]) {
         const W = await enter(t, n), e = W.spawns.entry, had = new Set(game.renderer.info.programs.map((q) => q.cacheKey));
-        const view = (mode, up) => { D.setView(mode, { instant: true }); D.teleport(e.x, e.z, NORTH, 0); D.lantern(up); t.frames(40); D.atmo.snapFog(); return luma(t); };
-        const v = {};
-        for (const mode of ['fp', 'tp']) v[mode] = [view(mode, false), view(mode, true)];
+        const view = (mode, up, x = e.x, z = e.z, yaw = NORTH) => { D.setView(mode, { instant: true }); D.teleport(x, z, yaw, 0); D.lantern(up); t.frames(40); D.atmo.snapFog(); return luma(t); };
+        // (what a wall-lantern adds is measured 3 m before one: H02's two hang beside the way in, out of the view ahead, which they change
+        // by less than the measure's own noise)
+        const v = {}, side = {}, wl = Object.values(W.dungeon.ents).filter((q) => q.glyph === 'l').sort((a, b) => a.x - b.x || b.z - a.z)[0], by = (mode) => view(mode, true, wl.x + 3, wl.z, -Math.PI / 2);
+        for (const mode of ['fp', 'tp']) { v[mode] = [view(mode, false), view(mode, true)]; side[mode] = [by(mode)]; }
         for (const l of Object.keys(D.dungeon.state().lanterns)) D.dungeon.kindle(l);
         until(t, () => game.lantern.pulse === 0, 90);
         if (n) { D.dungeon.push('r1:b1', 'E'); t.frames(4, { draw: true }); }
-        for (const mode of ['fp', 'tp']) v[mode].push(view(mode, true));
+        for (const mode of ['fp', 'tp']) { v[mode].push(view(mode, true)); side[mode].push(by(mode)); }
         for (const mode of ['fp', 'tp']) {
-          const [down, up, lamps] = v[mode]; notes[W.realm + ' ' + mode] = v[mode].map((k) => +k.toFixed(3));
+          const [down, up, lamps] = v[mode], [unlit, lit] = side[mode]; notes[W.realm + ' ' + mode] = [...v[mode], ...side[mode]].map((k) => +k.toFixed(3));
           t.ok(game.roomDark === 1 && down >= 0.1 && down < 0.4, `${W.realm} ${mode}: ${down.toFixed(3)} with no light of his own`);
-          t.ok(up > down * 1.05 && lamps > up, `${W.realm} ${mode}: ${up.toFixed(3)} with the Lantern, ${lamps.toFixed(3)} with the wall-lanterns too`);
+          t.ok(up > down * 1.05 && lamps > up * 0.98, `${W.realm} ${mode}: ${up.toFixed(3)} with the Lantern, ${lamps.toFixed(3)} with the wall-lanterns too`);
+          t.ok(lit > unlit * 1.05, `${W.realm} ${mode}: before a wall-lantern ${unlit.toFixed(3)} unlit, ${lit.toFixed(3)} lit`);
         }
         const fresh = game.renderer.info.programs.filter((q) => !had.has(q.cacheKey)).map((q) => q.name);
         t.eq(fresh.join(), '', `${W.realm}: no shader compiled in it`);
       }
-      t.note('luminance: Lantern down, up, wall-lanterns lit', notes);
+      t.note('luminance: Lantern down, up, wall-lanterns lit; before one, unlit and lit', notes);
     } finally { await done(t); }
   }],
 

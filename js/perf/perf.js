@@ -27,8 +27,8 @@ const WARM_LAYER = 30;   // the boot warm-up's shadow-depth casters (warmDepth):
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** C10: a tracked object's `visible` becomes "the owner's value and not culled" (the culler only flips e.hid) */
 function ownVisible(o, e) {
-  let own = o.visible;
-  Object.defineProperty(o, 'visible', { configurable: true, enumerable: true, get() { return own && !e.hid; }, set(v) { own = !!v; } });
+  e.vis = o.visible;
+  Object.defineProperty(o, 'visible', { configurable: true, enumerable: true, get() { return e.vis && !e.hid; }, set(v) { e.vis = !!v; } });
 }
 /** the culler lets go of an object: not hidden, its own scale back */
 function release(o) {
@@ -618,7 +618,13 @@ const perf = {
     const counts = new Map(), forced = [], culled = [];
     for (const root of roots ? [].concat(roots) : [scene]) root.traverse((o) => {
       // hidden instanced meshes, the near grass and objects their owner shows later (userData.warm: S-011's healed parts)
-      if ((o.isInstancedMesh || o.userData.grass || o.userData.warm) && !o.visible) { forced.push(o); o.visible = true; }
+      // (S-073: one the culler is hiding is let go for the draw, and gets back its owner's own value, not what the two together read)
+      if ((o.isInstancedMesh || o.userData.grass || o.userData.warm) && !o.visible) {
+        const e = o.userData._wp7, own = !!e && e.own;
+        forced.push([o, own ? e.vis : false, own && e.hid]);
+        if (own) e.hid = false;
+        o.visible = true;
+      }
       if (o.isInstancedMesh) { counts.set(o, o.count); o.count = 1; }
       else if (o.geometry && o.geometry.isInstancedBufferGeometry) { counts.set(o, o.geometry.instanceCount); o.geometry.instanceCount = 1; }
       if ((o.isMesh || o.isPoints || o.isLine) && o.frustumCulled) { culled.push(o); o.frustumCulled = false; }
@@ -638,7 +644,7 @@ const perf = {
       camera.layers.mask = mask;
       if (sc) sc.layers.disable(WARM_LAYER);
       renderer.setViewport(vp);
-      for (const o of forced) o.visible = false;
+      for (const [o, vis, hid] of forced) { o.visible = vis; if (hid) o.userData._wp7.hid = true; }
       for (const [o, c] of counts) { if (o.isInstancedMesh) o.count = c; else o.geometry.instanceCount = c; }
       for (const o of culled) o.frustumCulled = true;
     }

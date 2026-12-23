@@ -7,6 +7,8 @@
 //     portal is there (js/content/portals.js HOLLOW_DOORS). Shut, it answers Use with a line that asks for a light.
 //   - Behind the panel is the Spiral again, on the back of the doorway: dull, and gold once the Hollow is solved (so does the map
 //     card, js/hud/nav.js).
+//   - It answers from its front only (`front` on both records, js/targeting.js). The third-person camera goes through it, and it dithers away
+//     while it stands between the camera and Pip: he comes out 1.5 m before it with the camera behind it.
 //  Inside, the prize on its root pedestal (PEDESTAL m high):
 //   - `+` a heart petal, key `<realm>:p<n>`: S-072's, a record in W.pickups (js/collect-mod.js draws and gives it). While that step
 //     is not in the build (no game.givePetal) a stand-in here does, without the heart that six of them make;
@@ -31,6 +33,7 @@ import { drawSpiral } from './spiral.js';
 import { Assets, makeModel } from './assets.js';
 import { toonMat, sharedOutline, meshWithOutline } from './toon.js';
 import { t as text } from './text/index.js';
+import { perf as TP } from './tune.js';
 import { damp, len2 } from './util.js';
 
 /** glow, open: how near the lit Lantern comes (m), again: and how far Pip goes before it hums anew; t: the panel's way (s); lit: its
@@ -43,7 +46,10 @@ const GOLD = new THREE.Color(0xffc65c), WHITE = new THREE.Color(0xffffff);
 export const PEDESTAL = 0.8, GEMS = 60, REACH = 1.3, CUE = 8, GLINT = 2.4;
 /** the light round the prize: its size (m), how much the fog may take of it, its breathing (a part of it, over s), its colours */
 export const SHINE = { size: 1.9, fog: '0.400', breath: 0.15, t: 3.2, petal: 0xff8fb4, gembag: 0x8fe0f0 };
-const _v = new THREE.Vector3();
+/** a door in the way of the camera: from how near it counts (m), how wide the line from Pip to the camera is (its radius, m), how fast the
+ *  door goes and comes back (1/s) */
+const HIDE = { near: 6, r: 0.25, rate: 9 };
+const _v = new THREE.Vector3(), _probe = { terrain: false, water: false, decks: false, top: 'body', ignore: null };
 
 let spiralFb = null;
 /** the Spiral for a card: the painted kit_spiral (S-082b), else gold in a dark groove of bark */
@@ -134,17 +140,19 @@ export default {
   onTitle() { this.onSession(); for (const d of this.doors) d.shown = d.v.g.visible = d.o._col.active = false; },
 
   // ------------------------------------------------------------------ the doors
-  /** one door's look: { g, panel, front, back }, the last two (glow, how much of GOLD) → its Spirals as they shine */
+  /** one door's look: { g, panel, front, back, hide }: front, back (glow, how much of GOLD) → its Spirals as they shine; hide(k) dithers all of
+   *  it away (0 there … 1 gone; its shadow stays), by the near-camera fade of its own materials; what has another's (the ink, a GLB's
+   *  parts) goes at once */
   view() {
     const m = hollowDoorBuilt(), H = HOLLOW_DOOR, ol = sharedOutline('prop'), g = new THREE.Group(), panel = new THREE.Group();
-    this.bark = this.bark || toonMat({ glow: true, glowBase: 1, occ: true });
+    const own = () => ({ nearFade: [...TP.nearFade] }), bark = toonMat({ glow: true, glowBase: 1, occ: true, ...own() });
     g.name = 'hollow door';
     g.add(panel);
     const glb = Assets.has('models', 'kit_spiral_door_stump') ? makeModel('kit_spiral_door_stump', { outline: 'prop', occ: true }) : null, leaf = glb && glb.group.getObjectByName('panel');
     if (glb) { g.add(glb.group); if (leaf) panel.attach(leaf); }   // (a GLB in its slot: its `panel` sinks, the Spirals stay ours)
-    else { g.add(meshWithOutline(m.frame, this.bark, ol)); panel.add(meshWithOutline(m.panel, this.bark, ol, { cast: false })); }
+    else { g.add(meshWithOutline(m.frame, bark, ol)); panel.add(meshWithOutline(m.panel, bark, ol, { cast: false })); }
     const card = ([y, z, half], parent) => {
-      const geo = new THREE.PlaneGeometry(half * 2, half * 2), mat = toonMat({ map: spiralTex(), vc: false, glow: true, glowBase: 0, rim: 0 });
+      const geo = new THREE.PlaneGeometry(half * 2, half * 2), mat = toonMat({ map: spiralTex(), vc: false, glow: true, glowBase: 0, rim: 0, ...own() });
       geo.setAttribute('glow', new THREE.Float32BufferAttribute([1, 1, 1, 1], 1));
       mat.alphaTest = 0.4;
       Assets.onTex((k, tex) => { if (k === 'kit_spiral' && tex) mat.map = tex; });
@@ -154,10 +162,21 @@ export default {
       return (x, k) => { mat.userData.glowK.value.x = x; mat.color.lerpColors(WHITE, GOLD, k); };
     };
     const front = card(H.spiral, panel), back = card(H.back, g);
-    g.traverse((o) => { o.userData.warm = true; o.userData.cull = { dist: DOOR.far }; });
+    const bands = new Set(), others = [];
+    g.traverse((o) => {
+      o.userData.warm = true; o.userData.cull = { dist: DOOR.far };
+      if (!o.isMesh) return;
+      const band = o.material.userData && o.material.userData.nearFade;
+      if (band) bands.add(band.value); else others.push(o);
+    });
+    // (a band far wider than the door is deep: every part of it is as far gone)
+    const FAR = 1e4, hide = (k) => {
+      for (const b of bands) if (k > 0) b.set(-FAR * (1 - k), FAR * k); else b.set(...TP.nearFade);
+      for (const o of others) o.visible = k === 0;
+    };
     g.visible = false;
     this.root.add(g);
-    return { g, panel, front, back };
+    return { g, panel, front, back, hide };
   },
   /** W.hollowDoors record o worn by view v. Its body and its Use record live on the World, once */
   door(W, o, v) {
@@ -165,10 +184,13 @@ export default {
     v.g.rotation.y = o.rot;
     if (!o._col) {
       const s = Math.sin(o.rot), c = Math.cos(o.rot), hz = 0.47, mid = 0.08 - hz, H = HOLLOW_DOOR, r = Math.hypot(H.half, hz);
-      o._col = W.addDynamicCollider({ kind: 'hollowdoor', id: o.id, shape: 'obb', x: o.x + s * mid, z: o.z + c * mid, hx: H.half, hz, rot: o.rot, r, y0: o.y - 0.3, y1: o.y + H.top, camTop: o.y + H.top, rEye: r, fixed: true });
+      // (camTop on the ground: the third-person camera goes through it, and it stands aside, inWay. As a wall it pushed the camera sideways until
+      // Pip, who comes out with it right behind him, was half off a phone's screen)
+      o._col = W.addDynamicCollider({ kind: 'hollowdoor', id: o.id, shape: 'obb', x: o.x + s * mid, z: o.z + c * mid, hx: H.half, hz, rot: o.rot, r, y0: o.y - 0.3, y1: o.y + H.top, camTop: o.y, rEye: r, fixed: true });
       o._use = W.addInteract('look', o.x, o.z, { y: o.y, r: 1.4, h: 1.5, name: 'home.hollow.name', say: 'home.hollow.shut', off: true });
+      o._use.front = o.portal.front = o.rot;
     }
-    return { o, v, flag: gateFlag(o.id), realm: o.portal.to.realm, k: 0, sliding: false, glow: 0, hummed: false, posed: -1 };
+    return { o, v, hid: -1, flag: gateFlag(o.id), realm: o.portal.to.realm, k: 0, sliding: false, glow: 0, hummed: false, posed: -1 };
   },
   afterStep(dt) {
     const g = this.game, S = g.S;
@@ -216,12 +238,22 @@ export default {
       const gold = solvedHollow(g.S, d.realm) ? 1 : 0;
       d.v.front(DOOR.lit[0] + (DOOR.lit[1] - DOOR.lit[0]) * d.glow, d.glow);
       if (d.gold !== gold) { d.gold = gold; d.v.back(DOOR.back[gold], gold); }
+      const hid = this.inWay(d) ? 1 : 0;
+      if (d.hid !== hid) { d.hid = d.hid < 0 || Math.abs(hid - d.hid) < 0.02 ? hid : damp(d.hid, hid, HIDE.rate, dt); d.v.hide(d.hid); }
       if (d.posed === d.k) continue;
       d.posed = d.k;
       const k = d.k * d.k * (3 - 2 * d.k);
       d.v.panel.position.y = -HOLLOW_DOOR.sink * k;
       d.v.panel.visible = d.k < 1;
     }
+  },
+
+  /** does door d stand between the third-person camera and Pip? */
+  inWay(d) {
+    const g = this.game, c = g.camera.position, p = g.player.pos;
+    if (!g.view.bodyOut || len2(c.x - d.o.x, c.z - d.o.z) > HIDE.near) return false;
+    _probe.ignore = (q) => q !== d.o._col;
+    return this.W.probeSegment(p.x, p.y + 0.6, p.z, c.x, c.y, c.z, HIDE.r, _probe) < 1;
   },
 
   // ------------------------------------------------------------------ the prize
