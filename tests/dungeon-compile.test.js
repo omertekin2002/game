@@ -12,6 +12,7 @@ import { pushFrom } from '../js/realms/dungeon-compile.js';
 import { blockEnts, blockTiles, saveBlock, pushTarget, doorTakesBlock } from '../js/dungeon-puzzle.js';
 import { loadSave, freshState } from '../js/save.js';
 import { mulberry32 } from '../js/util.js';
+import { mapOf } from './lib/dungeon-fuzz.js';
 
 /** a one-level dungeon from map rows and rooms [id, box, extra] */
 const dungeon = (id, map, rooms, more = {}) => ({ id, name: id, kind: 'dungeon', tile: 2, legend: {}, parent: 'sandbox', door: 'fx',
@@ -477,11 +478,92 @@ describe('stairs, hatches, the flip and blocks that stay (S-060b)', () => {
     const cut = compile(dungeon('fx_cut', ['##########', '#@.....###', '#..b.#.r.#', '#....#...#', '######X###'], [['r1', [0, 0, 10, 5]]], { entities: { 'r1:b1': { stays: true } } }));
     for (const o of [{}, { exact: true }]) expect(solve(cut, o).errors).toEqual(['fx_cut: after r1:b1 pushed E to (4,1), r1:X1 (6,4) can no longer be reached']);
     // and here the block lies where the ledge he comes round to is jumped down from
-    const ledge = compile({ ...dungeon('fx_ledge', [], []), levels: { L1: { at: [0, 0], map: ['##########', '#@33..b..#', '#^3##....#', '#####^..r#', '######X###'] }, L2: { at: [12, 0], map: ['#####', '#^.^#', '#####'] } },
+    const ledge = compile({ ...dungeon('fx_ledge', [], []), levels: { L1: { at: [0, 0], map: ['##########', '#333..b.@#', '#^3##....#', '#####^..r#', '######X###'] }, L2: { at: [12, 0], map: ['#####', '#^.^#', '#####'] } },
       rooms: [{ id: 'r1', level: 'L1', box: [0, 0, 10, 5] }, { id: 'r2', level: 'L2', box: [0, 0, 5, 3] }], entities: { 'r1:b1': { stays: true }, 'r1:^2': { pair: 'r2:^1' }, 'r2:^1': { pair: 'r1:^2' }, 'r2:^2': { pair: 'r1:^1' }, 'r1:^1': { pair: 'r2:^2', when: 'flag:never' } } });
     for (const o of [{}, { exact: true }]) expect(solve(ledge, { flags: [], ...o }).errors).toEqual(['fx_ledge: after r2:^2 taken, r1:X1 (6,4) can no longer be reached']);
     // without its lever a corner is for ever, and still found
     const lost = { ...d(true), levels: { L1: { at: [0, 0], base: 0, map: d(true).levels.L1.map.map((s) => s.replace('#r', '#.')) } } };
     expect(solve(compile(lost)).errors.join()).toContain('(no reset lever in r1)');
   });
+  test('a hatch comes out only where he can step up from it: not onto a ledge two digits higher, nor off one', () => {
+    const c = compile(dungeon('fx_step', ['#######', '#@.2..#', '#..^2.#', '#.....#', '#..^..#', '##X####'], [['r1', [0, 0, 7, 6]]], { entities: { 'r1:^1': { pair: 'r1:^2', up: true }, 'r1:^2': { pair: 'r1:^1' } } }));
+    expect(c.ents['r1:^1'].lands.map((t) => [c.tiles.col[t], c.tiles.row[t]]).sort()).toEqual([[2, 2], [3, 3]]);
+  });
+});
+
+describe('a new visit: Save & Quit and Continue, or home and back (rule 3)', () => {
+  const both = (d) => { const c = compile(d), a = solve(c), b = solve(c, { exact: true }); expect(a.errors).toEqual(b.errors); return a; };
+  const wave = { spawns: { r2: [{ wave: 1, species: 'slime', n: 1, at: 'e' }] } };
+  test('a block left before the way in, with nothing but a wall behind it, shuts its lever in: refused, though he can pull it while he is there', () => {
+    const d = (row) => dungeon('fx_lockout', ['##########', row, '#...#.b.r#', '#...#....#', '########X#'], [['r1', [0, 0, 5, 5]], ['r2', [4, 0, 6, 5]]], { entities: { 'r2:b1': { stays: true } } });
+    expect(both(d('#@..O.####')).errors).toEqual(['fx_lockout: after r2:b1 pushed N to (5,1) and a new visit, r2:X1 (8,4) can no longer be reached']);
+    expect(both(d('#@..O...##')).errors).toEqual([]);   // with room behind it he pushes it in from the doorway
+  });
+  test('the idle player: a chest he has not opened yet is lost with it (the usual search has him open it as he passes)', () => {
+    const c = compile(dungeon('fx_idle', ['##########', '#@..O.####', '#...#.b.r#', '#...#...c#', '#X########'], [['r1', [0, 0, 5, 5]], ['r2', [4, 0, 6, 5]]], { entities: { 'r2:b1': { stays: true } } }));
+    expect(solve(c).errors).toEqual([]);
+    for (const o of [{}, { exact: true }]) expect(solve(c, { idle: true, ...o }).errors).toEqual(['fx_idle: after r2:b1 pushed N to (5,1) and a new visit, r2:c1 (8,3) can no longer be reached']);
+  });
+  test('so too in a room whose wave is about again: from the doorway he pushes the block, once inside it keeps still until the room is cleared', () => {
+    const d = dungeon('fx_back', ['##########', '#@..O...r#', '#...#.b..#', '#...#.e.c#', '#X########'], [['r1', [0, 0, 5, 5]], ['r2', [4, 0, 6, 5]]], { ...wave, entities: { 'r2:b1': { stays: true } } });
+    expect(both(d).errors).toEqual([]);
+    const c = compile(d), at = (steps) => replay(c, steps).bad, left = [['clear', 'r2'], ['push', 'r2:b1', 'N'], ['push', 'r2:b1', 'W'], ['visit']];
+    expect(at([['push', 'r2:b1', 'N']])).toBe(0);                          // the wave
+    expect(at([...left, ['push', 'r2:b1', 'E']])).toBe(-1);                // before the door: in with it
+    expect(at([...left, ['push', 'r2:b1', 'E'], ['push', 'r2:b1', 'E']])).toBe(5);   // he stands inside now, among them
+    expect(at([...left, ['push', 'r2:b1', 'E'], ['clear', 'r2'], ['push', 'r2:b1', 'E']])).toBe(-1);
+  });
+  test('it brings back the waves, never a door one of them opened, and no way out of a dead end', () => {
+    const d = dungeon('fx_visit', ['#########', '#@.D..X.#', '#.e#...c#', '#########'].map((s) => s.replace('X', '.')), [['r1', [0, 0, 4, 4]], ['r2', [3, 0, 6, 4]]], { spawns: { r1: wave.spawns.r2 }, entities: { 'r1:D1': { when: 'clear' } } });
+    const c = compile({ ...d, levels: { L1: { at: [0, 0], map: ['#########', '#@.D....#', '#.e#...c#', '#X#######'] } } });
+    const { trace, bad, M } = replay(c, [['clear', 'r1'], ['goto', 'r2:c1'], ['visit']]), v = M.view(trace[2].f, trace[2].bl);
+    expect([bad, v.cleared, v.doors['r1:D1'], trace[2].pos === M.entry]).toEqual([-1, [], true, true]);
+    // (down off the ledge and no way up again: a Continue would take him back to the entrance, but that is no answer)
+    expect(both(dungeon('fx_dead', ['#######', '#@33..#', '#33##.#', '#X#####'], [['r1', [0, 0, 7, 4]]])).errors).toEqual(['fx_dead: after a drop to (4,1), r1:X1 (1,3) can no longer be reached']);
+  });
+});
+
+describe('the reduced search says what the full one does', () => {
+  const both = (d, o = {}) => { const c = compile(d), a = solve(c, o), b = solve(c, { exact: true, ...o }); expect([a.errors, a.blocks]).toEqual([b.errors, b.blocks]); return a.errors; };
+  const S = { entities: { 'r1:b1': { stays: true } } };
+  test('the lever is pulled from every side of it: from one of them the block it brings back shuts him in', () => {
+    expect(both(dungeon('fx_shutin', ['########', '#.....##', '###r#.##', '##..b.##', '#####..#', '#####@.#', '######X#'], [['r1', [0, 0, 8, 7]]], S))).toEqual(['fx_shutin: after r1:r1 pulled, r1:X1 (6,6) can no longer be reached']);
+  });
+  test('and only from a tile within a digit of it', () => {
+    // the lever's one other neighbour is a ledge: with the block below it he never gets at it again
+    expect(both(dungeon('fx_high', ['########X###', '#r2..2DP...#', '#....@#..#r#', '#..b.P#....#', '#.##..#1b###', '############'], [['r1', [0, 0, 7, 6]], ['r2', [6, 0, 6, 6]]],
+      { entities: { 'r1:D1': { when: 'plate:r1:P1' }, 'r1:b1': { stays: true }, 'r2:b1': { stays: true } } }))).toEqual(['fx_high: after r1:b1 pushed W to (1,2), r2:X1 (8,0) can no longer be reached']);
+  });
+  test('a block whose own start is in the way is pushed aside', () => {
+    expect(both(dungeon('fx_aside', ['#######', '#@...r#', '#.....#', '#.b...#', '##X####'], [['r1', [0, 0, 7, 5]]], S))).toEqual([]);
+  });
+  test('a shut door between two halves of the same room is no way round a block', () => {
+    expect(both(dungeon('fx_halves', ['#########', '#@b..1..#', '#...#..r#', '#...D.s.#', '#####X###'], [['r1', [0, 0, 9, 5]]], { entities: { 'r1:b1': { stays: true }, 'r1:D1': { when: 'switch:r1:s1' } } })))
+      .toEqual(['fx_halves: after r1:b1 pushed E to (3,1), r1:X1 (5,4) can no longer be reached']);
+  });
+  test('a door reached by a hop counts as a way into the room, and so does the next of two side by side', () => {
+    // (6,1) is a pit: the arch (5,1) is reached from (7,1) alone, over it
+    expect(both(dungeon('fx_hopdoor', ['######X####', '#...O_...##', '#@..#l.b.##', '##_##._...#', '#...#...r##', '###########'], [['r1', [0, 0, 5, 6]], ['r2', [4, 0, 7, 6]]], { entities: { 'r2:b1': { stays: true } } })).at(-1)).toMatch(/ and a new visit, r2:X1 .* can no longer be reached$/);
+    expect(both({ ...dungeon('fx_doors', ['############', '#1.21L11.1P#', '#1.12O...s.#', '#c#1k#2b.1r#', '###.@#2...##', '#######X####'], [['r1', [0, 0, 6, 6]], ['r2', [5, 0, 7, 6]]], { spawns: { r2: [{ wave: 1, species: 'slime', n: 1, at: [[8, 1]] }] }, entities: { 'r2:b1': { stays: true }, 'r1:k1': { when: 'plate:r2:P1' } } }) }).at(-1)).toBe('fx_doors: after r2:b1 pushed W to (6,2) and a new visit, r2:X1 (7,5) can no longer be reached');
+  });
+  test('a doorway that shuts with him in it: he may leave it either way, not both', () => {
+    const d = dungeon('fx_shutdoor', ['###############', '####...D..r####', '###..#s##..####', '###.######.b..#', '#..@#########.#', '##X############'], [['r1', [0, 0, 8, 6]], ['r2', [7, 0, 8, 6]]], { entities: { 'r1:D1': { when: 'switch:r1:s1' } } });
+    expect(both(d)).toEqual(['fx_shutdoor: after r2:b1 pushed E to (12,3), r1:X1 (2,5) can no longer be reached']);
+  });
+  test('250 random maps: never does it pass what the full search refuses, and it finds the blocks on the same tiles', () => {
+    let n = 0, fewer = 0, ok = 0;
+    for (let seed = 1; n < 250; seed++) {
+      let c;
+      try { c = compile(mapOf(seed)); } catch (e) { continue; }   // (a room cut in two)
+      if (!c.stays.length) continue;
+      const a = solve(c, { cap: 1200 }), b = solve(c, { exact: true, cap: 1200 });
+      if (b.states < 6 || b.states > 1200) continue;
+      n++;
+      if (a.states < b.states) fewer++;
+      if (b.ok) ok++;
+      if (a.ok && !b.ok) throw new Error(`seed ${seed}: ${b.errors}\n${mapOf(seed).levels.L1.map.join('\n')}`);
+      if (a.ok) expect([seed, a.blocks]).toEqual([seed, b.blocks]);
+    }
+    expect([fewer > 100, ok > 60]).toEqual([true, true]);
+  }, 30000);
 });

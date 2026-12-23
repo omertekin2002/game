@@ -6,7 +6,7 @@ import { compile, solve } from '../js/realms/dungeon-compile.js';
 import SANDBOX from '../js/realms/dungeons/sandbox_dungeon.js';
 import { dstate, mark, isOpen, forGood, query, doorWants, keyShown, plateDown, circleBox, snapshot, PLATE_HALF, PIP_R,
   toggle, blockEnts, blockTiles, cellOf, tileOf, saveBlock, dropBlocks, blockHeld, pushTarget, doorTakesBlock, leanDir, BLOCK_HALF,
-  wavePlan, doorSealed, canSeal, clearMet, mapModel, WAVE_SPREAD, MAP_DOOR, MAP_DOOR_PLAIN } from '../js/dungeon-puzzle.js';
+  wavePlan, doorSealed, canSeal, clearMet, mapModel, barred, WAVE_SPREAD, MAP_DOOR, MAP_DOOR_PLAIN } from '../js/dungeon-puzzle.js';
 import { TILE, MARGIN } from '../js/realms/dungeon-compile.js';
 
 const C = compile(SANDBOX), E = C.ents, ID = 'sandbox_dungeon';
@@ -284,12 +284,28 @@ describe('S-053: switches and push-blocks', () => {
   });
   test('a block is held while its room\'s wave is not cleared, and in a boss room until the dungeon is done', () => {
     const c = { ...C, waves: { r2: [{ wave: 1, species: 'slime', n: 1 }] } };
-    expect(blockHeld(c, b1, b1.t, new Set())).toBe(true);
-    expect(blockHeld(c, b1, b1.t, new Set(['r2']))).toBe(false);
-    expect(blockHeld(c, b1, E['r2:D1'].t, new Set())).toBe(true);           // in a doorway: its own room's rule
-    expect(pushTarget(c, [b1], [b1.t], 0, 'S', shut)).toBe(-1);
+    const none = { cleared: new Set() }, done = { cleared: new Set(['r2']) }, live = { cleared: new Set(), live: new Set(['r2']) }, D1 = E['r2:D1'].t;
+    const inside = b1.t - 1, outside = E['r1:D1'].t;                        // (where he stands to push it: in r2, or in its doorway)
+    expect([none, done].map((o) => blockHeld(c, b1, b1.t, inside, o))).toEqual([true, false]);
+    expect(blockHeld(c, b1, D1, inside, none)).toBe(true);                   // in a doorway: its own room's rule
+    expect(pushTarget(c, [b1], [b1.t], 0, 'S', { ...shut, cleared: new Set() })).toBe(-1);
+    // from the doorway, before that wave has seen him, it moves: a block left there on an earlier visit is no wall
+    expect([none, live, done].map((o) => blockHeld(c, b1, b1.t, outside, o))).toEqual([false, true, false]);
+    expect(blockHeld(c, b1, D1, outside, none)).toBe(false);
     const r4 = at(5, 15);
-    expect([blockHeld(C, b1, r4, new Set(['r4'])), blockHeld(C, b1, r4, new Set(['r4']), true)]).toEqual([true, false]);
+    expect([blockHeld(C, b1, r4, r4 + 1, { cleared: new Set(['r4']) }), blockHeld(C, b1, r4, r4 + 1, { cleared: new Set(['r4']), done: true })]).toEqual([true, false]);
+  });
+  test('a saved block that stays is never put into a doorway, nor into another room', () => {
+    const c = { ...C, ents: { ...C.ents, 'r2:b1': { ...b1, stays: true } } };
+    for (const t of [E['r1:D1'].t, E['r1:D1'].t - w]) {
+      const D = { blocks: { 'r2:b1': cellOf(C, t) } };
+      expect([blockTiles(C, D), blockTiles(c, D)]).toEqual([[t], [b1.t]]);
+    }
+    expect(blockTiles(c, { blocks: { 'r2:b1': [b1.col, b1.row + 1] } })).toEqual([b1.t + w]);
+  });
+  test('the boss door\'s bar after the flip is the one `then` gives it', () => {
+    const e = { id: 'r1:B1', when: 'plate:a', after: { id: 'r1:B1', when: 'plate:b' } }, q = { plate: (x) => x === 'b' };
+    expect([barred(e, { state: {} }, q), barred(e, { state: { flip: true } }, q)]).toEqual([true, false]);
   });
   test('a door takes a block when it is open for the solver: Pip\'s weight on a plate does not count', () => {
     const d = { id: 'x', glyph: 'D', when: 'plate:r1:p1' }, pipOnIt = live(['r1:p1']);

@@ -16,7 +16,8 @@
 //  - Crystal switches `s` (S-053): state[ent] true (on) or false, flipped by each hit (toggle).
 //  - Push-blocks `b` (S-053): blocks[ent] = [col, row], the block's tile on the dungeon's whole grid (every level's `at`
 //    included); no entry: its start tile. blockTiles reads them back, pushTarget is the solver's push rule on them, and a
-//    block in a room whose wave or boss is still to be cleared does not move (blockHeld).
+//    block does not move while the wave of its room is about, or its boss (blockHeld). Pushed from the doorway, before that wave
+//    has seen Pip, it does: a block left in front of the way in is never a wall for good.
 //  - Wall-lanterns `l` and glowbud doors `g` (S-057): a lantern is lit for good (lit[ent]) by a switch's `lights` or by
 //    Kindle; a glowbud door opens for good (open[ent]) once the lanterns of its `lit:` list are lit (budWhen: never by
 //    them when `lanternOnly`), or by Kindle (js/dungeon-mod.js). A torch in a `lit:` condition counts as lit, as in the solver.
@@ -26,7 +27,7 @@
 //    breath). After it an entity is its e.after (now()), so every rule here reads the one that holds. A hatch `^` is open for good once
 //    Lantern light or its condition has opened it (open[ent]: hatchWants). The boss door may have a condition beside its key (barred).
 //  - The map card in a dungeon (S-052b; dungeons.md R8): mapModel(c, half, D, chests) → what to draw, from the save.
-import { doorOpen, budWhen, now, pushTo, TILE, MARGIN, WALL, DOOR, FLOOR } from './realms/dungeon-compile.js';
+import { doorOpen, budWhen, now, pushTo, pushFrom, heldFrom, TILE, MARGIN, WALL, DOOR, FLOOR } from './realms/dungeon-compile.js';
 
 export const PLATE_HALF = 0.8, PIP_R = 0.32, KEY_REACH = 0.9, PLATE_DY = 0.5, DOOR_NEAR = 4;
 /** the condition kinds that open a door for good (the rest follow their trigger live) */
@@ -153,10 +154,11 @@ export function tileOf(c, cell) {
   const w = c.tiles.w, col = cell[0] + EDGE, row = cell[1] + EDGE;
   return col >= 0 && row >= 0 && col < w && row < w ? row * w + col : -1;
 }
-/** can block e rest on tile t: floor or a doorway (not one that `stays`) of its own level and height, no water or planks (canPush's own terms) */
+/** can block e rest on tile t: floor or a doorway of its own level and height (its own room's floor when it `stays`), no water or planks
+ *  (canPush's own terms) */
 function blockFits(c, e, t) {
   const T = c.tiles, g = t >= 0 ? String.fromCharCode(T.g[t]) : '';
-  return t >= 0 && T.lv[t] === T.lv[e.t] && (T.cls[t] === FLOOR || (T.cls[t] === DOOR && !e.stays)) && T.dig[t] === T.dig[e.t] && g !== 'w' && g !== '=' && g !== '^';
+  return t >= 0 && T.lv[t] === T.lv[e.t] && (e.stays ? T.cls[t] === FLOOR && T.room[t] === T.room[e.t] : T.cls[t] === FLOOR || T.cls[t] === DOOR) && T.dig[t] === T.dig[e.t] && g !== 'w' && g !== '=' && g !== '^';
 }
 /** every block's tile (blockEnts order) from the save entry D. If any saved tile is not one a block can rest on (another
  *  map's save), or two share one, they all start over: the start tiles are always a state the solver proved */
@@ -177,17 +179,18 @@ export function dropBlocks(S, id, keys) {
   for (const k of keys) delete D.blocks[k];
   if (!Object.keys(D.blocks).length) delete D.blocks;
 }
-/** is block e, now on tile t, held still by its room (R5; the solver's rule): a wave not cleared this visit (cleared: the
- *  room ids), or a boss room whose dungeon is not done? In a doorway it counts as in its own room */
-export function blockHeld(c, e, t, cleared, done = false) {
-  const r = c.tiles.room[t], room = r >= 0 ? c.rooms[r].id : e.room;
-  if (c.waves && c.waves[room] && c.waves[room].length && !cleared.has(room)) return true;
-  return !done && Object.values(c.ents).some((x) => x.glyph === 'M' && x.room === room);
+/** is block e, now on tile t, held still for Pip, who pushes it from tile `from` (R5; the solver's rule: heldFrom)? While the wave of
+ *  its room is live, or for whoever stands in that room before it is cleared this visit; the same of a boss's hall until the
+ *  dungeon is done. In a doorway it counts as in its own room. o: { cleared, live: the room ids (a Set, a Map), done } */
+export function blockHeld(c, e, t, from, { cleared, live = null, done = false }) {
+  const i = c.tiles.room[t], r = i >= 0 ? i : c.rooms.findIndex((R) => R.id === e.room), room = c.rooms[r].id, inside = heldFrom(c, from, r);
+  if (c.waves && c.waves[room] && c.waves[room].length && !cleared.has(room) && (inside || !!(live && live.has(room)))) return true;
+  return !done && inside && Object.values(c.ents).some((x) => x.glyph === 'M' && x.room === room);
 }
 /** where block i of bl goes when Pip, standing behind it, pushes it `dir`, or −1 (held, or the shared rule refuses).
- *  o: { pass(tile): may a block enter that door now?, cleared, done } */
+ *  o: { pass(tile): may a block enter that door now?, cleared, live, done } */
 export function pushTarget(c, list, bl, i, dir, o) {
-  return blockHeld(c, list[i], bl[i], o.cleared, o.done) ? -1 : pushTo(c, bl, i, dir, o.pass);
+  return blockHeld(c, list[i], bl[i], pushFrom(c, bl[i], dir), o) ? -1 : pushTo(c, bl, i, dir, o.pass);
 }
 /** may a block enter door entity e's tile (the solver's rule: only a block holds a plate for it, never Pip's weight)?
  *  on(plateId): is a block on that plate? */

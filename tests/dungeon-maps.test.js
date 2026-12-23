@@ -55,5 +55,8 @@ describe('dungeon and Hollow data files', () => {
         if (L.mapFromBible !== false) expect(L.map).toEqual(block.lines);
       }
     });
+    test(`${file}: nor does a player who leaves things undone on his way lose them`, async () => {
+      expect(solve(compile((await import(join(ROOT, file))).default), { idle: true }).errors).toEqual([]);
+    }, 60000);
   }
 });

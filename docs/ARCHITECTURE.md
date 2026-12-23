@@ -902,8 +902,9 @@ makes the entity's `after`; rules read an entity through `now(e, flipped)`, neve
 before until Pip steps into one, so that he sees the lanterns go out; colliders and rules do not wait.
 
 **9b.4 At play** (bible `dungeons.md#rules`, `#entities`). Pip leans on a block for 0.35 s and it slides one tile in 0.3
-s, if the next tile is floor of the same height and free; it never enters `w`, `=` or a gap, nor moves while its room's
-wave is live or its boss undefeated. A block enters an open door, but not one that only Pip's own weight on a `p` holds
+s, if the next tile is floor of the same height and free; it never enters `w`, `=` or a gap. It keeps still while its room's
+wave is live, and for whoever stands in that room before the wave is cleared or its boss calm (`heldFrom`, `blockHeld`): from the
+doorway it moves, so a block left before the way in on an earlier visit is no wall. A block enters an open door, but not one that only Pip's own weight on a `p` holds
 open. A switch cools down for 0.5 s. A wave starts when Pip steps into its room, once per visit, at most four enemies
 alive, each kept to its room; the last poof clears it. A block pushed while its room's wave is live stays put, and Pip is told once (`ui.dungeon.blockbusy`). A visit ends when Pip leaves the realm. At no hearts he wakes at
 `@` with everything he solved kept. The rooms never show a name card; the map card draws those he has seen, all of them
@@ -938,7 +939,9 @@ as soon as its condition holds: it never costs anything, and a gap of one tile i
 1. every `X` (and a house's `u`) and every `B` can be reached from `@`;
 2. every chest, petal and gem bag can be opened;
 3. from every state he can get into, each of those is still possible: no key spent on the wrong door, no block stuck, no
-   drop without a way back;
+   drop without a way back. Every such state is also taken as the start of a **new visit** (Save & Quit and Continue, home and back):
+   Pip at `@`, the waves about again, everything the save holds as it is. Nothing may be lost there either, and a visit is never
+   counted as the way out of a dead end;
 4. before each `L` there are enough small keys;
 5. `solution` replays, each step legal when it comes.
 
@@ -946,8 +949,15 @@ as soon as its condition holds: it never costs anything, and a gap of one tile i
 it, and because the search has Pip do all he safely can before anything else, `solve` starts a second time from the state in which he
 hit it as early as the `solution` allows (`earlyFlip`): a thing the flip shuts away for good from him who left it behind is found. A room with **one
 block that `stays`** and a lever is searched by itself: the tiles where the block changes nothing for anybody (`looseTiles`) are passed over, so
-such rooms add up instead of multiplying (`under_roots`: 265 states for 124,491, the same verdict and tiles; `solve(c, { exact: true })` is the full
-search). `machine(c)` gives the rules move by move and `replay(c, steps)` runs a list; the depth test (`tests/dungeon-depth.test.js`, bible
+such rooms add up instead of multiplying (`under_roots`: 519 states, half of them new visits, where the full search, `solve(c, { exact: true })`, had 124,491
+before it knew of visits). A doorway that shuts with Pip in it lets him out on either side, and he cannot come back through it.
+`tests/dungeon-compile.test.js` holds both searches against each other on 250 random little dungeons (`tests/lib/dungeon-fuzz.js`).
+
+**What it leaves out.** The search has Pip take every key, chest and lantern as soon as he safely can, so it does not see a player who leaves a chest
+shut and then shuts himself off from it. `solve(c, { idle: true })` also plays the one who takes only what his next move needs. It is
+slower (about 5 s for `under_roots`, 944 states), so only `tests/dungeon-maps.test.js` asks for it, once for every dungeon.
+
+`machine(c)` gives the rules move by move and `replay(c, steps)` runs a list; the depth test (`tests/dungeon-depth.test.js`, bible
 `#depth-test`; its own row per dungeon in `LANDED`) counts beats in that replay.
 
 It assumes the sword clears any wave (a ghost species needs the `lantern`, a lit room or a lamp), and that every `flag:`
@@ -956,7 +966,8 @@ never opens on an empty room, passes silently**.
 
 `solution` actions: `take` (`k` `+` `*`), `open` (a chest), `unlock` (`L` `B`), `hit` (`s`), `kindle` (`l` `g`), `pull`
 (`r`), `warp` (`^`), `clear` (a room id), `push` (a `b`, plus `'N'` `'E'` `'S'` or `'W'`) and `goto` (walk to any
-entity, or beside it). Walking is implied: `goto` only records where the way leads.
+entity, or beside it). Walking is implied: `goto` only records where the way leads. `replay` also knows `['visit']`, a new visit; `G.debug.dungeon.solve`
+goes home and back for it, or (`['visit', 'quit']`) quits and Continues.
 
 **9b.6 Every message and its fix.** Each starts with `<id>: ` and names a tile as `(col,row)` of its level. `compile`
 checks in four rounds and stops after the first round with faults, so mending one lot can show the next. In a `needs …`
@@ -1019,6 +1030,7 @@ message, `or` lists alternatives: any one of them would do.
 | `r2:L1 (3,4) needs 2 small keys, 1 reachable before it` | it is the second lock Pip meets and only one key comes before it: add a `k`, or take a lock away |
 | `after r1:L1 unlocked, r3:c1 (6,3) can no longer be reached` | he can spend the key on the wrong door: as many keys as doors in reach at once, or put one door behind the other |
 | `after r1:b1 pushed N to (2,1), r2:c1 (3,6) can no longer be reached (no reset lever in r1)` | the block sticks: add an `r` **in the room the block starts in**, or make room round it |
+| `after r2:b1 pushed N to (5,1) and a new visit, r2:c1 (8,3) can no longer be reached` | he leaves the block before the only way in and quits: the lever is inside with it. Room behind that tile, so that he can push it in from the doorway |
 | `after r2:s1 hit, r2:c1 (4,1) can no longer be reached` | the flip shuts something he cannot open again from where he is, or had not used yet |
 | `after a drop to (4,1), r1:X1 (3,0) can no longer be reached` | he can fall where there is no way back: a step of 2 digits up, or a door out |
 | `solution step 3 (open r2:c1) is not legal here` | the first step that cannot be done at that point: a missing step before it, the wrong action for the glyph, or a wrong id. Mend it and run again |

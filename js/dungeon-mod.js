@@ -923,7 +923,7 @@ export default {
       if (d && (!d.open || d.sealed)) return false;
       return !!e && doorTakesBlock(e, D, S, { ...live, clear: () => live.clear(d) }, onPlate);
     };
-    const t = pushTarget(c, P.blockList, P.blocks.map((q) => q.t), b.i, dir, { pass, cleared: P.cleared, done: !!D && D.done === true });
+    const t = pushTarget(c, P.blockList, P.blocks.map((q) => q.t), b.i, dir, { pass, cleared: P.cleared, live: P.waves, done: !!D && D.done === true });
     if (t < 0) return false;
     b.t = t; b.fx = b.x; b.fz = b.z; b.k = 0; b.mode = 'slide';
     b.saved = saveBlock(S, id, c, b.e.id, t);

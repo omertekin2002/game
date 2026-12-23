@@ -276,7 +276,7 @@ entity (listed with the step). All emit `EV.PUZZLE { id, on }` when they change.
 | Pressure plate | `p` | down while Pip (circle 0.32 m) or a block overlaps its tile centre ± 0.8 m | S-052 |
 | Hold plate | `P` | down only under a block | S-052 |
 | Crystal switch | `s` | sword hit toggles (0.5 s cooldown); a beam or ember hit also toggles; colour blue off / gold on | S-053 |
-| Push-block | `b` | Pip pushes into it for 0.35 s → slides 1 tile in 0.3 s if the next tile is floor of the same height, free of blocks, pillars, chests and closed doors; never onto `_ ~ w =`. Blocks are **not** pushable while a wave is live in the room | S-053 |
+| Push-block | `b` | Pip pushes into it for 0.35 s → slides 1 tile in 0.3 s if the next tile is floor of the same height, free of blocks, pillars, chests and closed doors; never onto `_ ~ w =`. Blocks are **not** pushable while a wave is live in the room; from its doorway, before the wave has begun, they are ([decision 53](#decisions)). | S-053 |
 | Reset lever | `r` | returns every block of its room to its start tile in 0.6 s (blocks fade out and in) | S-053 |
 | Wall-lantern | `l` | `[E] Kindle · Lantern` (needs the Glowbud Lantern) or its listed trigger lights it; lit for good, saved | S-057 / S-059 |
 | Glowbud door | `g` | A bud in an arch. Opens for good when **(a)** every lantern in its `lit:` list is lit, or **(b)** Pip uses `[E] Kindle · Glowbud door` within 1.5 tiles (3 m) of it with the Glowbud Lantern. Doors marked `lanternOnly` ignore (a) | S-057 / S-059 |
@@ -4607,3 +4607,7 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
     counts only where a `clear` waits for it, though a wave that holds a block still is one of the "three kinds" of the room before the boss.
     Two beats are in one chain when they feed one condition, or when without the one the other, or one same later step of that room, cannot be done.
     r3's two (the block for the key, the lantern for the hatch) never meet, so it is no compound room: d1 has four.
+53. **A block before the way in** (2026-12-23, join of M08). S-053 held a block wherever its room's wave was not yet cleared *on this visit*, so a block
+    left before the only door, a quit and a Continue shut a room for good (r3, r7), and `solve` did not see it. Now it is held while the wave is live,
+    as the entity table says, and for whoever stands inside before the wave is cleared; from the doorway Pip pushes it in. `solve` takes every state
+    as the start of a new visit too, in every dungeon. A block that `stays` is also put back at its start if a save has it outside its room.

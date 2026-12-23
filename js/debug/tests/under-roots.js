@@ -23,7 +23,8 @@
 //                     solver the same after every step
 //   the flip left behind   hit, and then: quit at once, home and back, dizzy, quit in each room that shows it: always the same dungeon,
 //                     each room's change shown once
-//   any order         twice 170 random moves the solver allows, the game after each as the solver has it, and what the one offers the other does
+//   any order         twice 170 random moves the solver allows, five of them a new visit, the game after each as the solver has it, and what the
+//                     one offers the other does
 //   the stairs        a quit, a dizzy spell and a block on the landing; no second press; the dark is there at once; a hatch to a level still to
 //                     come is sealed
 //   the dark rooms    r6 from both its buds, r7 from its door and the cellars from their stairs, in both cameras: mean luminance ≥ 0.10
@@ -259,6 +260,31 @@ const tests = [
       t.frames(3); push();
       t.ok(block() !== '[4,11]', 'and now it slides', block());
     } finally { game.ui.toast = toast; }
+  }],
+
+  ['Under the Roots, a block left before the only way in: after Save & Quit and Continue he pushes it in from the doorway, in r3 and in r7, and the wave comes as he steps in', async (t) => {
+    const { game, D } = t;
+    if (!await enter(t)) return;
+    const quit = async () => { game.saveAndQuit(); until(t, () => game.state === 'title', 200); D.loadSave(store.get(SAVE_KEY)); await settle(t); t.dlgDone(); t.frames(3); }, block = (id) => String(D.dungeon.state().blocks[id]);
+    const WEST = -Math.PI / 2, gone = () => { for (const e of game.enemies) { e.hp = 0; e.alive = false; } t.frames(3); };
+    D.god(true); D.give('lantern');
+    for (const id of ['r3:g1', 'r2:g1', 'r7:L1']) D.dungeon.open(id);
+    for (const [id, room, pushes, left, door] of [['r3:b1', 'r3', 'SEEEEE', '9,12', [10, 12]], ['r7:b1', 'r7', 'NE', '9,20', [10, 20]]]) {
+      D.dungeon.warp(room); t.frames(3); gone(); D.freezeAI(true);
+      for (const d of pushes) { D.dungeon.push(id, d); t.frames(25); }
+      if (!t.eq(block(id), left, `${id} before the door`)) return;
+      await quit();
+      t.eq([D.dungeon.info().room, block(id)].join(' '), `r1 ${left}`, 'Continue: at the entrance, the block where he left it');
+      D.dungeon.warp(room === 'r3' ? 'r2' : 'r6'); gone();
+      D.teleport(...at(game.world, door[0] + 1.2, door[1]), WEST, 0); t.frames(3); D.look(WEST, 0); D.move(0, 1);
+      const n = until(t, () => D.dungeon.info().room === room, 400); D.move(0, 0); t.frames(25);
+      t.ok(n >= 0 && block(id) === `${left.split(',')[0] - 1},${left.split(',')[1]}`, `one push, and he is in ${room}`, [n, block(id)]);
+      t.eq((D.dungeon.waves().live[room] || {}).alive, 2, 'and there they are');
+      const was = block(id); D.dungeon.push(id, 'W'); t.frames(25); t.eq(block(id), was, 'with them about it keeps still');
+      gone(); t.ok(D.dungeon.push(id, 'W') === true, 'with them gone it moves');
+    }
+    // a place it cannot be in now (a doorway, another room: a save from before it was bound to its own): back at its start
+    for (const cell of [[10, 12], [11, 12], [15, 8]]) { game.S.dungeons[ID].blocks = { 'r3:b1': cell }; t.frames(3); t.eq(block('r3:b1'), '4,11', `saved at ${cell}: at its start`); }
   }],
 
   ['Under the Roots, the trench: a hop from a run crosses it, late off the edge too; a walk off the edge puts him back unhurt', async (t) => {
@@ -664,7 +690,7 @@ const tests = [
     } finally { game.ui.toast = toast; D.god(true); }
   }],
 
-  ['Under the Roots, any order: twice 170 moves picked at random from what the solver allows, and after each the game is as the solver has it; what the solver does not offer the game refuses', async (t) => {
+  ['Under the Roots, any order: twice 170 moves picked at random from what the solver allows, with a visit home or a quit now and then, and after each the game is as the solver has it; what the solver does not offer the game refuses', async (t) => {
     const { game, D } = t, { compile, machine } = await import('../../realms/dungeon-compile.js');
     const data = (await import('../../realms/dungeons/under_roots.js')).default, c = compile(data), T = c.tiles, M = machine(c), raised = (s) => M.raise(s.f, s.bl, M.region(s.pos, s.f, s.bl)) || s.f;
     const plate = Object.fromEntries(M.blocks.map((b) => [b.id, Object.values(c.ents).find((e) => e.glyph === 'P' && e.room === b.room).t])), far = (a, b) => Math.abs(T.col[a] - T.col[b]) + Math.abs(T.row[a] - T.row[b]);
@@ -675,8 +701,8 @@ const tests = [
       for (let k = 0; k < 170; k++) {
         const f = raised(s), ms = M.moves(f, s.bl, M.region(s.pos, f, s.bl)), r = pick(10);
         const fresh = ms.filter((m) => !['push', 'pull', 'warp'].includes(m.act) && !seen.has(m.act + ' ' + m.ent)), near = ms.filter((m) => m.act === 'push' && far(m.to, plate[m.ent]) < far(s.bl[M.blocks.findIndex((b) => b.id === m.ent)], plate[m.ent]));
-        const L = r < 4 && fresh.length ? fresh : r < 8 && near.length ? near : ms, m = L[pick(L.length)], step = [m.act, m.ent, m.dir].filter(Boolean);
-        steps.push(step); states.push((s = M.step({ ...s, f }, step))); seen.add(m.act + ' ' + m.ent);
+        const L = r < 4 && fresh.length ? fresh : r < 8 && near.length ? near : ms, m = L[pick(L.length)], step = k % 30 === 29 ? ['visit', k % 60 === 59 ? 'quit' : 'home'] : [m.act, m.ent, m.dir].filter(Boolean);
+        steps.push(step); states.push((s = M.step({ ...s, f }, step))); if (step[0] !== 'visit') seen.add(m.act + ' ' + m.ent);
       }
       const r = await D.dungeon.solve(ID, { steps, step: (n) => {
         // every lantern, bud, hatch, stair and lock Pip can get to now: offered by both or by neither

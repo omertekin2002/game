@@ -4,7 +4,8 @@
 //  o.from   the step to begin at: its index, 'annex' (the first stair), or its entity id. The save is set to what the solver has there
 //           (seat), and Pip stands where the step is done
 //  o.to     the step to stop before (an index or an entity id; default the end)
-//  o.steps  other steps than the data's `solution`
+//  o.steps  other steps than the data's `solution`; ['visit'] among them: Pip goes home and comes back in (a new visit: the waves are about
+//           again), or, ['visit', 'quit'], Save & Quit and Continue
 //  o.step   fn(n, [act, ent, dir], view) after each one
 // → { ok, n (steps played), bad: null | { n, step, why }, view }. Whoever plays needs no feet here: Pip is put on the tile the solver
 // acts from. The walking itself is the in-page walks' (js/debug/tests/under-roots.js).
@@ -15,6 +16,8 @@ import { STEP } from '../clock.js';
 import { dstate } from '../dungeon-puzzle.js';
 import { abilityOf } from '../abilities.js';
 import * as items from '../items.js';
+import { store } from '../core.js';
+import { SAVE_KEY } from '../data.js';
 
 /** save S as solver view v of dungeon c has it: nothing else of the dungeon's is kept */
 export function seat(S, id, c, v) {
@@ -52,7 +55,8 @@ export function differ(a, v) {
 }
 
 export async function playSolution(game, mod, id, o = {}) {
-  const c = compile(DUNGEON_DATA[id]), steps = o.steps || c.solution || [], D = globalThis.G.debug, S = game.S;
+  const c = compile(DUNGEON_DATA[id]), steps = o.steps || c.solution || [], D = globalThis.G.debug;
+  let S = game.S;
   const find = (x, or) => (x == null ? or : x === 'annex' ? steps.findIndex(([a]) => a === 'warp') : typeof x === 'number' ? x : steps.findIndex(([, e]) => e === x));
   const from = find(o.from, 0), to = find(o.to, steps.length), R = replay(c, steps.slice(0, to));
   const bad = (n, why) => ({ ok: false, n: n - from, bad: { n, step: steps[n], why }, view: null });
@@ -67,14 +71,25 @@ export async function playSolution(game, mod, id, o = {}) {
   if (from > 0 || o.seat !== false) seat(S, id, c, view(from - 1));
   const r = await D.realm(id);
   if (game.realms.id !== id) return bad(from, `cannot enter: ${r && r.why}`);
-  const P = mod.pz;
+  let P = mod.pz;
   for (const w of view(from - 1).cleared) if (c.waves[w]) P.cleared.add(w);   // (a wave is a visit's: the save knows none)
   frames(3);
   const xz = (t) => mod.tileXZ(t), stand = (t) => { const [x, z] = xz(t), p = game.player; p.place(x, z, p.facing); game.view.snap(); frames(2); };
   for (let n = from; n < R.trace.length; n++) {
     const [act, ent, dir] = steps[n], t = R.trace[n];
     let did = true;
-    if (act === 'warp') { stand(P.ways.find((w) => w.e.id === ent).e.lands.find((u) => !P.blocks.some((b) => b.t === u))); did = D.dungeon.stair(ent); calm(); did = did === true && mod.W.tileAt(game.player.pos.x, game.player.pos.z) === t.pos; }
+    if (act === 'visit') {
+      if (ent === 'quit') {
+        game.saveAndQuit();
+        did = until(() => game.state === 'title');
+        D.loadSave(store.get(SAVE_KEY));
+        for (let i = 0; i < 20000 && (game.realms.busy || game.trans); i++) { if (game.trans && game.trans.phase !== 'hold') frames(1); else await new Promise((ok) => setTimeout(ok, 0)); }
+        S = game.S;
+      } else { await D.realm(REALMS[id].parent || 'home'); await D.realm(id); }
+      if (game.realms.id !== id) return bad(n, 'not back in');
+      P = mod.pz;
+      frames(3);
+    } else if (act === 'warp') { stand(P.ways.find((w) => w.e.id === ent).e.lands.find((u) => !P.blocks.some((b) => b.t === u))); did = D.dungeon.stair(ent); calm(); did = did === true && mod.W.tileAt(game.player.pos.x, game.player.pos.z) === t.pos; }
     else {
       stand(t.pos);
       if (act === 'hit') { const w = P.switches.find((x) => x.e.id === ent); w.cd = 0; did = D.dungeon.hit(ent) != null; }
@@ -88,7 +103,7 @@ export async function playSolution(game, mod, id, o = {}) {
         const boss = Object.values(c.ents).find((e) => e.glyph === 'M' && e.room === ent);
         // (a boss's room before its boss is built: its door is opened as his reward will)
         if (boss && !c.waves[ent]) { for (const d of P.doors) if (d.e.when === 'boss' && d.beside.includes(ent)) D.dungeon.open(d.e.id); }
-        else did = until(() => { for (const w of P.waves.values()) for (const e of w.alive) { e.hp = 0; e.alive = false; } return P.cleared.has(ent); });
+        else did = until(() => { const w = P.waves.get(ent); if (w) for (const e of w.alive) { e.hp = 0; e.alive = false; } return P.cleared.has(ent); });   // (that room's: another's may be about too)
       }
     }
     frames(2);
