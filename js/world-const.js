@@ -3,6 +3,8 @@
 export const SIZE = 360, HALF = 180, N = SIZE + 1;
 export const CHUNK = 40;
 export const NCH = Math.ceil(SIZE / CHUNK);
+/** how far (m) the beams of a plank deck reach down from its top (js/realms/decks.js): a head lower than that passes under it (S-083) */
+export const DECK_UNDER = 0.25;
 /** the Lamplighter kit's solids (S-082a; docs/roadmap/bible/atlas-isles.md#shared): the `solid` a record of W.waystones or
  *  W.beacons carries, which world-post.js attachPost makes a collider. Half length, half depth and height of a bench; a
  *  beacon's plinth and height at scale 1; a jetty lamp's post */

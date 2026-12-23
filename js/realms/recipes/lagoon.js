@@ -8,7 +8,7 @@
 // Bearings are compass degrees (0 north, clockwise); d is the distance inland from the shore line, dL from the lagoon's edge.
 import { RealmWorld, RECIPES } from '../world-realm.js';
 import { RNG, clamp, lerp, smoothstep, sampleSpline, distToSeg, len2, TAU } from '../../util.js';
-import { addDeck, deckRails, layRails } from '../decks.js';
+import { addDeck, deckRails, layRails, standStilts } from '../decks.js';
 import { bareMask, onLine, scatterTable } from '../scatter-table.js';
 import { CORAL_TINTS, RIM, SOLID as KIT } from '../props/duskwick.js';
 import { CHIMNEY, HOUSE, LONG, MAST, SOLID as BIG } from '../props/duskwick-landmarks.js';
@@ -44,10 +44,12 @@ export const LAGOON = {
   /** where rings of light lie on the lagoon by night (S-085): open water beside the walks, near enough to look down on */
   glows: [[-16, 62], [-1, 71], [-15, 108], [0, 116], [-16, 124], [-1, 131], [14, 81], [30, 82], [30, 97], [46, 97], [61, 95], [-29, 84], [-14, 40], [-46, 83], [-60, 98], [-75, 99], [-76, 84], [-3, 42]],
   mouth: { x: -8, z0: 150, z1: 182, w: 26, h: -2.6 },
+  /** the berth before the jetty's head, dug for a boat: too deep to wade from the planks' end (hw: half its width; south of it the rim goes on round) */
+  berth: { x: -8, z0: 136, z1: 142.4, hw: 4.6, h: -1.1 },
   rocks: { x: [-24, 8], z: [150, 176], every: 3.5, r: [1.2, 2.0] },
   dunes: { from: 175, to: 315, w: 40, h: [0.6, 4], along: 20, wave: 30 },
   /** x, z, radius, rim height: a small terrace between P2 and P5, the highest to the north. The first is the largest */
-  pools: [[-122.5, -50.5, 5, 2.0], [-119.5, -61, 4.5, 2.7], [-109.8, -56.5, 4, 2.3], [-109, -67, 4, 3.0], [-118, -69.9, 3.5, 3.5], [-101.5, -55, 3, 2.0]],
+  pools: [[-125.5, -50.75, 5, 2.0], [-119.5, -61, 4.5, 2.7], [-109.8, -56.5, 4, 2.3], [-109, -67, 4, 3.0], [-118, -69.9, 3.5, 3.5], [-101.5, -55, 3, 2.0]],
   chimneys: [{ x: -152, z: -22, r: 5, h: 18 }, { x: -160, z: -8, r: 4, h: 14 }, { x: -145, z: -2, r: 3.5, h: 11 }],
   tube: { x: -62, z: -40, bx: -86, bz: -58, w: 12, h: 4.4, lane: 4, room: 5 },
   /** the terraces by d (their risers' feet), the ramps' bearings, how long and wide a ramp is; the reef shelf's heights */
@@ -73,7 +75,8 @@ export const LAGOON = {
   ruins: [{ id: 'duskwick:knoll-ring', kind: 'kit_ruin_ring', x: 20, z: -32, rot: 0.5 }, { id: 'duskwick:saddle-arch', kind: 'kit_ruin_arch', x: 84, z: -86, rot: 2.16 }],
   /** the Vault door: in the cliff behind the ledge, looking out to sea (the ledge's middle is (146, -140)) */
   vaultDoor: { x: 146, z: -132.9, deg: 0 },
-  town: { band: 20, blend: 12 },
+  /** Wickhaven's band round the lagoon; how far from the isle's middle the two shore regions begin (nearer in all of it is Tower Head's knoll); the blend at each border */
+  town: { band: 20, blend: 12, middle: 60 },
   /** each region's landmark (S-084b builds them; the Chimneys stand) and its top's height; S-086a's benches and the landmark each looks at.
    *  From every entry and bench the view to it is kept clear: sightlines() */
   landmarks: { wickhaven: [-8, 86, 17.6], towerhead: [126, -124, 42], coralsteps: [136, 40, 27], embersands: [-152, -22, 18] },
@@ -200,7 +203,8 @@ export class LagoonWorld extends RealmWorld {
       if (d < -B.fall && dp > P.r + 26 && (z < M.z0 || Math.abs(x - M.x) > M.w)) { H[k] = B.floor; continue; }   // the open sea
       // the sea floor, the beach, then the low bumpy ground inland
       let h = d < 0 ? Math.max(B.floor, lerp(B.edge, B.floor, -d / B.fall)) : lerp(B.edge, B.top, Math.min(1, d / B.w));
-      if (d > B.w) h = G.h + G.bump * noise.fbm(x / G.scale, z / G.scale, 2) * smoothstep(B.w, B.w + 10, d);
+      // (even ground under the headland's landward slope: no bump of it may make that too steep)
+      if (d > B.w) h = G.h + G.bump * noise.fbm(x / G.scale, z / G.scale, 2) * smoothstep(B.w, B.w + 10, d) * (dp < P.r + 30 ? smoothstep(P.r + P.land - 3, P.r + 30, dp) : 1);
       const land = h;
       // Ember Sands: long dunes whose crests run across bearing 20
       const wd = d > 5 && d < D.w + 12 ? Math.min(sector(deg, D.from, D.to, 9), smoothstep(5, 13, d) * (1 - smoothstep(D.w, D.w + 12, d))) : 0;
@@ -220,7 +224,7 @@ export class LagoonWorld extends RealmWorld {
       if (dp < P.r + 26) {
         const b = bearing(x - P.x, z - P.z), sea = sector(b, P.sea[0], P.sea[1], 13), t = dp - P.r;
         const top = P.h + 0.22 * noise.fbm(x / 13 + px, z / 13 + pz, 2) * smoothstep(3, 14, -t);
-        const back = t <= 0 ? top : lerp(P.h, h, ease(t / P.land));
+        const back = t <= 0 ? top : lerp(P.h, h, ease(t / P.land, 0.05));
         const face = t <= 0 ? top : Math.max(B.floor, P.h - P.cliff * t);
         // no beach at the seaward cliffs' feet: the water comes up to the rock
         const foot = smoothstep(0.55, 1, sea) * smoothstep(5, 9, t), low = lerp(h, Math.min(h, -1.6), foot);
@@ -237,6 +241,8 @@ export class LagoonWorld extends RealmWorld {
         const dm = distToSeg(x, z, M.x, M.z0 + M.w / 2, M.x, M.z1 + 30) - M.w / 2;
         if (dm < 5) h = Math.min(h, lerp(M.h, h, smoothstep(-1.5, 4, dm)));
       }
+      const Q = L.berth;
+      if (z > Q.z0 && z < Q.z1 + 2) h = Math.min(h, lerp(Q.h, h, smoothstep(0, 1.6, Math.max(Math.abs(x - Q.x) - Q.hw, z - Q.z1))));
       H[k] = h;
     }
     this.saddle();
@@ -248,6 +254,8 @@ export class LagoonWorld extends RealmWorld {
     for (const [x, z] of TOWN.heads) this.flattenDisc(x, z, 3, 4, DECK_H - 0.02);
     this.computeSlope();
     this.makePaths();
+    this.basins();
+    this.computeSlope(...this.box(...HOT));
     for (const f of L.flats) this.flattenDisc(f.x, f.z, f.r, 3, f.h);
     this.cupboard();
     this.vaultCut();
@@ -296,14 +304,23 @@ export class LagoonWorld extends RealmWorld {
   /** the hot pools: a low mound, then each basin on its own step of it, its floor 0.3 m under the rim */
   hotPools() {
     const { H } = this, P = LAGOON.pools;
-    this.cells(-150, -86, -88, -24, (x, z, k) => {
+    this.cells(...HOT, (x, z, k) => {
       let near = Infinity, lv = 0, sum = 0;
       for (const [px, pz, r, y] of P) { const d = Math.max(0, len2(x - px, z - pz) - r - 1.1), w = 1 / (0.05 + d * d); near = Math.min(near, d); lv += y * w; sum += w; }
       const t = smoothstep(0.3, 7.5, near);
       if (t < 1) H[k] = lerp(lv / sum, H[k], t);
-      for (const [px, pz, r, y] of P) { const d = len2(x - px, z - pz); if (d < r + 0.5) H[k] = lerp(y - 0.3, y, smoothstep(r - 0.9, r + 0.3, d)); }
     });
+    this.basins();
     for (const [x, z, r, y] of P) this.tidePools.push({ x, z, r: r - 0.15, y: y - 0.1, kind: 'hot' });
+  }
+  /** each pool's level rim and the floor 0.3 m under it. Pressed in again once the paths are laid: the bank of one that passes by may not rise in the water */
+  basins() {
+    const { H } = this;
+    this.cells(...HOT, (x, z, k) => {
+      let q = null, out = 1.5;   // the pool he is in or nearest to, metres outside its rim
+      for (const p of LAGOON.pools) { const d = len2(x - p[0], z - p[1]) - p[2]; if (d < out) { out = d; q = p; } }
+      if (q) H[k] = lerp(lerp(q[3] - 0.3, q[3], smoothstep(-0.9, 0.3, out)), H[k], smoothstep(0.4, 1.5, out));
+    });
   }
 
   /** the Sizzle Sands Tube: a basalt ridge with a lane cut through it at ground height to a round room, open at one end (its roof is
@@ -352,7 +369,7 @@ export class LagoonWorld extends RealmWorld {
       if (t > -3 && into < 1.4) H[k] = lerp(y, Math.max(H[k], t > 0.6 ? S.h[0] : y), clamp(into / 1.3, 0, 1));
       if (t > 0.4 && into < 0.6) this.markDark(x, z);
     });
-    this.computeSlope(Math.floor(a.x + this.half) - 11, Math.floor(a.z + this.half) - 11, Math.ceil(a.x + this.half) + 11, Math.ceil(a.z + this.half) + 11);
+    this.computeSlope(...this.box(a.x - 11, a.z - 11, a.x + 11, a.z + 11));
     this.sites.coralCupboard = { x: +(a.x - ox * 0.6).toFixed(3), z: +(a.z - oz * 0.6).toFixed(3) };
   }
 
@@ -368,9 +385,11 @@ export class LagoonWorld extends RealmWorld {
       const d = Math.min(len2(x - bx, z - bz) - V.ledge, len2(x - sx, z - sz) - 1.6, s > 8.2 && s < 14.4 ? side : Infinity);
       if (d < 3) H[k] = lerp(y, H[k], d <= 0.3 ? 0 : clamp((d - 0.3) / (H[k] > y ? 1.6 : 2.7), 0, 1));
     });
-    this.computeSlope(Math.floor(x0 + this.half) - 18, Math.floor(bz + this.half) - 28, Math.ceil(bx + this.half) + 16, Math.ceil(z0 + this.half) + 8);
+    this.computeSlope(...this.box(x0 - 18, bz - 28, bx + 16, z0 + 8));
   }
 
+  /** a box in metres as the grid's corners (computeSlope's) */
+  box(x0, z0, x1, z1) { const h = this.half; return [Math.floor(x0 + h), Math.floor(z0 + h), Math.ceil(x1 + h), Math.ceil(z1 + h)]; }
   /** fn(x, z, k) for each grid point of a box */
   cells(x0, z0, x1, z1, fn) {
     const { half, size, n } = this, i0 = Math.max(0, Math.floor(x0 + half)), i1 = Math.min(size, Math.ceil(x1 + half)), j0 = Math.max(0, Math.floor(z0 + half)), j1 = Math.min(size, Math.ceil(z1 + half));
@@ -414,15 +433,16 @@ export class LagoonWorld extends RealmWorld {
   }
 
   // ------------------------------------------------------------------ regions
-  /** Wickhaven: the lagoon, the mouth's shores and the land within its band; elsewhere by bearing. regW keeps the four weights
-   *  (blended over 12 m) for the splat */
+  /** Wickhaven: the lagoon, the mouth's shores and the land within its band; elsewhere by bearing, but the middle of the isle, where the
+   *  sectors are only metres wide, is Tower Head's: P1 over the knoll leads from one into the other. regW keeps the four weights (blended
+   *  over 12 m) for the splat */
   fillRegions() {
     const { n, half, reg, deg, dL } = this, T = LAGOON.town, M = LAGOON.mouth, W = (this.regW = new Float32Array(n * n * 4)), b = T.blend / 2;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const x = i - half, z = j - half, k = j * n + i, a = deg[k], rho = len2(x, z);
       const shores = z > 100 && Math.abs(x - M.x) < 60 ? distToSeg(x, z, M.x, M.z0, M.x, M.z1) - M.w / 2 : Infinity;
       const town = 1 - smoothstep(-b, b, Math.min(dL[k], shores) - T.band);
-      const sH = inSector(a, rho, 315, 115, b), sC = inSector(a, rho, 70, 105, b), sE = inSector(a, rho, 175, 140, b);
+      const far = smoothstep(-b, b, rho - T.middle), sC = far * inSector(a, rho, 70, 105, b), sE = far * inSector(a, rho, 175, 140, b), sH = Math.max(1 - far, inSector(a, rho, 315, 115, b));
       const f = (1 - town) / (sH + sC + sE || 1), o = k * 4;
       W[o] = town; W[o + 1] = sH * f; W[o + 2] = sC * f; W[o + 3] = sE * f;
       let best = 0;
@@ -451,6 +471,7 @@ export class LagoonWorld extends RealmWorld {
     this.placeTidePools();
     this.R1 = this.R9 = null;
     this.dress();
+    standStilts(this);
   }
 
   /** S-084a: what grows and lies here, on a stream of its own. First what has a place of its own (the pools' stones, the coconuts, the grove,
@@ -762,9 +783,18 @@ export class LagoonWorld extends RealmWorld {
     for (const [x, z, r] of TOWN.moths) out.push({ kind: 'moth', x, y: DECK_H + 1.9, z, r, w: 0.42 });
     for (const [x, z] of L.glows) out.push({ kind: 'glow', x, y: 0.08, z, r: 2.4 });
   }
-  /** slot 4 is coral rubble here, not snow: it sounds and dusts like sand */
-  surfaceAt(x, z, y) { const s = super.surfaceAt(x, z, y); return s === 'snow' ? 'sand' : s; }
-  dustColor(x, z) { return this.splatB[this.splatK(x, z) * 4] > 0.5 ? 0xf6ddcf : super.dustColor(x, z); }
+  /** slot 4 is coral rubble here, not snow: it sounds and dusts like sand. Bare basalt is the floor of whole places (the Tube, the pools' terraces, the
+   *  headland): stone. In a hot pool his feet splash, though it is too shallow to slow him (wading) */
+  surfaceAt(x, z, y) {
+    const s = super.surfaceAt(x, z, y);
+    if (s === 'wood') return s;
+    if (this.tidePools.some((p) => p.kind === 'hot' && len2(x - p.x, z - p.z) < p.r)) return 'water';
+    return s === 'snow' ? 'sand' : s === 'grass' && this.splatB[this.splatK(x, z) * 4 + 2] > 0.5 ? 'stone' : s;
+  }
+  dustColor(x, z) {
+    const k = this.splatK(x, z) * 4, B = this.splatB;
+    return B[k] > 0.5 ? 0xf6ddcf : B[k + 2] > 0.5 ? 0xb9adc6 : super.dustColor(x, z);
+  }
 }
 
 /** the landmarks of which there is one */
@@ -773,6 +803,8 @@ export const ONCE = ['duskwick_tower', 'duskwick_wick_mast', 'duskwick_old_fan',
 const HOUSE_TINTS = [[1, 1, 1], [1.05, 0.97, 0.9], [0.95, 0.98, 1.0]];
 /** the tries of a palm of the Coco Grove, on its own spot first: [m out from the ring, rad round it] */
 const GROVE_STEPS = [0, 0.13, -0.13, 0.22, -0.22].flatMap((da) => [0, 1.2, -1.2, 2.4].map((dr) => [dr, da])).sort((a, b) => Math.abs(a[0]) + Math.abs(a[1]) * 9 - Math.abs(b[0]) - Math.abs(b[1]) * 9);
+/** the box round the hot pools and their mound */
+const HOT = [-150, -86, -88, -24];
 /** [x, z] at `rho` m from the middle on compass bearing `deg` */
 const xz = (deg, rho) => [Math.sin(deg * D2R) * rho, -Math.cos(deg * D2R) * rho];
 /** 1 inside the compass sector from → to (clockwise), 0 outside, blended over `blend` degrees just inside each border */

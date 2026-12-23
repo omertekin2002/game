@@ -2372,9 +2372,18 @@ CANON leaves these open; this file decides them. Each is a default a later step 
       21-24 m from it and must be in their own regions.
     - The Coral Cupboard is on bearing 124.5°, beside the 120° ramp, which cuts the same riser on bearing 120° itself. Its mouth
       is `W.sites.coralCupboard`, about (148, 102).
-    - The six hot pools stand between P2 and P5, which both cross the r 18 circle; the largest is at (−122.5, −50.5).
-    - The Coral Steps run out toward the lagoon and the middle of the isle in one walkable slope, and at both ends of their sector. On
-      bearing 160° the strip is only wide enough for the lowest terrace, so that ramp climbs one riser.
+    - The six hot pools stand between P2 and P5, which both cross the r 18 circle; the largest is at (−125.5, −50.75), 7.5 m from either path, so
+      that neither's bank comes up through its water.
+    - The two shore regions begin 60 m from the middle of the isle. Nearer in, where the bearing sectors are only metres wide, all of it is
+      Tower Head: Candle Knoll with its finds. P1 leads from Wickhaven straight into it, at (8, 15), and crosses no wedge of Coral Steps.
+    - The Coral Steps run out toward the lagoon and the middle of the isle in one walkable slope, and at both ends of their sector: from the reef
+      one can also walk round the ends of the cliffs. On bearing 160° the strip is only wide enough for the lowest terrace, so that ramp climbs one riser.
+    - The ramps are 3 m cuts with eased sides, 3.3-5 m wide to walk; on bearing 120° the bank of P3, which runs down them, makes them 5.7-6.8 m.
+    - Tower Head's landward slope is at most 0.7 (bearings 135-315), 0.76 where the saddle's shoulder runs into it. Slope and cliff meet over 13° inside each end of
+      the seaward arc, so at 330° and 120° themselves the ground is 0.9, and a cliff (1.1 and more) from about 345° to 105°.
+    - Before the jetty's open end the bed is dug to −1.1, a berth for the boat: with the rim's −0.3 there Pip could step off and wade in under the
+      town. The rim goes on round it, 3 m wide. A deck is ground only to feet that are on it: under one the bed's own depth and slope count, and 1.5 m of
+      room, so he wades the rim through under all three boardwalks and nowhere else under the planks. The stilts are solid to him there.
     - Planks to the houses are as long as the gap at the given coordinates, 5-10 m, not 4 m. The bazaar pier (its start is 6 m off
       the square) has a link of its own to the square, and the jetty ends in a 6 m wide head, which the bollard (−6, 140) stands on.
     - The Long House stands lengthwise north to south (10 × 14 m), so its door (−34, 101) is in its north end.

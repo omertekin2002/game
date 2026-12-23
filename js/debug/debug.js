@@ -105,7 +105,7 @@ export async function perfViews(game, id = null, o = {}) {
         let sh = [0, 0];
         for (let k = 0; k < nFrames; k++) { sc.last.frames.length = 0; hold(); game.runFrame(STEP, true, true); sh = sc.last.frames.reduce((a, f) => [a[0] + f[0], a[1] + f[1]], [0, 0]); }
         const totalCalls = info.calls, totalTris = info.triangles, vmCalls = cam === 'fp' && typeof D.vm === 'function' ? (D.vm().calls || 0) : 0;
-        rows.push({ view: i, cam, mainCalls: totalCalls - sh[0] - vmCalls, totalCalls, mainTris: totalTris - sh[1], totalTris, shadowCalls: sh[0], shadowTris: sh[1], vmCalls });
+        rows.push({ view: i, cam, eye: +view.simEye().y.toFixed(2), mainCalls: totalCalls - sh[0] - vmCalls, totalCalls, mainTris: totalTris - sh[1], totalTris, shadowCalls: sh[0], shadowTris: sh[1], vmCalls });
       });
     }
   } finally {

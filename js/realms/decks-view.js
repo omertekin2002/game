@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { GB } from '../toon.js';
 import { hash2, len2, TAU } from '../util.js';
-import { deckSides, deckTop } from './decks.js';
+import { deckSides, deckStilts, deckTop } from './decks.js';
 
 const C = { board: [0x9b7b56, 0xa58660, 0x8e7150, 0xab8d69, 0x957650], gap: 0x4f3e2c, beam: 0x7a5f43, stilt: 0x6b543c, post: 0x7a6450, rope: 0xc9b48a, iron: 0x4a4a52, brass: 0xb98a3c };
 const PITCH = 0.46, BOARD = 0.415, THICK = 0.09;   // m: board to board, a board's width and depth
@@ -46,19 +46,13 @@ function boards(b, D, seed) {
   }
 }
 /** the beams under a deck's edges and its stilts down to the ground */
-function frame(b, D, W, stood) {
+function frame(b, D, stilts) {
   for (const S of deckSides(D)) {
     const L = len2(S.bx - S.ax, S.bz - S.az), ux = (S.bx - S.ax) / L, uz = (S.bz - S.az) / L, yA = deckTop(D, S.ax, S.az), yB = deckTop(D, S.bx, S.bz);
     const inX = -S.nx * 0.07, inZ = -S.nz * 0.07;
     b.box(0.12, 0.2, Math.hypot(L, yB - yA) - 0.02, C.beam, { x: (S.ax + S.bx) / 2 + inX, y: (yA + yB) / 2 - 0.2, z: (S.az + S.bz) / 2 + inZ, ry: Math.atan2(ux, uz), rx: -Math.atan2(yB - yA, L), order: 'YXZ' });
-    const n = Math.max(1, Math.round(L / 4));
-    if (D.deck.legs) for (let i = 0; i <= n; i++) {
-      const d = 0.2 + ((L - 0.4) * i) / n, x = S.ax + ux * d - S.nx * 0.2, z = S.az + uz * d - S.nz * 0.2, y = deckTop(D, x, z) - 0.12, g = W.hAt(x, z);
-      if (y - g < 0.5 || stood.some((p) => len2(p[0] - x, p[1] - z) < 1.1)) continue;
-      stood.push([x, z]);
-      b.cyl(0.12, 0.15, y - g + 0.6, C.stilt, { x, y: (y + g - 0.6) / 2, z, seg: 7 });
-    }
   }
+  for (const s of stilts) if (s.deck === D) b.cyl(0.12, 0.15, s.top - s.foot + 0.6, C.stilt, { x: s.x, y: (s.top + s.foot - 0.6) / 2, z: s.z, seg: 7 });
 }
 /** posts and two sagging ropes along each of a deck's rails */
 function rails(b, D, posts) {
@@ -79,15 +73,15 @@ function rails(b, D, posts) {
 
 /** the merged meshes of W's decks: [{ group, built: { geo, ol } }] */
 export function deckMeshes(W) {
-  const groups = new Map(), stood = [], posts = [];
+  const groups = new Map(), stilts = deckStilts(W), posts = [];
   // S-084a: where one of the kit's pilings stands (a prop, on the rail line) it is the post and the stilt
-  for (const p of W.props) if (p.type === 'kit_jetty_post') { stood.push([p.x, p.z]); posts.push([p.x, p.z, p.y]); }
+  for (const p of W.props) if (p.type === 'kit_jetty_post') posts.push([p.x, p.z, p.y]);
   W.bridges.forEach((D, i) => {
     if (!D.deck) return;
     const g = D.deck.group;
     if (!groups.has(g)) groups.set(g, new GB());
     const b = groups.get(g);
-    boards(b, D, i * 31 + 7); frame(b, D, W, stood); rails(b, D, posts);
+    boards(b, D, i * 31 + 7); frame(b, D, stilts); rails(b, D, posts);
   });
   for (const c of W.colliders) if (c.kind === 'bollard') {
     const b = groups.values().next().value, y = c.y0;

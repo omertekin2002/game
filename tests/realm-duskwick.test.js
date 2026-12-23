@@ -1,7 +1,7 @@
 // Duskwick (S-083, js/realms/recipes/lagoon.js; docs/roadmap/bible/atlas-isles.md#duskwick): the first land beyond home. Its frozen prints,
 // its generation time, how much of it can be walked, its regions, the coordinates later steps build on, Wickhaven's decks and the
 // Vault Stair; what grows and lies on it (S-084a); its landmarks, houses, lantern strings and the Tower's outer stair (S-084b). Run with `bun test`.
-import { describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import * as THREE from 'three';
 import { PALETTES, REALMS, RECIPES, generateRealm } from '../js/realms/index.js';
 import { HOME_LAYERS, fogOf, hexOf } from '../js/realms/palettes.js';
@@ -13,11 +13,11 @@ import { CHIMNEY, FAN_CARDS, LONG, MAST, MODELS as BIG, VAULT_DOOR, mothLantern,
 import { TOWER, TOWER_POSTS, around, towerDecks, towerR } from '../js/realms/props/duskwick-tower.js';
 import { DIM, lampsOn, onCord, poleTip } from '../js/realms/lamp-strings.js';
 import { ONCE } from '../js/realms/recipes/lagoon.js';
-import { HIGH_ROOM } from '../js/world-collide.js';
+import { HIGH_ROOM, LOW_ROOM } from '../js/world-collide.js';
 import { attachPost } from '../js/world-post.js';
 import { portalState } from '../js/portals.js';
 import { t as text } from '../js/text/index.js';
-import { deckTop, onDeck } from '../js/realms/decks.js';
+import { deckStilts, deckTop, onDeck } from '../js/realms/decks.js';
 import { shapeDist } from '../js/world-collide.js';
 import { landPrint } from './lib/world-print.js';
 import PRINT from './fixtures/realm-prints/duskwick.json';
@@ -28,6 +28,28 @@ const cell = (x, z) => Math.floor(z + half) * size + Math.floor(x + half);
 const reached = (x, z) => W.reach[cell(x, z)] === 1;
 const region = (x, z) => W.regions[W.regionAt(x, z)].id;
 const ray = (deg, rho) => [Math.sin((deg * Math.PI) / 180) * rho, -Math.cos((deg * Math.PI) / 180) * rho];
+// js/phys.js and js/ambient.js load js/core.js, which needs a window (as tests/dungeon-realm.test.js does it)
+const NAMES = ['window', 'location'];
+let before = [], moveCircle, headroom, penetration, petalsFall;
+beforeAll(async () => {
+  before = NAMES.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
+  if (!globalThis.location) globalThis.location = { search: '' };
+  if (!globalThis.window) globalThis.window = {};
+  ({ moveCircle, headroom, penetration } = await import('../js/phys.js'));
+  ({ petalsFall } = await import('../js/ambient.js'));
+});
+afterAll(() => { for (const [n, d] of before) { if (d) Object.defineProperty(globalThis, n, d); else delete globalThis[n]; } });
+/** Pip's feet on the move, as js/player.js moves them (js/phys.js, the ground under him), from (x, z) at height y → { p, go(dx, dz, metres a second) → how far that step got } */
+function feet(x, z, y = W.hAt(x, z)) {
+  const p = { x, y, z }, o = { r: 0.32, extra: null, arena: null, grounded: true, step: 0.35, slide: true, on: null };
+  return { p, go(dx, dz, v = 2.7) {
+    const l = Math.hypot(dx, dz) || 1, x0 = p.x, z0 = p.z;
+    o.feetY = p.y;
+    moveCircle(W, { pos: p }, ((dx / l) * v) / 60, ((dz / l) * v) / 60, o);
+    p.y = W.groundFor(p.x, p.z, p.y, false);
+    return Math.hypot(p.x - x0, p.z - z0);
+  } };
+}
 /** the cells a walker gets to from (x, z) over cells of `walk` that keep(cx, cz) allows */
 function flood(walk, x, z, keep = () => true) {
   const seen = new Uint8Array(size * size), q = [cell(x, z)];
@@ -142,6 +164,12 @@ describe('the ground', () => {
     expect(W.regions.map((r) => [r.town === true, r.max, r.enemies.length])).toEqual([[true, 0, 0], [false, 0, 0], [false, 0, 0], [false, 0, 0]]);
     for (const [x, z, id] of [[-8, 88, 'wickhaven'], [112, -112, 'towerhead'], [126, 30, 'coralsteps'], [-118, -52, 'embersands'], [-60, -140, 'towerhead']]) expect(region(x, z)).toBe(id);
     for (const [x, z] of [[-8, 160], [-30, 160], [14, 160], ...TOWN.heads]) expect(region(x, z)).toBe('wickhaven');
+    // along each path the regions come in this order and no other: no card on the way that does not belong there (P1 over the knoll crossed a wedge of Coral Steps)
+    const along = (id) => W.paths[id].map((p) => region(p.x, p.z)).filter((r, i, a) => r !== a[i - 1]);
+    expect(Object.fromEntries(Object.keys(W.paths).map((id) => [id, along(id)]))).toEqual({
+      P1: ['wickhaven', 'towerhead'], P2: ['wickhaven', 'embersands'], P2b: ['wickhaven', 'embersands'], P3: ['wickhaven', 'coralsteps'], P4: ['towerhead'], P5: ['embersands', 'towerhead'],
+    });
+    for (let a = 0; a < 360; a += 10) for (const rho of [2, 20, 50]) { const [x, z] = ray(a, rho); expect(['towerhead', 'wickhaven']).toContain(region(x, z)); }   // the middle is the knoll's
     // every deck of the town is in it
     for (const b of W.bridges) if (!['vault', 'tower'].includes(b.deck.group)) for (const t of [0, 0.5, 1]) expect([b.id, region(b.ax + (b.bx - b.ax) * t, b.az + (b.bz - b.az) * t)]).toEqual([b.id, 'wickhaven']);
   });
@@ -163,8 +191,17 @@ describe('the ground', () => {
       for (let r = b > 14 && b < 52 ? 18 : 40; r < 56; r += 0.5) { const [dx, dz] = ray((b + 360) % 360, r); steep = Math.max(steep, W.slopeAt(112 + dx, -112 + dz)); }
       expect([b, steep >= 1.1]).toEqual([b, true]);
     }
-    // and an even slope inland (≤ 0.84: walkable), away from the paths cut across it
-    for (let b = 140; b <= 320; b += 10) { const [dx, dz] = ray(b, 52); if (W.pathDAt(112 + dx, -112 + dz) > 6 && !(Math.hypot(dx + 20, dz - 18) < 40)) expect([b, W.slopeAt(112 + dx, -112 + dz) < 0.84]).toEqual([b, true]); }
+    // and an even slope inland, ≤ 0.7 the whole way down, away from the paths cut across it; ≤ 0.76 where the saddle's shoulder runs into it
+    const S = LAGOON.saddle.crest;
+    let n = 0;
+    for (let b = 135; b <= 315; b += 3) for (let r = 42; r <= 62; r += 0.5) {
+      const [dx, dz] = ray(b, r), x = 112 + dx, z = -112 + dz;
+      if (W.pathDAt(x, z) < 6) continue;
+      const by = Math.min(...S.slice(1).map((q, i) => distToSeg(x, z, S[i][0], S[i][1], q[0], q[1]))) < 32;
+      expect([b, r, W.slopeAt(x, z) <= (by ? 0.76 : 0.7)]).toEqual([b, r, true]);
+      if (!by) n++;
+    }
+    expect(n).toBeGreaterThan(1000);
     for (const s of [...LAGOON.stacks, ...LAGOON.chimneys]) {
       expect(W.hAt(s.x, s.z)).toBeCloseTo(s.h, 3);
       for (let a = 0; a < 360; a += 30) { const [dx, dz] = ray(a, s.r + 0.3); expect(W.slopeAt(s.x + dx, s.z + dz)).toBeGreaterThan(1.5); }
@@ -211,6 +248,10 @@ describe('the ground', () => {
       expect(W.hAt(x, z)).toBeCloseTo(rim - 0.3, 1);
       expect(reached(x, z)).toBe(true);   // toes first
       expect(W.pathDAt(x, z)).toBeGreaterThan(3);
+      // its water lies whole: no bank of a path, no neighbour's rim comes up through it
+      const pool = hot.find((p) => p.x === x && p.z === z);
+      for (let a = 0; a < 360; a += 10) for (let d = 0; d <= pool.r; d += 0.25) { const [dx, dz] = ray(a, d); expect([x, z, a, d, W.hAt(x + dx, z + dz) - pool.y < 0.05]).toEqual([x, z, a, d, true]); }
+      expect(W.surfaceAt(x, z, W.hAt(x, z))).toBe('water');
     }
     // the Tube: shut the mouth and nothing inside is reached
     const T = LAGOON.tube, L = Math.hypot(T.bx - T.x, T.bz - T.z), ux = (T.bx - T.x) / L, uz = (T.bz - T.z) / L;
@@ -220,6 +261,10 @@ describe('the ground', () => {
     const shut = flood(W.walk, -8, 128, (x, z) => Math.hypot(x - T.x - ux * 2, z - T.z - uz * 2) > 4);
     expect([shut[cell(-64, 28)], shut[cell(T.bx, T.bz)]]).toEqual([1, 0]);
     expect(W.darkAt(-64, 28)).toBe(false);
+    // dark from wall to wall, and nowhere outside the ridge
+    for (let s = 0.75; s < L; s += 0.25) for (let lat = -1.95; lat <= 1.95; lat += 0.3) expect([s, lat, W.darkAt(T.x + ux * s + uz * lat, T.z + uz * s - ux * lat)]).toEqual([s, lat, true]);
+    for (let a = 0; a < 360; a += 10) for (let r = 0; r < 5; r += 0.45) { const [dx, dz] = ray(a, r); expect([a, r, W.darkAt(T.bx + dx, T.bz + dz)]).toEqual([a, r, true]); }
+    for (let i = 0; i < size * size; i++) if (W.dark[i]) { const x = (i % size) - half + 0.5, z = ((i / size) | 0) - half + 0.5; expect(Math.min(distToSeg(x, z, T.x, T.z, T.bx, T.bz), Math.hypot(x - T.bx, z - T.bz) - 3, Math.hypot(x - W.sites.coralCupboard.x, z - W.sites.coralCupboard.z) - 3.5)).toBeLessThan(4); }
   });
 
   test('Coral Steps: the reef, four terraces with cliffs between them, three ramps up, the Old Fan\'s ground and the Coral Cupboard', () => {
@@ -242,6 +287,16 @@ describe('the ground', () => {
     const C = W.sites.coralCupboard, [ox, oz] = ray(LAGOON.cupboard.at, 1);
     for (const [d, dark] of [[2.5, false], [0, true], [-2.6, true]]) expect([d, reached(C.x + ox * d, C.z + oz * d), W.darkAt(C.x + ox * d, C.z + oz * d)]).toEqual([d, true, dark]);
     expect(W.hAt(C.x - ox * 6.5, C.z - oz * 6.5)).toBeGreaterThan(2.7);   // rock behind it
+    for (let t = 0.2; t <= 3.8; t += 0.4) for (let lat = -1.9; lat <= 1.9; lat += 0.38) expect([t, lat, W.darkAt(C.x - ox * (t - 0.6) - oz * lat, C.z - oz * (t - 0.6) + ox * lat)]).toEqual([t, lat, true]);   // all its 4 x 4 m
+    // how wide the ramps came out, over which the whole climb can be walked: 3 m cuts with eased sides, and twice that where P3 runs down them (atlas-isles.md, decision 31)
+    const width = (a, d) => {
+      const r0 = W.shoreAt(a), [ux, uz] = ray(a, 1), ok = (l) => { for (let q = d - 3; q < d + 9; q += 0.2) if (W.slopeAt(ux * (r0 - q) - uz * l, uz * (r0 - q) + ux * l) >= 0.84) return false; return true; };
+      let lo = 0, hi = 0;
+      while (lo > -9 && ok(lo - 0.1)) lo -= 0.1;
+      while (hi < 9 && ok(hi + 0.1)) hi += 0.1;
+      return hi - lo;
+    };
+    for (const [a, risers, lo, hi] of [[85, 4, 3, 5.2], [120, 4, 5.5, 7], [160, 1, 3, 4.6]]) for (const d of S.d.slice(0, risers)) { const w = width(a, d); expect([a, d, w >= lo && w <= hi]).toEqual([a, d, true]); }
     const tide = W.tidePools.filter((p) => p.kind === 'tide');
     expect(tide).toHaveLength(22);
     for (const p of tide) { expect(region(p.x, p.z)).toBe('coralsteps'); expect(p.y).toBeGreaterThanOrEqual(0.4); expect(p.y).toBeLessThanOrEqual(1.05); expect(reached(p.x, p.z)).toBe(true); }
@@ -282,6 +337,23 @@ test('S-085: what hangs in the air: steam over each hot pool and off each Chimne
   }
   // every kind has its card, and nothing else of the land moved for them (the frozen print above)
   for (const k of new Set(W.air.map((a) => a.kind))) expect(PALETTES.duskwick.air[k]).toMatch(/^duskwick_card_/);
+});
+
+test('what the ground sounds and dusts like: bare basalt is stone, coral rubble is sand, planks are wood to feet on them only', () => {
+  const T = LAGOON.tube, at = (x, z) => W.surfaceAt(x, z, W.hAt(x, z));
+  for (const s of [0.2, 0.5, 0.8, 1]) { const x = T.x + (T.bx - T.x) * s, z = T.z + (T.bz - T.z) * s; expect([at(x, z), W.dustColor(x, z)]).toEqual(['stone', 0xb9adc6]); }
+  let rock = 0;
+  for (let i = 0; i < size * size; i++) if (W.walk[i]) {
+    const x = (i % size) - half + 0.5, z = ((i / size) | 0) - half + 0.5;
+    if (W.splatB[W.splatK(x, z) * 4 + 2] > 0.6 && W.bridgeAt(x, z) === null) { rock++; expect(['stone', 'water']).toContain(at(x, z)); }
+  }
+  expect(rock).toBeGreaterThan(2000);
+  expect([at(...ray(100, W.shoreAt(100) - 8)), at(0, -60), W.surfaceAt(-8, 88), W.surfaceAt(-8, 88, 1.6), W.surfaceAt(-8, 38, -0.3)]).toEqual(['sand', 'grass', 'wood', 'wood', 'sand']);
+});
+
+test('the bloom\'s petals fall where they did when it shipped, and on no land across the sea', () => {
+  for (const id in REALMS) expect([id, petalsFall(id, 0)]).toEqual([id, id === 'home' || id === 'cloudbell']);
+  for (const reg of [1, 2, 3]) expect([petalsFall('home', reg), petalsFall('duskwick', reg)]).toEqual([false, false]);
 });
 
 describe('Wickhaven', () => {
@@ -331,6 +403,58 @@ describe('Wickhaven', () => {
     expect(bollard.map((c) => [c.x, c.z])).toEqual([[R.bollard.x, R.bollard.z], TOWN.mooring.bollard]);   // the Dandelion's, and the empty mooring on the bazaar pier
     expect(onDeck(deck('pier'), ...TOWN.mooring.bollard, 0.3)).toBe(true);
     expect(onDeck(deck('jettyHead'), R.bollard.x, R.bollard.z, 0.3)).toBe(true);
+  });
+  test('no way off the open end of the jetty or the pier, and none in under the town: over deep water the planks are ground only to feet on them', () => {
+    const at = (p) => [p.x, p.y, p.z].map((v) => +v.toFixed(2));
+    for (const [x, z] of [[-8, 139], [19.4, 110.6]]) for (const [dx, dz] of [[0, 1], [1, 1], [-1, 1], [0.3, 1], [-0.3, 1], [1, 0.3], [-1, 0.3]]) {
+      const q = feet(x, z, DECK_H);
+      for (let i = 0; i < 300; i++) q.go(dx, dz, 5.8);
+      expect([x, dx, dz, q.p.y, W.bridgeAt(q.p.x, q.p.z), at(q.p)]).toEqual([x, dx, dz, DECK_H, DECK_H, at(q.p)]);
+    }
+    // the berth before it is too deep to stand in; the rim goes on round it
+    for (let x = -11; x <= -5; x += 0.5) for (let z = 140.6; z < 142.6; z += 0.4) expect([x, z, W.walkable(x, z)]).toEqual([x, z, false]);
+    for (let x = -30; x <= 14; x += 1) expect([x, reached(x, 145.5)]).toEqual([x, true]);
+    // wading north from before the jetty (what let him in under the whole town)
+    for (const x of [-12, -10, -8, -6, -4]) {
+      const q = feet(x, 145);
+      for (let i = 0; i < 900; i++) { q.go(0, -1); expect(W.bridgeAt(q.p.x, q.p.z)).toBeNull(); }
+    }
+    // the question asked of every spot: with his feet on the bed, a deck over deep water is no ground
+    for (const b of town) for (let t = 0.5; t < b.len; t += 1) { const x = b.ax + b.dx * t, z = b.az + b.dz * t, h = W.hAt(x, z); expect(W.walkable(x, z, DECK_H)).toBe(true); expect(W.walkable(x, z)).toBe(true); if (h < -0.4 || (DECK_H - h < LOW_ROOM && DECK_H - h > 0.3)) expect([b.id, t, W.walkable(x, z, h)]).toEqual([b.id, t, false]); }
+  });
+  test('he wades the rim all the way round, in under the three boardwalks and out again, with room for his head and stilts to go round', () => {
+    const L = LAGOON.lagoon, on = (a) => [L.x + Math.sin(a) * L.rx * 0.91, L.z + Math.cos(a) * L.rz * 0.91];
+    for (const dir of [1, -1]) {
+      let a = dir * 0.35, n = 0, high = -9, step = 0;
+      const q = feet(...on(a)), under = new Set();
+      for (; Math.abs(a) < 2 * Math.PI - 0.35 && n < 12000; n++) {
+        const [x, z] = on(a);
+        if (Math.hypot(x - q.p.x, z - q.p.z) < 0.5) { a += dir * 0.005; continue; }
+        const s = q.go(x - q.p.x, z - q.p.z);
+        step = Math.max(step, s); high = Math.max(high, q.p.y);
+        for (const b of town) if (onDeck(b, q.p.x, q.p.z)) under.add(b.id);
+      }
+      expect(Math.abs(a)).toBeGreaterThan(2 * Math.PI - 0.36);   // all round
+      expect(['north', 'west', 'east'].filter((id) => under.has(id))).toEqual(['north', 'west', 'east']);
+      expect(high).toBeLessThan(0);         // never up on the planks
+      expect(step).toBeLessThan(0.05);      // and never shoved
+    }
+    // toward a landing the planks come down to meet the bank: he stops where his head would touch, and is not pushed out through the ropes
+    for (const [x, z, dx, dz] of [[-8, 40, 0, -1], [-76, 91.8, -1, 0], [60, 88, 1, 0]]) {
+      const q = feet(x, z);
+      for (let i = 0; i < 900; i++) expect(q.go(dx, dz)).toBeLessThan(0.05);
+      expect([onDeck(deck(x === -8 ? 'north' : x < 0 ? 'west' : 'east'), q.p.x, q.p.z), q.p.y < 0.15]).toEqual([true, true]);
+      expect(penetration(W, q.p.x, q.p.z, 0.32, q.p.y)).toBeLessThan(0.01);
+      expect(headroom(W, q.p.x, q.p.z, 0.32, q.p.y)).toBeLessThan(DECK_H - 1.2);   // a hop there stops under the beams
+    }
+    // the stilts are where the picture has them, solid to who is below and to nobody above
+    const stilts = W.colliders.filter((c) => c.kind === 'stilt'), S = deckStilts(W), s = stilts.find((c) => Math.abs(c.x + 9.3) < 0.1 && c.z > 34 && c.z < 45);
+    expect(stilts).toHaveLength(S.length + W.props.filter((p) => p.type === 'kit_jetty_post').length);
+    expect(S.length).toBeGreaterThan(150);
+    expect(penetration(W, s.x, s.z, 0.32, W.hAt(s.x, s.z))).toBeGreaterThan(0.3);
+    expect(stilts.every((c) => c.below && c.camTop < c.y0) && S.every((q) => q.top < deckTop(q.deck, q.x, q.z))).toBe(true);
+    expect([penetration(W, s.x + 0.35, s.z, 0.32, DECK_H), penetration(W, s.x + 0.35, s.z, 0.32, W.hAt(s.x, s.z)) > 0.05]).toEqual([0, true]);
+    for (const id of ['cloudbell', 'sandbox']) expect(generateRealm(id).decks).toBeUndefined();   // a world without decks asks every question as it did
   });
 });
 

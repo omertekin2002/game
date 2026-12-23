@@ -73,7 +73,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/phys.js`, `js/world-collide.js` | movement collision; colliders, ground, probes, eye keep-out (World mixin) | §9, [WP3](wp/WP3.md) |
 | `js/world.js`, `js/world-const.js`, `js/props.js`, `js/models.js`, `js/world-mod.js` | world generation, prop and character models, module `wp9-world` (landmarks, signs, lamps, animation, culling of world-space meshes) | §9, [WP9](wp/WP9.md) |
 | `js/realms/index.js`, `js/realms/world-realm.js`, `js/realms/recipes/*.js` | the realm registry (S-018, `docs/roadmap/bible/systems.md#realm-registry`): `REALMS` (pure data), `generateRealm(id, o)`, `decorateHome`, `RealmWorld` (a `World` built by a recipe pipeline), `RECIPES`; the hidden 96 m debug `sandbox` recipe. Main boots through `generateRealm('home', { seed })` (unit-tested in `tests/realms.test.js`; frozen prints in `tests/fixtures/realm-prints/<id>.json`, written by `tools/realm-print.mjs`) | §9a |
-| `js/realms/recipes/lagoon.js`, `js/realms/decks.js`, `js/realms/decks-view.js` | Duskwick's ground (S-083, `docs/roadmap/bible/atlas-isles.md#duskwick-recipe`): `LAGOON` and `TOWN` (every number), `LagoonWorld`; stilt decks as data for any land (`addDeck`, `layRails`, `deckRails`; pure) and their merged meshes, still pools and the lattice gate (`Scenery.buildDecks`) (`tests/realm-duskwick.test.js`) | §9a.8 |
+| `js/realms/recipes/lagoon.js`, `js/realms/decks.js`, `js/realms/decks-view.js` | Duskwick's ground (S-083, `docs/roadmap/bible/atlas-isles.md#duskwick-recipe`): `LAGOON` and `TOWN` (every number), `LagoonWorld`; stilt decks as data for any land (`addDeck`, `layRails`, `deckRails`, `deckStilts`, `standStilts`; pure) and their merged meshes, still pools and the lattice gate (`Scenery.buildDecks`) (`tests/realm-duskwick.test.js`) | §9a.8 |
 | `js/realms/props/duskwick-tower.js`, `js/realms/props/duskwick-landmarks.js`, `js/realms/lamp-strings.js`, `js/realms/landmarks-view.js`, `js/realms/duskwick/tower.js` | Duskwick's landmarks (S-084b, `docs/roadmap/bible/atlas-isles.md#duskwick-landmarks`): the Tower's model and the numbers of its stair (`TOWER`, `towerDecks`); the mast, chimney, fan and houses (`MODELS`, `SOLID`) with the lantern and the Vault door; strings of lanterns as data (pure); what is no prop: lanterns, cords, the fan's cards, the Tower's glass, rock lids (`landmarkParts` for `Scenery.buildLandmarks`); the Tower door's record (`tests/realm-duskwick.test.js`) | §9a.8 |
 | `js/realms/manager.js`, `js/realms/place.js` | the realm swap (S-021, `docs/roadmap/bible/systems.md#realm-swap`): `RealmManager` (`game.realms`, `G.realms`): `enter(id, spawnId, how)` and its refusals, the resident parent, `afterSession`, `homeNow`, `last`; `place.js` (pure, `tests/realm-swap.test.js`): `walkableNear`, `savedRealm`, `bootRealm`, `realmSave` | §9a |
 | `js/portals.js`, `js/portals-mod.js`, `js/content/portals.js` | portals (S-026, `docs/roadmap/bible/systems.md#portals`): `portalState(p, S, ctx)` → `hidden` / `locked` / `open`, `portalDest`, the debug force and `showHidden` (pure; unit-tested in `tests/portals.test.js`); module `portals` (the walk-in check each fixed step and first sight each frame, both in `RealmManager`; `G.debug.portals`); `HOME_PORTALS`, the home portal table `placePortals` places (content lint in `tests/content.test.js`) | §9.2, §9a |
@@ -465,8 +465,8 @@ fight boss and nearby enemies are dynamic circles (`game.dynamicColliders`, `gam
 | Method | |
 |---|---|
 | `nearColliders(x, z, r, out)` | active colliders around (x, z), each once |
-| `probeSegment(ax, ay, az, bx, by, bz, radius = 0.22, opts)` or `(a, b, radius, opts)` → t ∈ [0, 1] | first contact of a sphere moved a → b (1 = clear) against terrain, water, bridge decks (from above; a high deck from below too, `under`) and collider volumes up to `camTop` (or the body top with `top: 'body'`); a collider the segment starts inside is ignored. `opts` also receives `t, kind, collider` |
-| `groundFor(x, z, feetY, props, out)`, `ground`, `hAt`, `slopeAt`, `walkable`, `walkF`, `walkNormal`, `bridgeAt`, `deckAt`, `standTop`, `standY` | ground height (decks and standable tops only from above), walkability and its margin. **High decks** (S-084b, `W.highDecks`, §9a.8) lie over other decks or over ground one walks on: `bridgeAt(x, z)`, `ground`, `walkable(x, z)`, `surfaceAt(x, z)` and the walk grid do not know them and answer for the ground beneath, except that ground with less than `HIGH_ROOM` (1.9 m) under one is closed. Ask with the feet's height to be told of them: `bridgeAt(x, z, y, up)` (the highest deck at most `up` m over y), `groundFor`, `walkable(x, z, y)`, `surfaceAt(x, z, y)`, `player.warp(x, z, y)`. Without `W.highDecks` nothing differs |
+| `probeSegment(ax, ay, az, bx, by, bz, radius = 0.22, opts)` or `(a, b, radius, opts)` → t ∈ [0, 1] | first contact of a sphere moved a → b (1 = clear) against terrain, water, bridge decks (from above; a deck of `W.decks` from below too, `under`) and collider volumes up to `camTop` (or the body top with `top: 'body'`); a collider the segment starts inside is ignored. `opts` also receives `t, kind, collider` |
+| `groundFor(x, z, feetY, props, out)`, `ground`, `hAt`, `slopeAt`, `walkable`, `walkF`, `walkNormal`, `bridgeAt`, `deckAt`, `standTop`, `standY` | ground height (decks and standable tops only from above), walkability and its margin. **High decks** (S-084b, `W.highDecks`, §9a.8) lie over other decks or over ground one walks on: `bridgeAt(x, z)`, `ground`, `walkable(x, z)`, `surfaceAt(x, z)` and the walk grid do not know them and answer for the ground beneath, except that ground with less than `HIGH_ROOM` (1.9 m) under one is closed. Ask with the feet's height to be told of them: `bridgeAt(x, z, y, up)` (the highest deck at most `up` m over y), `groundFor`, `walkable(x, z, y)`, `surfaceAt(x, z, y)`, `player.warp(x, z, y)`. **Decks on stilts** (S-083; every deck is in `W.decks`) are ground to whoever asks without a height, the grid too; with the feet's height only planks they are on or over count (`onBridge`). Under one the ground decides, by its own depth and slope, and there must be `LOW_ROOM` (1.5 m) from it to the planks (`spareUnder`). Without `W.decks` nothing differs |
 | `colliderDist(c, x, z)`, `colliderContains(c, x, y, z, top)` | exact for every shape |
 | `eyeKeepOut(eye, feet)`, `eyeCeiling(x, z)` | moves the FP eye ≥ 0.12 m outside nearby colliders and under ceilings (eaves, canopies), continuously |
 | `surfaceAt`, `dustColor`, `splatK`, `regionAt`, `inArena` | footstep surface, dust colour, region |
@@ -474,9 +474,10 @@ fight boss and nearby enemies are dynamic circles (`game.dynamicColliders`, `gam
 
 **9.4 Movement collision** (`phys.js`). `moveCircle(W, e, dx, dz, o)` pushes every shape out along its surface normal
 (walls slide at any angle); with `o.slide` (Pip) it also slides along the edge of the walkable area (cliffs, deep water)
-and uses `walkOK(W, x, z)` as the ground test (`W.walkable` without hairline slivers under 0.2 m). Walkers that pass
-their feet (`feetY`, `grounded`, `on`) get standable tops, overhead parts and one-way deck walls. `headroom(…)` is the
-jump ceiling, `penetration(…)` the overlap, `HEAD` (1.0 m) a walker's height. Enemies and NPCs keep `W.walkable`.
+and uses `walkOK(W, x, z, feetY)` as the ground test (`W.walkable` without hairline slivers under 0.2 m). Walkers that pass
+their feet (`feetY`, `grounded`, `on`) get standable tops, overhead parts and one-way deck walls, pass under a stilt deck's rails once
+their head is lower than its beams (a collider's `wade`) and meet its stilts there (`below`: nobody on the planks does, nor the camera). `headroom(…)` is the
+jump ceiling (a deck overhead too), `penetration(…)` the overlap, `HEAD` (1.0 m) a walker's height. Enemies and NPCs keep `W.walkable`.
 
 **9.5 Post-passes** (the full plan: `docs/roadmap/bible/atlas-home.md#passes`). Everything the island gains after the
 shipped generator is a post-pass: a `World` method that runs at the end of `generate()`, after `publishAnchors()`, and
@@ -788,7 +789,7 @@ that dress the land read the same coordinates.
   Steps (`stepsAt`: terraces by the distance from the shore, ramps through them on three bearings), the headland, the lagoon and its
   mouth; then come the pieces cut into it: the saddle, the stacks, the hot pools, the Tube, the banks under the Mouth Rocks, the shore
   heads, the paths (`makePaths`: `W.paths`, `W.pathD`), the ground kept flat for the Tower and the Old Fan (`LAGOON.flats`), the
-  Coral Cupboard and the Vault's cut. Each stage that draws has its own `RNG(seed × 3 + c)`: c 1 outline and Mouth Rocks, 3 knoll,
+  Coral Cupboard and the Vault's cut. `basins()` presses the hot pools in again after the paths, whose banks could rise in them. Each stage that draws has its own `RNG(seed × 3 + c)`: c 1 outline and Mouth Rocks, 3 knoll,
   5 plateau, 7 dunes, 9 terraces and tide pools.
 - **On its World**, besides 9a.1: `W.shoreAt(deg)` (the shore's radius on a compass bearing) and `W.inland(x, z)`; `W.dark` (a
   `Uint8Array` indexed as `W.walk`: 1 under a roof) and `W.darkAt(x, z)`; `W.sites` (`tube`, `tubeRoom`, `coralCupboard`); `W.tidePools`
@@ -799,7 +800,9 @@ that dress the land read the same coordinates.
   rails each edge that leads nowhere: open where another deck goes on at the same height, where the ground beside it is level with
   the planks (never on a `shut` deck) and on the sides named in `open`. The recipe routes `railShapes` to `deckRails`. `Scenery.buildDecks`
   draws each `group` as one mesh and one outline. A deck narrower than about 2 m must run along a row or column of the 1 m
-  walk grid (across it the reach reads it as broken). A deck that lies over another, or over ground one walks on, takes `high: true` (S-084b): it goes into
+  walk grid (across it the reach reads it as broken). `standStilts(W)`, once the pilings stand, makes the stilts solid to who is under the planks (`deckStilts`:
+  where they are, for the picture too). Pip wades under a deck where the ground there lets him (§9 `groundFor`); the grid knows only the planks, so what lies under one is not counted as reached. An
+  open end (`open`) must stand over ground too deep or too steep to walk: the edge is what stops him. A deck that lies over another, or over ground one walks on, takes `high: true` (S-084b): it goes into
   `W.highDecks` and only feet at its height know it (§9 `groundFor`); the ground under it must be walkable, and it is in no grid, so a test walks it
   (`tests/realm-duskwick.test.js`). `steps: true` draws treads, `rope: -0.05` hangs the ropes outside the planks of a narrow stair, `legs: false` leaves out the stilts.
   The third-person camera stays over the flight Pip has just come down (`RigTP.gatherFlights`), and under the planks over his head.
@@ -2505,8 +2508,9 @@ every way a ride can end, through a house door (S-054) and back out to the one r
 quitting before a tier's beats, Motion comfort, the tray's pixels in first person, the board and the draw calls.
 
 The `duskwick` suite (S-083, `js/debug/tests/duskwick.js`; its own CI entry) walks the land with the stick: the arrival with its card, fog
-and tinted ground, P1, P2 and P3 to their ends with each region's card, every deck of the town and its rails against a walk, a roll and
-hops, the ramps, the Tube, the Cupboard, the wading rim, the Vault Stair shut and open, and a second visit's memory. Its
+and tinted ground, P1, P2 and P3 to their ends with each region's card and no other, every deck of the town, its rails and open ends against a walk, a roll and
+hops, the lagoon's rim all round under the boardwalks in both cameras, the ramps, the Tube, the Cupboard, the Vault Stair shut and open, and a second visit's memory;
+and what the land asks of shared files (the grass's tint, the map's colours, the sea at dusk, a prop's `tint`, a view's `y`: `G.debug.perf.views` gives each row's `eye`). Its
 ground, prints and numbers are `tests/realm-duskwick.test.js`. S-085's tests look at its paintings at both qualities (and home's coming
 back), count the pixels of steam, moths and glow by day and night, follow the theme's layer and the beds from region to region, through the
 beacon and home, and read the map card's colours at known places. S-084a's look at every type that grows there in both cameras (its share of the

@@ -29,6 +29,7 @@
 import { len2, clamp, TAU, hashKey } from './util.js';
 import { move as TM, view as TV } from './tune.js';
 import { CHEST, propModel } from './props.js';
+import { DECK_UNDER } from './world-const.js';
 
 // per kind at scale 1: h = mesh top above the base (bbox of the prop geometry), cam = spring-arm top (default h),
 // eye = FP keep-out radius (× s when eyeS, else absolute; eyeAdd: r + eyeAdd), sink = how far the mesh is sunk
@@ -140,6 +141,11 @@ function cloneFit(f) { return Object.assign({}, f, { rad: f.rad.slice(), vx: f.v
 const DECK_STEP = 0.30;          // a bridge deck counts as ground once the feet are within this of it (one-way)
 /** S-084b: ground with less than this (m) under a high deck (W.highDecks) is no place to stand */
 export const HIGH_ROOM = 1.9;
+/** S-083: under a deck on stilts (W.decks) Pip wades where the ground itself lets him and there is this much room (m) under the planks. DECK_UNDER: how far the
+ *  beams reach down from the deck top; DECK_SIDE: within this of its edge on the outside he already needs nearly as much (his body is under it, rail and all),
+ *  a little less the further out, so that a bank rising beside a deck leads him out along it */
+export const LOW_ROOM = 1.5;
+const DECK_SIDE = 0.36;
 /** a prop's collider declaration (addProp's o.collider), or null. combat.buildCuttables links bushes and pots to their
  *  live collider through the same field (prop.collider = c): a built collider (wp3) is not a declaration */
 function declOf(p) { const d = p && p.collider; return d && !d.wp3 && d.kind == null ? d : null; }
@@ -702,6 +708,19 @@ export const WorldCollide = {
     }
     return low;
   },
+  /** S-083: how much more room (m) than he needs feet at `y` have between the ground at (x, z) and the stilt decks over it, those within DECK_SIDE of
+   *  him too: < 0, he does not fit; Infinity in the open and for whoever is up on the planks */
+  spareUnder(x, z, y, h = this.hAt(x, z)) {
+    let f = Infinity;
+    for (const b of this.decks) {
+      if (b.high) continue;
+      const dx = x - b.ax, dz = z - b.az, u = dx * b.dx + dz * b.dz, out = Math.max(-u, u - b.len, Math.abs(dx * -b.dz + dz * b.dx) - b.w / 2);
+      if (out > DECK_SIDE) continue;
+      const d = this.deckAt(b, x, z);
+      if (d > y + DECK_STEP) f = Math.min(f, d - h - LOW_ROOM + (LOW_ROOM - 1 - DECK_UNDER) * Math.max(0, out / DECK_SIDE));
+    }
+    return f;
+  },
   ground(x, z) {
     const h = this.hAt(x, z);
     if (this.bridges.length) {
@@ -736,27 +755,32 @@ export const WorldCollide = {
     if (out) out.on = on;
     return g;
   },
-  /** Can a walker stand here? (not deep water, not a cliff, not under a high deck with no room for a head). `y`: his feet's height, when
-   *  he may be up on a high deck (S-084b); without it the ground is asked about */
+  /** is (x, z) on a bridge, for feet at `y`? In a world with decks (W.decks: S-083, S-084b) only planks they are on or over count; without a height,
+   *  and in every other world, any bridge does */
+  onBridge(x, z, y) { return this.bridges.length > 0 && this.bridgeAt(x, z, this.decks ? y : null) !== null; },
+  /** Can a walker stand here? (not deep water, not a cliff, not under a high deck with no room for a head). `y`: his feet's height, for a
+   *  world with decks: under one on stilts the ground itself counts, its depth, its slope and the room there (S-083), and up on a high one
+   *  its planks do (S-084b). Without it the grid's question is asked: a stilt deck is ground, a high one is not there */
   walkable(x, z, y = null) {
-    const b = this.bridges.length ? this.bridgeAt(x, z) : null;
-    if (b !== null) return true;
-    const high = this.highDecks;
-    if (high && y !== null && this.bridgeAt(x, z, y) !== null) return true;
-    if (this.hAt(x, z) < -0.4) return false;
-    if (high && this.roomUnder(x, z) < HIGH_ROOM) return false;
+    if (this.onBridge(x, z, y)) return true;
+    const h = this.hAt(x, z);
+    if (h < -0.4) return false;
+    if (this.highDecks && this.roomUnder(x, z, h) < HIGH_ROOM) return false;
+    if (y !== null && this.decks && this.spareUnder(x, z, y, h) < 0) return false;
     return this.slopeAt(x, z) < 0.84;
   },
-  /** walkability margin (> 0 walkable): the slope and depth limits as one continuous field (bridges: 1) */
-  walkF(x, z) {
-    if (this.bridges.length && this.bridgeAt(x, z) !== null) return 1;
-    const f = Math.min(0.84 - this.slopeAt(x, z), (this.hAt(x, z) + 0.4) * 2);
-    return this.highDecks ? Math.min(f, this.roomUnder(x, z) - HIGH_ROOM) : f;
+  /** walkability margin (> 0 walkable): the slope and depth limits as one continuous field (bridges: 1); y as in walkable */
+  walkF(x, z, y = null) {
+    if (this.onBridge(x, z, y)) return 1;
+    const h = this.hAt(x, z);
+    let f = Math.min(0.84 - this.slopeAt(x, z), (h + 0.4) * 2);
+    if (this.highDecks) f = Math.min(f, this.roomUnder(x, z, h) - HIGH_ROOM);
+    return y !== null && this.decks ? Math.min(f, this.spareUnder(x, z, y, h)) : f;
   },
   /** unit normal of the walkable edge near (x, z), pointing to the walkable side (null where the field is flat);
-   *  e = the central-difference half step (small: the local edge; larger: its average direction) */
-  walkNormal(x, z, out = {}, e = 0.25) {
-    const gx = this.walkF(x + e, z) - this.walkF(x - e, z), gz = this.walkF(x, z + e) - this.walkF(x, z - e), l = Math.hypot(gx, gz);
+   *  e = the central-difference half step (small: the local edge; larger: its average direction); y as in walkable */
+  walkNormal(x, z, out = {}, e = 0.25, y = null) {
+    const gx = this.walkF(x + e, z, y) - this.walkF(x - e, z, y), gz = this.walkF(x, z + e, y) - this.walkF(x, z - e, y), l = Math.hypot(gx, gz);
     if (!(l > 1e-6)) return null;
     out.x = gx / l; out.z = gz / l;
     return out;
@@ -772,9 +796,9 @@ export const WorldCollide = {
   },
   /** EV.STEP surface: 'wood' on bridges, else snow / sand / dirt / grass by the same thresholds as dustColor
    *  ('water' is the player's wading state; 'stone' / 'wood' on a standable top come from the player). y: the feet's height, for a
-   *  high deck (S-084b) */
+   *  world with decks (S-083, S-084b) */
   surfaceAt(x, z, y = null) {
-    if (this.bridgeAt(x, z) !== null || (this.highDecks && y !== null && this.bridgeAt(x, z, y) !== null)) return 'wood';
+    if (this.onBridge(x, z, y)) return 'wood';
     if (this.village?.paved(x, z)) return 'stone';
     const k = this.splatK(x, z);
     if (this.splatB[k * 4] > 0.5) return 'snow';
@@ -784,14 +808,15 @@ export const WorldCollide = {
   },
   /** the walk grid for reachability: walkable cells minus every body collider's footprint (+ 0.25 m) — the same shapes
    *  Pip collides with (circles, boxes, rails), cuttable bushes and breakable pots excepted, and what hangs high over the ground
-   *  (`level`: the rails of a high deck). The grid is the ground's: high decks are not in it, only the ground under them */
+   *  (`level`: the rails of a high deck). The grid is the ground's: high decks are not in it, only the ground under them. A deck on stilts is: its planks are
+   *  the ground there, so what stands under them (`below`: its stilts, S-083) is left out and wading through under it is not known to the reach */
   buildWalk() {
     const { size, half } = this;
     const W = new Uint8Array(size * size);
     W.set(this.walkMask());
     for (const c of this.solidShapes(true)) {
       if (c.body === false || (c.prop && (c.prop.cuttable || c.prop.breakable)) || (c.part && c.part.y0 >= 1.0)) continue;
-      if (c.level && c.y0 - this.hAt(c.x, c.z) >= HIGH_ROOM) continue;
+      if (c.below || (c.level && c.y0 - this.hAt(c.x, c.z) >= HIGH_ROOM)) continue;
       const R = Math.ceil(c.r + 1.25), ci = Math.floor(c.x + half), cj = Math.floor(c.z + half);
       // shapeDist inlined for circles and boxes (the same arithmetic; a box's cos / sin once per collider); a cell already
       // closed stays closed, so it is not measured again
@@ -1060,7 +1085,7 @@ export const WorldCollide = {
    * cylinders / boxes [y0, camTop] widened by radius (top: 'body' uses y1); boxes are exact (a rounded box: the box
    * grown by the radius with round corners). Rails, roof eaves and the Great Tree's roots are colliders like any other.
    * A collider the segment starts inside is ignored.
-   * A high deck (S-084b) is solid from below and from the side too, `under` (default: as `decks`).
+   * A deck of W.decks (S-083, S-084b) is solid from below and from the side too, `under` (default: as `decks`).
    * opts (optional) is also the result: { terrain = true, water = true, decks = true, under = decks, colliders = true, clear = 0.30,
    * waterY = 0.25, top = 'cam', ignore(c) } → opts.t, opts.kind ('terrain'|'water'|'deck'|'collider'|null), opts.collider
    */
@@ -1091,8 +1116,8 @@ export const WorldCollide = {
       }
       P.W = null;
     }
-    // the underside of the high decks
-    if (this.highDecks && best > 0 && (o.under ?? o.decks !== false)) for (const b of this.highDecks) {
+    // the underside of the decks, for whoever is beneath them
+    if (this.decks && best > 0 && (o.under ?? o.decks !== false)) for (const b of this.decks) {
       const t = slabUnder(b, ax, ay, az, dx, dy, dz, radius);
       if (t >= 0 && t < best) { best = t; kind = 'deck'; }
     }
@@ -1151,7 +1176,7 @@ function probeFloor(t) {
 /** how far the probe at t is above its floor (< 0: below) */
 function probeGap(t) { return _P.ay + _P.dy * t - probeFloor(t); }
 const _iv = [0, 0], _ss = { nx: 0, nz: 0 };
-/** S-084b: where a sphere of radius R on the segment a + t·d, coming from below deck b's planks, meets them (they are SLAB m thick), or −1: it
+/** S-084b (S-083: the decks on stilts too): where a sphere of radius R on the segment a + t·d, coming from below deck b's planks, meets them (they are SLAB m thick), or −1: it
  *  passes them, starts in them or comes from above (that is the floor's) */
 const SLAB = 0.3, _sl = [0, 1];
 function slabUnder(b, ax, ay, az, dx, dy, dz, R) {

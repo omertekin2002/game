@@ -2,9 +2,13 @@
 // ground (js/realms/recipes/lagoon.js): Pip walks it with the stick, in the real physics.
 //   the jetty        he lands on the planks facing the town: Wickhaven's card, its fog, no module error; the ground's own colours
 //                     (home's textures tinted while S-085's are missing); the pools, decks and gate drawn
-//   every region     on foot along P1, P2 and P3 to their ends: each region's card shows by its entry point
-//   Wickhaven        every house deck, the Long House and the bazaar pier over the planks; the rope rails hold a walk, a roll and a hop
-//   out of the way   the terraces only by their ramps, the Tube and the Cupboard, the wading rim, the Vault Stair behind its gate
+//   every region     on foot along P1, P2 and P3 to their ends: each region's card shows by its entry point, and no other on the way; bare rock underfoot
+//                     sounds like stone, a hot pool splashes
+//   Wickhaven        every house deck, the Long House and the bazaar pier over the planks; the rope rails hold a walk, a roll and a hop, and nobody steps off
+//                     the open ends of the jetty and the pier
+//   under the walks  he wades the lagoon's rim in under all three boardwalks and out again, in both cameras, the camera under the planks with him; no way in under the town
+//   out of the way   from the reef the cliffs of the terraces only by the ramps cut through them, the Tube and the Cupboard, the Vault Stair behind its gate
+//   in shared files  its colours in the near grass, on the map, in the far sea at dusk and on single props, home's again back home; a view's own eye height
 //   its paintings    S-085: the ground's eight tiles, at both qualities; the grass and flowers; the steam, moths and glow
 //   its sound        S-085: the theme without its marimba while the Tower is dark, a bed for the town and one for the shores, home's again back home
 //   its cards        S-085: the loading card, the painted map lying on the land under the markers (each with its stand-in under ?noassets)
@@ -27,6 +31,7 @@ import { DRAWN_KEYS } from '../../realms/air-cards.js';
 import { layersState } from '../../terrain.js';
 import { iconReady } from '../../hud/icons.js';
 import { landMapKey } from '../../hud/nav.js';
+import { mapColours } from '../../layer-tint.js';
 import { progress } from '../../data.js';
 
 const ID = 'duskwick', D2R = Math.PI / 180;
@@ -70,6 +75,8 @@ function push(t, dx, dz, n, how = 'walk') {
   D.move(0, 0); t.frames(20);
   return game.player.pos;
 }
+/** the regions whose cards showed, in order */
+const order = (cards) => cards.map((c) => c.id).filter((id, i, a) => id !== a[i - 1]).join(' ');
 const every = (L, n) => L.filter((_, i) => i % n === n - 1 || i === L.length - 1);
 
 export default function register(suite) {
@@ -112,7 +119,8 @@ export default function register(suite) {
         cards.length = 0;
         t.eq(JSON.stringify(walk(t, every(P.P1, 4))), 'null', 'P1 to the Tower\'s door');
         let c = cards.find((q) => q.id === 'towerhead');
-        t.ok(c && c.card[0] === 'Tower Head' && c.card[1] === 'The last light' && far(c, 'towerhead') < 60, 'Tower Head\'s card, on the knoll\'s shoulder', cards.slice());
+        t.ok(c && c.card[0] === 'Tower Head' && c.card[1] === 'The last light' && Math.hypot(c.x - 8, c.z - 15) < 8, 'Tower Head\'s card, at the foot of its knoll as he leaves the town', cards.slice());
+        t.eq(order(cards), 'towerhead', 'and no other region\'s on the way: the middle of the isle is Tower Head\'s knoll');
         t.ok(game.player.pos.y > 13.5, 'on the headland');
         t.eq(JSON.stringify(walk(t, [[124, -104]])), 'null', 'and over to where the Tower lets him out');
         cards.length = 0;
@@ -121,6 +129,7 @@ export default function register(suite) {
         t.eq(JSON.stringify(walk(t, every(P.P3, 3))), 'null', 'P3 from the east boardwalk over the terraces to the Reef Shelf');
         c = cards.find((q) => q.id === 'coralsteps');
         t.ok(c && c.card[0] === 'Coral Steps' && c.card[1] === 'Mind the coral' && far(c, 'coralsteps') < 20, 'Coral Steps\' card by its entry point', cards.slice());
+        t.eq(order(cards), 'coralsteps', 'and no other');
         t.ok(game.player.pos.y < 1.1, 'on the reef', game.player.pos.toArray());
         cards.length = 0;
         put(t, -8, 33, -8, 30);
@@ -128,6 +137,15 @@ export default function register(suite) {
         t.eq(JSON.stringify(walk(t, every(P.P2, 4))), 'null', 'P2 past the hot pools to the Chimneys');
         c = cards.find((q) => q.id === 'embersands');
         t.ok(c && c.card[0] === 'Ember Sands' && c.card[1] === 'Black sand, warm toes' && far(c, 'embersands') < 20, 'Ember Sands\' card by its entry point', cards.slice());
+        t.eq(order(cards), 'embersands', 'and no other');
+        // what he hears underfoot: the Tube's floor, a hot pool
+        const heard = new Set(), step = game.events.on(EV.STEP, (e) => heard.add(e.surface)), T = LAGOON.tube, pool = LAGOON.pools[0], rim = W.props.find((p) => p.type === 'duskwick_hot_pool_rim' && p.x === pool[0]);
+        try {
+          put(t, (T.x + T.bx) / 2, (T.z + T.bz) / 2, T.bx, T.bz); push(t, T.bx - T.x, T.bz - T.z, 90);
+          t.eq([...heard].join(), 'stone', 'bare rock: every step in the Tube is on stone');
+          heard.clear(); put(t, pool[0], pool[1], rim.x + Math.sin(rim.rot), rim.z + Math.cos(rim.rot)); push(t, Math.sin(rim.rot), Math.cos(rim.rot), 60);
+          t.ok(heard.has('water') && !game.player.wading, 'and a hot pool splashes', [...heard]);
+        } finally { step(); }
         t.ok(['wickhaven', 'towerhead', 'coralsteps', 'embersands'].every((id) => game.S.visited['duskwick:' + id]), 'all four are visited');
       } finally { off(); }
     }],
@@ -150,7 +168,8 @@ export default function register(suite) {
       t.eq(JSON.stringify(walk(t, [[-8, 134], [-9, 139]], { each })), 'null', 'the jetty\'s head');
       t.ok(low.y > 1.59, 'never off the planks', low);
       // the rails: a walk, a roll and hops at the edge, on a boardwalk, the square's corner, a house deck and a plank
-      for (const [x, z, dx, dz] of [[-8, 50, 1, 0.2], [-8, 120, -1, 0], [40, 89, 0.3, 1], [-20, 80, -1, -1], [-39.2, 78, -0.4, -1], [6, 57, 1, -1], [-55, 91.1, 0.2, 1]]) for (const how of ['walk', 'roll', 'hop']) {
+      for (const [x, z, dx, dz] of [[-8, 50, 1, 0.2], [-8, 120, -1, 0], [40, 89, 0.3, 1], [-20, 80, -1, -1], [-39.2, 78, -0.4, -1], [6, 57, 1, -1], [-55, 91.1, 0.2, 1],
+        [-8, 139.4, 0, 1], [-9.6, 139.4, -0.5, 1], [-7.2, 139.4, 0.4, 1], [19.4, 110.4, 0.45, 0.9]]) for (const how of ['walk', 'roll', 'hop']) {   // (the last four: the ends with no rail)
         put(t, x, z);
         const p = push(t, dx, dz, 100, how);
         t.ok(Math.abs(p.y - 1.6) < 0.02 && W.bridgeAt(p.x, p.z) !== null, `a ${how} at the rail by (${x}, ${z}) stays on the planks`, p.toArray());
@@ -161,7 +180,80 @@ export default function register(suite) {
       t.ok(game.world === W, 'still there');
     }],
 
-    ['out of the way: the terraces only by their ramps, the Tube, the Cupboard, the wading rim, and the Vault Stair behind its gate', async (t) => {
+    ['under the boardwalks: he wades the lagoon\'s rim through all three, in both cameras, and nowhere in under the town', async (t) => {
+      const W = await enter(t), { game, D } = t;
+      if (!W) return;
+      const p = game.player.pos, L = LAGOON.lagoon, on = (deg) => { const a = deg * D2R; return [L.x + Math.sin(a) * L.rx * 0.91, L.z - Math.cos(a) * L.rz * 0.91]; }, c = game.camera.position;
+      // (compass bearings from the lagoon's middle: from the south-east beach round by the north to the south-west one)
+      const line = []; for (let d = 150; d >= -150; d -= 3) line.push(on(d));
+      for (const cam of ['fp', 'tp']) {
+        D.setView(cam);
+        put(t, ...line[0], ...line[1]);
+        const seen = { walks: new Set(), high: -9, over: 0, wade: 0, n: 0 };
+        const each = () => {
+          const d = W.bridgeAt(p.x, p.z);
+          seen.high = Math.max(seen.high, p.y); seen.n++;
+          if (game.player.wading) seen.wade++;
+          if (d === null) return;
+          for (const id of ['north', 'west', 'east']) { const b = W.bridges.find((q) => q.id === id); if (Math.abs((p.x - b.ax) * -b.dz + (p.z - b.az) * b.dx) < b.w / 2) seen.walks.add(id); }
+          if (W.bridgeAt(c.x, c.z) !== null && c.y > d - 0.1) seen.over++;   // the lens in or over the planks he is under
+        };
+        t.eq(JSON.stringify(walk(t, line.slice(1), { near: 0.6, each })), 'null', cam + ': all the way round');
+        t.eq([...seen.walks].sort().join(' '), 'east north west', cam + ': under all three boardwalks');
+        t.ok(seen.high < 0 && seen.wade > seen.n * 0.98, cam + ': in the water all the way, never up on the planks', { high: seen.high, wade: seen.wade, n: seen.n });
+        t.eq(seen.over, 0, cam + ': the camera stays under the planks while he does');
+        put(t, -8, 40); p.y = W.hAt(p.x, p.z); game.player.prev.copy(p); game.player.resync(); t.frames(2);
+        // and when he looks down or round, which lifts a camera behind him
+        let high = -9;
+        for (let k = 0; k < 16; k++) { D.look((k / 8) * Math.PI, k < 8 ? -0.5 : -1); t.frames(40); if (W.bridgeAt(c.x, c.z) !== null) high = Math.max(high, c.y); }
+        t.ok(p.y < 0 && high > 0 && high < 1.45, `${cam}: nor does it rise through them when he looks about (at most ${high.toFixed(2)} m)`, p.toArray());
+        D.look(Math.PI, 0); t.frames(20);
+        // a hop there: his head stops at the beams
+        let top = -9; t.press('jump');
+        for (let i = 0; i < 40; i++) { t.frames(1); top = Math.max(top, p.y); }
+        t.ok(p.y < 0 && top > -0.1 && top <= 0.36, cam + ': a hop under the planks comes down where it began', { top, at: p.toArray() });
+        t.ok(!game.player.stuck, cam + ': and he is not stuck');
+      }
+      D.setView('fp');
+      // from before the jetty he gets no further than the berth, however he tries
+      for (const [x, how] of [[-8, 'walk'], [-10.5, 'roll'], [-6, 'hop']]) { put(t, x, 145.4, x, 140); let under = 0; const at0 = p.z; push(t, 0, -1, 240, how); if (W.bridgeAt(p.x, p.z) !== null) under++; t.ok(!under && p.z > 142 && p.z < at0 && p.y < 0, `a ${how} north from (${x}, 145) is stopped by deep water`, p.toArray()); }
+      put(t, 14, 154, 10, 146);
+      push(t, -22, -62, 260);
+      t.ok(W.hAt(p.x, p.z) >= -0.41 && W.hAt(p.x, p.z) < -0.2, 'the rim is as deep as he wades', p.toArray());
+      t.eq(JSON.stringify(walk(t, [[4, 145.4], [-8, 145.6], [-20, 145.4]])), 'null', 'and he wades across the mouth, round the jetty\'s end');
+      t.eq(errsOf(game), '{}', 'no module error');
+    }],
+
+    ['what Duskwick asks of shared files: its colours in the near grass, on the map, in the sea at dusk and on a tinted prop, home\'s again back home; a view\'s own eye height', async (t) => {
+      const { game, D } = t, grass = game.modules.find((m) => m.name === 'wp7-perf').grass, tod = game.S.tod;
+      try {
+        const rows = await D.perf.views(ID, { cams: ['fp', 'tp'], frames: 1, settle: 3 }), W = game.world;
+        if (!t.ok(W.realm === ID && rows.length === 8, 'its four views in both cameras', rows)) return;
+        for (const r of rows) t.near(r.eye, r.view === 3 ? 33.5 : W.ground(REALMS[ID].views[r.view].x, REALMS[ID].views[r.view].z) + 0.88, 0.06, `view ${r.view} (${r.cam}): the eye where its row puts it`);
+        if (grass && grass.homeTint) t.ok(['grass', 'forest', 'meadow'].every((k) => grass.tint[k].some((v, i) => Math.abs(v - grass.homeTint[k][i]) > 0.05)), 'the near grass is tinted to its ground', { here: grass.tint, home: grass.homeTint });
+        t.near(game.sky.seaDusk, 0.55, 1e-9, 'its far sea keeps its teal at dusk');
+        // the map made from the ground: a cell all of one layer has that layer's colour, shaded
+        const C = mapColours(W.palette), x2 = W.mapCanvas.getContext('2d', { willReadFrequently: true }), px = (x, z) => [...x2.getImageData(x + W.half, z + W.half, 1, 1).data].slice(0, 3);
+        for (const [slot, name] of [[0, 'palm grass'], [3, 'black sand']]) {
+          let q = null;
+          for (let z = -120; z < 60 && !q; z++) for (let x = -165; x < 100 && !q; x++) { const k = (z + W.half) * W.n + x + W.half; if (W.splatA[k * 4 + slot] > 0.995 && W.H[k] > 0.6 && W.slopeAt(x, z) < 0.1 && !W.props.some((p) => Math.hypot(p.x - x, p.z - z) < 3)) q = [x, z]; }
+          if (!t.ok(!!q, `a spot all ${name}`)) continue;
+          const got = px(...q);
+          t.ok(got.every((v, i) => Math.abs(v - C[slot][i]) < 14), `${name} on the map at (${q}): its own colour`, { got, want: C[slot] });
+        }
+        // a tinted prop: an instance's colour is its type's variation times its tint
+        const L = game.scenery.layers.find((q) => q.type === 'duskwick_coral_shrub'), tones = new Set();
+        let off = 0;
+        L.items.forEach((p, k) => { const [r, g, b] = p.tint, want = [r / g, b / g], got = [L.C[k * 3] / L.C[k * 3 + 1], L.C[k * 3 + 2] / L.C[k * 3 + 1]]; tones.add(p.tint); off = Math.max(off, ...got.map((v, i) => Math.abs(v / want[i] - 1))); });
+        t.ok(tones.size === 3 && off < 0.08, 'each coral in its own of three tones', { tones: tones.size, off });
+      } finally { put(t, -8, 128); await D.realm('home'); game.S.tod = tod; }   // (the last view left him in the air: no swap from there)
+      t.frames(2, { draw: true });
+      t.eq(game.sky.seaDusk, 0, 'home: the sea as it was');
+      if (grass && grass.homeTint) t.ok(grass.tint === grass.homeTint, 'and the grass');
+      t.eq(mapColours(game.world.palette), null, 'and the map\'s own colours');
+    }],
+
+    ['out of the way: from the reef the terraces\' cliffs only by the ramps cut through them, the Tube, the Cupboard, and the Vault Stair behind its gate', async (t) => {
       const W = await enter(t, 'tower'), { game } = t;
       if (!W) return;
       const p = game.player.pos;
@@ -188,11 +280,6 @@ export default function register(suite) {
       put(t, C.x + ox * 5, C.z + oz * 5, C.x, C.z);
       t.eq(JSON.stringify(walk(t, [[C.x - ox * 2, C.z - oz * 2]])), 'null', 'into the Coral Cupboard');
       t.ok(W.darkAt(p.x, p.z), 'dark in there');
-      // from the south-east beach he wades the lagoon's rim, and no further than his knees
-      put(t, 14, 154, 10, 146);
-      push(t, -22, -62, 260);
-      t.ok(W.hAt(p.x, p.z) >= -0.41 && W.hAt(p.x, p.z) < -0.2, 'the rim is as deep as he wades', p.toArray());
-      t.eq(JSON.stringify(walk(t, [[4, 145], [-8, 145.5], [-20, 145]])), 'null', 'and he wades across the mouth, round the jetty\'s end');
       // the Vault Stair
       const V = LAGOON.vault, [x0, z0] = V.top, gate = W.gates.vaultGate, xe = x0 - 0.9, xw = xe - V.run;
       put(t, x0, z0 + 3, x0, z0);
@@ -292,7 +379,7 @@ export default function register(suite) {
       };
       const look = (h, x, z, tx, tz, p) => { D.setTime(h); D.teleport(x, z, Math.atan2(tx - x, tz - z), p); t.frames(40); snap(); };
       const out = {};
-      look(12, -112, -47, -122.5, -50.5, 0.02); out.steamDay = seen('air-steam'); out.glowDay = seen('air-glow');
+      look(12, -115, -47, -125.5, -50.75, 0.02); out.steamDay = seen('air-steam'); out.glowDay = seen('air-glow');
       look(12, -15, 92, -15, 82, 0.15); out.mothDay = seen('air-moth');
       look(23, -15, 92, -15, 82, 0.15); out.mothNight = seen('air-moth');
       // (a ring comes and goes over 20 s: the brightest of four looks)
@@ -450,9 +537,9 @@ export default function register(suite) {
         put(t, x, z, fx, fz);
         D.look(Math.atan2(fx - x, fz - z), 0);
         let on = null;
-        // (over its middle he lets go of the stick, or a hop carries him right across)
-        for (let i = 0; i < 160 && !on; i++) { const far = Math.hypot(fx - p.x, fz - p.z) > 0.25; if (far) D.look(Math.atan2(fx - p.x, fz - p.z), 0); D.move(0, far ? 1 : 0); if (i % 50 === 4) t.press('jump'); t.frames(1); const st = game.player.grounded && W.standTop(p.x, p.z, p.y); if (st && st.c.prop === q && Math.abs(p.y - st.y) < 0.06) on = st.y; }
-        D.move(0, 0); t.frames(4);
+        // (a held hop: a tap is too low for the higher stones; over its middle he lets go of the stick, or a hop carries him right across)
+        for (let i = 0; i < 160 && !on; i++) { const far = Math.hypot(fx - p.x, fz - p.z) > 0.25; if (far) D.look(Math.atan2(fx - p.x, fz - p.z), 0); D.move(0, far ? 1 : 0); if (i % 50 === 4) t.hold('jump'); if (i % 50 === 12) t.release('jump'); t.frames(1); const st = game.player.grounded && W.standTop(p.x, p.z, p.y); if (st && st.c.prop === q && Math.abs(p.y - st.y) < 0.06) on = st.y; }
+        t.release('jump'); D.move(0, 0); t.frames(4);
         t.ok(on !== null && on > W.hAt(q.x, q.z) + 0.12, `${name}: on top of it`, { on, at: p.toArray(), ground: W.hAt(q.x, q.z) });
       };
       const log = of('duskwick_driftwood').find((a) => alone(a, 2.6)), lx = Math.sin(log.rot), lz = Math.cos(log.rot);
@@ -652,5 +739,5 @@ export default function register(suite) {
       t.eq(b.children, a.children, 'as many scene children');
       t.eq(errsOf(game), e0, 'no module error');
     }],
-  ], { desc: 'Duskwick (S-083): the jetty, every region on foot with its card, the stilt town and its rails, the ramps, the caves, the Vault Stair, no leaks; its paintings, its sound and its cards (S-085); what grows there (S-084a); the Tower and its stair, the lanterns, the landmarks (S-084b)', prepare: { view: 'fp', god: true, freeze: true, time: 12 } });
+  ], { desc: 'Duskwick (S-083): the jetty, every region on foot with its card, the stilt town and its rails, the way under its boardwalks, the ramps, the caves, the Vault Stair, its colours in shared files, no leaks; its paintings, its sound and its cards (S-085); what grows there (S-084a); the Tower and its stair, the lanterns, the landmarks (S-084b)', prepare: { view: 'fp', god: true, freeze: true, time: 12 } });
 }

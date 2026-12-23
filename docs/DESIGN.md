@@ -510,10 +510,11 @@ crystal and for the plate. The minimap and the map card show the rooms Pip has b
 the south. Pip lands on the jetty of **Wickhaven** ("Stilts, moths and lamplight"), a town of planks and rope rails over the water: a
 wide square, boardwalks to three shores, eight house decks, a Long House and a pier. Three paths lead out. North, over Candle Knoll
 and a saddle, to **Tower Head** ("The last light"), a headland with cliffs into the sea; a lattice gate shuts the stair down its
-north face. East to the **Coral Steps** ("Mind the coral"), four terraces that fall to a reef dotted with tide pools, climbed only by
-three ramps. West to the **Ember Sands** ("Black sand, warm toes"): black dunes, six hot pools on small terraces, three basalt
+north face. East to the **Coral Steps** ("Mind the coral"), four terraces that fall in cliffs to a reef dotted with tide pools; three ramps
+cut through the cliffs, and at their ends and toward the lagoon the terraces run out in a slope one can walk. West to the **Ember Sands** ("Black sand, warm toes"): black dunes, six hot pools on small terraces, three basalt
 stacks and a dark tube of rock. A fainter path, the old night round, follows the north coast. All round the lagoon the water is
-shallow enough to wade. Its ground is painted (S-085): palm grass with fallen fronds, a shady floor of ferns and coconut husks, turf with
+shallow enough to wade, in under the boardwalks and out again; under the town itself, and before the jetty's end, it is too deep. Bare rock
+sounds like stone underfoot, and the hot pools splash. Its ground is painted (S-085): palm grass with fallen fronds, a shady floor of ferns and coconut husks, turf with
 coral and gold blossoms, black sand with gold in its ripples, pale coral rubble, red earth, purple-brown rock with gold lichen, and
 cliffs banded in gold with hanging vines; palm sprouts, beach grass and coral flowers grow on it. Steam rises from the hot pools and the
 Chimneys. At night cream moths flutter over the planks and rings of teal light drift on the lagoon. A light tune in B flat plays, and
