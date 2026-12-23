@@ -132,7 +132,7 @@ jobs:
           - { id: realm-4, args: 'realm:4/4' }
           - { id: tools-dungeons-1, args: 'tools dungeons:1/2' }
           - { id: dungeons-2, args: 'dungeons:2/2' }
-          - { id: act-home, args: 'act-home' }
+          - { id: act-home, args: 'act-home collect' }
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2

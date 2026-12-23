@@ -101,7 +101,7 @@ describe('size limits (art-audio.md: the generated keys of each art step)', () =
   // S-037b: the journal's sheet and cover; S-046: the nine Bestiary cards, 384² webp, ≤ 40 KB each
   const CARDS = ['card_slime', 'card_mushroom', 'card_bat', 'card_bee', 'card_crab', 'card_snowpuff', 'card_boss_shroom', 'card_boss_crab', 'card_boss_frost',
     'card_dimling'];   // S-058
-  const LIMITS = { icons_journal: 70 * 1024, ui_journal_cover: 160 * 1024, ...Object.fromEntries(CARDS.map((k) => [k, 40 * 1024])) };
+  const LIMITS = { icons_journal: 70 * 1024, ui_journal_cover: 160 * 1024, ui_letter_paper: 90 * 1024, ui_logpage: 90 * 1024, ...Object.fromEntries(CARDS.map((k) => [k, 40 * 1024])) };
   test('every generated key is in the manifest and within its byte limit', () => {
     const M = manifest();
     const over = Object.entries(LIMITS).flatMap(([k, max]) => {
@@ -112,6 +112,11 @@ describe('size limits (art-audio.md: the generated keys of each art step)', () =
     });
     expect(over).toEqual([]);
   });
+});
+
+test('S-075a: the letter card\'s two papers are core, 768 × 1024 each', () => {
+  const M = manifest();
+  for (const k of ['ui_letter_paper', 'ui_logpage']) expect([k, M.ui[k].realm, imageSize(join(ROOT, M.ui[k].src))]).toEqual([k, undefined, [768, 1024]]);
 });
 
 describe('S-051 the interior kit\'s art (art-audio.md #dungeon-kit)', () => {

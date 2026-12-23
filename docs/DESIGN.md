@@ -342,9 +342,18 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
     player reads calls it a ghost. Its Bestiary page appears once Wenna is awake, or once Pip has seen one.
 - **Lore**: The Myth (each of Elder Shellby's instalments once he has told it), Keepsakes (the four landmark keepsakes:
   a found one shows its lines word for word in the letter frame with its landmark; an unfound one only "Keepsake n ·
-  ???") and Scenes (every scene seen, today the three handovers). **Watch again** replays a scene: the journal closes,
+  ???"), Bottles (the twelve letters of the Bottle Chain: a found one names its writer, an unfound one only its number) and Scenes (every scene seen, today the three handovers). **Watch again** replays a scene: the journal closes,
   the scene plays changing nothing in the save, and the journal reopens on its row. While the world behind the journal
   is not calm (a fight, enemies near) the button is disabled with "Not right now. Somewhere quieter?".
+  - **The Bottle Chain** (S-075a; bible: docs/roadmap/bible/lore.md#bottles) is twelve letters "to whoever finds this", one a
+    century. The keepsake bottle by the lighthouse is the twelfth, found with its shipped lines and toast; nobody signed it, so its
+    writer is "?". The other eleven come with their lands. Such a bottle glints every 2.5 s and clinks once as Pip comes within 15 m,
+    bobbing at the waterline or lying on the sand: **Open · A bottle** unfolds the letter on a sheet of old paper in the
+    middle of the screen, in its writer's own hand; folded up, "✿ A letter in a bottle! (n/N)" counts it. **Read again** in the
+    Lore tab opens it as often as one likes.
+  - **Lamp Logs** are thirty pages of the Lamplighters' Book, in small stone niches with a spiral on the keystone. A waiting
+    page's spiral glows, and brightens with three soft notes as Pip comes within 8 m: **Read · Lamp Log**, a ruled page in plain print. The
+    first ones are on Duskwick; until then the Lore tab does not mention them.
 - **Ask the Tree**: every quest not done has the button in its detail. The first press drops a leaf card (a 0.8 s
   flutter, none with Motion comfort) with the nudge; the button then reads **Ask again**, and the second press adds the
   plain answer and drops the map marker on the step's target when it has one. It is free: nothing is counted or saved,

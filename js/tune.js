@@ -295,9 +295,9 @@ export const combat = {
   fxNear: 0.6,                // FP: sparks never spawn inside this distance of the eye
   // crosshair interaction (feel §9.1): aim point height (NPC: fraction of its height) and radius per kind
   // guardian: a napping rematch guardian, [fraction of its height, m] (the others: [m above the base, m])
-  aimPts: { plaque: [0.9, 0.8], harp: [1.65, 1.15], gardenbell: [1.56, 1], npc: [0.62, 0.35], sign: [1.05, 0.45], door: [1.1, 0.55], portal: [1.1, 0.55], chest: [0.45, 0.55], pedestal: [0.75, 1.0], well: [0.9, 1.1], shell: [0.25, 0.5], guardian: [0.4, 1.0], secret: [0.25, 0.5], pouch: [0.42, 0.35], lock: [1.3, 0.6], bigdoor: [1.5, 0.9], shutdoor: [0.9, 0.6], lever: [0.7, 0.45], bed: [0.5, 0.8] },
+  aimPts: { plaque: [0.9, 0.8], harp: [1.65, 1.15], gardenbell: [1.56, 1], npc: [0.62, 0.35], sign: [1.05, 0.45], door: [1.1, 0.55], portal: [1.1, 0.55], chest: [0.45, 0.55], pedestal: [0.75, 1.0], well: [0.9, 1.1], shell: [0.25, 0.5], guardian: [0.4, 1.0], secret: [0.25, 0.5], pouch: [0.42, 0.35], lock: [1.3, 0.6], bigdoor: [1.5, 0.9], shutdoor: [0.9, 0.6], lever: [0.7, 0.45], bed: [0.5, 0.8], bottle: [0.12, 0.45], log: [0.28, 0.4] },
   shellRange: 1.6,            // a rainbow shell (Clover's errand) is offered within this + rangeAdd (XZ)
-  secretRange: 1.6,           // a landmark keepsake (data.js SECRETS) is offered within this + rangeAdd (XZ)
+  secretRange: 1.6,           // a landmark keepsake (data.js SECRETS), a chain bottle or a Lamp Log (S-075a) is offered within this + rangeAdd (XZ)
   pouchRange: 1.6,            // a thornvine ring's gem pouch (S-013) is offered within this + rangeAdd (XZ)
   portalRange: 1.6,           // a use portal on no interactable (the lighthouse door, the root-gate; S-026) is offered within this + rangeAdd (XZ)
   secretFx: 6,                // a keepsake not found yet twinkles only while Pip is within this many m (XZ): a secret from afar

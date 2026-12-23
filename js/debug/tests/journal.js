@@ -12,7 +12,7 @@
 //   journal-layout  what depends on the viewport or the art: the tab icons from icons_journal (or the glyphs), the HUD audit
 //            with the journal open (the card's size, the list over the detail on a phone, the tab strip beside the title),
 //            touch: Notes among the top buttons with the audit clean, the letter frame's 4.5:1 contrast and the audit with a
-//            keepsake open, and the bestiary's painted card (or the cream disc).
+//            keepsake open, and the bestiary's painted card (or the cream disc); the letter card (S-075a, letters.js).
 import { Assets } from '../../assets.js';
 import { EV } from '../../events.js';
 import { audit, frameContrast } from '../../hud/hud.js';
@@ -21,6 +21,7 @@ import { fmtKeys } from '../../hud/keys.js';
 import { forgetAsked } from '../../hud/journal.js';
 import { addQuests, removeQuests, start as startQuest } from '../../quests.js';
 import { SECRETS } from '../../data.js';
+import { letterLayoutTests } from './letters.js';
 import { t as text } from '../../text/index.js';
 
 /** a save fixture by name (fetched from the served repo) → a fresh copy */
@@ -308,8 +309,8 @@ export default function register(suite) {
       try {
         openLore(t);
         let r = readLore(ui);
-        t.eq(r.secs.join('|'), 'Keepsakes', 'act1-fresh: no myth heard, no scene seen, only the keepsakes');
-        t.eq(JSON.stringify(r.rows.map((x) => x.title)), JSON.stringify(['Glowing acorn', 'Keepsake 2 · ???', 'Message in a bottle', 'Keepsake 4 · ???']), 'found ones by their shipped name, the others by slot', r.rows);
+        t.eq(r.secs.join('|'), 'Keepsakes|Bottles', 'act1-fresh: no myth heard, no scene seen, only the keepsakes and the bottles');
+        t.eq(JSON.stringify(r.rows.filter((x) => x.sec === 'Keepsakes').map((x) => x.title)), JSON.stringify(['Glowing acorn', 'Keepsake 2 · ???', 'Message in a bottle', 'Keepsake 4 · ???']), 'found ones by their shipped name, the others by slot', r.rows);
         t.eq(r.margin, 'History is just yesterday with better handwriting.', 'Hoot\'s margin note');
         for (const [i, s] of [[0, SECRETS[0]], [2, SECRETS[2]]]) {
           J(ui).select(i); t.frames(1);
@@ -331,7 +332,7 @@ export default function register(suite) {
         S.flags['inst:1'] = true; S.flags['inst:3'] = true;
         openLore(t);
         let r = readLore(ui);
-        t.eq(r.secs.join('|'), 'The Myth|Keepsakes', 'The Myth first, then the keepsakes');
+        t.eq(r.secs.join('|'), 'The Myth|Keepsakes|Bottles', 'The Myth first, then the keepsakes and the bottles');
         t.eq(JSON.stringify(r.rows.filter((x) => x.sec === 'The Myth').map((x) => x.title)), JSON.stringify([`The sky she came from`, 'Someone very small']), 'exactly the instalments whose flags are set', r.rows);
         t.eq([r.title, r.told, r.myth].join('|'), [`The sky she came from`, 'Elder Shellby told you', text('home.npc.shellby.inst.1')].join('|'), 'the first: its title, "Elder Shellby told you" and its text');
         J(ui).select(1); t.frames(1);
@@ -753,5 +754,6 @@ export default function register(suite) {
         } else t.ok(!i2, 'no art: the drawing alone');
       } finally { if (ui.menu) ui.closeMenu(true); S.bestiary = {}; t.frames(1); }
     }],
+    ...letterLayoutTests,   // S-075a: the letter card
   ], { desc: 'Hoot\'s Field Notes layout: the tab icons, the HUD audit with the journal open, touch Notes, the letter frame contrast and the painted bestiary card (run on a phone and with ?noassets)', heavy: true, prepare: { view: 'fp', pose: 'spawn', god: true } });
 }

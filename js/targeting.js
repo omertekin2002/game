@@ -38,18 +38,20 @@ import { t as text, has as hasText } from './text/index.js';
 import { portalState, doorPortal, doorSeen } from './portals.js';
 import { plaqueOf } from './shelves.js';
 import { has as hasAbility } from './abilities.js';
+import { has as hasFound } from './content/collect.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
-const VERB = { sign: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', lock: 'Unlock', bigdoor: 'Unlock', shutdoor: 'Look', kindle: 'Kindle' };
+const VERB = { sign: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', lock: 'Unlock', bigdoor: 'Unlock', shutdoor: 'Look', kindle: 'Kindle', bottle: 'Open', log: 'Read' };
 const NAME = { sign: 'Sign', door: 'Door', chest: 'Chest', pedestal: 'Starseed Pedestal', well: 'Well', shell: 'Rainbow shell', pouch: 'Gem pouch', lock: 'Door', bigdoor: 'Big door', lever: 'Lever', bed: 'Bed', shutdoor: 'Door' };
 /** S-052 (js/dungeon-mod.js): a dungeon's locked door and boss door say Unlock with the key in Pip's pocket, else Look
  *  ('Look · Locked door', 'Look · Big door') */
 const LOCKS = { lock: ['Door', 'Locked door'], bigdoor: ['Big door', 'Big door'] };
+const LETTER_LISTS = ['bottles', 'logs'];
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Vector3(), _ce = new THREE.Vector3(), _se = new THREE.Vector3(), _hb = {}, _probe = {};
-/** signs are read (from the viewer's side) and chests opened (from Pip's side) from the front hemisphere only: a chest's
+/** signs are read (from the viewer's side), chests opened and Lamp Logs read (from Pip's side) from the front hemisphere only: a chest's
  *  lid hinges at its back, so opened from behind it swings up into the FP eye and hides the reward */
 function frontOk(c, x, z) {
-  const r = c.kind === 'sign' ? (c.o.prop ? c.o.prop.rot || 0 : c.o.rot ?? null) : c.kind === 'chest' ? c.o.chest.rot : null;
+  const r = c.kind === 'sign' ? (c.o.prop ? c.o.prop.rot || 0 : c.o.rot ?? null) : c.kind === 'chest' ? c.o.chest.rot : c.kind === 'log' ? c.o.rot : null;
   if (r == null) return true;
   return (x - c.px) * Math.sin(r) + (z - c.pz) * Math.cos(r) >= 0;
 }
@@ -165,6 +167,12 @@ export const TargetingMixin = {
       const a = A.secret || [0.25, 0.5];
       cand(out, it, 'secret', it.x, it.y + a[0], it.z, a[1], TC.secretRange || 1.6, it.x, it.y, it.z, 0.8);
     }
+    // a bottle of the Bottle Chain and a Lamp Log in its niche (W.bottles, W.logs; S-075a, js/letters-mod.js) until found
+    if (S) for (const list of LETTER_LISTS) for (const it of this.world[list] || []) {
+      if (Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5 || hasFound(S, it.kind, it.key)) continue;
+      const a = A[it.kind], y = it.kind === 'bottle' ? Math.max(it.y, 0) : it.y;   // (afloat: at the water's surface)
+      cand(out, it, it.kind, it.x, y + a[0], it.z, a[1], TC.secretRange, it.x, y, it.z, 0.8);
+    }
     // the Catchers' reasons (W.reasons, S-004): the middle night-light, the door tally and the snow cradle answer Look,
     // before and after the bloom. Aimed 0.3 m up (the tally: at the decal's centre, its stored y)
     if (S) for (const it of this.world.reasons || []) {
@@ -195,7 +203,7 @@ export const TargetingMixin = {
     const pl = this.player;
     const qx = c.px - pl.pos.x, qz = c.pz - pl.pos.z, xz = Math.sqrt(qx * qx + qz * qz);
     if (xz > c.range + TC.rangeAdd + (keep ? TC.keepDist : 0)) return null;
-    if (c.kind === 'chest' ? !frontOk(c, pl.pos.x, pl.pos.z) : !frontOk(c, o.x, o.z)) return null;
+    if (c.kind === 'chest' || c.kind === 'log' ? !frontOk(c, pl.pos.x, pl.pos.z) : !frontOk(c, o.x, o.z)) return null;
     const dx = c.px - o.x, dy = c.py - o.y, dz = c.pz - o.z, dist = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-3;
     const ang = Math.acos(clamp((dx * d.x + dy * d.y + dz * d.z) / dist, -1, 1));
     const touch = this.input && this.input.lastDevice === 'touch' ? TC.touchTol : 1;
@@ -305,6 +313,7 @@ export const TargetingMixin = {
     }
     else if (t.kind === 'plaque') { const p = plaqueOf(this.S, o.land); t.verb = p ? p.verb : 'Look'; t.name = text('ui.nook.plaque.read'); }   // 'Look · Plaque', 'Read · Plaque' (S-056b)
     else if (t.kind === 'secret') { const s = secrets.get(o.id); t.verb = (s && s.verb) || 'Look'; t.name = (s && s.label) || 'Something'; }   // 'Look · Something glowing'
+    else if (t.kind === 'bottle' || t.kind === 'log') { t.verb = VERB[t.kind]; t.name = text('ui.letter.' + t.kind); }   // 'Open · A bottle', 'Read · Lamp Log' (S-075a)
     else {
       t.verb = t.kind === 'pedestal' ? (progress.carried(this.S) > 0 ? 'Place' : 'Look') : VERB[t.kind] || 'Use';
       t.name = NAME[t.kind] || o.name || t.kind;

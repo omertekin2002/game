@@ -245,6 +245,8 @@ export const FALLBACKS = {
   'ui.pictos': 'F-none',                       // as action_icons, for the pic_* keys
   'ui.icons_journal': 'F-glyph:✎ ◆ ♞ ❦ ⌖ ✿ ✲ · ‥ ✉ ✺ ↺',   // S-037b: one per cell, each caller's glyph (js/hud/icons.js)
   'ui.ui_journal_cover': 'F-canvas:CSS two-page spread (js/hud/journal.js)',   // S-037b
+  'ui.ui_letter_paper': 'F-canvas:CSS sheet in the bottle\'s paper colour with an inset border (styles.css #lettercard)',   // S-075a
+  'ui.ui_logpage': 'F-canvas:CSS ruled page (styles.css #lettercard .lpage)',
   'ui.icons_items': 'F-glyph:' + ITEM_CELLS.map(([, g]) => g).join(' '),   // S-052b row 4, S-057 row 1: one per cell (CELL_GLYPH)
   'ui.card_slime': CARD,   // S-046
   'ui.card_mushroom': CARD,

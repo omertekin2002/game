@@ -229,7 +229,7 @@ screenshot to `test-results/` (the PWA test builds its site into `test-results/p
 (`.github/workflows/ci.yml`) runs 14 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
 only): `unit`, `e2e` (`smoke`, `opening` and `skyride`), `pwa`, `playthrough`, and 10 grouped `inpage` jobs (`core-wp1-wp3-wp8-wp9-act1`
 in two pages, `wp4-wp7`, `story-bosses-species-journal` plus `journal-layout` once more at `390x844` with
-`?noassets=all`, `realm` in four shards, `tools` with `dungeons` in two shards, and `act-home`); heavy suites stay out of CI. The push of a PR's merge commit to `main` runs only `unit`
+`?noassets=all`, `realm` in four shards, `tools` with `dungeons` in two shards, and `act-home` with `collect`); heavy suites stay out of CI. The push of a PR's merge commit to `main` runs only `unit`
 (the PR's run covered the merge); Playwright's Chromium is cached between runs.
 
 Chapters (`tests/chapter.mjs`, S-030): each chapter is a spec in `tests/fixtures/chapters/<id>.json` (`id`, `start` (a
@@ -268,6 +268,7 @@ Console helpers live on `G.debug` (full list in `docs/ARCHITECTURE.md` §17), fo
 `standAt('secret', i)` puts Pip in front of keepsake `i` of `G.world.secrets` (0 acorn, 1 stone, 2 bottle, 3 pouch) aimed
 at it, so Use reads it; `G.game.S.secrets` holds the ones found (the tracker's Secrets chip counts them).
 `standAt('reason', id)` does the same for a guardian's reason (`G.world.reasons`, e.g. `'home:reason-grumble-2'`).
+`collect.place('bottle', 1, x, z)` or `collect.place('log', 4, x, z)` puts a Bottle Chain letter or a Lamp Log there to be found.
 `thorns()` lists each thornvine ring of `G.world.thorns` (cut, hits, blocking, pouch opened, position).
 To write a dungeon or a house interior, follow `docs/ARCHITECTURE.md` §9b.10.
 In a dungeon (`G.debug.realm('sandbox_dungeon')`), `dungeon.state()` shows its keys, doors, plates and chests,
@@ -294,7 +295,7 @@ await G.debug.test.list()           // suite names, test counts, which are heavy
 ```
 
 `'all'` runs `smoke`, `look`, `feel-basic`, `save-migrate`, `wp1` … `wp9`, `act1`, `story`, `journal`, `realm`, `species`, `bosses`,
-`tools`, `dungeons` and `act-home`. Heavy /
+`tools`, `dungeons`, `act-home` and `collect`. Heavy /
 opt-in suites run only by name: `journal-layout`, `wp1-heavy`, `wp2-heavy`, `wp3-heavy`, `wp4-matrix`, `wp5-heavy`,
 `wp6-heavy`, `wp7-hitch` (first thing in a fresh page), `wp7-sweep`, `wp8-perf`, `wp9-heavy`, `bosses-perf`; the GPU
 ones are meant for a 1920×1080 window. The tests restore your save and settings when they finish. A few timing checks

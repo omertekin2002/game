@@ -246,6 +246,10 @@ window.ASSET_MANIFEST = {
     // js/hud/icons.js; fallback: each caller's glyph) and its cover painting (js/hud/journal.js; fallback: the CSS spread)
     icons_journal: { src: 'assets/ui/icons_journal.webp', atlas: 'assets/ui/icons_journal.json' },
     ui_journal_cover: { src: 'assets/ui/ui_journal_cover.webp' },
+    // S-075a the letter card's papers (js/hud/letter.js; 768 × 1024): a bottle's letter, cut out along its torn edge, and a
+    // page of the Lamplighters' Book, whose rules styles.css sets the lines on (fallback: plain CSS sheets)
+    ui_letter_paper: { src: 'assets/ui/ui_letter_paper.webp' },
+    ui_logpage: { src: 'assets/ui/ui_logpage.webp' },
     // S-052b the item icons' atlas (8 × 6 cells of 128² when whole; a row per sheet of 8, appended with pack_atlas.py
     // --append, so cells never move): row 4, keys and dungeon, came first. Read as 'icons_items:<cell>' (js/hud/icons.js)
     icons_items: { src: 'assets/ui/icons_items.webp', atlas: 'assets/ui/icons_items.json' },

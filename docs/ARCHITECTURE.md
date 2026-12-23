@@ -57,6 +57,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/save.js` | save schema: `SAVE_VERSION`, `FLAG_KEY`, `ID_RE`, `TRAVEL_KEY`, `COLLECT` / `isCollect` (the collect maps' keys and values), `freshState`, `migrate`, `v7Flags`, `v8Fields`, `v9Fields`, `normalize`, `loadSave` (pure; unit-tested in `tests/save.test.js`) | §12 |
 | `js/content/registry.js` | the content id sets (`ITEM_IDS`, `QUEST_IDS`, `ABILITY_IDS`, `DUNGEON_IDS`, `SECRET_IDS`, `BOSS_KEYS`, `PLUSH_IDS`) the content lint validates against; pure, and never imported by `js/save.js` | §12 |
 | `js/content/collect.js` | the collectibles in the save (S-071): `has(S, kind, key)`, `count(S, kind)`, `mark(S, kind, key, v = true)` over `S.collect` (pure; unit-tested in `tests/save.test.js`) | §12 |
+| `js/content/letters.js`, `js/letters-mod.js`, `js/hud/letter.js` | the Bottle Chain and the Lamp Logs (S-075a, `docs/roadmap/bible/lore.md#bottles`, `#lamp-logs`): the tables `BOTTLES` and `LOGS`, their texts, writers and counts (pure; `tests/letters.test.js`); module `letters` draws a world's `W.bottles` and `W.logs`, their cues, and opens one; the letter card | §15h |
 | `js/cond.js` | the condition and effect language every content table uses (S-025, `docs/roadmap/bible/systems.md#conditions`): `test(S, cond, ctx)`, `apply(S, effects, ctx)` → events (`give:` also `{ ev: 'ITEM_BEAT', id }` for a new item whose `beat` is on), `parse` / `parseEffect` for the lint, the derived counts (`lanterns`, `act`, `storyAct`, `todBand`); no effect clears a flag (pure; unit-tested in `tests/cond.test.js`) | §12 |
 | `js/items.js` | items and tools (S-035a, `docs/roadmap/bible/systems.md#items-tools`): the `ITEMS` registry (`addItems` also fills `ITEM_IDS`; this build registers the Glowbud Lantern and the view items potion, sword and the three Starseeds), `KINDS`, `TOOL_ORDER`, `EQUIPPABLE`; `give` / `take` / `has` / `count` / `owned` over the v8 container `S.items`, `equip` / `equipped` (the rewritable choice flag `equip` = the tool's number). A `view` item mirrors a v6 field (`S.potions`, `S.swordLevel`, a carried `S.seeds[id]`) and is never stored; the stack cap applies when read or given, never by rewriting the save; only `consumable` and `delivery` items are ever taken. `js/cond.js` `give:` / `take:` call it (pure; unit-tested in `tests/items.test.js`) | §15d |
 | `js/tool-run.js` | the tool action and the item-get beat (S-035b, Game mixin `ToolMixin`): `TOOL_USE` / `registerTool(id, { use, hold?, release? })`; `useTool()` on a press of `tool` uses the context tool (`game.toolTarget.needs`, owned; S-048's gates fill it) else the equipped one, and emits `EV.TOOL { id }` (no tool or no handler: nothing happens); `toolFrame(input, dt)` runs `hold` while the button stays down and `release` once; `itemGetFor(id)` is the shipped item-get for any registered item (`builtFor(id)`: `ITEM_MODELS`, else a gift box; lines `item.get.<id>.1/.2`, else its name and description); `itemBeats(evs)` plays the `ITEM_BEAT`s `cond.apply` returns, one at a time (the scene runner and a Talk's effects call it) | §11, §15d |
@@ -179,7 +180,7 @@ fire from fixed steps: render-side listeners should record what happened and do 
 | `DASH_START` / `DASH_END` | player (any exit from the dash) | `{ dirX, dirZ }` / `{}` |
 | `JUMP` / `LAND` | player at take-off / touchdown (not for a TP knockback hop) | `{}` / `{ impact (m/s), surface }` |
 | `STEP` | player footstep, grounded only | `{ foot: 'L'\|'R', surface: 'grass'\|'dirt'\|'sand'\|'snow'\|'wood'\|'water'\|'stone', speed }` |
-| `COLLECT` / `POTION` | pickups / potion | `{ kind, value }` / `{}` |
+| `COLLECT` / `POTION` | pickups / potion | `{ kind, value }`, a bottle or a Lamp Log `{ kind, key }` (S-075a) / `{}` |
 | `ITEM_GET` / `ITEM_DONE` | item-get start / its dialogue done | the same object `{ built, portrait, kind }` |
 | `INTERACT` | `interact` | `{ kind, target }` |
 | `TOOL` | `useTool` (S-035b, §15d) | `{ id }`: the tool a press of `tool` used (the context tool, else the equipped one) |
@@ -2015,7 +2016,7 @@ each only on change; its CPU time is kept in `ui.frameMs` (budget p95 ≤ 0.3 ms
 | journal (`hud/journal.js`, S-037a; `hud/journal-items.js`, S-037b) | Hoot's Field Notes: `Journal` (the frame: tab strip, list and detail pages, Hoot's margin note `hoot.margin.<tab>.<act>`, key hints; the `ui_journal_cover` painting as the card's background once loaded, else the CSS spread), `registerTab({ id, order, label, icon, glyph, render, select, pick?, input? })` (a tab whose `render` gives null is hidden; `TAB_ORDER`; `icon` an `icons_journal` cell with `glyph` as its fallback; `pick` runs on a click or `{ok}` on a row), the Quests tab (`quests.js journalQuests`: Main, Side with errands, Activities, Done; Track sets the `track` flag; Show on map → `ui.setWaypoint`), the Items tab (`items.js journalItems`: Tools as 10 slots, Key items, Consumables, Upgrades, Keepsakes worn; picking an owned equippable tool → `items.equip` and the HUD slot). `ui.openJournal(tab, from)` with `from` `'play'\|'pause'\|'map'`; closing returns there. The Lore tab (`hud/journal-lore.js`, S-038a) and Ask the Tree (S-038b): §15f |
 | menus (`hud/menus.js`) | `Nav`, `MenuList`, `SettingsCard` (tabs View / Controls / Sound / Comfort from `SCHEMA` + `META`; the device's group first; keyboard + mouse rows hidden on a touch-only screen), `ControlsCard`, `kbmRowsHidden()` |
 | boss UI | `ui.showBossCard(name, title, on, delay)` (a lower-third; in TP it moves to the right when Pip stands in the left half; the boss intro shows it on its own clock, which holds under the pause), `ui.bossBar(boss)` (under the compass; enraged border; "Now!" while `boss.opening`) |
-| other | `ui.layout()` (`lay`: `'desk'\|'land'\|'port'`, scale unit `u`), `fitTop`, `toast`, `selfFloater`, `floater`, `collected`, `say`, `showBanner`, `openPause` (Resume, Settings, Controls, Map, Field Notes, Chat log, Save & Quit), `openLockPause`, `openSettings`, `openControls`, `openMap` (its header's Map · Field Notes strip; `{tabNext}` opens the journal), `setWaypoint(x, z)`, `openJournal`, `openLog`, `setVeil`, `setCrosshair`, `setFade`, `setDizzy`, `beatPhase()`; `ui.menu` ∈ `'pause'\|'settings'\|'controls'\|'map'\|'log'\|'journal'\|'ending'` |
+| other | `ui.layout()` (`lay`: `'desk'\|'land'\|'port'`, scale unit `u`), `fitTop`, `toast`, `selfFloater`, `floater`, `collected`, `say`, `showBanner`, `openPause` (Resume, Settings, Controls, Map, Field Notes, Chat log, Save & Quit), `openLockPause`, `openSettings`, `openControls`, `openMap` (its header's Map · Field Notes strip; `{tabNext}` opens the journal), `setWaypoint(x, z)`, `openJournal`, `openLetter(kind, n, { onClose })` (§15h), `openLog`, `setVeil`, `setCrosshair`, `setFade`, `setDizzy`, `beatPhase()`; `ui.menu` ∈ `'pause'\|'settings'\|'controls'\|'map'\|'log'\|'journal'\|'letter'\|'ending'` |
 
 A missing sprite hides itself, except the hearts, which switch to drawn SVG hearts.
 
@@ -2216,12 +2217,13 @@ is open (`EV.MODAL { modal: 'journal' }`).
   the detail shows the `card_<id>` painting at 256 px in a cream-mat frame (a silhouette while unseen; without the art
   a cream disc with the sprite), the name, land chips, Hoot's note (`best.<id>.hoot`), Clover's crayon (`.crayon`,
   `best.<id>.clover`, only after the first poof or calm) and the counts.
-- **Lore sections**: `registerLoreSection({ id, order, title, rows(S), detail(row, el, S, journal) })`; a section with no
-  rows is hidden, and the tab is hidden when every section is. Shipped: The Myth (10: the instalments heard, `inst:1-3`;
-  `.3b` when that wording was heard), Keepsakes (20: the four `SECRETS`; an unfound one is "Keepsake {n} · ???") and
+- **Lore sections**: `registerLoreSection({ id, order, title, rows(S), detail(row, el, S, journal), pick?(row, S, journal) })`;
+  a section with no rows is hidden, and the tab is hidden when every section is. Shipped: The Myth (10: the instalments
+  heard, `inst:1-3`; `.3b` when that wording was heard), Keepsakes (20: the four `SECRETS`; an unfound one is "Keepsake {n} ·
+  ???"), Bottles and Lamp Logs (30, 40: §15h; Lamp Logs only once the game has one to find) and
   Scenes (90: every seen, replayable scene; **Watch again** → `watchAgain(id, journal)`: the journal closes silently,
   `game.replayScene(id)` plays it, and on its `SCENE_END` the journal reopens on that row; disabled unless
-  `game.replayCalm()`). Later steps add Bottles, Lamp Logs, Memories, Mote's Letters and Dormy's Stories as sections.
+  `game.replayCalm()`). Later steps add Memories, Mote's Letters and Dormy's Stories as sections.
 - **Hint sources** (`js/hints.js`, pure; `tests/hints.test.js`): `askHint(S, ctx)` → `{ voice, pre, text, id, level,
   target, source }`, level 1 the nudge and 2 the answer, from in order (1) the registered sources
   (`registerHintSource(fn)`, `fn(S, ctx)` → `[nudgeId, answerId]` or null; a dungeon's `hints`, `js/dungeon-hints.js` `dungeonHint`, S-059: the first whose `after` entities are
@@ -2232,6 +2234,28 @@ is open (`EV.MODAL { modal: 'journal' }`).
   the reveal level per save object and `<questId>:<step>` in memory only (`askedLevel`, `forgetAsked`); asking writes
   nothing to the save.
 - **Hoot's margin note**: `t('hoot.margin.<tab>.<act>')` (`js/cond.js` `act`), none when the id is missing.
+
+## 15h. Letters: the Bottle Chain and the Lamp Logs (`js/content/letters.js`, module `letters` in `js/letters-mod.js`, `js/hud/letter.js`) — bible: `docs/roadmap/bible/lore.md#bottles`, `#lamp-logs`
+
+- **The tables** (S-075a, pure): `BOTTLES` (12) and `LOGS` (30), each row `{ kind: 'bottle' | 'log', n, key, land, ... }` with `key`
+  its key in `S.collect.bottle` / `S.collect.log`: `<land>:<n>`, n the number in the chain or the Book. A bottle has its
+  `writer` (`writerOf(S, row)`: "?" for Bottle 12 until `trueEnding`), `hand` and `paper`; a log its `title` and `keeper`.
+- **Texts** are `lore.bottle.<n>.head / .body / .sign` and `lore.log.<n>.title / .body / .sign` (`js/text/en/lore.js`; bodies up to 450 and 560
+  characters, lint rule 7b). **A letter ships with its text**: `hasLetter(row)` is "its text is here", `letterCount(S, kind)` → `{ n, total }`
+  counts those, and a kind with none has no Lore section. `*words*` print in italics.
+- **In the world**: a finds post-pass fills `W.bottles` and `W.logs` with `letterRecord(kind, n, x, y, z, rot)` records (y: the ground, or
+  the niche's foot on its wall; rot: the way a niche opens). Module `letters` draws them (`props.js` `chainBottleModel`, afloat where y < 0;
+  `logNicheModel`), hides what is found (a read niche stays, empty), and plays each cue once per approach: `bottleClink` within 15 m,
+  `logChime` within 8 m (`LETTERS`; again after 3 m more away). `js/targeting.js` offers **Open · A bottle** and **Read · Lamp Log** (a niche from its front).
+  A niche brings no collider: its post-pass places it in something solid.
+- **Finding one**: `game.openLetter(record)` marks it, emits `EV.COLLECT`, saves, opens the card, and toasts "(n/total)" once the card is
+  closed. The keepsake bottle on the Sunny Shores is no `W.bottles` record: `findSecret` keeps its shipped lines and marks `home:12`. An
+  item with `collect: [kind, key]` (`log:1`, `log:2`) marks its page as it is given (`items.give`).
+- **The card**: `ui.openLetter(kind, n, { onClose })` → `ui.menu` `'letter'`, the world paused; from the journal (Read again) it closes back onto
+  its row. One 3:4 sheet measured in its own width (`--lw`), scrolling when it does not fit; `{ok}` turns the page down before it closes.
+  The paintings `ui_letter_paper` (cut out along its torn edge, under a wash of the row's `paper`) and `ui_logpage` (text lines sit
+  on its painted rules) load when first needed, else CSS sheets. A **hand** is a class `.hand_<id>` in `styles.css` over system fonts: the
+  step that ships a letter adds its writer's. `data-paper` names the colour the ink is read on for `hud.audit()`.
 
 ## 16. TUNE groups (`js/tune.js`)
 
@@ -2308,6 +2332,7 @@ Namespaces added by modules:
 | `G.debug.gates` | `gates()` → `[{ id, type, x, z, flag, open, need }]` of the active realm (S-048, §9c) |
 | `G.debug.portals` | `list()` → `[{ id, how, x, z, to, needs, back, state, forced }]` of the active realm's portals; `force(id, to?)`, `unforce(id?)`, `showHidden(on)` (S-026, module `portals`, §9a.6) |
 | `G.debug.quest` | `list()` → `[{ id, n, step, done }]`; `set(id, step)` a data quest's step (an integer, `'done'`, or null to clear) → the step, or `false` for an unknown or adapter quest; `advance(ev)` → the `QUEST` results of an event (an `EV` key name or `{ type, ... }`) (S-036, module `quests`, §15e) |
+| `G.debug.collect` | `place('bottle' \| 'log', n, x, z, rot?)` puts a test letter in the world shown (with test text while its own is not in the game) → its record; `clear()` takes them away again (S-075a, module `letters`) |
 | `G.debug.sled` | `start()` (on the tray at the top, from anywhere on home once the activity is open), `stop()`, `state()` → `{ phase, s, d, v, speed, t, boost, next, hits, missed, ms }` or null, `course()` (S-158a, module `sled`) |
 
 ## 18. In-page tests (`js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js`, `realm.js`, `tools.js`)
@@ -2324,6 +2349,10 @@ hidden before the ending, the careful bot against the recorded par, missed gates
 every way a ride can end, through a house door (S-054) and back out to the one run, critters in the way, full lock into the trees, a ride along each edge of the snow, a last heart lost under the fade,
 quitting before a tier's beats, Motion comfort, the tray's pixels in first person, the board and the draw calls.
 
+The `collect` suite (`js/debug/tests/collect.js`, S-075a's tests in `letters.js`) plants bottles and Lamp Logs in the sandbox: their cues once per
+approach, the prompts, the card in its hand or in print, the save before the toast, a bottle afloat, a long page, a Continue with the
+card up, the Lore tab, and the shipped keepsake bottle on home. The card's fit, contrast and audit are in `journal-layout`.
+
 The `dungeons` suite's S-056a tests play the root door and Pip's Nook on the `act1-bloomed` fixture: nothing drawn, offered
 or solid at the anchor before `wennaAwake`; in and back out in under 100 ms with it; the bed, the stair's lid, the Keepsake
 Hollow's door (its line while shut), the minimap, Continue in the room, and both cameras all over it, the sconces included. S-056b's look at
@@ -2335,7 +2364,7 @@ a wave, the trench hop early and late, and the stair both ways; its map, solver 
 CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`; the
 matrix entries: `smoke look feel-basic save-migrate wp1 wp2 wp3` then, in a fresh page, `wp8 wp9 act1`; `wp4`-`wp7`;
 `story bosses species journal journal-layout`, with `journal-layout` once more at `INPAGE_VIEWPORT=390x844` and
-`INPAGE_QUERY='noassets=all'`; `realm:1/4` to `realm:4/4`; `tools dungeons:1/2`; `dungeons:2/2`; `act-home`); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
+`INPAGE_QUERY='noassets=all'`; `realm:1/4` to `realm:4/4`; `tools dungeons:1/2`; `dungeons:2/2`; `act-home collect`); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
 tables, save schema, the settings store, the dynamic-resolution controller against simulated displays, the service-worker
 registration and the PWA build checks), `tests/smoke.mjs` (headless Chromium with software WebGL: New Game, then Continue a valid, a
 corrupt and a newer-version save, each load with stored settings: valid, wrong-typed, unreadable; no service worker;
@@ -2374,7 +2403,7 @@ flags in `js/content/flags.js`, and the lint checks every table against them:
   is every flag in `tests/fixtures/saves/*.json`, as saved and after loading.
 - **Text tables, rules 7a-7e** (S-032a, every `js/text/en/*.js`): 7a a `// text ids:` header, ids that match `TEXT_ID`
   with a known prefix listed in the header, no duplicate id in or across tables; 7b a non-empty string of at most 220
-  characters, each `{token}` counting 8; 7c only `KEY_TOKENS` and `TEXT_VARS` in braces, no stray brace; 7d nothing the
+  characters (a bottle's body 450, a Lamp Log's 560), each `{token}` counting 8; 7c only `KEY_TOKENS` and `TEXT_VARS` in braces, no stray brace; 7d nothing the
   Pages build reads as an import, `...` not `…`; 7e `~` only in Miso's lines, `!!` only in Kinako's, no line for Pip.
   The core tables load with `js/text/index.js`.
 - **Dialogue, rule 7f** (S-032b): every entry's line ids exist, its conditions and `set` effects pass, its priority is

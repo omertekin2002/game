@@ -25,6 +25,7 @@ import { Journal } from './hud/journal.js';
 import './hud/journal-items.js';   // registers the journal's Items tab (S-037b)
 import './hud/journal-best.js';    // registers the journal's Bestiary tab (S-046)
 import './hud/journal-lore.js';    // registers the journal's Lore tab (S-038a)
+import { LetterCard } from './hud/letter.js';
 import { equipped, item as itemDef, itemText } from './items.js';
 import { t as text } from './text/index.js';
 
@@ -84,7 +85,7 @@ export class UI {
     this.floaters = [];
     this.dlg = null;
     this.shop = null;
-    this.menu = null; // 'pause' | 'settings' | 'controls' | 'map' | 'log' | 'journal' | 'ending' | null
+    this.menu = null; // 'pause' | 'settings' | 'controls' | 'map' | 'log' | 'journal' | 'letter' | 'ending' | null
     this.shown = { hp: -1, maxHp: -1, coins: -1, potions: -1, seeds: -1, tool: -1 };
     this.vw = window.innerWidth; this.vh = window.innerHeight;
     this.frameMs = []; this.markers = [];
@@ -156,6 +157,8 @@ export class UI {
     this.journalEl = this.overlay('journal', `<div class="card panel journal"><div class="jhead"><h2></h2><div class="jtabs" role="tablist"></div></div>
       <div class="jbody"><div class="jlist"></div><div class="jdetail"><div class="jdbody"></div><div class="jmargin"></div></div></div>
       <div class="cfoot"><span class="small fkeys"></span><button class="btn sm" data-close>Back</button></div></div>`);
+    // a letter or a page of the Lamplighters' Book (S-075a, js/hud/letter.js): one sheet of paper
+    this.letterEl = this.overlay('lettercard', `<div class="card lcard"><div class="lview"></div><div class="lfoot"><span class="small fkeys"></span><button class="btn sm" data-close>${esc(text('ui.letter.close'))}</button></div></div>`);
     this.endingEl = this.overlay('ending', `<div class="eart"></div><div class="card panel"><div class="et">✿ Starseed Isle is blooming again! ✿</div><div class="es">Thanks for playing</div>
       <div class="ex"></div></div>`);
     this.fadeEl = el('div', '', null, R); this.fadeEl.id = 'fade';
@@ -189,6 +192,7 @@ export class UI {
     this.mapCard = new MapCard($('.card', this.mapEl));
     this.mapCard.onChange = (wp) => { uiSfx(wp ? 'waypoint' : 'uiBack'); this.markersDirty = true; };
     this.journal = new Journal($('.card', this.journalEl), this);
+    this.letter = new LetterCard($('.card', this.letterEl), this);
     $('[data-mt="journal"]', this.mapEl).addEventListener('click', () => this.openJournal('quests', 'map'));
     this.pauseList = new MenuList([...this.pauseEl.querySelectorAll('.menu button')], (i) => this.onPauseChoice(i));
     this.menuNav = new Nav();
@@ -1071,6 +1075,19 @@ export class UI {
     this.showOverlay(this.journalEl, true);
     uiSfx('uiOpen');
   }
+  /** the letter card (S-075a) with letter n of 'bottle' or 'log', from play or over the journal, which waits under it and
+   *  comes back as it was; onClose runs once it is closed (not on a silent close) → false without its text */
+  openLetter(kind, n, { onClose = null } = {}) {
+    if (!this.letter.show(kind, n)) return false;
+    this.letterFrom = this.menu === 'journal' ? 'journal' : 'play';
+    this.letterDone = onClose;
+    if (this.menu === 'journal') this.showOverlay(this.journalEl, false);
+    this.menu = 'letter';
+    this.showOverlay(this.letterEl, true);
+    this.letter.hints();
+    sfx('ambPage');
+    return true;
+  }
   openEnding() {
     this.menu = 'ending';
     const a = $('.eart', this.endingEl), u = G.assets ? G.assets.url('ui', 'ending_art') : null;
@@ -1087,10 +1104,17 @@ export class UI {
   closeMenu(silent) {
     const m = this.menu;
     this.menu = null;
-    for (const o of [this.pauseEl, this.mapEl, this.settingsEl, this.controlsEl, this.logEl, this.journalEl]) if (o.classList.contains('show') || !o.classList.contains('hidden')) this.showOverlay(o, false);
+    for (const o of [this.pauseEl, this.mapEl, this.settingsEl, this.controlsEl, this.logEl, this.journalEl, this.letterEl]) if (o.classList.contains('show') || !o.classList.contains('hidden')) this.showOverlay(o, false);
     if (m === 'settings') this.settingsCard.hide();
     if (m === 'skyride') this.rideMenu.close();
     if (m === 'fitting') this.fitting.close();
+    if (m === 'letter') {
+      const done = this.letterDone, back = this.letterFrom === 'journal';
+      this.letterDone = this.letterFrom = null;
+      if (back && !silent) { this.menu = 'journal'; this.showOverlay(this.journalEl, true); uiSfx('uiBack'); return; }
+      if (back) { this.journal.hide(); this.journalFrom = null; }
+      if (done && !silent) done();
+    }
     if (m === 'journal') {
       this.journal.hide();
       const from = this.journalFrom; this.journalFrom = null;
@@ -1126,6 +1150,8 @@ export class UI {
       if (input.menuPressed('interact') || input.menuPressed('jump') || (input.menuPressed('attack') && input.lastDevice !== 'mouse')) this.mapCard.confirm();
     } else if (m === 'journal') {
       if (this.journal.input(input, dt)) this.closeMenu();   // 'close', or 'map' ({tabPrev} on the first tab: back to it)
+    } else if (m === 'letter') {
+      if (this.letter.input(input, dt)) this.closeMenu();
     } else if (m === 'log') {
       if (input.cancel() || input.menuPressed('interact') || input.menuPressed('jump') || input.menuPressed('pause')) { this.closeMenu(); return; }
       const nav = input.menuNav(); if (nav) $('.lbody', this.logEl).scrollTop += nav * 70;

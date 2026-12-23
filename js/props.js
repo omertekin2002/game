@@ -231,14 +231,14 @@ function secretStone() {
   b.add(new THREE.OctahedronGeometry(0.05, 0), 0xb8ecff, { x: 0.06, y: 0.16, z: 0.08, sy: 1.6, rx: 0.5, flat: true, glow: 0.8 });
   return { main: b.build() };
 }
-function secretBottle() {
+function secretBottle(sand = true) {
   const b = new GB(), l = new GB();
   // lying on its side along X, half sunk in the sand
   b.cyl(0.08, 0.08, 0.28, 0x9fe0d8, { y: 0.07, rz: Math.PI / 2, seg: 12, glow: 0.25 });
   b.sphere(0.08, 0x9fe0d8, { x: -0.14, y: 0.07, sx: 0.5, ws: 12, hs: 8, glow: 0.25 });
   b.cyl(0.035, 0.07, 0.08, 0x9fe0d8, { x: 0.18, y: 0.07, rz: Math.PI / 2, seg: 10, glow: 0.25 });
   b.cyl(0.034, 0.034, 0.06, 0x9fe0d8, { x: 0.25, y: 0.07, rz: Math.PI / 2, seg: 10, glow: 0.25 });
-  b.sphere(0.07, 0xf6e4b8, { x: 0.04, y: 0.005, sx: 2.6, sy: 0.35, ws: 10, hs: 5, outline: false });   // a little sand drift
+  if (sand) b.sphere(0.07, 0xf6e4b8, { x: 0.04, y: 0.005, sx: 2.6, sy: 0.35, ws: 10, hs: 5, outline: false });   // a little sand drift
   l.cyl(0.03, 0.026, 0.05, 0xb07a48, { x: 0.3, y: 0.07, rz: Math.PI / 2, seg: 8 });                  // the cork
   l.cyl(0.04, 0.04, 0.16, 0xfff4d8, { x: -0.01, y: 0.07, rz: Math.PI / 2, seg: 10, outline: false, glow: 0.3 });   // the rolled message
   l.cyl(0.042, 0.042, 0.02, 0xd0503a, { x: -0.01, y: 0.07, rz: Math.PI / 2, seg: 10, outline: false });           // its ribbon
@@ -259,6 +259,31 @@ export function secretModel(id) {
   const k = 'secret_' + id;
   return cache[k] || (SECRET_MODELS[id] ? (cache[k] = SECRET_MODELS[id]()) : null);
 }
+/** a Bottle Chain bottle (col_bottle, S-075a): the keepsake's own model, corked; `afloat` without its drift of sand */
+export const chainBottleModel = (afloat) => (afloat ? cache.bottleAfloat || (cache.bottleAfloat = secretBottle(false)) : secretModel('bottle'));
+/** a Lamp Log's niche (S-075a; the box fallback of kit_log_niche, docs/roadmap/bible/atlas-isles.md#kit-log-niche, until
+ *  S-082b's arched one): 0.6 m tall, 0.45 wide, 0.35 deep, its foot at the origin, open toward +Z. { niche, page (the rolled
+ *  page: gone once it is read), spiral (the glyph on the keystone: glows while it waits) }. ≤ 200 tris */
+const LOG_NICHE = { w: 0.45, h: 0.6, d: 0.35, page: 0.137, spiral: [0, 0.515, 0.19] };   // page, spiral: where they are (m)
+function logNiche() {
+  const N = LOG_NICHE, b = new GB(), p = new GB(), s = new GB(), stone = 0xd9cdb4, shade = 0xb8aa90;
+  b.box(N.w, 0.09, N.d, stone, { y: 0.045 });                                                                       // the sill
+  b.box(0.07, 0.34, N.d, stone, { x: -(N.w - 0.07) / 2, y: 0.26 }); b.box(0.07, 0.34, N.d, stone, { x: (N.w - 0.07) / 2, y: 0.26 });
+  b.box(N.w - 0.14, 0.34, 0.05, shade, { y: 0.26, z: -(N.d - 0.05) / 2 });                                          // its back
+  b.box(N.w + 0.05, 0.1, N.d + 0.02, stone, { y: 0.48 }); b.box(0.17, 0.17, N.d + 0.02, stone, { y: 0.515 });       // the lintel and its keystone
+  b.cyl(0.028, 0.032, 0.07, 0xf4e6c0, { x: 0.12, y: 0.125, z: -0.02, seg: 6, outline: false });                     // a candle stub
+  p.cyl(0.042, 0.042, 0.22, 0xefe3c8, { x: -0.03, y: N.page, z: 0.04, rz: Math.PI / 2, ry: 0.18, seg: 8 });   // the rolled page
+  p.cyl(0.045, 0.045, 0.03, 0xb55d4c, { x: -0.03, y: N.page, z: 0.04, rz: Math.PI / 2, ry: 0.18, seg: 8, outline: false });   // its ribbon
+  // the Spiral: a flat ribbon of two turns on the keystone's face
+  const n = 20, pos = [], at = (k, r) => { const a = (k / n) * 2 * TAU, q = 0.012 + (k / n) * 0.05 + r; return [Math.sin(a) * q, Math.cos(a) * q, 0]; };
+  for (let i = 0; i < n; i++) { const A = at(i, -0.006), B = at(i, 0.006), C = at(i + 1, -0.006), E = at(i + 1, 0.006); pos.push(...A, ...C, ...B, ...B, ...C, ...E); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  s.add(g, 0xffd27a, { x: N.spiral[0], y: N.spiral[1], z: N.spiral[2], outline: false, flat: true, glow: 1 });
+  return { niche: b.build(), page: p.build(), spiral: s.build() };
+}
+export function logNicheModel() { return cache.logNiche || (cache.logNiche = logNiche()); }
 // ---------------------------------------------------------------- the Catchers' reasons (S-004, world.js placeReasons)
 // Code-built fallbacks for the reason_* model slots (assets/manifest.js); model units ≈ m, standing on the origin and
 // facing +Z. ART BRIEFs: docs/roadmap/bible/atlas-home.md #placeReasons
