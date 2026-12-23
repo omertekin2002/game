@@ -7,6 +7,9 @@ export default {
   'qt.mq-act1.talk.obj': 'Talk to Elder Shellby',
   'qt.mq-act1.seeds': 'Bring the three Starseeds home to the pedestal ({n} of 3).',
   'qt.mq-act1.bloom': 'Watch the Great Tree bloom.',
+  'qt.mq-act1.dusk': 'Visit the Great Tree at dusk.',   // S-066
+  'qt.mq-act1.dusk.obj': 'Visit the Great Tree at dusk',
+  'qt.mq-act1.dusk.short': 'Great Tree',
   'ht.mq-act1.talk.n': 'Somebody by the Tree is waiting for you, dear.',
   'ht.mq-act1.talk.a': 'Talk to Elder Shellby beside the pedestal. Press {interact} when you\'re close.',
   'ht.mq-act1.seeds.n': 'Three guardians, three corners. Which corner haven\'t you been to?',
@@ -14,6 +17,16 @@ export default {
   'ht.mq-act1.carry.n': 'That Starseed you\'re carrying wants to go home to the Tree.',
   'ht.mq-act1.bloom.n': 'You\'re holding all three. Where do they go?',
   'ht.mq-act1.bloom.a': 'Walk up to the pedestal under the Tree and press {interact} to place each Starseed.',
+  'ht.mq-act1.dusk.n': 'She\'s been sleepy all day. Maybe evening suits her.',
+  'ht.mq-act1.dusk.a': 'Be in Sprout Village when the sky turns orange. Wait by the Tree if you like.',
+
+  // chapter 7 (S-066: its first step; S-067, S-068a and S-068b add theirs)
+  'qt.mq-ch7.title': 'Under the Roots',
+  'qt.mq-ch7.nook': 'Go through the root door on the Great Tree\'s north side.',
+  'qt.mq-ch7.nook.obj': 'Go through the root door',
+  'qt.mq-ch7.nook.short': 'Under the Roots',
+  'ht.mq-ch7.nook.n': 'She said north. Walk round her trunk.',
+  'ht.mq-ch7.nook.a': 'The root door is on the far side of the Great Tree from the pedestal. Walk up and press {interact}.',
 
   'qt.errand-clover.title': 'Rainbow shells',
   'qt.errand-clover.find': 'Find the five rainbow shells on the Sunny Shores ({n} of 5).',

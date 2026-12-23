@@ -11,6 +11,8 @@ import { has, t } from '../js/text/index.js';
 const FIXTURES = new URL('./fixtures/saves/', import.meta.url);
 const fixture = (name) => loadSave(JSON.parse(readFileSync(new URL(name + '.json', FIXTURES), 'utf8')), CFG.seed);
 const ask = (S, questId, level, ctx = {}) => askHint(S, { questId, level, ...ctx });
+/** act1-bloomed with I.6 behind it (S-066) and chapter 7 not started: no main quest is active */
+const quiet = () => { const S = fixture('act1-bloomed'); S.flags = { ...S.flags, wennaAwake: true }; return S; };
 
 const cleanup = [];
 afterEach(() => { while (cleanup.length) cleanup.pop()(); });
@@ -59,12 +61,20 @@ describe('errands', () => {
 });
 
 describe('nothing active', () => {
-  test('after the bloom with nothing selected: "plenty asleep"; once every Completion row is full: "all yours"', () => {
-    const S = fixture('act1-bloomed');
-    expect(ask(S, undefined, 1)).toMatchObject({ id: 'ui.ask.nothing.home', text: 'There\'s still plenty asleep on Starseed Isle, dear.', source: 'nothing', target: null });
-    expect(ask(S, 'mq-act1', 2).id).toBe('ui.ask.nothing.home');          // a done quest has no step to ask about
-    expect(ask(S, 'errand-ribbit', 1).id).toBe('ui.ask.nothing.home');    // nor a quest that has not started
-    expect(ask(S, undefined, 1, { complete: true })).toMatchObject({ id: 'ui.ask.done.home', text: 'The isle is all yours, dear. Go and enjoy it.' });
+  test('after the bloom: the Tree at dusk (S-066); out of its reach, "plenty asleep"; once every Completion row is full: "all yours"', () => {
+    const S = fixture('act1-bloomed'), away = { realm: 'cc' };
+    expect(ask(S, undefined, 1)).toMatchObject({ id: 'ht.mq-act1.dusk.n', text: 'She\'s been sleepy all day. Maybe evening suits her.', source: 'quest', target: { anchor: 'pedestal' } });
+    expect(ask(S, 'mq-act1', 2).id).toBe('ht.mq-act1.dusk.a');
+    expect(ask(S, undefined, 1, away)).toMatchObject({ id: 'ui.ask.nothing.home', text: 'There\'s still plenty asleep on Starseed Isle, dear.', source: 'nothing', target: null });
+    expect(ask(S, 'errand-ribbit', 1, away).id).toBe('ui.ask.nothing.home');    // a quest that has not started has no step to ask about
+    expect(ask(S, undefined, 1, { ...away, complete: true })).toMatchObject({ id: 'ui.ask.done.home', text: 'The isle is all yours, dear. Go and enjoy it.' });
+  });
+  test('once Wenna is awake: her way to the root door, then nothing; a done quest has no step to ask about', () => {
+    const S = quiet();
+    expect(ask(S, 'mq-act1', 2)).toMatchObject({ id: 'ui.ask.nothing.home.wenna', source: 'nothing' });
+    S.quests = { 'mq-ch7': 0 };
+    expect(ask(S, undefined, 1)).toMatchObject({ id: 'ht.mq-ch7.nook.n', text: 'She said north. Walk round her trunk.', target: { anchor: 'rootDoor' } });
+    expect(ask(S, undefined, 2).id).toBe('ht.mq-ch7.nook.a');
   });
   test('a realm without its own lines uses home\'s', () => {
     expect(has('ui.ask.nothing.cc')).toBe(false);
@@ -72,7 +82,7 @@ describe('nothing active', () => {
   });
   test('a main step whose target is in another realm is in reach only when ctx.reachable says so', () => {
     plant({ id: 'mq-test-far', n: 60, kind: 'main', start: null, steps: [{ id: 'go', text: 'qt.mq-act1.talk', target: { realm: 'cc' }, done: null, hint: ['ht.mq-act1.talk.n', 'ht.mq-act1.talk.a'] }] });
-    const S = { ...fixture('act1-bloomed'), quests: { 'mq-test-far': 0 } };
+    const S = { ...quiet(), quests: { 'mq-test-far': 0 } };
     expect(ask(S, undefined, 1).source).toBe('nothing');
     expect(ask(S, undefined, 1, { realm: 'cc' }).id).toBe('ht.mq-act1.talk.n');
     expect(ask(S, undefined, 1, { reachable: (r) => r === 'cc' }).id).toBe('ht.mq-act1.talk.n');

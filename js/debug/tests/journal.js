@@ -27,6 +27,11 @@ import { t as text } from '../../text/index.js';
 async function fixture(name) {
   return (await fetch(new URL(`../../../tests/fixtures/saves/${name}.json`, import.meta.url))).json();
 }
+/** act1-bloomed with I.6 and chapter 7 behind it (S-066): every main quest done, none active */
+async function quiet() {
+  const f = await fixture('act1-bloomed');
+  return { ...f, flags: { ...f.flags, bloomDusk: true, nellHome: true, wennaAwake: true, ch7: true }, quests: { 'mq-ch7': 'done' } };
+}
 /** Continue `obj` (G.debug.loadSave) and run the session fade-in and its greeting out */
 function load(t, obj) {
   const { D, game } = t;
@@ -206,7 +211,7 @@ export default function register(suite) {
     }],
     ['Track on Clover\'s errand sets track = 301 and the objective line shows its obj; again clears it', async (t) => {
       const { game, ui, D } = t;
-      load(t, await fixture('act1-bloomed'));
+      load(t, await quiet());   // (an active main quest's line comes before the tracked one's)
       const S = game.S;
       S.errands = { ...S.errands, clover: 1 };
       game.syncErrands();
@@ -495,7 +500,7 @@ export default function register(suite) {
     }],
     ['ask changes no save', async (t) => {
       const { game, ui, D } = t;
-      load(t, await fixture('act1-bloomed'));
+      load(t, await quiet());
       const S = game.S;
       S.errands = { ...S.errands, clover: 1 };
       game.syncErrands();
@@ -525,7 +530,7 @@ export default function register(suite) {
         t.eq(au.count, 0, 'hud.audit() is clean with the leaf card open', au);
         // a new session (a load replaces the save object) starts with every hint unrevealed, without a page reload
         ui.closeMenu(true); t.frames(1);
-        load(t, await fixture('act1-bloomed'));
+        load(t, await quiet());
         t.ok(game.S !== S, 'the load made a new save object');
         game.S.errands = { ...game.S.errands, clover: 1 };
         game.syncErrands(); t.frames(1);

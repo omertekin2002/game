@@ -372,7 +372,7 @@ function rootDoor() {
   b.tube([[-half - 0.02, 0.5, 0.2], [-0.86, 1.75, 0.2], [-0.2, 2.34, 0.22], [0.62, 2.1, 0.17]], 0.07, 0x8a5a34, { tseg: 6, rs: 3, outline: false, glow: 0.2 });
   for (const s of [-1, 1]) b.tube([[s * half, 0.22, 0.1], [s * (half + 0.12), 0.06, 0.34], [s * (half + 0.05), -0.02, 0.62]], 0.1, BARK, { tseg: 3, rs: 3, glow: 0.2 });
   b.box(w + 0.28, 0.08, 0.34, 0x8a5a34, { y: 0.04, z: 0.42, glow: 0.15 }).box(w + 0.1, 0.16, 0.26, 0x9a6a3e, { y: 0.08, z: 0.14, glow: 0.15 });          // the steps
-  b.add(new THREE.ShapeGeometry(arched(THREE.Shape, r, sill, sill + h), seg), 0xffcf8a, { z: -deep + 0.03, glow: 0.5, outline: false });          // the hollow's warm light
+  b.add(new THREE.ShapeGeometry(arched(THREE.Shape, r, sill, sill + h), seg), 0xffb45c, { z: -deep + 0.03, glow: 0.34, outline: false });         // the hollow's warm light
   const l = new GB(), x0 = r, wy = h - 0.5;
   slab(l, arched(THREE.Shape, r - 0.01, 0, h), 0.09, GREEN, { x: x0, z: -0.09, glow: 0.2 });
   for (const x of [-0.24, 0.24]) l.box(0.025, h - 0.25, 0.015, 0x5f8a2c, { x: x0 + x, y: (h - 0.25) / 2, z: 0.004, glow: 0.12, outline: false });

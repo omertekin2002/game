@@ -20,12 +20,13 @@ import { KINDS as QUEST_KINDS, N_RANGE, QUESTS } from '../js/quests.js';
 import { VARS as DIALOGUE_VARS, VAR_TOKENS } from '../js/dialogue.js';
 import { HOME_PORTALS, ROOT_DOOR } from '../js/content/portals.js';
 import { REALMS, generateRealm } from '../js/realms/index.js';
+import NOOK from '../js/realms/interiors/nook.js';
 import { activityEffects } from '../js/content/activities.js';
 import { WENNA_STAGES, wennaSeen } from '../js/content/wenna.js';
 
 // ---------------------------------------------------------------- the lint
-// The realms the lint knows: only home until the realm registry lands (S-018, INDEX §1.8). Its regions are REGIONS.
-const REALM_REGIONS = { home: REGIONS.map((r) => r.id) };
+// The realms the lint knows, and their regions: home's are REGIONS, an interior's its rooms (the Nook: S-066, mq-ch7's first step).
+const REALM_REGIONS = { home: REGIONS.map((r) => r.id), nook: NOOK.rooms.map((r) => r.id) };
 const BOSS_IDS = (k) => SEED_ORDER.includes(k) || BOSS_KEYS.has(k);   // the three guardians keep their v6 keys
 /** a debug-only flag (kind debug, or a family marked debug: test:*): never in a content table */
 const debugFlag = (entry) => !!entry && (entry.kind === 'debug' || entry.debug === true);
@@ -251,13 +252,14 @@ function storyEffects(entries, scenes) {
 const QUEST_DIR = new URL('../js/content/quests/', import.meta.url);
 const questTables = async () => Promise.all(readdirSync(QUEST_DIR).filter((f) => f.endsWith('.js')).sort()
   .map(async (f) => ({ file: 'js/content/quests/' + f, quests: (await import(new URL(f, QUEST_DIR).href)).default })));
-/** the line limits (charter.md#line-length): the objective line and the compass label, after vars are filled with '99' */
-const QUEST_LIMITS = { obj: 32, short: 14 };
+/** the line limits (charter.md#toasts): the objective line and the compass label, after vars are filled with '99' (15 since S-066:
+ *  chapter 7's label is its title, "Under the Roots") */
+const QUEST_LIMITS = { obj: 32, short: 15 };
 const ADAPTER_RE = /^(act1|errand:([a-z0-9_-]+))$/;
 /** the quest lint (systems.md#quests "Lint") → problems, each `<id>: <what>`: ids unique, n unique and in its kind's range,
  *  a known kind, a title id that exists; every step has an id (unique in the quest), a text and a two-part hint whose ids
- *  exist, and a `done`; obj ≤ 32 and short ≤ 14 characters with every {var} filled as '99'; `on` an EV key; vars VARS
- *  providers; start and done pass the condition lint; reward and set pass the effect lint (no take: of a tool or key
+ *  exist, and a `done`; obj ≤ 32 and short ≤ 15 characters with every {var} filled as '99'; `on` an EV key; vars VARS
+ *  providers; start, done and doneWhen pass the condition lint; reward and set pass the effect lint (no take: of a tool or key
  *  item); an adapter is 'act1' or 'errand:<a shipped errand>', and its conditions read no quest: atom (stepOf would recurse).
  *  S-038b (systems.md#hints): a nudge names a place or a person, never a button sequence: no KEY_TOKENS token in hint[0]
  *  (the answer may carry one) */
@@ -280,6 +282,7 @@ function lintQuests(quests) {
     if (am && am[2] && !ERRANDS.some((e) => e.id === am[2])) bad('adapter names an unknown errand ' + am[2]);
     const conds = [['start', q.start ?? null]];
     for (const x of lintCond(q.start ?? null)) bad('start ' + x);
+    for (const x of lintCond(q.doneWhen ?? null)) bad('doneWhen ' + x);
     for (const x of [...[].concat(q.reward ?? []), ...[].concat(q.set ?? [])].flatMap((e) => lintEffect(e))) bad('effect ' + x);
     if (!Array.isArray(q.steps) || !q.steps.length) { bad('no steps'); continue; }
     const sids = new Set();

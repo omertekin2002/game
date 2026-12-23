@@ -486,7 +486,8 @@ export default function register(suite) {
         t.eq(saved && saved.quests && saved.quests['test-autosave'], 0, 'saved snapshot includes the newly started main quest');
 
         // S9: placing and removing a waypoint on the open map keeps the tracked quest marker
-        S.seeds = { woods: 2, peaks: 2, shores: 2 }; S.ending = true; S.flags.track = 41;
+        // (Act I and chapter 7 behind it, S-066: the main quest with the lowest number comes first)
+        S.seeds = { woods: 2, peaks: 2, shores: 2 }; S.ending = true; S.flags.wennaAwake = S.flags.ch7 = true; S.quests['mq-ch7'] = 'done'; S.flags.track = 41;
         ui.openMap(game.player.pos, game.view.yaw, S); t.frames(1);
         t.ok(ui.mapCard.ctx.list.some((m) => m.id === 'quest-test-autosave'), 'quest marker is on the open map');
         ui.mapCard.place(30, 30);
@@ -499,7 +500,8 @@ export default function register(suite) {
         if (ui.dlg) t.dlgDone();
         removeQuests(ids); removeScenes(...scIds);
         for (const id of ids) delete S.quests[id];
-        for (const k of ['test:start', 'scene:test.emitq.watch', 'scene:test.emitq.skip', 'scene:test.emitq.order', 'scene:test.emitq.after', 'scene:test.emitq.swap', 'equip', 'track']) delete S.flags[k];
+        for (const k of ['test:start', 'scene:test.emitq.watch', 'scene:test.emitq.skip', 'scene:test.emitq.order', 'scene:test.emitq.after', 'scene:test.emitq.swap', 'equip', 'track', 'wennaAwake', 'ch7']) delete S.flags[k];
+        delete S.quests['mq-ch7'];
         delete S.items.lantern; delete S.waypoint;
         t.frames(1);
       }

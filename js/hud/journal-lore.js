@@ -22,7 +22,7 @@ import { REGIONS, SECRETS, secrets } from '../data.js';
 import { test } from '../cond.js';
 import { wennaHeard, wennaText } from '../content/wenna.js';
 import { EV } from '../events.js';
-import { allScenes, replayable, sceneSeen } from '../scenes.js';
+import { allScenes, getScene, replayable, sceneSeen } from '../scenes.js';
 import { has, t } from '../text/index.js';
 import { esc } from './keys.js';
 import { iconHtml } from './icons.js';
@@ -136,9 +136,10 @@ registerLoreSection({
   id: 'scenes', order: 90, title: 'ui.lore.scenes',
   rows: (S) => allScenes().filter((d) => replayable(d) && sceneSeen(d, S)).map((d) => ({ id: d.id, title: sceneTitle(d), chips: [REALM_TEXT(d.realm)] })),
   detail(r, el, S, J) {
-    const game = G.game, calm = !!(game && game.replayCalm && game.replayCalm());
+    // one staged at places of its realm (S-066: js/cutscenes.js sceneHere) plays only there
+    const game = G.game, def = getScene(r.id), here = !game || !game.sceneHere || game.sceneHere(def), calm = here && !!(game && game.replayCalm && game.replayCalm());
     el.innerHTML = `<h3 class="jdt">${esc(r.title)}</h3><div class="jbtns"><button class="btn sm jreplay" data-a="replay"${calm ? '' : ' disabled'}>${iconHtml('icons_journal:replay', '↺', 'jbico')}<span class="jbl">${esc(t('ui.lore.replay'))}</span></button></div>`
-      + (calm ? '' : `<p class="jhint jbusy">${esc(t('ui.lore.busy'))}</p>`);
+      + (calm ? '' : `<p class="jhint jbusy">${esc(here ? t('ui.lore.busy') : t('ui.lore.elsewhere', { name: REALM_TEXT(def.realm) }))}</p>`);
     const b = el.querySelector('[data-a="replay"]');
     b.addEventListener('click', () => { if (!watchAgain(r.id, J)) uiSfx('uiBack'); });
   },

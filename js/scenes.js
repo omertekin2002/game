@@ -17,7 +17,10 @@
 //  sceneSeen(def, S): scene:<id> is set, or the scene's `seen` holds. replayable(def): replay is true and the id is
 //    not on NO_REPLAY (the journal's Lore tab lists the seen, replayable scenes).
 //  firstLineAt(def): where a scene cut short resumes (the shot right before its first line, else that line).
-import { test } from './cond.js';
+//  whole(def): a scene that starts by itself is all or nothing (S-066): nothing is saved while it runs, so one the player quits in the middle of
+//    never happened, and it starts again. bound(def): it is staged at places of its own realm (js/cutscenes.js replays it only there).
+//  hour (a scene's field, S-066): the hour it is played at when the clock's is lighter; the evening has come by its end (sceneHour).
+import { TOD_EDGES, test } from './cond.js';
 import home from './content/scenes/home.js';
 
 /** the seven step kinds (story.md#scene-format); a step is the one of these it carries */
@@ -33,11 +36,14 @@ export const START_RE = /^(auto|call|talk:[a-z0-9_]+|event:[A-Z][A-Z0-9_]*|enter
 export const ANCHOR_RE = /^(pip|pip\.head|(npc|actor):[a-z0-9_-]+|boss:[a-z0-9_-]+(:[a-z0-9_.-]+)*|w:[A-Za-z0-9_.:-]+|sky:[A-Za-z0-9_]+|xyz:-?\d+(\.\d+)?,-?\d+(\.\d+)?,-?\d+(\.\d+)?)$/;
 /** the events the runtime handles (js/cutscenes.js SCENE_EVENTS); any `sfx.<id>` is one too. The lint checks every
  *  emit against this list, and the in-page story suite checks the runtime handles each */
-export const SCENE_EVENT_NAMES = ['item', 'fx.dizzyStars', 'music', 'toast', 'spawn', 'despawn', 'face', 'quest', 'open'];
+export const SCENE_EVENT_NAMES = ['item', 'fx.dizzyStars', 'music', 'toast', 'spawn', 'despawn', 'face', 'quest', 'open',
+  'warp', 'label', 'sky.windowsOn', 'sky.windowsOut', 'sky.streak', 'fx.skyGlint', 'actor.path', 'fx.rootDoorOpen', 'light'];   // the second row: S-066
 export const isSceneEvent = (name) => typeof name === 'string' && (SCENE_EVENT_NAMES.includes(name) || /^sfx\.[A-Za-z0-9_]+$/.test(name));
 /** events that change the save (the item-get, a quest step, a dungeon entity opened): replay drops them, as it drops
  *  every emit marked persist */
 export const PERSIST_EVENTS = ['item', 'quest', 'open'];
+/** an emit a skip still runs: one that changes the save, or puts Pip somewhere (he is saved where he stands) */
+export const keptOnSkip = (step) => stepKind(step) === 'emit' && (PERSIST_EVENTS.includes(step.emit) || step.emit === 'warp');
 /** interactive scenes that cannot be replayed from the journal (tone rule 8: every other scene can); empty today */
 export const NO_REPLAY = [];
 /** the most lines one speaker says in a row (story rule 8) */
@@ -100,6 +106,13 @@ export function sceneSeen(def, S) {
 }
 /** can scene `def` be replayed from the journal? (replay: true and not on NO_REPLAY) */
 export const replayable = (def) => !!def && def.replay === true && !NO_REPLAY.includes(def.id);
+
+/** a scene that starts by itself is all or nothing (see the header) */
+export const whole = (def) => !!def && def.start === 'auto';
+/** is `def` staged at places of its own realm (a named anchor, a point or the sky)? The Catchers' handovers play anywhere */
+export const bound = (def) => def.steps.some((s) => ['at', 'from', 'to', 'move'].some((k) => typeof s[k] === 'string' && /^(w|xyz|sky):/.test(s[k])));
+/** the hour `def` plays at when the clock says h: its own `hour` (an evening hour) from dawn until then, else null (the clock's) */
+export const sceneHour = (def, h) => (Number.isFinite(def.hour) && h >= TOD_EDGES.dawn && h < def.hour ? def.hour : null);
 
 /** does `step` hold the scene until it finishes? A line (until confirmed or its seconds), a wait, a shot or a fade with a
  *  duration, a pose that walks; never a flag or an emit, and never a step with go: true */

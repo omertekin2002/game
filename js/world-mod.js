@@ -193,6 +193,46 @@ function drawIconFallback(x, id, cx, cy, r) {
 const BUILD_KEYS = ['root', 'crown', 'lanternHalos', 'landmarkObjs', 'moss', 'beam', 'beamDay', 'signTex', 'iconTex', 'signCanvas', 'iconCanvas', 'redrawSigns', 'signBoards',
   'waymarkIcons', 'windows', 'bunting', 'buntingStrings', 'pools', 'edgeStones', 'lampMesh', 'waymarkPosts', 'gates', 'sockets', 'frog', 'rootDoor', 'anim', 'spans', 'keep', 'stats'];
 
+/** mesh m's triangles that reach into a box ([half width, y0, y1, z0, z1] in the space `M` takes m's to), cut at its faces → { mesh, geo, all (its
+ *  index, or null), cut (the index without them), patch (a Mesh of the parts outside the box, in m's place) } or null */
+function carveBox(m, M, [bx, y0, y1, z0, z1]) {
+  const geo = m.geometry, P = geo.attributes.position, idx = geo.index, count = idx ? idx.count : P.count, keep = [], parts = [], p = [0, 1, 2].map(() => new THREE.Vector3()), q = new THREE.Vector3();
+  const faces = [(v) => v.x - bx, (v) => -v.x - bx, (v) => v.y - y1, (v) => y0 - v.y, (v) => v.z - z1, (v) => z0 - v.z];   // > 0: outside
+  const at = (w) => q.set(0, 0, 0).addScaledVector(p[0], w[0]).addScaledVector(p[1], w[1]).addScaledVector(p[2], w[2]);
+  for (let i = 0; i < count; i += 3) {
+    const t = [i, i + 1, i + 2].map((j) => (idx ? idx.getX(j) : j));
+    for (let k = 0; k < 3; k++) p[k].fromBufferAttribute(P, t[k]).applyMatrix4(M);
+    let inside = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];                  // a polygon, its corners as weights of the triangle's
+    const outs = [];
+    if (faces.some((f) => p.every((v) => f(v) > 0))) inside = [];      // (wholly beyond one face: nearly all of them)
+    for (const f of faces) {
+      if (!inside.length) break;
+      const a = [], b = [];
+      inside.forEach((u, k) => {
+        const v = inside[(k + 1) % inside.length], fu = f(at(u)), fv = f(at(v));
+        (fu > 0 ? b : a).push(u);
+        if (fu > 0 !== fv > 0) { const s = fu / (fu - fv), c = u.map((x, j) => x + (v[j] - x) * s); a.push(c); b.push(c); }
+      });
+      if (b.length > 2) outs.push(b);
+      inside = a.length > 2 ? a : [];
+    }
+    if (!inside.length) keep.push(...t);
+    else for (const o of outs) for (let k = 1; k + 1 < o.length; k++) for (const w of [o[0], o[k], o[k + 1]]) parts.push([t, w]);
+  }
+  if (keep.length === count) return null;
+  const pg = new THREE.BufferGeometry();
+  for (const [name, A] of Object.entries(geo.attributes)) {
+    const n = A.itemSize, arr = new Float32Array(parts.length * n);
+    parts.forEach(([t, w], i) => { for (let k = 0; k < n; k++) arr[i * n + k] = w[0] * A.getComponent(t[0], k) + w[1] * A.getComponent(t[1], k) + w[2] * A.getComponent(t[2], k); });
+    pg.setAttribute(name, new THREE.BufferAttribute(arr, n));
+  }
+  const patch = new THREE.Mesh(pg, m.material);
+  patch.name = 'root door patch'; patch.frustumCulled = false; patch.userData.cull = { dist: Infinity };
+  patch.position.copy(m.position); patch.quaternion.copy(m.quaternion); patch.scale.copy(m.scale); patch.updateMatrix();
+  patch.castShadow = m.castShadow; patch.receiveShadow = m.receiveShadow; patch.renderOrder = m.renderOrder; patch.layers.mask = m.layers.mask;
+  return { mesh: m, geo, all: idx, cut: new THREE.BufferAttribute(P.count > 65535 ? new Uint32Array(keep) : new Uint16Array(keep), 1), patch };
+}
+
 // ------------------------------------------------------------------ the module
 const mod = {
   name: 'wp9-world',
@@ -217,6 +257,7 @@ const mod = {
     ev.on(EV.BOSS_INTRO, (p) => this.gate(p && p.id, true));
     ev.on(EV.BOSS_FIGHT, (p) => this.gate(p && p.id, true));
     ev.on(EV.FIGHT_END, (p) => this.gate(p && p.id, false));
+    game.rootDoorSet = (o) => this.rootDoorSet(o);   // S-066: a scene's hands on the root door (js/cutscenes.js)
     this.registerDebug(game);
     this.onWorld(game.world, null);
   },
@@ -225,6 +266,7 @@ const mod = {
    *  heal values stay; the glow-moss, the lamp's day state and a rising arena gate come back as they were */
   onWorld(W, prev) {
     const game = this.game, mossOn = !!(this.moss && this.moss.shown), gates = this.gates || {};
+    if (this.rootDoor && this.rootDoor.lit > 0) { this.rootDoor.lit = this.rootDoor.light = 0; game.sky.releaseLight('rootDoor'); }   // (its light is the sky's)
     // S-021: a realm swap's resident parent (game.realms.resident) keeps its build, out of the scene, and gets it back on
     // return with nothing built again; a kept build whose World is no longer resident is freed
     const res = game.realms ? game.realms.resident : null;
@@ -300,6 +342,7 @@ const mod = {
    *  outline caches), the cached props.js geometries (this.keep) and the Assets textures stay */
   disposeWorld() {
     if (!this.root) return;
+    if (this.rootDoor && this.rootDoor.carved) this.carveRoots(false);   // (the tree's geometry is the model cache's)
     const shared = new Set([...Object.values(this.mats), sharedOutline('prop'), sharedOutline('big')]), keep = this.keep || new Set();
     const objs = [], geos = new Set(), mats = new Set(), texs = new Set([this.signTex, this.iconTex]);
     const collect = (o) => o.traverse((c) => {
@@ -1139,7 +1182,7 @@ const mod = {
       }
       weeds.cut = new THREE.BufferAttribute(pos.count > 65535 ? new Uint32Array(keep) : new Uint16Array(keep), 1);
     }
-    this.rootDoor = { g, leaf, col, weeds, show: null, open: 0, k: 0 };
+    this.rootDoor = { g, leaf, col, weeds, show: null, open: 0, k: 0, light: 0, lit: 0, carved: null };
     this.anim.push((t, dt) => {
       const d = this.rootDoor;
       // (every frame: a rehash of the colliders switches them all on)
@@ -1150,19 +1193,51 @@ const mod = {
         if (weeds) weeds.geo.setIndex(on ? weeds.cut : weeds.all);
         game._sceneDirty = true;
       }
+      // the scene's light at the door (S-066): one of the lamp pool's (js/sky.js reserveLight), up and down over 0.8 s
+      const want = on ? d.light : 0;
+      if (d.lit !== want || d.lit > 0) {
+        d.lit = want > d.lit ? Math.min(want, d.lit + dt / 0.8) : Math.max(want, d.lit - dt / 0.8);
+        const L = d.lit > 0 ? game.sky.reserveLight('rootDoor') : null;
+        if (L) { L.color.setHex(0xffb860); L.distance = 7; L.decay = 1.6; L.intensity = 1.8 * d.lit; L.position.set(D.x + Math.sin(D.rot) * 1.1, D.y + 1.5, D.z + Math.cos(D.rot) * 1.1); }
+        else game.sky.releaseLight('rootDoor');
+      }
+      if (d.carved && d.show == null && d.open === 0 && d.k === 0) this.carveRoots(false);
       if (!on || !leaf || d.k === d.open) return;
       d.k = d.open > d.k ? Math.min(d.open, d.k + dt / 0.8) : Math.max(d.open, d.k - dt / 0.8);
       leaf.rotation.y = 1.75 * d.k * d.k * (3 - 2 * d.k);   // inward, about its hinge
     });
   },
+  /** the hollow behind the door, clear of the Great Tree's own roots while a scene has the door open (S-066: one reached in over its top right
+   *  corner): the triangles of the tree that reach into it leave their mesh's index, and what of them lies outside it is drawn by a patch */
+  carveRoots(on) {
+    const d = this.rootDoor, T = this.game.scenery && this.game.scenery.greatTree;
+    if (!on) {
+      for (const c of d.carved || []) { c.geo.setIndex(c.all); c.patch.removeFromParent(); c.patch.geometry.dispose(); }
+      d.carved = null;
+      this.game._sceneDirty = true;
+      return;
+    }
+    if (d.carved || !T) return;
+    const { w, h, sill, deep } = ROOT_DOOR_SIZE, box = [w / 2 + 0.04, sill, sill + h + 0.04, -deep + 0.02, 0.04], out = (d.carved = []);
+    d.g.updateMatrixWorld(true); T.group.updateMatrixWorld(true);
+    T.group.traverseVisible((m) => {
+      if (!m.isMesh || m.isInstancedMesh) return;
+      const c = carveBox(m, _m.copy(d.g.matrixWorld).invert().multiply(m.matrixWorld), box);
+      if (c) out.push(c);
+    });
+    for (const c of out) { c.geo.setIndex(c.cut); c.mesh.parent.add(c.patch); }
+    this.game._sceneDirty = true;
+  },
   /** the I.6 scene's hands on the root door (S-066 `fx.rootDoorOpen`): show true / false draws it or not whatever the save
-   *  says (null: the rule), open 0..1 swings it inward over 0.8 s → { show, open } */
+   *  says (null: the rule), open 0..1 swings it inward over 0.8 s, light 0..1 lights it from the front → { show, open, light } */
   rootDoorSet(o = {}) {
     const d = this.rootDoor;
     if (!d) return null;
     if ('show' in o) d.show = o.show == null ? null : !!o.show;
+    if (d.show || o.open > 0) this.carveRoots(true);
     if ('open' in o) d.open = Math.max(0, Math.min(1, +o.open || 0));
-    return { show: d.show, open: d.open };
+    if ('light' in o) d.light = Math.max(0, Math.min(1, +o.light || 0));
+    return { show: d.show, open: d.open, light: d.light };
   },
 
   buildFrog(game) {
@@ -1269,7 +1344,7 @@ const mod = {
       },
       /** the module's scene objects by name (tests, screenshots) */
       objects() { return { root: self.root, crown: self.crown, lamps: self.lampMesh, landmarks: self.landmarkObjs, signBoards: self.signBoards, waymarkIcons: self.waymarkIcons, windows: self.windows, bunting: self.bunting, pools: self.pools, edgeStones: self.edgeStones, gates: self.gates, sockets: self.sockets, frog: self.frog, rootDoor: self.rootDoor, beam: self.beam }; },
-      /** the root door's hands (rootDoorSet): { show: true | false | null, open: 0..1 } */
+      /** the root door's hands (rootDoorSet): { show: true | false | null, open: 0..1, light: 0..1 } */
       rootDoor(o) { return self.rootDoorSet(o); },
       /** fraction of non-transparent pixels in the sign atlas (headless sign check) */
       signInk() {

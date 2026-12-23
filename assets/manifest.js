@@ -90,6 +90,8 @@ window.ASSET_MANIFEST = {
     horizon_isle_e: { src: 'assets/sprites/horizon_isle_e.webp', deferred: true },   // S-064: Kettle Isle
     horizon_isle_f: { src: 'assets/sprites/horizon_isle_f.webp', deferred: true },   // S-064: Saltglass Flats
     horizon_window: { src: 'assets/sprites/horizon_window.webp', deferred: true },   // S-064: the glow of a lit window on the isles, additive
+    boat_far: { src: 'assets/sprites/boat_far.webp', deferred: true },             // S-066: the Dandelion coming home, far out (js/scene-fx.js)
+    fx_streak: { src: 'assets/sprites/fx_streak.webp', deferred: true },           // S-066: a stolen light flying up, its head on top, additive (js/scene-fx.js)
     sun: { src: 'assets/sprites/sun.webp', deferred: true },
     moon: { src: 'assets/sprites/moon.webp', deferred: true },
     sky_isle: { src: 'assets/sprites/sky_isle.webp', deferred: true },

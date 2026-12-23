@@ -14,6 +14,14 @@
 //                     nothing of it left by a skip, a new session or the title
 //   the hum              within 12 m, every 9 s, with the sockets lighting up; never asleep, far away or in a talk
 //   Ask the Tree, Lore   her frame, leaf and opening line; her music until the journal closes; "Wenna said" in number order
+//   S-066, I.6 "Wenna Wakes" (js/story-home.js, js/content/scenes/home.js, js/cutscenes.js, js/scene-fx.js):
+//   when it starts       the first dusk after the bloom, in the village; at once on Continue at dusk or at night, on entering the village from
+//                     elsewhere; not by day, not on the evening of the bloom itself; an enemy kept out at the village's edge does not hold it up
+//   watched              every beat: the lights out in order, each streak to the sky isle, the boat, the name plate, the door; and the world after it
+//   skipped, cut off     at any moment: the save of the watched scene; quitting (or the page closing) in the middle saves nothing of it, and it
+//                     starts again; nothing of it is left in the picture
+//   watched again        from the Lore tab, by day: at the same evening hour, changing nothing; only at home. Motion comfort: cuts, no turns
+//   chapter 7            the compass to the root door, and its first step done in the Nook
 // `wenna-layout`: her frame at this viewport (CI runs it on a portrait phone with no art too): the HUD audit, 4.5:1 for the line and
 // the name, the ornament on screen, no glint with motion comfort
 import * as THREE from 'three';
@@ -21,13 +29,14 @@ import { Assets } from '../../assets.js';
 import { KIND as SKY_KIND } from '../../sky.js';
 import { SKY_HOME } from '../../sky-home.js';
 import { store } from '../../core.js';
-import { SAVE_KEY } from '../../data.js';
+import { DOOR_LINES, SAVE_KEY } from '../../data.js';
 import { WENNA_STAGES, wennaSeen, wennaText } from '../../content/wenna.js';
 import { HUM } from '../../wenna-mod.js';
-import { addScenes, removeScenes } from '../../scenes.js';
+import { addScenes, getScene, removeScenes } from '../../scenes.js';
 import { audit, contrast, frameContrast } from '../../hud/hud.js';
 import { forgetAsked } from '../../hud/journal.js';
 import { t as text } from '../../text/index.js';
+import { spawnAt } from '../debug.js';
 
 const FIX = {};
 /** a save fixture by name (fetched once from the served repo) → a fresh copy */
@@ -113,6 +122,42 @@ async function hearing(t, fn) {
 }
 const track = (t) => t.G.audio.track();
 const lit = (t) => t.ui.wennaGlow.classList.contains('lit');
+
+
+// ---- S-066
+const I6 = 'i6-wenna-wakes', I6_SEEN = 'scene:' + I6, NEAR = ['threemills', 'pinewhistle', 'archwater', 'duskwick'];
+const playing = (t) => !!t.game.cutscene && t.game.cutscene.id === I6;
+/** a bloomed save at `hour`, Pip at (x, z), Continued: its fade run out, nothing else touched → the frames until I.6 started, or -1 within `max` */
+async function evening(t, hour, { x = 0, z = 13, flags = {}, max = 60, patch = {} } = {}) {
+  const S = await fixture('act1-bloomed');
+  t.D.freezeTime(false); t.D.freezeAI(false);
+  t.D.loadSave({ ...S, tod: hour / 24, px: x, pz: z, facing: Math.PI, flags: { ...S.flags, ...flags }, ...patch });
+  t.game.spawnT = 1e9;   // (nobody wanders by; the enemy test brings its own)
+  for (let i = 0; i < 400 && t.game.trans; i++) t.frames(1);
+  return started(t, max);
+}
+function started(t, max = 60) { for (let i = 0; i <= max; i++) { if (playing(t)) return i; t.frames(1); } return -1; }
+/** run the scene on, reading its lines (the last one for 1.2 s: the door opens under it), until stop() (or its end): each frame seen(c) → was it stopped there? */
+function run(t, stop = () => false, seen = null) {
+  for (let i = 0; i < 9000 && playing(t); i++) {
+    if (seen) seen(t.game.cutscene);
+    if (stop(t.game.cutscene)) return true;
+    if (t.ui.dlg && t.ui.dlg.t > (t.game.cutscene.run.peek() ? 0.2 : 1.2)) t.press('interact');
+    t.frames(1);
+  }
+  return false;
+}
+/** what a scene decides of a save: not the clocks that run on after it */
+const kept = (S) => { const { playTime, tod, ...o } = structuredClone(S), F = { ...o.flags }; return JSON.stringify({ ...o, flags: Object.fromEntries(Object.entries(F).sort()), px: +o.px.toFixed(2), pz: +o.pz.toFixed(2), facing: +o.facing.toFixed(2), pitch: 0 }); };
+/** nothing of the scene is left in the picture → what is */
+function leftovers(t) {
+  const { game } = t, d = t.D.wp9.objects().rootDoor, out = [];
+  const say = (bad, what) => { if (bad) out.push(what); };
+  say(game.sceneTod !== null, 'its hour'); say(game.sceneFx.lights.length || game.sceneFx.cards.length, 'its lights'); say(Object.keys(game.sky.winT).length, 'its windows');
+  game.scene.traverse((o) => say(o.visible && (o.name === 'scene light' || o.name === 'boat_far') , o.name)); say(d.show !== null || d.open !== 0 || d.light !== 0, 'its hands on the door');
+  say(t.ui.root.classList.contains('in-scene'), 'the hidden HUD'); say(t.ui.fadeEl.classList.contains('lit') && !game.trans, 'a fade');
+  return out;
+}
 
 export default function register(suite) {
   suite('wenna', [
@@ -401,7 +446,188 @@ export default function register(suite) {
         t.ok(d && d.textContent === text(wennaText('w10')), 'the whole line in her frame', d && d.textContent);
       } finally { if (ui.menu) ui.closeMenu(true); forgetAsked(); D.freezeTime(false); t.frames(1); }
     }],
-  ], { desc: 'M09, Wenna wakes: S-064 the isles on the horizon, their night windows and the mist; S-065 her voice at the pedestal, in Ask the Tree and the Lore tab', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true } });
+    ['I.6 starts at the first dusk after the bloom: on Continue at 18:30 in the village, not by day, on entering it at night, not on the evening of the bloom (S-066)', async (t) => {
+      const { game, D } = t, F = D.flags;
+      let n = await evening(t, 18.5);
+      t.ok(n >= 0 && n <= 60 && F.get('bloomDusk') === true, 'Continued at 18:30 in the village: within a second', n);
+      n = await evening(t, 12, { max: 240 });
+      t.ok(n < 0 && F.get('bloomDusk') === undefined, 'at noon: not', [n, F.get('bloomDusk')]);
+      t.eq(t.ui.objText.textContent.split('\u00a0')[0], text('qt.mq-act1.dusk.obj'), 'the objective line says when');
+      t.ok(t.ui.obj && t.ui.obj.short === 'Great Tree' && Math.hypot(t.ui.obj.x - game.world.pedestal.x, t.ui.obj.z - game.world.pedestal.z) < 0.01, 'the compass, to the pedestal', t.ui.obj);
+      D.setTime(17.38); n = started(t, 120);
+      t.ok(n > 5 && F.get('bloomDusk') === true, 'the running clock comes to 17:24: it starts', n);
+      // out on the Shores at 22:00
+      n = await evening(t, 22, { x: 0, z: 100, max: 150 });
+      t.ok(n < 0 && F.get('bloomDusk') === true, 'Continued at 22:00 on the Shores: the dusk has come, the scene waits', [n, F.get('bloomDusk'), D.info().region]);
+      D.teleport(0, 34, Math.PI, 0); t.ok(started(t, 90) < 0, 'outside the village: still');
+      D.teleport(0, 28.5, Math.PI, 0); n = started(t, 60);
+      t.ok(n >= 0, 'the moment he enters the village', n);
+      // the bloom itself at dusk: that evening is its own
+      n = await evening(t, 18.5, { patch: { ending: false } });
+      game.S.ending = true; t.ok(started(t, 200) < 0 && F.get('bloomDusk') === undefined, 'a bloom at 18:30: not the same evening', F.get('bloomDusk'));
+      D.setTime(23); t.ok(started(t, 60) < 0, 'nor that night'); D.setTime(12); t.frames(2); D.setTime(17.39);
+      t.ok(started(t, 120) >= 0, 'the next dusk', F.get('bloomDusk'));
+      game.dropScenes(); game.cutscene = null;
+    }],
+    ['I.6 and an enemy at the village\'s edge: one that chased Pip in and gives up there does not hold it up; one beside him in the open does (S-066)', async (t) => {
+      const { game, D } = t;
+      await evening(t, 12, { max: 5 });
+      D.god(true); D.teleport(0, 29, 0, 0); game.spawnT = 1e9;
+      const e = spawnAt(game, 'slime', 0, 39, { face: true });
+      let near = 1e9;
+      for (let i = 0; i < 240; i++) { t.frames(1); near = Math.min(near, e.dist()); }
+      t.ok(e.alive && e.noticed && e.dist() < 24, 'a slime after him, kept out', [e.dist(), e.pos.toArray()]);
+      t.ok(Math.hypot(e.pos.x, e.pos.z) >= 35.9, 'at the edge of the village');
+      D.setTime(18.5);
+      const n = started(t, 180);
+      t.ok(n >= 0 && e.alive && e.dist() < 40, 'it starts within 3 s with the slime still there', n);
+      // the rule is the town's: out in the open the same slime keeps every scene waiting
+      game.dropScenes(); game.cutscene = null; t.resetPlayer(); D.setTime(12); D.teleport(0, 44, 0, 0); t.clearEnemies(); D.freezeAI(true);
+      spawnAt(game, 'slime', 0, 54); t.frames(2); t.eq(game.sceneCtx().calm, false, 'outside: not calm');
+      D.teleport(0, 28, 0, 0); spawnAt(game, 'slime', 0, 20); t.frames(2); t.eq(game.sceneCtx().calm, false, 'nor with one inside the village');
+      t.clearEnemies(); D.freezeAI(false);
+    }],
+    ['I.6 watched: the windows go out one isle after the other, each light to the sky isle, Nell\'s boat, the names, the door; and the world it leaves (S-066)', async (t) => {
+      const { game, ui, D, G } = t, F = D.flags, sky = game.sky, ped = game.world.rootDoor, door = () => D.wp9.objects().rootDoor;
+      await Assets.loadDeferred();
+      const log = [], names = [], boat = [], outs = {}, onAt = {}, lands = Object.fromEntries(SKY_HOME.cards.map((c) => [c.key, c.land]));
+      let streaks = 0, bright = null, landed = null, glint = false, opened = 0, lamp = 0, frame = 0, hours = new Set(), saved = null, hud = 1;
+      await hearing(t, async (heard) => {
+        t.ok(await evening(t, 18.5) >= 0, 'it starts');
+        const before = JSON.stringify(store.get(SAVE_KEY));
+        run(t, () => false, (c) => {
+          frame++;
+          const W = horizon(t), L = game.sceneFx.lights;
+          for (const [k, land] of Object.entries(lands)) if (W[k] && NEAR.includes(land)) {
+            const w = W[k].windows[0];
+            if (w > 0.99 && c.sky) onAt[land] = frame;
+            if (w < 0.01 && onAt[land] && !outs[land]) outs[land] = [onAt[land], frame];
+          }
+          if (L.filter((o) => o.kind === 'streak').length && L.at(-1) !== log.at(-1) && L.at(-1).kind === 'streak') { log.push(L.at(-1)); streaks++; }
+          if (L.at(-1) && L.at(-1).bright) bright = L.at(-1);
+          if (bright && !landed && bright.t > 1.65) {
+            game.sceneFx.pose(game.camera, 0);
+            const p = bright.quads[0].geometry.attributes.position, at = [0, 1, 2].map((k) => (p.array[6 + k] + p.array[9 + k]) / 2), q = sky.cardAt('skyIsle'), C = game.camera.position;
+            const h = Math.atan2(at[0] - C.x, at[2] - C.z), v = Math.atan2(at[1] - C.y, Math.hypot(at[0] - C.x, at[2] - C.z));
+            landed = [wrap(h - q.az), v - Math.atan2(q.y - C.y, q.R)];
+          }
+          if (L.some((o) => o.kind === 'glint')) glint = true;
+          if (c.actors.dandelionFar) boat.push(c.actors.dandelionFar.root.position.toArray());
+          if (ui.dlg) { const b = box(t), l = ui.dlg.lines[ui.dlg.i]; if (names.at(-1)?.[1] !== l) names.push([b.name, l, b.frame]); }
+          opened = Math.max(opened, door().g.visible ? door().k : 0); lamp = Math.max(lamp, door().lit);
+          if (c.run.i >= 5) hours.add(+game.shownHour.toFixed(2));
+          if (c.run.i === 40 && !saved) { t.settle(); hud = +getComputedStyle(ui.compassEl.parentNode).opacity; game.save(true); window.dispatchEvent(new Event('beforeunload')); saved = JSON.stringify(store.get(SAVE_KEY)); }
+        });
+        t.eq(saved, before, 'nothing is saved in the middle of it, not even as the page closes');
+        const n = (k) => heard.filter((q) => q === k).length;
+        t.eq(JSON.stringify(['leafRustle', 'lightOut', 'mote', 'boatBell', 'rootCreak'].map(n)), JSON.stringify([1, 4, 1, 1, 1]), 'its sounds');
+      });
+      // the lights: Threemills, Pinewhistle, Archwater, Duskwick, each dark before the next one fades
+      t.note('outs', outs);
+      if (sky.sprites.cards.length === 6) for (let i = 0; i < 4; i++) t.ok(outs[NEAR[i]] && (!i || outs[NEAR[i]][0] > outs[NEAR[i - 1]][1]), NEAR[i] + ' goes out after ' + (i ? NEAR[i - 1] : 'nothing'), outs);
+      t.eq(streaks, 4, 'a light flies from each'); t.eq(JSON.stringify(log.map((o) => o.bright)), '[false,false,false,true]', 'the last one bright');
+      t.ok(landed && Math.abs(landed[0]) < 0.01 && Math.abs(landed[1]) < 0.01, 'and ends on the sky isle', landed); t.ok(glint, 'with a glint');
+      t.near(Math.hypot(boat.at(-1)[0] - 60, boat.at(-1)[2] - 200), (7 * boat.length) / 60, 0.5, 'the Dandelion sails in at 7 m/s'); t.ok(boat.length > 300 && boat.at(-1)[0] < 40 && boat.at(-1)[2] < 180 && Math.max(...boat.map((p) => Math.abs(p[1]))) <= 0.301, 'toward the lighthouse for 5 s, bobbing', [boat.length, boat.at(-1)]);
+      t.eq(JSON.stringify(names.map((q) => q[0])), JSON.stringify(['The Great Tree', 'The Great Tree', 'The Great Tree', 'Elder Shellby', 'Wenna', 'Elder Shellby', 'Wenna', 'Wenna']), 'the name plates: hers once Shellby has said it');
+      t.eq(JSON.stringify(names.map((q) => q[1])), JSON.stringify(getScene(I6).steps.filter((s) => s.say).map((s) => text(s.t))), 'the eight lines');
+      t.ok(opened > 0.99 && lamp > 0.99, 'the root door swings open, lit', [opened, lamp]);
+      t.ok(hours.size === 1 && hours.has(19.5), 'in the evening, whatever the clock said', [...hours]); t.eq(hud, 0, 'without the HUD');
+      // after it
+      const S = game.S;
+      t.ok(S.flags.nellHome === true && S.flags.wennaAwake === true && S.flags[I6_SEEN] === true, 'nellHome, wennaAwake, the scene seen', S.flags);
+      t.ok(D.quest.list().find((q) => q.id === 'mq-act1').done && S.quests['mq-ch7'] === 0, 'Act I done, chapter 7 at its first step', S.quests);
+      t.ok(t.events('quest').some((q) => q.id === 'mq-ch7' && q.step === 0), 'and it said so');
+      t.near(S.tod * 24, 19.5, 0.02, 'the evening has come');
+      t.eq(kept(store.get(SAVE_KEY)), kept(game.saveData()), 'saved');
+      t.frames(40);
+      t.ok(ui.obj && ui.obj.short === 'Under the Roots' && Math.hypot(ui.obj.x - ped.x, ui.obj.z - ped.z) < 0.01, 'the compass: Under the Roots, at the door', ui.obj);
+      t.ok(Math.abs(wrap(t.view.yaw - Math.atan2(ped.x - t.pl.pos.x, ped.z - t.pl.pos.z))) < 0.02 && t.pl.state === 'normal' && t.view.shotW === 0, 'Pip faces the root door, free to go', [t.view.yaw, t.pl.state, t.view.shotW]);
+      t.frames(60); t.eq(leftovers(t).join(), '', 'nothing of it left'); t.eq(game.sky.lampHeld.filter(Boolean).length, 0, 'nor the door\'s light');
+      t.ok(door().g.visible && door().k === 0, 'the door is there, shut');
+      D.freezeTime(true); D.setTime(23); t.frames(2);
+      if (sky.sprites.cards.length === 6) t.ok(NEAR.every((k) => lights(t)[k] === 0), '23:00: the near isles are dark', lights(t));
+      D.setTime(12); t.frames(120); t.eq(D.heal().shores.dayLamp, false, 'the lighthouse sleeps by day');
+      // the second cottage's note; the others say what they said
+      const doors = game.world.interact.filter((q) => q.kind === 'door' && Number.isInteger(q.n));
+      for (const d of doors) t.eq(game.doorLines(d)[0], d.n === 1 ? text('home.door.nell.back') : DOOR_LINES[d.n], 'door ' + d.n);
+      F.set('nellHome', null); t.eq(game.doorLines(doors.find((q) => q.n === 1))[0], DOOR_LINES[1], 'before she was home');
+      D.freezeTime(false);
+    }],
+    ['I.6 skipped or cut off at any moment comes to the save of the watched one; quitting in the middle saves nothing of it and it starts again (S-066)', async (t) => {
+      const { game, D, ui } = t, F = D.flags;
+      await Assets.loadDeferred();
+      const step = (n) => (c) => c.run.i >= n, flagAt = getScene(I6).steps.findIndex((s) => s.flag) + 1;
+      await evening(t, 18.5); run(t); t.frames(2);
+      const watched = kept(game.saveData()), hour = game.S.tod * 24;
+      const points = [['at once', step(0)], ['her first line', (c) => !!ui.dlg], ['rising over the Tree', step(11)], ['a light in the air', (c) => game.sceneFx.lights.length > 0], ['the boat', (c) => !!c.actors.dandelionFar && c.block && c.block.t < 2], ['just after nellHome', step(flagAt + 1)], ['Shellby walking', (c) => c.walks.some((w) => !w.done && w.actor.kind === 'npc')], ['the door open', (c) => c.run.i === c.run.steps.length]];
+      for (const [what, at] of points) {
+        t.ok(await evening(t, 18.5) >= 0 && run(t, at), what + ': reached');
+        const disk = JSON.stringify(store.get(SAVE_KEY));
+        window.dispatchEvent(new Event('beforeunload')); game.save(true);
+        t.eq(JSON.stringify(store.get(SAVE_KEY)), disk, what + ': the page closes here: nothing of it is saved');
+        // held for 0.8 s, as a player skips
+        if (what === 'her first line') { t.hold('interact'); for (let i = 0; i < 80 && playing(t); i++) t.frames(1); t.release('interact'); } else D.scene.skip();
+        t.ok(!playing(t) && !ui.dlg, what + ': skipped'); t.frames(1);
+        t.eq(kept(game.saveData()), watched, what + ': the save of the watched scene'); t.near(game.S.tod * 24, hour, 0.05, what + ': the same evening');
+        t.frames(70); t.eq(leftovers(t).join(), '', what + ': nothing left'); t.ok(t.view.shotW === 0 && t.pl.state === 'normal', what + ': back in his own eyes', [t.view.shotW, t.pl.state]);
+        // cut off there instead
+        if (!['her first line', 'just after nellHome', 'the door open'].includes(what)) continue;
+        await evening(t, 18.5, { x: 6, z: 14 }); run(t, at);
+        game.saveAndQuit(); for (let i = 0; i < 200 && game.state === 'play'; i++) t.frames(1);
+        const left = store.get(SAVE_KEY);
+        t.ok(!left.flags.nellHome && !left.flags.wennaAwake && !left.flags[I6_SEEN] && !left.quests['mq-ch7'] && Math.hypot(left.px - 6, left.pz - 14) < 0.6 && Math.abs(left.tod * 24 - 18.5) < 0.2, what + ': quit: as if it had not begun, where he stood', [left.flags, left.px, left.pz, left.tod * 24]);
+        t.eq(leftovers(t).join(), '', what + ': quit: nothing left in the picture');
+        game.continueGame(); for (let i = 0; i < 400 && game.trans; i++) t.frames(1);
+        t.ok(started(t, 60) >= 0, what + ': Continue: it starts again');
+        D.scene.skip(); t.frames(1);
+        t.eq(kept(game.saveData()), watched, what + ': and comes to the same save');
+      }
+      t.ok(F.get('bloomDusk') === true, 'bloomDusk'); t.ok(started(t, 200) < 0, 'it does not play twice');
+    }],
+    ['I.6 watched again from the Lore tab at noon: in the same evening, as it was, and nothing changes; not away from home; with motion comfort it cuts instead of turning (S-066)', async (t) => {
+      const { game, ui, D } = t, sh = game.npcs.find((n) => n.id === 'shellby');
+      await Assets.loadDeferred();
+      await evening(t, 18.5); D.scene.skip(); t.frames(80);
+      D.freezeTime(true); D.setTime(12); D.teleport(9, 40, 1.1, -0.1); t.clearEnemies(); game.spawnT = 1e9; t.frames(200);
+      const open = () => { ui.openJournal('lore', 'play'); t.frames(2); ui.journal.select(ui.journal.rows.findIndex((r) => r.sec === 'scenes' && r.id === I6)); t.frames(1); return ui.journalEl.querySelector('.jdbody [data-a="replay"]'); };
+      let b = open();
+      t.ok(b && !b.disabled && ui.journalEl.querySelector('.jdbody .jdt').textContent === 'Wenna Wakes', 'listed: Wenna Wakes, Watch again');
+      game.save(true);   // (what a save writes of where he stands)
+      const S0 = JSON.stringify({ ...game.S, playTime: 0 }), at = [t.pl.pos.x, t.pl.pos.z, t.view.yaw, t.view.pitch].map((v) => +v.toFixed(4)), names = new Set(), hours = new Set(), yaws = [];
+      t.settings.set('reduceMotion', true);
+      b.click(); t.frames(1);
+      t.ok(playing(t) && game.cutscene.run.replay, 'it plays');
+      let first = null;
+      run(t, () => false, (c) => { if (ui.dlg) names.add(box(t).name); if (ui.dlg && !first && ui.dlg.t > 0.1) first = game.camera.position.toArray(); if (c.run.i >= 5) hours.add(+game.shownHour.toFixed(2)); if (c.run.i >= 12 && c.run.i <= 33 && c.move) { const f = new THREE.Vector3(0, 0, -1).applyQuaternion(game.camera.quaternion), y = +Math.atan2(f.x, f.z).toFixed(2); if (yaws.at(-1) !== y) yaws.push(y); } });
+      t.eq([...names].join(), 'The Great Tree,Elder Shellby,Wenna', 'named as the first time');
+      t.ok(first && Math.hypot(first[0], first[2] - 12.9) < 1, 'staged as the first time: behind Pip, under her face', first);
+      t.ok(hours.size === 1 && hours.has(19.5), 'in the evening', [...hours]);
+      t.ok(yaws.length >= 4 && yaws.length <= 7, 'the camera cut from isle to isle and never turned', yaws);
+      t.eq(ui.menu, 'journal', 'the journal is back');
+      const now = () => JSON.stringify([t.pl.pos.x, t.pl.pos.z, t.view.yaw, t.view.pitch].map((v) => +v.toFixed(4))), home = () => Math.hypot(sh.pos.x - sh.home.x, sh.pos.z - sh.home.z) < 1.3 && !sh.homing;
+      t.eq(now(), JSON.stringify(at), 'Pip and his look are where they were'); t.ok(home(), 'Shellby at his spot', sh.pos.toArray()); t.eq(JSON.stringify({ ...game.S, playTime: 0 }), S0, 'the save is untouched');
+      ui.closeMenu(true); t.frames(2); t.eq(leftovers(t).join(), '', 'nothing left'); t.ok(t.view.shotW === 0, 'no shot left');
+      t.settings.set('reduceMotion', false);
+      // cut short, and from another realm
+      b = open(); b.click(); run(t, (c) => c.run.i >= 45); D.scene.skip(); t.frames(1);
+      t.eq(now(), JSON.stringify(at), 'skipped: the same'); t.ok(home(), 'and Shellby', sh.pos.toArray());
+      ui.closeMenu(true); t.frames(1);
+      if (await goRealm(t, 'nook')) { b = open(); t.ok(b && b.disabled && !D.scene.replay(I6) && !game.cutscene, 'in the Nook: not here', [b && b.disabled]); ui.closeMenu(true); t.frames(1); }
+      await goRealm(t, 'home'); D.freezeTime(false);
+    }],
+    ['chapter 7 begins: round the Tree to the root door, and its first step is done in the Nook (S-066)', async (t) => {
+      const { game, D } = t, W = game.world, out = W.spawns.nook_door;
+      await evening(t, 18.5); D.scene.skip(); t.frames(40); D.freezeTime(true);
+      D.teleport(out.x, out.z, 0, 0.1); D.aimAt(W.rootDoor.x, W.rootDoor.y + 1.1, W.rootDoor.z); t.frames(3);
+      t.eq(game.target && game.target.label, 'Enter · Pip\'s Nook', 'the prompt at the door');
+      t.press('interact'); t.frames(1);
+      for (let i = 0; i < 20000 && (game.realms.busy || game.trans); i++) { if (game.trans && game.trans.phase !== 'hold') t.frames(1); else await t.wait(0); }
+      t.eq(game.realms.id, 'nook', 'inside'); t.eq(game.S.quests['mq-ch7'], 'done', 'mq-ch7: the step there is so far');
+      await goRealm(t, 'home'); t.frames(40);
+      t.eq(t.ui.objText.textContent, 'The isle is blooming ✿', 'nothing more to do yet'); t.eq(game.S.quests['mq-ch7'], 'done', 'it stays done');
+      D.freezeTime(false);
+    }],
+  ], { desc: 'M09, Wenna wakes: S-064 the isles on the horizon, their night windows and the mist; S-065 her voice at the pedestal, in Ask the Tree and the Lore tab; S-066 the scene I.6', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true } });
 
   suite('wenna-layout', [
     ['Wenna\'s frame: the HUD audit is clean, her line and her name read at 4.5:1 or better, the ornament is on screen, motion comfort stops the glint (S-065)', async (t) => {

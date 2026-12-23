@@ -684,7 +684,8 @@ one marked `persist`). Everything else a scene does is an `emit` event the runti
 | `sky` overlay states | `emit: 'sky.windowsOut'` and the other `sky.*` events |
 
 An event name lands in `SCENE_EVENT_NAMES` with the step that first needs it; today it holds `item`, `fx.dizzyStars`,
-`music`, `toast`, `spawn`, `despawn`, `face`, `quest` and any `sfx.<id>`.
+`music`, `toast`, `spawn`, `despawn`, `face`, `quest`, `open`, from S-066 `warp`, `label`, `sky.windowsOn`, `sky.windowsOut`, `sky.streak`, `fx.skyGlint`,
+`actor.path`, `fx.rootDoorOpen`, `light`, and any `sfx.<id>`.
 
 **Triggers:** `{ on: 'talk', npc }`, `{ on: 'enter', realm, region | area: [x,z,r] }`, `{ on: 'flag', key }` (a flag
 just set), `{ on: 'count', what: 'beacons', n }`, `{ on: 'tod', band, realm, area }` (e.g. I.6 at the first dusk in
@@ -1902,3 +1903,8 @@ CANON left these open; this file decides them. A later writer who needs a differ
     it to the charter's two tables. `js/interact.js` never had a verb set: the verbs of targets are `js/targeting.js`'s.
 36. **Ask the Tree with nothing to ask about, in Wenna's voice** (2026-12-23, S-065): she says Shellby's two lines without his "dear",
     which together with her "little sprout" is his reserved marker (charter.md#reserved-markers).
+37. **Scenes and quests as I.6 needed them** (2026-12-23, S-066). A scene with `start: 'auto'` is all or nothing: the game saves once before it and not
+    again until its end, so one cut off by quitting starts over instead of leaving half of its flags. A scene may have an evening `hour`: it is played
+    at it when the clock is earlier, and the clock is there when it ends. In a town, an enemy that stands outside and cannot come in does not break
+    `calm`. A quest step's target may be `{ anchor: '<W field>' }`, and a quest has `doneWhen` when its later steps ship later. The compass label may be
+    15 characters ("Under the Roots"). Text ids follow the shipped quests: `qt.mq-ch7.<step>`, `ht.mq-ch7.<step>.n / .a`, not the step's `qt.ch7.s1`.

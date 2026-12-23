@@ -398,6 +398,7 @@ export class Game {
   }
   save(quiet) {
     if (this.state !== 'play' || !this.S || (this.realms && this.realms.saveHold)) return;
+    if (this.cutscene && this.cutscene.whole) return;   // S-066: a scene that is all or nothing saves at its end (cutscenes.js startScene)
     if (this.quests) this.quests.starts();
     const ok = store.set(SAVE_KEY, this.saveData());
     if (ok && !quiet) this.ui.toast('✿ Saved');
@@ -482,6 +483,8 @@ export class Game {
   get inControl() { return this.state === 'play' && !this.ui.dlg && !this.ui.shop && !this.ui.menu && !this.cutscene && !this.trans; }
   get skyScene() { return this.skyride?.flight || this.cloudbell?.concert; }
   get playing() { return this.inControl && !this.skyScene; }
+  /** the hour (0..24) the world is drawn at: a scene's own (S-066), a realm's frozen one, or the clock's */
+  get shownHour() { return (this.sceneTod ?? this.realmTod ?? this.S.tod) * 24; }
 
   // ------------------------------------------------------------------ frame update
   frame(dt, rawDt) {
@@ -683,7 +686,7 @@ export class Game {
     // camera: eye / TP boom / shot blend, FOV, layers, occluder uniforms (the view owns all of it)
     this.view.update(alpha, dt);
     // sky & lights
-    const h = (this.realmTod ?? this.S.tod) * 24;   // a realm with a frozen time of day renders at it
+    const h = this.shownHour;
     this.sky.update(h, pl.root.position, this.camera, this.world.lamps, dt, t, this.view.shadowFocus());
     this.sky.updateMote(this.S, h, this.clock.hold || this.ui.menu || this.ui.shop ? 0 : dt);   // S-011b: holds with the world
     // WP8: the water's light / reflections / glints moved to the wp8-atmo module (afterCamera)

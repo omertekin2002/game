@@ -31,7 +31,8 @@ import shelves from './shelves-mod.js';       // S-056b the Keepsake Hollow's sh
 import lantern from './tools/lantern.js';     // S-057 the Glowbud Lantern: game.lantern, its light, Kindle
 import sled from './sled/sled.js';            // S-158a Sledding with Frostbun: the run, the ride, the Sledding Times board
 import wenna from './wenna-mod.js';            // S-065 Wenna awake: the glow and the music while she speaks, her hum by the pedestal
+import storyHome from './story-home.js';       // S-066 the first dusk after the bloom (flag bloomDusk), which I.6 waits for
 
-export const MODULES = [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, quests, portals, lights, bestiary, skyride, cloudbell, market, abilities, gates, dungeon, shelves, lantern, sled, wenna];
+export const MODULES = [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, quests, portals, lights, bestiary, skyride, cloudbell, market, abilities, gates, dungeon, shelves, lantern, sled, wenna, storyHome];
 
 export const HOOKS = ['attach', 'onSession', 'onTitle', 'onModal', 'onResize', 'frameInput', 'beforeStep', 'intent', 'afterStep', 'beforeCamera', 'afterCamera', 'afterRender', 'onWorld'];

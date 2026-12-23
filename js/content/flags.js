@@ -16,6 +16,7 @@ const n = (k, a, b) => Array.from({ length: b - a + 1 }, (_, i) => k + (a + i));
 export const FLAGS = [
   // ---- story milestones (systems.md#flags, story.md#flags), Act I first
   story('bloom', 'I.5, S-006', 'the bloom played; mirrors the v6 field S.ending (the v7 migration sets it for bloomed saves)'),
+  story('bloomDusk', 'I.6, S-066 (js/story-home.js)', 'the first dusk after the bloom has come: I.6 may start'),
   story('wennaAwake', 'I.6, S-066', 'Wenna speaks; root door and Nook open; Ask the Tree uses her voice'),
   story('nellHome', 'I.6, S-066', 'Nell is home; the lighthouse lamp returns to night-only'),
   story('lanternGot', 'ch7', 'the Glowbud Lantern is owned (mirrors item:lantern)'),

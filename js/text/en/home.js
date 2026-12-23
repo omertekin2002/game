@@ -143,6 +143,18 @@ export default {
   // ---- Under the Roots, the first dungeon (S-059)
   'home.ur.sign.1': 'Lanterns by the Lamplighters. If one goes out, please light it again.',
 
+  // ---- I.6 Wenna Wakes (S-066; story.md #I.6, js/content/scenes/home.js) and what it changes
+  'home.scene.i6.01': '...Pip. Little Pip. I can see you.',
+  'home.scene.i6.02': 'Thank you for bringing my light home. I was so tired I had forgotten how to wake up.',
+  'home.scene.i6.03': 'Oh. Pip, look. Out there, on the water.',
+  'home.scene.i6.04': 'Hello, Wenna, dear. It\'s been a long time.',
+  'home.scene.i6.05': 'Shellby? Oh, look at you. You got old.',
+  'home.scene.i6.06': 'That\'s what happens, dear. Some of us can\'t sneeze it off.',
+  'home.scene.i6.07': 'Someone is putting out the lights. I don\'t know who. Will you find out for me?',
+  'home.scene.i6.08': 'There. A door in my roots, on the north side. It goes down to your room, little Pip, and further than that. Come and see.',
+  'home.toast.nellHome': '✿ Nell is home! The lighthouse brought her in.',
+  'home.door.nell.back': 'A note on the door: "Back! ...Told you. — N."',   // the second cottage's (DOOR_LINES[1]) from nellHome on
+
   // ---- the Catchers' handovers (story.md #I.2-I.4, S-005): their three lines, said by the scenes in
   // js/content/scenes/home.js (S-034; js/data.js HANDOVER stays as the word-for-word reference)
   'home.handover.woods.1': 'Hmph. Fine. FINE. Take it.',

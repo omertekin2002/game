@@ -280,8 +280,21 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
 - **Pedestal and ending**: at the altar by the Great Tree each carried Starseed flies into its star socket. With all
   three, the view looks up the trunk, the tree blooms, the camera cranes up and around it, and the card "✿ Starseed Isle
   is blooming again! ✿ — Thanks for playing" appears. Free roaming continues; the village music becomes the ending theme.
+- **Wenna wakes** (S-066, scene `i6-wenna-wakes`, `js/content/scenes/home.js`; bible: docs/roadmap/bible/story.md#I.6): after the bloom the
+  compass reads "Visit the Great Tree at dusk". At the first dusk after it (17:24; a bloom that falls in the evening gets the next one), or
+  at once when a bloomed save is Continued at dusk or at night, the scene starts by itself as soon as Pip is in Sprout Village and nothing is
+  going on; enemies kept out at the village's edge do not hold it up. About 75 s, skippable, watchable again from the Lore tab. It plays
+  in the evening light of 19:30 (or later, at the clock's own hour), and the clock stands there when it ends. The Tree speaks: "...Pip. Little Pip. I
+  can see you." The view rises over her crown to the isles on the horizon, whose windows go out one isle after the other: Threemills, Pinewhistle,
+  Archwater, then Duskwick's Tower, a light from each flying to the sky isle, the last one brightest. Down at the lighthouse the *Dandelion*
+  comes in with her lamp lit: "✿ Nell is home! The lighthouse brought her in." Elder Shellby greets the Tree by her name, she asks Pip to find out
+  who is putting out the lights, and a green door opens in her roots, on the north side. With Motion comfort the view cuts from isle to isle
+  instead of turning. **After it**: Act One's quest is done and chapter 7, *Under the Roots*, begins (compass: Under the Roots, the root door);
+  the near isles stay dark at night, the lighthouse sleeps by day again, and the note on the second cottage's door reads "Back! ...Told you.
+  — N." Skipped, watched or cut off by quitting, the save comes to the same: nothing is saved while it runs, so a scene the player quits in the middle of
+  starts again on the next Continue.
 - **Wenna at the pedestal** (S-065, `js/content/wenna.js`; bible: docs/roadmap/bible/story.md#wenna-lines): once the Great Tree is
-  awake (`wennaAwake`, I.6; nothing sets it yet) the empty-handed prompt there is **Talk · the Great Tree**, and the look goes up to
+  awake (`wennaAwake`, I.6 above) the empty-handed prompt there is **Talk · the Great Tree**, and the look goes up to
   her face. She says one line for where the story stands, four each for the Interlude, the Lantern and the start of Act Two; the ones Pip has
   not heard come first, then they take turns, never the same twice running. A line the story has moved past is not said again. The first
   Talk of a game night (21:00 to 06:00) wakes her: "Oh. Is it morning? ...No. Hello anyway." Her box is cream and soft gold with a gold
@@ -350,9 +363,10 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
 - **Lore**: The Myth (each of Elder Shellby's instalments once he has told it), Wenna said (every line she has said at the
   pedestal, S-065), Keepsakes (the four landmark keepsakes:
   a found one shows its lines word for word in the letter frame with its landmark; an unfound one only "Keepsake n ·
-  ???") and Scenes (every scene seen, today the three handovers). **Watch again** replays a scene: the journal closes,
+  ???") and Scenes (every scene seen: the three handovers, Wenna Wakes). **Watch again** replays a scene: the journal closes,
   the scene plays changing nothing in the save, and the journal reopens on its row. While the world behind the journal
-  is not calm (a fight, enemies near) the button is disabled with "Not right now. Somewhere quieter?".
+  is not calm (a fight, enemies near) the button is disabled with "Not right now. Somewhere quieter?"; a
+  scene staged at places of its own land (Wenna Wakes) plays only there ("You can watch this one on Starseed Isle.").
 - **Ask the Tree**: every quest not done has the button in its detail. The first press drops a leaf card (a 0.8 s
   flutter, none with Motion comfort) with the nudge; the button then reads **Ask again**, and the second press adds the
   plain answer and drops the map marker on the step's target when it has one. It is free: nothing is counted or saved,
@@ -403,7 +417,7 @@ Act I deepened (milestone M02, S-008 – S-014) makes the first act read as a st
   Saltglass Flats (south-south-west) and Threemills (west). At night the four near ones have lit windows: the old pine, the arch,
   Duskwick's Tower and village, the three mills. They go out for good when Wenna wakes (I.6) and come back one isle at a time
   as its beacon is kindled. Kettle Isle and Saltglass Flats are only pale shapes in the mist until Act Two ends; their windows wait for
-  their Stair Stones. Nothing in the game points at them yet.
+  their Stair Stones. The scene I.6 (§9, Wenna wakes) is the first to point at them.
 - **The sky-isle light** (S-011b, `js/sky-home.js`): a small moving light on the sky isle on night 0 and every third
   night, 21:00–04:00, counted by the `clock.day` flag (+1 at 05:00 of the running clock). Once a seed is home, a Talk
   with Hoot at night starts with his star line, once (`seen:hoot.star`). Nothing explains it in Act I.
@@ -488,7 +502,7 @@ furnished room or two: a fire, windows that show day or night by the clock, a qu
 passing. The door leads back out to its own doorstep at once. No door opens yet in this build: each opens with its
 resident's story. A hidden test cottage stands behind the debug sandbox's house front.
 
-**Pip's Nook** (S-056a; built, not yet open to players). Once Wenna wakes, a little leaf-green door shows in the roots on the
+**Pip's Nook** (S-056a; open from I.6 on, S-066). Once Wenna wakes, a little leaf-green door shows in the roots on the
 Great Tree's north side: `Enter · Pip's Nook`. Inside is Pip's own room, all root ribs and warm earth, with his bed ("Not
 sleepy. Too much to do."), a desk, an empty cabinet, hooks and frames waiting for what he will bring home, two knot-hole
 windows on the Woods path (one painting by day, one by night) and glowroot lights. A door leads on to the Keepsake Hollow,

@@ -444,7 +444,7 @@ const mod = {
     }
     if (this.gulls) { updateGulls(this.gulls, t, sky.night); if (!this.feat.gulls) this.gulls.visible = false; }
     if (this.shafts) {
-      const u = this.shafts.material.uniforms, h = g.S ? g.S.tod * 24 : 12;
+      const u = this.shafts.material.uniforms, h = g.S ? g.shownHour : 12;
       // only while the sun shines along the baked beams: strongest in the morning (7–11 h), gone by early afternoon and
       // at night (art §4.5)
       const day = smoothstep(5.5, 7.5, h) * (1 - smoothstep(17.0, 18.6, h)) * (1 - sky.night);

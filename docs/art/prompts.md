@@ -37,6 +37,8 @@ art-audio.md §1.1, copied exactly; the kind suffix follows it, then the subject
 | <a id="horizon_window"></a>`horizon_window` | S-064 | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask) | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects.<br><br>A soft round warm glow with a faint four-point twinkle, a bright creamy core fading to nothing. Palette: #ffd98a #f2b45a.<br><br>1024 × 1024 PNG. Paint one continuous soft warm light, slightly gold around the core and gently fading into completely flat pure white. Extremely faint short twinkle points, no hard outline, no other marks, no visible paper texture. | [the horizon commands below](#horizon-command): the plain white key left a hole in the pale core and a flat white disc round it, so the alpha is how much gold covers the paper (the blue channel), and along each ray from the centre never less than farther out → 60² in a 64² file, webp q 90: 3 KB. Drawn additive | 2026-12-23 |
 | <a id="ui_frame_wenna_corner"></a>`ui_frame_wenna_corner` | S-065 | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask) | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects.<br><br>A small curl of golden leaves and one pink blossom, painted. Palette: #e8c66a #f7b6c8 #9bd46a.<br><br>1024 × 1024 PNG. One compact connected decoration bent to sit in an upper-left UI corner, a soft thin stem with rounded golden leaves and exactly one muted pink blossom. Give it breathing room on every side and make the entire exterior absolutely flat pure #FFFFFF. No ground shadow, extra petals, paper texture outside the motif, border or other objects. | [Wenna's commands below](#wenna-command): white key, cut out, 126 px at its longest in a 128² file, against the upper left corner (the frame draws it mirrored, on its upper right), webp q 90: 6 KB | 2026-12-23 |
 | <a id="ui_wenna_glow"></a>`ui_wenna_glow` | S-065 | GPT Sol (Codex `image_gen.imagegen`), 1672 × 941 PNG (its size for a 1024 × 576 ask) | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects.<br><br>A soft golden light vignette: empty centre, a warm gold glow toward the edges and corners. Palette: #ffe9a8 #f2b45a.<br><br>1024 × 576 PNG, widescreen 16:9. For this inverted white-key overlay, the entire central half of the image is featureless flat pure white. Smooth pale golden tint slowly increases outwards to touch all four outside edges, strongest in the corners. Continuous even vignette, no objects, visible outline or paper texture. | [Wenna's commands below](#wenna-command): the white middle keyed out by how much gold covers it (the blue channel), no more than 50 % opaque in the corners, so the world stays readable by day and warm by night; the paper's grain blurred away; 1024 × 576 webp q 60 with lossless alpha: 32 KB | 2026-12-23 |
+| <a id="boat_far"></a>`boat_far` | S-066 | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask) | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects.<br><br>A tiny sailing boat seen from far away at night, one small triangular sail, a warm lantern glowing at the masthead, a soft light reflection on dark water. Palette: #ffd36b #f3e3c3 #2a3358.<br><br>1024 × 1024 PNG. One little boat, side-on, sail lit softly in cream, gentle indigo hull and tiny amber masthead light. Include just a narrow indigo patch under the hull for the reflected light, touching the hull to form one connected silhouette. Surround the entire silhouette with uninterrupted flat pure #FFFFFF, no painted sky, horizon or disconnected marks. Fit boat, mast light and reflection within broad white margins. | [The Dandelion and the streak](#i6-command): the paper cut away from the outside in, so the pale sail stays whole; the boat 248 px high in 256 × 256 webp (11 KB) | 2026-12-23 |
+| <a id="fx_streak"></a>`fx_streak` | S-066 | GPT Sol (Codex `image_gen.imagegen`), 724 × 2172 PNG (its size for a 1:3 ask) | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects.<br><br>A thin vertical streak of soft golden light with a bright head and a fading tail, for additive blending. Palette: #fff1c4 #ffd36b.<br><br>PNG, tall portrait 1:3, with the streak itself very narrow (about 1:9) and centred. One rounded luminous head at the top and a slim straight tail fading smoothly down, all fully in view with generous pure white space around it. Use a warm gold body and pale yellow core. No texture in the white, no particles or secondary streaks. | [The Dandelion and the streak](#i6-command): alpha by how much gold covers the paper, solid through the pale core, slightly softened (the pencil rim goes); 64 × 512 webp (6 KB), head on top, laid on as light | 2026-12-23 |
 
 ## Procedural commands
 
@@ -184,4 +186,44 @@ u=np.maximum(k[...,None],0.05)**0.5
 rgb=np.clip((a-p*(1-u))/u,0,255)                                                    # its own soft gold, half un-mixed from the white
 al=np.clip(k-0.03,0,1)**1.35*0.62*255
 Image.fromarray(np.dstack([rgb,al]).round().astype(np.uint8),'RGBA').save(sys.argv[2],quality=60,alpha_quality=100,method=6)
+```
+
+<a id="i6-command"></a>The Dandelion and the streak of I.6 (S-066), run with the raw PNGs in `raw/` (outside the repo):
+
+```sh
+python3 -I boat.py raw/boat_far.png assets/sprites/boat_far.webp
+python3 -I streak.py raw/fx_streak.png assets/sprites/fx_streak.webp
+```
+
+```py
+# boat.py: the white ground out from the outside in (the pale sail stays whole), then the boat fitted into 256 x 256
+import sys, numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+im = Image.open(sys.argv[1]).convert('RGB'); W, H = im.size
+f = im.copy()
+for p in [(0, 0), (W - 1, 0), (0, H - 1), (W - 1, H - 1)]: ImageDraw.floodfill(f, p, (255, 0, 255), thresh=26)
+out = (np.asarray(f) == (255, 0, 255)).all(-1)                       # the paper round the boat, the gap under the sail with it
+a = np.asarray(im).astype(np.float32); k = np.clip((765 - a.sum(2)) / 130, 0, 1)
+near = np.asarray(Image.fromarray((out * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(7))) > 0
+al = np.where(out, 0, np.where(near, k, 1))
+rgb = np.clip((a - 255 * (1 - al[..., None])) / np.maximum(al[..., None], 1e-3), 0, 255)
+o = Image.fromarray(np.dstack([rgb, al * 255]).astype(np.uint8), 'RGBA')
+b = o.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox(); print(b)
+o = o.crop(b); s = 248 / max(o.size); o = o.resize((round(o.width * s), round(o.height * s)), Image.LANCZOS)
+cv = Image.new('RGBA', (256, 256)); cv.paste(o, ((256 - o.width) // 2, 4)); cv.save(sys.argv[2], quality=82, method=6); print(o.size)
+
+# streak.py: how much gold covers the paper is the alpha, never fainter toward the middle of a row (the pale core stays solid)
+import sys, numpy as np
+from PIL import Image, ImageFilter
+im = Image.open(sys.argv[1]).convert('RGB').filter(ImageFilter.GaussianBlur(2.2))      # it is light: no pencil rim, no grain
+a = np.asarray(im).astype(np.float32); H, W = a.shape[:2]
+k = np.clip((248 - a[..., 2]) / 84, 0, 1)
+c = int(np.average(np.arange(W), weights=k.sum(0)))
+k[:, :c] = np.maximum.accumulate(k[:, :c], 1); k[:, c:] = np.maximum.accumulate(k[:, c:][:, ::-1], 1)[:, ::-1]
+rgb = np.clip((a - 255 * (1 - k[..., None])) / np.maximum(k[..., None], 1e-3), 0, 255)
+rgb[k < 0.02] = (255, 211, 107)
+o = Image.fromarray(np.dstack([rgb, k * 255]).astype(np.uint8), 'RGBA')
+b = o.getchannel('A').point(lambda v: 255 if v > 8 else 0).getbbox(); print(b, c)
+h = b[3] - b[1]; w = max(b[2] - b[0] + 8, h / 7.8); o = o.crop((round(c - w / 2), b[1], round(c + w / 2), b[3])).resize((62, 508), Image.LANCZOS)
+cv = Image.new('RGBA', (64, 512)); cv.paste(o, (1, 2)); cv.save(sys.argv[2], quality=88, method=6)
 ```

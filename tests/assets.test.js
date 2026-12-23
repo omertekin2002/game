@@ -114,6 +114,16 @@ describe('size limits (art-audio.md: the generated keys of each art step)', () =
   });
 });
 
+test('S-066 what I.6 draws: the Dandelion 256² ≤ 16 KB, the streak 64 × 512 ≤ 20 KB, core files with a drawn stand-in each', () => {
+  const M = manifest();
+  for (const [k, size, max] of [['boat_far', [256, 256], 16], ['fx_streak', [64, 512], 20]]) {
+    const e = M.billboards[k];
+    expect([k, !!e, e && e.realm, FALLBACKS['billboards.' + k].slice(0, 8)]).toEqual([k, true, undefined, 'F-canvas']);
+    expect([k, imageSize(join(ROOT, e.src))]).toEqual([k, size]);
+    expect(statSync(join(ROOT, e.src)).size).toBeLessThanOrEqual(max * 1024);
+  }
+});
+
 describe('S-051 the interior kit\'s art (art-audio.md #dungeon-kit)', () => {
   const M = manifest(), KB1 = 1024;
   const SETS = ['wall_stone_hd', 'wall_brick_hd', 'wall_moss_hd'];

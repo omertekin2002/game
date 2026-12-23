@@ -109,6 +109,8 @@ export const FALLBACKS = {
   'billboards.horizon_isle_e': 'F-none',
   'billboards.horizon_isle_f': 'F-none',
   'billboards.horizon_window': 'F-canvas:radial gradient #ffd98a (js/sky.js drawFallback)',   // S-064
+  'billboards.boat_far': 'F-canvas:a warm dot #ffd36b in its glow (js/scene-fx.js)',   // S-066
+  'billboards.fx_streak': 'F-canvas:vertical gradient #fff1c4 (js/scene-fx.js)',   // S-066
   'billboards.sun': 'F-canvas:rayed gold disc (js/sky.js drawFallback)',
   'billboards.moon': 'F-canvas:cream crescent (js/sky.js drawFallback)',
   'billboards.sky_isle': 'F-none',

@@ -236,6 +236,8 @@ export function fogCap(obj, cap, scene = G.scene) {
 const SPRITE_KEYS = ['sun', 'moon', 'cloud_a', 'cloud_b', 'cloud_c', 'cloud_d', 'cloud_e', 'cloud_f', ...SKY_HOME.cards.map((c) => c.key), 'sky_isle', 'horizon_window', 'mote_light'];
 /** the deferred sky art (assets/manifest.js deferred: true): the sprites with a file, and the star field */
 const SKY_ART = ['stars', ...SPRITE_KEYS.filter((k) => k !== 'mote_light')];
+/** the sky isle's card: one, far in the north-east, hazy (art §4.7); aspect: its painting's, for a sky without it */
+export const SKY_ISLE = { az: 2.3, R: 900, y: 135, w: 92, aspect: 1 };
 export const KIND = { sun: 0, moon: 1, cloud: 2, cirrus: 3, isle: 4, skyIsle: 5, moteLight: 6, window: 7 };
 // bound until Sky.upload(renderer) swaps the real textures in (after the title: they stay out of the boot-to-title time)
 const EMPTY = (() => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; })();
@@ -442,8 +444,7 @@ class SkySprites {
       const w = 300 + r() * 120;
       add('cloud_e', KIND.cirrus, { az: (i / TA.cirrus) * TAU + r() * 0.6, R: 800, y: 160 + r() * 80, w, alpha: 0.7, drift: 0.0005, haze: 0.22, flip: r() < 0.5 ? -1 : 1 });
     }
-    // the sky isle: one, far in the north-east, hazy (art §4.7)
-    const isle = { az: 2.3, R: 900, y: 135, w: 92, alpha: 0.9, drift: 0, haze: 0.42, flip: 1 };
+    const isle = { az: SKY_ISLE.az, R: SKY_ISLE.R, y: SKY_ISLE.y, w: SKY_ISLE.w, alpha: 0.9, drift: 0, haze: 0.42, flip: 1 };
     add('sky_isle', KIND.skyIsle, isle);
     // Mote's light (S-011b): one quad on the sky-isle card, right after it (nearer clouds still cover it), only when the
     // painted isle exists. Placed by uMote each frame (Sky.updateMote); no r() call, so the cloud layout is unchanged
@@ -663,6 +664,16 @@ export class Sky {
   setWin(key, t) {
     if (t == null) delete this.winT[key]; else this.winT[key] = clamp(t, 0, 1);
     return this.winT;
+  }
+  /** S-066: a point of a painted card in the sky → { az, R, y (m over the sea) } or null: ref 'isle_a' … 'isle_f' or 'skyIsle' (its middle), or with
+   *  `window` an isle's first window. The cards keep their bearing and stand R m from the camera, wherever it is (js/scene-fx.js skyDir) */
+  cardAt(ref, window = false) {
+    const C = this.sprites.atlas.cells;
+    if (ref === 'skyIsle') return { az: SKY_ISLE.az, R: SKY_ISLE.R, y: SKY_ISLE.y + (SKY_ISLE.w * (C.sky_isle ? C.sky_isle.aspect : SKY_ISLE.aspect)) / 2 };
+    const c = SKY_HOME.cards.find((q) => q.key === 'horizon_' + ref);
+    if (!c) return null;
+    const h = c.w * (C[c.key] ? C[c.key].aspect : 0.3), [u, v] = window ? c.windows[0] : [0.5, 0.5];
+    return { az: c.az - ((u - 0.5) * c.w) / SKY_HOME.R, R: SKY_HOME.R, y: SKY_HOME.y + (1 - v) * h };
   }
   /** S-057: take one light of the lamp pool for `id` (the Lantern): the lamp assignment leaves it to its holder, who sets
    *  its colour, distance, decay, position and intensity. The farthest slot first, so lampLights[0] stays the nearest

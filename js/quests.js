@@ -1,11 +1,13 @@
 // Quests (S-036; docs/roadmap/bible/systems.md#quests). Pure: no Three.js, DOM or storage, so `bun test` covers it.
 // One model for main quests, side stories, activities and errands: steps with a text, a target, a `done` condition and a
 // two-part hint, advanced by events, never failed.
-//  A quest: { id, n, kind: 'main'|'side'|'activity'|'errand', realm, title, owner, start, steps: [
+//  A quest: { id, n, kind: 'main'|'side'|'activity'|'errand', realm, title, owner, start, doneWhen, steps: [
 //      { id, text, obj, short, vars, target, done, on, hint: [nudgeId, answerId] } ], reward, set, journal, adapter }
 //    text / obj (the objective line, ≤ 32 characters) / short (the compass label, ≤ 14) / title / hint are text ids
 //    (js/text/en/quests.js); vars names js/dialogue.js VARS providers that fill their {tokens}. target: null, { npc },
-//    { spawn }, { course } (S-158a: its start in W.courses), [x, z] or { realm } (S-080), with an optional realm. on: an EV key name ('TALK_END' ...), or omitted (any).
+//    { spawn }, { anchor } (S-066: a named record of the world, W[anchor]), { course } (S-158a: its start in W.courses), [x, z] or { realm } (S-080), with an
+//    optional realm. on: an EV key name ('TALK_END' ...), or omitted (any).
+//    doneWhen (S-066): what the finished quest leaves true, for a quest whose later steps ship later: reopen below
 //  adapter: null for a data quest (its step lives in S.quests[id]: an integer step, 'done', or absent = not started), or
 //    'act1' / 'errand:<id>' for a read-only quest derived from v6 fields: not started while `start` fails, else the
 //    number of leading steps whose `done` holds, 'done' when all do. Adapters never write S.quests.
@@ -15,8 +17,10 @@
 //  advance(S, ev, ctx) → [{ type: 'QUEST', id, step, done, effects }]: every started, not-done data quest moves on while
 //    its step's `on` matches ev.type (or is omitted) and its `done` holds; past the last step it applies `reward`, then
 //    `set` (effects: what cond.apply returned), and is 'done'. Never backwards, no fail state.
+//  reopen(S, ctx) → the ids of the quests that go on: 'done' in the save while their doneWhen fails and a step's `done` fails (a later version of
+//    the game added it): back to the first such step. advance does it first, and quests-mod on every session.
 //  active(S) → the started, not-done quests: main by n, then side, activities, errands.
-//  objective(S, realm, ctx) → { legacy: true, id, step } (Act I: the HUD keeps its own rules), a step view
+//  objective(S, realm, ctx) → { legacy: true, id, step } (Act I up to the bloom: the HUD keeps its own rules), a step view
 //    { quest, id, n, step, def, vars, target }, or null. Order: the active main quest whose step's target is in `realm`
 //    (or ctx.reachable(realm) says it can be reached); then the quest whose n is the `track` flag; then null.
 //  hudObjective(S, realm, ctx) → what js/hud/nav.js shows: 'legacy', null, or { id: 'quest-<id>', text, short, x, z,
@@ -52,7 +56,7 @@ export function addQuests(list) {
     if (BY_N.has(q.n)) throw new Error(`quests: ${q.id} reuses n ${q.n} of ${BY_N.get(q.n).id}`);
     if (!Array.isArray(q.steps) || !q.steps.length || !q.steps.every((s) => isObj(s) && typeof s.id === 'string')) throw new Error(`quests: ${q.id} needs steps with ids`);
     const steps = Object.freeze(q.steps.map((s) => Object.freeze({ target: null, ...s })));
-    const e = Object.freeze({ realm: 'home', title: `qt.${q.id}.title`, owner: null, start: null, reward: [], set: [], journal: null, adapter: null, ...q, steps });
+    const e = Object.freeze({ realm: 'home', title: `qt.${q.id}.title`, owner: null, start: null, doneWhen: null, reward: [], set: [], journal: null, adapter: null, ...q, steps });
     QUESTS[q.id] = e;
     BY_N.set(q.n, e);
     QUEST_IDS.set(q.id, { steps: steps.length, adapter: !!e.adapter });
@@ -106,9 +110,21 @@ export function start(S, id, ctx = {}) {
   return true;
 }
 
+/** the finished quests a later version gave more steps (see the header) go on at the first step not done → their ids */
+export function reopen(S, ctx = {}) {
+  const out = [];
+  for (const q of Object.values(QUESTS)) {
+    if (q.adapter || q.doneWhen === null || stepOf(S, q.id) !== 'done' || test(S, q.doneWhen, ctx)) continue;
+    const i = q.steps.findIndex((s) => !test(S, s.done, ctx));
+    if (i >= 0) { S.quests[q.id] = i; out.push(q.id); }
+  }
+  return out;
+}
+
 /** an event { type: EV key name, ...payload } moves every started data quest on → [{ type: 'QUEST', id, step, done, effects }] */
 export function advance(S, ev, ctx = {}) {
   const out = [], type = ev && ev.type;
+  reopen(S, ctx);
   for (const q of Object.values(QUESTS)) {
     if (q.adapter) continue;
     let i = stepOf(S, q.id);
@@ -151,8 +167,8 @@ export function stepVars(S, st) {
 export const targetRealm = (q, st) => (isObj(st.target) && typeof st.target.realm === 'string' ? st.target.realm : q.realm);
 
 function view(S, q, i) {
-  if (q.adapter === 'act1') return { legacy: true, id: q.id, step: i };
   const def = q.steps[i];
+  if (q.adapter === 'act1' && !def.target) return { legacy: true, id: q.id, step: i };
   return { quest: q, id: q.id, n: q.n, step: i, def, vars: stepVars(S, def), target: def.target || null };
 }
 
@@ -170,12 +186,13 @@ export function objective(S, realm = 'home', ctx = {}) {
 }
 
 /** a step target → { x, z } Pip can be pointed at, or null: an npc at its current spot (ctx.npcs [{ id, pos }]), a spawn
- *  (ctx.W.spawns[id]), a course's start (ctx.W.courses), a literal [x, z]; a realm waits for S-080 */
+ *  (ctx.W.spawns[id]), an anchor (ctx.W[id]: pedestal, rootDoor), a course's start (ctx.W.courses), a literal [x, z]; a realm waits for S-080 */
 export function targetPos(target, ctx = {}) {
   const ok = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.z) ? { x: p.x, z: p.z } : null);
   if (Array.isArray(target)) return target.length === 2 ? ok({ x: target[0], z: target[1] }) : null;
   if (!isObj(target)) return null;
   if (typeof target.npc === 'string') { const n = (ctx.npcs || []).find((m) => m && m.id === target.npc); return ok(n && n.pos); }
+  if (typeof target.anchor === 'string') return ok(ctx.W && ctx.W[target.anchor]);
   if (typeof target.course === 'string') return ok(((ctx.W && ctx.W.courses) || []).find((c) => c.id === target.course));
   if (typeof target.spawn === 'string') { const W = ctx.W, s = W && isObj(W.spawns) ? W.spawns[target.spawn] : null; return ok(s); }
   return null;

@@ -1735,3 +1735,9 @@ radial gradient in the listed colours.
     one, so no line comes twice running. **Night line:** the night is numbered by the running clock's day (`clock.day`, +1 at 05:00)
     and not by `floor(playTime / 480)`, which drifts into the night as scenes hold the clock and would wake her twice. The look goes up to
     her face for a Talk and back to the pedestal after. In a scene her music lasts from her first box to the scene's end.
+30. **I.6 as built** (2026-12-23, S-066). It plays at 19:30 when the clock is earlier: at 17:24, when it may first start, the sky is still light and the
+    isles' windows, the lighthouse beam and the streaks could not be seen. The evening has come when it ends, watched or skipped. The streaks fly
+    the short way round the sky, not in a straight line over the Tree, so each leaves its isle in the picture. The view on the isles is narrow (27° wide)
+    and opens on the long turns; with Motion comfort it cuts. The wide shot of Shellby and Wenna stands behind Pip and Shellby, both in the picture under
+    her face. The camera cuts to the root door and back to Pip (behind a blink): the straight way goes through the Tree. While the door stands open the root that
+    reached into its hollow is cut away. In a replay her name plate reads as it first did. Shellby walks home after it.

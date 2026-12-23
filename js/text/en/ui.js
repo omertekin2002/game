@@ -36,6 +36,7 @@ export default {
   'ui.lore.unfound': 'Keepsake {n} · ???',
   'ui.lore.replay': 'Watch again',
   'ui.lore.busy': 'Not right now. Somewhere quieter?',
+  'ui.lore.elsewhere': 'You can watch this one on {name}.',   // S-066: a scene staged there
   'ui.lore.toldby': 'Elder Shellby told you',
   'ui.lore.inst.1': `The sky she came from`,   // in backticks: a plain quote after its last word trips the Pages build's module scan
   'ui.lore.inst.2': 'The Catchers',

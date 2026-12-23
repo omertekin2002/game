@@ -43,9 +43,11 @@ function load(t, obj) {
   t.clearEnemies(); t.resetPlayer();
   t.frames(2);
 }
-/** a bloomed island, nothing of the sledding done yet (tray: he has lent it already) */
+/** a bloomed island, chapter 7 done (S-066: a main quest's line would come before the tracked activity's), nothing of the sledding yet (tray: he has lent it
+ *  already) */
 async function bloomed(t, tray = true) {
   const S = await fixture('act1-bloomed');
+  Object.assign(S.flags, { bloomDusk: true, nellHome: true, wennaAwake: true, ch7: true }); S.quests = { ...S.quests, 'mq-ch7': 'done' };
   if (tray) S.items = { ...(S.items || {}), tea_tray: 1 };
   load(t, S);
   t.D.setTime(12); t.D.freezeTime(true);

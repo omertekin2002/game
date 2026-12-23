@@ -1094,6 +1094,9 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #skip-ring.show { display: flex; }
 #skip-ring i { width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(#fff8ea calc(var(--k, 0) * 360deg), rgba(255, 248, 234, 0.25) 0); -webkit-mask: radial-gradient(circle, transparent 6px, #000 7px); mask: radial-gradient(circle, transparent 6px, #000 7px); }
 
+/* A staged scene (S-066, js/cutscenes.js startScene): the picture without the play HUD; the feed's lines stay */
+#ui.in-scene :is(#hearts, #counters, #tc, #minimap, #coach, #keyhints, #toolslot) { opacity: 0; transition: opacity 0.3s; }
+
 /* Bellwind circuit. Keep the adventure HUD laid out under the travel
    stamp, so a resize or a setting change while riding still measures it. */
 #ui.bellwind #hud > :not(#ridehud), #ui.bellwind :is(#crosshair, #prompt, #vignette) { visibility: hidden; }

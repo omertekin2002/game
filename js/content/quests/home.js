@@ -2,10 +2,13 @@
 // each a read-only adapter over v6 fields (js/quests.js derives the step from `start` and each step's `done`; nothing is
 // written to S.quests). Their text lives in js/text/en/quests.js (qt.*, ht.*); a step's `vars` names js/dialogue.js
 // VARS providers. Registered by js/quests.js at import.
-//  mq-act1 (R4): steps talk, seeds, bloom; `dusk` arrives with S-066. The objective line keeps today's rules (legacy).
+//  mq-act1 (R4): steps talk, seeds, bloom, and dusk (S-066: until I.6 has played). The objective line keeps today's rules (legacy) up to the
+//    bloom; dusk has a target, so it answers with its own text.
 //    seeds stays active until all three Starseeds are placed (seeds>=3), counting placed seeds ({n} of 3); while Pip is
 //    carrying a Starseed (carried>=1, or carried>=3), Ask the Tree's hintIf gives pedestal-placement advice instead of
 //    pointing at the guardians.
+//  mq-ch7 (S-066; steps/M09-M12.md R31): chapter 7 ships in four parts, S-067, S-068a and S-068b appending steps. doneWhen: a save that
+//    finished the steps there were gets the new ones (js/quests.js reopen).
 //  errand-clover, errand-ribbit: started once S.errands[id] leaves 0; no compass target.
 //  act-sledding (S-158a): a data quest that starts by itself once the bloom has played; a step per tier (js/sled/sled.js
 //    sets the flags and pays the tiers, js/content/activities.js, so the quest itself rewards nothing).
@@ -19,6 +22,16 @@ export default [
       { id: 'seeds', text: 'qt.mq-act1.seeds', vars: ['seedsPlaced'], target: null, done: 'seeds>=3', hint: hint('mq-act1', 'seeds'),
         hintIf: [['carried>=3', hint('mq-act1', 'bloom')], ['carried>=1', ['ht.mq-act1.carry.n', 'ht.mq-act1.bloom.a']]] },
       { id: 'bloom', text: 'qt.mq-act1.bloom', target: null, done: 'ending', hint: hint('mq-act1', 'bloom') },
+      { id: 'dusk', text: 'qt.mq-act1.dusk', obj: 'qt.mq-act1.dusk.obj', short: 'qt.mq-act1.dusk.short', target: { anchor: 'pedestal' }, done: 'flag:wennaAwake',
+        on: 'SCENE_END', hint: hint('mq-act1', 'dusk') },
+    ],
+    reward: [], set: [], journal: null,
+  },
+  {
+    id: 'mq-ch7', n: 7, kind: 'main', realm: 'home', title: 'qt.mq-ch7.title', owner: 'wenna', start: 'flag:wennaAwake', doneWhen: 'flag:ch7',
+    steps: [
+      { id: 'nook', text: 'qt.mq-ch7.nook', obj: 'qt.mq-ch7.nook.obj', short: 'qt.mq-ch7.nook.short', target: { anchor: 'rootDoor' }, done: 'realm:nook.visited',
+        on: 'REALM', hint: hint('mq-ch7', 'nook') },
     ],
     reward: [], set: [], journal: null,
   },
