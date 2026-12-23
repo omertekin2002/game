@@ -1,11 +1,18 @@
-// The Lamplighter kit's models and records (S-082a; js/props-kit.js, js/kit-mod.js Beacon, js/realms/place.js dressKit): sizes and
-// triangle budgets of docs/roadmap/bible/atlas-isles.md#shared, the Spiral's turn, the kindling, a beacon's record made whole.
+// The Lamplighter kit's models and records (S-082a, S-082b; js/props-kit.js, js/kit-mod.js Beacon, js/realms/place.js dressKit): sizes and
+// triangle budgets of docs/roadmap/bible/atlas-isles.md#shared, the Spiral's turn, the kindling, a record made whole and its solids.
 import { describe, expect, test } from 'bun:test';
-import { BEACON, BENCH, JETTY_LAMP, inlayGeo, kitBeacon, kitBench, kitJettyLamp, panesGeo, paneYaw, spiralPoints } from '../js/props-kit.js';
+import { BEACON, BENCH, JETTY_LAMP, LOG_NICHE, PILLAR_H, ROOT_DOOR, SPIRALS, gateStarDoor, inlayGeo, kitBeacon, kitBench, kitHollowDoor, kitJettyLamp, kitLogNiche, kitRootgate, kitRootgatePlug,
+  kitRuinArch, kitRuinLampstump, kitRuinPillar, kitRuinRing, litGeo, panesGeo, paneYaw, spiralPoints } from '../js/props-kit.js';
 import { propModel, PROP_KIND } from '../js/props.js';
-import { dressKit } from '../js/realms/place.js';
+import { dressKit, rootGateYaw } from '../js/realms/place.js';
 import { attachPost } from '../js/world-post.js';
-import { generateRealm } from '../js/realms/index.js';
+import { REALMS, generateRealm } from '../js/realms/index.js';
+import { RealmWorld } from '../js/realms/world-realm.js';
+import { shapeDist } from '../js/world-collide.js';
+import { PIECE_SOLID } from '../js/world-const.js';
+import { has, txt } from '../js/text/index.js';
+import { secrets } from '../js/data.js';
+import { secretModel } from '../js/props.js';
 
 const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
 const bounds = (g) => { g.computeBoundingBox(); return g.boundingBox; };
@@ -76,12 +83,138 @@ describe('the records', () => {
     const W = generateRealm('sandbox'), b = W.beacons[0];
     expect(b).toEqual({ id: 'sandbox', kind: 'beacon', x: -9, z: -12, y: W.ground(-9, -12), s: 1, rot: 0, solid: { r: 0.5, h: 1.6 } });
     const c = attachPost(W);
-    expect(c.map((q) => [q.kind, q.post, q.shape])).toEqual([['bench', 'b1', 'obb'], ['bench', 'b2', 'obb'], ['beacon', 'sandbox', 'circle']]);
+    expect(c.filter((q) => q.kind !== 'ruin').map((q) => [q.kind, q.post, q.shape])).toEqual([['bench', 'b1', 'obb'], ['bench', 'b2', 'obb'], ['beacon', 'sandbox', 'circle']]);
     expect(c[2].y1 - b.y).toBeGreaterThanOrEqual(1.6);
   });
   test('one with a height of its own stands on a landmark: no collider; scale and lamps have theirs', () => {
     const W = { ground: () => 2, beacons: [{ id: 'a', kind: 'beacon', x: 0, z: 0, y: 30, s: 2.4 }, { id: 'b', kind: 'beacon', x: 0, z: 0, s: 2 }, { id: 'c', kind: 'lamp', x: 0, z: 0 }] };
     dressKit(W);
     expect(W.beacons.map((q) => [q.y, q.solid])).toEqual([[30, undefined], [2, { r: 1, h: 3.2 }], [2, { r: 0.14, h: 3.2 }]]);
+  });
+});
+
+describe('S-082b: the ruins, the log niche and the doors', () => {
+  const size = (g) => { const b = bounds(g); return [b.max.x - b.min.x, b.max.y, b.max.z - b.min.z]; };
+  /** the lowest point of a model over the strip |x| < w at z (its triangles sampled) */
+  function under(geo, w, z0, z1) {
+    const p = geo.attributes.position;
+    let lo = Infinity;
+    for (let f = 0; f < p.count; f += 3) for (let a = 0; a <= 8; a++) for (let b = 0; b <= 8 - a; b++) {
+      const k = [a / 8, b / 8, 1 - (a + b) / 8], at = (q) => k.reduce((s, v, i) => s + v * p[q](f + i), 0), x = at('getX'), z = at('getZ');
+      if (Math.abs(x) < w && z > z0 && z < z1) lo = Math.min(lo, at('getY'));
+    }
+    return lo;
+  }
+  const N = kitLogNiche();
+  test('each within its triangles, with its Spiral, what covers it and what shines on it; none broken', () => {
+    const all = [
+      ['pillar', 260, kitRuinPillar().geo], ['arch', 320, kitRuinArch().geo], ['lamp-stand', 180, kitRuinLampstump().geo], ['ring', 400, kitRuinRing().geo], ['niche', 200, N.niche, N.page],
+      ['Hollow door', 500, kitHollowDoor().geo, litGeo('kit_hollow_door')], ['root-gate', 1400, kitRootgate().geo, kitRootgatePlug().geo, litGeo('kit_rootgate')], ['star door', 400, gateStarDoor().geo, litGeo('gate_star_door')],
+    ];
+    for (const [name, max, ...g] of all) {
+      const geos = g.map((q) => q.geo || q), n = geos.reduce((s, q) => s + tris(q), 0) + 2;   // (+ 2: the Spiral's card)
+      expect([name, n <= max, n]).toEqual([name, true, n]);
+      for (const q of geos) for (const at of ['position', 'color']) expect(q.attributes[at].array.every(Number.isFinite)).toBe(true);
+    }
+    // a gate taller than 2 m brings a proxy of at most 180 (systems.md #brief-gates)
+    for (const m of [kitHollowDoor(), kitRootgate(), gateStarDoor()]) { expect(tris(m.lod.geo)).toBeLessThanOrEqual(180); expect(size(m.lod.geo)[1]).toBeCloseTo(size(m.geo)[1], 0); }
+  });
+  test('their sizes', () => {
+    const [px, py] = size(kitRuinPillar().geo), arch = size(kitRuinArch().geo), stump = size(kitRuinLampstump().geo), ring = size(kitRuinRing().geo), niche = size(N.niche.geo);
+    expect(py).toBeCloseTo(PILLAR_H, 1); expect(px).toBeLessThan(0.95);
+    expect(arch[0]).toBeCloseTo(2.25, 1); expect(arch[1]).toBeCloseTo(2.8, 1);
+    expect(stump[1]).toBeCloseTo(1.1, 1); expect(stump[0]).toBeLessThan(0.6);
+    expect(ring[0]).toBeCloseTo(3.4, 1); expect(ring[1]).toBeLessThan(0.3);   // (Pip walks over it)
+    expect(niche).toEqual([expect.closeTo(0.45, 2), expect.closeTo(0.6, 2), expect.closeTo(0.36, 1)]);
+    const door = bounds(kitHollowDoor().geo); expect(door.max.x - door.min.x).toBeCloseTo(2.6, 2);
+    const root = bounds(kitRootgate().geo), star = size(gateStarDoor().geo);
+    expect(root.max.z - root.min.z).toBeGreaterThan(11.8); expect(root.max.z - root.min.z).toBeLessThan(12.5); expect(root.max.y).toBeCloseTo(2.8, 0);
+    expect([ROOT_DOOR.hx * 2, ROOT_DOOR.hy * 2]).toEqual([1.4, 2.2]);
+    expect(star[0]).toBeCloseTo(2, 1); expect(star[1]).toBeCloseTo(2.8, 2);
+  });
+  test('the pillar at 1.2, 2.2 and 3.2 m: the Spiral at 1 m lies whole on its flat front, below the break', () => {
+    const p = kitRuinPillar().geo.attributes.position, S = SPIRALS.kit_ruin_pillar;
+    let top = -Infinity, front = -Infinity;
+    for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) < 0.17 && p.getZ(i) > 0.3) { top = Math.max(top, p.getY(i)); }
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.3) front = Math.max(front, p.getZ(i));
+    expect(S.at[1]).toBe(1);
+    for (const h of [1.2, 2.2, 3.2]) expect(top * h / PILLAR_H).toBeGreaterThan(1 + S.r - 0.03);
+    expect(S.at[2]).toBeGreaterThan(front - 1e-6); expect(S.at[2] - front).toBeLessThan(0.02);   // on the stone, not in it or off it
+  });
+  test('the root-gate can be walked under: over a metre clear between its two solid ends, and the solids hold all that hangs lower', () => {
+    const g = kitRootgate().geo, [knot, home, over] = PIECE_SOLID.kit_rootgate.parts, a = home.z + home.r, b = knot.z - knot.r;
+    expect(b - a).toBeGreaterThan(6);
+    expect(under(g, 0.7, a + 0.3, b - 0.3)).toBeGreaterThan(1.0);
+    expect(under(g, 0.6, -2.4, 2.2)).toBeGreaterThan(over.over);
+  });
+  test('all are prop types; the page and the earth are types of their own', () => {
+    for (const k of ['kit_ruin_pillar', 'kit_ruin_arch', 'kit_ruin_lampstump', 'kit_ruin_ring', 'kit_log_niche', 'kit_log_page', 'kit_hollow_door', 'kit_rootgate', 'kit_rootgate_plug', 'gate_star_door']) {
+      expect(propModel(k).geo).toBeDefined(); expect(PROP_KIND[k]).toBeDefined();
+    }
+    expect(tris(N.page.geo)).toBeGreaterThan(20); expect(bounds(N.page.geo).min.y).toBeGreaterThan(0.08);
+    expect(bounds(N.page.geo).max.x).toBeLessThan(LOG_NICHE.w / 2 - 0.07);
+  });
+  test('the sandbox has one of each, made whole; each stops Pip where its model stands, and nothing is cut off', () => {
+    const W = generateRealm('sandbox'), c = attachPost(W).filter((q) => q.kind === 'ruin'), of = (id) => c.filter((q) => q.post === id);
+    expect(W.ruins.map((r) => r.kind).sort()).toEqual(['kit_log_niche', 'kit_ruin_arch', 'kit_ruin_pillar', 'kit_ruin_pillar', 'kit_ruin_pillar', 'kit_ruin_ring']);
+    expect(W.ruins.filter((r) => r.h).map((r) => +(of(r.id)[0].y1 - r.y).toFixed(1))).toEqual([3.2, 2.2, 1.2].map((h) => expect.closeTo(h, 0)));
+    expect(W.portals.filter((p) => p.piece).map((p) => p.piece)).toEqual(['kit_hollow_door']);
+    expect(W.gates.map((g) => g.type)).toEqual(['star_door']);
+    expect(of('ring')[0].body).toBe(false);
+    const arch = W.ruins.find((r) => r.id === 'arch'), post = of('arch');
+    expect(post.length).toBe(1);   // the post alone: under the stub Pip walks
+    expect(shapeDist(post[0], arch.x + 0.9 * Math.cos(arch.rot), arch.z - 0.9 * Math.sin(arch.rot))).toBeGreaterThan(1);
+    // the root-gate: two ends and a ceiling; its door end away from home's bearing
+    const G = W.rootGates[0], r = of(G.id), out = [Math.sin(G.rot), Math.cos(G.rot)];
+    expect(r.map((q) => [q.shape, !!q.over])).toEqual([['circle', false], ['circle', false], ['obb', true]]);
+    expect(r[2].y0 - G.y).toBeCloseTo(1.2, 9);
+    expect((r[0].x - G.x) * out[0] + (r[0].z - G.z) * out[1]).toBeCloseTo(4.5, 6);
+    expect(shapeDist(r[0], G.x, G.z)).toBeGreaterThan(2.5); expect(shapeDist(r[1], G.x, G.z)).toBeGreaterThan(2.5);
+    // with all of them in the way every spawn, portal and find is still reached
+    const D = W.bfs(W.buildWalk());
+    for (const t of [...Object.values(W.spawns), ...W.portals, ...W.secrets, ...W.curios, ...W.rootGates]) expect(W.isReached(D, t.x, t.z, true)).toBe(true);
+  });
+  test('rootGateYaw: the long axis points at home, the door the other way (Duskwick: home at 337.5°, Pip comes out facing 157.5°)', () => {
+    const y = rootGateYaw(337.5), bearing = (x, z) => ((Math.atan2(x, -z) * 180) / Math.PI + 360) % 360;
+    expect(bearing(Math.sin(y), Math.cos(y))).toBeCloseTo(157.5, 6);
+    expect(bearing(-Math.sin(y), -Math.cos(y))).toBeCloseTo(337.5, 6);
+  });
+  test('a record keeps what it says of itself: its height above the ground, `solid: null`, a size', () => {
+    const W = { ground: () => 2, ruins: [{ id: 'a', kind: 'kit_ruin_pillar', x: 0, z: 0, h: 1.2 }, { id: 'n', kind: 'kit_log_niche', x: 0, z: 0, y: 2.8, solid: null }], curios: [{ id: 'c', prop: 'sign', x: 0, z: 0, s: 2 }, { id: 'd', prop: null, x: 1, z: 1 }] };
+    dressKit(W);
+    expect(W.ruins.map((r) => [r.y, r.rot, r.solid])).toEqual([[2, 0, { r: 0.45, h: 1.2 }], [2.8, 0, null]]);
+    expect(W.curios.map((r) => [r.kind, r.y, r.solid])).toEqual([['curio', 2, { hx: 1, hz: 0.2, h: 2.6 }], ['curio', 2, undefined]]);
+  });
+  test('a recipe may place a ruin as a prop: solid by its own shape, the pillar as high as it is stretched', () => {
+    class T extends RealmWorld {
+      terrain() { this.H.fill(1); }
+      places() {
+        this.spawn = this.spawns.a = { x: 0, z: 0, facing: 0 };
+        this.addProp('kit_ruin_arch', 8, 0, { rot: Math.PI / 2 }); this.addProp('kit_ruin_pillar', -8, 0, { rot: 0, extra: { stretch: 1.2 / PILLAR_H } }); this.addProp('kit_ruin_ring', 0, 8, { rot: 0 });
+      }
+    }
+    const W = new T({ ...REALMS.sandbox, layout: undefined }, {});
+    W.generate();
+    const c = W.colliders.map((q) => [q.kind, +q.x.toFixed(2), +q.z.toFixed(2), +(q.y1 - q.y0).toFixed(2)]);
+    expect(c).toEqual([['kit_ruin_arch', 8, 0.82, 2.8], ['kit_ruin_pillar', -8, 0, 1.2]]);
+    expect(W.unreachable).toEqual([]);
+  });
+});
+
+describe('S-082b: what every land may bring', () => {
+  test('each realm\'s curios say Look or Read and one or two lines there are; its keepsakes are in the table and have a model', () => {
+    let curios = 0, keeps = 0;
+    for (const id of Object.keys(REALMS)) {
+      const W = generateRealm(id);
+      for (const c of W.curios || []) {
+        curios++;
+        expect(['Look', 'Read']).toContain(c.verb);
+        expect(c.lines.length === 1 || c.lines.length === 2).toBe(true);
+        for (const s of [c.label, ...c.lines]) { expect(has(s)).toBe(true); expect(txt(s)).not.toBe(s); }
+        if (c.prop) expect(propModel(c.prop)).toBeTruthy();
+      }
+      for (const k of W.secrets || []) { keeps++; expect(secrets.get(k.id)).toBeTruthy(); expect(secretModel(k.id).main.geo).toBeDefined(); expect(id === 'home' || k.id.startsWith(id + ':')).toBe(true); }
+    }
+    expect([curios >= 1, keeps >= 5]).toEqual([true, true]);
   });
 });

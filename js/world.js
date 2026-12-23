@@ -6,10 +6,11 @@ import { REGION, SIGNS, DOOR_LINES, SECRETS } from './data.js';
 import { THORNS, THORN_RING, thornGates } from './gates.js';
 import { world as TW } from './tune.js';
 import { WorldCollide, shapeDist, TERRAIN_BASE, CellGrid } from './world-collide.js';
-import { SIZE, KIT_SOLID, BENCH_FRONT } from './world-const.js';   // SIZE: the home island's grid size: the default when no dims.size is given
+import { SIZE, KIT_SOLID, PIECE_SOLID, BENCH_FRONT } from './world-const.js';   // SIZE: the home island's grid size: the default when no dims.size is given
 import { HOUSE_DRESSING, LANDMARK_R, PARADE_PAPER, LIGHTHOUSE } from './props.js';
 import { HOME_PORTALS, ROOT_DOOR, PORTAL_R, BACK_D } from './content/portals.js';
 import { HOME_BENCHES, JETTY, BENCH_LEVEL } from './content/benches.js';
+import { solidShapesOf } from './world-post.js';
 import { sledRoute, sledSides, gateAt, GATES, LEN as SLED_LEN } from './sled/route.js';
 import { SLED, makeRun, placeAt, careful } from './sled/ride.js';
 
@@ -25,6 +26,8 @@ const SOLID = {
 const DECL = {
   tree_pine: { h: 6.1, cam: 1.9 }, tree_snow: { h: 6.1, cam: 1.9 },
   waymarker: { r: 0.16, h: 1.25, eye: 0.3 }, sunflower: { r: 0.14, h: 1.55, eye: 0.3 },
+  // S-082b: a Lamplighter ruin a recipe places itself (none on this island); the arch's r is what it takes up, its post is the solid
+  kit_ruin_pillar: PIECE_SOLID.kit_ruin_pillar, kit_ruin_lampstump: PIECE_SOLID.kit_ruin_lampstump, kit_ruin_arch: { r: 1.3, h: 2.8, ...PIECE_SOLID.kit_ruin_arch },
 };
 // WP9: the foundation's plaza layout, kept as ghosts by the scatter shadow (scatter()); props WP9 adds before scatter
 // carry `wp9` (extra: WP9) so the shadow does not see them
@@ -2029,16 +2032,11 @@ export class World {
     this.walk = keep[0]; this.reach = keep[1];
     return reach;
   }
-  /** the solids of the items in the named post-pass lists, for postWalkWith: circles { x, z, r } (their `solid: { r }`) and
-   *  boxes (`solid: { hx, hz }`, turned by the item's `facing` or `rot`) */
+  /** the solids of the items in the named post-pass lists, for postWalkWith (world-post.js solidShapesOf: circles and boxes),
+   *  but for what Pip walks over or under */
   postSolids(lists) {
     const out = [];
-    for (const key of lists) for (const it of this[key] || []) {
-      const s = it.solid;
-      if (!s || it.x == null) continue;
-      if (s.r > 0) out.push({ x: it.x, z: it.z, r: s.r });
-      else if (s.hx > 0) out.push({ shape: 'obb', x: it.x, z: it.z, hx: s.hx, hz: s.hz, rot: it.facing ?? it.rot ?? 0, r: Math.hypot(s.hx, s.hz) });
-    }
+    for (const key of lists) for (const it of this[key] || []) for (const c of solidShapesOf(it)) if (c.s.body !== false && !c.s.over) out.push(c);
     return out;
   }
 

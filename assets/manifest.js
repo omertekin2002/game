@@ -199,6 +199,20 @@ window.ASSET_MANIFEST = {
     // kit_bench: { src: 'assets/models/kit_bench.glb', height: 1.35 },
     // kit_beacon: { src: 'assets/models/kit_beacon.glb', height: 1.6 },
     // kit_jetty_lamp: { src: 'assets/models/kit_jetty_lamp.glb', height: 3.24 },
+    // S-082b the rest of the kit (js/props-kit.js; ART BRIEFs: atlas-isles.md#kit-ruins, #kit-log-niche, #kit-hollow-door, #kit-root-gate,
+    // systems.md#brief-gates). Their Spirals and what shines on them stay the game's own, so each keeps the places in SPIRALS, HOLLOW_DOOR,
+    // ROOT_DOOR and STAR_DOOR. The pillar is stretched to 1.2-3.2 m and has a flat strip in front; the root-gate's long axis is z, its
+    // door looks along +z, and the earth that seals it is a slot of its own, like the log's page; the origin is each one's bottom centre:
+    // kit_ruin_pillar: { src: 'assets/models/kit_ruin_pillar.glb', height: 2.2 },
+    // kit_ruin_arch: { src: 'assets/models/kit_ruin_arch.glb', height: 2.8 },
+    // kit_ruin_lampstump: { src: 'assets/models/kit_ruin_lampstump.glb', height: 1.1 },
+    // kit_ruin_ring: { src: 'assets/models/kit_ruin_ring.glb', height: 0.27 },
+    // kit_log_niche: { src: 'assets/models/kit_log_niche.glb', height: 0.6 },
+    // kit_log_page: { src: 'assets/models/kit_log_page.glb', height: 0.18 },
+    // kit_hollow_door: { src: 'assets/models/kit_hollow_door.glb', height: 2.98 },   // (2.6 without its lamp)
+    // kit_rootgate: { src: 'assets/models/kit_rootgate.glb', height: 2.8 },
+    // kit_rootgate_plug: { src: 'assets/models/kit_rootgate_plug.glb', height: 1.0 },
+    // gate_star_door: { src: 'assets/models/gate_star_door.glb', height: 2.8 },
     // nook_bed: { src: 'assets/models/nook_bed.glb', height: 1.12 },
     // nook_cabinet: { src: 'assets/models/nook_cabinet.glb', height: 2.4 },
     // nook_desk: { src: 'assets/models/nook_desk.glb', height: 0.95 },

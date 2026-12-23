@@ -7,6 +7,8 @@
 //           Travel; refused with its line while an enemy is near; the tabs by Q / E, LB / RB, click and tap; the sketch, the
 //           chart, its fog; nothing left behind by a session's end; no key turns up twice. S-082a: each of home's benches; what a
 //           bench is to walk round and look at; its Spiral filling when it is found; the beacon dark, kindled and lit, its one light.
+//           S-082b: a curio looked at and read; a keepsake of another land; the root-gate opened, sealed and walked under; the Hollow
+//           door's prompt and lamp, a log niche, the star door by day and by night.
 //   travel-layout  hud.audit() with the seated card, a bench chosen on the map and the chart open, at this viewport (heavy: CI
 //           runs it at 1920x1080 and 390x844), and that every control is on the screen and big enough for a thumb on a phone.
 import { store } from '../../core.js';
@@ -466,7 +468,153 @@ export default function register(suite) {
         t.G.debug.world.rebuild(); S.tod = tod; t.frames(2);
       }
     }],
-  ], { desc: 'Lamplighter benches, fast travel and the map card\'s tabs (S-080); home\'s benches and the kit\'s lights (S-082a)', prepare: { view: 'fp', pose: 'spawn', freeze: false } });
+    // ---------------------------------------------------------------- S-082b
+    ['S-082b: a curio: Look and Read with its label and its one or two lines, again and again; nothing given, nothing saved; solid to walk round', async (t) => {
+      const { game, D, ui, pl } = t, { W, S } = await sandbox(t), c = W.curios[0], front = (o, d) => { D.teleport(o.x + Math.sin(o.rot) * d, o.z + Math.cos(o.rot) * d, o.rot + Math.PI, -0.1); t.frames(12); };
+      const before = JSON.stringify({ secrets: S.secrets, flags: S.flags, coins: S.coins, chests: S.chests, items: S.items, collect: S.collect });
+      for (const view of ['fp', 'tp']) {
+        D.setView(view, { instant: true });
+        front(c, 1.5); D.lookAt(c.x, c.y + 0.8, c.z); t.frames(4);
+        t.ok(game.target && game.target.o === c, view + ': the target', game.target && game.target.kind);
+        t.eq(game.target.label, 'Look · An empty lamp-stand', view + ': the prompt');
+        t.press('interact'); t.frames(3);
+        const said1 = [ui.dlg && ui.dlg.lines && ui.dlg.lines.length, document.querySelector('#dialog')?.textContent || ''];
+        t.ok(!!ui.dlg && said1[0] === 2, view + ': two lines', said1);
+        t.dlgDone(); await t.wait(130);
+      }
+      D.setView('fp', { instant: true });
+      // Read, with one line, on something that stands there already (no prop of its own)
+      const o = { id: 'r', kind: 'curio', prop: null, verb: 'Read', label: 'A chalk drawing', lines: ['Mind the gaps.'], x: 0, z: -12, y: W.ground(0, -12), rot: 0 };
+      W.curios.push(o);
+      front(o, 1.2); D.lookAt(o.x, o.y + 0.35, o.z); t.frames(4);
+      t.eq(game.target && game.target.label, 'Read · A chalk drawing', 'Read, plain text as it is');
+      t.press('interact'); t.frames(3); t.ok(ui.dlg && ui.dlg.lines.length === 1, 'one line'); t.dlgDone();
+      W.curios.pop();
+      // one that brings a ruin of the kit: drawn at its height, its Spiral with it
+      W.curios.push({ id: 'p', kind: 'curio', prop: 'kit_ruin_pillar', h: 1.2, verb: 'Look', label: 'A pillar', lines: ['Snapped.'], x: 0, z: -12, y: W.ground(0, -12), rot: 0 });
+      t.G.debug.world.rebuild({ modules: true }); D.teleport(0, -9, Math.PI, 0); t.frames(3);
+      t.ok(Math.abs(game.scenery.kit.get('p').stretch - 1.2 / 2.2) < 1e-9 && D.kit.state().pieces.some((q) => q.id === 'p') && D.kit.state().cards >= 1, 'a pillar to look at, 1.2 m, with its Spiral', D.kit.state().cards);
+      W.curios.pop(); t.G.debug.world.rebuild({ modules: true }); t.frames(2);
+      t.eq(JSON.stringify({ secrets: S.secrets, flags: S.flags, coins: S.coins, chests: S.chests, items: S.items, collect: S.collect }), before, 'nothing given, nothing in the save');
+      const col = W.colliders.find((q) => q.post === c.id), p0 = [];
+      front(c, 1.6); D.teleport(pl.pos.x + 0.25 * Math.cos(c.rot), pl.pos.z - 0.25 * Math.sin(c.rot), c.rot + Math.PI, 0); t.move(0, 1);
+      for (let i = 0; i < 60; i++) { t.frames(1); p0.push(W.colliderDist(col, pl.pos.x, pl.pos.z)); } t.move(0, 0);
+      t.ok(Math.min(...p0) > 0.25 && p0.at(-1) > 1, 'he slides round it and on', [Math.min(...p0), p0.at(-1)]);
+    }],
+    ['S-082b: a keepsake of another land: its shimmer once an approach, the twinkle within 6 m, its lines, 25 gems once, "Secret found", gone for good', async (t) => {
+      const { game, D, ui, view } = t, { W, S } = await sandbox(t), k = W.secrets[0], sfx = [], fl = [], A = t.G.audio, was = A && A.sfx, floater = ui.selfFloater, sparkle = game.fx.sparkle;
+      delete S.secrets[k.id]; game.applyWorldState(true);
+      const found0 = Object.values(S.secrets).filter(Boolean).length;
+      if (was) A.sfx = function (n, ...r) { sfx.push(n); return was.call(this, n, ...r); };
+      ui.selfFloater = function (m, ...r) { fl.push(m); return floater.call(this, m, ...r); };
+      let motes = 0;
+      game.fx.sparkle = function (x, y, z, ...r) { if (Math.hypot(x - k.x, z - k.z) < 0.5) motes++; return sparkle.call(this, x, y, z, ...r); };
+      const at = (d) => { D.teleport(k.x + Math.sin(k.rot + 1.2) * d, k.z + Math.cos(k.rot + 1.2) * d, k.rot + 1.2 + Math.PI, -0.2); motes = 0; for (let i = 0; i < 8; i++) { game._secretT = 0; t.frames(6, { draw: true }); } return motes; };
+      const heard1 = () => sfx.filter((n) => n === 'keepShimmer').length;
+      try {
+        t.eq([at(7), heard1()].join(), '0,0', '7 m away: nothing');
+        t.ok(at(4.5) > 0, 'within 6 m it twinkles', motes);
+        if (was) t.eq(heard1(), 1, 'and has shimmered, once');
+        at(6.8); at(4.5); if (was) t.eq(heard1(), 1, 'a step back and forth is no new approach');
+        at(9); at(4.5); if (was) t.eq(heard1(), 2, 'away and back is');
+        const shown = () => game.scenery.secrets.get(k.id).shown;
+        t.ok(shown(), 'it lies there');
+        D.teleport(k.x + Math.sin(k.rot) * 1.1, k.z + Math.cos(k.rot) * 1.1, k.rot + Math.PI, -0.5); D.lookAt(k.x, k.y + 0.25, k.z); t.frames(6);
+        t.eq(game.target && game.target.label, 'Look · Something tucked away', 'the prompt keeps the surprise');
+        const gems = S.coins; S.hp = S.maxHp;
+        t.press('interact'); t.frames(3);
+        t.ok(ui.dlg && ui.dlg.lines.length === 2 && !ui.dlg.lines.some((l) => /^ui\./.test(typeof l === 'string' ? l : l.text || '')), 'its two lines, as text', ui.dlg && ui.dlg.lines);
+        t.eq([S.coins - gems, S.secrets[k.id]].join(), '25,true', '25 gems, found');
+        t.ok(!!store.get(SAVE_KEY).secrets[k.id], 'and saved at once');
+        t.eq(fl.filter((m) => /Secret/.test(m)).join(), `Secret found ${found0 + 1}/5`, 'its toast: home\'s four and this one');
+        t.dlgDone(); await t.wait(130); t.frames(20);
+        t.ok(!shown() && !(game.target && game.target.o === k), 'gone, and offered no more');
+        t.eq(game.findSecret(k), false, 'and never paid again'); t.eq(S.coins - gems, 25, '(25 once)'); if (ui.dlg) t.dlgDone();
+        t.eq([at(4.5), heard1()].join(), '0,2', 'no twinkle, no shimmer after that');
+        await D.realm('home'); t.frames(2); await D.realm('sandbox'); t.frames(4);
+        t.ok(!game.scenery.secrets.get(k.id).shown, 'a realm away and back: still gone');
+        // home's four are as they shipped: they twinkle, and make no sound
+        await D.realm('home'); t.frames(2);
+        const h = game.world.secrets.find((q) => !S.secrets[q.id]); sfx.length = 0;
+        D.standAt('secret', game.world.secrets.indexOf(h)); for (let i = 0; i < 6; i++) { game._secretT = 0; t.frames(4, { draw: true }); }
+        t.eq(heard1(), 0, 'home\'s keepsakes have no shimmer');
+      } finally { if (was) A.sfx = was; ui.selfFloater = floater; game.fx.sparkle = sparkle; delete S.secrets[k.id]; view.snap(); }
+    }],
+    ['S-082b: the root-gate: sealed under its earth; setOpen clears it, fills the Spiral, lights the door and the root; sealed again; a new world starts as its record says; Pip and both cameras go under the arch', async (t) => {
+      const { game, D, pl, view } = t, { W } = await sandbox(t), K = D.kit, G = W.rootGates[0], st = () => K.state().pieces.find((q) => q.id === G.id), lit = () => K.state().lit[1];
+      const plug = () => { const p = game.scenery.kit.get(G.id + ':cover'); return !p._inst.L.hidden[p._inst.k]; };
+      const out = [Math.sin(G.rot), Math.cos(G.rot)];
+      D.setTime(12); D.teleport(G.x + out[0] * 9.5, G.z + out[1] * 9.5, G.rot + Math.PI, 0); t.frames(10, { draw: true });
+      t.eq([st().on, st().k, plug(), lit()].join(), 'false,0,true,0', 'sealed: the earth is there, nothing glows');
+      const n0 = game.renderer.info.programs.length;
+      t.eq(K.open(true), true, 'opened');
+      const ks = []; for (let i = 0; i < 60; i++) { t.frames(1); ks.push(st().k); }
+      t.ok(!plug() && lit() === 1 && ks.every((k, i) => !i || k >= ks[i - 1]) && ks[0] < 0.1 && ks.findIndex((k) => k === 1) < 52, 'the earth is gone, the light comes up in 0.8 s', [ks[0], ks.findIndex((k) => k === 1)]);
+      t.frames(2, { draw: true });
+      t.eq(game.renderer.info.programs.length, n0, 'and no shader was compiled for it');
+      game.kit.rootGate(G.id).setOpen(false); t.frames(2);
+      t.eq([st().k, plug(), lit()].join(), '0,true,0', 'setOpen(false): sealed at once');
+      K.open(true, false); t.frames(2); t.eq(plug(), false, '(open)');
+      t.G.debug.world.rebuild({ modules: true }); t.frames(3);
+      t.eq([st().on, plug()].join(), 'false,true', 'a rebuilt world: as its record says');
+      G.open = true; t.G.debug.world.rebuild({ modules: true }); t.frames(3); t.eq([st().on, st().k, plug()].join(), 'true,1,false', 'and open at once with `open` in the record');
+      delete G.open; t.G.debug.world.rebuild({ modules: true }); t.frames(3);
+      // under the arch, across it, from both sides, in both cameras; and against its feet
+      const side = [Math.cos(G.rot), -Math.sin(G.rot)], solids = W.colliders.filter((q) => q.post === G.id);
+      for (const cam of ['fp', 'tp']) for (const s of [1, -1]) {
+        D.setView(cam, { instant: true });
+        D.teleport(G.x + side[0] * 3 * s, G.z + side[1] * 3 * s, Math.atan2(-side[0] * s, -side[1] * s), 0); t.frames(4);
+        let low = 9, arm = 9; t.move(0, 1);
+        for (let i = 0; i < 90; i++) { t.frames(1); const x = (pl.pos.x - G.x) * side[0] + (pl.pos.z - G.z) * side[1]; if (Math.abs(x) < 0.7) { low = Math.min(low, solids[2].y0 - view.eye.y); arm = Math.min(arm, view.armLen || 9); } }
+        t.move(0, 0);
+        const x = ((pl.pos.x - G.x) * side[0] + (pl.pos.z - G.z) * side[1]) * -s;
+        t.ok(x > 2, `${cam}: he walks under it and out`, x);
+        if (cam === 'fp') t.ok(low > 0.05, 'fp: the eye stays under the root', low); else t.ok(arm > 1.8, 'tp: the camera keeps its distance', arm);
+      }
+      D.setView('fp', { instant: true });
+      for (const [q, name] of [[solids[0], 'the knot'], [solids[1], 'the far end']]) {
+        D.teleport(q.x + side[0] * 3 + out[0] * 0.5, q.z + side[1] * 3 + out[1] * 0.5, Math.atan2(-side[0], -side[1]), 0); t.frames(3);
+        const p0 = pl.pos.clone(); let near = 9; t.move(0, 1); for (let i = 0; i < 90; i++) { t.frames(1); near = Math.min(near, W.colliderDist(q, pl.pos.x, pl.pos.z)); } t.move(0, 0);
+        t.ok(near > 0.25 && Math.abs((pl.pos.x - p0.x) * out[0] + (pl.pos.z - p0.z) * out[1]) > 0.8, name + ': solid, and he slides round it', [near, pl.pos.x - p0.x, pl.pos.z - p0.z]);
+      }
+    }],
+    ['S-082b: the Hollow door: Enter · Spiral door from either side of its middle; its lamp burns once that Hollow is cleared; a log niche read and waiting; the star door sleeps by day and shines at night', async (t) => {
+      const { game, D, ui } = t, { W, S } = await sandbox(t), K = D.kit, P = W.portals.find((p) => p.piece), kept = S.collect, tod = S.tod, st = (id) => K.state().pieces.find((q) => q.id === id), lit = () => K.state().lit;
+      const front = (o, yaw, d, side = 0) => { D.teleport(o.x + Math.sin(yaw) * d + Math.cos(yaw) * side, o.z + Math.cos(yaw) * d - Math.sin(yaw) * side, yaw + Math.PI, 0); t.frames(12); };
+      try {
+        D.setTime(12);
+        for (const side of [-0.6, 0, 0.6]) { front(P, P.facing, 1.5, side); D.lookAt(P.x, P.y + 1.1, P.z); t.frames(4); t.eq(game.target && game.target.label, 'Enter · Spiral door', 'the prompt, ' + side + ' m off its middle'); }
+        front(P, P.facing, 5);
+        t.eq([st(P.id).k, lit()[0]].join(), '0,0', 'its lamp is dark');
+        S.collect = { ...(kept || {}), hollow: { [P.to.realm]: true } }; t.frames(3);
+        t.ok(st(P.id).k > 0 && st(P.id).k < 1, 'cleared while he looks on: it comes up'); t.frames(50, { draw: true });
+        t.eq([st(P.id).k, lit()[0]].join(), '1,1', 'and burns');
+        t.G.debug.world.rebuild({ modules: true }); t.frames(2); t.eq(st(P.id).k, 1, 'lit at once in a new world');
+        S.collect = { hollow: { other: true } }; t.frames(60); t.eq(st(P.id).k, 0, 'another Hollow\'s is not this one\'s');
+        // the niche
+        const n = W.ruins.find((r) => r.kind === 'kit_log_niche'), page = () => { const p = game.scenery.kit.get(n.id + ':cover'); return !p._inst.L.hidden[p._inst.k]; };
+        front(n, n.rot, 1.6); t.eq([st(n.id).on, page()].join(), 'false,true', 'a log waits: its page is there');
+        K.read(true); t.frames(30); t.eq([st(n.id).on, page()].join(), 'true,false', 'read: the page is gone');
+        game.kit.niche(n.id).setRead(false); t.frames(2); t.eq(page(), true, 'and back');
+        // the star door
+        const g = W.gates.find((q) => q.type === 'star_door'), feed = [], push = ui.feed.push;
+        ui.feed.push = function (m, ...r) { feed.push(String(m)); return push.call(this, m, ...r); };
+        try {
+          front(g, g.rot, 6); front(g, g.rot, 1.4);
+          t.eq([st(g.id).k, lit()[2], feed.filter((m) => /asleep/.test(m)).join()].join(), '0,0,The stars on it are asleep.', 'by day: dull, and its line');
+          front(g, g.rot, 8); feed.length = 0; D.setTime(23); front(g, g.rot, 1.4);
+          t.eq([st(g.id).k, lit()[2], feed.filter((m) => /asleep/.test(m)).length].join(), '1,1,0', 'at night they shine, and nobody says they sleep');
+        } finally { ui.feed.push = push; }
+        const box = W.colliders.find((q) => q.post === g.id); t.move(0, 1); t.frames(40); t.move(0, 0);
+        t.ok(W.colliderDist(box, t.pl.pos.x, t.pl.pos.z) > 0.25, 'and it is shut', W.colliderDist(box, t.pl.pos.x, t.pl.pos.z));
+        // through the Hollow door
+        D.setTime(12); front(P, P.facing, 1.4); D.lookAt(P.x, P.y + 1.1, P.z); t.frames(4);
+        t.press('interact');
+        for (let i = 0; i < 900 && !(game.realms.id === P.to.realm && !game.realms.busy && !game.trans); i++) { await t.wait(4); t.frames(1); }
+        t.eq(game.realms.id, P.to.realm, 'Use goes in');
+      } finally { if (kept === undefined) delete S.collect; else S.collect = kept; S.tod = tod; }
+    }],
+  ], { desc: 'Lamplighter benches, fast travel and the map card\'s tabs (S-080); home\'s benches and the kit\'s lights (S-082a); curios, keepsakes, the root-gate and the doors (S-082b)', prepare: { view: 'fp', pose: 'spawn', freeze: false } });
 
   suite('travel-layout', [
     ['hud.audit() clean and every control on the screen: the seated card, a bench chosen on This land, the sketch and the chart', async (t) => {

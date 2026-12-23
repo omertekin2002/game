@@ -34,7 +34,7 @@ import { clamp, angDiff, yawOf, dir3 } from './util.js';
 import { hudFields } from './combat.js';
 import { MOUSE_K } from './view/view.js';
 import { thornCut, GATES } from './gates.js';
-import { t as text, has as hasText } from './text/index.js';
+import { t as text, has as hasText, txt } from './text/index.js';
 import { portalState, doorPortal, doorSeen } from './portals.js';
 import { plaqueOf } from './shelves.js';
 import { has as hasAbility } from './abilities.js';
@@ -49,7 +49,7 @@ const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3
 /** signs are read (from the viewer's side) and chests opened (from Pip's side) from the front hemisphere only: a chest's
  *  lid hinges at its back, so opened from behind it swings up into the FP eye and hides the reward */
 function frontOk(c, x, z) {
-  const r = c.kind === 'sign' ? (c.o.prop ? c.o.prop.rot || 0 : c.o.rot ?? null) : c.kind === 'chest' ? c.o.chest.rot : null;
+  const r = c.kind === 'sign' ? (c.o.prop ? c.o.prop.rot || 0 : c.o.rot ?? null) : c.kind === 'chest' ? c.o.chest.rot : c.kind === 'curio' && c.o.prop === 'sign' ? c.o.rot : null;
   if (r == null) return true;
   return (x - c.px) * Math.sin(r) + (z - c.pz) * Math.cos(r) >= 0;
 }
@@ -159,7 +159,14 @@ export const TargetingMixin = {
         cand(out, sh, e.item, sh.x, sh.y + a[0], sh.z, a[1], TC[e.item + 'Range'] || 1.6, sh.x, sh.y, sh.z, 0.8);
       }
     }
-    // the landmark keepsakes not found yet (W.secrets, data.js SECRETS): read with Use, before and after the bloom
+    // S-082b: a curio (W.curios: { id, kind: 'curio', prop, verb, label, lines, x, y, z, rot }): a thing to look at or read, for its line
+    // alone. Aimed at its own height (`aim`, else its prop's), within reach of its edge
+    if (S) for (const it of this.world.curios || []) {
+      if (it.off || Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5) continue;
+      const a = A['curio:' + it.prop] || A.curio, q = it.solid && !it.solid.parts ? it.solid.r || it.solid.hz || 0 : 0;
+      cand(out, it, 'curio', it.x, it.y + (it.aim ?? a[0] * (it.s ?? 1)), it.z, a[1], TC.curioRange + q, it.x, it.y, it.z, a[2] ?? a[0] + 0.55);
+    }
+    // the keepsakes not found yet (W.secrets, data.js SECRETS and content/keepsakes.js): read with Use, before and after the bloom
     if (S) for (const it of this.world.secrets || []) {
       if (Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5 || secrets.got(S, it.id)) continue;
       const a = A.secret || [0.25, 0.5];
@@ -304,7 +311,8 @@ export const TargetingMixin = {
       t.verb = has ? VERB[t.kind] : 'Look'; t.name = LOCKS[t.kind][has ? 0 : 1];
     }
     else if (t.kind === 'plaque') { const p = plaqueOf(this.S, o.land); t.verb = p ? p.verb : 'Look'; t.name = text('ui.nook.plaque.read'); }   // 'Look · Plaque', 'Read · Plaque' (S-056b)
-    else if (t.kind === 'secret') { const s = secrets.get(o.id); t.verb = (s && s.verb) || 'Look'; t.name = (s && s.label) || 'Something'; }   // 'Look · Something glowing'
+    else if (t.kind === 'secret') { const s = secrets.get(o.id); t.verb = (s && s.verb) || 'Look'; t.name = (s && txt(s.label)) || 'Something'; }   // 'Look · Something glowing'
+    else if (t.kind === 'curio') { t.verb = o.verb || 'Look'; t.name = txt(o.label); }   // 'Look · An empty lamp-stand' (S-082b)
     else {
       t.verb = t.kind === 'pedestal' ? (progress.carried(this.S) > 0 ? 'Place' : 'Look') : VERB[t.kind] || 'Use';
       t.name = NAME[t.kind] || o.name || t.kind;

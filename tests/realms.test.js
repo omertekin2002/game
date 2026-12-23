@@ -98,6 +98,7 @@ describe('sandbox', () => {
     expect(W.portals.map((p) => [p.id, p.how, p.x, p.z, p.to, p.needs, p.back])).toEqual([
       ['sandbox:home', 'walk', 0, 8, { realm: 'home', spawn: 'tree' }, null, 'centre'],
       ['sandbox:cottage', 'use', 10, 0, { realm: 'sandbox_cottage', spawn: 'entry' }, null, 'cottage'],   // S-054
+      ['sandbox:hollow', 'use', 22.5, 11.5, { realm: 'sandbox_dungeon', spawn: 'entry' }, null, 'centre'],   // S-082b: the kit's Hollow door
     ]);
     expect(W.arenas).toEqual({});
     expect(W.chests).toEqual([]);

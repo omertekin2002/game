@@ -4,13 +4,17 @@
 // lights up. No assets.js here: the world worker loads this file through props.js.
 //  S-082a: kit_bench (with a proxy of its own, `lod`), kit_beacon, kit_jetty_lamp; inlayGeo (the bench's Spiral), panesGeo (a beacon's
 //    glass and its core), spiralCanvas (the Spiral drawn, until kit_spiral is painted in).
+//  S-082b: the ruins (kit_ruin_pillar, _arch, _lampstump, _ring), kit_log_niche with its page kit_log_page, kit_hollow_door, kit_rootgate
+//    with its plug of earth kit_rootgate_plug, gate_star_door (a stand-in until S-208 opens them). SPIRALS: where the Spiral lies on
+//    each; litGeo: what lights up on a door, a root-gate and the star door.
 // The Spiral turns clockwise from its centre as the front shows it, two and a half turns and a short tick outward.
 import * as THREE from 'three';
 import { GB } from './toon.js';
 
 const TAU = Math.PI * 2;
 export const KIT = { stone: 0xd9cdb4, stoneDark: 0xa89a80, moss: 0x7f9a5a, brass: 0xb08a45, brassDark: 0x6e5530, glass: 0x6b6478, lamp: 0xffd27a, core: 0xfff1c4, inlay: 0xc9a24a,
-  plank: 0x9b7b56, plankDark: 0x5e4a34 };
+  plank: 0x9b7b56, plankDark: 0x5e4a34,
+  bark: 0x8a5a3c, barkDark: 0x5e3c28, rootGlow: 0xffcf7a, earth: 0x7a5a3e, page: 0xefe3c8, ribbon: 0xb55d4c, candle: 0xf4e6c0, night: 0x2a3358, stars: 0xf6f3d8 };
 
 /** the bench: length, depth, seat top and height (atlas), the back slab's middle and thickness (z), the Spiral's middle (y), the
  *  round hole it is pierced through (r) and its card's half size (the outer turn lies on the stone round the hole) */
@@ -162,6 +166,266 @@ export function panesGeo(small = false) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('pane', new THREE.Float32BufferAttribute(pane, 1));
   g.setAttribute('disc', new THREE.Float32BufferAttribute(disc, 1));
+  g.computeBoundingSphere();
+  return g;
+}
+
+// ---------------------------------------------------------------- S-082b: ruins, the log niche, the doors
+/** the snapped pillar's model height: a record's `h` (1.2, 2.2 or 3.2 m) stretches it, so it stays 0.7 m across */
+export const PILLAR_H = 2.2;
+/** the log niche: its size, and where its page lies (y) and its Spiral is carved (m, S-075a's letters read them too) */
+export const LOG_NICHE = { w: 0.45, h: 0.6, d: 0.35, page: 0.137, spiral: [0, 0.505, 0.192] };
+/** the Hollow door: the round door's radius, its frame's, the middle of both (y), the door's face and the lamp's glass */
+export const HOLLOW_DOOR = { r: 1, frame: 1.3, y: 1.3, face: 0.08, lamp: [0, 2.79, 0.16] };
+/** the root-gate, its long axis along z: the door's half width, half height, middle and face (it looks along +z, away from home) */
+export const ROOT_DOOR = { hx: 0.7, hy: 1.1, y: 1.14, face: 5.86 };
+/** the star door: width, height, depth */
+export const STAR_DOOR = { w: 2, h: 2.8, d: 0.34 };
+/** the Spiral on each piece: [x, y, z] of its middle, half its size, and `flat` where it lies on the ground */
+export const SPIRALS = {
+  kit_ruin_pillar: { at: [0, 1, 0.326], r: 0.155 },          // (at 1 m on every pillar, whatever its height)
+  kit_ruin_ring: { at: [0, 0.112, 0], r: 0.92, flat: true },
+  kit_log_niche: { at: LOG_NICHE.spiral, r: 0.062 },
+  kit_hollow_door: { at: [0, HOLLOW_DOOR.y, HOLLOW_DOOR.face + 0.012], r: 0.93, far: true },
+  kit_rootgate: { at: [0, 1.52, ROOT_DOOR.face + 0.03], r: 0.42, far: true },
+};
+const mix = (a, b, k) => _a.setHex(a).lerp(_b.setHex(b), Math.min(1, Math.max(0, k))).getHex();
+/** a patch of moss, flat on what is under it (18 triangles) */
+const moss = (b, x, y, z, r, o = {}) => b.sphere(r, KIT.moss, { x, y, z, sy: 0.36, ws: 6, hs: 2, t1: Math.PI / 2, outline: false, ...o });
+/** triangles from flat lists of corners */
+function soup(P) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** a fluted limestone pillar, snapped (≤ 260 triangles). Its front is a flat strip for the Spiral: any height keeps that whole */
+export function kitRuinPillar() {
+  const b = new GB(), front = 0.165, z = 0.322, n = 17, a0 = Math.atan2(front, z), ring = [];
+  // the strip's two edges, then eight flutes round the back: ridge, groove, ridge
+  for (let i = 0; i < n; i++) { const a = a0 + (i / (n - 1)) * (TAU - 2 * a0), r = i === 0 || i === n - 1 ? Math.hypot(front, z) : i % 2 ? 0.285 : 0.355; ring.push([Math.sin(a) * r, Math.cos(a) * r]); }
+  const P = [], at = (i, y, k) => { const [x, q] = ring[(i + n) % n]; return [x * k, y, i % n === 0 || (i + 1) % n === 0 ? q : q * k]; };
+  const brk = (i) => { const [x, q] = ring[(i + n) % n]; return PILLAR_H - 0.03 - 0.36 * (z - q) / 0.65 - 0.07 * Math.abs(Math.sin(i * 2.4)) * (q < 0.25 ? 1 : 0) + x * 0.06; };   // snapped: highest over the Spiral
+  const rows = [[() => 0.1, 1.02], [() => 1.3, 0.98], [() => 1.33, 0.88], [() => 1.36, 0.98], [brk, 0.96]];   // (two drums, the joint between them)
+  for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < n; i++) {
+    const A = at(i, rows[j][0](i), rows[j][1]), B = at(i + 1, rows[j][0](i + 1), rows[j][1]), C = at(i + 1, rows[j + 1][0](i + 1), rows[j + 1][1]), D = at(i, rows[j + 1][0](i), rows[j + 1][1]);
+    P.push(...A, ...B, ...C, ...A, ...C, ...D);
+  }
+  for (let i = 0; i < n; i++) P.push(...at(i, brk(i), 0.96), ...at(i + 1, brk(i + 1), 0.96), 0.04, PILLAR_H - 0.33, -0.05);
+  b.add(soup(P), 0, { colorFn: (x, y, q, nx, ny) => (ny > 0.35 ? mix(KIT.stone, KIT.stoneDark, 0.35) : mix(stone(x, y, q, nx, ny), KIT.stoneDark, Math.hypot(x, q) < 0.3 ? 0.85 : 0)) });
+  b.cyl(0.4, 0.45, 0.42, 0, { y: -0.07, seg: 8, ry: Math.PI / 8, colorFn: stone });
+  moss(b, -0.27, 0.13, 0.2, 0.15); moss(b, 0.2, PILLAR_H - 0.33, -0.16, 0.13);
+  return b.build();
+}
+/** half of a small arch: a post 2.8 m high and the stub of its curve (≤ 320); 2.2 m wide, the post at x = ARCH_POST */
+export const ARCH_POST = -0.82;
+export function kitRuinArch() {
+  const b = new GB(), s = new THREE.Shape(), c = [1.02, 0.86], ri = 1.56, ro = 1.93, arc = (r, a) => [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r];
+  const pts = [[-1.1, -0.3], [-0.54, -0.3], [-0.54, 0.86]];
+  for (let i = 1; i <= 7; i++) pts.push(arc(ri, Math.PI - (i / 7) * 1.62));                              // its underside, out to where it broke off
+  pts.push([1.02, 2.54], [0.94, 2.64]);
+  for (let i = 0; i <= 5; i++) pts.push(arc(ro, 1.53 + (i / 5) * (Math.PI - 0.65 - 1.53)));             // and its back, home to the post
+  pts.push([-0.55, 2.7], [-0.68, 2.8], [-0.93, 2.75], [-1.1, 2.58]);
+  pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
+  b.add(new THREE.ExtrudeGeometry(s, { depth: 0.46, bevelEnabled: false }).translate(0, 0, -0.23), 0, { colorFn: stone });
+  b.add(chamfer(0.74, 0.5, 0.64, 0.05), 0, { x: ARCH_POST, y: 0.0, colorFn: stone });
+  b.add(chamfer(0.66, 0.13, 0.56, 0.03), 0, { x: ARCH_POST, y: 0.86, colorFn: stone });
+  // the joints between its stones
+  const joint = (x, y, w, rz = 0) => b.box(w, 0.022, 0.468, KIT.stoneDark, { x, y, rz, outline: false });
+  for (const y of [1.36, 2.12]) joint(ARCH_POST, y, 0.566);
+  for (const a of [2.15, 1.82]) { const [x, y] = arc((ri + ro) / 2, a); joint(x, y, 0.372, a); }
+  moss(b, -0.8, 2.75, 0, 0.17); moss(b, 0.42, 2.66, 0.05, 0.15); moss(b, -0.55, 0.23, 0.24, 0.13);
+  return b.build();
+}
+/** a waist-high square lamp-stand, its brass hook bent over and empty (≤ 180) */
+export function kitRuinLampstump() {
+  const b = new GB(), o = { colorFn: stone };
+  b.add(chamfer(0.52, 0.42, 0.52, 0.04), 0, { ...o, y: -0.03 });
+  b.cyl(0.235, 0.275, 0.5, 0, { ...o, y: 0.42, seg: 4, ry: Math.PI / 4, open: true });
+  b.add(chamfer(0.46, 0.13, 0.46, 0.03), 0, { ...o, y: 0.73 });
+  b.tube([[0.02, 0.76, -0.1], [0.02, 0.95, -0.1], [0.02, 1.07, -0.02], [0.02, 1.05, 0.13], [0.02, 0.93, 0.19], [0.02, 0.86, 0.15]], 0.026, KIT.brassDark, { tseg: 8, rs: 3 });
+  moss(b, -0.17, 0.17, 0.17, 0.12);
+  return b.build();
+}
+/** an old beacon's base: eight kerb stones that have leaned over, round a cracked slab (≤ 400). Pip walks over it */
+export function kitRuinRing() {
+  const b = new GB();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU + 0.2, k = Math.sin(i * 4.7), h = 0.4 + 0.05 * k;
+    b.cyl(0.2, 0.245, h, 0, { x: Math.sin(a) * 1.5, z: Math.cos(a) * 1.5, y: h / 2 - 0.21, seg: 4, sx: 1.75, ry: a, rx: 0.2 * k, rz: 0.12 * Math.cos(i * 2.9), order: 'YXZ', colorFn: stone });
+  }
+  // the slab in three: a crack from its edge to the middle and on, both ways
+  const R = 1.18, cut = [0.5, 2.75, 4.5], e = [0.05, -0.04];
+  cut.forEach((a, i) => {
+    const s = new THREE.Shape(), z = cut[(i + 1) % 3] + (i === 2 ? TAU : 0), g = 0.022;
+    s.moveTo(e[0] + Math.cos((a + z) / 2) * 0.03, e[1] + Math.sin((a + z) / 2) * 0.03);
+    for (let k = 0; k <= 6; k++) { const q = a + g + (k / 6) * (z - a - 2 * g); s.lineTo(Math.cos(q) * R, Math.sin(q) * R); }
+    b.add(new THREE.ExtrudeGeometry(s, { depth: 0.36, bevelEnabled: false }).rotateX(-Math.PI / 2), 0, { y: -0.26 + [0, 0.006, -0.012][i], colorFn: (x, y, w, nx, ny) => (ny > 0.5 ? mix(KIT.stone, KIT.stoneDark, 0.18) : KIT.stoneDark) });
+  });
+  b.add(new THREE.RingGeometry(1.0, 1.05, 24).rotateX(-Math.PI / 2), KIT.stoneDark, { y: 0.108, outline: false });
+  for (const [a, r, q] of [[0.4, 1.32, 0.17], [2.4, 1.3, 0.14], [4.4, 1.36, 0.18]]) moss(b, Math.sin(a) * r, 0.02, Math.cos(a) * r, q);
+  return b.build();
+}
+
+/** a Lamp Log's niche (≤ 200 with its page): its foot at the origin, its back to the wall, open toward +z → { niche, page }: the
+ *  page goes once it is read */
+export function kitLogNiche() {
+  const N = LOG_NICHE, b = new GB(), p = new GB(), w = N.w / 2, y0 = N.h - w, s = new THREE.Shape(), hole = new THREE.Path(), back = new THREE.Shape();
+  const arch = (q, r, lo) => { q.moveTo(-r, lo); q.lineTo(r, lo); q.lineTo(r, y0); for (let i = 1; i <= 6; i++) q.lineTo(Math.cos((i / 6) * Math.PI) * r, y0 + Math.sin((i / 6) * Math.PI) * r); };
+  arch(s, w, 0); arch(hole, w - 0.075, 0.09); arch(back, w - 0.075, 0.09);
+  s.holes.push(hole);
+  b.add(new THREE.ExtrudeGeometry(s, { depth: N.d, bevelEnabled: false }).translate(0, 0, -N.d / 2), 0, { colorFn: (x, y, z, nx, ny, nz) => (nz > 0.5 ? KIT.stone : mix(KIT.stoneDark, KIT.stone, 0.4 + 0.5 * ny)) });
+  b.add(new THREE.ShapeGeometry(back).translate(0, 0, -N.d / 2 + 0.03), mix(KIT.stoneDark, KIT.glass, 0.45), { outline: false });
+  b.box(0.15, 0.15, 0.06, mix(KIT.stoneDark, KIT.barkDark, 0.3), { y: N.spiral[1], z: N.d / 2 - 0.018 });   // (darker, so that the light in its Spiral shows)
+  b.cyl(0.026, 0.032, 0.075, KIT.candle, { x: 0.085, y: 0.127, z: 0.03, seg: 5, outline: false });
+  p.cyl(0.038, 0.038, 0.2, KIT.page, { x: -0.03, y: N.page, z: 0.05, rz: Math.PI / 2, ry: 0.22, seg: 7 });
+  p.cyl(0.041, 0.041, 0.028, KIT.ribbon, { x: -0.03, y: N.page, z: 0.05, rz: Math.PI / 2, ry: 0.22, seg: 7, open: true, outline: false });
+  return { niche: b.build(), page: p.build() };
+}
+
+/** a Hollow's round stone door in its frame, a brass moth to knock with and a small lamp over it (≤ 500, a proxy ≤ 120) */
+export function kitHollowDoor() {
+  const b = new GB(), q = new GB(), D = HOLLOW_DOOR, y = D.y;
+  const blocks = (n) => (x, h, z, nx, ny) => mix(stone(x, h, z, nx, ny), KIT.stoneDark, 0.32 * (0.5 + 0.5 * Math.sin(Math.round((Math.atan2(x, h - y) / TAU) * n) * 2.7)));
+  const frame = (seg) => { const s = new THREE.Shape(), h = new THREE.Path(); s.absarc(0, 0, D.frame, 0, TAU, false); h.absarc(0, 0, D.r + 0.01, 0, TAU, true); s.holes.push(h); return new THREE.ExtrudeGeometry(s, { depth: 0.44, bevelEnabled: false, curveSegments: seg }).translate(0, y, -0.24); };
+  b.add(frame(11), 0, { colorFn: blocks(9) });   // (22 steps: three doubles an arc's)
+  for (let i = 0; i < 11; i++) { const a = (i / 11) * TAU + 0.143; b.add(new THREE.PlaneGeometry(D.frame - D.r - 0.03, 0.024), KIT.stoneDark, { x: Math.cos(a) * 1.15, y: y + Math.sin(a) * 1.15, z: 0.205, rz: a, outline: false }); }   // the joints
+  const face = (g) => { for (const [z, ry, seg] of [[D.face, 0, 18], [-0.16, Math.PI, 10]]) g.add(new THREE.CircleGeometry(D.r + 0.02, seg), 0, { y, z, ry, colorFn: (x, h) => mix(KIT.stone, KIT.stoneDark, 0.1 + 0.25 * Math.hypot(x, h - y)) }); };
+  face(b);
+  b.add(new THREE.RingGeometry(D.r - 0.045, D.r, 18), KIT.stoneDark, { y, z: D.face + 0.006, outline: false });
+  b.box(2.1, 0.5, 0.66, 0, { y: 0, colorFn: stone });
+  // the moth: two wings folded over its body, the ring it holds
+  for (const s of [-1, 1]) {
+    const w = new THREE.Shape();
+    [[0.015, 0.09], [0.17, 0.13], [0.19, 0.03], [0.12, -0.03], [0.13, -0.12], [0.02, -0.07]].forEach(([x, h], i) => (i ? w.lineTo(x, h) : w.moveTo(x, h)));
+    b.add(new THREE.ShapeGeometry(w), KIT.brass, { x: s * 0.012, y: 0.7, z: D.face + 0.05, sx: s, ry: s * 0.25, outline: false });
+    if (s < 0) { const g = b.parts.at(-1), p = g.attributes.position, nr = g.attributes.normal; for (let i = 0; i < p.count; i += 3) for (const at of [p, nr, g.attributes.color]) { const t = [at.getX(i), at.getY(i), at.getZ(i)]; at.setXYZ(i, at.getX(i + 1), at.getY(i + 1), at.getZ(i + 1)); at.setXYZ(i + 1, ...t); } for (let i = 0; i < nr.count; i++) nr.setXYZ(i, 0, 0, 1); }   // (mirrored: its front is its front again)
+  }
+  b.cyl(0.03, 0.02, 0.2, KIT.brassDark, { y: 0.7, z: D.face + 0.06, seg: 5, outline: false });
+  b.torus(0.075, 0.016, KIT.brass, { y: 0.55, z: D.face + 0.06, rs: 3, ts: 8, outline: false });
+  // its lamp: a bracket on the frame, the glass, a cap
+  const [lx, ly, lz] = D.lamp;
+  b.box(0.1, 0.1, 0.34, KIT.brassDark, { x: lx, y: 2.6, z: 0.04 });
+  b.ico(0.085, KIT.glass, { x: lx, y: ly, z: lz, detail: 0, outline: false });
+  b.cyl(0.075, 0.095, 0.07, KIT.brassDark, { x: lx, y: ly - 0.12, z: lz, seg: 6 });
+  b.cone(0.135, 0.12, KIT.brass, { x: lx, y: ly + 0.13, z: lz, seg: 6 });
+  moss(b, -0.86, 0.24, 0.24, 0.15); moss(b, 0.55, 2.47, 0.02, 0.17);
+  q.cyl(D.frame, D.frame, 0.42, 0, { y, z: -0.02, rx: Math.PI / 2, seg: 14, colorFn: stone });
+  q.add(new THREE.RingGeometry(D.r - 0.03, D.r + 0.03, 14), KIT.stoneDark, { y, z: 0.2, outline: false });
+  q.box(0.17, 0.32, 0.17, KIT.brass, { x: lx, y: ly, z: lz });
+  const P = q.build();
+  return { ...b.build(), lod: { geo: P.geo, hull: P.ol, band: [40, 50], ink: [50, 60] } };
+}
+
+/** a root along `pts` ([x, y, z, radius]): `seg` steps, `sides` round, a little knotted. out: three points under it a step, for its glow */
+function rootTube(pts, seg, sides, knots = 0.07, out = null) {
+  const c = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z))), P = [], rows = [], n = pts.length - 1, side = new THREE.Vector3(1, 0, 0), up = new THREE.Vector3(), t = new THREE.Vector3(), o = new THREE.Vector3();
+  for (let j = 0; j <= seg; j++) {
+    const k = j / seg, i = Math.min(n - 1, Math.floor(k * n)), f = k * n - i, r = pts[i][3] + (pts[i + 1][3] - pts[i][3]) * f * f * (3 - 2 * f);
+    c.getPoint(k, o); c.getTangent(k, t);
+    side.addScaledVector(t, -side.dot(t)).normalize(); up.crossVectors(side, t).normalize();   // (carried along, so it never flips)
+    const row = [];
+    for (let s = 0; s < sides; s++) {
+      const a = (s / sides) * TAU, q = r * (1 + knots * Math.sin(j * 1.9 + s * 2.6) + knots * 0.6 * Math.cos(s * 3.1));
+      row.push([o.x + (side.x * Math.sin(a) + up.x * Math.cos(a)) * q, o.y + (side.y * Math.sin(a) + up.y * Math.cos(a)) * q, o.z + (side.z * Math.sin(a) + up.z * Math.cos(a)) * q]);
+    }
+    rows.push(row);
+    if (out) { const d = up.y > 0 ? -1 : 1, q = r * (1 + knots * 1.6) + 0.012; for (const w of [-0.6, 0, 0.6]) { const u = Math.cos(w) * d * q, v = Math.sin(w) * q; out.push([o.x + up.x * u + side.x * v, o.y + up.y * u + side.y * v, o.z + up.z * u + side.z * v]); } }
+  }
+  for (let j = 0; j < seg; j++) for (let s = 0; s < sides; s++) { const s2 = (s + 1) % sides, A = rows[j][s], B = rows[j][s2], C = rows[j + 1][s2], D = rows[j + 1][s]; P.push(...A, ...B, ...C, ...A, ...C, ...D); }
+  return soup(P);
+}
+/** the great root's line: out of the ground at the home end (-z), up over 2.8 m, down into the knot with the door (+z) */
+const ROOT = [[0, -1.0, -5.55, 0.86], [0, 0.35, -5.2, 0.8], [0.05, 1.5, -4.35, 0.72], [0.1, 2.02, -3.0, 0.68], [0.05, 2.08, -0.9, 0.69], [-0.05, 2.08, 1.3, 0.7], [-0.03, 1.95, 3.0, 0.74], [0, 1.5, 4.1, 0.86], [0, 0.7, 4.6, 0.92], [0, -0.5, 4.75, 0.88]];
+const bark = (x, y, z, nx, ny) => mix(KIT.barkDark, KIT.bark, 0.55 + 0.35 * ny + 0.3 * Math.sin(x * 9 + z * 2.3 + y * 7) + 0.18 * Math.min(1, y));
+/** the root-gate's root and door (≤ 1,400 with its plug, a proxy ≤ 180): 12 m long, 2.8 m high, the arch free to walk under */
+export function kitRootgate() {
+  const b = new GB(), q = new GB(), D = ROOT_DOOR, o = { colorFn: bark };
+  b.add(rootTube(ROOT, 20, 9), 0, o);
+  // the knot it dives into, flat in front where the door is
+  const knot = new THREE.SphereGeometry(1, 12, 7), p = knot.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.06 * Math.sin(x * 7 + y * 5) * Math.cos(z * 6); p.setXYZ(i, x * 1.16 * k, 1.12 + y * 1.6 * k, Math.min(D.face - 0.03, 4.95 + z * 1.12 * k)); }
+  knot.computeVertexNormals();
+  b.add(knot, 0, o);
+  // roots of its own, down into the grass on both sides
+  for (const r of [[[0.5, 2.5, 4.3, 0.2], [1.05, 1.9, 4.7, 0.24], [1.3, 0.7, 4.9, 0.21], [1.62, -0.25, 5.15, 0.16]], [[-0.4, 2.55, 4.4, 0.2], [-1.0, 1.7, 5.0, 0.25], [-1.12, 0.6, 5.45, 0.2], [-1.4, -0.25, 5.9, 0.15]],
+    [[0.35, 1.7, -4.2, 0.2], [0.75, 0.9, -4.75, 0.22], [0.9, 0.1, -4.9, 0.17], [1.1, -0.3, -4.95, 0.12]], [[-0.45, 2.15, -3.1, 0.16], [-0.6, 2.5, -1.4, 0.2], [-0.2, 2.72, 0.5, 0.18], [0.45, 2.5, 2.4, 0.14]]]) b.add(rootTube(r, 6, 5, 0.05), 0, o);
+  // the door: an oval lip of roots, bark boards, the grooves between them
+  b.add(new THREE.TorusGeometry(1, 0.13, 5, 16), 0, { y: D.y, z: D.face, sx: D.hx + 0.1, sy: D.hy + 0.1, sz: 1, ...o });
+  b.add(new THREE.CircleGeometry(1, 16), 0, { y: D.y, z: D.face + 0.015, sx: D.hx + 0.04, sy: D.hy + 0.04, colorFn: (x) => mix(KIT.bark, KIT.barkDark, 0.15 + 0.3 * Math.abs(Math.sin(x * 9))) });
+  for (const x of [-0.42, -0.14, 0.14, 0.42]) b.add(new THREE.PlaneGeometry(0.022, 2 * D.hy * Math.sqrt(1 - (x / D.hx) ** 2) - 0.06), KIT.barkDark, { x, y: D.y, z: D.face + 0.022, outline: false });
+  for (const [x, y, z, r] of [[0.1, 2.72, 0.2, 0.42], [0.2, 2.62, -2.9, 0.34], [-0.35, 2.62, 4.6, 0.36], [0.62, 1.05, -5.05, 0.26]]) moss(b, x, y, z, r, { sy: 0.24 });
+  q.add(rootTube(ROOT, 9, 5, 0.03), 0, o);
+  q.add(new THREE.SphereGeometry(1, 7, 4), 0, { y: 1.12, z: 4.85, sx: 1.2, sy: 1.6, sz: 1.02, ...o });
+  q.add(new THREE.CircleGeometry(1, 10), 0, { y: D.y, z: D.face + 0.015, sx: D.hx + 0.1, sy: D.hy + 0.1, colorFn: () => mix(KIT.bark, KIT.barkDark, 0.4) });
+  const Q = q.build();
+  return { ...b.build(), lod: { geo: Q.geo, hull: Q.ol, band: [44, 54], ink: [60, 75] } };
+}
+/** what seals it: earth packed against the door, with stones in it; the Spiral looks out over the top */
+export function kitRootgatePlug() {
+  const b = new GB(), D = ROOT_DOOR, heap = new THREE.SphereGeometry(1, 10, 4, 0, TAU, 0, Math.PI / 2), p = heap.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); p.setXYZ(i, x * 1.0, y * (1.02 + 0.1 * Math.sin(x * 5 + 1)) - 0.12, z * 0.62); }
+  heap.computeVertexNormals();
+  b.add(heap, 0, { z: D.face + 0.05, colorFn: (x, y, z, nx, ny) => mix(KIT.earth, KIT.barkDark, 0.35 - 0.4 * ny + 0.25 * Math.sin(x * 11 + y * 13)) });
+  for (const [x, y, z, r] of [[-0.42, 0.42, 0.42, 0.15], [0.3, 0.62, 0.36, 0.12], [0.55, 0.2, 0.42, 0.17], [-0.1, 0.24, 0.58, 0.13], [-0.68, 0.12, 0.3, 0.12], [0.06, 0.78, 0.2, 0.09]]) b.ico(r, KIT.stoneDark, { x, y, z: D.face + z, detail: 0, sy: 0.8, ry: x * 9 });
+  return b.build();
+}
+
+/** the moon and the seven stars of the star door, flat, at z: [geometry, phase (0: the moon)] */
+function skyMarks(z) {
+  const out = [], m = new THREE.Shape();
+  m.absarc(0, 0, 0.36, 0.95, TAU - 0.95 + 0.0, false); m.absarc(0.2, 0, 0.292, TAU - 1.62, 1.62, true);
+  out.push([new THREE.ShapeGeometry(m, 7).rotateZ(0.5).translate(-0.05, 1.98, z), 0]);
+  [[0.55, 2.4, 0.13], [-0.6, 2.42, 0.1], [0.62, 1.62, 0.11], [-0.62, 1.42, 0.12], [0.2, 1.16, 0.1], [-0.3, 0.82, 0.13], [0.52, 0.62, 0.1]].forEach(([x, y, r], i) => {
+    const s = new THREE.Shape();
+    for (let k = 0; k < 10; k++) { const a = Math.PI / 2 + (k / 10) * TAU, q = k % 2 ? r * 0.45 : r; if (k) s.lineTo(Math.cos(a) * q, Math.sin(a) * q); else s.moveTo(Math.cos(a) * q, Math.sin(a) * q); }
+    out.push([new THREE.ShapeGeometry(s).translate(x, y, z), (i + 1) / 8]);
+  });
+  return out;
+}
+/** the star door, shut (S-208 opens it): dark stone, a crescent moon and seven stars, dull until night (≤ 400, a proxy ≤ 180) */
+export function gateStarDoor() {
+  const b = new GB(), q = new GB(), S = STAR_DOOR, dull = mix(KIT.night, KIT.stars, 0.6);
+  const slate = (x, y, z, nx, ny) => mix(KIT.night, 0x7382b8, 0.34 + 0.3 * ny + 0.22 * Math.min(1, Math.max(0, y) / S.h));   // (it mostly stands in its own shade)
+  b.add(chamfer(S.w, S.h + 0.3, S.d, 0.06), 0, { y: S.h / 2 - 0.15, colorFn: slate });
+  const f = S.d / 2, edge = mix(KIT.night, 0x7382b8, 0.95);
+  for (const [w, h, x, y] of [[S.w - 0.16, 0.09, 0, S.h - 0.15], [S.w - 0.16, 0.09, 0, 0.2], [0.09, S.h - 0.44, 0.875, S.h / 2 + 0.025], [0.09, S.h - 0.44, -0.875, S.h / 2 + 0.025]]) b.box(w, h, 0.05, edge, { x, y, z: f + 0.01, outline: false });
+  for (const [g] of skyMarks(f + 0.012)) b.add(g, dull, { outline: false });
+  q.box(S.w, S.h + 0.3, S.d, 0, { y: S.h / 2 - 0.15, colorFn: slate });
+  skyMarks(f + 0.012).forEach(([g], i) => { if (!i) q.add(g, dull, { outline: false }); else { g.computeBoundingSphere(); const c = g.boundingSphere.center; q.add(new THREE.CircleGeometry(0.1, 4), dull, { x: c.x, y: c.y, z: c.z, outline: false }); g.dispose(); } });
+  const Q = q.build();
+  return { ...b.build(), lod: { geo: Q.geo, hull: Q.ol, band: [40, 50], ink: [50, 60] } };
+}
+
+/** what shines on a piece while it is lit, over the piece itself: kit_hollow_door its lamp's glass, kit_rootgate the light through
+ *  the seams of its door and along the root's underside, gate_star_door its moon and stars. Attributes `color` (rgb, strength), and
+ *  `phase` (> 0: twinkles) */
+export function litGeo(kind) {
+  const pos = [], col = [], ph = [];
+  const push = (g, colorAt, phase = 0, alpha = () => 1) => {
+    const q = g.index ? g.toNonIndexed() : g, p = q.attributes.position;
+    for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); _a.setHex(colorAt(p.getX(i), p.getY(i), p.getZ(i), i)); col.push(_a.r, _a.g, _a.b, alpha(i)); ph.push(phase); }
+    if (q !== g) q.dispose();
+    g.dispose();
+  };
+  if (kind === 'kit_hollow_door') push(new THREE.IcosahedronGeometry(0.094, 0).translate(...HOLLOW_DOOR.lamp), (x, y) => mix(KIT.lamp, KIT.core, 0.5 + (y - HOLLOW_DOOR.lamp[1]) * 6));
+  else if (kind === 'gate_star_door') for (const [g, phase] of skyMarks(STAR_DOOR.d / 2 + 0.022)) push(g, () => KIT.stars, phase);
+  else if (kind === 'kit_rootgate') {
+    const D = ROOT_DOOR, under = [], P = [];
+    const amber = () => KIT.rootGlow, z = D.face + 0.028, hy = (x) => 2 * D.hy * Math.sqrt(1 - (x / D.hx) ** 2);
+    push(new THREE.CircleGeometry(1, 16).scale(D.hx + 0.03, D.hy + 0.03, 1).translate(0, D.y, z - 0.004), amber, 0, () => 0.34);   // faintly through the bark
+    push(new THREE.RingGeometry(0.93, 1.0, 16).scale(D.hx + 0.03, D.hy + 0.03, 1).translate(0, D.y, z), () => mix(KIT.rootGlow, KIT.core, 0.35));
+    for (const x of [-0.42, -0.14, 0.14, 0.42]) push(new THREE.PlaneGeometry(0.034, hy(x) - 0.06).translate(x, D.y, z), () => mix(KIT.rootGlow, KIT.core, 0.35));
+    rootTube(ROOT, 20, 9, 0.07, under).dispose();
+    const side = [];
+    for (let i = 9; i + 5 < under.length - 9; i += 3) for (const k of [0, 1]) { P.push(...under[i + k], ...under[i + k + 1], ...under[i + k + 4], ...under[i + k], ...under[i + k + 4], ...under[i + k + 3]); side.push(k, 1 - k, 1 - k, k, 1 - k, k); }
+    push(soup(P), amber, 0, (i) => 0.85 * side[i]);   // (bright in the middle, gone at its edges)
+  } else return null;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  g.setAttribute('phase', new THREE.Float32BufferAttribute(ph, 1));
   g.computeBoundingSphere();
   return g;
 }

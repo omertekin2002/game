@@ -32,6 +32,8 @@ import { propModel, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridge
 import { hash2, Ease } from './util.js';
 import { G } from './core.js';
 import { GATES } from './gates.js';
+import { solidShapesOf } from './world-post.js';
+import { PILLAR_H } from './props-kit.js';
 import { perf as TP, world as TW } from './tune.js';
 import { treeProxy } from './grove.js';
 import { proxyGeometry } from './perf/lod.js';
@@ -322,8 +324,8 @@ export class Scenery {
     this.buildInstanced(W.props.filter((p) => !p.removed && PROP_KIND[p.type]));
     // S-011: the fairy rings' glowshrooms (W.reasons home:reason-rings) have their own mesh (buildRings); W.deco is unchanged
     const ringIds = new Set(this.ringIds());
-    // (no tuft comes up through a bench or a beacon's plinth)
-    const stones = [...(W.waystones || []), ...(W.beacons || [])].filter((b) => b.solid).map((b) => ({ x: b.x, z: b.z, r: Math.hypot(b.solid.r || b.solid.hx, b.solid.hz || 0) + 0.12 }));
+    // (no tuft comes up through a bench, a beacon's plinth or anything else of the kit that stands on the ground)
+    const stones = ['waystones', 'beacons', 'ruins', 'curios', 'rootGates', 'portals', 'gates'].flatMap((k) => (W[k] || []).flatMap(solidShapesOf)).filter((c) => !c.s.over).map((c) => ({ x: c.x, z: c.z, r: c.r + 0.12 }));
     this.buildInstanced(W.deco.filter((d, i) => !ringIds.has(i) && !W.village?.paved(d.x, d.z, 0.12) && !stones.some((q) => (d.x - q.x) ** 2 + (d.z - q.z) ** 2 < q.r * q.r)));
     this.buildKit();
     this.buildBuildings();
@@ -351,13 +353,22 @@ export class Scenery {
     if (this.greatTree) { moving.add(this.greatTree.group); if (this.greatTree.glb) { moving.add(this.greatTree.glb.a); moving.add(this.greatTree.glb.b); } }
     freeze(this.root, moving);
   }
-  /** S-082a: the Lamplighter kit (js/props-kit.js) as prop types like any other: the benches of W.waystones, the beacons and
-   *  jetty lamps of W.beacons. They are lists of their own, not W.props, which the prints freeze. What lights up on them is
-   *  js/kit-mod.js's */
+  /** S-082a, S-082b: the Lamplighter kit (js/props-kit.js) as prop types like any other: the benches of W.waystones, the beacons and
+   *  jetty lamps of W.beacons, the ruins of W.ruins, a curio's own prop (W.curios), the root-gates of W.rootGates and what seals
+   *  them, a portal's `piece` (a Hollow door), the star doors of W.gates. They are lists of their own, not W.props, which the
+   *  prints freeze (a recipe may also just addProp a ruin). What lights up on them, and the covers (`<id>:cover`: a root-gate's
+   *  earth, a log's page), are js/kit-mod.js's */
   buildKit() {
-    const W = this.W, item = (type, b, rot, s = 1) => { const p = { type, x: b.x, y: b.y, z: b.z, rot, s }; this.kit.set(b.id, p); return p; };
-    this.buildInstanced([...(W.waystones || []).map((b) => item('kit_bench', b, b.facing)),
-      ...(W.beacons || []).map((b) => item(b.kind === 'lamp' ? 'kit_jetty_lamp' : 'kit_beacon', b, b.rot, b.s))]);
+    const W = this.W, out = [], item = (type, b, rot, s = 1, key = b.id, more = null) => { const p = { type, x: b.x, y: b.y, z: b.z, rot, s, ...more }; this.kit.set(key, p); out.push(p); };
+    for (const b of W.waystones || []) item('kit_bench', b, b.facing);
+    for (const b of W.beacons || []) item(b.kind === 'lamp' ? 'kit_jetty_lamp' : 'kit_beacon', b, b.rot, b.s);
+    for (const b of [...(W.ruins || []), ...(W.curios || [])]) { const type = b.prop ?? b.kind; if (type !== 'curio') item(type, b, b.rot, b.s, b.id, b.h ? { stretch: b.h / PILLAR_H } : null); }
+    for (const b of W.rootGates || []) item('kit_rootgate', b, b.rot, b.s);
+    for (const b of W.portals || []) if (b.piece) item(b.piece, b, b.facing);
+    for (const b of W.gates || []) if (b.type === 'star_door') item('gate_star_door', b, b.rot);
+    for (const b of W.ruins || []) if (b.kind === 'kit_log_niche') item('kit_log_page', b, b.rot, b.s, b.id + ':cover');
+    for (const b of W.rootGates || []) item('kit_rootgate_plug', b, b.rot, b.s, b.id + ':cover');
+    this.buildInstanced(out);
   }
   /** the W.deco indices of the three fairy rings' glowshrooms (W.reasons home:reason-rings, S-004), flat */
   ringIds() {

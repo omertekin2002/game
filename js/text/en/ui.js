@@ -98,6 +98,14 @@ export default {
   'ui.chart.here': '{name} · Pip is here',
   'ui.chart.fog': 'Nell won\'t risk the fog yet.',
   'ui.chart.fog.reef': 'Past the reef? Not without a good light, Pip.',
+  // S-082b: the sandbox's test curio and test keepsake (js/realms/recipes/sandbox.js, js/content/keepsakes.js; a debug realm)
+  'ui.sandbox.curio.label': 'An empty lamp-stand',
+  'ui.sandbox.curio.1': 'A lamp-stand with nothing on its hook. This one was only ever put here to be looked at.',
+  'ui.sandbox.curio.2': 'It seems pleased that somebody did.',
+  'ui.sandbox.keep.name': 'Practice pouch',
+  'ui.sandbox.keep.label': 'Something tucked away',
+  'ui.sandbox.keep.1': 'A little pouch, tucked behind the pillar. The label says: "For practice."',
+  'ui.sandbox.keep.2': 'Inside is a note: "Well done. Now go and find a real one."',
   // S-080: the Lamplighter benches and fast travel (js/travel.js, js/travel-mod.js, js/hud/bench-card.js)
   'ui.travel.found': 'Bench found: {name}',
   'ui.travel.rested': 'Full hearts, and all saved.',

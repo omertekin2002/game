@@ -100,7 +100,7 @@ export default {
       const met = g.gateNeedMet(gate);
       // the `no` line, once per approach
       if (edge > SAY_R + 2) st.said = false;
-      else if (play && !met && T.no && T.by !== 'sword' && !st.said && edge <= SAY_R) { st.said = true; g.ui.feed.push(txt(T.no), { kind: 'note', key: 'gate:' + gate.id }); }
+      else if (play && !met && T.no && T.by !== 'sword' && !(T.noBy === 'day' && night) && !st.said && edge <= SAY_R) { st.said = true; g.ui.feed.push(txt(T.no), { kind: 'note', key: 'gate:' + gate.id }); }
       // the first-person cue, once per approach
       const c = T.cue;
       if (c && !c.every) {

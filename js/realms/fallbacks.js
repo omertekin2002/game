@@ -198,6 +198,16 @@ export const FALLBACKS = {
   'models.kit_bench': MESH,                       // S-082a, the Lamplighter kit (js/props-kit.js)
   'models.kit_beacon': MESH,
   'models.kit_jetty_lamp': MESH,
+  'models.kit_ruin_pillar': MESH,                 // S-082b
+  'models.kit_ruin_arch': MESH,
+  'models.kit_ruin_lampstump': MESH,
+  'models.kit_ruin_ring': MESH,
+  'models.kit_log_niche': MESH,
+  'models.kit_log_page': MESH,
+  'models.kit_hollow_door': MESH,
+  'models.kit_rootgate': MESH,
+  'models.kit_rootgate_plug': MESH,
+  'models.gate_star_door': MESH,
   'models.nook_bed': MESH,                        // S-056a, Pip's Nook (js/props-interior-home.js)
   'models.nook_cabinet': MESH,
   'models.nook_desk': MESH,

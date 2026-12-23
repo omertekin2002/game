@@ -2,7 +2,7 @@
 // the ?realm= debug flag asks for, and what a save stores of the realm Pip is in. No Three.js, no DOM: unit-tested in
 // tests/realm-swap.test.js; js/realms/manager.js and js/game.js use them.
 import { TAU } from '../util.js';
-import { BENCH_FRONT, KIT_SOLID } from '../world-const.js';
+import { BENCH_FRONT, KIT_SOLID, PIECE_SOLID } from '../world-const.js';
 
 const num = (v) => (v != null && v !== '' && Number.isFinite(+v) ? +v : null);
 /** realm kinds whose save stores the entrance spawn, not Pip's spot (bible: dungeons and Hollows restart at the door) */
@@ -30,10 +30,22 @@ export function benchFront(W, b) {
   const x = b.x + Math.sin(b.facing) * BENCH_FRONT, z = b.z + Math.cos(b.facing) * BENCH_FRONT;
   return { ...(walkableNear(W, x, z, 3) || { x, z }), facing: b.facing };
 }
-/** the Lamplighter kit's records made whole (S-082a; generateRealm runs it for every realm, so a land lists its benches and beacons and
- *  no more) → W. Each stands on the ground unless its record has a y, and gets the kit's `solid` (world-post.js; a beacon with a y
- *  of its own stands on something solid already). A bench also gets its arrival spawn `bench_<n>` (reconciliation R28), where
- *  Pip stands up from it */
+/** a kit piece's solid at the size it stands: PIECE_SOLID's times the record's `s`, a pillar as high as its `h`; null: none */
+function pieceSolid(type, r) {
+  const T = Object.hasOwn(PIECE_SOLID, type) ? PIECE_SOLID[type] : null, s = r.s ?? 1;
+  if (!T) return null;
+  const at = (q) => Object.fromEntries(Object.entries(q).map(([k, v]) => [k, typeof v === 'number' ? v * s : v]));
+  const o = T.parts ? { parts: T.parts.map(at) } : at(T);
+  if (type === 'kit_ruin_pillar' && r.h) o.h = r.h * s;
+  return o;
+}
+/** the way a root-gate must turn so that its long axis points at compass bearing `deg` (home's from that land, atlas-isles.md
+ *  #horizon) and its door looks away from it: that is where Pip comes out */
+export const rootGateYaw = (deg) => (-deg * Math.PI) / 180;
+/** the Lamplighter kit's records made whole (S-082a, S-082b; generateRealm runs it for every realm, so a land lists what it has
+ *  and no more) → W. Each stands on the ground unless its record has a y, and gets the kit's `solid` (world-post.js; a beacon with a y
+ *  of its own stands on something solid already; `solid: null` in a record keeps it from being one). A bench also gets its arrival
+ *  spawn `bench_<n>` (reconciliation R28), where Pip stands up from it. The lists: ARCHITECTURE 9a.10 */
 export function dressKit(W) {
   for (const b of W.waystones || []) {
     b.y ??= W.ground(b.x, b.z);
@@ -46,6 +58,16 @@ export function dressKit(W) {
     b.rot ??= 0;
     if (b.y == null) { b.y = W.ground(b.x, b.z); b.solid ??= { r: T.r * s, h: T.h * s }; }
   }
+  const piece = (r, type) => {
+    r.y ??= W.ground(r.x, r.z);
+    if (r.solid === undefined) { const o = pieceSolid(type, r); if (o) r.solid = o; }
+  };
+  for (const r of W.ruins || []) { r.rot ??= 0; piece(r, r.kind); }
+  for (const r of W.curios || []) { r.kind ??= 'curio'; r.rot ??= 0; piece(r, r.prop); }
+  for (const r of W.rootGates || []) { r.rot ??= rootGateYaw(r.home ?? 0); piece(r, 'kit_rootgate'); }
+  for (const p of W.portals || []) if (p.piece) piece(p, p.piece);
+  for (const g of W.gates || []) if (g.type === 'star_door') { g.rot ??= 0; piece(g, 'gate_star_door'); }
+  for (const k of W.secrets || []) { k.kind ??= 'secret'; k.rot ??= 0; k.y ??= W.ground(k.x, k.z); }
   return W;
 }
 

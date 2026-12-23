@@ -286,7 +286,8 @@ Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it); `G.de
 `G.debug.realm('under_roots')`, `?debug=1&realm=under_roots`) leads into the first dungeon, rooms 1-5 so far.
 `G.debug.travel.sit('b1')` sits Pip on Shellby's Bench, `b2` to `b5` on the other four Lamplighter benches of the island (from where he
 stands), and `.go('b2')` travels to a found one. `G.debug.realm('sandbox')` has two more, and a beacon: `G.debug.kit.beacon(true)` kindles it, `false`
-puts it out. `G.debug.flags.set('jettyOpen', true)` puts the World tab on the map card, `G.debug.give('chart')`
+puts it out. Along its shore stand one of each other piece of the kit, a curio to Look at and a practice keepsake; `G.debug.kit.open(true)` opens the
+root-gate, `.read(true)` takes the page from the log niche. `G.debug.flags.set('jettyOpen', true)` puts the World tab on the map card, `G.debug.give('chart')`
 its painted chart, and the flags `ch7`, `ch8`, `ch13`, `ch14` list the lands on it.
 
 In-page tests (`docs/ARCHITECTURE.md` §18) run in the page itself, with `?debug=1`, from the browser console:

@@ -12,14 +12,22 @@
 //  One pooled light at most (sky.reserveLight): the nearest lit one's, while Pip is within LIGHT.near m of it and it is dark enough to
 //    show (from dusk on, or indoors): held by day too it would keep all four lights of the pool in every shader for nothing.
 //  bindSpiral(m): the Spiral on a material's map: the painted kit_spiral once it has landed, the drawn one until then (S-073's doors).
-//  Three instanced meshes made once for the session, so a realm swap builds, frees and compiles nothing.
-//  G.debug.kit: beacon(on, animate = true, id?) (the realm's first one without an id), state().
+//  S-082b, the rest of the kit (js/scatter.js buildKit draws it from W.ruins, W.rootGates, W.portals and W.gates; a recipe's own
+//    W.props count too): the Spiral on each piece that has one (js/props-kit.js SPIRALS), and what each shows of its state:
+//    a root-gate: game.kit.rootGate(id).setOpen(on, animate): the plug of earth goes, its Spiral fills, its door and the strip under
+//      the root glow. Its record's `open` is how a new world or session starts it: the step that opens them (S-182) sets it from the save;
+//    a log niche: game.kit.niche(id).setRead(on): the page is gone and the Spiral, faintly lit while it waits, goes dull (`read`);
+//    a Hollow door: the lamp over it burns once its Hollow is cleared: S.collect.hollow[<the portal's realm>], read from the save;
+//    a star door: its moon and stars are dull by day, by night they shine and twinkle. Shut for good until S-208.
+//  Eight instanced meshes made once for the session, so a realm swap builds, frees and compiles nothing.
+//  G.debug.kit: beacon(on, animate = true, id?) (the realm's first one without an id), open(on, animate = true, id?) (a root-gate),
+//    read(on, id?) (a log niche), state().
 import * as THREE from 'three';
 import { Assets } from './assets.js';
 import { EV } from './events.js';
 import { test as condTest } from './cond.js';
 import { benchKey, benchNum } from './travel.js';
-import { BEACON, BENCH, JETTY_LAMP, KIT, glowCanvas, inlayGeo, panesGeo, spiralCanvas } from './props-kit.js';
+import { BEACON, BENCH, HOLLOW_DOOR, JETTY_LAMP, KIT, LOG_NICHE, ROOT_DOOR, SPIRALS, STAR_DOOR, glowCanvas, inlayGeo, litGeo, panesGeo, spiralCanvas } from './props-kit.js';
 import { toonMat, U } from './toon.js';
 import { TAU, clamp, lerp, smoothstep } from './util.js';
 
@@ -33,7 +41,17 @@ export const KINDLE = { panes: 1.2, bloom: 0.6, out: 0.4 };
 export const GLOW = { size: 6, breath: 0.08, period: 3, day: 0.2 };
 /** the pooled light: near (m, + 2 before it is let go), power, reach (m at scale 1), dusk: the night (0-1) from which it is held */
 export const LIGHT = { near: 40, power: 4, reach: 15, decay: 1.3, dusk: 0.03 };
-const CAP = 16, ID = 'kit';
+/** S-082b. ease (s): each piece's change; spiral: how strongly its Spiral is lit (an unread log's, an open root-gate's); far (m): over
+ *  these the Spiral of a piece goes, a door's farther off; seen (m): what shines on one is drawn this near; glow: a piece's sprite,
+ *  [m across, strength by day, by night, its middle] */
+export const PIECE = {
+  ease: { kit_rootgate: 0.8, kit_hollow_door: 0.6, kit_log_niche: 0.4 },
+  spiral: { kit_rootgate: 1.4, kit_log_niche: 0.6 },
+  far: [30, 36], farDoor: [70, 80], seen: 120,
+  glow: { kit_log_niche: [0.5, 0.2, 0.17, LOG_NICHE.spiral], kit_hollow_door: [1.5, 0.25, 0.6, HOLLOW_DOOR.lamp], kit_rootgate: [4.2, 0.1, 0.34, [0, ROOT_DOOR.y, ROOT_DOOR.face + 0.2]], gate_star_door: [3.6, 0, 0.16, [0, 1.7, STAR_DOOR.d / 2 + 0.1]] },
+};
+const LIT = ['kit_hollow_door', 'kit_rootgate', 'gate_star_door'];
+const CAP = 16, CARDS = 40, ID = 'kit';
 
 const canvasTex = (c) => { if (!c) return null; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 let spiralFb = null;
@@ -44,7 +62,7 @@ export function bindSpiral(m) {
   return Assets.onTex((k, t) => { if (k === 'kit_spiral' && t) m.map = t; });
 }
 
-/** the Spirals: a toon card whose gold lights up from the middle out (aFill 0..1) */
+/** the Spirals: a toon card whose gold lights up from the middle out (aFill: how far, 0..1, and how strongly) */
 function inlayMat() {
   const m = toonMat({ vc: false, map: spiral(), rim: 0.3 });
   bindSpiral(m);
@@ -53,16 +71,16 @@ function inlayMat() {
   m.onBeforeCompile = function (sh, r) {
     prev.call(this, sh, r);
     const c = new THREE.Color(KIT.lamp);
-    sh.uniforms.uInlay = { value: c.setRGB(c.r ** 1.6, c.g ** 1.6, c.b ** 1.6).multiplyScalar(INLAY.lit) };   // (deeper than it looks: the tone mapping pales it to the lamp's own gold)
-    sh.vertexShader = 'attribute float aFill; varying float vFill;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFill = aFill;');
-    sh.fragmentShader = 'uniform vec3 uInlay; varying float vFill;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', /* glsl */`#include <emissivemap_fragment>
-      if (vFill > 0.0) {
-        float iR = length(vMapUv - 0.5) * 2.0, iF = vFill * 1.15;
+    sh.uniforms.uInlay = { value: c.setRGB(c.r ** 1.6, c.g ** 1.6, c.b ** 1.6) };   // (deeper than it looks: the tone mapping pales it to the lamp's own gold)
+    sh.vertexShader = 'attribute vec2 aFill; varying vec2 vFill;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFill = aFill;');
+    sh.fragmentShader = 'uniform vec3 uInlay; varying vec2 vFill;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', /* glsl */`#include <emissivemap_fragment>
+      if (vFill.x > 0.0) {
+        float iR = length(vMapUv - 0.5) * 2.0, iF = vFill.x * 1.15;
         float iGold = smoothstep(0.30, 0.50, diffuseColor.r - diffuseColor.b);
         float iOn = 1.0 - smoothstep(iF - 0.15, iF, iR);
-        float iEdge = iOn * smoothstep(iF - 0.4, iF - 0.1, iR) * step(vFill, 0.999);   // brightest where the light has just come
-        diffuseColor.rgb *= 1.0 - 0.8 * iGold * iOn;   // (lit by the sun as well it would only be white)
-        totalEmissiveRadiance += uInlay * iGold * iOn * (1.0 + 0.8 * iEdge);
+        float iEdge = iOn * smoothstep(iF - 0.4, iF - 0.1, iR) * step(vFill.x, 0.999);   // brightest where the light has just come
+        diffuseColor.rgb *= 1.0 - 0.8 * iGold * iOn * min(1.0, vFill.y);   // (lit by the sun as well it would only be white)
+        totalEmissiveRadiance += uInlay * vFill.y * iGold * iOn * (1.0 + 0.8 * iEdge);
       }`);
   };
   m.customProgramCacheKey = function () { return key.call(this) + '|spiral'; };
@@ -106,6 +124,37 @@ function paneMat() {
         #include <fog_fragment>
       }`,
   });
+}
+/** what shines on a piece (litGeo), in its own colours, aOn strong; the star door's stars (phase > 0) twinkle, each in its own time */
+function litMat() {
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true,
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]),
+    vertexShader: /* glsl */`
+      #include <common>
+      #include <fog_pars_vertex>
+      attribute vec4 color; attribute float phase; attribute float aOn;
+      uniform float uTime;
+      varying vec4 vLit;
+      void main() {
+        float t = phase > 0.0 ? 0.72 + 0.28 * sin(uTime * (1.3 + phase) + phase * 40.0) * sin(uTime * 0.7 + phase * 17.0) : 1.0;
+        vLit = vec4(color.rgb, color.a * aOn * t);
+        vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: /* glsl */`
+      #include <common>
+      #include <fog_pars_fragment>
+      varying vec4 vLit;
+      void main() {
+        gl_FragColor = vLit;
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  });
+  m.uniforms.uTime = U.uTime;   // (the shared one, not a copy)
+  return m;
 }
 /** round glows that face the camera, one a slot: aGlow = (strength, the height it stands on: it fades out above the ground
  *  instead of being cut off by it) */
@@ -171,6 +220,30 @@ export class Beacon {
   }
 }
 
+/** a piece of S-082b at runtime: on (open, read, cleared) and k, 0..1, on its way there */
+export class Piece {
+  constructor(kind, rec) {
+    this.kind = kind; this.rec = rec; this.id = rec.id;
+    const s = this.s = rec.s ?? 1, S = SPIRALS[kind], yaw = (this.yaw = rec.facing ?? rec.rot ?? 0);
+    this.spiral = null;
+    if (S) {   // its Spiral's place in the world
+      const q = new THREE.Quaternion().setFromAxisAngle(_up, yaw), at = new THREE.Vector3(...S.at).multiplyScalar(s).applyQuaternion(q);
+      if (S.flat) q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2));
+      this.spiral = { x: rec.x + at.x, y: rec.y + at.y, z: rec.z + at.z, q, d: S.r * 2 * s, far: S.far ? PIECE.farDoor : PIECE.far };
+    }
+    this.reset();
+  }
+  reset() { this.on = this.kind === 'kit_rootgate' ? this.rec.open === true : this.kind === 'kit_log_niche' && this.rec.read === true; this.k = this.on ? 1 : 0; this.lamp = null; }
+  set(on, animate = false) { this.on = !!on; if (!animate) this.k = this.on ? 1 : 0; return this.on; }
+  /** a root-gate opened or sealed */
+  setOpen(on, animate = false) { return this.set(on, animate); }
+  /** a log read or waiting */
+  setRead(on, animate = false) { return this.set(on, animate); }
+  update(dt) { const to = this.on ? 1 : 0, step = dt / PIECE.ease[this.kind]; this.k = this.k < to ? Math.min(to, this.k + step) : Math.max(to, this.k - step); }
+}
+/** has Pip cleared the Hollow behind portal p (S.collect.hollow, save v9; its key is the Hollow's realm)? */
+export const hollowCleared = (S, p) => { const H = S && S.collect && S.collect.hollow; return !!(H && p.to && H[p.to.realm] === true); };
+
 const NOCTX = {};   // (no object a frame)
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0), _ball = new THREE.Sphere();
 
@@ -179,13 +252,13 @@ export default {
   attach(game) {
     this.game = game;
     game.kit = this;
-    this.benches = []; this.beacons = []; this.light = null; this.t = 0;
+    this.benches = []; this.beacons = []; this.pieces = []; this.light = null; this.t = 0;
     const root = (this.root = new THREE.Group());
     root.name = 'kit';
-    /** an instanced mesh of CAP slots with one number (or two) of its own per slot */
-    const mesh = (geo, mat, attr, size, order) => {
-      geo.setAttribute(attr, new THREE.InstancedBufferAttribute(new Float32Array(CAP * size), size).setUsage(THREE.DynamicDrawUsage));
-      const m = new THREE.InstancedMesh(geo, mat, CAP);
+    /** an instanced mesh of `cap` slots with one number (or two) of its own per slot */
+    const mesh = (geo, mat, attr, size, order, cap = CAP) => {
+      geo.setAttribute(attr, new THREE.InstancedBufferAttribute(new Float32Array(cap * size), size).setUsage(THREE.DynamicDrawUsage));
+      const m = new THREE.InstancedMesh(geo, mat, cap);
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       m.count = 0; m.visible = m.frustumCulled = m.castShadow = false; m.receiveShadow = attr === 'aFill'; m.renderOrder = order;
       m.raycast = () => {};
@@ -193,17 +266,22 @@ export default {
       root.add(m);
       return m;
     };
-    const pane = paneMat();
-    this.inlay = mesh(inlayGeo(), inlayMat(), 'aFill', 1, 0);
+    const pane = paneMat(), gold = inlayMat(), lit = litMat();
+    this.inlay = mesh(inlayGeo(), gold, 'aFill', 2, 0);
     this.panes = [false, true].map((small) => mesh(panesGeo(small), pane, 'aLit', 1, 4));
     this.glows = mesh(new THREE.PlaneGeometry(1, 1), glowMat(), 'aGlow', 2, 6);
+    this.cards = mesh(new THREE.PlaneGeometry(1, 1), gold, 'aFill', 2, 0, CARDS);
+    this.lit = Object.fromEntries(LIT.map((k) => [k, mesh(litGeo(k), lit, 'aOn', 1, 5)]));
     this.all = root.children.slice();
     game.scene.add(root);
     game.events.on(EV.BENCH, (e) => { const b = e && e.first && this.benches.find((q) => q.b.id === e.id); if (b) { b.fill = 0; b.t = 0; } });
     if (game.registerDebug) {
       game.registerDebug('kit', {
         beacon: (on, animate = true, id = null) => { const b = this.beacon(id); return b ? b.setLit(on, animate) : null; },
-        state: () => ({ benches: this.benches.map((b) => ({ id: b.b.id, fill: +b.fill.toFixed(3) })), beacons: this.beacons.map((b) => ({ id: b.id, on: b.on, lit: +b.lit.toFixed(2), glow: +b.glow.toFixed(3) })),
+        open: (on, animate = true, id = null) => { const q = this.rootGate(id); return q ? q.setOpen(on, animate) : null; },
+        read: (on, id = null) => { const q = this.niche(id); return q ? q.setRead(on) : null; },
+        state: () => ({ pieces: this.pieces.map((q) => ({ id: q.id, kind: q.kind, on: q.on, k: +q.k.toFixed(3), cover: q.cover ?? null })), cards: this.cards.count, lit: LIT.map((k) => this.lit[k].count),
+          benches: this.benches.map((b) => ({ id: b.b.id, fill: +b.fill.toFixed(3) })), beacons: this.beacons.map((b) => ({ id: b.id, on: b.on, lit: +b.lit.toFixed(2), glow: +b.glow.toFixed(3) })),
           drawn: [this.inlay.count, this.panes[0].count + this.panes[1].count, this.glows.count], light: this.light ? +this.light.intensity.toFixed(2) : null }),
       });
     }
@@ -215,6 +293,14 @@ export default {
     this.benches = ((W && W.waystones) || []).map((b) => ({ b, key: benchKey(realm, benchNum(b.id)), fill: 0, t: null }));
     this.beacons = ((W && W.beacons) || []).map((r) => new Beacon(r));
     for (const b of this.beacons) { b.foot = W.ground(b.rec.x, b.rec.z); b.col = W.colliders.find((c) => c.kind === 'beacon' && c.post === b.id) || null; }
+    const list = (k) => (W && W[k]) || [], add = (kind, r) => this.pieces.push(new Piece(kind, r));
+    this.pieces = [];
+    for (const r of list('ruins')) if (SPIRALS[r.kind]) add(r.kind, r);
+    for (const r of list('curios')) if (SPIRALS[r.prop]) add(r.prop, r);
+    for (const p of list('props')) if (SPIRALS[p.type] && !p.removed) add(p.type, p);
+    for (const r of list('rootGates')) add('kit_rootgate', r);
+    for (const p of list('portals')) if (SPIRALS[p.piece]) add(p.piece, p);
+    for (const g of list('gates')) if (g.type === 'star_door') add('gate_star_door', g);
   },
   onSession() { this.reset(); },
   onTitle() { this.reset(); },
@@ -223,10 +309,15 @@ export default {
     this.giveBack();
     for (const b of this.benches) { b.fill = 0; b.t = null; }
     for (const b of this.beacons) b.reset();
+    for (const q of this.pieces) q.reset();
   },
   giveBack() { if (this.light) { this.game.sky.releaseLight(ID); this.light = null; } },
   /** the beacon `id` of this realm (its first one without an id), or null */
   beacon(id = null) { return (id == null ? this.beacons[0] : this.beacons.find((b) => b.id === id)) || null; },
+  /** the root-gate `id`, the log niche `id` of this realm (its first one without an id), or null */
+  rootGate(id = null) { return this.piece('kit_rootgate', id); },
+  niche(id = null) { return this.piece('kit_log_niche', id); },
+  piece(kind, id = null) { return this.pieces.find((q) => q.kind === kind && (id == null || q.id === id)) || null; },
 
   /** a beacon with a `needs`: there or not → is it? */
   stand(b, on) {
@@ -246,12 +337,43 @@ export default {
     if (b === null) m.userData.attr.setX(n, a); else m.userData.attr.setXY(n, a, b);
     m.count = n + 1;
   },
+  /** what covers piece q (`<id>:cover`: a root-gate's earth, a log's page): there or gone */
+  setCover(q, on) {
+    if (q.cover === on) return;
+    q.cover = on;
+    const p = this.game.scenery.kit.get(q.id + ':cover');
+    if (p) this.game.scenery[on ? 'show' : 'hide'](p);
+  },
+  /** the pieces of S-082b that can be seen: their Spirals, and what shines on them */
+  drawPieces(S, e, dt, night) {
+    for (const q of this.pieces) {
+      const r = q.rec, K = q.kind, d = Math.hypot(r.x - e.x, r.z - e.z);
+      if (K === 'gate_star_door') q.k = smoothstep(0.2, 0.6, night);
+      else if (PIECE.ease[K]) {
+        if (K === 'kit_hollow_door') { const on = hollowCleared(S, r); if (q.lamp == null) q.set(on); else q.on = on; q.lamp = on; }   // (lit at once in a new world, later as he clears it)
+        q.update(dt);
+        if (K !== 'kit_hollow_door') this.setCover(q, !q.on);
+      }
+      const P = q.spiral, near = P ? 1 - smoothstep(P.far[0], P.far[1], d) : 0;
+      if (near > 0.01 && this.cards.count < CARDS && this.sees(P.x, P.y, P.z, P.d)) {
+        const n = this.cards.count++, str = K === 'kit_rootgate' ? PIECE.spiral[K] : K === 'kit_log_niche' ? PIECE.spiral[K] * (1 - q.k) : 0;
+        this.cards.setMatrixAt(n, _m.compose(_p.set(P.x, P.y, P.z), P.q, _s.setScalar(P.d * near)));
+        this.cards.userData.attr.setXY(n, K === 'kit_rootgate' ? q.k : str > 0 ? 1 : 0, str);
+      }
+      const L = this.lit[K], G = PIECE.glow[K], w = K === 'kit_log_niche' ? (1 - q.k) * near : q.k;   // (a log shines while it waits)
+      if (!G || w < 0.01 || d > PIECE.seen || !this.sees(r.x, r.y + 1.5 * q.s, r.z, (K === 'kit_rootgate' ? 7 : 2.5) * q.s)) continue;
+      const breath = K === 'gate_star_door' ? 1 : 1 + 0.06 * Math.sin((this.t / GLOW.period) * TAU);
+      if (L) this.put(L, r.x, r.y, r.z, q.yaw, q.s, Math.min(1, q.k * (K === 'kit_rootgate' ? 0.9 : 1) * breath));
+      const cs = Math.cos(q.yaw), sn = Math.sin(q.yaw), [x, y, z] = G[3], a = w * breath * lerp(G[1], G[2], night);
+      if (a > 0.01) this.put(this.glows, r.x + (x * cs + z * sn) * q.s, r.y + y * q.s, r.z + (z * cs - x * sn) * q.s, 0, G[0] * q.s, a, r.y);
+    }
+  },
   sees(x, y, z, r) { _ball.center.set(x, y, z); _ball.radius = r; return this.game.frustum.intersectsSphere(_ball); },
 
   /** each frame, the camera placed: what can be seen of them is packed into the meshes */
   afterCamera(alpha, dt) {
     const g = this.game, S = g.S, e = g.camera.position, v = g.camera.matrixWorld.elements, night = U.uNight.value, all = this.all;
-    if (!this.benches.length && !this.beacons.length) { for (const m of all) m.visible = false; return; }
+    if (!this.benches.length && !this.beacons.length && !this.pieces.length) { for (const m of all) m.visible = false; return; }
     this.t += dt;
     for (const m of all) m.count = 0;
     for (const q of this.benches) {
@@ -265,9 +387,10 @@ export default {
         if (q.fill >= 1) q.t = null;
       }
       if (!seen) continue;
-      this.put(this.inlay, b.x, b.y, b.z, b.facing, near, q.fill);
+      this.put(this.inlay, b.x, b.y, b.z, b.facing, near, q.fill, INLAY.lit);
       if (q.fill > 0) this.put(this.glows, x, y, z, 0, INLAY.glow * (1 + 0.6 * night), q.fill * lerp(0.2, 0.4, night) * near, y - 9);
     }
+    if (this.pieces.length) this.drawPieces(S, e, dt, night);
     const pip = g.player.pos;
     let best = null, bd = LIGHT.near + (this.light ? 2 : 0);
     for (const b of this.beacons) {

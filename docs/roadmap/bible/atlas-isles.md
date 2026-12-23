@@ -2373,3 +2373,11 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     keep the whole pool in every shader. By day the glow is a fifth of its strength, at night 55 %, so that the cage stays readable
     inside it. The lit panes are drawn in the lamp's own colours, not at emissive 2.2 through the tone mapping, which made them white. The
     jetty lamp's little beacon has simpler glass (258 triangles with the post) and comes on at dusk by itself.
+33. **The rest of the kit as built** (2026-12-23, S-082b). *The pillar* is stretched to its three heights, so it stays 0.7 m across, and has a
+    flat strip in front: the Spiral lies on it at 1 m, whole, on the lowest one too. *The ruins* carry the Spiral on the pillar and the ring
+    only: the arch and the lamp-stand lead nowhere. *The root-gate's door* is in the end that points away from home and faces that way, as
+    Duskwick's `rootgate` spawn (facing 157°) asks. Its earth is heaped against the lower half, so that the door and its Spiral can be seen
+    while it is sealed. Open, light shows in the seams of the boards and faintly through them; a door all in `#ffcf7a` hid the Spiral. It has a
+    third solid, the arch itself from 1.2 m up, a ceiling for a hop and for the first-person eye. *The star door's* slate is drawn lighter
+    than `#2a3358` alone, which was black in its own shade. *The unread log's* page and the gate's earth are pieces of their own. *A
+    curio* with a `sign` answers from its front only, like a sign.
