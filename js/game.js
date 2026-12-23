@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { G, music, musicLayer, audioInit, store } from './core.js';
 import { CFG, SAVE_KEY, SAVE_BAK_KEY, NPCS, SEED_ORDER, SEEDS, HANDOVER, progress, rematch } from './data.js';
 import { FOLK, personSpot } from './content/folk.js';
+import { test as condTest } from './cond.js';
+import { syncPost } from './world-post.js';
 import { HOME_REALM, SAVE_VERSION, freshState, loadSave } from './save.js';
 import { REALMS } from './realms/index.js';
 import { RealmManager } from './realms/manager.js';
@@ -17,7 +19,7 @@ import { Boss } from './bosses.js';
 import { U } from './toon.js';
 import { Halos } from './fx.js';
 import { buildMapCanvas } from './terrain.js';
-import { clamp, Ease } from './util.js';
+import { clamp, Ease, len2 } from './util.js';
 import { view as TV } from './tune.js';
 import { Emitter, EV } from './events.js';
 import { MODULES } from './modules.js';
@@ -191,6 +193,7 @@ export class Game {
    *  stay the same objects; with a session running, the view shows the world state again (applyWorldState) */
   rebuildWorldState(W, prev = null) {
     const same = prev === W, gt = this.scenery && this.scenery.greatTree;
+    this.syncPost(W);        // before anybody is stood on it
     // trunk/root circles + their height from the built tree (once per built tree: a realm swap back to the resident parent
     // brings the same tree, already fitted)
     if (W.fitTreeColliders && (W.treeFitFor !== gt || !gt)) { W.fitTreeColliders(gt && gt.footprint, gt && gt.height); W.treeFitFor = gt; }
@@ -239,25 +242,48 @@ export class Game {
    *  the props cut now (they regrow on their own timers, spawn.js) */
   applyWorldState(rebuild = false) {
     const S = this.S, W = this.world;
+    this.syncPost();
     for (const c of W.chests || []) this.scenery.setChestOpen(c.id, !!S.chests[c.id], true);
     this.syncErrands();      // errand items (Clover's rainbow shells that are out, Ribbit's parade lanterns; interact.js)
     this.syncPlushies();     // Miso's counter: the guardian plushies bought (interact.js)
     this.syncSecrets();      // the landmark keepsakes: the found ones gone, an opened bottle (interact.js)
-    this.syncFolk();
+    this.syncFolk(true);
     this.scenery.setBloom(!!S.ending);
     this.treeSeeds.forEach((g) => (g.visible = !!S.ending && this.treeSeedsWanted()));
     this.pedSeeds.forEach((g, i) => (g.visible = S.seeds[SEED_ORDER[i]] === 2));
     if (rebuild) for (const arr of this.cutHash.values()) for (const o of arr) if (o.cut) this.scenery.hide(o);
   }
 
+  /** the post-pass decks and solids that come and go with the story (js/world-post.js; Nell's Jetty, S-068b): each there while its condition holds for the save. At every step, and
+   *  before anybody is put on them; a deck that came or went is on the map too */
+  syncPost(W = this.world) {
+    const S = this.S;
+    if (!syncPost(W, (when) => !!S && condTest(S, when)) || W !== this.world) return;
+    W.mapCanvas = null;
+    if (this.ui && this.ui.setMap && this.ui.W === W) this.ui.setMap(() => W.mapCanvas || (W.mapCanvas = buildMapCanvas(W)), W);
+  }
   /** the newcomers (S-068a, js/content/folk.js): each stands at his spot while his `when` holds for the save, and only then. With the session's
-   *  start, and a few times a second in play: a scene or a talk may have brought somebody home, who is there once it is over */
-  syncFolk() {
+   *  start, and a few times a second in play: a scene or a talk may have brought somebody home, who is there once it is over.
+   *  And whoever's place is another one now (PLACES, S-068b) goes there: `now` at once, else when the player sees neither him nor the place */
+  syncFolk(now = false) {
+    const ctx = { hour: ((this.S && this.S.tod) || 0) * 24 };
+    for (const n of this.npcs) {
+      const sp = personSpot(this.world, n.def, this.S, ctx);
+      if (sp && (sp.x !== n.home.x || sp.z !== n.home.z) && (now || (!this.watched(n.pos.x, n.pos.z) && !this.watched(sp.x, sp.z)))) n.moveTo(sp);
+    }
     for (const def of FOLK) {
-      const sp = personSpot(this.world, def, this.S), i = this.npcs.findIndex((n) => n.id === def.id);
+      const sp = personSpot(this.world, def, this.S, ctx), i = this.npcs.findIndex((n) => n.id === def.id);
       if (sp && i < 0) this.npcs.push(new NPC(def, sp));
       else if (!sp && i >= 0) this.npcs.splice(i, 1)[0].dispose();
     }
+  }
+  /** would the player see somebody come or go at (x, z): in the picture and not a speck far off, or within two steps of Pip? */
+  watched(x, z) {
+    const p = this.player.pos, d = len2(x - p.x, z - p.z);
+    if (d < 2) return true;
+    if (d > 90) return false;
+    _ball.center.set(x, this.world.ground(x, z) + 0.7, z);
+    return this.frustum.intersectsSphere(_ball);
   }
 
   // ------------------------------------------------------------------ session
@@ -569,6 +595,7 @@ export class Game {
       return;
     }
     this._call('beforeStep', dt);
+    this.syncPost();
     if (!this.cutscene && !this.todFrozen && this.realmTod === null) {   // todFrozen: G.debug.freezeTime; realmTod: frozen-time realm
       const h0 = S.tod * 24;
       S.tod = (S.tod + dt / CFG.dayLength) % 1;
@@ -724,6 +751,7 @@ Object.assign(Game.prototype, CombatMixin, TargetingMixin, InteractMixin, FightM
 
 const _m = new THREE.Matrix4();
 const _blob = { x: 0, y: 0, z: 0, r: 0 };
+const _ball = new THREE.Sphere(new THREE.Vector3(), 0.8);
 /** the pooled collider record i of pool, set to (x, z, r) */
 function rec(pool, i, x, z, r) {
   let o = pool[i];

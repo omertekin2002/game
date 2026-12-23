@@ -3,6 +3,7 @@
 // (SceneMixin). The shipped scripts (js/content/scenes/<realm>.js) are registered at import: home's since S-034.
 //  Scene: { id, realm, title, start, when, cast, skippable, replay, steps, after, endFace, seen? }
 //    start: 'auto' | 'call' | 'talk:<npc>' | 'event:<EV name>' | 'enter:<anchor>' · when: a js/cond.js condition
+//    enter:w:<anchor> (S-068b, S-090): Pip steps within `r` m of it (2 unless the scene says), on its floor; once, like an auto scene
 //    cast: { actor id: anchor } · steps: the seven step kinds (STEP_KINDS), each may carry go: true (non-blocking)
 //    after: effects applied when the scene ends (not in replay) · endFace: the anchor Pip faces at the end (default:
 //    the main speaker, the first cast entry) · seen: an optional condition that also counts the scene as seen (saves
@@ -17,8 +18,8 @@
 //  sceneSeen(def, S): scene:<id> is set, or the scene's `seen` holds. replayable(def): replay is true and the id is
 //    not on NO_REPLAY (the journal's Lore tab lists the seen, replayable scenes).
 //  firstLineAt(def): where a scene cut short resumes (the shot right before its first line, else that line).
-//  whole(def): a scene that starts by itself is all or nothing (S-066): nothing is saved while it runs, so one the player quits in the middle of
-//    never happened, and it starts again. bound(def): it is staged at places of its own realm (js/cutscenes.js replays it only there).
+//  whole(def): a scene that starts by itself, or where Pip steps, is all or nothing (S-066, S-068b): nothing is saved while it runs, so one the player quits in the
+//    middle of never happened, and it starts again. bound(def): it is staged at places of its own realm (js/cutscenes.js replays it only there).
 //  hour (a scene's field, S-066): the hour it is played at when the clock's is lighter; the evening has come by its end (sceneHour).
 import { TOD_EDGES, test } from './cond.js';
 import home from './content/scenes/home.js';
@@ -37,6 +38,7 @@ export const ANCHOR_RE = /^(pip|pip\.head|(npc|actor):[a-z0-9_-]+|boss:[a-z0-9_-
 /** the events the runtime handles (js/cutscenes.js SCENE_EVENTS); any `sfx.<id>` is one too. The lint checks every
  *  emit against this list, and the in-page story suite checks the runtime handles each */
 export const SCENE_EVENT_NAMES = ['item', 'fx.dizzyStars', 'music', 'toast', 'spawn', 'despawn', 'face', 'quest', 'open',
+  'jetty.old', 'jetty.build',   // S-068b
   'warp', 'label', 'sky.windowsOn', 'sky.windowsOut', 'sky.streak', 'fx.skyGlint', 'actor.path', 'fx.rootDoorOpen', 'light'];   // the second row: S-066
 export const isSceneEvent = (name) => typeof name === 'string' && (SCENE_EVENT_NAMES.includes(name) || /^sfx\.[A-Za-z0-9_]+$/.test(name));
 /** events that change the save (the item-get, a quest step, a dungeon entity opened): replay drops them, as it drops
@@ -56,6 +58,7 @@ export const stepKind = (step) => (isObj(step) ? STEP_KINDS.find((k) => step[k] 
 const persists = (step) => stepKind(step) === 'emit' && (step.persist === true || PERSIST_EVENTS.includes(step.emit));
 
 const SCENES = new Map();
+let entered = null;
 
 /** register scenes (an array) → how many. A scene needs an id and a steps array; a duplicate id throws */
 export function addScenes(list) {
@@ -65,16 +68,20 @@ export function addScenes(list) {
     if (SCENES.has(s.id) || list.filter((x) => x.id === s.id).length > 1) throw new Error(`scenes: duplicate scene id ${s.id}`);
   }
   for (const s of list) SCENES.set(s.id, s);
+  entered = null;
   return list.length;
 }
 /** remove the scenes with these ids (in-page tests) → how many were removed */
 export function removeScenes(...ids) {
   let n = 0;
+  entered = null;
   for (const id of ids) if (SCENES.delete(id)) n++;
   return n;
 }
 export const getScene = (id) => SCENES.get(id) || null;
 export const allScenes = () => [...SCENES.values()];
+/** the scenes that start where Pip steps (enter:w:<anchor>): asked every step, so the list is kept */
+export const walkIns = () => entered || (entered = allScenes().filter((s) => /^enter:w:/.test(s.start)));
 addScenes(home);
 
 /** the effect strings of a flag step on save S: { flag: 'name' } → ['set:name']; { flag: { name: value } } →
@@ -107,8 +114,8 @@ export function sceneSeen(def, S) {
 /** can scene `def` be replayed from the journal? (replay: true and not on NO_REPLAY) */
 export const replayable = (def) => !!def && def.replay === true && !NO_REPLAY.includes(def.id);
 
-/** a scene that starts by itself is all or nothing (see the header) */
-export const whole = (def) => !!def && def.start === 'auto';
+/** a scene that starts by itself, or where Pip steps, is all or nothing (see the header) */
+export const whole = (def) => !!def && (def.start === 'auto' || /^enter:/.test(def.start));
 /** is `def` staged at places of its own realm (a named anchor, a point or the sky)? The Catchers' handovers play anywhere */
 export const bound = (def) => def.steps.some((s) => ['at', 'from', 'to', 'move'].some((k) => typeof s[k] === 'string' && /^(w|xyz|sky):/.test(s[k])));
 /** the hour `def` plays at when the clock says h: its own `hour` (an evening hour) from dawn until then, else null (the clock's) */

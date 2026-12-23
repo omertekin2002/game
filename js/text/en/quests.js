@@ -32,6 +32,12 @@ export default {
   'qt.mq-ch7.nell.short': 'Nell',
   'ht.mq-ch7.nell.n': 'Who needed a lamp to sail at night?',
   'ht.mq-ch7.nell.a': 'Nell Pelliwick stands at her cottage door by day, east of the Tree. Talk to her.',
+  'qt.mq-ch7.jetty': 'Meet Mayor Ribbit at the beach below the lighthouse.',   // S-068b
+  'qt.mq-ch7.jetty.obj': 'Meet Ribbit below the lighthouse',
+  'qt.mq-ch7.jetty.short': 'The beach',
+  'ht.mq-ch7.jetty.n': 'There\'s a speech happening. Speeches always happen.',
+  'ht.mq-ch7.jetty.a': 'Go south past the lighthouse to the old posts on the beach. Mayor Ribbit is waiting there.',
+  'qt.mq-ch8-tbc.title': 'Chapter 8',   // the row that waits for chapter 8 while every land is behind fog (js/chart.js tbc; S-091 takes it out)
 
   'qt.errand-clover.title': 'Rainbow shells',
   'qt.errand-clover.find': 'Find the five rainbow shells on the Sunny Shores ({n} of 5).',

@@ -122,6 +122,19 @@ export default {
   'home.npc.nell.lantern.1': 'Now that\'s a lamp. Clip it on the mast and we\'ll see the reef from a mile off.',
   'home.npc.nell.lantern.2': 'I\'ll need a jetty, mind. The old one washed out before you were born. Ribbit\'s been \'about to build it\' for years.',
 
+  // the jetty stands (S-068b): while every land across the sea is still behind fog (js/chart.js tbc; S-091 takes `fog` out), then
+  'home.npc.nell.fog': 'The fog\'s thick past the reef this season. When it lifts, we sail. I\'ll know before you do.',
+  'home.npc.nell.ready': 'Lamp\'s on the mast. She\'s ready when you are.',
+
+  // ---- Nell's Jetty (S-068b; story.md #ch7): the note on her old mooring post before and after the Lantern, Mayor Ribbit's call and his speech
+  'home.jetty.post.1': 'Nell\'s mooring. A note: "Back... eventually. No sailing without a lamp. — N."',
+  'home.jetty.post.2': 'Nell\'s mooring. A new note: "Lamp: found. Jetty: Ribbit. — N."',
+  'home.npc.ribbit.jetty.1': 'Ah, Pip! Nell says we need a jetty. I have been about to build it for years. To the beach below the lighthouse! There will be a speech.',
+  'home.scene.jetty.01': 'Citizens! Ducks! Small frog in the well, if you can hear me! Ahem.',
+  'home.scene.jetty.02': 'Today, on behalf of the town treasury, the town, and the treasury...',
+  'home.scene.jetty.03': 'I hereby declare this jetty... jettied. RIBBIT!',
+  'home.scene.jetty.04': 'It\'s a jetty, Mayor. ...It\'s a good jetty. Hop aboard, Pip.',
+
   // ---- the village on the Glowbud Lantern (S-068a; story.md #act-II-reactions, the ch7 column)
   'home.npc.shellby.ch7': 'A spark of her, in a bud. I saw one of those once. ...A long time ago, dear.',
   'home.npc.ribbit.ch7': 'A lantern from the Tree herself! I shall have it added to the town crest. We have a town crest now.',

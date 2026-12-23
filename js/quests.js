@@ -8,6 +8,7 @@
 //    { spawn }, { anchor } (S-066: a named record of the world, W[anchor]), { course } (S-158a: its start in W.courses), [x, z] or { realm } (S-080), with an
 //    optional realm. on: an EV key name ('TALK_END' ...), or omitted (any).
 //    doneWhen (S-066): what the finished quest leaves true, for a quest whose later steps ship later: reopen below
+//  placeholder: true (S-068b): a row of the journal and no quest: it has no steps, never starts and is never done (mq-ch8-tbc)
 //  adapter: null for a data quest (its step lives in S.quests[id]: an integer step, 'done', or absent = not started), or
 //    'act1' / 'errand:<id>' for a read-only quest derived from v6 fields: not started while `start` fails, else the
 //    number of leading steps whose `done` holds, 'done' when all do. Adapters never write S.quests.
@@ -26,8 +27,9 @@
 //  hudObjective(S, realm, ctx) → what js/hud/nav.js shows: 'legacy', null, or { id: 'quest-<id>', text, short, x, z,
 //    quest } (x / z absent when the step has no target Pip can be pointed at; ctx.W / ctx.npcs resolve a target).
 //  questMarker(obj) → the compass / minimap marker of such an objective with x / z, or null.
-//  journalQuests(S) → the journal's Quests tab (S-037a): { main, side, activities, done }, each a list of { quest, step }
-//    (errands sit in side; done holds every finished quest), ordered like active(). doneSteps(q, step, k) → the last k
+//  journalQuests(S, waits) → the journal's Quests tab (S-037a): { main, side, activities, done }, each a list of { quest, step }
+//    (errands sit in side; done holds every finished quest), ordered like active(); waits (S-068b, js/chart.js tbc): the placeholders too, last
+//    in main, with the step 'tbc'. doneSteps(q, step, k) → the last k
 //    step defs behind `step`. tracked(S) / setTracked(S, n): the `track` flag (0 = none).
 import { apply, flagValue, setQuestStep, test } from './cond.js';
 import { QUEST_IDS } from './content/registry.js';
@@ -54,7 +56,7 @@ export function addQuests(list) {
     if (!Number.isInteger(q.n) || q.n < 1) throw new Error(`quests: ${q.id} has no number n`);
     if (Object.hasOwn(QUESTS, q.id)) throw new Error('quests: duplicate id ' + q.id);
     if (BY_N.has(q.n)) throw new Error(`quests: ${q.id} reuses n ${q.n} of ${BY_N.get(q.n).id}`);
-    if (!Array.isArray(q.steps) || !q.steps.length || !q.steps.every((s) => isObj(s) && typeof s.id === 'string')) throw new Error(`quests: ${q.id} needs steps with ids`);
+    if (!Array.isArray(q.steps) || !q.steps.length !== (q.placeholder === true) || !q.steps.every((s) => isObj(s) && typeof s.id === 'string')) throw new Error(`quests: ${q.id} needs steps with ids`);
     const steps = Object.freeze(q.steps.map((s) => Object.freeze({ target: null, ...s })));
     const e = Object.freeze({ realm: 'home', title: `qt.${q.id}.title`, owner: null, start: null, doneWhen: null, reward: [], set: [], journal: null, adapter: null, ...q, steps });
     QUESTS[q.id] = e;
@@ -96,6 +98,7 @@ function derive(S, q) {
 export function stepOf(S, id) {
   const q = quest(id);
   if (q && q.adapter) return derive(S || {}, q);
+  if (q && q.placeholder) return undefined;
   const v = S && isObj(S.quests) ? S.quests[id] : undefined;
   return v === 'done' || (Number.isInteger(v) && v >= 0) ? v : undefined;
 }
@@ -104,7 +107,7 @@ setQuestStep(stepOf);
 /** start data quest id → true when it starts now (its `start` holds, it is not started); an adapter never starts here */
 export function start(S, id, ctx = {}) {
   const q = quest(id);
-  if (!q || q.adapter || stepOf(S, id) !== undefined || !test(S, q.start, ctx)) return false;
+  if (!q || q.adapter || q.placeholder || stepOf(S, id) !== undefined || !test(S, q.start, ctx)) return false;
   S.quests = isObj(S.quests) ? S.quests : {};
   S.quests[id] = 0;
   return true;
@@ -224,7 +227,7 @@ const SECTION_OF = { main: 'main', side: 'side', errand: 'side', activity: 'acti
 
 /** the started quests by journal section → { main, side, activities, done }, each [{ quest, step }] (step: an integer or
  *  'done'), main first by n, then side, activities and errands, as active() orders them */
-export function journalQuests(S) {
+export function journalQuests(S, waits = false) {
   const out = { main: [], side: [], activities: [], done: [] };
   const all = Object.values(QUESTS).sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || a.n - b.n);
   for (const q of all) {
@@ -232,6 +235,7 @@ export function journalQuests(S) {
     if (step === undefined) continue;
     out[step === 'done' ? 'done' : SECTION_OF[q.kind]].push({ quest: q, step });
   }
+  if (waits) for (const q of all) if (q.placeholder) out[SECTION_OF[q.kind]].push({ quest: q, step: 'tbc' });
   return out;
 }
 

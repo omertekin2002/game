@@ -216,7 +216,7 @@ export default function register(suite) {
       S.errands = { ...S.errands, clover: 1 };
       game.syncErrands();
       t.frames(1);
-      t.eq(objLine(t), 'The isle is blooming ✿', 'nothing tracked: today\'s line');
+      t.eq(objLine(t), 'To be continued ✿', 'nothing tracked: today\'s line');   // (chapter 7 done, every land behind fog: S-068b)
       D.press('journal', 0); t.frames(2);
       let r = read(ui);
       const row = r.rows.find((x) => x.title === 'Rainbow shells');
@@ -241,7 +241,7 @@ export default function register(suite) {
       t.eq(S.flags.track, 0, 'pressed again: track = 0');
       t.eq(read(ui).btns[0], 'Track', 'and it reads Track');
       ui.closeMenu(true); t.frames(1);
-      t.eq(objLine(t), 'The isle is blooming ✿', 'untracked: today\'s line again');
+      t.eq(objLine(t), 'To be continued ✿', 'untracked: today\'s line again');
     }],
     ['Show on map drops the map marker on a step\'s target (the map card\'s waypoint code)', async (t) => {
       const { game, ui, D } = t;
@@ -509,7 +509,7 @@ export default function register(suite) {
       try {
         D.press('journal', 0); t.frames(2);
         game.autosaveT = 999;
-        const S0 = JSON.stringify(S), row = read(ui).rows.find((x) => x.sec !== 'Done');
+        const S0 = JSON.stringify(S), row = read(ui).rows.find((x) => x.sec !== 'Done' && x.title !== 'Chapter 8');   // (that one only says what is to come: S-068b)
         t.ok(!!row, 'a quest to ask about');
         D.clearEvents();
         J(ui).select(row.i); t.frames(1);

@@ -9,12 +9,16 @@
 //    pointing at the guardians.
 //  mq-ch7 (S-066; steps/M09-M12.md R31): chapter 7 ships in four parts, S-067, S-068a and S-068b appending steps. doneWhen: a save that
 //    finished the steps there were gets the new ones (js/quests.js reopen).
+//  mq-ch8-tbc (S-068b): no quest but a row of the journal, "Chapter 8 · To be continued ✿", while every land across the sea is behind fog
+//    (js/chart.js tbc). placeholder: no steps, never started. S-091 takes it out as chapter 8 comes.
 //  errand-clover, errand-ribbit: started once S.errands[id] leaves 0; no compass target.
 //  act-sledding (S-158a): a data quest that starts by itself once the bloom has played; a step per tier (js/sled/sled.js
 //    sets the flags and pays the tiers, js/content/activities.js, so the quest itself rewards nothing).
+/** the condition that quest `id` of this table has come to its step `step`, or past it: by the step's name, so steps put in before it later do not move what waits for it */
+export const atStep = (id, step) => `quest:${id}>=${QUESTS.find((q) => q.id === id).steps.findIndex((s) => s.id === step)}`;
 const hint = (q, s, answer) => [`ht.${q}.${s}.n`, answer || `ht.${q}.${s}.a`];
 
-export default [
+const QUESTS = [
   {
     id: 'mq-act1', n: 1, kind: 'main', realm: 'home', title: 'qt.mq-act1.title', owner: 'shellby', start: null, adapter: 'act1',
     steps: [
@@ -35,9 +39,12 @@ export default [
       // (S-067's lantern, rollo and wenna go in here)
       { id: 'nell', text: 'qt.mq-ch7.nell', obj: 'qt.mq-ch7.nell.obj', short: 'qt.mq-ch7.nell.short', target: { npc: 'nell' }, done: 'flag:seen:home.nell.lantern',
         on: 'TALK_END', hint: hint('mq-ch7', 'nell') },   // (js/content/dialogue/home.js)
+      { id: 'jetty', text: 'qt.mq-ch7.jetty', obj: 'qt.mq-ch7.jetty.obj', short: 'qt.mq-ch7.jetty.short', target: { anchor: 'jetty' }, done: 'flag:jettyOpen',
+        on: 'SCENE_END', hint: hint('mq-ch7', 'jetty') },   // (js/content/scenes/home.js ch7-jetty)
     ],
-    reward: [], set: [], journal: null,
+    reward: [], set: ['set:ch7'], journal: null,
   },
+  { id: 'mq-ch8-tbc', n: 8, kind: 'main', realm: 'home', title: 'qt.mq-ch8-tbc.title', placeholder: true, steps: [] },
   {
     id: 'errand-clover', n: 301, kind: 'errand', realm: 'home', title: 'qt.errand-clover.title', owner: 'clover', start: '!errand:clover=0',
     adapter: 'errand:clover',
@@ -69,3 +76,4 @@ export default [
     reward: [], set: [], journal: null,
   },
 ];
+export default QUESTS;

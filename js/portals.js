@@ -11,7 +11,8 @@
 //           marked `debug` (one inside a debug realm, such as the test dungeon's way out, S-050) may lead to a hidden
 //           realm: only a ?debug=1 load ever stands next to it
 //   locked  p.locked is set and p.locked.needs fails: offered, and Use says p.locked.say
-//   open    otherwise: Use (how 'use') or walking in (how 'walk' / 'climb') takes Pip through
+//   open    otherwise: Use (how 'use') or walking in (how 'walk' / 'climb') takes Pip through; how 'sail' (S-068b, a
+//           jetty's mooring post) leads to no realm of its own: Use opens the sea chart, whatever lies in the fog
 // A forced portal (G.debug.portals.force(id, to?), page session only, never saved) has its needs lifted, and the hidden-
 // realm rule with it (forcing is the debug way to reach a hidden realm such as the sandbox); `to` replaces its
 // destination. portalDest(p) is where a portal leads, force included.
@@ -47,7 +48,7 @@ export function doorPortal(it, S, ctx) {
   return p && S && portalState(p, S, ctx) !== 'hidden' ? p : null;
 }
 
-/** where portal p leads ({ realm, spawn }), a debug force's destination included */
+/** where portal p leads ({ realm, spawn }; null for a jetty's), a debug force's destination included */
 export function portalDest(p) {
   const f = forced.get(p.id);
   return (f && f.to) || p.to;
@@ -64,7 +65,7 @@ export function portalState(p, S, ctx = {}) {
   const force = forced.has(p.id);
   if (!force && !condTest(S, p.needs, ctx)) return 'hidden';
   const to = portalDest(p);
-  if (!to || !realmOpen(to.realm, force || p.debug === true, S, ctx)) return 'hidden';
+  if (p.how !== 'sail' && (!to || !realmOpen(to.realm, force || p.debug === true, S, ctx))) return 'hidden';
   if (p.locked && !condTest(S, p.locked.needs, ctx)) return 'locked';
   return 'open';
 }

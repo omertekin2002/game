@@ -128,6 +128,7 @@ function spotRound(W, x, z, dist, front = 0) {
 
 /** where an anchor id puts Pip in the active realm (S-030, G.debug.warpTo) → { x, z, yaw } or null:
  *    <spawn>       W.spawns[id] (the realm's arrive spawn is W.spawn when the world lists none by that name)
+ *    jetty         the root of Nell's Jetty (W.jetty, S-068b), facing out to sea
  *    npc:<id>      in front of the NPC's spot (W.npcSpots; a newcomer's in W.spots, js/content/folk.js), facing it
  *    arena:<id>    outside the guardian arena's entrance (W.arenas[id].outside, as G.debug.toBoss), facing its middle
  *    portal:<id>   the portal's `back` spawn (where Pip lands coming back through it)
@@ -137,6 +138,7 @@ export function anchorSpot(W, id, realm = null) {
   const S = W.spawns || {}, sp = (s) => (s ? { x: s.x, z: s.z, yaw: s.facing ?? null } : null);
   if (Object.hasOwn(S, id)) return sp(S[id]);
   if (realm && Object.hasOwn(REALMS, realm) && REALMS[realm].arrive === id && W.spawn) return sp(W.spawn);
+  if (id === 'jetty') return W.jetty ? { x: W.jetty.x, z: W.jetty.z, yaw: 0 } : null;
   const m = /^(npc|arena|portal):(.+)$/.exec(id);
   if (m && m[1] === 'npc') {
     const n = FOLK.find((q) => q.id === m[2]), s = n ? (W.spots || []).find((q) => q.id === n.spot) : W.npcSpots && W.npcSpots[m[2]];

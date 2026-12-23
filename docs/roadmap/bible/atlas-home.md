@@ -126,7 +126,7 @@ empty).
 | 2 | `placeThorns` | 71, 17 | S-013 | `thorns` | always ([#placeThorns](#placeThorns)) |
 | 3 | `placePortals` | 61, 11 | S-026 | `portalAnchors` | per flag ([#placePortals](#placePortals)) |
 | 4 | `placeRootDoor` | 73, 19 | S-056 | `rootDoor` | `wennaAwake` ([#pips-nook](#pips-nook)) |
-| 5 | `placeJetty` | 79, 23 | S-068 | `jetty` | `wennaAwake` ([#placeJetty](#placeJetty)) |
+| 5 | `placeJetty` | 79, 23 | S-068b | `jetty` | `wennaAwake` ([#placeJetty](#placeJetty)) |
 | 6 | `placeSpots` | 83, 29 | S-068 | `spots` (new NPC outdoor spots) | per NPC ([#spots](#spots)) |
 | 7 | `placeHollowDoors` | 89, 31 | S-073 | `hollowDoors` | Lantern ([#hollows](#hollows)) |
 | 8 | `placeVistas` | 97, 37 | S-076 | `vistas`, `hootsBoard` | always ([#vistas](#vistas)) |
@@ -507,7 +507,7 @@ Pass row 5, `new RNG(7151 * 79 + 23)`. Anchor (−14, 126): dry sand south of th
   reads `[E] Read · Mooring post`: "Nell's mooring. A note: 'Back... eventually. No sailing without a lamp. — N.'"
 - **The *Dandelion*** moored on the T-head's east side, bow south, no collider (boarding is the Sail prompt). Its
   model and brief live with the boat in [systems.md#boat](./systems.md#boat); here it is placed only.
-- **Spots**: Nell's day spot on the deck 3 m short of the T-head (`home:spot-nell-jetty`, written by `placeSpots`);
+- **Spots**: Nell's day spot on the deck 3 m short of the T-head, by its west rope (`home:spot-nell-jetty`, written by `placeSpots`);
   the Shores bench `home:bench-4` at the root ([#benches](#benches)); the fish spot `home:fish-jetty` off the T-head
   ([#fish-spots](#fish-spots)).
 - **The moonpath** (appended entry, S-218): a 2.0 m wide, 27 m long `deck` from the T-head's south edge due south
@@ -516,8 +516,9 @@ Pass row 5, `new RNG(7151 * 79 + 23)`. Anchor (−14, 126): dry sand south of th
   It renders as a shimmering silver ribbon of moonlight (`moonpath_strip`, additive, scrolling). Walking off its far
   end (a 3 m walk-in trigger) enters Moonmere. Feed on opening: "✿ The moon lays a path on the water."
 
-Visible: the jetty, post and boat appear with `wennaAwake` (Nell comes home in I.6 and ties up that night); before
-that the post-deck is inactive and not drawn.
+Visible (steps/M09-M12.md R3): from `wennaAwake` (Nell comes home in I.6 and ties up that night) three old posts, the old mooring post with
+her note and the boat; from `jettyOpen` the jetty. Before that its decks are inactive and not drawn. As built:
+[decision 53](#decisions-made-here).
 
 **ART BRIEF `home_jetty`** · a plain sun-bleached plank jetty on round pilings with rope rails, a T-head with two
 bollards and a crate of nets · deck 2.4 m wide, 22 m + 4 × 4 m head, 1.3 m above sea · `#c8a878` planks, `#8a6a48`
@@ -1631,3 +1632,9 @@ CANON left these open; this file decides them. Writers of the other bible files 
 49. **`placeSpots` as built** (2026-12-23, S-068a). It runs after `placeCourses` (row 11), which shipped first, and keeps 2 m off the sled's posts and board as off
     every earlier item. A spot is ≥ 2.5 m from every prompt, so Nell stands 3.9 m from her own door on seed 7151, at (11.99, −10.42), on the grass beside the
     garden walk. Until the jetty (S-068b) she stands there at every hour.
+53. **Nell's Jetty as built** (2026-12-23, S-068b; 50-52 are other tracks'). The deck stands 1.3 m over the sea, 0.8 m over the sand at its root, which nobody can step up: a **3 m ramp** comes down to the sand
+    north of the root. The root is `near((−14, 126), 0, 1)`, then the wider rings of rule 5, so on seed 7151 it is the pass's first draw, (−13.215, 125.876), 0.8 m from the anchor; the pass also wants the
+    sand before it open for the ramp and the speech. Three of the first 150 seeds have no such beach and no jetty. The run has rails as a shipped bridge has (the ropes); the T-head has none, because the sea
+    round it is too deep to step into. Two more posts stand at the deck's mouth and three under the T-head's corners; the fourth corner is the mooring post. Nell stands 0.62 m west of the deck's middle: in the
+    middle she would shut a 2.4 m deck. At the old posts the *Dandelion* does have a body, though the step gives her none, because Pip can wade to her stern there and stood inside the hull. `placeSpots`' print changed
+    with its second row; no earlier spot moved.

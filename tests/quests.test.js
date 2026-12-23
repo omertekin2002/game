@@ -34,17 +34,26 @@ describe('the registry', () => {
     expect(TRACK_FLAG).toBe('track');
   });
   test('the home table: Act I and the two errands, each an adapter, then the activities (S-158a), by id and n, in QUEST_IDS', () => {
-    expect(Object.keys(QUESTS)).toEqual(['mq-act1', 'mq-ch7', 'errand-clover', 'errand-ribbit', 'act-sledding']);
+    expect(Object.keys(QUESTS)).toEqual(['mq-act1', 'mq-ch7', 'mq-ch8-tbc', 'errand-clover', 'errand-ribbit', 'act-sledding']);
     expect(quest('mq-act1')).toMatchObject({ n: 1, kind: 'main', realm: 'home', title: 'qt.mq-act1.title', owner: 'shellby', start: null, adapter: 'act1' });
     expect(quest('mq-act1').steps.map((s) => s.id)).toEqual(['talk', 'seeds', 'bloom', 'dusk']);
     expect(quest('mq-ch7')).toMatchObject({ n: 7, kind: 'main', realm: 'home', start: 'flag:wennaAwake', doneWhen: 'flag:ch7', adapter: null });
     expect(quest('errand-clover')).toMatchObject({ n: 301, kind: 'errand', owner: 'clover', adapter: 'errand:clover' });
     expect(quest('errand-ribbit')).toMatchObject({ n: 302, kind: 'errand', owner: 'ribbit', adapter: 'errand:ribbit' });
     expect([byN(1), byN(7), byN(301), byN(302)].map((q) => q.id)).toEqual(['mq-act1', 'mq-ch7', 'errand-clover', 'errand-ribbit']);
-    expect(byN(8)).toBe(null);
+    expect(byN(9)).toBe(null);
     expect(quest('nope')).toBe(null);
     expect(quest('act-sledding')).toMatchObject({ n: 206, kind: 'activity', owner: 'frostbun', start: 'ending', adapter: null, reward: [], set: [] });
-    for (const q of Object.values(QUESTS)) expect(QUEST_IDS.get(q.id)).toEqual({ steps: q.steps.length, adapter: q.kind !== 'activity' && q.id !== 'mq-ch7' });
+    for (const q of Object.values(QUESTS)) expect(QUEST_IDS.get(q.id)).toEqual({ steps: q.steps.length, adapter: q.kind !== 'activity' && !['mq-ch7', 'mq-ch8-tbc'].includes(q.id) });
+  });
+  test('the placeholder for chapter 8 (S-068b): no steps; it never starts, moves, reopens or is active, whatever a save says of it', () => {
+    const q = quest('mq-ch8-tbc'), S = { ...awake(), quests: { 'mq-ch7': 'done', 'mq-ch8-tbc': 0 } };
+    S.flags.ch7 = true;
+    expect(q).toMatchObject({ n: 8, kind: 'main', placeholder: true, steps: [], start: null });
+    expect([start(save(), 'mq-ch8-tbc'), start(S, 'mq-ch8-tbc'), stepOf(S, 'mq-ch8-tbc'), stepOf({ quests: { 'mq-ch8-tbc': 'done' } }, 'mq-ch8-tbc')]).toEqual([false, false, undefined, undefined]);
+    expect(active(S).map((x) => x.id)).not.toContain('mq-ch8-tbc');
+    expect([advance(S, { type: 'SCENE_END' }), objective(S, 'home')]).toEqual([[], null]);
+    expect(() => addQuests([{ id: 'mq-x', kind: 'main', n: 40, placeholder: true, steps: [step('a')] }])).toThrow('needs steps');
   });
   test('a bad entry, a duplicate id or a duplicate n throws', () => {
     expect(() => addQuests([{ id: 'Bad Id', kind: 'main', n: 40, steps: [step('a')] }])).toThrow('bad entry');
@@ -318,6 +327,13 @@ describe('the journal (S-037a)', () => {
     expect(rows(J.side)).toEqual([['errand-ribbit', 0]]);
     expect(rows(J.done)).toEqual([['errand-clover', 'done']]);
     expect(rows(journalQuests(fixture('v6-bloomed')).done)).toEqual([['errand-clover', 'done'], ['errand-ribbit', 'done']]);
+  });
+  test('while the lands are behind fog, chapter 8 waits at the end of the main quests; else it is nowhere (S-068b)', () => {
+    const S = { ...awake(), quests: { 'mq-ch7': 'done' } };
+    expect(rows(journalQuests(S, true).main)).toEqual([['mq-ch8-tbc', 'tbc']]);
+    expect(rows(journalQuests({ ...S, quests: { 'mq-ch7': 0 } }, true).main)).toEqual([['mq-ch7', 0], ['mq-ch8-tbc', 'tbc']]);
+    const J = journalQuests(S);
+    expect([J.main, ...Object.values(J).flat().filter((r) => r.quest.placeholder)]).toEqual([[]]);
   });
   test('a side quest and an activity land in their own sections', () => {
     plant({ id: 'ss-51', n: 151, kind: 'side', start: null, steps: [step('a')] }, { id: 'ac-1', n: 201, kind: 'activity', start: null, steps: [step('a')] });

@@ -22,6 +22,9 @@ import { Feed, Notices, Coach, KeyHints, hudMem } from './hud/notify.js';
 import { Compass, Minimap, MapCard, navMarkers, objective, placeWaypoint, markerStore } from './hud/nav.js';
 import { MenuList, SettingsCard, ControlsCard, Nav } from './hud/menus.js';
 import { trackerHtml } from './hud/tracker.js';
+import { ChartCard } from './hud/chart-card.js';
+import { chartHere, tbc } from './chart.js';
+import { REALMS } from './realms/index.js';
 import { Journal } from './hud/journal.js';
 import './hud/journal-items.js';   // registers the journal's Items tab (S-037b)
 import './hud/journal-best.js';    // registers the journal's Bestiary tab (S-046)
@@ -85,7 +88,7 @@ export class UI {
     this.floaters = [];
     this.dlg = null;
     this.shop = null;
-    this.menu = null; // 'pause' | 'settings' | 'controls' | 'map' | 'log' | 'journal' | 'ending' | null
+    this.menu = null; // 'pause' | 'settings' | 'controls' | 'map' | 'log' | 'journal' | 'chart' | 'ending' | null
     this.shown = { hp: -1, maxHp: -1, coins: -1, potions: -1, seeds: -1, tool: -1 };
     this.vw = window.innerWidth; this.vh = window.innerHeight;
     this.frameMs = []; this.markers = [];
@@ -154,6 +157,9 @@ export class UI {
     // the map card's header: the title and a two-tab strip "Map · Field Notes" (S-037a: {tabNext} or a click opens the journal)
     this.mapEl = this.overlay('mapview', `<div class="card panel paper"><div class="mhead"><h2>Starseed Isle</h2><div class="mtabs"><button class="mtab on" data-mt="map">${esc(text('ui.map.tab.map'))}</button><button class="mtab" data-mt="journal">${esc(text('ui.pause.journal'))}</button></div><button class="btn sm x" data-close aria-label="Close">✕</button></div>
       <div class="mframe"><canvas></canvas></div><div class="legend"></div><div class="track mtrack" aria-label="Completion"></div><div class="small mhint"></div></div>`);
+    // the sea chart at a jetty (S-068b, `Sail · the Dandelion`): js/hud/chart-card.js's view, and a line that says where the chosen land is and why nobody sails there
+    this.sailEl = this.overlay('sailview', `<div class="card panel paper"><div class="mhead"><h2></h2><button class="btn sm x" data-close aria-label="Close">✕</button></div>
+      <div class="cframe"><canvas class="cchart"></canvas></div><div class="ccap" role="status"></div><div class="small mhint"></div></div>`);
     // Hoot's Field Notes (S-037a): two pages, the list and the detail with Hoot's margin note (js/hud/journal.js)
     this.journalEl = this.overlay('journal', `<div class="card panel journal"><div class="jhead"><h2></h2><div class="jtabs" role="tablist"></div></div>
       <div class="jbody"><div class="jlist"></div><div class="jdetail"><div class="jdbody"></div><div class="jmargin"></div></div></div>
@@ -192,6 +198,11 @@ export class UI {
     this.mapCard.onChange = (wp) => { uiSfx(wp ? 'waypoint' : 'uiBack'); this.markersDirty = true; };
     this.journal = new Journal($('.card', this.journalEl), this);
     $('[data-mt="journal"]', this.mapEl).addEventListener('click', () => this.openJournal('quests', 'map'));
+    this.sailChart = new ChartCard($('.cchart', this.sailEl), (n) => this.sailPick(n));
+    $('[data-close]', this.sailEl).addEventListener('click', () => this.closeMenu());
+    // (a press beside the card, not one that only ends there)
+    this.sailEl.addEventListener('pointerdown', (e) => { this.sailEl.armed = e.target === this.sailEl; });
+    this.sailEl.addEventListener('click', (e) => { if (this.sailEl.armed && e.target === this.sailEl) this.closeMenu(); this.sailEl.armed = false; });
     this.pauseList = new MenuList([...this.pauseEl.querySelectorAll('.menu button')], (i) => this.onPauseChoice(i));
     this.menuNav = new Nav();
     $('[data-close]', this.mapEl).addEventListener('click', () => this.closeMenu());
@@ -222,7 +233,7 @@ export class UI {
     const vu = Assets.url('ui', 'ui_vignette_hurt');
     if (vu) { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { this.vignette.style.setProperty('--vig', `url("${vu}")`); this.vignette.classList.add('art'); }; im.src = vu; }
     const pu = Assets.url('ui', 'ui_paper');
-    if (pu) { const im = new Image(); im.onload = () => { $('.card', this.mapEl).style.backgroundImage = `url("${pu}")`; }; im.src = pu; }
+    if (pu) { const im = new Image(); im.onload = () => { for (const o of [this.mapEl, this.sailEl]) $('.card', o).style.backgroundImage = `url("${pu}")`; }; im.src = pu; }
   }
   /** S-065: Wenna's art, once she is awake (js/wenna-mod.js asks as her first words come near): the glow round the screen and
    *  her frame's corner of golden leaves. Without them the glow is a CSS gradient and the corner stays plain (styles.css) */
@@ -488,6 +499,7 @@ export class UI {
       const o = objective(g.world, S, g.player.pos, g.npcs), was = this.obj;
       if ((o && o.id) !== (was && was.id)) this.objT = 1;     // the line follows the compass at once
       this.obj = o;
+      this.rest = o || !S.ending ? '' : tbc(S, REALMS) ? text('ui.tbc') : 'The isle is blooming ✿';   // (the line when there is nothing to do next; S-068b: tbc)
       // the marker list is rebuilt only when what it reads changed (the world, the objective, beaten guardians, seeds,
       // the map marker), not on every 0.5 s objective check while Pip walks
       const sk = this.markerKey(g.world, S, o);
@@ -557,7 +569,7 @@ export class UI {
     // no-break spaces: the distance stays whole ("117 m"), on the line of its "·" (the portrait line wraps: a lone "m" did)
     // a quest step with no target (S-036): its text alone, no distance
     const far = o && Number.isFinite(o.x) && Number.isFinite(o.z);
-    const txt = !o ? (g.S.ending ? 'The isle is blooming ✿' : '') : !far ? o.text : o.text + '\u00a0· ' + Math.round(Math.hypot(o.x - pl.x, o.z - pl.z)) + '\u00a0m';
+    const txt = !o ? this.rest || '' : !far ? o.text : o.text + '\u00a0· ' + Math.round(Math.hypot(o.x - pl.x, o.z - pl.z)) + '\u00a0m';
     if (txt !== this.objShown) {
       this.objShown = txt;
       const tn = this.objText.firstChild;
@@ -692,6 +704,28 @@ export class UI {
     const dev = deviceKind();
     $('.mhint', this.mapEl).innerHTML = fmtKeys(dev === 'touch' ? 'Tap the map to drop a marker · tap it again to remove it' : dev === 'pad' ? '{move} move · {ok} drop a marker · {tabNext} Field Notes · {back} close' : 'Click to drop a marker (click it again to remove) · {map} close', { html: true });
     uiSfx('uiOpen');
+  }
+  /** the sea chart at a jetty (S-068b): how far the player knows the lands across the water (js/chart.js), from realm `realm`. Nobody sails yet: S-081 gives an open land its voyage */
+  openChart(S, realm) {
+    const dev = deviceKind(), C = this.sailChart;
+    this.menu = 'chart';
+    this.showOverlay(this.sailEl, true);
+    C.sel = null;
+    C.open({ S, realms: REALMS, here: chartHere(realm, REALMS) });
+    $('.mhead h2', this.sailEl).textContent = text(C.view.title);
+    this.sailLine(C.view.caption && text(C.view.caption));
+    $('.mhint', this.sailEl).innerHTML = fmtKeys(text('ui.sail.hint.' + dev), { html: true });
+    uiSfx('uiOpen');
+  }
+  /** the line under it: what it is opened with (its caption), then the chosen land's name, and why nobody sails there */
+  sailLine(line = null) {
+    const C = this.sailChart, n = C.node(), here = n.id === C.ctx.here;
+    $('.ccap', this.sailEl).textContent = line || (here ? text('ui.chart.here', { name: n.name }) : n.state === 'fog' && n.line ? n.name + ' · ' + text(n.line) : n.name);
+  }
+  /** a land picked: the fog's line, in the feed too (an open land's as well, until S-081) */
+  sailPick(n) {
+    this.sailLine();
+    if (n.id !== this.sailChart.ctx.here && n.line) { this.toast(text(n.line)); uiSfx('uiBack'); } else uiSfx('uiMove');
   }
   /** drop the map marker at (x, z) through the map card's waypoint code (placeWaypoint, as its confirm does), without
    *  the confirm's "again on it removes it": the journal's Show on map → the marker, or null outside the island */
@@ -1100,9 +1134,10 @@ export class UI {
   closeMenu(silent) {
     const m = this.menu;
     this.menu = null;
-    for (const o of [this.pauseEl, this.mapEl, this.settingsEl, this.controlsEl, this.logEl, this.journalEl]) if (o.classList.contains('show') || !o.classList.contains('hidden')) this.showOverlay(o, false);
+    for (const o of [this.pauseEl, this.mapEl, this.sailEl, this.settingsEl, this.controlsEl, this.logEl, this.journalEl]) if (o.classList.contains('show') || !o.classList.contains('hidden')) this.showOverlay(o, false);
     if (m === 'settings') this.settingsCard.hide();
     if (m === 'skyride') this.rideMenu.close();
+    if (m === 'chart') this.sailChart.close();
     if (m === 'fitting') this.fitting.close();
     if (m === 'journal') {
       this.journal.hide();
@@ -1137,6 +1172,11 @@ export class UI {
       const a = input.axis();
       if (a.l > 0.05) this.mapCard.nudge(a.x, a.y, dt);
       if (input.menuPressed('interact') || input.menuPressed('jump') || (input.menuPressed('attack') && input.lastDevice !== 'mouse')) this.mapCard.confirm();
+    } else if (m === 'chart') {
+      const o = this.menuNav.read(input, dt);
+      if (o.back) { this.closeMenu(); return; }
+      if ((o.x || o.y) && this.sailChart.move(o.x, o.y)) { this.sailLine(); uiSfx('uiMove'); }
+      if (o.ok) this.sailChart.pick();
     } else if (m === 'journal') {
       if (this.journal.input(input, dt)) this.closeMenu();   // 'close', or 'map' ({tabPrev} on the first tab: back to it)
     } else if (m === 'log') {

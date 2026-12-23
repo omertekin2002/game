@@ -18,7 +18,7 @@ import { ANCHOR_RE, FADES, MAX_RUN, NO_REPLAY, SHOT_PRESETS, START_RE, STEP_KIND
 import { EV } from '../js/events.js';
 import { KINDS as QUEST_KINDS, N_RANGE, QUESTS } from '../js/quests.js';
 import { VARS as DIALOGUE_VARS, VAR_TOKENS } from '../js/dialogue.js';
-import { HOME_PORTALS, ROOT_DOOR } from '../js/content/portals.js';
+import { HOME_PORTALS, JETTY_PORTAL, ROOT_DOOR } from '../js/content/portals.js';
 import { REALMS, generateRealm } from '../js/realms/index.js';
 import NOOK from '../js/realms/interiors/nook.js';
 import { activityEffects } from '../js/content/activities.js';
@@ -237,12 +237,13 @@ function lintScenes(scenes) {
   return out;
 }
 
-/** every effect from dialogue tables and scene scripts (both `flag` steps and `after`), tagged with its source */
+/** every effect from dialogue tables and scene scripts (both `flag` steps and `after`: a scene is one source, S-068b's sets its flag as the
+ *  jetty appears and once more at its end), tagged with its source */
 function storyEffects(entries, scenes) {
   return [
     ...entries.flatMap((e) => [].concat(e.set ?? []).map((f) => [f, 'dialogue ' + e.id])),
     ...scenes.flatMap((s) => [
-      ...(s.steps || []).flatMap((st, i) => (stepKind(st) === 'flag' ? stepEffects(st, { flags: {} }).map((e) => [e, `scene ${s.id} step ${i}`]) : [])),
+      ...(s.steps || []).flatMap((st) => (stepKind(st) === 'flag' ? stepEffects(st, { flags: {} }).map((e) => [e, 'scene ' + s.id]) : [])),
       ...[].concat(s.after ?? []).map((e) => [e, 'scene ' + s.id]),
     ]),
   ];
@@ -261,6 +262,7 @@ const ADAPTER_RE = /^(act1|errand:([a-z0-9_-]+))$/;
  *  exist, and a `done`; obj ≤ 32 and short ≤ 15 characters with every {var} filled as '99'; `on` an EV key; vars VARS
  *  providers; start, done and doneWhen pass the condition lint; reward and set pass the effect lint (no take: of a tool or key
  *  item); an adapter is 'act1' or 'errand:<a shipped errand>', and its conditions read no quest: atom (stepOf would recurse).
+ *  A placeholder (S-068b) is a title and nothing else.
  *  S-038b (systems.md#hints): a nudge names a place or a person, never a button sequence: no KEY_TOKENS token in hint[0]
  *  (the answer may carry one) */
 function lintQuests(quests) {
@@ -284,6 +286,7 @@ function lintQuests(quests) {
     for (const x of lintCond(q.start ?? null)) bad('start ' + x);
     for (const x of lintCond(q.doneWhen ?? null)) bad('doneWhen ' + x);
     for (const x of [...[].concat(q.reward ?? []), ...[].concat(q.set ?? [])].flatMap((e) => lintEffect(e))) bad('effect ' + x);
+    if (q.placeholder) { if (q.placeholder !== true || (q.steps || []).length || (q.start ?? null) !== null || adapter !== null || (q.reward || []).length || (q.set || []).length) bad('a placeholder is a title alone'); continue; }
     if (!Array.isArray(q.steps) || !q.steps.length) { bad('no steps'); continue; }
     const sids = new Set();
     q.steps.forEach((st, i) => {
@@ -346,7 +349,8 @@ const PLANNED_REALMS = new Set([
 const PLANNED_QUESTS = new Set(Array.from({ length: 53 }, (_, i) => 'ss-' + String(i + 1).padStart(2, '0')));
 const PORTAL_HOW = ['use', 'walk', 'climb', 'sail', 'touch'];
 /** the problems with one portal record or HOME_PORTALS row → [] when its needs and locked.needs parse with known ids (a
- *  planned side-story quest allowed), its realm is in REALMS or planned, and its how is known */
+ *  planned side-story quest allowed), its realm is in REALMS or planned, and its how is known. One that sails (S-068b) names no
+ *  realm: it opens the chart */
 function lintPortal(p) {
   const out = [];
   for (const [what, c] of [['needs', p.needs], ['locked.needs', p.locked ? p.locked.needs : null]]) {
@@ -356,6 +360,7 @@ function lintPortal(p) {
     }
   }
   if (p.locked && typeof p.locked.say !== 'string') out.push(`${p.id}: locked without a say line`);
+  if (p.how === 'sail') { if (p.to) out.push(`${p.id}: it sails, and names a realm`); return out; }
   const realm = p.to && p.to.realm;
   if (!Object.hasOwn(REALMS, realm) && !PLANNED_REALMS.has(realm)) out.push(`${p.id}: unknown realm ${realm}`);
   if (!p.to || typeof p.to.spawn !== 'string') out.push(`${p.id}: no destination spawn`);
@@ -383,7 +388,7 @@ const enemyTables = () => [
   ...Object.keys(REALMS).filter((id) => id !== 'home').flatMap((id) => generateRealm(id).regions.map((r) => ({ src: id + ':' + r.id, enemies: r.enemies }))),
 ];
 
-const allPortals = () => [...HOME_PORTALS, ROOT_DOOR, ...Object.keys(REALMS).filter((id) => id !== 'home').flatMap((id) => generateRealm(id).portals)];
+const allPortals = () => [...HOME_PORTALS, ROOT_DOOR, JETTY_PORTAL, ...Object.keys(REALMS).filter((id) => id !== 'home').flatMap((id) => generateRealm(id).portals)];
 
 // The gentle-words lint (charter.md#gentle-words, its "lint fails on" column; S-058): whole words, any case
 const HARSH = ['kill', 'killed', 'die', 'died', 'dies', 'dead', 'death', 'slay', 'slain', 'murder', 'game over', 'knocked out', 'defeated', 'crushed', 'dying', 'wounded', 'wound',

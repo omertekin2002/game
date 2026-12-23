@@ -41,6 +41,7 @@ export function postpassPrint(w) {
   const out = {};
   for (const k of POST_PASSES) if (Array.isArray(w[k])) out[k] = fnvStr(JSON.stringify(w[k]));
   if (w.rootDoor) out.rootDoor = fnvStr(JSON.stringify(w.rootDoor));   // S-056a: one record, not a list
+  if (w.jetty) out.jetty = fnvStr(JSON.stringify(w.jetty));   // S-068b: one record too
   return out;
 }
 

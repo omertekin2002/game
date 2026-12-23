@@ -83,6 +83,19 @@ export default {
   'ui.sled.keys.touch': 'Steer with the stick',
   'ui.pause.journal': 'Field Notes',
   'ui.map.tab.map': 'Map',
+  // the sea chart (js/chart.js, js/hud/chart-card.js; the same lines as S-080's) and its card at a jetty (S-068b, js/ui.js openChart)
+  'ui.chart.title.sketch': 'The Wide Blue',
+  'ui.chart.title.chart': 'The Lamplighter\'s Chart',
+  'ui.chart.title.clover': 'Clover\'s Chart',
+  'ui.chart.caption.sketch': 'Nell knows the way to Duskwick.',
+  'ui.chart.here': '{name} · Pip is here',
+  'ui.chart.fog': 'Nell won\'t risk the fog yet.',
+  'ui.chart.fog.reef': 'Past the reef? Not without a good light, Pip.',
+  'ui.sail.hint.kbm': 'Click a land, or the arrows and Enter · {pause} close',
+  'ui.sail.hint.pad': '{move} choose · {ok} pick · {back} close',
+  'ui.sail.hint.touch': 'Tap a land · tap outside to close',
+  // the story goes on past the fog (js/chart.js tbc): the objective line and chapter 8's row in the journal, until S-091
+  'ui.tbc': 'To be continued ✿',
   'ui.nook.plaque.read': 'Plaque',   // S-056b: a keepsake shelf's
   'ui.nook.plaque.count': '{name} · {n} of 4',
   // the map card in a dungeon (S-052b, dungeons.md R8; js/ui.js openMap): its legend

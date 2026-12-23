@@ -114,8 +114,8 @@ describe('Nell\'s lines', () => {
     expect(talk(S, 'nell')).toEqual(LAMP);
     expect([S.flags['seen:home.nell.lantern'], S.flags['met:nell']]).toEqual([true, true]);
     expect([talk(S, 'nell'), talk(S, 'nell')]).toEqual([[LAMP[1]], [LAMP[1]]]);
-    S.flags.jettyOpen = true;
-    expect(talk(S, 'nell')).toEqual([HOME[0]]);   // (S-068b has her line from here on)
+    S.flags.jettyOpen = true;   // (S-068b: tests/jetty.test.js)
+    expect(talk(S, 'nell')).toEqual(['Lamp\'s on the mast. She\'s ready when you are.']);
   });
   test('with the Lantern before the step, she does not say the chapter\'s lines, nor that she has no lamp', () => {
     const S = evening({}, true);

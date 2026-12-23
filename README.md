@@ -226,10 +226,10 @@ stay within their size limits, atlas JSON cells fit their images, realm tags mat
 a fallback in `js/realms/fallbacks.js`.
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
-(`.github/workflows/ci.yml`) runs 15 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
-only): `unit`, `e2e` (`smoke`, `opening` and `skyride`), `pwa`, `playthrough`, and 11 grouped `inpage` jobs (`core-wp1-wp3-wp8-wp9-act1`
+(`.github/workflows/ci.yml`) runs 16 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
+only): `unit`, `e2e` (`smoke`, `opening` and `skyride`), `pwa`, `playthrough`, and 12 grouped `inpage` jobs (`core-wp1-wp3-wp8-wp9-act1`
 in two pages, `wp4-wp7`, `story-bosses-species-journal` plus `journal-layout` once more at `390x844` with
-`?noassets=all`, `realm` in four shards, `tools` with `dungeons` in two shards, `act-home`, and `wenna` with `wenna-layout`, the latter once more on the same phone); heavy suites stay out of CI. The push of a PR's merge commit to `main` runs only `unit`
+`?noassets=all`, `realm` in four shards, `tools` with `dungeons` in two shards, `act-home`, and `wenna` in two shards with `wenna-layout`, the latter once more on the same phone); heavy suites stay out of CI. The push of a PR's merge commit to `main` runs only `unit`
 (the PR's run covered the merge); Playwright's Chromium is cached between runs.
 
 Chapters (`tests/chapter.mjs`, S-030): each chapter is a spec in `tests/fixtures/chapters/<id>.json` (`id`, `start` (a
@@ -239,8 +239,8 @@ save fixture), `realm`, `spawn`, `steps`, `expect`). The runner loads the start 
 `test-results/chapters/<id>-end.json`; committed as `tests/fixtures/chapters/<id>-end.json`, `bun test`
 (`tests/chapters.test.js`) checks it equals the next chapter's start (`ORDER.json` order) on flags, items, quests, seeds,
 collect and realm. Today there are the `sandbox` chapter (what it plays, a realm swap and the walk-in portal home, is the `realm` in-page
-suite's too) and `ch7`, chapter 7 as far as it is built: the root door, the stair, the Lantern's chest, Nell (the `dungeons` and `wenna` suites play
-the same). CI runs neither; `node tests/chapter.mjs ch7` does.
+suite's too) and `ch7`, chapter 7 as far as it is built: the root door, the stair, the Lantern's chest, Nell, Mayor Ribbit, his speech on the beach and the sea chart (the
+`dungeons` and `wenna` suites play the same). CI runs neither; `node tests/chapter.mjs ch7` does.
 
 `test:inpage` runs the in-page tests described in the next section, which also run by hand from the browser console.
 
@@ -285,7 +285,9 @@ species back).
 Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it) and wakes her: Talk at the pedestal, Ask the Tree in her
 voice, her hum near by (`G.debug.wenna()` reads the state; `lanternGot` and `ch8` move her lines on). To see her wake (I.6), stand in the village on a bloomed
 save and `G.debug.setTime(17.3)`: the first dusk comes a moment later (`G.debug.scene.skip()` skips it, the Lore tab plays it again). `G.debug.flags.set('nellHome', true)` brings Nell to her door
-(`G.debug.standAt('nell')`; `G.debug.give('lantern')` and `G.debug.quest.set('mq-ch7', 1)` give her something to look at); `G.debug.realm('nook')` goes straight into Pip's Nook;
+(`G.debug.standAt('nell')`; `G.debug.give('lantern')` and `G.debug.quest.set('mq-ch7', 1)` give her something to look at). One step on (`quest.set('mq-ch7', 2)`) Mayor Ribbit
+calls Pip to the beach, and `G.debug.warpTo('jetty')` starts his speech; `G.debug.flags.set('jettyOpen', true)` puts up Nell's Jetty without it (`G.debug.jetty()` reads what is in the picture,
+`G.debug.realm('home', 'jetty_end')` stands at its end, by the mooring post that opens the sea chart); `G.debug.realm('nook')` goes straight into Pip's Nook;
 `G.debug.flags.set('lanternGot', true)` opens the Keepsake Hollow beside it, and the open stair (or
 `G.debug.realm('under_roots')`, `?debug=1&realm=under_roots`) leads into the first dungeon, rooms 1-5 so far.
 

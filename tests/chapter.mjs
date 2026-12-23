@@ -11,10 +11,10 @@
 //   talk { npc }            stand in front of the NPC (G.debug.standAt), wait until it is the Use target, press interact,
 //                           then confirm every dialogue box (interact presses) until none comes back
 //   use { id }              a portal id (W.portals): a walk-in one warps Pip onto it, a `use` one aims at it and presses
-//                           interact; either waits for the realm swap. Otherwise an interactable: a shell / keepsake /
+//                           interact; either waits for the realm swap, but one that sails (S-068b) for the sea chart, and closes it. Otherwise an interactable: a shell / keepsake /
 //                           reason / chest id, or <kind>[:<n>] for sign | door | chest | well | pedestal (G.debug.standAt's nth,
 //                           nearest the spawn first); it is aimed at, Used, and its dialogue read through
-//   warpTo { anchor }       G.debug.warpTo (a spawn, npc:<id>, arena:<id>, portal:<id>, a reason or thornvine id)
+//   warpTo { anchor }       G.debug.warpTo (a spawn, jetty, npc:<id>, arena:<id>, portal:<id>, a reason or thornvine id)
 //   realm { id, spawn }     G.debug.realm
 //   killBoss { key }        G.debug.killBoss(key) (the fight, the win and, for a first win, the handover skipped)
 //   flag { key, value }     G.debug.flags.set
@@ -98,6 +98,12 @@ async function pageStep([s, STEP]) {
           }
           if (!stood) return fail(`portal ${s.id} never became the Use target`, where());
           pressUse(1);
+        }
+        if (p.how === 'sail') {
+          if (!until(() => ui.menu === 'chart', 2)) return fail(`portal ${s.id} opened no chart (menu: ${ui.menu})`, where());
+          const nodes = ui.sailChart.view.nodes.map((n) => n.id + ' ' + n.state);
+          ui.closeMenu(); frame(2);
+          return { ok: true, data: { chart: nodes } };
         }
         const from = game.realms.id;
         if (!until(() => game.realms.busy, 5)) return fail(`portal ${s.id} did not take Pip through (refuse: ${game.realms.refuse()})`, where());

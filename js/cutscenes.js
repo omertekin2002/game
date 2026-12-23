@@ -23,10 +23,14 @@
 //   the sky's events (js/scene-fx.js draws the lights), the root door's. A scene that starts by itself (js/scenes.js whole) is all or nothing: nothing
 //   is saved while it runs, so one the player quits in the middle of starts again at the next Continue, and nothing it does outlives it but what its
 //   end saves: watched, skipped or cut off, the save comes to be the same.
+// - S-068b, for the speech on the beach: a scene may start where Pip steps (enter:w:<anchor>, sceneEntered); `warp` puts a villager of the cast somewhere too, and `despawn` sends him
+//   back; `spawn` makes a body of a look record (js/content/looks.js: the ducks) or of a guardian. jetty.old / jetty.build show Nell's Jetty as it was and as it is (js/jetty-mod.js).
 import * as THREE from 'three';
 import { G, sfx, music, musicLayer } from './core.js';
 import { SEED_ORDER, SEEDS, BOSSES, progress } from './data.js';
 import { personOf } from './content/folk.js';
+import { NPC_LOOKS } from './content/looks.js';
+import { NPC } from './npcs.js';
 import { toonMat, sharedOutline, meshWithOutline } from './toon.js';
 import { seedBuilt } from './models.js';
 import { item as itemDef, give as giveItem } from './items.js';
@@ -44,7 +48,7 @@ import { wennaName } from './content/wenna.js';
 import { t } from './text/index.js';
 import { makeModel } from './assets.js';
 import { shotIn, shotOut } from './view/shots.js';
-import { MAX_RUN, NO_REPLAY, SceneRun, allScenes, blocks, bound, canStart, firstLineAt, getScene, isSceneEvent, keptOnSkip, sceneHour, sceneSeen, stepKind, whole } from './scenes.js';
+import { MAX_RUN, NO_REPLAY, SceneRun, allScenes, blocks, bound, canStart, firstLineAt, getScene, isSceneEvent, keptOnSkip, sceneHour, sceneSeen, stepKind, walkIns, whole } from './scenes.js';
 
 const D2R = Math.PI / 180;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3();
@@ -441,6 +445,8 @@ export const CutsceneMixin = {
  *  m over the target) and their horizontal FOVs; actors walk at `walk` m/s; an enemy alive within `calmR` m keeps a
  *  scene waiting; {interact} held `skipHold` s skips */
 export const SC = { two: 2.4, twoUp: 1.4, twoSide: 0.55, over: 2.4, overUp: 0.4, wide: 14, wideUp: 6, crane: 15, fovH: 56, wideFovH: 62, walk: 1.6, calmR: 24, skipHold: HO.skipHold, endOut: 0.4 };
+/** an `enter:w:` scene starts within r m of its anchor and dy m of its floor (S-090) */
+const ENTER = { r: 2, dy: 1.2 };
 /** the free camera (S-066): `lookout` is where a crane at the sky rises to, over the Great Tree's crown, by way of `over` (clear of its leaves). The
  *  horizontal field of view: `sky` on a far isle (narrow, so its windows are lights and not dots), `land` on a place of the island, `from` for a wide shot
  *  from a place of its own; at most `tall` on a portrait screen; a long turn opens it by up to `turn` on the way. A turn waits `lead` s, so the light
@@ -488,13 +494,37 @@ export const SCENE_EVENTS = {
     const id = step.actor, at = game.sceneAnchor(c, step.at || 'pip', new THREE.Vector3());
     if (!id || !at) return;
     if (c.actors[id]) game.dropActor(c, id);
+    const f = step.face ? game.sceneAnchor(c, step.face, _u) : null, yaw = f ? yawOf(f.x - at.x, f.z - at.z) : 0;
+    if (Object.hasOwn(NPC_LOOKS, step.model)) {   // S-068b: one of the folk, living as the villagers do (js/npcs.js), for the scene
+      const n = new NPC({ id: step.model, key: 'npc_' + step.model, name: '', wander: 0 }, { x: at.x, z: at.z, rot: yaw });
+      n.pose('idle');
+      game.npcs.push(n);
+      c.actors[id] = { npc: n, root: n.root, height: n.height };
+      return;
+    }
+    const beast = Object.keys(BOSS_DEFS).find((k) => BOSS_DEFS[k].model === step.model);
+    if (beast) {   // S-068b: a guardian, for once up on something (the anchor's own height)
+      const b = bossBody(beast, 'char'), g = new THREE.Group();
+      g.add(b.group); g.scale.setScalar(step.scale || 1); g.position.copy(at); g.rotation.y = yaw;
+      game.scene.add(g);
+      c.actors[id] = { root: g, mats: b.mats, height: b.height * (step.scale || 1) };
+      return;
+    }
     const card = CARDS[step.model] ? game.sceneFx.card(step.model) : null;   // a painted one (S-066), on the water where there is no ground
     const m = !card && step.model ? makeModel(step.model) : null, root = card ? card.root : m ? m.group : new THREE.Group();
     root.position.set(at.x, card ? Math.max(0, game.world.ground(at.x, at.z)) : game.world.ground(at.x, at.z), at.z);
     game.scene.add(root);
     c.actors[id] = { root, mats: m ? m.materials : [], height: card ? card.height : m ? m.height : 1, card, y0: root.position.y, t: 0 };
   },
-  despawn(game, step, c) { if (step.actor) game.dropActor(c, step.actor); },
+  /** a scene actor goes; a villager the scene put somewhere (warp) goes back */
+  despawn(game, step, c) {
+    if (step.actor && c.actors[step.actor]) { game.dropActor(c, step.actor); return; }
+    const a = step.actor ? game.sceneActor(c, step.actor) : null;
+    if (a && a.kind === 'npc') game.sceneGoesBack(c, a.o);
+  },
+  /** Nell's Jetty in the picture (S-068b, js/jetty-mod.js show): as it was before the speech (which a replay needs), and built */
+  'jetty.old'(game, step, c) { c.jetty = true; if (game.jetty) game.jetty.show('old'); },
+  'jetty.build'(game, step, c) { c.jetty = true; game.syncPost(); if (game.jetty) game.jetty.show('built'); },
   /** Wenna's face: awake is how the bloomed Tree looks (steps/M09-M12.md R18); any other state waits for its decals (ch12) */
   face(game, step) { if (step.state !== 'awake' && !SAID.has(step.state)) { SAID.add(step.state); if (G.debugOn) console.warn('[Starseed] no face yet for ' + step.who + ': ' + step.state); } },
   /** a quest step (S-036, quests-mod.js): routes through the validated setter (never clears) */
@@ -510,10 +540,18 @@ export const SCENE_EVENTS = {
 };
 // ---- S-066 (story.md#scene-format "Events"; steps/M09-M12.md S-066)
 Object.assign(SCENE_EVENTS, {
-  /** Pip to an anchor (the nearest spot he can stand on), facing another, as a cut */
+  /** Pip to an anchor (the nearest spot he can stand on), facing another, as a cut; or a villager of the cast (S-068b), who stands there still until a pose or `despawn` */
   warp(game, step, c) {
-    const pl = game.player, at = game.sceneAnchor(c, step.at, _v), f = game.sceneAnchor(c, step.face || step.at, _w);
-    if (step.who !== 'pip' || !at) throw new Error('scenes: warp needs pip and an anchor');
+    const pl = game.player, at = game.sceneAnchor(c, step.at, _v), f = game.sceneAnchor(c, step.face || step.at, _w), who = step.who === 'pip' ? null : game.sceneActor(c, step.who);
+    if (!at || (step.who !== 'pip' && (!who || who.kind !== 'npc'))) throw new Error('scenes: warp needs pip or a villager, and an anchor');
+    if (who) {
+      const n = who.o;
+      c.moved.set(n, { ...(c.moved.get(n) || { x: n.pos.x, z: n.pos.z, facing: n.facing }), cut: true });
+      n.pos.set(at.x, game.world.ground(at.x, at.z), at.z); n.prev.copy(n.pos);
+      if (f && len2(f.x - at.x, f.z - at.z) > 0.01) who.face(yawOf(f.x - at.x, f.z - at.z));
+      n.pose('idle'); c.posed.add(n);
+      return;
+    }
     const p = walkableNear(game.world, at.x, at.z) || at, state = pl.state;
     pl.place(p.x, p.z, f && len2(f.x - p.x, f.z - p.z) > 0.01 ? yawOf(f.x - p.x, f.z - p.z) : pl.facing);
     pl.state = state;
@@ -614,6 +652,12 @@ export const SceneMixin = {
     return true;
   },
   replayScene(id) { return this.playScene(id, { replay: true }); },
+  /** is Pip where an `enter:w:<anchor>` scene starts: within its `r` m, on its floor (a stair may pass over it)? */
+  sceneEntered(def) {
+    if (def.realm !== ((this.world && this.world.realm) || 'home')) return false;
+    const at = this.sceneAnchor(null, def.start.slice(6), _v), p = this.player.pos;
+    return !!at && len2(p.x - at.x, p.z - at.z) <= (def.r || ENTER.r) && Math.abs(p.y - at.y) < ENTER.dy;
+  },
   /** is this where scene `def` can be played? One staged at places of its realm (js/scenes.js bound) only there */
   sceneHere(def) { return !bound(def) || def.realm === ((this.world && this.world.realm) || 'home'); },
   /** could a replay start now, with the journal closed? (the runtime's replay gate is ctx.calm alone, and the open
@@ -624,6 +668,7 @@ export const SceneMixin = {
   pumpScenes(dt) {
     if (this.state !== 'play' || this.cutscene || !this.S) return;
     const S = this.S, Q = this.sceneQueue || (this.sceneQueue = []);
+    for (const def of walkIns()) if (!test(S, 'flag:scene:' + def.id) && this.sceneEntered(def) && canStart(def, S, this.sceneCtx())) { this.startScene(def); return; }
     if ((this.autoSceneT -= dt) <= 0) {
       this.autoSceneT = 0.5;
       const ctx = this.sceneCtx();
@@ -651,7 +696,7 @@ export const SceneMixin = {
       type: 'scene', id: def.id, def, run, t: 0, shot: 0, move: null, mode: view.mode, looked: false,
       pip: { x: pl.pos.x, y: pl.pos.y, z: pl.pos.z, facing: pl.facing, yaw: view.yaw, pitch: view.pitch },
       block: null, holdT: 0, actors: {}, posed: new Set(), walks: [], seed: null, seedT: 0, b: null, fade: null, fadeA: 0, faded: false,
-      ended: false, whole: whole(def), hour: sceneHour(def, (this.S.tod || 0) * 24), wins: {}, sky: false, door: false, eye: null, moved: new Map(), named: false,
+      ended: false, whole: whole(def), hour: sceneHour(def, (this.S.tod || 0) * 24), wins: {}, sky: false, door: false, jetty: false, eye: null, moved: new Map(), named: false,
     });
     pl.state = 'frozen'; pl.vel.set(0, 0); pl.autoMove = null; pl.endSwing();
     this.ui.root.classList.toggle('in-scene', bound(def));   // a staged one is watched without the hearts, the compass and the map (styles.css)
@@ -844,6 +889,7 @@ export const SceneMixin = {
     if (m[1] === 'boss') { const b = this.bosses[m[2]]; return b ? { kind: 'boss', o: b, pos: b.pos, prev: b.prev, face: (y) => { b.prevFacing = b.facing = y; } } : null; }
     if (m[1] === 'npc') { const n = this.npcs.find((x) => x.id === m[2]); return n ? { kind: 'npc', o: n, pos: n.pos, prev: n.prev, face: (y) => { n.prevFacing = n.facing = y; } } : null; }
     const a = c.actors[m[2]];
+    if (a && a.npc) return { kind: 'npc', o: a.npc, pos: a.npc.pos, prev: a.npc.prev, face: (y) => { a.npc.prevFacing = a.npc.facing = y; } };
     return a ? { kind: 'actor', o: a, pos: a.root.position, prev: null, face: (y) => { if (!a.card) a.root.rotation.y = y; } } : null;   // (a painted card always turns to the camera)
   },
   /** a pose step: the actor's anim (an NPC's pose(anim), a Catcher's sit / holdOut), `face` turns it, `move` walks it
@@ -963,15 +1009,15 @@ export const SceneMixin = {
     const f = _u.set(0, 0, -1).applyQuaternion(cam.quaternion), y0 = wide ? y1 : yawOf(f.x, f.z), r0 = wide ? r1 : Math.asin(clamp(f.y, -1, 1));
     const cut = this.settings.get('reduceMotion');
     if (wide) p0.copy(p1).addScaledVector(d.normalize(), cut ? 0 : -FLY.push);
-    const f1 = this.flyFov(Number.isFinite(step.fov) ? step.fov : wide ? FLY.from : skyRef(step.at) ? FLY.sky : FLY.land), dy = preset === 'orbit' ? -((y0 - y1 + 2 * TAU) % TAU) : angDiff(y0, y1);
+    const f1 = this.flyFov(Number.isFinite(step.fov) ? step.fov : wide ? FLY.from : skyRef(step.at) ? FLY.sky : FLY.land, step.tall), dy = preset === 'orbit' ? -((y0 - y1 + 2 * TAU) % TAU) : angDiff(y0, y1);
     c.shot = view.setShot({ pos: p0, quat: _qt.setFromEuler(_qe.set(r0, y0 + Math.PI, 0)), fov: wide ? f1 : cam.fov, snapIn: true, priority: 2, speed: 2 });
     c.move = { kind: 'fly', t: 0, dur, lead: preset === 'orbit' && dur > 2 ? FLY.lead : 0, cut, p0, p1, over: preset === 'crane' ? new THREE.Vector3(...FLY.over) : null, y0, dy, r0, r1, f0: wide ? f1 : cam.fov, f1,
       wide: preset === 'crane' ? 0 : FLY.turn * (f1 / FLY.sky) * smoothstep(0.4, 1.6, Math.abs(dy)) };
     this.poseSceneMove(c);
     return dur;
   },
-  /** the vertical field of view (deg) `h` degrees wide on a wide screen; on a tall one FLY.tall wide at most */
-  flyFov(h) { const a = this.camera.aspect || 16 / 9, w = a < 1 ? Math.min(h, FLY.tall) : h; return (2 * Math.atan(Math.tan((w * D2R) / 2) / a)) / D2R; },
+  /** the vertical field of view (deg) `h` degrees wide on a wide screen; on a tall one `tall` wide at most (FLY.tall, or the shot's own) */
+  flyFov(h, tall = FLY.tall) { const a = this.camera.aspect || 16 / 9, w = a < 1 ? Math.min(h, tall) : h; return (2 * Math.atan(Math.tan((w * D2R) / 2) / a)) / D2R; },
   /** the pov preset / the end: the shot blends out over `dur` s, handed back facing the main speaker */
   sceneClearShot(c, dur) {
     const view = this.view;
@@ -1001,24 +1047,33 @@ export const SceneMixin = {
   dropActor(c, id) {
     const a = c.actors[id];
     if (!a) return;
+    if (a.npc) { const i = this.npcs.indexOf(a.npc); if (i >= 0) this.npcs.splice(i, 1); a.npc.dispose(); c.posed.delete(a.npc); }
     this.scene.remove(a.root);
     for (const m of a.mats || []) m.dispose();
     if (a.card) a.card.free();
     delete c.actors[id];
   },
+  /** a villager the scene has moved is let go: he walks home from where it walked him, or is at his place at once if it put him there (`warp`; it may be another place by now: syncFolk).
+   *  After a replay he stands where he stood */
+  sceneGoesBack(c, n) {
+    const p = c.moved.get(n);
+    if (!p) return;
+    c.moved.delete(n);
+    if (c.posed.delete(n)) n.pose(null);
+    if (!c.run.replay && !p.cut) { n.goHome(); return; }
+    if (!c.run.replay) { n.resetHome(); this.syncFolk(true); return; }
+    n.pos.set(p.x, this.world.ground(p.x, p.z), p.z); n.prev.copy(n.pos); n.facing = n.prevFacing = p.facing;
+  },
   /** the scene's own parts go: the held-out seed, its actors, a fade it left, the skip ring; and (S-066) its lights in the sky, the hour it was played at,
-   *  its hands on the isles' windows and on the root door. A villager it walked somewhere goes home, after a replay he stands where he stood */
+   *  its hands on the isles' windows, on the root door and on the jetty. A villager it moved goes back (sceneGoesBack) */
   clearSceneParts(c) {
     this.sceneFx.clear();
     this.sceneTod = null;
     this.ui.root.classList.remove('in-scene');
     if (c.sky) for (const k of isles('near4')) this.sky.setWin(k.key, null);
     if (c.door) this.rootDoorSet({ show: null, open: 0, light: 0 });
-    for (const [n, p] of c.moved || []) {
-      if (!c.run.replay) { n.goHome(); continue; }
-      n.pos.set(p.x, this.world.ground(p.x, p.z), p.z); n.prev.copy(n.pos); n.facing = n.prevFacing = p.facing;
-    }
-    if (c.moved) c.moved.clear();
+    if (c.jetty && this.jetty) this.jetty.show(null);
+    for (const n of [...(c.moved || new Map()).keys()]) this.sceneGoesBack(c, n);
     if (c.seed) { this.scene.remove(c.seed); c.seed = null; }
     for (const id of Object.keys(c.actors)) this.dropActor(c, id);
     if (c.posed) { for (const n of c.posed) n.pose(null); c.posed.clear(); }

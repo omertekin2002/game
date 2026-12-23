@@ -136,6 +136,8 @@ window.ASSET_MANIFEST = {
     // reason_spyglass: { src: 'assets/models/reason_spyglass.glb', height: 0.7 },
     // reason_scarf: { src: 'assets/models/reason_scarf.glb', height: 0.45 },
     // reason_cradle: { src: 'assets/models/reason_cradle.glb', height: 0.25 },
+    // S-068b Nell's boat (code-built in js/props.js dandelionModel until a GLB from the ART BRIEF in docs/roadmap/bible/systems.md #brief-boat lands here; its bow to +z, its waterline at y 0):
+    // model_dandelion: { src: 'assets/models/dandelion.glb', height: 6.0 },
     // S-158a the sled run (code-built in js/sled/models.js until a GLB from the ART BRIEF lands here):
     // prop_tea_tray: { src: 'assets/models/prop_tea_tray.glb', height: 0.09 },
     // prop_sled_flag: { src: 'assets/models/prop_sled_flag.glb', height: 1.8 },

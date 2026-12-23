@@ -5,6 +5,8 @@
 //    when (a js/cond.js condition: she is in the world while it holds), cue }
 //    cue: her sound and its visual twin (js/npcs.js): { sfx, every (s), r (m), part (the rig's node), kicks, gap (s), deg }: every `every` s with Pip
 //    within r m the sound plays at her, and `part` jumps `deg` degrees `kicks` times, `gap` s apart, one with each click.
+//  PLACES (S-068b): somebody's other places, by id: [{ spot (an id of W.spots) or stage (a name of W.jetty.stage), when }]: he stands at the first whose
+//    condition holds, else at his own spot. One of the six may have some too. js/game.js syncFolk moves him when nobody is looking. S-174's schedules will take their place.
 import { NPCS } from '../data.js';
 import { test } from '../cond.js';
 import { HOME_REALM } from '../save.js';
@@ -16,12 +18,20 @@ export const FOLK = [
   },
 ];
 
+export const PLACES = {
+  nell: [{ spot: 'home:spot-nell-jetty', when: ['flag:jettyOpen', 'hour>=5', 'hour<18'] }],
+  ribbit: [{ stage: 'ribbit', when: ['flag:seen:home.ribbit.jetty', '!flag:jettyOpen'] }],   // called Pip to the beach: he waits there for his speech
+};
+
 /** the row of anyone who can be talked to by id, one of the six or a newcomer; null for a stranger */
 export const personOf = (id) => NPCS.find((n) => n.id === id) || FOLK.find((n) => n.id === id) || null;
 
 /** where person `def` stands in world W for save S → { x, z, rot } or null (another realm's, not come yet, no such spot) */
 export function personSpot(W, def, S, ctx) {
+  const here = W.realm || HOME_REALM, q = S && here === (def.realm || HOME_REALM) && PLACES[def.id] ? PLACES[def.id].find((p) => test(S, p.when, ctx)) : null;
+  const at = q && (q.stage ? W.jetty && W.jetty.stage[q.stage] : (W.spots || []).find((s) => s.id === q.spot));
+  if (at) return at;
   if (!def.spot) return (W.npcSpots && W.npcSpots[def.id]) || null;
-  if (def.realm !== (W.realm || HOME_REALM) || !S || !test(S, def.when, ctx)) return null;
+  if (def.realm !== here || !S || !test(S, def.when, ctx)) return null;
   return (W.spots || []).find((s) => s.id === def.spot) || null;
 }

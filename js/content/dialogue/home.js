@@ -7,12 +7,10 @@
 // unheard one whose seed count holds, after it the first unheard one, with the post-bloom wording for the third. Their
 // `when` carries the inst:N flag, because saves from S-008 hold only inst:N, not seen:<entry id>.
 // Nell Pelliwick (js/content/folk.js) and the villagers' words on each beat of Act II (reactions) are S-068a's.
-import quests from '../quests/home.js';
+import { atStep } from '../quests/home.js';
 const S = (k) => 'home.npc.shellby.' + k, R = (k) => 'home.npc.ribbit.' + k, M = (k) => 'home.npc.miso.' + k;
 const C = (k) => 'home.npc.clover.' + k, H = (k) => 'home.npc.hoot.' + k, D = (k) => 'home.npc.digby.' + k;
 const N = (k) => 'home.npc.nell.' + k;
-/** quest `id` has come to its step `step`, or past it: by the step's name, so steps put in before it later do not move the line */
-const atStep = (id, step) => `quest:${id}>=${quests.find((q) => q.id === id).steps.findIndex((s) => s.id === step)}`;
 const RIBBIT_HINT = 'home.errand.ribbit.hint', CLOVER_HINT = 'home.errand.clover.hint';
 /** Digby's four heart chests (js/world.js, S.chests) */
 const HEARTS = ['hc_meadow', 'hc_shores', 'hc_peaks', 'hc_woods'];
@@ -45,6 +43,10 @@ export default [
     id: 'home.shellby.inst3b', npc: 'shellby', prepend: true, once: true, port: true, priority: 60, set: ['set:inst:3'],
     when: ['!flag:inst:3', 'ending'], lines: [S('inst.3b')],
   },
+
+  // ---- Mayor Ribbit's call to the beach (S-068b, chapter 7's step `jetty`), and from it on he waits there (js/content/folk.js PLACES). errand: false: this Talk neither
+  // begins nor ends his parade, whose own words are for another time
+  { id: 'home.ribbit.jetty', npc: 'ribbit', when: [atStep('mq-ch7', 'jetty'), '!flag:jettyOpen'], priority: 80, set: ['set:seen:home.ribbit.jetty'], errand: false, lines: [R('jetty.1')] },
 
   // ---- Mayor Ribbit: after the bloom, the parade (ERRANDS 'ribbit'), as it stands before the Talk advances it
   { id: 'home.ribbit.paradeDone', npc: 'ribbit', when: ['ending', 'errand:ribbit=2'], port: true, priority: 27, lines: [R('parade.done.1'), R('parade.done.2')] },
@@ -133,7 +135,9 @@ export default [
   ...[
     // chapter 7's step `nell`: said once, and that is the step
     { id: 'home.nell.lantern', once: true, when: [atStep('mq-ch7', 'nell'), 'item:lantern'], priority: 80, lines: [N('lantern.1'), N('lantern.2')] },
-    // what she waits for, until the jetty stands (S-068b)
+    // the jetty stands: she is on it by day (S-068b). S-091 takes the fog line out, and `ready` is all she says
+    { id: 'home.nell.sail', when: ['flag:jettyOpen', '!flag:ch8'], priority: 50, lines: [{ t: N('fog'), when: 'tbc' }, { t: N('ready'), when: '!tbc' }] },
+    // what she waits for, until then
     { id: 'home.nell.jetty', when: ['flag:seen:home.nell.lantern', '!flag:jettyOpen'], priority: 21, lines: [N('lantern.2')] },
     { id: 'home.nell.home', when: ['flag:nellHome', '!item:lantern'], priority: 20, lines: [N('home.1'), N('home.2')] },
     // with the Lantern in hand, before the Great Tree has sent him to her

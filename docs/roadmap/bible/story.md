@@ -529,8 +529,9 @@ At line 3: `fade white 0.3`, the jetty planks appear (the `placeJetty` built sta
 a ripple (`sfx.duckRipple`). `after: ['set:jettyOpen']`. `[E] Sail · the Dandelion` now works at the jetty
 ([systems.md#travel](./systems.md#travel)).
 
-**Before Duskwick ships**, every isle on the chart is a fog bank and Nell says "Nell won't risk the fog yet." as a
-toast; the compass reads "The isle is blooming ✿". From the Duskwick release on, the compass reads "Sail to
+**Before Duskwick ships**, every isle on the chart is a fog bank and picking one shows "Nell won't risk the fog yet." as a
+toast; the compass reads "To be continued ✿", the journal ends with a greyed "Chapter 8 · To be continued ✿", and Nell says the fog
+is thick past the reef (S-068b; [decision 32](#decisions)). From the Duskwick release on, the compass reads "Sail to
 Duskwick" and the chart shows Duskwick clear.
 
 *End state* (`ch7-end`): `lanternGot`, `rolloCalm`, `jettyOpen`, item `lantern`, `q:ch7` done, `q:ch8` active.
@@ -1744,3 +1745,9 @@ radial gradient in the listed colours.
 31. **The village on a beat, and errands** (2026-12-23, S-068a). [The Act II reactions](#act-II-reactions) are a villager's whole Talk from the beat on, but Mayor
     Ribbit's parade and Clover's shells begin and end with a Talk and their directions are in it. Until such an errand is done the beat's line is one box
     before the errand's own, once; after it, it is the whole Talk like the others'. Shellby's untold instalments still come before it.
+32. **The speech on the beach as built** (2026-12-23, S-068b). `ch7-jetty` starts as Pip steps within 8 m of the old posts, at any hour, and is all or nothing like I.6: one the player quits in the
+    middle of starts again. It does not need Ribbit's call; whoever walks straight to the beach meets the speech there. While it waits no critter comes up within 34 m of the posts, because on the Shores
+    `calm` would hardly ever hold. Pip is put behind the ducks (0.9 m east, 8.6 m north of the root) in the dark. Ribbit, Nell and Clover are the villagers themselves, so nobody is there twice; the ducks and
+    Captain Pinch (at half his size, up on the railing: his gallery is narrower than he is, and the step's spot hung in the air beside it) are the scene's. No shot of the scene had him in it, so after "...and the treasury..." the picture cuts to him on his gallery for 1.6 s. Each duck
+    hops with its quack. Ribbit's call neither begins nor ends his parade; one under way goes on at his next Talk after the speech. New lines, from the step: his call (`home.npc.ribbit.jetty.1`), Nell's two
+    after the jetty and the two notes on her old post.

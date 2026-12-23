@@ -16,6 +16,8 @@ import { thornCut } from './gates.js';
 import { portalState, doorPortal, doorSeen } from './portals.js';
 import { HOME_REALM } from './save.js';
 import { plaqueOf } from './shelves.js';
+import { tbc } from './chart.js';
+import { REALMS } from './realms/index.js';
 import { wennaName, wennaNight, wennaPick, wennaText, wennaTold } from './content/wenna.js';
 import { afterTalk, introLines, pick as pickDialogue, textOf } from './dialogue.js';
 import { t as text } from './text/index.js';
@@ -197,6 +199,7 @@ export const InteractMixin = {
     if (t.kind === 'skybell') return this.skyride.board();
     if (t.kind === 'market') return this.market.use(o);
     if (t.kind === 'sled') return this.sled.use(o);   // the sled run's posts and its board (S-158a)
+    if (t.kind === 'mooring') return this.jetty.read(o);   // Nell's note on the old mooring post (S-068b)
     if (t.kind === 'portal') return this.usePortal(o);
     if (t.kind === 'gate') return this.openGate(o);   // S-048: a gate object with a Use verb (gates-mod.js)
     this.faceSubject(t.px ?? t.x, t.py ?? (t.y ?? pl.pos.y) + 0.8, t.pz ?? t.z); // FP eases onto the aim point (NPC face, sign board, lid…)
@@ -231,7 +234,7 @@ export const InteractMixin = {
   /** a door's line: its own (js/data.js DOOR_LINES at home), but the second cottage's note is Nell's new one once she is home (I.6, S-066) */
   doorLines(o) { return o.n === 1 && this.S.flags.nellHome && (this.world.realm || HOME_REALM) === HOME_REALM ? [text('home.door.nell.back')] : o.lines; },
   /** Use on a portal (S-026, js/portals.js): an open one goes straight into the realm swap (no look assist: the swap sets
-   *  the look); a locked one says its locked.say line; one hidden since it was targeted does nothing */
+   *  the look); a jetty's opens the sea chart (S-068b); a locked one says its locked.say line; one hidden since it was targeted does nothing */
   usePortal(p) {
     const st = portalState(p, this.S, this.talkCtx());
     if (st === 'hidden') return;
@@ -243,17 +246,18 @@ export const InteractMixin = {
       this.ui.say([p.locked.say], {});
       return;
     }
+    if (p.how === 'sail') { this.ui.openChart(this.S, (this.world.realm || HOME_REALM)); return; }
     if (!this.realms) return;
     if (p.door != null && !this.realms.refuse()) sfx('door');   // (a refused swap, in mid-air say, opens nothing)
     this.realms.usePortal(p);
   },
   /** the ctx dialogue conditions read (js/cond.js in:, tod:, hour): the save's realm, the current region (at home a
    *  REGIONS index, -1 before the first region check; elsewhere the region's id in the world's own table, S-027, or null)
-   *  and the game hour */
+   *  and the game hour; and tbc (S-068b), asked only by a line that reads it */
   talkCtx() {
     const S = this.S, r = S && S.realm, realm = (r && r.id) || HOME_REALM;
     const RS = (this.world && this.world.regions) || [], R = RS[this.curRegion];
-    return { realm, region: realm === HOME_REALM ? this.curRegion : R ? R.id : null, hour: ((S && S.tod) || 0) * 24 };
+    return { realm, region: realm === HOME_REALM ? this.curRegion : R ? R.id : null, hour: ((S && S.tod) || 0) * 24, get tbc() { return tbc(S, REALMS); } };
   },
   talkTo(npc) {
     sfx('talk');
@@ -266,7 +270,7 @@ export const InteractMixin = {
         this.ui.openShop(S, (it) => this.buy(it), () => { npc.talkEnd(); this.events.emit(EV.SHOP_CLOSE, {}); this.events.emit(EV.TALK_END, { npc }); this.ui.updateHud(S); this.save(true); });
         this.events.emit(EV.SHOP_OPEN, {});
       } else { npc.talkEnd(); this.events.emit(EV.TALK_END, { npc }); }
-      const e = errands.forNpc(npc.id);
+      const e = picked && picked.main.errand === false ? null : errands.forNpc(npc.id);   // (S-068b: his call to the beach is no Talk about the parade)
       if (e && this.state === 'play' && !this.leaving) this.errandTalk(npc, e);
     };
     // an NPC with `talk` (a realm short) speaks from the dialogue tables (js/dialogue.js, S-032b): the picked entry's

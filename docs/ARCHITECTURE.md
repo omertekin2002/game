@@ -65,7 +65,9 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/quests.js`, `js/quests-mod.js` | quests (S-036, `docs/roadmap/bible/systems.md#quests`): `addQuests`, `stepOf`, `advance`, `active`, `objective` / `hudObjective` / `questMarker`, `journalQuests`, `tracked` / `setTracked` (pure; unit-tested in `tests/quests.test.js`); module `quests` advances them on events and emits `EV.QUEST` | §15e |
 | `js/hints.js` | Ask the Tree (S-038b, `docs/roadmap/bible/systems.md#hints`): `askHint`, `askCtx`, `registerHintSource`, `HINT_VOICES`, `hintVoice` (pure; unit-tested in `tests/hints.test.js`) | §15f |
 | `js/content/wenna.js`, `js/wenna-mod.js` | Wenna awake (S-065, `docs/roadmap/bible/story.md#wenna-lines`): her stages and lines, `wennaPick`, `wennaTold`, `wennaHeard`, `wennaNight`, `wennaName` (pure; unit-tested in `tests/wenna.test.js`); module `wenna`: the glow and the music while she speaks, her hum by the pedestal, `G.debug.wenna` | §15b |
-| `js/content/folk.js`, `js/content/looks.js` | the villagers who come later (S-068a, `docs/roadmap/bible/cast.md`): `FOLK`, `personOf(id)`, `personSpot(W, def, S)`, and the look records `NPC_LOOKS` that `js/models.js` builds from a rig family (pure; unit-tested in `tests/folk.test.js`) | §10.6 |
+| `js/content/folk.js`, `js/content/looks.js` | the villagers who come later (S-068a, `docs/roadmap/bible/cast.md`): `FOLK`, `personOf(id)`, `personSpot(W, def, S, ctx)`, `PLACES` (where somebody stands instead while a condition holds, S-068b), and the look records `NPC_LOOKS` that `js/models.js` builds from a rig family (pure; unit-tested in `tests/folk.test.js`) | §10.6 |
+| `js/content/jetty.js`, `js/jetty-mod.js`, `js/props-kit.js` | Nell's Jetty (S-068b, `docs/roadmap/bible/atlas-home.md#placeJetty`): its measures and conditions (pure); module `jetty`: the jetty and the *Dandelion* as they are drawn (`js/props.js` `dandelionModel`), the note, `G.debug.jetty`; the jetty kit's pieces | §9.6 |
+| `js/chart.js`, `js/hud/chart-card.js` | the sea chart (S-068b, `docs/roadmap/bible/systems.md#chart`): `CHART_NODES`, `chartView(S, REALMS)`, `chartHere`, `chartKnown`, `landProgress`, `tbc` (pure; unit-tested in `tests/chart.test.js`); `ChartCard`, the chart on a canvas | §9.6 |
 | `js/hud/portraits.js` | the painted faces of the dialogue box: `FACES`, `isFace`, `faceHtml` (S-062, S-068a) | §15b |
 | `js/content/flags.js` | the flag registry `FLAGS` (story milestones, families, counters, toggles, choices, the shipped M01-M02 flags) and `matchFlag(key)`; the content lint (`tests/content.test.js`) checks conditions, effects, code-named flag keys and fixture saves against it | §12 |
 | `js/completion.js` | completion tally `completion(W, S)` for the tracker on the pause menu and map card (`js/hud/tracker.js`); pure, unit-tested in `tests/completion.test.js` | §12 |
@@ -83,7 +85,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/realms/recipes/interior.js`, `js/realms/interiors/*.js`, `js/props-interior-home.js`, `js/content/nook.js`, `js/shelves.js`, `js/shelves-mod.js` | home interiors (S-054, `docs/roadmap/bible/atlas-home.md#interiors`): `InteriorWorld` (a `DungeonWorld` with furniture), `INTERIOR_DATA`, `FURNITURE` (footprints and boxes; pure), `PALETTES.home_interior`; one data file per interior (`sandbox_cottage`); the house furniture, walls, ceiling and windows the interior kit draws (`HOME_PIECES`) (`tests/interior-realm.test.js`) | §9b.9 |
 | `js/realms/palettes.js`, `js/realms/fallbacks.js` | the realm palettes (S-027, `docs/roadmap/bible/art-audio.md#palettes`): `PALETTES`, `paletteOf`, `skyFrom`, `cloudFrom`, `fogOf`, `waterOf`, `HOME_LAYERS` (pure; `tests/palettes.test.js`); every manifest key's fallback code `FALLBACKS` (S-029b; `tests/assets.test.js`) | §9a.7, §14.1 |
 | `js/world-view.js` | the world's GPU view (S-019): `buildWorldView(W, scene)` → `{ terrain, water, scenery }` (main boots through it), `rebuildWorldView(game, o)`: disposes all three (`buildTerrain` / `buildWater` → `{ …, dispose() }`, `Scenery.dispose()`: what each build made, recorded with `own()`; shared materials and cached models stay), builds them again from the same World and hands them to `game.setWorld` (S-020: the core's world-bound state and, unless `o.modules === false`, every module's `onWorld` rebuild), then the WP7 warm-up; `G.debug.world.rebuild(o)` | §9a |
-| `js/world-post.js` | `attachPost(W)`: post-pass solids become colliders after generation (`POST_LISTS`) | §9.5 |
+| `js/world-post.js` | `attachPost(W)`: post-pass solids become colliders after generation (`POST_LISTS`), and the parts that come and go with the story, decks among them, are made ready (`W.post`); `syncPost(W, holds)` puts them there while their condition holds | §9.5, §9.6 |
 | `js/sled/*.js`, `js/content/activities.js` | Sledding with Frostbun (S-158a): `route.js` (where the run goes) and `ride.js` (the ride, the careful bot, the clock), both pure and unit-tested in `tests/courses.test.js`; `models.js`, `hud.js`, module `sled` (`sled.js`); the activity tiers (`SLED_TIERS`, `tiersFor`, `activityEffects` for the content lint) | §15g |
 | `js/gates.js`, `js/gates-mod.js`, `js/abilities.js`, `js/abilities-mod.js`, `js/progress-graph.js` | S-048: `ABILITIES` (one per tool, `from` its item; `items.give` of a tool sets `S.abilities[id]`) and the derived `sword2` / `sword3` / `boat`, `has(S, id)` behind the `ability:<id>` atom; `GATES`, the 17 gate types as frozen rows (`needs`, `size`, `verb` / `toolVerb`, `by`, `name` / `no` text ids, `cue`), `registerGate` / `unregisterGate`, `gateKey(g, realm)` → its flag (`gate:<realm>:<id>`, or the record's own `flag`), the home thornvine rings (`THORNS`, `thornGates` → the `W.gates` records); module `gates` (`gates-mod.js`): `game.openGate(g)` (flag, `GATE_OPEN[type]`, save), the approach line and FP cue, the context tool target (`game.toolTarget.gate`); module `abilities` (`abilities-mod.js`): movement hooks (`MOVE_ABILITIES`, `player.mods` reset each step, `debug_float`), `G.debug.ability`; `progress-graph.js`: `solve(graph)` (soft-lock, sibling-tool and unreachable rules) and `graphFromContent(W)` | §9c |
 | `js/combat.js`, `js/targeting.js`, `js/interact.js`, `js/spawn.js` | sword hit test, damage, kills, hurt, dizzy; module `wp4-targeting` (lock-on, aim friction, crosshair interaction); gameplay input, talk, shop, chests, pedestal, sim-time scheduler; spawner | §10, [WP4](wp/WP4.md) |
@@ -234,7 +236,8 @@ The registry, in call order: `wp1-feel` (`view/feel.js`), `wp2-viewmodel` (`view
 `portals` (`portals-mod.js`), `lights` (`lights-mod.js`, S-042 light sources), `bestiary` (`bestiary-mod.js`, S-046:
 the Bestiary's records, §15f), `abilities` (`abilities-mod.js`, S-048 movement hooks), `gates` (`gates-mod.js`, S-048
 gate objects, §9c), `dungeon` (`dungeon-mod.js`, S-050, §9b), `shelves` (`shelves-mod.js`, S-056b, §9b.9), `lantern` (`tools/lantern.js`, S-057, §15d),
-`sled` (`sled/sled.js`, S-158a, §15g), `wenna` (`wenna-mod.js`, S-065, §15b), `story-home` (`story-home.js`, S-066, §15c).
+`sled` (`sled/sled.js`, S-158a, §15g), `wenna` (`wenna-mod.js`, S-065, §15b), `story-home` (`story-home.js`, S-066, §15c),
+`jetty` (`jetty-mod.js`, S-068b, §9.6).
 
 - World-bound state (S-020): a module that builds from the world (meshes from `W`, lists or references into
   `game.scenery`) builds it in `onWorld(W, prev)`, disposing its old build first, and calls `this.onWorld(game.world,
@@ -439,7 +442,8 @@ streams, so the main stream (and with it the scatter) of a seed stays stable.
 | `W.rootDoor { id: 'rootDoor', x, y, z, rot: π, portal }` | The door to Pip's Nook in the Great Tree's north side (S-056a, `docs/roadmap/bible/atlas-home.md#pips-nook`): (0, −8) jittered ≤ 0.6 m along x (at x −0.181 on 7151). `placeRootDoor()` runs after `placePortals()` on `RNG(seed × 73 + 19)`: draw 1 the jitter, draw 2 reserved, then the nearest x in 0.1 m steps whose apron, 1.5 m out, is dry, walkable, slope < 0.5, ≥ 1 m from solids and colliders and reached (the apron is on the plaza where the Woods path starts, so the path band does not count). `portal` is `ROOT_DOOR` of `js/content/portals.js`, last in `W.portals`; its back spawn is `W.spawns.nook_door`. Null with `generateWorld(seed, { placeRootDoor: false })`. `wp9-world` `buildRootDoor` draws it (`js/props.js` `rootDoorBuilt`), makes it solid (one `rootdoor` box) and leaves the festival planting out where it stands, all only while its portal is offered (needs `flag:wennaAwake`); `rootDoorSet({ show, open })` is for the I.6 scene (S-066) |
 | `W.thorns [{ id, region, kind: 'thornvine', x, y, z, solid: { r: 1.9, h: 1.1 }, cache: { gems: 15 } }]` | The thornvine rings the Shiny Sword cuts (S-013, `docs/roadmap/bible/atlas-home.md#placeThorns`), in this save-stable order: `home:thorn-woods`, `-peaks`, `-shores`, `-meadow` (`THORNS` in `js/gates.js`: anchors (−22, −60), (85, 30), (30, 95), (−80, 40)). `placeThorns()` runs after `placeReasons()` on its own stream `RNG(seed × 71 + 17)`: `postNear(anchor, 0, 14)` (the ring doubled when nothing is valid) where the default rule (`postOk`) holds in the anchor's region, every 1 m cell centre within 2.4 m is walkable, reached and clear of solids and colliders (1 m), interactables and NPC spots (2.5 m), ≥ 6 m from chests and ≥ 2 m from every earlier pass item. Its reach is `postWalkWith(postSolids(['reasons']))`: a copy of the shared walk grid with the scarf rock stamped in. `generateWorld(seed, { thorns: false })` skips it. `attachPost` gives each ring a circle collider of kind `thornvine` from the highest ground under it to 1.1 m above; a cut ring's collider goes inactive. The pouch at the centre is an interactable of kind `pouch` (`Open · Gem pouch`) once the ring is cut, until `S.chests[id]`; it is no `W.chests` entry |
 | `W.courses [{ id, kind, x, y, z, rot, solid, … }]` | The activity courses (S-158a, `docs/roadmap/bible/atlas-home.md#courses`), append-only: `home:course-sled` (`sled`: its start post, `surface`, `width`, `len`, `line` [[x, z]] every 1 m with the run-out past `len`, `sides` [[left, right]] how far the snow reaches at each metre, `cells` under it, eight `gates [{ s, x, y, z, rot }]`, `finish`, `par` in ms) and `home:sled-board` (`sledboard`). `placeCourses()` runs last on `RNG(seed × 107 + 47)` (only the board draws): `js/sled/route.js sledRoute` searches the Peaks for the smoothest and most open 120 m descent from the arena's mouth (about 300-350 ms), `sledSides` keeps the snow off whatever stands beside it, `js/sled/ride.js careful` rides it for the par. An island without such a line has an empty list. Solids: `sledpost` colliders, active only once the activity is open |
-| `W.spots [{ id, x, y, z, rot }]` | Where the villagers of `js/content/folk.js` stand outdoors (S-068a, `docs/roadmap/bible/atlas-home.md#spots`), append-only: `home:spot-nell-door`, up to 3 m from the point 2 m out from the second cottage's door, facing the plaza (11.99, −10.42 on 7151). `placeSpots()` runs last on `RNG(seed × 83 + 29)`: the default rule (`postOk`), ≥ 3 m from every NPC spot and other spot, off the z = 9 test line, ≥ 2 m from every earlier pass's item; reach `postWalkWith(postSolids(['reasons', 'thorns', 'courses']))`. Empty with `generateWorld(seed, { spots: false })`. The six villagers keep `W.npcSpots` |
+| `W.spots [{ id, x, y, z, rot }]` | Where the villagers of `js/content/folk.js` stand outdoors (S-068a, `docs/roadmap/bible/atlas-home.md#spots`), append-only: `home:spot-nell-door`, up to 3 m from the point 2 m out from the second cottage's door, facing the plaza (11.99, −10.42 on 7151), and `home:spot-nell-jetty` (S-068b), on the jetty's deck 3 m short of the T-head, by its west rope (0.62 m off the middle, so Pip can pass). `placeSpots()` runs last on `RNG(seed × 83 + 29)`: the default rule (`postOk`), ≥ 3 m from every NPC spot and other spot, off the z = 9 test line, ≥ 2 m from every earlier pass's item; reach `postWalkWith(postSolids(['reasons', 'thorns', 'courses']))`. Empty with `generateWorld(seed, { spots: false })`. The six villagers keep `W.npcSpots` |
+| `W.jetty { id, x, y, z, head, items, boat, stage, portal }` | Nell's Jetty (S-068b, `docs/roadmap/bible/atlas-home.md#placeJetty`): the root on the sand ((−13.215, 125.876) on 7151), the T-head's middle, `items [{ id, kind, x, y, z, rot?, when, deck?, solid? }]` (append-only: three `deck`s, 19 `pile`s of which three `old`, `note`, `mooring`, two `bollard`s, `crate`), the boat's two places, the marks of the speech, and its portal record. `placeJetty()` runs after `placeCourses` on `RNG(seed × 79 + 23)`; null on an island without a beach for it (3 of the first 150 seeds), and with `{ jetty: false }`. §9.6 |
 
 **9.3 Colliders.** `W.colliders`, hashed in 4 m cells: `{ x, z, r (bounding), kind, shape: 'circle'|'obb'|'star', hx, hz,
 rot, y0, y1, camTop, rEye, stand, over, canopy, body, … }`. Heights are baked from `COLLIDER_H` (per kind) unless a prop
@@ -497,6 +501,12 @@ writes only its own list. The rules:
   gate that opens sets the collider's `active` to false. It runs once
   (`W._postAttached`). Only `main.js` calls it, right after `generateWorld(seed)`; tests and the prints never do, so
   `tests/fixtures/world-prints.json`, `walk` and `reach` stay byte-identical.
+- **Decks, and parts that come and go** (S-068b). A post-pass deck is `deck: { ax, az, bx, bz, w, h0, h1, rails? }` in an item with a `when`
+  (a `js/cond.js` condition). `attachPost` turns each into a record of the `W.bridges` shape and each solid into a collider, sorted by condition into
+  `W.post [{ when, decks, solids }]`, all of them off. `syncPost(W, holds)` pushes a group's decks onto `W.bridges` and switches its solids on while
+  `holds(when)`, and takes them away again: whatever reads `W.bridges` (feet, cameras, the map, footsteps) knows a deck only while it is there.
+  `game.syncPost()` asks at every step, and before anybody is stood somewhere (`rebuildWorldState`, `applyWorldState`), so Continue and a spawn on a deck
+  work; a deck that came or went has the map drawn again. Today only `W.jetty` has such parts.
 - **Tests.** In `tests/world.test.js`: with and without the pass equal on `placementPrint`, `fingerprint`, `walk`,
   `reach`, `unreachable` and every other list; the documented ids in order; every item obeys its rule and is
   reachable (seeds 1–40, read through the per-process cache `worldAll(seed)` in `tests/lib/world-cache.js`). The
@@ -522,15 +532,37 @@ writes only its own list. The rules:
 | 3 | `placePortals` (guard `portals`) | 61, 11 (`7151 × 61 + 11` on the home seed) | S-026 | `portalAnchors`, `spawns` (back spawns) |
 | 4 | `placeRootDoor` (guard `placeRootDoor`) | 73, 19 (`7151 × 73 + 19` on the home seed) | S-056a | `rootDoor`, `spawns.nook_door` |
 | 11 | `placeCourses` (guard `courses`) | 107, 47 (`7151 × 107 + 47` on the home seed) | S-158a | `courses` |
-| 6 | `placeSpots` (guard `spots`; it runs after row 11, which shipped first) | 83, 29 (`7151 × 83 + 29` on the home seed) | S-068a | `spots` |
+| 5 | `placeJetty` (guard `jetty`; it runs after row 11, which shipped first) | 79, 23 (`7151 × 79 + 23` on the home seed) | S-068b | `jetty`, `spawns.jetty_end` |
+| 6 | `placeSpots` (guard `spots`; it runs after row 5) | 83, 29 (`7151 × 83 + 29` on the home seed) | S-068a | `spots` |
 
 g1–g5 are the generator's own streams; g6–g8 and the numbered rows are post-passes (`placePortals` is not in `POST_PASSES` /
 `postpass-prints.json`: its own tests in `tests/world.test.js` cover it; `placeRootDoor` writes one record, not a list, so
-it has its key in the fixture and its own on / off test). A new pass takes the next row of the atlas
+it has its key in the fixture and its own on / off test, and so does `placeJetty`; `spots` gained a row with it, so that key changed). A new pass takes the next row of the atlas
 table; append, never renumber. No two streams collide on seeds 1–200 except the
 generator's own pair at seed 1 (g2 and g5, shipped). To add one: a `place<Name>()` method with the rules above, its
 guard line after the last pass in `generate()`, its list in §9.2, its key in `POST_LISTS` if it has solids, and the
 tests above.
+
+**9.6 Nell's Jetty and the sea chart** (S-068b). One root on the beach below the lighthouse; everything else is an offset from it (`js/content/jetty.js` `JETTY`).
+What is there follows two flags, for the eye (module `jetty`: `state()`), the feet (`syncPost`) and Use alike:
+
+| Save | In the picture | Solid | Use |
+|---|---|---|---|
+| before `wennaAwake` | nothing | nothing | nothing |
+| `wennaAwake` | the three east pilings of the jetty before, the mooring post with Nell's note, the *Dandelion* tied to them | those posts; the boat, because Pip can wade to her stern there | `Read · Mooring post` (`game.jetty.spots`; two texts by `lanternGot`) |
+| `jettyOpen` | the ramp, the 22 m deck on pilings with rope rails, the T-head with two bollards, a crate of nets and the new mooring post, the boat at its east side | the decks, rails as on a bridge, every post | `Sail · the Dandelion` (the portal `home:jetty`) |
+
+The deck stands 1.3 m over the sea and 0.8 m over the sand at its root, so a 3 m ramp leads up to it. The T-head has no rails: the water round it is too deep to
+step into. The kit's pieces (`js/props-kit.js`) are merged into one mesh a state (`layout` in `js/jetty-mod.js`): five draw calls with the boat and the ink lines, three beyond 48 m (`INK`). `game.jetty.show('old' | 'built' | null)` is
+a scene's word on what is in the picture. While the speech waits for Pip nothing spawns within 34 m of the root (`game.jetty.quiet`, asked by `js/spawn.js`), so critters
+do not keep it from starting.
+
+A portal with `how: 'sail'` has `to: null`: it is open while its `needs` hold, whatever lies in the fog, and Use calls `ui.openChart(S, realm)` (`ui.menu = 'chart'`): a card with the
+`ChartCard` view of `js/hud/chart-card.js`, its caption line and three ways out (`{pause}` or pad B, the ✕, a press beside the card). `chartView` (`js/chart.js`) says what is on the chart and which
+lands are fog (their realm missing, hidden, or its `open` condition failing). Before `item:chart` it is a sketch of home and Duskwick. A land picked says why nobody sails there; S-081 gives an open one its voyage, S-080
+puts the same view on the map card's World tab. **To be continued** (until S-091): `tbc(S, REALMS)` holds while `ch7` is set and every land but home is fog. Then the objective line reads "To be continued ✿" instead of "The isle is
+blooming ✿" (`js/ui.js`), the journal ends its main quests with the greyed row of the placeholder quest `mq-ch8-tbc` (`placeholder: true`: no steps, never started, §15e), and Nell says the fog is thick (the condition atom `tbc`,
+from `game.talkCtx()`).
 
 ## 9a. Realms (`js/realms/index.js`, `world-realm.js`, `recipes/*.js`, `manager.js`, `place.js`; `js/world-view.js`) — bible: `docs/roadmap/bible/systems.md#realms`, `#realm-registry`, `#realm-swap`
 
@@ -684,7 +716,7 @@ A `use` portal is a targeting candidate of kind `portal` (`js/targeting.js`): on
 0.01 m: the well, a door) takes that interactable's place, aim point and reach; one on nothing (the lighthouse door, the
 root-gate) is aimed like a door (or `aim` m up: a stair in the floor) with reach `TUNE.combat.portalRange` (1.6 m). Its prompt is `verb · name` (`Enter ·
 Puddle's Grotto`). Use (`game.usePortal`, `js/interact.js`) on an open one sets `realms.lastPortal` and calls
-`realms.enter(to.realm, to.spawn, 'portal')`. A `walk` / `climb` portal is checked each fixed step
+`realms.enter(to.realm, to.spawn, 'portal')`. A `sail` portal (S-068b, `home:jetty`; `to: null`) is offered the same way and opens the sea chart (§9.6). A `walk` / `climb` portal is checked each fixed step
 (`RealmManager.stepPortals`, module `portals` `afterStep`): Pip grounded inside `r`, the portal open, at least
 `WALK_HOLD` (1.0 s) of steps since he last arrived in a realm (so he is never bounced back) and `refuse()` clear; a
 refused swap just waits for a later step, with no toast. First sight (`seePortals`, `afterCamera`, 4 times a second):
@@ -1426,7 +1458,9 @@ while talking, hops back when a talk starts closer than 1.1 m (never one with `w
 (`js/content/folk.js`: `{ id, name, key, portrait, r, wander, talk, realm, spot, when, cue }`) at a `W.spots` entry, and is in `game.npcs` only while
 `when` holds for the save. `game.syncFolk()` adds and drops them: at a session's start, after a world is rebuilt, and every 0.25 s in play
 outside a scene or a talk. `cue` is a sound of their own with its visual twin: Nell's `reel` every 12 s within 10 m, her rod's node `tip`
-jumping 8° with each of its four clicks. **Rig families**: `npcDef(id)` builds any id of `NPC_LOOKS` (`js/content/looks.js`: `{ rig, h, pal, acc,
+jumping 8° with each of its four clicks. **Places** (S-068b): `PLACES[id]` lists where one of them, or of the six, stands instead of his own spot while a condition holds
+(Nell on her jetty 05:00-18:00 from `jettyOpen`, Mayor Ribbit on the beach from his call to his speech). `syncFolk` moves him when neither he nor the place is in the picture
+(`game.watched`), at once at a session's start and as a scene sends him back. No villager is drawn past `TUNE.actors.npcFar` (100 m) of the camera. **Rig families**: `npcDef(id)` builds any id of `NPC_LOOKS` (`js/content/looks.js`: `{ rig, h, pal, acc,
 … }`) with `LOOK_RIGS[rig]`. `birdDef` is the first (`beak`, `tall`, `neck`; the pieces `rainhat`, `scarf`, `jumper`, `patch`, `rod`), scaled to
 `h`, hat included, at most 1,800 triangles and one material. A new bird is a record. A GLB in the manifest's `npc_<id>` slot replaces the rig. Spawning
 (`spawn.js`, `trySpawnEnemy(game) → Enemy | null`): never in the village; never inside the view cone (hFOV/2 + 15°, from
@@ -1711,13 +1745,13 @@ so §13 - §20 keep their numbers.
 
 **Conditions.** `test(S, cond, ctx)`: a condition is an atom string, an array (all hold), `{ any: [...] }` (one holds),
 or `null` / `[]` (holds); no whitespace inside an atom, and one leading `!` negates any atom. `ctx` is `{ realm, region,
-hour, calm }` for the runtime atoms (`game.talkCtx()`; the scene runtime adds `calm`, `js/cutscenes.js` `sceneCtx`). The
+hour, calm, tbc }` for the runtime atoms (`game.talkCtx()`; the scene runtime adds `calm`, `js/cutscenes.js` `sceneCtx`). The
 atom table is the bible's ([systems.md#conditions](roadmap/bible/systems.md#conditions): `flag:`, `item:`, `ability:`,
 `quest:` (`>=n`, `=done`, `.active`), the counts `seeds`, `seedsHome`, `beacons`, `stones`, `lanterns`, `secrets`,
 `sword`, `gems`, `act`, then `boss:`, `collect:`, `realm:<id>.visited`, `in:<realm>[.<region>]`, `met:`, `tod:`,
 `hour`, `ending`, `mainEnding`, `trueEnding`), plus the shipped game's own: `introDone`, `chest:<id>`, `rematch:<id>`,
 `errand:<id>=0|1|2`, `errandItems:<id>>=n`, `shopOut`, `carried:<seed>`, the counts `carried`, `rematches`,
-`plushies`, `plushStock` (S-032b, S-035a) and `calm` (S-034). A flag reads `true` as 1 and unset as 0, or as its
+`plushies`, `plushStock` (S-032b, S-035a), `calm` (S-034) and `tbc` (S-068b, §9.6; until S-091). A flag reads `true` as 1 and unset as 0, or as its
 registry entry's `absent` (an unset tide is high). The `quest:` atoms read a quest's step through the hook
 `setQuestStep(fn)`, which `js/quests.js` sets to its `stepOf` (S-036). `parse(atom)` throws `cond: unknown atom` on
 anything else.
@@ -2033,7 +2067,7 @@ each only on change; its CPU time is kept in `ui.frameMs` (budget p95 ≤ 0.3 ms
 | journal (`hud/journal.js`, S-037a; `hud/journal-items.js`, S-037b) | Hoot's Field Notes: `Journal` (the frame: tab strip, list and detail pages, Hoot's margin note `hoot.margin.<tab>.<act>`, key hints; the `ui_journal_cover` painting as the card's background once loaded, else the CSS spread), `registerTab({ id, order, label, icon, glyph, render, select, pick?, input? })` (a tab whose `render` gives null is hidden; `TAB_ORDER`; `icon` an `icons_journal` cell with `glyph` as its fallback; `pick` runs on a click or `{ok}` on a row), the Quests tab (`quests.js journalQuests`: Main, Side with errands, Activities, Done; Track sets the `track` flag; Show on map → `ui.setWaypoint`), the Items tab (`items.js journalItems`: Tools as 10 slots, Key items, Consumables, Upgrades, Keepsakes worn; picking an owned equippable tool → `items.equip` and the HUD slot). `ui.openJournal(tab, from)` with `from` `'play'\|'pause'\|'map'`; closing returns there. The Lore tab (`hud/journal-lore.js`, S-038a) and Ask the Tree (S-038b): §15f |
 | menus (`hud/menus.js`) | `Nav`, `MenuList`, `SettingsCard` (tabs View / Controls / Sound / Comfort from `SCHEMA` + `META`; the device's group first; keyboard + mouse rows hidden on a touch-only screen), `ControlsCard`, `kbmRowsHidden()` |
 | boss UI | `ui.showBossCard(name, title, on, delay)` (a lower-third; in TP it moves to the right when Pip stands in the left half; the boss intro shows it on its own clock, which holds under the pause), `ui.bossBar(boss)` (under the compass; enraged border; "Now!" while `boss.opening`) |
-| other | `ui.layout()` (`lay`: `'desk'\|'land'\|'port'`, scale unit `u`), `fitTop`, `toast`, `selfFloater`, `floater`, `collected`, `say`, `showBanner`, `openPause` (Resume, Settings, Controls, Map, Field Notes, Chat log, Save & Quit), `openLockPause`, `openSettings`, `openControls`, `openMap` (its header's Map · Field Notes strip; `{tabNext}` opens the journal), `setWaypoint(x, z)`, `openJournal`, `openLog`, `setVeil`, `setCrosshair`, `setFade`, `setDizzy`, `beatPhase()`; `ui.menu` ∈ `'pause'\|'settings'\|'controls'\|'map'\|'log'\|'journal'\|'ending'` |
+| other | `ui.layout()` (`lay`: `'desk'\|'land'\|'port'`, scale unit `u`), `fitTop`, `toast`, `selfFloater`, `floater`, `collected`, `say`, `showBanner`, `openPause` (Resume, Settings, Controls, Map, Field Notes, Chat log, Save & Quit), `openLockPause`, `openSettings`, `openControls`, `openMap` (its header's Map · Field Notes strip; `{tabNext}` opens the journal), `setWaypoint(x, z)`, `openJournal`, `openLog`, `openChart(S, realm)` (S-068b, §9.6), `setVeil`, `setCrosshair`, `setFade`, `setDizzy`, `beatPhase()`; `ui.menu` ∈ `'pause'\|'settings'\|'controls'\|'map'\|'log'\|'journal'\|'chart'\|'ending'` |
 
 A missing sprite hides itself, except the hearts, which switch to drawn SVG hearts.
 
@@ -2073,7 +2107,7 @@ disc with the initial) where a sprite would be, in third person or from afar as 
   condition. `idle: true` makes `lines` a list of sets, and the set shown is the game day (`dayIndex`, one per
   `CFG.dayLength` s of play) mod their count, never random. `vars` names `VARS` providers. `frame` is one of `FRAMES`
   (`default`, `wenna`, `mote`, `memory`, `letter`, `sign`). `set` holds effects applied after the last box. `once`
-  shows it once, then the flag `seen:<id>` blocks it.
+  shows it once, then the flag `seen:<id>` blocks it. `errand: false` (S-068b): a Talk with this main entry leaves its speaker's errand as it is (Ribbit's call to the beach is not about his parade).
 - **Wenna** (S-065) is no NPC: Use at the pedestal with `flag:wennaAwake` and no Starseed carried is `talkWenna()`
   (`js/interact.js`). `WENNA_STAGES` (`js/content/wenna.js`) are in story order and the current stage is the last whose `when`
   holds: append a stage for new lines, texts `home.wenna.w<n>`. `wennaPick(S, last)` gives the first line without
@@ -2103,7 +2137,7 @@ disc with the initial) where a sprite would be, in third person or from afar as 
 - **The village, beat by beat** (S-068a, `reactions(beat, when)` in `js/content/dialogue/home.js`; `story.md#act-II-reactions`): one line for each of the six at
   priority 50, over their everyday lines, from a story beat until the next. Ribbit's parade and Clover's shells start and end with a Talk, so
   until such an errand is done its own lines are still said: there the beat's line is a `once` prepend. The next beat is one more call and six texts.
-  `atStep(quest, step)` writes a `quest:<id>>=<n>` condition by the step's name.
+  `atStep(quest, step)` (`js/content/quests/home.js`) writes a `quest:<id>>=<n>` condition by the step's name.
 - **Adding lines**: write the text in the realm's table, the entries in `js/content/dialogue/<realm>.js` (registered
   with `addDialogue` at import), new flags in `js/content/flags.js`; the content lint's rule 7f checks the entries.
 
@@ -2114,7 +2148,7 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
 (`handover-woods`, `-shores`, `-peaks`) are the shipped scripts (S-034).
 
 - **Scene**: `{ id, realm, title, start, when, cast, skippable, replay, steps, after, endFace, seen? }`. `start`
-  (`START_RE`): `auto`, `call`, `talk:<npc>`, `event:<EV name>` or `enter:<anchor>`. `cast` maps actor ids to anchors.
+  (`START_RE`): `auto`, `call`, `talk:<npc>`, `event:<EV name>` or `enter:<anchor>` (of these only `enter:w:<anchor>` has a runtime: Pip steps within the scene's `r` m of it, 2 unless it says, on its floor; `walkIns()`, `sceneEntered`, asked every step). `cast` maps actor ids to anchors.
   `after` holds effects applied when the scene ends. `seen` is an optional condition that also counts the scene as seen
   (the handovers' `handover:<id>` from saves before S-034).
 - **The seven step kinds** (`STEP_KINDS`): `shot` (a preset of `SHOT_PRESETS`: `two`, `over`, `look`, `wide`, `crane`,
@@ -2136,7 +2170,7 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   dropped, puts Pip back where he stood with his view, and saves nothing. `replayable(def)` is `replay: true` and not on
   `NO_REPLAY`. `EV.SCENE_END { id, skipped, replay }` then `EV.CUTSCENE_END { type: 'scene', id }` end every run; a
   watched or skipped one (not a replay) also sets `scene:<id>` and saves.
-- **Whole** (S-066, `whole(def)`): a scene with `start: 'auto'` is all or nothing. `startScene` saves once before it, `game.save` does nothing while
+- **Whole** (S-066, `whole(def)`): a scene with `start: 'auto'`, or one that starts where Pip steps (`enter:`, S-068b), is all or nothing. `startScene` saves once before it, `game.save` does nothing while
   it runs (`cutscene.whole`: Save & Quit, `beforeunload`, a hidden tab), and its end saves. One that is cut off never happened: its `when` still
   holds and it starts again. Whatever a scene sets outside the save must go in `clearSceneParts(c)`, which every end runs (watched,
   skipped, `dropScenes` on a new session or a realm swap). A skip also runs its unrun `warp`s, because Pip is saved where he stands.
@@ -2153,6 +2187,10 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   `sky.streak { from, to, bright }` and `fx.skyGlint { at }` (`js/scene-fx.js`); `spawn { model: 'boat_far' }` (a painted card, on the water) and
   `actor.path { actor, to, s }`; `fx.rootDoorOpen` and `light { id: 'rootDoor', on }` (`game.rootDoorSet`, `js/world-mod.js`: while a scene has the door in
   hand the Great Tree's own triangles are cut out of the hollow behind it, `carveRoots`). Any shot at `w:rootDoor` shows the door.
+- **S-068b's events**: `warp { who: <a villager of the cast>, at, face }` puts him there, still until a pose, and `despawn { actor: <him> }` sends him back at once (`sceneGoesBack`: to his
+  place as it is now, after a replay to where he stood; every end does it too); `spawn` with a look record's id (`duck`) makes one of the folk (`js/npcs.js`, so `pose` works on it), with a guardian's model
+  its body at the anchor's own height, `scale` times its size; both take `face`. `jetty.old` and `jetty.build` show Nell's Jetty as it was and as it is.
+- **`ch7-jetty`** (S-068b, story.md#ch7): the speech. Its marks are `W.jetty.stage`; the villagers are the real ones, put there and sent back in the dark.
 - **I.6** (`i6-wenna-wakes`) is story.md's block step for step (`tests/story-home.test.js` compares them). It waits for `bloomDusk` (module `story-home`).
 
 ## 15d. Items and tools (`js/items.js`, `js/tool-run.js` `ToolMixin`) — bible: `docs/roadmap/bible/systems.md#items-tools`
@@ -2207,7 +2245,7 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   `QUEST_IDS`. Pure; unit-tested in `tests/quests.test.js`.
 - **Adapters**: `adapter: 'act1'` or `'errand:<id>'` makes a read-only quest derived from v6 fields: not started while
   `start` fails, else the number of leading steps whose `done` holds, `'done'` when all do. Adapters never write
-  `S.quests`. Act I and the errands are adapters: `mq-act1` (n 1: `talk`, `seeds`, `bloom`, and `dusk` until `wennaAwake`, S-066), `errand-clover` (301) and
+  `S.quests`. A **placeholder** (`placeholder: true`, S-068b: `mq-ch8-tbc`) is a title for the journal and no quest: no steps, never started. Act I and the errands are adapters: `mq-act1` (n 1: `talk`, `seeds`, `bloom`, and `dusk` until `wennaAwake`, S-066), `errand-clover` (301) and
   `errand-ribbit` (302). `act-sledding` (206, S-158a) is a data quest with a step per tier. A data quest keeps its step in `S.quests[id]` (an integer, `'done'`, or absent = not started).
 - **`advance(S, ev, ctx)`**: every started, not-done data quest moves on while its step's `on` matches `ev.type` (or is
   omitted) and its `done` holds, several steps at once if they all hold; past the last step it applies `reward`, then
@@ -2225,7 +2263,7 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   (`targetPos`).
 - **`track`**: the `track` flag holds the tracked quest's `n` (0 = none); `tracked(S)` / `setTracked(S, n)`. The
   journal's Track button sets it.
-- **Journal**: `journalQuests(S)` → `{ main, side, activities, done }` (errands sit in `side`); `doneSteps(q, step, k)`
+- **Journal**: `journalQuests(S, waits)` → `{ main, side, activities, done }` (errands sit in `side`; with `waits`, `js/chart.js tbc`, the placeholders end `main` with the step `'tbc'`); `doneSteps(q, step, k)`
   → the last `k` step defs behind `step`. `G.debug.quest` lists, sets and advances quests.
 
 ## 15g. Activities: Sledding with Frostbun (`js/sled/`, S-158a) — bible: `docs/roadmap/bible/side-content.md#act-sledding`
@@ -2358,6 +2396,7 @@ Namespaces added by modules:
 | `G.debug.perf.*` | `state()`, `cull(on)` (false = everything at full detail), `dyn(k?)`, `lights(on?)`, `grass(on)`, `repack()`, `views(realmId, { settle, frames, cams })` (S-022: enters the realm if needed; for each of `REALMS[id].views` in FP and TP (TP adds the WP7 sweep's −6° pitch) at noon, time and AI frozen, god on, dynamic resolution off, no enemies and no spawns, 30 undrawn frames and the grass window filled, then 3 drawn frames (`{ settle, frames }`) → `[{ view, cam, mainCalls, totalCalls, mainTris, totalTris, shadowCalls, shadowTris, vmCalls }]`; the split is the WP7 sweep's: `shadowCounter` in `js/debug/debug.js`, main = total − shadow − viewmodel calls) |
 | `G.debug.atmo` | `info()`, `caps()`, `applyCaps()`, `fogCap(obj, cap)`, `ripple(x, z, k)`, `snapFog()`, `features(patch)` (switch fog, caps, terrain layers incl. `terrainGrain`, sprites, water, gulls, shafts) |
 | `G.debug.wp9` | `info()`, `objects()`, `rootDoor({ show, open, light })` (S-056a, S-066), `signInk()`, `losCrown(o)`, `losLandmarks(o)` |
+| `G.debug.jetty()` | S-068b: `{ shown: '' \| 'old' \| 'built', hand, decks, boat, draws }`: Nell's Jetty in the picture now |
 | `G.debug.tree` | `boughs()` → `{ north, east, south, west }`, each blossomed or not (S-009, module `act1`) |
 | `G.debug.heal` | `heal()` → `{ woods: { ringGlow, moss }, shores: { dayLamp }, peaks: { spring } }`: the healed states shown now (S-011, module `act1`) |
 | `G.debug.thorns` | `thorns()` → `{ id: { cut, hits, blocks, ringShown, scaleY, opened, x, z } }` for every thornvine ring (S-013, module `act1`) |
@@ -2385,7 +2424,7 @@ hidden before the ending, the careful bot against the recorded par, missed gates
 every way a ride can end, through a house door (S-054) and back out to the one run, critters in the way, full lock into the trees, a ride along each edge of the snow, a last heart lost under the fade,
 quitting before a tier's beats, Motion comfort, the tray's pixels in first person, the board and the draw calls.
 
-The `wenna` suite (M09, `js/debug/tests/wenna.js`; its own CI entry) is for the Interlude's second half. S-064's four tests: the six
+The `wenna` suite (M09, `js/debug/tests/wenna.js`; two CI entries) is for the Interlude's second half. S-064's four tests: the six
 isles at their bearings with each window's light read back from the picture at its painted spot, a card gone with its painting; the
 lights from dusk to dawn, before and after `wennaAwake`, per beacon, under a scene's `winT`, across a session and a realm; the mist on
 the two far isles and their stones; and all of it in the one sky-sprite call, the atlas cells 8 px apart. S-065's five: the pedestal by
@@ -2395,8 +2434,10 @@ at the title; the hum's distance, timing and light; Ask the Tree and "Wenna said
 slime at the village's edge; watched, every beat and the world after it; skipped and cut off at eight moments, each against the watched save; watched
 again from the Lore tab by day, with Motion comfort, and refused in the Nook; and through the root door, chapter 7's first step. S-068a's three: Nell at her
 door (when she is there, walked up to, her reel and the tip of her rod, the Nook and back, an older session); her lines, her portrait, the chapter's
-step and a save that goes on at it; the village on the Lantern. `wenna-layout` looks at her frame at the page's
-viewport: the HUD audit, 4.5:1 for the line and the name, the ornament on screen, no glint with motion comfort.
+step and a save that goes on at it; the village on the Lantern. S-068b's (`js/debug/tests/wenna-jetty.js`): the jetty by flag, walked on foot in both cameras, pushed at from every side, on the map, saved on, over the Nook and by its spawn, with the draw calls of three views;
+Ribbit's call; the speech started on foot among the critters of the Shores, watched beat by beat, skipped at seven moments and quit at three, watched again from the village; the chart by keys, pad and pointer; and "To be continued" with and without a land in reach.
+CI runs `wenna` in two shards. `wenna-layout` looks at her frame at the page's
+viewport: the HUD audit, 4.5:1 for the line and the name, the ornament on screen, no glint with motion comfort; and at the sea chart: the audit, all of it on the screen, its names apart.
 
 The `dungeons` suite's S-056a tests play the root door and Pip's Nook on the `act1-bloomed` fixture: nothing drawn, offered
 or solid at the anchor before `wennaAwake`; in and back out in under 100 ms with it; the bed, the stair's lid, the Keepsake

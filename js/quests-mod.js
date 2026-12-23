@@ -47,7 +47,7 @@ export default {
   /** set a data quest's step (an integer, 'done', or null to clear) → the step, or false (unknown, adapter, bad step) */
   set(id, step) {
     const g = this.game, q = quest(id), S = g && g.S;
-    if (!q || q.adapter || !S) return false;
+    if (!q || q.adapter || q.placeholder || !S) return false;
     if (step !== null && step !== 'done' && !(Number.isInteger(step) && step >= 0 && step < q.steps.length)) return false;
     S.quests = S.quests || {};
     if (step === null) delete S.quests[id]; else S.quests[id] = step;

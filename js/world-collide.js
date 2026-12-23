@@ -53,6 +53,7 @@ export const COLLIDER_H = {
   rail: { h: 1.5 },                                               // bridge rails: their own heights from the deck (railShapes)
   post: { h: 0.67, eye: 0.6, stand: true },                       // post-pass solids (world-post.js): the reasons' scarf rock
   thornvine: { h: 1.1, eyeAdd: 0.1 },                             // the thornvine rings (world-post.js; heights from their record)
+  jetty: { h: 1.0, eyeAdd: 0.06 },                                // Nell's Jetty's posts, bollards and crate, and her boat by the old posts (world-post.js)
   sledpost: { h: 1.2, eyeAdd: 0.1 },                              // the sled run's start post and the Sledding Times board (world-post.js)
 };
 const HOUSE_H = { house_a: 4.86, house_b: 4.55, shop: 4.89 };

@@ -622,6 +622,13 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 .mtab { font: 600 14px var(--font); color: var(--brown); background: #f3e6c4; border: 2px solid #d9b98a; border-radius: 12px; padding: 2px 12px; cursor: pointer; }
 .mtab.on { background: #8aa83c; border-color: #6f8a2e; color: #fff; cursor: default; }
 
+/* the sea chart at a jetty (S-068b, js/ui.js openChart): 16 : 10, and its line */
+#sailview .card.paper { padding: 12px 16px 12px; background-color: #f6e7c4; background-size: 256px; }
+#sailview .mhead h2 { padding: 0 46px; }
+.cframe { width: max-content; margin: 0 auto; border: 4px solid #c79a64; border-radius: 16px; overflow: hidden; line-height: 0; }
+#sailview canvas.cchart { width: min(84vw, 104vh, 960px); height: auto; aspect-ratio: 1.6; cursor: pointer; display: block; pointer-events: auto; touch-action: none; }
+.ccap { min-height: 1.5em; margin-top: 8px; font-weight: 600; color: var(--brown); text-align: center; }
+
 /* Hoot's Field Notes (S-037a, js/hud/journal.js): a two-page spread, 1120 × 680 px at 1080p (--u carries the HUD size),
    the list page and the detail page over a 2 px gutter, tabs as paper tags along the top (the selected one raised 4 px,
    leaf green), Hoot's margin note at the foot of the detail page. Its paper cover and tab icons arrive in S-037b: this is
@@ -660,6 +667,8 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #journal .jrow.sel { background: #f3ead0; }
 #journal .jrow.foc { border-color: #8aa83c; }
 #journal .jrow.done .jtt { opacity: 0.6; }
+#journal .jrow.tbc :is(.jtt, .jpor) { opacity: 0.6; }   /* chapter 8 while every land is behind fog (S-068b) */
+#journal .jrow.tbc .jpor.nop b { display: none; }
 #journal .jpor { position: relative; width: 40px; height: 40px; border-radius: 50%; background: #fffaf0; border: 2px solid #d9b98a; display: grid; place-items: center; overflow: hidden; }
 #journal .jpor img { width: 100%; height: 100%; object-fit: contain; }
 #journal .jpor b { display: none; font-size: 18px; color: var(--ji); }
@@ -974,6 +983,8 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #ui.lay-land #mapview .mtrack { grid-column: 2; justify-content: flex-start; margin-top: 2px; }
 #ui.lay-land .track { gap: 3px 4px; font-size: 12px; } #ui.lay-land .tchip { min-height: 22px; padding: 0 6px 0 2px; } #ui.lay-land .tico { width: 16px; height: 16px; }
 #ui.lay-land #mapview .mhint { grid-column: 2; }
+#ui.lay-land #sailview canvas.cchart { width: min(calc((100dvh - 150px) * 1.6), 84vw); }
+#ui.lay-land #sailview .ccap { margin-top: 2px; }
 #ui.lay-land #shop { width: min(760px, calc(100vw - 24px)); display: grid; grid-template-columns: 220px 1fr; gap: 6px 14px; padding: 12px 16px; }
 #ui.lay-land #shop .shead { grid-column: 1; flex-direction: column; align-items: flex-start; }
 #ui.lay-land #shop h2 { font-size: 22px; } #ui.lay-land #shop h2 img { width: 40px; height: 40px; }
@@ -1042,6 +1053,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #ui.lay-port .srow { grid-template-columns: 1fr; gap: 4px; }
 #ui.lay-port .sctl, #ui.lay-port .seg { justify-content: flex-start; }
 #ui.lay-port .controls-grid { grid-template-columns: 1fr; }
+#ui.lay-port #sailview canvas.cchart { width: calc(100vw - 76px); }
 #ui.lay-port #mapview canvas { width: calc(100vw - 52px); height: calc(100vw - 52px); }
 #ui.lay-port .shop-item .ds { font-size: 12px; }
 /* the plushie rows (up to six): tighter rows on phones so the list and the Bye button fit a portrait screen */

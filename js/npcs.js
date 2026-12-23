@@ -114,6 +114,8 @@ export class NPC {
     this.facing = this.prevFacing = this.homeRot;
     this.hop = 0; this.hopV = 0; this.state = 'idle'; this.st = rand(1, 3);
   }
+  /** he lives at another spot from now on, and is there (S-068b, js/game.js syncFolk) */
+  moveTo(spot) { this.home.x = spot.x; this.home.z = spot.z; this.homeRot = spot.rot ?? this.homeRot; this.resetHome(); }
   /** a scene script's pose step (S-034, cutscenes.js scenePose): hold a pose until pose(null) / scene end */
   pose(anim) {
     this.scenePose = anim || null;
@@ -291,6 +293,11 @@ export class NPC {
   render(alpha, time) {
     const p = this.root.position;
     p.lerpVectors(this.prev, this.pos, alpha);
+    // nobody is drawn past TA.npcFar m of the camera, where he is a few pixels (S-068b: from the end of Nell's Jetty the whole village lies behind the Shores). Asked here, by where he is this
+    // frame: a scene may just have brought him from afar
+    const C = G.camera ? G.camera.position : p;
+    this.root.visible = (p.x - C.x) ** 2 + (p.z - C.z) ** 2 < TA.npcFar * TA.npcFar;
+    if (!this.root.visible) return;
     p.y += this.hop;
     this.root.rotation.y = this.prevFacing + wrapAngle(this.facing - this.prevFacing) * alpha;
     const n = this.nodes;

@@ -9,6 +9,10 @@
 // I.6 Wenna Wakes (S-066, story.md #I.6): the bible's block step for step. It starts by itself at the first dusk after the bloom
 // (js/story-home.js bloomDusk) once Pip is in Sprout Village, and plays at 19:30 when the clock is earlier (hour): the isles' windows, the
 // lighthouse and the stars need the dark, and the evening has come when it ends.
+// ch7-jetty (S-068b, story.md #ch7): Mayor Ribbit's speech on the beach, which begins as Pip comes within 8 m of the old posts. The marks are W.jetty.stage's (js/content/jetty.js). Its
+// villagers are the real ones, put there and sent back in the dark; the ducks and Captain Pinch, up on his gallery, are the scene's own. The duck ripple is five hops, too.
+import { atStep } from '../quests/home.js';
+
 const handover = (id, speaker, title) => ({
   id: 'handover-' + id, realm: 'home', title,
   start: 'event:BOSS_DEFEATED', when: ['boss:' + id, '!flag:handover:' + id],
@@ -30,6 +34,46 @@ const handover = (id, speaker, title) => ({
   ],
   after: ['set:handover:' + id],
 });
+
+const at = (who) => 'w:jetty.stage.' + who, DUCKS = ['duck1', 'duck2', 'duck3', 'duck4', 'duck5'], CROWD = ['ribbit', 'nell', 'clover'];
+const jettySpeech = {
+  id: 'ch7-jetty', realm: 'home', title: 'It\'s a Good Jetty',
+  start: 'enter:w:jetty', r: 8, when: [atStep('mq-ch7', 'jetty'), '!flag:jettyOpen', 'calm'],
+  cast: { ribbit: 'npc:ribbit', nell: 'npc:nell', clover: 'npc:clover' }, skippable: true, replay: true, endFace: 'w:jetty.head',
+  steps: [
+    { fade: 'out', dur: 0.4 },
+    { emit: 'jetty.old' },
+    { emit: 'warp', who: 'pip', at: at('pip'), face: 'w:jetty' },
+    { emit: 'warp', who: 'ribbit', at: at('ribbit'), face: at('clover') },
+    { emit: 'warp', who: 'nell', at: at('nell'), face: at('clover') },
+    { emit: 'warp', who: 'clover', at: at('clover'), face: at('ribbit') },
+    ...DUCKS.map((d) => ({ emit: 'spawn', actor: d, model: 'duck', at: at(d), face: at('ribbit') })),
+    { emit: 'spawn', actor: 'pinch', model: 'boss_crab', at: at('pinch'), face: 'w:jetty', scale: 0.5 },
+    { shot: 'wide', at: 'w:jetty', from: at('cam'), dur: 0, fov: 60, tall: 33 },   // wide enough for the ducks, on a tall screen for Ribbit and Nell
+    { pose: 'ribbit', anim: 'talk' },
+    { fade: 'in', dur: 0.5 },
+    { say: 'ribbit', t: 'home.scene.jetty.01' },
+    { say: 'ribbit', t: 'home.scene.jetty.02' },
+    { shot: 'wide', at: 'actor:pinch', from: at('cam'), dur: 0, fov: 17 },      // (he looks for his words: Captain Pinch, watching)
+    { wait: 1.6 },
+    { shot: 'two', at: 'npc:ribbit', from: 'pip', dur: 0.5 },
+    { say: 'ribbit', t: 'home.scene.jetty.03' },
+    { fade: 'white', dur: 0.3 },
+    { flag: 'jettyOpen' },
+    { emit: 'jetty.build' },
+    { emit: 'sfx.croak' },
+    { emit: 'sfx.duckRipple' },
+    ...CROWD.concat(DUCKS.map((d) => 'actor:' + d)).map((who) => ({ pose: who, anim: 'idle', face: 'w:jetty.head' })),
+    { fade: 'in', dur: 0.4, go: true },
+    ...DUCKS.flatMap((d) => [{ pose: 'actor:' + d, anim: 'hop' }, { wait: 0.12 }]),
+    { shot: 'look', at: 'w:jetty.head', dur: 0.6 },
+    { say: 'nell', t: 'home.scene.jetty.04' },
+    { fade: 'out', dur: 0.3 },
+    ...CROWD.concat(DUCKS, 'pinch').map((who) => ({ emit: 'despawn', actor: who })),
+    { fade: 'in', dur: 0.3 },
+  ],
+  after: ['set:jettyOpen'],
+};
 
 export default [
   handover('woods', 'grumble', 'Grumble Kept It Warm'),
@@ -93,4 +137,5 @@ export default [
     ],
     after: ['set:wennaAwake', 'quest:mq-ch7.start'],
   },
+  jettySpeech,
 ];

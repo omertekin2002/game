@@ -410,6 +410,7 @@ export const actors = {
   echoWarn: 0.3,              // enraged Shroom's echo ring: its own hop tell this long before
   // NPCs (art §10)
   npcLook: 4.0, npcWave: 2.6, npcBackHop: 1.1,
+  npcFar: 100,                // a villager is drawn this near the camera (m)
   npcHome: 0.9,               // a stay-at-home villager the back-hop moved walks back to her spot at this speed (m/s)
   // Mayor Ribbit's parade (npcs.js follow mode, interact.js tickErrands): he trails followGap m behind Pip (past the TP
   // camera's 2.6 m boom) and stops inside followStop m, at followK × (distance − gap) m/s up to followSpeed (faster than

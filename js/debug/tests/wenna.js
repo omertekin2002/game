@@ -27,6 +27,7 @@
 //                     older session, the same after the Nook
 //   Talk                 her lines by the Lantern and the chapter's step, her portrait, the compass to her; a save that had finished chapter 7
 //   the village          the six on the Lantern, and the parade's own words after it
+//   S-068b, Nell's Jetty, Mayor Ribbit's speech and the sea chart: js/debug/tests/wenna-jetty.js
 // `wenna-layout`: her frame at this viewport (CI runs it on a portrait phone with no art too): the HUD audit, 4.5:1 for the line and
 // the name, the ornament on screen, no glint with motion comfort
 import * as THREE from 'three';
@@ -43,6 +44,7 @@ import { audit, contrast, frameContrast } from '../../hud/hud.js';
 import { forgetAsked } from '../../hud/journal.js';
 import { t as text } from '../../text/index.js';
 import { spawnAt } from '../debug.js';
+import { jettyLayout, jettyTests } from './wenna-jetty.js';
 
 const FIX = {};
 /** a save fixture by name (fetched once from the served repo) → a fresh copy */
@@ -712,7 +714,8 @@ export default function register(suite) {
       for (const id of six) { const l = say(id); t.ok(l && !l.includes(line(id)), id + ': not after chapter 8', l); }
       D.freezeTime(false);
     }],
-  ], { desc: 'M09, Wenna wakes: S-064 the isles on the horizon, their night windows and the mist; S-065 her voice at the pedestal, in Ask the Tree and the Lore tab; S-066 the scene I.6; S-068a Nell at her door', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true } });
+    ...jettyTests({ fixture, load, goRealm, mainCalls, hearing }),
+  ], { desc: 'M09, Wenna wakes: S-064 the isles on the horizon, their night windows and the mist; S-065 her voice at the pedestal, in Ask the Tree and the Lore tab; S-066 the scene I.6; S-068a Nell at her door; S-068b her jetty, the speech, the chart', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true } });
 
   suite('wenna-layout', [
     ['Wenna\'s frame: the HUD audit is clean, her line and her name read at 4.5:1 or better, the ornament is on screen, motion comfort stops the glint (S-065)', async (t) => {
@@ -753,5 +756,6 @@ export default function register(suite) {
         t.ok(a.count === 0 && f && f[1] >= 4.5, 'Wenna said: the same', a.list.concat(a.frames));
       } finally { t.settings.set('reduceMotion', calm); if (ui.menu) ui.closeMenu(true); t.dlgDone(); forgetAsked(); D.freezeTime(false); t.frames(1); }
     }],
-  ], { desc: 'Wenna\'s dialogue frame at this viewport (S-065; run on a phone and with ?noassets)', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true } });
+    ...jettyLayout({ fixture, load }),
+  ], { desc: 'Wenna\'s dialogue frame and the sea chart at this viewport (S-065, S-068b; run on a phone and with ?noassets)', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true } });
 }

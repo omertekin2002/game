@@ -498,6 +498,7 @@ game code to decide what is unlocked.
 | `sword>=<n>` | `S.swordLevel ≥ n` | `sword>=2` |
 | `gems>=<n>` | `S.coins ≥ n` | `gems>=250` |
 | `ending` / `mainEnding` / `trueEnding` | the bloom (v6 `S.ending`) / `flag:mainEnding` / `flag:trueEnding` | `ending` |
+| `tbc` | runtime, S-068b until S-091: `flag:ch7` and every land but home still fog on the chart | `tbc` |
 | `act>=<n>` | derived act: 1 until `flag:ch7`, 2 until `flag:act2done`, 3 until `flag:act3done`, 4 until `flag:mainEnding`, 5 after | `act>=3` |
 
 **Effects.** An array of strings applied in order by `apply(S, effects)`; it returns the list of events to emit.
@@ -1908,3 +1909,8 @@ CANON left these open; this file decides them. A later writer who needs a differ
     at it when the clock is earlier, and the clock is there when it ends. In a town, an enemy that stands outside and cannot come in does not break
     `calm`. A quest step's target may be `{ anchor: '<W field>' }`, and a quest has `doneWhen` when its later steps ship later. The compass label may be
     15 characters ("Under the Roots"). Text ids follow the shipped quests: `qt.mq-ch7.<step>`, `ht.mq-ch7.<step>.n / .a`, not the step's `qt.ch7.s1`.
+40. **The sea chart, sailing portals and "To be continued"** (2026-12-23, S-068b; 38 and 39 are other tracks'). `CHART_NODES` holds [the chart](#chart)'s table, `chartView` says which lands are listed and which are fog. The
+    view (`ChartCard`) is the one S-080 puts on the map card's World tab, so lands look the same in both: a land is a round badge in its own colour (a painted roundel once `icons_lands` is there), a bank of fog lies over one nobody can
+    sail to, and names are as large on a phone as on a desk, which a 1600 × 1000 picture scaled to fit could not do. Under the chart a line says why nobody sails to the chosen land; picking it puts that in the feed too. A portal with `how: 'sail'` has
+    `to: null` and is open whenever its `needs` hold. `tbc` is a runtime condition atom like `calm`: chapter 7 is done and every land but home is fog; S-091 takes it out with the placeholder quest `mq-ch8-tbc`, Nell's fog line and the
+    objective line's words. A villager may have other places by condition (`js/content/folk.js PLACES`): he goes there when neither he nor the place is in the picture, until schedules (S-174) do it.
