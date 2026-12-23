@@ -202,6 +202,9 @@ window.ASSET_MANIFEST = {
     // S-058 the Dimling (code-built in js/models.js enemyDef until a GLB from the ART BRIEF in docs/roadmap/steps/M05-M08.md
     // S-058 lands here; its node `wick`, with a material of its own, is what lights as it poofs, its node `tail` sways):
     // dimling: { src: 'assets/models/dimling.glb', height: 0.6 },
+    // S-061a Sir Rollo (code-built in js/models.js rolloRig until a GLB from the ART BRIEF in docs/roadmap/steps/M05-M08.md S-061a
+    // lands here; nodes `bands`, `head`, `feelerL`, `feelerR`, `plume`, `ball`; his ball, sit and feet are posed in js/boss/rollo.js):
+    // boss_rollo: { src: 'assets/models/boss_rollo.glb', height: 1.3 },
     // S-057 the Glowbud Lantern (code-built in js/models.js lanternBuilt until a GLB from the ART BRIEF in
     // docs/roadmap/steps/M05-M08.md S-057 lands here; its node `bulb` is the part that glows):
     // tool_lantern: { src: 'assets/models/tool_lantern.glb', height: 0.25 },

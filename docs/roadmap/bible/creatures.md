@@ -1171,13 +1171,13 @@ vignette, three expressions side by side: calm, dizzy with stars, smiling". Char
 <a id="boss-rollo"></a>
 ### Sir Rollo
 
-`home.rollo` · **puzzle-boss** · **44 HP** · dungeon 1 Under the Roots, last room ([dungeons#d1](./dungeons.md#d1)) ·
+`under_roots:rollo` · **puzzle-boss** · **44 HP** · dungeon 1 Under the Roots, last room ([dungeons#d1](./dungeons.md#d1)) ·
 title "Tunnel-Flattener of Under the Roots" · S-061. A pill-bug who has rolled the root tunnels flat for forty years
 "because nobody told me to stop".
 
-**Arena.** A rectangular root hall 20 × 14 m, walls of packed earth and roots (a wall bonk anywhere), floor lit by
-four wall-lanterns Pip lit on the way in; two **pit-plates** (round recessed plates r 1.2 m, 0.4 m deep) at (−6, 0) and
-(6, 0) from the room centre; the boss door south.
+**Arena.** Sir Rollo's Rolling Hall, r8 of [d1](./dungeons.md#d1): 38 × 30 m of floor, ceiling 7 m, no pillars, a wall bonk on any
+of its four walls; four torches; three **pit-plates** (round grates r 1.2 m over shallow pits) at tiles (5,29), (15,29) and (10,36);
+the boss door in the north-west, the door to the Heartwood in the east (R9 of steps/M05-M08.md). The fight starts two tiles in.
 
 | Move | Tell | Shape | Wind | Active | Recover / opening | Weights P1 / P2 |
 |---|---|---|---|---|---|---|
@@ -1189,7 +1189,8 @@ four wall-lanterns Pip lit on the way in; two **pit-plates** (round recessed pla
 (C chop 5 m), with a cream arrow drawn on the floor showing where the next hit sends him. Knocked into either
 pit-plate he drops in with a clunk, the plate clicks, roots tighten round him, and he pops out **dizzy for 3.0 s**
 (gold, all hits count, no shrug). If 12 s pass without a plate, he uncurls grumbling and the fight goes on (no
-penalty; the next sulk comes at the next threshold). P2 at 50 %: cool 1.2-2.0 s instead of 1.6-2.6 s; pebbles 5.
+penalty; the next sulk comes at the next threshold). A threshold crossed inside an opening waits for the opening's end
+([decision 31](#decisions)). P2 at 50 %: cool 1.2-2.0 s instead of 1.6-2.6 s; pebbles 5.
 
 **Handover.** "Oh. Ohh. Am I upside down? I'm upside down." / "Forty years I've rolled these tunnels flat. Nobody told
 me to stop, so I didn't." / "You're telling me to stop? Oh, thank goodness. My knees. All fourteen of them." Reward:
@@ -1205,7 +1206,8 @@ before, 60 gems. **Dream:** [two Rollos](#dream-rollo).
 perfect ball 1.6 m across. Size 2.4 m long, 1.3 m tall. Palette bands `#5d7391`, band edges `#f1e4c3`, underside
 `#c9b9a0`, legs `#3f4f66`, eyes `#2a2440`, a tiny knight's plume `#c2563f` on his head (he is "Sir"). Materials toon,
 armour bands as 7 scaled half-tori. Animation: walk (leg ripple), curl (0.4 s), roll, dizzy uncurl, sulk ball. Poly
-4,000 code / 10,000 GLB. Card: *a big gentle slate-blue pill-bug with cream-edged armour bands, tiny feelers and a
+4,000 code / 10,000 GLB. As built (S-061a, after the approved sheet): a sleepy beige face under the first plate, short feelers,
+round beige feet and a big curled plume ([decision 34](#decisions)). Card: *a big gentle slate-blue pill-bug with cream-edged armour bands, tiny feelers and a
 little red plume like a knight's, in a root tunnel lit by lanterns.* 3D prompt: *a cute chunky giant pill-bug
 knight, slate-blue armour bands with cream edges, small round head, two feelers, a tiny red plume, hand-painted toon
 texture, game-ready low-poly under 12k triangles, neutral pose facing forward.* Bestiary: Hoot: "Sir Rollo was
@@ -2070,3 +2072,25 @@ Owner GLB briefs from this file (32 species, 12 new bosses, `seal_deckhand`, `dr
     cast shadow, only the blob.
 30. **Ghosts over pits** (2026-12-22, S-058): d1's r7 has Dimlings over the pit, so a ghost goes where a walker could plus over
     pits and deep water, at the height of the floor round them. A drop from a poof there lands on Pip's side.
+31. **When Sir Rollo sulks** (2026-12-23, S-061a). "Forced when HP first crosses" holds at once while he walks, rests or winds up; in the
+    middle of a roll or a falling pebble it waits for the bonk or the landing, and inside an opening for the opening's end. A player who
+    has earned three seconds of gold gets all of them. Two thresholds crossed in one opening are one sulk.
+32. **Where Sir Rollo walks** (2026-12-23, S-061a). The bible gives him no walk. A roll across the whole 38 m hall ends too far away for
+    Pip to use 1.2 s of gold: a bot that read every tell landed 3 hits in 3 minutes. So between moves he trundles (3 m/s) to a spot 4.6 m
+    from Pip on the hall's inner side, which leaves Pip with a wall behind him; and he bounces 1.8 m off the wall he bonks, so that
+    Pip fits behind the ball. The same bot then wins every fight, most in 45-90 s. Beaten, he sits down at least 3.4 m from any door of
+    the hall, so that he is never in the way out.
+33. **The arrow** (2026-12-23, S-061a) shows the whole way of the next knock: a bounce off a wall, the chop's 5 m when the chop is next,
+    and gold when it ends in a pit-plate. A fainter copy is drawn through the ball, which hides the floor behind it from a 0.88 m eye.
+    The three plates glow gold while he sulks. The ball peeks out at Pip through a slot; hits on it cost no HP and count for no shrug.
+    While the roots hold him in a plate (0.7 s) the sword does nothing.
+34. **Sir Rollo's look** (2026-12-23, S-061a) follows the approved painting (`boss_rollo_sheet`): the plume is big and curled, the feelers
+    short, there is no helmet, and his feet are round and beige, not `#3f4f66`. His plates are painted bluer than `#5d7391` in the vertex
+    colours, because torchlight washes that hex to grey. Dizzy he has spirals for eyes; asleep before the fight he is a ball, and after
+    it he naps stretched out.
+35. **His pebbles** (2026-12-23, S-061a) are drawn for 1.0 s and land 0.3 s after that, when they hurt (1.3 s after the first sign). The circles
+    keep 2.1 m between their centres and off the walls where there is room.
+36. **A calmed boss without a rematch naps too** (2026-12-23, S-061a) once Pip has left its realm after the handover, with no prompt. A def's
+    `rematch` (S-061b for Rollo) turns the same nap into `[E] Wake`.
+37. **His Bestiary page** (2026-12-23, S-061a) came with the painted card (S-062) rather than with S-061b, word for word from this section; left out of
+    the book until `wennaAwake` or until Pip has met him, as the Dimling's is (`from`).

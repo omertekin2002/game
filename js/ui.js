@@ -777,14 +777,14 @@ export class UI {
     else if (p.kind === 'heart') this.feed.push('+1 heart', { key: 'hearts', n: 1, fmt: (n) => '♥ +' + n, icon: 'heart' });
   }
   /** world floaters ('Clink!', TP chest gems): only for points ≥ 1.5 m in front of the eye */
-  floater(pos, text, color = '#fff6e2', size = 20) {
+  floater(pos, text, color = '#fff6e2', size = 20, life = 1.0) {
     const cp = G.camera && G.camera.position;
     if (cp && pos.distanceTo && pos.distanceTo(cp) < 1.5) return;
     const e = el('div', 'floater', esc(fmtKeys(text)), this.floatRoot);
     e.style.color = color;
     e.style.visibility = 'hidden';                    // until the first projection
     e.style.fontSize = size + 'px';
-    this.floaters.push({ e, pos: pos.clone(), t: 0 });
+    this.floaters.push({ e, pos: pos.clone(), t: 0, life });
     if (this.floaters.length > 16) { const f = this.floaters.shift(); f.e.remove(); }
   }
   updateFloaters(dt, camera) {
@@ -793,9 +793,9 @@ export class UI {
     for (let i = 0; i < F.length; i++) {          // in place: no new array per frame
       const f = F[i];
       f.t += dt;
-      if (f.t > 1.0) { f.e.remove(); continue; }
+      if (f.t > f.life) { f.e.remove(); continue; }
       F[j++] = f;
-      _v2.copy(f.pos); _v2.y += f.t * 1.2;
+      _v2.copy(f.pos); _v2.y += f.t * (f.life > 1 ? 0.15 : 1.2);   // (one that stays longer is there to be read)
       // behind the eye or off the screen: hidden (never NaN, never pinned to an edge)
       const s = this.project(_v2, camera, _scr);
       const on = !!s && s.onScreen !== false && isFinite(s.x) && isFinite(s.y);
@@ -804,7 +804,8 @@ export class UI {
       // placed by transform alone (never left / top: those re-lay-out #ui every frame), each property on change only
       const k = f.t < 0.12 ? Math.round((0.6 + f.t * 4) * 1000) / 1000 : 1;
       sty(f.e, 'transform', 'translate(' + Math.round(s.x * 10) / 10 + 'px, ' + Math.round(s.y * 10) / 10 + 'px) translate(-50%, -50%) scale(' + k + ')');
-      sty(f.e, 'opacity', f.t < 0.7 ? '1' : String(Math.round((1 - (f.t - 0.7) / 0.3) * 1000) / 1000));
+      const out = f.life - 0.3;
+      sty(f.e, 'opacity', f.t < out ? '1' : String(Math.round((1 - (f.t - out) / 0.3) * 1000) / 1000));
     }
     F.length = j;
   }

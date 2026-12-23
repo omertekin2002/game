@@ -82,6 +82,8 @@
 //   cools down); S-057: kindle(entId) (Use on a lantern, a glowbud door or a hatch, from anywhere → did it light or open); S-060b:
 //   stair(entId) (Use on a stair, from anywhere → does it take him), solve(id, { from, to, steps, step }) (js/debug/dungeon-solve.js: plays the
 //   solution, or `steps`, by the game's own rules and compares it with the solver's after each).
+// - S-061a: the doors of a boss's hall (W.arenas, js/boss/arena.js) are sealed by the same vines while its fight runs (bossSeal):
+//   the way in, and any other that stands open. js/fight.js raises and drops them (vines[id].target), as it does home's rings.
 // R3 (dizzy at the entrance) is js/combat.js wakeSpot's.
 import * as THREE from 'three';
 import { echo, sfx } from './core.js';
@@ -300,6 +302,7 @@ export default {
       if (ENEMY[id]) warm(id, () => new Enemy(id, sp.x, sp.z));
     }
     warm('gem', () => new Pickup('gem', sp.x, sp.z));
+    for (const b of Object.values(this.game.bosses)) if (b.mod.warm) warm(b.id, () => b.mod.warm(b));   // S-061a: what first appears in its fight
     return out;
   },
   /** the warm-up's stand-ins out, their programs kept */
@@ -428,7 +431,7 @@ export default {
           const use = e.glyph === 'g' ? this.kindleSpot(W, kindles, e, e.x, e.z, [0.6, 2.2, 0.95], GATES.glowbud_door.name, GATES.glowbud_door.no)
             : how && W.addInteract(how, e.x, e.z, { y: e.y, r: 1.6, h: h + 0.2, ent: e, dng: true, off: false, say: e.say });
           const beside = [...new Set([e.room, ...[e.t - T.w, e.t + 1, e.t + T.w, e.t - 1].map((u) => T.room[u]).filter((r) => r >= 0).map((r) => c.rooms[r].id)])];
-          doors.push({ e, col, use, beside, alongZ, seals: canSeal(e, c, beside), k: 0, open: false, sealed: false, posed: -1 });
+          doors.push({ e, col, use, beside, alongZ, seals: canSeal(e, c, beside), hall: Object.values(W.arenas || {}).find((a) => beside.includes(a.room)) || null, k: 0, open: false, sealed: false, posed: -1 });
         } else if (e.glyph === 'l') {
           // the glass hangs 0.5 m out from the wall, 1.97 m up; a level look finds it too
           const m = wallMount(c, e), use = this.kindleSpot(W, kindles, e, m.x + m.dx * 0.5, m.z + m.dz * 0.5, [0.8, 2.0, 0.5], 'ui.kindle.name', 'ui.kindle.no');
@@ -654,10 +657,10 @@ export default {
    *  across the passage (TILE m) on the door tile, 2.9 m tall → Map(entId → { g, k, door }) */
   buildVines(W) {
     const out = new Map(), P = this.pz, v = this.view;
-    if (!P || !v || !P.doors.some((d) => d.seals)) return out;
+    if (!P || !v || !P.doors.some((d) => d.seals || d.hall)) return out;
     const mat = (v.vineMat = toonMat({ glow: true, nightGlow: false, glowBase: 1, occ: true }));
     for (const d of P.doors) {
-      if (!d.seals) continue;
+      if (!d.seals && !d.hall) continue;
       const b = new GB(), half = TILE / 2;
       for (let k = 0; k < 7; k++) {
         const pts = [];
@@ -726,6 +729,12 @@ export default {
       clear: (r) => clearMet(c, r && r.beside, P.cleared, !!D && D.done === true),
     };
   },
+  /** S-061a: is door d of a boss's hall held shut by vines? While they are up in js/fight.js: the way in, and any other door that
+   *  stands open (`want`) */
+  bossSeal(d, want) {
+    const f = d.hall && this.game.fight, v = f && f.arena === d.hall && this.game.vines[f.id];
+    return !!v && v.target > 0 && (want || d.hall.door.id === d.e.id);
+  },
   emit(id, on) { this.game.events.emit(EV.PUZZLE, { dungeon: this.W.realm, id, on }); },
   /** each step: the rooms visited, the plates, the doors (state, collider, leaf), the keys (shown, picked up), the
    *  chests' look, all from the save and the live state */
@@ -756,9 +765,10 @@ export default {
     if (P.ways.length) { this.stairs(dt, D, live, snap); D = dstate(S, id); }
     const liveWaves = P.waves, vines = this.view ? this.view.vines : null;
     for (const d of P.doors) {
-      const e = d.e, sealed = d.seals && doorSealed(e, D, d.beside, liveWaves);
+      const e = d.e;
       // the leaf follows the door's own state (a `clear` door is shut anyway; the way in may stand open behind its vines)
       const want = doorWants(e, D, query(D, S, live, d), Math.hypot(p.x - e.x, p.z - e.z) < DOOR_NEAR);
+      const sealed = (d.seals && doorSealed(e, D, d.beside, liveWaves)) || this.bossSeal(d, want);
       if (want && !sealed && staysOpen(e) && mark(S, id, 'open', e.id)) D = dstate(S, id);   // opened for good
       if (want !== d.open) {
         d.open = want;

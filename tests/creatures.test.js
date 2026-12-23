@@ -123,10 +123,10 @@ describe('telegraph lead', () => {
 });
 
 describe('boss defs (S-043, S-044)', () => {
-  test('the three Catchers have defs, in SEED_ORDER, each for its home arena with its Starseed', () => {
-    expect(Object.keys(BOSS_DEFS)).toEqual(['woods', 'peaks', 'shores']);
-    expect(Object.keys(BOSS_MODS)).toEqual(['woods', 'peaks', 'shores']);
-    for (const [id, d] of Object.entries(BOSS_DEFS)) {
+  test('the three Catchers have defs, in SEED_ORDER, each for its home arena with its Starseed; then the bosses of other realms', () => {
+    expect(Object.keys(BOSS_DEFS)).toEqual(['woods', 'peaks', 'shores', 'under_roots:rollo']);
+    expect(Object.keys(BOSS_MODS)).toEqual(['woods', 'peaks', 'shores', 'under_roots:rollo']);
+    for (const [id, d] of Object.entries(BOSS_DEFS).slice(0, 3)) {
       expect({ id, realm: d.realm, anchor: d.arena.anchor, seed: d.reward.seed }).toEqual({ id, realm: 'home', anchor: id, seed: id });
       expect({ id, name: d.name, title: d.title, hp: d.hp, model: d.model }).toEqual({ id, name: BOSSES[id].name, title: BOSSES[id].title, hp: BOSSES[id].hp, model: BOSSES[id].key });
     }

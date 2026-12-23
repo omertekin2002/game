@@ -570,6 +570,19 @@
     windSlam: function (t, o) { var d = o.dur || 0.55; T({ t: t, f: 150, f1: 96, fd: d, d: d + 0.05, v: 0.2, type: 'triangle', vib: [9, 7] }); N({ t: t, d: d, v: 0.06, a: d * 0.5, type: 'lowpass', f: 320 }); return d + 0.1; },
     windShot: function (t, o) { var d = o.dur || 0.6; N({ t: t, d: d, v: 0.14, a: d * 0.7, type: 'bandpass', f: 500, f1: 1700, q: 1.1 }); T({ t: t, f: 220, f1: 330, d: d, v: 0.05, a: d * 0.5, type: 'triangle' }); return d + 0.05; },
     windCharge: function (t, o) { var d = o.dur || 0.8; for (var i = 0; i < 3; i++) N({ t: t + i * d * 0.3, d: d * 0.22, v: 0.11, a: 0.03, type: 'bandpass', f: 1500 * rv(0.1), q: 1.5 }); T({ t: t, f: 120, f1: 105, d: d, v: 0.1, type: 'triangle', vib: [11, 5] }); return d + 0.05; },
+    // S-061a Sir Rollo: gravel ground under him as he curls up and winds himself up; the drop into a pit-plate, a deep clunk, the
+    // plate's click and the roots creaking tight
+    rolloCrunch: function (t) {
+      N({ t: t, d: 0.7, v: 0.2, a: 0.05, type: 'bandpass', f: 380, f1: 900, q: 0.8 });
+      for (var i = 0; i < 9; i++) N({ t: t + 0.03 + i * 0.07 - i * i * 0.0022, d: 0.04, v: 0.1 + i * 0.008, a: 0.002, type: 'bandpass', f: 700 + ((i * 397) % 900), q: 2 });
+      return 0.75;
+    },
+    rolloClunk: function (t) {
+      T({ t: t, f: 120, f1: 58, d: 0.3, v: 0.34 }); N({ t: t, d: 0.12, v: 0.22, type: 'lowpass', f: 700 });
+      T({ t: t + 0.12, f: 1250, f1: 880, d: 0.05, v: 0.12, type: 'triangle', a: 0.001 });
+      T({ t: t + 0.18, f: 150, f1: 215, d: 0.4, v: 0.06, type: 'sawtooth', lp: 620, vib: [12, 10], a: 0.04 });
+      return 0.65;
+    },
     chargeLock: function (t) { T({ t: t, f: 1400, f1: 1100, d: 0.04, v: 0.12, type: 'triangle', a: 0.001 }); N({ t: t, d: 0.02, v: 0.1, type: 'highpass', f: 3500 }); return 0.06; },
     windLunge: function (t) { for (var i = 0; i < 4; i++) { var tt = t + [0, 0.13, 0.34, 0.47][i]; N({ t: tt, d: 0.03, v: 0.17, a: 0.001, type: 'bandpass', f: 1800, q: 2 }); T({ t: tt, f: 900, d: 0.04, v: 0.08, type: 'triangle', a: 0.001 }); } return 0.55; },
     snap: function (t) { T({ t: t, f: 700, f1: 300, d: 0.08, v: 0.13, type: 'sawtooth', lp: 1600 }); N({ t: t, d: 0.04, v: 0.12, type: 'highpass', f: 3000 }); return 0.1; },
@@ -724,6 +737,7 @@
     coin: [3, 0.04], step: [2, 0.09], talk: [2, 0.035], hit: [4, 0.03], swing: [3, 0.06],
     menu: [2, 0.04], bubble: [4, 0.05], shoot: [4, 0.05], bush: [3, 0.05], pot: [3, 0.06],
     snow: [3, 0.05], enemyDie: [4, 0.05], heart: [2, 0.1], splash: [2, 0.1], error: [2, 0.12],
+    rolloCrunch: [2, 0.1], rolloClunk: [1, 0.2],
     select: [2, 0.05], cancel: [2, 0.05], dash: [2, 0.08], stomp: [2, 0.1], hurt: [2, 0.1],
     step_grass: [2, 0.07], step_dirt: [2, 0.07], step_sand: [2, 0.07], step_snow: [2, 0.07], step_wood: [2, 0.07], step_stone: [2, 0.07], step_wade: [2, 0.07],
     swingA: [2, 0.05], swingB: [2, 0.05], swingC: [2, 0.05], clink: [2, 0.05], squish: [3, 0.04], pop: [4, 0.03], tink: [3, 0.05],

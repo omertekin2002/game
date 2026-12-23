@@ -23,24 +23,28 @@ beforeAll(async () => {
 afterAll(() => { for (const [n, d] of before) { if (d) Object.defineProperty(globalThis, n, d); else delete globalThis[n]; } });
 
 const SPECIES = ['slime', 'mushroom', 'bat', 'bee', 'crab', 'snowpuff', 'dimling'];
-const GUARDIANS = ['woods', 'peaks', 'shores'];   // BOSS_DEFS order (SEED_ORDER)
+const GUARDIANS = ['woods', 'peaks', 'shores'], ROLLO = 'under_roots:rollo';   // BOSS_DEFS order (SEED_ORDER), then Sir Rollo (S-061a)
 
 describe('entries()', () => {
-  test('seven creatures in ENEMY order, then three guardians in BOSS_DEFS order', () => {
+  test('seven creatures in ENEMY order, then four guardians in BOSS_DEFS order', () => {
     const E = entries();
-    expect(E.map((e) => e.key)).toEqual([...SPECIES, ...GUARDIANS]);
-    expect(E.map((e) => e.kind)).toEqual([...SPECIES.map(() => 'enemy'), ...GUARDIANS.map(() => 'boss')]);
+    expect(E.map((e) => e.key)).toEqual([...SPECIES, ...GUARDIANS, ROLLO]);
+    expect(E.map((e) => e.kind)).toEqual([...SPECIES.map(() => 'enemy'), ...[...GUARDIANS, ROLLO].map(() => 'boss')]);
     expect(E.find((e) => e.key === 'slime')).toEqual({ key: 'slime', kind: 'enemy', name: 'Jelly Slime', card: 'card_slime', lands: ['home'], hoot: 'best.slime.hoot', clover: 'best.slime.clover' });
     expect(E.find((e) => e.key === 'woods')).toEqual({ key: 'woods', kind: 'boss', name: 'Grumble Shroom', card: 'card_boss_shroom', lands: ['home'], hoot: 'best.woods.hoot', clover: 'best.woods.clover' });
-    expect(E.filter((e) => e.kind === 'boss').map((e) => e.card)).toEqual(['card_boss_shroom', 'card_boss_frost', 'card_boss_crab']);
+    expect(E.filter((e) => e.kind === 'boss').map((e) => e.card)).toEqual(['card_boss_shroom', 'card_boss_frost', 'card_boss_crab', 'card_boss_rollo']);
+    expect(E.at(-1)).toEqual({ key: ROLLO, kind: 'boss', name: 'Sir Rollo', card: 'card_boss_rollo', lands: ['under_roots'], hoot: 'best.rollo.hoot', clover: 'best.rollo.clover' });
   });
-  test('S-058: a save lists the Dimling once Wenna is awake, or once Pip has seen one; the counter goes with it', () => {
+  test('S-058, S-061a: a save lists the Dimling and Sir Rollo once Wenna is awake, or once Pip has met one; the counter goes with it', () => {
     const keys = (S) => entries(S).map((e) => e.key), S = freshState();
     expect(keys(S)).toEqual([...SPECIES.slice(0, 6), ...GUARDIANS]);
-    expect(keys({ ...S, flags: { wennaAwake: 1 } })).toEqual([...SPECIES, ...GUARDIANS]);
+    expect(keys({ ...S, flags: { wennaAwake: 1 } })).toEqual([...SPECIES, ...GUARDIANS, ROLLO]);
     markSeen(S, 'dimling');
     expect(keys(S)).toContain('dimling');
     expect(tally(S)).toEqual({ n: 0, total: 10 });
+    bump(S, ROLLO);
+    expect(keys(S)).toEqual([...SPECIES, ...GUARDIANS, ROLLO]);
+    expect(tally(S)).toEqual({ n: 1, total: 11 });
   });
   test('leaves out the debug test species and a boss def without a bestiary page', () => {
     ENEMY.test_kiter = { name: 'Test Kiter', realm: 'debug' };

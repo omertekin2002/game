@@ -2213,6 +2213,8 @@ New species and bosses reuse the shipped telegraph family (`windup_*`, `alert`, 
 | `dimChime` (S-058) | the Dimling's wind-up | a sine 880 → 1320 Hz over the wind-up (0.65 s), v 0.05, rev 0.35 |
 | `dimSqueak` (S-058) | the Dimling's flinch at first light | `chirp` 1250 → 1900 Hz, then 1700 → 1150 Hz, v 0.05 |
 | `emerge_fade` (S-058) | a creature fading in (Dimling, later Hushling, Wisp Lantern) | a breath of bandpass noise 900 → 1600 Hz, v 0.035, and a sine 660 → 740 Hz, v 0.02 |
+| `rolloCrunch` (S-061a) | Sir Rollo curling up and winding himself up; quieter, a knock on the ball | bandpass gravel noise 380 → 900 Hz over 0.7 s, v 0.2, with nine grains closer and closer together |
+| `rolloClunk` (S-061a) | Sir Rollo dropping into a pit-plate | a sine 120 → 58 Hz and a lowpass thump, the plate's click 0.12 s later (1250 → 880 Hz), the roots creaking tight (sawtooth 150 → 215 Hz, lp 620) |
 | `windup_ghost` | ghosts (Hushling, Wisp Lantern; built as `ghostChime`, S-042) | `T({f: 600, f1: 400, d: dur, v: 0.04, vib: [6, 30], rev: 0.5})` |
 | `honkRing` | Lady Honksworth's HONK | `T({f: 330, f1: 280, d: 0.5, v: 0.18, type: 'sawtooth', lp: 1500, vib: [25, 20]})` |
 | `inkGulp` | Old Gloop's ink tell (the gulp before the 1.2 s swell) | `T({f: 160, f1: 90, d: 0.3, v: 0.15})` + `bubble` × 3 |

@@ -899,6 +899,8 @@ each gets a `talkAt` offset of 2.8 m toward the plaza centre.
   Under the Roots ([dungeons.md#d1](./dungeons.md#d1), [creatures.md#boss-rollo](./creatures.md#boss-rollo)).
 - **Palette (CANON):** plates slate blue `#5d6f8f` / `#7487a8`, cream bands `#efe3c8`, belly `#c9bfae`, legs
   `#3a4458`, antennae `#3a4458`, a dented tin helmet `#a0a0a8` with a red plume `#c2563f`.
+- **As painted and built** (S-061a, S-062): the approved sheet has no helmet: the plume, big and curled, grows straight from his shell;
+  the feelers are short, the face a sleepy beige, the feet round and beige ([creatures decision 34](./creatures.md#decisions)).
 - **Look:** a big, round, armoured pill-bug with cream bands between slate-blue plates, fourteen little legs, two long
   antennae, and a dented tin knight's helmet with a red plume (his "knighthood" is self-awarded). Curls into a perfect
   ball.

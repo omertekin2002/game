@@ -781,6 +781,7 @@ fault.
 | `light` | `{ ambient, sun, tod, fill, fillK, dark }`: 9b.8 |
 | `music` | the track it plays; a track of its own comes from its `REALMS` entry's `tracks` |
 | `ambience` | the ambience bed of every room; its own comes from its `REALMS` entry's `beds` |
+| `boss` | the name the hall of the boss at `M` goes by in `W.arenas` (S-061a; 9b.4). Without it an `M` is only a mark on the map |
 | `exit` | `{ realm, spawn }`: where every `X` leads that has no `to` of its own (9b.3). Without it, `{ realm: parent, spawn: door }`, the bible's two fields |
 
 **Coordinates.** Column 0 is a row's first character, row 0 the first row; + column is east (+x), + row south (+z). The
@@ -829,7 +830,7 @@ nothing.
 | `l` | wall-lantern, unlit; hangs on the wall beside its tile | floor | ✓ Kindle with the Lantern within 2 m, or a switch's `lights` |
 | `g` | glowbud door (an extension letter: declare it in `legend`) | door | ✓ its `lit` lanterns, or Kindle within 3 m |
 | `e` | where a wave's enemies rise | floor | ✓ |
-| `M` | the boss's spot | floor | the map card's spiral; the first boss is S-061a |
+| `M` | the boss's spot | floor | ✓ with `boss` in the data; the map card's spiral |
 | `^` | stair warp to its `pair`: `Enter · <the room it leads to>`. With a condition or `lanternOnly` a **hatch** (a lid over a well), with `up: true` steps up: both solid, used from beside | floor (those two: solid) | ✓ |
 | `I` | pillar | solid | ✓ |
 | `?` | sign | solid | ✓ `Read · Sign`, with a `say` |
@@ -921,6 +922,15 @@ Over a pit nobody is stuck, only falling (`js/player.js` `safety`): `fall()` has
 (`js/entities.js` `Pickup`). `W.wayOut` (`wayOut(c, room)`: an `X` of the room, the steps up of a cellar, else the way he came in) is on the compass and
 the maps, pinned at the compass's edge like the Great Tree outdoors: in a dark room it is the charter's exit marker.
 Every change emits `EV.PUZZLE { dungeon, id, on }`. `G.debug.dungeon` (§17) plays with all of it.
+
+**A boss's hall** (S-061a). `DungeonWorld.bossHall` makes the room of the `M` an arena, `W.arenas[<data.boss>]`: `{ shape: 'rect', x0,
+z0, x1, z1` (the floor between its walls)`, x, z, h` (the `M`)`, r` (half the shorter side)`, entAng, outside, room, door: { id, x, z, nx,
+nz }` (its `B`, else its first door; the unit way in)`, doors` (every door's place)`, plates` (its pit-plates) `}`. The boss is the def whose `realm` is this dungeon
+and whose `arena.anchor` is that name (§10.5). The fight starts in the middle of the second tile in (`js/boss/arena.js entered`).
+While it runs, `dungeon-mod.js bossSeal` closes the way in, and any other door of the hall that stands open, with the glowing vines.
+A pit-plate (`P` with `kind: 'pitplate'`) answers to the boss alone, through `game.dungeonPress(id, true | null)`. A calmed boss opens
+his door by his handover's `reward.open`. `G.debug.dungeon.solve` calms him in its `clear r8` step
+(`G.debug.killBoss`, his handover skipped), and `seat` writes him as the solver has him: calmed and thanked, or never met.
 
 **The save** (R12 of `docs/roadmap/steps/M05-M08.md`; `js/save.js` `dungeon()`, `dungeons.md#state`).
 `S.dungeons[<id>]`, every field optional, absent until first written:
@@ -1429,7 +1439,7 @@ window: stunned or recovering), `enraged` (hp ≤ half), `busy`, `room` (persona
 { rematch: true })`: `REMATCH.hpK` × HP, `enraged` from `REMATCH.enrage` of it). Telegraphs are exact ground shapes from
 `G.fx.ground`: `shockwave` rings (advanced in the fixed step with `stepRings`; a jump with `player.alt > 0.30` clears
 them), `band`, `stripe` (charge, snap, slide paths), `zone` (Frostbun's landing disc, rim wall and pillar), `crack`,
-`alert`, `aura`, `glint`. Every telegraph mesh carries `userData.cull = { dist: Infinity }`. Fight flow: entering the
+`alert`, `aura`, `glint`, `arrow` (where a ball goes next, S-061a). Every telegraph mesh carries `userData.cull = { dist: Infinity }`. Fight flow: entering the
 arena (within r − 2.5) starts a 2.4 s intro (`EV.BOSS_INTRO`, `CUTSCENE_START`, vine gate rises, Pip walks in, look
 locked), then `EV.BOSS_FIGHT`; defeat → `EV.BOSS_DEFEATED`, the Starseed drops, `EV.FIGHT_END` after 3.2 s; a respawn
 resets an unbeaten boss (`endFight(true)`). The Catchers' handover (S-005): a first win over a guardian with a
@@ -1496,6 +1506,29 @@ Miso's "every guardian" lines, the `rematches` / `plushies` condition counts) co
 onto; else its arena) with the prompt `[E] <rematch.verb> · <name>`. `save.js normalize` keeps every `ID_RE` key as
 before and never reads the registry.
 
+**Halls, and the first puzzle-boss** (S-061a; `js/boss/arena.js`, `js/boss/rollo.js`). An arena is round (home's) or a **hall**, a
+dungeon room (`shape: 'rect'`, §9b.4). In a hall the room's walls hold Pip (no `arenaClamp`) and `clampArena` / `runTo` keep the boss
+`b.wallR ?? b.r` m off them; `game.vines[id]` has no mesh there, only the `target` the dungeon's doors follow. Beside `moves`,
+`states`, `predicates` and `always`, a module may have `init(b)`; `step(b, dt)`, run every step in any state; `pose(b, alpha, time)`,
+after the body is posed; `onHit(b, { dmg, fx, fz, yaw, kind })`, which returns what the hit did (`'knock'`: moved, not hurt; `null`:
+nothing) or `undefined` for the common rule; `clear(b)`, which takes away what it drew (called by `clearTells`: every end of a
+fight); `rush`, the states that hurt on contact; `tell`, `glints`, `sit { drop, lean }`, `headAt(b)`; and `warm(b)`, what the swap's
+warm-up should draw. A def may set `keepOut`, `room` and `coolP2`. While `b.ballR` > 0 the boss is a ball of that radius for the sword,
+for Pip and for its own room. `combat.js` gives `b.hit` the swing itself, and a knock is an `EV.HIT` with `dmg: 0` and no `BOSS_HIT`.
+
+**Sir Rollo** (`under_roots:rollo`, 44 HP) curls up and rolls along a stripe to the wall, where he bonks and lies dizzy; drops pebbles
+into circles (`pebbleSpots`); and sulks at 75, 50 and 25 % (`always`: at once, or after the opening he is in). Sulking he is a ball the
+sword knocks along the swing. `knockPath` (pure) gives the whole way: straight, off the walls as a mirror sends it, into the first
+pit-plate it comes within 1.2 m of. The ball follows it, and `G.fx.ground.arrow` / `setArrow` shows it beforehand, from the yaw the next
+swing will take (`game.intent.faceYaw ?? lookYaw`), gold when it ends in a plate; a fainter copy is drawn over everything, because
+from Pip's own eye the ball hides the floor behind it. As he sits down beaten he slides off to 3.4 m from any door (`offDoors`), or he
+would sit in the way out. Between moves he trundles to Pip's side toward the hall's middle, so that
+Pip mostly has a wall behind him: the hall is 38 × 30 m, and a roll across all of it would leave nobody near him for the 1.2 s of
+gold. He bounces 1.8 m off the wall, so Pip can get behind the ball that follows. The falling pebbles are `Projectile`s marked `harmless`
+(only seen); the circle does the hurting. His rig is `models.js rolloRig` (nodes `loaf`, `bands`, `head`, `eyes`, `shut`, `dizzy`,
+`feelerL/R`, `plume`, `legs0-2`, `ball`, `roots`; at most 4,000 triangles), posed by `rollo.js pose`. A calmed boss whose def has no `rematch`
+naps too once Pip has left (`rematch.naps`, `new Boss(id, arena, { nap: true })`), with nothing to wake it for.
+
 **10.6 NPCs and encounters.** `NPC` (`npcs.js`): head (or body) turns to Pip within 4 m, waves within 2.6 m, faces him
 while talking, hops back when a talk starts closer than 1.1 m (never Miso, who stays at her counter). Spawning
 (`spawn.js`, `trySpawnEnemy(game) → Enemy | null`): never in the village; never inside the view cone (hFOV/2 + 15°, from
@@ -1544,9 +1577,11 @@ A boss is one def plus one move module (§10.5, "Boss framework"). Bible: `creat
    the handover script) belong in `js/boss/rules.js`, which has no imports.
 2. **The move module** (`js/boss/<name>.js`): `{ moves: { <move>: { start(b, ctx) } }, states: { <state>(b, dt, ctx) },
    predicates, always? }`. A `start` calls `b.windUp` (the telegraph, ≥ 0.55 s ahead of any damage); states read their
-   numbers from `TUNE.actors`. Phases are the def's `phases` rows: the runner picks from the one with the smallest
+   numbers from `TUNE.actors` (a new boss: from its own def's `moves`). What else a module may bring (a puzzle, poses, a ball) is in
+   §10.5, "Halls, and the first puzzle-boss". Phases are the def's `phases` rows: the runner picks from the one with the smallest
    `below` still ≥ hp / maxHp.
-3. **Arena anchor**: the realm's generator puts `W.arenas[<anchor>] = { x, z, r, h, entAng, outside }`;
+3. **Arena anchor**: a dungeon's boss needs only `boss: '<anchor>'` in its map data and an `M` in his room (§9b.4); an
+   overworld realm's generator puts `W.arenas[<anchor>] = { x, z, r, h, entAng, outside }`;
    `realmBosses()` spawns the boss there on every swap into its realm (`spawnWorldActors`).
 4. **Handover**: `handover: { lines: [three text ids], reward, sit }` registers `handoverScene(def)` (`handover-<short>`),
    or `handover.scene` names a hand-written story scene; `after: { anchor, talk }` is what Talk says while it sits and
@@ -1557,7 +1592,8 @@ A boss is one def plus one move module (§10.5, "Boss framework"). Bible: `creat
    Its painted face (S-062): `portrait: 'portrait_<castId>'` on the def, a manifest `ui` key with a row in `FACES`
    (`js/hud/portraits.js`: the colour and initial of the disc that stands in for it); without one the box shows the model's sprite.
 6. **Bestiary page**: `bestiary: { card: 'card_boss_<short>', lore, tip }` on the def, the card in the manifest with its
-   fallback row, and the `best.<key>.hoot` / `.clover` lines in `js/text/en/best.js`.
+   fallback row, the `best.<short>.hoot` / `.clover` lines in `js/text/en/best.js` and its realm's name, `ui.realm.<id>`. `from: '<flag>'` while its
+   land is still to come.
 7. **Tests**: the `bosses` suite (`js/debug/tests/bosses.js`) forces each move with `G.debug.actors.boss(name)` and
    checks its states, telegraph kinds and leads; a balance test in the WP5 style (`wp5.js` `r3 balance`, `rematch
    balance`) holds the bible's `#balance-targets` row for its loadout; `bosses-perf` (heavy, local) adds it to the
@@ -2287,7 +2323,8 @@ is open (`EV.MODAL { modal: 'journal' }`).
   Shipped: Quests (`journal.js`), Items (`journal-items.js`, over `items.js journalItems`: Tools as 10 slots, Key
   items, Consumables, Upgrades, Keepsakes: trims and, until the Nook shows them, furnishings marked `gift`), Bestiary (`journal-best.js`) and Lore (`journal-lore.js`).
 - **Bestiary** (S-046; creatures `#bestiary`): `js/bestiary.js` (pure; `tests/bestiary.test.js`) gives `entries()` (the
-  `ENEMY` species in order, minus `realm: 'debug'`, then every boss def with a `bestiary: { card, lore, tip }` page, as
+  `ENEMY` species in order, minus `realm: 'debug'`, then every boss def with a `bestiary: { card, lore, tip, from? }` page (`from`, a story flag, on
+  either: no page till it is set or Pip has met one: the Dimling, Sir Rollo), as
   `{ key, kind, name, card, lands, hoot, clover }`), `seen`, `count`, `markSeen` and `bump` (capped at 9999) over
   `S.bestiary = { <key>: n }` (key present = seen, n = poofed or calmed). Module `bestiary` (`bestiary-mod.js`) records:
   `EV.KILL` → bump the type (a swarm group kills once), `EV.BOSS_DEFEATED` → bump the boss (first and rematch wins),
@@ -2372,7 +2409,7 @@ Namespaces added by modules:
 | `G.debug.vm` | `vm()` (= `vm.state()`), `pose(name)`, `check(aspect)`, `present(item, hold)`, `relayout()`, `module`, `T` |
 | `G.debug.phys` | `state()`, `jumpTrace({ hold, run, sprint, frames, warm })`, `near(x, z, d)`, `warpSafe()`, `prints()` |
 | `G.debug.lockOn(target?)`, `lockInfo()`, `lockCandidates()` | lock-on |
-| `G.debug.actors` | `tokens()`, `telegraphs(n)`, `attack(e)`, `boss(name)` (woods `stomp\|spores\|summon`, shores `charge\|bubbles\|snap`, peaks `leap\|throw\|slide`), `ring(speed)`, `stage(type, o)`, `spawn(type, x, z, o)` (S-041: at a world spot, default 4 m ahead → the Enemy) |
+| `G.debug.actors` | `tokens()`, `telegraphs(n)`, `attack(e)`, `boss(name)` (woods `stomp\|spores\|summon`, shores `charge\|bubbles\|snap`, peaks `leap\|throw\|slide`, Sir Rollo `roll\|pebbles\|sulk`), `ring(speed)`, `stage(type, o)`, `spawn(type, x, z, o)` (S-041: at a world spot, default 4 m ahead → the Enemy) |
 | `G.debug.light(x, z, r = 6)` | S-042: a test light source (default at Pip) → the source (toggle its `on`); `.clear()` drops the debug ones, `.list()` |
 | `G.debug.audio` | `info()`, `place(x, y, z)`, `render(…)`, `last()`, `clear()`, `names()`, `layer()` (the music layer level, S-010) |
 | `G.debug.hud` | `state()`, `audit()` (overlapping HUD, touch and card rectangles now), `petal(relDeg, dist)`, `telegraph(relDeg, dist, t, y)`, `hint(id, text)`, `fmt(text, device)`, `coach(step)`, `layout()` |
@@ -2404,6 +2441,11 @@ hidden before the ending, the careful bot against the recorded par, missed gates
 every way a ride can end, through a house door (S-054) and back out to the one run, critters in the way, full lock into the trees, a ride along each edge of the snow, a last heart lost under the fade,
 quitting before a tier's beats, Motion comfort, the tray's pixels in first person, the board and the draw calls.
 
+The `bosses` suite's Sir Rollo tests (S-061a, `js/debug/tests/rollo.js`) play in the dungeon his def's `realm` names and take every place
+from its hall: the way in on foot, the roll to each wall, the pebbles of both phases, the three sulks, the knocks in both cameras, a
+pit-plate, dizzy and quitting in the middle of every move, the handover read and skipped, the nap, and the draw calls. His def, hall,
+`knockPath`, `pebbleSpots` and model are `tests/rollo.test.js`. One test alone: `INPAGE_OPTS='{"only":"Sir Rollo: roll"}'`.
+
 The `dungeons` suite's S-056a tests play the root door and Pip's Nook on the `act1-bloomed` fixture: nothing drawn, offered
 or solid at the anchor before `wennaAwake`; in and back out in under 100 ms with it; the bed, the stair's lid, the Keepsake
 Hollow's door (its line while shut), the minimap, Continue in the room, and both cameras all over it, the sconces included. S-056b's look at
@@ -2424,7 +2466,7 @@ loading card; run them with `INPAGE_QUERY=noassets=all` too, where they check th
 
 CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`; the
 matrix entries: `smoke look feel-basic save-migrate wp1 wp2 wp3` then, in a fresh page, `wp8 wp9 act1`; `wp4`-`wp7`;
-`story bosses species journal journal-layout`, with `journal-layout` once more at `INPAGE_VIEWPORT=390x844` and
+`bosses`; `story species journal journal-layout`, with `journal-layout` once more at `INPAGE_VIEWPORT=390x844` and
 `INPAGE_QUERY='noassets=all'`; `realm:1/4` to `realm:4/4`; `tools`; `dungeons:1/2`; `dungeons:2/2`; `act-home`); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
 tables, save schema, the settings store, the dynamic-resolution controller against simulated displays, the service-worker
 registration and the PWA build checks), `tests/smoke.mjs` (headless Chromium with software WebGL: New Game, then Continue a valid, a

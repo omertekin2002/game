@@ -515,8 +515,140 @@ export function npcDef(id) {
 }
 
 // ---------------------------------------------------------------- boss fallbacks (~3 m)
+// Sir Rollo (S-061a; docs/roadmap/bible/creatures.md#boss-rollo; the painted sheet is docs/art/prompts.md's boss_rollo_sheet): a long
+// round loaf of seven slate-blue plates with cream edges over a beige body, a sleepy face under the first plate, short feelers and a
+// big curled red plume. 2.4 m long, his dome 1.3 m high (the plume stands over it), +z his front.
+/** half his length, his widest half-width, his dome's height, the height it is round from, the ball he curls into (m) */
+const RL = 1.2, RW = 0.98, RH = 0.9, RY = 0.4;
+export const ROLLO_BALL = 0.8;
+/** how full his dome is at z (0-1): a loaf, blunt behind; before, it falls away, so that his blue back shows over the first edge */
+const loaf = (z) => { const e = z > 0 ? 2 : 2.5; return Math.pow(Math.max(0, 1 - Math.pow(Math.abs(z) / (RL + 0.05), e)), 1 / e); };
+/** a point of his dome: z along him, a round it (rad from the top), out: how far the plate stands off it (1 = on it) */
+const domeAt = (z, a, out) => [Math.sin(a) * RW * loaf(z) * out, RY + Math.cos(a) * RH * loaf(z) * out, z];
+/** a surface over the grid at(i, j) → [x, y, z] (nu × nv quads), smooth */
+function sheet(nu, nv, at) {
+  const g = new THREE.BufferGeometry(), pos = [], idx = [];
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) pos.push(...at(i / nu, j / nv));
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+/** a fat curved limb through pts, its radius r[i] at the i-th of them */
+function limb(b, pts, r, color, o = {}) {
+  const path = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), tseg = o.tseg || pts.length * 2, rs = o.rs || 6;
+  const g = new THREE.TubeGeometry(path, tseg, 1, rs, false), P = g.attributes.position, c = new THREE.Vector3();
+  for (let i = 0; i <= tseg; i++) {
+    path.getPointAt(i / tseg, c);
+    const u = (i / tseg) * (r.length - 1), k = Math.min(r.length - 2, Math.floor(u)), q = r[k] + (r[k + 1] - r[k]) * (u - k);
+    for (let j = 0; j <= rs; j++) { const v = i * (rs + 1) + j; P.setXYZ(v, c.x + (P.getX(v) - c.x) * q, c.y + (P.getY(v) - c.y) * q, c.z + (P.getZ(v) - c.z) * q); }
+  }
+  g.computeVertexNormals();
+  return b.add(g, color, o);
+}
+function rolloRig() {
+  const SLATE = new THREE.Color(0x4f76b0), DEEP = new THREE.Color(0x3f5c90), PALE = new THREE.Color(0x7299d0), CREAM = 0xf6e8c8, SKIN = 0xe2d3ba, SHADE = 0xc4b294, RED = new THREE.Color(0xc2503a), ROSE = new THREE.Color(0xe87a5c);
+  const t = new THREE.Color(), slate = (x, y, z, nx, ny) => t.copy(DEEP).lerp(ny > 0 ? PALE : SLATE, ny > 0 ? 0.25 + ny * 0.7 : 0.6 + ny * 0.6).getHex();
+  const red = (x, y, z, nx, ny) => t.copy(RED).lerp(ROSE, Math.max(0, ny * 0.6 + 0.35)).getHex();
+  const body = new GB(), bands = new GB(), head = new GB(), eyes = new GB(), shut = new GB(), dizzy = new GB(), plume = new GB(), ball = new GB(), roots = new GB();
+  const feelers = [new GB(), new GB()], legs = [new GB(), new GB(), new GB()];
+  // the plates, front to back: each stands off the dome at its back edge, over the front of the next; its lower corners are round
+  const TH = 1.8, ends = [[0.98, 0.34], [0.44, 0.04], [0.14, -0.26], [-0.16, -0.54], [-0.44, -0.79], [-0.7, -1.01], [-0.93, -1.235]];
+  const ease = (a, lo) => { const k = clamp((Math.abs(a) - lo) / (1 - lo), 0, 1); return k * k; };
+  ends.forEach(([z0, z1], n) => {
+    const w = z0 - z1, back = (s) => z1 + ease(s, 0.55) * w * 0.55, front = (s) => (n ? z0 : z0 - ease(s, 0.1) * 0.5), off = n === 6 ? 0.02 : 0.075;
+    const at = (s, v) => domeAt(front(s) + (back(s) - front(s)) * v, s * TH * (n ? 1 : 0.96), 1.0 + (n ? off * v : 0.075 + 0.02 * (1 - v)));
+    bands.add(sheet(10, n ? 2 : 3, (i, j) => at(1 - i * 2, j)), 0, { colorFn: slate });
+    // its cream edge: along the bottom, round the corner, over the back and down again; the first plate's goes all the way round and
+    // frames his face
+    const edge = [];
+    for (let i = 0; i <= 8; i++) edge.push(at(-1 + i / 4, 1));
+    if (n) { edge.unshift(at(-1, 0.1)); edge.push(at(1, 0.1)); } else for (let i = 8; i >= 0; i--) edge.push(at(-1 + i / 4, 0));
+    const path = new THREE.CatmullRomCurve3(edge.map((p) => new THREE.Vector3(...p)), !n, 'centripetal');
+    if (n < 6) bands.add(new THREE.TubeGeometry(path, n ? 14 : 22, n ? 0.038 : 0.055, n ? 3 : 4, !n), CREAM, { glow: 0.12 });
+  });
+  body.sphere(1, SHADE, { y: 0.44, sx: 0.84, sy: 0.32, sz: 0.8, z: -0.2, ws: 9, hs: 4 });
+  // the shade under the first plate: a wall across him just before the second, so that nobody sees in behind his face
+  const fan = new THREE.BufferGeometry(), ring = [];
+  for (let i = 0; i < 12; i++) { const a = domeAt(0.47, -TH + (i / 12) * 2 * TH, 1), c = domeAt(0.47, -TH + ((i + 1) / 12) * 2 * TH, 1); ring.push(0, RY, 0.47, ...c, ...a); }
+  fan.setAttribute('position', new THREE.Float32BufferAttribute(ring, 3));
+  fan.computeVertexNormals();
+  body.add(fan, 0x7d7690, { outline: false });
+  // the face
+  const FY = 0.6, FZ = 0.66, on = (x, y, k = 1) => { const u = x / 0.6, v = (y - FY) / 0.44; return FZ + 0.52 * Math.sqrt(Math.max(0, 1 - u * u - v * v)) * k; };
+  head.sphere(1, SKIN, { y: FY, z: FZ, sx: 0.6, sy: 0.44, sz: 0.52, ws: 14, hs: 8, glow: 0.1 });
+  for (const s of [-1, 1]) {
+    const x = s * 0.21, y = FY + 0.08, z = on(x, y), turn = { ry: s * 0.36, rx: -0.12 };
+    head.sphere(0.1, 0xf3b2a0, { x: s * 0.37, y: FY - 0.09, z: on(s * 0.37, FY - 0.09) - 0.01, sz: 0.25, sy: 0.7, ry: s * 0.7, ws: 7, hs: 3, outline: false });
+    head.sphere(0.034, CREAM, { x: s * 0.23, y: FY + 0.235, z: on(s * 0.23, FY + 0.235) + 0.014, sx: 2.5, rz: -s * 0.22, ry: s * 0.4, ws: 6, hs: 4, glow: 0.12 });
+    // awake: a white with a dark eye, half under a heavy lid
+    eyes.sphere(0.088, 0xfffaf0, { x, y, z: z - 0.012, sx: 1.2, sy: 0.9, sz: 0.35, ...turn, ws: 8, hs: 4, outline: false, glow: 0.15 });
+    eyes.sphere(0.064, 0x2a2440, { x: x - s * 0.012, y: y - 0.012, z: z + 0.012, sy: 1.1, sz: 0.4, ...turn, ws: 7, hs: 4, outline: false });
+    eyes.sphere(0.017, 0xffffff, { x: x + 0.016, y: y + 0.004, z: z + 0.04, ws: 5, hs: 3, glow: 1, outline: false });
+    eyes.sphere(0.112, SKIN, { x, y: y + 0.018, z: z - 0.014, sx: 1.12, sy: 0.9, sz: 0.5, t1: Math.PI / 2, ...turn, ws: 8, hs: 3, outline: false, glow: 0.1 });
+    eyes.box(0.21, 0.022, 0.03, INK, { x, y: y + 0.018, z: z + 0.036, rz: -s * 0.06, ...turn, outline: false });
+    // asleep: a soft curve
+    shut.torus(0.075, 0.014, INK, { x, y: y + 0.02, z: z + 0.012, arc: Math.PI, rz: Math.PI, ry: s * 0.36, ts: 6, rs: 3, outline: false });
+    // dizzy: a spiral
+    const sp = [];
+    for (let i = 0; i <= 10; i++) { const a = i * 1.15, r = 0.012 + i * 0.0088; sp.push([Math.cos(a) * r * s, Math.sin(a) * r, 0]); }
+    dizzy.sphere(0.112, 0xfffaf0, { x, y, z: z - 0.012, sz: 0.3, ...turn, ws: 8, hs: 4, outline: false, glow: 0.15 });
+    dizzy.tube(sp, 0.013, 0x2a2440, { x, y, z: z + 0.03, ...turn, tseg: 11, rs: 3, outline: false });
+    // short feelers with round ends
+    const f = feelers[s > 0 ? 0 : 1];
+    limb(f, [[s * 0.2, 1.14, 0.7], [s * 0.23, 1.36, 0.74], [s * 0.31, 1.45, 0.79], [s * 0.41, 1.42, 0.84]], [0.045, 0.045, 0.05, 0.07], SKIN, { tseg: 4, rs: 5, glow: 0.1 });
+    f.sphere(0.082, SKIN, { x: s * 0.42, y: 1.415, z: 0.845, ws: 7, hs: 4, glow: 0.1 });
+  }
+  head.torus(0.085, 0.015, INK, { y: FY - 0.1, z: on(0, FY - 0.1) + 0.008, arc: Math.PI, rz: Math.PI, sy: 0.7, ts: 8, rs: 3, outline: false });
+  // the plume: one big feather curling over, a round one before it and one behind it under the curl; it curls to his left and back, so
+  // that it shows from the front and from the side
+  const feather = (T, pts, r, tseg) => limb(plume, pts.map(([y, d]) => [d * Math.sin(T), 1.22 + y, 0.24 - d * Math.cos(T)]), r, 0, { colorFn: red, tseg, rs: 6, glow: 0.06 });
+  feather(0.95, [[0, 0], [0.32, -0.1], [0.64, 0.02], [0.78, 0.3], [0.62, 0.6], [0.36, 0.62], [0.32, 0.44], [0.46, 0.4]], [0.09, 0.2, 0.26, 0.25, 0.2, 0.14, 0.1, 0.05], 12);
+  feather(0.3, [[0, -0.02], [0.22, -0.2], [0.44, -0.22], [0.54, -0.1]], [0.08, 0.15, 0.16, 0.06], 5);
+  feather(1.7, [[0.04, 0.02], [0.2, 0.17], [0.27, 0.32], [0.18, 0.4]], [0.08, 0.12, 0.11, 0.04], 5);
+  // seven pairs of round feet, in three sets that step in turn; the first pair are his paws
+  for (let k = 0; k < 7; k++) for (const s of [-1, 1]) {
+    const p = k === 0;
+    legs[k % 3].sphere(p ? 0.19 : 0.155, p ? SKIN : SHADE, { x: s * (p ? 0.3 : 0.6 - Math.max(0, k - 4) * 0.09), y: p ? 0.15 : 0.13, z: p ? 0.92 : 0.86 - k * 0.27, sy: 0.85, sz: 1.15, ws: 7, hs: 4 });
+  }
+  // the ball: plates like the wedges of an orange, their edges raised, poles at his sides; the plume's tip and, at the front, a slot
+  // he peeks out of
+  const B = ROLLO_BALL, W = 7;
+  ball.sphere(B - 0.02, 0, { y: B, rz: Math.PI / 2, ws: 16, hs: 8, colorFn: slate });
+  for (let i = 0; i < W; i++) {
+    const a = (i / W) * TAU + 0.45, pts = [];
+    for (let j = 0; j <= 6; j++) { const h = (j / 6 - 0.5) * 2.7, c = Math.cos(h) * B; pts.push([Math.sin(h) * B, B + Math.cos(a) * c, Math.sin(a) * c]); }
+    ball.tube(pts, 0.045, CREAM, { tseg: 6, rs: 3, glow: 0.12 });
+  }
+  for (const s of [-1, 1]) ball.sphere(0.17, CREAM, { x: s * (B - 0.02), y: B, sy: 0.4, rz: Math.PI / 2, ws: 9, hs: 3, glow: 0.12 });
+  limb(ball, [[0.02, B + 0.74, -0.18], [0.03, B + 0.98, -0.22], [0.05, B + 1.02, -0.42], [0.05, B + 0.88, -0.48]], [0.08, 0.12, 0.1, 0.05], 0, { colorFn: red, tseg: 5, rs: 6, glow: 0.06 });
+  ball.sphere(0.24, 0x2c3654, { y: B + 0.04, z: B - 0.17, sx: 1.35, sy: 0.5, sz: 0.85, ws: 9, hs: 4, outline: false });
+  for (const s of [-1, 1]) {
+    ball.sphere(0.062, 0xfff6e0, { x: s * 0.13, y: B + 0.035, z: B + 0.012, sz: 0.4, ws: 9, hs: 4, glow: 0.7, outline: false });
+    ball.sphere(0.034, 0x2a2440, { x: s * 0.13, y: B + 0.03, z: B + 0.036, sz: 0.4, ws: 8, hs: 4, outline: false });
+  }
+  // the roots that close round him in a pit-plate
+  for (let i = 0; i < 4; i++) {
+    const pts = [];
+    for (let j = 0; j <= 4; j++) { const a = (i / 4) * TAU + j * 0.5, r = 1.04 - Math.sin((j / 4) * Math.PI) * 0.12; pts.push([Math.sin(a) * r, 0.02 + Math.sin((j / 4) * Math.PI) * 0.4 + (i % 2) * 0.06, Math.cos(a) * r]); }
+    limb(roots, pts, [0.05, 0.1, 0.12, 0.1, 0.03], i % 2 ? 0x8a5a3c : 0x6f4630, { tseg: 5, rs: 4 });
+  }
+  return buildRig([
+    { name: 'loaf', pivot: [0, 0, 0], b: body }, { name: 'bands', parent: 'loaf', pivot: [0, RY, 0], b: bands },
+    { name: 'head', parent: 'loaf', pivot: [0, FY, 0.35], b: head }, { name: 'eyes', parent: 'head', pivot: [0, FY, 1.1], b: eyes, noShadow: true },
+    { name: 'shut', parent: 'head', pivot: [0, FY, 1.1], b: shut, noShadow: true }, { name: 'dizzy', parent: 'head', pivot: [0, FY, 1.1], b: dizzy, noShadow: true },
+    { name: 'feelerL', parent: 'loaf', pivot: [0.2, 1.12, 0.7], b: feelers[0] }, { name: 'feelerR', parent: 'loaf', pivot: [-0.2, 1.12, 0.7], b: feelers[1] },
+    { name: 'plume', parent: 'loaf', pivot: [0, 1.24, 0.26], b: plume },
+    { name: 'legs0', parent: 'loaf', pivot: [0, 0.2, 0], b: legs[0] }, { name: 'legs1', parent: 'loaf', pivot: [0, 0.2, 0], b: legs[1] }, { name: 'legs2', parent: 'loaf', pivot: [0, 0.2, 0], b: legs[2] },
+    { name: 'ball', pivot: [0, B, 0], b: ball }, { name: 'roots', pivot: [0, 0, 0], b: roots },
+  ]);
+}
+
+/** the procedural body of boss `id` (its key's short part: 'rollo' of 'under_roots:rollo') */
 export function bossDef(id) {
   return cached('boss_' + id, () => {
+    if (id === 'rollo') return rolloRig();
     const body = new GB(), head = new GB(), armL = new GB(), armR = new GB(), legL = new GB(), legR = new GB();
     if (id === 'woods') {
       // Grumble Shroom: purple/gold mushroom king
@@ -726,6 +858,8 @@ export function projectileBuilt(kind) {
     } else if (kind === 'bubble') {
       b.sphere(0.24, 0x9ae0ff, { ws: 14, hs: 10, glow: 0.4 });
       b.sphere(0.07, 0xffffff, { x: -0.09, y: 0.1, z: 0.15, glow: 1, ws: 6, hs: 4, outline: false });
+    } else if (kind === 'pebble') {   // S-061a: a round stone out of the roots
+      b.sphere(0.3, 0x9c8468, { ws: 9, hs: 6, sy: 0.82, colorFn: (x, y, z, nx, ny) => (ny > 0.25 ? 0xb8a184 : 0x8a7258) });
     } else {
       b.sphere(0.2, 0xffffff, { glow: 0.5 });
     }

@@ -157,6 +157,7 @@ export const FALLBACKS = {
   'models.prop_sled_flag': MESH,                  // S-158a (js/sled/models.js flagGeo)
   'models.tree_bough': MESH,                   // S-009 (js/scatter.js buildBoughs)
   'models.dimling': MESH,                         // S-058 (js/models.js enemyDef 'dimling')
+  'models.boss_rollo': MESH,                      // S-061a (js/models.js rolloRig)
   'models.tool_lantern': MESH,                    // S-057 (js/models.js lanternBuilt)
   'models.heal_glowmoss': MESH,                // S-011 (js/props.js healMossModel)
   'models.heal_spring': MESH,                  // S-011 (js/props.js healSpringModel)

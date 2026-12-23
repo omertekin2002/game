@@ -226,9 +226,9 @@ stay within their size limits, atlas JSON cells fit their images, realm tags mat
 a fallback in `js/realms/fallbacks.js`.
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
-(`.github/workflows/ci.yml`) runs 14 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
-only): `unit`, `e2e` (`smoke`, `opening` and `skyride`), `pwa`, `playthrough`, and 10 grouped `inpage` jobs (`core-wp1-wp3-wp8-wp9-act1`
-in two pages, `wp4-wp7`, `story-bosses-species-journal` plus `journal-layout` once more at `390x844` with
+(`.github/workflows/ci.yml`) runs 15 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
+only): `unit`, `e2e` (`smoke`, `opening` and `skyride`), `pwa`, `playthrough`, and 11 grouped `inpage` jobs (`core-wp1-wp3-wp8-wp9-act1`
+in two pages, `wp4-wp7`, `bosses`, `story-species-journal` plus `journal-layout` once more at `390x844` with
 `?noassets=all`, `realm` in four shards, `tools` with `dungeons` in two shards, and `act-home`); heavy suites stay out of CI. The push of a PR's merge commit to `main` runs only `unit`
 (the PR's run covered the merge); Playwright's Chromium is cached between runs.
 
@@ -279,6 +279,8 @@ Pip in a room. `dungeon.waves()` shows the room waves alive this visit, the room
 then T raises and lowers it (or `lantern(true)` / `lantern(false)`), and `dungeon.kindle('r1:l1')` lights one from anywhere.
 `dungeon.species('dimling')` before entering makes its wave a Dimling, which only light makes solid (`null` puts the map's own
 species back).
+Sir Rollo waits in Under the Roots: `G.debug.realm('under_roots')`, `dungeon.open('r7:B1')`, `dungeon.warp('r8')`; in the fight
+`G.debug.actors.boss('roll')`, `('pebbles')` or `('sulk')` picks his next move, and `G.debug.killBoss()` ends it.
 `G.debug.realm('sandbox_cottage')` goes inside the test cottage (a home interior); its door is the house front in
 `G.debug.realm('sandbox', 'cottage')`. `G.debug.flags.set('wennaAwake', true)` shows the root door on the Great
 Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it); `G.debug.realm('nook')` goes straight into Pip's Nook;

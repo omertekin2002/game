@@ -1032,6 +1032,7 @@ const mod = {
     const W = game.world;
     this.gates = {};
     for (const id in W.arenas || {}) {
+      if (W.arenas[id].shape === 'rect') continue;   // a dungeon's hall has its walls (S-061a)
       const a = W.arenas[id], R = a.ring ? a.ring.R : a.r + 0.02, half = a.ring ? a.ring.gap : 0.36, ring = new GB(), gate = new GB();   // world.js a.ring: the stones' colliders
       const tone = id === 'peaks' ? [0x9aa4ae, 0xf6faff] : id === 'shores' ? [0xe8d2a8, 0xf5e6c8] : [0x9aa070, 0x8ab048];   // peaks: grey stone, snow caps (reads on snow)
       const n = a.ring ? a.ring.n : Math.round((TAU * R) / 0.62);

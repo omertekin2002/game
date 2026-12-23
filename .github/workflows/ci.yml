@@ -125,7 +125,8 @@ jobs:
         include:
           - { id: core-wp1-wp3-wp8-wp9-act1, args: 'smoke look feel-basic save-migrate wp1 wp2 wp3', then: 'wp8 wp9 act1' }
           - { id: wp4-wp7, args: 'wp4 wp5 wp6 wp7' }
-          - { id: story-bosses-species-journal, args: 'story bosses species journal journal-layout' }
+          - { id: story-species-journal, args: 'story species journal journal-layout' }
+          - { id: bosses, args: 'bosses' }
           - { id: realm-1, args: 'realm:1/4' }
           - { id: realm-2, args: 'realm:2/4' }
           - { id: realm-3, args: 'realm:3/4' }
@@ -150,7 +151,7 @@ jobs:
         if: matrix.then && !cancelled()
         run: node tests/inpage.mjs ${{ matrix.then }}
       - name: Journal layout on a portrait phone (390x844) with no art (?noassets=all)
-        if: matrix.id == 'story-bosses-species-journal'
+        if: matrix.id == 'story-species-journal'
         run: node tests/inpage.mjs journal-layout
         env:
           INPAGE_VIEWPORT: 390x844

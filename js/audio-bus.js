@@ -56,7 +56,7 @@ export function bindAudio(game) {
   on(EV.HIT, (p) => {
     const o = at(p);
     if (p.kind === 'enemy') { claim('hit'); go('hit', 'hit', o); go('hit', 'squish', o); }
-    else if (p.kind === 'boss') { claim('bossHit'); go('hit', 'bossHit', o); }
+    else if (p.kind === 'boss') { claim('bossHit', 'hit'); go('hit', p.dmg === 0 ? 'bonk' : 'bossHit', o); }   // (0: a ball knocked along, S-061a)
     else if (p.kind === 'projectile') { claim('bubble', 'snow', 'pop'); go('hit', p.target && p.target.kind === 'bubble' ? 'bubble' : 'pop', o); }
     else if (p.kind === 'cut') { claim('bush', 'pot'); go('hit', p.target && p.target.cutKind === 'pot' ? 'pot' : p.target && p.target.cutKind === 'grass' ? 'leaves' : 'bush', o); }
   });

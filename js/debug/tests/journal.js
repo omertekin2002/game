@@ -578,11 +578,12 @@ export default function register(suite) {
       S.bestiary = {};
       try {
         let r = openBest(t, 'slime');
-        t.ok(!keys(r).includes('dimling') && r.count === '0 of 9', 'in Act I the book does not hint at it', r.count);
+        t.ok(!keys(r).includes('dimling') && !keys(r).includes('under_roots:rollo') && r.count === '0 of 9', 'in Act I the book does not hint at it, nor at Sir Rollo', r.count);
         ui.closeMenu(true); t.frames(1);
         S.flags.wennaAwake = 1;
         r = openBest(t, 'dimling');
-        t.ok(keys(r)[6] === 'dimling' && r.count === '0 of 10' && r.title === '???' && r.unseen, 'once Wenna is awake: ???, after the six', r);
+        t.ok(keys(r)[6] === 'dimling' && r.count === '0 of 11' && r.title === '???' && r.unseen, 'once Wenna is awake: ???, after the six', r);
+        t.ok(keys(r).at(-1) === 'under_roots:rollo' && !/Rollo/.test(ui.journalEl.textContent), 'and one more guardian, unnamed (S-061a)', keys(r));
         ui.closeMenu(true); t.frames(1);
         delete S.flags.wennaAwake;
         // met before that all the same
@@ -751,6 +752,15 @@ export default function register(suite) {
           for (let i = 0; i < 60 && i2 && !i2.complete; i++) await t.wait(50);
           t.ok(i2 && i2.naturalWidth === 384 && /card_dimling\.webp/.test(i2.src), 'under its painted card', i2 && [i2.src, i2.naturalWidth]);
         } else t.ok(!i2, 'no art: the drawing alone');
+        // Sir Rollo, a guardian without a sprite either (S-061a): his page
+        ui.closeMenu(true); S.bestiary['under_roots:rollo'] = 1; t.frames(1);
+        openBest(t, 'under_roots:rollo');
+        const pg = ui.journalEl.querySelector('.jdbody'), i3 = pg.querySelector('.jbimg');
+        t.ok(pg.querySelectorAll('.jbfb svg circle').length === 3 && ['Sir Rollo', 'Under the Roots', text('best.rollo.hoot'), text('best.rollo.clover'), text('ui.best.calmed', { n: 1 })].every((s) => pg.textContent.includes(s)), 'Sir Rollo: his land, both notes, calmed once', pg.textContent);
+        if (Assets.url('ui', 'card_boss_rollo')) {
+          for (let i = 0; i < 60 && i3 && !i3.complete; i++) await t.wait(50);
+          t.ok(i3 && i3.naturalWidth === 384 && /card_boss_rollo\.webp/.test(i3.src), 'under his painted card', i3 && [i3.src, i3.naturalWidth]);
+        } else t.ok(!i3, 'no art: the drawing alone');
       } finally { if (ui.menu) ui.closeMenu(true); S.bestiary = {}; t.frames(1); }
     }],
   ], { desc: 'Hoot\'s Field Notes layout: the tab icons, the HUD audit with the journal open, touch Notes, the letter frame contrast and the painted bestiary card (run on a phone and with ?noassets)', heavy: true, prepare: { view: 'fp', pose: 'spawn', god: true } });

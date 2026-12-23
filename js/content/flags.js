@@ -19,7 +19,7 @@ export const FLAGS = [
   story('wennaAwake', 'I.6, S-066', 'Wenna speaks; root door and Nook open; Ask the Tree uses her voice'),
   story('nellHome', 'I.6, S-066', 'Nell is home; the lighthouse lamp returns to night-only'),
   story('lanternGot', 'ch7', 'the Glowbud Lantern is owned (mirrors item:lantern)'),
-  story('rolloCalm', 'ch7', 'Sir Rollo calmed'),
+  story('rolloCalm', 'handover-rollo, S-061a', 'Sir Rollo calmed (ch7)'),
   story('jettyOpen', 'ch7 end', 'Nell\'s Jetty prop and the Sail prompt'),
   story('ch7', 'ch7 quest done', 'the Interlude is over; Duskwick is on the chart'),
   story('thiefSeen', 'ch8, S-090', 'the Lamp Thief glimpse played'),

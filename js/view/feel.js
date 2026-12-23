@@ -99,7 +99,7 @@ const feel = {
     const fid = g.fight && g.fight.id;                          // the fight's own gate first (another may still be sinking)
     if (V && fid && V[fid] && V[fid].k > 0.05) f = g.fight.arena || arenaOf(g, fid);
     else if (V) for (const id in V) { const v = V[id]; if (!v || !(v.k > 0.05)) continue; const a = arenaOf(g, id); if (a) { f = a; break; } }
-    if (!f) { tp.fence = null; return; }
+    if (!f || f.shape === 'rect') { tp.fence = null; return; }   // (a hall's doors and walls are colliders: S-061a)
     const F = tp.fence || (tp.fence = { x: 0, z: 0, r: 0, ang: 0, half: 0, soft: 0, top: 0, open: false });
     F.x = f.x; F.z = f.z; F.r = f.r + T.gate.r; F.ang = f.entAng; F.half = T.gate.half; F.soft = T.gate.soft; F.top = f.h + T.gate.top;
     // a locked boss in the air (Frostbun's leap lands on Pip): the lock boom may pass the gate for the jump (the vines are

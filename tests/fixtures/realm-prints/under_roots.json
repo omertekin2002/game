@@ -6,7 +6,13 @@
  "chests": [],
  "npcSpots": {},
  "landmarks": [],
- "arenas": {},
+ "arenas": {
+  "rollo": [
+   -33,
+   9,
+   15
+  ]
+ },
  "props": [
   0,
   2166136261

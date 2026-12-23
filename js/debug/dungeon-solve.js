@@ -8,7 +8,8 @@
 //           again), or, ['visit', 'quit'], Save & Quit and Continue
 //  o.step   fn(n, [act, ent, dir], view) after each one
 // → { ok, n (steps played), bad: null | { n, step, why }, view }. Whoever plays needs no feet here: Pip is put on the tile the solver
-// acts from. The walking itself is the in-page walks' (js/debug/tests/under-roots.js).
+// acts from. The walking itself is the in-page walks' (js/debug/tests/under-roots.js). A boss is calmed as G.debug.killBoss(key) does
+// it (S-061a): his fight begins, he sits down, and his handover, skipped, opens his door.
 import { compile, replay } from '../realms/dungeon-compile.js';
 import { REALMS } from '../realms/index.js';
 import { DUNGEON_DATA } from '../realms/recipes/dungeon.js';
@@ -18,6 +19,10 @@ import { abilityOf } from '../abilities.js';
 import * as items from '../items.js';
 import { store } from '../core.js';
 import { SAVE_KEY } from '../data.js';
+import { BOSS_DEFS, handoverSceneId } from '../boss/rules.js';
+
+/** the boss of dungeon `id` (js/boss/defs.js: the def whose realm it is), or null */
+const bossOf = (id) => Object.values(BOSS_DEFS).find((d) => d.realm === id) || null;
 
 /** save S as solver view v of dungeon c has it: nothing else of the dungeon's is kept */
 export function seat(S, id, c, v) {
@@ -36,6 +41,12 @@ export function seat(S, id, c, v) {
     const f = { K: 'bigKey', '&': 'map', '%': 'compass' }[E[k].glyph];
     if (f) S.dungeons[id][f] = true;
     if (E[k].glyph === '$' && E[k].item) items.give(S, E[k].item);
+  }
+  const boss = bossOf(id), M = Object.values(E).find((e) => e.glyph === 'M');
+  if (boss && M) {   // calmed and thanked, or never met
+    const R = (boss.handover && boss.handover.reward) || {}, calm = v.cleared.includes(M.room);
+    if (calm) S.bosses[boss.id] = true; else delete S.bosses[boss.id];
+    for (const k of ['handover:' + boss.id, 'scene:' + handoverSceneId(boss), 'nap:' + boss.id, R.flag]) if (k) { if (calm) S.flags[k] = true; else delete S.flags[k]; }
   }
 }
 /** the game's own view, in the solver's terms (its keys only) */
@@ -100,9 +111,11 @@ export async function playSolution(game, mod, id, o = {}) {
       else if (act === 'open') { game.openChest(P.chests.find((x) => x.ent.id === ent)); did = until(() => S.chests[id + ':' + ent] === true); }
       else if (act === 'take') did = until(() => dstate(S, id).open?.[ent] === true);
       else if (act === 'clear') {
-        const boss = Object.values(c.ents).find((e) => e.glyph === 'M' && e.room === ent);
-        // (a boss's room before its boss is built: its door is opened as his reward will)
-        if (boss && !c.waves[ent]) { for (const d of P.doors) if (d.e.when === 'boss' && d.beside.includes(ent)) D.dungeon.open(d.e.id); }
+        const M = Object.values(c.ents).find((e) => e.glyph === 'M' && e.room === ent), boss = M && bossOf(id);
+        if (boss) {
+          if (game.fight || !D.killBoss(boss.id)) { D.killBoss(); until(() => !!game.cutscene, 600); if (game.cutscene) D.scene.skip(); }   // (Pip may have woken him already)
+          did = until(() => !game.fight && !game.cutscene, 600) && S.bosses[boss.id] === true;
+        } else if (M && !c.waves[ent]) { for (const d of P.doors) if (d.e.when === 'boss' && d.beside.includes(ent)) D.dungeon.open(d.e.id); }   // (a boss still to be built: his door is opened as his reward will)
         else did = until(() => { const w = P.waves.get(ent); if (w) for (const e of w.alive) { e.hp = 0; e.alive = false; } return P.cleared.has(ent); });   // (that room's: another's may be about too)
       }
     }

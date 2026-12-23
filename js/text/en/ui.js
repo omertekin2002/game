@@ -87,6 +87,7 @@ export default {
   'ui.map.dungeon.boss': 'Boss',
   'ui.map.dungeon.treasure': 'Treasure',
   'ui.realm.home': 'Starseed Isle',
+  'ui.realm.under_roots': 'Under the Roots',
 
   // Hoot's margin notes: hoot.margin.<tab>.<act> (js/cond.js act)
   'hoot.margin.quests.1': 'Every quest ends somewhere. I have checked most of them.',

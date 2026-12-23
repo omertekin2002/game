@@ -4,6 +4,7 @@
 // to the move's start; the module owns each state's body. Boss (bosses.js) still owns everything around it: wind-up tells,
 // openings, the shrug, contact, `enraged` and `speedK`. Bible: docs/roadmap/bible/creatures.md#boss-framework
 import { actors as TA } from '../tune.js';
+import { rand } from '../util.js';
 
 export class MoveRunner {
   constructor(boss, def, mod) {
@@ -40,6 +41,8 @@ export class MoveRunner {
     }
     return last;
   }
+  /** the next cool-down (s): def.cool over the enraged pace, or def.coolP2 as it stands once enraged (S-061a) */
+  coolDown() { const b = this.b, P2 = b.enraged && this.def.coolP2; return P2 ? rand(...P2) : rand(...this.cool) / b.speedK; }
   /** count the cool-down down; true once it has run out (the walk then calls attack) */
   ready(dt) { this.b.cool -= dt; return this.b.cool <= 0; }
   /** pick a move and start its wind-up → its name (null when no move is eligible; the boss keeps walking) */

@@ -2,7 +2,7 @@
 // rolled smooth beneath the Great Tree, reached by the stair in Pip's Nook. It teaches the grammar of every later one: a
 // crystal lights lanterns, lanterns open a bud, a block holds a plate, a key opens a door, a trench is hopped, and the
 // Glowbud Lantern waits in the middle (r1-r5, S-059). The second half needs it (r6-r9, S-060): Dimlings in the dark, a pit whose
-// bridge grows once four lanterns are lit, Sir Rollo's hall (its boss is S-061a's) and the heartwood, where a root lift goes up to
+// bridge grows once four lanterns are lit, Sir Rollo's hall (S-061a: js/boss/rollo.js) and the heartwood, where a root lift goes up to
 // the Nook. Between them lie the Lamplighters' cellars (LA, S-060b; dungeons.md#d1-depth): r10 under a hatch in r4, r11 under one in
 // r3. The Wick Wheel in r10 is the `flip`: r2's lanterns go out and its bud shuts, r3's dry lantern has oil and opens the way to r11,
 // where the Root Key is. Hidden (REALMS.under_roots) until Wenna wakes. Ids are in saves: append, never renumber.
@@ -16,6 +16,7 @@ export default {
   exit: { realm: 'nook', spawn: 'stair' },
   legend: { g: 'glowbud' },
   needsOnEntry: [],
+  boss: 'rollo',   // S-061a: the name his hall (the room of the `M`) goes by in W.arenas
   levels: {
     L1: { at: [0, 0], base: 0, map: [
       '          #####X#####',

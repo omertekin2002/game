@@ -10,11 +10,14 @@
 // (bosses.js updateSitting): it stays in game.bosses, sat, and its handover scene gives the reward (cutscenes.js).
 // Arenas come from realm anchors (S-044): a boss lives in the loaded realm when its def (js/boss/defs.js) names that realm
 // and its arena.anchor is in W.arenas (realmBosses, arenaOf); game.bosses and the vine walls are keyed by boss id.
+// A hall (S-061a, js/boss/arena.js): a dungeon room. Its own walls hold Pip and the boss, and vines[id] draws nothing here: while its
+// target is up js/dungeon-mod.js seals the hall's doors with its own vines.
 import * as THREE from 'three';
 import { sfx, music } from './core.js';
 import { SEEDS, rematch } from './data.js';
 import { HOME_REALM } from './save.js';
 import { BOSS_DEFS } from './boss/defs.js';
+import { entered, isHall } from './boss/arena.js';
 import { Pickup, telegraph, hint } from './entities.js';
 import { Boss, RING_HINT } from './bosses.js';
 import { GB, toonMat, sharedOutline, meshWithOutline } from './toon.js';
@@ -44,6 +47,7 @@ export const FightMixin = {
     this.vines = {};
     const mat = (this.vineMat = toonMat({ glow: true, nightGlow: false, glowBase: 1, occ: true }));
     for (const [id, a] of this.realmBosses()) {
+      if (isHall(a)) { this.vines[id] = { g: new THREE.Group(), k: 0, target: 0 }; continue; }
       const b = new GB();
       const half = 0.36;
       for (let k = 0; k < 7; k++) {
@@ -92,7 +96,7 @@ export const FightMixin = {
     if (!this.fight && pl.state !== 'dizzy') {
       for (const id in this.bosses) {
         const b = this.bosses[id], a = b.arena;
-        if (!b.rematch && len2(pl.pos.x - a.x, pl.pos.z - a.z) < a.r - 2.5 && b.state === 'sleep') { this.startFight(id); break; }
+        if (!b.rematch && !b.napping && entered(a, pl.pos.x, pl.pos.z) && b.state === 'sleep') { this.startFight(id); break; }
       }
     }
     if (!this.fight) this.spawnRematches();
@@ -156,17 +160,19 @@ export const FightMixin = {
       }
     }
   },
-  /** every boss of this realm that data.js rematch.available says naps (a Catcher after the bloom, any other once it is
+  /** (S-061a: one calmed whose def has no rematch sleeps there too, rematch.naps, with nothing to wake it for.)
+   *  every boss of this realm that data.js rematch.available says naps (a Catcher after the bloom, any other once it is
    *  napping) is there for a rematch, sleeping at its napSpot (or arena centre) while keeping its configured arena for the
    *  fight. A missing one comes back (a soft poof) once Pip is clear of that spot's middle; `force`: at once and quietly */
   spawnRematches(force = false) {
     const S = this.S, pl = this.player;
     if (!S) return;
     for (const [id, a] of this.realmBosses()) {
-      if (this.bosses[id] || !rematch.available(S, id)) continue;
+      const again = rematch.available(S, id);
+      if (this.bosses[id] || !(again || rematch.naps(S, id))) continue;
       const spot = this.napSpot(id, a), at = spot || a;
       if (!force && len2(pl.pos.x - at.x, pl.pos.z - at.z) < 4) continue;
-      const b = new Boss(id, a, { rematch: true });
+      const b = new Boss(id, a, again ? { rematch: true } : { nap: true });
       if (spot) {
         b.napSpot = spot;
         b.pos.set(spot.x, spot.h, spot.z); b.prev.copy(b.pos); b.root.position.copy(b.pos);
@@ -214,7 +220,7 @@ export const FightMixin = {
   startFight(id) {
     const b = this.bosses[id];
     const a = b.arena;
-    this.fight = { id, arena: a, boss: b, phase: 'intro', t: 0, rings: [], arenaClamp: { x: a.x, z: a.z, r: a.r - 0.3 } };
+    this.fight = { id, arena: a, boss: b, phase: 'intro', t: 0, rings: [], arenaClamp: isHall(a) ? null : { x: a.x, z: a.z, r: a.r - 0.3 } };
     b.wake();
     const pl = this.player;
     pl.state = 'frozen';

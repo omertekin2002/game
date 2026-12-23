@@ -128,7 +128,7 @@ Rules of the format:
 | `l` | unlit wall-lantern | lit by its trigger or `[E] Kindle · Lantern`; once lit, lit for good |
 | `r` | reset lever | `[E] Use · Lever`: returns every block of its room to its start tile |
 | `e` | enemy spawn point | waves in `spawns` |
-| `M` | boss spawn | the boss's start tile (creatures.md owns the fight) |
+| `M` | boss spawn | the boss's start tile (creatures.md owns the fight). The data's `boss: '<name>'` makes its room the arena `W.arenas.<name>` (S-061a) |
 | `^` | stair warp | Use: 0.35 s fade to the paired `^` in another level or room (`entities` pairs them); with a condition it is a **hatch**, a lid over a stair well ([entities](#entities)) |
 | `I` | pillar | 1-tile pillar collider (decor and cover) |
 | `?` | sign | `[E] Read · Sign`; text in the room notes |

@@ -4,12 +4,15 @@
 // - id: the S.bosses key (systems.md#ids: `<arena realm>:<boss>`; the Catchers keep 'woods', 'shores', 'peaks')
 // - realm, arena.anchor: a boss spawns where its anchor is in W.arenas while that realm is loaded (fight.js arenaFor)
 // - reward: { seed } for the Catchers (their Starseed: drop and handover key off SEEDS[seed])
-// - kind: 'bout' (the move runner; the other kinds come with their bosses)
+// - kind: 'bout' | 'puzzle' (both on the move runner; a puzzle-boss's module adds its puzzle; the other kinds come with their bosses)
+// - keepOut, room (S-061a): the closest Pip's eye gets and the room it keeps (m), where TUNE.actors has none for its id
+// - coolP2 (S-061a): the cool-down once enraged, as it stands; sulkAt: HP fractions its module reads (rollo.js)
 // - model, height, r: manifest key, procedural body height (the GLB's own height when it is loaded) and body radius (m)
 // - hp, enrageAt: first-fight HP (a number, null for a puzzle-boss, or { base, perCalmed, group }: rules.js hp()) and the
 //   HP fraction it enrages at (a rematch uses rematch.enrage)
 // - bestiary (S-046): { card, lore, tip }: its Bestiary page (js/bestiary.js): the ui card key and the text ids of
-//   Hoot's note and Clover's crayon (js/text/en/best.js). A def without one has no Bestiary entry
+//   Hoot's note and Clover's crayon (js/text/en/best.js); from? (S-061a): a story flag, the page is left out until it is set
+//   or he has been met. A def without one has no Bestiary entry
 // - handover, after, plushie, rematch (S-045): see rules.js. The Catchers hand over through their shipped scenes
 //   (handover-<id>), sell the shipped PLUSHIES rows and keep the shipped REMATCH numbers
 // - cool: a TUNE.actors.cool key, or [lo, hi] s between a recover and the next tell
@@ -26,6 +29,7 @@ import { BOSS_DEFS, GROUPS, handoverScene, handoverSceneId, hp, hpMax } from './
 import grumble from './grumble.js';
 import pinch from './pinch.js';
 import frostbun from './frostbun.js';
+import rollo, { ROLLO } from './rollo.js';
 
 export { BOSS_DEFS, GROUPS, handoverScene, handoverSceneId, hp, hpMax };
 /** id → its module (the runner's moves, states, predicates) */
@@ -128,3 +132,6 @@ registerBoss({
     snap: { telegraph: 'stripe', wind: 0.75, act: 0.28, recover: 0.6, open: 0, dmg: 1, threats: 1 },
   },
 }, pinch);
+
+// S-061a: the first boss that is no Catcher, in his dungeon's hall (hidden until Under the Roots opens)
+registerBoss(ROLLO, rollo);

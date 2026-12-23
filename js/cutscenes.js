@@ -762,8 +762,10 @@ export const SceneMixin = {
     return null;
   },
   /** a Catcher's poses (S-005): `sitDizzy` / `sit` is its own sit (bosses.js updateSitting, played before BOSS_DEFEATED:
-   *  a sat Catcher stays sat); `holdOut` raises its Starseed out of it and holds it out to Pip (posed in renderCutscene) */
+   *  a sat Catcher stays sat); `holdOut` raises its Starseed out of it and holds it out to Pip (posed in renderCutscene).
+   *  S-061a: any other boss keeps the pose's name in `anim`, for its module's own pose() */
   bossPose(c, b, anim) {
+    b.anim = anim;
     if (anim !== 'holdOut' || !SEEDS[b.id]) return;
     if (c.seed) this.scene.remove(c.seed);
     const mesh = meshWithOutline(seedBuilt(SEEDS[b.id].color), toonMat({ glow: true }), sharedOutline('char'));

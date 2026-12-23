@@ -1,7 +1,7 @@
 // S-043 in-page suite `bosses` (registered by js/debug/tests.js; only loaded with ?debug=1): the boss framework
 // (js/boss/: defs, the move runner, one module per boss). The three Catchers run on it (Grumble S-043, Pinch and Frostbun
 // S-044), and a boss lives where its def's arena anchor is, in any realm (S-044). Handover, Talk, nap and Wake are def
-// data for any boss (S-045): the sandbox dummy plays them through with no code of its own.
+// data for any boss (S-045): the sandbox dummy plays them through with no code of its own. Sir Rollo's tests: rollo.js.
 // Bible: docs/roadmap/bible/creatures.md#boss-framework
 import { EV } from '../../events.js';
 import { store } from '../../core.js';
@@ -13,6 +13,7 @@ import { combat as TC } from '../../tune.js';
 import { Boss } from '../../bosses.js';
 import { fight, rec, stubHurt } from './wp5.js';
 import { shadowCounter } from '../debug.js';
+import rollo from './rollo.js';
 
 // What each Grumble move does when forced with G.debug.actors.boss(name) from fight(t, 'woods', 6), recorded on the
 // stack before S-043 (the aiShroom state machine, cba103f): its state sequence and its EV.TELEGRAPH kinds and leads (s)
@@ -376,7 +377,8 @@ export default function register(suite) {
         delete S().bosses[id]; delete S().rematches[id];
       }
     }],
-  ], { desc: 'S-043: the boss framework (defs, move runner) with Grumble Shroom ported', prepare: { view: 'fp', pose: 'meadow', god: false, freeze: false, time: 12 } });
+    ...rollo,   // S-061a: Sir Rollo, in his own dungeon
+  ], { desc: 'S-043: the boss framework (defs, move runner) with Grumble Shroom ported; S-061a: Sir Rollo', prepare: { view: 'fp', pose: 'meadow', god: false, freeze: false, time: 12 } });
 
   // perf checkpoint 1 (S-047, charter.md#budgets-checkpoints): heavy, local only (`node tests/inpage.mjs bosses-perf`;
   // INPAGE_GPU=1 for the machine's GPU). opts { secs (30), every (15: one drawn frame in `every`), ids, cams }

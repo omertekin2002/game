@@ -16,13 +16,15 @@ import * as THREE from 'three';
 import { G, sfx } from './core.js';
 import { REMATCH } from './data.js';
 import { makeModel, Assets } from './assets.js';
-import { instRig, bossDef } from './models.js';
+import { instRig, bossDef, ROLLO_BALL } from './models.js';
 import { telegraph } from './entities.js';
 import { clamp, lerp, dampAngle, wrapAngle, rand, TAU, len2, Ease } from './util.js';
 import { actors as TA } from './tune.js';
 import { STEP } from './clock.js';
 import { BOSS_DEFS, BOSS_MODS, startHp } from './boss/defs.js';
 import { MoveRunner } from './boss/runner.js';
+import { shortKey } from './boss/rules.js';
+import { isHall, holdIn, wallAhead } from './boss/arena.js';
 
 const DANGER = new THREE.Color(TA.danger), CHANCE = new THREE.Color(TA.chance), WHITE = new THREE.Color(1, 1, 1);
 // wind-up tells per state: lean (+ forward), rise, swell (× TA.lean°, TA.rise m, TA.swell), and the glint points
@@ -32,7 +34,10 @@ const TELL = {
   chargeWind: [0.9, -0.5, 0.5], snapWind: [-1, 1, 0.8], bubbleWind: [-0.6, 0.6, 1],
   crouch: [0.3, -1, 1], throwWind: [-1, 1, 0.6], slideWind: [0.9, -0.5, 0.4],
 };
+// (S-061a: a module may bring its own `tell` { state: [lean, rise, swell] } and `glints`)
 const GLINTS = { woods: [[0, 0.95, 0.35]], shores: [[1.05, 0.62, 0.95], [-1.05, 0.62, 0.95]], peaks: [[0.35, 0.97, 0.2], [-0.35, 0.97, 0.2]] };
+/** the handover sit: how far the body lowers (m) and tilts back (rad) */
+const SIT = { drop: 0.35, lean: 0.12 };
 export { RING_HINT } from './boss/grumble.js';
 
 /** a guardian's body: its shipped GLB (makeModel), else the procedural rig (instRig + bossDef) → { group, mats (this
@@ -42,7 +47,7 @@ export function bossBody(id, outline = 'prop') {
   const def = BOSS_DEFS[id];
   const glb = makeModel(def.model, { outline });
   if (glb) return { group: glb.group, mats: glb.materials, nodes: {}, height: glb.height, glb: true };
-  const r = instRig(bossDef(id), { outline });
+  const r = instRig(bossDef(shortKey(id)), { outline });
   return { group: r.root, mats: r.mats, nodes: r.nodes, height: def.height, glb: false };
 }
 
@@ -50,7 +55,11 @@ export class Boss {
   /** `opts.rematch`: a guardian rematch after the bloom (fight.js): napping until Pip wakes it with Use, hpK × its
    *  hpMax (def.rematch, else data.js REMATCH), enraged from def.rematch.enrage (else REMATCH.enrage) of its HP; same moves and wind-ups. Its
    *  first-fight HP is hp(def, S) (HP by count, js/boss/defs.js). `opts.sat`: a Catcher already sitting after
-   *  its handover (S-005; Continue before the bloom): state 'sat', no tells, never attacks, its collider kept */
+   *  its handover (S-005; Continue before the bloom): state 'sat', no tells, never attacks, its collider kept. `opts.nap` (S-061a):
+   *  a calmed boss asleep in its hall, without a rematch to wake it for.
+   *  S-061a, what a module (js/boss/<name>.js) may add beside its moves and states: init(b); step(b, dt), every step whatever the
+   *  state; pose(b, alpha, time), after the body is posed; onHit(b, h) → what the hit did ('knock': no harm), or null for the
+   *  common rule; clear(b), what it drew goes; rush, the states that hurt on contact; sit { drop, lean }, headAt(b); tell, glints */
   constructor(id, arena, opts = {}) {
     this.id = id;
     const def = (this.def = BOSS_DEFS[id]);
@@ -63,7 +72,8 @@ export class Boss {
     this.hp = this.maxHp;
     this.r = def.r;
     // the move runner runs its moves and states from its module
-    this.runner = new MoveRunner(this, def, BOSS_MODS[id]);
+    const mod = (this.mod = BOSS_MODS[id]);
+    this.runner = new MoveRunner(this, def, mod);
     this.pos = new THREE.Vector3(arena.x, arena.h, arena.z);
     this.prev = this.pos.clone();
     this.vel = new THREE.Vector2();
@@ -90,11 +100,18 @@ export class Boss {
     this.sitting = false; this.sat = false; this.sitK = 0; this.prevSitK = 0;
     if (opts.sat && !this.rematch) { this.sat = true; this.dying = true; this.state = 'sat'; this.sitK = this.prevSitK = 1; }
     this.root.position.copy(this.pos);
+    this.napping = !!opts.nap;
+    /** S-061a: > 0 while it is curled into a ball of this radius (m): its hurt volume, its body and its room are the ball's.
+     *  ballK: how far its room has closed in on the ball (0-1; its module eases it, so that nobody is shoved in one step) */
+    this.ballR = 0; this.ballK = 0;
+    /** how far off a hall's walls its centre stays (m); null: its radius */
+    this.wallR = null;
+    if (mod.init) mod.init(this);
     G.scene.add(this.root);
   }
   /** sim-space hurt volume: vertical cylinder { x, z, r, y0, y1 } from the floor + lift up the model height */
   hurtbox(out = {}) {
-    out.x = this.pos.x; out.z = this.pos.z; out.r = this.r; out.y0 = this.pos.y; out.y1 = this.pos.y + this.height;
+    out.x = this.pos.x; out.z = this.pos.z; out.r = this.ballR || this.r; out.y0 = this.pos.y; out.y1 = this.pos.y + (this.ballR ? 2 * this.ballR : this.height);
     return out;
   }
   /** blob shadow on the arena floor, shrinking as the boss lifts off (render; arch §8.2 extension point) */
@@ -108,14 +125,18 @@ export class Boss {
   /** the contact width every telegraph matches: centre distance at which a charge / slide touches Pip */
   get touchR() { return this.r + (G.player ? G.player.r : 0.32) + TA.stripePad; }
   /** personal space: passive contact keeps Pip's centre this far from the boss's (within wooden-sword reach) */
-  get room() { return (TA.room && TA.room[this.id]) || this.r + 1.2; }
+  get room() { return this.ballR ? this.keepOut : this.ballK > 0 ? Math.min(this.keepOut + 0.9, this.def.room) : (TA.room && TA.room[this.id]) || this.def.room || this.r + 1.2; }
   /** the closest Pip's centre (the FP eye) ever gets to the boss's: its body's reach at eye height + the near plane */
-  get keepOut() { return (TA.keepOut && TA.keepOut[this.id]) || this.r * 0.85 + 0.34; }
+  get keepOut() {
+    const own = (TA.keepOut && TA.keepOut[this.id]) || this.def.keepOut || this.r * 0.85 + 0.34;
+    return this.ballK > 0 ? lerp(own, ROLLO_BALL + 0.34, this.ballK) : own;
+  }
   /** the radius of its body collider for Pip (game.dynamicColliders), so the collider stops his centre at keepOut */
   get colliderR() { return this.keepOut - (G.player ? G.player.r : 0.32); }
   dist() { const p = G.player.pos; return len2(p.x - this.pos.x, p.z - this.pos.z); }
   dirTo() { const p = G.player.pos; return Math.atan2(p.x - this.pos.x, p.z - this.pos.z); }
   clampArena(margin = 1.2) {
+    if (isHall(this.arena)) return holdIn(this.arena, this.pos, this.wallR ?? this.r) !== 0;
     const a = this.arena, dx = this.pos.x - a.x, dz = this.pos.z - a.z, d = len2(dx, dz);
     const lim = a.r - this.r - margin + 1.2;
     if (d > lim) { this.pos.x = a.x + (dx / d) * lim; this.pos.z = a.z + (dz / d) * lim; return true; }
@@ -123,6 +144,7 @@ export class Boss {
   }
   /** distance along yaw `ang` from the boss centre to where clampArena stops it */
   runTo(ang) {
+    if (isHall(this.arena)) return wallAhead(this.arena, this.pos.x, this.pos.z, Math.sin(ang), Math.cos(ang), this.wallR ?? this.r);
     const a = this.arena, lim = a.r - this.r, px = this.pos.x - a.x, pz = this.pos.z - a.z, dx = Math.sin(ang), dz = Math.cos(ang);
     const b = px * dx + pz * dz, c = px * px + pz * pz - lim * lim, disc = b * b - c;
     return disc > 0 ? Math.max(0, -b + Math.sqrt(disc)) : 0;
@@ -143,7 +165,7 @@ export class Boss {
     this.lastAtk = state;
     this.vel.set(0, 0);
     const h = this.height, s = Math.sin(this.facing), c = Math.cos(this.facing);
-    for (const g of GLINTS[this.id] || []) if (G.fx) G.fx.ground.glint(this.pos.x + g[0] * c + g[2] * s, this.pos.y + g[1] * h, this.pos.z - g[0] * s + g[2] * c, { size: 0.9, life: 0.28 });
+    for (const g of GLINTS[this.id] || this.mod.glints || []) if (G.fx) G.fx.ground.glint(this.pos.x + g[0] * c + g[2] * s, this.pos.y + g[1] * h, this.pos.z - g[0] * s + g[2] * c, { size: 0.9, life: 0.28 });
     telegraph(this, kind, this.pos.x, this.pos.y + h * 0.6, this.pos.z, t);
   }
   /** a hit-free window after a big attack: gold pulse + sparkles (boss.opening) */
@@ -158,6 +180,7 @@ export class Boss {
     this.flash = Math.max(0, this.flash - dt * 6);
     this.squash *= Math.exp(-7 * dt);
     this.prevSitK = this.sitK;
+    if (this.mod.step) this.mod.step(this, dt);
     if (this.sat) return;
     if (this.dying) return this.updateDying(dt);
     if (this.state === 'sleep') return;
@@ -185,7 +208,7 @@ export class Boss {
     // contact: charges and slides hurt; otherwise the boss keeps Pip at arm's (sword's) length (shoved, no damage)
     const pl = G.player;
     const d = this.dist();
-    const rush = this.state === 'charge' || this.state === 'slide';
+    const rush = this.state === 'charge' || this.state === 'slide' || (!!this.mod.rush && this.mod.rush.includes(this.state));
     this.shrugT = Math.max(0, (this.shrugT || 0) - dt);
     // (the Shroom's stomp hop keeps its room too: walking under it would bury the landing in the FP view)
     if ((this.lift < 1.2 || this.state === 'stompAir') && !this.dying) {
@@ -194,7 +217,8 @@ export class Boss {
       else if (d < this.room) this.shove(pl, d);
     }
     // (not during a rush: stepping the boss back off Pip every step pinned him in front of it for the whole rush)
-    if (this.lift < 1 && !rush) this.separate(pl, d);
+    // (nor a ball: Pip walking into it would push it along)
+    if (this.lift < 1 && !rush && !this.ballR) this.separate(pl, d);
     // an opening's gold sparkles at belly height: TA.sparkleHz per second of sim time (not per rendered frame)
     if (this.opening && G.fx) {
       this.sparkT = (this.sparkT || 0) + dt * TA.sparkleHz;
@@ -238,7 +262,7 @@ export class Boss {
     this.squash = -0.7;
     // a shrug that ends a recover starts the walk the recover would have (with a fresh cool: the spent one, ≤ 0, made the
     // next attack start the same step, so a Pip who swung through a snap met the next snap 1.05 s after the first)
-    if (this.state === 'recover') { this.set('walk', 0); this.cool = rand(...this.runner.cool) / this.speedK; }
+    if (this.state === 'recover') { this.set('walk', 0); this.cool = this.runner.coolDown(); }
     // …and its answer never comes sooner than TA.shrug.rest after that walk began
     this.cool = Math.min(this.cool, Math.max(TA.shrug.cool, TA.shrug.rest - (this.t - (this.walkAt ?? -9))));
     sfx('hup', this.at(this.height * 0.6));
@@ -265,10 +289,12 @@ export class Boss {
     G.cam.shake(shake);
     sfx('stomp', this.at(0));
   }
-  /** returns 'hit' | 'dead' | null; swing: the sword's swingId (i-frames only guard against the swing that caused them) */
-  hit(dmg, fx, fz, swing = null) {
+  /** returns 'hit' | 'dead' | null; swing: the sword's swingId (i-frames only guard against the swing that caused them). how:
+   *  { yaw, kind }, the swing's way and whether it is the C chop; 'knock' (S-061a): it was moved, not hurt */
+  hit(dmg, fx, fz, swing = null, how = null) {
     if ((this.iframes > 0 && (swing == null || swing === this.iframeSwing)) || this.dying || this.state === 'sleep' || this.state === 'intro') return null;
     if (this.lift > 1.6) return null;
+    if (this.mod.onHit) { const r = this.mod.onHit(this, { dmg, fx, fz, ...how }); if (r !== undefined) return r; }
     this.iframeSwing = swing;
     this.hp = Math.max(0, this.hp - dmg);
     this.iframes = 0.15;
@@ -289,7 +315,7 @@ export class Boss {
     this.dying = true;
     this.deathT = 0;
     this.vel.set(0, 0);
-    this.lift = 0;
+    this.lift = 0; this.ballR = 0; this.ballK = 0; this.wallR = null;
     this.opening = false;
     this.clearTells();
     // a first win over a boss with a handover (its def's, S-045; the Catchers' since S-005): it sits down instead of bursting
@@ -299,6 +325,7 @@ export class Boss {
     for (const t of [this.tele, this.shadow, this.pre]) if (t) G.fx.ground.remove(t);
     this.tele = this.shadow = this.pre = null;
     if (this.whistle) { this.whistle.stop(); this.whistle = null; }
+    if (this.mod.clear) this.mod.clear(this);
   }
   updateDying(dt) {
     if (this.sitting) return this.updateSitting(dt);
@@ -336,10 +363,11 @@ export class Boss {
     this.sitK = clamp(k / 1.0, 0, 1);
     // five stars on a 0.9 m circle (radius 0.45 m) over the head, turning once a second, every 0.08 s of the sit
     if (G.fx && Math.floor(k / 0.08) !== Math.floor(k0 / 0.08) && k <= 1.0) {
-      const y = this.arena.h + this.height - 0.35 * this.sitK + 0.4;
+      const h = this.mod.headAt ? this.mod.headAt(this) : null;
+      const x = h ? h.x : this.pos.x, z = h ? h.z : this.pos.z, y = h ? h.y : this.arena.h + this.height - 0.35 * this.sitK + 0.4;
       for (let i = 0; i < 5; i++) {
         const a = k * TAU + (i / 5) * TAU;
-        G.fx.sparkle(this.pos.x + Math.sin(a) * 0.45, y, this.pos.z + Math.cos(a) * 0.45, 0xfff4a0, 1, 0.02);
+        G.fx.sparkle(x + Math.sin(a) * 0.45, y, z + Math.cos(a) * 0.45, 0xfff4a0, 1, 0.02);
       }
     }
     if (k >= 1.0) {
@@ -365,16 +393,16 @@ export class Boss {
     // the handover sit: lowered and tilted back (eased in while it sits down), then a slow breathing bob (0.4 Hz)
     const sit = lerp(this.prevSitK, this.sitK, clamp(alpha, 0, 1));
     if (sit > 0) {
-      const e = Ease.outCubic(sit);
-      p.y -= 0.35 * e;
-      this.root.rotation.x = -0.12 * e;
+      const e = Ease.outCubic(sit), S = this.mod.sit || SIT;
+      p.y -= S.drop * e;
+      this.root.rotation.x = -S.lean * e;
       if (this.state === 'sat') sy *= 1 + Math.sin(time * 0.4 * TAU) * 0.015;
     }
     if (walking && this.id !== 'shores') this.root.rotation.z = Math.sin(ph) * 0.07;
     // the whole-body tell: lean / rise / swell through the wind-up (eased), shaking a little as it peaks. With Pip
     // close the forward lean, the swell and the crouch's widening shrink (TA.tellNear) so the body never closes in
     // on the FP eye during a tell
-    const tell = TELL[this.state];
+    const tell = TELL[this.state] || (this.mod.tell && this.mod.tell[this.state]);
     let wind = 0;
     if (tell && !this.dying) {
       wind = Ease.outCubic(clamp((this.stT || 0) / Math.max(0.05, this.windDur || 0.5), 0, 1));
@@ -399,6 +427,7 @@ export class Boss {
     }
     if (n.head) n.head.rotation.x = this.state === 'sleep' ? 0.15 : 0;
     this.root.scale.set(sx, sy, sx);
+    if (this.mod.pose) this.mod.pose(this, alpha, time);
     // flash: white hit > coral wind-up pulse > gold opening pulse (3 Hz) with sparkles at belly height. Motion comfort
     // holds the wind-up rim steady at about its mean and the dying flicker (5 Hz) at dieCalm (WCAG 2.3.1)
     const calm = !!(G.settings && G.settings.get('reduceMotion'));

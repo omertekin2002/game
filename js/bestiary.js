@@ -7,7 +7,7 @@
 //  entries(S): the enemies in ENEMY order, leaving out the debug test species (realm 'debug', js/ai/test-species.js), then
 //    the bosses in BOSS_DEFS order that have a `bestiary` page (js/boss/defs.js), each
 //    { key, kind: 'enemy' | 'boss', name, card, lands: [realm], hoot, clover }: card a ui manifest key, hoot and clover
-//    text ids (js/text/en/best.js). S-058: a creature whose ENEMY entry names `from`, a story flag, has no page in save S
+//    text ids (js/text/en/best.js). S-058: a creature whose ENEMY entry (S-061a: a boss whose `bestiary`) names `from`, a story flag, has no page in save S
 //    until that flag is set or Pip has seen it (a "???" nobody can fill yet would only puzzle); without S, all of them.
 import { ENEMY } from './data.js';
 import { BOSS_DEFS } from './boss/rules.js';
@@ -15,17 +15,20 @@ import { BOSS_DEFS } from './boss/rules.js';
 /** the highest count a key holds */
 export const BEST_MAX = 9999;
 
+/** does save S list the page of `key`, whose story flag is `from`? */
+const told = (S, from, key) => !S || !from || !!(S.flags && S.flags[from]) || seen(S, key);
+
 /** every Bestiary entry (that save S lists), creatures first, then guardians */
 export function entries(S = null) {
   const out = [];
   for (const [key, d] of Object.entries(ENEMY)) {
     if (!d || d.realm === 'debug') continue;
-    if (S && d.from && !(S.flags && S.flags[d.from]) && !seen(S, key)) continue;
+    if (!told(S, d.from, key)) continue;
     out.push({ key, kind: 'enemy', name: d.name, card: d.card || 'card_' + key, lands: [d.realm], hoot: d.lore || null, clover: d.tip || null });
   }
   for (const [key, d] of Object.entries(BOSS_DEFS)) {
     const b = d && d.bestiary;
-    if (!b) continue;
+    if (!b || !told(S, b.from, key)) continue;
     out.push({ key, kind: 'boss', name: d.name, card: b.card, lands: [d.realm], hoot: b.lore || null, clover: b.tip || null });
   }
   return out;

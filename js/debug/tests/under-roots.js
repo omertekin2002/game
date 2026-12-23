@@ -17,8 +17,8 @@
 //   rooms 6-9 by real inputs   with the Lantern in hand, on foot from the Bud Chamber: Kindle on the bud, the three Dimlings and the
 //                     key they leave, both chests, the locked door, the Glow Pit's Dimlings, its four lanterns (two of them over a
 //                     hop and back), the bridge that grows, the boss door shut for the Root Key alone until the block is on its
-//                     plate, the grates; r8:D1 opened for the boss (S-061a), the heartwood, and the root lift up to the Nook, which
-//                     finishes the dungeon
+//                     plate; Sir Rollo wakes, the grates, his last hit, his three lines and his door (S-061a); the heartwood, and the root
+//                     lift up to the Nook, which finishes the dungeon; back below he naps
 //   the cellars by real inputs   (S-060b) with the Lantern fresh in hand, on foot: the dry lantern and both hatches before, the raised
 //                     Lantern opens the one in r4, down, the Dimlings, two lanterns, the bridge, the Wick Wheel and its line; back in r2
 //                     the lanterns go out before his eyes and the bud shuts, the crystal lights nothing, Kindle on the bud neither; both
@@ -45,7 +45,7 @@ import { navMarkers } from '../../hud/nav.js';
 import { EV } from '../../events.js';
 import { t as text } from '../../text/index.js';
 
-const ID = 'under_roots';
+const ID = 'under_roots', ROLLO = 'under_roots:rollo';
 const mod = (game) => game.modules.find((m) => m && m.name === 'dungeon');
 const until = (t, cond, max) => { for (let i = 0; i < max; i++) { if (cond()) return i; t.frames(1); } return cond() ? max : -1; };
 /** the centre of map tile (col, row) in world metres */
@@ -57,6 +57,7 @@ async function enter(t) {
   delete S.dungeons[ID];
   for (const k of Object.keys(S.chests)) if (k.startsWith(ID + ':')) delete S.chests[k];
   delete S.items.lantern; delete S.flags.equip; delete S.abilities.lantern;
+  delete S.bosses[ROLLO]; for (const k of ['handover:' + ROLLO, 'nap:' + ROLLO, 'scene:handover-rollo', 'rolloCalm']) delete S.flags[k];
   const r = await D.realm(ID);
   if (!t.ok(r && r.ok !== false && game.realms.id === ID, `entered ${ID}`, r)) return null;
   t.frames(2);
@@ -518,14 +519,29 @@ const tests = [
       t.ok(go(t, 7.1, 20) && go(t, 2, 20), 'over once more'); toDoor();
       t.eq(label(game), 'Unlock · Big door', 'its prompt'); t.press('interact');
       t.ok(until(t, () => door('r7:B1').k === 1, 150) >= 0, 'the Root Key opens it');
-      // the hall: its grates are only floor to him
-      t.ok(go(t, 2, 26) && go(t, 5, 29), 'into the hall and onto a grate'); t.eq(room(), 'r8', "Sir Rollo's hall"); t.frames(10);
+      // the hall: Sir Rollo, asleep in its middle, wakes as he walks in (S-061a; his fight: rollo.js); its grates are only floor to Pip
+      const b = game.bosses[ROLLO];
+      t.ok(b && b.state === 'sleep' && !door('r8:D1').open, 'Sir Rollo sleeps, the far door shut');
+      D.look(SOUTH, 0); D.move(0, 1);
+      t.ok(until(t, () => !!game.fight, 240) >= 0 && game.fight.id === ROLLO, 'into the hall: he wakes'); D.move(0, 0); t.eq(room(), 'r8', "Sir Rollo's hall");
+      t.ok(until(t, () => game.fight.phase === 'fight', 240) >= 0 && door('r7:B1').sealed, 'and the vines are across the big door'); b.cool = 99;
+      t.ok(go(t, 5, 29), 'onto a grate'); t.frames(10);
       t.ok(p.y > -0.05 && !st().plates['r8:P1'] && !seen.some((q) => q.startsWith('r8:P1')), 'it does not move for him');
       game.dungeonPress('r8:P1', true); t.frames(2); const down = st().plates['r8:P1']; game.dungeonPress('r8:P1', null); t.frames(2);
       t.eq([down, st().plates['r8:P1'], seen.filter((q) => q.startsWith('r8:P1')).join()].join(' '), 'true false r8:P1:true,r8:P1:false', 'its boss can press it, and lets it up');
-      t.ok(!door('r8:D1').open, 'the far door waits for him');
-      D.dungeon.open('r8:D1');   // (S-061a's to do)
-      t.ok(until(t, () => door('r8:D1').k === 1, 90) >= 0 && go(t, 19, 28) && go(t, 22, 28), 'through it'); t.eq(room(), 'r9', 'the Heartwood');
+      // the last of it with the sword (his 44 HP are rollo.js's), his three lines, and the door he opens
+      b.hp = 1; b.sulks = 3;
+      for (let k = 0; k < 12 && !b.dying; k++) { until(t, () => { D.look(Math.atan2(b.pos.x - p.x, b.pos.z - p.z), -0.1); D.move(0, b.dist() > 2.3 ? 1 : 0); return b.dying || b.dist() < 2.4; }, 240); D.move(0, 0); await swing(t); }
+      t.ok(b.dying && S.dungeons[ID].open['r8:D1'] !== true, 'the last hit; the far door waits for his word');
+      const said = [];
+      for (let k = 0; k < 6 && until(t, () => !!game.ui.dlg || S.flags.rolloCalm, 300) >= 0 && game.ui.dlg; k++) {
+        const d = game.ui.dlg; said.push(...d.lines.map(String));
+        for (let i = 0; i < 120 && game.ui.dlg === d; i++) { t.press('interact'); t.frames(3); }
+      }
+      until(t, () => !game.cutscene && !game.fight, 400);
+      t.eq(said.join(' / '), [1, 2, 3].map((n) => text('home.handover.rollo.' + n)).join(' / '), 'what he says');
+      t.ok(until(t, () => door('r8:D1').k === 1, 150) >= 0 && S.dungeons[ID].open['r8:D1'] === true && !D.dungeon.waves().sealed.length, 'he opens it');
+      t.ok(go(t, 12, 26) && go(t, 19, 26) && go(t, 19, 28) && go(t, 22, 28), 'through it'); t.eq(room(), 'r9', 'the Heartwood');
       t.ok(!go(t, 25, 28, 0.6, 90) && Math.hypot(p.x - E['r9:I1'].x, p.z - E['r9:I1'].z) < 2, 'the heart stands in his way');
       t.ok(go(t, 23, 26) && go(t, 27.5, 26) && go(t, 29, 28, 0.15), 'round it, to the lift'); D.look(EAST, 0); t.frames(3);
       t.eq(label(game), 'Use · Root Lift', 'its prompt');
@@ -533,6 +549,9 @@ const tests = [
       const sp = game.world.spawns.lift;
       t.ok(game.realms.id === 'nook' && Math.hypot(p.x - sp.x, p.z - sp.z) < 0.6, 'up in the Nook', [game.realms.id, p.x, p.z]);
       t.ok(S.dungeons[ID].done === true, 'and the dungeon is done');
+      // down again: he naps in his hall, his door open for good
+      await D.realm(ID); t.frames(5);
+      t.ok(S.flags['nap:' + ROLLO] && game.bosses[ROLLO] && game.bosses[ROLLO].state === 'sleep' && door('r8:D1').open && door('r7:B1').open, 'back below: he naps, both doors open');
     } finally { off(); D.move(0, 0); D.flags.set('wennaAwake', null); if (game.S.dungeons[ID]) delete game.S.dungeons[ID].done; }
   }],
 
@@ -574,7 +593,15 @@ const tests = [
     const k = () => D.dungeon.state().bridges['r7:bridge'], [bx, bz] = at(W, 4, 20), over = (w = game.world) => [w.hazard(bx, bz), w.walkable(bx, bz), Math.round(w.ground(bx, bz))].join();
     const progs = () => game.renderer.info.programs.map((q) => q.name + '#' + q.id), had = new Set(progs()), look = (col, row, yaw) => { D.teleport(...at(W, col, row), yaw, -0.1); t.frames(4, { draw: true }); };
     const WEST = -Math.PI / 2, EAST = Math.PI / 2, all = ['r7:l1', 'r7:l2', 'r7:l3', 'r7:l4'];
-    look(18.5, 20, WEST); look(8.6, 20, WEST); look(3, 26, 0.6); look(22, 28, EAST); look(28, 28, EAST); look(22, 12, 2.4); look(8, 12, WEST); look(35, 7, 2.6); look(45, 7, 2.4);
+    look(18.5, 20, WEST); look(8.6, 20, WEST); look(3, 26, 0.6);
+    // (Sir Rollo wakes: every move of his drawn too, and then he is calmed)
+    if (t.ok(until(t, () => game.fight && game.fight.phase === 'fight', 260) >= 0, 'his fight begins')) {
+      const b = game.bosses[ROLLO], P = game.world.arenas.rollo.plates[0]; D.freezeAI(false);
+      for (const m of ['roll', 'pebbles', 'sulk']) { b.clearTells(); b.set('walk', 0); b.cool = 99; D.actors.boss(m); for (let i = 0; i < 16; i++) t.frames(6, { draw: true }); }
+      b.pos.set(P.x - 1.3, b.arena.h, P.z); b.hit(1, b.pos.x - 2, b.pos.z, 1e9, { yaw: Math.PI / 2, kind: 'A' }); for (let i = 0; i < 16; i++) t.frames(6, { draw: true });
+      t.ok(b.opening, 'dizzy out of a plate'); D.killBoss(); until(t, () => !!game.cutscene, 400); t.frames(2, { draw: true }); D.scene.skip(); until(t, () => !game.fight && !game.cutscene, 400); D.freezeAI(true);
+    }
+    look(22, 28, EAST); look(28, 28, EAST); look(22, 12, 2.4); look(8, 12, WEST); look(35, 7, 2.6); look(45, 7, 2.4);
     t.eq(over(), 'true,false,-4', 'a pit');
     t.ok(planks().length === 4 && planks().every(([s]) => s < 0.01), 'and no plank to be seen', planks());
     D.teleport(...at(W, 8, 20), WEST, 0); for (const id of all) D.dungeon.kindle(id);

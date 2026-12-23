@@ -416,15 +416,16 @@ export const CombatMixin = {
       const cp = swordTest(hb, s) ? contact(hb, s, _v) : null;
       if (cp && this.swordLos(s, cp, null, hb)) {
         const kd = this.knockDir(s, hb), ct = s.contactT;
-        const res = b.hit(dmg, s.ex, s.ez, pl.swingId);        // from Pip (its small push goes away from Pip)
+        const res = b.hit(dmg, s.ex, s.ez, pl.swingId, s);     // from Pip (its small push goes away from Pip)
+        const knock = res === 'knock';                         // S-061a: a boss curled up in a ball: sent rolling, not hurt
         if (res) {
           b.lastSwing = pl.swingId;
           hit = boss = true;
           stop = Math.max(stop, res === 'dead' ? TC.stopKill : TC.stopBoss);
           const p = this.fxPoint(s, cp);
-          this.events.emit(EV.HIT, { kind: 'boss', swing: s.kind, swingId: pl.swingId, x: p.x, y: p.y, z: p.z, dmg, target: b, killed: b.hp <= 0, contactT: ct, knockX: kd.x, knockZ: kd.z, magnet: s.mag > 0 });
-          this.events.emit(EV.BOSS_HIT, { id: b.id, hp: b.hp });
-          sfx('bossHit');
+          this.events.emit(EV.HIT, { kind: 'boss', swing: s.kind, swingId: pl.swingId, x: p.x, y: p.y, z: p.z, dmg: knock ? 0 : dmg, target: b, killed: b.hp <= 0, contactT: ct, knockX: kd.x, knockZ: kd.z, magnet: s.mag > 0 });
+          if (!knock) this.events.emit(EV.BOSS_HIT, { id: b.id, hp: b.hp });
+          sfx(knock ? 'hit' : 'bossHit');
           this.fx.sparks(p.x, p.y, p.z, 12, 0xfff4b0);
           this.ui.bossBar(b);
         }

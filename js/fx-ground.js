@@ -16,6 +16,7 @@
 // - aura(target, o): a soft coral halo behind an enemy for its wind-up (drawn; never a crisp ring, so it never reads as
 //   a UI reticle and never shows a ground cut)
 // - mound(target, o): a burrower's travelling dirt hump (0.8 m across) with a fading dirt trail (S-041)
+// - arrow(color): a flat arrow along a path that may turn (S-061a: where Sir Rollo's ball rolls next): setArrow(it, y, pts, o)
 // - disc / line: the old flat decals (kept for compatibility)
 import * as THREE from 'three';
 import { G } from './core.js';
@@ -326,6 +327,8 @@ const _c = new THREE.Color();
 // (and none of their programs is ever released). The item records are fresh each time: a caller's stale handle stays
 // inactive. Beyond POOL_MAX spare meshes of a type the extras are disposed.
 const POOL_MAX = 48;
+/** the straight legs an arrow (S-061a) can have */
+const ARROW_LEGS = 4;
 
 export class GroundFX {
   constructor(scene) {
@@ -431,6 +434,7 @@ export class GroundFX {
       if (P.length < POOL_MAX) { P.push(m); return; }
     }
     if (!m.material.userData.shared) m.material.dispose();
+    for (const c of m.children) c.material.dispose();
   }
   mat(color, opacity, additive) {
     return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, fog: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -607,6 +611,61 @@ export class GroundFX {
     const t = it.target, p = t.root ? t.root.position : t.pos || t, W = G.world;
     it.m.position.set(p.x, W ? W.ground(p.x, p.z) - 0.02 : p.y, p.z);
   }
+  /** a flat arrow on the floor, its own geometry (at most ARROW_LEGS straight legs and a head), drawn over an ink edge in the
+   *  flat decals' material, with a fainter one on top that nothing hides. setArrow lays it; hidden until then */
+  arrow(color = TA.dangerEdge) {
+    const m = this.take('arrow', () => {
+      const g = new THREE.BufferGeometry(), n = (ARROW_LEGS * 6 + 3) * 2;
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+      g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+      const flat = (o) => Object.assign(this.mat(0xffffff, 1, false), { vertexColors: true }, o), m = new THREE.Mesh(g, flat());
+      // and once more through what stands on it, fainter: from his own eye Pip has the ball between him and the arrow
+      const x = new THREE.Mesh(g, flat({ depthTest: false }));
+      x.renderOrder = 6; x.frustumCulled = false; x.raycast = () => {};
+      m.add(x);
+      return m;
+    });
+    m.renderOrder = 3; m.visible = false;
+    return this.add({ kind: 'arrow', m, manual: true, color: col(color), ink: col(0x4a2c1a) }, m);
+  }
+  /** lay arrow `it` along pts ([[x, z], …]) at height y: o { w (shaft width, m), head (length, m), from (m of the path left bare at its
+   *  start), color, alpha } */
+  setArrow(it, y, pts, o = {}) {
+    if (!it || !it.active) return;
+    const { w = 0.42, head = 0.95, from = 0, alpha = 0.95 } = o, P = it.m.geometry.attributes.position, C = it.m.geometry.attributes.color;
+    if (o.color != null) it.color.set(o.color);
+    // the legs, the bare start cut off and the head's length kept for the head
+    const legs = [];
+    let left = from, all = 0;
+    for (let i = 1; i < pts.length; i++) {
+      let [x0, z0] = pts[i - 1];
+      const [x1, z1] = pts[i], dx = x1 - x0, dz = z1 - z0, l = Math.sqrt(dx * dx + dz * dz);
+      if (l <= left) { left -= l; continue; }
+      const ux = dx / l, uz = dz / l;
+      x0 += ux * left; z0 += uz * left;
+      legs.push({ x: x0, z: z0, ux, uz, l: l - left }); all += l - left;
+      left = 0;
+    }
+    it.m.visible = all > 0.2 && alpha > 0.01;
+    if (!it.m.visible) return;
+    it.m.material.opacity = alpha;
+    it.m.children[0].material.opacity = alpha * 0.65;
+    const last = legs[legs.length - 1], hl = Math.min(head, last.l, all * 0.7);
+    let n = 0;
+    const v = (x, z, up, c) => { P.setXYZ(n, x, y + 0.05 + up, z); C.setXYZ(n, c.r, c.g, c.b); n++; };
+    for (const [e, c, up] of [[0.07, it.ink, 0], [0, it.color, 0.012]]) {
+      for (const g of legs.slice(-ARROW_LEGS)) {
+        const l = g === last ? g.l - hl : g.l, s = w / 2 + e, px = g.uz * s, pz = -g.ux * s, x0 = g.x - g.ux * e, z0 = g.z - g.uz * e, x1 = g.x + g.ux * l, z1 = g.z + g.uz * l;
+        for (const [x, z] of [[x0 + px, z0 + pz], [x0 - px, z0 - pz], [x1 + px, z1 + pz], [x1 + px, z1 + pz], [x0 - px, z0 - pz], [x1 - px, z1 - pz]]) v(x, z, up, c);
+      }
+      const b = last.l - hl - e, t = last.l + e * 2, s = w * 1.15 + e * 1.6;
+      v(last.x + last.ux * b + last.uz * s, last.z + last.uz * b - last.ux * s, up, c);
+      v(last.x + last.ux * b - last.uz * s, last.z + last.uz * b + last.ux * s, up, c);
+      v(last.x + last.ux * t, last.z + last.uz * t, up, c);
+    }
+    it.m.geometry.setDrawRange(0, n);
+    P.needsUpdate = C.needsUpdate = true;
+  }
   // ---- legacy flat decals
   disc(x, y, z, r, color = 0x2a1a30, opacity = 0.35) {
     const m = this.take('disc', () => new THREE.Mesh(this.discGeo, this.mat(color, opacity, false)));
@@ -732,7 +791,11 @@ export class GroundFX {
   /** frees everything this kit made (its pooled materials, the trail batch); the shared geometries stay usable */
   dispose() {
     this.clear();
-    for (const P of this.pool.values()) for (const m of P) if (!m.material.userData.shared) m.material.dispose();
+    for (const [k, P] of this.pool) for (const m of P) {
+      if (!m.material.userData.shared) m.material.dispose();
+      for (const c of m.children) c.material.dispose();
+      if (k === 'arrow') m.geometry.dispose();   // (its own)
+    }
     this.pool.clear();
     this.scene.remove(this.trail);
     this.trail.material.dispose();

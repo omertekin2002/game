@@ -156,6 +156,25 @@ Pip off and finishes the attack. Below half health a boss is enraged: faster, wi
 the Catchers: each caught a falling Starseed and kept it for a kind reason, and the first win is a handover, not a
 defeat (below).
 
+**Sir Rollo** (S-061a; built, not yet open to players) is the boss of Under the Roots: a pill-bug 2.4 m long with seven slate-blue plates, a
+sleepy face and a big red plume, who has rolled the tunnels flat for forty years because nobody told him to stop. He is the first
+puzzle-boss, with 44 HP, in a hall of 38 × 30 m. He sleeps in the middle, curled up; the fight starts two tiles inside the big door, and
+the vines close it.
+
+- **He opens himself up.** He curls into a ball while a glowing stripe runs from him, through Pip, to the wall, and then he rolls. He
+  stops for nothing but the wall: there he bonks, bounces off and lies dizzy, spirals in his eyes, gold for 1.2 s. Between moves he
+  comes round to the middle's side of Pip, so the wall he will bonk is mostly near.
+- **Pebbles.** He rears up and stamps; dust trickles from the ceiling over three glowing circles near Pip, never on him, and a second
+  later a pebble drops into each. Below half health there are five, and one is right on him.
+- **A puzzle opens him wider.** At 75, 50 and 25 % of his health he sulks: "Hmph. Not coming out." He is a ball with two eyes peeking
+  out, does nothing, and the sword does not hurt him: it knocks him 3 m along the swing (the third swing's chop 5 m), off the walls
+  too. An arrow on the floor shows where the next hit sends him, also through him; three round plates glow, and when the arrow
+  ends in one it turns gold. In a plate he drops with a clunk, roots close round him, and he pops out dizzy for 3 s in which every hit
+  counts. After 12 s without a plate he uncurls ("Hmph. Rolling on.") and nothing is lost. A sulk never cuts an opening short.
+- **He is thanked, not beaten.** He sits back, dizzy, and says his three lines; the door to the Heartwood opens for good. He sits awake
+  in his hall and talks until Pip leaves the dungeon; later he naps there, stretched out. A Pip who gets dizzy wakes at the dungeon's
+  entrance with everything he opened still open.
+
 **Kind reasons.** Each Catcher's reason can be seen beside its arena before the fight, and read with Use (`Look`):
 
 - Grumble Shroom: three tiny unlit night-lights in a row by the "Grumble Shroom's Hollow" arena sign

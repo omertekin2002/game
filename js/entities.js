@@ -434,7 +434,7 @@ export class Enemy {
 }
 
 // ---------------------------------------------------------------- projectiles
-const TRAIL = { spore: 0xe0b8ff, bubble: 0xc8f0ff, snowball: 0xffffff };
+const TRAIL = { spore: 0xe0b8ff, bubble: 0xc8f0ff, snowball: 0xffffff, pebble: 0xd8c0a0 };
 // Every live projectile of a kind is one instance of a shared InstancedMesh and its outline hull (S-047, charter.md
 // #budgets-over step 2): a Pinch volley of 6-9 bubbles at a mesh and a hull each took the fight's worst frame to 205 main
 // calls; now a kind costs 2 calls whatever its count. Built once per scene, kept (count 0 draws nothing); main.js's
@@ -470,6 +470,7 @@ export class Projectile {
     this.life = o.life ?? (kind === 'snowball' ? 4 : 5);
     this.dmg = o.dmg ?? 1;
     this.poppable = o.poppable ?? true;    // snowballs too: at eye level they come straight at the face
+    this.harmless = !!o.harmless;          // S-061a: only to be seen; whoever threw it says whom it hurts
     this.alive = true;
     this.t = 0; this.trailT = 0;
     this.scale = o.scale ?? 1;
@@ -528,6 +529,7 @@ export class Projectile {
       G.fx.norm.spawn(q);
     }
     // contact: horizontal reach + vertical overlap with Pip's body (a jump clears ground-skimming shots)
+    if (this.harmless) return;
     const pl = G.player, r = this.r * this.scale;
     if (len2(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z) < r + pl.r && this.pos.y + r >= pl.pos.y && this.pos.y - r <= pl.pos.y + TA.bodyH) {
       if (G.game.playerHurt(this.dmg, this.pos.x - this.vel.x, this.pos.z - this.vel.z, undefined, 'projectile')) return this.pop(true);
@@ -542,6 +544,7 @@ export class Projectile {
       const p = { x: this.pos.x, y: this.pos.y, z: this.pos.z };
       if (this.kind === 'snowball') { G.fx.snowBurst(p.x, p.y, p.z, 10, 0.7); sfx('snow', p); }
       else if (this.kind === 'bubble') { G.fx.splash(p.x, p.y, p.z, 8); sfx('bubble', p); }
+      else if (this.kind === 'pebble') G.fx.shards(p.x, p.y, p.z, 5, [0x8a7258, 0xb8a184, 0x6f5a44]);
       else { G.fx.poof(p.x, p.y, p.z, 0xe0b8ff, 6, 0.6); sfx('pop', p); }
     }
     // out of the batch: the last instance takes this slot

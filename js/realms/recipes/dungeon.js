@@ -14,6 +14,8 @@
 //    W.lamps from the torches (`t`: the 4-light pool takes the nearest; S-051: each on the face of the wall beside its
 //    tile, wallMount, where js/props-interior.js hangs its bracket), W.dungeon the compiled object, W.palette the
 //    interior light profile (dungeonPalette).
+//  - W.arenas[data.boss] (S-061a): the hall of the boss whose spot `M` marks (bossHall; js/boss/arena.js the shape). A map with an
+//    `M` and no `boss` has none.
 import { RealmWorld, RECIPES, REGISTRY } from '../world-realm.js';
 import { compile, WALL, VOID, SOLID, FLOOR, GAP, TILE, WALL_H, STEP, PIT_DEPTH, CELL_PIT, CELL_DEEP, CELL_BRIDGE } from '../dungeon-compile.js';
 import { DUNGEON_IDS } from '../../content/registry.js';
@@ -251,6 +253,30 @@ export class DungeonWorld extends RealmWorld {
       const ent = c.ents[l.id], m = wallMount(c, ent);
       return { id: l.id, x: m.x, y: ent.y, z: m.z, rot: Math.atan2(-m.dz, m.dx), lamp: l.y };
     });
+    if (data.boss) this.bossHall(data.boss);
+  }
+
+  /** S-061a: the room of the boss's spot `M` as the arena W.arenas[name] (js/boss/arena.js): its floor's bounds, the way in (its
+   *  boss door, else its first door), the tile outside that, all its doors, its pit-plates */
+  bossHall(name) {
+    const c = this.dungeon, T = c.tiles, half = this.half, E = Object.values(c.ents), M = E.find((e) => e.glyph === 'M');
+    if (!M) return;
+    const ri = c.rooms.findIndex((r) => r.id === M.room), cols = c.rooms[ri].cells.map((t) => t % T.w), rows = c.rooms[ri].cells.map((t) => Math.floor(t / T.w));
+    const x0 = Math.min(...cols) * TILE - half, x1 = (Math.max(...cols) + 1) * TILE - half, z0 = Math.min(...rows) * TILE - half, z1 = (Math.max(...rows) + 1) * TILE - half;
+    let door = null;
+    const doors = [];
+    for (const e of E) {   // (a door's tile is no room's)
+      const n = [[-T.w, 0, -1], [T.w, 0, 1], [-1, -1, 0], [1, 1, 0]].find(([d]) => T.room[e.t + d] === ri);
+      if (T.room[e.t] >= 0 || !n) continue;
+      doors.push({ x: e.x, z: e.z });
+      if (!door || (e.glyph === 'B' && door.glyph !== 'B')) door = { id: e.id, glyph: e.glyph, x: e.x, z: e.z, nx: n[1], nz: n[2] };
+    }
+    this.arenas[name] = {
+      id: name, shape: 'rect', x0, z0, x1, z1, x: M.x, z: M.z, h: M.y, r: Math.min(x1 - x0, z1 - z0) / 2, room: M.room, door, doors,
+      entAng: door ? Math.atan2(door.x - M.x, door.z - M.z) : 0,
+      outside: door ? { x: door.x - door.nx * TILE, z: door.z - door.nz * TILE } : { x: M.x, z: M.z },
+      plates: E.filter((e) => e.kind === 'pitplate' && e.room === M.room).map((e) => ({ id: e.id, x: e.x, z: e.z })),
+    };
   }
 
   /** an exit's facing: toward the side of its tile that is not a room (the way out) */

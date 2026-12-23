@@ -235,6 +235,8 @@ export const rematch = {
     if (isCatcher(id)) return S.ending === true && beaten(S, id);
     return !!rematchOf(id) && beaten(S, id) && flagOn(S, 'nap:' + id);
   },
+  /** a calmed boss that is no Catcher naps once Pip has left its realm, with a rematch or without (S-061a) */
+  naps: (S, id) => !!defOf(id) && !isCatcher(id) && beaten(S, id) && flagOn(S, 'nap:' + id),
   /** a rematch boss's HP: round(hpK × hpMax) (a Catcher: REMATCH.hpK × its first-fight HP, rounded), null without one */
   hp: (id) => { const d = defOf(id) || (isCatcher(id) ? { id, hp: BOSSES[id].hp, rematch: REMATCH } : null); return d && d.rematch ? rematchHp(d) : null; },
   /** has Pip won this boss's rematch (its one-time reward taken) */
@@ -261,7 +263,7 @@ export const rematch = {
     const d = defOf(id);
     return !!d && !!d.handover && !flagOn(S, 'nap:' + id);
   },
-  /** Pip left realm `prev` (EV.REALM, the quests module): every non-Catcher def of that realm with a rematch whose
+  /** Pip left realm `prev` (EV.REALM, the quests module): every non-Catcher def of that realm with a rematch or a handover whose
    *  handover is done (flag handover:<key>; beaten, for a def without a handover) starts napping (sets nap:<key>) →
    *  the keys set. Mutates S */
   napOnLeave(S, prev) {
@@ -269,7 +271,7 @@ export const rematch = {
     if (!isObj(S) || typeof prev !== 'string') return out;
     for (const key in BOSS_DEFS) {
       const d = BOSS_DEFS[key];
-      if (isCatcher(key) || d.realm !== prev || !d.rematch || !beaten(S, key) || flagOn(S, 'nap:' + key)) continue;
+      if (isCatcher(key) || d.realm !== prev || !(d.rematch || d.handover) || !beaten(S, key) || flagOn(S, 'nap:' + key)) continue;
       if (d.handover && !flagOn(S, 'handover:' + key)) continue;
       if (!isObj(S.flags)) S.flags = {};
       S.flags['nap:' + key] = true;

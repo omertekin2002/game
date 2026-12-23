@@ -165,7 +165,7 @@ function warpAnchor(game, id) {
 
 /** G.debug.killBoss(key) with no fight running (S-030): see the G.debug member */
 function killBossAt(game, key) {
-  const W = game.world, a = W.arenas && W.arenas[key], b = game.bosses[key], ui = game.ui;
+  const a = game.arenaOf(key), b = game.bosses[key], ui = game.ui;
   if (!a || !b || b.sat || b.dying || b.state !== 'sleep' || game.cutscene || ui.dlg || ui.menu || ui.shop) return false;
   const first = !b.rematch, d = Math.max(1, a.r - 3.2), x = a.x + Math.sin(a.entAng) * d, z = a.z + Math.cos(a.entAng) * d;
   G.debug.teleport(x, z, yawOf(a.x - x, a.z - z), game.defaultPitch());

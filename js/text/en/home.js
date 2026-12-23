@@ -135,6 +135,17 @@ export default {
   'home.handover.shores.1': 'Belay that! ...Aye, aye. Ye\'ve a kind hand, I\'ll give ye that.',
   'home.handover.shores.2': 'My lamp went dark the night she wilted, and Nell Pelliwick\'s boat is still out past the reef. A skipper doesn\'t let a lamp go out with a boat at sea.',
   'home.handover.shores.3': 'Take it to the Tree. She\'ll want a light to come home by.',
+  // Sir Rollo (S-061a; js/boss/rollo.js): his handover, what he says after it, his sulk, and the hints of his fight
+  'home.handover.rollo.1': 'Oh. Ohh. Am I upside down? I\'m upside down.',
+  'home.handover.rollo.2': 'Forty years I\'ve rolled these tunnels flat. Nobody told me to stop, so I didn\'t.',
+  'home.handover.rollo.3': 'You\'re telling me to stop? Oh, thank goodness. My knees. All fourteen of them.',
+  'home.npc.rollo.after.1': 'Forty years of rolling, and all anybody had to say was \'stop\'. ...Nobody did, you know. Not once.',
+  'home.rollo.sulk': 'Hmph. Not coming out.',
+  'home.rollo.unsulk': 'Hmph. Rolling on.',
+  'home.rollo.hint.roll': 'He rolls along the glowing stripe until he bonks a wall. Step aside, then {attack} while he is dizzy!',
+  'home.rollo.hint.pebbles': 'Pebbles fall into the glowing circles: step out of them!',
+  'home.rollo.hint.sulk': 'He has curled up. {attack} sends him rolling along the arrow: knock him into one of the glowing round plates!',
+  'home.rollo.hint.plate': 'Stuck and very dizzy! Every hit counts now.',
   // ---- what a sitting Catcher says to Talk until the bloom (interact.js talkCatcher; js/data.js CATCHER_TALK)
   'home.catcher.woods.placed': 'Look. They glow on their own again. I am still grumpy. On principle.',
   'home.catcher.woods.before.1': 'Still here. Don\'t make a thing of it.',
