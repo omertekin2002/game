@@ -1735,7 +1735,11 @@ radial gradient in the listed colours.
     for one. **Turn rule:** when a stage's lines are all heard and `lines[wennaLine % n]` is the line she said last, she says the next
     one, so no line comes twice running. **Night line:** the night is numbered by the running clock's day (`clock.day`, +1 at 05:00)
     and not by `floor(playTime / 480)`, which drifts into the night as scenes hold the clock and would wake her twice. The look goes up to
-    her face for a Talk and back to the pedestal after. In a scene her music lasts from her first box to the scene's end.
+    her face for a Talk and back to the pedestal after, in both cameras, but only from within 60° of the pedestal's front and for a
+    turn of 60° at most: from beside or behind it the view would swing round to bare bark. With Motion comfort it stays on the pedestal.
+    It takes up to 15° of the player's own turning along and still comes back; past that the look is the player's. `wennaLine` counts the
+    Talks and has no upper end (the step's 0-60 took it for the lines heard). In a scene her music lasts from her first box to the
+    scene's end.
 30. **I.6 as built** (2026-12-23, S-066). It plays at 19:30 when the clock is earlier: at 17:24, when it may first start, the sky is still light and the
     isles' windows, the lighthouse beam and the streaks could not be seen. The evening has come when it ends, watched or skipped. The streaks fly
     the short way round the sky, not in a straight line over the Tree, so each leaves its isle in the picture. The view on the isles is narrow (27° wide)

@@ -587,7 +587,7 @@ entry, and on any `set:` of a `story` flag from two different places.
 | `tide:glassway` | toggle | 0 low, 1 high; absent = high | the Sandbars and the Sunken Bell's mouth are walkable at low |
 | `tide:home` | toggle | 0 low, 1 high; absent = high | the Storm Cave mouth on the Shores islets |
 | `starCount` | counter | 0-12 | Hoot's star-count lines told (one per night visit after `beat:beacon1`) |
-| `wennaLine` | counter | 0-60 | Wenna's pedestal lines heard ([story.md#wenna-lines](./story.md#wenna-lines)) |
+| `wennaLine` | counter | 0 up | Talks with Wenna at the pedestal ([story.md#wenna-lines](./story.md#wenna-lines); the lines heard are `seen:wenna.w<n>`) |
 | `track` | choice (rewritable) | a quest's numeric `n` | the quest the player pinned in the journal; 0 = none |
 | `planting` | choice | 1-4 | where Wenna's new seed was planted (ss-53) |
 | `letter.1`, `letter.2`, `letter.3` | choice | phrase index | the three phrases of the 13th letter (ch22) |

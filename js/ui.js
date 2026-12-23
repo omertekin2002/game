@@ -235,8 +235,9 @@ export class UI {
     const pu = Assets.url('ui', 'ui_paper');
     if (pu) { const im = new Image(); im.onload = () => { for (const o of [this.mapEl, this.sailEl]) $('.card', o).style.backgroundImage = `url("${pu}")`; }; im.src = pu; }
   }
-  /** S-065: Wenna's art, once she is awake (js/wenna-mod.js asks as her first words come near): the glow round the screen and
-   *  her frame's corner of golden leaves. Without them the glow is a CSS gradient and the corner stays plain (styles.css) */
+  /** S-065: Wenna's art, once she is awake (js/wenna-mod.js asks as her first words come near, and as the journal opens): the
+   *  glow round the screen and her frame's corner of golden leaves. Without them the glow is a CSS gradient and the corner
+   *  stays plain (styles.css) */
   loadWennaArt() {
     if (this.wennaArtOn) return;
     this.wennaArtOn = true;

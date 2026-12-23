@@ -30,7 +30,11 @@ export default {
   },
   onSession() { const was = this.game.wennaTalks; this.forget(); if (was) this.game.updateMusic(true); },
   onTitle() { this.forget(); },
-  onModal(m, prev) { if (prev === 'journal') this.asked = false; },
+  onModal(m, prev) {
+    if (prev === 'journal') this.asked = false;
+    const g = this.game;
+    if (m === 'journal' && g.S && g.S.flags.wennaAwake) g.ui.loadWennaArt();   // Ask the Tree's card wears her corner, wherever Pip is
+  },
   afterStep(dt) {
     const g = this.game, W = g.world, P = W && W.pedestal, p = g.player.pos;
     this.wait = Math.max(0, this.wait - dt);

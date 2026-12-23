@@ -294,8 +294,9 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   — N." Skipped, watched or cut off by quitting, the save comes to the same: nothing is saved while it runs, so a scene the player quits in the middle of
   starts again on the next Continue.
 - **Wenna at the pedestal** (S-065, `js/content/wenna.js`; bible: docs/roadmap/bible/story.md#wenna-lines): once the Great Tree is
-  awake (`wennaAwake`, I.6 above) the empty-handed prompt there is **Talk · the Great Tree**, and the look goes up to
-  her face. She says one line for where the story stands, four each for the Interlude, the Lantern and the start of Act Two; the ones Pip has
+  awake (`wennaAwake`, I.6 above) the empty-handed prompt there is **Talk · the Great Tree**, and from the front of it the look goes up to
+  her face and comes back down after, unless the player has turned away meanwhile (from beside or behind, and with Motion comfort, it stays on the
+  pedestal). She says one line for where the story stands, four each for the Interlude, the Lantern and the start of Act Two; the ones Pip has
   not heard come first, then they take turns, never the same twice running. A line the story has moved past is not said again. The first
   Talk of a game night (21:00 to 06:00) wakes her: "Oh. Is it morning? ...No. Hello anyway." Her box is cream and soft gold with a gold
   leaf where a portrait would be; gold light rims the screen, and her own tune, a slow bell waltz, takes the place of the music while she speaks.
@@ -576,7 +577,7 @@ crystal and for the plate. The minimap and the map card show the rooms Pip has b
 | Music, effects, ambience; mute (Sound) | 0–100 % each |
 | Motion comfort (Comfort) | one switch for a calm camera: no head bob, no roll, no FOV pulses or speed lines, no dizzy wobble; shake × 0.25, dips smaller. The full-screen hurt and white flashes stay at or under 20 % opacity (the low-health tint is steady and stays), and nothing in the scene flickers faster than 3 times a second: Pip's invulnerability shimmer (hands in first person, rim in third), the enemies' and guardians' wind-up glow and a guardian's dying flicker hold a steady glow instead. On by default when the system asks for reduced motion; while the system asks, the HUD's part (no bobbing, the capped flashes) stays calm even with the switch off |
 | Head bob, camera shake, speed effects, camera roll (Comfort) | each 0–100 % (roll on / off) |
-| Look at whoever is talking; text speed (Comfort) | the view eases to the speaker in first person; slow / normal / fast typewriter |
+| Look at whoever is talking; text speed (Comfort) | the view eases to the speaker in first person, and to Wenna's face at the pedestal in both cameras; slow / normal / fast typewriter |
 
 Settings are stored per device, separate from the save, and survive a new game.
 

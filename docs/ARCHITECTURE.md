@@ -299,7 +299,7 @@ shot weight), `eye` (interpolated FP eye), `armLen`, `fovV`, `fovH`, `px` (pixel
 | `simEye(out)`, `selfAnchor(kind, out)`, `shadowFocus()` | sim feet + eye height; where self-centred effects spawn (`'chest'\|'head'\|'hand'`: in front of the eye in FP, on Pip otherwise); eye xz + view forward (the sun's shadow box centres on it) |
 | `worldToScreen(v, out)` | CSS px; never NaN (`behind` when clip w ≤ 0.05). Reads the window size per call: the HUD uses its own projector instead (§15) |
 | `setLook(yaw, pitch)`, `lookAtPoint(x, y, z, maxPitch)` | instant, clamped, cancels assists |
-| `faceTo(x, y, z, { dur, pitch, lock, hold })`, `retarget(x, y, z)`, `setLookLimit(center, half)` | eased look assist (real look input cancels it unless `lock`); move its point; a soft yaw range |
+| `faceTo(x, y, z, { dur, pitch, lock, hold, give })`, `retarget(x, y, z)`, `setLookLimit(center, half)` | eased look assist (real look input cancels it unless `lock`; with `give` rad it takes the input along and ends once that is past `give`); move its point; a soft yaw range |
 | `lockOn(target \| null)` | stores `lockTarget` (chosen by `targeting.js`) and calls `view.feel.lockOn` |
 | `shake(amount, src)`, `kick(pitchDeg, yawDeg, rollDeg)`, `fovPunch(dV, in, hold, out)` | trauma (+0.75·amount, falloff from `src {x, z}`); spring kick and FOV punch through `view.feel` |
 | `addLookMod(fn) → off`, `addPoseMod(fn) → off` | `fn(L, view)`: `L = { dyaw, dpitch, mouse, touch, pad, dt, inDyaw, inDpitch }` (the last two: this frame's raw input, set by `wp1-feel`). `fn(M, view, alpha, dt)`: `M = { eye, pos, pitch, yaw, roll, fov }`, zeroed each frame; a non-finite `M` is dropped. A throwing modifier is counted in `game.modErrs`, never fatal |
@@ -2117,8 +2117,11 @@ disc with the initial) where a sprite would be, in third person or from afar as 
   - Any box with `frame: 'wenna'` (`ui.say`, a scene's `say`) wears `.frame-wenna` with a drawn gold leaf for the portrait
     (`js/hud/icons.js` `leafHtml`). Module `wenna` lights `#wenna-glow` round the screen while one is open and sets
     `game.wennaTalks`; a scene she has spoken in keeps her track to its end. `ui.loadWennaArt()` loads the two paintings as Pip
-    first comes near or she first speaks. A scene step `say: 'wenna'` takes its name plate from `wennaName(S, scene.named)`: "The Great
-    Tree" until `wennaAwake`, or until the scene sets `named` (I.6's `label`, S-066).
+    first comes near, she first speaks or, once she is awake, the journal opens. A scene step `say: 'wenna'` takes its name
+    plate from `wennaName(S, scene.named)`: "The Great Tree" until `wennaAwake`, or until the scene sets `named` (I.6's `label`, S-066).
+  - The look: `wennaFace` says whether it may go up to her face from where Pip stands (within `WENNA_LOOK.cone` of the
+    pedestal's front, and no longer a turn than that; not with Motion comfort or `dialogueLookAt` off). `talkWenna` lends it
+    with `faceTo`'s `give` and takes it back while that assist still runs.
   - The hum: `HUM` in `js/wenna-mod.js`. Its light is `game.humGlow` (0..0.3), read by `animateSeeds` (the seeds) and
     `buildSockets` (an empty socket's star glows brighter, one behind a seed swells to the socket's rim).
 - **Priority bands** (`PRI`): `SCENE` 100, `MAIN` 80, `COUNT` 60, `SIDE` 40, `MEMORY` 30, `PLACE` 20, `IDLE` 10. An
@@ -2427,10 +2430,11 @@ quitting before a tier's beats, Motion comfort, the tray's pixels in first perso
 The `wenna` suite (M09, `js/debug/tests/wenna.js`; two CI entries) is for the Interlude's second half. S-064's four tests: the six
 isles at their bearings with each window's light read back from the picture at its painted spot, a card gone with its painting; the
 lights from dusk to dawn, before and after `wennaAwake`, per beacon, under a scene's `winT`, across a session and a realm; the mist on
-the two far isles and their stones; and all of it in the one sky-sprite call, the atlas cells 8 px apart. S-065's five: the pedestal by
+the two far isles and their stones; and all of it in the one sky-sprite call, the atlas cells 8 px apart. S-065's six: the pedestal by
 real Use before and after `wennaAwake`, stage by stage, saved, cut short, and with a Starseed in the pocket; the night line over
 midnight, the day roll and a new session; the glow, the music, its level and the look at a Talk, through a whole scene and its skip, and
-at the title; the hum's distance, timing and light; Ask the Tree and "Wenna said". S-066's six play I.6: when it starts and when not; with a
+at the title; the look up to her face, from every side in both cameras, with a hand on the mouse, and with the two settings that keep it
+down; the hum's distance, timing and light; Ask the Tree, her card's painting too, and "Wenna said". S-066's six play I.6: when it starts and when not; with a
 slime at the village's edge; watched, every beat and the world after it; skipped and cut off at eight moments, each against the watched save; watched
 again from the Lore tab by day, with Motion comfort, and refused in the Nook; and through the root door, chapter 7's first step. S-068a's three: Nell at her
 door (when she is there, walked up to, her reel and the tip of her rod, the Nook and back, an older session); her lines, her portrait, the chapter's

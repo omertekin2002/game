@@ -10,7 +10,7 @@ import { Boss } from './bosses.js';
 import { Pickup } from './entities.js';
 import { toonMat, sharedOutline, meshWithOutline } from './toon.js';
 import { seedBuilt, heartContainerBuilt } from './models.js';
-import { rand, pick, len2, LAYER, setLayer } from './util.js';
+import { rand, pick, len2, LAYER, setLayer, angDiff, yawOf } from './util.js';
 import { EV } from './events.js';
 import { thornCut } from './gates.js';
 import { portalState, doorPortal, doorSeen } from './portals.js';
@@ -23,7 +23,10 @@ import { afterTalk, introLines, pick as pickDialogue, textOf } from './dialogue.
 import { t as text } from './text/index.js';
 import { combat as TC, actors as TA } from './tune.js';
 
-const _v = new THREE.Vector3(), _a = new THREE.Vector3();
+const _v = new THREE.Vector3(), _a = new THREE.Vector3(), D2R = Math.PI / 180;
+/** degrees: how far round the pedestal from her front, and how far a turn, the look still goes up to Wenna's face (S-065); how
+ *  much of the player's own turning it takes along before it is his */
+const WENNA_LOOK = { cone: 60, give: 15 };
 
 export const InteractMixin = {
   gameplayInput(input) {
@@ -519,12 +522,13 @@ export const InteractMixin = {
   },
   /** Talk at the pedestal once Wenna is awake (S-065, js/content/wenna.js): her line for where the story stands, in her frame.
    *  The first Talk of a game night opens with the night line (which night, and her last line: runtime only, js/wenna-mod.js
-   *  forgets both with the session). What the Talk changes is saved after the last box, as a villager's is. The look goes up
-   *  to her face, over the seeds, and comes back down to the pedestal after, unless the player has looked elsewhere */
+   *  forgets both with the session). What the Talk changes is saved after the last box, as a villager's is. Where her face is
+   *  in sight (wennaFace) the look goes up to it, over the seeds, and comes back down to the pedestal after, unless the player
+   *  has turned WENNA_LOOK.give from it meanwhile; elsewhere it stays on the pedestal */
   talkWenna() {
     const S = this.S, pick = wennaPick(S, this.wennaLast), night = wennaNight(S, this.talkCtx().hour);
-    const view = this.view, P = this.world.pedestal, face = this.settings.get('dialogueLookAt') !== false && this.sceneAnchor(null, 'w:greatTree.face', _v);
-    if (face) view.faceTo(face.x, face.y, face.z, { dur: 0.6, hold: Infinity });
+    const view = this.view, P = this.world.pedestal, face = this.wennaFace(_v);
+    if (face) view.faceTo(face.x, face.y, face.z, { dur: 0.6, hold: Infinity, give: WENNA_LOOK.give * D2R });
     const up = view.assist;
     const lines = [text(wennaText(pick.line))];
     if (night !== null && night !== this.wennaNight) lines.unshift(text('home.wenna.night'));
@@ -536,8 +540,17 @@ export const InteractMixin = {
         this.wennaLast = pick.line;
         wennaTold(S, pick.line);
         this.save(true);
-        if (face && view.assist === up) view.faceTo(P.x, P.y + P.top, P.z, { dur: 0.4 });
+        if (face && view.assist === up) view.faceTo(P.x, P.y + P.top, P.z, { dur: 0.4, give: Infinity });
       },
     });
+  },
+  /** Wenna's face, when the look may go up to it from where Pip stands → out, or null. It looks out over the pedestal: from
+   *  beside or behind that there is only bark to see, a long turn away. Motion comfort and "Look at whoever is talking" off
+   *  leave the look alone */
+  wennaFace(out) {
+    const s = this.settings, P = this.world.pedestal, T = this.world.greatTree, p = this.player.pos;
+    if (s.get('dialogueLookAt') === false || s.get('reduceMotion') || !T || !this.sceneAnchor(null, 'w:greatTree.face', out)) return null;
+    const from = (a, b) => Math.abs(angDiff(a, b)) <= WENNA_LOOK.cone * D2R;
+    return from(yawOf(P.x - T.x, P.z - T.z), yawOf(p.x - P.x, p.z - P.z)) && from(this.view.yaw, yawOf(out.x - p.x, out.z - p.z)) ? out : null;
   },
 };

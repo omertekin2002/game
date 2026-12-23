@@ -12,8 +12,11 @@
 //                     carried Starseed is still placed; the night line once a night
 //   her voice around it  the glow and her music at -6 dB while her box is open, the region's back at once; through a whole scene;
 //                     nothing of it left by a skip, a new session or the title
+//   the look             up to her face from the front of the pedestal in both cameras, and back; not from beside or behind, with motion comfort
+//                     or its setting off; a twitch of the mouse goes with it, a real turn ends it
 //   the hum              within 12 m, every 9 s, with the sockets lighting up; never asleep, far away or in a talk
-//   Ask the Tree, Lore   her frame, leaf and opening line; her music until the journal closes; "Wenna said" in number order
+//   Ask the Tree, Lore   her frame, leaf and opening line; her music until the journal closes; her corner's painting, also far from the pedestal;
+//                     "Wenna said" in number order
 //   S-066, I.6 "Wenna Wakes" (js/story-home.js, js/content/scenes/home.js, js/cutscenes.js, js/scene-fx.js):
 //   when it starts       the first dusk after the bloom, in the village; at once on Continue at dusk or at night, on entering the village from
 //                     elsewhere; not by day, not on the evening of the bloom itself; an enemy kept out at the village's edge does not hold it up
@@ -29,12 +32,13 @@
 //   the village          the six on the Lantern, and the parade's own words after it
 //   S-068b, Nell's Jetty, Mayor Ribbit's speech and the sea chart: js/debug/tests/wenna-jetty.js
 // `wenna-layout`: her frame at this viewport (CI runs it on a portrait phone with no art too): the HUD audit, 4.5:1 for the line and
-// the name, the ornament on screen, no glint with motion comfort
+// the name, the ornament on screen, her two paintings in their places (with no art: the gradient, no corner), no glint with motion comfort
 import * as THREE from 'three';
 import { Assets } from '../../assets.js';
 import { KIND as SKY_KIND } from '../../sky.js';
 import { SKY_HOME } from '../../sky-home.js';
 import { store } from '../../core.js';
+import { MOUSE_K } from '../../view/view.js';
 import { DOOR_LINES, SAVE_KEY } from '../../data.js';
 import { WENNA_STAGES, wennaSeen, wennaText } from '../../content/wenna.js';
 import { HUM } from '../../wenna-mod.js';
@@ -129,6 +133,18 @@ async function hearing(t, fn) {
   const A = t.G.audio, sfx = A.sfx, heard = [];
   A.sfx = function (n, o) { heard.push(n); return sfx.call(this, n, o); };
   try { await fn(heard); } finally { A.sfx = sfx; }
+}
+/** as in a session that has not met Wenna yet: neither of her paintings fetched (one still on its way lands first, or it would pass for a new one) */
+async function forgetArt(t) {
+  const { ui } = t, V = [['ui_wenna_glow', '--wglow'], ['ui_frame_wenna_corner', '--wcorner']];
+  for (let i = 0; ui.wennaArtOn && i < 400 && V.some(([k, v]) => Assets.url('ui', k) && !ui.root.style.getPropertyValue(v)); i++) await t.wait(25);
+  ui.wennaArtOn = false; for (const [, v] of V) ui.root.style.removeProperty(v);
+}
+/** element e (its `pseudo`) shows painting `key` once it has landed; with no art, what stands in for it: a gradient, or nothing */
+async function painting(t, e, pseudo, key, what) {
+  const url = Assets.url('ui', key), bg = () => getComputedStyle(e, pseudo).backgroundImage;
+  for (let i = 0; url && i < 400 && !bg().includes(key); i++) await t.wait(25);
+  return t.ok(url ? bg().includes(key + '.webp') : key === 'ui_wenna_glow' ? bg().startsWith('radial-gradient') : bg() === 'none', what + (url ? ': its painting' : ': no art'), bg());
 }
 const track = (t) => t.G.audio.track();
 const lit = (t) => t.ui.wennaGlow.classList.contains('lit');
@@ -390,6 +406,59 @@ export default function register(suite) {
       await bloomed(t, false);
       D.freezeTime(false);
     }],
+    ['the look goes up to her face where she can be seen, in both cameras, and always comes back: not from behind the pedestal, not with motion comfort or the setting off; a twitch of the mouse does not hold it up there (S-065)', async (t) => {
+      const { game, D, view, settings } = t, P = game.world.pedestal, D2R = Math.PI / 180, face = game.sceneAnchor(null, 'w:greatTree.face', new THREE.Vector3());
+      const PROMPT = 'Talk · the Great Tree', label = () => (game.target ? game.target.label : null), turnOf = (a, b) => Math.hypot(wrap(a[0] - b[0]), a[1] - b[1]) / D2R, now = () => [view.yaw, view.pitch];
+      const keep = { mode: view.mode, reduceMotion: settings.get('reduceMotion'), dialogueLookAt: settings.get('dialogueLookAt') };
+      /** Pip 2.1 m from the pedestal, deg round it from her front, looking at it (the camera turned `by` further) → the prompt is there */
+      const stand = (deg, by = 0) => { const a = deg * D2R, x = Math.sin(a) * 2.1, z = Math.cos(a) * 2.1; D.teleport(P.x + x, P.z + z, Math.atan2(-x, -z) + by * D2R, -0.05); if (by) t.pl.turnTo(Math.atan2(-x, -z)); t.frames(3); return label() === PROMPT; };
+      /** the box opened and n frames of it → degrees the look went in all, and how far it is from where it was */
+      const open = (n = 42) => { const from = now(); let went = 0, was = from; t.press('interact'); for (let i = 0; i < n; i++) { t.frames(1); went += turnOf(now(), was); was = now(); } return { went: Math.round(went), up: view.pitch }; };
+      const close = (n = 30) => { t.dlgDone(); t.frames(n); return label() === PROMPT; };
+      const seen = () => { const q = view.worldToScreen(face, {}); return q.onScreen && Math.abs(q.ndcX) < 0.6 && q.ndcY > -0.3 && q.ndcY < 0.8 ? true : [q.ndcX, q.ndcY, q.behind]; };
+      try {
+        await bloomed(t);
+        settings.set('reduceMotion', false); settings.set('dialogueLookAt', true);
+        const rows = [];
+        for (const mode of ['fp', 'tp']) {
+          D.setView(mode, { instant: true });
+          for (const deg of [0, 55, -55, 75, -90, 135, 180]) {
+            const front = Math.abs(deg) < 60, what = `${mode}, ${deg}° round from her front`;
+            if (!t.ok(stand(deg), what + ': the prompt', label())) continue;
+            const r = open(); rows.push([mode, deg, r.went, +r.up.toFixed(2)]);
+            if (front) { t.ok(r.up > 0.45, what + ': up to her face', r); t.eq(JSON.stringify(seen()), 'true', what + ': which is in the picture'); t.ok(r.went < 75, what + ': no long turn', r); }
+            else t.ok(r.up < 0.2 && r.went < 15, what + ': the look stays on the pedestal', r);
+            t.ok(close(), what + ': ready for another Talk', [label(), now()]);
+          }
+        }
+        t.note('sides', rows);
+        // third person takes a thing before Pip's nose, wherever the camera looks: no half turn for that either, nor, with Pip behind
+        // the pedestal and the camera on the tree already, a look up at her bark
+        for (const [deg, by] of [[0, 150], [180, 180]]) {
+          const what = `tp, ${deg}° round, the camera ${by}° off Pip's own look`;
+          if (t.ok(stand(deg, by), what + ': the prompt', label())) { const r = open(); t.ok(r.went < 15, what + ': it stays', r); close(); }
+        }
+        D.setView('fp', { instant: true });
+        for (const [key, v] of [['reduceMotion', true], ['dialogueLookAt', false]]) {
+          settings.set(key, v);
+          stand(0); const r = open(); t.ok(r.up < 0.2 && r.went < 15, `${key} ${v}: the look stays down`, r); t.ok(close(), 'and she can be asked again');
+          settings.set(key, !v);
+        }
+        // a hand on the mouse: at any moment of the Talk, a few counts or a lazy 12°, and the look still comes back
+        for (const n of [3, 95]) for (const at of ['going up', 'as she speaks', 'coming down']) {
+          stand(0); open(at === 'going up' ? 12 : 42);
+          if (at === 'coming down') { t.dlgDone(); t.frames(6); }
+          const y = view.yaw; D.lookDelta(n, 0); t.frames(1);
+          if (at !== 'coming down') { t.near(wrap(y - view.yaw), n * MOUSE_K * settings.get('sens'), 0.003, `${n} counts ${at}: the look goes with the hand`); t.frames(42); t.ok(view.pitch > 0.45, `${n} counts ${at}: still up at her`, view.pitch); }
+          t.ok(close(), `${n} counts ${at}: back on the pedestal`, [label(), now()]);
+        }
+        // one that has really turned away keeps his look, at any moment too; and a flick to walk off as it comes down does not leave him staring up
+        stand(0); open(12); D.lookDelta(-700, 0); t.frames(2); let own = now(); t.frames(30); t.dlgDone(); t.frames(30);
+        t.ok(turnOf(now(), own) < 0.1, 'turned away on the way up: the look stays his', [own, now()]);
+        stand(0); open(); t.dlgDone(); t.frames(6); own = view.yaw; D.lookDelta(700, 0); t.frames(30);
+        t.ok(Math.abs(wrap(view.yaw - own)) > 1 && Math.abs(view.pitch) < 0.2, 'turned away as it comes down: his turn, and the look level', [own, now()]);
+      } finally { t.dlgDone(); for (const k of ['reduceMotion', 'dialogueLookAt']) settings.set(k, keep[k]); D.setView(keep.mode, { instant: true }); D.freezeTime(false); t.frames(1); }
+    }],
     ['her hum: two low notes every 9 s within 12 m, the pedestal\'s sockets lighting up with it; not asleep, far off, or in a talk (S-065)', async (t) => {
       const { game, D } = t, sock = game.modules.find((m) => m && m.name === 'wp9-world').sockets;
       await bloomed(t, false);
@@ -446,6 +515,10 @@ export default function register(suite) {
         t.ok(track(t) === 'wenna' && !lit(t) && Math.abs(t.G.audio.info().duck - 0.5) < 1e-6, 'and her music, soft', [track(t), lit(t), t.G.audio.info().duck]);
         ui.closeMenu(true); t.frames(2);
         t.ok(track(t) === 'ending' && t.G.audio.info().duck === 1, 'the journal closed: the region\'s', [track(t), t.G.audio.info().duck]);
+        // asked far from the pedestal, where nothing has fetched her paintings yet: her card has its golden leaves all the same
+        forgetAsked(); D.teleport(0, 30, 0, 0); t.frames(3); await forgetArt(t);
+        t.ok(ask() && !D.wenna().box, 'asked from the meadow'); await painting(t, card(), '::after', 'ui_frame_wenna_corner', 'the card\'s corner');
+        ui.closeMenu(true); t.frames(2);
         // Lore: nothing before a line is heard, then the list in number order
         const lore = () => { ui.openJournal('lore', 'play'); t.frames(2); const J = ui.journal, rows = J.rows.map((r, i) => ({ ...r, i })).filter((r) => r.sec === 'wenna'); return rows; };
         t.eq(lore().length, 0, 'no line heard: no list'); ui.closeMenu(true); t.frames(1);
@@ -737,7 +810,9 @@ export default function register(suite) {
       const calm = t.settings.get('reduceMotion');
       try {
         await bloomed(t);
-        atPedestal(t); t.press('interact'); await shown(); check('at the pedestal'); t.dlgDone();
+        await forgetArt(t); atPedestal(t); t.press('interact'); await shown(); check('at the pedestal');
+        await painting(t, ui.dlgEl, '::after', 'ui_frame_wenna_corner', 'the golden leaves on the corner'); await painting(t, ui.wennaGlow, null, 'ui_wenna_glow', 'the glow round the screen');
+        t.dlgDone();
         ui.say([text(wennaText(longest))], { frame: 'wenna', name: text('home.wenna.tree') }); t.frames(400); await shown(); check('her longest line');
         t.settings.set('reduceMotion', false); await shown();
         t.eq(getComputedStyle(ui.dlgEl, '::before').animationName, 'wglint', 'a glint along the border');
