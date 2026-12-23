@@ -238,8 +238,9 @@ save fixture), `realm`, `spawn`, `steps`, `expect`). The runner loads the start 
 `expect` with the saved end state; a mismatch prints one line per field. A passing run writes its end save to
 `test-results/chapters/<id>-end.json`; committed as `tests/fixtures/chapters/<id>-end.json`, `bun test`
 (`tests/chapters.test.js`) checks it equals the next chapter's start (`ORDER.json` order) on flags, items, quests, seeds,
-collect and realm. Today only the `sandbox` chapter exists (what it plays, a realm swap and the walk-in portal home, is the `realm` in-page
-suite's too), so CI runs no chapter; `node tests/chapter.mjs sandbox` runs it by hand.
+collect and realm. Today there are the `sandbox` chapter (what it plays, a realm swap and the walk-in portal home, is the `realm` in-page
+suite's too) and `ch7`, chapter 7 as far as it is built: the root door, the stair, the Lantern's chest, Nell (the `dungeons` and `wenna` suites play
+the same). CI runs neither; `node tests/chapter.mjs ch7` does.
 
 `test:inpage` runs the in-page tests described in the next section, which also run by hand from the browser console.
 
@@ -283,7 +284,8 @@ species back).
 `G.debug.realm('sandbox', 'cottage')`. `G.debug.flags.set('wennaAwake', true)` shows the root door on the Great
 Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it) and wakes her: Talk at the pedestal, Ask the Tree in her
 voice, her hum near by (`G.debug.wenna()` reads the state; `lanternGot` and `ch8` move her lines on). To see her wake (I.6), stand in the village on a bloomed
-save and `G.debug.setTime(17.3)`: the first dusk comes a moment later (`G.debug.scene.skip()` skips it, the Lore tab plays it again); `G.debug.realm('nook')` goes straight into Pip's Nook;
+save and `G.debug.setTime(17.3)`: the first dusk comes a moment later (`G.debug.scene.skip()` skips it, the Lore tab plays it again). `G.debug.flags.set('nellHome', true)` brings Nell to her door
+(`G.debug.standAt('nell')`; `G.debug.give('lantern')` and `G.debug.quest.set('mq-ch7', 1)` give her something to look at); `G.debug.realm('nook')` goes straight into Pip's Nook;
 `G.debug.flags.set('lanternGot', true)` opens the Keepsake Hollow beside it, and the open stair (or
 `G.debug.realm('under_roots')`, `?debug=1&realm=under_roots`) leads into the first dungeon, rooms 1-5 so far.
 

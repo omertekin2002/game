@@ -182,7 +182,7 @@ async function prepare(t, o = {}) {
   game.npcs.forEach((n, i) => {
     const sp = game.world.npcSpots[n.id];
     n.pos.set(n.home.x, game.world.ground(n.home.x, n.home.z), n.home.z); n.prev.copy(n.pos);
-    n.facing = n.prevFacing = sp && sp.rot != null ? sp.rot : 0;
+    n.facing = n.prevFacing = sp && sp.rot != null ? sp.rot : n.def.spot ? n.homeRot : 0;
     n.state = 'idle'; n.st = 2; n.talking = false; n.hop = n.hopV = 0; n.ph = i * 1.3;
     n.follow = false; n.homing = false; n.stuckT = 0;   // out of Ribbit's parade follow mode
   });

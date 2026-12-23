@@ -6,8 +6,13 @@
 // instalments (S-008, js/data.js INSTALMENTS) are prepend entries in the COUNT band (60-69): before the bloom the first
 // unheard one whose seed count holds, after it the first unheard one, with the post-bloom wording for the third. Their
 // `when` carries the inst:N flag, because saves from S-008 hold only inst:N, not seen:<entry id>.
+// Nell Pelliwick (js/content/folk.js) and the villagers' words on each beat of Act II (reactions) are S-068a's.
+import quests from '../quests/home.js';
 const S = (k) => 'home.npc.shellby.' + k, R = (k) => 'home.npc.ribbit.' + k, M = (k) => 'home.npc.miso.' + k;
 const C = (k) => 'home.npc.clover.' + k, H = (k) => 'home.npc.hoot.' + k, D = (k) => 'home.npc.digby.' + k;
+const N = (k) => 'home.npc.nell.' + k;
+/** quest `id` has come to its step `step`, or past it: by the step's name, so steps put in before it later do not move the line */
+const atStep = (id, step) => `quest:${id}>=${quests.find((q) => q.id === id).steps.findIndex((s) => s.id === step)}`;
 const RIBBIT_HINT = 'home.errand.ribbit.hint', CLOVER_HINT = 'home.errand.clover.hint';
 /** Digby's four heart chests (js/world.js, S.chests) */
 const HEARTS = ['hc_meadow', 'hc_shores', 'hc_peaks', 'hc_woods'];
@@ -124,6 +129,20 @@ export default [
     ],
   },
 
+  // ---- Nell Pelliwick (S-068a). Her first Talk, whichever it is, is where Pip has met her
+  ...[
+    // chapter 7's step `nell`: said once, and that is the step
+    { id: 'home.nell.lantern', once: true, when: [atStep('mq-ch7', 'nell'), 'item:lantern'], priority: 80, lines: [N('lantern.1'), N('lantern.2')] },
+    // what she waits for, until the jetty stands (S-068b)
+    { id: 'home.nell.jetty', when: ['flag:seen:home.nell.lantern', '!flag:jettyOpen'], priority: 21, lines: [N('lantern.2')] },
+    { id: 'home.nell.home', when: ['flag:nellHome', '!item:lantern'], priority: 20, lines: [N('home.1'), N('home.2')] },
+    // with the Lantern in hand, before the Great Tree has sent him to her
+    { id: 'home.nell.back', when: null, priority: 10, lines: [N('home.1')] },
+  ].map((e) => ({ npc: 'nell', set: ['set:met:nell'], ...e })),
+
+  // ---- Act II, beat by beat (story.md #act-II-reactions): a villager's top line from its beat until the next
+  ...reactions('ch7', ['flag:lanternGot', '!flag:ch8']),
+
   // ---- the villagers' Act I memory lines (story.md #memory-lines, S-012): MEMORY-band prepends, one box before the
   // lines, said once and marked in mem:<npc>:1. Act I is !wennaAwake, and a line is offered only once a guardian is
   // beaten. A COUNT-band prepend (Shellby's instalments, Hoot's star) wins the Talk and the memory line waits
@@ -136,6 +155,16 @@ export default [
     ['digby', ['secrets>=1', 'boss:peaks']],
   ].map(([npc, facts]) => memoryEntry(npc, facts)),
 ];
+
+/** the six villagers' lines on a beat (home.npc.<id>.<beat>), while `when` holds: priority 50, over their everyday lines. Mayor Ribbit's parade
+ *  and Clover's shells start and end with a Talk, so until such an errand is done its own lines still have to be said: there the beat's line is
+ *  one box before them, once */
+function reactions(beat, when) {
+  return ['shellby', 'ribbit', 'miso', 'clover', 'hoot', 'digby'].flatMap((npc) => {
+    const e = { id: `home.${npc}.${beat}`, npc, when, priority: 50, lines: [`home.npc.${npc}.${beat}`] }, errand = npc === 'ribbit' || npc === 'clover';
+    return errand ? [{ ...e, when: [...when, `errand:${npc}=2`] }, { ...e, id: e.id + '.first', when: [...when, `!errand:${npc}=2`], prepend: true, once: true }] : [e];
+  });
+}
 
 /** a villager's Act I memory line: one row per fact in S-012's order, then the default row. Each row's `when` also says
  *  no earlier fact holds, so exactly one row is said (the first fact that holds, as MEMORY_LINES picks) */

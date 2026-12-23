@@ -116,6 +116,20 @@ export default {
   'home.npc.digby.mem.1.2': 'Frostbun sat on my roof again. Said you hop well. High praise, from a bun.',
   'home.npc.digby.mem.1.3': 'You walk like somebody with somewhere to be. I can hear it. Good for you.',
 
+  // ---- Nell Pelliwick (S-068a; story.md #ch7): home again, and the Lantern shown to her
+  'home.npc.nell.home.1': 'Pelliwick. Out past the reef longer than I meant. Pinch kept his lamp burning the whole time, bless his shell.',
+  'home.npc.nell.home.2': 'The Dandelion\'s sound. Her lamp\'s not. Nobody sails the Wide Blue at night without a lamp, and the nights are getting darker out there.',
+  'home.npc.nell.lantern.1': 'Now that\'s a lamp. Clip it on the mast and we\'ll see the reef from a mile off.',
+  'home.npc.nell.lantern.2': 'I\'ll need a jetty, mind. The old one washed out before you were born. Ribbit\'s been \'about to build it\' for years.',
+
+  // ---- the village on the Glowbud Lantern (S-068a; story.md #act-II-reactions, the ch7 column)
+  'home.npc.shellby.ch7': 'A spark of her, in a bud. I saw one of those once. ...A long time ago, dear.',
+  'home.npc.ribbit.ch7': 'A lantern from the Tree herself! I shall have it added to the town crest. We have a town crest now.',
+  'home.npc.miso.ch7': 'That Lantern\'s not for sale, is it? ...Pity. I\'d have given you a fair price~',
+  'home.npc.clover.ch7': 'You went UNDER the Tree? Was it dark? Were there bugs? Was one of them huge? I knew it!',
+  'home.npc.hoot.ch7': 'A glowbud! Notoriously rare. I have written about them extensively. I have never seen one.',
+  'home.npc.digby.ch7': 'A lantern? I\'ll take your word it\'s bright. Smells nice, though. Like her blossom.',
+
   // ---- Pip's Nook (S-056a)
   'home.nook.bed': 'Not sleepy. Too much to do.',
   'home.nook.hollow': 'Shut tight, and so dark behind it. I\'ll come back when I have a light.',   // the Keepsake Hollow's door, until lanternGot

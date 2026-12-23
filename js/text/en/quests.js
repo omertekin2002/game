@@ -27,6 +27,11 @@ export default {
   'qt.mq-ch7.nook.short': 'Under the Roots',
   'ht.mq-ch7.nook.n': 'She said north. Walk round her trunk.',
   'ht.mq-ch7.nook.a': 'The root door is on the far side of the Great Tree from the pedestal. Walk up and press {interact}.',
+  'qt.mq-ch7.nell': 'Show Nell your Lantern.',   // S-068a
+  'qt.mq-ch7.nell.obj': 'Show Nell your Lantern',
+  'qt.mq-ch7.nell.short': 'Nell',
+  'ht.mq-ch7.nell.n': 'Who needed a lamp to sail at night?',
+  'ht.mq-ch7.nell.a': 'Nell Pelliwick stands at her cottage door by day, east of the Tree. Talk to her.',
 
   'qt.errand-clover.title': 'Rainbow shells',
   'qt.errand-clover.find': 'Find the five rainbow shells on the Sunny Shores ({n} of 5).',

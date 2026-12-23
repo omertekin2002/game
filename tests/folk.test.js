@@ -1,0 +1,199 @@
+// Nell Pelliwick and the newcomers after her (S-068a): who stands where and when (js/content/folk.js), the bird rig family and its look records
+// (js/models.js birdDef, js/content/looks.js), what Nell and the village say (js/content/dialogue/home.js) and chapter 7's step `nell`.
+// Where her spot is on the island: tests/world.test.js. Run with `bun test`.
+import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { Box3 } from 'three';
+import { CFG, NPCS } from '../js/data.js';
+import { FOLK, personOf, personSpot } from '../js/content/folk.js';
+import { NPC_LOOKS } from '../js/content/looks.js';
+import { birdDef, instRig, npcDef } from '../js/models.js';
+import { PRI, afterTalk, allDialogue, pick, talkLines } from '../js/dialogue.js';
+import { QUESTS, advance, hudObjective, reopen, start, stepOf } from '../js/quests.js';
+import { parse, test as cond } from '../js/cond.js';
+import { matchFlag } from '../js/content/flags.js';
+import { give } from '../js/items.js';
+import { loadSave } from '../js/save.js';
+import { has } from '../js/text/index.js';
+import { worldAll } from './lib/world-cache.js';
+
+const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+/** act1-bloomed with I.6 behind it and Shellby's instalments heard, these flags set; lantern: Pip owns the Lantern */
+const evening = (flags = {}, lantern = false) => {
+  const S = loadSave(JSON.parse(read('tests/fixtures/saves/act1-bloomed.json')), CFG.seed);
+  Object.assign(S.flags, { bloomDusk: true, nellHome: true, wennaAwake: true, 'scene:i6-wenna-wakes': true, 'inst:1': true, 'inst:2': true, 'inst:3': true }, flags);
+  if (lantern) give(S, 'lantern');
+  return S;
+};
+/** one Talk with `npc` as js/interact.js talkTo has it → the lines said */
+const talk = (S, npc) => { const p = pick(npc, S, { realm: 'home' }); if (!p) return null; const lines = talkLines(npc, S, { realm: 'home' }); afterTalk(p, S); return lines; };
+
+describe('the newcomers', () => {
+  const W = { realm: 'home', npcSpots: { shellby: { x: 1, z: 2 } }, spots: [{ id: 'home:spot-nell-door', x: 3, z: 4, rot: 0.5 }] };
+  test('every row: an id no villager has, a known condition, table and flag, a spot of the island, a face and a look', () => {
+    const ids = [...NPCS, ...FOLK].map((n) => n.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const spots = worldAll(CFG.seed).spots.map((s) => s.id);
+    for (const n of FOLK) {
+      expect({ id: n.id, spot: spots.includes(n.spot), key: n.key, face: read('js/hud/portraits.js').includes(`  ${n.portrait}: [`), look: Object.hasOwn(NPC_LOOKS, n.id), talk: n.talk }).toEqual({ id: n.id, spot: true, key: 'npc_' + n.id, face: true, look: true, talk: 'home' });
+      const c = parse(n.when);
+      expect(c.kind === 'flag' && !!matchFlag(c.key)).toBe(true);
+      expect(allDialogue().some((e) => e.npc === n.id && !e.prepend && e.when === null)).toBe(true);   // she always has something to say
+    }
+  });
+  test('Nell is at her door once she is home, and only at home; the six stand where they always did', () => {
+    const nell = FOLK.find((n) => n.id === 'nell'), at = (w, flags) => personSpot(w, nell, flags && { flags });
+    expect(at(W, { nellHome: true })).toBe(W.spots[0]);
+    for (const [w, flags] of [[W, {}], [W, null], [{ ...W, realm: 'nook' }, { nellHome: true }], [{ ...W, spots: [] }, { nellHome: true }], [{ realm: 'home' }, { nellHome: true }]]) expect(at(w, flags)).toBeNull();
+    expect(personSpot(W, NPCS[0], null)).toBe(W.npcSpots.shellby);
+    expect(personSpot({ realm: 'nook' }, NPCS[0], { flags: {} })).toBeNull();
+    expect([personOf('nell').name, personOf('shellby').name, personOf('nobody')]).toEqual(['Nell Pelliwick', 'Elder Shellby', null]);
+  });
+});
+
+describe('the bird rig', () => {
+  const tris = (def) => def.parts.reduce((n, p) => n + (p.built.geo ? p.built.geo.attributes.position.count / 3 : 0), 0);
+  /** a rig at rest, measured: its box, and the named part's */
+  const size = (def, part) => { const { root, nodes, mats } = instRig(def); root.updateMatrixWorld(true); const b = new Box3().setFromObject(part ? nodes[part] : root, true); return { b, mats, nodes }; };
+  test('Nell and the duck are built from their records, without a GLB: at most 1,800 triangles and six materials, as tall as they say, feet on the ground', () => {
+    for (const [id, parts] of [['nell', ['body', 'head', 'pouch', 'armL', 'armR', 'extra', 'tip']], ['duck', ['body', 'head', 'armL', 'armR']]]) {
+      const def = npcDef(id), { b, mats } = size(def);
+      expect(def.parts.map((p) => p.name)).toEqual(parts);
+      expect({ id, ok: tris(def) <= 1800, tris: tris(def) }).toEqual({ id, ok: true, tris: tris(def) });
+      expect(mats.length).toBeLessThanOrEqual(6);
+      expect(b.max.y).toBeCloseTo(NPC_LOOKS[id].h, 3);
+      expect(Math.abs(b.min.y)).toBeLessThan(0.02);
+      expect(npcDef(id)).toBe(def);   // built once
+    }
+  });
+  test('Nell\'s silhouette (cast.md#nell): a long level bill, a hat brim wider behind than in front, a rod on her back over the left shoulder', () => {
+    const def = npcDef('nell'), { b } = size(def), P = Object.fromEntries(def.parts.map((p) => [p.name, p.built.geo])), pts = (g) => { const a = g.attributes.position; return Array.from({ length: a.count }, (_, i) => [a.getX(i), a.getY(i), a.getZ(i)]); };
+    const head = pts(P.head), bill = head.filter(([, , z]) => z > 0.42);
+    expect(b.max.z).toBeGreaterThan(0.6);                                                     // 0.45 m past her face
+    expect(Math.max(...bill.map((p) => p[1])) - Math.min(...bill.map((p) => p[1]))).toBeLessThan(0.16);   // level, not hanging
+    const brim = head.filter(([, y]) => y > 0.9 && y < 1.3), back = -Math.min(...brim.map((p) => p[2])), front = Math.max(...brim.filter((p) => p[1] > 1.1).map((p) => p[2]));
+    expect(back).toBeGreaterThan(front + 0.12);
+    const tip = pts(P.tip);
+    expect(Math.min(...tip.map((p) => p[0]))).toBeGreaterThan(0.25);
+    expect(Math.max(...tip.map((p) => p[1]))).toBeGreaterThan(1.2);
+    expect(Math.max(...pts(P.extra).map((p) => p[2]))).toBeLessThan(-0.15);
+  });
+  test('it is mirrored: the same body, wings and face on both sides (but the scarf\'s end, her dandelion and the rod)', () => {
+    const { b } = size(npcDef('duck'));
+    expect(b.max.x).toBeCloseTo(-b.min.x, 2);
+    const L = size(npcDef('nell'), 'armL').b, R = size(npcDef('nell'), 'armR').b;
+    expect([L.max.x + R.min.x, L.min.x + R.max.x, L.max.y - R.max.y].every((d) => Math.abs(d) < 5e-3)).toBe(true);
+  });
+  test('the colours are the record\'s: every palette entry of cast.md shows on her', () => {
+    const cast = read('docs/roadmap/bible/cast.md'), entry = cast.slice(cast.indexOf('<a id="nell"></a>'), cast.indexOf('<a id="hazel-thimble"></a>'));
+    for (const [k, c] of Object.entries(NPC_LOOKS.nell.pal)) if (k !== 'rod') expect({ k, inCast: entry.includes('`' + c + '`') }).toEqual({ k, inCast: true });
+  });
+  test('the other users are data only: every beak, with and without a neck, builds inside the budget', () => {
+    const pal = { body: '#8a7a6a', bill: '#e0a040', feet: '#e0a040' };
+    for (const beak of ['pouch', 'flat', 'cone', 'chisel', 'parrot']) for (const more of [{}, { neck: 0.25, tall: 1.2 }, { acc: ['scarf'], pal: { ...pal, scarf: '#c2563f' } }]) {
+      const look = { rig: 'bird', h: 0.8, beak, pal, acc: [], ...more }, def = birdDef(look), { b } = size(def);
+      expect({ beak, tris: tris(def) <= 1800, h: Math.abs(b.max.y - 0.8) < 1e-3, z: b.max.z > 0.14 }).toEqual({ beak, tris: true, h: true, z: true });
+      for (const p of def.parts) expect(p.built.geo.attributes.position.array.every(Number.isFinite) && p.built.geo.attributes.normal.array.every(Number.isFinite)).toBe(true);
+    }
+  });
+});
+
+describe('Nell\'s lines', () => {
+  const HOME = ['Pelliwick. Out past the reef longer than I meant. Pinch kept his lamp burning the whole time, bless his shell.', 'The Dandelion\'s sound. Her lamp\'s not. Nobody sails the Wide Blue at night without a lamp, and the nights are getting darker out there.'];
+  const LAMP = ['Now that\'s a lamp. Clip it on the mast and we\'ll see the reef from a mile off.', 'I\'ll need a jetty, mind. The old one washed out before you were born. Ribbit\'s been \'about to build it\' for years.'];
+  const NELL = QUESTS['mq-ch7'].steps.findIndex((s) => s.id === 'nell');
+  test('before the Lantern: how she came home, and what the boat lacks; the first Talk is where Pip met her', () => {
+    const S = evening();
+    expect(S.flags['met:nell']).toBeUndefined();
+    expect([talk(S, 'nell'), talk(S, 'nell')]).toEqual([HOME, HOME]);
+    expect(S.flags['met:nell']).toBe(true);
+  });
+  test('the Lantern shown at the chapter\'s step: her two lines once, then what she waits for until the jetty stands', () => {
+    const S = evening({}, true);
+    S.quests['mq-ch7'] = NELL;
+    expect(talk(S, 'nell')).toEqual(LAMP);
+    expect([S.flags['seen:home.nell.lantern'], S.flags['met:nell']]).toEqual([true, true]);
+    expect([talk(S, 'nell'), talk(S, 'nell')]).toEqual([[LAMP[1]], [LAMP[1]]]);
+    S.flags.jettyOpen = true;
+    expect(talk(S, 'nell')).toEqual([HOME[0]]);   // (S-068b has her line from here on)
+  });
+  test('with the Lantern before the step, she does not say the chapter\'s lines, nor that she has no lamp', () => {
+    const S = evening({}, true);
+    for (let i = 0; i < NELL; i++) { S.quests['mq-ch7'] = i; expect(talk(S, 'nell')).toEqual([HOME[0]]); }
+    expect(S.flags['seen:home.nell.lantern']).toBeUndefined();
+  });
+  test('the condition names the step, wherever it stands in the quest (S-067 puts three before it)', () => {
+    const e = allDialogue().find((x) => x.id === 'home.nell.lantern');
+    expect(parse(e.when[0])).toMatchObject({ kind: 'quest', id: 'mq-ch7', op: '>=', n: NELL });
+    expect([e.priority, e.once, NELL > 0]).toEqual([PRI.MAIN, true, true]);
+  });
+});
+
+describe('chapter 7, step nell', () => {
+  const NELL = QUESTS['mq-ch7'].steps.findIndex((s) => s.id === 'nell');
+  test('one Talk with the Lantern does it, on TALK_END; without the Lantern it waits', () => {
+    const S = evening();
+    S.quests['mq-ch7'] = NELL;
+    talk(S, 'nell');
+    expect(advance(S, { type: 'TALK_END' })).toEqual([]);
+    give(S, 'lantern');
+    talk(S, 'nell');
+    expect(advance(S, { type: 'SAVE' })).toEqual([]);
+    expect(advance(S, { type: 'TALK_END' })[0]).toMatchObject({ id: 'mq-ch7', step: NELL + 1 < QUESTS['mq-ch7'].steps.length ? NELL + 1 : 'done' });
+  });
+  test('a save that finished the chapter as S-067 has it goes on at Nell', () => {
+    const S = evening({ lanternGot: true, rolloCalm: true, 'scene:ch7-wenna-bottom': true }, true);
+    S.visited = { ...S.visited, 'nook:n1': true };
+    S.quests['mq-ch7'] = 'done';
+    expect(reopen(S)).toEqual(['mq-ch7']);
+    expect(stepOf(S, 'mq-ch7')).toBe(NELL);
+    expect(hudObjective(S, 'home', { npcs: [{ id: 'nell', pos: { x: 11, y: 2, z: -10 } }] })).toEqual({ id: 'quest-mq-ch7', quest: 'mq-ch7', text: 'Show Nell your Lantern', short: 'Nell', x: 11, z: -10 });
+    // and once she has seen it, the chapter is not opened again for her
+    S.flags['seen:home.nell.lantern'] = true; S.quests['mq-ch7'] = 'done';
+    expect(reopen(S).length ? stepOf(S, 'mq-ch7') : NELL + 1).toBeGreaterThan(NELL);
+  });
+});
+
+describe('the village on the Lantern', () => {
+  /** story.md#act-II-reactions: { villager's name: his ch7 line } */
+  const story = () => {
+    const s = read('docs/roadmap/bible/story.md'), at = s.indexOf('### Act II reactions'), rows = s.slice(at, s.indexOf('**Granny Wick**', at)).split('\n').filter((l) => /^\| [A-Z]/.test(l)).map((l) => l.split('|').map((c) => c.trim()));
+    expect(rows[0].slice(1, 3)).toEqual(['Who', 'ch7']);
+    return Object.fromEntries(rows.slice(1).map((r) => [r[1], r[2]]));
+  };
+  test('each of the six says story.md\'s line once the Lantern is Pip\'s and until chapter 8 is done, word for word', () => {
+    const lines = story();
+    for (const n of NPCS) {
+      const S = evening({ lanternGot: true }, true);
+      expect({ id: n.id, first: talk(S, n.id)[0] }).toEqual({ id: n.id, first: lines[n.name] });
+      expect(talkLines(n.id, evening({}, true), {})).not.toContain(lines[n.name]);
+      expect(talkLines(n.id, evening({ lanternGot: true, ch8: true }, true), {})).not.toContain(lines[n.name]);
+    }
+  });
+  test('it is their whole Talk, every time, but where the parade or the shells still wait for a Talk: there it comes first, once', () => {
+    const lines = story(), who = Object.fromEntries(NPCS.map((n) => [n.id, lines[n.name]]));
+    for (const id of ['shellby', 'miso', 'hoot', 'digby']) { const S = evening({ lanternGot: true }); expect([talk(S, id), talk(S, id)]).toEqual([[who[id]], [who[id]]]); }
+    for (const id of ['ribbit', 'clover']) {
+      for (const state of [0, 1]) {
+        const S = evening({ lanternGot: true }), old = talkLines(id, Object.assign(evening(), { errands: { ...S.errands, [id]: state } }), {});
+        S.errands = { ...S.errands, [id]: state };
+        expect(old.length).toBeGreaterThan(1);
+        expect(talk(S, id)).toEqual([who[id], ...old]);
+        expect(talk(S, id)).toEqual(old);
+      }
+      const S = evening({ lanternGot: true }); S.errands = { ...S.errands, [id]: 2 };
+      expect([talk(S, id), talk(S, id)]).toEqual([[who[id]], [who[id]]]);
+    }
+  });
+  test('an instalment Shellby has not told yet still comes before it', () => {
+    const S = evening({ lanternGot: true });
+    for (const k of [1, 2, 3]) delete S.flags['inst:' + k];
+    const said = talk(S, 'shellby');
+    expect(said).toHaveLength(2);
+    expect(said[1]).toBe(story()['Elder Shellby']);
+  });
+  test('every text id it names is there, and the conditions read known flags', () => {
+    for (const e of allDialogue().filter((x) => /\.ch7(\.first)?$/.test(x.id))) { expect(e.lines.every(has)).toBe(true); expect(cond(evening({ lanternGot: true }), e.when[0], {})).toBe(true); expect(e.priority).toBe(50); }
+    expect(allDialogue().filter((x) => /\.ch7(\.first)?$/.test(x.id))).toHaveLength(8);
+  });
+});

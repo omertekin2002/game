@@ -2375,3 +2375,6 @@ file without touching anything else.
     `ambCreak` for atlas-home's soft creaks. The music stays the shared `nook` track.
 32. **Room beds** (2026-12-23, S-059): a region whose `ambient` names a bed plays it. Before, the game asked for a bed of the
     region's own id, so `nook` and `nook_room` were never heard.
+38. **Nell's portrait** (2026-12-23, S-068a) lies with the others in `assets/ui/portraits/portrait_<id>.webp` (S-062) and not in `assets/portraits/`. Her painted
+    ground fades to white, so the white is taken out round the disc only, and the picture is set in a 24 px margin: her head is then the size of the others'.
+    The disc that stands in for it is her scarf's red, since her first colour is the box's own cream.

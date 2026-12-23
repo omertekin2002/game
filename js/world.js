@@ -73,6 +73,7 @@ export class World {
     this.rootDoor = null; // the door in the Great Tree's roots (placeRootDoor, a post-pass, S-056a)
     this.portals = [];    // every pass's portal records, assembled at the end of generate() (S-026)
     this.courses = [];    // the activity courses and their boards (placeCourses, a post-pass, S-158a)
+    this.spots = [];      // where the villagers who move in later stand (placeSpots, a post-pass, S-068a)
     this.carved = 0;
     this.terrainV = 0;    // bumped by every terrain edit that goes through computeSlope (walkMask keys on it)
     // WP9 foundation shadow (scatter()): what the foundation had and WP9 does not (ghost solids and colliders, reservations
@@ -129,7 +130,7 @@ export class World {
   /** o.shells = false skips the rainbow-shell post-pass, o.lanterns = false the parade-lantern one, o.secrets = false
    *  the landmark-keepsake one, o.reasons = false the Catchers' reasons, o.thorns = false the thornvine rings and
    *  o.portals = false the home portals, o.placeRootDoor = false the Great Tree's root door, o.courses = false the activity
-   *  courses (tests compare the island with and without them); o.postPasses = false skips every post-pass. The post-passes share one
+   *  courses, o.spots = false the newcomers' spots (tests compare the island with and without them); o.postPasses = false skips every post-pass. The post-passes share one
    *  walk grid and BFS (postReach, S-016). The generation-only arrays (RW, pathH, flatF, trailD, D) are dropped at the
    *  end: nothing reads them after generate() */
   generate(o = {}) {
@@ -176,6 +177,7 @@ export class World {
       if (o.portals !== false) { this.placePortals(); lap('portals'); }
       if (o.placeRootDoor !== false) { this.placeRootDoor(); lap('rootDoor'); }
       if (o.courses !== false) { this.placeCourses(); lap('courses'); }
+      if (o.spots !== false) { this.placeSpots(); lap('spots'); }
     }
     // W.portals: every pass's portal records in pass-table order (atlas-home.md #passes rule 8)
     this.portals = [...this.portalAnchors, ...(this.rootDoor ? [this.rootDoor.portal] : [])];
@@ -2206,6 +2208,25 @@ export class World {
     };
     const p = this.postNear(R, Math.sin(b) * 15.5, -Math.cos(b) * 15.5, 0, 2, clear);
     if (p) out.push({ id: 'home:sled-board', kind: 'sledboard', x: p.x, y: r3(this.hAt(p.x, p.z)), z: p.z, rot: +Math.atan2(-p.x, -p.z).toFixed(4), solid: { r: 0.5, h: 1.2 } });
+  }
+
+  /** where the villagers who move in after the bloom stand outdoors (S-068a; docs/roadmap/bible/atlas-home.md #spots, pass row 6): W.spots =
+   *  [{ id, x, y, z, rot }], append-only (js/content/folk.js names them). `home:spot-nell-door`: near(2 m out from the second cottage's door on the
+   *  side it faces, 0, 3), facing the plaza. ok(): the default rule (postOk: 2.5 m from the door's own prompt, so a good metre from where the door
+   *  lets Pip out), ≥ 3 m from every NPC spot and other spot, off the z = 9 test line, ≥ 2 m from every earlier pass's item (the sled's posts and
+   *  board too). A post-pass like placeReasons: its own RNG stream, nothing added to the world's lists, W.walk / W.reach put back. It runs last:
+   *  the shipped passes never see it. Reach: the walk grid with the earlier passes' solids stamped in */
+  placeSpots() {
+    const R = new RNG(this.seed * 83 + 29), reach = this.postWalkWith(this.postSolids(['reasons', 'thorns', 'courses']));
+    const out = [], earlier = [this.shells, this.lanterns, this.secrets, this.reasons, this.thorns, this.courses, this.courses.map((c) => c.finish)].flatMap((l) => l || []).filter((q) => q && q.x != null);
+    const ok = (x, z) => this.postOk(x, z, reach) && !(Math.abs(z - 9) < 1.2 && Math.abs(x) < 14) && !this.npcSome((q) => len2(q.x - x, q.z - z) < 3)
+      && !out.some((q) => len2(q.x - x, q.z - z) < 3) && !earlier.some((q) => len2(q.x - x, q.z - z) < 2);
+    const door = this.interact.filter((it) => it.kind === 'door')[1], house = this.houses[1];
+    if (door && house) {
+      const p = this.postNear(R, door.x + Math.sin(house.rot) * 2, door.z + Math.cos(house.rot) * 2, 0, 3, ok);
+      if (p) out.push({ id: 'home:spot-nell-door', x: p.x, y: +this.hAt(p.x, p.z).toFixed(3), z: p.z, rot: +Math.atan2(-p.x, -p.z).toFixed(4) });
+    }
+    this.spots = out;
   }
 
   // ------------------------------------------------------------------ reachability

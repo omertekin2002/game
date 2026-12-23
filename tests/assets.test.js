@@ -124,6 +124,15 @@ test('S-066 what I.6 draws: the Dandelion 256² ≤ 16 KB, the streak 64 × 512 
   }
 });
 
+test('S-068a: Nell\'s portrait: core, 512², ≤ 60 KB, a drawn disc in its place, its prompt logged; her model slot waits, commented, at 1.35 m', () => {
+  const M = manifest(), e = M.ui.portrait_nell;
+  expect([!!e, e && e.realm, e && imageSize(join(ROOT, e.src)), FALLBACKS['ui.portrait_nell'].slice(0, 8), FALLBACKS['models.npc_nell']]).toEqual([true, undefined, [512, 512], 'F-canvas', FALLBACKS['models.npc_cat']]);
+  expect(statSync(join(ROOT, e.src)).size).toBeLessThanOrEqual(60 * 1024);
+  expect(readFileSync(join(ROOT, 'docs', 'art', 'prompts.md'), 'utf8')).toContain('<a id="portrait_nell"></a>');
+  expect(readFileSync(join(ROOT, 'assets', 'manifest.js'), 'utf8')).toMatch(/^ {4}\/\/ npc_nell: \{ src: 'assets\/models\/npc_nell\.glb', height: 1\.35 \},/m);
+  expect(M.models.npc_nell).toBeUndefined();
+});
+
 describe('S-051 the interior kit\'s art (art-audio.md #dungeon-kit)', () => {
   const M = manifest(), KB1 = 1024;
   const SETS = ['wall_stone_hd', 'wall_brick_hd', 'wall_moss_hd'];

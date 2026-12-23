@@ -664,6 +664,8 @@ function lintText(tables) {
       if (text.includes('…')) bad(id, '7d "…" (write three dots)');
       if (text.includes('~') && !id.includes('.miso.')) bad(id, '7e "~" is Miso\'s');
       if (text.includes('!!') && !id.includes('.kinako.')) bad(id, '7e "!!" is Kinako\'s');
+      // S-068a: a promise that ends "...eventually.", and mackerels for hours, are Nell's (her notes at the jetty too)
+      if (/\.{3} ?eventually\b|\bmackerels?\b/i.test(text) && !/\.nell\.|^home\.jetty\.post\./.test(id)) bad(id, '7e "...eventually." and mackerels are Nell\'s');
       if (/\.pip\./.test(id)) bad(id, '7e Pip never speaks');
     }
   }
@@ -710,6 +712,7 @@ describe('the text lint catches a bad table (tests/fixtures/text/bad.js)', () =>
       `${file}: home.7d.ellipsis: 7d "…" (write three dots)`,
       `${file}: home.7e.tilde: 7e "~" is Miso's`,
       `${file}: home.7e.bang: 7e "!!" is Kinako's`,
+      `${file}: home.7e.reef: 7e "...eventually." and mackerels are Nell's`,
       `${file}: home.npc.pip.hello: 7e Pip never speaks`,
     ]);
     const a = { file: 'a.js', table: { 'ui.x.one': 'One.' }, src: "// text ids: ui.*\nexport default { 'ui.x.one': 'One.' };" };

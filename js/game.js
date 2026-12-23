@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { G, music, musicLayer, audioInit, store } from './core.js';
 import { CFG, SAVE_KEY, SAVE_BAK_KEY, NPCS, SEED_ORDER, SEEDS, HANDOVER, progress, rematch } from './data.js';
+import { FOLK, personSpot } from './content/folk.js';
 import { HOME_REALM, SAVE_VERSION, freshState, loadSave } from './save.js';
 import { REALMS } from './realms/index.js';
 import { RealmManager } from './realms/manager.js';
@@ -186,7 +187,7 @@ export class Game {
   /** the core's world-bound state, each old part disposed first and built again from W (the constructor: prev null;
    *  setWorld): the Great Tree's colliders from the built tree, the cut hash (combat.js), the pedestal and tree seeds
    *  (cutscenes.js: none without W.pedestal / W.greatTree), the vine walls per arena (fight.js), the lamp halos and the
-   *  villagers (W.npcSpots). The same W again (G.debug.world.rebuild): the vines' rise carries over and the villagers
+   *  villagers (W.npcSpots; the newcomers of js/content/folk.js at their W.spots). The same W again (G.debug.world.rebuild): the vines' rise carries over and the villagers
    *  stay the same objects; with a session running, the view shows the world state again (applyWorldState) */
   rebuildWorldState(W, prev = null) {
     const same = prev === W, gt = this.scenery && this.scenery.greatTree;
@@ -211,8 +212,8 @@ export class Game {
     const old = this.npcs || [], kept = !same && W.keptNpcs ? W.keptNpcs : null;
     this.npcs = [];
     W.keptNpcs = null;
-    for (const def of NPCS) {
-      const sp = W.npcSpots && W.npcSpots[def.id];
+    for (const def of [...NPCS, ...FOLK]) {
+      const sp = personSpot(W, def, this.S);
       if (!sp) continue;
       const o = (same && old.find((q) => q.id === def.id)) || (kept && kept.find((q) => q.id === def.id));
       if (o && kept) this.scene.add(o.root);
@@ -242,10 +243,21 @@ export class Game {
     this.syncErrands();      // errand items (Clover's rainbow shells that are out, Ribbit's parade lanterns; interact.js)
     this.syncPlushies();     // Miso's counter: the guardian plushies bought (interact.js)
     this.syncSecrets();      // the landmark keepsakes: the found ones gone, an opened bottle (interact.js)
+    this.syncFolk();
     this.scenery.setBloom(!!S.ending);
     this.treeSeeds.forEach((g) => (g.visible = !!S.ending && this.treeSeedsWanted()));
     this.pedSeeds.forEach((g, i) => (g.visible = S.seeds[SEED_ORDER[i]] === 2));
     if (rebuild) for (const arr of this.cutHash.values()) for (const o of arr) if (o.cut) this.scenery.hide(o);
+  }
+
+  /** the newcomers (S-068a, js/content/folk.js): each stands at his spot while his `when` holds for the save, and only then. With the session's
+   *  start, and a few times a second in play: a scene or a talk may have brought somebody home, who is there once it is over */
+  syncFolk() {
+    for (const def of FOLK) {
+      const sp = personSpot(this.world, def, this.S), i = this.npcs.findIndex((n) => n.id === def.id);
+      if (sp && i < 0) this.npcs.push(new NPC(def, sp));
+      else if (!sp && i >= 0) this.npcs.splice(i, 1)[0].dispose();
+    }
   }
 
   // ------------------------------------------------------------------ session
@@ -592,6 +604,7 @@ export class Game {
       for (const p of this.pickups) settle(p);
       for (const id in this.bosses) settle(this.bosses[id]);
     }
+    if (!this.cutscene && !this.ui.dlg && (this.folkT = (this.folkT || 0) - dt) <= 0) { this.folkT = 0.25; this.syncFolk(); }
     for (const n of this.npcs) n.update(dt);
     this.tickErrands();   // parade lanterns Pip walks past with Ribbit close behind (interact.js)
     if (this.cutscene) this.updateCutscene(dt);

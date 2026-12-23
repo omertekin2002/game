@@ -22,6 +22,11 @@
 //                     starts again; nothing of it is left in the picture
 //   watched again        from the Lore tab, by day: at the same evening hour, changing nothing; only at home. Motion comfort: cuts, no turns
 //   chapter 7            the compass to the root door, and its first step done in the Nook
+//   S-068a, Nell Pelliwick (js/content/folk.js, js/models.js birdDef, js/content/dialogue/home.js):
+//   at her door          from nellHome on, facing the plaza, walked up to, never stood in; the reel's clicks and the tip of her rod; gone with an
+//                     older session, the same after the Nook
+//   Talk                 her lines by the Lantern and the chapter's step, her portrait, the compass to her; a save that had finished chapter 7
+//   the village          the six on the Lantern, and the parade's own words after it
 // `wenna-layout`: her frame at this viewport (CI runs it on a portrait phone with no art too): the HUD audit, 4.5:1 for the line and
 // the name, the ornament on screen, no glint with motion comfort
 import * as THREE from 'three';
@@ -33,6 +38,7 @@ import { DOOR_LINES, SAVE_KEY } from '../../data.js';
 import { WENNA_STAGES, wennaSeen, wennaText } from '../../content/wenna.js';
 import { HUM } from '../../wenna-mod.js';
 import { addScenes, getScene, removeScenes } from '../../scenes.js';
+import { quest as getQuest } from '../../quests.js';
 import { audit, contrast, frameContrast } from '../../hud/hud.js';
 import { forgetAsked } from '../../hud/journal.js';
 import { t as text } from '../../text/index.js';
@@ -622,12 +628,91 @@ export default function register(suite) {
       t.eq(game.target && game.target.label, 'Enter · Pip\'s Nook', 'the prompt at the door');
       t.press('interact'); t.frames(1);
       for (let i = 0; i < 20000 && (game.realms.busy || game.trans); i++) { if (game.trans && game.trans.phase !== 'hold') t.frames(1); else await t.wait(0); }
-      t.eq(game.realms.id, 'nook', 'inside'); t.eq(game.S.quests['mq-ch7'], 'done', 'mq-ch7: the step there is so far');
+      t.eq(game.realms.id, 'nook', 'inside'); t.eq(game.S.quests['mq-ch7'], 1, 'mq-ch7: on to the step after it');
       await goRealm(t, 'home'); t.frames(40);
-      t.eq(t.ui.objText.textContent, 'The isle is blooming ✿', 'nothing more to do yet'); t.eq(game.S.quests['mq-ch7'], 'done', 'it stays done');
+      t.eq(game.S.quests['mq-ch7'], 1, 'and it stays there'); D.freezeTime(false);
+    }],
+    ['Nell is home: at the second cottage\'s door from I.6 on, facing the plaza, and never before; nobody\'s reel clicks but hers (S-068a)', async (t) => {
+      const { game, D, view } = t, F = D.flags, W = game.world, spot = W.spots.find((s) => s.id === 'home:spot-nell-door'), nell = () => game.npcs.find((n) => n.id === 'nell');
+      await bloomed(t); t.frames(40);
+      t.ok(!nell() && game.npcs.length === 6, 'the bloomed island: six villagers', game.npcs.map((n) => n.id));
+      D.teleport(spot.x - 6, spot.z + 6, Math.PI * 0.75, 0); t.frames(3);
+      const calls = mainCalls(game);
+      F.set('nellHome', true); t.frames(20);
+      const n = nell();
+      t.ok(n && Math.hypot(n.pos.x - spot.x, n.pos.z - spot.z) < 0.01 && Math.abs(wrap(n.facing - Math.atan2(-n.pos.x, -n.pos.z))) < 0.01, 'home: at her spot, facing the plaza', n && [n.pos.toArray(), n.facing]);
+      t.near(n.height, 1.35, 0.03, '1.35 m tall, hat and all'); t.ok(n.root.parent === game.scene && !n.glbGroup, 'built in code');
+      t.note('main-pass calls without and with her', [calls, mainCalls(game)]);
+      t.ok(mainCalls(game) - calls <= 14, 'seven parts and their ink', [calls, mainCalls(game)]);
+      // the way to her: on foot from the plaza, the prompt, both cameras
+      D.teleport(0, -11.5, 0, 0); t.clearEnemies();
+      const path = Math.hypot(spot.x, spot.z + 11.5); let got = false;
+      t.move(0, 1);
+      for (let i = 0; i < 600 && !got; i++) { const a = Math.atan2(n.pos.x - t.pl.pos.x, n.pos.z - t.pl.pos.z); view.setLook(a, -0.05); t.frames(1); got = Math.hypot(n.pos.x - t.pl.pos.x, n.pos.z - t.pl.pos.z) < 1.8; }
+      t.move(0, 0);
+      t.ok(got, 'Pip walks up to her from the Tree', [path, t.pl.pos.toArray()]);
+      for (const mode of ['fp', 'tp']) { D.setView(mode, { instant: true }); t.ok(!!D.standAt('nell'), mode + ': standAt'); t.frames(4); t.eq(game.target && game.target.label, 'Talk · Nell Pelliwick', mode + ': the prompt'); }
+      // Pip cannot stand in her bill
+      D.setView('fp', { instant: true }); D.teleport(n.pos.x + Math.sin(n.facing) * 1.6, n.pos.z + Math.cos(n.facing) * 1.6, n.facing + Math.PI, 0); t.move(0, 1); t.frames(60); t.move(0, 0);
+      t.ok(Math.hypot(t.pl.pos.x - n.pos.x, t.pl.pos.z - n.pos.z) > 0.8, 'nor walk into her', Math.hypot(t.pl.pos.x - n.pos.x, t.pl.pos.z - n.pos.z)); t.near(Math.hypot(n.pos.x - spot.x, n.pos.z - spot.z), 0, 0.05, 'and she stays put');
+      // the reel: four clicks every 12 s within 10 m, the tip of her rod jumping 8 degrees with each
+      await hearing(t, async (heard) => {
+        const reels = () => heard.filter((k) => k === 'reel').length, away = (d) => { D.teleport(n.pos.x + Math.sin(n.facing) * d, n.pos.z + Math.cos(n.facing) * d, n.facing + Math.PI, 0); };
+        away(11); t.frames(1); n.cueWait = 0; t.frames(120); t.eq(reels(), 0, '11 m off: nothing');
+        away(9); t.frames(1); t.eq(reels(), 1, '9 m: at once');
+        const deg = []; for (let i = 0; i < 40; i++) { t.frames(1); deg.push(-n.nodes.tip.rotation.z * 180 / Math.PI); }
+        const jumps = deg.filter((v, i) => v > (deg[i - 1] ?? 9) + 1).length;
+        t.ok(Math.max(...deg) > 5.5 && Math.max(...deg) <= 8.01 && jumps === 3 && Math.abs(deg.at(-1)) < 0.05, 'the tip jumps with every click, then hangs still', { deg: deg.map((v) => +v.toFixed(1)), jumps });
+        t.frames(12 * 60 - 60); t.eq(reels(), 1, 'not again within 12 s'); t.frames(40); t.eq(reels(), 2, 'then again');
+        n.cueWait = 0.05; D.standAt('nell'); t.frames(1); t.press('interact'); t.frames(2); t.ok(!!t.ui.dlg, 'talking'); const m = reels(); t.frames(200); t.eq(reels(), m, 'not while she speaks'); t.dlgDone();
+      });
+      // away and back, another session, the title
+      const kept = n;
+      if (await goRealm(t, 'nook')) t.eq(game.npcs.length, 0, 'nobody in the Nook');
+      await goRealm(t, 'home'); t.frames(20); t.ok(nell() === kept && kept.root.parent === game.scene, 'back home: the same Nell');
+      await bloomed(t); t.frames(20); t.ok(!nell() && !kept.root.parent, 'a session from before I.6: gone');
+      load(t, { ...await fixture('act1-bloomed'), flags: { ...(await fixture('act1-bloomed')).flags, wennaAwake: true, nellHome: true, bloomDusk: true } }); t.ok(!!nell(), 'one from after it: there from its first frame');
       D.freezeTime(false);
     }],
-  ], { desc: 'M09, Wenna wakes: S-064 the isles on the horizon, their night windows and the mist; S-065 her voice at the pedestal, in Ask the Tree and the Lore tab; S-066 the scene I.6', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true } });
+    ['Talk with Nell: her lines with and without the Lantern, her painted face, met:nell; one Talk does chapter 7\'s step, and the compass knows her (S-068a)', async (t) => {
+      const { game, D, ui } = t, F = D.flags, L = (k) => text('home.npc.nell.' + k), step = getQuest('mq-ch7').steps.findIndex((s) => s.id === 'nell');
+      const at = (mode) => { D.setView(mode, { instant: true }); D.standAt('nell'); t.frames(3); t.press('interact'); t.frames(4); return ui.dlg ? { name: ui.dlgEl.querySelector('.name').textContent, lines: ui.dlg.lines.slice(), face: getComputedStyle(ui.dlgEl.querySelector('.portrait')).display !== 'none' && !ui.dlgEl.classList.contains('noportrait') ? ui.dlgEl.querySelector('.portrait .pface') ? 'painted' : ui.dlgEl.querySelector('.portrait .pdisc') ? 'disc' : 'other' : 'hidden' } : null; };
+      await bloomed(t); F.set('nellHome', true); t.frames(20);
+      let b = at('fp');
+      t.ok(b && b.name === 'Nell Pelliwick' && b.lines.join() === [L('home.1'), L('home.2')].join(), 'no lamp yet', b); t.eq(b.face, 'hidden', 'first person: her own face, no portrait');
+      t.ok(F.get('met:nell') === undefined, 'met once the Talk is over'); t.dlgDone(); t.frames(2); t.eq(F.get('met:nell'), true, 'met:nell');
+      b = at('tp'); t.eq(b.face, Assets.url('ui', 'portrait_nell') ? 'painted' : 'disc', 'third person: her portrait'); t.dlgDone(); t.frames(2);
+      // the chapter's step
+      D.quest.set('mq-ch7', step); t.frames(30);
+      const n = game.npcs.find((q) => q.id === 'nell');
+      t.eq(ui.objText.textContent.split('\u00a0')[0], text('qt.mq-ch7.nell.obj'), 'the objective line'); t.ok(ui.obj && ui.obj.short === 'Nell' && Math.hypot(ui.obj.x - n.pos.x, ui.obj.z - n.pos.z) < 0.01, 'the compass, to her', ui.obj);
+      at('fp'); t.dlgDone(); t.frames(2); t.eq(game.S.quests['mq-ch7'], step, 'without the Lantern: it waits');
+      D.give('lantern'); t.frames(2);
+      b = at('fp'); t.eq(b && b.lines.join(), [L('lantern.1'), L('lantern.2')].join(), 'with it: "Now that\'s a lamp."');
+      t.dlgDone(); t.frames(2);
+      t.ok(F.get('seen:home.nell.lantern') === true && game.S.quests['mq-ch7'] !== step, 'one Talk does the step', game.S.quests);
+      t.eq(store.get(SAVE_KEY).flags['seen:home.nell.lantern'], true, 'saved');
+      b = at('fp'); t.eq(b && b.lines.join(), L('lantern.2'), 'then: the jetty'); t.dlgDone();
+      // a save that had finished the chapter when it was shorter
+      const S = structuredClone(store.get(SAVE_KEY)); S.quests['mq-ch7'] = 'done'; delete S.flags['seen:home.nell.lantern']; S.visited = { ...S.visited, 'nook:n1': true };
+      load(t, S); t.frames(20); t.eq(game.S.quests['mq-ch7'], step, 'Continue: chapter 7 goes on at Nell'); t.eq(ui.obj && ui.obj.short, 'Nell', 'and the compass says so');
+      D.setView('fp', { instant: true }); D.freezeTime(false);
+    }],
+    ['the village on the Lantern: each of the six has a line about it from lanternGot until chapter 8 is done; the parade still starts with its own words (S-068a)', async (t) => {
+      const { game, D, ui } = t, F = D.flags;
+      const say = (id) => { D.standAt(id); t.frames(3); t.press('interact'); t.frames(2); const l = ui.dlg && ui.dlg.lines.slice(); t.dlgDone(); t.frames(2); if (ui.shop) ui.closeShop(); t.frames(3); return l; };
+      await bloomed(t); for (const k of [1, 2, 3]) F.set('inst:' + k, true);
+      const line = (id) => text(`home.npc.${id}.ch7`), six = ['shellby', 'ribbit', 'miso', 'clover', 'hoot', 'digby'];
+      F.set('lanternGot', true);
+      for (const id of six) { const l = say(id); t.ok(l && l[0] === line(id), id + ': the Lantern first', l); }
+      t.eq(game.S.errands.ribbit, 1, 'and the parade has begun'); t.ok(text('home.errand.ribbit.hint') === say('ribbit').at(-1), 'with its directions said');
+      game.S.errands.ribbit = 2; game.npcs.find((n) => n.id === 'ribbit').resetHome();   // (done, and home again)
+      for (const id of ['shellby', 'ribbit', 'miso', 'hoot', 'digby']) t.eq(say(id).join(), line(id), id + ': again');
+      F.set('ch8', true);
+      for (const id of six) { const l = say(id); t.ok(l && !l.includes(line(id)), id + ': not after chapter 8', l); }
+      D.freezeTime(false);
+    }],
+  ], { desc: 'M09, Wenna wakes: S-064 the isles on the horizon, their night windows and the mist; S-065 her voice at the pedestal, in Ask the Tree and the Lore tab; S-066 the scene I.6; S-068a Nell at her door', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true } });
 
   suite('wenna-layout', [
     ['Wenna\'s frame: the HUD audit is clean, her line and her name read at 4.5:1 or better, the ornament is on screen, motion comfort stops the glint (S-065)', async (t) => {

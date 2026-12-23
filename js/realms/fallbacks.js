@@ -141,6 +141,7 @@ export const FALLBACKS = {
   'models.great_tree_bloom': MESH,
   'models.npc_turtle': MESH,
   'models.npc_cat': MESH,
+  'models.npc_nell': MESH,                        // S-068a (js/models.js birdDef)
   'models.kit_npc_frog': MESH,
   'models.kit_npc_bunny': MESH,
   'models.kit_npc_owl': MESH,
@@ -250,6 +251,7 @@ export const FALLBACKS = {
   'ui.pictos': 'F-none',                       // as action_icons, for the pic_* keys
   'ui.icons_journal': 'F-glyph:✎ ◆ ♞ ❦ ⌖ ✿ ✲ · ‥ ✉ ✺ ↺',   // S-037b: one per cell, each caller's glyph (js/hud/icons.js)
   'ui.ui_wenna_glow': 'F-canvas:CSS radial gradient #ffe9a8 (styles.css #wenna-glow)',   // S-065
+  'ui.portrait_nell': 'F-canvas:a #c2563f disc with an N in Fredoka (js/hud/portraits.js)',   // S-068a
   'ui.ui_frame_wenna_corner': 'F-none',        // S-065: her frame without the ornament
   'ui.ui_journal_cover': 'F-canvas:CSS two-page spread (js/hud/journal.js)',   // S-037b
   'ui.icons_items': 'F-glyph:' + ITEM_CELLS.map(([, g]) => g).join(' '),   // S-052b row 4, S-057 row 1: one per cell (CELL_GLYPH)

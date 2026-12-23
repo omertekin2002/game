@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { G, store } from '../core.js';
 import { SAVE_KEY, SEED_ORDER } from '../data.js';
+import { FOLK } from '../content/folk.js';
 import { FLAG_KEY } from '../save.js';
 import { DAY_FLAG, dayIndex } from '../sky-home.js';
 import { Enemy } from '../entities.js';
@@ -127,7 +128,7 @@ function spotRound(W, x, z, dist, front = 0) {
 
 /** where an anchor id puts Pip in the active realm (S-030, G.debug.warpTo) → { x, z, yaw } or null:
  *    <spawn>       W.spawns[id] (the realm's arrive spawn is W.spawn when the world lists none by that name)
- *    npc:<id>      in front of the NPC's spot (W.npcSpots), facing it
+ *    npc:<id>      in front of the NPC's spot (W.npcSpots; a newcomer's in W.spots, js/content/folk.js), facing it
  *    arena:<id>    outside the guardian arena's entrance (W.arenas[id].outside, as G.debug.toBoss), facing its middle
  *    portal:<id>   the portal's `back` spawn (where Pip lands coming back through it)
  *    <reason id> / <thornvine id>  beside that W.reasons / W.thorns entry, facing it */
@@ -138,7 +139,7 @@ export function anchorSpot(W, id, realm = null) {
   if (realm && Object.hasOwn(REALMS, realm) && REALMS[realm].arrive === id && W.spawn) return sp(W.spawn);
   const m = /^(npc|arena|portal):(.+)$/.exec(id);
   if (m && m[1] === 'npc') {
-    const s = W.npcSpots && W.npcSpots[m[2]];
+    const n = FOLK.find((q) => q.id === m[2]), s = n ? (W.spots || []).find((q) => q.id === n.spot) : W.npcSpots && W.npcSpots[m[2]];
     return s ? spotRound(W, s.x, s.z, STAND.npc, s.rot ?? 0) : null;
   }
   if (m && m[1] === 'arena') {

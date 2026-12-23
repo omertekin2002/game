@@ -32,6 +32,9 @@ export default [
     steps: [
       { id: 'nook', text: 'qt.mq-ch7.nook', obj: 'qt.mq-ch7.nook.obj', short: 'qt.mq-ch7.nook.short', target: { anchor: 'rootDoor' }, done: 'realm:nook.visited',
         on: 'REALM', hint: hint('mq-ch7', 'nook') },
+      // (S-067's lantern, rollo and wenna go in here)
+      { id: 'nell', text: 'qt.mq-ch7.nell', obj: 'qt.mq-ch7.nell.obj', short: 'qt.mq-ch7.nell.short', target: { npc: 'nell' }, done: 'flag:seen:home.nell.lantern',
+        on: 'TALK_END', hint: hint('mq-ch7', 'nell') },   // (js/content/dialogue/home.js)
     ],
     reward: [], set: [], journal: null,
   },

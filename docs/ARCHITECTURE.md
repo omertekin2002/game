@@ -65,6 +65,8 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/quests.js`, `js/quests-mod.js` | quests (S-036, `docs/roadmap/bible/systems.md#quests`): `addQuests`, `stepOf`, `advance`, `active`, `objective` / `hudObjective` / `questMarker`, `journalQuests`, `tracked` / `setTracked` (pure; unit-tested in `tests/quests.test.js`); module `quests` advances them on events and emits `EV.QUEST` | §15e |
 | `js/hints.js` | Ask the Tree (S-038b, `docs/roadmap/bible/systems.md#hints`): `askHint`, `askCtx`, `registerHintSource`, `HINT_VOICES`, `hintVoice` (pure; unit-tested in `tests/hints.test.js`) | §15f |
 | `js/content/wenna.js`, `js/wenna-mod.js` | Wenna awake (S-065, `docs/roadmap/bible/story.md#wenna-lines`): her stages and lines, `wennaPick`, `wennaTold`, `wennaHeard`, `wennaNight`, `wennaName` (pure; unit-tested in `tests/wenna.test.js`); module `wenna`: the glow and the music while she speaks, her hum by the pedestal, `G.debug.wenna` | §15b |
+| `js/content/folk.js`, `js/content/looks.js` | the villagers who come later (S-068a, `docs/roadmap/bible/cast.md`): `FOLK`, `personOf(id)`, `personSpot(W, def, S)`, and the look records `NPC_LOOKS` that `js/models.js` builds from a rig family (pure; unit-tested in `tests/folk.test.js`) | §10.6 |
+| `js/hud/portraits.js` | the painted faces of the dialogue box: `FACES`, `isFace`, `faceHtml` (S-062, S-068a) | §15b |
 | `js/content/flags.js` | the flag registry `FLAGS` (story milestones, families, counters, toggles, choices, the shipped M01-M02 flags) and `matchFlag(key)`; the content lint (`tests/content.test.js`) checks conditions, effects, code-named flag keys and fixture saves against it | §12 |
 | `js/completion.js` | completion tally `completion(W, S)` for the tracker on the pause menu and map card (`js/hud/tracker.js`); pure, unit-tested in `tests/completion.test.js` | §12 |
 | `js/view/view.js` | `ViewController`: look, camera pose, FOV, near plane, layers, shots | §7, [WP1](wp/WP1.md) |
@@ -437,6 +439,7 @@ streams, so the main stream (and with it the scatter) of a seed stays stable.
 | `W.rootDoor { id: 'rootDoor', x, y, z, rot: π, portal }` | The door to Pip's Nook in the Great Tree's north side (S-056a, `docs/roadmap/bible/atlas-home.md#pips-nook`): (0, −8) jittered ≤ 0.6 m along x (at x −0.181 on 7151). `placeRootDoor()` runs after `placePortals()` on `RNG(seed × 73 + 19)`: draw 1 the jitter, draw 2 reserved, then the nearest x in 0.1 m steps whose apron, 1.5 m out, is dry, walkable, slope < 0.5, ≥ 1 m from solids and colliders and reached (the apron is on the plaza where the Woods path starts, so the path band does not count). `portal` is `ROOT_DOOR` of `js/content/portals.js`, last in `W.portals`; its back spawn is `W.spawns.nook_door`. Null with `generateWorld(seed, { placeRootDoor: false })`. `wp9-world` `buildRootDoor` draws it (`js/props.js` `rootDoorBuilt`), makes it solid (one `rootdoor` box) and leaves the festival planting out where it stands, all only while its portal is offered (needs `flag:wennaAwake`); `rootDoorSet({ show, open })` is for the I.6 scene (S-066) |
 | `W.thorns [{ id, region, kind: 'thornvine', x, y, z, solid: { r: 1.9, h: 1.1 }, cache: { gems: 15 } }]` | The thornvine rings the Shiny Sword cuts (S-013, `docs/roadmap/bible/atlas-home.md#placeThorns`), in this save-stable order: `home:thorn-woods`, `-peaks`, `-shores`, `-meadow` (`THORNS` in `js/gates.js`: anchors (−22, −60), (85, 30), (30, 95), (−80, 40)). `placeThorns()` runs after `placeReasons()` on its own stream `RNG(seed × 71 + 17)`: `postNear(anchor, 0, 14)` (the ring doubled when nothing is valid) where the default rule (`postOk`) holds in the anchor's region, every 1 m cell centre within 2.4 m is walkable, reached and clear of solids and colliders (1 m), interactables and NPC spots (2.5 m), ≥ 6 m from chests and ≥ 2 m from every earlier pass item. Its reach is `postWalkWith(postSolids(['reasons']))`: a copy of the shared walk grid with the scarf rock stamped in. `generateWorld(seed, { thorns: false })` skips it. `attachPost` gives each ring a circle collider of kind `thornvine` from the highest ground under it to 1.1 m above; a cut ring's collider goes inactive. The pouch at the centre is an interactable of kind `pouch` (`Open · Gem pouch`) once the ring is cut, until `S.chests[id]`; it is no `W.chests` entry |
 | `W.courses [{ id, kind, x, y, z, rot, solid, … }]` | The activity courses (S-158a, `docs/roadmap/bible/atlas-home.md#courses`), append-only: `home:course-sled` (`sled`: its start post, `surface`, `width`, `len`, `line` [[x, z]] every 1 m with the run-out past `len`, `sides` [[left, right]] how far the snow reaches at each metre, `cells` under it, eight `gates [{ s, x, y, z, rot }]`, `finish`, `par` in ms) and `home:sled-board` (`sledboard`). `placeCourses()` runs last on `RNG(seed × 107 + 47)` (only the board draws): `js/sled/route.js sledRoute` searches the Peaks for the smoothest and most open 120 m descent from the arena's mouth (about 300-350 ms), `sledSides` keeps the snow off whatever stands beside it, `js/sled/ride.js careful` rides it for the par. An island without such a line has an empty list. Solids: `sledpost` colliders, active only once the activity is open |
+| `W.spots [{ id, x, y, z, rot }]` | Where the villagers of `js/content/folk.js` stand outdoors (S-068a, `docs/roadmap/bible/atlas-home.md#spots`), append-only: `home:spot-nell-door`, up to 3 m from the point 2 m out from the second cottage's door, facing the plaza (11.99, −10.42 on 7151). `placeSpots()` runs last on `RNG(seed × 83 + 29)`: the default rule (`postOk`), ≥ 3 m from every NPC spot and other spot, off the z = 9 test line, ≥ 2 m from every earlier pass's item; reach `postWalkWith(postSolids(['reasons', 'thorns', 'courses']))`. Empty with `generateWorld(seed, { spots: false })`. The six villagers keep `W.npcSpots` |
 
 **9.3 Colliders.** `W.colliders`, hashed in 4 m cells: `{ x, z, r (bounding), kind, shape: 'circle'|'obb'|'star', hx, hz,
 rot, y0, y1, camTop, rEye, stand, over, canopy, body, … }`. Heights are baked from `COLLIDER_H` (per kind) unless a prop
@@ -519,6 +522,7 @@ writes only its own list. The rules:
 | 3 | `placePortals` (guard `portals`) | 61, 11 (`7151 × 61 + 11` on the home seed) | S-026 | `portalAnchors`, `spawns` (back spawns) |
 | 4 | `placeRootDoor` (guard `placeRootDoor`) | 73, 19 (`7151 × 73 + 19` on the home seed) | S-056a | `rootDoor`, `spawns.nook_door` |
 | 11 | `placeCourses` (guard `courses`) | 107, 47 (`7151 × 107 + 47` on the home seed) | S-158a | `courses` |
+| 6 | `placeSpots` (guard `spots`; it runs after row 11, which shipped first) | 83, 29 (`7151 × 83 + 29` on the home seed) | S-068a | `spots` |
 
 g1–g5 are the generator's own streams; g6–g8 and the numbered rows are post-passes (`placePortals` is not in `POST_PASSES` /
 `postpass-prints.json`: its own tests in `tests/world.test.js` cover it; `placeRootDoor` writes one record, not a list, so
@@ -1417,7 +1421,14 @@ onto; else its arena) with the prompt `[E] <rematch.verb> · <name>`. `save.js n
 before and never reads the registry.
 
 **10.6 NPCs and encounters.** `NPC` (`npcs.js`): head (or body) turns to Pip within 4 m, waves within 2.6 m, faces him
-while talking, hops back when a talk starts closer than 1.1 m (never Miso, who stays at her counter). Spawning
+while talking, hops back when a talk starts closer than 1.1 m (never one with `wander: 0`: Miso at her counter, Nell at her door).
+**Newcomers** (S-068a): the six villagers are `NPCS` (`js/data.js`) at `W.npcSpots`; everyone after them is a row of `FOLK`
+(`js/content/folk.js`: `{ id, name, key, portrait, r, wander, talk, realm, spot, when, cue }`) at a `W.spots` entry, and is in `game.npcs` only while
+`when` holds for the save. `game.syncFolk()` adds and drops them: at a session's start, after a world is rebuilt, and every 0.25 s in play
+outside a scene or a talk. `cue` is a sound of their own with its visual twin: Nell's `reel` every 12 s within 10 m, her rod's node `tip`
+jumping 8° with each of its four clicks. **Rig families**: `npcDef(id)` builds any id of `NPC_LOOKS` (`js/content/looks.js`: `{ rig, h, pal, acc,
+… }`) with `LOOK_RIGS[rig]`. `birdDef` is the first (`beak`, `tall`, `neck`; the pieces `rainhat`, `scarf`, `jumper`, `patch`, `rod`), scaled to
+`h`, hat included, at most 1,800 triangles and one material. A new bird is a record. A GLB in the manifest's `npc_<id>` slot replaces the rig. Spawning
 (`spawn.js`, `trySpawnEnemy(game) → Enemy | null`): never in the village; never inside the view cone (hFOV/2 + 15°, from
 the camera in TP) closer than 24 m; weighted 2:1 toward the direction of travel; region tables from `REGIONS` (+ bats at
 night in the woods and meadow), at most `CFG.maxEnemies` 8 and the region's `max`; despawn only out of view beyond 44 m
@@ -2054,7 +2065,8 @@ The module is pure (no Three.js, DOM or storage), so `bun test` covers it (`test
 An NPC whose def (`NPCS` in `js/data.js`) has `talk: '<realm short>'` speaks from dialogue entries; `talkTo`
 (`js/interact.js`) picks them and falls back to the def's `lines(S)` only when no main entry holds
 (`G.debug.dialogue.fallbacks()` counts those Talks). All six villagers talk from `js/content/dialogue/home.js` since
-S-033b. Pure; unit-tested in `tests/dialogue.test.js` and `tests/dialogue-port.test.js`.
+S-033b, and so does Nell (S-068a; a row of `FOLK`, §10.6). An NPC with `portrait` shows that painted face (`js/hud/portraits.js`: the manifest's `ui` key, or a
+disc with the initial) where a sprite would be, in third person or from afar as theirs do. Pure; unit-tested in `tests/dialogue.test.js` and `tests/dialogue-port.test.js`.
 
 - **Entry shape**: `{ id, npc, when, lines, vars, frame, set, once, prepend, append, priority, port, idle }`. `when` is a
   `js/cond.js` condition (null holds). `lines` are text ids, one box each; a line may be `{ t, when }` with its own
@@ -2088,6 +2100,10 @@ S-033b. Pure; unit-tested in `tests/dialogue.test.js` and `tests/dialogue-port.t
 - **After the Talk**: `afterTalk(picked, S)` runs the `set` of each picked entry that showed a line and sets
   `seen:<id>` for a `once` one; it returns `cond.apply`'s events, so a `give:` of a beat item plays its item-get
   (`itemBeats`, §15d). `introLines(def)` gives an NPC's opening pages (`def.intro`).
+- **The village, beat by beat** (S-068a, `reactions(beat, when)` in `js/content/dialogue/home.js`; `story.md#act-II-reactions`): one line for each of the six at
+  priority 50, over their everyday lines, from a story beat until the next. Ribbit's parade and Clover's shells start and end with a Talk, so
+  until such an errand is done its own lines are still said: there the beat's line is a `once` prepend. The next beat is one more call and six texts.
+  `atStep(quest, step)` writes a `quest:<id>>=<n>` condition by the step's name.
 - **Adding lines**: write the text in the realm's table, the entries in `js/content/dialogue/<realm>.js` (registered
   with `addDialogue` at import), new flags in `js/content/flags.js`; the content lint's rule 7f checks the entries.
 
@@ -2377,7 +2393,9 @@ real Use before and after `wennaAwake`, stage by stage, saved, cut short, and wi
 midnight, the day roll and a new session; the glow, the music, its level and the look at a Talk, through a whole scene and its skip, and
 at the title; the hum's distance, timing and light; Ask the Tree and "Wenna said". S-066's six play I.6: when it starts and when not; with a
 slime at the village's edge; watched, every beat and the world after it; skipped and cut off at eight moments, each against the watched save; watched
-again from the Lore tab by day, with Motion comfort, and refused in the Nook; and through the root door, chapter 7's first step. `wenna-layout` looks at her frame at the page's
+again from the Lore tab by day, with Motion comfort, and refused in the Nook; and through the root door, chapter 7's first step. S-068a's three: Nell at her
+door (when she is there, walked up to, her reel and the tip of her rod, the Nook and back, an older session); her lines, her portrait, the chapter's
+step and a save that goes on at it; the village on the Lantern. `wenna-layout` looks at her frame at the page's
 viewport: the HUD audit, 4.5:1 for the line and the name, the ornament on screen, no glint with motion comfort.
 
 The `dungeons` suite's S-056a tests play the root door and Pip's Nook on the `act1-bloomed` fixture: nothing drawn, offered
@@ -2528,7 +2546,7 @@ The runner puts the `start` save (relative to `tests/fixtures/`) in `localStorag
 | Verb | Does |
 |---|---|
 | `talk { npc }` | stands in front of the NPC (`G.debug.standAt`), waits until it is the Use target, presses interact and reads every box |
-| `use { id }` | a portal id: a walk-in one warps Pip onto it, a `use` one is aimed at and Used, then the swap is waited out; otherwise an interactable (a shell, keepsake or reason id, or `<kind>[:<n>]` for `sign`, `door`, `chest`, `well`, `pedestal`), aimed at, Used and read through |
+| `use { id }` | a portal id: a walk-in one warps Pip onto it, a `use` one is aimed at and Used, then the swap is waited out; otherwise an interactable (a shell, keepsake, reason or chest id, or `<kind>[:<n>]` for `sign`, `door`, `chest`, `well`, `pedestal`), aimed at, Used and read through |
 | `warpTo { anchor }` | `G.debug.warpTo`: a spawn, `npc:<id>`, `arena:<id>`, `portal:<id>`, a reason or thornvine id |
 | `realm { id, spawn }` | `G.debug.realm` |
 | `killBoss { key }` | `G.debug.killBoss(key)`: the fight, the win and, for a first win, the handover skipped |
@@ -2546,7 +2564,7 @@ At the end the game saves and the saved state is compared with `expect` (`flags`
 a fresh context.
 
 **The chain rule** (`tests/chapters.test.js`, part of `bun test`): `ORDER.json` lists every chapter once, in play order,
-starting with `sandbox` (`ch0` is not in it); `GROUPS.json` puts each in exactly one of the six CI groups (`act1`,
+starting with `sandbox`, which is no part of the story and chains to nothing (`ch0` is not in it); `GROUPS.json` puts each in exactly one of the six CI groups (`act1`,
 `act2a`, `act2b`, `act3`, `finale`, `post`); every spec is well formed and its start save loads; and for consecutive
 chapters the first one's committed end save (`tests/fixtures/chapters/<id>-end.json`) equals the next one's start save
 on `flags`, `items`, `quests`, `seeds`, `collect` and `realm`, so the chapters chain into one game.

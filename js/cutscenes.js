@@ -25,7 +25,8 @@
 //   end saves: watched, skipped or cut off, the save comes to be the same.
 import * as THREE from 'three';
 import { G, sfx, music, musicLayer } from './core.js';
-import { SEED_ORDER, SEEDS, BOSSES, NPCS, progress } from './data.js';
+import { SEED_ORDER, SEEDS, BOSSES, progress } from './data.js';
+import { personOf } from './content/folk.js';
 import { toonMat, sharedOutline, meshWithOutline } from './toon.js';
 import { seedBuilt } from './models.js';
 import { item as itemDef, give as giveItem } from './items.js';
@@ -794,8 +795,8 @@ export const SceneMixin = {
     const m = /^(boss|npc):(.+)$/.exec(ref || '');
     if (m && m[1] === 'boss' && BOSSES[m[2]]) return { name: BOSSES[m[2]].name, portrait: BOSSES[m[2]].key };
     if (m && m[1] === 'boss' && Object.hasOwn(BOSS_DEFS, m[2])) return { name: BOSS_DEFS[m[2]].name, portrait: BOSS_DEFS[m[2]].model };
-    const n = m && m[1] === 'npc' ? NPCS.find((x) => x.id === m[2]) : null;
-    return n ? { name: n.name, portrait: n.key } : {};
+    const n = m && m[1] === 'npc' ? personOf(m[2]) : null;
+    return n ? { name: n.name, portrait: n.portrait || n.key } : {};
   },
   /** an emit step: SCENE_EVENTS[name](game, step, c). An unknown name is a modError (the content lint catches it first) */
   sceneEmit(c, step) {

@@ -601,6 +601,7 @@
     lampOn: function (t) { bell(t, 659, 1.0, 0.4); T({ t: t, f: 330, d: 0.3, v: 0.05 }); return 1.0; },
     springBubble: function (t) { for (var i = 0; i < 3; i++) T({ t: t + i * 0.09, f: 400 + 120 * i, f1: 900, d: 0.08, v: 0.05 }); return 0.3; },
     wennaHum: function (t) { T({ t: t, f: 196, d: 0.9, v: 0.05 }); T({ t: t + 0.9, f: 262, d: 1.1, v: 0.05 }); return 2.0; },   // S-065: Wenna, near the pedestal
+    reel: function (t) { for (var i = 0; i < 4; i++) N({ t: t + i * 0.07, d: 0.35, v: 0.05, type: 'highpass', f: 2600 }); return 0.56; },   // S-068a: the reel on Nell's back
     // S-066, I.6: the Tree's leaves as she wakes, a window going out, a light flying up, a bell out on the water, the root door
     leafRustle: function (t) { N({ t: t, d: 0.5, v: 0.06, type: 'bandpass', f: 2400, f1: 4200 }); return 0.5; },
     lightOut: function (t) { bell(t, 880, 0.6, 0.25); T({ t: t, f: 880, f1: 440, d: 0.35, v: 0.05 }); return 0.6; },
@@ -723,7 +724,7 @@
     swingA: [2, 0.05], swingB: [2, 0.05], swingC: [2, 0.05], clink: [2, 0.05], squish: [3, 0.04], pop: [4, 0.03], tink: [3, 0.05],
     alert: [3, 0.08], announce: [2, 0.12], heartbeat: [1, 0.3], uiMove: [2, 0.03], uiTick: [2, 0.02], uiSlider: [2, 0.03],
     ambBird: [3, 0.2], ambCricket: [4, 0.05], ambGull: [2, 0.5], ambOwl: [1, 1], ambChime: [1, 2], ambTinkle: [2, 0.4], rumble: [3, 0.1], whistle: [3, 0.05],
-    cairnHum: [1, 3], wennaHum: [1, 3], thornRustle: [1, 2], fall_whoops: [1, 0.3], splash_paddle: [1, 0.3], door_open: [2, 0.1], block_slide: [2, 0.1], switch_on: [2, 0.1], switch_off: [2, 0.1],
+    cairnHum: [1, 3], wennaHum: [1, 3], reel: [1, 3], thornRustle: [1, 2], fall_whoops: [1, 0.3], splash_paddle: [1, 0.3], door_open: [2, 0.1], block_slide: [2, 0.1], switch_on: [2, 0.1], switch_off: [2, 0.1],
     lanternOn: [1, 0.15], lanternOff: [1, 0.15], lantern_pop: [2, 0.1]
   };
   var DEF_LIM = [6, 0.02];

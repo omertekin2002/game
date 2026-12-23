@@ -276,7 +276,7 @@ export const InteractMixin = {
     const picked = npc.def.talk ? pickDialogue(npc.id, S, this.talkCtx()) : null;
     if (picked && picked.lines.length) {
       this.ui.say(textOf(picked), {
-        name: npc.name, portrait: npc.key, frame: picked.main.frame,
+        name: npc.name, portrait: npc.def.portrait || npc.key, frame: picked.main.frame,
         onDone: () => {
           const evs = afterTalk(picked, S);
           if (evs.length) this.save(true);

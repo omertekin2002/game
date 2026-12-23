@@ -1,0 +1,12 @@
+{ "id": "ch7", "start": "saves/ch7-start.json", "realm": "home", "spawn": "tree",
+  "steps": [
+    { "do": "use", "id": "home:rootdoor" },
+    { "do": "assert", "cond": "quest:mq-ch7>=1" },
+    { "do": "use", "id": "nook:stair" },
+    { "do": "use", "id": "under_roots:r5:$1" },
+    { "do": "assert", "cond": "item:lantern" },
+    { "do": "realm", "id": "home", "spawn": "nook_door" },
+    { "do": "talk", "npc": "nell" },
+    { "do": "wait", "s": 1 } ],
+  "expect": { "flags": { "wennaAwake": true, "nellHome": true, "met:nell": true, "seen:home.nell.lantern": true }, "items": { "lantern": 1 },
+              "quests": { "mq-ch7": "done" }, "realm": { "id": "home" } } }

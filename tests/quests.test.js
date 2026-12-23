@@ -63,6 +63,7 @@ describe('the adapters on every save fixture', () => {
     'sandbox-start': 1,                 // S-030: the sandbox chapter's start, a copy of act1-fresh
     'act1-3carried': 1,                 // two placed, one still carried: seeds stays active until all three are placed
     'act1-bloomed': 3, 'v6-bloomed': 3,   // S-066: the Tree at dusk, until Wenna wakes
+    'ch7-start': 'done',                  // S-068a: I.6 is over
   };
   test('every fixture is listed', () => {
     expect(readdirSync(FIXTURES).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort()).toEqual(Object.keys(ACT1).sort());
@@ -71,7 +72,7 @@ describe('the adapters on every save fixture', () => {
     for (const [name, want] of Object.entries(ACT1)) {
       const S = fixture(name);
       expect({ name, step: stepOf(S, 'mq-act1'), active: ids(active(S)).includes('mq-act1'), quests: S.quests })
-        .toEqual({ name, step: want, active: want !== 'done', quests: {} });
+        .toEqual({ name, step: want, active: want !== 'done', quests: name === 'ch7-start' ? { 'mq-ch7': 0 } : {} });
     }
   });
   test('a new game: mq-act1 at talk until the intro is done; bloom once all three are placed', () => {
@@ -197,15 +198,17 @@ describe('a finished quest a later version gave more steps (S-066)', () => {
       expect(S.quests).toEqual(quests);
     }
   });
-  test('chapter 7 as S-066 ships it: finished in the Nook, and done until a later step has more', () => {
-    const S = awake();
+  test('chapter 7: into the Nook, then on; a save that finished it when it had fewer steps goes on at the first it has not done', () => {
+    const S = awake(), steps = quest('mq-ch7').steps, order = ['nook', 'lantern', 'rollo', 'wenna', 'nell', 'jetty'];   // (steps/M09-M12.md R1, as far as they are built)
+    expect(steps.map((s) => s.id)).toEqual(order.filter((id) => steps.some((s) => s.id === id)));
     start(S, 'mq-ch7');
     expect(advance(S, { type: 'REALM' })).toEqual([]);
     S.visited = { 'nook:n1': true };
-    expect(advance(S, { type: 'REALM' })).toEqual([{ type: 'QUEST', id: 'mq-ch7', step: 'done', done: true, effects: [] }]);
+    expect(advance(S, { type: 'REALM' })).toEqual([{ type: 'QUEST', id: 'mq-ch7', step: 1, done: false, effects: [] }]);
+    S.quests['mq-ch7'] = 'done';                                            // S-066's save, done in the Nook
     expect(S.flags.ch7).toBeUndefined();
-    expect(reopen(S)).toEqual([]);
-    expect(hudObjective(S, 'home')).toBe(null);
+    expect(reopen(S)).toEqual(['mq-ch7']);
+    expect(S.quests['mq-ch7']).toBe(1);
   });
 });
 

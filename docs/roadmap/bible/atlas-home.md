@@ -1628,3 +1628,6 @@ CANON left these open; this file decides them. Writers of the other bible files 
     (atlas cell `mote_light`, drawn in code) and does not take the warm `horizon_window` sprite, so the two never look alike. The clouds
     keep the places they had. Duskwick's window follows `beacon:duskwick`, the flag ch12 sets with `ch12`. A scene's own window light
     (`winT`) ends with the session and the realm. Other realms show the same six isles, windows dark, until they have a sky table.
+49. **`placeSpots` as built** (2026-12-23, S-068a). It runs after `placeCourses` (row 11), which shipped first, and keeps 2 m off the sled's posts and board as off
+    every earlier item. A spot is ≥ 2.5 m from every prompt, so Nell stands 3.9 m from her own door on seed 7151, at (11.99, −10.42), on the grass beside the
+    garden walk. Until the jetty (S-068b) she stands there at every hour.

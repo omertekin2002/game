@@ -10,6 +10,10 @@ import { worldAll } from './lib/world-cache.js';
 import { LIGHTHOUSE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, healMossModel, healSpringModel, MOSS, SPRING, thornRingModel, gemPouchModel, propModel } from '../js/props.js';
 import { THORNS, THORN_RING } from '../js/gates.js';
 import { HOME_PORTALS, ROOT_DOOR } from '../js/content/portals.js';
+import { generateRealm } from '../js/realms/index.js';
+import { attachPost } from '../js/world-post.js';
+import { villagePlan } from '../js/village-layout.js';
+import { installBell } from '../js/skyride/course.js';
 import PRINTS from './fixtures/world-prints.json';
 import POSTPASS from './fixtures/postpass-prints.json';
 
@@ -658,3 +662,38 @@ test('the root door on 7151: at the Great Tree\'s north side, facing north, its 
 test('on seeds 1–12 and 23 the root door stands within 0.6 m of its anchor, its apron dry, clear and reached', () => {
   expect(SWEEP.map((seed) => [seed, rootDoorFaults(worldAll(seed))]).filter(([, bad]) => bad.length)).toEqual([]);
 }, SWEEP_SLOW);
+
+// ---------------------------------------------------------------- the newcomers' spots (S-068a, atlas-home.md#spots)
+// placeSpots is pass row 6: W.spots, append-only (its hash in postpass-prints.json; on and off with the other POST_PASSES above)
+const SPOT_IDS = ['home:spot-nell-door'];
+/** the problems with world w's spots → [] when the ids are in order and each obeys the plaza-spot rule, near its anchor, facing the plaza */
+function spotFaults(w) {
+  const bad = [], reach = w.postWalkWith(w.postSolids(['reasons', 'thorns', 'courses'])), base = reachOf(w);
+  if (w.spots.map((s) => s.id).join() !== SPOT_IDS.join()) return [['ids', w.spots.map((s) => s.id)]];
+  for (const s of w.spots) {
+    const d = (p) => Math.hypot(p.x - s.x, p.z - s.z), no = (what) => bad.push([s.id, what]);
+    if (!w.postOk(s.x, s.z, reach)) no('default rule');
+    if (Math.abs(s.z - 9) < 1.2 && Math.abs(s.x) < 14) no('on the test line');
+    if (Object.values(w.npcSpots).concat(w.spots.filter((q) => q !== s)).some((q) => d(q) < 3)) no('another spot');
+    if (w.shells.concat(w.lanterns, w.secrets, w.reasons.filter((q) => q.x != null), w.thorns, w.courses).some((q) => d(q) < 2)) no('earlier pass item');
+    if (Object.values(w.spawns).some((q) => d(q) < 0.95)) no('where a door lets Pip out');
+    if (!w.isReached(base, s.x, s.z, false)) no('unreachable');
+    if (Math.abs(s.y - w.hAt(s.x, s.z)) > 0.002) no('height');
+    if (Math.abs(Math.sin(s.rot) * s.z - Math.cos(s.rot) * s.x) > 0.01 || Math.sin(s.rot) * s.x + Math.cos(s.rot) * s.z > 0) no('not facing the plaza');
+  }
+  const h = w.houses[1], door = w.interact.filter((it) => it.kind === 'door')[1], n = w.spots[0];
+  const gap = Math.hypot(n.x - (door.x + Math.sin(h.rot) * 2), n.z - (door.z + Math.cos(h.rot) * 2));
+  if (gap > 3 + 1e-3) bad.push([n.id, 'far from her door', gap]);
+  if ((n.x - door.x) * Math.sin(h.rot) + (n.z - door.z) * Math.cos(h.rot) <= 0) bad.push([n.id, 'behind her door']);
+  return bad;
+}
+test('on seeds 1–12, 23 and 7151 Nell has her spot by the second cottage\'s door: clear, reached, facing the plaza', () => {
+  expect([...SWEEP, CFG.seed].map((seed) => [seed, spotFaults(worldAll(seed))]).filter(([, bad]) => bad.length)).toEqual([]);
+}, SWEEP_SLOW);
+test('the village furniture, the bell and the garden walks leave Nell room on 7151', () => {
+  const w = generateRealm('home', { seed: CFG.seed });
+  attachPost(w);
+  const s = w.spots[0], plan = villagePlan(w), bell = installBell(w);
+  for (const q of [...plan.props, bell]) expect({ q: q.kind, near: Math.hypot(q.x - s.x, q.z - s.z) < 1.5 }).toEqual({ q: q.kind, near: false });
+  expect(w.colliders.some((c) => c.active !== false && shapeDist(c, s.x, s.z) < 1)).toBe(false);
+}, SLOW);

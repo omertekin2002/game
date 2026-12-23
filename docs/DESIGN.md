@@ -300,6 +300,14 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   Talk of a game night (21:00 to 06:00) wakes her: "Oh. Is it morning? ...No. Hello anyway." Her box is cream and soft gold with a gold
   leaf where a portrait would be; gold light rims the screen, and her own tune, a slow bell waltz, takes the place of the music while she speaks.
   Within 12 m of the pedestal she hums two low notes every 9 s, and the three star sockets light up with it.
+- **Nell Pelliwick** (S-068a, `js/content/folk.js`; bible: docs/roadmap/bible/cast.md#nell): a tall, calm pelican in a mustard rain hat and a thick
+  teal jumper with a dandelion on it, home from past the reef since I.6. She stands by the second cottage's door, facing the plaza; near her the reel
+  on her back clicks now and then, and the tip of her rod twitches with it. Dry and unhurried: "Pelliwick. Out past the reef longer than I
+  meant." Her boat is sound but has no lamp, and nobody sails the Wide Blue at night without one. Chapter 7's step after the roots is
+  **Show Nell your Lantern**: "Now that's a lamp." She still wants a jetty, which Mayor Ribbit has been "about to build" for years.
+- **The village on the Lantern** (S-068a; bible: docs/roadmap/bible/story.md#act-II-reactions): once Pip has it, and until chapter 8 is done, each of the
+  six villagers has a line about it as their whole Talk. While Ribbit's parade or Clover's shells are still to do, it comes first, once, and their errand's
+  own lines follow.
 - **After the ending**: the three guardians nap in their arenas again for an opt-in, harder rematch (§8); Elder Shellby
   says so ("Wake one if you fancy a friendly rematch!"), and each guardian's tip-giver (Hoot, Clover, Digby) has one
   short line once its rematch is won. The arenas keep their ✓ on the map and the compass shows no rematch markers.
