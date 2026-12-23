@@ -21,7 +21,8 @@ export const LAUNCH = {
     : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 };
 
-/** device pixels per CSS pixel. TEST_DPR=0.5 draws the 3D canvas at half its resolution with the page's layout unchanged:
+/** device pixels per CSS pixel. TEST_DPR=0.5 draws the 3D canvas at half its resolution with the page's layout unchanged (the
+ *  map card and minimap, 2D canvases, follow it too):
  *  a software-WebGL frame's time is mostly its pixels, so CI runs the tests that draw a lot and judge no fine detail this
  *  way (`dpr` in ci.yml). tests/inpage.mjs, playthrough.mjs and pwa.mjs read it */
 export const DPR = Number(process.env.TEST_DPR || 1);

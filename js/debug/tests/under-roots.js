@@ -396,7 +396,11 @@ const tests = [
     // the map card: three steps in a colour a pair, at the hatch and at the foot of its steps
     game.S.dungeons[ID].rooms = { r4: true, r10: true }; D.dungeon.warp('r2'); t.frames(3);
     const ui = game.ui, hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+    // (drawn as sharp as on a real screen: CI's TEST_DPR=0.5 would blur the steps' thin strokes away)
+    const dpr = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+    Object.defineProperty(window, 'devicePixelRatio', { value: Math.max(1, window.devicePixelRatio), configurable: true });
     ui.openMap(game.player.pos, game.view.yaw, game.S); t.frames(1);
+    Object.defineProperty(window, 'devicePixelRatio', dpr);
     try {
       const c = ui.mapCard, tiles = c.dmodel.stairs.map((x) => x.id).sort();
       t.eq(tiles.join(), 'r10:^1,r4:^1', 'both ends of the one he has seen');
