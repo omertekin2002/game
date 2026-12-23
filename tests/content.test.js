@@ -261,7 +261,7 @@ const ADAPTER_RE = /^(act1|errand:([a-z0-9_-]+))$/;
  *  a known kind, a title id that exists; every step has an id (unique in the quest), a text and a two-part hint whose ids
  *  exist, and a `done`; obj ≤ 32 and short ≤ 15 characters with every {var} filled as '99'; `on` an EV key; vars VARS
  *  providers; start, done and doneWhen pass the condition lint; reward and set pass the effect lint (no take: of a tool or key
- *  item); an adapter is 'act1' or 'errand:<a shipped errand>', and its conditions read no quest: atom (stepOf would recurse).
+ *  item); a textIf entry (S-066) is [a condition, { text, obj, short }] under the same rules; an adapter is 'act1' or 'errand:<a shipped errand>', and its conditions read no quest: atom (stepOf would recurse).
  *  A placeholder (S-068b) is a title and nothing else.
  *  S-038b (systems.md#hints): a nudge names a place or a person, never a button sequence: no KEY_TOKENS token in hint[0]
  *  (the answer may carry one) */
@@ -311,11 +311,20 @@ function lintQuests(quests) {
         for (const x of lintCond(b[0] ?? null)) bad(`${at}: hintIf ${x}`);
         checkHint(b[1], at + ' hintIf');
       }
-      for (const k of ['obj', 'short']) {
-        if (st[k] === undefined) continue;
-        if (!has(st[k])) { bad(`${at}: unknown ${k} id ${st[k]}`); continue; }
-        const len = fill(st[k]).length;
-        if (len > QUEST_LIMITS[k]) bad(`${at}: ${k} is ${len} characters, over ${QUEST_LIMITS[k]}`);
+      const words = [[st, '']];
+      for (const b of st.textIf ?? []) {
+        if (!Array.isArray(b) || b.length !== 2 || !b[1] || typeof b[1].text !== 'string') { bad(at + ': textIf entry is [cond, { text, obj, short }]'); continue; }
+        conds.push([at + ' textIf', b[0] ?? null]);
+        for (const x of lintCond(b[0] ?? null)) bad(`${at}: textIf ${x}`);
+        if (!has(b[1].text)) bad(`${at}: textIf: unknown text id ${b[1].text}`);
+        if (st.obj && !b[1].obj) bad(at + ': textIf has no obj, and the step\'s own would say something else');
+        words.push([b[1], 'textIf ']);
+      }
+      for (const [w, of] of words) for (const k of ['obj', 'short']) {
+        if (w[k] === undefined) continue;
+        if (!has(w[k])) { bad(`${at}: unknown ${of}${k} id ${w[k]}`); continue; }
+        const len = fill(w[k]).length;
+        if (len > QUEST_LIMITS[k]) bad(`${at}: ${of}${k} is ${len} characters, over ${QUEST_LIMITS[k]}`);
       }
       if (st.on !== undefined && !Object.hasOwn(EV, st.on)) bad(`${at}: on names no EV key ${st.on}`);
       for (const v of st.vars ?? []) if (!Object.hasOwn(DIALOGUE_VARS, v) || !VAR_TOKENS[v]) bad(`${at}: unknown var ${v}`);
@@ -484,7 +493,7 @@ describe('the lint catches a planted typo (one brief case per lint function)', (
     const say = { say: 'hoot', t: 'home.npc.hoot.star.1' };
     const scene = { id: 't.five', realm: 'home', title: 'Five', start: 'call', when: null, cast: { hoot: 'npc:hoot' }, replay: true, steps: [say, say, say, say, say] };
     const step = (p) => ({ id: 'a', text: 'qt.mq-act1.talk', obj: 'qt.mq-act1.talk.obj', done: 'introDone', hint: ['ht.mq-act1.talk.n', 'ht.mq-act1.talk.a'], ...p });
-    const quest = { id: 'mq-test', n: 50, kind: 'quest', title: 'qt.nope', start: 'flag:nope:x', steps: [step(), step({ id: 'b', on: 'TALK_END' })], reward: ['take:lantern'] };
+    const quest = { id: 'mq-test', n: 50, kind: 'quest', title: 'qt.nope', start: 'flag:nope:x', steps: [step(), step({ id: 'b', on: 'TALK_END', textIf: [['flag:nope:y', { text: 'qt.no', obj: 'ht.mq-act1.dusk.a' }], ['ending', { text: 'qt.mq-act1.dusk' }]] })], reward: ['take:lantern'] };
     const dummy = { id: 'test:dummy', realm: 'sandbox', name: 'Test Dummy', handover: { lines: ['home.handover.woods.1', 'home.handover.woods.2', 'home.handover.woods.3'], reward: { item: 'lantern' }, title: 'A Dummy Sits' } };
     const cases = [
       ['lintEnemyTables', () => lintEnemyTables([{ src: 'x:r', enemies: [['test_kiter', 2], ['slimy', 1], ['nut_turret', 1]] }], { ...ENEMY, nut_turret: { realm: 'x', archetype: 'turret' } }),
@@ -496,7 +505,8 @@ describe('the lint catches a planted typo (one brief case per lint function)', (
         't.a.mem1: a memory line is a prepend entry', 't.a.mem1: priority 40 outside the MEMORY band', 't.a.mem1: when lacks !flag:mem:a:1', 't.a.mem1: when lacks !flag:wennaAwake (Act I)']],
       ['lintScenes', () => lintScenes([scene]), ['t.five: step 4: more than 4 say steps in a row by hoot']],
       ['handoverScene', () => lintScenes([handoverScene(dummy)]), ['handover-dummy: when boss:test:dummy: unknown boss test:dummy']],
-      ['lintQuests', () => lintQuests([quest]), ['mq-test: unknown kind quest', 'mq-test: unknown title id qt.nope', 'mq-test: start flag:nope:x: unknown flag nope:x', 'mq-test: effect take:lantern: take: is for consumable and delivery items only']],
+      ['lintQuests', () => lintQuests([quest]), ['mq-test: unknown kind quest', 'mq-test: unknown title id qt.nope', 'mq-test: start flag:nope:x: unknown flag nope:x', 'mq-test: effect take:lantern: take: is for consumable and delivery items only',
+        'mq-test: step b: textIf flag:nope:y: unknown flag nope:y', 'mq-test: step b: textIf: unknown text id qt.no', 'mq-test: step b: textIf has no obj, and the step\'s own would say something else', 'mq-test: step b: textIf obj is 77 characters, over 32']],
     ];
     for (const [name, run, want] of cases) expect([name, run()]).toEqual([name, want]);
   });

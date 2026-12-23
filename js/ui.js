@@ -135,6 +135,7 @@ export class UI {
     // dialogue
     this.dlgEl = el('div', 'panel interactive', '<div class="portrait"></div><div class="body"><div class="name"></div><div class="text"></div><div class="arrow"></div></div>', R); this.dlgEl.id = 'dialogue';
     this.dlgEl.addEventListener('pointerdown', (e) => { e.preventDefault(); this.dlgClick = true; });
+    this.dlgEl.addEventListener('contextmenu', (e) => e.preventDefault());   // (a finger held on the portrait skips a scene: no picture menu, S-066)
     this.dlgText = $('.text', this.dlgEl);
     // shop: a full-screen backdrop (no click reaches the world) holding the panel
     this.shopWrap = el('div', 'overlay hidden', '<div class="panel" id="shop"></div>', R); this.shopWrap.id = 'shopwrap';
@@ -874,6 +875,15 @@ export class UI {
     this.updateDialogueLayout();
     this.dlgEl.classList.add('show');
     this.dlgClick = false;
+  }
+  /** the share of the picture's height, from its foot, that the box and its name plate will take with the longest of `lines` in it: for a shot that keeps
+   *  somebody's feet over a box not open yet (S-066, js/cutscenes.js sceneShot). One layout */
+  dlgShare(lines) {
+    const E = this.dlgEl, T = this.dlgText, nm = $('.name', E), kept = [...T.childNodes], cls = E.className, shown = nm.style.display;
+    if (!this.dlg) { E.classList.remove('noportrait', 'fpnpc'); nm.style.display = ''; T.textContent = lines.reduce((a, l) => (l.length > a.length ? l : a), ''); }
+    const top = E.offsetTop + Math.min(0, nm.offsetParent ? nm.offsetTop + nm.offsetParent.offsetTop : 0), H = this.root.clientHeight;
+    if (!this.dlg) { T.replaceChildren(...kept); E.className = cls; nm.style.display = shown; }
+    return H > 0 ? clamp(1 - top / H, 0, 1) : 0;
   }
   get dialogueOpen() { return !!this.dlg; }
   /** close the open dialogue at once without running its onDone (a skipped cutscene) */

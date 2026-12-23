@@ -175,7 +175,7 @@ Open Settings from the pause menu or the title.
   guardian Pip has beaten (80 gems each), and every one bought sits on her counter.
 - The Catchers' handover: the first win over each guardian (Grumble Shroom, Captain Pinch, Frostbun) ends with it
   sitting down, dizzy, to say why it kept its Starseed and hand it over (the seed item-get follows). Each stays sitting in
-  its open arena until the bloom, with `Talk` for a word or two; the scene can be skipped by holding Use. At the bloom
+  its open arena until the bloom, with `Talk` for a word or two; the scene can be skipped by holding Use (on a touch screen, a finger anywhere). At the bloom
   the three stand at the plaza edge and watch the Great Tree flower, then nap in their arenas for the rematches.
 - Guardian rematches after the bloom: the three guardians nap in their arenas again. Walking in wakes nobody; aim at one
   and press Use (`Wake`) for a friendly but harder rematch: 1.25× HP, enraged sooner, the same moves. The first win
@@ -229,7 +229,7 @@ screenshot to `test-results/` (the PWA test builds its site into `test-results/p
 (`.github/workflows/ci.yml`) runs 16 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
 only): `unit`, `e2e` (`smoke`, `opening` and `skyride`), `pwa`, `playthrough`, and 12 grouped `inpage` jobs (`core-wp1-wp3-wp8-wp9-act1`
 in two pages, `wp4-wp7`, `story-bosses-species-journal` plus `journal-layout` once more at `390x844` with
-`?noassets=all`, `realm` in four shards, `tools` with `dungeons` in two shards, `act-home`, and `wenna` in two shards with `wenna-layout`, the latter once more on the same phone); heavy suites stay out of CI. The push of a PR's merge commit to `main` runs only `unit`
+`?noassets=all`, `realm` in four shards, `tools` with `dungeons` in two shards, `act-home`, and `wenna` in two shards with `wenna-layout`, the latter once more on the same phone and once on one held sideways); heavy suites stay out of CI. The push of a PR's merge commit to `main` runs only `unit`
 (the PR's run covered the merge); Playwright's Chromium is cached between runs.
 
 Chapters (`tests/chapter.mjs`, S-030): each chapter is a spec in `tests/fixtures/chapters/<id>.json` (`id`, `start` (a

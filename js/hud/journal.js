@@ -37,7 +37,7 @@
 import { G, spriteUrl } from '../core.js';
 import { BOSSES, NPCS } from '../data.js';
 import { act } from '../cond.js';
-import { JOURNAL_SECTIONS, doneSteps, journalQuests, setTracked, stepVars, targetPos, tracked } from '../quests.js';
+import { JOURNAL_SECTIONS, doneSteps, journalQuests, setTracked, stepText, stepVars, targetPos, tracked } from '../quests.js';
 import { HINT_VOICES, askCtx, askHint, hintVoice } from '../hints.js';
 import { has, t } from '../text/index.js';
 import { fmtKeys, deviceKind, esc } from './keys.js';
@@ -66,10 +66,13 @@ export const journalTabs = () => TABS.slice();
 
 /** a realm's display name for the journal's realm chip (ui.realm.<id>, else the id) */
 export const REALM_TEXT = (r) => (has('ui.realm.' + r) ? t('ui.realm.' + r) : r);
+/** Wenna's portrait wherever the journal shows a face (S-065): a gold leaf */
+const leafPortrait = () => `<span class="jpor">${leafHtml()}</span>`;
 /** a quest owner's portrait: the NPC's sprite (data.js NPCS key, else a Catcher's by his cast id, S-158a, else npc_<id>),
  *  else a cream disc with the initial */
 function portrait(owner) {
   if (!owner) return '<span class="jpor nop"></span>';
+  if (owner === 'wenna') return leafPortrait();
   const npc = NPCS.find((n) => n.id === owner) || Object.values(BOSSES).find((b) => b.name.toLowerCase().split(' ').includes(owner)), name = npc ? npc.name : owner;
   const ini = esc((String(name).split(' ').pop() || '?')[0].toUpperCase());
   const u = (npc && spriteUrl(npc.key)) || spriteUrl('npc_' + owner);
@@ -90,7 +93,7 @@ export function forgetAsked() { ASKED = new WeakMap(); fly = null; }
 export function askedLevel(S, q, step) { return asked(S).get(q.id + ':' + step) || 0; }
 /** the hint voice's portrait (its sprite, else a cream disc with the initial; Wenna's gold leaf) */
 function voicePortrait(V) {
-  if (V.frame === 'wenna') return `<span class="jpor">${leafHtml()}</span>`;
+  if (V.frame === 'wenna') return leafPortrait();
   const ini = esc((String(V.name).split(' ').pop() || '?')[0].toUpperCase()), u = spriteUrl(V.portrait);
   return u ? `<span class="jpor"><img src="${u}" alt="" draggable="false" onerror="this.parentNode.classList.add('nop');this.remove()"><b>${ini}</b></span>`
     : `<span class="jpor nop"><b>${ini}</b></span>`;
@@ -138,7 +141,7 @@ registerTab({
     for (const k of A.keys()) if (k !== key && k.startsWith(q.id + ':')) A.delete(k);   // the step moved on: reset
     const card = lv ? askCard(S, q, r.step, lv, key) : '';
     fly = null;
-    el.innerHTML = `<h3 class="jdt">${esc(t(q.title))}</h3>${st ? `<p class="jstep">${esc(fmtKeys(t(st.text, stepVars(S, st))))}</p>` : ''}${past ? `<ul class="jpast">${past}</ul>` : ''}
+    el.innerHTML = `<h3 class="jdt">${esc(t(q.title))}</h3>${st ? `<p class="jstep">${esc(fmtKeys(t(stepText(S, st, 'text'), stepVars(S, st))))}</p>` : ''}${past ? `<ul class="jpast">${past}</ul>` : ''}
       ${done ? '' : `<div class="jbtns"><button class="btn sm jtrack${on ? ' on' : ''}" data-a="track">${esc(t(on ? 'ui.journal.tracking' : 'ui.journal.track'))}</button>${pos ? `<button class="btn sm" data-a="showmap">${esc(t('ui.journal.showmap'))}</button>` : ''}<button class="btn sm jaskb" data-a="ask">${iconHtml('icons_journal:ask_tree', '✿', 'jbico')}<span class="jbl">${esc(t(lv ? 'ui.ask.again' : 'ui.ask.button'))}</span></button></div>`}${card}`;
     const b = el.querySelector('[data-a="track"]');
     if (b) b.addEventListener('click', () => { setTracked(S, tracked(S) === q.n ? 0 : q.n); uiSfx(tracked(S) ? 'waypoint' : 'uiBack'); J.changed(); });

@@ -1745,7 +1745,10 @@ radial gradient in the listed colours.
     the short way round the sky, not in a straight line over the Tree, so each leaves its isle in the picture. The view on the isles is narrow (27° wide)
     and opens on the long turns; with Motion comfort it cuts. The wide shot of Shellby and Wenna stands behind Pip and Shellby, both in the picture under
     her face. The camera cuts to the root door and back to Pip (behind a blink): the straight way goes through the Tree. While the door stands open the root that
-    reached into its hollow is cut away. In a replay her name plate reads as it first did. Shellby walks home after it.
+    reached into its hollow is cut away. In a replay her name plate reads as it first did. Shellby walks home after it. A bloom that itself falls at
+    dusk or at night has that evening to itself; until it is over the step says "Visit the Great Tree tomorrow at dusk." (`qt.mq-act1.dusk.wait`), and
+    its hint is "She's only just bloomed. Let the Tree have tonight to herself, dear." / "Nothing more tonight. Be in Sprout Village tomorrow, when the sky
+    turns orange." Nell's new note has the charter's single quotes inside the line; the shipped `DOOR_LINES` keep their double ones.
 31. **The village on a beat, and errands** (2026-12-23, S-068a). [The Act II reactions](#act-II-reactions) are a villager's whole Talk from the beat on, but Mayor
     Ribbit's parade and Clover's shells begin and end with a Talk and their directions are in it. Until such an errand is done the beat's line is one box
     before the errand's own, once; after it, it is the whole Talk like the others'. Shellby's untold instalments still come before it.

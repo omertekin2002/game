@@ -3,7 +3,8 @@
 // written to S.quests). Their text lives in js/text/en/quests.js (qt.*, ht.*); a step's `vars` names js/dialogue.js
 // VARS providers. Registered by js/quests.js at import.
 //  mq-act1 (R4): steps talk, seeds, bloom, and dusk (S-066: until I.6 has played). The objective line keeps today's rules (legacy) up to the
-//    bloom; dusk has a target, so it answers with its own text.
+//    bloom; dusk has a target, so it answers with its own text. A bloom that itself falls at dusk or at night has that evening to itself
+//    (js/story-home.js): until it is over the step says tomorrow.
 //    seeds stays active until all three Starseeds are placed (seeds>=3), counting placed seeds ({n} of 3); while Pip is
 //    carrying a Starseed (carried>=1, or carried>=3), Ask the Tree's hintIf gives pedestal-placement advice instead of
 //    pointing at the guardians.
@@ -18,6 +19,9 @@
 export const atStep = (id, step) => `quest:${id}>=${QUESTS.find((q) => q.id === id).steps.findIndex((s) => s.id === step)}`;
 const hint = (q, s, answer) => [`ht.${q}.${s}.n`, answer || `ht.${q}.${s}.a`];
 
+/** the rest of the evening the Tree bloomed in: bloomDusk waits for the next dusk (js/story-home.js) */
+const TONIGHT = ['!flag:bloomDusk', 'tod:dusk|night'];
+
 const QUESTS = [
   {
     id: 'mq-act1', n: 1, kind: 'main', realm: 'home', title: 'qt.mq-act1.title', owner: 'shellby', start: null, adapter: 'act1',
@@ -27,7 +31,7 @@ const QUESTS = [
         hintIf: [['carried>=3', hint('mq-act1', 'bloom')], ['carried>=1', ['ht.mq-act1.carry.n', 'ht.mq-act1.bloom.a']]] },
       { id: 'bloom', text: 'qt.mq-act1.bloom', target: null, done: 'ending', hint: hint('mq-act1', 'bloom') },
       { id: 'dusk', text: 'qt.mq-act1.dusk', obj: 'qt.mq-act1.dusk.obj', short: 'qt.mq-act1.dusk.short', target: { anchor: 'pedestal' }, done: 'flag:wennaAwake',
-        on: 'SCENE_END', hint: hint('mq-act1', 'dusk') },
+        on: 'SCENE_END', hint: hint('mq-act1', 'dusk'), textIf: [[TONIGHT, { text: 'qt.mq-act1.dusk.wait', obj: 'qt.mq-act1.dusk.wait.obj' }]], hintIf: [[TONIGHT, hint('mq-act1', 'dusk.wait')]] },
     ],
     reward: [], set: [], journal: null,
   },

@@ -4,7 +4,8 @@
 // - lights and glint hang in the sky as the painted cards do (js/sky.js): placed around the camera, drawn D m out at the size they have R m
 //   away, so the far plane never cuts them and the island still stands in front of them
 // - card(key): an upright painted card of the manifest, turned to the camera (a scene actor: js/cutscenes.js spawn)
-// MeshBasicMaterials of one or two programs; a hidden quad (userData.warm) has the boot's warm-up compile it (js/perf/perf.js).
+// MeshBasicMaterials of two programs, the lights' and the painted cards'; a hidden quad of each (userData.warm) has the boot's warm-up compile them
+// (js/perf/perf.js) and keeps them from one scene to the next.
 // Without the paintings (?noassets): a gradient for the light, a warm dot in its glow for the boat (js/realms/fallbacks.js).
 import * as THREE from 'three';
 import { Assets } from './assets.js';
@@ -38,7 +39,7 @@ function fallback(key) {
 }
 const tex = (key) => Assets.billboards[key] || fallback(key);
 // (a light is laid on as a screen: additive, but its gold stays gold on the violet sky instead of clipping to white)
-const material = (key, add) => new THREE.MeshBasicMaterial({ map: tex(key), transparent: true, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide, premultipliedAlpha: add,
+const material = (key, add) => new THREE.MeshBasicMaterial({ map: tex(key), transparent: true, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true, premultipliedAlpha: add,
   ...(add ? { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor } : {}) });
 
 /** a point of the sky ({ az, R, y }: js/sky.js Sky.cardAt) as seen from `cam` → out, a unit direction */
@@ -54,17 +55,15 @@ export class SceneFx {
   constructor(scene) {
     this.scene = scene;
     this.lights = []; this.cards = [];
-    this.warm = this.quad('fx_streak');
-    this.warm.visible = false; this.warm.userData.warm = true;
-    scene.add(this.warm);
+    for (const m of [this.quad('fx_streak'), this.quad('boat_far', false)]) { m.name = 'scene warm-up'; m.visible = false; m.userData.warm = true; scene.add(m); }
   }
   /** a quad whose corners pose() writes */
-  quad(key) {
+  quad(key, add = true) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2));
     g.setIndex([0, 1, 2, 0, 2, 3]);
-    const m = new THREE.Mesh(g, material(key, true));
+    const m = new THREE.Mesh(g, material(key, add));
     m.name = 'scene light'; m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = 3; m.userData.cull = { dist: Infinity };
     return m;
   }
@@ -81,6 +80,7 @@ export class SceneFx {
   card(key) {
     const K = CARDS[key], map = tex(key), im = map.image, h = im && im.width ? (K.w * im.height) / im.width : K.w;
     const root = new THREE.Group(), geo = new THREE.PlaneGeometry(K.w, h).translate(0, h * (0.5 - K.foot), 0), mat = material(key, false), mesh = new THREE.Mesh(geo, mat);
+    geo.deleteAttribute('normal');   // (unlit; and with normals it would be another program than the warm-up's quad)
     mesh.userData.cull = { dist: Infinity }; mesh.renderOrder = 2; mesh.name = key;
     root.add(mesh);
     const c = { root, height: h, K, free: () => { geo.dispose(); mat.dispose(); const i = this.cards.indexOf(c); if (i >= 0) this.cards.splice(i, 1); } };

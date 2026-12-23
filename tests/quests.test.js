@@ -7,9 +7,10 @@ import { CFG } from '../js/data.js';
 import { freshState, loadSave } from '../js/save.js';
 import { QUEST_IDS } from '../js/content/registry.js';
 import { apply, test as cond } from '../js/cond.js';
+import { t } from '../js/text/index.js';
 import {
   JOURNAL_SECTIONS, KINDS, N_RANGE, QUESTS, TRACK_FLAG, active, addQuests, advance, byN, doneSteps, hudObjective, journalQuests, objective, quest, questMarker,
-  removeQuests, reopen, setTracked, start, stepOf, targetPos, tracked,
+  removeQuests, reopen, setTracked, start, stepOf, stepText, targetPos, tracked,
 } from '../js/quests.js';
 
 const FIXTURES = new URL('./fixtures/saves/', import.meta.url);
@@ -232,6 +233,12 @@ describe('the objective line', () => {
     const S = fixture('act1-bloomed');
     expect(hudObjective(S, 'home', { W })).toEqual({ id: 'quest-mq-act1', quest: 'mq-act1', text: 'Visit the Great Tree at dusk', short: 'Great Tree', x: 0, z: 7.3 });
     expect(hudObjective(S, 'sandbox', { W })).toBe(null);
+    // S-066: a bloom at dusk or at night has that evening to itself (bloomDusk not come: js/story-home.js); until the next day the step says tomorrow
+    const says = (hour, bloomDusk) => { const q = { ...S, tod: hour / 24, flags: { ...S.flags, ...(bloomDusk ? { bloomDusk } : {}) } }; return [hudObjective(q, 'home', { W }).text, t(stepText(q, quest('mq-act1').steps[3], 'text'))]; };
+    const at = ['Visit the Great Tree at dusk', 'Visit the Great Tree at dusk.'], wait = ['Visit the Tree tomorrow at dusk', 'Visit the Great Tree tomorrow at dusk.'];
+    expect([12, 17.39, 5, 7.2].map((h) => says(h))).toEqual([at, at, at, at]);
+    expect([17.4, 19, 23, 4.5].map((h) => says(h))).toEqual([wait, wait, wait, wait]);
+    expect([17.4, 23].map((h) => says(h, true))).toEqual([at, at]);
     S.flags.wennaAwake = true;
     expect(objective(S, 'home')).toBe(null);
     expect(hudObjective(S, 'home')).toBe(null);

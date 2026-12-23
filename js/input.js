@@ -106,6 +106,7 @@ export class Input {
     this.wheel = 0;
     this.stick = { x: 0, y: 0 };    // touch stick
     this.touchHeld = new Set(); this.mouseHeld = new Set(); this.debugHeld = new Set();
+    this.fingers = new Map();       // touches held still: pointer id → where it went down (touch.js fingerHeld)
     this.debugAxis = null;          // G.debug.move
     this.debugStick = null;         // { rx, ry } raw right stick override (tests)
     this.padPrev = []; this.padNav = 0;
@@ -144,7 +145,7 @@ export class Input {
       this.setDevice('keyboard');
     });
     window.addEventListener('keyup', (e) => { this.keys.delete(e.code); });
-    window.addEventListener('blur', () => { this.keys.clear(); this.touchHeld.clear(); this.mouseHeld.clear(); this.drag = null; this.btns = 0; this.btnLive = false; });
+    window.addEventListener('blur', () => { this.keys.clear(); this.touchHeld.clear(); this.fingers.clear(); this.mouseHeld.clear(); this.drag = null; this.btns = 0; this.btnLive = false; });
     // mouse buttons: Pointer Events fire pointerdown only for the first button of a chord and pointerup only for the
     // last; the others arrive as pointermove with e.button set. Diffing e.buttons on all three sees every button.
     this.btns = 0;                  // e.buttons bits seen so far (1 LMB, 2 RMB, 4 MMB)

@@ -10,6 +10,8 @@ export default {
   'qt.mq-act1.dusk': 'Visit the Great Tree at dusk.',   // S-066
   'qt.mq-act1.dusk.obj': 'Visit the Great Tree at dusk',
   'qt.mq-act1.dusk.short': 'Great Tree',
+  'qt.mq-act1.dusk.wait': 'Visit the Great Tree tomorrow at dusk.',   // the evening she bloomed in
+  'qt.mq-act1.dusk.wait.obj': 'Visit the Tree tomorrow at dusk',
   'ht.mq-act1.talk.n': 'Somebody by the Tree is waiting for you, dear.',
   'ht.mq-act1.talk.a': 'Talk to Elder Shellby beside the pedestal. Press {interact} when you\'re close.',
   'ht.mq-act1.seeds.n': 'Three guardians, three corners. Which corner haven\'t you been to?',
@@ -19,6 +21,8 @@ export default {
   'ht.mq-act1.bloom.a': 'Walk up to the pedestal under the Tree and press {interact} to place each Starseed.',
   'ht.mq-act1.dusk.n': 'She\'s been sleepy all day. Maybe evening suits her.',
   'ht.mq-act1.dusk.a': 'Be in Sprout Village when the sky turns orange. Wait by the Tree if you like.',
+  'ht.mq-act1.dusk.wait.n': 'She\'s only just bloomed. Let the Tree have tonight to herself, dear.',
+  'ht.mq-act1.dusk.wait.a': 'Nothing more tonight. Be in Sprout Village tomorrow, when the sky turns orange.',
 
   // chapter 7 (S-066: its first step; S-067, S-068a and S-068b add theirs)
   'qt.mq-ch7.title': 'Under the Roots',

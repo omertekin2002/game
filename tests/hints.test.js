@@ -65,6 +65,10 @@ describe('nothing active', () => {
     const S = fixture('act1-bloomed'), away = { realm: 'cc' };
     expect(ask(S, undefined, 1)).toMatchObject({ id: 'ht.mq-act1.dusk.n', text: 'She\'s been sleepy all day. Maybe evening suits her.', source: 'quest', target: { anchor: 'pedestal' } });
     expect(ask(S, 'mq-act1', 2).id).toBe('ht.mq-act1.dusk.a');
+    // the evening of a bloom at dusk (bloomDusk has not come): tomorrow
+    const late = { ...S, tod: 18 / 24 };
+    expect([1, 2].map((l) => ask(late, 'mq-act1', l).id)).toEqual(['ht.mq-act1.dusk.wait.n', 'ht.mq-act1.dusk.wait.a']);
+    expect(ask({ ...late, flags: { ...S.flags, bloomDusk: true } }, 'mq-act1', 1).id).toBe('ht.mq-act1.dusk.n');
     expect(ask(S, undefined, 1, away)).toMatchObject({ id: 'ui.ask.nothing.home', text: 'There\'s still plenty asleep on Starseed Isle, dear.', source: 'nothing', target: null });
     expect(ask(S, 'errand-ribbit', 1, away).id).toBe('ui.ask.nothing.home');    // a quest that has not started has no step to ask about
     expect(ask(S, undefined, 1, { ...away, complete: true })).toMatchObject({ id: 'ui.ask.done.home', text: 'The isle is all yours, dear. Go and enjoy it.' });

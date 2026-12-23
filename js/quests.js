@@ -2,9 +2,10 @@
 // One model for main quests, side stories, activities and errands: steps with a text, a target, a `done` condition and a
 // two-part hint, advanced by events, never failed.
 //  A quest: { id, n, kind: 'main'|'side'|'activity'|'errand', realm, title, owner, start, doneWhen, steps: [
-//      { id, text, obj, short, vars, target, done, on, hint: [nudgeId, answerId] } ], reward, set, journal, adapter }
-//    text / obj (the objective line, ≤ 32 characters) / short (the compass label, ≤ 14) / title / hint are text ids
-//    (js/text/en/quests.js); vars names js/dialogue.js VARS providers that fill their {tokens}. target: null, { npc },
+//      { id, text, obj, short, textIf, vars, target, done, on, hint: [nudgeId, answerId], hintIf } ], reward, set, journal, adapter }
+//    text / obj (the objective line, ≤ 32 characters) / short (the compass label, ≤ 15) / title / hint are text ids
+//    (js/text/en/quests.js); textIf (S-066): [[cond, { text, obj }], ...], what the first that holds puts in their place (stepText; hintIf, the same for
+//    the hint: js/hints.js); vars names js/dialogue.js VARS providers that fill their {tokens}. target: null, { npc },
 //    { spawn }, { anchor } (S-066: a named record of the world, W[anchor]), { course } (S-158a: its start in W.courses), [x, z] or { realm } (S-080), with an
 //    optional realm. on: an EV key name ('TALK_END' ...), or omitted (any).
 //    doneWhen (S-066): what the finished quest leaves true, for a quest whose later steps ship later: reopen below
@@ -165,6 +166,12 @@ export function stepVars(S, st) {
   return v;
 }
 
+/** the text id of step st's `key` ('text', 'obj' or 'short') for save S as it is now (the first textIf that holds and names one, else the step's own) */
+export function stepText(S, st, key) {
+  for (const [when, x] of st.textIf || []) if (x[key] && test(S, when)) return x[key];
+  return st[key];
+}
+
 // ---------------------------------------------------------------- the objective line
 /** the realm quest q's step st has its target in (the quest's realm when the target names none) */
 export const targetRealm = (q, st) => (isObj(st.target) && typeof st.target.realm === 'string' ? st.target.realm : q.realm);
@@ -207,7 +214,7 @@ export function hudObjective(S, realm = 'home', ctx = {}) {
   const o = objective(S, realm, ctx);
   if (!o) return null;
   if (o.legacy) return 'legacy';
-  const st = o.def, out = { id: 'quest-' + o.id, quest: o.id, text: t(st.obj || st.text, o.vars), short: st.short ? t(st.short, o.vars) : '' };
+  const st = o.def, out = { id: 'quest-' + o.id, quest: o.id, text: t(stepText(S, st, 'obj') || stepText(S, st, 'text'), o.vars), short: st.short ? t(st.short, o.vars) : '' };
   const p = targetPos(o.target, ctx);
   if (p) { out.x = p.x; out.z = p.z; }
   return out;

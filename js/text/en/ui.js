@@ -81,6 +81,8 @@ export default {
   'ui.sled.keys.boost': '{dash} Boost',
   'ui.sled.keys.off': '{interact} Hop off',
   'ui.sled.keys.touch': 'Steer with the stick',
+  'ui.scene.skip': 'Skip',   // the ring that fills while a scene is being skipped (js/cutscenes.js skipRing)
+  'ui.scene.skip.touch': 'Hold to skip',
   'ui.pause.journal': 'Field Notes',
   'ui.map.tab.map': 'Map',
   // the sea chart (js/chart.js, js/hud/chart-card.js; the same lines as S-080's) and its card at a jetty (S-068b, js/ui.js openChart)

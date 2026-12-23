@@ -91,7 +91,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/combat.js`, `js/targeting.js`, `js/interact.js`, `js/spawn.js` | sword hit test, damage, kills, hurt, dizzy; module `wp4-targeting` (lock-on, aim friction, crosshair interaction); gameplay input, talk, shop, chests, pedestal, sim-time scheduler; spawner | §10, [WP4](wp/WP4.md) |
 | `js/entities.js`, `js/ai/`, `js/bosses.js`, `js/boss/`, `js/fight.js`, `js/npcs.js`, `js/fx-ground.js`, `js/actors-mod.js`, `js/lights-mod.js`, `js/audio-bus.js`, `js/audio.js` | enemies and projectiles, enemy archetypes, bosses, the boss framework (S-043), boss fights, villagers, ground telegraphs, module `wp5-actors`, light sources (module `lights`, S-042), event-driven audio, the sound engine | §10, §14.4, [WP5](wp/WP5.md) |
 | `js/cutscenes.js` | pedestal and ending cutscenes (the bloom watchers), world anchors, and the scene runtime (S-034, `SceneMixin`): `playScene` / `replayScene` with a queue of 2 that waits for `calm`, the shot presets, `say` boxes (one box per speaker run), poses, fades, `SCENE_EVENTS`, skip to the same save state, `EV.SCENE_END`; the free camera and the sky's, the actors' and the root door's events of I.6 (S-066) | §7.5, §15c, [WP1](wp/WP1.md) |
-| `js/scene-fx.js` | what only a scene draws (S-066, `SceneFx`: `game.sceneFx`): `streak(from, to, bright)` and `glint(at)`, lights in the sky placed round the camera at points of `Sky.cardAt`, and `card(key)`, a painted actor that turns to the camera (`CARDS`: `boat_far`). `tick(dt)` in sim time, `pose(camera, back)` per drawn frame, `clear()` with the scene | §15c |
+| `js/scene-fx.js` | what only a scene draws (S-066, `SceneFx`: `game.sceneFx`): `streak(from, to, bright)` and `glint(at)`, lights in the sky placed round the camera at points of `Sky.cardAt`, and `card(key)`, a painted actor that turns to the camera (`CARDS`: `boat_far`); a hidden quad of each kind is there for the warm-up. `tick(dt)` in sim time, `pose(camera, back)` per drawn frame, `clear()` with the scene | §15c |
 | `js/story-home.js` | module `story-home` (S-066): `bloomDuskDue(S, hour)` (pure; unit-tested in `tests/story-home.test.js`) and the flag `bloomDusk`, set as the running clock goes into dusk after the bloom, or on Continue at dusk or at night | §15c |
 | `js/scenes.js` | scene scripts (S-034, `docs/roadmap/bible/systems.md#scenes`): `addScenes` / `getScene` / `allScenes`, `SceneRun` (step order, `skipRest`, replay drops flags, `after` and save-changing emits), `stepEffects` ('next' numbering), `canStart` (`when` + `calm`), `NO_REPLAY`; the scripts are `js/content/scenes/<realm>.js` (the Catchers' handovers since S-034) (pure; unit-tested in `tests/scenes.test.js`, the scene lint in `tests/content.test.js`) | §15c |
 | `js/act1-mod.js` | module `act1` (Act I deepened): when the Great Tree's seed boughs blossom (S-009; the boughs are built by `Scenery.buildBoughs` in `js/scatter.js`), `G.debug.tree`; the music refresh on the Place beat (S-010); the healed regions (S-011: when each region heals and its sound, the lighthouse lamp's day state until `nellHome`, the Cairn crystal's night pulse and hum; Scenery draws the fairy rings and the warm spring, `Scenery.buildRings` / `buildSpring`, wp9-world the glow-moss, the lamp room's day glow, the day beam and the crystal pulse, `healSet`), `G.debug.heal`; the thornvine rings (S-013: each ring from the save on a session, the first-person rustle cue; `combat.js` `swingThorns` / `cutThorn` cut them, `interact.js` `openPouch` opens the gem pouch, `Scenery.buildThorns` draws them), `G.debug.thorns` | §6 |
@@ -2166,7 +2166,9 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
 - **`calm`**: `canStart(def, S, ctx)` needs the scene's `when` and `ctx.calm`: no fight (a won one winding down is over),
   no boss intro, no dialogue, shop or menu, Pip grounded and in control, no enemy alive within `SC.calmR` (24 m; in a town, one that stands
   outside it, cannot come in and is not attacking does not count, S-066), no fade. `playScene(id)` queues a scene (at most 2 waiting) until it can start.
-- **Skip**: `{interact}` held `SC.skipHold` (0.8 s; a ring fills) or `G.debug.scene.skip()`. `SceneRun.skipRest(S)`
+- **Skip**: `{interact}` held `SC.skipHold` (0.8 s; a ring fills) or `G.debug.scene.skip()`. The touch buttons are hidden in a scene, so there a finger
+  held still anywhere does it (S-066, `input.fingerHeld()`; one already down as the scene starts does not count), and the ring's label says "Hold to
+  skip" for the first `SC.tip` s and after a tap with no line up. `SceneRun.skipRest(S)`
   applies every unrun `flag` step and then `after`; the runtime also plays any unrun `emit: 'item'`, so a skipped
   scene leaves the save of a watched one.
 - **Replay**: `replayScene(id)` (the journal's Lore tab, §15f) runs with `flag` steps, `after` and save-changing emits
@@ -2178,7 +2180,8 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   holds and it starts again. Whatever a scene sets outside the save must go in `clearSceneParts(c)`, which every end runs (watched,
   skipped, `dropScenes` on a new session or a realm swap). A skip also runs its unrun `warp`s, because Pip is saved where he stands.
 - **Its hour** (S-066, a scene's field `hour`): from dawn until that evening hour the scene is drawn at it (`game.sceneTod`, set in the first black
-  frame; everything that draws by the time of day reads `game.shownHour`), and `S.tod` moves there at its end. A replay only draws it.
+  frame; the sky, the lights, the sun shafts, the Cairn crystal's pulse and the gates' night cues read `game.shownHour`, and so should whatever else is drawn
+  by the time of day), and `S.tod` moves there at its end. A replay only draws it. What acts goes by the clock (`S.tod`): conditions, the Lantern raising itself.
 - **Staged scenes** (S-066, `bound(def)`: a step names a `w:`, `xyz:` or `sky:` place): played without the play HUD (`#ui.in-scene`; the feed stays), and
   replayed only in their own realm (`sceneHere`).
 - **The free camera** (S-066, `sceneFly`, numbers in `FLY`): a `crane`, `orbit` or `look` at a `sky:` card, and a `look` or `wide` with `from`. A crane rises over the
@@ -2189,7 +2192,9 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   replay reads the same); `sky.windowsOn / windowsOut { isle: <land> | 'near4' }` (`Sky.setWin`, out over 0.8 s, handed back at the end);
   `sky.streak { from, to, bright }` and `fx.skyGlint { at }` (`js/scene-fx.js`); `spawn { model: 'boat_far' }` (a painted card, on the water) and
   `actor.path { actor, to, s }`; `fx.rootDoorOpen` and `light { id: 'rootDoor', on }` (`game.rootDoorSet`, `js/world-mod.js`: while a scene has the door in
-  hand the Great Tree's own triangles are cut out of the hollow behind it, `carveRoots`). Any shot at `w:rootDoor` shows the door.
+  hand the Great Tree's own triangles are cut out of the hollow behind it, `carveRoots`; the cut is worked out once, in the scene's first black frame,
+  `rootDoorSet({ ready: true })`, and kept with the door). Any shot at `w:rootDoor` shows the door. Hidden, it is shut at once, and the Tree has its roots back.
+- **A wide shot of Wenna** (`TALL`) stands back until Pip's feet are above the dialogue box as the lines to come will make it (`ui.dlgShare(lines)`).
 - **S-068b's events**: `warp { who: <a villager of the cast>, at, face }` puts him there, still until a pose, and `despawn { actor: <him> }` sends him back at once (`sceneGoesBack`: to his
   place as it is now, after a replay to where he stood; every end does it too); `spawn` with a look record's id (`duck`) makes one of the folk (`js/npcs.js`, so `pose` works on it), with a guardian's model
   its body at the anchor's own height, `scale` times its size; both take `face`. `jetty.old` and `jetty.build` show Nell's Jetty as it was and as it is.
@@ -2240,8 +2245,9 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
 
 ## 15e. Quests (`js/quests.js`, module `quests` in `js/quests-mod.js`, `js/content/quests/<realm>.js`) — bible: `docs/roadmap/bible/systems.md#quests`
 
-- **Shape**: `{ id, n, kind, realm, title, owner, start, doneWhen, steps: [{ id, text, obj, short, vars, target, done, on,
-  hint: [nudgeId, answerId] }], reward, set, journal, adapter }`. Kinds (`KINDS`) `main`, `side`, `activity`, `errand`;
+- **Shape**: `{ id, n, kind, realm, title, owner, start, doneWhen, steps: [{ id, text, obj, short, textIf, vars, target, done, on,
+  hint: [nudgeId, answerId], hintIf }], reward, set, journal, adapter }`. `textIf: [[cond, { text, obj, short }]]` (S-066) puts other words in their place while its
+  condition holds (`stepText`), as `hintIf: [[cond, [nudgeId, answerId]]]` does for the hint. Kinds (`KINDS`) `main`, `side`, `activity`, `errand`;
   `n` in its kind's `N_RANGE` (main 1-99, side 101-153, activities 201-212, errands 301-302). `obj` is the objective line
   (≤ 32 characters) and `short` the compass label (≤ 15). `target`: null, `{ npc }`, `{ spawn }`, `{ anchor }` (S-066: `W[anchor]`), `{ course }`
   (S-158a: its start in `W.courses`), `[x, z]` or `{ realm }` (S-080). `on` is an `EV` key name, or omitted for any event. `addQuests(list)` registers them and fills
@@ -2434,14 +2440,14 @@ the two far isles and their stones; and all of it in the one sky-sprite call, th
 real Use before and after `wennaAwake`, stage by stage, saved, cut short, and with a Starseed in the pocket; the night line over
 midnight, the day roll and a new session; the glow, the music, its level and the look at a Talk, through a whole scene and its skip, and
 at the title; the look up to her face, from every side in both cameras, with a hand on the mouse, and with the two settings that keep it
-down; the hum's distance, timing and light; Ask the Tree, her card's painting too, and "Wenna said". S-066's six play I.6: when it starts and when not; with a
-slime at the village's edge; watched, every beat and the world after it; skipped and cut off at eight moments, each against the watched save; watched
+down; the hum's distance, timing and light; Ask the Tree, her card's painting too, and "Wenna said". S-066's seven play I.6: when it starts and when not, and what the goal says meanwhile; with a
+slime at the village's edge; watched, every beat and light as it is drawn, and the world after it; skipped and cut off at eight moments, each against the watched save; skipped with a finger; watched
 again from the Lore tab by day, with Motion comfort, and refused in the Nook; and through the root door, chapter 7's first step. S-068a's three: Nell at her
 door (when she is there, walked up to, her reel and the tip of her rod, the Nook and back, an older session); her lines, her portrait, the chapter's
 step and a save that goes on at it; the village on the Lantern. S-068b's (`js/debug/tests/wenna-jetty.js`): the jetty by flag, walked on foot in both cameras, pushed at from every side, on the map, saved on, over the Nook and by its spawn, with the draw calls of three views;
 Ribbit's call; the speech started on foot among the critters of the Shores, watched beat by beat, skipped at seven moments and quit at three, watched again from the village; the chart by keys, pad and pointer; and "To be continued" with and without a land in reach.
 CI runs `wenna` in two shards. `wenna-layout` looks at her frame at the page's
-viewport: the HUD audit, 4.5:1 for the line and the name, the ornament on screen, no glint with motion comfort; and at the sea chart: the audit, all of it on the screen, its names apart.
+viewport: the HUD audit, 4.5:1 for the line and the name, the ornament on screen, no glint with motion comfort; at I.6's wide shot, Pip and Shellby clear of the box; and at the sea chart: the audit, all of it on the screen, its names apart.
 
 The `dungeons` suite's S-056a tests play the root door and Pip's Nook on the `act1-bloomed` fixture: nothing drawn, offered
 or solid at the anchor before `wennaAwake`; in and back out in under 100 ms with it; the bed, the stair's lid, the Keepsake
@@ -2454,7 +2460,7 @@ a wave, the trench hop early and late, and the stair both ways; its map, solver 
 CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`; the
 matrix entries: `smoke look feel-basic save-migrate wp1 wp2 wp3` then, in a fresh page, `wp8 wp9 act1`; `wp4`-`wp7`;
 `story bosses species journal journal-layout`, with `journal-layout` once more at `INPAGE_VIEWPORT=390x844` and
-`INPAGE_QUERY='noassets=all'`; `realm:1/4` to `realm:4/4`; `tools dungeons:1/2`; `dungeons:2/2`; `act-home`; `wenna wenna-layout`, the latter once more on the same phone); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
+`INPAGE_QUERY='noassets=all'`; `realm:1/4` to `realm:4/4`; `tools dungeons:1/2`; `dungeons:2/2`; `act-home`; `wenna wenna-layout`, the latter once more on the same phone and once at 667 × 375); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
 tables, save schema, the settings store, the dynamic-resolution controller against simulated displays, the service-worker
 registration and the PWA build checks), `tests/smoke.mjs` (headless Chromium with software WebGL: New Game, then Continue a valid, a
 corrupt and a newer-version save, each load with stored settings: valid, wrong-typed, unreadable; no service worker;

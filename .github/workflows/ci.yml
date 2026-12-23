@@ -162,6 +162,11 @@ jobs:
         env:
           INPAGE_VIEWPORT: 390x844
           INPAGE_QUERY: noassets=all
+      - name: The same on a phone held sideways (667x375)
+        if: matrix.id == 'wenna-1' && !cancelled()
+        run: node tests/inpage.mjs wenna-layout
+        env:
+          INPAGE_VIEWPORT: 667x375
       - name: Upload failure screenshot
         if: failure()
         uses: actions/upload-artifact@v4

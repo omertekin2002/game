@@ -19,10 +19,13 @@
 //                     "Wenna said" in number order
 //   S-066, I.6 "Wenna Wakes" (js/story-home.js, js/content/scenes/home.js, js/cutscenes.js, js/scene-fx.js):
 //   when it starts       the first dusk after the bloom, in the village; at once on Continue at dusk or at night, on entering the village from
-//                     elsewhere; not by day, not on the evening of the bloom itself; an enemy kept out at the village's edge does not hold it up
-//   watched              every beat: the lights out in order, each streak to the sky isle, the boat, the name plate, the door; and the world after it
+//                     elsewhere; not by day, not on the evening of the bloom itself, when the objective and the hint say tomorrow; an enemy kept
+//                     out at the village's edge does not hold it up
+//   watched              every beat: the lights out in order, each streak from its isle to the sky isle, seen, as the boat is; the name plate, the door in
+//                     a hollow clear of the Tree's roots, the cut back to Pip, no shader compiled on the way; and the world after it
+//   on a touch screen    a finger held anywhere skips it, on the box and off it, and the screen says so; a tap, a drag or a thumb already down does not
 //   skipped, cut off     at any moment: the save of the watched scene; quitting (or the page closing) in the middle saves nothing of it, and it
-//                     starts again; nothing of it is left in the picture
+//                     starts again; nothing of it is left in the picture, the root door shut
 //   watched again        from the Lore tab, by day: at the same evening hour, changing nothing; only at home. Motion comfort: cuts, no turns
 //   chapter 7            the compass to the root door, and its first step done in the Nook
 //   S-068a, Nell Pelliwick (js/content/folk.js, js/models.js birdDef, js/content/dialogue/home.js):
@@ -32,11 +35,13 @@
 //   the village          the six on the Lantern, and the parade's own words after it
 //   S-068b, Nell's Jetty, Mayor Ribbit's speech and the sea chart: js/debug/tests/wenna-jetty.js
 // `wenna-layout`: her frame at this viewport (CI runs it on a portrait phone with no art too): the HUD audit, 4.5:1 for the line and
-// the name, the ornament on screen, her two paintings in their places (with no art: the gradient, no corner), no glint with motion comfort
+// the name, the ornament on screen, her two paintings in their places (with no art: the gradient, no corner), no glint with motion comfort. I.6's wide shot
+// keeps Pip and Shellby above the box whatever the screen (CI runs it on a phone held sideways too)
 import * as THREE from 'three';
 import { Assets } from '../../assets.js';
 import { KIND as SKY_KIND } from '../../sky.js';
 import { SKY_HOME } from '../../sky-home.js';
+import { ROOT_DOOR_SIZE } from '../../props.js';
 import { store } from '../../core.js';
 import { MOUSE_K } from '../../view/view.js';
 import { DOOR_LINES, SAVE_KEY } from '../../data.js';
@@ -181,8 +186,43 @@ function leftovers(t) {
   const say = (bad, what) => { if (bad) out.push(what); };
   say(game.sceneTod !== null, 'its hour'); say(game.sceneFx.lights.length || game.sceneFx.cards.length, 'its lights'); say(Object.keys(game.sky.winT).length, 'its windows');
   game.scene.traverse((o) => say(o.visible && (o.name === 'scene light' || o.name === 'boat_far') , o.name)); say(d.show !== null || d.open !== 0 || d.light !== 0, 'its hands on the door');
+  say(d.k !== 0, 'the door ajar'); say(d.carved !== null, 'the Tree\'s roots cut'); say(document.querySelector('#skip-ring.show'), 'the skip ring');
   say(t.ui.root.classList.contains('in-scene'), 'the hidden HUD'); say(t.ui.fadeEl.classList.contains('lit') && !game.trans, 'a fade');
   return out;
+}
+/** what of the Great Tree 13 looks into the root door's arched opening meet, from 0.7 m before it to the back of its hollow → [[mesh, x, y, z in the door's space]] */
+function rootsInHollow(t) {
+  const { w, h, sill, deep } = ROOT_DOOR_SIZE, g = t.D.wp9.objects().rootDoor.g, tree = [], ray = new THREE.Raycaster(), a = new THREE.Vector3(), b = new THREE.Vector3();
+  t.game.scenery.greatTree.group.traverseVisible((m) => { if (m.isMesh && !m.isInstancedMesh) tree.push(m); });
+  const out = [];
+  for (const x of [-0.46, -0.23, 0, 0.23, 0.46]) for (const y of [0.12, 0.5, 0.92]) {
+    if (Math.hypot(x * w, Math.max(0, y * h - (h - w / 2))) > w / 2 - 0.04) continue;   // (over the arch: the frame)
+    g.localToWorld(a.set(x * w, sill + y * h, 0.7)); g.localToWorld(b.set(x * w, sill + y * h, -deep + 0.1));
+    ray.set(a, b.clone().sub(a).normalize()); ray.far = a.distanceTo(b);
+    const hit = ray.intersectObjects(tree, false)[0];
+    if (hit) out.push([hit.object.name || hit.object.parent.name || hit.object.type, ...g.worldToLocal(hit.point.clone()).toArray().map((v) => +v.toFixed(2))]);
+  }
+  return out;
+}
+/** a finger on the screen: `type` ('down', 'move', 'up') at (x, y), on whatever is there */
+const finger = (t, type, x, y, id = 71) => (document.elementFromPoint(x, y) || t.input.canvas).dispatchEvent(new PointerEvent('pointer' + type, { pointerType: 'touch', pointerId: id, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+/** run fn as on a touch screen, and leave the page as it was */
+async function onTouch(t, fn) {
+  const { input } = t, was = input.touchVisible, dev = input.lastDevice;
+  input.showTouch(); input.setDevice('touch'); t.frames(1);
+  try { await fn(); } finally {
+    input.dropFingers();
+    if (!was) { input.touchVisible = false; input.touchRoot.classList.add('hidden'); }
+    input.setDevice(dev); t.frames(1);
+  }
+}
+/** where a point of the world is in the picture → [x, y] in px from its top left, or null behind the camera */
+function onScreen(t, x, y, z) {
+  const cam = t.game.camera, v = new THREE.Vector3(x, y, z);
+  cam.updateMatrixWorld();
+  if (v.clone().applyMatrix4(cam.matrixWorldInverse).z > 0) return null;
+  v.project(cam);
+  return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight];
 }
 
 export default function register(suite) {
@@ -515,6 +555,10 @@ export default function register(suite) {
         t.ok(track(t) === 'wenna' && !lit(t) && Math.abs(t.G.audio.info().duck - 0.5) < 1e-6, 'and her music, soft', [track(t), lit(t), t.G.audio.info().duck]);
         ui.closeMenu(true); t.frames(2);
         t.ok(track(t) === 'ending' && t.G.audio.info().duck === 1, 'the journal closed: the region\'s', [track(t), t.G.audio.info().duck]);
+        // her chapter's row wears her leaf, as her card does (S-066)
+        D.quest.set('mq-ch7', 0); ui.openJournal('quests', 'play'); t.frames(1);
+        const row = ui.journalEl.querySelectorAll('.jlist .jrow')[ui.journal.rows.findIndex((r) => r.quest.id === 'mq-ch7')]; t.ok(row && row.querySelector('.jpor .wleaf') && !row.querySelector('.jpor.nop'), 'Under the Roots: her gold leaf', row && row.innerHTML);
+        ui.closeMenu(true); t.frames(1);
         // asked far from the pedestal, where nothing has fetched her paintings yet: her card has its golden leaves all the same
         forgetAsked(); D.teleport(0, 30, 0, 0); t.frames(3); await forgetArt(t);
         t.ok(ask() && !D.wenna().box, 'asked from the meadow'); await painting(t, card(), '::after', 'ui_frame_wenna_corner', 'the card\'s corner');
@@ -550,7 +594,11 @@ export default function register(suite) {
       // the bloom itself at dusk: that evening is its own
       n = await evening(t, 18.5, { patch: { ending: false } });
       game.S.ending = true; t.ok(started(t, 200) < 0 && F.get('bloomDusk') === undefined, 'a bloom at 18:30: not the same evening', F.get('bloomDusk'));
-      D.setTime(23); t.ok(started(t, 60) < 0, 'nor that night'); D.setTime(12); t.frames(2); D.setTime(17.39);
+      const goal = () => { t.frames(40); return t.ui.objText.textContent.split('\u00a0')[0]; };
+      const notes = () => { t.ui.openJournal('quests', 'play'); t.frames(1); t.ui.journal.select(t.ui.journal.rows.findIndex((r) => r.quest.id === 'mq-act1')); const B = t.ui.journalEl.querySelector('.jdbody'); B.querySelector('[data-a="ask"]').click(); B.querySelector('[data-a="ask"]').click(); const l = [...B.querySelectorAll('.jstep, .jat')].map((e) => e.textContent); t.ui.closeMenu(true); t.frames(1); forgetAsked(); return l.join(' | '); };
+      forgetAsked();
+      t.eq(goal(), text('qt.mq-act1.dusk.wait.obj'), 'beside the Tree that evening: the goal is tomorrow\'s'); t.eq(notes(), ['qt.mq-act1.dusk.wait', 'ht.mq-act1.dusk.wait.n', 'ht.mq-act1.dusk.wait.a'].map((k) => text(k)).join(' | '), 'and the journal and Ask the Tree say so');
+      D.setTime(23); t.ok(started(t, 60) < 0, 'nor that night'); t.eq(goal(), text('qt.mq-act1.dusk.wait.obj'), 'still tomorrow'); D.setTime(12); t.eq(goal(), text('qt.mq-act1.dusk.obj'), 'the next day: at dusk'); D.setTime(17.39);
       t.ok(started(t, 120) >= 0, 'the next dusk', F.get('bloomDusk'));
       game.dropScenes(); game.cutscene = null;
     }],
@@ -576,9 +624,12 @@ export default function register(suite) {
       const { game, ui, D, G } = t, F = D.flags, sky = game.sky, ped = game.world.rootDoor, door = () => D.wp9.objects().rootDoor;
       await Assets.loadDeferred();
       const log = [], names = [], boat = [], outs = {}, onAt = {}, lands = Object.fromEntries(SKY_HOME.cards.map((c) => [c.key, c.land]));
-      let streaks = 0, bright = null, landed = null, glint = false, opened = 0, lamp = 0, frame = 0, hours = new Set(), saved = null, hud = 1;
+      const card = (land) => SKY_HOME.cards.find((q) => q.land === land).key.slice(8), same = (p, q) => !!p && !!q && Math.abs(wrap(p.az - q.az)) < 1e-6 && Math.abs(p.y - q.y) < 1e-6 && p.R === q.R;
+      const inside = (p) => !!p && p[0] >= 0 && p[0] <= innerWidth && p[1] >= 0 && p[1] <= innerHeight, drawn = new Map(), hollow = [], programs = [], steps = getScene(I6).steps, boatAt = steps.findIndex((s) => s.model === 'boat_far');
+      let streaks = 0, bright = null, landed = null, glint = null, opened = 0, lamp = 0, frame = 0, hours = new Set(), saved = null, hud = 1, sails = 0, end = null, roots = null;
       await hearing(t, async (heard) => {
         t.ok(await evening(t, 18.5) >= 0, 'it starts');
+        roots = JSON.stringify(rootsInHollow(t)); if (sky.sprites.cards.length === 6) t.ok(roots !== '[]', 'the Tree\'s roots reach into the hollow of its door');   // (the painted one's do)
         const before = JSON.stringify(store.get(SAVE_KEY));
         run(t, () => false, (c) => {
           frame++;
@@ -596,8 +647,22 @@ export default function register(suite) {
             const h = Math.atan2(at[0] - C.x, at[2] - C.z), v = Math.atan2(at[1] - C.y, Math.hypot(at[0] - C.x, at[2] - C.z));
             landed = [wrap(h - q.az), v - Math.atan2(q.y - C.y, q.R)];
           }
-          if (L.some((o) => o.kind === 'glint')) glint = true;
-          if (c.actors.dandelionFar) boat.push(c.actors.dandelionFar.root.position.toArray());
+          // each light as it is drawn: how bright it gets, and where in the picture it sets out
+          for (const o of L) {
+            const m = o.quads[0], p = m.geometry.attributes.position, d = drawn.get(o) || drawn.set(o, { alpha: 0, from: null }).get(o), mid = (k) => (p.array[6 + k] + p.array[9 + k]) / 2;
+            if (m.visible && m.parent === game.scene && m.material.map) d.alpha = Math.max(d.alpha, m.material.opacity);
+            if (!d.from && m.material.opacity > 0) d.from = onScreen(t, mid(0), mid(1), mid(2));
+            if (o.kind === 'glint') glint = o;
+          }
+          const B = c.actors.dandelionFar && c.actors.dandelionFar.root;
+          if (B) {
+            const m = B.children[0];
+            boat.push(B.position.toArray());
+            if (B.visible && B.parent === game.scene && m.visible && m.material.opacity === 1 && m.material.map && inside(onScreen(t, B.position.x, B.position.y + 1, B.position.z))) sails++;
+          }
+          if (c.run.i === boatAt && !programs.length || B && programs.length < 3) { mainCalls(game); programs.push(game.renderer.info.programs.length); }   // (drawn: before she appears, and her first two frames)
+          if (!hollow.length && door().k > 0.9) hollow.push(!!door().carved, rootsInHollow(t));
+          end = game.camera.position.clone();
           if (ui.dlg) { const b = box(t), l = ui.dlg.lines[ui.dlg.i]; if (names.at(-1)?.[1] !== l) names.push([b.name, l, b.frame]); }
           opened = Math.max(opened, door().g.visible ? door().k : 0); lamp = Math.max(lamp, door().lit);
           if (c.run.i >= 5) hours.add(+game.shownHour.toFixed(2));
@@ -610,12 +675,15 @@ export default function register(suite) {
       // the lights: Threemills, Pinewhistle, Archwater, Duskwick, each dark before the next one fades
       t.note('outs', outs);
       if (sky.sprites.cards.length === 6) for (let i = 0; i < 4; i++) t.ok(outs[NEAR[i]] && (!i || outs[NEAR[i]][0] > outs[NEAR[i - 1]][1]), NEAR[i] + ' goes out after ' + (i ? NEAR[i - 1] : 'nothing'), outs);
-      t.eq(streaks, 4, 'a light flies from each'); t.eq(JSON.stringify(log.map((o) => o.bright)), '[false,false,false,true]', 'the last one bright');
-      t.ok(landed && Math.abs(landed[0]) < 0.01 && Math.abs(landed[1]) < 0.01, 'and ends on the sky isle', landed); t.ok(glint, 'with a glint');
+      t.eq(streaks, 4, 'a light flies from each'); log.forEach((o, i) => t.ok(same(o.from, sky.cardAt(card(NEAR[i]), true)) && same(o.to, sky.cardAt('skyIsle')), `light ${i + 1}: from ${NEAR[i]} to the sky isle`, [o.from, o.to]));
+      t.ok(log.every((o) => drawn.get(o).alpha > 0.9 && inside(drawn.get(o).from)), 'each is seen, and sets out in the picture', log.map((o) => drawn.get(o))); t.eq(JSON.stringify(log.map((o) => o.bright)), '[false,false,false,true]', 'the last one bright');
+      t.ok(landed && Math.abs(landed[0]) < 0.01 && Math.abs(landed[1]) < 0.01, 'and ends on the sky isle', landed); t.ok(glint && same(glint.from, sky.cardAt('skyIsle')) && drawn.get(glint).alpha > 0.9, 'with a glint there', glint && [glint.from, drawn.get(glint)]);
+      t.note('boat', { sails, frames: boat.length, programs });
+      t.ok(sails > boat.length * 0.8, 'the Dandelion is in the picture', [sails, boat.length]); t.ok(programs.length === 3 && programs[1] === programs[0] && programs[2] === programs[0], 'and nothing is compiled for her', programs);
       t.near(Math.hypot(boat.at(-1)[0] - 60, boat.at(-1)[2] - 200), (7 * boat.length) / 60, 0.5, 'the Dandelion sails in at 7 m/s'); t.ok(boat.length > 300 && boat.at(-1)[0] < 40 && boat.at(-1)[2] < 180 && Math.max(...boat.map((p) => Math.abs(p[1]))) <= 0.301, 'toward the lighthouse for 5 s, bobbing', [boat.length, boat.at(-1)]);
       t.eq(JSON.stringify(names.map((q) => q[0])), JSON.stringify(['The Great Tree', 'The Great Tree', 'The Great Tree', 'Elder Shellby', 'Wenna', 'Elder Shellby', 'Wenna', 'Wenna']), 'the name plates: hers once Shellby has said it');
       t.eq(JSON.stringify(names.map((q) => q[1])), JSON.stringify(getScene(I6).steps.filter((s) => s.say).map((s) => text(s.t))), 'the eight lines');
-      t.ok(opened > 0.99 && lamp > 0.99, 'the root door swings open, lit', [opened, lamp]);
+      t.ok(opened > 0.99 && lamp > 0.99, 'the root door swings open, lit', [opened, lamp]); t.eq(JSON.stringify(hollow), '[true,[]]', 'on a hollow with no root of the Tree in it');
       t.ok(hours.size === 1 && hours.has(19.5), 'in the evening, whatever the clock said', [...hours]); t.eq(hud, 0, 'without the HUD');
       // after it
       const S = game.S;
@@ -624,11 +692,14 @@ export default function register(suite) {
       t.ok(t.events('quest').some((q) => q.id === 'mq-ch7' && q.step === 0), 'and it said so');
       t.near(S.tod * 24, 19.5, 0.02, 'the evening has come');
       t.eq(kept(store.get(SAVE_KEY)), kept(game.saveData()), 'saved');
-      t.frames(40);
+      // back to Pip: a cut under closed lids, never a flight through the Tree
+      const lids = t.view.feel.cine.lids, eye = () => t.view.simEye(new THREE.Vector3()), back = [];
+      for (let i = 0; i < 40; i++) { back.push([+game.camera.position.distanceTo(end).toFixed(2), +game.camera.position.distanceTo(eye()).toFixed(2), +lids.k.toFixed(2)]); t.frames(1); }
+      t.ok(back.every(([a, b]) => a < 0.6 || b < 0.6), 'the camera is at the door or with Pip, nowhere between', back); t.ok(back.find(([, b]) => b < 0.6)[2] > 0.9, 'and goes over with the lids shut', back);
       t.ok(ui.obj && ui.obj.short === 'Under the Roots' && Math.hypot(ui.obj.x - ped.x, ui.obj.z - ped.z) < 0.01, 'the compass: Under the Roots, at the door', ui.obj);
       t.ok(Math.abs(wrap(t.view.yaw - Math.atan2(ped.x - t.pl.pos.x, ped.z - t.pl.pos.z))) < 0.02 && t.pl.state === 'normal' && t.view.shotW === 0, 'Pip faces the root door, free to go', [t.view.yaw, t.pl.state, t.view.shotW]);
       t.frames(60); t.eq(leftovers(t).join(), '', 'nothing of it left'); t.eq(game.sky.lampHeld.filter(Boolean).length, 0, 'nor the door\'s light');
-      t.ok(door().g.visible && door().k === 0, 'the door is there, shut');
+      t.ok(door().g.visible && door().k === 0, 'the door is there, shut'); t.eq(JSON.stringify(rootsInHollow(t)), roots, 'and the Tree has its roots back');
       D.freezeTime(true); D.setTime(23); t.frames(2);
       if (sky.sprites.cards.length === 6) t.ok(NEAR.every((k) => lights(t)[k] === 0), '23:00: the near isles are dark', lights(t));
       D.setTime(12); t.frames(120); t.eq(D.heal().shores.dayLamp, false, 'the lighthouse sleeps by day');
@@ -644,7 +715,7 @@ export default function register(suite) {
       const step = (n) => (c) => c.run.i >= n, flagAt = getScene(I6).steps.findIndex((s) => s.flag) + 1;
       await evening(t, 18.5); run(t); t.frames(2);
       const watched = kept(game.saveData()), hour = game.S.tod * 24;
-      const points = [['at once', step(0)], ['her first line', (c) => !!ui.dlg], ['rising over the Tree', step(11)], ['a light in the air', (c) => game.sceneFx.lights.length > 0], ['the boat', (c) => !!c.actors.dandelionFar && c.block && c.block.t < 2], ['just after nellHome', step(flagAt + 1)], ['Shellby walking', (c) => c.walks.some((w) => !w.done && w.actor.kind === 'npc')], ['the door open', (c) => c.run.i === c.run.steps.length]];
+      const points = [['at once', step(0)], ['her first line', (c) => !!ui.dlg], ['rising over the Tree', step(11)], ['a light in the air', (c) => game.sceneFx.lights.length > 0], ['the boat', (c) => !!c.actors.dandelionFar && c.block && c.block.t < 2], ['just after nellHome', step(flagAt + 1)], ['Shellby walking', (c) => c.walks.some((w) => !w.done && w.actor.kind === 'npc')], ['the door open', (c) => c.run.i === c.run.steps.length && t.D.wp9.objects().rootDoor.k === 1]];
       for (const [what, at] of points) {
         t.ok(await evening(t, 18.5) >= 0 && run(t, at), what + ': reached');
         const disk = JSON.stringify(store.get(SAVE_KEY));
@@ -669,6 +740,34 @@ export default function register(suite) {
       }
       t.ok(F.get('bloomDusk') === true, 'bloomDusk'); t.ok(started(t, 200) < 0, 'it does not play twice');
     }],
+    ['I.6 on a touch screen: a finger held still anywhere skips it, on the box, in the flight, where the stick was; a tap, a drag or a thumb already down does not; and it says how (S-066)', async (t) => {
+      const { game, ui, input, D } = t, ring = () => document.querySelector('#skip-ring.show'), W = innerWidth, H = innerHeight, box = () => { const r = ui.dlgEl.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+      await Assets.loadDeferred();
+      await onTouch(t, async () => {
+        const line = (c) => !!ui.dlg && c.run.i < 12, flight = (c) => c.run.i === 16;   // (turning from Threemills to Pinewhistle)
+        for (const [what, at, where] of [['on her line', line, box], ['on the picture over it', line, () => [W / 2, H * 0.3]], ['in the flight', flight, () => [W / 2, H / 2]], ['in the flight, where the stick is in play', flight, () => [W * 0.15, H * 0.85]]]) {
+          t.ok(await evening(t, 18.5) >= 0 && run(t, at), what + ': reached'); t.settle();
+          t.eq(input.touchRoot.style.display, 'none', 'no buttons');
+          const [x, y] = where();
+          finger(t, 'down', x, y); t.frames(40);
+          if (at === line) t.ok(!document.elementFromPoint(x, y).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })), what + ': a long press opens no menu');
+          t.ok(playing(t) && ring() && parseFloat(ring().style.getPropertyValue('--k')) > 0.7, what + ': the ring fills', ring() && ring().style.cssText);
+          t.frames(12); t.ok(!playing(t) && game.S.flags.wennaAwake === true && !ring(), what + ': held 0.8 s, skipped', game.S.flags);
+          finger(t, 'up', x, y); t.frames(2);
+          t.ok(input.touchRoot.style.display === '' && !input.fingerHeld(), what + ': and play goes on');
+        }
+        // what does not: taps, a drag, two short holds, the thumb he came with
+        await evening(t, 12, { max: 5 }); finger(t, 'down', W * 0.15, H * 0.85, 72); D.setTime(18.5); t.ok(started(t, 90) >= 0, 'it starts under a thumb on the stick'); t.frames(90); t.ok(playing(t), 'which does not skip it');
+        const tip = ring() && ring().textContent; finger(t, 'up', W * 0.15, H * 0.85, 72);
+        t.eq(tip, text('ui.scene.skip.touch'), 'the screen says how to'); run(t, line);
+        for (let i = 0; i < 3; i++) { finger(t, 'down', W / 2, H * 0.3); t.frames(30); finger(t, 'up', W / 2, H * 0.3); t.frames(2); } t.ok(playing(t), 'three short holds: not');
+        finger(t, 'down', W / 2, H * 0.3); for (let i = 0; i < 80; i++) { finger(t, 'move', W / 2 + i, H * 0.3); t.frames(1); } finger(t, 'up', W / 2 + 80, H * 0.3); t.ok(playing(t), 'a drag: not');
+        t.ok(run(t, flight), 'the flight'); t.frames(200); t.ok(playing(t) && !ring(), 'the words are gone after a while'); finger(t, 'down', W / 2, H / 2); t.frames(6); finger(t, 'up', W / 2, H / 2); t.frames(10); t.eq(ring() && ring().textContent, text('ui.scene.skip.touch'), 'a tap with nothing to read brings them back');
+        D.scene.skip(); t.frames(1); t.ok(!ring(), 'and they go with the scene');
+      });
+      // with keys nothing of it shows until {interact} is held
+      await evening(t, 18.5); t.frames(30); t.ok(playing(t) && !ring(), 'no words with a keyboard'); t.hold('interact'); t.frames(20); t.eq(ring() && ring().textContent, text('ui.scene.skip'), 'held: the ring'); t.release('interact'); D.scene.skip(); t.frames(1);
+    }],
     ['I.6 watched again from the Lore tab at noon: in the same evening, as it was, and nothing changes; not away from home; with motion comfort it cuts instead of turning (S-066)', async (t) => {
       const { game, ui, D } = t, sh = game.npcs.find((n) => n.id === 'shellby');
       await Assets.loadDeferred();
@@ -682,11 +781,11 @@ export default function register(suite) {
       t.settings.set('reduceMotion', true);
       b.click(); t.frames(1);
       t.ok(playing(t) && game.cutscene.run.replay, 'it plays');
-      let first = null;
-      run(t, () => false, (c) => { if (ui.dlg) names.add(box(t).name); if (ui.dlg && !first && ui.dlg.t > 0.1) first = game.camera.position.toArray(); if (c.run.i >= 5) hours.add(+game.shownHour.toFixed(2)); if (c.run.i >= 12 && c.run.i <= 33 && c.move) { const f = new THREE.Vector3(0, 0, -1).applyQuaternion(game.camera.quaternion), y = +Math.atan2(f.x, f.z).toFixed(2); if (yaws.at(-1) !== y) yaws.push(y); } });
+      let first = null, pulse = 0;
+      run(t, () => false, (c) => { pulse = Math.max(pulse, game.modules.find((m) => m.name === 'act1').pulse); if (ui.dlg) names.add(box(t).name); if (ui.dlg && !first && ui.dlg.t > 0.1) first = game.camera.position.toArray(); if (c.run.i >= 5) hours.add(+game.shownHour.toFixed(2)); if (c.run.i >= 12 && c.run.i <= 33 && c.move) { const f = new THREE.Vector3(0, 0, -1).applyQuaternion(game.camera.quaternion), y = +Math.atan2(f.x, f.z).toFixed(2); if (yaws.at(-1) !== y) yaws.push(y); } });
       t.eq([...names].join(), 'The Great Tree,Elder Shellby,Wenna', 'named as the first time');
       t.ok(first && Math.hypot(first[0], first[2] - 12.9) < 1, 'staged as the first time: behind Pip, under her face', first);
-      t.ok(hours.size === 1 && hours.has(19.5), 'in the evening', [...hours]);
+      t.ok(hours.size === 1 && hours.has(19.5), 'in the evening', [...hours]); t.eq(pulse, 1, 'and the Cairn crystal pulses as it does in the evening');
       t.ok(yaws.length >= 4 && yaws.length <= 7, 'the camera cut from isle to isle and never turned', yaws);
       t.eq(ui.menu, 'journal', 'the journal is back');
       const now = () => JSON.stringify([t.pl.pos.x, t.pl.pos.z, t.view.yaw, t.view.pitch].map((v) => +v.toFixed(4))), home = () => Math.hypot(sh.pos.x - sh.home.x, sh.pos.z - sh.home.z) < 1.3 && !sh.homing;
@@ -779,16 +878,18 @@ export default function register(suite) {
     }],
     ['the village on the Lantern: each of the six has a line about it from lanternGot until chapter 8 is done; the parade still starts with its own words (S-068a)', async (t) => {
       const { game, D, ui } = t, F = D.flags;
-      const say = (id) => { D.standAt(id); t.frames(3); t.press('interact'); t.frames(2); const l = ui.dlg && ui.dlg.lines.slice(); t.dlgDone(); t.frames(2); if (ui.shop) ui.closeShop(); t.frames(3); return l; };
+      // (each at his own spot: Shellby wanders up to the Tree's roots, where nobody can stand before him. And a press within 120 ms of a dialogue's end is
+      // dropped, js/interact.js: a quick machine is there sooner)
+      const say = async (id) => { const n = game.npcs.find((q) => q.id === id); if (!n.follow) n.resetHome(); D.standAt(id); t.frames(3); await t.wait(130); t.press('interact'); t.frames(2); const l = ui.dlg && ui.dlg.lines.slice(); t.dlgDone(); t.frames(2); if (ui.shop) ui.closeShop(); t.frames(3); return l; };
       await bloomed(t); for (const k of [1, 2, 3]) F.set('inst:' + k, true);
       const line = (id) => text(`home.npc.${id}.ch7`), six = ['shellby', 'ribbit', 'miso', 'clover', 'hoot', 'digby'];
       F.set('lanternGot', true);
-      for (const id of six) { const l = say(id); t.ok(l && l[0] === line(id), id + ': the Lantern first', l); }
-      t.eq(game.S.errands.ribbit, 1, 'and the parade has begun'); t.ok(text('home.errand.ribbit.hint') === say('ribbit').at(-1), 'with its directions said');
+      for (const id of six) { const l = await say(id); t.ok(l && l[0] === line(id), id + ': the Lantern first', l); }
+      t.eq(game.S.errands.ribbit, 1, 'and the parade has begun'); t.ok(text('home.errand.ribbit.hint') === (await say('ribbit')).at(-1), 'with its directions said');
       game.S.errands.ribbit = 2; game.npcs.find((n) => n.id === 'ribbit').resetHome();   // (done, and home again)
-      for (const id of ['shellby', 'ribbit', 'miso', 'hoot', 'digby']) t.eq(say(id).join(), line(id), id + ': again');
+      for (const id of ['shellby', 'ribbit', 'miso', 'hoot', 'digby']) t.eq((await say(id)).join(), line(id), id + ': again');
       F.set('ch8', true);
-      for (const id of six) { const l = say(id); t.ok(l && !l.includes(line(id)), id + ': not after chapter 8', l); }
+      for (const id of six) { const l = await say(id); t.ok(l && !l.includes(line(id)), id + ': not after chapter 8', l); }
       D.freezeTime(false);
     }],
     ...jettyTests({ fixture, load, goRealm, mainCalls, hearing }),
@@ -834,6 +935,20 @@ export default function register(suite) {
         a = audit(); f = a.frames.find(([q]) => q.endsWith('.frame-wenna'));
         t.ok(a.count === 0 && f && f[1] >= 4.5, 'Wenna said: the same', a.list.concat(a.frames));
       } finally { t.settings.set('reduceMotion', calm); if (ui.menu) ui.closeMenu(true); t.dlgDone(); forgetAsked(); D.freezeTime(false); t.frames(1); }
+    }],
+    ['I.6\'s wide shot at this viewport: Pip and Shellby stand clear of the box, feet and all, under Wenna\'s face, whoever speaks (S-066)', async (t) => {
+      const { game, ui } = t, W = game.world, wide = getScene(I6).steps.findIndex((s) => s.shot === 'wide') + 1, sh = game.npcs.find((n) => n.id === 'shellby');
+      const feet = (o) => onScreen(t, o.pos.x, W.ground(o.pos.x, o.pos.z), o.pos.z), lines = [];
+      t.ok(await evening(t, 18.5) >= 0 && run(t, (c) => c.run.i > wide && !!ui.dlg), 'reached');
+      for (let i = 0; i < 600 && game.cutscene.walks.some((w) => !w.done); i++) t.frames(1);   // (Shellby is there)
+      for (let i = 0; i < 3; i++) {
+        t.settle(); t.frames(1);
+        const B = ui.dlgEl.getBoundingClientRect(), n = ui.dlgEl.querySelector('.name').getBoundingClientRect(), face = onScreen(t, W.greatTree.x, W.greatTree.y + 7.5, W.greatTree.z), F = [t.pl, sh].map(feet), over = (p) => !!p && p[0] > 0 && p[0] < innerWidth && p[1] < (p[0] > n.left && p[0] < n.right ? Math.min(B.top, n.top) : B.top);
+        lines.push({ box: Math.round(B.top), plate: Math.round(n.top), pip: F[0].map(Math.round), shellby: F[1].map(Math.round), face: face.map(Math.round) });
+        t.ok(F.every(over), 'line ' + (i + 1) + ': their feet over the box', lines.at(-1)); t.ok(face[1] > 0 && face[0] > 0 && face[0] < innerWidth, 'her face in the picture', lines.at(-1));
+        if (i < 2) { const l = ui.dlg.lines[ui.dlg.i]; for (let k = 0; k < 600 && (!ui.dlg || ui.dlg.lines[ui.dlg.i] === l); k++) { if (ui.dlg) t.press('interact'); t.frames(4); } }
+      }
+      t.note('lines', lines); t.D.scene.skip(); t.frames(60);
     }],
     ...jettyLayout({ fixture, load }),
   ], { desc: 'Wenna\'s dialogue frame and the sea chart at this viewport (S-065, S-068b; run on a phone and with ?noassets)', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true } });

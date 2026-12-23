@@ -180,7 +180,7 @@ seed with the usual item-get text and fanfare. Lines (`HANDOVER` in `js/data.js`
 | Captain Pinch | "My lamp went dark the night she wilted, and Nell Pelliwick's boat is still out past the reef. A skipper doesn't let a lamp go out with a boat at sea." |
 | Frostbun | "It was shivering when it landed. Seeds catch cold. Everyone knows that. I hugged it all night." |
 
-The scene can be skipped (hold Use 0.8 s) and leaves the same save state as a watched one: the seed, plus the flags
+The scene can be skipped (hold Use, or a finger on a touch screen, 0.8 s) and leaves the same save state as a watched one: the seed, plus the flags
 `calm:<id>` (1, 2, 3 in the order the Catchers were calmed) and `handover:<id>`. No seed is left lying in the arena;
 the vines drop as before. After it, the Catcher stays sitting in its arena, 3 m from the centre toward the entrance,
 until the bloom, and Use on it reads `Talk · Grumble Shroom`: two "before" lines in turn while its seed is carried, one
@@ -281,7 +281,8 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   three, the view looks up the trunk, the tree blooms, the camera cranes up and around it, and the card "✿ Starseed Isle
   is blooming again! ✿ — Thanks for playing" appears. Free roaming continues; the village music becomes the ending theme.
 - **Wenna wakes** (S-066, scene `i6-wenna-wakes`, `js/content/scenes/home.js`; bible: docs/roadmap/bible/story.md#I.6): after the bloom the
-  compass reads "Visit the Great Tree at dusk". At the first dusk after it (17:24; a bloom that falls in the evening gets the next one), or
+  compass reads "Visit the Great Tree at dusk". At the first dusk after it (17:24; a bloom that falls in the evening gets the next one, and the
+  compass, the journal and Ask the Tree say "tomorrow" until that evening and its night are over), or
   at once when a bloomed save is Continued at dusk or at night, the scene starts by itself as soon as Pip is in Sprout Village and nothing is
   going on; enemies kept out at the village's edge do not hold it up. About 75 s, skippable, watchable again from the Lore tab. It plays
   in the evening light of 19:30 (or later, at the clock's own hour), and the clock stands there when it ends. The Tree speaks: "...Pip. Little Pip. I
@@ -291,7 +292,8 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   who is putting out the lights, and a green door opens in her roots, on the north side. With Motion comfort the view cuts from isle to isle
   instead of turning. **After it**: Act One's quest is done and chapter 7, *Under the Roots*, begins (compass: Under the Roots, the root door);
   the near isles stay dark at night, the lighthouse sleeps by day again, and the note on the second cottage's door reads "Back! ...Told you.
-  — N." Skipped, watched or cut off by quitting, the save comes to the same: nothing is saved while it runs, so a scene the player quits in the middle of
+  — N." On a touch screen, where a scene hides the buttons, any scene is skipped by holding a finger anywhere; "Hold to skip" says so as it
+  begins, and again after a tap with no line to read. Skipped, watched or cut off by quitting, the save comes to the same: nothing is saved while it runs, so a scene the player quits in the middle of
   starts again on the next Continue.
 - **Wenna at the pedestal** (S-065, `js/content/wenna.js`; bible: docs/roadmap/bible/story.md#wenna-lines): once the Great Tree is
   awake (`wennaAwake`, I.6 above) the empty-handed prompt there is **Talk · the Great Tree**, and from the front of it the look goes up to
@@ -536,7 +538,7 @@ offers nothing. `Look · Plaque` counts: "Starseed Isle · 2 of 4". With all fou
 `Read · Plaque` shows the land's fifth line on letter paper; Starseed Isle's is "Something kept awake, something carried up,
 something written down, something planted. That is how a home is kept."
 
-**Under the Roots** (S-059: rooms 1-5 of the first dungeon; built, not yet open to players). The stair in the Nook goes down to a
+**Under the Roots** (S-059: rooms 1-5 of the first dungeon; open from I.6 on, S-066, as the Nook is). The stair in the Nook goes down to a
 warm root cellar. The Root Stair has a sign ("Lanterns by the Lamplighters. If one goes out, please light it again."). In the
 Drip Hall two Dozy Bats sleep head down until Pip comes near, and a crystal stands on a raised root: hop up, swing, and two
 lanterns light and the bud door between them opens. In the Rolled Tunnel two Jelly Slimes come first; then the carved block goes

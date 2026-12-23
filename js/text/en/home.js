@@ -180,7 +180,7 @@ export default {
   'home.scene.i6.07': 'Someone is putting out the lights. I don\'t know who. Will you find out for me?',
   'home.scene.i6.08': 'There. A door in my roots, on the north side. It goes down to your room, little Pip, and further than that. Come and see.',
   'home.toast.nellHome': '✿ Nell is home! The lighthouse brought her in.',
-  'home.door.nell.back': 'A note on the door: "Back! ...Told you. — N."',   // the second cottage's (DOOR_LINES[1]) from nellHome on
+  'home.door.nell.back': 'A note on the door: \'Back! ...Told you. — N.\'',   // the second cottage's (DOOR_LINES[1]) from nellHome on
 
   // ---- the Catchers' handovers (story.md #I.2-I.4, S-005): their three lines, said by the scenes in
   // js/content/scenes/home.js (S-034; js/data.js HANDOVER stays as the word-for-word reference)

@@ -11,7 +11,7 @@
 // by the wp1-feel module before the camera): the seed from its interpolated flight time, the crane from render time.
 // - scene scripts (S-034, systems.md#scenes; SceneMixin below): js/scenes.js runs a script's steps (pure), this runtime
 //   drives the camera presets, the dialogue, the actors and the events. A scene waits in a queue (at most 2) until the
-//   world is calm, skips to the same save state (G.debug.scene.skip, or {interact} held 0.8 s) and replays from the
+//   world is calm, skips to the same save state (G.debug.scene.skip, or {interact} or a finger held 0.8 s) and replays from the
 //   journal changing nothing. The Catchers' handovers (S-005, story.md #I.2) are the first scripts
 //   (js/content/scenes/home.js): a Catcher's first win ends with it sitting down (bosses.js), then its scene plays: the
 //   wide shot, the hold, a two shot over Pip's shoulder, its lines with the Starseed held out, the pov hand-back, the
@@ -443,8 +443,9 @@ export const CutsceneMixin = {
 /** the runtime's staging: the shot presets (two: `two` m behind Pip, `twoUp` m up, `twoSide` m to his right; over:
  *  `over` m behind the speaker, `overUp` m over its anchor; wide: `wide` m back toward Pip, `wideUp` m up; crane: `crane`
  *  m over the target) and their horizontal FOVs; actors walk at `walk` m/s; an enemy alive within `calmR` m keeps a
- *  scene waiting; {interact} held `skipHold` s skips */
-export const SC = { two: 2.4, twoUp: 1.4, twoSide: 0.55, over: 2.4, overUp: 0.4, wide: 14, wideUp: 6, crane: 15, fovH: 56, wideFovH: 62, walk: 1.6, calmR: 24, skipHold: HO.skipHold, endOut: 0.4 };
+ *  scene waiting; {interact}, or on a touch screen a finger anywhere (its buttons are hidden), held `skipHold` s skips. That screen says so for
+ *  the first `tip` s and `tipAgain` s after a touch that has nothing to read on with */
+export const SC = { two: 2.4, twoUp: 1.4, twoSide: 0.55, over: 2.4, overUp: 0.4, wide: 14, wideUp: 6, crane: 15, fovH: 56, wideFovH: 62, walk: 1.6, calmR: 24, skipHold: HO.skipHold, tip: 5, tipAgain: 2.5, endOut: 0.4 };
 /** an `enter:w:` scene starts within r m of its anchor and dy m of its floor (S-090) */
 const ENTER = { r: 2, dy: 1.2 };
 /** the free camera (S-066): `lookout` is where a crane at the sky rises to, over the Great Tree's crown, by way of `over` (clear of its leaves). The
@@ -455,8 +456,9 @@ const ENTER = { r: 2, dy: 1.2 };
 export const FLY = { lookout: [0, 32, 0], over: [0, 34, 17], sky: 27, land: 36, from: 40, tall: 25, turn: 26, lead: 0.55, cut: 0.95, push: 1.5, far: 8, out: 0.8, anchor: 200 };
 /** a wide shot of somebody much taller than Pip (Wenna): from behind him, `up` m over his feet and `side` m to his right, or halfway to the villager of the
  *  cast who stands (or is walking) within `near` m of him, back until `top` m over the target and his feet both fit over the dialogue box (the picture's
- *  lowest `box`), `gap` clear of the top, and the two of them `margin` m clear of the sides */
-const TALL = { over: 4, up: 1.7, side: 1.6, near: 6, top: 2.2, box: 0.27, gap: 0.05, margin: 0.9, d: [4, 20] };
+ *  lowest `box`; more where the box of the lines to come is taller, on a phone held sideways, and `foot` over that), `gap` clear of the top, and the two of
+ *  them `margin` m clear of the sides */
+const TALL = { over: 4, up: 1.7, side: 1.6, near: 6, top: 2.2, box: 0.27, foot: 0.015, gap: 0.05, margin: 0.9, d: [4, 20] };
 /** the isles a sky.windows event names: a land, or near4 (js/sky-home.js) */
 const NEAR4 = ['threemills', 'pinewhistle', 'archwater', 'duskwick'];
 const isles = (name) => (name === 'near4' ? NEAR4 : [name]).map((l) => SKY_HOME.cards.find((c) => c.land === l)).filter(Boolean);
@@ -696,8 +698,9 @@ export const SceneMixin = {
       type: 'scene', id: def.id, def, run, t: 0, shot: 0, move: null, mode: view.mode, looked: false,
       pip: { x: pl.pos.x, y: pl.pos.y, z: pl.pos.z, facing: pl.facing, yaw: view.yaw, pitch: view.pitch },
       block: null, holdT: 0, actors: {}, posed: new Set(), walks: [], seed: null, seedT: 0, b: null, fade: null, fadeA: 0, faded: false,
-      ended: false, whole: whole(def), hour: sceneHour(def, (this.S.tod || 0) * 24), wins: {}, sky: false, door: false, jetty: false, eye: null, moved: new Map(), named: false,
+      ended: false, whole: whole(def), hour: sceneHour(def, (this.S.tod || 0) * 24), wins: {}, sky: false, door: false, jetty: false, eye: null, moved: new Map(), named: false, tipT: SC.tip,
     });
+    this.input.dropFingers();                 // (a thumb still on the stick as he walks into it does not skip it)
     pl.state = 'frozen'; pl.vel.set(0, 0); pl.autoMove = null; pl.endSwing();
     this.ui.root.classList.toggle('in-scene', bound(def));   // a staged one is watched without the hearts, the compass and the map (styles.css)
     this.skipScene = def.skippable ? () => this.skipCurrentScene() : null;
@@ -714,10 +717,13 @@ export const SceneMixin = {
       const b = /^boss:/.test(ref) ? this.bosses[ref.slice(5)] : null;
       if (b && b.sat) { b.prevFacing = b.facing; b.facing = dampAngle(b.facing, yawOf(this.player.pos.x - b.pos.x, this.player.pos.z - b.pos.z), 3, dt); }
     }
-    // {interact} held for SC.skipHold s skips the scene (a press still reads the lines); a ring fills while it is held
+    // {interact} held for SC.skipHold s skips the scene (a press still reads the lines); a ring fills while it is held.
+    // A finger held still anywhere does the same: the touch buttons are not there in a scene (touch.js)
     if (c.def.skippable) {
-      c.holdT = this.input.held('interact') ? c.holdT + dt : 0;
-      this.skipRing(c.holdT / SC.skipHold);
+      const finger = this.input.fingerHeld(), touch = this.input.touchVisible && this.input.lastDevice === 'touch';
+      c.holdT = this.input.held('interact') || finger ? c.holdT + dt : 0;
+      c.tipT = finger && !this.ui.dlg ? Math.max(c.tipT, SC.tipAgain) : c.tipT - dt;
+      this.skipRing(c.holdT / SC.skipHold, touch && c.tipT > 0);
       if (c.holdT >= SC.skipHold) { this.skipCurrentScene(); return; }
     }
     this.tickScene(c, dt);
@@ -774,8 +780,12 @@ export const SceneMixin = {
     else { const a = m.a0 + (m.a1 - m.a0) * k; _w.set(m.at.x + Math.sin(a) * m.r, m.y, m.at.z + Math.cos(a) * m.r); }
     shots.move(c.shot, _w, m.at);
   },
-  /** the picture is black (a fade out has ended): what may change unseen does. The evening comes (js/scenes.js sceneHour) */
-  sceneDark(c) { if (c.hour !== null) this.sceneTod = c.hour / 24; },
+  /** the picture is black (a fade out has ended): what may change unseen does. The evening comes (js/scenes.js sceneHour), and what the root door's
+   *  shot would stop the picture for is worked out here */
+  sceneDark(c) {
+    if (c.hour !== null) this.sceneTod = c.hour / 24;
+    if (c.def.steps.some((s) => s.at === 'w:rootDoor')) this.rootDoorSet({ ready: true });
+  },
   /** run steps until one blocks (go: true never does), or end the scene after its last */
   advanceScene(c, dt) {
     if (c.block && !this.sceneBlockDone(c, c.block, dt)) return;
@@ -965,11 +975,13 @@ export const SceneMixin = {
       const by = Object.keys(c.def.cast || {}).map((id) => this.sceneActor(c, id)).filter((a) => a && a.kind === 'npc').map((a) => (c.walks.find((w) => !w.done && w.actor.o === a.o) || { to: a.pos }).to)
         .map((p) => (p.x - P.x) * rx + (p.z - P.z) * rz).find((s) => Math.abs(s) < K.near), side = by === undefined ? K.side : by / 2;
       const th = tv * this.camera.aspect, span = by === undefined ? 0 : Math.abs(by) / 2 + K.margin;
+      const rest = c.run.rest(), end = rest.findIndex((s) => stepKind(s) === 'shot'), lines = (end < 0 ? rest : rest.slice(0, end)).filter((s) => s.say).map((s) => t(s.t));
+      const box = Math.max(K.box, lines.length ? this.ui.dlgShare(lines) + K.foot : 0);
       let d = Math.max(K.d[0], span / th), r = 0;
       for (; d < K.d[1]; d += 0.5) {
         const top = Math.atan2(at.y + K.top - P.y - K.up, l + d), foot = Math.atan2(-K.up, d);
         r = top - Math.atan(tv * (1 - 2 * K.gap));                     // the pitch with its top at the top
-        if (foot >= r - Math.atan(tv * (1 - 2 * K.box))) break;        // his feet over the box
+        if (foot >= r - Math.atan(tv * (1 - 2 * box))) break;          // his feet over the box
       }
       pos = new THREE.Vector3(P.x + ux * d + rx * side, P.y + K.up, P.z + uz * d + rz * side);
       from = new THREE.Vector3(P.x, P.y + K.up, P.z);
@@ -1071,7 +1083,7 @@ export const SceneMixin = {
     this.sceneTod = null;
     this.ui.root.classList.remove('in-scene');
     if (c.sky) for (const k of isles('near4')) this.sky.setWin(k.key, null);
-    if (c.door) this.rootDoorSet({ show: null, open: 0, light: 0 });
+    if (c.door) this.rootDoorSet({ show: null, open: 0, light: 0, now: c.run.replay });   // (a replay puts Pip back where he stood, which may be before it)
     if (c.jetty && this.jetty) this.jetty.show(null);
     for (const n of [...(c.moved || new Map()).keys()]) this.sceneGoesBack(c, n);
     if (c.seed) { this.scene.remove(c.seed); c.seed = null; }
@@ -1173,17 +1185,18 @@ export const SceneMixin = {
     }
     this.sceneQueue = [];
   },
-  /** the skip ring: k (0-1) of the hold; hidden at 0 */
-  skipRing(k) {
+  /** the skip ring: k (0-1) of the hold; hidden at 0, but for a `tip`: it says how to skip */
+  skipRing(k, tip = false) {
     let el = this.skipEl;
     if (!el) {
-      if (!(k > 0) || typeof document === 'undefined') return;
+      if (!(k > 0 || tip) || typeof document === 'undefined') return;
       el = this.skipEl = document.createElement('div');
       el.id = 'skip-ring';
-      el.innerHTML = '<i></i><span>Skip</span>';
+      el.innerHTML = '<i></i><span></span>';
       document.body.appendChild(el);
     }
-    el.classList.toggle('show', k > 0.02);
+    if (el.tip !== tip) { el.tip = tip; el.lastChild.textContent = t(tip ? 'ui.scene.skip.touch' : 'ui.scene.skip'); }
+    el.classList.toggle('show', k > 0.02 || tip);
     el.style.setProperty('--k', clamp(k, 0, 1).toFixed(3));
   },
 };

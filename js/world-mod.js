@@ -194,17 +194,21 @@ const BUILD_KEYS = ['root', 'crown', 'lanternHalos', 'landmarkObjs', 'moss', 'be
   'waymarkIcons', 'windows', 'bunting', 'buntingStrings', 'pools', 'edgeStones', 'lampMesh', 'waymarkPosts', 'gates', 'sockets', 'frog', 'rootDoor', 'anim', 'spans', 'keep', 'stats'];
 
 /** mesh m's triangles that reach into a box ([half width, y0, y1, z0, z1] in the space `M` takes m's to), cut at its faces → { mesh, geo, all (its
- *  index, or null), cut (the index without them), patch (a Mesh of the parts outside the box, in m's place) } or null */
+ *  index, or null), cut (the index without them), patch (a Mesh of the parts outside the box, in m's place) } or null. The Great Tree has 54,000
+ *  triangles: each corner is tested against the box once, and only a triangle that is not wholly beyond one face costs more than a look */
 function carveBox(m, M, [bx, y0, y1, z0, z1]) {
-  const geo = m.geometry, P = geo.attributes.position, idx = geo.index, count = idx ? idx.count : P.count, keep = [], parts = [], p = [0, 1, 2].map(() => new THREE.Vector3()), q = new THREE.Vector3();
+  const geo = m.geometry, P = geo.attributes.position, idx = geo.index, count = idx ? idx.count : P.count, keep = new (P.count > 65535 ? Uint32Array : Uint16Array)(count), parts = [], p = [0, 1, 2].map(() => new THREE.Vector3()), q = new THREE.Vector3();
   const faces = [(v) => v.x - bx, (v) => -v.x - bx, (v) => v.y - y1, (v) => y0 - v.y, (v) => v.z - z1, (v) => z0 - v.z];   // > 0: outside
   const at = (w) => q.set(0, 0, 0).addScaledVector(p[0], w[0]).addScaledVector(p[1], w[1]).addScaledVector(p[2], w[2]);
+  const beyond = new Uint8Array(P.count);                              // a bit for each face a corner lies outside of
+  for (let j = 0; j < P.count; j++) { q.fromBufferAttribute(P, j).applyMatrix4(M); beyond[j] = (q.x > bx) | (q.x < -bx) << 1 | (q.y > y1) << 2 | (q.y < y0) << 3 | (q.z > z1) << 4 | (q.z < z0) << 5; }
+  let kept = 0;
   for (let i = 0; i < count; i += 3) {
-    const t = [i, i + 1, i + 2].map((j) => (idx ? idx.getX(j) : j));
+    const t0 = idx ? idx.getX(i) : i, t1 = idx ? idx.getX(i + 1) : i + 1, t2 = idx ? idx.getX(i + 2) : i + 2;
+    if (beyond[t0] & beyond[t1] & beyond[t2]) { keep[kept++] = t0; keep[kept++] = t1; keep[kept++] = t2; continue; }   // (nearly all of them)
+    const t = [t0, t1, t2], outs = [];
     for (let k = 0; k < 3; k++) p[k].fromBufferAttribute(P, t[k]).applyMatrix4(M);
     let inside = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];                  // a polygon, its corners as weights of the triangle's
-    const outs = [];
-    if (faces.some((f) => p.every((v) => f(v) > 0))) inside = [];      // (wholly beyond one face: nearly all of them)
     for (const f of faces) {
       if (!inside.length) break;
       const a = [], b = [];
@@ -216,10 +220,10 @@ function carveBox(m, M, [bx, y0, y1, z0, z1]) {
       if (b.length > 2) outs.push(b);
       inside = a.length > 2 ? a : [];
     }
-    if (!inside.length) keep.push(...t);
+    if (!inside.length) for (const j of t) keep[kept++] = j;
     else for (const o of outs) for (let k = 1; k + 1 < o.length; k++) for (const w of [o[0], o[k], o[k + 1]]) parts.push([t, w]);
   }
-  if (keep.length === count) return null;
+  if (kept === count) return null;
   const pg = new THREE.BufferGeometry();
   for (const [name, A] of Object.entries(geo.attributes)) {
     const n = A.itemSize, arr = new Float32Array(parts.length * n);
@@ -230,7 +234,7 @@ function carveBox(m, M, [bx, y0, y1, z0, z1]) {
   patch.name = 'root door patch'; patch.frustumCulled = false; patch.userData.cull = { dist: Infinity };
   patch.position.copy(m.position); patch.quaternion.copy(m.quaternion); patch.scale.copy(m.scale); patch.updateMatrix();
   patch.castShadow = m.castShadow; patch.receiveShadow = m.receiveShadow; patch.renderOrder = m.renderOrder; patch.layers.mask = m.layers.mask;
-  return { mesh: m, geo, all: idx, cut: new THREE.BufferAttribute(P.count > 65535 ? new Uint32Array(keep) : new Uint16Array(keep), 1), patch };
+  return { mesh: m, geo, all: idx, cut: new THREE.BufferAttribute(keep.slice(0, kept), 1), patch };
 }
 
 // ------------------------------------------------------------------ the module
@@ -342,7 +346,7 @@ const mod = {
    *  outline caches), the cached props.js geometries (this.keep) and the Assets textures stay */
   disposeWorld() {
     if (!this.root) return;
-    if (this.rootDoor && this.rootDoor.carved) this.carveRoots(false);   // (the tree's geometry is the model cache's)
+    if (this.rootDoor) { this.carveRoots(false); for (const c of this.rootDoor.cuts.values()) if (c) c.patch.geometry.dispose(); }   // (the tree's geometry is the model cache's)
     const shared = new Set([...Object.values(this.mats), sharedOutline('prop'), sharedOutline('big')]), keep = this.keep || new Set();
     const objs = [], geos = new Set(), mats = new Set(), texs = new Set([this.signTex, this.iconTex]);
     const collect = (o) => o.traverse((c) => {
@@ -370,6 +374,7 @@ const mod = {
   onSession(isNew) {
     const g = this.game;
     this.moved = null;
+    if (this.rootDoor) this.swingRootDoor(this.rootDoor.open);   // (left in the middle of its swing: it begins as it is to be)
     if (!g || isNew) return;
     const pl = g.player, p0 = { x: pl.pos.x, z: pl.pos.z };
     if (this.freeSpot(p0.x, p0.z)) return;
@@ -1139,7 +1144,7 @@ const mod = {
   // ---------------------------------------------------------------- the root door (S-056a)
   /** the door to Pip's Nook on the Great Tree's north side (W.rootDoor, world.js placeRootDoor): drawn, and solid, only while
    *  its portal is offered (js/portals.js portalState: Wenna is awake), or while the I.6 scene shows it (rootDoorSet).
-   *  this.rootDoor = { g, leaf (null: a GLB), col, show, open, k }. A GLB in the root_door slot replaces the code model */
+   *  this.rootDoor = { g, leaf (null: a GLB), col, show, open, k, carved, cuts (carveRoots) }. A GLB in the root_door slot replaces the code model */
   buildRootDoor(game) {
     const W = game.world, D = W.rootDoor;
     if (!D) return;
@@ -1182,11 +1187,11 @@ const mod = {
       }
       weeds.cut = new THREE.BufferAttribute(pos.count > 65535 ? new Uint32Array(keep) : new Uint16Array(keep), 1);
     }
-    this.rootDoor = { g, leaf, col, weeds, show: null, open: 0, k: 0, light: 0, lit: 0, carved: null };
+    this.rootDoor = { g, leaf, col, weeds, show: null, open: 0, k: 0, light: 0, lit: 0, carved: null, cuts: new Map() };
     this.anim.push((t, dt) => {
       const d = this.rootDoor;
       // (every frame: a rehash of the colliders switches them all on)
-      const on = d.show != null ? d.show : !!(game.S && game.state === 'play' && portalState(D.portal, game.S, NOCTX) !== 'hidden');
+      const on = this.rootDoorShown();
       col.active = on;
       if (g.visible !== on) {
         g.visible = on;
@@ -1201,42 +1206,64 @@ const mod = {
         if (L) { L.color.setHex(0xffb860); L.distance = 7; L.decay = 1.6; L.intensity = 1.8 * d.lit; L.position.set(D.x + Math.sin(D.rot) * 1.1, D.y + 1.5, D.z + Math.cos(D.rot) * 1.1); }
         else game.sky.releaseLight('rootDoor');
       }
-      if (d.carved && d.show == null && d.open === 0 && d.k === 0) this.carveRoots(false);
-      if (!on || !leaf || d.k === d.open) return;
-      d.k = d.open > d.k ? Math.min(d.open, d.k + dt / 0.8) : Math.max(d.open, d.k - dt / 0.8);
-      leaf.rotation.y = 1.75 * d.k * d.k * (3 - 2 * d.k);   // inward, about its hinge
+      if (d.k !== d.open) this.swingRootDoor(!on ? d.open : d.open > d.k ? Math.min(d.open, d.k + dt / 0.8) : Math.max(d.open, d.k - dt / 0.8));
     });
   },
+  /** is the root door in the picture: as a scene has it, else as the rule has it (buildRootDoor) */
+  rootDoorShown() {
+    const d = this.rootDoor, g = this.game;
+    return d.show != null ? d.show : !!(g.S && g.state === 'play' && portalState(g.world.rootDoor.portal, g.S, NOCTX) !== 'hidden');
+  },
+  /** the leaf k (0..1) of the way open, inward about its hinge. Shut, and no scene's any more: the Tree has its roots back */
+  swingRootDoor(k) {
+    const d = this.rootDoor;
+    d.k = k;
+    if (d.leaf) d.leaf.rotation.y = 1.75 * k * k * (3 - 2 * k);
+    if (k === 0 && d.open === 0 && d.show == null) this.carveRoots(false);
+  },
   /** the hollow behind the door, clear of the Great Tree's own roots while a scene has the door open (S-066: one reached in over its top right
-   *  corner): the triangles of the tree that reach into it leave their mesh's index, and what of them lies outside it is drawn by a patch */
-  carveRoots(on) {
+   *  corner): the triangles of the tree that reach into it leave their mesh's index, and what of them lies outside it is drawn by a patch. The cuts
+   *  are worked out once and kept with the door (`ready`: only that, for a scene to do in the dark) */
+  carveRoots(on, ready = false) {
     const d = this.rootDoor, T = this.game.scenery && this.game.scenery.greatTree;
     if (!on) {
-      for (const c of d.carved || []) { c.geo.setIndex(c.all); c.patch.removeFromParent(); c.patch.geometry.dispose(); }
+      if (!d.carved) return;
+      for (const c of d.carved) { c.geo.setIndex(c.all); c.patch.removeFromParent(); }
       d.carved = null;
       this.game._sceneDirty = true;
       return;
     }
     if (d.carved || !T) return;
-    const { w, h, sill, deep } = ROOT_DOOR_SIZE, box = [w / 2 + 0.04, sill, sill + h + 0.04, -deep + 0.02, 0.04], out = (d.carved = []);
-    d.g.updateMatrixWorld(true); T.group.updateMatrixWorld(true);
+    const { w, h, sill, deep } = ROOT_DOOR_SIZE, box = [w / 2 + 0.04, sill, sill + h + 0.04, -deep + 0.02, 0.04], out = [];
     T.group.traverseVisible((m) => {
       if (!m.isMesh || m.isInstancedMesh) return;
-      const c = carveBox(m, _m.copy(d.g.matrixWorld).invert().multiply(m.matrixWorld), box);
+      let c = d.cuts.get(m);
+      if (c === undefined || (c && (c.geo !== m.geometry || c.all !== m.geometry.index))) {
+        if (c) c.patch.geometry.dispose();
+        d.g.updateWorldMatrix(true, false); m.updateWorldMatrix(true, false);
+        d.cuts.set(m, (c = carveBox(m, _m.copy(d.g.matrixWorld).invert().multiply(m.matrixWorld), box)));
+      }
       if (c) out.push(c);
     });
-    for (const c of out) { c.geo.setIndex(c.cut); c.mesh.parent.add(c.patch); }
+    if (ready) return;
+    d.carved = out;
+    for (const c of out) { c.geo.setIndex(c.cut); c.patch.material = c.mesh.material; c.mesh.parent.add(c.patch); }
     this.game._sceneDirty = true;
   },
   /** the I.6 scene's hands on the root door (S-066 `fx.rootDoorOpen`): show true / false draws it or not whatever the save
-   *  says (null: the rule), open 0..1 swings it inward over 0.8 s, light 0..1 lights it from the front → { show, open, light } */
+   *  says (null: the rule), open 0..1 swings it inward over 0.8 s, light 0..1 lights it from the front; `now`: both at once; `ready`: only what its
+   *  first showing would have to work out → { show, open, light } */
   rootDoorSet(o = {}) {
     const d = this.rootDoor;
     if (!d) return null;
+    if (o.ready) this.carveRoots(true, true);
     if ('show' in o) d.show = o.show == null ? null : !!o.show;
     if (d.show || o.open > 0) this.carveRoots(true);
     if ('open' in o) d.open = Math.max(0, Math.min(1, +o.open || 0));
     if ('light' in o) d.light = Math.max(0, Math.min(1, +o.light || 0));
+    // nobody sees it: at once (Save & Quit on the scene's last line left it standing open, for the next Continue to begin with). Never opened: its roots, too
+    if (o.now || !this.rootDoorShown() || (d.k === 0 && d.open === 0)) this.swingRootDoor(d.open);
+    if (o.now && d.light === 0) { d.lit = 0; this.game.sky.releaseLight('rootDoor'); }
     return { show: d.show, open: d.open, light: d.light };
   },
 
