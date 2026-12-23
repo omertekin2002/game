@@ -2,7 +2,8 @@
 // from the live game. Only keys entries() knows are written (js/bestiary.js bestKey: no debug test species).
 //   EV.KILL { type } → bump(type): a minion or a splitter's child counts as its own type, and a swarm emits one KILL per
 //     group (js/ai/swarm.js), so a group counts once.
-//   EV.BOSS_DEFEATED { id } → bump(id): first wins and rematch wins both count as calmed.
+//   EV.BOSS_DEFEATED { id } → bump(id): first wins and rematch wins both count as calmed. (A save in a beaten boss's last second has
+//     counted it by then: game.js saveData, `fight.counted`.)
 //   Seen → markSeen: EV.LOCK with a target (an enemy's type, a boss's def id), EV.BOSS_INTRO { id }, and every 0.5 s the
 //     nearest live enemy within 6 m of Pip.
 //   G.debug.bestiary() → a copy of S.bestiary.
@@ -31,7 +32,12 @@ export default {
     const see = (o) => { const k = bestKey(o); if (k && S()) markSeen(S(), k); };
     const add = (o) => { const k = bestKey(o); if (k && S()) bump(S(), k); };
     game.events.on(EV.KILL, (p) => { if (p) add(p.type); });
-    game.events.on(EV.BOSS_DEFEATED, (p) => { if (p) add(p.id); });
+    game.events.on(EV.BOSS_DEFEATED, (p) => {
+      const f = p && game.fight && game.fight.boss && game.fight.boss.id === p.id ? game.fight : null;
+      if (!p || (f && f.counted)) return;
+      if (f) f.counted = true;
+      add(p.id);
+    });
     game.events.on(EV.LOCK, (p) => { if (p && p.target) see(p.target); });
     game.events.on(EV.BOSS_INTRO, (p) => { if (p) see(p.id); });
     if (game.registerDebug) game.registerDebug('bestiary', () => ({ ...((S() && S().bestiary) || {}) }));

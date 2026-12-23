@@ -11,6 +11,7 @@
 //   a block left before the only way in   a quit, and he pushes it in from the doorway (r3, r7)
 //   a block on its plate   forward held on: it stays, with the key or the bar; a new push moves it
 //   the gem chests    forty gems each, from the edge of the prompt, in both cameras; none in a wall
+//                     quit while they fly: they are his on Continue, once
 //   down into a cellar   over the shoulder: the camera never within the steps
 //   the trench        a hop across from a run, early and late, at every column; a tap says what it lacks; a walk off the edge puts him back
 //   the stair         Use on the Nook's open stair and on the way back up; a way out marked `done` (S-060's root lift)
@@ -335,6 +336,25 @@ const tests = [
     t.note('paid', paid);
     t.ok(Object.values(paid).flat().every((x) => x.startsWith('40 ')), 'all forty, every time', paid);
     t.eq(lost, 0, 'and none lies in a wall or over the pit on the way');
+  }],
+
+  ['Under the Roots, a gem chest and a quit: forty gems still in the air are owed in the save, and paid once on Continue; picked up, nothing is owed', async (t) => {
+    const { game, D } = t, W = await enter(t);
+    if (!W) return;
+    D.god(true); D.freezeAI(true); D.dungeon.warp('r4'); t.frames(3);
+    const e = W.dungeon.ents['r4:c1'], c0 = (game.S.coins = 7), saved = () => store.get(SAVE_KEY);
+    const open = async () => { D.teleport(e.x + Math.sin(e.facing || 0) * 1.6, e.z + Math.cos(e.facing || 0) * 1.6, (e.facing || 0) + Math.PI, -0.25); t.frames(3); await t.wait(130); t.eq(label(game), 'Open · Chest', 'its prompt'); t.press('interact'); return until(t, () => game.S.chests[ID + ':r4:c1'] === true, 60); };
+    t.ok(await open() >= 0, 'its lid is up');
+    const now = saved();
+    t.eq([now.coins, now.owed, now.chests[ID + ':r4:c1']].join(), `${c0},40,true`, 'saved: open, its gems not lost');
+    t.ok(game.S.owed === undefined, 'the save in hand holds no debt');
+    D.loadSave(now); await settle(t); t.dlgDone(); t.frames(3);
+    t.eq([game.S.coins, game.S.owed].join(), `${c0 + 40},`, 'Continue: paid');
+    t.frames(120); game.save(true); t.eq([saved().coins, saved().owed].join(), `${c0 + 40},`, 'once');
+    // watched to the end: Pip picks them up
+    delete game.S.chests[ID + ':r4:c1']; D.dungeon.warp('r4'); t.frames(3); await open();
+    until(t, () => { const q = game.pickups.find((x) => x.alive); if (q) D.teleport(q.pos.x, q.pos.z); return !q; }, 600); game.save(true);
+    t.eq([saved().coins, saved().owed].join(), `${c0 + 80},`, 'picked up: nothing owed');
   }],
 
   ['Under the Roots, coming down into a cellar over the shoulder: the camera is never within the steps, as he arrives, steps back or looks about', async (t) => {

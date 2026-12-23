@@ -584,6 +584,7 @@ export class Pickup {
   constructor(kind, x, z, o = {}) {
     this.kind = kind; // 'gem' | 'heart' | 'seed'
     this.value = o.value || 1;
+    this.owed = !!o.owed;     // a chest's: a save counts it as Pip's already (game.js saveData)
     this.seedId = o.seedId;
     const y = G.world.ground(x, z);
     this.pos = new THREE.Vector3(x, y + (o.y0 ?? 0.3), z);

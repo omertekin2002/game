@@ -490,7 +490,7 @@ export const InteractMixin = {
         this.itemGet(heartContainerBuilt(), 'heart_container', ['You found a Heart Container!', 'Your max hearts grew by one, and you feel all warm and full.'], () => this.ui.bumpHearts());
       } else {
         const n = Math.max(2, Math.round(c.amount / 5));
-        for (let i = 0; i < n; i++) this.pickups.push(new Pickup('gem', c.x, c.z, { value: 5, vy: rand(5, 8), spread: rand(1, 2.4), dir: c.dng ? c.rot : null }));   // (a dungeon's stands against a wall: out of its front)
+        for (let i = 0; i < n; i++) this.pickups.push(new Pickup('gem', c.x, c.z, { value: 5, vy: rand(5, 8), spread: rand(1, 2.4), dir: c.dng ? c.rot : null, owed: true }));   // (a dungeon's stands against a wall: out of its front)
         // TP: over the lid; FP: the feed (a world floater rises out of the eye-level view within a fraction of a second)
         if (this.view.bodyOut) this.ui.floater(_v.set(c.x, c.y + 0.9, c.z), '+' + n * 5 + ' gems!', '#bff6ff', 22);
         else this.ui.selfFloater('+' + n * 5 + ' gems!', '#bff6ff', 22);

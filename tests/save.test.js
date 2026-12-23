@@ -626,6 +626,13 @@ describe('v8: realm position and content containers', () => {
     expect(s.visited).toEqual({ 0: true, 4: true, 'sandbox:sandbox': true, 'duskwick:market-row': true });
   });
 
+  test('owed: a chest\'s gems that still lay on the floor at the save are Pip\'s at the next load, once', () => {
+    const s = loadSave({ ...roundTrip(midGame()), coins: 30, owed: 40 }, SEED);
+    expect([s.coins, 'owed' in s]).toEqual([70, false]);
+    expect(loadSave(roundTrip(s), SEED).coins).toBe(70);
+    for (const owed of [undefined, null, -5, NaN, 'x', {}]) expect(loadSave({ ...roundTrip(midGame()), coins: 30, owed }, SEED).coins).toBe(30);
+  });
+
   test('js/save.js imports nothing from js/content/ or js/realms/; the registry is pure', () => {
     const src = readFileSync(new URL('../js/save.js', import.meta.url), 'utf8');
     const imports = [...src.matchAll(/^\s*(?:import|export)[^;]*?from\s+['"]([^'"]+)['"]/gm)].map((m) => m[1]);

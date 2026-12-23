@@ -1734,7 +1734,8 @@ flags, seen lines, gates and choices, key → `true` or a finite number; keys ma
 position belongs to; always `home` in play in this build, `sandbox` only after a debug swap, §9a) and the v8 content containers `items`, `quests`, `abilities`,
 `travel`, `bestiary` and `dungeons` (docs/roadmap/bible/systems.md#save-v8; empty until their steps use them), plus the optional `pitch` (restored clamped ±0.6
 rad), `controlsV` (< 2 → the first-run coach marks once)
-and `waypoint { x, z }` (the map marker). Non-numeric optional fields fall back to defaults. Autosave every 30 s outside
+and `waypoint { x, z }` (the map marker). `owed` is in the stored string alone: the gems a chest threw that still lay on the floor at the
+save (its lid is saved open at once); `normalize` adds them to `coins` and drops it. Non-numeric optional fields fall back to defaults. Autosave every 30 s outside
 fights and at key events. `wp9-world.onSession` moves a Continue whose saved spot is now inside a collider to the
 nearest free spot.
 

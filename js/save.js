@@ -137,7 +137,8 @@ export function normalize(s, seed) {
   out.seed = num(s.seed) ?? seed;
   out.maxHp = Math.floor(clampNum(s.maxHp, CFG.startHp, CFG.maxHp, f.maxHp));
   out.hp = Math.floor(clampNum(s.hp, 1, out.maxHp, out.maxHp));
-  out.coins = Math.floor(clampNum(s.coins, 0, Number.MAX_SAFE_INTEGER, 0));
+  out.coins = Math.floor(clampNum(s.coins, 0, Number.MAX_SAFE_INTEGER, 0)) + Math.floor(clampNum(s.owed, 0, 9999, 0));   // owed: a chest's gems still on the floor
+  delete out.owed;                                                                                                       // (js/game.js saveData), paid here
   out.potions = Math.floor(clampNum(s.potions, 0, CFG.potionMax, 0));
   out.swordLevel = num(s.swordLevel) !== null && s.swordLevel >= 2 ? 2 : 1;
   out.seeds = { ...f.seeds };

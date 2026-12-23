@@ -9,6 +9,7 @@ import { REALMS } from './realms/index.js';
 import { RealmManager } from './realms/manager.js';
 import { realmSave } from './realms/place.js';
 import { rollDay } from './sky-home.js';
+import { bestKey, bump } from './bestiary.js';
 import { Player } from './player.js';
 import { NPC } from './npcs.js';
 import { Projectile, Pickup, Blobs } from './entities.js';
@@ -383,9 +384,14 @@ export class Game {
   savedAtHome() { const r = this.S && this.S.realm; return !r || r.id === HOME_REALM; }
   saveData() {
     const S = this.S;
+    // a chest is open in the save as soon as its lid is up: what it threw and Pip has not picked up yet goes with it, as `owed`
+    // (js/save.js normalize pays it), in what is written alone: S never holds it
+    let owed = 0;
+    for (const p of this.pickups) if (p.alive && p.owed) owed += p.value;
+    const out = () => (owed ? { ...S, owed } : S);
     // a save from a realm this build lacks keeps that realm and its spot untouched: Pip plays this session in home, and a
     // build that has the realm Continues there
-    if (!this.inSavedRealm()) return S;
+    if (!this.inSavedRealm()) return out();
     // the realm Pip is in (S-021): its id, the spawn he last arrived at, his spot (a dungeon or Hollow: its entrance)
     const W = this.world, id = W.realm || HOME_REALM;
     const o = realmSave(REALMS[id] || null, W, this.realms.lastSpawn, this.player.pos);
@@ -398,7 +404,9 @@ export class Game {
     if (f && f.boss && f.boss.sitting) S.bosses[f.boss.id] = true;
     // …and so does a rematch from the moment it is won, its gems with it (S-061b; fight.js onBossDefeated tells of them 2 s later)
     if (f && f.boss && f.boss.rematch && f.boss.bursting && !f.gems) f.gems = rematch.win(S, f.boss.id);
-    return S;
+    // his page counts either with it (BOSS_DEFEATED, which counts a calm otherwise, may never come: bestiary-mod.js leaves this one out)
+    if (f && f.boss && !f.counted && (f.boss.sitting || (f.boss.rematch && f.boss.bursting)) && bestKey(f.boss.id)) { f.counted = true; bump(S, f.boss.id); }
+    return out();
   }
   save(quiet) {
     if (this.state !== 'play' || !this.S || (this.realms && this.realms.saveHold)) return;

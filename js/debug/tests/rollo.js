@@ -585,15 +585,25 @@ export default [
       // gone in the very second he sits down (Save & Quit, or the tab closed): the win is his all the same
       for (const n of [1, 30]) {
         await D.realm('home'); unmet(t); await D.realm(id); t.resetPlayer();
+        game.S.bestiary[KEY] = 0;
         const b0 = fight(t, 4, 0); last(b0); t.frames(n);
         t.ok(b0.sitting && !b0.sat, `${n} frames into the sit`);
         game.save(true); D.loadSave(store.get(SAVE_KEY));
         for (let i = 0; i < 400 && (game.state !== 'play' || game.trans || game.realms.busy); i++) { t.frames(2); await t.wait(10); }
         const b = boss(t);
         t.ok(b && b.sat && game.S.bosses[KEY] && !game.S.flags.rolloCalm && !D.dungeon.state().doors['r8:D1'], `${n}: beaten, his word still to come`, b && [b.state, b.hp]);
+        t.eq(game.S.bestiary[KEY], 1, `${n}: calmed × 1 on his page`);
         t.eq(talkTo(b), 'Talk · Sir Rollo', `${n}: Talk`); t.press('interact');
         t.ok(until(t, () => game.cutscene && game.cutscene.id === 'handover-rollo', 60) >= 0, `${n}: brings it`); D.scene.skip(); t.frames(60);
         t.ok(game.S.flags.rolloCalm && D.dungeon.state().doors['r8:D1'], `${n}: and the door opens`);
+        t.eq(game.S.bestiary[KEY], 1, `${n}: counted once`);
+      }
+      // …and a save in that second (the tab hidden) with Pip staying on counts him once, not twice
+      {
+        await D.realm('home'); unmet(t); await D.realm(id); t.resetPlayer(); game.S.bestiary[KEY] = 0;
+        const b = fight(t, 4, 0); last(b); t.frames(20); game.save(true); const then = store.get(SAVE_KEY).bestiary[KEY];
+        until(t, () => !!game.cutscene, 360); t.frames(5); D.scene.skip(); t.frames(240);
+        t.eq([then, game.S.bestiary[KEY]].join(), '1,1', 'saved as he sits down, played on: calmed × 1');
       }
       // beaten right before a door, he sits down out of its way
       {
@@ -708,14 +718,14 @@ export default [
       {
         const S = game.S; S.coins = 7; delete S.rematches[KEY];
         for (const quit of [false, true]) {
-          wakeAt(boss(t)); t.press('interact'); until(t, () => game.fight && game.fight.phase === 'fight', 240);
+          S.bestiary[KEY] = 1; wakeAt(boss(t)); t.press('interact'); until(t, () => game.fight && game.fight.phase === 'fight', 240);
           b = boss(t); b.hp = 1; b.sulks = 3; b.openFor('stunned', 2); stand(t, 2.2, 0); t.press('attack'); until(t, () => b.dying, 60); t.frames(20);
           game.save(true);
-          const now = store.get(SAVE_KEY); t.eq([now.coins, now.rematches[KEY]].join(), '67,true', 'saved as he bursts: the win and its 60 gems');
+          const now = store.get(SAVE_KEY); t.eq([now.coins, now.rematches[KEY], now.bestiary[KEY]].join(), '67,true,2', 'saved as he bursts: the win, its 60 gems and its place on his page');
           if (quit) { D.loadSave(store.get(SAVE_KEY)); for (let i = 0; i < 400 && (game.state !== 'play' || game.trans || game.realms.busy); i++) { t.frames(2); await t.wait(10); } }
-          else { game.ui.feed.clear(); until(t, () => !game.fight, 8 * 60); t.ok(feed().some((l) => /60 gems/.test(l)), 'played on: told as ever', feed()); D.teleport(a.x, a.z - 8, 0, 0); until(t, napping, 120); S.coins = 7; delete S.rematches[KEY]; }
+          else { game.ui.feed.clear(); until(t, () => !game.fight, 8 * 60); t.ok(feed().some((l) => /60 gems/.test(l)), 'played on: told as ever', feed()); t.eq(S.bestiary[KEY], 2, 'and counted once'); D.teleport(a.x, a.z - 8, 0, 0); until(t, napping, 120); S.coins = 7; delete S.rematches[KEY]; }
         }
-        t.eq([game.S.coins, game.S.rematches[KEY], napping()].join(), '67,true,true', 'Continue: won once, and he naps');
+        t.eq([game.S.coins, game.S.rematches[KEY], game.S.bestiary[KEY], napping()].join(), '67,true,2,true', 'Continue: won once, and he naps');
       }
     } finally { game.S.coins = coins0; game.S.bestiary = best0; delete game.S.rematches[KEY]; await leave(t); }
   }],

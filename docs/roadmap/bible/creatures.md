@@ -2131,3 +2131,4 @@ Owner GLB briefs from this file (32 species, 12 new bosses, `seal_deckhand`, `dr
     too, and they are paid once.
 46. **"Hmph" is Grumble Shroom's** (2026-12-23, S-063, the close-out's tone audit; charter.md#reserved-markers). Sir Rollo sulks "No. Not coming out." and goes on
     with "Very well. Rolling on.": formal, as his voice in cast.md is. The step's text had "Hmph." in both.
+51. **The last second counts on his page too** (2026-12-23, review of M08): the save that keeps a win in a boss's last second (decisions 40 and 45) counts it in the Bestiary, once.
