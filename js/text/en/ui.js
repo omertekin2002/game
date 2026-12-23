@@ -127,6 +127,7 @@ export default {
   'dg.ur.barred': 'The big key turns, but a stone bar still holds the door. The square plate in this room lifts it.',
   'dg.ur.door.r4': 'The door waits for all three lanterns in this gallery.',
   'dg.ur.door.r8': 'The door keeps shut until the hall is quiet.',
+  'dg.ur.door.r8.open': 'The way to the Heartwood is open.',
   'dg.ur.wheel': 'Wick Wheel',
   'dg.ur.flip': 'Oil gurgles off through the old pipes, somewhere back the way you came.',
   'dg.ur.flip.r2': 'The hall\'s two lanterns have gone out, and their bud folds shut.',

@@ -730,10 +730,10 @@ export default {
     };
   },
   /** S-061a: is door d of a boss's hall held shut by vines? While they are up in js/fight.js: the way in, and any other door that
-   *  stands open (`want`) */
+   *  stands open (`want`), until he is beaten: the one he opens then is the way on */
   bossSeal(d, want) {
     const f = d.hall && this.game.fight, v = f && f.arena === d.hall && this.game.vines[f.id];
-    return !!v && v.target > 0 && (want || d.hall.door.id === d.e.id);
+    return !!v && v.target > 0 && ((want && f.phase !== 'won') || d.hall.door.id === d.e.id);
   },
   emit(id, on) { this.game.events.emit(EV.PUZZLE, { dungeon: this.W.realm, id, on }); },
   /** each step: the rooms visited, the plates, the doors (state, collider, leaf), the keys (shown, picked up), the
@@ -772,7 +772,7 @@ export default {
       if (want && !sealed && staysOpen(e) && mark(S, id, 'open', e.id)) D = dstate(S, id);   // opened for good
       if (want !== d.open) {
         d.open = want;
-        if (!snap) { if (want && !sealed) sfx('door_open'); this.emit(e.id, want); }
+        if (!snap) { if (want && !sealed) sfx('door_open'); if (want && e.opened) g.ui.toast(text(e.opened)); this.emit(e.id, want); }
       }
       if (sealed !== d.sealed) {
         d.sealed = sealed;

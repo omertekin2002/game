@@ -2104,3 +2104,6 @@ Owner GLB briefs from this file (32 species, 12 new bosses, `seal_deckhand`, `dr
 39. **What says "this hit does it"** (2026-12-23, review of S-061a). The arrow of a knock that ends in a plate is drawn on to the plate's middle at every
     distance, in full gold through the ball too; the ball pulses gold, and that plate's ring stands up. The sulk's hint stays for 7 s, comes back in every
     sulk until he has been in a plate, and goes as he drops in. His grumbles go along with him, under the boss bar.
+40. **The way on** (2026-12-23, review of S-061a). A handover whose reward opens a door looks at it as it opens (the shot `front`,
+    [story.md](./story.md#scene-format)) and leaves Pip facing it, and the feed says so (`opened` on the door). The vines never cover it. The win is in the
+    save from the first moment of the sit: whoever quits in that second finds him sitting, his thanks still to be heard.

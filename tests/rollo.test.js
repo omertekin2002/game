@@ -42,7 +42,11 @@ describe('the def', () => {
     expect(sc).toMatchObject({ title: 'Nobody Said Stop', cast: { rollo: 'boss:' + KEY }, skippable: true, replay: true, when: ['boss:' + KEY, '!flag:handover:' + KEY] });
     expect(sc.steps.filter((s) => s.say).map((s) => text(s.t))).toEqual(['Oh. Ohh. Am I upside down? I\'m upside down.', 'Forty years I\'ve rolled these tunnels flat. Nobody told me to stop, so I didn\'t.',
       'You\'re telling me to stop? Oh, thank goodness. My knees. All fourteen of them.']);
-    expect(sc.steps.slice(-3)).toEqual([{ flag: 'handover:' + KEY }, { emit: 'open', id: 'r8:D1' }, { flag: 'rolloCalm' }]);
+    // his three marks in the save in one go; then the look at the door, which a quit may cut short
+    const i = sc.steps.findIndex((s) => s.flag === 'handover:' + KEY);
+    expect(sc.steps.slice(i, i + 3)).toEqual([{ flag: 'handover:' + KEY }, { emit: 'open', id: 'r8:D1' }, { flag: 'rolloCalm' }]);
+    expect(sc.steps.slice(i + 3).every((s) => s.wait || s.shot)).toBe(true);
+    expect(has(ROOTS.entities['r8:D1'].opened)).toBe(true);
     expect(text(d.after.talk[0])).toBe('Forty years of rolling, and all anybody had to say was \'stop\'. ...Nobody did, you know. Not once.');
     expect(['sulk', 'unsulk', 'hint.roll', 'hint.pebbles', 'hint.sulk', 'hint.plate'].filter((k) => !has('home.rollo.' + k))).toEqual([]);
     expect(matchFlag('rolloCalm')).toMatchObject({ key: 'rolloCalm', kind: 'story' });

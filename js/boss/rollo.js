@@ -141,7 +141,8 @@ export default {
   rush: ['roll'],
   tell: { rollWind: [0, 0, 0.3], pebbleWind: [0, 0, 0.3] },
   glints: [[0, 0.6, 1.0]],
-  sit: { drop: -0.34, lean: (20 * Math.PI) / 180 },
+  // back on his tail: it and his hind feet take the floor, so that from in front nothing shows under him
+  sit: { drop: -0.06, lean: (20 * Math.PI) / 180 },
   /** over his head (his face is 0.7 m before his middle) */
   headAt: (b) => ({ x: b.pos.x + Math.sin(b.facing) * 0.55, y: b.arena.h + 1.95 + 0.25 * b.sitK, z: b.pos.z + Math.cos(b.facing) * 0.55 }),
 

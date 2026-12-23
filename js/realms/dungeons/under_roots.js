@@ -112,7 +112,7 @@ export default {
     'r10:s1': { flip: 'ur.wick', name: 'dg.ur.wheel', say: 'dg.ur.flip', piece: ['wick_wheel', ['wick_rim', 0.7]] },
     'r11:bridge': { kind: 'bridge', when: ['plate:r11:P1', 'lit:[r11:l1,r11:l2]'], tiles: [[15, 3], [15, 2]] },
     'r8:P1': { kind: 'pitplate' }, 'r8:P2': { kind: 'pitplate' }, 'r8:P3': { kind: 'pitplate' },   // only Sir Rollo, curled up, presses one
-    'r8:D1': { when: 'boss', say: 'dg.ur.door.r8' },
+    'r8:D1': { when: 'boss', say: 'dg.ur.door.r8', opened: 'dg.ur.door.r8.open' },
     'r9:I1': { piece: 'heartwood', facing: -Math.PI / 2 },
     'r9:X1': { portal: 'lift', to: { realm: 'nook', spawn: 'lift' }, name: 'Root Lift', verb: 'Use', piece: 'root_lift', done: true },
   },

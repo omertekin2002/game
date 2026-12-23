@@ -392,8 +392,10 @@ export class Game {
     S.realm = o.realm;
     S.px = o.px; S.pz = o.pz;
     if (o.own) { S.facing = this.view.yaw; S.pitch = +this.view.pitch.toFixed(4); } else { S.facing = o.facing; S.pitch = 0; }
-    const fa = this.fight && this.fight.phase !== 'won' ? this.fight.arena : null;
+    const f = this.fight, fa = f && f.phase !== 'won' && o.own ? f.arena : null;   // (own: a dungeon's hall saves its entrance, as all of it does)
     if (fa && fa.outside) { S.px = fa.outside.x; S.pz = fa.outside.z; }
+    // beaten and sitting down (bosses.js updateSitting): his win counts already, should Pip go this second. Talk brings his handover
+    if (f && f.boss && f.boss.sitting) S.bosses[f.boss.id] = true;
     return S;
   }
   save(quiet) {

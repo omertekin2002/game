@@ -23,7 +23,7 @@ import home from './content/scenes/home.js';
 /** the seven step kinds (story.md#scene-format); a step is the one of these it carries */
 export const STEP_KINDS = ['shot', 'say', 'wait', 'flag', 'emit', 'fade', 'pose'];
 /** the camera presets of a shot step */
-export const SHOT_PRESETS = ['two', 'over', 'look', 'wide', 'crane', 'orbit', 'pov', 'hold'];
+export const SHOT_PRESETS = ['two', 'over', 'look', 'wide', 'front', 'crane', 'orbit', 'pov', 'hold'];
 /** the fade kinds */
 export const FADES = ['out', 'white', 'in'];
 /** what starts a scene */

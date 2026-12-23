@@ -161,10 +161,13 @@ test('handoverScene: the story-format steps for a def with three lines, keyed by
   expect(s.steps[5]).toMatchObject({ shot: 'two', at: 'boss:' + KEY, from: 'pip' });
   expect(s.steps.at(-1)).toEqual({ emit: 'item', id: 'lantern' });
   // the rewards: a Starseed's item-get, a dungeon entity opened, a flag
-  const last = (reward) => handoverScene({ ...DUMMY, handover: { ...DUMMY.handover, reward } }).steps.at(-1);
+  const scene = (reward) => handoverScene({ ...DUMMY, handover: { ...DUMMY.handover, reward } }), last = (reward) => scene(reward).steps.at(-1);
   expect(last({ seed: 'woods' })).toEqual({ emit: 'item', id: 'seed:woods' });
-  expect(last({ open: 'door_boss' })).toEqual({ emit: 'open', id: 'door_boss' });
   expect(last({ flag: 'beacon:pinewhistle' })).toEqual({ flag: 'beacon:pinewhistle' });
+  // what it opens is looked at as it opens, and faced at the end (S-061a); all the save gets comes in one go, after the camera is there
+  const o = scene({ open: 'door_boss', flag: 'calm' }), at = 'w:dungeon.ents.door_boss';
+  expect(o.steps.slice(-7)).toEqual([{ say: 'dummy', t: 'home.handover.woods.3' }, { shot: 'front', at, dur: 0.6 }, { flag: 'handover:' + KEY }, { emit: 'open', id: 'door_boss' }, { flag: 'calm' }, { wait: 1.4 }, { shot: 'pov', dur: 0.4, go: true }]);
+  expect([o.endFace, scene({ flag: 'calm' }).endFace]).toEqual([at, undefined]);
   expect(handoverScene({ ...DUMMY, name: 'Dum' }).title).toBe('Dum');
   expect(() => handoverScene({ ...DUMMY, handover: { lines: ['a'] } })).toThrow();
 });

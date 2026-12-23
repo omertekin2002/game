@@ -426,10 +426,11 @@ export const CutsceneMixin = {
 
 // ------------------------------------------------------------------ scene scripts (S-034)
 /** the runtime's staging: the shot presets (two: `two` m behind Pip, `twoUp` m up, `twoSide` m to his right; over:
- *  `over` m behind the speaker, `overUp` m over its anchor; wide: `wide` m back toward Pip, `wideUp` m up; crane: `crane`
+ *  `over` m behind the speaker, `overUp` m over its anchor; wide: `wide` m back toward Pip, `wideUp` m up; front: `front` m
+ *  before the target toward Pip, `frontUp` m up; crane: `crane`
  *  m over the target) and their horizontal FOVs; actors walk at `walk` m/s; an enemy alive within `calmR` m keeps a
  *  scene waiting; {interact} held `skipHold` s skips */
-export const SC = { two: 2.4, twoUp: 1.4, twoSide: 0.55, over: 2.4, overUp: 0.4, wide: 14, wideUp: 6, crane: 15, fovH: 56, wideFovH: 62, walk: 1.6, calmR: 24, skipHold: HO.skipHold, endOut: 0.4 };
+export const SC = { two: 2.4, twoUp: 1.4, twoSide: 0.55, over: 2.4, overUp: 0.4, wide: 14, wideUp: 6, front: 7, frontUp: 2.2, crane: 15, fovH: 56, wideFovH: 62, walk: 1.6, calmR: 24, skipHold: HO.skipHold, endOut: 0.4 };
 const SCENES_MOD = { name: 'scenes' };   // the modError key for a scene's bad step or event
 
 /** what a scene's `emit` steps can do: name → (game, step, c). Any `sfx.<id>` plays that sound (the 'sfx.*' row). The
@@ -815,6 +816,12 @@ export const SceneMixin = {
       pos = new THREE.Vector3(at.x + ux * SC.wide, P.y + SC.wideUp, at.z + uz * SC.wide);
       look = new THREE.Vector3((at.x + P.x) / 2, (at.y + P.y + 0.9) / 2, (at.z + P.z) / 2);   // both in frame
       from = at.clone();
+    } else if (preset === 'front') {
+      // a thing by itself (S-061a: the door a boss opens), however far off Pip stands
+      const y = this.world.ground(at.x + ux * 1.5, at.z + uz * 1.5);
+      pos = new THREE.Vector3(at.x + ux * SC.front, y + SC.frontUp, at.z + uz * SC.front);
+      look = new THREE.Vector3(at.x, Math.max(at.y, y + 1.3), at.z);
+      from = new THREE.Vector3(at.x + ux * 1.5, y + 1.6, at.z + uz * 1.5);
     } else if (preset === 'crane') {
       const a = step.from ? this.sceneAnchor(c, step.from, new THREE.Vector3()) : cam.clone();
       if (!a) return 0;

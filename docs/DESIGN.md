@@ -172,7 +172,8 @@ the vines close it.
   ends in one it turns gold, he pulses gold with it and that plate's glow stands up. He never curls up beside a plate, nor straight after one: he makes
   a move of his own first and trundles off it, so that every sulk is a puzzle. The game says what to do in each sulk until he has been in a plate once. In a plate he drops with a clunk, roots close round him, and he pops out dizzy for 3 s in which every hit
   counts. After 12 s without a plate he uncurls ("Hmph. Rolling on.") and nothing is lost. A sulk never cuts an opening short.
-- **He is thanked, not beaten.** He sits back, dizzy, and says his three lines; the door to the Heartwood opens for good. He sits awake
+- **He is thanked, not beaten.** He sits back, dizzy, and says his three lines; then the camera goes to the door to the Heartwood as it rolls up, for good,
+  and Pip is left looking toward it. The win counts from the moment he starts to sit. He sits awake
   in his hall and talks until Pip leaves the dungeon; later he naps there, stretched out. A Pip who gets dizzy wakes at the dungeon's
   entrance with everything he opened still open.
 

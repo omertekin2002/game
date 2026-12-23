@@ -42,12 +42,14 @@ export const handoverSceneId = (def) => (def.handover && def.handover.scene) || 
 /** the handover script of a def with handover.lines (story.md#scene-format; js/scenes.js): the wide shot at the boss,
  *  its dizzy sit with stars and the bossSit sound, a 1.0 s wait, the two shot from Pip, two lines, holdOut, the third
  *  line, the pov shot, the flag handover:<key>, then the reward: an item-get (`item`, or a Starseed's `seed`), a dungeon
- *  entity opened (`open`) or a flag. It starts on BOSS_DEFEATED while the boss is beaten and its handover unplayed.
+ *  entity opened (`open`) or a flag. What is opened is looked at as it opens (S-061a), and Pip ends facing it: the reward itself is
+ *  given in one step, so a quit in the middle of the look loses nothing. It starts on BOSS_DEFEATED while the boss is beaten and its
+ *  handover unplayed.
  *  The cast speaker is handover.speaker, else the key's short part */
 export function handoverScene(def) {
   const H = def.handover || {}, key = def.id, at = 'boss:' + key, sp = H.speaker || shortKey(key), R = H.reward || {};
   if (!Array.isArray(H.lines) || H.lines.length !== 3) throw new Error(`handoverScene ${key}: handover.lines needs three text ids`);
-  const reward = [];
+  const reward = [], opened = R.open ? 'w:dungeon.ents.' + R.open : null;
   if (R.seed) reward.push({ emit: 'item', id: 'seed:' + R.seed });
   if (R.item) reward.push({ emit: 'item', id: R.item });
   if (R.open) reward.push({ emit: 'open', id: R.open });
@@ -55,7 +57,7 @@ export function handoverScene(def) {
   return {
     id: handoverSceneId(def), realm: def.realm, title: H.title || def.name,
     start: 'event:BOSS_DEFEATED', when: ['boss:' + key, '!flag:handover:' + key],
-    cast: { [sp]: at }, skippable: true, replay: true,
+    cast: { [sp]: at }, skippable: true, replay: true, ...(opened ? { endFace: opened } : {}),
     steps: [
       { shot: 'wide', at, dur: 0.6, go: true },
       { pose: sp, anim: 'sitDizzy' },
@@ -67,9 +69,10 @@ export function handoverScene(def) {
       { say: sp, t: H.lines[1] },
       { pose: sp, anim: 'holdOut' },
       { say: sp, t: H.lines[2] },
-      { shot: 'pov', dur: 0.4, go: true },
+      opened ? { shot: 'front', at: opened, dur: 0.6 } : { shot: 'pov', dur: 0.4, go: true },
       { flag: 'handover:' + key },
       ...reward,
+      ...(opened ? [{ wait: 1.4 }, { shot: 'pov', dur: 0.4, go: true }] : []),
     ],
   };
 }

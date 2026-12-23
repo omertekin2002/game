@@ -13,8 +13,9 @@
 //   a pit-plate       knocked into r8:P2: the plate clicks, the roots hold him, 3.0 s of gold, every hit counts, no shrug
 //   after a plate     an attack before the next sulk, and that one 4.4 m or more from every plate, whichever sword
 //   dizzy             Pip wakes at the entrance, what he opened is open, the hall is open, Rollo is whole and asleep
-//   nothing is left   quit, or get dizzy, in the middle of each move
-//   the handover      three lines, the door, rolloCalm, Talk; the same save when skipped; he naps once Pip has been away
+//   nothing is left   quit, or get dizzy, in the middle of each move; Continue is at the entrance
+//   the handover      three lines, the door seen and heard as it opens, no vines on it, rolloCalm, Talk; the same save when skipped; he
+//                     naps once Pip has been away; the win kept when Pip goes in the second he sits down
 //   in budget         his busiest frames ≤ 120 draw calls
 import { EV } from '../../events.js';
 import { BOSS_DEFS } from '../../boss/defs.js';
@@ -505,7 +506,8 @@ export default [
       const b = fight(t, 2, 0); move.sulk(b);
       await quitAndBack(t, () => { t.ok(!clean(t), 'quit while he sulks: nothing left', clean(t)); t.ok(b.removed, 'his body went'); });
       t.eq(game.realms.id, id, 'Continue: in his dungeon');
-      const r = boss(t);
+      const r = boss(t), e = game.world.spawns.entry, p = game.player.pos;
+      t.ok(Math.hypot(p.x - e.x, p.z - e.z) < 0.6, 'at its entrance, as every save in a dungeon', [p.x - e.x, p.z - e.z]);
       t.ok(r && r.state === 'sleep' && r.hp === 44 && !game.fight, 'he is asleep again', r && [r.state, r.hp]);
     } finally { await leave(t); }
   }],
@@ -516,9 +518,12 @@ export default [
     try {
       for (const skip of [false, true]) {
         if (!await enter(t)) return;
-        const b = fight(t, 4, 0), S = game.S, how = skip ? 'skipped' : 'read';
+        const b = fight(t, 4, 0), S = game.S, how = skip ? 'skipped' : 'read', D1 = game.world.dungeon.ents['r8:D1'], feed = game.ui.feed, notes = () => feed.lines.map((l) => l.txt.textContent);
+        feed.clear();
         t.ok(last(b) >= 0, how + ': the last hit, with the sword');
         t.ok(until(t, () => b.sat, 120) >= 0 && boss(t) === b, how + ': he sits down');
+        t.frames(1, { draw: true }); const low = lowest(b);
+        t.ok(low.all < 0.02 && low.middle < 0.15, how + ': on the floor, not over it', low);
         t.ok(until(t, () => game.cutscene && game.cutscene.id === 'handover-rollo', 360) >= 0, how + ': his scene');
         if (skip) { t.frames(5); t.ok(D.scene.skip() !== false, 'skipped'); }
         else {
@@ -530,8 +535,17 @@ export default [
             for (let i = 0; i < 120 && game.ui.dlg === d; i++) { D.press('interact', 0); t.frames(3); }
           }
           t.eq(JSON.stringify(said), JSON.stringify(LINES), 'his three lines');
+          // the camera goes to the door, and only there does it roll up
+          const S1 = heard(t);
+          t.ok(until(t, () => S.flags.rolloCalm, 120) >= 0, 'calmed'); t.frames(6, { draw: true });
+          const cam = game.camera, v = new t.THREE.Vector3(D1.x, 1.3, D1.z).project(cam), d = Math.hypot(cam.position.x - D1.x, cam.position.z - D1.z);
+          S1.off(); t.ok(game.cutscene && d < 9 && v.z < 1 && Math.abs(v.x) < 0.3 && Math.abs(v.y) < 0.4 && S1.n('door_open') === 1, `the door opens before his eyes, ${d.toFixed(1)} m off`, { d, v: [v.x, v.y], heard: S1.got });
         }
-        t.ok(until(t, () => !game.cutscene && !game.fight, 6 * 60) >= 0, how + ': over, the fight wound down');
+        let vines = false; const D1s = () => { vines = vines || D.dungeon.waves().sealed.includes('r8:D1'); return !game.cutscene && !game.fight; };
+        t.ok(until(t, () => !game.cutscene, 6 * 60) >= 0, how + ': the scene is over');
+        t.frames(40); t.near(Math.cos(game.view.yaw - Math.atan2(D1.x - game.player.pos.x, D1.z - game.player.pos.z)), 1, 0.02, how + ': he looks toward the door');
+        t.ok(notes().includes(text('dg.ur.door.r8.open')), how + ': and is told', notes());
+        t.ok(until(t, D1s, 6 * 60) >= 0 && !vines, how + ': the fight wound down, never a vine across the way on');
         t.frames(60);
         t.eq([S.bosses[KEY], S.flags.rolloCalm, S.flags['handover:' + KEY], S.dungeons[id].open['r8:D1']].join(), 'true,true,true,true', how + ': calmed, rolloCalm, the door');
         t.ok(D.dungeon.state().doors['r8:D1'] && !D.dungeon.waves().sealed.length, how + ': it stands open, no vines');
@@ -556,6 +570,19 @@ export default [
         t.press('interact'); t.ok(until(t, () => game.cutscene && game.cutscene.id === 'handover-rollo', 60) >= 0, 'his scene, from his first line');
         D.scene.skip(); t.frames(60);
         t.ok(game.S.flags.rolloCalm && D.dungeon.state().doors['r8:D1'], 'and the door opens');
+      }
+      // gone in the very second he sits down (Save & Quit, or the tab closed): the win is his all the same
+      for (const n of [1, 30]) {
+        await D.realm('home'); unmet(t); await D.realm(id); t.resetPlayer();
+        const b0 = fight(t, 4, 0); last(b0); t.frames(n);
+        t.ok(b0.sitting && !b0.sat, `${n} frames into the sit`);
+        game.save(true); D.loadSave(store.get(SAVE_KEY));
+        for (let i = 0; i < 400 && (game.state !== 'play' || game.trans || game.realms.busy); i++) { t.frames(2); await t.wait(10); }
+        const b = boss(t);
+        t.ok(b && b.sat && game.S.bosses[KEY] && !game.S.flags.rolloCalm && !D.dungeon.state().doors['r8:D1'], `${n}: beaten, his word still to come`, b && [b.state, b.hp]);
+        t.eq(talkTo(b), 'Talk · Sir Rollo', `${n}: Talk`); t.press('interact');
+        t.ok(until(t, () => game.cutscene && game.cutscene.id === 'handover-rollo', 60) >= 0, `${n}: brings it`); D.scene.skip(); t.frames(60);
+        t.ok(game.S.flags.rolloCalm && D.dungeon.state().doors['r8:D1'], `${n}: and the door opens`);
       }
       // beaten right before a door, he sits down out of its way
       {

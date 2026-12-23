@@ -861,6 +861,7 @@ digit up or down. The solver and the game share these rules (`reachStep`, `pushT
 | `to`, `name`, `verb`, `portal`, `needs` | `X` | a way out of its own: `{ realm, spawn }`, the prompt's name and verb (default the realm's name, `Enter`), the portal's id `<id>:<portal>` (default `<id>:exit` for the first X, `<id>:<ent>` for the others) and its condition |
 | `done: true` | `X` | going through it finishes the dungeon (`S.dungeons[id].done`), as the swap begins |
 | `say` | `D` | a text id: while the door is shut it answers Use with that line (`Look · Door`, `W.interact` kind `shutdoor`). Without one a shut `D` is silent, so give one to a door whose key is not in the same map (the Nook's Hollow) |
+| `opened` | `D` | a text id: a line in the feed as it opens before Pip (`r8:D1`: the way on) |
 | `seal: true` | `D` `L` `B` beside a wave room | glowing vines close it while that room's wave is live. `clear` doors do it by themselves |
 | `lit: [ids]`, `lanternOnly: true` | `g` | it opens for good once all these lanterns `l` are lit; with `lanternOnly` (or no list) only Kindle opens it. No `when` |
 | `lampsOnly: true` | `g` | only its lanterns open it: Kindle on the bud says that it waits for them |
@@ -927,9 +928,10 @@ Every change emits `EV.PUZZLE { dungeon, id, on }`. `G.debug.dungeon` (§17) pla
 z0, x1, z1` (the floor between its walls)`, x, z, h` (the `M`)`, r` (half the shorter side)`, entAng, outside, room, door: { id, x, z, nx,
 nz }` (its `B`, else its first door; the unit way in)`, doors` (every door's place)`, plates` (its pit-plates) `}`. The boss is the def whose `realm` is this dungeon
 and whose `arena.anchor` is that name (§10.5). The fight starts in the middle of the second tile in (`js/boss/arena.js entered`).
-While it runs, `dungeon-mod.js bossSeal` closes the way in, and any other door of the hall that stands open, with the glowing vines.
-A pit-plate (`P` with `kind: 'pitplate'`) answers to the boss alone, through `game.dungeonPress(id, true | null)`. A calmed boss opens
-his door by his handover's `reward.open`. `G.debug.dungeon.solve` calms him in its `clear r8` step
+While it runs, `dungeon-mod.js bossSeal` closes the way in, and any other door of the hall that stands open, with the glowing vines;
+once he is beaten, only the way in, till the fight has wound down: the door he then opens is the way on, and no vine grows over it.
+A save in the hall, in the middle of the fight too, Continues at the dungeon's entrance (9b.7), not at the arena's `outside` as home's do. A pit-plate (`P` with `kind: 'pitplate'`) answers to the boss alone, through `game.dungeonPress(id, true | null)`. A calmed boss opens
+his door by his handover's `reward.open`; the scene looks at the door as it rolls up. `G.debug.dungeon.solve` calms him in its `clear r8` step
 (`G.debug.killBoss`, his handover skipped), and `seat` writes him as the solver has him: calmed and thanked, or never met.
 
 **The save** (R12 of `docs/roadmap/steps/M05-M08.md`; `js/save.js` `dungeon()`, `dungeons.md#state`).
@@ -2201,7 +2203,7 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   (`START_RE`): `auto`, `call`, `talk:<npc>`, `event:<EV name>` or `enter:<anchor>`. `cast` maps actor ids to anchors.
   `after` holds effects applied when the scene ends. `seen` is an optional condition that also counts the scene as seen
   (the handovers' `handover:<id>` from saves before S-034).
-- **The seven step kinds** (`STEP_KINDS`): `shot` (a preset of `SHOT_PRESETS`: `two`, `over`, `look`, `wide`, `crane`,
+- **The seven step kinds** (`STEP_KINDS`): `shot` (a preset of `SHOT_PRESETS`: `two`, `over`, `look`, `wide`, `front` (S-061a: a thing by itself, 7 m before it), `crane`,
   `orbit`, `pov`, `hold`), `say`, `wait`, `flag`, `emit`, `fade` (`out`, `white`, `in`) and `pose`. Any step may carry
   `go: true` (start it and go on without waiting). A `flag` value `'next'` numbers by prefix (`calm:woods` → 1 + the
   `calm:*` already set). Anchors match `ANCHOR_RE` (`pip`, `npc:<id>`, `boss:<id>`, `w:<anchor>`, `xyz:x,y,z` ...).

@@ -152,7 +152,7 @@ actor spawned with `emit: 'spawn'`), `w:<named anchor>` from the realm's `W` (`w
 
 **Shot presets:** `two` (over Pip's shoulder at the speaker, 2.4 m behind, 1.4 m up), `over` (over the speaker's
 shoulder at Pip), `look` (from `pip.head` toward `at`, first-person framing), `wide` (14 m back, 6 m up, both in
-frame), `crane` (rises from `from` to `at` over `dur`), `orbit` (circles `at` at the current radius; `deg` field),
+frame), `front` (`at` by itself, from 7 m before it on Pip's side, 2.2 m up: a door that opens; S-061a), `crane` (rises from `from` to `at` over `dur`), `orbit` (circles `at` at the current radius; `deg` field),
 `pov` (exactly the player's first-person camera, viewmodel visible), `hold` (keep the current camera).
 
 **Events** the runtime handles: `sky.windowsOut {isle}`, `sky.windowsOn {isle}`, `sky.streak {from, to}`,
