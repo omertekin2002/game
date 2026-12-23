@@ -34,7 +34,10 @@ export const ITEM_CELLS = [['key_small', '⚷'], ['key_boss', '⚿'], ['map_dung
 /** an atlas cell's own fallback glyph by key ('icons_items:key_small' → '⚷'), for a caller with no glyph of its own (the
  *  item-get portraits: js/ui.js say through js/hud/icons.js) */
 export const CELL_GLYPH = Object.fromEntries(ITEM_CELLS.map(([k, g]) => ['icons_items:' + k, g]));
-CELL_GLYPH['icons_collect:petal'] = '♥';   // S-072: the heart petal's item-get; S-074 ships the sheet with its picture
+/** S-074: the icons_collect cells in sheet order, each with its glyph (the Completion tab, the heart petal's item-get) */
+export const COLLECT_CELLS = [['acorn', '▣'], ['keepsake', '❖'], ['bottle', '✉'], ['lamp_log', '✎'], ['petal', '♥'], ['vista', '✐'], ['fish', '◓'],
+  ['plushie_shelf', '♡'], ['hollow', '◎'], ['region', '⚑'], ['bench', '⌂'], ['chest', '▣'], ['gem_bag', '◈'], ['crown_lantern', '✺'], ['beacon', '☼'], ['dream', '◡']];
+for (const [k, g] of COLLECT_CELLS) CELL_GLYPH['icons_collect:' + k] = g;
 
 export const FALLBACKS = {
   // ---------------------------------------------------------------- sprites
@@ -247,6 +250,7 @@ export const FALLBACKS = {
   'ui.icons_journal': 'F-glyph:✎ ◆ ♞ ❦ ⌖ ✿ ✲ · ‥ ✉ ✺ ↺',   // S-037b: one per cell, each caller's glyph (js/hud/icons.js)
   'ui.ui_journal_cover': 'F-canvas:CSS two-page spread (js/hud/journal.js)',   // S-037b
   'ui.icons_items': 'F-glyph:' + ITEM_CELLS.map(([, g]) => g).join(' '),   // S-052b row 4, S-057 row 1: one per cell (CELL_GLYPH)
+  'ui.icons_collect': 'F-glyph:' + COLLECT_CELLS.map(([, g]) => g).join(' '),   // S-074: one per cell (CELL_GLYPH)
   'ui.card_slime': CARD,   // S-046
   'ui.card_mushroom': CARD,
   'ui.card_bat': CARD,

@@ -1,24 +1,27 @@
 // Ask the Tree (S-038b; docs/roadmap/bible/systems.md#hints). Pure: no Three.js, DOM or storage, so `bun test` covers it.
 // Opt-in, two strengths, no penalty: the journal's Quests detail asks once for the nudge and again for the plain answer.
 // Asking reads the save and never writes it; nothing is counted.
-//  askHint(S, ctx) → { voice, pre, text, id, level, target, source }. ctx = { questId, level, realm, room, complete,
+//  askHint(S, ctx) → { voice, pre, text, id, level, target, source }. ctx = { questId, level, realm, room, complete, land,
 //    reachable }: level 1 is the nudge, 2 the answer; realm (default 'home') and reachable(realm) are objective()'s
-//    "in reach" rule; complete is true when every Completion row of the land is full (the caller passes
-//    js/completion.js completion(W, S).done: completion needs the world, this module does not).
+//    "in reach" rule; complete and land say what the Completion page has left (askCtx).
 //    pre / text are the voice's opening line and the hint, through t() (key tokens kept for fmtKeys); id is the text id
 //    of `text`; target is the quest step's raw target (js/quests.js targetPos turns it into a point) or null; source is
 //    'source' (a registered hint source), 'quest' or 'nothing'.
 //  Sources, in order: (1) registered hint sources, registerHintSource(fn) with fn(S, ctx) → [nudgeId, answerId] or null
 //    (a dungeon's room hints, S-059: the first that answers wins); (2) the selected quest's current step hint (ctx.questId;
 //    without one, or when that quest is not active, the first active main step in reach); (3) the "nothing" line:
-//    ui.ask.done.<realm> once ctx.complete, else ui.ask.nothing.<realm> (home's when the realm has none). Never a
-//    specific collectible (systems.md#hints).
-//  askCtx(S, W, questId, level) → the ctx the game asks with: the realm Pip is in (S.realm.id, else home) and complete from
-//    completion(W, S).done (false without a world).
+//    ui.ask.done.<realm> once ctx.complete, else ui.ask.nothing.<realm> (home's when the realm has none); with ctx.land,
+//    that land's, or ui.ask.nothing.land with its name when it has none of its own. Never a specific collectible
+//    (systems.md#hints).
+//  askCtx(S, W, questId, level) → the ctx the game asks with: the realm Pip is in (S.realm.id, else home) and, from the
+//    Completion page (S-074, js/completion.js completionV2: no World is read), complete: every row of the whole game and of
+//    each land Pip has been to is full; land: the emptiest of those lands, left out when it is the one he is in.
 //  Voice: 'shellby' while !flag:wennaAwake, 'wenna' after. HINT_VOICES[voice] = { name, portrait, frame, pre } (pre is a
 //    text id); this step registers only shellby, S-065 adds wenna. A voice with no entry speaks with shellby's.
 import { test } from './cond.js';
-import { completion } from './completion.js';
+import { completionV2, landOf } from './completion.js';
+import { REALMS } from './realms/index.js';
+import { STATS } from './realms/stats.js';
 import { active, quest, stepOf, stepVars, targetRealm } from './quests.js';
 import { has, t } from './text/index.js';
 
@@ -67,7 +70,9 @@ export function mainInReach(S, realm = 'home', ctx = {}) {
 /** the ctx the game asks with for save S in world W (see the header) */
 export function askCtx(S, W, questId, level) {
   const realm = (S && S.realm && typeof S.realm.id === 'string' && S.realm.id) || 'home';
-  return { questId, level, realm, complete: !!(W && completion(W, S).done) };
+  const c = completionV2(S, STATS, REALMS), been = c.groups.filter((g) => g.visited), left = been.filter((g) => !g.full);
+  const land = left.length ? left.reduce((a, b) => (b.found / b.total < a.found / a.total ? b : a)).id : undefined;
+  return { questId, level, realm, complete: been.length > 0 && !left.length && c.game.full, land: land === landOf(REALMS, realm) ? undefined : land };
 }
 
 /** Ask the Tree (see the header) */
@@ -83,6 +88,7 @@ export function askHint(S, ctx = {}) {
   }
   const hit = current(S, quest(c.questId)) || mainInReach(S, realm, c);
   if (hit) return out(hit.hint[level - 1], 'quest', hit.st.target || null, stepVars(S, hit.st));
-  const kind = c.complete ? 'done' : 'nothing';
-  return out(has(`ui.ask.${kind}.${realm}`) ? `ui.ask.${kind}.${realm}` : `ui.ask.${kind}.home`, 'nothing');
+  const kind = c.complete ? 'done' : 'nothing', where = (!c.complete && c.land) || realm;
+  if (where !== realm && !has(`ui.ask.nothing.${where}`)) return out('ui.ask.nothing.land', 'nothing', null, { name: REALMS[where].name });
+  return out(has(`ui.ask.${kind}.${where}`) ? `ui.ask.${kind}.${where}` : `ui.ask.${kind}.home`, 'nothing');
 }

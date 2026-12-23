@@ -50,14 +50,14 @@ export const PETALS = [
   'snowglobe:p1', 'hundred_lamps:p1',
 ];
 /** where every heart comes from → how many. chest: a heart chest (its W.chests id; a dungeon's one: the realm); shop: whose
- *  row; step: who builds one that is not in the game yet */
+ *  row, and its land when that is not home; step: who builds one that is not in the game yet */
 export const HEARTS = [
   { id: 'start', hearts: CFG.startHp / 2 },
   { id: 'hc_meadow', chest: true, hearts: 1 }, { id: 'hc_shores', chest: true, hearts: 1 },
   { id: 'hc_peaks', chest: true, hearts: 1 }, { id: 'hc_woods', chest: true, hearts: 1 },
   { id: 'heart', shop: 'miso', hearts: 1 },
   { id: 'lamplighters_tower', chest: true, hearts: 1, step: 'S-163' },
-  { id: 'kinako_heart', shop: 'kinako', hearts: 1, step: 'S-092' },
+  { id: 'kinako_heart', shop: 'kinako', land: 'duskwick', hearts: 1, step: 'S-092' },
   { id: 'petals', hearts: PETALS.length / PETALS_PER_HEART },
 ];
 

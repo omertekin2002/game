@@ -624,10 +624,11 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #journal .jhead { display: flex; align-items: flex-end; gap: 6px 14px; flex-wrap: wrap; border-bottom: 2px solid var(--jg); }
 #journal .jhead h2 { margin: 0 0 6px; font-size: 28px; color: var(--ji); }
 #journal .jtabs { display: flex; gap: 4px; margin-left: auto; align-items: flex-end; padding-top: 4px; }
-/* 10 px sides: the four tabs (S-046) fit beside the title on one line down to the 0.72 u card (1280 × 720: 556 of 573 px) */
+/* 10 px sides. When the strip does not fit beside the title (journal.js fitTabs), only the open tab keeps its label */
 #journal .jtab { font: 600 15px var(--font); color: var(--ji); background: #f3e6c4; border: 2px solid var(--jg); border-bottom: 0; border-radius: 12px 12px 0 0; padding: 4px 10px 5px; cursor: pointer;
   display: inline-flex; align-items: center; gap: 6px; transition: transform 0.15s; }
 #journal .jtab.on { background: #8aa83c; border-color: #6f8a2e; color: #fff; transform: translateY(-4px); }
+#journal .jtabs.jtight .jtab:not(.on) > span:not(.ico) { display: none; }
 #journal .jtico { width: 22px; height: 22px; }
 #journal .jtico .ifb { font-size: 16px; line-height: 1; color: inherit; }
 #journal .jbody { flex: 1; min-height: 0; display: grid; grid-template-columns: min(calc(420px * var(--u)), 42%) minmax(0, 1fr); margin-top: 8px; }
@@ -713,6 +714,26 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 .crayon { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; color: #c2563f; transform: rotate(-1.2deg); letter-spacing: .4px; }
 #journal .jclover { margin: 2px 0 12px; font-size: 18px; line-height: 1.35; }
 #journal .jbcounts { margin-top: 4px; }
+/* the Completion tab (S-074, js/hud/journal-completion.js): a heading per land that folds, its rows a step in with a 30 px
+   picture and "found / total"; a full one in leaf green with a ✓. A land's roundel falls back to a dot in its colour. The
+   detail of a land lists what is not full yet */
+#journal .jrow.jcgroup { grid-template-columns: 34px minmax(0, 1fr) auto; margin-top: 8px; padding: 6px 10px; background: #f8efd8; }
+#journal .jbcount + .jrow.jcgroup { margin-top: 2px; }
+#journal .jrow.jcgroup .jtt { font-size: 18px; font-weight: 700; }
+#journal .jrow.jcgroup.sel { background: #f1e4c0; }
+#journal .jrow.jcrow { grid-template-columns: 30px minmax(0, 1fr) auto; margin-left: 14px; padding: 3px 10px; }
+#journal .jcico { width: 30px; height: 30px; }
+#journal .jcico .ifb { font-size: 20px; line-height: 1; }
+#journal .jcbig { width: 60px; height: 60px; flex: none; }
+#journal .jcbig .ifb { font-size: 40px; line-height: 1; }
+#journal .jcland { display: grid; place-items: center; }
+#journal .jcland .noimg .ifb { width: 58%; height: 58%; font-size: 0; border-radius: 50%; background: currentColor; color: inherit; box-shadow: 0 0 0 2px #fffaf0, 0 0 0 4px #d9b98a; }
+#journal .jcn { font-size: 16px; font-weight: 700; white-space: nowrap; }
+#journal .jcrow.full .jcn, #journal .jcgroup.full .jcn { color: #4f6f16; }
+#journal .jctok { font-style: normal; margin-right: 5px; }
+#journal .jcfold { display: inline-block; width: 1.1em; margin-left: 6px; font-style: normal; text-align: center; color: var(--muted); }
+#journal .jcleft { list-style: none; margin: 6px 0 0; padding: 0; }
+#journal .jcleft li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 2px 0; font-size: 16px; }
 /* Ask the Tree (S-038b, js/hints.js): the button with the ask_tree icon, and the leaf card under the buttons: the voice's
    portrait and name, the italic pre line, the nudge (icon nudge) and then the answer (icon answer). The card flutters down
    once (0.8 s) when asked; #ui.calm (motion comfort) skips it */
@@ -937,6 +958,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #ui.lay-land #pause .card { width: auto; }
 #ui.lay-land #pause .menu { display: grid; grid-template-columns: 1fr 1fr; }
 #ui.lay-land .card.wide { padding: 10px 14px; }
+#ui.lay-land #journal .card.journal.jcover { padding: 12px 54px 10px; }   /* S-074: inside the painted pages, whose edges run under a column of numbers */
 #ui.lay-land .tabs { margin: 4px 0; }
 #ui.lay-land .tab { font-size: 14px; padding: 3px 12px; }
 #ui.lay-land .controls-grid { gap: 4px 12px; }

@@ -199,8 +199,9 @@ Open Settings from the pause menu or the title.
 - A completion tracker on the pause menu and the map card: chests opened, heart containers (the four heart chests and
   Miso's shop heart), guardians beaten, regions visited, Starseeds home, errands done, Miso's guardian plushies bought, guardian rematches won and landmark secrets found (0/4), each as found /
   total with a ✓ when full,
-  plus an overall percentage (★ 100% when everything is found). Totals come from the island, so any `?seed=` counts
-  its own chests.
+  plus the whole game's percentage (★ 100% when everything is found). The Field Notes' Completion tab lists what is left land
+  by land, from totals generated out of every realm (`js/realms/stats.js`; run `node tools/realm-stats.mjs` after a change
+  that adds something to find).
 - Art: 2D sprites and painted cards in `assets/`, GLB models listed in `assets/manifest.js`; anything missing falls back
   to a procedural version.
 
@@ -211,7 +212,7 @@ Roadmap and game bible: docs/roadmap/README.md.
 
 ```sh
 bun install
-bun test             # unit tests: world generation, content tables, shop stock, save schema, completion tally, settings, key bindings, dynamic resolution, music track validation
+bun test             # unit tests: world generation, content tables, shop stock, save schema, completion tally and the generated totals (`js/realms/stats.js`), settings, key bindings, dynamic resolution, music track validation
 bun run test:smoke   # headless Chromium: New Game, completion tracker, Continue a v2 save (migration + untouched backup) and a v8 save in Pip's Nook, stored settings, no service worker; fails on any error
 bun run test:skyride # keyboard and touch flight, pause, landing, Save & Quit, perfect lap and persistent crown
 bun run test:pwa     # headless Chromium on the Pages build under /game/: install, offline play, an update, ?nosw=1

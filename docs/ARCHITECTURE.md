@@ -67,7 +67,8 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/quests.js`, `js/quests-mod.js` | quests (S-036, `docs/roadmap/bible/systems.md#quests`): `addQuests`, `stepOf`, `advance`, `active`, `objective` / `hudObjective` / `questMarker`, `journalQuests`, `tracked` / `setTracked` (pure; unit-tested in `tests/quests.test.js`); module `quests` advances them on events and emits `EV.QUEST` | §15e |
 | `js/hints.js` | Ask the Tree (S-038b, `docs/roadmap/bible/systems.md#hints`): `askHint`, `askCtx`, `registerHintSource`, `HINT_VOICES`, `hintVoice` (pure; unit-tested in `tests/hints.test.js`) | §15f |
 | `js/content/flags.js` | the flag registry `FLAGS` (story milestones, families, counters, toggles, choices, the shipped M01-M02 flags) and `matchFlag(key)`; the content lint (`tests/content.test.js`) checks conditions, effects, code-named flag keys and fixture saves against it | §12 |
-| `js/completion.js` | completion tally `completion(W, S)` for the tracker on the pause menu and map card (`js/hud/tracker.js`); pure, unit-tested in `tests/completion.test.js` | §12 |
+| `js/completion.js` | completion tally `completion(W, S)` for the chips of the tracker on the pause menu and map card (`js/hud/tracker.js`), and `completionV2(S, STATS, REALMS)`, the whole game by land (S-074), with `landOf` and `STORY_BEATS`; pure, unit-tested in `tests/completion.test.js` and `tests/completion-v2.test.js` | §12, §15f |
+| `js/realms/stats.js`, `tools/realm-stats.mjs` | `STATS`: every find of every land by its save id, generated (S-074); `tests/stats.test.js` regenerates it and fails on a stale file | §15f |
 | `js/view/view.js` | `ViewController`: look, camera pose, FOV, near plane, layers, shots | §7, [WP1](wp/WP1.md) |
 | `js/view/rig-fp.js`, `rig-tp.js`, `lockon.js`, `shots.js`, `shake.js`, `comfort.js`, `feel.js` | FP eye rig and feel layers, TP spring arm, lock-on camera, cinematics, trauma shake, comfort factors, module `wp1-feel` | §7, [WP1](wp/WP1.md) |
 | `js/view/viewmodel.js`, `js/vm/*.js` | module `wp2-viewmodel`: FP hands and swords pass (`anim`, `rig`, `fx`, `boots`, `dither`) | §13, [WP2](wp/WP2.md) |
@@ -599,7 +600,7 @@ generation-only arrays dropped, as on home (§9.5). A recipe draws only from `W.
 1. `js/realms/recipes/<recipe>.js`: `class <Name>World extends RealmWorld`, overriding the stages it needs (at least
    `terrain` and `places`), then `RECIPES.<recipe> = <Name>World`. Import the file from `js/realms/index.js`.
 2. Its `REALMS` entry with every field above, `hidden: true`, and its 4 `views` on reachable land.
-3. Freeze its prints: `bun tools/realm-print.mjs <id>` writes `tests/fixtures/realm-prints/<id>.json` (`realmPrint` in
+3. Its finds: `node tools/realm-stats.mjs` lists them in `js/realms/stats.js` (§15f). Freeze its prints: `bun tools/realm-print.mjs <id>` writes `tests/fixtures/realm-prints/<id>.json` (`realmPrint` in
    `tests/lib/world-print.js`, `dungeonPrint` for a compiled map); `--check` compares. Once written, only post-passes on their own RNG add to it
    (`systems.md#realm-kinds`).
 4. Unit tests in `tests/realms.test.js`: the registry test covers the entry; add the realm's own shape, determinism,
@@ -2217,7 +2218,7 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   between 40 and 28 m (the strip by opacity, flags and posts by size). In first person the tray is held at 0.3 × its size
   and distance, so the ground never comes between it and the eye. Everything is compiled at the warm-up (`userData.warm`).
 
-## 15f. Journal (`js/hud/journal.js`, `journal-items.js`, `journal-best.js`, `journal-lore.js`; `js/hints.js`, `js/bestiary.js`) — bible: `docs/roadmap/bible/systems.md#journal`, `#hints`
+## 15f. Journal (`js/hud/journal.js`, `journal-items.js`, `journal-best.js`, `journal-lore.js`, `journal-completion.js`; `js/hints.js`, `js/bestiary.js`, `js/completion.js`) — bible: `docs/roadmap/bible/systems.md#journal`, `#hints`, `#completion`
 
 Hoot's Field Notes (DESIGN §9.1). `ui.openJournal(tab, from)` opens it with `from` `'play'` (the `journal` action),
 `'pause'` (Field Notes) or `'map'` (the map card's `{tabNext}`); closing returns there. `ui.menu` is `'journal'` while it
@@ -2229,7 +2230,9 @@ is open (`EV.MODAL { modal: 'journal' }`).
   click or `{ok}` on a row; `input` sees the menu edges first. `TAB_ORDER`: Quests 10, Items 20, Bestiary 30, Lore 40,
   Map 50, Completion 60. `icon` is an `icons_journal` atlas cell with `glyph` as its fallback (`?noassets`, a 404).
   Shipped: Quests (`journal.js`), Items (`journal-items.js`, over `items.js journalItems`: Tools as 10 slots, Key
-  items, Consumables, Upgrades, Keepsakes: trims and, until the Nook shows them, furnishings marked `gift`), Bestiary (`journal-best.js`) and Lore (`journal-lore.js`).
+  items, Consumables, Upgrades, Keepsakes: trims and, until the Nook shows them, furnishings marked `gift`), Bestiary (`journal-best.js`), Lore (`journal-lore.js`) and Completion (`journal-completion.js`).
+  `Journal.fitTabs()` measures the strip when the card opens and on a resize: too wide for the title's line (a phone: for the card), it takes
+  `.jtight` and only the open tab keeps its label, so a tab may be added without checking widths.
 - **Bestiary** (S-046; creatures `#bestiary`): `js/bestiary.js` (pure; `tests/bestiary.test.js`) gives `entries()` (the
   `ENEMY` species in order, minus `realm: 'debug'`, then every boss def with a `bestiary: { card, lore, tip }` page, as
   `{ key, kind, name, card, lands, hoot, clover }`), `seen`, `count`, `markSeen` and `bump` (capped at 9999) over
@@ -2246,12 +2249,27 @@ is open (`EV.MODAL { modal: 'journal' }`).
   Scenes (90: every seen, replayable scene; **Watch again** → `watchAgain(id, journal)`: the journal closes silently,
   `game.replayScene(id)` plays it, and on its `SCENE_END` the journal reopens on that row; disabled unless
   `game.replayCalm()`). Later steps add Bottles, Lamp Logs, Memories, Mote's Letters and Dormy's Stories as sections.
+- **Completion** (S-074; systems `#completion`). `js/realms/stats.js` holds `STATS = { <land>: { chests, chestGems, keepsakes,
+  acorns, hollows, vistas, regions, benches, toolFinds, bottles, logs, petals } }`: the save ids, exactly as the game stores them, of everything
+  in every realm that is not `debug`, hidden ones included; a dungeon's, a Hollow's, a house's and a variant's go to the land up their
+  `parent` chain (`landOf`). **After any change that adds, renames or reorders a find run `node tools/realm-stats.mjs`**; `tests/stats.test.js`
+  names the land and list that went stale. The tool reads `W.chests`, `W.thorns` and a dungeon's `c` chests (dungeons.md R9), `W.secrets`,
+  `W.regions`, realm kind `hollow` and `PETALS`, and the lists later passes fill: `W.waystones` (`id`), `W.bottles` and `W.logs` (`key`),
+  `W.acorns` and `W.vistas` (`id`, the save's whole key), `W.toolFinds` (`flag`). A new source of finds is a line in its `LISTS`.
+  `completionV2(S, STATS, REALMS)` → `{ groups: [{ id, visited, rows, found, total, full }], game: { rows, … }, pct, done }`, a row
+  `{ k, found, total, full }`. It counts only ids whose realm the save can get into (not `hidden`, or its `hiddenTill` holds, js/portals.js's rule), so a land needs nothing here
+  to appear: its `hidden: false` and a fresh `stats.js` do it. Whole-game rows come from their own tables: `QUESTS` of kind `side` and `activity` (done is the
+  last step, an activity's top tier), `HEARTS` without a `step`, `plushieRows()`, `rematch.keys()`, the Bestiary's `entries(S)`, realms whose id is a Dream's key,
+  `STORY_BEATS` (a beacon or a stone counts once the realm it is earned in is out). `pct` counts distinct things: a row's `count(…, key)` gives two rows the same key
+  for one deed. The tab draws a row from `ICON[k]` and the texts `ui.comp.<k>` and `ui.comp.<k>.d`; folds live in a `WeakMap` by save object. The tracker's percentage and Ask the
+  Tree's "nothing" line read the same function. `tests/lib/finished-save.js` `finishSave(S)` does everything there is, for the unit tests and the smoke test.
 - **Hint sources** (`js/hints.js`, pure; `tests/hints.test.js`): `askHint(S, ctx)` → `{ voice, pre, text, id, level,
   target, source }`, level 1 the nudge and 2 the answer, from in order (1) the registered sources
   (`registerHintSource(fn)`, `fn(S, ctx)` → `[nudgeId, answerId]` or null; a dungeon's `hints`, `js/dungeon-hints.js` `dungeonHint`, S-059: the first whose `after` entities are
   all done, none of its `until`, its `has` ability owned; done is opened, taken, lit or switched on in the save), (2) the
   selected quest's current step `hint` (else the first active main step in reach), (3) the "nothing" line
-  `ui.ask.done.<realm>` once the land is complete, else `ui.ask.nothing.<realm>`. Never a specific collectible. The
+  `ui.ask.done.<realm>` once every row of the lands Pip has been to and of the whole game is full, else `ui.ask.nothing.<realm>`, or that of
+  the emptiest of those lands when he is in another (`ctx.land`; `ui.ask.nothing.land` with its name when it has no line of its own). Never a specific collectible. The
   voice (`HINT_VOICES`) is `shellby` while `!flag:wennaAwake`, `wenna` after (S-065 registers hers). The journal keeps
   the reveal level per save object and `<questId>:<step>` in memory only (`askedLevel`, `forgetAsked`); asking writes
   nothing to the save.
@@ -2353,7 +2371,8 @@ The `collect` suite (S-072, `js/debug/tests/collect.js`; its own CI entry, at 19
 hearts and the counters under them, `topFit` from a 568 px phone to a wide desktop, `hud.audit()` with 14 hearts and a real boss
 fight's bar, the petal ring, a petal walked into (its chime and glint, the box, the count, the save), what holds one back, six of
 them making a heart, a quit at the box, petals from effects waiting their turn, and no shader compiled at first sight. Its pure
-rules are `tests/collect.test.js`.
+rules are `tests/collect.test.js`. S-074's: the Field Notes' Completion tab by keyboard, pad and touch, every row's picture, the audit
+and the tab strip at both sizes, and that a chest, a pouch, a visit and a dungeon's chest count under the keys the game saves.
 
 The `dungeons` suite's S-056a tests play the root door and Pip's Nook on the `act1-bloomed` fixture: nothing drawn, offered
 or solid at the anchor before `wennaAwake`; in and back out in under 100 ms with it; the bed, the stair's lid, the Keepsake

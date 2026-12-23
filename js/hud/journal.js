@@ -13,7 +13,7 @@
 //    true when it acted (then {ok} does not move the focus to the buttons). input, when given, sees the menu edges first
 //    and returns true to take them. Order: TAB_ORDER (Quests 10, Items 20, Bestiary 30, Lore 40, Map 50, Completion 60);
 //    Quests ships here, Items in js/hud/journal-items.js (S-037b), Bestiary in js/hud/journal-best.js (S-046), Lore in
-//    js/hud/journal-lore.js (S-038a).
+//    js/hud/journal-lore.js (S-038a), Completion in js/hud/journal-completion.js (S-074).
 //  Tab icons (S-037b): `icon` is an icons_journal atlas cell ('icons_journal:tab_quests', js/hud/icons.js); `glyph` is
 //    its fallback when the sheet is absent (?noassets, a 404).
 //  Cover (S-037b): the ui_journal_cover painting is the card's background with the pages inset 64 u (class .jcover, set
@@ -192,7 +192,7 @@ export class Journal {
     this._cover = u ? 'loading' : 'none';
     if (!u) return;
     const im = new Image();
-    im.onload = () => { this._cover = 'ok'; this.card.style.setProperty('--jcover', `url("${u}")`); this.card.classList.add('jcover'); };
+    im.onload = () => { this._cover = 'ok'; this.card.style.setProperty('--jcover', `url("${u}")`); this.card.classList.add('jcover'); this.fitTabs(); };
     im.onerror = () => { this._cover = 'none'; Assets.missing.push('ui.ui_journal_cover (failed)'); };
     im.src = u;
   }
@@ -212,11 +212,19 @@ export class Journal {
     this.loadCover();
     this.open = true; this.S = S; this.from = from; this.mx = this.my = null;
     this.tabs = this.visibleTabs(S);
-    this.tabsEl.innerHTML = this.tabs.map((d) => `<button class="jtab" data-t="${esc(d.id)}">${d.icon ? iconHtml(d.icon, d.glyph || '', 'jtico') : ''}<span>${esc(t(d.label))}</span></button>`).join('');
+    this.tabsEl.innerHTML = this.tabs.map((d) => `<button class="jtab" data-t="${esc(d.id)}" title="${esc(t(d.label))}">${d.icon ? iconHtml(d.icon, d.glyph || '', 'jtico') : ''}<span>${esc(t(d.label))}</span></button>`).join('');
     this.setTab(this.tabs.some((d) => d.id === tab) ? tab : (this.tabs[0] ? this.tabs[0].id : tab));
     this.foot();
   }
   hide() { this.open = false; }
+  /** the tab strip in the room there is: when the labels do not fit beside the title (on a phone, across the card), only the
+   *  open tab keeps its own and the others are their icons (.jtight). Measured, so a card at any width takes any number of tabs */
+  fitTabs() {
+    const el = this.tabsEl, head = el.parentNode, h2 = head.querySelector('h2');
+    el.classList.remove('jtight');
+    if (!this.open || !el.offsetWidth) return;
+    el.classList.toggle('jtight', el.offsetWidth > head.clientWidth || (innerWidth > 640 && el.offsetTop >= h2.offsetTop + h2.offsetHeight));
+  }
   get def() { return TABS.find((d) => d.id === this.tab) || null; }
   setTab(id) {
     this.tab = id; this.sel = 0; this.f = -1;

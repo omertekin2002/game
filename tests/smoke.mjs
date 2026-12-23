@@ -175,11 +175,20 @@ async function main() {
       if (!t.errands || t.errands.text !== '2/2') fail(`pause tracker errands on a finished save: ${JSON.stringify(t.errands)}`);
       if (!t.plushies || t.plushies.text !== '3/3') fail(`pause tracker plushies on a finished save: ${JSON.stringify(t.plushies)}`);
       if (!t.rematches || t.rematches.text !== '3/3') fail(`pause tracker rematches on a finished save: ${JSON.stringify(t.rematches)}`);
+      for (const [k, v] of Object.entries(t)) if (k !== 'pct' && (!v.full || !v.tick)) fail(`pause tracker ${k} not marked complete: ${JSON.stringify(v)}`);
+      // the percentage is the whole game's (S-074): short of 100 with the nine rows alone, ★ 100% with everything
+      // js/realms/stats.js lists, which grows with the content (tests/lib/finished-save.js)
+      if (!t.pct || t.pct.full || !/^\d\d%$/.test(t.pct.text)) fail(`pause tracker total with the nine rows alone: ${JSON.stringify(t.pct)}`);
+      const nine = t.pct.text;
+      await closeMenus();
+      await page.evaluate(async () => { (await import('/tests/lib/finished-save.js')).finishSave(window.G.game.S); });
+      await openPause();
+      t = await tally('#pause .ptrack');
       for (const [k, v] of Object.entries(t)) if (!v.full || (k !== 'pct' && !v.tick)) fail(`pause tracker ${k} not marked complete: ${JSON.stringify(v)}`);
       if (!t.pct || t.pct.text !== '★ 100%') fail(`pause tracker total on a finished save: ${JSON.stringify(t.pct)}`);
       await closeMenus();
       if (problems.length) fail('errors with the completion tracker');
-      step(`completion tracker on the pause menu and the map: 0/${nChests} → 1/${nChests} chests, 1/3 guardians, ${r1}/5 regions, ✓ on every chip and ★ 100% when finished`);
+      step(`completion tracker on the pause menu and the map: 0/${nChests} → 1/${nChests} chests, 1/3 guardians, ${r1}/5 regions, ✓ on every chip at ${nine}, ★ 100% with every find in the game`);
 
       // 2. Continue a valid v2 save (one chest open, one boss beaten and its seed placed, a saved position).
       // controlsV is the controls-card version the player has seen (CONTROLS_V in js/game.js); a save without it

@@ -142,7 +142,7 @@ export default function register(suite) {
       t.ok(game.clock.hold, 'the world pauses like under any menu');
       t.eq(ui.journalEl.querySelector('h2').textContent, 'Hoot\'s Field Notes', 'the title');
       let r = read(ui);
-      t.eq(r.tabs.join(), 'quests*,items,bestiary,lore', 'Quests (on), then Items, Bestiary (its ??? entries) and Lore (its keepsake slots)');
+      t.eq(r.tabs.join(), 'quests*,items,bestiary,lore,completion', 'Quests (on), then Items, Bestiary (its ??? entries), Lore (its keepsake slots) and Completion');
       t.eq(JSON.stringify(r.rows.map((x) => [x.title, x.sec, x.chips.join('+')])), JSON.stringify([['The Sneeze', 'Main', 'Starseed Isle']]), 'Act I under Main with its realm chip', r.rows);
       t.eq(r.step, 'Bring the three Starseeds home to the pedestal (0 of 3).', 'act1-fresh (intro done): the seeds step');
       t.eq(r.margin, 'Every quest ends somewhere. I have checked most of them.', 'Hoot\'s margin note for act 1');
@@ -646,11 +646,34 @@ export default function register(suite) {
         const ico = b.querySelector('.ico.jtico'), cell = ico && ico.querySelector('.icell');
         return { t: b.dataset.t, img: !!cell && !ico.classList.contains('noimg'), glyph: ico ? ico.querySelector('.ifb').textContent : '', shown: ico ? getComputedStyle(ico.querySelector('.ifb')).display !== 'none' : false, bg: cell ? cell.style.backgroundImage : '' };
       });
-      t.eq(tabs.map((x) => x.t + ':' + x.glyph).join(), 'quests:✎,items:▣,bestiary:♞,lore:❦', 'each tab has its icon box with its fallback glyph', tabs);
+      t.eq(tabs.map((x) => x.t + ':' + x.glyph).join(), 'quests:✎,items:▣,bestiary:♞,lore:❦,completion:✿', 'each tab has its icon box with its fallback glyph', tabs);
       if (icons) t.ok(tabs.every((x) => x.img && !x.shown && /icons_journal\.webp/.test(x.bg)), 'the icons_journal cells show; the glyphs hide', tabs);
       else t.ok(tabs.every((x) => !x.img && x.shown), 'without the sheet the glyphs show', tabs);
       if (innerWidth > 640) t.eq(ui.journalEl.querySelector('.card').classList.contains('jcover'), !!cover, 'the painted cover class follows the art');
       ui.closeMenu(true); t.frames(1);
+    }],
+    ['the tab strip is fitted again when the painted cover arrives under an open card (S-074)', async (t) => {
+      const { ui, D } = t, j = J(ui), C = j.card, tight = () => j.tabsEl.classList.contains('jtight');
+      load(t, await fixture('act1-fresh'));
+      if (!art('ui_journal_cover') || innerWidth <= 640) { t.ok(j.cover === 'none' || innerWidth <= 640, 'no painted pages to fit here'); return; }
+      const ready = async () => { for (let i = 0; i < 100 && j.cover === 'loading'; i++) await t.wait(50); };
+      try {
+        D.press('journal', 0); t.frames(2); await ready();
+        // a card whose tabs fit on the plain page and not inside the painted one, whose margins are wider
+        let w = 0;
+        for (let x = 600; x < 1250 && !w; x += 10) {
+          C.style.width = x + 'px';
+          C.classList.remove('jcover'); j.fitTabs(); const plain = tight();
+          C.classList.add('jcover'); j.fitTabs(); if (!plain && tight()) w = x;
+        }
+        t.ok(w > 0, 'there is such a width', w);
+        C.style.width = w + 'px'; C.classList.remove('jcover'); j.fitTabs();
+        t.ok(!tight(), 'before the painting: every tab has its name');
+        j.cover = 'idle'; j.loadCover(); await ready();
+        t.ok(C.classList.contains('jcover') && tight(), 'with it: only the open one');
+        const h2 = C.querySelector('h2').getBoundingClientRect(), tb = j.tabsEl.getBoundingClientRect();
+        t.ok(tb.left >= h2.right && tb.top < h2.bottom, 'and the strip is still beside the title', [h2.right, h2.bottom, tb.left, tb.top]);
+      } finally { C.style.width = ''; ui.closeMenu(true); t.frames(1); }
     }],
     ['hud.audit() is clean with the journal open (this viewport); the card keeps its size', async (t) => {
       const { ui, D } = t;
@@ -660,6 +683,7 @@ export default function register(suite) {
       D.press('journal', 0); t.frames(2); await A('journal-play');
       J(ui).setTab('items'); t.frames(1); await A('journal-items');
       J(ui).setTab('bestiary'); t.frames(1); await A('journal-bestiary');
+      J(ui).setTab('completion'); t.frames(1); await A('journal-completion');
       J(ui).setTab('quests'); t.frames(1);
       const r = ui.journalEl.querySelector('.card').getBoundingClientRect(), W = innerWidth, H = innerHeight;
       t.note('card', [Math.round(r.width), Math.round(r.height), W, H, ui.u]);
@@ -668,10 +692,17 @@ export default function register(suite) {
       const L = ui.journalEl.querySelector('.jlist').getBoundingClientRect(), Dt = ui.journalEl.querySelector('.jdetail').getBoundingClientRect();
       if (W <= 640) t.ok(L.bottom <= Dt.top + 1 && L.height <= H * 0.4 + 1, 'the list sits over the detail, at most 40 % high', [L.top, L.bottom, Dt.top, H]);
       else t.ok(L.right <= Dt.left + 1, 'the list page left of the detail page', [L.right, Dt.left]);
-      if (W > 640) {   // S-046: four tabs still sit beside the title (a wrapped strip steals the detail page's height)
-        const h2 = ui.journalEl.querySelector('.jhead h2').getBoundingClientRect(), tb = ui.journalEl.querySelector('.jtabs').getBoundingClientRect();
-        t.ok(tb.left >= h2.right && tb.top < h2.bottom, 'the tab strip shares the title\'s line', [h2.right, h2.bottom, tb.left, tb.top]);
+      // S-046, S-074: the tabs sit beside the title (a wrapped strip steals the detail page's height), on a phone under it; whichever is
+      // open, the strip stays on the card, and the open tab has its name
+      const strip = ui.journalEl.querySelector('.jtabs'), head = strip.parentNode.getBoundingClientRect();
+      for (const d of ['quests', 'completion']) {
+        J(ui).setTab(d); t.frames(1);
+        const h2 = ui.journalEl.querySelector('.jhead h2').getBoundingClientRect(), tb = strip.getBoundingClientRect(), on = strip.querySelector('.jtab.on > span:not(.ico)');
+        if (W > 640) t.ok(tb.left >= h2.right && tb.top < h2.bottom, d + ': the tab strip shares the title\'s line', [h2.right, h2.bottom, tb.left, tb.top]);
+        t.ok(tb.left >= head.left - 0.5 && tb.right <= head.right + 0.5, d + ': the strip is on the card', [head.left, head.right, tb.left, tb.right]);
+        t.ok(on && on.offsetWidth > 20, d + ': the open tab shows its name', on && on.offsetWidth);
       }
+      J(ui).setTab('quests'); t.frames(1);
       ui.closeMenu(true); t.frames(1);
       ui.openPause(); ui.onPauseChoice(4); t.frames(1); await A('journal-pause');
       ui.closeMenu(true); t.frames(1);

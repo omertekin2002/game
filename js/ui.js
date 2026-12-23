@@ -26,6 +26,7 @@ import { Journal } from './hud/journal.js';
 import './hud/journal-items.js';   // registers the journal's Items tab (S-037b)
 import './hud/journal-best.js';    // registers the journal's Bestiary tab (S-046)
 import './hud/journal-lore.js';    // registers the journal's Lore tab (S-038a)
+import './hud/journal-completion.js';   // registers the journal's Completion tab (S-074)
 import { equipped, item as itemDef, itemText } from './items.js';
 import { t as text } from './text/index.js';
 
@@ -275,6 +276,7 @@ export class UI {
     this.markersDirty = true;
     this.promptSized = false;                   // the pill's size is measured again at the new scale (placePrompt)
     if (this.settingsCard && this.settingsCard.open) this.settingsCard.cue();
+    if (this.journal && this.journal.open) this.journal.fitTabs();
     if (G.input && G.input.layoutTouch) G.input.layoutTouch();
   }
   /** the top row on a desktop layout: hearts (rows of 7) at the left, the compass centred, the minimap at the right. On
@@ -1098,6 +1100,7 @@ export class UI {
     this.journalFrom = from === 'pause' || from === 'map' ? from : 'play';
     this.journal.show(tab, S, this.journalFrom);
     this.showOverlay(this.journalEl, true);
+    this.journal.fitTabs();                   // measured once the card is displayed
     uiSfx('uiOpen');
   }
   openEnding() {

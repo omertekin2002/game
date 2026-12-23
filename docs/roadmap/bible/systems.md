@@ -1919,3 +1919,15 @@ CANON left these open; this file decides them. A later writer who needs a differ
     (`HEARTS`, `PETALS` in `js/content/collect.js`); a unit test adds them up to 14 hearts and fails when a realm holds a heart chest
     or a petal pedestal they lack. The model is a puffed fan of 40 triangles, not an extruded shape, which had ten corners at that
     budget; its colours lie round the brief's `#ff9fc0`, because a `#fff0f5` rim turned most of so small a heart white.
+38. **Completion v2 at runtime** (2026-12-23, S-074). `STATS.home.chests` holds the four thornvine pouches besides the 14
+    chests (they are containers in `S.chests`), so home shows 18 where the tracker's chip, unchanged, shows 14; the Tool finds
+    row waits for the first real tool find, as in the step's example. One Chests row per land, as the step and the table above have
+    it: dungeons.md R9's "Dungeon chests" are in it, `c` chests only. A hidden dungeon, Hollow or house of a land that is out counts
+    nothing until it is unhidden or its `hiddenTill` holds. Cloudbell Gardens is a land like any other (one row, its region), so
+    a save that read 100 % before does not until Pip has been there. A beacon or a stone counts in Story once the realm it is earned in is out, which for
+    the Tower's beacon and the three stones is a dungeon that opens after its land: 100 % is never out of reach. Hearts shows all
+    the hearts Pip has (3 of 8 today, 14 in the end); the three he starts with add nothing to a percentage. "Distinct things" is
+    taken at its word: a heart chest is one thing in two rows, and so are the keepsake bottle (Bottle 12) and a calmed guardian
+    (Guardians and Bestiary). An activity is full when its quest is done, whose last step is the top tier. Ask the Tree's "all yours"
+    now wants every row of the lands Pip has been to and of the whole game, in whatever realm he asks; short of that it names the
+    emptiest of those lands. The tab strip shows only the open tab's name where five names do not fit beside the title (1280 × 720, phones).

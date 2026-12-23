@@ -10,6 +10,11 @@
 //   six petals         "Heart petal 3/6", the sixth a whole heart, the seventh 1/6 again
 //   quit at its box    Continue: his, once, and no box
 //   beats in turn      petals from an activity's effects wait for the open line and show one after another
+// S-074, the Field Notes' Completion tab (the counting is tests/completion-v2.test.js):
+//   keyboard and pad   {tabNext} to it, its groups and rows, {ok} folds a land; nothing is saved
+//   touch              taps on the tab, a heading and a row, with nothing in the way; every row has its picture
+//   the audit          the tab folded, unfolded and on a row, the strip on the card whichever tab is open
+//   the keys           a chest, a pouch, a visit and a dungeon's chest count as the game saves them; the tracker's percentage
 import { SAVE_KEY } from '../../data.js';
 import { store } from '../../core.js';
 import { EV } from '../../events.js';
@@ -21,6 +26,12 @@ import { audit } from '../../hud/hud.js';
 import { hud as TH } from '../../tune.js';
 import { t as text } from '../../text/index.js';
 import { HEART_COLS, HEART_COLS_NARROW, ringAt, topFit } from '../../ui.js';
+import { completionV2 } from '../../completion.js';
+import { REALMS } from '../../realms/index.js';
+import { STATS } from '../../realms/stats.js';
+import { cellStyle, sheetReady } from '../../hud/icons.js';
+import { COLLECT_CELLS } from '../../realms/fallbacks.js';
+import { Assets } from '../../assets.js';
 
 const FIX = {};
 /** a save fixture by name (fetched once from the served repo) → a fresh copy */
@@ -96,6 +107,26 @@ function listen(t, fn) {
 }
 const chimes = (r) => r.sounds.filter((s) => s.n === 'petalChime');
 const glints = (r) => r.sparks.filter((s) => s.color === PETAL.color);
+
+// ---- the Completion tab
+/** the end of chapter 7, standing on the plaza: some of everything found */
+const ch7 = async (t) => { load(t, { ...(await fixture('v8-ch7')), realm: { id: 'home', spawn: null }, px: null, pz: null }); return t.game.S; };
+const tally = (S) => completionV2(S, STATS, REALMS);
+/** the list as the player reads it → { total, groups: [{ id, title, share, sub, open, rows: { Chests: '8/19' } }] } */
+function readTab(ui) {
+  const L = ui.journalEl.querySelector('.jlist'), groups = [], tx = (e, s) => (e.querySelector(s) || { textContent: '' }).textContent;
+  for (const e of L.querySelectorAll('.jrow')) {
+    if (e.dataset.g) groups.push({ id: e.dataset.g, title: tx(e, '.jtt'), share: tx(e, '.jcn').replace(/[▾▸]/, ''), sub: tx(e, '.jist'), open: e.getAttribute('aria-expanded') === 'true', rows: {} });
+    else groups[groups.length - 1].rows[tx(e, '.jtt')] = tx(e, '.jcn');
+  }
+  return { total: tx(L, '.jbcount'), groups };
+}
+/** open the Field Notes on Completion */
+function openTab(t) { t.D.press('journal', 0); t.frames(2); t.game.ui.journal.setTab('completion'); t.frames(1); return readTab(t.game.ui); }
+/** unfold every group */
+const openRows = (ui, J) => { J.setTab('completion'); for (const g of readTab(ui).groups) if (!g.open) heading(ui, g.id).click(); };
+const heading = (ui, id) => ui.journalEl.querySelector(`.jrow[data-g="${id}"]`);
+const pct = (ui) => { ui.closeMenu(true); ui.openPause(); const e = ui.pauseEl.querySelector('.tchip[data-k="pct"] b').textContent; ui.closeMenu(true); return e; };
 
 export default function register(suite) {
   suite('collect', [
@@ -340,5 +371,135 @@ export default function register(suite) {
       t.eq(info.programs.length, before, 'programs');
       gem.remove(); game.world.pickups.length = 0; t.frames(2);
     }],
-  ], { desc: 'the collectible kinds: heart petals and rows of hearts (S-072)', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
+
+    ['the Completion tab by keyboard and pad: a group for each land, the whole game last; {ok} folds a land, and nothing is saved', async (t) => {
+      const { game, D } = t, { ui, input } = game, S = await ch7(t), J = ui.journal;
+      try {
+        D.press('journal', 0); t.frames(2);
+        const before = JSON.stringify(S);   // (the world stands still under the card, so nothing else writes either)
+        D.clearEvents();
+        for (let i = 0; i < 9 && J.tab !== 'completion'; i++) { D.press('view', 0); t.frames(2); }   // {tabNext}, to the last tab
+        t.eq(J.tab, 'completion', '{tabNext} comes to it');
+        D.press('view', 0); t.frames(2); t.eq(J.tab, 'completion', 'and it is the last');
+        let r = readTab(ui);
+        t.eq(r.total, `${tally(S).pct}% of everything`, 'the whole percentage');
+        t.eq(r.groups.map((g) => [g.id, g.title, g.sub, g.open].join('|')).join(' '), 'home|Starseed Isle||true cloudbell|Cloudbell Gardens|Not yet visited|false game|Whole game||true', 'home unfolded, the gardens he has not seen folded, the whole game');
+        t.eq(JSON.stringify(r.groups[0].rows), JSON.stringify({ Chests: '8/19', Keepsakes: '2/4', Regions: '✓5/5', Guardians: '✓3/3', Errands: '1/2' }), 'home, row by row');
+        t.eq(JSON.stringify(r.groups[2].rows), JSON.stringify({ Story: '✓3/3', Hearts: '6/8', Activities: '0/1', Plushies: '0/3', Rematches: '0/3', Bestiary: '✓10/10', Bottles: '✓1/1' }), 'and the whole game');
+        t.eq(ui.journalEl.querySelector('.jmargin').textContent, text('hoot.margin.completion.1').slice(0, S.flags.ch7 ? 0 : undefined), 'Hoot has a word in the margin');
+        t.eq(J.sel, 0, 'on the first heading');
+        const left = [...ui.journalEl.querySelectorAll('.jcleft li')].map((e) => e.textContent.replace(/^[^A-Za-z]+/, ''));
+        t.eq(left.join('|'), 'Chests11 to go|Keepsakes2 to go|Errands1 to go', 'whose page says what is left', left);
+        D.press('interact', 0); t.frames(1);
+        r = readTab(ui);
+        t.ok(!r.groups[0].open && !Object.keys(r.groups[0].rows).length && J.sel === 0, '{ok} on the heading folds it', r.groups[0]);
+        D.press('down', 0); t.frames(1);
+        t.eq(J.rows[J.sel].group.id, 'cloudbell', 'down: the next heading');
+        input.setDevice('pad');
+        D.press('jump', 0); t.frames(1);                                                             // A
+        r = readTab(ui);
+        t.ok(r.groups[1].open && r.groups[1].rows.Regions === '0/1', 'A unfolds it: one region to walk into', r.groups[1]);
+        D.press('navDown', 0); t.frames(1);
+        t.ok(J.rows[J.sel].row && J.rows[J.sel].row.k === 'regions', 'the D-pad goes on to its row');
+        t.eq(ui.journalEl.querySelector('.jdbody .jstep').textContent, text('ui.comp.regions.d'), 'which says what counts');
+        t.eq([ui.journalEl.querySelector('.jdbody .jstat').textContent, ui.journalEl.querySelector('.jdbody .jchip').textContent].join('|'), '0 of 1|Cloudbell Gardens', 'and how many, and where');
+        const n = J.rows.length;
+        D.press('jump', 0); t.frames(1); t.ok(J.rows.length === n && ui.menu === 'journal', 'A on a row does nothing');
+        D.press('navUp', 0); t.frames(1); D.press('navUp', 0); t.frames(1); D.press('navUp', 0); t.frames(1);
+        t.ok(J.rows[J.sel].row && J.rows[J.sel].row.k === 'bottles', 'up from the first heading: the last row', J.rows[J.sel]);
+        D.press('potion', 0); t.frames(2); t.eq(J.tab, 'lore', 'LB goes back a tab');
+        t.ok(JSON.stringify(S) === before && !t.events('save').length, 'the save is as it was, and nothing was saved', t.events('save').length);
+        D.press('dash', 0); t.frames(2); t.eq(ui.menu, null, 'B closes');
+        input.setDevice('keyboard');
+        r = openTab(t);
+        t.eq(r.groups.map((g) => g.open).join(), 'false,true,true', 'what he folded stays folded');
+        ui.closeMenu(true); t.frames(1);
+        load(t, JSON.parse(before));
+        t.eq(openTab(t).groups.map((g) => g.open).join(), 'true,false,true', 'after a load everything is as at first');
+      } finally { input.setDevice('keyboard'); if (ui.menu) ui.closeMenu(true); t.frames(1); }
+    }],
+
+    ['the Completion tab by touch: a tap on the tab, a heading and a row, each with nothing over it; every row has its picture', async (t) => {
+      const { game, D } = t, { ui, input } = game, was = input.touchVisible, J = ui.journal;
+      await ch7(t);
+      /** a finger on the middle of e: what is there gets the click */
+      const tap = (e) => { e.scrollIntoView({ block: 'nearest' }); const b = box(e), hit = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2); t.ok(hit && e.contains(hit), 'the finger lands on it', [e.className, hit && hit.className]); if (hit) hit.click(); t.frames(1); };
+      try {
+        input.showTouch(); input.setDevice('touch'); t.frames(2);
+        D.press('journal', 0); t.frames(2); await t.wait(400); await t.nextFrame(); t.settle();
+        tap(ui.journalEl.querySelector('.jtab[data-t="completion"]'));
+        t.eq(J.tab, 'completion', 'the tab');
+        tap(heading(ui, 'home'));
+        t.ok(!readTab(ui).groups[0].open, 'a tap on a heading folds it');
+        tap(heading(ui, 'cloudbell'));
+        t.ok(readTab(ui).groups[1].open && J.rows[J.sel].group.id === 'cloudbell', 'and one on another unfolds that one, selected');
+        tap(heading(ui, 'home'));
+        for (const k of ['chests', 'bottles']) {
+          tap(ui.journalEl.querySelector(`.jrow[data-k="${k}"]`));
+          t.eq(ui.journalEl.querySelector('.jdbody .jdt').textContent, text('ui.comp.' + k), k + ': its page');
+        }
+        const icons = !!Assets.url('ui', 'icons_collect');
+        if (icons) {
+          t.eq(await sheetReady('icons_collect'), 'ok', 'the sheet of pictures loaded');
+          t.eq(COLLECT_CELLS.filter(([c]) => !cellStyle('icons_collect', c)).length, 0, 'every cell is on it');
+        }
+        const bare = [...ui.journalEl.querySelectorAll('.jcrow')].filter((e) => { const i = e.querySelector('.ico'); return i.classList.contains('noimg') ? !box(i.querySelector('.ifb')).width : !i.querySelector('.icell, img'); }).map((e) => e.dataset.k);
+        t.eq(bare.length, 0, 'every row has a picture, or its glyph', bare);
+        if (icons) t.ok(ui.journalEl.querySelector('.jrow[data-k="chests"] .icell').style.backgroundImage.includes('icons_collect'), 'the chests\' is the painted one');
+        const dot = heading(ui, 'home').querySelector('.jcland .ico');
+        t.ok(!dot.classList.contains('noimg') || (box(dot.querySelector('.ifb')).width >= 12 && getComputedStyle(dot.querySelector('.ifb')).backgroundColor === 'rgb(127, 174, 90)'), 'a land has its roundel, or a dot in its colour');
+      } finally { if (ui.menu) ui.closeMenu(true); if (!was) { input.touchVisible = false; input.touchRoot.classList.add('hidden'); } input.setDevice('keyboard'); t.frames(1); }
+    }],
+
+    ['the Completion tab at this viewport: the audit is clean folded, unfolded and on a row, and the tab strip stays on the card', async (t) => {
+      const { ui } = t.game, J = ui.journal, out = [];
+      await ch7(t);
+      const A = async (name) => { await t.wait(300); await t.nextFrame(); t.settle(); const a = audit(); if (a.count) out.push([name, a.list]); };
+      try {
+        openTab(t); await A('unfolded');
+        t.ok(audit().rects.journal, 'the card is up');
+        J.select(J.rows.findIndex((r) => r.row && r.row.k === 'bestiary')); t.frames(1); await A('a row');
+        for (const id of ['home', 'game']) heading(ui, id).click();
+        t.frames(1); await A('folded');
+        const strip = ui.journalEl.querySelector('.jtabs'), head = box(strip.parentNode);
+        for (const b of strip.querySelectorAll('.jtab')) {
+          J.setTab(b.dataset.t); t.frames(1);
+          const s = box(strip);
+          if (s.left < head.left - 0.5 || s.right > head.right + 0.5) out.push([b.dataset.t, s.left, s.right, head.right]);
+        }
+        t.eq(out.length, 0, 'clean: ' + JSON.stringify(out));
+        // nothing on the list is cut off or runs under its count
+        openRows(ui, J); t.frames(1);
+        const L = box(J.listEl), over = [...J.listEl.querySelectorAll('.jrow')].filter((e) => { const n = e.querySelector('.jtt'), c = box(e.querySelector('.jcn')); return n.scrollWidth > n.clientWidth + 1 || c.right > L.right + 0.5 || box(n).right > c.left + 0.5; }).map((e) => e.textContent);
+        t.eq(over.length, 0, 'every name and count has room', over);
+      } finally { if (ui.menu) ui.closeMenu(true); t.frames(1); }
+    }],
+
+    ['the Completion tab counts what the game saves: a chest, a thornvine pouch, a visit to the gardens, a dungeon\'s chest; the tracker has its percentage', async (t) => {
+      const { game, D } = t, { ui } = game, S = await fresh(t), row = (id, k) => { const g = [...tally(S).groups].find((x) => x.id === id), r = g.rows.find((x) => x.k === k); return r.found + '/' + r.total; };
+      const open = (c) => { D.teleport(c.x, c.z + 1.4, Math.PI, 0); t.frames(2); game.openChest(c); for (let i = 0; i < 90 && (game.player.frozen || ui.dlg || i < 40); i++) { if (ui.dlg) t.dlgDone(); t.frames(1); } };
+      const all = STATS.home.chests.length, under = STATS.home.chests.filter((id) => id.startsWith('under_roots:')).length;
+      t.eq(row('home', 'chests'), '0/' + (all - under), 'nothing open yet, and nothing said of a place he cannot get into');
+      open(game.world.chests.find((c) => c.kind === 'coins'));
+      t.eq(row('home', 'chests'), '1/' + (all - under), 'a chest');
+      const T = game.world.thorns[0];
+      S.flags['gate:' + T.id] = true;   // cut
+      game.openPouch(T); t.frames(5);
+      t.eq(row('home', 'chests'), '2/' + (all - under), 'a pouch in the thornvine');
+      const p1 = tally(S).pct;
+      t.eq(pct(ui), p1 + '%', 'the pause menu says the same percentage');
+      try {
+        await D.realm('cloudbell'); t.frames(40);
+        t.ok(S.visited['cloudbell:cloudbell'] === true && row('cloudbell', 'regions') === '1/1', 'a visit to Cloudbell Gardens', S.visited);
+        t.ok(tally(S).pct > p1 && pct(ui) === tally(S).pct + '%', 'the percentage grows, and is the same from another land', [p1, tally(S).pct]);
+        const g = openTab(t).groups;
+        t.eq(g.map((x) => [x.id, x.sub, x.open].join('|')).join(' '), 'home||false cloudbell||true game||true', 'there, the gardens are the page that is open'); ui.closeMenu(true);
+        S.flags.wennaAwake = true;
+        await D.realm('under_roots', 'entry'); t.frames(10); t.clearEnemies();
+        t.eq(row('home', 'chests'), '2/' + all, 'Under the Roots is open to him: its chests are home\'s');
+        const c = game.world._puzzle.chests.find((x) => STATS.home.chests.includes(x.id));
+        if (t.ok(!!c, 'the chest is there under the id on the page')) { open(c); t.eq(row('home', 'chests'), '3/' + all, 'and counts once it is open'); }
+      } finally { if (ui.menu) ui.closeMenu(true); await D.realm('home'); t.frames(5); }
+    }],
+  ], { desc: 'the collectible kinds: heart petals and rows of hearts (S-072), the Completion tab (S-074)', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
 }

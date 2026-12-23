@@ -316,9 +316,9 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
   otherwise a CSS two-page spread; on a phone (≤ 640 px) the card fills the screen. `{tabPrev}` / `{tabNext}` (R / V, pad
   LB / RB) or a click or tap switch tabs; `{tabPrev}` on the first tab goes back to the map card when the journal came
   from it. Up / down move the row, left / right move between the list and the detail's buttons, `{ok}` picks.
-- **Tabs today**: **Quests**, **Items** and **Lore**. **Bestiary** (S-046), **Completion** (S-074) and **Map** (S-080)
-  come later in that order of the strip (Quests, Items, Bestiary, Lore, Map, Completion); a tab with nothing to show
-  yet is hidden.
+- **Tabs today**: **Quests**, **Items**, **Bestiary**, **Lore** and **Completion**. A tab with nothing to show yet is
+  hidden. Where the names do not fit beside the title (a small window, a phone) only the open tab keeps its own; the others
+  are their pictures.
 - **Quests**: sections Main, Side (the errands sit here), Activities and Done. Today it lists **The Sneeze** (talk,
   seeds "(n of 3)", bloom), Clover's and Ribbit's errands with their counts and, after the ending, the activity
   **Sledding with Frostbun** (it starts by itself, with a line in the feed). A row's detail shows the current step
@@ -348,12 +348,22 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
   ???") and Scenes (every scene seen, today the three handovers). **Watch again** replays a scene: the journal closes,
   the scene plays changing nothing in the save, and the journal reopens on its row. While the world behind the journal
   is not calm (a fight, enemies near) the button is disabled with "Not right now. Somewhere quieter?".
+- **Completion** (S-074): what is left, land by land. The line on top is the whole percentage, the one the tracker (§10)
+  shows. Under it a heading for each land that is out, with its share, then **Whole game**; a pick on a heading folds or
+  unfolds it (the land Pip is in and Whole game start unfolded). A land's rows, each "found/total" with its picture:
+  Chests (the gem pouches in thornvine and a dungeon's treasure chests too), Keepsakes, Acorns, Hollows, Vistas, Regions,
+  Benches, Tool finds, and at home Guardians and Errands. The whole game's: Story, Hearts (all Pip has, of all there are),
+  Side stories, Activities (each at its top prize), Plushies, Rematches, Dreams, Bestiary, Bottles, Lamp Logs, Fish. A row
+  of nothing is not shown, and neither is anything in a place the player cannot get into yet; a land Pip has not been to
+  says "Not yet visited" and counts all the same. The detail says what counts for a row, and of a land what is still to go,
+  never where. A full row or land has a ✓ as well as its green.
 - **Ask the Tree**: every quest not done has the button in its detail. The first press drops a leaf card (a 0.8 s
   flutter, none with Motion comfort) with the nudge; the button then reads **Ask again**, and the second press adds the
   plain answer and drops the map marker on the step's target when it has one. It is free: nothing is counted or saved,
   and the reveal resets when the step changes or a save is loaded. The voice is Elder Shellby's ("Hmm, let me think,
   dear...") until Wenna wakes (S-065). With no quest to help with he says "There's still plenty asleep on Starseed
-  Isle, dear.", and once the isle is complete "The isle is all yours, dear. Go and enjoy it." A nudge names a place or
+  Isle, dear.", or names another land Pip has been to when that one is the emptiest, and once all of it is complete "The
+  isle is all yours, dear. Go and enjoy it." A nudge names a place or
   a person, never a button; only the answer may.
 - **The Errands chip** on the completion tracker stays as shipped: errands done out of two.
 
@@ -447,11 +457,14 @@ generated icons that each have a drawn fallback.
   found / total, for chests opened, heart containers (the heart chests plus Miso's shop heart), guardians beaten, regions
   visited, Starseeds home, errands done (an errand counts once, not its shells), Miso's guardian plushies bought,
   guardian rematches won and landmark secrets found (0/4; shown from the start, like the errands, so ★ 100% means
-  everything), then the overall percentage of
-  distinct things found. A full chip turns green and gets a
+  everything), then the overall percentage. A full chip turns green and gets a
   ✓ badge, and the finished tally reads ★ 100%, so completion never rests on colour alone. It is read-only over the save
-  (`js/completion.js`, a pure module): totals come from the generated island and `data.js`, and save keys for things
-  this island does not have are not counted. It is filled each time the card opens.
+  (`js/completion.js`, a pure module): the chips' totals come from the generated island and `data.js`, and save keys for
+  things this island does not have are not counted. It is filled each time the card opens.
+- **The percentage** (S-074) is the whole game's, the same in every land: distinct things done of all there are in every
+  realm that is out, rounded down, and 99 at most until every row of the Field Notes' Completion tab (§9.1) is full. So it
+  can be short of 100 with all nine chips full, and it goes down when a new land opens. A thing that fills two rows counts once
+  (a heart chest, the keepsake bottle, a calmed guardian).
 - **Title and loading**: painted key art, a loading card with rotating tips, an ending card over its own art.
 - **Phones**: fixed layouts for landscape (first person) and portrait (third person, controls in a deck at the bottom),
   within the safe-area insets.

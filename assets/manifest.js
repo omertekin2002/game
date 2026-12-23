@@ -249,6 +249,8 @@ window.ASSET_MANIFEST = {
     // S-052b the item icons' atlas (8 × 6 cells of 128² when whole; a row per sheet of 8, appended with pack_atlas.py
     // --append, so cells never move): row 4, keys and dungeon, came first. Read as 'icons_items:<cell>' (js/hud/icons.js)
     icons_items: { src: 'assets/ui/icons_items.webp', atlas: 'assets/ui/icons_items.json' },
+    // S-074 the collectible kinds (8 × 2 cells of 128²): the Field Notes' Completion tab, the heart petal's item-get
+    icons_collect: { src: 'assets/ui/icons_collect.webp', atlas: 'assets/ui/icons_collect.json' },
     // S-046 the Bestiary's painted cards (384², core; js/hud/journal-best.js; fallback: a cream disc with the sprite)
     card_slime: { src: 'assets/ui/cards/card_slime.webp' },
     card_mushroom: { src: 'assets/ui/cards/card_mushroom.webp' },
