@@ -39,6 +39,7 @@ import { treeProxy } from './grove.js';
 import { proxyGeometry } from './perf/lod.js';
 import { deckMeshes, latticeGate, poolsGeo } from './realms/decks-view.js';
 import { airCards } from './realms/air-cards.js';
+import { landmarkParts } from './realms/landmarks-view.js';
 
 export const LAYER_SHADOW = 4;   // WP7: shadow-only casters (enabled on the sun's shadow camera by the perf module)
 const TAU_ = Math.PI * 2;
@@ -268,7 +269,7 @@ function freeze(o, moving = null) {
 
 const VARIATION = {
   tree_round: 0.12, tree_pine: 0.1, tree_snow: 0.06, tree_palm: 0.08, bush: 0.12, grass: 0.14, tallgrass: 0.12, fern: 0.14, flowers: 0.05,
-  rock: 0.08, boulder: 0.08, duskwick_coral_shrub: 0.06, duskwick_coral_small: 0.06, duskwick_driftwood: 0.07, duskwick_hot_pool_rim: 0.05,
+  rock: 0.08, boulder: 0.08, duskwick_coral_shrub: 0.06, duskwick_coral_small: 0.06, duskwick_driftwood: 0.07, duskwick_hot_pool_rim: 0.05, duskwick_stilt_house: 0.05,
 };
 /** cull class of a prop type: deco 35 m, glowing deco 60 m, small props 90 m, trees LOD, big / lamps never */
 function classOf(kind, radius) {
@@ -340,7 +341,7 @@ export class Scenery {
     this.root.clear();
     this.meshes.length = 0; this.layers.length = 0;
     for (const m of [this.chests, this.shells, this.lanterns, this.plushies, this.secrets, this.reasons, this.thorns, this.kit]) m.clear();
-    this.greatTree = this.boughs = this.rings = this.spring = this.vaultGate = null;
+    this.greatTree = this.boughs = this.rings = this.spring = this.vaultGate = this.towerGlass = null;
     this._base = null; this._v = null;
     this.disposed = true;
   }
@@ -357,6 +358,7 @@ export class Scenery {
     this.buildGreatTree();
     this.buildBridges();
     this.buildDecks();
+    this.buildLandmarks();
     this.buildAir();
     this.buildChests();
     this.buildShells();
@@ -1022,6 +1024,25 @@ export class Scenery {
       g.position.set(gate.x, gate.y, gate.z);
       g.rotation.y = gate.rot;
       g.visible = gate.collider.active !== false;
+      this.root.add(g);
+    }
+  }
+  /** S-084b: what a land's landmarks need that is no prop (js/realms/landmarks-view.js): the lantern strings, the Old Fan's painted cards, the
+   *  Tower's glass (this.towerGlass, for S-165), the rock roofs, the Vault door */
+  buildLandmarks() {
+    const { meshes, built } = landmarkParts(this.W), M = mats();
+    for (const { mesh, own } of meshes) {
+      this.own(...own);
+      mesh.userData.cull = { dist: Infinity };
+      if (mesh.name === 'tower-glass') this.towerGlass = mesh;
+      this.root.add(mesh);
+    }
+    for (const { built: b, kind, name, at, cull } of built) {
+      const g = meshWithOutline(this.ownBuilt(weldBuilt(b)), M[kind].m, M[kind].ol, { receive: true });
+      this.own(b.geo);
+      g.name = name;
+      g.userData.cull = { dist: cull || Infinity };
+      if (at) { g.position.set(at.x, at.y, at.z); g.rotation.y = at.rot; }
       this.root.add(g);
     }
   }

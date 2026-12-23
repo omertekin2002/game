@@ -7,6 +7,7 @@ import { mushroomGills, crownJewels, iceSpire, beaconTrim, millTrim } from './la
 import { gateStarDoor, kitBeacon, kitBench, kitHollowDoor, kitJettyLamp, kitJettyPost, kitLogNiche, kitRootgate, kitRootgatePlug, kitRuinArch, kitRuinLampstump, kitRuinPillar, kitRuinRing } from './props-kit.js';
 import { landKeepsake } from './content/keepsakes.js';
 import * as DUSKWICK from './realms/props/duskwick.js';
+import { MODELS as DUSKWICK_LANDMARKS } from './realms/props/duskwick-landmarks.js';
 import { TAU, hash2 } from './util.js';
 import { world as TW } from './tune.js';
 
@@ -739,7 +740,7 @@ export const PROP_KIND = {
   kit_hollow_door: 'big', kit_rootgate: 'big', kit_rootgate_plug: 'solid', gate_star_door: 'big', kit_jetty_post: 'solid',
 };
 // S-084a: a land's own props (js/realms/props/<land>.js: MODELS), and the shipped shapes in its colours (SKINS; its palette's `props` names the set)
-const LANDS = { duskwick: DUSKWICK };
+const LANDS = { duskwick: { ...DUSKWICK, MODELS: { ...DUSKWICK.MODELS, ...DUSKWICK_LANDMARKS } } };   // (S-084b: its landmarks and houses)
 for (const land of Object.values(LANDS)) for (const [type, [make, kind]] of Object.entries(land.MODELS)) { PROP_BUILDERS[type] = make; PROP_KIND[type] = kind; }
 const cache = {};
 
@@ -760,8 +761,10 @@ export function installPropModels(models) {
 /** S-084a: the painted models of a land's own props (its GLB slots, tagged with its realm), once its bundle is loaded and before its scene is built. A slot
  *  stays as first installed for the session; nothing to do while they are empty */
 export function installLandModels(models, land) {
-  for (const key of Object.keys((LANDS[land] || { MODELS: {} }).MODELS)) if (models[key] && !kit.has(key)) {
-    models[key].scene.traverse((o) => { if (o.isMesh && o.name === key) kit.set(key, o.geometry); });
+  for (const key of Object.keys((LANDS[land] || { MODELS: {} }).MODELS)) {
+    const slot = models[key] ? key : 'prop_' + key;   // (a landmark's slot is prop_duskwick_tower for the type duskwick_tower: S-084b)
+    if (!models[slot] || kit.has(key)) continue;
+    models[slot].scene.traverse((o) => { if (o.isMesh && (o.name === key || o.name === slot)) kit.set(key, o.geometry); });
     delete cache[key];
   }
 }

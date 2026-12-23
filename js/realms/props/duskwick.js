@@ -18,12 +18,12 @@ export const DUSK = { trunk: 0x7a5a3e, leaf: 0x3fa79a, basalt: 0x3b3540, coral: 
 const D = DUSK;
 const _a = new THREE.Color(), _b = new THREE.Color(), _c = new THREE.Color();
 /** a → b by k, as a hex */
-const mix = (a, b, k) => _a.setHex(a).lerp(_b.setHex(b), clamp(k, 0, 1)).getHex();
+export const mix = (a, b, k) => _a.setHex(a).lerp(_b.setHex(b), clamp(k, 0, 1)).getHex();
 const _t = new THREE.Vector3(), _u = new THREE.Vector3(), _v = new THREE.Vector3(), _r = new THREE.Vector3();
 
 /** a limb along `pts` ([x, y, z]), `radii` thick at each, `seg`-sided, its ends closed (a radius of 0 is a tip): smooth, one surface.
  *  `open`: no cap at the foot (it stands in something); 'both': nor at the end */
-function limb(pts, radii, seg, o = {}) {
+export function limb(pts, radii, seg, o = {}) {
   const pos = [], idx = [], n = pts.length;
   let prev = null;
   _r.set(...(o.ref || [0.31, 0.2, 0.93])).normalize();

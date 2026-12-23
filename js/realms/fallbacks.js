@@ -216,6 +216,11 @@ export const FALLBACKS = {
   'models.kit_jetty_lamp': MESH,
   'models.duskwick_coral_shrub': MESH,            // S-084a, Duskwick's own props (js/realms/props/duskwick.js)
   'models.duskwick_coconut_pile': MESH,
+  'models.prop_duskwick_tower': MESH,             // S-084b, its landmarks (js/realms/props/duskwick-tower.js, duskwick-landmarks.js)
+  'models.prop_duskwick_wick_mast': MESH,
+  'models.prop_duskwick_old_fan': MESH,
+  'models.prop_duskwick_stilt_house': MESH,
+  'models.prop_duskwick_long_house': MESH,
   'models.kit_ruin_pillar': MESH,                 // S-082b
   'models.kit_ruin_arch': MESH,
   'models.kit_ruin_lampstump': MESH,

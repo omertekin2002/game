@@ -3,6 +3,9 @@
 // rails stand only where a step off the edge leads nowhere, and its mesh is one of a few merged ones (js/realms/decks-view.js),
 // not one draw a bridge. Pure: no Three.js, no RNG. A recipe calls addDeck for each, then layRails once every deck and the
 // ground below them are final, and routes World.railShapes to deckRails (js/realms/recipes/lagoon.js does).
+// High decks (S-084b: the Tower's outer stair, its balcony) lie over each other or over ground one walks on. Only feet at their own height know
+// them (World.bridgeAt with a height, groundFor); whoever asks without one, and the walk grid, has the ground beneath. That ground
+// must be walkable itself; where a high deck leaves less than HIGH_ROOM over it (js/world-collide.js) nobody stands under it.
 import { clamp, distToSeg, len2 } from '../util.js';
 
 /** the rope rail: how far in from the deck's edge it runs, half its thickness, its box below and above the deck top, the sampling
@@ -11,11 +14,14 @@ export const RAIL = { in: 0.08, half: 0.11, below: 0.6, above: 0.92, step: 0.25,
 
 /** a deck from (ax, az) to (bx, bz), w wide, its top at y0 … y1 → the bridge record.
  *  o: { id, group (the merged mesh it is drawn in), plank ('along' | 'across', which way the boards run), open: the sides that never get
- *  a rail ('a' | 'b' the ends, 'l' | 'r' left and right looking from a to b), shut: no way on to the ground from its sides (a stair) } */
+ *  a rail ('a' | 'b' the ends, 'l' | 'r' left and right looking from a to b), shut: no way on to the ground from its sides (a stair),
+ *  high: it lies over other decks or over ground one walks on (see above), steps: it is drawn with treads, rope: how far in from its edge the rail
+ *  runs when that is not RAIL.in (< 0: outside the planks), legs: false when something else carries it } */
 export function addDeck(W, ax, az, bx, bz, w, y0, y1 = y0, o = {}) {
   const b = W.addBridge(ax, az, bx, bz, y0, y1, w, o.id);
   b.arch = 0;
-  b.deck = { group: o.group || 'town', plank: o.plank || 'across', open: o.open || '', shut: !!o.shut, rails: [] };
+  b.deck = { group: o.group || 'town', plank: o.plank || 'across', open: o.open || '', shut: !!o.shut, steps: !!o.steps, rope: o.rope ?? RAIL.in, legs: o.legs !== false, rails: [] };
+  if (o.high) { b.high = true; (W.highDecks || (W.highDecks = [])).push(b); }
   return b;
 }
 /** deck b's top at a point (clamped along it) */
@@ -45,6 +51,7 @@ export function layRails(W) {
     b.deck.rails = [];
     const near = D.filter((q) => q !== b && distBoxes(q, b) < 1);
     const goesOn = (x, z, y) => near.some((q) => onDeck(q, x, z) && Math.abs(deckTop(q, x, z) - y) < RAIL.level);
+    const inn = b.deck.rope, least = b.high ? 0.3 : RAIL.min;
     for (const S of deckSides(b)) {
       if (b.deck.open.includes(S.k)) continue;
       const L = len2(S.bx - S.ax, S.bz - S.az), n = Math.max(1, Math.round(L / RAIL.step)), ux = (S.bx - S.ax) / L, uz = (S.bz - S.az) / L;
@@ -58,11 +65,11 @@ export function layRails(W) {
         let j = i + 1;
         while (j < n && closed(j)) j++;
         const at = (k) => {
-          const d = (L * k) / n, x = S.ax + ux * d - S.nx * RAIL.in, z = S.az + uz * d - S.nz * RAIL.in;
+          const d = (L * k) / n, x = S.ax + ux * d - S.nx * inn, z = S.az + uz * d - S.nz * inn;
           return [x, z, deckTop(b, x, z)];
         };
         const p = at(i), q = at(j);
-        if ((L * (j - i)) / n >= RAIL.min) b.deck.rails.push({ ax: p[0], az: p[1], bx: q[0], bz: q[1], y0: p[2], y1: q[2] });
+        if ((L * (j - i)) / n >= least) b.deck.rails.push({ ax: p[0], az: p[1], bx: q[0], bz: q[1], y0: p[2], y1: q[2] });
         i = j;
       }
     }
@@ -82,7 +89,7 @@ export function deckRails(b) {
     for (let i = 0; i < n; i++) {
       const t0 = i / n, t1 = (i + 1) / n, tm = (t0 + t1) / 2, a = r.y0 + (r.y1 - r.y0) * t0, c = r.y0 + (r.y1 - r.y0) * t1, hz = (L * (t1 - t0)) / 2 + 0.03;
       out.push({ x: r.ax + (r.bx - r.ax) * tm, z: r.az + (r.bz - r.az) * tm, r: Math.hypot(RAIL.half, hz), kind: 'rail', wp3: true, shape: 'obb', hx: RAIL.half, hz, rot,
-        bridge: b, fixed: true, y0: Math.min(a, c) - RAIL.below, y1: Math.max(a, c) + RAIL.above });
+        bridge: b, fixed: true, y0: Math.min(a, c) - RAIL.below, y1: Math.max(a, c) + RAIL.above, ...(b.high ? { level: true } : null) });
     }
   }
   b.deckBox = { x: (b.ax + b.bx) / 2, z: (b.az + b.bz) / 2, shape: 'obb', hx: b.w / 2, hz: b.len / 2, rot: Math.atan2(b.dx, b.dz), r: Math.hypot(b.w / 2, b.len / 2) };

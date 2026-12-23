@@ -10,13 +10,17 @@
 //   its cards        S-085: the loading card, the painted map lying on the land under the markers (each with its stand-in under ?noassets)
 //   what grows there S-084a: the palms, coral, stones and tufts drawn in the land's colours (the painted tufts, or their stand-ins), nothing
 //                     compiled at first sight; what stops Pip, what he hops on to, what the sword cuts; into every hot pool by its way in
+//   the Tower        S-084b: its door's knock and line, the outer stair with the stick to the window ledge and down again in both cameras, its ropes, no camera
+//                     under the boards, nothing offered through a floor
+//   the lanterns     S-084b: one in three burning by night, all of them once the beacon does, none by day
+//   the landmarks    S-084b: the mast ahead and the Tower to its right from the jetty, in both cameras; the roofs of rock over the Tube and the Cupboard
 //   there and back   leaving Duskwick and coming again leaves nothing behind
 // The realm's budgets, leaks from home and fog are the `realm` suite's, as every realm's.
 import { Assets } from '../../assets.js';
 import { EV } from '../../events.js';
 import { fogOf } from '../../realms/palettes.js';
 import { REALMS } from '../../realms/index.js';
-import { LAGOON, TOWN, sightlines } from '../../realms/recipes/lagoon.js';
+import { LAGOON, ONCE, TOWN, sightlines } from '../../realms/recipes/lagoon.js';
 import { RIM } from '../../realms/props/duskwick.js';
 import { propModel } from '../../props.js';
 import { DRAWN_KEYS } from '../../realms/air-cards.js';
@@ -89,7 +93,7 @@ export default function register(suite) {
       t.eq(keys.grass + ' ' + keys.cliff, 'duskwick_palmgrass duskwick_cliff', 'the terrain asks for Duskwick\'s layers');
       t.ok(u.uCliffSnow.value.x > 1000, 'no snow on its cliffs');
       const names = game.scenery.root.children.map((c) => c.name).filter((n) => /^(decks|pools|vaultGate)/.test(n)).sort();
-      t.eq(names.join(' '), 'decks-east decks-north decks-square decks-vault decks-west pools-hot pools-tide vaultGate', 'the town in five meshes, the pools, the gate');
+      t.eq(names.join(' '), 'decks-east decks-north decks-square decks-tower decks-vault decks-west pools-hot pools-tide vaultGate', 'the town\'s planks and the two stairs in six meshes, the pools, the gate');
       const A = t.G.audio;
       if (A && !A.stub) { t.ok(A.check(ID).length === 0, 'its track validates', A.check(ID)); t.eq(A.track(), ID, 'and plays'); }
     }],
@@ -133,18 +137,20 @@ export default function register(suite) {
       if (!W) return;
       const low = { y: 99 }, each = (p) => { if (p.y < low.y) { low.y = p.y; low.at = [p.x, p.z]; } };
       for (const [id, x, z, px, pz] of TOWN.houses) {
+        // (to its doorstep, right round the house on its deck, and back: S-084b)
         put(t, px, pz, x, z);
-        t.eq(JSON.stringify(walk(t, [[x, z], [px, pz]], { each })), 'null', `${id}: along its plank and back`);
+        const l = Math.hypot(px - x, pz - z), ux = (px - x) / l, uz = (pz - z) / l, at = (u, v) => [x + ux * u - uz * v, z + uz * u + ux * v];
+        t.eq(JSON.stringify(walk(t, [at(3.3, 0), ...(id[0] === 'E' ? [at(3.3, 3.3), at(-3.3, 3.3), at(-3.3, -3.3)] : [at(3.2, 0.9), at(3.3, 0)]), at(3.3, 0), [px, pz]], { each, near: 0.45 })), 'null', `${id}: along its plank, about the house and back`);
       }
       put(t, -16, 90, -20, 96);
-      t.eq(JSON.stringify(walk(t, [[-20.5, 96.6], [-28.5, 99.2], [-34, 99.5], [-34, 115]], { each })), 'null', 'to the Long House\'s door and down its deck');
+      t.eq(JSON.stringify(walk(t, [[-20.5, 96.6], [-28.5, 99.2], [-34, 99.6], [-39.9, 100.6], [-39.9, 115.9], [-28.1, 115.9], [-28.1, 100.6]], { each })), 'null', 'to the Long House\'s door and round it on its deck');
       put(t, 0, 94, 6, 96);
       t.eq(JSON.stringify(walk(t, [[7, 96], [12.4, 96.4], [19.4, 110.6]], { each })), 'null', 'the bazaar pier');
       put(t, -8, 100, -8, 120);
       t.eq(JSON.stringify(walk(t, [[-8, 134], [-9, 139]], { each })), 'null', 'the jetty\'s head');
       t.ok(low.y > 1.59, 'never off the planks', low);
       // the rails: a walk, a roll and hops at the edge, on a boardwalk, the square's corner, a house deck and a plank
-      for (const [x, z, dx, dz] of [[-8, 50, 1, 0.2], [-8, 120, -1, 0], [40, 89, 0.3, 1], [-20, 80, -1, -1], [-36, 78, 0.4, -1], [6, 57, 1, -1], [-55, 91.1, 0.2, 1]]) for (const how of ['walk', 'roll', 'hop']) {
+      for (const [x, z, dx, dz] of [[-8, 50, 1, 0.2], [-8, 120, -1, 0], [40, 89, 0.3, 1], [-20, 80, -1, -1], [-39.2, 78, -0.4, -1], [6, 57, 1, -1], [-55, 91.1, 0.2, 1]]) for (const how of ['walk', 'roll', 'hop']) {
         put(t, x, z);
         const p = push(t, dx, dz, 100, how);
         t.ok(Math.abs(p.y - 1.6) < 0.02 && W.bridgeAt(p.x, p.z) !== null, `a ${how} at the rail by (${x}, ${z}) stays on the planks`, p.toArray());
@@ -369,7 +375,7 @@ export default function register(suite) {
       const { game, D } = t, W = await enter(t);
       if (!W) return;
       const sc = game.scenery, gl = game.renderer.getContext(), M = window.ASSET_MANIFEST.billboards, layer = (type) => sc.layers.find((L) => L.type === type);
-      t.eq(sc.layers.map((L) => L.type).sort().join(' '), W.scatterTypes.join(' '), 'a layer for each of its fifteen types');
+      t.eq(sc.layers.map((L) => L.type).sort().join(' '), W.scatterTypes.filter((q) => q !== 'duskwick_moth_lantern').concat(ONCE).sort().join(' '), 'a layer for each of its instanced types (the lanterns are a mesh of their own) and each landmark that stands but once');
       const skinned = (type) => layer(type).m0.geometry.attributes.color.array.length > 0 && propModel(type, 'duskwick').geo !== propModel(type).geo;
       t.ok(['tree_palm', 'rock', 'boulder', 'bush'].every(skinned), 'the shipped palms, rocks and bushes have a model of their own here');
       const own = !!M.duskwick_card_palmfrond;
@@ -479,6 +485,149 @@ export default function register(suite) {
       t.eq(errsOf(game), '{}', 'no module error');
     }],
 
+    ['the Tower (S-084b): Knock at its locked door, its line and no way in; up the outer stair to the window ledge and down, in both cameras', async (t) => {
+      const { game, D } = t, W = await enter(t, 'tower'), S = game.S, had = { ...S.flags };
+      if (!W) return;
+      const pl = game.player, p = pl.pos, door = W.interact.find((i) => i.kind === 'door'), prompt = () => { const q = game.findTarget(); return q ? q.label : null; };
+      const deck = (id) => W.bridges.find((b) => b.id === id), up = (x, z, y, yaw = 0, pitch = 0) => { D.teleport(x, z, yaw, pitch); p.y = y; pl.prev.copy(p); pl.resync(); game.view.snap(); t.frames(3); };
+      try {
+        delete S.flags.towerKnocked; S.flags.towerOpen = true;   // (what offers the way in, once there is a realm behind it)
+        for (const cam of ['fp', 'tp']) {
+          D.setView(cam);
+          D.teleport(door.x - 0.95, door.z + 0.95, Math.PI * 0.75, 0); t.frames(30);
+          t.eq(prompt(), 'Knock · Tower Door', cam + ': the prompt');
+        }
+        t.press('interact'); t.frames(5);
+        t.ok(!!game.ui.dlg && /Something in there is ticking/.test(game.ui.dlg.lines.join(' ')), 'its line', game.ui.dlg && game.ui.dlg.lines);
+        t.ok(!S.flags.towerKnocked, 'a knock counts once its line is read');
+        for (let i = 0; i < 12 && game.ui.dlg; i++) { t.press('interact'); t.frames(12); }
+        t.ok(!game.ui.dlg && S.flags.towerKnocked === true && game.realms.id === ID && !game.trans, 'read; and no way in is offered');
+        t.eq(prompt(), 'Knock · Tower Door', 'he may knock again');
+        await t.wait(130);
+        // on foot, from before the door to the window ledge and down again
+        const L = -119.7, N = -128.3, A = 120, B = 118.6, way = [[A, L], [A, N], [B, N], [B, L], [A, L], [A, N], [B, N], [B, L], [A, L], [A, N], [B, N], [B, -119.9], [120.6, -119.9], [121.6, -119.6]];
+        const rig = game.view.tp, boom = rig.boom;
+        for (const cam of ['fp', 'tp', 'tp, zoomed out']) {
+          D.setView(cam.slice(0, 2)); rig.boom = cam === 'tp, zoomed out' ? rig.boomMax : boom;   // (a long arm behind him as he goes down: the flight rises over it)
+          put(t, 118.6, -115.5, A, L);
+          const seen = { top: 0, under: 0, wall: 0, arm: 9, f4: false }, c = game.camera.position;
+          const each = () => {
+            seen.top = Math.max(seen.top, p.y);
+            if (Math.hypot(p.x - W.sites.towerF4.x, p.z - W.sites.towerF4.z) < 1 && Math.abs(p.y - 26) < 0.3) seen.f4 = true;
+            const d = W.bridgeAt(c.x, c.z, c.y + 0.6);   // the boards under the lens (or just over it: then it is beneath them)
+            if (d !== null && d > c.y - 0.02 && d < c.y + 0.6 && d - p.y < 2.2) seen.under++;
+            if (Math.hypot(c.x - 126, c.z + 124) < 3) seen.wall++;
+            if (cam !== 'fp') seen.arm = Math.min(seen.arm, Math.hypot(c.x - p.x, c.z - p.z));
+          };
+          t.eq(JSON.stringify(walk(t, way, { near: 0.35, each })), 'null', cam + ': up the six flights and over the walkway to the ledge');
+          t.near(p.y, 32, 0.02, cam + ': 18 m over the door');
+          t.ok(seen.f4, cam + ': by the top of the fourth flight at h 26');
+          t.ok(pl.grounded && !pl.stuck && pl.surfaceHere() === 'wood', cam + ': he stands on its planks');
+          t.eq(prompt(), null, cam + ': the door under it is not offered');
+          D.look(Math.PI * 1.75, -1.2); t.frames(10);
+          t.eq(prompt(), null, cam + ': nor when he looks down at it');
+          t.eq(JSON.stringify(walk(t, way.slice(0, -1).reverse().concat([[118.6, -115.5]]), { near: 0.35, each })), 'null', cam + ': and down');
+          t.near(p.y, 14, 0.1, cam + ': to the ground');
+          t.eq(seen.under + seen.wall, 0, cam + ': the camera is never under the boards nor in the wall');
+          t.note(cam, seen);
+        }
+        rig.boom = boom; D.setView('fp');
+        // the ropes hold, high over the ground
+        for (const [x, z, y, dx, dz, name] of [[119.3, -128.4, 23, 0.3, -1, 'a landing'], [118.6, -124, 24.5, -1, 0.1, 'a flight'], [121.6, -119.6, 32, -0.7, 0.7, 'the ledge'], [119, -119.9, 32, 0.1, 1, 'the walkway'], [122.7, -120.7, 32, 1, 0.9, 'the sill']]) for (const how of ['walk', 'roll', 'hop']) {
+          up(x, z, y);
+          let low = 99;
+          D.look(Math.atan2(dx, dz), 0); D.move(0, 1);
+          for (let i = 0; i < 80; i++) { if (how === 'roll' && i % 40 === 5) t.press('dash'); if (how === 'hop' && i % 45 === 5) t.press('jump'); t.frames(1); low = Math.min(low, p.y); }
+          D.move(0, 0); t.frames(15);
+          t.ok(low > y - 3.2 && pl.grounded && W.bridgeAt(p.x, p.z, p.y) !== null && p.y > 19, `a ${how} at the rope of ${name} stays up there`, p.toArray());
+        }
+        // stuck recovery puts him back at the height he was at
+        up(119.3, -119.7, 26); t.frames(60);
+        t.near(pl.lastSafe.y, 26, 0.01, 'his last safe spot is up on the landing');
+        pl.unstick(); t.near(p.y, 26, 0.01, 'and he is put back there, not on the ground under it');
+        // under the stair: he walks where there is room, and is stopped where there is none
+        put(t, 118.6, -131, 118.6, -124);
+        push(t, 0, 1, 70); t.ok(p.z > -127 && p.y < 14.2, 'under the second flight', p.toArray());
+        put(t, 120, -130.5, 120, -120);
+        push(t, 0, 1, 140); t.ok(p.y < 14.2 && p.z < -123.2, 'and under the first only as far as his head fits', p.toArray());
+        t.ok(deck('towerF1').high === true, 'they are high decks');
+        t.eq(errsOf(game), '{}', 'no module error');
+      } finally { for (const k in S.flags) if (!(k in had)) delete S.flags[k]; Object.assign(S.flags, had); D.setView('fp'); }
+    }],
+
+    ['the lanterns (S-084b): one in three burns by night while the Tower is dark, all of them light down once its beacon burns, none by day', async (t) => {
+      const { game, D } = t, S = game.S, FLAG = 'beacon:duskwick', had = S.flags[FLAG];
+      try {
+        delete S.flags[FLAG];
+        const W = await enter(t);
+        if (!W) return;
+        const of = (name) => game.scenery.root.children.find((c) => c.name === name), mesh = of('lanterns'), glow = of('lantern-glow'), lamp = mesh.geometry.attributes.aLamp, n = W.lampStrings.lamps.length, uLit = mesh.userData.uLit;
+        t.eq(mesh.count, n, 'one instance a lantern');
+        const burning = () => { let k = 0; for (let i = 0; i < n; i++) { const e = lamp.getZ(i), x = Math.min(1, Math.max(0, (uLit.value * 1.12 - e) / 0.12)); if (Math.max(lamp.getY(i), x * x * (3 - 2 * x)) > 0.5) k++; } return k; };
+        const render = () => { const gl = game.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(w * h * 4); game.renderer.render(game.scene, game.camera); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
+        const light = () => { const v = [mesh.visible, glow.visible], a = render(); glow.visible = false; const b = render(); [mesh.visible, glow.visible] = v; let q = 0; for (let i = 0; i < a.length; i += 4) q += Math.max(0, a[i] - b[i]); return Math.round(q / 255); };
+        const look = (h) => { D.setTime(h); D.teleport(-8, 104, Math.PI, 0.24); t.frames(30); t.frames(2, { draw: true }); return light(); };
+        const day = look(12), dim = look(23), k = burning();
+        t.near(uLit.value, 0, 1e-6, 'dim while the beacon is dark');
+        t.ok(k / n > 0.26 && k / n < 0.4, `${k} of ${n} burn: one in three`);
+        t.ok(!lamp.getY(n - 1) && W.lampStrings.lamps[n - 1].s === 3, 'the great one at the mast\'s top is dark');
+        S.flags[FLAG] = 4;
+        t.frames(1, { draw: true }); t.frames(60); t.frames(1, { draw: true });
+        const some = burning();
+        t.ok(uLit.value > 0.1 && uLit.value < 0.6 && some > k && some < n, 'the beacon is kindled: a second later they are lighting down', { lit: uLit.value, some });
+        t.frames(260); t.frames(2, { draw: true });
+        t.eq(burning(), n, 'and within five every one of them burns');
+        const all = light();
+        t.note('light', { day, dim, all });
+        t.ok(day === 0 && dim > 40 && all > dim * 1.8, 'seen so: none by day, a few by night, all of them', { day, dim, all });
+        delete S.flags[FLAG]; t.frames(1, { draw: true }); t.frames(300); t.frames(1, { draw: true });
+        t.eq(burning(), k, 'and dim again in a save where it does not');
+        S.flags[FLAG] = 4;
+        await D.realm('home');
+        if (!(await enter(t))) return;
+        t.frames(2, { draw: true });
+        t.near(game.scenery.root.children.find((c) => c.name === 'lanterns').userData.uLit.value, 1, 1e-6, 'on a later visit they burn from the first moment');
+      } finally { if (had === undefined) delete S.flags[FLAG]; else S.flags[FLAG] = had; if (game.realms.id !== 'home') await D.realm('home'); }
+    }],
+
+    ['the landmarks (S-084b): from the jetty the Wick Mast straight ahead and the Tower to its right, in both cameras; rock over the Tube and the Cupboard, with the camera under it', async (t) => {
+      const { game, D, THREE } = t, W = await enter(t);
+      if (!W) return;
+      const sc = game.scenery, cam = game.camera, p = game.player.pos, v = new THREE.Vector3(), layer = (type) => sc.layers.find((L) => L.type === type);
+      const render = () => { const gl = game.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(w * h * 4); game.renderer.render(game.scene, cam); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
+      const seen = (type) => { const L = layer(type), ms = [L.m0, L.ol0, L.m1, L.olP].filter(Boolean), was = ms.map((m) => m.visible), a = render(); ms.forEach((m) => { m.visible = false; }); const b = render(); ms.forEach((m, i) => { m.visible = was[i]; }); let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 12) n++; return n; };
+      D.setTime(11);
+      for (const mode of ['fp', 'tp']) {
+        D.setView(mode); D.teleport(-8, 128, Math.PI, 0); t.frames(60); t.frames(2, { draw: true });
+        const at = (x, y, z) => { v.set(x, y, z).project(cam); return [+v.x.toFixed(3), +v.y.toFixed(3)]; };
+        const mast = at(-8, 17.4, 86), tower = at(126, 41, -124), px = { mast: seen('duskwick_wick_mast'), tower: seen('duskwick_tower') };
+        t.note(mode, { mast, tower, px, camera: cam.position.toArray().map((q) => +q.toFixed(2)) });
+        t.ok(Math.abs(mast[0]) < 0.3 && mast[1] < 0.98, mode + ': the mast is straight ahead, top and all', mast);
+        t.ok(tower[0] > mast[0] + 0.15 && tower[0] < 0.98 && Math.abs(tower[1]) < 0.9, mode + ': the Tower\'s top is to its right', tower);
+        t.ok(px.mast > 250 && px.tower > 60, mode + ': and both are seen, nothing before them', px);
+        // the ground does not come between: a ray from the eye to each top
+        for (const [x, y, z] of [[-8, 17.4, 86], [126, 41, -124]]) { let hid = null; const c = cam.position; for (let k = 0.004; k < 0.985; k += 0.002) { const q = [c.x + (x - c.x) * k, c.y + (y - c.y) * k, c.z + (z - c.z) * k]; if (W.hAt(q[0], q[2]) > q[1]) { hid = q; break; } } t.eq(hid, null, mode + ': no hill hides it'); }
+      }
+      t.ok(!!W.landmarks.find((l) => l.region === 'towerhead') && D.atmo.caps().length === 4, 'the fog never swallows them: four caps', D.atmo.caps());
+      // under the rock: third person in the Tube's room and in the Cupboard, all the way round
+      const roofed = (x, z) => W.colliders.filter((c) => c.kind === 'roof').some((c) => W.colliderDist(c, x, z) < 0);
+      D.setView('tp');
+      for (const [name, x, z] of [['the Tube', LAGOON.tube.bx, LAGOON.tube.bz], ['the Tube\'s lane', -72, -47.5], ['the Cupboard', W.sites.coralCupboard.x - 0.9, W.sites.coralCupboard.z - 0.6]]) {
+        let over = 0, high = 0;
+        for (let k = 0; k < 8; k++) { D.teleport(x, z, (k / 8) * Math.PI * 2, k % 2 ? -0.5 : 0.1); t.frames(30); const c = cam.position; high = Math.max(high, c.y - p.y); if (roofed(c.x, c.z) && c.y > p.y + (name === 'the Cupboard' ? 2.4 : 3.6)) over++; }
+        t.eq(over, 0, `${name}: the camera stays under the roof (at most ${high.toFixed(1)} m over his feet)`);
+      }
+      D.setView('fp');
+      // on the terrace over the Cupboard the rock is as solid as it looks
+      const C = W.sites.coralCupboard, [ox, oz] = ray(LAGOON.cupboard.at, 1);
+      put(t, C.x - ox * 8, C.z - oz * 8, C.x, C.z);
+      t.near(p.y, 3, 0.1, 'on the first terrace');
+      push(t, ox, oz, 150, 'hop');
+      const roof = W.colliders.filter((c) => c.kind === 'roof').map((c) => W.colliderDist(c, p.x, p.z));
+      t.ok(p.y > 2.5 && Math.min(...roof) > 0.2 && Math.min(...roof) < 1.2, 'he comes right up to it, and stops', [p.toArray(), Math.min(...roof)]);
+      t.eq(errsOf(game), '{}', 'no module error');
+    }],
+
     ['there and back: a second visit finds as much in memory as the first', async (t) => {
       const { game, D } = t, mem = () => ({ geometries: game.renderer.info.memory.geometries, textures: game.renderer.info.memory.textures, children: game.scene.children.length });
       if (!(await enter(t))) return;
@@ -487,14 +636,21 @@ export default function register(suite) {
       await D.realm('home');
       t.eq(game.realms.id, 'home', 'home again');
       t.ok(!game.realms.resident, 'Duskwick is not kept (it has no resident parent)');
+      t.frames(20); t.frames(2, { draw: true });
+      // the material programs home has not, told by their source (a program made again gets a new number), at one hour (day and night each compile their own)
+      const r3 = game.renderer, gl = r3.getContext(), src = (p) => gl.getAttachedShaders(p.program).map((s) => gl.getShaderSource(s)).join('|'), home = new Set(r3.info.programs.map(src));
+      const own = () => { const out = new Map(); game.scene.traverse((o) => { for (const m of [].concat(o.material || [])) { const p = r3.properties.get(m).currentProgram; if (p && !home.has(src(p)) && !out.has(p)) out.set(p, o.name || o.userData.scatter || o.type); } }); return [...out.values()]; };
       if (!(await enter(t))) return;
       t.frames(20); t.frames(2, { draw: true });
       const b = mem();
+      const fresh = own();
+      t.ok(fresh.length >= 4 && fresh.length <= 12, `${fresh.length} material programs home has not (at most 12 a land: S-084b)`, fresh);
+      t.note('programs', fresh);
       t.note('mem', { a, b }); t.note('swaps', { first, second: game.realms.last });
       t.ok(Math.abs(a.geometries - b.geometries) <= 2, `geometries ${b.geometries} vs ${a.geometries}`);
       t.ok(Math.abs(a.textures - b.textures) <= 2, `textures ${b.textures} vs ${a.textures}`);
       t.eq(b.children, a.children, 'as many scene children');
       t.eq(errsOf(game), e0, 'no module error');
     }],
-  ], { desc: 'Duskwick (S-083): the jetty, every region on foot with its card, the stilt town and its rails, the ramps, the caves, the Vault Stair, no leaks; its paintings, its sound and its cards (S-085); what grows there (S-084a)', prepare: { view: 'fp', god: true, freeze: true, time: 12 } });
+  ], { desc: 'Duskwick (S-083): the jetty, every region on foot with its card, the stilt town and its rails, the ramps, the caves, the Vault Stair, no leaks; its paintings, its sound and its cards (S-085); what grows there (S-084a); the Tower and its stair, the lanterns, the landmarks (S-084b)', prepare: { view: 'fp', god: true, freeze: true, time: 12 } });
 }

@@ -43,6 +43,7 @@ import { damp, clamp, smoothstep } from '../util.js';
 const N = 12;
 const PIP_H = 1.0;   // Pip's height: the head top sits pivotH − PIP_H under the pivot
 const MARGIN = 0.05; // the arm stops this far short of a contact
+const FLIGHT_NEAR = 2; // S-084b: a high stair's flight counts as beside Pip within this (m), level and upright
 const D2R = Math.PI / 180;
 const TAU = Math.PI * 2;
 // never part of the camera floor: trees (their crowns hang over) and bushes (riding over one hides Pip behind it: the
@@ -103,6 +104,7 @@ export class RigTP {
     this.low = []; this.lowSet = new Set();   // nearby low colliders (camera floor) this frame
     this.walls = new Set(); this._walls = new Set(); // low colliders pruneLow made walls this frame / the last
     this.trees = [];                          // nearby trees with a canopy (camera keep-out) this frame
+    this.flights = [];                        // S-084b: the sloping high decks beside Pip this frame (gatherFlights)
     this.dbg = false; this.scores = [];       // dbg: record the last slide evaluation [[slide, score], …]
     this.pass = { sx: 0, sz: 0, dx: 0, dz: 0, a: 0, L: 0 }; this.passOn = false; // boom probe: shoulder, back (xz), camera arm
     this.passed = 0; this.canopy = false;     // debug: trunks crossed by the boom / the canopy capped the arm this frame
@@ -112,7 +114,7 @@ export class RigTP {
     this.narrow = 1;                          // view.js: tan(vFOV/2) at 16:9 over now (< 1 on a narrow screen: shorter boom)
     this._cl = [];                            // canopyLen's working list
     this.ignoreLow = (c) => this.lowSet.has(c) || (this.passOn && this.passable(c));
-    this._po = { terrain: false, water: false, decks: false, ignore: this.ignoreLow };
+    this._po = { terrain: false, water: false, decks: false, under: true, ignore: this.ignoreLow };
     // line of sight to Pip (r2, sees): low colliders (the camera rides over them) and thin trunks / posts (the occluder
     // dither shows Pip through them) never block it
     this._ps = { terrain: false, water: false, decks: false, ignore: (c) => this.lowSet.has(c) || (!!PASS[c.kind] && c.r <= T.tpPassR) };
@@ -237,12 +239,36 @@ export class RigTP {
    *  the pivot is above it; a low collider (this.low) lifts it over its top */
   floor(W, x, z) {
     let f = Math.max(W.hAt(x, z) + T.tpClear, T.tpWater);
-    if (W.bridges && W.bridges.length) { const d = W.bridgeAt(x, z); if (d !== null && this.pivot.y >= d && d + T.tpClear > f) f = d + T.tpClear; }
+    if (W.bridges && W.bridges.length) { const d = this.deckFloor(W, x, z, this.pivot.y); if (d !== null && d + T.tpClear > f) f = d + T.tpClear; }
     for (let i = 0; i < this.low.length; i++) {
       const c = this.low[i], R = c.r + T.tpProbe, dx = x - c.x, dz = z - c.z;
       if (dx * dx + dz * dz < R * R && c.camTop + T.tpProbe > f) f = c.camTop + T.tpProbe;
     }
     return f;
+  }
+  /** the deck under the camera at (x, z) for a pivot at height y, or null: the highest one below the pivot, or (S-084b, among high decks) one of the
+   *  flights beside him (this.flights), which may rise over the pivot behind him as he goes down */
+  deckFloor(W, x, z, y) {
+    let d = W.bridgeAt(x, z, y, 0);
+    for (let i = 0; i < this.flights.length; i++) {
+      const b = this.flights[i], u = (x - b.ax) * b.dx + (z - b.az) * b.dz;
+      if (u < 0 || u > b.len || Math.abs((z - b.az) * b.dx - (x - b.ax) * b.dz) > b.w / 2) continue;
+      const h = b.h0 + ((b.h1 - b.h0) * u) / b.len;
+      if (d === null || h > d) d = h;
+    }
+    return d;
+  }
+  /** S-084b: the sloping high decks Pip is on or has just come down: near the pivot, and there under it. Those that pass over him are not among them */
+  gatherFlights(W) {
+    this.flights.length = 0;
+    if (!W.highDecks) return;
+    const p = this.pivot;
+    for (const b of W.highDecks) {
+      if (b.h0 === b.h1) continue;
+      const u = (p.x - b.ax) * b.dx + (p.z - b.az) * b.dz, c = clamp(u, 0, b.len), side = Math.abs((p.z - b.az) * b.dx - (p.x - b.ax) * b.dz) - b.w / 2;
+      const top = b.h0 + ((b.h1 - b.h0) * c) / b.len;
+      if (Math.abs(u - c) < FLIGHT_NEAR && side < FLIGHT_NEAR && top <= p.y && top > p.y - FLIGHT_NEAR) this.flights.push(b);
+    }
   }
   /** colliders near the pivot that the camera rides over instead of pulling in for (rocks, stumps, fences, chests…) */
   gatherLow(W, reach) {
@@ -414,7 +440,7 @@ export class RigTP {
     // Pip himself went negative, the leg snapped from 1 to 0 in one frame and the camera jumped 0.8 m sideways)
     const py = p.y + this.pivotDrop;
     let f = Math.max(W.hAt(x, z) + T.tpClear, T.tpWater) + T.tpSideRoom;
-    if (W.bridges && W.bridges.length) { const d = W.bridgeAt(x, z); if (d !== null && py >= d && d + T.tpClear + T.tpSideRoom > f) f = d + T.tpClear + T.tpSideRoom; }
+    if (W.bridges && W.bridges.length) { const d = this.deckFloor(W, x, z, py); if (d !== null && d + T.tpClear + T.tpSideRoom > f) f = d + T.tpClear + T.tpSideRoom; }
     for (let i = 0; i < this.low.length; i++) {
       const c = this.low[i], R = c.r + 0.1, dx = x - c.x, dz = z - c.z;
       if (dx * dx + dz * dz < R * R && c.camTop + T.tpLowSide > f) f = c.camTop + T.tpLowSide;
@@ -489,7 +515,7 @@ export class RigTP {
     const ft = T.tpFrame * tanHalf;
     this.liftK = ft / Math.sqrt(1 + ft * ft); this.headDrop = ph + this.lockP - this.pivotDrop - PIP_H;
     if (W !== this._W) { this.clearCache(); this._W = W; this.setProfile(W); }   // a world swap: no colliders of the old world kept; S-050: its boom profile
-    if (W) { this.gatherLow(W, L + Math.abs(T.tpShoulder) * 2.6 + 1.5); this.pruneLow(p, back, L, fresh); }
+    if (W) { this.gatherFlights(W); this.gatherLow(W, L + Math.abs(T.tpShoulder) * 2.6 + 1.5); this.pruneLow(p, back, L, fresh); }
     // slide: a collider near the boom (soft probe) at the current shoulder offset → look for a lateral offset whose boom
     // is clear by the soft margin too, before the hard probe has to pull the arm in (anticipates trunks and posts)
     const base = T.tpShoulder * this.sideBase;

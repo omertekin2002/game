@@ -234,6 +234,13 @@ window.ASSET_MANIFEST = {
     // its slot, in local metres with kit_village's vertex data, origin at its foot. The coral is painted in its first colour, #ff8f7a: an instance's tint makes peach and rose of it:
     // duskwick_coral_shrub: { src: 'assets/realms/duskwick/duskwick_coral_shrub.glb', height: 1.0, realm: 'duskwick' },
     // duskwick_coconut_pile: { src: 'assets/realms/duskwick/duskwick_coconut_pile.glb', height: 0.75, realm: 'duskwick' },
+    // S-084b its landmarks and houses (js/realms/props/duskwick-tower.js, duskwick-landmarks.js; ART BRIEFs: atlas-isles.md#brief-duskwick-tower, -wick-mast, -old-fan, -stilt-house,
+    // -long-house), on the same terms, their front +z (the Tower stands unturned: its door to the south-west, the frame of its stair with it, its planks and ropes not):
+    // prop_duskwick_tower: { src: 'assets/realms/duskwick/prop_duskwick_tower.glb', height: 28, realm: 'duskwick' },
+    // prop_duskwick_wick_mast: { src: 'assets/realms/duskwick/prop_duskwick_wick_mast.glb', height: 16, realm: 'duskwick' },
+    // prop_duskwick_old_fan: { src: 'assets/realms/duskwick/prop_duskwick_old_fan.glb', height: 15, realm: 'duskwick' },
+    // prop_duskwick_stilt_house: { src: 'assets/realms/duskwick/prop_duskwick_stilt_house.glb', height: 6.5, realm: 'duskwick' },
+    // prop_duskwick_long_house: { src: 'assets/realms/duskwick/prop_duskwick_long_house.glb', height: 9, realm: 'duskwick' },
     // nook_bed: { src: 'assets/models/nook_bed.glb', height: 1.12 },
     // nook_cabinet: { src: 'assets/models/nook_cabinet.glb', height: 2.4 },
     // nook_desk: { src: 'assets/models/nook_desk.glb', height: 0.95 },

@@ -104,9 +104,10 @@ export class Player {
     this.spin.rotation.set(0, 0, 0);
     this.resync();
   }
-  /** move Pip to a spot as a cut (stuck recovery, scripted placements): standing, still, nothing carried over */
-  warp(x, z) {
-    this.pos.set(x, G.world.ground(x, z), z);
+  /** move Pip to a spot as a cut (stuck recovery, scripted placements): standing, still, nothing carried over. y: how high the floor there is,
+   *  when it may be a deck over the ground (S-084b) */
+  warp(x, z, y = null) {
+    this.pos.set(x, y !== null && G.world.highDecks ? G.world.groundFor(x, z, y, false) : G.world.ground(x, z), z);
     this.prev.copy(this.pos);
     this.vel.set(0, 0);
     if (this.state === 'dash' || this.state === 'attack' || this.state === 'hurt') this.state = 'normal';
@@ -133,7 +134,7 @@ export class Player {
     if (p.y <= g + 0.06) { p.y = g; this.grounded = true; this.groundY = g; } else { this.grounded = false; this.groundY = g; }
     this.vy = 0; this.jumping = false; this.coyoteT = 0; this.airT = 0; this.unsafeT = 0; this.safeT = 0; this.stuck = false;
     this.sprint = false; this.sprintMode = null; this.hopY = NaN;
-    if (W.walkable(p.x, p.z)) { this.lastSafe.x = p.x; this.lastSafe.y = p.y; this.lastSafe.z = p.z; }
+    if (W.walkable(p.x, p.z, p.y)) { this.lastSafe.x = p.x; this.lastSafe.y = p.y; this.lastSafe.z = p.z; }
     this.prev.y = p.y;
     this._sim.copy(p);
   }
@@ -482,10 +483,10 @@ export class Player {
   /** lastSafe bookkeeping and the stuck flag (the wp3-player-fx module warps Pip back under a fade) */
   safety(dt, W) {
     const p = this.pos;
-    if (!(Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z))) { this.warp(this.lastSafe.x, this.lastSafe.z); return; }
+    if (!(Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z))) { this.warp(this.lastSafe.x, this.lastSafe.z, this.lastSafe.y); return; }
     // (standable tops don't count: their side slides Pip off softly and he can always walk along it or hop back up)
     const pen = penetration(W, p.x, p.z, this.r, p.y, this.grounded, this.standOn && this.standOn !== 'deck' ? this.standOn : null, true);
-    const bad = !W.walkable(p.x, p.z) || pen > 0.05 || p.y < W.hAt(p.x, p.z) - 0.6;
+    const bad = !W.walkable(p.x, p.z, p.y) || pen > 0.05 || p.y < W.hAt(p.x, p.z) - 0.6;
     this.unsafeT = bad ? this.unsafeT + dt : 0;
     this.stuck = this.unsafeT > TM.unstickAfter;
     if (this.grounded && !bad && pen < 0.01 && this.reachable(p.x, p.z)) {
@@ -502,7 +503,7 @@ export class Player {
     return false;
   }
   /** back to the last safe spot at once (the module fades around it) */
-  unstick() { this.warp(this.lastSafe.x, this.lastSafe.z); this.stuck = false; this.unsafeT = 0; }
+  unstick() { this.warp(this.lastSafe.x, this.lastSafe.z, this.lastSafe.y); this.stuck = false; this.unsafeT = 0; }
   startAttack(wish, intent) {
     this.attackBuffer = 0;
     // chain: A → B → C while each swing starts within chainGap of the last (or cancels into it); after C a new chain

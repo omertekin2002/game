@@ -118,7 +118,8 @@ export const PALETTES = {
   // S-083: a warm palm isle at dusk (art-audio.md#palettes). `tint`: what colour each slot has on average while its own art is
   // missing: home's texture in that slot, coloured to it (js/layer-tint.js; the means of S-085's paintings); the map takes them too.
   // `cliffSnow: false`: no snow on the high cliffs. `seaDusk`: how much of its own teal the far sea keeps under a low sun (js/sky.js;
-  // home's 0 let the orange light turn this one to brown, a desert to the eye)
+  // home's 0 let the orange light turn this one to brown, a desert to the eye). `capFade` (S-084b): the landmarks' fog caps hold to 289 m, not home's
+  // 262: from the jetty the Tower is 286 m off, and it is what the land's first view points at
   duskwick: {
     id: 'duskwick',
     swatch: ['#2b2238', '#f2b45a', '#ff8f7a', '#3fa79a'],
@@ -130,7 +131,7 @@ export const PALETTES = {
       embersands: [34, 250, 0xf2d6b8, 0.18], arena: [26, 150],
     },
     water: { deep: '#1f8f95', shallow: '#3fa79a', foam: '#fff4e0' },
-    seaDusk: 0.55,
+    seaDusk: 0.55, capFade: [289, 299],
     layers: ['duskwick_palmgrass', 'duskwick_jungle', 'duskwick_blossom', 'duskwick_goldsand', 'duskwick_coral', 'duskwick_redearth', 'duskwick_basalt'],
     cliff: 'duskwick_cliff',
     tint: { grass: '#7e9d4c', forest: '#4f6b42', meadow: '#a9a45a', sand: '#8e7258', snow: '#ddb89a', dirt: '#c0694a', rock: '#554149', cliff: '#6c5a5e' },

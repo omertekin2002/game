@@ -16,7 +16,7 @@ const r1 = (v) => +v.toFixed(1);
 writeFileSync(out, JSON.stringify({
   realm: id, size, land: land.toString('base64'), slot: slot.toString('base64'), cliff: cliff.toString('base64'),
   paths: Object.fromEntries(Object.entries(W.paths).map(([k, p]) => [k, p.map((q) => [r1(q.x), r1(q.z)])])),
-  decks: (W.bridges || []).filter((b) => b.deck).map((b) => ({ id: b.id, group: b.deck.group, a: [b.ax, b.az], b: [b.bx, b.bz], w: b.w })),
+  decks: (W.bridges || []).filter((b) => b.deck && !b.high).map((b) => ({ id: b.id, group: b.deck.group, a: [b.ax, b.az], b: [b.bx, b.bz], w: b.w })),
   pools: (W.tidePools || []).map((p) => [p.kind, r1(p.x), r1(p.z), p.r]),
 }));
 console.log(`${id}: ${size} m, ${land.reduce((a, b) => a + b, 0)} m² of land → ${out}`);

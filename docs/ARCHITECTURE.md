@@ -74,6 +74,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/world.js`, `js/world-const.js`, `js/props.js`, `js/models.js`, `js/world-mod.js` | world generation, prop and character models, module `wp9-world` (landmarks, signs, lamps, animation, culling of world-space meshes) | §9, [WP9](wp/WP9.md) |
 | `js/realms/index.js`, `js/realms/world-realm.js`, `js/realms/recipes/*.js` | the realm registry (S-018, `docs/roadmap/bible/systems.md#realm-registry`): `REALMS` (pure data), `generateRealm(id, o)`, `decorateHome`, `RealmWorld` (a `World` built by a recipe pipeline), `RECIPES`; the hidden 96 m debug `sandbox` recipe. Main boots through `generateRealm('home', { seed })` (unit-tested in `tests/realms.test.js`; frozen prints in `tests/fixtures/realm-prints/<id>.json`, written by `tools/realm-print.mjs`) | §9a |
 | `js/realms/recipes/lagoon.js`, `js/realms/decks.js`, `js/realms/decks-view.js` | Duskwick's ground (S-083, `docs/roadmap/bible/atlas-isles.md#duskwick-recipe`): `LAGOON` and `TOWN` (every number), `LagoonWorld`; stilt decks as data for any land (`addDeck`, `layRails`, `deckRails`; pure) and their merged meshes, still pools and the lattice gate (`Scenery.buildDecks`) (`tests/realm-duskwick.test.js`) | §9a.8 |
+| `js/realms/props/duskwick-tower.js`, `js/realms/props/duskwick-landmarks.js`, `js/realms/lamp-strings.js`, `js/realms/landmarks-view.js`, `js/realms/duskwick/tower.js` | Duskwick's landmarks (S-084b, `docs/roadmap/bible/atlas-isles.md#duskwick-landmarks`): the Tower's model and the numbers of its stair (`TOWER`, `towerDecks`); the mast, chimney, fan and houses (`MODELS`, `SOLID`) with the lantern and the Vault door; strings of lanterns as data (pure); what is no prop: lanterns, cords, the fan's cards, the Tower's glass, rock lids (`landmarkParts` for `Scenery.buildLandmarks`); the Tower door's record (`tests/realm-duskwick.test.js`) | §9a.8 |
 | `js/realms/manager.js`, `js/realms/place.js` | the realm swap (S-021, `docs/roadmap/bible/systems.md#realm-swap`): `RealmManager` (`game.realms`, `G.realms`): `enter(id, spawnId, how)` and its refusals, the resident parent, `afterSession`, `homeNow`, `last`; `place.js` (pure, `tests/realm-swap.test.js`): `walkableNear`, `savedRealm`, `bootRealm`, `realmSave` | §9a |
 | `js/portals.js`, `js/portals-mod.js`, `js/content/portals.js` | portals (S-026, `docs/roadmap/bible/systems.md#portals`): `portalState(p, S, ctx)` → `hidden` / `locked` / `open`, `portalDest`, the debug force and `showHidden` (pure; unit-tested in `tests/portals.test.js`); module `portals` (the walk-in check each fixed step and first sight each frame, both in `RealmManager`; `G.debug.portals`); `HOME_PORTALS`, the home portal table `placePortals` places (content lint in `tests/content.test.js`) | §9.2, §9a |
 | `js/travel.js`, `js/travel-mod.js`, `js/hud/bench-card.js` | the Lamplighter benches and fast travel (S-080, `docs/roadmap/bible/systems.md#benches`, `#travel`): `benchKey`, `foundBenches`, `travelMenu`, `travelBlock` / `canTravel`, `wakeBench` (pure; `tests/travel.test.js`); module `travel` (`game.travel`: sit, get up, travel); the seated card | §9a.9 |
@@ -451,7 +452,9 @@ declares its own. A prop declares its shape where it is made:
 `W.addProp(type, x, z, { s, collider: { r | hx, hz | parts: [...], h, cam, eye | eyeS | eyeAdd, sink, stand, shape } })`
 at scale 1 (× `s`; `stand` holds for the first part, and for another only if it says so itself, S-084a). Declared boxes are exact, so a declaration must describe the mesh's real footprint. `camTop` is what
 the TP arm treats as solid (tree trunks end where the canopy starts); `rEye` is the FP eye's keep-out radius for
-circles; `over` marks overhead parts (eaves, awnings), the only colliders ever passable by height; `canopy` carries a tree
+circles; `over` marks overhead parts (eaves, awnings), passable from below; `level` (S-084b: the rails of high decks, the Tower's
+wall a storey at a time, the lids of rock over a cave) blocks only what is at its own height, a creature by its feet too: whoever stands at or over its top
+or with his head under its bottom passes. Every other collider blocks at every height; `canopy` carries a tree
 crown's measured underside. House A is a circle plus porch and step parts, house B and the shop are boxes plus parts
 (counter, crates, awning posts), and eaves and the awning are overhead parts; chests are boxes; fences are one box per
 straight run; bridges have rail boxes and end posts; the Great Tree is one `'star'` outline measured from its model
@@ -462,8 +465,8 @@ fight boss and nearby enemies are dynamic circles (`game.dynamicColliders`, `gam
 | Method | |
 |---|---|
 | `nearColliders(x, z, r, out)` | active colliders around (x, z), each once |
-| `probeSegment(ax, ay, az, bx, by, bz, radius = 0.22, opts)` or `(a, b, radius, opts)` → t ∈ [0, 1] | first contact of a sphere moved a → b (1 = clear) against terrain, water, bridge decks (from above) and collider volumes up to `camTop` (or the body top with `top: 'body'`); a collider the segment starts inside is ignored. `opts` also receives `t, kind, collider` |
-| `groundFor(x, z, feetY, props, out)`, `ground`, `hAt`, `slopeAt`, `walkable`, `walkF`, `walkNormal`, `bridgeAt`, `deckAt`, `standTop`, `standY` | ground height (decks and standable tops only from above), walkability and its margin |
+| `probeSegment(ax, ay, az, bx, by, bz, radius = 0.22, opts)` or `(a, b, radius, opts)` → t ∈ [0, 1] | first contact of a sphere moved a → b (1 = clear) against terrain, water, bridge decks (from above; a high deck from below too, `under`) and collider volumes up to `camTop` (or the body top with `top: 'body'`); a collider the segment starts inside is ignored. `opts` also receives `t, kind, collider` |
+| `groundFor(x, z, feetY, props, out)`, `ground`, `hAt`, `slopeAt`, `walkable`, `walkF`, `walkNormal`, `bridgeAt`, `deckAt`, `standTop`, `standY` | ground height (decks and standable tops only from above), walkability and its margin. **High decks** (S-084b, `W.highDecks`, §9a.8) lie over other decks or over ground one walks on: `bridgeAt(x, z)`, `ground`, `walkable(x, z)`, `surfaceAt(x, z)` and the walk grid do not know them and answer for the ground beneath, except that ground with less than `HIGH_ROOM` (1.9 m) under one is closed. Ask with the feet's height to be told of them: `bridgeAt(x, z, y, up)` (the highest deck at most `up` m over y), `groundFor`, `walkable(x, z, y)`, `surfaceAt(x, z, y)`, `player.warp(x, z, y)`. Without `W.highDecks` nothing differs |
 | `colliderDist(c, x, z)`, `colliderContains(c, x, y, z, top)` | exact for every shape |
 | `eyeKeepOut(eye, feet)`, `eyeCeiling(x, z)` | moves the FP eye ≥ 0.12 m outside nearby colliders and under ceilings (eaves, canopies), continuously |
 | `surfaceAt`, `dustColor`, `splatK`, `regionAt`, `inArena` | footstep surface, dust colour, region |
@@ -754,7 +757,8 @@ music and ambience are its own `tracks` and `beds` (9a.2), so a new land changes
   sandbox's slot 0 `sandbox_lilac`). `tint` (S-083, optional: `{ grass … rock, cliff }`) is the average colour each slot should have
   while its own art is missing: home's texture is multiplied to it (`js/layer-tint.js`; a program of its own, so home's is unchanged),
   the grass cards follow it and the map takes it. `cliffSnow: false`: no snow on high cliffs. `seaDusk` (0-1): how much of its own
-  colour the far sea keeps under a low sun. S-085, all optional: `ground: { rock: [uv scale, softening], cliff: [how much of home's drawn stone
+  colour the far sea keeps under a low sun. `capFade` (S-084b, optional): over which distances (m) the landmarks' fog caps are let go, when not
+  `TUNE.atmo.capFade`'s 262-292. S-085, all optional: `ground: { rock: [uv scale, softening], cliff: [how much of home's drawn stone
   face covers the painting, luminance gain] }` lays a land's own rock and cliff paintings (home's numbers suit home's art and stand
   in with it: `groundLook`); `cards: { grass, flower }`, each `{ key, cells: [4], h: [4 ranges] }`, names the atlas the near grass takes
   its cards from (`NearGrass.setCards`); `air: { steam, moth, glow }` the cards of `W.air`. `props` (S-084a, optional) names the land set of `js/props.js`
@@ -794,16 +798,19 @@ that dress the land read the same coordinates.
   record with `deck` set, flat or a flight; every query knows it as a bridge. `layRails(W)`, once all decks and the ground are final,
   rails each edge that leads nowhere: open where another deck goes on at the same height, where the ground beside it is level with
   the planks (never on a `shut` deck) and on the sides named in `open`. The recipe routes `railShapes` to `deckRails`. `Scenery.buildDecks`
-  draws each `group` as one mesh and one outline. Two rules: a deck narrower than about 2 m must run along a row or column of the 1 m
-  walk grid (across it the reach reads it as broken), and two decks may not lie over each other (`bridgeAt` answers with the first).
+  draws each `group` as one mesh and one outline. A deck narrower than about 2 m must run along a row or column of the 1 m
+  walk grid (across it the reach reads it as broken). A deck that lies over another, or over ground one walks on, takes `high: true` (S-084b): it goes into
+  `W.highDecks` and only feet at its height know it (§9 `groundFor`); the ground under it must be walkable, and it is in no grid, so a test walks it
+  (`tests/realm-duskwick.test.js`). `steps: true` draws treads, `rope: -0.05` hangs the ropes outside the planks of a narrow stair, `legs: false` leaves out the stilts.
+  The third-person camera stays over the flight Pip has just come down (`RigTP.gatherFlights`), and under the planks over his head.
 - **Its look and sound** (S-085): bundle `duskwick` (1.76 MB): eight ground tiles, six cards, the loading card, the map. Its slots are
   `.webp`, so its splat array is the RGBA8 one (§14.3: 28 MB on the GPU, 37 with mips; a quarter of that on phones). `W.air`: steam over the
   hot pools and off the Chimneys, moths over the planks (`TOWN.moths`) and rings of light on the lagoon (`LAGOON.glows`) by night.
-  `duskwick_card_lantern_string` and `duskwick_fan_card` wait for S-084b: `landCard(key)` gives either, painted or drawn.
+  `duskwick_fan_card` hangs on the Old Fan (S-084b); `duskwick_card_lantern_string` is not drawn: all seven of its lanterns burn. `landCard(key)` gives either, painted or drawn.
 - **What grows and lies there** (S-084a). `dress()` runs at the end of `places()` on `RNG(seed × 5 + 1)`: first what has a place of its own, from
   `LAGOON` and `TOWN` (the pools' rings of stones, the coconuts, the Coco Grove's 14 palms, the Lamp Hooks along the top terrace's lip, the pots,
-  the pilings of the jetty and the pier), then the table `SCATTER`: how many of each kind for 100 m² of a region's free ground. Fifteen instanced types
-  (`W.scatterTypes`; S-084b's bring them to 22 of the 24 a land may have). It asks the splat what covers a spot, so it has `splat()` run early.
+  the pilings of the jetty and the pier), then the table `SCATTER`: how many of each kind for 100 m² of a region's free ground. Fifteen instanced types, and
+  S-084b's seven (`W.scatterTypes`: 22 of the 24 a land may have; the four landmarks that stand but once, `ONCE`, are not counted). It asks the splat what covers a spot, so it has `splat()` run early.
   - **`scatterTable(W, R, { kinds, table, free })`** (`js/realms/scatter-table.js`, for any land): `free(q)` says which cells are free ground at all,
     a kind's `ok(q)` where in it that kind stands (a log on the beach: as many as the table gives the region, and the denser there), `clump` that it comes in
     patches. Only ground Pip reaches gets anything; a solid that would shut a spot off is taken away again. `bareMask(W)`: a cell mask of discs and strips to
@@ -818,6 +825,23 @@ that dress the land read the same coordinates.
     `CARDS` row is drawn as crossed quads of the land's atlas once that is loaded, else as the recoloured tuft. `installLandModels` puts a land's GLBs in the
     place of its code models (slots `duskwick_coral_shrub`, `duskwick_coconut_pile`, commented).
   - `kit_jetty_post` (`js/props-kit.js`) stands on the rail line of the decks in `TOWN.piers`; `decks-view.js` leaves out its own thin post and its stilt there.
+- **Its landmarks** (S-084b). `towerStair()`, `landmarkProps()` and `strings()` run in `places()` before the scatter and draw from no stream. A landmark or house is a prop type
+  like any other (`js/realms/props/duskwick-landmarks.js`, `duskwick-tower.js`; `MODELS` merged into `LANDS`), so Scenery culls, shadows and outlines it; its GLB slot is
+  `prop_<type>`. `W.landmarks` (one a region) feeds the fog caps, the compass and the minimap; `drawn: true` keeps their badges off the painted map, which shows them itself.
+  - **The Tower** at (126, -124): `TOWER` and `towerDecks()` give its numbers once, for the recipe (decks, colliders) and the model (posts and braces; the planks and ropes are
+    `decks-view.js`'s, group `tower`). From 112-124 m on a proxy of 580 triangles with the stair as slabs. The outer stair is six flights on two lines, x 120.0 and
+    118.6 (R40), over each other as high decks, then a walkway to the window ledge at h 32. `W.sites.towerF4` and `towerLedge` carry their own `y`. The wall is four `level` circles,
+    each as wide as its storey. A porch brings the door out to (121, -119).
+  - **Its door** is a `door` interactable with a name, a text id and effects of its own (`TOWER_DOOR`): `Knock · Tower Door`, `cc.tower.door`, then `set:towerKnocked`. The portals
+    `duskwick:tower` and `duskwick:library` (the Long House) stay hidden until their realms exist. Nothing is offered whose foot is more than
+    `TUNE.combat.reachY` (3 m) above or below Pip's: the door stands right under the ledge.
+  - **Lanterns** (`js/realms/lamp-strings.js` pure, `W.lampStrings`): eight cords from the mast's hoop to the square's rail posts, a pole every 8 m along each walk, one by each door,
+    the great one at the mast's top. One instanced mesh; sway and light are in its shader. Of each three neighbours one burns while `game.landDim`; when that ends the strings light down from the
+    top over `LIGHT_DOWN` (4 s) by themselves (`mesh.userData.uLit`, 0-1). One more draw is the glow round each and before every lamplit window.
+  - **Rock lids** (`W.rockRoofs`, `lid` in `js/realms/landmarks-view.js`): the Tube and the Cupboard are trenches in the heightfield; a lid in the land's own cliff painting makes a cave of each.
+    Its collider is `level`: the camera stays under it, and nobody walks into it from the terrace.
+  - **States for later steps**: the great lamp is the kit's beacon `duskwick:beacon` (`game.kit.beacon(id).setLit`); the panes are `scenery.towerGlass` (light them through
+    `material.userData.glowK`, day and night).
 - **To see it**: `?debug=1&realm=duskwick`, or `await G.debug.realm('duskwick', 'tower')`.
 
 **9a.9 Benches, fast travel and the chart** (S-080; bible `systems.md#benches`, `#travel`, `#chart`). A land lists its
@@ -2487,7 +2511,9 @@ ground, prints and numbers are `tests/realm-duskwick.test.js`. S-085's tests loo
 back), count the pixels of steam, moths and glow by day and night, follow the theme's layer and the beds from region to region, through the
 beacon and home, and read the map card's colours at known places. S-084a's look at every type that grows there in both cameras (its share of the
 frame's pixels, no shader compiled on the way) and walk into them: what stops Pip and lets him slide by, what he hops on to, what the sword cuts, each hot
-pool by its way in, the paths through the grove and along the north coast. `INPAGE_QUERY='noassets=all'` runs it all on the stand-ins.
+pool by its way in, the paths through the grove and along the north coast. S-084b's climb the Tower's stair to the ledge and come down, in both cameras (no
+camera under the boards, no prompt through a floor, the ropes against a walk, a roll and hops), knock at its door, count the lanterns that burn and the light they give, look for
+the mast and the Tower from the jetty, and stand under the rock lids in third person. `INPAGE_QUERY='noassets=all'` runs it all on the stand-ins.
 
 The `travel` suite (S-080, S-082a, S-082b, `js/debug/tests/travel.js`; its own CI entry) plays home's five benches, and the sandbox's with real inputs: sitting
 in both cameras, what it saves, every way up, the card, a trip and its leaves, a Continue off the seat, waking up at the last
@@ -2507,7 +2533,7 @@ a wave, the trench hop early and late, and the stair both ways; its map, solver 
 CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`; the
 matrix entries: `smoke look feel-basic save-migrate wp1 wp2 wp3` then, in a fresh page, `wp8 wp9 act1`; `wp4`-`wp7`;
 `story bosses species journal journal-layout`, with `journal-layout` once more at `INPAGE_VIEWPORT=390x844` and
-`INPAGE_QUERY='noassets=all'`; `realm:1/4` to `realm:4/4`; `tools dungeons:1/2`; `dungeons:2/2`; `act-home`; `duskwick:1/2`; `duskwick:2/2`; `travel`, with `travel-layout` at 1920x1080 and 390x844); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
+`INPAGE_QUERY='noassets=all'`; `realm:1/4` to `realm:4/4`; `tools dungeons:1/2`; `dungeons:2/2`; `act-home`; `duskwick:1/3` to `duskwick:3/3`; `travel`, with `travel-layout` at 1920x1080 and 390x844); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
 tables, save schema, the settings store, the dynamic-resolution controller against simulated displays, the service-worker
 registration and the PWA build checks), `tests/smoke.mjs` (headless Chromium with software WebGL: New Game, then Continue a valid, a
 corrupt and a newer-version save, each load with stored settings: valid, wrong-typed, unreadable; no service worker;

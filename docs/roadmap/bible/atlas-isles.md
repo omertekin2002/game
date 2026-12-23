@@ -2414,3 +2414,22 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     - The ring round a hot pool has twelve stones and a gap toward the nearest path; Pip can hop on to a stone or a log.
     - The bench at the hot pools and the entry of Ember Sands look at the tallest Chimney.
     - `kit_jetty_post` stands on the jetty and the bazaar pier, every other of their rail posts (about 4 m); the boardwalks keep the thin ones.
+35. **Duskwick's landmarks, as built** (2026-12-23, S-084b; R40 of the M09-M12 step file gives the stair):
+    - The Tower's flights lie over each other, as R40 has them. The engine learned that (high decks, ARCHITECTURE 9a.8); the walk grid still knows only the ground, so a
+      find that belongs on the ledge or the stair carries its own height (`W.sites.towerLedge.y`, `towerF4.y`).
+    - The door's anchor (121, −119) is 2.6 m before the wall, so the Tower has a porch: a stone arch under a slate hood that brings the door out to it. The window's middle is 19.2 m up, so that its sill is at the ledge's
+      planks (18 m), and a step joins the ledge to it: the ledge of R40 alone would hang 1.5 m off the wall.
+    - The great lamp at 2.4× is 3.8 m tall; its cap stands inside the cone of the roof. The panes are dark glass one can see it through.
+    - The bible's limestone, thatch and planks are laid a step deeper and warmer: under this sun, on something this big, they paled to white. The Old Fan's painting is laid with a coral tint for the same reason.
+    - The Tower is 286 m from the jetty, where home's landmarks are already let go into the fog. On Duskwick the caps hold to 289 m, and the Tower's own cap is 0.24, not 0.45.
+    - The Chimneys' columns stand round the ground's own stacks and carry the gold bands of the land's cliffs. They are solid.
+    - The Vault door stands in the cliff behind the ledge, at (146, −132.9), looking north: the ledge's middle, (146, −140), is 7 m from any rock.
+    - The Long House stands north to south with its round end to the north (31), so its great window is turned 35° east of the door, to the Tower.
+    - "One every 8 m along every boardwalk" is a lantern on a bent pole at the rail, left and right by turns, with a cord from each to the next; where a plank goes off, the pole steps along by up to 2.5 m. One lantern hangs by
+      every house's door, two by the Long House's. "One in three by a fixed hash" is one of each three neighbours, so no string is dark by chance.
+    - `duskwick_card_lantern_string` is painted with all its lanterns lit, which the dim state may not show, and near it the paper moths are better: it is not used.
+    - The jetty's lamp stands on the square beside the jetty's mouth, (−10.3, 97.5): at (−8, 98) it would stand in the middle of the way.
+    - The Tube and the Coral Cupboard have lids of rock in the land's own cliff painting. At their own height the lids are solid, so nobody walks into the rock from the terrace above and the
+      third-person camera stays in the cave.
+    - Twenty-two instanced types, as the list above has it, but with the Mouth Rocks' boulder, the Chimneys, the beacon and the jetty lamp in place of the bench, the lamp-stand, the log niche and the pillar, which come with
+      the finds (S-086). All of them would be 26; the beacon and the jetty lamp stand but once, as the Tower does, and are then to be counted with the one-off landmarks: 24.

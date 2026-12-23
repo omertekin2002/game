@@ -3,13 +3,18 @@
 // Sands); the east falls to the reef in coral terraces (Coral Steps); Wickhaven stands on stilts over the lagoon. LAGOON holds every
 // number, so the steps that dress the land (S-084a on) read the same coordinates. Each stage that draws has its own stream,
 // new RNG(seed * 3 + c): 1 the outline and the Mouth Rocks, 3 the knoll, 5 the plateau, 7 the dunes, 9 the terraces and the tide pools.
-// What grows and lies on it (S-084a: dress(), SCATTER; the models: js/realms/props/duskwick.js) draws from new RNG(seed * 5 + 1).
+// What grows and lies on it (S-084a: dress(), SCATTER; the models: js/realms/props/duskwick.js) draws from new RNG(seed * 5 + 1). The landmarks, the
+// town's houses and its lantern strings (S-084b: landmarks(), lampStrings(); js/realms/props/duskwick-landmarks.js, duskwick-tower.js) draw from none.
 // Bearings are compass degrees (0 north, clockwise); d is the distance inland from the shore line, dL from the lagoon's edge.
 import { RealmWorld, RECIPES } from '../world-realm.js';
 import { RNG, clamp, lerp, smoothstep, sampleSpline, distToSeg, len2, TAU } from '../../util.js';
 import { addDeck, deckRails, layRails } from '../decks.js';
 import { bareMask, onLine, scatterTable } from '../scatter-table.js';
 import { CORAL_TINTS, RIM, SOLID as KIT } from '../props/duskwick.js';
+import { CHIMNEY, HOUSE, LONG, MAST, SOLID as BIG } from '../props/duskwick-landmarks.js';
+import { TOWER, TOWER_POSTS, around, towerDecks, towerR } from '../props/duskwick-tower.js';
+import { lampAt, lampsOn, poleTip, poleTop, polesAlong } from '../lamp-strings.js';
+import { TOWER_DOOR } from '../duskwick/tower.js';
 
 const D2R = Math.PI / 180;
 /** compass bearing (degrees) → the engine's facing (rad, 0 south, π north) */
@@ -63,7 +68,11 @@ export const LAGOON = {
   entries: { wickhaven: [-8, 128], towerhead: [44, -40], coralsteps: [64, 36], embersands: [-64, 28] },
   spawns: { jetty: [-8, 128, 0, 'jetty'], tower: [124, -104, 225, "Lamplighters' Tower"], rootgate: [52, -104, 157, 'root-gate'], vault: [146, -134, 200, 'Vault door'] },
   /** ground a later step builds on: flat within r (h: at that height) */
-  flats: [{ id: 'tower', x: 126, z: -124, r: 7.5, h: 14 }, { id: 'oldFan', x: 136, z: 40, r: 3, h: 12 }],
+  flats: [{ id: 'tower', x: 126, z: -124, r: 7.5, h: 14 }, { id: 'oldFan', x: 136, z: 40, r: 3, h: 12 }, { id: 'knollRing', x: 20, z: -32, r: 2.2, h: 17.05 }],
+  /** the old Lamplighters' ruins (S-084b): the beacon ring on Candle Knoll, half an arch by the path over the saddle, its broken end toward the path */
+  ruins: [{ id: 'duskwick:knoll-ring', kind: 'kit_ruin_ring', x: 20, z: -32, rot: 0.5 }, { id: 'duskwick:saddle-arch', kind: 'kit_ruin_arch', x: 84, z: -86, rot: 2.16 }],
+  /** the Vault door: in the cliff behind the ledge, looking out to sea (the ledge's middle is (146, -140)) */
+  vaultDoor: { x: 146, z: -132.9, deg: 0 },
   town: { band: 20, blend: 12 },
   /** each region's landmark (S-084b builds them; the Chimneys stand) and its top's height; S-086a's benches and the landmark each looks at.
    *  From every entry and bench the view to it is kept clear: sightlines() */
@@ -120,6 +129,13 @@ export const TOWN = {
   /** the decks a boat ties up at: a round piling every 4 m in place of every other thin rail post (the kit's jetty post) */
   piers: ['jetty', 'jettyHead', 'pier'],
   mast: { x: -8, z: 86, r: 1.6 }, longHouse: { x: -34, z: 108, r: 8.6 }, bollard: { x: -6, z: 140, r: 0.22 },
+  /** S-084b. strings: the rail posts of the square (the nearest to each point) a cord of lanterns comes down to from the mast's top; walks: the decks
+   *  with a lantern on a pole every 8 m, the first so far from their start; lamp: the jetty's lamp post, on the square beside the jetty's mouth */
+  strings: [[-22, 78], [-15, 78], [-1, 78], [6, 78], [6, 98], [-1.5, 98], [-14.5, 98], [-22, 94]],
+  walks: { north: 4.5, west: 4, east: 4, jetty: 2.5, pier: 5 }, lampEvery: 8,
+  lamp: { x: -10.3, z: 97.45 },
+  /** the bazaar pier's empty mooring: a bollard on its end, two striped poles in the water beyond */
+  mooring: { bollard: [20.7, 111.0], poles: [[21.4, 117.2], [28.2, 112.6]] },
   /** the shore heads: ground raised to the planks where a boardwalk lands */
   heads: [[-8, 27.6], [-86.4, 92.1], [70.4, 87.9]],
 };
@@ -422,7 +438,10 @@ export class LagoonWorld extends RealmWorld {
     this.spawn = this.spawns.jetty;
     this.townDecks();
     this.vaultStair();
+    this.towerStair();
     layRails(this);
+    this.landmarkProps();
+    this.strings();
     // the Mouth Rocks: two rows of boulders
     const B = L.rocks;
     for (const x of B.x) for (let z = B.z[0]; z <= B.z[1]; z += B.every) {
@@ -503,7 +522,98 @@ export class LagoonWorld extends RealmWorld {
       shell: { type: 'shell', deco: true, s: [0.8, 1.3], ok: (q) => q.slope < 0.45 && q.h < 1.7 && q.shore > 0.5 && q.shore < 9 && green(q) < 0.4 },
     };
     this.freeGround = scatterTable(this, R, { kinds, table: SCATTER, free });
-    this.scatterTypes = [...new Set([...this.props, ...this.deco].map((p) => p.type))].sort();
+    // every instanced type drawn here, the kit's and the lanterns with them (≤ 24 a land; the four landmarks that stand but once are not instanced types)
+    this.scatterTypes = [...new Set([...this.props, ...this.deco].map((p) => p.type).filter((t) => !ONCE.includes(t)).concat(this.ruins.map((r) => r.kind), this.beacons.map((b) => (b.kind === 'lamp' ? 'kit_jetty_lamp' : 'kit_beacon')), 'duskwick_moth_lantern'))].sort();
+  }
+  // ------------------------------------------------------------------ the landmarks (S-084b)
+  /** the Tower's outer stair, its walkway and the window ledge, as high decks: they lie over each other and over the ground before the door */
+  towerStair() {
+    const T = LAGOON.landmarks.towerhead, y = LAGOON.head.h;
+    for (const d of towerDecks()) addDeck(this, T[0] + d.ax, T[1] + d.az, T[0] + d.bx, T[1] + d.bz, d.w, y + d.y0, y + d.y1, { id: d.id, group: 'tower', high: true, legs: false, rope: TOWER.stair.rope, steps: d.steps, open: d.open });
+    const F4 = this.bridges.find((b) => b.id === 'towerF4'), [lx, lz] = around(TOWER.ledge.r);
+    this.sites.towerF4 = { x: F4.bx, z: F4.bz, y: F4.h1 };                                    // (the glimpse of S-090 starts here)
+    this.sites.towerLedge = { x: T[0] + lx, z: T[1] + lz, y: y + TOWER.ledge.y };             // the balcony under the window: open from day one
+  }
+  /** what stands on the land and never moves: the Tower, the Wick Mast, the Chimneys, the Old Fan, the houses, the ruins, the rock roofs, the Vault door */
+  landmarkProps() {
+    const L = LAGOON, T = TOWN, put = (type, x, z, o = {}) => this.addProp(type, x, z, { rot: 0, collider: BIG[type], ...o });
+    const solid = (kind, o) => this.colliders.push({ kind, ...o, decl: { h: o.y1 - o.y0, eyeAdd: 0.1 } });
+    // the Tower: its wall a storey at a time (it tapers), the porch, the posts of its stair; the great lamp, dark
+    const [tx, tz] = L.landmarks.towerhead, ty = L.head.h, yaw = facingOf(TOWER.dir), P = TOWER.porch, [px, pz] = around((P.r + 4) / 2);
+    put('duskwick_tower', tx, tz, { y: ty, solid: false });
+    for (const [a, b] of [[0, 6], [6, 12], [12, 18], [18, TOWER.h]]) solid('tower', { x: tx, z: tz, r: towerR(a) + (a ? 0.12 : 0.45), y0: ty + a - (a ? 0 : 0.6), y1: ty + b, level: true });
+    solid('tower', { x: tx + px, z: tz + pz, shape: 'obb', hx: P.hw + 0.04, hz: (P.r - 4) / 2, rot: yaw, r: Math.hypot(P.hw + 0.04, (P.r - 4) / 2), y0: ty - 0.4, y1: ty + P.h, level: true });
+    for (const [x, z, top] of TOWER_POSTS) solid('tower', { x: tx + x, z: tz + z, r: 0.14, y0: ty - 0.6, y1: ty + top, level: true });
+    this.beacons = [{ id: 'duskwick:beacon', kind: 'beacon', x: tx, z: tz, y: ty + TOWER.room, s: 2.4 }, { id: 'duskwick:jetty-lamp', kind: 'lamp', ...T.lamp, lit: 'night' }];
+    this.towerGlass = { x: tx, y: ty, z: tz };
+    // its door, locked from the inside, and the way in that S-162 builds behind it; the Long House's, which S-167 does
+    const [dx, dz] = TOWER.door;
+    this.addInteract('door', tx + dx, tz + dz, { ...TOWER_DOOR, r: 1.6, h: 2.2 });
+    const way = (id, x, z, facing, realm, name, needs, back) => this.portals.push({ id, x, z, r: 1.2, facing, to: { realm, spawn: 'entry' }, how: 'use', verb: 'Enter', name, needs, locked: null, bundle: realm, back });
+    way('duskwick:tower', tx + dx, tz + dz, yaw, 'lamplighters_tower', "The Lamplighters' Tower", 'flag:towerOpen', 'tower');
+    way('duskwick:library', -34, 101, facingOf(0), 'wick_library', "Granny Wick's Library", 'flag:ch8', 'library');
+    this.spawns.library = { x: -34, z: 99.5, facing: facingOf(0), name: "Granny Wick's Library" };
+    // the town
+    put('duskwick_wick_mast', T.mast.x, T.mast.z, { y: DECK_H });
+    T.houses.forEach(([, x, z, ax, az], i) => put('duskwick_stilt_house', x, z, { y: DECK_H, rot: Math.atan2(ax - x, az - z), extra: { tint: HOUSE_TINTS[i % 3] } }));
+    put('duskwick_long_house', T.longHouse.x, T.longHouse.z, { y: DECK_H, rot: facingOf(0) });
+    const [bx, bz] = T.mooring.bollard;
+    solid('bollard', { x: bx, z: bz, r: T.bollard.r, y0: DECK_H, y1: DECK_H + 0.5 });
+    this.moorings = T.mooring.poles.map(([x, z]) => ({ x, z, y: -1.5 }));
+    // the basalt columns stand round the ground's own stacks, each as wide at its foot as that is and as high
+    L.chimneys.forEach((c, i) => { const s = (c.r + 2.1) / CHIMNEY.foot; put('duskwick_chimney', c.x, c.z, { y: 0, s, rot: i * 2.3, extra: { stretch: c.h / (CHIMNEY.h * s) } }); });
+    const [fx, fz] = L.landmarks.coralsteps, frot = facingOf(135);
+    put('duskwick_old_fan', fx, fz, { rot: frot });
+    this.fan = { x: fx, y: this.ground(fx, fz), z: fz, rot: frot };
+    this.ruins = L.ruins.map((r) => ({ ...r }));
+    this.rockRoofs = this.roofs(solid);
+    const V = L.vaultDoor;
+    this.vaultDoor = { x: V.x, y: L.vault.foot[2], z: V.z, rot: facingOf(V.deg) };
+    solid('tower', { x: V.x, z: V.z, shape: 'obb', hx: 2.1, hz: 0.34, rot: facingOf(V.deg), r: 2.13, y0: 0.8, y1: 4.8 });
+    this.sites.vaultDoor = { x: V.x, z: V.z - 1.1 };
+    // what the compass shows and the fog never swallows: one for each region (all four are on the painted map already: no badge over them there)
+    const mark = (id, name, height, y, r, o = {}) => { const [x, z] = L.landmarks[id]; return { id: 'duskwick:' + id, name, region: id, x, z, y, height, r, drawn: true, ...o }; };
+    this.landmarks = [mark('towerhead', "The Lamplighters' Tower", TOWER.h, ty, 9, { fogCap: 0.24 }), mark('wickhaven', 'The Wick Mast', MAST.h, DECK_H, 15), mark('embersands', 'The Three Chimneys', 19, 0, 25), mark('coralsteps', 'The Old Fan', 15, 12, 9)];
+  }
+  /** the lids of rock over the Sizzle Sands Tube and the Coral Cupboard (js/realms/landmarks-view.js lays them). Seen only, but at their own height they are solid: to
+   *  whoever walks on the terrace over the Cupboard, and to the camera of whoever is inside */
+  roofs(solid) {
+    const T = LAGOON.tube, L = len2(T.bx - T.x, T.bz - T.z), ux = (T.bx - T.x) / L, uz = (T.bz - T.z) / L, ry = Math.atan2(ux, uz), top = 1.2 + T.h;
+    solid('roof', { x: T.x + ux * (L / 2), z: T.z + uz * (L / 2), shape: 'obb', hx: T.lane / 2 + 2, hz: L / 2, rot: ry, r: Math.hypot(T.lane / 2 + 2, L / 2), y0: top - 0.9, y1: top + 1.4, level: true });
+    solid('roof', { x: T.bx, z: T.bz, r: T.room + 1.6, y0: top - 0.9, y1: top + 1.4, level: true });
+    const C = LAGOON.cupboard, at = this.sites.coralCupboard, ox = Math.sin(C.at * D2R), oz = -Math.cos(C.at * D2R), on = (t) => [at.x - ox * (t - 0.6), at.z - oz * (t - 0.6)], [ax, az] = on(-0.1), [bx, bz] = on(C.deep - 0.2), [mx, mz] = on(2.1);
+    solid('roof', { x: mx, z: mz, shape: 'obb', hx: 3.4, hz: 3.0, rot: Math.atan2(ox, oz), r: 4.6, y0: 2.75, y1: 4.7, level: true });
+    return [
+      { ax: T.x + ux * 0.4, az: T.z + uz * 0.4, bx: T.bx, bz: T.bz, half: T.lane / 2, room: T.room, lap: 2.7, top, rise: 1.3, under: top - 0.9, seed: 11 },
+      { ax, az, bx, bz, half: C.w / 2, lap: 2.5, top: 3, rise: 1.3, under: 2.72, seed: 12 },
+    ];
+  }
+  /** the paper lanterns (js/realms/lamp-strings.js): eight cords from the mast's hoop down to the square's rail, poles along the walks with a cord from each to the
+   *  next, one by every house's door, and the great one at the mast's top, which stays dark until the beacon burns */
+  strings() {
+    const T = TOWN, S = { cords: [], poles: [], lamps: [] }, deck = (id) => this.bridges.find((b) => b.id === id), M = T.mast, top = DECK_H + MAST.tie.y;
+    const posts = deck('square').deck.rails.flatMap((r) => { const n = Math.max(1, Math.round(len2(r.bx - r.ax, r.bz - r.az) / 2)); return Array.from({ length: n + 1 }, (_, i) => [lerp(r.ax, r.bx, i / n), lerp(r.az, r.bz, i / n)]); });
+    T.strings.forEach(([wx, wz], i) => {
+      const [x, z] = posts.reduce((a, p) => (len2(p[0] - wx, p[1] - wz) < len2(a[0] - wx, a[1] - wz) ? p : a)), a = Math.atan2(x - M.x, z - M.z);
+      const c = { a: [M.x + Math.sin(a) * MAST.tie.r, top, M.z + Math.cos(a) * MAST.tie.r], b: [x, DECK_H + 0.98, z], sag: 0.9 };
+      S.cords.push(c); S.lamps.push(...lampsOn(c, 1.9, i));
+    });
+    const taken = [[T.lamp.x, T.lamp.z, 1.2], ...this.pilings().map((p) => [p.x, p.z, 0.45])];
+    Object.entries(T.walks).forEach(([id, first], w) => {
+      const poles = polesAlong(deck(id), T.lampEvery, first, taken);
+      poles.forEach((p, i) => {
+        S.poles.push(p);
+        S.lamps.push(lampAt(poleTip(p), i, 20 + w, { yaw: p.yaw, order: 0.5 + 0.38 * Math.min(1, len2(p.x - M.x, p.z - M.z) / 70) }));
+        if (i) S.cords.push({ a: poleTop(poles[i - 1]), b: poleTop(p), sag: 0.45 });
+      });
+    });
+    const door = (q, spots, row) => spots.forEach(([lx, ly, lz], i) => { const c = Math.cos(q.rot), s = Math.sin(q.rot); S.lamps.push(lampAt([q.x + lx * c + lz * s, q.y + ly, q.z - lx * s + lz * c], row + i, 40, { yaw: q.rot, order: 0.75 })); });
+    this.props.filter((p) => p.type === 'duskwick_stilt_house').forEach((p, i) => door(p, [HOUSE.lamp], i));
+    const long = this.props.find((p) => p.type === 'duskwick_long_house');
+    door(long, LONG.lamps, 9);
+    S.windows = [...this.props.filter((p) => p.type === 'duskwick_stilt_house').map((p) => [p, HOUSE.windows]), [long, LONG.windows]].flatMap(([q, W]) => W.map(([lx, ly, lz, s = 1]) => { const c = Math.cos(q.rot), n = Math.sin(q.rot); return { x: q.x + lx * c + lz * n, y: q.y + ly + 0.2, z: q.z - lx * n + lz * c, s }; }));
+    S.lamps.push(lampAt([M.x + MAST.lamp[0], DECK_H + MAST.lamp[1], M.z + MAST.lamp[2]], 0, 50, { s: 3, dim: false, order: 0 }));
+    this.lampStrings = S;
   }
   /** where the Lamp Hooks stand: every 2 m along the lip of the top terrace, each with its hook out over the drop → [{ x, z, rot }] */
   hookLine() {
@@ -638,7 +748,7 @@ export class LagoonWorld extends RealmWorld {
   }
   anchors() {
     super.anchors();
-    for (const id in this.sites) { const s = this.sites[id]; s.y = this.ground(s.x, s.z); }
+    for (const id in this.sites) { const s = this.sites[id]; s.y ??= this.ground(s.x, s.z); }   // (a site up on a high deck has its own)
     for (const p of this.tidePools) if (p.y == null) p.y = this.hAt(p.x, p.z);
     this.airRows();
     this.regW = this.dL = this.dS = this.deg = this.pathK = null;   // generation-only
@@ -653,10 +763,14 @@ export class LagoonWorld extends RealmWorld {
     for (const [x, z] of L.glows) out.push({ kind: 'glow', x, y: 0.08, z, r: 2.4 });
   }
   /** slot 4 is coral rubble here, not snow: it sounds and dusts like sand */
-  surfaceAt(x, z) { const s = super.surfaceAt(x, z); return s === 'snow' ? 'sand' : s; }
+  surfaceAt(x, z, y) { const s = super.surfaceAt(x, z, y); return s === 'snow' ? 'sand' : s; }
   dustColor(x, z) { return this.splatB[this.splatK(x, z) * 4] > 0.5 ? 0xf6ddcf : super.dustColor(x, z); }
 }
 
+/** the landmarks of which there is one */
+export const ONCE = ['duskwick_tower', 'duskwick_wick_mast', 'duskwick_old_fan', 'duskwick_long_house'];
+/** the houses' own shades of wood and thatch */
+const HOUSE_TINTS = [[1, 1, 1], [1.05, 0.97, 0.9], [0.95, 0.98, 1.0]];
 /** the tries of a palm of the Coco Grove, on its own spot first: [m out from the ring, rad round it] */
 const GROVE_STEPS = [0, 0.13, -0.13, 0.22, -0.22].flatMap((da) => [0, 1.2, -1.2, 2.4].map((dr) => [dr, da])).sort((a, b) => Math.abs(a[0]) + Math.abs(a[1]) * 9 - Math.abs(b[0]) - Math.abs(b[1]) * 9);
 /** [x, z] at `rho` m from the middle on compass bearing `deg` */

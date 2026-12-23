@@ -25,6 +25,14 @@ function boards(b, D, seed) {
     const x = D.ax + D.dx * u + D.dz * v, z = D.az + D.dz * u - D.dx * v;
     b.box(w, t, l * slope, color, { x, y: D.h0 + ((D.h1 - D.h0) * u) / D.len + y, z, ry: ang, rx: -pitch, order: 'YXZ', outline: false });
   };
+  if (D.deck.steps) {   // S-084b: treads, each level, half of them over the slope Pip's feet follow and half under it
+    const n = Math.round(D.len / 0.35), run = D.len / n;
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) * run, y = D.h0 + ((D.h1 - D.h0) * u) / D.len - 0.045, col = C.board[(hash2(i, seed, 8) * C.board.length) | 0];
+      b.box(D.w + 0.06, 0.07, run + 0.05, col, { x: D.ax + D.dx * u, y, z: D.az + D.dz * u, ry: ang, outline: false });
+    }
+    return;
+  }
   put(D.len / 2, 0, D.w - 0.04, D.len - 0.02, C.gap, -0.12, 0.05);
   const span = along ? D.len : D.w, rows = Math.max(1, Math.round((along ? D.w : D.len) / PITCH)), step = (along ? D.w : D.len) / rows, wide = step * (BOARD / PITCH);
   for (let i = 0; i < rows; i++) {
@@ -44,7 +52,7 @@ function frame(b, D, W, stood) {
     const inX = -S.nx * 0.07, inZ = -S.nz * 0.07;
     b.box(0.12, 0.2, Math.hypot(L, yB - yA) - 0.02, C.beam, { x: (S.ax + S.bx) / 2 + inX, y: (yA + yB) / 2 - 0.2, z: (S.az + S.bz) / 2 + inZ, ry: Math.atan2(ux, uz), rx: -Math.atan2(yB - yA, L), order: 'YXZ' });
     const n = Math.max(1, Math.round(L / 4));
-    for (let i = 0; i <= n; i++) {
+    if (D.deck.legs) for (let i = 0; i <= n; i++) {
       const d = 0.2 + ((L - 0.4) * i) / n, x = S.ax + ux * d - S.nx * 0.2, z = S.az + uz * d - S.nz * 0.2, y = deckTop(D, x, z) - 0.12, g = W.hAt(x, z);
       if (y - g < 0.5 || stood.some((p) => len2(p[0] - x, p[1] - z) < 1.1)) continue;
       stood.push([x, z]);

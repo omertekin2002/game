@@ -201,7 +201,7 @@ export const TargetingMixin = {
   aimCheck(c, o, d, keep) {
     const pl = this.player;
     const qx = c.px - pl.pos.x, qz = c.pz - pl.pos.z, xz = Math.sqrt(qx * qx + qz * qz);
-    if (xz > c.range + TC.rangeAdd + (keep ? TC.keepDist : 0)) return null;
+    if (xz > c.range + TC.rangeAdd + (keep ? TC.keepDist : 0) || Math.abs(c.y - pl.pos.y) > TC.reachY) return null;
     if (c.kind === 'chest' ? !frontOk(c, pl.pos.x, pl.pos.z) : !frontOk(c, o.x, o.z)) return null;
     const dx = c.px - o.x, dy = c.py - o.y, dz = c.pz - o.z, dist = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-3;
     const ang = Math.acos(clamp((dx * d.x + dy * d.y + dz * d.z) / dist, -1, 1));
@@ -268,7 +268,7 @@ export const TargetingMixin = {
       let bd = Infinity;
       for (const c of list) {
         const dx = c.px - pl.pos.x, dz = c.pz - pl.pos.z, d = Math.sqrt(dx * dx + dz * dz), surf = d - c.R;
-        if (surf > TC.tpNear || d > c.range + TC.rangeAdd || Math.abs(angDiff(pl.facing, yawOf(dx, dz))) > TC.tpNearDeg * D2R || !frontOk(c, pl.pos.x, pl.pos.z)) continue;
+        if (surf > TC.tpNear || d > c.range + TC.rangeAdd || Math.abs(c.y - pl.pos.y) > TC.reachY || Math.abs(angDiff(pl.facing, yawOf(dx, dz))) > TC.tpNearDeg * D2R || !frontOk(c, pl.pos.x, pl.pos.z)) continue;
         if (surf < bd) { bd = surf; pick = c; }
       }
       if (pick) { pick.ang = null; pick.dist = bd; }
@@ -315,7 +315,7 @@ export const TargetingMixin = {
     else if (t.kind === 'curio') { t.verb = o.verb || 'Look'; t.name = txt(o.label); }   // 'Look · An empty lamp-stand' (S-082b)
     else {
       t.verb = t.kind === 'pedestal' ? (progress.carried(this.S) > 0 ? 'Place' : 'Look') : VERB[t.kind] || 'Use';
-      t.name = NAME[t.kind] || o.name || t.kind;
+      t.name = (t.kind === 'door' && o.name) || NAME[t.kind] || o.name || t.kind;   // 'Knock · Tower Door' (S-090)
     }
     t.label = t.verb + ' · ' + t.name;
     t.key = '{interact}';

@@ -522,7 +522,15 @@ map card shows a painted map that lies true to the land. Palms with teal leaves 
 blossom and black boulders between them. The terraces and the reef grow coral in three pinks, in knobbly bushes and small fans. Bleached logs and shells lie on the
 beaches, a ring of black stones with a way in goes round each hot pool, fourteen palms make the Coco Grove, and three neat piles of coconuts show that somebody counts
 them. Along the lip of the top terrace runs a row of empty brass lamp hooks. The jetty and the pier stand on roped pilings, and there are pots to break by the house decks.
-From wherever a player enters a region, the view to its landmark is kept clear of trees. The Tower, the houses and the people come with later steps.
+From wherever a player enters a region, the view to its landmark is kept clear of trees. Each region has one (S-084b), and from the jetty two are in sight at once: straight ahead the
+**Wick Mast** on the town's square, three lashed driftwood poles with strings of moth-shaped paper lanterns fanning down to the rail, and to its right, over the knoll,
+the **Lamplighters' Tower**: 28 m of stacked stone with a slate cap and a glass lamp room, both dark. A wooden stair climbs its west side in six flights to a balcony
+under the round window, 18 m up, from where the whole isle lies open; its door has a brass gear with a moth's face for a lock (`Knock · Tower Door`: "Locked. From the inside. Something in there is
+ticking."). In the west the **Three Chimneys**, bundles of black basalt columns banded in gold, steam in the surf; in the east the **Old Fan**, a sea-fan coral 15 m tall, stands
+high and dry on the top terrace. On the town's decks stand eight round-shouldered houses, thatched, with two curled feelers on each roof and a round teal door, and Granny Wick's Long House, two storeys with red
+shutters painted with books, a loft with a crooked chimney and a great round window that faces the Tower. Lanterns hang along every walk. At night the windows glow, but only one lantern in three burns until the
+Tower's lamp does; then all of them light down from the top of the mast. A ring of old kerb stones lies on Candle Knoll, half an arch stands by the path to the Tower, and a round stone door carved with a
+hundred dark lamps shows at the foot of the north cliff. Rock closes over the Tube and the sea cave in the reef's cliff, so both are dark inside. The people come with later steps.
 
 **Lamplighter benches** (S-080, S-082a). Five old limestone benches stand on the island, with moth-wing armrests and a gold spiral
 pierced through the back: Shellby's Bench on the plaza, facing the Great Tree, and one each in the Woods (by Hoot, over the

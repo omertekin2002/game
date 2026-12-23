@@ -91,7 +91,7 @@ export function navMarkers(W, S, out = [], obj = null) {
   if (tree) out.push({ id: 'tree', kind: 'tree', icon: 'icon_tree', x: tree.x, z: tree.z, name: 'Great Tree' });
   // the Starseed altar (C6 W.pedestal) while a seed is carried to it: the tree badge with a gold star pip
   if (W.pedestal && Number.isFinite(W.pedestal.x) && S && S.seeds && SEED_ORDER.some((k) => S.seeds[k] === 1)) out.push({ id: 'altar', kind: 'altar', icon: 'icon_tree', x: W.pedestal.x, z: W.pedestal.z, name: 'Starseed altar' });
-  if (lm) for (const l of lm) if (l !== tl) out.push({ id: 'lm-' + (l.id || l.name), kind: 'landmark', icon: 'icon_' + (l.region || 'village'), x: l.x, z: l.z, name: l.name || '', range: TH.landmarkRange });
+  if (lm) for (const l of lm) if (l !== tl) out.push({ id: 'lm-' + (l.id || l.name), kind: 'landmark', icon: 'icon_' + (l.region || 'village'), x: l.x, z: l.z, name: l.name || '', range: TH.landmarkRange, drawn: l.drawn === true });   // drawn: the land's painted map shows it (S-084b)
   for (const id of SEED_ORDER) {
     const a = W.arenas && W.arenas[id];
     if (a) out.push({ id: 'arena-' + id, kind: 'arena', icon: ARENA_ICON[id], x: a.x, z: a.z, name: BOSSES[id].name, beaten: !!(S && S.bosses[id]) });
@@ -438,7 +438,7 @@ export class MapCard {
     x.save(); x.translate(w / 2, w / 2);
     if (c.W.dungeon) this.drawDungeon(c, s);
     else this.drawLand(c, s, w);
-    for (const m of c.list) badge(x, m, m.x * s, m.z * s, m.kind === 'landmark' ? 9 : 12, { ring: c.obj && c.obj.id === m.id ? C.gold : m.kind === 'arena' && !m.beaten ? C.coral : null });
+    for (const m of c.list) if (!(m.drawn && this.art)) badge(x, m, m.x * s, m.z * s, m.kind === 'landmark' ? 9 : 12, { ring: c.obj && c.obj.id === m.id ? C.gold : m.kind === 'arena' && !m.beaten ? C.coral : null });
     if (!c.W.dungeon) for (const b of c.benches || []) badge(x, { kind: 'bench', icon: 'icons_hud:marker_bench' }, b.x * s, b.z * s, b === this.sel ? 14 : 11, { ring: b === this.sel ? C.gold : null });
     this.drawPip(c, s);
     x.restore();

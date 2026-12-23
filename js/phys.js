@@ -23,14 +23,16 @@ export function standOK(W, x, z, o) {
   if (W.hazard && o && o.slide && W.hazard(x, z)) return true;
   // and a ledge's slope cell takes the player only where its ground is not above his feet (a drop or a hop, no walk up)
   if (W.ledge && o && o.slide && o.feetY != null && W.ledge(x, z, o.feetY)) return false;
-  return o && o.slide ? walkOK(W, x, z) : W.walkable(x, z);
+  return o && o.slide ? walkOK(W, x, z, o.feetY) : W.walkable(x, z);
 }
 const THIN = 0.1, THIN_F = 0.35, THIN_D = [[1, 0], [0, 1], [0.7071, 0.7071], [0.7071, -0.7071]];
 /** the player's ground (walkers with o.slide): walkable and not a hairline. A point is refused when, along one of four
  *  directions, the walkable area ends within THIN m on both sides: a sliver < 2·THIN m across, where deep water meets a
  *  bank too steep to walk at a grazing angle, which the edge slide used to thread for metres (r3: a walk waded 4 m along
- *  one into a pocket the reachability grid never sees). Away from every edge (margin ≥ THIN_F) it is W.walkable */
-export function walkOK(W, x, z) {
+ *  one into a pocket the reachability grid never sees). Away from every edge (margin ≥ THIN_F) it is W.walkable. feetY: his height, for a
+ *  deck high over the ground (S-084b): on one he may be wherever its planks are */
+export function walkOK(W, x, z, feetY = null) {
+  if (W.highDecks && feetY != null && W.bridgeAt(x, z, feetY) !== null) return true;
   if (!W.walkable(x, z)) return false;
   if (!W.walkF || W.walkF(x, z) >= THIN_F) return true;
   for (const d of THIN_D) if (!W.walkable(x + d[0] * THIN, z + d[1] * THIN) && !W.walkable(x - d[0] * THIN, z - d[1] * THIN)) return false;
@@ -44,8 +46,10 @@ export function walkOK(W, x, z) {
  *  and a walk downhill along a boulder flickered it solid / passable). An overhead part (bottom above a step) the
  *  walker already overlapped at the start of the step (o.x0 / o.z0) stays passable while it does: the feet height only
  *  decides on the way in, so terrain that rises under the part can't flicker it either (a jump under it is stopped by
- *  the ceiling instead: headroom). Every other collider blocks at every height */
+ *  the ceiling instead: headroom). A `level` collider (S-084b) blocks only what is at its own height, a creature on the ground (o.atY: moveCircle)
+ *  as well as Pip. Every other collider blocks at every height */
 function passable(c, o) {
+  if (c.level) { const y = o.feetY ?? o.atY; if (y != null && (y >= c.y1 - 0.05 || y + HEAD <= c.y0)) return true; }
   if (o.feetY == null) return false;
   if (c.over) {
     if (c.y0 > o.feetY + HEAD - 0.02) return true;
@@ -79,6 +83,7 @@ export function moveCircle(W, e, dx, dz, o) {
   const r = o.r;
   const x0 = e.pos.x, z0 = e.pos.z;
   if (o.feetY != null) { o.x0 = x0; o.z0 = z0; }   // the step's start: overhead parts already overlapped stay passable
+  if (W.highDecks) o.atY = e.pos.y;
   let nx = x0 + dx, nz = z0 + dz;
   let blocked = false;
   if (!standOK(W, nx, nz, o)) {

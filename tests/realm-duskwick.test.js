@@ -1,6 +1,6 @@
 // Duskwick (S-083, js/realms/recipes/lagoon.js; docs/roadmap/bible/atlas-isles.md#duskwick): the first land beyond home. Its frozen prints,
 // its generation time, how much of it can be walked, its regions, the coordinates later steps build on, Wickhaven's decks and the
-// Vault Stair; what grows and lies on it (S-084a). Run with `bun test`.
+// Vault Stair; what grows and lies on it (S-084a); its landmarks, houses, lantern strings and the Tower's outer stair (S-084b). Run with `bun test`.
 import { describe, expect, test } from 'bun:test';
 import * as THREE from 'three';
 import { PALETTES, REALMS, RECIPES, generateRealm } from '../js/realms/index.js';
@@ -9,6 +9,14 @@ import { DECK_H, LAGOON, LagoonWorld, SCATTER, TOWN, ellipseDist, facingOf, sigh
 import { CORAL_TINTS, DUSK, MODELS, RIM, SKINS, SOLID } from '../js/realms/props/duskwick.js';
 import { PROP_KIND, installLandModels, installPropModels, landCards, propModel } from '../js/props.js';
 import { distToSeg } from '../js/util.js';
+import { CHIMNEY, FAN_CARDS, LONG, MAST, MODELS as BIG, VAULT_DOOR, mothLantern, vaultDoor } from '../js/realms/props/duskwick-landmarks.js';
+import { TOWER, TOWER_POSTS, around, towerDecks, towerR } from '../js/realms/props/duskwick-tower.js';
+import { DIM, lampsOn, onCord, poleTip } from '../js/realms/lamp-strings.js';
+import { ONCE } from '../js/realms/recipes/lagoon.js';
+import { HIGH_ROOM } from '../js/world-collide.js';
+import { attachPost } from '../js/world-post.js';
+import { portalState } from '../js/portals.js';
+import { t as text } from '../js/text/index.js';
 import { deckTop, onDeck } from '../js/realms/decks.js';
 import { shapeDist } from '../js/world-collide.js';
 import { landPrint } from './lib/world-print.js';
@@ -91,7 +99,7 @@ describe('the ground', () => {
   test('74,000-86,000 m² to walk, all of it in one piece: no corridor carved, nothing cut off but the tops of the stacks and the vault', () => {
     let land = 0;
     const cut = new Map();
-    const places = { gullStack: [160, -98, 8], lanternStack: [98, -176, 9], chimney1: [-152, -22, 8], chimney2: [-160, -8, 7], chimney3: [-145, -2, 7], vault: [141, -137, 17] };
+    const places = { gullStack: [160, -98, 8], lanternStack: [98, -176, 9], vault: [141, -137, 17] };   // (the Chimneys are solid, tops and all: S-084b)
     for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
       const x = i - half + 0.5, z = j - half + 0.5, h = W.hAt(x, z), c = j * size + i;
       if (h < -0.4) continue;
@@ -112,7 +120,7 @@ describe('the ground', () => {
   test('the spawns and each region\'s entry point can be reached; the vault only once its gate is open', () => {
     for (const id of ['jetty', 'tower', 'rootgate']) expect([id, reached(W.spawns[id].x, W.spawns[id].z)]).toEqual([id, true]);
     for (const [id, [x, z]] of Object.entries(LAGOON.entries)) expect([id, reached(x, z), region(x, z)]).toEqual([id, true, id]);
-    expect(Object.entries(W.spawns).map(([id, s]) => [id, s.x, s.z])).toEqual([['jetty', -8, 128], ['tower', 124, -104], ['rootgate', 52, -104], ['vault', 146, -134]]);
+    expect(Object.entries(W.spawns).map(([id, s]) => [id, s.x, s.z])).toEqual([['jetty', -8, 128], ['tower', 124, -104], ['rootgate', 52, -104], ['vault', 146, -134], ['library', -34, 99.5]]);
     expect(W.spawns.jetty.facing).toBeCloseTo(Math.PI, 9);
     for (const [id, deg] of [['tower', 225], ['rootgate', 157], ['vault', 200]]) expect(W.spawns[id].facing).toBeCloseTo(facingOf(deg), 9);
     for (const s of Object.values(W.spawns)) expect(W.walkable(s.x, s.z)).toBe(true);
@@ -135,14 +143,14 @@ describe('the ground', () => {
     for (const [x, z, id] of [[-8, 88, 'wickhaven'], [112, -112, 'towerhead'], [126, 30, 'coralsteps'], [-118, -52, 'embersands'], [-60, -140, 'towerhead']]) expect(region(x, z)).toBe(id);
     for (const [x, z] of [[-8, 160], [-30, 160], [14, 160], ...TOWN.heads]) expect(region(x, z)).toBe('wickhaven');
     // every deck of the town is in it
-    for (const b of W.bridges) if (b.deck.group !== 'vault') for (const t of [0, 0.5, 1]) expect([b.id, region(b.ax + (b.bx - b.ax) * t, b.az + (b.bz - b.az) * t)]).toEqual([b.id, 'wickhaven']);
+    for (const b of W.bridges) if (!['vault', 'tower'].includes(b.deck.group)) for (const t of [0, 0.5, 1]) expect([b.id, region(b.ax + (b.bx - b.ax) * t, b.az + (b.bz - b.az) * t)]).toEqual([b.id, 'wickhaven']);
   });
 
   test('the headland, the knoll, the saddle and the stacks', () => {
-    for (let a = 0; a < 360; a += 15) for (const r of [0, 2, 4, 6]) {   // the Tower's clear disc
+    for (let a = 0; a < 360; a += 15) for (const r of [0, 2, 4, 6]) {   // the Tower's level disc, and a way round its foot
       const [dx, dz] = ray(a, r);
       expect(W.hAt(126 + dx, -124 + dz)).toBeCloseTo(14, 1);
-      expect(reached(126 + dx, -124 + dz)).toBe(true);
+      if (r < 6 || (a > 210 && a < 330)) expect([a, r, r < 6 ? reached(126 + dx, -124 + dz) : false]).toEqual([a, r, false]); else expect([a, reached(126 + dx, -124 + dz)]).toEqual([a, true]);   // (its stair stands to the west)
     }
     expect(W.hAt(18, -28)).toBeGreaterThan(15.5);
     expect(W.hAt(18, -28)).toBeLessThan(19);
@@ -277,7 +285,7 @@ test('S-085: what hangs in the air: steam over each hot pool and off each Chimne
 });
 
 describe('Wickhaven', () => {
-  const deck = (id) => W.bridges.find((b) => b.id === id), town = W.bridges.filter((b) => b.deck.group !== 'vault');
+  const deck = (id) => W.bridges.find((b) => b.id === id), town = W.bridges.filter((b) => !['vault', 'tower'].includes(b.deck.group));
   test('the decks of the atlas at h 1.6, dry at any tide', () => {
     const S = deck('square');
     expect([S.len, S.w, (S.ax + S.bx) / 2, (S.az + S.bz) / 2]).toEqual([28, 20, -8, 88]);
@@ -295,11 +303,11 @@ describe('Wickhaven', () => {
   });
   test('on planks alone from the jetty to every house, the Long House, the bazaar pier and the three shores', () => {
     const seen = flood(W.walk, -8, 128, (x, z) => W.bridgeAt(x, z) !== null);
-    for (const [id, x, z] of TOWN.houses) expect([id, seen[cell(x, z)]]).toEqual([id, 1]);
-    for (const [x, z] of [[-34, 101], [-34, 115], [20, 111], [-8, 31], [-83, 92], [67, 88], [-8, 139]]) expect([x, z, seen[cell(x, z)]]).toEqual([x, z, 1]);
+    for (const [id, x, z, px, pz] of TOWN.houses) { const l = Math.hypot(px - x, pz - z), at = (d) => cell(x + ((px - x) * d) / l, z + ((pz - z) * d) / l); expect([id, seen[at(3.4)], W.walk[at(0)]]).toEqual([id, 1, 0]); }   // to its doorstep; the house itself is solid
+    for (const [x, z] of [[-34, 100.4], [-34, 116], [-40.4, 108], [-27.6, 108], [20, 111], [-8, 31], [-83, 92], [67, 88], [-8, 139]]) expect([x, z, seen[cell(x, z)]]).toEqual([x, z, 1]);
   });
   test('rope rails wherever a step off the edge leads into the lagoon, and none across a way on', () => {
-    const rails = W.colliders.filter((c) => c.kind === 'rail' && c.bridge.deck.group !== 'vault');
+    const rails = W.colliders.filter((c) => c.kind === 'rail' && !['vault', 'tower'].includes(c.bridge.deck.group));
     expect(rails.length).toBeGreaterThan(60);
     // no rail stands on the way: the centre lines of the boardwalks and planks are clear, body and all
     for (const b of town) if (b.w < 7) for (let t = 0; t <= b.len; t += 0.25) {
@@ -320,7 +328,8 @@ describe('Wickhaven', () => {
     // the boardwalks land level with the shore: no step to climb
     for (const [id, x, z] of [['north', -8, 29.4], ['west', -84.6, 92], ['east', 68.6, 88]]) expect([id, Math.abs(W.hAt(x, z) - DECK_H) < 0.15]).toEqual([id, true]);
     const bollard = W.colliders.filter((c) => c.kind === 'bollard');
-    expect(bollard.map((c) => [c.x, c.z])).toEqual([[R.bollard.x, R.bollard.z]]);
+    expect(bollard.map((c) => [c.x, c.z])).toEqual([[R.bollard.x, R.bollard.z], TOWN.mooring.bollard]);   // the Dandelion's, and the empty mooring on the bazaar pier
+    expect(onDeck(deck('pier'), ...TOWN.mooring.bollard, 0.3)).toBe(true);
     expect(onDeck(deck('jettyHead'), R.bollard.x, R.bollard.z, 0.3)).toBe(true);
   });
 });
@@ -353,11 +362,11 @@ describe('what grows and lies on it (S-084a)', () => {
   const TYPE = { palm: 'tree_palm', rock: 'rock', bush: 'bush', shrub: 'duskwick_coral_shrub', fan: 'duskwick_coral_small', driftwood: 'duskwick_driftwood', grass: 'grass', flowers: 'flowers', shell: 'shell' };
   const LINES = sightlines(), deckAt = (x, z, pad) => W.bridges.some((b) => distToSeg(x, z, b.ax, b.az, b.bx, b.bz) < b.w / 2 + pad);
 
-  test('fifteen instanced types, each with a model; the shipped ones keep their type and wear this land\'s colours', () => {
-    const types = [...new Set([...W.props, ...W.deco].map((p) => p.type))].sort();
+  test('fifteen types strewn over it, each with a model; the shipped ones keep their type and wear this land\'s colours', () => {
+    const types = [...new Set([...W.props, ...W.deco].map((p) => p.type))].filter((t) => !Object.hasOwn(BIG, t)).sort();
     expect(types).toEqual(['boulder', 'bush', 'duskwick_coconut_pile', 'duskwick_coral_shrub', 'duskwick_coral_small', 'duskwick_driftwood', 'duskwick_hot_pool_rim', 'duskwick_lamp_hook_post',
       'flowers', 'grass', 'kit_jetty_post', 'pot', 'rock', 'shell', 'tree_palm']);
-    expect(W.scatterTypes).toEqual(types);
+    expect(types.every((t) => W.scatterTypes.includes(t))).toBe(true);
     expect(W.palette.props).toBe('duskwick');
     for (const id in PALETTES) if (id !== 'duskwick') expect(PALETTES[id].props).toBeUndefined();   // no other land's rocks and palms change
     const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
@@ -493,7 +502,7 @@ describe('what grows and lies on it (S-084a)', () => {
         const t = s / L, x = l.x + (l.tx - l.x) * t, z = l.z + (l.tz - l.z) * t;
         if (W.ground(x, z) >= y + (l.top - y) * t) throw new Error(`${l.id}: the ground hides it at (${x.toFixed(1)}, ${z.toFixed(1)})`);
       }
-      const inWay = up.filter((p) => p.type !== 'kit_jetty_post' && distToSeg(p.x, p.z, l.x, l.z, l.tx, l.tz) < 3);
+      const inWay = up.filter((p) => p.type !== 'kit_jetty_post' && !ONCE.includes(p.type) && !(p.type === 'duskwick_chimney' && Math.hypot(p.x - l.tx, p.z - l.tz) < 25) && distToSeg(p.x, p.z, l.x, l.z, l.tx, l.tz) < 3);   // (a landmark may stand before its own top)
       expect([l.id, inWay.map((p) => p.type)]).toEqual([l.id, []]);
       for (const p of of('tree_palm')) expect([l.id, distToSeg(p.x, p.z, l.x, l.z, l.tx, l.tz) > 4.5]).toEqual([l.id, true]);   // nor does a crown reach in
       for (const d of W.deco) if (distToSeg(d.x, d.z, l.x, l.z, l.tx, l.tz) < 3) throw new Error(`${l.id}: ${d.type} in it`);
@@ -551,5 +560,227 @@ describe('what grows and lies on it (S-084a)', () => {
     for (const t of ['tree_palm', 'rock', ...Object.keys(SOLID)]) for (const p of of(t)) expect([t, W.colliders.some((c) => c.prop === p)]).toEqual([t, true]);
     for (const p of of('bush')) expect(p.cuttable).toBe(true);
     for (const t of ['duskwick_driftwood', 'duskwick_hot_pool_rim', 'rock']) { const low = W.colliders.filter((c) => c.kind === t && c.stand); expect([t, low.length > 0]).toEqual([t, true]); for (const c of low) expect(c.y1 - c.y0).toBeLessThanOrEqual(0.75 + 1e-9); }
+  });
+});
+
+describe('the landmarks (S-084b)', () => {
+  const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3, box = (g) => { g.computeBoundingBox(); return g.boundingBox; };
+  const of = (t) => W.props.filter((p) => p.type === t), deck = (id) => W.bridges.find((b) => b.id === id), H = Object.fromEntries(Object.keys(BIG).map((k) => [k, propModel(k, 'duskwick')]));
+
+  test('the models: their sizes and triangle budgets, each with an ink line', () => {
+    for (const [type, most] of [['duskwick_tower', 7000], ['duskwick_wick_mast', 1800], ['duskwick_chimney', 900], ['duskwick_old_fan', 2400], ['duskwick_stilt_house', 1600], ['duskwick_long_house', 3200]]) {
+      expect([type, tris(H[type].geo) <= most, tris(H[type].ol) > 100, PROP_KIND[type]]).toEqual([type, true, true, 'big']);
+      for (const k of ['position', 'normal', 'color', 'glow']) expect(H[type].geo.attributes[k].count).toBe(H[type].geo.attributes.position.count);
+      for (const v of H[type].geo.attributes.position.array) if (!Number.isFinite(v)) throw new Error(type + ': a corner is nowhere');
+    }
+    expect(tris(H.duskwick_tower.lod.geo)).toBeLessThanOrEqual(600);
+    expect(H.duskwick_tower.lod.band[1]).toBeGreaterThan(120);
+    expect(tris(mothLantern())).toBeLessThanOrEqual(60);
+    expect(tris(vaultDoor().geo)).toBeLessThanOrEqual(800);
+    const T = box(H.duskwick_tower.geo), P = box(H.duskwick_tower.lod.geo);
+    expect(T.max.y).toBeCloseTo(28, 0); expect(P.max.y).toBeCloseTo(T.max.y, 0);   // the proxy keeps the outline
+    for (const a of ['x', 'z']) for (const e of ['min', 'max']) expect(Math.abs(P[e][a] - T[e][a])).toBeLessThan(0.6);
+    expect([towerR(0), towerR(28)]).toEqual([4.5, 3]);
+    expect(box(H.duskwick_wick_mast.geo).max.y).toBeCloseTo(16, 0);
+    const C = box(H.duskwick_chimney.geo);
+    expect(C.max.y).toBeGreaterThan(18); expect(C.max.y).toBeLessThan(21);
+    const S = box(H.duskwick_stilt_house.geo), L = box(H.duskwick_long_house.geo), M = box(mothLantern());
+    expect(S.max.y).toBeCloseTo(6.5, 0); expect(S.max.x - S.min.x).toBeLessThan(7.4);
+    expect(L.max.y).toBeGreaterThan(8.6); expect(L.max.y).toBeLessThan(9.7);
+    expect([L.max.x - L.min.x, L.max.z - L.min.z].map((v) => Math.round(v))).toEqual([11, 15]);   // (10 × 14 m and its eaves)
+    expect(M.max.y - M.min.y).toBeGreaterThan(0.33); expect(M.max.y - M.min.y).toBeLessThan(0.45); expect(M.max.y).toBeLessThan(0.1);   // it hangs from its origin
+  });
+
+  test('twenty-two instanced types, the kit\'s with them, and four landmarks that stand but once; at most 24 a land', () => {
+    expect(W.scatterTypes).toEqual(['boulder', 'bush', 'duskwick_chimney', 'duskwick_coconut_pile', 'duskwick_coral_shrub', 'duskwick_coral_small', 'duskwick_driftwood', 'duskwick_hot_pool_rim', 'duskwick_lamp_hook_post', 'duskwick_moth_lantern',
+      'duskwick_stilt_house', 'flowers', 'grass', 'kit_beacon', 'kit_jetty_lamp', 'kit_jetty_post', 'kit_ruin_arch', 'kit_ruin_ring', 'pot', 'rock', 'shell', 'tree_palm']);
+    expect(W.scatterTypes).toHaveLength(22);
+    for (const t of ONCE) expect([t, of(t).length]).toEqual([t, 1]);
+    const drawn = new Set([...W.props, ...W.deco].map((p) => p.type).concat(W.ruins.map((r) => r.kind), 'kit_beacon', 'kit_jetty_lamp', 'duskwick_moth_lantern'));
+    expect([...drawn].sort()).toEqual([...W.scatterTypes, ...ONCE].sort());
+  });
+
+  test('where they stand: the Tower on its headland, the mast on the square, the Fan on the top terrace, a house on every deck with its door to its plank', () => {
+    expect(ONCE.map((t) => { const p = of(t)[0]; return [p.x, p.z, +p.y.toFixed(1)]; })).toEqual([[126, -124, 14], [-8, 86, 1.6], [136, 40, 12], [-34, 108, 1.6]]);
+    expect(of('duskwick_old_fan')[0].rot).toBeCloseTo(facingOf(135), 9);   // broadside to the south-east
+    expect(W.fan).toMatchObject({ x: 136, z: 40, rot: facingOf(135) });
+    expect(FAN_CARDS).toHaveLength(6);
+    const crown = Math.max(...FAN_CARDS.map(([, y, s]) => y + 0.81 * s)), side = Math.max(...FAN_CARDS.map(([x, , s, a]) => Math.abs(x) + 0.49 * s * Math.cos(a) + 0.4 * s * Math.abs(Math.sin(a))));
+    expect(crown).toBeGreaterThan(13); expect(crown).toBeLessThan(16); expect(side * 2).toBeGreaterThan(12); expect(side * 2).toBeLessThan(16);   // 15 m tall, 13 wide
+    const houses = of('duskwick_stilt_house');
+    expect(houses.map((p) => [p.x, p.z])).toEqual(TOWN.houses.map((h) => [h[1], h[2]]));
+    houses.forEach((p, i) => { const [, x, z, px, pz] = TOWN.houses[i], l = Math.hypot(px - x, pz - z); expect(p.y).toBe(DECK_H); expect((Math.sin(p.rot) * (px - x) + Math.cos(p.rot) * (pz - z)) / l).toBeCloseTo(1, 9); });
+    // Pip gets all the way round each of them on its deck
+    for (const p of [...houses, of('duskwick_long_house')[0]]) {
+      const D = deck(p.type === 'duskwick_long_house' ? 'longHouse' : TOWN.houses.find((h) => h[1] === p.x && h[2] === p.z)[0]), seen = flood(W.walk, ...(() => { const s = Math.sin(p.rot), c = Math.cos(p.rot), d = p.type === 'duskwick_long_house' ? 7.5 : 3.4; return [p.x + s * d, p.z + c * d]; })(), (x, z) => onDeck(D, x, z, 0.1));
+      const back = p.type === 'duskwick_long_house' ? 7.6 : 3.4;
+      expect([p.x, p.z, seen[cell(p.x - Math.sin(p.rot) * back, p.z - Math.cos(p.rot) * back)]]).toEqual([p.x, p.z, 1]);
+    }
+    // the Long House's round window looks to the Tower
+    const L = of('duskwick_long_house')[0], a = L.rot + LONG.window.turn, to = Math.atan2(126 - L.x, -124 - L.z);
+    expect(Math.cos(a - to)).toBeGreaterThan(0.99);
+    expect(W.landmarks.map((l) => [l.region, l.name])).toEqual([['towerhead', "The Lamplighters' Tower"], ['wickhaven', 'The Wick Mast'], ['embersands', 'The Three Chimneys'], ['coralsteps', 'The Old Fan']]);
+    // from the jetty, third person's camera behind him, the Tower's fog cap still holds: it is let go farther off, and before the far plane (300 m)
+    const T = W.landmarks[0], J = W.spawns.jetty, fade = PALETTES.duskwick.capFade;
+    expect(fade[0]).toBeGreaterThan(Math.hypot(T.x - J.x, T.z - J.z, T.y + T.height - 3) - 0.1); expect(fade[1]).toBeLessThan(300);
+    expect(T.fogCap).toBeLessThan(0.3);
+    for (const id in PALETTES) if (id !== 'duskwick') expect(PALETTES[id].capFade).toBeUndefined();
+  });
+
+  test('the Chimneys\' columns hide the ground\'s own stacks, all three, and no one climbs them', () => {
+    const G = H.duskwick_chimney.geo.attributes.position, up = [];   // the highest corner of the model by 0.7 m squares, at scale 1
+    for (let i = 0; i < G.count; i += 3) { const xs = [0, 1, 2].map((k) => G.getX(i + k)), zs = [0, 1, 2].map((k) => G.getZ(i + k)), y = Math.min(...[0, 1, 2].map((k) => G.getY(i + k))); up.push([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), y, xs, zs]); }
+    const inTri = (x, z, [xs, zs]) => { let s = 0; for (let k = 0; k < 3; k++) { const j = (k + 1) % 3, c = (xs[j] - xs[k]) * (z - zs[k]) - (zs[j] - zs[k]) * (x - xs[k]); if (Math.abs(c) < 1e-9) continue; if (s && Math.sign(c) !== s) return false; s = Math.sign(c); } return true; };
+    const topAt = (x, z) => up.reduce((m, t) => (x >= t[0] && x <= t[1] && z >= t[2] && z <= t[3] && t[4] > m && inTri(x, z, [t[5], t[6]]) ? t[4] : m), -9);
+    const all = of('duskwick_chimney');
+    expect(all).toHaveLength(3);
+    all.forEach((p, i) => {
+      const c = LAGOON.chimneys[i], cs = Math.cos(p.rot), sn = Math.sin(p.rot);
+      expect(CHIMNEY.h * p.s * p.stretch).toBeCloseTo(c.h, 9);
+      let bare = 0, n = 0;
+      for (let a = 0; a < 360; a += 12) for (let r = 2.8 * p.s; r < c.r + 0.8; r += 0.45) {
+        const [dx, dz] = ray(a, r), lx = (dx * cs - dz * sn) / p.s, lz = (dx * sn + dz * cs) / p.s;
+        n++; if (topAt(lx, lz) * p.s * p.stretch < W.hAt(c.x + dx, c.z + dz) - 0.35) bare++;
+      }
+      expect([c.x, bare / n < 0.03]).toEqual([c.x, true]);
+      for (let a = 0; a < 360; a += 15) { const [dx, dz] = ray(a, c.r); expect(W.walk[cell(c.x + dx, c.z + dz)]).toBe(0); }
+    });
+  });
+
+  test('the outer stair: six flights of 3 m on two lines, F4\'s top at h 26, the window ledge at h 32, and one way up through all of it', () => {
+    const F = [1, 2, 3, 4, 5, 6].map((k) => deck('towerF' + k)), L = [1, 2, 3, 4, 5].map((k) => deck('towerL' + k)), ledge = deck('towerLedge'), walk = deck('towerWalk'), sill = deck('towerSill');
+    expect(F.map((b) => [b.ax, b.az, b.bx, b.bz, b.h0, b.h1, b.w])).toEqual([0, 1, 2, 3, 4, 5].map((k) => { const x = k % 2 ? 118.6 : 120, up = k % 2 === 0; return [x, up ? -120.5 : -127.5, x, up ? -127.5 : -120.5, 14 + 3 * k, 17 + 3 * k, 1.2]; }));
+    expect(L.map((b) => [+b.len.toFixed(6), b.w, b.h0, b.h1])).toEqual([17, 20, 23, 26, 29].map((h) => [2.6, 1.6, h, h]));
+    expect([walk.h0, walk.w, ledge.h0, ledge.h1, ledge.w, +ledge.len.toFixed(6), sill.h0]).toEqual([32, 1.2, 32, 32, 3, 2.4, 32]);
+    // the ledge: 6.2 m from the Tower's middle on bearing 225
+    const [dx, dz] = ray(225, 6.2);
+    expect([(ledge.ax + ledge.bx) / 2, (ledge.az + ledge.bz) / 2].map((v) => +v.toFixed(3))).toEqual([126 + dx, -124 + dz].map((v) => +v.toFixed(3)));
+    expect([W.sites.towerF4, W.sites.towerLedge].map((s) => [+s.x.toFixed(1), +s.z.toFixed(1), s.y])).toEqual([[118.6, -120.5, 26], [121.6, -119.6, 32]]);
+    // F1's foot is 1.8 m from the door
+    const door = W.interact.find((i) => i.kind === 'door');
+    expect(Math.hypot(door.x - F[0].ax, door.z - F[0].az)).toBeCloseTo(1.8, 1);
+    // each deck joins the next at one height, and nothing else at that height: a walker's line through all of them never leaves the planks
+    const way = [[120, -120.4], [120, -128.3], [118.6, -128.3], [118.6, -119.7], [120, -119.7], [120, -128.3], [118.6, -128.3], [118.6, -119.7], [120, -119.7], [120, -128.3], [118.6, -128.3], [118.6, -119.9], [120.6, -119.9], [121.6, -119.6], [122.9, -120.9]];
+    let y = 14, x = way[0][0], z = way[0][1];
+    for (const [tx, tz] of way.slice(1)) for (let n = Math.ceil(Math.hypot(tx - x, tz - z) / 0.05), i = 1, sx = x, sz = z; i <= n; i++) {
+      x = sx + ((tx - sx) * i) / n; z = sz + ((tz - sz) * i) / n;
+      const o = {}, g = W.groundFor(x, z, y, true, o);
+      if (Math.abs(g - y) > 0.12) throw new Error(`a step of ${(g - y).toFixed(2)} m at (${x.toFixed(2)}, ${z.toFixed(2)}, h ${y.toFixed(1)})`);
+      if (g > 14.05) expect([+x.toFixed(2), +z.toFixed(2), o.on]).toEqual([+x.toFixed(2), +z.toFixed(2), 'deck']);
+      // no rail, post or wall stands on the line at his height
+      for (const c of W.nearColliders(x, z, 1, [])) if (!(g >= c.y1 - 0.05 || g + 1 <= c.y0) && shapeDist(c, x, z) < 0.35) throw new Error(`${c.kind} on the way at (${x.toFixed(2)}, ${z.toFixed(2)}, h ${g.toFixed(1)})`);
+      y = g;
+    }
+    expect(y).toBe(32);
+    expect(towerDecks()).toHaveLength(F.length + L.length + 3);
+  });
+
+  test('high decks: only feet at their own height know them; the ground beneath is ground, and closed where there is no room for a head', () => {
+    expect(W.highDecks.map((b) => b.id)).toEqual(W.bridges.filter((b) => b.deck.group === 'tower').map((b) => b.id));
+    // over one spot of line A: F1 (h 15.5), F3 (21.5), F5 (27.5)
+    expect([14, 15.4, 18, 21.3, 26, 40].map((y) => +W.groundFor(120, -124, y).toFixed(2))).toEqual([14, 15.5, 15.5, 21.5, 21.5, 27.5]);
+    expect([W.bridgeAt(120, -124), +W.ground(120, -124).toFixed(1), W.surfaceAt(120, -124) === 'wood', W.surfaceAt(120, -124, 21.5)]).toEqual([null, 14, false, 'wood']);
+    // under F1 one stands only where it is HIGH_ROOM over the ground; on it anywhere
+    for (let z = -120.75; z > -127.4; z -= 0.5) { const top = 14 + (3 * (-120.5 - z)) / 7; expect([z, W.walkable(120, z)]).toEqual([z, top - W.hAt(120, z) >= HIGH_ROOM]); expect(W.walkable(120, z, top)).toBe(true); }
+    expect(W.walkF(120, -121.5)).toBeLessThan(0);
+    expect([W.walkable(118.6, -124), W.walkable(121.6, -119.6)]).toEqual([true, true]);   // under F2, under the ledge
+    expect(reached(121.5, -118.5)).toBe(true);   // the door, though the ledge's rails hang over it
+    // the grid says the same as the question
+    for (let j = -132; j < -116; j++) for (let i = 114; i < 134; i++) if (W.walk[cell(i, j)]) expect([i, j, W.walkable(i + 0.5, j + 0.5)]).toEqual([i, j, true]);
+    // a camera's arm stops at the planks from below, and at the floor from above
+    const probe = (a, b) => { const o = { colliders: false }; const k = W.probeSegment(120, a, -124, 120, b, -124, 0.1, o); return [+(a + (b - a) * k).toFixed(1), o.kind]; };
+    expect(probe(16.6, 24)).toEqual([21.1, 'deck']);
+    expect(probe(20, 14)).toEqual([15.8, 'deck']);
+    // home, the garden isle and the sandbox have none: every question about them is the shipped one
+    for (const id of ['cloudbell', 'sandbox']) expect(generateRealm(id).highDecks).toBeUndefined();
+  });
+
+  test('the Tower\'s wall narrows with it, storey by storey, and its posts stand clear of the stair', () => {
+    const wall = W.colliders.filter((c) => c.kind === 'tower' && c.x === 126 && c.z === -124).sort((a, b) => a.y0 - b.y0);
+    expect(wall).toHaveLength(4);
+    wall.forEach((c, i) => { expect(c.level).toBe(true); expect(c.r).toBeGreaterThanOrEqual(towerR(Math.max(0, c.y0 - 14))); expect(c.r).toBeLessThan(towerR(Math.max(0, c.y0 - 14)) + 0.5); if (i) expect(c.y0).toBe(wall[i - 1].y1); });
+    expect(wall[3].y1).toBe(42);
+    for (const [x, z, top] of TOWER_POSTS) for (const b of W.highDecks) {   // no post goes up through a deck
+      const px = 126 + x, pz = -124 + z;
+      if (14 + top > b.h0 + 0.1 && onDeck(b, px, pz, 0.02)) throw new Error(`a post through ${b.id} at (${px}, ${pz})`);
+    }
+    const [bx, bz] = around(TOWER.porch.r);
+    expect(W.colliders.some((c) => c.kind === 'tower' && c.shape === 'obb' && shapeDist(c, 126 + bx, -124 + bz) < 0.02 && shapeDist(c, 126 + bx, -124 + bz) > -0.02)).toBe(true);
+  });
+
+  test('the locked door, its line, and the two ways in that wait for the realms behind them', () => {
+    const door = W.interact.filter((i) => i.kind === 'door');
+    expect(door).toHaveLength(1);
+    expect(door[0]).toMatchObject({ x: 121, z: -119, y: 14, name: 'Tower Door', say: 'cc.tower.door' });
+    expect(text('cc.tower.door')).toBe('Locked. From the inside. Something in there is ticking.');
+    expect(W.portals.map((p) => [p.id, p.x, p.z, p.to.realm, p.needs, p.back, p.verb + ' · ' + p.name])).toEqual([
+      ['duskwick:tower', 121, -119, 'lamplighters_tower', 'flag:towerOpen', 'tower', "Enter · The Lamplighters' Tower"], ['duskwick:library', -34, 101, 'wick_library', 'flag:ch8', 'library', "Enter · Granny Wick's Library"]]);
+    const S = { flags: { towerOpen: true, ch8: true } };
+    for (const p of W.portals) { expect([p.id, REALMS[p.to.realm] === undefined, portalState(p, S)]).toEqual([p.id, true, 'hidden']); expect(W.spawns[p.back]).toBeDefined(); expect(reached(W.spawns[p.back].x, W.spawns[p.back].z)).toBe(true); }
+    expect(W.portals[0].facing).toBeCloseTo(facingOf(225), 9);
+  });
+
+  test('the lanterns: eight strings from the mast\'s top to the square\'s rail, one every 8 m along each walk, one by each door; one in three burns while the Tower is dark', () => {
+    const S = W.lampStrings, M = TOWN.mast, square = deck('square'), strings = S.cords.slice(0, 8), n = S.lamps.length;
+    for (const c of strings) {
+      expect(Math.hypot(c.a[0] - M.x, c.a[2] - M.z)).toBeCloseTo(MAST.tie.r, 6);
+      expect(c.a[1]).toBeCloseTo(DECK_H + MAST.tie.y, 6);
+      expect(Math.min(...square.deck.rails.map((r) => distToSeg(c.b[0], c.b[2], r.ax, r.az, r.bx, r.bz)))).toBeLessThan(0.02);   // tied to a rail post
+    }
+    expect(new Set(strings.map((c) => c.b.join())).size).toBe(8);
+    const on = (id) => S.poles.filter((p) => onDeck(deck(id), p.x, p.z));
+    for (const id of Object.keys(TOWN.walks)) {
+      const P = on(id), b = deck(id);
+      expect([id, Math.abs(P.length - b.len / 8) <= 1]).toEqual([id, true]);
+      for (let i = 1; i < P.length; i++) { const along = (p) => (p.x - b.ax) * b.dx + (p.z - b.az) * b.dz, d = along(P[i]) - along(P[i - 1]); expect(d).toBeGreaterThan(4.9); expect(d).toBeLessThan(11.1); }
+      for (const p of P) { expect(b.deck.rails.some((r) => distToSeg(p.x, p.z, r.ax, r.az, r.bx, r.bz) < 0.05)).toBe(true); const [x, y, z] = poleTip(p); expect(onDeck(b, x, z, 0.5)).toBe(true); expect(y - DECK_H).toBeGreaterThan(2.2); }   // on the rail line; its lantern over the planks, over his head
+    }
+    expect(n).toBe(S.poles.length + 8 + LONG.lamps.length + 1 + strings.reduce((k, c, i) => k + lampsOn(c, 1.9, i).length, 0));
+    const lit = S.lamps.filter((l) => l.dim).length;
+    expect(DIM).toBe(3);
+    expect(lit / n).toBeGreaterThan(0.26); expect(lit / n).toBeLessThan(0.4);
+    strings.forEach((c, i) => { const row = lampsOn(c, 1.9, i); for (let k = 0; k + 2 < row.length; k += 3) expect(row.slice(k, k + 3).filter((l) => l.dim)).toHaveLength(1); });   // one of each three neighbours
+    const top = S.lamps[n - 1];
+    expect([top.s, top.dim, top.order]).toEqual([3, false, 0]);   // the great one: dark until the beacon, then the first of all
+    for (const l of S.lamps) { expect(l.order).toBeGreaterThanOrEqual(0); expect(l.order).toBeLessThanOrEqual(0.9); expect(W.ground(l.x, l.z)).toBeLessThan(l.y - 0.3 * l.s); }
+    expect(onCord(strings[0], 0.5)[1]).toBeCloseTo((strings[0].a[1] + strings[0].b[1]) / 2 - strings[0].sag, 9);
+    // the same every time, whatever draws from the land's streams
+    expect(JSON.stringify(generateRealm('duskwick').lampStrings)).toBe(JSON.stringify(S));
+  });
+
+  test('roofs and ruins: rock over the Tube and the Cupboard high enough to walk under, the ring, the arch, the lamps and the Vault door', () => {
+    const T = LAGOON.tube, C = W.sites.coralCupboard;
+    expect(W.rockRoofs).toHaveLength(2);
+    expect([W.rockRoofs[0].bx, W.rockRoofs[0].bz, W.rockRoofs[0].half, W.rockRoofs[0].room]).toEqual([T.bx, T.bz, T.lane / 2, T.room]);
+    expect(W.rockRoofs[0].under - 1.2).toBeGreaterThan(3.2);
+    expect(W.rockRoofs[1].under - C.y).toBeGreaterThan(2.2);
+    for (const c of W.colliders.filter((q) => q.kind === 'roof')) { expect(c.level).toBe(true); expect(c.y0 - W.hAt(c.x, c.z)).toBeGreaterThan(HIGH_ROOM); }   // nothing under them is closed
+    for (const [x, z] of [[T.x, T.z], [T.bx, T.bz], [C.x, C.z]]) expect([x, z, reached(x, z)]).toEqual([x, z, true]);
+    expect(W.ruins.map((r) => [r.id, r.kind, r.x, r.z])).toEqual([['duskwick:knoll-ring', 'kit_ruin_ring', 20, -32], ['duskwick:saddle-arch', 'kit_ruin_arch', 84, -86]]);
+    for (const a of [0, 60, 120, 180, 240, 300]) { const [dx, dz] = ray(a, 1.7); expect(Math.abs(W.hAt(20 + dx, -32 + dz) - W.ruins[0].y)).toBeLessThan(0.12); }   // the ring lies level
+    expect(W.beacons.map((b) => [b.id, b.kind, b.s, b.lit ?? false])).toEqual([['duskwick:beacon', 'beacon', 2.4, false], ['duskwick:jetty-lamp', 'lamp', 1, 'night']]);
+    expect(W.beacons[0].y).toBeCloseTo(14 + TOWER.room, 9);
+    expect(onDeck(deck('square'), W.beacons[1].x, W.beacons[1].z, 0.3) && !onDeck(deck('jetty'), W.beacons[1].x, W.beacons[1].z, -0.5)).toBe(true);   // at the square's end of the jetty, not on the way
+    const V = W.vaultDoor;
+    expect(Math.hypot(V.x - 146, V.z + 140)).toBeLessThan(12);
+    expect(W.hAt(V.x, V.z + 1.6)).toBeGreaterThan(V.y + 6);   // rock behind it, the ledge before it
+    expect(W.hAt(V.x, V.z - 1)).toBeCloseTo(1.2, 1);
+    expect(VAULT_DOOR.lamps).toBe(100);
+    // none of these solids shuts Pip out: with all that stands there after the world is made, the ruins and the lamp too
+    const w = generateRealm('duskwick'); attachPost(w);
+    const again = w.bfs(w.buildWalk());
+    let lost = 0; for (let i = 0; i < again.length; i++) if (W.reach[i] && !again[i] && w.walk[i]) lost++;
+    expect(lost).toBe(0);
+  });
+
+  test('its painted models take a code model\'s place by slot name (assets/manifest.js: prop_duskwick_tower …)', () => {
+    const geo = new THREE.BoxGeometry(1, 1, 1), n = geo.attributes.position.count;
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); geo.setAttribute('_glow', new THREE.BufferAttribute(new Float32Array(n), 1)); geo.setAttribute('_ink', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1));
+    const mesh = new THREE.Mesh(geo); mesh.name = 'prop_duskwick_wick_mast';
+    try {
+      installLandModels({ prop_duskwick_wick_mast: { scene: new THREE.Group().add(mesh) } }, 'duskwick');
+      expect(tris(propModel('duskwick_wick_mast', 'duskwick').geo)).toBe(12);
+    } finally { installPropModels({}); }
+    expect(tris(propModel('duskwick_wick_mast', 'duskwick').geo)).toBeGreaterThan(1000);
   });
 });
