@@ -1622,3 +1622,8 @@ CANON left these open; this file decides them. Writers of the other bible files 
 47. **The window paintings** (2026-12-22, S-056b) are cropped to just inside their painted rim, so a little of it lines the 3D root ring;
     the window is a disc, so nothing is masked in the file. They load after the title like the other deferred art. The
     cottages keep the drawn sky.
+49. **The five benches as built** (2026-12-23, S-082a). They keep their systems ids `b1`-`b5` (`bench:home:b1`…; the `home:bench-1` names of
+    the table are the same benches). Besides `near()` and `ok()`, a bench wants level ground (0.18 m under it), a metre free at both ends
+    and an open 2.6 m ahead, where Pip stands up. Shellby's Bench stands on his side of the z = 9 line, as "beside
+    Shellby's spot by the altar" says. On 7151: b1 (-7.1, 6.7), b2 (3.7, -65.0), b3 (63.1, 4.8), b4 (-15.7, 120.6), b5 (-101.5, 0.5). The pass is row 9 but runs after row 11, which shipped first and must not move. Until Nell's Jetty is placed, b4
+    uses the jetty's anchor (-14, 126); its deck runs due south, so the view stays right.

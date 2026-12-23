@@ -85,6 +85,7 @@ Every on-screen text shows the keys of the device you used last.
 | First ↔ third person | V | RB | View |
 | Shoulder swap · camera distance (third person) | X · mouse wheel | D-pad ← → | — |
 | Map | M / Tab | Back | Map |
+| The map card's tabs (§10) | Q World, E back, R / V | LB / RB | tap |
 | Tool | T | D-pad ↑ | Tool (once a tool is equipped) |
 | Hoot's Field Notes (§9.1) | L | Back, then RB (the map card's Field Notes tab) | Notes |
 | Pause | Esc / P | Start | Pause |
@@ -258,6 +259,9 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   note. Then it is gone, or for the bottle, left opened. It works before and after the bloom. Digby's hint, once the first
   Starseed is home: "Every tall thing on this isle keeps something tucked round its back. Digby's dug near all of them."
   With all four found he thanks Pip instead. The tracker's Secrets chip counts them.
+  Every other land hides four of its own (S-082b; none is placed yet, only a practice one in the test realm): the same prompt, two lines,
+  25 gems once and the same note, whose count grows with the lands Pip can go to. Theirs also shimmer, two soft notes, when Pip comes
+  within the twinkle's 6 m.
 - **Shop (Miso)**: Potion 25 gems (carry 3), Heart Container 120 (once), Shiny Sword 150 (once: double damage, longer
   reach, sparkly). In first person the purchase is held up in Pip's paws. Once the heart and the sword are both sold,
   Miso's keepsakes give spare gems a use: a guardian plushie (Grumble Shroom, Captain Pinch, Frostbun; `PLUSHIES` in
@@ -340,8 +344,8 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
     wooden-sword swings poof it. It chimes and brightens for 0.65 s before it bumps, lit or not. As it poofs its wick
     lights gold and floats up: it was only looking for a light. It is made of the dark and afraid of it; nothing the
     player reads calls it a ghost. Its Bestiary page appears once Wenna is awake, or once Pip has seen one.
-- **Lore**: The Myth (each of Elder Shellby's instalments once he has told it), Keepsakes (the four landmark keepsakes:
-  a found one shows its lines word for word in the letter frame with its landmark; an unfound one only "Keepsake n ·
+- **Lore**: The Myth (each of Elder Shellby's instalments once he has told it), Keepsakes (the four landmark keepsakes,
+  then those of each land Pip has been to: a found one shows its lines word for word in the letter frame with its landmark or land; an unfound one only "Keepsake n ·
   ???") and Scenes (every scene seen, today the three handovers). **Watch again** replays a scene: the journal closes,
   the scene plays changing nothing in the save, and the journal reopens on its row. While the world behind the journal
   is not calm (a fight, enemies near) the button is disabled with "Not right now. Somewhere quieter?".
@@ -438,6 +442,11 @@ generated icons that each have a drawn fallback.
   Settings (tabs View, Controls, Sound, Comfort, built from the settings list; the device in use first); a controls
   reference per device; a parchment map where a click or tap drops a marker the compass follows; the shop over a dimmed
   backdrop. Everything works with mouse, keyboard, gamepad and touch.
+- **The map card's tabs** (S-080). Until Nell's Jetty is built it is one map beside the Field Notes. From then on it has
+  **World**, **This land** and Field Notes. World is a sketch of home and Duskwick ("Nell knows the way to Duskwick.") until Pip has the
+  Lamplighter's Chart, then a painted sea chart: a small round picture for each land he has heard of, a ring that fills with what he
+  has found there, and a fog bank over every land nobody can sail to yet ("Nell won't risk the fog yet."). On This land, the
+  benches he has found show as little benches; choosing one offers **Travel**.
 - **Completion tracker** (pause menu under the seed row, map card under the legend): a row of chips, each an icon and
   found / total, for chests opened, heart containers (the heart chests plus Miso's shop heart), guardians beaten, regions
   visited, Starseeds home, errands done (an errand counts once, not its shells), Miso's guardian plushies bought,
@@ -510,6 +519,31 @@ cliffs banded in gold with hanging vines; palm sprouts, beach grass and coral fl
 Chimneys. At night cream moths flutter over the planks and rings of teal light drift on the lagoon. A light tune in B flat plays, and
 something is missing from it: until the Tower's lamp burns again (chapter 12) it has no marimba, and fewer moths rustle in the town. The
 map card shows a painted map that lies true to the land. The Tower, the houses, the palms and the people come with later steps.
+
+**Lamplighter benches** (S-080, S-082a). Five old limestone benches stand on the island, with moth-wing armrests and a gold spiral
+pierced through the back: Shellby's Bench on the plaza, facing the Great Tree, and one each in the Woods (by Hoot, over the
+path), the Peaks (over the river), on the Shores (over the sea) and in the Meadow (before the windmill). `Sit · Bench`: Pip climbs up, his
+hearts fill (the potions stay as they are) and the game saves. The first time "✿ Bench found" and a soft chime, and the spiral fills
+with light from its middle out; a found bench glows from then on. From the seat, or from the map
+anywhere outdoors in the same land, he can go to any bench he has found there, and to the Great Tree (another land: its jetty):
+one second of drifting leaves. Not while something is chasing him, not from indoors, not mid-hop. On the other lands the last bench
+he sat on is also where he wakes up when he gets dizzy; at home that is always the Great Tree.
+
+**Lamplighter beacons** (S-082a; built, only in the test realm until the isles have them). An eight-sided brass cage with round smoky
+panes, a pointed cap and a little spiral on it, on a stone plinth. Kindled, its panes light one after the other, then a warm glow
+opens round it and slowly breathes. A jetty has a small one on a post, which comes on at dusk.
+
+**What else the Lamplighters left** (S-082b; built, only in the test realm until the isles have them). All of it in the same pale stone,
+with the gold spiral that means "this leads somewhere" on everything that does:
+- **Ruins**: fluted pillars snapped at three heights, half an arch, a waist-high lamp-stand with an empty hook, and a ring of leaning
+  kerb stones round a cracked slab, which Pip can walk over. Some can be looked at: a **curio** says `Look` or `Read` and what it is, gives a
+  line or two and nothing else, as often as he likes.
+- **A log niche**: a small stone arch in a wall with a candle stub and a rolled page. Its spiral glows faintly until the page is read.
+- **A Hollow's door**: a round stone door with the spiral across all of it and a brass moth for a knocker. The little lamp over it burns once
+  the Hollow behind it is done.
+- **A root-gate**: one of Wenna's great roots, twelve metres long, breaks out of the ground in an arch Pip can walk under and points the way
+  home. In the knot at its far end is a bark door, packed shut with earth. Open, amber light shows in its seams and along the root.
+- **A star door**: dark blue stone with a moon and seven stars, dull by day ("The stars on it are asleep.") and twinkling at night. Shut for now.
 
 ## 12. Atmosphere and sound
 

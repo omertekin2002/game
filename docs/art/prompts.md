@@ -48,6 +48,11 @@ art-audio.md §1.1, copied exactly; the kind suffix follows it, then the subject
 | <a id="duskwick_fan_card"></a>`duskwick_fan_card` | S-085 | GPT Sol (Codex `image_gen.imagegen`), 1254 × 1254 PNG | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects.<br><br>a single huge pink sea-fan coral seen face-on, delicate branching lattice of fronds, pale tips, painterly, transparent background. Palette: #ff8f7a #ffd0c0 #c8604f #efe3c8.<br><br>1024 × 1024 PNG. A single broad sea-fan lattice in one plane, viewed exactly face-on, on a short thick stalk. Organic branched fan silhouette, broad and airy, with pale rounded tips and clear transparent openings between the branches. Use true transparent alpha for the backdrop and openings in place of the white card convention. No water, seabed, terrace or cast shadow.<br><br>Important framing: the coral extends across only the central 72% of the square in width and height, with visibly clear 14% margins on all four sides. Delicate branching with thin secondary fronds finer than the main branches. Use the pure opaque white background convention for this generation, including every hole in the lattice. Background will be keyed downstream. | [the land cards command below](#land-cards-command): the holes of the lattice keyed too, webp q 62, alpha q 30: 127.2 KB | 2026-12-23 |
 | <a id="load_duskwick"></a>`load_duskwick` (+ `lo`) | S-085 | GPT Sol (Codex `image_gen.imagegen`), 1659 × 948 PNG | Preamble<br><br>A wide painted landscape vista, cinematic composition with a clear focal landmark on a third line, soft depth haze, room at the bottom fifth for a line of text (keep it calm and empty).<br><br>Dusk over a small warm palm island: wooden stilt houses with round lit windows over a calm lagoon, strings of little lanterns, black-and-gold sand, coral shrubs, and on a headland a tall pale stone lamp tower with a dark lamp at its top. Palette: #2b2238 #f2b45a #ff8f7a #3fa79a.<br><br>1792 × 1024 PNG. The scene is seen from near the water at a small adventurer's eye level. A calm blue-lilac dusk and companionable amber pools of light. Keep the distinct silhouette of the tall warm stone tower and its unlit top clear against the sky. | [the loading card and map command below](#land-card-map-command): cropped to 16:9 from the bottom, Lanczos to 1600 × 900, webp q 80: 151.9 KB; the `lo` 960 × 540: 66.4 KB | 2026-12-23 |
 | <a id="map_duskwick"></a>`map_duskwick` | S-085 | GPT Sol (Codex `image_gen.imagegen`), 1254 × 1254 PNG | Preamble<br><br>A hand-painted storybook map of one island seen from directly above, parchment-coloured sea around it, soft painted terrain colours, small painted icons of landmarks only, no lettering, no compass rose, no grid.<br><br>A ring-shaped palm island with a lagoon opening to the south, stilt houses on the lagoon, a headland tower in the north-east, black sand beaches. Palette: #2b2238 #f2b45a #ff8f7a #3fa79a.<br><br>1024 × 1024 PNG. North is up. Show one continuous horseshoe-shaped island open at the bottom, with stilt houses near the southern lagoon entrance. The north-east headland carries one pale tower. Small cues for western chimneys and an eastern coral fan. Leave space around the entire shoreline. Include no labels, route lines, map pins, border or compass. Use a strict overhead orthographic plan like a cartographic terrain painting. Draw a flat coast outline, thin sand bands and flat shapes of tree crowns viewed straight down. Show only roofs of the stilt houses and only a circular roof and base for the tower. No front walls, vertical heights, horizon, reflections, tilted objects or three-quarter perspective. Keep landmark icons small. | the painting is a free picture of the isle, so its pieces are laid out on the real one: `bun tools/maps/geometry.mjs duskwick work/duskwick.json` → `python3 -I tools/maps/duskwick.py raw/map_duskwick.png work/duskwick.json map_out.png` → [the command below](#land-card-map-command), webp q 82: 100.3 KB. Run all three again when the ground, a path or a deck moves (`tests/assets.test.js` compares the map with the land) | 2026-12-23 |
+| <a id="ui_chart_world"></a>`ui_chart_world` | S-080 | GPT Sol (Codex `image_gen.imagegen`), 1659 × 948 PNG (its size; 1792 × 1024 was asked) | Preamble<br><br>A hand-painted storybook map of one island seen from directly above, parchment-coloured sea around it, soft painted terrain colours, small painted icons of landmarks only, no lettering, no compass rose, no grid.<br><br>An old hand-painted sea chart on parchment, a small island with a great tree in the middle, little painted islands around it on a turquoise sea (a palm isle with a stone tower to the south-south-east, a pine isle to the north-north-west, a rocky isle with a sea arch to the east-south-east, a hill isle with three windmills to the west-south-west, a volcano shaped like a teakettle to the east-north-east, a pale desert isle to the south-south-west), shallow glassy reefs to the south, a floating sky isle drawn in the north-east corner, a compass rose made of a spiral, no text.<br><br>1792 × 1024 PNG. Specific world chart exception to the single-island convention: show the islands at these normalized canvas centres measured from the upper-left corner: Great Tree (50%,52%); palm tower (56.6%,82%); pine (43.1%,17%); sea arch (78.1%,64%); three mills (20.6%,65%); reef (50%,90%); kettle (84.4%,36%); desert (35%,93%); sky isle (73.8%,12%). Keep the individual islands small and clearly separated with open water. One small decorative spiral in the far upper-left. Palette: #efe3c8 #3fa79a #6f8f3a #c98b4b. | Lanczos to 1600 × 1000 (from 1.75 : 1 to 1.6 : 1: 9 % taller, which the isles do not show), webp at the highest quality ≤ 141 KB (q 64), so that the whole step adds ≤ 350 KB to core. The node table of js/chart.js laid over it: every node lands on its painted isle, the four near ones within 60 units ([command](#ui_chart_world-command)) | 2026-12-23 |
+| <a id="icons_lands"></a>`icons_lands` | S-080 | GPT Sol (Codex `image_gen.imagegen`), 2172 × 724 PNG (its size; 2048 × 1024 was asked) | Preamble<br><br>A grid sheet of 16 separate small game icons, each centred in its own equal cell with wide white gaps between cells, same scale and lighting, plain pure white background.<br><br>One painted roundel per land. Row 1, from left to right: the Great Tree; the Tower; the Whistling Pine; the Great Arch; three mills on a hill; the Taproot; the bell spire in shallows; the kettle-shaped volcano. Row 2, from left to right: the Academy bell tower in dunes; the Spiral Arch on a floating isle; a ladder of lights; lanterns in a canopy; the Tree in sepia; the Moon Tree; the Tree under a new star; a sketched pine.<br><br>Canvas 2048 × 1024 PNG. Exactly eight columns and two rows, 16 equal circular silhouettes. White exterior and white gutters, no outer frame, labels or grid lines. Each circle fits entirely inside its cell. Respect the listed order. Use the attached world chart for the look of its shared landmarks only. | The roundels nearly touch, so no slicing: each one's circle is measured on the white key (its middle column and row), cut 4 px inside its edge with a smooth round alpha, scaled to 120 px → `python3 -I tools/pack_atlas.py assets/ui/icons_lands.webp assets/ui/icons_lands.json 128 128 8 home=… margins=…`, then the same cells again at the highest webp quality ≤ 80 KB (q 84) ([command](#icons_lands-command)) | 2026-12-23 |
+| <a id="icons_hud"></a>`icons_hud` | S-080 | GPT Sol (Codex `image_gen.imagegen`), 1774 × 887 PNG (its size; 2048 × 1024 was asked) | Preamble<br><br>A grid sheet of 16 separate small game icons, each centred in its own equal cell with wide white gaps between cells, same scale and lighting, plain pure white background.<br><br>Row 1 in order: three curved sound lines around a bell; a soft "z" cloud; marker_bench; a round root door; a flame on a pillar; a keystone; an arched door; a little boat. Row 2 in order: marker_hollow; a glowing knot; a door with a star; a gold leaf; the Dandelion from above; a cream ring frame for the HUD tool slot; a padlock with a leaf; a puff of grey-lilac fog for unbuilt isles on the chart.<br><br>Wide 2048 × 1024 PNG, exactly 8 columns × 2 rows. Use a tiny stone bench for marker_bench and a spiral carved round hillside door for marker_hollow. Keep every icon inside the middle 70% of its cell so nothing touches a neighbour or edge. The little jetty boat is a side-view wooden boat. The Dandelion is an overhead cream hull with a leaf-green stripe and yellow sail. Evoke the z-shaped sleep cloud through its soft zigzag silhouette with no printed glyph or lettering. No grid, panels, shadows or tint in the white gaps. | The background-only white key (as row 4 of `icons_items`), plus the holes in the bell, the bench, the knot (four), the ring and the lock → each icon cut by its own box (`tools/slice_sheet.py` merges neighbours here, or splits the bell's sound lines off), scaled to 120 px on its longer side → `tools/pack_atlas.py … 128 128 8 chime=… fog=…`, then the same cells at the highest webp quality ≤ 70 KB (q 77) ([command](#icons_lands-command)) | 2026-12-23 |
+| <a id="kit_spiral"></a>`kit_spiral` | S-082a | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG | Preamble<br><br>A single flat motif painted as if inlaid in stone, centred, symmetric where possible, on a plain pure white background, no perspective.<br><br>A single hand-carved spiral glyph, two and a half turns, ending in a short outward tick, chiselled into pale stone with soft golden light in the groove, centred. Palette: #c9a24a #d9cdb4 #ffd27a.<br><br>1024 × 1024 PNG. Clockwise from the centre. Only the gold inlaid groove and a narrow pale bevel on pure white, no stone plaque or backing shape. Keep generous blank margins. A single continuous open curve with consistent stroke width and a short final outward tick. | [the commands below](#kit_spiral-command): cropped so that the round hole of the bench's back lies in the middle, mirrored (it was painted turning anticlockwise from its centre; the Lamplighters' turns clockwise), white-keyed by the smallest channel (the groove's highlights are pale but never blue), 256² webp q 70: 11 KB, `kit_spiral_lo` 128²: 8 KB | 2026-12-23 |
+| <a id="fx_beacon_glow"></a>`fx_beacon_glow` | S-082a | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG, painted on black | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects.<br><br>A soft round warm-gold lamp glow, bright creamy centre fading to transparent edges, gentle painterly bloom, no hard rim. Palette: #ffd27a #fff1c4.<br><br>1024 × 1024 PNG. A radial additive glow sprite with a genuinely transparent backdrop, replacing the opaque white requirement. Start with a broad soft creamy centre, warm honey gold around it, alpha falling continuously to zero well before all four edges. No ring, stars, sparkles, outline, card, or visible object.<br><br>For this attempt use pure opaque #000000 as the additive neutral backdrop, with the light softly dimming to exact black and remaining exact black over an outer margin of 20% on all sides. The black is only the additive neutral background, never a shadow or an outline. Use RGB intensity falloff, no visible rim, no texture in the neutral background. | [the commands below](#kit_spiral-command): no white key: the brightness is the alpha, faded to nothing at the edge, the colour un-premultiplied; 256² webp q 80: 10 KB | 2026-12-23 |
 ## Procedural commands
 
 <a id="sandbox_lilac_hd-command"></a>`sandbox_lilac_hd` (S-029a):
@@ -245,4 +250,115 @@ def fit(im, name, cap, q0):
 im = Image.open('raw/load_duskwick.png').convert('RGB'); w, h = im.size; k = round(w * 9 / 16); im = im.crop((0, h - k - 6, w, h - 6))   # 16:9, a little off the top
 fit(im.resize((1600, 900), Image.LANCZOS), 'load_duskwick', 200 * 1024, 80); fit(im.resize((960, 540), Image.LANCZOS), 'load_duskwick_lo', 70 * 1024, 80)
 fit(Image.open('map_out.png').convert('RGB'), 'map_duskwick', 190 * 1024, 82)
+<a id="icons_lands-command"></a>`icons_hud` and `icons_lands` (S-080): `python3 -I key.py raw/icons_hud.png hud_a.png 1217,635 1440,575 112,208 332,668 334,576 278,632 382,632 566,304`,
+`python3 -I key.py raw/icons_lands.png lands_a.png`, `python3 -I cut.py`, `tools/pack_atlas.py` as in their rows, `python3 -I squeeze.py`.
+
+```python
+# python3 -I key.py raw.png keyed.png [hole x,y ...]: only the white that reaches the sheet's edge, and the holes at the points given, goes
+import sys, numpy as np
+from collections import deque
+from PIL import Image
+raw, out = sys.argv[1:3]
+a = np.asarray(Image.open(raw).convert('RGB')).astype(np.float32)
+s = a.sum(2); H, W = s.shape
+bg = s >= 700
+seen = np.zeros((H, W), bool); q = deque()
+def push(y, x):
+    if 0 <= y < H and 0 <= x < W and bg[y, x] and not seen[y, x]: seen[y, x] = True; q.append((y, x))
+for x in range(W): push(0, x); push(H - 1, x)
+for y in range(H): push(y, 0); push(y, W - 1)
+for h in sys.argv[3:]:
+    x, y = map(int, h.split(',')); assert bg[y, x], (h, s[y, x]); push(y, x)
+while q:
+    y, x = q.popleft(); push(y + 1, x); push(y - 1, x); push(y, x + 1); push(y, x - 1)
+near = seen.copy()
+for _ in range(4):
+    n = near.copy(); n[1:] |= near[:-1]; n[:-1] |= near[1:]; n[:, 1:] |= near[:, :-1]; n[:, :-1] |= near[:, 1:]; near = n
+k = np.clip((765 - s) / 60.0, 0, 1); k[~near] = 1
+k[seen & (k < 0.12)] = 0
+rgb = np.clip((a - 255 * (1 - k[..., None])) / np.maximum(k[..., None], 1e-3), 0, 255)
+Image.fromarray(np.dstack([rgb, k * 255]).astype(np.uint8), 'RGBA').save(out)
+```
+
+```python
+import os, numpy as np
+from PIL import Image, ImageDraw
+HUD = dict(chime=(10,182,209,360), zpuff=(246,176,419,359), marker_bench=(454,230,655,352), marker_rootgate=(674,166,878,358), marker_beacon=(910,136,1082,369), marker_stone=(1124,192,1310,356),
+  marker_dungeon=(1338,160,1545,363), marker_jetty=(1570,232,1763,339), marker_hollow=(8,536,223,727), marker_memory=(238,538,427,720), marker_star_door=(450,524,655,725), marker_quest=(702,538,848,722),
+  boat=(882,520,1092,713), tool_ring=(1110,544,1325,724), lock=(1358,526,1526,730), fog=(1554,544,1769,719))
+LANDS = 'home duskwick pinewhistle archwater threemills rootdeep glassway kettle saltglass driftholm starmeadow crown remembered moonmere night margins'.split()
+def save(im, d, n):
+    k = 120 / max(im.size); im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
+    os.makedirs(d, exist_ok=True); im.save(f'{d}/{n}.png')
+h = Image.open('hud_a.png')
+for n, (a, b, c, d) in HUD.items(): save(h.crop((a - 2, b - 2, c + 2, d + 2)), 'hud_out', n)
+raw = Image.open('raw/icons_lands.png').convert('RGB')
+al = np.asarray(Image.open('lands_a.png'))[..., 3] > 128
+for i, n in enumerate(LANDS):
+    r, c = divmod(i, 8); x0, x1 = round(c * 271.5), round((c + 1) * 271.5); y0, y1 = (40, 345) if r == 0 else (380, 690)
+    # the disc: its middle column and row, measured where no neighbour can touch
+    cx = (x0 + x1) // 2; ys = np.where(al[y0:y1, cx - 6:cx + 6].any(1))[0]; top, bot = y0 + ys[0], y0 + ys[-1]
+    cy, rad = (top + bot) / 2, (bot - top) / 2
+    row = al[int(cy)]; lo = cx
+    while row[lo]: lo -= 1
+    hi = cx
+    while row[hi]: hi += 1
+    if hi - lo < rad * 2.06: cx = (lo + hi) / 2
+    rad = min(rad, (hi - lo) / 2) - 4
+    print(n, cx, cy, round(rad, 1), hi - lo)
+    m = Image.new('L', (int(rad * 8) + 8,) * 2, 0); ImageDraw.Draw(m).ellipse((4, 4, 4 + rad * 8, 4 + rad * 8), fill=255)
+    s = int(rad * 2) + 2; m = m.resize((s, s), Image.LANCZOS); im = raw.crop((round(cx - rad) - 1, round(cy - rad) - 1, round(cx - rad) - 1 + s, round(cy - rad) - 1 + s)).convert('RGBA'); im.putalpha(m)
+    save(im, 'lands_out', n)
+```
+
+<a id="ui_chart_world-command"></a>`squeeze.py` (`chart_1600.png` is the raw chart at 1600 × 1000, Lanczos):
+
+```python
+# the packed sheets again from the same cells at the quality that meets their limits, and the chart
+import json, os, sys
+from PIL import Image
+O = 'assets/ui/'
+def fit(im, path, limit):
+    for q in range(85, 59, -1):
+        im.save(path, 'WEBP', quality=q, method=6)
+        if os.path.getsize(path) <= limit * 1024: break
+    print(path, q, os.path.getsize(path))
+for f, d, lim in (('icons_hud', 'hud_out', 70), ('icons_lands', 'lands_out', 80)):
+    j = json.load(open(O + f + '.json')); im = Image.new('RGBA', tuple(j['size']))
+    for n, c in j['cells'].items():
+        p = Image.open(f'{d}/{n}.png'); im.paste(p, (c['x'] + (c['w'] - p.width) // 2, c['y'] + (c['h'] - p.height) // 2))
+    fit(im, O + f + '.webp', lim)
+fit(Image.open('chart_1600.png'), O + 'ui_chart_world.webp', 141)
+```
+
+<a id="kit_spiral-command"></a>`kit_spiral` and `fx_beacon_glow` (S-082a): `python3 -I spiral.py raw/kit_spiral.png assets/sprites`, `python3 -I glow.py raw/fx_beacon_glow.png assets/sprites`.
+
+```python
+import os, sys, numpy as np
+from PIL import Image, ImageOps
+raw, out = sys.argv[1:3]
+im = ImageOps.mirror(Image.open(raw).convert('RGB').crop((37, 96, 1119, 1178)))
+a = np.asarray(im).astype(np.float32)
+k = np.clip((250 - a.min(2)) / 42, 0, 1)
+rgb = np.clip((a - 255 * (1 - k[..., None])) / np.maximum(k[..., None], 1e-3), 0, 255)
+rgb[k < 0.02] = (217, 205, 180)
+im = Image.fromarray(np.dstack([rgb, k * 255]).astype(np.uint8), 'RGBA')
+for n, s in (('kit_spiral', 256), ('kit_spiral_lo', 128)):
+    p, small = f'{out}/{n}.webp', im.resize((s, s), Image.LANCZOS)
+    for q in range(84, 40, -2):
+        small.save(p, 'WEBP', quality=q, alpha_quality=q, method=6)
+        if os.path.getsize(p) <= 12 * 1024: break
+    print(n, q, os.path.getsize(p))
+```
+
+```python
+import sys, numpy as np
+from PIL import Image
+raw, out = sys.argv[1:3]
+a = np.asarray(Image.open(raw).convert('RGB').resize((256, 256), Image.LANCZOS)).astype(np.float32)
+h = np.hypot(*np.mgrid[-127.5:128, -127.5:128]) / 128
+k = np.clip(a.max(2) / 253, 0, 1)
+k = np.clip((k - 0.012) / 0.988, 0, 1) * np.clip((1 - h) / 0.08, 0, 1)
+rgb = np.clip(a / np.maximum(a.max(2, keepdims=True), 1) * 255, 0, 255); rgb[k < 0.004] = (255, 210, 122)
+Image.fromarray(np.dstack([rgb, k * 255]).astype(np.uint8), 'RGBA').save(f'{out}/fx_beacon_glow.webp', 'WEBP', quality=80, method=6)
 ```

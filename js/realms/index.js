@@ -6,6 +6,8 @@ import { RECIPES, REGISTRY } from './world-realm.js';
 import { PALETTES } from './palettes.js';
 import { REGIONS } from '../data.js';
 import { BEDS as DUSKWICK_BEDS, TRACKS as DUSKWICK_TRACKS } from './duskwick.js';
+import { HOME_BENCHES } from '../content/benches.js';
+import { dressKit } from './place.js';
 import './recipes/sandbox.js';
 import './recipes/cloudbell.js';
 import './recipes/dungeon.js';
@@ -24,6 +26,7 @@ export const REALMS = {
   home: {
     id: 'home', name: 'Starseed Isle', kind: 'overworld', size: 360, seed: 7151, recipe: 'home',
     palette: 'home', music: 'village', hidden: false, parent: null, arrive: 'tree',
+    benches: Object.fromEntries(HOME_BENCHES.map((b) => [b.id, b.name])),   // S-082a: their names while another realm is loaded (js/travel.js travelMenu)
     // the four WP7 perf views (village, woods, shores, hilltop: perfLocations(generateWorld(7151)), js/perf/locations.js;
     // tests/realms.test.js keeps them equal)
     views: [
@@ -145,7 +148,7 @@ export const REALMS = {
 REGISTRY.realms = REALMS;   // what the recipes read (a portal's destination name)
 
 /** home's realm fields on a World from generateWorld; the generated data is not touched. W.spawns: the Tree first,
- *  then the portals' back spawns placePortals wrote (S-026). W.palette / W.regions (S-027): the shipped look and home's
+ *  then the portals' back spawns placePortals wrote (S-026), then the five benches' (S-082a). W.palette / W.regions (S-027): the shipped look and home's
  *  region table (data.js REGIONS itself, by reference: W.reg holds its indices) */
 export function decorateHome(W) {
   W.realm = 'home';
@@ -153,7 +156,7 @@ export function decorateHome(W) {
   W.regions = REGIONS;
   W.spawns = { tree: { x: W.spawn.x, z: W.spawn.z, facing: Math.PI }, ...(W.spawns || {}) };
   W.portals = W.portals || [];
-  return W;
+  return dressKit(W);
 }
 
 /** build realm `id`. o.seed overrides the realm's seed; the other options go to its generator (generateWorld's or the
@@ -166,5 +169,5 @@ export function generateRealm(id, o = {}) {
   if (!Recipe) throw new Error(`realm ${id}: no recipe ${R.recipe}`);
   const W = new Recipe(R, o);
   W.generate(o);
-  return W;
+  return dressKit(W);
 }

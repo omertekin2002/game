@@ -110,7 +110,7 @@ jobs:
           if-no-files-found: ignore
 
   inpage:
-    # the in-page suites (js/debug/tests.js, js/debug/tests/wpN.js) in twelve jobs, each one Playwright install; `then`
+    # the in-page suites (js/debug/tests.js, js/debug/tests/wpN.js) in thirteen jobs, each one Playwright install; `then`
     # runs more suites in the same job but in a fresh page (and even when the first run failed). The compact
     # journal-layout suite runs once more in the story job, on a portrait phone with no art (390x844 and ?noassets=all
     # in one run: each differs from the desktop run with art in what it covers). `realm` has three tests a realm, the slow
@@ -135,6 +135,7 @@ jobs:
           - { id: act-home, args: 'act-home' }
           - { id: duskwick-1, args: 'duskwick:1/2' }
           - { id: duskwick-2, args: 'duskwick:2/2' }
+          - { id: travel, args: 'travel' }
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
@@ -156,6 +157,9 @@ jobs:
         env:
           INPAGE_VIEWPORT: 390x844
           INPAGE_QUERY: noassets=all
+      - name: Travel layout at 1920x1080 and on a portrait phone (390x844)
+        if: matrix.id == 'travel' && !cancelled()
+        run: INPAGE_VIEWPORT=1920x1080 node tests/inpage.mjs travel-layout && INPAGE_VIEWPORT=390x844 node tests/inpage.mjs travel-layout
       - name: Upload failure screenshot
         if: failure()
         uses: actions/upload-artifact@v4

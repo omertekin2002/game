@@ -140,6 +140,8 @@ export const FALLBACKS = {
   'billboards.duskwick_card_steam': 'F-canvas:a curl of soft white puffs (js/realms/air-cards.js)',
   'billboards.duskwick_card_lantern_string': 'F-canvas:seven gold discs on a cord (js/realms/air-cards.js landCard)',
   'billboards.duskwick_fan_card': 'F-canvas:a forked coral-pink lattice (js/realms/air-cards.js landCard)',
+  'billboards.kit_spiral': 'F-canvas:arc spiral, #c9a24a in a groove of pale stone (js/props-kit.js spiralCanvas)',   // S-082a
+  'billboards.fx_beacon_glow': 'F-canvas:radial gradient #fff1c4 to #ffd27a (js/props-kit.js glowCanvas)',   // S-082a
   'billboards.decal_plate': MESH,              // S-051: the code plate's spiral inlay (js/props-interior.js plateParts)
 
   // ---------------------------------------------------------------- models (all code-built without their GLB)
@@ -209,6 +211,19 @@ export const FALLBACKS = {
   'models.home_fireplace': MESH,
   'models.home_armchair': MESH,
   'models.root_door': MESH,                       // S-056a (js/props.js rootDoorBuilt)
+  'models.kit_bench': MESH,                       // S-082a, the Lamplighter kit (js/props-kit.js)
+  'models.kit_beacon': MESH,
+  'models.kit_jetty_lamp': MESH,
+  'models.kit_ruin_pillar': MESH,                 // S-082b
+  'models.kit_ruin_arch': MESH,
+  'models.kit_ruin_lampstump': MESH,
+  'models.kit_ruin_ring': MESH,
+  'models.kit_log_niche': MESH,
+  'models.kit_log_page': MESH,
+  'models.kit_hollow_door': MESH,
+  'models.kit_rootgate': MESH,
+  'models.kit_rootgate_plug': MESH,
+  'models.gate_star_door': MESH,
   'models.nook_bed': MESH,                        // S-056a, Pip's Nook (js/props-interior-home.js)
   'models.nook_cabinet': MESH,
   'models.nook_desk': MESH,
@@ -262,6 +277,9 @@ export const FALLBACKS = {
   'ui.icons_journal': 'F-glyph:✎ ◆ ♞ ❦ ⌖ ✿ ✲ · ‥ ✉ ✺ ↺',   // S-037b: one per cell, each caller's glyph (js/hud/icons.js)
   'ui.ui_journal_cover': 'F-canvas:CSS two-page spread (js/hud/journal.js)',   // S-037b
   'ui.icons_items': 'F-glyph:' + ITEM_CELLS.map(([, g]) => g).join(' '),   // S-052b row 4, S-057 row 1: one per cell (CELL_GLYPH)
+  'ui.ui_chart_world': 'F-canvas:a parchment sheet with home as a green isle (js/hud/chart-card.js draw)',   // S-080
+  'ui.icons_lands': 'F-canvas:a coloured dot per land (js/chart.js CHART_NODES dot)',
+  'ui.icons_hud': 'F-glyph:♫ z @ ◍ ♨ ◈ ∩ ≈ ◉ ✺ ★ ❧ ≈ ○ ⚿ ☁',   // one per cell, each caller's glyph (the fog is drawn: js/hud/chart-card.js)
   'ui.card_slime': CARD,   // S-046
   'ui.card_mushroom': CARD,
   'ui.card_bat': CARD,

@@ -14,7 +14,7 @@
 //    One leading `!` negates any atom (S-032b): parse sets `neg` and test inverts it. `!!x` is an unknown atom.
 //  setQuestStep(fn): the `quest:` atoms read a quest's step through fn(S, id) (S-036: js/quests.js stepOf, so an adapter
 //    quest's derived step counts; quests.js imports this module, so it hands the hook in rather than being imported).
-import { CFG, REGIONS, SEED_ORDER, errands, progress, rematch, setCondTest, shop } from './data.js';
+import { CFG, REGIONS, SEED_ORDER, errands, progress, rematch, secrets, setCondTest, shop } from './data.js';
 import { TRAVEL_KEY } from './save.js';
 import { matchFlag } from './content/flags.js';
 import { count as itemCount, give as giveItem, take as takeItem, takeable } from './items.js';
@@ -66,6 +66,7 @@ export function todBand(h) {
 const COUNTS = {
   seeds: seedsPlaced, seedsHome, beacons, stones, lanterns, act,
   secrets: (S) => Object.values(obj(S.secrets)).filter((v) => v === true).length,
+  secretsHome: (S) => secrets.count(S),   // S-082b: home's four alone, for whoever speaks of this isle
   sword: (S) => S.swordLevel || 1,
   gems: (S) => S.coins || 0,
   // S-032b: the shipped helpers (js/data.js), read the same way the tracker and the shop read them

@@ -5,8 +5,8 @@
 // their shipped flags (gateFlag('home:thorn-woods') → `gate:home:thorn-woods`). Each row:
 //   type, needs (a cond condition: `ability:<id>`, js/abilities.js), size [w, h] m (null: any), verb (the Use prompt
 //   verb, or null), toolVerb (the {tool} prompt verb, or null), name / no (text ids ui.gate.<type>.name / .no: the line
-//   Pip hears without the need, or null), cue { sfx, r } (the first-person sound within r m, or null; `night`: only at
-//   night; `every`: repeats every n s from its own runtime instead of once per approach), by (how it opens: 'sword' |
+//   Pip hears without the need, or null; noBy: 'day': by day only), cue { sfx, r } (the first-person sound within r m, or null;
+//   `night`: only at night; `every`: repeats every n s from its own runtime instead of once per approach), by (how it opens: 'sword' |
 //   'use' | 'tool' | 'walk' | 'glide' | 'sling' | 'song' | 'beam' | 'hop'; a sword gate's `no` is its blade bouncing,
 //   js/combat.js, never an approach line).
 // thornvine's S-013 runtime fields: `hits` sword hits open it (runtime count, back to 0 after `reset` s without a hit);
@@ -33,7 +33,7 @@ export const GATES = {
   receiver: row('receiver', 'ability:sunglass', [0.9, 1.2], { by: 'beam', cue: { sfx: 'cairnHum', r: 8 } }),
   soft_earth: row('soft_earth', 'ability:dig', [1.6, 0.5], { toolVerb: 'Dig', cue: { sfx: 'step_dirt', r: 4 } }),
   root_gate: row('root_gate', 'ability:dig', [2.4, 2], { toolVerb: 'Dig', cue: { sfx: 'creak', r: 10 } }),
-  star_door: row('star_door', 'ability:starsong', [2, 2.8], { by: 'song', cue: { sfx: 'ambTwinkle', r: 10, night: true } }),
+  star_door: row('star_door', 'ability:starsong', [2, 2.8], { by: 'song', noBy: 'day', cue: { sfx: 'ambTwinkle', r: 10, night: true } }),
   bell_target: row('bell_target', 'ability:sling', [0.6, 2], { by: 'sling', no: null, cue: { sfx: 'bell', r: 12 } }),
   cold_brazier: row('cold_brazier', 'ability:sling', [0.9, 0.9], { by: 'sling' }),
   ice_wall: row('ice_wall', 'ability:sling', [4, 3], { by: 'sling', cue: { sfx: 'creak', r: 10 } }),

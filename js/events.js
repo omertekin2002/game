@@ -46,9 +46,10 @@ export const EV = {
   SESSION: 'session',           // startSession         { isNew }
   TITLE: 'title',               // title shown          {}
   LOCK: 'lock',                 // lock-on change (WP4) { target, prev }  (target / prev: Enemy | Boss | null)
-  REALM: 'realm',               // RealmManager.enter (S-021)  { id, prev, spawn, how: 'debug'|'boot'|'continue'|'portal'|'door'|'skyride' }  Pip arrived in realm id
+  REALM: 'realm',               // RealmManager.enter (S-021)  { id, prev, spawn, how: 'debug'|'boot'|'continue'|'portal'|'door'|'skyride'|'bench' }  Pip arrived in realm id
   PORTAL_SEEN: 'portalSeen',    // RealmManager.seePortals (S-026; S-029 caches the bundle)  { id, bundle, realm }  an open portal first within 40 m and in view (page session)
   QUEST: 'quest',               // quests module (S-036)  { id, step (integer | 'done'), done }  a quest started or moved on
+  BENCH: 'bench',               // sitting on a Lamplighter bench (S-080, js/travel-mod.js)  { id, realm, first }  first: it was not found before
   HINT: 'hint',                 // ask the HUD for a hint (any package → WP6 queues it)  { id, text }
   PUZZLE: 'puzzle',             // a dungeon puzzle entity changed (S-052, js/dungeon-mod.js)  { dungeon, id, on }  a plate down / up, a door open / shut, a key taken; S-053: a switch on / off, a lantern lit, a block pushed / sent home, a lever pulled
 };

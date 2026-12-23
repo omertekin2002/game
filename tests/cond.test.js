@@ -37,6 +37,7 @@ const ATOMS = {
   'boss:<key>': [['boss:whistlehollow:mossmantle', save({ bosses: { 'whistlehollow:mossmantle': true } })], ['boss:woods', save()]],
   'collect:<kind>>=<n>': [['collect:acorn>=1', save({ collect: { acorn: { 'saltglass:a7': true } } })], ['collect:acorn>=1', save()]],
   'secrets>=<n>': [['secrets>=2', save({ secrets: { acorn: true, 'pinewhistle:k2': true } })], ['secrets>=2', save({ secrets: { acorn: true } })]],
+  'secretsHome>=<n>': [['secretsHome>=1', save({ secrets: { acorn: true } })], ['secretsHome>=1', save({ secrets: { 'pinewhistle:k2': true } })]],
   'realm:<id>.visited': [['realm:home.visited', save()], ['realm:kettle.visited', save()]],
   'realm:<id>.visited (a visited key, a chart node)': [['realm:kettle.visited', save({ visited: { 'kettle:rim': true } })], ['realm:kettle.visited', save({ visited: { 'saltglass:rim': true } })]],
   'realm:<id>.visited (chart)': [['realm:kettle.visited', save({ travel: { 'chart:kettle': true } })], ['realm:home.visited', save({ realm: { id: 'kettle', spawn: null } })]],

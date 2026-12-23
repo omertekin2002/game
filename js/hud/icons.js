@@ -32,8 +32,15 @@ export function iconImg(key) {
 export function iconState(key) { iconImg(key); const im = cache.get(key); return !im ? 'none' : im.complete && im.naturalWidth > 0 ? 'ok' : 'loading'; }
 /** wait until an icon's image can be drawn, or has failed → iconImg(key) */
 export function iconReady(key) { iconImg(key); const im = cache.get(key), done = () => iconImg(key); return im ? im.decode().then(done, done) : Promise.resolve(null); }
-/** draw an icon centred at (cx, cy) with size s on a 2D context; false when it is not available (draw a fallback) */
+/** draw an icon (a key or an atlas cell, 'sheet:cell') centred at (cx, cy) with size s on a 2D context; false when it is not
+ *  available (draw a fallback) */
 export function drawIcon(x, key, cx, cy, s) {
+  const sp = splitKey(key);
+  if (sp && sp[0] !== 'sprites') {
+    const r = loadSheet(sp[0]), c = r.state === 'ok' && Object.hasOwn(r.atlas.cells, sp[1]) ? r.atlas.cells[sp[1]] : null;
+    if (c) x.drawImage(r.img, c.x, c.y, c.w, c.h, cx - s / 2, cy - s / 2, s, s);
+    return !!c;
+  }
   const im = iconImg(key);
   if (!im) return false;
   x.drawImage(im, cx - s / 2, cy - s / 2, s, s);
@@ -52,15 +59,15 @@ export function loadSheet(sheet) {
   let r = sheets.get(sheet);
   if (r) return r;
   const e = Assets.entry('ui', sheet);
-  r = { state: 'none', atlas: null, url: null, done: null };
+  r = { state: 'none', atlas: null, url: null, img: null, done: null };
   sheets.set(sheet, r);
   if (!e || !e.src || !e.atlas || typeof fetch !== 'function' || typeof Image === 'undefined') return r;
   r.state = 'loading'; r.url = e.src;
   const img = new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('image')); im.src = e.src; });
   const json = fetch(e.atlas).then((x) => { if (!x.ok) throw new Error(String(x.status)); return x.json(); });
-  r.done = Promise.all([json, img]).then(([a]) => {
+  r.done = Promise.all([json, img]).then(([a, im]) => {
     if (!a || !a.cells || typeof a.cells !== 'object' || !Array.isArray(a.size)) throw new Error('bad atlas');
-    r.atlas = a; r.state = 'ok';
+    r.atlas = a; r.img = im; r.state = 'ok';
   }).catch((err) => {
     r.state = 'none';
     Assets.missing.push('ui.' + sheet + ' atlas (' + (err && err.message) + ')');

@@ -35,7 +35,7 @@ export const LANTERN = { r: 6, bright: 9, colour: 0xffd98a, power: 8, day: 0.12,
 /** Kindle raises it this long (s) */
 export const KINDLE_T = 1.0;
 /** the states in which Pip's hands are busy: it hangs on his belt (its light stays) */
-const BUSY = ['dash', 'dizzy', 'sled', 'frozen'];
+const BUSY = ['dash', 'dizzy', 'sled', 'sit', 'frozen'];
 const ID = 'lantern';
 
 /** is it dark where Pip is (the auto-raise rule)? realm: its REALMS entry, hour 0-24 */

@@ -17,6 +17,7 @@ import { U } from './toon.js';
 import { Halos } from './fx.js';
 import { buildMapCanvas } from './terrain.js';
 import { clamp, Ease } from './util.js';
+import { BENCH_TP_PITCH } from './travel.js';
 import { view as TV } from './tune.js';
 import { Emitter, EV } from './events.js';
 import { test as condTest } from './cond.js';
@@ -395,6 +396,8 @@ export class Game {
     if (o.own) { S.facing = this.view.yaw; S.pitch = +this.view.pitch.toFixed(4); } else { S.facing = o.facing; S.pitch = 0; }
     const fa = this.fight && this.fight.phase !== 'won' ? this.fight.arena : null;
     if (fa && fa.outside) { S.px = fa.outside.x; S.pz = fa.outside.z; }
+    const seat = this.travel && this.travel.seat;   // on a bench (S-080): Continue finds him standing in front of it
+    if (seat) { S.px = seat.front.x; S.pz = seat.front.z; S.facing = seat.front.facing; S.pitch = this.view.mode === 'tp' ? BENCH_TP_PITCH : 0; }
     return S;
   }
   save(quiet) {
@@ -418,6 +421,7 @@ export class Game {
   /** the look pitch a spawn, a wake-up or a cut starts at: TP's default (S-050: the room camera's in an interior palette), FP level */
   defaultPitch() {
     if (this.view.mode !== 'tp') return 0;
+    if (this.travel && this.travel.behind()) return BENCH_TP_PITCH;   // S-080: over the bench at Pip's back
     const P = this.world && this.world.palette;
     return ((P && P.interior ? TV.interior.pitch : TV.tpPitch) * Math.PI) / 180;
   }

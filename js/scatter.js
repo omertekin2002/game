@@ -32,6 +32,8 @@ import { propModel, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridge
 import { hash2, Ease } from './util.js';
 import { G } from './core.js';
 import { GATES } from './gates.js';
+import { solidShapesOf } from './world-post.js';
+import { PILLAR_H } from './props-kit.js';
 import { perf as TP, world as TW } from './tune.js';
 import { treeProxy } from './grove.js';
 import { proxyGeometry } from './perf/lod.js';
@@ -184,12 +186,12 @@ function variant(kind, o, usage = 'inst') {
 /** the outline of a layer that crossfades to a proxy: side 0 = the full model's hull, which keeps its width through the
  *  band and dithers out with the model (the proxy's own hull takes over, so the line never thins and thickens again);
  *  side 1 = the proxy's hull, dithered in over the band and drawn to the far plane (px outlines thin with distance).
- *  No band: the kind's own outline. One material per layer (type): its radial profile (eye in the crown) is its own
+ *  ink (S-082a): the proxy's own hull fades out over these metres instead. No band: the kind's own outline. One material per layer (type): its radial profile (eye in the crown) is its own
  *  uniform; materials with the same flags share one program */
-function olVariant(kind, band, side = 0, range = null, type = '', cut = null) {
+function olVariant(kind, band, side = 0, range = null, type = '', cut = null, ink = null) {
   const ol = KIND[kind].ol, cfg = typeof ol === 'string' ? OLC[ol] : ol;
   const key = kind + '|ol' + side + '|' + (band ? band.join(',') : '-') + '|' + range + '|' + type;
-  if (!variants.has(key)) variants.set(key, outlineMat({ ...(band ? { ...cfg, far: side ? [1e9, 2e9] : [band[1], band[1] + 1], lodBand: band, lod: side, ...(side && range ? { instFade: range } : {}) } : cfg), ...(cut ? { cut } : {}) }));
+  if (!variants.has(key)) variants.set(key, outlineMat({ ...(band ? { ...cfg, far: side ? ink || [1e9, 2e9] : [band[1], band[1] + 1], lodBand: band, lod: side, ...(side && range ? { instFade: range } : {}) } : cfg), ...(cut ? { cut } : {}) }));
   return variants.get(key);
 }
 /** r3 canopy cutaway parameters of a tree model (toonMat / outlineMat `cut`, model units): [canopy base (lowest leaf
@@ -278,6 +280,7 @@ export class Scenery {
     this.secrets = new Map();        // the landmark keepsakes (W.secrets): shown until found (an opened bottle stays)
     this.reasons = new Map();        // the Catchers' reasons by their arenas (W.reasons, S-004): always shown
     this.thorns = new Map();         // the thornvine rings and their gem pouches (W.thorns, S-013): a cut ring withers away
+    this.kit = new Map();            // the Lamplighter benches and beacons (W.waystones, W.beacons, S-082a): id → its instanced item
     this.cullOff = false;            // G.debug.perf.cull(false): everything packed, full models only (base for A/B)
     this.packs = 0; this.packMs = 0; // stats
     this._v = null; this.dirty = true;
@@ -313,7 +316,7 @@ export class Scenery {
     for (const L of this.layers) for (const p of L.items) if (p._inst && p._inst.L === L) p._inst = null;
     this.root.clear();
     this.meshes.length = 0; this.layers.length = 0;
-    for (const m of [this.chests, this.shells, this.lanterns, this.plushies, this.secrets, this.reasons, this.thorns]) m.clear();
+    for (const m of [this.chests, this.shells, this.lanterns, this.plushies, this.secrets, this.reasons, this.thorns, this.kit]) m.clear();
     this.greatTree = this.boughs = this.rings = this.spring = this.vaultGate = null;
     this._base = null; this._v = null;
     this.disposed = true;
@@ -323,7 +326,10 @@ export class Scenery {
     this.buildInstanced(W.props.filter((p) => !p.removed && PROP_KIND[p.type]));
     // S-011: the fairy rings' glowshrooms (W.reasons home:reason-rings) have their own mesh (buildRings); W.deco is unchanged
     const ringIds = new Set(this.ringIds());
-    this.buildInstanced(W.deco.filter((d, i) => !ringIds.has(i) && !W.village?.paved(d.x, d.z, 0.12)));
+    // (no tuft comes up through a bench, a beacon's plinth or anything else of the kit that stands on the ground)
+    const stones = ['waystones', 'beacons', 'ruins', 'curios', 'rootGates', 'portals', 'gates'].flatMap((k) => (W[k] || []).flatMap(solidShapesOf)).filter((c) => !c.s.over).map((c) => ({ x: c.x, z: c.z, r: c.r + 0.12 }));
+    this.buildInstanced(W.deco.filter((d, i) => !ringIds.has(i) && !W.village?.paved(d.x, d.z, 0.12) && !stones.some((q) => (d.x - q.x) ** 2 + (d.z - q.z) ** 2 < q.r * q.r)));
+    this.buildKit();
     this.buildBuildings();
     this.buildGreatTree();
     this.buildBridges();
@@ -350,6 +356,23 @@ export class Scenery {
     if (this.spring) moving.add(this.spring.group);
     if (this.greatTree) { moving.add(this.greatTree.group); if (this.greatTree.glb) { moving.add(this.greatTree.glb.a); moving.add(this.greatTree.glb.b); } }
     freeze(this.root, moving);
+  }
+  /** S-082a, S-082b: the Lamplighter kit (js/props-kit.js) as prop types like any other: the benches of W.waystones, the beacons and
+   *  jetty lamps of W.beacons, the ruins of W.ruins, a curio's own prop (W.curios), the root-gates of W.rootGates and what seals
+   *  them, a portal's `piece` (a Hollow door), the star doors of W.gates. They are lists of their own, not W.props, which the
+   *  prints freeze (a recipe may also just addProp a ruin). What lights up on them, and the covers (`<id>:cover`: a root-gate's
+   *  earth, a log's page), are js/kit-mod.js's */
+  buildKit() {
+    const W = this.W, out = [], item = (type, b, rot, s = 1, key = b.id, more = null) => { const p = { type, x: b.x, y: b.y, z: b.z, rot, s, ...more }; this.kit.set(key, p); out.push(p); };
+    for (const b of W.waystones || []) item('kit_bench', b, b.facing);
+    for (const b of W.beacons || []) item(b.kind === 'lamp' ? 'kit_jetty_lamp' : 'kit_beacon', b, b.rot, b.s);
+    for (const b of [...(W.ruins || []), ...(W.curios || [])]) { const type = b.prop ?? b.kind; if (type !== 'curio') item(type, b, b.rot, b.s, b.id, b.h ? { stretch: b.h / PILLAR_H } : null); }
+    for (const b of W.rootGates || []) item('kit_rootgate', b, b.rot, b.s);
+    for (const b of W.portals || []) if (b.piece) item(b.piece, b, b.facing);
+    for (const b of W.gates || []) if (b.type === 'star_door') item('gate_star_door', b, b.rot);
+    for (const b of W.ruins || []) if (b.kind === 'kit_log_niche') item('kit_log_page', b, b.rot, b.s, b.id + ':cover');
+    for (const b of W.rootGates || []) item('kit_rootgate_plug', b, b.rot, b.s, b.id + ':cover');
+    this.buildInstanced(out);
   }
   /** the W.deco indices of the three fairy rings' glowshrooms (W.reasons home:reason-rings, S-004), flat */
   ringIds() {
@@ -487,12 +510,13 @@ export class Scenery {
       let smax = 0;
       for (const p of items) smax = Math.max(smax, p.s || 1);
       const cls = classOf(kind, bs.radius * smax);
+      const own = model.lod || null;   // S-082a: a model that brings its proxy ({ geo, hull, band, ink })
       const range = classRange(cls);
       // LOD: trees always; other classes when the model is heavy ([band start, band end, proxy triangles])
       // (a layer of a few instances, such as the 12 lamps or the one well, keeps its full model: the saving is nil)
-      const lodCfg = cls === 'tree' ? [TP.lodBand[0], TP.lodBand[1], TP.lodTris] : TP.lod[cls] && triCount(model.geo) > TP.lodMin && n * triCount(model.geo) > TP.lodMinTotal ? TP.lod[cls] : null;
+      const lodCfg = own ? own.band : cls === 'tree' ? [TP.lodBand[0], TP.lodBand[1], TP.lodTris] : TP.lod[cls] && triCount(model.geo) > TP.lodMin && n * triCount(model.geo) > TP.lodMinTotal ? TP.lod[cls] : null;
       // the welded draw copy of the model and its LOD proxy (+ the proxy's hull): cached with the model (derived())
-      const geo = weldIndexed(model.geo), px = lodCfg ? proxyOf(model.geo, lodCfg[2], type) : null, pg = px ? px.pg : null;
+      const geo = weldIndexed(model.geo), px = own ? { pg: weldIndexed(own.geo), hull: own.hull } : lodCfg ? proxyOf(model.geo, lodCfg[2], type) : null, pg = px ? px.pg : null;
       const band = pg ? [lodCfg[0], lodCfg[1]] : null;
       const cut = cls === 'tree' ? derived(model.geo, 'cut', () => canopyCut(model.geo)) : null;   // r3: canopy cutaway beside the TP camera (full model only)
       const L = {
@@ -583,13 +607,13 @@ export class Scenery {
         // the shadow pass draws only the proxies inside the light box (they are packed first)
         L.m1.onBeforeShadow = function () { this.userData.full = this.count; this.count = L.n1s; };
         L.m1.onAfterShadow = function () { this.count = this.userData.full; };
-        if (base.ol && model.ol) {   // the proxy's own outline hull (shares the proxy's instance buffer and count)
-          const pm = this.own(new THREE.InstancedMesh(px.hull, olVariant(kind, band, 1, range), n));   // the hull: cached with the proxy
+        if (base.ol && px.hull) {   // the proxy's own outline hull (shares the proxy's instance buffer and count)
+          const pm = this.own(new THREE.InstancedMesh(px.hull, own ? olVariant(kind, band, 1, range, type, null, own.ink) : olVariant(kind, band, 1, range), n));   // the hull: cached with the proxy
           pm.instanceMatrix = L.m1.instanceMatrix;
           pm.renderOrder = 2; pm.matrixAutoUpdate = false;
           pm.count = 0; pm.visible = false; pm.frustumCulled = false; pm.castShadow = false; pm.raycast = () => {}; pm.userData.scatter = type;
           this.root.add(pm); this.meshes.push(pm);
-          L.olP = pm; L.m1.userData.outline = pm;
+          L.olP = pm; L.m1.userData.outline = pm; L.inkR = own ? own.ink[1] : Infinity;
         }
       }
       // shadow-only casters (behind the view, and full models farther than shadowFullR): the proxy where there is one
@@ -700,7 +724,7 @@ export class Scenery {
     writeMesh(L, L.m0, L.slot0, tmp.a, na, tmp.b, nb);
     if (L.ol0) writeMesh(L, L.ol0, L.slotO, tmp.o, no, null, 0);
     if (L.m1) writeMesh(L, L.m1, L.slot1, tmp.c, nc, tmp.d, nd);
-    if (L.olP) { L.olP.count = L.m1.count; L.olP.visible = L.m1.visible; }
+    if (L.olP) { L.olP.count = L.m1.count; L.olP.visible = L.m1.visible && (L.inkR === Infinity || off || inkNear(L, v, tmp, nc, nd, L.inkR + mv)); }
     if (L.ms) writeMesh(L, L.ms, L.slotS, tmp.e, ne, null, 0);
   }
   /** A/B base (G.debug.perf.cull(false)): every item packed as its full model, no instance fade, LOD dither or outline
@@ -1263,6 +1287,11 @@ export class Scenery {
   }
 }
 
+/** is any packed proxy (tmp.c, tmp.d) near enough for its ink? */
+function inkNear(L, v, tmp, nc, nd, r) {
+  for (const [list, n] of [[tmp.c, nc], [tmp.d, nd]]) for (let j = 0; j < n; j++) if ((L.x[list[j]] - v.x) ** 2 + (L.z[list[j]] - v.z) ** 2 < r * r) return true;
+  return false;
+}
 /** copy the items of two index lists into a mesh's instance buffer (first list first), recording each item's slot */
 function writeMesh(L, mesh, slots, a, na, b, nb) {
   const arr = mesh.instanceMatrix.array, M = L.M, C = L.C, carr = C && mesh.instanceColor ? mesh.instanceColor.array : null;
