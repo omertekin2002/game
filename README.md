@@ -24,7 +24,7 @@ No build step and no runtime dependencies. It needs a browser with WebGL2.
 ### Publishing (GitHub Pages)
 
 `.github/workflows/pages.yml` publishes the game to https://omertekin2002.github.io/game/ on every push to `main`
-(and on demand from the Actions tab via *Run workflow*). It runs `node tools/build-pages.mjs` (it needs Bun on the PATH),
+that changes more than Markdown, `docs/` or `tests/` (and on demand from the Actions tab via *Run workflow*). It runs `node tools/build-pages.mjs` (it needs Bun on the PATH),
 which copies only the runtime files (`index.html`, `styles.css`, `manifest.webmanifest`, `assets/`) into `_site/`,
 bundles the code with `bun build` (minified ESM: `js/main.bundle.js` and its chunks, three.js included, the debug tests a
 chunk loaded only with `?debug=1`; the world worker as `js/world-worker.bundle.js`, whose worldgen chunk loads only when
@@ -217,7 +217,7 @@ bun run test:skyride # keyboard and touch flight, pause, landing, Save & Quit, p
 bun run test:pwa     # headless Chromium on the Pages build under /game/: install, offline play, an update, ?nosw=1
 bun run test:opening # headless Chromium, real input only: New Game, Shellby's intro, then look, walk and swing until the first-run coach marks are done; desktop (keyboard + mouse) and a portrait phone (taps, swipe, stick, Swing); checks the portrait objective line keeps "N m" whole; fails on any error
 bun run test:playthrough  # headless Chromium: New Game → three guardians (Clover's shell errand after Captain Pinch) → Starseeds on the pedestal → ending → free roam → Ribbit's lantern parade → Miso's plushies bought through the shop → a guardian rematch (Wake with Use, win) → the four landmark keepsakes (one before the bloom) → Save & Quit, reload and Continue; fails on any error
-bun run test:inpage [suite[:k/n] …]  # headless Chromium: the in-page suites (next section) by name (optional :k/n shard), or every non-heavy one with no names; one line per test, fails on any failing test or error
+bun run test:inpage [suite[:k/n] …]  # headless Chromium: the in-page suites (next section) by name (optional :k/n shard; --list prints the tests instead), or every non-heavy one with no names; one line per test, fails on any failing test or error
 bun run test:chapter <id> | --group <g>  # headless Chromium: a chapter played from its start save (tests/fixtures/chapters/<id>.json), or every chapter of a CI group; ch0 is test:playthrough
 ```
 
@@ -226,10 +226,13 @@ stay within their size limits, atlas JSON cells fit their images, realm tags mat
 a fallback in `js/realms/fallbacks.js`.
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
-(`.github/workflows/ci.yml`) runs 16 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
-only): `unit`, `e2e` (`smoke`, `opening` and `skyride`), `pwa`, `playthrough`, and 12 grouped `inpage` jobs (`core-wp1-wp3-wp8-wp9-act1`
-in two pages, `wp4-wp7`, `bosses`, `story-species-journal` plus `journal-layout` once more at `390x844` with
-`?noassets=all`, `realm` in four shards, `tools`, `dungeons` in two shards, and `act-home`); heavy suites stay out of CI. The push of a PR's merge commit to `main` runs only `unit`
+(`.github/workflows/ci.yml`) runs 20 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
+only): `unit`, three `e2e` jobs (`smoke`, `opening`, `skyride`), `pwa`, `playthrough`, and 14 `inpage` jobs (`core-wp1-wp3`,
+`wp4-wp7`, `wp8-wp9-act1`, `bosses`, `story-species-journal` plus `journal-layout` once more at `390x844` with
+`?noassets=all`, `realm` in three shards, `tools`, `dungeons` in four, and `act-home`); heavy suites stay out of CI. Shards are balanced
+by the tests' measured times (`tests/inpage-times.json`; `node tests/inpage-times.mjs <CI log>` rewrites it). Software WebGL's time is
+mostly pixels, so all but `e2e` and the `wp` jobs set `TEST_DPR=0.5`, which draws the 3D canvas (and the map card) at half its resolution.
+The push of a PR's merge commit to `main` runs only `unit`
 (the PR's run covered the merge); Playwright's Chromium is cached between runs.
 
 Chapters (`tests/chapter.mjs`, S-030): each chapter is a spec in `tests/fixtures/chapters/<id>.json` (`id`, `start` (a

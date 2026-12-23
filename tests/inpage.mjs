@@ -3,23 +3,27 @@
 // "Debug and in-page tests"). Serves the repo, boots the game in Chromium (software WebGL) with ?debug=1&nolock=1 and,
 // for each suite named on the command line, runs `await G.debug.test.run(name)` in the page. With no names it runs
 // every suite G.debug.test.list() reports as not heavy (the same set as run('all')); heavy suites (GPU timing, perf
-// sweeps, minute-long statistics) run only when named. `suite:k/n` runs one shard of a suite: every n-th test from the
-// k-th (CI splits the slowest suites this way). Prints one line per test as it finishes and a summary; exits non-zero on
+// sweeps, minute-long statistics) run only when named. `suite:k/n` runs one shard of a suite, balanced by each test's
+// measured time (tests/lib/shards.mjs, tests/inpage-times.json; CI splits the slowest suites this way), and `--list` prints
+// the tests each argument would run instead of running them. Prints one line per test as it finishes and a summary; exits non-zero on
 // any failing test, unknown suite, page error, console error or failed request. Tests in SKIP below are not run (they
 // are reported as skipped, never as passed). On failure a screenshot and the JSON results land in test-results/.
 // Usage: node tests/inpage.mjs [suite[:k/n] …]   (or `bun run test:inpage …`), e.g. `node tests/inpage.mjs wp3 wp8:1/3`.
 // INPAGE_VIEWPORT=<w>x<h> sets the browser viewport (default 1280x720), e.g. `INPAGE_VIEWPORT=390x844 node tests/inpage.mjs
 // journal` runs the journal suite on a portrait phone's screen. INPAGE_QUERY=<k=v&…> is appended to the page URL (and to
 // the failure artifacts' name), e.g. `INPAGE_QUERY='noassets=all' node tests/inpage.mjs journal` runs it with no art.
+// TEST_DPR=0.5 draws the 3D canvas at half its resolution, for software WebGL's sake (tests/lib/browser.mjs; CI's default
+// for these suites).
 // INPAGE_GPU=1 runs on the machine's GPU instead of software WebGL (local perf checkpoints only, e.g. `INPAGE_GPU=1
 // INPAGE_VIEWPORT=1920x1080 node tests/inpage.mjs wp7-sweep`); the boot line logs the WebGL renderer the page got.
 // INPAGE_JSON=1 writes the JSON results to test-results/ on a pass too (the log cuts each test's data at 4,000
 // characters; a perf sweep's rows need the whole of it). INPAGE_OPTS='<json>' is merged into every suite's run options
 // (the tests' t.opts), e.g. `INPAGE_OPTS='{"modes":["tp"]}' node tests/inpage.mjs wp7-sweep`.
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { LAUNCH, closeBrowser, startServer } from './lib/browser.mjs';
+import { DPR, LAUNCH, closeBrowser, startServer } from './lib/browser.mjs';
+import { shards } from './lib/shards.mjs';
 
 const BOOT_TIMEOUT = Number(process.env.SMOKE_BOOT_TIMEOUT || 120_000);
 // one suite in software WebGL on a two-core runner takes up to a few minutes; past this the page is taken as stuck
@@ -28,6 +32,8 @@ const SUITE_TIMEOUT = Number(process.env.INPAGE_SUITE_TIMEOUT || 20 * 60_000);
 const EXTRA = String(process.env.INPAGE_QUERY || '').trim().replace(/^[?&]+/, '');
 const QUERY = '?debug=1&nolock=1' + (EXTRA ? '&' + EXTRA : '');
 const OUT = new URL('../test-results/', import.meta.url);
+/** { suite: { test name: seconds } } on CI, for the shards */
+const TIMES = JSON.parse(await readFile(new URL('./inpage-times.json', import.meta.url), 'utf8'));
 const OPTS = process.env.INPAGE_OPTS ? JSON.parse(process.env.INPAGE_OPTS) : {};
 /** INPAGE_VIEWPORT ('390x844'; unset or empty: 1280x720) → { width, height }; anything else throws */
 function viewport(v = process.env.INPAGE_VIEWPORT) {
@@ -60,8 +66,15 @@ function parse(arg) {
   return { name: m[1], shard, label: shard ? `${m[1]} (${shard[0]}/${shard[1]})` : m[1] };
 }
 
+/** the names of the tests `run` runs: all of its suite's, or its shard's */
+const testsOf = (run, suites) => {
+  const s = suites.find((x) => x.name === run.name);
+  if (!s || !run.shard) return null;
+  return shards(s.names, TIMES[run.name] || {}, run.shard[1])[run.shard[0] - 1];
+};
+
 async function main() {
-  const asked = process.argv.slice(2);
+  const asked = process.argv.slice(2).filter((a) => a !== '--list'), listOnly = process.argv.includes('--list');
   const problems = [];
   const server = await startServer();
   let browser, page, failed = false;
@@ -70,8 +83,8 @@ async function main() {
   const tag = (asked.length ? asked.join('-').replace(/[^\w-]/g, '_') : 'all') + (process.env.INPAGE_VIEWPORT ? '-' + vp.width + 'x' + vp.height : '') + (EXTRA ? '-' + EXTRA.replace(/[^\w-]/g, '_') : '');
   try {
     browser = await chromium.launch(LAUNCH);
-    const ctx = await browser.newContext({ viewport: vp });
-    log(`viewport ${vp.width}x${vp.height}`);
+    const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: DPR });
+    log(`viewport ${vp.width}x${vp.height}${DPR === 1 ? '' : ` at ${DPR} device pixels per CSS pixel`}`);
     page = await ctx.newPage();
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.stack || e.message}`));
     page.on('console', (m) => {
@@ -111,17 +124,22 @@ async function main() {
     }
     log(`suites: ${runs.map((r) => r.label).join(', ')}`);
 
+    if (listOnly) {
+      for (const r of runs) for (const n of testsOf(r, all) || all.find((s) => s.name === r.name)?.names || [`(no such suite)`]) console.log(`  test  ${r.name} › ${n}`);
+      return;
+    }
     const fails = [];
     for (const { name, shard, label } of runs) {
+      const tests = testsOf({ name, shard }, all);
       const skip = Object.keys(SKIP[name] || {});
       const s1 = Date.now();
       log(`${label}: running`);
       let timer;
       const res = await Promise.race([
-        page.evaluate(([name, skip, shard, RESULT, OPTS]) => window.G.debug.test.run(name, {
-          ...OPTS, skip, shard,
+        page.evaluate(([name, skip, tests, RESULT, OPTS]) => window.G.debug.test.run(name, {
+          ...OPTS, skip, tests,
           onResult: (r) => console.log(RESULT + JSON.stringify({ suite: r.suite, name: r.name, pass: r.pass, skipped: !!r.skipped, msg: r.msg, ms: r.ms, data: r.data })),
-        }), [name, skip, shard, RESULT, OPTS]),
+        }), [name, skip, tests, RESULT, OPTS]),
         new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${label}: did not finish within ${SUITE_TIMEOUT} ms`)), SUITE_TIMEOUT); }),
       ]).finally(() => clearTimeout(timer));
       const skipped = res.results.filter((r) => r.skipped).length;

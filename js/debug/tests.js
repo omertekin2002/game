@@ -141,7 +141,9 @@ function ctx(res, opts = {}) {
 /** deterministic start state for one test (see the header) */
 async function prepare(t, o = {}) {
   const { game, D, ui } = t;
-  D.manual(true);
+  // no idle redraw while a test waits (a swap, a timer, an animation frame): only the frames it draws reach the GPU. In
+  // software WebGL each redraw is up to seconds of work the test then queues behind. run(name, { redraw: true }) keeps it
+  D.clock({ manual: true, redraw: !!t.opts.redraw });
   if (game.realms && game.realms.id !== 'home' && !game.realms.busy) game.realms.homeNow();   // a realm test left early (S-021)
   if (game.state !== 'play') { game.newGame(); t.frames(75); }
   for (let k = 0; k < 8; k++) {
@@ -196,7 +198,7 @@ async function prepare(t, o = {}) {
 
 function snapshot() {
   const game = G.game;
-  return { save: store.get(SAVE_KEY), settings: settings.all(), state: game.state, manual: game.clock.manual };
+  return { save: store.get(SAVE_KEY), settings: settings.all(), state: game.state, manual: game.clock.manual, redraw: game.clock.redraw };
 }
 async function restore(snap, o) {
   const game = G.game, D = G.debug;
@@ -204,7 +206,7 @@ async function restore(snap, o) {
   settings.flush();
   if (snap.save) store.set(SAVE_KEY, snap.save); else store.del(SAVE_KEY);
   D.seed(null); D.god(false); D.freezeAI(false); D.freezeTime(false); D.hud(true); D.release(); D.move(0, 0); D.pad(null);
-  D.manual(snap.manual);
+  D.clock({ manual: snap.manual, redraw: snap.redraw });
   if (o.keep) return;
   if (snap.save && snap.state === 'play') game.continueGame();          // the session as it was saved
   else if (snap.state === 'title') { game.resetEntities(); game.ui.showHud(false); game.ui.setPrompt(null); game.showTitle(); }
@@ -218,11 +220,11 @@ export async function run(name = 'all', o = {}) {
     for (const n of names) {
       const s = SUITES.get(n);
       if (!s) { out.fail++; out.results.push({ suite: n, name: '(suite)', pass: false, msg: 'no such suite', checks: 0, data: {} }); continue; }
-      for (const [i, [tn, fn]] of s.tests.entries()) {
+      for (const [tn, fn] of s.tests) {
         if (o.only && !String(tn).includes(o.only)) continue;
-        // tests/inpage.mjs (headless CI): o.shard = [k, n] runs every n-th test from the k-th (1-based); o.skip: exact
+        // tests/inpage.mjs (headless CI): o.tests: the exact names of a shard's tests, the rest not run; o.skip: exact
         // test names not to run (ones software WebGL cannot pass), reported as skipped; o.onResult(res) after each test
-        if (o.shard && i % o.shard[1] !== o.shard[0] - 1) continue;
+        if (o.tests && !o.tests.includes(tn)) continue;
         if (o.skip && o.skip.includes(tn)) { const res = { suite: n, name: tn, pass: false, skipped: true, msg: 'skipped', checks: 0, ms: 0, data: {} }; out.results.push(res); if (o.onResult) o.onResult(res); continue; }
         const res = { suite: n, name: tn, pass: true, msg: null, checks: 0, ms: 0, data: {} };
         const t = ctx(res, o), t0 = performance.now();

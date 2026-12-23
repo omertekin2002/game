@@ -23,7 +23,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { buildPages, SW_FILE } from '../tools/build-pages.mjs';
-import { LAUNCH, idle } from './lib/browser.mjs';
+import { DPR, LAUNCH, closeBrowser, idle } from './lib/browser.mjs';
 
 const OUT_REL = 'test-results/pwa-site';
 const OUT = fileURLToPath(new URL(`../${OUT_REL}/`, import.meta.url));
@@ -101,7 +101,7 @@ async function main() {
       p.on('response', (r) => { if (r.status() >= 400 && r.url().startsWith(origin)) problems.push(`HTTP ${r.status()}: ${r.url()}`); });
     };
     const newPage = async () => {
-      const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: DPR });
       const p = await ctx.newPage();
       watch(p);
       return p;
@@ -168,9 +168,13 @@ async function main() {
     // 2. a realm bundle: cached on entry online, loaded from the cache offline (quality high: the HD policy allows the tile)
     const enterRealm = async (id) => {
       // the session's opening fade first; New Game's intro dialogue (a modal) is closed as the player would skip it: a
-      // swap starts only once refuse() has nothing against it
+      // swap starts only once refuse() has nothing against it. Run under the manual clock without redraws so software
+      // WebGL does not spend minutes drawing live 3D frames during five realm swaps (the render path is already exercised
+      // by newGame() above and the in-page realm suite).
       await waitFor('a realm swap to be allowed (G.realms.refuse() === null)', () => {
         const G = window.G;
+        G.debug.clock({ manual: true, redraw: false });
+        for (let i = 0; i < 120 && G.game.trans && G.game.trans.phase !== 'hold'; i++) G.game.runFrame(1 / 60, true, false);
         Object.assign(G.game.S, { introDone: true, controlsSeen: true, controlsV: 2 });
         if (G.ui.dlg) G.ui.closeDialogue();
         if (G.ui.menu) G.ui.closeMenu(true);
@@ -280,7 +284,7 @@ async function main() {
     }
     throw e;
   } finally {
-    if (browser) await browser.close().catch(() => {});
+    if (browser) await closeBrowser(browser, page);
     await site.stop();
   }
   step('PASS');
