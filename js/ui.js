@@ -470,7 +470,7 @@ export class UI {
     if (pt && !busy) this.setPrompt(_v.set(pt.x, pt.y + Math.min(pt.h, 1.6), pt.z), pt, cam, v.bodyOut ? 'world' : 'fp', tt ? 'tool' : 'interact');
     else this.setPrompt(null);
     this.updateHud(S);
-    this.feed.frame();
+    this.feed.frame(this.menu === 'letter');
     this.updateFloaters(dt, cam);
     // way-finding: markers (rebuilt when something changed), compass every frame it changes, objective 4×/s
     const pl = g.player.root.position;

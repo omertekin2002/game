@@ -733,7 +733,10 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 /* the letter card (S-075a, js/hud/letter.js): one 3:4 sheet, everything on it measured in its width --lw, so it looks the same
    at every size. A sheet that does not fit (a phone held sideways, the longest page) scrolls inside .lview, over the foot.
    --paper is the row's paper colour; .painted once the painting has landed: the letter paper wears its torn edge as a mask,
-   under a wash of --paper; the log page's lines of text sit on the painted rules (the first 0.082, one every 44 / 768) */
+   under a wash of --paper; the log page's lines of text sit on the painted rules (the first 0.082, one every 44 / 768), and its
+   padding makes every page the painting's height (4 / 3) and a whole number of rules more or less. So the painting can go on:
+   the page wears it from the top; ::before is the same painting 7 rules further down, from 1.2 (just above its lower corner) to
+   1.6; ::after is its last strip, with the corner, always at the page's end (more of it on a page past 1.74, up to 2.13) */
 #lettercard { background: rgba(42, 26, 18, 0.6); }
 #ui #lettercard .lcard { --lw: min(calc(560px * var(--u)), calc(100vw - 24px - var(--sl) - var(--sr)), calc((100dvh - 88px - var(--st) - var(--sb)) * 0.75)); --lf: calc(var(--lw) * 0.041);
   width: var(--lw); max-width: none; padding: 0; overflow: visible; display: flex; flex-direction: column; gap: 10px; }
@@ -753,10 +756,13 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #lettercard .lpaper.painted::before { content: ''; position: absolute; inset: 0; background: linear-gradient(var(--wash), var(--wash)), var(--art-bottle) 0 0 / 100% 100%;
   -webkit-mask: var(--art-bottle) 0 0 / 100% 100%; mask: var(--art-bottle) 0 0 / 100% 100%; }
 /* the Lamplighters' print: upright, every line on a rule */
-#lettercard .lpage { --rule: calc(var(--lw) * 44 / 768); color: #3d2f22; line-height: var(--rule); padding: calc(var(--lw) * 0.0885) calc(var(--lw) * 0.07) calc(var(--lw) * 0.06) calc(var(--lw) * 0.12);
+#lettercard .lpage { --rule: calc(var(--lw) * 44 / 768); color: #3d2f22; line-height: var(--rule); padding: calc(var(--lw) * 0.0885) calc(var(--lw) * 0.07) calc(var(--lw) * 0.0417) calc(var(--lw) * 0.12);
   background: linear-gradient(transparent calc(100% - 1.5px), #d9cba8 0) 0 calc(var(--lw) * 0.0245) / 100% var(--rule), var(--paper); }
-#lettercard .lpage.painted { box-shadow: none; background: var(--art-log) 0 0 / 100% calc(var(--lw) * 4 / 3) no-repeat, linear-gradient(90deg, #b3703a 2.7%, transparent 0),
-  linear-gradient(transparent calc(100% - 1.5px), #a3b7bd 0) 0 calc(var(--lw) * 0.0245) / 100% var(--rule), #f2e3cb; }   /* (past the painted page, its binding and rules go on) */
+#ui.lay-land #lettercard .lpage { min-height: 0; }   /* (a page of the Book ends on a rule) */
+#lettercard .lpage.painted { --leaf: 100% calc(var(--lw) * 4 / 3); z-index: 0; overflow: hidden; box-shadow: none; background: var(--art-log) 0 0 / var(--leaf) no-repeat, #f2e3cb; }
+#lettercard .lpage.painted::before, #lettercard .lpage.painted::after { content: ''; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; background: var(--art-log) no-repeat; background-size: var(--leaf); }
+#lettercard .lpage.painted::before { top: calc(var(--lw) * 1.2); background-position: 0 calc(var(--rule) * 7 - var(--lw) * 1.2); }
+#lettercard .lpage.painted::after { top: clamp(100% - var(--lw) * 0.533, var(--lw) * 1.6, 100% - var(--lw) * 0.14); background-position: 0 100%; }
 #lettercard .lpage :is(.ltitle, .ltext, .lsign) { font-size: 1em; line-height: var(--rule); }
 #lettercard .lpage .ltitle { font-size: 1.2em; }
 #lettercard .lpage .ltext { margin: 0; padding: var(--rule) 0; }

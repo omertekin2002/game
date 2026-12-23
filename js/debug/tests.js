@@ -216,9 +216,10 @@ export async function run(name = 'all', o = {}) {
   const out = { suite: name, pass: 0, fail: 0, ms: 0, results: [] };
   const T0 = performance.now(), snap = snapshot();
   try {
-    for (const n of names) {
+    for (const [k, n] of names.entries()) {
       const s = SUITES.get(n);
       if (!s) { out.fail++; out.results.push({ suite: n, name: '(suite)', pass: false, msg: 'no such suite', checks: 0, data: {} }); continue; }
+      if (k) G.game.newGame();   // a suite starts as it does when it runs alone, not in the save the one before it left (a bloomed isle, no boss to wake)
       for (const [i, [tn, fn]] of s.tests.entries()) {
         if (o.only && !String(tn).includes(o.only)) continue;
         // tests/inpage.mjs (headless CI): o.shard = [k, n] runs every n-th test from the k-th (1-based); o.skip: exact

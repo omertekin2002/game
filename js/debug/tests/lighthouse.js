@@ -214,8 +214,10 @@ export const lighthouseTests = [
       }
       t.ok(feed(ui).length === lines && JSON.stringify(S.collect) === was && S.coins === gems, 'read again, and nothing more: no toast, nothing found twice, no gems', feed(ui));
       // Oona's: found, but this build may not have its text yet
+      ui.letter.art = {};
       S.collect.bottle['duskwick:1'] = true; t.frames(20);
       t.eq(JSON.stringify(state().slots), '[1,12]', 'a second bottle stands in slot 1');
+      t.ok(ui.letter.art.bottle, 'and the letter paper is asked for before it is read', ui.letter.art);
       const here = !!text('lore.bottle.1.body');
       t.eq(state().read.includes(1), here, 'to be read only once its letter is in the game');
       before(t, 1);

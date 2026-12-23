@@ -7,7 +7,8 @@
 //    the surface; and the niche with its rolled page (logNicheModel). A found bottle is gone; a read niche stays, empty, its
 //    spiral dark.
 //  - Heard and seen, once per approach each: a glassy clink within 15 m with a brighter glint, a log's three notes within 8 m
-//    as its spiral glows up. A bottle also glints every 2.5 s.
+//    as its spiral glows up and throws a few sparks. A bottle also glints every 2.5 s. The papers of the letter card are asked
+//    for on the same approach (js/hud/letter.js warm).
 //  - Use (js/targeting.js, js/interact.js) → game.openLetter(record): found (S.collect) and saved at once, then its card
 //    (js/hud/letter.js), then the toast with how many of how many. The keepsake bottle on the Sunny Shores is not one of
 //    these: it keeps its shipped lines (findSecret) and is Bottle 12 of the chain.
@@ -15,15 +16,17 @@
 //    letter is not in the game yet. G.debug.collect.clear() takes them, and that text, away again.
 import * as THREE from 'three';
 import { sfx } from './core.js';
+import { clamp } from './util.js';
 import { EV } from './events.js';
 import { foundLetter, hasLetter, letterCount, letterIds, letterRow } from './content/letters.js';
 import { mark } from './content/collect.js';
-import { chainBottleModel, logNicheModel } from './props.js';
+import { LOG_NICHE, chainBottleModel, logNicheModel } from './props.js';
 import { toonMat, sharedOutline, meshWithOutline } from './toon.js';
 import { addText, dropText, has as hasText, t as text } from './text/index.js';
 
-/** per kind: how near its cue plays (m) and how loud (it must carry that far). bob: how far a bottle rises (m), over how
- *  long (s); glint: every so often (s), seen from `far` (m); spiral: a waiting log's glow, and at its brightest */
+/** per kind: how near its cue plays (m) and how loud at that distance (it must carry that far; cueVol). bob: how far a bottle
+ *  rises (m), over how long (s); glint: every so often (s), seen from `far` (m); spiral: a waiting log's glow, and at its
+ *  brightest */
 export const LETTERS = {
   bottle: { list: 'bottles', cue: 'bottleClink', r: 15, vol: 4 },
   log: { list: 'logs', cue: 'logChime', r: 8, vol: 2 },
@@ -34,6 +37,9 @@ const REARM = 3;
 /** the sea's level (js/realms/world-realm.js terrain) */
 const SEA = 0;
 
+/** how loud the cue of `kind` plays from d m away: a Continue or a portal can put Pip right beside a letter, and there it is as
+ *  soft as it was written (js/audio.js place() quiets a sound with the distance beyond 2.5 m; this makes up for that) */
+export const cueVol = (kind, d) => LETTERS[kind].vol * clamp(d / LETTERS[kind].r, 1 / LETTERS[kind].vol, 1);
 /** a W.bottles / W.logs record for letter n of `kind` at (x, y, z), or null for no such letter */
 export function letterRecord(kind, n, x, y, z, rot = 0) {
   const r = letterRow(kind, n);
@@ -101,8 +107,9 @@ export default {
       const y = it.g.position.y;
       if (!it.near && d <= C.r) {
         it.near = true; it.pulse = 1;
-        if (o.kind === 'bottle') this.glint(it, 4);
-        sfx(C.cue, { x: o.x, y: y + 0.1, z: o.z, vol: C.vol });
+        if (o.kind === 'bottle') this.glint(it, 4); else this.shine(it);
+        sfx(C.cue, { x: o.x, y: y + 0.1, z: o.z, vol: cueVol(o.kind, d) });
+        g.ui.letter.warm();
       }
       if (o.kind === 'bottle' && d < LETTERS.far && (it.glint -= dt) <= 0) { it.glint = LETTERS.glint; this.glint(it, 1); }
     }
@@ -112,6 +119,12 @@ export default {
     const g = this.game, p = it.g.position;
     g.fx.glow(p.x, p.y + 0.16, p.z, 0xfff6d8, 0.5, 0.35);
     g.fx.sparkle(p.x, p.y + 0.18, p.z, 0xffffff, g.calmFx() ? 1 : n, 0.1);
+  },
+  /** a log's three notes, seen: a soft light over its spiral as long as they last, and three sparks (one, with Motion comfort) */
+  shine(it) {
+    const g = this.game, o = it.o, [, y, z] = LOG_NICHE.spiral, r = z + 0.06, x = o.x + Math.sin(o.rot || 0) * r, zz = o.z + Math.cos(o.rot || 0) * r;
+    g.fx.glow(x, o.y + y, zz, 0x6e4c20, 0.62, LETTERS.spiralT);
+    g.fx.sparkle(x, o.y + y + 0.1, zz, 0xe8c070, g.calmFx() ? 1 : 3, 0.12);
   },
   /** what is found is gone; the rest bobs and glows */
   afterCamera() {

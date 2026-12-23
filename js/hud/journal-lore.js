@@ -167,7 +167,7 @@ registerTab({
   icon: 'icons_journal:tab_lore',
   glyph: '❦',
   visible: (S) => loreRows(S).length > 0,
-  render(S, el) {
+  render(S, el, J) {
     const secs = loreRows(S), rows = [];
     if (!secs.length) { el.innerHTML = ''; return null; }
     let html = '';
@@ -180,6 +180,7 @@ registerTab({
       }
     }
     el.innerHTML = html;
+    if (J && rows.some((r) => r.row && r.found)) J.ui.letter.warm();   // a letter to read again: its paper, before it is opened
     return rows;
   },
   select(r, el, S, J) {

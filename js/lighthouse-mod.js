@@ -76,6 +76,7 @@ export default {
       if (q.use) q.use.off = !on || !hasLetter(q.row);
       if (q.shown === on) continue;
       q.shown = on;
+      if (on) this.game.ui.letter.warm();   // (the papers, before one is read)
       v.kit.pose('bottle:' + q.n, ['lh_bottle'], on ? { s: 1 } : HIDE);
     }
     this.burn(v, S);

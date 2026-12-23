@@ -44,6 +44,7 @@ export default {
   'ui.letter.log': 'Lamp Log',
   'ui.letter.shelf': 'Bottle {n}',   // S-075b: on the shelf in Pinch's Lamp Room
   'ui.letter.close': 'Close',
+  'ui.letter.more': 'read on',   // the key hint while a page goes on below
   'ui.letter.toast.bottle': '✿ A letter in a bottle! ({n}/{total})',
   'ui.letter.toast.log': '✿ {name} ({n}/{total})',
   'ui.lore.replay': 'Watch again',

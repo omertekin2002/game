@@ -2295,15 +2295,20 @@ is open (`EV.MODAL { modal: 'journal' }`).
 - **In the world**: a finds post-pass fills `W.bottles` and `W.logs` with `letterRecord(kind, n, x, y, z, rot)` records (y: the ground, or
   the niche's foot on its wall; rot: the way a niche opens). Module `letters` draws them (`props.js` `chainBottleModel`, afloat where y < 0;
   `logNicheModel`), hides what is found (a read niche stays, empty), and plays each cue once per approach: `bottleClink` within 15 m,
-  `logChime` within 8 m (`LETTERS`; again after 3 m more away). `js/targeting.js` offers **Open · A bottle** and **Read · Lamp Log** (a niche from its front).
+  `logChime` within 8 m (`LETTERS`; again after 3 m more away). `cueVol(kind, d)`: loud enough to carry from the edge of that reach, as soft as
+  written when an approach begins right beside it (a Continue, a portal). Each cue is seen too: the bottle's glint, a light and sparks at the
+  niche's keystone while its spiral glows up. `js/targeting.js` offers **Open · A bottle** and **Read · Lamp Log** (a niche from its front).
   A niche brings no collider: its post-pass places it in something solid.
-- **Finding one**: `game.openLetter(record)` marks it, emits `EV.COLLECT`, saves, opens the card, and toasts "(n/total)" once the card is
-  closed. The keepsake bottle on the Sunny Shores is no `W.bottles` record: `findSecret` keeps its shipped lines and marks `home:12`. An
+- **Finding one**: `game.openLetter(record)` marks it, opens the card, emits `EV.COLLECT` (in that order: an item a quest gives for it waits
+  while a menu is up), saves, and toasts "(n/total)" once the card is closed. The pickup feed's lines keep their time while a card is up
+  (`Feed.frame(held)`), so a quest it completed is still to be read then. The keepsake bottle on the Sunny Shores is no `W.bottles` record: `findSecret` keeps its shipped lines and marks `home:12`. An
   item with `collect: [kind, key]` (`log:1`, `log:2`) marks its page as it is given (`items.give`).
 - **The card**: `ui.openLetter(kind, n, { onClose })` → `ui.menu` `'letter'`, the world paused; from the journal (Read again) it closes back onto
-  its row. One 3:4 sheet measured in its own width (`--lw`), scrolling when it does not fit; `{ok}` turns the page down before it closes.
-  The paintings `ui_letter_paper` (cut out along its torn edge, under a wash of the row's `paper`) and `ui_logpage` (text lines sit
-  on its painted rules) load when first needed, else CSS sheets. A **hand** is a class `.hand_<id>` in `styles.css` over system fonts: the
+  its row. One 3:4 sheet measured in its own width (`--lw`), scrolling when it does not fit; `{ok}` turns the page down before it closes, and
+  the key hints say which it will do. The paintings `ui_letter_paper` (cut out along its torn edge, under a wash of the row's `paper`) and
+  `ui_logpage` (text lines sit on its painted rules; a longer page, Lamp Log 1, wears it in three pieces, the lower corner always at its end,
+  up to 2.13 widths tall) are asked for by `ui.letter.warm()`: as a cue plays, as the Lore tab or the lighthouse shelf shows a found letter, at
+  the latest as a card opens. Until then, or without them, CSS sheets. A **hand** is a class `.hand_<id>` in `styles.css` over system fonts: the
   step that ships a letter adds its writer's. `data-paper` names the colour the ink is read on for `hud.audit()`.
 
 ## 16. TUNE groups (`js/tune.js`)
@@ -2488,6 +2493,8 @@ await G.debug.test.run('all')            // every suite not marked heavy → { s
 await G.debug.test.run('wp3', { only: 'jump' })   // one suite, tests whose name contains 'jump'
 await G.debug.test.list()                // [{ name, desc, tests, heavy }]
 ```
+
+Of several suites run at once, each after the first begins on a new game, as it would alone.
 
 | Suites | |
 |---|---|

@@ -5,9 +5,11 @@ import { audit, contrast, frameContrast } from '../../hud/hud.js';
 import { SAVE_KEY, SECRETS } from '../../data.js';
 import { Assets } from '../../assets.js';
 import { store } from '../../core.js';
-import { BOTTLES, letterText } from '../../content/letters.js';
+import { BOTTLES, LOGS, letterIds, letterText } from '../../content/letters.js';
+import { addText, dropText, has as hasText } from '../../text/index.js';
 import { PAPERS } from '../../hud/letter.js';
-import { LETTERS } from '../../letters-mod.js';
+import { LETTERS, cueVol } from '../../letters-mod.js';
+import { LOG_NICHE } from '../../props.js';
 import { addQuests, removeQuests, start as startQuest } from '../../quests.js';
 
 async function fixture(name) { return (await fetch(new URL(`../../../tests/fixtures/saves/${name}.json`, import.meta.url))).json(); }
@@ -46,13 +48,22 @@ function stand(t, o, d, yaw = 0, y = 0.2) {
   t.D.teleport(x, z, yaw + Math.PI, Math.atan2(o.y + y - e.y, Math.hypot(o.x - e.x, o.z - e.z)));
   t.frames(3);
 }
-/** the sounds fn() asks for → [{ n, x, z }] */
+/** the sounds fn() asks for → [{ n, x, z, vol }] */
 function heard(t, fn) {
   const A = t.G.audio, was = A.sfx, out = [];
-  A.sfx = function (n, o) { out.push({ n, x: o && o.x, z: o && o.z }); return was.call(this, n, o); };
+  A.sfx = function (n, o) { out.push({ n, x: o && o.x, z: o && o.z, vol: o && o.vol }); return was.call(this, n, o); };
   try { fn(); } finally { A.sfx = was; }
   return out;
 }
+/** the particles fn() throws within `r` m of (x, y, z) */
+function sparks(game, x, y, z, r, fn) {
+  const P = game.fx.add, spawn = P.spawn;
+  let n = 0;
+  P.spawn = function (q) { const p = spawn.call(this, q); if (p && Math.hypot(p.x - x, p.y - y, p.z - z) < r) n++; return p; };
+  try { fn(); } finally { delete P.spawn; }
+  return n;
+}
+const hint = (ui) => ui.letter.foot.textContent;
 /** a fresh save in the sandbox */
 async function sandbox(t) {
   load(t, await fixture('act1-fresh'));
@@ -77,9 +88,19 @@ export const letterTests = [
     try {
       const S = game.S, o = D.collect.place('bottle', 1, -14, 6), clinks = (fn) => heard(t, fn).filter((s) => s.n === 'bottleClink');
       const far = () => D.teleport(6, 6, -Math.PI / 2), near = () => D.teleport(0.5, 6, -Math.PI / 2);
+      ui.letter.art = {};
       t.eq(clinks(() => { far(); t.frames(30); }).length, 0, 'silent from 20 m');
+      t.eq(Object.keys(ui.letter.art).length, 0, 'and the papers not asked for');
       const c = clinks(() => { near(); t.frames(90); });
       t.ok(c.length === 1 && c[0].x === o.x && c[0].z === o.z, 'one clink at 14.5 m, from the bottle', c);
+      t.ok(ui.letter.art.bottle && ui.letter.art.log, 'the letter card\'s papers are on their way before there is a card', ui.letter.art);
+      // loud enough at the edge of its reach, and as soft as it was written for a Continue right beside it
+      mod(game).onSession();
+      const by = clinks(() => { D.teleport(o.x + 1.2, 6, -Math.PI / 2); t.frames(5); });
+      t.ok(by.length === 1 && Math.abs(by[0].vol - 1) < 0.01, 'a Continue 1.2 m from it: the clink as soft as it was written', by);
+      const loud = [1, 3, 6, 10, 15].map((d) => cueVol('bottle', d) * Math.min(1, 2.5 / d));   // (js/audio.js place: 2.5 m / d)
+      t.ok(c[0].vol > 3.5 && loud.every((v) => v > 0.6 && v < 1.01), 'and about as loud from further off', [c[0].vol, loud]);
+      near(); t.frames(5);
       t.eq(clinks(() => { D.teleport(-3, 6); t.frames(30); D.teleport(2, 6); t.frames(30); D.teleport(-3, 6); t.frames(30); }).length, 0, 'not again while he is about');
       t.eq(clinks(() => { far(); t.frames(5); near(); t.frames(5); }).length, 1, 'again on the next approach');
       // the glints
@@ -113,7 +134,9 @@ export const letterTests = [
       t.ok(!drawnOf(game, o).g.visible && !(game.target && game.target.kind === 'bottle'), 'the bottle is gone', game.target && game.target.label);
       t.eq(clinks(() => { far(); t.frames(5); near(); t.frames(30); }).length, 0, 'and silent');
       // the Lore tab
+      ui.letter.art = {};
       openLore(t);
+      t.ok(ui.letter.art.bottle, 'a found letter\'s paper is asked for as the tab lists it', ui.letter.art);
       let r = lore(ui, 'Bottles');
       t.eq(r.secs.join('|'), 'Keepsakes|Bottles', 'a section of its own; no Lamp Logs while the game has none');
       t.eq(r.rows.length, 12, 'twelve slots');
@@ -147,16 +170,21 @@ export const letterTests = [
     } finally { await done(t); }
   }],
   ['a Lamp Log: three notes within 8 m as its spiral glows up, Read · Lamp Log from the front only, the print, "✿ Lamp Log 4 (1/1)", then a dark, empty niche', async (t) => {
-    const { game, ui, D } = t;
+    const { game, ui, D, settings } = t;
     await sandbox(t);
     try {
       const S = game.S, o = D.collect.place('log', 4, -8, 6, Math.PI / 2), it = drawnOf(game, o);
       let c = heard(t, () => { D.teleport(2, 6, -Math.PI / 2); t.frames(30); }).filter((s) => s.n === 'logChime');
       t.eq(c.length, 0, 'silent from 10 m');
-      const rest = it.spiral.x;
+      const rest = it.spiral.x, stone = [o.x + LOG_NICHE.spiral[2], o.y + LOG_NICHE.spiral[1], o.z, 0.35];
       let peak = 0;
-      c = heard(t, () => { D.teleport(-0.5, 6, -Math.PI / 2); for (let i = 0; i < 120; i++) { t.frames(1); peak = Math.max(peak, it.spiral.x); } }).filter((s) => s.n === 'logChime');
+      const chime = () => { D.teleport(-0.5, 6, -Math.PI / 2); for (let i = 0; i < 120; i++) { t.frames(1); peak = Math.max(peak, it.spiral.x); } };
+      let lit = sparks(game, ...stone, () => { c = heard(t, chime).filter((s) => s.n === 'logChime'); });
       t.ok(c.length === 1 && c[0].x === o.x, 'one chime at 7.5 m, from the niche', c);
+      t.eq(lit, 4, 'a light and three sparks at its keystone as it plays');
+      settings.set('reduceMotion', true);
+      try { D.teleport(6, 6, -Math.PI / 2); t.frames(5); lit = sparks(game, ...stone, chime); } finally { settings.set('reduceMotion', false); }
+      t.eq(lit, 2, 'one spark with Motion comfort');
       t.near(rest, LETTERS.spiral[0], 0.01, 'the spiral glows faintly while the page waits');
       t.ok(peak > LETTERS.spiral[1] * 0.95 && Math.abs(it.spiral.x - rest) < 0.01, 'and up with the notes, then as before', [peak, it.spiral.x]);
       stand(t, o, 1.3, -Math.PI / 2, 0.28);
@@ -228,13 +256,28 @@ export const letterTests = [
       startQuest(game.S, quest);
       t.press('interact'); t.frames(20);
       t.ok(game.S.quests[quest] === 'done' && ui.menu === 'letter' && !ui.dlg, 'a quest that wanted the bottle is done; what it gives waits for the letter', [game.S.quests[quest], ui.menu]);
+      // its feed line too: read for longer than a line lives, it is still to be seen as the card closes
+      const told = () => feed(ui).filter((l) => /Side story done/.test(l)).length, line = ui.feed.lines.find((l) => /Side story done/.test(l.e.textContent));
+      t.eq(told(), 1, 'the quest says so in the feed, under the card');
+      if (line) line.life = 300;
+      for (let i = 0; i < 6; i++) { await t.wait(100); t.frames(1); }
+      t.eq(told(), 1, 'the feed waits while the card is up');
       // a page longer than the card
       const v = ui.letter.view, p = v.querySelector('.ltext');
+      t.ok(/close/.test(hint(ui)) && !/read on|scroll/.test(hint(ui)), 'a whole page: the key closes it', hint(ui));
       for (let i = 0; i < 40; i++) p.append(p.firstElementChild.cloneNode(true));
+      t.frames(1);
+      t.ok(/scroll/.test(hint(ui)) && /E ?read on/.test(hint(ui)) && /Esc ?close/.test(hint(ui)), 'more below: the same key reads on, and Esc closes', hint(ui));
       t.press('interact'); t.frames(1);
       t.ok(ui.menu === 'letter' && v.scrollTop > 0, 'the first press turns down the page', v.scrollTop);
-      for (let i = 0; i < 60 && ui.menu; i++) { t.press('interact'); t.frames(1); }
+      for (let i = 0; i < 60 && ui.letter.below(); i++) { t.press('interact'); t.frames(1); }
+      t.frames(1);
+      t.ok(ui.menu === 'letter' && /E ?close/.test(hint(ui)) && !/read on/.test(hint(ui)), 'at its end the key closes, and says so', hint(ui));
+      t.press('interact'); t.frames(1);
       t.eq(ui.menu, null, 'the last one folds it up');
+      t.ok(told() === 1 && feed(ui).some((l) => /letter in a bottle/.test(l)), 'the quest\'s line and the letter\'s are both there to read', feed(ui));
+      for (let i = 0; i < 6; i++) { await t.wait(100); t.frames(1); }
+      t.eq(told(), 0, 'and the quest\'s goes in its time');
       t.frames(3);
       t.ok(ui.dlg && /Lantern/.test(ui.dlg.lines[0]), 'then Pip holds up the quest\'s gift', ui.dlg && ui.dlg.lines);
       t.dlgDone(); removeQuests([quest]); delete game.S.quests[quest]; t.frames(3);
@@ -268,19 +311,42 @@ async function inkOn(url, wash, ink, kind) {
   for (let i = 0; i < P.length; i += 4) worst = Math.min(worst, contrast(rgb(ink), [0, 1, 2].map((k) => (w ? P[i + k] * (1 - a) + w[k] * a : P[i + k]))));
   return [worst >= 4.5, kind + ': 4.5:1 on the darkest patch of the painting too', worst];
 }
+/** the first page of the Book as the bible has it (its longest), put in the game until its own step ships it → the ids added */
+async function firstPage() {
+  const T = letterIds(LOGS[0]), md = await (await fetch(new URL('../../../docs/roadmap/bible/lore.md', import.meta.url))).text(), add = {};
+  const myth = md.slice(md.indexOf('<a id="myth"></a>')).split('\n').filter((l) => l.startsWith('> ')).slice(0, 8), sign = /\*\*Sign:\*\* (.+)/.exec(md.slice(md.indexOf('<a id="log-1"></a>')));
+  for (const [id, s] of [[T.head, LOGS[0].title], ...T.body.map((id, i) => [id, myth[i].slice(2)]), [T.sign, sign[1]]]) if (!hasText(id)) add[id] = s;
+  addText(add);
+  return Object.keys(add);
+}
+/** the painted page goes on to the end of a page of any length: how much taller than the painting it is, in rules (a whole number,
+ *  or its lines leave the painted ones), and the painting's three pieces in widths of the sheet → [ok, what, data] */
+function pageArt(sheet, name) {
+  const w = sheet.getBoundingClientRect().width, H = sheet.getBoundingClientRect().height / w, more = (H - 4 / 3) / (44 / 768), px = (at, k) => parseFloat(getComputedStyle(sheet, at)[k]) / w;
+  const down = px('::before', 'top'), end = px('::after', 'top'), len = px('::after', 'height'), corner = (4 / 3) * 0.92;   // (where the painting's lower corner begins)
+  const ok = Math.abs(more - Math.round(more)) < 0.06 && down <= corner && end <= corner + (7 * 44) / 768 && Math.abs(end + len - H) < 0.01 && len >= 4 / 3 - corner;
+  return [ok, name + ': the painting goes on to its end, the lower corner there, every line on a rule', { H, more, down, end, len }];
+}
 export const letterLayoutTests = [
-  ['the letter card: a letter and a log page fit the screen, the text stays on the sheet, the ink passes 4.5:1 on its paper, the audit is clean; painted, or (?noassets) plain', async (t) => {
+  ['the letter card: a letter and the log pages, the longest too, fit the screen, the text stays on the sheet, the hand slants and the print stands, the ink passes 4.5:1 on its paper, the audit is clean; painted, or (?noassets) plain', async (t) => {
     const { game, ui, D } = t;
     load(t, await fixture('act1-fresh'));
     D.collect.place('log', 4, 0, 0);   // (for its test text)
+    const added = await firstPage();
     try {
-      for (const [kind, n] of [['bottle', 12], ['log', 4]]) {
+      for (const [kind, n] of [['bottle', 12], ['log', 4], ['log', 1]]) {
         t.ok(ui.openLetter(kind, n), kind + ' ' + n + ' opens');
         for (let i = 0; i < 80 && ui.letter.art[kind] === 'loading'; i++) await t.wait(50);
         t.frames(2); await t.nextFrame(); t.settle();
         const sheet = ui.letterEl.querySelector('.lsheet'), art = !!Assets.url('ui', PAPERS[kind]), R = rects(ui), [l, tp, r, b] = R.sheet;
         t.eq(sheet.classList.contains('painted'), art, kind + ': ' + (art ? 'on the painting' : 'on plain paper'));
-        t.ok(l >= 0 && r <= innerWidth && Math.abs((b - tp) / (r - l) - 4 / 3) < 0.02, kind + ': a 3:4 sheet, inside the screen', R);
+        const long = n === 1, name = kind + ' ' + n;
+        t.ok(l >= 0 && r <= innerWidth && (long ? (b - tp) / (r - l) > 1.4 : ui.lay === 'land' || Math.abs((b - tp) / (r - l) - 4 / 3) < 0.02), name + (long ? ': a page longer than 3:4, as wide as the screen has room for' : ': a 3:4 sheet, inside the screen'), R);
+        if (!long && ui.lay !== 'land') t.ok(tp >= R.view[1] - 1 && b <= R.view[3] + 1 && R.view[1] >= 0 && R.view[3] <= innerHeight && ui.letter.below() === 0, name + ': the whole sheet shows at once', R);
+        if (kind === 'log' && art) t.ok(...pageArt(sheet, name));
+        const cs = getComputedStyle(sheet.querySelector('.ltext')), m = new DOMMatrix(cs.transform);
+        t.near(Math.atan2(m.b, m.a) * 180 / Math.PI, kind === 'bottle' ? -4 : 0, 0.05, name + (kind === 'bottle' ? ': Shellby\'s hand climbs 4 degrees' : ': the print stands straight'));
+        t.eq(cs.fontStyle, 'normal', name + ': upright letters');
         t.ok(R.text.length >= 2 && R.text.every((q) => q[0] >= l + 6 && q[2] <= r - 6 && q[1] >= tp && q[3] <= b), kind + ': every line on it', R);
         t.ok(parseFloat(getComputedStyle(sheet.querySelector('.ltext')).fontSize) >= 13, kind + ': large enough to read', getComputedStyle(sheet.querySelector('.ltext')).fontSize);
         const c = frameContrast().find(([f]) => /lsheet/.test(f));
@@ -291,6 +357,6 @@ export const letterLayoutTests = [
         t.ok(audit().list.some((x) => x[1] === 'contrast'), kind + ': pale ink would not pass', audit().list);
         ui.closeMenu(true); t.frames(1); t.settle();
       }
-    } finally { if (ui.menu) ui.closeMenu(true); D.collect.clear(); t.frames(1); }
+    } finally { if (ui.menu) ui.closeMenu(true); D.collect.clear(); dropText(added); t.frames(1); }
   }],
 ];

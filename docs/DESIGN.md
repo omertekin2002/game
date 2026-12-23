@@ -352,7 +352,7 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
     middle of the screen, in its writer's own hand; folded up, "✿ A letter in a bottle! (n/N)" counts it. **Read again** in the
     Lore tab opens it as often as one likes.
   - **Lamp Logs** are thirty pages of the Lamplighters' Book, in small stone niches with a spiral on the keystone. A waiting
-    page's spiral glows, and brightens with three soft notes as Pip comes within 8 m: **Read · Lamp Log**, a ruled page in plain print. The
+    page's spiral glows, and brightens with a soft light, a few sparks and three soft notes as Pip comes within 8 m: **Read · Lamp Log**, a ruled page in plain print. The
     first ones are on Duskwick; until then the Lore tab does not mention them.
 - **Ask the Tree**: every quest not done has the button in its detail. The first press drops a leaf card (a 0.8 s
   flutter, none with Motion comfort) with the nudge; the button then reads **Ask again**, and the second press adds the

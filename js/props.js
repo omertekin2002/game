@@ -264,13 +264,13 @@ export const chainBottleModel = (afloat) => (afloat ? cache.bottleAfloat || (cac
 /** a Lamp Log's niche (S-075a; the box fallback of kit_log_niche, docs/roadmap/bible/atlas-isles.md#kit-log-niche, until
  *  S-082b's arched one): 0.6 m tall, 0.45 wide, 0.35 deep, its foot at the origin, open toward +Z. { niche, page (the rolled
  *  page: gone once it is read), spiral (the glyph on the keystone: glows while it waits) }. ≤ 200 tris */
-const LOG_NICHE = { w: 0.45, h: 0.6, d: 0.35, page: 0.137, spiral: [0, 0.515, 0.19] };   // page, spiral: where they are (m)
+export const LOG_NICHE = { w: 0.45, h: 0.6, d: 0.35, page: 0.137, spiral: [0, 0.515, 0.19] };   // page, spiral: where they are (m)
 function logNiche() {
   const N = LOG_NICHE, b = new GB(), p = new GB(), s = new GB(), stone = 0xd9cdb4, shade = 0xb8aa90;
   b.box(N.w, 0.09, N.d, stone, { y: 0.045 });                                                                       // the sill
   b.box(0.07, 0.34, N.d, stone, { x: -(N.w - 0.07) / 2, y: 0.26 }); b.box(0.07, 0.34, N.d, stone, { x: (N.w - 0.07) / 2, y: 0.26 });
   b.box(N.w - 0.14, 0.34, 0.05, shade, { y: 0.26, z: -(N.d - 0.05) / 2 });                                          // its back
-  b.box(N.w + 0.05, 0.1, N.d + 0.02, stone, { y: 0.48 }); b.box(0.17, 0.17, N.d + 0.02, stone, { y: 0.515 });       // the lintel and its keystone
+  b.box(N.w + 0.05, 0.1, N.d + 0.01, stone, { y: 0.48 }); b.box(0.17, 0.166, N.d + 0.02, 0x927e66, { y: 0.517 });      // the lintel; its keystone stands 5 mm out of it (no shared face) and is darker, so that the light in its Spiral shows
   b.cyl(0.028, 0.032, 0.07, 0xf4e6c0, { x: 0.12, y: 0.125, z: -0.02, seg: 6, outline: false });                     // a candle stub
   p.cyl(0.042, 0.042, 0.22, 0xefe3c8, { x: -0.03, y: N.page, z: 0.04, rz: Math.PI / 2, ry: 0.18, seg: 8 });   // the rolled page
   p.cyl(0.045, 0.045, 0.03, 0xb55d4c, { x: -0.03, y: N.page, z: 0.04, rz: Math.PI / 2, ry: 0.18, seg: 8, outline: false });   // its ribbon

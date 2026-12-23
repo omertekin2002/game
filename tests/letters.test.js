@@ -87,6 +87,9 @@ test('the models: a corked bottle without its sand when afloat, and the box nich
   const b = box(N.niche), s = box(N.spiral), p = box(N.page);
   expect([b.min.y, b.max.y, b.max.x - b.min.x, b.max.z - b.min.z].map((v) => +v.toFixed(2) + 0)).toEqual([0, 0.6, 0.5, 0.37]);
   expect(s.min.z).toBeGreaterThan(b.max.z);                                       // the spiral lies on the keystone's face, not in it
+  // the keystone is darker than the stone round it, and no other face lies in the plane of its front (they would flicker)
+  const P = N.niche.geo.attributes.position, C = N.niche.geo.attributes.color, front = [...Array(P.count).keys()].filter((i) => P.getZ(i) > b.max.z - 0.004);
+  expect(front.length > 0 && front.every((i) => Math.abs(P.getX(i)) < 0.086 && C.getX(i) < 0.4)).toBe(true);
   expect([p.min.y > 0.09, p.max.y < 0.43, p.min.x > -0.155, p.max.x < 0.155]).toEqual([true, true, true, true]);   // the page rests inside
   const n = N.spiral.geo.attributes.normal;
   expect(Math.min(...Array.from({ length: n.count }, (_, i) => n.getZ(i)))).toBeGreaterThan(0.99);   // and faces out
