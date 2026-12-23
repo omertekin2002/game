@@ -15,6 +15,13 @@
 //   touch              taps on the tab, a heading and a row, with nothing in the way; every row has its picture
 //   the audit          the tab folded, unfolded and on a row, the strip on the card whichever tab is open
 //   the keys           a chest, a pouch, a visit and a dungeon's chest count as the game saves them; the tracker's percentage
+// S-076, Hoot's vistas (the rules are tests/vistas.test.js, the places tests/world.test.js):
+//   the prompt         Sketch by each post with the look on its view; none 25° aside, up, down or two steps off; both cameras
+//   sketching          the pencil and its sound, the card, "(n/3) · +5 gems", the post's card and the Board; again: nothing paid
+//   ends early         a menu, a line, dizziness, quitting and a realm swap under the pencil: paid once, said, nothing left over
+//   the tenth          its page and its note in the Field Notes' Lore tab, each sketch large with its caption
+//   the Board          read in the plaza by keyboard, pad and touch; thirty places, names in pencil, captions; the audit
+//   what it costs      draw calls of the posts and the Board; the first sight of a sketch compiles nothing
 import { SAVE_KEY } from '../../data.js';
 import { store } from '../../core.js';
 import { EV } from '../../events.js';
@@ -125,6 +132,24 @@ function readTab(ui) {
 function openTab(t) { t.D.press('journal', 0); t.frames(2); t.game.ui.journal.setTab('completion'); t.frames(1); return readTab(t.game.ui); }
 /** unfold every group */
 const openRows = (ui, J) => { J.setTab('completion'); for (const g of readTab(ui).groups) if (!g.open) heading(ui, g.id).click(); };
+// ---- Hoot's vistas
+const V = (game) => game.vistas, post = (game, id) => game.world.vistas.find((o) => o.id === id);
+/** by post `id` with the look `yaw`, `pitch` degrees off its view, `back` m on the sketcher's side and `side` m beside it */
+function by(t, id, { yaw = 0, pitch = 0, back = 1, side = 0.5 } = {}) {
+  const o = post(t.game, id), s = Math.sin(o.look.yaw), c = Math.cos(o.look.yaw), D2R = Math.PI / 180;
+  t.D.teleport(o.x - s * back - c * side, o.z - c * back + s * side, o.look.yaw + yaw * D2R, o.look.pitch + pitch * D2R);
+  t.game._tgt = null; t.frames(3);
+  return t.game.target;
+}
+/** press Use on the view of `id` and let the pencil run: `sec` seconds of play */
+function draw(t, id, sec = 0) { by(t, id); t.press('interact'); t.frames(1 + Math.round(sec * 60)); }
+const cardUp = (ui) => !ui.sketchCard.el.classList.contains('hidden');
+/** the Board's places as the player sees them → { on: [names pinned up], known: [names in pencil], n } */
+function readBoard(ui) {
+  const L = [...ui.boardEl.querySelectorAll('.bslot')];
+  return { n: L.length, on: L.filter((e) => e.classList.contains('on')).map((e) => e.querySelector('.vsk b').textContent), known: L.filter((e) => e.classList.contains('known')).map((e) => e.textContent) };
+}
+const NAMES = ['The Isle from the Bridge', 'The Lighthouse from Islet 1', 'Where the River Starts'];
 const heading = (ui, id) => ui.journalEl.querySelector(`.jrow[data-g="${id}"]`);
 const pct = (ui) => { ui.closeMenu(true); ui.openPause(); const e = ui.pauseEl.querySelector('.tchip[data-k="pct"] b').textContent; ui.closeMenu(true); return e; };
 
@@ -384,12 +409,12 @@ export default function register(suite) {
         let r = readTab(ui);
         t.eq(r.total, `${tally(S).pct}% of everything`, 'the whole percentage');
         t.eq(r.groups.map((g) => [g.id, g.title, g.sub, g.open].join('|')).join(' '), 'home|Starseed Isle||true cloudbell|Cloudbell Gardens|Not yet visited|false game|Whole game||true', 'home unfolded, the gardens he has not seen folded, the whole game');
-        t.eq(JSON.stringify(r.groups[0].rows), JSON.stringify({ Chests: '8/19', Keepsakes: '2/4', Regions: '✓5/5', Guardians: '✓3/3', Errands: '1/2' }), 'home, row by row');
+        t.eq(JSON.stringify(r.groups[0].rows), JSON.stringify({ Chests: '8/19', Keepsakes: '2/4', Vistas: '0/3', Regions: '✓5/5', Guardians: '✓3/3', Errands: '1/2' }), 'home, row by row');
         t.eq(JSON.stringify(r.groups[2].rows), JSON.stringify({ Story: '✓3/3', Hearts: '6/8', Activities: '0/1', Plushies: '0/3', Rematches: '0/3', Bestiary: '✓10/10', Bottles: '✓1/1' }), 'and the whole game');
         t.eq(ui.journalEl.querySelector('.jmargin').textContent, text('hoot.margin.completion.1').slice(0, S.flags.ch7 ? 0 : undefined), 'Hoot has a word in the margin');
         t.eq(J.sel, 0, 'on the first heading');
         const left = [...ui.journalEl.querySelectorAll('.jcleft li')].map((e) => e.textContent.replace(/^[^A-Za-z]+/, ''));
-        t.eq(left.join('|'), 'Chests11 to go|Keepsakes2 to go|Errands1 to go', 'whose page says what is left', left);
+        t.eq(left.join('|'), 'Chests11 to go|Keepsakes2 to go|Vistas3 to go|Errands1 to go', 'whose page says what is left', left);
         D.press('interact', 0); t.frames(1);
         r = readTab(ui);
         t.ok(!r.groups[0].open && !Object.keys(r.groups[0].rows).length && J.sel === 0, '{ok} on the heading folds it', r.groups[0]);
@@ -501,5 +526,187 @@ export default function register(suite) {
         if (t.ok(!!c, 'the chest is there under the id on the page')) { open(c); t.eq(row('home', 'chests'), '3/' + all, 'and counts once it is open'); }
       } finally { if (ui.menu) ui.closeMenu(true); await D.realm('home'); t.frames(5); }
     }],
-  ], { desc: 'the collectible kinds: heart petals and rows of hearts (S-072), the Completion tab (S-074)', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
+
+    ['Sketch is offered by each post with the look on its view, in both cameras; 25° aside, too high, too low or two steps off it is not', async (t) => {
+      const { game, D } = t, bad = [];
+      await fresh(t);
+      for (const mode of ['fp', 'tp']) for (const [i, id] of ['home:v1', 'home:v2', 'home:v3'].entries()) {
+        D.setView(mode); t.frames(2);
+        const label = (o) => { const g = by(t, id, o); return g ? g.label : null; }, want = 'Sketch · ' + NAMES[i], see = (name, o, yes) => { const l = label(o); if ((l === want) !== yes || (!yes && /Sketch/.test(l || ''))) bad.push([mode, id, name, l]); };
+        see('on the view', {}, true); see('15° aside', { yaw: 15 }, true); see('12° down', { pitch: -12 }, true); see('on the other side of the easel', { back: -1 }, true);
+        for (const yaw of [25, -25, 180]) see(yaw + '° aside', { yaw }, false);
+        see('17° up', { pitch: 17 }, false); see('17° down', { pitch: -17 }, false); see('two steps back', { back: 2.1 }, false);
+        if (mode === 'fp') { const g = by(t, id, { yaw: 25 }); if (g) bad.push([id, '25° aside: a prompt', g.label]); }
+      }
+      t.eq(bad.length, 0, 'wrong: ' + JSON.stringify(bad));
+    }],
+
+    ['sketching the three: the pencil, the card, five gems and "(n/3)" once each, on the post\'s card and the Board; again pays nothing', async (t) => {
+      const { game } = t, { ui } = game, S = await fresh(t), c0 = S.coins;
+      for (const [i, id] of ['home:v3', 'home:v1', 'home:v2'].entries()) {   // (in another order than the Board's)
+        const name = NAMES[+id.slice(-1) - 1];
+        ui.feed.clear(); by(t, id);
+        const r = listen(t, () => { t.press('interact'); t.frames(2); });
+        t.eq(r.sounds.filter((x) => x.n === 'sketch').length, 1, id + ': the pencil is heard');
+        const kept = store.get(SAVE_KEY);
+        t.ok(S.coins === c0 + 5 * (i + 1) && S.collect.vista[id] === true && kept.coins === S.coins && kept.collect.vista[id] === true, id + ': his at once, and saved', { coins: S.coins, kept: kept.collect.vista });
+        t.ok(cardUp(ui) && ui.sketchCard.el.querySelector('.vname').textContent === name && !V(game).view.shown.includes(id), 'the paper is up, the post still blank');
+        const im = ui.sketchCard.el.querySelector('.vsk img');
+        t.ok(!Assets.url('ui', 'sketch_' + id.replace(':v', '_')) ? !im : im.getAttribute('src') === Assets.url('ui', 'sketch_' + id.replace(':v', '_')), 'its own painting');
+        t.frames(20); t.eq(feedLines(game).join(), '', 'no word while he draws');
+        t.eq(game.target, null, 'and no prompt under the card');
+        t.press('interact'); t.frames(60);
+        t.eq(feedLines(game).join('|'), text('ui.vista.sketched', { name, n: i + 1, total: 3, gems: 5 }), 'then what it was and paid');
+        t.ok(V(game).view.shown.includes(id), 'and it is on the post\'s card');
+        t.frames(160); t.ok(cardUp(ui), 'it stays up'); t.frames(30); t.ok(!cardUp(ui) && !V(game).card, 'for three seconds');
+        t.eq(S.coins, c0 + 5 * (i + 1), 'a press under the card did nothing');
+      }
+      const before = JSON.stringify([S.coins, S.collect, S.flags]);
+      ui.feed.clear(); draw(t, 'home:v1', 2);
+      t.ok(cardUp(ui) && !feedLines(game).length && JSON.stringify([S.coins, S.collect, S.flags]) === before, 'once more: the picture, and nothing paid or said', feedLines(game));
+      t.frames(160); t.ok(!cardUp(ui), 'and it goes');
+      const b = game.world.hootsBoard;
+      t.D.teleport(b.x + Math.sin(b.rot) * 1.7, b.z + Math.cos(b.rot) * 1.7, b.rot + Math.PI, 0.05); t.frames(3);
+      t.press('interact'); t.frames(2);
+      t.eq(JSON.stringify(readBoard(ui)), JSON.stringify({ n: 30, on: NAMES, known: [] }), 'the Board has the three, in order');
+      ui.closeMenu(true); t.frames(1);
+    }],
+
+    ['whatever ends a sketch early, it is paid once and said, and nothing is left: a menu, a line, dizziness, a realm swap, quitting', async (t) => {
+      const { game, D } = t, { ui } = game, said = (i, n = 1) => text('ui.vista.sketched', { name: NAMES[i], n, total: 3, gems: 5 });
+      const clean = (what) => t.ok(!cardUp(ui) && !V(game).card, what + ': the card is gone');
+      let S = await fresh(t), c0 = S.coins;
+      draw(t, 'home:v1', 0.3); D.press('map', 0); t.frames(3);
+      clean('the map'); t.eq(feedLines(game).join(), said(0), 'the map: said'); ui.closeMenu(true); t.frames(2);
+      ui.feed.clear(); draw(t, 'home:v2', 0.3); ui.say(['Hello!'], {}); t.frames(2);
+      clean('a line'); t.eq(feedLines(game).join(), said(1, 2), 'a line: said'); t.dlgDone(); await t.wait(130);
+      ui.feed.clear(); D.god(false); draw(t, 'home:v3', 0.3); S.hp = 1; game.playerHurt(9, game.player.pos.x + 1, game.player.pos.z, 1, 'enemy'); t.frames(4);
+      t.ok(game.player.state === 'dizzy', 'dizzy', game.player.state); clean('dizzy');
+      for (let i = 0; i < 600 && (game.player.state === 'dizzy' || game.trans); i++) t.frames(1);
+      D.god(true); t.eq(S.coins, c0 + 15, 'fifteen gems for three');
+      // a realm swap, then quitting: each a new save
+      S = await fresh(t); c0 = S.coins;
+      ui.feed.clear(); draw(t, 'home:v1', 0.3);
+      await D.realm('sandbox'); t.frames(5);
+      clean('a swap'); t.ok(feedLines(game).includes(said(0)), 'a swap: said', feedLines(game)); t.ok(!V(game).view && !game.target, 'no post there');
+      await D.realm('home'); t.frames(5);
+      t.ok(V(game).view.shown.join() === 'home:v1' && S.coins === c0 + 5, 'back home it is on its post, paid once', V(game).view.shown);
+      draw(t, 'home:v2', 0.3);
+      const kept = store.get(SAVE_KEY);
+      game.saveAndQuit(); for (let i = 0; i < 200 && game.state !== 'title'; i++) t.frames(3);
+      t.eq(game.state, 'title', 'quit'); clean('quit');
+      load(t, kept);   // (what the page had saved the moment he pressed)
+      t.ok(game.S !== S && game.S.coins === c0 + 10 && V(game).view.shown.join() === 'home:v1,home:v2', 'Continue: both on their posts, both paid', [game.S.coins, V(game).view.shown]);
+      ui.feed.clear(); draw(t, 'home:v2', 1.5); t.eq(game.S.coins, c0 + 10, 'and not again'); V(game).finish(); t.frames(1);
+    }],
+
+    ['the tenth sketch opens a page: the feed, the Sketchbook in the Lore tab, Hoot\'s note in the margin', async (t) => {
+      const { game } = t, { ui } = game, S = await fresh(t), J = ui.journal;
+      S.collect.vista = Object.fromEntries(['duskwick:v1', 'duskwick:v2', 'pinewhistle:v1', 'pinewhistle:v2', 'pinewhistle:v3', 'archwater:v1', 'archwater:v2', 'archwater:v3', 'home:v2'].map((k) => [k, true]));
+      const c0 = S.coins, rowsOf = () => J.rows.filter((r) => r.sec === 'sketchbook').map((r) => r.title), pick = (title) => { J.select(J.rows.findIndex((r) => r.title === title)); t.frames(1); }, margin = () => ui.journalEl.querySelector('.jmargin').textContent;
+      try {
+        ui.openJournal('lore'); t.eq(rowsOf().join('|'), NAMES[1], 'nine: the sketches this isle has, no page'); pick(NAMES[1]);
+        t.ok(!/sketches/.test(margin()), 'nor a note', margin()); ui.closeMenu(true); t.frames(1); await t.wait(130);
+        ui.feed.clear(); draw(t, 'home:v1', 1.4);
+        t.eq(feedLines(game).join('|'), [text('ui.vista.sketched', { name: NAMES[0], n: 2, total: 3, gems: 5 }), text('ui.vista.page')].join('|'), 'the tenth: two lines');
+        t.ok(S.coins === c0 + 5 && S.flags['vista:ch1'] === true && !S.flags['vista:ch2'], 'five gems, the first page');
+        ui.feed.clear(); V(game).finish(); draw(t, 'home:v3', 1.4); t.eq(feedLines(game).length, 1, 'the eleventh opens nothing'); V(game).finish();
+        ui.openJournal('lore'); t.eq(rowsOf().join('|'), [...NAMES, text('lore.vista.ch1.name')].join('|'), 'the Sketchbook: three sketches and the page');
+        pick(NAMES[2]);
+        const pic = ui.journalEl.querySelector('.jdbody .vsk'), cap = ui.journalEl.querySelector('.jdbody .jstep');
+        t.ok(pic && box(pic).width >= 200 && cap.textContent === text('home.vista.v3.caption'), 'a sketch large, with his caption', pic && box(pic).width);
+        t.eq(margin(), text('home.hoot.sketch.10'), 'his note on ten');
+        pick(text('lore.vista.ch1.name'));
+        t.eq(ui.journalEl.querySelector('.jdbody .frame-letter').textContent, text('lore.vista.ch1'), 'the page itself');
+        const a = audit(); t.eq(a.count, 0, 'the audit: ' + JSON.stringify(a.list));
+      } finally { if (ui.menu) ui.closeMenu(true); V(game).finish(); t.frames(1); }
+    }],
+
+    ['Hoot\'s Board in the plaza by keyboard, pad and touch: thirty places, names in pencil, a caption under each sketch; clean at this viewport', async (t) => {
+      const { game, D } = t, { ui, input } = game, S = await fresh(t), b = game.world.hootsBoard, was = input.touchVisible, desk = ui.lay === 'desk';
+      const stand = () => { D.teleport(b.x + Math.sin(b.rot) * 1.7, b.z + Math.cos(b.rot) * 1.7, b.rot + Math.PI, 0.05); t.frames(3); return game.target && game.target.label; };
+      const settle = async () => { await t.wait(300); await t.nextFrame(); t.settle(); };
+      try {
+        D.teleport(b.x - Math.sin(b.rot) * 1.5, b.z - Math.cos(b.rot) * 1.5, b.rot, 0.05); t.frames(3); t.eq(game.target, null, 'nothing to read on its back');
+        t.eq(stand(), 'Read · Hoot\'s Board', 'the prompt');
+        const his = () => JSON.stringify([S.coins, S.collect, S.flags, S.quests]), before = his();
+        t.press('interact'); t.frames(2);
+        t.eq(ui.menu, 'board', 'open');
+        t.eq(JSON.stringify(readBoard(ui)), JSON.stringify({ n: 30, on: [], known: NAMES }), 'nothing up yet: the three to be had, in pencil');
+        t.eq(ui.boardEl.querySelector('.bcount').textContent, '0 of 30', 'the count');
+        t.eq(ui.boardEl.querySelector('.bnote').textContent.includes(text('home.hoot.board.none')) && ui.boardEl.querySelector('.bnote').textContent.includes(text('ui.vista.board.hint')), true, 'and what to look for');
+        await settle(); let a = audit(); t.ok(a.rects.board && !a.count, 'the audit, empty: ' + JSON.stringify(a.list));
+        t.eq(getComputedStyle(ui.boardEl.querySelector('.bgrid')).gridTemplateColumns.split(' ').length, 6, 'six to a row');
+        D.press('interact', 0); t.frames(2); t.eq(ui.menu, null, 'Use puts it away'); t.eq(his(), before, 'the save is as it was');
+        S.collect.vista = { 'home:v3': true, 'home:v1': true }; S.collect.vista['duskwick:v1'] = true;
+        input.setDevice('pad'); await t.wait(130); stand(); D.press('interact', 0); t.frames(2);
+        t.eq(JSON.stringify(readBoard(ui)), JSON.stringify({ n: 30, on: [NAMES[0], NAMES[2]], known: [NAMES[1]] }), 'two up, in id order, a place kept for the third');
+        t.eq(ui.boardEl.querySelector('.bcount').textContent, '2 of 30', 'two');
+        const sel = () => [...ui.boardEl.querySelectorAll('.bslot')].findIndex((e) => e.classList.contains('sel')), seen = (e) => { const r = box(e); return r.width > 0 && r.height > 0; };
+        t.eq(sel(), 0, 'the first is chosen'); D.press('right', 0); t.frames(1); t.eq(sel(), 1, 'right: the place kept');
+        if (!desk) t.eq(ui.boardEl.querySelector('.blook').textContent, NAMES[1], 'its name, on a phone');
+        D.press('right', 0); t.frames(1); t.eq(sel(), 2, 'the next one up'); D.press('right', 0); t.frames(1); t.eq(sel(), 0, 'and round');
+        const cap = [...ui.boardEl.querySelectorAll('.bslot.on p')], look = ui.boardEl.querySelector('.blook');
+        t.eq(cap.map((e) => e.textContent).join('|'), [text('home.vista.v1.caption'), text('home.vista.v3.caption')].join('|'), 'Hoot\'s captions');
+        t.ok(desk ? cap.every(seen) && !seen(look) : !cap.some(seen) && seen(look) && look.textContent.includes(text('home.vista.v1.caption')), 'to be read under each, or on a phone with the chosen one');
+        await settle(); a = audit(); t.eq(a.count, 0, 'the audit, with two: ' + JSON.stringify(a.list));
+        const G = box(ui.boardEl.querySelector('.bgrid')), C = box(ui.boardEl.querySelector('.card')); t.ok(G.right <= C.right && G.left >= C.left, 'the cork on the card');
+        D.press('dash', 0); t.frames(2); t.eq(ui.menu, null, 'B puts it away');
+        input.showTouch(); input.setDevice('touch'); await t.wait(130); stand(); D.press('interact', 0); t.frames(2); await t.wait(400); await settle();
+        const third = ui.boardEl.querySelectorAll('.bslot')[2], r = box(third), hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+        t.ok(hit && third.contains(hit), 'a finger lands on the third'); hit.click(); t.frames(1); t.eq(sel(), 2, 'and chooses it');
+        const back = ui.boardEl.querySelector('[data-close]'), q = box(back); t.ok(back.contains(document.elementFromPoint((q.left + q.right) / 2, (q.top + q.bottom) / 2)), 'Back is on the screen');
+        back.click(); t.frames(1); t.eq(ui.menu, null, 'and puts it away');
+      } finally { if (ui.menu) ui.closeMenu(true); if (!was) { input.touchVisible = false; input.touchRoot.classList.add('hidden'); } input.setDevice('keyboard'); t.frames(1); }
+    }],
+
+    ['the sketch card at this viewport, with and without touch buttons: clear of everything; the hint shows until the first sketch', async (t) => {
+      const { game } = t, { ui, input } = game, was = input.touchVisible, S = await fresh(t);
+      const hint = () => ui.coach.hints.concat(ui.coach.hint || []).some((h) => h.k === 'vista');
+      try {
+        ui.coach.seen.delete('vista');   // (an earlier test's: a hint is not said twice within a minute)
+        by(t, 'home:v1', { yaw: 60 }); t.frames(60); t.ok(!hint(), 'not at once'); t.frames(150); t.ok(hint(), 'a moment by an easel: what it is for');
+        ui.coach.hints.length = 0; ui.coach.hint = null; ui.coach.stop(); t.frames(5);
+        for (const touch of [false, true]) {
+          if (touch) { input.showTouch(); input.setDevice('touch'); }
+          t.frames(5); draw(t, 'home:v' + (touch ? 2 : 1), 1.5);
+          await t.wait(400); await t.nextFrame(); t.settle();
+          for (const e of ui.sketchCard.el.getAnimations({ subtree: true })) e.finish();
+          const a = audit(); t.ok(a.rects.sketchcard, 'it is up'); t.eq(a.count, 0, (touch ? 'touch: ' : '') + JSON.stringify(a.list));
+          V(game).finish();
+        }
+        load(t, { ...S, collect: { ...S.collect, vista: { 'home:v1': true } } });
+        ui.coach.seen.delete('vista');
+        by(t, 'home:v3', { yaw: 60 }); t.frames(240); t.ok(!hint(), 'he knows by now');
+      } finally { V(game).finish(); if (!was) { input.touchVisible = false; input.touchRoot.classList.add('hidden'); } input.setDevice('keyboard'); ui.coach.hints.length = 0; ui.coach.stop(); t.frames(1); }
+    }],
+
+    ['a post and the Board are a draw each, and one more within reach of the ink; a sketch\'s first sight compiles no shader', async (t) => {
+      const { game, D } = t, W = game.world, S = await fresh(t), info = game.renderer.info, sm = game.renderer.shadowMap, rows = [], root = V(game).view.root;
+      const count = () => {
+        const was = info.autoReset, drawn = sm.render, sh = { n: 0 };
+        info.autoReset = false; info.reset();
+        sm.render = function (...a) { const c = info.render.calls; drawn.apply(this, a); sh.n += info.render.calls - c; };
+        t.frames(1, { draw: true });
+        sm.render = drawn; info.autoReset = was;
+        return info.render.calls - sh.n;
+      };
+      const b = W.hootsBoard, o = post(game, 'home:v1'), views = [[o.id, o.x + Math.sin(o.rot) * 1.6, o.z + Math.cos(o.rot) * 1.6, o.rot + Math.PI, 2], ['Board', b.x + Math.sin(b.rot) * 3, b.z + Math.cos(b.rot) * 3, b.rot + Math.PI, 2], ['plaza', b.x + Math.sin(b.rot) * 24, b.z + Math.cos(b.rot) * 24, b.rot + Math.PI, 1]];
+      const show = (on) => { root.visible = on; t.frames(2); return count(); };
+      for (const [name, x, z, yaw, most] of views) {
+        D.teleport(x, z, yaw, -0.05); t.frames(8); t.clearEnemies();
+        let on = 0;
+        const more = [0, 1].map(() => (on = show(true)) - show(false)), least = Math.min(...more);   // (a butterfly comes and goes)
+        root.visible = true;
+        rows.push([name, on, more.join('/')]);
+        t.ok(least <= most && (name === 'plaza' || least >= 1), `${name}: ${least} calls`, rows[rows.length - 1]);
+      }
+      t.note('calls', rows);
+      by(t, 'home:v1'); t.frames(2, { draw: true });
+      const programs = info.programs.length;
+      draw(t, 'home:v1', 1.5); t.frames(2, { draw: true });
+      t.ok(V(game).view.shown.includes('home:v1') && S.collect.vista['home:v1'], 'sketched'); t.eq(info.programs.length, programs, 'programs');
+      V(game).finish(); t.frames(1);
+    }],
+  ], { desc: 'the collectible kinds: heart petals and rows of hearts (S-072), the Completion tab (S-074), Hoot\'s vistas and his Board (S-076)', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
 }

@@ -81,6 +81,13 @@ function reachable(S, REALMS, id) {
   return open(realmAt(REALMS, id)) && open(realmAt(REALMS, landOf(REALMS, id)));
 }
 
+/** the realm of a save id: the first of its parts that names one ('under_roots:r4:c1', 'bench:home:b1', 'hollow_home_1'), else its land */
+const realmOf = (REALMS, id, land) => id.split(':').find((p) => Object.hasOwn(REALMS, p)) || land;
+/** every id of the list `kind` of STATS ('vistas', 'chests' …) in the realms save S can reach, land by land */
+export function openIds(S, STATS, REALMS, kind) {
+  return Object.keys(STATS).filter((id) => reachable(S, REALMS, id)).flatMap((land) => (STATS[land][kind] || []).filter((id) => reachable(S, REALMS, realmOf(REALMS, id, land))));
+}
+
 /** a land's rows in display order: [the row, which is also the list of STATS.<land> it counts; is `id` done in save S]. Home
  *  has two more, the shipped Guardians and Errands */
 const LAND_ROWS = [
@@ -116,10 +123,8 @@ const SHIPPED_BOTTLE = 'home:12';
 export function completionV2(S, STATS, REALMS) {
   const st = S || {}, things = new Map(), known = new Map();
   const out = (id) => { if (!known.has(id)) known.set(id, reachable(st, REALMS, id)); return known.get(id); };
-  // the realm of a save id: the first of its parts that names one ('under_roots:r4:c1', 'bench:home:b1', 'hollow_home_1'), else its land
-  const realmOf = (id, land) => id.split(':').find((p) => Object.hasOwn(REALMS, p)) || land;
   const lands = Object.keys(STATS).filter(out);
-  const ids = (land, kind) => (STATS[land][kind] || []).filter((id) => out(realmOf(id, land)));
+  const ids = (land, kind) => (STATS[land][kind] || []).filter((id) => out(realmOf(REALMS, id, land)));
   const thing = (key, done) => things.set(key, done || things.get(key) === true);
   const count = (k, list, done, key = (id) => k + ':' + id) => {
     let n = 0;

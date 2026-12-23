@@ -1622,3 +1622,13 @@ CANON left these open; this file decides them. Writers of the other bible files 
 47. **The window paintings** (2026-12-22, S-056b) are cropped to just inside their painted rim, so a little of it lines the 3D root ring;
     the window is a disc, so nothing is masked in the file. They load after the title like the other deferred art. The
     cottages keep the drawn sky.
+52. **The vistas and the Board as built** (2026-12-23, S-076). The Board draws nothing from its stream: it is the valid spot nearest to
+    (r 15 m, bearing 300°), which is (300.8°, 15.1 m) on every seed tried, so the plaza is composed the same everywhere. It is also kept
+    off the fruit cart's pitch, which would move otherwise, and takes the place of one flower box beside it. A post is solid too (r 0.3 m: Pip
+    does not walk through an easel); its card faces the sketcher, who looks past it, since its top is above his eyes. Among the spots a ring
+    allows, one with no tree, bush or boulder in the first 16 m of the view wins. **`home:v3` looks at the river**, as far down it as can be seen
+    from beside the pond (27 m off on 7151, to the south-east): the Peaks bridge is 75 m away round the bend, and no spot in the ring sees it
+    over the bank. The window is the step's, ±20° and ±15° with nothing added; the note a player needs is a coach line until his first sketch, and
+    the Board's names in pencil for the views whose easels he can reach. Pinned sketches keep their place in id order (row by row), so none moves
+    when another is found. The first and the last word on the Board are side-content's `hoot.vista.1` and `.2` (`home.hoot.board.none`, `.all`). `act-vistas` is no
+    quest yet: its top tier needs all thirty posts, and Completion's Activities row would be out of reach until then.

@@ -10,6 +10,9 @@ import { worldAll } from './lib/world-cache.js';
 import { LIGHTHOUSE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, healMossModel, healSpringModel, MOSS, SPRING, thornRingModel, gemPouchModel, propModel } from '../js/props.js';
 import { THORNS, THORN_RING } from '../js/gates.js';
 import { HOME_PORTALS, ROOT_DOOR } from '../js/content/portals.js';
+import { generateRealm } from '../js/realms/index.js';
+import { attachPost } from '../js/world-post.js';
+import { villagePlan } from '../js/village-layout.js';
 import PRINTS from './fixtures/world-prints.json';
 import POSTPASS from './fixtures/postpass-prints.json';
 
@@ -658,3 +661,101 @@ test('the root door on 7151: at the Great Tree\'s north side, facing north, its 
 test('on seeds 1–12 and 23 the root door stands within 0.6 m of its anchor, its apron dry, clear and reached', () => {
   expect(SWEEP.map((seed) => [seed, rootDoorFaults(worldAll(seed))]).filter(([, bad]) => bad.length)).toEqual([]);
 }, SWEEP_SLOW);
+
+// ---------------------------------------------------------------- Hoot's vistas and his Board (S-076, atlas-home.md#vistas)
+// placeVistas is pass row 8: W.vistas (in POST_PASSES) and W.hootsBoard (one record, its own hash in postpass-prints.json)
+const VISTA_POSTS = ['home:v1', 'home:v2', 'home:v3'];
+/** each post's point and ring, and what it looks at, worked out from the atlas's words rather than the pass's own table */
+function vistaAnchors(w) {
+  const b = w.bridges.find((q) => q.id === 'peaks'), [ex, ez] = b.ax > b.bx ? [b.ax, b.az] : [b.bx, b.bz], top = (id) => { const l = w.landmarks.find((q) => q.id === id); return [l.x, l.y + l.height, l.z]; };
+  return { 'home:v1': { at: [ex + 3, ez], r: [0, 4], top: top('great_tree') }, 'home:v2': { at: [w.islets[0].x, w.islets[0].z], r: [0, 5], top: top('shores') },
+    'home:v3': { at: [w.ponds[0].x, w.ponds[0].z + w.ponds[0].r], r: [6, 9], bridge: [(b.ax + b.bx) / 2, (b.az + b.bz) / 2] } };
+}
+/** does the ground (or a bridge) come between 1.5 m over (x, z) and the point t? */
+function hidden(w, x, z, [tx, ty, tz]) {
+  const y = w.hAt(x, z) + 1.5, n = Math.ceil(Math.hypot(tx - x, tz - z) * 2);
+  for (let i = 1; i < n - 2; i++) { const k = i / n; if (w.ground(x + (tx - x) * k, z + (tz - z) * k) > y + (ty - y) * k + 0.05) return true; }
+  return false;
+}
+const vistaReach = (w) => w.postWalkWith(w.postSolids(['reasons', 'thorns', 'courses']));
+const D2R = Math.PI / 180, turnGap = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+/** the problems with world w's posts → [] when all three are there, by their points, on their rule, and what they look at is in view */
+function vistaFaults(w, reach) {
+  if (w.vistas.map((o) => o.id).join() !== VISTA_POSTS.join()) return [['ids', w.vistas.map((o) => o.id)]];
+  const bad = [], A = vistaAnchors(w), others = [...w.shells, ...w.lanterns, ...w.secrets, ...w.reasons, ...w.thorns, ...w.courses, ...w.portalAnchors, w.rootDoor].filter((q) => q.x != null);
+  for (const o of w.vistas) {
+    const say = (m) => bad.push([o.id, m]), a = A[o.id], d = Math.hypot(o.x - a.at[0], o.z - a.at[1]), yaw = Math.atan2(o.to[0] - o.x, o.to[2] - o.z);
+    if (d < a.r[0] - 0.01 || d > a.r[1] + 0.01) say(`${d.toFixed(1)} m from its point`);
+    if (!w.postOk(o.x, o.z, reach)) say('default rule');
+    if (others.some((q) => Math.hypot(q.x - o.x, q.z - o.z) < 2)) say('on an earlier pass\'s item');
+    if (Math.abs(o.y - w.hAt(o.x, o.z)) > 0.001 || JSON.stringify(o.solid) !== '{"r":0.3,"h":1.3}') say('y or solid');
+    if (hidden(w, o.x, o.z, o.to)) say('the ground hides the view');
+    if (turnGap(o.look.yaw, yaw) > 0.001 || turnGap(o.rot, yaw + Math.PI) > 0.001) say('the card does not face the one who looks at the view');
+    if (a.top) { if (Math.hypot(o.to[0] - a.top[0], o.to[1] - a.top[1], o.to[2] - a.top[2]) > 0.01) say('not its landmark\'s top'); }
+    else {   // down the river: at the water, 25-45 m from the source, on the side of the pond where the bridge is
+      const i = w.river.findIndex((p) => Math.hypot(p.x - o.to[0], p.z - o.to[2]) < 0.01), run = w.river.slice(0, i + 1).reduce((l, p, k, R) => (k ? l + Math.hypot(p.x - R[k - 1].x, p.z - R[k - 1].z) : 0), 0);
+      if (i < 0 || run < 25 || run > 46.5) say('not down the river');
+      if (turnGap(o.look.yaw, Math.atan2(a.bridge[0] - o.x, a.bridge[1] - o.z)) > 50 * D2R) say('not toward the bridge');
+    }
+  }
+  return bad;
+}
+/** the problems with Hoot's Board → [] */
+function boardFaults(w, reach) {
+  const b = w.hootsBoard, bad = [];
+  if (!b) return ['missing'];
+  const r = Math.hypot(b.x, b.z), box = { shape: 'obb', x: b.x, z: b.z, hx: 1.1, hz: 0.2, rot: b.rot }, at = (d, u) => [b.x + Math.sin(b.rot) * d + Math.cos(b.rot) * u, b.z + Math.cos(b.rot) * d - Math.sin(b.rot) * u];
+  if (b.id !== 'home:hoots-board' || JSON.stringify(b.solid) !== '{"hx":1.1,"hz":0.2,"h":2.3}' || Math.abs(b.y - w.hAt(b.x, b.z)) > 0.001) bad.push('record');
+  if (r < 13 || r > 17 || turnGap(Math.atan2(b.x, -b.z), 300 * D2R) > 12 * D2R) bad.push(`at ${r.toFixed(1)} m, not at the plaza's edge on bearing 300`);
+  if (turnGap(b.rot, Math.atan2(-b.x, -b.z)) > 0.001) bad.push('does not face the plaza');
+  if (!w.postOk(b.x, b.z, reach)) bad.push('default rule');
+  for (const u of [-1.1, 1.1]) if (w.colliders.some((c) => shapeDist(c, ...at(0, u)) < 0.6)) bad.push('an end by a solid');
+  for (const d of [1.2, 1.8]) for (const u of [-0.5, 0, 0.5]) if (!w.isReached(reach, ...at(d, u), false) || w.colliders.some((c) => shapeDist(c, ...at(d, u)) < 0.45)) bad.push('no room to read it');
+  if ([...w.shells, ...w.lanterns, ...w.secrets, ...w.reasons, ...w.thorns, ...w.courses, ...w.portalAnchors, w.rootDoor].some((q) => q.x != null && shapeDist(box, q.x, q.z) < 1.99)) bad.push('on an earlier pass\'s item');
+  return bad;
+}
+
+test('Hoot\'s Board and three vista posts on 7151, and the pass off leaves neither', () => {
+  const w = world(CFG.seed), reach = vistaReach(w);
+  expect(vistaFaults(w, reach)).toEqual([]);
+  expect(boardFaults(w, reach)).toEqual([]);
+  expect(w.vistas.map((o) => Math.round(o.look.pitch / D2R))).toEqual([6, 8, -4]);
+  // the first two look at things that stand up into the view, within the 15° the prompt allows about its pitch
+  for (const o of w.vistas) { const up = Math.atan2(o.to[1] - o.y - 0.88, Math.hypot(o.to[0] - o.x, o.to[2] - o.z)); expect({ id: o.id, up: Math.abs(up - o.look.pitch) < 15 * D2R }).toEqual({ id: o.id, up: true }); }
+  expect(Object.keys(w.genT)).toContain('vistas');
+  const bare = generateWorld(CFG.seed, { vistas: false });
+  expect([bare.vistas, bare.hootsBoard]).toEqual([[], null]);
+}, SLOW);
+test('on seeds 1–12 and 23 the Board and all three posts exist, obey their rules and have what they look at in view', () => {
+  const off = [];
+  for (const seed of SWEEP) {
+    const w = worldAll(seed), reach = vistaReach(w), bad = [...vistaFaults(w, reach), ...boardFaults(w, reach)];
+    // with the easels and the Board solid too: a place to sketch from on the sketcher's side of each, and one to read the Board from
+    const after = w.postWalkWith(w.postSolids(['reasons', 'thorns', 'courses', 'vistas', 'hootsBoard'])), at = (o, d, a) => [o.x + Math.sin(o.rot + a) * d, o.z + Math.cos(o.rot + a) * d];
+    for (const o of w.vistas) if (![-0.9, -0.5, 0, 0.5, 0.9].some((a) => w.isReached(after, ...at(o, 1.2, a), false) && !hidden(w, ...at(o, 1.2, a), o.to))) bad.push([o.id, 'nowhere to sketch from']);
+    if (w.hootsBoard && !w.isReached(after, ...at(w.hootsBoard, 1.5, 0), false)) bad.push('the Board shuts itself in');
+    if (bad.length) off.push([seed, bad]);
+  }
+  expect(off).toEqual([]);
+}, SWEEP_SLOW);
+test('the Board and the posts as solids: Pip can stand and look from by every post, everything stays reachable, the market carts stay put', () => {
+  const plan = (o) => { const w = generateRealm('home', { seed: CFG.seed, ...o }), before = w.bfs(w.buildWalk()), added = attachPost(w); return { w, before, added, village: villagePlan(w) }; };
+  const a = plan(), w = a.w, own = a.added.filter((c) => c.kind === 'easel' || c.kind === 'noticeboard');
+  expect(own.map((c) => c.post)).toEqual([...VISTA_POSTS, 'home:hoots-board']);
+  const board = own[3];
+  for (const [d, u, inside] of [[0, 1.05, true], [0, -1.05, true], [0.17, 0, true], [0.25, 0, false], [0, 1.15, false]]) {
+    expect({ d, u, inside: w.colliderDist(board, w.hootsBoard.x + Math.sin(board.rot) * d + Math.cos(board.rot) * u, w.hootsBoard.z + Math.cos(board.rot) * d - Math.sin(board.rot) * u) < 0 }).toEqual({ d, u, inside });
+  }
+  expect(board.y1).toBeCloseTo(w.hootsBoard.y + 2.3, 5);
+  const after = w.bfs(w.buildWalk());
+  expect(w.reachTargets().filter((t) => w.isReached(a.before, t.x, t.z, t.adj) && !w.isReached(after, t.x, t.z, t.adj))).toEqual([]);
+  for (const o of w.vistas) {   // on the sketcher's side of the easel, a step back from it
+    const x = o.x + Math.sin(o.rot) * 1.1, z = o.z + Math.cos(o.rot) * 1.1;
+    expect({ id: o.id, stand: w.walkable(x, z) && w.isReached(after, x, z, false), view: hidden(w, x, z, o.to) }).toEqual({ id: o.id, stand: true, view: false });
+  }
+  // the village as it was, but for the one flower box whose place the Board takes
+  const b = plan({ vistas: false }), row = (p) => [p.kind, +p.x.toFixed(3), +p.z.toFixed(3)].join(' '), now = a.village.props.map(row);
+  expect(b.village.props.map(row).filter((p) => !now.includes(p))).toEqual(['box -11.6 -7.7']);
+  expect(now.length).toBe(b.village.props.length - 1);
+  expect(a.village.stalls.map(row)).toEqual(b.village.stalls.map(row));
+}, SLOW);

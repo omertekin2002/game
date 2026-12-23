@@ -1,7 +1,7 @@
 // Hoot's Field Notes, the Lore tab (S-038a; docs/roadmap/bible/systems.md#journal, charter.md#always tone rule 8: every
 // one-time scene and every piece of lore can be found again). Registered with the journal frame (js/hud/journal.js
 // registerTab); js/ui.js imports this module. Read-only over the save: nothing here writes S.
-//  Sections: registerLoreSection({ id, order, title, rows(S), detail(row, el, S, journal) }). rows gives the section's
+//  Sections: registerLoreSection({ id, order, title, rows(S), detail(row, el, S, journal), margin?(row, S) }). rows gives the section's
 //    rows (objects with at least `title`, a shown string, and optionally `chips` and `dim`); a section with no rows is
 //    hidden, and the tab is hidden when every section is. This step registers three:
 //    The Myth (10): one row per instalment Shellby told (flags inst:1-3), its text under "Elder Shellby told you"; .3b
@@ -9,6 +9,9 @@
 //    Keepsakes (20): the four landmark SECRETS (js/data.js) in table order. A found one shows its shipped name and, in
 //      the letter frame (.frame-letter), its shipped lines word for word with the landmark's name under them; an
 //      unfound one shows "Keepsake {n} · ???" and nothing else.
+//    Hoot's Sketchbook (50), S-076: the views Pip has sketched, in id order, each large with Hoot's caption; then the pages of his
+//      prose that ten, twenty and thirty sketches open. His note on each of those is in the margin beside its page, the newest
+//      beside the sketches.
 //    Scenes (90): every replayable scene the player has seen (js/scenes.js replayable, sceneSeen), in table order, with
 //      its realm chip. Its detail has Watch again: the journal closes silently, game.replayScene(id) plays it changing
 //      nothing, and on its SCENE_END (watched or skipped) the journal reopens on Lore with that scene's row selected and
@@ -24,6 +27,8 @@ import { has, t } from '../text/index.js';
 import { esc } from './keys.js';
 import { iconHtml } from './icons.js';
 import { REALM_TEXT, registerTab } from './journal.js';
+import { marginNote, pages, sketches } from '../vistas.js';
+import { sketchHtml } from './sketches.js';
 import { uiSfx } from './sound.js';
 
 const SECTIONS = [];
@@ -76,6 +81,17 @@ registerLoreSection({
     if (!r.found || !s) { el.innerHTML = `<h3 class="jdt">${esc(r.title)}</h3>`; return; }
     el.innerHTML = `<h3 class="jdt">${esc(s.name)}</h3><div class="frame-letter jletter">${s.lines.map((l) => `<p>${esc(l)}</p>`).join('')}<p class="jlm">${esc(landmarkName(s.landmark))}</p></div>`;
   },
+});
+
+// ------------------------------------------------------------------ Hoot's Sketchbook (S-076)
+registerLoreSection({
+  id: 'sketchbook', order: 50, title: 'ui.lore.sketchbook',
+  rows: (S) => [...sketches(S).map((v) => ({ v, title: t(v.text), chips: [REALM_TEXT(v.id.split(':')[0])] })), ...pages(S).map((page) => ({ page, title: t(page.text + '.name') }))],
+  detail(r, el) {
+    el.innerHTML = r.page ? `<h3 class="jdt">${esc(r.title)}</h3><div class="frame-letter jletter jpage"><p>${esc(t(r.page.text))}</p></div>`
+      : `<div class="jsketch"><h3 class="jdt">${esc(r.title)}</h3><div>${sketchHtml(r.v)}</div><p class="jstep">${esc(t(r.v.text + '.caption'))}</p></div>`;
+  },
+  margin: (r, S) => { const id = r.page ? r.page.note : marginNote(S); return id ? t(id) : ''; },
 });
 
 // ------------------------------------------------------------------ Scenes (replay)
@@ -159,4 +175,5 @@ registerTab({
     const d = SECTIONS.find((x) => x.id === r.sec);
     if (d) d.detail(r, el, S, J);
   },
+  margin(r, S) { const d = SECTIONS.find((x) => x.id === r.sec); return d && d.margin ? d.margin(r, S) : ''; },
 });

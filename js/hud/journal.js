@@ -4,7 +4,7 @@
 //  Frame: .jhead (the title, the tab strip .jtabs), .jbody (.jlist on the left, .jdetail on the right with Hoot's margin
 //    note .jmargin at its foot), .cfoot (key hints, Back). Two paper pages over a 2 px gutter (styles.css #journal).
 //  Tabs: registerTab({ id, order, label, icon, glyph, render(S, el, journal), select(row, el, S, journal),
-//    visible?(S, journal), pick?(row, S, journal), input?(nav, journal) }). visible, when given, answers cheaply whether
+//    visible?(S, journal), pick?(row, S, journal), input?(nav, journal), margin?(row, S) }). visible, when given, answers cheaply whether
 //    the tab shows for S (the strip is built without rendering every tab); without it the tab renders into a scratch
 //    element and shows unless render gives null. render fills the list element and returns the rows (an array; []
 //    shows the tab's empty state), or null when the tab has nothing to show yet: then it is hidden. select fills the
@@ -24,7 +24,8 @@
 //    (UI.menuInput); {tabPrev} / {tabNext} switch tabs, and {tabPrev} on the first tab goes back to the map card when
 //    the journal was opened from it. Mouse: hover selects, click picks; touch taps tabs, rows and buttons, and the list
 //    scrolls natively.
-//  Hoot's margin note: t('hoot.margin.<tab>.<act>') (js/cond.js act); none when that id is missing.
+//  Hoot's margin note: the tab's margin(row, S) when it has one to give, else t('hoot.margin.<tab>.<act>') (js/cond.js act); none
+//    when that id is missing.
 //  Ask the Tree (S-038b, js/hints.js): every quest row that is not done has the button. The first press drops a leaf card
 //    (.jask: the voice's portrait and name, its `pre` line, the nudge; a 0.8 s flutter-down skipped under #ui.calm) and
 //    the button reads Ask again; the second shows the answer too and drops the map marker on the step's target (when it
@@ -237,8 +238,6 @@ export class Journal {
     const d = this.def, S = this.S;
     this.rows = d ? d.render(S, this.listEl, this) || [] : [];
     this.select(Math.min(this.sel, Math.max(0, this.rows.length - 1)));
-    const k = `hoot.margin.${this.tab}.${act(S || {})}`;
-    this.marginEl.textContent = has(k) ? t(k) : '';
     this.card.classList.toggle('jnone', !this.rows.length);
   }
   /** a detail button changed the save (Track): redraw, keep the row and the focus, refresh the HUD's way-finding */
@@ -252,6 +251,8 @@ export class Journal {
     this.detEl.innerHTML = '';
     if (moved) this.detEl.scrollTop = 0;
     if (d && r) d.select(r, this.detEl, this.S, this);
+    const k = `hoot.margin.${this.tab}.${act(this.S || {})}`;
+    this.marginEl.textContent = (d && r && d.margin && d.margin(r, this.S)) || (has(k) ? t(k) : '');
     this.btns = [...this.detEl.querySelectorAll('button.btn')];
     if (this.f >= this.btns.length) this.f = this.btns.length - 1;
     this.mark();

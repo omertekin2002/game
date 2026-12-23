@@ -299,6 +299,18 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   Frostbun: the Sled Plaque and a word from him (after Continue, if the player quit before them). In third person Pip sits on the tray; in first person the view sits 0.3 m
   lower with the tray's rim at the foot of the screen, and it eases round to face down the run unless the player looks
   about. Motion comfort drops the FOV push and most of the flying snow.
+- **Hoot's vistas** (S-076; bible: docs/roadmap/bible/atlas-home.md#vistas): where a view opens, Professor Hoot has stood a
+  little wooden easel with a card on it and an owl on top. Three stand on the isle, from the start: *The Isle from the Bridge*
+  (past the Peaks bridge), *The Lighthouse from Islet 1* and *Where the River Starts* (by the Woods' source pond). Beside one, with
+  the look on its view (20° to either side, 15° up or down), Use reads **Sketch · <the view's name>**; looking elsewhere there is no
+  prompt, and until the first sketch a coach line says what an easel is for once Pip has stood by one for a moment. A pencil goes
+  over a paper card in the lower right for 1.2 s, the sketch stays there for 3, and the feed says "✿ Sketched: … (1/3) · +5 gems".
+  The gems are paid once a view; sketching it again only shows it. From then on the easel's card has the sketch.
+- **Hoot's Board** stands at the plaza's edge, west of the Great Tree by the fruit cart: every sketch is pinned to its cork, there for
+  all to see, and **Read** opens it as a card: 30 places, six to a row, one for each view of the finished game, in their order. A
+  sketch has Hoot's caption under it, cheerfully wrong; a view still to be had, where Pip can go, is a name in pencil; the rest are bare
+  cork. On a phone the captions do not fit, so the chosen sketch is shown large with its own.
+  Ten, twenty and thirty sketches each open a page of Hoot's prose in the Field Notes (§9.1).
 
 ### 9.1 Hoot's Field Notes
 
@@ -345,7 +357,8 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
     player reads calls it a ghost. Its Bestiary page appears once Wenna is awake, or once Pip has seen one.
 - **Lore**: The Myth (each of Elder Shellby's instalments once he has told it), Keepsakes (the four landmark keepsakes:
   a found one shows its lines word for word in the letter frame with its landmark; an unfound one only "Keepsake n ·
-  ???") and Scenes (every scene seen, today the three handovers). **Watch again** replays a scene: the journal closes,
+  ???"), Hoot's Sketchbook (S-076, once there is a sketch: each one large with Hoot's caption, then his page for every ten, with his
+  note on it in the margin) and Scenes (every scene seen, today the three handovers). **Watch again** replays a scene: the journal closes,
   the scene plays changing nothing in the save, and the journal reopens on its row. While the world behind the journal
   is not calm (a fight, enemies near) the button is disabled with "Not right now. Somewhere quieter?".
 - **Completion** (S-074): what is left, land by land. The line on top is the whole percentage, the one the tracker (§10)

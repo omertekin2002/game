@@ -8,7 +8,7 @@ export const STATS = {
     keepsakes: ['acorn', 'stone', 'bottle', 'pouch'],
     acorns: [],
     hollows: [],
-    vistas: [],
+    vistas: ['home:v1', 'home:v2', 'home:v3'],
     regions: ['0', '1', '2', '3', '4'],
     benches: [],
     toolFinds: [],

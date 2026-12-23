@@ -22,6 +22,8 @@ const LABEL = 'F-canvas:the text label alone (touch button, key cap; js/touch.js
 const BADGE = 'F-canvas:coloured badge with a simple glyph (js/world-mod.js drawIconFallback)';
 /** a Bestiary card (S-046): a #f4e9c4 cream disc with the creature's shipped sprite (its initial without one) */
 const CARD = 'F-canvas:cream disc with the shipped sprite (js/hud/journal-best.js cardHtml)';
+/** a vista sketch (S-076): a cream page with a pencilled frame and the view's name (styles.css .vsk, js/vista-models.js drawSketch) */
+const SKETCH = 'F-canvas:cream page with the view\'s name in Fredoka (js/hud/sketches.js, js/vista-models.js drawSketch)';
 /** an NPC portrait: the dialogue box hides it; the journal shows the speaker's initial on a cream disc */
 const portrait = (ch) => 'F-glyph:' + ch;
 
@@ -96,6 +98,7 @@ export const FALLBACKS = {
   'textures.fx_atlas': 'F-canvas:procedural 2×2 particle cells (soft glow, star sparkle, leaf, dot; js/fx.js)',
   'textures.fx_foam': 'F-none',                // the shader's own shoreline foam band stays; only the lace goes
   'textures.interiors': 'F-canvas:window room cards (js/world-mod.js interiorFallback)',
+  'textures.prop_home_hoots_board': 'F-flat:#c98b4b',   // S-076 (js/vista-models.js drawCork)
   'textures.surf_detail': 'F-none',            // the near-detail layers: nothing in the code samples them yet
   'textures.sandbox_lilac_hd': 'F-home:grass_hd',
 
@@ -161,6 +164,8 @@ export const FALLBACKS = {
   'models.heal_spring': MESH,                  // S-011 (js/props.js healSpringModel)
   'models.thornvine_ring': MESH,               // S-013 (js/props.js thornRingModel)
   'models.home_gem_pouch': MESH,               // S-013 (js/props.js gemPouchModel)
+  'models.kit_vista': MESH,                       // S-076 (js/vista-models.js kitVista)
+  'models.hoots_board': MESH,                     // S-076 (js/vista-models.js hootsBoard)
   'models.int_wall': MESH,                        // S-051 (js/props-interior.js wallParts)
   'models.int_wall_corner': MESH,                 // S-051 (js/props-interior.js wall_cornerParts)
   'models.int_arch': MESH,                        // S-051 (js/props-interior.js archParts)
@@ -261,6 +266,10 @@ export const FALLBACKS = {
   'ui.card_boss_shroom': CARD,
   'ui.card_boss_crab': CARD,
   'ui.card_boss_frost': CARD,
+  'ui.sketch_home_1': SKETCH,   // S-076
+  'ui.sketch_home_2': SKETCH,
+  'ui.sketch_home_3': SKETCH,
+  'ui.sketch_home_4': SKETCH,
 };
 
 /** the code's kind: 'home' | 'flat' | 'canvas' | 'mesh' | 'glyph' | 'none', or null when it is not a valid code */

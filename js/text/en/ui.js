@@ -31,6 +31,7 @@ export default {
   // the Lore tab (S-038a, js/hud/journal-lore.js)
   'ui.lore.myth': 'The Myth',
   'ui.lore.keepsakes': 'Keepsakes',
+  'ui.lore.sketchbook': 'Hoot\'s Sketchbook',
   'ui.lore.scenes': 'Scenes',
   'ui.lore.unfound': 'Keepsake {n} · ???',
   'ui.lore.replay': 'Watch again',
@@ -107,6 +108,14 @@ export default {
   'ui.petal.get': 'You found a heart petal! Six petals make a whole heart.',
   'ui.petal.count': 'Heart petal {n}/{total}',
   'ui.petal.heart': '✿ Your max hearts grew by one!',
+
+  // Hoot's vistas (S-076, js/vistas-mod.js, js/hud/sketches.js)
+  'ui.vista.sketched': '✿ Sketched: {name} ({n}/{total}) · +{gems} gems',
+  'ui.vista.page': '✿ A new page in Hoot\'s Sketchbook!',
+  'ui.vista.hint': 'One of Hoot\'s easels! Look past it at the view, and {interact} sketches it.',
+  'ui.vista.board': 'Hoot\'s Board',
+  'ui.vista.count': '{n} of {total}',
+  'ui.vista.board.hint': 'Look for the easels with an owl on top. One stands by every view.',
   'ui.quest.new': 'New in the Field Notes: {title}',   // an activity opened (S-158a, js/quests-mod.js)
   // Sledding with Frostbun (S-158a, js/sled/)
   'ui.sled.run': 'Sled run',

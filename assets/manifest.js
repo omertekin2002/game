@@ -71,6 +71,7 @@ window.ASSET_MANIFEST = {
     fx_atlas: { src: 'assets/textures/fx_atlas.webp', lo: 'assets/textures/fx_atlas_lo.webp', atlas: 'assets/textures/fx_atlas.json', loAtlas: 'assets/textures/fx_atlas_lo.json', wrap: 'clamp', deferred: true },
     fx_foam: { src: 'assets/textures/fx_foam.webp', deferred: true },                              // seamless white foam lace (shoreline)
     interiors: { src: 'assets/textures/interiors.jpg', atlas: 'assets/textures/interiors.json', wrap: 'clamp', deferred: true },   // 2×2 room cards behind windows
+    prop_home_hoots_board: { src: 'assets/textures/prop_home_hoots_board.webp', wrap: 'clamp', deferred: true },   // S-076 the cork of Hoot's Board: read by a canvas (js/vista-models.js), never uploaded itself
     surf_detail: { src: 'assets/textures/surf_detail.jpg', atlas: 'assets/textures/surf_detail.json', deferred: true, srgb: false }, // 6 greyscale 512² detail layers in a vertical strip (each tiles alone)
     // realm bundles (S-029)
     sandbox_lilac_hd: { src: 'assets/realms/sandbox/sandbox_lilac_hd.ktx2', avg: [0.5475, 0.45133, 0.8402], realm: 'sandbox' },   // debug only: the sandbox's slot-0 ground (procedural, docs/art/prompts.md); fallback home's grass_hd
@@ -200,6 +201,10 @@ window.ASSET_MANIFEST = {
     // nook_frame: { src: 'assets/models/nook_frame.glb', height: 1.9 },
     // nook_sconce: { src: 'assets/models/nook_sconce.glb', height: 1.95 },
     // nook_shelf: { src: 'assets/models/nook_shelf.glb', height: 1.72 },   // S-056b: its niches and plaque where SHELF has them
+    // S-076 Hoot's vista post and his Board (code-built in js/vista-models.js; ART BRIEFs: atlas-isles.md#kit-vista, atlas-home.md#vistas).
+    // The card and the cork are pictures the game draws (EASEL.card, HOOTS_BOARD.cork): a GLB leaves those faces out, in their place:
+    // kit_vista: { src: 'assets/models/kit_vista.glb', height: 1.3 },
+    // hoots_board: { src: 'assets/models/hoots_board.glb', height: 2.3 },
   },
   ui: {
     title: { src: 'assets/ui/title.jpg' },
@@ -262,5 +267,10 @@ window.ASSET_MANIFEST = {
     card_boss_shroom: { src: 'assets/ui/cards/card_boss_shroom.webp' },
     card_boss_crab: { src: 'assets/ui/cards/card_boss_crab.webp' },
     card_boss_frost: { src: 'assets/ui/cards/card_boss_frost.webp' },
+    // S-076 Hoot's vistas (512 × 288, core; js/hud/sketches.js, js/vistas-mod.js; fallback: a cream page with the view's name)
+    sketch_home_1: { src: 'assets/ui/sketches/sketch_home_1.webp' },
+    sketch_home_2: { src: 'assets/ui/sketches/sketch_home_2.webp' },
+    sketch_home_3: { src: 'assets/ui/sketches/sketch_home_3.webp' },
+    sketch_home_4: { src: 'assets/ui/sketches/sketch_home_4.webp' },   // (its post: S-248)
   },
 };

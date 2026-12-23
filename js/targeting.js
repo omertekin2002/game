@@ -38,6 +38,8 @@ import { t as text, has as hasText } from './text/index.js';
 import { portalState, doorPortal, doorSeen } from './portals.js';
 import { plaqueOf } from './shelves.js';
 import { has as hasAbility } from './abilities.js';
+import { inView, vista } from './vistas.js';
+import { SKETCH } from './content/vistas.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 const VERB = { sign: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', lock: 'Unlock', bigdoor: 'Unlock', shutdoor: 'Look', kindle: 'Kindle' };
@@ -49,7 +51,7 @@ const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3
 /** signs are read (from the viewer's side) and chests opened (from Pip's side) from the front hemisphere only: a chest's
  *  lid hinges at its back, so opened from behind it swings up into the FP eye and hides the reward */
 function frontOk(c, x, z) {
-  const r = c.kind === 'sign' ? (c.o.prop ? c.o.prop.rot || 0 : c.o.rot ?? null) : c.kind === 'chest' ? c.o.chest.rot : null;
+  const r = c.kind === 'sign' ? (c.o.prop ? c.o.prop.rot || 0 : c.o.rot ?? null) : c.kind === 'hootsboard' ? c.o.rot : c.kind === 'chest' ? c.o.chest.rot : null;
   if (r == null) return true;
   return (x - c.px) * Math.sin(r) + (z - c.pz) * Math.cos(r) >= 0;
 }
@@ -103,6 +105,15 @@ export const TargetingMixin = {
     if (this.sled && !this.fight && pl.grounded) for (const s of this.sled.spots) {
       if (Math.abs(s.x - pl.pos.x) > 5 || Math.abs(s.z - pl.pos.z) > 5) continue;
       cand(out, s, 'sled', s.x, s.y + s.h, s.z, s.R, 1.7, s.x, s.y, s.z, s.h + 0.35);
+    }
+    // Hoot's vistas (S-076, js/vistas-mod.js): by a post with the look on its view, Sketch (the look is the test, so there is no
+    // aim point: aimCheck), but not while a sketch is being drawn or shown. His Board in the plaza: Read
+    if (S && this.vistas && !this.vistas.card) {
+      for (const o of this.world.vistas || []) {
+        if (vista(o.id) && inView(o, pl.pos.x, pl.pos.z, this.view.yaw, this.view.pitch)) cand(out, o, 'vista', o.to[0], o.to[1], o.to[2], 0, SKETCH.near, o.x, o.y, o.z, 1.6);
+      }
+      const b = this.world.hootsBoard;
+      if (b && Math.abs(b.x - pl.pos.x) < 5 && Math.abs(b.z - pl.pos.z) < 5) { const a = A.hootsboard; cand(out, b, 'hootsboard', b.x, b.y + a[0], b.z, a[1], TC.boardRange, b.x, b.y, b.z, 2.5); }
     }
     // use portals (S-026, W.portals how 'use'): offered while open or locked (js/portals.js portalState). One standing on
     // an interactable (the well, a door) takes its place, aim and reach; while hidden, that interactable is as shipped.
@@ -193,6 +204,11 @@ export const TargetingMixin = {
    *  the next call), or null when out of range / blocked / behind */
   aimCheck(c, o, d, keep) {
     const pl = this.player;
+    if (c.kind === 'vista') {   // (in view already: interactables)
+      const L = c.o.look, k = Math.cos(L.pitch);
+      _ac.ang = Math.acos(clamp(Math.sin(L.yaw) * k * d.x + Math.sin(L.pitch) * d.y + Math.cos(L.yaw) * k * d.z, -1, 1)); _ac.dist = 1;
+      return _ac;
+    }
     const qx = c.px - pl.pos.x, qz = c.pz - pl.pos.z, xz = Math.sqrt(qx * qx + qz * qz);
     if (xz > c.range + TC.rangeAdd + (keep ? TC.keepDist : 0)) return null;
     if (c.kind === 'chest' ? !frontOk(c, pl.pos.x, pl.pos.z) : !frontOk(c, o.x, o.z)) return null;
@@ -304,6 +320,8 @@ export const TargetingMixin = {
       t.verb = has ? VERB[t.kind] : 'Look'; t.name = LOCKS[t.kind][has ? 0 : 1];
     }
     else if (t.kind === 'plaque') { const p = plaqueOf(this.S, o.land); t.verb = p ? p.verb : 'Look'; t.name = text('ui.nook.plaque.read'); }   // 'Look · Plaque', 'Read · Plaque' (S-056b)
+    else if (t.kind === 'vista') { t.verb = 'Sketch'; t.name = text(vista(o.id).text); }   // 'Sketch · The Isle from the Bridge' (S-076)
+    else if (t.kind === 'hootsboard') { t.verb = 'Read'; t.name = text('ui.vista.board'); }   // 'Read · Hoot's Board'
     else if (t.kind === 'secret') { const s = secrets.get(o.id); t.verb = (s && s.verb) || 'Look'; t.name = (s && s.label) || 'Something'; }   // 'Look · Something glowing'
     else {
       t.verb = t.kind === 'pedestal' ? (progress.carried(this.S) > 0 ? 'Place' : 'Look') : VERB[t.kind] || 'Use';

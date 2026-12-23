@@ -27,6 +27,7 @@ import './hud/journal-items.js';   // registers the journal's Items tab (S-037b)
 import './hud/journal-best.js';    // registers the journal's Bestiary tab (S-046)
 import './hud/journal-lore.js';    // registers the journal's Lore tab (S-038a)
 import './hud/journal-completion.js';   // registers the journal's Completion tab (S-074)
+import { BoardCard, SketchCard } from './hud/sketches.js';
 import { equipped, item as itemDef, itemText } from './items.js';
 import { t as text } from './text/index.js';
 
@@ -98,7 +99,7 @@ export class UI {
     this.floaters = [];
     this.dlg = null;
     this.shop = null;
-    this.menu = null; // 'pause' | 'settings' | 'controls' | 'map' | 'log' | 'journal' | 'ending' | null
+    this.menu = null; // 'pause' | 'settings' | 'controls' | 'map' | 'log' | 'journal' | 'board' | 'ending' | null
     this.shown = { hp: -1, maxHp: -1, petals: -1, coins: -1, potions: -1, seeds: -1, tool: -1 };
     this.vw = window.innerWidth; this.vh = window.innerHeight;
     this.frameMs = []; this.markers = [];
@@ -134,6 +135,8 @@ export class UI {
     this.keyHintsEl = el('div', '', null, this.hud); this.keyHintsEl.id = 'keyhints';
     // the equipped-tool slot (S-035b): bottom right above the key hints; hidden with no tool owned (updateHud)
     this.toolEl = el('div', 'hidden', null, this.hud); this.toolEl.id = 'toolslot';
+    // a view being sketched (S-076, js/vistas-mod.js): a paper card in the lower right
+    this.sketchCard = new SketchCard(el('div', '', null, this.hud), R); this.sketchCard.el.id = 'sketchcard';
     // ---- world-anchored + overlays (DOM order = stacking, ARCHITECTURE §6)
     this.promptEl = el('div', 'prompt hidden', '<span class="pk"></span><span class="pv"></span><span class="pn"></span>', R);
     this.promptEl.id = 'prompt';
@@ -172,6 +175,7 @@ export class UI {
     this.journalEl = this.overlay('journal', `<div class="card panel journal"><div class="jhead"><h2></h2><div class="jtabs" role="tablist"></div></div>
       <div class="jbody"><div class="jlist"></div><div class="jdetail"><div class="jdbody"></div><div class="jmargin"></div></div></div>
       <div class="cfoot"><span class="small fkeys"></span><button class="btn sm" data-close>Back</button></div></div>`);
+    this.boardEl = this.overlay('board', '<div class="card panel bcard"></div>');   // Hoot's Board (S-076, js/hud/sketches.js)
     this.endingEl = this.overlay('ending', `<div class="eart"></div><div class="card panel"><div class="et">✿ Starseed Isle is blooming again! ✿</div><div class="es">Thanks for playing</div>
       <div class="ex"></div></div>`);
     this.fadeEl = el('div', '', null, R); this.fadeEl.id = 'fade';
@@ -205,6 +209,7 @@ export class UI {
     this.mapCard = new MapCard($('.card', this.mapEl));
     this.mapCard.onChange = (wp) => { uiSfx(wp ? 'waypoint' : 'uiBack'); this.markersDirty = true; };
     this.journal = new Journal($('.card', this.journalEl), this);
+    this.board = new BoardCard($('.card', this.boardEl), this);
     $('[data-mt="journal"]', this.mapEl).addEventListener('click', () => this.openJournal('quests', 'map'));
     this.pauseList = new MenuList([...this.pauseEl.querySelectorAll('.menu button')], (i) => this.onPauseChoice(i));
     this.menuNav = new Nav();
@@ -1103,6 +1108,15 @@ export class UI {
     this.journal.fitTabs();                   // measured once the card is displayed
     uiSfx('uiOpen');
   }
+  /** Hoot's Board (S-076), read in the plaza */
+  openBoard() {
+    const S = G.game && G.game.S;
+    if (!S) return;
+    this.menu = 'board';
+    this.board.show(S);
+    this.showOverlay(this.boardEl, true);
+    uiSfx('uiOpen');
+  }
   openEnding() {
     this.menu = 'ending';
     const a = $('.eart', this.endingEl), u = G.assets ? G.assets.url('ui', 'ending_art') : null;
@@ -1119,7 +1133,7 @@ export class UI {
   closeMenu(silent) {
     const m = this.menu;
     this.menu = null;
-    for (const o of [this.pauseEl, this.mapEl, this.settingsEl, this.controlsEl, this.logEl, this.journalEl]) if (o.classList.contains('show') || !o.classList.contains('hidden')) this.showOverlay(o, false);
+    for (const o of [this.pauseEl, this.mapEl, this.settingsEl, this.controlsEl, this.logEl, this.journalEl, this.boardEl]) if (o.classList.contains('show') || !o.classList.contains('hidden')) this.showOverlay(o, false);
     if (m === 'settings') this.settingsCard.hide();
     if (m === 'skyride') this.rideMenu.close();
     if (m === 'fitting') this.fitting.close();
@@ -1158,6 +1172,8 @@ export class UI {
       if (input.menuPressed('interact') || input.menuPressed('jump') || (input.menuPressed('attack') && input.lastDevice !== 'mouse')) this.mapCard.confirm();
     } else if (m === 'journal') {
       if (this.journal.input(input, dt)) this.closeMenu();   // 'close', or 'map' ({tabPrev} on the first tab: back to it)
+    } else if (m === 'board') {
+      if (this.board.input(input, dt)) this.closeMenu();
     } else if (m === 'log') {
       if (input.cancel() || input.menuPressed('interact') || input.menuPressed('jump') || input.menuPressed('pause')) { this.closeMenu(); return; }
       const nav = input.menuNav(); if (nav) $('.lbody', this.logEl).scrollTop += nav * 70;

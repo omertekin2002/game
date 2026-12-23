@@ -196,6 +196,8 @@ export const InteractMixin = {
     if (t.kind === 'skybell') return this.skyride.board();
     if (t.kind === 'market') return this.market.use(o);
     if (t.kind === 'sled') return this.sled.use(o);   // the sled run's posts and its board (S-158a)
+    if (t.kind === 'vista') return this.vistas.sketch(o);   // S-076 (js/vistas-mod.js): a view, and Hoot's Board
+    if (t.kind === 'hootsboard') return this.vistas.read(o);
     if (t.kind === 'portal') return this.usePortal(o);
     if (t.kind === 'gate') return this.openGate(o);   // S-048: a gate object with a Use verb (gates-mod.js)
     this.faceSubject(t.px ?? t.x, t.py ?? (t.y ?? pl.pos.y) + 0.8, t.pz ?? t.z); // FP eases onto the aim point (NPC face, sign board, lid…)

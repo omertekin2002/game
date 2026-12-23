@@ -1909,7 +1909,8 @@ Pinewhistle 3, Archwater 3, Threemills 3, Rootdeep 2, Glassway 3, Kettle 3, Salt
 Tiers: **every 10 sketches** a Field Notes chapter (10: "I. Near Shores", 20: "II. High Places", 30: "III. Far
 Lights", each a Lore page of Hoot's prose); **each sketch** 5 gems (150 in all); **all 30** a framed print of all
 thirty sketches for Pip's Nook (gift `nook_gift_print`). S-076 builds the gems and the three pages generically;
-S-302a hangs the print. The pages' prose (one text id each, `lore.vista.ch1`..`ch3`):
+S-302a hangs the print. (As built: the look stays the player's own and the sketch is drawn on a card in the lower right,
+steps/M09-M12.md S-076; the rest is atlas-home.md decision 52.) The pages' prose (one text id each, `lore.vista.ch1`..`ch3`):
 I. Near Shores "Chapter I: Near Shores. Ten views, all within a good flap of home. A view, I have decided, is a place that agrees to hold still while you look at it." · II. High Places "Chapter II: High Places. Twenty views. Pip climbs; I stay below and imagine. From up high, the paths must look like doodles. I suspect the Lamplighters doodled them." · III. Far Lights "Chapter III: Far Lights. Thirty views, and a small light far off in every one: a beacon, a window, a star. The Wide Blue is mostly water, Pip. Lights hold it together."
 
 Lines: `hoot.vista.1` "A view! Sketch it, Pip, and I'll pin it up. I'll add the wrong caption myself." · `hoot.vista.2`

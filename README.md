@@ -139,6 +139,12 @@ Times board goes up on the plaza. **Use** the post to ride down through eight fl
 A missed gate adds two seconds. Your best time and the three rewards are saved; hopping off or quitting half-way costs
 nothing. The post at the bottom takes Pip back to the top.
 
+### Hoot's vistas
+
+Three little easels with an owl on top stand where a view opens: past the Peaks bridge, on the first islet off the Shores and by the
+pond in the Woods. Stand by one, look past it at the view and press **Use** (E, gamepad Y, touch Use) to sketch it: five gems, once
+each. Every sketch is pinned to Hoot's Board at the edge of the plaza, with his caption, and kept in the Field Notes' Lore tab.
+
 ### Sprout Village market
 
 Two finches keep stalls beside the plaza. Fig gives Pip a sunpear once per in-game day, which restores one heart. If
