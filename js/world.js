@@ -2124,7 +2124,7 @@ export class World {
       if (!at) continue;
       const back = at.back || backOf(at.x, at.z, at.facing);
       out.push({ id: row.id, x: at.x, y: r3(this.hAt(at.x, at.z)), z: at.z, r: PORTAL_R, facing: r4(at.facing), to: { ...row.to }, how: 'use',
-        verb: row.verb, name: row.name, needs: row.needs, locked: null, bundle: row.to.realm, back: row.back, ...(kind === 'door' ? { door: +n } : null) });
+        verb: row.verb, name: row.name, needs: row.needs, locked: null, bundle: row.to.realm, back: row.back, ...(kind === 'door' ? { door: +n } : kind === 'lighthouse' ? { door: true } : null) });
       if (back) spawns[row.back] = { x: back.x, z: back.z, facing: r4(at.facing) };
     }
     // 10 (reserved, S-300): Hoot's study, only if atlas-isles.md#hoots-margins puts it on home

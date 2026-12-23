@@ -41,8 +41,8 @@ import { has as hasAbility } from './abilities.js';
 import { has as hasFound } from './content/collect.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
-const VERB = { sign: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', lock: 'Unlock', bigdoor: 'Unlock', shutdoor: 'Look', kindle: 'Kindle', bottle: 'Open', log: 'Read' };
-const NAME = { sign: 'Sign', door: 'Door', chest: 'Chest', pedestal: 'Starseed Pedestal', well: 'Well', shell: 'Rainbow shell', pouch: 'Gem pouch', lock: 'Door', bigdoor: 'Big door', lever: 'Lever', bed: 'Bed', shutdoor: 'Door' };
+const VERB = { sign: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', lock: 'Unlock', bigdoor: 'Unlock', shutdoor: 'Look', kindle: 'Kindle', bottle: 'Open', log: 'Read', stairs: 'Climb', look: 'Look', shelfbottle: 'Read' };
+const NAME = { sign: 'Sign', door: 'Door', chest: 'Chest', pedestal: 'Starseed Pedestal', well: 'Well', shell: 'Rainbow shell', pouch: 'Gem pouch', lock: 'Door', bigdoor: 'Big door', lever: 'Lever', bed: 'Bed', shutdoor: 'Door', stairs: 'Stairs' };
 /** S-052 (js/dungeon-mod.js): a dungeon's locked door and boss door say Unlock with the key in Pip's pocket, else Look
  *  ('Look · Locked door', 'Look · Big door') */
 const LOCKS = { lock: ['Door', 'Locked door'], bigdoor: ['Big door', 'Big door'] };
@@ -314,6 +314,8 @@ export const TargetingMixin = {
     else if (t.kind === 'plaque') { const p = plaqueOf(this.S, o.land); t.verb = p ? p.verb : 'Look'; t.name = text('ui.nook.plaque.read'); }   // 'Look · Plaque', 'Read · Plaque' (S-056b)
     else if (t.kind === 'secret') { const s = secrets.get(o.id); t.verb = (s && s.verb) || 'Look'; t.name = (s && s.label) || 'Something'; }   // 'Look · Something glowing'
     else if (t.kind === 'bottle' || t.kind === 'log') { t.verb = VERB[t.kind]; t.name = text('ui.letter.' + t.kind); }   // 'Open · A bottle', 'Read · Lamp Log' (S-075a)
+    else if (t.kind === 'look') { t.verb = VERB.look; t.name = text(o.name); }   // 'Look · Hammock' (S-075b)
+    else if (t.kind === 'shelfbottle') { t.verb = VERB[t.kind]; t.name = text('ui.letter.shelf', { n: o.n }); }   // 'Read · Bottle 12'
     else {
       t.verb = t.kind === 'pedestal' ? (progress.carried(this.S) > 0 ? 'Place' : 'Look') : VERB[t.kind] || 'Use';
       t.name = NAME[t.kind] || o.name || t.kind;

@@ -106,6 +106,17 @@ export const REALMS = {
       { x: -9, z: -9, yaw: 2.4, pitch: -0.1 }, { x: -9, z: -12, yaw: 0, pitch: 0 },
     ],
   },
+  // S-075b: Pinch's Lighthouse inside (js/realms/interiors/lighthouse.js), behind its door on the Sunny Shores. Not hidden: the
+  // door waits for `lanternGot` (js/content/portals.js home:lighthouse), which the end of chapter 7 sets (S-067). The views: the
+  // entry looking north, the hammock from the stair, the Lamp Room as Pip steps off the stair, the way back down from the shelf
+  lighthouse: {
+    id: 'lighthouse', name: "Pinch's Lighthouse", sub: 'Mind the stairs', kind: 'interior', size: 48, seed: 40375, recipe: 'interior', data: 'lighthouse',
+    palette: 'home_interior', music: 'nook', hidden: false, parent: 'home', arrive: 'entry',
+    views: [
+      { x: -9, z: -5, yaw: Math.PI, pitch: 0 }, { x: -6, z: -8, yaw: -1.9, pitch: -0.1 },
+      { x: 7, z: -7, yaw: Math.PI, pitch: 0 }, { x: 11, z: -12, yaw: -0.4, pitch: -0.1 },
+    ],
+  },
   // S-056a: Pip's Nook (js/realms/interiors/nook.js) behind the Great Tree's root door. `hidden` like every unfinished realm,
   // but its portals open once `hiddenTill` holds for the save (js/portals.js): the I.6 scene sets it (S-066), nothing before.
   // Its bed is the step's: a slow root hum and a creak now and then. The views: the entry looking north, the bed corner, the

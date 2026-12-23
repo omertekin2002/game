@@ -54,6 +54,8 @@
 //     title and in the next world.
 //   - a wave's `alt` and `roost` (spawnWave), and Pip leaning on a block its room's wave holds still: said once a visit.
 //   - Ask the Tree (js/hints.js) asks js/dungeon-hints.js first: the data's `hints`.
+// - S-075b, stairs `^` with a `pair`: Use · Climb fades Pip to its pair (climb), onto the tile it opens to (stairFoot), looking
+//   the way it faces. One whose `when` does not hold offers nothing.
 // - G.debug.dungeon: info(), fall() (drop Pip into the nearest pit tile), roomDark(v) (force the darkness at once; null:
 //   the rule's blend); S-052: state(), press(entId, on) (force a plate; null: the rule), open(entId) (for good),
 //   give('key' | 'bigKey'), warp(roomId); S-052b: waves() (the live waves, the rooms cleared, the doors sealed); S-058:
@@ -65,8 +67,9 @@ import * as THREE from 'three';
 import { echo, sfx } from './core.js';
 import { EV } from './events.js';
 import { t as text } from './text/index.js';
-import { CELL_PIT, CELL_DEEP, TILE, STEP, FLOOR, WALL, DOOR, pushFrom } from './realms/dungeon-compile.js';
+import { CELL_PIT, CELL_DEEP, TILE, STEP, FLOOR, WALL, DOOR, pushFrom, doorOpen, stairFoot } from './realms/dungeon-compile.js';
 import { INTERIOR, wallMount, propRot } from './realms/recipes/dungeon.js';
+import { STAIRS } from './realms/recipes/interior.js';
 import { standable } from './realms/place.js';
 import { drawRooms } from './terrain.js';
 import { InteriorKit, KIT, layoutDungeon } from './props-interior.js';
@@ -100,6 +103,8 @@ const VINE_RATE = 4;
 /** S-053: a switch's cooldown, a block's slide, its fade out (and in again), a lever's swing (there, then back), a vein (s) */
 const SWITCH_CD = 0.5, SLIDE_T = 0.3, BLOCK_FADE = 0.3, LEVER_T = 0.3, VEIN_T = 0.6, LEVER_SWING = -0.9;
 const BLOCK_H = 1.9, STONE_DUST = 0xcfc6b8;
+/** S-075b: a stair's fade (s, each way), its treads heard and the time between them */
+const CLIMB = 0.35, TREADS = 4, TREAD_T = 0.16;
 /** the id of the room block b stands in now */
 const roomOfBlock = (W, b) => { const r = W.dungeon.tiles.room[b.t]; return r >= 0 ? W.dungeon.rooms[r].id : b.e.room; };
 /** realm:species already warmed this page (warmWaves) */
@@ -173,7 +178,7 @@ export default {
     game.dungeonUse = (o) => this.use(o);   // interact.js: Use on a locked or boss door
     this.onWorld(game.world);
   },
-  onTitle() { this.echo(null); this.game.roomDark = 0; this.game.darkRoom = false; this.fading = false; },
+  onTitle() { this.treads = 0; this.echo(null); this.game.roomDark = 0; this.game.darkRoom = false; this.fading = false; },
   /** a session start (a new game, a Continue): the doors and keys show the save at once, no slide */
   onSession() { if (this.pz) this.pz.snap = true; },
 
@@ -184,7 +189,7 @@ export default {
     this.echo(null);
     g.roomDark = 0; g.darkRoom = false;
     this.W = W && W.dungeon ? W : null;
-    this.room = -1; this.safe = null; this.safeT = 0; this.fading = false; this.cardFor = null;
+    this.room = -1; this.safe = null; this.safeT = 0; this.fading = false; this.treads = 0; this.cardFor = null;
     this.pz = null;
     g.switches = null;
     if (!this.W) return;
@@ -332,6 +337,7 @@ export default {
     if (this.force != null) g.roomDark = this.force;   // G.debug.dungeon.roomDark(v): at once
     else g.roomDark = want > g.roomDark ? Math.min(want, g.roomDark + step) : Math.max(want, g.roomDark - step);
     this.puzzle(dt);
+    if (this.treads > 0 && (this.treadT -= dt) <= 0) { this.treads--; this.treadT = TREAD_T; sfx('step_wood', { vol: 0.8 }); }
     if (this.fading || !g.playing || pl.state === 'dizzy') return;   // a dizzy respawn wins over the pit rule
     // R4: the last safe tile, every 0.5 s while grounded on a tile that is not a pit or deep water
     const kind = W.cellKind(p.x, p.z), pit = kind === CELL_PIT || kind === CELL_DEEP;
@@ -366,7 +372,7 @@ export default {
   buildPuzzle(W) {
     const c = W.dungeon, T = c.tiles, id = W.realm;
     if (!W._puzzle) {
-      const doors = [], keys = [], plates = [], chests = [], switches = [], levers = [], lanterns = [], kindles = [];
+      const doors = [], keys = [], plates = [], chests = [], switches = [], levers = [], lanterns = [], kindles = [], stairs = [];
       for (const e of Object.values(c.ents)) {
         if (LEAF[e.glyph]) {
           // the leaf spans the passage: across x when the walls run east and west of the door tile, else across z
@@ -395,6 +401,9 @@ export default {
           const r = { e, t: 0, posed: 0 };
           W.addInteract('lever', e.x, e.z, { y: e.y, r: 1.6, h: 1.3, ent: e, dng: true, lever: r });
           levers.push(r);
+        } else if (e.kind === 'warp') {
+          const q = STAIRS[e.piece];
+          stairs.push({ e, beside: [e.room], use: W.addInteract('stairs', e.x, e.z, { y: e.y, r: 1.9, h: 1.4, tall: q ? q.tall : [0, 0.6, 0.8], ent: e, dng: true, off: false }) });
         } else if (e.glyph === '?' && e.say) {
           // its board hangs 1.85 m up: a level look finds it, from its front
           W.addInteract('sign', e.x, e.z, { y: e.y, r: 1.8, h: 2.3, tall: [1.1, 2.1, 0.45], rot: propRot(c, e), lines: [text(e.say)], dng: true });
@@ -417,7 +426,7 @@ export default {
         col: W.addDynamicCollider({ kind: 'dblock', id: e.id, shape: 'obb', x: e.x, z: e.z, hx: BLOCK_HALF, hz: BLOCK_HALF, rot: 0, r, y0: e.y - 0.1, y1: e.y + BLOCK_H,
           camTop: e.y + BLOCK_H, rEye: r, fixed: true }) }));
       const doorEnts = new Map(Object.values(c.ents).filter((e) => T.cls[e.t] === DOOR).map((e) => [e.t, e]));
-      W._puzzle = { doors, keys, plates, chests, switches, levers, lanterns, kindles, blocks, blockList, doorEnts, plateBy: new Map(plates.map((q) => [q.e.id, q])) };
+      W._puzzle = { doors, keys, plates, chests, switches, levers, lanterns, kindles, stairs, blocks, blockList, doorEnts, plateBy: new Map(plates.map((q) => [q.e.id, q])) };
     }
     const P = W._puzzle;
     for (const d of P.doors) { d.k = 0; d.open = false; d.sealed = false; d.posed = -1; d.hummed = false; }
@@ -591,6 +600,7 @@ export default {
       if (shown && g.playing && pl.state === 'normal' && !g.ui.dlg && Math.hypot(p.x - e.x, p.z - e.z) < KEY_REACH && Math.abs(p.y - e.y) < 1.5) this.takeKey(kr);
     }
     for (const ch of P.chests) this.poseChest(ch, !!S.chests[ch.id] || !!ch._opening);
+    for (const s of P.stairs) if (s.e.when != null) s.use.off = !doorOpen(s.e.when, query(D, S, live, s));
   },
   /** S-059: a dungeon's minimap shows what its map card does: drawn again when a room is entered or the map found */
   minimap(D) {
@@ -847,6 +857,7 @@ export default {
     const g = this.game, S = g.S, W = this.W;
     if (!W || !S || !o || !o.ent) return false;
     if (o.lever) return this.pull(o.lever);
+    if (o.kind === 'stairs') return this.climb(o.ent);
     const e = o.ent, id = W.realm, D = dstate(S, id), big = e.glyph === 'B';
     if (isOpen(D, e.id)) return false;
     if (!(big ? D && D.bigKey === true : D && D.keys > 0)) {
@@ -913,6 +924,25 @@ export default {
     g.view.snap();
     this.remember(x, z);
     return [T.col[best], T.row[best]];
+  },
+
+  /** S-075b: up or down stair `^` e: a fade, and Pip steps off its pair, looking the way that one opens */
+  climb(e) {
+    const g = this.game, W = this.W, to = W.dungeon.ents[e.pair];
+    if (g.trans) return false;
+    this.fading = true;
+    this.treads = TREADS; this.treadT = 0;
+    g.player.vel.set(0, 0);
+    g.fadeOutIn(CLIMB, () => {
+      if (g.world !== W || g.player.state === 'dizzy') return;
+      const [x, z] = this.tileXZ(stairFoot(W.dungeon, to)), yaw = to.facing ?? g.player.facing;
+      g.player.place(x, z, yaw);
+      g.view.setLook(yaw, g.defaultPitch());
+      g.view.snap();
+      g.clock.resetPhase();
+      this.remember(x, z);
+    }, () => { this.fading = false; });
+    return true;
   },
 
   /** R4: fade out, Pip back on the last safe tile (no damage), the sound, the first-fall hint */

@@ -12,18 +12,23 @@
 //  - S-056a: more arrival spawns (data.arrivals), Use records on furniture (`use`: W.interact), and a stair `^` with `to`
 //    (js/realms/dungeon-compile.js): a `use` portal on its tile (id `<id>:<its portal>`), offered from beside it. Its well
 //    is a hole in the floor (W.holes: js/dungeon-mod.js cuts the floor mesh there).
+//  - S-075b: a stair `^` to the house's other room (`pair`, both with `facing` and `piece`): a box of its own round the piece
+//    (STAIRS), W.holes under one that goes down; the walking search goes through it. A furniture row's `use` may be a list,
+//    each at its own place on the piece (`at`: [x, y] m). A solid `O` with `lamp` is a lamp record.
 //  - W.palette home_interior, the `nook` track and bed; the clock runs (the REALMS entry has no `tod`).
 import { RECIPES, REGISTRY } from '../world-realm.js';
 import { DungeonWorld, INTERIOR, mapSize, wallFace } from './dungeon.js';
-import { TILE } from '../dungeon-compile.js';
+import { TILE, stairFoot } from '../dungeon-compile.js';
 import { shapeDist } from '../../world-collide.js';
 import { DUNGEON_IDS } from '../../content/registry.js';
 import { HOME_LAYERS, PALETTES, hexOf } from '../palettes.js';
 import SANDBOX_COTTAGE from '../interiors/sandbox_cottage.js';
 import NOOK from '../interiors/nook.js';
+import LIGHTHOUSE from '../interiors/lighthouse.js';
+import { BOTTLE_SHELF } from '../../content/lighthouse.js';
 
 /** interior data by id (REALMS[id].data names one) */
-export const INTERIOR_DATA = { sandbox_cottage: SANDBOX_COTTAGE, nook: NOOK };
+export const INTERIOR_DATA = { sandbox_cottage: SANDBOX_COTTAGE, nook: NOOK, lighthouse: LIGHTHOUSE };
 
 /** the light every home interior is lit by (atlas-home.md#interiors): a hemisphere of its sky over its ground colour with
  *  the ambient colour mixed into both by `fillK` (one light instead of two), dimmer at night (× `night`: the fire and the
@@ -72,6 +77,23 @@ export const NOOK_FURNITURE = {
   nook_shelf: { size: [2.0, 1.72, 0.38], solid: { hx: 0.96, hz: 0.17, h: 1.7, z: 0.17 } },   // a keepsake shelf (S-056b)
   nook_sconce: { size: [0.34, 2.1, 0.44], solid: null, cam: { hx: 0.17, hz: 0.22, y: [1.35, 1.95], z: 0.22 }, lamp: { light: 1.7, halo: 1.78, power: 0.8 } },
 };
+/** Pinch's Lighthouse's own pieces (S-075b; atlas-home.md#lighthouse, ART BRIEF `lighthouse_inside`; js/props-interior-lighthouse.js),
+ *  and its portholes hung as furniture */
+export const LIGHTHOUSE_FURNITURE = {
+  lh_hammock: { size: [1, 1.5, 2.75], solid: { hx: 0.5, hz: 1.3, h: 0.8 } },
+  lh_ship: { size: [1.1, 1.6, 0.42], solid: { hx: 0.52, hz: 0.2, h: 1.5, z: 0.2 } },
+  lh_lantern: { size: [0.4, 2.15, 0.6], solid: null, cam: { hx: 0.18, hz: 0.28, y: [1.35, 2.05], z: 0.3 }, lamp: { light: 1.75, halo: 1.7, power: 0.9 } },
+  lh_rope: { size: [0.8, 0.42, 0.8], solid: { hx: 0.36, hz: 0.36, h: 0.4 } },
+  lh_corner: { size: [2.95, 3, 1.5], solid: { hx: 1.42, hz: 0.7, h: 3, z: 0.7 } },   // (its origin the room's corner, its face across it)
+  lh_shelf: { size: [2.5, 1.85, 0.36], solid: { hx: BOTTLE_SHELF.w / 2, hz: BOTTLE_SHELF.d / 2, h: BOTTLE_SHELF.h, z: BOTTLE_SHELF.d / 2 } },
+  lh_porthole: { size: [1.35, 2.2, 0.25], solid: null },   // (one more than the map's `w`: dressing)
+};
+/** a house's own stairs, by piece: the box Pip meets round them (half its side; h: its top, camTop: where the camera passes over),
+ *  tall: where Use aims at (js/targeting.js), well: it goes down through the floor */
+export const STAIRS = {
+  lh_stair: { half: 0.98, h: 3, camTop: 3, tall: [0.4, 1.8, 0.8] },
+  lh_well: { half: 1, h: 1.6, camTop: 1, tall: [0, 0.6, 0.8], well: true },
+};
 /** a home's ceiling (m): its rooms' `ceil`, drawn (js/props-interior-home.js home_ceiling) and the camera's stop */
 export const HOME_CEIL = 3;
 const CLEAR = 0.3;   // clearAt() keeps this far (m) out of a solid piece: a hair under Pip's body (0.32), so a spot he stood on is clear
@@ -90,7 +112,7 @@ export class InteriorWorld extends DungeonWorld {
     for (const p of this.portals) p.door = true;
     for (const q of this.colliders) if (q.kind === 'dexit') q.body = true;
     (this.data.furniture || []).forEach((f, i) => {
-      const def = FURNITURE[f.piece] || NOOK_FURNITURE[f.piece], [col, row] = f.at, [ox, oz] = f.off || [0, 0];
+      const def = FURNITURE[f.piece] || NOOK_FURNITURE[f.piece] || LIGHTHOUSE_FURNITURE[f.piece], [col, row] = f.at, [ox, oz] = f.off || [0, 0];
       if (!def) throw new Error(`${c.id}: unknown furniture ${f.piece}`);
       let x = col * TILE + 9 - this.half, z = row * TILE + 9 - this.half, rot = ((f.rot || 0) * Math.PI) / 180;
       if (f.wall) {   // hung on (or built into) a wall tile: its back on the wall's inner face, looking into the room
@@ -116,7 +138,11 @@ export class InteriorWorld extends DungeonWorld {
       if (def.lamp) this.lamps.push({ id: it.id, x, y, z, rot: Math.atan2(-Math.cos(rot), Math.sin(rot)), ...def.lamp });
       if (f.use) {   // [E] Use: a line (js/interact.js); a wall piece from its front
         const k = f.wall && s ? (s.z || 0) + s.hz : 0;
-        this.addInteract(f.use.kind, x + Math.sin(rot) * k, z + Math.cos(rot) * k, { y, r: 1.4, h: def.size[1] + 0.2, say: f.use.say, ...(f.land ? { land: f.land } : {}) });
+        for (const u of [].concat(f.use)) {   // (a list, S-075b: each `at` its [x, y] on the piece)
+          const [ux, uy] = u.at || [0, 0];
+          this.addInteract(u.kind, x + Math.sin(rot) * k + Math.cos(rot) * ux, z + Math.cos(rot) * k - Math.sin(rot) * ux,
+            { y: y + uy, r: 1.4, h: u.at ? 0.6 : def.size[1] + 0.2, say: u.say, ...(u.name ? { name: u.name } : {}), ...(u.tall ? { tall: u.tall } : {}), ...(u.n ? { n: u.n } : {}), ...(f.land ? { land: f.land } : {}) });
+        }
       }
     });
     // more places to arrive at than `@`: { <spawn id>: { at: [col, row], facing } }
@@ -133,12 +159,33 @@ export class InteriorWorld extends DungeonWorld {
         to: { ...e.to }, back: e.back ?? 'entry', needs: e.needs ?? null, locked: null, bundle: e.to.realm, debug: !!this.R.debug, ent: e.id, aim: 0.35 });
       this.holes.push({ x: e.x, z: e.z });
     }
+    // the stairs to the house's other room (js/dungeon-mod.js takes Pip up and down them), and a lamp that stands on its own tile
+    for (const e of Object.values(c.ents)) {
+      if (e.kind === 'warp') {
+        const q = STAIRS[e.piece];
+        if (!q || e.facing == null) throw new Error(`${c.id}: ${e.id} needs a facing and a piece of STAIRS`);
+        if (stairFoot(c, e) === e.t) throw new Error(`${c.id}: ${e.id} opens onto no floor`);
+        this.colliders.push({ kind: 'dprop', id: e.id, shape: 'obb', x: e.x, z: e.z, hx: q.half, hz: q.half, rot: 0, r: q.half * Math.SQRT2,
+          y0: e.y - 0.1, y1: e.y + q.h, camTop: e.y + q.camTop, rEye: q.half * Math.SQRT2, fixed: true });
+        if (q.well) this.holes.push({ x: e.x, z: e.z });
+      } else if (e.kind === 'solid' && e.lamp) this.lamps.push({ id: e.id, x: e.x, y: e.y, z: e.z, rot: Math.PI / 2, ...e.lamp });   // (its light a step north of it)
+    }
     this.solids = this.colliders.filter((q) => q.kind === 'dprop');
   }
   /** a house is one floor to walk on, and the solver knows no furniture: what Pip reaches is the walking search's (a
    *  piece that shuts something off shows in `unreachable`; nothing is carved) */
   reachability() {
-    const R = this.bfs(this.buildWalk());   // (bfs sets W.reach)
+    const c = this.dungeon, walk = this.buildWalk(), from = this.spawn, R = this.bfs(walk), foot = (id) => { const t = stairFoot(c, c.ents[id]); return { x: (t % c.tiles.w) * TILE + 1 - this.half, z: Math.floor(t / c.tiles.w) * TILE + 1 - this.half }; };
+    for (let more = true; more;) {   // (up and down its own stairs, too)
+      more = false;
+      for (const w of c.warps) {
+        const a = foot(w.id), b = foot(w.pair);
+        if (!this.isReached(R, a.x, a.z) || this.isReached(R, b.x, b.z)) continue;
+        this.spawn = b; more = true;
+        this.bfs(walk).forEach((v, k) => { if (v) R[k] = 1; });
+      }
+    }
+    this.spawn = from; this.reach = R;   // (bfs sets both)
     this.unreachable = this.reachTargets().filter((t) => !this.isReached(R, t.x, t.z, t.adj));
   }
   /** a floor of boards: Pip's steps and the dust under them */

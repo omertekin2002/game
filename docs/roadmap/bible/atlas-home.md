@@ -1622,3 +1622,13 @@ CANON left these open; this file decides them. Writers of the other bible files 
 47. **The window paintings** (2026-12-22, S-056b) are cropped to just inside their painted rim, so a little of it lines the 3D root ring;
     the window is a disc, so nothing is masked in the file. They load after the title like the other deferred art. The
     cottages keep the drawn sky.
+48. **Pinch's Lighthouse as built** (2026-12-23, S-075b). The two rooms are square maps with every corner cut across, so they read as the
+    inside of a round tower. The stair is a spiral up through the Keeper's Room ceiling and a roped well in the Lamp Room's floor; both are
+    solid, and Pip climbs from beside them by Use (`Climb · Stairs`), as at the Nook's stair, so a fade never takes him by surprise.
+    He steps off below at (4,3) looking at the door, above at (2,4) looking at the lamp and the shelf. A table and
+    chair, a rug and a ship's lantern were added so the room is lived in and lit; the hammock hangs between two posts along the west
+    wall. Two portholes flank the shelf upstairs: dressing (furniture), so the drawn map keeps its letters.
+49. **The great lamp and the shelf** (2026-12-23, S-075b). The lamp burns by the rule of the lamp seen from outside (the beam's: with the night, and by
+    day while `dayLamp`, js/act1-mod.js), so the two never disagree; out, it neither glows, turns nor lights the room. A found bottle whose
+    letter has no text in this build stands on the shelf without a prompt. The bottle keeps its glass and its message, washed with
+    the letter's paper colour. The shelf has a closed cupboard under the two rows, which puts both near Pip's eyes (0.57 m and 1.11 m up).

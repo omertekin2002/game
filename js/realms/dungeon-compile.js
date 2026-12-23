@@ -113,6 +113,14 @@ export function pushTo(c, bl, i, dir, doorPass) {
   return canPush(c, bl[i], dir, (t) => bl.indexOf(t) >= 0 || (T.cls[t] === DOOR && !doorPass(t)));
 }
 
+/** the tile where Pip stands to climb stair `^` e, and where he steps off it (S-075b): the one on its `facing` side when that is
+ *  floor beside it, else its own */
+export function stairFoot(c, e) {
+  if (e.facing == null) return e.t;
+  const T = c.tiles, t = e.t + Math.round(Math.sin(e.facing)) + Math.round(Math.cos(e.facing)) * T.w;
+  return T.cls[t] === FLOOR && T.lv[t] === T.lv[e.t] && T.dig[t] === T.dig[e.t] ? t : e.t;
+}
+
 /** an entity that leads out of the map: `X`, an interior's `u` with somewhere to go, its `^` to another realm */
 const isExit = (e) => e.glyph === 'X' || e.kind === 'deck' || e.kind === 'stair';
 

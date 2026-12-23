@@ -42,6 +42,7 @@ export default {
   'ui.lore.reread': 'Read again',
   'ui.letter.bottle': 'A bottle',
   'ui.letter.log': 'Lamp Log',
+  'ui.letter.shelf': 'Bottle {n}',   // S-075b: on the shelf in Pinch's Lamp Room
   'ui.letter.close': 'Close',
   'ui.letter.toast.bottle': '✿ A letter in a bottle! ({n}/{total})',
   'ui.letter.toast.log': '✿ {name} ({n}/{total})',

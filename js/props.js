@@ -236,7 +236,7 @@ function secretBottle(sand = true) {
   // lying on its side along X, half sunk in the sand
   b.cyl(0.08, 0.08, 0.28, 0x9fe0d8, { y: 0.07, rz: Math.PI / 2, seg: 12, glow: 0.25 });
   b.sphere(0.08, 0x9fe0d8, { x: -0.14, y: 0.07, sx: 0.5, ws: 12, hs: 8, glow: 0.25 });
-  b.cyl(0.035, 0.07, 0.08, 0x9fe0d8, { x: 0.18, y: 0.07, rz: Math.PI / 2, seg: 10, glow: 0.25 });
+  b.cyl(0.035, 0.07, 0.08, 0x9fe0d8, { x: 0.18, y: 0.07, rz: -Math.PI / 2, seg: 10, glow: 0.25 });   // its shoulder, narrowing to the neck
   b.cyl(0.034, 0.034, 0.06, 0x9fe0d8, { x: 0.25, y: 0.07, rz: Math.PI / 2, seg: 10, glow: 0.25 });
   if (sand) b.sphere(0.07, 0xf6e4b8, { x: 0.04, y: 0.005, sx: 2.6, sy: 0.35, ws: 10, hs: 5, outline: false });   // a little sand drift
   l.cyl(0.03, 0.026, 0.05, 0xb07a48, { x: 0.3, y: 0.07, rz: Math.PI / 2, seg: 8 });                  // the cork

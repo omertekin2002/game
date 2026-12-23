@@ -596,6 +596,7 @@ test('nine portal records in order on 7151, at their anchors, each back spawn wa
   const lm = w.landmarks.find((l) => l.id === 'shores'), k = lm.height / LIGHTHOUSE.H, d = LIGHTHOUSE.door.z * k;
   near(P['home:lighthouse'], lm.x + Math.sin(lm.rot) * d, lm.z + Math.cos(lm.rot) * d);
   expect(P['home:lighthouse'].facing).toBeCloseTo(lm.rot, 3);
+  expect(w.portals.filter((p) => p.door === true).map((p) => p.id)).toEqual(['home:lighthouse', ROOT_DOOR.id]);   // doors with no line of their own
   // the root-gate within 5 m of its anchor, behind the mill: (−113.04, −11.51) on 7151
   const a = rootgateAnchor(w);
   expect([+a.x.toFixed(2), +a.z.toFixed(2)]).toEqual([-113.04, -11.51]);

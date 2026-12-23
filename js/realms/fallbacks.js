@@ -202,6 +202,16 @@ export const FALLBACKS = {
   'models.nook_frame': MESH,
   'models.nook_sconce': MESH,
   'models.nook_shelf': MESH,                      // S-056b
+  'models.lh_hammock': MESH,                      // S-075b, Pinch's Lighthouse inside (js/props-interior-lighthouse.js)
+  'models.lh_ship': MESH,
+  'models.lh_lantern': MESH,
+  'models.lh_rope': MESH,
+  'models.lh_corner': MESH,
+  'models.lh_porthole': MESH,
+  'models.lh_stair': MESH,
+  'models.lh_well': MESH,
+  'models.lh_lamp': MESH,
+  'models.lh_shelf': MESH,
 
   // ---------------------------------------------------------------- ui
   'ui.title': 'F-canvas:the drawn title sky (js/ui.js titleArt)',

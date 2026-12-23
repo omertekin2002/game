@@ -200,6 +200,17 @@ window.ASSET_MANIFEST = {
     // nook_frame: { src: 'assets/models/nook_frame.glb', height: 1.9 },
     // nook_sconce: { src: 'assets/models/nook_sconce.glb', height: 1.95 },
     // nook_shelf: { src: 'assets/models/nook_shelf.glb', height: 1.72 },   // S-056b: its niches and plaque where SHELF has them
+    // S-075b Pinch's Lighthouse inside (js/props-interior-lighthouse.js, ART BRIEF lighthouse_inside in atlas-home.md#lighthouse):
+    // lh_hammock: { src: 'assets/models/lh_hammock.glb', height: 1.48 },
+    // lh_ship: { src: 'assets/models/lh_ship.glb', height: 1.37 },
+    // lh_lantern: { src: 'assets/models/lh_lantern.glb', height: 2.12 },
+    // lh_rope: { src: 'assets/models/lh_rope.glb', height: 0.4 },
+    // lh_corner: { src: 'assets/models/lh_corner.glb', height: 3 },
+    // lh_porthole: { src: 'assets/models/lh_porthole.glb', height: 2.17 }, // the pane is the game's own card
+    // lh_stair: { src: 'assets/models/lh_stair.glb', height: 2.9 },
+    // lh_well: { src: 'assets/models/lh_well.glb', height: 0.96 },
+    // lh_lamp: { src: 'assets/models/lh_lamp.glb', height: 1.98 },         // its glass stays the game's own: it turns and is lit
+    // lh_shelf: { src: 'assets/models/lh_shelf.glb', height: 1.76 },       // its niches where BOTTLE_SLOTS has them
   },
   ui: {
     title: { src: 'assets/ui/title.jpg' },

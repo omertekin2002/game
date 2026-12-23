@@ -34,13 +34,15 @@ describe('portalState', () => {
     S.flags.act2done = true;
     expect(portalState(p, S)).toBe('open');
   });
-  test('the nine home portals: none is offered on a fresh save, nor with every need met (their realms are not built yet)', () => {
+  test('the nine home portals: none is offered on a fresh save; with every need met only those whose realm is built (the lighthouse, S-075b)', () => {
     const S = freshState();
     expect(HOME_PORTALS.map((p) => portalState(p, S))).toEqual(HOME_PORTALS.map(() => 'hidden'));
     give(S, 'lantern');
     Object.assign(S.flags, { lanternGot: true, act2done: true, 'met:dormy': true, 'met:nell': true, 'met:hazel': true, 'met:mochi': true, 'met:primrose': true });
     S.quests['ss-03'] = 1;
-    expect(HOME_PORTALS.map((p) => portalState(p, S))).toEqual(HOME_PORTALS.map(() => 'hidden'));
+    expect(HOME_PORTALS.filter((p) => portalState(p, S) !== 'hidden').map((p) => [p.id, portalState(p, S)])).toEqual([['home:lighthouse', 'open']]);
+    delete S.flags.lanternGot;
+    expect(HOME_PORTALS.filter((p) => portalState(p, S) !== 'hidden')).toEqual([]);   // (the Lantern in his hand is not enough: the flag is)
   });
 });
 

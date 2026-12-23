@@ -552,7 +552,8 @@ export function layoutDungeon(W) {
       for (const piece of ['nook_stairwell', 'nook_lid']) out.push({ piece, x, y, z, rot: e.facing ?? 0, id: e.id });
       continue;
     }
-    const list = e.kind === 'solid' ? [e.piece || 'crate'] : GLYPH[e.glyph] || (T.cls[t] === DOOR ? ['arch'] : null);
+    let list = e.kind === 'solid' ? [e.piece || 'crate'] : GLYPH[e.glyph] || (T.cls[t] === DOOR ? ['arch'] : null);
+    if (e.kind === 'warp' && e.piece) list = [e.piece];   // S-075b: a house's stair in its own look
     if (!list) continue;
     let rot = 0;
     if (T.cls[t] === DOOR) {
@@ -570,7 +571,7 @@ export function layoutDungeon(W) {
     if (home && (e.glyph === 'X' || e.kind === 'deck')) out.push({ piece: shell.exit, x: x - Math.sin(rot) * 0.15, y, z: z - Math.cos(rot) * 0.15, rot, id: e.id });
   }
   if (home) {
-    for (const r of c.rooms) for (const t of r.cells) out.push({ piece: shell.ceiling, x: cx(t), y: 0, z: cz(t), rot: 0 });
+    for (const r of c.rooms) for (const t of r.cells) out.push({ piece: shell.ceiling, x: cx(t), y: T.y[t], z: cz(t), rot: 0 });
     return out.concat(W.furniture);
   }
   // a raised floor's edges (S-059): a rise of 2 digits or more is a hop, never a walk

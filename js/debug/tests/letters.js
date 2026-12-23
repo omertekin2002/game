@@ -61,7 +61,10 @@ async function sandbox(t) {
   t.clearEnemies(); t.resetPlayer(); t.frames(2);
 }
 async function done(t) {
+  const { game } = t;
   if (t.ui.menu) t.ui.closeMenu(true);
+  // a Continue into the sandbox (the last test's) is still on its way: let Pip arrive, or it would swap realms under the next test
+  for (let i = 0; i < 20000 && (game.realms.busy || game.trans); i++) if (game.trans && game.trans.phase !== 'hold') t.frames(1); else await t.wait(0);
   t.D.collect.clear();
   if (t.game.realms.id !== 'home') await t.D.realm('home', 'tree');
   t.frames(2);

@@ -79,7 +79,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/portals.js`, `js/portals-mod.js`, `js/content/portals.js` | portals (S-026, `docs/roadmap/bible/systems.md#portals`): `portalState(p, S, ctx)` → `hidden` / `locked` / `open`, `portalDest`, the debug force and `showHidden` (pure; unit-tested in `tests/portals.test.js`); module `portals` (the walk-in check each fixed step and first sight each frame, both in `RealmManager`; `G.debug.portals`); `HOME_PORTALS`, the home portal table `placePortals` places (content lint in `tests/content.test.js`) | §9.2, §9a |
 | `js/realms/dungeon-compile.js`, `js/realms/dungeons/*.js`, `js/realms/recipes/dungeon.js` | dungeons (S-049, S-050, `docs/roadmap/bible/dungeons.md#format`): the text-map compiler `compile` and the lock-and-key solver `solve`, with the reach and push rules the game shares (`reachStep`, `canPush`, `pushTo`, `doorOpen`); one data file per dungeon (`under_roots`, the first; `sandbox_dungeon`, `sandbox_dark`); the recipe `DungeonWorld`, `DUNGEON_DATA`, the light profile `INTERIOR` / `dungeonPalette` (all pure; `tests/dungeon-compile.test.js`, `dungeon-maps.test.js`, `dungeon-realm.test.js`) | §9b |
 | `js/dungeon-mod.js`, `js/dungeon-puzzle.js`, `js/props-interior.js` | dungeons at play (S-050 - S-053, S-057): module `dungeon` (doors, keys, plates, chests, switches, blocks, levers, lanterns, glowbud doors, waves, pits, dark rooms, `G.debug.dungeon`) over the pure rules and save marks in `dungeon-puzzle.js` (`tests/dungeon-puzzle.test.js`); `dungeon-hints.js`, a dungeon's own hints (S-059, §15f); the instanced prop kit (`PIECES`, `layoutDungeon`, `InteriorKit`; `tests/props-interior.test.js`) | §9b |
-| `js/realms/recipes/interior.js`, `js/realms/interiors/*.js`, `js/props-interior-home.js`, `js/content/nook.js`, `js/shelves.js`, `js/shelves-mod.js` | home interiors (S-054, `docs/roadmap/bible/atlas-home.md#interiors`): `InteriorWorld` (a `DungeonWorld` with furniture), `INTERIOR_DATA`, `FURNITURE` (footprints and boxes; pure), `PALETTES.home_interior`; one data file per interior (`sandbox_cottage`); the house furniture, walls, ceiling and windows the interior kit draws (`HOME_PIECES`) (`tests/interior-realm.test.js`) | §9b.9 |
+| `js/realms/recipes/interior.js`, `js/realms/interiors/*.js`, `js/props-interior-home.js`, `js/props-interior-lighthouse.js`, `js/content/nook.js`, `js/content/lighthouse.js`, `js/shelves.js`, `js/shelves-mod.js`, `js/lighthouse-mod.js` | home interiors (S-054, `docs/roadmap/bible/atlas-home.md#interiors`): `InteriorWorld` (a `DungeonWorld` with furniture), `INTERIOR_DATA`, `FURNITURE` (footprints and boxes; pure), `PALETTES.home_interior`; one data file per interior (`sandbox_cottage`, `nook`, `lighthouse`); the house furniture, walls, ceiling and windows the interior kit draws (`HOME_PIECES`); what changes in Pip's Nook (module `shelves`) and in Pinch's Lighthouse (module `lighthouse`) (`tests/interior-realm.test.js`, `nook.test.js`, `lighthouse.test.js`) | §9b.9 |
 | `js/realms/palettes.js`, `js/realms/fallbacks.js` | the realm palettes (S-027, `docs/roadmap/bible/art-audio.md#palettes`): `PALETTES`, `paletteOf`, `skyFrom`, `cloudFrom`, `fogOf`, `waterOf`, `HOME_LAYERS` (pure; `tests/palettes.test.js`); every manifest key's fallback code `FALLBACKS` (S-029b; `tests/assets.test.js`) | §9a.7, §14.1 |
 | `js/world-view.js` | the world's GPU view (S-019): `buildWorldView(W, scene)` → `{ terrain, water, scenery }` (main boots through it), `rebuildWorldView(game, o)`: disposes all three (`buildTerrain` / `buildWater` → `{ …, dispose() }`, `Scenery.dispose()`: what each build made, recorded with `own()`; shared materials and cached models stay), builds them again from the same World and hands them to `game.setWorld` (S-020: the core's world-bound state and, unless `o.modules === false`, every module's `onWorld` rebuild), then the WP7 warm-up; `G.debug.world.rebuild(o)` | §9a |
 | `js/world-post.js` | `attachPost(W)`: post-pass solids become colliders after generation (`POST_LISTS`) | §9.5 |
@@ -708,7 +708,8 @@ systems ids and realm ids of `systems.md#portal-table` and `#realm-registry` (re
 applied to `atlas-home.md#placePortals`): `home:well` → `puddles_grotto`, `home:cottage1`-`5` → `cottage_dormy`,
 `cottage_nell`, `cottage_hazel`, `cottage_mochi`, `cottage_thistledown`, `home:lighthouse` → `lighthouse`,
 `home:miso_back` → `miso_back`, `home:windmill_gate` → `rootdeep` (spawn `windmill`). Every one stays hidden until the
-step that builds its realm adds it to `REALMS` and makes it whole.
+step that builds its realm adds it to `REALMS` and makes it whole. The lighthouse's is (S-075b): a `door: true` record that waits
+for `flag:lanternGot`.
 
 **To add a portal**: on home, a new row at the end of `HOME_PORTALS` (`anchor` one of the kinds `placePortals` resolves;
 a new kind is added there, drawing only from the pass's stream and only after the earlier rows); a portal owned by
@@ -828,7 +829,7 @@ nothing.
 | `g` | glowbud door (an extension letter: declare it in `legend`) | door | ✓ its `lit` lanterns, or Kindle within 3 m |
 | `e` | where a wave's enemies rise | floor | ✓ |
 | `M` | the boss's spot | floor | the map card's spiral; the first boss is S-061a |
-| `^` | stair warp to its `pair` | floor | drawn; no step has built the warp yet |
+| `^` | stair warp to its `pair` | floor | ✓ `Climb · Stairs`: a 0.35 s fade to the pair (S-075b). Its `when`, if it has one, must hold; no hatch is drawn yet |
 | `I` | pillar | solid | ✓ |
 | `?` | sign | solid | ✓ `Read · Sign`, with a `say` |
 | `!` | beacon or great lamp | solid | a cold brazier; S-095a kindles it |
@@ -856,7 +857,7 @@ digit up or down. The solver and the game share these rules (`reachStep`, `pushT
 | `seal: true` | `D` `L` `B` beside a wave room | glowing vines close it while that room's wave is live. `clear` doors do it by themselves |
 | `lit: [ids]`, `lanternOnly: true` | `g` | it opens for good once all these lanterns `l` are lit; with `lanternOnly` (or no list) only Kindle opens it. No `when` |
 | `lights: [ids]` | `s` | wall-lanterns `l` its first "on" lights for good, with a gold vein along the floor |
-| `pair: id` | `^` | the warp at the other end (write both) |
+| `pair: id` | `^` | the warp at the other end (write both). With `facing`, the way it opens: Pip climbs it from the tile on that side and steps off there (`stairFoot`), looking that way; without one, he uses its own tile |
 | `facing` | `@` | the way Pip arrives looking, in radians (0 south, π north, π/2 east). Default: away from the room's `X` |
 | `to`, `piece` | `u`, `O` in a house | 9b.9 |
 
@@ -991,7 +992,7 @@ message, `or` lists alternatives: any one of them would do.
 - a field name that does not exist (`cond:` for `when:`), or an unknown wall texture (stone is used);
 - a key on a plate Pip stands on (`k` with `plate:<p>`): the solver lets him take it later, in the game it is gone as he
   steps off. Use a `P` and a block;
-- a letter 9b.2 marks as not in the game yet. The solver walks through `^`, and Pip cannot.
+- a letter 9b.2 marks as not in the game yet.
 
 **9b.7 The realm** (`DungeonWorld`). Built by the pipeline of §9a.2 with the compile counted in `genMs` (budget 150 ms).
 `W.walkable` is the compiled walk grid. Pip alone may step off an edge into a gap (`W.hazard`) and is kept from walking
@@ -1077,6 +1078,22 @@ What differs:
     plaque's places, for the model and the module both.
   - A land's keepsake step: its models in `SECRET_MODELS` (`js/props.js`) under the ids `<land>:k1`-`k4`. Its atlas step: the text
     `<short>.nook.plaque`. The name on the plaque is `REALMS[land].name`, shown once `realm:<land>.visited` holds.
+
+- **Pinch's Lighthouse** (S-075b, `js/realms/interiors/lighthouse.js`; tests `tests/lighthouse.test.js`) is the first house of two floors:
+  - Two levels side by side (L2 at `base: 3.2`), joined by a pair of `^`. In a house such a stair needs a `facing` and a `piece` of
+    `STAIRS` (`recipes/interior.js`): the solid box round it, where Use aims, and `well: true` for one that goes down (its tile
+    goes to `W.holes`; `stairWell` in `js/props-interior-home.js` builds the well under it). `reachability()` follows the stairs.
+    `dungeon-mod.js` `climb(e)` is the fade; dungeons share it, with no `piece` (the kit's `stairs` and `stair_warp`) and no body.
+  - A furniture row's `use` may be a list, each with `at: [x, y]` (m on the piece's face): the shelf's twelve niches. `use.name` (a text id)
+    names a `look` (`Look · Hammock`), `use.tall` lets a look anywhere along the piece find it.
+  - An `O` with `lamp: { light, halo, power }` is a `W.lamps` record as well as a solid tile.
+  - Furniture `lh_corner` cuts each corner of a square room across, so it reads as round. Any kit piece may be furniture once it has a
+    footprint row (`LIGHTHOUSE_FURNITURE`): the Lamp Room's portholes beside the shelf are.
+  - Module `lighthouse` (`js/lighthouse-mod.js`, after `dungeon`, drawn with its kit) stands the chain's bottle, tinted with its letter's `paper`,
+    in the slot of every bottle in `S.collect.bottle` (`BOTTLE_SLOTS`, `js/content/lighthouse.js`) and opens its card again
+    (`Read · Bottle n`; a bottle whose letter has no text yet is only shown). The great lamp's glass turns and glows, and its light
+    burns, by `lampLevel(nightAmount(h), healFor(S).dayLamp)`: the rule of the lamp seen from outside.
+  - S-102 gives `l2:u1` its `to` (Pinch's Lookout): the wall in column 0 of L2 becomes its door, and the prints change then.
 
 **To add one**: the six steps below with `js/realms/interiors/<id>.js`, `kind: 'interior'` and a row in `INTERIOR_DATA`
 (`recipes/interior.js`); its `REALMS` entry has `kind: 'interior'`, `recipe: 'interior'`, `palette: 'home_interior'`,
@@ -2333,6 +2350,7 @@ Namespaces added by modules:
 | `G.debug.portals` | `list()` → `[{ id, how, x, z, to, needs, back, state, forced }]` of the active realm's portals; `force(id, to?)`, `unforce(id?)`, `showHidden(on)` (S-026, module `portals`, §9a.6) |
 | `G.debug.quest` | `list()` → `[{ id, n, step, done }]`; `set(id, step)` a data quest's step (an integer, `'done'`, or null to clear) → the step, or `false` for an unknown or adapter quest; `advance(ev)` → the `QUEST` results of an event (an `EV` key name or `{ type, ... }`) (S-036, module `quests`, §15e) |
 | `G.debug.collect` | `place('bottle' \| 'log', n, x, z, rot?)` puts a test letter in the world shown (with test text while its own is not in the game) → its record; `clear()` takes them away again (S-075a, module `letters`) |
+| `G.debug.lighthouse` | `state()` → `{ lamp: 0-1, turn, slots: [the bottles on the shelf], read: [those Use opens] }`, null outside it (S-075b, module `lighthouse`) |
 | `G.debug.sled` | `start()` (on the tray at the top, from anywhere on home once the activity is open), `stop()`, `state()` → `{ phase, s, d, v, speed, t, boost, next, hits, missed, ms }` or null, `course()` (S-158a, module `sled`) |
 
 ## 18. In-page tests (`js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js`, `realm.js`, `tools.js`)
@@ -2349,7 +2367,7 @@ hidden before the ending, the careful bot against the recorded par, missed gates
 every way a ride can end, through a house door (S-054) and back out to the one run, critters in the way, full lock into the trees, a ride along each edge of the snow, a last heart lost under the fade,
 quitting before a tier's beats, Motion comfort, the tray's pixels in first person, the board and the draw calls.
 
-The `collect` suite (`js/debug/tests/collect.js`, S-075a's tests in `letters.js`) plants bottles and Lamp Logs in the sandbox: their cues once per
+The `collect` suite (`js/debug/tests/collect.js`, S-075a's tests in `letters.js`, S-075b's in `lighthouse.js`: the door, the stair, the shelf, the lamp, the cameras) plants bottles and Lamp Logs in the sandbox: their cues once per
 approach, the prompts, the card in its hand or in print, the save before the toast, a bottle afloat, a long page, a Continue with the
 card up, the Lore tab, and the shipped keepsake bottle on home. The card's fit, contrast and audit are in `journal-layout`.
 

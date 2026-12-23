@@ -8,7 +8,8 @@
 //   'well'          the well interactable (9, −7.5); no facing of its own: it faces the Great Tree
 //   'door:<n>'      the n-th house door (W.houses order, 0-4), facing out of the house
 //   'shop'          Miso's shop door, facing out of the shop
-//   'lighthouse'    the `shores` landmark's door (LIGHTHOUSE.door, through the landmark's transform), facing its way
+//   'lighthouse'    the `shores` landmark's door (LIGHTHOUSE.door, through the landmark's transform), facing its way; a door
+//                   (`door: true`, js/portals.js) with no line of its own, like the root door
 //   'rootgate'      near(windmill + 7 m on bearing 315°, 0, 5): the only RNG draws of the pass (atlas bearing: 0 = north,
 //                   clockwise; north is −Z)
 // Every row is `how: 'use'`, `locked: null` until the steps that build each realm say otherwise.

@@ -497,6 +497,14 @@ offers nothing. `Look · Plaque` counts: "Starseed Isle · 2 of 4". With all fou
 `Read · Plaque` shows the land's fifth line on letter paper; Starseed Isle's is "Something kept awake, something carried up,
 something written down, something planted. That is how a home is kept."
 
+**Pinch's Lighthouse** (S-075b; built, not yet open to players). Once Pip has the Lantern, the striped lighthouse's blue door reads
+`Enter · Pinch's Lighthouse` ("Mind the stairs"); until then it only has Pinch's chalk marks. Inside is his round Keeper's Room:
+a hammock ("A hammock with a crab-shaped dent in it. Pinch naps here between shifts."), a tiny ship in a bottle, a coil of rope,
+his table under a ship's lantern and a porthole. `Climb · Stairs` fades up the spiral stair to the Lamp Room. The great lamp there burns when it does
+outside: at night, and by day too until Nell is home; lit, it turns and fills the room with light. On the wall behind it is the
+**bottle shelf**: twelve niches in two rows of six, one for each letter of the Bottle Chain. A bottle Pip has found stands in its
+own niche, and `Read · Bottle 12` opens its letter again; an empty niche says nothing. Shellby's is the last one.
+
 **Under the Roots** (S-059: rooms 1-5 of the first dungeon; built, not yet open to players). The stair in the Nook goes down to a
 warm root cellar. The Root Stair has a sign ("Lanterns by the Lamplighters. If one goes out, please light it again."). In the
 Drip Hall two Dozy Bats sleep head down until Pip comes near, and a crystal stands on a raised root: hop up, swing, and two

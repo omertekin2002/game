@@ -121,6 +121,12 @@ export default {
   'home.nook.hollow': 'Shut tight, and so dark behind it. I\'ll come back when I have a light.',   // the Keepsake Hollow's door, until lanternGot
   'home.nook.plaque.home': 'Something kept awake, something carried up, something written down, something planted. That is how a home is kept.',   // Starseed Isle's fifth line (S-056b)
 
+  // ---- Pinch's Lighthouse inside (S-075b)
+  'home.lh.hammock.name': 'Hammock',
+  'home.lh.hammock': 'A hammock with a crab-shaped dent in it. Pinch naps here between shifts.',
+  'home.lh.ship.name': 'Ship in a bottle',
+  'home.lh.ship': 'A tiny ship in a bottle. The ship has a tiny crab on it. Of course it does.',
+
   // ---- Under the Roots, the first dungeon (S-059)
   'home.ur.sign.1': 'Lanterns by the Lamplighters. If one goes out, please light it again.',
 
