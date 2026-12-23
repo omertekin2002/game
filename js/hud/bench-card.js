@@ -1,14 +1,19 @@
 // The seated card (S-080, js/travel-mod.js): where a Lamplighter bench can take Pip, at the side of the view he is enjoying
 // (ui.menu 'bench'; no backdrop). A row travels; Esc / B, the last button or a click beside the card gets up.
+// It opens on "Get up", and its buttons sleep for GRACE s: whoever taps Use a few times to sit down is not off to another bench
+// before he has read a word ({interact} stands up while sitting, systems.md#benches).
 import { MenuList, Nav } from './menus.js';
 import { deviceKind, esc, fmtKeys } from './keys.js';
 import { iconHtml } from './icons.js';
 import { uiSfx } from './sound.js';
 import { t } from '../text/index.js';
 
+/** no button of the card answers in its first GRACE seconds */
+export const GRACE = 0.25;
+
 export class BenchCard {
   constructor(ui, go) {
-    this.ui = ui; this.go = go; this.nav = new Nav(); this.list = null; this.rows = [];
+    this.ui = ui; this.go = go; this.nav = new Nav(); this.list = null; this.rows = []; this.t = 0;
     const el = (this.el = ui.overlay('benchcard', '<section class="card panel" role="dialog" aria-modal="true"><h2></h2><p class="small bsub"></p><p class="bno"></p><div class="blist"></div><div class="bfoot"></div><div class="small fkeys"></div></section>'));
     ui.root.insertBefore(el, ui.fadeEl);   // (under a fade, as every card)
     const q = (s) => el.querySelector(s);
@@ -36,12 +41,12 @@ export class BenchCard {
     const dev = deviceKind();
     this.keys.innerHTML = dev === 'touch' ? '' : fmtKeys(t(others.length && !why ? 'ui.travel.keys' : 'ui.travel.keys.up'), { html: true });
     this.list = new MenuList([...this.box.querySelectorAll('.brow'), this.foot.firstChild], (i) => {
-      if (this.ui.menu !== 'bench') return;
+      if (this.ui.menu !== 'bench' || this.t < GRACE) return;
       if (this.rows[i]) this.go(this.rows[i]); else this.leave();   // (the last button gets up)
     });
-    this.list.sel = this.list.btns.findIndex((x) => !x.disabled);
+    this.list.sel = this.list.btns.length - 1;
     this.list.mark();
-    this.armed = false;
+    this.armed = false; this.t = 0;
     this.ui.menu = 'bench';
     this.ui.showOverlay(this.el, true);
     this.box.scrollTop = 0;
@@ -49,6 +54,7 @@ export class BenchCard {
   }
   close() { this.ui.showOverlay(this.el, false); }
   input(input, dt) {
+    this.t += dt;
     const o = this.nav.read(input, dt);
     if (o.back || input.menuPressed('pause') || input.menuPressed('map')) { this.leave(); return; }
     if (o.y) { this.list.move(o.y); const b = this.list.btns[this.list.sel]; if (b && b.scrollIntoView) b.scrollIntoView({ block: 'nearest' }); }

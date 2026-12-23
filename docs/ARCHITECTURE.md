@@ -761,8 +761,13 @@ is 9a.10's. Home has five (§9.2), the sandbox two.
 - **Sitting** (`game.travel.sit(b)`): a 0.22 s fade each way, `player.sit` on the seat, the first-person eye 0.3 m lower,
   third person looking back at him from in front. `rest(b)`: full hearts, `S.travel['bench:<realm>:b<n>'] = true`, outside home
   the flag `wake:<realm> = n`, a save, `EV.BENCH { id, realm, first }` (the Spiral's fill, 9a.10, listens for `first`), the toast.
-  Then the seated card (`ui.benchCard`, `ui.menu === 'bench'`: the world waits). However it closes, the next step gets him up: a
-  0.35 s glide to `benchFront(W, b)`, 1.2 m ahead. A save meanwhile stores that spot (`saveData`).
+  Then the seated card (`ui.benchCard`, `ui.menu === 'bench'`: the world waits): it opens on "Get up" and its buttons answer after
+  `GRACE` (0.25 s), so tapping Use to sit down takes him nowhere. However it closes, the next step gets him up: a
+  0.35 s glide to `benchFront(W, b)`, 1.2 m ahead. A save meanwhile stores that spot (`saveData`). `offSeat()` is the one way to end a sit at once.
+  A camera switched to under a fade or as he gets up is turned to its own look at the bench (`viewed`, on `EV.VIEW_MODE`).
+- **His body on the seat** (`SIT.pose`, `beforeCamera`): what rests on the stone (`hip`) is put on the seat's top (`BENCH.seat` over the bench's
+  foot, whatever the ground before it). The painted Pip has no leg nodes: he sits on the edge, his boots before it; the code-built one folds his legs.
+  `travel.shift` is how far that moved him: what hangs on his root and not on his body (the Lantern on his belt) adds it.
 - **`travelMenu(S, realm, W)`** → `[{ id, label, x, z, facing }]`: the found benches, then `tree` (home) or `jetty` (a land
   with that spawn). After `mainEnding` also `{ id, group: 'other', realm, spawn: 'bench_<n>', label }` for the found benches of
   every other open land; their Worlds are not loaded, so a land puts its bench names in its `REALMS` entry (`benches: { b1:
@@ -773,10 +778,12 @@ is 9a.10's. Home has five (§9.2), the sandbox two.
   `ui.travel.no.<why>`.
 - **Waking up** (`wakeSpot(W, S)`, `js/combat.js`): `wakeBench` first (never at home), then the arrival spawn.
 - With a bench at his back (`travel.behind()`) third person's `defaultPitch()` looks down over its slab (`BENCH_TP_PITCH`), or the
-  camera would sit in the stone.
+  camera would sit in the stone. A dizzy wake there starts at that look too, not looking up (`shots.js` `respawn`).
 - **The chart** (`js/chart.js`): `CHART_NODES` in the painting's 1600 × 1000 units; `chartView(S, REALMS)` → `{ mode: 'sketch' |
-  'chart', title, caption, nodes: [{ …, state: 'home' | 'open' | 'fog' }] }`. A land is fog while its realm is missing, `hidden`
-  (`hiddenTill` as portals read it) or its `REALMS` entry's `open` condition fails. `chartKnown(S)` (`flag:jettyOpen` or the
+  'chart', title, caption, nodes: [{ …, state: 'home' | 'open' | 'fog' }], veiled: [{ id, isle }] }`. A land is fog while its realm is
+  missing, `hidden` (`hiddenTill` as portals read it) or its `REALMS` entry's `open` condition fails. The painting shows every isle, so one that is
+  not `listed` yet is `veiled`: a bank over its whole box `isle` ([x, y, w, h] on the painting), no name, nothing to pick. `plain: true`
+  (Driftholm): painted in the clear, and a node only once it is open. `landFinds(S, id)` → `{ bench, gate }`: the little marks beside a land. `chartKnown(S)` (`flag:jettyOpen` or the
   item): before it there is no World tab. `setLandProgress(fn)`: `(S, id) → 0..1 | null`, the ring round a visited land;
   `js/ui.js` counts home from `completion`, S-074's `completionV2` takes over with one call. `ChartCard` (`js/hud/chart-card.js`)
   is the view on any canvas: `open({ S, realms, here })`, `move`, `pick`, `click`, `onPick(node)`.

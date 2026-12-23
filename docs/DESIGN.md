@@ -445,7 +445,8 @@ generated icons that each have a drawn fallback.
 - **The map card's tabs** (S-080). Until Nell's Jetty is built it is one map beside the Field Notes. From then on it has
   **World**, **This land** and Field Notes. World is a sketch of home and Duskwick ("Nell knows the way to Duskwick.") until Pip has the
   Lamplighter's Chart, then a painted sea chart: a small round picture for each land he has heard of, a ring that fills with what he
-  has found there, and a fog bank over every land nobody can sail to yet ("Nell won't risk the fog yet."). On This land, the
+  has found there, a little bench beside a land where he has found one, and a fog bank over every land nobody can sail to yet ("Nell won't
+  risk the fog yet."). An isle nobody has spoken of lies wholly under its bank, with no name; only the sky isle floats in the clear, unnamed. On This land, the
   benches he has found show as little benches; choosing one offers **Travel**.
 - **Completion tracker** (pause menu under the seed row, map card under the legend): a row of chips, each an icon and
   found / total, for chests opened, heart containers (the heart chests plus Miso's shop heart), guardians beaten, regions
@@ -508,7 +509,7 @@ crystal and for the plate. The minimap and the map card show the rooms Pip has b
 
 **Lamplighter benches** (S-080, S-082a). Five old limestone benches stand on the island, with moth-wing armrests and a gold spiral
 pierced through the back: Shellby's Bench on the plaza, facing the Great Tree, and one each in the Woods (by Hoot, over the
-path), the Peaks (over the river), on the Shores (over the sea) and in the Meadow (before the windmill). `Sit · Bench`: Pip climbs up, his
+path), the Peaks (over the river), on the Shores (over the sea) and in the Meadow (before the windmill). `Sit · Bench`: Pip climbs up and sits on its edge, his boots dangling, his
 hearts fill (the potions stay as they are) and the game saves. The first time "✿ Bench found" and a soft chime, and the spiral fills
 with light from its middle out; a found bench glows from then on. From the seat, or from the map
 anywhere outdoors in the same land, he can go to any bench he has found there, and to the Great Tree (another land: its jetty):

@@ -719,7 +719,11 @@ export class Cine {
     this.dizzy = null; this.tpDrop = 0; this.view.tp.pivotDrop = 0;
     const view = this.view;
     this.lids.set(1);
-    view.setLook(view.yaw, T.wake.respawnPitch * D2R);    // under the fade: wake up looking up at the tree
+    // under the fade: wake up looking up at the tree. By a bench in third person, down over it at once (S-080), from a pivot that
+    // is back at its height: looking up, or from the dizzy drop, the camera met the stone at Pip's back and stayed in it
+    const g = this.game, bench = view.mode === 'tp' && g.travel && g.travel.behind();
+    view.setLook(view.yaw, bench ? g.defaultPitch() : T.wake.respawnPitch * D2R);
+    if (bench) view.snap();
     this.wake = { t: 0, open: false };
   }
   // ------------------------------------------------------------------ debug: TP framing measurement

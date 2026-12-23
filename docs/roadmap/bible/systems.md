@@ -1906,9 +1906,16 @@ CANON left these open; this file decides them. A later writer who needs a differ
     *Tabs*: Q and E go between the two maps, but on This land E stays Use (it drops the marker, as shipped); LB / RB and R / V run
     through World, This land and Field Notes. *Fog lines* and the land's name show under the chart, where the player is looking,
     not as a toast behind the card. *Sitting* is a menu (the world waits), so the card opens by itself and every way of closing it
-    is standing up; `{interact}` picks the chosen row, and with nowhere to go that row is "Get up". *Refusals* got two more lines
+    is standing up; `{interact}` picks the chosen row. *Refusals* got two more lines
     than the step's: "Not in the middle of a hop." and "Not just now." *Other lands' benches* need a name and a spawn without their
     World: `REALMS[id].benches` and `bench_<n>`. *The camera* in third person looks down over a bench at Pip's back.
+    After the step's reviews (2026-12-23): *the seated card* opens on "Get up" and its buttons sleep for 0.25 s, so {interact} stands him up as
+    `#benches` has it and nobody who taps Use to sit down is whisked away unread; a row is one press of ↑ / ↓ off. *The painted Pip* sits on
+    the edge of the seat with his boots before it, since his legs are one piece with him. *Isles nobody has named yet* lie under a wide bank with
+    no name that cannot be picked: the painting shows them all, and a clear one is a land the game does not have. *Driftholm* follows its row and
+    `atlas-far.md`: painted from the start, in the clear and unlabelled, and a node of the chart only once Pip can climb to it. *The bench and root-gate
+    icons* stand right and left of a node (`S.travel` `bench:<land>:*`, `gate:<land>`; S-182 writes the second). *The hints* name the tab keys
+    as {tabPrev} / {tabNext} on the keyboard too; Q and E work beside them.
 39. **Keepsakes of every land** (2026-12-23, S-082b). *N in "Secret found n/N"* counts home's four, the keepsakes of each land that is no
     longer `hidden` and of the land Pip is in: a hidden land's four must not turn home's 1/4 into 1/8 before anybody can go there. *The
     shimmer* is a cue, once an approach at the twinkle's 6 m; home's four keep the silence they shipped with. *Digby's thank-you* for "what
