@@ -386,8 +386,8 @@ Also in v8 `normalize`:
 ### v9: collect maps (S-071)
 
 `MIGRATIONS[8]` adds `collect: { acorn:{}, bottle:{}, log:{}, petal:{}, vista:{}, fish:{}, hollow:{}, dash:{},
-dream:{} }`, and, **if `secrets.bottle === true`**, sets `collect.bottle['home:12'] = true` (the shipped bottle is #12
-of 12).
+dream:{} }`, nine empty maps and nothing else. The shipped bottle, #12 of 12, is `normalize`'s: on every load,
+**if `secrets.bottle === true`**, it sets `collect.bottle['home:12'] = true` (decision 36).
 
 | Map | Key | Value |
 |---|---|---|

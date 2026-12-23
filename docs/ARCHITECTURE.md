@@ -2415,9 +2415,12 @@ matrix entries: `smoke look feel-basic save-migrate wp1 wp2 wp3` then, in a fres
 `story bosses species journal journal-layout`, with `journal-layout` once more at `INPAGE_VIEWPORT=390x844` and
 `INPAGE_QUERY='noassets=all'`; `realm:1/4` to `realm:4/4`; `tools dungeons:1/2`; `dungeons:2/2`; `act-home`; `collect` at `INPAGE_VIEWPORT=1920x1080`, then once more at `390x844`); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
 tables, save schema, the settings store, the dynamic-resolution controller against simulated displays, the service-worker
-registration and the PWA build checks), `tests/smoke.mjs` (headless Chromium with software WebGL: New Game, then Continue a valid, a
-corrupt and a newer-version save, each load with stored settings: valid, wrong-typed, unreadable; no service worker;
-rebound keys and controller buttons; job `smoke`, one matrix entry per part: `core`, `keys`, `pad`),
+registration and the PWA build checks), `tests/smoke.mjs` (headless Chromium with software WebGL, three boots: a New Game with
+the completion tracker on the pause menu and the map; Continue of a valid v2 save, migrated and its string backed up untouched
+first, with stored settings applied, changed and saved; Continue of `v8-ch7`, the end of chapter 7, in Pip's Nook; no service
+worker and no page error in any; first in the job `e2e`, before `tests/opening.mjs` and `tests/skyride.mjs`. Corrupt and
+newer-version saves are `tests/save.test.js`'s, wrong-typed and unreadable settings `tests/settings.test.js`'s, rebound keys and
+controller buttons `tests/keys.test.js`'s, `tests/padbinds.test.js`'s and the in-page `wp6` suite's),
 `tests/pwa.mjs` (the Pages build under `/game/`: install, offline play, an update, `?nosw=1`; §14.5) and
 `tests/playthrough.mjs` (a whole game from a clean `localStorage`: New Game, Shellby's intro, each guardian's arena walked
 into, beaten with `G.debug.killBoss()`, its handover played (three lines and the item-get, no Starseed dropped, the

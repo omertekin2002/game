@@ -763,6 +763,8 @@ describe('v9: the collect maps', () => {
     expect(v8.v).toBe(8);
     expect('collect' in v8).toBe(false);
     expect(v8.realm).toEqual({ id: 'nook', spawn: 'lift' });
+    // the migration only adds the empty maps, though this save has the bottle: number 12 is normalize's, on every load
+    expect(migrate(roundTrip(v8))).toEqual({ ...v8, v: 9, collect: EMPTY });
     const s = loadSave(roundTrip(v8), SEED);
     expectPlayable(s);
     expect(s).toEqual({ ...v8, v: 9, collect: { ...EMPTY, bottle: { 'home:12': true } } });
