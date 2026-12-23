@@ -776,15 +776,17 @@ export class UI {
     if (p.kind === 'gem') this.feed.push('', { key: 'gems', n: p.value || 1, fmt: (n) => '+' + n + (n === 1 ? ' gem' : ' gems'), icon: 'coin' });
     else if (p.kind === 'heart') this.feed.push('+1 heart', { key: 'hearts', n: 1, fmt: (n) => '♥ +' + n, icon: 'heart' });
   }
-  /** world floaters ('Clink!', TP chest gems): only for points ≥ 1.5 m in front of the eye */
-  floater(pos, text, color = '#fff6e2', size = 20, life = 1.0) {
+  /** world floaters ('Clink!', TP chest gems): only for points ≥ 1.5 m in front of the eye. One that lives over 1 s is there to be read
+   *  (S-061a): it hardly rises, keeps on the screen, under the compass, the boss bar and a phone's hint pill, and goes along with
+   *  `at()` (a world point, or null: it stays where it was) */
+  floater(pos, text, color = '#fff6e2', size = 20, life = 1.0, at = null) {
     const cp = G.camera && G.camera.position;
     if (cp && pos.distanceTo && pos.distanceTo(cp) < 1.5) return;
     const e = el('div', 'floater', esc(fmtKeys(text)), this.floatRoot);
     e.style.color = color;
     e.style.visibility = 'hidden';                    // until the first projection
     e.style.fontSize = size + 'px';
-    this.floaters.push({ e, pos: pos.clone(), t: 0, life });
+    this.floaters.push({ e, pos: pos.clone(), t: 0, life, at, w: 0, h: 0, top: 0, pill: null });
     if (this.floaters.length > 16) { const f = this.floaters.shift(); f.e.remove(); }
   }
   updateFloaters(dt, camera) {
@@ -795,12 +797,20 @@ export class UI {
       f.t += dt;
       if (f.t > f.life) { f.e.remove(); continue; }
       F[j++] = f;
-      _v2.copy(f.pos); _v2.y += f.t * (f.life > 1 ? 0.15 : 1.2);   // (one that stays longer is there to be read)
+      const read = f.life > 1, to = f.at && f.at();
+      if (to) f.pos.copy(to);
+      _v2.copy(f.pos); _v2.y += f.t * (read ? 0.15 : 1.2);
       // behind the eye or off the screen: hidden (never NaN, never pinned to an edge)
       const s = this.project(_v2, camera, _scr);
-      const on = !!s && s.onScreen !== false && isFinite(s.x) && isFinite(s.y);
+      const on = !!s && (read || s.onScreen !== false) && isFinite(s.x) && isFinite(s.y);
       sty(f.e, 'visibility', on ? '' : 'hidden');
       if (!on) continue;
+      if (read) {
+        // (a phone docks the hint pill under the bars: under that too. A layout read each, and one as the pill comes or goes)
+        const pill = this.coach.shownKey && this.coachEl.classList.contains('ctop') ? this.coach.shownKey : '';
+        if (f.pill !== pill) { f.pill = pill; f.top = pill ? this.coachEl.offsetHeight + 4 : 0; f.w = f.e.offsetWidth / 2 + 8; f.h = f.e.offsetHeight / 2; }
+        s.x = clamp(s.x, f.w, Math.max(f.w, this.vw - f.w)); s.y = clamp(s.y, this.safeTop + f.top + f.h, this.vh - 8 - f.h);
+      }
       // placed by transform alone (never left / top: those re-lay-out #ui every frame), each property on change only
       const k = f.t < 0.12 ? Math.round((0.6 + f.t * 4) * 1000) / 1000 : 1;
       sty(f.e, 'transform', 'translate(' + Math.round(s.x * 10) / 10 + 'px, ' + Math.round(s.y * 10) / 10 + 'px) translate(-50%, -50%) scale(' + k + ')');

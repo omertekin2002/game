@@ -629,10 +629,10 @@ export class GroundFX {
     return this.add({ kind: 'arrow', m, manual: true, color: col(color), ink: col(0x4a2c1a) }, m);
   }
   /** lay arrow `it` along pts ([[x, z], …]) at height y: o { w (shaft width, m), head (length, m), from (m of the path left bare at its
-   *  start), color, alpha } */
+   *  start), color, alpha, through (how much of alpha its copy over what stands on it has) } */
   setArrow(it, y, pts, o = {}) {
     if (!it || !it.active) return;
-    const { w = 0.42, head = 0.95, from = 0, alpha = 0.95 } = o, P = it.m.geometry.attributes.position, C = it.m.geometry.attributes.color;
+    const { w = 0.42, head = 0.95, from = 0, alpha = 0.95, through = 0.65 } = o, P = it.m.geometry.attributes.position, C = it.m.geometry.attributes.color;
     if (o.color != null) it.color.set(o.color);
     // the legs, the bare start cut off and the head's length kept for the head
     const legs = [];
@@ -649,7 +649,7 @@ export class GroundFX {
     it.m.visible = all > 0.2 && alpha > 0.01;
     if (!it.m.visible) return;
     it.m.material.opacity = alpha;
-    it.m.children[0].material.opacity = alpha * 0.65;
+    it.m.children[0].material.opacity = alpha * through;
     const last = legs[legs.length - 1], hl = Math.min(head, last.l, all * 0.7);
     let n = 0;
     const v = (x, z, up, c) => { P.setXYZ(n, x, y + 0.05 + up, z); C.setXYZ(n, c.r, c.g, c.b); n++; };

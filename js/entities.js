@@ -41,15 +41,24 @@ export function telegraph(source, kind, x, y, z, t, o) {
   if (o) Object.assign(p, o);
   ev.emit(EV.TELEGRAPH, p);
 }
-/** C18: ask the HUD (WP6) for a hint, once per page load per id; text may hold key tokens (C7) */
+/** C18: ask the HUD (WP6) for a hint, once per page load per id; text may hold key tokens (C7); life (s): the HUD's own without it */
 const hinted = new Set();
-export function hint(id, text) {
+export function hint(id, text, life) {
   if (hinted.has(id) || !G.events) return;
   hinted.add(id);
-  G.events.emit(EV.HINT, { id, text });
+  G.events.emit(EV.HINT, { id, text, life });
 }
-/** tests: let a hint id be emitted again */
-export function hintReset(id) { hinted.delete(id); }
+/** let a hint id be asked for, and shown, again: tests, and a puzzle not solved yet (S-061a) */
+export function hintReset(id) {
+  hinted.delete(id);
+  const ui = G.game && G.game.ui;
+  if (ui && ui.coach && ui.coach.forget) ui.coach.forget(id);
+}
+/** hint id has served: off the screen, and out of the queue (S-061a) */
+export function hintDone(id) {
+  const ui = G.game && G.game.ui;
+  if (ui && ui.coach && ui.coach.drop) ui.coach.drop(id);
+}
 /** off the screen: behind the camera or past TA.offEdge of the half-width (whatever the FOV, aspect or view mode);
  *  y = the source's body height (default Pip's feet + 0.5). Without a projecting view: further than TA.offView degrees
  *  from the look yaw */

@@ -7,16 +7,18 @@
 //   sulk      forced as his HP first crosses 75 %, 50 % and 25 % (never in the middle of an opening: it waits for its end). He curls
 //             into a ball and does nothing. The sword does not hurt him; it knocks him rolling along the swing (knockPath: off the
 //             walls, into a pit-plate), and an arrow on the floor shows where the next hit sends him, gold when that is a plate. In a
-//             plate the roots close round him and he pops out dizzy for much longer. Left alone he uncurls and goes on.
+//             plate the roots close round him and he pops out dizzy for much longer. Left alone he uncurls and goes on. A sulk never
+//             begins beside a plate, nor straight after one: he makes a move first, and trundles off it (SULK_GAP).
 // State names: walk, rollWind, roll, stunned (dizzy), pebbleWind, pebbleFall, recover, sulk, plated. The numbers are the def's.
+import { Vector3 } from 'three';
 import { G, sfx } from '../core.js';
 import { emitter } from '../audio-bus.js';
-import { hint, hintReset, Projectile } from '../entities.js';
+import { hint, hintDone, hintReset, Projectile } from '../entities.js';
 import { ROLLO_BALL } from '../models.js';
 import { t as text } from '../text/index.js';
 import { TAU, clamp, dampAngle, lerp, rand, wrapAngle, Ease } from '../util.js';
 import { actors as TA, combat as TC } from '../tune.js';
-import { alongPath, knockPath } from './arena.js';
+import { alongPath, arrowLine, knockPath, offPlates, plateGap } from './arena.js';
 
 /** the dungeon his hall is in */
 export const ROLLO_REALM = 'under_roots';
@@ -48,6 +50,8 @@ const M = ROLLO.moves;
 
 /** s: curling up (or out of it); a knock's roll; m off a pit-plate's centre that he drops in; m he sinks into it */
 const CURL = 0.4, KNOCK_T = 0.4, PLATE_R = 1.2, SINK = 0.4;
+/** he sulks no nearer to a plate's middle than this (m): one plain knock from there never ends in it */
+export const SULK_GAP = PLATE_R + M.sulk.knock + 0.2;
 /** a plate: the drop (s), the roots closed (s), out again (s) */
 const DROP_T = 0.16, HELD_T = 0.7, HOP_T = 0.35;
 /** he comes off the wall at v m/s, slowing at k a second: v / k m of it */
@@ -60,6 +64,8 @@ export const PEBBLES = { near: 2, far: 7, clear: 1.6, apart: 2.1 };
 const WALK = { want: 4.6, back: 3.2, speed: 3.0, turn: 4 };
 /** the states in which he is a ball */
 const BALL = new Set(['rollWind', 'roll', 'sulk', 'plated']);
+/** the arrow is never shorter than this, its head whole (m); how high the glow round a plate stands (m) */
+const ARROW_MIN = 1.4, RING_H = 0.5;
 const DUST = 0xc8a888, FREE = ['walk', 'recover', 'rollWind', 'pebbleWind'];
 
 /** where the pebbles land: n points of hall a, PEBBLES.near to far m from Pip at p; `on`: the first right on him. Each is at least
@@ -80,9 +86,10 @@ function nextHit() {
   const pl = G.player, it = G.game.intent || {}, chained = pl.state === 'attack' || pl.chainT <= TC.chainGap;
   return { yaw: it.faceYaw ?? it.lookYaw ?? pl.facing, C: chained && pl.combo === 'B' };
 }
+/** a grumble over him, wherever he is rolled to meanwhile */
 const say = (b, id, life = 2.4) => {
-  const p = b.at(b.ballR ? 1.62 : 1.9);
-  if (G.game.ui && G.game.ui.floater) G.game.ui.floater(b.pos.clone().setY(p.y), text(id), '#fff6e2', 22, life);
+  const over = new Vector3(), at = () => (b.removed ? null : over.copy(b.root.position).setY(b.arena.h + (b.ballR ? 1.75 : 1.95)));
+  if (G.game.ui && G.game.ui.floater) G.game.ui.floater(at(), text(id), '#fff6e2', 22, life, at);
 };
 /** asleep after his handover (stretched out), not before the fight (a ball)? */
 const calmed = (b) => b.napping || b.rematch;
@@ -109,20 +116,22 @@ function offDoors(b, dt) {
 }
 /** curl up and sulk */
 function startSulk(b) {
+  b.sulkDue = b.sunk = false;
   b.clearTells();
   b.vel.set(0, 0);
   b.set('sulk', M.sulk.timeout);
   b.ballR = ROLLO_BALL; b.wallR = ROLLO_BALL;
   b.knock = null; b.combo = 0;
-  b.rings = (b.arena.plates || []).map((p) => G.fx.ground.band(p.x, b.arena.h, p.z, { r: PLATE_R, w: 0.07, h: 0.5, color: TA.chance, wallA: 0.5, floorA: 0.8, top: 0.12 }));
+  b.rings = (b.arena.plates || []).map((p) => G.fx.ground.band(p.x, b.arena.h, p.z, { r: PLATE_R, w: 0.07, h: RING_H, color: TA.chance, wallA: 0.5, floorA: 0.8, top: 0.12 }));
   b.arrow = G.fx.ground.arrow();
   sfx('hup', b.at(0.8));
   dust(b.pos.x, b.pos.z, 8);
   say(b, 'home.rollo.sulk');
-  hint('rollo-sulk', text('home.rollo.hint.sulk'));
+  hint('rollo-sulk', text('home.rollo.hint.sulk'), 7);   // (longer than most: it is read in the middle of a fight)
 }
 /** the ball drops into plate p */
 function intoPlate(b, p) {
+  b.sunk = b.owes = true;
   b.clearTells();
   b.set('plated', DROP_T + HELD_T);
   b.plate = p; b.from = { x: b.pos.x, z: b.pos.z }; b.clunked = false;
@@ -138,6 +147,9 @@ export default {
 
   init(b) {
     b.sulks = 0;                       // how many of sulkAt's thresholds are behind him
+    b.sulkDue = false;                 // one he has crossed and not sulked for yet
+    b.owes = false;                    // fresh out of a plate: a move of his own comes before the next sulk
+    b.sunk = false;                    // did this sulk end in a plate?
     b.curl = b.prevCurl = b.state === 'sleep' && !calmed(b) ? 1 : 0;   // 0 his own shape … 1 a ball
     b.spin = b.prevSpin = 0;           // the ball's roll about its own axle (rad)
     b.awake = b.sat && spoken(b) ? 1 : 0;   // sat after the handover: 0 dizzy … 1 himself again
@@ -149,8 +161,8 @@ export default {
         b.cd = toP;
         b.windUp('rollWind', R.wind, 'charge', R.wind + Math.max(0, d - b.touchR) / R.speed);
         b.wallR = ROLLO_BALL;
-        // the stripe is exactly his contact width, from him to the wall
-        b.tele = G.fx.ground.stripe(b.pos.x, b.arena.h, b.pos.z, b.cd, b.runTo(b.cd) + ROLLO_BALL, 2 * b.touchR, { end: true });
+        // the stripe is exactly what he touches: his contact width, to where he touches when the wall stops him
+        b.tele = G.fx.ground.stripe(b.pos.x, b.arena.h, b.pos.z, b.cd, b.runTo(b.cd) + b.touchR, 2 * b.touchR, { end: true });
         b.locked = false;
         sfx('rolloCrunch', b.at(0.5));
         hint('rollo-roll', text('home.rollo.hint.roll'));
@@ -175,6 +187,9 @@ export default {
       const cx = (a.x0 + a.x1) / 2 - p.x, cz = (a.z0 + a.z1) / 2 - p.z, cl = Math.hypot(cx, cz);
       const ux = cl > 1.5 ? cx / cl : -Math.sin(toP), uz = cl > 1.5 ? cz / cl : -Math.cos(toP);
       let vx = p.x + ux * WALK.want - b.pos.x, vz = p.z + uz * WALK.want - b.pos.z;
+      // (a sulk to come, but beside a plate: off it first. Should Pip hold him up, his next move comes as ever)
+      const off = b.sulkDue && !b.owes ? offPlates(a, b.pos.x, b.pos.z, SULK_GAP + 0.1, b.r, p) : null;
+      if (off) { vx = off[0] - b.pos.x; vz = off[1] - b.pos.z; }
       const l = Math.hypot(vx, vz), ox = -Math.sin(toP), oz = -Math.cos(toP);
       if (l > 0.25) {
         const v = Math.min(WALK.speed, l * 2.5);
@@ -198,7 +213,7 @@ export default {
       if (b.tele) {
         b.tele.m.rotation.y = b.cd;
         b.tele.m.position.set(b.pos.x, b.arena.h + 0.03, b.pos.z);
-        b.tele.m.material.uniforms.uLen.value = b.tele.len = b.runTo(b.cd) + ROLLO_BALL;
+        b.tele.m.material.uniforms.uLen.value = b.tele.len = b.runTo(b.cd) + b.touchR;
         b.tele.flash = b.stT >= lockAt && b.stT < lockAt + 0.1 ? 1 : 0;
       }
       // he winds himself up where he is: back a little, then faster and faster
@@ -217,12 +232,13 @@ export default {
         b.clearTells();   // (the rumble ends)
         b.vel.set(-Math.sin(b.cd) * BOUNCE.v, -Math.cos(b.cd) * BOUNCE.v);
         b.openFor('stunned', M.roll.open);
+        b.owes = false;
         b.hopT = HOP_T; b.hopFrom = 0;
         b.squash = 0.8; G.cam.shake(0.9); sfx('bonk', b.at(0.8));
         G.fx.sparks(b.pos.x + Math.sin(b.cd) * 0.8, b.arena.h + 0.8, b.pos.z + Math.cos(b.cd) * 0.8, 14);
         for (let i = 0; i < 6; i++) trickle(b.pos.x + rand(-1, 1), b.pos.z + rand(-1, 1), ceiling(b));
       };
-      if (b.st <= 0) b.set('recover', 0.6);   // (no hall is that long)
+      if (b.st <= 0) { b.owes = false; b.set('recover', 0.6); }   // (no hall is that long)
     },
     stunned(b, dt, { toP }) {
       b.vel.multiplyScalar(Math.exp(-BOUNCE.k * dt));
@@ -263,7 +279,7 @@ export default {
       }
       sfx('pot', { x: b.marks[0] ? b.marks[0].x : b.pos.x, y: b.arena.h, z: b.marks[0] ? b.marks[0].z : b.pos.z });
       G.cam.shake(0.3);
-      b.marks = null;
+      b.marks = null; b.owes = false;
       if (on) G.game.playerHurt(P.dmg, on.x, on.z, 5, 'boss');
       b.set('recover', P.recover);
     },
@@ -298,7 +314,6 @@ export default {
       b.ballR = 0;
       say(b, 'home.rollo.unsulk');
       sfx('hup', b.at(0.8));
-      hintReset('rollo-sulk');   // (the next time, the hint may come again)
       b.set('recover', 0.6);
     },
     plated(b, dt) {
@@ -311,7 +326,7 @@ export default {
         if (G.game.dungeonPress) G.game.dungeonPress(p.id, true);
         sfx('rolloClunk', b.at(0.3)); G.cam.shake(0.5);
         dust(p.x, p.z, 10);
-        hint('rollo-plate', text('home.rollo.hint.plate'));
+        hintDone('rollo-sulk'); hint('rollo-plate', text('home.rollo.hint.plate'));
       }
       if (b.st > 0) return;
       if (G.game.dungeonPress) G.game.dungeonPress(p.id, null);
@@ -322,12 +337,13 @@ export default {
       sfx('bonk', b.at(0.8));
     },
   },
-  /** every step of a fight, before the shrug checks: the sulks his HP has earned (or G.debug.actors.boss('sulk')) */
+  /** every step of a fight, before the shrug checks: the sulks his HP has earned (or, at once, G.debug.actors.boss('sulk')) */
   always(b) {
-    const at = ROLLO.sulkAt;
+    const at = ROLLO.sulkAt, now = b.forceAtk === 'sulk';
     while (b.sulks < at.length && b.hp <= at[b.sulks] * b.maxHp) { b.sulks++; b.sulkDue = true; }
-    if (b.forceAtk === 'sulk') { b.forceAtk = null; b.sulkDue = true; }
-    if (b.sulkDue && FREE.includes(b.state)) { b.sulkDue = false; startSulk(b); }
+    if (now) b.forceAtk = null;
+    if (FREE.includes(b.state) && (now || (b.sulkDue && !b.owes && plateGap(b.arena, b.pos.x, b.pos.z) >= SULK_GAP))) startSulk(b);
+    else if (now) { b.sulkDue = true; b.owes = false; }
   },
   /** every step, whatever the state: the curl, how near the wall he may be, the arrow */
   step(b, dt) {
@@ -341,9 +357,16 @@ export default {
     if (b.arrow) {
       const H = nextHit(), S = M.sulk, len = H.C ? S.knockC : S.knock, d = b.dist(), at = Math.abs(wrapAngle(H.yaw - Math.atan2(b.pos.x - G.player.pos.x, b.pos.z - G.player.pos.z)));
       const on = b.state === 'sulk' && !b.knock && d < 7 && at < 1.2, path = on ? knockPath(b.arena, b.pos.x, b.pos.z, H.yaw, len, ROLLO_BALL, PLATE_R) : null;
-      G.fx.ground.setArrow(b.arrow, b.arena.h, path ? path.pts : [], { from: ROLLO_BALL + 0.12, color: path && path.plate ? TA.chance : TA.dangerEdge });
+      const into = path ? path.plate : null, L = path ? arrowLine(path, H.yaw, ROLLO_BALL + 0.12, ARROW_MIN) : { pts: [], from: 0 };
+      G.fx.ground.setArrow(b.arrow, b.arena.h, L.pts, { from: L.from, color: into ? TA.chance : TA.dangerEdge, through: into ? 1 : 0.65 });
       b.aim = path;
-      for (const r of b.rings || []) { const u = r.m.material.uniforms; u.uA.value = 0.75 + 0.25 * Math.sin(b.t * 6); }
+      // the next hit puts him in: the ball itself pulses gold, softly (bosses.js render), that plate's ring stands up and the others fade
+      b.lined = !!into;
+      (b.rings || []).forEach((r, i) => {
+        const u = r.m.material.uniforms, me = !!into && b.arena.plates[i] === into;
+        u.uA.value = me ? 1 : (into ? 0.45 : 0.75) + 0.25 * Math.sin(b.t * 6);
+        u.uH.value = me ? RING_H * (2 + 0.5 * Math.sin(b.t * 12)) : RING_H;
+      });
     }
   },
   /** the sword on the ball: it rolls; nothing on him while the roots hold him; the common rule otherwise */
@@ -360,6 +383,9 @@ export default {
   },
   /** what he drew goes, and a plate he holds comes up */
   clear(b) {
+    if (b.state === 'sulk' && !b.sunk) hintReset('rollo-sulk');   // (he has not seen yet what to do: the next sulk says it again)
+    b.lined = false;
+    if (b.dying) for (const k of ['roll', 'pebbles', 'sulk', 'plate']) hintDone('rollo-' + k);
     for (const q of b.marks || []) G.fx.ground.remove(q.zone);
     for (const r of b.rings || []) G.fx.ground.remove(r);
     if (b.arrow) G.fx.ground.remove(b.arrow);

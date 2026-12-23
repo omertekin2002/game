@@ -163,6 +163,10 @@ export class Coach {
     if (this.hints.length > 4) this.hints.shift();
     return true;
   }
+  /** hint id `k` may come again at once (js/entities.js hintReset) */
+  forget(k) { this.seen.delete(k); }
+  /** hint id `k` is no longer needed: neither shown nor waiting (hintDone) */
+  drop(k) { this.hints = this.hints.filter((h) => h.k !== k); if (this.hint && this.hint.k === k) this.hint = null; }
   /** per frame: progress, and which text shows (writes only when it changes) */
   frame(g, dt) {
     const base = g.state === 'play' && g.playing && !g.hudOff && g.player.state !== 'dizzy' && !(g.fight && g.fight.phase === 'intro');

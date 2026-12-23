@@ -83,6 +83,7 @@ export class Boss {
     this.iframes = 0; this.flash = 0; this.squash = 0; this.lift = 0;
     this.cool = 2.0; this.dead = false; this.dying = false;
     this.opening = false;         // a stunned / recovering boss: hits are free (HUD "Now!" tag, gold pulse)
+    this.lined = false;           // a puzzle's next hit does it (S-061a): the same gold pulse
     this.echo = 0;
     this.hits = [];
     this.root = new THREE.Group();
@@ -433,7 +434,7 @@ export class Boss {
     const calm = !!(G.settings && G.settings.get('reduceMotion'));
     let f = (calm && this.bursting ? TA.dieCalm : this.flash) * 0.85, c = WHITE;
     const rim = wind > 0 ? TA.rimFlash * (calm ? TA.rimCalm : 0.6 + 0.4 * Math.sin(time * TA.rimHz * TAU)) : 0;
-    const gold = this.opening && !this.dying ? 0.3 * (0.5 + 0.5 * Math.sin(time * 3 * TAU)) : 0;
+    const gold = (this.opening || this.lined) && !this.dying ? (this.opening ? 0.3 : 0.16) * (0.5 + 0.5 * Math.sin(time * 3 * TAU)) : 0;
     if (rim > f) { f = rim; c = DANGER; }
     if (gold > f) { f = gold; c = CHANCE; }
     for (const m of this.mats) {

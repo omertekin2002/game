@@ -53,6 +53,30 @@ export function knockPath(a, x, z, ang, len, m, reach) {
   }
   return { pts, len: run, plate: null };
 }
+/** how far (x, z) is from the middle of the nearest pit-plate of hall a (Infinity without one) */
+export const plateGap = (a, x, z) => Math.min(Infinity, ...(a.plates || []).map((q) => Math.sqrt((x - q.x) ** 2 + (z - q.z) ** 2)));
+/** the nearest spot to (x, z) in hall a that is `gap` m from the middle of every pit-plate and m off the walls; `past` ({ x, z }): and
+ *  not straight past it → [x, z], or null */
+export function offPlates(a, x, z, gap, m, past = null) {
+  const pa = past ? Math.atan2(past.x - x, past.z - z) : 0, pd = past ? Math.sqrt((past.x - x) ** 2 + (past.z - z) ** 2) : Infinity;
+  for (let r = 0; r <= 2 * gap; r += 0.4) for (let i = 0; i < 24; i++) {
+    const w = (i / 24) * Math.PI * 2, u = x + Math.sin(w) * r, v = z + Math.cos(w) * r, off = w - pa;
+    if (u < a.x0 + m || u > a.x1 - m || v < a.z0 + m || v > a.z1 - m || plateGap(a, u, v) < gap) continue;
+    if (pd < r + 1.5 && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.8) continue;
+    return [u, v];
+  }
+  return null;
+}
+/** the line of the arrow for knock `path` along yaw `ang`: the first `bare` m of it left out; into a plate it goes on to the plate's middle,
+ *  and it is never shorter than `min` m (so near a plate it begins under the ball, or behind it) → { pts, from } for setArrow */
+export function arrowLine(path, ang, bare, min) {
+  const q = path.plate, pts = q ? [...path.pts, [q.x, q.z]] : path.pts, [x0, z0] = pts[0], [x1, z1] = pts[pts.length - 1];
+  let len = 0;
+  for (let i = 1; i < pts.length; i++) len += Math.sqrt((pts[i][0] - pts[i - 1][0]) ** 2 + (pts[i][1] - pts[i - 1][1]) ** 2);
+  if (len >= min) return { pts, from: Math.min(bare, len - min) };
+  const l = Math.sqrt((x1 - x0) ** 2 + (z1 - z0) ** 2), dx = l > 0.2 ? (x1 - x0) / l : Math.sin(ang), dz = l > 0.2 ? (z1 - z0) / l : Math.cos(ang);
+  return { pts: [[x1 - dx * min, z1 - dz * min], [x1, z1]], from: 0 };
+}
 /** the point `d` metres along knockPath's pts → out { x, z, dx, dz } (dx, dz: the way it is going there) */
 export function alongPath(pts, d, out = {}) {
   out.x = pts[0][0]; out.z = pts[0][1]; out.dx = 0; out.dz = 1;

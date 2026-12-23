@@ -4,20 +4,20 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { generateRealm, REALMS } from '../js/realms/index.js';
 import { plateDown } from '../js/dungeon-puzzle.js';
-import { HALL_IN, alongPath, entered, holdIn, knockPath, wallAhead } from '../js/boss/arena.js';
+import { HALL_IN, alongPath, arrowLine, entered, holdIn, knockPath, offPlates, plateGap, wallAhead } from '../js/boss/arena.js';
 import { matchFlag } from '../js/content/flags.js';
 import { has, t as text } from '../js/text/index.js';
 import { freshState } from '../js/save.js';
 import ROOTS from '../js/realms/dungeons/under_roots.js';
 
 const KEY = 'under_roots:rollo', NAMES = ['window', 'location'];
-let before = [], BOSS_DEFS, BOSS_MODS, scenes, data, pebbleSpots, PEBBLES, models;
+let before = [], BOSS_DEFS, BOSS_MODS, scenes, data, pebbleSpots, PEBBLES, SULK_GAP, models, namedNodes;
 beforeAll(async () => {
   before = NAMES.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
   if (!globalThis.location) globalThis.location = { search: '' };
   if (!globalThis.window) globalThis.window = {};
   ({ BOSS_DEFS, BOSS_MODS } = await import('../js/boss/defs.js'));
-  ({ pebbleSpots, PEBBLES } = await import('../js/boss/rollo.js'));
+  ({ pebbleSpots, PEBBLES, SULK_GAP } = await import('../js/boss/rollo.js'));
   scenes = await import('../js/scenes.js');
   data = await import('../js/data.js');
   models = await import('../js/models.js');
@@ -131,6 +131,42 @@ describe('a knock', () => {
       expect(Math.hypot(r.x - p.x, r.z - p.z)).toBeLessThan(1e-9);
     }
   });
+});
+
+describe('the arrow', () => {
+  const A = { shape: 'rect', x0: 0, z0: 0, x1: 20, z1: 10, plates: [{ id: 'p', x: 15, z: 5 }] }, E = Math.PI / 2, M = 0.8, BARE = 0.92, MIN = 1.4;
+  const run = (pts, from) => pts.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1]), 0) - from;
+  test('into a plate it ends on the plate\'s middle and is never shorter than its head, however near the ball lies', () => {
+    for (let d = 0; d <= 4.1; d += 0.05) for (const side of [0, 0.5, -1.1]) {
+      const path = knockPath(A, 15 - d, 5 + side, E, 3, M, 1.2);
+      if (!path.plate) continue;
+      const L = arrowLine(path, E, BARE, MIN);
+      expect(L.pts.at(-1)).toEqual([15, 5]);
+      expect(run(L.pts, L.from)).toBeGreaterThanOrEqual(MIN - 1e-9);
+      expect(L.from).toBeLessThanOrEqual(BARE);
+    }
+  });
+  test('anywhere else it is the path, its first 0.92 m bare', () => {
+    const path = knockPath(A, 5, 3, E, 3, M, 1.2);
+    expect(arrowLine(path, E, BARE, MIN)).toEqual({ pts: path.pts, from: BARE });
+  });
+});
+
+describe('off a plate', () => {
+  const W = generateRealm('under_roots'), A = W.arenas.rollo;
+  test('from anywhere in his hall there is a spot near by where no plain knock ends in a plate, and the way to it does not lead past Pip', () => {
+    expect(SULK_GAP).toBeGreaterThanOrEqual(1.2 + 3);
+    for (let i = 0; i < 300; i++) {
+      const x = A.x0 + 1.2 + (i * 7.31) % 35.6, z = A.z0 + 1.2 + (i * 3.77) % 27.6, pip = { x: x + 2 * Math.sin(i), z: z + 2 * Math.cos(i) }, q = offPlates(A, x, z, SULK_GAP + 0.1, 1.2, pip);
+      expect(q).not.toBeNull();
+      expect(plateGap(A, q[0], q[1])).toBeGreaterThanOrEqual(SULK_GAP);
+      expect(Math.hypot(q[0] - x, q[1] - z)).toBeLessThan(2 * SULK_GAP);
+      if (plateGap(A, x, z) >= SULK_GAP + 0.1) expect(q).toEqual([x, z]);
+      else if (Math.hypot(q[0] - x, q[1] - z) > 0.6) { const a = Math.atan2(q[0] - x, q[1] - z) - i; expect(Math.abs(Math.atan2(Math.sin(a), Math.cos(a)))).toBeGreaterThan(0.79); }
+      for (let k = 0; k < 16; k++) expect(knockPath(A, q[0], q[1], (k / 16) * 2 * Math.PI, 3, 0.8, 1.2).plate).toBeNull();
+    }
+  });
+  test('a hall without plates: where he is', () => { expect(offPlates({ x0: 0, z0: 0, x1: 9, z1: 9 }, 4, 4, 4, 1)).toEqual([4, 4]); });
 });
 
 describe('the pebbles', () => {

@@ -2074,7 +2074,8 @@ Owner GLB briefs from this file (32 species, 12 new bosses, `seal_deckhand`, `dr
     pits and deep water, at the height of the floor round them. A drop from a poof there lands on Pip's side.
 31. **When Sir Rollo sulks** (2026-12-23, S-061a). "Forced when HP first crosses" holds at once while he walks, rests or winds up; in the
     middle of a roll or a falling pebble it waits for the bonk or the landing, and inside an opening for the opening's end. A player who
-    has earned three seconds of gold gets all of them. Two thresholds crossed in one opening are one sulk.
+    has earned three seconds of gold gets all of them. Two thresholds crossed in one opening are one sulk. Nor does a sulk begin beside a
+    pit-plate or straight after one ([decision 38](#decisions)).
 32. **Where Sir Rollo walks** (2026-12-23, S-061a). The bible gives him no walk. A roll across the whole 38 m hall ends too far away for
     Pip to use 1.2 s of gold: a bot that read every tell landed 3 hits in 3 minutes. So between moves he trundles (3 m/s) to a spot 4.6 m
     from Pip on the hall's inner side, which leaves Pip with a wall behind him; and he bounces 1.8 m off the wall he bonks, so that
@@ -2094,3 +2095,12 @@ Owner GLB briefs from this file (32 species, 12 new bosses, `seal_deckhand`, `dr
     `rematch` (S-061b for Rollo) turns the same nap into `[E] Wake`.
 37. **His Bestiary page** (2026-12-23, S-061a) came with the painted card (S-062) rather than with S-061b, word for word from this section; left out of
     the book until `wennaAwake` or until Pip has met him, as the Dimling's is (`from`).
+38. **Every sulk is a puzzle** (2026-12-23, review of S-061a). He pops out of a plate on that plate, and three seconds of gold take him past the next
+    threshold: he curled up again right there, and any one hit put him back in (27 of 31 later sulks; with the Shiny Sword he never attacked again
+    after the first plate). So after a plate he makes one more move (a roll or pebbles) before he may sulk, and he never curls up less than 4.4 m from a
+    plate's middle, more than one plain knock reaches: he trundles off it first. Two or three sulks a fight now, two to five hits each. A bot that plays
+    as a careful player does won all 13 fights: 64-113 s with the wooden sword, 36-40 s with the Shiny Sword, never more than 2 HP lost. The time band is
+    S-061b's to tune.
+39. **What says "this hit does it"** (2026-12-23, review of S-061a). The arrow of a knock that ends in a plate is drawn on to the plate's middle at every
+    distance, in full gold through the ball too; the ball pulses gold, and that plate's ring stands up. The sulk's hint stays for 7 s, comes back in every
+    sulk until he has been in a plate, and goes as he drops in. His grumbles go along with him, under the boss bar.

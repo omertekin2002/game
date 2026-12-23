@@ -1514,14 +1514,18 @@ after the body is posed; `onHit(b, { dmg, fx, fz, yaw, kind })`, which returns w
 nothing) or `undefined` for the common rule; `clear(b)`, which takes away what it drew (called by `clearTells`: every end of a
 fight); `rush`, the states that hurt on contact; `tell`, `glints`, `sit { drop, lean }`, `headAt(b)`; and `warm(b)`, what the swap's
 warm-up should draw. A def may set `keepOut`, `room` and `coolP2`. While `b.ballR` > 0 the boss is a ball of that radius for the sword,
-for Pip and for its own room. `combat.js` gives `b.hit` the swing itself, and a knock is an `EV.HIT` with `dmg: 0` and no `BOSS_HIT`.
+for Pip and for its own room. `b.lined` (the next hit does it) makes the body pulse gold, as an opening does but softer. `combat.js` gives `b.hit` the swing itself, and a knock is an `EV.HIT` with `dmg: 0` and no `BOSS_HIT`.
 
 **Sir Rollo** (`under_roots:rollo`, 44 HP) curls up and rolls along a stripe to the wall, where he bonks and lies dizzy; drops pebbles
 into circles (`pebbleSpots`); and sulks at 75, 50 and 25 % (`always`: at once, or after the opening he is in). Sulking he is a ball the
 sword knocks along the swing. `knockPath` (pure) gives the whole way: straight, off the walls as a mirror sends it, into the first
 pit-plate it comes within 1.2 m of. The ball follows it, and `G.fx.ground.arrow` / `setArrow` shows it beforehand, from the yaw the next
 swing will take (`game.intent.faceYaw ?? lookYaw`), gold when it ends in a plate; a fainter copy is drawn over everything, because
-from Pip's own eye the ball hides the floor behind it. As he sits down beaten he slides off to 3.4 m from any door (`offDoors`), or he
+from Pip's own eye the ball hides the floor behind it. An arrow that ends in a plate goes on to the plate's middle, is never shorter than 1.4 m however near
+he lies (`arrowLine`), is as bright through the ball as beside it, and has two more signs with it: the ball pulses gold (`b.lined`) and that
+plate's ring stands up while the other two fade. A sulk never begins within `SULK_GAP` (4.4 m) of a plate's middle: one that falls due there waits
+while he trundles off (`offPlates`), and after a plate it waits for one more move of his own (`b.owes`), or the plate that has just held
+him would have him again on the first hit. As he sits down beaten he slides off to 3.4 m from any door (`offDoors`), or he
 would sit in the way out. Between moves he trundles to Pip's side toward the hall's middle, so that
 Pip mostly has a wall behind him: the hall is 38 × 30 m, and a roll across all of it would leave nobody near him for the 1.2 s of
 gold. He bounces 1.8 m off the wall, so Pip can get behind the ball that follows. The falling pebbles are `Projectile`s marked `harmless`
@@ -2124,7 +2128,7 @@ each only on change; its CPU time is kept in `ui.frameMs` (budget p95 ≤ 0.3 ms
 | projector (`hud/projector.js`) | `project(v, out)` → the `worldToScreen` record plus camera-space `vx vy vz`, from a cached viewport (refreshed by `ui.layout`); behind the eye `edgeAngle` is the real direction. `ui.project(pos, camera, out)` |
 | prompt | `ui.setPrompt(pos, label, camera, mode)`: `[key] Verb · Name`. FP: the pill under the crosshair. TP: above the target's head, never on Pip |
 | key tokens (`hud/keys.js`) | `fmtKeys(text, { html, device })` turns `{move} {look} {attack} {jump} {dash} {sprint} {interact} {potion} {view} {shoulder} {lock} {map} {tool} {journal} {pause} {zoom}` (aliases `{roll} {lockon} {use} {swing} {hop} {camera}`) into the device's glyphs; a control the device lacks becomes empty (`hasKeys`). Every on-screen text is formatted at display time |
-| hints | `EV.HINT { id, text, life }` → `ui.hint`: queued (≤ 4), one at a time in the coach slot, the same id not again within 60 s; in a boss fight only hints queued in it show (the others wait for its end); a phone in FP docks the pill at the top mid-fight |
+| hints | `EV.HINT { id, text, life }` → `ui.hint`: queued (≤ 4), one at a time in the coach slot, the same id not again within 60 s; in a boss fight only hints queued in it show (the others wait for its end); `entities.js hint(id, text, life?)` asks for each id once a page, `hintReset(id)` lets it come again at once (a puzzle not solved yet), `hintDone(id)` takes it off the screen and out of the queue; a phone in FP docks the pill at the top mid-fight |
 | feedback (`hud/feedback.js`) | crosshair ring on a target, coral petals with an enemy in reach, hit ticks and kill star; damage petals toward the source of `EV.HURT`; threat chevrons for `EV.TELEGRAPH` sources off the screen (behind the eye or past 0.95 of the half-width) and a "look up" caret; enemy heart pips (locked, aimed, last hit; ≤ 3); the lock reticle (an edge reticle with an arrow when off screen); speed lines from `view.speedFx` |
 | navigation (`hud/nav.js`) | `objective(W, S, pl)`, `navMarkers(W, S, out, obj)`, `Compass`, `Minimap` (heading-up or north-up), `MapCard` (a click places `S.waypoint`). Markers come from `W.landmarks`, `W.arenas`, `W.shop`, `W.pedestal` (while a seed is carried the altar is the objective); while the straight line to the next arena crosses the river, the objective is that arena's bridge (`via-<id>`: its near mouth, then its far mouth) |
 | notices (`hud/notify.js`) | `Feed` (pickup feed), `Notices` (region card and boss lower-third, never together), `Coach` (first-run coach marks: look 45°, walk 4 m, then swing, hop or roll; all three count from the start, done steps are skipped), `KeyHints`, `hudMem` (`starseed-isle-hud-v1`) |

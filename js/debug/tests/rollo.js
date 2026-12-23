@@ -2,25 +2,36 @@
 // dungeon his def names (BOSS_DEFS['under_roots:rollo'].realm) and take every place from its hall (W.arenas.rollo).
 //   the way in        on foot through the boss door: the fight starts two tiles in, vines seal the door, the card, he uncurls
 //   roll              the stripe is drawn ≥ 0.55 s before it can hurt and is his contact's width; it is locked before he goes; the
-//                     bonk on each of the four walls: gold for 1.2 s; it hurts once in its way, not beside it
+//                     bonk on each of the four walls: gold for 1.2 s; it hurts once in its way, not beside it, nor past its end at a wall
+//                     he grazes
+//   his walk          to 4.6 m from Pip on the hall's inner side; the rest between moves, shorter below half health
 //   pebbles           three circles, none within 1.6 m of Pip; five in phase 2, one on him; they hurt inside a circle only
 //   sulk              forced at 75, 50 and 25 %, after an opening, not in it; no attack in it; the sword moves him 3 m (C 5 m) along
-//                     the arrow and takes nothing; 12 s and he goes on
-//   a pit-plate       knocked into r8:P2: the plate clicks, 3.0 s of gold, every hit counts, no shrug
+//                     the arrow and takes nothing; 12 s and he goes on, and the next sulk says again what to do; his grumble goes along
+//                     with him, clear of the boss bar
+//   the arrow         drawn at every distance from which the next hit ends in a plate, to the plate's middle, gold, and that plate's ring up
+//   a pit-plate       knocked into r8:P2: the plate clicks, the roots hold him, 3.0 s of gold, every hit counts, no shrug
+//   after a plate     an attack before the next sulk, and that one 4.4 m or more from every plate, whichever sword
 //   dizzy             Pip wakes at the entrance, what he opened is open, the hall is open, Rollo is whole and asleep
 //   nothing is left   quit, or get dizzy, in the middle of each move
 //   the handover      three lines, the door, rolloCalm, Talk; the same save when skipped; he naps once Pip has been away
 //   in budget         his busiest frames ≤ 120 draw calls
 import { EV } from '../../events.js';
 import { BOSS_DEFS } from '../../boss/defs.js';
-import { PEBBLES } from '../../boss/rollo.js';
+import { PEBBLES, SULK_GAP } from '../../boss/rollo.js';
+import { plateGap } from '../../boss/arena.js';
+import { hintReset } from '../../entities.js';
+import { store } from '../../core.js';
+import { SAVE_KEY } from '../../data.js';
 import { t as text } from '../../text/index.js';
-import { combat as TC } from '../../tune.js';
+import { actors as TA, combat as TC } from '../../tune.js';
 import { rec, stubHurt } from './wp5.js';
 
 const KEY = 'under_roots:rollo', DEF = () => BOSS_DEFS[KEY], REALM = () => DEF().realm, M = () => DEF().moves;
 const until = (t, cond, max) => { for (let i = 0; i < max; i++) { if (cond()) return i; t.frames(1); } return cond() ? max : -1; };
 const boss = (t) => t.game.bosses[KEY], hall = (t) => t.game.world.arenas.rollo;
+/** the sulk hint's first words as the pill shows them */
+const SULK = () => text('home.rollo.hint.sulk').split(/[{.!]/)[0].trim();
 const FLAGS = ['handover:' + KEY, 'nap:' + KEY, 'scene:handover-rollo', 'rolloCalm'];
 /** the save as if he had never been met, the boss door open */
 function unmet(t) {
@@ -84,6 +95,31 @@ async function quitAndBack(t, atTitle = null) {
   for (let i = 0; i < 200 && !back(); i++) { t.frames(4); await t.wait(20); }
   return t.ok(back(), 'Continue', { state: game.state, trans: game.trans && game.trans.phase, busy: game.realms.busy });
 }
+/** the names of the sounds played until off() */
+function heard(t) {
+  const A = t.G.audio, sf = A.sfx, got = [];
+  A.sfx = function (n, ...r) { got.push(n); return sf.call(this, n, ...r); };
+  return { got, n: (k) => got.filter((q) => q === k).length, off() { A.sfx = sf; } };
+}
+/** how far over his floor the drawn body is (m): its lowest point, and the lowest within 0.4 m of his middle */
+function lowest(b) {
+  const out = { all: 9, middle: 9 }, s = Math.sin(b.facing), c = Math.cos(b.facing), v = b.pos.clone();
+  b.root.updateMatrixWorld(true);
+  b.nodes.loaf.traverse((o) => {
+    if (!o.isMesh || !o.visible) return;
+    const P = o.geometry.attributes.position;
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); const y = v.y - b.arena.h, z = (v.x - b.pos.x) * s + (v.z - b.pos.z) * c; out.all = Math.min(out.all, y); if (Math.abs(z) < 0.4) out.middle = Math.min(out.middle, y); }
+  });
+  return out;
+}
+/** the arrow as it is drawn: null when it is not, else { gold, end (its tip), len (m from its first corner to its tip) } */
+function arrow(t) {
+  const a = boss(t).arrow;
+  if (!a || !a.active || !a.m.visible || !a.m.parent) return null;
+  const P = a.m.geometry.attributes.position, n = a.m.geometry.drawRange.count, C = a.m.geometry.attributes.color, tip = [P.getX(n - 1), P.getZ(n - 1)], x = (P.getX(n / 2) + P.getX(n / 2 + 1)) / 2, z = (P.getZ(n / 2) + P.getZ(n / 2 + 1)) / 2;
+  const is = (hex) => { const c = new t.THREE.Color(hex); return Math.abs(C.getX(n - 1) - c.r) + Math.abs(C.getY(n - 1) - c.g) + Math.abs(C.getZ(n - 1) - c.b) < 0.02; };
+  return { gold: is(TA.chance), cream: is(TA.dangerEdge), end: tip, len: Math.hypot(tip[0] - x, tip[1] - z), through: a.m.children[0].material.opacity };
+}
 const count = (t, kind) => t.G.fx.ground.count(kind);
 /** nothing of his on the floor */
 const clean = (t) => ['stripe', 'zone', 'arrow', 'band'].map((k) => k + ' ' + count(t, k)).filter((s) => !s.endsWith(' 0')).join();
@@ -134,7 +170,7 @@ export default [
           until(t, () => b.state === 'rollWind', 5);
           const s = b.tele;
           t.near(s.m.material.uniforms.uWidth.value, 3.34, 1e-6, name + ': the stripe is 3.34 m wide');
-          t.near(s.m.material.uniforms.uLen.value, wall(b), 0.15, name + ': and runs to the wall');
+          t.near(s.m.material.uniforms.uLen.value, wall(b) - 0.8 + b.touchR, 0.15, name + ': and runs as far as he touches at the wall');
           until(t, () => b.locked, 60); lockYaw = b.cd;
           const lockT = game.clock.simTime;
           // he steps aside after the lock: the stripe stays
@@ -165,6 +201,64 @@ export default [
         until(t, () => b.state === 'recover', 400);
         t.eq(hp - game.S.hp, hurt, `${off} m off its middle: ${hurt} HP`);
       }
+      // grazing a wall he touches farther along it than his middle ever comes: the stripe says how far
+      for (const deg of [10, 20]) for (const [past, hurt] of [[0.15, 0], [-0.25, 1]]) {
+        const b = fight(t, 5, 0, 0, 0), hp = game.S.hp, w = Math.PI + (deg * Math.PI) / 180;
+        b.pos.set(a.x0 + 2, a.h, a.z1 - 4); b.prev.copy(b.pos);
+        const put = (yaw, d) => D.teleport(b.pos.x + Math.sin(yaw) * d, b.pos.z + Math.cos(yaw) * d, null, 0);
+        put(w, 5); D.actors.boss('roll'); until(t, () => b.locked, 60);
+        t.near(b.tele.len, (b.pos.x - a.x0 - 0.8) / -Math.sin(b.cd) + b.touchR, 0.05, `${deg}° to the wall: the stripe's length`);
+        put(b.cd, b.tele.len + past);
+        until(t, () => b.state === 'recover', 400);
+        t.eq(hp - game.S.hp, hurt, `${deg}° to the wall, ${past} m past the stripe's end: ${hurt} HP`);
+      }
+      // what he sounds like: winding himself up
+      { const b = fight(t, 5, 0), S = heard(t); try { D.actors.boss('roll'); until(t, () => b.state === 'rollWind', 5); t.eq(S.n('rolloCrunch'), 1, 'the crunch as he curls up'); } finally { S.off(); } }
+    } finally { await leave(t); }
+  }],
+  ['Sir Rollo: between moves he trundles to 4.6 m from Pip on the inner side of the hall, and rests 1.6 to 2.6 s, below half health 1.2 to 2.0 s', async (t) => {
+    const { D } = t;
+    if (!await enter(t)) return;
+    try {
+      const a = hall(t), p = t.game.player.pos, mx = (a.x0 + a.x1) / 2, mz = (a.z0 + a.z1) / 2;
+      for (const [x, z] of [[a.x0 + 2, a.z0 + 9], [a.x1 - 2, a.z1 - 3], [mx, a.z1 - 1.5]]) {
+        const b = fight(t, 5, 0);
+        D.teleport(x, z, null, 0);
+        b.pos.set(x + (x < mx ? -1 : 1), a.h, z + 4); b.clampArena(); b.prev.copy(b.pos);   // (on the wrong side of him)
+        t.frames(600);
+        const d = b.dist(), c = Math.hypot(mx - p.x, mz - p.z), dot = ((b.pos.x - p.x) * (mx - p.x) + (b.pos.z - p.z) * (mz - p.z)) / (d * c);
+        t.ok(b.state === 'walk' && Math.abs(d - 4.6) < 0.35 && dot > 0.98, `Pip at ${(x - a.x0).toFixed(0)}, ${(z - a.z0).toFixed(0)}: ${d.toFixed(2)} m off, on the inner side`, { d, dot });
+      }
+      const b = fight(t, 5, 0), span = () => { const q = Array.from({ length: 300 }, () => b.runner.coolDown()); return [Math.min(...q), Math.max(...q)]; };
+      for (const [hp, lo, hi] of [[44, 1.6, 2.6], [23, 1.6, 2.6], [22, 1.2, 2.0], [3, 1.2, 2.0]]) { b.hp = hp; const [q0, q1] = span(); t.ok(q0 >= lo && q0 < lo + 0.1 && q1 <= hi && q1 > hi - 0.1, `at ${hp} HP he rests ${lo} to ${hi} s`, [q0, q1]); }
+    } finally { await leave(t); }
+  }],
+  ['Sir Rollo: the arrow is there at every distance from which the next hit ends in a plate: gold, on to the plate\'s middle, that plate\'s ring up; cream in the open', async (t) => {
+    const { game, D } = t;
+    if (!await enter(t)) return;
+    try {
+      const a = hall(t), P = a.plates.find((q) => q.id === 'r8:P2'), rows = [];
+      for (const cam of ['fp', 'tp']) {
+        const b = fight(t, 2, 0);
+        D.setView(cam, { instant: true }); D.actors.boss('sulk'); t.frames(40);
+        for (const d of [0.05, 0.3, 0.8, 1.3, 1.7, 2.0, 2.3, 3.0, 3.8]) {
+          b.st = 12; b.pos.set(P.x - d, a.h, P.z); b.prev.copy(b.pos); stand(t, 1.9, -Math.PI / 2); t.frames(20);
+          const A = arrow(t), where = `${cam}, ${d} m`, H = b.rings.map((r) => r.m.material.uniforms.uH.value), i = a.plates.indexOf(P);
+          if (!t.ok(b.aim && b.aim.plate === P && A, where + ': drawn', { aim: b.aim && b.aim.plate, A })) continue;
+          t.ok(A.gold && A.through > 0.9 && Math.hypot(A.end[0] - P.x, A.end[1] - P.z) < 0.25 && A.len >= 1.3, where + ': gold, whole, to the middle of it', A);
+          t.ok(b.lined && H.every((h, k) => (k === i ? h > 0.7 : h === 0.5)), where + ': its ring stands up', H);
+          rows.push([where, +A.len.toFixed(2)]);
+        }
+        // (and one hit from the nearest does it)
+        b.st = 12; b.pos.set(P.x - 2, a.h, P.z); b.prev.copy(b.pos); stand(t, 1.9, -Math.PI / 2); t.frames(20);
+        t.press('attack'); t.ok(until(t, () => b.state === 'plated', 60) >= 0, cam + ': the hit it promised');
+        const c = fight(t, 2, 0); D.setView(cam, { instant: true }); D.actors.boss('sulk'); t.frames(40); stand(t, 1.9, 0); t.frames(10);
+        const A = arrow(t);
+        t.ok(A && A.cream && !A.gold && !c.lined && c.rings.every((r) => r.m.material.uniforms.uH.value === 0.5), cam + ': in the open, cream', A);
+        // far off, or not looking his way: none
+        stand(t, 8, 0); t.frames(5); t.ok(!arrow(t), cam + ': none from 8 m');
+      }
+      t.note('rows', rows);
     } finally { await leave(t); }
   }],
   ['Sir Rollo: pebbles: three circles, none within 1.6 m of Pip; five in phase 2, one right on him; only a circle hurts, 1.3 s after it is drawn', async (t) => {
@@ -209,22 +303,27 @@ export default [
     try {
       const b = fight(t, 5, 0), T = rec(game, [EV.TELEGRAPH, EV.BOSS_HIT]);
       try {
+        const C = game.ui.coach, says = () => (game.ui.coachEl.classList.contains('show') ? game.ui.coachEl.textContent : '');
+        C.stop(); C.hint = null; C.hints.length = 0; hintReset('rollo-sulk');
         b.hp = 34; t.frames(5); t.eq(b.state, 'walk', '34 of 44: not yet');
         b.hp = 33; t.frames(2); t.eq(b.state, 'sulk', '33 of 44 (75 %): he curls up');
         t.ok([...document.querySelectorAll('.floater')].some((e) => e.textContent === text('home.rollo.sulk')), 'saying so: ' + text('home.rollo.sulk'));
         t.eq(count(t, 'band'), 3, 'the three plates glow');
+        t.frames(2); t.ok(says().includes(SULK()) && C.hint.life === 7000, 'the pill says what to do, for 7 s', says());
         t.frames(30); t.ok(b.curl === 1 && b.ballR === 0.8, 'a ball of 1.6 m');
         b.cool = 0; const n = until(t, () => b.state !== 'sulk', 13 * 60);
         t.near((n + 32) / 60, S.timeout, 0.06, 'for 12 s');
         t.eq(T.got.filter((q) => q.type === EV.TELEGRAPH).length, 0, 'without one attack');
         t.ok(b.state === 'recover' && !clean(t), 'then he uncurls, nothing left on the floor', clean(t));
         t.ok([...document.querySelectorAll('.floater')].some((e) => e.textContent === text('home.rollo.unsulk')), 'grumbling: ' + text('home.rollo.unsulk'));
+        C.hint = null; C.hints.length = 0;   // (the first pill's time is up)
         until(t, () => b.curl === 0, 60); b.cool = 99;
         t.eq(b.hp, 33, 'no penalty'); t.frames(60); t.ok(b.state === 'walk', 'and does not sulk again at 75 %');
         // in an opening it waits for the end of it
         b.openFor('stunned', 1.2); b.hp = 21; t.frames(60);
         t.ok(b.state === 'stunned' && b.opening, '50 % crossed in an opening: the opening goes on');
         t.ok(until(t, () => b.state === 'sulk', 30) >= 0, 'he sulks after it');
+        t.frames(3); t.ok(says().includes(SULK()), 'and the pill says again what to do', says());
         b.st = 0; until(t, () => b.state === 'walk', 90); b.cool = 99; b.hp = 11; t.frames(2);
         t.eq(b.state, 'sulk', '25 %: the last time');
         b.st = 0; until(t, () => b.state === 'walk', 90); b.cool = 99; b.hp = 3; t.frames(30); t.eq(b.state, 'walk', 'and no more');
@@ -240,11 +339,13 @@ export default [
         for (const cam of ['fp', 'tp']) for (const [name, ang, x, z] of [['in the open', 0.4, 0, 6], ['at a wall', 0, 14, -10.6]]) {
           const where = `${cam}, ${name}`, b = fight(t, 2.0, ang, x, z);
           D.setView(cam, { instant: true }); D.actors.boss('sulk'); t.frames(40); stand(t, 2.0, ang); t.frames(10);
-          const p0 = [b.pos.x, b.pos.z], aim = b.aim, hp = b.hp, k = b.knocks || 0;
-          if (!t.ok(aim && count(t, 'arrow') === 1, where + ': an arrow', { aim, st: b.state })) continue;
+          const p0 = [b.pos.x, b.pos.z], aim = b.aim, hp = b.hp, k = b.knocks || 0, drawn = arrow(t), S = heard(t);
+          if (!t.ok(aim && count(t, 'arrow') === 1, where + ': an arrow', { aim, st: b.state })) { S.off(); continue; }
           H.got.length = 0;
-          t.press('attack'); t.ok(until(t, () => b.knock, 30) >= 0, where + ': the swing moves him');
+          t.press('attack'); t.ok(until(t, () => b.knock, 30) >= 0, where + ': the swing moves him'); S.off();
+          t.eq(S.n('rolloCrunch'), 1, where + ': with a crunch');
           const path = b.knock, end = aim.pts[aim.pts.length - 1];
+          t.ok(drawn && drawn.cream, where + ': the arrow is on the floor, cream', drawn);
           t.near(path.len, 3, 1e-6, where + ': 3 m');
           t.near(until(t, () => !b.knock, 60) / 60, 0.4, 0.12, where + ': in 0.4 s (and the hit-stop)');
           t.ok(Math.hypot(b.pos.x - end[0], b.pos.z - end[1]) < 0.35, where + `: to where the arrow ended (${Math.hypot(b.pos.x - end[0], b.pos.z - end[1]).toFixed(2)} m off)`, { end, at: [b.pos.x, b.pos.z] });
@@ -253,6 +354,23 @@ export default [
           t.eq([b.hp - hp, b.knocks - k, b.combo || 0, b.windHits || 0].join(), '0,1,0,0', where + ': no harm, no shrug to come');
           const hit = H.got.find((q) => q.type === EV.HIT);
           t.ok(hit && hit.p.dmg === 0 && !H.got.some((q) => q.type === EV.BOSS_HIT), where + ': a hit of nothing');
+        }
+        // his grumble goes along with him, whole, and under the boss bar; from his own eye right in front of him too
+        for (const cam of ['fp', 'tp']) {
+          const b = fight(t, 1.9, 0.4, 0, 6);
+          D.setView(cam, { instant: true }); D.actors.boss('sulk'); t.frames(4, { draw: true });
+          const fl = [...document.querySelectorAll('.floater')].find((e) => e.textContent === text('home.rollo.sulk')), bar = () => game.ui.bossbar.getBoundingClientRect(), xs = [], ce = game.ui.coachEl;
+          game.ui.coach.stop(); game.ui.coach.hint = null; game.ui.coach.hints.length = 0; game.ui.coach.forget('rollo-sulk'); game.ui.coach.pushHint('rollo-sulk', text('home.rollo.hint.sulk'), 7); t.frames(3);
+          for (const a of ce.getAnimations()) a.finish();   // (its rise runs in real time, these frames do not)
+          const free = (r) => { const q = ce.getBoundingClientRect(); return !ce.classList.contains('show') || r.bottom <= q.top || r.top >= q.bottom || r.right <= q.left || r.left >= q.right; };
+          for (let i = 0; i < 100; i++) {
+            if (i === 36) t.press('attack');
+            t.frames(1); const r = fl.getBoundingClientRect(), s = game.ui.project(b.root.position.clone().setY(1), game.camera);
+            xs.push([fl.isConnected && fl.style.visibility !== 'hidden', r.top >= bar().bottom - 1 && free(r), r.left >= 0 && r.right <= innerWidth, s ? Math.abs((r.left + r.right) / 2 - s.x) < 60 : false]);
+          }
+          t.ok(b.knocks > 0 && xs.every((q) => q[0] && q[1] && q[2]), cam + ': 1.7 s of it on the screen, clear of the boss bar and the pill', xs.filter((q) => !(q[0] && q[1] && q[2])).length);
+          t.ok(xs.every((q) => q[3]), cam + ': over him all the while', xs.filter((q) => !q[3]).length);
+          D.setView('fp', { instant: true });
         }
         // the chop: A and B past him, the third as he lies before Pip
         const b = fight(t, 6, 0.4, 0, 6);
@@ -281,12 +399,16 @@ export default [
         D.teleport(b.pos.x - 1.9, b.pos.z, Math.PI / 2, 0); D.lookAt(b.pos.x, 0.5, b.pos.z); t.frames(4);
         t.ok(b.aim && b.aim.plate && b.aim.plate.id === 'r8:P2', 'the arrow ends in the plate');
         t.eq(D.dungeon.state().plates['r8:P2'], false, 'the plate is up');
+        const S = heard(t), roots = () => b.nodes.roots.visible, C = game.ui.coach;
+        C.stop(); C.hints.length = 0; C.hint = null; C.pushHint('rollo-sulk', 'x', 7); t.frames(2); t.eq(C.hint && C.hint.k, 'rollo-sulk', 'the pill is up');
         t.press('attack');
         t.ok(until(t, () => b.state === 'plated', 60) >= 0, 'in he goes');
         const hp = b.hp;
         t.ok(until(t, () => D.dungeon.state().plates['r8:P2'], 30) >= 0 && b.lift < -0.3, 'it clicks under him, 0.4 m down');
         t.eq([count(t, 'arrow'), count(t, 'band')].join(), '0,0', 'no more arrow, no more glow');
-        t.frames(20); t.ok(b.nodes.roots ? b.nodes.roots.parent && b.state === 'plated' : true, 'the roots hold him');
+        S.off(); t.eq(S.n('rolloClunk'), 1, 'with a clunk');
+        t.frames(2); t.ok(!C.hint || C.hint.k !== 'rollo-sulk', 'the pill that sent him here is gone', C.hint && C.hint.k);
+        t.frames(20, { draw: true }); t.ok(b.state === 'plated' && roots(), 'the roots hold him');
         t.ok(until(t, () => b.state === 'stunned', 90) >= 0 && b.opening, 'out he pops, dizzy: gold');
         t.ok(Math.hypot(b.pos.x - P.x, b.pos.z - P.z) < 0.05, 'on the plate');
         // three seconds of it: Pip swings all the while
@@ -296,7 +418,8 @@ export default [
           D.lookAt(b.pos.x, 0.6, b.pos.z); D.move(0, d > 2.3 ? 1 : 0);
           if (n % 6 === 0) t.press('attack');
           if (b.shrugT > 0) shrugs++;
-          t.frames(1);
+          t.frames(1, { draw: n === 24 });
+          if (n === 24) t.ok(!roots(), 'they have let him go');
         }
         D.move(0, 0);
         t.ok(n / 60 > 2.95 && n / 60 < 3.9, `gold for 3.0 s, and the hit-stops (${(n / 60).toFixed(2)})`);
@@ -316,6 +439,38 @@ export default [
         t.near(until(t, () => !b.opening, 240) / 60, 3.0, 0.035, 'left alone: 3.0 s');
       } finally { T.off(); }
     } finally { await leave(t); }
+  }],
+  ['Sir Rollo: after a plate he makes a move before he sulks again, and never beside a plate: with either sword the last sulk is a puzzle like the first', async (t) => {
+    const { game, D } = t;
+    if (!await enter(t)) return;
+    const pl = game.player, lvl = [game.S.swordLevel, pl.swordLevel, pl.reach], rows = [];
+    try {
+      const a = hall(t);
+      for (let seed = 1; seed <= 6; seed++) {
+        const P = a.plates[seed % 3], shiny = seed % 2 === 0, b = fight(t, 5, 0), T = rec(game, [EV.TELEGRAPH]);
+        D.seed(seed); D.god(true);
+        try {
+          D.actors.boss('sulk'); t.frames(40);
+          b.pos.set(P.x - 2, a.h, P.z); b.prev.copy(b.pos); b.sulks = 1; b.hp = 33;
+          b.hit(1, b.pos.x - 2, b.pos.z, 1e9, { yaw: Math.PI / 2, kind: 'A' });
+          t.ok(until(t, () => b.opening, 120) >= 0, seed + ': in a plate, and out of it dizzy');
+          b.hp = shiny ? 10 : 21;   // what the gold cost him: past 50 %, with the Shiny Sword past 25 % too
+          stand(t, 2.4, seed); until(t, () => !b.opening, 240);
+          T.got.length = 0;
+          const n = until(t, () => b.state === 'sulk', 25 * 60), gap = plateGap(a, b.pos.x, b.pos.z), moves = T.got.filter((q) => q.p.kind === 'charge' || q.p.kind === 'slam').length;
+          t.ok(n >= 0 && moves >= 1, `${seed}: ${moves} move(s), then the next sulk`, { n, moves, st: b.state });
+          t.ok(gap >= SULK_GAP - 1e-6, `${seed}: ${gap.toFixed(1)} m from the nearest plate`);
+          rows.push([seed, +(n / 60).toFixed(1), moves, +gap.toFixed(1)]);
+          t.frames(30);
+          for (const w of [0, 1.57, 3.14, 4.71]) if (b.state === 'sulk') { const p0 = b.pos.clone(); b.st = 12; b.hit(1, b.pos.x, b.pos.z, 1e9 + w, { yaw: w, kind: 'A' }); until(t, () => !b.knock, 60); t.eq(b.state, 'sulk', `${seed}: one knock from there, any way: no plate`); b.pos.copy(p0); b.prev.copy(p0); }
+        } finally { T.off(); }
+      }
+      // crossed beside a plate, not after one: he trundles off it at once and then curls up
+      const b = fight(t, 5, 0); b.pos.set(a.plates[1].x + 0.6, a.h, a.plates[1].z); b.prev.copy(b.pos); b.cool = 4; b.hp = 33;
+      const n = until(t, () => b.state === 'sulk', 300);
+      t.ok(n > 30 && n < 240 && plateGap(a, b.pos.x, b.pos.z) >= SULK_GAP, `his first beside a plate: ${(n / 60).toFixed(1)} s to get clear of it`, plateGap(a, b.pos.x, b.pos.z));
+      t.note('rows', rows);
+    } finally { [game.S.swordLevel, pl.swordLevel, pl.reach] = lvl; D.god(false); await leave(t); }
   }],
   ['Sir Rollo: getting dizzy: Pip wakes at the entrance, what he opened stays open, the hall opens, and Rollo sleeps whole until he walks back in; nothing of any move is left behind', async (t) => {
     const { game, D } = t;
