@@ -2,10 +2,10 @@
 // calls the Lamp Thief until he says his name. A figure is a js/content/looks.js record of rig 'starkin' built by js/models.js starkinDef
 // (or its GLB, manifest npc_<id>); this module lights it, moves it and gives it its sound. It stands in game.starkin and in no list of
 // creatures, bosses or villagers, with no collider: nothing can swing at it, lock on to it, bump into it or Talk to it (charter A5).
-//  game.addStarkin(id, { x, y, z, yaw, state, lean, pool }) → a Starkin, or null (no such look). A scene's `spawn` with a Starkin's id for its model does
+//  game.addStarkin(id, { x, y, z, yaw, state, lean, slant, pool }) → a Starkin, or null (no such look). A scene's `spawn` with a Starkin's id for its model does
 //    it (js/cutscenes.js); remove() takes it out; a session or realm change takes all of them.
 //  Starkin: pos (his floor: he hovers over it), yaw, state 'cloaked' (hood up, two glints in its shade) | 'open' | 'bright' (setState),
-//    pose('startle'), fly(to, { dur | s }), flicker(s), cry(s), chest(out), faceTo(x, z)
+//    pose('startle'), fly(to, { dur | s }) (straight up it drifts by his `slant`: js/scene-spot.js), flicker(s), cry(s), chest(out), faceTo(x, z)
 //  Light: he is made of it and no light of the scene touches him, nor does he bring one: a glow behind him (fx_mote_glow, additive) and a pool of
 //    it on the ground stand for his. Materials: the light's and the face's (MeshBasicMaterial, one program), the cloth's toonMat, the two glows'.
 //  Sound: moteTinkle (js/audio.js), a music box from where he is, every TINKLE.every s while Pip is within TINKLE.r m, higher the nearer
@@ -73,7 +73,7 @@ export class Starkin {
     this.pos = new THREE.Vector3(o.x || 0, o.y || 0, o.z || 0);
     this.prev = this.pos.clone();
     this.off = o.pool ? new THREE.Vector3().subVectors(o.pool, this.pos) : new THREE.Vector3();   // his pool lies under him, or where he leans out from
-    this.floorY = this.pos.y + this.off.y;
+    this.floorY = this.pos.y + this.off.y; this.slant = o.slant || null;
     this.yaw = this.yaw0 = o.yaw || 0; this.lean = this.leanTo = o.lean || 0; this.lean0 = this.lean;
     this.t = 0; this.startleT = -1; this.flickT = 0; this.cryT = 0; this.sparkT = 0; this.tinkT = 0; this.flight = null; this.gone = false;
     this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; this.root.name = 'starkin ' + this.id;
@@ -130,8 +130,10 @@ export class Starkin {
   }
   /** along the straight line to `to`: in `dur` s, faster and faster, or at `s` m/s. He trails sparks */
   fly(to, { dur = 0, s = 0 } = {}) {
-    const from = this.pos.clone(), t = dur > 0 ? dur : from.distanceTo(to) / Math.max(0.1, s || 1.6);
-    this.flight = { from, to: to.clone(), t: 0, dur: Math.max(0.05, t), ease: dur > 0, done: false };
+    const from = this.pos.clone(), end = to.clone(), up = to.y - from.y, k = this.slant;
+    if (k && up > 0 && to.x === from.x && to.z === from.z) { end.x += k.x * up; end.z += k.z * up; }
+    const t = dur > 0 ? dur : from.distanceTo(end) / Math.max(0.1, s || 1.6);
+    this.flight = { from, to: end, t: 0, dur: Math.max(0.05, t), ease: dur > 0, done: false };
   }
   /** his middle in the world (as last drawn) → out */
   chest(out = new THREE.Vector3()) { return out.copy(this.root.position).setY(this.root.position.y + this.h * 0.5); }

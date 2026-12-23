@@ -353,7 +353,7 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
 - **Friends** (S-090): under the Bestiary's guardians, whoever Pip has met who is neither creature nor guardian, with a painted face,
   a card and Hoot's note, and no count. The first is **the Lamp Thief** (no player meets him until Duskwick opens): after knocking on the
   Lamplighters' Tower's locked door ("Something in there is ticking."), Pip climbs its outside stair, and at the top of the fourth flight a little
-  hooded light, two gold eyes in the dark of a patched cloak, leans over the ledge above to look at him. It starts, flickers and goes
+  hooded light, two gold eyes in the dark of a patched cloak, leans out by the ledge above to look at him. It starts, flickers and goes
   straight up, and is gone. He is startled, never frightening, and nothing Pip does can hit him. A music box tinkles where he is.
 - **Lore**: The Myth (each of Elder Shellby's instalments once he has told it), Keepsakes (the four landmark keepsakes:
   a found one shows its lines word for word in the letter frame with its landmark; an unfound one only "Keepsake n ·

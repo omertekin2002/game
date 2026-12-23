@@ -388,10 +388,12 @@ export class Game {
     if (!this.inSavedRealm()) return S;
     // the realm Pip is in (S-021): its id, the spawn he last arrived at, his spot (a dungeon or Hollow: its entrance)
     const W = this.world, id = W.realm || HOME_REALM;
-    const o = realmSave(REALMS[id] || null, W, this.realms.lastSpawn, this.player.pos);
+    // a replay changes nothing: while one runs, the spot and the look he had before it (it may be staged elsewhere: S-090)
+    const c = this.cutscene, p = c && c.type === 'scene' && c.run.replay ? c.pip : null, look = p || this.view;
+    const o = realmSave(REALMS[id] || null, W, this.realms.lastSpawn, p || this.player.pos);
     S.realm = o.realm;
     S.px = o.px; S.pz = o.pz;
-    if (o.own) { S.facing = this.view.yaw; S.pitch = +this.view.pitch.toFixed(4); } else { S.facing = o.facing; S.pitch = 0; }
+    if (o.own) { S.facing = look.yaw; S.pitch = +look.pitch.toFixed(4); } else { S.facing = o.facing; S.pitch = 0; }
     const fa = this.fight && this.fight.phase !== 'won' ? this.fight.arena : null;
     if (fa && fa.outside) { S.px = fa.outside.x; S.pz = fa.outside.z; }
     return S;
@@ -505,7 +507,8 @@ export class Game {
     this.toolFrame(input, dt);   // a held tool's hold / release (tool-run.js)
     // view toggle (also during dialogue), TP shoulder swap and boom zoom
     const free = !ui.shop && !ui.menu && !this.skyScene;
-    if (free && input.framePressed('view')) view.toggleMode();
+    // (not while a scene runs: it has the camera, and gives back the view it found)
+    if (free && !(this.cutscene && this.cutscene.type === 'scene') && input.framePressed('view')) view.toggleMode();
     if (free && input.framePressed('shoulder') && view.mode === 'tp') view.swapShoulder();
     const wh = input.takeWheel();
     if (wh && free) view.zoom(wh);

@@ -14,6 +14,7 @@ import { matchFlag } from '../js/content/flags.js';
 import { entries, tally } from '../js/bestiary.js';
 import { has, t } from '../js/text/index.js';
 import { freshState, normalize } from '../js/save.js';
+import { SPOT, deckHit, hoverSpot, inSight } from '../js/scene-spot.js';
 import { CFG } from '../js/data.js';
 
 const ROOT = join(import.meta.dir, '..'), doc = (f) => readFileSync(join(ROOT, 'docs/roadmap/bible', f), 'utf8');
@@ -137,6 +138,59 @@ describe('the figure (js/starkin.js)', () => {
     expect(ys[29]).toBeLessThan(35);                        // half a second in he is still by the ledge
     expect(g.sparks.length).toBe(S.SPARKS); expect(S.SPARKS).toBe(24);
     m.fly(new THREE.Vector3(4, 92, 12), { s: 2 }); tick(m, 60); expect(m.pos.z).toBeCloseTo(7, 1);
+  });
+});
+
+describe('where he hovers (js/scene-spot.js): in sight from anywhere on the top of the flight', () => {
+  const deck = (id, ax, az, bx, bz, h0, h1, w) => { const len = Math.hypot(bx - ax, bz - az); return { id, ax, az, bx, bz, dx: (bx - ax) / len, dz: (bz - az) / len, len, w, h0, h1, arch: 0 }; };
+  // steps/M09-M12.md R40 round the top of the fourth flight (0, 0, 0): the ledge 6 m up and 3.1 m aside, the fifth and the sixth flight, their landing, the walkway over his head
+  const q = 1.2 / Math.SQRT2, L = { x: 3, y: 6, z: 0.9 }, ledge = deck('ledge', L.x + q, L.z - q, L.x - q, L.z + q, 6, 6, 3);
+  const R40 = [ledge, deck('walkway', -0.6, 0, 2.2, 0, 6, 6, 1.2), deck('f6', 0, -7, 0, 0, 3, 6, 1.2), deck('f5', 1.4, 0, 1.4, -7, 0, 3, 1.2), deck('landing', 0.7, -7, 0.7, -8.6, 3, 3, 2.6)];
+  /** the deck a line really goes through, by walking along it: nothing of js/scene-spot.js */
+  const through = (decks, a, p) => {
+    for (const b of decks) for (let k = 0; k <= 1; k += 0.002) {
+      const x = a.x + (p.x - a.x) * k - b.ax, y = a.y + (p.y - a.y) * k, z = a.z + (p.z - a.z) * k - b.az, t = (x * b.dx + z * b.dz) / b.len, h = b.h0 + (b.h1 - b.h0) * t;
+      if (t >= 0 && t <= 1 && Math.abs(z * b.dx - x * b.dz) <= b.w / 2 && y <= h && y >= h - 0.3) return b.id;
+    }
+    return null;
+  };
+  // his eye 0.88 m over every place within the 2 m where he can stand: the landing, down the fourth flight, up the foot of the fifth
+  const eyes = [], put = (x, y, z) => { if (Math.hypot(x, z) <= 2) eyes.push({ x, y: y + 0.88, z }); };
+  for (let x = -0.5; x <= 2; x += 0.25) for (let z = 0; z <= 1.6; z += 0.2) put(x, 0, z);
+  for (let z = -2; z < 0; z += 0.2) for (const e of [-0.5, 0, 0.5]) { put(e, (z * 3) / 7, z); put(1.4 + e, (-z * 3) / 7, z); }
+  test('all of him, and all his way up, from every place where the scene can start; the ledge alone or the whole stair', () => {
+    expect(eyes.length).toBeGreaterThan(120);
+    for (const bridges of [[ledge], R40]) for (const eye of eyes) {
+      const s = hoverSpot({ bridges }, eye, L, { out: 1.6, up: 60, h: 1 }), bad = [];
+      for (const y of [0.1, 0.7, 1.4]) { const b = through(bridges, eye, { x: s.x, y: L.y + y, z: s.z }); if (b) bad.push(b + ' ' + y); }
+      for (let up = 0.5; up <= 60; up += up < 4 ? 0.5 : 4) { const b = through(bridges, eye, { x: s.x + s.slant.x * up, y: L.y + up + 0.7, z: s.z + s.slant.z * up }); if (b) bad.push(b + ' up ' + up); }
+      const way = through(bridges, { x: s.x, y: L.y - 0.3, z: s.z }, { x: s.x + s.slant.x * 60, y: L.y + 60, z: s.z + s.slant.z * 60 });
+      // to that eye he goes straight up: he drifts neither left nor right
+      const side = (s.x - eye.x) * s.slant.z - (s.z - eye.z) * s.slant.x, d = Math.hypot(s.x - eye.x, s.z - eye.z);
+      expect({ eye, clear: s.clear, bad, way, side: Math.abs(side) < 1e-9, over: d < SPOT.off - 1e-6, far: Math.hypot(s.x - L.x, s.z - L.z) > 5 }).toEqual({ eye, clear: true, bad: [], way: null, side: true, over: false, far: false });
+    }
+  });
+  test('toward Pip and plumb where nothing is in the way; not into the Tower\'s wall; where nowhere is clear it says so', () => {
+    const a = hoverSpot({ bridges: [] }, { x: -5, y: 0.88, z: 0.9 }, L, { out: 1.6, up: 60 });
+    expect([a.x, a.z, a.slant.x, a.slant.z, a.clear].map((v) => (typeof v === 'number' ? +v.toFixed(6) : v))).toEqual([1.4, 0.9, 0, 0, true]);
+    // a round wall by the ledge: from the north the best place would be in it
+    const C = { x: 7.4, z: -3.5, r: 4.5 }, wall = (ax, ay, az, bx, by, bz, r) => { for (let k = 0; k <= 1; k += 0.005) if (Math.hypot(ax + (bx - ax) * k - C.x, az + (bz - az) * k - C.z) < C.r + r && ay + (by - ay) * k < 16) return k; return 1; };
+    const eye = { x: 0, y: 0.03, z: -1.99 }, b = hoverSpot({ bridges: R40, probeSegment: wall }, eye, L, { out: 1.6, up: 60 });
+    expect(b.clear).toBe(true); expect(Math.hypot(b.x - C.x, b.z - C.z)).toBeGreaterThan(C.r + 0.25);
+    // a roof over everything
+    expect(hoverSpot({ bridges: [deck('roof', -30, 0, 30, 0, 5, 5, 60)] }, eye, L, { out: 1.6, up: 60 }).clear).toBe(false);
+  });
+  test('a line and a deck: under it, over it, past its edge, along a slope', () => {
+    const d = R40[1], at = (x, y, z) => ({ x, y, z });
+    expect(deckHit(d, at(0, 0, 0), at(0, 9, 0))).toBe(true); expect(deckHit(d, at(0, 0, 0), at(0, 5, 0))).toBe(false); expect(deckHit(d, at(0, 7, 0), at(1, 9, 0))).toBe(false);
+    expect(deckHit(d, at(0, 0, 0.7), at(0, 9, 0.7))).toBe(false); expect(deckHit(d, at(0, 0, 0.7), at(0, 9, 0.7), 0.2)).toBe(true);
+    const f6 = R40[2]; expect(deckHit(f6, at(0, 3.5, -3.5), at(0, 5, -3.5))).toBe(true); expect(deckHit(f6, at(0, 0, -6.9), at(0, 2.5, -6.9))).toBe(false); expect(deckHit(f6, at(0, 0, -6.9), at(0, 3.5, -6.9))).toBe(true);
+    expect(inSight({ bridges: R40 }, at(0, 0.88, 0), at(0.48, 6.7, 0.14))).toBe(false);          // where he hovered before: behind the walkway
+  });
+  test('the flight drifts with him by his slant, and only straight up', () => {
+    const m = stub().add({ x: 1, y: 6, z: 2, slant: { x: 0.1, z: -0.2 } });
+    m.fly(new THREE.Vector3(1, 66, 2), { dur: 1 }); tick(m, 61); expect(m.pos.toArray().map((v) => +v.toFixed(4))).toEqual([7, 66, -10]);
+    m.fly(new THREE.Vector3(9, 70, 2), { dur: 1 }); tick(m, 61); expect(m.pos.toArray()).toEqual([9, 70, 2]);
   });
 });
 

@@ -36,6 +36,7 @@ import { t } from './text/index.js';
 import { makeModel } from './assets.js';
 import { shotIn, shotOut } from './view/shots.js';
 import { skyStreak, starkinLook } from './starkin.js';
+import { hoverSpot } from './scene-spot.js';
 import { friend } from './content/friends.js';
 import { MAX_RUN, NO_REPLAY, PERSIST_EVENTS, SceneRun, allScenes, blocks, bound, canStart, firstLineAt, getScene, isSceneEvent, sceneSeen, stepKind, walkIns } from './scenes.js';
 
@@ -434,7 +435,7 @@ export const CutsceneMixin = {
  *  scene waiting; {interact} held `skipHold` s skips */
 export const SC = { two: 2.4, twoUp: 1.4, twoSide: 0.55, over: 2.4, overUp: 0.4, wide: 14, wideUp: 6, crane: 15, fovH: 56, wideFovH: 62, walk: 1.6, calmR: 24, calmY: 8, skipHold: HO.skipHold, endOut: 0.4, endLook: 0.7 };
 /** an `enter:w:` scene starts within r m of its anchor and dy m of its floor (S-090); the most a figure leans out to look down (rad) */
-const ENTER = { r: 2, dy: 1.2 }, LEAN = 0.95, OUT = { past: 0.45, off: 0.5 };   // (past a deck's edge; never nearer than off m to right over him)
+const ENTER = { r: 2, dy: 1.2 }, LEAN = 0.95;
 const SCENES_MOD = { name: 'scenes' };   // the modError key for a scene's bad step or event
 
 /** what a scene's `emit` steps can do: name → (game, step, c). Any `sfx.<id>` plays that sound (the 'sfx.*' row). The
@@ -462,24 +463,23 @@ export const SCENE_EVENTS = {
   },
   toast(game, step) { game.ui.toast(t(step.t)); },
   /** a scene actor: makeModel(model) at the anchor (an empty marker when the model is missing), gone at the scene's end. A Starkin (S-090,
-   *  js/starkin.js: a look's id for a model) in `state`, looking at Pip; `out` m from the anchor toward Pip, or just past the edge of the
-   *  deck it is on when that is farther (from below, a deck hides who stands on it), leaning over to see him, his pool of light left on it */
+   *  js/starkin.js: a look's id for a model) in `state`, looking at Pip. With `out` (m) he hovers beside the anchor, where Pip sees all of him and of
+   *  the straight way up an actor.path will take him (js/scene-spot.js: decks hide who is on them), leaning over, his pool of light left on it */
   spawn(game, step, c) {
     const id = step.actor, at = game.sceneAnchor(c, step.at || 'pip', new THREE.Vector3());
     if (!id || !at) return;
     if (c.actors[id]) game.dropActor(c, id);
-    if (starkinLook(step.model)) {
-      const P = game.player.pos, W = game.world, far = len2(P.x - at.x, P.z - at.z) || 1, on = (k) => at.x + (P.x - at.x) * k, down = (k) => at.z + (P.z - at.z) * k;
+    const look = starkinLook(step.model);
+    if (look) {
+      const P = game.player.pos, W = game.world;
       if (!/^(w|xyz):/.test(step.at || '')) at.y = W.ground(at.x, at.z);
-      let k = 0;
+      let x = at.x, z = at.z, lean = 0, slant = null;
       if (step.out > 0) {
-        const deck = (q) => { const h = W.bridgeAt(on(q), down(q)); return h !== null && Math.abs(h - at.y) < 0.6; };
-        let edge = 0;
-        while (edge < far && deck(edge / far)) edge += 0.1;
-        k = Math.min(Math.max(step.out, edge && edge + OUT.past), Math.max(far - OUT.off, 0)) / far;
+        const way = c.def.steps.map((s) => (s.emit === 'actor.path' && s.actor === id ? /^xyz:\+0,\+?(\d+(?:\.\d+)?),[+-]?0$/.exec(s.to) : null)).find(Boolean);
+        ({ x, z, slant } = hoverSpot(W, game.view.simEye(_v), at, { out: step.out, up: way ? +way[1] : 0, h: look.h }));
+        lean = clamp(Math.atan2(at.y - P.y, len2(P.x - x, P.z - z)), 0, LEAN);
       }
-      const x = on(k), z = down(k), look = Math.atan2(at.y - P.y, far * (1 - k));
-      const fig = game.addStarkin(step.model, { x, y: at.y, z, yaw: yawOf(P.x - x, P.z - z), state: step.state, lean: k > 0 ? clamp(look, 0, LEAN) : 0, pool: at });
+      const fig = game.addStarkin(step.model, { x, y: at.y, z, yaw: yawOf(P.x - x, P.z - z), state: step.state, lean, slant, pool: at });
       c.actors[id] = { fig, root: fig.root, mats: [], height: fig.h };
       return;
     }
@@ -631,9 +631,10 @@ export const SceneMixin = {
     this.advanceScene(c, 0);
     return c;
   },
-  /** a replay of a scene that starts where Pip steps (enter:w:): he is put there for it, if he is elsewhere in the land (endScene puts him back) */
+  /** a replay of a scene that starts where Pip steps (enter:w:): he is put there for it, wherever in the land he is (endScene puts him back, and a
+   *  save in the meantime has him where he stood: game.saveData) */
   replaySpot(c) {
-    const pl = this.player, at = /^enter:w:/.test(c.def.start) && !this.sceneEntered(c.def) ? this.sceneAnchor(null, c.def.start.slice(6), _v) : null;
+    const pl = this.player, at = /^enter:w:/.test(c.def.start) ? this.sceneAnchor(null, c.def.start.slice(6), _v) : null;
     if (!at) return;
     c.put = true;
     pl.pos.copy(at); pl.prev.copy(at); pl._sim.copy(at);

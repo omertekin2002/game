@@ -52,7 +52,7 @@ if a bad version is stuck.
 ## Two views
 
 First person is the default: you see through Pip's eyes, with his hands and sword at the lower right. Press **V** (pad
-**RB**, touch **View**) at any time to switch to the third-person view over Pip's shoulder, and back. The view is a
+**RB**, touch **View**) at any time but in the middle of a story scene to switch to the third-person view over Pip's shoulder, and back. The view is a
 setting, so it is remembered on this device; phones held upright start in third person. In third person, **X** swaps the
 shoulder and the mouse wheel moves the camera closer or further.
 
