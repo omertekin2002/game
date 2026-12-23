@@ -8,8 +8,9 @@ const num = (v) => (v != null && v !== '' && Number.isFinite(+v) ? +v : null);
 /** realm kinds whose save stores the entrance spawn, not Pip's spot (bible: dungeons and Hollows restart at the door) */
 export const ENTRANCE_KINDS = new Set(['dungeon', 'hollow']);
 
-/** may Pip be put down at (x, z) on W: walkable, and clear of an interior's furniture (W.clearAt, S-054) */
-export const standable = (W, x, z) => W.walkable(x, z) && (!W.clearAt || W.clearAt(x, z));
+/** may Pip be put down at (x, z) on W: walkable, and clear of an interior's furniture (W.clearAt, S-054). y: how high his feet were there, in a world with
+ *  decks (S-084b) */
+export const standable = (W, x, z, y = null) => W.walkable(x, z, y) && (!W.clearAt || W.clearAt(x, z));
 
 /** (x, z) when it is standable on W, else the nearest standable point within maxR m (rings every `step` m, each ring
  *  walked clockwise from +Z), else null */
@@ -71,7 +72,7 @@ export function dressKit(W) {
   return W;
 }
 
-/** the realm a save Continues in, when it is not home → { id, spawn, at: { x, z, facing, pitch } | null } or null (home,
+/** the realm a save Continues in, when it is not home → { id, spawn, at: { x, z, facing, pitch, y? } | null } or null (home,
  *  no realm, an id this build lacks (S-024's shape-only rule: kept in the save, Pip plays at home), or a debug realm
  *  without ?debug=1: debug realms are hidden until whole) */
 export function savedRealm(S, realms, debugAllowed = false) {
@@ -80,10 +81,10 @@ export function savedRealm(S, realms, debugAllowed = false) {
   const R = realms[r.id];
   if (R.debug && !debugAllowed) return null;
   const spawn = typeof r.spawn === 'string' && r.spawn ? r.spawn : R.arrive;
-  const x = num(S.px), z = num(S.pz);
+  const x = num(S.px), z = num(S.pz), y = num(S.py);
   // (a dungeon or Hollow save holds its entrance, not Pip's look: no pitch, so the arrival takes the room camera's)
   const pitch = ENTRANCE_KINDS.has(R.kind) ? null : num(S.pitch) ?? null;
-  const at = x != null && z != null ? { x, z, facing: num(S.facing) ?? null, pitch } : null;
+  const at = x != null && z != null ? { x, z, facing: num(S.facing) ?? null, pitch, ...(y != null ? { y } : null) } : null;
   return { id: r.id, spawn, at };
 }
 
@@ -97,7 +98,8 @@ export function bootRealm(search, realms) {
 
 /** what a save writes for Pip in realm R of world W (game.saveData): { realm: { id, spawn }, px, pz } plus facing /
  *  pitch when they are his own. Home stores spawn null; a dungeon or Hollow stores its entrance (R.arrive) and that
- *  spawn's spot; any other realm the spawn Pip last arrived at and his own spot */
+ *  spawn's spot; any other realm the spawn Pip last arrived at and his own spot, with his feet's height (py) where there are decks: on the Tower's stair (S-084b) or
+ *  under a boardwalk (S-083) x and z do not say which floor he is on */
 export function realmSave(R, W, lastSpawn, pos) {
   const id = R ? R.id : 'home';
   if (id === 'home') return { realm: { id, spawn: null }, px: pos.x, pz: pos.z, own: true };
@@ -106,5 +108,5 @@ export function realmSave(R, W, lastSpawn, pos) {
     return { realm: { id, spawn: R.arrive }, px: s.x, pz: s.z, facing: s.facing ?? Math.PI, own: false };
   }
   const spawn = lastSpawn && W.spawns && Object.hasOwn(W.spawns, lastSpawn) ? lastSpawn : R.arrive;
-  return { realm: { id, spawn }, px: pos.x, pz: pos.z, own: true };
+  return { realm: { id, spawn }, px: pos.x, pz: pos.z, own: true, ...(W.decks && Number.isFinite(pos.y) ? { py: +pos.y.toFixed(2) } : null) };
 }

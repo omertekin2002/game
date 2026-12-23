@@ -54,37 +54,67 @@ function wickMast() {
 }
 
 // ---------------------------------------------------------------- the Three Chimneys
-/** a chimney at scale 1: the radius of its foot and top and its height to the vent (its rim stands higher) */
-export const CHIMNEY = { foot: 7.1, r: 5, h: 18 };
-/** hexagonal columns of basalt packed round a vent, stepping down outward, with the gold bands of the land's own cliffs through them. The ground's own
- *  stack stands inside: level at h out to 4.1 m, then down 7.5 m a metre; no column is lower than what it covers */
+/** a chimney at scale 1: the radius of its foot and top and its height to the vent (its rim stands higher); core: how far out its columns stand so close
+ *  that nobody gets in between; lean: how much higher than its middle a column's top stands at its highest corner, for each metre of its radius */
+export const CHIMNEY = { foot: 7.1, r: 5, h: 18, core: 6.7, lean: 0.42 };
+const chance = (i, k) => hash2(i, k, 61);
+/** its columns at scale 1: [x, z, radius, height, its number]. Hexagons packed round a vent, stepping down outward, and five low ones (80 on) at their foot. The
+ *  ground's own stack stands inside: level at h out to 4.1 m, then down 7.5 m a metre; no column is lower than what it covers */
+export const COLUMNS = (() => {
+  const out = [], R = 1.42, core = (r) => 18 - 7.5 * Math.max(0, r - 4.1);
+  for (let q = -5; q <= 5; q++) for (let p = -5; p <= 5; p++) {
+    const x = (p + (q % 2 ? 0.5 : 0)) * R * Math.sqrt(3), z = q * R * 1.5, d = Math.hypot(x, z), j = chance(p + 9, q + 40);
+    if (d < 1 || d > 6.9) continue;   // (the middle one is the vent)
+    out.push([x, z, R * 1.01, Math.max(core(Math.max(0, d - 1.0)) + 0.15, d < 2.8 ? 18.1 : 0) + (d < 4.7 ? 2.3 * j : d < 5.6 ? 0.3 + 1.6 * j : 0.8 + 4.6 * j * j), out.length + 1]);
+  }
+  for (let k = 0; k < 5; k++) { const a = k * 1.27 + 0.2, r = 7.2 + 0.7 * chance(k, 1); out.push([Math.sin(a) * r, Math.cos(a) * r, 0.95, 0.9 + 3.2 * chance(k, 2), 80 + k]); }
+  return out;
+})();
+/** what of a chimney stands in the way where it is put (addProp's `collider`): one circle for its middle, one round each column that reaches out of that and more
+ *  than a step (0.3 m) up from the ground there, and round all of these a wall of boxes that turns only one way, `back` m behind the lines that touch them: he
+ *  slides past, and does not catch in a corner between two columns. ground(x, z): the land's height */
+export function chimneySolid(x, z, s, rot, stretch, ground) {
+  const c = Math.cos(rot), n = Math.sin(rot), stand = [], back = 0.15, thick = 0.7;
+  for (const [u, v, r, y] of COLUMNS) {
+    if (Math.hypot(u, v) + r <= CHIMNEY.core) continue;
+    const h = y + CHIMNEY.lean * r, px = x + (u * c + v * n) * s, pz = z + (v * c - u * n) * s;
+    let low = ground(px, pz);
+    for (let k = 0; k < 6; k++) low = Math.min(low, ground(px + Math.sin((k * TAU) / 6) * r * s, pz + Math.cos((k * TAU) / 6) * r * s));
+    if (h * s * stretch - low > 0.3) stand.push({ x: u, z: v, r, h });
+  }
+  // the line that touches a and b on the outside: its way `to`, and out from it (nx, nz)
+  const line = (a, b) => { const to = Math.atan2(b.x - a.x, b.z - a.z) - Math.asin((a.r - b.r) / Math.hypot(b.x - a.x, b.z - a.z)); return { to, nx: -Math.cos(to), nz: Math.sin(to) }; };
+  const ring = stand.slice().sort((a, b) => Math.atan2(a.x, a.z) - Math.atan2(b.x, b.z));
+  for (let i = 0, calm = 0; calm < ring.length; i = (i + 1) % ring.length) {   // a column behind the line of its neighbours is no corner of the wall
+    const a = ring[(i + ring.length - 1) % ring.length], q = ring[i], b = ring[(i + 1) % ring.length], l = line(a, b);
+    if ((q.x - a.x) * l.nx + (q.z - a.z) * l.nz + q.r <= a.r) { ring.splice(i, 1); i -= 2; if (i < -1) i += ring.length; calm = 0; } else calm++;
+  }
+  const walls = ring.map((a, i) => {
+    const b = ring[(i + 1) % ring.length], { to, nx, nz } = line(a, b), ax = a.x + nx * a.r, az = a.z + nz * a.r, bx = b.x + nx * b.r, bz = b.z + nz * b.r;
+    return { x: (ax + bx) / 2 - nx * (back + thick), z: (az + bz) / 2 - nz * (back + thick), hx: thick, hz: Math.hypot(bx - ax, bz - az) / 2, rot: to, h: Math.min(a.h, b.h) };
+  });
+  return { r: Math.max(...stand.map((q) => Math.hypot(q.x, q.z) + q.r)), h: CHIMNEY.h, parts: [{ r: CHIMNEY.core, h: CHIMNEY.h }, ...stand, ...walls] };
+}
+/** the columns, with the gold bands of the land's own cliffs through them */
 function chimney() {
-  const F = new Faces(), hull = [], R = 1.42, dx = R * Math.sqrt(3), dz = R * 1.5, H = (i, k) => hash2(i, k, 61), core = (r) => 18 - 7.5 * Math.max(0, r - 4.1);
+  const F = new Faces(), hull = [], H = chance;
   const SIDE = [0x5b5168, 0x453d52, 0x6a6078], BANDS = [3.4, 7.6, 11.2, 15.2];
   const hex = (x, z, r, y, i, low, foot = -1.2) => {   // low, foot: its sides are drawn from there up, the ones toward the middle and the outer ones: below that others hide them
-    const V = Array.from({ length: 6 }, (_, k) => { const a = (k / 6) * TAU; return [x + Math.sin(a) * r, z + Math.cos(a) * r]; }), top = (k) => y + 0.42 * r * Math.sin(k * 1.05 + i * 1.7), tone = H(i, 4), lip = tone > 0.5 ? 0x94889f : 0x7d718c;
+    const V = Array.from({ length: 6 }, (_, k) => { const a = (k / 6) * TAU; return [x + Math.sin(a) * r, z + Math.cos(a) * r]; }), top = (k) => y + CHIMNEY.lean * r * Math.sin(k * 1.05 + i * 1.7), tone = H(i, 4), lip = tone > 0.5 ? 0x94889f : 0x7d718c;
     const band = BANDS.filter((q) => q < y - 1.4).pop() ?? null, g0 = band === null ? 0 : band + 0.7 * (H(i, 8) - 0.5), gh = 0.2 + 0.22 * H(i, 9);
     for (let k = 0; k < 6; k++) {
       const [xa, za] = V[k], [xb, zb] = V[(k + 1) % 6], out = Math.hypot(xa + xb, za + zb) > Math.hypot(x, z) * 2, f = mix(SIDE[k % 3], 0x3b3540, 0.45 * tone), ta = top(k), tb = top((k + 1) % 6), up = mix(f, 0xa297b2, 0.22 + 0.3 * tone);
       const q = (ya, yb, yc, yd, c0, c1) => F.q([xa, ya, za], [xb, yb, zb], [xb, yc, zb], [xa, yd, za], c0, c1);
       if (!out) { if (y > low) q(low, low, tb, ta, 0x2c2734, f); continue; }
       if (band === null || g0 < foot) { q(foot, foot, tb, ta, foot > 0 ? mix(f, 0x24212a, 0.5) : 0x1c1a20, up); continue; }
-      q(foot, foot, g0, g0 + 0.12, foot > 0 ? mix(f, 0x24212a, 0.5) : 0x1c1a20, mix(f, 0x24212a, 0.15));
+      q(foot, foot, g0 + 0.12, g0, foot > 0 ? mix(f, 0x24212a, 0.5) : 0x1c1a20, mix(f, 0x24212a, 0.15));
       q(g0, g0 + 0.12, g0 + gh + 0.1, g0 + gh, 0xc58d3c, DUSK.gold);
       q(g0 + gh, g0 + gh + 0.1, tb, ta, f, up);
     }
     for (let k = 1; k < 5; k++) F.t([V[0][0], top(0), V[0][1]], [V[k][0], top(k), V[k][1]], [V[k + 1][0], top(k + 1), V[k + 1][1]], lip, mix(lip, 0xb5aac2, 0.4), lip);
     if (Math.hypot(x, z) > 2.5) hull.push(new THREE.CylinderGeometry(r, r, y + 1.2, 6, 1, true).translate(x, (y - 1.2) / 2, z));
   };
-  let i = 0;
-  for (let q = -5; q <= 5; q++) for (let p = -5; p <= 5; p++) {
-    const x = (p + (q % 2 ? 0.5 : 0)) * dx, z = q * dz, d = Math.hypot(x, z), j = H(p + 9, q + 40);
-    if (d < 1 || d > 6.9) continue;   // (the middle one is the vent)
-    i++;
-    const y = Math.max(core(Math.max(0, d - 1.0)) + 0.15, d < 2.8 ? 18.1 : 0) + (d < 4.7 ? 2.3 * j : d < 5.6 ? 0.3 + 1.6 * j : 0.8 + 4.6 * j * j);
-    hex(x, z, R * 1.01, y, i, d < 5 ? 16.5 : Math.max(-1, y - 9), d < 2.8 ? 16.5 : d < 4.7 ? 9 : -1.2);
-  }
-  for (let k = 0; k < 5; k++) { const a = k * 1.27 + 0.2, r = 7.2 + 0.7 * H(k, 1); hex(Math.sin(a) * r, Math.cos(a) * r, 0.95, 0.9 + 3.2 * H(k, 2), 80 + k, -1); }
+  for (const [x, z, r, y, i] of COLUMNS) { const d = Math.hypot(x, z); if (i < 80) hex(x, z, r, y, i, d < 5 ? 16.5 : Math.max(-1, y - 9), d < 2.8 ? 16.5 : d < 4.7 ? 9 : -1.2); else hex(x, z, r, y, i, -1); }
   const b = new GB();
   // a little green has found its way up it, as on the cliffs
   for (let k = 0; k < 7; k++) { const a = k * 2.4 + 0.5, r = 5.4 + 0.5 * H(k, 3), y = 2.5 + 11 * H(k, 5) * (k % 2 ? 1 : 0.4); for (const s of [-1, 0, 1]) { const e = a + s * 0.14, w = 0.42; F.t([Math.sin(a) * r, y, Math.cos(a) * r], [Math.sin(e - 0.05) * (r + 0.7), y - 0.5 + 0.25 * s * s, Math.cos(e - 0.05) * (r + 0.7)], [Math.sin(e + 0.05) * (r + 0.62), y - 0.5 + 0.25 * s * s + w, Math.cos(e + 0.05) * (r + 0.62)], 0x2f7f78, 0x3fa79a, 0x5cc0a8); } }
@@ -96,7 +126,7 @@ function chimney() {
 // ---------------------------------------------------------------- the Old Fan
 /** the six painted cards on its frame: [x, y] of a card's foot, its size (m), its turn (rad, + to the left) and how far before (+) or behind the frame.
  *  A card is square, its coral's foot at the middle of its lower edge, its crown 0.81 of its size above that */
-export const FAN_CARDS = [[0, 1.7, 13.2, 0.0, -0.22], [-1.5, 3.4, 9.6, 0.52, 0.16], [1.6, 3.3, 9.8, -0.54, 0.14], [-0.5, 6.4, 9.0, 0.16, 0.34], [0.9, 6.8, 9.2, -0.18, -0.42], [0.15, 1.5, 8.6, 0.03, 0.5]];
+export const FAN_CARDS = [[0, 1.8, 12.9, 0.0, -0.22], [-1.2, 3.8, 8.9, 0.4, 0.16], [1.2, 3.7, 9.1, -0.42, 0.14], [-0.5, 7.2, 9.5, 0.13, 0.34], [0.8, 7.8, 9.2, -0.15, -0.42], [0.15, 1.5, 8.6, 0.03, 0.5]];
 function oldFan() {
   const b = new GB(), col = (x, y, z, nx, ny, nz) => mix(mix(0xa8462f, 0xd9604a, clamp(y / 5, 0, 1)), mix(0xee7a64, 0xf6a08c, clamp((Math.hypot(x, y - 1) - 6) / 4, 0, 1)), clamp((Math.hypot(x, y) - 2.5) / 5, 0, 1) * 0.9 + 0.08 * nz);
   // the stalk: a fluted trunk on a foot of old coral rock
@@ -333,10 +363,9 @@ export function vaultDoor() {
   return b.build();
 }
 
-/** what stands in the way, at scale 1 (addProp's `collider`). The Tower's wall is laid a storey at a time by the recipe */
+/** what stands in the way, at scale 1 (addProp's `collider`). The Tower's wall is laid a storey at a time by the recipe, a chimney's columns by chimneySolid */
 export const SOLID = {
   duskwick_wick_mast: { r: 1.0, h: 14, eyeAdd: 0.1 },
-  duskwick_chimney: { r: 6.7, h: 18, eyeAdd: 0.3 },
   duskwick_old_fan: { r: 1.4, h: 3.2, eyeAdd: 0.15 },
   duskwick_stilt_house: { r: 3.1, h: 4.6, parts: [{ hx: 2.66, hz: 1.42 }, { hx: 1.42, hz: 2.66 }, ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, z]) => ({ x: x * 1.4, z: z * 1.4, r: 1.27 }))] },
   duskwick_long_house: { r: 7.2, h: 8, parts: [{ hx: 4.72, hz: 4.35, z: -2.3 }, { r: 4.74, z: LONG.round }] },

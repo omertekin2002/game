@@ -393,11 +393,12 @@ export class Game {
     const o = realmSave(REALMS[id] || null, W, this.realms.lastSpawn, this.player.pos);
     S.realm = o.realm;
     S.px = o.px; S.pz = o.pz;
+    if (o.py != null) S.py = o.py; else delete S.py;   // (S-084b: an optional field, as pitch is: only where there are decks)
     if (o.own) { S.facing = this.view.yaw; S.pitch = +this.view.pitch.toFixed(4); } else { S.facing = o.facing; S.pitch = 0; }
     const fa = this.fight && this.fight.phase !== 'won' ? this.fight.arena : null;
-    if (fa && fa.outside) { S.px = fa.outside.x; S.pz = fa.outside.z; }
+    if (fa && fa.outside) { S.px = fa.outside.x; S.pz = fa.outside.z; delete S.py; }
     const seat = this.travel && this.travel.seat;   // on a bench (S-080): Continue finds him standing in front of it
-    if (seat) { S.px = seat.front.x; S.pz = seat.front.z; S.facing = seat.front.facing; S.pitch = this.view.mode === 'tp' ? BENCH_TP_PITCH : 0; }
+    if (seat) { S.px = seat.front.x; S.pz = seat.front.z; delete S.py; S.facing = seat.front.facing; S.pitch = this.view.mode === 'tp' ? BENCH_TP_PITCH : 0; }
     return S;
   }
   save(quiet) {

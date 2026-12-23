@@ -671,6 +671,7 @@ home in this build (the hidden debug sandbox, M03, is entered and Continued in o
 sandbox save starts at the Tree): a save from any other realm (a newer build's) starts at the Tree for that session
 and keeps its realm and spot in the save. Do not revert v8 once released either.
 
-The first-person build adds two optional fields without a version bump (`normalize` keeps unknown fields): `pitch`,
+Three optional fields came without a version bump (`normalize` keeps unknown fields). The first-person build added two: `pitch`,
 the look angle, which `Game.startSession` restores clamped; and `controlsV`, the version of the controls card the
 player has seen. A save whose `controlsV` is older than `CONTROLS_V` (`js/game.js`) shows the controls card once more.
+The third is `py`, the height of Pip's feet, saved only in a land with decks (Duskwick, S-084b): Continue puts him back on the floor he was on, up on the Tower's stair or under a boardwalk.

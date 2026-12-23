@@ -2432,17 +2432,23 @@ CANON leaves these open; this file decides them. Each is a default a later step 
       find that belongs on the ledge or the stair carries its own height (`W.sites.towerLedge.y`, `towerF4.y`).
     - The door's anchor (121, −119) is 2.6 m before the wall, so the Tower has a porch: a stone arch under a slate hood that brings the door out to it. The window's middle is 19.2 m up, so that its sill is at the ledge's
       planks (18 m), and a step joins the ledge to it: the ledge of R40 alone would hang 1.5 m off the wall.
+    - The lamp room is 3.5 m from its floor to the cap; the cap's cone is a little lower for it, so the Tower still ends at 28 m.
     - The great lamp at 2.4× is 3.8 m tall; its cap stands inside the cone of the roof. The panes are dark glass one can see it through.
     - The bible's limestone, thatch and planks are laid a step deeper and warmer: under this sun, on something this big, they paled to white. The Old Fan's painting is laid with a coral tint for the same reason.
     - The Tower is 286 m from the jetty, where home's landmarks are already let go into the fog. On Duskwick the caps hold to 289 m, and the Tower's own cap is 0.24, not 0.45.
-    - The Chimneys' columns stand round the ground's own stacks and carry the gold bands of the land's cliffs. They are solid.
+    - The Chimneys' columns stand round the ground's own stacks and carry the gold bands of the land's cliffs. Their vents are at the heights above (18, 14 and 11 m); the ragged columns round them stand up to 2.9 m higher
+      (21, 16 and 13 m). They are solid column by column, with no corner between two columns to catch in, and the way between the first two to `keep-pebble` (−156, −15) is open.
     - The Vault door stands in the cliff behind the ledge, at (146, −132.9), looking north: the ledge's middle, (146, −140), is 7 m from any rock.
     - The Long House stands north to south with its round end to the north (31), so its great window is turned 35° east of the door, to the Tower.
     - "One every 8 m along every boardwalk" is a lantern on a bent pole at the rail, left and right by turns, with a cord from each to the next; where a plank goes off, the pole steps along by up to 2.5 m. One lantern hangs by
       every house's door, two by the Long House's. "One in three by a fixed hash" is one of each three neighbours, so no string is dark by chance.
     - `duskwick_card_lantern_string` is painted with all its lanterns lit, which the dim state may not show, and near it the paper moths are better: it is not used.
     - The jetty's lamp stands on the square beside the jetty's mouth, (−10.3, 97.5): at (−8, 98) it would stand in the middle of the way.
-    - The Tube and the Coral Cupboard have lids of rock in the land's own cliff painting. At their own height the lids are solid, so nobody walks into the rock from the terrace above and the
+    - The Tube and the Coral Cupboard have lids of rock in the land's own cliff painting. At their own height the lids are solid as far as they are drawn, so nobody walks into the rock from the terrace above and the
       third-person camera stays in the cave.
     - Twenty-two instanced types, as the list above has it, but with the Mouth Rocks' boulder, the Chimneys, the beacon and the jetty lamp in place of the bench, the lamp-stand, the log niche and the pillar, which come with
       the finds (S-086). All of them would be 26; the beacon and the jetty lamp stand but once, as the Tower does, and are then to be counted with the one-off landmarks: 24.
+    - The painted map shows the Tower, the Chimneys and the Fan, but no mast: only the Wick Mast has a landmark's badge on the map card. The painting was not made again for it.
+    - The stair's ropes hold a hop on the way down: to Pip's body they are 2 m high along the flights and on the landings, though drawn, and seen by the camera, at 0.92 m. The ledge, the sill and the walkway keep 0.92 m, for
+      Chest-7's glide.
+    - Save & Quit up on the stair or the ledge, or under a boardwalk, keeps the height of his feet (`py`, an optional save field; no new save version), so Continue finds him on that floor. An older save there puts him on the ground.

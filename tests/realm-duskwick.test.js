@@ -3,13 +3,14 @@
 // Vault Stair; what grows and lies on it (S-084a); its landmarks, houses, lantern strings and the Tower's outer stair (S-084b). Run with `bun test`.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import * as THREE from 'three';
+import sharp from 'sharp';
 import { PALETTES, REALMS, RECIPES, generateRealm } from '../js/realms/index.js';
 import { HOME_LAYERS, fogOf, hexOf } from '../js/realms/palettes.js';
 import { DECK_H, LAGOON, LagoonWorld, SCATTER, TOWN, ellipseDist, facingOf, sightlines } from '../js/realms/recipes/lagoon.js';
 import { CORAL_TINTS, DUSK, MODELS, RIM, SKINS, SOLID } from '../js/realms/props/duskwick.js';
 import { PROP_KIND, installLandModels, installPropModels, landCards, propModel } from '../js/props.js';
 import { distToSeg } from '../js/util.js';
-import { CHIMNEY, FAN_CARDS, LONG, MAST, MODELS as BIG, VAULT_DOOR, mothLantern, vaultDoor } from '../js/realms/props/duskwick-landmarks.js';
+import { CHIMNEY, COLUMNS, FAN_CARDS, LONG, MAST, MODELS as BIG, VAULT_DOOR, mothLantern, vaultDoor } from '../js/realms/props/duskwick-landmarks.js';
 import { TOWER, TOWER_POSTS, around, towerDecks, towerR } from '../js/realms/props/duskwick-tower.js';
 import { DIM, lampsOn, onCord, poleTip } from '../js/realms/lamp-strings.js';
 import { ONCE } from '../js/realms/recipes/lagoon.js';
@@ -17,7 +18,8 @@ import { HIGH_ROOM, LOW_ROOM } from '../js/world-collide.js';
 import { attachPost } from '../js/world-post.js';
 import { portalState } from '../js/portals.js';
 import { t as text } from '../js/text/index.js';
-import { deckStilts, deckTop, onDeck } from '../js/realms/decks.js';
+import { RAIL, deckStilts, deckTop, onDeck } from '../js/realms/decks.js';
+import { realmSave, savedRealm, standable } from '../js/realms/place.js';
 import { deckMeshes } from '../js/realms/decks-view.js';
 import { groundOcclusion } from '../js/ground-art.js';
 import { move as TM } from '../js/tune.js';
@@ -33,13 +35,14 @@ const region = (x, z) => W.regions[W.regionAt(x, z)].id;
 const ray = (deg, rho) => [Math.sin((deg * Math.PI) / 180) * rho, -Math.cos((deg * Math.PI) / 180) * rho];
 // js/phys.js and js/ambient.js load js/core.js, which needs a window (as tests/dungeon-realm.test.js does it)
 const NAMES = ['window', 'location'];
-let before = [], moveCircle, headroom, penetration, petalsFall;
+let before = [], moveCircle, headroom, penetration, petalsFall, rockRoofs;
 beforeAll(async () => {
   before = NAMES.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
   if (!globalThis.location) globalThis.location = { search: '' };
   if (!globalThis.window) globalThis.window = {};
   ({ moveCircle, headroom, penetration } = await import('../js/phys.js'));
   ({ petalsFall } = await import('../js/ambient.js'));
+  ({ rockRoofs } = await import('../js/realms/landmarks-view.js'));
 });
 afterAll(() => { for (const [n, d] of before) { if (d) Object.defineProperty(globalThis, n, d); else delete globalThis[n]; } });
 /** Pip's feet on the move, as js/player.js moves them (js/phys.js, the ground under him), from (x, z) at height y → { p, go(dx, dz, metres a second) → how far that step got } */
@@ -760,6 +763,23 @@ describe('the landmarks (S-084b)', () => {
   const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3, box = (g) => { g.computeBoundingBox(); return g.boundingBox; };
   const of = (t) => W.props.filter((p) => p.type === t), deck = (id) => W.bridges.find((b) => b.id === id), H = Object.fromEntries(Object.keys(BIG).map((k) => [k, propModel(k, 'duskwick')]));
 
+  /** the triangles of a geometry as an upright test: over (x, z) → the heights at which it is met, one a triangle */
+  const upright = (g) => {
+    const P = g.attributes.position, idx = g.index, n = (idx ? idx.count : P.count) / 3, T = [];
+    for (let i = 0; i < n; i++) { const [a, b, c] = [0, 1, 2].map((k) => { const q = idx ? idx.getX(i * 3 + k) : i * 3 + k; return [P.getX(q), P.getY(q), P.getZ(q)]; }), d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]); if (Math.abs(d) > 1e-9) T.push([a, b, c, d, Math.min(a[0], b[0], c[0]), Math.max(a[0], b[0], c[0]), Math.min(a[2], b[2], c[2]), Math.max(a[2], b[2], c[2])]); }
+    return (x, z) => { const out = []; for (const [a, b, c, d, x0, x1, z0, z1] of T) { if (x < x0 || x > x1 || z < z0 || z > z1) continue; const u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d, v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d; if (u > -1e-6 && v > -1e-6 && u + v < 1 + 1e-6) out.push(u * a[1] + v * b[1] + (1 - u - v) * c[1]); } return out; };
+  };
+  /** the middle of Pip at (x, z) and two rings round it, out to 0.3 m */
+  const body = (x, z) => [[0, 1], [0.15, 8], [0.3, 16]].flatMap(([r, n]) => Array.from({ length: n }, (_, i) => [x + Math.sin((i / n) * 2 * Math.PI) * r, z + Math.cos((i / n) * 2 * Math.PI) * r]));
+  /** Pip sent at (x, z) with the stick from `R` m off on bearing k of n → where he ends, or null (no ground to start on) */
+  const sent = (x, z, R, k, n, steps = 300) => {
+    const a = (k / n) * 2 * Math.PI, x0 = x + Math.sin(a) * R, z0 = z + Math.cos(a) * R, h = W.hAt(x0, z0);
+    if (h < 0 || !W.walkable(x0, z0) || penetration(W, x0, z0, 0.32, h, true, null, true) > 0) return null;
+    const f = feet(x0, z0);
+    for (let i = 0; i < steps; i++) f.go(x - f.p.x, z - f.p.z);
+    return f.p;
+  };
+
   test('the models: their sizes and triangle budgets, each with an ink line', () => {
     for (const [type, most] of [['duskwick_tower', 7000], ['duskwick_wick_mast', 1800], ['duskwick_chimney', 900], ['duskwick_old_fan', 2400], ['duskwick_stilt_house', 1600], ['duskwick_long_house', 3200]]) {
       expect([type, tris(H[type].geo) <= most, tris(H[type].ol) > 100, PROP_KIND[type]]).toEqual([type, true, true, 'big']);
@@ -777,6 +797,13 @@ describe('the landmarks (S-084b)', () => {
     expect(box(H.duskwick_wick_mast.geo).max.y).toBeCloseTo(16, 0);
     const C = box(H.duskwick_chimney.geo);
     expect(C.max.y).toBeGreaterThan(18); expect(C.max.y).toBeLessThan(21);
+    expect(TOWER.cap - TOWER.room).toBeCloseTo(3.5, 9);   // the lamp room, floor to cap
+    // a chimney's wall meets the gold band over it along the whole of the band's lower edge: no slot to look in through
+    const N = H.duskwick_chimney.geo.attributes, gold = new THREE.Color(0xc58d3c).toArray(), at = (i) => [N.position.getX(i), N.position.getY(i), N.position.getZ(i)].map((v) => v.toFixed(3)).join(), low = (i) => [N.color.getX(i), N.color.getY(i), N.color.getZ(i)].every((v, k) => Math.abs(v - gold[k]) < 1e-4);
+    const lines = new Set(), bands = [];
+    for (let i = 0; i < N.position.count; i += 3) { const g = [0, 1, 2].filter((k) => low(i + k)); if (g.length === 2) bands.push([at(i + g[0]), at(i + g[1])]); else for (let k = 0; k < 3; k++) lines.add([at(i + k), at(i + (k + 1) % 3)].sort().join(' ')); }
+    expect(bands.length).toBeGreaterThan(40);
+    expect(bands.filter((e) => !lines.has(e.sort().join(' ')))).toEqual([]);
     const S = box(H.duskwick_stilt_house.geo), L = box(H.duskwick_long_house.geo), M = box(mothLantern());
     expect(S.max.y).toBeCloseTo(6.5, 0); expect(S.max.x - S.min.x).toBeLessThan(7.4);
     expect(L.max.y).toBeGreaterThan(8.6); expect(L.max.y).toBeLessThan(9.7);
@@ -793,13 +820,30 @@ describe('the landmarks (S-084b)', () => {
     expect([...drawn].sort()).toEqual([...W.scatterTypes, ...ONCE].sort());
   });
 
+  test('the Old Fan is 15 m tall and 13 m wide, as painted', async () => {
+    const { data, info } = await sharp(new URL('../assets/realms/duskwick/duskwick_fan_card.webp', import.meta.url).pathname).ensureAlpha().raw().toBuffer({ resolveWithObject: true }), n = info.width, lo = [], hi = [];
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (data[(y * n + x) * 4 + 3] > 0.4 * 255) { lo[y] = Math.min(lo[y] ?? n, x); hi[y] = Math.max(hi[y] ?? 0, x + 1); }   // (what the alpha test keeps)
+    let left = 9, right = -9, crown = 0;
+    for (const [cx, cy, s, a] of FAN_CARDS) for (let y = 0; y < n; y++) if (hi[y]) for (const x of [lo[y], hi[y]]) {
+      const u = (x / n - 0.5) * s, v = (1 - y / n - 0.02) * s, px = cx + u * Math.cos(a) - v * Math.sin(a), py = cy + u * Math.sin(a) + v * Math.cos(a);
+      left = Math.min(left, px); right = Math.max(right, px); crown = Math.max(crown, py);
+    }
+    expect(Math.abs(crown - 15)).toBeLessThan(0.5); expect(Math.abs(right - left - 13)).toBeLessThan(0.5); expect(Math.abs(right + left)).toBeLessThan(0.5);
+  });
+
+  test('each has a badge on the map card but those the painted map shows', async () => {
+    expect(W.landmarks.filter((l) => !l.drawn).map((l) => l.region)).toEqual(['wickhaven']);
+    // the painting itself: where a landmark is drawn there is ink and colour; Wick Square is bare planks
+    const { data, info } = await sharp(new URL('../assets/realms/duskwick/map_duskwick.webp', import.meta.url).pathname).removeAlpha().raw().toBuffer({ resolveWithObject: true }), k = info.width / size;
+    const busy = (l) => { const v = []; for (let j = -9; j <= 9; j++) for (let i = -9; i <= 9; i++) { const o = (Math.round((l.z + half) * k) + j) * info.width + Math.round((l.x + half) * k) + i; v.push(data[o * 3] + data[o * 3 + 1] + data[o * 3 + 2]); } const m = v.reduce((a, b) => a + b) / v.length; return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length); };
+    for (const l of W.landmarks) expect([l.region, busy(l) > 45]).toEqual([l.region, l.drawn]);
+  });
+
   test('where they stand: the Tower on its headland, the mast on the square, the Fan on the top terrace, a house on every deck with its door to its plank', () => {
     expect(ONCE.map((t) => { const p = of(t)[0]; return [p.x, p.z, +p.y.toFixed(1)]; })).toEqual([[126, -124, 14], [-8, 86, 1.6], [136, 40, 12], [-34, 108, 1.6]]);
     expect(of('duskwick_old_fan')[0].rot).toBeCloseTo(facingOf(135), 9);   // broadside to the south-east
     expect(W.fan).toMatchObject({ x: 136, z: 40, rot: facingOf(135) });
     expect(FAN_CARDS).toHaveLength(6);
-    const crown = Math.max(...FAN_CARDS.map(([, y, s]) => y + 0.81 * s)), side = Math.max(...FAN_CARDS.map(([x, , s, a]) => Math.abs(x) + 0.49 * s * Math.cos(a) + 0.4 * s * Math.abs(Math.sin(a))));
-    expect(crown).toBeGreaterThan(13); expect(crown).toBeLessThan(16); expect(side * 2).toBeGreaterThan(12); expect(side * 2).toBeLessThan(16);   // 15 m tall, 13 wide
     const houses = of('duskwick_stilt_house');
     expect(houses.map((p) => [p.x, p.z])).toEqual(TOWN.houses.map((h) => [h[1], h[2]]));
     houses.forEach((p, i) => { const [, x, z, px, pz] = TOWN.houses[i], l = Math.hypot(px - x, pz - z); expect(p.y).toBe(DECK_H); expect((Math.sin(p.rot) * (px - x) + Math.cos(p.rot) * (pz - z)) / l).toBeCloseTo(1, 9); });
@@ -840,6 +884,43 @@ describe('the landmarks (S-084b)', () => {
     });
   });
 
+  test('the Chimneys are as solid as they are drawn: from every side he stops before the columns, and he gets round them and in between', () => {
+    const high = upright(H.duskwick_chimney.geo), over = (p, x, z) => { const c = Math.cos(p.rot), n = Math.sin(p.rot), dx = (x - p.x) / p.s, dz = (z - p.z) / p.s; return Math.max(-9, ...high(dx * c - dz * n, dx * n + dz * c)) * p.s * p.stretch; };
+    const all = of('duskwick_chimney');
+    for (const p of all) {
+      const inside = [];
+      let n = 0;
+      for (let k = 0; k < 48; k++) {
+        const q = sent(p.x, p.z, 12.5, k, 48);
+        if (!q || Math.hypot(q.x - p.x, q.z - p.z) > 10.5) continue;   // (no ground there, or the next stack in the way)
+        n++;
+        if (body(q.x, q.z).some(([x, z]) => over(p, x, z) > q.y + 0.35)) inside.push([k, +q.x.toFixed(1), +q.z.toFixed(1)]);
+      }
+      expect(n).toBeGreaterThan(20);
+      expect([p.x, inside]).toEqual([p.x, []]);
+      // wherever he can stand no column goes up through him, and nothing the land strews lies in one
+      const within = (x, z) => Math.hypot(x - p.x, z - p.z) < 10;
+      for (let x = Math.ceil(p.x - 10); x < p.x + 10; x += 0.5) for (let z = Math.ceil(p.z - 10); z < p.z + 10; z += 0.5) if (within(x, z) && reached(x, z) && penetration(W, x, z, 0.32, W.hAt(x, z), true, null, true) === 0 && over(p, x, z) > W.hAt(x, z) + 0.35) throw new Error(`rock through him at (${x}, ${z})`);
+      for (const q of [...W.props, ...W.deco]) if (q !== p && !q.removed && within(q.x, q.z)) expect([q.type, q.x, q.z, over(p, q.x, q.z) > W.hAt(q.x, q.z)]).toEqual([q.type, q.x, q.z, false]);
+      // right round it both ways with the stick held a little into the rock: he slides, and never catches in a corner
+      for (const s of [1, -1]) {
+        const k0 = [...Array(48).keys()].find((k) => { const a = (k / 48) * 2 * Math.PI, x = p.x + Math.sin(a) * 10 * p.s, z = p.z + Math.cos(a) * 10 * p.s; return W.walkable(x, z) && penetration(W, x, z, 0.32, W.hAt(x, z), true, null, true) <= 0; }), a0 = (k0 / 48) * 2 * Math.PI, f = feet(p.x + Math.sin(a0) * 10 * p.s, p.z + Math.cos(a0) * 10 * p.s);
+        let turned = 0, last = a0;
+        for (let i = 0; i < 4000 && Math.abs(turned) < 2 * Math.PI; i++) {
+          const b = last + s * (Math.PI / 2 + 0.35);
+          f.go(Math.sin(b), Math.cos(b));
+          const now = Math.atan2(f.p.x - p.x, f.p.z - p.z), d = Math.atan2(Math.sin(now - last), Math.cos(now - last));
+          turned += d; last += d;
+        }
+        expect([p.x, s, Math.abs(turned) >= 2 * Math.PI]).toEqual([p.x, s, true]);
+      }
+    }
+    // the keepsake's place between the first two (atlas-isles.md: keep-pebble) can be walked to from the land and from the shore
+    for (const [x, z] of [[-143, -12.5], [-168, -18]]) { const f = feet(x, z); for (let i = 0; i < 700 && Math.hypot(-156 - f.p.x, -15 - f.p.z) > 0.4; i++) f.go(-156 - f.p.x, -15 - f.p.z); expect([x, Math.hypot(-156 - f.p.x, -15 - f.p.z) < 0.5]).toEqual([x, true]); }
+    // the vents are as high as the atlas has them; the ragged tops round them stand higher (bible decision 35)
+    expect(all.map((p) => +(Math.max(...COLUMNS.map((c) => c[3] + CHIMNEY.lean * c[2])) * p.s * p.stretch).toFixed(0))).toEqual([21, 16, 13]);
+  });
+
   test('the outer stair: six flights of 3 m on two lines, F4\'s top at h 26, the window ledge at h 32, and one way up through all of it', () => {
     const F = [1, 2, 3, 4, 5, 6].map((k) => deck('towerF' + k)), L = [1, 2, 3, 4, 5].map((k) => deck('towerL' + k)), ledge = deck('towerLedge'), walk = deck('towerWalk'), sill = deck('towerSill');
     expect(F.map((b) => [b.ax, b.az, b.bx, b.bz, b.h0, b.h1, b.w])).toEqual([0, 1, 2, 3, 4, 5].map((k) => { const x = k % 2 ? 118.6 : 120, up = k % 2 === 0; return [x, up ? -120.5 : -127.5, x, up ? -127.5 : -120.5, 14 + 3 * k, 17 + 3 * k, 1.2]; }));
@@ -866,6 +947,30 @@ describe('the landmarks (S-084b)', () => {
     }
     expect(y).toBe(32);
     expect(towerDecks()).toHaveLength(F.length + L.length + 3);
+  });
+
+  test('the ropes: along a flight and at its foot too high to hop over on the way down, on the ledge as high as they are drawn, for the camera everywhere', () => {
+    for (const b of W.highDecks) {
+      const rope = W.colliders.filter((c) => c.kind === 'rail' && c.bridge === b), foot = b.h0 !== b.h1 || /^towerL\d/.test(b.id);
+      expect(rope.length).toBeGreaterThan(0);
+      for (const c of rope) { const top = Math.max(deckTop(b, c.x - Math.sin(c.rot) * c.hz, c.z - Math.cos(c.rot) * c.hz), deckTop(b, c.x + Math.sin(c.rot) * c.hz, c.z + Math.cos(c.rot) * c.hz)); expect([b.id, +(c.y1 - top).toFixed(1), +(c.camTop - top).toFixed(1)]).toEqual([b.id, foot ? RAIL.hop : 0.9, 0.9]); }
+    }
+    expect(RAIL.hop).toBeGreaterThan(0.85 + 0.9);   // a hop, and what the planks fall away under it at a sprint
+    for (const c of W.colliders) if (c.kind === 'rail' && c.bridge && !c.bridge.high) expect(c.y1).toBe(c.camTop);
+  });
+
+  test('Save & Quit and Continue: he is found on the floor he was on, up on the stair and under a boardwalk; an older save as before', () => {
+    const spots = [[120, -122, 14.7], [120, -124, 21.5], [120, -124, 27.5], [118.6, -124, 24.5], [119.3, -128.3, 17], [119.3, -119.7, 26], [119.5, -119.9, 32], [121.6, -119.6, 32], [122.7, -120.7, 32], [-8, 39, -0.25], [-8, 39, DECK_H], [118.6, -124, 14], [-64, 28, W.hAt(-64, 28)]];
+    for (const [x, z, y] of spots) {
+      const h = Math.max(-0.25, W.groundFor(x, z, y)), o = realmSave(R, W, 'jetty', { x, y: h, z });
+      const { at } = savedRealm({ facing: 1, pitch: 0, px: o.px, pz: o.pz, py: o.py, realm: o.realm }, REALMS);
+      expect([x, z, y, standable(W, at.x, at.z, at.y), Math.abs(W.groundFor(at.x, at.z, at.y, false) - h) < 0.06]).toEqual([x, z, y, true, true]);
+    }
+    const old = savedRealm({ px: 121.6, pz: -119.6, facing: 1, pitch: 0, realm: { id: 'duskwick', spawn: 'jetty' } }, REALMS).at;
+    expect(old).toEqual({ x: 121.6, z: -119.6, facing: 1, pitch: 0 });
+    expect(standable(W, old.x, old.z, old.y ?? null)).toBe(true);
+    for (const py of ['x', null, NaN, {}]) expect(savedRealm({ px: 1, pz: 2, py, realm: { id: 'duskwick', spawn: 'jetty' } }, REALMS).at.y).toBeUndefined();
+    expect(realmSave(REALMS.sandbox, generateRealm('sandbox'), 'centre', { x: 1, y: 2, z: 3 }).py).toBeUndefined();   // a land without decks saves what it did
   });
 
   test('high decks: only feet at their own height know them; the ground beneath is ground, and closed where there is no room for a head', () => {
@@ -964,6 +1069,33 @@ describe('the landmarks (S-084b)', () => {
     const again = w.bfs(w.buildWalk());
     let lost = 0; for (let i = 0; i < again.length; i++) if (W.reach[i] && !again[i] && w.walk[i]) lost++;
     expect(lost).toBe(0);
+  });
+
+  test('the lids are as solid as they are drawn: from every side he stops before the rock, and inside nothing shoves him', () => {
+    const lids = W.rockRoofs.map((r) => ({ r, met: upright(rockRoofs([r])) }));
+    for (const { r, met } of lids) {
+      const L = Math.hypot(r.bx - r.ax, r.bz - r.az), ux = (r.bx - r.ax) / L, uz = (r.bz - r.az) / L, half = Math.max(r.half, r.room || 0), on = (s, t) => [r.ax + ux * s + uz * t, r.az + uz * s - ux * t], rock = [];
+      let n = 0;
+      for (const [s, t] of [[L / 2, 0], [L, 0], [L * 0.4, half], [L, -half * 0.75]]) for (let k = 0; k < 24; k++) {
+        const [x, z] = on(s, t), q = sent(x, z, half + 6.5, k, 24, 220);
+        if (!q) continue;
+        n++;
+        for (const [bx, bz] of body(q.x, q.z)) { const Y = met(bx, bz); if (Y.length && Math.max(...Y) > q.y + 0.35 && Math.min(...Y) < q.y + 0.95) { rock.push([+q.x.toFixed(1), +q.y.toFixed(1), +q.z.toFixed(1)]); break; } }
+      }
+      expect(n).toBeGreaterThan(30);
+      expect([r.seed, rock]).toEqual([r.seed, []]);
+      // in by the mouth to the far end; standing or in a hop, no part of the lid pushes him anywhere
+      const f = feet(...on(-2.5, 0)), end = r.room ? L : L - 0.4;
+      for (let i = 0; i < 1500 && Math.hypot(on(end, 0)[0] - f.p.x, on(end, 0)[1] - f.p.z) > 0.4; i++) f.go(on(end, 0)[0] - f.p.x, on(end, 0)[1] - f.p.z);
+      expect([r.seed, Math.hypot(on(end, 0)[0] - f.p.x, on(end, 0)[1] - f.p.z) < 0.5]).toEqual([r.seed, true]);
+      const roofs = W.colliders.filter((c) => c.kind === 'roof');
+      for (let s = -1; s < L + half; s += 0.4) for (let t = -half - 2; t <= half + 2; t += 0.4) {
+        const [x, z] = on(s, t), h = W.hAt(x, z);
+        if (!met(x, z).length || h > r.under - 1 || !W.walkable(x, z) || penetration(W, x, z, 0.32, h, true, null, true) > 0) continue;
+        if (Math.min(...met(x, z)) < h + 2.05) continue;   // (at the lid's very edge it may)
+        for (const c of roofs) expect([+s.toFixed(1), +t.toFixed(1), shapeDist(c, x, z) < 0.32 && c.y0 < h + 1.85]).toEqual([+s.toFixed(1), +t.toFixed(1), false]);
+      }
+    }
   });
 
   test('its painted models take a code model\'s place by slot name (assets/manifest.js: prop_duskwick_tower …)', () => {

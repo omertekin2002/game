@@ -11,17 +11,19 @@ import { clamp, hash2, lerp, TAU } from '../../util.js';
 import { DUSK, limb, mix } from './duskwick.js';
 
 const D2R = Math.PI / 180;
-/** height; the wall's radius at the foot and where the taper would end; the lamp room's floor, its glass and the cap's foot (y); the compass bearing the
+/** height; the wall's radius at the foot and where the taper would end; the lamp room's floor, its glass and the cap's foot (y), 3.5 m over the floor; the compass bearing the
  *  door and the window look to. stair: the two lines its flights run on (x), their south and north ends (z), width, rise of a flight, how many,
  *  a landing's size, how far outside the planks the ropes run. ledge: the balcony under the window: its middle's distance from the axis, width, depth,
  *  height. sill: the step from it to the wall. porch: from the wall out to `r`, half width, height; door: where Pip knocks */
 export const TOWER = {
-  h: 28, r: [4.5, 3.0], room: 20.6, glass: [21.3, 23.9], cap: 23.9, dir: 225,
+  h: 28, r: [4.5, 3.0], room: 20.6, glass: [21.3, 24.1], cap: 24.1, dir: 225,
   window: { y: 19.2, r: 0.7 },
   stair: { x: [-6.0, -7.4], z: [3.5, -3.5], w: 1.2, rise: 3, n: 6, landing: [2.6, 1.6], rope: -0.05 },
   ledge: { r: 6.2, w: 3.0, d: 2.4, y: 18 }, sill: { r: [3.3, 5.05], w: 2.2 },
   porch: { r: 6.72, hw: 0.95, h: 2.75 }, door: [-5, 5],
 };
+/** how high the cap's cone is: with the ball and the Spiral on it the Tower ends at h */
+const CONE = TOWER.h - TOWER.cap - 0.75;
 /** the wall's radius at height y */
 export const towerR = (y) => lerp(TOWER.r[0], TOWER.r[1], y / TOWER.h);
 /** [x, z] at `r` m from the axis on compass bearing `deg` */
@@ -219,7 +221,7 @@ function lampRoom(b) {
   for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * TAU, [x, , z] = at(2.93, a, 0); b.box(0.13, T.glass[1] - T.glass[0], 0.13, 0, { x, z, y: (T.glass[0] + T.glass[1]) / 2, ry: a, colorFn: (px, y) => mix(DUSK.brassDark, DUSK.brass, clamp((y - 21.2) / 1.6, 0, 1)) }); }
   for (const y of [T.glass[0] + 0.03, 22.6, T.glass[1] - 0.04]) b.torus(2.93, 0.055, DUSK.brass, { y, rx: Math.PI / 2, rs: 3, ts: 20, outline: false });
   // the cap: eight courses of slates on a flared cone, a dark ceiling under them
-  const prof = [[0, 3.98], [0.1, 3.42], [0.22, 2.92], [0.36, 2.36], [0.51, 1.78], [0.67, 1.2], [0.83, 0.64], [1, 0.16]].map(([k, r]) => [r, T.cap + k * 3.35]), m = 20;
+  const prof = [[0, 3.98], [0.1, 3.42], [0.22, 2.92], [0.36, 2.36], [0.51, 1.78], [0.67, 1.2], [0.83, 0.64], [1, 0.16]].map(([k, r]) => [r, T.cap + k * CONE]), m = 20;
   for (let j = 0; j + 1 < prof.length; j++) for (let i = 0; i < m; i++) {
     const o = j % 2 ? 0.5 : 0, a = ((i + o) / m) * TAU, c = ((i + 1 + o) / m) * TAU, [r0, ya] = prof[j], [r1, yb] = prof[j + 1], t = SLATE[Math.floor(hash2(i, j, 31) * 4)], lip = j ? 0.05 : 0;
     F.q(ring(r0 + lip, a, ya - lip), ring(r0 + lip, c, ya - lip), ring(r1, c, yb), ring(r1, a, yb), mix(t, 0x2f2a3a, 0.2), mix(t, 0x857da0, 0.16));
@@ -227,8 +229,8 @@ function lampRoom(b) {
     else F.t(ring(r0, c, ya), ring(r0, a, ya), [0, ya + 0.25, 0], 0x3a3446);
   }
   F.into(b);
-  b.sphere(0.24, DUSK.brass, { y: T.cap + 3.42, ws: 8, hs: 6 });
-  b.tube(curl(0.24, 1.9, 17).map(([x, y]) => [x * 0.7071, T.cap + 3.6 + y, x * 0.7071]), 0.045, 0xd2ab5c, { tseg: 24, rs: 4 });   // the Spiral, broadside to the door's side
+  b.sphere(0.24, DUSK.brass, { y: T.cap + CONE + 0.07, ws: 8, hs: 6 });
+  b.tube(curl(0.24, 1.9, 17).map(([x, y]) => [x * 0.7071, T.cap + CONE + 0.25 + y, x * 0.7071]), 0.045, 0xd2ab5c, { tseg: 24, rs: 4 });   // the Spiral, broadside to the door's side
 }
 
 /** what grows on it: cushions of moss at its foot, two vines up the sunny side with coral blossoms */
@@ -257,8 +259,8 @@ function proxy() {
   b.cyl(4.02, 3.7, 0.5, STONE.warm, { y: 20.4, seg: 12 });
   b.cyl(3.0, 3.0, 0.7, STONE.mid, { y: 20.95, seg: 12, open: true });
   b.cyl(2.86, 2.86, T.glass[1] - T.glass[0], 0x6b6478, { y: (T.glass[0] + T.glass[1]) / 2, seg: 8, open: true });
-  b.cone(3.98, 0.8, SLATE[1], { y: T.cap + 0.4, seg: 12 }); b.cone(3.1, 2.75, SLATE[0], { y: T.cap + 1.9, seg: 12 });
-  b.sphere(0.32, DUSK.brass, { y: T.cap + 3.7, ws: 5, hs: 3, sy: 1.4 });
+  b.cone(3.98, 0.8, SLATE[1], { y: T.cap + 0.4, seg: 12 }); b.cone(3.1, 2.55, SLATE[0], { y: T.cap + 1.8, seg: 12 });
+  b.sphere(0.32, DUSK.brass, { y: T.cap + CONE + 0.35, ws: 5, hs: 3, sy: 1.4 });
   const yaw = -T.dir * D2R + Math.PI, [wx, wz] = around(towerR(T.window.y) + 0.02), [px, pz] = around(5.6);
   b.cyl(0.95, 0.95, 0.35, STONE.warm, { x: wx, y: T.window.y, z: wz, rx: Math.PI / 2, ry: yaw, order: 'YXZ', seg: 8, outline: false });
   b.cyl(0.66, 0.66, 0.42, 0x4a4458, { x: wx, y: T.window.y, z: wz, rx: Math.PI / 2, ry: yaw, order: 'YXZ', seg: 8, outline: false });
@@ -284,7 +286,7 @@ export function towerModel() {
   const P = porch(); b.merge(P, { ry: yaw });
   windowFrame(b); frame(b); lampRoom(b); growth(b);
   b.ol.push(new THREE.CylinderGeometry(4.02, 3.6, 0.9, 20).translate(0, 20.15, 0), new THREE.CylinderGeometry(3.0, 3.0, 0.7, 16).translate(0, 20.95, 0),
-    new THREE.LatheGeometry([[3.98, 0], [3.42, 0.33], [2.92, 0.74], [2.36, 1.2], [1.78, 1.7], [1.2, 2.24], [0.64, 2.78], [0.16, 3.35]].map(([r, y]) => new THREE.Vector2(r, TOWER.cap + y)), 20));
+    new THREE.LatheGeometry([[3.98, 0], [3.42, 0.1], [2.92, 0.22], [2.36, 0.36], [1.78, 0.51], [1.2, 0.67], [0.64, 0.83], [0.16, 1]].map(([r, k]) => new THREE.Vector2(r, TOWER.cap + k * CONE)), 20));
   const X = proxy();
   return { ...b.build(), lod: { geo: X.geo, hull: X.ol, band: [112, 124], ink: [1e9, 2e9] } };
 }

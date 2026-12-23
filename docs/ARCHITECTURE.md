@@ -674,7 +674,7 @@ The steps (`systems.md#realm-swap`):
 7. `buildWorldView` (or re-attach the resident's), `game.setWorld`, home's actors when in play, the WP7 warm-up on the
    new view only.
 8. Pip placed at the spawn on walkable ground (`walkableNear`, ≤ 6 m), facing it (Continue: his saved spot when it is
-   walkable and outside an arena); save again, now in the new realm.
+   walkable and outside an arena, on the floor he was on: `S.py`, §12); save again, now in the new realm.
 9. Fade in 0.35 s; the arrival card (home: its region card; another realm: its name); `EV.REALM { id, prev, spawn,
    how }` (`how`: `debug`, `boot`, `continue`, `portal`, `door`, `skyride`, `bench`).
 
@@ -807,6 +807,7 @@ that dress the land read the same coordinates.
   open end (`open`) must stand over ground too deep or too steep to walk: the edge is what stops him. A deck that lies over another, or over ground one walks on, takes `high: true` (S-084b): it goes into
   `W.highDecks` and only feet at its height know it (§9 `groundFor`); the ground under it must be walkable, and it is in no grid, so a test walks it
   (`tests/realm-duskwick.test.js`). `steps: true` draws treads, `rope: -0.05` hangs the ropes outside the planks of a narrow stair, `legs: false` leaves out the stilts.
+  Along a high flight and on the landing at its foot the rope is `RAIL.hop` (2 m) high to Pip's body, because the planks fall away under a hop on the way down; the picture and the camera (`camTop`) keep 0.92 m.
   The third-person camera stays over the flight Pip has just come down (`RigTP.gatherFlights`), and under the planks over his head.
 - **Its look and sound** (S-085): bundle `duskwick` (1.81 MB): eight ground tiles, six cards, the loading card, the map. Its slots are
   `.webp`, so its splat array is the RGBA8 one (§14.3: 28 MB on the GPU, 37 with mips; a quarter of that on phones). `W.air`: steam over the
@@ -835,7 +836,7 @@ that dress the land read the same coordinates.
     turn of rope is a band with a lid the post goes through, in the tone of the rails' ropes.
 - **Its landmarks** (S-084b). `towerStair()`, `landmarkProps()` and `strings()` run in `places()` before the scatter and draw from no stream. A landmark or house is a prop type
   like any other (`js/realms/props/duskwick-landmarks.js`, `duskwick-tower.js`; `MODELS` merged into `LANDS`), so Scenery culls, shadows and outlines it; its GLB slot is
-  `prop_<type>`. `W.landmarks` (one a region) feeds the fog caps, the compass and the minimap; `drawn: true` keeps their badges off the painted map, which shows them itself.
+  `prop_<type>`. `W.landmarks` (one a region) feeds the fog caps, the compass and the minimap; `drawn: true` keeps a badge off the painted map, which shows the Tower, the Chimneys and the Fan itself. The Wick Mast is not on it and has its badge.
   - **The Tower** at (126, -124): `TOWER` and `towerDecks()` give its numbers once, for the recipe (decks, colliders) and the model (posts and braces; the planks and ropes are
     `decks-view.js`'s, group `tower`). From 112-124 m on a proxy of 580 triangles with the stair as slabs. The outer stair is six flights on two lines, x 120.0 and
     118.6 (R40), over each other as high decks, then a walkway to the window ledge at h 32. `W.sites.towerF4` and `towerLedge` carry their own `y`. The wall is four `level` circles,
@@ -846,8 +847,12 @@ that dress the land read the same coordinates.
   - **Lanterns** (`js/realms/lamp-strings.js` pure, `W.lampStrings`): eight cords from the mast's hoop to the square's rail posts, a pole every 8 m along each walk, one by each door,
     the great one at the mast's top. One instanced mesh; sway and light are in its shader. Of each three neighbours one burns while `game.landDim`; when that ends the strings light down from the
     top over `LIGHT_DOWN` (4 s) by themselves (`mesh.userData.uLit`, 0-1). One more draw is the glow round each and before every lamplit window.
+  - **The Three Chimneys**: `COLUMNS` is the list of basalt columns the model draws; `chimneySolid` makes the collider from the same list, for the place where each stack stands: a circle a column that
+    stands more than a step out of the ground there, and round them a convex wall of boxes, so that he slides past instead of catching between two columns (a collider part may have a `rot` of its own). A bare
+    ring of 2.3 m round each keeps stones from standing so close that he wedges.
   - **Rock lids** (`W.rockRoofs`, `lid` in `js/realms/landmarks-view.js`): the Tube and the Cupboard are trenches in the heightfield; a lid in the land's own cliff painting makes a cave of each.
-    Its collider is `level`: the camera stays under it, and nobody walks into it from the terrace.
+    Its colliders are `level`: the camera stays under it, and nobody walks into it from the terrace. They follow the drawn rock, laps and all; the unit test sends him at each lid from every side and compares his
+    place with the mesh, so a lid whose `lap`, `rise` or `half` changes needs its parts in `roofs()` fitted again.
   - **States for later steps**: the great lamp is the kit's beacon `duskwick:beacon` (`game.kit.beacon(id).setLit`); the panes are `scenery.towerGlass` (light them through
     `material.userData.glowK`, day and night).
 - **To see it**: `?debug=1&realm=duskwick`, or `await G.debug.realm('duskwick', 'tower')`.
@@ -1797,7 +1802,9 @@ there: the session starts at the Tree and `RealmManager.afterSession` enters the
 saved spot when it is walkable (S-021, §9a.4). Any other id is a newer build's: Pip plays at home and `saveData` leaves the
 realm and its spot as they were (`Game.inSavedRealm` false). In a known realm `saveData` writes
 `realm: { id, spawn }` (the spawn Pip last arrived at; a dungeon or Hollow: its entrance, with that spot) and Pip's spot
-(`realmSave`, `js/realms/place.js`). Saves and New Game always use home's seed (`game.homeSeed`).
+(`realmSave`, `js/realms/place.js`). In a world with decks (`W.decks`, §9a.8) it also writes the optional `py`, the height of his feet: on the Tower's stair or under a
+boardwalk x and z do not say which floor he is on. Continue asks `standable(W, x, z, y)` and `player.place(x, z, facing, y)` with it; without it (home, other lands, an older
+save) both answer for the ground as before. Saves and New Game always use home's seed (`game.homeSeed`).
 Before `loadSave`, `Game.continueGame` copies the raw string of a save whose `v` is below `SAVE_VERSION` to
 `SAVE_BAK_KEY` (`starseed-isle-save-v2-bak`, `js/data.js`), overwriting an older backup; nothing reads it yet. Save
 fixtures for tests are in `tests/fixtures/saves/` (`v6-bloomed`, `v7-act1` (the v7 copy of `act1-2seed`), and the v8 Act I
@@ -2521,7 +2528,7 @@ back), count the pixels of steam, moths and glow by day and night, follow the th
 beacon and home, and read the map card's colours at known places. S-084a's look at every type that grows there in both cameras (its share of the
 frame's pixels, the colours of the shapes that are drawn, near and far, no shader compiled on the way) and walk into them: what stops Pip and lets him slide by, what he hops on to, a log from end to end,
 what the sword cuts, each hot pool by its way in, the paths through the grove and along the north coast; and a stand-in model in one of the land's GLB slots is what the scene draws. S-084b's climb the Tower's stair to the ledge and come down, in both cameras (no
-camera under the boards, no prompt through a floor, the ropes against a walk, a roll and hops), knock at its door, count the lanterns that burn and the light they give, look for
+camera under the boards, no prompt through a floor, the ropes against a walk, a roll and hops, and against a hop to the side on the way down at a run and a sprint), quit up there and Continue on the same floor, walk into the Chimneys and the Cupboard's lid from every side, knock at its door, count the lanterns that burn and the light they give, look for
 the mast and the Tower from the jetty, and stand under the rock lids in third person. `INPAGE_QUERY='noassets=all'` runs it all on the stand-ins.
 
 The `travel` suite (S-080, S-082a, S-082b, `js/debug/tests/travel.js`; its own CI entry) plays home's five benches, and the sandbox's with real inputs: sitting

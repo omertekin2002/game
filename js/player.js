@@ -89,8 +89,11 @@ export class Player {
     this.reach = level >= 2 ? CFG.reachShiny : CFG.reachWood;
     this.trail.setReach(this.reach, level >= 2);
   }
-  place(x, z, facing = Math.PI) {
-    this.pos.set(x, G.world.ground(x, z), z);
+  /** how high the floor is at (x, z): under feet at y where there are decks (S-084b), else the ground */
+  floorAt(x, z, y = null) { const W = G.world; return y != null && W.decks ? W.groundFor(x, z, y, false) : W.ground(x, z); }
+  /** Pip at (x, z), afresh. y: as warp's */
+  place(x, z, facing = Math.PI, y = null) {
+    this.pos.set(x, this.floorAt(x, z, y), z);
     this.prev.copy(this.pos);
     this.vel.set(0, 0);
     this.facing = this.prevFacing = facing;
@@ -107,7 +110,7 @@ export class Player {
   /** move Pip to a spot as a cut (stuck recovery, scripted placements): standing, still, nothing carried over. y: how high the floor there is,
    *  when it may be a deck over the ground (S-084b) */
   warp(x, z, y = null) {
-    this.pos.set(x, y !== null && G.world.decks ? G.world.groundFor(x, z, y, false) : G.world.ground(x, z), z);
+    this.pos.set(x, this.floorAt(x, z, y), z);
     this.prev.copy(this.pos);
     this.vel.set(0, 0);
     if (this.state === 'dash' || this.state === 'attack' || this.state === 'hurt') this.state = 'normal';

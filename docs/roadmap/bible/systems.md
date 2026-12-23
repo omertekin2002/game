@@ -367,7 +367,7 @@ player's progress. `js/save.js` imports nothing from `js/content/` or `js/realms
 
 | Field | Shape | `normalize` |
 |---|---|---|
-| `realm` | `{ id: 'home', spawn: null \| string }` | malformed id → `{id:'home', spawn:null}`; a well-formed id this build lacks is kept and Continue starts at the Tree; `px/pz/facing` belong to `realm.id` |
+| `realm` | `{ id: 'home', spawn: null \| string }` | malformed id → `{id:'home', spawn:null}`; a well-formed id this build lacks is kept and Continue starts at the Tree; `px/pz/facing` belong to `realm.id`, and so does the optional `py` (S-084b: the height of Pip's feet, only in a land with decks) |
 | `items` | `{ itemId: count }` | any `ID_RE` key; integer 1-999 (the stack cap is applied when read or given, never by deleting) |
 | `quests` | `{ questId: stepIndex \| 'done' }` | any `ID_RE` key; integer 0-63 or `'done'` |
 | `abilities` | `{ abilityId: true }` | any `ID_RE` key, `true` only |

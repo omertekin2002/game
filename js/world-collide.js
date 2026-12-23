@@ -24,7 +24,7 @@
 //                  (an overhead part blocks only a walker whose head reaches it); cam: camera / eye-only, never the body)
 //   COLLIDER_H     per-kind heights (mesh top, spring-arm top, sink, default eye radius), as the foundation baked them
 // A prop declares its own shape where it is made (WP9): W.addProp(type, x, z, { s, collider: { r | hx, hz, h, cam,
-// eye | eyeS | eyeAdd, sink, stand, shape, parts: [{ x, z, r | hx, hz, h, stand }] } }); a declared r / hx / parts replaces
+// eye | eyeS | eyeAdd, sink, stand, shape, parts: [{ x, z, r | hx, hz, rot, h, stand }] } }); a declared r / hx / parts replaces
 // FIT, the other fields override COLLIDER_H. A building may carry `collider: [parts]` the same way.
 import { len2, clamp, TAU, hashKey } from './util.js';
 import { move as TM, view as TV } from './tune.js';
@@ -290,7 +290,7 @@ function part(kind, src, bx, bz, rot, s, P, extra) {
   const cs = Math.cos(rot), sn = Math.sin(rot), lx = (P.x || 0) * s, lz = (P.z || 0) * s;
   const c = { x: bx + lx * cs + lz * sn, z: bz - lx * sn + lz * cs, kind, wp3: true, part: P, ps: s };
   if (src) c.prop = src;
-  if (P.hx != null) { c.shape = 'obb'; c.hx = P.hx * s; c.hz = (P.hz ?? P.hx) * s; c.rot = rot; c.r = Math.hypot(c.hx, c.hz); }
+  if (P.hx != null) { c.shape = 'obb'; c.hx = P.hx * s; c.hz = (P.hz ?? P.hx) * s; c.rot = rot + (P.rot || 0); c.r = Math.hypot(c.hx, c.hz); }
   else { c.shape = 'circle'; c.r = P.r * s; c.hx = c.hz = 0; c.rot = 0; }
   if (P.cam) c.body = false;
   if (P.y0 > 0) c.over = true;

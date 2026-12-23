@@ -4,14 +4,14 @@
 // number, so the steps that dress the land (S-084a on) read the same coordinates. Each stage that draws has its own stream,
 // new RNG(seed * 3 + c): 1 the outline and the Mouth Rocks, 3 the knoll, 5 the plateau, 7 the dunes, 9 the terraces and the tide pools.
 // What grows and lies on it (S-084a: dress(), SCATTER; the models: js/realms/props/duskwick.js) draws from new RNG(seed * 5 + 1). The landmarks, the
-// town's houses and its lantern strings (S-084b: landmarks(), lampStrings(); js/realms/props/duskwick-landmarks.js, duskwick-tower.js) draw from none.
+// town's houses and its lantern strings (S-084b: towerStair(), landmarkProps(), strings(); js/realms/props/duskwick-landmarks.js, duskwick-tower.js) draw from none.
 // Bearings are compass degrees (0 north, clockwise); d is the distance inland from the shore line, dL from the lagoon's edge.
 import { RealmWorld, RECIPES } from '../world-realm.js';
 import { RNG, clamp, lerp, smoothstep, sampleSpline, distToSeg, len2, TAU } from '../../util.js';
 import { addDeck, deckRails, layRails, standStilts } from '../decks.js';
 import { bareMask, onLine, scatterTable } from '../scatter-table.js';
 import { CORAL_TINTS, RIM, SOLID as KIT } from '../props/duskwick.js';
-import { CHIMNEY, HOUSE, LONG, MAST, SOLID as BIG } from '../props/duskwick-landmarks.js';
+import { CHIMNEY, HOUSE, LONG, MAST, SOLID as BIG, chimneySolid } from '../props/duskwick-landmarks.js';
 import { TOWER, TOWER_POSTS, around, towerDecks, towerR } from '../props/duskwick-tower.js';
 import { lampAt, lampsOn, poleTip, poleTop, polesAlong } from '../lamp-strings.js';
 import { TOWER_DOOR } from '../duskwick/tower.js';
@@ -584,7 +584,11 @@ export class LagoonWorld extends RealmWorld {
     solid('bollard', { x: bx, z: bz, r: T.bollard.r, y0: DECK_H, y1: DECK_H + 0.5 });
     this.moorings = T.mooring.poles.map(([x, z]) => ({ x, z, y: -1.5 }));
     // the basalt columns stand round the ground's own stacks, each as wide at its foot as that is and as high
-    L.chimneys.forEach((c, i) => { const s = (c.r + 2.1) / CHIMNEY.foot; put('duskwick_chimney', c.x, c.z, { y: 0, s, rot: i * 2.3, extra: { stretch: c.h / (CHIMNEY.h * s) } }); });
+    L.chimneys.forEach((c, i) => {
+      const s = (c.r + 2.1) / CHIMNEY.foot, rot = i * 2.3, stretch = c.h / (CHIMNEY.h * s);
+      const p = put('duskwick_chimney', c.x, c.z, { y: 0, s, rot, collider: chimneySolid(c.x, c.z, s, rot, stretch, (x, z) => this.hAt(x, z)), extra: { stretch } });
+      this.reserveCircle(c.x, c.z, p.r + 2.3);   // (no stone so close to it that he wedges between the two)
+    });
     const [fx, fz] = L.landmarks.coralsteps, frot = facingOf(135);
     put('duskwick_old_fan', fx, fz, { rot: frot });
     this.fan = { x: fx, y: this.ground(fx, fz), z: fz, rot: frot };
@@ -594,8 +598,8 @@ export class LagoonWorld extends RealmWorld {
     this.vaultDoor = { x: V.x, y: L.vault.foot[2], z: V.z, rot: facingOf(V.deg) };
     solid('tower', { x: V.x, z: V.z, shape: 'obb', hx: 2.1, hz: 0.34, rot: facingOf(V.deg), r: 2.13, y0: 0.8, y1: 4.8 });
     this.sites.vaultDoor = { x: V.x, z: V.z - 1.1 };
-    // what the compass shows and the fog never swallows: one for each region (all four are on the painted map already: no badge over them there)
-    const mark = (id, name, height, y, r, o = {}) => { const [x, z] = L.landmarks[id]; return { id: 'duskwick:' + id, name, region: id, x, z, y, height, r, drawn: true, ...o }; };
+    // what the compass shows and the fog never swallows: one for each region (`drawn`: the painted map shows it, so its badge stays off that; the mast is not on it, Wick Square is bare planks there)
+    const mark = (id, name, height, y, r, o = {}) => { const [x, z] = L.landmarks[id]; return { id: 'duskwick:' + id, name, region: id, x, z, y, height, r, drawn: id !== 'wickhaven', ...o }; };
     this.landmarks = [mark('towerhead', "The Lamplighters' Tower", TOWER.h, ty, 9, { fogCap: 0.24 }), mark('wickhaven', 'The Wick Mast', MAST.h, DECK_H, 15), mark('embersands', 'The Three Chimneys', 19, 0, 25), mark('coralsteps', 'The Old Fan', 15, 12, 9)];
   }
   /** the lids of rock over the Sizzle Sands Tube and the Coral Cupboard (js/realms/landmarks-view.js lays them). Seen only, but at their own height they are solid: to
@@ -606,6 +610,10 @@ export class LagoonWorld extends RealmWorld {
     solid('roof', { x: T.bx, z: T.bz, r: T.room + 1.6, y0: top - 0.9, y1: top + 1.4, level: true });
     const C = LAGOON.cupboard, at = this.sites.coralCupboard, ox = Math.sin(C.at * D2R), oz = -Math.cos(C.at * D2R), on = (t) => [at.x - ox * (t - 0.6), at.z - oz * (t - 0.6)], [ax, az] = on(-0.1), [bx, bz] = on(C.deep - 0.2), [mx, mz] = on(2.1);
     solid('roof', { x: mx, z: mz, shape: 'obb', hx: 3.4, hz: 3.0, rot: Math.atan2(ox, oz), r: 4.6, y0: 2.75, y1: 4.7, level: true });
+    // it laps on to the terrace: rounded inland, and out over the bank on the mouth's right side, where the ground falls away under it
+    const [ix, iz] = on(3.55), [sx, sz] = on(1.9), side = 0.5;
+    solid('roof', { x: ix - oz * 0.15, z: iz + ox * 0.15, r: 3.05, y0: 2.75, y1: 4.7, level: true });
+    solid('roof', { x: sx - oz * side, z: sz + ox * side, shape: 'obb', hx: 3.95, hz: 0.7, rot: Math.atan2(ox, oz), r: 4.05, y0: 2.7, y1: 4.7, level: true });
     return [
       { ax: T.x + ux * 0.4, az: T.z + uz * 0.4, bx: T.bx, bz: T.bz, half: T.lane / 2, room: T.room, lap: 2.7, top, rise: 1.3, under: top - 0.9, seed: 11 },
       { ax, az, bx, bz, half: C.w / 2, lap: 2.5, top: 3, rise: 1.3, under: 2.72, seed: 12 },

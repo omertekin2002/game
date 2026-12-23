@@ -13,8 +13,9 @@ import { clamp, distToSeg, len2 } from '../util.js';
 import { DECK_UNDER } from '../world-const.js';
 
 /** the rope rail: how far in from the deck's edge it runs, half its thickness, its box below and above the deck top, the sampling
- *  step along an edge (m), the shortest run worth a rail, and how large a step counts as walking on */
-export const RAIL = { in: 0.08, half: 0.11, below: 0.6, above: 0.92, step: 0.25, min: 0.6, level: 0.35 };
+ *  step along an edge (m), the shortest run worth a rail, and how large a step counts as walking on. hop: how high it is to Pip's body along a high
+ *  flight and on the landing at its foot: the planks fall away under a hop on the way down, so a rope of 0.92 m would not hold him there */
+export const RAIL = { in: 0.08, half: 0.11, below: 0.6, above: 0.92, hop: 2, step: 0.25, min: 0.6, level: 0.35 };
 
 /** a deck from (ax, az) to (bx, bz), w wide, its top at y0 … y1 → the bridge record.
  *  o: { id, group (the merged mesh it is drawn in), plank ('along' | 'across', which way the boards run), open: the sides that never get
@@ -56,7 +57,8 @@ export function layRails(W) {
     b.deck.rails = [];
     const near = D.filter((q) => q !== b && distBoxes(q, b) < 1);
     const goesOn = (x, z, y) => near.some((q) => onDeck(q, x, z) && Math.abs(deckTop(q, x, z) - y) < RAIL.level);
-    const inn = b.deck.rope, least = b.high ? 0.3 : RAIL.min;
+    const inn = b.deck.rope, least = b.high ? 0.3 : RAIL.min, flight = (q) => q.high && q.h0 !== q.h1;
+    b.deck.tall = !!b.high && (flight(b) || near.some((q) => flight(q) && Math.abs(Math.min(q.h0, q.h1) - b.h0) < 0.05));
     for (const S of deckSides(b)) {
       if (b.deck.open.includes(S.k)) continue;
       const L = len2(S.bx - S.ax, S.bz - S.az), n = Math.max(1, Math.round(L / RAIL.step)), ux = (S.bx - S.ax) / L, uz = (S.bz - S.az) / L;
@@ -109,15 +111,15 @@ export function standStilts(W) {
 }
 
 /** deck b's rails as collider boxes (World.railShapes' form: heights given, `fixed`), and its deck box for the one-way rule. `wade`: a head below this
- *  height passes under it (js/phys.js) */
+ *  height passes under it (js/phys.js). The camera has every rope at the height it is drawn at, his body the flights' ones higher (RAIL.hop) */
 export function deckRails(b) {
-  const out = [];
+  const out = [], up = b.deck.tall ? RAIL.hop : RAIL.above;
   for (const r of b.deck.rails) {
     const L = len2(r.bx - r.ax, r.bz - r.az), n = Math.max(1, Math.ceil(r.y0 === r.y1 ? L / 12 : L / 2)), rot = Math.atan2(r.bx - r.ax, r.bz - r.az);
     for (let i = 0; i < n; i++) {
-      const t0 = i / n, t1 = (i + 1) / n, tm = (t0 + t1) / 2, a = r.y0 + (r.y1 - r.y0) * t0, c = r.y0 + (r.y1 - r.y0) * t1, hz = (L * (t1 - t0)) / 2 + 0.03;
-      out.push({ x: r.ax + (r.bx - r.ax) * tm, z: r.az + (r.bz - r.az) * tm, r: Math.hypot(RAIL.half, hz), kind: 'rail', wp3: true, shape: 'obb', hx: RAIL.half, hz, rot,
-        bridge: b, fixed: true, y0: Math.min(a, c) - RAIL.below, y1: Math.max(a, c) + RAIL.above, ...(b.high ? { level: true } : { wade: Math.min(a, c) - DECK_UNDER }) });
+      const t0 = i / n, t1 = (i + 1) / n, tm = (t0 + t1) / 2, a = r.y0 + (r.y1 - r.y0) * t0, c = r.y0 + (r.y1 - r.y0) * t1, hz = (L * (t1 - t0)) / 2 + 0.03, R = Math.hypot(RAIL.half, hz);
+      out.push({ x: r.ax + (r.bx - r.ax) * tm, z: r.az + (r.bz - r.az) * tm, r: R, kind: 'rail', wp3: true, shape: 'obb', hx: RAIL.half, hz, rot,
+        bridge: b, fixed: true, y0: Math.min(a, c) - RAIL.below, y1: Math.max(a, c) + up, camTop: Math.max(a, c) + RAIL.above, rEye: R, stand: false, ...(b.high ? { level: true } : { wade: Math.min(a, c) - DECK_UNDER }) });
     }
   }
   b.deckBox = { x: (b.ax + b.bx) / 2, z: (b.az + b.bz) / 2, shape: 'obb', hx: b.w / 2, hz: b.len / 2, rot: Math.atan2(b.dx, b.dz), r: Math.hypot(b.w / 2, b.len / 2) };
