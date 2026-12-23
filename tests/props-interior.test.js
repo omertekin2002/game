@@ -93,6 +93,22 @@ describe('the pieces', () => {
     expect(torch.prop.empty).toBe(false);
     for (const k of ['arch', 'pillar', 'stairs', 'block', 'plate', 'wall_corner']) expect([k, K.pieceParts(k, P).wall.empty]).toEqual([k, false]);
   });
+  test('over a GLB in its slot the kit still draws what burns: the flames and a lit lantern\'s glass, where the code model has them (S-063)', async () => {
+    await import('../js/props-dungeon.js');
+    await import('../js/props-interior-home.js');
+    const P = K.kitColours(), box = (list) => { const b = list.map((g) => { g.computeBoundingBox(); return g.boundingBox; }); return ['min', 'max'].map((k) => +Math[k](...b.map((q) => q[k].y)).toFixed(1)); };
+    const burns = { torch: 'flame', 'lantern_wall:on': 'lamp', home_fireplace: 'fire' };
+    for (const [piece, k] of Object.entries(burns)) {
+      const over = K.parts();
+      K.overlayOf(piece)(over, P);
+      expect([piece, box(over[k].parts)]).toEqual([piece, box(K.pieceParts(piece, P)[k].parts)]);   // (as high up as the code model's own)
+    }
+    // and nothing else of the kit burns: a new flame or lamp needs its overlay
+    for (const piece of [...Object.keys(K.PIECES), ...Object.keys(burns), 'nook_sconce', 'root_lift', 'heartwood']) for (const k of ['flame', 'fire', 'lamp']) {
+      if (burns[piece] !== k) expect([piece, k, K.pieceParts(piece, P)[k].empty]).toEqual([piece, k, true]);
+    }
+    expect(K.overlayOf('crate')).toBeNull();
+  });
   test('the palette tints the pieces: another stone colour, other wall colours', () => {
     const a = K.kitColours({ stone: 0x7d7468, trim: 0x4f4840, accent: 0xffd36b }), b = K.kitColours({ stone: 0x5a7d68, trim: 0x2f4840, accent: 0x9fdcff });
     expect(a.body).not.toBe(b.body);

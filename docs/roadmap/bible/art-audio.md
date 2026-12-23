@@ -576,10 +576,13 @@ from there), the step that builds the code version and the batch that collects t
 | `prop_home_bough_blossom` | a blossom cluster (child mesh of the Tree) | 1.6 | [§8.1](#home) | S-009 | 01 |
 | `prop_home_thornvine` | thornvine bramble (purple) | 1.4 | `./atlas-home.md#placeThorns` | S-013 | 01 |
 | `prop_home_glowmoss` | glow-moss pad on Grumble's Crown | 0.2 | [§8.1](#home) | S-011 | 01 |
-| `tool_lantern` | Glowbud Lantern (held) | 0.35 | `./systems.md#items-tools` | S-057 | 02 |
-| `boss_rollo` | Sir Rollo, pill-bug | 2.4 | `./creatures.md#boss-rollo` | S-061 | 02 |
-| `enemy_dimling` | Dimling | 0.7 | `./creatures.md#enemy-dimling` | S-058 | 02 |
-| `prop_nook_*` | Pip's Nook furniture (bed, shelf, lamp, rug, Keepsake Hollow shelves) | per item | `./atlas-home.md#pips-nook` | S-056 | 02 |
+| `tool_lantern` | Glowbud Lantern (held) | 0.25 | `./systems.md#items-tools` | S-057 | 02 |
+| `boss_rollo` | Sir Rollo, pill-bug | 1.3 (his back) | `./creatures.md#boss-rollo` | S-061a | 02 |
+| `dimling` | Dimling | 0.6 | `./creatures.md#enemy-dimling` | S-058 | 02 |
+| `root_door` | the door to Pip's Nook in the Great Tree's roots | 2.6 | `./atlas-home.md#pips-nook` | S-056a | 02 |
+| `nook_*` (9) | Pip's Nook furniture (bed, cabinet, desk, hook, rail, hat stand, frame, sconce, keepsake shelf) | per item | `./atlas-home.md#pips-nook` | S-056a, S-056b | 02 |
+| `int_*` (41) | the interior kit of every dungeon (28 pieces) and what Under the Roots brought (13) | per piece | `./dungeons.md#kit`, `./dungeons.md#d1` | S-051 - S-062 | 02 |
+| `home_*` (7) | the cottages' furniture | per item | `./atlas-home.md#interiors` | S-054 | 02 |
 | `npc_nell` | Nell Pelliwick, pelican | 1.3 | `./cast.md#nell` | S-068 | 03 |
 | `npc_puddle` | Puddle, tiny frog | 0.35 | `./cast.md#home` | S-077 | 03 |
 | `kit_spiral_door` | spiral-carved Hollow door | 2.2 | [§9.2](#lamplighter-kit) | S-073 | 03 |
@@ -2393,3 +2396,7 @@ file without touching anything else.
     keeps 12 frames a second. The 2 to 4 s are from one drop to the next.
 37. **A painted portrait fills the dialogue box** (2026-12-23, S-062): keys `portrait_<castId>`, listed with the disc that stands in for them in
     `js/hud/portraits.js`. A boss def names its own in `portrait`; the three Catchers keep their sprites until theirs are painted.
+38. **How an owner GLB meets a piece's place** (2026-12-23, S-063, [briefs/batch-02.md](../briefs/batch-02.md)). `tools/normalize_glb.mjs` puts a model's feet at the
+    origin and its middle over it. That suits what stands on the floor in the middle of its tile, and nothing that hangs on a wall, turns about a hinge, joins
+    its neighbour or lies flat. For those the brief gives the box in the piece's own frame, the GLB is exported in metres without the normaliser, and
+    the waiting manifest slot has `height: 1`. Tried with all 61 slots filled by GLBs exported from the code models.

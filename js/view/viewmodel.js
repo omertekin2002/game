@@ -351,9 +351,9 @@ const vm = {
     if (item.isObject3D) {
       item.scale.multiplyScalar(s); item.position.y = y;
       item.traverse((o) => { o.frustumCulled = false; if (o.isMesh && o.material && o.material.side === THREE.BackSide) { o.material = this.ol; o.renderOrder = 1; } });
+      this.leftBox = new THREE.Box3().setFromObject(item);   // (in the fist's frame: before it hangs there)
       this.armL.bones[1].add(item);
       this.leftObj = item; item.visible = false;
-      this.leftBox = new THREE.Box3().setFromObject(item);
     } else {
       const put = (g) => g.clone().scale(s, s, s).translate(0, y, 0), geo = put(item.geo);
       this.armL.addItem({ geo, ol: put(item.ol) });

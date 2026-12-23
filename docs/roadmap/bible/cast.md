@@ -911,7 +911,8 @@ each gets a `talkAt` offset of 2.8 m toward the plaza centre.
 - **Portrait:** `portrait_rollo` (realm `under_roots`). *"A big round friendly pill-bug knight with slate-blue armour
   plates and cream bands, lots of tiny legs, two long antennae, a dented tin knight's helmet with a red plume, dizzy
   swirly eyes, a proud little smile."*
-- **ART BRIEF `boss_rollo` (owner GLB, batch 02):** silhouette: a segmented loaf with a plume; and a ball. 2.4 m long.
+- **ART BRIEF `boss_rollo` (owner GLB, batch 02):** the one to use is in [briefs/batch-02.md](../briefs/batch-02.md) (S-063): one GLB with six
+  named nodes, the ball among them, and no helmet. The older sketch: silhouette: a segmented loaf with a plume; and a ball. 2.4 m long.
   Matte chitin plates, tin helmet. Poses: walking and curled (two GLBs `boss_rollo` and `boss_rollo_ball`, or one with
   a `curl` morph). ≤ 10,000 tris. 3D: *"[3D preamble] a big round pill-bug knight with seven slate-blue armour plates
   and cream bands, fourteen little legs, two antennae, a dented tin helmet with a red plume, 2.4 m long."* Fallback:

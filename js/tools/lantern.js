@@ -15,6 +15,7 @@
 //    id, that line for everybody: a dry lantern); else o.light(),
 //    the Lantern raised, a flower of sparks at o.fx and lantern_pop.
 //  - G.debug.lantern(on) → its state; on true / false sets `raised` as a press would.
+import { BufferAttribute } from 'three';
 import { sfx } from '../core.js';
 import { ITEM_MODELS, registerTool } from '../tool-run.js';
 import { registerGateOpen } from '../gates-mod.js';
@@ -155,7 +156,7 @@ const mod = {
     if (bulb) bulb.traverse((o) => {
       if (!o.isMesh || !o.material.userData.glowK) return;
       const n = o.geometry.attributes.position.count;
-      if (!o.geometry.attributes.glow) o.geometry.setAttribute('glow', new o.geometry.attributes.position.constructor(new Float32Array(n).fill(1), 1));
+      if (!o.geometry.attributes.glow) o.geometry.setAttribute('glow', new BufferAttribute(new Float32Array(n).fill(1), 1));   // (a GLB's own attributes are interleaved)
       o.material.userData.gates.uGlowOn.value = 1;
       o.material.userData.glowK.value.x = LANTERN.glow[1];
       glow.push(o.material.userData.glowK.value);

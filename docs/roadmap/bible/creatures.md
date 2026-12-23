@@ -1183,10 +1183,10 @@ the boss door in the north-west, the door to the Heartwood in the east (R9 of st
 |---|---|---|---|---|---|---|
 | `roll` | curls up, rocks back, a gravel crunch; stripe from him to the far wall, locks 0.4 s before | stripe (width 2.4 + 0.64 + 0.3) | 0.8 | 8 m/s to the wall | wall bonk: uncurls dizzy **1.2 s** gold | 45 / 40 |
 | `pebbles` | rears up and stamps; dust falls from the ceiling | circles × 3 r 1.0 (5 in P2), never on Pip's spot in P1, one on Pip in P2 | 1.0 | fall 0.3 | 0.8 | 35 / 30 |
-| `sulk` | at 75 %, 50 % and 25 % HP: "Hmph. Not coming out." Curls into a ball, no attacks | - | - | until plated or 12 s | - | forced |
+| `sulk` | at 75 %, 50 % and 25 % HP: "No. Not coming out." Curls into a ball, no attacks | - | - | until plated or 12 s | - | forced |
 
 **The puzzle.** While sulking he is a **knockable ball**: each sword hit knocks him 3 m along Pip's swing direction
-(C chop 5 m), with a cream arrow drawn on the floor showing where the next hit sends him. Knocked into either
+(C chop 5 m), with a cream arrow drawn on the floor showing where the next hit sends him. Knocked into any
 pit-plate he drops in with a clunk, the plate clicks, roots tighten round him, and he pops out **dizzy for 3.0 s**
 (gold, all hits count, no shrug). If 12 s pass without a plate, he uncurls grumbling and the fight goes on (no
 penalty; the next sulk comes at the next threshold). A threshold crossed inside an opening waits for the opening's end
@@ -1201,8 +1201,8 @@ the root door to the bottom chamber opens (where Wenna explains the beacons, [st
 
 **After.** Rolls Digby's tunnels at Digby's request (a cutscene beat in [ss-01](./side-content.md#ss-01)); races in
 Clover's Dash ([act-dash](./side-content.md#act-dash)); naps in his hall. Talk: "Rolling is fine. Rolling for no
-reason was the problem." **Plushie** `plush_rollo` · "Sir Rollo plushie" · 100 · "Curls up when hugged. Uncurls for
-snacks." · got "A Sir Rollo plushie! Roll it gently~ Mrrow~". **Rematch** 55 HP (1.25 × 44), sulks at 75/50/25 % as
+reason was the problem." **Plushie** `under_roots:rollo` · "Sir Rollo plushie" · 100; its two lines are
+[side-content#plushies](./side-content.md#plushies)' (row 4). **Rematch** 55 HP (1.25 × 44), sulks at 75/50/25 % as
 before, 60 gems. **Dream:** [two Rollos](#dream-rollo).
 
 **ART BRIEF.** Silhouette: a long dome of overlapping armour bands with a small head and two feelers; curls into a
@@ -2010,10 +2010,12 @@ Owner GLB briefs from this file (32 species, 12 new bosses, `seal_deckhand`, `dr
 <a id="decisions"></a>
 ## Decisions made here
 
-1. **Boss ids** are `<land>.<name>`: `home.rollo`, `pinewhistle.mossmantle`, `archwater.gloop`,
-   `threemills.honksworth`, `duskwick.wickwork`, `rootdeep.lumbra`, `glassway.pelagia`, `kettle.fumarole`,
-   `saltglass.scarabelle`, `driftholm.mote`, `home.flurry`, `glassway.snore`, `crown.sneeze`, `o4.jamboree`; the three
-   Catchers keep `woods`, `shores`, `peaks`. systems.md's save plan should use these keys.
+1. **Boss ids** are systems.md's keys, `<arena realm>:<boss>` ([#ids](./systems.md#ids)), one string for the def, the save, the plushie and the
+   rematch: Sir Rollo is `under_roots:rollo` (R8 of steps/M05-M08.md, applied in S-063). The bosses not built yet stand here
+   under their older `<land>.<name>` spelling, `pinewhistle.mossmantle`, `archwater.gloop`, `threemills.honksworth`,
+   `duskwick.wickwork`, `rootdeep.lumbra`, `glassway.pelagia`, `kettle.fumarole`, `saltglass.scarabelle`, `driftholm.mote`,
+   `home.flurry`, `glassway.snore`, `crown.sneeze`, `o4.jamboree`; the reconciliations of their own milestones give each its key. The
+   three Catchers keep `woods`, `shores`, `peaks`.
 2. **Enemy HP** per species as listed (Dimling 2; Act II 3-5; Act III 4-7; Act IV 5-7 within CANON's 5-8). Swarms'
    bands apply to the whole group (voles 4 × 1, sprites 5 × 1).
 3. **Gem tiers** for drops: tier 1 in the Interlude and Act II lands, tier 2 in Act III lands and Moonmere, tier 3 in
@@ -2127,3 +2129,5 @@ Owner GLB briefs from this file (32 species, 12 new bosses, `seal_deckhand`, `dr
     A bought one is in the save and shows nowhere until the Nook's shelf (S-305).
 45. **A rematch counts from the last hit** (2026-12-23, S-061b), as a first win does ([decision 40](#decisions)): a save while the boss bursts holds the win and its gems, the Catchers'
     too, and they are paid once.
+46. **"Hmph" is Grumble Shroom's** (2026-12-23, S-063, the close-out's tone audit; charter.md#reserved-markers). Sir Rollo sulks "No. Not coming out." and goes on
+    with "Very well. Rolling on.": formal, as his voice in cast.md is. The step's text had "Hmph." in both.

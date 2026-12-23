@@ -467,8 +467,9 @@ and the shipped interaction (Peek, Knock) plays unchanged.
 
 Ids and realm ids follow [systems.md#portal-table](./systems.md#portal-table) and
 [#realm-registry](./systems.md#realm-registry) (reconciliation R10, applied in S-031; `js/content/portals.js` ships rows
-1-9 with these ids). The interior sections below still name their realms by the older `home_*` spelling: `home_nook`
-is `nook`, `home_cottage_1..5` are `cottage_dormy`, `cottage_nell`, `cottage_hazel`, `cottage_mochi` and
+1-9 with these ids). Pip's Nook is realm `nook`; its portals are `home:rootdoor` and `nook:stair`; its spawns are `nook_door` on
+home's side and `entry`, `stair` and `lift` inside (R13 of steps/M05-M08.md, applied in S-063). The other interior sections below
+still name their realms by the older `home_*` spelling: `home_cottage_1..5` are `cottage_dormy`, `cottage_nell`, `cottage_hazel`, `cottage_mochi` and
 `cottage_thistledown`, `home_grotto` is `puddles_grotto`, `home_lighthouse` is `lighthouse`, `home_miso_back` is
 `miso_back`, `home_storm_cave` is `storm_cave` and `home_bell_hollow` is `bell_hollow`.
 
@@ -598,7 +599,7 @@ a friendly giant tree, a brass knocker shaped like a two-leaf sprout, round glow
 storybook style" · 3D: "low-poly door grown into a tree root, round top, sprout knocker, 500 tris" · Fallback:
 `rbox` door + `tube` root arch + `cyl` window.
 
-**Layout** (`home_nook`, card "Pip's Nook" / "Home sweet roots"). Room n1 at `at: [0, 0]`, room n2 at `at: [9, 0]`,
+**Layout** (realm `nook`, card "Pip's Nook" / "Home sweet roots"). Room n1 at `at: [0, 0]`, room n2 at `at: [9, 0]`,
 linked n1 `D` (8, 3) ↔ n2 `D` (0, 3).
 
 ```
@@ -613,9 +614,11 @@ n1 Pip's room          n2 Keepsake Hollow
 ####X####
 ```
 
-- `X` (4, 7): back out through the root door to `nook_door`.
-- `^` (1, 6): the stair down to Under the Roots (`under_roots` · `entry`, needs `wennaAwake`); after ch7 it stays
-  open as the way back into the dungeon.
+- `@` (4, 6): spawn `entry`, where the root door (portal `home:rootdoor`) puts Pip.
+- `X` (4, 7): back out through the root door to home's spawn `nook_door`.
+- `^` (1, 6): the stair down to Under the Roots, portal `nook:stair` (`under_roots` · `entry`, needs `wennaAwake`); after ch7 it stays
+  open as the way back into the dungeon. Pip comes back up it on spawn `stair` (2, 6), and by the dungeon's root lift on spawn
+  `lift` (3, 5).
 - `u` (7, 6): the **Lookout stair** to the Nook Balcony (`nook_balcony` spawn); added in S-102, drawn as a little
   root door; before S-102 the tile is plain wall.
 - `w` (3, 0) and (5, 0): knot-hole windows showing `nook_window` (the Woods path, day and night cards).
@@ -1610,8 +1613,8 @@ CANON left these open; this file decides them. Writers of the other bible files 
     test needs them. The ways out are drawn as the root door's green inside, and the doorways, walls and ceiling have
     roots for ribs in place of the kit's keystones and beams.
 44. **The Hollow's shut door says why** (2026-12-22, S-056a). The spec gives it no text, and Pip can meet it from the day Wenna
-    wakes until he has the Lantern. `Look · Door` reads `home.nook.hollow`: "Shut tight, and so dark behind it. I'll come back when
-    I have a light." The prompt goes when `lanternGot` opens the door, so S-067 has nothing to add.
+    wakes until he has the Lantern. `Look · Door` reads `home.nook.hollow`: "Shut tight, and so dark behind it. You will want a light
+    first." (Until S-063 it said "I'll come back when I have a light", but Pip never speaks: charter.md#pip-voice.) The prompt goes when `lanternGot` opens the door, so S-067 has nothing to add.
 45. **The keepsake shelves as built** (2026-12-22, S-056b). The four niches stand in a low arch, two over two, so the shelf reads as a
     mound of root and all of them are near Pip's eyes (0.9 m and 1.2 m up). The plaque lights when Pip steps into the Hollow and
     stays lit until he leaves the Nook, so the 0.6 s fade is seen; its line can be read at once. A blank plaque has no prompt at

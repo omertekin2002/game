@@ -103,7 +103,8 @@ const OVERLAY = {
   'chest_small:chime': (o, P) => o.prop.ico(0.12, P.accent, { y: 0.86, glow: 0.6, outline: false }),                        // the Chime Stone's star
   'plate:hold': (o, P) => o.wall.quad(0.8, 0.8, P.key, { rx: -Math.PI / 2, y: 0.104, outline: false }),                     // the square inlay
   'switch:on': (o) => o.prop.octa(0.32, KIT.crystalOn, { y: 0.98, sy: 1.4, glow: 0.35 }),                                     // the crystal in gold
-  'lantern_wall:on': (o) => o.prop.ico(0.27, KIT.lit, { y: 1.97, z: 0.5, glow: 0.36, outline: false }),                           // the paper lit from inside
+  'lantern_wall:on': (o) => o.lamp.ico(0.27, KIT.lit, { y: 1.97, z: 0.5, glow: 0.36, outline: false }),                           // the paper lit from inside, seen from across the dark
+  torch: (o) => torchFlame(o),                                                                                                    // its fire (S-063)
   'block:root': (o) => blockBands(o),                                                                                             // two roots round it (S-062)
 };
 
@@ -112,6 +113,8 @@ const OVERLAY = {
 const ADDED = {};
 export const addPieces = (o) => Object.assign(ADDED, o);
 const pieceDef = (base) => PIECES[base] || ADDED[base];
+/** what is still drawn over a GLB in `piece`'s slot: (parts, P) → void, or null */
+export const overlayOf = (piece) => OVERLAY[piece] || (ADDED[piece] && ADDED[piece].overlay) || null;
 
 // ---------------------------------------------------------------- geometry
 /** a non-indexed geometry's triangles wound the other way (every attribute's 2nd and 3rd corner swapped) */
@@ -412,9 +415,10 @@ export function torchParts() {
   o.prop.box(0.24, 0.34, 0.05, KIT.iron, { y: 1.55, z: 0.025 });          // the wall plate
   o.prop.box(0.07, 0.07, 0.48, KIT.iron, { y: 1.55, z: 0.27 });           // the bracket
   o.prop.cyl(0.14, 0.05, 0.24, KIT.iron, { seg: 6, open: true, y: 1.72, z: 0.52 });   // the tulip cup
-  flameCard(o, 0, 2.12, 0.52, 0.4, 0.8);   // (a frame is 1 : 2; the flame stands on its bottom edge, in the cup)
+  torchFlame(o);
   return o;
 }
+function torchFlame(o) { flameCard(o, 0, 2.12, 0.52, 0.4, 0.8); }   // (a frame is 1 : 2; the flame stands on its bottom edge, in the cup)
 /** two crossed quads of the flame strip's first frame (the card material animates the frame) */
 function flameCard(o, x, y, z, w, h) {
   for (const ry of [Math.PI / 4, -Math.PI / 4]) {
@@ -935,7 +939,7 @@ export class InteriorKit {
       if (!this.models.includes(base)) this.models.push(base);
       for (const mat of glb.mats) this.glbMats.add(mat);
       for (const { geo, mat } of glb) this.mesh(piece, geo, mat, list, null);
-      const over = OVERLAY[piece] || (ADDED[piece] && ADDED[piece].overlay);
+      const over = overlayOf(piece);
       if (over) { const o = parts(); over(o, this.P); this.draw(piece, o, list, occ); }
       return;
     }

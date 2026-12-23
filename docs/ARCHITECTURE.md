@@ -1103,6 +1103,12 @@ data's id, `S.dungeons` ids in `DUNGEON_IDS`, both from `DUNGEON_DATA`. `recipes
   in play. Veins that breathe go on the `pulse` part (2.5 s, `PULSE_T`; the prop program). Budget **120 draw calls
   and 150 k triangles** in any view, asserted by the `realm` suite. A new piece: a `PIECES` row and a `<name>Parts`
   builder, its `GLYPH` entry, a commented `models` slot with its ART BRIEF.
+- **A GLB in a piece's slot** (`modelParts`; the briefs: `docs/roadmap/briefs/batch-02.md`) replaces the code model, instanced, with no ink hull and **no
+  glow**: `makeModel`'s material has none. What must shine or burn over it is drawn by the kit: an `OVERLAY` entry (or an added piece's
+  `overlay`, as the fireplace's fire), read by `overlayOf`: the flames, a lit lantern's glass, the switched-on crystal. The heartwood's veins have none yet. The slot's `height` is the piece's own for a GLB from
+  `tools/normalize_glb.mjs` (feet at the origin, its middle over it), and **1** for a piece that hangs, hinges, joins its neighbour or lies flat:
+  that GLB is exported in metres in the piece's frame. The kit reads no node of a GLB; `boss_rollo` (six nodes), `dimling` (`wick`) and
+  `tool_lantern` (`bulb`) do, so those never go through the normaliser, which joins all meshes.
 - **Dressings** (S-062, the data's `dress`): `wall_face` pieces lie a hair in front of a wall's own face (a round post is drawn in the set itself), and
   a plate among root walls keeps the kit's stone (`wallOf`); a set in `KIT_GLOW` shines
   where its painting is light (`toonMat` `glowLum`), one in `KIT_TINT` is tinted, because the warm lamps turn a brown painting

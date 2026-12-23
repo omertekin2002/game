@@ -431,7 +431,7 @@ Some names are earned. Before the beat that reveals one, every speaker and every
 | **Wenna** | "the Great Tree", "the Tree", "her" | Only the oldest characters say "Wenna": Elder Shellby, Granny Wick, Pelagia, Mote, Old Mother Brightwell, the Starkin (the Twinklings included), the three Catchers, Lumbra the Long, Tutor Scarabelle. Everyone else and every UI string (compass, journal headings, prompts) says "the Great Tree" for the whole game. The journal's Lore tab may use "Wenna" in a quoted line once the player has heard it |
 | **Mote** | "the Lamp Thief", "a cloaked light", "someone" | From the flag `moteNamed` (II.M) everyone may say it; the journal entry renames from "The Lamp Thief" to "Mote" at that flag |
 | **Starkin** | "the stars", "star folk" | After the beat that first explains them (`lore.md`, `story.md`) |
-| **Lamplighters** | "the old lamp-keepers", "we" (the humming stone) | From chapter 8 (Granny Wick) |
+| **Lamplighters** | "the old lamp-keepers", "we" (the humming stone) | From chapter 8 (Granny Wick). What they wrote themselves may be signed from the start ([spoiler class A](./lore.md#spoiler-ladder)): the sign by the Root Stair |
 | Shellby as the bottle-writer | "a young turtle", "someone very small" | Never stated in UI or by another character before chapter 22; only Shellby says it, in chapter 22 |
 | Pip's origin | nothing | Never told: no foundling story, parents or prophecy (CANON §15.9). Wenna's one line about Pip is in chapter 22 (`lore.md#pip`) |
 
@@ -913,6 +913,7 @@ Links whose anchor is cited by a step (INDEX Appendix B) are enforced from S-001
 | Name | Id | St. | Defined in |
 |---|---|---|---|
 | Under the Roots | d1 | C | [dungeons.md#d1](./dungeons.md#d1) |
+| the Root Stair, the Drip Hall, the Rolled Tunnel, the Echo Gallery, the Bud Chamber, the Dark Root Run, the Glow Pit, Sir Rollo's Rolling Hall, the Heartwood; the cellars' Wick Room and Oil Cellar; the Wick Wheel; the Root Lift | d1's rooms and works | C | [dungeons.md#d1](./dungeons.md#d1), [#d1-depth](./dungeons.md#d1-depth) |
 | Whistlehollow | d2 | C | [dungeons.md#d2](./dungeons.md#d2) |
 | The Undertow Grotto | d3 | C | [dungeons.md#d3](./dungeons.md#d3) |
 | The Granary Vaults | d4 | C | [dungeons.md#d4](./dungeons.md#d4) |
@@ -1442,3 +1443,6 @@ CANON leaves these open; this file decides them. Each is a default the owner may
     scenes kept in `systems.md#scenes`; content lint enforces it (A8).
 30. **Memory-line lint**: content lint checks that every villager has one `act-<n>` memory line for each shipped act
     (A10).
+31. **The Lamplighters before chapter 8** (2026-12-23, S-063). This file kept their name back until Granny Wick says it; lore.md's spoiler class A lets a found
+    text name them from the start. Both hold: what they signed themselves may bear the name, and no character, hint or UI string uses it before
+    chapter 8. So the sign by the Root Stair stays, and Ask the Tree says "the old lamp-keepers".

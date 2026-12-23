@@ -122,6 +122,19 @@ describe('the look', () => {
     for (let i = 0; i < gl.count; i++) if (gl.getX(i) > 0) expect(y.getY(i)).toBeGreaterThan(0.09);
     expect(lanternBuilt(2).geo).not.toBe(geo);
   });
+  test('a GLB in its slot: the node `bulb` glows, also when its vertices are interleaved, as a loaded GLB\'s are (S-063)', async () => {
+    const THREE = await import('three'), { Assets } = await import('../js/assets.js'), had = [Assets.gltf.tool_lantern, Assets.modelInfo.tool_lantern];
+    const buf = new THREE.InterleavedBuffer(new Float32Array([0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1]), 6), geo = new THREE.BufferGeometry(), scene = new THREE.Group();
+    geo.setAttribute('position', new THREE.InterleavedBufferAttribute(buf, 3, 0)); geo.setAttribute('normal', new THREE.InterleavedBufferAttribute(buf, 3, 3));
+    for (const name of ['twig', 'bulb']) { const m = new THREE.Mesh(geo.clone(), new THREE.MeshStandardMaterial()); m.name = name; scene.add(m); }
+    Assets.gltf.tool_lantern = { scene }; Assets.modelInfo.tool_lantern = { height: 0.25 };
+    try {
+      for (const fp of [false, true]) {
+        const m = L.default.model(fp), at = (n) => m.group.getObjectByName(n).geometry.attributes.glow;
+        expect([m.glow.length, at('bulb').getX(2), !!at('twig')]).toEqual([1, 1, false]);
+      }
+    } finally { [Assets.gltf.tool_lantern, Assets.modelInfo.tool_lantern] = had; }
+  });
   test('sandbox_dark: hidden, its prints frozen, every view on the floor; a lantern stands lit and unlit, a bud in each arch', () => {
     const W = generateRealm('sandbox_dark'), R = REALMS.sandbox_dark, lay = layoutDungeon(W), at = (id) => lay.filter((p) => p.id === id).map((p) => p.piece);
     expect(R).toMatchObject({ kind: 'dungeon', recipe: 'dungeon', data: 'sandbox_dark', parent: 'sandbox', hidden: true, debug: true, arrive: 'entry' });

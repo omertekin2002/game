@@ -121,7 +121,7 @@ export default {
 
   // ---- Pip's Nook (S-056a)
   'home.nook.bed': 'Not sleepy. Too much to do.',
-  'home.nook.hollow': 'Shut tight, and so dark behind it. I\'ll come back when I have a light.',   // the Keepsake Hollow's door, until lanternGot
+  'home.nook.hollow': 'Shut tight, and so dark behind it. You will want a light first.',   // the Keepsake Hollow's door, until lanternGot
   'home.nook.plaque.home': 'Something kept awake, something carried up, something written down, something planted. That is how a home is kept.',   // Starseed Isle's fifth line (S-056b)
 
   // ---- Under the Roots, the first dungeon (S-059)
@@ -143,8 +143,8 @@ export default {
   'home.handover.rollo.2': 'Forty years I\'ve rolled these tunnels flat. Nobody told me to stop, so I didn\'t.',
   'home.handover.rollo.3': 'You\'re telling me to stop? Oh, thank goodness. My knees. All fourteen of them.',
   'home.npc.rollo.after.1': 'Forty years of rolling, and all anybody had to say was \'stop\'. ...Nobody did, you know. Not once.',
-  'home.rollo.sulk': 'Hmph. Not coming out.',
-  'home.rollo.unsulk': 'Hmph. Rolling on.',
+  'home.rollo.sulk': 'No. Not coming out.',
+  'home.rollo.unsulk': 'Very well. Rolling on.',
   'home.rollo.hint.armour': 'His armour turns the sword aside. Wait until he lies dizzy, then {attack}!',
   'home.rollo.hint.roll': 'He rolls along the glowing stripe until he bonks a wall. Step aside, then {attack} while he is dizzy!',
   'home.rollo.hint.pebbles': 'Pebbles fall into the glowing circles: step out of them!',

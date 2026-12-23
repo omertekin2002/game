@@ -149,58 +149,59 @@ window.ASSET_MANIFEST = {
     // thornvine_ring: { src: 'assets/models/thornvine_ring.glb', height: 1.1 },
     // home_gem_pouch: { src: 'assets/models/home_gem_pouch.glb', height: 0.5 },
     // S-051 the interior kit (code-built in js/props-interior.js <piece>Parts until a GLB from the ART BRIEF in
-    // docs/roadmap/bible/dungeons.md#kit lands here; height = the piece's in-game height in m):
+    // docs/roadmap/bible/dungeons.md#kit lands here). The briefs of every slot from here on: docs/roadmap/briefs/batch-02.md. A height other than
+    // 1 is the piece's in-game height (a normalised GLB); height 1: the GLB is in metres in the piece's own frame, the box in its brief (S-063):
     // int_wall: { src: 'assets/models/int_wall.glb', height: 3.2 },
     // int_wall_corner: { src: 'assets/models/int_wall_corner.glb', height: 3.4 },
-    // int_arch: { src: 'assets/models/int_arch.glb', height: 3.2 },
+    // int_arch: { src: 'assets/models/int_arch.glb', height: 1 },
     // int_door_leaf: { src: 'assets/models/int_door_leaf.glb', height: 2.5 },
     // int_door_locked: { src: 'assets/models/int_door_locked.glb', height: 2.5 },
     // int_door_boss: { src: 'assets/models/int_door_boss.glb', height: 3.0 },
     // int_door_glowbud: { src: 'assets/models/int_door_glowbud.glb', height: 2.6 },
     // int_pillar: { src: 'assets/models/int_pillar.glb', height: 3.2 },
     // int_stairs: { src: 'assets/models/int_stairs.glb', height: 0.6 },
-    // int_torch: { src: 'assets/models/int_torch.glb', height: 2.3 },
-    // int_lantern_wall: { src: 'assets/models/int_lantern_wall.glb', height: 2.6 },
+    // int_torch: { src: 'assets/models/int_torch.glb', height: 1 },
+    // int_lantern_wall: { src: 'assets/models/int_lantern_wall.glb', height: 1 },
     // int_brazier: { src: 'assets/models/int_brazier.glb', height: 0.9 },
     // int_crate: { src: 'assets/models/int_crate.glb', height: 1.0 },
     // int_barrel: { src: 'assets/models/int_barrel.glb', height: 1.0 },
     // int_block: { src: 'assets/models/int_block.glb', height: 1.9 },
-    // int_plate: { src: 'assets/models/int_plate.glb', height: 0.1 },
-    // int_switch: { src: 'assets/models/int_switch.glb', height: 1.3 },
-    // int_key_small: { src: 'assets/models/int_key_small.glb', height: 0.16 },
-    // int_key_big: { src: 'assets/models/int_key_big.glb', height: 0.3 },
+    // int_plate: { src: 'assets/models/int_plate.glb', height: 1 },
+    // int_switch: { src: 'assets/models/int_switch.glb', height: 1.4 },
+    // int_key_small: { src: 'assets/models/int_key_small.glb', height: 1 },
+    // int_key_big: { src: 'assets/models/int_key_big.glb', height: 1 },
     // int_chest_small: { src: 'assets/models/int_chest_small.glb', height: 0.8 },
     // int_chest_big: { src: 'assets/models/int_chest_big.glb', height: 1.05 },
-    // int_cracked_floor: { src: 'assets/models/int_cracked_floor.glb', height: 0.02 },
-    // int_rubble: { src: 'assets/models/int_rubble.glb', height: 0.5 },
+    // int_cracked_floor: { src: 'assets/models/int_cracked_floor.glb', height: 1 },
+    // int_rubble: { src: 'assets/models/int_rubble.glb', height: 0.4 },
     // int_lever: { src: 'assets/models/int_lever.glb', height: 0.2 },   // the stone base (S-053: the arm is its own piece)
-    // int_lever_arm: { src: 'assets/models/int_lever_arm.glb', height: 0.9 },   // the wooden arm, its origin at the pivot
+    // int_lever_arm: { src: 'assets/models/int_lever_arm.glb', height: 1 },   // the wooden arm, its origin at the pivot
     // int_sign: { src: 'assets/models/int_sign.glb', height: 2.3 },
     // int_pedestal_root: { src: 'assets/models/int_pedestal_root.glb', height: 0.8 },
-    // int_stair_warp: { src: 'assets/models/int_stair_warp.glb', height: 0.1 },
+    // int_stair_warp: { src: 'assets/models/int_stair_warp.glb', height: 1 },
     // S-059 the roots along the edge of a raised floor that takes a hop (js/props-interior.js ledgeParts): its origin the middle of the edge
     // on the lower floor, +z toward that floor
-    // int_ledge: { src: 'assets/models/int_ledge.glb', height: 0.65 },
+    // int_ledge: { src: 'assets/models/int_ledge.glb', height: 1 },
     // S-060 the dungeons' own pieces (js/props-dungeon.js; int_heartwood's ART BRIEF: docs/roadmap/bible/dungeons.md#d1): a hidden bridge's
     // 2 m tile along its +z and the root ends on its banks, a boss's floor grate, the heartwood knot (front +z), the root lift (back at -z)
-    // int_bridge_root: { src: 'assets/models/int_bridge_root.glb', height: 0.28 },
-    // int_bridge_stub: { src: 'assets/models/int_bridge_stub.glb', height: 0.6 },
-    // int_pitplate: { src: 'assets/models/int_pitplate.glb', height: 0.06 },
+    // int_bridge_root: { src: 'assets/models/int_bridge_root.glb', height: 1 },
+    // int_bridge_stub: { src: 'assets/models/int_bridge_stub.glb', height: 1 },
+    // int_pitplate: { src: 'assets/models/int_pitplate.glb', height: 1 },
     // int_heartwood: { src: 'assets/models/int_heartwood.glb', height: 2.2 },
-    // int_root_lift: { src: 'assets/models/int_root_lift.glb', height: 3.2 },
-    // int_root_stair: { src: 'assets/models/int_root_stair.glb', height: 3.2 },
+    // int_root_lift: { src: 'assets/models/int_root_lift.glb', height: 1 },
+    // int_root_stair: { src: 'assets/models/int_root_stair.glb', height: 1 },
     // S-060b the annexes' shared pieces, and Under the Roots' flip prop (its ART BRIEF: docs/roadmap/steps/M05-M08.md S-060b): a hatch's root
     // lid (its origin the hinge at its back edge, +z over the well), the steps up, a metre of floor pipe; the wheel's post and pipes, and
     // its rim (its origin its hub: it turns)
-    // int_sealed_hatch: { src: 'assets/models/int_sealed_hatch.glb', height: 0.2 },
+    // int_sealed_hatch: { src: 'assets/models/int_sealed_hatch.glb', height: 1 },
     // int_stair_up: { src: 'assets/models/int_stair_up.glb', height: 3.2 },
-    // int_oil_pipe: { src: 'assets/models/int_oil_pipe.glb', height: 0.05 },
-    // int_wick_wheel: { src: 'assets/models/int_wick_wheel.glb', height: 1.2 },
+    // int_oil_pipe: { src: 'assets/models/int_oil_pipe.glb', height: 1 },
+    // int_wick_wheel: { src: 'assets/models/int_wick_wheel.glb', height: 1 },
     // int_wick_rim: { src: 'assets/models/int_wick_rim.glb', height: 1.0 },
     // S-062 hanging roots (code-built in js/props-interior.js root_curtainParts): its origin on the ceiling, 2.5 m down
-    // int_root_curtain: { src: 'assets/models/int_root_curtain.glb', height: 2.5 },
+    // int_root_curtain: { src: 'assets/models/int_root_curtain.glb', height: 1 },
     // S-058 the Dimling (code-built in js/models.js enemyDef until a GLB from the ART BRIEF in docs/roadmap/steps/M05-M08.md
-    // S-058 lands here; its node `wick`, with a material of its own, is what lights as it poofs, its node `tail` sways):
+    // S-058 lands here; its node `wick`, with a material of its own, is what lights as it poofs):
     // dimling: { src: 'assets/models/dimling.glb', height: 0.6 },
     // S-061a Sir Rollo (code-built in js/models.js rolloRig until a GLB from the ART BRIEF in docs/roadmap/steps/M05-M08.md S-061a
     // lands here; nodes `bands`, `head`, `feelerL`, `feelerR`, `plume`, `ball`; his ball, sit and feet are posed in js/boss/rollo.js):
@@ -211,24 +212,24 @@ window.ASSET_MANIFEST = {
     // the house furniture (S-054, js/props-interior-home.js, ART BRIEF cottage_kit): origin on the floor, front toward +z
     // (home_fireplace: its back at z = 0; the fire is the game's own card)
     // home_bed: { src: 'assets/models/home_bed.glb', height: 1.1 },
-    // home_table: { src: 'assets/models/home_table.glb', height: 0.62 },
+    // home_table: { src: 'assets/models/home_table.glb', height: 0.89 },
     // home_chair: { src: 'assets/models/home_chair.glb', height: 0.86 },
     // home_shelf: { src: 'assets/models/home_shelf.glb', height: 1.6 },
-    // home_rug: { src: 'assets/models/home_rug.glb', height: 0.03 },
-    // home_fireplace: { src: 'assets/models/home_fireplace.glb', height: 1.4 },
+    // home_rug: { src: 'assets/models/home_rug.glb', height: 1 },
+    // home_fireplace: { src: 'assets/models/home_fireplace.glb', height: 1 },
     // home_armchair: { src: 'assets/models/home_armchair.glb', height: 1.0 },
     // S-056a the root door (code-built in js/props.js rootDoorBuilt; ART BRIEF: atlas-home.md#pips-nook) and Pip's Nook's own
-    // pieces (js/props-interior-home.js, ART BRIEF nook_kit; the wall pieces' backs at z = 0, their heights as they hang):
-    // root_door: { src: 'assets/models/root_door.glb', height: 2.6 },
+    // pieces (js/props-interior-home.js, ART BRIEF nook_kit; the wall pieces' backs at z = 0):
+    // root_door: { src: 'assets/models/root_door.glb', height: 1 },
     // nook_bed: { src: 'assets/models/nook_bed.glb', height: 1.12 },
-    // nook_cabinet: { src: 'assets/models/nook_cabinet.glb', height: 2.4 },
+    // nook_cabinet: { src: 'assets/models/nook_cabinet.glb', height: 1 },
     // nook_desk: { src: 'assets/models/nook_desk.glb', height: 0.95 },
-    // nook_hook: { src: 'assets/models/nook_hook.glb', height: 1.85 },
-    // nook_rail: { src: 'assets/models/nook_rail.glb', height: 1.25 },
+    // nook_hook: { src: 'assets/models/nook_hook.glb', height: 1 },
+    // nook_rail: { src: 'assets/models/nook_rail.glb', height: 1 },
     // nook_hatstand: { src: 'assets/models/nook_hatstand.glb', height: 1.6 },
-    // nook_frame: { src: 'assets/models/nook_frame.glb', height: 1.9 },
-    // nook_sconce: { src: 'assets/models/nook_sconce.glb', height: 1.95 },
-    // nook_shelf: { src: 'assets/models/nook_shelf.glb', height: 1.72 },   // S-056b: its niches and plaque where SHELF has them
+    // nook_frame: { src: 'assets/models/nook_frame.glb', height: 1 },
+    // nook_sconce: { src: 'assets/models/nook_sconce.glb', height: 1 },
+    // nook_shelf: { src: 'assets/models/nook_shelf.glb', height: 1 },   // S-056b: its niches and plaque where SHELF has them
   },
   ui: {
     title: { src: 'assets/ui/title.jpg' },

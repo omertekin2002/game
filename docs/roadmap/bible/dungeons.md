@@ -254,7 +254,8 @@ chests and levers animate by transform only). Image prompt (for reference sheets
 "<style line> Turnaround reference sheet, front, side and three-quarter views, of a [prop description from the
 table], cosy fairy-tale dungeon furniture, plain cream background." 3D prompt: "Stylised low-poly game prop,
 [prop description], rounded chunky shapes, hand-painted texture, soft colours, cosy storybook style, game-ready,
-under [tris×4] triangles, origin at the base centre, metres scale [size]." Fallback: the code-built model above.
+under [tris×4] triangles, origin at the base centre, metres scale [size]." Fallback: the code-built model above. Piece by piece, with every
+field filled, the boxes measured and what a GLB still loses: [briefs/batch-02.md](../briefs/batch-02.md) (S-063).
 
 ---
 
@@ -554,7 +555,7 @@ r6 ↔ r2 makes a loop back to the entrance.
    the square plate. A key pops up beside it."
 3. "Four lanterns in the Glow Pit, and two of them are on little islands." / "Hop over the one-tile gaps to both
    islands and Kindle every lantern in the Glow Pit. A bridge grows across."
-4. "The old Lamplighters kept their oil somewhere below the Echo Gallery." / "In the Echo Gallery, hold up the Lantern by the
+4. "The old lamp-keepers stored their oil somewhere below the Echo Gallery." / "In the Echo Gallery, hold up the Lantern by the
    root hatch, go down, light both lanterns, poof the Dimlings and turn the Wick Wheel." (until the wheel is turned)
 5. "The Rolled Tunnel's dry lamp has oil now." / "Kindle both lanterns in the Drip Hall, then the one in the Rolled Tunnel that
    has oil now. Its hatch leads down to the Oil Cellar and the Root Key." (from the wheel to the Root Key)

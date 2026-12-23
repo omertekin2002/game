@@ -168,12 +168,12 @@ the vines close it.
   boss. The first clink says why: "His armour turns the sword aside. Wait until he lies dizzy". Rearing up, getting his breath back and dizzy, he feels every hit.
 - **Pebbles.** He rears up and stamps; dust trickles from the ceiling over three glowing circles near Pip, never on him, and a second
   later a pebble drops into each. Below half health there are five, and one is right on him.
-- **A puzzle opens him wider.** At 75, 50 and 25 % of his health he sulks: "Hmph. Not coming out." He is a ball with two eyes peeking
+- **A puzzle opens him wider.** At 75, 50 and 25 % of his health he sulks: "No. Not coming out." He is a ball with two eyes peeking
   out, does nothing, and the sword does not hurt him: it knocks him 3 m along the swing (the third swing's chop 5 m), off the walls
   too. An arrow on the floor shows where the next hit sends him, also through him; three round plates glow, and when the arrow
   ends in one it turns gold, he pulses gold with it and that plate's glow stands up. He never curls up beside a plate, nor straight after one: he makes
   a move of his own first and trundles off it, so that every sulk is a puzzle. The game says what to do in each sulk until he has been in a plate once. In a plate he drops with a clunk, roots close round him, and he pops out dizzy for 3 s in which every hit
-  counts. After 12 s without a plate he uncurls ("Hmph. Rolling on.") and nothing is lost. A sulk never cuts an opening short.
+  counts. After 12 s without a plate he uncurls ("Very well. Rolling on.") and nothing is lost. A sulk never cuts an opening short.
 - **He is thanked, not beaten.** He sits back, dizzy, and says his three lines; then the camera goes to the door to the Heartwood as it rolls up, for good,
   and Pip is left looking toward it. The win counts from the moment he starts to sit. He sits awake
   in his hall and talks until Pip leaves the dungeon; later he naps there, stretched out. A Pip who gets dizzy wakes at the dungeon's
@@ -508,8 +508,8 @@ resident's story. A hidden test cottage stands behind the debug sandbox's house 
 Great Tree's north side: `Enter · Pip's Nook`. Inside is Pip's own room, all root ribs and warm earth, with his bed ("Not
 sleepy. Too much to do."), a desk, an empty cabinet, hooks and frames waiting for what he will bring home, two knot-hole
 windows on the Woods path (one painting by day, one by night) and glowroot lights. A door leads on to the Keepsake Hollow,
-shut until he has the Lantern (`Look · Door`: "Shut tight, and so dark behind it. I'll come back when I have a light."), and
-a stair goes down to Under the Roots. Before Wenna wakes there is no door
+shut until he has the Lantern (`Look · Door`: "Shut tight, and so dark behind it. You will want a light first."), and
+a stair goes down to **Under the Roots**, the first dungeon (§11a). Before Wenna wakes there is no door
 and nothing to notice.
 
 **The Keepsake Hollow** (S-056b) has a shelf for each of the eleven lands, carved into the roots: four round niches over a brass
@@ -519,14 +519,65 @@ offers nothing. `Look · Plaque` counts: "Starseed Isle · 2 of 4". With all fou
 `Read · Plaque` shows the land's fifth line on letter paper; Starseed Isle's is "Something kept awake, something carried up,
 something written down, something planted. That is how a home is kept."
 
-**Under the Roots** (S-059, S-060, S-060b: the first dungeon's eleven rooms; built, not yet open to players; its boss is S-061a's). The stair in the Nook goes down to a
-warm root cellar. The Root Stair has a sign ("Lanterns by the Lamplighters. If one goes out, please light it again."). In the
+## 11a. Dungeons
+
+A dungeon is a small world of its own under an isle: rooms joined by doors, no sky, its own music, and in every room one thing to
+work out or see off. The first, **Under the Roots**, is built and waits for Wenna to wake (milestone M09); until then no player
+can get in. Ten more lie on the story's way and four off it, all still to come.
+
+**What is in one**
+
+- **Rooms and doors.** A door shows what it wants. A plain one opens by what Pip does in the room (a lantern lit, a plate held
+  down, the critters seen off), a locked one takes a **small key**, a closed flower bud takes light, and the big door with the
+  spiral lock takes the **Root Key**. A door opened by a key, by light or by a cleared room stays open for good; one a plate
+  holds falls shut again when the plate comes up. Where the reason is not in sight, a shut door answers `Look`.
+- **Things to work.** Crystals that ring when he swings at them, carved blocks he pushes by leaning on them, plates that sink
+  under Pip or only under a block (the square mark), wall-lanterns, root bridges that grow across a pit, stairs between floors.
+- **Chests.** A small one holds 40 gems, the **dungeon map** or the **Chime Stone**; a big one the dungeon's tool or
+  the Root Key. Until he finds the map, the map card and the minimap draw only the rooms he has been in, and with it all of them; the
+  Chime Stone adds the unopened chests as little stars, the Root Key as a gold dot and the boss's hall as a spiral.
+- **The tool.** About halfway a big chest holds something new, and the second half needs it, as does the short way back to the start. It is
+  Pip's to keep: Under the Roots gives him the Glowbud Lantern (§9.1).
+- **The wheel.** Once in each dungeon one wheel, pump or lever changes rooms he has already solved, and he walks back through them in
+  their new state. A line says so, and the change is shown as he comes in, not while he is away.
+- **The boss** waits behind the big door in a hall at least 30 m across; behind him are the heart of the place and the way home.
+
+**What Pip can count on**, in every dungeon:
+
+1. **In and out.** `Enter · <the dungeon's name>`; the name card shows on the first visit only. He may leave by the way he came whenever he
+   likes, and all he solved, opened and lit is as he left it, after Continue too (which puts him at the entrance). There is no
+   bench inside and no quick way out but the lift at the end.
+2. **Falling costs nothing.** A pit or deep water fades the screen for a moment and puts him back on the last firm floor, hearts untouched:
+   "Whoops! Pip climbed back out." There is no fall damage. A hop clears one tile (2 m) of pit, whatever he does before it: a
+   roll off the edge carries no further than a sprint. After a hop let go of too soon the game says to hold it.
+3. **Dizzy is not losing.** Out of hearts, "Pip woke up at the entrance.", hearts full, every door, key, block and lantern as it was. A boss is
+   back at full health, asleep, until Pip walks in again.
+4. **Enemies once a visit.** They come as he steps into their room, at most four about and two attacking, and never follow him out of
+   it. Glowing vines close the doors that wait for them. Seen off, they stay away until he has been out of the dungeon.
+5. **Dark is cosy.** Some rooms are dark: warm amber lamps, soft drips, never pitch black (he can always make out the room from its door),
+   no sudden noise and nothing that jumps out. What Pip lights stays lit and shows from right across the room. Once he has the Lantern
+   it lifts itself as he walks in.
+6. **Cause and effect are in sight.** What he works and what it does can be seen from one another, or a vein of gold light or a pipe along the
+   floor runs between them; every door, bridge, key and lantern has its own sound as it answers.
+7. **He cannot get stuck.** A solver proves for every dungeon that whatever he does first, every chest and the way out stay within reach,
+   on this visit and on the next. A block never leaves its room, and a lever there puts it back.
+8. **There is always a way on.** The compass, the minimap and the map card show the way out of the room he is in. **Ask the Tree** has a nudge and a
+   plain answer for each puzzle, and picks the one for the room Pip is in.
+9. **Nothing there is dead, cursed or haunted.** Critters poof, the boss is thanked, and Dimlings are only shy.
+
+**Under the Roots** in one paragraph (S-059 - S-062). A warm cellar of packed earth and roots beneath the Great Tree, planned as an hour's play: nine rooms
+on one floor and the Lamplighters' two cellars under them. It teaches one thing, light. The first five rooms are lit, and the big chest in
+the Bud Chamber gives Pip the **Glowbud Lantern**; from there the way leads through the dark, buds and hatches open to his light, shy Dimlings
+come to look at it, and the Wick Wheel in the cellar sends the oil round another way. With the Root Key he walks into the Rolling Hall
+of **Sir Rollo** (§8), who has rolled the tunnels flat for forty years because nobody told him to stop; Pip does. Behind his hall stand the glowing Heartwood
+and a root lift up to Pip's Nook. Three gem chests, the map, the Chime Stone, two small keys.
+
+*The way through.* The Root Stair has a sign ("Lanterns by the Lamplighters. If one goes out, please light it again."). In the
 Drip Hall two Dozy Bats sleep head down until Pip comes near, and a crystal stands on a raised root: hop up, swing, and two
 lanterns light and the bud door between them opens. In the Rolled Tunnel two Jelly Slimes come first; then the carved block goes
 south three times onto the square plate and a small key pops up. The key opens the Echo Gallery, where every sound comes back
 once: a crystal on each side of a one-tile trench lights the three lanterns of the last door. Behind it, in the Bud Chamber,
-the big chest holds the **Glowbud Lantern**. Falling in the trench costs nothing, and after a hop let go of too soon the game says to
-hold it.
+the big chest holds the **Glowbud Lantern**.
 
 Two root hatches lie in rooms he has solved, and the Lantern is what they wait for. The one in the Echo Gallery leans toward the light: held up
 beside it (or by Kindle), the Lantern opens it for good, and a stair goes down to the Lamplighters' cellars. In the dark Wick Room three
@@ -545,10 +596,8 @@ the fourth raises a bridge of root planks in a second. A lit lantern shows from 
 the far side are gems and the big door to Sir Rollo's Rolling Hall, with its three round grates. That door has two bars: the Root Key, and a
 stone one that only lifts while the carved block on the lit side stands on the square plate, three pushes north; a clunk tells him when it does. Past it stands the
 heartwood, a knot of roots in the shape of a heart, its amber veins glowing slowly in and out, and a root lift goes up to the Nook.
-A leap over a pit clears one tile, whatever Pip does first: a roll off the edge carries him no further than a sprint. Ask the Tree
-has a nudge and an answer for the crystal, the plate, the four lanterns, the hatch in the Echo Gallery, the Tunnel's lantern and the rest, and picks the one for the room Pip is in; a shut door says what it
-waits for. The compass always shows the way out of the room. The minimap and the map card show the rooms Pip has been in, all of them with the dungeon map.
-Its walls are packed brown earth threaded with roots (S-062; the Nook's are the same), and the Bud Chamber's and the Heartwood's have veins of
+
+*The look.* Its walls are packed brown earth threaded with roots (S-062; the Nook's are the same), and the Bud Chamber's and the Heartwood's have veins of
 soft gold light. Roots hang from the ceilings of four rooms and sway a little, in the Drip Hall the sleeping bats among them; somewhere in every room a
 drop falls now and then and leaves a small gold ring. A bud door is a round root door with a closed flower on it, in two halves that
 swing aside.
@@ -601,6 +650,10 @@ Settings are stored per device, separate from the save, and survive a new game.
 | HUD CPU per frame | ≤ 0.3 ms (95th percentile) | in-page test `wp6` | 0.2 ms with the journal open on each tab (`wp6-heavy`), no long tasks |
 | Viewmodel pass GPU | ≤ 0.3 ms at rest and swinging | in-page test `wp2-heavy` | not re-measured |
 | First-sight shader hitches | none: every shader is compiled before the title | in-page test `wp7-hitch` | not re-measured |
+
+A dungeon room or a house has budgets of its own: ≤ 120 draw calls and ≤ 150 k triangles in any view, no shadow pass, 120 m of far plane, and at
+most 150 ms to generate. Under the Roots draws at most 85 calls and 85 k triangles in its four fixed views, 89 and 88 k with Sir Rollo busy in his hall; the
+Nook at most 51 and 80 k (M08, both cameras).
 
 Checkpoint 1 was measured on hardware WebGL (`INPAGE_GPU=1`, Radeon RENOIR through ANGLE) with dynamic resolution
 off and no menu open. Every checkpoint's full numbers are in `docs/roadmap/progress.md`.

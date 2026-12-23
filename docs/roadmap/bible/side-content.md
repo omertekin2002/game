@@ -2260,8 +2260,8 @@ Plushies row (CANON §10.3): the three shipped guardian plushies (LOCKED: 80 gem
   to the **plushie shelves in Pip's Nook**; the shelf keeps three little cards, "On loan to Miso's counter ✿", where the
   guardians would sit.
 - Save: `S.plushies[<key>] = true`, keys namespaced `<realm>:<id>` for new ones; the three shipped keep `woods`,
-  `shores`, `peaks`. Boss keys follow [creatures.md](./creatures.md) boss ids; if creatures.md spells one differently,
-  creatures.md wins.
+  `shores`, `peaks`. A boss's plushie has the boss's own key, `<arena realm>:<boss>` ([systems.md#ids](./systems.md#ids) owns them). Row 4 has
+  its key since S-063; rows 5-16 still show older spellings, and where one differs systems.md wins.
 - Model: the character's own code-built model, uniformly scaled to fit a 0.32 m tall × 0.30 m wide box (the shipped
   `PLUSHIE_SIZE` fit), with a **felt** material (the toon material with the generated seamless felt texture
   `side_felt` multiplied in, specular off, outline kept). Fallback: the shipped toon blob in the character's main colour.
@@ -2275,7 +2275,7 @@ Plushies row (CANON §10.3): the three shipped guardian plushies (LOCKED: 80 gem
 | 1 | `woods` | Grumble Shroom | 80 | LOCKED | LOCKED | LOCKED |
 | 2 | `shores` | Captain Pinch | 80 | LOCKED | LOCKED | LOCKED |
 | 3 | `peaks` | Frostbun | 80 | LOCKED | LOCKED | LOCKED |
-| 4 | `roots:rollo` | Sir Rollo | 100 | `boss:rollo` | "Rolls off the shelf if you look away. Stitched by Miso." | "A Sir Rollo plushie! He's curled up. He'll uncurl when he trusts you~" |
+| 4 | `under_roots:rollo` | Sir Rollo | 100 | `boss:under_roots:rollo` | "Rolls off the shelf if you look away. Stitched by Miso." | "A Sir Rollo plushie! He's curled up. He'll uncurl when he trusts you~" |
 | 5 | `pinewhistle:mossmantle` | Mossmantle | 100 | `boss:mossmantle` | "Hangs from anything. Looks like it hums. It doesn't. It would, though." | "A Mossmantle plushie! Slow to arrive, quick to cuddle~" |
 | 6 | `archwater:gloop` | Old Gloop | 100 | `boss:gloop` | "Eight tiny socks, all different. Granny Mochi knitted them. She insisted." | "An Old Gloop plushie! Eight socks, no cold arms~" |
 | 7 | `threemills:honksworth` | Lady Honksworth | 100 | `boss:honksworth` | "Felt bonnet. Very loud expression." | "A Lady Honksworth plushie! Honk-tastic~" |
