@@ -11,7 +11,7 @@
 //          a chest's lid beat; dizzy in the sandbox wakes at the centre stone; a save in the sandbox Continues there.
 //          S-026: a forced portal (home:well → the sandbox) and the sandbox's walk-in way home, with its 1.0 s hold-off.
 //          Every swap's realms.last is logged in the result data.
-//          S-022, the gates every realm in REALMS passes (generated from REALMS: a new realm gets them with no new test
+//          S-022, the gates every realm in REALMS passes, but for a debug one whose recipe a shipped realm uses (generated from REALMS: a new realm gets them with no new test
 //          code): enter, leave, re-enter x2 with no leaks (not home), no module error after 60 frames in the realm, fog
 //          applied (far ≤ 300, ≤ 120 for the dungeon kinds), and the budgets at its views in both cameras (G.debug.perf.views:
 //          main ≤ 200 calls, total ≤ 300, ≤ 1.3 M tris; a dungeon or hollow ≤ 120 calls and ≤ 150 k tris; every row in
@@ -111,7 +111,11 @@ function lab(c) {
 const deltaE = (p, q) => Math.hypot(...lab(p).map((v, i) => v - lab(q)[i]));
 const hex = (c) => '#' + c.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')).join('');
 
-/** S-022: one gate set per realm in REALMS (home is the baseline; debug realms included), generated when the suite
+/** a debug realm built by a shipped realm's recipe has no gates of its own (Dec 2026): the shipped one's hold that recipe
+ *  to the same leaks, fog and budgets, and nobody but a test goes there (sandbox_dungeon, sandbox_dark, sandbox_cottage;
+ *  the dungeons suite still checks the first one's fog and budget) */
+const gated = (id) => !REALMS[id].debug || !Object.values(REALMS).some((R) => !R.debug && R.recipe === REALMS[id].recipe);
+/** S-022: one gate set per gated realm in REALMS (home is the baseline), generated when the suite
  *  registers, so a realm added to REALMS with its views gets its gates with no new test code */
 function gates(id) {
   const R = REALMS[id], out = [];
@@ -572,6 +576,6 @@ export default function register(suite, testFn) {
         Assets.unloadRealm('sandbox');
       }
     }],
-    ...Object.keys(REALMS).flatMap(gates),
+    ...Object.keys(REALMS).filter(gated).flatMap(gates),
   ], { desc: 'realm engine (S-019, S-020, S-021): terrain, water, scenery and the world-bound modules dispose and rebuild with no leaks; the realm swap; S-022: every realm\'s gates (leaks, spawns, module errors, fog, budgets at its views)', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
 }

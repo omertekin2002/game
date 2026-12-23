@@ -1640,8 +1640,8 @@ to the true ending, Completion 100 % on the final fixture).
 **The realm suite** (`js/debug/tests/realm.js`, CI job `realm`, S-022). For every non-home realm in `REALMS`: enter,
 leave, re-enter; `renderer.info.memory` back to baseline ± 2; Pip on walkable ground at every spawn and portal exit; no
 `modErrs`; the palette's fog colour applied; at each of `REALMS[id].views` in both cameras, main-pass draw calls ≤ 200,
-total ≤ 300, triangles ≤ 1.3 M (counts are deterministic in software WebGL; frame time is not gated in CI). Shard as
-`realm:k/n` when the job passes 15 min.
+total ≤ 300, triangles ≤ 1.3 M (counts are deterministic in software WebGL; frame time is not gated in CI). A debug
+realm whose recipe a shipped realm uses has no gates of its own. Shard as `realm:k/n` when the job is the slowest one.
 
 **Generation tests** (`bun test`, per realm in its shipping PR): prints equal the fixture; `W.genMs` logged; `W.unreachable`
 empty; every anchor reachable; the progression solver passes ([Abilities](#abilities)); for dungeons and Hollows the
