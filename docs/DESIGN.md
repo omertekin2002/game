@@ -350,11 +350,17 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
     wooden-sword swings poof it. It chimes and brightens for 0.65 s before it bumps, lit or not. As it poofs its wick
     lights gold and floats up: it was only looking for a light. It is made of the dark and afraid of it; nothing the
     player reads calls it a ghost. Its Bestiary page appears once Wenna is awake, or once Pip has seen one.
+- **Friends** (S-090): under the Bestiary's guardians, whoever Pip has met who is neither creature nor guardian, with a painted face,
+  a card and Hoot's note, and no count. The first is **the Lamp Thief** (no player meets him until Duskwick opens): after knocking on the
+  Lamplighters' Tower's locked door ("Something in there is ticking."), Pip climbs its outside stair, and at the top of the fourth flight a little
+  hooded light, two gold eyes in the dark of a patched cloak, leans over the ledge above to look at him. It starts, flickers and goes
+  straight up, and is gone. He is startled, never frightening, and nothing Pip does can hit him. A music box tinkles where he is.
 - **Lore**: The Myth (each of Elder Shellby's instalments once he has told it), Keepsakes (the four landmark keepsakes:
   a found one shows its lines word for word in the letter frame with its landmark; an unfound one only "Keepsake n ·
   ???") and Scenes (every scene seen, today the three handovers). **Watch again** replays a scene: the journal closes,
   the scene plays changing nothing in the save, and the journal reopens on its row. While the world behind the journal
-  is not calm (a fight, enemies near) the button is disabled with "Not right now. Somewhere quieter?".
+  is not calm (a fight, enemies near) the button is disabled with "Not right now. Somewhere quieter?"; a scene that belongs to a
+  place (the Lamp Thief's) can be watched again only in its land, and elsewhere the line says which.
 - **Ask the Tree**: every quest not done has the button in its detail. The first press drops a leaf card (a 0.8 s
   flutter, none with Motion comfort) with the nudge; the button then reads **Ask again**, and the second press adds the
   plain answer and drops the map marker on the step's target when it has one. It is free: nothing is counted or saved,
@@ -537,7 +543,7 @@ crystal and for the plate. The minimap and the map card show the rooms Pip has b
 | Swing assist, lock-on button, lock-on turns the camera, lock on to bosses by itself (Controls · Sword) | magnetism off / low / high / auto; press or hold; on / off; auto (pad and touch) / on / off |
 | Camera drifts behind Pip, Pip faces where you look (Controls · Third person) | with a pad or touch the camera eases behind Pip while he runs (never near enemies); Pip strafes instead of turning |
 | Music, effects, ambience; mute (Sound) | 0–100 % each |
-| Motion comfort (Comfort) | one switch for a calm camera: no head bob, no roll, no FOV pulses or speed lines, no dizzy wobble; shake × 0.25, dips smaller. The full-screen hurt and white flashes stay at or under 20 % opacity (the low-health tint is steady and stays), and nothing in the scene flickers faster than 3 times a second: Pip's invulnerability shimmer (hands in first person, rim in third), the enemies' and guardians' wind-up glow and a guardian's dying flicker hold a steady glow instead. On by default when the system asks for reduced motion; while the system asks, the HUD's part (no bobbing, the capped flashes) stays calm even with the switch off |
+| Motion comfort (Comfort) | one switch for a calm camera: no head bob, no roll, no FOV pulses or speed lines, no dizzy wobble; shake × 0.25, dips smaller. The full-screen hurt and white flashes stay at or under 20 % opacity (the low-health tint is steady and stays), and nothing in the scene flickers faster than 3 times a second: Pip's invulnerability shimmer (hands in first person, rim in third), the enemies' and guardians' wind-up glow and a guardian's dying flicker hold a steady glow instead; the Lamp Thief's flicker is one slow dip, and the look that follows him does not go nearer. On by default when the system asks for reduced motion; while the system asks, the HUD's part (no bobbing, the capped flashes) stays calm even with the switch off |
 | Head bob, camera shake, speed effects, camera roll (Comfort) | each 0–100 % (roll on / off) |
 | Look at whoever is talking; text speed (Comfort) | the view eases to the speaker in first person; slow / normal / fast typewriter |
 

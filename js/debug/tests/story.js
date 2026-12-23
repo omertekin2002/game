@@ -15,6 +15,7 @@
 //           the item-get once.
 //           The quests (S-036): the quest hooks (committed COLLECT and CHEST_OPEN, queued ITEM_GET rewards, emit: quest,
 //           pre-save starts and the map marker). The tracked errand's objective line is covered by quests.test.js.
+//           The Lamp Thief (S-090, duskwick-thief.js): the knock, the glimpse, the figure and his page, in the sandbox.
 // Later story steps add their tests here (systems.md#test-harness: journal, species and the rest get their own suites).
 import { NPCS, SAVE_KEY, SEEDS } from '../../data.js';
 import { addDialogue, entriesFor, removeDialogue } from '../../dialogue.js';
@@ -27,6 +28,7 @@ import { yawOf } from '../../util.js';
 import { EV } from '../../events.js';
 import { audit } from '../../hud/hud.js';
 import { registerTool, unregisterTool, TOOL_USE } from '../../tool-run.js';
+import { littleTower, stageThief, thiefTests } from './duskwick-thief.js';
 import { addQuests, removeQuests, start as startQuest } from '../../quests.js';
 
 let fresh = null;
@@ -508,5 +510,13 @@ export default function register(suite) {
       for (const n of [...SCENE_EVENT_NAMES, 'sfx.bossSit']) t.ok(typeof sceneEvent(n) === 'function', 'SCENE_EVENTS handles ' + n);
       t.ok(sceneEvent('fx.nope') === null && sceneEvent('nope') === null, 'an unknown name has none');
     }],
-  ], { desc: 'Story systems: the dialogue tables (S-032b, S-033b), the scene scripts (S-034), the items (S-035a), the tool action (S-035b), the quests (S-036)', prepare: { view: 'fp', pose: 'spawn', god: true } });
+    // S-090: the Lamp Thief, round a stand-in for the Tower in the sandbox (duskwick-thief.js: the land's own suite can run the same list)
+    ...thiefTests(async (t) => {
+      const back = stageThief('sandbox'), { game, D } = t, r = await D.realm('sandbox');
+      for (let i = 0; i < 20000 && (game.realms.busy || game.trans); i++) { if (game.trans && game.trans.phase !== 'hold') t.frames(1); else await t.wait(0); }
+      if (!t.ok(r && r.id === 'sandbox', 'into the sandbox', r)) { back(); return null; }
+      const P = littleTower(t);
+      return { ...P, off() { P.off(); back(); } };
+    }),
+  ], { desc: 'Story systems: the dialogue tables (S-032b, S-033b), the scene scripts (S-034), the items (S-035a), the tool action (S-035b), the quests (S-036), the Lamp Thief (S-090)', prepare: { view: 'fp', pose: 'spawn', god: true } });
 }

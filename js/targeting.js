@@ -307,7 +307,7 @@ export const TargetingMixin = {
     else if (t.kind === 'secret') { const s = secrets.get(o.id); t.verb = (s && s.verb) || 'Look'; t.name = (s && s.label) || 'Something'; }   // 'Look · Something glowing'
     else {
       t.verb = t.kind === 'pedestal' ? (progress.carried(this.S) > 0 ? 'Place' : 'Look') : VERB[t.kind] || 'Use';
-      t.name = NAME[t.kind] || o.name || t.kind;
+      t.name = (t.kind === 'door' && o.name) || NAME[t.kind] || o.name || t.kind;   // 'Knock · Tower Door' (S-090)
     }
     t.label = t.verb + ' · ' + t.name;
     t.key = '{interact}';

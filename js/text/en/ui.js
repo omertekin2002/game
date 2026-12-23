@@ -35,6 +35,7 @@ export default {
   'ui.lore.unfound': 'Keepsake {n} · ???',
   'ui.lore.replay': 'Watch again',
   'ui.lore.busy': 'Not right now. Somewhere quieter?',
+  'ui.lore.elsewhere': 'You can watch this one on {name}.',   // a scene staged there (S-066, S-090)
   'ui.lore.toldby': 'Elder Shellby told you',
   'ui.lore.inst.1': `The sky she came from`,   // in backticks: a plain quote after its last word trips the Pages build's module scan
   'ui.lore.inst.2': 'The Catchers',
@@ -48,6 +49,7 @@ export default {
   // the Bestiary tab (S-046, js/hud/journal-best.js)
   'ui.best.creatures': 'Creatures',
   'ui.best.guardians': 'Guardians',
+  'ui.best.friends': 'Friends',   // S-090
   'ui.best.count': '{n} of {total}',
   'ui.best.seen': 'Seen',
   'ui.best.poofed': 'Poofed × {n}',

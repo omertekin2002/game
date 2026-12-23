@@ -2,6 +2,8 @@
 // a naturalist's notebook of everything Pip has met, in Hoot's words (kind and often wrong) with Clover's crayon tip (the
 // real one). Read-only over the save: js/bestiary-mod.js records, js/bestiary.js holds the rules. Registered with the
 // journal frame (js/hud/journal.js registerTab); js/ui.js imports this module.
+//  Friends (S-090, art-audio.md decision 29): whoever Pip met who is neither (js/content/friends.js), under a heading of their own once there is
+//    one: a painted face in the row, the card, where, and Hoot's note. No counts, and none in the header's.
 //  List: the header counter "{n} of {total}" (entries poofed or calmed at least once), then Creatures and Guardians in
 //    entries() order. An unseen entry reads "???".
 //  Detail: the painted card (card_<id>, 256 px in a CSS frame: cream mat, 3 px #5a3e2b rounded border); unseen, the card
@@ -16,6 +18,7 @@ import { Assets } from '../assets.js';
 import { requestBundle } from '../pwa.js';
 import { BOSS_DEFS } from '../boss/rules.js';
 import { count, entries, seen, tally } from '../bestiary.js';
+import { friends } from '../content/friends.js';
 import { has, t } from '../text/index.js';
 import { esc } from './keys.js';
 import { REALM_TEXT, registerTab } from './journal.js';
@@ -27,6 +30,7 @@ const SECS = [['enemy', 'ui.best.creatures'], ['boss', 'ui.best.guardians']];
 const DRAWN = {
   dimling: '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 16c-4-3-4-7 1-10" fill="none" stroke="#8a86b0" stroke-width="5" stroke-linecap="round"/><path d="M50 14C72 14 86 30 84 50C82 70 62 76 54 94C52 97 48 97 46 94C38 76 18 70 16 50C14 30 28 14 50 14Z" fill="#b9b3d6"/><ellipse cx="50" cy="47" rx="23" ry="20" fill="#ece8ff"/><ellipse cx="41" cy="46" rx="3.4" ry="4.6" fill="#2a2440"/><ellipse cx="59" cy="46" rx="3.4" ry="4.6" fill="#2a2440"/></svg>',
   sizzle_beetle: '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="sw" cx="50" cy="50" r="48" fill="#f2b45a"/><path d="M30 72v10M50 74v10M70 72v10" stroke="#4a3a50" stroke-width="7" stroke-linecap="round"/><ellipse cx="50" cy="69" rx="30" ry="8" fill="#ff8f4a"/><path d="M14 68C14 42 30 26 50 26S86 42 86 68Z" fill="#2b2238"/><circle cx="41" cy="54" r="4.6" fill="#fff3d8"/><circle cx="59" cy="54" r="4.6" fill="#fff3d8"/></svg>',
+  thief: '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="#2a3358"/><circle cx="50" cy="54" r="34" fill="#ffcf7a" opacity="0.35"/><path d="M50 22C67 22 76 38 74 56C72 72 62 74 55 86C52 91 48 91 45 86C38 74 28 72 26 56C24 38 33 22 50 22Z" fill="#fff2c4"/></svg>',   // S-090
   coco_clonk: '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="sw" cx="50" cy="50" r="48" fill="#3fa79a"/><circle cx="20" cy="54" r="9" fill="#b07a4a"/><circle cx="80" cy="54" r="9" fill="#b07a4a"/><circle cx="50" cy="56" r="32" fill="#b07a4a"/><ellipse cx="50" cy="61" rx="23" ry="17" fill="#f3d7b0"/><path d="M18 45C20 26 34 17 50 17S80 26 82 45Z" fill="#6b4a2e"/><circle cx="42" cy="58" r="4" fill="#2a2440"/><circle cx="58" cy="58" r="4" fill="#2a2440"/></svg>',
 };
 
@@ -71,19 +75,25 @@ registerTab({
         html += `<div class="jrow jbest${known ? '' : ' dim'}" data-i="${i}" data-key="${esc(e.key)}" role="button"><span class="jrt"><span class="jtt">${esc(known ? e.name : t('ui.best.unknown'))}</span></span></div>`;
       }
     }
+    const F = friends(S);
+    if (F.length) html += `<div class="jsec">${esc(t('ui.best.friends'))}</div>`;
+    for (const f of F) {
+      const i = rows.push({ ...f, key: f.id, kind: 'friend', name: t(f.name), hoot: f.note, known: true }) - 1, u = Assets.url('ui', f.face);
+      html += `<div class="jrow jbest jfriend" data-i="${i}" data-key="${esc(f.id)}" role="button"><span class="jpor">${u ? `<img src="${esc(u)}" alt="" draggable="false" onerror="this.remove()">` : ''}</span><span class="jrt"><span class="jtt">${esc(t(f.name))}</span></span></div>`;
+    }
     el.innerHTML = html;
     askBundles(S, E);
     return rows;
   },
   select(r, el, S) {
-    const known = seen(S, r.key), n = count(S, r.key);
+    const known = r.known, n = count(S, r.key);
     if (!known) { el.innerHTML = `${cardHtml(r, false)}<h3 class="jdt">${esc(t('ui.best.unknown'))}</h3>`; return; }
     const chips = r.lands.map((l) => `<span class="jchip realm">${esc(REALM_TEXT(l))}</span>`).join('');
     const hoot = text(r.hoot), clover = n > 0 ? text(r.clover) : '';
-    const counts = [t('ui.best.seen')].concat(n > 0 ? [t(r.kind === 'boss' ? 'ui.best.calmed' : 'ui.best.poofed', { n })] : []);
+    const counts = r.kind === 'friend' ? [] : [t('ui.best.seen')].concat(n > 0 ? [t(r.kind === 'boss' ? 'ui.best.calmed' : 'ui.best.poofed', { n })] : []);
     el.innerHTML = `${cardHtml(r, true)}<h3 class="jdt">${esc(r.name)}</h3><div class="jchips jblands">${chips}</div>`
       + (hoot ? `<p class="jstep jhoot">${esc(hoot)}</p>` : '')
       + (clover ? `<p class="crayon jclover">${esc(clover)}</p>` : '')
-      + `<p class="jstat jbcounts">${counts.map(esc).join(' · ')}</p>`;
+      + (counts.length ? `<p class="jstat jbcounts">${counts.map(esc).join(' · ')}</p>` : '');
   },
 });

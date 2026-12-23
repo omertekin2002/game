@@ -580,20 +580,20 @@ not shipped). Granny Wick's tic and look: [cast.md#granny-wick](./cast.md#granny
 **The Tower door (step 2).** `[E] Knock · Tower Door`: "Locked. From the inside. Something in there is ticking." Toast
 nothing; the quest advances.
 
-**The glimpse (step 3).** Walk-in trigger at the stair's top landing (20 m up). Scene `ch8-thief` (14 s):
+**The glimpse (step 3).** Walk-in trigger at the top of the stair's fourth flight (h 26, the window ledge 6 m above: steps/M09-M12.md R15). Scene `ch8-thief` (14 s):
 
 ```js
 steps: [
   { emit: 'sfx.mote' },
-  { emit: 'spawn', actor: 'thief', model: 'mote', at: 'w:tower.gallery', state: 'cloaked' },
-  { shot: 'look', at: 'actor:thief', dur: 0.5 },
-  { wait: 0.8 },
-  { pose: 'thief', anim: 'startle' },
-  { emit: 'actor.path', actor: 'thief', to: 'xyz:+0,+60,+0', s: 2.5, go: true },   // straight up from the gallery
+  { emit: 'spawn', actor: 'thief', model: 'mote', at: 'w:site:towerLedge', state: 'cloaked', out: 1.6 },
+  { shot: 'look', at: 'actor:thief', dur: 0.8, fov: 34 },
+  { wait: 1.4 },
+  { pose: 'actor:thief', anim: 'startle' },
+  { emit: 'actor.path', actor: 'thief', to: 'xyz:+0,+60,+0', dur: 2.5, go: true },   // straight up from the ledge
   { shot: 'look', at: 'actor:thief', dur: 2.5 },
   { emit: 'sky.streak', from: 'actor:thief', to: 'sky:skyIsle', go: true },
   { emit: 'despawn', actor: 'thief' },
-  { say: 'card', t: 'cc.scene.thief.1', text: 'A little cloaked light, and then nothing. It went straight up.', wait: 2.5 },
+  { say: 'card', t: 'cc.scene.thief.1', text: 'A little cloaked light, and then nothing. It went straight up.', wait: 5 },
 ],
 after: ['set:thiefSeen', 'journal:thief']   // journal Bestiary/People entry "the Lamp Thief"
 ```
@@ -1729,3 +1729,8 @@ radial gradient in the listed colours.
 27. **Act IV attack lock:** Pip's attack input is disabled within 12 m of Mote throughout Act IV (Pip never hits Mote).
 28. **Before the true-ending threshold**, Shellby states the numbers plainly (8 letters, 50 acorns) and the journal
     shows both counts.
+31. **The glimpse as built** (2026-12-23, S-090; 29 and 30 are S-065's and S-066's). The ledge is right over the trigger, so a figure standing on it is hidden by
+    it: he hovers just past its edge and leans over to look down. The look goes nearer (34 degrees across) because he is 1 m tall and 6 m up; it
+    takes 0.8 s and rests 1.4 s (the step had 0.5 and 0.8), and the card stays 5 s (it had 2.5, of which 1.2 are its letters appearing): 9.7 s of the 14. The
+    step's `s: 2.5` is `dur: 2.5` here: S-066 made `s` metres a second, and at that he would still be under the Tower's cap. Afterwards the eyes come
+    down to the ledge. Enemies more than 8 m below or above Pip keep no scene waiting, or a beetle at the Tower's foot could hold this one back.

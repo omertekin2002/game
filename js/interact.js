@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { sfx } from './core.js';
 import { BOSSES, CFG, SEED_ORDER, SEEDS, ERRANDS, SECRETS, HANDOVER, CATCHER_TALK, progress, errands, secrets, reasonFor } from './data.js';
-import { test as condTest } from './cond.js';
+import { apply, test as condTest } from './cond.js';
 import { NPC } from './npcs.js';
 import { Boss } from './bosses.js';
 import { Pickup } from './entities.js';
@@ -206,7 +206,8 @@ export const InteractMixin = {
       case 'reason': { const r = reasonFor(o); if (r) { sfx('talk'); this.ui.say([r.text], {}); } break; }   // a Catcher's reason: no flag, no gems
       case 'sign': sfx('talk'); this.ui.say(o.lines, { name: 'Sign' }); break;
       case 'door':
-        sfx('door'); this.ui.say(o.lines, {});
+        // a door with a name of its own (S-090, js/realms/duskwick/tower.js): its line by text id, its effects once the line is read
+        sfx('door'); this.ui.say(o.say ? [text(o.say)] : o.lines, o.set ? { onDone: () => { apply(this.S, o.set); this.events.emit(EV.TALK_END, { npc: null }); this.save(true); } } : {});
         // S-054: a house door whose portal is offered: its line was heard, so from the next Use on it is the portal
         if (doorPortal(o, this.S, this.talkCtx())) { this.S.flags[doorSeen(o.n)] = true; this.save(true); }
         break;

@@ -1979,3 +1979,8 @@ CANON leaves these open; this file decides them. A later owner decision override
     nudge a coordinate by ≤ 2 m if a prop already sits there.
 31. **Act II glimpses of the Lamp Thief:** on each isle's first night after Pip arrives, a moving light sits high on the
     landmark and leaves when Pip comes within 40 m (no scene, no line), so the thief is felt between ch8 and II.M.
+33. **Mote's figure as built** (2026-12-23, S-090; number 32 is S-065's). At most 1,500 triangles are drawn in any form (1,296 cloaked, 1,370 open). Light is
+    drawn unlit in its own colours, its outline gold instead of ink; the cloak is cloth, so it is shaded, with a little light of its own
+    (0.3). The 0.3 m bob goes round the 0.2 m hover (0.05-0.35 m). The hooded face is at 0.15 as the eye sees it. `bright` turns his mouth into a smile, drops the
+    worried brows and wears the star for the brooch, as the painted portrait has it. Dimmer light turns redder, like an ember. With motion comfort the 9 Hz
+    flicker is one slow dip.

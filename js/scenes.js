@@ -3,6 +3,7 @@
 // (SceneMixin). The shipped scripts (js/content/scenes/<realm>.js) are registered at import: home's since S-034.
 //  Scene: { id, realm, title, start, when, cast, skippable, replay, steps, after, endFace, seen? }
 //    start: 'auto' | 'call' | 'talk:<npc>' | 'event:<EV name>' | 'enter:<anchor>' · when: a js/cond.js condition
+//    enter:w:<anchor> (S-090): Pip steps within `r` m of it (2 unless the scene says), on its floor; once, like an auto scene
 //    cast: { actor id: anchor } · steps: the seven step kinds (STEP_KINDS), each may carry go: true (non-blocking)
 //    after: effects applied when the scene ends (not in replay) · endFace: the anchor Pip faces at the end (default:
 //    the main speaker, the first cast entry) · seen: an optional condition that also counts the scene as seen (saves
@@ -19,6 +20,7 @@
 //  firstLineAt(def): where a scene cut short resumes (the shot right before its first line, else that line).
 import { test } from './cond.js';
 import home from './content/scenes/home.js';
+import duskwick from './content/scenes/duskwick.js';
 
 /** the seven step kinds (story.md#scene-format); a step is the one of these it carries */
 export const STEP_KINDS = ['shot', 'say', 'wait', 'flag', 'emit', 'fade', 'pose'];
@@ -29,11 +31,12 @@ export const FADES = ['out', 'white', 'in'];
 /** what starts a scene */
 export const START_RE = /^(auto|call|talk:[a-z0-9_]+|event:[A-Z][A-Z0-9_]*|enter:[A-Za-z0-9_.:-]+)$/;
 /** the anchors a step may name (story.md#scene-format "Anchors"), or a cast id. A boss anchor is its S.bosses key, a
- *  Catcher's bare id or a realm boss's `<realm>:<boss>` (S-045) */
-export const ANCHOR_RE = /^(pip|pip\.head|(npc|actor):[a-z0-9_-]+|boss:[a-z0-9_-]+(:[a-z0-9_.-]+)*|w:[A-Za-z0-9_.:-]+|sky:[A-Za-z0-9_]+|xyz:-?\d+(\.\d+)?,-?\d+(\.\d+)?,-?\d+(\.\d+)?)$/;
+ *  Catcher's bare id or a realm boss's `<realm>:<boss>` (S-045). w:site:<name> is a named spot of the land (W.sites, S-090);
+ *  xyz:+x,+y,+z, with a + before the first number, counts from the actor an actor.path moves */
+export const ANCHOR_RE = /^(pip|pip\.head|(npc|actor):[a-z0-9_-]+|boss:[a-z0-9_-]+(:[a-z0-9_.-]+)*|w:[A-Za-z0-9_.:-]+|sky:[A-Za-z0-9_]+|xyz:[+-]?\d+(\.\d+)?,[+-]?\d+(\.\d+)?,[+-]?\d+(\.\d+)?)$/;
 /** the events the runtime handles (js/cutscenes.js SCENE_EVENTS); any `sfx.<id>` is one too. The lint checks every
  *  emit against this list, and the in-page story suite checks the runtime handles each */
-export const SCENE_EVENT_NAMES = ['item', 'fx.dizzyStars', 'music', 'toast', 'spawn', 'despawn', 'face', 'quest', 'open'];
+export const SCENE_EVENT_NAMES = ['item', 'fx.dizzyStars', 'music', 'toast', 'spawn', 'despawn', 'face', 'quest', 'open', 'sky.streak', 'actor.path'];
 export const isSceneEvent = (name) => typeof name === 'string' && (SCENE_EVENT_NAMES.includes(name) || /^sfx\.[A-Za-z0-9_]+$/.test(name));
 /** events that change the save (the item-get, a quest step, a dungeon entity opened): replay drops them, as it drops
  *  every emit marked persist */
@@ -50,6 +53,7 @@ export const stepKind = (step) => (isObj(step) ? STEP_KINDS.find((k) => step[k] 
 const persists = (step) => stepKind(step) === 'emit' && (step.persist === true || PERSIST_EVENTS.includes(step.emit));
 
 const SCENES = new Map();
+let entered = null;
 
 /** register scenes (an array) → how many. A scene needs an id and a steps array; a duplicate id throws */
 export function addScenes(list) {
@@ -59,17 +63,22 @@ export function addScenes(list) {
     if (SCENES.has(s.id) || list.filter((x) => x.id === s.id).length > 1) throw new Error(`scenes: duplicate scene id ${s.id}`);
   }
   for (const s of list) SCENES.set(s.id, s);
+  entered = null;
   return list.length;
 }
 /** remove the scenes with these ids (in-page tests) → how many were removed */
 export function removeScenes(...ids) {
   let n = 0;
+  entered = null;
   for (const id of ids) if (SCENES.delete(id)) n++;
   return n;
 }
 export const getScene = (id) => SCENES.get(id) || null;
 export const allScenes = () => [...SCENES.values()];
+/** the scenes that start where Pip steps (enter:w:<anchor>): asked every step, so the list is kept */
+export const walkIns = () => entered || (entered = allScenes().filter((s) => /^enter:w:/.test(s.start)));
 addScenes(home);
+addScenes(duskwick);
 
 /** the effect strings of a flag step on save S: { flag: 'name' } → ['set:name']; { flag: { name: value } } →
  *  ['set:name=value'] (true → 'set:name'); the value 'next' is 1 + the number of keys already in S.flags with the
@@ -100,6 +109,9 @@ export function sceneSeen(def, S) {
 }
 /** can scene `def` be replayed from the journal? (replay: true and not on NO_REPLAY) */
 export const replayable = (def) => !!def && def.replay === true && !NO_REPLAY.includes(def.id);
+
+/** is `def` staged at places of its own realm (a named anchor, a point or the sky)? The Catchers' handovers play anywhere */
+export const bound = (def) => def.steps.some((s) => ['at', 'from', 'to', 'move'].some((k) => typeof s[k] === 'string' && /^(w|xyz|sky):/.test(s[k])));
 
 /** does `step` hold the scene until it finishes? A line (until confirmed or its seconds), a wait, a shot or a fade with a
  *  duration, a pose that walks; never a flag or an emit, and never a step with go: true */

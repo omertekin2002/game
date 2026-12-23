@@ -87,6 +87,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/entities.js`, `js/ai/`, `js/bosses.js`, `js/boss/`, `js/fight.js`, `js/npcs.js`, `js/fx-ground.js`, `js/actors-mod.js`, `js/lights-mod.js`, `js/audio-bus.js`, `js/audio.js` | enemies and projectiles, enemy archetypes, bosses, the boss framework (S-043), boss fights, villagers, ground telegraphs, module `wp5-actors`, light sources (module `lights`, S-042), event-driven audio, the sound engine | §10, §14.4, [WP5](wp/WP5.md) |
 | `js/cutscenes.js` | pedestal and ending cutscenes (the bloom watchers), world anchors, and the scene runtime (S-034, `SceneMixin`): `playScene` / `replayScene` with a queue of 2 that waits for `calm`, the shot presets, `say` boxes (one box per speaker run), poses, fades, `SCENE_EVENTS`, skip to the same save state, `EV.SCENE_END` | §7.5, §15c, [WP1](wp/WP1.md) |
 | `js/scenes.js` | scene scripts (S-034, `docs/roadmap/bible/systems.md#scenes`): `addScenes` / `getScene` / `allScenes`, `SceneRun` (step order, `skipRest`, replay drops flags, `after` and save-changing emits), `stepEffects` ('next' numbering), `canStart` (`when` + `calm`), `NO_REPLAY`; the scripts are `js/content/scenes/<realm>.js` (the Catchers' handovers since S-034) (pure; unit-tested in `tests/scenes.test.js`, the scene lint in `tests/content.test.js`) | §15c |
+| `js/starkin.js`, `js/content/looks.js`, `js/content/friends.js`, `js/realms/duskwick/tower.js` | S-090: the Starkin, the small lights (Mote, called the Lamp Thief until S-128): `NPC_LOOKS` look records, `js/models.js starkinDef(look)` builds one, class `Starkin` and module `starkin` light, move and voice them (`game.addStarkin`, `game.starkin`); the Friends pages of the Field Notes; the Tower's door (`TOWER_DOOR`) | §15c, §15f |
 | `js/act1-mod.js` | module `act1` (Act I deepened): when the Great Tree's seed boughs blossom (S-009; the boughs are built by `Scenery.buildBoughs` in `js/scatter.js`), `G.debug.tree`; the music refresh on the Place beat (S-010); the healed regions (S-011: when each region heals and its sound, the lighthouse lamp's day state until `nellHome`, the Cairn crystal's night pulse and hum; Scenery draws the fairy rings and the warm spring, `Scenery.buildRings` / `buildSpring`, wp9-world the glow-moss, the lamp room's day glow, the day beam and the crystal pulse, `healSet`), `G.debug.heal`; the thornvine rings (S-013: each ring from the save on a session, the first-person rustle cue; `combat.js` `swingThorns` / `cutThorn` cut them, `interact.js` `openPouch` opens the gem pouch, `Scenery.buildThorns` draws them), `G.debug.thorns` | §6 |
 | `js/input.js`, `js/input-lock.js`, `js/touch.js`, `js/keybinds.js`, `js/padbinds.js` | input, pointer lock, touch controls; keyboard bindings and controller buttons (pure; unit-tested in `tests/keys.test.js`, `tests/padbinds.test.js`) | §11, [WP6](wp/WP6.md) |
 | `js/ui.js`, `js/hud/*.js`, `styles.css`, `index.html` | HUD, menus, dialogue, title, module `wp6-hud` | §15, [WP6](wp/WP6.md) |
@@ -228,7 +229,7 @@ The registry, in call order: `wp1-feel` (`view/feel.js`), `wp2-viewmodel` (`view
 `portals` (`portals-mod.js`), `lights` (`lights-mod.js`, S-042 light sources), `bestiary` (`bestiary-mod.js`, S-046:
 the Bestiary's records, §15f), `abilities` (`abilities-mod.js`, S-048 movement hooks), `gates` (`gates-mod.js`, S-048
 gate objects, §9c), `dungeon` (`dungeon-mod.js`, S-050, §9b), `shelves` (`shelves-mod.js`, S-056b, §9b.9), `lantern` (`tools/lantern.js`, S-057, §15d),
-`sled` (`sled/sled.js`, S-158a, §15g).
+`sled` (`sled/sled.js`, S-158a, §15g), `starkin` (`starkin.js`, S-090, §15c).
 
 - World-bound state (S-020): a module that builds from the world (meshes from `W`, lists or references into
   `game.scenery`) builds it in `onWorld(W, prev)`, disposing its old build first, and calls `this.onWorld(game.world,
@@ -290,7 +291,7 @@ shot weight), `eye` (interpolated FP eye), `armLen`, `fovV`, `fovH`, `px` (pixel
 | `simEye(out)`, `selfAnchor(kind, out)`, `shadowFocus()` | sim feet + eye height; where self-centred effects spawn (`'chest'\|'head'\|'hand'`: in front of the eye in FP, on Pip otherwise); eye xz + view forward (the sun's shadow box centres on it) |
 | `worldToScreen(v, out)` | CSS px; never NaN (`behind` when clip w ≤ 0.05). Reads the window size per call: the HUD uses its own projector instead (§15) |
 | `setLook(yaw, pitch)`, `lookAtPoint(x, y, z, maxPitch)` | instant, clamped, cancels assists |
-| `faceTo(x, y, z, { dur, pitch, lock, hold })`, `retarget(x, y, z)`, `setLookLimit(center, half)` | eased look assist (real look input cancels it unless `lock`); move its point; a soft yaw range |
+| `faceTo(x, y, z, { dur, pitch, lock, hold, max })` (max: its steepest pitch, 0.6 rad), `retarget(x, y, z)`, `setLookLimit(center, half)` | eased look assist (real look input cancels it unless `lock`); move its point; a soft yaw range |
 | `lockOn(target \| null)` | stores `lockTarget` (chosen by `targeting.js`) and calls `view.feel.lockOn` |
 | `shake(amount, src)`, `kick(pitchDeg, yawDeg, rollDeg)`, `fovPunch(dV, in, hold, out)` | trauma (+0.75·amount, falloff from `src {x, z}`); spring kick and FOV punch through `view.feel` |
 | `addLookMod(fn) → off`, `addPoseMod(fn) → off` | `fn(L, view)`: `L = { dyaw, dpitch, mouse, touch, pad, dt, inDyaw, inDpitch }` (the last two: this frame's raw input, set by `wp1-feel`). `fn(M, view, alpha, dt)`: `M = { eye, pos, pitch, yaw, roll, fov }`, zeroed each frame; a non-finite `M` is dropped. A throwing modifier is counted in `game.modErrs`, never fatal |
@@ -1741,9 +1742,9 @@ anything else.
 **Effects.** `apply(S, effects, ctx)` runs effect strings in order on `S` and returns events, never touching the game:
 `set:<key>[=n]`, `inc:<key>`, `toggle:<key>`, `give:<item>[*n]`, `take:<item>[*n]` (both through `js/items.js`),
 `gems:±n`, `heart`, `ability:<id>`, `quest:<id>.start|.next|.done`, `collect:<kind>:<key>` (a no-op until save v9),
-`travel:<key>`, `scene:<id>`, `toast:<textId>` ([systems.md#conditions](roadmap/bible/systems.md#conditions) has what each
+`travel:<key>`, `scene:<id>`, `toast:<textId>`, `journal:<page>` (S-090) ([systems.md#conditions](roadmap/bible/systems.md#conditions) has what each
 is allowed on). The events are `{ ev: 'flag', key, value }`, `itemGet`, `itemTake`, `gems`, `heart`, `ability`, `quest`,
-`collect`, `travel`, `scene`, `toast`, and `{ ev: 'ITEM_BEAT', id }` for a new item whose `beat` is on, which
+`collect`, `travel`, `scene`, `toast`, `journal`, and `{ ev: 'ITEM_BEAT', id }` for a new item whose `beat` is on, which
 `game.itemBeats(evs)` plays as the item-get (§15d). **Nothing earned is taken back** (tone rule 7): a `set:` never
 clears or lowers a flag (once set, only a `rewritable` one changes, and a counter only rises), `take:` takes only
 `consumable` and `delivery` items, and gems go down only through `gems:-n`. `parseEffect` throws on an unknown effect;
@@ -2099,30 +2100,47 @@ S-033b. Pure; unit-tested in `tests/dialogue.test.js` and `tests/dialogue-port.t
 
 `js/scenes.js` is the pure runner (step order, flags, skip; `tests/scenes.test.js`); `SceneMixin` in `js/cutscenes.js`
 is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock). The Catchers' three handovers
-(`handover-woods`, `-shores`, `-peaks`) are the shipped scripts (S-034).
+(`handover-woods`, `-shores`, `-peaks`) are the shipped scripts (S-034); `js/content/scenes/duskwick.js` holds the Lamp
+Thief's glimpse, `ch8-thief` (S-090), which plays once Duskwick opens.
 
 - **Scene**: `{ id, realm, title, start, when, cast, skippable, replay, steps, after, endFace, seen? }`. `start`
   (`START_RE`): `auto`, `call`, `talk:<npc>`, `event:<EV name>` or `enter:<anchor>`. `cast` maps actor ids to anchors.
   `after` holds effects applied when the scene ends. `seen` is an optional condition that also counts the scene as seen
   (the handovers' `handover:<id>` from saves before S-034).
+- **Walk-ins** (S-090): `enter:w:<anchor>` starts a scene of the loaded realm as Pip stands within its `r` (2 m) of the anchor and
+  1.2 m of its floor, once (like an auto scene) and only while he is there: it is asked every step (`walkIns()`,
+  `game.sceneEntered(def)`) and never queued. The other `enter:` forms the steps name have no runtime yet.
 - **The seven step kinds** (`STEP_KINDS`): `shot` (a preset of `SHOT_PRESETS`: `two`, `over`, `look`, `wide`, `crane`,
   `orbit`, `pov`, `hold`), `say`, `wait`, `flag`, `emit`, `fade` (`out`, `white`, `in`) and `pose`. Any step may carry
   `go: true` (start it and go on without waiting). A `flag` value `'next'` numbers by prefix (`calm:woods` → 1 + the
   `calm:*` already set). Anchors match `ANCHOR_RE` (`pip`, `npc:<id>`, `boss:<id>`, `w:<anchor>`, `xyz:x,y,z` ...).
+  `w:site:<name>` is a named spot of the land, `W.sites[<name>]` `{ x, z, y }`; `xyz:+x,+y,+z` counts from the actor that moves (S-090).
+  A `look` at an `actor:` follows it, overhead if need be, with the hand lowered; `fov` (degrees across) brings it nearer on that step
+  (not with motion comfort), and at the scene's end the eyes come down to `endFace` over `SC.endLook` s.
 - **Events**: everything else a scene does is an `emit`. `SCENE_EVENT_NAMES` lists the names the runtime handles
-  (`SCENE_EVENTS`: `item`, `fx.dizzyStars`, `music`, `toast`, `spawn`, `despawn`, `face`, `quest`, and any `sfx.<id>`);
+  (`SCENE_EVENTS`: `item`, `fx.dizzyStars`, `music`, `toast`, `spawn`, `despawn`, `face`, `quest`, `open`, `actor.path`, `sky.streak`, and any `sfx.<id>`);
   the lint checks every emit against it, and the `story` suite checks each has a handler. `item` and `quest`
   (`PERSIST_EVENTS`), and any emit marked `persist`, change the save.
 - **`calm`**: `canStart(def, S, ctx)` needs the scene's `when` and `ctx.calm`: no fight (a won one winding down is over),
-  no boss intro, no dialogue, shop or menu, Pip grounded and in control, no enemy alive within `SC.calmR` (24 m), no
-  fade. `playScene(id)` queues a scene (at most 2 waiting) until it can start.
+  no boss intro, no dialogue, shop or menu, Pip grounded and in control, no enemy alive within `SC.calmR` (24 m) and
+  `SC.calmY` (8 m up or down: the ones at a tower's foot do not count), no fade. `playScene(id)` queues a scene (at most 2 waiting) until it can start.
 - **Skip**: `{interact}` held `SC.skipHold` (0.8 s; a ring fills) or `G.debug.scene.skip()`. `SceneRun.skipRest(S)`
   applies every unrun `flag` step and then `after`; the runtime also plays any unrun `emit: 'item'`, so a skipped
   scene leaves the save of a watched one.
 - **Replay**: `replayScene(id)` (the journal's Lore tab, §15f) runs with `flag` steps, `after` and save-changing emits
   dropped, puts Pip back where he stood with his view, and saves nothing. `replayable(def)` is `replay: true` and not on
   `NO_REPLAY`. `EV.SCENE_END { id, skipped, replay }` then `EV.CUTSCENE_END { type: 'scene', id }` end every run; a
-  watched or skipped one (not a replay) also sets `scene:<id>` and saves.
+  watched or skipped one (not a replay) also sets `scene:<id>` and saves. A scene staged at places of its realm (`bound(def)`:
+  a `w:`, `xyz:` or `sky:` anchor in a step) replays only there (`game.sceneHere(def)`; elsewhere the Lore tab names the land), and one that
+  starts where Pip steps puts him there for the replay.
+- **The Starkin** (S-090; `docs/roadmap/bible/cast.md#mote`): `emit: 'spawn'` with a Starkin's look id for its `model` (`mote`, or `npc_mote` /
+  `npc:mote`) puts a `Starkin` at the anchor in `state` (`cloaked`, `open`, `bright`: `STATES`), looking at Pip. `out` m brings him from the anchor
+  toward Pip, or just past the edge of the deck he is on (`W.bridgeAt`), leaning over: from right below, a ledge hides who stands on it.
+  `pose … anim: 'startle'`; `actor.path { actor, to, dur | s }` flies him along a line, in `dur` s and faster and faster, or at `s` m/s. In
+  code: `setState`, `flicker(s)`, `cry(s)`, `fly(to, o)`, `faceTo(x, z)`, `remove()`. He is in no list of enemies, bosses or villagers and has no
+  collider, so no sword, lock, prompt or push finds him (`hittable` and `lockable` are false: charter A5). He is unlit and brings no
+  light: `fx_mote_glow` behind him and on the ground stand for it. A realm whose scenes bring one has him drawn once in the swap's warm-up.
+  `moteTinkle` plays from him every 0.6 s within 20 m, higher the nearer. `sky.streak` is a stand-in made of particles until S-066's is here.
 
 ## 15d. Items and tools (`js/items.js`, `js/tool-run.js` `ToolMixin`) — bible: `docs/roadmap/bible/systems.md#items-tools`
 
@@ -2240,12 +2258,15 @@ is open (`EV.MODAL { modal: 'journal' }`).
   the detail shows the `card_<id>` painting at 256 px in a cream-mat frame (a silhouette while unseen; without the art
   a cream disc with the sprite), the name, land chips, Hoot's note (`best.<id>.hoot`), Clover's crayon (`.crayon`,
   `best.<id>.clover`, only after the first poof or calm) and the counts.
+- **Friends** (S-090): under the guardians, whoever Pip has met who is neither (`js/content/friends.js`: `{ id, when, name, note, card, face,
+  lands }`; the heading waits for the first), a painted face in the row, then the card, the land and Hoot's note; no counts, and none in the
+  tab's. The effect `journal:<id>` tells of a new page in the feed and stores nothing: the page shows by its `when`.
 - **Lore sections**: `registerLoreSection({ id, order, title, rows(S), detail(row, el, S, journal) })`; a section with no
   rows is hidden, and the tab is hidden when every section is. Shipped: The Myth (10: the instalments heard, `inst:1-3`;
   `.3b` when that wording was heard), Keepsakes (20: the four `SECRETS`; an unfound one is "Keepsake {n} · ???") and
   Scenes (90: every seen, replayable scene; **Watch again** → `watchAgain(id, journal)`: the journal closes silently,
   `game.replayScene(id)` plays it, and on its `SCENE_END` the journal reopens on that row; disabled unless
-  `game.replayCalm()`). Later steps add Bottles, Lamp Logs, Memories, Mote's Letters and Dormy's Stories as sections.
+  `game.replayCalm()` and `game.sceneHere(def)`). Later steps add Bottles, Lamp Logs, Memories, Mote's Letters and Dormy's Stories as sections.
 - **Hint sources** (`js/hints.js`, pure; `tests/hints.test.js`): `askHint(S, ctx)` → `{ voice, pre, text, id, level,
   target, source }`, level 1 the nudge and 2 the answer, from in order (1) the registered sources
   (`registerHintSource(fn)`, `fn(S, ctx)` → `[nudgeId, answerId]` or null; a dungeon's `hints`, `js/dungeon-hints.js` `dungeonHint`, S-059: the first whose `after` entities are
@@ -2333,6 +2354,7 @@ Namespaces added by modules:
 | `G.debug.portals` | `list()` → `[{ id, how, x, z, to, needs, back, state, forced }]` of the active realm's portals; `force(id, to?)`, `unforce(id?)`, `showHidden(on)` (S-026, module `portals`, §9a.6) |
 | `G.debug.quest` | `list()` → `[{ id, n, step, done }]`; `set(id, step)` a data quest's step (an integer, `'done'`, or null to clear) → the step, or `false` for an unknown or adapter quest; `advance(ev)` → the `QUEST` results of an event (an `EV` key name or `{ type, ... }`) (S-036, module `quests`, §15e) |
 | `G.debug.sled` | `start()` (on the tray at the top, from anywhere on home once the activity is open), `stop()`, `state()` → `{ phase, s, d, v, speed, t, boost, next, hits, missed, ms }` or null, `course()` (S-158a, module `sled`) |
+| `G.debug.mote` | `place(state = 'cloaked', dist = 3, o)` puts Mote on the ground `dist` m in front of Pip → the `Starkin` (then `.pose('startle')`, `.cry()`, `.fly(…)`); `list()`, `clear()` (S-090, module `starkin`) |
 
 ## 18. In-page tests (`js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js`, `realm.js`, `tools.js`)
 
@@ -2440,7 +2462,7 @@ Hoot's star line, none before a guardian is calmed; S-013: the starter sword bou
 and the rustle within 8 m, the Shiny Sword cutting it in three hits (the count resetting after 4 s), the gem pouch's 15
 gems once, Continue keeping both, and the rings' main-pass calls in the Woods and Shores views; starts from the `tests/fixtures/saves/act1-*.json` fixtures through `G.debug.loadSave`) |
 | in `'all'`, M03 | `realm` (`js/debug/tests/realm.js`, S-019 – S-022, §9a.5; CI runs it as four shards, `realm:1/4` to `realm:4/4`: a realm costs it 3-4 min there, against the 20 min suite timeout; never 3, 6 or 9 shards, which put every realm's slow leak test in one): terrain, water, Scenery and the world-bound modules rebuild three times with no leaks (`renderer.info.memory` ± 2, as many scene children) and the WP8 / WP9 tests still pass on the rebuilt world; the realm swap (home ↔ sandbox x3, the fast return to the resident parent, no swap during a fight or a chest's beat, dizzy, save and Continue in the sandbox; S-026: a forced portal, `home:well` → the sandbox's north stone, and back home through the walk-in `sandbox:home` after its 1.0 s hold-off; S-027: the sandbox looks like itself, its fog colour ΔE > 10 from home's village fog, a lilac sky and water, the `Sandbox` region card and region music name, slot 0 falling back to home's grass). **The realm gates** (S-022), one set per realm in `REALMS`, generated when the suite registers (home is the baseline; debug realms included), so a realm added to `REALMS` with its 4 `views` gets them with no new test code: `<id>: enter, leave, re-enter with no leaks` (not home; from its parent, three times, memory back within ± 2 and as many scene children, nothing resident); `<id>: spawns and portal exits are walkable` (every `W.spawns` entry, every `W.portals` entry's `back` spawn and, when its realm is in `REALMS`, its paired spawn `to: { realm, spawn }`: `W.walkable` and `W.isReached(W.reach, x, z, false)`); `<id>: no module errors` (no `game.modErrs` entry added in 60 frames there, counted from before entering, since earlier suites provoke one on purpose); `<id>: fog applied` (`scene.fog`, `far` ≤ 300, ≤ 120 for `crown`, `dungeon`, `hollow` and `interior`; S-027: the mid-distance tint the sky applies, `sky.fogTint`, is the realm palette's fog tint for the region under the camera); `<id>: budgets at its 4 views` (every row of `G.debug.perf.views(id)`: main ≤ 200 calls, total ≤ 300, ≤ 1.3 M triangles; the rows go into the result data, so the CI log keeps the numbers) |
-| in `'all'`, M05 | `story` (`js/debug/tests/story.js`, S-032b – S-036): a dialogue table entry outranks `lines(S)` and falls back to it when no entry holds; Grumble's handover as the script `handover-woods` (its boxes and end state), a replay from the journal changing nothing, a skip at any point leaving the save of the watched scene, a scene waiting out a fight, a runtime handler for every scene event name; `G.debug.give / items / equip` and a given tool surviving Continue; the `tool` action (no tool: nothing; a planted handler: `EV.TOOL`, hold, release once; the HUD slot and the touch Tool button); item-get beats from `after`, `emit: item` and a skip, once each; the quests (Track on Clover's errand puts its step on the objective line; `G.debug.quest` lists the three adapters). `journal` (`js/debug/tests/journal.js`, S-037a – S-038b; CI runs it at 1280×720, at 390×844 and with `?noassets=all`): opening from L, the pause menu, the map card's `{tabNext}` and touch Notes, and each way back; the Quests tab per fixture, Track and Show on map; the Items tab and equipping; the tab icons and the cover or their fallbacks; the Lore tab's myth, keepsakes and scenes with Watch again (save deep-equal, the journal reopened on its row, disabled when not calm); Ask the Tree's two levels, the marker, and a save left deep-equal; the Bestiary (S-046): ??? until seen, a slime seen at 3 m and poofed ("Poofed × 1", the crayon), Frostbun calmed on `act1-1seed`, the card or its disc; `hud.audit()` clean with it open |
+| in `'all'`, M05 | `story` (`js/debug/tests/story.js`, S-032b – S-036): a dialogue table entry outranks `lines(S)` and falls back to it when no entry holds; Grumble's handover as the script `handover-woods` (its boxes and end state), a replay from the journal changing nothing, a skip at any point leaving the save of the watched scene, a scene waiting out a fight, a runtime handler for every scene event name; `G.debug.give / items / equip` and a given tool surviving Continue; the `tool` action (no tool: nothing; a planted handler: `EV.TOOL`, hold, release once; the HUD slot and the touch Tool button); item-get beats from `after`, `emit: item` and a skip, once each; the quests (Track on Clover's errand puts its step on the objective line; `G.debug.quest` lists the three adapters); the Lamp Thief (S-090, `duskwick-thief.js`: the knock, the glimpse in both views, skip, a cut-off, Watch again, swings and locks, his light and sound, his page) round a stand-in Tower in the sandbox (`thiefTests(arrive)` runs at the real one too). `journal` (`js/debug/tests/journal.js`, S-037a – S-038b; CI runs it at 1280×720, at 390×844 and with `?noassets=all`): opening from L, the pause menu, the map card's `{tabNext}` and touch Notes, and each way back; the Quests tab per fixture, Track and Show on map; the Items tab and equipping; the tab icons and the cover or their fallbacks; the Lore tab's myth, keepsakes and scenes with Watch again (save deep-equal, the journal reopened on its row, disabled when not calm); Ask the Tree's two levels, the marker, and a save left deep-equal; the Bestiary (S-046): ??? until seen, a slime seen at 3 m and poofed ("Poofed × 1", the crayon), Frostbun calmed on `act1-1seed`, the card or its disc; `hud.audit()` clean with it open |
 | heavy (run by name) | `probe` (TP arm vs colliders, `{ n }`), `sweep` (perf sweep: 9 locations × 4 directions per view, `{ modes, ms, settle, time }`), `wp1-heavy`, `wp2-heavy` (vm GPU; run at 1920×1080), `wp3-heavy` (`{ n, walks, per, tree }`), `wp4-matrix`, `wp5-heavy` (boss masher check, audio levels), `wp6-heavy` (overlap audit), `wp7-hitch` (run first in a fresh page), `wp7-sweep` (budget gate; `{ modes, locs, dirs, ms, reps, settle, time, gate }`), `wp8-perf`, `wp9-heavy` |
 
 Each test starts from a deterministic state: manual clock, `Math.random` seeded, play with no modal, cutscene or fight,

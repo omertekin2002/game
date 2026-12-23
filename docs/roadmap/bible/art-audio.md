@@ -590,7 +590,7 @@ from there), the step that builds the code version and the batch that collects t
 | `npc_kinako` | Kinako (reuse `npc_cat` GLB recoloured until his own) | 1.1 | `./cast.md#kinako` | S-092 | 04 |
 | `prop_bazaar_boat` | Kinako's Floating Bazaar | 3.6 | `./cast.md#kinako` | S-092 | 04 |
 | `npc_rook` | Rook, crow | 0.9 | `./cast.md#rook` | S-113 | 06 |
-| `npc_mote` | Mote (emissive figure) | 1.1 | `./cast.md#mote` | S-090 | 04 |
+| `npc_mote` | Mote (emissive figure) | 1.0 | `./cast.md#mote` | S-090 | 04 |
 
 **Shared kits (batch 04 for the S-082 pieces; each gate object in the batch that closes its tool's milestone)**: `kit_bench`, `kit_beacon` (dark and lit), `kit_ruin_arch`, `kit_ruin_pillar`,
 `kit_ruin_wall`, `kit_rootgate`, `kit_hookbloom`, `kit_tidestone`, `kit_receiver`, `kit_soft_earth`, `kit_star_door`,
@@ -2214,6 +2214,8 @@ New species and bosses reuse the shipped telegraph family (`windup_*`, `alert`, 
 | `cocoWobble` (S-089) | the Coco Clonk's wind-up | `T({f: 300, f1: 520, d: dur, v: 0.05, type: 'triangle', vib: [9, 20]})` over the wind-up (0.60 s) |
 | `coconutCrack` (S-089) | its coconut landing, or swatted | `N({d: 0.12, v: 0.12, type: 'bandpass', f: 900})` + a woody knock `T({f: 430, f1: 230, d: 0.07, v: 0.16, type: 'triangle'})` |
 | `emerge_sand` (S-089) | a creature digging itself out of sand (Sizzle Beetle) | bandpass noise 3000 → 1800 Hz, v 0.07, and a sine 170 → 330 Hz, v 0.06 |
+| `mote` (S-066, S-090) | the Lamp Thief: a rising glass trill | three `T({f: 1320, f1: 2640, d: 0.5, v: 0.04, type: 'triangle'})`, 0.06 s apart |
+| `moteTinkle` (S-090) | the music box where he is, every 0.6 s within 20 m (its twin: his pool of light) | `bell(t, 1568 + 400 * k, 0.4, 0.2)`, k = how near, 0-1 |
 | `windup_ghost` | ghosts (Hushling, Wisp Lantern; built as `ghostChime`, S-042) | `T({f: 600, f1: 400, d: dur, v: 0.04, vib: [6, 30], rev: 0.5})` |
 | `honkRing` | Lady Honksworth's HONK | `T({f: 330, f1: 280, d: 0.5, v: 0.18, type: 'sawtooth', lp: 1500, vib: [25, 20]})` |
 | `inkGulp` | Old Gloop's ink tell (the gulp before the 1.2 s swell) | `T({f: 160, f1: 90, d: 0.3, v: 0.15})` + `bubble` × 3 |
@@ -2385,3 +2387,6 @@ file without touching anything else.
     table follow creatures.md's briefs (0.55 and 0.7 m).
 34. **A land's cards offline** (2026-12-23, S-089): opening the Bestiary asks for the bundles of the lands whose creatures Pip has
     met (section 7.5's bundle rule), never for one he has not.
+35. **Mote's paintings as cut** (2026-12-23, S-090). The portrait sheet came at 1254² on near-white: keyed from the outside in (the pale faces are as
+    light as the paper), cut at 48 % of its height because one spark flies over the middle, each figure 488 px high, whole, on its own 512².
+    `fx_mote_glow` came on black: its brightness became the alpha. His row in the batch table is 1.0 m, as cast.md has it.

@@ -27,7 +27,7 @@ import { seedBuilt } from './models.js';
 import { item as itemDef, give as giveItem } from './items.js';
 import { bossBody } from './bosses.js';
 import { BOSS_DEFS, handoverSceneId } from './boss/defs.js';
-import { rand, pick, Ease, clamp, lerp, len2, yawOf, angDiff, dampAngle, fwdXZ, rightXZ } from './util.js';
+import { rand, pick, Ease, clamp, damp, lerp, len2, yawOf, angDiff, dampAngle, fwdXZ, rightXZ } from './util.js';
 import { EV } from './events.js';
 import { view as TV } from './tune.js';
 import { STEP } from './clock.js';
@@ -35,7 +35,9 @@ import { apply, test } from './cond.js';
 import { t } from './text/index.js';
 import { makeModel } from './assets.js';
 import { shotIn, shotOut } from './view/shots.js';
-import { MAX_RUN, NO_REPLAY, PERSIST_EVENTS, SceneRun, allScenes, blocks, canStart, firstLineAt, getScene, isSceneEvent, sceneSeen, stepKind } from './scenes.js';
+import { skyStreak, starkinLook } from './starkin.js';
+import { friend } from './content/friends.js';
+import { MAX_RUN, NO_REPLAY, PERSIST_EVENTS, SceneRun, allScenes, blocks, bound, canStart, firstLineAt, getScene, isSceneEvent, sceneSeen, stepKind, walkIns } from './scenes.js';
 
 const D2R = Math.PI / 180;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3();
@@ -173,6 +175,7 @@ export const CutsceneMixin = {
     // the bloom watchers live only while the ending runs (a debug reset that drops the scene drops them too)
     if (this.watchers && (!c || c.type !== 'ending')) this.clearWatchers();
     if (!c) return;
+    if (c.type === 'scene' && c.track) this.trackActor(c);
     if (c.type === 'ending' && this.watchers) this.poseWatchers(c, alpha);
     if (c.type === 'place' && c.cur) {
       const cu = c.cur, K = TV.place, t = clamp(cu.t - (1 - clamp(alpha, 0, 1)) * STEP, 0, K.seedT);
@@ -427,9 +430,11 @@ export const CutsceneMixin = {
 // ------------------------------------------------------------------ scene scripts (S-034)
 /** the runtime's staging: the shot presets (two: `two` m behind Pip, `twoUp` m up, `twoSide` m to his right; over:
  *  `over` m behind the speaker, `overUp` m over its anchor; wide: `wide` m back toward Pip, `wideUp` m up; crane: `crane`
- *  m over the target) and their horizontal FOVs; actors walk at `walk` m/s; an enemy alive within `calmR` m keeps a
+ *  m over the target) and their horizontal FOVs; actors walk at `walk` m/s; an enemy alive within `calmR` m, and `calmY` m up or down (S-090: not the one at the foot of a tower), keeps a
  *  scene waiting; {interact} held `skipHold` s skips */
-export const SC = { two: 2.4, twoUp: 1.4, twoSide: 0.55, over: 2.4, overUp: 0.4, wide: 14, wideUp: 6, crane: 15, fovH: 56, wideFovH: 62, walk: 1.6, calmR: 24, skipHold: HO.skipHold, endOut: 0.4 };
+export const SC = { two: 2.4, twoUp: 1.4, twoSide: 0.55, over: 2.4, overUp: 0.4, wide: 14, wideUp: 6, crane: 15, fovH: 56, wideFovH: 62, walk: 1.6, calmR: 24, calmY: 8, skipHold: HO.skipHold, endOut: 0.4, endLook: 0.7 };
+/** an `enter:w:` scene starts within r m of its anchor and dy m of its floor (S-090); the most a figure leans out to look down (rad) */
+const ENTER = { r: 2, dy: 1.2 }, LEAN = 0.95, OUT = { past: 0.45, off: 0.5 };   // (past a deck's edge; never nearer than off m to right over him)
 const SCENES_MOD = { name: 'scenes' };   // the modError key for a scene's bad step or event
 
 /** what a scene's `emit` steps can do: name → (game, step, c). Any `sfx.<id>` plays that sound (the 'sfx.*' row). The
@@ -456,17 +461,43 @@ export const SCENE_EVENTS = {
     if (step.track) music(step.track);
   },
   toast(game, step) { game.ui.toast(t(step.t)); },
-  /** a scene actor: makeModel(model) at the anchor (an empty marker when the model is missing), gone at the scene's end */
+  /** a scene actor: makeModel(model) at the anchor (an empty marker when the model is missing), gone at the scene's end. A Starkin (S-090,
+   *  js/starkin.js: a look's id for a model) in `state`, looking at Pip; `out` m from the anchor toward Pip, or just past the edge of the
+   *  deck it is on when that is farther (from below, a deck hides who stands on it), leaning over to see him, his pool of light left on it */
   spawn(game, step, c) {
     const id = step.actor, at = game.sceneAnchor(c, step.at || 'pip', new THREE.Vector3());
     if (!id || !at) return;
     if (c.actors[id]) game.dropActor(c, id);
+    if (starkinLook(step.model)) {
+      const P = game.player.pos, W = game.world, far = len2(P.x - at.x, P.z - at.z) || 1, on = (k) => at.x + (P.x - at.x) * k, down = (k) => at.z + (P.z - at.z) * k;
+      if (!/^(w|xyz):/.test(step.at || '')) at.y = W.ground(at.x, at.z);
+      let k = 0;
+      if (step.out > 0) {
+        const deck = (q) => { const h = W.bridgeAt(on(q), down(q)); return h !== null && Math.abs(h - at.y) < 0.6; };
+        let edge = 0;
+        while (edge < far && deck(edge / far)) edge += 0.1;
+        k = Math.min(Math.max(step.out, edge && edge + OUT.past), Math.max(far - OUT.off, 0)) / far;
+      }
+      const x = on(k), z = down(k), look = Math.atan2(at.y - P.y, far * (1 - k));
+      const fig = game.addStarkin(step.model, { x, y: at.y, z, yaw: yawOf(P.x - x, P.z - z), state: step.state, lean: k > 0 ? clamp(look, 0, LEAN) : 0, pool: at });
+      c.actors[id] = { fig, root: fig.root, mats: [], height: fig.h };
+      return;
+    }
     const m = step.model ? makeModel(step.model) : null, root = m ? m.group : new THREE.Group();
     root.position.set(at.x, game.world.ground(at.x, at.z), at.z);
     game.scene.add(root);
     c.actors[id] = { root, mats: m ? m.materials : [], height: m ? m.height : 1 };
   },
   despawn(game, step, c) { if (step.actor) game.dropActor(c, step.actor); },
+  /** a scene actor along the straight line to an anchor, at `s` m/s, or in `dur` s and faster and faster (S-090). A Starkin only, until S-066 */
+  'actor.path'(game, step, c) {
+    const a = c.actors[step.actor], to = game.sceneAnchor(c, step.to, new THREE.Vector3());
+    if (!a || !a.fig || !to) return;
+    if (/^xyz:\+/.test(step.to)) to.add(a.fig.pos);
+    a.fig.fly(to, step);
+  },
+  /** a light flies from an anchor to the sky isle (S-090's stand-in, js/starkin.js: S-066 paints it, js/scene-fx.js there) */
+  'sky.streak'(game, step, c) { const from = game.sceneAnchor(c, step.from, _u); if (from) skyStreak(game, from); },
   /** Wenna's face (S-065): a no-op until then */
   face() {},
   /** a quest step (S-036, quests-mod.js): routes through the validated setter (never clears) */
@@ -488,6 +519,7 @@ export const SceneMixin = {
   setupScenes() {
     this.sceneQueue = [];
     this.autoSceneT = 0;
+    this.view.addPoseMod((M, v, alpha, dt) => this.lookZoom(M, v, dt));
     const names = new Set();
     for (const s of allScenes()) { const m = /^event:(.+)$/.exec(s.start || ''); if (m) names.add(m[1]); }
     for (const n of names) if (EV[n]) this.events.on(EV[n], (p) => this.sceneTrigger('event:' + n, p));
@@ -499,7 +531,7 @@ export const SceneMixin = {
   //  `ignoreMenu`: that menu counts as closed (replayCalm: the journal asks for the world behind it)
   sceneCtx({ ignoreMenu = null } = {}) {
     const pl = this.player, ui = this.ui, f = this.fight, S = this.S;
-    const near = this.enemies.some((e) => e.alive && !e.removed && len2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < SC.calmR);
+    const near = this.enemies.some((e) => e.alive && !e.removed && len2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < SC.calmR && Math.abs(e.pos.y - pl.pos.y) < SC.calmY);
     const calm = !(f && f.phase !== 'won') && !ui.dlg && !ui.shop && !(ui.menu && ui.menu !== ignoreMenu) && pl.grounded !== false &&
       pl.state !== 'dizzy' && pl.state !== 'item' && pl.state !== 'frozen' && pl.state !== 'sled' && !near && !this.trans && !this.cutscene;
     const W = this.world, realm = (W && W.realm) || 'home';
@@ -536,7 +568,7 @@ export const SceneMixin = {
   playScene(id, { replay = false, at = 0, force = false } = {}) {
     const def = getScene(id);
     if (!def) return false;
-    if (replay && (def.replay === false || NO_REPLAY.includes(id))) return false;
+    if (replay && (def.replay === false || NO_REPLAY.includes(id) || !this.sceneHere(def))) return false;
     const c = this.cutscene;
     if (c && c.type === 'scene' && c.id === id && !c.ended) return true;
     const Q = this.sceneQueue || (this.sceneQueue = []), q = Q.find((x) => x.id === id);
@@ -547,6 +579,14 @@ export const SceneMixin = {
     return true;
   },
   replayScene(id) { return this.playScene(id, { replay: true }); },
+  /** is this where scene `def` can be played? One staged at places of its realm (js/scenes.js bound) only there */
+  sceneHere(def) { return !bound(def) || def.realm === ((this.world && this.world.realm) || 'home'); },
+  /** is Pip where an `enter:w:<anchor>` scene starts: within its `r` m, on its floor (a stair may pass over it)? */
+  sceneEntered(def) {
+    if (def.realm !== ((this.world && this.world.realm) || 'home')) return false;
+    const at = this.sceneAnchor(null, def.start.slice(6), _v), p = this.player.pos;
+    return !!at && len2(p.x - at.x, p.z - at.z) <= (def.r || ENTER.r) && Math.abs(p.y - at.y) < ENTER.dy;
+  },
   /** could a replay start now, with the journal closed? (the runtime's replay gate is ctx.calm alone, and the open
    *  journal is a menu: it counts as closed here) */
   replayCalm() { return this.state === 'play' && !!this.S && this.sceneCtx({ ignoreMenu: 'journal' }).calm; },
@@ -555,6 +595,7 @@ export const SceneMixin = {
   pumpScenes(dt) {
     if (this.state !== 'play' || this.cutscene || !this.S) return;
     const S = this.S, Q = this.sceneQueue || (this.sceneQueue = []);
+    for (const def of walkIns()) if (!test(S, 'flag:scene:' + def.id) && this.sceneEntered(def) && canStart(def, S, this.sceneCtx())) { this.startScene(def); return; }
     if ((this.autoSceneT -= dt) <= 0) {
       this.autoSceneT = 0.5;
       const ctx = this.sceneCtx();
@@ -584,10 +625,19 @@ export const SceneMixin = {
       ended: false,
     });
     pl.state = 'frozen'; pl.vel.set(0, 0); pl.autoMove = null; pl.endSwing();
+    if (c.run.replay) this.replaySpot(c);
     this.skipScene = def.skippable ? () => this.skipCurrentScene() : null;
     this.events.emit(EV.CUTSCENE_START, { type: 'scene', id: def.id });
     this.advanceScene(c, 0);
     return c;
+  },
+  /** a replay of a scene that starts where Pip steps (enter:w:): he is put there for it, if he is elsewhere in the land (endScene puts him back) */
+  replaySpot(c) {
+    const pl = this.player, at = /^enter:w:/.test(c.def.start) && !this.sceneEntered(c.def) ? this.sceneAnchor(null, c.def.start.slice(6), _v) : null;
+    if (!at) return;
+    c.put = true;
+    pl.pos.copy(at); pl.prev.copy(at); pl._sim.copy(at);
+    this.view.snap();
   },
   /** one fixed step of the running scene (updateCutscene) */
   updateScene(dt) {
@@ -722,7 +772,7 @@ export const SceneMixin = {
       return a ? out.set(a.x, a.h + 1.5, a.z) : null;
     }
     if (kind === 'npc') { const n = this.npcs.find((x) => x.id === id); return n ? out.set(n.pos.x, n.pos.y + n.height * 0.8, n.pos.z) : null; }
-    if (kind === 'actor') { const a = c && c.actors[id]; return a ? out.set(a.root.position.x, a.root.position.y + a.height * 0.6, a.root.position.z) : null; }
+    if (kind === 'actor') { const a = c && c.actors[id]; return a && a.fig ? a.fig.chest(out) : a ? out.set(a.root.position.x, a.root.position.y + a.height * 0.6, a.root.position.z) : null; }
     if (kind === 'xyz') { const v = id.split(',').map(Number); return v.length === 3 && v.every(Number.isFinite) ? out.set(v[0], v[1], v[2]) : null; }
     if (kind === 'w') {
       const A = anchors(this);
@@ -730,7 +780,7 @@ export const SceneMixin = {
       if (id === 'greatTree') return out.set(A.tree.x, A.tree.y, A.tree.z);
       if (id === 'greatTree.face') return out.set(A.tree.x, A.tree.y + 7.5, A.tree.z);
       if (id === 'greatTree.crown') return out.set(A.tree.x, A.tree.y + 15, A.tree.z);
-      const o = id.split('.').reduce((v, k) => (v && typeof v === 'object' ? v[k] : undefined), W);
+      const o = id.startsWith('site:') ? (W.sites || {})[id.slice(5)] : id.split('.').reduce((v, k) => (v && typeof v === 'object' ? v[k] : undefined), W);
       if (o && Number.isFinite(o.x) && Number.isFinite(o.z)) return out.set(o.x, Number.isFinite(o.y) ? o.y : W.ground(o.x, o.z), o.z);
     }
     return null;   // sky:<card> arrives with the sky events (S-064)
@@ -743,6 +793,7 @@ export const SceneMixin = {
     if (m[1] === 'boss') { const b = this.bosses[m[2]]; return b ? { kind: 'boss', o: b, pos: b.pos, prev: b.prev, face: (y) => { b.prevFacing = b.facing = y; } } : null; }
     if (m[1] === 'npc') { const n = this.npcs.find((x) => x.id === m[2]); return n ? { kind: 'npc', o: n, pos: n.pos, prev: n.prev, face: (y) => { n.prevFacing = n.facing = y; } } : null; }
     const a = c.actors[m[2]];
+    if (a && a.fig) return { kind: 'actor', o: a, pos: a.fig.pos, prev: a.fig.prev, face: (y) => { a.fig.yaw = y; } };
     return a ? { kind: 'actor', o: a, pos: a.root.position, prev: null, face: (y) => { a.root.rotation.y = y; } } : null;
   },
   /** a pose step: the actor's anim (an NPC's pose(anim), a Catcher's sit / holdOut), `face` turns it, `move` walks it
@@ -753,6 +804,7 @@ export const SceneMixin = {
     if (step.anim) {
       if (actor.kind === 'boss') this.bossPose(c, actor.o, step.anim);
       else if (actor.kind === 'npc' && typeof actor.o.pose === 'function') { actor.o.pose(step.anim); c.posed.add(actor.o); }
+      else if (actor.o.fig) actor.o.fig.pose(step.anim);
     }
     if (step.face) { const f = this.sceneAnchor(c, step.face, _w); if (f) actor.face(yawOf(f.x - actor.pos.x, f.z - actor.pos.z)); }
     if (step.move) {
@@ -783,8 +835,11 @@ export const SceneMixin = {
       if (c.shot) { view.clearShot(c.shot, { speed: shotOut(dur) }); c.shot = 0; }
       if (view.mode === 'tp') view.setMode('fp');
       c.looked = true;
-      const a = this.sceneAnchor(c, step.at || 'pip', _w);
-      if (a) view.faceTo(a.x, a.y, a.z, { dur: Math.max(0.05, dur), lock: true, hold: 99 });
+      const a = this.sceneAnchor(c, step.at || 'pip', _w), moving = /^actor:/.test(step.at || '');
+      c.fov = moving && step.fov > 0 ? step.fov : 0;
+      if (moving && c.track === step.at && view.assist) return dur;   // he is being followed already
+      if (a) view.faceTo(a.x, a.y, a.z, { dur: Math.max(0.05, dur), lock: true, hold: 99, max: moving ? Math.PI / 2 : undefined });
+      c.track = a && moving ? step.at : null;
       return dur;
     }
     const at = this.sceneAnchor(c, step.at || 'pip', new THREE.Vector3());
@@ -830,6 +885,17 @@ export const SceneMixin = {
     c.shot = view.setShot({ pos, look, fov: cine ? cine.shotFov(fovH) : 50, speed: shotIn(dur), priority: 2 });
     return dur;
   },
+  /** a `look` that follows an actor goes nearer, too: `fov` degrees across on that step (not with motion comfort), and slowly back once a step asks for
+   *  none; at once at the scene's end (a pose modifier of the view: setupScenes) */
+  lookZoom(M, view, dt) {
+    const c = this.cutscene, h = c && c.type === 'scene' && !this.settings.get('reduceMotion') ? c.fov : 0;
+    this.zoomK = damp(this.zoomK || 0, h ? 1 : 0, h ? 5 : c ? 1.4 : 7, dt);
+    if (h) this.zoomV = 2 * Math.atan(Math.tan((h * D2R) / 2) / Math.max(1, Math.min(16 / 9, this.camera.aspect || 16 / 9))) / D2R;
+    if (this.zoomK < 0.002) { this.zoomK = 0; return; }
+    M.fov += Math.min(0, this.zoomV - view.baseFov()) * this.zoomK;
+  },
+  /** a `look` at a scene actor follows it (S-090), straight up if need be; once it is gone the eyes stay where it was last */
+  trackActor(c) { const a = this.sceneAnchor(c, c.track, _w); if (a) this.view.retarget(a.x, a.y, a.z); },
   /** the pov preset / the end: the shot blends out over `dur` s, handed back facing the main speaker */
   sceneClearShot(c, dur) {
     const view = this.view;
@@ -858,7 +924,7 @@ export const SceneMixin = {
   dropActor(c, id) {
     const a = c.actors[id];
     if (!a) return;
-    this.scene.remove(a.root);
+    if (a.fig) a.fig.remove(); else this.scene.remove(a.root);
     for (const m of a.mats || []) m.dispose();
     delete c.actors[id];
   },
@@ -891,7 +957,9 @@ export const SceneMixin = {
       pl.pos.set(c.pip.x, c.pip.y, c.pip.z); pl.prev.copy(pl.pos); pl._sim.copy(pl.pos);
       pl.facing = pl.prevFacing = c.pip.facing;
       view.setLook(c.pip.yaw, c.pip.pitch);
+      if (c.put) view.snap();
     }
+    else if (face && c.track) view.faceTo(face.x, face.y, face.z, { dur: SC.endLook, lock: true });   // from high overhead: eased down, not a jump
     else if (face) view.lookAtPoint(face.x, face.y, face.z, 0.5);   // also drops a locked look ('look', FP)
     else view.setLook(view.yaw, view.pitch);
     if (pl.state === 'frozen') pl.state = 'normal';   // an item-get the scene opened keeps Pip holding it up
@@ -906,6 +974,7 @@ export const SceneMixin = {
    *  scene: a skip that applies the unrun steps, or a give: and an emit: item of the same item, never shows it twice */
   sceneBeats(c, evs) {
     const seen = c ? (c.beats || (c.beats = new Set())) : new Set();
+    for (const e of evs || []) if (e && e.ev === 'journal' && friend(e.id)) this.ui.toast('✿ ' + t('ui.quest.new', { title: t(friend(e.id).name) }));   // S-090: a page of the Field Notes
     const list = (evs || []).filter((e) => e && e.ev === 'ITEM_BEAT' && !seen.has(e.id));
     for (const e of list) seen.add(e.id);
     return list.length ? this.itemBeats(list) : 0;
