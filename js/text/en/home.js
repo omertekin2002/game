@@ -121,6 +121,25 @@ export default {
   'home.nook.hollow': 'Shut tight, and so dark behind it. I\'ll come back when I have a light.',   // the Keepsake Hollow's door, until lanternGot
   'home.nook.plaque.home': 'Something kept awake, something carried up, something written down, something planted. That is how a home is kept.',   // Starseed Isle's fifth line (S-056b)
 
+  // ---- Wenna, the Great Tree awake (S-065; story.md #wenna-lines, js/content/wenna.js): her lines at the pedestal
+  'home.wenna.w1': 'Hello again, little Pip. I\'m still awake. I keep checking.',
+  'home.wenna.w2': 'The door\'s on my north side. I hope it isn\'t too creaky. I\'ve never had a door before.',
+  'home.wenna.w3': 'I can feel every footstep on the isle. Yours are the quick little ones.',
+  'home.wenna.w4': 'Your room is in my roots, you know. You moved in when you were this high. You used to kick in your sleep.',
+  'home.wenna.w5': 'How does the Lantern feel? Warm? Good. It\'s supposed to feel like a hand on your shoulder.',
+  'home.wenna.w6': 'Nell\'s boat creaks when she\'s happy. Listen next time you sail. Boats talk too, a bit.',
+  'home.wenna.w7': 'There\'s an isle past the lighthouse with a stone tower. Someone old lives there. Someone who remembers me.',
+  'home.wenna.w8': 'Don\'t be frightened of the dark beacons. They\'re not broken. They\'re only empty.',
+  'home.wenna.w9': 'Granny Wick! She was a little girl the last time I was properly awake. She used to wave at me from the tower.',
+  'home.wenna.w10': 'The Lamplighters drew that chart. They drew me on it too, see? The tree in the middle. Not bad, for moths.',
+  'home.wenna.w11': 'Something went up past the tower, you said? Up. Hm. Up is a long way.',
+  'home.wenna.w12': 'Three isles, three lights. Go in any order you like. I\'d start with the one that sounds nicest.',
+  'home.wenna.night': 'Oh. Is it morning? ...No. Hello anyway.',   // before the line, at a night's first Talk
+  'home.wenna.tree': 'The Great Tree',   // her name plate, until she is named
+  'home.wenna.name': 'Wenna',
+  'home.wenna.prompt': 'the Great Tree',   // 'Talk · the Great Tree', the whole game (charter.md #name-use)
+  'home.hint.wenna.open': 'My roots reach a long way, little sprout.',   // Ask the Tree in her voice (js/hints.js)
+
   // ---- Under the Roots, the first dungeon (S-059)
   'home.ur.sign.1': 'Lanterns by the Lamplighters. If one goes out, please light it again.',
 

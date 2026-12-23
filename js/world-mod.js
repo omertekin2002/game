@@ -1072,17 +1072,21 @@ const mod = {
     P.sockets.forEach((s, i) => { _m.makeTranslation(s.x, s.y, s.z); im.setMatrixAt(i, _m); });
     im.castShadow = false; im.computeBoundingSphere();
     this.root.add(this.spanCull(im, [P.x, P.z], 60));
-    this.sockets = { im, mat, shown: [true, true, true] };
-    const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+    this.sockets = { im, mat, shown: [true, true, true], size: [1, 1, 1] };
     this.anim.push((t) => {
       const per = TW.socketPulse, k = 0.5 + 0.5 * Math.sin((t / per) * TAU);
       const gk = mat.userData.glowK;   // toon.js internal (WP7 owns it): pulse only while it exists
-      if (gk && gk.value && gk.value.set) gk.value.set(0.35 + 0.4 * k, 0.6);
+      // Wenna hums (S-065, js/wenna-mod.js): the empty sockets glow brighter, and in one that holds a seed the star swells to its
+      // rim and back (a seed is near white already: its own glow alone would not show)
+      const hum = game.humGlow || 0;
+      if (gk && gk.value && gk.value.set) gk.value.set(0.35 + 0.4 * k + hum, 0.6);
       const ps = game.pedSeeds || [];
       let dirty = false;
       for (let i = 0; i < P.sockets.length; i++) {
         const s = P.sockets[i], show = !(ps[i] && ps[i].visible) && !(game.S && game.S.seeds && game.S.seeds[SEED_ORDER[i]] === 2);
-        if (show !== this.sockets.shown[i]) { this.sockets.shown[i] = show; im.setMatrixAt(i, show ? _m.makeTranslation(s.x, s.y, s.z) : ZERO); dirty = true; }
+        const size = show ? 1 : hum * 4.5;
+        this.sockets.shown[i] = show;
+        if (size !== this.sockets.size[i]) { this.sockets.size[i] = size; im.setMatrixAt(i, _m.makeScale(size, size, size).setPosition(s.x, s.y, s.z)); dirty = true; }
       }
       if (dirty) im.instanceMatrix.needsUpdate = true;
     });

@@ -101,7 +101,7 @@ describe('size limits (art-audio.md: the generated keys of each art step)', () =
   // S-037b: the journal's sheet and cover; S-046: the nine Bestiary cards, 384² webp, ≤ 40 KB each
   const CARDS = ['card_slime', 'card_mushroom', 'card_bat', 'card_bee', 'card_crab', 'card_snowpuff', 'card_boss_shroom', 'card_boss_crab', 'card_boss_frost',
     'card_dimling'];   // S-058
-  const LIMITS = { icons_journal: 70 * 1024, ui_journal_cover: 160 * 1024, ...Object.fromEntries(CARDS.map((k) => [k, 40 * 1024])) };
+  const LIMITS = { icons_journal: 70 * 1024, ui_journal_cover: 160 * 1024, ui_frame_wenna_corner: 12 * 1024, ui_wenna_glow: 40 * 1024, ...Object.fromEntries(CARDS.map((k) => [k, 40 * 1024])) };
   test('every generated key is in the manifest and within its byte limit', () => {
     const M = manifest();
     const over = Object.entries(LIMITS).flatMap(([k, max]) => {

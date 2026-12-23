@@ -35,6 +35,8 @@ art-audio.md §1.1, copied exactly; the kind suffix follows it, then the subject
 | <a id="horizon_isle_e"></a>`horizon_isle_e` | S-064 | GPT Sol (Codex `image_gen.imagegen`), 2171 × 724 PNG (its size for a 2048 × 614 ask); the second generation (the first gave the volcano a kettle's handle and knob) | Preamble<br><br>A far-away island silhouette seen from sea level across 2 km of water, hazy and pale, low contrast, blue-lilac atmospheric haze, no outline, the island sits on a flat horizon line along the bottom edge, plain white background above.<br><br>A far-away volcanic island shaped like a round teakettle, a single soft plume of white steam from its spout-like peak, a few dark trees on its terraced flank, a tiny warm-lit forge village at its foot, black sand at its foot. Palette: #3b3540 #e66f4f #f4d1a6 #8fc7a0.<br><br>2048 × 614 PNG, 3.34:1 panoramic. Round cone with a spout-like side vent breathing one thin curl of steam, terraced green flanks, little forge town with warm chimneys and a small black-sand beach. Match shipped references for distant pale blue-lilac colour, painterly finish and flat base geometry only. Paint a single cutout island with one perfectly horizontal base along the bottom, without any painted water, sky colour, horizon stripe, frame, or other objects. Uniform pure white outside the silhouette. Keep the entire steam curl in frame; shade it very faintly in lilac so the white key can preserve it.<br><br>Make the silhouette geologically natural. The resemblance to a teakettle comes entirely from the broad rounded volcanic cone and one little rock vent on its shoulder; omit any handle, knob, lid, or smooth manufactured geometry. Attach the thin lilac-white steam curl visibly to the vent so it keys as part of one contiguous cutout. Feature the village at about 38 percent of the width, and make its buildings tiny, as seen at a distance. Use absolutely flat pure white (#FFFFFF) outside the island, with no paper grain in that white. | [the horizon commands below](#horizon-command): white key, slice, scaled to fit 1016 × 299 and stood on row 303 of the 1024 × 307 card as the shipped four are (stretching it to the card would have made it 4 % wider) → webp q 82: 21 KB | 2026-12-23 |
 | <a id="horizon_isle_f"></a>`horizon_isle_f` | S-064 | GPT Sol (Codex `image_gen.imagegen`), 2172 × 724 PNG (its size for a 2048 × 614 ask) | Preamble<br><br>A far-away island silhouette seen from sea level across 2 km of water, hazy and pale, low contrast, blue-lilac atmospheric haze, no outline, the island sits on a flat horizon line along the bottom edge, plain white background above.<br><br>A far-away long flat pale desert island with low wind-shaped dunes, a single half-buried old bell tower standing up in the middle, a few glints of glass in the sand. Palette: #efe3c8 #c9a46b #8ec9d8 #b55d4c.<br><br>2048 × 614 PNG. Salt dunes with glinting glassy ridges and a half-buried old stone bell tower, about 62 percent from left with one tiny window. Shipped reference is for scale, muted distant lilac haze, and long straight base only. Keep all the island in frame with its base as one straight horizontal line near the bottom. Solid plain pure #FFFFFF background outside the island, completely untextured. No painted sky or water. | as `horizon_isle_e` (this one is longer and lower: stretching it to the card would have made the tower a fifth taller): 19 KB | 2026-12-23 |
 | <a id="horizon_window"></a>`horizon_window` | S-064 | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask) | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects.<br><br>A soft round warm glow with a faint four-point twinkle, a bright creamy core fading to nothing. Palette: #ffd98a #f2b45a.<br><br>1024 × 1024 PNG. Paint one continuous soft warm light, slightly gold around the core and gently fading into completely flat pure white. Extremely faint short twinkle points, no hard outline, no other marks, no visible paper texture. | [the horizon commands below](#horizon-command): the plain white key left a hole in the pale core and a flat white disc round it, so the alpha is how much gold covers the paper (the blue channel), and along each ray from the centre never less than farther out → 60² in a 64² file, webp q 90: 3 KB. Drawn additive | 2026-12-23 |
+| <a id="ui_frame_wenna_corner"></a>`ui_frame_wenna_corner` | S-065 | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask) | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects.<br><br>A small curl of golden leaves and one pink blossom, painted. Palette: #e8c66a #f7b6c8 #9bd46a.<br><br>1024 × 1024 PNG. One compact connected decoration bent to sit in an upper-left UI corner, a soft thin stem with rounded golden leaves and exactly one muted pink blossom. Give it breathing room on every side and make the entire exterior absolutely flat pure #FFFFFF. No ground shadow, extra petals, paper texture outside the motif, border or other objects. | [Wenna's commands below](#wenna-command): white key, cut out, 126 px at its longest in a 128² file, against the upper left corner (the frame draws it mirrored, on its upper right), webp q 90: 6 KB | 2026-12-23 |
+| <a id="ui_wenna_glow"></a>`ui_wenna_glow` | S-065 | GPT Sol (Codex `image_gen.imagegen`), 1672 × 941 PNG (its size for a 1024 × 576 ask) | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects.<br><br>A soft golden light vignette: empty centre, a warm gold glow toward the edges and corners. Palette: #ffe9a8 #f2b45a.<br><br>1024 × 576 PNG, widescreen 16:9. For this inverted white-key overlay, the entire central half of the image is featureless flat pure white. Smooth pale golden tint slowly increases outwards to touch all four outside edges, strongest in the corners. Continuous even vignette, no objects, visible outline or paper texture. | [Wenna's commands below](#wenna-command): the white middle keyed out by how much gold covers it (the blue channel), no more than 50 % opaque in the corners, so the world stays readable by day and warm by night; the paper's grain blurred away; 1024 × 576 webp q 60 with lossless alpha: 32 KB | 2026-12-23 |
 
 ## Procedural commands
 
@@ -152,4 +154,34 @@ im=Image.fromarray(np.dstack([rgb,k*255]).astype(np.uint8),'RGBA')
 b=im.getchannel('A').point(lambda v:255 if v>5 else 0).getbbox();s=max(b[2]-b[0],b[3]-b[1]);m=((b[0]+b[2])//2,(b[1]+b[3])//2)
 im=im.crop((m[0]-s//2,m[1]-s//2,m[0]+s//2,m[1]+s//2)).resize((60,60),Image.LANCZOS)
 o=Image.new('RGBA',(64,64));o.paste(im,(2,2));o.save(sys.argv[2],quality=90,method=6)
+```
+
+<a id="wenna-command"></a>Wenna's frame and glow (S-065), run with the raw PNGs in `raw/` (outside the repo). The corner: art-audio.md's white-key
+one-liner (`raw/ui_frame_wenna_corner.png` → `raw/corner_a.png`), then
+
+```sh
+python3 -I tools/slice_sheet.py raw/corner_a.png raw/corner --alpha 40 --down 4 --grow 3 --min 2000
+python3 -I corner.py raw/corner/part_00.png assets/ui/ui_frame_wenna_corner.webp
+python3 -I vignette.py raw/ui_wenna_glow.png assets/ui/ui_wenna_glow.webp
+```
+
+```py
+# corner.py
+import sys
+from PIL import Image
+im=Image.open(sys.argv[1]).convert('RGBA'); im=im.crop(im.getbbox()); s=126/max(im.size)
+im=im.resize((round(im.width*s),round(im.height*s)),Image.LANCZOS)
+cv=Image.new('RGBA',(128,128)); cv.paste(im,(1,1)); cv.save(sys.argv[2],quality=90,method=6)
+
+# vignette.py
+import sys,numpy as np;from PIL import Image,ImageFilter
+im=Image.open(sys.argv[1]).convert('RGB').resize((1024,576),Image.LANCZOS)
+w=im.resize((1144,696));w.paste(im,(60,60))                                         # (a margin, so the blur does not pull the rim in)
+a=np.asarray(w.filter(ImageFilter.GaussianBlur(14)).crop((60,60,1084,636))).astype(np.float32)   # it is light: no paper grain
+p=np.median(a[238:338,462:562].reshape(-1,3),0)                                    # the white middle
+k=np.clip(((p-a)/p).max(2)/0.68,0,1)                                                # how much gold covers it: the blue it takes away, 1 in the corners
+u=np.maximum(k[...,None],0.05)**0.5
+rgb=np.clip((a-p*(1-u))/u,0,255)                                                    # its own soft gold, half un-mixed from the white
+al=np.clip(k-0.03,0,1)**1.35*0.62*255
+Image.fromarray(np.dstack([rgb,al]).round().astype(np.uint8),'RGBA').save(sys.argv[2],quality=60,alpha_quality=100,method=6)
 ```

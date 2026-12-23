@@ -16,6 +16,7 @@ import { thornCut } from './gates.js';
 import { portalState, doorPortal, doorSeen } from './portals.js';
 import { HOME_REALM } from './save.js';
 import { plaqueOf } from './shelves.js';
+import { wennaName, wennaNight, wennaPick, wennaText, wennaTold } from './content/wenna.js';
 import { afterTalk, introLines, pick as pickDialogue, textOf } from './dialogue.js';
 import { t as text } from './text/index.js';
 import { combat as TC, actors as TA } from './tune.js';
@@ -503,10 +504,34 @@ export const InteractMixin = {
     const carried = SEED_ORDER.filter((id) => S.seeds[id] === 1);
     const placed = progress.placed(S);
     if (!carried.length) {
+      if (S.flags.wennaAwake) return this.talkWenna();
       if (placed >= 3) this.ui.say(['The three Starseeds hum happily in their sockets. The Great Tree is thriving!'], { name: 'Pedestal' });
       else this.ui.say(['A mossy stone pedestal with three little star-shaped sockets.', placed + ' of 3 Starseeds are home. ' + (placed === 0 ? 'The grumpy guardians still have them...' : 'Find the rest, Pip!')], { name: 'Pedestal' });
       return;
     }
     this.startPlace(carried);   // cutscenes.js: staging, camera and the placing itself
+  },
+  /** Talk at the pedestal once Wenna is awake (S-065, js/content/wenna.js): her line for where the story stands, in her frame.
+   *  The first Talk of a game night opens with the night line (which night, and her last line: runtime only, js/wenna-mod.js
+   *  forgets both with the session). What the Talk changes is saved after the last box, as a villager's is. The look goes up
+   *  to her face, over the seeds, and comes back down to the pedestal after, unless the player has looked elsewhere */
+  talkWenna() {
+    const S = this.S, pick = wennaPick(S, this.wennaLast), night = wennaNight(S, this.talkCtx().hour);
+    const view = this.view, P = this.world.pedestal, face = this.settings.get('dialogueLookAt') !== false && this.sceneAnchor(null, 'w:greatTree.face', _v);
+    if (face) view.faceTo(face.x, face.y, face.z, { dur: 0.6, hold: Infinity });
+    const up = view.assist;
+    const lines = [text(wennaText(pick.line))];
+    if (night !== null && night !== this.wennaNight) lines.unshift(text('home.wenna.night'));
+    sfx('talk');
+    this.ui.say(lines, {
+      name: wennaName(S), frame: 'wenna',
+      onDone: () => {
+        if (night !== null) this.wennaNight = night;
+        this.wennaLast = pick.line;
+        wennaTold(S, pick.line);
+        this.save(true);
+        if (face && view.assist === up) view.faceTo(P.x, P.y + P.top, P.z, { dur: 0.4 });
+      },
+    });
   },
 };

@@ -14,7 +14,7 @@ import { settings } from './settings.js';
 import { Assets } from './assets.js';
 import { hud as TH } from './tune.js';
 import { fmtKeys, keyParts, deviceKind, esc } from './hud/keys.js';
-import { iconHtml, iconUrl, preloadIcons, splitKey, CELL_GLYPH } from './hud/icons.js';
+import { iconHtml, iconUrl, leafHtml, preloadIcons, splitKey, CELL_GLYPH } from './hud/icons.js';
 import { Feedback, sty } from './hud/feedback.js';
 import { uiSfx } from './hud/sound.js';
 import { Feed, Notices, Coach, KeyHints, hudMem } from './hud/notify.js';
@@ -125,6 +125,7 @@ export class UI {
     this.toastEl = this.feedEl;    // toasts are feed lines now (G.debug.hud hides it with the HUD)
     this.bosscard = el('div', '', '<div class="badge"></div><div class="bw"><div class="bt"></div><div class="bs"></div></div>', R); this.bosscard.id = 'bosscard';
     this.vignette = el('div', '', null, R); this.vignette.id = 'vignette';
+    this.wennaGlow = el('div', '', null, R); this.wennaGlow.id = 'wenna-glow';   // lit while Wenna speaks (S-065, js/wenna-mod.js)
     this.dizzyEl = el('div', '', '<div class="stars"><i>✦</i><i>✦</i><i>✦</i><i>✦</i><i>✦</i></div><div class="dt">Pip got dizzy!</div>', R); this.dizzyEl.id = 'dizzy';
     this.flashEl = el('div', '', null, R); this.flashEl.id = 'flash';
     // dialogue
@@ -221,6 +222,16 @@ export class UI {
     if (vu) { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { this.vignette.style.setProperty('--vig', `url("${vu}")`); this.vignette.classList.add('art'); }; im.src = vu; }
     const pu = Assets.url('ui', 'ui_paper');
     if (pu) { const im = new Image(); im.onload = () => { $('.card', this.mapEl).style.backgroundImage = `url("${pu}")`; }; im.src = pu; }
+  }
+  /** S-065: Wenna's art, once she is awake (js/wenna-mod.js asks as her first words come near): the glow round the screen and
+   *  her frame's corner of golden leaves. Without them the glow is a CSS gradient and the corner stays plain (styles.css) */
+  loadWennaArt() {
+    if (this.wennaArtOn) return;
+    this.wennaArtOn = true;
+    for (const [key, name] of [['ui_wenna_glow', '--wglow'], ['ui_frame_wenna_corner', '--wcorner']]) {
+      const u = Assets.url('ui', key);
+      if (u) { const im = new Image(); im.onload = () => this.root.style.setProperty(name, `url("${u}")`); im.src = u; }
+    }
   }
   overlay(id, html) {
     const o = el('div', 'overlay hidden', html, this.root);
@@ -810,9 +821,9 @@ export class UI {
     // (S-057: a tool's item-get names its cell alone, 'lantern')
     const key = o.portrait && !spriteUrl(o.portrait) && CELL_GLYPH['icons_items:' + o.portrait] ? 'icons_items:' + o.portrait : o.portrait;
     const sp = key ? splitKey(key) : null, cell = !!(sp && sp[0] !== 'sprites');
-    const u = key && !cell ? spriteUrl(sp ? sp[1] : key) : null;
-    P.innerHTML = cell ? iconHtml(key, CELL_GLYPH[key] || '✦', 'pcell') : u ? `<img src="${u}" alt="" onerror="this.parentNode.parentNode.classList.add('noportrait')">` : '';
-    this.dlgEl.classList.toggle('noportrait', !u && !cell);
+    const u = key && !cell ? spriteUrl(sp ? sp[1] : key) : null, leaf = frame === 'wenna';   // S-065: hers is a gold leaf
+    P.innerHTML = leaf ? leafHtml() : cell ? iconHtml(key, CELL_GLYPH[key] || '✦', 'pcell') : u ? `<img src="${u}" alt="" onerror="this.parentNode.parentNode.classList.add('noportrait')">` : '';
+    this.dlgEl.classList.toggle('noportrait', !u && !cell && !leaf);
     // an NPC speaking in first person: the real face is framed in view, the portrait hides (C14) — r4: unless the speaker
     // stands more than TUNE.hud.dlgFar m from the eye (Elder Shellby's opening, 7.6 m off: a 60 px face)
     this.dlg.npc = !!(o.portrait && /^npc_/.test(o.portrait));

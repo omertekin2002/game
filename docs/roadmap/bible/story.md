@@ -1729,3 +1729,9 @@ radial gradient in the listed colours.
 27. **Act IV attack lock:** Pip's attack input is disabled within 12 m of Mote throughout Act IV (Pip never hits Mote).
 28. **Before the true-ending threshold**, Shellby states the numbers plainly (8 letters, 50 acorns) and the journal
     shows both counts.
+29. **Wenna at the pedestal as built** (2026-12-23, S-065). Her name on the plate is `#8a6230`, the same brown a little darker than `#b8894a`,
+    which reads at only 2.8:1 on `#fff1c9` (the step asks for 4.5:1). The game has no dark theme, so the frame's dark values wait
+    for one. **Turn rule:** when a stage's lines are all heard and `lines[wennaLine % n]` is the line she said last, she says the next
+    one, so no line comes twice running. **Night line:** the night is numbered by the running clock's day (`clock.day`, +1 at 05:00)
+    and not by `floor(playTime / 480)`, which drifts into the night as scenes hold the clock and would wake her twice. The look goes up to
+    her face for a Talk and back to the pedestal after. In a scene her music lasts from her first box to the scene's end.

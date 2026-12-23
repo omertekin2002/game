@@ -30,6 +30,7 @@ export default {
   'ui.journal.equipped': 'Equipped',
   // the Lore tab (S-038a, js/hud/journal-lore.js)
   'ui.lore.myth': 'The Myth',
+  'ui.lore.wenna': 'Wenna said',   // S-065
   'ui.lore.keepsakes': 'Keepsakes',
   'ui.lore.scenes': 'Scenes',
   'ui.lore.unfound': 'Keepsake {n} · ???',
@@ -45,6 +46,8 @@ export default {
   'ui.ask.shellby.pre': 'Hmm, let me think, dear...',
   'ui.ask.nothing.home': 'There\'s still plenty asleep on Starseed Isle, dear.',
   'ui.ask.done.home': 'The isle is all yours, dear. Go and enjoy it.',
+  'ui.ask.nothing.home.wenna': 'There\'s still plenty asleep on Starseed Isle.',   // S-065: "dear" with "little sprout" is Shellby's
+  'ui.ask.done.home.wenna': 'The isle is all yours. Go and enjoy it.',
   // the Bestiary tab (S-046, js/hud/journal-best.js)
   'ui.best.creatures': 'Creatures',
   'ui.best.guardians': 'Guardians',

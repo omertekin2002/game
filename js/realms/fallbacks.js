@@ -247,6 +247,8 @@ export const FALLBACKS = {
   'ui.action_icons': 'F-none',                 // nothing reads the sheet: the act_* keys are used one by one
   'ui.pictos': 'F-none',                       // as action_icons, for the pic_* keys
   'ui.icons_journal': 'F-glyph:✎ ◆ ♞ ❦ ⌖ ✿ ✲ · ‥ ✉ ✺ ↺',   // S-037b: one per cell, each caller's glyph (js/hud/icons.js)
+  'ui.ui_wenna_glow': 'F-canvas:CSS radial gradient #ffe9a8 (styles.css #wenna-glow)',   // S-065
+  'ui.ui_frame_wenna_corner': 'F-none',        // S-065: her frame without the ornament
   'ui.ui_journal_cover': 'F-canvas:CSS two-page spread (js/hud/journal.js)',   // S-037b
   'ui.icons_items': 'F-glyph:' + ITEM_CELLS.map(([, g]) => g).join(' '),   // S-052b row 4, S-057 row 1: one per cell (CELL_GLYPH)
   'ui.card_slime': CARD,   // S-046

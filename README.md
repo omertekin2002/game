@@ -229,7 +229,7 @@ screenshot to `test-results/` (the PWA test builds its site into `test-results/p
 (`.github/workflows/ci.yml`) runs 15 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
 only): `unit`, `e2e` (`smoke`, `opening` and `skyride`), `pwa`, `playthrough`, and 11 grouped `inpage` jobs (`core-wp1-wp3-wp8-wp9-act1`
 in two pages, `wp4-wp7`, `story-bosses-species-journal` plus `journal-layout` once more at `390x844` with
-`?noassets=all`, `realm` in four shards, `tools` with `dungeons` in two shards, `act-home` and `wenna`); heavy suites stay out of CI. The push of a PR's merge commit to `main` runs only `unit`
+`?noassets=all`, `realm` in four shards, `tools` with `dungeons` in two shards, `act-home`, and `wenna` with `wenna-layout`, the latter once more on the same phone); heavy suites stay out of CI. The push of a PR's merge commit to `main` runs only `unit`
 (the PR's run covered the merge); Playwright's Chromium is cached between runs.
 
 Chapters (`tests/chapter.mjs`, S-030): each chapter is a spec in `tests/fixtures/chapters/<id>.json` (`id`, `start` (a
@@ -281,7 +281,8 @@ then T raises and lowers it (or `lantern(true)` / `lantern(false)`), and `dungeo
 species back).
 `G.debug.realm('sandbox_cottage')` goes inside the test cottage (a home interior); its door is the house front in
 `G.debug.realm('sandbox', 'cottage')`. `G.debug.flags.set('wennaAwake', true)` shows the root door on the Great
-Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it); `G.debug.realm('nook')` goes straight into Pip's Nook;
+Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it) and wakes her: Talk at the pedestal, Ask the Tree in her
+voice, her hum near by (`G.debug.wenna()` reads the state; `lanternGot` and `ch8` move her lines on); `G.debug.realm('nook')` goes straight into Pip's Nook;
 `G.debug.flags.set('lanternGot', true)` opens the Keepsake Hollow beside it, and the open stair (or
 `G.debug.realm('under_roots')`, `?debug=1&realm=under_roots`) leads into the first dungeon, rooms 1-5 so far.
 
@@ -294,7 +295,7 @@ await G.debug.test.list()           // suite names, test counts, which are heavy
 ```
 
 `'all'` runs `smoke`, `look`, `feel-basic`, `save-migrate`, `wp1` … `wp9`, `act1`, `story`, `journal`, `realm`, `species`, `bosses`,
-`tools`, `dungeons`, `act-home` and `wenna`. Heavy /
+`tools`, `dungeons`, `act-home`, `wenna` and `wenna-layout`. Heavy /
 opt-in suites run only by name: `journal-layout`, `wp1-heavy`, `wp2-heavy`, `wp3-heavy`, `wp4-matrix`, `wp5-heavy`,
 `wp6-heavy`, `wp7-hitch` (first thing in a fresh page), `wp7-sweep`, `wp8-perf`, `wp9-heavy`, `bosses-perf`; the GPU
 ones are meant for a 1920×1080 window. The tests restore your save and settings when they finish. A few timing checks

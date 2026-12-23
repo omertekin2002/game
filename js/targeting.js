@@ -267,7 +267,7 @@ export const TargetingMixin = {
       if (pick) { pick.ang = null; pick.dist = bd; }
     }
     if (!pick) { this._tgt = null; return null; }
-    if (cur && cur.o === pick.o) { copyCand(cur, pick); cur.lostAt = -1; if (LOCKS[cur.kind] || cur.kind === 'plaque' || cur.kind === 'kindle') this.labelTarget(cur); return cur; }   // a key picked up meanwhile: Look → Unlock
+    if (cur && cur.o === pick.o) { copyCand(cur, pick); cur.lostAt = -1; if (LOCKS[cur.kind] || cur.kind === 'plaque' || cur.kind === 'kindle' || cur.kind === 'pedestal') this.labelTarget(cur); return cur; }   // a key picked up meanwhile: Look → Unlock
     const t = copyCand({ o: null, kind: '', px: 0, py: 0, pz: 0, R: 0, range: 0, x: 0, y: 0, z: 0, h: 0, ang: 0, dist: 0, lostAt: -1, since: now, verb: '', name: '', label: '', key: '' }, pick);
     return (this._tgt = this.labelTarget(t));
   },
@@ -305,6 +305,7 @@ export const TargetingMixin = {
     }
     else if (t.kind === 'plaque') { const p = plaqueOf(this.S, o.land); t.verb = p ? p.verb : 'Look'; t.name = text('ui.nook.plaque.read'); }   // 'Look · Plaque', 'Read · Plaque' (S-056b)
     else if (t.kind === 'secret') { const s = secrets.get(o.id); t.verb = (s && s.verb) || 'Look'; t.name = (s && s.label) || 'Something'; }   // 'Look · Something glowing'
+    else if (t.kind === 'pedestal' && this.S.flags.wennaAwake && !(progress.carried(this.S) > 0)) { t.verb = 'Talk'; t.name = text('home.wenna.prompt'); }   // 'Talk · the Great Tree' (S-065)
     else {
       t.verb = t.kind === 'pedestal' ? (progress.carried(this.S) > 0 ? 'Place' : 'Look') : VERB[t.kind] || 'Use';
       t.name = NAME[t.kind] || o.name || t.kind;

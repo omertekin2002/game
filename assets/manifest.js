@@ -217,6 +217,8 @@ window.ASSET_MANIFEST = {
     vista_shores: { src: 'assets/ui/vista_shores.jpg' },
     vista_meadow: { src: 'assets/ui/vista_meadow.jpg' },
     ui_vignette_hurt: { src: 'assets/ui/ui_vignette_hurt.webp' },
+    ui_wenna_glow: { src: 'assets/ui/ui_wenna_glow.webp' },               // S-065: round the screen while Wenna speaks (js/ui.js loadWennaArt)
+    ui_frame_wenna_corner: { src: 'assets/ui/ui_frame_wenna_corner.webp' },   // S-065: the curl of leaves on her frame's corner
     ui_cursor: { src: 'assets/ui/ui_cursor.png' },
     ui_paper: { src: 'assets/textures/ui_paper.jpg' },               // seamless parchment
     icon_tree: { src: 'assets/ui/icon_tree.webp' },

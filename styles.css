@@ -425,6 +425,10 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
 #fade { position: absolute; inset: 0; background: #2a1a12; opacity: 0; }
 /* the full-screen tints: skipped by paint while clear, their own layer only while lit (ui.js setVignette / setFlash / setFade) */
+/* S-065: soft gold round the screen while Wenna speaks (js/wenna-mod.js): the painting once it is in (js/ui.js loadWennaArt), else this
+   gradient */
+#wenna-glow { position: absolute; inset: 0; background: var(--wglow, radial-gradient(ellipse at center, transparent 55%, rgba(255, 233, 168, 0.35))) center / 100% 100% no-repeat; opacity: 0; visibility: hidden; transition: opacity 0.6s, visibility 0s 0.6s; }
+#wenna-glow.lit { opacity: 1; visibility: visible; transition: opacity 0.6s; }
 #vignette:not(.lit), #flash:not(.lit), #fade:not(.lit) { visibility: hidden; }
 #vignette.lit, #flash.lit, #fade.lit { will-change: opacity; }
 #dizzy { position: absolute; left: 50%; top: 32%; transform: translate(-50%, -50%) scale(0.5); opacity: 0; text-align: center; transition: opacity 0.3s, transform 0.5s cubic-bezier(.3,1.6,.6,1); }
@@ -473,6 +477,23 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #dialogue.show.idle .arrow { animation-play-state: running; }
 @keyframes arrowb { 0%,100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
 #dialogue.noportrait .portrait, #dialogue.fpnpc .portrait { display: none; }
+
+/* Wenna's frame (S-065; story.md#art): cream and soft gold, a gold leaf for the portrait, a slow glint along the border (off with
+   motion comfort) and, once its painting is in, a curl of golden leaves on the corner. #dialogue wears it (ui.say, frame 'wenna'),
+   Ask the Tree's leaf card and the Lore tab's "Wenna said" */
+.frame-wenna { background: rgba(255, 248, 230, 0.92); color: #4a3a22; border: 3px solid #e8c66a; box-shadow: inset 0 0 18px rgba(255, 233, 168, 0.45); }
+#dialogue.frame-wenna { background: rgba(255, 248, 230, 0.92); color: #4a3a22; border: 3px solid #e8c66a; box-shadow: inset 0 0 18px rgba(255, 233, 168, 0.45), var(--shadow); }
+#dialogue.frame-wenna .name { background: #fff1c9; color: #8a6230; border-color: #e8c66a; }
+#dialogue.frame-wenna .arrow { border-top-color: #b8894a; }
+#dialogue.frame-wenna .portrait { border-color: #e8c66a; background: radial-gradient(circle at 50% 45%, #fffdf2, #ffe9a8); }
+.wleaf { width: 74%; height: 74%; }
+#dialogue.frame-wenna::before, .jask.frame-wenna::before { content: ''; position: absolute; inset: -3px; border-radius: inherit; padding: 3px; pointer-events: none; opacity: 0;
+  background: linear-gradient(115deg, transparent 22%, #fffdf0 36%, transparent 50%, #fffdf0 78%, transparent 90%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+#dialogue.show.frame-wenna::before, .jask.frame-wenna::before { animation: wglint 4s ease-in-out infinite; }
+#ui.calm .frame-wenna::before { animation: none; }
+@keyframes wglint { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+#dialogue.frame-wenna::after, .jask.frame-wenna::after { content: ''; position: absolute; top: calc(-16px * var(--u)); right: calc(-12px * var(--u)); width: calc(92px * var(--u)); height: calc(92px * var(--u)); transform: scaleX(-1); pointer-events: none; background: var(--wcorner, none) center / contain no-repeat; }
 
 /* ---- cards over a dimmed world (pause, settings, controls, map, ending, shop) */
 .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(42, 26, 18, 0.45); pointer-events: auto; opacity: 0; transition: opacity 0.25s; }
@@ -718,6 +739,11 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #journal .jasph { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
 #journal .jasn { font-size: 16px; }
 #journal .jpre { margin: 0 0 6px; font-style: italic; color: #6b5a48; }
+#journal .jask.frame-wenna { position: relative; background: #fff8e6; border: 3px solid #e8c66a; color: #4a3a22; }
+#journal .jask.frame-wenna .jasn { color: #8a6230; }
+#journal .jask.frame-wenna::after { top: -14px; right: -3px; width: 66px; height: 66px; }   /* (the page scrolls: nothing past its side) */
+#journal .frame-wenna.jwenna { background: #fff8e6; padding: 14px 18px; border-radius: 16px; font-size: 18px; line-height: 1.45; }
+#journal .jwenna p { margin: 0; }
 #journal .jnudge, #journal .janswer { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 6px; font-size: 16px; line-height: 1.4; }
 #journal .janswer { font-weight: 600; }
 #journal .jaico { width: 22px; height: 22px; flex: none; }

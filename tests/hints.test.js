@@ -117,14 +117,21 @@ describe('hint sources', () => {
 });
 
 describe('the voice', () => {
-  test('Elder Shellby until Wenna wakes, then wenna (S-065 registers her; until then Shellby\'s pre line)', () => {
+  test('Elder Shellby until Wenna wakes, then Wenna, in her frame (S-065)', () => {
     expect(HINT_VOICES.shellby).toEqual({ name: 'Elder Shellby', portrait: 'npc_turtle', frame: 'default', pre: 'ui.ask.shellby.pre' });
-    expect(Object.keys(HINT_VOICES)).toEqual(['shellby']);
+    expect(HINT_VOICES.wenna).toEqual({ name: 'Wenna', portrait: null, frame: 'wenna', pre: 'home.hint.wenna.open' });
+    expect(Object.keys(HINT_VOICES)).toEqual(['shellby', 'wenna']);
     const S = fixture('act1-fresh');
     expect(hintVoice(S)).toBe('shellby');
     S.flags = { ...S.flags, wennaAwake: true };
     expect(hintVoice(S)).toBe('wenna');
-    expect(ask(S, 'mq-act1', 1)).toMatchObject({ voice: 'wenna', pre: 'Hmm, let me think, dear...' });
+    expect(ask(S, 'mq-act1', 1)).toMatchObject({ voice: 'wenna', pre: 'My roots reach a long way, little sprout.', id: 'ht.mq-act1.seeds.n' });
+  });
+  test('the "nothing" lines in her voice leave out Shellby\'s "dear" (with "little sprout" it is his marker, charter.md)', () => {
+    const S = fixture('act1-bloomed');
+    S.flags = { ...S.flags, wennaAwake: true };
+    expect(ask(S, undefined, 1)).toMatchObject({ id: 'ui.ask.nothing.home.wenna', text: 'There\'s still plenty asleep on Starseed Isle.', source: 'nothing' });
+    expect(ask(S, undefined, 1, { complete: true, realm: 'cc' })).toMatchObject({ id: 'ui.ask.done.home.wenna', text: 'The isle is all yours. Go and enjoy it.' });
   });
 });
 

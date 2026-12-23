@@ -64,6 +64,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/content/dialogue/<realm>.js`, `js/content/scenes/<realm>.js`, `js/content/quests/<realm>.js` | the content tables: dialogue entries, scene scripts and quests of a realm (home's today), registered by `dialogue.js`, `scenes.js` and `quests.js` at import | §15b, §15c, §15e |
 | `js/quests.js`, `js/quests-mod.js` | quests (S-036, `docs/roadmap/bible/systems.md#quests`): `addQuests`, `stepOf`, `advance`, `active`, `objective` / `hudObjective` / `questMarker`, `journalQuests`, `tracked` / `setTracked` (pure; unit-tested in `tests/quests.test.js`); module `quests` advances them on events and emits `EV.QUEST` | §15e |
 | `js/hints.js` | Ask the Tree (S-038b, `docs/roadmap/bible/systems.md#hints`): `askHint`, `askCtx`, `registerHintSource`, `HINT_VOICES`, `hintVoice` (pure; unit-tested in `tests/hints.test.js`) | §15f |
+| `js/content/wenna.js`, `js/wenna-mod.js` | Wenna awake (S-065, `docs/roadmap/bible/story.md#wenna-lines`): her stages and lines, `wennaPick`, `wennaTold`, `wennaHeard`, `wennaNight`, `wennaName` (pure; unit-tested in `tests/wenna.test.js`); module `wenna`: the glow and the music while she speaks, her hum by the pedestal, `G.debug.wenna` | §15b |
 | `js/content/flags.js` | the flag registry `FLAGS` (story milestones, families, counters, toggles, choices, the shipped M01-M02 flags) and `matchFlag(key)`; the content lint (`tests/content.test.js`) checks conditions, effects, code-named flag keys and fixture saves against it | §12 |
 | `js/completion.js` | completion tally `completion(W, S)` for the tracker on the pause menu and map card (`js/hud/tracker.js`); pure, unit-tested in `tests/completion.test.js` | §12 |
 | `js/view/view.js` | `ViewController`: look, camera pose, FOV, near plane, layers, shots | §7, [WP1](wp/WP1.md) |
@@ -229,7 +230,7 @@ The registry, in call order: `wp1-feel` (`view/feel.js`), `wp2-viewmodel` (`view
 `portals` (`portals-mod.js`), `lights` (`lights-mod.js`, S-042 light sources), `bestiary` (`bestiary-mod.js`, S-046:
 the Bestiary's records, §15f), `abilities` (`abilities-mod.js`, S-048 movement hooks), `gates` (`gates-mod.js`, S-048
 gate objects, §9c), `dungeon` (`dungeon-mod.js`, S-050, §9b), `shelves` (`shelves-mod.js`, S-056b, §9b.9), `lantern` (`tools/lantern.js`, S-057, §15d),
-`sled` (`sled/sled.js`, S-158a, §15g).
+`sled` (`sled/sled.js`, S-158a, §15g), `wenna` (`wenna-mod.js`, S-065, §15b).
 
 - World-bound state (S-020): a module that builds from the world (meshes from `W`, lists or references into
   `game.scenery`) builds it in `onWorld(W, prev)`, disposing its old build first, and calls `this.onWorld(game.world,
@@ -1925,12 +1926,13 @@ track, then `drop`, `add`, `voices` and the top-level overrides), compiles and s
 `G.audio.check(name)` runs the validator on a stored track (`tests/audio.test.js`, the `realm` suite), `track()` names
 the playing track. `G.audio.addAmbience(name, bed)` adds a bed (`wind`, `waves`, `ev`, plus `drone`, `tones` and
 `dim` multipliers applied while `ambience(id, { dim: true })`). `game.updateMusic()` plays the region's `music`, else
-`W.palette.music`, else `village`; the bloomed village's `ending` theme is home only. `V` holds the lands' voices
+`W.palette.music`, else `village`; the bloomed village's `ending` theme is home only. Before any of these comes Wenna's track `wenna`
+while `game.wennaTalks` (S-065, §15b). `V` holds the lands' voices
 (marimba, windflute, fiddle, accordion, cello, musicbox, choir, brass), `PERC` adds `w a p d c e`, and the SFX bank the
 lands' ambience one-shots (`ambMoth` … `ambWaterfall`), all from `art-audio.md` §12.2 and §13.1.
 `audio-bus.js` plays sounds from events (steps per surface, jump, land, the
 three swings, hits, clink, kills, hurt, dizzy, dash, pickups, potion, item-get fanfare, chests, view switch, lock on /
-off, every telegraph, shockwave rumble, boss intro, region ambience beds (the bed the region's `ambient` names, a room's; else its own id's, home's regions), music ducking in dialogue and the shop) and
+off, every telegraph, shockwave rumble, boss intro, region ambience beds (the bed the region's `ambient` names, a room's; else its own id's, home's regions), music ducking in dialogue (0.45; Wenna's box 0.5, -6 dB) and the shop) and
 claims the old direct-call names for that frame so nothing plays twice. The low-health heartbeat follows the HUD's beat
 (`TUNE.hud.beat` 0.9 s, soft at hp 2, full at hp ≤ 1). Volumes come from `musicVol / sfxVol / ambVol`; mute keeps its
 own key.
@@ -2058,6 +2060,19 @@ S-033b. Pure; unit-tested in `tests/dialogue.test.js` and `tests/dialogue-port.t
   `CFG.dayLength` s of play) mod their count, never random. `vars` names `VARS` providers. `frame` is one of `FRAMES`
   (`default`, `wenna`, `mote`, `memory`, `letter`, `sign`). `set` holds effects applied after the last box. `once`
   shows it once, then the flag `seen:<id>` blocks it.
+- **Wenna** (S-065) is no NPC: Use at the pedestal with `flag:wennaAwake` and no Starseed carried is `talkWenna()`
+  (`js/interact.js`). `WENNA_STAGES` (`js/content/wenna.js`) are in story order and the current stage is the last whose `when`
+  holds: append a stage for new lines, texts `home.wenna.w<n>`. `wennaPick(S, last)` gives the first line without
+  `seen:wenna.w<n>`, else `lines[wennaLine % n]`, or the next one when that is the line she said last. After the last box a Talk
+  applies `inc:wennaLine` and `set:seen:wenna.w<n>` and saves. The night line's key is the running clock's day
+  (`js/sky-home.js` `dayIndex`), kept at runtime only.
+  - Any box with `frame: 'wenna'` (`ui.say`, a scene's `say`) wears `.frame-wenna` with a drawn gold leaf for the portrait
+    (`js/hud/icons.js` `leafHtml`). Module `wenna` lights `#wenna-glow` round the screen while one is open and sets
+    `game.wennaTalks`; a scene she has spoken in keeps her track to its end. `ui.loadWennaArt()` loads the two paintings as Pip
+    first comes near or she first speaks. A scene step `say: 'wenna'` takes its name plate from `wennaName(S, scene.named)`: "The Great
+    Tree" until `wennaAwake`, or until the scene sets `named` (I.6's `label`, S-066).
+  - The hum: `HUM` in `js/wenna-mod.js`. Its light is `game.humGlow` (0..0.3), read by `animateSeeds` (the seeds) and
+    `buildSockets` (an empty socket's star glows brighter, one behind a seed swells to the socket's rim).
 - **Priority bands** (`PRI`): `SCENE` 100, `MAIN` 80, `COUNT` 60, `SIDE` 40, `MEMORY` 30, `PLACE` 20, `IDLE` 10. An
   entry's `priority` sits inside its band; `pick(npcId, S, ctx)` takes the highest-priority main entry that holds (ties:
   table order).
@@ -2221,7 +2236,8 @@ is open (`EV.MODAL { modal: 'journal' }`).
   `best.<id>.clover`, only after the first poof or calm) and the counts.
 - **Lore sections**: `registerLoreSection({ id, order, title, rows(S), detail(row, el, S, journal) })`; a section with no
   rows is hidden, and the tab is hidden when every section is. Shipped: The Myth (10: the instalments heard, `inst:1-3`;
-  `.3b` when that wording was heard), Keepsakes (20: the four `SECRETS`; an unfound one is "Keepsake {n} · ???") and
+  `.3b` when that wording was heard), Wenna said (15, S-065: a row per `seen:wenna.w<n>` in number order, the line in
+  `.frame-wenna`), Keepsakes (20: the four `SECRETS`; an unfound one is "Keepsake {n} · ???") and
   Scenes (90: every seen, replayable scene; **Watch again** → `watchAgain(id, journal)`: the journal closes silently,
   `game.replayScene(id)` plays it, and on its `SCENE_END` the journal reopens on that row; disabled unless
   `game.replayCalm()`). Later steps add Bottles, Lamp Logs, Memories, Mote's Letters and Dormy's Stories as sections.
@@ -2231,7 +2247,9 @@ is open (`EV.MODAL { modal: 'journal' }`).
   all done, none of its `until`, its `has` ability owned; done is opened, taken, lit or switched on in the save), (2) the
   selected quest's current step `hint` (else the first active main step in reach), (3) the "nothing" line
   `ui.ask.done.<realm>` once the land is complete, else `ui.ask.nothing.<realm>`. Never a specific collectible. The
-  voice (`HINT_VOICES`) is `shellby` while `!flag:wennaAwake`, `wenna` after (S-065 registers hers). The journal keeps
+  voice (`HINT_VOICES`: name, portrait, frame, `pre`) is `shellby` while `!flag:wennaAwake`, `wenna` after (S-065: `.jask` wears
+  `.frame-wenna`, and `game.wennaAsked()` plays her track until the journal closes). A voice may word a "nothing" line its own way in
+  `<the line's id>.<voice>`. The journal keeps
   the reveal level per save object and `<questId>:<step>` in memory only (`askedLevel`, `forgetAsked`); asking writes
   nothing to the save.
 - **Hoot's margin note**: `t('hoot.margin.<tab>.<act>')` (`js/cond.js` `act`), none when the id is missing.
@@ -2312,6 +2330,7 @@ Namespaces added by modules:
 | `G.debug.portals` | `list()` → `[{ id, how, x, z, to, needs, back, state, forced }]` of the active realm's portals; `force(id, to?)`, `unforce(id?)`, `showHidden(on)` (S-026, module `portals`, §9a.6) |
 | `G.debug.quest` | `list()` → `[{ id, n, step, done }]`; `set(id, step)` a data quest's step (an integer, `'done'`, or null to clear) → the step, or `false` for an unknown or adapter quest; `advance(ev)` → the `QUEST` results of an event (an `EV` key name or `{ type, ... }`) (S-036, module `quests`, §15e) |
 | `G.debug.sky` | `moteLight(on?)` (S-011b); `cards()` → `[{ key, az, w, haze, windows: [alpha, …] }]` as drawn; `win(key, t)` an isle's windows at 0..1 × the night, as a scene does, `null` hands them back (S-064, §14.3) |
+| `G.debug.wenna` | `wenna()` → `{ talks, box, asked, wait, glow, last, night }`: her music on, her box open, Ask the Tree's, s to the next hum, its light now, her last line, the night she was last woken (S-065, module `wenna`, §15b) |
 | `G.debug.sled` | `start()` (on the tray at the top, from anywhere on home once the activity is open), `stop()`, `state()` → `{ phase, s, d, v, speed, t, boost, next, hits, missed, ms }` or null, `course()` (S-158a, module `sled`) |
 
 ## 18. In-page tests (`js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js`, `realm.js`, `tools.js`)
@@ -2331,7 +2350,11 @@ quitting before a tier's beats, Motion comfort, the tray's pixels in first perso
 The `wenna` suite (M09, `js/debug/tests/wenna.js`; its own CI entry) is for the Interlude's second half. S-064's four tests: the six
 isles at their bearings with each window's light read back from the picture at its painted spot, a card gone with its painting; the
 lights from dusk to dawn, before and after `wennaAwake`, per beacon, under a scene's `winT`, across a session and a realm; the mist on
-the two far isles and their stones; and all of it in the one sky-sprite call, the atlas cells 8 px apart.
+the two far isles and their stones; and all of it in the one sky-sprite call, the atlas cells 8 px apart. S-065's five: the pedestal by
+real Use before and after `wennaAwake`, stage by stage, saved, cut short, and with a Starseed in the pocket; the night line over
+midnight, the day roll and a new session; the glow, the music, its level and the look at a Talk, through a whole scene and its skip, and
+at the title; the hum's distance, timing and light; Ask the Tree and "Wenna said". `wenna-layout` looks at her frame at the page's
+viewport: the HUD audit, 4.5:1 for the line and the name, the ornament on screen, no glint with motion comfort.
 
 The `dungeons` suite's S-056a tests play the root door and Pip's Nook on the `act1-bloomed` fixture: nothing drawn, offered
 or solid at the anchor before `wennaAwake`; in and back out in under 100 ms with it; the bed, the stair's lid, the Keepsake
@@ -2344,7 +2367,7 @@ a wave, the trench hop early and late, and the stair both ways; its map, solver 
 CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`; the
 matrix entries: `smoke look feel-basic save-migrate wp1 wp2 wp3` then, in a fresh page, `wp8 wp9 act1`; `wp4`-`wp7`;
 `story bosses species journal journal-layout`, with `journal-layout` once more at `INPAGE_VIEWPORT=390x844` and
-`INPAGE_QUERY='noassets=all'`; `realm:1/4` to `realm:4/4`; `tools dungeons:1/2`; `dungeons:2/2`; `act-home`; `wenna`); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
+`INPAGE_QUERY='noassets=all'`; `realm:1/4` to `realm:4/4`; `tools dungeons:1/2`; `dungeons:2/2`; `act-home`; `wenna wenna-layout`, the latter once more on the same phone); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
 tables, save schema, the settings store, the dynamic-resolution controller against simulated displays, the service-worker
 registration and the PWA build checks), `tests/smoke.mjs` (headless Chromium with software WebGL: New Game, then Continue a valid, a
 corrupt and a newer-version save, each load with stored settings: valid, wrong-typed, unreadable; no service worker;

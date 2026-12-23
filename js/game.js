@@ -645,6 +645,7 @@ export class Game {
     // level is right whichever track plays next (tracks without `layers` ignore it)
     if (this.S) musicLayer(this.S.ending ? 3 : progress.placed(this.S));
     if (this.fight && this.fight.phase !== 'won') return;
+    if (this.wennaTalks) { music('wenna'); return; }   // S-065: hers while she speaks (js/wenna-mod.js), wherever that is
     // S-028: the region's own track (W.regions, S-027; a realm registers its tracks at load), else the realm palette's,
     // else the village theme. The bloomed village plays the ending theme (home only)
     const W = this.world, home = !W.realm || W.realm === HOME_REALM;

@@ -133,7 +133,7 @@ jobs:
           - { id: tools-dungeons-1, args: 'tools dungeons:1/2' }
           - { id: dungeons-2, args: 'dungeons:2/2' }
           - { id: act-home, args: 'act-home' }
-          - { id: wenna, args: 'wenna' }
+          - { id: wenna, args: 'wenna wenna-layout' }
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
@@ -152,6 +152,12 @@ jobs:
       - name: Journal layout on a portrait phone (390x844) with no art (?noassets=all)
         if: matrix.id == 'story-bosses-species-journal'
         run: node tests/inpage.mjs journal-layout
+        env:
+          INPAGE_VIEWPORT: 390x844
+          INPAGE_QUERY: noassets=all
+      - name: Wenna's frame on a portrait phone (390x844) with no art (?noassets=all)
+        if: matrix.id == 'wenna' && !cancelled()
+        run: node tests/inpage.mjs wenna-layout
         env:
           INPAGE_VIEWPORT: 390x844
           INPAGE_QUERY: noassets=all

@@ -21,6 +21,7 @@ import { VARS as DIALOGUE_VARS, VAR_TOKENS } from '../js/dialogue.js';
 import { HOME_PORTALS, ROOT_DOOR } from '../js/content/portals.js';
 import { REALMS, generateRealm } from '../js/realms/index.js';
 import { activityEffects } from '../js/content/activities.js';
+import { WENNA_STAGES, wennaSeen } from '../js/content/wenna.js';
 
 // ---------------------------------------------------------------- the lint
 // The realms the lint knows: only home until the realm registry lands (S-018, INDEX §1.8). Its regions are REGIONS.
@@ -136,8 +137,12 @@ function lintDialogue(entries) {
 
 // ---------------------------------------------------------------- the content on this branch
 // Every condition and effect string the content tables carry outside dialogue, scenes and quests (those have their own
-// lints): the activity tiers (S-158a). The lint itself is tested on planted rows below.
-const CONTENT = { conditions: [], effects: activityEffects() };   // conditions: [cond, src]; effects: [effect, src, where]; the activity tiers (S-158a)
+// lints): the activity tiers (S-158a), Wenna's stages and what a Talk with her sets (S-065). The lint itself is tested on
+// planted rows below.
+const CONTENT = {   // conditions: [cond, src]; effects: [effect, src, where]
+  conditions: WENNA_STAGES.map((s) => [s.when, 'wenna ' + s.id]),
+  effects: [...activityEffects(), ['inc:wennaLine', 'wenna'], ...WENNA_STAGES.flatMap((s) => s.lines.map((l) => ['set:' + wennaSeen(l), 'wenna ' + l]))],
+};
 
 // The dialogue tables: js/content/dialogue/<realm>.js, each `export default [entries]` (systems.md#dialogue). home.js
 // ships from S-033a (Shellby, Ribbit, Miso); 7f is also tested on planted entries below.

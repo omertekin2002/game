@@ -30,15 +30,17 @@
 //    the button reads Ask again; the second shows the answer too and drops the map marker on the step's target (when it
 //    has one). The level lives in ASKED, in memory only, per save object and keyed by <questId>:<step>: it survives
 //    redraws, resets when the step changes or a new game / a load replaces the save, and is never saved or counted. Asking writes nothing to the save.
+//    Once Wenna is awake she answers (S-065): the card wears her frame with a gold leaf for the portrait, and her music plays
+//    from the asking until the journal closes (js/wenna-mod.js).
 import { G, spriteUrl } from '../core.js';
 import { BOSSES, NPCS } from '../data.js';
 import { act } from '../cond.js';
 import { JOURNAL_SECTIONS, doneSteps, journalQuests, setTracked, stepVars, targetPos, tracked } from '../quests.js';
-import { HINT_VOICES, askCtx, askHint } from '../hints.js';
+import { HINT_VOICES, askCtx, askHint, hintVoice } from '../hints.js';
 import { has, t } from '../text/index.js';
 import { fmtKeys, deviceKind, esc } from './keys.js';
 import { Assets } from '../assets.js';
-import { iconHtml, loadSheet } from './icons.js';
+import { iconHtml, leafHtml, loadSheet } from './icons.js';
 import { Nav } from './menus.js';
 import { uiSfx } from './sound.js';
 
@@ -82,8 +84,9 @@ function asked(S) { let m = ASKED.get(S); if (!m) ASKED.set(S, (m = new Map()));
 export function forgetAsked() { ASKED = new WeakMap(); fly = null; }
 /** the asked level of quest q at step in save S (0: not asked) */
 export function askedLevel(S, q, step) { return asked(S).get(q.id + ':' + step) || 0; }
-/** the hint voice's portrait (its sprite, else a cream disc with the initial) */
+/** the hint voice's portrait (its sprite, else a cream disc with the initial; Wenna's gold leaf) */
 function voicePortrait(V) {
+  if (V.frame === 'wenna') return `<span class="jpor">${leafHtml()}</span>`;
   const ini = esc((String(V.name).split(' ').pop() || '?')[0].toUpperCase()), u = spriteUrl(V.portrait);
   return u ? `<span class="jpor"><img src="${u}" alt="" draggable="false" onerror="this.parentNode.classList.add('nop');this.remove()"><b>${ini}</b></span>`
     : `<span class="jpor nop"><b>${ini}</b></span>`;
@@ -93,7 +96,7 @@ function askCard(S, q, step, level, key) {
   const a1 = askHint(S, askCtx(S, G.world, q.id, 1)), V = HINT_VOICES[a1.voice] || HINT_VOICES.shellby;
   const line = (h, icon, glyph, cls) => `<p class="${cls}">${iconHtml('icons_journal:' + icon, glyph, 'jaico')}<span class="jat">${esc(fmtKeys(h.text))}</span></p>`;
   const a2 = level >= 2 ? askHint(S, askCtx(S, G.world, q.id, 2)) : null;
-  return `<div class="jask${fly === key ? ' fly' : ''}"><div class="jasph">${voicePortrait(V)}<b class="jasn">${esc(V.name)}</b></div><p class="jpre">${esc(a1.pre)}</p>${line(a1, 'nudge', '❦', 'jnudge')}${a2 ? line(a2, 'answer', '✔', 'janswer') : ''}</div>`;
+  return `<div class="jask${fly === key ? ' fly' : ''}${V.frame === 'default' ? '' : ' frame-' + V.frame}"><div class="jasph">${voicePortrait(V)}<b class="jasn">${esc(V.name)}</b></div><p class="jpre">${esc(a1.pre)}</p>${line(a1, 'nudge', '❦', 'jnudge')}${a2 ? line(a2, 'answer', '✔', 'janswer') : ''}</div>`;
 }
 
 // ------------------------------------------------------------------ the Quests tab
@@ -145,6 +148,7 @@ registerTab({
         if (p) J.ui.setWaypoint(p.x, p.z);
       }
       uiSfx(next > lv ? 'uiOpen' : 'uiMove');
+      if (hintVoice(S) === 'wenna' && G.game && G.game.wennaAsked) G.game.wennaAsked();
       J.redetail();
       // a short page (the painted cover) shows the card below the fold: bring it up, then the answer when there is one
       for (const e of [J.detEl.querySelector('.jask'), J.detEl.querySelector('.jask .janswer')]) if (e && e.scrollIntoView) e.scrollIntoView({ block: 'nearest' });

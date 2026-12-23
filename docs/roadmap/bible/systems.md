@@ -1900,3 +1900,5 @@ CANON left these open; this file decides them. A later writer who needs a differ
     close to Pip and took his shadow away. Its 6 m reach for shy lights does not change.
 35. **The prompt verbs' list** (2026-12-22, S-057) is `PROMPT_VERBS` in `js/content/registry.js`; `tests/content.test.js` holds
     it to the charter's two tables. `js/interact.js` never had a verb set: the verbs of targets are `js/targeting.js`'s.
+36. **Ask the Tree with nothing to ask about, in Wenna's voice** (2026-12-23, S-065): she says Shellby's two lines without his "dear",
+    which together with her "little sprout" is his reserved marker (charter.md#reserved-markers).

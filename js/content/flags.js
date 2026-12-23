@@ -57,7 +57,7 @@ export const FLAGS = [
   { pattern: 'nap:*', kind: 'family', setBy: 'leaving its realm after its handover, S-045 (data.js rematch.napOnLeave)', doc: 'that boss naps at its after spot and can be woken for a rematch' },
   { pattern: 'nap:*:*', kind: 'family', setBy: 'leaving its realm after its handover, S-045 (data.js rematch.napOnLeave)', doc: 'that realm boss naps at its after spot and can be woken for a rematch (key <realm>:<boss>)' },
   { pattern: 'met:*', kind: 'family', setBy: 'the first Talk', doc: 'the first Talk with that NPC ended' },
-  { pattern: 'seen:*', kind: 'seen', setBy: 'dialogue once', doc: 'a once-line was shown (seen:hoot.star, S-011b)' },
+  { pattern: 'seen:*', kind: 'seen', setBy: 'dialogue once', doc: 'a once-line was shown (seen:hoot.star, S-011b); a line of Wenna\'s was heard (seen:wenna.w<n>, S-065)' },
   { pattern: 'scene:*', kind: 'family', setBy: 'scenes', doc: 'a scene finished the first time' },
   { pattern: 'gate:*:*', kind: 'family', setBy: 'gate objects, S-013', doc: 'a gate object opened for good (js/gates.js gateFlag)' },
   { pattern: 'bells:*', kind: 'family', setBy: 'bell targets', doc: 'all bell targets of a land rung' },
@@ -74,7 +74,7 @@ export const FLAGS = [
   // ---- counters, toggles and choices
   { key: 'clock.day', kind: 'counter', setBy: 'the running clock, S-011b', doc: 'days passed (+1 at each 05:00; js/sky-home.js DAY_FLAG)' },
   { key: 'starCount', kind: 'counter', setBy: 'Hoot', doc: 'Hoot\'s star-count lines told, 0-12' },
-  { key: 'wennaLine', kind: 'counter', setBy: 'Wenna', doc: 'Wenna\'s pedestal lines heard, 0-60' },
+  { key: 'wennaLine', kind: 'counter', setBy: 'Wenna, S-065', doc: 'Talks with Wenna at the pedestal, 0 up: the turn her heard lines take (js/content/wenna.js)' },
   { key: 'crownShow', kind: 'counter', setBy: 'crown lantern beats', doc: 'the crown count last shown on arrival at home, 0-8' },
   { key: 'tide:archwater', kind: 'toggle', setBy: 'Tide Bell', doc: '0 low, 1 high', rewritable: true, absent: (S) => (S && S.flags && S.flags['beacon:archwater'] ? 1 : 0) },
   { key: 'tide:glassway', kind: 'toggle', setBy: 'Tide Bell', doc: '0 low, 1 high', rewritable: true, absent: 1 },

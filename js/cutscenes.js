@@ -32,6 +32,7 @@ import { EV } from './events.js';
 import { view as TV } from './tune.js';
 import { STEP } from './clock.js';
 import { apply, test } from './cond.js';
+import { wennaName } from './content/wenna.js';
 import { t } from './text/index.js';
 import { makeModel } from './assets.js';
 import { shotIn, shotOut } from './view/shots.js';
@@ -83,6 +84,7 @@ const shotPose = (s) => (s && Array.isArray(s.pos) && Array.isArray(s.look) ? { 
 export const CutsceneMixin = {
   /** render-time bob of the pedestal seeds and the bloomed tree's seeds */
   animateSeeds(t) {
+    if (this.seedMat) this.seedMat.userData.glowK.value.x = 1 + (this.humGlow || 0);   // S-065: they brighten as Wenna hums (js/wenna-mod.js)
     this.pedSeeds.forEach((g, i) => { g.rotation.set(-0.5, Math.sin(t * 1.2 + i) * 0.6, 0, 'YXZ'); g.position.y = g.userData.y0 + 0.05 + Math.sin(t * 2 + i) * 0.08; });
     this.treeSeeds.forEach((g, i) => { g.rotation.set(-0.3, Math.sin(t + i) * 0.5, 0, 'YXZ'); });
   },
@@ -692,8 +694,10 @@ export const SceneMixin = {
     b.dlg = this.ui.dlg;
     b.opened = true;
   },
-  /** a speaker id (a cast id, an anchor, or 'card') → { name, portrait } */
+  /** a speaker id (a cast id, an anchor, or 'card') → { name, portrait }. Wenna's name plate (S-065) reads "The Great Tree"
+   *  until she is awake or the scene has named her (c.named: I.6's `label` event, S-066) */
   sceneSpeaker(c, who) {
+    if (who === 'wenna') return { name: wennaName(this.S, c.named) };
     const ref = c.def.cast && Object.hasOwn(c.def.cast, who) ? c.def.cast[who] : who;
     const m = /^(boss|npc):(.+)$/.exec(ref || '');
     if (m && m[1] === 'boss' && BOSSES[m[2]]) return { name: BOSSES[m[2]].name, portrait: BOSSES[m[2]].key };

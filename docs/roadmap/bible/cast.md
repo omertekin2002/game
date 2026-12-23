@@ -1979,3 +1979,6 @@ CANON leaves these open; this file decides them. A later owner decision override
     nudge a coordinate by ≤ 2 m if a prop already sits there.
 31. **Act II glimpses of the Lamp Thief:** on each isle's first night after Pip arrives, a moving light sits high on the
     landmark and leaves when Pip comes within 40 m (no scene, no line), so the thief is felt between ch8 and II.M.
+32. **Wenna's hum as built** (2026-12-23, S-065). Its visual twin is the three sockets of the pedestal and not her face: no face decal exists
+    before ch12 (steps/M09-M12.md R18). A placed Starseed is already near white, so 0.3 more glow on it cannot be seen: behind it the
+    socket's own star of light swells to the rim and back.

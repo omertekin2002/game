@@ -280,6 +280,13 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
 - **Pedestal and ending**: at the altar by the Great Tree each carried Starseed flies into its star socket. With all
   three, the view looks up the trunk, the tree blooms, the camera cranes up and around it, and the card "✿ Starseed Isle
   is blooming again! ✿ — Thanks for playing" appears. Free roaming continues; the village music becomes the ending theme.
+- **Wenna at the pedestal** (S-065, `js/content/wenna.js`; bible: docs/roadmap/bible/story.md#wenna-lines): once the Great Tree is
+  awake (`wennaAwake`, I.6; nothing sets it yet) the empty-handed prompt there is **Talk · the Great Tree**, and the look goes up to
+  her face. She says one line for where the story stands, four each for the Interlude, the Lantern and the start of Act Two; the ones Pip has
+  not heard come first, then they take turns, never the same twice running. A line the story has moved past is not said again. The first
+  Talk of a game night (21:00 to 06:00) wakes her: "Oh. Is it morning? ...No. Hello anyway." Her box is cream and soft gold with a gold
+  leaf where a portrait would be; gold light rims the screen, and her own tune, a slow bell waltz, takes the place of the music while she speaks.
+  Within 12 m of the pedestal she hums two low notes every 9 s, and the three star sockets light up with it.
 - **After the ending**: the three guardians nap in their arenas again for an opt-in, harder rematch (§8); Elder Shellby
   says so ("Wake one if you fancy a friendly rematch!"), and each guardian's tip-giver (Hoot, Clover, Digby) has one
   short line once its rematch is won. The arenas keep their ✓ on the map and the compass shows no rematch markers.
@@ -340,7 +347,8 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
     wooden-sword swings poof it. It chimes and brightens for 0.65 s before it bumps, lit or not. As it poofs its wick
     lights gold and floats up: it was only looking for a light. It is made of the dark and afraid of it; nothing the
     player reads calls it a ghost. Its Bestiary page appears once Wenna is awake, or once Pip has seen one.
-- **Lore**: The Myth (each of Elder Shellby's instalments once he has told it), Keepsakes (the four landmark keepsakes:
+- **Lore**: The Myth (each of Elder Shellby's instalments once he has told it), Wenna said (every line she has said at the
+  pedestal, S-065), Keepsakes (the four landmark keepsakes:
   a found one shows its lines word for word in the letter frame with its landmark; an unfound one only "Keepsake n ·
   ???") and Scenes (every scene seen, today the three handovers). **Watch again** replays a scene: the journal closes,
   the scene plays changing nothing in the save, and the journal reopens on its row. While the world behind the journal
@@ -349,9 +357,10 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
   flutter, none with Motion comfort) with the nudge; the button then reads **Ask again**, and the second press adds the
   plain answer and drops the map marker on the step's target when it has one. It is free: nothing is counted or saved,
   and the reveal resets when the step changes or a save is loaded. The voice is Elder Shellby's ("Hmm, let me think,
-  dear...") until Wenna wakes (S-065). With no quest to help with he says "There's still plenty asleep on Starseed
-  Isle, dear.", and once the isle is complete "The isle is all yours, dear. Go and enjoy it." A nudge names a place or
-  a person, never a button; only the answer may.
+  dear...") until Wenna wakes, then hers ("My roots reach a long way, little sprout."), on a card in her gold frame and with her
+  tune until the notes close (S-065). With no quest to help with he says "There's still plenty asleep on Starseed
+  Isle, dear.", and once the isle is complete "The isle is all yours, dear. Go and enjoy it."; she says the same without his
+  "dear". A nudge names a place or a person, never a button; only the answer may.
 - **The Errands chip** on the completion tracker stays as shipped: errands done out of two.
 
 ## 9a. Act I
