@@ -2131,4 +2131,11 @@ Owner GLB briefs from this file (32 species, 12 new bosses, `seal_deckhand`, `dr
     too, and they are paid once.
 46. **"Hmph" is Grumble Shroom's** (2026-12-23, S-063, the close-out's tone audit; charter.md#reserved-markers). Sir Rollo sulks "No. Not coming out." and goes on
     with "Very well. Rolling on.": formal, as his voice in cast.md is. The step's text had "Hmph." in both.
+47. **Seen whole, asleep** (2026-12-23, review of M08). His face lies low and 0.7 m before his middle: at his body's own radius the first-person eye stood in it.
+    A def may name `restOut`, how near Pip comes to a boss that sleeps or sits (Rollo 2.0 m), and none of them lets him inside its `keepOut` (napping Frostbun did, by 0.2 m).
+48. **His plushie's picture is his portrait** (2026-12-23, review of M08), which this file and side-content name as the fallback: his card in decision 44 was a brown square at that size.
+    Miso says when a plushie beyond the three guardians' is ready, names 80 gems only while every one on sale costs that, and says that a bought one is in the basket under her
+    counter until the Nook has a shelf; S-305 puts its own line in that one's place.
+49. **Who says that he can be woken** (2026-12-23, review of M08): Elder Shellby, from the nap on until his rematch is won, after his line on the guardians' rematches.
+50. **The armour's hint** (2026-12-23, review of M08) makes way for his first roll's, and is given again in the next try of a Pip who got dizzy.
 51. **The last second counts on his page too** (2026-12-23, review of M08): the save that keeps a win in a boss's last second (decisions 40 and 45) counts it in the Bestiary, once.

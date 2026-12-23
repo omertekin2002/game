@@ -1903,3 +1903,4 @@ CANON left these open; this file decides them. A later writer who needs a differ
     it to the charter's two tables. `js/interact.js` never had a verb set: the verbs of targets are `js/targeting.js`'s.
 36. **What a chest threw is never lost** (2026-12-23, review of M08). A chest is saved open as soon as its lid is up, its gems still in the air. The stored save says how many
     lay on the floor (`owed`, no version bump: absent when none), and `normalize` adds them to `coins`. Home's chests too.
+41. **Atoms for the plushies beyond the three guardians'** (2026-12-23, review of M08): `plushiesNew>=<n>` (bought) and `plushStockNew>=<n>` (on sale); `rematch:<id>` takes a realm's boss (`rematch:under_roots:rollo`).

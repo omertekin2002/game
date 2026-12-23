@@ -15,6 +15,7 @@ export default {
   'home.npc.shellby.bloom.2': 'Take your time and explore. The isle is yours to enjoy now.',
   'home.npc.shellby.rematch.all': 'You won a friendly rematch with every guardian! They say it was the most fun they have had in a hundred years.',
   'home.npc.shellby.rematch.nap': 'The guardians are napping in their arenas again. Wake one if you fancy a friendly rematch!',
+  'home.npc.shellby.rematch.rollo': 'And Sir Rollo? Napping in his hall, down under the roots. Go back and wake him one day, dear. He would be so proud to roll again.',
   'home.npc.shellby.carried.1': 'Ooh, I can feel a Starseed humming in your pocket! Set it in a socket on the pedestal, dear. Just walk up and press {interact}.',
   'home.npc.shellby.placed.1': '{left} more to go! The Great Tree already looks a little perkier.',
   'home.npc.shellby.placed.2': 'Remember: Woods to the north, Peaks to the east, Shores to the south. Just follow the letters on your compass, dear.',
@@ -53,8 +54,10 @@ export default {
   'home.npc.miso.hello.bloom': 'Mrrow~ The whole isle smells like blossoms now. Business is blooming too!',
   'home.npc.miso.plush.all': 'All three guardian plushies, sitting in a row on my counter! Grumpy, snippy, chilly... and so soft. Best customer on the isle, mrrow~',
   'home.npc.miso.plush.first': 'Psst... I stitched little plushies of the guardians you calmed down. Soft as a sunny nap, and only 80 gems each~',
+  'home.npc.miso.plush.any': 'Psst... I stitched little plushies of everyone you calmed down. Soft as a sunny nap, every one of them~',   // (first, once one of them costs more than 80)
   'home.npc.miso.plush.more': 'Your plushies are keeping my counter company. I have another one ready if you want it~',
   'home.npc.miso.plush.kept': 'I keep your plushies right here on the counter, so the whole village can wave at them. Calm another guardian and I will stitch one more~',
+  'home.npc.miso.plush.basket': 'The newest plushie is snug in the basket under my counter, little sprout, till your Nook has a shelf for plushies. Up here it is full of grumpy ones already~',   // until S-305's shelf
   // (the plushies of bosses beyond home: js/boss/<name>.js `plushie`)
   'home.npc.miso.plush.rollo.desc': 'Rolls off the shelf if you look away. Stitched by Miso.',
   'home.npc.miso.plush.rollo.got': 'A Sir Rollo plushie! He\'s curled up. He\'ll uncurl when he trusts you~',

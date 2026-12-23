@@ -3,7 +3,7 @@
 // (3-step onboarding that advances when the player does the thing, then queued EV.HINT hints, contract C18) plus the
 // fading key chips for the first sessions. Per frame: no style writes except at state changes.
 import { G, store, sfx } from '../core.js';
-import { BOSSES } from '../data.js';
+import { BOSS_DEFS } from '../boss/rules.js';
 import { hud as TH } from '../tune.js';
 import { fmtKeys, deviceKind, esc } from './keys.js';
 import { iconUrl } from './icons.js';
@@ -96,8 +96,9 @@ export class Notices {
     if (!on) { this.bossUp = false; C.classList.remove('show'); this.ui.root.classList.remove('bosscard'); return; }
     this.bossUp = true;
     this.hideBanner();
-    // the badge: the guardian whose name the card starts with (a rematch card reads 'Grumble Shroom · Rematch')
-    const id = Object.keys(BOSSES).find((k) => name === BOSSES[k].name || name.startsWith(BOSSES[k].name + ' ·')), u = id ? iconUrl(BOSSES[id].key) : null;
+    // the badge: the boss whose name the card starts with (a rematch card reads 'Grumble Shroom · Rematch'), by his painted portrait
+    // or his model's sprite; a "!" without either
+    const def = Object.values(BOSS_DEFS).find((d) => name === d.name || name.startsWith(d.name + ' ·')), u = def ? iconUrl(def.portrait || def.model) : null;
     C.querySelector('.bt').textContent = name;
     C.querySelector('.bs').textContent = title || '';
     C.querySelector('.badge').innerHTML = u ? `<img src="${u}" alt="" draggable="false" onerror="this.remove()">` : '<span>!</span>';

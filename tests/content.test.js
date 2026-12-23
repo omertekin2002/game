@@ -25,7 +25,10 @@ import { activityEffects } from '../js/content/activities.js';
 // ---------------------------------------------------------------- the lint
 // The realms the lint knows: only home until the realm registry lands (S-018, INDEX §1.8). Its regions are REGIONS.
 const REALM_REGIONS = { home: REGIONS.map((r) => r.id) };
-const BOSS_IDS = (k) => SEED_ORDER.includes(k) || BOSS_KEYS.has(k);   // the three guardians keep their v6 keys
+// the three guardians keep their v6 keys; a realm's boss joins BOSS_KEYS only once js/boss/defs.js is loaded (with a page's globals),
+// so its key is read from its def's file
+const DEF_KEYS = new Set(readdirSync(new URL('../js/boss/', import.meta.url)).flatMap((f) => [...readFileSync(new URL('../js/boss/' + f, import.meta.url), 'utf8').matchAll(/^ {2}id: '([a-z_]+:[a-z_]+)', realm:/gm)].map((m) => m[1])));
+const BOSS_IDS = (k) => SEED_ORDER.includes(k) || BOSS_KEYS.has(k) || DEF_KEYS.has(k);
 /** a debug-only flag (kind debug, or a family marked debug: test:*): never in a content table */
 const debugFlag = (entry) => !!entry && (entry.kind === 'debug' || entry.debug === true);
 
@@ -50,7 +53,7 @@ function lintCond(cond) {
     if (p.kind === 'flag' && !matchFlag(p.key)) miss('flag', p.key);
     if (p.kind === 'flag' && debugFlag(matchFlag(p.key))) out.push(`${a}: debug flag ${p.key} in content`);
     if ((p.kind === 'errand' || p.kind === 'errandItems') && !ERRANDS.some((e) => e.id === p.id)) miss('errand', p.id);
-    if (p.kind === 'rematch' && !SEED_ORDER.includes(p.id)) miss('guardian', p.id);
+    if (p.kind === 'rematch' && !BOSS_IDS(p.id)) miss('guardian', p.id);
     if (p.kind === 'carriedSeed' && !SEED_ORDER.includes(p.id)) miss('seed', p.id);
     if (p.kind === 'item' && !ITEM_IDS.has(p.id)) miss('item', p.id);
     if (p.kind === 'quest' && !QUEST_IDS.has(p.id)) miss('quest', p.id);

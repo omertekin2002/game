@@ -470,7 +470,7 @@ export class Game {
     // r2 actors: the boss body stays solid while it dies (until it is gone), sized to keep the FP eye out of its mesh
     const fb = this.fight && this.fight.boss;
     if (fb && !fb.dead && fb.lift < 1) out.push(rec(pool, out.length, fb.pos.x, fb.pos.z, fb.colliderR ?? fb.r * 0.85));
-    for (const id in this.bosses) { const b = this.bosses[id]; if ((b.state === 'sleep' || b.sat) && b !== fb) out.push(rec(pool, out.length, b.pos.x, b.pos.z, b.r)); }
+    for (const id in this.bosses) { const b = this.bosses[id]; if ((b.state === 'sleep' || b.sat) && b !== fb) out.push(rec(pool, out.length, b.pos.x, b.pos.z, b.restR)); }
     return out;
   }
   enemyColliders(e) {

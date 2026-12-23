@@ -4,6 +4,7 @@ import { BOSSES, CFG, MISO_THORN, PLUSHIES, SHOP, shop } from '../js/data.js';
 import { THORNS, gateFlag } from '../js/gates.js';
 import { freshState } from '../js/save.js';
 import { talkLines } from '../js/dialogue.js';
+import { t as text } from '../js/text/index.js';
 import '../js/cond.js';   // (hands data.js the condition test a row's `when` runs through)
 
 const save = (patch = {}) => ({ ...freshState(CFG.seed), ...patch });
@@ -147,5 +148,21 @@ describe('Sir Rollo\'s plushie', () => {
     S.coins -= it.price; S.plushies = { ...S.plushies, [it.key]: true };   // interact.js buy
     expect(S.plushies).toEqual({ [KEY]: true });
     expect([shop.check(it, S), shop.plushies(S), shop.guardianPlushies(S)]).toEqual(['sold', 1, 0]);
+  });
+  test('Miso says that she has a new one, names no price that is not his, and says where a bought one is', () => {
+    const said = (plushies, bosses = { ...ALL, [KEY]: true }) => talkLines('miso', boughtOut({ bosses, plushies, flags: { ...CUT, 'mem:miso:1': true } })).slice(1);
+    const T = (k) => text('home.npc.miso.plush.' + k);
+    expect(said(ALL)).toEqual([T('more')]);                                   // the three bought, his on sale
+    expect(said({ ...ALL, [KEY]: true })).toEqual([T('all'), T('basket')]);     // nothing on sale any more
+    expect(said({})).toEqual([T('any')]);                                      // none bought: his costs 100, theirs 80
+    expect(T('any')).not.toMatch(/\d/);
+    expect(said({ [KEY]: true })).toEqual([T('first'), T('basket')]);           // his alone: the others are 80 each
+    expect(said({ [KEY]: true, woods: true })).toEqual([T('more'), T('basket')]);
+    expect(said({}, ALL)).toEqual([T('first')]);                               // before he is calmed, as ever
+    expect(said(ALL, ALL)).toEqual([T('all')]);
+  });
+  test('Elder Shellby says that he can be woken, once he naps, until he has been', () => {
+    const line = text('home.npc.shellby.rematch.rollo'), has = (o) => talkLines('shellby', save({ ending: true, bosses: { ...ALL, [KEY]: true }, ...o })).includes(line), nap = { flags: { ['nap:' + KEY]: true } };
+    expect([has({}), has(nap), has({ ...nap, rematches: ALL }), has({ ...nap, rematches: { [KEY]: true } })]).toEqual([false, true, true, false]);
   });
 });

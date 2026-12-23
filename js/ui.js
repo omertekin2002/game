@@ -972,6 +972,7 @@ export class UI {
     else if (st === 'poor') { sh.msg = 'Not enough gems, little sprout. Mrrow...'; sfx('error'); }
     else { sh.msg = sh.onBuy(it); sfx('buy'); }
     this.renderShop();
+    $('.msg', this.shopEl).scrollIntoView({ block: 'nearest' });   // (a tall list on a small phone: her answer is under it)
   }
   updateShop(input) {
     const sh = this.shop;

@@ -158,6 +158,7 @@ export default [
       t.ok(!col || col.active !== false, 'and hold');
       const card = game.ui.bosscard.textContent;
       t.ok(card.includes('Sir Rollo') && card.includes('Tunnel-Flattener of Under the Roots'), 'his card: ' + card);
+      { const im = game.ui.bosscard.querySelector('.badge img'), u = t.G.assets.url('ui', 'portrait_rollo'); t.ok(u ? im && im.src.endsWith(u.split('/').pop()) : game.ui.bosscard.querySelector('.badge').textContent === '!', 'with his face on it', im && im.src); }
       const n = until(t, () => game.fight.phase === 'fight', 200);
       t.ok(n > 0 && game.fight.t >= 2.4 && game.fight.t < 2.45, `an intro of 2.4 s (${game.fight.t.toFixed(2)})`);
       t.ok(b.curl === 0 && b.state === 'walk', 'he has uncurled');
@@ -658,6 +659,18 @@ export default [
         R.got.length = 0; const hp = b.hp; t.resetPlayer(); game.player.iframes = 9; t.press('attack'); until(t, () => n(EV.CLINK) + n(EV.HIT) > 0, 20);
         t.eq([n(EV.CLINK), n(EV.HIT), hp - b.hp].join(), want, name);
       }
+      // his first roll's own words come while its stripe is there; the armour's come with the next clink; and to whoever got dizzy they come again
+      {
+        const C = game.ui.coach, says = (k) => (game.ui.coachEl.classList.contains('show') ? game.ui.coachEl.textContent : '').includes(text('home.rollo.hint.' + k).split(/[{.!]/)[0].trim()), hints = () => R.got.filter((q) => q.type === EV.HINT).map((q) => q.p.id);
+        const clear = () => { C.stop(); C.hint = null; C.hints.length = 0; R.got.length = 0; };
+        b = fight(t, 2.4, 0); clear(); hintReset('rollo-armour'); hintReset('rollo-roll'); swing(b); t.frames(3); t.ok(says('armour'), 'the pill: his armour');
+        b = fight(t, 5, 0); clear(); hintReset('rollo-armour'); hintReset('rollo-roll'); game.player.iframes = 99; swing(b); t.frames(2); D.actors.boss('roll'); until(t, () => b.state === 'rollWind', 5); t.frames(3);
+        t.ok(says('roll') && b.tele, 'as he winds up for his first roll: how to get out of its way', game.ui.coachEl.textContent);
+        until(t, () => b.state === 'walk', 400); b.cool = 99; R.got.length = 0; swing(b); t.ok(hints().includes('rollo-armour'), 'the next clink says it again', hints());
+        R.got.length = 0; b.set('walk', 0); swing(b); t.ok(!hints().length, 'and no more in this fight', hints());
+        game.S.hp = 0; game.playerDown(); until(t, () => !game.fight && game.player.state === 'normal' && !game.trans, 6 * 60);
+        b = fight(t, 2.4, 0); swing(b); t.ok(hints().includes('rollo-armour'), 'dizzy, and back: he is told again', hints());
+      }
     } finally { R.off(); await leave(t); }
   }],
   ['Sir Rollo: Wake: from his nap, on Use only: the Rematch card, 55 HP, harder from 75 %, three sulks; 60 gems once and calmed × 2; dizzy, a quit and a save as he bursts lose nothing', async (t) => {
@@ -675,6 +688,19 @@ export default [
       t.ok(napping(), 'he naps, 55 HP', b && [b.state, b.hp, b.rematch]);
       D.teleport(a.x + 6, a.z + 6, -2.4, 0); D.move(0, 1); t.frames(120); D.move(0, 0);
       t.ok(!game.fight && b.state === 'sleep', 'walking up to him, and into him, starts nothing');
+      // …and in first person, from whichever side, never puts the eye in him; from the front all of his sleeping face is in the picture
+      const rows = [], v = new t.THREE.Vector3();
+      for (let k = 0; k < 8; k++) {
+        const w = b.facing + (k * Math.PI) / 4; D.teleport(b.pos.x + Math.sin(w) * 4, b.pos.z + Math.cos(w) * 4, w + Math.PI, 0);
+        until(t, () => { D.lookAt(b.pos.x, 0.8, b.pos.z); D.move(0, 1); return false; }, 100); D.move(0, 0); t.frames(5, { draw: true });
+        rows.push(+b.dist().toFixed(2));
+        if (k === 0) {
+          let low = 9, high = -9, wide = 0;
+          b.nodes.shut.traverse((o) => { if (!o.isMesh) return; const P = o.geometry.attributes.position; o.updateWorldMatrix(true, false); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).project(game.camera); low = Math.min(low, v.y); high = Math.max(high, v.y); wide = Math.max(wide, Math.abs(v.x)); } });
+          t.ok(low > -0.7 && high < 0.9 && wide < 0.7, 'his shut eyes well inside the picture, room for his mouth under them', { low, high, wide });
+        }
+      }
+      t.ok(rows.every((d) => d >= DEF().keepOut) && Math.min(...rows) >= 1.95, `${Math.min(...rows)} m at the nearest`, rows);
       t.eq(wakeAt(b), 'Wake · Sir Rollo', '[E] Wake · Sir Rollo');
       t.press('interact'); t.frames(2);
       t.ok(game.fight && game.fight.boss === b, 'Use wakes him');
@@ -746,7 +772,7 @@ export default [
       const el = row(), im = el && el.querySelector('img');
       t.ok(!!el, 'his plushie is on sale');
       t.eq(el.querySelector('.nm').textContent + '|' + el.querySelector('.ds').textContent + '|' + el.querySelector('.pr').textContent, 'Sir Rollo plushie|' + text('home.npc.miso.plush.rollo.desc') + '|100', 'name, words and price');
-      if (t.G.assets.url('ui', 'card_boss_rollo')) { for (let i = 0; i < 60 && !im.complete; i++) await t.wait(50); t.ok(im.naturalWidth === 384 && im.getBoundingClientRect().width > 24, 'his picture', [im.src, im.naturalWidth]); }
+      if (t.G.assets.url('ui', 'portrait_rollo')) { for (let i = 0; i < 60 && !im.complete; i++) await t.wait(50); t.ok(im.src.includes('portrait_rollo') && im.naturalWidth === 512 && im.getBoundingClientRect().width > 24, 'his picture, his face on a plain ground', [im.src, im.naturalWidth]); }
       else t.eq(el.querySelector('.ifb').textContent, '♡', 'no art: a heart');
       ui.shop.sel = +el.dataset.i; ui.buySelected();
       t.eq([S.coins, S.plushies[KEY], ui.shop.msg].join('|'), '30|true|' + text('home.npc.miso.plush.rollo.got'), 'bought');
@@ -754,7 +780,10 @@ export default [
       if (innerHeight >= 700) t.ok(ui.shopEl.scrollHeight <= ui.shopEl.clientHeight + 1 && out.bottom < box.bottom, 'the whole shop, "Bye, Miso!" too, without scrolling', [ui.shopEl.scrollHeight, ui.shopEl.clientHeight]);
       const msg = ui.shopEl.querySelector('.msg'); t.ok(msg.scrollWidth <= msg.clientWidth + 1 && msg.getBoundingClientRect().height > 0, 'her words fit', [msg.scrollWidth, msg.clientWidth]);
       ui.buySelected(); t.ok(S.coins === 30 && row().textContent.includes('SOLD OUT'), 'once', S.coins);
-    } finally { if (ui.shop) ui.closeShop(); const was = JSON.parse(keep); for (const k of Object.keys(S)) delete S[k]; Object.assign(S, was); game.player.setSword(S.swordLevel); t.frames(2); }
+      // on a phone too low for seven rows her answer is under the list: a buy brings it into sight
+      ui.shopEl.style.maxHeight = '320px'; ui.shopEl.scrollTop = 0; ui.shop.sel = 0; ui.buySelected();
+      { const m = ui.shopEl.querySelector('.msg').getBoundingClientRect(), p = ui.shopEl.getBoundingClientRect(); t.ok(ui.shopEl.scrollHeight > ui.shopEl.clientHeight + 40 && m.top >= p.top - 1 && m.bottom <= p.bottom + 1, 'what she says is on the screen', [m.top, m.bottom, p.top, p.bottom]); }
+    } finally { if (ui.shop) ui.closeShop(); ui.shopEl.style.maxHeight = ''; const was = JSON.parse(keep); for (const k of Object.keys(S)) delete S[k]; Object.assign(S, was); game.player.setSword(S.swordLevel); t.frames(2); }
   }],
   ['Sir Rollo: his balance, one fight each: a careful player wins in 45-90 s and loses three hearts at most; one who never dodges is not dizzy before 15 s, and his swings at the armour cost Rollo nothing', async (t) => {
     if (!await enter(t)) return;

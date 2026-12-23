@@ -41,16 +41,19 @@ export function telegraph(source, kind, x, y, z, t, o) {
   if (o) Object.assign(p, o);
   ev.emit(EV.TELEGRAPH, p);
 }
-/** C18: ask the HUD (WP6) for a hint, once per page load per id; text may hold key tokens (C7); life (s): the HUD's own without it */
+/** C18: ask the HUD (WP6) for a hint, once per page load per id; text may hold key tokens (C7); life (s): the HUD's own without it
+ *  → is this the first time */
 const hinted = new Set();
 export function hint(id, text, life) {
-  if (hinted.has(id) || !G.events) return;
+  if (hinted.has(id) || !G.events) return false;
   hinted.add(id);
   G.events.emit(EV.HINT, { id, text, life });
+  return true;
 }
-/** let a hint id be asked for, and shown, again: tests, and a puzzle not solved yet (S-061a) */
-export function hintReset(id) {
+/** let a hint id be asked for, and shown, again: tests, and a puzzle not solved yet (S-061a). off: what shows of it goes, too */
+export function hintReset(id, off = false) {
   hinted.delete(id);
+  if (off) hintDone(id);
   const ui = G.game && G.game.ui;
   if (ui && ui.coach && ui.coach.forget) ui.coach.forget(id);
 }

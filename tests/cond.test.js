@@ -1,11 +1,15 @@
 // The condition and effect language (js/cond.js, S-025; docs/roadmap/bible/systems.md#conditions). Run with `bun test`.
-import { describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { CFG } from '../js/data.js';
 import { freshState } from '../js/save.js';
 import { addItems, removeItems } from '../js/items.js';
+import { BOSS_DEFS } from '../js/boss/rules.js';
 import { TOD_EDGES, act, apply, lanterns, parse, parseEffect, storyAct, test as holds, todBand } from '../js/cond.js';
 
+// a boss beyond the three guardians, with a plushie of its own (plushiesNew, plushStockNew)
+beforeAll(() => { BOSS_DEFS['test:plush'] = { id: 'test:plush', name: 'Plush', realm: 'home', plushie: { desc: '', got: '' } }; });
+afterAll(() => { delete BOSS_DEFS['test:plush']; });
 const save = (patch = {}) => ({ ...freshState(CFG.seed), ...patch });
 const withFlags = (flags, patch = {}) => save({ flags, ...patch });
 // [condition, save, ctx]: one that holds and one that does not, per atom of the systems table
@@ -67,6 +71,9 @@ const ATOMS = {
   'errandItems:<id>>=<n> (an unknown errand)': [['errandItems:clover>=0', save()], ['errandItems:nobody>=0', save()]],
   'plushies>=<n>': [['plushies>=1', save({ plushies: { woods: true } })], ['plushies>=1', save({ plushies: { woods: false } })]],
   'plushStock>=<n>': [['plushStock>=1', save({ shopHeart: true, swordLevel: 2, bosses: { woods: true, peaks: true }, plushies: { woods: true } })], ['plushStock>=1', save({ shopHeart: true, swordLevel: 2, bosses: { woods: true }, plushies: { woods: true } })]],
+  'plushiesNew>=<n>': [['plushiesNew>=1', save({ plushies: { woods: true, 'test:plush': true } })], ['plushiesNew>=1', save({ plushies: { woods: true, peaks: true } })]],
+  'plushStockNew>=<n>': [['plushStockNew>=1', save({ shopHeart: true, swordLevel: 2, bosses: { woods: true, 'test:plush': true } })], ['plushStockNew>=1', save({ shopHeart: true, swordLevel: 2, bosses: { woods: true, peaks: true } })]],
+  'rematch:<realm>:<boss>': [['rematch:under_roots:rollo', save({ rematches: { 'under_roots:rollo': true } })], ['rematch:under_roots:rollo', save({ rematches: { rollo: true } })]],
   'shopOut': [['shopOut', save({ shopHeart: true, swordLevel: 2 })], ['shopOut', save({ shopHeart: true })]],
   // the general `!`: before any atom, not only flag: and item:
   '!<atom>': [['!ending', save()], ['!ending', save({ ending: true })]],

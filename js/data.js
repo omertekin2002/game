@@ -217,8 +217,11 @@ export const shop = {
   plushies: (S) => plushieRows().filter((p) => plushGot(S, p.key)).length,
   /** the three guardian plushies bought (Miso's "all three" line, the `plushies` condition count) */
   guardianPlushies: (S) => PLUSHIES.filter((p) => plushGot(S, p.key)).length,
-  /** plushies on sale right now (shown and not bought yet) */
+  /** the plushies of anyone but the three guardians, bought: Miso's counter has no place for those */
+  newPlushies: (S) => shop.plushies(S) - shop.guardianPlushies(S),
+  /** plushies on sale right now (shown and not bought yet), and of those the ones of anyone but the three guardians */
   inStock: (S) => shop.items(S).filter((it) => it.key && !plushGot(S, it.key)).length,
+  newInStock: (S) => shop.items(S).filter((it) => it.key && !PLUSHIES.includes(it) && !plushGot(S, it.key)).length,
 };
 
 /** boss `key`'s rematch numbers { hpK, enrage, gems, verb? }: its def's, else a Catcher's REMATCH (bun tests run the

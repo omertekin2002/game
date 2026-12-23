@@ -179,7 +179,7 @@ the vines close it.
   in his hall and talks until Pip leaves the dungeon; later he naps there, stretched out. A Pip who gets dizzy wakes at the dungeon's
   entrance with everything he opened still open.
 - **Afterwards** (S-061b). `[E] Wake · Sir Rollo` where he naps starts the rematch: 55 HP, five pebbles and shorter rests from 75 % on, the same three sulks;
-  the first win gives 60 gems. Miso stitches his plushie (100 gems, once her shop is bought out). Until Wenna wakes the tracker's Plushies and
+  the first win gives 60 gems. Elder Shellby says that he can be woken. Asleep or sitting, his whole face can be seen however near Pip comes. Miso stitches his plushie (100 gems, once her shop is bought out). Until Wenna wakes the tracker's Plushies and
   Rematches do not count him, so a finished island stays finished.
 - **Balance**, measured with scripted players from the door to the last hit (`bosses-heavy`; 4 hearts). A careful one (acts 0.25 s after a tell shows, swings only
   in openings) with the wooden sword wins 20 of 20 in 60–92 s, median 72 s, losing one heart at most; 19 of them inside the target of 45–90 s. With the Shiny
@@ -294,8 +294,8 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   `js/data.js`) for 80 gems each, one of each, in stock once its guardian is beaten. Each one bought sits on her
   counter as a small copy of its guardian (a scaled clone of the boss model, no shadow, at fixed spots outside the clear
   stretch in front of her: `PLUSHIE_SPOTS` in `js/props.js`, no colliders), and she has a line for plushies in stock,
-  some bought and all three bought. The plushies of later bosses follow the same rule for 100 gems (Sir Rollo's, S-061b); they go to
-  Pip's Nook, not the counter (its shelf comes with S-305). The stock rules (`shop.items` / `shop.state` / `shop.check` in `js/data.js`) are
+  some bought and all three bought. The plushies of later bosses follow the same rule for 100 gems (Sir Rollo's, S-061b): she says when a
+  new one is ready, and that a bought one waits in the basket under her counter for a shelf in Pip's Nook (S-305). The stock rules (`shop.items` / `shop.state` / `shop.check` in `js/data.js`) are
   pure and unit-tested; the shop's ↑↓ wrap over the rows on show.
 - **Chests**: 4 heart-container chests (a ring of sunflowers in the meadow, the islet off the western beach, a nook
   behind the peaks boulders, a hidden glade in the woods) and 10 gem chests hidden 8–40 m off the paths. A gem chest

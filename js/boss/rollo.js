@@ -29,7 +29,7 @@ export const ROLLO_REALM = 'under_roots';
 
 export const ROLLO = {
   id: 'under_roots:rollo', realm: ROLLO_REALM, name: 'Sir Rollo', title: 'Tunnel-Flattener of Under the Roots',
-  kind: 'puzzle', model: 'boss_rollo', portrait: 'portrait_rollo' /* his painted face in the dialogue box: S-062 */, height: 1.3, r: 1.2, keepOut: 1.7, room: 2.6,
+  kind: 'puzzle', model: 'boss_rollo', portrait: 'portrait_rollo' /* his painted face in the dialogue box: S-062 */, height: 1.3, r: 1.2, keepOut: 1.7, room: 2.6, restOut: 2 /* napping, his face is low and well before him */,
   hp: 44, enrageAt: 0.5, cool: [1.6, 2.6], coolP2: [1.2, 2.0],
   arena: { anchor: 'rollo', shape: 'rect', seal: 'vines' },
   phases: [
@@ -51,7 +51,7 @@ export const ROLLO = {
   after: { anchor: 'rollo', talk: ['home.npc.rollo.after.1'] },
   bestiary: { card: 'card_boss_rollo', lore: 'best.rollo.hoot', tip: 'best.rollo.clover' },
   from: 'wennaAwake',
-  plushie: { key: 'under_roots:rollo', name: 'Sir Rollo plushie', price: 100, icon: 'card_boss_rollo', desc: text('home.npc.miso.plush.rollo.desc'), got: text('home.npc.miso.plush.rollo.got'), when: 'boss:under_roots:rollo' },
+  plushie: { key: 'under_roots:rollo', name: 'Sir Rollo plushie', price: 100, icon: 'portrait_rollo', desc: text('home.npc.miso.plush.rollo.desc'), got: text('home.npc.miso.plush.rollo.got'), when: 'boss:under_roots:rollo' },
   rematch: { hpK: 1.25, enrage: 0.75, gems: 60, verb: 'Wake' },
 };
 const M = ROLLO.moves;
@@ -176,7 +176,7 @@ export default {
         b.tele = G.fx.ground.stripe(b.pos.x, b.arena.h, b.pos.z, b.cd, b.runTo(b.cd) + b.touchR, 2 * b.touchR, { end: true });
         b.locked = false;
         sfx('rolloCrunch', b.at(0.5));
-        hint('rollo-roll', text('home.rollo.hint.roll'));
+        if (hint('rollo-roll', text('home.rollo.hint.roll'))) hintReset('rollo-armour', true);   // (now, while its stripe is there: a clink's words wait for the next clink)
       },
     },
     pebbles: {
@@ -396,6 +396,7 @@ export default {
   /** what he drew goes, and a plate he holds comes up */
   clear(b) {
     if (b.state === 'sulk' && !b.sunk) hintReset('rollo-sulk');   // (he has not seen yet what to do: the next sulk says it again)
+    if (b.removed && !b.dying && b.state !== 'sleep') hintReset('rollo-armour');   // (Pip got dizzy, or left the fight: his next try is told of the armour again)
     b.lined = false;
     if (b.dying) for (const k of ['armour', 'roll', 'pebbles', 'sulk', 'plate']) hintDone('rollo-' + k);
     for (const q of b.marks || []) G.fx.ground.remove(q.zone);

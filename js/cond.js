@@ -74,6 +74,8 @@ const COUNTS = {
   rematches: (S) => rematch.guardians(S),
   plushies: (S) => shop.guardianPlushies(S),
   plushStock: (S) => shop.inStock(S),
+  plushiesNew: (S) => shop.newPlushies(S),       // … and the plushies of anyone but those three (S-061b): bought, on sale
+  plushStockNew: (S) => shop.newInStock(S),
 };
 
 // ---------------------------------------------------------------- parsing
@@ -105,7 +107,7 @@ const ATOMS = [
   // S-032b: the v6 fields and the shipped errand, rematch and shop helpers
   [/^introDone$/, () => ({ kind: 'introDone' })],
   [new RegExp(`^chest:${BARE}$`), (m) => ({ kind: 'chest', id: m[1] })],
-  [new RegExp(`^rematch:${BARE}$`), (m) => ({ kind: 'rematch', id: m[1] })],
+  [new RegExp(`^rematch:${ID}$`), (m) => ({ kind: 'rematch', id: m[1] })],
   [new RegExp(`^errand:${BARE}=([012])$`), (m) => ({ kind: 'errand', id: m[1], n: +m[2] })],
   [new RegExp(`^errandItems:${BARE}>=${INT}$`), (m) => ({ kind: 'errandItems', id: m[1], n: +m[2] })],
   [/^shopOut$/, () => ({ kind: 'shopOut' })],

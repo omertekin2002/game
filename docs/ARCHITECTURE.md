@@ -1443,7 +1443,7 @@ torches and lit lanterns (r 4 m, S-057), the raised Lantern (`lantern`, r 6 m, �
 
 **10.5 Bosses and fights** (`bosses.js`, `fight.js`, `fx-ground.js`). `Boss` has `name, maxHp, hp, opening` (a free-hit
 window: stunned or recovering), `enraged` (hp ≤ half), `busy`, `room` (personal space, 2.55–2.75 m), `keepOut`,
-`colliderR`, `touchR`, `shrug(wind)`, `snapLen / slideLen`, `forceAtk` (debug), `rematch` (`new Boss(id, arena,
+`colliderR`, `restR` (its body for Pip while it sleeps or sits: never inside `keepOut`, and out to the def's `restOut`), `touchR`, `shrug(wind)`, `snapLen / slideLen`, `forceAtk` (debug), `rematch` (`new Boss(id, arena,
 { rematch: true })`: `REMATCH.hpK` × HP, `enraged` from `REMATCH.enrage` of it). Telegraphs are exact ground shapes from
 `G.fx.ground`: `shockwave` rings (advanced in the fixed step with `stepRings`; a jump with `player.alt > 0.30` clears
 them), `band`, `stripe` (charge, snap, slide paths), `zone` (Frostbun's landing disc, rim wall and pillar), `crack`,
@@ -1523,7 +1523,7 @@ after the body is posed (a GLB's nodes are in `b.nodes` by name for such a modul
 `userData.rest`: `pose` must do with the brief's nodes alone); `onHit(b, { dmg, fx, fz, yaw, kind })`, which returns what the hit did (`'knock'`: moved, not hurt; `null`:
 nothing) or `undefined` for the common rule; `clear(b)`, which takes away what it drew (called by `clearTells`: every end of a
 fight); `rush`, the states that hurt on contact; `tell`, `glints`, `sit { drop, lean }`, `headAt(b)`; and `warm(b)`, what the swap's
-warm-up should draw. A def may set `keepOut`, `room`, `coolP2` and `guard` (S-061b): the states in which its armour turns the sword.
+warm-up should draw. A def may set `keepOut`, `restOut` (how near Pip's eye comes to it asleep: Sir Rollo's face is low and well before his middle), `room`, `coolP2` and `guard` (S-061b): the states in which its armour turns the sword.
 `b.hit` returns `'clink'` there, which costs no HP and still counts for the string the shrug ends; `combat.js clinked` answers it as a crab's guard
 (`EV.CLINK`, "Clink!", Pip steps back). While `b.ballR` > 0 the boss is a ball of that radius for the sword,
 for Pip and for its own room. `b.lined` (the next hit does it) makes the body pulse gold, as an opening does but softer. `combat.js` gives `b.hit` the swing itself, and a knock is an `EV.HIT` with `dmg: 0` and no `BOSS_HIT`.
@@ -1845,7 +1845,8 @@ atom table is the bible's ([systems.md#conditions](roadmap/bible/systems.md#cond
 `sword`, `gems`, `act`, then `boss:`, `collect:`, `realm:<id>.visited`, `in:<realm>[.<region>]`, `met:`, `tod:`,
 `hour`, `ending`, `mainEnding`, `trueEnding`), plus the shipped game's own: `introDone`, `chest:<id>`, `rematch:<id>`,
 `errand:<id>=0|1|2`, `errandItems:<id>>=n`, `shopOut`, `carried:<seed>`, the counts `carried`, `rematches`,
-`plushies`, `plushStock` (S-032b, S-035a) and `calm` (S-034). A flag reads `true` as 1 and unset as 0, or as its
+`plushies`, `plushStock` (S-032b, S-035a; the first two of the three guardians only), `plushiesNew` and `plushStockNew` (S-061b: the
+plushies of anyone else, bought and on sale) and `calm` (S-034). A flag reads `true` as 1 and unset as 0, or as its
 registry entry's `absent` (an unset tide is high). The `quest:` atoms read a quest's step through the hook
 `setQuestStep(fn)`, which `js/quests.js` sets to its `stepOf` (S-036). `parse(atom)` throws `cond: unknown atom` on
 anything else.

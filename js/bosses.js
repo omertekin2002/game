@@ -141,6 +141,9 @@ export class Boss {
   }
   /** the radius of its body collider for Pip (game.dynamicColliders), so the collider stops his centre at keepOut */
   get colliderR() { return this.keepOut - (G.player ? G.player.r : 0.32); }
+  /** … and while it sleeps or sits (nothing shoves Pip off it then): its body, never inside keepOut, and as far off as its def's `restOut`
+   *  asks, from where the eye sees all of its face */
+  get restR() { return Math.max(this.r, Math.max(this.keepOut, this.def.restOut || 0) - (G.player ? G.player.r : 0.32)); }
   dist() { const p = G.player.pos; return len2(p.x - this.pos.x, p.z - this.pos.z); }
   dirTo() { const p = G.player.pos; return Math.atan2(p.x - this.pos.x, p.z - this.pos.z); }
   clampArena(margin = 1.2) {
