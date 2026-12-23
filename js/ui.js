@@ -14,11 +14,11 @@ import { settings } from './settings.js';
 import { Assets } from './assets.js';
 import { hud as TH } from './tune.js';
 import { fmtKeys, keyParts, deviceKind, esc } from './hud/keys.js';
-import { iconHtml, iconUrl, preloadIcons, splitKey, CELL_GLYPH } from './hud/icons.js';
+import { iconHtml, iconImg, iconUrl, preloadIcons, splitKey, CELL_GLYPH } from './hud/icons.js';
 import { Feedback, sty } from './hud/feedback.js';
 import { uiSfx } from './hud/sound.js';
 import { Feed, Notices, Coach, KeyHints, hudMem } from './hud/notify.js';
-import { Compass, Minimap, MapCard, navMarkers, objective, placeWaypoint, markerStore } from './hud/nav.js';
+import { Compass, Minimap, MapCard, landMapKey, navMarkers, objective, placeWaypoint, markerStore } from './hud/nav.js';
 import { MenuList, SettingsCard, ControlsCard, Nav } from './hud/menus.js';
 import { trackerHtml } from './hud/tracker.js';
 import { Journal } from './hud/journal.js';
@@ -627,6 +627,7 @@ export class UI {
   setMap(mapCanvas, W) {
     if (this.mapCard) this.mapCard.ctx = null; // release the previous realm and its canvas
     this.W = W;
+    if (W.realm && W.realm !== 'home') iconImg(landMapKey(W));   // S-085: a land's painted map, on its way before the card is first opened
     this.root.classList.toggle('in-house', !!W.dungeon);   // (the minimap: dark round the rooms, no sea)
     this.mapMake = typeof mapCanvas === 'function' ? mapCanvas : null;
     this.mapImg = this.mapMake ? null : mapCanvas;

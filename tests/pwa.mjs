@@ -9,14 +9,15 @@
 //  2. a realm bundle: online, G.debug.realm('sandbox') loads its texture and makes the worker cache the bundle; then
 //     offline (context offline and the server down) a reload, Continue and G.debug.realm('sandbox') load the texture
 //     from the cache with no failed request, and the play that follows boots offline with a query string (the cache
-//     ignores query strings);
+//     ignores query strings). So too the first land's (S-085): online Duskwick has the worker cache its whole bundle, offline it
+//     has its painted ground, cards, loading card and map;
 //  3. an update: one file changes and the site is re-finished; the next load installs the new version, downloading only
 //     the changed file (the cached bundle is copied forward, not downloaded), the old version's cache is deleted, the
 //     page that was open keeps working, and the load after serves the new file;
 //  4. ?nosw=1 on a page the worker controls: it removes the worker and its caches.
 // Fails on any page error, console error, failed same-origin request or HTTP error.
 // Usage: node tests/pwa.mjs   (or `bun run test:pwa`). On failure a screenshot lands in test-results/.
-import { appendFile, mkdir, readFile, stat } from 'node:fs/promises';
+import { appendFile, mkdir, readdir, readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -185,6 +186,12 @@ async function main() {
     await enterRealm('sandbox');
     if (!(await lilac())) fail('online: the sandbox entered without its sandbox_lilac_hd texture');
     const cachedMs = await waitFor(`the worker to cache ${BUNDLE_FILE}`, async ([u, name]) => !!(await caches.match(u, { cacheName: name })), STEP_TIMEOUT, [bundleUrl, PREFIX + v1.version]);
+    // S-085: a land's whole bundle, the paintings the DOM shows too
+    const land = (await readdir(join(OUT, 'assets/realms/duskwick'))).map((f) => `${url}assets/realms/duskwick/${f}`);
+    if (land.length < 26) fail(`the duskwick bundle has ${land.length} files`);
+    await enterRealm('duskwick');
+    await waitFor('the worker to cache the duskwick bundle', async ([us, name]) => (await Promise.all(us.map((u) => caches.match(u, { cacheName: name })))).every(Boolean), STEP_TIMEOUT, [land, PREFIX + v1.version]);
+    step(`online: Duskwick had the worker cache its ${land.length} files`);
     await enterRealm('home');
     await page.evaluate(() => window.G.game.save(true));
     step(`online: G.debug.realm('sandbox') loaded sandbox_lilac_hd and the worker cached the bundle (${cachedMs} ms)`);
@@ -197,8 +204,16 @@ async function main() {
     await waitFor("G.game.state === 'play' after Continue", () => window.G.game.state === 'play', STEP_TIMEOUT);
     await enterRealm('sandbox');
     if (!(await lilac())) fail('offline: the sandbox entered without its sandbox_lilac_hd texture');
+    await enterRealm('duskwick');
+    const bare = await page.evaluate(async () => {
+      const A = window.G.assets, M = window.ASSET_MANIFEST, mine = (sec) => Object.keys(M[sec]).filter((k) => M[sec][k].realm === 'duskwick');
+      const ui = await Promise.all(mine('ui').map(async (k) => { const im = new Image(); im.src = M.ui[k].src; try { await im.decode(); return null; } catch (e) { return k; } }));
+      return [...mine('textures').filter((k) => !A.textures[k]), ...mine('billboards').filter((k) => !A.billboards[k]), ...ui.filter(Boolean)];
+    });
+    if (bare.length) fail(`offline: Duskwick entered without ${bare.join(', ')}`);
     await page.waitForTimeout(1000);
-    if (problems.length) fail('errors in the sandbox offline');
+    if (problems.length) fail('errors in the sandbox or Duskwick offline');
+    step('offline: Duskwick has every painting of its bundle');
     step('offline: reload, Continue, G.debug.realm(\'sandbox\') loaded sandbox_lilac_hd from the cache, no failed request');
     // the next part starts with no save (Enter is New Game there): clear it from a page that does not save on unload
     await idle(page);

@@ -28,7 +28,7 @@
  *   G.audio.addAmbience(name, bed)      S-028: a realm's ambience bed (wind, waves, ev, drone, tones, dim) → true / false
  *   G.audio.check(name)                 the track validator on a stored track → its problems ([] = fine)
  *   G.audio.track()                     the playing (or requested, before init) track's name; tracks / beds: live lists
- *   G.audio.render(name | [[name, o], …] | null, o, { sec, sr, listener, bed }) → Promise<{ peak, rmsL, rmsR, hf, … }> offline
+ *   G.audio.render(name | [[name, o], …] | null, o, { sec, sr, listener, bed, track, layer }) → Promise<{ peak, rmsL, rmsR, hf, … }> offline
  *   G.audio.info()                      → { state, listener, voices, emitters, bed, duck, heart, volumes }
  * ?noaudio=1: G.audio is a stub (every call a no-op, no AudioContext).
  */
@@ -1039,12 +1039,12 @@
   }
   /** render sounds into an OfflineAudioContext through the real bus graph (compressor + limiter): what = name or
    *  [[name, o], …] played together; R = { sec = 1.5, sr = 44100, listener: { x, y, z, yaw }, echo: [s, dB], win: [s, s]
-   *  (measure only this part) } */
+   *  (measure only this part), bed: an ambience bed, track: a music track from its first bar at `layer` (S-085; default: the one it starts at) } */
   function render(what, o, R) {
     R = R || {};
     var OAC = root.OfflineAudioContext || root.webkitOfflineAudioContext;
     if (!OAC) return Promise.resolve(null);
-    var saved = graphNow(), sLis = lis, sLive = live, sLast = lastT, sAll = liveAll, sOff = offline, sCfg = {}, k;
+    var saved = graphNow(), sLis = lis, sLive = live, sLast = lastT, sAll = liveAll, sOff = offline, sLevel = level, sSet = levelSet, sCfg = {}, k;
     for (k in CFG) sCfg[k] = CFG[k];
     var oc, ok = 0;
     try {
@@ -1053,10 +1053,18 @@
       offline = true; live = {}; lastT = {}; liveAll = [];
       if (R.listener) lis = { x: R.listener.x || 0, y: R.listener.y || 0, z: R.listener.z || 0, yaw: R.listener.yaw || 0, set: true };
       if (R.bed) startBed(R.bed);                      // an ambience bed's noise layers (tests: its level)
+      if (R.track && TRACKS[R.track]) {
+        if (R.layer != null) { level = R.layer; levelSet = true; } else levelSet = false;
+        for (var inst = startTrack(R.track); inst.next < (R.sec || 1.5); inst.next += inst.stepDur) {
+          playStep(inst, inst.step, inst.next + (inst.step % 2 ? (inst.cfg.swing || 0) * inst.stepDur : 0));
+          if (++inst.step >= inst.c.total) { inst.step = 0; inst.pass++; }
+        }
+        ok++;
+      }
       var list = typeof what === 'string' ? [[what, o]] : (what || []);
       for (var i = 0; i < list.length; i++) if (play(list[i][0], list[i][1] || null)) ok++;
     } catch (e) { ok = -1; } finally {
-      useGraph(saved.ctx, saved.g); lis = sLis; live = sLive; lastT = sLast; liveAll = sAll; offline = sOff;
+      useGraph(saved.ctx, saved.g); lis = sLis; live = sLive; lastT = sLast; liveAll = sAll; offline = sOff; level = sLevel; levelSet = sSet;
       for (k in sCfg) CFG[k] = sCfg[k];
     }
     if (!oc || ok < 0) return Promise.resolve(null);

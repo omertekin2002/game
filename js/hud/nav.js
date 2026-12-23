@@ -8,7 +8,7 @@
 // and the boss room as a spiral.
 import { SEED_ORDER, SEEDS, BOSSES, HANDOVER } from '../data.js';
 import { hud as TH } from '../tune.js';
-import { drawIcon, iconImg, iconUrl } from './icons.js';
+import { drawIcon, iconImg, iconReady, iconUrl } from './icons.js';
 import { hudObjective, questMarker } from '../quests.js';
 import { labelChart } from '../cloudbell/chart.js';
 import { gardenGoal } from '../cloudbell/gardens.js';
@@ -350,6 +350,9 @@ export function placeWaypoint(S, W, x, z, toggle = true) {
   if (Math.abs(x) < W.half && Math.abs(z) < W.half) store.waypoint = { x: +x.toFixed(1), z: +z.toFixed(1) };
   return store.waypoint || null;
 }
+/** S-085: the ui key of world W's painted map (a square W.size m wide, north up: tools/maps lays the painting out on the land itself, so the
+ *  markers stand where they should), when the manifest has one; the card shows the map made from the ground (buildMapCanvas) without it */
+export const landMapKey = (W) => 'map_' + ((W && W.realm) || 'home');
 export class MapCard {
   constructor(card) {
     this.card = card;
@@ -368,6 +371,8 @@ export class MapCard {
     this.cv.width = this.cv.height = Math.round(cw * d);
     iconImg('icon_chest');
     this.draw();
+    const key = landMapKey(ctx.W);
+    if (!iconImg(key)) iconReady(key).then((im) => { if (im && this.ctx === ctx) this.draw(); });
   }
   click(e) {
     if (!this.ctx) return;
@@ -407,10 +412,11 @@ export class MapCard {
     this.drawPip(c, s);
     x.restore();
   }
-  /** the island (or a realm's land): the painted map, the region names, the opened chests */
+  /** the island (or a realm's land): its painted map or the one made from the ground, the region names, the opened chests */
   drawLand(c, s, w) {
-    const x = this.x;
-    if (c.mapImg) { x.globalAlpha = 0.96; x.drawImage(c.mapImg, -c.W.half * s, -c.W.half * s, c.W.size * s, c.W.size * s); x.globalAlpha = 1; }
+    const x = this.x, art = (this.art = iconImg(landMapKey(c.W)));   // (this.art: tests)
+    if (art) x.drawImage(art, -c.W.half * s, -c.W.half * s, c.W.size * s, c.W.size * s);
+    else if (c.mapImg) { x.globalAlpha = 0.96; x.drawImage(c.mapImg, -c.W.half * s, -c.W.half * s, c.W.size * s, c.W.size * s); x.globalAlpha = 1; }
     if (c.W.realm === 'cloudbell') labelChart(x, w, s, c.S);
     // region names (unvisited: ???), each moved off the marker badges (the village name sat under the tree + shop) and
     // off the names already placed (visited names first; a '???' with no free spot is left out rather than drawn over one)

@@ -135,9 +135,16 @@ export const PALETTES = {
     cliff: 'duskwick_cliff',
     tint: { grass: '#7e9d4c', forest: '#4f6b42', meadow: '#a9a45a', sand: '#8e7258', snow: '#ddb89a', dirt: '#c0694a', rock: '#554149', cliff: '#6c5a5e' },
     cliffSnow: false,
+    // S-085: how its own rock and cliff paintings are laid (js/terrain.js groundLook), and its grass and flower cards (js/perf/grass.js)
+    ground: { rock: [0.9, 0], cliff: [0, 2.4] },
+    air: { steam: 'duskwick_card_steam', moth: 'duskwick_card_moth', glow: 'duskwick_card_lagoonglow' },   // js/realms/air-cards.js
+    cards: {
+      grass: { key: 'duskwick_card_palmfrond', cells: ['beachgrass', 'sprout', 'frond', 'beachgrass'], h: [[0.22, 0.34], [0.26, 0.42], [0.15, 0.22], [0.34, 0.45]] },
+      flower: { key: 'duskwick_card_palmfrond', cells: ['coralflower', 'coralflower', 'coralflower', 'coralflower'], h: [[0.2, 0.28], [0.22, 0.3], [0.24, 0.34], [0.2, 0.3]] },
+    },
     grade: null,
     music: 'duskwick',
-    ambience: { wickhaven: 'sea', towerhead: 'butterflies', coralsteps: 'sea', embersands: 'fluff' },
+    ambience: { wickhaven: 'duskwick_town', towerhead: 'duskwick_shore', coralsteps: 'duskwick_shore', embersands: 'duskwick_shore' },   // S-085: beds (js/realms/duskwick.js)
   },
   // the debug realm (S-018): chosen to be visibly different, so a test can tell a palette took
   sandbox: {

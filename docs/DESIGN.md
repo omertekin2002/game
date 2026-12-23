@@ -504,7 +504,12 @@ and a saddle, to **Tower Head** ("The last light"), a headland with cliffs into 
 north face. East to the **Coral Steps** ("Mind the coral"), four terraces that fall to a reef dotted with tide pools, climbed only by
 three ramps. West to the **Ember Sands** ("Black sand, warm toes"): black dunes, six hot pools on small terraces, three basalt
 stacks and a dark tube of rock. A fainter path, the old night round, follows the north coast. All round the lagoon the water is
-shallow enough to wade. The Tower, the houses, the palms and the people come with later steps.
+shallow enough to wade. Its ground is painted (S-085): palm grass with fallen fronds, a shady floor of ferns and coconut husks, turf with
+coral and gold blossoms, black sand with gold in its ripples, pale coral rubble, red earth, purple-brown rock with gold lichen, and
+cliffs banded in gold with hanging vines; palm sprouts, beach grass and coral flowers grow on it. Steam rises from the hot pools and the
+Chimneys. At night cream moths flutter over the planks and rings of teal light drift on the lagoon. A light tune in B flat plays, and
+something is missing from it: until the Tower's lamp burns again (chapter 12) it has no marimba, and fewer moths rustle in the town. The
+map card shows a painted map that lies true to the land. The Tower, the houses, the palms and the people come with later steps.
 
 ## 12. Atmosphere and sound
 

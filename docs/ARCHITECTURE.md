@@ -81,6 +81,8 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/realms/recipes/interior.js`, `js/realms/interiors/*.js`, `js/props-interior-home.js`, `js/content/nook.js`, `js/shelves.js`, `js/shelves-mod.js` | home interiors (S-054, `docs/roadmap/bible/atlas-home.md#interiors`): `InteriorWorld` (a `DungeonWorld` with furniture), `INTERIOR_DATA`, `FURNITURE` (footprints and boxes; pure), `PALETTES.home_interior`; one data file per interior (`sandbox_cottage`); the house furniture, walls, ceiling and windows the interior kit draws (`HOME_PIECES`) (`tests/interior-realm.test.js`) | §9b.9 |
 | `js/realms/palettes.js`, `js/realms/fallbacks.js` | the realm palettes (S-027, `docs/roadmap/bible/art-audio.md#palettes`): `PALETTES`, `paletteOf`, `skyFrom`, `cloudFrom`, `fogOf`, `waterOf`, `HOME_LAYERS` (pure; `tests/palettes.test.js`); every manifest key's fallback code `FALLBACKS` (S-029b; `tests/assets.test.js`) | §9a.7, §14.1 |
 | `js/layer-tint.js` | a land's ground before its paintings land (S-083): the palette's `tint` over home's textures: `slotTint` (terrain), `tintOf` (grass cards), `mapColours` (the map), `texAvg` | §9a.7 |
+| `js/realms/duskwick.js`, `js/realms/air-cards.js` | Duskwick's own track and ambience beds (S-085; pure data for its `REALMS` row); what hangs in a land's air (`W.air`: steam, moths, light on the water): `airCards(W)` for `Scenery.buildAir`, `landCard(key)` (a painted card, or its drawing) | §9a.7, §9a.8 |
+| `tools/quilt_tile.py`, `tools/maps/` | art tools (S-085): a painted swatch re-laid as a seamless tile with no motif repeating inside it; a land's painted map laid out on the land as it is (`geometry.mjs`, one `.py` a land) | §14.1 |
 | `js/world-view.js` | the world's GPU view (S-019): `buildWorldView(W, scene)` → `{ terrain, water, scenery }` (main boots through it), `rebuildWorldView(game, o)`: disposes all three (`buildTerrain` / `buildWater` → `{ …, dispose() }`, `Scenery.dispose()`: what each build made, recorded with `own()`; shared materials and cached models stay), builds them again from the same World and hands them to `game.setWorld` (S-020: the core's world-bound state and, unless `o.modules === false`, every module's `onWorld` rebuild), then the WP7 warm-up; `G.debug.world.rebuild(o)` | §9a |
 | `js/world-post.js` | `attachPost(W)`: post-pass solids become colliders after generation (`POST_LISTS`) | §9.5 |
 | `js/sled/*.js`, `js/content/activities.js` | Sledding with Frostbun (S-158a): `route.js` (where the run goes) and `ride.js` (the ride, the careful bot, the clock), both pure and unit-tested in `tests/courses.test.js`; `models.js`, `hud.js`, module `sled` (`sled.js`); the activity tiers (`SLED_TIERS`, `tiersFor`, `activityEffects` for the content lint) | §15g |
@@ -571,6 +573,7 @@ gate catches one that does not.
 | `recipe` | `'home'` (`generateWorld` + `decorateHome`) or a key of `RECIPES` |
 | `palette`, `music` | the palette id (`PALETTES` in `js/realms/palettes.js`, S-027; an unknown id is home's) and the realm's main track id (documentation: what plays is each region's `music`, else `W.palette.music`, `game.updateMusic`) |
 | `tracks`, `beds` | optional `{ name: def }` music tracks and `{ name: bed }` ambience beds the realm brings (S-028, `art-audio.md#music-format`): `RealmManager.swap` registers them with `G.audio.addTrack` / `addAmbience` before the realm's first build, once per page, on every way in (enter, portal, Continue, `?realm=`). The sandbox: `tracks: { sandbox: { from: 'meadow', transpose: 2, bpm: 96, drop: ['perc'] } }` |
+| `lit` | optional (S-085): the condition (`js/cond.js`) that ends the land's dimness, e.g. `'flag:beacon:duskwick'`. Until it holds `game.landDim` is true: the land's track plays at layer 0 (without its signature voice, `layers: { lead2: 1 }`) and its bed at its `dim` rates; it changes within 2 s of the flag, wherever Pip stands (`audio-bus.js stepAudio`) |
 | `hidden`, `debug` | `hidden: true` until the step that makes the realm whole (the close-out checks it); a `debug: true` realm is entered by `?realm=` and Continued in only on a `?debug=1` load (`bootRealm`, `savedRealm`) |
 | `parent` | the realm kept resident while this one is active (9a.3), or `null` |
 | `arrive` | the default spawn id |
@@ -732,13 +735,24 @@ music and ambience are its own `tracks` and `beds` (9a.2), so a new land changes
   sandbox's slot 0 `sandbox_lilac`). `tint` (S-083, optional: `{ grass … rock, cliff }`) is the average colour each slot should have
   while its own art is missing: home's texture is multiplied to it (`js/layer-tint.js`; a program of its own, so home's is unchanged),
   the grass cards follow it and the map takes it. `cliffSnow: false`: no snow on high cliffs. `seaDusk` (0-1): how much of its own
-  colour the far sea keeps under a low sun. Colours are `'#rrggbb'` strings or numbers (`hexOf`). Home's palette is the
+  colour the far sea keeps under a low sun. S-085, all optional: `ground: { rock: [uv scale, softening], cliff: [how much of home's drawn stone
+  face covers the painting, luminance gain] }` lays a land's own rock and cliff paintings (home's numbers suit home's art and stand
+  in with it: `groundLook`); `cards: { grass, flower }`, each `{ key, cells: [4], h: [4 ranges] }`, names the atlas the near grass takes
+  its cards from (`NearGrass.setCards`); `air: { steam, moth, glow }` the cards of `W.air`. Colours are `'#rrggbb'` strings or numbers (`hexOf`). Home's palette is the
   shipped values themselves (the same objects), so home renders exactly as before.
 - **Regions**: a recipe's static `REGIONS` (rows like `data.js` `REGIONS`: `id`, `name`, `sub`, `music`, `ambient`,
   `enemies`, `max`) and its `regions()` stage filling `W.reg`; visits are saved as `S.visited['<realm>:<regionId>']`.
 - **Music and ambience**: a region's `music` names a track, `REALMS[id].tracks` brings the realm's own (registered once
   per page by `RealmManager.swap` through `G.audio.addTrack`, validated, with `from` variants, §14.4), `beds` its
-  ambience beds (`addAmbience`). `game.updateMusic()` plays the region's track, else `W.palette.music`.
+  ambience beds (`addAmbience`). `game.updateMusic()` plays the region's track, else `W.palette.music`. The bed of a region is the one its
+  row's `ambient` names, else its palette's `ambience[<regionId>]` (S-085), else its own id's: a land whose regions have something
+  drifting in the air (`ambient: 'sea'`) names its beds in the palette.
+- **What hangs in the air** (S-085): a recipe lists cards in `W.air` (`{ kind: 'steam' | 'moth' | 'glow', x, y, z, r, w, rise }`);
+  `Scenery.buildAir` draws each kind in one instanced call that moves on the GPU. Steam rises at any hour, moths and glow come with the night.
+- **The painted map** (S-085): `ui` key `map_<realm>`, a square of `W.size` m, north up, under the map card's markers; without it the card
+  shows `W.mapCanvas`, as the minimap always does. A picture of the isle does not fit the isle: `tools/maps/geometry.mjs <realm>` writes the
+  land's coast, layers, paths and decks, `tools/maps/<realm>.py` lays the painting's pieces out on them. Run both again when they move;
+  `tests/assets.test.js` compares Duskwick's map with its land.
 - **To add a realm's look and sound**: its `PALETTES` row (the bible's palette table, in its own form), `palette:` on
   its `REALMS` entry, its texture keys in the manifest tagged `realm: '<id>'` (§14.1, its bundle), its `tracks` /
   `beds`, then `bun test tests/palettes.test.js tests/audio.test.js` and the `realm` suite (fog applied, budgets).
@@ -762,6 +776,10 @@ that dress the land read the same coordinates.
   the planks (never on a `shut` deck) and on the sides named in `open`. The recipe routes `railShapes` to `deckRails`. `Scenery.buildDecks`
   draws each `group` as one mesh and one outline. Two rules: a deck narrower than about 2 m must run along a row or column of the 1 m
   walk grid (across it the reach reads it as broken), and two decks may not lie over each other (`bridgeAt` answers with the first).
+- **Its look and sound** (S-085): bundle `duskwick` (1.76 MB): eight ground tiles, six cards, the loading card, the map. Its slots are
+  `.webp`, so its splat array is the RGBA8 one (§14.3: 28 MB on the GPU, 37 with mips; a quarter of that on phones). `W.air`: steam over the
+  hot pools and off the Chimneys, moths over the planks (`TOWN.moths`) and rings of light on the lagoon (`LAGOON.glows`) by night.
+  `duskwick_card_lantern_string` and `duskwick_fan_card` wait for S-084b: `landCard(key)` gives either, painted or drawn.
 - **To see it**: `?debug=1&realm=duskwick`, or `await G.debug.realm('duskwick', 'tower')`.
 
 ## 9b. Dungeons and interiors (`js/realms/dungeon-compile.js`, `recipes/dungeon.js`, `recipes/interior.js`, `dungeons/*.js`, `interiors/*.js`; `js/dungeon-mod.js`, `js/dungeon-puzzle.js`, `js/props-interior.js`) — bible: `docs/roadmap/bible/dungeons.md#format`, `atlas-home.md#interiors`
@@ -1914,7 +1932,8 @@ needs no code change.
   `sampler2DArray` (`tLayers`, slice i = `HOME_LAYERS[i]`; `LayerArray`): a `CompressedArrayTexture` of the slots' own
   KTX2 levels when every slot is a compressed texture of one format (as large as the smallest slot, so staggered HD
   arrivals keep one coherent 512² array until every slot is 1024²; a slot change within that layout rewrites only its
-  slice), else an RGBA8 `DataArrayTexture` (`?noassets`, the solid fallbacks, a `.png` / `.webp` in a slot). The
+  slice), else an RGBA8 `DataArrayTexture` (`?noassets`, the solid fallbacks, a `.png` / `.webp` in a slot: every land's own
+  ground, S-085), which rewrites one slice too when the size stays. The
   material's `tGrass … tRock` uniforms stay as bookkeeping (each slot's texture) and are not bound to the shader.
 - Water (`buildWater`): Fresnel to the sky, sun and moon glints, shore foam, wading ripples (from `EV.STEP` / `EV.LAND`),
   far sea faded into the dome. `wp8-atmo.afterCamera` sets its light every frame.
@@ -1932,7 +1951,8 @@ low-pass behind the listener. Also `play, listener, place, emitter (≤ 6 live),
 config, setVolumes, render (offline), info, layer, echo`. `echo([s, dB])` (S-059) plays every sound and the ambience, never the
 music, once more through one delay; `echo(null)` ends it. Music layers (S-010, art-audio `#music-format`): a track may add a
 `counter` melody, an `arp2` line and `layers { part: minLevel }` (+ `startLayer`, default 9); `G.audio.layer(n)` sets the
-level 0-9, taken at the next bar. `game.updateMusic()` sets it to the Starseeds placed (3 after the bloom), so the
+level 0-9, taken at the next bar; `render(null, null, { track, layer, sec })` plays a track offline from its first bar (S-085, tests).
+`game.updateMusic()` sets it to the Starseeds placed (3 after the bloom), in a land with `lit` (9a.2) to 0 or 1, so the
 village theme gains comp, harp arpeggio, then flute counter and sparkle; module `act1` refreshes it on the Place beat.
 Realm music (S-028): a realm's tracks are not in `js/audio.js`; `REALMS[id].tracks` registers them at load with
 `G.audio.addTrack(name, def)`, which validates (every `melody` / `counter` bar sums to `sp`, chord qualities `'' m 7
@@ -1947,7 +1967,7 @@ the playing track. `G.audio.addAmbience(name, bed)` adds a bed (`wind`, `waves`,
 lands' ambience one-shots (`ambMoth` … `ambWaterfall`), all from `art-audio.md` §12.2 and §13.1.
 `audio-bus.js` plays sounds from events (steps per surface, jump, land, the
 three swings, hits, clink, kills, hurt, dizzy, dash, pickups, potion, item-get fanfare, chests, view switch, lock on /
-off, every telegraph, shockwave rumble, boss intro, region ambience beds (the bed the region's `ambient` names, a room's; else its own id's, home's regions), music ducking in dialogue and the shop) and
+off, every telegraph, shockwave rumble, boss intro, region ambience beds (§9a.7 says which), music ducking in dialogue and the shop) and
 claims the old direct-call names for that frame so nothing plays twice. The low-health heartbeat follows the HUD's beat
 (`TUNE.hud.beat` 0.9 s, soft at hp 2, full at hp ≤ 1). Volumes come from `musicVol / sfxVol / ambVol`; mute keeps its
 own key.
@@ -2030,7 +2050,7 @@ each only on change; its CPU time is kept in `ui.frameMs` (budget p95 ≤ 0.3 ms
 | key tokens (`hud/keys.js`) | `fmtKeys(text, { html, device })` turns `{move} {look} {attack} {jump} {dash} {sprint} {interact} {potion} {view} {shoulder} {lock} {map} {tool} {journal} {pause} {zoom}` (aliases `{roll} {lockon} {use} {swing} {hop} {camera}`) into the device's glyphs; a control the device lacks becomes empty (`hasKeys`). Every on-screen text is formatted at display time |
 | hints | `EV.HINT { id, text, life }` → `ui.hint`: queued (≤ 4), one at a time in the coach slot, the same id not again within 60 s; in a boss fight only hints queued in it show (the others wait for its end); a phone in FP docks the pill at the top mid-fight |
 | feedback (`hud/feedback.js`) | crosshair ring on a target, coral petals with an enemy in reach, hit ticks and kill star; damage petals toward the source of `EV.HURT`; threat chevrons for `EV.TELEGRAPH` sources off the screen (behind the eye or past 0.95 of the half-width) and a "look up" caret; enemy heart pips (locked, aimed, last hit; ≤ 3); the lock reticle (an edge reticle with an arrow when off screen); speed lines from `view.speedFx` |
-| navigation (`hud/nav.js`) | `objective(W, S, pl)`, `navMarkers(W, S, out, obj)`, `Compass`, `Minimap` (heading-up or north-up), `MapCard` (a click places `S.waypoint`). Markers come from `W.landmarks`, `W.arenas`, `W.shop`, `W.pedestal` (while a seed is carried the altar is the objective); while the straight line to the next arena crosses the river, the objective is that arena's bridge (`via-<id>`: its near mouth, then its far mouth) |
+| navigation (`hud/nav.js`) | `objective(W, S, pl)`, `navMarkers(W, S, out, obj)`, `Compass`, `Minimap` (heading-up or north-up), `MapCard` (a click places `S.waypoint`; under the markers the land's painted map, `map_<realm>`, when it has one: §9a.7). Markers come from `W.landmarks`, `W.arenas`, `W.shop`, `W.pedestal` (while a seed is carried the altar is the objective); while the straight line to the next arena crosses the river, the objective is that arena's bridge (`via-<id>`: its near mouth, then its far mouth) |
 | notices (`hud/notify.js`) | `Feed` (pickup feed), `Notices` (region card and boss lower-third, never together), `Coach` (first-run coach marks: look 45°, walk 4 m, then swing, hop or roll; all three count from the start, done steps are skipped), `KeyHints`, `hudMem` (`starseed-isle-hud-v1`) |
 | journal (`hud/journal.js`, S-037a; `hud/journal-items.js`, S-037b) | Hoot's Field Notes: `Journal` (the frame: tab strip, list and detail pages, Hoot's margin note `hoot.margin.<tab>.<act>`, key hints; the `ui_journal_cover` painting as the card's background once loaded, else the CSS spread), `registerTab({ id, order, label, icon, glyph, render, select, pick?, input? })` (a tab whose `render` gives null is hidden; `TAB_ORDER`; `icon` an `icons_journal` cell with `glyph` as its fallback; `pick` runs on a click or `{ok}` on a row), the Quests tab (`quests.js journalQuests`: Main, Side with errands, Activities, Done; Track sets the `track` flag; Show on map → `ui.setWaypoint`), the Items tab (`items.js journalItems`: Tools as 10 slots, Key items, Consumables, Upgrades, Keepsakes worn; picking an owned equippable tool → `items.equip` and the HUD slot). `ui.openJournal(tab, from)` with `from` `'play'\|'pause'\|'map'`; closing returns there. The Lore tab (`hud/journal-lore.js`, S-038a) and Ask the Tree (S-038b): §15f |
 | menus (`hud/menus.js`) | `Nav`, `MenuList`, `SettingsCard` (tabs View / Controls / Sound / Comfort from `SCHEMA` + `META`; the device's group first; keyboard + mouse rows hidden on a touch-only screen), `ControlsCard`, `kbmRowsHidden()` |
@@ -2347,7 +2367,9 @@ quitting before a tier's beats, Motion comfort, the tray's pixels in first perso
 The `duskwick` suite (S-083, `js/debug/tests/duskwick.js`; its own CI entry) walks the land with the stick: the arrival with its card, fog
 and tinted ground, P1, P2 and P3 to their ends with each region's card, every deck of the town and its rails against a walk, a roll and
 hops, the ramps, the Tube, the Cupboard, the wading rim, the Vault Stair shut and open, and a second visit's memory. Its
-ground, prints and numbers are `tests/realm-duskwick.test.js`.
+ground, prints and numbers are `tests/realm-duskwick.test.js`. S-085's tests look at its paintings at both qualities (and home's coming
+back), count the pixels of steam, moths and glow by day and night, follow the theme's layer and the beds from region to region, through the
+beacon and home, and read the map card's colours at known places. `INPAGE_QUERY='noassets=all'` runs it all on the stand-ins.
 
 The `dungeons` suite's S-056a tests play the root door and Pip's Nook on the `act1-bloomed` fixture: nothing drawn, offered
 or solid at the anchor before `wennaAwake`; in and back out in under 100 ms with it; the bed, the stair's lid, the Keepsake
@@ -2360,7 +2382,7 @@ a wave, the trench hop early and late, and the stair both ways; its map, solver 
 CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`; the
 matrix entries: `smoke look feel-basic save-migrate wp1 wp2 wp3` then, in a fresh page, `wp8 wp9 act1`; `wp4`-`wp7`;
 `story bosses species journal journal-layout`, with `journal-layout` once more at `INPAGE_VIEWPORT=390x844` and
-`INPAGE_QUERY='noassets=all'`; `realm:1/4` to `realm:4/4`; `tools dungeons:1/2`; `dungeons:2/2`; `act-home`; `duskwick`); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
+`INPAGE_QUERY='noassets=all'`; `realm:1/4` to `realm:4/4`; `tools dungeons:1/2`; `dungeons:2/2`; `act-home`; `duskwick:1/2`; `duskwick:2/2`); heavy suites stay out of CI. It also runs `bun test` (`tests/*.test.js`: world generation, content
 tables, save schema, the settings store, the dynamic-resolution controller against simulated displays, the service-worker
 registration and the PWA build checks), `tests/smoke.mjs` (headless Chromium with software WebGL: New Game, then Continue a valid, a
 corrupt and a newer-version save, each load with stored settings: valid, wrong-typed, unreadable; no service worker;

@@ -5,6 +5,7 @@ import { generateWorld } from '../world.js';
 import { RECIPES, REGISTRY } from './world-realm.js';
 import { PALETTES } from './palettes.js';
 import { REGIONS } from '../data.js';
+import { BEDS as DUSKWICK_BEDS, TRACKS as DUSKWICK_TRACKS } from './duskwick.js';
 import './recipes/sandbox.js';
 import './recipes/cloudbell.js';
 import './recipes/dungeon.js';
@@ -125,15 +126,15 @@ export const REALMS = {
     ],
   },
   // S-083: Duskwick, the first land beyond home (js/realms/recipes/lagoon.js; docs/roadmap/bible/atlas-isles.md#duskwick). Hidden until
-  // S-091 ships chapter 8. `open`: when the chart may list it; `bollard`: where the Dandelion ties up (S-081); its track is home's
-  // shores theme in another key until S-085 brings its own. The views: the jetty spawn, the Tower's headland from the saddle, the
+  // S-091 ships chapter 8. `open`: when the chart may list it; `bollard`: where the Dandelion ties up (S-081); `lit`: what ends
+  // its dimness (S-085: until then its track and its town's bed miss a voice, js/realms/duskwick.js). The views: the jetty spawn, the Tower's headland from the saddle, the
   // Coco Grove toward Wickhaven, the whole isle from the height of the Tower's window ledge
   duskwick: {
     id: 'duskwick', name: 'Duskwick', kind: 'overworld', size: 448, seed: 40211, recipe: 'lagoon',
     palette: 'duskwick', music: 'duskwick', hidden: true, open: 'flag:ch7', parent: null, arrive: 'jetty',
     tod: null, bundle: 'duskwick', enemies: 'duskwick', dash: true, benches: 5, rootgate: true,
     bollard: { x: -6, z: 140 },
-    tracks: { duskwick: { from: 'shores', transpose: -2, bpm: 84, drop: ['perc'] } },
+    tracks: DUSKWICK_TRACKS, beds: DUSKWICK_BEDS, lit: 'flag:beacon:duskwick',
     views: bearings([
       { x: -8, z: 128, yaw: 0, pitch: 0 }, { x: 66, z: -72, yaw: 45, pitch: 12 },
       { x: -90, z: 40, yaw: 90, pitch: -2 }, { x: 120, z: -118, y: 33.5, yaw: 220, pitch: -12 },

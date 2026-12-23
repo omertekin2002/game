@@ -33,6 +33,8 @@ export const LAGOON = {
   saddle: { w: 10, side: 0.62, crest: [[52, -44, 8], [66, -72, 6], [92, -94, 14]] },
   stacks: [{ id: 'gullStack', x: 160, z: -98, r: 5, h: 20 }, { id: 'lanternStack', x: 98, z: -176, r: 6, h: 8 }],
   lagoon: { x: -8, z: 92, rx: 74, rz: 58, floor: [-2.4, -1.0, -0.3] },
+  /** where rings of light lie on the lagoon by night (S-085): open water beside the walks, near enough to look down on */
+  glows: [[-16, 62], [-1, 71], [-15, 108], [0, 116], [-16, 124], [-1, 131], [14, 81], [30, 82], [30, 97], [46, 97], [61, 95], [-29, 84], [-14, 40], [-46, 83], [-60, 98], [-75, 99], [-76, 84], [-3, 42]],
   mouth: { x: -8, z0: 150, z1: 182, w: 26, h: -2.6 },
   rocks: { x: [-24, 8], z: [150, 176], every: 3.5, r: [1.2, 2.0] },
   dunes: { from: 175, to: 315, w: 40, h: [0.6, 4], along: 20, wave: 30 },
@@ -79,6 +81,8 @@ export const TOWN = {
     ['E1', 22, 102, 22, 89.48], ['E2', 38, 78, 38, 88.96], ['E3', 52, 104, 52, 88.51],
   ],
   house: 8, plank: 2.4,
+  /** where moths flutter on Wickhaven's evenings (S-085: x, z, how far they stray): the square, the boardwalks, the jetty's head */
+  moths: [[-15, 82, 3], [-4, 84, 2.5], [-9, 93, 3], [1, 90, 3], [-8, 62, 2], [-8, 40, 2], [-44, 91, 2.5], [-68, 91.5, 2.5], [28, 89.5, 2.5], [56, 88.5, 2.5], [-8, 112, 2], [-8, 134, 2.5]],
   mast: { x: -8, z: 86, r: 1.6 }, longHouse: { x: -34, z: 108, r: 8.6 }, bollard: { x: -6, z: 140, r: 0.22 },
   /** the shore heads: ground raised to the planks where a boardwalk lands */
   heads: [[-8, 27.6], [-86.4, 92.1], [70.4, 87.9]],
@@ -97,6 +101,7 @@ export class LagoonWorld extends RealmWorld {
     super(R, o);
     this.sites = {};          // named spots of the ground: { x, z } (S-084b and S-086b add theirs)
     this.tidePools = [];      // still water above the sea: { x, z, r, y, kind: 'tide' | 'hot' } (js/realms/decks-view.js draws it)
+    this.air = [];            // cards that hang in the air (airRows)
     this.dark = new Uint8Array(this.size * this.size);   // 1: a cell under a roof (the Tube, the Cupboard), indexed as W.walk
   }
   stream(c) { return new RNG(this.seed * 3 + c); }
@@ -502,7 +507,17 @@ export class LagoonWorld extends RealmWorld {
     super.anchors();
     for (const id in this.sites) { const s = this.sites[id]; s.y = this.ground(s.x, s.z); }
     for (const p of this.tidePools) if (p.y == null) p.y = this.hAt(p.x, p.z);
+    this.airRows();
     this.regW = this.dL = this.dS = this.deg = this.pathK = null;   // generation-only
+  }
+  /** what hangs in the air (js/realms/air-cards.js): steam over the hot pools and off the Chimneys' tops, the town's moths, and rings of light
+   *  on the open water of the lagoon, clear of every deck */
+  airRows() {
+    const L = LAGOON, out = this.air;
+    for (const p of this.tidePools) if (p.kind === 'hot') out.push({ kind: 'steam', x: p.x, y: p.y - 0.1, z: p.z, r: p.r, w: 1.5 + p.r * 0.3, rise: 2.2 });
+    for (const c of L.chimneys) out.push({ kind: 'steam', x: c.x, y: this.hAt(c.x, c.z) - 0.4, z: c.z, r: c.r * 0.35, w: c.r * 1.1, rise: 6.5 });
+    for (const [x, z, r] of TOWN.moths) out.push({ kind: 'moth', x, y: DECK_H + 1.9, z, r, w: 0.42 });
+    for (const [x, z] of L.glows) out.push({ kind: 'glow', x, y: 0.08, z, r: 2.4 });
   }
   /** slot 4 is coral rubble here, not snow: it sounds and dusts like sand */
   surfaceAt(x, z) { const s = super.surfaceAt(x, z); return s === 'snow' ? 'sand' : s; }

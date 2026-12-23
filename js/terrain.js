@@ -82,6 +82,14 @@ const TINTED = [...HOME_LAYERS, 'cliff'];
 /** what each slot's texture is multiplied by now (js/layer-tint.js): the palette's tint where home's texture stands in */
 function tintsNow(P, keys) { return TINTED.map((k) => (keys[k] !== k && !hasArt(keys[k]) ? slotTint(P, k, homeTex(k)) : [1, 1, 1])); }
 
+/** S-085: how a land's own rock and cliff paintings are laid (palette `ground`: { rock: [uv scale per 7 m, softening], cliff: [how much
+ *  of home's drawn stone face is laid over the painting, what its luminance is multiplied by before the ledges and ink lines are
+ *  picked out of it] }); home's numbers for home's own textures, which also stand in where a land's are missing */
+function groundLook(P, keys) {
+  const g = P.ground || {}, own = (k) => keys[k] !== k && hasArt(keys[k]);
+  return { rock: (own('rock') && g.rock) || [TA.rockScale, TA.rockSoft], cliff: (own('cliff') && g.cliff) || [TA.cliffSoft, 1] };
+}
+
 /** the terrain ramp (gradientTex('terrain'): a linear-filtered, clamped 1 × n strip) as ALU: the same piecewise-linear
  *  curve its fetch gave (texel i at (i + 0.5) / n), so the toon shading needs no dependent gradientMap fetch per light
  *  per pixel (sun + 5 point lights). null (keep three's fetch) for a ramp that is not that kind of strip */
@@ -208,7 +216,8 @@ function gpuPixels(t, S, renderer) {
  *    slice (addLayerUpdate). A larger layout (the last HD slot arrived) is a new array.
  *  - fallback: any other mix (?noassets, the solid 4 × 4 fallbacks, the procedural rock, a base .png, a palette's .webp):
  *    a THREE.DataArrayTexture of RGBA8 slices at one size (the largest slot's, ≤ 1024²; smaller ones are scaled up),
- *    mipmaps generated at upload.
+ *    mipmaps generated at upload. S-085: a slot changing at the same size (a land of .webp paintings changing its quality, one
+ *    file at a time) rewrites only its slice here too.
  *  The replaced array is disposed (its slot textures are Assets' and stay). Sampler: sRGB, repeat, trilinear,
  *  Assets.maxAniso (sync() follows a quality change) */
 export class LayerArray {
@@ -260,12 +269,17 @@ export class LayerArray {
   fallback(slots) {
     const side = (t) => (t && t.isCompressedTexture ? t.mipmaps[0] && t.mipmaps[0].width : t && t.image && (t.image.width || t.image.videoWidth)) || 4;
     const S = Math.min(1024, 2 ** Math.ceil(Math.log2(Math.max(4, ...slots.map(side)))));
-    const n = slots.length, data = new Uint8Array(n * S * S * 4);
+    const n = slots.length, kept = this.mode === 'data' && this.slots.length === n && this.tex.image.width === S ? this.tex : null;
+    const data = kept ? kept.image.data : new Uint8Array(n * S * S * 4), gp = kept && (this.renderer || G.renderer), p = gp && gp.properties.get(kept);
+    const onGpu = !!(p && p.__webglTexture && p.__version === kept.version);   // (as the fast path: else the whole array goes up)
     for (let i = 0; i < n; i++) {
+      if (kept && slots[i] === this.slots[i]) continue;
+      if (onGpu) kept.addLayerUpdate(i);
       const px = slicePixels(slots[i], S, this.renderer || G.renderer || null);
       if (px) data.set(px, i * S * S * 4);
       else for (let o = i * S * S * 4, e = o + S * S * 4; o < e; o += 4) { data[o] = data[o + 1] = data[o + 2] = 154; data[o + 3] = 255; }   // unreadable: grey
     }
+    if (kept) { if (!onGpu) kept.clearLayerUpdates(); kept.needsUpdate = true; this.sync(); return kept; }
     const t = new THREE.DataArrayTexture(data, S, S, n);
     t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType;
     t.colorSpace = THREE.SRGBColorSpace;
@@ -331,11 +345,13 @@ function terrainMaterial(W) {
   // cliffs: normal y full / start, vertical period (m), horizontal stretch; snow on them from / full at these heights (m)
   uniforms.uCliff = { value: new THREE.Vector4(TA.cliffNy[1], TA.cliffNy[0], TA.cliffPeriod, TA.cliffStretch) };
   const P = W.palette || PALETTES.home, bare = P.cliffSnow === false;   // (a palm isle's high cliffs carry no snow)
-  uniforms.uCliffSnow = { value: new THREE.Vector3(bare ? 1e4 : TA.cliffSnow[0], bare ? 1e4 + 1 : TA.cliffSnow[1], TA.cliffSoft) };
-  // S-083: a palette with a tint compiles its own program; every other terrain keeps home's
+  const look = groundLook(P, keys);
+  uniforms.uCliffSnow = { value: new THREE.Vector3(bare ? 1e4 : TA.cliffSnow[0], bare ? 1e4 + 1 : TA.cliffSnow[1], look.cliff[0]) };
+  // S-083: a palette with a tint compiles its own program; every other terrain keeps home's. S-085: that program also takes the cliff's
+  // luminance gain and leaves home's frost off a cliff that slot 4 (snow at home) lies on
   const tinted = !!P.tint;
-  if (tinted) uniforms.uTint = { value: tintsNow(P, keys).map((c) => new THREE.Vector3(...c)) };
-  uniforms.uRock = { value: new THREE.Vector2(TA.rockScale, TA.rockSoft) };
+  if (tinted) { uniforms.uTint = { value: tintsNow(P, keys).map((c) => new THREE.Vector3(...c)) }; uniforms.uCliffLum = { value: look.cliff[1] }; }
+  uniforms.uRock = { value: new THREE.Vector2(...look.rock) };
   // steep faces: rock / snow side-projected from normal y sideNy[0] (none) to sideNy[1] (full); near-detail gain on them
   uniforms.uSide = { value: new THREE.Vector4(TA.sideNy[0], TA.sideNy[1], TA.detailSteep, TA.sideFar) };
   // r3 near-ground grain: full within near, gone by far (m from the camera), amount (0 = off: quality low / phones),
@@ -366,7 +382,7 @@ function terrainMaterial(W) {
       uniform vec4 uPlaza, uDetail, uCliff; uniform vec3 uCliffSnow; uniform vec4 uSide; uniform vec2 uRock; uniform vec4 uGrain; uniform float uNight;
       varying vec4 vSplatA; varying vec4 vSplatB; varying vec3 vWPos; varying vec3 vWNorm; varying vec4 vNz2;
       const vec3 LUM = vec3(0.299, 0.587, 0.114);
-      ${tinted ? 'uniform vec3 uTint[8];\n      #define TINT(i, c) ((c) * uTint[i])' : '#define TINT(i, c) (c)'}
+      ${tinted ? 'uniform vec3 uTint[8]; uniform float uCliffLum;\n      #define TINT(i, c) ((c) * uTint[i])' : '#define TINT(i, c) (c)'}
       float crownShade = 0.;
       // Rotate each sector back to the north one on the atlas. Rotate
       // the gradients as well so mip selection is continuous at the seams.
@@ -502,7 +518,7 @@ function terrainMaterial(W) {
             vec2 ua = vWPos.zy * sc + off, ub = vWPos.xy * sc + off;
             vec3 cl = textureGrad(tCliff, ua, 7.*gA.xy*sc, 7.*gA.zw*sc).rgb * an.x
                     + textureGrad(tCliff, ub, 7.*gB.xy*sc, 7.*gB.zw*sc).rgb * an.y;
-            float cm = dot(cl, LUM);
+            float cm = dot(cl, LUM)${tinted ? ' * uCliffLum' : ''};
             float chisel = 1. - smoothstep(14., 38., eyeD);
             float aa = mix(.086,.018,chisel) + min(.072, (length(gA) + length(gB)) * .69);
             float ridge = cm + .114 * (nz.y-.5) + .19*(vWNorm.y-.52);
@@ -514,7 +530,7 @@ function terrainMaterial(W) {
             cl = TINT(7, cl);
             float cap = smoothstep(uCliffSnow.x, uCliffSnow.y, vWPos.y + (nz.z - .5)*4.);
             float sn = smoothstep(.465-aa,.465+aa, ridge + .083*cap + .12*(nz.w-.5)) * cap;
-            cl = mix(cl,vec3(.84,.933,1.), max(sn*.96,wb.x*.45));
+            cl = mix(cl,vec3(.84,.933,1.), ${tinted ? 'sn*.96' : 'max(sn*.96,wb.x*.45)'});
             c = mix(c, cl, ck);
           }
           // near-detail layer: the dominant layer again at 4x frequency, as a luminance contrast around its own mean,
@@ -597,7 +613,11 @@ export function watchTerrainTextures(mat) {
     if (keys) for (const k in keys) if (keys[k] === base && !touch.includes(k)) touch.push(k);
     for (const k of touch) if (UNI[k] && u[UNI[k]]) u[UNI[k]].value = layerTex(k, keys);
     if (base === 'cobble') u.uPlaza.value.w = 1;
-    if (u.uTint) tintsNow(mat.userData.palette, keys).forEach((c, i) => u.uTint.value[i].set(...c));   // (its own art arrived, or home's changed)
+    if (u.uTint) {   // (its own art arrived, or home's changed)
+      tintsNow(mat.userData.palette, keys).forEach((c, i) => u.uTint.value[i].set(...c));
+      const look = groundLook(mat.userData.palette, keys);
+      u.uRock.value.set(...look.rock); u.uCliffSnow.value.z = look.cliff[0]; u.uCliffLum.value = look.cliff[1];
+    }
     const ups = [];
     if (layers && touch.some((k) => SLOT_UNI.includes(UNI[k]))) ups.push(u.tLayers.value = layers.update(SLOT_UNI.map((n) => u[n].value)));
     for (const k of touch) if (UNI[k] && !SLOT_UNI.includes(UNI[k])) ups.push(u[UNI[k]].value);

@@ -74,6 +74,15 @@ window.ASSET_MANIFEST = {
     surf_detail: { src: 'assets/textures/surf_detail.jpg', atlas: 'assets/textures/surf_detail.json', deferred: true, srgb: false }, // 6 greyscale 512² detail layers in a vertical strip (each tiles alone)
     // realm bundles (S-029)
     sandbox_lilac_hd: { src: 'assets/realms/sandbox/sandbox_lilac_hd.ktx2', avg: [0.5475, 0.45133, 0.8402], realm: 'sandbox' },   // debug only: the sandbox's slot-0 ground (procedural, docs/art/prompts.md); fallback home's grass_hd
+    // S-085 Duskwick's ground: the seven splat layers in slot order and the cliff (fallback: home's layer of the slot, tinted: js/layer-tint.js)
+    duskwick_palmgrass_hd: { src: 'assets/realms/duskwick/duskwick_palmgrass_hd.webp', lo: 'assets/realms/duskwick/duskwick_palmgrass_hd_lo.webp', realm: 'duskwick' },
+    duskwick_jungle_hd: { src: 'assets/realms/duskwick/duskwick_jungle_hd.webp', lo: 'assets/realms/duskwick/duskwick_jungle_hd_lo.webp', realm: 'duskwick' },
+    duskwick_blossom_hd: { src: 'assets/realms/duskwick/duskwick_blossom_hd.webp', lo: 'assets/realms/duskwick/duskwick_blossom_hd_lo.webp', realm: 'duskwick' },
+    duskwick_goldsand_hd: { src: 'assets/realms/duskwick/duskwick_goldsand_hd.webp', lo: 'assets/realms/duskwick/duskwick_goldsand_hd_lo.webp', realm: 'duskwick' },
+    duskwick_coral_hd: { src: 'assets/realms/duskwick/duskwick_coral_hd.webp', lo: 'assets/realms/duskwick/duskwick_coral_hd_lo.webp', realm: 'duskwick' },
+    duskwick_redearth_hd: { src: 'assets/realms/duskwick/duskwick_redearth_hd.webp', lo: 'assets/realms/duskwick/duskwick_redearth_hd_lo.webp', realm: 'duskwick' },
+    duskwick_basalt_hd: { src: 'assets/realms/duskwick/duskwick_basalt_hd.webp', lo: 'assets/realms/duskwick/duskwick_basalt_hd_lo.webp', realm: 'duskwick' },
+    duskwick_cliff_hd: { src: 'assets/realms/duskwick/duskwick_cliff_hd.webp', lo: 'assets/realms/duskwick/duskwick_cliff_hd_lo.webp', realm: 'duskwick' },
   },
   // billboards: transparent painted cards loaded as clamped, mip-mapped sRGB textures (sky, foliage, effects).
   billboards: {
@@ -105,6 +114,14 @@ window.ASSET_MANIFEST = {
     decal_plate: { src: 'assets/sprites/decal_plate.webp' },   // S-051: the pressure plate's top (seen from above)
     nook_window: { src: 'assets/sprites/nook_window.webp', deferred: true },               // S-056b: the Woods path through the Nook's knot-hole windows (a round card)
     nook_window_night: { src: 'assets/sprites/nook_window_night.webp', deferred: true },   // ... by night
+    // S-085 Duskwick's cards: its grass and flowers (js/perf/grass.js, by the palette's `cards`), the glow on the lagoon at night, the moths of its
+    // evenings, the steam of the hot pools and the Chimneys (js/realms/duskwick-air.js), a string of moth lanterns, one branch of the Old Fan (S-084b)
+    duskwick_card_palmfrond: { src: 'assets/realms/duskwick/duskwick_card_palmfrond.webp', atlas: 'assets/realms/duskwick/duskwick_card_palmfrond.json', realm: 'duskwick' },   // cells: sprout, frond, beachgrass, coralflower (bottom-aligned)
+    duskwick_card_lagoonglow: { src: 'assets/realms/duskwick/duskwick_card_lagoonglow.webp', realm: 'duskwick' },
+    duskwick_card_moth: { src: 'assets/realms/duskwick/duskwick_card_moth.webp', frames: 4, fps: 8, realm: 'duskwick' },
+    duskwick_card_steam: { src: 'assets/realms/duskwick/duskwick_card_steam.webp', realm: 'duskwick' },
+    duskwick_card_lantern_string: { src: 'assets/realms/duskwick/duskwick_card_lantern_string.webp', realm: 'duskwick' },
+    duskwick_fan_card: { src: 'assets/realms/duskwick/duskwick_fan_card.webp', realm: 'duskwick' },
     // prop_sled_board: { src: 'assets/sprites/prop_sled_board.webp' },   // S-158a: the painted slate of the Sledding Times board; fallback: drawn (js/sled/models.js)
   },
   models: {
@@ -260,5 +277,9 @@ window.ASSET_MANIFEST = {
     card_boss_shroom: { src: 'assets/ui/cards/card_boss_shroom.webp' },
     card_boss_crab: { src: 'assets/ui/cards/card_boss_crab.webp' },
     card_boss_frost: { src: 'assets/ui/cards/card_boss_frost.webp' },
+    // S-085 Duskwick: its loading card (js/ui.js showRealmCard) and the painting under the markers of its map card (js/hud/nav.js; laid out on the
+    // land by tools/maps/duskwick.py: run it again when the ground, a path or a deck moves)
+    load_duskwick: { src: 'assets/realms/duskwick/load_duskwick.webp', lo: 'assets/realms/duskwick/load_duskwick_lo.webp', realm: 'duskwick' },
+    map_duskwick: { src: 'assets/realms/duskwick/map_duskwick.webp', realm: 'duskwick' },
   },
 };

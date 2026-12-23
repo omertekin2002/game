@@ -19,6 +19,14 @@ const T = TP.grass;
 const GRASS_CELLS = ['short', 'airy', 'clover', 'seed_heads'], FLOWER_CELLS = ['daisies', 'cosmos', 'forget_me_nots', 'buttercups'];
 // per cell: height range (m); clover is ground cover
 const H = { short: [0.22, 0.32], airy: [0.30, 0.45], clover: [0.16, 0.24], seed_heads: [0.34, 0.45], flower: [0.28, 0.42] };
+/** the two card sets of home. S-085: a palette may name its own (`cards`: { grass, flower }, each { key: an atlas in `billboards`, cells:
+ *  four names of its cells, h: a height range (m) per cell }): what stands where home has short blades, airy ones, low patches and
+ *  seed heads, and its flowers; missing art keeps home's */
+const HOME_CARDS = {
+  grass: { key: 'grass_cards', cells: GRASS_CELLS, h: GRASS_CELLS.map((c) => H[c]) },
+  flower: { key: 'flower_cards', cells: FLOWER_CELLS, h: FLOWER_CELLS.map(() => H.flower) },
+};
+const cardsOf = (P, kind) => { const c = P && P.cards && P.cards[kind]; return c && Assets.billboards[c.key] && Assets.atlas[c.key] && Assets.atlas[c.key].cells ? c : HOME_CARDS[kind]; };
 // hand-tuned tints per splat layer: the fallback when the ground textures cannot be read (see groundTints)
 const TINT0 = { grass: [0.92, 0.96, 0.88], forest: [0.56, 0.68, 0.52], meadow: [1.04, 1.04, 0.84] };
 const lin = (v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
@@ -191,6 +199,7 @@ function cardMaterial(tex, rects) {
     patchDaylight(sh);
   };
   m.customProgramCacheKey = () => 'grassCards2';
+  m.userData.uRects = uRects;
   return m;
 }
 
@@ -209,7 +218,6 @@ export class NearGrass {
     this.tint = TINT0;
     if (this.cards) {
       const rects = cellRects(gTex, gAt, GRASS_CELLS);
-      this.cardAvg = rects.avg;
       this.tint = this.homeTint = groundTints(rects.avg);
       this.sets.push(this.makeSet(scene, gTex, rects, Math.ceil(area * 9.5), 'grass'));
       if (fTex && fAt && fAt.cells) this.sets.push(this.makeSet(scene, fTex, cellRects(fTex, fAt, FLOWER_CELLS), Math.ceil(area * 1.4), 'flower'));
@@ -232,7 +240,20 @@ export class NearGrass {
     mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = true; mesh.userData.grass = kind;
     mesh.visible = false;
     scene.add(mesh);
-    return { kind, mesh, geo, ib: geo.userData.ib, cap, rects, n: 0 };
+    return { kind, mesh, geo, ib: geo.userData.ib, cap, rects, look: HOME_CARDS[kind], n: 0 };
+  }
+  /** each set draws palette P's cards (cardsOf) from now on: the same mesh and program, another picture and other cells */
+  setCards(P) {
+    const M = this.looks || (this.looks = new Map());   // the rects of each look seen: measuring one reads its picture back
+    for (const s of this.sets) {
+      const c = cardsOf(P, s.kind);
+      if (c === s.look) continue;
+      if (!M.has(s.look)) M.set(s.look, s.rects);
+      if (!M.has(c)) M.set(c, cellRects(Assets.billboards[c.key], Assets.atlas[c.key], c.cells));
+      s.look = c; s.rects = M.get(c);
+      s.mesh.material.map = Assets.billboards[c.key];
+      s.mesh.material.userData.uRects.value.forEach((v, i) => { const r = s.rects[i]; if (r) v.set(r.u0, r.vBot, r.u1, r.vTop); else v.set(0, 0, 0, 0); });
+    }
   }
   setEnabled(on) { this.on = !!on; if (!on) this.hideAll(); else this.dirty = true; }
   hideAll() { for (const s of this.sets) s.mesh.visible = false; if (this.blades) this.blades.mesh.visible = false; }
@@ -241,7 +262,10 @@ export class NearGrass {
    *  cards with them, and the next frame fills the cards from W. The card meshes stay (sized by the radius, not the world) */
   setWorld(W) {
     this.W = W;
-    if (this.homeTint) this.tint = W.palette && W.palette.tint ? groundTints(this.cardAvg, W.palette) : this.homeTint;
+    if (this.homeTint) {
+      this.setCards(W.palette);
+      this.tint = W.palette && W.palette.tint ? groundTints(this.sets[0].rects.avg, W.palette) : this.homeTint;
+    }
     this.tiles.clear(); this.active = []; this.cutTiles.clear(); this.pack = null;
     this.hideAll(); this.center = null; this.dirty = true;
   }
@@ -276,7 +300,7 @@ export class NearGrass {
     if (t) { t.used = this.game.time; return t; }
     const W = this.W, S = T.tile, x0 = ti * S, z0 = tj * S, maxD = 9.5;
     const nCand = Math.ceil(S * S * maxD), g = [], f = [], o = { g: 0, f: 0, m: 0, y: 0 };
-    const near = [];
+    const near = [], hG = (this.sets[0] ? this.sets[0].look : HOME_CARDS.grass).h, hF = (this.sets[1] ? this.sets[1].look : HOME_CARDS.flower).h;
     for (let i = 0; i < nCand; i++) {
       const r1 = hash2(ti * 977 + i, tj * 613 - i, 11), r2 = hash2(ti * 131 - i, tj * 257 + i * 3, 12), r3 = hash2(i * 7 + ti, i * 13 + tj, 13);
       const x = x0 + r1 * S, z = z0 + r2 * S;
@@ -297,13 +321,13 @@ export class NearGrass {
       if (inside) continue;
       const r4 = hash2(i * 31 + ti, tj * 17 - i, 14), r5 = hash2(i * 3 - ti, tj + i * 29, 15);
       let cell, hr;
-      if (isFlower) { cell = Math.floor(r4 * 4) % 4; hr = H.flower; }
+      if (isFlower) { cell = Math.floor(r4 * 4) % 4; hr = hF[cell]; }
       else {
         // seed heads in the meadow, airy blades in the woods, clover patches in village grass
         const wS = 1, wA = 0.8 + o.f * 1.6, wC = 0.25 + o.g * 0.9 * (hash2(Math.floor(x / 3), Math.floor(z / 3), 16) > 0.55 ? 1 : 0.2), wH = 0.15 + o.m * 1.4;
         const sum = wS + wA + wC + wH, q = r4 * sum;
         cell = q < wS ? 0 : q < wS + wA ? 1 : q < wS + wA + wC ? 2 : 3;
-        hr = H[GRASS_CELLS[cell]];
+        hr = hG[cell];
       }
       const h = hr[0] + (hr[1] - hr[0]) * r5;
       const TG = this.tint.grass, TF = this.tint.forest, TM = this.tint.meadow, tk = 0.92 + 0.16 * hash2(i, ti + tj, 17);

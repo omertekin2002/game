@@ -2384,4 +2384,4 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     - Sand lies on slopes up to about 0.5 within 14 m of the shore (the beach itself is 0.2 steep, so 0.15 would leave it bare),
       and only below 3 m. The reef's beach and the lagoon's floor take the pale coral layer.
     - The far sea keeps 55 % of its teal at dusk (`seaDusk`): under the orange light it came out brown, like a desert.
-    - Until S-085: home's textures tinted to the mean colours of its paintings, and home's shores theme two semitones down at 84 bpm.
+    - Without its paintings (`?noassets`, a bundle not cached): home's textures tinted to their mean colours. (Until S-085 that was its look.)

@@ -94,6 +94,15 @@ export const FALLBACKS = {
   'textures.interiors': 'F-canvas:window room cards (js/world-mod.js interiorFallback)',
   'textures.surf_detail': 'F-none',            // the near-detail layers: nothing in the code samples them yet
   'textures.sandbox_lilac_hd': 'F-home:grass_hd',
+  // S-085, Duskwick's ground: home's layer in the same slot, tinted to its colour (js/layer-tint.js)
+  'textures.duskwick_palmgrass_hd': 'F-home:grass_hd',
+  'textures.duskwick_jungle_hd': 'F-home:forest_hd',
+  'textures.duskwick_blossom_hd': 'F-home:meadow_hd',
+  'textures.duskwick_goldsand_hd': 'F-home:sand_hd',
+  'textures.duskwick_coral_hd': 'F-home:snow_hd',
+  'textures.duskwick_redearth_hd': 'F-home:dirt_hd',
+  'textures.duskwick_basalt_hd': 'F-home:rock_hd',
+  'textures.duskwick_cliff_hd': 'F-home:cliff_hd',
 
   // ---------------------------------------------------------------- billboards
   'billboards.cloud_a': 'F-canvas:soft puff cluster (js/sky.js drawFallback)',
@@ -124,6 +133,13 @@ export const FALLBACKS = {
   'billboards.prop_sled_board': 'F-canvas:a framed slate with a chalk bunny (js/sled/models.js frame)',   // S-158a
   'billboards.nook_window': 'F-canvas:a day sky over a green hill (js/props-interior.js windowCard)',   // S-056b
   'billboards.nook_window_night': 'F-canvas:a night sky over a hill, two stars (js/props-interior.js windowCard)',
+  // S-085, Duskwick's cards: home's grass and flowers grow there without the first; the others are drawn (js/realms/air-cards.js DRAWN)
+  'billboards.duskwick_card_palmfrond': 'F-home:grass_cards',
+  'billboards.duskwick_card_lagoonglow': 'F-canvas:a ring of teal dots (js/realms/air-cards.js)',
+  'billboards.duskwick_card_moth': 'F-canvas:a cream moth in four wing beats (js/realms/air-cards.js)',
+  'billboards.duskwick_card_steam': 'F-canvas:a curl of soft white puffs (js/realms/air-cards.js)',
+  'billboards.duskwick_card_lantern_string': 'F-canvas:seven gold discs on a cord (js/realms/air-cards.js landCard)',
+  'billboards.duskwick_fan_card': 'F-canvas:a forked coral-pink lattice (js/realms/air-cards.js landCard)',
   'billboards.decal_plate': MESH,              // S-051: the code plate's spiral inlay (js/props-interior.js plateParts)
 
   // ---------------------------------------------------------------- models (all code-built without their GLB)
@@ -256,6 +272,8 @@ export const FALLBACKS = {
   'ui.card_boss_shroom': CARD,
   'ui.card_boss_crab': CARD,
   'ui.card_boss_frost': CARD,
+  'ui.load_duskwick': 'F-home:loading_bg',     // S-085 (js/ui.js showRealmCard)
+  'ui.map_duskwick': 'F-canvas:the map made from the ground itself (js/terrain.js buildMapCanvas)',
 };
 
 /** the code's kind: 'home' | 'flat' | 'canvas' | 'mesh' | 'glyph' | 'none', or null when it is not a valid code */

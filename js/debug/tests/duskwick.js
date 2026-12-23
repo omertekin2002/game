@@ -5,6 +5,9 @@
 //   every region     on foot along P1, P2 and P3 to their ends: each region's card shows by its entry point
 //   Wickhaven        every house deck, the Long House and the bazaar pier over the planks; the rope rails hold a walk, a roll and a hop
 //   out of the way   the terraces only by their ramps, the Tube and the Cupboard, the wading rim, the Vault Stair behind its gate
+//   its paintings    S-085: the ground's eight tiles, at both qualities; the grass and flowers; the steam, moths and glow
+//   its sound        S-085: the theme without its marimba while the Tower is dark, a bed for the town and one for the shores, home's again back home
+//   its cards        S-085: the loading card, the painted map lying on the land under the markers (each with its stand-in under ?noassets)
 //   there and back   leaving Duskwick and coming again leaves nothing behind
 // The realm's budgets, leaks from home and fog are the `realm` suite's, as every realm's.
 import { Assets } from '../../assets.js';
@@ -12,6 +15,11 @@ import { EV } from '../../events.js';
 import { fogOf } from '../../realms/palettes.js';
 import { REALMS } from '../../realms/index.js';
 import { LAGOON, TOWN } from '../../realms/recipes/lagoon.js';
+import { DRAWN_KEYS } from '../../realms/air-cards.js';
+import { layersState } from '../../terrain.js';
+import { iconReady } from '../../hud/icons.js';
+import { landMapKey } from '../../hud/nav.js';
+import { progress } from '../../data.js';
 
 const ID = 'duskwick', D2R = Math.PI / 180;
 const errsOf = (game) => JSON.stringify(Object.fromEntries(game.modErrs));
@@ -75,9 +83,6 @@ export default function register(suite) {
       t.near(game.scene.fog.far, F[1], 0.5, 'as far as its row says');
       const mat = game.terrain.material, u = mat.userData.uniforms, keys = mat.userData.layerKeys;
       t.eq(keys.grass + ' ' + keys.cliff, 'duskwick_palmgrass duskwick_cliff', 'the terrain asks for Duskwick\'s layers');
-      const own = !!(Assets.textures.duskwick_palmgrass_hd || Assets.textures.duskwick_palmgrass);
-      t.ok(!!u.uTint && u.uTint.value.length === 8, 'and tints home\'s while they are missing');
-      if (!own) t.ok(u.uTint.value.some((c) => Math.abs(c.x - 1) + Math.abs(c.y - 1) + Math.abs(c.z - 1) > 0.2), 'by their colours', u.uTint.value.map((c) => c.toArray().map((v) => +v.toFixed(2))));
       t.ok(u.uCliffSnow.value.x > 1000, 'no snow on its cliffs');
       const names = game.scenery.root.children.map((c) => c.name).filter((n) => /^(decks|pools|vaultGate)/.test(n)).sort();
       t.eq(names.join(' '), 'decks-east decks-north decks-square decks-vault decks-west pools-hot pools-tide vaultGate', 'the town in five meshes, the pools, the gate');
@@ -196,6 +201,166 @@ export default function register(suite) {
       t.ok(REALMS[ID].hidden === true, 'and nobody is offered any of it yet');
     }],
 
+    ['its paintings (S-085): the ground\'s eight tiles at both qualities, the grass and the flowers, steam, moths and the glow; home\'s again back home', async (t) => {
+      const { game } = t, was = game.settings.get('quality'), M = window.ASSET_MANIFEST, KEYS = ['palmgrass', 'jungle', 'blossom', 'goldsand', 'coral', 'redearth', 'basalt', 'cliff'].map((k) => `duskwick_${k}_hd`);
+      const painted = !!M.textures[KEYS[0]], grass = game.modules.find((m) => m.name === 'wp7-perf').grass;
+      const ones = (u) => u.uTint.value.every((c) => c.x === 1 && c.y === 1 && c.z === 1);
+      try {
+        game.settings.set('quality', 'high');
+        const W = await enter(t);
+        if (!W) return;
+        const mat = game.terrain.material, u = mat.userData.uniforms, SLOTS = ['tGrass', 'tForest', 'tMeadow', 'tSand', 'tSnow', 'tDirt', 'tRock', 'tCliff'];
+        t.eq(mat.customProgramCacheKey().slice(-1), 't', 'the ground\'s own program');
+        if (painted) {
+          t.eq(KEYS.filter((k) => !Assets.textures[k]).join(' '), '', 'all eight tiles are loaded');
+          SLOTS.forEach((s, i) => t.ok(u[s].value === Assets.textures[KEYS[i]], `${s} shows ${KEYS[i]}`));
+          t.ok(ones(u), 'nothing is tinted');
+          t.eq([u.uRock.value.x, u.uRock.value.y, u.uCliffSnow.value.z, u.uCliffLum.value].join(' '), '0.9 0 0 2.4', 'the rock and the cliff as they were painted');
+          const A = layersState(u), hd = Assets.hdOk ? 1024 : 512;
+          t.eq(`${A.kind} ${A.size} ${A.depth}`, `data ${hd} 7`, 'in one array');
+          // a quality change goes tile by tile: the same array until the last one is small, a slice at a time
+          if (Assets.hdOk) {
+            const L = mat.userData.layers, a0 = L.tex, px = (i) => [...L.tex.image.data.slice(i * L.tex.image.width ** 2 * 4, i * L.tex.image.width ** 2 * 4 + 4000)].join(), before = [0, 1, 2, 3, 4, 5, 6].map(px);
+            t.game.renderer.initTexture(a0);
+            const lo = await Promise.all([0, 3].map((i) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.src = M.textures[KEYS[i]].lo; })));
+            const T3 = t.THREE, small = lo.map((im) => { const q = new T3.Texture(im); q.colorSpace = T3.SRGBColorSpace; return q; }), slots = L.slots.slice();
+            L.update(slots.map((s, i) => (i === 0 ? small[0] : i === 3 ? small[1] : s)));
+            t.ok(L.tex === a0 && [...a0.layerUpdates].join() === '0,3', 'two small tiles rewrite two slices of the same array', [...a0.layerUpdates]);
+            const now = [0, 1, 2, 3, 4, 5, 6].map(px);
+            t.eq(now.map((p, i) => (p === before[i] ? 1 : 0)).join(''), '0110111', 'and no other');
+            L.update(slots);
+            t.eq([0, 1, 2, 3, 4, 5, 6].map(px).every((p, i) => p === before[i]), true, 'and back as it was');
+            small.forEach((q) => q.dispose());
+            game.settings.set('quality', 'low');
+            for (let i = 0; i < 200 && layersState(u).size !== 512; i++) await t.wait(25);
+            const B = layersState(u);
+            t.eq(`${B.kind} ${B.size}`, 'data 512', 'low quality: the small tiles');
+            t.ok(KEYS.every((k) => Assets.textures[k].userData.lo) && ones(u), 'all eight of them, untinted');
+            game.settings.set('quality', 'high');
+            for (let i = 0; i < 200 && !(layersState(u).size === 1024 && KEYS.every((k) => !Assets.textures[k].userData.lo)); i++) await t.wait(25);
+            t.eq(layersState(u).size, 1024, 'and the full ones again');
+          }
+        } else {
+          t.ok(u.tCliff.value === Assets.tex('cliff', 'rock') && !ones(u), 'no art: home\'s tiles, tinted to its colours', u.uTint.value.map((c) => c.toArray().map((v) => +v.toFixed(2))));
+          t.eq(u.uCliffLum.value, 1, 'laid as home\'s are');
+        }
+        // the grass and the flowers of the Coco Grove
+        put(t, -90, 40, -60, 40); t.frames(30, { draw: true });
+        if (grass && grass.cards) {
+          const own = !!M.billboards.duskwick_card_palmfrond, want = own ? 'duskwick_card_palmfrond duskwick_card_palmfrond' : 'grass_cards flower_cards';
+          t.eq(grass.sets.map((s) => s.look.key).join(' '), want, 'its own grass and flowers');
+          t.ok(grass.sets.every((s) => s.mesh.material.map === Assets.billboards[s.look.key]) && grass.sets[0].n > 200, 'and they grow here', grass.info());
+          if (own) t.ok(grass.sets[1].rects.every((r) => r && r.aspect > 0.8 && r.aspect < 1.6), 'each card fits its plant', grass.sets[1].rects);
+        } else t.ok(grass && grass.blades && grass.blades.mesh.count > 0, 'no cards at all: blades');
+        // what hangs in the air
+        const air = ['air-glow', 'air-moth', 'air-steam'], got = game.scenery.root.children.filter((c) => /^air-/.test(c.name));
+        t.eq(got.map((c) => c.name).sort().join(' '), air.join(' '), 'steam, moths and the glow, a draw each');
+        for (const m of got) {
+          const key = W.palette.air[m.name.slice(4)], tex = m.material.uniforms.tCard.value;
+          t.ok(DRAWN_KEYS.includes(key) && (M.billboards[key] ? tex === Assets.billboards[key] : tex.isCanvasTexture), `${m.name} shows ${key}${M.billboards[key] ? '' : ', drawn'}`);
+        }
+      } finally {
+        game.settings.set('quality', was);
+        if (game.realms.id !== 'home') await t.D.realm('home');
+        t.frames(20, { draw: true });
+        if (grass && grass.cards) t.eq(grass.sets.map((s) => (s.mesh.material.map === Assets.billboards[s.look.key] ? s.look.key : '?')).join(' '), 'grass_cards flower_cards', 'home grows its own again');
+        t.eq(KEYS.filter((k) => Assets.textures[k]).join(' '), '', 'and none of Duskwick\'s art stays loaded');
+      }
+    }],
+
+    ['its cards on screen (S-085): steam over a hot pool by day, moths and light on the lagoon only by night', async (t) => {
+      const { game, D } = t, W = await enter(t);
+      if (!W) return;
+      // the pixels a mesh changes: the frame with it against the frame without it
+      const gl = game.renderer.getContext(), snap = () => { t.frames(1, { draw: true }); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
+      const seen = (name) => {
+        const m = game.scenery.root.children.find((c) => c.name === name), all = game.scenery.root.children.map((c) => [c, c.visible]);
+        const render = () => { game.renderer.render(game.scene, game.camera); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
+        const a = render(); m.visible = false; const b = render(); for (const [c, v] of all) c.visible = v;
+        let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 12) n++;
+        return n;
+      };
+      const look = (h, x, z, tx, tz, p) => { D.setTime(h); D.teleport(x, z, Math.atan2(tx - x, tz - z), p); t.frames(40); snap(); };
+      const out = {};
+      look(12, -112, -47, -122.5, -50.5, 0.02); out.steamDay = seen('air-steam'); out.glowDay = seen('air-glow');
+      look(12, -15, 92, -15, 82, 0.15); out.mothDay = seen('air-moth');
+      look(23, -15, 92, -15, 82, 0.15); out.mothNight = seen('air-moth');
+      // (a ring comes and goes over 20 s: the brightest of four looks)
+      out.glowNight = 0;
+      for (let i = 0; i < 4; i++) { look(23, -9, 108 + i * 8, -16, 108 + i * 8, -0.4); out.glowNight = Math.max(out.glowNight, seen('air-glow')); }
+      t.note('pixels', out);
+      t.ok(out.steamDay > 300, 'steam over the hot pool by day', out);
+      t.ok(out.mothDay === 0 && out.mothNight > 20, 'moths over the square by night, none by day', out);
+      t.ok(out.glowDay === 0 && out.glowNight > 100, 'light on the lagoon by night, none by day', out);
+    }],
+
+    ['its sound (S-085): the theme at layer 0 while the Tower is dark, the town\'s bed and the shores\', all of it when the beacon burns; home\'s own back home', async (t) => {
+      const { game, D } = t, A = t.G.audio, S = game.S, FLAG = 'beacon:duskwick', had = S.flags[FLAG], placed = S.ending ? 3 : progress.placed(S);
+      if (!A || A.stub) { t.ok(true, 'audio stubbed (?noaudio=1)'); return; }
+      const state = () => `${A.track()} ${A.layer()} ${A.info().bed} ${A.info().dim ? 'dim' : 'lit'}`;
+      try {
+        delete S.flags[FLAG];
+        const W = await enter(t);
+        if (!W) return;
+        t.frames(20);
+        t.eq(state(), 'duskwick 0 duskwick_town dim', 'the jetty: the theme without its marimba, the town\'s bed, dim');
+        t.ok(A.check(ID).length === 0 && W.regions.every((r) => A.beds.includes(W.palette.ambience[r.id])), 'the track validates, every region\'s bed is there', A.check(ID));
+        for (const [id, x, z] of [['towerhead', 112, -112], ['coralsteps', 126, 30], ['embersands', -118, -30], ['wickhaven', -8, 88]]) {
+          put(t, x, z); t.frames(80);
+          t.eq(`${game.regions[game.curRegion].id}: ${state()}`, `${id}: duskwick 0 ${id === 'wickhaven' ? 'duskwick_town' : 'duskwick_shore'} dim`, 'its bed');
+        }
+        // the beacon is kindled while he stands here: no border crossed, no reload
+        S.flags[FLAG] = 4;
+        t.frames(130);
+        t.eq(state(), 'duskwick 1 duskwick_town lit', 'the beacon burns: the marimba joins and the moths wake, within 2 s');
+        await D.realm('home');
+        D.teleport(game.world.spawns.tree.x, game.world.spawns.tree.z + 10, Math.PI, 0);
+        t.frames(60);
+        t.eq(state(), `${S.ending ? 'ending' : 'village'} ${placed} village lit`, 'home: its own theme, layer and bed');
+        if (!(await enter(t))) return;
+        t.frames(20);
+        t.eq(state(), 'duskwick 1 duskwick_town lit', 'and lit from the first bar on a later visit');
+        delete S.flags[FLAG];
+        // heard: 8 bars from the start, dim and lit
+        const sec = 20, a = await A.render(null, null, { track: ID, sec, sr: 22050 }), b = await A.render(null, null, { track: ID, sec, sr: 22050, layer: 1 });
+        t.note('8 bars', { dim: a, lit: b });
+        if (a && b) {
+          t.ok(a.rmsL > 0.004 && a.peak < 0.99 && b.peak < 0.99, 'eight bars sound and do not clip', { a, b });
+          t.ok(b.rmsL > a.rmsL * 1.03, 'and are fuller with the marimba', { dim: a.rmsL, lit: b.rmsL });
+        }
+        t.eq(`${A.layer()} ${A.track()}`, '1 duskwick', 'the render left the music as it was');
+      } finally {
+        if (had === undefined) delete S.flags[FLAG]; else S.flags[FLAG] = had;
+        if (game.realms.id !== 'home') await D.realm('home');
+      }
+    }],
+
+    ['its cards (S-085): the loading card, and the painted map lying on the land under Pip\'s own arrow', async (t) => {
+      const { game } = t, ui = game.ui, M = window.ASSET_MANIFEST.ui, W = await enter(t);
+      if (!W) return;
+      ui.showRealmCard('Duskwick', ID);
+      const bg = document.querySelector('#realmcard .lbg').style.backgroundImage, own = M.load_duskwick, back = M.loading_bg;
+      t.ok(own ? /load_duskwick(_lo)?\.webp/.test(bg) : back ? /loading_bg/.test(bg) : bg === '', 'the loading card', bg);
+      ui.hideRealmCard();
+      const key = landMapKey(W);
+      t.eq(key, 'map_duskwick', 'the map\'s key');
+      await iconReady(key);
+      put(t, 30, 89, 40, 89);
+      try {
+        ui.openMap(game.player.pos, game.view.yaw, game.S); t.frames(1);
+        const c = ui.mapCard, at = (x, z) => [...c.x.getImageData(Math.round((c.cw / 2 + x * c.sc) * c.d), Math.round((c.cw / 2 + z * c.sc) * c.d), 1, 1).data].slice(0, 3);
+        t.eq(!!c.art, !!M.map_duskwick, 'the painting is under the markers when there is one');
+        const water = at(20, 125), sea = at(-190, -190), land = at(-40, -80);
+        t.note('map', { water, sea, land });
+        t.ok(water[2] > water[0] + 15, 'the lagoon is water on it', water);
+        t.ok(land[1] > land[2] + 20, 'and the knoll\'s side is green', land);
+        if (M.map_duskwick) t.ok(sea[0] > 225 && sea[2] < 190, 'in a sea of parchment', sea); else t.ok(sea[2] > sea[0], 'in a blue sea', sea);
+        const x0 = c.x.getImageData(Math.round((c.cw / 2 + 30 * c.sc) * c.d), Math.round((c.cw / 2 + 89 * c.sc) * c.d), 1, 1).data;
+        t.ok(x0[0] > 235 && x0[1] > 225, 'Pip\'s arrow stands on the east boardwalk', [...x0]);
+        t.ok(ui.minimap.mapImg === W.mapCanvas, 'the minimap keeps the map made from the ground');
+      } finally { ui.closeMenu(true); }
+    }],
+
     ['there and back: a second visit finds as much in memory as the first', async (t) => {
       const { game, D } = t, mem = () => ({ geometries: game.renderer.info.memory.geometries, textures: game.renderer.info.memory.textures, children: game.scene.children.length });
       if (!(await enter(t))) return;
@@ -213,5 +378,5 @@ export default function register(suite) {
       t.eq(b.children, a.children, 'as many scene children');
       t.eq(errsOf(game), e0, 'no module error');
     }],
-  ], { desc: 'Duskwick (S-083): the jetty, every region on foot with its card, the stilt town and its rails, the ramps, the caves, the Vault Stair, no leaks', prepare: { view: 'fp', god: true, freeze: true, time: 12 } });
+  ], { desc: 'Duskwick (S-083): the jetty, every region on foot with its card, the stilt town and its rails, the ramps, the caves, the Vault Stair, no leaks; its paintings, its sound and its cards (S-085)', prepare: { view: 'fp', god: true, freeze: true, time: 12 } });
 }

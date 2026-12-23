@@ -184,7 +184,8 @@ rm assets/realms/<realm>/<key>_hd.png assets/realms/<realm>/<key>_hd_lo.png
 ```
 
 Check: tile the result 3×3 in a contact image and look for a visible seam or a repeating blotch; if the eye finds a
-repeat in the 3×3, regenerate with "smaller, more even detail" added to the subject. Targets: `_hd` ≤ 110 KB,
+repeat in the 3×3, regenerate with "smaller, more even detail" added to the subject, or (S-085) re-lay the painting with
+`python3 -I tools/quilt_tile.py raw/<name>.png OUT.png` in place of `make_seamless.py`. Look at it over open ground in the game too. Targets: `_hd` ≤ 110 KB,
 `_hd_lo` ≤ 40 KB (raise `quality` down to 74 to meet them; never below 70).
 
 **Billboard card with alpha (foliage, sky, effect, horizon, decal).** The generators return a white background.
@@ -2375,3 +2376,14 @@ file without touching anything else.
     `ambCreak` for atlas-home's soft creaks. The music stays the shared `nook` track.
 32. **Room beds** (2026-12-23, S-059): a region whose `ambient` names a bed plays it. Before, the game asked for a bed of the
     region's own id, so `nook` and `nook_room` were never heard.
+40. **Duskwick's tiles are quilted where the seam blend fails** (2026-12-23, S-085): five of its eight paintings repeat inside themselves, or came out of
+    `make_seamless.py` with glaring doubles, ghosts or knots that show again every 7 m of open ground. `tools/quilt_tile.py` re-lays such a painting from
+    whole patches, cut where they agree best, and evens out its broad blotches. Sand, coral and red earth keep the usual recipe. The files are webp, as
+    §4.1's limits ask: home's `.ktx2` would take 8 MB of the 2.5 MB bundle.
+41. **A map painting is laid out on the land** (2026-12-23, S-085): `map_duskwick`'s painting has the isle's things in its own places, so markers would stand
+    in the sea. `tools/maps/duskwick.py` takes it apart and paints the real coast, layers, paths, decks and landmarks with its pieces. The Vault Stair
+    is left out: its gate is shut until the main ending. Every later `map_<realm>` needs the same.
+42. **A dim land is one condition** (2026-12-23, S-085): `REALMS.<id>.lit`. The engine has no `onRealm` hook, so a realm module is pure data (`js/realms/duskwick.js`:
+    tracks, beds) and the game itself drops the track to layer 0 and the bed to its `dim` rates until `lit` holds.
+43. **Duskwick's cards already in the air** (2026-12-23, S-085): steam over the six hot pools and off the three Chimneys, twelve moths over Wickhaven's planks and
+    eighteen rings of light on the lagoon, moths and rings by night only. S-084a and S-084b need not place steam again.

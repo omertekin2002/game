@@ -36,6 +36,7 @@ import { perf as TP, world as TW } from './tune.js';
 import { treeProxy } from './grove.js';
 import { proxyGeometry } from './perf/lod.js';
 import { deckMeshes, latticeGate, poolsGeo } from './realms/decks-view.js';
+import { airCards } from './realms/air-cards.js';
 
 export const LAYER_SHADOW = 4;   // WP7: shadow-only casters (enabled on the sun's shadow camera by the perf module)
 const TAU_ = Math.PI * 2;
@@ -327,6 +328,7 @@ export class Scenery {
     this.buildGreatTree();
     this.buildBridges();
     this.buildDecks();
+    this.buildAir();
     this.buildChests();
     this.buildShells();
     this.buildLanterns();
@@ -973,6 +975,10 @@ export class Scenery {
       g.visible = gate.collider.active !== false;
       this.root.add(g);
     }
+  }
+  /** S-085: what hangs in a land's air (W.air): steam, moths, the glow on the lagoon (js/realms/air-cards.js) */
+  buildAir() {
+    for (const { mesh, own } of airCards(this.W)) { own.forEach((o) => this.own(o)); this.root.add(mesh); }
   }
   buildChests() {
     const solid = mats().solid;

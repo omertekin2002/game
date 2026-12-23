@@ -35,6 +35,9 @@ describe('the registry', () => {
     expect(R).toMatchObject({ id: 'duskwick', name: 'Duskwick', kind: 'overworld', size: 448, seed: 40211, recipe: 'lagoon', palette: 'duskwick', music: 'duskwick',
       hidden: true, open: 'flag:ch7', parent: null, arrive: 'jetty', tod: null, bundle: 'duskwick', enemies: 'duskwick', dash: true, benches: 5, rootgate: true, bollard: { x: -6, z: 140 } });
     expect(R.debug).toBeUndefined();
+    expect(R.lit).toBe('flag:beacon:duskwick');   // S-085: dim until the Tower's lamp burns (ch12)
+    expect(PALETTES.duskwick.ambience).toEqual({ wickhaven: 'duskwick_town', towerhead: 'duskwick_shore', coralsteps: 'duskwick_shore', embersands: 'duskwick_shore' });
+    expect(Object.keys(PALETTES.duskwick.ambience).sort()).toEqual(W.regions.map((r) => r.id).sort());
     expect(RECIPES.lagoon).toBe(LagoonWorld);
     expect(W).toBeInstanceOf(LagoonWorld);
   });
@@ -249,6 +252,23 @@ describe('the ground', () => {
     expect(dirt('P5')).toBeGreaterThan(0.25);
     expect(dirt('P5')).toBeLessThan(0.65);
   });
+});
+
+test('S-085: what hangs in the air: steam over each hot pool and off each Chimney\'s top, moths over the planks, light on open water', () => {
+  const of = (k) => W.air.filter((a) => a.kind === k), pools = W.tidePools.filter((p) => p.kind === 'hot');
+  expect(of('steam')).toHaveLength(9);
+  for (const p of pools) expect(of('steam').filter((a) => a.x === p.x && a.z === p.z && Math.abs(a.y - p.y) < 0.2 && a.r <= p.r)).toHaveLength(1);
+  for (const c of LAGOON.chimneys) expect(of('steam').filter((a) => a.x === c.x && a.z === c.z && Math.abs(a.y - c.h) < 0.5)).toHaveLength(1);
+  expect(of('moth')).toHaveLength(12);
+  for (const m of of('moth')) { expect(W.bridgeAt(m.x, m.z)).toBe(DECK_H); expect(region(m.x, m.z)).toBe('wickhaven'); expect(m.y - DECK_H).toBeGreaterThan(1.5); }
+  expect(of('glow')).toHaveLength(18);
+  for (const g of of('glow')) {
+    let deck = Infinity;
+    for (let a = 0; a < 360; a += 20) for (let r = 0; r < 14; r += 0.5) { const [dx, dz] = ray(a, r); if (W.bridgeAt(g.x + dx, g.z + dz) !== null) deck = Math.min(deck, r); }
+    expect([g.x, g.z, W.hAt(g.x, g.z) < -0.25, deck >= 3 && deck <= 11]).toEqual([g.x, g.z, true, true]);   // on the water, and near enough to a walk to be seen
+  }
+  // every kind has its card, and nothing else of the land moved for them (the frozen print above)
+  for (const k of new Set(W.air.map((a) => a.kind))) expect(PALETTES.duskwick.air[k]).toMatch(/^duskwick_card_/);
 });
 
 describe('Wickhaven', () => {

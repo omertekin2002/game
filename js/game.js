@@ -19,6 +19,7 @@ import { buildMapCanvas } from './terrain.js';
 import { clamp, Ease } from './util.js';
 import { view as TV } from './tune.js';
 import { Emitter, EV } from './events.js';
+import { test as condTest } from './cond.js';
 import { MODULES } from './modules.js';
 import { settings } from './settings.js';
 import { CombatMixin, clearCombatScratch } from './combat.js';
@@ -640,10 +641,14 @@ export class Game {
       }
     }
   }
+  /** S-085: the land Pip is in is dim (art-audio.md 5.5): what its REALMS row says lights it again (`lit`, a js/cond.js condition) does
+   *  not hold yet. false on home and in every realm without one */
+  get landDim() { const R = this.world && this.world.R; return !!(R && R.lit && this.S && !condTest(this.S, R.lit)); }
   updateMusic(force) {
     // S-010: the village theme gains a layer per Starseed placed (0-3), 3 for good after the bloom; set first, so the
     // level is right whichever track plays next (tracks without `layers` ignore it)
-    if (this.S) musicLayer(this.S.ending ? 3 : progress.placed(this.S));
+    // S-085: a land that can be dim (REALMS `lit`) plays its track's signature voice (layer 1) only once it is lit
+    if (this.S) musicLayer(this.world.R && this.world.R.lit ? (this.landDim ? 0 : 1) : this.S.ending ? 3 : progress.placed(this.S));
     if (this.fight && this.fight.phase !== 'won') return;
     // S-028: the region's own track (W.regions, S-027; a realm registers its tracks at load), else the realm palette's,
     // else the village theme. The bloomed village plays the ending theme (home only)
