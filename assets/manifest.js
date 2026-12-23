@@ -178,6 +178,9 @@ window.ASSET_MANIFEST = {
     // int_sign: { src: 'assets/models/int_sign.glb', height: 2.3 },
     // int_pedestal_root: { src: 'assets/models/int_pedestal_root.glb', height: 0.8 },
     // int_stair_warp: { src: 'assets/models/int_stair_warp.glb', height: 0.1 },
+    // S-059 the roots along the edge of a raised floor that takes a hop (js/props-interior.js ledgeParts): its origin the middle of the edge
+    // on the lower floor, +z toward that floor
+    // int_ledge: { src: 'assets/models/int_ledge.glb', height: 0.65 },
     // S-060 the dungeons' own pieces (js/props-dungeon.js; int_heartwood's ART BRIEF: docs/roadmap/bible/dungeons.md#d1): a hidden bridge's
     // 2 m tile along its +z and the root ends on its banks, a boss's floor grate, the heartwood knot (front +z), the root lift (back at -z)
     // int_bridge_root: { src: 'assets/models/int_bridge_root.glb', height: 0.28 },
@@ -185,6 +188,7 @@ window.ASSET_MANIFEST = {
     // int_pitplate: { src: 'assets/models/int_pitplate.glb', height: 0.06 },
     // int_heartwood: { src: 'assets/models/int_heartwood.glb', height: 2.2 },
     // int_root_lift: { src: 'assets/models/int_root_lift.glb', height: 3.2 },
+    // int_root_stair: { src: 'assets/models/int_root_stair.glb', height: 3.2 },
     // S-060b the annexes' shared pieces, and Under the Roots' flip prop (its ART BRIEF: docs/roadmap/steps/M05-M08.md S-060b): a hatch's root
     // lid (its origin the hinge at its back edge, +z over the well), the steps up, a metre of floor pipe; the wheel's post and pipes, and
     // its rim (its origin its hub: it turns)

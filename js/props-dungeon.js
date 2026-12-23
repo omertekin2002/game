@@ -6,6 +6,7 @@
 //   heartwood     the glowing knot of Under the Roots' last room: two roots curling up and over into a heart, a third up the
 //                 middle, a soft spiral where they meet; its veins are on the kit's `pulse` material (2.5 s)
 //   root_lift     the way up: a round woven platform on two roots in a shaft that is lit from above
+//   root_stair    the way in, seen from inside: steps up into a lit shaft in the outer half of an X tile (`steps`: a wall to Pip), +z the room
 //  S-060b, the shared pieces of the annexes (dungeons.md#depth-common): a hatch is the Nook's stair well (nook_stairwell) under a
 //   sealed_hatch  a root lid 2 m square, its origin the hinge at its back edge: js/dungeon-mod.js tips it up when it opens
 //   stair_up      the other end: steps up into a shaft lit from above, +z the side they start from
@@ -85,6 +86,14 @@ function rootLift() {
   b.box(0.03, 0.75, 0.03, R.bark, { y: 2.85, z: -0.4, ...plain });
   return o;
 }
+function rootStair() {
+  const o = parts(), b = o.prop, n = 4, lit = (y) => Math.max(0, Math.min(1, (y - 0.5) / 2.3));
+  for (let i = 0; i < n; i++) b.box(1.9, 0.27 * (i + 1), 0.24, mix(i % 2 ? R.light : mix(R.light, R.bark, 0.4), R.day, 0.12 + i * 0.12), { y: 0.135 * (i + 1), z: -0.12 - i * 0.24, glow: 0.05 * i });
+  b.quad(2, 3.2, 0, { y: 1.6, z: -0.97, colorFn: (x, y) => mix(R.pit, R.day, lit(y) * 0.75), glowFn: (x, y) => 0.6 * lit(y), ...plain });   // the shaft, its light from above
+  limb(b, [[-0.94, 0, 0.02], [-0.9, 1.05, -0.3], [-0.86, 1.9, -0.86]], 0.1, 0.07, R.bark, { tseg: 4, rs: 4 });   // a root for a rail, each side
+  limb(b, [[0.94, 0, 0.02], [0.9, 1.05, -0.3], [0.86, 1.9, -0.86]], 0.1, 0.07, R.bark, { tseg: 4, rs: 4 });
+  return o;
+}
 
 /** the tip of a hatch's lid (rad) and the height of the wheel's hub (m) */
 export const LID_TIP = -1.45, HUB_Y = 0.7;
@@ -128,6 +137,7 @@ export const DUNGEON_PIECES = {
   pitplate: { size: [2.4, 0.06, 2.4], tris: 220, occ: false, build: pitplate },
   heartwood: { size: [1.8, 2.2, 1], tris: 300, occ: true, build: heartwoodParts },
   root_lift: { size: [2, 3.2, 2], tris: 290, occ: true, build: rootLift },
+  root_stair: { size: [2.1, 3.2, 1.2], tris: 130, occ: true, build: rootStair },
   sealed_hatch: { size: [2, 0.3, 2], tris: 60, occ: true, build: sealedHatch },
   stair_up: { size: [2.1, 3.3, 2], tris: 200, occ: true, build: stairUp },
   oil_pipe: { size: [0.17, 0.05, 1], tris: 24, occ: false, build: oilPipe },

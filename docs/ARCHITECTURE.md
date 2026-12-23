@@ -852,6 +852,7 @@ digit up or down. The solver and the game share these rules (`reachStep`, `pushT
 | `when` | `D` `k` `^` `B`, a bridge | the condition below. A `D` with none is open whenever Pip is within 4 m (and gives a warning); a `k` with none is always there. On a `^` it makes a hatch. On a `B` it is a **second bar** beside the Root Key: both at the moment he unlocks it, then open for good |
 | `kind: 'bridge'`, `when`, `tiles` | an id of its own, `<room>:<any name>` | a **hidden bridge**: `'r7:bridge': { kind: 'bridge', when: 'lit:[…]', tiles: [[6, 20], [5, 20], …] }`. The `=` tiles named (default: all of the room's) are a pit until `when` has held **once**; then root planks rise in 1.0 s in the order listed (`bridge_rise`) and stay for good (`open[id]`), a plate in the condition or not. A root end waits on each bank from the start, and each lantern `when` names sends a gold vein toward it as it is lit |
 | `kind: 'pitplate'` | `P` | a **pit-plate**, a round grate (radius `PIT_R`, 1.2 m) only a boss presses: `game.dungeonPress(id, true)`, and `null` to let it up. Neither Pip nor a block holds it, and for the solver nothing does |
+| `steps: true` | an `X` | the `piece` in it is a flight of steps (`'root_stair'`): the outer half of its tile is a wall to Pip too |
 | `piece` | any prop, a door | a kit piece drawn in place of the letter's own (`'heartwood'` on an `I`), or a list, `[name, y]` one off the floor (`['wick_wheel', ['wick_rim', 0.7]]`); a door keeps its arch and stands it in it (`'root_lift'` on an `X`) |
 | `say` | `?` | a text id: what the sign reads. Without one it is only drawn |
 | `facing` | any prop | the way it looks (rad, as for `@`; quarter turns), a chest's lid and a sign's board included. Default: toward its room's middle. A chest opens only from its front half |
@@ -862,8 +863,8 @@ digit up or down. The solver and the game share these rules (`reachStep`, `pushT
 | `lit: [ids]`, `lanternOnly: true` | `g` | it opens for good once all these lanterns `l` are lit; with `lanternOnly` (or no list) only Kindle opens it. No `when` |
 | `lampsOnly: true` | `g` | only its lanterns open it: Kindle on the bud says that it waits for them |
 | `dry: true` | `l` | no oil: nobody kindles it, and it says so (`dg.dry`) |
-| `stays: true` | `b` | it never enters a doorway. Give it to every block of a dungeon with more than one (9b.5) |
-| `flip: '<flag>'` | one `s` | hit once, for good: the dungeon's flip. `say`: the line after it |
+| `stays: true` | `b` | it never leaves its room, nor stands in a doorway. Give it to every block of a dungeon with more than one (9b.5) |
+| `flip: '<flag>'` | one `s` | hit once, for good: the dungeon's flip. Use turns it as well as a hit does (`Use · <name>`; `name`: a text id). `say`: the line after it |
 | `piece: 'block:root'` | `b` | the block is bound in two roots (S-062) |
 | `lights: [ids]` | `s` | wall-lanterns `l` its first "on" lights for good, with a gold vein along the floor |
 | `pair: id` | `^` | the warp at the other end (write both) |
@@ -904,7 +905,7 @@ before until Pip steps into one, so that he sees the lanterns go out; colliders 
 **9b.4 At play** (bible `dungeons.md#rules`, `#entities`). Pip leans on a block for 0.35 s and it slides one tile in 0.3
 s, if the next tile is floor of the same height and free; it never enters `w`, `=` or a gap. It keeps still while its room's
 wave is live, and for whoever stands in that room before the wave is cleared or its boss calm (`heldFrom`, `blockHeld`): from the
-doorway it moves, so a block left before the way in on an earlier visit is no wall. A block enters an open door, but not one that only Pip's own weight on a `p` holds
+doorway it moves, so a block left before the way in on an earlier visit is no wall. On a plate it rests: Pip lets go before he pushes it on. A block enters an open door, but not one that only Pip's own weight on a `p` holds
 open. A switch cools down for 0.5 s. A wave starts when Pip steps into its room, once per visit, at most four enemies
 alive, each kept to its room; the last poof clears it. A block pushed while its room's wave is live stays put, and Pip is told once (`ui.dungeon.blockbusy`). A visit ends when Pip leaves the realm. At no hearts he wakes at
 `@` with everything he solved kept. The rooms never show a name card; the map card draws those he has seen, all of them
@@ -914,6 +915,10 @@ it for the ghosts, as a torch does; in a room that is not `dark` they can be hit
 that comes out sparkles and chimes where it stands. A hidden bridge is raised by `W.setBridge(e, up)` (`DungeonWorld`): the tiles, cells, heights, slopes and the walk and reach grids change together once the last plank lies, so until then it is a pit for
 everyone; the terrain mesh keeps its pit under the planks. Leaving the realm puts it down again, and the next view reads the save.
 A stair is a 0.35 s fade to the first of its pair's `lands` (the tile it opens to, then the others) no block stands on; the wave of the room he leaves stays there.
+Over a pit nobody is stuck, only falling (`js/player.js` `safety`): `fall()` has him, with the sound; after a hop let go of early he is told to hold it
+(`ui.dungeon.whoops.hop`). What a chest throws comes out of its front, and nothing dropped in a dungeon flies off the floor into a wall or a pit
+(`js/entities.js` `Pickup`). `W.wayOut` (`wayOut(c, room)`: an `X` of the room, the steps up of a cellar, else the way he came in) is on the compass and
+the maps, pinned at the compass's edge like the Great Tree outdoors: in a dark room it is the charter's exit marker.
 Every change emits `EV.PUZZLE { dungeon, id, on }`. `G.debug.dungeon` (§17) plays with all of it.
 
 **The save** (R12 of `docs/roadmap/steps/M05-M08.md`; `js/save.js` `dungeon()`, `dungeons.md#state`).
@@ -1013,6 +1018,7 @@ message, `or` lists alternatives: any one of them would do.
 |---|---|
 | `door (c,r) joins floors at different heights` | draw both sides of a door at one height |
 | `r1:q1 glyph 'q' has no solver rule; treated as a closed door` (`… as floor`) | expected for a `legend` letter until its step adds the rule |
+| `r4:s2 stands where the hop over (27,13) comes down` | he hops straight at it, meets its side in the air and slides into the pit: a tile of floor before it (an error in `tests/dungeon-maps.test.js`) |
 | `r1:D1 has no condition; it is always open` | give it a `when`, or `'always'` / an `O` if you meant it |
 | `320 wall boxes (over 300)` | straighten ragged walls: each straight run is one collider |
 | `flags are assumed set (flag:x)` | make sure the story sets it before Pip needs the door |
@@ -2409,6 +2415,8 @@ run at the pit's last two tiles; hidden bridges and pit-plates for the solver ar
 cellars on foot from the Lantern's chest to the Root Key, `under_roots_depth` plays the whole solution and three other orders with
 `G.debug.dungeon.solve`, one takes twice 170 random moves the solver allows and compares what each side offers next, and the rest leave the flip and the
 stairs in the middle (a quit, home, dizzy, a block on the landing).
+The reviews of these steps added: a block left before a door and a Continue, a block held on past its plate, the three gem chests from the
+edge of the prompt, the camera at the foot of the cellar stairs, and the way out on the compass at every dark entrance.
 S-062's (`js/debug/tests/under-roots-art.js`) check its painted walls, bud door, hanging roots and drips, and Sir Rollo's portrait, card and
 loading card; run them with `INPAGE_QUERY=noassets=all` too, where they check the fallbacks. `tests/dungeon-dress.test.js` has the pure half.
 

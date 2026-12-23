@@ -32,8 +32,8 @@ export default {
       '#...b.....#l...2....#.........#',
       '#.^.......g...2s2...L.........#',
       '#.........#l...2....#_________#',
-      '#...P.k..l#.........#l.....s..#',
-      '#.........#t.......t#...l...l.#',
+      '#...P.k..l#.........#l........#',
+      '#.........#t.......t#...l..sl.#',
       '###############g##########D####',
       '#..__l_..l#%.I...I.c#t.......t#',
       '#..____.P.#.........#.........#',
@@ -86,6 +86,7 @@ export default {
     { id: 'r11', name: 'The Oil Cellar', level: 'LA', box: [10, 0, 11, 9], dark: true },
   ],
   entities: {
+    'r1:X1': { piece: 'root_stair', steps: true },         // the stair he came down by: a few steps up, and daylight on them
     'r1:?1': { say: 'home.ur.sign.1', facing: Math.PI },   // its board toward the way in
     'r2:s1': { lights: ['r2:l1', 'r2:l2'] },
     'r3:g1': { lit: ['r2:l1', 'r2:l2'] },                  // (a door in a wall that runs north-south is its west room's)
@@ -94,7 +95,7 @@ export default {
     'r4:s1': { lights: ['r4:l1', 'r4:l2'] },
     'r4:s2': { lights: ['r4:l3'] },
     'r5:$1': { facing: Math.PI },                          // toward the door he comes in by
-    'r4:D1': { when: 'lit:[r4:l1,r4:l2,r4:l3]' },
+    'r4:D1': { when: 'lit:[r4:l1,r4:l2,r4:l3]', say: 'dg.ur.door.r4' },
     'r2:g1': { lanternOnly: true },                        // the shortcut: r2 and r6
     'r6:g1': { lanternOnly: true },                        // r6 and r5
     'r6:%1': { facing: 0 }, 'r6:c1': { facing: 0 },        // into the room, not at the pillars beside them
@@ -107,10 +108,10 @@ export default {
     'r3:^1': { pair: 'r11:^1', when: 'lit:[r3:l1]', facing: Math.PI / 2, say: 'dg.ur.hatch.lamp', pipe: [[9.42, 14], [9.42, 13], [2, 13], [2, 12.5]] }, 'r11:^1': { pair: 'r3:^1', up: true },
     'r3:l1': { dry: true },
     'r10:bridge': { kind: 'bridge', when: ['lit:[r10:l1,r10:l2]', 'clear'], tiles: [[5, 3], [5, 2]] },
-    'r10:s1': { flip: 'ur.wick', say: 'dg.ur.flip', piece: ['wick_wheel', ['wick_rim', 0.7]] },
+    'r10:s1': { flip: 'ur.wick', name: 'dg.ur.wheel', say: 'dg.ur.flip', piece: ['wick_wheel', ['wick_rim', 0.7]] },
     'r11:bridge': { kind: 'bridge', when: ['plate:r11:P1', 'lit:[r11:l1,r11:l2]'], tiles: [[15, 3], [15, 2]] },
     'r8:P1': { kind: 'pitplate' }, 'r8:P2': { kind: 'pitplate' }, 'r8:P3': { kind: 'pitplate' },   // only Sir Rollo, curled up, presses one
-    'r8:D1': { when: 'boss' },
+    'r8:D1': { when: 'boss', say: 'dg.ur.door.r8' },
     'r9:I1': { piece: 'heartwood', facing: -Math.PI / 2 },
     'r9:X1': { portal: 'lift', to: { realm: 'nook', spawn: 'lift' }, name: 'Root Lift', verb: 'Use', piece: 'root_lift', done: true },
   },
@@ -135,8 +136,12 @@ export default {
   hints: [
     { id: 'under_roots.1', until: ['r3:g1', 'r10:s1'] },
     { id: 'under_roots.2', after: ['r3:g1'], until: ['r3:k1', 'r2:L1'] },
-    { id: 'under_roots.5', after: ['r10:s1'], until: ['r11:K1'], rooms: ['r2', 'r3', 'r11'] },   // (rooms: first while he is in one of them)
-    { id: 'under_roots.3', has: 'lantern', until: ['r7:bridge'], rooms: ['r7'] },
+    { id: 'under_roots.6', after: ['r3:k1'], until: ['r4:D1'], rooms: ['r4'] },   // (rooms: first while he is in one of them)
+    { id: 'under_roots.5', after: ['r10:s1'], until: ['r11:K1'], rooms: ['r2', 'r3'] },
+    { id: 'under_roots.9', after: ['r10:s1'], until: ['r11:K1'], rooms: ['r11'] },
+    { id: 'under_roots.3', after: ['r7:L1'], has: 'lantern', until: ['r7:bridge'], rooms: ['r7'] },
+    { id: 'under_roots.8', after: ['r11:K1', 'r7:L1'], until: ['r7:B1'], rooms: ['r7'] },
+    { id: 'under_roots.7', has: 'lantern', until: ['r7:L1'], rooms: ['r5', 'r6'] },
     { id: 'under_roots.4', has: 'lantern', until: ['r10:s1'], rooms: ['r4', 'r10'] },
   ],
   // (r3 is cleared before the block moves: a block keeps still while its room's wave is about, dungeons.md#entities)

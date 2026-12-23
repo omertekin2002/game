@@ -216,7 +216,7 @@ export const InteractMixin = {
       case 'chest': this.openChest(o.chest); break;
       case 'lever':                                 // a dungeon's reset lever (S-053), locked door / boss door (S-052, js/dungeon-mod.js)
       case 'lock':
-      case 'stair':                                 // a stair to another level of the dungeon, or its shut hatch (S-060b)
+      case 'stair':                                 // a stair to another level of the dungeon, or its shut hatch, or its flip's prop (S-060b)
       case 'bigdoor': if (this.dungeonUse) this.dungeonUse(o); break;
       case 'kindle': if (this.kindle) this.kindle(o); break;   // S-057: a lantern or a glowbud door (js/tools/lantern.js)
       case 'pedestal': this.usePedestal(); break;
@@ -490,7 +490,7 @@ export const InteractMixin = {
         this.itemGet(heartContainerBuilt(), 'heart_container', ['You found a Heart Container!', 'Your max hearts grew by one, and you feel all warm and full.'], () => this.ui.bumpHearts());
       } else {
         const n = Math.max(2, Math.round(c.amount / 5));
-        for (let i = 0; i < n; i++) this.pickups.push(new Pickup('gem', c.x, c.z, { value: 5, vy: rand(5, 8), spread: rand(1, 2.4) }));
+        for (let i = 0; i < n; i++) this.pickups.push(new Pickup('gem', c.x, c.z, { value: 5, vy: rand(5, 8), spread: rand(1, 2.4), dir: c.dng ? c.rot : null }));   // (a dungeon's stands against a wall: out of its front)
         // TP: over the lid; FP: the feed (a world floater rises out of the eye-level view within a fraction of a second)
         if (this.view.bodyOut) this.ui.floater(_v.set(c.x, c.y + 0.9, c.z), '+' + n * 5 + ' gems!', '#bff6ff', 22);
         else this.ui.selfFloater('+' + n * 5 + ' gems!', '#bff6ff', 22);

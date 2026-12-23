@@ -64,7 +64,7 @@ export class Player {
     this.vy = 0; this.grounded = true; this.jumpHeld = false; this.sprint = false;
     this.ride = { x: 0, z: 0, yaw: 0 };   // state 'sled' (S-158a): the velocity and the way down, written each step by js/sled/sled.js
     this.mods = { ...MOD_DEFAULTS };   // S-048 movement hooks (js/abilities-mod.js resets and fills them each step)
-    this.coyoteT = 0; this.airT = 0; this.jumping = false; this.cutDone = false; this.airCap = TM.airCap;
+    this.coyoteT = 0; this.airT = 0; this.jumping = false; this.cutDone = false; this.cutT = 0; this.airCap = TM.airCap;
     this.groundY = 0; this.standOn = null; this.surface = 'grass'; this.landImpact = 0;
     this.hopY = NaN;                 // feet y at a knockback hop's take-off (TP only; its touchdown is no EV.LAND); NaN = none
     this.bodyShown = false;          // intent.bodyShown of the last step (the camera is out of Pip's head)
@@ -180,7 +180,7 @@ export class Player {
     } else { this.attackBuffer = 0; this.dashBuffer = 0; this.jumpBuffer = 0; }
     // variable height: letting go while rising halves vy, once per jump
     const held = !!intent.jumpHeld && canAct;
-    if (this.jumping && !this.grounded && this.vy > 0 && !held && !this.cutDone) { this.vy *= TM.cutK; this.cutDone = true; }
+    if (this.jumping && !this.grounded && this.vy > 0 && !held && !this.cutDone) { this.vy *= TM.cutK; this.cutDone = true; this.cutT = this.airT; }
     this.jumpHeld = held;
     // FP: the body faces the look (the camera shows its shadow); while the camera is still out of the head (TP→FP
     // blend, shots) it turns there instead of snapping. Auto-walks and dizzy keep their own facing
@@ -474,7 +474,9 @@ export class Player {
     if (!(Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z))) { this.warp(this.lastSafe.x, this.lastSafe.z); return; }
     // (standable tops don't count: their side slides Pip off softly and he can always walk along it or hop back up)
     const pen = penetration(W, p.x, p.z, this.r, p.y, this.grounded, this.standOn && this.standOn !== 'deck' ? this.standOn : null, true);
-    const bad = !W.walkable(p.x, p.z) || pen > 0.05 || p.y < W.hAt(p.x, p.z) - 0.6;
+    // (S-060: in the air over a dungeon's pit or deep water he is on his way down, and js/dungeon-mod.js fall() has him)
+    const falling = !this.grounded && !!W.hazard && W.hazard(p.x, p.z);
+    const bad = !falling && (!W.walkable(p.x, p.z) || pen > 0.05 || p.y < W.hAt(p.x, p.z) - 0.6);
     this.unsafeT = bad ? this.unsafeT + dt : 0;
     this.stuck = this.unsafeT > TM.unstickAfter;
     if (this.grounded && !bad && pen < 0.01 && this.reachable(p.x, p.z)) {

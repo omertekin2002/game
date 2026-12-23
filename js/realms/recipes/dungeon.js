@@ -34,6 +34,8 @@ export const INTERIOR = { far: 120, fog: [6, 60], dark: { ambient: 0.22, fog: [2
 const HOP_ON = 0.12;
 /** S-059: how far under a pit's rim (m) his feet may be as he reaches it, and still land */
 const CATCH = 0.4;
+/** S-060b: how high the steps up out of a cellar and their shaft are for a camera (m): the ceiling's own height */
+const CLIMB_H = 5;
 const DEFAULT_COLOURS = { stone: '#7d7468', trim: '#4f4840', accent: '#ffd36b', dark: '#1a1612' };
 
 /** the dungeon's W.palette from its data: the interior flag, the 120 m far plane, fog 6-60 m in its dark tint (one row
@@ -206,10 +208,11 @@ export class DungeonWorld extends RealmWorld {
       const P = Object.hasOwn(REALMS, to.realm) ? REALMS[to.realm] : null;
       this.portals.push({ id: `${c.id}:${pid}`, x: x.x, z: x.z, r: 1.4, facing: out, how: 'use', verb: e.verb || 'Enter', name: e.name || (P ? P.name : to.realm),
         to: { realm: to.realm, spawn: to.spawn ?? null }, back: 'entry', needs: e.needs ?? null, locked: null, bundle: to.realm, debug: !!R.debug, ...(e.done ? { done: true } : {}) });
-      // a camera-only stop over the X tile's outer half: the opening never shows the camera the outside
+      // a camera-only stop over the X tile's outer half: the opening never shows the camera the outside (`steps`: the piece that
+      // stands there is a stair, a wall to Pip too)
       const fx = Math.sin(out), fz = Math.cos(out), hx = Math.abs(fx) > 0.5 ? TILE / 4 : TILE / 2, hz = Math.abs(fz) > 0.5 ? TILE / 4 : TILE / 2;
       this.colliders.push({ kind: 'dexit', shape: 'obb', x: x.x + fx * TILE / 4, z: x.z + fz * TILE / 4, hx, hz, rot: 0, r: Math.hypot(hx, hz),
-        y0: -0.1, y1: 8, camTop: 8, rEye: Math.hypot(hx, hz), body: false, fixed: true });
+        y0: -0.1, y1: 8, camTop: 8, rEye: Math.hypot(hx, hz), ...(e.steps ? {} : { body: false }), fixed: true });
     }
     // colliders: wall boxes (the camera stops at them up to the highest ceiling) and the room ceilings (overhead)
     const roof = Math.max(...c.ceilings.map((q) => q.y)) + 1;
@@ -224,6 +227,7 @@ export class DungeonWorld extends RealmWorld {
     // the solid entity tiles (chest, switch, lever ...): camera-only boxes matching dungeon-mod's placeholders (the walk
     // grid already keeps Pip off them); low, so the TP camera rides over them instead of pulling in
     const T = c.tiles, solid = new Set(Object.values(c.ents).filter((e) => e.kind === 'solid').map((e) => e.t));
+    const climbs = new Set(Object.values(c.ents).filter((e) => e.kind === 'hatch' && e.up).map((e) => e.t));
     const wells = Object.values(c.ents).filter((e) => e.kind === 'hatch' && !e.up), stairs = new Set([...Object.values(c.ents).filter((e) => e.kind === 'stair'), ...wells].map((e) => e.t));
     this.holes = wells.map((e) => ({ x: e.x, z: e.z }));   // S-060b: a hatch's stair well (js/dungeon-mod.js cuts the floor mesh there)
     for (let t = 0; t < T.cls.length; t++) {
@@ -232,6 +236,10 @@ export class DungeonWorld extends RealmWorld {
       if (solid.has(t)) {   // an interior's `O` (S-054): a 1.8 m box
         this.colliders.push({ kind: 'dsolid', shape: 'obb', x, z, hx: 0.9, hz: 0.9, rot: 0, r: 1.28, y0: T.y[t] - 0.1, y1: T.y[t] + 1.8,
           camTop: T.y[t] + 1.8, rEye: 1.28, fixed: true });
+        continue;
+      }
+      if (climbs.has(t)) {   // S-060b: steps up into a shaft fill their tile to its top, a wall to a camera, and to Pip's body (or his shoulder is in them, and the boom's start)
+        this.colliders.push({ kind: 'dsolid', shape: 'obb', x, z, hx: 1, hz: 1, rot: 0, r: Math.SQRT2, y0: T.y[t] - 0.1, y1: T.y[t] + CLIMB_H, camTop: T.y[t] + CLIMB_H, rEye: Math.SQRT2, fixed: true });
         continue;
       }
       this.colliders.push({ kind: 'dsolid', shape: 'obb', x, z, hx: 0.7, hz: 0.7, rot: 0, r: 0.99, y0: T.y[t] - 0.1, y1: T.y[t] + 0.8,

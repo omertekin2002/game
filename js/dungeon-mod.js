@@ -11,7 +11,8 @@
 //   Pip may walk off the edge (W.hazard lets the player's walker in: js/phys.js standOK). Below its floor − 1.5 m over
 //   `_` or `~`, or standing on a pit's sloped rim: a 0.4 s fade, Pip back on the remembered tile with no damage,
 //   fall_whoops (pit) or splash_paddle (water); the first fall in each dungeon (this page session) says "Whoops! Pip
-//   climbed back out." (ui.dungeon.whoops).
+//   climbed back out." (ui.dungeon.whoops). After a hop cut short by letting go of the button, which a gap wants held, it says
+//   that instead, each time (ui.dungeon.whoops.hop).
 // - R1 name card: the first entry only (no room of the dungeon visited yet): the dungeon's name, then data.sub. The rooms
 //   themselves are regions with card: false, so walking between them shows no banner.
 // - S-052 (dungeons.md#entities; the rules in js/dungeon-puzzle.js): doors `D` on their condition (the leaf rolls up
@@ -37,7 +38,8 @@
 //     vein running along the floor to it for 0.6 s.
 //   - push-blocks `b`: Pip leaning on a face (within 30° of straight) for 0.35 s slides it one tile in 0.3 s when
 //     pushTarget allows it. The save gets its new tile at once (blocks[ent]); its collider, its look and the plate under it
-//     follow the slide. A saved tile this step did not write itself (a Continue, a loadSave, a wipe) is placed at once.
+//     follow the slide. A saved tile this step did not write itself (a Continue, a loadSave, a wipe) is placed at once. On a plate it
+//     rests: whoever held on past it would have it off the far side before he saw what it did, so he lets go before he pushes it on.
 //   - levers `r`: [E] Use · Lever: the arm swings (0.3 s) while every block that belongs to its room and left its start
 //     shrinks away (0.3 s) and grows back on its start tile (0.3 s; it waits while Pip stands there); their saved tiles go.
 // - S-057 (dungeons.md#entities; the Lantern itself is js/tools/lantern.js, which game.kindle belongs to):
@@ -69,7 +71,8 @@
 //     Pip walks into one of the rooms its `cues` name (held()): there the lanterns go out, the bud shuts, the oil arrives before his
 //     eyes, with oil_run and the cue's line, once (state['flip:<room>']); the rules hold from the hit on.
 //   - a dry lantern and a bud that waits for its lanterns answer Use with a line (`wont`). A boss door's `when` is a second bar beside
-//     the Root Key: a clunk at the door and "A bar lifts" as it comes to hold, its `say` to whoever has the key too soon.
+//     the Root Key: a clunk at the door and "A bar lifts" as it comes to hold (or "drops back"), its `say` to whoever has the key too
+//     soon. The flip's prop is turned by a hit or by Use (its `name`).
 // - S-062: the data's `dress` (js/props-interior.js) and its drips (js/dungeon-drips.js).
 // - G.debug.dungeon: info(), fall() (drop Pip into the nearest pit tile), roomDark(v) (force the darkness at once; null:
 //   the rule's blend); S-052: state(), press(entId, on) (force a plate; null: the rule), open(entId) (a door or a hidden bridge, for good),
@@ -95,7 +98,7 @@ import { LID_TIP } from './props-dungeon.js';   // S-060: the dungeons' own piec
 import { TOD_EDGES } from './cond.js';
 import { portalState } from './portals.js';
 import { dstate, mark, isOpen, forGood, query, doorWants, bridgeUp, staysOpen, keyShown, plateDown, snapshot, KEY_REACH, DOOR_NEAR, wavePlan, doorSealed, canSeal, clearMet, WAVE_ALIVE,
-  flipped, flipNow, hatchWants, barred, toggle, blockEnts, blockTiles, cellOf, saveBlock, dropBlocks, pushTarget, doorTakesBlock, leanDir, BLOCK_HALF, PUSH_T } from './dungeon-puzzle.js';
+  flipped, flipNow, hatchWants, barred, toggle, blockEnts, blockTiles, cellOf, saveBlock, dropBlocks, pushTarget, doorTakesBlock, leanDir, holdsOn, onPlate, wayOut, BLOCK_HALF, PUSH_T } from './dungeon-puzzle.js';
 import { dungeonItemBuilt } from './models.js';
 import { Enemy, Pickup } from './entities.js';
 import { ENEMY } from './data.js';
@@ -107,6 +110,8 @@ import { has as hasAbility } from './abilities.js';
 import { dungeonHint } from './dungeon-hints.js';
 
 const SAFE_EVERY = 0.5, FALL_BELOW = 1.5, FADE = 0.4;
+/** a hop let go of sooner than this (s) is a tap: from before the edge it does not carry a tile (a full one does) */
+const TAP_T = 0.2;
 /** S-052: door leaves (piece, height m, seconds to open), plates, chests */
 const LEAF = { D: ['door_leaf', 2.5, 0.6], L: ['door_locked', 2.5, 0.6], B: ['door_boss', 3.0, 1.2], g: [null, 2.6, 0.8] };   // (g: kit.poseBud)
 /** S-057: the body of a shut bud (half its depth, m); Kindle's reach to a lantern and to a glowbud door, less the
@@ -126,6 +131,8 @@ const BRIDGE_T = 1.0;
 /** S-060b: a stair's fade and a lid's opening (s), how near the raised Lantern opens a hatch that wants its light (m), the flip's rumble (s) and
  *  how far its wheel turns (rad), the colour of a lantern without oil, how long the line about a changed room stays (s) */
 const STAIR_FADE = 0.35, LID_T = 0.6, HATCH_LIGHT = 3, FLIP_T = 1.5, FLIP_TURN = Math.PI * 3, DRY = 0x59606e, CUE_LIFE = 5;
+/** how far toward the room's middle, off the middle of its landing tile, a stair sets him down (m, each way) */
+const CLEAR_OF = 0.5;
 const BLOCK_H = 1.9, STONE_DUST = 0xcfc6b8;
 /** the id of the room block b stands in now */
 const roomOfBlock = (W, b) => { const r = W.dungeon.tiles.room[b.t]; return r >= 0 ? W.dungeon.rooms[r].id : b.e.room; };
@@ -214,7 +221,7 @@ export default {
     this.echo(null);
     g.roomDark = 0; g.darkRoom = false;
     this.W = W && W.dungeon ? W : null;
-    this.room = -1; this.safe = null; this.safeT = 0; this.fading = false; this.cardFor = null;
+    this.room = this.outOf = -1; this.safe = null; this.safeT = 0; this.fading = false; this.cardFor = null;
     this.pz = null;
     g.switches = null;
     if (!this.W) return;
@@ -362,6 +369,11 @@ export default {
     // dark rooms: the room under Pip (a door or a wall keeps the last one), the blend toward its darkness over 0.6 s
     const r = W.roomAt(p.x, p.z);
     if (r >= 0) this.room = r;
+    if (this.room !== this.outOf) {   // S-060: the compass knows the way out of the room he is in (js/hud/nav.js)
+      this.outOf = this.room;
+      const e = this.room >= 0 && W.data.kind === 'dungeon' ? wayOut(W.dungeon, this.room) : null;
+      W.wayOut = e && { x: e.x, z: e.z };
+    }
     const want = this.room >= 0 && W.dungeon.rooms[this.room].dark ? 1 : 0;
     g.darkRoom = want === 1;
     this.echo((this.room >= 0 && g.state === 'play' && W.dungeon.rooms[this.room].echo) || null);
@@ -434,7 +446,9 @@ export default {
         else if (e.glyph === 's') {
           // solid: its camera-only box (the recipe's dsolid), which the sword's line of sight ignores
           const solid = W.colliders.find((q) => q.kind === 'dsolid' && q.x === e.x && q.z === e.z) || null;
-          switches.push({ e, x: e.x, y: e.y, z: e.z, solid, lastSwing: -1, cd: 0, posed: null });
+          const w = { e, x: e.x, y: e.y, z: e.z, solid, lastSwing: -1, cd: 0, posed: null, use: null };
+          if (e.flip) w.use = W.addInteract('stair', e.x, e.z, { y: e.y, r: 1.6, h: 1.3, tall: [0.2, 1.3, 0.6], ent: e, dng: true, turn: w, off: false, verb: 'Use', name: text(e.name || 'dg.flip.name') });
+          switches.push(w);
         } else if (e.glyph === 'r') {
           const r = { e, t: 0, posed: 0 };
           W.addInteract('lever', e.x, e.z, { y: e.y, r: 1.6, h: 1.3, ent: e, dng: true, lever: r });
@@ -475,7 +489,7 @@ export default {
     for (const r of P.levers) { r.t = 0; r.posed = 0; }
     for (const b of P.blocks) { b.px = b.e.x; b.pz = b.e.z; b.ps = 1; }   // (a new kit: drawn at their start tiles)
     // S-052b: this visit's waves (room id → { plan, wave, queue, alive }) and the rooms they cleared
-    return { ...P, forced: new Map(), cleared: new Set(), waves: new Map(), lean: { b: null, dir: null, t: 0, told: false }, snap: true, flipT: 0 };
+    return { ...P, forced: new Map(), cleared: new Set(), waves: new Map(), lean: { b: null, dir: null, t: 0, told: false, rest: null }, snap: true, flipT: 0 };
   },
   /** S-057: a thing Pip kindles with the Lantern (js/tools/lantern.js game.kindle): the interactable of lantern or glowbud
    *  door entity e, aimed at anywhere from `tall[0]` to `tall[1]` m up over (x, z), tall[2] m round. name / no: text ids */
@@ -616,12 +630,13 @@ export default {
     const taken = this.pz.blocks.map((b) => b.t), t = w.to.lands.find((u) => !taken.includes(u));
     if (this.fading || g.trans || !g.player.grounded || g.player.state === 'dizzy' || t === undefined) return false;
     const [x, z] = this.tileXZ(t), at = W.dungeon.rooms.find((r) => r.id === w.to.room).centre, f = Math.atan2(at.x - x, at.z - z);   // (looking into the room, not along the wall his stair stands by)
+    const off = (d) => (w.to.kind === 'hatch' ? Math.max(-CLEAR_OF, Math.min(CLEAR_OF, d)) : 0), px = x + off(at.x - x), pz = z + off(at.z - z);   // (clear of the steps and the wall: room for a camera behind him)
     this.fading = true;
     g.player.vel.set(0, 0);
     sfx('step_wood'); sfx('creak', { x: e.x, y: e.y, z: e.z });
     g.fadeOutIn(STAIR_FADE, () => {
       if (g.player.state === 'dizzy' || g.world !== W) return;   // (hurt on the way: combat.js's respawn takes him to the entrance)
-      g.player.place(x, z, f);
+      g.player.place(px, pz, f);
       g.view.setLook(f, g.defaultPitch());
       g.view.snap();
       g.clock.resetPhase();
@@ -759,7 +774,7 @@ export default {
       if (e.kind === 'glowbud') d.use.wont = cur.lampsOnly ? 'ui.gate.glowbud_door.lamps' : null;
       if (e.glyph === 'B' && cur.when != null) {   // S-060b: its second bar
         const bar = barred(e, D, query(D, S, live, d));
-        if (d.bar !== null && bar !== d.bar && !snap && !want) { sfx('latch_clunk', { x: e.x, y: e.y + 1.2, z: e.z }); if (!bar) g.ui.toast(text('dg.latch')); }
+        if (d.bar !== null && bar !== d.bar && !snap && !want) { sfx('latch_clunk', { x: e.x, y: e.y + 1.2, z: e.z }); g.ui.toast(text(bar ? 'dg.latch.back' : 'dg.latch')); }
         d.bar = d.use.barred = bar;
       }
       const vn = vines && vines.get(e.id);
@@ -812,7 +827,8 @@ export default {
     const on = toggle(S, id, w.e.id);
     this.emit(w.e.id, on);
     sfx(on ? 'switch_on' : 'switch_off', { x: w.x, y: w.y + 1, z: w.z });
-    if (e !== w.e && e.say) g.ui.toast(text(e.say), CUE_LIFE);   // S-060b: a crystal the flip took its lanterns' oil from
+    // S-060b: a crystal the flip took its lanterns' oil from says so while one of them is out
+    if (e !== w.e && e.say && (w.e.lights || []).some((l) => !(dstate(S, id).lit || {})[l])) g.ui.toast(text(e.say), CUE_LIFE);
     if (on) for (const l of e.lights || []) {
       if (!mark(S, id, 'lit', l)) continue;
       this.emit(l, true);
@@ -827,6 +843,7 @@ export default {
     const P = this.pz, kit = this.view && this.view.kit, D = dstate(this.game.S, this.W.realm), st = D && D.state;
     for (const w of P.switches) {
       if (w.cd > 0) w.cd = Math.max(0, w.cd - dt);
+      if (w.use) w.use.off = flipped(D);   // (it turns once)
       const on = !!st && st[w.e.id] === true;
       if (!kit || w.posed === on) continue;
       w.posed = on;
@@ -897,7 +914,8 @@ export default {
   leanOn(dt) {
     const g = this.game, P = this.pz, L = P.lean, pl = g.player, p = pl.pos, it = g.intent;
     let b = null, dir = null;
-    if (g.playing && !this.fading && pl.state === 'normal' && pl.grounded && it.ml > 0.3) {
+    if (L.rest && !holdsOn(L.rest, it.mx, it.mz)) L.rest = null;   // (he let go, or turned: the next lean is a push of its own)
+    if (!L.rest && g.playing && !this.fading && pl.state === 'normal' && pl.grounded && it.ml > 0.3) {
       for (const q of P.blocks) {
         if (q.mode || !q.solid || Math.abs(p.y - q.e.y) > STEP) continue;
         dir = leanDir(p.x, p.z, pl.r, it.mx, it.mz, q.x, q.z);
@@ -910,7 +928,8 @@ export default {
     L.t += dt;
     if (L.t < PUSH_T - 1e-6) return;
     L.t = 0;
-    if (!this.push(b, dir) && !L.told && P.waves.size && P.waves.has(roomOfBlock(this.W, b))) { L.told = true; g.ui.toast(text('ui.dungeon.blockbusy')); }
+    if (this.push(b, dir)) L.rest = onPlate(this.W.dungeon, b.t) ? dir : null;
+    else if (!L.told && P.waves.size && P.waves.has(roomOfBlock(this.W, b))) { L.told = true; g.ui.toast(text('ui.dungeon.blockbusy')); }
   },
   /** push block b one tile `dir` if the shared rule lets it → did it move */
   push(b, dir) {
@@ -1039,12 +1058,13 @@ export default {
     D[field] = true;
     g.itemGet(dungeonItemBuilt(model), PORTRAIT[ch.kind], [text(`ui.dungeon.get.${ch.kind}.1`), text(`ui.dungeon.get.${ch.kind}.2`)]);
   },
-  /** Use on a lever (S-053), a stair (S-060b), on a locked door (a small key: one is used) or the boss door (the Root Key: kept); without one, its Look line */
+  /** Use on a lever (S-053), a stair or the flip's prop (S-060b), on a locked door (a small key: one is used) or the boss door (the Root Key: kept); without one, its Look line */
   use(o) {
     const g = this.game, S = g.S, W = this.W;
     if (!W || !S || !o || !o.ent) return false;
     if (o.lever) return this.pull(o.lever);
     if (o.way) return this.climb(o.way);
+    if (o.turn) return this.hitSwitch(o.turn) === true;
     const e = o.ent, id = W.realm, D = dstate(S, id), big = e.glyph === 'B';
     if (isOpen(D, e.id)) return false;
     if (!(big ? D && D.bigKey === true : D && D.keys > 0)) {
@@ -1122,9 +1142,9 @@ export default {
     return [T.col[best], T.row[best]];
   },
 
-  /** R4: fade out, Pip back on the last safe tile (no damage), the sound, the first-fall hint */
+  /** R4: fade out, Pip back on the last safe tile (no damage), the sound, the first-fall line (or what a tapped hop lacked) */
   fall(kind) {
-    const g = this.game, W = this.W, s = this.safe, id = W.realm;
+    const g = this.game, W = this.W, s = this.safe, id = W.realm, tapped = g.player.jumping && g.player.cutDone && g.player.cutT < TAP_T;
     this.fading = true;
     this.falls++;
     g.player.vel.set(0, 0);
@@ -1137,7 +1157,8 @@ export default {
     }, () => {
       this.fading = false;
       if (g.player.state === 'dizzy') return;
-      if (!this.whooped.has(id)) { this.whooped.add(id); g.ui.toast(text('ui.dungeon.whoops')); }
+      if (tapped || !this.whooped.has(id)) g.ui.toast(text(tapped ? 'ui.dungeon.whoops.hop' : 'ui.dungeon.whoops'));
+      this.whooped.add(id);
     });
   },
 

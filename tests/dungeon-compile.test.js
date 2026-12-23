@@ -523,6 +523,12 @@ describe('a new visit: Save & Quit and Continue, or home and back (rule 3)', () 
   });
 });
 
+test('a prop straight behind a one-tile gap is a warning: he would hop into its side (Under the Roots\' second crystal was)', () => {
+  const at = (row) => compile(dungeon('fx_land', ['#######', '#..@..#', '#_____#', row, '#.....#', '###X###'], [['r1', [0, 0, 7, 6]]])).warnings;
+  expect(at('#...s.#')).toEqual(['fx_land: r1:s1 stands where the hop over (4,2) comes down']);
+  expect(at('#.....#')).toEqual([]);
+});
+
 describe('the reduced search says what the full one does', () => {
   const both = (d, o = {}) => { const c = compile(d), a = solve(c, o), b = solve(c, { exact: true, ...o }); expect([a.errors, a.blocks]).toEqual([b.errors, b.blocks]); return a.errors; };
   const S = { entities: { 'r1:b1': { stays: true } } };

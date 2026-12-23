@@ -190,11 +190,13 @@ export const FALLBACKS = {
   'models.int_sign': MESH,                        // S-051 (js/props-interior.js signParts)
   'models.int_pedestal_root': MESH,               // S-051 (js/props-interior.js pedestal_rootParts)
   'models.int_stair_warp': MESH,                  // S-051 (js/props-interior.js stair_warpParts)
+  'models.int_ledge': MESH,                       // S-059 (js/props-interior.js ledgeParts)
   'models.int_bridge_root': MESH,                 // S-060, the dungeons' own pieces (js/props-dungeon.js)
   'models.int_bridge_stub': MESH,
   'models.int_pitplate': MESH,
   'models.int_heartwood': MESH,
   'models.int_root_lift': MESH,
+  'models.int_root_stair': MESH,
   'models.int_sealed_hatch': MESH,               // S-060b
   'models.int_stair_up': MESH,
   'models.int_oil_pipe': MESH,

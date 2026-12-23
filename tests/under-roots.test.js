@@ -7,9 +7,9 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { generateRealm, PALETTES, REALMS } from '../js/realms/index.js';
-import { DungeonWorld, DUNGEON_DATA } from '../js/realms/recipes/dungeon.js';
+import { DungeonWorld, DUNGEON_DATA, dungeonPalette } from '../js/realms/recipes/dungeon.js';
 import { compile, machine, now, replay, solve } from '../js/realms/dungeon-compile.js';
-import { barred, bridgeUp, doorWants, flipNow, flipped, hatchWants, mapModel, plateDown, query, wavePlan } from '../js/dungeon-puzzle.js';
+import { barred, bridgeUp, doorWants, flipNow, flipped, hatchWants, mapModel, plateDown, query, wavePlan, wayOut } from '../js/dungeon-puzzle.js';
 import { freshState, loadSave } from '../js/save.js';
 import { dungeonHint } from '../js/dungeon-hints.js';
 import { portalState } from '../js/portals.js';
@@ -83,7 +83,7 @@ describe('the puzzle', () => {
     const r = solve(C);
     expect([r.errors, r.warnings, C.warnings]).toEqual([[], [], []]);
     const tiles = { 'r1:?1': [13, 3], 'r1:X1': [15, 0], 'r2:s1': [15, 12], 'r2:l1': [11, 11], 'r2:l2': [11, 13], 'r3:g1': [10, 12], 'r2:L1': [20, 12], 'r3:&1': [2, 10], 'r3:b1': [4, 11], 'r3:P1': [4, 14],
-      'r3:k1': [6, 14], 'r3:r1': [5, 9], 'r4:s1': [25, 9], 'r4:s2': [27, 14], 'r4:l1': [21, 14], 'r4:l2': [24, 15], 'r4:l3': [28, 15], 'r4:c1': [29, 9], 'r4:D1': [26, 16], 'r5:$1': [25, 20],
+      'r3:k1': [6, 14], 'r3:r1': [5, 9], 'r4:s1': [25, 9], 'r4:s2': [27, 15], 'r4:l1': [21, 14], 'r4:l2': [24, 15], 'r4:l3': [28, 15], 'r4:c1': [29, 9], 'r4:D1': [26, 16], 'r5:$1': [25, 20],
       'r2:g1': [15, 16], 'r6:g1': [20, 20], 'r6:%1': [11, 17], 'r6:c1': [19, 17], 'r6:k1': [15, 20], 'r6:l1': [11, 23], 'r6:l2': [19, 23], 'r7:L1': [10, 20], 'r7:l1': [5, 17], 'r7:l2': [9, 17], 'r7:l3': [5, 23], 'r7:l4': [9, 23],
       'r7:P1': [8, 18], 'r7:b1': [8, 21], 'r7:r1': [9, 22], 'r7:c1': [1, 22], 'r7:B1': [2, 24], 'r8:P1': [5, 29], 'r8:P2': [15, 29], 'r8:P3': [10, 36], 'r8:M1': [10, 31], 'r8:D1': [20, 28], 'r9:I1': [25, 28], 'r9:X1': [30, 28],
       'r3:^1': [2, 12], 'r3:l1': [9, 14], 'r4:^1': [23, 10], 'r10:s1': [5, 1], 'r10:l1': [1, 4], 'r10:l2': [9, 4], 'r10:^1': [1, 7], 'r11:K1': [15, 1], 'r11:l1': [11, 4], 'r11:l2': [19, 4],
@@ -318,12 +318,13 @@ describe('the dungeons\' own pieces (js/props-dungeon.js)', () => {
   const box = (k) => { const o = K.pieceParts(k, K.kitColours()), lo = [9, 9, 9], hi = [-9, -9, -9]; for (const m in o) for (const g of o[m].parts) { g.computeBoundingBox(); for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], g.boundingBox.min.getComponent(i)); hi[i] = Math.max(hi[i], g.boundingBox.max.getComponent(i)); } g.dispose(); } return { lo, hi }; };
   test('each within its tris budget and its size, with a model slot waiting', async () => {
     const src = await Bun.file(new URL('../assets/manifest.js', import.meta.url)).text();
-    expect(Object.keys(DUNGEON_PIECES).sort()).toEqual(['bridge_root', 'bridge_stub', 'heartwood', 'oil_pipe', 'pitplate', 'root_lift', 'sealed_hatch', 'stair_up', 'wick_rim', 'wick_wheel']);
+    expect(Object.keys(DUNGEON_PIECES).sort()).toEqual(['bridge_root', 'bridge_stub', 'heartwood', 'oil_pipe', 'pitplate', 'root_lift', 'root_stair', 'sealed_hatch', 'stair_up', 'wick_rim', 'wick_wheel']);
     for (const [k, d] of Object.entries(DUNGEON_PIECES)) {
       const { lo, hi } = box(k);
       expect([k, pieceTris(k) > 0 && pieceTris(k) <= d.tris, hi[0] - lo[0] <= d.size[0] + 0.1, hi[1] <= d.size[1] + 0.1, hi[2] - lo[2] <= d.size[2] + 0.1]).toEqual([k, true, true, true, true]);
       expect([k, new RegExp(`^ +// int_${k}: \\{ src: `, 'm').test(src)]).toEqual([k, true]);
     }
+    for (const k of ['ledge', 'root_curtain']) expect([k, new RegExp(`^ +// int_${k}: \\{ src: `, 'm').test(src)]).toEqual([k, true]);   // (js/props-interior.js's own)
   });
   test('the heartwood: at most 300 triangles, 2.2 m of heart over 1.8 m, its veins on the pulse', () => {
     const { lo, hi } = box('heartwood'), o = K.pieceParts('heartwood', K.kitColours());
@@ -350,30 +351,46 @@ describe('the dungeons\' own pieces (js/props-dungeon.js)', () => {
   });
 });
 
+test('its dark rooms are as bright as its data asks, and no dungeon\'s are darker than 0.22', () => {
+  expect([DATA.light.dark, W.palette.dark.ambient]).toEqual([0.34, 0.34]);
+  expect([0, 0.1, 0.22, 0.4, undefined].map((dark) => dungeonPalette({ id: 'x', light: { dark } }).dark.ambient)).toEqual([0.22, 0.22, 0.22, 0.4, 0.22]);
+});
+test('the way out, room by room: the stair he came by, the root lift in its room, a cellar\'s own steps', () => {
+  expect(C.rooms.map((R, i) => [R.id, wayOut(C, i).id])).toEqual([...['r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8'].map((r) => [r, 'r1:X1']), ['r9', 'r9:X1'], ['r10', 'r10:^1'], ['r11', 'r11:^1']]);
+});
+test('its way in is a flight of steps: a wall to him in the outer half of its tile, and he still stands before it; the cellars\' steps stop him and a camera, to their top', () => {
+  const X = E['r1:X1'], ex = W.colliders.filter((c) => c.kind === 'dexit'), a = ex.find((c) => Math.abs(c.x - X.x) < 0.1), b = ex.find((c) => c !== a);
+  expect([ex.length, a.body !== false, b.body, a.z < X.z, W.walkable(X.x, X.z + 0.5)]).toEqual([2, true, false, true, true]);
+  for (const id of ['r10:^1', 'r11:^1']) { const c = W.colliders.find((q) => q.kind === 'dsolid' && q.x === E[id].x && q.z === E[id].z); expect([id, c.hx, c.hz, c.y1 > 4.5, c.body !== false]).toEqual([id, 1, 1, true, true]); }
+  for (const id of ['r3:^1', 'r4:^1']) expect(W.colliders.some((q) => q.kind === 'dsolid' && q.x === E[id].x && q.z === E[id].z)).toBe(false);   // (a well in the floor)
+});
+
 describe('Ask the Tree inside', () => {
   const ask = (D, o = {}) => dungeonHint({ dungeons: { under_roots: D }, chests: {}, abilities: {}, ...o }, { realm: 'under_roots' });
-  test('the crystal until the bud opens, then the plate until the key is taken or the door is open, then the quest\'s own', () => {
-    const one = ['ht.under_roots.1.n', 'ht.under_roots.1.a'], two = ['ht.under_roots.2.n', 'ht.under_roots.2.a'];
-    expect(dungeonHint({}, { realm: 'under_roots' })).toEqual(one);
-    expect(ask({ lit: { 'r2:l1': true } })).toEqual(one);
-    expect(ask({ open: { 'r3:g1': true } })).toEqual(two);
-    expect(ask({ open: { 'r3:g1': true, 'r3:k1': true } })).toBeNull();
-    expect(ask({ open: { 'r3:g1': true, 'r2:L1': true } })).toBeNull();
-    for (const id of [...one, ...two]) expect([id, has(id)]).toEqual([id, true]);
+  const pair = (n) => [`ht.under_roots.${n}.n`, `ht.under_roots.${n}.a`];
+  test('the crystal until the bud opens, then the plate until the key is taken, then the three lanterns of the Echo Gallery until its door is open, then the quest\'s own', () => {
+    expect(dungeonHint({}, { realm: 'under_roots' })).toEqual(pair(1));
+    expect(ask({ lit: { 'r2:l1': true } })).toEqual(pair(1));
+    expect(ask({ open: { 'r3:g1': true } })).toEqual(pair(2));
+    expect(ask({ open: { 'r3:g1': true, 'r3:k1': true } })).toEqual(pair(6));
+    expect(ask({ open: { 'r3:g1': true, 'r3:k1': true, 'r2:L1': true } })).toEqual(pair(6));
+    expect(ask({ open: { 'r3:g1': true, 'r3:k1': true, 'r2:L1': true, 'r4:D1': true } })).toBeNull();
   });
-  test('the pit\'s hint from the Lantern on, until the bridge is up', () => {
-    const three = ['ht.under_roots.3.n', 'ht.under_roots.3.a'], D = { open: { 'r3:g1': true, 'r3:k1': true } }, has1 = { abilities: { lantern: true } };
-    expect([ask(D), ask(D, has1), ask({ open: { ...D.open, 'r7:bridge': true } }, has1)]).toEqual([null, three, ['ht.under_roots.4.n', 'ht.under_roots.4.a']]);   // (then the cellars', S-060b)
-    expect(three.map((k) => text(k))).toEqual(['Four lanterns in the Glow Pit, and two of them are on little islands.', 'Hop over the one-tile gaps to both islands and Kindle every lantern in the Glow Pit. A bridge grows across.']);
+  const lamp = { abilities: { lantern: true } }, S = (D, chests = {}) => ({ dungeons: { under_roots: D }, chests, ...lamp });
+  const inside = (s, room) => dungeonHint(s, { realm: 'under_roots', room }), KEY = { 'under_roots:r11:K1': true };
+  const open = { 'r3:g1': true, 'r3:k1': true, 'r2:L1': true, 'r4:D1': true }, west = { ...open, 'r7:L1': true };
+  test('from the Lantern on: the bud and the dark run where he stands before them, the pit\'s four lanterns only once he can get to them', () => {
+    expect(['r5', 'r6', 'r4', 'r10', 'r1'].map((r) => inside(S({ open }), r))).toEqual([pair(7), pair(7), pair(4), pair(4), pair(7)]);
+    expect(['r7', 'r6', 'r4'].map((r) => inside(S({ open: west }), r))).toEqual([pair(3), pair(3), pair(4)]);
+    expect(inside(S({ open: { ...west, 'r7:bridge': true } }), 'r7')).toEqual(pair(4));   // (then the cellars', S-060b)
   });
-  test('the cellars: their hatch in the Echo Gallery till the wheel turns, then the dry lantern till the Root Key; in the room itself its own pair comes first', () => {
-    const pair = (n) => [`ht.under_roots.${n}.n`, `ht.under_roots.${n}.a`], open = { 'r3:g1': true, 'r3:k1': true, 'r2:L1': true }, S = (D, chests = {}) => ({ dungeons: { under_roots: D }, chests, abilities: { lantern: true } });
-    const ask = (s, room) => dungeonHint(s, { realm: 'under_roots', room }), before = S({ open }), after = S({ open: { ...open, 'r3:g1': undefined }, state: { flip: true } }), key = S(after.dungeons.under_roots, { 'under_roots:r11:K1': true });
-    expect(['r5', 'r7', 'r4', 'r10'].map((r) => ask(before, r))).toEqual([pair(3), pair(3), pair(4), pair(4)]);
-    expect(['r1', 'r2', 'r3', 'r10', 'r11', 'r7'].map((r) => ask(after, r))).toEqual([pair(5), pair(5), pair(5), pair(5), pair(5), pair(3)]);   // (never the crystal's again, though its bud is shut)
-    expect([ask(key, 'r3'), ask(S({ open: { ...open, 'r7:bridge': true }, state: { flip: true } }, key.chests), 'r3')]).toEqual([pair(3), null]);
-    expect([...pair(4), ...pair(5)].map((k) => text(k))).toEqual(['The old Lamplighters kept their oil somewhere below the Echo Gallery.', 'In the Echo Gallery, hold up the Lantern by the root hatch, go down, light both lanterns, poof the Dimlings and turn the Wick Wheel.',
-      'The Rolled Tunnel\'s dry lamp has oil now.', 'Light the new lantern in the Rolled Tunnel; its hatch leads down to the Oil Cellar and the Root Key.']);
+  test('the cellars: their hatch in the Echo Gallery till the wheel turns, then the hall\'s lanterns and the tunnel\'s, the Oil Cellar\'s own in there; with the Root Key the bar on the big door', () => {
+    const after = { open: { ...open, 'r3:g1': undefined }, state: { flip: true } };
+    expect(['r1', 'r2', 'r3', 'r10', 'r11'].map((r) => inside(S(after), r))).toEqual([pair(5), pair(5), pair(5), pair(5), pair(9)]);   // (never the crystal's again, though its bud is shut)
+    const both = { ...after, open: { ...after.open, 'r7:L1': true, 'r7:bridge': true } };
+    expect([inside(S(both), 'r7'), inside(S(both, KEY), 'r7'), inside(S(both, KEY), 'r2')]).toEqual([pair(5), pair(8), pair(8)]);
+    expect([inside(S(after, KEY), 'r3'), inside(S({ ...both, open: { ...both.open, 'r7:B1': true } }, KEY), 'r7')]).toEqual([pair(7), null]);
+    expect(text('ht.under_roots.5.a')).toMatch(/^Kindle both lanterns in the Drip Hall, then /);   // (or he never gets to the tunnel)
   });
   test('nowhere else; `has` waits for its ability', () => {
     for (const realm of ['home', 'nook', 'sandbox_dungeon', undefined]) expect(dungeonHint({}, { realm })).toBeNull();

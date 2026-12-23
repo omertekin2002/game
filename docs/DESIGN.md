@@ -494,11 +494,12 @@ Drip Hall two Dozy Bats sleep head down until Pip comes near, and a crystal stan
 lanterns light and the bud door between them opens. In the Rolled Tunnel two Jelly Slimes come first; then the carved block goes
 south three times onto the square plate and a small key pops up. The key opens the Echo Gallery, where every sound comes back
 once: a crystal on each side of a one-tile trench lights the three lanterns of the last door. Behind it, in the Bud Chamber,
-the big chest holds the **Glowbud Lantern**. Falling in the trench costs nothing.
+the big chest holds the **Glowbud Lantern**. Falling in the trench costs nothing, and after a hop let go of too soon the game says to
+hold it.
 
 Two root hatches lie in rooms he has solved, and the Lantern is what they wait for. The one in the Echo Gallery leans toward the light: held up
 beside it (or by Kindle), the Lantern opens it for good, and a stair goes down to the Lamplighters' cellars. In the dark Wick Room three
-Dimlings, two lanterns and a hidden bridge stand between Pip and the **Wick Wheel**. He gives it a whack, it turns with a long rumble, and
+Dimlings, two lanterns and a hidden bridge stand between Pip and the **Wick Wheel**. He turns it, by hand or with a whack, it goes round with a long rumble, and
 "Oil gurgles off through the old pipes, somewhere back the way you came." As he walks back into the Drip Hall its two lanterns go out and the bud to the
 Rolled Tunnel folds shut; the crystal lights nothing now, so he kindles both himself. In the tunnel oil trickles into the lantern by the
 bud, dry until now; lit, it sends a gold vein along a brass pipe to the second hatch. Below it, in the Oil Cellar, a block goes three
@@ -514,9 +515,10 @@ the far side are gems and the big door to Sir Rollo's Rolling Hall, with its thr
 stone one that only lifts while the carved block on the lit side stands on the square plate, three pushes north; a clunk tells him when it does. Past it stands the
 heartwood, a knot of roots in the shape of a heart, its amber veins glowing slowly in and out, and a root lift goes up to the Nook.
 A leap over a pit clears one tile, whatever Pip does first: a roll off the edge carries him no further than a sprint. Ask the Tree
-has a nudge and an answer for the crystal, the plate, the four lanterns, the hatch in the Echo Gallery and the Tunnel's lantern, and picks the one for the room Pip is in. The minimap and the map card show the rooms Pip has been in, all of them with the dungeon map.
-Its walls are packed brown earth threaded with roots (S-062; the Nook's are the same), and the Bud Chamber's roots have veins of soft
-gold light. Roots hang from the ceilings of the first two rooms and sway a little, the sleeping bats among them; somewhere in every room a
+has a nudge and an answer for the crystal, the plate, the four lanterns, the hatch in the Echo Gallery, the Tunnel's lantern and the rest, and picks the one for the room Pip is in; a shut door says what it
+waits for. The compass always shows the way out of the room. The minimap and the map card show the rooms Pip has been in, all of them with the dungeon map.
+Its walls are packed brown earth threaded with roots (S-062; the Nook's are the same), and the Bud Chamber's and the Heartwood's have veins of
+soft gold light. Roots hang from the ceilings of four rooms and sway a little, in the Drip Hall the sleeping bats among them; somewhere in every room a
 drop falls now and then and leaves a small gold ring. A bud door is a round root door with a closed flower on it, in two halves that
 swing aside.
 

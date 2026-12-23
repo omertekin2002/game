@@ -520,7 +520,7 @@ export class UI {
     let b = 0, i = 0;
     for (const id of SEED_ORDER) { b |= ((S.bosses && S.bosses[id] ? 1 : 0) | ((S.seeds && S.seeds[id]) | 0) << 1) << (i * 3); i++; }
     const wp = markerStore(S, W).waypoint;
-    return (o ? o.id + ',' + o.x + ',' + o.z + ',' + (o.short || o.text || '') : '') + '|' + b + '|' + (wp ? wp.x + ',' + wp.z : '') + '|' + (W ? W.realm || 'home' : '');
+    return (o ? o.id + ',' + o.x + ',' + o.z + ',' + (o.short || o.text || '') : '') + '|' + b + '|' + (wp ? wp.x + ',' + wp.z : '') + '|' + (W ? W.realm || 'home' : '') + (W && W.wayOut ? '|' + W.wayOut.x + ',' + W.wayOut.z : '');
   }
   /** the low-HP heart beat: a Web Animation on each low heart's transform (a compositor layer, .heart.low in
    *  styles.css), its start time pinned to the document clock's zero so it beats in phase with beatPhase() (the

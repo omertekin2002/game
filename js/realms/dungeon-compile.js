@@ -304,6 +304,11 @@ export function compile(data) {
     if (e.lampsOnly && budWhen(e) == null) errs.push(`${id}: ${eid} opens by its lanterns only (lampsOnly), but its lit list names none`);
     for (const x of e.lights || []) if (ents[x]?.glyph !== 'l') errs.push(`${id}: ${eid} lights unknown lantern ${x}`);
   }
+  // a prop on the tile a hop comes down on: Pip meets its side in the air and slides into the pit, and it is what he hops over for
+  for (const e of Object.values(ents)) if (T.cls[e.t] === SOLID) for (const d of [-TW, 1, TW, -1]) {
+    const a = e.t - 2 * d;
+    if (T.cls[e.t - d] === GAP && T.cls[a] === FLOOR && T.lv[a] === T.lv[e.t] && T.dig[e.t] - T.dig[a] <= 1) warnings.push(`${id}: ${e.id} stands where the hop over ${at(e.t - d)} comes down`);
+  }
   // the flip (S-060b): the one switch that has it, what it shuts, and each entity's fields after it
   const flips = Object.values(ents).filter((e) => e.flip), F = data.flip || {}, flip = flips[0] ? { ent: flips[0].id, flag: String(flips[0].flip), shut: F.shut || [], then: F.then || {}, cues: F.cues || {} } : null;
   if (flips.length > 1) errs.push(`${id}: ${flips[1].id} is a second flip (one a dungeon)`);

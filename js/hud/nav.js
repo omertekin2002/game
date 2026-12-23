@@ -18,7 +18,7 @@ const TAU = Math.PI * 2, D2R = Math.PI / 180;
 const wrap = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
 const C = { cream: '#fff6e2', brown: '#7a4b2a', brownD: '#4a2c1a', tick: '#b48a5a', north: '#e0607a', gold: '#f5c040', coral: '#ff7a6a', green: '#5fae3e', ink: '#5a3a24' };
 const ARENA_ICON = { woods: 'icon_woods', peaks: 'icon_peaks', shores: 'icon_shores' };
-const FB = { tree: '✿', altar: '✿', arena: '!', shop: '$', waypoint: '★', landmark: '◆', chest: '▣', via: '!', quest: '!' };
+const FB = { tree: '✿', altar: '✿', arena: '!', shop: '$', waypoint: '★', landmark: '◆', chest: '▣', via: '!', quest: '!', exit: '⌂' };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** the next thing to do as { id (marker id), x, z, text, short } or null (the isle is blooming). S-036: a quest answers
@@ -76,7 +76,7 @@ function crossesRiver(W, p, q) {
   return false;
 }
 
-/** every way-finding marker: { id, kind: 'tree'|'landmark'|'arena'|'shop'|'waypoint'|'via', icon, x, z, name, beaten, range }
+/** every way-finding marker: { id, kind: 'tree'|'landmark'|'arena'|'shop'|'waypoint'|'via'|'exit', icon, x, z, name, beaten, range }
  *  (obj: the objective; r4: when it leads over a bridge first, its own 'via' marker at the bridge) */
 export function navMarkers(W, S, out = [], obj = null) {
   out.length = 0;
@@ -97,6 +97,7 @@ export function navMarkers(W, S, out = [], obj = null) {
     if (a) out.push({ id: 'arena-' + id, kind: 'arena', icon: ARENA_ICON[id], x: a.x, z: a.z, name: BOSSES[id].name, beaten: !!(S && S.bosses[id]) });
   }
   if (W.shop) out.push({ id: 'shop', kind: 'shop', icon: 'icon_shop', x: W.shop.x, z: W.shop.z, name: 'Miso\'s Shop' });
+  if (W.wayOut) out.push({ id: 'way-out', kind: 'exit', icon: null, x: W.wayOut.x, z: W.wayOut.z, name: 'Way out' });   // S-060: a dungeon's (js/dungeon-mod.js)
   const wp = S && markerStore(S, W).waypoint;
   if (wp && Number.isFinite(wp.x)) out.push({ id: 'wp', kind: 'waypoint', icon: 'icon_waypoint', x: wp.x, z: wp.z, name: 'Marker' });
   return out;
@@ -144,7 +145,7 @@ function put(e, k, v) { const c = e._c || (e._c = {}); if (c[k] === v) return 0;
 /** the 180° ribbon: a tick strip drawn once into a canvas and the N / E / S / W letters on a second canvas above the
  *  markers (a badge never hides a letter; only the objective sits above them); the strips and the markers inside the
  *  window ride one sliding container (one transform write per frame while turning). Outside the window the objective,
- *  the map marker and the Great Tree stay pinned to the edge (colour muted), stacked inward in that order (the objective at
+ *  the map marker and the Great Tree (in a dungeon the way out) stay pinned to the edge (colour muted), stacked inward in that order (the objective at
  *  the edge, its distance pill inward), the rest hide. Marker positions are rewritten only when Pip moves or a marker
  *  crosses the window edge */
 export class Compass {
@@ -212,7 +213,7 @@ export class Compass {
       const isObj = !!(obj && obj.id === m.id), inWin = Math.abs(rel) <= -edgeDeg;
       // outside the window the objective, the map marker and the Great Tree stay, pinned to the edge (stacked below);
       // the rest would pile up there
-      const pk = isObj ? 0 : m.kind === 'waypoint' ? 1 : m.kind === 'tree' ? 2 : -1;
+      const pk = isObj ? 0 : m.kind === 'waypoint' ? 1 : m.kind === 'tree' || m.kind === 'exit' ? 2 : -1;
       if (!inWin && pk < 0) { if (e._code !== -1) { e._code = -1; e.style.opacity = '0'; w++; } continue; }
       if (inWin) w += this.put(e, m, (h + rel + 90) * ppd, 0, isObj, dd, rel, W, ppd, k);   // on the strip: rides the slide
       else { e._pk = pk; e._side = rel < 0 ? -1 : 1; e._dd = dd; e._m = m; e._obj = isObj; pins.push(e); }

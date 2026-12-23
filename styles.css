@@ -153,6 +153,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 .cmk img { padding: calc(var(--r) * 0.12); background: var(--cream); box-shadow: 0 0 0 calc(var(--r) * 0.14) var(--brown); object-fit: contain; }
 .k-tree .g { color: var(--green-d); } .k-arena .g { color: var(--danger); } .k-waypoint .g, .k-waypoint img { background: #fff3c4; }
 .k-landmark { --r: calc(var(--ch) * 0.27); }
+.k-exit .g { font-size: calc(var(--r) * 1.7); }
 .k-arena:not(.beaten) .g, .k-arena:not(.beaten) img { box-shadow: 0 0 0 calc(var(--r) * 0.16) var(--danger), 0 0 0 calc(var(--r) * 0.26) var(--brown); }
 .cmk.obj .g, .cmk.obj img { box-shadow: 0 0 0 calc(var(--r) * 0.2) var(--gold), 0 0 0 calc(var(--r) * 0.3) var(--brown); }
 .pip { display: none; }
@@ -244,6 +245,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
   clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
 .mdot.k-landmark::before { --d: calc(11px / var(--msc)); border: 0; border-radius: 0; background: #c9a6e8;
   clip-path: polygon(32% 0, 68% 0, 68% 32%, 100% 32%, 100% 68%, 68% 68%, 68% 100%, 32% 100%, 32% 68%, 0 68%, 0 32%, 32% 32%); }
+.mdot.k-exit::before { --d: calc(13px / var(--msc)); border-radius: calc(1px / var(--msc)); background: #9fd8e8; clip-path: polygon(50% 0, 100% 45%, 84% 45%, 84% 100%, 16% 100%, 16% 45%, 0 45%); }
 .mdot.k-waypoint::before { --d: calc(16px / var(--msc)); border: 0; background: var(--gold); clip-path: polygon(50% 0, 62% 35%, 98% 36%, 69% 58%, 80% 93%, 50% 72%, 20% 93%, 31% 58%, 2% 36%, 38% 35%); }
 .mdot.obj::after { content: ''; position: absolute; --d: calc(20px / var(--msc)); width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); border-radius: 50%;
   border: calc(3px / var(--msc)) solid var(--gold); box-sizing: border-box; box-shadow: 0 0 0 calc(1px / var(--msc)) var(--brown-d); }

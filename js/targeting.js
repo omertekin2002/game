@@ -299,7 +299,7 @@ export const TargetingMixin = {
     else if (t.kind === 'harp') { t.verb = 'Play'; t.name = o.name; }
     else if (t.kind === 'gate') { const T = GATES[o.type]; t.verb = T.verb; t.name = hasText(T.name) ? text(T.name) : T.name; }   // 'Kindle · Glowbud door' (S-048)
     else if (t.kind === 'kindle') { t.verb = hasAbility(this.S, 'lantern') && !o.wont ? VERB.kindle : 'Look'; t.name = text(o.name); }   // S-057, a dungeon's wall-lantern or glowbud door: 'Kindle · Lantern', without the Lantern (S-060b: or one it cannot light) 'Look · Lantern'
-    else if (t.kind === 'stair') { t.verb = o.verb; t.name = o.name; }   // S-060b, a dungeon's stair (js/dungeon-mod.js): 'Enter · The Wick Room', a shut hatch 'Look · Root hatch'
+    else if (t.kind === 'stair') { t.verb = o.verb; t.name = o.name; }   // S-060b, a dungeon's stair (js/dungeon-mod.js): 'Enter · The Wick Room', a shut hatch 'Look · Root hatch'; its flip's prop, 'Use · Wick Wheel'
     else if (LOCKS[t.kind]) {
       const D = this.S && this.S.dungeons && this.S.dungeons[this.world.realm], has = t.kind === 'bigdoor' ? !!(D && D.bigKey === true) && !o.barred : !!(D && D.keys > 0);
       t.verb = has ? VERB[t.kind] : 'Look'; t.name = LOCKS[t.kind][has ? 0 : 1];

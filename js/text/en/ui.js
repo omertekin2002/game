@@ -98,6 +98,7 @@ export default {
   // the dungeon rules (S-050, dungeons.md#rules R3, R4; js/combat.js wakeSpot, js/dungeon-mod.js)
   'ui.dizzy.entrance': 'Pip woke up at the entrance.',
   'ui.dungeon.whoops': 'Whoops! Pip climbed back out.',
+  'ui.dungeon.whoops.hop': 'Whoops! Hold {jump} for a longer hop.',
   // the puzzle entities (S-052, dungeons.md#entities; js/dungeon-mod.js): a door's Look line, the item-get beats
   'ui.dungeon.blockbusy': 'Not with the critters about! See them off first.',
   'ui.dungeon.needkey': 'It needs a small key.',
@@ -117,10 +118,15 @@ export default {
   'dg.hatch.sealed': 'Sealed tight. Something below is waiting.',
   'dg.dry': 'The wick is dry.',
   'dg.latch': 'A bar lifts somewhere far off.',
+  'dg.latch.back': 'The bar drops back across the big door.',
+  'dg.flip.name': 'Old wheel',
   'dg.barred': 'The big key turns, but a bar still holds the door.',
   'dg.ur.hatch.light': 'Roots hold the lid shut. They lean toward every bit of light.',
   'dg.ur.hatch.lamp': 'Roots hold the lid shut. A pipe runs from it to the lantern by the bud.',
   'dg.ur.barred': 'The big key turns, but a stone bar still holds the door. The square plate in this room lifts it.',
+  'dg.ur.door.r4': 'The door waits for all three lanterns in this gallery.',
+  'dg.ur.door.r8': 'The door keeps shut until the hall is quiet.',
+  'dg.ur.wheel': 'Wick Wheel',
   'dg.ur.flip': 'Oil gurgles off through the old pipes, somewhere back the way you came.',
   'dg.ur.flip.r2': 'The hall\'s two lanterns have gone out, and their bud folds shut.',
   'dg.ur.flip.r3': 'Oil trickles into the dry lantern by the bud.',

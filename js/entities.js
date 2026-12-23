@@ -586,7 +586,14 @@ export class Pickup {
       if (o.spread == null) s = rand(D.speed[0], D.speed[1]);
       if (o.vy == null) vy = Math.min(vy, D.vyMax);
     }
+    if (o.dir != null) {   // S-060: out of a dungeon chest's front, toward Pip: in first person low and short, down before his feet
+      a = o.dir + rand(-0.7, 0.7);
+      if (G.view && G.view.mode === 'fp') { s = rand(1, 1.6); vy = rand(2.5, D.vyMax); }
+    }
     this.vel = new THREE.Vector3(Math.sin(a) * s, vy, Math.cos(a) * s);
+    // S-060: in a dungeon it stays where Pip can go: off the floor (or the prop's own tile it came out of) it does not fly
+    const W = G.world;
+    this.from = W.dungeon ? (W.walkable(x, z) ? -1 : W.tileAt(x, z)) : null;
     this.t = 0;
     this.life = kind === 'seed' ? Infinity : CFG.pickupLife;
     this.alive = true;
@@ -618,6 +625,12 @@ export class Pickup {
       this.pos.y += (pl.pos.y + (fp ? D.magnetY : 0.5) - this.pos.y) * ky;
     } else if (!this.landed) {
       this.vel.y -= 18 * dt;
+      if (this.from != null) {
+        const W = G.world, p = this.pos, v = this.vel, ok = (x, z) => W.walkable(x, z) || W.tileAt(x, z) === this.from;
+        if (!ok(p.x + v.x * dt, p.z)) { v.x *= -0.3; if (!ok(p.x + v.x * dt, p.z)) v.x = 0; }
+        if (!ok(p.x + v.x * dt, p.z + v.z * dt)) { v.z *= -0.3; if (!ok(p.x + v.x * dt, p.z + v.z * dt)) v.z = 0; }
+        if (this.from >= 0 && W.tileAt(p.x, p.z) !== this.from) this.from = -1;   // (out of it, and not back in)
+      }
       this.pos.addScaledVector(this.vel, dt);
       const g = Math.max(G.world.ground(this.pos.x, this.pos.z), 0);
       this.ground = g;

@@ -210,6 +210,11 @@ export function leanDir(px, pz, r, mx, mz, x, z) {
   if (ax > az) return (mx / l) * Math.sign(dx) >= PUSH_COS ? (dx > 0 ? 'E' : 'W') : null;
   return (mz / l) * Math.sign(dz) >= PUSH_COS ? (dz > 0 ? 'S' : 'N') : null;
 }
+const WAY = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
+/** does Pip, wishing to go (mx, mz), still hold on `dir`, the way he pushed (within 30° of it)? */
+export const holdsOn = (dir, mx, mz) => { const l = Math.hypot(mx, mz); return l > 0.3 && (mx * WAY[dir][0] + mz * WAY[dir][1]) / l >= PUSH_COS; };
+/** does tile t have a plate a block holds down? */
+export const onPlate = (c, t) => Object.values(c.ents).some((e) => e.t === t && (e.glyph === 'P' || e.glyph === 'p') && e.kind !== 'pitplate');
 
 // ------------------------------------------------------------------ S-052b: waves
 /** at most this many of a room's wave enemies alive at once (R5, the shipped rule) */
@@ -255,6 +260,13 @@ export function clearMet(c, beside, cleared, done = false) {
 export function canSeal(e, c, beside) {
   if (!(e.seal === true || kinds(e.when).includes('clear'))) return false;
   return (beside || []).some((r) => c.waves && c.waves[r] && c.waves[r].length);
+}
+
+/** the way out of room `ri` (an index) of compiled dungeon c, for the compass (charter.md#dark-places: in the dark it always shows one): an
+ *  exit of the room itself, else the steps up out of a cellar, else the way he came in → that entity, or null */
+export function wayOut(c, ri) {
+  const id = c.rooms[ri]?.id, E = Object.values(c.ents), X = E.filter((e) => e.glyph === 'X'), entry = E.find((e) => e.glyph === '@');
+  return X.find((e) => e.room === id) || E.find((e) => e.up === true && e.room === id) || X.find((e) => e.room === entry.room) || X[0] || null;
 }
 
 // ------------------------------------------------------------------ S-052b: the map card
