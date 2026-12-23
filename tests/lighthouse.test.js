@@ -2,6 +2,7 @@
 // rooms and the stair between them, the bottle shelf's slots, the great lamp's rule and the pieces' budgets. Run with `bun test`.
 // The door's place on the island is tests/world.test.js; the in-page `collect` suite walks through it.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import * as THREE from 'three';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REALMS, generateRealm } from '../js/realms/index.js';
@@ -12,19 +13,24 @@ import { HOME_PORTALS } from '../js/content/portals.js';
 import { BOTTLES } from '../js/content/letters.js';
 import { BOTTLE_SHELF, BOTTLE_SLOTS, lampLevel } from '../js/content/lighthouse.js';
 import { shapeDist } from '../js/world-collide.js';
+import { view as TV } from '../js/tune.js';
+import { dir3, rightXZ } from '../js/util.js';
 import { has, t as text } from '../js/text/index.js';
 import { dungeonPrint } from './lib/world-print.js';
 import PRINT from './fixtures/realm-prints/lighthouse.json';
 
 // the prop modules load js/assets.js (js/core.js), which needs a window (as tests/nook.test.js does it)
 const NAMES = ['window', 'location'];
-let before = [], K, L;
+let before = [], K, L, RigTP, vFovFor, chainBottleModel;
 beforeAll(async () => {
   before = NAMES.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
   if (!globalThis.location) globalThis.location = { search: '' };
   if (!globalThis.window) globalThis.window = {};
   K = await import('../js/props-interior.js');
   L = await import('../js/props-interior-lighthouse.js');
+  ({ chainBottleModel } = await import('../js/props.js'));
+  ({ RigTP } = await import('../js/view/rig-tp.js'));
+  ({ vFovFor } = await import('../js/view/view.js'));
 });
 afterAll(() => { for (const [n, d] of before) if (d) Object.defineProperty(globalThis, n, d); else delete globalThis[n]; });
 
@@ -74,6 +80,25 @@ describe('the stair', () => {
     expect(W.ground(tile(11, 4).x, tile(11, 4).z) - W.ground(tile(4, 3).x, tile(4, 3).z)).toBeCloseTo(3.2, 5);
     for (const id of ['l1:^1', 'l2:^1']) expect([id, standable(W, foot(id).x, foot(id).z), standable(W, C.ents[id].x, C.ents[id].z)]).toEqual([id, true, false]);
     expect(W.holes).toEqual([tile(11, 5)]);   // only the well is cut out of the floor
+  });
+  /** where Pip's middle is across the picture (-1 to 1), standing at (x, y, z) and looking along yaw, once the third-person
+   *  camera has settled: the game's own rig, on a screen of this aspect, over this shoulder (1 right, -1 left, 0 centre) */
+  const across = (x, y, z, yaw, aspect, side) => {
+    const rig = new RigTP(), D = Math.PI / 180, pitch = TV.interior.pitch * D, feet = new THREE.Vector3(x, y, z), v = vFovFor(90, aspect), tan = Math.tan((v * D) / 2);
+    const cam = new THREE.PerspectiveCamera(v, aspect, 0.05, 100), back = dir3(yaw, pitch, new THREE.Vector3()).negate(), right = rightXZ(yaw);
+    rig.aspect = aspect; rig.narrow = Math.tan((vFovFor(90, 16 / 9) * D) / 2) / tan;
+    rig.setProfile(W); rig.snap(feet, side);
+    for (let i = 0; i < 90; i++) cam.position.copy(rig.update(feet, back, right, 1 / 60, W, side, tan));
+    cam.quaternion.setFromEuler(new THREE.Euler(pitch, yaw + Math.PI, 0, 'YXZ')); cam.updateMatrixWorld(true);
+    return feet.setY(y + 0.5).project(cam).x;
+  };
+  test('stepping off at either end he is in the third-person picture, on a wide screen and on a phone, over either shoulder', () => {
+    for (const id of ['l1:^1', 'l2:^1']) for (const aspect of [16 / 9, 390 / 844, 360 / 640]) for (const side of [1, -1, 0]) {
+      const e = C.ents[id], f = foot(id), x = across(f.x, e.y, f.z, e.look ?? e.facing, aspect, side);
+      expect([id, aspect, side, +x.toFixed(2), Math.abs(x) <= 0.6]).toEqual([id, aspect, side, +x.toFixed(2), true]);
+    }
+    const f = foot('l1:^1');   // (the look the lower stair needs: with the spiral right behind him he leaves the picture)
+    expect(across(f.x, 0, f.z, C.ents['l1:^1'].facing, 390 / 844, 1)).toBeLessThan(-1);
   });
   /** the realm built from other data */
   const built = (data) => { const was = INTERIOR_DATA.lighthouse; INTERIOR_DATA.lighthouse = data; try { return generateRealm('lighthouse'); } finally { INTERIOR_DATA.lighthouse = was; } };
@@ -134,6 +159,7 @@ describe('the great lamp', () => {
     const l = W.lamps[1];
     expect([l.x, l.z]).toEqual(Object.values(tile(12, 3)));
     expect([Math.round(Math.cos(l.rot)), -Math.round(Math.sin(l.rot))]).toEqual([0, -1]);   // its light falls on the shelf's side
+    expect([l.haloOut, +(l.halo - L.GLASS.y).toFixed(3)]).toEqual([0, 0]);   // and its halo is round the glass
     expect(l.power).toBeGreaterThan(1);
     expect(W.walkable(l.x, l.z)).toBe(false);
     expect(W.colliders.some((c) => c.kind === 'dsolid' && c.x === l.x && c.z === l.z && c.body !== false)).toBe(true);
@@ -175,7 +201,7 @@ describe('the furniture', () => {
 });
 
 describe('the models', () => {
-  test('each piece within its tris budget (≤ 600) and its stated size, the whole set ≤ 4,500, a commented slot for every one', async () => {
+  test('each piece within its tris budget (≤ 600) and its stated size, the whole set with the glass and the bottle ≤ 4,500, the lamp 1.6 m tall, a commented slot for every one', async () => {
     const src = await Bun.file(new URL('../assets/manifest.js', import.meta.url)).text(), rows = {}, P = K.kitColours();
     for (const [k, d] of Object.entries(L.LIGHTHOUSE_PIECES)) {
       rows[k] = K.pieceTris(k);
@@ -186,10 +212,12 @@ describe('the models', () => {
         for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], g.boundingBox.min.getComponent(i)); hi[i] = Math.max(hi[i], g.boundingBox.max.getComponent(i)); }
       }
       for (let i = 0; i < 3; i++) expect([k, i, +(hi[i] - lo[i]).toFixed(2), hi[i] - lo[i] <= d.size[i] + 0.05]).toEqual([k, i, +(hi[i] - lo[i]).toFixed(2), true]);
+      if (k === 'lh_lamp') expect([lo[1], hi[1]].map((v) => +v.toFixed(2) + 0)).toEqual([0, 1.6]);   // (the ART BRIEF's)
       if (LIGHTHOUSE_FURNITURE[k] || STAIRS[k] || k === 'lh_lamp') expect([k, new RegExp(`^ +// ${k}: \\{ src: `, 'm').test(src)]).toEqual([k, true]);
     }
-    const glass = L.lampGlass().geo;
-    rows.glass = (glass.index ? glass.index.count : glass.attributes.position.count) / 3;
+    const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3, B = chainBottleModel(true);
+    rows.glass = tris(L.lampGlass().geo);
+    rows.bottle = tris(B.main.geo) + tris(B.lid.geo);   // (one model for all twelve)
     const sum = Object.values(rows).reduce((a, b) => a + b, 0);
     console.log('[lighthouse kit] tris per piece', rows, sum);
     expect(sum).toBeLessThanOrEqual(4500);

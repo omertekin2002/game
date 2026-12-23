@@ -14,7 +14,7 @@
 //    is a hole in the floor (W.holes: js/dungeon-mod.js cuts the floor mesh there).
 //  - S-075b: a stair `^` to the house's other room (`pair`, both with `facing` and `piece`): a box of its own round the piece
 //    (STAIRS), W.holes under one that goes down; the walking search goes through it. A furniture row's `use` may be a list,
-//    each at its own place on the piece (`at`: [x, y] m). A solid `O` with `lamp` is a lamp record.
+//    each at its own place on the piece (`at`: [x, y] m). A solid `O` with `lamp` is a lamp record, its halo round it (`haloOut: 0`).
 //  - W.palette home_interior, the `nook` track and bed; the clock runs (the REALMS entry has no `tod`).
 import { RECIPES, REGISTRY } from '../world-realm.js';
 import { DungeonWorld, INTERIOR, mapSize, wallFace } from './dungeon.js';
@@ -168,7 +168,7 @@ export class InteriorWorld extends DungeonWorld {
         this.colliders.push({ kind: 'dprop', id: e.id, shape: 'obb', x: e.x, z: e.z, hx: q.half, hz: q.half, rot: 0, r: q.half * Math.SQRT2,
           y0: e.y - 0.1, y1: e.y + q.h, camTop: e.y + q.camTop, rEye: q.half * Math.SQRT2, fixed: true });
         if (q.well) this.holes.push({ x: e.x, z: e.z });
-      } else if (e.kind === 'solid' && e.lamp) this.lamps.push({ id: e.id, x: e.x, y: e.y, z: e.z, rot: Math.PI / 2, ...e.lamp });   // (its light a step north of it)
+      } else if (e.kind === 'solid' && e.lamp) this.lamps.push({ id: e.id, x: e.x, y: e.y, z: e.z, rot: Math.PI / 2, haloOut: 0, ...e.lamp });   // (its light a step north of it, its halo round it)
     }
     this.solids = this.colliders.filter((q) => q.kind === 'dprop');
   }

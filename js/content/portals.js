@@ -12,6 +12,7 @@
 //                   (`door: true`, js/portals.js) with no line of its own, like the root door
 //   'rootgate'      near(windmill + 7 m on bearing 315°, 0, 5): the only RNG draws of the pass (atlas bearing: 0 = north,
 //                   clockwise; north is −Z)
+// aim (m up; a door's height without it): where Use aims at. The lighthouse's is low: Pinch's chalk marks are above it.
 // Every row is `how: 'use'`, `locked: null` until the steps that build each realm say otherwise.
 export const HOME_PORTALS = [
   { id: 'home:well', anchor: 'well', verb: 'Enter', name: 'Puddle\'s Grotto', to: { realm: 'puddles_grotto', spawn: 'entry' }, needs: 'item:lantern', back: 'well' },
@@ -20,7 +21,7 @@ export const HOME_PORTALS = [
   { id: 'home:cottage3', anchor: 'door:2', verb: 'Enter', name: 'Hazel\'s Bakery', to: { realm: 'cottage_hazel', spawn: 'entry' }, needs: 'met:hazel', back: 'cottage_3' },
   { id: 'home:cottage4', anchor: 'door:3', verb: 'Enter', name: 'Granny Mochi\'s Cottage', to: { realm: 'cottage_mochi', spawn: 'entry' }, needs: 'met:mochi', back: 'cottage_4' },
   { id: 'home:cottage5', anchor: 'door:4', verb: 'Enter', name: 'The Thistledown Burrow', to: { realm: 'cottage_thistledown', spawn: 'entry' }, needs: 'met:primrose', back: 'cottage_5' },
-  { id: 'home:lighthouse', anchor: 'lighthouse', verb: 'Enter', name: 'Pinch\'s Lighthouse', to: { realm: 'lighthouse', spawn: 'entry' }, needs: 'flag:lanternGot', back: 'lighthouse_door' },
+  { id: 'home:lighthouse', anchor: 'lighthouse', verb: 'Enter', name: 'Pinch\'s Lighthouse', to: { realm: 'lighthouse', spawn: 'entry' }, needs: 'flag:lanternGot', back: 'lighthouse_door', aim: 1 },
   { id: 'home:miso_back', anchor: 'shop', verb: 'Enter', name: 'Back room', to: { realm: 'miso_back', spawn: 'entry' }, needs: 'quest:ss-03>=1', back: 'miso_back' },
   { id: 'home:windmill_gate', anchor: 'rootgate', verb: 'Enter', name: 'Root-gate', to: { realm: 'rootdeep', spawn: 'windmill' }, needs: 'flag:act2done', back: 'rootgate' },
   // 10 (reserved, S-300): Hoot's study, only if atlas-isles.md#hoots-margins puts it on home

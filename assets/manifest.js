@@ -212,7 +212,7 @@ window.ASSET_MANIFEST = {
     // lh_porthole: { src: 'assets/models/lh_porthole.glb', height: 2.17 }, // the pane is the game's own card
     // lh_stair: { src: 'assets/models/lh_stair.glb', height: 2.9 },
     // lh_well: { src: 'assets/models/lh_well.glb', height: 0.96 },
-    // lh_lamp: { src: 'assets/models/lh_lamp.glb', height: 1.98 },         // its glass stays the game's own: it turns and is lit
+    // lh_lamp: { src: 'assets/models/lh_lamp.glb', height: 1.6 },          // its glass stays the game's own: it turns and is lit
     // lh_shelf: { src: 'assets/models/lh_shelf.glb', height: 1.76 },       // its niches where BOTTLE_SLOTS has them
     // S-073 the Hollow door in a fairy ring's stump (code-built in js/props.js hollowDoorBuilt; ART BRIEF: dungeons.md#hollows): facing +z,
     // the panel's front at z = 0; its node `panel` is the part that sinks; the Spirals stay the game's own cards (HOLLOW_DOOR)

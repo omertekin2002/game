@@ -83,6 +83,11 @@ test('the models: a corked bottle without its sand when afloat, and the box nich
   const box = (b) => { b.geo.computeBoundingBox(); return b.geo.boundingBox; };
   const on = chainBottleModel(false), off = chainBottleModel(true), N = logNicheModel();
   expect([!!on.lid, !!off.lid, box(on.main).min.y < -0.015, tris(on.main) - tris(off.main) > 20]).toEqual([true, true, true, true]);
+  // its shoulder narrows from the body (it ends at x 0.14) to the neck (from x 0.22), never the other way
+  for (const m of [on.main, off.main]) {
+    const P = m.geo.attributes.position, r = (x) => Math.max(...[...Array(P.count).keys()].filter((i) => Math.abs(P.getX(i) - x) < 0.002).map((i) => Math.hypot(P.getY(i) - 0.07, P.getZ(i))));
+    expect([0.14, 0.22, 0.28].map((x) => +r(x).toFixed(3))).toEqual([0.08, 0.035, 0.034]);
+  }
   expect(tris(N.niche, N.page, N.spiral)).toBeLessThanOrEqual(200);
   const b = box(N.niche), s = box(N.spiral), p = box(N.page);
   expect([b.min.y, b.max.y, b.max.x - b.min.x, b.max.z - b.min.z].map((v) => +v.toFixed(2) + 0)).toEqual([0, 0.6, 0.5, 0.37]);

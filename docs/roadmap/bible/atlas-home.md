@@ -1625,13 +1625,17 @@ CANON left these open; this file decides them. Writers of the other bible files 
 48. **Pinch's Lighthouse as built** (2026-12-23, S-075b). The two rooms are square maps with every corner cut across, so they read as the
     inside of a round tower. The stair is a spiral up through the Keeper's Room ceiling and a roped well in the Lamp Room's floor; both are
     solid, and Pip climbs from beside them by Use (`Climb · Stairs`), as at the Nook's stair, so a fade never takes him by surprise.
-    He steps off below at (4,3) looking at the door, above at (2,4) looking at the lamp and the shelf. A table and
+    He steps off below at (4,3) looking west across the room (looking at the door, the spiral right behind him pushed the third-person
+    camera aside until he was out of the picture), above at (2,4) looking at the lamp and the shelf. A table and
     chair, a rug and a ship's lantern were added so the room is lived in and lit; the hammock hangs between two posts along the west
     wall. Two portholes flank the shelf upstairs: dressing (furniture), so the drawn map keeps its letters.
 49. **The great lamp and the shelf** (2026-12-23, S-075b). The lamp burns by the rule of the lamp seen from outside (the beam's: with the night, and by
     day while `dayLamp`, js/act1-mod.js), so the two never disagree; out, it neither glows, turns nor lights the room. A found bottle whose
     letter has no text in this build stands on the shelf without a prompt. The bottle keeps its glass and its message, washed with
     the letter's paper colour. The shelf has a closed cupboard under the two rows, which puts both near Pip's eyes (0.57 m and 1.11 m up).
+    The lamp is the ART BRIEF's 1.6 m, its glass `#ffe08a` with every other facet a deeper `#eb9a2c`, so that it is seen to turn. The shelf is
+    flat, not curved: it stands on the straight north wall, between two corners cut across, and only its top is a curve. The set is 4,483
+    triangles with the glass and the bottle (one model for all twelve); the Lookout (S-102) is not in it but in ART BRIEF `lookout_deck` (≤ 400).
 50. **The Hollow doors as built** (2026-12-23, S-073). The panel and its hood are drawn, and solid, once Pip has the Lantern (the table's
     "Visible when"); before that the three rings are as they shipped. The two trail-facing quarters are the 90° to the left and to
     the right of the trail's bearing (its point 5 m from the stump); in the one drawn the panel looks out between the two mushrooms of

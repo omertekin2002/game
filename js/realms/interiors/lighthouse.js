@@ -5,7 +5,7 @@
 // The two rooms are two levels: only the stair (a pair of `^`) joins them. l2's `u` is a plain wall until S-102 gives it
 // somewhere to go (Pinch's Lookout). Column 3 from the door north, and the tile in front of each `^`, stay clear.
 import { BOTTLE_SLOTS } from '../../content/lighthouse.js';
-const SOUTH = 0, NORTH = Math.PI;
+const SOUTH = 0, NORTH = Math.PI, WEST = -Math.PI / 2;
 /** a chamfer in each corner of a room of five by five tiles whose first floor tile is (c, r): the tower is round */
 const round = (c, r) => [[c, r, 45], [c + 4, r, -45], [c + 4, r + 4, -135], [c, r + 4, 135]].map(([x, z, rot]) => ({
   piece: 'lh_corner', at: [x, z], off: [x === c ? -1 : 1, z === r ? -1 : 1], rot }));
@@ -42,10 +42,11 @@ export default {
   ],
   entities: {
     'l1:@1': { facing: NORTH },
-    // the stair: facing is the side it is climbed from and where Pip steps off at that end
-    'l1:^1': { pair: 'l2:^1', facing: SOUTH, piece: 'lh_stair' },
+    // the stair: facing is the side it is climbed from and where Pip steps off at that end; look (else facing) the way he then
+    // looks: below across the room, because with the spiral right behind him the third-person camera slides off to its side
+    'l1:^1': { pair: 'l2:^1', facing: SOUTH, look: WEST, piece: 'lh_stair' },
     'l2:^1': { pair: 'l1:^1', facing: NORTH, piece: 'lh_well' },
-    'l2:O1': { piece: 'lh_lamp', lamp: { light: 2.1, halo: 0.9, power: 1.6 } },
+    'l2:O1': { piece: 'lh_lamp', lamp: { light: 2.1, halo: 0.74, power: 1.6 } },
   },
   // (at: tiles of the whole grid, so l2's are its own + 9 columns)
   furniture: [

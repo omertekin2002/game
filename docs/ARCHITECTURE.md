@@ -231,7 +231,8 @@ The registry, in call order: `wp1-feel` (`view/feel.js`), `wp2-viewmodel` (`view
 `portals` (`portals-mod.js`), `lights` (`lights-mod.js`, S-042 light sources), `bestiary` (`bestiary-mod.js`, S-046:
 the Bestiary's records, §15f), `abilities` (`abilities-mod.js`, S-048 movement hooks), `gates` (`gates-mod.js`, S-048
 gate objects, §9c), `dungeon` (`dungeon-mod.js`, S-050, §9b), `shelves` (`shelves-mod.js`, S-056b, §9b.9), `lantern` (`tools/lantern.js`, S-057, §15d),
-`sled` (`sled/sled.js`, S-158a, §15g).
+`sled` (`sled/sled.js`, S-158a, §15g), `letters` (`letters-mod.js`, S-075a, §15h), `lighthouse` (`lighthouse-mod.js`, S-075b, §9b.9: after `dungeon`,
+whose kit it draws with), `hollow` (`hollow-mod.js`, S-073, §9b.11: after `dungeon`).
 
 - World-bound state (S-020): a module that builds from the world (meshes from `W`, lists or references into
   `game.scenery`) builds it in `onWorld(W, prev)`, disposing its old build first, and calls `this.onWorld(game.world,
@@ -678,7 +679,9 @@ locked: null | { needs, say }, bundle, back }`. `portalState(p, S, ctx)` (ctx: `
 
 A `use` portal is a targeting candidate of kind `portal` (`js/targeting.js`): one standing on an interactable (within
 0.01 m: the well, a door) takes that interactable's place, aim point and reach; one on nothing (the lighthouse door, the
-root-gate) is aimed like a door (or `aim` m up: a stair in the floor) with reach `TUNE.combat.portalRange` (1.6 m). Its prompt is `verb · name` (`Enter ·
+root-gate) is aimed like a door (or `aim` m up: a stair in the floor) with reach `TUNE.combat.portalRange` (1.6 m). Pinch's chalk marks are on
+the lighthouse door over its portal's aim (`aim: 1`): of the two the one nearer the crosshair answers, by angle and in the third-person fallback alike
+(`findTarget`; the one held for `markDeg` 0.5° more). Its prompt is `verb · name` (`Enter ·
 Puddle's Grotto`). Use (`game.usePortal`, `js/interact.js`) on an open one sets `realms.lastPortal` and calls
 `realms.enter(to.realm, to.spawn, 'portal')`. A `walk` / `climb` portal is checked each fixed step
 (`RealmManager.stepPortals`, module `portals` `afterStep`): Pip grounded inside `r`, the portal open, at least
@@ -862,7 +865,7 @@ digit up or down. The solver and the game share these rules (`reachStep`, `pushT
 | `seal: true` | `D` `L` `B` beside a wave room | glowing vines close it while that room's wave is live. `clear` doors do it by themselves |
 | `lit: [ids]`, `lanternOnly: true` | `g` | it opens for good once all these lanterns `l` are lit; with `lanternOnly` (or no list) only Kindle opens it. No `when` |
 | `lights: [ids]` | `s` | wall-lanterns `l` its first "on" lights for good, with a gold vein along the floor |
-| `pair: id` | `^` | the warp at the other end (write both). With `facing`, the way it opens: Pip climbs it from the tile on that side and steps off there (`stairFoot`), looking that way; without one, he uses its own tile |
+| `pair: id` | `^` | the warp at the other end (write both). With `facing`, the way it opens: Pip climbs it from the tile on that side and steps off there (`stairFoot`), looking that way, or along `look` (rad) when it has one; without `facing`, he uses its own tile |
 | `facing` | `@` | the way Pip arrives looking, in radians (0 south, π north, π/2 east). Default: away from the room's `X` |
 | `kind: 'bridge'`, `when`, `tiles` | an id of its own, `<room>:<any name>` | a **hidden bridge**: `'r7:bridge': { kind: 'bridge', when: 'lit:[…]', tiles: [[6, 20], [5, 20], …] }`. The `=` tiles named (default: all of the room's) are a pit until `when` has held **once**; then root planks rise in 1.0 s in the order listed (`bridge_rise`) and stay for good (`open[id]`), a plate in the condition or not. A root end waits on each bank from the start, and each lantern `when` names sends a gold vein toward it as it is lit |
 | `live: true` | a hidden bridge | it follows its `when` both ways, like a door (S-073): up while a plate or a switch holds it, sinking (`creak`) and a pit at once when it lets go. Only `plate`, `plates` and `switch` may be in its `when`; it is never in the save; its plates send the vein |
@@ -1096,10 +1099,13 @@ What differs:
   - Two levels side by side (L2 at `base: 3.2`), joined by a pair of `^`. In a house such a stair needs a `facing` and a `piece` of
     `STAIRS` (`recipes/interior.js`): the solid box round it, where Use aims, and `well: true` for one that goes down (its tile
     goes to `W.holes`; `stairWell` in `js/props-interior-home.js` builds the well under it). `reachability()` follows the stairs.
+    A solid piece right behind Pip as he steps off leaves the third-person camera no room (on a phone it slid until he was out of the
+    picture): `look` turns him, as the spiral's does, across the room. `tests/lighthouse.test.js` runs the camera's rig at both ends.
     `dungeon-mod.js` `climb(e)` is the fade; dungeons share it, with no `piece` (the kit's `stairs` and `stair_warp`) and no body.
   - A furniture row's `use` may be a list, each with `at: [x, y]` (m on the piece's face): the shelf's twelve niches. `use.name` (a text id)
     names a `look` (`Look · Hammock`), `use.tall` lets a look anywhere along the piece find it.
-  - An `O` with `lamp: { light, halo, power }` is a `W.lamps` record as well as a solid tile.
+  - An `O` with `lamp: { light, halo, power }` is a `W.lamps` record as well as a solid tile. `haloOut` on a lamp record is how far along its
+    `rot` the halo hangs (0.52 m, under a lantern's arm, without it); an `O`'s is 0, round the lamp.
   - Furniture `lh_corner` cuts each corner of a square room across, so it reads as round. Any kit piece may be furniture once it has a
     footprint row (`LIGHTHOUSE_FURNITURE`): the Lamp Room's portholes beside the shelf are.
   - Module `lighthouse` (`js/lighthouse-mod.js`, after `dungeon`, drawn with its kit) stands the chain's bottle, tinted with its letter's `paper`,

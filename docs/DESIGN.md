@@ -498,7 +498,7 @@ offers nothing. `Look · Plaque` counts: "Starseed Isle · 2 of 4". With all fou
 something written down, something planted. That is how a home is kept."
 
 **Pinch's Lighthouse** (S-075b; built, not yet open to players). Once Pip has the Lantern, the striped lighthouse's blue door reads
-`Enter · Pinch's Lighthouse` ("Mind the stairs"); until then it only has Pinch's chalk marks. Inside is his round Keeper's Room:
+`Enter · Pinch's Lighthouse` ("Mind the stairs"); until then it only has Pinch's chalk marks (still there to read afterwards: look up at them). Inside is his round Keeper's Room:
 a hammock ("A hammock with a crab-shaped dent in it. Pinch naps here between shifts."), a tiny ship in a bottle, a coil of rope,
 his table under a ship's lantern and a porthole. `Climb · Stairs` fades up the spiral stair to the Lamp Room. The great lamp there burns when it does
 outside: at night, and by day too until Nell is home; lit, it turns and fills the room with light. On the wall behind it is the

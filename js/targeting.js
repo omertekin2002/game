@@ -6,7 +6,9 @@
 // × 1.6), nothing blocks the ray (terrain, colliders other than its own), and (signs, chests) it is faced from the front.
 // FP casts from the eye, TP from the camera through the crosshair; TP falls back to the nearest thing just in front of
 // Pip's body. The smallest angle wins, with hysteresis (the current target holds +4° / +0.3 m, is dropped 150 ms after it
-// fails while the look is still within keepGrace of it, and a rival must beat it by 3°). The result carries prompt data for the HUD: { verb, name, label, kind, key }.
+// fails while the look is still within keepGrace of it, and a rival must beat it by 3°). Chalk marks on a door with a portal
+// (the lighthouse's) and that portal are one thing to aim at: the half nearer the crosshair answers. The result carries
+// prompt data for the HUD: { verb, name, label, kind, key }.
 // Attack never interacts (interact.js).
 //
 // Lock-on (contract C1). Inputs: lockOn (Q / MMB / R3) toggles; lockHold (RMB / LT) locks while held. settings.lockMode
@@ -56,6 +58,8 @@ function frontOk(c, x, z) {
   return (x - c.px) * Math.sin(r) + (z - c.pz) * Math.cos(r) >= 0;
 }
 const isBoss = (o) => o instanceof Boss;
+/** are candidates a and b the chalk tally (W.reasons) and the use portal of the door it is on? */
+const marksOnDoor = (a, b) => (a.kind === 'reason' ? a.o.kind === 'tally' && b.kind === 'portal' : b.kind === 'reason' && b.o.kind === 'tally' && a.kind === 'portal') && Math.abs(a.px - b.px) < 0.5 && Math.abs(a.pz - b.pz) < 0.5;
 // aimCheck's result (read at once by findTarget) and losClear's hoisted probe filter: no object / closure per candidate
 const _ac = { ang: 0, dist: 0 };
 let _lcX = 0, _lcZ = 0, _lcLow = 0;
@@ -275,6 +279,17 @@ export const TargetingMixin = {
       if (pick) { pick.ang = null; pick.dist = bd; }
     }
     if (!pick) { this._tgt = null; return null; }
+    // the chalk marks and the door they are on: the one nearer the crosshair, the one held for markDeg longer. (In third person
+    // the marks are never beatDeg nearer than the door, and close to it the crosshair reaches neither: the door kept them)
+    if (pick.kind === 'portal' || pick.kind === 'reason') {
+      const p = pick;
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i];
+        if (!marksOnDoor(c, p)) continue;
+        const hold = !cur ? 0 : cur.o === c.o ? TC.markDeg : cur.o === p.o ? -TC.markDeg : 0;
+        if (this.rayAngle(c, _o, _d) < this.rayAngle(p, _o, _d) + hold * D2R) { c.ang = p.ang; c.dist = p.dist; pick = c; }
+      }
+    }
     if (cur && cur.o === pick.o) { copyCand(cur, pick); cur.lostAt = -1; if (LOCKS[cur.kind] || cur.kind === 'plaque' || cur.kind === 'kindle') this.labelTarget(cur); return cur; }   // a key picked up meanwhile: Look → Unlock
     const t = copyCand({ o: null, kind: '', px: 0, py: 0, pz: 0, R: 0, range: 0, x: 0, y: 0, z: 0, h: 0, ang: 0, dist: 0, lostAt: -1, since: now, verb: '', name: '', label: '', key: '' }, pick);
     return (this._tgt = this.labelTarget(t));

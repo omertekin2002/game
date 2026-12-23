@@ -12,7 +12,8 @@
 //   journal-layout  what depends on the viewport or the art: the tab icons from icons_journal (or the glyphs), the HUD audit
 //            with the journal open (the card's size, the list over the detail on a phone, the tab strip beside the title),
 //            touch: Notes among the top buttons with the audit clean, the letter frame's 4.5:1 contrast and the audit with a
-//            keepsake open, and the bestiary's painted card (or the cream disc); the letter card (S-075a, letters.js).
+//            keepsake open, and the bestiary's painted card (or the cream disc); the map card's title clear of its ✕ (S-075b);
+//            the letter card (S-075a, letters.js).
 import { Assets } from '../../assets.js';
 import { EV } from '../../events.js';
 import { audit, frameContrast } from '../../hud/hud.js';
@@ -22,6 +23,8 @@ import { forgetAsked } from '../../hud/journal.js';
 import { addQuests, removeQuests, start as startQuest } from '../../quests.js';
 import { SECRETS } from '../../data.js';
 import { letterLayoutTests } from './letters.js';
+import { REALMS } from '../../realms/index.js';
+import { HOME_PORTALS } from '../../content/portals.js';
 import { t as text } from '../../text/index.js';
 
 /** a save fixture by name (fetched from the served repo) → a fresh copy */
@@ -753,6 +756,22 @@ export default function register(suite) {
           t.ok(i2 && i2.naturalWidth === 384 && /card_dimling\.webp/.test(i2.src), 'under its painted card', i2 && [i2.src, i2.naturalWidth]);
         } else t.ok(!i2, 'no art: the drawing alone');
       } finally { if (ui.menu) ui.closeMenu(true); S.bestiary = {}; t.frames(1); }
+    }],
+    ['the map card: every realm\'s name, and every name on a door that leads to one, fits its title clear of the ✕ (S-075b)', async (t) => {
+      const { game, ui } = t;
+      load(t, await fixture('act1-fresh'));
+      try {
+        ui.openMap(game.player.pos, game.view.yaw, game.S); t.frames(2);
+        await t.nextFrame(); t.settle();
+        const h2 = ui.mapEl.querySelector('.mhead h2'), x = ui.mapEl.querySelector('.mhead .x').getBoundingClientRect(), card = ui.mapEl.querySelector('.card').getBoundingClientRect(), R = document.createRange(), near = [];
+        for (const name of new Set([...Object.values(REALMS), ...HOME_PORTALS].map((r) => r.name))) {
+          h2.textContent = name; R.selectNodeContents(h2);
+          const q = R.getBoundingClientRect(), free = Math.max(x.left - q.right, q.top - x.bottom);
+          near.push([name, Math.round(free)]);
+          t.ok(free >= 4 && q.left >= card.left + 4, `${name}: clear of the ✕, on the card`, [q.left, q.right, x.left, card.left]);
+        }
+        t.note('closest', near.sort((a, b) => a[1] - b[1]).slice(0, 3));
+      } finally { if (ui.menu) ui.closeMenu(true); t.frames(1); }
     }],
     ...letterLayoutTests,   // S-075a: the letter card
   ], { desc: 'Hoot\'s Field Notes layout: the tab icons, the HUD audit with the journal open, touch Notes, the letter frame contrast and the painted bestiary card (run on a phone and with ?noassets)', heavy: true, prepare: { view: 'fp', pose: 'spawn', god: true } });

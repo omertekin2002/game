@@ -55,7 +55,8 @@
 //   - a wave's `alt` and `roost` (spawnWave), and Pip leaning on a block its room's wave holds still: said once a visit.
 //   - Ask the Tree (js/hints.js) asks js/dungeon-hints.js first: the data's `hints`.
 // - S-075b, stairs `^` with a `pair`: Use · Climb fades Pip to its pair (climb), onto the tile it opens to (stairFoot), looking
-//   the way it faces. One whose `when` does not hold offers nothing.
+//   the way it faces, or along its `look` (a solid piece at his back leaves the third-person camera no room). One whose `when`
+//   does not hold offers nothing.
 // - S-060:
 //   - hidden bridges (kind 'bridge'): a pit until their condition has held once, then root planks that rise tile after tile in
 //     BRIDGE_T s (bridge_rise) and carry Pip once all are up; open for good (open[ent]). W.setBridge switches the pit and the deck
@@ -998,7 +999,7 @@ export default {
     return [T.col[best], T.row[best]];
   },
 
-  /** S-075b: up or down stair `^` e: a fade, and Pip steps off its pair, looking the way that one opens */
+  /** S-075b: up or down stair `^` e: a fade, and Pip steps off its pair, looking along that one's `look`, else the way it opens */
   climb(e) {
     const g = this.game, W = this.W, to = W.dungeon.ents[e.pair];
     if (g.trans) return false;
@@ -1007,7 +1008,7 @@ export default {
     g.player.vel.set(0, 0);
     g.fadeOutIn(CLIMB, () => {
       if (g.world !== W || g.player.state === 'dizzy') return;
-      const [x, z] = this.tileXZ(stairFoot(W.dungeon, to)), yaw = to.facing ?? g.player.facing;
+      const [x, z] = this.tileXZ(stairFoot(W.dungeon, to)), yaw = to.look ?? to.facing ?? g.player.facing;
       g.player.place(x, z, yaw);
       g.view.setLook(yaw, g.defaultPitch());
       g.view.snap();

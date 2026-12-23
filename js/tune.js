@@ -305,6 +305,7 @@ export const combat = {
   // accept: angle ≤ clamp(atan(R/d) + add, min, cap) (touch × touchTol), XZ distance to the aim point ≤ range + 0.6
   npcRange: 1.9, rangeAdd: 0.6, tolAdd: 6, tolMin: 8, tolCap: 25, touchTol: 1.6,
   keepDeg: 4, keepDist: 0.3, keepT: 0.125, beatDeg: 3, // hysteresis: hold +4° / +0.3 m, drop within 150 ms of failing, rivals beat it by 3°
+  markDeg: 0.5,               // of chalk marks and the use portal of the door they are on, the nearer to the crosshair answers; the one held keeps on for this much more
   keepGrace: 35,              // …that 150 ms grace only while the look is within this of it (a snap turn drops it at once)
   tpNear: 1.4, tpNearDeg: 70, // TP proximity fallback: aim surface within 1.4 m and ±70° of the body
   // lock-on (feel §8.8, arch WP4): acquire ≤ lockRange m inside ±lockCone° of the look (TP: else the nearest ≤ lockNear m

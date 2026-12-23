@@ -178,7 +178,7 @@ async function prepare(t, o = {}) {
   game.view.shk.reset();
   // render-time clocks restart too (viewmodel breathing, shader time, cloud drift, the target's hysteresis stamps), the
   // villagers go back to their spots and live particles go, so a test sees the same frames whatever ran before it
-  game.time = 0; game._tgt = null; game.target = null; game.spawnT = 0; game.ambT = 0;
+  game.time = 0; game._thornSayT = null; game._tgt = null; game.target = null; game.spawnT = 0; game.ambT = 0;
   game.npcs.forEach((n, i) => {
     const sp = game.world.npcSpots[n.id];
     n.pos.set(n.home.x, game.world.ground(n.home.x, n.home.z), n.home.z); n.prev.copy(n.pos);

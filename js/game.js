@@ -202,7 +202,8 @@ export class Game {
     if (same) for (const id in this.vines) { const o = vines[id], v = this.vines[id]; if (o) { v.k = o.k; v.target = o.target; v.g.visible = v.k > 0.02; v.g.scale.set(1, Math.max(0.01, v.k), 1); } }
     const scale = this.halos ? this.halos.uScale.value : null;   // view.applyFov's pixel scale
     if (this.halos) this.halos.dispose();
-    const lanterns = (W.lamps || []).map((l) => ({ x: l.x + Math.cos(l.rot) * 0.52, y: l.y + (l.halo ?? 2.04), z: l.z - Math.sin(l.rot) * 0.52, size: 3.2, color: 0xffb860 }));
+    // (haloOut: how far along its rot a lamp's halo hangs: under a lantern's arm unless the lamp says otherwise)
+    const lanterns = (W.lamps || []).map((l) => { const d = l.haloOut ?? 0.52; return { x: l.x + Math.cos(l.rot) * d, y: l.y + (l.halo ?? 2.04), z: l.z - Math.sin(l.rot) * d, size: 3.2, color: 0xffb860 }; });
     this.halos = new Halos(this.scene, this.fx.atlas, lanterns);
     if (scale != null) this.halos.uScale.value = scale;
     // villagers: the same W keeps each one (a talk, a scene or an errand may hold it: Ribbit's parade follow is set on the

@@ -8,6 +8,7 @@ import { EV } from '../../events.js';
 import { shapeDist } from '../../world-collide.js';
 import { BOTTLES } from '../../content/letters.js';
 import { BOTTLE_SHELF, BOTTLE_SLOTS } from '../../content/lighthouse.js';
+import { GLASS } from '../../props-interior-lighthouse.js';
 import { nightAmount } from '../../sky.js';
 import { has, t as say } from '../../text/index.js';
 
@@ -63,6 +64,15 @@ function bottle(game, n) {
 }
 /** Use on what Pip looks at, and the swap it starts, to its end */
 async function use(t) { t.press('interact'); t.frames(1); await settle(t); }
+/** where Pip's middle is across the picture, -1 (left edge) to 1, on a screen of this shape (default: this one), once the
+ *  third-person camera has settled over the shoulder s */
+function across(t, s, w = innerWidth, h = innerHeight) {
+  const { game, view, settings } = t, p = game.player.pos;
+  settings.set('tpShoulder', s); view.onResize(w, h); view.snap(); t.frames(90);
+  const x = new THREE.Vector3(p.x, p.y + 0.5, p.z).project(game.camera).x;
+  settings.set('tpShoulder', 'right'); view.onResize(innerWidth, innerHeight); view.snap(); t.frames(1);
+  return +x.toFixed(2);
+}
 const climb = (t) => { t.press('interact'); for (let i = 0; i < 90; i++) { t.frames(1); if (i > 2 && !t.game.trans) break; } t.frames(2); };
 
 export const lighthouseTests = [
@@ -87,8 +97,25 @@ export const lighthouseTests = [
         D.teleport(s.x, s.z, s.facing + Math.PI, game.defaultPitch()); t.frames(40);
         t.eq(label(game), 'Enter · Pinch\'s Lighthouse', mode + ': and on the doorstep');
       }
+      // the marks can still be read: from the doorstep, up against the door or to a side of it, he has only to look up at them, and
+      // looking level again there is the door
+      const sin = Math.sin(s.facing), cos = Math.cos(s.facing), RAD = Math.PI / 180, looks = [];
+      for (const mode of ['tp', 'fp']) for (const [near, side] of [[0, 0], [0.6, 0], [0.9, 0], [0, 0.6], [0, -0.6], [0.6, 0.5], [0.6, -0.5]]) {
+        const where = `${mode}, ${near} m nearer, ${side} m aside: `, x = s.x - sin * near + cos * side, z = s.z - cos * near - sin * side, yaw = Math.atan2(door.x - x, door.z - z), from = Math.round(game.defaultPitch() / RAD);
+        D.setView(mode, { instant: true });
+        D.teleport(x, z, yaw, from * RAD); t.frames(30);
+        t.eq(label(game), 'Enter · Pinch\'s Lighthouse', where + 'level, the door');
+        let up = null;
+        for (let p = from; p <= 45 && up === null; p++) { game.view.setLook(yaw, p * RAD); t.frames(3); if (label(game) === 'Look · Chalk marks') up = p; }
+        looks.push([mode, near, side, up]);
+        t.ok(up !== null && up > 4, where + `looking up, the marks (from ${up} degrees)`);
+        for (let p = up || 45; p >= from; p--) { game.view.setLook(yaw, p * RAD); t.frames(3); }
+        t.eq(label(game), 'Enter · Pinch\'s Lighthouse', where + 'and the door again');
+      }
+      t.note('marks from (degrees up)', looks);
+      D.setView('fp', { instant: true });
       at(0.45);
-      t.eq(label(game), 'Look · Chalk marks', 'and the marks can still be read');
+      t.eq(label(game), 'Look · Chalk marks', 'looking up at the marks');
       at(0);
       t.eq(label(game), 'Enter · Pinch\'s Lighthouse', 'looking level again, the door');
       await use(t);
@@ -155,15 +182,22 @@ export const lighthouseTests = [
       t.ok(heard.filter((n) => n === 'step_wood').length >= 3, 'his steps on the treads', heard);
       t.frames(3);
       t.ok(game.S.dungeons.lighthouse.rooms.l1 && game.S.dungeons.lighthouse.rooms.l2, 'both rooms on the map card');
-      // down, in both cameras
+      // down, in both cameras; in third person he is in the picture as he steps off, on a wide screen and on a phone, over either shoulder
+      const seen = (end) => {
+        const at = [[1280, 720], [390, 844], [360, 640]].flatMap(([w, h]) => ['right', 'left', 'center'].map((s) => across(t, s, w, h)));
+        t.note(end, at);
+        t.ok(at.every((x) => Math.abs(x) <= 0.6), `${end}: Pip is in the picture (his middle within 0.6 of its middle)`, at);
+      };
       for (const mode of ['tp', 'fp']) {
         D.setView(mode, { instant: true });
         face(dx, dz, down, mode === 'fp' ? -0.45 : -0.2);
         t.eq(label(game), 'Climb · Stairs', mode + ': the prompt at the well');
         climb(t);
-        t.ok(room() === 'l1' && Math.hypot(p.x - ux, p.z - uz) < 0.05 && Math.abs(game.view.yaw) < 0.05, mode + ': down again, into the room', [p.x, p.z, game.view.yaw]);
+        t.ok(room() === 'l1' && Math.hypot(p.x - ux, p.z - uz) < 0.05 && Math.abs(game.view.yaw + Math.PI / 2) < 0.05, mode + ': down again, looking across the room', [p.x, p.z, game.view.yaw]);
+        if (mode === 'tp') seen('down');
         face(ux, uz, up, -0.05); climb(t);
         t.eq(room(), 'l2', mode + ': and up');
+        if (mode === 'tp') seen('up');
       }
       // Save & Quit in the middle of the fade: nobody is moved, and the next climb works
       D.setView('fp', { instant: true });
@@ -258,14 +292,17 @@ export const lighthouseTests = [
       const st = () => D.lighthouse.state(), rec = () => game.world.lamps.find((l) => l.id === 'l2:O1').power, glow = () => mod(game, 'lighthouse').view.glass.glow.x;
       const lit = () => Math.max(...game.sky.lampLights.filter((L) => Math.hypot(L.position.x - 9, L.position.z + 9) < 2).map((L) => L.intensity), 0);
       const [x, z] = l2(1, 3);
-      const at = (h) => { D.setTime(h); D.teleport(x, z, Math.PI / 2, 0); t.frames(5, { draw: true }); return { k: st().lamp, power: rec(), glow: glow(), lit: lit(), turned: (() => { const a = st().turn; t.frames(60); return ((st().turn - a) + Math.PI * 2) % (Math.PI * 2); })() }; };
+      const angle = () => { mod(game, 'lighthouse').view.glass.im.getMatrixAt(0, _m); return Math.atan2(_m.elements[8], _m.elements[0]); };   // (of the glass that is drawn)
+      const at = (h) => { D.setTime(h); D.teleport(x, z, Math.PI / 2, 0); t.frames(5, { draw: true }); return { k: st().lamp, power: rec(), glow: glow(), lit: lit(), turned: (() => { const a = angle(); t.frames(60); return ((angle() - a) + Math.PI * 2) % (Math.PI * 2); })() }; };
       const noon = at(12), night = at(23), dusk = at(18.6);
       D.flags.set('nellHome', null);
       const day = at(12);
       t.note('lamp', { noon, dusk, night, day });
       t.ok(noon.k === 0 && noon.power === 0 && noon.lit === 0 && noon.turned === 0 && noon.glow < 0.2, 'noon with Nell home: dark, still', noon);
       t.ok(night.k === 1 && night.lit > 4 && night.glow > noon.glow + 0.3, 'at night: lit', night);
-      t.near(night.turned, 0.2, 0.01, 'and turning 0.2 rad a second');
+      t.near(night.turned, 0.2, 0.01, 'and its glass turning 0.2 rad a second');
+      const H = game.halos.points.geometry.attributes.position, L = game.world.lamps.findIndex((l) => l.id === 'l2:O1');
+      t.ok(Math.hypot(H.getX(L) - 9, H.getZ(L) + 9) < 0.01 && Math.abs(H.getY(L) - 3.2 - GLASS.y) < 0.05, 'its halo is round the glass, not beside it', [H.getX(L), H.getY(L), H.getZ(L)]);
       t.ok(dusk.k > 0.1 && dusk.k < 0.95 && Math.abs(nightAmount(18.6) - 0.5) < 0.01, 'at dusk it comes up with the lamp outside', dusk);
       t.ok(day.k === 1 && day.lit > 4, 'by day while it waits for her: lit too', day);
       // Pinch's things
