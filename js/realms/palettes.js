@@ -134,15 +134,15 @@ export const PALETTES = {
     seaDusk: 0.55, capFade: [289, 299],
     layers: ['duskwick_palmgrass', 'duskwick_jungle', 'duskwick_blossom', 'duskwick_goldsand', 'duskwick_coral', 'duskwick_redearth', 'duskwick_basalt'],
     cliff: 'duskwick_cliff',
-    tint: { grass: '#7e9d4c', forest: '#4f6b42', meadow: '#a9a45a', sand: '#8e7258', snow: '#ddb89a', dirt: '#c0694a', rock: '#554149', cliff: '#6c5a5e' },
+    tint: { grass: '#7d9d4b', forest: '#596040', meadow: '#8e9f51', sand: '#926450', snow: '#f8c3a6', dirt: '#c76940', rock: '#503d41', cliff: '#706059' },   // the mean colours of those eight paintings (tests/assets.test.js)
     cliffSnow: false,
     // S-085: how its own rock and cliff paintings are laid (js/terrain.js groundLook), and its grass and flower cards (js/perf/grass.js)
     ground: { rock: [0.9, 0], cliff: [0, 2.4] },
     props: 'duskwick',   // S-084a: the shipped palms, rocks, bushes and tufts in this land's colours (js/realms/props/duskwick.js SKINS)
     air: { steam: 'duskwick_card_steam', moth: 'duskwick_card_moth', glow: 'duskwick_card_lagoonglow' },   // js/realms/air-cards.js
     cards: {
-      grass: { key: 'duskwick_card_palmfrond', cells: ['beachgrass', 'sprout', 'frond', 'beachgrass'], h: [[0.22, 0.34], [0.26, 0.42], [0.15, 0.22], [0.34, 0.45]] },
-      flower: { key: 'duskwick_card_palmfrond', cells: ['coralflower', 'coralflower', 'coralflower', 'coralflower'], h: [[0.2, 0.28], [0.22, 0.3], [0.24, 0.34], [0.2, 0.3]] },
+      grass: { key: 'duskwick_card_palmfrond', rim: 1.4, cells: ['beachgrass', 'sprout', 'frond', 'beachgrass'], h: [[0.22, 0.34], [0.26, 0.42], [0.15, 0.22], [0.34, 0.45]] },
+      flower: { key: 'duskwick_card_palmfrond', rim: 1.4, cells: ['coralflower', 'coralflower', 'coralflower', 'coralflower'], h: [[0.2, 0.28], [0.22, 0.3], [0.24, 0.34], [0.2, 0.3]] },
     },
     grade: null,
     music: 'duskwick',

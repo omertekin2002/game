@@ -8,7 +8,7 @@
 // and the boss room as a spiral.
 import { SEED_ORDER, SEEDS, BOSSES, HANDOVER } from '../data.js';
 import { hud as TH } from '../tune.js';
-import { drawIcon, iconImg, iconReady, iconUrl, sheetReady } from './icons.js';
+import { drawIcon, iconAgain, iconImg, iconReady, iconUrl, sheetReady } from './icons.js';
 import { hudObjective, questMarker } from '../quests.js';
 import { labelChart } from '../cloudbell/chart.js';
 import { gardenGoal } from '../cloudbell/gardens.js';
@@ -371,7 +371,7 @@ export class MapCard {
     iconImg('icon_chest');
     this.fit();
     const key = landMapKey(ctx.W);
-    if (!iconImg(key)) iconReady(key).then((im) => { if (im && this.ctx === ctx) this.draw(); });
+    if (!iconAgain(key)) iconReady(key).then((im) => { if (im && this.ctx === ctx) this.draw(); });
     sheetReady('icons_hud').then(() => { if (this.ctx === ctx) this.draw(); });   // the benches' marker
   }
   /** the canvas at its size on screen, drawn (again whenever its tab shows it) */

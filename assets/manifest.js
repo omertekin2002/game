@@ -115,7 +115,7 @@ window.ASSET_MANIFEST = {
     nook_window: { src: 'assets/sprites/nook_window.webp', deferred: true },               // S-056b: the Woods path through the Nook's knot-hole windows (a round card)
     nook_window_night: { src: 'assets/sprites/nook_window_night.webp', deferred: true },   // ... by night
     // S-085 Duskwick's cards: its grass and flowers (js/perf/grass.js, by the palette's `cards`), the glow on the lagoon at night, the moths of its
-    // evenings, the steam of the hot pools and the Chimneys (js/realms/duskwick-air.js), a string of moth lanterns, one branch of the Old Fan (S-084b)
+    // evenings, the steam of the hot pools and the Chimneys (js/realms/air-cards.js), a string of moth lanterns, one branch of the Old Fan (S-084b)
     duskwick_card_palmfrond: { src: 'assets/realms/duskwick/duskwick_card_palmfrond.webp', atlas: 'assets/realms/duskwick/duskwick_card_palmfrond.json', realm: 'duskwick' },   // cells: sprout, frond, beachgrass, coralflower (bottom-aligned)
     duskwick_card_lagoonglow: { src: 'assets/realms/duskwick/duskwick_card_lagoonglow.webp', realm: 'duskwick' },
     duskwick_card_moth: { src: 'assets/realms/duskwick/duskwick_card_moth.webp', frames: 4, fps: 8, realm: 'duskwick' },

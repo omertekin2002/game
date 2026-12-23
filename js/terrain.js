@@ -339,8 +339,8 @@ function terrainMaterial(W) {
   uniforms.tLayers = { value: layers.update(SLOT_UNI.map((u) => uniforms[u].value)) };
   m.userData.layers = layers;
   const pz = W.plaza || { x: 0, z: 0, r: 11 };
-  // x, z, radius, cobble on (only once the cobble art is resident: a flat colour disc would read as a hole)
-  uniforms.uPlaza = { value: new THREE.Vector4(pz.x, pz.z, pz.r, hasArt('cobble') ? 1 : 0) };
+  // x, z, radius, cobble on (only in a world with a plaza, and once the cobble art is resident: a flat colour disc would read as a hole)
+  uniforms.uPlaza = { value: new THREE.Vector4(pz.x, pz.z, pz.r, W.plaza && hasArt('cobble') ? 1 : 0) };
   uniforms.uDetail = { value: new THREE.Vector4(TA.detailNear, TA.detailFar, TA.detailAmt, TA.plazaEdge) };
   // cliffs: normal y full / start, vertical period (m), horizontal stretch; snow on them from / full at these heights (m)
   uniforms.uCliff = { value: new THREE.Vector4(TA.cliffNy[1], TA.cliffNy[0], TA.cliffPeriod, TA.cliffStretch) };
@@ -360,6 +360,7 @@ function terrainMaterial(W) {
   m.userData.uniforms = uniforms;
   m.userData.layerKeys = keys;
   m.userData.palette = P;
+  m.userData.paved = !!W.plaza;
   const ramp = rampGLSL(m.gradientMap);
   // the shader's uniforms: every one but the slot bookkeeping (tGrass … tRock: sampled through tLayers)
   const bound = Object.fromEntries(Object.entries(uniforms).filter(([k]) => !SLOT_UNI.includes(k)));
@@ -612,7 +613,7 @@ export function watchTerrainTextures(mat) {
     // a palette's own key arriving (S-027) touches the slots it fills
     if (keys) for (const k in keys) if (keys[k] === base && !touch.includes(k)) touch.push(k);
     for (const k of touch) if (UNI[k] && u[UNI[k]]) u[UNI[k]].value = layerTex(k, keys);
-    if (base === 'cobble') u.uPlaza.value.w = 1;
+    if (base === 'cobble' && mat.userData.paved) u.uPlaza.value.w = 1;
     if (u.uTint) {   // (its own art arrived, or home's changed)
       tintsNow(mat.userData.palette, keys).forEach((c, i) => u.uTint.value[i].set(...c));
       const look = groundLook(mat.userData.palette, keys);

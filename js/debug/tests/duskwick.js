@@ -11,7 +11,8 @@
 //   in shared files  its colours in the near grass, on the map, in the far sea at dusk and on single props, home's again back home; a view's own eye height
 //   its paintings    S-085: the ground's eight tiles, at both qualities; the grass and flowers; the steam, moths and glow
 //   its sound        S-085: the theme without its marimba while the Tower is dark, a bed for the town and one for the shores, home's again back home
-//   its cards        S-085: the loading card, the painted map lying on the land under the markers (each with its stand-in under ?noassets)
+//   its cards        S-085: the loading card, the painted map lying on the land under the markers (each with its stand-in under ?noassets); while the
+//                     card's painting is on its way home's backdrop, and a map that did not come once is asked for again
 //   what grows there S-084a: the palms, coral, stones and tufts drawn in the land's colours (the painted tufts, or their stand-ins), nothing
 //                     compiled at first sight; what stops Pip, what he hops on to, what the sword cuts; into every hot pool by its way in
 //   the Tower        S-084b: its door's knock and line, the outer stair with the stick to the window ledge and down again in both cameras, its ropes, no camera
@@ -29,7 +30,7 @@ import { RIM } from '../../realms/props/duskwick.js';
 import { propModel } from '../../props.js';
 import { DRAWN_KEYS } from '../../realms/air-cards.js';
 import { layersState } from '../../terrain.js';
-import { iconReady } from '../../hud/icons.js';
+import { iconImg, iconReady } from '../../hud/icons.js';
 import { landMapKey } from '../../hud/nav.js';
 import { mapColours } from '../../layer-tint.js';
 import { progress } from '../../data.js';
@@ -99,6 +100,7 @@ export default function register(suite) {
       const mat = game.terrain.material, u = mat.userData.uniforms, keys = mat.userData.layerKeys;
       t.eq(keys.grass + ' ' + keys.cliff, 'duskwick_palmgrass duskwick_cliff', 'the terrain asks for Duskwick\'s layers');
       t.ok(u.uCliffSnow.value.x > 1000, 'no snow on its cliffs');
+      t.eq(u.uPlaza.value.w, 0, 'and none of home\'s cobbles: it has no plaza');
       const names = game.scenery.root.children.map((c) => c.name).filter((n) => /^(decks|pools|vaultGate)/.test(n)).sort();
       t.eq(names.join(' '), 'decks-east decks-north decks-square decks-tower decks-vault decks-west pools-hot pools-tide vaultGate', 'the town\'s planks and the two stairs in six meshes, the pools, the gate');
       const A = t.G.audio;
@@ -336,6 +338,8 @@ export default function register(suite) {
             game.settings.set('quality', 'high');
             for (let i = 0; i < 200 && !(layersState(u).size === 1024 && KEYS.every((k) => !Assets.textures[k].userData.lo)); i++) await t.wait(25);
             t.eq(layersState(u).size, 1024, 'and the full ones again');
+            for (let i = 0; i < 200 && Assets.textures.cobble_hd && Assets.textures.cobble_hd.userData.lo; i++) await t.wait(25);
+            t.eq(u.uPlaza.value.w, 0, 'home\'s cobbles came anew too, and are not laid here');
           }
         } else {
           t.ok(u.tCliff.value === Assets.tex('cliff', 'rock') && !ones(u), 'no art: home\'s tiles, tinted to its colours', u.uTint.value.map((c) => c.toArray().map((v) => +v.toFixed(2))));
@@ -347,6 +351,7 @@ export default function register(suite) {
           const own = !!M.billboards.duskwick_card_palmfrond, want = own ? 'duskwick_card_palmfrond duskwick_card_palmfrond' : 'grass_cards flower_cards';
           t.eq(grass.sets.map((s) => s.look.key).join(' '), want, 'its own grass and flowers');
           t.ok(grass.sets.every((s) => s.mesh.material.map === Assets.billboards[s.look.key]) && grass.sets[0].n > 200, 'and they grow here', grass.info());
+          t.eq(grass.sets.map((s) => s.mesh.material.userData.uRim.value).join(' '), own ? '1.4 1.4' : '0.72 0.72', 'their ink outlines lightened at the cut edge, home\'s pale rims darkened');
           if (own) t.ok(grass.sets[1].rects.every((r) => r && r.aspect > 0.8 && r.aspect < 1.6), 'each card fits its plant', grass.sets[1].rects);
         } else t.ok(grass && grass.blades && grass.blades.mesh.count > 0, 'no cards at all: blades');
         // what hangs in the air
@@ -360,7 +365,7 @@ export default function register(suite) {
         game.settings.set('quality', was);
         if (game.realms.id !== 'home') await t.D.realm('home');
         t.frames(20, { draw: true });
-        if (grass && grass.cards) t.eq(grass.sets.map((s) => (s.mesh.material.map === Assets.billboards[s.look.key] ? s.look.key : '?')).join(' '), 'grass_cards flower_cards', 'home grows its own again');
+        if (grass && grass.cards) t.eq(grass.sets.map((s) => (s.mesh.material.map === Assets.billboards[s.look.key] ? s.look.key + ' ' + s.mesh.material.userData.uRim.value : '?')).join(' '), 'grass_cards 0.72 flower_cards 0.72', 'home grows its own again');
         t.eq(KEYS.filter((k) => Assets.textures[k]).join(' '), '', 'and none of Duskwick\'s art stays loaded');
       }
     }],
@@ -439,6 +444,22 @@ export default function register(suite) {
       const bg = document.querySelector('#realmcard .lbg').style.backgroundImage, own = M.load_duskwick, back = M.loading_bg;
       t.ok(own ? /load_duskwick(_lo)?\.webp/.test(bg) : back ? /loading_bg/.test(bg) : bg === '', 'the loading card', bg);
       ui.hideRealmCard();
+      if (own && back) {
+        const C = ui.realmCardEl, u = ui.cardUrl(ID), files = [own.src, own.lo];
+        const now = () => { const b = C.querySelector('.lback'); return `${C.classList.contains('art') ? 'its own' : 'late'} ${/loading_bg/.test(b.style.backgroundImage) && getComputedStyle(b).opacity === '1' ? 'over home\'s' : ''}`; };
+        const show = () => { ui.showRealmCard('Duskwick', ID); return now(); };
+        try {
+          await ui.cardArt(ID);
+          t.eq(show(), 'its own ', 'its painting is here: shown at once');
+          ui.cards.delete(u); ui.cardIn.delete(u);
+          t.eq(show(), 'late over home\'s', 'on its way (a first visit): home\'s backdrop, no blank page');
+          await ui.cardArt(ID);
+          t.eq(now(), 'its own over home\'s', 'and over it the painting, once it is whole');
+          own.src = own.lo = 'data:image/webp;base64,AAAA';
+          show();
+          t.eq(`${await ui.cardArt(ID)} ${now()}`, 'null late over home\'s', 'a file that does not come: home\'s backdrop stays');
+        } finally { [own.src, own.lo] = files; ui.hideRealmCard(); }
+      }
       const key = landMapKey(W);
       t.eq(key, 'map_duskwick', 'the map\'s key');
       await iconReady(key);
@@ -455,6 +476,18 @@ export default function register(suite) {
         const x0 = c.x.getImageData(Math.round((c.cw / 2 + 30 * c.sc) * c.d), Math.round((c.cw / 2 + 89 * c.sc) * c.d), 1, 1).data;
         t.ok(x0[0] > 235 && x0[1] > 225, 'Pip\'s arrow stands on the east boardwalk', [...x0]);
         t.ok(ui.minimap.mapImg === W.mapCanvas, 'the minimap keeps the map made from the ground');
+        if (M.map_duskwick) {   // its file failed (offline, before the bundle was cached)
+          const fail = () => { iconImg(key).dispatchEvent(new Event('error')); return iconImg(key); };
+          ui.closeMenu(true);
+          t.eq(fail(), null, 'a painted map that did not come');
+          ui.setMap(W.mapCanvas, W);
+          t.ok(!!(await iconReady(key)), 'is asked for again on the next visit');
+          fail();
+          ui.openMap(game.player.pos, game.view.yaw, game.S);
+          t.ok(!!(await iconReady(key)), 'and as the card is opened');
+          await t.wait(30);
+          t.ok(!!c.art, 'which then shows it');
+        }
       } finally { ui.closeMenu(true); }
     }],
 

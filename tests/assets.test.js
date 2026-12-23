@@ -191,6 +191,16 @@ describe('S-085 Duskwick', () => {
     expect(mine.length).toBe(26);
     expect(bytes).toBeLessThanOrEqual(2100 * 1000);
   });
+  test('the palette\'s tint is the mean colour of each tile: the near grass, the minimap and the ground without its paintings follow it', async () => {
+    const lin = (v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }, srgb = (c) => 255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+    const slots = ['grass', 'forest', 'meadow', 'sand', 'snow', 'dirt', 'rock', 'cliff'];
+    for (const [i, k] of GROUND.entries()) for (const f of ['src', 'lo']) {
+      const T = await px(M.textures[`duskwick_${k}_hd`][f]), s = [0, 0, 0], n = T.w * T.h;
+      for (let q = 0; q < T.data.length; q += 4) for (let c = 0; c < 3; c++) s[c] += lin(T.data[q + c]) / n;
+      const h = parseInt(PALETTES.duskwick.tint[slots[i]].slice(1), 16), off = s.map((v, c) => Math.abs(srgb(v) - ((h >> (16 - 8 * c)) & 255)));
+      expect([k, f, Math.max(...off) < 3]).toEqual([k, f, true]);
+    }
+  });
   test('every ground tile goes on over its edges, and none has a broad blotch that would show again every 7 m', async () => {
     for (const k of GROUND) for (const f of ['src', 'lo']) {
       const e = M.textures[`duskwick_${k}_hd`], T = await px(e[f]), n = T.w, L = new Float32Array(n * n);
@@ -216,6 +226,19 @@ describe('S-085 Duskwick', () => {
       for (let i = 0; i < T.data.length; i += 4) { const a = T.data[i + 3]; if (a > 128) solid++; if (a > 20 && T.data[i] > 247 && T.data[i + 1] > 247 && T.data[i + 2] > 247) white++; }
       expect([k, solid > T.w * T.h * 0.004]).toEqual([k, true]);
       if (!/steam|glow/.test(k)) expect([k, white / solid < 0.01]).toEqual([k, true]);
+    }
+    // seen small, an edge keeps its paint's colour: what the first three mip levels average into it from the clear pixels round it is paint
+    // too, not black (which inked a dotted black edge round every plant). Each edge texel's colour against the mean of the paint alone in it
+    for (const k of ['card_palmfrond', 'card_moth', 'card_lantern_string', 'fan_card', 'card_steam', 'card_lagoonglow']) {
+      const T = await px(M.billboards['duskwick_' + k].src), light = (q, i) => 0.3 * q[i] + 0.59 * q[i + 1] + 0.11 * q[i + 2];
+      const half = (q, w, h) => { const o = new Float64Array(w * h); for (let y = 0; y < h / 2; y++) for (let x = 0; x < w / 2; x++) for (let c = 0; c < 4; c++) { const i = (2 * y * w + 2 * x) * 4 + c; o[((y * w) / 2 + x) * 4 + c] = (q[i] + q[i + 4] + q[i + w * 4] + q[i + w * 4 + 4]) / 4; } return o; };
+      let gpu = Float64Array.from(T.data), paint = gpu.map((v, i) => (i % 4 === 3 ? v : (v * gpu[i | 3]) / 255));
+      for (let l = 1, w = T.w, h = T.h; l <= 3; l++, w /= 2, h /= 2) {
+        gpu = half(gpu, w, h); paint = half(paint, w, h);
+        let got = 0, want = 0;
+        for (let i = 0; i < gpu.length; i += 4) if (gpu[i + 3] > 40 && gpu[i + 3] < 215) { got += light(gpu, i); want += (light(paint, i) * 255) / gpu[i + 3]; }
+        expect([k, l, want > 0 && got / want > 0.94]).toEqual([k, l, true]);
+      }
     }
     // the moth's body keeps still while its wings beat: the middle of its darkest dots, its eyes, in each frame
     const T = await px(M.billboards.duskwick_card_moth.src), eyes = [0, 1, 2, 3].map((f) => {

@@ -28,6 +28,8 @@ export function iconImg(key) {
   }
   return im && im.complete && im.naturalWidth > 0 ? im : null;
 }
+/** iconImg, asked for once more when it had failed: for a picture of a land's bundle, on every visit */
+export function iconAgain(key) { if (cache.get(key) === null) cache.delete(key); return iconImg(key); }
 /** 'ok' (loaded) | 'loading' | 'none' (absent or failed) */
 export function iconState(key) { iconImg(key); const im = cache.get(key); return !im ? 'none' : im.complete && im.naturalWidth > 0 ? 'ok' : 'loading'; }
 /** wait until an icon's image can be drawn, or has failed → iconImg(key) */

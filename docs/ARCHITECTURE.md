@@ -660,7 +660,8 @@ Promise of `{ ok: true, …realms.last }` once the fade in is done, or `{ ok: fa
 `fade` (a transition), `beat` (a `game.later` beat pending, Pip frozen or holding an item up), `dizzy`, `airborne`.
 The steps (`systems.md#realm-swap`):
 1. Input lock (`player.frozen`), fade out 0.35 s.
-2. The loading card (`ui.showRealmCard(name, id)`: `load_<id>` art when it exists), one painted frame.
+2. The loading card (`ui.showRealmCard(name, id)`: `load_<id>` art when it exists; `enter()` asks for its file as the fade begins, `ui.cardArt(id)`, and
+   until it has decoded, or when it does not come, `loading_bg` shows in its place), one painted frame.
 3. Save (`S.realm = { id, spawn }` of the realm left, Pip's spot there; `realmSave`, §12).
 4. Teardown: `resetEntities`; the view disposed, or kept as the resident parent (9a.3). Then `keepAssets(id, prev)`
    (S-029): every loaded realm's assets except `id`'s and, when one is the other's parent, `prev`'s are freed
@@ -757,12 +758,12 @@ music and ambience are its own `tracks` and `beds` (9a.2), so a new land changes
   manifest texture key, and `terrain.js` uses home's texture for that slot while the realm's art is missing (the
   sandbox's slot 0 `sandbox_lilac`). `tint` (S-083, optional: `{ grass … rock, cliff }`) is the average colour each slot should have
   while its own art is missing: home's texture is multiplied to it (`js/layer-tint.js`; a program of its own, so home's is unchanged),
-  the grass cards follow it and the map takes it. `cliffSnow: false`: no snow on high cliffs. `seaDusk` (0-1): how much of its own
+  the grass cards follow it and the map takes it. Once the land has paintings it is their mean colours (S-085, `tests/assets.test.js`). `cliffSnow: false`: no snow on high cliffs. `seaDusk` (0-1): how much of its own
   colour the far sea keeps under a low sun. `capFade` (S-084b, optional): over which distances (m) the landmarks' fog caps are let go, when not
   `TUNE.atmo.capFade`'s 262-292. S-085, all optional: `ground: { rock: [uv scale, softening], cliff: [how much of home's drawn stone
   face covers the painting, luminance gain] }` lays a land's own rock and cliff paintings (home's numbers suit home's art and stand
-  in with it: `groundLook`); `cards: { grass, flower }`, each `{ key, cells: [4], h: [4 ranges] }`, names the atlas the near grass takes
-  its cards from (`NearGrass.setCards`); `air: { steam, moth, glow }` the cards of `W.air`. `props` (S-084a, optional) names the land set of `js/props.js`
+  in with it: `groundLook`); `cards: { grass, flower }`, each `{ key, cells: [4], h: [4 ranges], rim }`, names the atlas the near grass takes
+  its cards from (`NearGrass.setCards`; `rim`: what a card's colour is multiplied by at its cut edge, over 1 for paintings with an ink outline); `air: { steam, moth, glow }` the cards of `W.air`. `props` (S-084a, optional) names the land set of `js/props.js`
   `LANDS` whose colours the shipped props wear there (9a.8). Colours are `'#rrggbb'` strings or numbers (`hexOf`). Home's palette is the
   shipped values themselves (the same objects), so home renders exactly as before.
 - **Regions**: a recipe's static `REGIONS` (rows like `data.js` `REGIONS`: `id`, `name`, `sub`, `music`, `ambient`,
@@ -806,7 +807,7 @@ that dress the land read the same coordinates.
   `W.highDecks` and only feet at its height know it (§9 `groundFor`); the ground under it must be walkable, and it is in no grid, so a test walks it
   (`tests/realm-duskwick.test.js`). `steps: true` draws treads, `rope: -0.05` hangs the ropes outside the planks of a narrow stair, `legs: false` leaves out the stilts.
   The third-person camera stays over the flight Pip has just come down (`RigTP.gatherFlights`), and under the planks over his head.
-- **Its look and sound** (S-085): bundle `duskwick` (1.76 MB): eight ground tiles, six cards, the loading card, the map. Its slots are
+- **Its look and sound** (S-085): bundle `duskwick` (1.81 MB): eight ground tiles, six cards, the loading card, the map. Its slots are
   `.webp`, so its splat array is the RGBA8 one (§14.3: 28 MB on the GPU, 37 with mips; a quarter of that on phones). `W.air`: steam over the
   hot pools and off the Chimneys, moths over the planks (`TOWN.moths`) and rings of light on the lagoon (`LAGOON.glows`) by night.
   `duskwick_fan_card` hangs on the Old Fan (S-084b); `duskwick_card_lantern_string` is not drawn: all seven of its lanterns burn. `landCard(key)` gives either, painted or drawn.
@@ -2508,7 +2509,7 @@ every way a ride can end, through a house door (S-054) and back out to the one r
 quitting before a tier's beats, Motion comfort, the tray's pixels in first person, the board and the draw calls.
 
 The `duskwick` suite (S-083, `js/debug/tests/duskwick.js`; its own CI entry) walks the land with the stick: the arrival with its card, fog
-and tinted ground, P1, P2 and P3 to their ends with each region's card and no other, every deck of the town, its rails and open ends against a walk, a roll and
+and its own ground, P1, P2 and P3 to their ends with each region's card and no other, every deck of the town, its rails and open ends against a walk, a roll and
 hops, the lagoon's rim all round under the boardwalks in both cameras, the ramps, the Tube, the Cupboard, the Vault Stair shut and open, and a second visit's memory;
 and what the land asks of shared files (the grass's tint, the map's colours, the sea at dusk, a prop's `tint`, a view's `y`: `G.debug.perf.views` gives each row's `eye`). Its
 ground, prints and numbers are `tests/realm-duskwick.test.js`. S-085's tests look at its paintings at both qualities (and home's coming

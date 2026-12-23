@@ -112,6 +112,7 @@ export class RealmManager {
     }
     const g = this.game;
     this.busy = true;
+    if (g.ui.cardArt) g.ui.cardArt(id);   // (its loading card's painting: under way before the rest of its files ask for the line)
     g.player.frozen = true;          // 1: input lock (the fade also stops gameplay input: game.playing)
     g.player.vel.set(0, 0);
     return new Promise((resolve) => {

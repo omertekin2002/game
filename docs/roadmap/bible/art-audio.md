@@ -2387,3 +2387,6 @@ file without touching anything else.
     tracks, beds) and the game itself drops the track to layer 0 and the bed to its `dim` rates until `lit` holds.
 43. **Duskwick's cards already in the air** (2026-12-23, S-085): steam over the six hot pools and off the three Chimneys, twelve moths over Wickhaven's planks and
     eighteen rings of light on the lagoon, moths and rings by night only. S-084a and S-084b need not place steam again.
+44. **Cut-outs keep paint under their clear pixels** (2026-12-23, S-085): a cut-out scaled as RGBA by Pillow comes out black where it is clear, and seen small
+    every plant of the palm-frond atlas had a dotted black edge. A card is scaled channel by channel, and the paint is carried on under its clear pixels
+    (`docs/art/prompts.md`, the land cards command; `tests/assets.test.js` checks the mip levels). Its painted ink outline is lightened by 1.4 at the cut edge.

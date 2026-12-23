@@ -21,10 +21,12 @@ const GRASS_CELLS = ['short', 'airy', 'clover', 'seed_heads'], FLOWER_CELLS = ['
 const H = { short: [0.22, 0.32], airy: [0.30, 0.45], clover: [0.16, 0.24], seed_heads: [0.34, 0.45], flower: [0.28, 0.42] };
 /** the two card sets of home. S-085: a palette may name its own (`cards`: { grass, flower }, each { key: an atlas in `billboards`, cells:
  *  four names of its cells, h: a height range (m) per cell }): what stands where home has short blades, airy ones, low patches and
- *  seed heads, and its flowers; missing art keeps home's */
+ *  seed heads, and its flowers; missing art keeps home's. rim: what a card's colour is
+ *  multiplied by at its cut edge: home's rims are painted paler than the blade and are darkened; a painted ink outline is lightened
+ *  (over 1), or it breaks into dark dots where it is thinner than a pixel */
 const HOME_CARDS = {
-  grass: { key: 'grass_cards', cells: GRASS_CELLS, h: GRASS_CELLS.map((c) => H[c]) },
-  flower: { key: 'flower_cards', cells: FLOWER_CELLS, h: FLOWER_CELLS.map(() => H.flower) },
+  grass: { key: 'grass_cards', cells: GRASS_CELLS, h: GRASS_CELLS.map((c) => H[c]), rim: 0.72 },
+  flower: { key: 'flower_cards', cells: FLOWER_CELLS, h: FLOWER_CELLS.map(() => H.flower), rim: 0.72 },
 };
 const cardsOf = (P, kind) => { const c = P && P.cards && P.cards[kind]; return c && Assets.billboards[c.key] && Assets.atlas[c.key] && Assets.atlas[c.key].cells ? c : HOME_CARDS[kind]; };
 // hand-tuned tints per splat layer: the fallback when the ground textures cannot be read (see groundTints)
@@ -156,9 +158,9 @@ function cardGeometry(cap) {
 function cardMaterial(tex, rects) {
   const m = new THREE.MeshToonMaterial({ color: 0xffffff, map: tex, vertexColors: true, gradientMap: gradientTex('terrain'), side: THREE.DoubleSide, alphaTest: T.alphaTest });
   const uRects = { value: rects.map((r) => (r ? new THREE.Vector4(r.u0, r.vBot, r.u1, r.vTop) : new THREE.Vector4())) };
-  const uFade = { value: new THREE.Vector2(...T.fade) }, uSwayG = { value: T.sway };
+  const uFade = { value: new THREE.Vector2(...T.fade) }, uSwayG = { value: T.sway }, uRim = { value: HOME_CARDS.grass.rim };
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uTime: U.uTime, uPip: U.uPip, uRects, uFade, uSwayG, uNearFadeF: U.uNearFadeF });
+    Object.assign(sh.uniforms, { uTime: U.uTime, uPip: U.uPip, uRects, uFade, uSwayG, uRim, uNearFadeF: U.uNearFadeF });
     sh.vertexShader = `
       uniform float uTime; uniform vec3 uPip; uniform vec4 uRects[4]; uniform vec2 uFade; uniform float uSwayG;
       attribute vec4 iPos; attribute vec3 iCard; attribute vec3 iTint;
@@ -182,24 +184,24 @@ function cardMaterial(tex, rects) {
       .replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb *= iTint;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\n vViewDepth = -mvPosition.z;');
     // the atlas paints a paler rim around each blade (alpha 0.5–0.8 texels are lighter than the interior): darkened toward
-    // the interior colour so a card's edge never reads as a light fringe
+    // the interior colour so a card's edge never reads as a light fringe (uRim: the look's own share, setCards)
     sh.fragmentShader = `
-      uniform vec2 uNearFadeF; varying float vViewDepth;
+      uniform vec2 uNearFadeF; uniform float uRim; varying float vViewDepth;
       // the 4×4 Bayer matrix {0,8,2,10, 12,4,14,6, 3,11,1,9, 15,7,13,5}[x + 4y] by bit interleave (no local array: an
       // indexed array lands in scratch memory on some GPUs)
       float bayer4g(vec2 p) { ivec2 i = ivec2(mod(p, 4.0)); int a = i.x ^ i.y;
         return float(((a & 1) << 3) | ((i.y & 1) << 2) | (a & 2) | ((i.y >> 1) & 1)) * 0.0625 + 0.03125; }
     ` + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         if (vViewDepth < uNearFadeF.y && smoothstep(uNearFadeF.x, uNearFadeF.y, vViewDepth) <= bayer4g(gl_FragCoord.xy)) discard;`)
-      .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(0.45, 0.95, sampledDiffuseColor.a));');
+      .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= mix(uRim, 1.0, smoothstep(0.45, 0.95, sampledDiffuseColor.a));');
     // the terrain ramp in ALU (the same values as gradientTex('terrain'), no texture fetch per light)
     patchToonRamp(sh, 'terrain');
     // at night the lamps and Pip's light: a card outside a light's range skips it (it adds exactly 0 there)
     patchPointLightSkip(sh);
     patchDaylight(sh);
   };
-  m.customProgramCacheKey = () => 'grassCards2';
-  m.userData.uRects = uRects;
+  m.customProgramCacheKey = () => 'grassCards3';
+  m.userData.uRects = uRects; m.userData.uRim = uRim;
   return m;
 }
 
@@ -252,6 +254,7 @@ export class NearGrass {
       if (!M.has(c)) M.set(c, cellRects(Assets.billboards[c.key], Assets.atlas[c.key], c.cells));
       s.look = c; s.rects = M.get(c);
       s.mesh.material.map = Assets.billboards[c.key];
+      s.mesh.material.userData.uRim.value = c.rim ?? 1;
       s.mesh.material.userData.uRects.value.forEach((v, i) => { const r = s.rects[i]; if (r) v.set(r.u0, r.vBot, r.u1, r.vTop); else v.set(0, 0, 0, 0); });
     }
   }

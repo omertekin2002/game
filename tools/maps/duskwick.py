@@ -279,7 +279,7 @@ lay(INK, lambda d: [deck(d, q, 1.5) for q in walk])                             
 lay("#c9935c", lambda d: [deck(d, q, 0.6) for q in walk])
 sheet = Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).convert("RGBA")
 AT = {q["id"]: ((q["a"][0] + q["b"][0]) / 2, (q["a"][1] + q["b"][1]) / 2) for q in geo["decks"]}
-for i, id in enumerate(sorted(HOUSES, key=lambda k: AT[k][1])):
+for i, id in enumerate(sorted(HOUSES, key=lambda k: (AT[k][1], k))):
     put(houses[2 if id == "longHouse" else (0, 3, 1)[i % 3]], *AT[id], 1.0 if id == "longHouse" else 0.72, 0.5)
 sheet.convert("RGB").resize((N // 2, N // 2), Image.LANCZOS).save(OUT)
 print(OUT)
