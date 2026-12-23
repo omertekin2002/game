@@ -15,7 +15,7 @@
 //    tile, wallMount, where js/props-interior.js hangs its bracket), W.dungeon the compiled object, W.palette the
 //    interior light profile (dungeonPalette).
 import { RealmWorld, RECIPES, REGISTRY } from '../world-realm.js';
-import { compile, WALL, VOID, SOLID, TILE, WALL_H, STEP, PIT_DEPTH, CELL_PIT, CELL_DEEP } from '../dungeon-compile.js';
+import { compile, WALL, VOID, SOLID, FLOOR, GAP, TILE, WALL_H, STEP, PIT_DEPTH, CELL_PIT, CELL_DEEP, CELL_BRIDGE } from '../dungeon-compile.js';
 import { DUNGEON_IDS } from '../../content/registry.js';
 import { HOME_LAYERS, PALETTES, hexOf } from '../palettes.js';
 import SANDBOX_DUNGEON from '../dungeons/sandbox_dungeon.js';
@@ -29,6 +29,7 @@ export const DUNGEON_DATA = { sandbox_dungeon: SANDBOX_DUNGEON, sandbox_dark: SA
 //   hemi: a room has no sky: its hemisphere is warm light from above over the stone's bounce, `full` at ambient 1 (the
 //   ambient scales it; noon outdoors is 1.45 plus a 2.6 sun, so a lit room at 0.55 reads a little under the open air)
 export const INTERIOR = { far: 120, fog: [6, 60], dark: { ambient: 0.22, fog: [2, 14] }, ambient: 0.55, blend: 0.6, hemi: { sky: 0xfff1de, full: 3 } };
+// (a dungeon whose own stone is dark may ask for more in its dark rooms: `light.dark`, S-060; never less, dungeons.md R6)
 /** S-059: how far over the lower floor (m) Pip's feet must be to be on a 2-digit ledge */
 const HOP_ON = 0.12;
 /** S-059: how far under a pit's rim (m) his feet may be as he reaches it, and still land */
@@ -45,7 +46,7 @@ export function dungeonPalette(data) {
     id: data.id, interior: true, far: INTERIOR.far, skyHidden: true, sun: L.sun === true,
     ambient: L.ambient ?? INTERIOR.ambient, tod: L.tod ?? 0.5,
     fog: { all: [INTERIOR.fog[0], INTERIOR.fog[1], tint, 1] },
-    dark: { ambient: INTERIOR.dark.ambient, fog: [INTERIOR.dark.fog[0], INTERIOR.dark.fog[1], tint, 1] },
+    dark: { ambient: Math.max(INTERIOR.dark.ambient, L.dark ?? 0), fog: [INTERIOR.dark.fog[0], INTERIOR.dark.fog[1], tint, 1] },
     colours: { stone: hexOf(C.stone), trim: hexOf(C.trim), accent: hexOf(C.accent), dark: tint },
     // (light.fill, fillK: a colour mixed into both ends, S-059: a dungeon of dark stone or root whose walls would be black)
     hemi: { sky: INTERIOR.hemi.sky, ground: hexOf(C.stone), full: INTERIOR.hemi.full, ...(L.fill ? { fill: hexOf(L.fill), fillK: L.fillK ?? 0.25 } : {}) },
@@ -121,16 +122,20 @@ export class DungeonWorld extends RealmWorld {
     return L > 0 && this.hAt(x, z) > feetY + 1e-4 && !(L === 2 && feetY > this.dungeon.cells.H[k] + HOP_ON);
   }
 
-  /** H from the cells: each vertex the highest floor among the (up to 4) cells around it, a wall cell counting as the
-   *  floor at its foot (its top − WALL_H) and the void as −4 */
   terrain() {
+    this.ledgeCells = new Uint8Array(this.size * this.size);
+    this.heights(0, 0, this.size, this.size);
+  }
+  /** H from the cells, for the vertices (i0, j0) to (i1, j1): each the highest floor among the (up to 4) cells around it, a wall
+   *  cell counting as the floor at its foot (its top − WALL_H) and the void as −4; then the ledge cells among them */
+  heights(i0, j0, i1, j1) {
     const { n, size, H } = this, C = this.dungeon.cells, T = this.dungeon.tiles;
     const floorOf = (k) => {
       const t = C.tile[k];
       if (t < 0 || T.cls[t] === VOID) return -4;
       return T.cls[t] === WALL ? C.H[k] - WALL_H : C.H[k];
     };
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       let h = -Infinity;
       for (let dj = -1; dj <= 0; dj++) for (let di = -1; di <= 0; di++) {
         const ci = i + di, cj = j + dj;
@@ -140,13 +145,34 @@ export class DungeonWorld extends RealmWorld {
       H[j * n + i] = Number.isFinite(h) ? h : -4;
     }
     // the ledge cells: walkable cells whose corners rise more than one digit (a walk-up step) above their own floor
-    this.ledgeCells = new Uint8Array(size * size);
-    for (let cj = 0; cj < size; cj++) for (let ci = 0; ci < size; ci++) {
+    for (let cj = Math.max(0, j0 - 1); cj < Math.min(size, j1 + 1); cj++) for (let ci = Math.max(0, i0 - 1); ci < Math.min(size, i1 + 1); ci++) {
       const k = cj * size + ci;
+      this.ledgeCells[k] = 0;
       if (C.walk[k] !== 1) continue;
       const top = Math.max(H[cj * n + ci], H[cj * n + ci + 1], H[(cj + 1) * n + ci], H[(cj + 1) * n + ci + 1]);
       if (top - C.H[k] > STEP + 0.05) this.ledgeCells[k] = top - C.H[k] > 2 * STEP + 0.05 ? 1 : 2;
     }
+  }
+  /** S-060: hidden bridge entity e up (floor at its deck: walked on, no hazard) or down (a pit), everywhere the game asks: the
+   *  tiles, the cells, the heights and slopes round it, the walk and reach grids. The terrain mesh keeps its pit (js/dungeon-mod.js
+   *  draws the planks over it and puts the bridge down again as it leaves the world) */
+  setBridge(e, up) {
+    const { tiles: T, cells: C } = this.dungeon, { size } = this;
+    if ((T.cls[e.tiles[0]] === FLOOR) === up) return;
+    let i0 = size, j0 = size, i1 = 0, j1 = 0;
+    for (const t of e.tiles) {
+      const i = (t % T.w) * TILE, j = Math.floor(t / T.w) * TILE, y = up ? e.y : e.y - PIT_DEPTH;
+      T.cls[t] = up ? FLOOR : GAP; T.y[t] = y;
+      for (let dj = 0; dj < TILE; dj++) for (let di = 0; di < TILE; di++) {
+        const k = (j + dj) * size + i + di;
+        C.H[k] = y; C.kind[k] = up ? CELL_BRIDGE : CELL_PIT; C.walk[k] = up ? 1 : 0;
+        if (this.walk) this.walk[k] = C.walk[k];
+        if (this.reach) this.reach[k] = C.walk[k];
+      }
+      i0 = Math.min(i0, i); j0 = Math.min(j0, j); i1 = Math.max(i1, i + TILE); j1 = Math.max(j1, j + TILE);
+    }
+    this.heights(i0, j0, i1, j1);
+    this.computeSlope(i0 - 1, j0 - 1, i1 + 1, j1 + 1);
   }
   /** reg: each vertex takes the room of a cell around it (the first in reading order that has one), else room 0 */
   fillRegions() {

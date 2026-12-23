@@ -20,6 +20,8 @@
 //  - Wall-lanterns `l` and glowbud doors `g` (S-057): a lantern is lit for good (lit[ent]) by a switch's `lights` or by
 //    Kindle; a glowbud door opens for good (open[ent]) once the lanterns of its `lit:` list are lit (budWhen: never by
 //    them when `lanternOnly`), or by Kindle (js/dungeon-mod.js). A torch in a `lit:` condition counts as lit, as in the solver.
+//  - Hidden bridges (S-060): open[ent] once their condition has held (bridgeUp), whatever it asks: they stay. A pit-plate (`P`, kind
+//    'pitplate') answers to its boss only.
 //  - The map card in a dungeon (S-052b; dungeons.md R8): mapModel(c, half, D, chests) → what to draw, from the save.
 import { doorOpen, budWhen, pushTo, TILE, MARGIN, WALL, DOOR, FLOOR } from './realms/dungeon-compile.js';
 
@@ -80,6 +82,9 @@ export function doorWants(e, D, q, near = false) {
   return doorOpen(e.when, q);
 }
 
+/** is hidden bridge e up (S-060)? For good, once its condition has held: a plate in it need not stay down */
+export const bridgeUp = (e, D, q) => isOpen(D, e.id) || doorOpen(e.when, q);
+
 /** is small key entity e out (its condition holds and it is not taken)? */
 export function keyShown(e, D, q) {
   return !isOpen(D, e.id) && doorOpen(e.when ?? 'always', q);
@@ -90,8 +95,10 @@ export function circleBox(cx, cz, r, x, z, h) {
   const dx = Math.max(Math.abs(cx - x) - h, 0), dz = Math.max(Math.abs(cz - z) - h, 0);
   return dx * dx + dz * dz < r * r;
 }
-/** is plate entity e down? pip: { x, y, z } or null (a hold plate `P` ignores Pip); blocks: [{ x, z }] (S-053) */
+/** is plate entity e down? pip: { x, y, z } or null (a hold plate `P` ignores Pip); blocks: [{ x, z }] (S-053). A pit-plate
+ *  (S-060) is only ever pressed by its boss (js/dungeon-mod.js press) */
 export function plateDown(e, pip, blocks = []) {
+  if (e.kind === 'pitplate') return false;
   for (const b of blocks) if (Math.abs(b.x - e.x) < PLATE_HALF && Math.abs(b.z - e.z) < PLATE_HALF) return true;
   if (e.glyph !== 'p' || !pip) return false;
   return Math.abs((pip.y ?? e.y) - e.y) < PLATE_DY && circleBox(pip.x, pip.z, PIP_R, e.x, e.z, PLATE_HALF);

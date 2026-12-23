@@ -173,6 +173,13 @@ window.ASSET_MANIFEST = {
     // int_sign: { src: 'assets/models/int_sign.glb', height: 2.3 },
     // int_pedestal_root: { src: 'assets/models/int_pedestal_root.glb', height: 0.8 },
     // int_stair_warp: { src: 'assets/models/int_stair_warp.glb', height: 0.1 },
+    // S-060 the dungeons' own pieces (js/props-dungeon.js; int_heartwood's ART BRIEF: docs/roadmap/bible/dungeons.md#d1): a hidden bridge's
+    // 2 m tile along its +z and the root ends on its banks, a boss's floor grate, the heartwood knot (front +z), the root lift (back at -z)
+    // int_bridge_root: { src: 'assets/models/int_bridge_root.glb', height: 0.28 },
+    // int_bridge_stub: { src: 'assets/models/int_bridge_stub.glb', height: 0.6 },
+    // int_pitplate: { src: 'assets/models/int_pitplate.glb', height: 0.06 },
+    // int_heartwood: { src: 'assets/models/int_heartwood.glb', height: 2.2 },
+    // int_root_lift: { src: 'assets/models/int_root_lift.glb', height: 3.2 },
     // S-058 the Dimling (code-built in js/models.js enemyDef until a GLB from the ART BRIEF in docs/roadmap/steps/M05-M08.md
     // S-058 lands here; its node `wick`, with a material of its own, is what lights as it poofs, its node `tail` sways):
     // dimling: { src: 'assets/models/dimling.glb', height: 0.6 },

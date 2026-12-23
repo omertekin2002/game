@@ -635,6 +635,15 @@
     block_slide: function (t) { N({ t: t, d: 0.3, v: 0.3, a: 0.03, type: 'bandpass', f: 300, f1: 260, q: 0.8 }); T({ t: t + 0.27, f: 110, f1: 70, d: 0.09, v: 0.12 }); return 0.4; },
     switch_on: function (t) { bell(t, 784, 0.4, 0.5, null, 0.2); bell(t + 0.12, 1175, 0.6, 0.55, null, 0.25); return 0.75; },
     switch_off: function (t) { bell(t, 1175, 0.4, 0.45, null, 0.2); bell(t + 0.12, 784, 0.6, 0.45, null, 0.25); return 0.75; },
+    // S-060 (dungeons.md#rules R7): a hidden bridge growing out of a pit in a second: a deep creak of roots, four soft knocks as the
+    // planks come up one after the other, a warm note when they lie still
+    bridge_rise: function (t) {
+      N({ t: t, d: 0.95, v: 0.1, a: 0.12, type: 'lowpass', f: 240, f1: 520 });
+      T({ t: t, f: 82, f1: 147, d: 0.9, v: 0.09, type: 'sawtooth', lp: 420, vib: [9, 5], a: 0.08 });
+      for (var i = 0; i < 4; i++) { T({ t: t + 0.22 + i * 0.2, f: [196, 247, 294, 330][i], f1: [165, 208, 247, 294][i], d: 0.12, v: 0.13, type: 'triangle', a: 0.004 }); N({ t: t + 0.22 + i * 0.2, d: 0.05, v: 0.09, a: 0.002, type: 'bandpass', f: 700, q: 1.2 }); }
+      bell(t + 0.96, 659, 1.1, 0.4, null, 0.25);
+      return 1.6;
+    },
     // S-057 (art-audio.md #sfx 14.1): the Lantern raised (a short sweep up and a sparkle) and lowered (the sweep back), and
     // something kindled with it: three rising bells over a breath of light
     lanternOn: function (t) { T({ t: t, f: 660, f1: 990, d: 0.18, v: 0.1, type: 'triangle' }); SFX.sparkle(t + 0.06); return 0.6; },
@@ -716,7 +725,7 @@
     swingA: [2, 0.05], swingB: [2, 0.05], swingC: [2, 0.05], clink: [2, 0.05], squish: [3, 0.04], pop: [4, 0.03], tink: [3, 0.05],
     alert: [3, 0.08], announce: [2, 0.12], heartbeat: [1, 0.3], uiMove: [2, 0.03], uiTick: [2, 0.02], uiSlider: [2, 0.03],
     ambBird: [3, 0.2], ambCricket: [4, 0.05], ambGull: [2, 0.5], ambOwl: [1, 1], ambChime: [1, 2], ambTinkle: [2, 0.4], rumble: [3, 0.1], whistle: [3, 0.05],
-    cairnHum: [1, 3], thornRustle: [1, 2], fall_whoops: [1, 0.3], splash_paddle: [1, 0.3], door_open: [2, 0.1], block_slide: [2, 0.1], switch_on: [2, 0.1], switch_off: [2, 0.1],
+    cairnHum: [1, 3], thornRustle: [1, 2], fall_whoops: [1, 0.3], splash_paddle: [1, 0.3], door_open: [2, 0.1], block_slide: [2, 0.1], switch_on: [2, 0.1], switch_off: [2, 0.1], bridge_rise: [1, 0.3],
     lanternOn: [1, 0.15], lanternOff: [1, 0.15], lantern_pop: [2, 0.1]
   };
   var DEF_LIM = [6, 0.02];

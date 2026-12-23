@@ -58,4 +58,6 @@ export default {
   'ht.under_roots.1.a': 'Hop onto the raised root in the Drip Hall and swing at the crystal. Both lanterns light and the bud door opens.',
   'ht.under_roots.2.n': 'The square plate only listens to stone.',
   'ht.under_roots.2.a': 'Push the carved block in the Rolled Tunnel south three times, onto the square plate. A key pops up beside it.',
+  'ht.under_roots.3.n': 'Four lanterns in the Glow Pit, and two of them are on little islands.',
+  'ht.under_roots.3.a': 'Hop over the one-tile gaps to both islands and Kindle every lantern in the Glow Pit. A bridge grows across.',
 };

@@ -280,6 +280,8 @@ entity (listed with the step). All emit `EV.PUZZLE { id, on }` when they change.
 | Reset lever | `r` | returns every block of its room to its start tile in 0.6 s (blocks fade out and in) | S-053 |
 | Wall-lantern | `l` | `[E] Kindle · Lantern` (needs the Glowbud Lantern) or its listed trigger lights it; lit for good, saved | S-057 / S-059 |
 | Glowbud door | `g` | A bud in an arch. Opens for good when **(a)** every lantern in its `lit:` list is lit, or **(b)** Pip uses `[E] Kindle · Glowbud door` within 1.5 tiles (3 m) of it with the Glowbud Lantern. Doors marked `lanternOnly` ignore (a) | S-057 / S-059 |
+| Hidden bridge | `=` + an entity `kind: 'bridge'` | Its `=` tiles are a pit until its condition has held once; then root planks rise in 1.0 s (`bridge_rise`), one tile after the other, and stay for good. Until the last one lies nobody can stand on it. A root end waits on each bank; each lantern of the condition sends a gold vein to it when lit | S-060 |
+| Pit-plate | `P` + `kind: 'pitplate'` | A round grate, radius 1.2 m, flush with the floor. Only its boss presses it (S-061a); Pip and blocks do nothing to it | S-060 |
 | Updraft knot-hole | `u` | A knot-hole vent. When open, a column 1 tile wide and `top` m tall lifts Pip at 5 m/s; leaves spiral in it. Opened by a plate or switch (live, follows its trigger) | S-103 |
 | Hookbloom | `h` | A big purple thistle on a post 2.4 m tall; target of the Thistle Hook within 7 tiles | S-143 / S-146 |
 | Mirror | `/` `\` `m` | A brass mirror on a turntable. A sword hit turns it 45° clockwise (as seen from above): `/` → `m`(N-S blocking) → `\` → `m`(E-W blocking) → `/`. `/` and `\` reflect a beam 90°; `m` stops it. The map shows the start state | S-162 |
@@ -4544,3 +4546,21 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
     (§1.2) are unchanged.
 40. **An echo is one copy of every sound and of the ambience, never of the music** (2026-12-23, S-059); it ends with the room, a dizzy
     wake-up, the title or a realm swap.
+41. **Under the Roots r6-r9 as built** (2026-12-23, S-060). The solution goes on `kindle r6:g1, clear r6, take r6:k1 …` and ends with
+    `clear r8, goto r9:I1, goto r9:X1`: `goto` takes an entity, not a room. A Dimling "floating at 1.0 m" over the pit is `alt: 1`, over
+    the rim. The two chests of r6 face south, into the room; by themselves they faced the pillars beside them, and a chest opens
+    only from its front. `r8:D1` is a `boss` door in front of the lift that sets `done`, so Sir Rollo's own reward opens it
+    (`open['r8:D1']`, S-061a). The realm suite's four views are r1, r2, r5 and r7.
+42. **Hidden bridges** (2026-12-23, S-060) are an entity with an id of its own (`r7:bridge`), a condition and a list of `=` tiles. They
+    rise once the condition has held **once**, a live plate in it or not (for the solver Pip weighs down one plate, never two at
+    once), and stay for good. They are a pit for everyone until the last plank lies, 1.0 s after the first moved: nobody can stand
+    on half a bridge, and one that comes up while Pip is falling there catches him. For R7 a root end with a glowing bud waits on each bank, and every lantern of the condition sends a gold vein to it when it is lit.
+43. **A gap of two tiles cannot be leapt** (2026-12-23, S-060), as the solver has it. A roll off the edge with a hop used to clear
+    4 m (13 m/s for the moment an edge still allows a hop): over a pit or deep water a roll now goes no faster than a sprint. One
+    tile is cleared by every hop, rolled or run.
+44. **Dark rooms stay readable** (2026-12-23, S-060). R6's 0.22 is the least: a dungeon of dark stone asks for more (`light.dark`,
+    0.34 here: at 0.22 the root walls beside Pip are all but black, and the first views measure 0.11). The fog closes on the dark tint as the emptiness beyond shows it (it used to be blacker than that, so far walls stood out
+    as holes). A lit lantern's glass takes at most a quarter of the fog, so from the door of the Glow Pit the lit lanterns shine and the
+    unlit ones are pale shapes. Measured at every way in, both cameras: 0.13 with the Lantern down, 0.19-0.21 with it up.
+45. **Pit-plates** (2026-12-23, S-060; reconciliation R17 of steps/M05-M08.md) are flush grates, radius 1.2 m, drawn over the floor.
+    Pip, a block and the solver leave them up; the boss presses one with `game.dungeonPress(id, true)`.

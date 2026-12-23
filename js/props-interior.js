@@ -22,6 +22,9 @@
 //    which adds them here (addPieces); no rubble or cracked floor; a window on every `w` tile, the way out a shut door. Two
 //    more cards, made only when a piece has one: `fire` (the flame strip, its glow flickering 0.6-0.9) and `window` (a canvas
 //    of the outside, day and night halves: setNight). They draw with the cards' program.
+//  - S-060, js/props-dungeon.js adds the dungeons' own pieces the same way (a hidden bridge, a pit-plate, the heartwood, a root lift).
+//    An entity's `piece` is drawn in place of its letter's own (a door keeps its arch). Two more materials, made on first use:
+//    `pulse` (the prop program, its glow breathing over PULSE_T s) and `lamp` (a lit lantern's glass: LAMP_FOG).
 //  - InteriorKit: build(layout) → this.root (a Group of the instanced meshes), slots (entity id → its instances, for
 //    S-052's doors, chests and levers), pose(id, pieces, o) (S-052: move / scale / tint them), warm roots, info(),
 //    dispose().
@@ -44,6 +47,11 @@ export const KIT_TEX = { wall_stone: '#a8a0ac', wall_brick: '#b97a52', wall_moss
 export const FLAME = { frames: 6, fps: 10 };
 /** a fireplace's fire: its glow's range */
 export const FIRE_GLOW = [0.6, 0.9];
+/** S-060: the fog's most over a lit lantern's glass: in a dark room, whose fog closes at 14 m, a lantern Pip has lit stays a light
+ *  he can count from its far side (dungeons.md R6), and an unlit one a pale shape */
+const LAMP_FOG = '0.250';
+/** S-060: a pulsing vein: its glow's range, and how long a breath takes (s) */
+export const PULSE_GLOW = [0.12, 0.45], PULSE_T = 2.5;
 
 /** every piece: size (m), the code model's tris budget, occ (it can stand between the camera and Pip) */
 export const PIECES = {
@@ -211,9 +219,9 @@ function boxUV(g) {
 }
 
 /** the parts of one piece by material: { wall, prop, card } kit builders (card: the flame; decal and crack are
- *  the plate's and the floor's cards; fire and window a home interior's, S-054) */
-export const parts = () => ({ wall: new KB(), prop: new KB(), flame: new KB(), decal: new KB(), crack: new KB(), fire: new KB(), window: new KB() });
-const CARDS = ['flame', 'decal', 'crack', 'fire', 'window'];
+ *  the plate's and the floor's cards; fire and window a home interior's, S-054; pulse: glowing veins that breathe, lamp: a lit glass the fog hardly dims, S-060) */
+export const parts = () => ({ wall: new KB(), prop: new KB(), flame: new KB(), decal: new KB(), crack: new KB(), fire: new KB(), window: new KB(), pulse: new KB(), lamp: new KB() });
+const CARDS = ['flame', 'decal', 'crack', 'fire', 'window', 'pulse', 'lamp'];
 /** the palette's colours (W.palette.colours: stone, trim, accent, dark) as the kit's tints */
 export function kitColours(C = {}) {
   const stone = C.stone ?? 0x7d7468, trim = C.trim ?? 0x4f4840, accent = C.accent ?? 0xffd36b;
@@ -359,7 +367,7 @@ function flameCard(o, x, y, z, w, h) {
 export function lantern_wallParts(P, variant = null) {
   const o = parts(), on = variant === 'on';
   o.prop.box(0.06, 0.06, 0.46, KIT.brass, { y: 2.3, z: 0.23, rx: -0.12 });   // the bracket, curling up a little
-  o.prop.lathe([[0.001, 0], [0.18, 0.06], [0.24, 0.25], [0.18, 0.44], [0.001, 0.5]], on ? KIT.lit : KIT.paper, { seg: 6, y: 1.72, z: 0.5, glow: on ? 0.36 : 0 });
+  (on ? o.lamp : o.prop).lathe([[0.001, 0], [0.18, 0.06], [0.24, 0.25], [0.18, 0.44], [0.001, 0.5]], on ? KIT.lit : KIT.paper, { seg: 6, y: 1.72, z: 0.5, glow: on ? 0.36 : 0.16 });   // (unlit: pale enough to find in a dark room)
   o.prop.cyl(0.12, 0.14, 0.06, KIT.brass, { seg: 6, y: 2.24, z: 0.5, outline: false });
   return o;
 }
@@ -516,6 +524,17 @@ const hash = (n) => (((n + 0x9e3779b9) * 2654435761) >>> 0) / 4294967296;
 /** snap an angle to the nearest quarter turn */
 const quarter = (a) => Math.round(a / (Math.PI / 2)) * (Math.PI / 2);
 
+/** S-060: hidden bridge e's planks (in the order its tiles are listed) and the root ends waiting on the banks it joins */
+function bridgeLayout(c, e, out) {
+  const T = c.tiles, TW = T.w, half = c.size / 2, own = new Set(e.tiles), floor = (u) => T.lv[u] === T.lv[e.t] && !own.has(u) && (T.cls[u] === FLOOR || T.cls[u] === DOOR);
+  e.tiles.forEach((t, nth) => {
+    const x = (t % TW) * TILE + 1 - half, z = Math.floor(t / TW) * TILE + 1 - half;
+    const alongX = own.has(t - 1) || own.has(t + 1) || (!own.has(t - TW) && !own.has(t + TW) && floor(t - 1) && floor(t + 1));
+    out.push({ piece: 'bridge_root', x, y: e.y, z, rot: alongX ? Math.PI / 2 : 0, id: e.id, nth });
+    for (const [u, dx, dz] of alongX ? [[t - 1, -1, 0], [t + 1, 1, 0]] : [[t - TW, 0, -1], [t + TW, 0, 1]]) if (floor(u)) out.push({ piece: 'bridge_stub', x: x + dx, y: e.y, z: z + dz, rot: Math.atan2(-dx, -dz), id: e.id });
+  });
+}
+
 /** where the kit goes in dungeon World W → [{ piece, x, y, z, rot, id?, dress? }] (rot: about +y, the piece's +z
  *  turned to face (sin rot, cos rot)). dress: true = static dressing (merged per material) */
 export function layoutDungeon(W) {
@@ -552,7 +571,9 @@ export function layoutDungeon(W) {
       for (const piece of ['nook_stairwell', 'nook_lid']) out.push({ piece, x, y, z, rot: e.facing ?? 0, id: e.id });
       continue;
     }
-    const list = e.kind === 'solid' ? [e.piece || 'crate'] : GLYPH[e.glyph] || (T.cls[t] === DOOR ? ['arch'] : null);
+    if (e.kind === 'bridge') { bridgeLayout(c, e, out); continue; }
+    let list = e.kind === 'solid' ? [e.piece || 'crate'] : e.kind === 'pitplate' ? ['pitplate'] : GLYPH[e.glyph] || (T.cls[t] === DOOR ? ['arch'] : null);
+    if (list && e.piece && e.kind !== 'solid') list = [...list.filter((p) => p === 'arch'), e.piece];   // S-060: its own look
     if (!list) continue;
     let rot = 0;
     if (T.cls[t] === DOOR) {
@@ -719,8 +740,13 @@ export class InteriorKit {
       }
     });
   }
-  /** card material k: made on first use (`fire`, `window`: a kit whose pieces have none never makes them) */
+  /** card material k: made on first use (`fire`, `window`, `pulse`, `lamp`: a kit whose pieces have none never makes them) */
   cardMat(k) {
+    if ((k === 'pulse' || k === 'lamp') && !this.mats[k]) {
+      const m = (this.mats[k] = toonMat({ glow: true, occ: true, glowBase: k === 'pulse' ? PULSE_GLOW[1] : 1 }));
+      if (k === 'lamp') m.defines = { ...m.defines, FOG_CAP: LAMP_FOG };   // (js/sky.js's fog: a program of its own, warmed with the realm)
+      m.name = 'int_' + k;
+    }
     if (this.mats[k] || (k !== 'fire' && k !== 'window')) return this.mats[k];
     const map = k === 'fire' ? this.flameTex : windowCard(this.windowKey);
     const m = (this.mats[k] = toonMat({ map, color: k === 'fire' ? 0xffa860 : 0xffffff, vc: false, glow: true, glowBase: k === 'fire' ? FIRE_GLOW[0] : 0.7, side: THREE.DoubleSide, rim: 0 }));
@@ -798,7 +824,7 @@ export class InteriorKit {
       if (o[k].empty) continue;
       const mat = k === 'prop' ? (occ ? this.mats.propOcc : this.mats.prop) : this.cardMat(k);
       if (!mat) { o[k].build(false); continue; }
-      const { geo, ol } = o[k].build(k === 'prop');
+      const { geo, ol } = o[k].build(k === 'prop' || k === 'lamp');
       this.mesh(piece + (k === 'prop' || k === 'wall' ? '' : '_' + k), geo, mat, list, ol, occ ? this.mats.olOcc : this.mats.ol);
     }
   }
@@ -913,11 +939,26 @@ export class InteriorKit {
     }
     return n;
   }
+  /** S-060: hidden bridge id risen by k (0 under the pit's rim, unseen … 1 its deck): tile after tile, in the order it is listed */
+  poseBridge(id, k) {
+    const list = (this.slots[id] || []).filter((s) => s.piece === 'bridge_root'), n = Math.max(0, ...list.map((s) => s.p.nth || 0)) + 1;
+    for (const sl of list) {
+      const p = sl.p, u = Math.max(0, Math.min(1, k * 2 - (p.nth || 0) / n)), e = 1 - (1 - u) ** 3;
+      _q.setFromAxisAngle(_n.set(0, 1, 0), p.rot || 0).multiply(_q2.setFromAxisAngle(_n.set(1, 0, 0), (1 - e) * 0.5));
+      const s = u > 0 ? 0.4 + 0.6 * e : 0.001;
+      sl.mesh.setMatrixAt(sl.i, _m.compose(_p.set(p.x, p.y - 2.2 * (1 - e), p.z), _q, _s.set(s, s, s)));
+      sl.mesh.instanceMatrix.needsUpdate = true;
+      sl.mesh.boundingSphere = null;
+      if (sl.mesh.userData.hull) sl.mesh.userData.hull.boundingSphere = null;
+    }
+    return list.length;
+  }
   /** per frame: the torch flames' strip frame (all torches flicker together; uv offset only, no new program) */
   update(dt) {
     this.t += dt;
     const f = Math.floor(this.t * FLAME.fps) % FLAME.frames;
     this.flameTex.offset.x = f / FLAME.frames;
+    if (this.mats.pulse) this.mats.pulse.userData.glowK.value.x = PULSE_GLOW[0] + (PULSE_GLOW[1] - PULSE_GLOW[0]) * (0.5 + 0.5 * Math.sin((this.t / PULSE_T) * Math.PI * 2));
     if (this.mats.fire) {
       const t = this.t, k = 0.5 + 0.3 * Math.sin(t * 7.3) + 0.2 * Math.sin(t * 17.1 + 1.3);
       this.mats.fire.userData.glowK.value.x = FIRE_GLOW[0] + (FIRE_GLOW[1] - FIRE_GLOW[0]) * k;

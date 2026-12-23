@@ -1,0 +1,91 @@
+// The dungeons' own pieces (S-060; docs/roadmap/bible/dungeons.md#entities, #d1), added to the interior kit as js/props-interior-home.js
+// adds a house's. Code-built, each with a commented `models` slot (int_<name>) in assets/manifest.js:
+//   bridge_root, bridge_stub   a hidden bridge: a 2 m tile of root planks along its +z (the tiles of a run join up), and the two
+//                 root ends that wait on each bank from the start, +z over the pit: something grows here
+//   pitplate      a round grate over a shallow dark pit, flush with the floor: a boss's (S-061a), Pip walks over it
+//   heartwood     the glowing knot of Under the Roots' last room: two roots curling up and over into a heart, a third up the
+//                 middle, a soft spiral where they meet; its veins are on the kit's `pulse` material (2.5 s)
+//   root_lift     the way up: a round woven platform on two roots in a shaft that is lit from above
+import * as THREE from 'three';
+import { addPieces, parts, mix, KIT } from './props-interior.js';
+
+const R = { bark: 0x5a3d2b, light: 0x8a5a3c, vein: 0xf29a2e, day: 0xffcf7a, moss: 0x6f8f3a, pit: 0x1e1610 };   // (vein: glowing it shows as #ffcf7a)
+const plain = { outline: false };
+
+/** a root through `pts`, from radius r0 to r1 */
+function limb(b, pts, r0, r1, color, o = {}) {
+  const path = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), tseg = o.tseg || 6, rs = o.rs || 5;
+  const g = new THREE.TubeGeometry(path, tseg, 1, rs, false), pos = g.attributes.position, c = new THREE.Vector3();
+  for (let i = 0; i <= tseg; i++) {
+    path.getPointAt(i / tseg, c);
+    const r = r0 + (r1 - r0) * (i / tseg);
+    for (let k = 0; k <= rs; k++) {
+      const v = i * (rs + 1) + k;
+      pos.setXYZ(v, c.x + (pos.getX(v) - c.x) * r, c.y + (pos.getY(v) - c.y) * r, c.z + (pos.getZ(v) - c.z) * r);
+    }
+  }
+  b.add(g, color, o);
+}
+
+function bridgeRoot() {
+  const o = parts(), b = o.prop;
+  for (let i = 0; i < 4; i++) b.box(1.56 - (i % 2) * 0.1, 0.1, 0.44, i % 2 ? R.light : mix(R.light, R.bark, 0.45), { y: -0.03, z: -0.75 + i * 0.5, ry: (i % 2 ? 1 : -1) * 0.03 });
+  for (const s of [-1, 1]) {
+    limb(b, [[s * 0.82, 0.02, -1], [s * 0.88, 0.05, -0.35], [s * 0.78, 0.04, 0.35], [s * 0.82, 0.02, 1]], 0.12, 0.12, R.bark, { tseg: 5 });
+    limb(b, [[s * 0.82, 0.13, -1], [s * 0.88, 0.16, -0.35], [s * 0.78, 0.15, 0.35], [s * 0.82, 0.13, 1]], 0.035, 0.035, R.vein, { tseg: 5, rs: 3, glow: 0.3, ...plain });   // the light that raised it
+  }
+  return o;
+}
+function bridgeStub() {
+  const o = parts(), b = o.prop;
+  for (const s of [-1, 1]) {
+    limb(b, [[s * 0.95, -0.08, -0.7], [s * 0.86, 0.08, -0.25], [s * 0.82, 0.06, 0.12], [s * 0.74, 0.26, 0.42], [s * 0.6, 0.3, 0.3]], 0.13, 0.05, R.bark, { tseg: 6 });
+    b.ico(0.09, KIT.lit, { x: s * 0.6, y: 0.32, z: 0.28, glow: 0.4, ...plain });   // a bud at its curled end
+  }
+  return o;
+}
+/** the radius of a pit-plate (creatures.md#boss-rollo) */
+export const PIT_R = 1.2;
+function pitplate(P) {
+  const o = parts(), b = o.prop;
+  b.disc(PIT_R - 0.06, R.pit, { seg: 16, rx: -Math.PI / 2, y: 0.014, ...plain });
+  for (let i = -2; i <= 2; i++) { const x = i * 0.42, l = 2 * Math.sqrt((PIT_R - 0.1) ** 2 - x * x); b.box(0.09, 0.03, l, KIT.iron, { x, y: 0.03, ...plain }); }
+  b.torus(PIT_R - 0.09, 0.1, P.rock, { rs: 4, ts: 16, rx: Math.PI / 2, y: 0.012, sz: 0.45, ...plain });
+  return o;
+}
+/** the ART BRIEF's knot: 2.2 m tall, 1.8 m wide, its face +z. Each side root leaves the floor in the middle, swells out into its
+ *  half of the heart and curls over the top, down into the spiral */
+export function heartwoodParts() {
+  const o = parts(), b = o.prop, bark = (x, y, z) => mix(R.bark, R.light, Math.max(0, Math.min(1, 0.15 + y * 0.28 + Math.max(0, z) * 0.7)));
+  for (const s of [-1, 1]) {
+    limb(b, [[s * 0.1, 0.12, 0.04 * s], [s * 0.34, 0.5, 0], [s * 0.64, 1.14, -0.02], [s * 0.62, 1.76, -0.02], [s * 0.28, 2.03, 0.08], [s * 0.1, 1.62, 0.3], [s * 0.1, 1.28, 0.34]], 0.3, 0.15, 0, { colorFn: bark });
+    limb(o.pulse, [[s * 0.22, 0.3, 0.29], [s * 0.6, 1.04, 0.25], [s * 0.68, 1.68, 0.2], [s * 0.4, 2.05, 0.2]], 0.03, 0.022, R.vein, { tseg: 4, rs: 3, glow: 1 });
+    b.ico(0.2, R.moss, { x: s * 0.45, y: 2.08, z: 0.02, sy: 0.62, sx: 1.35, ...plain });   // a cap of moss on each half
+  }
+  limb(b, [[0, 0, -0.06], [-0.07, 0.6, 0.04], [0.05, 1.15, 0.08], [0, 1.6, -0.05]], 0.3, 0.34, 0, { tseg: 4, rs: 3, colorFn: bark });
+  const curl = [];
+  for (let i = 0; i <= 7; i++) { const a = i * 1.1, r = 0.3 - i * 0.034; curl.push([Math.cos(a) * r, 1.05 + Math.sin(a) * r, 0.42 + i * 0.012]); }
+  limb(o.pulse, curl, 0.045, 0.02, R.vein, { tseg: 7, rs: 3, glow: 1 });   // the soft spiral where they meet
+  for (let i = 0; i < 7; i++) { const a = i / 3 - 1; b.cyl(0.045, 0, 0.26 + (i % 3) * 0.1, R.light, { seg: 3, open: true, x: a * 0.72, y: 0.78 - (i % 3) * 0.05 + a * a * 0.1, z: 0.24 - Math.abs(a) * 0.1, ...plain }); }
+  return o;
+}
+function rootLift() {
+  const o = parts(), b = o.prop, lit = (y) => Math.max(0, Math.min(1, (y - 0.6) / 2.4));
+  b.quad(2, 3.2, 0, { y: 1.6, z: -0.94, colorFn: (x, y) => mix(R.pit, R.day, lit(y) * 0.6), glowFn: (x, y) => 0.55 * lit(y), ...plain });   // the shaft's back, its light from above
+  b.cyl(0.86, 0.8, 0.12, R.light, { seg: 12, y: 0.06, z: -0.1 });
+  b.torus(0.6, 0.05, R.bark, { rs: 3, ts: 12, rx: Math.PI / 2, y: 0.12, z: -0.1, ...plain });
+  for (const s of [-1, 1]) limb(b, [[s * 0.72, 0.05, -0.3], [s * 0.78, 1, -0.42], [s * 0.68, 2, -0.38], [s * 0.74, 3.2, -0.5]], 0.09, 0.07, R.bark, { tseg: 6 });
+  b.box(1.4, 0.07, 0.07, R.light, { y: 1.05, z: -0.42 });   // a rail to hold
+  b.ico(0.13, KIT.lit, { x: 0, y: 2.35, z: -0.4, sy: 1.3, glow: 0.4, ...plain });   // a bud for a lamp, on its stalk
+  b.box(0.03, 0.75, 0.03, R.bark, { y: 2.85, z: -0.4, ...plain });
+  return o;
+}
+
+export const DUNGEON_PIECES = {
+  bridge_root: { size: [2, 0.3, 2], tris: 220, occ: false, build: bridgeRoot },
+  bridge_stub: { size: [2.2, 0.6, 1.2], tris: 170, occ: false, build: bridgeStub },
+  pitplate: { size: [2.4, 0.06, 2.4], tris: 220, occ: false, build: pitplate },
+  heartwood: { size: [1.8, 2.2, 1], tris: 300, occ: true, build: heartwoodParts },
+  root_lift: { size: [2, 3.2, 2], tris: 290, occ: true, build: rootLift },
+};
+addPieces(DUNGEON_PIECES);

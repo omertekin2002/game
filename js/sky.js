@@ -791,9 +791,10 @@ export class Sky {
     b[4] = this.sunVis.x; b[5] = this.sunVis.y; b[6] = this.sunVis.z;   // b[7]: the lowest cap (wp8-atmo applyCaps)
     b[8] = O.glow.r; b[9] = O.glow.g; b[10] = O.glow.b; b[11] = 0;
     b[12] = this.moonVis.x; b[13] = this.moonVis.y; b[14] = this.moonVis.z; b[15] = 0.35 * this.moonK * n;
-    // S-050: indoors every sky colour the fog reads (top, horizon, haze, far sea, tint) is the dark tint
+    // S-050: indoors every sky colour the fog reads (top, horizon, haze, far sea, tint) is the dark tint, as the clear colour
+    // shows it (never tone-mapped: `displayed` crushed it, and a far wall stood black before a lighter nothing, S-060)
     if (IN) {
-      displayed(_c.setHex(IN.colours && IN.colours.dark != null ? IN.colours.dark : 0x000000), O.hor);
+      O.hor.setHex(IN.colours && IN.colours.dark != null ? IN.colours.dark : 0x000000).convertLinearToSRGB();
       O.top.copy(O.hor); O.haze.copy(O.hor); O.sea.copy(O.hor); O.glow.setRGB(0, 0, 0);
       a[0] = a[4] = a[8] = a[12] = O.hor.r; a[1] = a[5] = a[9] = a[13] = O.hor.g; a[2] = a[6] = a[10] = a[14] = O.hor.b;
       b[8] = b[9] = b[10] = 0;

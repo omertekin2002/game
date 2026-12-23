@@ -2168,6 +2168,7 @@ last column. `LIM` entries default to `[3, 0.05]`.
 | `floodRise` / `floodFall` | `splashBig` + `N({d: 1.5, v: 0.08, type: 'lowpass', f: 400, f1: 900})` / reversed sweep | water plane moves |
 | `bellLow` / `bellMid` / `bellHigh` | Sunken Bell pitches: `bell(t, 392 / 523 / 659, 2.2, 0.8)` | bell swings |
 | `sandFlow` (emitter) | bandpass noise 2500 Hz, Q 0.8, 0.03 on sand-flow tiles | sand streaks |
+| `bridge_rise` (S-060; the name dungeons.md R7 uses, for every hidden bridge) | a hidden bridge grows out of its pit in 1.0 s: a lowpass noise swell 240 → 520 Hz, `T({f: 82, f1: 147, d: 0.9, v: 0.09, type: 'sawtooth', lp: 420, vib: [9, 5]})`, four soft knocks 0.2 s apart going up (196, 247, 294, 330 Hz), `bell(t+0.96, 659, 1.1, 0.4)` | the root planks come up tile after tile |
 | `rootGrow` | `T({f: 120, f1: 240, d: 0.6, v: 0.1, type: 'triangle', vib: [6, 8]})` + `leaves` | root bridge grows |
 | `cloudSolid` | `T({f: 880, d: 0.5, v: 0.05})` + `ambCloud` | cloud colour brightens |
 

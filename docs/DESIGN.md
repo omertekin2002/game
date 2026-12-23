@@ -488,14 +488,23 @@ offers nothing. `Look · Plaque` counts: "Starseed Isle · 2 of 4". With all fou
 `Read · Plaque` shows the land's fifth line on letter paper; Starseed Isle's is "Something kept awake, something carried up,
 something written down, something planted. That is how a home is kept."
 
-**Under the Roots** (S-059: rooms 1-5 of the first dungeon; built, not yet open to players). The stair in the Nook goes down to a
+**Under the Roots** (S-059, S-060: the first dungeon's nine rooms; built, not yet open to players; its boss is S-061a's). The stair in the Nook goes down to a
 warm root cellar. The Root Stair has a sign ("Lanterns by the Lamplighters. If one goes out, please light it again."). In the
 Drip Hall two Dozy Bats sleep head down until Pip comes near, and a crystal stands on a raised root: hop up, swing, and two
 lanterns light and the bud door between them opens. In the Rolled Tunnel two Jelly Slimes come first; then the carved block goes
 south three times onto the square plate and a small key pops up. The key opens the Echo Gallery, where every sound comes back
 once: a crystal on each side of a one-tile trench lights the three lanterns of the last door. Behind it, in the Bud Chamber,
-the big chest holds the **Glowbud Lantern**. Falling in the trench costs nothing. Ask the Tree has a nudge and an answer for the
-crystal and for the plate. The minimap and the map card show the rooms Pip has been in, all of them with the dungeon map.
+the big chest holds the **Glowbud Lantern**. Falling in the trench costs nothing.
+
+With the Lantern the bud beside the chest opens, and the second half begins. The Dark Root Run is dark: the Lantern goes up by itself,
+three Dimlings come to look, and when they have gone a small key stands in the middle; two chests hold the Chime Stone and gems, and a
+bud in the north wall opens the short way back to the Drip Hall. Behind the locked door the Glow Pit splits its room. Four wall-lanterns
+hang round it, two of them on islands one hop out; each one Pip kindles sends a gold vein along the floor to a pair of root ends, and
+the fourth raises a bridge of root planks in a second. A lit lantern shows from right across the dark, an unlit one is a pale shape. On
+the far side are the Root Key, gems and the big door to Sir Rollo's Rolling Hall, with its three round grates. Past it stands the
+heartwood, a knot of roots in the shape of a heart, its amber veins glowing slowly in and out, and a root lift goes up to the Nook.
+A leap over a pit clears one tile, whatever Pip does first: a roll off the edge carries him no further than a sprint. Ask the Tree
+has a nudge and an answer for the crystal, the plate and the four lanterns. The minimap and the map card show the rooms Pip has been in, all of them with the dungeon map.
 
 ## 12. Atmosphere and sound
 

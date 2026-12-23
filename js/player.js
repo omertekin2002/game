@@ -233,7 +233,11 @@ export class Player {
       case 'dash': {
         this.dashT += dt;
         const k = this.dashT / CFG.dashTime;
-        const sp = CFG.dashSpeed * (1 - k * 0.45) * (this.wading ? TM.wadeK : 1) * (this.backstep ? 0.7 : 1);
+        let sp = CFG.dashSpeed * (1 - k * 0.45) * (this.wading ? TM.wadeK : 1) * (this.backstep ? 0.7 : 1);
+        // S-060: out over a dungeon's pit or deep water it carries him no faster than a sprint: a hop out of a roll clears one
+        // tile, as the solver has it, never two
+        const W = G.world;
+        if (W.hazard && W.hazard(this.pos.x + this.dashDir.x * sp * dt, this.pos.z + this.dashDir.y * sp * dt)) sp = Math.min(sp, TM.sprint);
         this.vel.set(this.dashDir.x * sp, this.dashDir.y * sp);
         if (this.dashT >= CFG.dashTime) {
           this.state = 'normal'; this.squash = 1;

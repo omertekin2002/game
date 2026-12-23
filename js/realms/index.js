@@ -84,15 +84,15 @@ export const REALMS = {
   },
   // S-059: Under the Roots (js/realms/dungeons/under_roots.js), the first dungeon, below the stair in Pip's Nook. Hidden like the
   // Nook until the same flag; home stays its resident parent through the Nook. Its bed is a deep root hum and drips. The
-  // views: the entrance looking south, the Drip Hall's dais from the arch, the Echo Gallery over its trench from the locked
-  // door, the Lantern's chest from the north door
+  // views: the entrance looking south, the Drip Hall's dais from the arch, the Lantern's chest from the north door, the Glow Pit
+  // from its east door
   under_roots: {
     id: 'under_roots', name: 'Under the Roots', kind: 'dungeon', size: 112, seed: 40308, recipe: 'dungeon', data: 'under_roots', bundle: 'under_roots',
     palette: 'under_roots', music: 'under_roots', hidden: true, hiddenTill: 'flag:wennaAwake', parent: 'home', arrive: 'entry', tod: 0.5,
     beds: { under_roots: { drone: [55, 0.05, 300], ev: [['ambDrip', 0.25, -1]] } },
     views: [
       { x: -17, z: -45, yaw: 0, pitch: 0 }, { x: -17, z: -29, yaw: 0, pitch: 0 },
-      { x: -5, z: -23, yaw: 1.2, pitch: 0 }, { x: 5, z: -13, yaw: -0.3, pitch: 0 },
+      { x: 5, z: -13, yaw: -0.3, pitch: 0 }, { x: -29, z: -7, yaw: -Math.PI / 2, pitch: -0.15 },
     ],
   },
   // S-054: the test cottage (js/realms/interiors/sandbox_cottage.js, built by the interior recipe) behind the sandbox's
