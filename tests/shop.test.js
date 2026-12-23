@@ -117,3 +117,11 @@ test("Miso's dialogue follows the shop (talkLines): plain until the shop is boug
   expect(states[3]).toContain('All three');
   expect(say(boughtOut())).toContain(MISO_THORN.text);                             // the Shiny Sword, a ring still uncut (S-013)
 });
+
+test('the Heart Container is on her shelf whatever hearts the petals gave (S-072): sold once, never full', () => {
+  const heart = SHOP.find((it) => it.id === 'heart');
+  for (const maxHp of [CFG.startHp, 14, 26]) {
+    expect(shop.state(heart, save({ maxHp, hp: maxHp, coins: 500 }))).toBe('ok');
+    expect(shop.state(heart, save({ maxHp, hp: maxHp, coins: 500, shopHeart: true }))).toBe('sold');
+  }
+});

@@ -775,7 +775,7 @@ describe('v9: the collect maps', () => {
 
   test('the heart cap: 32 HP is kept, 40 held at 32, 22 left as it is; an older save keeps its hearts', () => {
     expect(CFG.maxHp).toBe(32);
-    for (const [maxHp, want] of [[32, 32], [40, 32], [22, 22], [20, 20], [6, 6]]) expect(load(EMPTY, { maxHp, hp: maxHp })).toMatchObject({ maxHp: want, hp: want });
+    for (const [maxHp, want] of [[32, 32], [40, 32], [28, 28], [22, 22], [20, 20], [6, 6]]) expect(load(EMPTY, { maxHp, hp: maxHp })).toMatchObject({ maxHp: want, hp: want });
     for (const [v, save] of [[2, v2Save], [6, v6Save], [7, v7Save], [8, v8Save]]) expect(loadSave({ ...roundTrip(save()), v, maxHp: 16, hp: 9 }, SEED)).toMatchObject({ v: 9, maxHp: 16, hp: 9 });
   });
 

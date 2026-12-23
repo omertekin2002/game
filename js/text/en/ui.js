@@ -53,6 +53,10 @@ export default {
   'ui.best.poofed': 'Poofed × {n}',
   'ui.best.calmed': 'Calmed × {n}',
   'ui.best.unknown': '???',
+  // heart petals (S-072, js/tool-run.js petalGet); "Six" and {total} are js/content/collect.js PETALS_PER_HEART
+  'ui.petal.get': 'You found a heart petal! Six petals make a whole heart.',
+  'ui.petal.count': 'Heart petal {n}/{total}',
+  'ui.petal.heart': '✿ Your max hearts grew by one!',
   'ui.quest.new': 'New in the Field Notes: {title}',   // an activity opened (S-158a, js/quests-mod.js)
   // Sledding with Frostbun (S-158a, js/sled/)
   'ui.sled.run': 'Sled run',

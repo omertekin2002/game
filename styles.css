@@ -89,8 +89,8 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #hud .col { position: absolute; display: flex; flex-direction: column; }
 
 /* ---- top-left: hearts, counters, pickup feed */
-#tl { left: calc(24px * var(--u) + var(--sl)); top: calc(20px * var(--u) + var(--st)); gap: calc(8px * var(--u)); align-items: flex-start; }
-#hearts { --hw: calc(36px * var(--u)); display: grid; grid-template-columns: repeat(var(--hcols, 10), var(--hw)); gap: calc(3px * var(--u)); filter: drop-shadow(0 3px 0 rgba(74,44,26,0.35)); }
+#tl { --hw: calc(36px * var(--u)); --hg: calc(3px * var(--u)); left: calc(24px * var(--u) + var(--sl)); top: calc(20px * var(--u) + var(--st)); gap: calc(8px * var(--u)); align-items: flex-start; }
+#hearts { display: grid; grid-template-columns: repeat(var(--hcols, 7), var(--hw)); gap: var(--hg); filter: drop-shadow(0 3px 0 rgba(74,44,26,0.35)); }
 .heart { position: relative; width: var(--hw); height: calc(var(--hw) * 0.89); }
 .heart img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .heart .full { clip-path: inset(0 0 0 0); }
@@ -108,6 +108,13 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 .heart .hg.f path { fill: #ff5d70; }
 .heart.half .hg.f { clip-path: inset(0 50% 0 0); }
 .heart.empty .hg.f { display: none; }
+
+/* the petal ring (S-072): one place right of the last heart (--rx, --ry: ui.js fitTop), six petals round its middle */
+#petalring { position: absolute; left: calc(var(--rx, 3) * (var(--hw) + var(--hg))); top: calc(var(--ry, 0) * (var(--hw) * 0.89 + var(--hg))); width: calc(var(--hw) * 0.89); height: calc(var(--hw) * 0.89); filter: drop-shadow(0 2px 0 rgba(74,44,26,0.35)); }
+#petalring div { position: absolute; left: 50%; bottom: 50%; width: 32%; height: 45%; margin-left: -16%; box-sizing: border-box; border-radius: 50% 50% 46% 46% / 42% 42% 58% 58%; border: max(1px, calc(var(--hw) * 0.05)) solid #e9d6b0; background: rgba(74,44,26,0.3); transform-origin: 50% 100%; }
+#petalring div.on { background: #ff9fc0; border-color: var(--brown); }
+#petalring div:nth-child(2) { transform: rotate(60deg); } #petalring div:nth-child(3) { transform: rotate(120deg); } #petalring div:nth-child(4) { transform: rotate(180deg); }
+#petalring div:nth-child(5) { transform: rotate(240deg); } #petalring div:nth-child(6) { transform: rotate(300deg); }
 
 #counters { display: flex; gap: calc(10px * var(--u)); }
 .counter {
@@ -884,8 +891,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #ui.lay-desk #touch .tops .tb { margin-top: calc(196px * var(--u)); }
 
 /* ======================================================================= phone landscape (≈ 844 × 390, art §13.1) */
-#ui.lay-land #tl { left: calc(16px + var(--sl)); top: calc(8px + var(--st)); gap: 5px; }
-#ui.lay-land #hearts { --hw: 22px; grid-template-columns: repeat(5, 22px); gap: 2px; }
+#ui.lay-land #tl { --hw: 18px; --hg: 2px; left: calc(16px + var(--sl)); top: calc(8px + var(--st)); gap: 5px; }
 #ui.lay-land .counter { height: 28px; font-size: 15px; border-width: 2px; padding: 0 10px 0 4px; gap: 4px; }
 #ui.lay-land .ci { width: 20px; height: 20px; }
 #ui.lay-land #counters { gap: 6px; }
@@ -970,8 +976,10 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 }
 
 /* ======================================================================= phone portrait (≈ 390 × 844, art §13.2) */
-#ui.lay-port #tl { left: calc(14px + var(--sl)); top: calc(12px + var(--st)); gap: 6px; }
-#ui.lay-port #hearts { --hw: 22px; grid-template-columns: repeat(5, 22px); gap: 2px; }
+#ui.lay-port #tl { --hw: 18px; --hg: 2px; left: calc(14px + var(--sl)); top: calc(12px + var(--st)); gap: 6px; }
+/* seven hearts and the petal ring end short of the Notes button (S-072) */
+@media (max-width: 371px) { #ui.lay-port #tl { --hw: 16px; } }
+@media (max-width: 339px) { #ui.lay-port #tl { --hw: 14px; } }
 #ui.lay-port .counter { height: 30px; font-size: 15px; border-width: 2px; padding: 0 10px 0 4px; gap: 4px; }
 #ui.lay-port .ci { width: 20px; height: 20px; }
 #ui.lay-port #counters { gap: 6px; }

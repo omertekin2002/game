@@ -14,9 +14,9 @@
 //    One leading `!` negates any atom (S-032b): parse sets `neg` and test inverts it. `!!x` is an unknown atom.
 //  setQuestStep(fn): the `quest:` atoms read a quest's step through fn(S, id) (S-036: js/quests.js stepOf, so an adapter
 //    quest's derived step counts; quests.js imports this module, so it hands the hook in rather than being imported).
-import { CFG, REGIONS, SEED_ORDER, errands, progress, rematch, setCondTest, shop } from './data.js';
+import { REGIONS, SEED_ORDER, errands, progress, rematch, setCondTest, shop } from './data.js';
 import { COLLECT, TRAVEL_KEY, isCollect } from './save.js';
-import { count as collected, mark } from './content/collect.js';
+import { addHeart, count as collected, givePetal, mark } from './content/collect.js';
 import { matchFlag } from './content/flags.js';
 import { count as itemCount, give as giveItem, take as takeItem, takeable } from './items.js';
 import { has as hasAbility } from './abilities.js';
@@ -272,11 +272,7 @@ export function apply(S, effects, ctx = {}) {
         ev({ ev: 'gems', n: S.coins - had });
         break;
       }
-      case 'heart':
-        S.maxHp = Math.min(CFG.maxHp, (S.maxHp || CFG.startHp) + 2);
-        S.hp = S.maxHp;
-        ev({ ev: 'heart', maxHp: S.maxHp });
-        break;
+      case 'heart': ev({ ev: 'heart', maxHp: addHeart(S) }); break;
       case 'ability': {
         const A = S.abilities = obj(S.abilities);
         if (A[p.id] !== true) { A[p.id] = true; ev({ ev: 'ability', id: p.id }); }
@@ -291,7 +287,12 @@ export function apply(S, effects, ctx = {}) {
         if (next !== q) { Q[p.id] = next; ev({ ev: 'quest', id: p.id, step: next }); }
         break;
       }
-      case 'collect': if (mark(S, p.collect, p.key)) ev({ ev: 'collect', kind: p.collect, key: p.key }); break;   // a second time says nothing
+      case 'collect': {   // a second time says nothing
+        const petal = p.collect === 'petal' ? givePetal(S, p.key) : null;   // S-072: every sixth is a heart (its beat: tool-run.js itemBeats)
+        if (petal) { ev({ ev: 'collect', kind: 'petal', ...petal }); if (petal.heart) ev({ ev: 'heart', maxHp: S.maxHp }); }
+        else if (mark(S, p.collect, p.key)) ev({ ev: 'collect', kind: p.collect, key: p.key });
+        break;
+      }
       case 'travel': {
         const T = S.travel = obj(S.travel);
         if (T[p.key] !== true) { T[p.key] = true; ev({ ev: 'travel', key: p.key }); }

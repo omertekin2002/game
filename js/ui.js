@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { G, sfx, spriteUrl, isMuted, toggleMute } from './core.js';
 import { SEED_ORDER, SEEDS, CFG, shop } from './data.js';
+import { PETALS_PER_HEART, petalsHeld } from './content/collect.js';
 import { clamp } from './util.js';
 import { project, refreshViewport } from './hud/projector.js';
 import { settings } from './settings.js';
@@ -60,18 +61,30 @@ const graphemes = (() => { try { const g = new Intl.Segmenter(undefined, { granu
 /** this frame's dt (the clock's clamped, snapped frame time; 1/60 before the clock exists) */
 const frameDt = () => { const c = G.clock; return c && c.dt > 0 ? Math.min(c.dt, 0.1) : 1 / 60; };
 const reduceQ = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
-/** the desktop top-row fit (pure, so tests can try any viewport): hearts columns, compass size, boss bar width (0 = CSS).
+/** hearts to a row (S-072: 14 hearts are two of them), and on a window too narrow for that */
+export const HEART_COLS = 7, HEART_COLS_NARROW = 4;
+/** where the petal ring stands among n hearts in rows of c: right of the last one → [column, row], from 0 */
+export const ringAt = (n, c) => [((n - 1) % c) + 1, Math.floor((n - 1) / c)];
+/** the top-row fit (pure, so tests can try any viewport): hearts columns, compass size, boss bar width (0 = CSS).
  *  lay, w (CSS px), u (scale unit), n (heart containers), mini (minimap shown), hs (HUD size), cnt (the gem + potion
- *  counters' width in px; they sit just under one row of hearts, level with the compass's lower edge)
+ *  counters' width in px; they sit just under one row of hearts, level with the compass's lower edge), ring (the petal ring
+ *  is shown: one more place right of the last heart), left (px from the left edge to the hearts, on a sideways phone)
  *  → { cols, cw, ch, bw } */
-export function topFit(lay, w, u, n, mini, hs = 1, cnt = 160 * u) {
-  if (lay !== 'desk') return { cols: 5, cw: lay === 'land' ? 360 * hs : Math.min(w - 28, 420), ch: 28 * hs, bw: 0 };
-  const full = TH.compassW * u, hw = 39 * u, left = 24 * u, right = mini ? (24 + TH.miniSize) * u : 0, gap = 12;
-  const heartsW = (c) => Math.min(n, c) * hw;
+export function topFit(lay, w, u, n, mini, hs = 1, cnt = 160 * u, ring = false, left = 24 * u) {
+  // a portrait phone's compass is a row of its own, under two rows of hearts
+  if (lay === 'port') return { cols: HEART_COLS, cw: Math.min(w - 28, 420), ch: 28 * hs, bw: 0 };
+  const land = lay === 'land', hw = land ? 20 : 39 * u, gap = land ? 10 : 12;   // (styles.css --hw + --hg)
+  const full = land ? 360 * hs : TH.compassW * u, right = mini && !land ? (24 + TH.miniSize) * u : 0, min = land ? 160 : 200 * u;
+  const heartsW = (c) => Math.max(Math.min(n, c), ring ? ringAt(n, c)[0] + 1 : 0) * hw;
   // the widest centred compass that fits: beside one row of hearts and the counters under it (two rows of hearts push
   // the counters below the compass), and the minimap
   const room = (c) => (w / 2 - Math.max(left + Math.max(heartsW(c), n > c ? 0 : cnt), right) - gap) * 2;
-  const cols = room(10) >= full ? 10 : 5;
+  if (land) {
+    // the boss bar is level with the counters here too, whatever the hearts do
+    const bar = (w / 2 - left - Math.max(heartsW(HEART_COLS), cnt) - gap) * 2;
+    return { cols: HEART_COLS, cw: Math.max(min, Math.min(full, room(HEART_COLS))), ch: 28 * hs, bw: Math.max(min, Math.min(360, bar)) };
+  }
+  const cols = room(HEART_COLS) >= full ? HEART_COLS : HEART_COLS_NARROW;
   const cw = Math.max(200 * u, Math.min(full, room(cols)));
   // the boss bar sits a row lower: beside the counters and a second row of hearts
   const bw = Math.max(200 * u, Math.min(640 * u, w - 32, (w / 2 - left - Math.max(heartsW(cols), cnt) - gap) * 2));
@@ -85,7 +98,7 @@ export class UI {
     this.dlg = null;
     this.shop = null;
     this.menu = null; // 'pause' | 'settings' | 'controls' | 'map' | 'log' | 'journal' | 'ending' | null
-    this.shown = { hp: -1, maxHp: -1, coins: -1, potions: -1, seeds: -1, tool: -1 };
+    this.shown = { hp: -1, maxHp: -1, petals: -1, coins: -1, potions: -1, seeds: -1, tool: -1 };
     this.vw = window.innerWidth; this.vh = window.innerHeight;
     this.frameMs = []; this.markers = [];
     this.build();
@@ -102,7 +115,9 @@ export class UI {
     this.hud = el('div', 'off', null, R); this.hud.id = 'hud';
     const tl = el('div', 'col', null, this.hud); tl.id = 'tl';
     this.hearts = el('div', '', null, tl); this.hearts.id = 'hearts';
-    this.counters = el('div', '', `<div class="counter gems">${cimg('coin', gemFb)}<b>0</b></div><div class="counter pots">${cimg('potion', potFb)}<b>0</b></div>`, tl); this.counters.id = 'counters';
+    // the petals held toward the next heart (S-072): a six-petal flower right of the last heart, hidden with none
+    this.petalRing = el('div', 'hidden', '<div></div>'.repeat(PETALS_PER_HEART), tl); this.petalRing.id = 'petalring';
+    this.counters = el('div', '', `<div class="counter gems">${cimg('coin', gemFb)}<b>0</b></div><div class="counter pots">${cimg('potion', potFb)}<b>0/${CFG.potionMax}</b></div>`, tl); this.counters.id = 'counters';
     this.feedEl = el('div', '', null, tl); this.feedEl.id = 'feed';
     this.feed = new Feed(this.feedEl);
     const tc = el('div', 'col', null, this.hud); tc.id = 'tc';
@@ -262,20 +277,23 @@ export class UI {
     if (this.settingsCard && this.settingsCard.open) this.settingsCard.cue();
     if (G.input && G.input.layoutTouch) G.input.layoutTouch();
   }
-  /** the top row on a desktop layout: hearts (one row of up to 10) at the left, the compass centred, the minimap at the
-   *  right. On narrow windows (portrait tablets, split screens: 601–900 px) the hearts wrap to rows of 5 and the compass
-   *  and the boss bar narrow to the room between them, so late-game hearts never slide under the compass. Then the free
+  /** the top row on a desktop layout: hearts (rows of 7) at the left, the compass centred, the minimap at the right. On
+   *  narrow windows (portrait tablets, split screens: 601–900 px) the hearts wrap to rows of 4, and there and on a sideways
+   *  phone the compass and the boss bar narrow to the room between them, so late-game hearts and the petal ring (one more
+   *  place in their last row, S-072) never slide under the compass. Then the free
    *  band under the compass + objective line is measured (safeTop: edge indicators, pips, the anchored prompt and the
    *  coach's top slot stay below it). Runs on resize, on a new heart container and when the minimap setting changes */
   fitTop(force) {
     const lay = this.lay, u = this.u, w = this.vw, hs = settings.get('hudScale') || 1;
-    const S = G.game && G.game.S, n = Math.max(3, Math.round((S && S.maxHp ? S.maxHp : 6) / 2)), mini = this.miniMode !== 'off';
+    const S = G.game && G.game.S, n = Math.max(3, Math.round((S && S.maxHp ? S.maxHp : 6) / 2)), mini = this.miniMode !== 'off', ring = !!(S && petalsHeld(S));
     // everything the fit depends on, checked before the counters are measured: a settings change that moves none of it
     // (a volume slider dragged: applySettings on every input event) returns here without forcing a layout
-    const pre = lay + '|' + w + '|' + u + '|' + n + '|' + mini + '|' + hs + '|' + this.coinDigits;
+    const pre = lay + '|' + w + '|' + u + '|' + n + '|' + mini + '|' + hs + '|' + this.coinDigits + '|' + ring;
     if (!force && pre === this.fitPre) return;
     this.fitPre = pre;
-    const f = topFit(lay, w, u, n, mini, hs, lay === 'desk' ? this.counters.offsetWidth || 160 * u : 0);
+    const f = lay === 'port' ? topFit(lay, w, u, n, mini, hs) : topFit(lay, w, u, n, mini, hs, this.counters.offsetWidth || 160 * u, ring, lay === 'land' ? this.hearts.parentNode.offsetLeft : undefined);
+    const at = ringAt(n, f.cols), rs = this.petalRing.style;
+    rs.setProperty('--rx', at[0]); rs.setProperty('--ry', at[1]);
     const cols = Math.min(n, f.cols), key = cols + '|' + f.cw.toFixed(1) + '|' + f.bw.toFixed(1) + '|' + f.ch.toFixed(1);
     if (!force && key === this.fitKey) return;
     this.fitKey = key; this.fit = f;
@@ -579,6 +597,15 @@ export class UI {
       }
       sh.hp = S.hp; sh.maxHp = S.maxHp;
     }
+    const pt = petalsHeld(S);
+    if (force || sh.petals !== pt) {
+      const R = this.petalRing;
+      R.classList.toggle('hidden', !pt);
+      [...R.children].forEach((e, i) => e.classList.toggle('on', i < pt));
+      this.fitTop();                             // one more place beside the hearts, or one less
+      if (!force && pt) this.bumpPetals();
+      sh.petals = pt;
+    }
     if (force || sh.coins !== S.coins) {
       const c = $('.gems', this.counters);
       $('b', c).textContent = S.coins;
@@ -619,6 +646,8 @@ export class UI {
       sh.seeds = sk;
     }
   }
+  /** the petal ring pops: one more petal in it */
+  bumpPetals() { const R = this.petalRing; if (R.animate) R.animate([{ transform: 'scale(1.4)' }, { transform: 'scale(1)' }], { duration: 350, easing: 'cubic-bezier(.3,1.8,.6,1)' }); }
   bumpHearts() { [...this.hearts.children].forEach((h, i) => { setTimeout(() => { if (h.animate) h.animate([{ transform: 'scale(1.5)' }, { transform: 'scale(1)' }], { duration: 350, easing: 'cubic-bezier(.3,1.8,.6,1)' }); }, i * 30); }); }
 
   // ---------------------------------------------------------------- minimap & map

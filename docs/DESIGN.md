@@ -116,7 +116,10 @@ hide in dialogue, menus and cinematics.
   person: the camera frames the target and Pip, Pip faces it, W walks to it and stops, A / D circle it, and a mouse or
   stick flick switches targets. "Lock-on turns the camera" off keeps the marker without any camera behaviour.
 - **Hearts.** Health is counted in half hearts: Pip starts with 3 hearts (6 HP) and can reach 8 (four heart-container
-  chests and one from the shop). An enemy attack or a projectile takes half a heart; so does every big boss attack.
+  chests and one from the shop); the whole game will hold 14. Six **heart petals** make one more heart (S-072): a small pink
+  heart that floats, turns, and chimes and glints when Pip comes within 8 m. Walked over, it is held up with "You found a heart
+  petal! Six petals make a whole heart.", then the count, `Heart petal 3/6`; the sixth adds a heart and fills them all ("✿ Your max
+  hearts grew by one!"). No petal is on the island yet: the first two come with home's Hollows (S-073). An enemy attack or a projectile takes half a heart; so does every big boss attack.
   Being hurt gives 1 s of invulnerability. At 0, "Pip got dizzy!": he wakes up by the Great Tree with full hearts, his
   gems kept, the fight reset, the nearby enemies gone and 1.5 s of grace.
 - **Potions** (R): refill every heart; carry up to 3.
@@ -414,7 +417,9 @@ generated icons that each have a drawn fallback.
 - **Crosshair** (dot, dot + ring or off; three sizes; cream or yellow): a ring on a target, coral petals with an enemy in
   reach, cream ticks on a hit, a gold star on a kill. The prompt pill sits under it in first person and above the target's
   head in third person (never on Pip).
-- **Top left**: hearts (rows of five on narrow windows), gems, potions and the pickup feed.
+- **Top left**: hearts in rows of seven, so the 14 of the whole game make two rows (rows of four on a narrow window); the petal
+  ring, a six-petal flower right of the last heart with a petal filled for each one held, hidden with none; then gems, potions and
+  the pickup feed.
 - **Top centre**: a compass ribbon (the next guardian — by way of its bridge while the river lies between — or the altar
   while you carry a Starseed, with its distance; the
   Great Tree, the shop, landmarks and your map marker; the goal, the marker and the tree stay pinned at its edge when
@@ -615,7 +620,7 @@ collectible kind: `acorn`, `bottle`, `log`, `petal`, `vista`, `hollow` and `drea
 `normalize` drops any other key, value or kind, and marks the shipped keepsake bottle as number 12 of the Bottle Chain
 (`collect.bottle['home:12']`) in every save that has found it. Nothing in the game gives any of the others yet. The same
 version widens the heart clamp, `CFG.maxHp`, from 20 to 32 HP (16 hearts): it is headroom, the hearts to be found are the same
-eight. A build from before v9 treats a v9 save as newer, so as no save, and would otherwise cut its hearts: once released,
+eight. Heart petals (S-072) need no new version: they are `collect.petal`, and the hearts they make are `maxHp`. A build from before v9 treats a v9 save as newer, so as no save, and would otherwise cut its hearts: once released,
 v9 is fixed forward, never reverted.
 
 The first-person build adds two optional fields without a version bump (`normalize` keeps unknown fields): `pitch`,

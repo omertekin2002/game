@@ -34,6 +34,7 @@ export const ITEM_CELLS = [['key_small', '⚷'], ['key_boss', '⚿'], ['map_dung
 /** an atlas cell's own fallback glyph by key ('icons_items:key_small' → '⚷'), for a caller with no glyph of its own (the
  *  item-get portraits: js/ui.js say through js/hud/icons.js) */
 export const CELL_GLYPH = Object.fromEntries(ITEM_CELLS.map(([k, g]) => ['icons_items:' + k, g]));
+CELL_GLYPH['icons_collect:petal'] = '♥';   // S-072: the heart petal's item-get; S-074 ships the sheet with its picture
 
 export const FALLBACKS = {
   // ---------------------------------------------------------------- sprites

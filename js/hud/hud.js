@@ -74,18 +74,20 @@ export function audit() {
   const named = (list) => list.map(([n, e]) => [n, e, visRect(e)]).filter((x) => x[2]);
   const hud = named([['hearts', ui.hearts], ['counters', ui.counters], ['feed', ui.feedEl], ['compass', ui.compassEl], ['objective', ui.objEl], ['bossbar', ui.bossbar],
     ['banner', ui.banner], ['minimap', ui.mini], ['coach', ui.coachEl], ['keyhints', ui.keyHintsEl], ['toolslot', ui.toolEl], ['prompt', ui.promptEl], ['bosscard', ui.bosscard], ['dizzy', ui.dizzyEl.querySelector('.dt')], ['crosshair', ui.crossEl.querySelector('.xdot')]]);
+  // the petal ring (S-072) stands in the hearts' last row, inside their block: it may cover no heart, nor anything else
+  const ring = named([['petalring', ui.petalRing]]), each = named([...ui.hearts.children].map((e) => ['heart', e]));
   const touch = named(q('#touch .tb, #touch .stick').map((e) => ['touch.' + (e.dataset.a || e.className.split(' ').join('.')), e]));
   const dlg = named([['dialogue', ui.dlgEl]]);
   const cards = named([['shop', ui.shopEl], ['pause', ui.pauseEl.querySelector('.card')], ['settings', ui.settingsEl.querySelector('.card')], ['controls', ui.controlsEl.querySelector('.card')],
     ['map', ui.mapEl.querySelector('.card')], ['chatlog', ui.logEl.querySelector('.card')], ['journal', ui.journalEl.querySelector('.card')], ['ending', ui.endingEl.querySelector('.card')], ['veil', ui.veilEl.querySelector('.chip')], ['title-menu', ui.titleEl.querySelector('.menu')]]);
   const list = [], W = innerWidth, H = innerHeight;
   const pair = (A, B, same) => { for (let i = 0; i < A.length; i++) for (let j = same ? i + 1 : 0; j < B.length; j++) { const a = inter(A[i][2], B[j][2]); if (a > 4) list.push([A[i][0], B[j][0], Math.round(a)]); } };
-  pair(hud, hud, true); pair(touch, touch, true); pair(touch, hud); pair(touch, dlg); pair(touch, cards); pair(dlg, hud);
-  for (const [n, , r] of [...hud, ...cards, ...dlg, ...touch]) if (r.left < -2 || r.top < -2 || r.right > W + 2 || r.bottom > H + 2) list.push([n, 'viewport', Math.round(Math.max(-r.left, -r.top, r.right - W, r.bottom - H))]);
+  pair(hud, hud, true); pair(ring, each); pair(ring, hud.filter((x) => x[0] !== 'hearts')); pair(ring, touch); pair(ring, dlg); pair(touch, touch, true); pair(touch, hud); pair(touch, dlg); pair(touch, cards); pair(dlg, hud);
+  for (const [n, , r] of [...hud, ...ring, ...cards, ...dlg, ...touch]) if (r.left < -2 || r.top < -2 || r.right > W + 2 || r.bottom > H + 2) list.push([n, 'viewport', Math.round(Math.max(-r.left, -r.top, r.right - W, r.bottom - H))]);
   const frames = frameContrast();
   for (const [n, k] of frames) if (k < FRAME_CONTRAST) list.push([n, 'contrast', k]);
   const rects = {};
-  for (const [n, , r] of [...hud, ...touch, ...dlg, ...cards]) rects[n] = [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+  for (const [n, , r] of [...hud, ...ring, ...touch, ...dlg, ...cards]) rects[n] = [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
   return { count: list.length, list, rects, frames, size: [W, H] };
 }
 

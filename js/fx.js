@@ -370,6 +370,12 @@ export class FX {
       this.add.spawn(o);
     }
   }
+  /** S-072: one star that flashes up where it stands and turns as it shrinks away: what a chime at (x, y, z) looks like */
+  glint(x, y, z, color, size = 0.8, life = 0.7) {
+    const o = particleOpt();
+    o.x = x; o.y = y; o.z = z; o.life = life; o.size = size; o.size1 = 0.05; o.color = color; o.shape = SHAPE.SPARKLE; o.vr = 1.5; o.fadeIn = 0.25;
+    return this.add.spawn(o);
+  }
   burst(x, y, z, color = 0xfff4a0, n = 24, speed = 6) {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU + rand(-0.1, 0.1), e = rand(-0.2, 0.9), ce = Math.cos(e), o = particleOpt();

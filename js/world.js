@@ -69,6 +69,7 @@ export class World {
     this.reasons = [];    // the Catchers' kind reasons by their arenas (placeReasons, a post-pass)
     this.thorns = [];     // thornvine rings round small gem caches (placeThorns, a post-pass)
     this.gates = [];      // S-048 gate object records { id, type, x, z, rot, flag? } (js/gates.js; js/gates-mod.js runs them)
+    this.pickups = [];    // S-072 finds Pip walks over: { kind: 'petal', key, x, z, y?, off? } (js/collect-mod.js draws and gives them)
     this.portalAnchors = [];   // the home portals' records (placePortals, a post-pass, S-026)
     this.rootDoor = null; // the door in the Great Tree's roots (placeRootDoor, a post-pass, S-056a)
     this.portals = [];    // every pass's portal records, assembled at the end of generate() (S-026)

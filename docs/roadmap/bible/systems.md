@@ -516,7 +516,7 @@ game code to decide what is unlocked.
 | `heart` | `maxHp += 2`, `hp = maxHp`, the shipped container toast | containers only |
 | `ability:<id>` | grants an ability | tools only |
 | `quest:<id>.start` / `.next` / `.done` | quest progress | any quest |
-| `collect:<kind>:<key>` | marks a collectible (not `fish` or `dash`, which need a number); an event only the first time | the collectible's own pickup |
+| `collect:<kind>:<key>` | marks a collectible (not `fish` or `dash`, which need a number); an event only the first time; every sixth `petal` is a whole heart as well (S-072) | the collectible's own pickup |
 | `travel:<key>` | marks a bench, gate or chart node | travel anchors |
 | `scene:<id>` | queues a scene | any |
 | `toast:<textId>` | shows a feed toast (✿ prefix for good news) | any |
@@ -1406,9 +1406,10 @@ their land's pattern tier ([creatures.md#pattern-tiers](./creatures.md#pattern-t
 
 Typical: 8 at the end of Act I, 10 at the end of Act II, 12 at the end of Act III, 14 at 100 %.
 
-**HUD.** Hearts in rows of 7; a second row starts at the 8th heart, 26 px below the first at 1080p (heart 22 px).
-At phone width (≤ 640 px) hearts scale to 0.8 and rows stay 7 wide. A **petal ring** (a small six-petal flower, one
-petal filled per petal held, `petals mod 6`) sits right of the last heart. `G.debug.hud.audit()` must show no overlap
+**HUD.** Hearts in rows of 7; a second row starts at the 8th heart. The heart keeps its shipped size, 36 px × the HUD scale
+(40 px at 1080p), and is 18 px on phones; a desktop window too narrow for seven beside the compass has rows of 4. A **petal
+ring** (a small six-petal flower, one petal filled per petal held, `petals mod 6`, hidden at 0) sits right of the last heart,
+in its row. `G.debug.hud.audit()` must show no overlap
 at 1080p and 390 × 844 with 14 hearts and a boss bar.
 
 **Healing.** Potion: every heart (25 gems; carry 3, 4 or 5). Bun: half a heart (10 gems; carry 5). Bench: full
@@ -1909,3 +1910,12 @@ CANON left these open; this file decides them. A later writer who needs a differ
     key is an unknown atom or effect, so the content lint fails it. The bottle's carry-over runs on every load
     (`normalize`), not in the migration: a bottle opened in a v9 game becomes `home:12` at the next Continue, and S-075a, which
     first shows it, may mark it at once.
+37. **Heart petals at runtime** (2026-12-23, S-072). The heart comes with the sixth petal's mark, in the save before its box
+    opens; the effect `collect:petal:<key>` does the same as a pickup, so an activity's tier needs nothing more. The step's "40 % of
+    the heart size" is each petal of the ring: a whole flower of 40 % would be 7 px on a phone. The ring is as tall as a heart and
+    counts as one more place in its row. The sixth petal shows only "✿ Your max hearts grew by one!", as the step says, not "6/6"
+    before it. A petal is taken on foot only: an item-get in mid-air would drop Pip into the pit under it. Its record in the world
+    may give a wider reach, because a dungeon's pedestal keeps him 1 m from its middle. The heart sources and the 24 keys are data
+    (`HEARTS`, `PETALS` in `js/content/collect.js`); a unit test adds them up to 14 hearts and fails when a realm holds a heart chest
+    or a petal pedestal they lack. The model is a puffed fan of 40 triangles, not an extruded shape, which had ten corners at that
+    budget; its colours lie round the brief's `#ff9fc0`, because a `#fff0f5` rim turned most of so small a heart white.

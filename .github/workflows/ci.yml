@@ -110,8 +110,9 @@ jobs:
           if-no-files-found: ignore
 
   inpage:
-    # the in-page suites (js/debug/tests.js, js/debug/tests/wpN.js) in ten jobs, each one Playwright install; `then`
-    # runs more suites in the same job but in a fresh page (and even when the first run failed). The compact
+    # the in-page suites (js/debug/tests.js, js/debug/tests/wpN.js) in eleven jobs, each one Playwright install; `then`
+    # runs more suites in the same job but in a fresh page (and even when the first run failed), `view` is the browser's
+    # size (1280x720 without it) and `phone` names suites to run again on a portrait phone. The compact
     # journal-layout suite runs once more in the story job, on a portrait phone with no art (390x844 and ?noassets=all
     # in one run: each differs from the desktop run with art in what it covers). `realm` has three tests a realm, the slow
     # one (enter, leave, re-enter: over 2 min here) first: never split it in 3, 6 or 9, or one shard gets all of those
@@ -133,6 +134,7 @@ jobs:
           - { id: tools-dungeons-1, args: 'tools dungeons:1/2' }
           - { id: dungeons-2, args: 'dungeons:2/2' }
           - { id: act-home, args: 'act-home' }
+          - { id: collect, args: 'collect', view: 1920x1080, phone: collect }
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
@@ -145,9 +147,16 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
       - run: bunx playwright install --with-deps chromium
       - run: node tests/inpage.mjs ${{ matrix.args }}
+        env:
+          INPAGE_VIEWPORT: ${{ matrix.view }}
       - name: Then, in a fresh page
         if: matrix.then && !cancelled()
         run: node tests/inpage.mjs ${{ matrix.then }}
+      - name: The same on a portrait phone (390x844)
+        if: matrix.phone && !cancelled()
+        run: node tests/inpage.mjs ${{ matrix.phone }}
+        env:
+          INPAGE_VIEWPORT: 390x844
       - name: Journal layout on a portrait phone (390x844) with no art (?noassets=all)
         if: matrix.id == 'story-bosses-species-journal'
         run: node tests/inpage.mjs journal-layout
