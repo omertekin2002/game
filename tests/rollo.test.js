@@ -2,6 +2,7 @@
 // bossHall), where a knock sends him, where his pebbles land, his code model, and what a calmed boss without a rematch does.
 // Run with `bun test`; the in-page `bosses` suite (js/debug/tests/bosses.js) fights him.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import * as THREE from 'three';
 import { generateRealm, REALMS } from '../js/realms/index.js';
 import { plateDown } from '../js/dungeon-puzzle.js';
 import { HALL_IN, alongPath, arrowLine, entered, holdIn, knockPath, offPlates, plateGap, wallAhead } from '../js/boss/arena.js';
@@ -21,6 +22,7 @@ beforeAll(async () => {
   scenes = await import('../js/scenes.js');
   data = await import('../js/data.js');
   models = await import('../js/models.js');
+  ({ namedNodes } = await import('../js/bosses.js'));
 });
 afterAll(() => { for (const [n, d] of before) { if (d) Object.defineProperty(globalThis, n, d); else delete globalThis[n]; } });
 
@@ -203,6 +205,17 @@ describe('his model', () => {
     expect(box.plume.max.y).toBeGreaterThan(1.8);
     expect(models.ROLLO_BALL).toBe(0.8);
     expect(box.ball.min.y).toBeGreaterThan(-0.06);
+  });
+  test('a GLB\'s nodes are found by the brief\'s names, the first of each, with their place at rest', () => {
+    const six = ['bands', 'head', 'feelerL', 'feelerR', 'plume', 'ball'], root = new THREE.Group(), wrap = new THREE.Group();
+    root.add(wrap);
+    six.forEach((name, i) => { const o = new THREE.Mesh(); o.name = name; o.position.set(0, i, 0.1 * i); wrap.add(o); });
+    const twin = new THREE.Mesh(); twin.name = 'ball'; root.add(twin);
+    const n = namedNodes(root);
+    expect(Object.keys(n)).toEqual(six);
+    expect([n.ball === wrap.children[5], n.ball.userData.rest.toArray()]).toEqual([true, [0, 5, 0.5]]);
+    expect(typeof BOSS_MODS[KEY].pose).toBe('function');
+    for (const id of ['woods', 'peaks', 'shores']) expect(BOSS_MODS[id].pose).toBeUndefined();   // (their GLBs are posed as a whole, as ever)
   });
   test('the Catchers and unknown keys keep their rigs', () => {
     expect(models.bossDef('woods').parts.map((p) => p.name)).toContain('armL');

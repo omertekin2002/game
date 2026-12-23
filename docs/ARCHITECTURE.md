@@ -1512,7 +1512,8 @@ before and never reads the registry.
 dungeon room (`shape: 'rect'`, §9b.4). In a hall the room's walls hold Pip (no `arenaClamp`) and `clampArena` / `runTo` keep the boss
 `b.wallR ?? b.r` m off them; `game.vines[id]` has no mesh there, only the `target` the dungeon's doors follow. Beside `moves`,
 `states`, `predicates` and `always`, a module may have `init(b)`; `step(b, dt)`, run every step in any state; `pose(b, alpha, time)`,
-after the body is posed; `onHit(b, { dmg, fx, fz, yaw, kind })`, which returns what the hit did (`'knock'`: moved, not hurt; `null`:
+after the body is posed (a GLB's nodes are in `b.nodes` by name for such a module, `bosses.js namedNodes`, each with its place at rest in
+`userData.rest`: `pose` must do with the brief's nodes alone); `onHit(b, { dmg, fx, fz, yaw, kind })`, which returns what the hit did (`'knock'`: moved, not hurt; `null`:
 nothing) or `undefined` for the common rule; `clear(b)`, which takes away what it drew (called by `clearTells`: every end of a
 fight); `rush`, the states that hurt on contact; `tell`, `glints`, `sit { drop, lean }`, `headAt(b)`; and `warm(b)`, what the swap's
 warm-up should draw. A def may set `keepOut`, `room` and `coolP2`. While `b.ballR` > 0 the boss is a ball of that radius for the sword,

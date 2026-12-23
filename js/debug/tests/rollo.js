@@ -17,6 +17,7 @@
 //   the handover      three lines, the door seen and heard as it opens, no vines on it, rolloCalm, Talk; the same save when skipped; he
 //                     naps once Pip has been away; the win kept when Pip goes in the second he sits down
 //   in budget         his busiest frames ≤ 120 draw calls
+//   a GLB             the brief's six nodes are enough for the curl
 import { EV } from '../../events.js';
 import { BOSS_DEFS } from '../../boss/defs.js';
 import { PEBBLES, SULK_GAP } from '../../boss/rollo.js';
@@ -636,5 +637,20 @@ export default [
         if (b.dying) { if (game.fight) game.endFight(false); game.dropScenes && game.cutscene && game.dropScenes(); b.remove(); delete game.bosses[KEY]; unmet(t); game.S.dungeons[REALM()].open['r7:B1'] = true; game.spawnWorldActors(); }
       }
     } finally { info.autoReset = auto; t.note('rows', rows); await leave(t); }
+  }],
+  ['Sir Rollo: a GLB with the six nodes of his brief curls up, uncurls and sits as the rig does', async (t) => {
+    const { D } = t;
+    if (!await enter(t)) return;
+    const six = ['bands', 'head', 'feelerL', 'feelerR', 'plume', 'ball'];
+    try {
+      const b = fight(t, 4, 0), rig = b.nodes, own = six.filter((k) => k !== 'ball'), shows = () => [own.every((k) => b.nodes[k].visible), own.some((k) => b.nodes[k].visible), b.nodes.ball.visible].join();
+      b.nodes = Object.fromEntries(six.map((k) => [k, rig[k]]));
+      try {
+        t.frames(3, { draw: true }); t.eq(shows(), 'true,true,false', 'on his feet');
+        D.actors.boss('sulk'); t.frames(40, { draw: true }); t.eq(shows(), 'false,false,true', 'a ball');
+        b.st = 0; until(t, () => b.curl === 0, 90); t.frames(3, { draw: true }); t.eq(shows(), 'true,true,false', 'himself again');
+        b.hp = 0; b.startDying(); t.frames(70, { draw: true }); t.ok(b.sat, 'and he sits');
+      } finally { b.nodes = rig; for (const k of six) rig[k].visible = true; }
+    } finally { await leave(t); }
   }],
 ];

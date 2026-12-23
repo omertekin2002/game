@@ -62,6 +62,8 @@ export const PEBBLES = { near: 2, far: 7, clear: 1.6, apart: 2.1 };
  *  `back` m: so Pip mostly has a wall behind him, the roll that comes is short and its bonk near enough to reach. (From just
  *  anywhere he would cross the whole hall, and be himself again before Pip got there.) turn: how fast he faces him */
 const WALK = { want: 4.6, back: 3.2, speed: 3.0, turn: 4 };
+/** his own shape in a GLB: all of its nodes but `ball` (docs/roadmap/steps/M05-M08.md S-061a, the brief) */
+const LOAF = ['bands', 'head', 'feelerL', 'feelerR', 'plume'];
 /** the states in which he is a ball */
 const BALL = new Set(['rollWind', 'roll', 'sulk', 'plated']);
 /** the arrow is never shorter than this, its head whole (m); how high the glow round a plate stands (m) */
@@ -411,13 +413,14 @@ export default {
     if (k > 0 && !b.dying) R.rotation.z = R.rotation.x = 0;
     if (n.ball) {
       const a = clamp(k * 2, 0, 1), c = clamp(k * 2 - 1, 0, 1), pop = c + Math.sin(c * Math.PI) * 0.12;
-      n.loaf.visible = k < 0.5; n.ball.visible = k >= 0.5;
-      n.loaf.scale.set(1 - 0.1 * a, 1 + 0.12 * a, 1 - 0.36 * a);
+      n.ball.visible = k >= 0.5;
+      if (n.loaf) { n.loaf.visible = k < 0.5; n.loaf.scale.set(1 - 0.1 * a, 1 + 0.12 * a, 1 - 0.36 * a); }
+      else for (const q of LOAF) if (n[q]) n[q].visible = k < 0.5;   // (a GLB has the brief's six nodes and no `loaf` round them)
       n.ball.scale.setScalar(0.86 + 0.14 * pop);
       let spin = lerp(b.prevSpin, b.spin, alpha), back = 0;
       if (st === 'rollWind') back = -0.35 * Math.sin(Math.min(1, wind * 1.25) * Math.PI * 0.5);
       if (st === 'sulk' && !b.knock) spin += Math.sin(time * 1.9) * 0.05;
-      n.ball.rotation.x = spin; n.ball.position.z = back;
+      n.ball.rotation.x = spin; n.ball.position.z = n.ball.userData.rest.z + back;
     }
     // the roots close round him in the plate, and let go as he pops out
     if (n.roots) {
@@ -442,15 +445,15 @@ export default {
     if (!n.head) return;
     const walk = st === 'walk' && b.vel.lengthSq() > 0.05, ph = time * (walk ? 9 : 2), paddle = dizzy || (st === 'pebbleWind' && b.stT < 0.42);
     // his feet ripple along him as he walks, and paddle in the air
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 3 && n.legs0; i++) {
       const L = n['legs' + i], a = (paddle ? time * 11 : ph) + (i / 3) * TAU, on = walk ? 1 : paddle ? 0.8 : 0;
       L.position.y = L.userData.rest.y + Math.max(0, Math.sin(a)) * 0.07 * on; L.position.z = L.userData.rest.z + Math.cos(a) * 0.08 * on;
     }
     const blink = !dizzy && !nap && time % 4.1 < 0.13, up = aw > 0 ? 0.12 * aw : 0;
-    n.eyes.visible = !dizzy && !nap && !blink; n.dizzy.visible = dizzy; n.shut.visible = nap || blink;
+    if (n.eyes) { n.eyes.visible = !dizzy && !nap && !blink; n.dizzy.visible = dizzy; n.shut.visible = nap || blink; }
     n.head.rotation.set(nap ? 0.12 : -up + Math.sin(time * 1.3) * 0.02, 0, dizzy ? Math.sin(time * 5) * 0.1 : 0);
     const f = dizzy ? Math.sin(time * 6) * 0.25 : Math.sin(time * 1.7) * 0.07, out = aw * 0.35;
-    n.feelerL.rotation.set(nap ? 0.5 : -0.1 - out, 0, -out + f); n.feelerR.rotation.set(nap ? 0.5 : -0.1 - out, 0, out + (dizzy ? f : -f));
-    n.plume.rotation.set(Math.sin(time * 1.5) * 0.04 + (walk ? Math.sin(ph) * 0.05 : 0) + (st === 'stunned' ? 0.25 : 0), 0, Math.sin(time * 1.1) * 0.03);
+    if (n.feelerL && n.feelerR) { n.feelerL.rotation.set(nap ? 0.5 : -0.1 - out, 0, -out + f); n.feelerR.rotation.set(nap ? 0.5 : -0.1 - out, 0, out + (dizzy ? f : -f)); }
+    if (n.plume) n.plume.rotation.set(Math.sin(time * 1.5) * 0.04 + (walk ? Math.sin(ph) * 0.05 : 0) + (st === 'stunned' ? 0.25 : 0), 0, Math.sin(time * 1.1) * 0.03);
   },
 };

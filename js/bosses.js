@@ -40,13 +40,19 @@ const GLINTS = { woods: [[0, 0.95, 0.35]], shores: [[1.05, 0.62, 0.95], [-1.05, 
 const SIT = { drop: 0.35, lean: 0.12 };
 export { RING_HINT } from './boss/grumble.js';
 
+/** a GLB's named objects, for a module that poses its boss (S-061a): name → the first of that name, its place at rest kept as a rig's is */
+export function namedNodes(root) {
+  const out = {};
+  root.traverse((o) => { if (o.name && !out[o.name]) { out[o.name] = o; o.userData.rest = o.position.clone(); } });
+  return out;
+}
 /** a guardian's body: its shipped GLB (makeModel), else the procedural rig (instRig + bossDef) → { group, mats (this
  *  instance's own materials: dispose them with the body; the geometry is the shared template's), nodes, height (its
  *  in-game height, m), glb }. The Boss builds its body here, and so do the bloom watchers (cutscenes.js, S-006) */
 export function bossBody(id, outline = 'prop') {
   const def = BOSS_DEFS[id];
   const glb = makeModel(def.model, { outline });
-  if (glb) return { group: glb.group, mats: glb.materials, nodes: {}, height: glb.height, glb: true };
+  if (glb) return { group: glb.group, mats: glb.materials, nodes: BOSS_MODS[id] && BOSS_MODS[id].pose ? namedNodes(glb.group) : {}, height: glb.height, glb: true };
   const r = instRig(bossDef(shortKey(id)), { outline });
   return { group: r.root, mats: r.mats, nodes: r.nodes, height: def.height, glb: false };
 }
@@ -58,8 +64,9 @@ export class Boss {
    *  its handover (S-005; Continue before the bloom): state 'sat', no tells, never attacks, its collider kept. `opts.nap` (S-061a):
    *  a calmed boss asleep in its hall, without a rematch to wake it for.
    *  S-061a, what a module (js/boss/<name>.js) may add beside its moves and states: init(b); step(b, dt), every step whatever the
-   *  state; pose(b, alpha, time), after the body is posed; onHit(b, h) → what the hit did ('knock': no harm), or null for the
-   *  common rule; clear(b), what it drew goes; rush, the states that hurt on contact; sit { drop, lean }, headAt(b); tell, glints */
+   *  state; pose(b, alpha, time), after the body is posed (b.nodes: the rig's, or a GLB's by name); onHit(b, h) → 'knock' (moved, not
+   *  hurt), null (nothing happens) or undefined (the common rule); clear(b), what it drew goes; rush, the states that hurt on
+   *  contact; sit { drop, lean }, headAt(b); tell, glints */
   constructor(id, arena, opts = {}) {
     this.id = id;
     const def = (this.def = BOSS_DEFS[id]);
