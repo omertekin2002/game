@@ -348,6 +348,7 @@ export default function register(suite) {
         t.ok(Math.hypot(r.pos.x, r.pos.z) < 0.5, 'boss moved into configured arena for the fight', { x: r.pos.x, z: r.pos.z });
         t.eq(game.vines[id] && game.vines[id].target, 1, 'vines seal the configured arena');
         // getting dizzy returns Pip to the after spot and puts the sleeping boss back there
+        game.ui.feed.clear();   // (the test before this one told of its gems a second of real time ago)
         game.playerDown();
         t.ok(until(t, () => !game.fight && game.player.state === 'normal' && !game.trans, 6 * 60) >= 0, 'dizzy respawn finishes');
         t.eq(game.ui.toastEl && game.ui.toastEl.textContent, 'Pip woke up beside After Boss.', 'dizzy toast matches the after-spot respawn');

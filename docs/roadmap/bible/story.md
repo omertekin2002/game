@@ -768,7 +768,7 @@ on all three (chapter tests run both Pine→Arch and Arch→Pine orders).
 
 *Trigger:* `towerOpen`. *Sets:* `beacon:duskwick` (4), `act2done`, later `sneeze2`. *Gives:* `sunglass`, a heart
 container (the dungeon's). Dungeon: [dungeons.md#d5](./dungeons.md#d5); boss the Wickwork Moth:
-[creatures.md#boss-wickwork](./creatures.md#boss-wickwork).
+[creatures.md#boss-wickwork-moth](./creatures.md#boss-wickwork-moth).
 
 Quest `q:ch12` steps: 0 enter the Tower · 1 find the Sunglass (floor 3) · 2 calm the Wickwork Moth · 3 kindle the
 great lamp · 4 (scene) · 5 go home. Hints: "Mirrors turn when you hit them. Where does the light want to go?" / "Hit
@@ -894,7 +894,7 @@ Lumbra doesn't like anything. Except me." Digby stays in Burrowbottom from here 
 don't get on. He thinks I'm a root.").
 
 **Memory knots** (step 6). Twelve knots ring the Taproot; knots 1-3 glow from `lumbraCalm`. `[E] Touch · Memory`
-loads the Remembered Isle at that memory ([atlas-home.md#remembered](./atlas-home.md#remembered)); the scene script
+loads the Remembered Isle at that memory ([atlas-home.md#remembered-isle](./atlas-home.md#remembered-isle)); the scene script
 and placed young cast are in [lore.md#memories](./lore.md#memories). Each sets `mem:<n>` at its first step, and
 returns Pip to the knot. Knots stay touchable for ever (tone rule 8).
 

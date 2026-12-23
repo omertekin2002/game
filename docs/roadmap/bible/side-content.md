@@ -869,7 +869,7 @@ Journal: open "Three kits are lost in the mist. Nutmeg says they are not lost. N
 <a id="ss-22"></a>
 #### ss-22 The Sawmill Song
 
-**Owner** Foreman Knock (a woodpecker, the sawmill's foreman; [cast.md#foreman-knock](./cast.md#foreman-knock)) ·
+**Owner** Foreman Knock (a woodpecker, the sawmill's foreman; not in cast.md yet) ·
 **Land** Pinewhistle (Sawmill Run) · **Build** S-111 · **Unlock** `flag:beacon.pinewhistle` · **Reward** 35 gems ·
 **Time** 20 min
 
@@ -994,7 +994,7 @@ bun. The octopus is complete. I have checked my own drawers. Nothing."
 <a id="ss-26"></a>
 #### ss-26 The Moon Pool
 
-**Owner** Nana Kelp (the Raft's oldest otter; [cast.md#nana-kelp](./cast.md#nana-kelp)) · **Land** Archwater (the
+**Owner** Nana Kelp (the Raft's oldest otter; not in cast.md yet) · **Land** Archwater (the
 Great Arch and its Moon Pool) · **Build** S-132 · **Unlock** `ability:tidebell` · **Reward** 35 gems · **Time** 20 min
 
 The otters say that before the beacon went dark, the moon "came down to swim" in the Moon Pool at midnight. Since the
@@ -1314,7 +1314,7 @@ rings at dusk. Pinch claims the salt is from the sea air. Pinch lives at the bea
 <a id="ss-37"></a>
 #### ss-37 The Whale Who Rolls Over
 
-**Owner** the Snoozing Whale (an islet that is a sleeping whale; [cast.md#the-snoozing-whale](./cast.md#the-snoozing-whale))
+**Owner** the Snoozing Whale (an islet that is a sleeping whale; [cast.md#hummock](./cast.md#hummock))
 · **Land** the Glassway · **Build** S-216 · **Unlock** `flag:ch14` and `ability:tidebell` · **Reward** 35 gems ·
 **Time** 20 min
 

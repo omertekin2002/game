@@ -38,7 +38,7 @@ import { SAVE_KEY } from '../../data.js';
 import { t as text } from '../../text/index.js';
 import { actors as TA, combat as TC } from '../../tune.js';
 import { rec, stubHurt } from './wp5.js';
-import { byState, inBand, kept, median, play, short, tuned } from './rollo-bots.js';
+import { ROWS, byState, fightOnce, inBand, kept, median, play, short, tuned } from './rollo-bots.js';
 
 const KEY = 'under_roots:rollo', DEF = () => BOSS_DEFS[KEY], REALM = () => DEF().realm, M = () => DEF().moves;
 const until = (t, cond, max) => { for (let i = 0; i < max; i++) { if (cond()) return i; t.frames(1); } return cond() ? max : -1; };
@@ -875,6 +875,7 @@ export const heavy = [
   ['Sir Rollo, balance: a careful player with 4 hearts and the wooden sword wins 18 of 20 fights or more in 45-90 s with at most 3 hearts lost', balance('wooden', (t, rows) => {
     t.note('median', median(rows.map((r) => r.T)));
     t.ok(rows.filter(inBand).length >= Math.ceil(0.9 * rows.length), `${rows.filter(inBand).length} of ${rows.length} in the band`, short(rows.filter((r) => !inBand(r))));
+    t.eq(JSON.stringify(fightOnce(t, { ...ROWS.wooden, seed: rows[0].seed })), JSON.stringify(rows[0]), 'the first fight again, after all the others: the same');
   })],
   ['Sir Rollo, balance: with the Shiny Sword his median fight is under 60 s', balance('shiny', (t, rows) => {
     const T = rows.map((r) => r.T);

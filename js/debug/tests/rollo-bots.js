@@ -83,7 +83,7 @@ export function fightOnce(t, { player, seed, sword = 1, hearts = 4, rematch = fa
   for (const k of ['handover:', 'nap:']) if (rematch) S.flags[k + KEY] = true; else delete S.flags[k + KEY];
   if (rematch) S.bosses[KEY] = true; else delete S.bosses[KEY];
   game.spawnWorldActors(); game.enemies = [];
-  for (const P of [game.fx.norm, game.fx.add]) { P.free.push(...P.list); P.list.length = 0; }   // (a seed's fight is the same whatever was played before it)
+  for (const P of [game.fx.norm, game.fx.add]) { P.free.push(...P.list); P.list.length = 0; }   // (a seed's fight is the same whatever was played before it: see rehearse, too)
   game.time = 0; game.ambT = 0; game._tgt = null; game.view.shk.reset();
   D.seed(seed);
   const b0 = boss(t);
@@ -113,6 +113,16 @@ export function fightOnce(t, { player, seed, sword = 1, hearts = 4, rematch = fa
   if (game.fight) game.endFight(true);
   return out;
 }
+let rehearsed = false;
+/** the page's first fight is not the one its seed gives later: what a fight draws for the first time (a stripe, a pebble …) is made then
+ *  and kept, and three.js takes the ids of a new object from Math.random. So a whole fight, all his moves and a hit or two in it, goes
+ *  before the first that counts */
+export function rehearse(t) {
+  if (rehearsed) return;
+  rehearsed = true;
+  fightOnce(t, { player: 'careful', seed: 1 });
+  fightOnce(t, { player: 'never', seed: 1 });
+}
 export const median = (v) => { const s = v.slice().sort((x, y) => x - y), n = s.length >> 1; return s.length % 2 ? s[n] : (s[n - 1] + s[n]) / 2; };
 
 /** the table: a row's fights and what each and all of them must be (creatures.md#balance-targets, docs/roadmap/steps/M05-M08.md S-061b) */
@@ -129,6 +139,7 @@ const played = new Map();
 export async function play(t, name, o = {}) {
   const R = ROWS[name], n = o.seeds || R.seeds, seeds = Array.isArray(n) ? n : Array.from({ length: n }, (_, i) => i + 1), key = name + ':' + seeds + ':' + (o.react ?? '');
   if (!played.has(key)) {
+    rehearse(t);
     const out = [];
     for (const seed of seeds) { out.push(fightOnce(t, { ...R, seed, ...(o.react != null ? { react: o.react } : {}) })); await t.wait(0); }
     played.set(key, out);

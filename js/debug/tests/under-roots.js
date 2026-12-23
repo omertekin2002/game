@@ -51,6 +51,7 @@ import { navMarkers } from '../../hud/nav.js';
 import { EV } from '../../events.js';
 import { t as text } from '../../text/index.js';
 import { forgetAsked } from '../../hud/journal.js';
+import { STAIRS } from '../../hud/nav.js';
 
 const ID = 'under_roots', ROLLO = 'under_roots:rollo';
 const mod = (game) => game.modules.find((m) => m && m.name === 'dungeon');
@@ -376,6 +377,35 @@ const tests = [
       // out of the root door the camera stands on the apron, not in the Tree's roots
       t.ok(cam.z < game.world.rootDoor.z - 0.3, 'before the door', [cam.x, cam.z]);
     } finally { t.note('rows', rows); D.setView('fp', { instant: true }); D.flags.set('wennaAwake', null); }
+  }],
+
+  ['Under the Roots, the cellars\' marks as they are drawn: the Wick Wheel turns with its hit, a hatch\'s lid tips up, the map card has a stair at either end of each', async (t) => {
+    const { game, D } = t, W = await enter(t);
+    if (!W) return;
+    const E = W.dungeon.ents, m4 = new t.THREE.Matrix4(), q = new t.THREE.Quaternion(), r0 = new t.THREE.Quaternion(), v = new t.THREE.Vector3(), w = new t.THREE.Vector3();
+    /** how far instance `piece` of entity id is turned from where the layout put it (degrees) */
+    const turned = (id, piece) => { const s = mod(game).view.kit.slots[id].find((x) => x.piece === piece); s.mesh.getMatrixAt(s.i, m4); m4.decompose(v, q, w); return +((q.angleTo(r0.setFromAxisAngle(new t.THREE.Vector3(0, 1, 0), s.p.rot || 0)) * 180) / Math.PI).toFixed(1); };
+    D.give('lantern'); D.god(true); D.freezeAI(true); D.dungeon.warp('r4'); t.frames(3);
+    t.eq(turned('r4:^1', 'sealed_hatch'), 0, 'the lid lies shut');
+    D.dungeon.open('r4:^1'); until(t, () => mod(game).pz.ways.find((x) => x.e.id === 'r4:^1').k === 1, 90); t.frames(2);
+    t.ok(turned('r4:^1', 'sealed_hatch') > 75, `and tips up (${turned('r4:^1', 'sealed_hatch')}°)`);
+    D.dungeon.warp('r10'); t.frames(3);
+    t.eq(turned('r10:s1', 'wick_rim'), 0, 'the wheel at rest');
+    D.dungeon.hit('r10:s1'); let most = 0; const n = until(t, () => { const a = turned('r10:s1', 'wick_rim'); most = Math.max(most, a); return a > 20 && a < 160; }, 120);
+    t.ok(n >= 0, 'turning'); t.frames(120); t.ok(turned('r10:s1', 'wick_rim') > 170, `half round and there it stays (${turned('r10:s1', 'wick_rim')}°)`); t.dlgDone(); t.frames(3);
+    // the map card: three steps in a colour a pair, at the hatch and at the foot of its steps
+    game.S.dungeons[ID].rooms = { r4: true, r10: true }; D.dungeon.warp('r2'); t.frames(3);
+    const ui = game.ui, hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+    ui.openMap(game.player.pos, game.view.yaw, game.S); t.frames(1);
+    try {
+      const c = ui.mapCard, tiles = c.dmodel.stairs.map((x) => x.id).sort();
+      t.eq(tiles.join(), 'r10:^1,r4:^1', 'both ends of the one he has seen');
+      const tone = (e) => { const s = c.sc, x0 = Math.floor(((e.x - 0.9) * s + c.cw / 2) * c.d), z0 = Math.floor(((e.z - 0.9) * s + c.cw / 2) * c.d), k = Math.ceil(1.8 * s * c.d), px = c.x.getImageData(x0, z0, k, k).data, C = STAIRS.map(hex); let hits = 0; for (let i = 0; i < px.length; i += 4) if (C.some(([a, b, d]) => Math.abs(px[i] - a) + Math.abs(px[i + 1] - b) + Math.abs(px[i + 2] - d) < 30)) hits++; return hits / (px.length / 4); };
+      for (const id of ['r4:^1', 'r10:^1']) t.ok(tone(E[id]) > 0.2, `${id}: drawn on its tile (${tone(E[id]).toFixed(2)} of it)`);
+      t.ok(tone({ x: E['r4:^1'].x + 4, z: E['r4:^1'].z }) < 0.02, 'and nowhere beside it');
+      const leg = [...ui.mapEl.querySelectorAll('.legend span')].map((x) => x.textContent.replace('★', '').trim());
+      t.eq(leg.join(), ['room', 'locked', 'bud', 'boss', 'stairs', 'treasure'].map((k) => text('ui.map.dungeon.' + k)).join(), 'the legend names the buds and the stairs too');
+    } finally { ui.closeMenu(true); t.frames(1); }
   }],
 
   ['Under the Roots, Ask the Tree: asked twice at one puzzle, the next one starts unasked, with the button to ask', async (t) => {

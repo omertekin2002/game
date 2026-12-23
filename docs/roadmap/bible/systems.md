@@ -1391,7 +1391,7 @@ Pip starts with **3 hearts** (6 HP) and ends at **14** (28 HP). The `normalize` 
 the v9 bump (headroom, so the owner can restore 16 hearts without another bump); the content gives 14. Petals at S-072
 (owner decision 3, CANON §15.3: default 14 hearts, 6 petals per heart). Each container adds a whole heart (+2 HP) and
 fills every heart; every 6th petal does the same. From Act III, dungeon combat rooms run two waves of mixed archetypes at
-their land's pattern tier ([creatures.md#pattern-tiers](./creatures.md#pattern-tiers)), so the fights still count.
+their land's pattern tier ([creatures.md#tiers](./creatures.md#tiers)), so the fights still count.
 
 | Source | Hearts | Running total | When |
 |---|---|---|---|
