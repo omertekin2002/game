@@ -418,7 +418,7 @@ alpha · `#ffd98a` core fading to transparent · Fallback: a canvas radial gradi
 | State | Condition | What shows | Draw |
 |---|---|---|---|
 | Mote's light (early) | from New Game until `moteNamed`, at night (21:00-04:00), one night in three (`dayIndex % 3 === 0`, the first night included; S-011b) | the same glow, waypoints and speed as the row below; Hoot remarks on it once ([story.md#act-I-sky](./story.md#act-I-sky)) | in the sky buffer |
-| Mote's light | `moteNamed` and not `mainEnding`, at night, two nights in three (`(dayIndex * 7 + 3) % 3 !== 0`) | a 6 m additive glow (`horizon_window`, tint `#fff0b0`) drifting along three waypoints on the sky isle's rim at 0.03 sprite-widths per second | in the sky buffer |
+| Mote's light | `moteNamed` and not `mainEnding`, at night, two nights in three (`(dayIndex * 7 + 3) % 3 !== 0`) | a 6 m additive glow (its own cell `mote_light`, drawn in code: white core, `#fff0b0` rim) drifting along three waypoints on the sky isle's rim at 0.03 sprite-widths per second | in the sky buffer |
 | Scrap lamps | `ch18` or later | 12 tiny steady glows (2 m) scattered over the sky isle's meadow at night | sky buffer |
 | The Ladder (far) | `act2done` until `ch19` | `sky_ladder` billboard at `az` 2.40, R 900, from y 0 up to y 420, width 6 m, a ribbon of lamp-lights shimmering upward at 0.1 Hz | sky buffer |
 | The Ladder's foot | `ch19` until `mainEnding` | a world-space column of camera-facing quads (the same `sky_ladder` texture) centred on the Tree (0, −1.5) from Y 24 to Y 260, fogged; canopy leaves drift upward around it (40 particles) | 1 draw + particles |

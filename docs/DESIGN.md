@@ -433,7 +433,7 @@ Act I deepened (milestone M02, S-008 – S-014) makes the first act read as a st
 - **The isles on the horizon** (S-064, `js/sky-home.js` `SKY_HOME`): six painted isles stand at their true compass bearings, the
   same ones the chart and the story use: Pinewhistle (north-north-west), Archwater and Kettle Isle (east), Duskwick (south-south-east),
   Saltglass Flats (south-south-west) and Threemills (west). At night the four near ones have lit windows: the old pine, the arch,
-  Duskwick's Tower and village, the three mills. They go out for good when Wenna wakes (I.6) and come back one isle at a time
+  Duskwick's Tower and village, the three mills. They go out when Wenna wakes (I.6) and come back one isle at a time
   as its beacon is kindled. Kettle Isle and Saltglass Flats are only pale shapes in the mist until Act Two ends; their windows wait for
   their Stair Stones. The scene I.6 (§9, Wenna wakes) is the first to point at them.
 - **The sky-isle light** (S-011b, `js/sky-home.js`): a small moving light on the sky isle on night 0 and every third

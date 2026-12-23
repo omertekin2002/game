@@ -223,7 +223,7 @@ bun run test:chapter <id> | --group <g>  # headless Chromium: a chapter played f
 
 `tests/assets.test.js` audits `assets/manifest.js` in pure JS (no Python/Pillow required): every key's files exist and
 stay within their size limits, atlas JSON cells fit their images, realm tags match the files' folders, and every key has
-a fallback in `js/realms/fallbacks.js`.
+a fallback in `js/realms/fallbacks.js`. `SMOKE_QUERY='noassets=all' bun run test:smoke` is the smoke test with no art.
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
 (`.github/workflows/ci.yml`) runs 16 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`

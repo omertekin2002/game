@@ -3,7 +3,7 @@
 //   S-064, the isles on the horizon (js/sky-home.js SKY_HOME, js/sky.js SkySprites):
 //   at their bearings    six painted cards where the table says, every window's light on its painted spot (read back from the
 //                     picture), a card without its painting is not drawn, nor are its windows
-//   the lights           on from dusk to dawn, dark for good from wennaAwake, each back with its beacon; a scene's own light, which
+//   the lights           on from dusk to dawn, dark from wennaAwake until each isle's beacon; a scene's own light, which
 //                     a new session and another realm end; nothing is written while nothing changes
 //   the mist             Kettle Isle and Saltglass Flats until act2done, and their stones' windows
 //   one draw             all of it in the sky-sprite call there was
@@ -90,15 +90,17 @@ async function painted(t) {
   if (n < SKY_HOME.cards.length) t.note('skipped', `${n} of ${SKY_HOME.cards.length} paintings`);
   return n === SKY_HOME.cards.length;
 }
-/** the horizon's quads alone (no cloud) drawn by a narrow camera at the eye that looks at (az, y) of a card R m out → the mean colour
- *  [r, g, b] of the middle of the picture, 0..255 */
-function look(t, az, y, R) {
+/** the horizon's quads alone (no cloud) drawn by a narrow camera at the eye, or at `high` m, that looks at (az, y) of a card R m out → the
+ *  mean colour [r, g, b] of the middle of the picture, 0..255 */
+function look(t, az, y, R, high = null) {
   const { game } = t, P = game.sky.sprites, r = game.renderer, g = P.mesh.geometry, rt = new THREE.WebGLRenderTarget(32, 32), px = new Uint8Array(4 * 4 * 4);
   const cam = new THREE.PerspectiveCamera(1, 1, 0.1, 1000), e = game.camera.position, sc = new THREE.Scene(), home = P.mesh.parent, at = P.cards[0].i, end = P.cards[P.cards.length - 1].win.at(-1);
-  cam.position.copy(e); cam.lookAt(e.x + Math.sin(az) * R, y, e.z + Math.cos(az) * R); cam.updateMatrixWorld();
+  const camY = P.u.uCamY, y0 = camY.value;   // (the shader places every quad by the drawn camera's height)
+  cam.position.copy(e); if (high !== null) cam.position.y = camY.value = high;
+  cam.lookAt(e.x + Math.sin(az) * R, y, e.z + Math.cos(az) * R); cam.updateMatrixWorld();
   sc.add(P.mesh); g.setDrawRange(at * 6, (end - at + 1) * 6);
   const was = r.getRenderTarget();
-  try { r.setRenderTarget(rt); r.clear(); r.render(sc, cam); r.readRenderTargetPixels(rt, 14, 14, 4, 4, px); } finally { r.setRenderTarget(was); g.setDrawRange(0, Infinity); home.add(P.mesh); rt.dispose(); }
+  try { r.setRenderTarget(rt); r.clear(); r.render(sc, cam); r.readRenderTargetPixels(rt, 14, 14, 4, 4, px); } finally { camY.value = y0; r.setRenderTarget(was); g.setDrawRange(0, Infinity); home.add(P.mesh); rt.dispose(); }
   return [0, 1, 2].map((k) => px.reduce((s, v, i) => s + (i % 4 === k ? v : 0), 0) / 16);
 }
 
@@ -183,16 +185,18 @@ export default function register(suite) {
       const isle = P.list.find((q) => q.key === 'sky_isle');
       t.ok(isle && isle.az === 2.3 && isle.R === 900 && isle.y === 135 && isle.w === 92, 'the sky isle where it was', isle);
       // each window's light, in the picture: warm and bright at its spot when lit, the dark isle when not, nothing beside it (the
-      // mist off the two far isles, so each is dark against the sky)
+      // mist off the two far isles, so each is dark against the sky). And from 32 m up, where I.6 films them: most hang below the horizon there
       D.freezeTime(true); D.setTime(23); D.flags.set('act2done', true); t.frames(1);
       const rows = [];
       for (const c of SKY_HOME.cards) for (const [u, v, size] of c.windows) {
-        const y = (1 - v) * c.w * P.atlas.cells[c.key].aspect, at = (o) => c.az - ((u + o - 0.5) * c.w) / SKY_HOME.R, see = (o) => look(t, at(o), y, SKY_HOME.R);
-        D.sky.win(c.key, 1); t.frames(1); const on = see(0), by = see(size);
-        D.sky.win(c.key, 0); t.frames(1); const off = see(0), byOff = see(size);
+        const y = (1 - v) * c.w * P.atlas.cells[c.key].aspect, at = (o) => c.az - ((u + o - 0.5) * c.w) / SKY_HOME.R, see = (o, high) => look(t, at(o), y, SKY_HOME.R, high);
+        D.sky.win(c.key, 1); t.frames(1); const on = see(0), by = see(size), onUp = see(0, 32);
+        D.sky.win(c.key, 0); t.frames(1); const off = see(0), byOff = see(size), offUp = see(0, 32);
         D.sky.win(c.key, null);
-        rows.push([c.land, u, v, on.map(Math.round), off.map(Math.round)]);
-        t.ok(on[0] > off[0] + 90 && on[1] > off[1] + 60 && on[0] >= on[2], `${c.land} (${u}, ${v}): a warm light there`, { on, off });
+        rows.push([c.land, u, v, on.map(Math.round), off.map(Math.round), onUp.map(Math.round), offUp.map(Math.round)]);
+        const warm = (a, b) => a[0] > b[0] + 90 && a[1] > b[1] + 60 && a[0] >= a[2];
+        t.ok(warm(on, off), `${c.land} (${u}, ${v}): a warm light there`, { on, off });
+        t.ok(warm(onUp, offUp), `${c.land} (${u}, ${v}): and as warm from 32 m up`, { y, onUp, offUp });
         t.ok(by.every((q, k) => Math.abs(q - byOff[k]) < 2), `${c.land} (${u}, ${v}): and none a window's width beside it`, { by, byOff });
         t.ok(off[2] < 140, `${c.land} (${u}, ${v}): dark, on the isle`, off);
       }

@@ -23,9 +23,9 @@ import { CLOUD, KEYS, MOTE_LIGHT, SKY_HOME, WATER as HOME_WATER, cardState, mote
 import { PALETTES, cloudFrom, skyFrom, waterOf } from './realms/palettes.js';
 export { dayIndex } from './sky-home.js';
 
-// the shipped home sky rows (KEYS), cloud tints (CLOUD) and deep-water colour live in js/sky-home.js (three-free, so the
-// realm palettes, js/realms/palettes.js, build on them under `bun test`); re-exported here unchanged. A realm's own rows come
-// from its W.palette (S-027: Sky.onWorld)
+// the shipped home sky rows (KEYS), cloud tints (CLOUD) and deep-water colour live in js/sky-keys.js (no imports: the realm
+// palettes, js/realms/palettes.js, build on them under `bun test` and in the world worker); js/sky-home.js and this file
+// re-export them unchanged. A realm's own rows come from its W.palette (S-027: Sky.onWorld)
 export { KEYS, CLOUD };
 export const WATER_DEEP = new THREE.Color(HOME_WATER.deep);
 
