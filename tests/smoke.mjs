@@ -19,7 +19,9 @@ const STEP_TIMEOUT = 60_000;
 // nolock=1: the game looks by mouse drag instead of capturing the pointer. Headless Chromium keeps feeding mouse
 // moves to a page that holds the pointer lock; at software-WebGL frame rates the page cannot drain them and the
 // browser process grows by about 100 MB a second until the runner is out of memory.
-const QUERY = '?debug=1&nolock=1';
+// SMOKE_QUERY=<k=v&…> is appended to it: `SMOKE_QUERY='noassets=all' node tests/smoke.mjs` is the same run with no art.
+const EXTRA = String(process.env.SMOKE_QUERY || '').trim().replace(/^[?&]+/, '');
+const QUERY = '?debug=1&nolock=1' + (EXTRA ? '&' + EXTRA : '');
 const shot = () => new URL('../test-results/smoke-core-failure.png', import.meta.url);
 
 const step = (msg) => console.log(`[smoke] ${msg}`);

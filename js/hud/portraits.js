@@ -4,7 +4,10 @@
 import { Assets } from '../assets.js';
 
 /** portrait key → [the disc's colour (the first of the cast entry's palette), the initial] */
-export const FACES = { portrait_rollo: ['#5d7391', 'R'] };
+export const FACES = {
+  portrait_rollo: ['#5d7391', 'R'],
+  portrait_nell: ['#c2563f', 'N'],   // (her scarf: her name reads on it at 4.5:1, and her feathers are the box's own cream)
+};
 export const isFace = (key) => typeof key === 'string' && Object.hasOwn(FACES, key);
 
 /** the box's inside for face `key` */

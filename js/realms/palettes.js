@@ -3,11 +3,11 @@
 // names its palette (REALMS[id].palette) and its World carries it as W.palette (js/realms/index.js decorateHome, RealmWorld);
 // the consumers read the world's palette instead of globals: js/atmo.js (region fog), js/sky.js (sky rows, cloud tints,
 // the far sea, skyFixed), js/terrain.js (the 7 splat layers, the cliff, the water colours).
-//  - PALETTES.home is the shipped look, built from the shipped values themselves (TUNE.atmo.fog, sky-home's KEYS / CLOUD /
+//  - PALETTES.home is the shipped look, built from the shipped values themselves (TUNE.atmo.fog, sky-keys.js KEYS / CLOUD /
 //    WATER, terrain's layer keys, REGIONS' ambient beds), so home renders exactly as before.
 //  - Every other palette states its colours as the bible's table does: sky / cloud as { day, gold, dusk, night }
 //    overrides (skyFrom / cloudFrom apply them to home's rows), hexes as '#rrggbb' strings or numbers (hexOf).
-import { CLOUD, KEYS, WATER } from '../sky-home.js';
+import { CLOUD, KEYS, WATER } from '../sky-keys.js';
 import { atmo as TA } from '../tune.js';
 import { REGIONS } from '../data.js';
 

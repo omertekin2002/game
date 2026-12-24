@@ -166,7 +166,8 @@ frame), `front` (`at` by itself, from 7 m before it on Pip's side, 2.2 m up: a d
    then `after`, in order, so a skipped scene leaves exactly the save state of a watched one.
 2. **Replayable.** `replay: true` scenes are listed in the journal's Lore tab once seen; a replay runs with flags
    and `after` disabled and restores Pip where he stood.
-3. **Never mid-fight.** `when` always includes `calm` (no enemy within 24 m, no boss fight, no modal open). An
+3. **Never mid-fight.** `when` always includes `calm` (no enemy within 24 m, no boss fight, no modal open; a scene with `shoo` waits only for one that is
+   just attacking Pip, and sends the critters home in its first dark, [decision 32](#decisions)). An
    `auto` scene whose `when` becomes true during a fight waits.
 4. **Never more than 90 s** unskipped, except the finale's Given Light (180 s) and ch22 (150 s).
 5. **First person.** At scene start the runner remembers the view mode, shows Pip's GLB for every shot except `pov`
@@ -393,6 +394,7 @@ scene starts the moment he enters the village at dusk or night. It cannot be mis
 ```js
 steps: [
   { fade: 'out', dur: 0.4 },
+  { emit: 'jetty.none' },                                    // watched again: her boat is not there yet
   { emit: 'warp', who: 'pip', at: 'xyz:0,0,10.5', face: 'w:greatTree.face' },
   { emit: 'face', who: 'wenna', state: 'awake' },
   { shot: 'two', at: 'w:greatTree.face', from: 'pip', dur: 0 },
@@ -529,8 +531,9 @@ At line 3: `fade white 0.3`, the jetty planks appear (the `placeJetty` built sta
 a ripple (`sfx.duckRipple`). `after: ['set:jettyOpen']`. `[E] Sail · the Dandelion` now works at the jetty
 ([systems.md#travel](./systems.md#travel)).
 
-**Before Duskwick ships**, every isle on the chart is a fog bank and Nell says "Nell won't risk the fog yet." as a
-toast; the compass reads "The isle is blooming ✿". From the Duskwick release on, the compass reads "Sail to
+**Before Duskwick ships**, every isle on the chart is a fog bank and picking one shows "Nell won't risk the fog yet." as a
+toast; the compass reads "To be continued ✿", the journal ends with a greyed "Chapter 8 · To be continued ✿", and Nell says the fog
+is thick past the reef (S-068b; [decision 32](#decisions)). From the Duskwick release on, the compass reads "Sail to
 Duskwick" and the chart shows Duskwick clear.
 
 *End state* (`ch7-end`): `lanternGot`, `rolloCalm`, `jettyOpen`, item `lantern`, `q:ch7` done, `q:ch8` active.
@@ -1729,3 +1732,36 @@ radial gradient in the listed colours.
 27. **Act IV attack lock:** Pip's attack input is disabled within 12 m of Mote throughout Act IV (Pip never hits Mote).
 28. **Before the true-ending threshold**, Shellby states the numbers plainly (8 letters, 50 acorns) and the journal
     shows both counts.
+29. **Wenna at the pedestal as built** (2026-12-23, S-065). Her name on the plate is `#8a6230`, the same brown a little darker than `#b8894a`,
+    which reads at only 2.8:1 on `#fff1c9` (the step asks for 4.5:1). The game has no dark theme, so the frame's dark values wait
+    for one. **Turn rule:** when a stage's lines are all heard and `lines[wennaLine % n]` is the line she said last, she says the next
+    one, so no line comes twice running. **Night line:** the night is numbered by the running clock's day (`clock.day`, +1 at 05:00)
+    and not by `floor(playTime / 480)`, which drifts into the night as scenes hold the clock and would wake her twice. The look goes up to
+    her face for a Talk and back to the pedestal after, in both cameras, but only from within 60° of the pedestal's front and for a
+    turn of 60° at most: from beside or behind it the view would swing round to bare bark. With Motion comfort it stays on the pedestal.
+    It takes up to 15° of the player's own turning along and still comes back; past that the look is the player's. `wennaLine` counts the
+    Talks and has no upper end (the step's 0-60 took it for the lines heard). In a scene her music lasts from her first box to the
+    scene's end.
+30. **I.6 as built** (2026-12-23, S-066). It plays at 19:30 when the clock is earlier: at 17:24, when it may first start, the sky is still light and the
+    isles' windows, the lighthouse beam and the streaks could not be seen. The evening has come when it ends, watched or skipped. The streaks fly
+    the short way round the sky, not in a straight line over the Tree, so each leaves its isle in the picture. The view on the isles is narrow (27° wide)
+    and opens on the long turns; with Motion comfort it cuts. The wide shot of Shellby and Wenna stands behind Pip and Shellby, both in the picture under
+    her face. The camera cuts to the root door and back to Pip (behind a blink): the straight way goes through the Tree. While the door stands open the root that
+    reached into its hollow is cut away. In a replay her name plate reads as it first did. Shellby walks home after it. A bloom that itself falls at
+    dusk or at night has that evening to itself; until it is over the step says "Visit the Great Tree tomorrow at dusk." (`qt.mq-act1.dusk.wait`), and
+    its hint is "She's only just bloomed. Let the Tree have tonight to herself, dear." / "Nothing more tonight. Be in Sprout Village tomorrow, when the sky
+    turns orange." Nell's new note has the charter's single quotes inside the line; the shipped `DOOR_LINES` keep their double ones.
+31. **The village on a beat, and what they still point at** (2026-12-23, S-068a). [The Act II reactions](#act-II-reactions) are a villager's top line from the beat on, every Talk, over the
+    everyday lines. Directions that nothing else in the game gives are not lost to it: they come after the beat's line, every Talk, while there is something left to find. These are
+    Shellby's offer of a rematch (until all three are won), Miso's plushies in stock and her thornvine hint (a ring uncut, the Shiny Sword in hand), Digby's four heart chests and his
+    keepsake hint (`POINTS` in `js/content/dialogue/home.js`; a later beat gets them by itself, so a line that must stand alone, as Shellby's on Mote, has to leave them out). With nothing left the beat's line is the whole Talk; greetings, thanks, the lines for a
+    rematch won and Digby's general advice about gem chests and bushes rest. Mayor Ribbit's parade and Clover's shells begin and end with a Talk and their directions are in it: until such
+    an errand is done the beat's line is one box before the errand's own, once. Shellby's untold instalments still come before it.
+32. **The speech on the beach as built** (2026-12-23, S-068b). `ch7-jetty` starts as Pip steps within 8 m of the old posts, at any hour, and is all or nothing like I.6: one the player quits in the
+    middle of starts again. It does not need Ribbit's call; whoever walks straight to the beach meets the speech there. On the Shores `calm` would hardly ever hold (a walk that stopped now and then found a crab within 24 m every other time, and Pip
+    stood there with nothing to tell him why), so the scene has `shoo`: only a critter that is just going for him holds it up, and in the first dark all of them go home. No new one comes up within 34 m of the posts while it waits. Should Pip get
+    to talk to Ribbit there first, he says what he is waiting for (`home.npc.ribbit.jetty.wait`), not his call again. Pip is put behind the ducks (0.9 m east, 8.6 m north of the root) in the dark. Ribbit, Nell and Clover are the villagers themselves, so nobody is there twice; the ducks and
+    Captain Pinch (at half his size, up on the railing: his gallery is narrower than he is, and the step's spot hung in the air beside it) are the scene's. No shot of the scene had him in it, so after "...and the treasury..." the picture cuts to him on his gallery for 1.6 s, and cuts back; the one asleep in his arena, which the same beach overlooks, is
+    out of the picture as long as this one is up. I.6 watched again shows nothing of the jetty nor of her moored boat, which is only just coming home in it. Each duck
+    hops with its quack. Ribbit's call neither begins nor ends his parade; one under way goes on at his next Talk after the speech. New lines, from the step: his call (`home.npc.ribbit.jetty.1`), Nell's two
+    after the jetty and the two notes on her old post.

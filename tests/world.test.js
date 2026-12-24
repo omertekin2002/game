@@ -9,7 +9,14 @@ import { fnv, placementPrint, postpassPrint, POST_PASSES } from './lib/world-pri
 import { worldAll } from './lib/world-cache.js';
 import { LIGHTHOUSE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, healMossModel, healSpringModel, MOSS, SPRING, thornRingModel, gemPouchModel, propModel } from '../js/props.js';
 import { THORNS, THORN_RING } from '../js/gates.js';
-import { HOME_PORTALS, ROOT_DOOR } from '../js/content/portals.js';
+import { HOME_PORTALS, JETTY_PORTAL, ROOT_DOOR } from '../js/content/portals.js';
+import { generateRealm } from '../js/realms/index.js';
+import { attachPost, syncPost } from '../js/world-post.js';
+import { JETTY } from '../js/content/jetty.js';
+import { personOf } from '../js/content/folk.js';
+import { test as holds } from '../js/cond.js';
+import { villagePlan } from '../js/village-layout.js';
+import { installBell } from '../js/skyride/course.js';
 import PRINTS from './fixtures/world-prints.json';
 import POSTPASS from './fixtures/postpass-prints.json';
 
@@ -541,7 +548,7 @@ describe('grid size from the instance (S-017)', () => {
 
 // ---------------------------------------------------------------- the home portals (S-026, atlas-home.md #placePortals)
 // placePortals is pass row 3: W.portalAnchors (nine portal records, content/portals.js HOME_PORTALS order) and their
-// back spawns in W.spawns; W.portals is assembled from it and the root door's (S-056a) at the end of generate(). It adds no prop, collider or
+// back spawns in W.spawns; W.portals is assembled from it, the root door's (S-056a) and the jetty's (S-068b) at the end of generate(). It adds no prop, collider or
 // interactable, so it is not in POST_PASSES (tests/fixtures/postpass-prints.json stays as it is)
 const PORTAL_IDS = HOME_PORTALS.map((r) => r.id);
 /** the reach grid placePortals proves its spots in: the walk grid with the reason and thornvine solids stamped in */
@@ -552,8 +559,8 @@ const rootgateAnchor = (w) => { const m = w.landmarks.find((l) => l.id === 'mead
  *  walkable and reached (in W.reach and in the stamped reach) */
 function portalFaults(w, reach) {
   const bad = [], ids = w.portals.map((p) => p.id);
-  if (ids.join() !== [...PORTAL_IDS, ROOT_DOOR.id].join()) return [['ids', ids]];
-  if (w.portals.some((p, i) => p !== (w.portalAnchors[i] || w.rootDoor.portal))) bad.push('W.portals is not portalAnchors, then the root door');
+  if (ids.join() !== [...PORTAL_IDS, ROOT_DOOR.id, JETTY_PORTAL.id].join()) return [['ids', ids]];
+  if (w.portals.some((p, i) => p !== (w.portalAnchors[i] || [w.rootDoor.portal, w.jetty.portal][i - PORTAL_IDS.length]))) bad.push('W.portals is not portalAnchors, then the root door, then the jetty');
   w.portalAnchors.forEach((p, i) => {
     const row = HOME_PORTALS[i], s = w.spawns && w.spawns[row.back];
     if (p.r !== 1.2 || p.how !== 'use' || p.verb !== row.verb || p.name !== row.name || p.needs !== row.needs || p.locked !== null || p.back !== row.back
@@ -576,8 +583,8 @@ describe.each(PASS_SEEDS)('seed %p, the portals pass on and off', (seed) => {
   test('the portals pass changes nothing else in the world', () => {
     const w = world(seed), bare = generateWorld(seed, { portals: false });
     expect(bare.portalAnchors).toEqual([]);
-    expect(bare.portals).toEqual([w.rootDoor.portal]);   // the root door's own pass
-    expect(Object.keys(bare.spawns)).toEqual([ROOT_DOOR.back]);
+    expect(bare.portals).toEqual([w.rootDoor.portal, w.jetty.portal]);   // the root door's own pass, and the jetty's
+    expect(Object.keys(bare.spawns)).toEqual([ROOT_DOOR.back, JETTY_PORTAL.back]);
     for (const k of POST_PASSES) expect({ k, list: bare[k] }).toEqual({ k, list: w[k] });
     expect(postpassPrint(bare)).toEqual(postpassPrint(w));
     sameIsland(w, bare);
@@ -601,7 +608,7 @@ test('nine portal records in order on 7151, at their anchors, each back spawn wa
   expect([+a.x.toFixed(2), +a.z.toFixed(2)]).toEqual([-113.04, -11.51]);
   expect(Math.hypot(P['home:windmill_gate'].x - a.x, P['home:windmill_gate'].z - a.z)).toBeLessThanOrEqual(5);
   // every back spawn at exactly 1.5 m out on its portal's facing side (the root door's 2.7 m), facing out
-  for (const p of w.portals) {
+  for (const p of w.portals.filter((q) => q.how === 'use')) {
     const s = w.spawns[p.back], d = p.id === 'home:rootdoor' ? 2.7 : 1.5;
     const off = Math.hypot(p.x + Math.sin(p.facing) * d - s.x, p.z + Math.cos(p.facing) * d - s.z);
     expect({ id: p.id, off: off < 0.01 }).toEqual({ id: p.id, off: true });
@@ -623,7 +630,7 @@ test('on seeds 1–12 and 23 all nine portal records exist, record 9 obeys its r
 }, SWEEP_SLOW);
 
 // ---------------------------------------------------------------- the root door (S-056a, atlas-home.md#pips-nook)
-// placeRootDoor is pass row 4: W.rootDoor (one record, its hash in postpass-prints.json), its portal last in W.portals and
+// placeRootDoor is pass row 4: W.rootDoor (one record, its hash in postpass-prints.json), its portal next in W.portals and
 // the spawn nook_door before it, 2.7 m out: room for a third-person camera between it and Pip's back (1.5 m, on its apron, where that is no ground)
 /** the problems with world w's root door → [] when it stands on the anchor and its apron obeys the pass's ok() */
 function rootDoorFaults(w) {
@@ -635,15 +642,15 @@ function rootDoorFaults(w) {
   if (!(w.hAt(s.x, s.z) > 0.3) || !w.walkable(s.x, s.z) || !(w.slopeAt(s.x, s.z) < 0.5)) bad.push('ground');
   if (w.solidNear(s.x, s.z, 1.0) || w.colliders.some((c) => shapeDist(c, s.x, s.z) < 1.0)) bad.push('collider');
   if (!w.isReached(portalReach(w), s.x, s.z, false)) bad.push('unreachable');
-  if (w.portals.at(-1) !== D.portal) bad.push('portal');
+  if (w.portals[PORTAL_IDS.length] !== D.portal) bad.push('portal');
   return bad;
 }
 describe.each(PASS_SEEDS)('seed %p, the root door pass on and off', (seed) => {
   test('the root door pass changes nothing else in the world', () => {
     const w = world(seed), bare = generateWorld(seed, { placeRootDoor: false });
     expect(bare.rootDoor).toBeNull();
-    expect(bare.portals).toEqual(w.portalAnchors);
-    expect(Object.keys(bare.spawns)).toEqual(HOME_PORTALS.map((r) => r.back));
+    expect(bare.portals).toEqual([...w.portalAnchors, w.jetty.portal]);
+    expect(Object.keys(bare.spawns)).toEqual([...HOME_PORTALS.map((r) => r.back), JETTY_PORTAL.back]);
     for (const k of POST_PASSES) expect({ k, list: bare[k] }).toEqual({ k, list: w[k] });
     sameIsland(w, bare);
   }, SLOW);
@@ -658,4 +665,136 @@ test('the root door on 7151: at the Great Tree\'s north side, facing north, its 
 }, SLOW);
 test('on seeds 1–12 and 23 the root door stands within 0.6 m of its anchor, its apron dry, clear and reached', () => {
   expect(SWEEP.map((seed) => [seed, rootDoorFaults(worldAll(seed))]).filter(([, bad]) => bad.length)).toEqual([]);
+}, SWEEP_SLOW);
+
+// ---------------------------------------------------------------- the newcomers' spots (S-068a, atlas-home.md#spots)
+// placeSpots is pass row 6: W.spots, append-only (its hash in postpass-prints.json; on and off with the other POST_PASSES above)
+const SPOT_IDS = ['home:spot-nell-door', 'home:spot-nell-jetty'];
+/** the problems with world w's spots → [] when the ids are in order, each of the village obeys the plaza-spot rule, near its anchor, facing the plaza, and Nell's on the jetty is beside
+ *  its west rope 3 m short of the T-head, leaving Pip room to pass (S-068b) */
+function spotFaults(w) {
+  const bad = [], reach = w.postWalkWith(w.postSolids(['reasons', 'thorns', 'courses'])), base = reachOf(w);
+  if (w.spots.map((s) => s.id).join() !== SPOT_IDS.join()) return [['ids', w.spots.map((s) => s.id)]];
+  const j = w.spots[1], J = w.jetty;
+  if (Math.abs(j.z - J.z - 19) > 0.002 || Math.abs(j.x - J.x + 0.62) > 0.002 || j.y !== 1.3 || Math.abs(j.rot - Math.PI) > 1e-3) bad.push([j.id, 'place', j]);
+  for (const s of w.spots.slice(0, 1)) {
+    const d = (p) => Math.hypot(p.x - s.x, p.z - s.z), no = (what) => bad.push([s.id, what]);
+    if (!w.postOk(s.x, s.z, reach)) no('default rule');
+    if (Math.abs(s.z - 9) < 1.2 && Math.abs(s.x) < 14) no('on the test line');
+    if (Object.values(w.npcSpots).concat(w.spots.filter((q) => q !== s)).some((q) => d(q) < 3)) no('another spot');
+    if (w.shells.concat(w.lanterns, w.secrets, w.reasons.filter((q) => q.x != null), w.thorns, w.courses).some((q) => d(q) < 2)) no('earlier pass item');
+    if (Object.values(w.spawns).some((q) => d(q) < 0.95)) no('where a door lets Pip out');
+    if (!w.isReached(base, s.x, s.z, false)) no('unreachable');
+    if (Math.abs(s.y - w.hAt(s.x, s.z)) > 0.002) no('height');
+    if (Math.abs(Math.sin(s.rot) * s.z - Math.cos(s.rot) * s.x) > 0.01 || Math.sin(s.rot) * s.x + Math.cos(s.rot) * s.z > 0) no('not facing the plaza');
+  }
+  const h = w.houses[1], door = w.interact.filter((it) => it.kind === 'door')[1], n = w.spots[0];
+  const gap = Math.hypot(n.x - (door.x + Math.sin(h.rot) * 2), n.z - (door.z + Math.cos(h.rot) * 2));
+  if (gap > 3 + 1e-3) bad.push([n.id, 'far from her door', gap]);
+  if ((n.x - door.x) * Math.sin(h.rot) + (n.z - door.z) * Math.cos(h.rot) <= 0) bad.push([n.id, 'behind her door']);
+  return bad;
+}
+test('on seeds 1–12, 23 and 7151 Nell has her spot by the second cottage\'s door: clear, reached, facing the plaza', () => {
+  expect([...SWEEP, CFG.seed].map((seed) => [seed, spotFaults(worldAll(seed))]).filter(([, bad]) => bad.length)).toEqual([]);
+}, SWEEP_SLOW);
+test('the village furniture, the bell and the garden walks leave Nell room on 7151', () => {
+  const w = generateRealm('home', { seed: CFG.seed });
+  attachPost(w);
+  const s = w.spots[0], plan = villagePlan(w), bell = installBell(w);
+  for (const q of [...plan.props, bell]) expect({ q: q.kind, near: Math.hypot(q.x - s.x, q.z - s.z) < 1.5 }).toEqual({ q: q.kind, near: false });
+  // down the middle of every garden walk Pip passes her without being pushed off it
+  const berth = personOf('nell').berth + CFG.playerR;
+  expect(plan.steps.length).toBeGreaterThan(20);
+  expect(plan.steps.filter((q) => Math.hypot(q.x - s.x, q.z - s.z) < berth)).toEqual([]);
+  expect(plan.paved(s.x, s.z)).toBe(false);
+  expect(w.colliders.some((c) => c.active !== false && shapeDist(c, s.x, s.z) < 1)).toBe(false);
+}, SLOW);
+
+// ---------------------------------------------------------------- Nell's Jetty (S-068b, atlas-home.md#placeJetty)
+// placeJetty is pass row 5: W.jetty (one record, its hash in postpass-prints.json), its portal last in W.portals and the spawn jetty_end on its T-head. Its decks and solids stay off the world's
+// lists until attachPost, and off W.bridges until their condition holds (world-post.js syncPost)
+const JETTY_IDS = ['ramp', 'deck', 'head', ...Array.from({ length: 19 }, (_, i) => 'pile-' + (i + 1)), 'note', 'mooring', 'bollard-1', 'bollard-2', 'crate'].map((k) => 'home:jetty-' + k);
+/** the problems with world w's jetty → [] when its parts are there in order and its root obeys the pass's rule */
+function jettyFaults(w) {
+  const J = w.jetty, bad = [], reach = w.postWalkWith(w.postSolids(['reasons', 'thorns', 'courses'])), L = w.landmarks.find((l) => l.id === 'shores');
+  if (!J) return ['missing'];
+  if (J.items.map((i) => i.id).join() !== JETTY_IDS.join()) bad.push(['ids', J.items.map((i) => i.id)]);
+  const run = (q) => Math.hypot(q.x - J.x, q.z - Math.min(Math.max(q.z, J.z), J.z + 26));
+  if (Math.hypot(J.x - JETTY.at[0], J.z - JETTY.at[1]) > 16.01) bad.push('far from its anchor');
+  if (!w.postOk(J.x, J.z, reach)) bad.push('default rule');
+  for (const [what, list, m] of [['chest', w.chests, 2.5], ['interactable', w.interact, 2.5], ['villager', Object.values(w.npcSpots), 2.5], ['lighthouse', [L], 6 + L.prop.r],
+    ['earlier pass', [w.shells, w.lanterns, w.secrets, w.reasons.filter((q) => q.x != null), w.thorns, w.courses].flat(), 2.5]]) if (list.some((q) => run(q) < m)) bad.push(what);
+  for (let k = 0; k <= 26; k++) {
+    if (w.bridgeAt(J.x, J.z + k) !== null || w.inArena(J.x, J.z + k, 5)) bad.push(['bridge or arena', k]);
+    if (w.colliders.some((c) => shapeDist(c, J.x, J.z + k) < 2)) bad.push(['collider', k]);
+    if (w.hAt(J.x, J.z + k) > 1.2) bad.push(['sand over the deck', k]);
+    if (k >= 20 && w.hAt(J.x, J.z + k) > -1.2) bad.push(['shallow', k, w.hAt(J.x, J.z + k)]);
+  }
+  for (const [k, s] of Object.entries(J.stage)) if (k !== 'pinch' && k !== 'cam' && !(w.walkable(s.x, s.z) && w.hAt(s.x, s.z) > 0.3 && w.isReached(reach, s.x, s.z, false))) bad.push(['stage', k]);
+  const old = J.items.filter((i) => i.old);
+  if (old.map((i) => [+(i.x - J.x).toFixed(2), +(i.z - J.z).toFixed(2)].join()).join(' ') !== '1.3,3 1.3,6 1.3,9') bad.push(['the old posts', old]);
+  return bad;
+}
+/** a world of its own with the jetty's parts switched for these flags */
+const withFlags = (w, flags) => { syncPost(w, (when) => holds({ flags }, when)); return w; };
+describe.each(PASS_SEEDS)('seed %p, the jetty pass on and off', (seed) => {
+  test('the jetty pass changes nothing else in the world', () => {
+    const w = world(seed), bare = generateWorld(seed, { jetty: false });
+    expect(bare.jetty).toBeNull();
+    expect(bare.portals).toEqual([...w.portalAnchors, w.rootDoor.portal]);
+    expect(Object.keys(bare.spawns)).toEqual([...HOME_PORTALS.map((r) => r.back), ROOT_DOOR.back]);
+    for (const k of POST_PASSES) if (k !== 'spots') expect({ k, list: bare[k] }).toEqual({ k, list: w[k] });
+    expect(bare.spots).toEqual(w.spots.slice(0, 1));   // (her place on it is the jetty's)
+    sameIsland(w, bare);
+  }, SLOW);
+});
+test('the jetty on 7151: within 1 m of (-14, 126), its last 6 m over deep water, bow and post where the atlas has them', () => {
+  const w = world(CFG.seed), J = w.jetty, at = (o) => [+(o.x - J.x).toFixed(3), +(o.z - J.z).toFixed(3)];
+  expect(jettyFaults(w)).toEqual([]);
+  expect([J.x, J.z]).toEqual([-13.215, 125.876]);   // the stream's first draw, valid as drawn
+  const decks = Object.fromEntries(J.items.filter((i) => i.deck).map((i) => [i.id.slice(11), i.deck]));
+  expect(decks.deck).toEqual({ ax: J.x, az: J.z, bx: J.x, bz: +(J.z + 22).toFixed(3), w: 2.4, h0: 1.3, h1: 1.3, rails: true });
+  expect(decks.head).toMatchObject({ az: decks.deck.bz, bz: +(J.z + 26).toFixed(3), w: 4, h0: 1.3, h1: 1.3 });
+  expect(decks.ramp).toMatchObject({ bz: J.z, h1: 1.3 });
+  expect(decks.ramp.h0 - w.hAt(J.x, J.z - 3)).toBeCloseTo(0.05, 3);
+  expect([at(J.items.find((i) => i.kind === 'note')), at(J.items.find((i) => i.kind === 'mooring')), at(J.head), ...J.boat.map(at)]).toEqual([[0, -0.6], [2, 26], [0, 24], [3, 7], [3.4, 24]]);
+  expect(J.boat.map((b) => [b.rot, !!b.solid])).toEqual([[0, true], [0, false]]);
+  expect(J.portal).toMatchObject({ id: 'home:jetty', how: 'sail', verb: 'Sail', name: 'the Dandelion', needs: 'flag:jettyOpen', to: null, back: 'jetty_end', x: +(J.x + 2).toFixed(3), y: 1.3 });
+  expect(w.spawns.jetty_end).toEqual({ x: J.x, z: J.head.z, facing: Math.PI });
+  // Captain Pinch, on the railing of his lighthouse's gallery, on the jetty's side
+  const L = w.landmarks.find((l) => l.id === 'shores'), P = J.stage.pinch;
+  expect(P.y - L.y).toBeCloseTo(((LIGHTHOUSE.deck + 0.53) / LIGHTHOUSE.H) * L.height, 2);
+  expect(Math.hypot(P.x - L.x, P.z - L.z)).toBeCloseTo((1.45 / LIGHTHOUSE.H) * L.height, 2);
+  expect(Math.hypot(P.x - J.x, P.z - J.z)).toBeLessThan(Math.hypot(L.x - J.x, L.z - J.z) - 1.5);
+  expect(Object.keys(w.genT)).toContain('jetty');
+}, SLOW);
+test('on seeds 1–12, 23 and 7151 the jetty obeys its rule', () => {
+  expect([...SWEEP, CFG.seed].map((seed) => [seed, jettyFaults(worldAll(seed))]).filter(([, bad]) => bad.length)).toEqual([]);
+}, SWEEP_SLOW);
+test('its decks and solids come and go: nothing before I.6, three posts, the note and her boat from it on, the whole jetty from the speech on, walkable from the sand to the T-head', () => {
+  for (const seed of [CFG.seed, 1, 6, 10]) {
+    const w = generateRealm('home', { seed }), ground = w.colliders.length, J = w.jetty, B = w.bridges.length;
+    const added = attachPost(w).filter((c) => c.kind === 'jetty' || c.kind === 'rail'), on = () => w.colliders.filter((c) => added.includes(c) && c.active).map((c) => c.post || 'rail');
+    expect(w.colliders.length).toBeGreaterThan(ground);
+    const sea = { x: J.head.x, z: J.head.z };
+    expect({ seed, on: on(), decks: w.bridges.length - B, sea: w.walkable(sea.x, sea.z) }).toEqual({ seed, on: [], decks: 0, sea: false });   // as attachPost leaves it
+    const reachable = (x, z) => { const keep = [w.walk, w.reach], r = w.isReached(w.bfs(w.buildWalk()), x, z, false); w.walk = keep[0]; w.reach = keep[1]; return r; };
+    withFlags(w, { wennaAwake: true });
+    const old = J.items.filter((i) => i.old && i.solid).map((i) => i.id);
+    expect({ seed, on: on().sort(), decks: w.bridges.length - B }).toEqual({ seed, on: [...old, 'home:jetty-note', undefined].map((x) => x || 'rail').sort(), decks: 0 });   // (her boat has no id: listed as 'rail')
+    expect(reachable(J.x, J.z - 1.6)).toBe(true);                       // up to the note
+    withFlags(w, { wennaAwake: true, jettyOpen: true });
+    expect(w.bridges.slice(B).map((b) => b.id)).toEqual(['home:jetty-ramp', 'home:jetty-deck', 'home:jetty-head']);
+    expect(on()).not.toContain('home:jetty-note');
+    for (let k = -2.9; k <= 25.9; k += 0.1) expect({ seed, k, y: w.walkable(J.x, J.z + k) && (k > 0.01 ? w.ground(J.x, J.z + k) === J.head.y : w.ground(J.x, J.z + k) >= w.hAt(J.x, J.z + k)) }).toEqual({ seed, k, y: true });   // level from the root on, never under the sand on the ramp
+    const e = w.spawns.jetty_end, M = J.portal;
+    expect({ seed, end: reachable(e.x, e.z), post: reachable(M.x - 1.1, M.z - 0.9), y: w.ground(e.x, e.z) }).toEqual({ seed, end: true, post: true, y: 1.3 });
+    // there is room for Pip beside Nell, and at every step from the sand up
+    const pip = CFG.playerR, nell = w.spots[1], pass = nell.x + 0.55 + pip + 0.02;
+    expect(w.colliders.some((c) => c.active && added.includes(c) && shapeDist(c, pass, nell.z) < pip)).toBe(false);
+    for (let k = -3.1; k < 26; k += 0.05) expect(w.ground(J.x, J.z + k + 0.05) - w.ground(J.x, J.z + k)).toBeLessThan(0.2);
+    withFlags(w, {});
+    expect({ seed, on: on(), decks: w.bridges.length - B }).toEqual({ seed, on: [], decks: 0 });
+    expect(syncPost(w, () => false)).toBe(false);
+  }
 }, SWEEP_SLOW);

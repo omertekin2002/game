@@ -7,6 +7,11 @@ export default {
   'qt.mq-act1.talk.obj': 'Talk to Elder Shellby',
   'qt.mq-act1.seeds': 'Bring the three Starseeds home to the pedestal ({n} of 3).',
   'qt.mq-act1.bloom': 'Watch the Great Tree bloom.',
+  'qt.mq-act1.dusk': 'Visit the Great Tree at dusk.',   // S-066
+  'qt.mq-act1.dusk.obj': 'Visit the Great Tree at dusk',
+  'qt.mq-act1.dusk.short': 'Great Tree',
+  'qt.mq-act1.dusk.wait': 'Visit the Great Tree tomorrow at dusk.',   // the evening she bloomed in
+  'qt.mq-act1.dusk.wait.obj': 'Visit the Tree tomorrow at dusk',
   'ht.mq-act1.talk.n': 'Somebody by the Tree is waiting for you, dear.',
   'ht.mq-act1.talk.a': 'Talk to Elder Shellby beside the pedestal. Press {interact} when you\'re close.',
   'ht.mq-act1.seeds.n': 'Three guardians, three corners. Which corner haven\'t you been to?',
@@ -14,6 +19,29 @@ export default {
   'ht.mq-act1.carry.n': 'That Starseed you\'re carrying wants to go home to the Tree.',
   'ht.mq-act1.bloom.n': 'You\'re holding all three. Where do they go?',
   'ht.mq-act1.bloom.a': 'Walk up to the pedestal under the Tree and press {interact} to place each Starseed.',
+  'ht.mq-act1.dusk.n': 'She\'s been sleepy all day. Maybe evening suits her.',
+  'ht.mq-act1.dusk.a': 'Be in Sprout Village when the sky turns orange. Wait by the Tree if you like.',
+  'ht.mq-act1.dusk.wait.n': 'She\'s only just bloomed. Let the Tree have tonight to herself, dear.',
+  'ht.mq-act1.dusk.wait.a': 'Nothing more tonight. Be in Sprout Village tomorrow, when the sky turns orange.',
+
+  // chapter 7 (S-066: its first step; S-067, S-068a and S-068b add theirs)
+  'qt.mq-ch7.title': 'Under the Roots',
+  'qt.mq-ch7.nook': 'Go through the root door on the Great Tree\'s north side.',
+  'qt.mq-ch7.nook.obj': 'Go through the root door',
+  'qt.mq-ch7.nook.short': 'Under the Roots',
+  'ht.mq-ch7.nook.n': 'She said north. Walk round her trunk.',
+  'ht.mq-ch7.nook.a': 'The root door is on the far side of the Great Tree from the pedestal. Walk up and press {interact}.',
+  'qt.mq-ch7.nell': 'Show Nell your Lantern.',   // S-068a
+  'qt.mq-ch7.nell.obj': 'Show Nell your Lantern',
+  'qt.mq-ch7.nell.short': 'Nell',
+  'ht.mq-ch7.nell.n': 'Who needed a lamp to sail at night?',
+  'ht.mq-ch7.nell.a': 'Nell Pelliwick stands at her cottage door by day, east of the Tree. Talk to her.',
+  'qt.mq-ch7.jetty': 'Meet Mayor Ribbit at the beach below the lighthouse.',   // S-068b
+  'qt.mq-ch7.jetty.obj': 'Meet Ribbit below the lighthouse',
+  'qt.mq-ch7.jetty.short': 'The beach',
+  'ht.mq-ch7.jetty.n': 'There\'s a speech happening. Speeches always happen.',
+  'ht.mq-ch7.jetty.a': 'Go south past the lighthouse to the old posts on the beach. Mayor Ribbit is waiting there.',
+  'qt.mq-ch8-tbc.title': 'Chapter 8',   // the row that waits for chapter 8 while every land is behind fog (js/chart.js tbc; S-091 takes it out)
 
   'qt.errand-clover.title': 'Rainbow shells',
   'qt.errand-clover.find': 'Find the five rainbow shells on the Sunny Shores ({n} of 5).',

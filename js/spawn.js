@@ -108,6 +108,7 @@ export function trySpawnEnemy(game) {
     const r2 = W.regionAt(x, z);
     if (r2 === REGION.VILLAGE || len2(x, z) < 38) continue;
     if (W.inArena(x, z, 6)) continue;
+    if (game.jetty && game.jetty.quiet(x, z)) continue;   // S-068b: none on the beach while Mayor Ribbit waits there with his speech
     if (!W.walkable(x, z) || W.hAt(x, z) < 0.3) continue;
     const ci = Math.floor(x + W.half), cj = Math.floor(z + W.half);
     if (W.reach && !W.reach[cj * W.size + ci]) continue;

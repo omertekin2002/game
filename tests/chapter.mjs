@@ -11,10 +11,10 @@
 //   talk { npc }            stand in front of the NPC (G.debug.standAt), wait until it is the Use target, press interact,
 //                           then confirm every dialogue box (interact presses) until none comes back
 //   use { id }              a portal id (W.portals): a walk-in one warps Pip onto it, a `use` one aims at it and presses
-//                           interact; either waits for the realm swap. Otherwise an interactable: a shell / keepsake /
-//                           reason id, or <kind>[:<n>] for sign | door | chest | well | pedestal (G.debug.standAt's nth,
+//                           interact; either waits for the realm swap, but one that sails (S-068b) for the sea chart, and closes it. Otherwise an interactable: a shell / keepsake /
+//                           reason / chest id, or <kind>[:<n>] for sign | door | chest | well | pedestal (G.debug.standAt's nth,
 //                           nearest the spawn first); it is aimed at, Used, and its dialogue read through
-//   warpTo { anchor }       G.debug.warpTo (a spawn, npc:<id>, arena:<id>, portal:<id>, a reason or thornvine id)
+//   warpTo { anchor }       G.debug.warpTo (a spawn, jetty, npc:<id>, arena:<id>, portal:<id>, a reason or thornvine id)
 //   realm { id, spawn }     G.debug.realm
 //   killBoss { key }        G.debug.killBoss(key) (the fight, the win and, for a first win, the handover skipped)
 //   flag { key, value }     G.debug.flags.set
@@ -89,15 +89,21 @@ async function pageStep([s, STEP]) {
         if (p.how === 'walk' || p.how === 'climb') D.warp(p.x, p.z);
         else {
           let stood = false;
-          for (let k = 0; k < 24 && !stood; k++) {
-            const a = (k / 24) * Math.PI * 2, x = p.x + Math.sin(a) * 1.2, z = p.z + Math.cos(a) * 1.2;
+          for (let k = 0; k < 72 && !stood; k++) {   // (farther out where the thing itself is wide: the stair's well, S-068a)
+            const a = (k / 24) * Math.PI * 2, r = [1.2, 1.6, 2][Math.floor(k / 24)], x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r;
             if (!W.walkable(x, z)) continue;
             D.teleport(x, z, Math.atan2(p.x - x, p.z - z), 0);
-            D.aimAt(p.x, (p.y ?? W.ground(p.x, p.z)) + 1.1, p.z);
+            D.aimAt(p.x, (p.y ?? W.ground(p.x, p.z)) + (p.aim ?? 1.1), p.z);
             stood = until(() => game.target && game.target.o === p, 0.5);
           }
           if (!stood) return fail(`portal ${s.id} never became the Use target`, where());
           pressUse(1);
+        }
+        if (p.how === 'sail') {
+          if (!until(() => ui.menu === 'chart', 2)) return fail(`portal ${s.id} opened no chart (menu: ${ui.menu})`, where());
+          const nodes = ui.sailChart.view.nodes.map((n) => n.id + ' ' + n.state);
+          ui.closeMenu(); frame(2);
+          return { ok: true, data: { chart: nodes } };
         }
         const from = game.realms.id;
         if (!until(() => game.realms.busy, 5)) return fail(`portal ${s.id} did not take Pip through (refuse: ${game.realms.refuse()})`, where());
@@ -109,7 +115,11 @@ async function pageStep([s, STEP]) {
       if (idx(W2.shells) >= 0) args = ['shell', idx(W2.shells)];
       else if (idx(W2.secrets) >= 0) args = ['secret', idx(W2.secrets)];
       else if (idx(W2.reasons) >= 0) args = ['reason', s.id];
-      else { const m = /^(sign|door|chest|well|pedestal)(?::(\d+))?$/.exec(s.id); if (m) args = [m[1], Number(m[2] || 0)]; }
+      else if ((W2.interact || []).some((q) => q.kind === 'chest' && q.chest.id === s.id)) {   // a chest by its id ('under_roots:r5:$1', S-068a): standAt counts the shut ones from the spawn
+        const far = (q) => Math.hypot(q.x - W2.spawn.x, q.z - W2.spawn.z);
+        args = ['chest', W2.interact.filter((q) => q.kind === 'chest' && !game.S.chests[q.chest.id]).sort((a, b) => far(a) - far(b)).findIndex((q) => q.chest.id === s.id)];
+        if (args[1] < 0) return fail(`use: chest ${s.id} is open already`, where());
+      } else { const m = /^(sign|door|chest|well|pedestal)(?::(\d+))?$/.exec(s.id); if (m) args = [m[1], Number(m[2] || 0)]; }
       if (!args) return fail(`use: ${s.id} is no portal or interactable here`, where());
       const st = D.standAt(...args);
       if (!st) return fail(`use: found no spot in front of ${s.id}`, where());
@@ -121,6 +131,7 @@ async function pageStep([s, STEP]) {
       frame(1);
       if (!until(() => isIt(game.target), 2)) return fail(`use: ${s.id} did not become the Use target`, { target: D.target(), ...where() });
       pressUse(2);
+      if (args[0] === 'chest') frame(40);   // (its lid's beat, 0.42 s, comes before what it says: S-068a, the Lantern's)
       const boxes = readThrough();
       if (game.realms.busy) await swapDone();
       return { ok: true, data: { target: s.id, boxes } };

@@ -3,6 +3,7 @@
 //     EV names exist) calls advance(S, { ...payload, type: <EV key>, payload }, talkCtx). Every moved quest emits EV.QUEST
 //     { id, step, done }; a finished one shows "✿ {title}" (main) or "✿ Side story done: {title}" (side) in the feed, its
 //     reward's item-get beats (game.itemBeats) and saves.
+//   reopen (S-066): a finished quest a later version gave more steps goes on, on every session.
 //   start: every data main quest whose `start` holds, and every activity with a `start` that holds (S-158a), starts on each
 //     EV.SAVE and onSession (EV.QUEST { id, step: 0 }; a feed line for the activity).
 //   G.debug.quest.list() → [{ id, n, step, done }]; set(id, step) a data quest's step (an integer, 'done', or null to
@@ -13,7 +14,7 @@
 //     rematch (data.js rematch.napOnLeave sets nap:<key>), so it is at its after spot when he comes back.
 import { EV } from './events.js';
 import { rematch } from './data.js';
-import { QUESTS, advance, quest, start, stepOf, targetPos } from './quests.js';
+import { QUESTS, advance, quest, reopen, start, stepOf, targetPos } from './quests.js';
 import { t } from './text/index.js';
 
 /** the events that advance quests: EV key names (a quest step's `on`) */
@@ -41,12 +42,12 @@ export default {
       });
     }
   },
-  onSession() { this.starts(); },
+  onSession() { if (this.game.S) reopen(this.game.S, this.ctx()); this.starts(); },
   ctx() { const g = this.game; return g && typeof g.talkCtx === 'function' ? g.talkCtx() : {}; },
   /** set a data quest's step (an integer, 'done', or null to clear) → the step, or false (unknown, adapter, bad step) */
   set(id, step) {
     const g = this.game, q = quest(id), S = g && g.S;
-    if (!q || q.adapter || !S) return false;
+    if (!q || q.adapter || q.placeholder || !S) return false;
     if (step !== null && step !== 'done' && !(Number.isInteger(step) && step >= 0 && step < q.steps.length)) return false;
     S.quests = S.quests || {};
     if (step === null) delete S.quests[id]; else S.quests[id] = step;

@@ -2,7 +2,8 @@
 // docs/roadmap/bible/systems.md#conditions). Pure: no Three.js, DOM or storage, so `bun test` covers it.
 //  test(S, cond, ctx) → does the condition hold. A condition is an atom string, an array (all hold), { any: [...] }
 //    (one holds), or null / [] (holds). ctx = { realm, region, hour, calm } for the runtime atoms in:, tod:, hour and
-//    calm (S-034: the scene runtime's "nothing is going on" test, js/cutscenes.js sceneCtx).
+//    calm (S-034: the scene runtime's "nothing is going on" test, js/cutscenes.js sceneCtx); tbc (S-068b, until S-091): every
+//    land across the sea is still behind fog (js/chart.js tbc, js/interact.js talkCtx).
 //    A flag reads true as 1 and an unset one as 0, or as its registry `absent` value (an unset tide is high).
 //  apply(S, effects, ctx) → events[]: runs the effect strings in order on S and returns what the runtime turns into the
 //    shipped beats ({ ev: 'itemGet', id, n }, { ev: 'ITEM_BEAT', id }, { ev: 'gems', n }, { ev: 'scene', id } ...).
@@ -116,6 +117,7 @@ const ATOMS = [
   // S-034: the world is calm enough for a scene (no fight, boss intro, modal or realm swap, Pip grounded and in control,
   // no enemy alive within 24 m); the runtime fills ctx.calm
   [/^calm$/, () => ({ kind: 'calm' })],
+  [/^tbc$/, () => ({ kind: 'tbc' })],   // S-068b: "To be continued": ctx.tbc, filled by the runtime as calm is. S-091 drops it
 ];
 
 /** a condition atom → its parsed form { atom, kind, ..., neg }; throws `cond: unknown atom <atom>`. One leading `!`
@@ -212,6 +214,7 @@ function holdsAtom(S, p, ctx) {
     case 'shopOut': return shop.boughtOut(S);
     case 'carriedSeed': return obj(S.seeds)[p.id] === 1;
     case 'calm': return ctx.calm === true;
+    case 'tbc': return ctx.tbc === true;
   }
   return unknown('atom', p.atom);
 }
@@ -222,7 +225,7 @@ let questStep = savedStep;
 export function setQuestStep(fn) { questStep = typeof fn === 'function' ? fn : savedStep; }
 const hourOf = (S, ctx) => (typeof ctx.hour === 'number' ? ctx.hour : (S.tod || 0) * 24);
 
-/** does condition `cond` hold for save S (ctx = { realm, region, hour, calm } for in:, tod:, hour and calm)? Pure */
+/** does condition `cond` hold for save S (ctx = { realm, region, hour, calm, tbc } for in:, tod:, hour, calm and tbc)? Pure */
 export function test(S, cond, ctx = {}) {
   if (cond === null || cond === undefined) return true;
   if (Array.isArray(cond)) return cond.every((c) => test(S, c, ctx));

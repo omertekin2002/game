@@ -102,7 +102,7 @@ jobs:
     # tests' measured times (tests/inpage-times.json): when a suite is the slowest job, raise n and add a row; every shard
     # of a suite has the same n (tests/shards.test.js). The compact journal-layout suite runs once more in the
     # story job, on a portrait phone with no art (390x844 and ?noassets=all in one run: each differs from the desktop run
-    # with art in what it covers)
+    # with art in what it covers), and wenna-layout once more there and once on a phone held sideways, in wenna-1
     name: In-page suite (${{ matrix.id }})
     if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Merge pull request ')
     runs-on: ubuntu-latest
@@ -127,6 +127,8 @@ jobs:
           - { id: dungeons-3, args: 'dungeons:3/4' }
           - { id: dungeons-4, args: 'dungeons:4/4' }
           - { id: act-home, args: 'act-home' }
+          - { id: wenna-1, args: 'wenna:1/2 wenna-layout' }
+          - { id: wenna-2, args: 'wenna:2/2' }
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/browser
@@ -137,6 +139,17 @@ jobs:
         env:
           INPAGE_VIEWPORT: 390x844
           INPAGE_QUERY: noassets=all
+      - name: Wenna's frame and the sea chart on a portrait phone (390x844) with no art (?noassets=all)
+        if: matrix.id == 'wenna-1' && !cancelled()
+        run: node tests/inpage.mjs wenna-layout
+        env:
+          INPAGE_VIEWPORT: 390x844
+          INPAGE_QUERY: noassets=all
+      - name: The same on a phone held sideways (667x375)
+        if: matrix.id == 'wenna-1' && !cancelled()
+        run: node tests/inpage.mjs wenna-layout
+        env:
+          INPAGE_VIEWPORT: 667x375
       - name: Upload failure screenshot
         if: failure()
         uses: actions/upload-artifact@v4

@@ -498,6 +498,7 @@ game code to decide what is unlocked.
 | `sword>=<n>` | `S.swordLevel ≥ n` | `sword>=2` |
 | `gems>=<n>` | `S.coins ≥ n` | `gems>=250` |
 | `ending` / `mainEnding` / `trueEnding` | the bloom (v6 `S.ending`) / `flag:mainEnding` / `flag:trueEnding` | `ending` |
+| `tbc` | runtime, S-068b until S-091: `flag:ch7` and every land but home still fog on the chart | `tbc` |
 | `act>=<n>` | derived act: 1 until `flag:ch7`, 2 until `flag:act2done`, 3 until `flag:act3done`, 4 until `flag:mainEnding`, 5 after | `act>=3` |
 
 **Effects.** An array of strings applied in order by `apply(S, effects)`; it returns the list of events to emit.
@@ -586,7 +587,7 @@ entry, and on any `set:` of a `story` flag from two different places.
 | `tide:glassway` | toggle | 0 low, 1 high; absent = high | the Sandbars and the Sunken Bell's mouth are walkable at low |
 | `tide:home` | toggle | 0 low, 1 high; absent = high | the Storm Cave mouth on the Shores islets |
 | `starCount` | counter | 0-12 | Hoot's star-count lines told (one per night visit after `beat:beacon1`) |
-| `wennaLine` | counter | 0-60 | Wenna's pedestal lines heard ([story.md#wenna-lines](./story.md#wenna-lines)) |
+| `wennaLine` | counter | 0 up | Talks with Wenna at the pedestal ([story.md#wenna-lines](./story.md#wenna-lines); the lines heard are `seen:wenna.w<n>`) |
 | `track` | choice (rewritable) | a quest's numeric `n` | the quest the player pinned in the journal; 0 = none |
 | `planting` | choice | 1-4 | where Wenna's new seed was planted (ss-53) |
 | `letter.1`, `letter.2`, `letter.3` | choice | phrase index | the three phrases of the 13th letter (ch22) |
@@ -685,7 +686,8 @@ one marked `persist`). Everything else a scene does is an `emit` event the runti
 | `sky` overlay states | `emit: 'sky.windowsOut'` and the other `sky.*` events |
 
 An event name lands in `SCENE_EVENT_NAMES` with the step that first needs it; today it holds `item`, `fx.dizzyStars`,
-`music`, `toast`, `spawn`, `despawn`, `face`, `quest` and any `sfx.<id>`.
+`music`, `toast`, `spawn`, `despawn`, `face`, `quest`, `open`, from S-066 `warp`, `label`, `sky.windowsOn`, `sky.windowsOut`, `sky.streak`, `fx.skyGlint`,
+`actor.path`, `fx.rootDoorOpen`, `light`, and any `sfx.<id>`.
 
 **Triggers:** `{ on: 'talk', npc }`, `{ on: 'enter', realm, region | area: [x,z,r] }`, `{ on: 'flag', key }` (a flag
 just set), `{ on: 'count', what: 'beacons', n }`, `{ on: 'tod', band, realm, area }` (e.g. I.6 at the first dusk in
@@ -1909,3 +1911,18 @@ CANON left these open; this file decides them. A later writer who needs a differ
 39. **The tracker's nine chips are the island's** (2026-12-23, review of M08) wherever Pip pauses; the Nook and a dungeon have no chest of the island's, and "0 of 0" was ticked.
 40. **Watch again is offered where the scene happened** (2026-12-23, review of M08): nowhere else is there anyone to show. The row stays, and says where to go.
 41. **Atoms for the plushies beyond the three guardians'** (2026-12-23, review of M08): `plushiesNew>=<n>` (bought) and `plushStockNew>=<n>` (on sale); `rematch:<id>` takes a realm's boss (`rematch:under_roots:rollo`).
+42. **Ask the Tree with nothing to ask about, in Wenna's voice** (2026-12-23, S-065): she says Shellby's two lines without his "dear",
+    which together with her "little sprout" is his reserved marker (charter.md#reserved-markers).
+43. **Scenes and quests as I.6 needed them** (2026-12-23, S-066). A scene with `start: 'auto'` is all or nothing: the game saves once before it and not
+    again until its end, so one cut off by quitting starts over instead of leaving half of its flags. A scene may have an evening `hour`: it is played
+    at it when the clock is earlier, and the clock is there when it ends. In a town, an enemy that stands outside and cannot come in does not break
+    `calm`. A quest step's target may be `{ anchor: '<W field>' }`, and a quest has `doneWhen` when its later steps ship later. The compass label may be
+    15 characters ("Under the Roots"). Text ids follow the shipped quests: `qt.mq-ch7.<step>`, `ht.mq-ch7.<step>.n / .a`, not the step's `qt.ch7.s1`.
+    A finger held still anywhere skips a scene as {interact} does: the touch buttons are hidden in it. The ring says "Hold to skip" for the first 5 s and for 2.5 s after a tap with no line
+    up; a finger that was down before the scene does not count. A step may have `textIf: [[condition, { text, obj, short }]]`, other words while the condition holds, as `hintIf` has for the hint.
+44. **The sea chart, sailing portals and "To be continued"** (2026-12-23, S-068b). `CHART_NODES` holds [the chart](#chart)'s table, `chartView` says which lands are listed and which are fog. The
+    view (`ChartCard`) is the one S-080 puts on the map card's World tab, so lands look the same in both: a land is a round badge in its own colour (a painted roundel once `icons_lands` is there), a bank of fog lies over one nobody can
+    sail to, and names are as large on a phone as on a desk, which a 1600 × 1000 picture scaled to fit could not do. Under the chart a line says why nobody sails to the chosen land; picking it puts that in the feed too. A portal with `how: 'sail'` has
+    `to: null` and is open whenever its `needs` hold. `tbc` is a runtime condition atom like `calm`: chapter 7 is done and every land but home is fog; S-091 takes it out with the placeholder quest `mq-ch8-tbc`, Nell's fog line and the
+    objective line's words. A villager may have other places by condition (`js/content/folk.js PLACES`): he goes there when neither he nor the place is in the picture, until schedules (S-174) do it.
+    Hoot's margin notes: chapter 7 ends act 1, so the four tabs have an act 2 note each; in an act that brings none, the last one he wrote stays (`js/hints.js marginNote`), so the foot of a page is never bare.

@@ -15,7 +15,7 @@ import { settings } from './settings.js';
 import { Assets } from './assets.js';
 import { hud as TH } from './tune.js';
 import { fmtKeys, keyParts, deviceKind, esc } from './hud/keys.js';
-import { iconHtml, iconUrl, preloadIcons, splitKey, CELL_GLYPH } from './hud/icons.js';
+import { iconHtml, iconUrl, leafHtml, preloadIcons, splitKey, CELL_GLYPH } from './hud/icons.js';
 import { Feedback, sty } from './hud/feedback.js';
 import { uiSfx } from './hud/sound.js';
 import { Feed, Notices, Coach, KeyHints, hudMem } from './hud/notify.js';
@@ -23,6 +23,9 @@ import { Compass, Minimap, MapCard, STAIRS, navMarkers, objective, placeWaypoint
 import { MAP_DOOR, MAP_ROOM } from './dungeon-puzzle.js';
 import { MenuList, SettingsCard, ControlsCard, Nav } from './hud/menus.js';
 import { trackerHtml } from './hud/tracker.js';
+import { ChartCard } from './hud/chart-card.js';
+import { chartHere, tbc } from './chart.js';
+import { REALMS } from './realms/index.js';
 import { Journal } from './hud/journal.js';
 import './hud/journal-items.js';   // registers the journal's Items tab (S-037b)
 import './hud/journal-best.js';    // registers the journal's Bestiary tab (S-046)
@@ -86,7 +89,7 @@ export class UI {
     this.floaters = [];
     this.dlg = null;
     this.shop = null;
-    this.menu = null; // 'pause' | 'settings' | 'controls' | 'map' | 'log' | 'journal' | 'ending' | null
+    this.menu = null; // 'pause' | 'settings' | 'controls' | 'map' | 'log' | 'journal' | 'chart' | 'ending' | null
     this.shown = { hp: -1, maxHp: -1, coins: -1, potions: -1, seeds: -1, tool: -1 };
     this.vw = window.innerWidth; this.vh = window.innerHeight;
     this.frameMs = []; this.markers = [];
@@ -127,11 +130,13 @@ export class UI {
     this.toastEl = this.feedEl;    // toasts are feed lines now (G.debug.hud hides it with the HUD)
     this.bosscard = el('div', '', '<div class="badge"></div><div class="bw"><div class="bt"></div><div class="bs"></div></div>', R); this.bosscard.id = 'bosscard';
     this.vignette = el('div', '', null, R); this.vignette.id = 'vignette';
+    this.wennaGlow = el('div', '', null, R); this.wennaGlow.id = 'wenna-glow';   // lit while Wenna speaks (S-065, js/wenna-mod.js)
     this.dizzyEl = el('div', '', '<div class="stars"><i>✦</i><i>✦</i><i>✦</i><i>✦</i><i>✦</i></div><div class="dt">Pip got dizzy!</div>', R); this.dizzyEl.id = 'dizzy';
     this.flashEl = el('div', '', null, R); this.flashEl.id = 'flash';
     // dialogue
     this.dlgEl = el('div', 'panel interactive', '<div class="portrait"></div><div class="body"><div class="name"></div><div class="text"></div><div class="arrow"></div></div>', R); this.dlgEl.id = 'dialogue';
     this.dlgEl.addEventListener('pointerdown', (e) => { e.preventDefault(); this.dlgClick = true; });
+    this.dlgEl.addEventListener('contextmenu', (e) => e.preventDefault());   // (a finger held on the portrait skips a scene: no picture menu, S-066)
     this.dlgText = $('.text', this.dlgEl);
     // shop: a full-screen backdrop (no click reaches the world) holding the panel
     this.shopWrap = el('div', 'overlay hidden', '<div class="panel" id="shop"></div>', R); this.shopWrap.id = 'shopwrap';
@@ -154,6 +159,9 @@ export class UI {
     // the map card's header: the title and a two-tab strip "Map · Field Notes" (S-037a: {tabNext} or a click opens the journal)
     this.mapEl = this.overlay('mapview', `<div class="card panel paper"><div class="mhead"><h2>Starseed Isle</h2><div class="mtabs"><button class="mtab on" data-mt="map">${esc(text('ui.map.tab.map'))}</button><button class="mtab" data-mt="journal">${esc(text('ui.pause.journal'))}</button></div><button class="btn sm x" data-close aria-label="Close">✕</button></div>
       <div class="mframe"><canvas></canvas></div><div class="legend"></div><div class="track mtrack" aria-label="Completion"></div><div class="small mhint"></div></div>`);
+    // the sea chart at a jetty (S-068b, `Sail · the Dandelion`): js/hud/chart-card.js's view, and a line that says where the chosen land is and why nobody sails there
+    this.sailEl = this.overlay('sailview', `<div class="card panel paper"><div class="mhead"><h2></h2><button class="btn sm x" data-close aria-label="Close">✕</button></div>
+      <div class="cframe"><canvas class="cchart"></canvas></div><div class="ccap" role="status"></div><div class="small mhint"></div></div>`);
     // Hoot's Field Notes (S-037a): two pages, the list and the detail with Hoot's margin note (js/hud/journal.js)
     this.journalEl = this.overlay('journal', `<div class="card panel journal"><div class="jhead"><h2></h2><div class="jtabs" role="tablist"></div></div>
       <div class="jbody"><div class="jlist"></div><div class="jdetail"><div class="jdbody"></div><div class="jmargin"></div></div></div>
@@ -192,6 +200,11 @@ export class UI {
     this.mapCard.onChange = (wp) => { uiSfx(wp ? 'waypoint' : 'uiBack'); this.markersDirty = true; };
     this.journal = new Journal($('.card', this.journalEl), this);
     $('[data-mt="journal"]', this.mapEl).addEventListener('click', () => this.openJournal('quests', 'map'));
+    this.sailChart = new ChartCard($('.cchart', this.sailEl), (n) => this.sailPick(n));
+    $('[data-close]', this.sailEl).addEventListener('click', () => this.closeMenu());
+    // (a press beside the card, not one that only ends there)
+    this.sailEl.addEventListener('pointerdown', (e) => { this.sailEl.armed = e.target === this.sailEl; });
+    this.sailEl.addEventListener('click', (e) => { if (this.sailEl.armed && e.target === this.sailEl) this.closeMenu(); this.sailEl.armed = false; });
     this.pauseList = new MenuList([...this.pauseEl.querySelectorAll('.menu button')], (i) => this.onPauseChoice(i));
     this.menuNav = new Nav();
     $('[data-close]', this.mapEl).addEventListener('click', () => this.closeMenu());
@@ -222,7 +235,18 @@ export class UI {
     const vu = Assets.url('ui', 'ui_vignette_hurt');
     if (vu) { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { this.vignette.style.setProperty('--vig', `url("${vu}")`); this.vignette.classList.add('art'); }; im.src = vu; }
     const pu = Assets.url('ui', 'ui_paper');
-    if (pu) { const im = new Image(); im.onload = () => { $('.card', this.mapEl).style.backgroundImage = `url("${pu}")`; }; im.src = pu; }
+    if (pu) { const im = new Image(); im.onload = () => { for (const o of [this.mapEl, this.sailEl]) $('.card', o).style.backgroundImage = `url("${pu}")`; }; im.src = pu; }
+  }
+  /** S-065: Wenna's art, once she is awake (js/wenna-mod.js asks as her first words come near, and as the journal opens): the
+   *  glow round the screen and her frame's corner of golden leaves. Without them the glow is a CSS gradient and the corner
+   *  stays plain (styles.css) */
+  loadWennaArt() {
+    if (this.wennaArtOn) return;
+    this.wennaArtOn = true;
+    for (const [key, name] of [['ui_wenna_glow', '--wglow'], ['ui_frame_wenna_corner', '--wcorner']]) {
+      const u = Assets.url('ui', key);
+      if (u) { const im = new Image(); im.onload = () => this.root.style.setProperty(name, `url("${u}")`); im.src = u; }
+    }
   }
   overlay(id, html) {
     const o = el('div', 'overlay hidden', html, this.root);
@@ -490,6 +514,7 @@ export class UI {
       const o = objective(g.world, S, g.player.pos, g.npcs), was = this.obj;
       if ((o && o.id) !== (was && was.id)) this.objT = 1;     // the line follows the compass at once
       this.obj = o;
+      this.rest = o || !S.ending ? '' : tbc(S, REALMS) ? text('ui.tbc') : 'The isle is blooming ✿';   // (the line when there is nothing to do next; S-068b: tbc)
       // the marker list is rebuilt only when what it reads changed (the world, the objective, beaten guardians, seeds,
       // the map marker), not on every 0.5 s objective check while Pip walks
       const sk = this.markerKey(g.world, S, o);
@@ -559,7 +584,7 @@ export class UI {
     // no-break spaces: the distance stays whole ("117 m"), on the line of its "·" (the portrait line wraps: a lone "m" did)
     // a quest step with no target (S-036): its text alone, no distance
     const far = o && Number.isFinite(o.x) && Number.isFinite(o.z);
-    const txt = !o ? (g.S.ending ? 'The isle is blooming ✿' : '') : !far ? o.text : o.text + '\u00a0· ' + Math.round(Math.hypot(o.x - pl.x, o.z - pl.z)) + '\u00a0m';
+    const txt = !o ? this.rest || '' : !far ? o.text : o.text + '\u00a0· ' + Math.round(Math.hypot(o.x - pl.x, o.z - pl.z)) + '\u00a0m';
     if (txt !== this.objShown) {
       this.objShown = txt;
       const tn = this.objText.firstChild;
@@ -695,6 +720,28 @@ export class UI {
     const dev = deviceKind();
     $('.mhint', this.mapEl).innerHTML = fmtKeys(dev === 'touch' ? 'Tap the map to drop a marker · tap it again to remove it' : dev === 'pad' ? '{move} move · {ok} drop a marker · {tabNext} Field Notes · {back} close' : 'Click to drop a marker (click it again to remove) · {map} close', { html: true });
     uiSfx('uiOpen');
+  }
+  /** the sea chart at a jetty (S-068b): how far the player knows the lands across the water (js/chart.js), from realm `realm`. Nobody sails yet: S-081 gives an open land its voyage */
+  openChart(S, realm) {
+    const dev = deviceKind(), C = this.sailChart;
+    this.menu = 'chart';
+    this.showOverlay(this.sailEl, true);
+    C.sel = null;
+    C.open({ S, realms: REALMS, here: chartHere(realm, REALMS) });
+    $('.mhead h2', this.sailEl).textContent = text(C.view.title);
+    this.sailLine(C.view.caption && text(C.view.caption));
+    $('.mhint', this.sailEl).innerHTML = fmtKeys(text('ui.sail.hint.' + dev), { html: true });
+    uiSfx('uiOpen');
+  }
+  /** the line under it: what it is opened with (its caption), then the chosen land's name, and why nobody sails there */
+  sailLine(line = null) {
+    const C = this.sailChart, n = C.node(), here = n.id === C.ctx.here;
+    $('.ccap', this.sailEl).textContent = line || (here ? text('ui.chart.here', { name: n.name }) : n.state === 'fog' && n.line ? n.name + ' · ' + text(n.line) : n.name);
+  }
+  /** a land picked: the fog's line, in the feed too (an open land's as well, until S-081) */
+  sailPick(n) {
+    this.sailLine();
+    if (n.id !== this.sailChart.ctx.here && n.line) { this.toast(text(n.line)); uiSfx('uiBack'); } else uiSfx('uiMove');
   }
   /** drop the map marker at (x, z) through the map card's waypoint code (placeWaypoint, as its confirm does), without
    *  the confirm's "again on it removes it": the journal's Show on map → the marker, or null outside the island */
@@ -836,14 +883,14 @@ export class UI {
     // (S-057: a tool's item-get names its cell alone, 'lantern')
     const key = o.portrait && !spriteUrl(o.portrait) && CELL_GLYPH['icons_items:' + o.portrait] ? 'icons_items:' + o.portrait : o.portrait;
     const sp = key ? splitKey(key) : null, cell = !!(sp && sp[0] !== 'sprites');
-    const u = key && !cell ? spriteUrl(sp ? sp[1] : key) : null;
+    const u = key && !cell ? spriteUrl(sp ? sp[1] : key) : null, leaf = frame === 'wenna';   // S-065: hers is a gold leaf
     const face = isFace(key);   // (S-062: a painted portrait, portrait_<castId>)
-    P.innerHTML = face ? faceHtml(key) : cell ? iconHtml(key, CELL_GLYPH[key] || '✦', 'pcell') : u ? `<img src="${u}" alt="" onerror="this.parentNode.parentNode.classList.add('noportrait')">` : '';
-    this.dlgEl.classList.toggle('noportrait', !u && !cell && !face);
+    P.innerHTML = leaf ? leafHtml() : face ? faceHtml(key) : cell ? iconHtml(key, CELL_GLYPH[key] || '✦', 'pcell') : u ? `<img src="${u}" alt="" onerror="this.parentNode.parentNode.classList.add('noportrait')">` : '';
+    this.dlgEl.classList.toggle('noportrait', !u && !cell && !leaf && !face);
     // an NPC speaking in first person: the real face is framed in view, the portrait hides (C14) — r4: unless the speaker
     // stands more than TUNE.hud.dlgFar m from the eye (Elder Shellby's opening, 7.6 m off: a 60 px face)
-    this.dlg.npc = !!(o.portrait && /^npc_/.test(o.portrait));
-    this.dlg.who = this.dlg.npc && G.game && G.game.npcs ? G.game.npcs.find((n) => n.key === o.portrait) || null : null;
+    this.dlg.who = o.portrait && G.game && G.game.npcs ? G.game.npcs.find((n) => n.key === o.portrait || n.def.portrait === o.portrait) || null : null;   // (S-068a: or her painted face)
+    this.dlg.npc = !!this.dlg.who || !!(o.portrait && /^npc_/.test(o.portrait));
     const nm = $('.name', this.dlgEl);
     nm.textContent = o.name ? fmtKeys(o.name) : '';
     nm.style.display = o.name ? '' : 'none';
@@ -853,6 +900,15 @@ export class UI {
     this.updateDialogueLayout();
     this.dlgEl.classList.add('show');
     this.dlgClick = false;
+  }
+  /** the share of the picture's height, from its foot, that the box and its name plate will take with the longest of `lines` in it: for a shot that keeps
+   *  somebody's feet over a box not open yet (S-066, js/cutscenes.js sceneShot). One layout */
+  dlgShare(lines) {
+    const E = this.dlgEl, T = this.dlgText, nm = $('.name', E), kept = [...T.childNodes], cls = E.className, shown = nm.style.display;
+    if (!this.dlg) { E.classList.remove('noportrait', 'fpnpc'); nm.style.display = ''; T.textContent = lines.reduce((a, l) => (l.length > a.length ? l : a), ''); }
+    const top = E.offsetTop + Math.min(0, nm.offsetParent ? nm.offsetTop + nm.offsetParent.offsetTop : 0), H = this.root.clientHeight;
+    if (!this.dlg) { T.replaceChildren(...kept); E.className = cls; nm.style.display = shown; }
+    return H > 0 ? clamp(1 - top / H, 0, 1) : 0;
   }
   get dialogueOpen() { return !!this.dlg; }
   /** close the open dialogue at once without running its onDone (a skipped cutscene) */
@@ -1115,9 +1171,10 @@ export class UI {
   closeMenu(silent) {
     const m = this.menu;
     this.menu = null;
-    for (const o of [this.pauseEl, this.mapEl, this.settingsEl, this.controlsEl, this.logEl, this.journalEl]) if (o.classList.contains('show') || !o.classList.contains('hidden')) this.showOverlay(o, false);
+    for (const o of [this.pauseEl, this.mapEl, this.sailEl, this.settingsEl, this.controlsEl, this.logEl, this.journalEl]) if (o.classList.contains('show') || !o.classList.contains('hidden')) this.showOverlay(o, false);
     if (m === 'settings') this.settingsCard.hide();
     if (m === 'skyride') this.rideMenu.close();
+    if (m === 'chart') this.sailChart.close();
     if (m === 'fitting') this.fitting.close();
     if (m === 'journal') {
       this.journal.hide();
@@ -1152,6 +1209,11 @@ export class UI {
       const a = input.axis();
       if (a.l > 0.05) this.mapCard.nudge(a.x, a.y, dt);
       if (input.menuPressed('interact') || input.menuPressed('jump') || (input.menuPressed('attack') && input.lastDevice !== 'mouse')) this.mapCard.confirm();
+    } else if (m === 'chart') {
+      const o = this.menuNav.read(input, dt);
+      if (o.back) { this.closeMenu(); return; }
+      if ((o.x || o.y) && this.sailChart.move(o.x, o.y)) { this.sailLine(); uiSfx('uiMove'); }
+      if (o.ok) this.sailChart.pick();
     } else if (m === 'journal') {
       if (this.journal.input(input, dt)) this.closeMenu();   // 'close', or 'map' ({tabPrev} on the first tab: back to it)
     } else if (m === 'log') {

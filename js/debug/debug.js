@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { G, store } from '../core.js';
 import { SAVE_KEY, SEED_ORDER } from '../data.js';
+import { FOLK } from '../content/folk.js';
 import { FLAG_KEY } from '../save.js';
 import { DAY_FLAG, dayIndex } from '../sky-home.js';
 import { Enemy } from '../entities.js';
@@ -127,7 +128,8 @@ function spotRound(W, x, z, dist, front = 0) {
 
 /** where an anchor id puts Pip in the active realm (S-030, G.debug.warpTo) → { x, z, yaw } or null:
  *    <spawn>       W.spawns[id] (the realm's arrive spawn is W.spawn when the world lists none by that name)
- *    npc:<id>      in front of the NPC's spot (W.npcSpots), facing it
+ *    jetty         the root of Nell's Jetty (W.jetty, S-068b), facing out to sea
+ *    npc:<id>      in front of the NPC's spot (W.npcSpots; a newcomer's in W.spots, js/content/folk.js), facing it
  *    arena:<id>    outside the guardian arena's entrance (W.arenas[id].outside, as G.debug.toBoss), facing its middle
  *    portal:<id>   the portal's `back` spawn (where Pip lands coming back through it)
  *    <reason id> / <thornvine id>  beside that W.reasons / W.thorns entry, facing it */
@@ -136,9 +138,10 @@ export function anchorSpot(W, id, realm = null) {
   const S = W.spawns || {}, sp = (s) => (s ? { x: s.x, z: s.z, yaw: s.facing ?? null } : null);
   if (Object.hasOwn(S, id)) return sp(S[id]);
   if (realm && Object.hasOwn(REALMS, realm) && REALMS[realm].arrive === id && W.spawn) return sp(W.spawn);
+  if (id === 'jetty') return W.jetty ? { x: W.jetty.x, z: W.jetty.z, yaw: 0 } : null;
   const m = /^(npc|arena|portal):(.+)$/.exec(id);
   if (m && m[1] === 'npc') {
-    const s = W.npcSpots && W.npcSpots[m[2]];
+    const n = FOLK.find((q) => q.id === m[2]), s = n ? (W.spots || []).find((q) => q.id === n.spot) : W.npcSpots && W.npcSpots[m[2]];
     return s ? spotRound(W, s.x, s.z, STAND.npc, s.rot ?? 0) : null;
   }
   if (m && m[1] === 'arena') {
@@ -586,9 +589,16 @@ export const DebugMixin = {
         fallbacks() { return game.dlgFallbacks || 0; },
       },
       /** the home sky (S-011b): moteLight(true | false) forces Mote's light on the sky isle on / off, null hands it back to
-       *  the rule (sky-home.js moteLightOn), no argument reads it → { force, on, alpha, t, x, y } */
+       *  the rule (sky-home.js moteLightOn), no argument reads it → { force, on, alpha, t, x, y }. The horizon (S-064): cards()
+       *  → [{ key, az, w, haze, windows: [alpha, ...] }] as drawn; win(key, t) gives an isle's windows a light of 0..1 (× the
+       *  night), as a scene does, null hands them back to the save's rule */
       sky: {
         moteLight(v) { const M = game.sky.mote; if (v !== undefined) M.force = v === null ? null : !!v; return { ...M }; },
+        cards() {
+          const P = game.sky.sprites, { a0, a1, a3 } = P.mesh.geometry.attributes, r = (v) => +v.toFixed(4);
+          return P.cards.map((q) => ({ key: q.card.key, az: r(a0.getX(q.i * 4)), w: r(a1.getX(q.i * 4)), haze: r(a1.getW(q.i * 4)), windows: q.win.map((i) => r(a3.getX(i * 4))) }));
+        },
+        win(key, t) { return { ...game.sky.setWin(key, t) }; },
       },
       /** the day counter S.flags['clock.day'] (S-011b; +1 at each 05:00 of the running clock, setTime jumps do not
        *  count): day(n) sets it (a whole number ≥ 0) → the day; day() reads it */

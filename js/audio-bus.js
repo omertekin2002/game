@@ -97,7 +97,8 @@ export function bindAudio(game) {
   on(EV.BOSS_INTRO, () => go('bossIntro', 'bossIntro'));
   on(EV.FIGHT_END, () => stopRings());
   on(EV.REGION, (p) => { S.regionId = bedOf(game, p.id); call('ambience', S.regionId, { night: night() }); });
-  on(EV.MODAL, (p) => call('duck', p.modal === 'dlg' ? 0.45 : p.modal === 'shop' ? 0.7 : 1));
+  // (Wenna's box, S-065: her own track under it, at -6 dB)
+  on(EV.MODAL, (p) => call('duck', p.modal === 'dlg' ? (game.ui.dlg && game.ui.dlg.frame === 'wenna' ? 0.5 : 0.45) : p.modal === 'shop' ? 0.7 : 1));
   // the title silences everything; the cached heartbeat level goes with it, so a Continue at low hp starts it again
   on(EV.TITLE, () => { call('ambience', null); call('heartbeat', 0); S.heart = 0; call('duck', 1); stopRings(); S.regionId = null; });
   on(EV.SESSION, () => { S.heart = -1; });   // a new / loaded session: stepAudio re-sends the level whatever it is
