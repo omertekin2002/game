@@ -271,7 +271,7 @@ conditions. "Verb · Name" is the prompt pill.
 | `home:miso_back` | home → `miso_back` | Enter · Miso's back room | `quest:ss-03>=1` | S-134 |
 | `home:hoot_study` | home → `hoot_study` | Enter · Hoot's study | `flag:ch8` | S-110 |
 | `home:fairyring1`, `home:fairyring2` | home → `hollow_home_1`, `_2` | Enter · Fairy ring | `item:lantern` | S-073 |
-| `home:jetty` | home → chart | Sail · the *Dandelion* | `flag:jettyOpen` | S-068 |
+| `home:jetty` | home → chart | Sail · the *Dandelion* | `flag:jettyOpen` | S-068b |
 | `home:windmill_gate` | home → `rootdeep` | Enter · Root-gate | `flag:act2done` | S-182 / S-191 |
 | `home:storm_cave` | home → `storm_cave` | Enter · Storm Cave | `ability:tide` and `tide:home` low | S-122 |
 | `home:bell_hollow` | home → `bell_hollow` | Enter · The Bell Hollow | `flag:bells:home` (all 4 bell targets rung) | S-227 |
@@ -725,7 +725,7 @@ save-changing `emit` dropped. Every scene is replayable (tone rule 8) except the
 - **Advancing.** The `quests` module listens to `TALK_END, ITEM_GET, KILL, CHEST_OPEN, REALM, PUZZLE, BOSS_DEFEATED,
   BEACON, STONE, COLLECT, SCENE_END, GATE, FISH, SKETCH` and calls `advance(S, event)`: for each active quest, if the
   current step's `on` matches (or is omitted) and its `done` holds, move to the next step (several in a row if they all
-  hold). A step can never be failed. The last step applies `reward` and `set`, marks `'done'`, emits `QUEST`, and shows
+  hold). A step can never be failed. A quest that ships in parts has `doneWhen`, what the whole of it leaves true: stored `'done'` while that fails, it opens again at its first unfinished step (`mq-ch7`; R31, reconciled S-070). The last step applies `reward` and `set`, marks `'done'`, emits `QUEST`, and shows
   "✿ {title}" in the feed (side: "✿ Side story done: {title}").
 - **Objective line and compass.** `objective(S, realm)` returns, in order: (1) the active **main** quest's current step
   if its target is in this realm or reachable from it; (2) the **tracked** quest (`track`); (3) today's rules
@@ -742,9 +742,9 @@ save-changing `emit` dropped. Every scene is replayable (tone rule 8) except the
 
 | Quest | n | Title | Starts | Steps (ids) | On done |
 |---|---|---|---|---|---|
-| `mq-act1` | 1 | The Sneeze | New Game | `talk`, `seeds`, `bloom` ([story.md#act-I](./story.md#act-I); S-066 appends `dusk`) | `ending` (v6), I.5 |
-| `mq-ch7` | 7 | Under the Roots | `flag:wennaAwake` | `nook`, `lantern`, `rollo`, `wenna` | `ch7`, `jettyOpen` |
-| `mq-ch8` | 8 | Duskwick | `flag:ch7` | `arrive`, `meet`, `chart`, `stair` | `ch8` |
+| `mq-act1` | 1 | The Sneeze | New Game | `talk`, `seeds`, `bloom`, `dusk` ([story.md#act-I](./story.md#act-I); `dusk` since S-066) | `ending` (v6), I.5; `wennaAwake`, I.6 |
+| `mq-ch7` | 7 | Under the Roots | `flag:wennaAwake` | `nook`, `lantern`, `rollo`, `wenna`, `nell`, `jetty` ([story.md#ch7](./story.md#ch7); R1, reconciled S-070) | `ch7` (`jettyOpen` is the speech's) |
+| `mq-ch8` | 8 | Duskwick | `flag:ch7` | `arrive`, `meet`, `door`, `stair`, `report` ([story.md#ch8](./story.md#ch8); R1, reconciled S-070) | `ch8` |
 | `mq-pinewhistle` | 9 | The Whistling Pine | `flag:ch8` | `arrive`, `people` (3 region steps), `depths`, `warden`, `kindle` | `beacon:pinewhistle` |
 | `mq-archwater` | 10 | The Great Arch | `flag:ch8` | same shape | `beacon:archwater` |
 | `mq-threemills` | 11 | Three Mills, One Hill | `flag:ch8` | same shape | `beacon:threemills` |

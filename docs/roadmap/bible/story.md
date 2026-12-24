@@ -240,7 +240,7 @@ gives pedestal-placement advice) and `bloom` on `ending`.
 | 2 `bloom` | `ending` | Watch the Great Tree bloom. | You're holding all three. Where do they go? | Walk up to the pedestal under the Tree and press {interact} to place each Starseed. |
 | 3 `dusk` | `flag:wennaAwake` | Visit the Great Tree at dusk. | She's been sleepy all day. Maybe evening suits her. | Be in Sprout Village when the sky turns orange. Wait by the Tree if you like. |
 
-Before the ch7 release ships, step 3 does not exist and the quest completes at the bloom (the shipped game).
+Step 3 came with S-066 (R1, reconciled S-070). A save from before it, bloomed and done, is at step 3 again: the quest is read from the save, never stored.
 
 <a id="I.1"></a>
 ### I.1 The Morning After (KEEP)
@@ -384,7 +384,7 @@ The card is `act1` ([#act-cards](#act-cards)), since S-067, the release with cha
 *Trigger:* flag `bloomDusk` (set the first time the clock crosses into dusk after the bloom card closes, or at once
 when a bloomed save is Continued at dusk or night) and Pip is in Sprout Village and `calm`. If Pip is elsewhere, the
 scene starts the moment he enters the village at dusk or night. It cannot be missed: the compass reads
-"Visit the Great Tree at dusk" until it plays. *Sets:* `nellHome`, `wennaAwake`. *Starts:* quest `q:ch7`. *Hours:* 0.1.
+"Visit the Great Tree at dusk" until it plays. *Sets:* `nellHome`, `wennaAwake`. *Starts:* quest `mq-ch7`. *Hours:* 0.1.
 
 **Scene `i6-wenna-wakes`** (about 75 s; replayable):
 
@@ -442,7 +442,7 @@ steps: [
   { emit: 'fx.rootDoorOpen', at: 'w:rootDoor' }, { emit: 'light', id: 'rootDoor', on: true },
   { say: 'wenna', frame: 'wenna', t: 'home.scene.i6.08', text: 'There. A door in my roots, on the north side. It goes down to your room, little Pip, and further than that. Come and see.' },
 ],
-after: ['set:wennaAwake', 'quest:q:ch7.start'],
+after: ['set:wennaAwake', 'quest:mq-ch7.start'],
 endFace: 'w:rootDoor'
 ```
 
@@ -457,7 +457,7 @@ burning the whole time, bless his shell." / "The *Dandelion*'s sound. Her lamp's
 night without a lamp, and the nights are getting darker out there."
 
 **Act I end state** (chapter fixture `ch6-end`, S-069): `S.ending`, `bloom`, `wennaAwake`, `nellHome`, three `calm:*`,
-three `handover:*`, `mq-act1` done, `q:ch7` at step 0, `lanterns == 0`.
+three `handover:*`, `mq-act1` done, `mq-ch7` at step 0, `lanterns == 0`.
 
 ---
 
@@ -467,7 +467,8 @@ three `handover:*`, `mq-act1` done, `q:ch7` at step 0, `lanterns == 0`.
 *Trigger:* `wennaAwake`. *Sets:* `lanternGot`, `rolloCalm`, `jettyOpen`. Emotional target: wonder turning to
 purpose. The act card `act1` and I.6 ship in the same release as this chapter (CANON §14).
 
-Quest `q:ch7` "Under the Roots":
+Quest `mq-ch7` "Under the Roots", steps `nook`, `lantern`, `rollo`, `wenna`, `nell`, `jetty`; done, it sets `ch7` (ids are systems.md's, steps/M09-M12.md R1; reconciled S-070). It
+shipped in four parts (R31): `nook` with I.6 (S-066), `lantern`, `rollo` and `wenna` (S-067), `nell` (S-068a), `jetty` (S-068b); `doneWhen: 'flag:ch7'` opens again a quest a save had finished with fewer steps.
 
 | Step | Done when | Journal text | Hint nudge | Hint answer |
 |---|---|---|---|---|
@@ -533,7 +534,7 @@ toast; the compass reads "To be continued ✿", the journal ends with a greyed "
 is thick past the reef (S-068b; [decision 32](#decisions)). From the Duskwick release on, the compass reads "Sail to
 Duskwick" and the chart shows Duskwick clear.
 
-*End state* (`ch7-end`): `lanternGot`, `rolloCalm`, `jettyOpen`, item `lantern`, `q:ch7` done, `q:ch8` active.
+*End state* (`ch7-end`): `lanternGot`, `rolloCalm`, `jettyOpen`, item `lantern`, `mq-ch7` done (`ch7`), `mq-ch8` active once Duskwick has shipped.
 
 ---
 <a id="act-II"></a>
@@ -548,7 +549,7 @@ Duskwick first, the three isles in any order, the Tower last. Count: 3 beacons +
 *Trigger:* `jettyOpen` and Duskwick shipped. *Sets:* `thiefSeen`, `ch8`. *Gives:* item `chart` (the Lamplighter's
 Chart), Lamp Log 1 ([lore.md#lamp-logs](./lore.md#lamp-logs)). Place: [atlas-isles.md#duskwick](./atlas-isles.md#duskwick).
 
-Quest `q:ch8` "Duskwick":
+Quest `mq-ch8` "Duskwick", steps `arrive`, `meet`, `door`, `stair`, `report`; done, it sets `ch8` (R1, reconciled S-070):
 
 | Step | Done when | Journal text | Hint nudge | Hint answer |
 |---|---|---|---|---|
@@ -605,7 +606,7 @@ hundred years." / "The Tower can wait; whoever locked it isn't coming out today.
 lights should be enough to wake the old lamp." Flag `ch8`. Compass: "Relight a beacon" (nearest of the three isles on
 the chart). Granny Wick's later lines: [#act-II-reactions](#act-II-reactions).
 
-*End state* (`ch8-end`): `ch8`, `thiefSeen`, items `chart`, `log:1`, `q:ch8` done, three isle quests offered.
+*End state* (`ch8-end`): `ch8`, `thiefSeen`, items `chart`, `log:1`, `mq-ch8` done, three isle quests offered.
 
 <a id="ch9-11"></a>
 ### Chapters 9-11: Pinewhistle, Archwater, Threemills (any order, 4.0 h each)
@@ -1430,7 +1431,8 @@ numbers: `letter:1`, `letter:2`, `letter:3` = phrase number. The letter text is 
 <a id="wenna-lines"></a>
 ## Wenna's pedestal lines (60)
 
-After `wennaAwake`, `[E] Talk · Wenna` at the pedestal (when Pip carries no seed) shows one line in the `wenna` frame.
+After `wennaAwake`, `[E] Talk · the Great Tree` at the pedestal (when Pip carries no seed) shows one line in the `wenna` frame. The prompt keeps that name for the whole game; the
+frame's name plate says "The Great Tree" until I.6's label beat and "Wenna" from then on (R34, reconciled S-070).
 **Pick rule:** the lowest-numbered unseen line of the current stage (then `seen:w<n>`); when the stage's lines are all
 seen, the next one in rotation. Lines of a stage the player has moved past are not shown later (the Lore tab keeps a
 "Wenna said" list of every line heard). The side-story lines w58-w60 outrank the stage once, the first Talk after

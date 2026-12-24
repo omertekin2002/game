@@ -274,13 +274,15 @@ Mochi · cottage 5 house_a (−25, −3), door (−22.5, −2.7), the Thistledow
 - **Face states (decal textures):** `sleep` (Act I and night after bedtime), `awake` (default after `wennaAwake`),
   `scrunch` (the sneeze wind-up: eyes squeezed, nose wrinkled; shown 2 s before every sneeze so the player learns it),
   `smile` (count beats, blossom, endings), `tired` (half-open eyes; Act II end to ch21 while the Ladder pulls at her).
+  The bloom's GLB already has her awake face, so no decal is there yet: the sheet ships with the first scene that needs another state, ch12, and until then a scene's `face` event does nothing (R18, reconciled S-070).
 - **Voice:** gentle, tired, funny when rested; asks, never commands ("Will you find out for me?"). Tic: opens a thought
   with "Oh." and notices one small thing about Pip. Signature lines (CANON): "...Pip. Little Pip. I can see you." /
   "Someone is putting out the lights. I don't know who. Will you find out for me?" / "I'm still here." Her ~60
   pedestal lines are in [story.md#wenna-lines](./story.md#wenna-lines). She voices Ask the Tree after `wennaAwake`.
 - **Sound cue:** a low two-note hum when Pip is within 12 m of the pedestal after `wennaAwake`, with a soft gold
   shimmer on the face decal (visual twin).
-- **Spots:** `home.pedestal` (0, 7.3): `[E] Talk · the Great Tree` at any hour after `wennaAwake`. In the Crown
+- **Spots:** `home.pedestal` (0, 7.3): `[E] Talk · the Great Tree` at any hour after `wennaAwake`. That is the prompt, for the whole game; the name
+  plate of her box says "Wenna" once I.6 has named her ([story.md#wenna-lines](./story.md#wenna-lines); R34, reconciled S-070). In the Crown
   (ch20-21) her voice comes from the four bough lanterns. In the Hundred-Year Night she speaks from the pedestal.
 - **Schedule:** none (a tree). Face state by hour: 06-21 `awake`, 21-06 `sleep` (talking at night wakes her: first
   line "Oh. Is it morning? ...No. Hello anyway.").

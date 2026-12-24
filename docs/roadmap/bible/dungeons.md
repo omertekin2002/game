@@ -512,7 +512,7 @@ until `lit:[r7:l1,r7:l2,r7:l3,r7:l4]`, then root planks rise in 1.0 s (`bridge_r
   The root hatch `r4:^1` (23,10) opens in Lantern light only and leads down to r10.
   Every sound echoes once (a 0.25 s delayed copy at −8 dB): the room's name.
 - **r5 The Bud Chamber.** A round dais (digit 1) and the treasure chest `$` (25,20): the **Glowbud Lantern**. Opening
-  it plays scene `ch7_spark` ([story.md](./story.md#ch7)): a gold bud on the chest opens, Wenna's spark settles into
+  it plays scene `ch7-lantern` ([story.md](./story.md#ch7), which owns scene ids: R23, reconciled S-070): a gold bud on the chest opens, Wenna's spark settles into
   the Lantern. Item-get: "You got the Glowbud Lantern! Press {tool} to hold it up. It lights the dark, opens glowbud
   doors and can Kindle lanterns." Door (20,20) west is `lanternOnly`.
 - **r6 The Dark Root Run.** `dark: true`. Root pillars (13,17), (17,17), (12,21), (18,21). Three Dimlings wave 1 at
@@ -531,7 +531,7 @@ until `lit:[r7:l1,r7:l2,r7:l3,r7:l4]`, then root planks rise in 1.0 s (`bridge_r
   curled Rollo can press (Pip walks over them). Creatures.md owns the fight; the arena gives it the three plates and
   the four walls to bonk. Door (20,28) east: `boss`.
 - **r9 The Heartwood.** Ceiling 8 m. The glowing heartwood knot (`I` (25,28), prop `int_heartwood`) on a digit-1
-  dais. Entering plays scene `ch7_heartwood` (Wenna explains the beacons; [story.md](./story.md#ch7)). Exit `X`
+  dais. Entering plays scene `ch7-wenna-bottom` (Wenna explains the beacons; [story.md](./story.md#ch7)). Exit `X`
   (30,28) is a **root lift** up to Pip's Nook; it sets `S.dungeons.under_roots.done` on first use.
 
 **Keys and chests ledger.** Small keys: `r3:k1` → door (20,12); `r6:k1` → door (10,20). Root Key in `K` (r11,
@@ -571,7 +571,7 @@ r6 ↔ r2 makes a loop back to the entrance.
 **Step split.** **Depth step S-060b** (after the second room step, before the boss step) adds the annex, the flip, the latch and the synthesis in [§5A](#d1-depth). S-059 builds r1-r5 (the realm hidden behind `?realm=under_roots` until S-067), the root palette, the
 hidden-bridge rule, the prints fixture and the realm-suite entry; the r5 chest gives the Lantern item from S-057.
 S-060 adds r6-r9, the Dimling waves (S-058), the Root Key and boss door, and refreshes the prints. S-061 puts Sir
-Rollo in r8. S-062 generates the textures and portrait. S-067 wires `ch7_spark`, `ch7_heartwood`, the root-lift exit
+Rollo in r8. S-062 generates the textures and portrait. S-067 wires `ch7-lantern`, `ch7-wenna-bottom`, the root-lift exit
 and `lanternGot`.
 
 **Art (d1).**

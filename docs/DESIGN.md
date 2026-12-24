@@ -9,7 +9,8 @@ in the code; `docs/ARCHITECTURE.md` says where each lives, and the detail files 
 The Great Tree at the heart of Starseed Isle has lost its three Starseeds. Three grumpy guardians are hoarding them in
 three corners of the island. Pip, a tiny kid in a leaf-green, fox-eared hood with a little steel sword, sets off to bring them
 home. Any order, anywhere: the whole island is open from the first second. Return a Starseed to the pedestal by the
-Great Tree; with all three home, the tree blooms, the ending plays, and free roaming continues.
+Great Tree; with all three home, the tree blooms, and Act One ends. At the next dusk the Great Tree wakes and asks Pip to find out who is putting out the
+lights across the water, which is where the longer story begins (§9b). Free roaming goes on all the while.
 
 Tone: kind and gentle. Enemies "poof", Pip gets "dizzy", nobody is hurt for real. Regular enemies are easy on purpose;
 the three bosses ask for some respect without being hard.
@@ -217,6 +218,10 @@ until the bloom, and Use on it reads `Talk · Grumble Shroom`: two "before" line
 "placed" line once the seed is in the pedestal (`CATCHER_TALK`). Continue puts it back sitting; a save written in the middle of the scene
 replays the scene on Talk, so nothing is missable.
 
+**From the handovers to Wenna** (§9b). Which Catcher sits down first does not matter: the first, second and third Starseed home each bring a layer of music and an instalment of the myth, whichever it was, and the bough that faces their region (§9a). The third one placed
+is the bloom, and the first dusk after it is hers (I.6, §9). From there on it is Wenna who sends Pip on, and what a calmed guardian leaves behind is a way to her: Sir Rollo, the first after the Catchers, holds
+out no Starseed, his handover opens the door to the Heartwood, where she is waiting to talk.
+
 **The watchers.** At the bloom the three Catchers watch from the plaza edge (Grumble at (−9, −2), Frostbun at (11, 4),
 Pinch at (−8, 18), each nudged to a clear spot), at 0.6 × their size, facing the Tree. When the Tree blooms Grumble
 bobs twice ("one small clap"), Frostbun hops once and Pinch tips forward ("doffs his hat"). They leave with the ending
@@ -384,7 +389,8 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
 ### 9.1 Hoot's Field Notes
 
 The journal (M05, S-037a – S-038b) is **Professor Hoot's Field Notes**: Hoot writes the headings and one cheerfully
-wrong margin note per tab and act (`hoot.margin.<tab>.<act>`; in an act without one the last one stays). It is a list of what Pip is doing, has and has heard, never a
+wrong margin note per tab and act (`hoot.margin.<tab>.<act>`; in an act without one the last one stays). Two voices are not his: the hints are Shellby's until the Great Tree wakes and **Wenna's** from then on, in her gold
+frame, and the Lore tab keeps every line she has said (both below). It is a list of what Pip is doing, has and has heard, never a
 checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and #hints.
 
 - **Opening it**: the rebindable `journal` action (default **L**; Settings → Controls → Keys), the pause menu's **Field
@@ -397,11 +403,11 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
   otherwise a CSS two-page spread; on a phone (≤ 640 px) the card fills the screen. `{tabPrev}` / `{tabNext}` (R / V, pad
   LB / RB) or a click or tap switch tabs; `{tabPrev}` on the first tab goes back to the map card when the journal came
   from it. Up / down move the row, left / right move between the list and the detail's buttons, `{ok}` picks.
-- **Tabs today**: **Quests**, **Items** and **Lore**. **Bestiary** (S-046), **Completion** (S-074) and **Map** (S-080)
-  come later in that order of the strip (Quests, Items, Bestiary, Lore, Map, Completion); a tab with nothing to show
+- **Tabs today**: **Quests**, **Items**, **Bestiary** (S-046) and **Lore**. **Completion** (S-074) and **Map** (S-080)
+  come later; the order of the strip is Quests, Items, Bestiary, Lore, Map, Completion; a tab with nothing to show
   yet is hidden.
 - **Quests**: sections Main, Side (the errands sit here), Activities and Done. Today it lists **The Sneeze** (talk,
-  seeds "(n of 3)", bloom), Clover's and Ribbit's errands with their counts and, after the ending, the activity
+  seeds "(n of 3)", bloom, dusk), **Under the Roots** (its six steps, §9b), Clover's and Ribbit's errands with their counts and, after the ending, the activity
   **Sledding with Frostbun** (it starts by itself, with a line in the feed). A row's detail shows the current step
   and the last three done steps struck through.
   - **Track** pins a quest (the `track` flag holds its number); the objective line then shows that quest's step, for
@@ -499,6 +505,36 @@ Act I deepened (milestone M02, S-008 – S-014) makes the first act read as a st
   nearest uncut ring within 8 m every 5 s, and Miso hints at them while Pip has the Shiny Sword and a ring is uncut
   (after her line about the Lantern too).
   Rings are hidden past 45 m and pouches past 25 m. The economy gains 60 gems (§9).
+
+## 9b. The acts
+
+The story has four acts and an ending after them, in 22 chapters (bible: docs/roadmap/bible/story.md). Act One and the Interlude can be played;
+the rest is planned, and the table says what each act counts so that nothing built now stands in its way.
+
+| Act | Chapters | What Pip does, and in which order | Counted by | State |
+|---|---|---|---|---|
+| **One · The Sneeze** | 1-6 | calms three Catchers, **in any order**, and brings their Starseeds home; the Tree blooms, and at dusk she wakes (I.6) | Starseeds home, 0-3 | shipped |
+| The Interlude | 7 | goes down **Under the Roots**, gets the Lantern, gets a jetty built | the six steps of its quest | shipped |
+| **Two · The Dimming** | 8-12 | Duskwick first, then three isles **in any order**, the Tower last | beacons lit, 0-3 and the Tower | to come |
+| **Three · The Remembering** | 13-18 | the Rootdeep and the reef, then three Stair Stones **in any order**, then the stair they mend | stones set, 0-3 | to come |
+| **Four · The Lantern Sky** | 19-21 | one climb, from the Starmeadow up the Ladder of Lights | nothing: it is one road | to come |
+
+- **Plot is keyed to counts, lines to places.** What happens because *one more* thing is done asks only how many are: the first Starseed home brings the first
+  layer of music and Shellby's first instalment, whichever Catcher had it. What belongs to a place stays with it: Grumble talks of his night-lights whether he is met first or last, and his seed
+  wakes the bough that faces the Woods. So every order reads as if it had been written that way. A flag that keeps an order keeps its number (`calm:woods` = 2: the second), and nothing needs a list of
+  orders. Two chapter tests play the orders the chapters themselves do not (`act1-orders`), so that each Catcher comes first, second and third once.
+- **Act One turns twice.** The bloom is its end on the card, and its last word is a question ("...the lights are going out..."). The evening after, I.6 (§9, Wenna wakes) answers it with somebody to help: the Tree speaks,
+  the four near isles go dark one by one, Nell comes home and a door opens. A player cannot miss it, only put it off, because the compass and the journal ask for it until it has played.
+- **The Interlude** lies between the acts so that Act Two starts with what it needs: the light that will wake the beacons, a reason, and a boat. It ends with the Mayor's speech on the beach. Until
+  Duskwick is there the story says so openly: "To be continued ✿".
+- **Act cards.** An act ends with the card that has ended the game since its first version: painted art, a title, "End of Act One · The Sneeze", a last line, "Press any button to continue."
+  (`js/content/cards.js`). A card ships only together with the content behind it; the one of Act One came with chapter 7. After a card the island is the player's again.
+- **Chapter banners.** From chapter 7 on a chapter opens with three quiet seconds under the compass, "Chapter 7 / Under the Roots", once, when nothing else is going on. Act One has none: its
+  region cards do that, and its order is the player's.
+- **A quest may grow.** A chapter can ship in parts. Its quest names what the whole of it leaves behind (`doneWhen`; for chapter 7 the flag `ch7`), and a save that had finished the steps there were goes on
+  at the first new one, on the next Continue. Nothing is played twice and nobody has to start over. New steps go after the ones players already have, since a save holds the step's number; whatever
+  else waits for a step asks for it by name.
+- **Which act it is** (`js/cond.js`) is worked out from the flags, never stored: Hoot's margin notes turn to Act Two when chapter 7 is done, the villagers' memory lines as soon as Pip has the Lantern.
 
 ## 10. HUD and menus
 
@@ -716,8 +752,8 @@ Settings are stored per device, separate from the save, and survive a new game.
 | First-sight shader hitches | none: every shader is compiled before the title | in-page test `wp7-hitch` | not re-measured |
 
 A dungeon room or a house has budgets of its own: ≤ 120 draw calls and ≤ 150 k triangles in any view, no shadow pass, 120 m of far plane, and at
-most 150 ms to generate. Under the Roots draws at most 85 calls and 85 k triangles in its four fixed views, 89 and 88 k with Sir Rollo busy in his hall; the
-Nook at most 51 and 80 k (M08, both cameras).
+most 150 ms to generate. Under the Roots draws at most 87 calls and 86 k triangles in its four fixed views, 104 and 89 k once Pip has his Lantern and has lit the lamps, 89 and 88 k with Sir Rollo busy in his hall; the
+Nook at most 51 and 80 k (M08 and M09, both cameras). On the island the evening village after chapter 7 is the fullest view: 201 main-pass calls in third person, from the plaza due north, one over the target.
 
 Checkpoint 1 was measured on hardware WebGL (`INPAGE_GPU=1`, Radeon RENOIR through ANGLE) with dynamic resolution
 off and no menu open. Every checkpoint's full numbers are in `docs/roadmap/progress.md`.
@@ -764,7 +800,8 @@ case allowed for camelCase story flags) and its value is `true` or a finite numb
 The flags map is the one store every later story beat, seen line, gate and choice writes into, so they need no version
 bump of their own; so far the game sets `calm:<id>` and `handover:<id>` at each handover (§8), `bloom` when the ending
 finishes, and the Act I beats of §9a: `inst:1`–`inst:3`, `mem:<npc>:1`, `seen:hoot.star`, the counter `clock.day` and
-`gate:home:thorn-<region>`. Before migrating an older save, Continue copies its raw string, byte for byte, to a second key,
+`gate:home:thorn-<region>`. The Interlude (M09) lives in flags, items and quests alone, so it needed no new version either: `bloomDusk`, `wennaAwake`, `nellHome`, `lanternGot`, `rolloCalm`, `jettyOpen`, `ch7`,
+`scene:<id>` for each scene played, `met:nell`, `seen:wenna.w<n>` and the counter `wennaLine`; the quest `mq-ch7`; the item `lantern`. Before migrating an older save, Continue copies its raw string, byte for byte, to a second key,
 `starseed-isle-save-v2-bak` (overwriting any older backup), so a bad migration never loses the only copy; nothing reads
 the backup yet. A build from before v7 treats a v7 save as newer, so as no save: do not revert v7 once released, ship
 a fix forward.
@@ -778,9 +815,9 @@ times 0-9999) and `dungeons` (id → `{ keys, bigKey, map, compass, done, open, 
 is kept, whether or not this build knows the id, so an unknown, renamed or lazily loaded id never deletes progress; it
 never consults the content registries (`js/content/registry.js`, which serve the content lint). `bosses`, `plushies`,
 `rematches` and `secrets` accept any `ID_RE` key beside the bare v6 ids; `visited` keeps `"0"`-`"4"` and
-`"<realm>:<regionId>"`. A malformed realm becomes home with no saved spot (Pip lands at the Tree). Players reach only
-home in this build (the hidden debug sandbox, M03, is entered and Continued in only on a `?debug=1` load; elsewhere a
-sandbox save starts at the Tree): a save from any other realm (a newer build's) starts at the Tree for that session
+`"<realm>:<regionId>"`. A malformed realm becomes home with no saved spot (Pip lands at the Tree). Players reach
+home, Cloudbell Gardens and, once Wenna is awake, Pip's Nook and Under the Roots (the debug realms are entered and Continued in only on a `?debug=1` load; elsewhere
+their saves start at the Tree): a save from any other realm (a newer build's) starts at the Tree for that session
 and keeps its realm and spot in the save. Do not revert v8 once released either.
 
 The first-person build adds two optional fields without a version bump (`normalize` keeps unknown fields): `pitch`,

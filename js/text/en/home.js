@@ -133,8 +133,8 @@ export default {
   'home.npc.nell.ready': 'Lamp\'s on the mast. She\'s ready when you are.',
 
   // ---- Nell's Jetty (S-068b; story.md #ch7): the note on her old mooring post before and after the Lantern, Mayor Ribbit's call and his speech
-  'home.jetty.post.1': 'Nell\'s mooring. A note: "Back... eventually. No sailing without a lamp. — N."',
-  'home.jetty.post.2': 'Nell\'s mooring. A new note: "Lamp: found. Jetty: Ribbit. — N."',
+  'home.jetty.post.1': 'Nell\'s mooring. A note: \'Back... eventually. No sailing without a lamp. — N.\'',
+  'home.jetty.post.2': 'Nell\'s mooring. A new note: \'Lamp: found. Jetty: Ribbit. — N.\'',
   'home.npc.ribbit.jetty.1': 'Ah, Pip! Nell says we need a jetty. I have been about to build it for years. To the beach below the lighthouse! There will be a speech.',
   'home.npc.ribbit.jetty.wait': 'All is ready, Pip! Come right up to the old posts and I shall begin. As soon as nothing is snapping at you, that is. It puts me off my words.',
   'home.scene.jetty.01': 'Citizens! Ducks! Small frog in the well, if you can hear me! Ahem.',

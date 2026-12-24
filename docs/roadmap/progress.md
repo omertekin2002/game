@@ -4,6 +4,49 @@ Dated close-out entries, newest first: the steps a milestone closed, its measure
 save size), its hours and its test results. Each `chore: close Mxx` and `perf: checkpoint n` step appends one entry in
 the format of [bible/charter.md#progress-template](bible/charter.md#progress-template).
 
+## 2026-12-24 · M09 The Interlude II: Wenna wakes, Act One's turn ships (S-064 - S-070)
+
+- **State: complete on `feat/m09`; the pull request and its CI are still to come.** PR: #____ (merge `_______`) · CI: run ____, __ of 25 jobs green, longest job ____ min · Pages: run ____.
+  *(whoever opens and merges the PR fills these in and puts "closed" here)*
+- Steps: S-064 (`48d8ac5`), S-065 (`b29890c`), S-066 (`e9e0aed`), S-068a (`a2e8e42`), S-068b (`6b928bd`), S-067 (`89a9fec`), S-069 (`f2e6dc5`), S-070 (this close-out). The first five were built ahead beside M08 and joined in
+  `0e897c6`; reviews fixed in `778a534`, `369bef2`, `74f35e1`, `cd052df`, `4c987fa`, `221318f`, `1740045`, `caf1274`. Splits as planned in INDEX (S-068a/b). Fallbacks used: none for the pictures (eight paintings); Nell, the ducks, the jetty and the
+  *Dandelion* are built in code and wait for their GLB (batch 03, S-079)
+- Hours: **+3.0 h** by the plan (ch7 2.0 h, home finds and the Nook 0.7 h, I.6 and the new lines 0.3 h; an estimate as before S-078b, nobody has timed it); cumulative 7.3 h visible (INDEX target 7.0 h, and Sledding's 0.3 h, which
+  its row does not count); CANON §11 bucket(s): main path Act I and the Interlude, dungeons
+- Realms: shipped home, cloudbell, and **from I.6 on `nook` and `under_roots`**: both keep `hidden: true` with `hiddenTill: 'flag:wennaAwake'` (systems decision 45, in place of the plan's `hidden: false`). Still hidden: sandbox, sandbox_gates,
+  sandbox_dungeon, sandbox_dark, sandbox_cottage (`debug: true`). **Release check**, on all fifteen start saves and the end saves of ch5 to ch7: the root door and the stair are open exactly when `wennaAwake` is set, and hidden before; the chart
+  shows Duskwick in fog on every one, and nothing but fog with the Lamplighter's Chart in hand and every story flag set; `act1` is the only act card and ships with chapter 7; no home print moved (`world-prints.json` is as on `main`). A raw **v6
+  bloomed save** Continues into I.6 at 18:00 in the page, and at noon shows "Visit the Great Tree at dusk" and waits
+- Machine: hardware WebGL (`INPAGE_GPU=1`, AMD Radeon RENOIR through ANGLE), 1920 × 1080, dynamic resolution off. Other agents worked on the laptop all along: calls and triangles do not depend on that, **times do** and read high
+- The village and the Shores (`G.debug.perf.views('home')`, main / total calls, tris main / total; budget 200 / 300, 1.3 M). *After* is the end of chapter 7: Nell home, the jetty built, the *Dandelion* at it:
+
+  | View, noon | before I.6 FP | after FP | before TP | after TP |
+  |---|---|---|---|---|
+  | village (0) | 173 / 224, 0.80 / 1.01 M | 177 / 228, 0.80 / 1.02 M | 182 / 228, 0.79 / 1.01 M | 179 / 226, 0.78 / 1.00 M |
+  | Shores (2) | 173 / 205, 0.87 / 0.96 M | 176 / 207, 0.87 / 0.96 M | 175 / 202, 0.86 / 0.96 M | 180 / 207, 0.86 / 0.96 M |
+
+  - After chapter 7, by night (22:00): village 191 / 251 (FP), 193 / 247 (TP); Shores 190 / 231, 194 / 229; at most 1.04 M. An island that has not bloomed, same hour: at most 167 / 209. So the evening village stands at the 200 line, and
+    **one view is over it**: from the spawn due north, TP, 201 / 255 (hard limit 350). Noon there: 187 / 234. The next step that puts anything into the village should take something out of that view
+  - From the beach, the jetty and Nell's door, four directions each: at most 183 main and 228 in all by noon, 181 and 240 by night
+  - `wp7-sweep` (a fresh save, 72 views, FP / TP): main 181/175, total 213/217; tris main 0.96 M/0.96 M, total 1.12 M/1.15 M; main-pass GPU median view 8.3/10.6 ms, worst 11.8/12.7 ms, and 44 fps in the worst FP view, all on a machine that was running
+    two other browser jobs: no lower than that can be said of them
+- `under_roots`: with M08's save as M08 measured it, but for the dais view, 2 calls more (the two roots of the story); **on a played-through save** its dais view is 98 / 102, 66.9 k (FP) and 104, 89.2 k (TP), because Pip's Lantern, the lit lanterns and the brass pipe are
+  in it. Budget 120, 150 k. `nook`: at most 51 calls, 79.6 k
+- Swaps, alone on the machine (four rounds; `main` the same hour in brackets): home → `nook` 1.33 s the first time in a page (1.16), then 164-167 ms (140-157); `nook` → `under_roots` 680 ms first (581), then 190-240 (166-179); back 160-199 (145-168);
+  **`nook` → home 50-66 ms** (44-59; limit 100). genMs in the page: `under_roots` 5.8-21.9, `nook` 1.1-15.3
+- Precache: core 31.3 MB (211 files; M08 30.9 MB; the tool's limit is 40 MB, the charter still says 30), of which S-064's pictures are 43 KB, S-065's 38 KB, S-066's 17 KB and Nell's portrait 38 KB; bundles as M08 left them (under_roots 580.8 KB,
+  sandbox 291.4 KB)
+- Save: v8, no bump: flags (`bloomDusk`, `wennaAwake`, `nellHome`, `lanternGot`, `rolloCalm`, `jettyOpen`, `ch7`, `scene:*`, `seen:*`, `met:nell`, `wennaLine`), the quest `mq-ch7`, the item `lantern`; the end of chapter 6 is 1.1 KB compact, of chapter 7 1.8 KB
+- Tests, local. This close-out, on its own tree: `bun test` 1,092 pass (52-62 s); the Pages build and pwa pass; smoke, with and without art; opening 90 s; the playthrough 140 s; on the GPU `wenna` 10, 13 and 12 (45 s to 2 min a shard), `wenna-layout` 4
+  on the desktop, 4 on an upright phone without art and 4 on one held sideways; chapters `ch1`-`ch7`, `act1-orders` and `sandbox` pass (58 s and 57 s); `act1 wp8 wp9` 53, `story species journal journal-layout` 47, `dungeons` 34 and 33, `realm` 27, `tools act-home` 31,
+  `bosses` 23. `smoke look feel-basic save-migrate wp1 wp2 wp3` 125, `wp4`-`wp7` 143, and the sky ride: every group of ci.yml, then, though not in software WebGL. Earlier on the branch, by the steps' own agents and not again: `bosses-heavy` 4, and the two chapter jobs in software WebGL (168 s and 160 s, before `caf1274`)
+- CI: 25 jobs (17 of them `inpage`; M08's end had 20): `chapters 1` and `2`, `wenna-1` to `-3` are new and **have never run on GitHub**
+- Art: no brief batch here (M09's models go into batch 03, S-079); 8 pictures added (136 KB). The turnaround sheets `docs/art/ref/nell.webp` and `dandelion.webp` were never painted
+- Notes: owner decisions 1 (the names) and 7 (the Act One card) are applied as the bible records them. R1, R2, R3, R18, R23, R27, R28, R31, R33 and R34 are folded into the bible ("reconciled S-070"); of R28 the grotto's own section is left to S-077, which rewrites it. DESIGN has §9b
+  "The acts". The tone audit of the milestone's new texts changed two: the notes on Nell's mooring post had double quotes inside the line. There is no docs test since `c321b80`; the old one, run from history on this tree, finds every anchor link between the bible, the steps and the
+  briefs sound (what fails in it is its own list of links that were once missing, its count of 416 steps, and batch 02's "Acceptance" fields, as at M08's close). Known gaps: nobody has played it by hand with touch or a pad, or listened to `rootCreak`, `lightOut`, `mote`, `boatBell`, `duckRipple` and Nell's
+  reel in place; the jetty's deck leaves 9 cm to walk past Nell; the stone bar of the big door, the wall that can be hopped twice, a GLB root door that does not swing and Sir Rollo's plushie without a shelf are as M08 left them
+
 ## 2026-12-23 · M08 The Interlude I: Pip's Nook and Under the Roots built, hidden (S-056a - S-063)
 
 - **State: closed.** On `main` since `40d85e3`, CI green on `02fe0ad` (16 of 16 jobs). The first runs there failed on three faults of the

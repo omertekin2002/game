@@ -2428,8 +2428,8 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   omitted) and its `done` holds, several steps at once if they all hold; past the last step it applies `reward`, then
   `set`, and is `'done'`. Never backwards, no fail state. A quest whose later steps ship later has `doneWhen` (S-066: `mq-ch7`, chapter 7, `flag:ch7`): stored
   `'done'` while that fails and a step's `done` does, it goes on at the first such step (`reopen`, on every session and before every `advance`). The `quests` module calls it on `TALK_END`, `ITEM_GET`,
-  `KILL`, `CHEST_OPEN`, `BOSS_DEFEATED`, `COLLECT` and `SCENE_END` (`ADVANCE_ON`; `REALM` and `PUZZLE` once those
-  events exist) and emits `EV.QUEST { id, step, done }` per moved quest, with the feed line "✿ {title}" (main) or "✿
+  `KILL`, `CHEST_OPEN`, `BOSS_DEFEATED`, `COLLECT`, `SCENE_END`, `REALM` and `PUZZLE` (`ADVANCE_ON`)
+  and emits `EV.QUEST { id, step, done }` per moved quest, with the feed line "✿ {title}" (main) or "✿
   Side story done: {title}" (side), the reward's item-get beats and a save. Data main quests whose `start` holds, and
   activities whose own `start` does (with the feed line "✿ New in the Field Notes: {title}"; not on an island without
   their place), start on each `EV.SAVE` and session start (`EV.QUEST { id, step: 0 }`).
@@ -2445,6 +2445,10 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   journal's Track button sets it.
 - **Journal**: `journalQuests(S, waits)` → `{ main, side, activities, done }` (errands sit in `side`; with `waits`, `js/chart.js tbc`, the placeholders end `main` with the step `'tbc'`); `doneSteps(q, step, k)`
   → the last `k` step defs behind `step`. `G.debug.quest` lists, sets and advances quests.
+- **To add a chapter** (chapter 7 is the pattern; DESIGN §9b has the rules): (1) a main quest `mq-ch<n>` with `n` the chapter's number, which gives it its banner; `start` on what the chapter before it sets, `set: ['set:ch<n>']`, and
+  `doneWhen: 'flag:ch<n>'` if it ships in parts (new steps after the shipped ones: `S.quests` holds the step's number; conditions elsewhere ask with `atStep(id, step)`). (2) Its scenes in `js/content/scenes/<realm>.js` (§15c); a step a scene completes
+  has no `on`, because the event it comes with is over before the scene's flag is set. (3) People: a look record and a `FOLK` row (§10.6). (4) `tbc` and the placeholder quest move on or go. (5) An act's last chapter: a row in `js/content/cards.js` and
+  `ui.openEnding('<id>')`, in the release with what lies behind the card. (6) Its flags in `js/content/flags.js` and its chapter test (§18a).
 
 ## 15g. Activities: Sledding with Frostbun (`js/sled/`, S-158a) — bible: `docs/roadmap/bible/side-content.md#act-sledding`
 

@@ -393,8 +393,8 @@ Night windows: each window is an extra quad in the sprite buffer using one soft 
 | c | lit (Granny Wick's window) | dark (goes out last in I.6) | `ch12` (the Tower kindled) |
 | e, f | fogged, dark | fogged, dark | its Stair Stone is set |
 
-The I.6 scene drives a per-card `winT` 1 → 0 one card at a time, order a, d, b, c, 0.8 s apart
-([story.md#I.6](./story.md#I.6)).
+The I.6 scene drives a per-card `winT` 1 → 0 one card at a time, each over 0.8 s, in the scene's own order d, a, b, c: Threemills, Pinewhistle,
+Archwater, Duskwick ([story.md#I.6](./story.md#I.6), its decision 7; R2, reconciled S-070).
 
 **ART BRIEF `horizon_isle_e`** (image) · a distant teakettle-shaped volcano isle: a round cone with a spout-like
 side vent breathing a thin curl of steam, terraced flanks, a little forge town at its foot with warm chimneys,
@@ -463,7 +463,7 @@ and the shipped interaction (Peek, Knock) plays unchanged.
 | - | `home:moonpath` | placeJetty | far end of the moonpath | walk-in | `moonmere` · `moonpath` | moonpath open tonight | S-218 |
 | - | `home:starstair` | placeStarstair | Stairfoot platform on the Cairn | `[E] Climb · The Starstair` | `driftholm` · `stair_top` | `ch18` started | S-264 |
 | - | `home:shellby_bench` | placeBenches | Shellby's Bench | `[E] Sit · Shellby's Bench` then a choice | `night` · `bench` | `ch22` done | S-288 |
-| - | `home:jetty` | placeJetty | mooring post | `[E] Sail · the Dandelion` | chart | `lanternGot` | S-068 / S-081 |
+| - | `home:jetty` | placeJetty | mooring post | `[E] Sail · the Dandelion` | chart | `flag:jettyOpen` (R3, reconciled S-070) | S-068b / S-081 |
 
 Ids and realm ids follow [systems.md#portal-table](./systems.md#portal-table) and
 [#realm-registry](./systems.md#realm-registry) (reconciliation R10, applied in S-031; `js/content/portals.js` ships rows
@@ -471,7 +471,7 @@ Ids and realm ids follow [systems.md#portal-table](./systems.md#portal-table) an
 home's side and `entry`, `stair` and `lift` inside (R13 of steps/M05-M08.md, applied in S-063). The other interior sections below
 still name their realms by the older `home_*` spelling: `home_cottage_1..5` are `cottage_dormy`, `cottage_nell`, `cottage_hazel`, `cottage_mochi` and
 `cottage_thistledown`, `home_grotto` is `puddles_grotto`, `home_lighthouse` is `lighthouse`, `home_miso_back` is
-`miso_back`, `home_storm_cave` is `storm_cave` and `home_bell_hollow` is `bell_hollow`.
+`miso_back`, `home_storm_cave` is `storm_cave` and `home_bell_hollow` is `bell_hollow`. The step that builds an interior puts its real id in its section (R28, reconciled S-070; the lighthouse's stands).
 
 Exit spawns: each portal record also stores its return spawn in `W.spawns` (`nook_door`, `well`, `cottage_1..5`,
 `lighthouse_door`, `lighthouse_lookout`, `miso_back`, `rootgate`, `jetty_end`, `hollow_1`, `hollow_2`,
@@ -504,8 +504,8 @@ Pass row 5, `new RNG(7151 * 79 + 23)`. Anchor (−14, 126): dry sand south of th
   plus an end platform `deck` 4 × 4 m centred 2 m past the run's end (the T-head). Pilings every 3 m on both sides;
   the ones standing in walkable shallows are `solid: { r: 0.18 }`.
 - **Mooring post** at the T-head's east corner: a post with a lantern hook and a rope; the interactable
-  `[E] Sail · the Dandelion` (chart travel, [systems.md#travel](./systems.md#travel)). Before `lanternGot` the post
-  reads `[E] Read · Mooring post`: "Nell's mooring. A note: 'Back... eventually. No sailing without a lamp. — N.'"
+  `[E] Sail · the Dandelion` (chart travel, [systems.md#travel](./systems.md#travel)) from `jettyOpen` on. Before it, from `wennaAwake`, the old post
+  on the beach reads `[E] Read · Mooring post`: "Nell's mooring. A note: 'Back... eventually. No sailing without a lamp. — N.'", and from `lanternGot` "Nell's mooring. A new note: 'Lamp: found. Jetty: Ribbit. — N.'" (R3, reconciled S-070).
 - **The *Dandelion*** moored on the T-head's east side, bow south, no collider (boarding is the Sail prompt). Its
   model and brief live with the boat in [systems.md#boat](./systems.md#boat); here it is placed only.
 - **Spots**: Nell's day spot on the deck 3 m short of the T-head, by its west rope (`home:spot-nell-jetty`, written by `placeSpots`);
@@ -754,7 +754,7 @@ glowing buds, round stepping stones peeking out of the water, lantern light, sto
 <a id="lighthouse"></a>
 ### Pinch's Lighthouse inside (S-075; Lookout S-102; the 13th letter S-290)
 
-`home_lighthouse`, card "Pinch's Lighthouse" / "Mind the stairs". Two rooms at different floor heights linked by
+`lighthouse`, card "Pinch's Lighthouse" / "Mind the stairs". Two rooms at different floor heights linked by
 `^` stairs (a fade, ENGINE one-level rule).
 
 ```
@@ -1628,7 +1628,7 @@ CANON left these open; this file decides them. Writers of the other bible files 
     cottages keep the drawn sky.
 48. **Where Pip comes out** (2026-12-23, review of M08). `nook_door` stands 2.7 m from the root door (its apron, tested as before, is 1.5 m out), and the Nook's `entry` 1 m past its
     `@` (`entryIn`), as Under the Roots' does: over the shoulder the camera hung on his back at both. On 7151 the spot is (−0.181, −10.7), on all tested seeds it is dry, clear and reached.
-49. **The horizon as built** (2026-12-23, S-064). The windows of Threemills, Kettle Isle and Saltglass Flats sit where the paintings
+49. **The horizon as built** (2026-12-23, S-064; R33, reconciled S-070). The windows of Threemills, Kettle Isle and Saltglass Flats sit where the paintings
     have them, which is a little lower than the step's table (its Threemills points were on the mills' caps, its Kettle spout beside
     the painted vent). `js/sky-home.js` `SKY_HOME` and the table in [#sky](#sky) agree. Mote's light keeps its own paler glow
     (atlas cell `mote_light`, drawn in code) and does not take the warm `horizon_window` sprite, so the two never look alike. The clouds

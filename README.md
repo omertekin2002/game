@@ -34,7 +34,7 @@ stay relative. Neither `js/`'s source modules nor `vendor/three/` ship: `bun run
 `tools/sw-template.js`, with the core precache list, one bundle per `assets/realms/<realmId>/` directory and a version
 hashed from their contents), adds the marker that lets `js/pwa.js` register it to `_site/index.html`, and fails if a
 web-manifest icon or a precache entry is missing or root-absolute, a file is in neither core nor exactly one bundle,
-core is over 40.0 MB or a bundle over 2.5 MB. It prints core's size (about 21 MB) and each bundle's. A realm's bundle is
+core is over 40.0 MB or a bundle over 2.5 MB. It prints core's size (about 31 MB) and each bundle's. A realm's bundle is
 cached when the game first sees a portal to it or enters it, not at install. Pull requests run the same build and checks
 without deploying. The repo's Pages source must be set to **GitHub Actions**.
 
@@ -43,7 +43,7 @@ without deploying. The repo's Pages source must be set to **GitHub Actions**.
 The published game is an installable web app: Chrome, Edge and Android offer *Install*, and Safari offers *Add to
 Home Screen*. It opens full screen with the starseed icon (`manifest.webmanifest`; the icons in `assets/ui/app-icon-*.png`
 come from `node tools/make-app-icons.mjs`). After one online visit, the whole game is stored in the browser (about
-21 MB), so it loads without a network, `?seed=` and the other URL flags included. A new deploy reaches players on
+31 MB), so it loads without a network, `?seed=` and the other URL flags included. A new deploy reaches players on
 their next load at the latest. Only files that changed are downloaded again, and the old copy is deleted. Only the
 Pages build has a service worker: `bun run start` and the tests never register one, so local development never serves
 stale files. `?nosw=1` skips the service worker and removes an installed one with its stored files, as an escape hatch
@@ -99,6 +99,16 @@ The compass at the top points at the next guardian (over the bridge first while 
 by the Great Tree while you carry a Starseed), with the distance; that goal, your map marker and the Great Tree stay pinned at its edge while they are behind you. Red
 chevrons at the screen edge warn of an attack winding up off screen. On touch the controls step aside during dialogue,
 menus and cutscenes, and a tap anywhere continues.
+
+## After the bloom
+
+Act One now ends at the bloom, with a question on its last card: far across the water, the lights are going out. At
+dusk the Great Tree wakes. She remembers her name, asks Pip to find out who is putting the lights out, and opens a green
+door in her roots, on the north side. Behind it lies chapter 7, **Under the Roots**: Pip's own room, a stair down into the
+first dungeon with its keys, blocks and shy creatures of the dark, a big chest with the **Glowbud Lantern** in it, and Sir
+Rollo, who has rolled the tunnels flat for forty years because nobody told him to stop. Nell Pelliwick is home from past the
+reef, and Mayor Ribbit has a speech to make about her jetty. An island that has already bloomed goes on from there: come to Sprout
+Village in the evening. Where the *Dandelion* sails is still behind the fog. To be continued ✿
 
 ## Fly with Nori
 
@@ -166,7 +176,7 @@ Open Settings from the pause menu or the title.
 
 - A deterministic 360 m island: Sprout Village with the 19.8 m Great Tree, Whispering Woods (north), Frostcap Peaks
   (east), Sunny Shores (south) and Bloom Meadow (west), each with a landmark you can see over the trees.
-- Six enemy types that always telegraph their attacks, three boss fights, six villagers, a shop, 14 chests (4 heart
+- Seven enemy types that always telegraph their attacks, four boss fights, seven villagers, a dungeon, a shop, 14 chests (4 heart
   containers), a day / night cycle, positional sound, autosave.
 - Two villager errands: once Captain Pinch is beaten, Clover asks Pip to find five rainbow shells on the Sunny Shores, and
   rewards him when he brings them back; after the bloom, Mayor Ribbit's parade has Pip lead him around Sprout Village
@@ -293,7 +303,7 @@ handover and come back, and he naps: Use wakes him for his rematch.
 Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it) and wakes her: Talk at the pedestal, Ask the Tree in her
 voice, her hum near by (`G.debug.wenna()` reads the state; `lanternGot` and `ch8` move her lines on). To see her wake (I.6), stand in the village on a bloomed
 save and `G.debug.setTime(17.3)`: the first dusk comes a moment later (`G.debug.scene.skip()` skips it, the Lore tab plays it again). `G.debug.flags.set('nellHome', true)` brings Nell to her door
-(`G.debug.standAt('nell')`; `G.debug.give('lantern')` and `G.debug.quest.set('mq-ch7', 1)` give her something to look at). One step on (`quest.set('mq-ch7', 2)`) Mayor Ribbit
+(`G.debug.standAt('nell')`; `G.debug.give('lantern')` and `G.debug.quest.set('mq-ch7', 4)` give her something to look at). One step on (`quest.set('mq-ch7', 5)`) Mayor Ribbit
 calls Pip to the beach, and `G.debug.warpTo('jetty')` starts his speech; `G.debug.flags.set('jettyOpen', true)` puts up Nell's Jetty without it (`G.debug.jetty()` reads what is in the picture,
 `G.debug.realm('home', 'jetty_end')` stands at its end, by the mooring post that opens the sea chart); `G.debug.realm('nook')` goes straight into Pip's Nook;
 `G.debug.flags.set('lanternGot', true)` opens the Keepsake Hollow beside it, and the open stair (or
