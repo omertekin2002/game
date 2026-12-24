@@ -181,7 +181,8 @@ describe('the doors in the fairy rings', () => {
     expect(turned / (2 * Math.PI)).toBeCloseTo(2.5, 1);
     const r = P.map(([x, y]) => Math.hypot(x, y));
     expect(r.slice(1).every((v, i) => v > r[i])).toBe(true);
-    expect([r.at(-1), r.at(-1) - r.at(-2) > 0.1]).toEqual([1, true]);
+    expect(r.at(-1)).toBeCloseTo(1, 9);   // (not toBe(1): the last bit of a cosine depends on the processor)
+    expect(r.at(-1) - r.at(-2)).toBeGreaterThan(0.1);
   });
   test('its texts are in the game', () => {
     for (const id of ['home.hollow.name', 'home.hollow.shut', 'ui.hollow.toast']) expect([id, has(id)]).toEqual([id, true]);
