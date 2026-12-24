@@ -1632,8 +1632,8 @@ Every step is verified headlessly on this machine: `bun test` for pure modules a
 ```
 
 Step verbs: `talk`, `use` (an interactable id), `warpTo`, `realm`, `give`, `killBoss`, `flag`, `tool` (use the tool at
-an anchor), `wait`, `scene.skip`, `sail` (chart node), `assert` (a condition string). The runner fails on any
-`modErrs`, any uncaught error, or an `expect` mismatch. One CI matrix job per chapter, ≤ 15 min each. A unit test
+an anchor), `wait`, `scene.skip`, `sail` (chart node), `card` (an act card), `see` (boughs, music layer, windows), `assert` (a condition string). The runner fails on any
+`modErrs`, any uncaught error, or an `expect` mismatch. One CI matrix job per chapter group or shard of one (decision 46), ≤ 15 min each. A unit test
 checks the **chain**: each chapter's end fixture deep-equals the next chapter's start fixture on `flags`, `items`,
 `quests`, `seeds`, `collect` and `realm`. `test:playthrough` stays as chapter `ch0` (home Act I, unchanged). Order
 tests: S-069 (Act I in 3 seed orders), S-150 (six Act II isle orders), S-256 (six Stair Stone orders), S-310 (New Game
@@ -1929,3 +1929,6 @@ CANON left these open; this file decides them. A later writer who needs a differ
 45. **Scenes that start with a place or a chest, and a realm open from a flag on** (2026-12-24, S-067). `enter:<realm>` and `enter:room:<id>` join `enter:w:<anchor>`; `chest` names the chest whose gift a scene gives. `REALMS.under_roots` keeps `hidden: true` with
     `hiddenTill: 'flag:wennaAwake'`, as the Nook does (decision 33), in place of the step's `hidden: false`: a save from before I.6 must not Continue in there, and a tester who went ahead with `?realm=` needs his ways out. For a player it is the same: open from I.6 on. The guard
     the step asks for (a portal into a hidden realm is never offered) is S-026's `portalState`, tested again in `tests/chapter7.test.js`.
+46. **Chapters 1-6 and the order runs as built** (2026-12-24, S-069). `killBoss` already plays the win and skips the handover, so no `scene.skip` follows it; `use pedestal` stands Pip there itself. ch1 is a real New Game (`new: true`), whose
+    state must be `freshState`. Each play must come to its committed end save, not only to `expect`, and `--record` writes the chain anew: without that the chain test compares two files that may both be old. `ch7-start` is ch6's end save now (story.md's `act1-end`): a
+    Pip who bought nothing, with Act I's `scene:handover-*`, `inst:*` and `seen:*` flags and Sledding begun. The seven chapters are not a CI job each: a chapter is half a minute, nearly all of it the page's start, so group `act1` is two jobs (`--shard`), and a chapter still joins by `GROUPS.json` alone.

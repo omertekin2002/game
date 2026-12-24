@@ -456,7 +456,7 @@ dark at night; the root door shows (`placeRootDoor`, [atlas-home.md#pips-nook](.
 burning the whole time, bless his shell." / "The *Dandelion*'s sound. Her lamp's not. Nobody sails the Wide Blue at
 night without a lamp, and the nights are getting darker out there."
 
-**Act I end state** (chapter fixture `act1-end`): `S.ending`, `bloom`, `wennaAwake`, `nellHome`, three `calm:*`,
+**Act I end state** (chapter fixture `ch6-end`, S-069): `S.ending`, `bloom`, `wennaAwake`, `nellHome`, three `calm:*`,
 three `handover:*`, `mq-act1` done, `q:ch7` at step 0, `lanterns == 0`.
 
 ---

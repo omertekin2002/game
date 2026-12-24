@@ -1,0 +1,45 @@
+{
+  "v": 8,
+  "seed": 7151,
+  "hp": 6,
+  "maxHp": 6,
+  "coins": 0,
+  "potions": 0,
+  "swordLevel": 1,
+  "seeds": {
+    "woods": 0,
+    "peaks": 0,
+    "shores": 0
+  },
+  "chests": {},
+  "bosses": {},
+  "shopHeart": false,
+  "ending": false,
+  "tod": 0.40416666666666734,
+  "visited": {
+    "0": true
+  },
+  "introDone": true,
+  "controlsSeen": false,
+  "playTime": 1.9999999999999978,
+  "px": 0,
+  "pz": 13,
+  "facing": -2.717534331665898,
+  "errands": {},
+  "shells": {},
+  "plushies": {},
+  "rematches": {},
+  "secrets": {},
+  "flags": {},
+  "realm": {
+    "id": "home",
+    "spawn": null
+  },
+  "items": {},
+  "quests": {},
+  "abilities": {},
+  "travel": {},
+  "bestiary": {},
+  "dungeons": {},
+  "pitch": 0.028
+}

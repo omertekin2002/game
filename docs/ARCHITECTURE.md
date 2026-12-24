@@ -2715,7 +2715,7 @@ flags in `js/content/flags.js`, and the lint checks every table against them:
 Each rule also has a planted-mistake test that must fail on the bad row and only there (`tests/fixtures/text/bad.js`
 for the text rules).
 
-Chapter playthroughs from save fixtures (`tests/chapter.mjs`, CI job `E2E chapters`) are §18a.
+Chapter playthroughs from save fixtures (`tests/chapter.mjs`, CI jobs `E2E chapters 1` and `2`) are §18a.
 
 Loaded only by `G.debug.test.run / list` (a dynamic import that needs `?debug=1`), so normal play never pays for them.
 Run them from the browser console on `http://localhost:8080/?debug=1`:
@@ -2773,6 +2773,8 @@ save. Numbered 18a so §19 - §20 keep their numbers.
 ```sh
 node tests/chapter.mjs <id>            # one chapter (bun run test:chapter <id>)
 node tests/chapter.mjs --group <g>     # every chapter of CI group g, in ORDER.json sequence; an empty group passes with a note
+node tests/chapter.mjs --group <g> --shard <k>/<n>   # every n-th of them, from the k-th on
+node tests/chapter.mjs --record        # plays the story's chapters in a row and writes the chain of saves anew (below)
 ```
 
 `ch0` is `tests/playthrough.mjs` (home's Act I, unchanged), run as a child process. Any other id reads its spec,
@@ -2790,14 +2792,16 @@ The runner puts the `start` save (relative to `tests/fixtures/`) in `localStorag
 
 | Verb | Does |
 |---|---|
-| `talk { npc }` | stands in front of the NPC (`G.debug.standAt`), waits until it is the Use target, presses interact and reads every box |
-| `use { id }` | a portal id: a walk-in one warps Pip onto it, a `use` one is aimed at and Used, then the swap is waited out; otherwise an interactable (a shell, keepsake, reason or chest id, or `<kind>[:<n>]` for `sign`, `door`, `chest`, `well`, `pedestal`), aimed at, Used and read through |
+| `talk { npc, boxes, says }` | stands in front of the NPC (`G.debug.standAt`), keeps the aim on its face until it is the Use target, presses interact and reads every box, or only `boxes` of them; a dialogue of its own that is open already (a new game's intro) goes on. `says`: the text id the first box must be |
+| `use { id }` | a portal id: a walk-in one warps Pip onto it, a `use` one is aimed at and Used, then the swap is waited out; otherwise an interactable (a shell, keepsake, reason or chest id, or `<kind>[:<n>]` for `sign`, `door`, `chest`, `well`, `pedestal`), aimed at, Used and read through. Starseeds put on the pedestal are waited for: up to the Tree's word, or to the ending |
 | `warpTo { anchor }` | `G.debug.warpTo`: a spawn, `npc:<id>`, `arena:<id>`, `portal:<id>`, `tile:<col>,<row>` of a dungeon's or a house's map, a reason or thornvine id |
 | `realm { id, spawn }` | `G.debug.realm` |
 | `killBoss { key }` | `G.debug.killBoss(key)`: the fight, the win and, for a first win, the handover skipped |
 | `flag { key, value }` | `G.debug.flags.set` |
 | `wait { s }` | `s` seconds of sim time (`G.debug.advance`, no draws) |
 | `scene.skip` | waits up to 10 s for a skippable scene, skips it, reads what dialogue is left |
+| `card { es }` | waits up to 30 s for an act's card, whose second line must read `es`, and closes it with a press |
+| `see { boughs, layer, windows, hour }` | what the world shows: the Great Tree's boughs in blossom (these and no others), the music's layer, the isles' windows at that hour (`{ <land>: 1 lit, 0 dark }`; the clock is put back) |
 | `assert { cond }` | a `js/cond.js` condition (§12a) on the live save |
 | `give`, `tool`, `sail` | fail as not supported yet: the steps that need them add them |
 
@@ -2805,21 +2809,25 @@ At the end the game saves and the saved state is compared with `expect` (`flags`
 `collect`, `realm`, `lanterns`; `compareExpect`), one line per mismatch. A run fails on a mismatch, a failed step, a
 `game.modErrs` entry, a page or console error or a failed request; on failure `test-results/chapter-<id>.png` and
 `.json` hold the screenshot and the step log. A passing run writes its end save to
-`test-results/chapters/<id>-end.json`. One browser per run (the Machine invariant): a group's chapters share it, each in
+`test-results/chapters/<id>-end.json`, and fails if the committed end save differs from it on the chain's fields. One browser per run (the Machine invariant): a group's chapters share it, each in
 a fresh context.
 
+More fields of a spec (S-069): `new: true` (ch1): no save, Enter is New Game, and what that makes must be the start save (`freshState`). `runs: [{ id, steps, expect }]` in place of `steps` and
+`expect`: several plays from the one start save, each in a fresh context (`act1-orders`: Frost → Sea → Woods and Sea → Woods → Frost, so that with ch2-ch4 each Catcher is once the first,
+the second and the third; after the n-th Starseed `calm:<id>` is n, Shellby tells `inst:n`, that seed's own bough blossoms and the music is at layer n). `story: false`: no part of the chain. `startWith`: what
+the start save has instead of the end save it is a copy of (ch6: 18:30). A scene that starts by itself as the session begins, and a new game's intro, are left to the steps.
+
 **The chain rule** (`tests/chapters.test.js`, part of `bun test`): `ORDER.json` lists every chapter once, in play order,
-starting with `sandbox`, which is no part of the story and chains to nothing (`ch0` is not in it); `GROUPS.json` puts each in exactly one of the six CI groups (`act1`,
+starting with `sandbox` and `act1-orders`, which are no part of the story and chain to nothing (`ch0` is not in it); `GROUPS.json` puts each in exactly one of the six CI groups (`act1`,
 `act2a`, `act2b`, `act3`, `finale`, `post`); every spec is well formed and its start save loads; and for consecutive
 chapters the first one's committed end save (`tests/fixtures/chapters/<id>-end.json`) equals the next one's start save
-on `flags`, `items`, `quests`, `seeds`, `collect` and `realm`, so the chapters chain into one game.
+on `flags`, `items`, `quests`, `seeds`, `collect` and `realm`, so the chapters chain into one game, from New Game on. Each start save is that end save whole, but for its `startWith`.
+Whatever moves what a chapter leaves in the save (a new flag, a save version) fails a play or the chain: `node tests/chapter.mjs --record` writes every end and start save anew, and their diff is what to review.
 
-**To add a chapter**: (1) its start save in `tests/fixtures/saves/` (the previous chapter's end save, copied from
-`test-results/chapters/<prev>-end.json` into `tests/fixtures/chapters/<prev>-end.json` as well, so the chain holds;
-`tests/quests.test.js` lists every save fixture with its `mq-act1` step, so add it there too);
-(2) its spec `tests/fixtures/chapters/<id>.json`; (3) its id in `ORDER.json` in story order and in its act's group in
-`GROUPS.json`; (4) `node tests/chapter.mjs <id>` and `bun test tests/chapters.test.js`. CI's `E2E chapters` job runs group `act1`
-(S-067) and picks it up: a chapter never adds a CI job, the first chapter of another group adds a row.
+**To add a chapter**: (1) its spec `tests/fixtures/chapters/<id>.json`; (2) its id in `ORDER.json` in story order and in its act's group in
+`GROUPS.json`; (3) its start save in `tests/fixtures/saves/`: any save under that name, then `node tests/chapter.mjs --record` puts the previous chapter's end there and beside the specs
+(`tests/quests.test.js` lists every save fixture with its `mq-act1` step, so add it there too); (4) `node tests/chapter.mjs <id>` and `bun test tests/chapters.test.js`. CI's two `E2E chapters` jobs run group `act1` in two shards
+(S-067, S-069) and pick it up: a chapter never adds a CI job, the first chapter of another group adds a row (`tests/chapters.test.js` holds ci.yml to every chapter once).
 
 ## 19. Known limits
 

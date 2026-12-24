@@ -1,0 +1,8 @@
+{ "id": "ch5", "start": "saves/ch5-start.json", "realm": "home", "spawn": "tree",
+  "steps": [
+    { "do": "see", "windows": { "pinewhistle": 1, "archwater": 1, "duskwick": 1, "threemills": 1 }, "hour": 23 },
+    { "do": "use", "id": "pedestal" },
+    { "do": "see", "boughs": ["north", "east", "south"], "layer": 3 },
+    { "do": "card", "es": "End of Act One · The Sneeze" },
+    { "do": "assert", "cond": ["ending", "flag:bloom", "!flag:bloomDusk", "quest:mq-act1.active"] } ],
+  "expect": { "flags": { "bloom": true }, "seeds": { "woods": 2, "peaks": 2, "shores": 2 }, "quests": { "mq-act1": 3 }, "realm": { "id": "home" } } }

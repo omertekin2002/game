@@ -218,7 +218,7 @@ bun run test:pwa     # headless Chromium on the Pages build under /game/: instal
 bun run test:opening # headless Chromium, real input only: New Game, Shellby's intro, then look, walk and swing until the first-run coach marks are done; desktop (keyboard + mouse) and a portrait phone (taps, swipe, stick, Swing); checks the portrait objective line keeps "N m" whole; fails on any error
 bun run test:playthrough  # headless Chromium: New Game → three guardians (Clover's shell errand after Captain Pinch) → Starseeds on the pedestal → ending → free roam → Ribbit's lantern parade → Miso's plushies bought through the shop → a guardian rematch (Wake with Use, win) → the four landmark keepsakes (one before the bloom) → Save & Quit, reload and Continue; fails on any error
 bun run test:inpage [suite[:k/n] …]  # headless Chromium: the in-page suites (next section) by name (optional :k/n shard; --list prints the tests instead), or every non-heavy one with no names; one line per test, fails on any failing test or error
-bun run test:chapter <id> | --group <g>  # headless Chromium: a chapter played from its start save (tests/fixtures/chapters/<id>.json), or every chapter of a CI group; ch0 is test:playthrough
+bun run test:chapter <id> | --group <g> [--shard k/n] | --record  # headless Chromium: a chapter played from its start save (tests/fixtures/chapters/<id>.json), or every chapter of a CI group; --record writes the chain of saves anew; ch0 is test:playthrough
 ```
 
 `tests/assets.test.js` audits `assets/manifest.js` in pure JS (no Python/Pillow required): every key's files exist and
@@ -226,8 +226,8 @@ stay within their size limits, atlas JSON cells fit their images, realm tags mat
 a fallback in `js/realms/fallbacks.js`. `SMOKE_QUERY='noassets=all' bun run test:smoke` is the smoke test with no art.
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
-(`.github/workflows/ci.yml`) runs 24 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
-only): `unit`, four `e2e` jobs (`smoke`, `opening`, `skyride`, `chapters`), `pwa`, `playthrough`, and 17 `inpage` jobs (`core-wp1-wp3`,
+(`.github/workflows/ci.yml`) runs 25 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
+only): `unit`, five `e2e` jobs (`smoke`, `opening`, `skyride`, and `chapters` in two shards), `pwa`, `playthrough`, and 17 `inpage` jobs (`core-wp1-wp3`,
 `wp4-wp7`, `wp8-wp9-act1`, `bosses`, `story-species-journal` plus `journal-layout` once more at `390x844` with
 `?noassets=all`, `realm` in three shards, `tools`, `dungeons` in four, `act-home`, and `wenna` in three shards with `wenna-layout`, the latter once more on the same phone and
 once on one held sideways); heavy suites stay out of CI. Shards are balanced
@@ -238,13 +238,14 @@ The push of a PR's merge commit to `main` runs only `unit`
 
 Chapters (`tests/chapter.mjs`, S-030): each chapter is a spec in `tests/fixtures/chapters/<id>.json` (`id`, `start` (a
 save fixture), `realm`, `spawn`, `steps`, `expect`). The runner loads the start save, Continues, runs the steps (`talk`,
-`use`, `warpTo`, `realm`, `killBoss`, `flag`, `wait`, `scene.skip`, `assert`) through the real frame loop, and compares
+`use`, `warpTo`, `realm`, `killBoss`, `flag`, `wait`, `scene.skip`, `card`, `see`, `assert`) through the real frame loop, and compares
 `expect` with the saved end state; a mismatch prints one line per field. A passing run writes its end save to
-`test-results/chapters/<id>-end.json`; committed as `tests/fixtures/chapters/<id>-end.json`, `bun test`
-(`tests/chapters.test.js`) checks it equals the next chapter's start (`ORDER.json` order) on flags, items, quests, seeds,
-collect and realm. Today there are the `sandbox` chapter (what it plays, a realm swap and the walk-in portal home, is the `realm` in-page
-suite's too) and `ch7`, the whole of chapter 7: its banner, the Nook, the Lantern, Sir Rollo, the Heartwood, the root lift, Nell, Mayor Ribbit's speech and the sea chart. CI's `chapters` job runs
-both (`node tests/chapter.mjs --group act1`).
+`test-results/chapters/<id>-end.json` and holds it to the committed `tests/fixtures/chapters/<id>-end.json`, which `bun test`
+(`tests/chapters.test.js`) checks against the next chapter's start (`ORDER.json` order) on flags, items, quests, seeds,
+collect and realm. A change that is meant to move them writes the chain anew with `--record`. Today there are the `sandbox` chapter (what it plays, a realm swap and the walk-in portal home, is the `realm` in-page
+suite's too), Act I as `ch1` (New Game and Shellby's intro), `ch2`-`ch4` (a Catcher each, in the order Woods, Frost, Sea), `ch5` (the bloom and its card) and
+`ch6` (I.6 at dusk), `act1-orders` (the other two orders in which each Catcher comes first once), and `ch7`, the whole of chapter 7: its banner, the Nook, the Lantern, Sir Rollo, the Heartwood, the root lift, Nell, Mayor Ribbit's speech and the sea chart. CI's two `chapters` jobs run
+them all (`node tests/chapter.mjs --group act1 --shard 1/2` and `2/2`).
 
 `test:inpage` runs the in-page tests described in the next section, which also run by hand from the browser console.
 

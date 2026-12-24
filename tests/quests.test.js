@@ -73,8 +73,11 @@ describe('the adapters on every save fixture', () => {
     'sandbox-start': 1,                 // S-030: the sandbox chapter's start, a copy of act1-fresh
     'act1-3carried': 1,                 // two placed, one still carried: seeds stays active until all three are placed
     'act1-bloomed': 3, 'v6-bloomed': 3,   // S-066: the Tree at dusk, until Wenna wakes
+    'ch1-start': 0, 'ch2-start': 1, 'ch3-start': 1, 'ch4-start': 1, 'ch5-start': 1, 'ch6-start': 3,   // S-069: each the end of the chapter before it
     'ch7-start': 'done',                  // S-068a: I.6 is over
   };
+  // what is stored: the quests that are no adapters (Sledding starts with the bloom)
+  const STORED = { 'ch6-start': { 'act-sledding': 0 }, 'ch7-start': { 'act-sledding': 0, 'mq-ch7': 0 } };
   test('every fixture is listed', () => {
     expect(readdirSync(FIXTURES).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort()).toEqual(Object.keys(ACT1).sort());
   });
@@ -82,7 +85,7 @@ describe('the adapters on every save fixture', () => {
     for (const [name, want] of Object.entries(ACT1)) {
       const S = fixture(name);
       expect({ name, step: stepOf(S, 'mq-act1'), active: ids(active(S)).includes('mq-act1'), quests: S.quests })
-        .toEqual({ name, step: want, active: want !== 'done', quests: name === 'ch7-start' ? { 'mq-ch7': 0 } : {} });
+        .toEqual({ name, step: want, active: want !== 'done', quests: STORED[name] || {} });
     }
   });
   test('a new game: mq-act1 at talk until the intro is done; bloom once all three are placed', () => {

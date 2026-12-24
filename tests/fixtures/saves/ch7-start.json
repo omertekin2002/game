@@ -2,10 +2,10 @@
   "v": 8,
   "seed": 7151,
   "hp": 6,
-  "maxHp": 8,
-  "coins": 180,
+  "maxHp": 6,
+  "coins": 0,
   "potions": 0,
-  "swordLevel": 2,
+  "swordLevel": 1,
   "seeds": {
     "woods": 2,
     "peaks": 2,
@@ -17,16 +17,21 @@
     "peaks": true,
     "shores": true
   },
-  "shopHeart": true,
+  "shopHeart": false,
   "ending": true,
-  "tod": 0.8125,
-  "visited": {},
+  "tod": 0.813263888888889,
+  "visited": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+  },
   "introDone": true,
-  "controlsSeen": true,
-  "playTime": 0,
+  "controlsSeen": false,
+  "playTime": 41.79999999999891,
   "px": 0,
   "pz": 10.5,
-  "facing": 3.141592653589793,
+  "facing": -3.131809181963918,
   "errands": {},
   "shells": {},
   "plushies": {},
@@ -34,11 +39,20 @@
   "secrets": {},
   "flags": {
     "calm:woods": 1,
-    "calm:peaks": 2,
-    "calm:shores": 3,
     "handover:woods": true,
+    "scene:handover-woods": true,
+    "inst:1": true,
+    "seen:home.shellby.inst1": true,
+    "calm:peaks": 2,
     "handover:peaks": true,
+    "scene:handover-peaks": true,
+    "inst:2": true,
+    "seen:home.shellby.inst2": true,
+    "calm:shores": 3,
     "handover:shores": true,
+    "scene:handover-shores": true,
+    "inst:3": true,
+    "seen:home.shellby.inst3": true,
     "bloom": true,
     "bloomDusk": true,
     "nellHome": true,
@@ -51,11 +65,16 @@
   },
   "items": {},
   "quests": {
+    "act-sledding": 0,
     "mq-ch7": 0
   },
   "abilities": {},
   "travel": {},
-  "bestiary": {},
+  "bestiary": {
+    "woods": 1,
+    "peaks": 1,
+    "shores": 1
+  },
   "dungeons": {},
-  "controlsV": 2
+  "pitch": -0.0475
 }
