@@ -10,6 +10,10 @@ import { atmo as TA } from './tune.js';
 const SH = (k, d) => (SHAPE && SHAPE[k] !== undefined ? SHAPE[k] : d);   // WP7 may rename the atlas shapes
 const P = { x: 0, y: 0, z: 0, g: 0 };
 const LEAF_C = [0x7ccf55, 0xa6d94f, 0xe3b24f, 0x5fae46, 0xd98a3a], BFLY_C = [0xffb3d1, 0xfff08a, 0xb8e0ff, 0xffffff, 0xffc890], FLY_C = [0xe8ff8a, 0xfff4a0, 0xb8ff9a];
+/** where the bloom's petals fall after the ending, realm → the index of its region: home's village, and the first (only) region of Cloudbell
+ *  Gardens, as shipped. On no other land: which region comes first there says nothing (S-083) */
+const BLOOM = { home: REGION.VILLAGE, cloudbell: 0 };
+export const petalsFall = (realm, reg) => Object.hasOwn(BLOOM, realm) && BLOOM[realm] === reg;
 // the spawns fill fx.js's shared option record (particleOpt: every field reset) in the order the old literals listed
 // them (the same rand() sequence); tag counts are O(1) (fx.js per-tag counters)
 
@@ -96,18 +100,18 @@ export const AmbientMixin = {
       o.x = p.x; o.y = 0.12; o.z = p.z; o.life = rand(0.5, 1.0); o.size = rand(0.2, 0.4); o.size1 = 0.02; o.color = 0xffffff; o.shape = SH('STAR', 1); o.tag = 'amb'; o.fadeIn = 0.2;
       A.spawn(o);
     }
-    // nights: fireflies everywhere but the peaks, which get a faint snow sparkle on the ground instead
-    if (night > 0.35 && reg !== REGION.PEAKS && A.count('fly') < 26 && Math.random() < dt * 5 * night && (p = this.ambPoint(0.4, 1.8, 'ground'))) {
+    // nights: fireflies everywhere but where it snows (home's peaks; S-083: by what drifts there, not by the region's index), which get a faint snow sparkle on the ground instead
+    if (night > 0.35 && id !== 'snow' && A.count('fly') < 26 && Math.random() < dt * 5 * night && (p = this.ambPoint(0.4, 1.8, 'ground'))) {
       const o = particleOpt();
       o.x = p.x; o.y = p.y; o.z = p.z; o.life = rand(4, 7); o.size = rand(0.16, 0.26); o.color = pick(FLY_C); o.shape = SH('SOFT', 0); o.wander = 1.2; o.flutter = 3; o.tag = 'fly'; o.fadeIn = 1;
       A.spawn(o);
     }
-    if (night > 0.35 && reg === REGION.PEAKS && A.count('glint') < 20 && Math.random() < dt * 8 * night && (p = this.ambPoint(0.03, 0.06, 'ground'))) {
+    if (night > 0.35 && id === 'snow' && A.count('glint') < 20 && Math.random() < dt * 8 * night && (p = this.ambPoint(0.03, 0.06, 'ground'))) {
       const o = particleOpt();
       o.x = p.x; o.y = p.y; o.z = p.z; o.life = rand(0.5, 1.1); o.size = rand(0.06, 0.12); o.size1 = 0.01; o.color = 0xdfeaff; o.shape = SH('STAR', 1); o.tag = 'glint'; o.fadeIn = 0.2;
       A.spawn(o);
     }
-    if (this.S.ending && reg === REGION.VILLAGE && N_.count('amb') < 40 && Math.random() < dt * 4 && (p = this.ambPoint(3, 5))) fx.petals(p.x, p.y, p.z, 1, 4);
+    if (this.S.ending && petalsFall(this.world.realm || 'home', reg) && N_.count('amb') < 40 && Math.random() < dt * 4 && (p = this.ambPoint(3, 5))) fx.petals(p.x, p.y, p.z, 1, 4);
     // pedestal seed sparkles (none in a realm without the altar)
     for (let i = 0; i < this.pedSeeds.length; i++) if (this.pedSeeds[i].visible && Math.random() < dt * 3) { const q = this.pedSeeds[i].position; fx.sparkle(q.x, q.y, q.z, SEEDS[SEED_ORDER[i]].glow, 1, 0.3); }
   },

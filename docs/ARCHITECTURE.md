@@ -73,6 +73,8 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/phys.js`, `js/world-collide.js` | movement collision; colliders, ground, probes, eye keep-out (World mixin) | §9, [WP3](wp/WP3.md) |
 | `js/world.js`, `js/world-const.js`, `js/props.js`, `js/models.js`, `js/world-mod.js` | world generation, prop and character models, module `wp9-world` (landmarks, signs, lamps, animation, culling of world-space meshes) | §9, [WP9](wp/WP9.md) |
 | `js/realms/index.js`, `js/realms/world-realm.js`, `js/realms/recipes/*.js` | the realm registry (S-018, `docs/roadmap/bible/systems.md#realm-registry`): `REALMS` (pure data), `generateRealm(id, o)`, `decorateHome`, `RealmWorld` (a `World` built by a recipe pipeline), `RECIPES`; the hidden 96 m debug `sandbox` recipe. Main boots through `generateRealm('home', { seed })` (unit-tested in `tests/realms.test.js`; frozen prints in `tests/fixtures/realm-prints/<id>.json`, written by `tools/realm-print.mjs`) | §9a |
+| `js/realms/recipes/lagoon.js`, `js/realms/decks.js`, `js/realms/decks-view.js` | Duskwick's ground (S-083, `docs/roadmap/bible/atlas-isles.md#duskwick-recipe`): `LAGOON` and `TOWN` (every number), `LagoonWorld`; stilt decks as data for any land (`addDeck`, `layRails`, `deckRails`, `deckStilts`, `standStilts`; pure) and their merged meshes, still pools and the lattice gate (`Scenery.buildDecks`) (`tests/realm-duskwick.test.js`) | §9a.8 |
+| `js/realms/props/duskwick-tower.js`, `js/realms/props/duskwick-landmarks.js`, `js/realms/lamp-strings.js`, `js/realms/landmarks-view.js`, `js/realms/duskwick/tower.js` | Duskwick's landmarks (S-084b, `docs/roadmap/bible/atlas-isles.md#duskwick-landmarks`): the Tower's model and the numbers of its stair (`TOWER`, `towerDecks`); the mast, chimney, fan and houses (`MODELS`, `SOLID`) with the lantern and the Vault door; strings of lanterns as data (pure); what is no prop: lanterns, cords, the fan's cards, the Tower's glass, rock lids (`landmarkParts` for `Scenery.buildLandmarks`); the Tower door's record (`tests/realm-duskwick.test.js`) | §9a.8 |
 | `js/realms/manager.js`, `js/realms/place.js`, `js/realms/dress.js` | the realm swap (S-021, `docs/roadmap/bible/systems.md#realm-swap`): `RealmManager` (`game.realms`, `G.realms`): `enter(id, spawnId, how)` and its refusals, the resident parent, `afterSession`, `homeNow`, `last`; `place.js` (pure, `tests/realm-swap.test.js`): `savedRealm`, `bootRealm`, `realmSave`; `dress.js` (pure; the world worker loads it, so it reads no conditions): `standable`, `walkableNear`, `dressKit` (9a.10) | §9a |
 | `js/portals.js`, `js/portals-mod.js`, `js/content/portals.js` | portals (S-026, `docs/roadmap/bible/systems.md#portals`): `portalState(p, S, ctx)` → `hidden` / `locked` / `open`, `portalDest`, the debug force and `showHidden` (pure; unit-tested in `tests/portals.test.js`); module `portals` (the walk-in check each fixed step and first sight each frame, both in `RealmManager`; `G.debug.portals`); `HOME_PORTALS`, the home portal table `placePortals` places (content lint in `tests/content.test.js`) | §9.2, §9a |
 | `js/travel.js`, `js/travel-mod.js`, `js/hud/bench-card.js` | the Lamplighter benches and fast travel (S-080, `docs/roadmap/bible/systems.md#benches`, `#travel`): `benchKey`, `foundBenches`, `travelMenu`, `travelBlock` / `canTravel`, `wakeBench` (pure; `tests/travel.test.js`); module `travel` (`game.travel`: sit, get up, travel); the seated card | §9a.9 |
@@ -83,6 +85,10 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/dungeon-mod.js`, `js/dungeon-puzzle.js`, `js/props-interior.js`, `js/props-dungeon.js` | dungeons at play (S-050 - S-053, S-057, S-060): module `dungeon` (doors, keys, plates, chests, switches, blocks, levers, lanterns, glowbud doors, hidden bridges, stairs and hatches, the flip, waves, pits, dark rooms, `G.debug.dungeon`) over the pure rules and save marks in `dungeon-puzzle.js` (`tests/dungeon-puzzle.test.js`); `dungeon-hints.js`, a dungeon's own hints (S-059, §15f); `dungeon-drips.js`, its drips (S-062, 9b.8); the instanced prop kit (`PIECES`, `layoutDungeon`, `InteriorKit`; `tests/props-interior.test.js`) and the dungeons' own pieces (`DUNGEON_PIECES`); `js/debug/dungeon-solve.js`, `G.debug.dungeon.solve` | §9b |
 | `js/realms/recipes/interior.js`, `js/realms/interiors/*.js`, `js/props-interior-home.js`, `js/content/nook.js`, `js/shelves.js`, `js/shelves-mod.js` | home interiors (S-054, `docs/roadmap/bible/atlas-home.md#interiors`): `InteriorWorld` (a `DungeonWorld` with furniture), `INTERIOR_DATA`, `FURNITURE` (footprints and boxes; pure), `PALETTES.home_interior`; one data file per interior (`sandbox_cottage`); the house furniture, walls, ceiling and windows the interior kit draws (`HOME_PIECES`) (`tests/interior-realm.test.js`) | §9b.9 |
 | `js/realms/palettes.js`, `js/realms/fallbacks.js` | the realm palettes (S-027, `docs/roadmap/bible/art-audio.md#palettes`): `PALETTES`, `paletteOf`, `skyFrom`, `cloudFrom`, `fogOf`, `waterOf`, `HOME_LAYERS` (pure; `tests/palettes.test.js`); every manifest key's fallback code `FALLBACKS` (S-029b; `tests/assets.test.js`) | §9a.7, §14.1 |
+| `js/layer-tint.js` | a land's ground before its paintings land (S-083): the palette's `tint` over home's textures: `slotTint` (terrain), `tintOf` (grass cards), `mapColours` (the map), `texAvg` | §9a.7 |
+| `js/realms/props/duskwick.js`, `js/realms/scatter-table.js` | what grows and lies on Duskwick (S-084a, `docs/roadmap/bible/atlas-isles.md#duskwick-kit`): its own prop models (`MODELS`, `SOLID`), the shipped props in its colours (`SKINS`, `EXTRAS`), its painted tufts (`CARDS`); `scatterTable`, a land's scatter by a table of densities, and `bareMask` (pure) (`tests/realm-duskwick.test.js`) | §9a.8 |
+| `js/realms/duskwick.js`, `js/realms/air-cards.js` | Duskwick's own track and ambience beds (S-085; pure data for its `REALMS` row); what hangs in a land's air (`W.air`: steam, moths, light on the water): `airCards(W)` for `Scenery.buildAir`, `landCard(key)` (a painted card, or its drawing) | §9a.7, §9a.8 |
+| `tools/quilt_tile.py`, `tools/maps/` | art tools (S-085): a painted swatch re-laid as a seamless tile with no motif repeating inside it; a land's painted map laid out on the land as it is (`geometry.mjs`, one `.py` a land) | §14.1 |
 | `js/world-view.js` | the world's GPU view (S-019): `buildWorldView(W, scene)` → `{ terrain, water, scenery }` (main boots through it), `rebuildWorldView(game, o)`: disposes all three (`buildTerrain` / `buildWater` → `{ …, dispose() }`, `Scenery.dispose()`: what each build made, recorded with `own()`; shared materials and cached models stay), builds them again from the same World and hands them to `game.setWorld` (S-020: the core's world-bound state and, unless `o.modules === false`, every module's `onWorld` rebuild), then the WP7 warm-up; `G.debug.world.rebuild(o)` | §9a |
 | `js/world-post.js` | `attachPost(W)`: post-pass solids become colliders after generation (`POST_LISTS`) | §9.5 |
 | `js/sled/*.js`, `js/content/activities.js` | Sledding with Frostbun (S-158a): `route.js` (where the run goes) and `ride.js` (the ride, the careful bot, the clock), both pure and unit-tested in `tests/courses.test.js`; `models.js`, `hud.js`, module `sled` (`sled.js`); the activity tiers (`SLED_TIERS`, `tiersFor`, `activityEffects` for the content lint) | §15g |
@@ -444,9 +450,12 @@ streams, so the main stream (and with it the scatter) of a seed stays stable.
 rot, y0, y1, camTop, rEye, stand, over, canopy, body, … }`. Heights are baked from `COLLIDER_H` (per kind) unless a prop
 declares its own. A prop declares its shape where it is made:
 `W.addProp(type, x, z, { s, collider: { r | hx, hz | parts: [...], h, cam, eye | eyeS | eyeAdd, sink, stand, shape } })`
-at scale 1 (× `s`). Declared boxes are exact, so a declaration must describe the mesh's real footprint. `camTop` is what
+at scale 1 (× `s`; `stand` holds for the first part, and for another only if it says so itself, S-084a). Declared boxes are exact, so a declaration must describe the mesh's real footprint. A round
+standable top is a dome over the collider's middle (`STAND`); a box's is level and holds up to 0.15 m (`TUNE.move.ledge`) beyond the box, all along it (`standY`: Duskwick's logs). `camTop` is what
 the TP arm treats as solid (tree trunks end where the canopy starts); `rEye` is the FP eye's keep-out radius for
-circles; `over` marks overhead parts (eaves, awnings), the only colliders ever passable by height; `canopy` carries a tree
+circles; `over` marks overhead parts (eaves, awnings), passable from below; `level` (S-084b: the rails of high decks, the Tower's
+wall a storey at a time, the lids of rock over a cave) blocks only what is at its own height, a creature by its feet too: whoever stands at or over its top
+or with his head under its bottom passes. Every other collider blocks at every height; `canopy` carries a tree
 crown's measured underside. House A is a circle plus porch and step parts, house B and the shop are boxes plus parts
 (counter, crates, awning posts), and eaves and the awning are overhead parts; chests are boxes; fences are one box per
 straight run; bridges have rail boxes and end posts; the Great Tree is one `'star'` outline measured from its model
@@ -457,8 +466,8 @@ fight boss and nearby enemies are dynamic circles (`game.dynamicColliders`, `gam
 | Method | |
 |---|---|
 | `nearColliders(x, z, r, out)` | active colliders around (x, z), each once |
-| `probeSegment(ax, ay, az, bx, by, bz, radius = 0.22, opts)` or `(a, b, radius, opts)` → t ∈ [0, 1] | first contact of a sphere moved a → b (1 = clear) against terrain, water, bridge decks (from above) and collider volumes up to `camTop` (or the body top with `top: 'body'`); a collider the segment starts inside is ignored. `opts` also receives `t, kind, collider` |
-| `groundFor(x, z, feetY, props, out)`, `ground`, `hAt`, `slopeAt`, `walkable`, `walkF`, `walkNormal`, `bridgeAt`, `deckAt`, `standTop`, `standY` | ground height (decks and standable tops only from above), walkability and its margin |
+| `probeSegment(ax, ay, az, bx, by, bz, radius = 0.22, opts)` or `(a, b, radius, opts)` → t ∈ [0, 1] | first contact of a sphere moved a → b (1 = clear) against terrain, water, bridge decks (from above; a deck of `W.decks` from below too, `under`) and collider volumes up to `camTop` (or the body top with `top: 'body'`); a collider the segment starts inside is ignored. `opts` also receives `t, kind, collider` |
+| `groundFor(x, z, feetY, props, out)`, `ground`, `hAt`, `slopeAt`, `walkable`, `walkF`, `walkNormal`, `bridgeAt`, `deckAt`, `standTop`, `standY` | ground height (decks and standable tops only from above), walkability and its margin. **High decks** (S-084b, `W.highDecks`, §9a.8) lie over other decks or over ground one walks on: `bridgeAt(x, z)`, `ground`, `walkable(x, z)`, `surfaceAt(x, z)` and the walk grid do not know them and answer for the ground beneath, except that ground with less than `HIGH_ROOM` (1.9 m) under one is closed. Ask with the feet's height to be told of them: `bridgeAt(x, z, y, up)` (the highest deck at most `up` m over y), `groundFor`, `walkable(x, z, y)`, `surfaceAt(x, z, y)`, `player.warp(x, z, y)`. **Decks on stilts** (S-083; every deck is in `W.decks`) are ground to whoever asks without a height, the grid too; with the feet's height only planks they are on or over count (`onBridge`). Under one the ground decides, by its own depth and slope, and there must be `LOW_ROOM` (1.5 m) from it to the planks (`spareUnder`). Without `W.decks` nothing differs |
 | `colliderDist(c, x, z)`, `colliderContains(c, x, y, z, top)` | exact for every shape |
 | `eyeKeepOut(eye, feet)`, `eyeCeiling(x, z)` | moves the FP eye ≥ 0.12 m outside nearby colliders and under ceilings (eaves, canopies), continuously |
 | `surfaceAt`, `dustColor`, `splatK`, `regionAt`, `inArena` | footstep surface, dust colour, region |
@@ -466,10 +475,12 @@ fight boss and nearby enemies are dynamic circles (`game.dynamicColliders`, `gam
 
 **9.4 Movement collision** (`phys.js`). `moveCircle(W, e, dx, dz, o)` pushes every shape out along its surface normal
 (walls slide at any angle); with `o.slide` (Pip) it also slides along the edge of the walkable area (cliffs, deep water)
-and uses `walkOK(W, x, z)` as the ground test (`W.walkable` without hairline slivers under 0.2 m). Walkers that pass
-their feet (`feetY`, `grounded`, `on`) get standable tops and one-way deck walls. An overhead part (`c.over`) is no wall to any
-walker whose head is under it, creatures and villagers too: `goesUnder(c, y, tall = HEAD)`, which code that looks before it steps
-(`kiter.js` `freeAhead`) must ask as well. `headroom(…)` is the jump ceiling, `penetration(…)` the overlap, `HEAD` (1.0 m) a walker's height. Enemies and NPCs keep `W.walkable`.
+and uses `walkOK(W, x, z, feetY)` as the ground test (`W.walkable` without hairline slivers under 0.2 m). Walkers that pass
+their feet (`feetY`, `grounded`, `on`) get standable tops and one-way deck walls, pass under a stilt deck's rails once
+their head is lower than its beams (a collider's `wade`) and meet its stilts there (`below`: nobody on the planks does, nor the camera). An
+overhead part (`c.over`) is no wall to any walker whose head is under it, creatures and villagers too: `goesUnder(c, y, tall = HEAD)`, which code
+that looks before it steps (`kiter.js` `freeAhead`) must ask as well. `headroom(…)` is the jump ceiling (a deck overhead too), `penetration(…)` the
+overlap, `HEAD` (1.0 m) a walker's height. Enemies and NPCs keep `W.walkable`.
 
 **9.5 Post-passes** (the full plan: `docs/roadmap/bible/atlas-home.md#passes`). Everything the island gains after the
 shipped generator is a post-pass: a `World` method that runs at the end of `generate()`, after `publishAnchors()`, and
@@ -589,13 +600,15 @@ gate catches one that does not.
 | `recipe` | `'home'` (`generateWorld` + `decorateHome`) or a key of `RECIPES` |
 | `palette`, `music` | the palette id (`PALETTES` in `js/realms/palettes.js`, S-027; an unknown id is home's) and the realm's main track id (documentation: what plays is each region's `music`, else `W.palette.music`, `game.updateMusic`) |
 | `tracks`, `beds` | optional `{ name: def }` music tracks and `{ name: bed }` ambience beds the realm brings (S-028, `art-audio.md#music-format`): `RealmManager.swap` registers them with `G.audio.addTrack` / `addAmbience` before the realm's first build, once per page, on every way in (enter, portal, Continue, `?realm=`). The sandbox: `tracks: { sandbox: { from: 'meadow', transpose: 2, bpm: 96, drop: ['perc'] } }` |
+| `lit` | optional (S-085): the condition (`js/cond.js`) that ends the land's dimness, e.g. `'flag:beacon:duskwick'`. Until it holds `game.landDim` is true: the land's track plays at layer 0 (without its signature voice, `layers: { lead2: 1 }`) and its bed at its `dim` rates; it changes within 2 s of the flag, wherever Pip stands (`audio-bus.js stepAudio`) |
 | `hidden`, `debug` | `hidden: true` until the step that makes the realm whole (the close-out checks it); a `debug: true` realm is entered by `?realm=` and Continued in only on a `?debug=1` load (`bootRealm`, `savedRealm`); so is a `hidden` one whose `hiddenTill` does not hold for the save (a tester's `?realm=under_roots` must not shut his save in there) |
 | `parent` | the realm kept resident while this one is active (9a.3), or `null` |
 | `arrive` | the default spawn id |
-| `views [4 × { x, z, yaw, pitch }]` | the 4 fixed views the `realm` suite's budget gate measures in both cameras (home's are four WP7 perf views, `perfLocations` in `js/perf/locations.js`) |
+| `views [4 × { x, z, yaw, pitch }]` | the 4 fixed views the `realm` suite's budget gate measures in both cameras (home's are four WP7 perf views, `perfLocations` in `js/perf/locations.js`). The engine's radians (yaw 0 south, π north). A land from Duskwick on writes them as its atlas does, through `bearings([...])`: `yaw` a compass bearing in degrees (0 north, clockwise), `pitch` in degrees, and an optional `y`, the height `perf.views` holds the eye at |
+| `open`, `bollard`, `enemies`, `dash`, `benches`, `rootgate` | a land players sail to (S-083, `systems.md#realm-registry`): when the chart may list it, where the *Dandelion* ties up, its enemy table and what the land grammar expects of it. Read by later steps (S-080 on) |
 | `tod` | optional: a number 0-1 renders the realm frozen at that hour (`game.realmTod`) and holds `S.tod` (leaving resumes the global clock where it was) |
 
-Shipped: `home` and the hidden debug `sandbox` (96 m, seed 9001, `parent: 'home'`, spawns `centre`, `north`, `east`, and `cottage` at its
+Shipped: `home`, `cloudbell`, the hidden `duskwick` (S-083, 9a.8) and the hidden debug `sandbox` (96 m, seed 9001, `parent: 'home'`, spawns `centre`, `north`, `east`, and `cottage` at its
 house front, S-054), with its debug children `sandbox_dungeon` (S-050) and `sandbox_cottage` (S-054), and `sandbox_gates`
 (S-048).
 
@@ -616,8 +629,8 @@ generation-only arrays dropped, as on home (§9.5). A recipe draws only from `W.
 1. `js/realms/recipes/<recipe>.js`: `class <Name>World extends RealmWorld`, overriding the stages it needs (at least
    `terrain` and `places`), then `RECIPES.<recipe> = <Name>World`. Import the file from `js/realms/index.js`.
 2. Its `REALMS` entry with every field above, `hidden: true`, and its 4 `views` on reachable land.
-3. Freeze its prints: `bun tools/realm-print.mjs <id>` writes `tests/fixtures/realm-prints/<id>.json` (`realmPrint` in
-   `tests/lib/world-print.js`, `dungeonPrint` for a compiled map); `--check` compares. Once written, only post-passes on their own RNG add to it
+3. Freeze its prints: `bun tools/realm-print.mjs <id>` writes `tests/fixtures/realm-prints/<id>.json` (`printOf` in
+   `tests/lib/world-print.js`: `landPrint`, with the walk and reach grids, for a land; `realmPrint` for a debug realm; `dungeonPrint` for a compiled map); `--check` compares. Once written, only post-passes on their own RNG add to it
    (`systems.md#realm-kinds`).
 4. Unit tests in `tests/realms.test.js`: the registry test covers the entry; add the realm's own shape, determinism,
    prints, reachability (no `unreachable`, every spawn walked and reached) and `genMs` checks, as the sandbox's.
@@ -652,7 +665,8 @@ Promise of `{ ok: true, …realms.last }` once the fade in is done, or `{ ok: fa
 The steps (`systems.md#realm-swap`):
 1. Input lock (`player.frozen`), fade out 0.35 s.
 2. The loading card (`ui.showRealmCard(name, id)`: `load_<id>` art when it exists), one painted frame. The art of every realm an open portal
-   leads to is fetched and decoded as Pip arrives (`nextCards`, `ui.cardArt(id)`); one that is not there yet is waited for, 0.3 s at most.
+   leads to is fetched and decoded as Pip arrives (`nextCards`, `ui.cardArt(id)`), any other's as the fade begins (`enter()`); one that is not there
+   yet is waited for, 0.3 s at most, and until it has decoded, or when it does not come, `loading_bg` shows in its place.
 3. Save (`S.realm = { id, spawn }` of the realm left, Pip's spot there; `realmSave`, §12).
 4. Teardown: `resetEntities`; the view disposed, or kept as the resident parent (9a.3). Then `keepAssets(id, prev)`
    (S-029): every loaded realm's assets except `id`'s and, when one is the other's parent, `prev`'s are freed
@@ -665,7 +679,7 @@ The steps (`systems.md#realm-swap`):
 7. `buildWorldView` (or re-attach the resident's), `game.setWorld`, home's actors when in play, the WP7 warm-up on the
    new view only.
 8. Pip placed at the spawn on walkable ground (`walkableNear`, ≤ 6 m), facing it (Continue: his saved spot when it is
-   walkable and outside an arena); save again, now in the new realm.
+   walkable and outside an arena, on the floor he was on: `S.py`, §12); save again, now in the new realm.
 9. Fade in 0.35 s; the arrival card (home: its region card; another realm: its name); `EV.REALM { id, prev, spawn,
    how }` (`how`: `debug`, `boot`, `continue`, `portal`, `door`, `skyride`, `bench`).
 
@@ -749,16 +763,105 @@ music and ambience are its own `tracks` and `beds` (9a.2), so a new land changes
   `TUNE.atmo.fog`'s, else home's village). `water` `{ deep, shallow, foam }` (`waterOf`: a missing one is home's).
   `layers` are the 7 splat slots in `HOME_LAYERS` order (grass, forest, meadow, sand, snow, dirt, rock): each names a
   manifest texture key, and `terrain.js` uses home's texture for that slot while the realm's art is missing (the
-  sandbox's slot 0 `sandbox_lilac`). Colours are `'#rrggbb'` strings or numbers (`hexOf`). Home's palette is the
+  sandbox's slot 0 `sandbox_lilac`). `tint` (S-083, optional: `{ grass … rock, cliff }`) is the average colour each slot should have
+  while its own art is missing: home's texture is multiplied to it (`js/layer-tint.js`; a program of its own, so home's is unchanged),
+  the grass cards follow it and the map takes it. Once the land has paintings it is their mean colours (S-085, `tests/assets.test.js`). `cliffSnow: false`: no snow on high cliffs. `seaDusk` (0-1): how much of its own
+  colour the far sea keeps under a low sun. `capFade` (S-084b, optional): over which distances (m) the landmarks' fog caps are let go, when not
+  `TUNE.atmo.capFade`'s 262-292. S-085, all optional: `ground: { rock: [uv scale, softening], cliff: [how much of home's drawn stone
+  face covers the painting, luminance gain] }` lays a land's own rock and cliff paintings (home's numbers suit home's art and stand
+  in with it: `groundLook`); `cards: { grass, flower }`, each `{ key, cells: [4], h: [4 ranges], rim }`, names the atlas the near grass takes
+  its cards from (`NearGrass.setCards`; `rim`: what a card's colour is multiplied by at its cut edge, over 1 for paintings with an ink outline); `air: { steam, moth, glow }` the cards of `W.air`. `props` (S-084a, optional) names the land set of `js/props.js`
+  `LANDS` whose colours the shipped props wear there (9a.8). Colours are `'#rrggbb'` strings or numbers (`hexOf`). Home's palette is the
   shipped values themselves (the same objects), so home renders exactly as before.
 - **Regions**: a recipe's static `REGIONS` (rows like `data.js` `REGIONS`: `id`, `name`, `sub`, `music`, `ambient`,
   `enemies`, `max`) and its `regions()` stage filling `W.reg`; visits are saved as `S.visited['<realm>:<regionId>']`.
 - **Music and ambience**: a region's `music` names a track, `REALMS[id].tracks` brings the realm's own (registered once
   per page by `RealmManager.swap` through `G.audio.addTrack`, validated, with `from` variants, §14.4), `beds` its
-  ambience beds (`addAmbience`). `game.updateMusic()` plays the region's track, else `W.palette.music`.
+  ambience beds (`addAmbience`). `game.updateMusic()` plays the region's track, else `W.palette.music`. The bed of a region is the one its
+  row's `ambient` names, else its palette's `ambience[<regionId>]` (S-085), else its own id's: a land whose regions have something
+  drifting in the air (`ambient: 'sea'`) names its beds in the palette.
+- **What hangs in the air** (S-085): a recipe lists cards in `W.air` (`{ kind: 'steam' | 'moth' | 'glow', x, y, z, r, w, rise }`);
+  `Scenery.buildAir` draws each kind in one instanced call that moves on the GPU. Steam rises at any hour, moths and glow come with the night.
+- **The painted map** (S-085): `ui` key `map_<realm>`, a square of `W.size` m, north up, under the map card's markers; without it the card
+  shows `W.mapCanvas`, as the minimap always does. A picture of the isle does not fit the isle: `tools/maps/geometry.mjs <realm>` writes the
+  land's coast, layers, paths and decks, `tools/maps/<realm>.py` lays the painting's pieces out on them. Run both again when they move;
+  `tests/assets.test.js` compares Duskwick's map with its land.
 - **To add a realm's look and sound**: its `PALETTES` row (the bible's palette table, in its own form), `palette:` on
   its `REALMS` entry, its texture keys in the manifest tagged `realm: '<id>'` (§14.1, its bundle), its `tracks` /
   `beds`, then `bun test tests/palettes.test.js tests/audio.test.js` and the `realm` suite (fog applied, budgets).
+
+**9a.8 Duskwick: the lagoon recipe** (S-083, `js/realms/recipes/lagoon.js`; bible `atlas-isles.md#duskwick`). The first land beyond
+home, 448 m, seed 40211, hidden until S-091. `LAGOON` holds every number of the ground and `TOWN` those of Wickhaven, so the steps
+that dress the land read the same coordinates.
+- **The ground** (`terrain()`): one pass over the grid composes the beach, the low inland ground, the dunes, Candle Knoll, the Coral
+  Steps (`stepsAt`: terraces by the distance from the shore, ramps through them on three bearings), the headland, the lagoon and its
+  mouth; then come the pieces cut into it: the saddle, the stacks, the hot pools, the Tube, the banks under the Mouth Rocks, the shore
+  heads, the paths (`makePaths`: `W.paths`, `W.pathD`), the ground kept flat for the Tower and the Old Fan (`LAGOON.flats`), the
+  Coral Cupboard and the Vault's cut. `basins()` presses the hot pools in again after the paths, whose banks could rise in them. Each stage that draws has its own `RNG(seed × 3 + c)`: c 1 outline and Mouth Rocks, 3 knoll,
+  5 plateau, 7 dunes, 9 terraces and tide pools.
+- **On its World**, besides 9a.1: `W.shoreAt(deg)` (the shore's radius on a compass bearing) and `W.inland(x, z)`; `W.dark` (a
+  `Uint8Array` indexed as `W.walk`: 1 under a roof) and `W.darkAt(x, z)`; `W.sites` (`tube`, `tubeRoom`, `coralCupboard`); `W.tidePools`
+  (`{ x, z, r, y, kind: 'tide' | 'hot' }`: still water above the sea); `W.gates.vaultGate` (a named record beside the list: its
+  `collider` is `active` until S-297 opens it, and `reachTargets` leaves the `vault` spawn out).
+- **Decks** (`js/realms/decks.js`, for any land). `addDeck(W, ax, az, bx, bz, w, y0, y1, { id, group, plank, open, shut })` adds a bridge
+  record with `deck` set, flat or a flight; every query knows it as a bridge. `layRails(W)`, once all decks and the ground are final,
+  rails each edge that leads nowhere: open where another deck goes on at the same height, where the ground beside it is level with
+  the planks (never on a `shut` deck) and on the sides named in `open`. The recipe routes `railShapes` to `deckRails`. `Scenery.buildDecks`
+  draws each `group` as one mesh and one outline. A deck narrower than about 2 m must run along a row or column of the 1 m
+  walk grid (across it the reach reads it as broken). `standStilts(W)`, once the pilings stand, makes the stilts solid to who is under the planks (`deckStilts`:
+  where they are, for the picture too). Pip wades under a deck where the ground there lets him (§9 `groundFor`); the grid knows only the planks, so what lies under one is not counted as reached. An
+  open end (`open`) must stand over ground too deep or too steep to walk: the edge is what stops him. A deck that lies over another, or over ground one walks on, takes `high: true` (S-084b): it goes into
+  `W.highDecks` and only feet at its height know it (§9 `groundFor`); the ground under it must be walkable, and it is in no grid, so a test walks it
+  (`tests/realm-duskwick.test.js`). `steps: true` draws treads, `rope: -0.05` hangs the ropes outside the planks of a narrow stair, `legs: false` leaves out the stilts.
+  Along a high flight and on the landing at its foot the rope is `RAIL.hop` (2 m) high to Pip's body, because the planks fall away under a hop on the way down; the picture and the camera (`camTop`) keep 0.92 m.
+  The third-person camera stays over the flight Pip has just come down (`RigTP.gatherFlights`), and under the planks over his head.
+- **Its look and sound** (S-085): bundle `duskwick` (1.81 MB): eight ground tiles, six cards, the loading card, the map. Its slots are
+  `.webp`, so its splat array is the RGBA8 one (§14.3: 28 MB on the GPU, 37 with mips; a quarter of that on phones). `W.air`: steam over the
+  hot pools and off the Chimneys, moths over the planks (`TOWN.moths`) and rings of light on the lagoon (`LAGOON.glows`) by night.
+  `duskwick_fan_card` hangs on the Old Fan (S-084b); `duskwick_card_lantern_string` is not drawn: all seven of its lanterns burn. `landCard(key)` gives either, painted or drawn.
+- **What grows and lies there** (S-084a). `dress()` runs at the end of `places()` on `RNG(seed × 5 + 1)`: first what has a place of its own, from
+  `LAGOON` and `TOWN` (the pools' rings of stones, the coconuts, the Coco Grove's 14 palms, the Lamp Hooks along the top terrace's lip, the pots,
+  the pilings of the jetty and the pier), then the table `SCATTER`: how many of each kind for 100 m² of a region's free ground. Fifteen instanced types, and
+  S-084b's seven (`W.scatterTypes`: 22 of the 24 a land may have; the four landmarks that stand but once, `ONCE`, are not counted). It asks the splat what covers a spot, so it has `splat()` run early.
+  - **`scatterTable(W, R, { kinds, table, free })`** (`js/realms/scatter-table.js`, for any land): `free(q)` says which cells are free ground at all,
+    a kind's `ok(q)` where in it that kind stands (a log on the beach: as many as the table gives the region, and the denser there), `clump` that it comes in
+    patches, `q.s` the size drawn. Only ground Pip reaches gets anything; a solid that would shut a spot off is taken away again. `bareMask(W)`: a cell mask of discs and strips to
+    keep bare; the reserved discs are asked at the very spot, not by cell. → `W.freeGround`, m² by region.
+  - **Rocks on slopes**: a prop stands upright at its middle's height, so a scattered rock is set deeper by most of what the ground falls away under its edge (`falls` in `dress()`), and none
+    lies where that is more than 0.4 of its scale: a steep bank, the lip of a terrace.
+  - **Sightlines**: `sightlines()` lists the view from every entry point and bench (`LAGOON.entries`, `.benches`) to its region's landmark (`.landmarks`: x, z, top)
+    and from the jetty to the Tower. Nothing stands within 3 m of one, no palm within 5. `LAGOON.keep`: discs kept bare for S-084b, S-086a and S-182.
+  - **A land's own props** (`js/realms/props/<land>.js`, listed in `LANDS` of `js/props.js`): `MODELS` (type → builder and material kind) become prop types
+    like any other; a recipe passes `SOLID[type]` as `collider`. Each part of such a collider may have `stand: true`, so the stones round a pool can all be
+    hopped on to. **Shipped props keep their type** (`tree_palm`, `rock`, `boulder`, `bush`, `grass`, `flowers`), and with it their collider, their sound,
+    the sword that cuts them and the creatures that look for them. `propModel(type, skin)`, `skin` the palette's `props`, gives the same shape with its vertex
+    colours laid again (`SKINS`: shipped colour → this land's) and what it wears besides (`EXTRAS`: the bush's coral blossoms). A deco type with a
+    `CARDS` row is drawn as crossed quads of the land's atlas once that is loaded, else as the recoloured tuft. `installLandModels` puts a land's GLBs in the
+    place of its code models (slots `duskwick_coral_shrub`, `duskwick_coconut_pile`, commented).
+  - `kit_jetty_post` (`js/props-kit.js`) stands on the rail line of the decks in `TOWN.piers`; `decks-view.js` leaves out its own thin post and its stilt there. Its
+    turn of rope is a band with a lid the post goes through, in the tone of the rails' ropes.
+- **Its landmarks** (S-084b). `towerStair()`, `landmarkProps()` and `strings()` run in `places()` before the scatter and draw from no stream. A landmark or house is a prop type
+  like any other (`js/realms/props/duskwick-landmarks.js`, `duskwick-tower.js`; `MODELS` merged into `LANDS`), so Scenery culls, shadows and outlines it; its GLB slot is
+  `prop_<type>`. `W.landmarks` (one a region) feeds the fog caps, the compass and the minimap; `drawn: true` keeps a badge off the painted map, which shows the Tower, the Chimneys and the Fan itself. The Wick Mast is not on it and has its badge.
+  - **The Tower** at (126, -124): `TOWER` and `towerDecks()` give its numbers once, for the recipe (decks, colliders) and the model (posts and braces; the planks and ropes are
+    `decks-view.js`'s, group `tower`). From 112-124 m on a proxy of 580 triangles with the stair as slabs. The outer stair is six flights on two lines, x 120.0 and
+    118.6 (R40), over each other as high decks, then a walkway to the window ledge at h 32. `W.sites.towerF4` and `towerLedge` carry their own `y`. The wall is four `level` circles,
+    each as wide as its storey. A porch brings the door out to (121, -119).
+  - **Its door** is a `door` interactable with a name, a text id and effects of its own (`TOWER_DOOR`): `Knock · Tower Door`, `cc.tower.door`, then `set:towerKnocked`. The portals
+    `duskwick:tower` and `duskwick:library` (the Long House) stay hidden until their realms exist. Nothing is offered whose foot is more than
+    `TUNE.combat.reachY` (3 m) above or below Pip's: the door stands right under the ledge.
+  - **Lanterns** (`js/realms/lamp-strings.js` pure, `W.lampStrings`): eight cords from the mast's hoop to the square's rail posts, a pole every 8 m along each walk, one by each door,
+    the great one at the mast's top. One instanced mesh; sway and light are in its shader. Of each three neighbours one burns while `game.landDim`; when that ends the strings light down from the
+    top over `LIGHT_DOWN` (4 s) by themselves (`mesh.userData.uLit`, 0-1). One more draw is the glow round each and before every lamplit window.
+  - **The Three Chimneys**: `COLUMNS` is the list of basalt columns the model draws; `chimneySolid` makes the collider from the same list, for the place where each stack stands: a circle a column that
+    stands more than a step out of the ground there, and round them a convex wall of boxes, so that he slides past instead of catching between two columns (a collider part may have a `rot` of its own). A bare
+    ring of 2.3 m round each keeps stones from standing so close that he wedges.
+  - **Rock lids** (`W.rockRoofs`, `lid` in `js/realms/landmarks-view.js`): the Tube and the Cupboard are trenches in the heightfield; a lid in the land's own cliff painting makes a cave of each.
+    Its colliders are `level`: the camera stays under it, and nobody walks into it from the terrace. They follow the drawn rock, laps and all; the unit test sends him at each lid from every side and compares his
+    place with the mesh, so a lid whose `lap`, `rise` or `half` changes needs its parts in `roofs()` fitted again.
+  - **States for later steps**: the great lamp is the kit's beacon `duskwick:beacon` (`game.kit.beacon(id).setLit`); the panes are `scenery.towerGlass` (light them through
+    `material.userData.glowK`, day and night).
+- **To see it**: `?debug=1&realm=duskwick`, or `await G.debug.realm('duskwick', 'tower')`.
 
 **9a.9 Benches, fast travel and the chart** (S-080; bible `systems.md#benches`, `#travel`, `#chart`). A land lists its
 benches in `W.waystones` (9a.1). Module `travel` gives each a `W.interact` record of kind `bench` (`Sit · Bench`); the bench itself
@@ -1860,7 +1963,9 @@ there: the session starts at the Tree and `RealmManager.afterSession` enters the
 saved spot when it is walkable (S-021, §9a.4). Any other id is a newer build's: Pip plays at home and `saveData` leaves the
 realm and its spot as they were (`Game.inSavedRealm` false). In a known realm `saveData` writes
 `realm: { id, spawn }` (the spawn Pip last arrived at; a dungeon or Hollow: its entrance, with that spot) and Pip's spot
-(`realmSave`, `js/realms/place.js`). Saves and New Game always use home's seed (`game.homeSeed`).
+(`realmSave`, `js/realms/place.js`). In a world with decks (`W.decks`, §9a.8) it also writes the optional `py`, the height of his feet: on the Tower's stair or under a
+boardwalk x and z do not say which floor he is on. Continue asks `standable(W, x, z, y)` and `player.place(x, z, facing, y)` with it; without it (home, other lands, an older
+save) both answer for the ground as before. Saves and New Game always use home's seed (`game.homeSeed`).
 Before `loadSave`, `Game.continueGame` copies the raw string of a save whose `v` is below `SAVE_VERSION` to
 `SAVE_BAK_KEY` (`starseed-isle-save-v2-bak`, `js/data.js`), overwriting an older backup; nothing reads it yet. Save
 fixtures for tests are in `tests/fixtures/saves/` (`v6-bloomed`, `v7-act1` (the v7 copy of `act1-2seed`), and the v8 Act I
@@ -2143,7 +2248,8 @@ needs no code change.
   `sampler2DArray` (`tLayers`, slice i = `HOME_LAYERS[i]`; `LayerArray`): a `CompressedArrayTexture` of the slots' own
   KTX2 levels when every slot is a compressed texture of one format (as large as the smallest slot, so staggered HD
   arrivals keep one coherent 512² array until every slot is 1024²; a slot change within that layout rewrites only its
-  slice), else an RGBA8 `DataArrayTexture` (`?noassets`, the solid fallbacks, a `.png` / `.webp` in a slot). The
+  slice), else an RGBA8 `DataArrayTexture` (`?noassets`, the solid fallbacks, a `.png` / `.webp` in a slot: every land's own
+  ground, S-085), which rewrites one slice too when the size stays. The
   material's `tGrass … tRock` uniforms stay as bookkeeping (each slot's texture) and are not bound to the shader.
 - Water (`buildWater`): Fresnel to the sky, sun and moon glints, shore foam, wading ripples (from `EV.STEP` / `EV.LAND`),
   far sea faded into the dome. `wp8-atmo.afterCamera` sets its light every frame.
@@ -2161,7 +2267,8 @@ low-pass behind the listener. Also `play, listener, place, emitter (≤ 6 live),
 config, setVolumes, render (offline), info, layer, echo`. `echo([s, dB])` (S-059) plays every sound and the ambience, never the
 music, once more through one delay; `echo(null)` ends it. Music layers (S-010, art-audio `#music-format`): a track may add a
 `counter` melody, an `arp2` line and `layers { part: minLevel }` (+ `startLayer`, default 9); `G.audio.layer(n)` sets the
-level 0-9, taken at the next bar. `game.updateMusic()` sets it to the Starseeds placed (3 after the bloom), so the
+level 0-9, taken at the next bar; `render(null, null, { track, layer, sec })` plays a track offline from its first bar (S-085, tests).
+`game.updateMusic()` sets it to the Starseeds placed (3 after the bloom), in a land with `lit` (9a.2) to 0 or 1, so the
 village theme gains comp, harp arpeggio, then flute counter and sparkle; module `act1` refreshes it on the Place beat.
 Realm music (S-028): a realm's tracks are not in `js/audio.js`; `REALMS[id].tracks` registers them at load with
 `G.audio.addTrack(name, def)`, which validates (every `melody` / `counter` bar sums to `sp`, chord qualities `'' m 7
@@ -2176,7 +2283,7 @@ the playing track. `G.audio.addAmbience(name, bed)` adds a bed (`wind`, `waves`,
 lands' ambience one-shots (`ambMoth` … `ambWaterfall`), all from `art-audio.md` §12.2 and §13.1.
 `audio-bus.js` plays sounds from events (steps per surface, jump, land, the
 three swings, hits, clink, kills, hurt, dizzy, dash, pickups, potion, item-get fanfare, chests, view switch, lock on /
-off, every telegraph, shockwave rumble, boss intro, region ambience beds (the bed the region's `ambient` names, a room's; else its own id's, home's regions), music ducking in dialogue and the shop) and
+off, every telegraph, shockwave rumble, boss intro, region ambience beds (§9a.7 says which), music ducking in dialogue and the shop) and
 claims the old direct-call names for that frame so nothing plays twice. The low-health heartbeat follows the HUD's beat
 (`TUNE.hud.beat` 0.9 s, soft at hp 2, full at hp ≤ 1). Volumes come from `musicVol / sfxVol / ambVol`; mute keeps its
 own key.
@@ -2259,7 +2366,7 @@ each only on change; its CPU time is kept in `ui.frameMs` (budget p95 ≤ 0.3 ms
 | key tokens (`hud/keys.js`) | `fmtKeys(text, { html, device })` turns `{move} {look} {attack} {jump} {dash} {sprint} {interact} {potion} {view} {shoulder} {lock} {map} {tool} {journal} {pause} {zoom}` (aliases `{roll} {lockon} {use} {swing} {hop} {camera}`) into the device's glyphs; a control the device lacks becomes empty (`hasKeys`). Every on-screen text is formatted at display time |
 | hints | `EV.HINT { id, text, life }` → `ui.hint`: queued (≤ 4), one at a time in the coach slot, the same id not again within 60 s; in a boss fight only hints queued in it show (the others wait for its end); `entities.js hint(id, text, life?)` asks for each id once a page, `hintReset(id)` lets it come again at once (a puzzle not solved yet), `hintDone(id)` takes it off the screen and out of the queue; a phone in FP docks the pill at the top mid-fight |
 | feedback (`hud/feedback.js`) | crosshair ring on a target, coral petals with an enemy in reach, hit ticks and kill star; damage petals toward the source of `EV.HURT`; threat chevrons for `EV.TELEGRAPH` sources off the screen (behind the eye or past 0.95 of the half-width) and a "look up" caret; enemy heart pips (locked, aimed, last hit; ≤ 3); the lock reticle (an edge reticle with an arrow when off screen); speed lines from `view.speedFx` |
-| navigation (`hud/nav.js`) | `objective(W, S, pl)`, `navMarkers(W, S, out, obj)`, `Compass`, `Minimap` (heading-up or north-up), `MapCard` (a click places `S.waypoint`; S-080: on a found bench it chooses it: `sel`, `onSelect`, `onTravel`). Markers come from `W.landmarks`, `W.arenas`, `W.shop`, `W.pedestal` (while a seed is carried the altar is the objective); while the straight line to the next arena crosses the river, the objective is that arena's bridge (`via-<id>`: its near mouth, then its far mouth) |
+| navigation (`hud/nav.js`) | `objective(W, S, pl)`, `navMarkers(W, S, out, obj)`, `Compass`, `Minimap` (heading-up or north-up), `MapCard` (a click places `S.waypoint`; under the markers the land's painted map, `map_<realm>`, when it has one: §9a.7; S-080: on a found bench it chooses it: `sel`, `onSelect`, `onTravel`). Markers come from `W.landmarks`, `W.arenas`, `W.shop`, `W.pedestal` (while a seed is carried the altar is the objective); while the straight line to the next arena crosses the river, the objective is that arena's bridge (`via-<id>`: its near mouth, then its far mouth) |
 | notices (`hud/notify.js`) | `Feed` (pickup feed), `Notices` (region card and boss lower-third, never together), `Coach` (first-run coach marks: look 45°, walk 4 m, then swing, hop or roll; all three count from the start, done steps are skipped), `KeyHints`, `hudMem` (`starseed-isle-hud-v1`) |
 | journal (`hud/journal.js`, S-037a; `hud/journal-items.js`, S-037b) | Hoot's Field Notes: `Journal` (the frame: tab strip, list and detail pages, Hoot's margin note `hoot.margin.<tab>.<act>`, key hints; the `ui_journal_cover` painting as the card's background once loaded, else the CSS spread), `registerTab({ id, order, label, icon, glyph, render, select, pick?, input? })` (a tab whose `render` gives null is hidden; `TAB_ORDER`; `icon` an `icons_journal` cell with `glyph` as its fallback; `pick` runs on a click or `{ok}` on a row), the Quests tab (`quests.js journalQuests`: Main, Side with errands, Activities, Done; Track sets the `track` flag; Show on map → `ui.setWaypoint`), the Items tab (`items.js journalItems`: Tools as 10 slots, Key items, Consumables, Upgrades, Keepsakes worn; picking an owned equippable tool → `items.equip` and the HUD slot). `ui.openJournal(tab, from)` with `from` `'play'\|'pause'\|'map'`; closing returns there. The Lore tab (`hud/journal-lore.js`, S-038a) and Ask the Tree (S-038b): §15f |
 | menus (`hud/menus.js`) | `Nav`, `MenuList`, `SettingsCard` (tabs View / Controls / Sound / Comfort from `SCHEMA` + `META`; the device's group first; keyboard + mouse rows hidden on a touch-only screen), `ControlsCard`, `kbmRowsHidden()` |
@@ -2585,6 +2692,18 @@ all that can cut a rematch short, his plushie in the real shop, and one fight ea
 suite `bosses-heavy` (50 fights, about 2 min on the GPU): `INPAGE_GPU=1 node tests/inpage.mjs bosses-heavy`. Its log gives each fight as `seed end time -HP lost
 (plates/sulks, rolls+pebbles)` and the HP either side lost by his state; `INPAGE_OPTS='{"seeds":30,"react":0.35,"tune":{"cool":[1.6,2.0],"n":4}}'` plays other
 seeds, a slower careful player or other numbers.
+The `duskwick` suite (S-083, `js/debug/tests/duskwick.js`; its own CI entry) walks the land with the stick: the arrival with its card, fog
+and its own ground, P1, P2 and P3 to their ends with each region's card and no other, every deck of the town, its rails and open ends against a walk, a roll and
+hops, the lagoon's rim all round under the boardwalks in both cameras, the ramps, the Tube, the Cupboard, the Vault Stair shut and open, and a second visit's memory;
+and what the land asks of shared files (the grass's tint, the map's colours, the sea at dusk, a prop's `tint`, a view's `y`: `G.debug.perf.views` gives each row's `eye`). Its
+ground, prints and numbers are `tests/realm-duskwick.test.js`. S-085's tests look at its paintings at both qualities (and home's coming
+back), count the pixels of steam, moths and glow by day and night, follow the theme's layer and the beds from region to region, through the
+beacon and home, and read the map card's colours at known places. S-084a's look at every type that grows there in both cameras (its share of the
+frame's pixels, the colours of the shapes that are drawn, near and far, no shader compiled on the way) and walk into them: what stops Pip and lets him slide by, what he hops on to, a log from end to end,
+what the sword cuts, each hot pool by its way in, the paths through the grove and along the north coast; and a stand-in model in one of the land's GLB slots is what the scene draws. S-084b's climb the Tower's stair to the ledge and come down, in both cameras (no
+camera under the boards, no prompt through a floor, the ropes against a walk, a roll and hops, and against a hop to the side on the way down at a run and a sprint), quit up there and Continue on the same floor, walk into the Chimneys and the Cupboard's lid from every side, knock at its door, count the lanterns that burn and the light they give, look for
+the mast and the Tower from the jetty, and stand under the rock lids in third person. `INPAGE_QUERY='noassets=all'` runs it all on the stand-ins.
+
 The `travel` suite (S-080, S-082a, S-082b, `js/debug/tests/travel.js`; its own CI entry) plays home's five benches, and the sandbox's with real inputs: sitting
 in both cameras, what it saves, every way up, the card, a trip and its leaves, a Continue off the seat, waking up at the last
 bench, the map card's bench by click, pad and keyboard, the refusals, the tabs and the chart; the bench as an obstacle, its Spiral filling,
@@ -2614,7 +2733,7 @@ loading card; run them with `INPAGE_QUERY=noassets=all` too, where they check th
 CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`; the
 matrix entries: `smoke look feel-basic save-migrate wp1 wp2 wp3`; `wp8 wp9 act1`; `wp4`-`wp7`;
 `bosses`; `story species journal journal-layout`, with `journal-layout` once more at `INPAGE_VIEWPORT=390x844` and
-`INPAGE_QUERY='noassets=all'`; `realm:1/3` to `realm:3/3`; `tools`; `dungeons:1/4` to `dungeons:4/4`; `act-home`; `travel`, with `travel-layout` at 1920x1080 and 390x844); heavy suites stay out of CI. A shard's tests are picked by
+`INPAGE_QUERY='noassets=all'`; `realm:1/3` to `realm:3/3`; `tools`; `dungeons:1/4` to `dungeons:4/4`; `act-home`; `duskwick:1/3` to `duskwick:3/3`; `travel`, with `travel-layout` at 1920x1080 and 390x844); heavy suites stay out of CI. A shard's tests are picked by
 their measured times (`tests/lib/shards.mjs`, `tests/inpage-times.json`). Entries draw at half resolution (`TEST_DPR=0.5`) unless they set
 `dpr: 1`, as the `wpN` ones do. It also runs `bun test` (`tests/*.test.js`: world generation, content
 tables, save schema, the settings store, the dynamic-resolution controller against simulated displays, the service-worker

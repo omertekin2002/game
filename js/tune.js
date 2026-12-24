@@ -305,6 +305,7 @@ export const combat = {
   portalRange: 1.6,           // a use portal on no interactable (the lighthouse door, the root-gate; S-026) is offered within this + rangeAdd (XZ)
   secretFx: 6,                // a keepsake not found yet twinkles only while Pip is within this many m (XZ): a secret from afar
   secretRearm: 2,             // …and one of another land shimmers (keepShimmer) once as he comes that near; again after he was this much farther off (S-082b)
+  reachY: 3,                  // nothing whose foot is this far (m) above or below Pip's feet is offered (the Tower's door, from the balcony over it: S-084b)
   guardianRange: 1.6,         // a napping rematch guardian is offered within its radius + this + rangeAdd (XZ, from its centre)
   // accept: angle ≤ clamp(atan(R/d) + add, min, cap) (touch × touchTol), XZ distance to the aim point ≤ range + 0.6
   npcRange: 1.9, rangeAdd: 0.6, tolAdd: 6, tolMin: 8, tolCap: 25, touchTol: 1.6,

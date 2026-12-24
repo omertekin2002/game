@@ -257,10 +257,10 @@ describe('the Keepsake Hollow (S-056b)', () => {
   test('a land not visited is blank, whatever the save holds; visited, it shows its own name and count', () => {
     const all = save(KEEPSAKE_SHELVES.flatMap((s) => s.ids));
     for (const s of KEEPSAKE_SHELVES.slice(1)) {
-      withLand(s.land, 'A Far Land', () => {
+      withLand(s.land, 'A Far Land', () => {   // (a land already in REALMS, Duskwick since S-083, keeps its own name)
         expect([s.land, plaqueOf(all, s.land), shelfState(all, s).name, shelfState(all, s).lit]).toEqual([s.land, null, '', false]);
         const S = { ...save([s.ids[1]]), visited: { [s.land + ':r1']: true } };
-        expect(plaqueOf(S, s.land)).toEqual({ verb: 'Look', line: 'A Far Land · 1 of 4', frame: 'default' });
+        expect(plaqueOf(S, s.land)).toEqual({ verb: 'Look', line: `${REALMS[s.land].name} · 1 of 4`, frame: 'default' });
         // its line comes with its atlas step: until the text exists a full shelf is lit but still only counts
         const full = { ...all, visited: S.visited };
         expect(shelfState(full, s).lit).toBe(true);

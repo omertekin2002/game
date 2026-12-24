@@ -2366,6 +2366,34 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     `./cast.md#kinako` supplies one.
 29. **Vista names and Hoot's captions** for all eleven isle vistas.
 30. **Wickhaven, Acornet Hollow, the Raft and Haybury door lines** (each with a restored-state second line).
+31. **Duskwick's ground as built** (2026-12-23, S-083; R39 of the M09-M12 step file applies on top). Where two numbers above could not both
+    hold, or one was missing:
+    - Wickhaven's band is 20 m from the lagoon, not 26: the entry points of Coral Steps (64, 36) and Ember Sands (−64, 28) lie
+      21-24 m from it and must be in their own regions.
+    - The Coral Cupboard is on bearing 124.5°, beside the 120° ramp, which cuts the same riser on bearing 120° itself. Its mouth
+      is `W.sites.coralCupboard`, about (148, 102).
+    - The six hot pools stand between P2 and P5, which both cross the r 18 circle; the largest is at (−125.5, −50.75), 7.5 m from either path, so
+      that neither's bank comes up through its water.
+    - The two shore regions begin 60 m from the middle of the isle. Nearer in, where the bearing sectors are only metres wide, all of it is
+      Tower Head: Candle Knoll with its finds. P1 leads from Wickhaven straight into it, at (8, 15), and crosses no wedge of Coral Steps.
+    - The Coral Steps run out toward the lagoon and the middle of the isle in one walkable slope, and at both ends of their sector: from the reef
+      one can also walk round the ends of the cliffs. On bearing 160° the strip is only wide enough for the lowest terrace, so that ramp climbs one riser.
+    - The ramps are 3 m cuts with eased sides, 3.3-5 m wide to walk; on bearing 120° the bank of P3, which runs down them, makes them 5.7-6.8 m.
+    - Tower Head's landward slope is at most 0.7 (bearings 135-315), 0.76 where the saddle's shoulder runs into it. Slope and cliff meet over 13° inside each end of
+      the seaward arc, so at 330° and 120° themselves the ground is 0.9, and a cliff (1.1 and more) from about 345° to 105°.
+    - Before the jetty's open end the bed is dug to −1.1, a berth for the boat: with the rim's −0.3 there Pip could step off and wade in under the
+      town. The rim goes on round it, 3 m wide. A deck is ground only to feet that are on it: under one the bed's own depth and slope count, and 1.5 m of
+      room, so he wades the rim through under all three boardwalks and nowhere else under the planks. The stilts are solid to him there.
+    - Planks to the houses are as long as the gap at the given coordinates, 5-10 m, not 4 m. The bazaar pier (its start is 6 m off
+      the square) has a link of its own to the square, and the jetty ends in a 6 m wide head, which the bollard (−6, 140) stands on.
+    - The Long House stands lengthwise north to south (10 × 14 m), so its door (−34, 101) is in its north end.
+    - P3 ends down the 120° ramps. A branch of P2, from the west boardwalk through the Coco Grove, joins it at (−64, 28).
+    - The Vault Stair hangs in a cut open to the north, its flights running west and east (5.2 m each) from (138.5, −128); the ledge
+      is flat out to the `vault` spawn.
+    - Sand lies on slopes up to about 0.5 within 14 m of the shore (the beach itself is 0.2 steep, so 0.15 would leave it bare),
+      and only below 3 m. The reef's beach and the lagoon's floor take the pale coral layer.
+    - The far sea keeps 55 % of its teal at dusk (`seaDusk`): under the orange light it came out brown, like a desert.
+    - Without its paintings (`?noassets`, a bundle not cached): home's textures tinted to their mean colours. (Until S-085 that was its look.)
 32. **The bench, the beacon and the Spiral as built** (2026-12-23, S-082a). "Right-handed" is read as clockwise from the centre, as
     `./art-audio.md` rule 9 says; the painting turned the other way and is mirrored. From behind a bench it turns the other way, since the slab
     is pierced through. The Spiral's first fill waits until the player can see it: in first person Pip sits with his back to it. The
@@ -2387,3 +2415,46 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     free is entered from its front only. *The star door's* slate is drawn lighter than `#2a3358` alone, which was black in its own shade.
     *The unread log's* page and the gate's earth are pieces of their own. *A curio* with a `sign` answers from its front only, like a sign;
     one with the arch where its post is.
+34. **What grows on Duskwick, as built** (2026-12-23, S-084a):
+    - "Eligible ground" is a region's free ground: dry at high water, reached on foot, off the paths, 2 m clear of decks, out of the
+      reserved discs, the sightlines, the ramps, the pools and the Tube. A kind that belongs to a part of it keeps to that part and is as
+      many as the table gives the whole region: logs and shells on the beaches, coral on the terraces and within 14 m of the lagoon, flowers
+      where the ground is green, no plant on bare rock.
+    - The shipped palm, rock, bush, grass and flowers keep their prop types and wear the land's colours. The fifteenth type is the shipped
+      boulder of the Mouth Rocks. The bush got ten coral blossoms, since its own six light leaves hardly show. Grass and flower tufts are drawn
+      with the palm-frond atlas.
+    - The Lamp Hooks follow the top terrace's lip, from (133, 19) to (130, 60), and leave a gap where the Old Fan stands: the line given above ends
+      on the riser below. The coconut pile of Tower Head is at (77, −126.5), up off the slope.
+    - The way through the Coco Grove (31, P2b) crosses its ring: the palms it meets step up to 2.4 m aside.
+    - The ring round a hot pool has twelve stones and a gap toward the nearest path; Pip can hop on to a stone or a log. A log holds him up from end
+      to end and no further than 0.15 m beside the wood, so it is nearly straight and level on top.
+    - A rock on a slope is set deeper by most of what the ground falls away under it, so that no underside hangs in the air, and none lies on a steep bank or
+      a terrace's lip. Nothing scattered stands inside a reserved disc, not even at its edge.
+    - The bench at the hot pools and the entry of Ember Sands look at the tallest Chimney.
+    - `kit_jetty_post` stands on the jetty and the bazaar pier, every other of their rail posts (about 4 m); the boardwalks keep the thin ones. Its turn of rope is
+      closed at the top, since the camera looks down on it, and has the kit's rope tone `#c9b48a`, as the rails have, not the step's `#e8dcc0`, which showed white.
+35. **Duskwick's landmarks, as built** (2026-12-23, S-084b; R40 of the M09-M12 step file gives the stair):
+    - The Tower's flights lie over each other, as R40 has them. The engine learned that (high decks, ARCHITECTURE 9a.8); the walk grid still knows only the ground, so a
+      find that belongs on the ledge or the stair carries its own height (`W.sites.towerLedge.y`, `towerF4.y`).
+    - The door's anchor (121, −119) is 2.6 m before the wall, so the Tower has a porch: a stone arch under a slate hood that brings the door out to it. The window's middle is 19.2 m up, so that its sill is at the ledge's
+      planks (18 m), and a step joins the ledge to it: the ledge of R40 alone would hang 1.5 m off the wall.
+    - The lamp room is 3.5 m from its floor to the cap; the cap's cone is a little lower for it, so the Tower still ends at 28 m.
+    - The great lamp at 2.4× is 3.8 m tall; its cap stands inside the cone of the roof. The panes are dark glass one can see it through.
+    - The bible's limestone, thatch and planks are laid a step deeper and warmer: under this sun, on something this big, they paled to white. The Old Fan's painting is laid with a coral tint for the same reason.
+    - The Tower is 286 m from the jetty, where home's landmarks are already let go into the fog. On Duskwick the caps hold to 289 m, and the Tower's own cap is 0.24, not 0.45.
+    - The Chimneys' columns stand round the ground's own stacks and carry the gold bands of the land's cliffs. Their vents are at the heights above (18, 14 and 11 m); the ragged columns round them stand up to 2.9 m higher
+      (21, 16 and 13 m). They are solid column by column, with no corner between two columns to catch in, and the way between the first two to `keep-pebble` (−156, −15) is open.
+    - The Vault door stands in the cliff behind the ledge, at (146, −132.9), looking north: the ledge's middle, (146, −140), is 7 m from any rock.
+    - The Long House stands north to south with its round end to the north (31), so its great window is turned 35° east of the door, to the Tower.
+    - "One every 8 m along every boardwalk" is a lantern on a bent pole at the rail, left and right by turns, with a cord from each to the next; where a plank goes off, the pole steps along by up to 2.5 m. One lantern hangs by
+      every house's door, two by the Long House's. "One in three by a fixed hash" is one of each three neighbours, so no string is dark by chance.
+    - `duskwick_card_lantern_string` is painted with all its lanterns lit, which the dim state may not show, and near it the paper moths are better: it is not used.
+    - The jetty's lamp stands on the square beside the jetty's mouth, (−10.3, 97.5): at (−8, 98) it would stand in the middle of the way.
+    - The Tube and the Coral Cupboard have lids of rock in the land's own cliff painting. At their own height the lids are solid as far as they are drawn, so nobody walks into the rock from the terrace above and the
+      third-person camera stays in the cave.
+    - Twenty-two instanced types, as the list above has it, but with the Mouth Rocks' boulder, the Chimneys, the beacon and the jetty lamp in place of the bench, the lamp-stand, the log niche and the pillar, which come with
+      the finds (S-086). All of them would be 26; the beacon and the jetty lamp stand but once, as the Tower does, and are then to be counted with the one-off landmarks: 24.
+    - The painted map shows the Tower, the Chimneys and the Fan, but no mast: only the Wick Mast has a landmark's badge on the map card. The painting was not made again for it.
+    - The stair's ropes hold a hop on the way down: to Pip's body they are 2 m high along the flights and on the landings, though drawn, and seen by the camera, at 0.92 m. The ledge, the sill and the walkway keep 0.92 m, for
+      Chest-7's glide.
+    - Save & Quit up on the stair or the ledge, or under a boardwalk, keeps the height of his feet (`py`, an optional save field; no new save version), so Continue finds him on that floor. An older save there puts him on the ground.

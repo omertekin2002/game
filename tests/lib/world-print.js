@@ -50,6 +50,13 @@ export function realmPrint(w) {
   return { ...placementPrint(w), H: fnv(w.H), reg: fnv(w.reg) };
 }
 
+/** a land's frozen print (S-083 on: an overworld players sail to): its realmPrint plus FNV-1a of the walk and reach grids */
+export function landPrint(w) {
+  return { ...realmPrint(w), walk: fnv(w.walk), reach: fnv(w.reach) };
+}
+/** the print realm world w is frozen with (tools/realm-print.mjs): a compiled map's, a debug realm's plain one, else a land's */
+export const printOf = (w) => (w.dungeon ? dungeonPrint : w.R && w.R.debug ? realmPrint : landPrint)(w);
+
 /** a dungeon realm's frozen print (S-050, tests/fixtures/realm-prints/<id>.json): its placementPrint, the compiled walls,
  *  entities (id, glyph, x, z, y) and spawns, and FNV-1a of the heightfield and the walk grid */
 export function dungeonPrint(w) {

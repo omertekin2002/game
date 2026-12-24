@@ -1,0 +1,51 @@
+{
+ "spawn": [
+  -8,
+  128
+ ],
+ "chests": [],
+ "npcSpots": {},
+ "landmarks": [
+  [
+   "duskwick:towerhead",
+   126,
+   -124
+  ],
+  [
+   "duskwick:wickhaven",
+   -8,
+   86
+  ],
+  [
+   "duskwick:embersands",
+   -152,
+   -22
+  ],
+  [
+   "duskwick:coralsteps",
+   136,
+   40
+  ]
+ ],
+ "arenas": {},
+ "props": [
+  1023,
+  2961129583
+ ],
+ "deco": [
+  5061,
+  2910187272
+ ],
+ "interact": [
+  1,
+  1127631365
+ ],
+ "colliders": [
+  1758,
+  2479861180
+ ],
+ "H": 3754925898,
+ "reg": 1016850316,
+ "walk": 659286616,
+ "reach": 177493521
+}

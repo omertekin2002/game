@@ -6,8 +6,9 @@ import { TAU } from '../util.js';
 import { BENCH_FRONT, KIT_SOLID, PIECE_SOLID } from '../world-const.js';
 import { solidShapesOf } from '../world-post.js';
 
-/** may Pip be put down at (x, z) on W: walkable, and clear of an interior's furniture (W.clearAt, S-054) */
-export const standable = (W, x, z) => W.walkable(x, z) && (!W.clearAt || W.clearAt(x, z));
+/** may Pip be put down at (x, z) on W: walkable, and clear of an interior's furniture (W.clearAt, S-054). y: how high his feet were there, in a world with
+ *  decks (S-084b) */
+export const standable = (W, x, z, y = null) => W.walkable(x, z, y) && (!W.clearAt || W.clearAt(x, z));
 
 /** (x, z) when it is standable on W, else the nearest standable point within maxR m (rings every `step` m, each ring
  *  walked clockwise from +Z), else null */

@@ -8,7 +8,7 @@
 // and the boss room as a spiral.
 import { SEED_ORDER, SEEDS, BOSSES, HANDOVER } from '../data.js';
 import { hud as TH } from '../tune.js';
-import { drawIcon, iconImg, iconUrl, sheetReady } from './icons.js';
+import { drawIcon, iconAgain, iconImg, iconReady, iconUrl, sheetReady } from './icons.js';
 import { hudObjective, questMarker } from '../quests.js';
 import { labelChart } from '../cloudbell/chart.js';
 import { gardenGoal } from '../cloudbell/gardens.js';
@@ -91,7 +91,7 @@ export function navMarkers(W, S, out = [], obj = null) {
   if (tree) out.push({ id: 'tree', kind: 'tree', icon: 'icon_tree', x: tree.x, z: tree.z, name: 'Great Tree' });
   // the Starseed altar (C6 W.pedestal) while a seed is carried to it: the tree badge with a gold star pip
   if (W.pedestal && Number.isFinite(W.pedestal.x) && S && S.seeds && SEED_ORDER.some((k) => S.seeds[k] === 1)) out.push({ id: 'altar', kind: 'altar', icon: 'icon_tree', x: W.pedestal.x, z: W.pedestal.z, name: 'Starseed altar' });
-  if (lm) for (const l of lm) if (l !== tl) out.push({ id: 'lm-' + (l.id || l.name), kind: 'landmark', icon: 'icon_' + (l.region || 'village'), x: l.x, z: l.z, name: l.name || '', range: TH.landmarkRange });
+  if (lm) for (const l of lm) if (l !== tl) out.push({ id: 'lm-' + (l.id || l.name), kind: 'landmark', icon: 'icon_' + (l.region || 'village'), x: l.x, z: l.z, name: l.name || '', range: TH.landmarkRange, drawn: l.drawn === true });   // drawn: the land's painted map shows it (S-084b)
   for (const id of SEED_ORDER) {
     const a = W.arenas && W.arenas[id];
     if (a) out.push({ id: 'arena-' + id, kind: 'arena', icon: ARENA_ICON[id], x: a.x, z: a.z, name: BOSSES[id].name, beaten: !!(S && S.bosses[id]) });
@@ -351,6 +351,9 @@ export function placeWaypoint(S, W, x, z, toggle = true) {
   if (Math.abs(x) < W.half && Math.abs(z) < W.half) store.waypoint = { x: +x.toFixed(1), z: +z.toFixed(1) };
   return store.waypoint || null;
 }
+/** S-085: the ui key of world W's painted map (a square W.size m wide, north up: tools/maps lays the painting out on the land itself, so the
+ *  markers stand where they should), when the manifest has one; the card shows the map made from the ground (buildMapCanvas) without it */
+export const landMapKey = (W) => 'map_' + ((W && W.realm) || 'home');
 export class MapCard {
   constructor(card) {
     this.card = card;
@@ -368,6 +371,8 @@ export class MapCard {
     this.select(null);
     iconImg('icon_chest');
     this.fit();
+    const key = landMapKey(ctx.W);
+    if (!iconAgain(key)) iconReady(key).then((im) => { if (im && this.ctx === ctx) this.draw(); });
     sheetReady('icons_hud').then(() => { if (this.ctx === ctx) this.draw(); });   // the benches' marker
   }
   /** the canvas at its size on screen, drawn (again whenever its tab shows it) */
@@ -432,15 +437,16 @@ export class MapCard {
     x.save(); x.translate(w / 2, w / 2);
     if (c.W.dungeon) this.drawDungeon(c, s);
     else this.drawLand(c, s, w);
-    for (const m of c.list) badge(x, m, m.x * s, m.z * s, m.kind === 'landmark' ? 9 : 12, { ring: c.obj && c.obj.id === m.id ? C.gold : m.kind === 'arena' && !m.beaten ? C.coral : null });
+    for (const m of c.list) if (!(m.drawn && this.art)) badge(x, m, m.x * s, m.z * s, m.kind === 'landmark' ? 9 : 12, { ring: c.obj && c.obj.id === m.id ? C.gold : m.kind === 'arena' && !m.beaten ? C.coral : null });
     if (!c.W.dungeon) for (const b of c.benches || []) badge(x, { kind: 'bench', icon: 'icons_hud:marker_bench' }, b.x * s, b.z * s, b === this.sel ? 14 : 11, { ring: b === this.sel ? C.gold : null });
     this.drawPip(c, s);
     x.restore();
   }
-  /** the island (or a realm's land): the painted map, the region names, the opened chests */
+  /** the island (or a realm's land): its painted map or the one made from the ground, the region names, the opened chests */
   drawLand(c, s, w) {
-    const x = this.x;
-    if (c.mapImg) { x.globalAlpha = 0.96; x.drawImage(c.mapImg, -c.W.half * s, -c.W.half * s, c.W.size * s, c.W.size * s); x.globalAlpha = 1; }
+    const x = this.x, art = (this.art = iconImg(landMapKey(c.W)));   // (this.art: tests)
+    if (art) x.drawImage(art, -c.W.half * s, -c.W.half * s, c.W.size * s, c.W.size * s);
+    else if (c.mapImg) { x.globalAlpha = 0.96; x.drawImage(c.mapImg, -c.W.half * s, -c.W.half * s, c.W.size * s, c.W.size * s); x.globalAlpha = 1; }
     if (c.W.realm === 'cloudbell') labelChart(x, w, s, c.S);
     // region names (unvisited: ???), each moved off the marker badges (the village name sat under the tree + shop) and
     // off the names already placed (visited names first; a '???' with no free spot is left out rather than drawn over one)

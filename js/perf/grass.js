@@ -13,41 +13,32 @@ import { swordTest } from '../combat.js';
 import { sfx } from '../core.js';
 import { perf as TP } from '../tune.js';
 import { hash2 } from '../util.js';
+import { texAvg, tintOf } from '../layer-tint.js';
 
 const T = TP.grass;
 const GRASS_CELLS = ['short', 'airy', 'clover', 'seed_heads'], FLOWER_CELLS = ['daisies', 'cosmos', 'forget_me_nots', 'buttercups'];
 // per cell: height range (m); clover is ground cover
 const H = { short: [0.22, 0.32], airy: [0.30, 0.45], clover: [0.16, 0.24], seed_heads: [0.34, 0.45], flower: [0.28, 0.42] };
+/** the two card sets of home. S-085: a palette may name its own (`cards`: { grass, flower }, each { key: an atlas in `billboards`, cells:
+ *  four names of its cells, h: a height range (m) per cell }): what stands where home has short blades, airy ones, low patches and
+ *  seed heads, and its flowers; missing art keeps home's. rim: what a card's colour is
+ *  multiplied by at its cut edge: home's rims are painted paler than the blade and are darkened; a painted ink outline is lightened
+ *  (over 1), or it breaks into dark dots where it is thinner than a pixel */
+const HOME_CARDS = {
+  grass: { key: 'grass_cards', cells: GRASS_CELLS, h: GRASS_CELLS.map((c) => H[c]), rim: 0.72 },
+  flower: { key: 'flower_cards', cells: FLOWER_CELLS, h: FLOWER_CELLS.map(() => H.flower), rim: 0.72 },
+};
+const cardsOf = (P, kind) => { const c = P && P.cards && P.cards[kind]; return c && Assets.billboards[c.key] && Assets.atlas[c.key] && Assets.atlas[c.key].cells ? c : HOME_CARDS[kind]; };
 // hand-tuned tints per splat layer: the fallback when the ground textures cannot be read (see groundTints)
 const TINT0 = { grass: [0.92, 0.96, 0.88], forest: [0.56, 0.68, 0.52], meadow: [1.04, 1.04, 0.84] };
 const lin = (v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
-/** average linear colour of a texture's image (null when it cannot be read): a compressed .ktx2 texture has no image to
- *  draw, its manifest entry's avg (userData.avg, the same mean of lin() over the file's pixels) stands in */
-function texAvg(tex) {
-  if (tex && tex.userData && Array.isArray(tex.userData.avg) && tex.userData.avg.length === 3) return tex.userData.avg.slice();
-  const img = tex && tex.image;
-  if (!img) return null;
-  try {
-    let d;
-    if (img.data && img.width) d = img.data;   // DataTexture (solid fallback)
-    else {
-      const c = document.createElement('canvas'); c.width = c.height = 16;
-      const x = c.getContext('2d', { willReadFrequently: true });
-      x.drawImage(img, 0, 0, 16, 16);
-      d = x.getImageData(0, 0, 16, 16).data;
-    }
-    const a = [0, 0, 0];
-    let n = 0;
-    for (let i = 0; i < d.length; i += 4) { a[0] += lin(d[i]); a[1] += lin(d[i + 1]); a[2] += lin(d[i + 2]); n++; }
-    return n ? a.map((v) => v / n) : null;
-  } catch (e) { return null; }
-}
 /** per splat layer, the tint that turns the cards' average colour into the ground's (the terrain texture of that layer),
- *  so a card is the colour of the ground it grows from (TUNE grass.groundMatch blends it with the hand-tuned tint) */
-function groundTints(cardAvg) {
+ *  so a card is the colour of the ground it grows from (TUNE grass.groundMatch blends it with the hand-tuned tint). P: a
+ *  palette whose layers have a colour of their own (its `tint`, S-083) */
+function groundTints(cardAvg, P = null) {
   const out = {}, k = T.groundMatch ?? 1, mid = T.tintMid ?? 0.85;
   for (const key of ['grass', 'forest', 'meadow']) {
-    const g = cardAvg && texAvg(Assets.textures[key]);
+    const g = cardAvg && (tintOf(P, key) || texAvg(Assets.textures[key]));
     out[key] = TINT0[key].map((v, c) => (g ? v + (Math.min(2.2, Math.max(0.3, g[c] / Math.max(1e-4, cardAvg[c]) / mid)) - v) * k : v));
   }
   return out;
@@ -167,9 +158,9 @@ function cardGeometry(cap) {
 function cardMaterial(tex, rects) {
   const m = new THREE.MeshToonMaterial({ color: 0xffffff, map: tex, vertexColors: true, gradientMap: gradientTex('terrain'), side: THREE.DoubleSide, alphaTest: T.alphaTest });
   const uRects = { value: rects.map((r) => (r ? new THREE.Vector4(r.u0, r.vBot, r.u1, r.vTop) : new THREE.Vector4())) };
-  const uFade = { value: new THREE.Vector2(...T.fade) }, uSwayG = { value: T.sway };
+  const uFade = { value: new THREE.Vector2(...T.fade) }, uSwayG = { value: T.sway }, uRim = { value: HOME_CARDS.grass.rim };
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uTime: U.uTime, uPip: U.uPip, uRects, uFade, uSwayG, uNearFadeF: U.uNearFadeF });
+    Object.assign(sh.uniforms, { uTime: U.uTime, uPip: U.uPip, uRects, uFade, uSwayG, uRim, uNearFadeF: U.uNearFadeF });
     sh.vertexShader = `
       uniform float uTime; uniform vec3 uPip; uniform vec4 uRects[4]; uniform vec2 uFade; uniform float uSwayG;
       attribute vec4 iPos; attribute vec3 iCard; attribute vec3 iTint;
@@ -193,23 +184,24 @@ function cardMaterial(tex, rects) {
       .replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb *= iTint;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\n vViewDepth = -mvPosition.z;');
     // the atlas paints a paler rim around each blade (alpha 0.5–0.8 texels are lighter than the interior): darkened toward
-    // the interior colour so a card's edge never reads as a light fringe
+    // the interior colour so a card's edge never reads as a light fringe (uRim: the look's own share, setCards)
     sh.fragmentShader = `
-      uniform vec2 uNearFadeF; varying float vViewDepth;
+      uniform vec2 uNearFadeF; uniform float uRim; varying float vViewDepth;
       // the 4×4 Bayer matrix {0,8,2,10, 12,4,14,6, 3,11,1,9, 15,7,13,5}[x + 4y] by bit interleave (no local array: an
       // indexed array lands in scratch memory on some GPUs)
       float bayer4g(vec2 p) { ivec2 i = ivec2(mod(p, 4.0)); int a = i.x ^ i.y;
         return float(((a & 1) << 3) | ((i.y & 1) << 2) | (a & 2) | ((i.y >> 1) & 1)) * 0.0625 + 0.03125; }
     ` + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         if (vViewDepth < uNearFadeF.y && smoothstep(uNearFadeF.x, uNearFadeF.y, vViewDepth) <= bayer4g(gl_FragCoord.xy)) discard;`)
-      .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(0.45, 0.95, sampledDiffuseColor.a));');
+      .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= mix(uRim, 1.0, smoothstep(0.45, 0.95, sampledDiffuseColor.a));');
     // the terrain ramp in ALU (the same values as gradientTex('terrain'), no texture fetch per light)
     patchToonRamp(sh, 'terrain');
     // at night the lamps and Pip's light: a card outside a light's range skips it (it adds exactly 0 there)
     patchPointLightSkip(sh);
     patchDaylight(sh);
   };
-  m.customProgramCacheKey = () => 'grassCards2';
+  m.customProgramCacheKey = () => 'grassCards3';
+  m.userData.uRects = uRects; m.userData.uRim = uRim;
   return m;
 }
 
@@ -228,7 +220,7 @@ export class NearGrass {
     this.tint = TINT0;
     if (this.cards) {
       const rects = cellRects(gTex, gAt, GRASS_CELLS);
-      this.tint = groundTints(rects.avg);
+      this.tint = this.homeTint = groundTints(rects.avg);
       this.sets.push(this.makeSet(scene, gTex, rects, Math.ceil(area * 9.5), 'grass'));
       if (fTex && fAt && fAt.cells) this.sets.push(this.makeSet(scene, fTex, cellRects(fTex, fAt, FLOWER_CELLS), Math.ceil(area * 1.4), 'flower'));
     } else {
@@ -250,7 +242,21 @@ export class NearGrass {
     mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = true; mesh.userData.grass = kind;
     mesh.visible = false;
     scene.add(mesh);
-    return { kind, mesh, geo, ib: geo.userData.ib, cap, rects, n: 0 };
+    return { kind, mesh, geo, ib: geo.userData.ib, cap, rects, look: HOME_CARDS[kind], n: 0 };
+  }
+  /** each set draws palette P's cards (cardsOf) from now on: the same mesh and program, another picture and other cells */
+  setCards(P) {
+    const M = this.looks || (this.looks = new Map());   // the rects of each look seen: measuring one reads its picture back
+    for (const s of this.sets) {
+      const c = cardsOf(P, s.kind);
+      if (c === s.look) continue;
+      if (!M.has(s.look)) M.set(s.look, s.rects);
+      if (!M.has(c)) M.set(c, cellRects(Assets.billboards[c.key], Assets.atlas[c.key], c.cells));
+      s.look = c; s.rects = M.get(c);
+      s.mesh.material.map = Assets.billboards[c.key];
+      s.mesh.material.userData.uRim.value = c.rim ?? 1;
+      s.mesh.material.userData.uRects.value.forEach((v, i) => { const r = s.rects[i]; if (r) v.set(r.u0, r.vBot, r.u1, r.vTop); else v.set(0, 0, 0, 0); });
+    }
   }
   setEnabled(on) { this.on = !!on; if (!on) this.hideAll(); else this.dirty = true; }
   hideAll() { for (const s of this.sets) s.mesh.visible = false; if (this.blades) this.blades.mesh.visible = false; }
@@ -259,6 +265,10 @@ export class NearGrass {
    *  cards with them, and the next frame fills the cards from W. The card meshes stay (sized by the radius, not the world) */
   setWorld(W) {
     this.W = W;
+    if (this.homeTint) {
+      this.setCards(W.palette);
+      this.tint = W.palette && W.palette.tint ? groundTints(this.sets[0].rects.avg, W.palette) : this.homeTint;
+    }
     this.tiles.clear(); this.active = []; this.cutTiles.clear(); this.pack = null;
     this.hideAll(); this.center = null; this.dirty = true;
   }
@@ -293,7 +303,7 @@ export class NearGrass {
     if (t) { t.used = this.game.time; return t; }
     const W = this.W, S = T.tile, x0 = ti * S, z0 = tj * S, maxD = 9.5;
     const nCand = Math.ceil(S * S * maxD), g = [], f = [], o = { g: 0, f: 0, m: 0, y: 0 };
-    const near = [];
+    const near = [], hG = (this.sets[0] ? this.sets[0].look : HOME_CARDS.grass).h, hF = (this.sets[1] ? this.sets[1].look : HOME_CARDS.flower).h;
     for (let i = 0; i < nCand; i++) {
       const r1 = hash2(ti * 977 + i, tj * 613 - i, 11), r2 = hash2(ti * 131 - i, tj * 257 + i * 3, 12), r3 = hash2(i * 7 + ti, i * 13 + tj, 13);
       const x = x0 + r1 * S, z = z0 + r2 * S;
@@ -314,13 +324,13 @@ export class NearGrass {
       if (inside) continue;
       const r4 = hash2(i * 31 + ti, tj * 17 - i, 14), r5 = hash2(i * 3 - ti, tj + i * 29, 15);
       let cell, hr;
-      if (isFlower) { cell = Math.floor(r4 * 4) % 4; hr = H.flower; }
+      if (isFlower) { cell = Math.floor(r4 * 4) % 4; hr = hF[cell]; }
       else {
         // seed heads in the meadow, airy blades in the woods, clover patches in village grass
         const wS = 1, wA = 0.8 + o.f * 1.6, wC = 0.25 + o.g * 0.9 * (hash2(Math.floor(x / 3), Math.floor(z / 3), 16) > 0.55 ? 1 : 0.2), wH = 0.15 + o.m * 1.4;
         const sum = wS + wA + wC + wH, q = r4 * sum;
         cell = q < wS ? 0 : q < wS + wA ? 1 : q < wS + wA + wC ? 2 : 3;
-        hr = H[GRASS_CELLS[cell]];
+        hr = hG[cell];
       }
       const h = hr[0] + (hr[1] - hr[0]) * r5;
       const TG = this.tint.grass, TF = this.tint.forest, TM = this.tint.meadow, tk = 0.92 + 0.16 * hash2(i, ti + tj, 17);

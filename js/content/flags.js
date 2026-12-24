@@ -22,6 +22,7 @@ export const FLAGS = [
   story('rolloCalm', 'handover-rollo, S-061a', 'Sir Rollo calmed (ch7)'),
   story('jettyOpen', 'ch7 end', 'Nell\'s Jetty prop and the Sail prompt'),
   story('ch7', 'ch7 quest done', 'the Interlude is over; Duskwick is on the chart'),
+  story('towerKnocked', 'ch8, S-090', 'Pip knocked on the Lamplighters\' Tower\'s locked door'),
   story('thiefSeen', 'ch8, S-090', 'the Lamp Thief glimpse played'),
   story('ch8', 'ch8 quest done', 'the three isles are on the chart'),
   ...['pinewhistle', 'archwater', 'threemills'].map((l) => story('beacon:' + l, 'ch9-11 kindle', 'that isle\'s beacon relit; the value is its order 1-3')),

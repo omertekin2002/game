@@ -28,6 +28,7 @@ import { EV } from '../events.js';
 import { Assets } from '../assets.js';
 import { attachPost } from '../world-post.js';
 import { buildWorldView } from '../world-view.js';
+import { installLandModels } from '../props.js';
 import { REALMS, generateRealm } from './index.js';
 import { walkableNear, standable, bootRealm, savedRealm } from './place.js';
 import { portalState, portalDest, WALK_HOLD, SEEN_R } from '../portals.js';
@@ -116,6 +117,7 @@ export class RealmManager {
     }
     const g = this.game;
     this.busy = true;
+    if (g.ui.cardArt) g.ui.cardArt(id);   // (its loading card's painting: under way before the rest of its files ask for the line)
     g.player.frozen = true;          // 1: input lock (the fade also stops gameplay input: game.playing)
     g.player.vel.set(0, 0);
     return new Promise((resolve) => {
@@ -163,6 +165,7 @@ export class RealmManager {
     // the service worker caches it for offline play (not awaited: the assets load from the network or the cache anyway)
     if (id !== 'home') requestBundle(bundleOf(id));
     try { await Assets.loadRealm(bundleOf(id)); } catch (e) { if (G.debugOn) console.warn('[Starseed] realm assets ' + id, e); }   // missing keys fall back
+    installLandModels(Assets.gltf, id);   // S-084a: the painted models of the land's own props, before its scene is built
     const r = this.swap(id, spawnId, o);   // 3, 4, 6, 7, 8
     this.saveHold = false;
     g.ui.hideRealmCard();
@@ -196,7 +199,7 @@ export class RealmManager {
     for (const p of W.portals || []) if (p.to && p.to.realm !== this.id && portalState(p, g.S, ctx) === 'open') g.ui.cardArt(p.to.realm);
   }
 
-  /** the synchronous middle (steps 3, 4, 6, 7, 8) → this.last. o: { save (default true), at: { x, z, facing, pitch }
+  /** the synchronous middle (steps 3, 4, 6, 7, 8) → this.last. o: { save (default true), at: { x, z, facing, pitch, y }
    *  (Continue: Pip's saved spot, used when standable), actors (default true: the realm's bosses, home's seeds), from:
    *  { realm, spawn } (the door Pip came in by, usePortal) } */
   swap(id, spawnId, o = {}) {
@@ -252,15 +255,15 @@ export class RealmManager {
     this.warm(back ? null : built);
     const warmMs = now() - tWarm;
     const buildMs = now() - tBuild;
-    // 8: Pip at the spawn, on walkable ground, facing the spawn's way (Continue: his saved spot when it still is)
+    // 8: Pip at the spawn, on walkable ground, facing the spawn's way (Continue: his saved spot when it still is, on the floor he was on)
     const hasSpawn = !!(W.spawns && Object.hasOwn(W.spawns, spawnId));
     const sp = hasSpawn ? W.spawns[spawnId] : W.spawn;
     this.lastSpawn = hasSpawn ? spawnId : R.arrive;
-    const at = o.at && standable(W, o.at.x, o.at.z) && !(W.inArena && W.inArena(o.at.x, o.at.z, 1)) ? o.at : null;
+    const at = o.at && standable(W, o.at.x, o.at.z, o.at.y ?? null) && !(W.inArena && W.inArena(o.at.x, o.at.z, 1)) ? o.at : null;
     const p = at || walkableNear(W, sp.x, sp.z, 6) || sp;
     const facing = at && at.facing != null ? at.facing : sp.facing ?? Math.PI;
     const pitch = at && at.pitch != null ? Math.max(-0.6, Math.min(0.6, at.pitch)) : sp.pitch ?? g.defaultPitch();
-    g.player.place(p.x, p.z, facing);
+    g.player.place(p.x, p.z, facing, at ? at.y : null);
     g.view.setLook(facing, pitch);
     g.view.setLookLimit(null);
     g.view.snap();

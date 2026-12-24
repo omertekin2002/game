@@ -861,7 +861,9 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #realmcard { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #fff6e2, #f4dcb0); pointer-events: none;
   opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0s linear 0.2s; }
 #realmcard.show { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 0.2s; }
-#loading .lbg, #realmcard .lbg { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity 0.6s; }
+#loading .lbg, #realmcard .lbg, #realmcard .lback { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity 0.6s; }
+#realmcard .lback { opacity: 1; transition: none; }
+#realmcard:not(.art) .lbg { transition: none; }
 #loading.art .lbg, #realmcard.art .lbg { opacity: 1; }
 #loading .lveil, #realmcard .lveil { position: absolute; inset: 0; background: radial-gradient(ellipse 46% 40% at 50% 50%, rgba(255,246,226,0.55), rgba(255,246,226,0) 100%); }
 #loading .lstack, #realmcard .lstack { position: relative; text-align: center; padding: 18px 30px; max-width: calc(100vw - 32px); }

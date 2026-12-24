@@ -226,10 +226,10 @@ stay within their size limits, atlas JSON cells fit their images, realm tags mat
 a fallback in `js/realms/fallbacks.js`.
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
-(`.github/workflows/ci.yml`) runs 21 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
-only): `unit`, three `e2e` jobs (`smoke`, `opening`, `skyride`), `pwa`, `playthrough`, and 15 `inpage` jobs (`core-wp1-wp3`,
+(`.github/workflows/ci.yml`) runs 24 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
+only): `unit`, three `e2e` jobs (`smoke`, `opening`, `skyride`), `pwa`, `playthrough`, and 18 `inpage` jobs (`core-wp1-wp3`,
 `wp4-wp7`, `wp8-wp9-act1`, `bosses`, `story-species-journal` plus `journal-layout` once more at `390x844` with
-`?noassets=all`, `realm` in three shards, `tools`, `dungeons` in four, `act-home`, and `travel` with `travel-layout` at two sizes); heavy suites stay out of CI. Shards are balanced
+`?noassets=all`, `realm` in three shards, `tools`, `dungeons` in four, `act-home`, `duskwick` in three, and `travel` with `travel-layout` at two sizes); heavy suites stay out of CI. Shards are balanced
 by the tests' measured times (`tests/inpage-times.json`; `node tests/inpage-times.mjs <CI log>` rewrites it). Software WebGL's time is
 mostly pixels, so all but `e2e` and the `wp` jobs set `TEST_DPR=0.5`, which draws the 3D canvas (and the map card) at half its resolution.
 The push of a PR's merge commit to `main` runs only `unit`
@@ -307,7 +307,7 @@ await G.debug.test.list()           // suite names, test counts, which are heavy
 ```
 
 `'all'` runs `smoke`, `look`, `feel-basic`, `save-migrate`, `wp1` … `wp9`, `act1`, `story`, `journal`, `realm`, `species`, `bosses`,
-`tools`, `dungeons`, `act-home` and `travel`. Heavy /
+`tools`, `dungeons`, `act-home`, `duskwick` and `travel`. Heavy /
 opt-in suites run only by name: `journal-layout`, `travel-layout`, `wp1-heavy`, `wp2-heavy`, `wp3-heavy`, `wp4-matrix`, `wp5-heavy`,
 `wp6-heavy`, `wp7-hitch` (first thing in a fresh page), `wp7-sweep`, `wp8-perf`, `wp9-heavy`, `bosses-perf`, `bosses-heavy` (Sir Rollo's balance: 50 fights by bots); the GPU
 ones are meant for a 1920×1080 window. The tests restore your save and settings when they finish. A few timing checks

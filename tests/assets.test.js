@@ -6,7 +6,9 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import sharp from 'sharp';
 import { FALLBACKS, fallbackKind, CELL_GLYPH } from '../js/realms/fallbacks.js';
+import { PALETTES, generateRealm } from '../js/realms/index.js';
 
 const ROOT = join(import.meta.dir, '..');
 /** the KTX2 file identifier («KTX 20»\r\n\x1A\n) */
@@ -191,6 +193,117 @@ describe('S-062 Under the Roots and Sir Rollo (art-audio.md #under-roots)', () =
     for (const k of ['wall_rootwood_hd', 'wall_glowroot_hd', 'decal_glowbud_door', 'portrait_rollo', 'docs/art/ref/boss_rollo.webp', 'card_boss_rollo', 'load_under_roots', 'fx_drip']) {
       const row = log.find((l) => l.split(' | ')[0].includes('</a>`' + k + '`'));
       expect([k, !!row, /S-062/.test(row) && / \| Preamble<br><br>.{200,} \| .*webp/.test(row)]).toEqual([k, true, true]);
+    }
+  });
+});
+
+// ------------------------------------------------------------------ S-085: Duskwick's paintings (art-audio.md #duskwick)
+describe('S-085 Duskwick', () => {
+  const M = manifest(), GROUND = ['palmgrass', 'jungle', 'blossom', 'goldsand', 'coral', 'redearth', 'basalt', 'cliff'];
+  const px = async (file) => { const { data, info } = await sharp(join(ROOT, file)).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return { data, w: info.width, h: info.height, at: (x, y) => [...data.subarray((y * info.width + x) * 4, (y * info.width + x) * 4 + 4)] }; };
+  test('every key is there, in its section, tagged with the land, at its size', () => {
+    const want = {
+      ...Object.fromEntries(GROUND.map((k) => [`textures.duskwick_${k}_hd`, [[1024, 1024], [512, 512]]])),
+      'billboards.duskwick_card_palmfrond': [[1024, 512]], 'billboards.duskwick_card_lagoonglow': [[512, 512]], 'billboards.duskwick_card_moth': [[1024, 256]],
+      'billboards.duskwick_card_steam': [[512, 512]], 'billboards.duskwick_card_lantern_string': [[1024, 256]], 'billboards.duskwick_fan_card': [[1024, 1024]],
+      'ui.load_duskwick': [[1600, 900], [960, 540]], 'ui.map_duskwick': [[1024, 1024]],
+    };
+    for (const [id, dims] of Object.entries(want)) {
+      const [sec, k] = id.split('.'), e = M[sec][k];
+      expect([id, e && e.realm, e && [e.src, e.lo].filter(Boolean).map((f) => imageSize(join(ROOT, f)))]).toEqual([id, 'duskwick', dims]);
+    }
+    expect(PALETTES.duskwick.layers.concat(PALETTES.duskwick.cliff)).toEqual(GROUND.map((k) => 'duskwick_' + k));
+    expect([M.billboards.duskwick_card_moth.frames, M.billboards.duskwick_card_moth.fps]).toEqual([4, 8]);
+    expect(statSync(join(ROOT, M.ui.load_duskwick.lo)).size).toBeLessThanOrEqual(70 * 1024);
+    const A = JSON.parse(readFileSync(join(ROOT, M.billboards.duskwick_card_palmfrond.atlas), 'utf8'));
+    expect([Object.keys(A.cells), A.size]).toEqual([['sprout', 'frond', 'beachgrass', 'coralflower'], [1024, 512]]);
+  });
+  test('this step\'s share of the bundle is at most 2,100 KB, and nothing of it is core', () => {
+    const dir = 'assets/realms/duskwick', mine = readdirSync(join(ROOT, dir)).filter((f) => /^(?:duskwick_|load_|map_)/.test(f)), bytes = mine.reduce((s, f) => s + statSync(join(ROOT, dir, f)).size, 0);
+    console.log('[assets] S-085 bundle', (bytes / 1000).toFixed(0), 'KB in', mine.length, 'files');
+    expect(mine.length).toBe(26);
+    expect(bytes).toBeLessThanOrEqual(2100 * 1000);
+  });
+  test('the palette\'s tint is the mean colour of each tile: the near grass, the minimap and the ground without its paintings follow it', async () => {
+    const lin = (v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }, srgb = (c) => 255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+    const slots = ['grass', 'forest', 'meadow', 'sand', 'snow', 'dirt', 'rock', 'cliff'];
+    for (const [i, k] of GROUND.entries()) for (const f of ['src', 'lo']) {
+      const T = await px(M.textures[`duskwick_${k}_hd`][f]), s = [0, 0, 0], n = T.w * T.h;
+      for (let q = 0; q < T.data.length; q += 4) for (let c = 0; c < 3; c++) s[c] += lin(T.data[q + c]) / n;
+      const h = parseInt(PALETTES.duskwick.tint[slots[i]].slice(1), 16), off = s.map((v, c) => Math.abs(srgb(v) - ((h >> (16 - 8 * c)) & 255)));
+      expect([k, f, Math.max(...off) < 3]).toEqual([k, f, true]);
+    }
+  });
+  test('every ground tile goes on over its edges, and none has a broad blotch that would show again every 7 m', async () => {
+    for (const k of GROUND) for (const f of ['src', 'lo']) {
+      const e = M.textures[`duskwick_${k}_hd`], T = await px(e[f]), n = T.w, L = new Float32Array(n * n);
+      for (let i = 0; i < n * n; i++) L[i] = 0.3 * T.data[i * 4] + 0.59 * T.data[i * 4 + 1] + 0.11 * T.data[i * 4 + 2];
+      const step = (a, b, down) => { let s = 0; for (let i = 0; i < n; i++) s += Math.abs(down ? L[a * n + i] - L[b * n + i] : L[i * n + a] - L[i * n + b]); return s / n; };
+      for (const down of [true, false]) {
+        // the step from its last row to its first, against the usual step between two of webp's 16 px blocks
+        const inner = []; for (let q = 15; q + 1 < n; q += 16) inner.push(step(q, q + 1, down));
+        inner.sort((a, b) => a - b);
+        expect([k, f, down, step(n - 1, 0, down) < inner[inner.length >> 1] * 1.8 + 1.5]).toEqual([k, f, down, true]);
+      }
+      // sixteen squares of it are nearly as light as each other
+      const box = Array(16).fill(0); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) box[Math.floor((y * 4) / n) * 4 + Math.floor((x * 4) / n)] += L[y * n + x] / (n * n / 16);
+      const mean = box.reduce((a, b) => a + b) / 16;
+      expect([k, f, Math.max(...box.map((v) => Math.abs(v - mean))) < 4]).toEqual([k, f, true]);
+    }
+  });
+  test('the cards are cut clean: clear corners, no white left round the paint', async () => {
+    for (const k of ['card_palmfrond', 'card_moth', 'card_lantern_string', 'fan_card', 'card_steam', 'card_lagoonglow']) {
+      const T = await px(M.billboards['duskwick_' + k].src);
+      for (const [x, y] of [[0, 0], [T.w - 1, 0], [0, T.h - 1], [T.w - 1, T.h - 1]]) expect([k, T.at(x, y)[3]]).toEqual([k, 0]);
+      let solid = 0, white = 0;
+      for (let i = 0; i < T.data.length; i += 4) { const a = T.data[i + 3]; if (a > 128) solid++; if (a > 20 && T.data[i] > 247 && T.data[i + 1] > 247 && T.data[i + 2] > 247) white++; }
+      expect([k, solid > T.w * T.h * 0.004]).toEqual([k, true]);
+      if (!/steam|glow/.test(k)) expect([k, white / solid < 0.01]).toEqual([k, true]);
+    }
+    // seen small, an edge keeps its paint's colour: what the first three mip levels average into it from the clear pixels round it is paint
+    // too, not black (which inked a dotted black edge round every plant). Each edge texel's colour against the mean of the paint alone in it
+    for (const k of ['card_palmfrond', 'card_moth', 'card_lantern_string', 'fan_card', 'card_steam', 'card_lagoonglow']) {
+      const T = await px(M.billboards['duskwick_' + k].src), light = (q, i) => 0.3 * q[i] + 0.59 * q[i + 1] + 0.11 * q[i + 2];
+      const half = (q, w, h) => { const o = new Float64Array(w * h); for (let y = 0; y < h / 2; y++) for (let x = 0; x < w / 2; x++) for (let c = 0; c < 4; c++) { const i = (2 * y * w + 2 * x) * 4 + c; o[((y * w) / 2 + x) * 4 + c] = (q[i] + q[i + 4] + q[i + w * 4] + q[i + w * 4 + 4]) / 4; } return o; };
+      let gpu = Float64Array.from(T.data), paint = gpu.map((v, i) => (i % 4 === 3 ? v : (v * gpu[i | 3]) / 255));
+      for (let l = 1, w = T.w, h = T.h; l <= 3; l++, w /= 2, h /= 2) {
+        gpu = half(gpu, w, h); paint = half(paint, w, h);
+        let got = 0, want = 0;
+        for (let i = 0; i < gpu.length; i += 4) if (gpu[i + 3] > 40 && gpu[i + 3] < 215) { got += light(gpu, i); want += (light(paint, i) * 255) / gpu[i + 3]; }
+        expect([k, l, want > 0 && got / want > 0.94]).toEqual([k, l, true]);
+      }
+    }
+    // the moth's body keeps still while its wings beat: the middle of its darkest dots, its eyes, in each frame
+    const T = await px(M.billboards.duskwick_card_moth.src), eyes = [0, 1, 2, 3].map((f) => {
+      let sx = 0, n = 0;
+      for (let y = 40; y < 200; y++) for (let x = 100; x < 156; x++) { const c = T.at(f * 256 + x, y); if (c[3] > 200 && c[0] + c[1] + c[2] < 260) { sx += x; n++; } }
+      return sx / n;
+    });
+    for (const x of eyes) expect(Math.abs(x - 128)).toBeLessThan(5);
+  });
+  test('the painted map lies on the land: water where there is water, planks where there are decks, sand and paths where they run', async () => {
+    const W = generateRealm('duskwick'), T = await px(M.ui.map_duskwick.src), k = T.w / W.size;
+    const at = (x, z) => { let s = [0, 0, 0]; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) T.at(Math.round((x + W.half) * k) + i, Math.round((z + W.half) * k) + j).slice(0, 3).forEach((v, c) => { s[c] += v / 9; }); return s; };
+    const teal = ([r, , b]) => b > r + 15, paper = ([r, g, b]) => r > 225 && g > 185 && b > 120 && b < 185, plank = ([r, g, b]) => r > g + 35 && g > b + 30 && r < 215;
+    for (const [x, z] of [[-30, 70], [20, 120], [-8, 148], [40, 95], [-60, 95], [-8, 160]]) expect([x, z, teal(at(x, z))]).toEqual([x, z, true]);
+    for (const [x, z] of [[-210, -200], [0, -200], [205, 60], [-200, 40], [100, 190]]) expect([x, z, paper(at(x, z))]).toEqual([x, z, true]);
+    for (const [x, z] of [[-8, 88], [-8, 45], [-50, 90.9], [30, 89.2], [-8, 125]]) expect([x, z, plank(at(x, z))]).toEqual([x, z, true]);
+    // coming in from the sea, the coast's ink line is where the ground rises out of the water
+    const off = [];
+    for (let a = 0; a < 360; a += 4) {
+      if ((a > 165 && a < 205) || (a > 20 && a < 65)) continue;   // (the lagoon's mouth; the headland's cliffs, stacks and the Vault Stair)
+      const s = Math.sin((a * Math.PI) / 180), c = -Math.cos((a * Math.PI) / 180), first = (f) => { for (let r = W.shoreAt(a) + 14; r > 100; r -= 0.25) if (f(s * r, c * r)) return r; return 0; };
+      off.push(Math.abs(first((x, z) => at(x, z).reduce((p, q) => p + q) < 520) - first((x, z) => W.hAt(x, z) > 0.02)));
+    }
+    expect(off.length).toBeGreaterThan(60);
+    off.sort((p, q) => p - q);
+    expect([off[off.length >> 1] < 1.5, off[Math.floor(off.length * 0.95)] < 3]).toEqual([true, true]);
+    // the paths show pale: lighter than the ground 7 m to either side, nearly everywhere
+    const L = (q) => q[0] + q[1] + q[2];
+    for (const id of ['P1', 'P2']) {
+      const P = W.paths[id].slice(12, -14); let ok = 0;
+      for (let i = 1; i < P.length; i++) { const dx = P[i].x - P[i - 1].x, dz = P[i].z - P[i - 1].z, l = Math.hypot(dx, dz) || 1, m = L(at(P[i].x, P[i].z)); if (m > L(at(P[i].x - (dz / l) * 7, P[i].z + (dx / l) * 7)) && m > L(at(P[i].x + (dz / l) * 7, P[i].z - (dx / l) * 7))) ok++; }
+      expect([id, ok / P.length > 0.85]).toEqual([id, true]);
     }
   });
 });

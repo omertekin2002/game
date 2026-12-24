@@ -15,11 +15,11 @@ import { settings } from './settings.js';
 import { Assets } from './assets.js';
 import { hud as TH } from './tune.js';
 import { fmtKeys, keyParts, deviceKind, esc } from './hud/keys.js';
-import { iconHtml, iconUrl, preloadIcons, splitKey, CELL_GLYPH } from './hud/icons.js';
+import { iconAgain, iconHtml, iconUrl, preloadIcons, splitKey, CELL_GLYPH } from './hud/icons.js';
 import { Feedback, sty } from './hud/feedback.js';
 import { uiSfx } from './hud/sound.js';
 import { Feed, Notices, Coach, KeyHints, hudMem } from './hud/notify.js';
-import { Compass, Minimap, MapCard, STAIRS, navMarkers, objective, placeWaypoint, markerStore } from './hud/nav.js';
+import { Compass, Minimap, MapCard, STAIRS, landMapKey, navMarkers, objective, placeWaypoint, markerStore } from './hud/nav.js';
 import { MAP_DOOR, MAP_ROOM } from './dungeon-puzzle.js';
 import { MenuList, SettingsCard, ControlsCard, Nav } from './hud/menus.js';
 import { trackerHtml } from './hud/tracker.js';
@@ -171,8 +171,9 @@ export class UI {
       <div class="ex"></div></div>`);
     this.fadeEl = el('div', '', null, R); this.fadeEl.id = 'fade';
     // the realm loading card (S-021: showRealmCard), over the fade: the boot card's backdrop and title font
-    this.realmCardEl = el('div', '', `<div class="lbg"></div><div class="lveil"></div><div class="lstack"><div class="lt"></div></div>`, R);
+    this.realmCardEl = el('div', '', `<div class="lback"></div><div class="lbg"></div><div class="lveil"></div><div class="lstack"><div class="lt"></div></div>`, R);
     this.realmCardEl.id = 'realmcard';
+    this.cards = new Map(); this.cardIn = new Set();   // cardArt: file → its promise; the files that are here
     // title + loading
     this.titleEl = el('div', 'gone away', `<div class="bgw"><div class="bg"></div></div><div class="shade"></div>
       <div class="logo"><div class="l1">Starseed <span class="s">Isle</span></div><div class="l2">a cozy little adventure</div></div>
@@ -238,6 +239,7 @@ export class UI {
     if (vu) { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { this.vignette.style.setProperty('--vig', `url("${vu}")`); this.vignette.classList.add('art'); }; im.src = vu; }
     const pu = Assets.url('ui', 'ui_paper');
     if (pu) { const im = new Image(); im.onload = () => { $('.card', this.mapEl).style.backgroundImage = `url("${pu}")`; }; im.src = pu; }
+    this.cardArt(null);   // what stands in for a land's loading card
   }
   overlay(id, html) {
     const o = el('div', 'overlay hidden', html, this.root);
@@ -347,11 +349,16 @@ export class UI {
   }
   hideLoading() { this.loadingEl.classList.add('gone'); clearInterval(this.tipT); setTimeout(() => this.loadingEl.remove(), 600); this.loadUiArt(); }
   /** the realm swap's loading card (S-021, realms/manager.js): the realm's name in the title font, on its painted card
-   *  (ui `load_<id>`, S-081) when the manifest has one, else on the boot's loading backdrop, else on the plain card */
+   *  (ui `load_<id>`, S-081) when the manifest has one, else on the boot's loading backdrop, else on the plain card. While its own
+   *  painting is on its way (a first visit, before the bundle is cached) or when it does not come, the boot's backdrop stands behind:
+   *  the painting fades in over it once it is whole */
   showRealmCard(name, id = null) {
-    const C = this.realmCardEl, u = this.cardUrl(id) || this.cardUrl(null);
-    $('.lbg', C).style.backgroundImage = u ? `url("${u}")` : '';
-    C.classList.toggle('art', !!u);
+    const C = this.realmCardEl, own = this.cardUrl(id), back = this.cardUrl(null), late = !!own && !this.cardIn.has(own);
+    const put = (s, u) => { $(s, C).style.backgroundImage = u ? `url("${u}")` : ''; };
+    put('.lbg', own || back); put('.lback', late ? back : null);
+    C.classList.toggle('art', !!(own || back) && !late);
+    this.cardShown = own;
+    if (late) this.cardArt(id).then((im) => { if (im && this.cardShown === own) C.classList.add('art'); });
     $('.lt', C).textContent = name;
     C.classList.add('show');
   }
@@ -362,12 +369,13 @@ export class UI {
     let coarse = false; try { coarse = matchMedia('(pointer: coarse)').matches; } catch (err) { /* ignore */ }
     return e ? (coarse && e.lo ? e.lo : e.src) : null;
   }
-  /** S-062: realm id's own loading card fetched and decoded, kept for the next swap (js/realms/manager.js asks as soon as Pip can go
-   *  there: the swap blocks the page long before a file of its size would arrive) → a promise, done at once when there is none */
+  /** realm id's own loading card (null: the shared one) fetched ahead of the rest of its land and decoded, kept for the next swap (S-062:
+   *  js/realms/manager.js asks as soon as Pip can go there, for the swap blocks the page long before a file of its size would arrive) → a
+   *  promise of its image, or of null (none, or it did not come: the next ask tries again) */
   cardArt(id) {
-    const u = this.cardUrl(id), M = this.cards || (this.cards = new Map());
+    const u = this.cardUrl(id), M = this.cards;
     if (!u) return Promise.resolve(null);
-    if (!M.has(u)) { const im = new Image(); im.src = u; M.set(u, im.decode().then(() => im, () => { M.delete(u); return null; })); }
+    if (!M.has(u)) { const im = new Image(); if (id) im.fetchPriority = 'high'; im.src = u; M.set(u, im.decode().then(() => { this.cardIn.add(u); return im; }, () => { M.delete(u); return null; })); }
     return M.get(u);
   }
   /** the title background: title_fp_v2, else title_fp, else title, else the drawn sky (each probed, a 404 falls through) */
@@ -657,6 +665,7 @@ export class UI {
   setMap(mapCanvas, W) {
     if (this.mapCard) this.mapCard.ctx = null; // release the previous realm and its canvas
     this.W = W;
+    if (W.realm && W.realm !== 'home') iconAgain(landMapKey(W));   // S-085: a land's painted map, on its way before the card is first opened
     this.root.classList.toggle('in-house', !!W.dungeon);   // (the minimap: dark round the rooms, no sea)
     this.mapMake = typeof mapCanvas === 'function' ? mapCanvas : null;
     this.mapImg = this.mapMake ? null : mapCanvas;

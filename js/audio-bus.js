@@ -31,7 +31,7 @@ const OWN_WINDUP = new Set(['slime', 'mushroom', 'bat', 'bee', 'crab', 'snowpuff
 // every old direct-call name an event may claim (they wait for the end of the task before playing)
 const CLAIMABLE = ['step', 'splash', 'jump', 'land', 'landHeavy', 'swing', 'hit', 'bossHit', 'bubble', 'snow', 'pop', 'bush', 'pot', 'enemyDie', 'hurt', 'dash', 'coin', 'heart', 'seed', 'fanfare', 'potion', 'chest', 'death'];
 
-const S = { rings: [], game: null, regionId: null, nightT: 0, offs: [], heart: 0, bound: false, last: [] };
+const S = { rings: [], game: null, regionId: null, dim: false, nightT: 0, offs: [], heart: 0, bound: false, last: [] };
 // the low-health beat is the HUD's (lead ruling: one period for sound and HUD): ui.js pulses the hearts and the vignette on
 // a TUNE.hud.beat wall clock at hp ≤ 2 (crit at hp ≤ 1) and puts its beat 0.15 of a period in, just before the pulse peaks
 const HB_LEAD = 0.15;
@@ -96,7 +96,7 @@ export function bindAudio(game) {
   });
   on(EV.BOSS_INTRO, () => go('bossIntro', 'bossIntro'));
   on(EV.FIGHT_END, () => stopRings());
-  on(EV.REGION, (p) => { S.regionId = bedOf(game, p.id); call('ambience', S.regionId, { night: night() }); });
+  on(EV.REGION, (p) => { S.regionId = bedOf(game, p.id); S.dim = game.landDim; call('ambience', S.regionId, { night: night(), dim: S.dim }); });
   on(EV.MODAL, (p) => call('duck', p.modal === 'dlg' ? 0.45 : p.modal === 'shop' ? 0.7 : 1));
   // the title silences everything; the cached heartbeat level goes with it, so a Continue at low hp starts it again
   on(EV.TITLE, () => { call('ambience', null); call('heartbeat', 0); S.heart = 0; call('duck', 1); stopRings(); S.regionId = null; });
@@ -106,11 +106,11 @@ export function bindAudio(game) {
   vols();
   for (const k of ['musicVol', 'sfxVol', 'ambVol']) S.offs.push(settings.on(k, vols));
 }
-/** the bed region `id` plays: the one its row names (`ambient`: a room's, S-054, S-059), else its own id's (home's regions, whose
- *  `ambient` is what drifts in the air) */
+/** the bed region `id` plays: the one its row names (`ambient`: a room's, S-054, S-059), else the one its land's palette names for it
+ *  (`ambience`, S-085), else its own id's (home's regions; both name what drifts in the air there, which is no bed) */
 function bedOf(game, id) {
-  const R = (game.regions || []).find((r) => r.id === id), A = G.audio;
-  return R && R.ambient && A && Array.isArray(A.beds) && A.beds.includes(R.ambient) ? R.ambient : id;
+  const R = (game.regions || []).find((r) => r.id === id), P = game.world && game.world.palette, A = G.audio, beds = A && Array.isArray(A.beds) ? A.beds : [];
+  return [R && R.ambient, P && P.ambience && P.ambience[id]].find((b) => b && beds.includes(b)) || id;
 }
 function stopRings() { for (const q of S.rings) q.em.stop(); S.rings = []; }
 function night() { const s = G.sky; return s && Number.isFinite(s.night) ? s.night : 0; }
@@ -123,7 +123,13 @@ export function stepAudio(game, dt) {
   if (st && game.state === 'play' && st.hp > 0 && game.player.state !== 'dizzy') k = st.hp <= 1 ? 1 : st.hp <= 2 ? TA.audio.heartSoft : 0;
   if (k !== S.heart) { S.heart = k; call('heartbeat', k, { period: TH.beat, lead: HB_LEAD }); }
   S.nightT -= dt;
-  if (S.nightT <= 0) { S.nightT = 2; if (S.regionId) call('ambience', S.regionId, { night: night() }); }
+  if (S.nightT <= 0) {
+    S.nightT = 2;
+    // S-085: a land lit while Pip is in it (its beacon kindled) gets its missing voices back here, within 2 s
+    const dim = game.landDim;
+    if (S.regionId && dim !== S.dim) { S.dim = dim; game.updateMusic(); }
+    if (S.regionId) call('ambience', S.regionId, { night: night(), dim });
+  }
 }
 /** every render frame (module afterCamera): the ear at Pip's eye with the look yaw; rumbles ride their rings */
 export function frameAudio(game) {

@@ -614,6 +614,33 @@ soft gold light. Roots hang from the ceilings of four rooms and sway a little, i
 drop falls now and then and leaves a small gold ring. A bud door is a round root door with a closed flower on it, in two halves that
 swing aside.
 
+**Duskwick** (S-083: the ground of the first land beyond home; built, not yet open to players). A palm isle round a lagoon that opens to
+the south. Pip lands on the jetty of **Wickhaven** ("Stilts, moths and lamplight"), a town of planks and rope rails over the water: a
+wide square, boardwalks to three shores, eight house decks, a Long House and a pier. Three paths lead out. North, over Candle Knoll
+and a saddle, to **Tower Head** ("The last light"), a headland with cliffs into the sea; a lattice gate shuts the stair down its
+north face. East to the **Coral Steps** ("Mind the coral"), four terraces that fall in cliffs to a reef dotted with tide pools; three ramps
+cut through the cliffs, and at their ends and toward the lagoon the terraces run out in a slope one can walk. West to the **Ember Sands** ("Black sand, warm toes"): black dunes, six hot pools on small terraces, three basalt
+stacks and a dark tube of rock. A fainter path, the old night round, follows the north coast. All round the lagoon the water is
+shallow enough to wade, in under the boardwalks and out again; under the town itself, and before the jetty's end, it is too deep. Bare rock
+sounds like stone underfoot, and the hot pools splash. Its ground is painted (S-085): palm grass with fallen fronds, a shady floor of ferns and coconut husks, turf with
+coral and gold blossoms, black sand with gold in its ripples, pale coral rubble, red earth, purple-brown rock with gold lichen, and
+cliffs banded in gold with hanging vines; palm sprouts, beach grass and coral flowers grow on it. Steam rises from the hot pools and the
+Chimneys. At night cream moths flutter over the planks and rings of teal light drift on the lagoon. A light tune in B flat plays, and
+something is missing from it: until the Tower's lamp burns again (chapter 12) it has no marimba, and fewer moths rustle in the town. The
+map card shows a painted map that lies true to the land. Palms with teal leaves stand all over the isle (S-084a), thickest round the lagoon, with bushes in coral
+blossom and black boulders between them. The terraces and the reef grow coral in three pinks, in knobbly bushes and small fans. Bleached logs and shells lie on the
+beaches, a ring of black stones with a way in goes round each hot pool, fourteen palms make the Coco Grove, and three neat piles of coconuts show that somebody counts
+them. Along the lip of the top terrace runs a row of empty brass lamp hooks. The jetty and the pier stand on roped pilings, and there are pots to break by the house decks.
+From wherever a player enters a region, the view to its landmark is kept clear of trees. Each region has one (S-084b), and from the jetty two are in sight at once: straight ahead the
+**Wick Mast** on the town's square, three lashed driftwood poles with strings of moth-shaped paper lanterns fanning down to the rail, and to its right, over the knoll,
+the **Lamplighters' Tower**: 28 m of stacked stone with a slate cap and a glass lamp room, both dark. A wooden stair climbs its west side in six flights to a balcony
+under the round window, 18 m up, from where the whole isle lies open; its door has a brass gear with a moth's face for a lock (`Knock · Tower Door`: "Locked. From the inside. Something in there is
+ticking."). In the west the **Three Chimneys**, bundles of black basalt columns banded in gold, steam in the surf; in the east the **Old Fan**, a sea-fan coral 15 m tall, stands
+high and dry on the top terrace. On the town's decks stand eight round-shouldered houses, thatched, with two curled feelers on each roof and a round teal door, and Granny Wick's Long House, two storeys with red
+shutters painted with books, a loft with a crooked chimney and a great round window that faces the Tower. Lanterns hang along every walk. At night the windows glow, but only one lantern in three burns until the
+Tower's lamp does; then all of them light down from the top of the mast. A ring of old kerb stones lies on Candle Knoll, half an arch stands by the path to the Tower, and a round stone door carved with a
+hundred dark lamps shows at the foot of the north cliff. Rock closes over the Tube and the sea cave in the reef's cliff, so both are dark inside. The people come with later steps.
+
 **Lamplighter benches** (S-080, S-082a). Five old limestone benches stand on the island, with moth-wing armrests and a gold spiral
 pierced through the back: Shellby's Bench on the plaza, facing the Great Tree, and one each in the Woods (by Hoot, over the
 path), the Peaks (over the river), on the Shores (over the sea) and in the Meadow (before the windmill). `Sit · Bench`: Pip climbs up and sits on its edge, his boots dangling, his
@@ -757,6 +784,7 @@ home in this build (the hidden debug sandbox, M03, is entered and Continued in o
 sandbox save starts at the Tree): a save from any other realm (a newer build's) starts at the Tree for that session
 and keeps its realm and spot in the save. Do not revert v8 once released either.
 
-The first-person build adds two optional fields without a version bump (`normalize` keeps unknown fields): `pitch`,
+Three optional fields came without a version bump (`normalize` keeps unknown fields). The first-person build added two: `pitch`,
 the look angle, which `Game.startSession` restores clamped; and `controlsV`, the version of the controls card the
 player has seen. A save whose `controlsV` is older than `CONTROLS_V` (`js/game.js`) shows the controls card once more.
+The third is `py`, the height of Pip's feet, saved only in a land with decks (Duskwick, S-084b): Continue puts him back on the floor he was on, up on the Tower's stair or under a boardwalk.

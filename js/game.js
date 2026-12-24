@@ -21,6 +21,7 @@ import { clamp, Ease } from './util.js';
 import { BENCH_TP_PITCH } from './travel.js';
 import { view as TV } from './tune.js';
 import { Emitter, EV } from './events.js';
+import { test as condTest } from './cond.js';
 import { MODULES } from './modules.js';
 import { settings } from './settings.js';
 import { CombatMixin, clearCombatScratch } from './combat.js';
@@ -403,11 +404,12 @@ export class Game {
     const o = realmSave(REALMS[id] || null, W, this.realms.lastSpawn, this.player.pos);
     S.realm = o.realm;
     S.px = o.px; S.pz = o.pz;
+    if (o.py != null) S.py = o.py; else delete S.py;   // (S-084b: an optional field, as pitch is: only where there are decks)
     if (o.own) { S.facing = this.view.yaw; S.pitch = +this.view.pitch.toFixed(4); } else { S.facing = o.facing; S.pitch = 0; }
     const f = this.fight, fa = f && f.phase !== 'won' && o.own ? f.arena : null;   // (own: a dungeon's hall saves its entrance, as all of it does)
-    if (fa && fa.outside) { S.px = fa.outside.x; S.pz = fa.outside.z; }
+    if (fa && fa.outside) { S.px = fa.outside.x; S.pz = fa.outside.z; delete S.py; }
     const seat = this.travel && this.travel.seat;   // on a bench (S-080): Continue finds him standing in front of it
-    if (seat) { S.px = seat.front.x; S.pz = seat.front.z; S.facing = seat.front.facing; S.pitch = this.view.mode === 'tp' ? BENCH_TP_PITCH : 0; }
+    if (seat) { S.px = seat.front.x; S.pz = seat.front.z; delete S.py; S.facing = seat.front.facing; S.pitch = this.view.mode === 'tp' ? BENCH_TP_PITCH : 0; }
     // beaten and sitting down (bosses.js updateSitting): his win counts already, should Pip go this second. Talk brings his handover
     if (f && f.boss && f.boss.sitting) S.bosses[f.boss.id] = true;
     // …and so does a rematch from the moment it is won, its gems with it (S-061b; fight.js onBossDefeated tells of them 2 s later)
@@ -475,7 +477,8 @@ export class Game {
     out.length = 0;
     // a villager following Pip (Ribbit's parade) is not solid for him: he trails right behind, so Pip turning back in a
     // narrow spot would find the way out blocked (he also steps aside, npcs.js followUpdate)
-    for (const n of this.npcs) if (!n.follow) out.push(rec(pool, out.length, n.pos.x, n.pos.z, n.r));
+    const high = this.world.highDecks;   // (S-084b: nor one on the ground under a stair Pip is up on)
+    for (const n of this.npcs) if (!n.follow && !(high && Math.abs(n.pos.y - pl.pos.y) > 2)) out.push(rec(pool, out.length, n.pos.x, n.pos.z, n.r));
     // r2 actors: the boss body stays solid while it dies (until it is gone), sized to keep the FP eye out of its mesh
     const fb = this.fight && this.fight.boss;
     if (fb && !fb.dead && fb.lift < 1) out.push(rec(pool, out.length, fb.pos.x, fb.pos.z, fb.colliderR ?? fb.r * 0.85));
@@ -499,7 +502,7 @@ export class Game {
   // ground surface queries live on the world (world-collide.js, WP3); these delegates keep the old Game API
   splatK(p) { return this.world.splatK(p.x, p.z); }
   dustColor(p) { return this.world.dustColor(p.x, p.z); }
-  surfaceAt(p) { return this.sled && this.sled.onStrip(p.x, p.z) ? 'snow' : this.world.surfaceAt(p.x, p.z); }   // the sled run's packed snow (S-158a)
+  surfaceAt(p) { return this.sled && this.sled.onStrip(p.x, p.z) ? 'snow' : this.world.surfaceAt(p.x, p.z, p.y); }   // the sled run's packed snow (S-158a)
   get inControl() { return this.state === 'play' && !this.ui.dlg && !this.ui.shop && !this.ui.menu && !this.cutscene && !this.trans; }
   get skyScene() { return this.skyride?.flight || this.cloudbell?.concert; }
   get playing() { return this.inControl && !this.skyScene; }
@@ -661,10 +664,14 @@ export class Game {
       }
     }
   }
+  /** S-085: the land Pip is in is dim (art-audio.md 5.5): what its REALMS row says lights it again (`lit`, a js/cond.js condition) does
+   *  not hold yet. false on home and in every realm without one */
+  get landDim() { const R = this.world && this.world.R; return !!(R && R.lit && this.S && !condTest(this.S, R.lit)); }
   updateMusic(force) {
     // S-010: the village theme gains a layer per Starseed placed (0-3), 3 for good after the bloom; set first, so the
     // level is right whichever track plays next (tracks without `layers` ignore it)
-    if (this.S) musicLayer(this.S.ending ? 3 : progress.placed(this.S));
+    // S-085: a land that can be dim (REALMS `lit`) plays its track's signature voice (layer 1) only once it is lit
+    if (this.S) musicLayer(this.world.R && this.world.R.lit ? (this.landDim ? 0 : 1) : this.S.ending ? 3 : progress.placed(this.S));
     if (this.fight && this.fight.phase !== 'won') return;
     // S-028: the region's own track (W.regions, S-027; a realm registers its tracks at load), else the realm palette's,
     // else the village theme. The bloomed village plays the ending theme (home only)

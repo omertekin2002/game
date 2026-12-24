@@ -1,11 +1,13 @@
 // Procedural prop models (instanced nature + village buildings + Great Tree + bridges + chests).
 import * as THREE from 'three';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GB, outlineGeometry } from './toon.js';
 import { treeRound, treePine, treePalm } from './grove.js';
 import { mushroomGills, crownJewels, iceSpire, beaconTrim, millTrim } from './landmark-art.js';
-import { gateStarDoor, kitBeacon, kitBench, kitHollowDoor, kitJettyLamp, kitLogNiche, kitRootgate, kitRootgatePlug, kitRuinArch, kitRuinLampstump, kitRuinPillar, kitRuinRing } from './props-kit.js';
+import { gateStarDoor, kitBeacon, kitBench, kitHollowDoor, kitJettyLamp, kitJettyPost, kitLogNiche, kitRootgate, kitRootgatePlug, kitRuinArch, kitRuinLampstump, kitRuinPillar, kitRuinRing } from './props-kit.js';
 import { landKeepsake } from './content/keepsakes.js';
+import * as DUSKWICK from './realms/props/duskwick.js';
+import { MODELS as DUSKWICK_LANDMARKS } from './realms/props/duskwick-landmarks.js';
 import { TAU, hash2 } from './util.js';
 import { world as TW } from './tune.js';
 
@@ -723,6 +725,7 @@ const PROP_BUILDERS = {
   kit_ruin_pillar: () => kitRuinPillar(), kit_ruin_arch: () => kitRuinArch(), kit_ruin_lampstump: () => kitRuinLampstump(), kit_ruin_ring: () => kitRuinRing(),
   kit_log_niche: () => kitLogNiche().niche, kit_log_page: () => kitLogNiche().page, kit_hollow_door: () => kitHollowDoor(),
   kit_rootgate: () => kitRootgate(), kit_rootgate_plug: () => kitRootgatePlug(), gate_star_door: () => gateStarDoor(),
+  kit_jetty_post: () => kitJettyPost().build(),
 };
 export function waymarkerModel() { return cache.waymarker || (cache.waymarker = waymarker()); }
 // material kind per type
@@ -734,8 +737,11 @@ export const PROP_KIND = {
   sunflower: 'bush', house_front: 'big',
   kit_bench: 'solid', kit_beacon: 'big', kit_jetty_lamp: 'solid',
   kit_ruin_pillar: 'solid', kit_ruin_arch: 'solid', kit_ruin_lampstump: 'solid', kit_ruin_ring: 'solid', kit_log_niche: 'solid', kit_log_page: 'solid',
-  kit_hollow_door: 'big', kit_rootgate: 'big', kit_rootgate_plug: 'solid', gate_star_door: 'big',
+  kit_hollow_door: 'big', kit_rootgate: 'big', kit_rootgate_plug: 'solid', gate_star_door: 'big', kit_jetty_post: 'solid',
 };
+// S-084a: a land's own props (js/realms/props/<land>.js: MODELS), and the shipped shapes in its colours (SKINS; its palette's `props` names the set)
+const LANDS = { duskwick: { ...DUSKWICK, MODELS: { ...DUSKWICK.MODELS, ...DUSKWICK_LANDMARKS } } };   // (S-084b: its landmarks and houses)
+for (const land of Object.values(LANDS)) for (const [type, [make, kind]] of Object.entries(land.MODELS)) { PROP_BUILDERS[type] = make; PROP_KIND[type] = kind; }
 const cache = {};
 
 // The painted meshes are already in local metres. Each object's scene
@@ -749,7 +755,18 @@ export function installPropModels(models) {
   for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', ...LAMPLIGHTER]) {
     models[key]?.scene?.traverse(o => { if (o.isMesh) kit.set(o.name, o.geometry); });
   }
-  for (const key of ['well', 'pedestal', 'pot', 'lamp', ...LAMPLIGHTER]) delete cache[key];
+  for (const key of ['well', 'pedestal', 'pot', 'lamp', ...LAMPLIGHTER, ...Object.values(LANDS).flatMap((l) => Object.keys(l.MODELS))]) delete cache[key];
+}
+
+/** S-084a: the painted models of a land's own props (its GLB slots, tagged with its realm), once its bundle is loaded and before its scene is built. A slot
+ *  stays as first installed for the session; nothing to do while they are empty */
+export function installLandModels(models, land) {
+  for (const key of Object.keys((LANDS[land] || { MODELS: {} }).MODELS)) {
+    const slot = models[key] ? key : 'prop_' + key;   // (a landmark's slot is prop_duskwick_tower for the type duskwick_tower: S-084b)
+    if (!models[slot] || kit.has(key)) continue;
+    models[slot].scene.traverse((o) => { if (o.isMesh && (o.name === key || o.name === slot)) kit.set(key, o.geometry); });
+    delete cache[key];
+  }
 }
 
 export function paintedPart(name) {
@@ -791,7 +808,34 @@ export function addPaintedPart(builder, name, transform) {
   return true;
 }
 
-export function propModel(type) {
+/** `geo` (made of prop type `type`'s shape) in the colours of land set `skin`: a copy that shares everything but its vertex colours; the
+ *  same geometry when that land has none of its own for the type */
+export function skinGeo(geo, type, skin) {
+  const lay = skin && LANDS[skin] && LANDS[skin].SKINS[type];
+  if (!lay || !geo) return geo;
+  const { position: p, normal: n, color: c } = geo.attributes, out = new Float32Array(p.count * 3), q = new THREE.Color(), g = new THREE.BufferGeometry();
+  for (const k in geo.attributes) if (k !== 'color') g.setAttribute(k, geo.attributes[k]);
+  if (geo.index) g.setIndex(geo.index);
+  for (let i = 0; i < p.count; i++) { q.setRGB(c.getX(i), c.getY(i), c.getZ(i)); q.setHex(lay(q, p.getX(i), p.getY(i), p.getZ(i), n.getY(i))); out[i * 3] = q.r; out[i * 3 + 1] = q.g; out[i * 3 + 2] = q.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(out, 3));
+  g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox;
+  g.userData = geo.userData;
+  return g;
+}
+/** the painted cards a deco type is drawn with in land set `skin` (its CARDS row), or null */
+export const landCards = (type, skin) => (skin && LANDS[skin] && LANDS[skin].CARDS[type]) || null;
+/** a prop type's model ({ geo, ol, lod? }), made once a session; `skin`: in the colours of that land's set (its outline is the shipped one) and with
+ *  what it wears there (EXTRAS); `plain`: without that, for a proxy */
+export function propModel(type, skin = null) {
+  if (skin && LANDS[skin] && LANDS[skin].SKINS[type]) {
+    const key = type + '@' + skin;
+    if (cache[key]) return cache[key];
+    const m = propModel(type), plain = skinGeo(m.geo, type, skin), more = LANDS[skin].EXTRAS[type];
+    if (!more) return (cache[key] = { ...m, geo: plain });
+    const geo = mergeGeometries([plain, more().geo], false);
+    geo.computeBoundingSphere();
+    return (cache[key] = { ...m, geo, plain });
+  }
   if (cache[type]) return cache[type];
   const f = PROP_BUILDERS[type];
   if (!f) return null;

@@ -13,6 +13,7 @@ import { settings } from './settings.js';
 import { TILE, WALL } from './realms/dungeon-compile.js';
 import { MAP_ROOM, MAP_WALL, mapModel } from './dungeon-puzzle.js';
 import { HOME_LAYERS, PALETTES, waterOf } from './realms/palettes.js';
+import { mapColours, slotTint } from './layer-tint.js';
 
 const TCH = 45; // cells per terrain chunk
 
@@ -74,6 +75,19 @@ export function layerKeys(W) {
 function layerTex(k, keys) {
   const key = keys ? keys[k] : k;
   return key !== k && hasArt(key) ? Assets.tex(key) : homeTex(k);
+}
+
+// S-083: the slots a palette's tint colours (uTint's order): the 7 splat slots, then the cliff
+const TINTED = [...HOME_LAYERS, 'cliff'];
+/** what each slot's texture is multiplied by now (js/layer-tint.js): the palette's tint where home's texture stands in */
+function tintsNow(P, keys) { return TINTED.map((k) => (keys[k] !== k && !hasArt(keys[k]) ? slotTint(P, k, homeTex(k)) : [1, 1, 1])); }
+
+/** S-085: how a land's own rock and cliff paintings are laid (palette `ground`: { rock: [uv scale per 7 m, softening], cliff: [how much
+ *  of home's drawn stone face is laid over the painting, what its luminance is multiplied by before the ledges and ink lines are
+ *  picked out of it] }); home's numbers for home's own textures, which also stand in where a land's are missing */
+function groundLook(P, keys) {
+  const g = P.ground || {}, own = (k) => keys[k] !== k && hasArt(keys[k]);
+  return { rock: (own('rock') && g.rock) || [TA.rockScale, TA.rockSoft], cliff: (own('cliff') && g.cliff) || [TA.cliffSoft, 1] };
 }
 
 /** the terrain ramp (gradientTex('terrain'): a linear-filtered, clamped 1 × n strip) as ALU: the same piecewise-linear
@@ -202,7 +216,8 @@ function gpuPixels(t, S, renderer) {
  *    slice (addLayerUpdate). A larger layout (the last HD slot arrived) is a new array.
  *  - fallback: any other mix (?noassets, the solid 4 × 4 fallbacks, the procedural rock, a base .png, a palette's .webp):
  *    a THREE.DataArrayTexture of RGBA8 slices at one size (the largest slot's, ≤ 1024²; smaller ones are scaled up),
- *    mipmaps generated at upload.
+ *    mipmaps generated at upload. S-085: a slot changing at the same size (a land of .webp paintings changing its quality, one
+ *    file at a time) rewrites only its slice here too.
  *  The replaced array is disposed (its slot textures are Assets' and stay). Sampler: sRGB, repeat, trilinear,
  *  Assets.maxAniso (sync() follows a quality change) */
 export class LayerArray {
@@ -254,12 +269,17 @@ export class LayerArray {
   fallback(slots) {
     const side = (t) => (t && t.isCompressedTexture ? t.mipmaps[0] && t.mipmaps[0].width : t && t.image && (t.image.width || t.image.videoWidth)) || 4;
     const S = Math.min(1024, 2 ** Math.ceil(Math.log2(Math.max(4, ...slots.map(side)))));
-    const n = slots.length, data = new Uint8Array(n * S * S * 4);
+    const n = slots.length, kept = this.mode === 'data' && this.slots.length === n && this.tex.image.width === S ? this.tex : null;
+    const data = kept ? kept.image.data : new Uint8Array(n * S * S * 4), gp = kept && (this.renderer || G.renderer), p = gp && gp.properties.get(kept);
+    const onGpu = !!(p && p.__webglTexture && p.__version === kept.version);   // (as the fast path: else the whole array goes up)
     for (let i = 0; i < n; i++) {
+      if (kept && slots[i] === this.slots[i]) continue;
+      if (onGpu) kept.addLayerUpdate(i);
       const px = slicePixels(slots[i], S, this.renderer || G.renderer || null);
       if (px) data.set(px, i * S * S * 4);
       else for (let o = i * S * S * 4, e = o + S * S * 4; o < e; o += 4) { data[o] = data[o + 1] = data[o + 2] = 154; data[o + 3] = 255; }   // unreadable: grey
     }
+    if (kept) { if (!onGpu) kept.clearLayerUpdates(); kept.needsUpdate = true; this.sync(); return kept; }
     const t = new THREE.DataArrayTexture(data, S, S, n);
     t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType;
     t.colorSpace = THREE.SRGBColorSpace;
@@ -319,13 +339,19 @@ function terrainMaterial(W) {
   uniforms.tLayers = { value: layers.update(SLOT_UNI.map((u) => uniforms[u].value)) };
   m.userData.layers = layers;
   const pz = W.plaza || { x: 0, z: 0, r: 11 };
-  // x, z, radius, cobble on (only once the cobble art is resident: a flat colour disc would read as a hole)
-  uniforms.uPlaza = { value: new THREE.Vector4(pz.x, pz.z, pz.r, hasArt('cobble') ? 1 : 0) };
+  // x, z, radius, cobble on (only in a world with a plaza, and once the cobble art is resident: a flat colour disc would read as a hole)
+  uniforms.uPlaza = { value: new THREE.Vector4(pz.x, pz.z, pz.r, W.plaza && hasArt('cobble') ? 1 : 0) };
   uniforms.uDetail = { value: new THREE.Vector4(TA.detailNear, TA.detailFar, TA.detailAmt, TA.plazaEdge) };
   // cliffs: normal y full / start, vertical period (m), horizontal stretch; snow on them from / full at these heights (m)
   uniforms.uCliff = { value: new THREE.Vector4(TA.cliffNy[1], TA.cliffNy[0], TA.cliffPeriod, TA.cliffStretch) };
-  uniforms.uCliffSnow = { value: new THREE.Vector3(TA.cliffSnow[0], TA.cliffSnow[1], TA.cliffSoft) };
-  uniforms.uRock = { value: new THREE.Vector2(TA.rockScale, TA.rockSoft) };
+  const P = W.palette || PALETTES.home, bare = P.cliffSnow === false;   // (a palm isle's high cliffs carry no snow)
+  const look = groundLook(P, keys);
+  uniforms.uCliffSnow = { value: new THREE.Vector3(bare ? 1e4 : TA.cliffSnow[0], bare ? 1e4 + 1 : TA.cliffSnow[1], look.cliff[0]) };
+  // S-083: a palette with a tint compiles its own program; every other terrain keeps home's. S-085: that program also takes the cliff's
+  // luminance gain and leaves home's frost off a cliff that slot 4 (snow at home) lies on
+  const tinted = !!P.tint;
+  if (tinted) { uniforms.uTint = { value: tintsNow(P, keys).map((c) => new THREE.Vector3(...c)) }; uniforms.uCliffLum = { value: look.cliff[1] }; }
+  uniforms.uRock = { value: new THREE.Vector2(...look.rock) };
   // steep faces: rock / snow side-projected from normal y sideNy[0] (none) to sideNy[1] (full); near-detail gain on them
   uniforms.uSide = { value: new THREE.Vector4(TA.sideNy[0], TA.sideNy[1], TA.detailSteep, TA.sideFar) };
   // r3 near-ground grain: full within near, gone by far (m from the camera), amount (0 = off: quality low / phones),
@@ -333,6 +359,8 @@ function terrainMaterial(W) {
   uniforms.uGrain = { value: new THREE.Vector4(TA.grain.near, TA.grain.far, TA.grain.amt, TA.grain.tile) };
   m.userData.uniforms = uniforms;
   m.userData.layerKeys = keys;
+  m.userData.palette = P;
+  m.userData.paved = !!W.plaza;
   const ramp = rampGLSL(m.gradientMap);
   // the shader's uniforms: every one but the slot bookkeeping (tGrass … tRock: sampled through tLayers)
   const bound = Object.fromEntries(Object.entries(uniforms).filter(([k]) => !SLOT_UNI.includes(k)));
@@ -355,6 +383,7 @@ function terrainMaterial(W) {
       uniform vec4 uPlaza, uDetail, uCliff; uniform vec3 uCliffSnow; uniform vec4 uSide; uniform vec2 uRock; uniform vec4 uGrain; uniform float uNight;
       varying vec4 vSplatA; varying vec4 vSplatB; varying vec3 vWPos; varying vec3 vWNorm; varying vec4 vNz2;
       const vec3 LUM = vec3(0.299, 0.587, 0.114);
+      ${tinted ? 'uniform vec3 uTint[8]; uniform float uCliffLum;\n      #define TINT(i, c) ((c) * uTint[i])' : '#define TINT(i, c) (c)'}
       float crownShade = 0.;
       // Rotate each sector back to the north one on the atlas. Rotate
       // the gradients as well so mip selection is continuous at the seams.
@@ -385,7 +414,7 @@ function terrainMaterial(W) {
       vec3 layerLod(int i, vec2 uv, float lod) {
         float k = layerK(i);
         vec3 c = textureLod(tLayers, vec3(uv * k, float(i)), lod + log2(float(textureSize(tLayers, 0).x) * k)).rgb;
-        return i == 5 ? dirtTone(c) : i == 6 ? rockTone(c) : c;
+        return TINT(i, (i == 5 ? dirtTone(c) : i == 6 ? rockTone(c) : c));
       }
       // the mip level of a 2:1-anisotropy fetch from uv gradients (dx.xy, dy.zw): the larger axis halved
       float lodOfGrad(vec4 g) { float a = dot(g.xy, g.xy), b = dot(g.zw, g.zw); return 0.5 * log2(max(max(a, b) * 0.25, min(a, b)) + 1e-12); }
@@ -466,13 +495,13 @@ function terrainMaterial(W) {
           if (wb.x > top) { top = wb.x; ti = 4; } if (wb.y > top) { top = wb.y; ti = 5; } if (wb.z > top) { top = wb.z; ti = 6; }
           // the splat sum; ct keeps the dominant layer's sample (the near detail's coarse reference, never fetched twice)
           vec3 s, ct = vec3(0.0);
-          if (wa.x > 0.0) { s = texture(tLayers, vec3(tuv, 0.0)).rgb; c += s * wa.x; if (ti == 0) ct = s; }
-          if (wa.y > 0.0) { s = texture(tLayers, vec3(tuv * 1.1, 1.0)).rgb; c += s * wa.y; if (ti == 1) ct = s; }
-          if (wa.z > 0.0) { s = texture(tLayers, vec3(tuv, 2.0)).rgb; c += s * wa.z; if (ti == 2) ct = s; }
-          if (wa.w > 0.0) { s = texture(tLayers, vec3(tuv * 0.9, 3.0)).rgb; c += s * wa.w; if (ti == 3) ct = s; }
-          if (wb.x > 0.0) { s = sk > 0.03 ? projTexLayer(4, 0.8, tuv, sua, sub, gT, gA, gB, sw) : texture(tLayers, vec3(tuv * 0.8, 4.0)).rgb; c += s * wb.x; if (ti == 4) ct = s; }
+          if (wa.x > 0.0) { s = TINT(0, texture(tLayers, vec3(tuv, 0.0)).rgb); c += s * wa.x; if (ti == 0) ct = s; }
+          if (wa.y > 0.0) { s = TINT(1, texture(tLayers, vec3(tuv * 1.1, 1.0)).rgb); c += s * wa.y; if (ti == 1) ct = s; }
+          if (wa.z > 0.0) { s = TINT(2, texture(tLayers, vec3(tuv, 2.0)).rgb); c += s * wa.z; if (ti == 2) ct = s; }
+          if (wa.w > 0.0) { s = TINT(3, texture(tLayers, vec3(tuv * 0.9, 3.0)).rgb); c += s * wa.w; if (ti == 3) ct = s; }
+          if (wb.x > 0.0) { s = TINT(4, (sk > 0.03 ? projTexLayer(4, 0.8, tuv, sua, sub, gT, gA, gB, sw) : texture(tLayers, vec3(tuv * 0.8, 4.0)).rgb)); c += s * wb.x; if (ti == 4) ct = s; }
           if (wb.y > 0.0) {
-            s = dirtTone(texture(tLayers, vec3(tuv * 1.2, 5.0)).rgb);
+            s = TINT(5, dirtTone(texture(tLayers, vec3(tuv * 1.2, 5.0)).rgb));
             // Two soft footworn ruts in the sunlit centre, darker soil at the verges.
             float pathD = vSplatB.w + (nz.r - .5) * .55;
             float worn = 1. - smoothstep(.18, 1.81, pathD);
@@ -481,7 +510,7 @@ function terrainMaterial(W) {
             c += wb.y * s * (1. + vec3(.16,.2,.22)*worn + .124*track - vec3(.28,.31,.23)*verge);
             if (ti == 5) ct = s;
           }
-          if (wb.z > 0.0) { s = rockTone(sk > 0.03 ? projTexLayer(6, uRock.x, tuv, sua, sub, gT, gA, gB, sw) : texture(tLayers, vec3(tuv * uRock.x, 6.0)).rgb); c += s * wb.z; if (ti == 6) ct = s; }
+          if (wb.z > 0.0) { s = TINT(6, rockTone(sk > 0.03 ? projTexLayer(6, uRock.x, tuv, sua, sub, gT, gA, gB, sw) : texture(tLayers, vec3(tuv * uRock.x, 6.0)).rgb)); c += s * wb.z; if (ti == 6) ct = s; }
           // Side projection for rock shelves and snow. The two value
           // breaks follow the painted stone, with cool ink under each lip.
           float ck = (1.0 - smoothstep(uCliff.x, uCliff.y, vWNorm.y)) * smoothstep(0.16, 0.58, wb.z);
@@ -490,7 +519,7 @@ function terrainMaterial(W) {
             vec2 ua = vWPos.zy * sc + off, ub = vWPos.xy * sc + off;
             vec3 cl = textureGrad(tCliff, ua, 7.*gA.xy*sc, 7.*gA.zw*sc).rgb * an.x
                     + textureGrad(tCliff, ub, 7.*gB.xy*sc, 7.*gB.zw*sc).rgb * an.y;
-            float cm = dot(cl, LUM);
+            float cm = dot(cl, LUM)${tinted ? ' * uCliffLum' : ''};
             float chisel = 1. - smoothstep(14., 38., eyeD);
             float aa = mix(.086,.018,chisel) + min(.072, (length(gA) + length(gB)) * .69);
             float ridge = cm + .114 * (nz.y-.5) + .19*(vWNorm.y-.52);
@@ -499,9 +528,10 @@ function terrainMaterial(W) {
             cl = mix(cl * vec3(.96,.926,1.08), face, uCliffSnow.z);
             float ink = 1. - smoothstep(.115-aa,.121+aa,ridge);
             cl *= 1. - .57 * ink * chisel;
+            cl = TINT(7, cl);
             float cap = smoothstep(uCliffSnow.x, uCliffSnow.y, vWPos.y + (nz.z - .5)*4.);
             float sn = smoothstep(.465-aa,.465+aa, ridge + .083*cap + .12*(nz.w-.5)) * cap;
-            cl = mix(cl,vec3(.84,.933,1.), max(sn*.96,wb.x*.45));
+            cl = mix(cl,vec3(.84,.933,1.), ${tinted ? 'sn*.96' : 'max(sn*.96,wb.x*.45)'});
             c = mix(c, cl, ck);
           }
           // near-detail layer: the dominant layer again at 4x frequency, as a luminance contrast around its own mean,
@@ -568,7 +598,7 @@ function terrainMaterial(W) {
     `);
     patchDaylight(sh);
   };
-  m.customProgramCacheKey = () => 'terrainSplat9' + (ramp ? 'r' : '');
+  m.customProgramCacheKey = () => 'terrainSplat9' + (ramp ? 'r' : '') + (tinted ? 't' : '');
   return m;
 }
 
@@ -583,7 +613,12 @@ export function watchTerrainTextures(mat) {
     // a palette's own key arriving (S-027) touches the slots it fills
     if (keys) for (const k in keys) if (keys[k] === base && !touch.includes(k)) touch.push(k);
     for (const k of touch) if (UNI[k] && u[UNI[k]]) u[UNI[k]].value = layerTex(k, keys);
-    if (base === 'cobble') u.uPlaza.value.w = 1;
+    if (base === 'cobble' && mat.userData.paved) u.uPlaza.value.w = 1;
+    if (u.uTint) {   // (its own art arrived, or home's changed)
+      tintsNow(mat.userData.palette, keys).forEach((c, i) => u.uTint.value[i].set(...c));
+      const look = groundLook(mat.userData.palette, keys);
+      u.uRock.value.set(...look.rock); u.uCliffSnow.value.z = look.cliff[0]; u.uCliffLum.value = look.cliff[1];
+    }
     const ups = [];
     if (layers && touch.some((k) => SLOT_UNI.includes(UNI[k]))) ups.push(u.tLayers.value = layers.update(SLOT_UNI.map((n) => u[n].value)));
     for (const k of touch) if (UNI[k] && !SLOT_UNI.includes(UNI[k])) ups.push(u[UNI[k]].value);
@@ -1066,7 +1101,7 @@ export function buildMapCanvas(W) {
   const x = c.getContext('2d');
   if (W.dungeon) { if (W.R && W.R.kind === 'interior') drawHouse(x, W); return c; }   // (a dungeon's: drawRooms)
   const img = x.createImageData(size, size);
-  const d = img.data, H = W.H, SA = W.splatA, SB = W.splatB, [C0, C1, C2, C3, C4, C5, C6] = LAYER_COL;
+  const d = img.data, H = W.H, SA = W.splatA, SB = W.splatB, [C0, C1, C2, C3, C4, C5, C6] = mapColours(W.palette) || LAYER_COL;
   // the cells inside a bridge's box (a metre of margin): bridgeAt is asked only there (it is null everywhere else)
   let cand = null;
   if (Array.isArray(W.bridges)) {

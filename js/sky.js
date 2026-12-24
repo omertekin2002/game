@@ -700,6 +700,8 @@ export class Sky {
     this.keys = P.sky === KEYS || P.sky == null ? KEYS : skyFrom(KEYS, P.sky);
     this.cloudRows = P.cloud === CLOUD || P.cloud == null ? CLOUD : cloudFrom(CLOUD, P.cloud);
     this.waterDeep.setHex(waterOf(P).deep);
+    this.seaDusk = P.seaDusk || 0;   // S-083: how much of its own colour the far sea keeps under a low sun
+    this.capFade = P.capFade || TA.capFade;   // S-084b: where the landmarks' fog caps are let go
     this.skyFixed = Number.isFinite(P.skyFixed) ? P.skyFixed : null;
     const inside = P.interior ? P : null;
     if (inside !== this.interior) {
@@ -778,7 +780,7 @@ export class Sky {
     // far sea: the lit deep-water colour toward the horizon (the water fades into exactly this, no hard line)
     this.waterLight.copy(this.hemi.color).multiplyScalar(0.55).add(_c.copy(this.sun.color).multiplyScalar(0.45 * Math.min(1, this.sun.intensity / 2.6)));
     displayed(_c.copy(this.waterDeep).multiply(this.waterLight).lerp(this.horizon, 0.29 + 0.26 * n), O.sea);
-    O.sea.lerp(_c.copy(this.waterDeep).convertLinearToSRGB(), 0.27 * (1 - n) * this.sunK);
+    O.sea.lerp(_c.copy(this.waterDeep).convertLinearToSRGB(), (1 - n) * (0.27 * this.sunK + (this.seaDusk || 0) * (1 - this.sunK)));
     displayed(this.fogTint, O.tint);
     displayed(_c.copy(this.sun.color).multiplyScalar(0.55 + 0.25 * (1 - this.sunK)), O.glow);
     O.glow.multiplyScalar(smoothstep(-0.12, 0.05, this.sunVis.y) * (1 - n * 0.7));
@@ -786,8 +788,8 @@ export class Sky {
     a[0] = O.top.r; a[1] = O.top.g; a[2] = O.top.b; a[3] = this.atmoOn ? 1 : 0;
     a[4] = O.hor.r; a[5] = O.hor.g; a[6] = O.hor.b; a[7] = lerp(TA.hazeK, TA.hazeNightK, n);
     a[8] = O.haze.r; a[9] = O.haze.g; a[10] = O.haze.b; a[11] = this.fogTintK;
-    a[12] = O.sea.r; a[13] = O.sea.g; a[14] = O.sea.b; a[15] = lerp(TA.capFade[0], this.fogNear, this.aerial);
-    b[0] = O.tint.r; b[1] = O.tint.g; b[2] = O.tint.b; b[3] = lerp(TA.capFade[1], this.fogFar, this.aerial);
+    a[12] = O.sea.r; a[13] = O.sea.g; a[14] = O.sea.b; a[15] = lerp((this.capFade || TA.capFade)[0], this.fogNear, this.aerial);
+    b[0] = O.tint.r; b[1] = O.tint.g; b[2] = O.tint.b; b[3] = lerp((this.capFade || TA.capFade)[1], this.fogFar, this.aerial);
     b[4] = this.sunVis.x; b[5] = this.sunVis.y; b[6] = this.sunVis.z;   // b[7]: the lowest cap (wp8-atmo applyCaps)
     b[8] = O.glow.r; b[9] = O.glow.g; b[10] = O.glow.b; b[11] = 0;
     b[12] = this.moonVis.x; b[13] = this.moonVis.y; b[14] = this.moonVis.z; b[15] = 0.35 * this.moonK * n;

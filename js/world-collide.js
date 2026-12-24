@@ -9,7 +9,8 @@
 //     (false: a camera / eye-only part such as a roof eave that never blocks the body), over (an overhead part: its
 //     bottom y0 is above the ground it stands on — eaves, the shop counter, awnings; a ceiling for the FP eye and for a
 //     jump, never pushed against sideways), canopy (trees: the measured underside of the crown / lowest skirt, a ceiling
-//     for the FP eye), wp3 (built here) }
+//     for the FP eye), wp3 (built here), level (S-084b: it blocks only what is at its own height, phys.js passable: the rails of decks that
+//     lie over each other, a tower's wall a storey at a time. Every other collider blocks at every height) }
 //   'star' (the Great Tree, measured from its built model): a polygon of n vertices vx / vz around (x, z) at the angles
 //     2πk/n (atan2(dx, dz)), core (trunk radius), and a polar grid of mesh heights top[k·nr + j] (rings of dr m) that is
 //     the spring arm's top over each spot (W.colliderContains / probeSegment read it; camTop is the full height)
@@ -23,11 +24,12 @@
 //                  (an overhead part blocks only a walker whose head reaches it); cam: camera / eye-only, never the body)
 //   COLLIDER_H     per-kind heights (mesh top, spring-arm top, sink, default eye radius), as the foundation baked them
 // A prop declares its own shape where it is made (WP9): W.addProp(type, x, z, { s, collider: { r | hx, hz, h, cam,
-// eye | eyeS | eyeAdd, sink, stand, shape, parts: [{ x, z, r | hx, hz, h }] } }); a declared r / hx / parts replaces
+// eye | eyeS | eyeAdd, sink, stand, shape, parts: [{ x, z, r | hx, hz, rot, h, stand }] } }); a declared r / hx / parts replaces
 // FIT, the other fields override COLLIDER_H. A building may carry `collider: [parts]` the same way.
 import { len2, clamp, TAU, hashKey } from './util.js';
 import { move as TM, view as TV } from './tune.js';
 import { CHEST, propModel } from './props.js';
+import { DECK_UNDER } from './world-const.js';
 
 // per kind at scale 1: h = mesh top above the base (bbox of the prop geometry), cam = spring-arm top (default h),
 // eye = FP keep-out radius (× s when eyeS, else absolute; eyeAdd: r + eyeAdd), sink = how far the mesh is sunk
@@ -113,9 +115,11 @@ const FENCE_FIT = { off: 0.045, hx: 0.15, end: 0.04 };            // pickets on 
 // rails: boxes from `end` m in from each deck end (arch §7.2 / feel §4.6 keep the mouths open), the end posts as circles
 const RAIL_FIT = { off: 0.08, hx: 0.11, seg: 3.0, below: 0.6, above: 0.92, end: 0.35, post: 0.12 };
 // standable tops (feel §4.5 / RULINGS: stumps and low rocks): the stand height falls off as a dome from the collider
-// centre (top radius tr × s, drop dome × s at its edge); support reaches ledge m past it
+// centre (top radius tr × s, drop dome × s at its edge); support reaches ledge m past it. A box (S-084a: a log) is level
+// and holds over all of its own footprint
 const STAND = { stump: { tr: 0.45, dome: 0.03 }, rock: { tr: 0.42, dome: 0.20 }, def: { tr: 0.5, dome: 0.05 } };
 export function standRim(c) {
+  if (c.shape === 'obb') return c.y1;
   return c.y1 - (STAND[c.kind] || STAND.def).dome * (c.ps || c.prop?.s || 1);
 }
 const STAND_MAX = 0.75;
@@ -137,6 +141,13 @@ function treeFitKey(meshes, T, base, height, scaleHeight) {
 /** a fresh copy of a star fit (its own arrays: a world may stamp or bake its collider) */
 function cloneFit(f) { return Object.assign({}, f, { rad: f.rad.slice(), vx: f.vx.slice(), vz: f.vz.slice(), top: f.top.slice() }); }
 const DECK_STEP = 0.30;          // a bridge deck counts as ground once the feet are within this of it (one-way)
+/** S-084b: ground with less than this (m) under a high deck (W.highDecks) is no place to stand */
+export const HIGH_ROOM = 1.9;
+/** S-083: under a deck on stilts (W.decks) Pip wades where the ground itself lets him and there is this much room (m) under the planks. DECK_UNDER: how far the
+ *  beams reach down from the deck top; DECK_SIDE: within this of its edge on the outside he already needs nearly as much (his body is under it, rail and all),
+ *  a little less the further out, so that a bank rising beside a deck leads him out along it */
+export const LOW_ROOM = 1.5;
+const DECK_SIDE = 0.36;
 /** a prop's collider declaration (addProp's o.collider), or null. combat.buildCuttables links bushes and pots to their
  *  live collider through the same field (prop.collider = c): a built collider (wp3) is not a declaration */
 function declOf(p) { const d = p && p.collider; return d && !d.wp3 && d.kind == null ? d : null; }
@@ -279,7 +290,7 @@ function part(kind, src, bx, bz, rot, s, P, extra) {
   const cs = Math.cos(rot), sn = Math.sin(rot), lx = (P.x || 0) * s, lz = (P.z || 0) * s;
   const c = { x: bx + lx * cs + lz * sn, z: bz - lx * sn + lz * cs, kind, wp3: true, part: P, ps: s };
   if (src) c.prop = src;
-  if (P.hx != null) { c.shape = 'obb'; c.hx = P.hx * s; c.hz = (P.hz ?? P.hx) * s; c.rot = rot; c.r = Math.hypot(c.hx, c.hz); }
+  if (P.hx != null) { c.shape = 'obb'; c.hx = P.hx * s; c.hz = (P.hz ?? P.hx) * s; c.rot = rot + (P.rot || 0); c.r = Math.hypot(c.hx, c.hz); }
   else { c.shape = 'circle'; c.r = P.r * s; c.hx = c.hz = 0; c.rot = 0; }
   if (P.cam) c.body = false;
   if (P.y0 > 0) c.over = true;
@@ -672,16 +683,45 @@ export const WorldCollide = {
     return [fit];
   },
   // ------------------------------------------------------------------ queries
-  bridgeAt(x, z) {
+  /** the deck top at (x, z), or null. Without `y`, the first deck there that is not a high one (b.high, W.highDecks, S-084b: a stair whose
+   *  flights lie over each other, a balcony; js/realms/decks.js): whoever asks without a height stands on the ground under those. With
+   *  `y`, the highest deck of any kind whose top is at most `up` m above it */
+  bridgeAt(x, z, y = null, up = DECK_STEP) {
+    let top = null;
     for (const b of this.bridges) {
+      if (y === null && b.high) continue;
       const dx = x - b.ax, dz = z - b.az;
       const t = (dx * b.dx + dz * b.dz) / b.len;
       if (t < 0 || t > 1) continue;
       const side = Math.abs(dx * -b.dz + dz * b.dx);
       if (side > b.w / 2) continue;
-      return b.h0 + (b.h1 - b.h0) * t + Math.sin(t * Math.PI) * b.arch;
+      const d = b.h0 + (b.h1 - b.h0) * t + Math.sin(t * Math.PI) * b.arch;
+      if (y === null) return d;
+      if (d <= y + up && (top === null || d > top)) top = d;
     }
-    return null;
+    return top;
+  },
+  /** S-084b: the room (m) between the ground (h, at (x, z)) and the lowest high deck over it, Infinity under open sky */
+  roomUnder(x, z, h = this.hAt(x, z)) {
+    let low = Infinity;
+    for (const b of this.highDecks || []) {
+      const dx = x - b.ax, dz = z - b.az, t = (dx * b.dx + dz * b.dz) / b.len;
+      if (t >= 0 && t <= 1 && Math.abs(dx * -b.dz + dz * b.dx) <= b.w / 2) low = Math.min(low, b.h0 + (b.h1 - b.h0) * t - h);
+    }
+    return low;
+  },
+  /** S-083: how much more room (m) than he needs feet at `y` have between the ground at (x, z) and the stilt decks over it, those within DECK_SIDE of
+   *  him too: < 0, he does not fit; Infinity in the open and for whoever is up on the planks */
+  spareUnder(x, z, y, h = this.hAt(x, z)) {
+    let f = Infinity;
+    for (const b of this.decks) {
+      if (b.high) continue;
+      const dx = x - b.ax, dz = z - b.az, u = dx * b.dx + dz * b.dz, out = Math.max(-u, u - b.len, Math.abs(dx * -b.dz + dz * b.dx) - b.w / 2);
+      if (out > DECK_SIDE) continue;
+      const d = this.deckAt(b, x, z);
+      if (d > y + DECK_STEP) f = Math.min(f, d - h - LOW_ROOM + (LOW_ROOM - 1 - DECK_UNDER) * Math.max(0, out / DECK_SIDE));
+    }
+    return f;
   },
   ground(x, z) {
     const h = this.hAt(x, z);
@@ -691,8 +731,9 @@ export const WorldCollide = {
     }
     return h;
   },
-  /** stand height of a standable collider at (x, z) (its dome), or −Infinity off its top (+ ledge) */
+  /** stand height of a standable collider at (x, z) (its dome; a box's level top), or −Infinity off its top (+ ledge) */
   standY(c, x, z) {
+    if (c.shape === 'obb') return shapeDist(c, x, z) > (TM.ledge ?? 0.15) ? -Infinity : c.y1;
     const st = STAND[c.kind] || STAND.def, s = c.ps || (c.prop && c.prop.s) || 1, tr = st.tr * s;
     const u = len2(x - c.x, z - c.z) / tr;
     if (u > 1 + (TM.ledge ?? 0.15) / tr) return -Infinity;
@@ -706,33 +747,43 @@ export const WorldCollide = {
     for (const c of _gf) if (c.stand) { const y = this.standY(c, x, z); if (y > by && feetY >= y - step) { by = y; best = c; } }
     return best ? { y: by, c: best } : null;
   },
-  /** ground under feet at feetY: terrain; a bridge deck only from above (feetY ≥ deck − 0.30); a standable top (stump,
+  /** ground under feet at feetY: terrain; a bridge deck only from above (feetY ≥ deck − 0.30: the highest of those there); a standable top (stump,
    *  low rock) when feetY ≥ top − step within its top radius + ledge (props = false skips them). out (optional) gets
    *  { on: null | 'deck' | collider } */
   groundFor(x, z, feetY, props = true, out = null) {
     let g = this.hAt(x, z), on = null;
-    const d = this.bridges.length ? this.bridgeAt(x, z) : null;
-    if (d !== null && feetY >= d - DECK_STEP && d > g) { g = d; on = 'deck'; }
+    const d = this.bridges.length ? this.bridgeAt(x, z, feetY) : null;
+    if (d !== null && d > g) { g = d; on = 'deck'; }
     if (props) { const st = this.standTop(x, z, feetY); if (st && st.y > g) { g = st.y; on = st.c; } }
     if (out) out.on = on;
     return g;
   },
-  /** Can a walker stand here? (not deep water, not a cliff) */
-  walkable(x, z) {
-    const b = this.bridges.length ? this.bridgeAt(x, z) : null;
-    if (b !== null) return true;
-    if (this.hAt(x, z) < -0.4) return false;
+  /** is (x, z) on a bridge, for feet at `y`? In a world with decks (W.decks: S-083, S-084b) only planks they are on or over count; without a height,
+   *  and in every other world, any bridge does */
+  onBridge(x, z, y) { return this.bridges.length > 0 && this.bridgeAt(x, z, this.decks ? y : null) !== null; },
+  /** Can a walker stand here? (not deep water, not a cliff, not under a high deck with no room for a head). `y`: his feet's height, for a
+   *  world with decks: under one on stilts the ground itself counts, its depth, its slope and the room there (S-083), and up on a high one
+   *  its planks do (S-084b). Without it the grid's question is asked: a stilt deck is ground, a high one is not there */
+  walkable(x, z, y = null) {
+    if (this.onBridge(x, z, y)) return true;
+    const h = this.hAt(x, z);
+    if (h < -0.4) return false;
+    if (this.highDecks && this.roomUnder(x, z, h) < HIGH_ROOM) return false;
+    if (y !== null && this.decks && this.spareUnder(x, z, y, h) < 0) return false;
     return this.slopeAt(x, z) < 0.84;
   },
-  /** walkability margin (> 0 walkable): the slope and depth limits as one continuous field (bridges: 1) */
-  walkF(x, z) {
-    if (this.bridges.length && this.bridgeAt(x, z) !== null) return 1;
-    return Math.min(0.84 - this.slopeAt(x, z), (this.hAt(x, z) + 0.4) * 2);
+  /** walkability margin (> 0 walkable): the slope and depth limits as one continuous field (bridges: 1); y as in walkable */
+  walkF(x, z, y = null) {
+    if (this.onBridge(x, z, y)) return 1;
+    const h = this.hAt(x, z);
+    let f = Math.min(0.84 - this.slopeAt(x, z), (h + 0.4) * 2);
+    if (this.highDecks) f = Math.min(f, this.roomUnder(x, z, h) - HIGH_ROOM);
+    return y !== null && this.decks ? Math.min(f, this.spareUnder(x, z, y, h)) : f;
   },
   /** unit normal of the walkable edge near (x, z), pointing to the walkable side (null where the field is flat);
-   *  e = the central-difference half step (small: the local edge; larger: its average direction) */
-  walkNormal(x, z, out = {}, e = 0.25) {
-    const gx = this.walkF(x + e, z) - this.walkF(x - e, z), gz = this.walkF(x, z + e) - this.walkF(x, z - e), l = Math.hypot(gx, gz);
+   *  e = the central-difference half step (small: the local edge; larger: its average direction); y as in walkable */
+  walkNormal(x, z, out = {}, e = 0.25, y = null) {
+    const gx = this.walkF(x + e, z, y) - this.walkF(x - e, z, y), gz = this.walkF(x, z + e, y) - this.walkF(x, z - e, y), l = Math.hypot(gx, gz);
     if (!(l > 1e-6)) return null;
     out.x = gx / l; out.z = gz / l;
     return out;
@@ -747,9 +798,10 @@ export const WorldCollide = {
     return 0xd8e0b0;
   },
   /** EV.STEP surface: 'wood' on bridges, else snow / sand / dirt / grass by the same thresholds as dustColor
-   *  ('water' is the player's wading state; 'stone' / 'wood' on a standable top come from the player) */
-  surfaceAt(x, z) {
-    if (this.bridgeAt(x, z) !== null) return 'wood';
+   *  ('water' is the player's wading state; 'stone' / 'wood' on a standable top come from the player). y: the feet's height, for a
+   *  world with decks (S-083, S-084b) */
+  surfaceAt(x, z, y = null) {
+    if (this.onBridge(x, z, y)) return 'wood';
     if (this.village?.paved(x, z)) return 'stone';
     const k = this.splatK(x, z);
     if (this.splatB[k * 4] > 0.5) return 'snow';
@@ -758,13 +810,16 @@ export const WorldCollide = {
     return 'grass';
   },
   /** the walk grid for reachability: walkable cells minus every body collider's footprint (+ 0.25 m) — the same shapes
-   *  Pip collides with (circles, boxes, rails), cuttable bushes and breakable pots excepted */
+   *  Pip collides with (circles, boxes, rails), cuttable bushes and breakable pots excepted, and what hangs high over the ground
+   *  (`level`: the rails of a high deck). The grid is the ground's: high decks are not in it, only the ground under them. A deck on stilts is: its planks are
+   *  the ground there, so what stands under them (`below`: its stilts, S-083) is left out and wading through under it is not known to the reach */
   buildWalk() {
     const { size, half } = this;
     const W = new Uint8Array(size * size);
     W.set(this.walkMask());
     for (const c of this.solidShapes(true)) {
       if (c.body === false || (c.prop && (c.prop.cuttable || c.prop.breakable)) || (c.part && c.part.y0 >= 1.0)) continue;
+      if (c.below || (c.level && c.y0 - this.hAt(c.x, c.z) >= HIGH_ROOM)) continue;
       const R = Math.ceil(c.r + 1.25), ci = Math.floor(c.x + half), cj = Math.floor(c.z + half);
       // shapeDist inlined for circles and boxes (the same arithmetic; a box's cos / sin once per collider); a cell already
       // closed stays closed, so it is not measured again
@@ -798,7 +853,7 @@ export const WorldCollide = {
     const { size, half, n, H, S, bridges } = this;
     const wm = this._wm;
     if (this._gen && wm && wm.v === this.terrainV && wm.H === H && wm.S === S && wm.nb === bridges.length) return wm.m;
-    const M = new Uint8Array(size * size), nb = bridges.length;
+    const M = new Uint8Array(size * size), nb = bridges.length, high = this.highDecks;
     if (this.hAt !== TERRAIN_BASE.hAt || this.slopeAt !== TERRAIN_BASE.slopeAt || this.walkable !== TERRAIN_BASE.walkable || this.bridgeAt !== TERRAIN_BASE.bridgeAt) {
       for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) M[j * size + i] = this.walkable(i - half + 0.5, j - half + 0.5) ? 1 : 0;
       return M;
@@ -816,7 +871,7 @@ export const WorldCollide = {
     for (let j = 0; j < size; j++) {
       const z = j - half + 0.5;
       rowB.length = 0;
-      for (let q = 0; q < nb; q++) if (z >= bz0[q] && z <= bz1[q]) rowB.push(q);
+      for (let q = 0; q < nb; q++) if (z >= bz0[q] && z <= bz1[q] && !bridges[q].high) rowB.push(q);
       for (let i = 0; i < size; i++) {
         const x = i - half + 0.5;
         let onB = false;
@@ -834,7 +889,7 @@ export const WorldCollide = {
         let a = H[k] + (H[k + 1] - H[k]) * 0.5, c = H[k + n] + (H[k + n + 1] - H[k + n]) * 0.5;
         if (a + (c - a) * 0.5 < -0.4) continue;
         a = S[k] + (S[k + 1] - S[k]) * 0.5; c = S[k + n] + (S[k + n + 1] - S[k + n]) * 0.5;
-        if (a + (c - a) * 0.5 < 0.84) M[j * size + i] = 1;
+        if (a + (c - a) * 0.5 < 0.84 && (!high || this.roomUnder(x, z) >= HIGH_ROOM)) M[j * size + i] = 1;
       }
     }
     if (this._gen) this._wm = { v: this.terrainV, H, S, nb, m: M };
@@ -884,7 +939,7 @@ export const WorldCollide = {
     c.y0 = y0; c.y1 = y0 + h;
     c.camTop = cam != null ? Math.min(y0 + cam, c.y1) : c.y1;
     c.rEye = P ? (P.eye != null ? P.eye * s : c.r) : !k ? c.r + 0.1 : k.eyeS ? k.eyeS * s : k.eye != null ? k.eye : c.r + (k.eyeAdd || 0);
-    c.stand = !!(k && k.stand && (!P || c.main !== false) && h <= STAND_MAX);
+    c.stand = !!(k && k.stand && (!P || c.main !== false || P.stand) && h <= STAND_MAX);
     return c;
   },
   /** FP eye keep-out (arch §4.2 / §7.3): keep eye (Vector3, moved in place) ≥ TUNE.move.eyeClear (M, 0.12 m) from the
@@ -1033,7 +1088,8 @@ export const WorldCollide = {
    * cylinders / boxes [y0, camTop] widened by radius (top: 'body' uses y1); boxes are exact (a rounded box: the box
    * grown by the radius with round corners). Rails, roof eaves and the Great Tree's roots are colliders like any other.
    * A collider the segment starts inside is ignored.
-   * opts (optional) is also the result: { terrain = true, water = true, decks = true, colliders = true, clear = 0.30,
+   * A deck of W.decks (S-083, S-084b) is solid from below and from the side too, `under` (default: as `decks`).
+   * opts (optional) is also the result: { terrain = true, water = true, decks = true, under = decks, colliders = true, clear = 0.30,
    * waterY = 0.25, top = 'cam', ignore(c) } → opts.t, opts.kind ('terrain'|'water'|'deck'|'collider'|null), opts.collider
    */
   probeSegment(ax, ay, az, bx, by, bz, radius, opts) {
@@ -1062,6 +1118,11 @@ export const WorldCollide = {
         }
       }
       P.W = null;
+    }
+    // the underside of the decks, for whoever is beneath them
+    if (this.decks && best > 0 && (o.under ?? o.decks !== false)) for (const b of this.decks) {
+      const t = slabUnder(b, ax, ay, az, dx, dy, dz, radius);
+      if (t >= 0 && t < best) { best = t; kind = 'deck'; }
     }
     // collider cylinders / boxes
     if (o.colliders !== false && best > 0) {
@@ -1111,13 +1172,31 @@ function probeFloor(t) {
   let f = -1e9, k = null;
   if (P.useT) { f = W.hAt(x, z) + P.clear; k = 'terrain'; }
   if (P.useW && P.wy > f) { f = P.wy; k = 'water'; }
-  if (P.useD) { const d = W.bridgeAt(x, z); if (d !== null && P.ay >= d - 0.05 && d + P.clear > f) { f = d + P.clear; k = 'deck'; } }
+  if (P.useD) { const d = W.bridgeAt(x, z, P.ay, 0.05); if (d !== null && d + P.clear > f) { f = d + P.clear; k = 'deck'; } }
   _fk = k;
   return f;
 }
 /** how far the probe at t is above its floor (< 0: below) */
 function probeGap(t) { return _P.ay + _P.dy * t - probeFloor(t); }
 const _iv = [0, 0], _ss = { nx: 0, nz: 0 };
+/** S-084b (S-083: the decks on stilts too): where a sphere of radius R on the segment a + t·d, coming from below deck b's planks, meets them (they are SLAB m thick), or −1: it
+ *  passes them, starts in them or comes from above (that is the floor's) */
+const SLAB = 0.3, _sl = [0, 1];
+function slabUnder(b, ax, ay, az, dx, dy, dz, R) {
+  const x = ax - b.ax, z = az - b.az, k = (b.h1 - b.h0) / b.len, u = x * b.dx + z * b.dz, du = dx * b.dx + dz * b.dz, up = ay - b.h0 - k * u;
+  if (up > -SLAB - R) return -1;
+  _sl[0] = 0; _sl[1] = 1;
+  slab1(_sl, du, u, -R, b.len + R);
+  slab1(_sl, dz * b.dx - dx * b.dz, z * b.dx - x * b.dz, -b.w / 2 - R, b.w / 2 + R);
+  slab1(_sl, dy - k * du, up, -SLAB - R, 0);
+  return _sl[0] <= _sl[1] ? _sl[0] : -1;
+}
+/** iv cut down to where m·t + c lies in [lo, hi] (empty: its start past its end) */
+function slab1(iv, m, c, lo, hi) {
+  if (Math.abs(m) < 1e-12) { if (c < lo || c > hi) iv[0] = 2; return; }
+  const p = (lo - c) / m, q = (hi - c) / m;
+  iv[0] = Math.max(iv[0], Math.min(p, q)); iv[1] = Math.min(iv[1], Math.max(p, q));
+}
 
 /** first t ∈ [0, tmax] where a sphere of radius R on the segment a + t·d touches a star collider (its outline grown by R,
  *  between y0 − R and its top + R: the polar height grid for the arm, y1 with body), or −1 (no contact, or the segment

@@ -66,7 +66,8 @@ export function shadowCounter(game) {
 
 const TP_TILT = -6 * D2R;   // the WP7 sweep's TP look (D.look(yaw, −6°)): perf.views adds it to a view's pitch in TP
 /** G.debug.perf.views(realmId, o) (S-022): enter realm `realmId` if Pip is elsewhere (G.debug.realm), then for each of
- *  REALMS[id].views in both cameras: teleport (x, z, yaw, pitch; TP adds WP7's −6° tilt), noon with time frozen, AI
+ *  REALMS[id].views in both cameras: teleport (x, z, yaw, pitch; TP adds WP7's −6° tilt; a view with a `y`: Pip held with his
+ *  eye at that height, S-083), noon with time frozen, AI
  *  frozen, god on, dynamic resolution off, no enemies (cleared, no spawns); `o.settle` (30) frames undrawn and the grass
  *  window filled, then `o.frames` (3) frames drawn; the last one is read with the WP7 sweep's split (shadowCounter;
  *  viewmodel calls from G.debug.vm in FP) →
@@ -96,13 +97,15 @@ export async function perfViews(game, id = null, o = {}) {
         D.teleport(v.x, v.z, v.yaw, (v.pitch || 0) + (cam === 'tp' ? TP_TILT : 0));
         // settle undrawn (the TP arm eases to the pitch's length, the culler repacks), then the grass window filled at
         // once: on a real GPU these take a fraction of a second, in software WebGL the WP7 sweep's real-time settle
-        for (let k = 0; k < nSettle; k++) game.runFrame(STEP, true, false);
+        const pl = game.player, hold = () => { if (v.y == null) return; pl.pos.y = v.y - TV.eyeH; pl.prev.y = pl.pos.y; pl.vy = 0; };
+        hold(); view.snap();
+        for (let k = 0; k < nSettle; k++) { hold(); game.runFrame(STEP, true, false); }
         if (grass) grass.update(game.camera, 0, true);
         clear();
         let sh = [0, 0];
-        for (let k = 0; k < nFrames; k++) { sc.last.frames.length = 0; game.runFrame(STEP, true, true); sh = sc.last.frames.reduce((a, f) => [a[0] + f[0], a[1] + f[1]], [0, 0]); }
+        for (let k = 0; k < nFrames; k++) { sc.last.frames.length = 0; hold(); game.runFrame(STEP, true, true); sh = sc.last.frames.reduce((a, f) => [a[0] + f[0], a[1] + f[1]], [0, 0]); }
         const totalCalls = info.calls, totalTris = info.triangles, vmCalls = cam === 'fp' && typeof D.vm === 'function' ? (D.vm().calls || 0) : 0;
-        rows.push({ view: i, cam, mainCalls: totalCalls - sh[0] - vmCalls, totalCalls, mainTris: totalTris - sh[1], totalTris, shadowCalls: sh[0], shadowTris: sh[1], vmCalls });
+        rows.push({ view: i, cam, eye: +view.simEye().y.toFixed(2), mainCalls: totalCalls - sh[0] - vmCalls, totalCalls, mainTris: totalTris - sh[1], totalTris, shadowCalls: sh[0], shadowTris: sh[1], vmCalls });
       });
     }
   } finally {

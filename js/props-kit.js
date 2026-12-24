@@ -141,6 +141,20 @@ export function kitJettyLamp() {
   cage(b, L.post, L.s, true);
   return b.build();
 }
+/** a jetty's round piling with a turn of rope round its head (S-068b's piece with its rope closed: this one is to stay once both are on one
+ *  branch; ≤ 40 triangles). Its origin is the deck's top, 1 m under its own; it goes 5 m down into the bed */
+export const POST = { r: 0.15, up: 1.0, down: 5.0, rope: 0.74 };
+/** a flat lid on an open `seg`-sided cylinder of radius r, corner on corner with it, in seg - 2 triangles */
+const lid = (r, seg) => { const g = new THREE.CircleGeometry(r, seg, -Math.PI / 2); g.setIndex(Array.from({ length: seg - 2 }, (_, i) => [1, i + 2, i + 3]).flat()); return g; };
+export function kitJettyPost(short = false) {
+  const b = new GB(), P = POST, down = short ? 0.4 : P.down, h = P.up + down;
+  b.cyl(P.r * 0.92, P.r, h, 0, { y: P.up - h / 2, seg: 7, open: true, colorFn: (x, y) => (y < -1.1 ? 0x5f4a35 : 0x8a6a48) });
+  b.add(lid(P.r * 0.92, 7), 0x9c7b56, { y: P.up, rx: -Math.PI / 2 });
+  // the rope, in the tone of the rails' ropes: a band, darker below, and a lid on it that the post goes through, so that from above no gap shows between the two
+  b.cyl(P.r + 0.025, P.r + 0.035, 0.1, 0, { y: P.rope, seg: 7, open: true, outline: false, colorFn: (x, y) => (y > P.rope ? 0xc9b48a : 0x9c8660) });
+  b.add(lid(P.r + 0.025, 7), 0xd6c39c, { y: P.rope + 0.05, rx: -Math.PI / 2, outline: false });
+  return b;
+}
 /** a beacon's glass: eight round panes and, inside, the light itself. `pane`: 0..7 clockwise from the front, 8 the light;
  *  `disc`: 0 at a pane's middle, 1 at its edge. small: the jetty lamp's */
 export function panesGeo(small = false) {

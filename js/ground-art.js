@@ -24,16 +24,20 @@ export function groundOcclusion(W) {
       }
     }
   }
-  const radii = { rock: 1.15, boulder: 2.65, stump: 1.0, well: 2, sign: 0.48, pedestal: 2.45, lamp: 0.58 };
+  const radii = { rock: 1.15, boulder: 2.65, stump: 1.0, well: 2, sign: 0.48, pedestal: 2.45, lamp: 0.58,
+    duskwick_coral_shrub: 0.95, duskwick_coral_small: 0.6, duskwick_coconut_pile: 0.85, duskwick_lamp_hook_post: 0.45 };   // S-084a
+  const home = !W.realm || W.realm === 'home';   // (REGION is home's region table; another land's indices mean its own regions)
   for (const p of W.props || []) {
+    if (p.removed && !home) continue;   // (home keeps the shade it shipped with)
     const s = p.s || 1;
     if (p.type.startsWith('tree_')) {
       stamp(p.x, p.z, (p.type === 'tree_palm' ? 1.9 : 3.35) * s, 0.43);
       stamp(p.x, p.z, 0.96 * s, 0.95);
-      if (W.regionAt(p.x, p.z) === REGION.WOODS) {
+      if (home && W.regionAt(p.x, p.z) === REGION.WOODS) {
         stamp(p.x, p.z, 7.42 * Math.sqrt(s * (p.stretch || 1)), 0.9, 1);
       }
     } else if (radii[p.type]) stamp(p.x, p.z, radii[p.type] * s, 0.94);
+    else if (p.type === 'duskwick_driftwood') for (const u of [-1.1, -0.4, 0.4, 1.1]) stamp(p.x + Math.cos(p.rot) * u * s, p.z - Math.sin(p.rot) * u * s, 0.5 * s, 0.7);
   }
   for (const c of W.colliders || []) {
     if (c.kind === 'gtroot') stamp(c.x, c.z, 2.3, 0.52);

@@ -6,6 +6,7 @@ import { beforeEach, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
+import { PALETTES, REALMS } from '../js/realms/index.js';
 
 const SRC = readFileSync(join(import.meta.dir, '..', 'js', 'audio.js'), 'utf8');
 const SHIPPED = ['title', 'village', 'meadow', 'woods', 'peaks', 'shores', 'boss', 'nook', 'under_roots', 'ending'];
@@ -178,6 +179,35 @@ test('addAmbience: the shipped bed shape and the S-028 layers; bad beds are refu
   }
   expect(A.ambience('under_roots', { dim: true })).toBe('under_roots');
   expect(A.info().dim).toBe(true);
+});
+
+test('S-085: every realm\'s own tracks and beds are taken as they are, and every bed a palette names is one of them', () => {
+  for (const R of Object.values(REALMS)) {
+    for (const [n, def] of Object.entries(R.tracks || {})) expect([R.id, n, A.addTrack(n, def)]).toEqual([R.id, n, true]);
+    for (const [n, bed] of Object.entries(R.beds || {})) expect([R.id, n, A.addAmbience(n, bed)]).toEqual([R.id, n, true]);
+  }
+  expect(warns).toEqual([]);
+  // (a palette of the lands before Duskwick names what drifts in the air there: no bed of that name may ever be added)
+  const drift = new Set(Object.values(PALETTES).flatMap((P) => Object.values(P.ambience || {})).filter((b) => !A.beds.includes(b)));
+  expect([...drift].sort()).toEqual(['butterflies', 'fluff', 'leaves', 'sea', 'snow']);
+});
+
+test('S-085: Duskwick\'s theme: 16 bars at 96 bpm whose marimba plays only from layer 1; its beds as the bible writes them', () => {
+  const { tracks, beds } = REALMS.duskwick, D = tracks.duskwick;
+  expect(A.addTrack('duskwick', D)).toBe(true);
+  expect([D.bpm, D.bpb, D.sp, D.lead, D.lead2, D.startLayer, D.layers]).toEqual([96, 4, 8, 'pluck', 'marimba', 0, { lead2: 1 }]);
+  expect([D.melody.length, D.chords.split(' ').length]).toEqual([16, 16]);
+  const T = A._tracks.duskwick, c = T._c, n = parts(c);
+  expect(n.lead).toBeGreaterThan(60);
+  expect(n.lead2).toBe(n.lead);   // the same tune, in the missing voice
+  expect(pitches(c, 'lead').every((m) => m >= 70 && m <= 91)).toBe(true);   // Bb4 to G6
+  expect(beds.duskwick_town.dim).toEqual({ ev: 0.3 });
+  expect(Object.keys(beds)).toEqual(['duskwick_town', 'duskwick_shore']);
+  // the bible holds the same data, letter for letter
+  const bible = readFileSync(join(import.meta.dir, '..', 'docs', 'roadmap', 'bible', 'art-audio.md'), 'utf8'), at = bible.indexOf('\nduskwick: {\n');
+  const want = new Function('return {' + bible.slice(at, bible.indexOf('\n}', at) + 2) + '}')().duskwick;
+  expect(D).toEqual(want);
+  for (const id of Object.keys(beds)) expect(beds[id]).toEqual(new Function('return ' + new RegExp('\\| `' + id + '` \\|[^|]*\\| `([^`]+)`').exec(bible)[1])());
 });
 
 test('?noaudio=1: the stub has every S-028 call as a no-op', () => {
