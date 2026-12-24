@@ -247,7 +247,7 @@ async function drawnStill(t) {
   for (let i = 0; i < 40 && !(a && !V(t.game).stale && !redrawn(a, b)); i++) { a = b; await t.wait(250); t.frames(1); b = drawn(t.game); }
   return b;
 }
-const NAMES = ['The Isle from the Bridge', 'The Lighthouse from Islet 1', 'Where the River Starts'];
+const NAMES = ['The Isle from the Bridge', 'The Lighthouse from Islet 1', 'Where the River Starts'], DUSK = ['The Last Light', 'Steam and Stacks'];   // (home's, and Duskwick's: S-086b)
 const heading = (ui, id) => ui.journalEl.querySelector(`.jrow[data-g="${id}"]`);
 const pct = (ui) => { ui.closeMenu(true); ui.openPause(); const e = ui.pauseEl.querySelector('.tchip[data-k="pct"] b').textContent; ui.closeMenu(true); return e; };
 
@@ -843,13 +843,13 @@ export default function register(suite) {
       S.collect.vista = Object.fromEntries(['duskwick:v1', 'duskwick:v2', 'pinewhistle:v1', 'pinewhistle:v2', 'pinewhistle:v3', 'archwater:v1', 'archwater:v2', 'archwater:v3', 'home:v2'].map((k) => [k, true]));
       const c0 = S.coins, rowsOf = () => J.rows.filter((r) => r.sec === 'sketchbook').map((r) => r.title), pick = (title) => { J.select(J.rows.findIndex((r) => r.title === title)); t.frames(1); }, margin = () => ui.journalEl.querySelector('.jmargin').textContent;
       try {
-        ui.openJournal('lore'); t.eq(rowsOf().join('|'), NAMES[1], 'nine: the sketches this isle has, no page'); pick(NAMES[1]);
+        ui.openJournal('lore'); t.eq(rowsOf().join('|'), [NAMES[1], ...DUSK].join('|'), 'nine: the sketches the game has, home\'s first, no page'); pick(NAMES[1]);
         t.ok(!/sketches/.test(margin()), 'nor a note', margin()); ui.closeMenu(true); t.frames(1); await t.wait(130);
         ui.feed.clear(); draw(t, 'home:v1', 1.4);
         t.eq(feedLines(game).join('|'), [text('ui.vista.sketched', { name: NAMES[0], n: 2, total: 3, gems: 5 }), text('ui.vista.page')].join('|'), 'the tenth: two lines');
         t.ok(S.coins === c0 + 5 && S.flags['vista:ch1'] === true && !S.flags['vista:ch2'], 'five gems, the first page');
         ui.feed.clear(); V(game).finish(); draw(t, 'home:v3', 1.4); t.eq(feedLines(game).length, 1, 'the eleventh opens nothing'); V(game).finish();
-        ui.openJournal('lore'); t.eq(rowsOf().join('|'), [...NAMES, text('lore.vista.ch1.name')].join('|'), 'the Sketchbook: three sketches and the page');
+        ui.openJournal('lore'); t.eq(rowsOf().join('|'), [...NAMES, ...DUSK, text('lore.vista.ch1.name')].join('|'), 'the Sketchbook: five sketches and the page');
         pick(NAMES[2]);
         const pic = ui.journalEl.querySelector('.jdbody .vsk'), cap = ui.journalEl.querySelector('.jdbody .jstep');
         t.ok(pic && box(pic).width >= 200 && cap.textContent === text('home.vista.v3.caption'), 'a sketch large, with his caption', pic && box(pic).width);
@@ -876,7 +876,7 @@ export default function register(suite) {
         await settle(); let a = audit(); t.ok(a.rects.board && !a.count, 'the audit, empty: ' + JSON.stringify(a.list));
         t.eq(getComputedStyle(ui.boardEl.querySelector('.bgrid')).gridTemplateColumns.split(' ').length, 6, 'six to a row');
         D.press('interact', 0); t.frames(2); t.eq(ui.menu, null, 'Use puts it away'); t.eq(his(), before, 'the save is as it was');
-        S.collect.vista = { 'home:v3': true, 'home:v1': true }; S.collect.vista['duskwick:v1'] = true;
+        S.collect.vista = { 'home:v3': true, 'home:v1': true }; S.collect.vista['pinewhistle:v1'] = true;   // (a land that is not built: no place on the Board yet)
         input.setDevice('pad'); await t.wait(130); stand(); D.press('interact', 0); t.frames(2);
         t.eq(JSON.stringify(readBoard(ui)), JSON.stringify({ n: 30, on: [NAMES[0], NAMES[2]], known: [NAMES[1]] }), 'two up, in id order, a place kept for the third');
         t.eq(ui.boardEl.querySelector('.bcount').textContent, '2 of 30', 'two');
@@ -900,7 +900,7 @@ export default function register(suite) {
 
     ['a full Board, as later lands fill it: no card on the row under it in any window, and keys, pad and touch bring the chosen one into sight', async (t) => {
       const { game, D } = t, { ui, input } = game, S = await fresh(t), had = VISTAS.length, was = input.touchVisible;
-      const LANDS = { duskwick: 2, pinewhistle: 3, archwater: 3, threemills: 3, rootdeep: 2, glassway: 3, kettle: 3, saltglass: 3, driftholm: 2, starmeadow: 2 };
+      const LANDS = { pinewhistle: 3, archwater: 3, threemills: 3, rootdeep: 2, glassway: 3, kettle: 3, saltglass: 3, driftholm: 2, starmeadow: 2 };
       const L = () => [...ui.boardEl.querySelectorAll('.bslot')], grid = () => ui.boardEl.querySelector('.bgrid'), sel = () => L().findIndex((e) => e.classList.contains('sel'));
       const show = async (n) => { if (ui.menu) ui.closeMenu(true); S.collect.vista = Object.fromEntries(VISTAS.slice(0, n).map((v) => [v.id, true])); ui.openBoard(); t.frames(2); await t.wait(400); await t.nextFrame(); t.settle(); };
       const inSight = (e) => { const r = box(e), G = box(grid()); return r.top >= G.top && r.bottom <= G.bottom; };

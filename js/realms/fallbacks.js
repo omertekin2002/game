@@ -141,6 +141,7 @@ export const FALLBACKS = {
   'billboards.decal_snow_cradle': MESH,        // S-004: the lathe disc colour
   'billboards.tree_blossom_cluster': 'F-canvas:three overlapping #f6c6d8 circles with #fff1e6 centres (js/scatter.js blossomFallback)',   // S-009
   'billboards.card_fx_torchflame': 'F-canvas:six frames of two layered teardrops #f2b45a / #ffe9a8 (js/props-interior.js flameStrip)',   // S-051
+  'billboards.card_fx_zpuff': 'F-canvas:a soft cream z with a lilac edge (js/acorns-mod.js zTex)',   // S-086b
   'billboards.prop_sled_board': 'F-canvas:a framed slate with a chalk bunny (js/sled/models.js frame)',   // S-158a
   'billboards.nook_window': 'F-canvas:a day sky over a green hill (js/props-interior.js windowCard)',   // S-056b
   'billboards.nook_window_night': 'F-canvas:a night sky over a hill, two stars (js/props-interior.js windowCard)',
@@ -361,6 +362,8 @@ export const FALLBACKS = {
   'ui.sketch_home_2': SKETCH,
   'ui.sketch_home_3': SKETCH,
   'ui.sketch_home_4': SKETCH,
+  'ui.sketch_duskwick_1': SKETCH,   // S-086b
+  'ui.sketch_duskwick_2': SKETCH,
 };
 
 /** the code's kind: 'home' | 'flat' | 'canvas' | 'mesh' | 'glyph' | 'none', or null when it is not a valid code */

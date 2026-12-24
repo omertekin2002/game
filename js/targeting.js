@@ -118,7 +118,7 @@ export const TargetingMixin = {
     // aim point: aimCheck), but not while a sketch is being drawn or shown. His Board in the plaza: Read
     if (S && this.vistas && !this.vistas.card) {
       for (const o of this.world.vistas || []) {
-        if (vista(o.id) && inView(o, pl.pos.x, pl.pos.z, this.view.yaw, this.view.pitch)) cand(out, o, 'vista', o.to[0], o.to[1], o.to[2], 0, SKETCH.near, o.x, o.y, o.z, 1.6);
+        if (vista(o.id) && Math.abs(o.y - pl.pos.y) <= TC.reachY && inView(o, pl.pos.x, pl.pos.z, this.view.yaw, this.view.pitch)) cand(out, o, 'vista', o.to[0], o.to[1], o.to[2], 0, SKETCH.near, o.x, o.y, o.z, 1.6);
       }
       const b = this.world.hootsBoard;
       if (b && Math.abs(b.x - pl.pos.x) < 5 && Math.abs(b.z - pl.pos.z) < 5) { const a = A.hootsboard; cand(out, b, 'hootsboard', b.x, b.y + a[0], b.z, a[1], TC.boardRange, b.x, b.y, b.z, 2.5); }
@@ -196,7 +196,7 @@ export const TargetingMixin = {
     }
     // a bottle of the Bottle Chain and a Lamp Log in its niche (W.bottles, W.logs; S-075a, js/letters-mod.js) until found
     if (S) for (const list of LETTER_LISTS) for (const it of this.world[list] || []) {
-      if (Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5 || hasFound(S, it.kind, it.key)) continue;
+      if (Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5 || hasFound(S, it.kind, it.key) || (it.gate && this.letterShut(it))) continue;
       const a = A[it.kind], y = it.kind === 'bottle' ? Math.max(it.y, 0) : it.y;   // (afloat: at the water's surface)
       cand(out, it, it.kind, it.x, y + a[0], it.z, a[1], TC.secretRange, it.x, y, it.z, 0.8);
     }

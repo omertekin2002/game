@@ -818,12 +818,12 @@ describe('the landmarks (S-084b)', () => {
     expect(M.max.y - M.min.y).toBeGreaterThan(0.33); expect(M.max.y - M.min.y).toBeLessThan(0.45); expect(M.max.y).toBeLessThan(0.1);   // it hangs from its origin
   });
 
-  test('twenty instanced types, the kit\'s with them, and what stands but once: four landmarks, seven pieces of the kit; at most 24 a land', () => {
+  test('twenty-two instanced types, the kit\'s with them, and what stands but once: four landmarks, seven pieces of the kit; at most 24 a land', () => {
     expect(W.scatterTypes).toEqual(['boulder', 'bush', 'duskwick_chimney', 'duskwick_coconut_pile', 'duskwick_coral_shrub', 'duskwick_coral_small', 'duskwick_driftwood', 'duskwick_hot_pool_rim', 'duskwick_lamp_hook_post', 'duskwick_moth_lantern',
-      'duskwick_stilt_house', 'flowers', 'grass', 'kit_bench', 'kit_hollow_door', 'kit_jetty_post', 'pot', 'rock', 'shell', 'tree_palm']);
-    expect(W.scatterTypes).toHaveLength(20);
+      'duskwick_stilt_house', 'flowers', 'grass', 'kit_bench', 'kit_hollow_door', 'kit_jetty_post', 'kit_ruin_lampstump', 'pot', 'rock', 'shell', 'sign', 'tree_palm']);
+    expect(W.scatterTypes).toHaveLength(22);
     for (const t of ONCE) expect([t, of(t).length]).toEqual([t, 1]);
-    const drawn = new Set([...W.props, ...W.deco].map((p) => p.type).concat(W.ruins.map((r) => r.kind), 'kit_beacon', 'kit_jetty_lamp', 'duskwick_moth_lantern', 'kit_bench', 'kit_rootgate', 'kit_rootgate_plug', W.portals.flatMap((p) => p.piece || []), W.gates.flatMap((g) => (g.type === 'star_door' ? 'gate_star_door' : []))));
+    const drawn = new Set([...W.props, ...W.deco].map((p) => p.type).concat(W.ruins.map((r) => r.kind), 'kit_beacon', 'kit_jetty_lamp', 'duskwick_moth_lantern', 'kit_bench', 'kit_rootgate', 'kit_rootgate_plug', W.portals.flatMap((p) => p.piece || []), W.curios.flatMap((c) => c.prop || []), W.gates.flatMap((g) => (g.type === 'star_door' ? 'gate_star_door' : []))));
     expect([...drawn].sort()).toEqual([...W.scatterTypes, ...ONCE, ...ONE_OF].sort());
   });
 

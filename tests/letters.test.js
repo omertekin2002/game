@@ -59,7 +59,7 @@ describe('the texts', () => {
       if (s.sign) expect(md).toContain(s.sign);
     }
     expect(ids.filter((id) => !known.has(id))).toEqual([]);
-    expect(all.filter(hasLetter).map((r) => r.key)).toEqual(['home:12']);   // a step that ships a letter adds its key here
+    expect(all.filter(hasLetter).map((r) => r.key)).toEqual(['duskwick:1', 'home:12', 'duskwick:4', 'duskwick:9', 'duskwick:10']);   // a step that ships a letter adds its key here
   });
   test('the first Lamp Log is the myth, one paragraph a line', () => {
     expect(letterIds(LOGS[0]).body).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => 'lore.myth.' + n));
@@ -103,17 +103,17 @@ test('the models: a corked bottle without its sand when afloat, and the arched n
 describe('found and counted', () => {
   test('n of the letters there are to find; one whose text is not in the game yet counts once it is found', () => {
     const S = save();
-    expect([letterCount(S, 'bottle'), letterCount(S, 'log')]).toEqual([{ n: 0, total: 1 }, { n: 0, total: 0 }]);
+    expect([letterCount(S, 'bottle'), letterCount(S, 'log')]).toEqual([{ n: 0, total: 2 }, { n: 0, total: 3 }]);
     mark(S, 'bottle', 'home:12');
-    expect([foundLetter(S, BOTTLES[11]), foundLetter(S, BOTTLES[0]), letterCount(S, 'bottle')]).toEqual([true, false, { n: 1, total: 1 }]);
-    const T = { 'lore.bottle.1.head': 'A test', 'lore.bottle.1.body': 'A test.' };
+    expect([foundLetter(S, BOTTLES[11]), foundLetter(S, BOTTLES[0]), letterCount(S, 'bottle')]).toEqual([true, false, { n: 1, total: 2 }]);
+    const T = { 'lore.bottle.2.head': 'A test', 'lore.bottle.2.body': 'A test.' };
     addText(T);
     try {
-      expect(letterCount(S, 'bottle')).toEqual({ n: 1, total: 2 });
-      mark(S, 'bottle', 'duskwick:1');
-      expect(letterCount(S, 'bottle')).toEqual({ n: 2, total: 2 });
+      expect(letterCount(S, 'bottle')).toEqual({ n: 1, total: 3 });
+      mark(S, 'bottle', 'threemills:2');
+      expect(letterCount(S, 'bottle')).toEqual({ n: 2, total: 3 });
     } finally { dropText(Object.keys(T)); }
-    expect([hasText('lore.bottle.1.head'), letterCount(S, 'bottle')]).toEqual([false, { n: 2, total: 2 }]);
+    expect([hasText('lore.bottle.2.head'), letterCount(S, 'bottle')]).toEqual([false, { n: 2, total: 2 }]);
     mark(S, 'bottle', 'home:3');   // a key the save keeps that is no letter's
     expect(letterCount(S, 'bottle').n).toBe(2);
   });

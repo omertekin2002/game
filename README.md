@@ -293,7 +293,8 @@ species back).
 Sir Rollo waits in Under the Roots: `G.debug.realm('under_roots')`, `dungeon.open('r7:B1')`, `dungeon.warp('r8')`; in the fight
 `G.debug.actors.boss('roll')`, `('pebbles')` or `('sulk')` picks his next move, and `G.debug.killBoss()` ends it. Leave the dungeon after his
 handover and come back, and he naps: Use wakes him for his rematch.
-`G.debug.gates()` lists a land's tool gates, `G.debug.prizes()` the 24 things its prize chests hold (S-086a).
+`G.debug.gates()` lists a land's tool gates, `G.debug.prizes()` the 24 things its prize chests hold (S-086a),
+`G.debug.acorns()` its Sleeping Acorns and whether they are near, awake or snoring (S-086b); `G.debug.vistas.go('duskwick:v1')` stands Pip at an easel.
 `G.debug.actors.spawn('sizzle_beetle')` and `spawn('coco_clonk')` put Duskwick's two creatures 4 m ahead of Pip anywhere (the
 `sandbox` has the room for a charge). `G.debug.mote.place('cloaked')` puts the Lamp Thief 3 m ahead (`'open'`, `'bright'` for his other forms; `.pose('startle')`
 on what it returns makes him jump, `G.debug.mote.clear()` takes him away).

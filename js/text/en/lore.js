@@ -3,8 +3,20 @@
 // at most 450 characters) and lore.log.<n>.title / .body / .sign (at most 560). A letter's text ships with the step that
 // places it (js/content/letters.js counts it as one to find once its text is here).
 export default {
+  'lore.bottle.1.head': 'Bottle 1 · about twelve hundred years old',   // Duskwick's (S-086b), with Lamp Logs 4, 9 and 10
+  'lore.bottle.1.body': 'To whoever finds this: I am Oona, and I carried the seeds home this time. First I took them up the tall stones in the east to show the stars, like the Keepers do. Keeper Glim says to write it down so the next one knows it can be done. It can be done! The Catchers are big, but they stop to breathe, and that is when you go. The Tree said thank you. Out loud.',
+  'lore.bottle.1.sign': '— Oona, aged eight and a half, apprentice, Duskwick',
   'lore.bottle.12.head': 'Bottle 12 · about a hundred years old',   // unsigned: no .sign; the body is js/data.js SECRETS' line (LOCKED)
   'lore.bottle.12.body': 'To whoever finds this: the Great Tree sneezes about once every hundred years. Keep a hanky handy. P.S. The crabs are friendlier than they look.',
+  'lore.log.4.title': 'The Firstlight',
+  'lore.log.4.body': 'Before we gave the seed back, we lit one lamp from it and carried the flame home across the water in a clay pot. It burns now in the great lamp at the top of our Tower. Every lamp we own is lit from it, and every child\'s naming lamp. We call it the Firstlight. Do not let it go out. If it ever burns low, do not poke it. Wake it gently, with more light.',
+  'lore.log.4.sign': '— Keeper Taper',
+  'lore.log.9.title': 'The Spiral',
+  'lore.log.9.body': 'We carve the spiral on every beacon, bench and doorstep we make. We took it from her brow. It means the way home: start anywhere on it, follow it round, and you come to the middle. Our benches always face her, even on isles where you cannot see her over the sea. If you are ever lost, find a spiral and sit down. Then look straight ahead.',
+  'lore.log.9.sign': '— Keeper Glim',
+  'lore.log.10.title': 'Wickhaven',
+  'lore.log.10.body': 'We build Wickhaven on stilts because the tide comes up to say hello twice a day, and moths do not care for wet feet. Every house has one window that faces the Tower. If you can see the Tower\'s light from your bed, you are home. Leave a lamp in your own window too. Somebody out on the water may be looking for theirs.',
+  'lore.log.10.sign': '— Keeper Chandry',
   // S-076: the pages of Hoot's Sketchbook, at ten, twenty and thirty sketches
   'lore.vista.ch1.name': 'I. Near Shores',
   'lore.vista.ch1': 'Chapter I: Near Shores. Ten views, all within a good flap of home. A view, I have decided, is a place that agrees to hold still while you look at it.',

@@ -2,9 +2,10 @@
 //  lamplighterTrim   the brass corners and the spiral lock plate that make the shipped chest the Lamplighters' (js/props.js chestParts)
 //  GATE_MODELS       what stands for the gates of tools still to come (W.gates; ART BRIEFs: systems.md#brief-gates):
 //                    a tide stone, a hookbloom, a mound of soft earth
-//  rockModel         the rock of W.rocks: the bank a Hollow's door is set in, the alcove behind a star door, a heap of coral round a chest. Their solids are
+//  rockModel         the rock of W.rocks: the bank a Hollow's door is set in, the alcove behind a star door, a heap of coral round a chest, a bit of wall for a Lamp Log (S-086b). Their solids are
 //                    js/world-const.js ROCK_SOLID: keep the two together
 //  KEEP_MODELS       Duskwick's four keepsakes, by their ids (js/props.js secretModel)
+//  acornModel, bedModel, lookModel   S-086b: a Sleeping Acorn (js/acorns-mod.js), what one lies in, the small things of W.curios with a `look`; their solids: world-const.js BED_SOLID, LOOK_SOLID
 //  prizeBuilt        a hood trim and a Field Notes sticker held up (js/tool-run.js ITEM_MODELS)
 // No assets.js here: the world worker loads this file through props.js.
 import * as THREE from 'three';
@@ -135,7 +136,17 @@ function heap(T) {
   }
   return b.build();
 }
-const ROCKS = { bank, alcove, heap };
+/** a bit of the old terrace wall, three courses of dark stones 1.4 m tall, for a Lamp Log's niche to be set in (S-086b) */
+function wall(T) {
+  const b = new GB(), rnd = (i) => { const h = Math.sin(i * 12.9898) * 43758.5453; return h - Math.floor(h); };
+  b.box(1.6, 1.25, 0.42, mix(T.dark, 0x000000, 0.25), { y: 0.55, outline: false });
+  let k = 0;
+  [[-0.02, 0.5, 4], [0.47, 0.42, 3], [0.88, 0.42, 4]].forEach(([y, h, n], j) => { const w = 1.9 / n; for (let i = 0; i < n; i++) { k++; const e = (rnd(k) - 0.5) * 0.12; b.add(new THREE.BoxGeometry(w - 0.03 + e, h - 0.02, 0.66 + 0.1 * rnd(k + 9), 2, 2, 2), 0, { x: -0.95 + (i + 0.5) * w, y: y + h / 2 + (j === 2 ? 0.05 * (rnd(k + 4) - 0.5) : 0), z: -0.02, ry: e * 0.6, jitter: 0.09, seed: k, colorFn: tone(T) }); } });
+  stone(b, T, -1.02, 0.12, 0.12, 0.3, 0.34, 0.3, 21, 0); stone(b, T, 1.04, 0.06, -0.05, 0.26, 0.26, 0.28, 23, 0);
+  for (const [x, z, r] of [[-0.55, 0.02, 0.24], [0.62, -0.08, 0.2]]) b.sphere(r, T.growth, { x, y: 1.3, z, sy: 0.32, ws: 7, hs: 3, t1: Math.PI / 2, outline: false });
+  return b.build();
+}
+const ROCKS = { bank, alcove, heap, wall };
 export const rockModel = (kind, t) => once(`rock_${kind}_${t}`, () => ROCKS[kind](TONES[t]));
 
 // ---------------------------------------------------------------- Duskwick's keepsakes
@@ -202,3 +213,134 @@ export function prizeBuilt(kind, hex) {
     return b.build();
   });
 }
+
+// ---------------------------------------------------------------- S-086b: the Sleeping Acorns and what they lie in
+/** a line over a face looking along +z, w wide, its points [x, y, z] */
+function stroke(P, w) {
+  const pos = [];
+  for (let i = 0; i + 1 < P.length; i++) {
+    const [ax, ay, az] = P[i], [bx, by, bz] = P[i + 1], l = Math.hypot(bx - ax, by - ay) || 1, ox = (-(by - ay) / l) * w * 0.5, oy = ((bx - ax) / l) * w * 0.5;
+    const q = [[ax + ox, ay + oy, az], [ax - ox, ay - oy, az], [bx + ox, by + oy, bz], [bx - ox, by - oy, bz]];
+    pos.push(...q[0], ...q[1], ...q[2], ...q[1], ...q[3], ...q[2]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+/** col_acorn_sleeping: an acorn 0.25 m tall in its cap, a little to one side, its eyes shut (≤ 200 triangles) */
+export const acornModel = () => once('acorn', () => {
+  const b = new GB(), CAP = 0x7a5a3a, r = 0.092, y = 0.1, front = (x, v) => 0.004 + Math.sqrt(Math.max(0, r * r - x * x - ((v - y) / 1.08) ** 2)), ink = { outline: false };
+  b.sphere(r, 0, { y, sy: 1.08, ws: 10, hs: 6, glow: 0.35, colorFn: (x, v, z, nx, ny) => mix(0xa8693a, 0xe2ab68, 0.35 + 0.4 * ny + 2.2 * (v - y) + 0.12) });
+  b.sphere(r * 1.17, 0, { y: y + 0.028, sy: 0.92, t1: Math.PI / 2.05, ws: 10, hs: 3, glow: 0.2, colorFn: (x, v, z, nx, ny) => mix(0x5f4329, 0x9a7449, 0.25 + 0.6 * ny + 0.25 * Math.sin(x * 90) * Math.sin(z * 90)) });
+  b.cyl(0.009, 0.016, 0.05, CAP, { x: 0.006, y: y + 0.145, rz: -0.25, seg: 4 });
+  for (const s of [-1, 1]) {
+    const cx = s * 0.036, P = [-1, -0.4, 0.4, 1].map((k) => { const x = cx + k * 0.019, v = y - 0.004 - 0.011 * (1 - k * k); return [x, v, front(x, v)]; });
+    b.add(stroke(P, 0.008), 0x3a2a20, ink);
+    const bx = s * 0.057, bv = y - 0.03;
+    b.add(new THREE.CircleGeometry(0.013, 5), 0xf09a78, { x: bx, y: bv, z: front(bx, bv) - 0.002, ry: s * 0.65, glow: 0.4, ...ink });
+  }
+  b.add(stroke([[-0.009, y - 0.034, front(0.009, y - 0.034)], [0, y - 0.039, front(0, y - 0.039)], [0.009, y - 0.034, front(0.009, y - 0.034)]], 0.006), 0x3a2a20, ink);
+  return b.build();
+});
+/** the stump of an old palm, its roots round the acorn that lies before it (at the origin) */
+function bedStump() {
+  const b = new GB(), bark = (x, y, z, nx, ny) => (ny > 0.8 ? 0xcaa06c : mix(0x5a3c28, 0xa87a4c, 0.35 + 0.3 * ny + 0.35 * (Math.sin(y * 42) > 0.2 ? 1 : 0)));
+  b.cyl(0.235, 0.33, 0.66, 0, { y: 0.28, z: -0.62, rx: -0.08, seg: 9, colorFn: bark });
+  for (const r of [0.07, 0.15]) b.add(new THREE.RingGeometry(r, r + 0.018, 9).rotateX(-Math.PI / 2 - 0.08), 0x9a6c42, { y: 0.614, z: -0.645, outline: false });
+  for (const [a, l] of [[0.62, 0.62], [-0.62, 0.66], [1.5, 0.5], [-1.45, 0.52], [2.6, 0.42], [-2.5, 0.45]]) {   // (0: toward the acorn)
+    const at = (d, y) => [Math.sin(a) * d, y, -0.62 + Math.cos(a) * d];
+    b.tube([at(0.2, 0.2), at(0.36, 0.1), at(0.3 + l * 0.5, 0.05), at(0.3 + l, -0.05)], 0.055, 0, { tseg: 6, rs: 5, colorFn: bark });
+  }
+  for (const [x, z, s] of [[0.16, -0.42, 1], [-0.2, -0.36, 0.8]]) b.add(new THREE.ConeGeometry(0.02, 0.2 * s, 3), 0x5a9a58, { x, y: 0.08, z, rz: x, outline: false });
+  return b.build();
+}
+/** warm black stones with a crack between them: the acorn lies in the mouth of it */
+function bedStones() {
+  const b = new GB(), T = TONES.dune;
+  stone(b, T, -0.2, 0.16, -0.5, 0.36, 0.4, 0.32, 3); stone(b, T, 0.42, 0.1, -0.28, 0.24, 0.3, 0.24, 5); stone(b, T, -0.52, 0.05, -0.16, 0.16, 0.16, 0.16, 7, 0); stone(b, T, 0.18, 0.02, -0.62, 0.2, 0.2, 0.18, 9, 0);
+  return b.build();
+}
+/** a planked box of coral flowers, the acorn asleep in the middle of them (the origin: 0.27 m over the planks) */
+function bedFlowers() {
+  const b = new GB(), top = -0.05, F = [0xff8f7a, 0xfff1e6, 0xffd98a, 0xff8f7a, 0xc9b6ec];
+  b.box(1.2, 0.24, 0.36, 0, { y: top - 0.12, colorFn: (x, y, z, nx, ny) => mix(0x6d4e36, 0xb08a5e, 0.35 + 0.3 * ny + 0.25 * (Math.floor((x + 5) / 0.24) % 2)) });
+  b.box(1.1, 0.02, 0.28, 0x4d3626, { y: top + 0.005, outline: false });
+  for (let i = 0; i < 12; i++) {
+    const x = (i < 6 ? -1 : 1) * (0.17 + (i % 6) * 0.068), z = i % 2 ? 0.07 : -0.08, h = 0.1 + 0.05 * ((i * 5) % 3);
+    b.add(new THREE.ConeGeometry(0.035, h + 0.03, 3), i % 3 ? 0x5a9a58 : 0x3fa79a, { x, y: top + h / 2, z, outline: false });
+    if (i % 3 !== 1) b.ico(0.052, F[i % 5], { x, y: top + h + 0.01, z, detail: 0, sy: 0.7, ry: i, glow: 0.12 });
+  }
+  return b.build();
+}
+const BEDS = { stump: bedStump, stones: bedStones, flowers: bedFlowers };
+export const bedModel = (bed) => (Object.hasOwn(BEDS, bed) ? once('bed_' + bed, BEDS[bed]) : null);
+
+// ---------------------------------------------------------------- S-086b: small things to look at (W.curios `look`)
+/** a slab of rock leaning back, 0.6 m tall, and a drawing in chalk on its face: lines in the face's own frame (m, 0, 0 its middle) */
+function chalkSlab(lines, w = 0.028) {
+  const b = new GB(), lean = 0.5, T = TONES.riser, g = new THREE.BoxGeometry(1.24, 0.94, 0.26, 4, 3, 1), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), c = Math.abs(x) > 0.5 && Math.abs(y) > 0.4 ? 0.8 : 1; p.setXYZ(i, x * c + 0.04 * Math.sin(y * 7), y * c + 0.045 * Math.sin(x * 5 + 1), z > 0 ? z : z * (1 + 0.3 * Math.sin(x * 4))); }
+  b.add(g, 0, { y: 0.28, z: -0.06, rx: -lean, flat: true, colorFn: (x, y, z, nx, ny, nz) => (nz > 0.6 ? mix(0x5b4d4d, 0x7a6a66, 0.4 + 0.4 * Math.sin(x * 9 + y * 6)) : tone(T)(x, y, z, nx, ny)) });
+  stone(b, T, -0.62, 0.02, 0.12, 0.2, 0.18, 0.17, 4, 0); stone(b, T, 0.58, 0.0, 0.2, 0.15, 0.13, 0.15, 8, 0);
+  for (const P of lines) b.add(stroke(P.map(([x, y]) => [x, y, 0]), w).translate(0, 0, 0.137), 0xf4efe6, { y: 0.28, z: -0.06, rx: -lean, outline: false, glow: 0.3 });
+  return b.build();
+}
+const arc = (cx, cy, rx, ry, a0, a1, n = 10) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]; });
+/** a chalk moth holding a lantern, two wobbly lines of writing under it */
+const chalkMoth = () => chalkSlab([
+  arc(0, 0.12, 0.055, 0.12, 0, TAU, 10), ...[-1, 1].flatMap((s) => [arc(s * 0.19, 0.17, 0.15, 0.13, 0, TAU, 10), arc(s * 0.15, 0.03, 0.09, 0.08, 0, TAU, 8), [[s * 0.02, 0.24], [s * 0.06, 0.33], [s * 0.12, 0.36]]]),
+  [[0.06, 0.02], [0.3, -0.03]], arc(0.31, -0.1, 0.055, 0.07, 0, TAU, 8),
+  ...[-0.2, -0.3].map((y, k) => Array.from({ length: 17 }, (_, i) => [-0.42 + i * 0.045 + k * 0.03, y + (i % 2 ? 0.03 : -0.02) + 0.008 * Math.sin(i * 3)])),
+]);
+/** a big tree on a small island, and an arrow over the waves */
+const chalkTree = () => chalkSlab([
+  arc(-0.2, 0.16, 0.2, 0.17, -0.3, TAU - 0.9, 12), [[-0.23, 0.02], [-0.22, -0.14]], [[-0.16, 0.02], [-0.16, -0.14]], arc(-0.2, -0.2, 0.24, 0.07, 0.1, Math.PI - 0.1, 8),
+  ...[-0.24, -0.33].map((y) => Array.from({ length: 13 }, (_, i) => [-0.44 + i * 0.05, y + (i % 2 ? 0.018 : -0.018)])),
+  [[0.42, -0.18], [0.24, 0.14]], [[0.24, 0.04], [0.24, 0.14], [0.33, 0.09]],
+]);
+/** a flat rock with six shells on it in a row, the smallest first, and a pebble */
+function shellRow() {
+  const b = new GB(), T = TONES.riser, C = [0xff8f7a, 0xf2b45a, 0xe88fb4, 0xfff1e6, 0xff8f7a, 0xb79ae0];
+  b.add(new THREE.CylinderGeometry(0.62, 0.72, 0.42, 9, 1), 0, { y: 0.1, sz: 0.58, jitter: 0.06, seed: 3, colorFn: tone(T) });
+  let x = -0.5;
+  C.forEach((c, i) => {   // fans lying on their backs, ribbed, the hinge away from who looks
+    const r = 0.036 + i * 0.011, n = 5, s = new THREE.Shape(); x += r;
+    s.moveTo(0, -r * 0.9);
+    for (let k = 0; k <= n * 2; k++) { const a = Math.PI * (1.12 - (1.24 * k) / (n * 2)), q = r * (k % 2 ? 1.08 : 0.94); s.lineTo(Math.cos(a) * q, Math.sin(a) * q); }
+    const g = new THREE.ExtrudeGeometry(s, { depth: r * 0.55, bevelEnabled: false }).rotateX(1.05).rotateY(Math.sin(i * 5) * 0.25);
+    b.add(g, 0, { x, y: 0.335 + r * 0.3, z: 0.08, flat: true, glow: 0.1, outline: false, colorFn: (u, v, z) => mix(c, 0xffffff, Math.max(0, 0.45 - ((z - 0.08) / r) * 0.5) * 0.6 + (Math.sin((u - x) * (30 / r) * 0.6) > 0 ? 0.12 : 0)) });
+    x += r + 0.034;
+  });
+  b.ico(0.045, 0x5f6470, { x: x + 0.05, y: 0.335, z: 0.08, detail: 0, sy: 0.7 });
+  return b.build();
+}
+/** six flat stones, one on the other, and a leaf for a flag */
+function stoneStack() {
+  const b = new GB(), T = TONES.riser; let y = 0;
+  [[0.3, 0.17], [0.25, 0.15], [0.21, 0.14], [0.16, 0.12], [0.125, 0.1], [0.085, 0.09]].forEach(([r, h], i) => { b.ico(1, 0, { x: 0.025 * Math.sin(i * 2.3), y: y + h * 0.42, z: 0.02 * Math.cos(i * 1.7), sx: r, sy: h * 0.62, sz: r * 0.9, ry: i * 1.1, detail: 1, jitter: 0.12, seed: i + 2, colorFn: tone(T) }); y += h; });
+  b.cyl(0.008, 0.01, 0.3, 0x8a6545, { x: 0.03, y: y + 0.1, seg: 4, rz: -0.08 });
+  const s = new THREE.Shape(); s.moveTo(0, 0); s.quadraticCurveTo(0.09, 0.09, 0.22, 0.02); s.quadraticCurveTo(0.1, -0.07, 0, 0);
+  b.add(new THREE.ExtrudeGeometry(s, { depth: 0.008, bevelEnabled: false, curveSegments: 4 }), 0x5fae5a, { x: 0.045, y: y + 0.2, z: -0.004 });
+  return b.build();
+}
+/** a paper kite like a moth, stuck up a palm's trunk that leans toward +x (its axis 1.5 m up is the origin's): 2.75 m up, its string down to a small bow round the trunk */
+function mothKite() {
+  const b = new GB(), cx = 0.25, cy = 2.75, z = 0.3, paper = (g, c, o = {}) => b.add(g, c, { x: cx, y: cy, z, rz: 0.22, rx: -0.12, glow: 0.2, ...o });
+  const shape = (P) => { const s = new THREE.Shape(); s.moveTo(...P[0]); for (const q of P.slice(1)) (q.length > 2 ? s.quadraticCurveTo(...q) : s.lineTo(...q)); return new THREE.ExtrudeGeometry(s, { depth: 0.014, bevelEnabled: false, curveSegments: 5 }); };
+  for (const s of [-1, 1]) {
+    paper(shape([[0, 0.12], [s * 0.3, 0.52, s * 0.62, 0.4], [s * 0.66, 0.1, s * 0.36, 0.0], [0, -0.04]]), 0xf6ecd2);
+    paper(shape([[0, 0.0], [s * 0.36, -0.02, s * 0.36, -0.22], [s * 0.2, -0.44, 0, -0.16]]), 0xd9c8ee);
+    for (const f of [0.02, -0.006]) { paper(new THREE.CircleGeometry(0.085, 10), 0xf2b45a, { x: cx + s * 0.38, y: cy + 0.21 + s * 0.09, z: z + f, ry: f < 0 ? Math.PI : 0, outline: false }); paper(new THREE.CircleGeometry(0.04, 8), 0x5b4a7a, { x: cx + s * 0.38, y: cy + 0.21 + s * 0.09, z: z + f * 1.5, ry: f < 0 ? Math.PI : 0, outline: false }); }
+    b.tube([[cx - 0.05 + s * 0.02, cy + 0.2, z + 0.02], [cx - 0.06 + s * 0.1, cy + 0.36, z + 0.04], [cx - 0.08 + s * 0.17, cy + 0.42, z + 0.02]], 0.009, 0x5b4a7a, { tseg: 4, rs: 3, outline: false });
+  }
+  b.cyl(0.03, 0.022, 0.42, 0x5b4a7a, { x: cx - 0.01, y: cy + 0.02, z: z + 0.012, rz: 0.22, seg: 5 });
+  b.tube([[cx, cy - 0.16, z], [0.2, 2.2, 0.34], [0.06, 1.85, 0.3], [0, 1.52, 0.245]], 0.008, 0xf4ead8, { tseg: 9, rs: 3, outline: false });
+  b.add(new THREE.TorusGeometry(0.235, 0.012, 4, 14).rotateX(Math.PI / 2).rotateZ(-0.3), 0xf4ead8, { y: 1.5, outline: false });
+  for (const s of [-1, 1]) { b.torus(0.05, 0.011, 0xb55d4c, { x: s * 0.055, y: 1.52, z: 0.25, sy: 0.7, rs: 4, ts: 8, outline: false }); b.box(0.02, 0.13, 0.01, 0xb55d4c, { x: s * 0.03, y: 1.44, z: 0.255, rz: s * 0.35, outline: false }); }
+  return b.build();
+}
+const LOOKS = { chalk_moth: chalkMoth, chalk_tree: chalkTree, shell_row: shellRow, stone_stack: stoneStack, moth_kite: mothKite };
+/** curio `look` → its model */
+export const lookModel = (look) => (Object.hasOwn(LOOKS, look) ? once('look_' + look, LOOKS[look]) : null);
+export const LOOK_KEYS = Object.keys(LOOKS);

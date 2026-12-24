@@ -1,6 +1,6 @@
 // The Bottle Chain and the Lamp Logs in the page (S-075a; js/letters-mod.js, js/hud/letter.js, js/hud/journal-lore.js): part of the
-// `collect` suite (js/debug/tests/collect.js), its layout tests of `journal-layout`. No land has a bottle or a log yet, so they
-// are planted in the sandbox with G.debug.collect.place (test text) and cleared again.
+// `collect` suite (js/debug/tests/collect.js), its layout tests of `journal-layout`. Bottles and logs are planted in the sandbox with
+// G.debug.collect.place (test text where a letter has none yet) and cleared again; the real ones in their land: js/debug/tests/duskwick-finds.js.
 import { audit, contrast, frameContrast } from '../../hud/hud.js';
 import { SAVE_KEY, SECRETS } from '../../data.js';
 import { Assets } from '../../assets.js';
@@ -119,7 +119,6 @@ export const letterTests = [
       const L = letterText(BOTTLES[0]), k = card(ui);
       t.ok(/\bhand_oona\b/.test(k.cls) && /\blpaper\b/.test(k.cls), 'on letter paper, in Oona\'s hand', k.cls);
       t.ok(k.head === L.head && k.body.join() === L.body.join().replace(/\*/g, '') && k.sign === L.sign, 'heading, letter, signature', k);
-      t.eq(ui.letterEl.querySelector('.ltext em').textContent, 'somewhere', 'the words between asterisks are italic');
       t.eq(S.collect.bottle['duskwick:1'], true, 'found');
       t.eq(store.get(SAVE_KEY).collect.bottle['duskwick:1'], true, 'and saved, with the card still up');
       t.ok(game.clock.hold && !feed(ui).some((l) => /letter in a bottle/.test(l)), 'the world waits, and so does the toast', feed(ui));
@@ -133,12 +132,14 @@ export const letterTests = [
       t.frames(2);
       t.ok(!drawnOf(game, o).g.visible && !(game.target && game.target.kind === 'bottle'), 'the bottle is gone', game.target && game.target.label);
       t.eq(clinks(() => { far(); t.frames(5); near(); t.frames(30); }).length, 0, 'and silent');
+      D.collect.place('bottle', 2, 40, 6); ui.openLetter('bottle', 2); t.frames(1);   // (one without its text yet: it has a word in italics)
+      t.eq(ui.letterEl.querySelector('.ltext em').textContent, 'somewhere', 'the words between asterisks are italic'); ui.closeMenu(true); t.frames(1); await t.wait(130);
       // the Lore tab
       ui.letter.art = {};
       openLore(t);
       t.ok(ui.letter.art.bottle, 'a found letter\'s paper is asked for as the tab lists it', ui.letter.art);
       let r = lore(ui, 'Bottles');
-      t.eq(r.secs.join('|'), 'Keepsakes|Bottles', 'a section of its own; no Lamp Logs while the game has none');
+      t.eq(r.secs.join('|'), 'Keepsakes|Bottles|Lamp Logs', 'a section of its own, before the Lamp Logs');
       t.eq(r.rows.length, 12, 'twelve slots');
       t.ok(r.rows[0].title === 'Bottle 1 · Oona' && !r.rows[0].dim && r.rows.slice(1).every((x, i) => x.title === `Bottle ${i + 2} · ?` && x.dim), 'Oona\'s by name, the rest by number', r.rows);
       ui.journal.select(r.rows[1].i); t.frames(1);
@@ -169,7 +170,7 @@ export const letterTests = [
       ui.closeMenu(true); t.frames(1);
     } finally { await done(t); }
   }],
-  ['a Lamp Log: three notes within 8 m as its spiral glows up, Read · Lamp Log from the front only, the print, "✿ Lamp Log 4 (1/1)", then a dark, empty niche', async (t) => {
+  ['a Lamp Log: three notes within 8 m as its spiral glows up, Read · Lamp Log from the front only, the print, "✿ Lamp Log 4 (1/3)", then a dark, empty niche', async (t) => {
     const { game, ui, D, settings } = t;
     await sandbox(t);
     try {
@@ -197,7 +198,7 @@ export const letterTests = [
       t.ok(k.head === 'The Firstlight' && k.sign === '— Keeper Taper', 'its title and its keeper', k);
       t.eq(getComputedStyle(ui.letterEl.querySelector('.lsheet')).color, 'rgb(61, 47, 34)', 'in the Lamplighters\' ink');
       t.frames(20); t.press('interact'); t.frames(2);
-      t.ok(ui.menu === null && feed(ui).includes('✿ Lamp Log 4 (1/1)'), 'the toast', feed(ui));
+      t.ok(ui.menu === null && feed(ui).includes('✿ Lamp Log 4 (1/3)'), 'the toast', feed(ui));
       t.eq(S.collect.log['duskwick:4'], true, 'found');
       t.ok(it.g.visible && !it.page.visible && it.spiral.x === 0, 'the niche stays: its page gone, its spiral dark');
       t.ok(!(game.target && game.target.kind === 'log'), 'and offers nothing more');
@@ -334,18 +335,18 @@ export const letterLayoutTests = [
     D.collect.place('log', 4, 0, 0);   // (for its test text)
     const added = await firstPage();
     try {
-      for (const [kind, n] of [['bottle', 12], ['log', 4], ['log', 1]]) {
+      for (const [kind, n] of [['bottle', 12], ['bottle', 1], ['log', 4], ['log', 1]]) {
         t.ok(ui.openLetter(kind, n), kind + ' ' + n + ' opens');
         for (let i = 0; i < 80 && ui.letter.art[kind] === 'loading'; i++) await t.wait(50);
         t.frames(2); await t.nextFrame(); t.settle();
         const sheet = ui.letterEl.querySelector('.lsheet'), art = !!Assets.url('ui', PAPERS[kind]), R = rects(ui), [l, tp, r, b] = R.sheet;
         t.eq(sheet.classList.contains('painted'), art, kind + ': ' + (art ? 'on the painting' : 'on plain paper'));
-        const long = n === 1, name = kind + ' ' + n;
+        const long = kind === 'log' && n === 1, slant = n === 12 ? -4 : 0, name = kind + ' ' + n;
         t.ok(l >= 0 && r <= innerWidth && (long ? (b - tp) / (r - l) > 1.4 : ui.lay === 'land' || Math.abs((b - tp) / (r - l) - 4 / 3) < 0.02), name + (long ? ': a page longer than 3:4, as wide as the screen has room for' : ': a 3:4 sheet, inside the screen'), R);
         if (!long && ui.lay !== 'land') t.ok(tp >= R.view[1] - 1 && b <= R.view[3] + 1 && R.view[1] >= 0 && R.view[3] <= innerHeight && ui.letter.below() === 0, name + ': the whole sheet shows at once', R);
         if (kind === 'log' && art) t.ok(...pageArt(sheet, name));
         const cs = getComputedStyle(sheet.querySelector('.ltext')), m = new DOMMatrix(cs.transform);
-        t.near(Math.atan2(m.b, m.a) * 180 / Math.PI, kind === 'bottle' ? -4 : 0, 0.05, name + (kind === 'bottle' ? ': Shellby\'s hand climbs 4 degrees' : ': the print stands straight'));
+        t.near(Math.atan2(m.b, m.a) * 180 / Math.PI, slant, 0.05, name + (slant ? ': Shellby\'s hand climbs 4 degrees' : kind === 'bottle' ? ': Oona\'s is upright' : ': the print stands straight'));
         t.eq(cs.fontStyle, 'normal', name + ': upright letters');
         t.ok(R.text.length >= 2 && R.text.every((q) => q[0] >= l + 6 && q[2] <= r - 6 && q[1] >= tp && q[3] <= b), kind + ': every line on it', R);
         t.ok(parseFloat(getComputedStyle(sheet.querySelector('.ltext')).fontSize) >= 13, kind + ': large enough to read', getComputedStyle(sheet.querySelector('.ltext')).fontSize);

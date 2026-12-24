@@ -426,7 +426,7 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
   Lore tab opens it as often as one likes.
 - **Lamp Logs** are thirty pages of the Lamplighters' Book, in small stone niches with a spiral on the keystone. A waiting
   page's spiral glows, and brightens with a soft light, a few sparks and three soft notes as Pip comes within 8 m: **Read · Lamp Log**, a ruled page in plain print. The
-  first ones are on Duskwick; until then the Lore tab does not mention them.
+  first ones are on Duskwick (S-086b).
 - **Completion** (S-074): what is left, land by land. The line on top is the whole percentage, the one the tracker (§10)
   shows. Under it a heading for each land that is out, with its share, then **Whole game**; a pick on a heading folds or
   unfolds it (the land Pip is in and Whole game start unfolded). A land's rows, each "found/total" with its picture:
@@ -731,6 +731,13 @@ balcony), two lie under twinkling mounds of soft earth (the Digging Paws), and o
 lantern folded from sums, a warm pebble with a map on it and a lamp hook grown into the coral. All four together light Duskwick's shelf in the Nook, and its plaque reads their fifth line.
 A round Spiral door is set in a bank of the dunes and another in the cliff of the third terrace, both shut until their Hollows are built. On the north plain one of the Great Tree's roots breaks out of the ground in an arch
 that points toward home, with a little door packed shut with earth. A basalt stone with a wave carved on it stands by the mouth of the lagoon, and on the reef a door with a moon and seven stars closes an alcove.
+
+The rest of what there is to find there (S-086b). Six **Sleeping Acorns** lie about the isle, a hand high, breathing, their eyes shut: by an old palm's stump on Candle Knoll, between warm stones at the hot pools, in a box
+of flowers on a house's deck, on a terrace, under the great root's arch and by the half arch. Within 10 m one hears a soft snore every four seconds and sees a golden "z" of cloud drift up. Nothing wakes them
+yet: that is the Sunglass's (Act II's end). Two of Hoot's easels: **The Last Light** on the Tower's balcony, over the whole isle, and **Steam and Stacks** on a dune before the Three Chimneys. Oona's
+letter, the first of the Bottle Chain, lies on the west beach. Three pages of the Lamplighters' Book: "The Firstlight" in the wall of the Tower, behind its stair; "The Spiral" in a bit of old wall between
+the hot pools; "Wickhaven" behind the star door, where nobody gets to it before the Starsong. And small things to look at, for no reward: empty lamp-stands along the Old Shore Walk, a chalk moth, piles
+of counted coconuts, a kite stuck in a palm, signs, tide pools, driftwood, a stack of stones. They stand so that no 40 × 40 m of the isle is without something to find, to see or to walk to.
 
 **Prize chests** (S-086a). In each land of Acts II and III three chests hold one thing found nowhere else instead of gems: a furnishing for the Nook, a trim for Pip's hood and a sticker for Hoot's Field Notes. Pip
 holds it up: "You found Candle Gold!" All three are listed under Keepsakes in the Field Notes; a sticker also sits in the corner of its land's map. Duskwick's are the Wickhaven Lantern String, Candle Gold

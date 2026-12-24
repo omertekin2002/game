@@ -110,7 +110,11 @@
   "out of reach (S-086a): the chests for later tools from wherever he can stand; earth, heap and banks stop him where they are drawn": 10.8,
   "once a tool has opened them (S-086a): what was under earth and in the heap stands free, opens, and does so after a Continue": 22.5,
   "the prize chests (S-086a): each gives its one thing in its own words, once; the sticker on the map card, all of them in the Field Notes": 19.5,
-  "its finds are drawn (S-086a): each group on the screen where its record is, the leaf-flag on the Lantern Stack, a mound that twinkles": 23.2
+  "its finds are drawn (S-086a): each group on the screen where its record is, the leaf-flag on the Lantern Stack, a mound that twinkles": 23.2,
+  "its letters (S-086b): the bottle and Lamp Logs 4 and 9 on foot with no tool, read and saved; Log 10 neither heard nor offered while the star door is shut": 5.4,
+  "Hoot's two easels (S-086b): Steam and Stacks on foot, The Last Light up on the Tower's ledge and not from the ground under it; sketched in both cameras, paid once, up on their cards": 21.7,
+  "the Sleeping Acorns (S-086b): on foot to each; a soft snore every 4 s within 10 m and a golden z with it, no prompt; one that is awake is gone": 37.1,
+  "its curios and sites (S-086b): each says its line, by turns in both cameras; the round door at the foot of the cliff is out of reach": 21.1
  },
  "realm": {
   "terrain, water, scenery and the world-bound modules rebuild with no leaks: two rebuild({ modules: true }) rounds, the same builds, the new ones read everywhere": 33.1,

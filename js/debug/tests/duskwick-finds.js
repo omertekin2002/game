@@ -1,4 +1,4 @@
-// S-086a: the in-page tests of Duskwick's finds (js/realms/isle-finds.js, js/finds-mod.js): findsTests({ enter, put, walk, settle }) → the test list, with the helpers of
+// S-086a, S-086b: the in-page tests of Duskwick's finds (js/realms/isle-finds.js, js/finds-mod.js, js/acorns-mod.js): findsTests({ enter, put, putUp, walk, settle }) → the test list, with the helpers of
 // js/debug/tests/duskwick.js. Where they lie and what the solver says of them is tests/isle-finds.test.js; here Pip goes to them with the stick and uses them.
 //   on foot          from the nearest path or plank to each bench, open chest, keepsake and the root-gate, in both cameras by turns: its prompt, a real Use, what it gives and what
 //                    is saved; under the root's arch and out before its door
@@ -7,6 +7,10 @@
 //   once a tool opens them   the earth's and the heap's gates in the save: the chest stands there and opens, and does after a Continue; not before
 //   the prizes       the Lantern String, the trim and the sticker, each with its box; the sticker on the map card's corner, in the Field Notes' Keepsakes; G.debug.prizes
 //   seen             each group drawn (pixels: there and not there), the round doors silent, the star door's line by day
+//   letters          S-086b: on foot to the bottle and Logs 4 and 9, each read and saved, Oona's hand, "(1/2)"; Log 10 silent and out of reach while the star door is shut
+//   easels           v2 on foot, v1 up on the ledge and not from the ground under it; both cameras, sketched, paid once, on their cards
+//   acorns           on foot to all six: a snore every 4 s within 10 m with a z over it, no prompt, breathing; gone once the save has it awake
+//   curios           each one's prompt and line, word for word; the site at the Vault out of reach
 import { EV } from '../../events.js';
 import { SAVE_KEY } from '../../data.js';
 import { store } from '../../core.js';
@@ -16,13 +20,20 @@ import { ROOT_DOOR } from '../../props-kit.js';
 import { stickerOf } from '../../hud/nav.js';
 import { t as text } from '../../text/index.js';
 import { REALMS } from '../../realms/index.js';
+import { snoreVol } from '../../acorns-mod.js';
 
 const ID = 'duskwick';
 const label = (game) => (game.target ? game.target.label : null);
 const ahead = (q, d, u = 0) => { const a = q.rot ?? q.facing; return [q.x + Math.sin(a) * d + Math.cos(a) * u, q.z + Math.cos(a) * d - Math.sin(a) * u]; };
+/** the walk grid with the bushes closed too (the game's leaves them open: they can be cut) */
+function bushless(W) {
+  const G = W.buildWalk().slice(), n = W.size, h = W.half;
+  for (const c of W.colliders) if (c.kind === 'bush' && c.active !== false) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const a = Math.floor(c.x + h) + i, b = Math.floor(c.z + h) + j; if (Math.hypot(a - h + 0.5 - c.x, b - h + 0.5 - c.z) < c.r + 0.3) G[b * n + a] = 0; }
+  return G;
+}
 /** the way on foot over the walk grid from (x, z) to a cell for which end(cx, cz) holds → [[x, z], …] or null. Cells with a wall beside them cost more */
 function route(W, x, z, end) {
-  const n = W.size, h = W.half, walk = W._route || (W._route = W.buildWalk()), at = (a, b) => (Math.floor(b + h) * n + Math.floor(a + h)), from = new Map(), cost = new Map(), s = at(x, z), heap = [[0, s]];
+  const n = W.size, h = W.half, walk = W._route || (W._route = bushless(W)), at = (a, b) => (Math.floor(b + h) * n + Math.floor(a + h)), from = new Map(), cost = new Map(), s = at(x, z), heap = [[0, s]];
   const tight = (k) => !walk[k - 1] || !walk[k + 1] || !walk[k - n] || !walk[k + n];
   cost.set(s, 0);
   while (heap.length) {
@@ -51,15 +62,16 @@ function read(t) { const d = t.ui.dlg, out = d ? d.lines.slice() : []; t.dlgDone
 /** every gem on the ground picked up */
 function gather(t) { t.frames(40); for (let i = 0; i < 40 && t.game.pickups.length; i++) { const p = t.game.pickups[0]; t.D.teleport(p.pos.x, p.pos.z, 0, 0); t.frames(6); } }
 
-export function findsTests({ enter, put, walk, settle }) {
+export function findsTests({ enter, put, putUp, walk, settle }) {
   /** the test in the land with a save where nothing of it is found; everything put back */
   const run = (fn) => async (t) => {
-    const S = t.game.S, had = structuredClone({ chests: S.chests, secrets: S.secrets, travel: S.travel, flags: S.flags, items: S.items, abilities: S.abilities, coins: S.coins });
+    const S = t.game.S, had = structuredClone({ chests: S.chests, secrets: S.secrets, travel: S.travel, flags: S.flags, collect: S.collect, items: S.items, abilities: S.abilities, coins: S.coins });
     try {
       for (const k of Object.keys(S.chests)) if (k.startsWith(ID)) delete S.chests[k];
       for (const k of Object.keys(S.secrets || {})) if (k.startsWith(ID)) delete S.secrets[k];
       for (const k of Object.keys(S.travel)) if (k.includes(ID)) delete S.travel[k];
       for (const k of Object.keys(S.flags)) if (k.includes(ID)) delete S.flags[k];
+      for (const k in S.collect) S.collect[k] = {};
       S.items = {}; S.abilities = {}; delete S.flags.equip;
       const W = await enter(t);
       if (W) await fn(t, W, t.game.S);
@@ -273,11 +285,11 @@ export function findsTests({ enter, put, walk, settle }) {
       const { game, D } = t, sc = game.scenery, gl = game.renderer.getContext();
       const px = () => { game.renderer.render(game.scene, game.camera); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
       const ids = [...sc.finds.keys()];
-      t.eq(ids.slice().sort().join(' '), ['tide-1', 'hook-1', 'dig-1', 'dig-2', 'gap-1:pole', ...W.rocks.map((r) => r.id)].sort().join(' '), 'a group for each stand-in and each rock');
+      t.eq(ids.slice().sort().join(' '), ['tide-1', 'hook-1', 'dig-1', 'dig-2', 'gap-1:pole', ...W.rocks.map((r) => r.id), ...W.acorns.filter((a) => a.bed).map((a) => a.id + ':bed'), ...W.curios.filter((c) => c.look).map((c) => c.id)].sort().join(' '), 'a group for each stand-in, each rock, each acorn\'s bed and each small thing to look at');
       const spots = { 'tide-1': 4, 'dig-1': 3, 'dig-2': 3, 'gap-1:pole': 4, 'hook-1': 9 };
       for (const id of ids) {
-        const g = sc.finds.get(id).group, q = g.position, d = spots[id] ?? 7, a = g.rotation.y, x = q.x + Math.sin(a + 0.3) * d, z = q.z + Math.cos(a + 0.3) * d, y = Math.max(W.hAt(x, z), q.y - 0.5) + 1.7;
-        const shot = t.view.setShot({ pos: q.clone().set(x, y, z), look: q.clone().setY(q.y + (id === 'hook-1' ? 3 : 0.7)), fov: 60, cut: true, priority: 99 });
+        const g = sc.finds.get(id).group, q = g.position, small = /:(a\d:bed|chalk|kite|shells|cairn|log-9|fill)/.test(id), d = spots[id] ?? (small ? 3.2 : 7), a = g.rotation.y, x = q.x + Math.sin(a + 0.3) * d, z = q.z + Math.cos(a + 0.3) * d, y = Math.max(W.hAt(x, z), q.y - 0.5) + 1.7;
+        const shot = t.view.setShot({ pos: q.clone().set(x, y, z), look: q.clone().setY(q.y + (id === 'hook-1' ? 3 : /kite|fill-1/.test(id) ? 2.4 : small ? 0.35 : 0.7)), fov: 60, cut: true, priority: 99 });
         t.frames(2, { draw: true });
         const on = px(); g.visible = false; const off = px(); g.visible = true;
         let n = 0; for (let i = 0; i < on.length; i += 4) if (Math.abs(on[i] - off[i]) + Math.abs(on[i + 1] - off[i + 1]) + Math.abs(on[i + 2] - off[i + 2]) > 24) n++;
@@ -286,6 +298,134 @@ export function findsTests({ enter, put, walk, settle }) {
       }
       const m = gateAt(W, 'dig-1'), put0 = game.fx.sparkle; let near = 0; game.fx.sparkle = function (x, y, z, ...r) { if (Math.hypot(x - m.x, z - m.z) < 1) near++; return put0.call(this, x, y, z, ...r); };
       try { put(t, m.x + 5, m.z + 3); t.frames(200); const by = near; near = 0; put(t, -8, 100); t.frames(200); t.ok(by >= 3 && near === 0, 'the mound twinkles while he is near', [by, near]); } finally { game.fx.sparkle = put0; }
+    })],
+
+    ['its letters (S-086b): the bottle and Lamp Logs 4 and 9 on foot with no tool, read and saved; Log 10 neither heard nor offered while the star door is shut', run(async (t, W, S) => {
+      const { game, D, ui } = t, feed = () => ui.feed.lines.filter((l) => !l.out).map((l) => l.e.textContent), card = () => { const q = ui.letterEl.querySelector('.lsheet'); return { cls: q.className, head: q.querySelector('.ltitle').textContent, body: [...q.querySelectorAll('.ltext p')].map((p) => p.textContent).join(' '), sign: q.querySelector('.lsign').textContent }; };
+      const bottle = W.bottles[0], log = (n) => W.logs.find((l) => l.n === n);
+      for (const [o, cam, prompt, head, toast, up] of [[bottle, 'fp', 'Open · A bottle', 'Bottle 1 · about twelve hundred years old', '✿ A letter in a bottle! (1/2)', 0.15], [log(4), 'tp', 'Read · Lamp Log', 'The Firstlight', '✿ Lamp Log 4 (1/3)', 0.28], [log(9), 'fp', 'Read · Lamp Log', 'The Spiral', '✿ Lamp Log 9 (2/3)', 0.28]]) {
+        const name = o.key + ' by ' + cam, [fx, fz] = o.kind === 'log' ? ahead(o, 1.35) : [o.x, o.z];
+        D.setView(cam, { instant: true });
+        t.eq(JSON.stringify(goTo(t, W, fx, fz, o.kind === 'log' ? 0.75 : 1.3)), 'null', name + ': on foot to it');
+        t.eq(lookAt(t, o.x, o.y + up, o.z), prompt, name + ': its prompt');
+        t.press('interact'); t.frames(2);
+        const T = 'lore.' + o.kind + '.' + o.n, c = card();
+        t.ok(ui.menu === 'letter' && c.head === head && c.body === text(T + '.body') && c.sign === text(T + '.sign'), name + ': its words, whole', c);
+        t.ok(S.collect[o.kind][o.key] === true && store.get(SAVE_KEY).collect[o.kind][o.key] === true, name + ': found, and saved with the card up');
+        if (o === bottle) { const e = ui.letterEl.querySelector('.lsheet'), cs = getComputedStyle(e); t.ok(/\bhand_oona\b/.test(c.cls) && cs.color === 'rgb(91, 74, 122)' && parseFloat(getComputedStyle(e.querySelector('.ltext')).fontSize) < parseFloat(cs.fontSize), 'in Oona\'s hand: her ink, small', [c.cls, cs.color]); }
+        await t.wait(130); t.frames(20); t.press('interact'); t.frames(2);
+        t.ok(ui.menu === null && feed().includes(toast), name + ': folded up, ' + toast, feed());
+        t.ok(!/bottle|Lamp Log/.test(lookAt(t, o.x, o.y + up, o.z) || ''), name + ': not offered again');
+        await t.wait(130);
+      }
+      // the third log: from before the star door, both cameras; then as if S-208 had opened it
+      const L = log(10), star = gateAt(W, 'star-1'), sfx = t.G.audio.sfx, heard = []; t.G.audio.sfx = function (n, o) { heard.push([n, o && o.x]); return sfx.call(this, n, o); };
+      try {
+        for (const cam of ['fp', 'tp']) {
+          D.setView(cam, { instant: true });
+          for (const u of [0, 0.7, -0.7]) { put(t, ...ahead(star, 0.75, u), star.x, star.z); D.look(Math.atan2(L.x - game.player.pos.x, L.z - game.player.pos.z), 0); D.move(0, 1); t.frames(20); t.ok(!/Lamp Log/.test(lookAt(t, L.x, L.y + 0.3, L.z) || ''), cam + ': nothing to read through the door', label(game)); }
+        }
+        t.frames(60);
+        t.ok(!heard.some(([n]) => n === 'logChime') && !S.collect.log[L.key], 'and nothing to be heard behind it');
+        t.ok(game.openGate(star), 'the door opened'); put(t, 100, 0); t.frames(4); heard.length = 0;
+        const [x, z] = ahead(L, 1.1); put(t, x, z, L.x, L.z); t.frames(4);
+        t.ok(heard.some(([n, at]) => n === 'logChime' && at === L.x), 'then it chimes');
+        t.eq(lookAt(t, L.x, L.y + 0.28, L.z), 'Read · Lamp Log', 'and can be read'); t.press('interact'); t.frames(2); t.eq(card().head, 'Wickhaven', 'the page about the town');
+      } finally { t.G.audio.sfx = sfx; if (ui.menu) ui.closeMenu(true); t.frames(1); }
+      t.eq(JSON.stringify([...(game.modErrs || [])]), '[]', 'no module error');
+    })],
+
+    ['Hoot\'s two easels (S-086b): Steam and Stacks on foot, The Last Light up on the Tower\'s ledge and not from the ground under it; sketched in both cameras, paid once, up on their cards', run(async (t, W, S) => {
+      const { game, D, ui } = t, V = game.vistas, [v1, v2] = W.vistas, p = game.player.pos, prompt = () => { game._tgt = null; t.frames(3); return label(game); };
+      const back = (v, d = 1.1, u = 0.5) => [v.x - Math.sin(v.look.yaw) * d - Math.cos(v.look.yaw) * u, v.z - Math.cos(v.look.yaw) * d + Math.sin(v.look.yaw) * u];
+      S.collect.vista = {}; V.paint();
+      const draw = (v, cam, name) => {
+        const coins = S.coins;
+        D.look(v.look.yaw, v.look.pitch); t.eq(prompt(), 'Sketch · ' + name, `${v.id} by ${cam}: with the look on its view`);
+        D.look(v.look.yaw + 0.6, v.look.pitch); t.ok(!/Sketch/.test(prompt() || ''), `${v.id} by ${cam}: not with the look elsewhere`); D.look(v.look.yaw, v.look.pitch); prompt();
+        t.press('interact'); t.frames(2); t.ok(V.card && V.card.v.id === v.id, `${v.id} by ${cam}: the pencil`); V.finish(); t.frames(2);
+        return S.coins - coins;
+      };
+      D.setView('fp', { instant: true });
+      t.eq(JSON.stringify(goTo(t, W, ...back(v2), 0.8)), 'null', 'v2: on foot to where one sketches');
+      D.teleport(...back(v2), v2.look.yaw, v2.look.pitch); t.frames(10);
+      t.eq(draw(v2, 'fp', 'Steam and Stacks'), 5, 'v2: five gems');
+      t.ok(S.collect.vista[v2.id] === true && store.get(SAVE_KEY).collect.vista[v2.id] === true && V.view.shown.includes(v2.id), 'v2: saved, and on its card');
+      D.setView('tp', { instant: true }); t.frames(10); t.eq(draw(v2, 'tp', 'Steam and Stacks'), 0, 'v2 again: nothing');
+      // v1: from the top of the last flight over the walkway on to the ledge
+      const start = [118.6, -119.9], way = [[120.6, -119.9], [121.6, -119.6], back(v1, 1, 0.45)];
+      for (const cam of ['tp', 'fp']) {
+        D.setView(cam, { instant: true }); putUp(t, ...start, 32, Math.PI / 2);
+        t.eq(JSON.stringify(walk(t, way, { near: 0.35 })), 'null', `v1 by ${cam}: along the walkway to the easel`); t.near(p.y, 32, 0.02, `v1 by ${cam}: up on the ledge`);
+        t.eq(draw(v1, cam, 'The Last Light'), cam === 'tp' ? 5 : 0, `v1 by ${cam}: ${cam === 'tp' ? 'five gems' : 'and only once'}`);
+        // one goes past it to the ledge's other end, the way to the Lantern Stack; into the easel he does not walk
+        D.look(Math.atan2(v1.x - p.x, v1.z - p.z), 0); D.move(0, 1); t.frames(60); D.move(0, 0); t.frames(4); t.ok(Math.hypot(p.x - v1.x, p.z - v1.z) > 0.5, `v1 by ${cam}: solid`, Math.hypot(p.x - v1.x, p.z - v1.z));
+      }
+      t.ok(S.collect.vista[v1.id] === true && V.view.shown.includes(v1.id), 'v1: saved, on its card');
+      // from the plateau right under it: no prompt, no coach line, nothing in his way
+      const under = back(v1, 1, 0.45), H = W.hAt(...under);
+      D.teleport(...under, v1.look.yaw, v1.look.pitch); t.frames(10);
+      t.near(p.y, H, 0.4, 'on the ground under the ledge'); t.ok(!/Sketch/.test(prompt() || ''), 'nothing to sketch from there', label(game));
+      t.eq(JSON.stringify([...(game.modErrs || [])]), '[]', 'no module error');
+    })],
+
+    ['the Sleeping Acorns (S-086b): on foot to each; a soft snore every 4 s within 10 m and a golden z with it, no prompt; one that is awake is gone', run(async (t, W, S) => {
+      const { game, D } = t, p = game.player.pos, mod = game.modules.find((m) => m.name === 'acorns'), of = (a) => mod.items.find((i) => i.o === a), snores = [], sfx = t.G.audio.sfx;
+      t.G.audio.sfx = function (n, o) { if (n === 'snore') snores.push({ x: o.x, vol: o.vol, t: game.time }); return sfx.call(this, n, o); };
+      try {
+        W.acorns.forEach((a, i) => {
+          const cam = i % 2 ? 'tp' : 'fp', near = a.bed === 'flowers' ? 1.5 : 1.1;
+          D.setView(cam, { instant: true });
+          t.eq(JSON.stringify(goTo(t, W, a.x, a.z, near)), 'null', `${a.id} by ${cam}: on foot to it`);
+          t.eq(lookAt(t, a.x, a.y + 0.12, a.z), null, `${a.id} by ${cam}: fast asleep, and nothing to press`);
+          t.ok(snores.some((s) => s.x === a.x), `${a.id}: heard on the way`);
+        });
+        // at the first one, from too far off and then from within its reach
+        const a = W.acorns[0], it = of(a), out = [a.x + Math.sin(a.rot) * 11.5, a.z + Math.cos(a.rot) * 11.5], by = [a.x + Math.sin(a.rot) * 8.5, a.z + Math.cos(a.rot) * 8.5];
+        put(t, ...out, a.x, a.z); t.frames(260); snores.length = 0; t.frames(300); t.ok(!snores.length && !it.puff.visible, 'silent from 11.5 m, no z');
+        put(t, ...by, a.x, a.z); const t0 = game.time, ys = [], hs = []; let shown = 0;
+        for (let i = 0; i < 60 * 13; i++) { t.frames(1); if (it.puff.visible) { shown++; ys.push(it.puff.position.y - a.y); } hs.push(it.g.scale.y); }
+        const mine = snores.filter((s) => s.x === a.x), gaps = mine.slice(1).map((s, i) => s.t - mine[i].t);
+        t.ok(mine.length === 4 && mine[0].t - t0 < 1 && gaps.every((g) => Math.abs(g - 4) < 0.1), 'from 8.5 m one soon and then every 4 s', [mine.map((s) => s.t - t0), gaps]);
+        t.ok(Math.abs(mine[0].vol - snoreVol(8.5)) < 0.7, 'as loud as is meant from there', mine[0].vol);
+        const A = t.G.audio, own = A.stub ? null : await A.render('snore', { x: 0, y: 0, z: 8.5, vol: snoreVol(8.5) }, { sec: 1.6, listener: { x: 0, y: 0, z: 0, yaw: 0 } }), bed = own && await A.render(null, null, { bed: 'duskwick_shore', sec: 3 }), db = (m) => 20 * Math.log10(Math.max(m.rmsL, m.rmsR));
+        if (own && bed) t.ok(db(own) > db(bed) - 18 && db(own) < db(bed) - 6, 'soft, but not lost in the surf', [db(own), db(bed)]);
+        t.ok(shown > 60 * 8 && Math.min(...ys) < 0.4 && Math.max(...ys) > 0.9, 'a z with each, swelling out of it and drifting up', [shown, Math.min(...ys), Math.max(...ys)]);
+        t.ok(Math.abs(Math.max(...hs) - 1.04) < 0.003 && Math.abs(Math.min(...hs) - 0.96) < 0.003, 'it breathes 4 % either way', [Math.min(...hs), Math.max(...hs)]);
+        t.eq(D.acorns().map((q) => q.id).join(), W.acorns.map((q) => q.id).join(), 'G.debug.acorns');
+        // the z on the screen: from 1.3 m, with it and without it
+        D.setView('fp', { instant: true }); put(t, ...ahead(a, 1.3), a.x, a.z); D.lookAt(a.x, a.y + 0.4, a.z); for (let i = 0; i < 400 && !(it.z > 1 && it.z < 1.3); i++) t.frames(1);
+        const gl = game.renderer.getContext(), px = () => { game.renderer.render(game.scene, game.camera); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
+        const diff = (o) => { const on = px(); o.visible = false; const off = px(); o.visible = true; let n = 0; for (let i = 0; i < on.length; i += 4) if (Math.abs(on[i] - off[i]) + Math.abs(on[i + 1] - off[i + 1]) + Math.abs(on[i + 2] - off[i + 2]) > 24) n++; return n / (on.length / 4); };
+        t.frames(1, { draw: true }); t.ok(diff(it.puff) > 0.003 && diff(it.g) > 0.004, 'both to be seen', [diff(it.puff), diff(it.g)]);
+        // awake (S-161a): not here any more; a save without it: asleep again
+        S.collect.acorn[a.id] = true; t.frames(3); snores.length = 0; t.frames(300);
+        t.ok(!it.g.visible && !it.puff.visible && !snores.some((s) => s.x === a.x), 'awake: gone, and silent'); t.ok(of(W.acorns[1]).g.visible !== undefined && !D.acorns()[1].awake, 'the others sleep on');
+        delete S.collect.acorn[a.id]; t.frames(3); t.ok(it.g.visible, 'asleep again without it');
+      } finally { t.G.audio.sfx = sfx; }
+      t.near(p.y, W.hAt(p.x, p.z), 0.5, 'on the ground');
+    })],
+
+    ['its curios and sites (S-086b): each says its line, by turns in both cameras; the round door at the foot of the cliff is out of reach', run(async (t, W, S) => {
+      const { game, D } = t, grid = W.bfs(W.buildWalk()), had = JSON.stringify([S.coins, S.chests, S.collect]); let n = 0;
+      for (const c of W.curios) {
+        if (!/:(site|lampstand|chalk|coconuts|kite|warmtoes|driftwood|tidepool|palm|gullrock|chalktree|shells|cairn|signpost|fill)-/.test(c.id)) continue;
+        const cam = n++ % 2 ? 'tp' : 'fp', q = c.at || c, r = (q.r || (c.solid && (c.solid.r || c.solid.hz)) || 0) + 0.9, front = c.rot || 0, want = c.verb + ' · ' + text(c.label), up = c.aim ?? { sign: 1.05, kit_ruin_lampstump: 0.8 }[c.prop] ?? 0.35;
+        D.setView(cam, { instant: true });
+        let got = null, ways = 0;
+        for (const da of [0, 0.7, -0.7, 1.5, -1.5, 2.4, -2.4, Math.PI]) {
+          const x = q.x + Math.sin(front + da) * r, z = q.z + Math.cos(front + da) * r;
+          if (!W.isReached(grid, x, z, false) || Math.abs(W.ground(x, z) - c.y) > 1.2) continue;
+          ways++; put(t, x, z, q.x, q.z); got = lookAt(t, q.x, c.y + up, q.z); if (got === want) break;
+        }
+        if (c.site === 'vaultDoor') { t.ok(ways === 0, 'the Vault\'s door: nobody gets there before its stair opens'); continue; }
+        if (!t.eq(got, want, `${c.id} by ${cam}: its prompt`)) continue;
+        t.press('interact'); t.frames(2); t.eq(read(t).join(' / '), text(c.lines[0]), `${c.id}: its line`);
+      }
+      t.eq(n, W.curios.filter((c) => !/look$/.test(c.id)).length, 'all of them'); t.ok(n >= 37, 'and that many', n);
+      t.eq(JSON.stringify([S.coins, S.chests, S.collect]), had, 'they give nothing and save nothing');
+      // the door seen from the ledge at its foot: the line is there for S-297
+      const v = W.curios.find((c) => c.site === 'vaultDoor'); put(t, v.x, v.z - 1.4, v.x, v.z); t.eq(lookAt(t, v.x, v.y + 1.2, v.z), 'Look · A round stone door', 'its line waits');
     })],
   ];
 }

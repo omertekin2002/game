@@ -831,7 +831,7 @@ placements). All rows here are core.
 | `card_fx_crown_lantern` | the glow sprite of each crown lantern when lit | 128² webp alpha ≤ 8 KB | `card`: "A soft round glow of warm golden light with a brighter core, no object, just light. Palette: #ffe9a8 #f2b45a." | white-key, additive | `F-canvas`: radial gradient `#ffe9a8` → 0 | S-095 |
 | `decal_tree_ring` | the ring carved on the Tree per 25 acorns | 512×128 webp alpha ≤ 20 KB | `decal`: "A thin carved band of tiny leaves and acorns running around in a horizontal strip, cut softly into tree bark. Palette: #6f5a44 #8a5a3c #f2c43a." | white-key | `F-none` | S-161 |
 | `kit_sapling` texture | the sapling's leaf card | 256² webp alpha ≤ 25 KB | `card`: "A young sapling's top: a small fan of fresh bright leaves on a thin twig. Palette: #9cb84a #c8e07a #6f5a44." | as above | `F-canvas` | S-161 |
-| `card_fx_zpuff` | the "z" snore puff over a Sleeping Acorn (visual twin of the snore) | 128² webp alpha ≤ 8 KB | `card`: "A tiny soft cloud puff shaped like a lowercase letter z drawn as a cloud, cream with a lilac shadow." (the one allowed letter shape: it is a cloud, not text) | white-key | `F-glyph:z` billboard | S-161 |
+| `card_fx_zpuff` | the "z" snore puff over a Sleeping Acorn (visual twin of the snore) | 128² webp alpha ≤ 8 KB | `card`: "A tiny soft cloud puff shaped like a lowercase letter z drawn as a cloud, cream with a lilac shadow." (the one allowed letter shape: it is a cloud, not text) | white-key | `F-canvas` z, cream with a lilac edge | S-086b |
 | `sketch_home_1`-`_4` | Hoot's four home vista sketches | 512×288 webp ≤ 45 KB each | `sketch`: the vista's view (subjects in `./atlas-home.md#vistas`) + "Palette: #f4e9c4 #8aa83c #5aaef2 #f6a6c0." | resize | `F-canvas`: cream card with the vista's name in Fredoka | S-076 |
 | `prop_home_hoots_board` texture | the board's cork face | 512×256 webp ≤ 40 KB | `tile`-like: "A cork pinboard surface with a few brass pins and paper corners, flat." | make_seamless 512 | `F-flat:#c98b4b` | S-076 |
 | `ui_wenna_glow` | soft-gold full-screen vignette when Wenna speaks | 1024×576 webp alpha ≤ 40 KB | `card`: "A soft golden light vignette: transparent centre, warm gold glow toward the edges and corners." | white-key inverted (key the centre) | CSS radial gradient | S-065 |
@@ -2184,7 +2184,7 @@ last column. `LIM` entries default to `[3, 0.05]`.
 |---|---|---|
 | `benchSit` | `T({f: 220, f1: 180, d: 0.15, v: 0.12})` + `bell(t+0.1, 1568, 0.8, 0.3)` | bench lamp lights |
 | `rootgate` | `rumble` 1.2 s + `rootGrow` | roots part |
-| `acornSnore` (**cue**, emitter within 10 m) | `T({f: 140, f1: 110, d: 0.9, v: 0.05, a: 0.4, type: 'triangle', vib: [3, 6]})` every 2.4 s | `card_fx_zpuff` above the acorn |
+| `snore` (**cue**, emitter within 10 m; as built in S-086b) | `N({d: 1.4, v: 0.03, a: 0.5, type: 'lowpass', f: 400, f1: 250})` every 4 s, played 15 dB up (`snoreVol`, `js/acorns-mod.js`) to be heard over a land's murmur | `card_fx_zpuff` above the acorn |
 | `acornWake` | `T({f: 400, f1: 800, d: 0.2, v: 0.1, type: 'triangle'})` (a yawn) + `sparkle` | sapling sprouts |
 | `saplingGrow` | `rootGrow` at rate 1.5 + `leaves` | sapling scales up over 1.2 s |
 | `bottleBob` (**cue**, emitter within 15 m of a washed-up bottle) | `bubble` at 0.4 every 1.8 s + `tink` | `glassway_card_bottle_glint` |

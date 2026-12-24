@@ -572,10 +572,10 @@ benches and 1 root-gate stub. Chests hold 30 gems each.
 
 | id | Spot | Anchor |
 |---|---|---|
-| `acorn-1` | Candle Knoll, between the roots of the old palm by the summit ring | (12, −24) r 8 |
+| `acorn-1` | Candle Knoll, between the roots of an old palm's stump by the summit ring | (12, −24) r 8 |
 | `acorn-2` | Ember Sands, in a warm crack of the largest hot-pool rim | (−124, −46) r 6 |
-| `acorn-3` | Wickhaven, in the flower box on house N2's deck (on deck) | (−20, 56) r 3 |
-| `acorn-4` | Coral Steps, among coral shrubs on the 9 m terrace | (156, 20) r 8 |
+| `acorn-3` | Wickhaven, in a flower box on house N2's deck, against its south rope | (−20, 56) r 3 |
+| `acorn-4` | Coral Steps, among coral shrubs on the 9 m terrace | (145, 23) r 5 |
 | `acorn-5` | Tower Head, under the root-gate's root arch | (52, −108) r 5 |
 | `acorn-6` | Tower Head, on the saddle beside the half arch | (82, −84) r 6 |
 
@@ -590,8 +590,8 @@ benches and 1 root-gate stub. Chests hold 30 gems each.
 water). Letter: Bottle Chain letter 3 (`./lore.md#bottles`; see [Decisions](#decisions)).
 
 **Lamp Logs** (5): `log-1` given by Granny Wick in ch8 (Long House door); `log-2` given at the first-beacon beat when
-she reads it over the chart (`./story.md#beacon-1`); placed niches (`kit_log_niche`): `log-3` the Tower base, west
-wall, (118, −126) r 3; `log-4` Ember Sands, the hot-pool terrace wall (−112, −58) r 6; `log-5` Coral Steps, behind a
+she reads it over the chart (`./story.md#beacon-1`); placed niches (`kit_log_niche`): `log-3` the Tower base,
+north-west wall, (122, −127) r 2; `log-4` Ember Sands, the hot-pool terrace wall (−112, −58) r 6; `log-5` Coral Steps, behind a
 star door on the Reef Shelf (170, 80) r 8 (Starsong, night only, S-208). Default numbers 1-5 (text in
 `./lore.md#lamp-logs`).
 
@@ -658,6 +658,20 @@ Critical path (ch8, then ch12) needs only the Lantern; the Tower's own Sunglass 
 | Coconut stash | `duskwick_coconut_pile` | 3 in the Coco Grove and on Tower Head (−84, 46), (−98, 30), (70, −130) | `Look · A pile of coconuts` · "A neat pile of coconuts, every one with a tooth mark. Somebody has been counting them." |
 | Moth kite | kite card in a palm | 2: (−60, −10), (150, 0) | `Look · A kite` · "A paper kite shaped like a moth, stuck in the palm. Its string is tied in a very small, very determined bow." |
 | Warm-toe sign | `sign` | 2: Ember Sands entry (−64, 22), Black Cove (−130, −30) | `Read · A sign` · "BLACK SAND IS WARM SAND. Walk quickly and look like you meant to." |
+
+**Seventeen more** (S-086b; decision 37): with the table above alone the fill pass had to help 21 of the 73 land cells, so these were
+written for the emptiest ones, most of them at things that lie there already.
+
+| Type | Prop | Count · anchors | Prompt · lines |
+|---|---|---|---|
+| Driftwood | `duskwick_driftwood` (the land's own logs) | 4: the west beach (−146, −81), the south-west beaches (−121, 106), (−96, 132), (−80, 146) | `Look · A log of driftwood` · "The sea has sanded this log as smooth as a spoon. It is warm underneath, like everything on this side." / "Moss on one side, salt on the other, and a very small door drawn on the end in pencil. Nobody is answering." / "Somebody sat here and waited for a boat. There is a notch for each hour, five of them, and then a scratched picture of a boat." / "A whole tree, from somewhere a long way off. It has the look of a thing that meant to go further and then liked it here." |
+| Tide pool | the land's own pools | 4: (164, −38), (180, 34), (76, 154), (127, 130) | `Look · A tide pool` · "A tide pool the size of a bathtub. A very small crab is sitting in it with its eyes shut, like somebody at the hot pools." / "Three pink shells, one blue pebble, and a shrimp that is holding very still and hoping you have not noticed." / "The water is so clear that the pool looks empty, until something in it winks." / "A starfish the colour of a sunset, holding on to a stone the way you hold on to a good idea." |
+| Palm | `tree_palm` (the land's own) | 2: the north coast (−43, −153), Ember Sands (−121, 84) | `Look · A palm` · "This palm leans as if it had dropped something in the sea and was still waiting to hear it land." / "There are pencil marks up the trunk, each with an age beside it. Seven. Seven and a half. Seven and three quarters." |
+| Gull rock | `rock` (the land's own) | 1: the north coast (−3, −149) | `Look · A gull rock` · "The gulls take turns on top, where it is warm. Somebody has scratched the turns into the side. Nearly all of them are Gerald's." |
+| Chalk tree | chalk on a slab of rock | 1: the north coast (40, −150) r 8 | `Read · A chalk drawing` · "A chalk island, very small, with a chalk tree on it, very big. An arrow points out over the water, north-north-west." |
+| Row of shells | a flat rock with six shells and a pebble | 1: the north coast (70, −152) r 8 | `Look · A row of shells` · "Six shells in a row, from the smallest to the biggest. Then somebody ran out of shells and finished with a pebble." |
+| Stack of stones | six flat stones and a leaf | 1: Tower Head's west (−44, −84) r 8 | `Look · A stack of stones` · "Six flat stones, one on top of the other, and a leaf for a flag. It is the second tallest tower on Duskwick." |
+| Signs | `sign` | 3: (−80, −148), (36, 32), (40, 152), each r 8 | `Read · A sign` · "LOOKING FOR WICKHAVEN? Wrong way. Turn round and follow the lamp-stands." / "TO THE CORAL STEPS. Please wipe your feet on the way back." / "MIND THE CRABS. They have the right of way." |
 
 Fill pool for `placeIsleFill` (if needed): empty lamp-stand, moth kite.
 
@@ -872,6 +886,9 @@ Grid 12 × 12 cells (448 m). Expected **≈ 62 land cells** at high water, ≈ 6
 | Coral Steps terraces and reef | 12 | finds (Fan, Lamp Hooks, chests, acorn, Hollow) and path (P3) |
 | North coast (θ 300°-20°, r 120-170) | 7 | path P5 with six lamp-stand curios; root-gate |
 | South-east beach by the mouth (θ 150°-175°) | 3 | the Mouth Rocks site, tide stone, fishing spot (later) |
+
+**As built** (S-086b, `tests/realm-coverage.test.js`): 73 land cells, find 53, view 14, path 2, **fill 4** (5.5 %); 91 points of
+interest on 84,860 m² (68 wanted), 74 of them this file's own list.
 
 Expected result: find ≈ 44, view ≈ 8, path ≈ 10, **fill 0-3 (≤ 12 % = 7)**. If the fill passes 7, add lamp-stands to P5
 or a curio cluster on the south-east beach; never raise the fill cap. Low-tide state: the four flats cells pass by
@@ -2471,3 +2488,19 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     - A chest on the lagoon's bed can be made out from the Long House's deck, not from farther off: the water over it glimmers now and then, as the mounds of soft earth twinkle.
     - Prize furnishings are listed under Keepsakes in the Field Notes until the Nook can show them (S-302a). The sticker's painting was not made: it is drawn, in the land's colours with the first letter of what it shows.
     - Twenty instanced types: the Lamplighters' single pieces (beacon, jetty lamp, ring, arch, root-gate with its earth, star door) are counted with the one-off landmarks. The gates' stand-ins and the rock are single groups.
+37. **Duskwick's finds II, as built** (2026-12-24, S-086b; R7, R8 and R32 of the M09-M12 step file apply):
+    - The passes run after S-086a's, not in the order of their numbers: `acorn-5` lies under the root-gate (17) and Log 10 behind the star door (23), and nothing that stood already had to
+      move for the new ones. The fill pass is the last, as the rule has it.
+    - Anchors: `acorn-4` moved to (145, 23) r 5, on the 9 m terrace its spot names; (156, 20) is on the one below. Log 4's niche is in the Tower's north-west wall, (122.3, −126.6): (118, −126) lies under
+      the stair, 3.5 m from any wall. `acorn-5` is measured from the root-gate, which stands at (47.5, −108.5) (36): 2.5 m from its middle, against the thick end of the root.
+    - The hot pools have no terrace wall, so Log 9 brings one: three courses of dark stone, 1.4 m tall. The house's own flower box hangs under its window, 7 m from `acorn-3`'s anchor, so the acorn has a box of its own;
+      no palm stands on Candle Knoll, so `acorn-1` has the stump of one.
+    - A Sleeping Acorn has no prompt and no way to be woken before the Sunglass (S-161). The snore is the step's (a breath of low noise every 4 s), not `./art-audio.md`'s hum; with each one a golden z drifts up.
+    - `vista-1`'s easel stands at the ledge's south corner: the other end is the way off it to the Lantern Stack (chest-7's leap). From it one looks at the isle and the lagoon; home is 126° further
+      round, behind the stair, so no single view holds both. The painting does. Hoot's two captions are 111 and 106 characters: the limit for captions is 130, since four isles' have more than 100.
+    - Log 10 is neither offered nor heard while its star door is shut (a log record's `gate`).
+    - The lines of the sites hang at what one can walk up to: Gull Stack's at the brink of the plateau, the Tube's on the rock beside its mouth. The Vault door's is there, and nobody gets to it before S-297.
+    - Seventeen curios beyond the sixteen (the table under #duskwick-poi), and four of the fill pool. "Reaches a point of interest" along a path means: comes within 6 m of it; the planks of the boardwalks carry a path on.
+    - Points of interest: 74 as #duskwick-poi counts them (the Long House's door in place of the Vault's, which is a site already), 91 with the seventeen.
+    - A letter counts as one to find once its text is in the game, hidden land or not (R21, lore.md decision 34), so from this step on the Lore tab at home lists the Lamp Logs' thirty empty slots and the shipped bottle reads "(1/2)".
+    - Twenty-two instanced types: the lamp-stand and the sign came to the twenty of 36. The niches, the slabs, the kites and the beds of the acorns are single groups.

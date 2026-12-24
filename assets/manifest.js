@@ -115,6 +115,7 @@ window.ASSET_MANIFEST = {
     decal_snow_cradle: { src: 'assets/sprites/decal_snow_cradle.webp' },   // S-004: the hollow of Frostbun's snow cradle (seen from above)
     tree_blossom_cluster: { src: 'assets/sprites/tree_blossom_cluster.webp', deferred: true },   // S-009: the blossom card of the Great Tree's seed boughs
     card_fx_torchflame: { src: 'assets/sprites/card_fx_torchflame.webp', frames: 6, fps: 10 },   // S-051: the torch flame, six 128 × 256 frames in a row
+    card_fx_zpuff: { src: 'assets/sprites/card_fx_zpuff.webp' },   // S-086b: the puff over a Sleeping Acorn as it snores (js/acorns-mod.js), 128²; core: every land has them
     decal_plate: { src: 'assets/sprites/decal_plate.webp' },   // S-051: the pressure plate's top (seen from above)
     nook_window: { src: 'assets/sprites/nook_window.webp', deferred: true },               // S-056b: the Woods path through the Nook's knot-hole windows (a round card)
     nook_window_night: { src: 'assets/sprites/nook_window_night.webp', deferred: true },   // ... by night
@@ -400,5 +401,7 @@ window.ASSET_MANIFEST = {
     sketch_home_2: { src: 'assets/ui/sketches/sketch_home_2.webp' },
     sketch_home_3: { src: 'assets/ui/sketches/sketch_home_3.webp' },
     sketch_home_4: { src: 'assets/ui/sketches/sketch_home_4.webp' },   // (its post: S-248)
+    sketch_duskwick_1: { src: 'assets/realms/duskwick/ui/sketch_duskwick_1.webp', realm: 'duskwick' },   // S-086b
+    sketch_duskwick_2: { src: 'assets/realms/duskwick/ui/sketch_duskwick_2.webp', realm: 'duskwick' },
   },
 };

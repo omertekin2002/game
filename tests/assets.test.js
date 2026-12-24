@@ -266,8 +266,9 @@ describe('S-085 Duskwick', () => {
     }
   });
   test('the cards are cut clean: clear corners, no white left round the paint', async () => {
-    for (const k of ['card_palmfrond', 'card_moth', 'card_lantern_string', 'fan_card', 'card_steam', 'card_lagoonglow']) {
-      const T = await px(M.billboards['duskwick_' + k].src);
+    const CARDS = [...['card_palmfrond', 'card_moth', 'card_lantern_string', 'fan_card', 'card_steam', 'card_lagoonglow'].map((k) => 'duskwick_' + k), 'card_fx_zpuff'];   // (the acorns' z: S-086b)
+    for (const k of CARDS) {
+      const T = await px(M.billboards[k].src);
       for (const [x, y] of [[0, 0], [T.w - 1, 0], [0, T.h - 1], [T.w - 1, T.h - 1]]) expect([k, T.at(x, y)[3]]).toEqual([k, 0]);
       let solid = 0, white = 0;
       for (let i = 0; i < T.data.length; i += 4) { const a = T.data[i + 3]; if (a > 128) solid++; if (a > 20 && T.data[i] > 247 && T.data[i + 1] > 247 && T.data[i + 2] > 247) white++; }
@@ -276,8 +277,8 @@ describe('S-085 Duskwick', () => {
     }
     // seen small, an edge keeps its paint's colour: what the first three mip levels average into it from the clear pixels round it is paint
     // too, not black (which inked a dotted black edge round every plant). Each edge texel's colour against the mean of the paint alone in it
-    for (const k of ['card_palmfrond', 'card_moth', 'card_lantern_string', 'fan_card', 'card_steam', 'card_lagoonglow']) {
-      const T = await px(M.billboards['duskwick_' + k].src), light = (q, i) => 0.3 * q[i] + 0.59 * q[i + 1] + 0.11 * q[i + 2];
+    for (const k of CARDS) {
+      const T = await px(M.billboards[k].src), light = (q, i) => 0.3 * q[i] + 0.59 * q[i + 1] + 0.11 * q[i + 2];
       const half = (q, w, h) => { const o = new Float64Array(w * h); for (let y = 0; y < h / 2; y++) for (let x = 0; x < w / 2; x++) for (let c = 0; c < 4; c++) { const i = (2 * y * w + 2 * x) * 4 + c; o[((y * w) / 2 + x) * 4 + c] = (q[i] + q[i + 4] + q[i + w * 4] + q[i + w * 4 + 4]) / 4; } return o; };
       let gpu = Float64Array.from(T.data), paint = gpu.map((v, i) => (i % 4 === 3 ? v : (v * gpu[i | 3]) / 255));
       for (let l = 1, w = T.w, h = T.h; l <= 3; l++, w /= 2, h /= 2) {
@@ -294,6 +295,11 @@ describe('S-085 Duskwick', () => {
       return sx / n;
     });
     for (const x of eyes) expect(Math.abs(x - 128)).toBeLessThan(5);
+  });
+  test('S-086b: the acorn\'s z is core, 128² and ≤ 8 KB; Duskwick\'s two sketches are its bundle\'s, 512 × 288 and ≤ 45 KB', async () => {
+    const Z = M.billboards.card_fx_zpuff, T = await px(Z.src);
+    expect([Z.realm, T.w, T.h, statSync(join(ROOT, Z.src)).size <= 8 * 1024]).toEqual([undefined, 128, 128, true]);
+    for (const k of ['sketch_duskwick_1', 'sketch_duskwick_2']) { const e = M.ui[k], q = await px(e.src); expect([k, e.realm, q.w, q.h, statSync(join(ROOT, e.src)).size <= 45 * 1024]).toEqual([k, 'duskwick', 512, 288, true]); }
   });
   test('the painted map lies on the land: water where there is water, planks where there are decks, sand and paths where they run', async () => {
     const W = generateRealm('duskwick'), T = await px(M.ui.map_duskwick.src), k = T.w / W.size;

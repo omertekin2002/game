@@ -46,7 +46,7 @@ export default {
           const o = (game.world.vistas || []).find((q) => q.id === id);
           if (!o) return false;
           const s = Math.sin(o.look.yaw), c = Math.cos(o.look.yaw);
-          game.player.warp(o.x - s * back - c * side, o.z - c * back + s * side);
+          game.player.warp(o.x - s * back - c * side, o.z - c * back + s * side, o.y);
           game.player.turnTo(o.look.yaw); game.view.setLook(o.look.yaw, o.look.pitch); game.view.snap();
           return true;
         },
@@ -174,7 +174,7 @@ export default {
     const p = g.player.pos;
     let by = null;
     for (const o of this.view.posts) {
-      const d = Math.hypot(o.x - p.x, o.z - p.z);
+      const d = Math.hypot(o.x - p.x, o.z - p.z, o.y - p.y);   // (one may stand on a tower's ledge, over his head)
       if (d < WARM) sketchImage(vista(o.id));
       if (d < BY) by = o;
     }

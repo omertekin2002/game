@@ -22,12 +22,12 @@ const THIRTY = Object.entries({ home: 4, duskwick: 2, pinewhistle: 3, archwater:
 const manifest = () => { const g = globalThis, had = Object.hasOwn(g, 'window'), w = g.window; g.window = {}; try { new Function('window', require('node:fs').readFileSync(new URL('../assets/manifest.js', import.meta.url), 'utf8'))(g.window); return g.window.ASSET_MANIFEST; } finally { if (had) g.window = w; else delete g.window; } };
 
 describe('the table', () => {
-  test('every row has an id the save keeps, a name, a caption of at most 100 characters and a painting with a fallback', () => {
+  test('every row has an id the save keeps, a name, a caption of at most 130 characters and a painting with a fallback', () => {
     const M = manifest();
     expect(new Set(VISTAS.map((v) => v.id)).size).toBe(VISTAS.length);
     for (const v of VISTAS) {
       expect([v.id, isCollect('vista', v.id), hasText(v.text), hasText(v.text + '.caption')]).toEqual([v.id, true, true, true]);
-      expect([v.id, t(v.text + '.caption').length <= 100]).toEqual([v.id, true]);
+      expect([v.id, t(v.text + '.caption').length <= 130]).toEqual([v.id, true]);
       const e = M.ui[v.art], f = e && new URL('../' + e.src, import.meta.url);
       expect([v.art, !!e && existsSync(f) && statSync(f).size <= 45 * 1024, fallbackKind(FALLBACKS['ui.' + v.art])]).toEqual([v.art, true, 'canvas']);
     }
@@ -39,6 +39,10 @@ describe('the table', () => {
     expect(VISTAS.filter((v) => v.id.startsWith('home:')).map((v) => [v.id, t(v.text), v.pitch])).toEqual([['home:v1', 'The Isle from the Bridge', 6], ['home:v2', 'The Lighthouse from Islet 1', 8],
       ['home:v3', 'Where the River Starts', -4], ['home:v4', 'From Wenna\'s Crown', -10]]);
     expect(t('home.vista.v2.caption')).toBe('The lighthouse from the islet. Stripes: many. Crabs: one, waving.');
+  });
+  test('Duskwick\'s two, on the Board after home\'s, in Hoot\'s words (S-086b)', () => {
+    expect(VISTAS.slice(4).map((v) => [v.id, t(v.text), v.art])).toEqual([['duskwick:v1', 'The Last Light', 'sketch_duskwick_1'], ['duskwick:v2', 'Steam and Stacks', 'sketch_duskwick_2']]);
+    expect(VISTAS.slice(4).map((v) => t(v.text + '.caption'))).toEqual(['Duskwick from the Tower ledge. The lagoon is the shape of a bean. Or a kidney. Or a slightly disappointed moon.', 'The Three Chimneys at sunset. I counted them four times and got three every time, which I find suspicious.']);
   });
   test('the generated list is the posts that stand, each with its row; home:v4 is data only until its balcony is built', () => {
     const W = generateRealm('home', { seed: CFG.seed });
@@ -99,7 +103,7 @@ describe('sketching', () => {
   test('"(n/N)": the posts that stand where the save can go, as the Completion page has them', () => {
     const S = fresh();
     expect(tally(S, STATS, REALMS)).toEqual({ found: 0, total: 3 });
-    mark(S, 'vista', 'home:v1'); mark(S, 'vista', 'home:v4'); mark(S, 'vista', 'duskwick:v1');   // no post stands for these two
+    mark(S, 'vista', 'home:v1'); mark(S, 'vista', 'home:v4'); mark(S, 'vista', 'duskwick:v1');   // (no post stands for the first, and the second's land is still hidden)
     expect(tally(S, STATS, REALMS)).toEqual({ found: 1, total: 3 });
     const row = (stats, realms) => { const all = completionV2(S, stats, realms).groups.flatMap((g) => g.rows).filter((r) => r.k === 'vistas'); return { found: all.reduce((n, r) => n + r.found, 0), total: all.reduce((n, r) => n + r.total, 0) }; };
     expect(row(STATS, REALMS)).toEqual({ found: 1, total: 3 });

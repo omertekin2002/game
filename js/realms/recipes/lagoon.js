@@ -545,7 +545,7 @@ export class LagoonWorld extends RealmWorld {
       shell: { type: 'shell', deco: true, s: [0.8, 1.3], ok: (q) => q.slope < 0.45 && q.h < 1.7 && q.shore > 0.5 && q.shore < 9 && green(q) < 0.4 },
     };
     this.freeGround = scatterTable(this, R, { kinds, table: SCATTER, free });
-    // every instanced type drawn here, the lanterns with them (≤ 24 a land; what there is but one of, ONCE and ONE_OF, is no instanced type; the finds' two are added in postPasses)
+    // every instanced type drawn here, the lanterns with them (≤ 24 a land; what there is but one of, ONCE and ONE_OF, is no instanced type; the finds' four are added in postPasses)
     this.scatterTypes = [...new Set([...this.props, ...this.deco].map((p) => p.type).filter((t) => !ONCE.includes(t)).concat('duskwick_moth_lantern'))].sort();
   }
   // ------------------------------------------------------------------ the landmarks (S-084b)
@@ -793,12 +793,12 @@ export class LagoonWorld extends RealmWorld {
     for (const [x, z, r] of TOWN.moths) out.push({ kind: 'moth', x, y: DECK_H + 1.9, z, r, w: 0.42 });
     for (const [x, z] of L.glows) out.push({ kind: 'glow', x, y: 0.08, z, r: 2.4 });
   }
-  /** what there is to find (S-086a): its table js/realms/duskwick/finds.js, on streams of their own. Nothing above moves for it */
+  /** what there is to find (S-086a, S-086b): its table js/realms/duskwick/finds.js, on streams of their own. Nothing above moves for it */
   postPasses(o) {
     isleFinds(this, duskwickFinds(LAGOON), o);
     if (this.waystones && this.waystones.length) this.scatterTypes = [...this.scatterTypes, 'kit_bench'];
     if (this.portals.some((p) => p.piece)) this.scatterTypes = [...this.scatterTypes, 'kit_hollow_door'];
-    this.scatterTypes.sort();
+    this.scatterTypes = [...new Set([...this.scatterTypes, ...(this.curios || []).map((c) => c.prop).filter(Boolean)])].sort();   // (S-086b: the lamp-stands and signs)
   }
   /** slot 4 is coral rubble here, not snow: it sounds and dusts like sand. Bare basalt is the floor of whole places (the Tube, the pools' terraces, the
    *  headland): stone. In a hot pool his feet splash, though it is too shallow to slow him (wading) */

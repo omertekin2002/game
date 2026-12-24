@@ -900,6 +900,8 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #lettercard .lfoot .btn { margin-left: auto; }
 /* the writers' hands (docs/roadmap/bible/lore.md#bottle-table; its decision 26: styles over system fonts, no font files), one
    rule per writer, added with the letter. Shellby's is on three texts only: Bottle 12, memory 12 and the card in the Nook */
+.hand_oona { color: #5b4a7a; font-family: 'Segoe Print', 'Bradley Hand', 'Noteworthy', 'Comic Neue', var(--font); font-weight: 500; }
+#lettercard .hand_oona .ltext { font-size: 0.9em; letter-spacing: 0.015em; }
 .hand_shellby { color: #4a6a3a; font-family: 'Segoe Print', 'Bradley Hand', 'Noteworthy', 'Comic Sans MS', 'Comic Neue', var(--font); font-weight: 500; }
 #lettercard .hand_shellby .ltext { font-size: 0.95em; transform: rotate(-4deg); }
 @media (max-width: 640px) {

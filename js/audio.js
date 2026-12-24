@@ -684,6 +684,7 @@
     lantern_pop: function (t) { bell(t, 523, 1.2, 0.5); bell(t + 0.12, 784, 1.4, 0.45); bell(t + 0.24, 1047, 1.8, 0.4); N({ t: t, d: 0.5, v: 0.06, type: 'bandpass', f: 3000, f1: 6000 }); return 2.0; },
     splashBig: function (t) { N({ t: t, d: 0.6, v: 0.36, a: 0.02, type: 'bandpass', f: 1200, f1: 380, q: 0.6, rev: 0.2 }); T({ t: t + 0.06, f: 300, f1: 760, d: 0.12, v: 0.12 }); T({ t: t + 0.16, f: 420, f1: 980, d: 0.1, v: 0.1 }); return 0.65; },
     leaves: function (t) { var p = rv(0.1); N({ t: t, d: 0.14, v: 0.1, a: 0.02, type: 'bandpass', f: 3200 * p, f1: 4800 * p, q: 0.7 }); N({ t: t + 0.07, d: 0.14, v: 0.08, a: 0.02, type: 'bandpass', f: 2800 * p, f1: 4200 * p, q: 0.7 }); return 0.25; },
+    snore: function (t) { N({ t: t, d: 1.4, v: 0.03, a: 0.5, type: 'lowpass', f: 400, f1: 250 }); return 1.5; },   // S-086b: a Sleeping Acorn near by (js/acorns-mod.js, within 10 m)
     // S-075a: a bottle near the shore (a glassy clink), a Lamp Log in its niche (three soft notes)
     bottleClink: function (t) { bell(t, 2349, 0.4, 0.3); bell(t + 0.07, 2793, 0.5, 0.25); return 0.6; },
     logChime: function (t) { bell(t, 784, 0.6, 0.3); bell(t + 0.15, 988, 0.6, 0.28); bell(t + 0.3, 1175, 0.8, 0.26); return 1.1; },
@@ -763,7 +764,7 @@
     alert: [3, 0.08], announce: [2, 0.12], heartbeat: [1, 0.3], uiMove: [2, 0.03], uiTick: [2, 0.02], uiSlider: [2, 0.03],
     ambBird: [3, 0.2], ambCricket: [4, 0.05], ambGull: [2, 0.5], ambOwl: [1, 1], ambChime: [1, 2], ambTinkle: [2, 0.4], rumble: [3, 0.1], whistle: [3, 0.05],
     cairnHum: [1, 3], thornRustle: [1, 2], moteTinkle: [2, 0.1], fall_whoops: [1, 0.3], splash_paddle: [1, 0.3], door_open: [2, 0.1], block_slide: [2, 0.1], switch_on: [2, 0.1], switch_off: [2, 0.1], bridge_rise: [1, 0.3], oil_run: [2, 0.2], latch_clunk: [1, 0.3],
-    lanternOn: [1, 0.15], lanternOff: [1, 0.15], lantern_pop: [2, 0.1], petalChime: [2, 0.3], sketch: [1, 0.5], bottleClink: [1, 0.5], logChime: [1, 0.5]
+    lanternOn: [1, 0.15], lanternOff: [1, 0.15], lantern_pop: [2, 0.1], petalChime: [2, 0.3], sketch: [1, 0.5], bottleClink: [1, 0.5], logChime: [1, 0.5], snore: [2, 0.6]
   };
   var DEF_LIM = [6, 0.02];
   var LOW_PRI = { step: 1, talk: 1, swing: 1, menu: 1, bubble: 1, snow: 1, bush: 1, tink: 1, ambBird: 1, ambCricket: 1, ambGull: 1, ambTinkle: 1, ambChime: 1, ambOwl: 1,

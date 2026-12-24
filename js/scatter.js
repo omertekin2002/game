@@ -28,7 +28,7 @@ import { CHUNK } from './world-const.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonMat, sharedOutline, outlineMat, meshWithOutline, outlineGeometry, radialProfile, setHullProfile, weldIndexed, GB, U } from './toon.js';
 import { makeModel, Assets } from './assets.js';
-import { gateModel, rockModel } from './props-finds.js';
+import { bedModel, gateModel, lookModel, rockModel } from './props-finds.js';
 import { propModel, skinGeo, landCards, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, CHEST, chestParts, lamplighterChestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE, healSpringModel, SPRING, thornRingModel, gemPouchModel } from './props.js';
 import { hash2, Ease } from './util.js';
 import { G } from './core.js';
@@ -1211,6 +1211,9 @@ export class Scenery {
       if (q.pole) put(q.id + ':pole', 'pole', () => propModel('leaf_flag'), q.pole, 160);
     }
     for (const r of this.W.rocks || []) put(r.id, r.kind + ' ' + r.tone, () => rockModel(r.kind, r.tone), r, 200);
+    // S-086b: what an acorn lies in, and the small things to look at that are no prop
+    for (const a of this.W.acorns || []) if (a.bed) put(a.id + ':bed', 'bed ' + a.bed, () => bedModel(a.bed), a, 60);
+    for (const c of this.W.curios || []) if (c.look) put(c.id, 'look ' + c.look, () => lookModel(c.look), c, 70);
   }
   /** show / hide one of buildFinds' groups. (group.visible also reads false while the distance culler hides it) */
   setFind(id, on) { const f = this.finds.get(id); if (f) f.group.visible = !!on; }

@@ -4,9 +4,9 @@
 // `solid: { parts: [{ x?, z?, … }] }` (S-082b), in their own record instead;
 // attachPost(W) turns them into colliders after the world is generated (main.js, the world worker, RealmManager.swap: any
 // realm, S-082a). Tests and the prints never call it.
-export const POST_LISTS = ['reasons', 'thorns', 'courses', 'vistas', 'hootsBoard', 'waystones', 'beacons', 'ruins', 'curios', 'rootGates', 'portals', 'gates', 'chests', 'rocks'];   // (the Board is one record, not a list)
+export const POST_LISTS = ['reasons', 'thorns', 'courses', 'vistas', 'hootsBoard', 'waystones', 'beacons', 'ruins', 'curios', 'rootGates', 'portals', 'gates', 'chests', 'rocks', 'acorns'];   // (the Board is one record, not a list)
 /** the collider kind (world-collide.js COLLIDER_H) of a list, or of a post-pass item kind; anything else is a 'post' (the scarf rock) */
-const LIST_KIND = { vistas: 'easel', hootsBoard: 'noticeboard', waystones: 'bench', beacons: 'beacon', ruins: 'ruin', curios: 'ruin', rootGates: 'ruin', portals: 'ruin', gates: 'ruin', chests: 'chest', rocks: 'ruin' };
+const LIST_KIND = { vistas: 'easel', hootsBoard: 'noticeboard', waystones: 'bench', beacons: 'beacon', ruins: 'ruin', curios: 'ruin', rootGates: 'ruin', portals: 'ruin', gates: 'ruin', chests: 'chest', rocks: 'ruin', acorns: 'ruin' };
 const POST_KIND = { thornvine: 'thornvine', sled: 'sledpost', sledboard: 'sledpost' };
 
 /** the solids of a post-pass item, in the world: circles { x, z, r } and boxes { shape: 'obb', x, z, hx, hz, rot, r }, each with
@@ -28,7 +28,7 @@ export function solidShapesOf(it) {
 /** which of W.deco nobody sees: (d) => is it on the village's paving, or under a piece of the Lamplighter kit that stands on the ground?
  *  Scenery draws none of them, and combat.js buildCuttables leaves them out too: no sword cuts, and no gem comes from, what is not there */
 export function decoCovered(W) {
-  const stones = ['waystones', 'beacons', 'ruins', 'curios', 'rootGates', 'portals', 'gates', 'chests', 'rocks'].flatMap((k) => (W[k] || []).flatMap(solidShapesOf)).filter((c) => !c.s.over).map((c) => ({ x: c.x, z: c.z, r: c.r + 0.12 }));
+  const stones = ['waystones', 'beacons', 'ruins', 'curios', 'rootGates', 'portals', 'gates', 'chests', 'rocks', 'acorns'].flatMap((k) => (W[k] || []).flatMap(solidShapesOf)).filter((c) => !c.s.over).map((c) => ({ x: c.x, z: c.z, r: c.r + 0.12 }));
   return (d) => !!W.village?.paved(d.x, d.z, 0.12) || stones.some((q) => (d.x - q.x) ** 2 + (d.z - q.z) ** 2 < q.r * q.r);
 }
 

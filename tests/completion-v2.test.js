@@ -124,7 +124,7 @@ describe('hidden until whole', () => {
   test('a dungeon that is out counts nothing under a land that is not: its chests, its bottles, its beat of the story', () => {
     const S = fresh(); S.flags['beacon:duskwick'] = 4;
     // (as if the Tower's finds had a list of their own: a list goes by the realm in the id)
-    const stats = { ...STATS, home: { ...STATS.home, logs: ['lamplighters_tower:1'] } };
+    const stats = { ...STATS, home: { ...STATS.home, logs: ['lamplighters_tower:1'] }, duskwick: { ...STATS.duskwick, logs: [] } };
     expect(of(S, stats, withDusk(true, false))).toEqual(of(fresh()));
     expect(rowOf(of(S, stats, withDusk(false, false)).game, 'logs').total).toBe(1);
     expect(openIds(S, STATS2, withDusk(true, false), 'chests')).toEqual(openIds(S, STATS, REALMS, 'chests'));
