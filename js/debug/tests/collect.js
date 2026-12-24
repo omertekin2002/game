@@ -269,7 +269,7 @@ export default function register(suite) {
       }
     }],
 
-    ['the top row fits from a small sideways phone to a wide desktop: hearts, petal ring and counters clear of the compass and the minimap', (t) => {
+    ['the top row fits from a small sideways phone to a wide desktop: hearts, petal ring and counters clear of the compass and the minimap, the compass and the boss bar of a phone\'s touch buttons', (t) => {
       const bad = [];
       for (const [w, h] of [[640, 800], [700, 600], [800, 600], [820, 1180], [1024, 768], [1280, 720], [1920, 1080], [2560, 1080]]) {
         const u = Math.min(TH.uMax, Math.max(TH.uMin, Math.min(w / 1920, h / 1080) * TH.uK));
@@ -280,9 +280,9 @@ export default function register(suite) {
           if (![HEART_COLS, HEART_COLS_NARROW].includes(f.cols)) bad.push(['cols', w, n, f.cols]);
         }
       }
-      // a sideways phone, with and without a notch (59 px), the counters 130 px wide
-      for (const [w, notch] of [[568, 0], [667, 0], [740, 0], [844, 47], [932, 59]]) for (const n of [3, 7, 8, 13, 14]) for (const ring of [false, true]) {
-        const f = topFit('land', w, 1, n, true, 1, 130, ring, 16 + notch), last = ringAt(n, f.cols)[0];
+      // a sideways phone, with and without a notch (59 px), the counters 130 px wide; its touch buttons, with Lock, take 192 px of the top row's right end
+      for (const [w, notch] of [[568, 0], [640, 0], [667, 0], [740, 0], [844, 47], [932, 59]]) for (const touch of [0, 192 + notch]) for (const n of [3, 7, 8, 13, 14]) for (const ring of [false, true]) {
+        const f = topFit('land', w, 1, n, true, 1, 130, ring, 16 + notch, touch), last = ringAt(n, f.cols)[0];
         const right = 16 + notch + Math.max(Math.min(n, f.cols) * 20 - 2, ring ? last * 20 + 16 : 0, n > f.cols ? 0 : 130), low = 16 + notch + Math.max(130, Math.min(n, f.cols) * 20 - 2);
         if (!(right + 2 <= w / 2 - f.cw / 2 && low + 2 <= w / 2 - f.bw / 2 && f.cols === HEART_COLS)) bad.push(['land', w, n, ring, f.cols, right, Math.round(w / 2 - f.cw / 2), Math.round(w / 2 - f.bw / 2)]);
       }

@@ -73,20 +73,21 @@ export const ringAt = (n, c) => [((n - 1) % c) + 1, Math.floor((n - 1) / c)];
 /** the top-row fit (pure, so tests can try any viewport): hearts columns, compass size, boss bar width (0 = CSS).
  *  lay, w (CSS px), u (scale unit), n (heart containers), mini (minimap shown), hs (HUD size), cnt (the gem + potion
  *  counters' width in px; they sit just under one row of hearts, level with the compass's lower edge), ring (the petal ring
- *  is shown: one more place right of the last heart), left (px from the left edge to the hearts, on a sideways phone)
+ *  is shown: one more place right of the last heart), left (px from the left edge to the hearts, on a sideways phone), right (px
+ *  from the right edge that a sideways phone's top row of touch buttons takes, 0 without them)
  *  → { cols, cw, ch, bw } */
-export function topFit(lay, w, u, n, mini, hs = 1, cnt = 160 * u, ring = false, left = 24 * u) {
+export function topFit(lay, w, u, n, mini, hs = 1, cnt = 160 * u, ring = false, left = 24 * u, right = 0) {
   // a portrait phone's compass is a row of its own, under two rows of hearts
   if (lay === 'port') return { cols: HEART_COLS, cw: Math.min(w - 28, 420), ch: 28 * hs, bw: 0 };
   const land = lay === 'land', hw = land ? 20 : 39 * u, gap = land ? 10 : 12;   // (styles.css --hw + --hg)
-  const full = land ? 360 * hs : TH.compassW * u, right = mini && !land ? (24 + TH.miniSize) * u : 0, min = land ? 160 : 200 * u;
+  const full = land ? 360 * hs : TH.compassW * u, minimap = mini && !land ? (24 + TH.miniSize) * u : 0, min = land ? 160 : 200 * u;
   const heartsW = (c) => Math.max(Math.min(n, c), ring ? ringAt(n, c)[0] + 1 : 0) * hw;
   // the widest centred compass that fits: beside one row of hearts and the counters under it (two rows of hearts push
   // the counters below the compass), and the minimap
-  const room = (c) => (w / 2 - Math.max(left + Math.max(heartsW(c), n > c ? 0 : cnt), right) - gap) * 2;
+  const room = (c) => (w / 2 - Math.max(left + Math.max(heartsW(c), n > c ? 0 : cnt), land ? right : minimap) - gap) * 2;
   if (land) {
-    // the boss bar is level with the counters here too, whatever the hearts do
-    const bar = (w / 2 - left - Math.max(heartsW(HEART_COLS), cnt) - gap) * 2;
+    // the boss bar is level with the counters here too, whatever the hearts do, and with the lower edge of the touch buttons
+    const bar = (w / 2 - Math.max(left + Math.max(heartsW(HEART_COLS), cnt), right) - gap) * 2;
     return { cols: HEART_COLS, cw: Math.max(min, Math.min(full, room(HEART_COLS))), ch: 28 * hs, bw: Math.max(min, Math.min(360, bar)) };
   }
   const cols = room(HEART_COLS) >= full ? HEART_COLS : HEART_COLS_NARROW;
@@ -293,18 +294,21 @@ export class UI {
   /** the top row on a desktop layout: hearts (rows of 7) at the left, the compass centred, the minimap at the right. On
    *  narrow windows (portrait tablets, split screens: 601–900 px) the hearts wrap to rows of 4, and there and on a sideways
    *  phone the compass and the boss bar narrow to the room between them, so late-game hearts and the petal ring (one more
-   *  place in their last row, S-072) never slide under the compass. Then the free
+   *  place in their last row, S-072) never slide under the compass, nor on that phone the compass under the touch buttons. Then the free
    *  band under the compass + objective line is measured (safeTop: edge indicators, pips, the anchored prompt and the
    *  coach's top slot stay below it). Runs on resize, on a new heart container and when the minimap setting changes */
   fitTop(force) {
     const lay = this.lay, u = this.u, w = this.vw, hs = settings.get('hudScale') || 1;
     const S = G.game && G.game.S, n = Math.max(3, Math.round((S && S.maxHp ? S.maxHp : 6) / 2)), mini = this.miniMode !== 'off', ring = !!(S && petalsHeld(S));
+    const I = G.input, touch = lay === 'land' && !!(I && I.touchVisible && I.lockBtn);
     // everything the fit depends on, checked before the counters are measured: a settings change that moves none of it
     // (a volume slider dragged: applySettings on every input event) returns here without forcing a layout
-    const pre = lay + '|' + w + '|' + u + '|' + n + '|' + mini + '|' + hs + '|' + this.coinDigits + '|' + ring;
+    const pre = lay + '|' + w + '|' + u + '|' + n + '|' + mini + '|' + hs + '|' + this.coinDigits + '|' + ring + '|' + touch;
     if (!force && pre === this.fitPre) return;
     this.fitPre = pre;
-    const f = lay === 'port' ? topFit(lay, w, u, n, mini, hs) : topFit(lay, w, u, n, mini, hs, this.counters.offsetWidth || 160 * u, ring, lay === 'land' ? this.hearts.parentNode.offsetLeft : undefined);
+    const f = lay === 'port' ? topFit(lay, w, u, n, mini, hs) : topFit(lay, w, u, n, mini, hs, this.counters.offsetWidth || 160 * u, ring, lay === 'land' ? this.hearts.parentNode.offsetLeft : undefined,
+      touch ? (parseFloat(getComputedStyle(I.lockBtn).right) || 0) + 40 : 0);   // (the Lock button is the row's last: it comes with a fight, and the compass keeps its size)
+
     const at = ringAt(n, f.cols), rs = this.petalRing.style;
     rs.setProperty('--rx', at[0]); rs.setProperty('--ry', at[1]);
     const cols = Math.min(n, f.cols), key = cols + '|' + f.cw.toFixed(1) + '|' + f.bw.toFixed(1) + '|' + f.ch.toFixed(1);

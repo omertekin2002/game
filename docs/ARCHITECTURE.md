@@ -2277,7 +2277,8 @@ A missing sprite hides itself, except the hearts, which switch to drawn SVG hear
 narrow for that beside the compass (601–900 px); `ui.fitTop` sets `--hcols`. The size is `--hw` on `#tl`: 36 px × `u`, 18 px on
 phones (16 on a portrait one under 372 px, 14 under 350; under 359 px the counters stand below the top row's buttons). The petal ring `#petalring` has six petals, the first `petalsHeld(S)` of them pink, and hides at 0; it stands one place
 right of the last heart (`ringAt(n, cols)` → `--rx`, `--ry`) and the fit counts it as a heart. On a sideways phone the compass and the
-boss bar narrow too, to clear the hearts, the ring and the counters. `ui.bumpPetals()` pops it, as `bumpHearts()` does the hearts.
+boss bar narrow too, to clear the hearts, the ring and the counters, and with touch controls the top row of small buttons (room is kept for
+Lock, which only a fight brings: `right`). `ui.bumpPetals()` pops it, as `bumpHearts()` does the hearts.
 `hud.audit()` holds the ring against each heart, not their block, whose last row it stands in.
 
 ## 15a. Text tables (`js/text/index.js`, `js/text/tokens.js`, `js/text/en/*.js`) — bible: `docs/roadmap/bible/systems.md#dialogue`

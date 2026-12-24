@@ -734,6 +734,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
    needs scrolling (a pad cannot) */
 #journal .jsketch { display: flex; flex-direction: column; height: 100%; container-type: inline-size; }
 #journal .jsketch > div { flex: 0 1 56.25cqw; min-height: 84px; display: flex; container-type: size; }
+#ui.lay-desk #journal .jsketch > div { min-height: min(56.25cqw, 118px); }   /* (at 1280 × 720 the note under it left 93 px: it follows the text instead, fitPage) */
 #journal .jsketch .vsk { width: min(100cqw, 177.7cqh); align-self: flex-start; border-radius: 4px; box-shadow: 0 2px 6px rgba(74,44,26,0.35); }
 #journal .jsketch .jstep { margin: 8px 0 4px; font-size: 16px; line-height: 1.3; }
 #journal .jpage { padding: 12px 16px; font-size: 1em; margin-bottom: 4px; }
@@ -1118,7 +1119,8 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #ui.lay-land .crow .k { font-size: 13px; }
 #ui.lay-land #mapview canvas { width: min(calc(100dvh - 120px), 70vw); height: min(calc(100dvh - 120px), 70vw); }
 #ui.lay-land #mapview .card.paper { display: grid; grid-template-columns: auto 180px; gap: 4px 12px; align-items: start; text-align: left; }
-#ui.lay-land #mapview .mhead { grid-column: 2; grid-row: 1; justify-content: flex-start; padding-right: 34px; }   /* the title clears the ✕ */
+#ui.lay-land #mapview .mhead { grid-column: 2; grid-row: 1; justify-content: flex-start; padding-right: 50px; }   /* the title clears the ✕ */
+#ui.lay-land #mapview .mhead h2 { font-size: 20px; line-height: 1.15; text-wrap: balance; }
 #ui.lay-land #mapview .mframe { grid-column: 1; grid-row: 1 / span 4; }
 #ui.lay-land #mapview .legend { grid-column: 2; flex-direction: column; align-items: flex-start; }
 #ui.lay-land #mapview .mtrack { grid-column: 2; justify-content: flex-start; margin-top: 2px; }
