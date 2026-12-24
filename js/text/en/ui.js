@@ -223,8 +223,6 @@ export default {
   'ui.kindle.no': 'An unlit lantern.',
   // the Hollows (S-073, js/hollow-mod.js): the name as Pip comes in; a heart petal's box and count while S-072 is not in the build
   'ui.hollow.toast': '✿ {name}',
-  'ui.hollow.petal': 'You found a heart petal! Six petals make a whole heart.',
-  'ui.hollow.petal.count': 'Heart petal {n}/6',
   'ui.gate.thornvine.name': 'Thornvine',
   'ui.gate.thornvine.no': 'Too tough for this sword.',
   'ui.gate.thornglass.name': 'Thornglass',

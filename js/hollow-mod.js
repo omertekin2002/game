@@ -10,8 +10,7 @@
 //   - It answers from its front only (`front` on both records, js/targeting.js). The third-person camera goes through it, and it dithers away
 //     while it stands between the camera and Pip: he comes out 1.5 m before it with the camera behind it.
 //  Inside, the prize on its root pedestal (PEDESTAL m high):
-//   - `+` a heart petal, key `<realm>:p<n>`: S-072's, a record in W.pickups (js/collect-mod.js draws and gives it). While that step
-//     is not in the build (no game.givePetal) a stand-in here does, without the heart that six of them make;
+//   - `+` a heart petal, key `<realm>:p<n>`: a record in W.pickups, which js/collect-mod.js draws and gives;
 //   - `*` a bag of GEMS gems.
 //   Over it lies a soft light of its own (SHINE), which the dark of the room dims only in part: from the way in it is what there is to
 //   go for. Either way Pip walks up to it. Taking it solves the Hollow: S.collect.hollow[<realm>], and what S.dungeons has of it goes
@@ -23,18 +22,17 @@ import { sfx } from './core.js';
 import { EV } from './events.js';
 import { apply } from './cond.js';
 import { REALMS } from './realms/index.js';
-import { count, has, mark } from './content/collect.js';
+import { has, mark } from './content/collect.js';
 import { gateFlag } from './gates.js';
 import { has as hasItem } from './items.js';
 import { solvedHollow } from './dungeon-puzzle.js';
 import { HOLLOW_DOOR, gemBagModel, hollowDoorBuilt } from './props.js';
-import { heartBuilt } from './models.js';
 import { drawSpiral } from './spiral.js';
 import { Assets, makeModel } from './assets.js';
 import { toonMat, sharedOutline, meshWithOutline } from './toon.js';
 import { t as text } from './text/index.js';
 import { perf as TP } from './tune.js';
-import { damp, len2 } from './util.js';
+import { damp, len2, smoothstep } from './util.js';
 
 /** glow, open: how near the lit Lantern comes (m), again: and how far Pip goes before it hums anew; t: the panel's way (s); lit: its
  *  Spiral's glow, dull and lit; back: the one behind it, dull and gold; far: drawn within (m) */
@@ -45,7 +43,7 @@ const GOLD = new THREE.Color(0xffc65c), WHITE = new THREE.Color(0xffffff);
  *  where it is heard and glints (m), every so often (s) */
 export const PEDESTAL = 0.8, GEMS = 60, REACH = 1.3, CUE = 8, GLINT = 2.4;
 /** the light round the prize: its size (m), how much the fog may take of it, its breathing (a part of it, over s), its colours */
-export const SHINE = { size: 1.9, fog: '0.400', breath: 0.15, t: 3.2, petal: 0xff8fb4, gembag: 0x8fe0f0 };
+export const SHINE = { size: 1.9, fog: 0.4, breath: 0.15, t: 3.2, petal: 0xff8fb4, gembag: 0x8fe0f0 };
 /** a door in the way of the camera: from how near it counts (m), how wide the line from Pip to the camera is (its radius, m), how fast the
  *  door goes and comes back (1/s) */
 const HIDE = { near: 6, r: 0.25, rate: 9 };
@@ -72,7 +70,7 @@ function shineMesh() {
   g.addColorStop(0, 'rgba(255,255,255,0.75)'); g.addColorStop(0.35, 'rgba(255,255,255,0.3)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   const m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-  m.defines = { FOG_CAP: SHINE.fog };   // (js/sky.js's fog)
+  m.fog = false;   // (added to the picture, it would add the fog's own colour too: afterCamera dims it instead)
   const q = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m);
   q.name = 'hollow prize light'; q.visible = false; q.renderOrder = 5;
   q.userData.warm = true; q.userData.cull = { dist: Infinity };
@@ -80,12 +78,12 @@ function shineMesh() {
   return q;
 }
 
-/** the prize waiting on its pedestal, an entity in game.pickups (as S-072's petal): a gem bag, or the stand-in petal */
-class Prize {
+/** the gem bag waiting on its pedestal, an entity in game.pickups (as js/collect-mod.js's petal) */
+class GemBag {
   constructor(game, rec) {
-    this.game = game; this.rec = rec; this.kind = rec.kind;
+    this.game = game; this.rec = rec; this.kind = 'gembag';
     this.alive = true; this.cued = false; this.glintT = 0;
-    this.root = meshWithOutline(rec.kind === 'gembag' ? gemBagModel() : heartBuilt(), toonMat({ glow: true, rim: 1.5 }), sharedOutline('char'), { cast: true });
+    this.root = meshWithOutline(gemBagModel(), toonMat({ glow: true, rim: 1.5 }), sharedOutline('char'), { cast: true });
     this.pos = this.root.position.set(rec.x, rec.y, rec.z);
     game.scene.add(this.root);
   }
@@ -94,16 +92,12 @@ class Prize {
     if (d > CUE + 1) this.cued = false;
     else if (d <= CUE && g.playing) {
       if (!this.cued) { this.cued = true; this.glintT = 0; sfx('sparkle', { x: o.x, y: o.y, z: o.z }); }
-      if ((this.glintT -= dt) <= 0) { this.glintT = GLINT; g.fx.sparkle(o.x, o.y + 0.4, o.z, this.kind === 'gembag' ? 0xbff6ff : 0xffb3d0, g.calmFx() ? 1 : 3, 0.3); }
+      if ((this.glintT -= dt) <= 0) { this.glintT = GLINT; g.fx.sparkle(o.x, o.y + 0.4, o.z, 0xbff6ff, g.calmFx() ? 1 : 3, 0.3); }
     }
     if (d < o.r && Math.abs(pl.pos.y - o.y) < 1.5 && pl.grounded && pl.state === 'normal' && g.playing && !g.leaving) { this.remove(); o.take(); }
   }
-  render(alpha, time) {
-    if (this.kind === 'gembag') return;
-    this.pos.y = this.rec.y + 0.45 + Math.sin(time * 2) * 0.08;
-    this.root.rotation.y = time * (Math.PI / 3);
-  }
-  blob() { return null; }   // (it stands on the pedestal)
+  render() {}   // (it stands on the pedestal)
+  blob() { return null; }
   remove() { if (this.alive) { this.alive = false; this.root.removeFromParent(); this.root.userData.mesh.material.dispose(); } }
 }
 
@@ -119,7 +113,7 @@ export default {
     this.shine = shineMesh();
     game.scene.add(this.shine);
     game.events.on(EV.REALM, (e) => { const R = e && REALMS[e.id]; if (R && R.kind === 'hollow') game.ui.toast(text('ui.hollow.toast', { name: R.name })); });
-    game.events.on(EV.COLLECT, (e) => { if (e && e.kind === 'petal' && this.prize && e.key === this.prize.key) this.solve(); });   // (S-072 emits it before its save)
+    game.events.on(EV.COLLECT, (e) => { if (e && e.kind === 'petal' && this.prize && e.key === this.prize.key) this.solve(); });   // (game.givePetal emits it before its save)
     game.registerDebug('hollow', { state: () => this.state(), solve: () => (this.prize && !solvedHollow(game.S, this.W.realm) ? (this.prize.take(), true) : false) });
     this.onWorld(game.world);
   },
@@ -225,11 +219,11 @@ export default {
     const g = this.game, o = this.prize, q = this.shine;
     q.visible = !!(o && g.S && g.world === this.W && g.state === 'play' && !solvedHollow(g.S, this.W.realm));
     if (q.visible) {
-      const e = g.camera.position, up = o.kind === 'petal' ? 0.5 : 0.25, dx = e.x - o.x, dy = e.y - o.y - up, dz = e.z - o.z, k = Math.min(0.35, 0.3 * len2(dx, dz)) / Math.max(0.01, Math.hypot(dx, dy, dz));
+      const e = g.camera.position, up = o.kind === 'petal' ? 0.5 : 0.25, dx = e.x - o.x, dy = e.y - o.y - up, dz = e.z - o.z, far = Math.hypot(dx, dy, dz), k = Math.min(0.35, 0.3 * len2(dx, dz)) / Math.max(0.01, far), F = g.scene.fog;
       q.position.set(o.x + dx * k, o.y + up + dy * k, o.z + dz * k);   // (a little toward the eye: it lights the prize, too, where the fog has all but put it out)
       q.quaternion.copy(g.camera.quaternion);
       q.scale.setScalar(SHINE.size * (1 + (g.calmFx() ? 0 : SHINE.breath * 0.5) * Math.sin((g.time / SHINE.t) * Math.PI * 2)));
-      q.material.color.setHex(SHINE[o.kind]);
+      q.material.color.setHex(SHINE[o.kind]).multiplyScalar(1 - Math.min(SHINE.fog, F ? smoothstep(F.near, F.far, far) : 0));
       q.updateMatrixWorld();
     }
     for (const d of this.doors) {
@@ -259,11 +253,10 @@ export default {
   // ------------------------------------------------------------------ the prize
   prizeOf(W, e) {
     const key = `${W.realm}:p${e.id.split(/\D+/).pop()}`, o = { kind: e.kind, ent: e.id, key, x: e.x, y: e.y + PEDESTAL, z: e.z, r: REACH };
-    o.take = () => (o.kind === 'petal' ? this.givePetal(o) : this.giveGems(o));
-    if (o.kind === 'petal' && this.game.givePetal) {
+    o.take = () => (o.kind === 'petal' ? this.game.givePetal(o.key) : this.giveGems(o));
+    if (o.kind === 'petal') {
       const L = W.pickups || (W.pickups = []);
       if (!L.some((q) => q.key === key)) L.push({ kind: 'petal', key, x: o.x, y: o.y - 0.1, z: o.z, r: REACH });
-      o.theirs = true;
     }
     return o;
   },
@@ -273,8 +266,8 @@ export default {
     const g = this.game, S = g.S, o = this.prize;
     if (solvedHollow(S, this.W.realm)) { this.dropPrize(); return; }
     if (o.kind === 'petal' && has(S, 'petal', o.key)) { this.solve(); g.save(true); return; }
-    if (o.theirs || (this.live && this.live.alive)) return;
-    this.live = new Prize(g, o);
+    if (o.kind === 'petal' || (this.live && this.live.alive)) return;
+    this.live = new GemBag(g, o);
     g.pickups.push(this.live);
   },
   /** S.collect.hollow has it; the save lets go of the puzzle, which rests as it is → was it new? */
@@ -283,18 +276,6 @@ export default {
     if (!S || solvedHollow(S, id)) return false;
     this.game.settleHollow();   // (first: from then on js/dungeon-puzzle.js dstate answers with what it rests in)
     return mark(S, 'hollow', id);
-  },
-  givePetal(o) {
-    const g = this.game, S = g.S;
-    if (g.givePetal) return g.givePetal(o.key);
-    // ---- until S-072 is joined: its box and its count, but no ring and no heart
-    if (!mark(S, 'petal', o.key)) return null;
-    const n = ((count(S, 'petal') - 1) % 6) + 1;
-    sfx('fanfare');
-    g.itemGet(heartBuilt(), 'heart', [text('ui.hollow.petal')], () => g.ui.feed.push(text('ui.hollow.petal.count', { n }), { kind: 'gain' }));
-    g.events.emit(EV.COLLECT, { kind: 'petal', key: o.key });
-    g.save(true);
-    return { key: o.key, n };
   },
   giveGems(o) {
     const g = this.game, S = g.S;

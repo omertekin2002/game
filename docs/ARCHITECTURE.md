@@ -1277,9 +1277,9 @@ What differs:
 **9b.11 Hollows** (S-073; bible `dungeons.md#hollows`): one-room puzzle caves. The data is a dungeon's, `kind: 'hollow'`, in `js/realms/hollows/<realm id>.js`
 with a row in `DUNGEON_DATA`; the `REALMS` entry has `kind: 'hollow'`, `size: 48`, `music: 'hollow'` (a core track), `tod: 0.5` and the land it is in as
 `parent`. What differs from a dungeon:
-- **The prize** is the map's one `+` or `*` (module `hollow`, `js/hollow-mod.js`), taken by walking up to its pedestal; a soft light over it (`SHINE`, a card whose
-  fog stops at `FOG_CAP`) is seen from the way in, whatever draws the prize. A heart
-  petal, key `<realm>:p<n>` (a `W.pickups` record for S-072's `js/collect-mod.js`; without `game.givePetal` in the build a stand-in here), or a bag of 60 gems.
+- **The prize** is the map's one `+` or `*` (module `hollow`, `js/hollow-mod.js`), taken by walking up to its pedestal; a soft light over it (`SHINE`, a card the
+  fog takes at most 0.4 of) is seen from the way in, whatever draws the prize. A heart
+  petal, key `<realm>:p<n>` (a `W.pickups` record for `js/collect-mod.js`, §10.9), or a bag of 60 gems.
 - **Solved** is `S.collect.hollow[<realm>]`, marked as the prize is taken and before the save. At that moment `S.dungeons[<realm>]` goes (`settle`), so nothing
   of the puzzle may be read from the save any more: `dstate` (`js/dungeon-puzzle.js`) answers with the state the Hollow rests in instead, kept in memory only: as
   it stands with every bridge open for this visit, and `restOf(compiled)` on the next ones: lanterns lit, bridges up, blocks and switches where `solution` leaves

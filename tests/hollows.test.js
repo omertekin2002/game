@@ -4,7 +4,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { compile, solve } from '../js/realms/dungeon-compile.js';
+import { compile, solve, replay } from '../js/realms/dungeon-compile.js';
 import { bridgeUp, dstate, mapModel, mark, query, restOf, saveBlock, setRest, solvedHollow, toggle } from '../js/dungeon-puzzle.js';
 import { dungeonHint } from '../js/dungeon-hints.js';
 import { DUNGEON_DATA } from '../js/realms/recipes/dungeon.js';
@@ -80,6 +80,12 @@ describe('a live bridge', () => {
   test('stands for the solver only while its plate is held: one block raises two bridges that stay, never two live ones', () => {
     expect(solve(compile(D(false))).errors).toEqual([]);
     expect(solve(compile(D(true))).errors.join()).toContain('r1:+1 (3,1) unreachable; needs r1:far raised (plate:r1:P2)');
+  });
+  test('move by move (S-060b\'s machine, which G.debug.dungeon.solve compares with the game): up from the push that puts the stone on the plate to the one that takes it off', () => {
+    const c = compile(H2), on = H2.solution.slice(0, 6), seen = (steps) => { const { trace, bad, M } = replay(c, steps); return [bad, trace.map((t) => +M.view(t.f, t.bl).bridges['r1:bridge']).join('')]; };
+    expect(seen([...on, ['push', 'r1:b1', 'N']])).toEqual([-1, '0000010']);
+    expect(seen([...on, ['pull', 'r1:r1'], ['goto', 'r1:X1']])).toEqual([-1, '00000100']);
+    expect(seen([...on, ['pull', 'r1:r1'], ['take', 'r1:+1']])).toEqual([7, '0000010']);
   });
   test('may wait only for what can stop holding', () => {
     const d = D(true), bad = (when) => () => compile({ ...d, entities: { ...d.entities, 'r1:far': { ...d.entities['r1:far'], when } } });
@@ -178,7 +184,7 @@ describe('the doors in the fairy rings', () => {
     expect([r.at(-1), r.at(-1) - r.at(-2) > 0.1]).toEqual([1, true]);
   });
   test('its texts are in the game', () => {
-    for (const id of ['home.hollow.name', 'home.hollow.shut', 'ui.hollow.toast', 'ui.hollow.petal', 'ui.hollow.petal.count']) expect([id, has(id)]).toEqual([id, true]);
+    for (const id of ['home.hollow.name', 'home.hollow.shut', 'ui.hollow.toast']) expect([id, has(id)]).toEqual([id, true]);
     expect(text('ui.hollow.toast', { name: REALMS.hollow_home_1.name })).toBe('✿ The Glow-Ring Hollow');
   });
 });
