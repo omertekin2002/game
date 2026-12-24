@@ -312,6 +312,7 @@ shelf, filled from `G.game.S.collect.bottle`), and the open stair (or
 With the Lantern (`G.debug.give('lantern')`) two fairy rings in the Woods have a door in their stump: `G.debug.realm('home', 'hollow_1')` stands before the
 first, and the lit Lantern opens it. `G.debug.realm('hollow_home_1')` and `'hollow_home_2'` go straight into the Hollows; `G.debug.hollow.state()` shows their
 doors and the prize.
+`G.debug.flags.set('ss07.peeked', true)` hangs the rope in the village well, and `G.debug.realm('puddles_grotto')` goes straight down into Puddle's Grotto (S-077; with the Lantern); `G.debug.grotto()` shows what his story has changed there and in the well.
 
 In-page tests (`docs/ARCHITECTURE.md` §18) run in the page itself, with `?debug=1`, from the browser console:
 

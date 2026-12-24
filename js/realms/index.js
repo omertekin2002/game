@@ -117,6 +117,19 @@ export const REALMS = {
       { x: -13, z: 3, yaw: 2.4, pitch: 0 }, { x: 3, z: 3, yaw: -2.4, pitch: 0 },
     ],
   },
+  // S-077: Puddle's Grotto (js/realms/interiors/puddles_grotto.js), down the village well. A home interior like the cottages, but a cave with water in it,
+  // so the dungeon recipe builds it. Not hidden: the well shows the way down from the first Peek with the Lantern on (js/content/portals.js home:well).
+  // 56 m, not the 48 of the others: its three rooms are 20 tiles long. The views: the landing from the rope, the pond from its north door and from its far side,
+  // Puddle's pool from the arch
+  puddles_grotto: {
+    id: 'puddles_grotto', name: "Puddle's Grotto", sub: 'Drip, drip, splash', kind: 'interior', size: 56, seed: 40377, recipe: 'dungeon', data: 'puddles_grotto',
+    palette: 'puddles_grotto', music: 'hollow', hidden: false, parent: 'home', arrive: 'entry', tod: 0.5,
+    beds: { dungeon: { drone: [62, 0.04, 280], ev: [['ambDrip', 0.12, -1]] } },
+    views: [
+      { x: -11, z: -14, yaw: 0, pitch: 0 }, { x: -11, z: -5, yaw: 0, pitch: -0.1 },
+      { x: -11, z: 5, yaw: Math.PI, pitch: -0.05 }, { x: -11, z: 11, yaw: 0, pitch: -0.1 },
+    ],
+  },
   // S-054: the test cottage (js/realms/interiors/sandbox_cottage.js, built by the interior recipe) behind the sandbox's
   // house front. Debug only, never unhidden. No `tod`: an interior's clock runs. The views: the entry looking north, the
   // bed corner, the table from the rug, the way out from the fireplace

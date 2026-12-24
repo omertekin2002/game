@@ -711,6 +711,8 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #journal .jpor { position: relative; width: 40px; height: 40px; border-radius: 50%; background: #fffaf0; border: 2px solid #d9b98a; display: grid; place-items: center; overflow: hidden; }
 #journal .jpor img { width: 100%; height: 100%; object-fit: contain; }
 #journal .jpor b { display: none; font-size: 18px; color: var(--ji); }
+#journal .jpor .pface { position: absolute; inset: 0; }   /* a painted face, over its disc (S-077) */
+#journal .jpor .pdisc { display: grid; place-items: center; width: 100%; height: 100%; color: #fdf6e3; }
 #journal .jpor.nop { background: var(--jc); }
 #journal .jpor.nop b { display: block; }
 #journal .jrt { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
@@ -722,6 +724,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #journal .jrow.tracked .jpin { display: block; }
 #journal .jdt { margin: 2px 0 8px; font-size: 24px; color: var(--ji); }
 #journal .jstep { margin: 0 0 10px; font-size: 18px; line-height: 1.4; }
+#journal .jsum { margin: 0 0 12px; font-size: 16px; line-height: 1.4; font-style: italic; opacity: 0.85; }
 #journal .jpast { list-style: none; margin: 0 0 12px; padding: 0; }
 #journal .jpast li { text-decoration: line-through; opacity: 0.6; font-size: 15px; line-height: 1.35; margin: 0 0 4px; }
 #journal .jbtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }

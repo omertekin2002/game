@@ -14,6 +14,7 @@
 //    the island and from the Nook the line points at the way down (js/quests.js stepPos).
 //  mq-ch8-tbc (S-068b): no quest but a row of the journal, "Chapter 8 · To be continued ✿", while every land across the sea is behind fog
 //    (js/chart.js tbc). placeholder: no steps, never started. S-091 takes it out as chapter 8 comes.
+//  ss-07 (S-077): the first side story, in the data shape of side-content.md#data-shape; its text is js/text/en/side-home.js.
 //  errand-clover, errand-ribbit: started once S.errands[id] leaves 0; no compass target.
 //  act-sledding (S-158a): a data quest that starts by itself once the bloom has played; a step per tier (js/sled/sled.js
 //    sets the flags and pays the tiers, js/content/activities.js, so the quest itself rewards nothing).
@@ -85,6 +86,20 @@ const QUESTS = [
       done: 'flag:act.sled.t' + (i + 1), hint: hint('act-sledding', id),
     })),
     reward: [], set: [], journal: null,
+  },
+  // side story 7 (S-077; js/content/grotto.js): begun by the first Peek into the well with the Lantern (js/interact.js peekWell). `pad` and `return` move
+  // on with any event: the pad can be found before the last lantern is lit, and `light` ends with a lantern. Puddle takes it at the step `return` only.
+  {
+    id: 'ss-07', n: 107, kind: 'side', realm: 'home', title: 'side.ss07.title', owner: 'puddle', start: 'flag:lanternGot',
+    steps: [
+      { id: 'peek', text: 'side.ss07.s1', obj: 'side.ss07.s1.obj', short: 'side.ss07.s1.short', target: { spawn: 'well' }, done: 'flag:ss07.peeked', on: 'TALK_END', hint: hint('ss-07', 'peek') },
+      { id: 'light', text: 'side.ss07.s2', obj: 'side.ss07.s2.obj', short: 'side.ss07.s2.short', vars: ['grottoLamps'], target: { realm: 'puddles_grotto' }, done: 'flag:ss07.lamps>=4', on: 'PUZZLE',
+        hint: hint('ss-07', 'light') },
+      { id: 'pad', text: 'side.ss07.s3', obj: 'side.ss07.s3.obj', short: 'side.ss07.s3.short', target: { realm: 'puddles_grotto', ent: 'g2:i1' }, done: 'item:lily_pad', hint: hint('ss-07', 'pad') },
+      { id: 'return', text: 'side.ss07.s4', obj: 'side.ss07.s4.obj', short: 'side.ss07.s4.short', target: { realm: 'puddles_grotto', npc: 'puddle' }, done: 'flag:ss07.done', on: 'TALK_END',
+        hint: hint('ss-07', 'return') },
+    ],
+    reward: ['gems:+30', 'take:lily_pad', 'set:ss07.done'], set: [], journal: 'side.ss07', minutes: 20,
   },
 ];
 export default QUESTS;

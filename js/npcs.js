@@ -8,6 +8,7 @@
 // Pip with small hops and stops when he stops; far behind or stuck, he hops to a spot just behind Pip; with Pip out of
 // the village circle (TUNE.world.paradeR) he waits at its edge. Leaving it (goHome) walks him back to his spot.
 // S-068a: the newcomers (js/content/folk.js) are NPCs like the six; one built from a look record (js/content/looks.js) stands as tall as it says.
+// S-077: one of less than half a metre (Puddle, 12 cm) hops as high as he is, and a spot may lift him off the ground (his stool).
 // A `cue` is a sound of their own and its visual twin (tickCue): Nell's reel clicks, and the tip of her rod twitches with it.
 import * as THREE from 'three';
 import { G, sfx } from './core.js';
@@ -39,7 +40,8 @@ export class NPC {
     this.key = def.key;
     this.home = { x: spot.x, z: spot.z };
     this.homeRot = spot.rot ?? 0;           // a stay-at-home villager (wander 0) turns back to this after a chat
-    this.pos = new THREE.Vector3(spot.x, G.world.ground(spot.x, spot.z), spot.z);
+    this.lift = spot.lift || 0;             // m over the ground: what he sits on
+    this.pos = new THREE.Vector3(spot.x, G.world.ground(spot.x, spot.z) + this.lift, spot.z);
     this.prev = this.pos.clone();
     this.facing = spot.rot ?? 0;
     this.prevFacing = this.facing;
@@ -61,6 +63,7 @@ export class NPC {
     this.cueWait = 0; this.cueT = 1e3;      // the cue: time to the next, time since the last (s)
     const look = Object.hasOwn(NPC_LOOKS, def.id) ? NPC_LOOKS[def.id] : null;
     this.wings = !!look && look.rig === 'bird';
+    this.tiny = !!look && look.h < 0.5;
     this.root = new THREE.Group();
     const glb = makeModel(def.key);
     if (glb) { this.root.add(glb.group); this.nodes = {}; this.mats = glb.materials; this.glbGroup = glb.group; }
@@ -77,7 +80,7 @@ export class NPC {
     this.root.position.copy(this.pos);
     this.root.updateMatrixWorld(true);
     const h = _box.setFromObject(this.root).max.y - this.pos.y;
-    this.height = h > 0.5 && h < 3 ? h : 1.2;
+    this.height = this.tiny ? look.h : h > 0.5 && h < 3 ? h : 1.2;
   }
   /** S-020: out of the scene, its own materials freed (the rig's and the GLB's geometries are shared caches) */
   dispose() {
@@ -89,10 +92,10 @@ export class NPC {
     return out;
   }
   /** blob shadow (render; arch §8.2 extension point) */
-  blob(out) { out.x = this.root.position.x; out.y = this.pos.y; out.z = this.root.position.z; out.r = Math.max(0.45, this.r); return out; }
+  blob(out) { out.x = this.root.position.x; out.y = this.pos.y - this.lift; out.z = this.root.position.z; out.r = Math.max(this.tiny ? 0.3 : 0.45, this.r); return out; }
   talkStart() {
     this.talking = true;
-    this.hopV = 2.6;
+    this.hopV = this.tiny ? 1.1 : 2.6;
     this.waveT = 0;
     // too close for a face-to-face framing: hop back a little (away from Pip). Not a stay-at-home villager: her counter
     // keeps Pip at a speaking distance, and a hop through the colliders that overlap her spot would eject her from it
@@ -110,13 +113,13 @@ export class NPC {
   /** back on his spot at once, not following (a new session: Continue puts him home) */
   resetHome() {
     this.follow = false; this.homing = false; this.backHop = null; this.talking = false; this.scenePose = null; this.stuckT = 0;
-    this.pos.set(this.home.x, G.world.ground(this.home.x, this.home.z), this.home.z);
+    this.pos.set(this.home.x, G.world.ground(this.home.x, this.home.z) + this.lift, this.home.z);
     this.prev.copy(this.pos);
     this.facing = this.prevFacing = this.homeRot;
     this.hop = 0; this.hopV = 0; this.state = 'idle'; this.st = rand(1, 3);
   }
   /** he lives at another spot from now on, and is there (S-068b, js/game.js syncFolk) */
-  moveTo(spot) { this.home.x = spot.x; this.home.z = spot.z; this.homeRot = spot.rot ?? this.homeRot; this.resetHome(); }
+  moveTo(spot) { this.lift = spot.lift || 0; this.home.x = spot.x; this.home.z = spot.z; this.homeRot = spot.rot ?? this.homeRot; this.resetHome(); }
   /** a scene script's pose step (S-034, cutscenes.js scenePose): hold a pose until pose(null) / scene end */
   pose(anim) {
     this.scenePose = anim || null;
@@ -127,7 +130,7 @@ export class NPC {
     else if (anim === 'hop' || anim === 'startle' || anim === 'cheer') this.bounce(2.6);
   }
   /** a small hop up (only from the ground) */
-  bounce(v) { if (this.hop === 0 && this.hopV <= 0) this.hopV = v; }
+  bounce(v) { if (this.hop === 0 && this.hopV <= 0) this.hopV = this.tiny ? v * 0.4 : v; }
   /** a step toward (tx, tz), stopping `stop` m short of it, at TA.followK × the distance left up to TA.followSpeed m/s
    *  (at least 1.4 m/s); counts time spent blocked */
   stepToward(dt, tx, tz, stop, pl) {
@@ -258,7 +261,7 @@ export class NPC {
         const a = Math.atan2(this.home.x - this.pos.x, this.home.z - this.pos.z), s = Math.min(away, TA.npcHome * dt);
         const nx = this.pos.x + Math.sin(a) * s, nz = this.pos.z + Math.cos(a) * s;
         if (len2(pl.pos.x - nx, pl.pos.z - nz) >= this.berth + pl.r) { this.pos.x = nx; this.pos.z = nz; }
-        this.pos.y = G.world.ground(this.pos.x, this.pos.z);
+        this.pos.y = G.world.ground(this.pos.x, this.pos.z) + this.lift;
         homing = true;
         if (d >= TA.npcWave) { this.state = 'walk'; this.facing = dampAngle(this.facing, a, 6, dt); return; }
       }

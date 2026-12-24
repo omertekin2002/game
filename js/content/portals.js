@@ -15,7 +15,7 @@
 // aim (m up; a door's height without it): where Use aims at. The lighthouse's is low: Pinch's chalk marks are above it.
 // Every row is `how: 'use'`, `locked: null` until the steps that build each realm say otherwise.
 export const HOME_PORTALS = [
-  { id: 'home:well', anchor: 'well', verb: 'Enter', name: 'Puddle\'s Grotto', to: { realm: 'puddles_grotto', spawn: 'entry' }, needs: 'item:lantern', back: 'well' },
+  { id: 'home:well', anchor: 'well', verb: 'Enter', name: 'The well', to: { realm: 'puddles_grotto', spawn: 'entry' }, needs: 'flag:ss07.peeked', back: 'well' },   // (S-077: from the first Peek with the Lantern on; who looks down into it still Peeks, js/targeting.js)
   { id: 'home:cottage1', anchor: 'door:0', verb: 'Enter', name: 'Grandpa Dormy\'s Cottage', to: { realm: 'cottage_dormy', spawn: 'entry' }, needs: 'met:dormy', back: 'cottage_1' },
   { id: 'home:cottage2', anchor: 'door:1', verb: 'Enter', name: 'Nell\'s Cottage', to: { realm: 'cottage_nell', spawn: 'entry' }, needs: 'met:nell', back: 'cottage_2' },
   { id: 'home:cottage3', anchor: 'door:2', verb: 'Enter', name: 'Hazel\'s Bakery', to: { realm: 'cottage_hazel', spawn: 'entry' }, needs: 'met:hazel', back: 'cottage_3' },

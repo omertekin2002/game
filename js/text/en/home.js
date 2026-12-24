@@ -198,6 +198,9 @@ export default {
   // ---- Pinch's Lighthouse inside (S-075b)
   'home.lh.hammock.name': 'Hammock',
   'home.lh.hammock': 'A hammock with a crab-shaped dent in it. Pinch naps here between shifts.',
+  // Puddle's Grotto (S-077): the rest of its words are the side story's (side-home.js)
+  'home.grotto.box.name': 'Puddle\'s treasure box',
+  'home.grotto.box': 'Puddle\'s treasures: one shiny pebble, a beetle wing, and a very small spoon.',
   'home.lh.ship.name': 'Ship in a bottle',
   'home.lh.ship': 'A tiny ship in a bottle. The ship has a tiny crab on it. Of course it does.',
 

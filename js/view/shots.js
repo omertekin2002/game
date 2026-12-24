@@ -195,7 +195,7 @@ export class Cine {
   // ------------------------------------------------------------------ session / title / modal
   onSession(isNew) {
     this.talk = this.pendTalk = this.item = this.intro = this.dizzy = this.wake = null;
-    this.limit = null; this.back = this.backWant = 0; this.tpDrop = 0; this.feel.view.tp.pivotDrop = 0;
+    this.limit = null; this.back = this.backWant = this.dip = this.dipWant = 0; this.tpDrop = 0; this.feel.view.tp.pivotDrop = 0;
     this.waking = null;
     if (isNew) {
       // new game: eyes closed under the fade, looking up into the Great Tree's crown; they open as the fade clears and the
@@ -209,7 +209,7 @@ export class Cine {
     } else this.lids.set(0);
   }
   /** view.snap(): offsets that ease (eye back-off) jump to their targets */
-  snapped() { this.back = this.talk && this.talk.mode === 'fp' ? this.backWant : 0; }
+  snapped() { const on = this.talk && this.talk.mode === 'fp'; this.back = on ? this.backWant : 0; this.dip = on ? this.dipWant || 0 : 0; }
   onTitle() { this.onSession(false); this.lids.set(0); }
   onModal() {}
   /** world anchors (C6: W.pedestal / W.greatTree / W.shots, with today's fields as fallbacks; cutscenes.js) */
@@ -342,11 +342,14 @@ export class Cine {
     const view = this.view, C = this.feel.comfort;
     // dialogue: the eye backs away from a speaker who stands too close (camera only; Pip stays put)
     if (!frozen) {
-      const want = this.talk && this.talk.mode === 'fp' ? this.backWant : 0;
+      const on = this.talk && this.talk.mode === 'fp', want = on ? this.backWant : 0;
       this.back = damp(this.back, want, want > this.back ? 3 / T.talk.backIn : 3 / T.talk.backOut, dt);
-      if (!want && this.back < 1e-3) this.back = 0;
+      if (!want && Math.abs(this.back) < 1e-3) this.back = 0;
+      this.dip = damp(this.dip || 0, on ? this.dipWant || 0 : 0, 3 / T.talk.backOut, dt);
+      if (!on && this.dip < 1e-3) this.dip = 0;
     }
-    if (this.back > 0) { M.eye.x -= this.backDir.x * this.back * fpW; M.eye.z -= this.backDir.z * this.back * fpW; }
+    if (this.dip) M.eye.y -= this.dip * fpW;
+    if (this.back) { M.eye.x -= this.backDir.x * this.back * fpW; M.eye.z -= this.backDir.z * this.back * fpW; }
     // dizzy / death (ends with the player's dizzy state, whatever ended it: respawn, a reset, a test)
     if (this.dizzy && this.game.player.state !== 'dizzy') { this.dizzy = null; if (!this.wake) this.lids.set(0); }
     const d = this.dizzy, Z = T.dizzy;
@@ -439,12 +442,15 @@ export class Cine {
       const t = g.world.probeSegment(e, _d, 0.15, _po);
       back = t >= 1 ? back : Math.max(0, back * t - 0.05);
     }
-    this.backWant = back; this.backDir.x = dx; this.backDir.z = dz;
+    // S-077: down to somebody tiny, and near (not when the player keeps his look to himself: he would be left staring at the floor)
+    const dip = npc.tiny && C.lookAt ? K.tinyDip : 0;
+    if (dip) back = -clamp(d - K.tinyNear, 0, 1.6);
+    this.backWant = back; this.backDir.x = dx; this.backDir.z = dz; this.dipWant = dip;
     // pitch: the face sits faceAt from the top of the (narrowed) frame, above the dialogue box (on a short landscape phone
     // the box owns half the screen: the face then sits at faceFree of the free band above it)
     const vf = Math.max(30, view.fovV + T.ctx.talk) * D2R;
     const lift = Math.atan((0.5 - this.faceAt()) * 2 * Math.tan(vf / 2));
-    const pitch = clamp(Math.atan2(face.y - e.y, d + back) - lift, -0.6, 0.6), yaw = yawOf(dx, dz);
+    const pitch = clamp(Math.atan2(face.y - e.y + dip, d + back) - lift, -0.6, 0.6), yaw = yawOf(dx, dz);
     this.limit = { yaw, pitch, hy: K.yaw * D2R, hp: K.pitch * D2R };
     if (!C.lookAt) return;
     if (retarget) { if (view.assist) view.retarget(e.x + dx * d, e.y + Math.tan(pitch) * d, e.z + dz * d); }
@@ -501,16 +507,19 @@ export class Cine {
     // second time). The candidates are scored with the speaker at rest, as fpTalk frames the face, so the pick never
     // depends on where in the hop the talk or a repick falls; the chosen shot then follows the hop
     const mx = (P.x + N.x) / 2, mz = (P.z + N.z) / 2, nh = npc.height || 1.2, rest = npc.pos ? npc.pos.y : N.y;
+    // on an upright phone the two of them would fill its width and he be a few pixels: he has the picture to himself
+    const tiny = !!npc.tiny, solo = tiny && (g.camera.aspect || 16 / 9) < 1, sD = K.shotDist * (tiny ? K.tinyD : 1), sH = tiny ? K.tinyH : K.shotH;   // (S-077: the camera dips to him)
     let ny = rest, gy = Math.max(P.y, rest);
     // subjects: Pip's head and chest, the speaker's face and head top (at the speaker's height `hop` above rest)
     const pts = _pts, face = _fc, head = _hd.set(P.x, P.y + 0.95, P.z);
     const subjects = (hop) => {
-      ny = rest + hop; gy = Math.max(P.y, ny);
+      ny = rest + hop; gy = tiny ? P.y : Math.max(P.y, ny);
       pts.length = 0;
-      pts.push(P.x, P.y + 0.95, P.z, P.x, P.y + 0.5, P.z, N.x, ny + K.faceK * nh, N.z, N.x, ny + nh, N.z);
+      if (!solo) pts.push(P.x, P.y + 0.95, P.z, P.x, P.y + 0.5, P.z);
+      pts.push(N.x, ny + K.faceK * nh, N.z, N.x, ny + nh, N.z);
       face.set(N.x, ny + K.faceK * nh, N.z);
     };
-    const v = this.shotFov(K.shotFovH), ca = Math.cos(K.shotAngle * D2R), sa = Math.sin(K.shotAngle * D2R);
+    const v = solo ? K.tinyFov : this.shotFov(K.shotFovH), ca = Math.cos(K.shotAngle * D2R), sa = Math.sin(K.shotAngle * D2R);
     // a dialogue shot widens at most to the TP view's FOV (r2: up to fitVMax 100°, a fish-eyed close-up of Pip's face)
     const vMax = Math.max(v, K.fovMaxV);
     // vertical band: the subjects keep above the dialogue box (≥ talk.bandMin NDC tall, else they may sink behind it)
@@ -519,7 +528,11 @@ export class Cine {
     const pose = (c, o) => {
       // c: { s (side), h (m higher), d (× distance), ots }; o: { pos, fov, look (Vector3) } (fitted, tilted for the band)
       const look = o.look;
-      if (c.ots) {
+      if (solo) {
+        const nx = -ux * Math.cos(K.tinySide) + uz * c.s * Math.sin(K.tinySide), nz = -uz * Math.cos(K.tinySide) - ux * c.s * Math.sin(K.tinySide);
+        look.copy(face);
+        _a.set(face.x + nx * K.tinySolo * c.d, face.y + 0.3 + c.h * 0.4, face.z + nz * K.tinySolo * c.d);
+      } else if (c.ots) {
         // behind Pip, off his right (he stands on the left), looking past him to the speaker
         const rx = -uz, rz = ux;
         look.set(P.x + ux * l * 0.62, gy + K.shotLook + (ny + T.talk.faceK * nh - gy - K.shotLook) * 0.5, P.z + uz * l * 0.62);
@@ -529,7 +542,7 @@ export class Cine {
         // n: camera side. Looking back at M from M + n·dist, the camera's right is −u·s, so s = −1 puts Pip on the left
         // third and the speaker on the right; swung shotAngle toward Pip's back, so the speaker shows a 3/4 face
         const nx = uz * c.s * ca - ux * sa, nz = -ux * c.s * ca - uz * sa;
-        _a.set(mx + nx * K.shotDist * c.d, gy + K.shotH + c.h, mz + nz * K.shotDist * c.d);
+        _a.set(mx + nx * sD * c.d, gy + sH + c.h, mz + nz * sD * c.d);
       }
       let r = this.fitShot(look, _a, pts, v, K.fitX, myH, K.shotMax, look, o, vMax);
       if (r.k < 0.5) {

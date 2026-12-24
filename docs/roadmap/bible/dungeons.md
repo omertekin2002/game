@@ -134,6 +134,9 @@ Rules of the format:
 | `?` | sign | `[E] Read · Sign`; text in the room notes |
 | `!` | beacon or great lamp | the land's beacon in the Warden's room; `[E] Kindle · Beacon` with the Glowbud Lantern after the Warden is calmed ([systems.md](./systems.md#beacons)) |
 
+A map's own letters may also stand for **things** (S-077): the `legend` calls a letter `npc`, `item` or `curio`. They lie or stand on floor Pip can walk, and the solver
+holds every one of them to be reached and never lost ([decision 67](#decisions)).
+
 A home interior (`kind: 'interior'`) gives three of these letters its own meaning: `w` a window in the wall, `u` a door to
 a deck spawn, `O` a solid prop ([atlas-home.md#interiors](./atlas-home.md#interiors), S-054). There a `^` with a `to` is a
 stair to another realm, with no `pair` (S-056a).
@@ -4676,3 +4679,7 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
     (`entryIn`), as Under the Roots does; from there a Hollow's near buds show faintly before the bridge is up, and four times as much gold, with the line over the deck, once it is. The light over a prize is dimmed by the dark, never tinted by it. The solver's player (`G.debug.dungeon.solve`) plays Hollows too, `live` bridges included.
 66. **The two roots of the story** (2026-12-24, S-067). `dress.roots` puts a thick root behind the Lantern's chest in r5 and one with a carved spiral from the heartwood's foot out through r9's east wall. They are looked at, never met: no wall, collider, tile or print
     moved, and they are merged with the dressing. The chest `r5:$1` gives its Lantern through the scene `ch7-lantern`; `item: 'lantern'` stays in the data for the solver, and for a visit without the story (`?realm=`).
+67. **What Puddle's Grotto added for every dungeon** (2026-12-24, S-077). Deep water `~` is drawn at last (one mesh, `js/dungeon-water.js`) and lets go of Pip once he is 0.65 m under the rim, not at a pit's 1.5 m: he goes in with a splash and does not sink. A bridge
+    among `~` tiles is water while it is down. A room may name the tile where he comes out (`back`; R4's last safe tile without it) and the condition that ends its dark for good (`bright`): then it is lit for Pip, his Lantern and the Dimlings alike. A glowbud door with
+    `near` opens as the lit Lantern comes within 3 m, as a hatch does. `items` picked up are saved like keys (`open[ent]`). `litFlag` keeps a quest's count of the lanterns. The palette's `wash` colours every wall and the floor: the painted stone is warm grey, and the grotto's is blue.
+    Its two Dimlings are a wave like any other: they are back on each visit.

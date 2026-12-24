@@ -100,7 +100,11 @@ export const view = {
   // two-shot fits Pip ≥ 0.18 W from the edge (fitX 0.64) and its subjects into the band above the dialogue box (≥ bandMin
   // NDC tall); candidates (Cine.twoShot) must see the speaker's face; a speaker > otsDist m away may get an over-the-
   // shoulder shot otsBack behind Pip, otsSide off his right, otsH up
-  talk: { dur: 0.35, introDur: 1.4, yaw: 25, pitch: 15, spring: 8, faceK: 0.82, faceAt: 0.42, faceFree: 0.65, nameTab: 40, near: 1.8, back: 0.6, backIn: 0.3, backOut: 0.4, shotDist: 3.4, shotAngle: 32, shotH: 1.15, shotLook: 0.6, shotIn: 0.45, shotFovH: 70, fitX: 0.64, fitY: 0.85, shotMax: 9, bandMin: 0.9, otsDist: 4.5, otsBack: 1.7, otsSide: 0.75, otsH: 1.35, otsNear: 0.15, leftBonus: 0.6, minLook: 1.4, minDepth: 0.6, fovMaxV: 60, pipR: 0.4, pipTop: 1.45 },
+  // S-077: to somebody of less than half a metre (Puddle) the camera dips: FP the eye goes tinyDip m down and up to tinyNear m from him, TP the
+  // two-shot comes to tinyD of its distance, tinyH m up;
+  // on an upright phone tinySolo m from his face, tinySide rad off the line to Pip, tinyFov° high
+  talk: { dur: 0.35, introDur: 1.4, yaw: 25, pitch: 15, spring: 8, faceK: 0.82, faceAt: 0.42, faceFree: 0.65, nameTab: 40, near: 1.8, back: 0.6, backIn: 0.3, backOut: 0.4, shotDist: 3.4, shotAngle: 32, shotH: 1.15, shotLook: 0.6, shotIn: 0.45, shotFovH: 70, fitX: 0.64, fitY: 0.85, shotMax: 9, bandMin: 0.9, otsDist: 4.5, otsBack: 1.7, otsSide: 0.75, otsH: 1.35, otsNear: 0.15, leftBonus: 0.6, minLook: 1.4, minDepth: 0.6, fovMaxV: 60, pipR: 0.4, pipTop: 1.45,
+    tinyDip: 0.55, tinyNear: 0.85, tinyD: 0.62, tinyH: 0.45, tinySolo: 1.15, tinySide: 0.45, tinyFov: 42 },
   item: { fwd: 2.6, side: 0.6, h: 1.3, look: 0.95, inT: 0.4, fovH: 82 },
   intro: { lateral: 1.0, h: 1.15, back: 2.4, push: 0.5, look: 0.6, fovH: 82, fitX: 0.8, inT: 0.6, outT: 0.5, fovPunch: 4, len: 2.4 }, // len: fight.js's intro (s)
   dizzy: { wobble: 8, wobbleHz: 3, roll: 72, eye: 0.28, eyeComfort: 0.5, pitch: 18, drift: 6, tpDrop: 0.6, tpOrbit: 20 },
@@ -485,7 +489,7 @@ export const perf = {
   // outlines: clip-space px at 1080p (scaled by the pass height), far fade band (m), and near the eye never thinner than
   // `w` metres projected (the foundation's near ink: 0.75 × its world widths), capped at outlineCap px at 1080p
   outline: {
-    char: { px: 3.0, w: 0.0165, far: [70, 85] }, prop: { px: 2.3, w: 0.024, far: [40, 55] }, propOcc: { px: 2.3, w: 0.0255, far: [40, 55] },
+    char: { px: 3.0, w: 0.0165, far: [70, 85] }, tiny: { px: 1.5, w: 0.0022, far: [9, 14] }, prop: { px: 2.3, w: 0.024, far: [40, 55] }, propOcc: { px: 2.3, w: 0.0255, far: [40, 55] },
     big: { px: 2.8, w: 0.0375, far: [90, 130] }, tree: { px: 2.7, w: 0.034, far: [40, 55] }, bush: { px: 2.4, w: 0.0225, far: [40, 55] },
   },
   outlineCap: 8,              // px at 1080p: the near world width never draws a thicker line

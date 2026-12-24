@@ -265,7 +265,7 @@ conditions. "Verb · Name" is the prompt pill.
 |---|---|---|---|---|
 | `home:rootdoor` | home → `nook` | Enter · Pip's Nook | `flag:wennaAwake` | S-056 |
 | `nook:stair` | `nook` → `under_roots` | Enter · Under the Roots | `flag:wennaAwake` | S-056 |
-| `home:well` | home → `puddles_grotto` | Enter · The well | `item:lantern` (locked before: "It's very dark down there.") | S-077 |
+| `home:well` | home → `puddles_grotto` | Enter · The well | `flag:ss07.peeked` (the first Peek with the Lantern; until then the well only Peeks) | S-077 |
 | `home:cottage1..5` | home → `cottage_dormy`, `cottage_nell`, `cottage_hazel`, `cottage_mochi`, `cottage_thistledown` | Enter · {resident}'s cottage (Knock before met) | `met:<resident>` | S-054 and the household steps |
 | `home:lighthouse` | home → `lighthouse` | Enter · Pinch's Lighthouse | `flag:lanternGot` | S-075 |
 | `home:miso_back` | home → `miso_back` | Enter · Miso's back room | `quest:ss-03>=1` | S-134 |
@@ -735,7 +735,8 @@ save-changing `emit` dropped. Every scene is replayable (tone rule 8) except the
   (`hud/nav.js` fallback, e.g. "The isle is blooming ✿"). The compass points at `target`: `npc` (its current scheduled
   spot), `spawn`, `[x,z]`, or `realm` (the nearest exit leading there: jetty, root-gate or portal). The short label is
   the step's text id with `.short`.
-- **Side quests** start on Talk with their owner (priority-40 entry with `quest:ss-NN.start`), never by walking past.
+- **Side quests** start on Talk with their owner (priority-40 entry with `quest:ss-NN.start`; ss-07 by the first Peek into the well), never by walking past.
+  One that starts is tracked when no active quest is (S-077, `game.quests.begin`).
   None has a fail state; none gates a main quest (tone rule 9).
 - **Lint** (S-036/S-038): every step has `text`, `done` and a two-part `hint`; every main quest has a chapter test; a
   quest's `start` cannot need a later act than its realm opens.

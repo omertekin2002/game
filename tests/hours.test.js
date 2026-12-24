@@ -87,7 +87,8 @@ describe('nothing twice, nothing left out', () => {
     expect(new Set(BUILT.rows.map((r) => r.id)).size).toBe(BUILT.rows.length);
     expect(twice(BUILT.rows, [{ id: 'home/chests' }, { id: 'ss-19' }, { id: 'ss-19' }])).toEqual(['home/chests', 'ss-19']);
     const parts = Object.keys(BUILT_IN);   // (what is listed as built is there: a wrong id would hide a row that has gone)
-    expect(parts.filter((id) => !BUILT.rows.some((r) => r.id === id || r.id.startsWith(id + ':')))).toEqual([]);
+    expect(parts.filter((id) => BUILT_IN[id] === null && !DUNGEON_DATA[id])).toEqual([]);   // (null: a cave whose minutes another row has)
+    expect(parts.filter((id) => BUILT_IN[id] !== null && !BUILT.rows.some((r) => r.id === id || r.id.startsWith(id + ':')))).toEqual([]);
   });
   test('every row has minutes, a milestone and a place in the budget', () => {
     expect(WHOLE.rows.filter((r) => !(r.minutes > 0) || !MILESTONES.includes(r.milestone) || ![...ACTS, ...BUCKETS.slice(1)].includes(r.where)).map((r) => r.id)).toEqual([]);

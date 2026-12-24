@@ -42,6 +42,7 @@ import { BOSSES, NPCS } from '../data.js';
 import { JOURNAL_SECTIONS, doneSteps, journalQuests, setTracked, stepPos, stepText, stepVars, tracked } from '../quests.js';
 import { HINT_VOICES, askCtx, askHint, hintVoice, marginNote } from '../hints.js';
 import { has, t } from '../text/index.js';
+import { faceHtml, isFace } from './portraits.js';
 import { fmtKeys, deviceKind, esc } from './keys.js';
 import { Assets } from '../assets.js';
 import { tbc } from '../chart.js';
@@ -76,6 +77,8 @@ const leafPortrait = () => `<span class="jpor">${leafHtml()}</span>`;
 function portrait(owner) {
   if (!owner) return '<span class="jpor nop"></span>';
   if (owner === 'wenna') return leafPortrait();
+  const face = 'portrait_' + owner;
+  if (isFace(face)) return `<span class="jpor">${faceHtml(face)}</span>`;   // S-077: a painted one (js/hud/portraits.js)
   const npc = NPCS.find((n) => n.id === owner) || Object.values(BOSSES).find((b) => b.name.toLowerCase().split(' ').includes(owner)), name = npc ? npc.name : owner;
   const ini = esc((String(name).split(' ').pop() || '?')[0].toUpperCase());
   const u = (npc && spriteUrl(npc.key)) || spriteUrl('npc_' + owner);
@@ -144,6 +147,7 @@ registerTab({
     const past = doneSteps(q, r.step, 3).map((s) => `<li>${esc(fmtKeys(t(s.text, stepVars(S, s))))}</li>`).join('');
     // a target belongs to its own realm's map; from another realm it is the way there (S-067: the root door, a stair), or nothing: a village
     // errand is never projected onto another isle's chart
+    const sum = q.journal && has(`${q.journal}.${done ? 'done' : 'open'}`) ? t(`${q.journal}.${done ? 'done' : 'open'}`) : '', note = sum ? `<p class="jsum">${esc(sum)}</p>` : '';   // S-077: Hoot's own words on it (side-content.md: <journal>.open, .done)
     const here = G.world?.realm || 'home', where = () => stepPos(q, st, here, { W: G.world, npcs: G.game && G.game.npcs, way: (id) => wayTo(G.world, S, id, G.game && G.game.player.pos) });
     const pos = st && st.target ? where() : null;
     const on = !done && tracked(S) === q.n;
@@ -151,7 +155,7 @@ registerTab({
     for (const k of A.keys()) if (k !== at && k.startsWith(q.id + ':') && !k.startsWith(at + ':')) A.delete(k);   // the step moved on: reset
     const card = lv ? askCard(S, q, r.step, lv, key) : '';
     fly = null;
-    el.innerHTML = `<h3 class="jdt">${esc(t(q.title))}</h3>${st ? `<p class="jstep">${esc(fmtKeys(t(stepText(S, st, 'text'), stepVars(S, st))))}</p>` : ''}${past ? `<ul class="jpast">${past}</ul>` : ''}
+    el.innerHTML = `<h3 class="jdt">${esc(t(q.title))}</h3>${st ? `<p class="jstep">${esc(fmtKeys(t(stepText(S, st, 'text'), stepVars(S, st))))}</p>` : ''}${note}${past ? `<ul class="jpast">${past}</ul>` : ''}
       ${done ? '' : `<div class="jbtns"><button class="btn sm jtrack${on ? ' on' : ''}" data-a="track">${esc(t(on ? 'ui.journal.tracking' : 'ui.journal.track'))}</button>${pos ? `<button class="btn sm" data-a="showmap">${esc(t('ui.journal.showmap'))}</button>` : ''}<button class="btn sm jaskb" data-a="ask">${iconHtml('icons_journal:ask_tree', '✿', 'jbico')}<span class="jbl">${esc(t(lv ? 'ui.ask.again' : 'ui.ask.button'))}</span></button></div>`}${card}`;
     const b = el.querySelector('[data-a="track"]');
     if (b) b.addEventListener('click', () => { setTracked(S, tracked(S) === q.n ? 0 : q.n); uiSfx(tracked(S) ? 'waypoint' : 'uiBack'); J.changed(); });

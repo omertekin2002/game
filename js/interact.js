@@ -17,6 +17,7 @@ import { portalState, doorPortal, doorSeen } from './portals.js';
 import { HOME_REALM } from './save.js';
 import { plaqueOf } from './shelves.js';
 import { mark } from './content/collect.js';
+import { PEEKED, QUEST, peek } from './content/grotto.js';
 import { tbc } from './chart.js';
 import { REALMS } from './realms/index.js';
 import { wennaName, wennaNight, wennaPick, wennaText, wennaTold } from './content/wenna.js';
@@ -228,13 +229,14 @@ export const InteractMixin = {
         // S-054: a house door whose portal is offered: its line was heard, so from the next Use on it is the portal
         if (doorPortal(o, this.S, this.talkCtx())) { this.S.flags[doorSeen(o.n)] = true; this.save(true); }
         break;
-      case 'well': sfx('splash'); this.ui.say(o.lines, {}); break;
+      case 'well': this.peekWell(o); break;
       case 'harp':
       case 'gardenbell': this.cloudbell.use(o); break;
       case 'chest': this.openChest(o.chest); break;
       case 'lever':                                 // a dungeon's reset lever (S-053), locked door / boss door (S-052, js/dungeon-mod.js)
       case 'lock':
       case 'stair':                                 // a stair to another level of the dungeon, or its shut hatch, or its flip's prop (S-060b)
+      case 'item':                                  // a thing that lies in one (S-077)
       case 'bigdoor': if (this.dungeonUse) this.dungeonUse(o); break;
       case 'kindle': if (this.kindle) this.kindle(o); break;   // S-057: a lantern or a glowbud door (js/tools/lantern.js)
       case 'pedestal': this.usePedestal(); break;
@@ -249,6 +251,20 @@ export const InteractMixin = {
       case 'pouch': this.openPouch(o); break;     // the gem pouch in a cut thornvine ring (S-013)
       default: { const e = errands.forItem(o.kind); if (e && e.how === 'use') this.findErrandItem(e, o); }   // a rainbow shell
     }
+  },
+  /** Peek into the well: its shipped lines, and from the Lantern on Puddle's side story (S-077, js/content/grotto.js), which the first one begins. What it
+   *  begins is saved after its box, as a villager's Talk is */
+  peekWell(o) {
+    const S = this.S, p = peek(S, this.talkCtx());
+    sfx('splash');
+    if (!p) { this.ui.say(o.lines, {}); return; }
+    if (this.grotto) this.grotto.peeked(p);
+    this.ui.say([text(p.t)], { onDone: () => {
+      if (!p.first) return;
+      apply(S, 'set:' + PEEKED);
+      if (this.quests) { this.quests.begin(QUEST); this.quests.step({ type: 'TALK_END' }); }
+      this.save(true);
+    } });
   },
   /** a door's line: its own (js/data.js DOOR_LINES at home), but the second cottage's note is Nell's new one once she is home (I.6, S-066) */
   doorLines(o) { return o.n === 1 && this.S.flags.nellHome && (this.world.realm || HOME_REALM) === HOME_REALM ? [text('home.door.nell.back')] : o.lines; },

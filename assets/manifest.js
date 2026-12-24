@@ -129,6 +129,7 @@ window.ASSET_MANIFEST = {
     npc_turtle: { src: 'assets/models/npc_turtle.glb', height: 1.15 },
     npc_cat: { src: 'assets/models/npc_cat.glb', height: 1.1 },
     // npc_nell: { src: 'assets/models/npc_nell.glb', height: 1.35 },   // S-068a: built in code until then (js/models.js birdDef)
+    // npc_puddle: { src: 'assets/models/npc_puddle.glb', height: 0.12 },   // S-077: built in code until then (js/models.js frogDef)
     kit_npc_frog: { src: 'assets/models/kit_npc_frog.glb' },
     kit_npc_bunny: { src: 'assets/models/kit_npc_bunny.glb' },
     kit_npc_owl: { src: 'assets/models/kit_npc_owl.glb' },
@@ -244,6 +245,13 @@ window.ASSET_MANIFEST = {
     // kit_vista: { src: 'assets/models/kit_vista.glb', height: 1.3 },
     // hoots_board: { src: 'assets/models/hoots_board.glb', height: 2.3 },
     // S-075b Pinch's Lighthouse inside (js/props-interior-lighthouse.js, ART BRIEF lighthouse_inside in atlas-home.md#lighthouse):
+    // S-077, Puddle's Grotto (js/props-grotto.js; height 1: in metres in the piece's own frame, not normalised)
+    // int_bud_curtain: { src: 'assets/models/int_bud_curtain.glb', height: 1 },
+    // int_shy_stone: { src: 'assets/models/int_shy_stone.glb', height: 1 },
+    // int_lily_pad: { src: 'assets/models/int_lily_pad.glb', height: 1 },
+    // int_mushroom_stool: { src: 'assets/models/int_mushroom_stool.glb', height: 1 },
+    // int_treasure_box: { src: 'assets/models/int_treasure_box.glb', height: 1 },
+    // int_bucket_rope: { src: 'assets/models/int_bucket_rope.glb', height: 1 },
     // lh_hammock: { src: 'assets/models/lh_hammock.glb', height: 1.48 },
     // lh_ship: { src: 'assets/models/lh_ship.glb', height: 1.37 },
     // lh_lantern: { src: 'assets/models/lh_lantern.glb', height: 2.12 },
@@ -273,6 +281,7 @@ window.ASSET_MANIFEST = {
     ui_vignette_hurt: { src: 'assets/ui/ui_vignette_hurt.webp' },
     ui_wenna_glow: { src: 'assets/ui/ui_wenna_glow.webp' },               // S-065: round the screen while Wenna speaks (js/ui.js loadWennaArt)
     portrait_nell: { src: 'assets/ui/portraits/portrait_nell.webp' },    // S-068a (js/hud/portraits.js)
+    portrait_puddle: { src: 'assets/ui/portraits/portrait_puddle.webp' },   // S-077
     ui_frame_wenna_corner: { src: 'assets/ui/ui_frame_wenna_corner.webp' },   // S-065: the curl of leaves on her frame's corner
     ui_cursor: { src: 'assets/ui/ui_cursor.png' },
     ui_paper: { src: 'assets/textures/ui_paper.jpg' },               // seamless parchment

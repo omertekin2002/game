@@ -16,6 +16,7 @@ import items from './en/items.js';
 import lore from './en/lore.js';
 import best from './en/best.js';
 import underRoots from './en/under_roots.js';
+import sideHome from './en/side-home.js';
 
 const TEXT = new Map();
 const KEYS = new Set(KEY_TOKENS);
@@ -62,4 +63,4 @@ export async function loadText(short) {
   return addText(mod.default);
 }
 
-for (const table of [home, ui, quests, items, lore, best, underRoots]) addText(table);
+for (const table of [home, ui, quests, items, lore, best, underRoots, sideHome]) addText(table);

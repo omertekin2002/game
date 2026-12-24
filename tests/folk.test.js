@@ -12,6 +12,7 @@ import { PRI, afterTalk, allDialogue, pick, talkLines } from '../js/dialogue.js'
 import { QUESTS, advance, hudObjective, reopen, start, stepOf } from '../js/quests.js';
 import { parse, test as cond } from '../js/cond.js';
 import { matchFlag } from '../js/content/flags.js';
+import { generateRealm } from '../js/realms/index.js';
 import { give } from '../js/items.js';
 import { loadSave } from '../js/save.js';
 import { has, t } from '../js/text/index.js';
@@ -34,11 +35,10 @@ describe('the newcomers', () => {
   test('every row: an id no villager has, a known condition, table and flag, a spot of the island, a face and a look', () => {
     const ids = [...NPCS, ...FOLK].map((n) => n.id);
     expect(new Set(ids).size).toBe(ids.length);
-    const spots = worldAll(CFG.seed).spots.map((s) => s.id);
+    const home = worldAll(CFG.seed), of = (n) => (n.realm === 'home' ? home : generateRealm(n.realm)).spots.map((s) => s.id);
     for (const n of FOLK) {
-      expect({ id: n.id, spot: spots.includes(n.spot), key: n.key, face: read('js/hud/portraits.js').includes(`  ${n.portrait}: [`), look: Object.hasOwn(NPC_LOOKS, n.id), talk: n.talk }).toEqual({ id: n.id, spot: true, key: 'npc_' + n.id, face: true, look: true, talk: 'home' });
-      const c = parse(n.when);
-      expect(c.kind === 'flag' && !!matchFlag(c.key)).toBe(true);
+      expect({ id: n.id, spot: of(n).includes(n.spot), key: n.key, face: read('js/hud/portraits.js').includes(`  ${n.portrait}: [`), look: Object.hasOwn(NPC_LOOKS, n.id), talk: n.talk }).toEqual({ id: n.id, spot: true, key: 'npc_' + n.id, face: true, look: true, talk: 'home' });
+      if (n.when !== null) { const c = parse(n.when); expect(c.kind === 'flag' && !!matchFlag(c.key)).toBe(true); }   // (Puddle has always been there)
       expect(allDialogue().some((e) => e.npc === n.id && !e.prepend && e.when === null)).toBe(true);   // she always has something to say
     }
   });
@@ -125,7 +125,8 @@ describe('the bird rig', () => {
   test('Pip is kept off whatever sticks out of her: her bill\'s end is well past the near fade of his eye', () => {
     for (const n of FOLK.filter((q) => Object.hasOwn(NPC_LOOKS, q.id))) {
       let reach = 0;
-      for (const p of npcDef(n.id).parts) { const a = p.built.geo.attributes.position; for (let i = 0; i < a.count; i++) if (a.getZ(i) > 0) reach = Math.max(reach, Math.hypot(a.getX(i), a.getZ(i))); }
+      const def = npcDef(n.id), k = def.scale || 1;   // (the frog rig is built big: S-077)
+      for (const p of def.parts) { const a = p.built.geo.attributes.position; for (let i = 0; i < a.count; i++) if (a.getZ(i) > 0) reach = Math.max(reach, k * Math.hypot(a.getX(i), a.getZ(i))); }
       expect({ id: n.id, room: (n.berth ?? n.r) + CFG.playerR - reach > TUNE.perf.nearFade[1] + 0.1, reach }).toEqual({ id: n.id, room: true, reach });
     }
   });

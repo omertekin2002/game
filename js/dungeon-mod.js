@@ -84,6 +84,13 @@
 //     risen: whoever turns round, or looks from the way in, sees whether it is up (R7).
 //   - a Hollow has no name card and no rooms in the save. A solved one (S.collect.hollow) starts no wave and rests as its solution
 //     leaves it: js/dungeon-puzzle.js dstate, restOf; settle (game.settleHollow) is the moment the prize is taken.
+// - S-077, for every dungeon (the data's fields: js/realms/dungeon-compile.js):
+//   - deep water `~` is drawn (js/dungeon-water.js), and lets go of Pip sooner than a pit (WATER_BELOW). A room's `back` is where he comes out.
+//   - a room's `bright`: once its condition holds the room is dark no more, for good, for Pip, his Lantern and the ghosts alike (dark(i)).
+//   - a `g` with `near`: the lit Lantern within HATCH_LIGHT m opens it, as it does a hatch. `name`: its prompt's own name.
+//   - an 'item' lies there until Pip picks it up (Pick up · its name): his for good (open[ent]), held up, in the save at once.
+//   - `litFlag` in the data: that flag counts the wall-lanterns Pip has lit (a quest's "n of 4"), written before the lantern's EV.PUZZLE.
+//   - a bridge's `piece` (stones that come up all at once) and `rise` (s).
 // - G.debug.dungeon: info(), fall() (drop Pip into the nearest pit tile), roomDark(v) (force the darkness at once; null:
 //   the rule's blend); S-052: state(), press(entId, on) (force a plate; null: the rule), open(entId) (a door or a hidden bridge, for good),
 //   give('key' | 'bigKey'), warp(roomId); S-052b: waves() (the live waves, the rooms cleared, the doors sealed); S-058:
@@ -99,15 +106,17 @@ import * as THREE from 'three';
 import { echo, sfx } from './core.js';
 import { EV } from './events.js';
 import { t as text } from './text/index.js';
-import { CELL_PIT, CELL_DEEP, TILE, STEP, FLOOR, WALL, DOOR, pushFrom, condIds, now } from './realms/dungeon-compile.js';
+import { CELL_PIT, CELL_DEEP, TILE, STEP, FLOOR, WALL, DOOR, pushFrom, condIds, doorOpen, now } from './realms/dungeon-compile.js';
 import { INTERIOR, wallMount, propRot } from './realms/recipes/dungeon.js';
 import { STAIRS } from './realms/recipes/interior.js';
 import { standable } from './realms/place.js';
 import { drawRooms } from './terrain.js';
 import { InteriorKit, KIT, layoutDungeon } from './props-interior.js';
 import { Drips } from './dungeon-drips.js';
+import { Pond } from './dungeon-water.js';
 import { RootLights } from './dungeon-roots.js';
 import './props-interior-home.js';   // S-054: the house furniture, for the home interiors
+import './props-grotto.js';   // S-077: Puddle's Grotto's
 import { LID_TIP } from './props-dungeon.js';   // S-060: the dungeons' own pieces
 import { TOD_EDGES } from './cond.js';
 import { portalState } from './portals.js';
@@ -123,7 +132,7 @@ import { registerHintSource } from './hints.js';
 import { has as hasAbility } from './abilities.js';
 import { dungeonHint } from './dungeon-hints.js';
 
-const SAFE_EVERY = 0.5, FALL_BELOW = 1.5, FADE = 0.4;
+const SAFE_EVERY = 0.5, FALL_BELOW = 1.5, WATER_BELOW = 0.65, FADE = 0.4;   // (S-077: up to his chest in the water)
 /** a hop let go of sooner than this (s) is a tap: from before the edge it does not carry a tile (a full one does) */
 const TAP_T = 0.2;
 /** S-052: door leaves (piece, height m, seconds to open), plates, chests */
@@ -149,6 +158,8 @@ const STAIR_FADE = 0.35, LID_T = 0.6, HATCH_LIGHT = 3, FLIP_T = 1.5, FLIP_TURN =
 const CLEAR_OF = 0.5;
 /** S-073: how much of a Hollow's veins its dark may take (js/sky.js FOG_CAP) */
 const VEIN_FOG = '0.250';
+/** S-077: a thing to pick up glints every so often (s) for whoever is within (m) */
+const GLINT_T = 0.8, GLINT_R = 10;
 const BLOCK_H = 1.9, STONE_DUST = 0xcfc6b8;
 /** S-075b: the treads heard on a house's stair, and the time between them (s) */
 const TREADS = 4, TREAD_T = 0.16;
@@ -210,7 +221,7 @@ export default {
     this.game = game;
     game.roomDark = 0;
     game.darkRoom = false;
-    game.roomLit = (x, z) => { const W = this.W; if (!W || game.world !== W) return false; const i = W.roomAt(x, z); return i >= 0 && !W.dungeon.rooms[i].dark; };
+    game.roomLit = (x, z) => { const W = this.W; if (!W || game.world !== W) return false; const i = W.roomAt(x, z); return i >= 0 && !this.dark(i); };
     this.recast = null;         // G.debug.dungeon.species(id): every wave enemy spawns as this species, null = the map's
     this.force = null;          // G.debug.dungeon.roomDark(v): a forced darkness, null = the rule
     this.whooped = new Set();   // dungeons where the first-fall hint was shown (this page session)
@@ -285,7 +296,7 @@ export default {
     const g = this.game, P = W.palette, data = W.data || {};
     // the texture sets: the data's palette.wall / palette.floor (manifest keys, 'wall_moss_hd'), else top-level fields
     const pal = data.palette && typeof data.palette === 'object' ? data.palette : {};
-    const kit = new InteriorKit(P, { wall: pal.wall ?? data.wall, floor: pal.floor ?? data.floor, card: data.shell && data.shell.card });
+    const kit = new InteriorKit(P, { wall: pal.wall ?? data.wall, floor: pal.floor ?? data.floor, card: data.shell && data.shell.card, wash: pal.wash });
     const floorMat = kit.mats.floor, chunks = [];
     if (g.terrain && g.terrain.group) for (const m of g.terrain.group.children) {
       const geo = m.geometry, pos = geo.attributes.position, col = new Float32Array(pos.count * 3), uv = new Float32Array(pos.count * 2);
@@ -307,7 +318,14 @@ export default {
     g.scene.add(kit.build(layout));
     const drips = W.dungeon.dress.drips ? new Drips(W) : null;   // S-062
     if (drips) g.scene.add(drips.root);
-    return { kit, floorMat, chunks, layout, lid: new Map(), drips };
+    const pond = Pond.of(W);   // S-077
+    if (pond) g.scene.add(pond.root);
+    return { kit, floorMat, chunks, layout, lid: new Map(), drips, pond };
+  },
+  /** S-077: is room `i` dark now? One with a `bright` only until that has held */
+  dark(i) {
+    const R = this.W.dungeon.rooms[i], S = this.game.S;
+    return !!R.dark && !(R.bright != null && S && this.pz && doorOpen(R.bright, query(dstate(S, this.W.realm), S, null)));
   },
   /** S-059: the echo of the room Pip is in ([s, dB]), or null */
   echo(e) {
@@ -318,7 +336,7 @@ export default {
   /** the kit's group: the realm swap's warm-up compiles and uploads it with the new view (no first-sight hitch) */
   warmRoots() {
     if (!this.view) return [];
-    return [this.view.kit.root, ...(this.view.drips ? [this.view.drips.root] : []), ...[...this.view.vines.values()].map((x) => x.g), ...this.view.veins.map((v) => v.mesh), ...(this.view.roots ? this.view.roots.meshes : []), ...this.warmWaves()];
+    return [this.view.kit.root, ...(this.view.drips ? [this.view.drips.root] : []), ...(this.view.pond ? [this.view.pond.root] : []), ...[...this.view.vines.values()].map((x) => x.g), ...this.view.veins.map((v) => v.mesh), ...(this.view.roots ? this.view.roots.meshes : []), ...this.warmWaves()];
   },
   /** S-052b: one stand-in of each wave species this dungeon spawns, and a gem (hearts share its material), at its entry,
    *  for the swap's warm-up to draw under the dungeon's lights (the boot's warm actors were lit as home is); the next step
@@ -373,6 +391,7 @@ export default {
     }
     v.kit.dispose();
     if (v.drips) v.drips.dispose();
+    if (v.pond) v.pond.dispose();
     this.view = null;
   },
 
@@ -402,6 +421,7 @@ export default {
       this.view.kit.update(dt, at);
       if (this.view.drips) this.view.drips.update(dt, at, g.camera.position);
       if (this.view.roots) this.view.roots.step(dt);
+      if (this.view.pond) this.view.pond.update(dt, g);
       const h = ((g.realmTod ?? (g.S ? g.S.tod : 0.5)) * 24) % 24;
       this.view.kit.setNight(h >= TOD_EDGES.night || h < TOD_EDGES.dawn);   // S-054: a home's windows, by the clock
     }
@@ -413,12 +433,12 @@ export default {
     if (r >= 0) this.room = r;
     if (this.room !== this.outOf) {   // S-060: the compass knows the way out of the room he is in (js/hud/nav.js)
       this.outOf = this.room;
-      const e = this.room >= 0 && W.data.kind === 'dungeon' ? wayOut(W.dungeon, this.room) : null;
+      const e = this.room >= 0 && ['dungeon', 'cave'].includes(W.data.kind) ? wayOut(W.dungeon, this.room) : null;
       W.wayOut = e && { x: e.x, z: e.z };
     }
-    g.darkRoom = this.room >= 0 && !!W.dungeon.rooms[this.room].dark;
+    g.darkRoom = this.room >= 0 && this.dark(this.room);
     // (a scene watched again from another room: the darkness of the room on the picture)
-    const stage = g.cutscene && g.cutscene.stage ? W.roomAt(g.cutscene.stage.x, g.cutscene.stage.z) : -1, want = (stage >= 0 ? W.dungeon.rooms[stage].dark : g.darkRoom) ? 1 : 0;
+    const stage = g.cutscene && g.cutscene.stage ? W.roomAt(g.cutscene.stage.x, g.cutscene.stage.z) : -1, want = (stage >= 0 ? this.dark(stage) : g.darkRoom) ? 1 : 0;
     this.echo((this.room >= 0 && g.state === 'play' && W.dungeon.rooms[this.room].echo) || null);
     const step = dt / INTERIOR.blend;
     if (this.force != null) g.roomDark = this.force;   // G.debug.dungeon.roomDark(v): at once
@@ -433,7 +453,7 @@ export default {
       if (this.safeT >= SAFE_EVERY) { this.safeT = 0; this.remember(p.x, p.z); }
     }
     // (or standing in it: the rim of a pit block slopes down its first metre, and Pip may land there)
-    if (pit && this.safe && (p.y < this.safe.y - FALL_BELOW || (pl.grounded && p.y < this.safe.y - STEP))) this.fall(kind);
+    if (pit && this.safe && (p.y < this.safe.y - (kind === CELL_DEEP ? WATER_BELOW : FALL_BELOW) || (pl.grounded && p.y < this.safe.y - STEP))) this.fall(kind);
   },
 
   /** S-056a: a house's stair to another realm wears its lid while its portal is not offered (its realm not built, or its
@@ -459,7 +479,7 @@ export default {
   buildPuzzle(W) {
     const c = W.dungeon, T = c.tiles, id = W.realm;
     if (!W._puzzle) {
-      const doors = [], keys = [], plates = [], chests = [], switches = [], levers = [], lanterns = [], kindles = [], bridges = [], ways = [];
+      const doors = [], keys = [], plates = [], chests = [], switches = [], levers = [], lanterns = [], kindles = [], bridges = [], ways = [], things = [];
       for (const e of Object.values(c.ents)) {
         if (LEAF[e.glyph]) {
           // the leaf spans the passage: across x when the walls run east and west of the door tile, else across z
@@ -469,7 +489,7 @@ export default {
             camTop: e.y + h + 0.3, rEye: r, fixed: true });
           // (a `D` has a Use record only while shut and with a line of its own to say: `say`, a text id)
           const how = { L: 'lock', B: 'bigdoor', D: e.say ? 'shutdoor' : null }[e.glyph];
-          const use = e.glyph === 'g' ? this.kindleSpot(W, kindles, e, e.x, e.z, [0.6, 2.2, 0.95], GATES.glowbud_door.name, GATES.glowbud_door.no)
+          const use = e.glyph === 'g' ? this.kindleSpot(W, kindles, e, e.x, e.z, [0.6, 2.2, 0.95], e.name || GATES.glowbud_door.name, GATES.glowbud_door.no)
             : how && W.addInteract(how, e.x, e.z, { y: e.y, r: 1.6, h: h + 0.2, ent: e, dng: true, off: false, say: e.say });
           const beside = [...new Set([e.room, ...[e.t - T.w, e.t + 1, e.t + T.w, e.t - 1].map((u) => T.room[u]).filter((r) => r >= 0).map((r) => c.rooms[r].id)])];
           doors.push({ e, col, use, beside, alongZ, seals: canSeal(e, c, beside), hall: Object.values(W.arenas || {}).find((a) => beside.includes(a.room)) || null, k: 0, open: false, sealed: false, posed: -1 });
@@ -486,7 +506,11 @@ export default {
           if (!e.sealed && [e, e.after].some((x) => x && x.lanternOnly)) w.kindle = { ent: e, no: e.say || 'dg.hatch.shut', fx: { x: e.x, y: e.y + 0.5, z: e.z }, light: () => this.kindled(e) };
           ways.push(w);
         } else if (e.kind === 'bridge') bridges.push({ e, beside: [e.room], up: false, k: 0, posed: -1 });
-        else if (e.glyph === 'k') keys.push({ e, beside: [e.room], shown: null });
+        else if (e.kind === 'item') {   // S-077
+          const q = { e, taken: null };
+          q.use = W.addInteract('item', e.x, e.z, { y: e.y, r: 1.4, h: 0.6, tall: [0, 1, 0.45], ent: e, dng: true, pick: q, off: false, name: items.item(e.item).name });
+          things.push(q);
+        } else if (e.glyph === 'k') keys.push({ e, beside: [e.room], shown: null });
         else if (e.glyph === 'p' || e.glyph === 'P') plates.push({ e, down: false, posed: null });
         else if (e.glyph === 's') {
           // solid: its camera-only box (the recipe's dsolid), which the sword's line of sight ignores
@@ -520,7 +544,7 @@ export default {
         col: W.addDynamicCollider({ kind: 'dblock', id: e.id, shape: 'obb', x: e.x, z: e.z, hx: BLOCK_HALF, hz: BLOCK_HALF, rot: 0, r, y0: e.y - 0.1, y1: e.y + BLOCK_H,
           camTop: e.y + BLOCK_H, rEye: r, fixed: true }) }));
       const doorEnts = new Map(Object.values(c.ents).filter((e) => T.cls[e.t] === DOOR).map((e) => [e.t, e]));
-      W._puzzle = { doors, keys, plates, chests, switches, levers, lanterns, kindles, bridges, ways, blocks, blockList, doorEnts, plateBy: new Map(plates.map((q) => [q.e.id, q])) };
+      W._puzzle = { doors, keys, plates, chests, switches, levers, lanterns, kindles, bridges, ways, things, blocks, blockList, doorEnts, plateBy: new Map(plates.map((q) => [q.e.id, q])) };
     }
     const P = W._puzzle;
     for (const d of P.doors) { d.k = 0; d.open = false; d.sealed = false; d.posed = -1; d.hummed = false; d.bar = null; }
@@ -529,6 +553,7 @@ export default {
     for (const q of P.plates) { q.down = false; q.posed = null; }
     for (const b of P.bridges) { b.up = false; b.k = 0; b.posed = -1; }
     for (const k of P.keys) k.shown = null;
+    for (const q of P.things) q.taken = null;
     for (const ch of P.chests) ch.posed = null;
     for (const w of P.switches) { w.cd = 0; w.posed = null; w.lastSwing = -1; }
     for (const r of P.levers) { r.t = 0; r.posed = 0; }
@@ -549,7 +574,26 @@ export default {
   kindled(e) {
     const g = this.game, x = now(e, flipped(dstate(g.S, this.W && this.W.realm)));
     if (!this.pz || !g.S || x.dry || x.lampsOnly || !mark(g.S, this.W.realm, e.glyph === 'l' ? 'lit' : 'open', e.id)) return false;
+    this.countLit();
     if (e.glyph === 'l') this.emit(e.id, true);   // (a door's change is puzzle()'s to tell)
+    g.save(true);
+    return true;
+  },
+  /** S-077: the data's `litFlag`: how many of the dungeon's wall-lanterns the save has lit (never fewer than it said) */
+  countLit() {
+    const S = this.game.S, k = this.W.data.litFlag, D = k && dstate(S, this.W.realm);
+    if (!D) return;
+    const n = this.pz.lanterns.filter((l) => D.lit && D.lit[l.e.id] === true).length;
+    if (n > ((S.flags && S.flags[k]) || 0)) (S.flags = S.flags || {})[k] = n;
+  },
+  /** S-077: Use on a thing that lies there: his for good, in the save, and held up → is it his now? */
+  pick(q) {
+    const g = this.game, S = g.S, e = q.e;
+    if (!mark(S, this.W.realm, 'open', e.id)) return false;
+    items.give(S, e.item);
+    this.emit(e.id, true);
+    sfx('fanfare');
+    g.itemGetFor(e.item);   // (its EV.ITEM_GET moves the quest on)
     g.save(true);
     return true;
   },
@@ -566,7 +610,7 @@ export default {
         if (!e.live) g.save(true);
       }
       b.up = up;
-      b.k = snap ? (up ? 1 : 0) : up ? Math.min(1, b.k + dt / BRIDGE_T) : e.live ? Math.max(0, b.k - dt / BRIDGE_T) : 0;
+      b.k = snap ? (up ? 1 : 0) : up ? Math.min(1, b.k + dt / (e.rise || BRIDGE_T)) : e.live ? Math.max(0, b.k - dt / (e.rise || BRIDGE_T)) : 0;
       if (b.posed === b.k) continue;
       b.posed = b.k;
       W.setBridge(e, b.k === 1);
@@ -704,7 +748,7 @@ export default {
       g.clock.resetPhase();
       this.remember(x, z);
       this.room = W.roomAt(x, z);
-      g.darkRoom = this.room >= 0 && !!W.dungeon.rooms[this.room].dark;
+      g.darkRoom = this.room >= 0 && this.dark(this.room);
       if (this.force == null) g.roomDark = g.darkRoom ? 1 : 0;   // (under the black: no blend to watch)
       if (!w.house) sfx('step_wood');
     }, () => { this.fading = false; });
@@ -836,12 +880,14 @@ export default {
     }
     this.waves();
     let D = dstate(S, id);
+    if (snap) this.countLit();
     this.lanterns(D, snap);
     if (P.bridges.length) { this.bridges(dt, D, live, snap); D = dstate(S, id); }
     if (P.ways.length) { this.stairs(dt, D, live, snap); D = dstate(S, id); }
     const liveWaves = P.waves, vines = this.view ? this.view.vines : null;
     for (const d of P.doors) {
       const e = d.e;
+      if (e.near && !d.open && g.playing && g.lantern && g.lantern.on && Math.hypot(p.x - e.x, p.z - e.z) < HATCH_LIGHT && this.kindled(e)) D = dstate(S, id);   // S-077
       // the leaf follows the door's own state (a `clear` door is shut anyway; the way in may stand open behind its vines)
       const want = doorWants(e, D, query(D, S, live, d), Math.hypot(p.x - e.x, p.z - e.z) < DOOR_NEAR);
       const sealed = (d.seals && doorSealed(e, D, d.beside, liveWaves)) || this.bossSeal(d, want);
@@ -886,6 +932,16 @@ export default {
       if (shown && g.playing && pl.state === 'normal' && !g.ui.dlg && Math.hypot(p.x - e.x, p.z - e.z) < KEY_REACH && Math.abs(p.y - e.y) < 1.5) this.takeKey(kr);
     }
     for (const ch of P.chests) this.poseChest(ch, !!S.chests[ch.id] || !!ch._opening);
+    for (const q of P.things) {   // S-077
+      const taken = isOpen(D, q.e.id);
+      if (q.taken === taken) continue;
+      q.taken = q.use.off = taken;
+      if (kit && q.e.piece) kit.pose(q.e.id, [q.e.piece], { s: taken ? 0.001 : 1 });
+    }
+    if (P.things.length && g.playing && (P.glintT = (P.glintT || 0) - dt) <= 0) {   // (it glints: he sees that there is something)
+      P.glintT = GLINT_T;
+      for (const { e, taken } of P.things) if (!taken && Math.hypot(p.x - e.x, p.z - e.z) < GLINT_R) g.fx.sparkle(e.x + (Math.random() - 0.5) * 0.3, e.y + 0.15 + Math.random() * 0.2, e.z + (Math.random() - 0.5) * 0.3, 0xfff4c8, g.calmFx() ? 1 : 2, 0.25);
+    }
   },
   /** S-059: a dungeon's minimap shows what its map card does: drawn again when a room is entered or the map found */
   minimap(D) {
@@ -1152,6 +1208,7 @@ export default {
     if (o.lever) return this.pull(o.lever);
     if (o.way) return this.climb(o.way);
     if (o.turn) return this.hitSwitch(o.turn) === true;
+    if (o.pick) return this.pick(o.pick);
     const e = o.ent, id = W.realm, D = dstate(S, id), big = e.glyph === 'B';
     if (isOpen(D, e.id)) return false;
     if (!(big ? D && D.bigKey === true : D && D.keys > 0)) {
@@ -1231,14 +1288,16 @@ export default {
 
   /** R4: fade out, Pip back on the last safe tile (no damage), the sound, the first-fall line (or what a tapped hop lacked) */
   fall(kind) {
-    const g = this.game, W = this.W, s = this.safe, id = W.realm, tapped = g.player.jumping && g.player.cutDone && g.player.cutT < TAP_T;
+    const g = this.game, W = this.W, p = g.player.pos, back = W.dungeon.rooms[W.roomAt(p.x, p.z)]?.back, s = back || this.safe, id = W.realm, tapped = g.player.jumping && g.player.cutDone && g.player.cutT < TAP_T;
     this.fading = true;
     this.falls++;
     g.player.vel.set(0, 0);
     sfx(kind === CELL_DEEP ? 'splash_paddle' : 'fall_whoops');
+    if (kind === CELL_DEEP && this.view && this.view.pond) this.view.pond.ring(p.x, p.z, 1.4);
     g.fadeOutIn(FADE, () => {
       if (g.player.state === 'dizzy') return;   // dizzy during the fade: combat.js's respawn takes Pip to the entrance
-      g.player.place(s.x, s.z, g.player.facing);
+      g.player.place(s.x, s.z, back ? back.facing : g.player.facing);
+      if (back) { g.view.setLook(back.facing, g.defaultPitch()); this.remember(s.x, s.z); }   // S-077
       g.view.snap();
       g.clock.resetPhase();
     }, () => {

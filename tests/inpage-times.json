@@ -95,7 +95,10 @@
   "sandbox_gates: fog applied": 6.7,
   "under_roots: enter, leave, re-enter with no leaks": 48.5,
   "under_roots: budgets at its 4 views": 4.8,
-  "nook: fog applied": 7.9
+  "nook: fog applied": 7.9,
+  "puddles_grotto: enter, leave, re-enter with no leaks": 39.8,
+  "puddles_grotto: fog applied": 4.3,
+  "puddles_grotto: budgets at its 4 views": 6.6
  },
  "wenna": {
   "the horizon: six isles at their bearings, each window's light on its painted spot, none of it without the painting (S-064)": 1.8,

@@ -668,7 +668,7 @@ Mochi · cottage 5 house_a (−25, −3), door (−22.5, −2.7), the Thistledow
 - **Sound cue:** a high tiny *plip* from the well every 20 s; a ripple ring on the water as the twin.
 - **Spots:** `home.well` (9, −7.5) LOCKED (seen by `[E] Peek · the well`) · `home.puddle_grotto` (Puddle's Grotto
   under the well, [atlas-home.md#puddles-grotto](./atlas-home.md#puddles-grotto), a Lantern gate).
-- **Schedule:** none (always in the well by day, in the grotto from 20:00; the well peek line at night: "The lily pad
+- **Schedule:** none (in the well by day; in the grotto he can always be found, S-077, and by night, from 19:48, only there; the well peek line at night: "The lily pad
   is empty. A tiny light glows far below.").
 - **Arc:** a tiny frog who has been keeping a secret garden of glowcaps under the village. Opens his grotto to Pip once
   Pip has the Lantern; the grotto is a home-island find and one of Ribbit's fondest worries.
@@ -1994,3 +1994,6 @@ CANON leaves these open; this file decides them. A later owner decision override
 34. **Nell's own lines round the chapter's** (2026-12-23, S-068a). With the Lantern in his paws but the chapter not there yet she says only her first line: she
     must not say that she has no lamp, nor what the step is for. After "Now that's a lamp" and until the jetty stands (S-068b) she says her second line of
     that Talk again. `met:nell` is set by her first Talk, whichever entry it is.
+35. **Puddle as built** (2026-12-24, S-077): the rig family `frog` (`js/models.js` `frogDef`), 12 cm to the stem of his acorn cap, 1,432 triangles and his pad 568. Somebody of less than half a metre (`tiny`, `js/npcs.js`) has a
+    thinner ink line, a smaller hop, and is found by a level look over him; in a Talk the camera **dips**: in first person Pip's eye goes 0.55 m down and up to 0.85 m from him, in third person the two-shot comes closer and lower, and on an upright
+    phone he has the picture to himself (`TUNE.view.talk` `tiny*`). A small glowcap by his stool is his lamp. The frog in the well has his acorn cap too, on the lily pad it always had; in the grotto he sits on the bare stool until Pip brings his own pad.

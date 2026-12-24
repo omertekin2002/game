@@ -31,6 +31,7 @@
 //   js/debug/tests/letters.js      the Bottle Chain and the Lamp Logs (S-075a)
 //   js/debug/tests/lighthouse.js   Pinch's Lighthouse inside, with the bottle shelf (S-075b)
 //   js/debug/tests/hollows.js      the Hollows, from the fairy rings to the prize (S-073)
+//   js/debug/tests/grotto.js       Puddle's Grotto and side story 7, from the first Peek to his uncle's proud line (S-077)
 import { CFG, SAVE_KEY } from '../../data.js';
 import { store } from '../../core.js';
 import { EV } from '../../events.js';
@@ -52,6 +53,7 @@ import { Assets } from '../../assets.js';
 import { letterTests } from './letters.js';
 import { lighthouseTests } from './lighthouse.js';
 import { hollowTests } from './hollows.js';
+import { grottoTests } from './grotto.js';
 
 const FIX = {};
 /** a save fixture by name (fetched once from the served repo) → a fresh copy */
@@ -602,7 +604,7 @@ export default function register(suite) {
         t.eq(r.total, `${tally(S).pct}% of everything`, 'the whole percentage');
         t.eq(r.groups.map((g) => [g.id, g.title, g.sub, g.open].join('|')).join(' '), 'home|Starseed Isle||true cloudbell|Cloudbell Gardens|Not yet visited|false game|Whole game||true', 'home unfolded, the gardens he has not seen folded, the whole game');
         t.eq(JSON.stringify(r.groups[0].rows), JSON.stringify({ Chests: '10/21', Keepsakes: '2/4', Hollows: '0/2', Vistas: '0/3', Regions: '✓5/5', Guardians: '✓3/3', Errands: '1/2' }), 'home, row by row');
-        t.eq(JSON.stringify(r.groups[2].rows), JSON.stringify({ Story: '✓3/3', Hearts: '6/8', Activities: '0/1', Plushies: '0/4', Rematches: '0/4', Bestiary: '✓11/11', Bottles: '✓1/1' }), 'and the whole game');
+        t.eq(JSON.stringify(r.groups[2].rows), JSON.stringify({ Story: '✓3/3', Hearts: '6/8', 'Side stories': '0/1', Activities: '0/1', Plushies: '0/4', Rematches: '0/4', Bestiary: '✓11/11', Bottles: '✓1/1' }), 'and the whole game');
         t.eq(ui.journalEl.querySelector('.jmargin').textContent, text('hoot.margin.completion.1'), 'Hoot has a word in the margin (act 2 brings none of its own: js/hints.js marginNote)');
         t.eq(J.sel, 0, 'on the first heading');
         const left = [...ui.journalEl.querySelectorAll('.jcleft li')].map((e) => e.textContent.replace(/^[^A-Za-z]+/, ''));
@@ -996,6 +998,6 @@ export default function register(suite) {
       t.ok(V(game).view.shown.includes('home:v1') && S.collect.vista['home:v1'], 'sketched'); t.eq(info.programs.length, programs, 'programs');
       V(game).finish(); t.frames(1);
     }],
-    ...letterTests, ...lighthouseTests, ...hollowTests,
+    ...letterTests, ...lighthouseTests, ...hollowTests, ...grottoTests,
   ], { desc: 'the collectible kinds: heart petals and rows of hearts (S-072), the Completion tab (S-074), Hoot\'s vistas and his Board (S-076), bottles and Lamp Logs (S-075a), Pinch\'s Lighthouse (S-075b), the Hollows (S-073)', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
 }

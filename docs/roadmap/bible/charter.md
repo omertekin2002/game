@@ -405,6 +405,7 @@ speaker. Full voices are in `cast.md`; this table only reserves the markers.
 | "Hmph", short grumbles | Grumble Shroom | CANON |
 | rolled r's ("Brrr-rrr"), short sleepy sentences | Frostbun | CANON |
 | "HONK", "Your Honkship" (said to her) | Lady Honksworth | CANON |
+| "(tiny voice)" before the line | Puddle | S-077 (every line of his begins with it; he croaks in one line of the whole game; content lint 7e) |
 | "...eventually." at the end of a promise; fish as units of time ("Back in two mackerels.") | Nell Pelliwick | S-068a (her door's old note is LOCKED; content lint 7e) |
 
 New characters get one marker each (see [verbal tics](#tics)) and add it here in the same PR.
