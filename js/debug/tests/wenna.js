@@ -826,7 +826,7 @@ export default function register(suite) {
       await goRealm(t, 'home'); D.freezeTime(false);
     }],
     ['chapter 7 begins: round the Tree to the root door, and its first step is done in the Nook (S-066)', async (t) => {
-      const { game, D } = t, W = game.world, out = W.spawns.nook_door;
+      const { game, D } = t, W = game.world, out = { x: W.rootDoor.x, z: W.rootDoor.z - 1.5 };   // (on its apron: from nook_door, 2.7 m out, there is no prompt)
       await evening(t, 18.5); D.scene.skip(); t.frames(40); D.freezeTime(true);
       D.teleport(out.x, out.z, 0, 0.1); D.aimAt(W.rootDoor.x, W.rootDoor.y + 1.1, W.rootDoor.z); t.frames(3);
       t.eq(game.target && game.target.label, 'Enter · Pip\'s Nook', 'the prompt at the door');

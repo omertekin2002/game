@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { CFG } from '../js/data.js';
 import { apply, test as cond } from '../js/cond.js';
 import { loadSave } from '../js/save.js';
+import { handoverScene } from '../js/boss/rules.js';
 import { PERSIST_EVENTS, SceneRun, staged, canStart, getScene, isSceneEvent, keptOnSkip, sceneHour, stepKind, whole } from '../js/scenes.js';
 import { SKY_HOME } from '../js/sky-home.js';
 import { bloomDuskDue } from '../js/story-home.js';
@@ -70,6 +71,9 @@ describe('the scene script', () => {
   test('it is all or nothing and staged at home; a Catcher\'s handover is neither', () => {
     expect([whole(I6), staged(I6)]).toEqual([true, true]);
     for (const id of ['woods', 'peaks', 'shores']) expect([whole(getScene('handover-' + id)), staged(getScene('handover-' + id))]).toEqual([false, false]);
+    // Sir Rollo's looks at a door of his hall (a w: anchor), and yet takes Pip where he stands: the HUD stays, and a replay from afar sets up its own view
+    const R = handoverScene({ id: 'under_roots:rollo', realm: 'under_roots', handover: { lines: ['a', 'b', 'c'], reward: { open: 'r8:D1' } } });
+    expect([R.steps.some((x) => x.at === 'w:dungeon.ents.r8:D1'), whole(R), staged(R)]).toEqual([true, false, false]);
   });
 });
 
