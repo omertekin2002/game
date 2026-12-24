@@ -6,7 +6,7 @@ the format of [bible/charter.md#progress-template](bible/charter.md#progress-tem
 
 ## 2026-12-24 · M10 Collections, hearts and the Completion page (S-071 - S-079)
 
-- **State: complete on `feat/m10`; the pull request and its CI are still to come.** PR: #____ (merge `_______`) · CI: run ____, __ of 27 jobs green, longest job ____ min · Pages: run ____.
+- **State: complete on `feat/m10`, pull request #203.** Its merge, CI and Pages numbers go in with M11's.
   *(whoever opens and merges the PR fills these in and puts "closed" here)*
 - Steps: S-071 (`f041660`), S-072 (`69e4aa7`), S-074 (`e3db199`), S-076 (`acaab4a`), S-075a (`9edcb4a`), S-075b (`8bdb36c`), S-073 (`f475b00`), S-078 (`1c0b4cd`), S-078b (`7f752d2`), S-077 (`16b931b`), S-079 (this close-out). The first seven were
   built ahead on two branches and joined in `427fa4e` and `822bfe1`; feat/m09 came in with `ce1c134` and `a66405e`; reviews fixed in `997d2ca`, `271863e`, `e906da3`, `f6e4dcf`, `43cf556`, `9a85058`, `0f58a47`, `71d7bf6`, `953479d`, `970c56a`, `bf8a51e`. Splits as planned (S-075a/b).
@@ -37,7 +37,7 @@ the format of [bible/charter.md#progress-template](bible/charter.md#progress-tem
 - Economy (`tests/economy.test.js`): shipped 835 gems and 93 of drops for 610 of things to buy, 152.1 %; the plan 11,480 / 9,590, 119.7 %
 - Tests, local, on this close-out's own tree: `bun test` 1,327 pass (73-93 s); the Pages build and pwa; smoke, with and without art; the playthrough; on the GPU `collect` 60 at 1920 × 1080 (201 s) and 60 at 390 × 844 (197 s), `realm` 39 (56 s), `wenna` and `wenna-layout` 39 (199 s), chapters `ch1`-`ch7`, `act1-orders` and `sandbox` (118 s).
   `wp5 act1 story` 63. **Run by the join of M09 (`6c08e05`) and not again**: opening, sky ride, `act1 wp8 wp9` 53, `story species journal` 43, `bosses` 23, `tools act-home` 31, `dungeons` 33 and 34; before that join, `wp1`-`wp7`. This step's game code since then only fills empty model slots. The heavy suites were not run in M10
-- CI: 27 jobs (19 of them `inpage`; M09 had 25): `collect` and `collect-phone` are new and **have never run on GitHub**. Now and then a run of `collect` ended red with every test green, a sketch's request reported as aborted (cause not found; not seen in this close-out's five full runs)
+- CI: 27 jobs (19 of them `inpage`; M09 had 25): `collect` and `collect-phone` are new. Now and then a run of `collect` ended red with every test green, a sketch's request reported as aborted (the test's own frame, mended after the close-out in `c0e5ff6`)
 - Art: [briefs/batch-03.md](briefs/batch-03.md) (24 models and 2 pictures); 9 pictures added (372 KB): `icons_collect`, four sketches, the Board's cork, two papers, Puddle's portrait. The turnaround sheets of Nell and the *Dandelion* and an icon for the lily pad were never painted
 - Notes: **owner decision 1** (the names): this repository holds no answer of the owner and no council record, so what is on screen is the **CANON §15 default** (Duskwick for Candlecove since 2026-11-22; Wenna, Mote, Starkin, Lamplighters as written). The vision issue's Log needs that line from whoever opens the PR; if an answer
   stands in the issue itself, it wins. Decisions 2 (Shellby wrote the bottle) and 3 (14 hearts, six petals) are applied by default too. R5, R6, R21, R22, R24, R25, R27, R28, R30 and R35 are folded into the bible ("reconciled S-079"). DESIGN has §9c "Collectibles, hearts and completion"; ARCHITECTURE §10.11 says how to add to a kind.
@@ -47,7 +47,7 @@ the format of [bible/charter.md#progress-template](bible/charter.md#progress-tem
 
 ## 2026-12-24 · M09 The Interlude II: Wenna wakes, Act One's turn ships (S-064 - S-070)
 
-- **State: complete on `feat/m09`; the pull request and its CI are still to come.** PR: #____ (merge `_______`) · CI: run ____, __ of 25 jobs green, longest job ____ min · Pages: run ____.
+- **State: closed.** PR: #202 (merge `3c9d0fc`) · CI: run 51637872194, 25 of 25 jobs green in 4.1 min, longest job 4.0 min (the playthrough), 54 job-minutes · Pages: run 51638581369.
   *(whoever opens and merges the PR fills these in and puts "closed" here)*
 - Steps: S-064 (`48d8ac5`), S-065 (`b29890c`), S-066 (`e9e0aed`), S-068a (`a2e8e42`), S-068b (`6b928bd`), S-067 (`89a9fec`), S-069 (`f2e6dc5`), S-070 (this close-out). The first five were built ahead beside M08 and joined in
   `0e897c6`; reviews fixed in `778a534`, `369bef2`, `74f35e1`, `cd052df`, `4c987fa`, `221318f`, `1740045`, `caf1274`. Splits as planned in INDEX (S-068a/b). Fallbacks used: none for the pictures (eight paintings); Nell, the ducks, the jetty and the
@@ -81,7 +81,7 @@ the format of [bible/charter.md#progress-template](bible/charter.md#progress-tem
 - Tests, local. This close-out, on its own tree: `bun test` 1,092 pass (52-62 s); the Pages build and pwa pass; smoke, with and without art; opening 90 s; the playthrough 140 s; on the GPU `wenna` 10, 13 and 12 (45 s to 2 min a shard), `wenna-layout` 4
   on the desktop, 4 on an upright phone without art and 4 on one held sideways; chapters `ch1`-`ch7`, `act1-orders` and `sandbox` pass (58 s and 57 s); `act1 wp8 wp9` 53, `story species journal journal-layout` 47, `dungeons` 34 and 33, `realm` 27, `tools act-home` 31,
   `bosses` 23. `smoke look feel-basic save-migrate wp1 wp2 wp3` 125, `wp4`-`wp7` 143, and the sky ride: every group of ci.yml, then, though not in software WebGL. Earlier on the branch, by the steps' own agents and not again: `bosses-heavy` 4, and the two chapter jobs in software WebGL (168 s and 160 s, before `caf1274`)
-- CI: 25 jobs (17 of them `inpage`; M08's end had 20): `chapters 1` and `2`, `wenna-1` to `-3` are new and **have never run on GitHub**
+- CI: 25 jobs (17 of them `inpage`; M08's end had 20): `chapters 1` and `2`, `wenna-1` to `-3` are new; all green in their first run on GitHub
 - Art: no brief batch here (M09's models go into batch 03, S-079); 8 pictures added (136 KB). The turnaround sheets `docs/art/ref/nell.webp` and `dandelion.webp` were never painted
 - Notes: owner decisions 1 (the names) and 7 (the Act One card) are applied as the bible records them. R1, R2, R3, R18, R23, R27, R28, R31, R33 and R34 are folded into the bible ("reconciled S-070"); of R28 the grotto's own section is left to S-077, which rewrites it. DESIGN has §9b
   "The acts". The tone audit of the milestone's new texts changed two: the notes on Nell's mooring post had double quotes inside the line. There is no docs test since `c321b80`; the old one, run from history on this tree, finds every anchor link between the bible, the steps and the
