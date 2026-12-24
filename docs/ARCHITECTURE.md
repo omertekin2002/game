@@ -2119,7 +2119,8 @@ the Board, the Lore tab and the Completion row need nothing more.
 | heart petals | `collect.petal[key]`, a key of `PETALS` | `W.pickups` `{ kind: 'petal' }`, a `+` in a Hollow | `collect-mod.js` | `STATS.<land>.petals`; hearts by `HEARTS` | §10.9 |
 | vistas | `collect.vista['<land>:v<n>']` | `W.vistas` | `vistas-mod.js` | `STATS.<land>.vistas` | §10.10 |
 | Hollows | `collect.hollow[<realm id>]` | a realm of kind `hollow`; its door in `W.hollowDoors` (home) | `hollow-mod.js` | `STATS.<land>.hollows` | §9b.11 |
-| acorns, fish, dash, dream | `collect.acorn`, `.fish`, `.dash`, `.dream` | nothing yet | - | their rows show once `STATS` or a table has one | `COLLECT` in `js/save.js` |
+| Sleeping Acorns | `collect.acorn['<land>:a<n>']` | `W.acorns` | `acorns-mod.js`; nothing wakes one before the Sunglass (S-161a) | `STATS.<land>.acorns` | §9a.11 |
+| fish, dash, dream | `collect.fish`, `.dash`, `.dream` | nothing yet | - | their rows show once `STATS` or a table has one | `COLLECT` in `js/save.js` |
 
 One more of a kind that exists: put its record in the world (the last column), its text or row in the kind's table, then `node tools/realm-stats.mjs`. That feeds the Completion page, the percentage and the gem ledger (§12b); a find whose count the plan does not have
 fails `tests/economy.test.js`, and a step that ships finds goes into the playtime model (§12c). Mark it with `mark(S, kind, key)` **before** its toast and call `game.save(true)`, then emit `EV.COLLECT { kind, key }`, which quests and other modules wait for.

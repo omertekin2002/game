@@ -626,6 +626,8 @@ docs/roadmap/bible/systems.md#collectibles). The kinds were built before the lan
 | *Sleeping Acorns* | to come, with the Sunglass | a tiny snore within 10 m; a golden "z" | `Wake · Sleeping Acorn` | "✿ An acorn woke up! (n/N)" | a sapling where it slept | 0 / 100 |
 | *Fish* | to come, with Nell's rod | a plip within 12 m; ripples | `Fish` | "✿ New fish: …! (n/N)" | Nell's tank | 0 / 24 |
 
+Duskwick's are built and wait for the isle to open (chapter 8; S-091 moves them into *now*): four keepsakes, one bottle, three Lamp Logs, two vistas, six sleeping acorns and three pages of the Bestiary.
+
 A thing is found once, for good, and in the save the moment it is, before its toast: a player who quits with the letter still open has it. Six petals are any six, wherever they come from.
 
 **Hearts.** Pip starts with 3 and the finished game takes him to **14**: four heart chests and Miso's Heart Container (8, all that can be had now), a chest in the Lamplighters' Tower, Kinako's Heart Container, and four
