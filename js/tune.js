@@ -366,6 +366,8 @@ export const actors = {
   announce: 0.7, announceAdd: 0.25, // … this long before its wind-up, which is then this much longer
   batWait: 1.5,               // a bat waits up to this long to come into view before it announces and swoops
   notice: 13, forget: 17, forgetT: 3, // alert ('!' + chirp) at this range; it forgets Pip beyond `forget` after forgetT s
+  aloft: 2.5, aloftSlack: 0.5, // Pip up on a high deck (W.highDecks) more than this over or under its feet (m) is neither noticed nor reached; it
+                              // forgets him at once, and notices him again only this much nearer
   alertLife: 0.7, alertH: 0.4, alertSize: 0.42, // '!' pop above the head (art §8): life, height over the top, size
   glintLife: 0.18, glintSize: 0.5,
   rimFlash: 0.35, rimHz: 7,   // body flash for the whole wind-up (toon flash amount, pulse Hz) toward a light coral …

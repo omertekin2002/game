@@ -2168,3 +2168,6 @@ Owner GLB briefs from this file (32 species, 12 new bosses, `seal_deckhand`, `dr
     dart. A new archetype gets it by setting `opening`.
 59. **Model keys** (2026-12-23, S-089): a new species' model key, `enemyDef` case and GLB slot are `enemy_<id>` (art-audio.md's slot
     table); the six home species and the Dimling keep their bare ids.
+60. **Up on a stair or a balcony** (2026-12-24, join of S-084b and S-089): creatures on the ground neither notice nor reach a Pip more than 2.5 m over
+    them on a high deck, and forget him as he climbs; a coconut cracks on the planks. A monkey under the Tower used to hit him 18 m up,
+    where he cannot "close in". Slopes and terraces are as before: only planks over ground one walks on count.

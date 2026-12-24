@@ -20,6 +20,7 @@ import { clamp, lerp, damp, dampAngle, wrapAngle, rand, pick, TAU, len2, angDiff
 import { actors as TA } from './tune.js';
 import { emitter } from './audio-bus.js';
 import { darkAt } from './dark.js';
+import { DECK_UNDER } from './world-const.js';
 import { AI } from './ai/index.js';
 
 const D2R = Math.PI / 180;
@@ -276,6 +277,14 @@ export class Enemy {
   /** Pip can still reach this attack: the AI starts a token / telegraph / wind-up only inside params.reach (a shot's:
    *  params.range) */
   inReach(d) { return d < (this.p.reach ?? this.p.range ?? 6); }
+  /** S-084b: Pip up on a high deck (a tower's stair, its ledge) too far over or under it. Measured to the planks, not to his
+   *  feet, so that a hop up there changes nothing. A hillside is no deck: up and down a slope they meet as they always did */
+  aloft(pl) {
+    const W = G.world, p = pl.pos;
+    if (!W.highDecks) return false;
+    const d = W.bridgeAt(p.x, p.z, p.y);
+    return d !== null && d > W.ground(p.x, p.z) && Math.abs(d - this.pos.y) > TA.aloft - (this.noticed ? 0 : TA.aloftSlack);
+  }
   /** off the screen (offView), judged at the middle of its body */
   offView() {
     const f = this.ai.hooks.focus(this);   // a group: its darter (S-042)
@@ -320,7 +329,10 @@ export class Enemy {
     const pl = G.player;
     const d = this.dist();
     const toP = this.dirTo();
-    if (!this.noticed) { if (d < (this.ai.hooks.noticeRange(this) ?? TA.notice) && pl.state !== 'dizzy') this.notice(); }
+    if (this.aloft(pl)) {
+      this.noticed = false; this.forgetT = 0;
+      if (this.state === 'announce') { this.state = 'idle'; this.st = 0.4; }   // (called off, as by a hit; a beetle's charge runs on, a monkey lowers its coconut)
+    } else if (!this.noticed) { if (d < (this.ai.hooks.noticeRange(this) ?? TA.notice) && pl.state !== 'dizzy') this.notice(); }
     else if (d > TA.forget) { this.forgetT += dt; if (this.forgetT > TA.forgetT) { this.noticed = false; this.forgetT = 0; } }
     else this.forgetT = 0;
     const active = this.noticed && pl.state !== 'dizzy';
@@ -552,6 +564,11 @@ export class Projectile {
     const W = G.world;
     const g = W.ground(this.pos.x, this.pos.z);
     if (this.t > this.life) return this.pop(false);
+    if (W.highDecks) {
+      // S-084b: the planks of a high deck stop it, from above and from below (W.ground knows only the ground under them)
+      const lo = Math.min(this.pos.y, this.prev.y) - 0.1, hi = Math.max(this.pos.y, this.prev.y) + DECK_UNDER, d = W.bridgeAt(this.pos.x, this.pos.z, hi, 0);
+      if (d !== null && d > lo && d > g) return this.pop(true);
+    }
     if (this.grav > 0 && this.pos.y < g + 0.1) return this.pop(true);
     if (this.grav === 0) {
       if (this.pos.y < g + 0.15) this.pos.y = g + 0.15;

@@ -84,10 +84,13 @@ function hopLobber(e, dt, ctx) {
     ctx.mx = e.vel.x; ctx.mz = e.vel.y;
     if (e.st <= 0) land(e);
   } else if (e.state === 'windup') {
+    if (!e.noticed) { lower(e); return; }      // (he went up a tower's stair, Enemy.aloft)
     e.facing = dampAngle(e.facing, toP, 10, dt);
     if (e.st <= 0) { throwSnowball(e, d); e.state = 'idle'; e.st = 0.35; e.cool = rand(1.8, 2.4); e.backed = false; e.restless = Math.random() < 0.4; }
   }
 }
+/** a wind-up called off: no throw */
+function lower(e) { e.state = 'idle'; e.cool = rand(0.8, 1.2); e.windDur = 0; }
 /** the end of a hop, landed or cut short */
 function land(e, st = 0.12) {
   e.state = 'idle'; e.st = st; e.hop = 0; e.squash = 0.7;
@@ -152,7 +155,7 @@ export default {
   hooks: {
     // a hit cancels the throw's wind-up
     onHit: (e) => {
-      if (e.state === 'windup') { e.state = 'idle'; e.cool = rand(0.8, 1.2); e.windDur = 0; }
+      if (e.state === 'windup') lower(e);
       else if (e.state === 'hop') land(e, 0.4);
     },
     // a hop into something ends there

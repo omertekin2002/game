@@ -890,6 +890,7 @@ that dress the land read the same coordinates.
   (`tests/realm-duskwick.test.js`). `steps: true` draws treads, `rope: -0.05` hangs the ropes outside the planks of a narrow stair, `legs: false` leaves out the stilts.
   Along a high flight and on the landing at its foot the rope is `RAIL.hop` (2 m) high to Pip's body, because the planks fall away under a hop on the way down; the picture and the camera (`camTop`) keep 0.92 m.
   The third-person camera stays over the flight Pip has just come down (`RigTP.gatherFlights`), and under the planks over his head.
+  Creatures live on the ground: up on a high deck Pip is out of their reach, and its planks stop what they throw (§10.4 `Enemy.aloft`).
 - **Its look and sound** (S-085): bundle `duskwick` (1.81 MB): eight ground tiles, six cards, the loading card, the map. Its slots are
   `.webp`, so its splat array is the RGBA8 one (§14.3: 28 MB on the GPU, 37 with mips; a quarter of that on phones). `W.air`: steam over the
   hot pools and off the Chimneys, moths over the planks (`TOWN.moths`) and rings of light on the lagoon (`LAGOON.glows`) by night.
@@ -1843,6 +1844,10 @@ hurtY, glint, aura }` over its archetype's (`Enemy.shape`), and `from` as above.
 - **`lobber`** with `keep: [lo, hi]` walks: it sits under its `perch`, hops (`state 'hop'`) to one that is `lo`-`hi` m from Pip
   when he is further off, hops back `hopBack` m in `hopBackT` s when he is within 3 m, once before each throw, and throws `shot`
   from `hold` m up. The free bearing of a step or hop is `js/ai/walk.js` (the kiter's, moved there).
+- **Up on a high deck** (`W.highDecks`, §9a.8) more than `TUNE.actors.aloft` (2.5 m) over or under a creature's feet Pip is out of its reach
+  (`Enemy.aloft`): it does not notice him, and forgets him at once if it had (a lobber lowers its shot); it notices him again
+  `aloftSlack` m nearer. Everything else measures in x and z, up and down a hillside too. A `Projectile` pops on a high deck's planks from
+  both sides. A new archetype needs nothing as long as it attacks only when `ctx.ready`.
 - **The `coconut`** projectile cracks where it lands (or is swatted) into two halves drawn by `fx.linger`: no hurt, gone in 1.5 s.
   On Pip in first person they start 0.75 m back along its way and low (`pop(fx, on)`), or they would fill his view.
 - **`G.fx.ground.layStripe(it, W, x, z, ang, len)`** moves a live stripe and lays it over uneven ground (its two edges follow
@@ -3177,7 +3182,7 @@ frame's pixels, the colours of the shapes that are drawn, near and far, no shade
 what the sword cuts, each hot pool by its way in, the paths through the grove and along the north coast; and a stand-in model in one of the land's GLB slots is what the scene draws. S-084b's climb the Tower's stair to the ledge and come down, in both cameras (no
 camera under the boards, no prompt through a floor, the ropes against a walk, a roll and hops, and against a hop to the side on the way down at a run and a sprint), quit up there and Continue on the same floor, walk into the Chimneys and the Cupboard's lid from every side, knock at its door, count the lanterns that burn and the light they give, look for
 the mast and the Tower from the jetty, and stand under the rock lids in third person. S-089's tests of the two creatures (`duskwickSpecies`) run on Ember Sands as well as in the sandbox, with the
-live spawner from six places of the land, and S-090's of the Lamp Thief (`thiefTests`) at the real Tower as well as round its stand-in. S-086a's (`findsTests`, `js/debug/tests/duskwick-finds.js`) walk from the nearest path to every bench, open chest,
+live spawner from six places of the land; both creatures at the Tower's foot let him be up on its stair; and S-090's of the Lamp Thief (`thiefTests`) at the real Tower as well as round its stand-in. S-086a's (`findsTests`, `js/debug/tests/duskwick-finds.js`) walk from the nearest path to every bench, open chest,
 keepsake and the root-gate and use them, in both cameras by turns, open the two chests in the dark, try the others from every place near them, open the gates of earth and rock in the save, and look at the prizes. No creature comes
 by itself in any other test (`enter` stops the spawner). `INPAGE_QUERY='noassets=all'` runs it all on the stand-ins.
 

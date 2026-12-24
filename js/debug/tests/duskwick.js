@@ -24,6 +24,7 @@
 //   down in a hurry  S-084b: a hop turned to the side at a run or a sprint down the stair stays inside its ropes
 //   Save & Quit      S-084b: up on the stair and on the ledge, and under a boardwalk (S-083): Continue finds him on the floor he was on
 //   its creatures    S-089: the tests of js/debug/tests/duskwick-species.js on Ember Sands' own ground, and the live spawner from six places of the land
+//   out of reach     S-084b with S-089: up on the Tower's stair and its ledge no creature on the ground notices him, and planks stop a coconut
 //   the Lamp Thief   S-090: the tests of js/debug/tests/duskwick-thief.js at the real Tower: the knock, and the glimpse from the top of the fourth flight
 //   its finds        S-086a, S-086b: the tests of js/debug/tests/duskwick-finds.js: on foot to every one, the dark ones, those for later tools, the prizes; its letters, easels, acorns and curios
 //   solid as drawn   S-084b: from every side of the Chimneys and of the lid over the Cupboard he stops before the rock that is drawn
@@ -371,7 +372,7 @@ export default function register(suite) {
             t.eq([0, 1, 2, 3, 4, 5, 6].map(px).every((p, i) => p === before[i]), true, 'and back as it was');
             small.forEach((q) => q.dispose());
             game.settings.set('quality', 'low');
-            for (let i = 0; i < 200 && layersState(u).size !== 512; i++) await t.wait(25);
+            for (let i = 0; i < 200 && !(layersState(u).size === 512 && KEYS.every((k) => Assets.textures[k].userData.lo)); i++) await t.wait(25);   // (the cliff is no slice of the array: it comes by itself)
             const B = layersState(u);
             t.eq(`${B.kind} ${B.size}`, 'data 512', 'low quality: the small tiles');
             t.ok(KEYS.every((k) => Assets.textures[k].userData.lo) && ones(u), 'all eight of them, untinted');
@@ -958,6 +959,49 @@ export default function register(suite) {
       for (const id of ['embersands', 'coralsteps', 'towerhead']) t.ok(Object.keys(r.seen).some((k) => k.startsWith(id + ':')), id + ' has creatures', r.seen);
       for (const e of ['sizzle_beetle', 'coco_clonk', 'dimling']) t.ok(Object.keys(r.seen).some((k) => k.endsWith(':' + e)), e + ' came', r.seen);
       t.eq(errsOf(game), '{}', 'no module error');
+    }],
+
+    ['the Tower\'s stair is out of the creatures\' reach (S-084b, S-089): a monkey and a beetle at its foot let him be on a landing, a flight and the ledge, and forget him on his way up; the planks stop a coconut', async (t) => {
+      const { game, D } = t, W = await enter(t, 'tower');
+      if (!W) return;
+      const pl = game.player, p = pl.pos, S = game.S, had = S.flags['scene:ch8-thief'], H = stubHurt(game), tells = [], off = game.events.on(EV.TELEGRAPH, (q) => tells.push(q.source));
+      S.flags['scene:ch8-thief'] = true;   // (its glimpse has its own tests)
+      const foot = (type, x, z) => { t.clearEnemies(); const e = D.actors.spawn(type, x, z, { face: true }); e.noticed = true; e.noticeT = 0; e.cool = 0; tells.length = H.calls.length = 0; return e; };
+      const TWO = [['coco_clonk', 111, -132], ['sizzle_beetle', 114, -131]];
+      try {
+        D.freezeAI(false);
+        // on the ground each of them goes for him from there (else the rest proves nothing)
+        for (const [type, x, z] of TWO) { put(t, x - 5, z, x, z); const e = foot(type, x, z); for (let i = 0; i < 600 && !tells.length; i++) t.frames(1); t.ok(tells[0] === e, `on the ground the ${type} winds up at him`, { state: e.state, d: e.dist() }); }
+        for (const [x, z, y, name] of [[118.6, -128.3, 17, 'the first landing'], [118.6, -128.3, 23, 'the third landing'], [118.6, -121, 25.8, 'the fourth flight'], [121.6, -119.6, 32, 'the ledge']]) for (const [type, ex, ez] of TWO) {
+          t.clearEnemies(); putUp(t, x, z, y);
+          const e = foot(type, ex, ez), at = p.y;
+          if (type === 'coco_clonk') { e.tryAttack(); tells.length = 0; }   // (about to throw as he got there)
+          t.frames(2); t.ok(!e.noticed, `${name}: the ${type} forgets him`);
+          let saw = 0;
+          for (let i = 0; i < 600; i++) { if (i % 60 === 5) t.press('jump'); t.frames(1); if (e.noticed) saw++; }   // (a hop up there is no way back into its sight)
+          t.eq([tells.length, H.calls.length, saw, game.projectiles.length].join(' '), '0 0 0 0', `${name}: no wind-up, no hit, not seen again, nothing thrown by the ${type}`);
+          t.near(p.y, at, 1.3, name + ': he is still up there');
+        }
+        // on foot up the first flight with a monkey after him: by the landing it has let him go
+        put(t, 118.6, -115.5, 120, -119.7);
+        const e = foot('coco_clonk', 112, -112), mid = [];
+        t.eq(JSON.stringify(walk(t, [[120, -119.7], [120, -128.3], [118.6, -128.3]], { near: 0.35, each: () => { if (p.y - e.pos.y < 1.5) mid.push(e.noticed); } })), 'null', 'up the first flight');
+        t.ok(mid.length > 20 && mid.every(Boolean), 'at the foot of the stair it still has him in sight', mid.length);
+        t.ok(!e.noticed, 'on the landing it has not');
+        t.frames(240); tells.length = H.calls.length = 0; t.frames(400);   // (what flew when he got there has come down)
+        t.eq(tells.length + H.calls.length, 0, 'and throws no more');
+        // a slope is no deck: from the headland down to one far below it, all is as it was
+        put(t, 100, -104); e.pos.y = W.ground(100, -104) - 6; t.ok(!e.aloft(pl), 'on the ground, however much higher, he is in its reach');
+        // a coconut at an empty landing, from under it and from over it
+        t.clearEnemies(); put(t, 100, -104);
+        for (const [y0, vy, lo, hi, how] of [[20.5, 9, 22.4, 23, 'from below'], [25, 0, 22.9, 23.4, 'from above']]) {
+          game.spawnProjectile('coconut', 118.6, y0, -128.3, 0, 0, { vy, grav: 9 });
+          const q = game.projectiles[game.projectiles.length - 1];
+          let n = 0; for (; n < 120 && q.alive; n++) t.frames(1);
+          t.ok(!q.alive && q.pos.y > lo && q.pos.y < hi, `${how} it cracks on the planks at h 23`, { y: q.pos.y, n });
+        }
+        t.eq(errsOf(game), '{}', 'no module error');
+      } finally { off(); H.restore(); t.clearEnemies(); D.freezeAI(true); if (had === undefined) delete S.flags['scene:ch8-thief']; else S.flags['scene:ch8-thief'] = had; }
     }],
 
     // S-090's, at the Tower itself: up the fourth flight to its top, right under the window ledge

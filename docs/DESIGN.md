@@ -154,7 +154,8 @@ Duskwick has two of its own (built in S-089; no player meets one until chapter 8
 | Coco Clonk | Coral Steps, Ember Sands, Tower Head | 3 | drops from a palm, sits under it 8-12 m off, lifts a coconut over its head and wobbles, then lobs it onto a shrinking circle (12 m, 0.60 s); the coconut cracks into two harmless halves. Nearer than 3 m it hops back 2 m once before its next throw: step off the circle and close in. A hit calls the throw off |
 
 Nothing wild comes within 12 m of a town or walks into one. In a land's dark places (Duskwick's Sizzle Sands Tube and Coral
-Cupboard) only Dimlings live, three at most, and they never leave the dark.
+Cupboard) only Dimlings live, three at most, and they never leave the dark. Up on the Tower's stair and its window ledge nothing on the
+ground sees Pip or reaches him, and the planks stop a coconut: he may stand and look out.
 
 ## 8. Bosses
 
