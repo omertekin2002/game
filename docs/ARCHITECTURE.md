@@ -2759,7 +2759,9 @@ beacon and home, and read the map card's colours at known places. S-084a's look 
 frame's pixels, the colours of the shapes that are drawn, near and far, no shader compiled on the way) and walk into them: what stops Pip and lets him slide by, what he hops on to, a log from end to end,
 what the sword cuts, each hot pool by its way in, the paths through the grove and along the north coast; and a stand-in model in one of the land's GLB slots is what the scene draws. S-084b's climb the Tower's stair to the ledge and come down, in both cameras (no
 camera under the boards, no prompt through a floor, the ropes against a walk, a roll and hops, and against a hop to the side on the way down at a run and a sprint), quit up there and Continue on the same floor, walk into the Chimneys and the Cupboard's lid from every side, knock at its door, count the lanterns that burn and the light they give, look for
-the mast and the Tower from the jetty, and stand under the rock lids in third person. `INPAGE_QUERY='noassets=all'` runs it all on the stand-ins.
+the mast and the Tower from the jetty, and stand under the rock lids in third person. S-089's tests of the two creatures (`duskwickSpecies`) run on Ember Sands as well as in the sandbox, with the
+live spawner from six places of the land, and S-090's of the Lamp Thief (`thiefTests`) at the real Tower as well as round its stand-in; no creature comes
+by itself in any other test (`enter` stops the spawner). `INPAGE_QUERY='noassets=all'` runs it all on the stand-ins.
 
 The `travel` suite (S-080, S-082a, S-082b, `js/debug/tests/travel.js`; its own CI entry) plays home's five benches, and the sandbox's with real inputs: sitting
 in both cameras, what it saves, every way up, the card, a trip and its leaves, a Continue off the seat, waking up at the last

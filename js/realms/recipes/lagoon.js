@@ -15,6 +15,7 @@ import { CHIMNEY, HOUSE, LONG, MAST, SOLID as BIG, chimneySolid } from '../props
 import { TOWER, TOWER_POSTS, around, towerDecks, towerR } from '../props/duskwick-tower.js';
 import { lampAt, lampsOn, poleTip, poleTop, polesAlong } from '../lamp-strings.js';
 import { TOWER_DOOR } from '../duskwick/tower.js';
+import { darkAt } from '../../dark.js';
 
 const D2R = Math.PI / 180;
 /** compass bearing (degrees) → the engine's facing (rad, 0 south, π north) */
@@ -161,10 +162,7 @@ export class LagoonWorld extends RealmWorld {
   }
   stream(c) { return new RNG(this.seed * 3 + c); }
   /** is (x, z) in a dark place (W.dark)? */
-  darkAt(x, z) {
-    const i = Math.floor(x + this.half), j = Math.floor(z + this.half);
-    return i >= 0 && j >= 0 && i < this.size && j < this.size && this.dark[j * this.size + i] === 1;
-  }
+  darkAt(x, z) { return darkAt(this, x, z); }
 
   // ------------------------------------------------------------------ the ground
   /** the shore's radius by bearing, in a table of 1440 (every quarter degree) */

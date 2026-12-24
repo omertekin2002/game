@@ -23,6 +23,8 @@
 //   there and back   leaving Duskwick and coming again leaves nothing behind
 //   down in a hurry  S-084b: a hop turned to the side at a run or a sprint down the stair stays inside its ropes
 //   Save & Quit      S-084b: up on the stair and on the ledge, and under a boardwalk (S-083): Continue finds him on the floor he was on
+//   its creatures    S-089: the tests of js/debug/tests/duskwick-species.js on Ember Sands' own ground, and the live spawner from six places of the land
+//   the Lamp Thief   S-090: the tests of js/debug/tests/duskwick-thief.js at the real Tower: the knock, and the glimpse from the top of the fourth flight
 //   solid as drawn   S-084b: from every side of the Chimneys and of the lid over the Cupboard he stops before the rock that is drawn
 // The realm's budgets, leaks from home and fog are the `realm` suite's, as every realm's.
 import { Assets } from '../../assets.js';
@@ -40,16 +42,20 @@ import { iconImg, iconReady } from '../../hud/icons.js';
 import { landMapKey } from '../../hud/nav.js';
 import { mapColours } from '../../layer-tint.js';
 import { SAVE_KEY, progress } from '../../data.js';
+import { duskwickSpecies, spawnRules } from './duskwick-species.js';
+import { thiefTests } from './duskwick-thief.js';
+import { stubHurt } from './wp5.js';
 
 const ID = 'duskwick', D2R = Math.PI / 180;
 const errsOf = (game) => JSON.stringify(Object.fromEntries(game.modErrs));
 const banner = (game) => { const b = game.ui.notices && game.ui.notices.banner; return b ? [b.querySelector('.t').textContent, b.querySelector('.s').textContent] : null; };
 const ray = (deg, rho) => [Math.sin(deg * D2R) * rho, -Math.cos(deg * D2R) * rho];
 
-/** Pip in Duskwick at a spawn → its World, or null */
+/** Pip in Duskwick at a spawn → its World, or null. No creature comes by itself (S-089): only the tests about them have any */
 async function enter(t, spawn = 'jetty') {
   const r = await t.D.realm(ID, spawn);
   if (!t.ok(r && r.ok !== false && t.game.world.realm === ID, 'entered Duskwick', r)) return null;
+  t.clearEnemies(); t.game.spawnT = 1e9;
   t.frames(2, { draw: true });
   return t.game.world;
 }
@@ -651,6 +657,7 @@ export default function register(suite) {
       const deck = (id) => W.bridges.find((b) => b.id === id), up = (...a) => putUp(t, ...a), reach = TC.reachY;
       try {
         delete S.flags.towerKnocked; S.flags.towerOpen = true;   // (what offers the way in, once there is a realm behind it)
+        S.flags['scene:ch8-thief'] = true;   // (the glimpse on the way up has its own tests, below)
         for (const cam of ['fp', 'tp']) {
           D.setView(cam);
           D.teleport(door.x - 0.95, door.z + 0.95, Math.PI * 0.75, 0); t.frames(30);
@@ -909,5 +916,37 @@ export default function register(suite) {
       both.dispose();
       t.eq(errsOf(game), '{}', 'no module error');
     }],
+
+    // S-089's own tests, on Ember Sands: open and level for 18 m ahead
+    ...duskwickSpecies(async (t) => {
+      if (!(await enter(t))) return null;
+      const at = [-72, 20, 45 * D2R];
+      t.resetPlayer(); t.D.teleport(...at, 0); t.frames(2);
+      return at;
+    }),
+    ['its creatures (S-089): from six places of the land each region rolls its own two, the monkeys at its palms; nothing in or by Wickhaven, Dimlings only in the Tube and the Cupboard', async (t) => {
+      const { game } = t, W = await enter(t);
+      if (!W) return;
+      const H = stubHurt(game);
+      let r;
+      try {
+        r = await spawnRules(t, { secs: 30, spots: [[-96, 48, 135 * D2R], [-100, -30, 0], [120, 30, 0], [90, -90, 0], [-8, 88, 0], [-62, -38, 0]] });
+      } finally { H.restore(); t.clearEnemies(); }
+      t.note('spawned', r.seen);
+      t.eq(r.bad.join('; '), '', 'every rule holds, at the spawn and for the second after it');
+      for (const id of ['embersands', 'coralsteps', 'towerhead']) t.ok(Object.keys(r.seen).some((k) => k.startsWith(id + ':')), id + ' has creatures', r.seen);
+      for (const e of ['sizzle_beetle', 'coco_clonk', 'dimling']) t.ok(Object.keys(r.seen).some((k) => k.endsWith(':' + e)), e + ' came', r.seen);
+      t.eq(errsOf(game), '{}', 'no module error');
+    }],
+
+    // S-090's, at the Tower itself: up the fourth flight to its top, right under the window ledge
+    ...thiefTests(async (t) => {
+      const W = await enter(t);
+      if (!W) return null;
+      return {
+        from: [118.6, -126.5, 23.43], starts: [[118.6, -120.4], [118.6, -119.6], [119.6, -119.6], [118.3, -119.3], [120.2, -119.7], [119.3, -119.2]],
+        door: W.interact.find((o) => o.kind === 'door'), at: [120, -118, 135 * D2R], open: [96, -104, 0], away: [84, -80], off() {},
+      };
+    }),
   ], { desc: 'Duskwick (S-083): the jetty, every region on foot with its card, the stilt town and its rails, the way under its boardwalks, the ramps, the caves, the Vault Stair, its colours in shared files, no leaks; its paintings, its sound and its cards (S-085); what grows there (S-084a); the Tower and its stair, the lanterns, the landmarks (S-084b)', prepare: { view: 'fp', god: true, freeze: true, time: 12 } });
 }

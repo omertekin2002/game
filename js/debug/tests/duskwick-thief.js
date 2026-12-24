@@ -82,7 +82,7 @@ export function thiefTests(arrive) {
       fresh(t, true); D.setView(mode, { instant: true }); t.frames(30); D.clearEvents();
       const L0 = lights(game.scene);
       // somebody wild on the same floor keeps it waiting; one far below, at the foot of the Tower, does not
-      D.freezeAI(true); D.actors.spawn('slime', ledge.x + 4, ledge.z + 6); const wild = game.enemies[0]; t.frames(40);
+      D.freezeAI(true); D.actors.spawn('slime', ledge.x + 4, ledge.z + 6); const wild = game.enemies[0]; wild.pos.y = W.sites.towerF4.y; wild.prev.copy(wild.pos); t.frames(40);
       if (mode === 'fp') t.eq(climb(t, P), -1, 'not with a slime 10 m off');
       wild.pos.y -= 12; wild.prev.copy(wild.pos);
       let began = false;
@@ -253,7 +253,7 @@ export function thiefTests(arrive) {
     const d = getScene(ID); removeScenes(ID); addScenes([{ ...d, realm: 'archwater' }]);
     try {
       L = lore();
-      t.ok(L.b.disabled && /^You can watch this one on /.test(L.busy), 'elsewhere: not here, and where', L.busy);
+      t.ok(L.b.disabled && L.busy === text('ui.lore.away', { name: 'archwater' }), 'elsewhere: not here, and where', L.busy);
       t.ok(!game.playScene(ID, { replay: true }) && !game.cutscene, 'nothing plays');
     } finally { ui.closeMenu(true); removeScenes(ID); addScenes([d]); }
   })],
@@ -262,7 +262,7 @@ export function thiefTests(arrive) {
     D.freezeAI(true); t.clearEnemies();
     const [x, z, yaw] = P.open, sx = Math.sin(yaw), sz = Math.cos(yaw);
     for (const view of ['fp', 'tp']) {
-      D.setView(view, { instant: true });
+      D.setView(view, { instant: true }); D.teleport(x, z, yaw, 0);   // (a creature far from Pip is let go)
       D.actors.spawn('slime', x + sx * 1.1, z + sz * 1.1, { face: true }); t.frames(40);
       t.ok(sword() > 0, view + ': the three swings do reach that far (a slime stands there)'); t.clearEnemies(); game.pickups.forEach((p) => p.remove()); game.pickups = [];
       for (const state of Object.keys(STATES)) {

@@ -20,7 +20,7 @@
 // Usage: node tests/pwa.mjs   (or `bun run test:pwa`). On failure a screenshot lands in test-results/.
 import { appendFile, mkdir, readdir, readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { extname, join, normalize, sep } from 'node:path';
+import { extname, join, normalize, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { buildPages, SW_FILE } from '../tools/build-pages.mjs';
@@ -197,8 +197,8 @@ async function main() {
     await enterRealm('nook');
     await waitFor('the worker to cache the under_roots bundle', async ([us, name]) => (await Promise.all(us.map((u) => caches.match(u, { cacheName: name })))).every(Boolean), STEP_TIMEOUT, [roots, PREFIX + v1.version]);
     // S-085: a land's whole bundle, the paintings the DOM shows too
-    const land = (await readdir(join(OUT, 'assets/realms/duskwick'))).map((f) => `${url}assets/realms/duskwick/${f}`);
-    if (land.length < 26) fail(`the duskwick bundle has ${land.length} files`);
+    const land = (await readdir(join(OUT, 'assets/realms/duskwick'), { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => url + relative(OUT, join(f.parentPath, f.name)));   // (its cards for the Bestiary in ui/)
+    if (land.length < 28) fail(`the duskwick bundle has ${land.length} files`);
     await enterRealm('duskwick');
     await waitFor('the worker to cache the duskwick bundle', async ([us, name]) => (await Promise.all(us.map((u) => caches.match(u, { cacheName: name })))).every(Boolean), STEP_TIMEOUT, [land, PREFIX + v1.version]);
     step(`online: Duskwick had the worker cache its ${land.length} files`);
