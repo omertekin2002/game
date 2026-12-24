@@ -8,6 +8,7 @@
 //    · vars: VARS names whose values fill the entry's {tokens} · frame: the dialogue frame (FRAMES) · set: effects
 //    after the last box · once: shown once, then `seen:<id>` blocks it · prepend / append: shown before / after the
 //    main entry's lines (count beats, memory lines) · priority: inside a PRI band · port: ported word for word (S-033)
+//    · errand: false (S-068b): a Talk with this main entry leaves its speaker's errand (js/data.js ERRANDS) as it is
 //  pick(npcId, S, ctx) → { main, pre, post, lines, vars, parts } or null (no main entry holds). ctx = { realm, region,
 //    hour, only } (only: 'port' considers port entries alone).
 //  talkLines(npcId, S, ctx) → the picked lines as strings (t(id, vars)), or null. afterTalk(picked, S) → events: runs

@@ -82,8 +82,9 @@ export const REALMS = {
       { x: -9, z: -3, yaw: Math.PI / 2, pitch: 0 }, { x: 5, z: 5, yaw: -Math.PI / 2, pitch: 0 },
     ],
   },
-  // S-059: Under the Roots (js/realms/dungeons/under_roots.js), the first dungeon, below the stair in Pip's Nook. Hidden like the
-  // Nook until the same flag; home stays its resident parent through the Nook. Its bed is a deep root hum and drips. The
+  // S-059: Under the Roots (js/realms/dungeons/under_roots.js), the first dungeon, below the stair in Pip's Nook, open to every player since chapter 7
+  // is whole (S-067). Like the Nook it is `hidden` only until Wenna wakes (`hiddenTill`): no save from before that Continues in there, and a
+  // tester who went ahead (?realm=under_roots) gets out again (js/portals.js); home stays its resident parent through the Nook. Its bed is a deep root hum and drips. The
   // views: the Drip Hall's dais from the arch, the Glow Pit from its east door, the Wick Room and the Oil Cellar from the foot of their
   // stairs (S-060b)
   under_roots: {

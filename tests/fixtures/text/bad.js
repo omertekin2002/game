@@ -16,7 +16,9 @@ export default {
   'home.7d.ellipsis': 'Wait for it…',
   'home.7e.tilde': 'Hoo~ only Miso purrs like that.',
   'home.7e.bang': 'Limited edition!! Only Kinako says it.',
+  'home.7e.reef': 'I will mend that net. ...Eventually.',
   'home.npc.pip.hello': 'Pip never speaks.',
   'home.npc.miso.ok': 'Mrrow~ this one is fine.',
   'home.npc.kinako.ok': 'Limited edition!! This one too.',
+  'home.npc.nell.ok': 'Back in two mackerels. ...Eventually.',
 };

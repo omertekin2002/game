@@ -6,8 +6,11 @@
 // - the plaques: one canvas of eleven strips, each blank brass until its land has been visited, then its name. A shelf with
 //   all four found lights up over 0.6 s (#ffd98a) as Pip steps into the Hollow, and stays lit while he is in the house.
 // - W.interact 'plaque' records: off while blank.
+// - S-067: every niche is a ring until chapter 7's scene ch7-keepsakes has filled them (js/shelves.js keepsakesHome). That scene shows it: game.keepsakes(false)
+//   empties them for the picture, (true) lets each found one grow into its niche, one after the other, with a sparkle; (null) back to what the save says.
 // The save is looked at four times a second and at every session start.
 import * as THREE from 'three';
+import { sfx } from './core.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonMat } from './toon.js';
 import { secretModel } from './props.js';
@@ -16,7 +19,7 @@ import { KEEPSAKE_SHELVES } from './content/nook.js';
 import { shelfState } from './shelves.js';
 
 const FONT = "'Fredoka', 'Nunito', ui-rounded, system-ui, sans-serif";
-const LOOK_EVERY = 0.25, LIGHT_T = 0.6, BOX = 0.3, HIDE = 0.001;
+const LOOK_EVERY = 0.25, LIGHT_T = 0.6, POP_T = 0.35, POP_GAP = 0.22, BOX = 0.3, HIDE = 0.001;
 const LIT = 0xffd98a, INK = '#4a2f14', RING = 'rgba(200, 184, 144, 0.4)', LIT_GLOW = 0.3;
 const ROW = [768, 108];   // a plaque's strip on the canvas (px), as wide for its height as the plaque
 const _c = new THREE.Color(), _u = new THREE.Color();
@@ -44,8 +47,8 @@ function ringTex() {
 
 export default {
   name: 'shelves',
-  attach(game) { this.game = game; this.view = null; this.onWorld(game.world); },
-  onSession() { if (this.view) { for (const q of this.view.shelves) this.light(q, 0); this.view.in = false; this.refresh(); } },
+  attach(game) { this.game = game; this.view = null; this.hand = null; game.keepsakes = (on) => this.show(on); this.onWorld(game.world); },
+  onSession() { this.hand = null; if (this.view) { for (const q of this.view.shelves) this.light(q, 0); this.view.in = false; this.refresh(); } },
 
   onWorld(W) {
     this.dispose();
@@ -106,12 +109,44 @@ export default {
     for (const x of [...v.mats, v.ringMap, v.plaqueMap]) x.dispose();
   },
 
+  /** a scene's hand on them (S-067): false none there, true each into its niche, null as the save has it */
+  show(on) {
+    const v = this.view;
+    this.hand = on;
+    if (!v) return;
+    for (const p of v.pop || []) this.pose(p.c, 1);
+    v.pop = null;
+    if (on) {   // (from empty, whatever they showed)
+      v.pop = [];
+      for (const q of v.shelves) shelfState(this.game.S, q.data, true).found.forEach((got, n) => { if (got && q.niches[n].size > 0) v.pop.push({ c: q.niches[n], t: -v.pop.length * POP_GAP }); });
+    }
+    this.refresh();
+    if (v.pop) for (const p of v.pop) this.pose(p.c, 0);
+  },
+  /** niche c's keepsake k grown (0-1), over its ring */
+  pose(c, k) {
+    const e = k < 1 ? k * (1 + 0.6 * Math.sin(Math.PI * k)) : 1;   // (a little over, and back)
+    this.view.kit.pose(c.ring, ['nook_ring'], { s: k > 0 ? HIDE : 1 });
+    this.view.kit.pose(c.id, ['keepsake'], { s: k > 0 ? Math.max(HIDE, c.size * e) : HIDE });
+  },
+  /** the ones on their way into their niches */
+  pops(dt) {
+    const v = this.view, fx = this.game.fx;
+    for (const p of v.pop) {
+      const was = p.t;
+      if (was >= POP_T) continue;
+      p.t = Math.min(POP_T, was + dt);
+      if (p.t <= 0) continue;
+      if (was <= 0) { sfx('sparkle'); const at = this.view.kit.slots[p.c.ring][0].p; fx.sparkle(at.x, at.y, at.z, 0xfff4a0, 5, 0.18); }
+      this.pose(p.c, p.t / POP_T);
+    }
+  },
   /** the shelves as the save has them now */
   refresh() {
     const v = this.view, S = this.game.S;
     v.t = 0;
     const names = v.shelves.map((q) => {
-      const st = shelfState(S, q.data);
+      const st = shelfState(S, q.data, this.hand ?? undefined);
       q.lit = st.lit;
       if (q.use) q.use.off = !st.visited;
       q.niches.forEach((c, n) => {
@@ -161,6 +196,7 @@ export default {
     if (!v || g.world !== v.W || !g.S) return;
     v.t += dt;
     if (v.t >= LOOK_EVERY) this.refresh();
+    if (v.pop) this.pops(dt);
     const p = g.player.pos;
     if (!v.in) v.in = v.W.roomAt(p.x, p.z) === v.shelves[0].room;
     for (const q of v.shelves) this.light(q, q.lit && v.in ? Math.min(1, q.k + dt / LIGHT_T) : 0);

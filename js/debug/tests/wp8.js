@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { atmo as TA } from '../../tune.js';
 import { ATMO, buildSkyAtlas, displayed } from '../../sky.js';
+import { SKY_HOME } from '../../sky-home.js';
 import { Assets } from '../../assets.js';
 import { layersState } from '../../terrain.js';
 
@@ -39,7 +40,7 @@ export default function register(suite) {
       const art = !!Assets.billboards.cloud_a;
       const S = sky.sprites;
       t.ok(S.count(2) === TA.clouds && S.count(3) === TA.cirrus, 'cumulus / cirrus counts', [S.count(2), S.count(3)]);
-      if (Assets.billboards.horizon_isle_a) t.eq(S.count(4), TA.isles, 'horizon isles');
+      t.eq(S.count(4), SKY_HOME.cards.filter((c) => S.atlas.cells[c.key]).length, 'horizon isles');
       t.note('art', art); t.note('sprites', S.list.length);
       let puff = 0;
       game.scene.traverse((o) => { if (o.isInstancedMesh && o.count === 22 && o.parent === game.scene) puff++; });

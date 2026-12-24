@@ -12,6 +12,7 @@ import { DRIP } from '../../dungeon-drips.js';
 import { CURTAIN, KIT_TINT } from '../../props-interior.js';
 import { Assets } from '../../assets.js';
 import { cardHtml } from '../../hud/journal-best.js';
+import { awake } from './awake.js';
 
 const ID = 'under_roots', KEYS = ['wall_rootwood_hd', 'wall_glowroot_hd'];
 const mod = (game) => game.modules.find((m) => m && m.name === 'dungeon');
@@ -66,8 +67,8 @@ const tests = [
     t.ok(most > 0.4, `and with no threshold: ${(most * 100).toFixed(0)} %`);
     if (painted) {
       const card = game.ui.cardUrl(ID); game.ui.cards && game.ui.cards.delete(card);
-      D.flags.set('wennaAwake', true);
-      try { await D.realm('nook'); } finally { D.flags.set('wennaAwake', null); }
+      awake(D);
+      try { await D.realm('nook'); } finally { awake(D, null); }
       t.frames(2);
       const im = game.ui.cards && await game.ui.cards.get(card);
       t.ok(im && im.complete && im.naturalWidth > 900, 'and the painted loading card is fetched before he takes the stair', card);

@@ -29,6 +29,10 @@ export const HOME_PORTALS = [
  *  last on W.portals). Its realm stays `hidden` until Wenna wakes: REALMS.nook.hiddenTill is the same flag */
 export const ROOT_DOOR = { id: 'home:rootdoor', verb: 'Enter', name: 'Pip\'s Nook', to: { realm: 'nook', spawn: 'entry' }, needs: 'flag:wennaAwake', back: 'nook_door' };
 
+/** the mooring post at the end of Nell's Jetty (S-068b, pass row 5: js/world.js placeJetty puts it on W.jetty and its record last on W.portals). It leads to no realm of its own:
+ *  `how: 'sail'` opens the sea chart (js/hud/chart-card.js) */
+export const JETTY_PORTAL = { id: 'home:jetty', verb: 'Sail', name: 'the Dandelion', how: 'sail', needs: 'flag:jettyOpen', back: 'jetty_end' };
+
 /** the portal record's defaults (systems.md#portals): radius 1.2 m, no lock, the destination realm's bundle */
 export const PORTAL_R = 1.2;
 /** how far out from a portal, on its facing side, its `back` spawn stands (atlas-home.md#placePortals) */

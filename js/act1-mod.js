@@ -174,7 +174,7 @@ export default {
       this.lamp = lampTo > this.lamp ? Math.min(1, this.lamp + dt / HEAL.lamp) : Math.max(0, this.lamp - dt / HEAL.lamp);
       w.healSet('lamp', this.lamp);
     }
-    const night = this.healed.peaks && nightAmount(((S.tod || 0) * 24) % 24) > HEAL.night;
+    const night = this.healed.peaks && nightAmount(g.shownHour % 24) > HEAL.night;
     const pTo = night ? 1 : 0;
     if (this.pulse !== pTo) this.pulse = pTo > this.pulse ? Math.min(1, this.pulse + dt / HEAL.pulseFade) : Math.max(0, this.pulse - dt / HEAL.pulseFade);
     if (this.pulse > 0 || (w.heal && w.heal.crystal > 0)) w.healSet('crystal', this.pulse * (0.5 - 0.5 * Math.cos(this.t * HEAL.hz * Math.PI * 2)));

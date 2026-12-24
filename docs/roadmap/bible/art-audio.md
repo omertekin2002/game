@@ -808,8 +808,8 @@ a Nimble (driftholm); Old Mother Brightwell, a Twinkling (starmeadow); Great-Aun
 **Wenna's two faces.** `great_tree` (GLB) carries the sleepy face. The awake face (I.6) is a decal swap: generate
 `decal_wenna_awake` (kind `decal`, 512² with alpha): "The gentle face of a giant old tree carved softly in its bark:
 eyes open and kind, a small smile, rosy knots for cheeks, a three-turn spiral on the brow, painted as part of warm
-brown bark. Palette: #8a5a3c #6f5a44 #f6b6a0 #ffe9a8." The decal is projected on the trunk face area (code in S-065;
-fallback `F-none`: the sleepy face stays).
+brown bark. Palette: #8a5a3c #6f5a44 #f6b6a0 #ffe9a8." The decal is projected on the trunk face area (fallback `F-none`: the GLB's own face stays).
+Not in M09, as this said: `great_tree_bloom` has the awake face, so the decal sheet, this state in it, ships with ch12 (R18, reconciled S-070).
 
 ---
 
@@ -865,7 +865,7 @@ the CANON §5.3 compass points as degrees; if `./atlas-home.md#sky` gives exact 
 | `sky_isle` (shipped) | Driftholm, NE | shipped | shipped | `F-none` |
 | `sky_mote_star` (S-286) | Mote's new star above the Tree (epilogue onward) | 128² webp alpha ≤ 8 KB | `card`: "a single small bright star with soft four-point rays, lilac-white." | white-key, additive | `F-canvas` |
 
-**Night windows.** Each card lists window points as `(u, v)` in card space; at night (`sky.night ≥ 0.5`) a
+**Night windows.** (The points are the ones measured on the paintings: `./atlas-home.md#sky`, not the ones below; R33, reconciled S-070.) Each card lists window points as `(u, v)` in card space; at night (`sky.night ≥ 0.5`) a
 `horizon_night_windows` cell is drawn at each point when the isle's flag says lit, in the same sprite batch. Points:
 a (Pinewhistle) `[(0.52, 0.38)]` cell 4 (the singing pine's beacon); b (Archwater) `[(0.47, 0.55)]` cell 4;
 c (Duskwick) `[(0.69, 0.30)]` cell 3 (the tower), `[(0.30, 0.70), (0.42, 0.72)]` cell 2 (Wickhaven);
@@ -2400,3 +2400,6 @@ file without touching anything else.
     origin and its middle over it. That suits what stands on the floor in the middle of its tile, and nothing that hangs on a wall, turns about a hinge, joins
     its neighbour or lies flat. For those the brief gives the box in the piece's own frame, the GLB is exported in metres without the normaliser, and
     the waiting manifest slot has `height: 1`. Tried with all 61 slots filled by GLBs exported from the code models.
+39. **Nell's portrait** (2026-12-23, S-068a) lies with the others in `assets/ui/portraits/portrait_<id>.webp` (S-062) and not in `assets/portraits/`. Her painted
+    ground fades to white, so the white is taken out round the disc only, and the picture is set in a 24 px margin: her head is then the size of the others'.
+    The disc that stands in for it is her scarf's red, since her first colour is the box's own cream.

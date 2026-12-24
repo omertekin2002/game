@@ -15,16 +15,18 @@
 //    specific collectible (systems.md#hints).
 //  askCtx(S, W, questId, level) → the ctx the game asks with: the realm Pip is in (S.realm.id, else home) and complete from
 //    completion(W, S).done (false without a world; W: home's, or game.homeFinds, for the rows are the island's).
-//  Voice: 'shellby' while !flag:wennaAwake, 'wenna' after. HINT_VOICES[voice] = { name, portrait, frame, pre } (pre is a
-//    text id); this step registers only shellby, S-065 adds wenna. A voice with no entry speaks with shellby's.
-import { test } from './cond.js';
+//  Voice: 'shellby' while !flag:wennaAwake, 'wenna' after (S-065). HINT_VOICES[voice] = { name, portrait, frame, pre } (pre is a
+//    text id; portrait null: her gold leaf). A voice may word a "nothing" line its own way: <the line's id>.<voice>.
+//  marginNote(S, tab) → Hoot's note in the margin of a journal tab, hoot.margin.<tab>.<act>: this act's, else the newest one before it; '' for a tab without any.
+import { act, test } from './cond.js';
 import { completion } from './completion.js';
 import { active, quest, stepOf, stepVars, targetRealm } from './quests.js';
 import { has, t } from './text/index.js';
 
-/** the voices Ask the Tree speaks in (S-065 adds wenna) */
+/** the voices Ask the Tree speaks in */
 export const HINT_VOICES = {
   shellby: { name: 'Elder Shellby', portrait: 'npc_turtle', frame: 'default', pre: 'ui.ask.shellby.pre' },
+  wenna: { name: t('home.wenna.name'), portrait: null, frame: 'wenna', pre: 'home.hint.wenna.open' },
 };
 
 const SOURCES = [];
@@ -33,6 +35,12 @@ export function registerHintSource(fn) {
   if (typeof fn !== 'function') throw new TypeError('hints: a hint source is a function');
   SOURCES.push(fn);
   return () => { const i = SOURCES.indexOf(fn); if (i >= 0) SOURCES.splice(i, 1); };
+}
+
+/** Hoot's margin note on a journal tab: the act's, or in an act that brought none the last one he wrote (S-068b: chapter 7 ends act 1) */
+export function marginNote(S, tab) {
+  for (let n = act(S || {}); n > 0; n--) if (has(`hoot.margin.${tab}.${n}`)) return t(`hoot.margin.${tab}.${n}`);
+  return '';
 }
 
 /** the voice for save S: shellby until Wenna wakes */
@@ -83,6 +91,6 @@ export function askHint(S, ctx = {}) {
   }
   const hit = current(S, quest(c.questId)) || mainInReach(S, realm, c);
   if (hit) return out(hit.hint[level - 1], 'quest', hit.st.target || null, stepVars(S, hit.st));
-  const kind = c.complete ? 'done' : 'nothing';
-  return out(has(`ui.ask.${kind}.${realm}`) ? `ui.ask.${kind}.${realm}` : `ui.ask.${kind}.home`, 'nothing');
+  const kind = c.complete ? 'done' : 'nothing', id = has(`ui.ask.${kind}.${realm}`) ? `ui.ask.${kind}.${realm}` : `ui.ask.${kind}.home`;
+  return out(has(`${id}.${voice}`) ? `${id}.${voice}` : id, 'nothing');
 }

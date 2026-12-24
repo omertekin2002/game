@@ -54,7 +54,7 @@ inside lines. Pip never speaks; he is "he/him" in docs and lines. Villagers addr
   and perks up a little! N more Starseeds to go."
 - **Ending**: with all three, the view looks up the trunk, the tree blooms, the camera cranes around the crown, card:
   "✿ Starseed Isle is blooming again! ✿ / Thanks for playing / The isle is yours to explore. Press any button to
-  continue." (touch: "Tap to continue."). Free roam continues; village music becomes the ending theme; compass reads
+  continue." (touch: "Tap to continue."; since S-067 the two lines read "End of Act One · The Sneeze" and "But far across the water, the lights are going out..."). Free roam continues; village music becomes the ending theme; compass reads
   "The isle is blooming ✿". Pedestal afterwards: "The three Starseeds hum happily in their sockets. The Great Tree is
   thriving!"
 - **Recurring time marker: "a hundred years".** The bottle: "the Great Tree sneezes about once every hundred years."

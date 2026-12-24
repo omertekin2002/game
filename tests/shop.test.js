@@ -165,4 +165,12 @@ describe('Sir Rollo\'s plushie', () => {
     const line = text('home.npc.shellby.rematch.rollo'), has = (o) => talkLines('shellby', save({ ending: true, bosses: { ...ALL, [KEY]: true }, ...o })).includes(line), nap = { flags: { ['nap:' + KEY]: true } };
     expect([has({}), has(nap), has({ ...nap, rematches: ALL }), has({ ...nap, rematches: { [KEY]: true } })]).toEqual([false, true, true, false]);
   });
+  test('and so they do after their line on the Lantern, which outranks their everyday ones: by then he has always been calmed', () => {
+    const flags = { ...CUT, 'mem:miso:1': true, lanternGot: true, ['nap:' + KEY]: true }, bosses = { ...ALL, [KEY]: true }, N = (id, k) => text(`home.npc.${id}.${k}`);
+    expect(talkLines('miso', boughtOut({ bosses, plushies: ALL, flags }))).toEqual([N('miso', 'ch7'), N('miso', 'plush.more')]);
+    expect(talkLines('miso', boughtOut({ bosses, plushies: { ...ALL, [KEY]: true }, flags }))).toEqual([N('miso', 'ch7'), N('miso', 'plush.basket')]);
+    const shellby = (rematches) => talkLines('shellby', save({ ending: true, bosses, rematches, flags: { ...flags, 'inst:1': true, 'inst:2': true, 'inst:3': true, 'mem:shellby:1': true } }));
+    expect(shellby({})).toEqual([N('shellby', 'ch7'), N('shellby', 'rematch.nap'), N('shellby', 'rematch.rollo')]);
+    expect(shellby({ ...ALL, [KEY]: true })).toEqual([N('shellby', 'ch7')]);
+  });
 });

@@ -122,13 +122,78 @@ export default {
   'home.npc.digby.mem.1.2': 'Frostbun sat on my roof again. Said you hop well. High praise, from a bun.',
   'home.npc.digby.mem.1.3': 'You walk like somebody with somewhere to be. I can hear it. Good for you.',
 
+  // ---- Nell Pelliwick (S-068a; story.md #ch7): home again, and the Lantern shown to her
+  'home.npc.nell.home.1': 'Pelliwick. Out past the reef longer than I meant. Pinch kept his lamp burning the whole time, bless his shell.',
+  'home.npc.nell.home.2': 'The Dandelion\'s sound. Her lamp\'s not. Nobody sails the Wide Blue at night without a lamp, and the nights are getting darker out there.',
+  'home.npc.nell.lantern.1': 'Now that\'s a lamp. Clip it on the mast and we\'ll see the reef from a mile off.',
+  'home.npc.nell.lantern.2': 'I\'ll need a jetty, mind. The old one washed out before you were born. Ribbit\'s been \'about to build it\' for years.',
+
+  // the jetty stands (S-068b): while every land across the sea is still behind fog (js/chart.js tbc; S-091 takes `fog` out), then
+  'home.npc.nell.fog': 'The fog\'s thick past the reef this season. When it lifts, we sail. I\'ll know before you do.',
+  'home.npc.nell.ready': 'Lamp\'s on the mast. She\'s ready when you are.',
+
+  // ---- Nell's Jetty (S-068b; story.md #ch7): the note on her old mooring post before and after the Lantern, Mayor Ribbit's call and his speech
+  'home.jetty.post.1': 'Nell\'s mooring. A note: \'Back... eventually. No sailing without a lamp. — N.\'',
+  'home.jetty.post.2': 'Nell\'s mooring. A new note: \'Lamp: found. Jetty: Ribbit. — N.\'',
+  'home.npc.ribbit.jetty.1': 'Ah, Pip! Nell says we need a jetty. I have been about to build it for years. To the beach below the lighthouse! There will be a speech.',
+  'home.npc.ribbit.jetty.wait': 'All is ready, Pip! Come right up to the old posts and I shall begin. As soon as nothing is snapping at you, that is. It puts me off my words.',
+  'home.scene.jetty.01': 'Citizens! Ducks! Small frog in the well, if you can hear me! Ahem.',
+  'home.scene.jetty.02': 'Today, on behalf of the town treasury, the town, and the treasury...',
+  'home.scene.jetty.03': 'I hereby declare this jetty... jettied. RIBBIT!',
+  'home.scene.jetty.04': 'It\'s a jetty, Mayor. ...It\'s a good jetty. Hop aboard, Pip.',
+
+  // ---- the village on the Glowbud Lantern (S-068a; story.md #act-II-reactions, the ch7 column)
+  'home.npc.shellby.ch7': 'A spark of her, in a bud. I saw one of those once. ...A long time ago, dear.',
+  'home.npc.ribbit.ch7': 'A lantern from the Tree herself! I shall have it added to the town crest. We have a town crest now.',
+  'home.npc.miso.ch7': 'That Lantern\'s not for sale, is it? ...Pity. I\'d have given you a fair price~',
+  'home.npc.clover.ch7': 'You went UNDER the Tree? Was it dark? Were there bugs? Was one of them huge? I knew it!',
+  'home.npc.hoot.ch7': 'A glowbud! Notoriously rare. I have written about them extensively. I have never seen one.',
+  'home.npc.digby.ch7': 'A lantern? I\'ll take your word it\'s bright. Smells nice, though. Like her blossom.',
+
   // ---- Pip's Nook (S-056a)
   'home.nook.bed': 'Not sleepy. Too much to do.',
   'home.nook.hollow': 'Shut tight, and so dark behind it. You will want a light first.',   // the Keepsake Hollow's door, until lanternGot
   'home.nook.plaque.home': 'Something kept awake, something carried up, something written down, something planted. That is how a home is kept.',   // Starseed Isle's fifth line (S-056b)
 
+  // chapter 7 in the Nook (S-067; story.md #ch7, js/content/scenes/under_roots.js): Wenna as he first comes in, and what the shelves say once he is back from the bottom
+  'home.scene.ch7nook.01': 'Your room\'s grown, little sprout. I had more space than I knew.',
+  'home.scene.ch7nook.02': 'There\'s a stair at the back. Mind the steps. I never did get round to steps.',
+  'home.toast.keepsakes': '✿ Your keepsakes found a home in the Nook',
+  'home.toast.keepsakes.none': '✿ The Nook has shelves for every keepsake you find',   // (for a Pip who has found none yet)
+
+  // ---- Wenna, the Great Tree awake (S-065; story.md #wenna-lines, js/content/wenna.js): her lines at the pedestal
+  'home.wenna.w1': 'Hello again, little Pip. I\'m still awake. I keep checking.',
+  'home.wenna.w2': 'The door\'s on my north side. I hope it isn\'t too creaky. I\'ve never had a door before.',
+  'home.wenna.w3': 'I can feel every footstep on the isle. Yours are the quick little ones.',
+  'home.wenna.w4': 'Your room is in my roots, you know. You moved in when you were this high. You used to kick in your sleep.',
+  'home.wenna.w5': 'How does the Lantern feel? Warm? Good. It\'s supposed to feel like a hand on your shoulder.',
+  'home.wenna.w6': 'Nell\'s boat creaks when she\'s happy. Listen next time you sail. Boats talk too, a bit.',
+  'home.wenna.w7': 'There\'s an isle past the lighthouse with a stone tower. Someone old lives there. Someone who remembers me.',
+  'home.wenna.w8': 'Don\'t be frightened of the dark beacons. They\'re not broken. They\'re only empty.',
+  'home.wenna.w9': 'Granny Wick! She was a little girl the last time I was properly awake. She used to wave at me from the tower.',
+  'home.wenna.w10': 'The Lamplighters drew that chart. They drew me on it too, see? The tree in the middle. Not bad, for moths.',
+  'home.wenna.w11': 'Something went up past the tower, you said? Up. Hm. Up is a long way.',
+  'home.wenna.w12': 'Three isles, three lights. Go in any order you like. I\'d start with the one that sounds nicest.',
+  'home.wenna.night': 'Oh. Is it morning? ...No. Hello anyway.',   // before the line, at a night's first Talk
+  'home.wenna.tree': 'The Great Tree',   // her name plate, until she is named
+  'home.wenna.name': 'Wenna',
+  'home.wenna.prompt': 'the Great Tree',   // 'Talk · the Great Tree', the whole game (charter.md #name-use)
+  'home.hint.wenna.open': 'My roots reach a long way, little sprout.',   // Ask the Tree in her voice (js/hints.js)
+
   // ---- Under the Roots, the first dungeon (S-059)
   'home.ur.sign.1': 'Lanterns by the Lamplighters. If one goes out, please light it again.',
+
+  // ---- I.6 Wenna Wakes (S-066; story.md #I.6, js/content/scenes/home.js) and what it changes
+  'home.scene.i6.01': '...Pip. Little Pip. I can see you.',
+  'home.scene.i6.02': 'Thank you for bringing my light home. I was so tired I had forgotten how to wake up.',
+  'home.scene.i6.03': 'Oh. Pip, look. Out there, on the water.',
+  'home.scene.i6.04': 'Hello, Wenna, dear. It\'s been a long time.',
+  'home.scene.i6.05': 'Shellby? Oh, look at you. You got old.',
+  'home.scene.i6.06': 'That\'s what happens, dear. Some of us can\'t sneeze it off.',
+  'home.scene.i6.07': 'Someone is putting out the lights. I don\'t know who. Will you find out for me?',
+  'home.scene.i6.08': 'There. A door in my roots, on the north side. It goes down to your room, little Pip, and further than that. Come and see.',
+  'home.toast.nellHome': '✿ Nell is home! The lighthouse brought her in.',
+  'home.door.nell.back': 'A note on the door: \'Back! ...Told you. — N.\'',   // the second cottage's (DOOR_LINES[1]) from nellHome on
 
   // ---- the Catchers' handovers (story.md #I.2-I.4, S-005): their three lines, said by the scenes in
   // js/content/scenes/home.js (S-034; js/data.js HANDOVER stays as the word-for-word reference)
@@ -146,6 +211,7 @@ export default {
   'home.handover.rollo.2': 'Forty years I\'ve rolled these tunnels flat. Nobody told me to stop, so I didn\'t.',
   'home.handover.rollo.3': 'You\'re telling me to stop? Oh, thank goodness. My knees. All fourteen of them.',
   'home.npc.rollo.after.1': 'Forty years of rolling, and all anybody had to say was \'stop\'. ...Nobody did, you know. Not once.',
+  'home.npc.rollo.after.2': 'I\'m rolling Digby\'s tunnels now. He asked nicely. Nobody\'s ever asked nicely.',   // from jettyOpen (S-067)
   'home.rollo.sulk': 'No. Not coming out.',
   'home.rollo.unsulk': 'Very well. Rolling on.',
   'home.rollo.hint.armour': 'His armour turns the sword aside. Wait until he lies dizzy, then {attack}!',

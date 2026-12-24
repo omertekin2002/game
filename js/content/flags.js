@@ -16,12 +16,13 @@ const n = (k, a, b) => Array.from({ length: b - a + 1 }, (_, i) => k + (a + i));
 export const FLAGS = [
   // ---- story milestones (systems.md#flags, story.md#flags), Act I first
   story('bloom', 'I.5, S-006', 'the bloom played; mirrors the v6 field S.ending (the v7 migration sets it for bloomed saves)'),
+  story('bloomDusk', 'I.6, S-066 (js/story-home.js)', 'the first dusk after the bloom has come: I.6 may start'),
   story('wennaAwake', 'I.6, S-066', 'Wenna speaks; root door and Nook open; Ask the Tree uses her voice'),
   story('nellHome', 'I.6, S-066', 'Nell is home; the lighthouse lamp returns to night-only'),
   story('lanternGot', 'ch7', 'the Glowbud Lantern is owned (mirrors item:lantern)'),
   story('rolloCalm', 'handover-rollo, S-061a', 'Sir Rollo calmed (ch7)'),
-  story('jettyOpen', 'ch7 end', 'Nell\'s Jetty prop and the Sail prompt'),
-  story('ch7', 'ch7 quest done', 'the Interlude is over; Duskwick is on the chart'),
+  story('jettyOpen', 'ch7 S-068b', 'Nell\'s Jetty prop and the Sail prompt'),
+  story('ch7', 'ch7 S-068b', 'the Interlude is over (mq-ch7 done); Duskwick is on the chart'),
   story('thiefSeen', 'ch8, S-090', 'the Lamp Thief glimpse played'),
   story('ch8', 'ch8 quest done', 'the three isles are on the chart'),
   ...['pinewhistle', 'archwater', 'threemills'].map((l) => story('beacon:' + l, 'ch9-11 kindle', 'that isle\'s beacon relit; the value is its order 1-3')),
@@ -57,7 +58,7 @@ export const FLAGS = [
   { pattern: 'nap:*', kind: 'family', setBy: 'leaving its realm after its handover, S-045 (data.js rematch.napOnLeave)', doc: 'that boss naps at its after spot and can be woken for a rematch' },
   { pattern: 'nap:*:*', kind: 'family', setBy: 'leaving its realm after its handover, S-045 (data.js rematch.napOnLeave)', doc: 'that realm boss naps at its after spot and can be woken for a rematch (key <realm>:<boss>)' },
   { pattern: 'met:*', kind: 'family', setBy: 'the first Talk', doc: 'the first Talk with that NPC ended' },
-  { pattern: 'seen:*', kind: 'seen', setBy: 'dialogue once', doc: 'a once-line was shown (seen:hoot.star, S-011b)' },
+  { pattern: 'seen:*', kind: 'seen', setBy: 'dialogue once', doc: 'a once-line was shown (seen:hoot.star, S-011b); a line of Wenna\'s was heard (seen:wenna.w<n>, S-065); a chapter\'s banner has stood its time (seen:banner.<quest>, S-067)' },
   { pattern: 'scene:*', kind: 'family', setBy: 'scenes', doc: 'a scene finished the first time' },
   { pattern: 'gate:*:*', kind: 'family', setBy: 'gate objects, S-013', doc: 'a gate object opened for good (js/gates.js gateFlag)' },
   { pattern: 'bells:*', kind: 'family', setBy: 'bell targets', doc: 'all bell targets of a land rung' },
@@ -74,7 +75,7 @@ export const FLAGS = [
   // ---- counters, toggles and choices
   { key: 'clock.day', kind: 'counter', setBy: 'the running clock, S-011b', doc: 'days passed (+1 at each 05:00; js/sky-home.js DAY_FLAG)' },
   { key: 'starCount', kind: 'counter', setBy: 'Hoot', doc: 'Hoot\'s star-count lines told, 0-12' },
-  { key: 'wennaLine', kind: 'counter', setBy: 'Wenna', doc: 'Wenna\'s pedestal lines heard, 0-60' },
+  { key: 'wennaLine', kind: 'counter', setBy: 'Wenna, S-065', doc: 'Talks with Wenna at the pedestal, 0 up: the turn her heard lines take (js/content/wenna.js)' },
   { key: 'crownShow', kind: 'counter', setBy: 'crown lantern beats', doc: 'the crown count last shown on arrival at home, 0-8' },
   { key: 'tide:archwater', kind: 'toggle', setBy: 'Tide Bell', doc: '0 low, 1 high', rewritable: true, absent: (S) => (S && S.flags && S.flags['beacon:archwater'] ? 1 : 0) },
   { key: 'tide:glassway', kind: 'toggle', setBy: 'Tide Bell', doc: '0 low, 1 high', rewritable: true, absent: 1 },

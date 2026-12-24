@@ -18,13 +18,15 @@ import { ANCHOR_RE, FADES, MAX_RUN, NO_REPLAY, SHOT_PRESETS, START_RE, STEP_KIND
 import { EV } from '../js/events.js';
 import { KINDS as QUEST_KINDS, N_RANGE, QUESTS } from '../js/quests.js';
 import { VARS as DIALOGUE_VARS, VAR_TOKENS } from '../js/dialogue.js';
-import { HOME_PORTALS, ROOT_DOOR } from '../js/content/portals.js';
+import { HOME_PORTALS, JETTY_PORTAL, ROOT_DOOR } from '../js/content/portals.js';
 import { REALMS, generateRealm } from '../js/realms/index.js';
+import NOOK from '../js/realms/interiors/nook.js';
 import { activityEffects } from '../js/content/activities.js';
+import { WENNA_STAGES, wennaSeen } from '../js/content/wenna.js';
 
 // ---------------------------------------------------------------- the lint
-// The realms the lint knows: only home until the realm registry lands (S-018, INDEX §1.8). Its regions are REGIONS.
-const REALM_REGIONS = { home: REGIONS.map((r) => r.id) };
+// The realms the lint knows, and their regions: home's are REGIONS, an interior's its rooms (the Nook: S-066, mq-ch7's first step).
+const REALM_REGIONS = { home: REGIONS.map((r) => r.id), nook: NOOK.rooms.map((r) => r.id) };
 // the three guardians keep their v6 keys; a realm's boss joins BOSS_KEYS only once js/boss/defs.js is loaded (with a page's globals),
 // so its key is read from its def's file
 const DEF_KEYS = new Set(readdirSync(new URL('../js/boss/', import.meta.url)).flatMap((f) => [...readFileSync(new URL('../js/boss/' + f, import.meta.url), 'utf8').matchAll(/^ {2}id: '([a-z_]+:[a-z_]+)', realm:/gm)].map((m) => m[1])));
@@ -139,8 +141,12 @@ function lintDialogue(entries) {
 
 // ---------------------------------------------------------------- the content on this branch
 // Every condition and effect string the content tables carry outside dialogue, scenes and quests (those have their own
-// lints): the activity tiers (S-158a). The lint itself is tested on planted rows below.
-const CONTENT = { conditions: [], effects: activityEffects() };   // conditions: [cond, src]; effects: [effect, src, where]; the activity tiers (S-158a)
+// lints): the activity tiers (S-158a), Wenna's stages and what a Talk with her sets (S-065). The lint itself is tested on
+// planted rows below.
+const CONTENT = {   // conditions: [cond, src]; effects: [effect, src, where]
+  conditions: WENNA_STAGES.map((s) => [s.when, 'wenna ' + s.id]),
+  effects: [...activityEffects(), ['inc:wennaLine', 'wenna'], ...WENNA_STAGES.flatMap((s) => s.lines.map((l) => ['set:' + wennaSeen(l), 'wenna ' + l]))],
+};
 
 // The dialogue tables: js/content/dialogue/<realm>.js, each `export default [entries]` (systems.md#dialogue). home.js
 // ships from S-033a (Shellby, Ribbit, Miso); 7f is also tested on planted entries below.
@@ -181,7 +187,7 @@ const sceneTables = async () => Promise.all(readdirSync(SCENE_DIR).filter((f) =>
   .map(async (f) => ({ file: 'js/content/scenes/' + f, scenes: (await import(new URL(f, SCENE_DIR).href)).default })));
 /** the scene lint (systems.md#scenes, story.md#scene-format) → problems, each `<id>: <what>`: ids unique, a known start
  *  (an event: start names an EV), `when` and `after` pass the condition and effect lint, an auto scene's `when` has calm,
- *  replay: true unless the id is on NO_REPLAY, a title, every step one of the seven kinds with its fields known (shot
+ *  replay: true unless the id is on NO_REPLAY, `shoo` only where the scene begins with a fade out, a title, every step one of the seven kinds with its fields known (shot
  *  presets, anchors or cast ids, text ids that exist, frames, fades, flag effects, emit names in SCENE_EVENT_NAMES) and
  *  at most MAX_RUN say steps in a row by one speaker (story rule 8) */
 function lintScenes(scenes) {
@@ -194,6 +200,9 @@ function lintScenes(scenes) {
     const cast = s.cast || {}, anchorOk = (a) => typeof a === 'string' && (ANCHOR_RE.test(a) || Object.hasOwn(cast, a));
     if (typeof s.start !== 'string' || !START_RE.test(s.start)) bad('bad start ' + s.start);
     else if (s.start.startsWith('event:') && !EV[s.start.slice(6)]) bad('unknown event in start ' + s.start);
+    // S-067: enter: is a place of the scene's own realm: an anchor, a room of its map, or the realm itself. What a chest gives, its scene gives whole
+    else if (s.start.startsWith('enter:') && !/^enter:(w|room):/.test(s.start) && s.start !== 'enter:' + s.realm) bad('enter: names another realm than its own');
+    if (s.chest !== undefined && !(s.start === 'event:CHEST_OPEN' && s.whole === true && s.chest.startsWith(s.realm + ':'))) bad('a chest\'s scene starts on CHEST_OPEN, is whole, and is in the chest\'s realm');
     for (const x of lintCond(s.when ?? null)) bad('when ' + x);
     for (const x of lintCond(s.seen ?? null)) bad('seen ' + x);
     if (s.start === 'auto' && !atoms(s.when).includes('calm')) bad('an auto scene\'s when lacks calm');
@@ -203,6 +212,7 @@ function lintScenes(scenes) {
     for (const [k, a] of Object.entries(cast)) if (!ANCHOR_RE.test(a)) bad(`cast ${k}: bad anchor ${a}`);
     if (s.endFace !== undefined && !anchorOk(s.endFace)) bad('bad endFace ' + s.endFace);
     if (!Array.isArray(s.steps) || !s.steps.length) { bad('no steps'); continue; }
+    if (s.shoo !== undefined && (s.shoo !== true || s.steps[0].fade !== 'out')) bad('shoo is true, for a scene that begins with a fade out (the critters go in the dark)');
     let run = 0, who = null;
     s.steps.forEach((st, i) => {
       const k = stepKind(st), at = 'step ' + i;
@@ -220,6 +230,7 @@ function lintScenes(scenes) {
       } else { run = 0; who = null; }
       if (k === 'shot' && !SHOT_PRESETS.includes(st.shot)) bad(`${at}: unknown shot preset ${st.shot}`);
       if (k === 'emit' && !isSceneEvent(st.emit)) bad(`${at}: unknown event ${st.emit}`);
+      if (st.emit === 'toast') for (const [when, t] of [[null, st.t], ...(st.tIf || [])]) { if (!has(t)) bad(`${at}: unknown text id ${t}`); for (const x of lintCond(when)) bad(`${at}: tIf ${x}`); }
       if (k === 'fade' && !FADES.includes(st.fade)) bad(`${at}: unknown fade ${st.fade}`);
       if (k === 'wait' && !(typeof st.wait === 'number' && st.wait >= 0)) bad(`${at}: wait is not seconds`);
       if (k === 'pose' && !anchorOk(st.pose)) bad(`${at}: unknown actor ${st.pose}`);
@@ -234,12 +245,13 @@ function lintScenes(scenes) {
   return out;
 }
 
-/** every effect from dialogue tables and scene scripts (both `flag` steps and `after`), tagged with its source */
+/** every effect from dialogue tables and scene scripts (both `flag` steps and `after`: a scene is one source, S-068b's sets its flag as the
+ *  jetty appears and once more at its end), tagged with its source */
 function storyEffects(entries, scenes) {
   return [
     ...entries.flatMap((e) => [].concat(e.set ?? []).map((f) => [f, 'dialogue ' + e.id])),
     ...scenes.flatMap((s) => [
-      ...(s.steps || []).flatMap((st, i) => (stepKind(st) === 'flag' ? stepEffects(st, { flags: {} }).map((e) => [e, `scene ${s.id} step ${i}`]) : [])),
+      ...(s.steps || []).flatMap((st) => (stepKind(st) === 'flag' ? stepEffects(st, { flags: {} }).map((e) => [e, 'scene ' + s.id]) : [])),
       ...[].concat(s.after ?? []).map((e) => [e, 'scene ' + s.id]),
     ]),
   ];
@@ -249,14 +261,16 @@ function storyEffects(entries, scenes) {
 const QUEST_DIR = new URL('../js/content/quests/', import.meta.url);
 const questTables = async () => Promise.all(readdirSync(QUEST_DIR).filter((f) => f.endsWith('.js')).sort()
   .map(async (f) => ({ file: 'js/content/quests/' + f, quests: (await import(new URL(f, QUEST_DIR).href)).default })));
-/** the line limits (charter.md#line-length): the objective line and the compass label, after vars are filled with '99' */
-const QUEST_LIMITS = { obj: 32, short: 14 };
+/** the line limits (charter.md#toasts): the objective line and the compass label, after vars are filled with '99' (15 since S-066:
+ *  chapter 7's label is its title, "Under the Roots") */
+const QUEST_LIMITS = { obj: 32, short: 15 };
 const ADAPTER_RE = /^(act1|errand:([a-z0-9_-]+))$/;
 /** the quest lint (systems.md#quests "Lint") → problems, each `<id>: <what>`: ids unique, n unique and in its kind's range,
  *  a known kind, a title id that exists; every step has an id (unique in the quest), a text and a two-part hint whose ids
- *  exist, and a `done`; obj ≤ 32 and short ≤ 14 characters with every {var} filled as '99'; `on` an EV key; vars VARS
- *  providers; start and done pass the condition lint; reward and set pass the effect lint (no take: of a tool or key
- *  item); an adapter is 'act1' or 'errand:<a shipped errand>', and its conditions read no quest: atom (stepOf would recurse).
+ *  exist, and a `done`; obj ≤ 32 and short ≤ 15 characters with every {var} filled as '99'; `on` an EV key; vars VARS
+ *  providers; start, done and doneWhen pass the condition lint; reward and set pass the effect lint (no take: of a tool or key
+ *  item); a textIf entry (S-066) is [a condition, { text, obj, short }] under the same rules; an adapter is 'act1' or 'errand:<a shipped errand>', and its conditions read no quest: atom (stepOf would recurse).
+ *  A placeholder (S-068b) is a title and nothing else.
  *  S-038b (systems.md#hints): a nudge names a place or a person, never a button sequence: no KEY_TOKENS token in hint[0]
  *  (the answer may carry one) */
 function lintQuests(quests) {
@@ -278,7 +292,9 @@ function lintQuests(quests) {
     if (am && am[2] && !ERRANDS.some((e) => e.id === am[2])) bad('adapter names an unknown errand ' + am[2]);
     const conds = [['start', q.start ?? null]];
     for (const x of lintCond(q.start ?? null)) bad('start ' + x);
+    for (const x of lintCond(q.doneWhen ?? null)) bad('doneWhen ' + x);
     for (const x of [...[].concat(q.reward ?? []), ...[].concat(q.set ?? [])].flatMap((e) => lintEffect(e))) bad('effect ' + x);
+    if (q.placeholder) { if (q.placeholder !== true || (q.steps || []).length || (q.start ?? null) !== null || adapter !== null || (q.reward || []).length || (q.set || []).length) bad('a placeholder is a title alone'); continue; }
     if (!Array.isArray(q.steps) || !q.steps.length) { bad('no steps'); continue; }
     const sids = new Set();
     q.steps.forEach((st, i) => {
@@ -303,11 +319,20 @@ function lintQuests(quests) {
         for (const x of lintCond(b[0] ?? null)) bad(`${at}: hintIf ${x}`);
         checkHint(b[1], at + ' hintIf');
       }
-      for (const k of ['obj', 'short']) {
-        if (st[k] === undefined) continue;
-        if (!has(st[k])) { bad(`${at}: unknown ${k} id ${st[k]}`); continue; }
-        const len = fill(st[k]).length;
-        if (len > QUEST_LIMITS[k]) bad(`${at}: ${k} is ${len} characters, over ${QUEST_LIMITS[k]}`);
+      const words = [[st, '']];
+      for (const b of st.textIf ?? []) {
+        if (!Array.isArray(b) || b.length !== 2 || !b[1] || typeof b[1].text !== 'string') { bad(at + ': textIf entry is [cond, { text, obj, short }]'); continue; }
+        conds.push([at + ' textIf', b[0] ?? null]);
+        for (const x of lintCond(b[0] ?? null)) bad(`${at}: textIf ${x}`);
+        if (!has(b[1].text)) bad(`${at}: textIf: unknown text id ${b[1].text}`);
+        if (st.obj && !b[1].obj) bad(at + ': textIf has no obj, and the step\'s own would say something else');
+        words.push([b[1], 'textIf ']);
+      }
+      for (const [w, of] of words) for (const k of ['obj', 'short']) {
+        if (w[k] === undefined) continue;
+        if (!has(w[k])) { bad(`${at}: unknown ${of}${k} id ${w[k]}`); continue; }
+        const len = fill(w[k]).length;
+        if (len > QUEST_LIMITS[k]) bad(`${at}: ${of}${k} is ${len} characters, over ${QUEST_LIMITS[k]}`);
       }
       if (st.on !== undefined && !Object.hasOwn(EV, st.on)) bad(`${at}: on names no EV key ${st.on}`);
       for (const v of st.vars ?? []) if (!Object.hasOwn(DIALOGUE_VARS, v) || !VAR_TOKENS[v]) bad(`${at}: unknown var ${v}`);
@@ -341,7 +366,8 @@ const PLANNED_REALMS = new Set([
 const PLANNED_QUESTS = new Set(Array.from({ length: 53 }, (_, i) => 'ss-' + String(i + 1).padStart(2, '0')));
 const PORTAL_HOW = ['use', 'walk', 'climb', 'sail', 'touch'];
 /** the problems with one portal record or HOME_PORTALS row → [] when its needs and locked.needs parse with known ids (a
- *  planned side-story quest allowed), its realm is in REALMS or planned, and its how is known */
+ *  planned side-story quest allowed), its realm is in REALMS or planned, and its how is known. One that sails (S-068b) names no
+ *  realm: it opens the chart */
 function lintPortal(p) {
   const out = [];
   for (const [what, c] of [['needs', p.needs], ['locked.needs', p.locked ? p.locked.needs : null]]) {
@@ -351,6 +377,7 @@ function lintPortal(p) {
     }
   }
   if (p.locked && typeof p.locked.say !== 'string') out.push(`${p.id}: locked without a say line`);
+  if (p.how === 'sail') { if (p.to) out.push(`${p.id}: it sails, and names a realm`); return out; }
   const realm = p.to && p.to.realm;
   if (!Object.hasOwn(REALMS, realm) && !PLANNED_REALMS.has(realm)) out.push(`${p.id}: unknown realm ${realm}`);
   if (!p.to || typeof p.to.spawn !== 'string') out.push(`${p.id}: no destination spawn`);
@@ -378,7 +405,7 @@ const enemyTables = () => [
   ...Object.keys(REALMS).filter((id) => id !== 'home').flatMap((id) => generateRealm(id).regions.map((r) => ({ src: id + ':' + r.id, enemies: r.enemies }))),
 ];
 
-const allPortals = () => [...HOME_PORTALS, ROOT_DOOR, ...Object.keys(REALMS).filter((id) => id !== 'home').flatMap((id) => generateRealm(id).portals)];
+const allPortals = () => [...HOME_PORTALS, ROOT_DOOR, JETTY_PORTAL, ...Object.keys(REALMS).filter((id) => id !== 'home').flatMap((id) => generateRealm(id).portals)];
 
 // The gentle-words lint (charter.md#gentle-words, its "lint fails on" column; S-058): whole words, any case
 const HARSH = ['kill', 'killed', 'die', 'died', 'dies', 'dead', 'death', 'slay', 'slain', 'murder', 'game over', 'knocked out', 'defeated', 'crushed', 'dying', 'wounded', 'wound',
@@ -483,7 +510,7 @@ describe('the lint catches a planted typo (one brief case per lint function)', (
     const say = { say: 'hoot', t: 'home.npc.hoot.star.1' };
     const scene = { id: 't.five', realm: 'home', title: 'Five', start: 'call', when: null, cast: { hoot: 'npc:hoot' }, replay: true, steps: [say, say, say, say, say] };
     const step = (p) => ({ id: 'a', text: 'qt.mq-act1.talk', obj: 'qt.mq-act1.talk.obj', done: 'introDone', hint: ['ht.mq-act1.talk.n', 'ht.mq-act1.talk.a'], ...p });
-    const quest = { id: 'mq-test', n: 50, kind: 'quest', title: 'qt.nope', start: 'flag:nope:x', steps: [step(), step({ id: 'b', on: 'TALK_END' })], reward: ['take:lantern'] };
+    const quest = { id: 'mq-test', n: 50, kind: 'quest', title: 'qt.nope', start: 'flag:nope:x', steps: [step(), step({ id: 'b', on: 'TALK_END', textIf: [['flag:nope:y', { text: 'qt.no', obj: 'ht.mq-act1.dusk.a' }], ['ending', { text: 'qt.mq-act1.dusk' }]] })], reward: ['take:lantern'] };
     const dummy = { id: 'test:dummy', realm: 'sandbox', name: 'Test Dummy', handover: { lines: ['home.handover.woods.1', 'home.handover.woods.2', 'home.handover.woods.3'], reward: { item: 'lantern' }, title: 'A Dummy Sits' } };
     const cases = [
       ['lintEnemyTables', () => lintEnemyTables([{ src: 'x:r', enemies: [['test_kiter', 2], ['slimy', 1], ['nut_turret', 1]] }], { ...ENEMY, nut_turret: { realm: 'x', archetype: 'turret' } }),
@@ -493,9 +520,13 @@ describe('the lint catches a planted typo (one brief case per lint function)', (
       ['lintTalkers', () => lintTalkers(npcs, [mem('a')]), ["b: talk is undefined, not 'home'", 'b: no port entry']],
       ['lintMemoryLines', () => lintMemoryLines(npcs.slice(0, 1), [mem('a', { priority: 40, prepend: false, when: null })], [1]), [
         't.a.mem1: a memory line is a prepend entry', 't.a.mem1: priority 40 outside the MEMORY band', 't.a.mem1: when lacks !flag:mem:a:1', 't.a.mem1: when lacks !flag:wennaAwake (Act I)']],
-      ['lintScenes', () => lintScenes([scene]), ['t.five: step 4: more than 4 say steps in a row by hoot']],
+      ['lintScenes', () => lintScenes([scene, { ...scene, id: 't.shoo', shoo: true, steps: [say] },
+        { ...scene, id: 't.enter', start: 'enter:nook', steps: [{ emit: 'toast', t: 'ui.nope', tIf: [['flag:nope:t', 'ui.nope2']] }] }, { ...scene, id: 't.chest', start: 'event:CHEST_OPEN', chest: 'home:c1', steps: [say] }]), ['t.five: step 4: more than 4 say steps in a row by hoot', 't.shoo: shoo is true, for a scene that begins with a fade out (the critters go in the dark)',
+        't.enter: enter: names another realm than its own', 't.enter: step 0: unknown text id ui.nope', 't.enter: step 0: unknown text id ui.nope2', 't.enter: step 0: tIf flag:nope:t: unknown flag nope:t',
+        't.chest: a chest\'s scene starts on CHEST_OPEN, is whole, and is in the chest\'s realm']],
       ['handoverScene', () => lintScenes([handoverScene(dummy)]), ['handover-dummy: when boss:test:dummy: unknown boss test:dummy']],
-      ['lintQuests', () => lintQuests([quest]), ['mq-test: unknown kind quest', 'mq-test: unknown title id qt.nope', 'mq-test: start flag:nope:x: unknown flag nope:x', 'mq-test: effect take:lantern: take: is for consumable and delivery items only']],
+      ['lintQuests', () => lintQuests([quest]), ['mq-test: unknown kind quest', 'mq-test: unknown title id qt.nope', 'mq-test: start flag:nope:x: unknown flag nope:x', 'mq-test: effect take:lantern: take: is for consumable and delivery items only',
+        'mq-test: step b: textIf flag:nope:y: unknown flag nope:y', 'mq-test: step b: textIf: unknown text id qt.no', 'mq-test: step b: textIf has no obj, and the step\'s own would say something else', 'mq-test: step b: textIf obj is 77 characters, over 32']],
     ];
     for (const [name, run, want] of cases) expect([name, run()]).toEqual([name, want]);
   });
@@ -668,6 +699,8 @@ function lintText(tables) {
       if (text.includes('…')) bad(id, '7d "…" (write three dots)');
       if (text.includes('~') && !id.includes('.miso.')) bad(id, '7e "~" is Miso\'s');
       if (text.includes('!!') && !id.includes('.kinako.')) bad(id, '7e "!!" is Kinako\'s');
+      // S-068a: a promise that ends "...eventually.", and mackerels for hours, are Nell's (her notes at the jetty too)
+      if (/\.{3} ?eventually\b|\bmackerels?\b/i.test(text) && !/\.nell\.|^home\.jetty\.post\./.test(id)) bad(id, '7e "...eventually." and mackerels are Nell\'s');
       if (/\.pip\./.test(id)) bad(id, '7e Pip never speaks');
     }
   }
@@ -683,7 +716,7 @@ const textTables = async () => Promise.all(readdirSync(TEXT_DIR).filter((f) => f
 describe('the content lint on the text tables (rules 7a-7e)', () => {
   test('7a-7e: every table in js/text/en passes', async () => {
     const tables = await textTables();
-    expect(tables.map((t) => t.file)).toEqual(['best', 'home', 'items', 'lore', 'quests', 'ui'].map((s) => `js/text/en/${s}.js`));
+    expect(tables.map((t) => t.file)).toEqual(['best', 'home', 'items', 'lore', 'quests', 'ui', 'under_roots'].map((s) => `js/text/en/${s}.js`));
     expect(lintText(tables)).toEqual([]);
   });
   test('the core tables are loaded with js/text/index.js, and no source in js/text reads as a stray import to the Pages build', async () => {
@@ -714,6 +747,7 @@ describe('the text lint catches a bad table (tests/fixtures/text/bad.js)', () =>
       `${file}: home.7d.ellipsis: 7d "…" (write three dots)`,
       `${file}: home.7e.tilde: 7e "~" is Miso's`,
       `${file}: home.7e.bang: 7e "!!" is Kinako's`,
+      `${file}: home.7e.reef: 7e "...eventually." and mackerels are Nell's`,
       `${file}: home.npc.pip.hello: 7e Pip never speaks`,
     ]);
     const a = { file: 'a.js', table: { 'ui.x.one': 'One.' }, src: "// text ids: ui.*\nexport default { 'ui.x.one': 'One.' };" };

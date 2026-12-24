@@ -34,7 +34,7 @@
 html, body {
   margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
   background: #9fd8f0; color: var(--ink); font-family: var(--font);
-  user-select: none; -webkit-user-select: none; touch-action: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
   -webkit-tap-highlight-color: transparent;
 }
 canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; transition: filter 0.6s; }
@@ -169,6 +169,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 .dist { display: none; }
 .cmk.obj .dist { display: block; left: calc(var(--r) + 3px); top: calc(var(--r) * -0.62); padding: 0 calc(5px * var(--u)); height: calc(var(--r) * 1.24); line-height: calc(var(--r) * 1.24 - 2px);
   border-radius: 9px; background: var(--gold); border: 1.5px solid var(--brown); color: var(--brown-d); font-size: calc(var(--r) * 0.85); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cmk.obj .dist:empty { display: none; }   /* (the way to another realm, S-067; or a kilometre and more) */
 .cmk.obj.offr .dist, .cmk.obj.flip .dist { left: auto; right: calc(var(--r) + 3px); }
 .cmk.offl:not(.obj), .cmk.offr:not(.obj) { filter: saturate(0.45) brightness(1.06); }   /* pinned outside the window */
 .cmk.offl::after, .cmk.offr::after { content: ''; position: absolute; top: calc(var(--r) * -0.4); border: calc(var(--r) * 0.4) solid transparent; }
@@ -427,6 +428,10 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
 #fade { position: absolute; inset: 0; background: #2a1a12; opacity: 0; }
 /* the full-screen tints: skipped by paint while clear, their own layer only while lit (ui.js setVignette / setFlash / setFade) */
+/* S-065: soft gold round the screen while Wenna speaks (js/wenna-mod.js): the painting once it is in (js/ui.js loadWennaArt), else this
+   gradient */
+#wenna-glow { position: absolute; inset: 0; background: var(--wglow, radial-gradient(ellipse at center, transparent 55%, rgba(255, 233, 168, 0.35))) center / 100% 100% no-repeat; opacity: 0; visibility: hidden; transition: opacity 0.6s, visibility 0s 0.6s; }
+#wenna-glow.lit { opacity: 1; visibility: visible; transition: opacity 0.6s; }
 #vignette:not(.lit), #flash:not(.lit), #fade:not(.lit) { visibility: hidden; }
 #vignette.lit, #flash.lit, #fade.lit { will-change: opacity; }
 #dizzy { position: absolute; left: 50%; top: 32%; transform: translate(-50%, -50%) scale(0.5); opacity: 0; text-align: center; transition: opacity 0.3s, transform 0.5s cubic-bezier(.3,1.6,.6,1); }
@@ -479,6 +484,23 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #dialogue.show.idle .arrow { animation-play-state: running; }
 @keyframes arrowb { 0%,100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
 #dialogue.noportrait .portrait, #dialogue.fpnpc .portrait { display: none; }
+
+/* Wenna's frame (S-065; story.md#art): cream and soft gold, a gold leaf for the portrait, a slow glint along the border (off with
+   motion comfort) and, once its painting is in, a curl of golden leaves on the corner. #dialogue wears it (ui.say, frame 'wenna'),
+   Ask the Tree's leaf card and the Lore tab's "Wenna said" */
+.frame-wenna { background: rgba(255, 248, 230, 0.92); color: #4a3a22; border: 3px solid #e8c66a; box-shadow: inset 0 0 18px rgba(255, 233, 168, 0.45); }
+#dialogue.frame-wenna { background: rgba(255, 248, 230, 0.92); color: #4a3a22; border: 3px solid #e8c66a; box-shadow: inset 0 0 18px rgba(255, 233, 168, 0.45), var(--shadow); }
+#dialogue.frame-wenna .name { background: #fff1c9; color: #8a6230; border-color: #e8c66a; }
+#dialogue.frame-wenna .arrow { border-top-color: #b8894a; }
+#dialogue.frame-wenna .portrait { border-color: #e8c66a; background: radial-gradient(circle at 50% 45%, #fffdf2, #ffe9a8); }
+.wleaf { width: 74%; height: 74%; }
+#dialogue.frame-wenna::before, .jask.frame-wenna::before { content: ''; position: absolute; inset: -3px; border-radius: inherit; padding: 3px; pointer-events: none; opacity: 0;
+  background: linear-gradient(115deg, transparent 22%, #fffdf0 36%, transparent 50%, #fffdf0 78%, transparent 90%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+#dialogue.show.frame-wenna::before, .jask.frame-wenna::before { animation: wglint 4s ease-in-out infinite; }
+#ui.calm .frame-wenna::before { animation: none; }
+@keyframes wglint { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+#dialogue.frame-wenna::after, .jask.frame-wenna::after { content: ''; position: absolute; top: calc(-16px * var(--u)); right: calc(-12px * var(--u)); width: calc(92px * var(--u)); height: calc(92px * var(--u)); transform: scaleX(-1); pointer-events: none; background: var(--wcorner, none) center / contain no-repeat; }
 
 /* ---- cards over a dimmed world (pause, settings, controls, map, ending, shop) */
 .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(42, 26, 18, 0.45); pointer-events: auto; opacity: 0; transition: opacity 0.25s; }
@@ -604,6 +626,13 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 .mtab { font: 600 14px var(--font); color: var(--brown); background: #f3e6c4; border: 2px solid #d9b98a; border-radius: 12px; padding: 2px 12px; cursor: pointer; }
 .mtab.on { background: #8aa83c; border-color: #6f8a2e; color: #fff; cursor: default; }
 
+/* the sea chart at a jetty (S-068b, js/ui.js openChart): 16 : 10, and its line */
+#sailview .card.paper { padding: 12px 16px 12px; background-color: #f6e7c4; background-size: 256px; }
+#sailview .mhead h2 { padding: 0 46px; }
+.cframe { width: max-content; margin: 0 auto; border: 4px solid #c79a64; border-radius: 16px; overflow: hidden; line-height: 0; }
+#sailview canvas.cchart { width: min(84vw, 104vh, 960px); height: auto; aspect-ratio: 1.6; cursor: pointer; display: block; pointer-events: auto; touch-action: none; }
+.ccap { min-height: 1.5em; margin-top: 8px; font-weight: 600; color: var(--brown); text-align: center; }
+
 /* Hoot's Field Notes (S-037a, js/hud/journal.js): a two-page spread, 1120 × 680 px at 1080p (--u carries the HUD size),
    the list page and the detail page over a 2 px gutter, tabs as paper tags along the top (the selected one raised 4 px,
    leaf green), Hoot's margin note at the foot of the detail page. Its paper cover and tab icons arrive in S-037b: this is
@@ -642,6 +671,8 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #journal .jrow.sel { background: #f3ead0; }
 #journal .jrow.foc { border-color: #8aa83c; }
 #journal .jrow.done .jtt { opacity: 0.6; }
+#journal .jrow.tbc :is(.jtt, .jpor) { opacity: 0.6; }   /* chapter 8 while every land is behind fog (S-068b) */
+#journal .jrow.tbc .jpor.nop b { display: none; }
 #journal .jpor { position: relative; width: 40px; height: 40px; border-radius: 50%; background: #fffaf0; border: 2px solid #d9b98a; display: grid; place-items: center; overflow: hidden; }
 #journal .jpor img { width: 100%; height: 100%; object-fit: contain; }
 #journal .jpor b { display: none; font-size: 18px; color: var(--ji); }
@@ -725,6 +756,11 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #journal .jasph { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
 #journal .jasn { font-size: 16px; }
 #journal .jpre { margin: 0 0 6px; font-style: italic; color: #6b5a48; }
+#journal .jask.frame-wenna { position: relative; background: #fff8e6; border: 3px solid #e8c66a; color: #4a3a22; }
+#journal .jask.frame-wenna .jasn { color: #8a6230; }
+#journal .jask.frame-wenna::after { top: -14px; right: -3px; width: 66px; height: 66px; }   /* (the page scrolls: nothing past its side) */
+#journal .frame-wenna.jwenna { background: #fff8e6; padding: 14px 18px; border-radius: 16px; font-size: 18px; line-height: 1.45; }
+#journal .jwenna p { margin: 0; }
 #journal .jnudge, #journal .janswer { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 6px; font-size: 16px; line-height: 1.4; }
 #journal .janswer { font-weight: 600; }
 #journal .jaico { width: 22px; height: 22px; flex: none; }
@@ -761,7 +797,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #ending .card { padding: 26px 44px; position: relative; }
 #ending .et { font-size: 38px; font-weight: 700; color: #e0608a; }
 #ending .es { font-size: 22px; margin-top: 6px; }
-#ending .ex { font-size: 15px; color: var(--muted); margin-top: 12px; }
+#ending .ex { font-size: 15px; color: var(--muted); margin-top: 12px; white-space: pre-line; line-height: 1.6; }
 
 /* shop: full-screen backdrop (35 % dim, no click reaches the world) */
 #shopwrap { background: rgba(42, 26, 18, 0.35); }
@@ -952,6 +988,8 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #ui.lay-land #mapview .mtrack { grid-column: 2; justify-content: flex-start; margin-top: 2px; }
 #ui.lay-land .track { gap: 3px 4px; font-size: 12px; } #ui.lay-land .tchip { min-height: 22px; padding: 0 6px 0 2px; } #ui.lay-land .tico { width: 16px; height: 16px; }
 #ui.lay-land #mapview .mhint { grid-column: 2; }
+#ui.lay-land #sailview canvas.cchart { width: min(calc((100dvh - 150px) * 1.6), 84vw); }
+#ui.lay-land #sailview .ccap { margin-top: 2px; }
 #ui.lay-land #shop { width: min(760px, calc(100vw - 24px)); display: grid; grid-template-columns: 220px 1fr; gap: 6px 14px; padding: 12px 16px; }
 #ui.lay-land #shop .shead { grid-column: 1; flex-direction: column; align-items: flex-start; }
 #ui.lay-land #shop h2 { font-size: 22px; } #ui.lay-land #shop h2 img { width: 40px; height: 40px; }
@@ -1020,6 +1058,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #ui.lay-port .srow { grid-template-columns: 1fr; gap: 4px; }
 #ui.lay-port .sctl, #ui.lay-port .seg { justify-content: flex-start; }
 #ui.lay-port .controls-grid { grid-template-columns: 1fr; }
+#ui.lay-port #sailview canvas.cchart { width: calc(100vw - 76px); }
 #ui.lay-port #mapview canvas { width: calc(100vw - 52px); height: calc(100vw - 52px); }
 #ui.lay-port .shop-item .ds { font-size: 12px; }
 /* seven rows and more (S-061b) keep Miso's words, the keys and the way out in sight in a 720 px high window */
@@ -1077,7 +1116,11 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 /* the scene skip ring (S-034, js/cutscenes.js skipRing): fills while {interact} is held on a skippable scene */
 #skip-ring { position: fixed; right: calc(18px + env(safe-area-inset-right, 0px)); top: calc(18px + env(safe-area-inset-top, 0px)); z-index: 60; display: none; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; background: rgba(42, 26, 18, 0.55); color: #fff8ea; font: 600 14px/1 system-ui, sans-serif; pointer-events: none; }
 #skip-ring.show { display: flex; }
+#ui.lay-port.skipping #toolslot { opacity: 0; transition: none; }   /* portrait: both are in the top right corner, so the slot is gone at once */
 #skip-ring i { width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(#fff8ea calc(var(--k, 0) * 360deg), rgba(255, 248, 234, 0.25) 0); -webkit-mask: radial-gradient(circle, transparent 6px, #000 7px); mask: radial-gradient(circle, transparent 6px, #000 7px); }
+
+/* A staged scene (S-066, js/cutscenes.js startScene): the picture without the play HUD; the feed's lines stay */
+#ui.in-scene :is(#hearts, #counters, #tc, #minimap, #coach, #keyhints, #toolslot) { opacity: 0; transition: opacity 0.3s; }
 
 /* Bellwind circuit. Keep the adventure HUD laid out under the travel
    stamp, so a resize or a setting change while riding still measures it. */

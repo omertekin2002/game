@@ -30,6 +30,7 @@ export default {
   'ui.journal.equipped': 'Equipped',
   // the Lore tab (S-038a, js/hud/journal-lore.js)
   'ui.lore.myth': 'The Myth',
+  'ui.lore.wenna': 'Wenna said',   // S-065
   'ui.lore.keepsakes': 'Keepsakes',
   'ui.lore.scenes': 'Scenes',
   'ui.lore.unfound': 'Keepsake {n} · ???',
@@ -46,6 +47,8 @@ export default {
   'ui.ask.shellby.pre': 'Hmm, let me think, dear...',
   'ui.ask.nothing.home': 'There\'s still plenty asleep on Starseed Isle, dear.',
   'ui.ask.done.home': 'The isle is all yours, dear. Go and enjoy it.',
+  'ui.ask.nothing.home.wenna': 'There\'s still plenty asleep on Starseed Isle.',   // S-065: "dear" with "little sprout" is Shellby's
+  'ui.ask.done.home.wenna': 'The isle is all yours. Go and enjoy it.',
   // the Bestiary tab (S-046, js/hud/journal-best.js)
   'ui.best.creatures': 'Creatures',
   'ui.best.guardians': 'Guardians',
@@ -54,6 +57,7 @@ export default {
   'ui.best.poofed': 'Poofed × {n}',
   'ui.best.calmed': 'Calmed × {n}',
   'ui.best.unknown': '???',
+  'ui.chapter': 'Chapter {n}',   // the banner of a chapter's beginning, over its title (S-067, js/quests-mod.js)
   'ui.quest.new': 'New in the Field Notes: {title}',   // an activity opened (S-158a, js/quests-mod.js)
   // Sledding with Frostbun (S-158a, js/sled/)
   'ui.sled.run': 'Sled run',
@@ -78,8 +82,23 @@ export default {
   'ui.sled.keys.boost': '{dash} Boost',
   'ui.sled.keys.off': '{interact} Hop off',
   'ui.sled.keys.touch': 'Steer with the stick',
+  'ui.scene.skip': 'Skip',   // the ring that fills while a scene is being skipped (js/cutscenes.js skipRing)
+  'ui.scene.skip.touch': 'Hold to skip',
   'ui.pause.journal': 'Field Notes',
   'ui.map.tab.map': 'Map',
+  // the sea chart (js/chart.js, js/hud/chart-card.js; the same lines as S-080's) and its card at a jetty (S-068b, js/ui.js openChart)
+  'ui.chart.title.sketch': 'The Wide Blue',
+  'ui.chart.title.chart': 'The Lamplighter\'s Chart',
+  'ui.chart.title.clover': 'Clover\'s Chart',
+  'ui.chart.caption.sketch': 'Nell knows the way to Duskwick.',
+  'ui.chart.here': '{name} · Pip is here',
+  'ui.chart.fog': 'Nell won\'t risk the fog yet.',
+  'ui.chart.fog.reef': 'Past the reef? Not without a good light, Pip.',
+  'ui.sail.hint.kbm': 'Click a land, or the arrows and Enter · {pause} close',
+  'ui.sail.hint.pad': '{move} choose · {ok} pick · {back} close',
+  'ui.sail.hint.touch': 'Tap a land · tap outside to close',
+  // the story goes on past the fog (js/chart.js tbc): the objective line and chapter 8's row in the journal, until S-091
+  'ui.tbc': 'To be continued ✿',
   'ui.nook.plaque.read': 'Plaque',   // S-056b: a keepsake shelf's
   'ui.nook.plaque.count': '{name} · {n} of 4',
   // the map card in a dungeon (S-052b, dungeons.md R8; js/ui.js openMap): its legend
@@ -91,12 +110,17 @@ export default {
   'ui.map.dungeon.treasure': 'Treasure',
   'ui.realm.home': 'Starseed Isle',
   'ui.realm.under_roots': 'Under the Roots',
+  'ui.realm.nook': 'Pip\'s Nook',
 
-  // Hoot's margin notes: hoot.margin.<tab>.<act> (js/cond.js act)
+  // Hoot's margin notes: hoot.margin.<tab>.<act> (js/cond.js act; in an act without one the note of the act before it stays, js/hints.js marginNote)
   'hoot.margin.quests.1': 'Every quest ends somewhere. I have checked most of them.',
   'hoot.margin.items.1': 'A satchel holds everything. Probably. I have not checked the bottom.',
   'hoot.margin.bestiary.1': 'Nobody here is scary. I checked under the beds.',
   'hoot.margin.lore.1': 'History is just yesterday with better handwriting.',
+  'hoot.margin.quests.2': 'That was the last chapter, I am nearly sure. The rest is for pressing flowers.',
+  'hoot.margin.items.2': 'Light is very heavy. That is why lanterns have handles.',
+  'hoot.margin.bestiary.2': 'Nothing lives across the sea. I had a good look from my branch.',
+  'hoot.margin.lore.2': 'The sea is there to keep the edges tidy. I read that somewhere. Possibly here.',
 
   // gate objects (S-048, js/gates.js; systems.md#gates): the name in a prompt and the line Pip hears without the need
   // the dungeon rules (S-050, dungeons.md#rules R3, R4; js/combat.js wakeSpot, js/dungeon-mod.js)

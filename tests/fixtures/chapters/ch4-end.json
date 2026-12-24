@@ -1,0 +1,72 @@
+{
+  "v": 8,
+  "seed": 7151,
+  "hp": 6,
+  "maxHp": 6,
+  "coins": 0,
+  "potions": 0,
+  "swordLevel": 1,
+  "seeds": {
+    "woods": 2,
+    "peaks": 2,
+    "shores": 1
+  },
+  "chests": {},
+  "bosses": {
+    "woods": true,
+    "peaks": true,
+    "shores": true
+  },
+  "shopHeart": false,
+  "ending": false,
+  "tod": 0.450937500000008,
+  "visited": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+  },
+  "introDone": true,
+  "controlsSeen": false,
+  "playTime": 28.283333333333008,
+  "px": -4.305254555796968,
+  "pz": 6.873982027059567,
+  "facing": 2.221485379036517,
+  "errands": {},
+  "shells": {},
+  "plushies": {},
+  "rematches": {},
+  "secrets": {},
+  "flags": {
+    "calm:woods": 1,
+    "handover:woods": true,
+    "scene:handover-woods": true,
+    "inst:1": true,
+    "seen:home.shellby.inst1": true,
+    "calm:peaks": 2,
+    "handover:peaks": true,
+    "scene:handover-peaks": true,
+    "inst:2": true,
+    "seen:home.shellby.inst2": true,
+    "calm:shores": 3,
+    "handover:shores": true,
+    "scene:handover-shores": true,
+    "inst:3": true,
+    "seen:home.shellby.inst3": true
+  },
+  "realm": {
+    "id": "home",
+    "spawn": null
+  },
+  "items": {},
+  "quests": {},
+  "abilities": {},
+  "travel": {},
+  "bestiary": {
+    "woods": 1,
+    "peaks": 1,
+    "shores": 1
+  },
+  "dungeons": {},
+  "pitch": -0.0602
+}

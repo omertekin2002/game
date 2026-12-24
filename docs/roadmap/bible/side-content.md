@@ -391,7 +391,7 @@ Puddle's Grotto interior ([atlas-home.md#puddles-grotto](./atlas-home.md#puddles
 **Unlock** `flag:lanternGot` · **Reward** 30 gems · **Time** 20 min
 
 Puddle is Ribbit's nephew. Under the well is a little grotto he has lived in alone since it went dark; his lily pad
-drifted off into the dark side-pool and he won't go after it.
+drifted off into the dark side-pool and he won't go after it. (His voice is cast.md's: R27, reconciled S-070.)
 
 1. `peek` · "Peek into the well with the Lantern" · `[E] Peek · Well` now plays "Puddle waves. Then he points down,
    very seriously."; a ladder appears; `[E] Enter · Well`.
@@ -401,9 +401,9 @@ drifted off into the dark side-pool and he won't go after it.
    main room is a safe zone).
 4. `return` · "Give Puddle his lily pad" · `[E] Give · Lily pad`.
 
-Key lines (Puddle speaks in small whispers ending "...ribbit."):
-- `puddle.1` "Oh! Hello. You waved back, once. ...Nobody waves back. ...ribbit."
-- `puddle.2` "It's very dark down here. Uncle Ribbit says frogs don't mind the dark. Uncle Ribbit sleeps with a lamp. ...ribbit."
+Key lines (every line of Puddle's begins "(tiny voice)"; he croaks once, in `puddle.3`):
+- `puddle.1` "Oh! Hello. You waved back, once. ...Nobody waves back."
+- `puddle.2` "It's very dark down here. Uncle Ribbit says frogs don't mind the dark. Uncle Ribbit sleeps with a lamp."
 - `puddle.3` (done) "My lily pad! It's the best one. It's got a notch where I sit. ...Thank you, Pip. ...RIBBIT. Oh. That was loud."
 - `ribbit.1` (after) "My nephew croaked! A real croak! He gets it from me. Croak. ...Don't tell him it took me forty years."
 
