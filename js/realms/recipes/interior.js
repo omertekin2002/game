@@ -144,7 +144,7 @@ export class InteriorWorld extends DungeonWorld {
   /** a floor of boards: Pip's steps and the dust under them */
   surfaceAt() { return 'wood'; }
   dustColor() { return 0xd8b088; }
-  /** is (x, z) clear of the solid furniture by Pip's body: a spot to put him down on (js/realms/place.js standable), never
+  /** is (x, z) clear of the solid furniture by Pip's body: a spot to put him down on (js/realms/dress.js standable), never
    *  a gate on his steps: that would stop him short of a piece's corners, with no edge to slide along */
   clearAt(x, z) { return !this.solids.some((q) => shapeDist(q, x, z) < CLEAR); }
 }

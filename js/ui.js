@@ -23,6 +23,11 @@ import { Compass, Minimap, MapCard, STAIRS, navMarkers, objective, placeWaypoint
 import { MAP_DOOR, MAP_ROOM } from './dungeon-puzzle.js';
 import { MenuList, SettingsCard, ControlsCard, Nav } from './hud/menus.js';
 import { trackerHtml } from './hud/tracker.js';
+import { ChartCard } from './hud/chart-card.js';
+import { chartHere, chartKnown, setLandProgress } from './chart.js';
+import { completion } from './completion.js';
+import { benchLabel, foundBenches, travelBlock } from './travel.js';
+import { REALMS } from './realms/index.js';
 import { Journal } from './hud/journal.js';
 import './hud/journal-items.js';   // registers the journal's Items tab (S-037b)
 import './hud/journal-best.js';    // registers the journal's Bestiary tab (S-046)
@@ -86,7 +91,7 @@ export class UI {
     this.floaters = [];
     this.dlg = null;
     this.shop = null;
-    this.menu = null; // 'pause' | 'settings' | 'controls' | 'map' | 'log' | 'journal' | 'ending' | null
+    this.menu = null; // 'pause' | 'settings' | 'controls' | 'map' | 'log' | 'journal' | 'bench' | 'ending' | null
     this.shown = { hp: -1, maxHp: -1, coins: -1, potions: -1, seeds: -1, tool: -1 };
     this.vw = window.innerWidth; this.vh = window.innerHeight;
     this.frameMs = []; this.markers = [];
@@ -151,9 +156,13 @@ export class UI {
     this.logEl = this.overlay('chatlog', `<div class="card panel wide"><div class="chead">${iconHtml('icon_talk', '', 'hico')}<h2>Chat log</h2></div>
       <div class="lbody"></div><div class="cfoot"><span class="small fkeys"></span><button class="btn sm sel" data-close>Back</button></div></div>`);
     this.chatLog = [];
-    // the map card's header: the title and a two-tab strip "Map · Field Notes" (S-037a: {tabNext} or a click opens the journal)
-    this.mapEl = this.overlay('mapview', `<div class="card panel paper"><div class="mhead"><h2>Starseed Isle</h2><div class="mtabs"><button class="mtab on" data-mt="map">${esc(text('ui.map.tab.map'))}</button><button class="mtab" data-mt="journal">${esc(text('ui.pause.journal'))}</button></div><button class="btn sm x" data-close aria-label="Close">✕</button></div>
-      <div class="mframe"><canvas></canvas></div><div class="legend"></div><div class="track mtrack" aria-label="Completion"></div><div class="small mhint"></div></div>`);
+    // the map card: the title, a strip of tabs (S-037a "Map · Field Notes"; S-080 "World · This land · Field Notes" once there is a
+    // chart, openMap), and under it This land's map or the World's chart. {tabPrev} / {tabNext}, Q / E, a click or a tap switch;
+    // Field Notes leaves for the journal
+    this.mapEl = this.overlay('mapview', `<div class="card panel paper"><div class="mhead"><h2>Starseed Isle</h2><div class="mtabs"></div><button class="btn sm x" data-close aria-label="Close">✕</button></div>
+      <div class="mframe"><canvas></canvas><div class="mbar hidden"><b></b><button class="btn sm" data-travel></button><small></small></div></div>
+      <div class="cframe"><canvas class="cchart"></canvas></div><div class="ccap"></div>
+      <div class="legend"></div><div class="track mtrack" aria-label="Completion"></div><div class="small mhint"></div></div>`);
     // Hoot's Field Notes (S-037a): two pages, the list and the detail with Hoot's margin note (js/hud/journal.js)
     this.journalEl = this.overlay('journal', `<div class="card panel journal"><div class="jhead"><h2></h2><div class="jtabs" role="tablist"></div></div>
       <div class="jbody"><div class="jlist"></div><div class="jdetail"><div class="jdbody"></div><div class="jmargin"></div></div></div>
@@ -191,7 +200,13 @@ export class UI {
     this.mapCard = new MapCard($('.card', this.mapEl));
     this.mapCard.onChange = (wp) => { uiSfx(wp ? 'waypoint' : 'uiBack'); this.markersDirty = true; };
     this.journal = new Journal($('.card', this.journalEl), this);
-    $('[data-mt="journal"]', this.mapEl).addEventListener('click', () => this.openJournal('quests', 'map'));
+    // S-080: the found benches on it, and the chart on its World tab
+    this.mapCard.onSelect = () => this.mapBar();
+    $('[data-travel]', this.mapEl).addEventListener('click', () => this.travelTo(this.mapCard.sel));
+    this.mapCard.onTravel = (b) => this.travelTo(b);
+    this.chart = new ChartCard($('.cchart', this.mapEl), () => this.chartPick());
+    setLandProgress((S, id) => (id === 'home' && G.game.homeFinds ? completion(G.game.homeFinds, S).pct / 100 : null));
+    $('.mtabs', this.mapEl).addEventListener('click', (e) => { const b = e.target.closest('[data-mt]'); if (b) this.setMapTab(b.dataset.mt); });
     this.pauseList = new MenuList([...this.pauseEl.querySelectorAll('.menu button')], (i) => this.onPauseChoice(i));
     this.menuNav = new Nav();
     $('[data-close]', this.mapEl).addEventListener('click', () => this.closeMenu());
@@ -262,6 +277,7 @@ export class UI {
     this.markersDirty = true;
     this.promptSized = false;                   // the pill's size is measured again at the new scale (placePrompt)
     if (this.settingsCard && this.settingsCard.open) this.settingsCard.cue();
+    if (this.menu === 'map' && this.mapTab === 'land') { this.mapCard.fit(); this.placeBar(); }   // (a phone turned with the map open)
     if (G.input && G.input.layoutTouch) G.input.layoutTouch();
   }
   /** the top row on a desktop layout: hearts (one row of up to 10) at the left, the compass centred, the minimap at the
@@ -674,28 +690,89 @@ export class UI {
     this.markersVer = (this.markersVer || 0) + 1; this.minimap.draw(pl, viewYaw, facing, halfFov, this.miniMode !== 'north', navMarkers(this.W, S, this.markers, this.obj), this.obj, this.markersVer); }
   /** the parchment map card: north-up, markers, opened chests, Pip + view cone; click / tap or cursor + confirm places
    *  a waypoint (shown on the compass), on the waypoint removes it */
-  openMap(pl, facing, S) {
+  openMap(pl, facing, S, tab = 'land') {
     if (!this.mapImg) this.ensureMap();
     this.menu = 'map';
+    this.mapTab = tab === 'world' && chartKnown(S) ? tab : 'land';
+    const known = chartKnown(S), tabs = [...(known ? [['world', 'ui.map.tab.world']] : []), ['land', known && !this.W.dungeon ? 'ui.map.tab.land' : 'ui.map.tab.map'], ['journal', 'ui.pause.journal']];
+    $('.mtabs', this.mapEl).innerHTML = tabs.map(([k, id]) => `<button class="mtab" data-mt="${k}">${esc(text(id))}</button>`).join('');
+    this.showTab();
     this.journal.loadCover();                 // (its Field Notes tab: the cover starts loading)
     this.showOverlay(this.mapEl, true);
     const g = G.game, v = G.view, garden = this.W.realm === 'cloudbell', dng = this.W.dungeon || null;
     // S-052b: a dungeon's card is titled with its name (dungeons.md R8), its legend the rooms' colours; a house's
     // (S-054: one to three rooms, never a boss) has none
-    $('.mhead h2', this.mapEl).textContent = dng ? dng.name || (this.W.R && this.W.R.name) || this.W.realm : garden ? this.W.R.name : 'Starseed Isle';
+    const home = !this.W.realm || this.W.realm === 'home';
+    this.landTitle = dng ? dng.name || (this.W.R && this.W.R.name) || this.W.realm : home ? 'Starseed Isle' : this.W.R.name;
     this.obj = objective(this.W, S, pl, g && g.npcs);
     navMarkers(this.W, S, this.markers, this.obj);
-    this.mapCard.open({ mapImg: dng ? null : this.mapImg, labels: garden || dng ? [] : this.regionLabels, W: this.W, S, pl: { x: pl.x, z: pl.z }, facing: g ? g.player.facing : facing, viewYaw: facing, halfFov: v ? (v.fovH * Math.PI) / 360 : 0.8, list: this.markers.slice(), obj: this.obj });
-    const L = [['icon_tree', '✿', 'Great Tree'], ['icon_woods', '!', 'Guardian'], ['icon_shop', '$', 'Miso\'s shop'], ['icon_chest', '▣', 'Chest found'], ['icon_waypoint', '★', 'Your marker']];
+    this.mapCard.open({ mapImg: dng ? null : this.mapImg, labels: garden || dng ? [] : this.regionLabels, W: this.W, S, pl: { x: pl.x, z: pl.z }, facing: g ? g.player.facing : facing, viewYaw: facing, halfFov: v ? (v.fovH * Math.PI) / 360 : 0.8, list: this.markers.slice(), obj: this.obj,
+      benches: foundBenches(S, this.W.realm || 'home', this.W).map((b) => ({ id: b.id, x: b.x, z: b.z, name: benchLabel(this.W, b) })) });
+    const L = [['icon_tree', '✿', 'Great Tree'], ['icon_woods', '!', 'Guardian'], ['icon_shop', '$', 'Miso\'s shop'], ['icon_chest', '▣', 'Chest found'], ['icon_waypoint', '★', 'Your marker']].slice(home ? 0 : 3);   // (the first three are home's)
+    if (this.mapCard.ctx.benches.length) L.push(['icons_hud:marker_bench', '@', text('ui.map.bench')]);
     const has = (g) => Object.values(dng.ents).some((e) => e.glyph === g);
     const swatch = (col, n, cls = '') => `<span><i class="lsw ${cls}" style="background:${col}"></i>${esc(text('ui.map.dungeon.' + n))}</span>`;
     $('.legend', this.mapEl).innerHTML = dng ? this.W.R && this.W.R.kind === 'interior' ? '' : [swatch(MAP_ROOM, 'room'), swatch(MAP_DOOR.L, 'locked'), has('g') ? swatch(MAP_DOOR.g, 'bud', 'bud') : '', swatch(MAP_DOOR.B, 'boss'), has('^') ? swatch(STAIRS[0], 'stairs', 'stairs') : '', `<span><i class="lsw star">★</i>${esc(text('ui.map.dungeon.treasure'))}</span>`].join('')
       : garden ? esc(this.obj.text) : L.map(([k, f, n]) => `<span>${iconHtml(k, f, 'lico')}${esc(n)}</span>`).join('');
-    $('.mtrack', this.mapEl).innerHTML = garden || dng ? '' : trackerHtml(this.W, S);
-    const dev = deviceKind();
-    $('.mhint', this.mapEl).innerHTML = fmtKeys(dev === 'touch' ? 'Tap the map to drop a marker · tap it again to remove it' : dev === 'pad' ? '{move} move · {ok} drop a marker · {tabNext} Field Notes · {back} close' : 'Click to drop a marker (click it again to remove) · {map} close', { html: true });
+    $('.mtrack', this.mapEl).innerHTML = garden || dng ? '' : trackerHtml((g && g.homeFinds) || this.W, S);   // (the island's nine rows, on another land's map too)
+    this.setMapTab(this.mapTab, true);
     uiSfx('uiOpen');
   }
+  showTab() {
+    const world = this.mapTab === 'world';
+    $('.card', this.mapEl).classList.toggle('world', world);
+    this.mapEl.querySelectorAll('.mtab').forEach((b) => b.classList.toggle('on', b.dataset.mt === this.mapTab));
+  }
+  /** S-080: the map card's tab: 'land' (this land's map), 'world' (the sea chart) or 'journal' (leaves for the Field Notes) */
+  setMapTab(tab, quiet) {
+    if (tab === 'journal') { this.openJournal('quests', 'map'); return; }
+    if (!quiet && tab === this.mapTab) return;
+    const S = G.game.S, dev = deviceKind(), world = tab === 'world', known = chartKnown(S);
+    this.mapTab = tab;
+    this.showTab();
+    if (world) {
+      this.chart.open({ S, realms: REALMS, here: chartHere(this.W.realm || 'home', REALMS) });
+      const c = this.chart.view.caption;
+      this.chartLine(c ? text(c) : null);
+    } else { this.chart.close(); this.mapCard.fit(); this.placeBar(); }
+    $('.mhead h2', this.mapEl).textContent = world ? text(this.chart.view.title) : this.landTitle;
+    $('.mhint', this.mapEl).innerHTML = fmtKeys(text(`ui.map.hint.${tab}.${dev}`) + (!world && known && dev !== 'touch' ? ' · ' + text('ui.map.hint.chart.' + dev) : ''), { html: true });
+    if (!quiet) uiSfx('uiTab');
+  }
+  /** where that bar goes, settled as the map shows: over its foot, else over its head, else off it (over the legend), so that it lies
+   *  on no bench found here, the chosen one or another: a player who changes his mind taps the next one (S-082a) */
+  placeBar() {
+    const c = this.mapCard, L = c.ctx.benches, bar = $('.mbar', this.mapEl), y = L.map((b) => c.cw / 2 + b.z * c.sc), R = 16;   // (R: a bench's touch, as MapCard.benchAt)
+    bar.classList.remove('hidden', 'top', 'under');
+    const h = Math.max(0, ...L.map((b) => { this.mapBar(b); return bar.offsetHeight; })) + 8;   // (its tallest, 8 px in from the edge)
+    const top = y.some((q) => q + R > c.cw - h), under = top && y.some((q) => q - R < h);
+    bar.classList.toggle('top', top && !under);
+    bar.classList.toggle('under', under);
+    bar.parentNode.classList.toggle('open', under);
+    this.mapBar();
+  }
+  /** the bar on This land's map while a found bench is chosen: its name, Travel, or why not now */
+  mapBar(b = this.mapCard.sel) {
+    const bar = $('.mbar', this.mapEl), why = b && travelBlock(G.game);
+    bar.classList.toggle('hidden', !b);
+    if (!b) return;
+    $('b', bar).textContent = b.name;
+    $('button', bar).innerHTML = fmtKeys(text(deviceKind() === 'pad' ? 'ui.travel.go.pad' : 'ui.travel.go'), { html: true });
+    $('button', bar).disabled = !!why;
+    $('small', bar).textContent = why ? text('ui.travel.no.' + why) : '';
+  }
+  travelTo(b) {
+    const T = G.game.travel, row = b && T.menu().find((r) => r.id === b.id);
+    if (!row || !T.go(row)) sfx('error');
+  }
+  /** the line under the chart: what it is opened with (its caption), then the chosen land's name, and why nobody sails there
+   *  while it is behind fog */
+  chartLine(line = null) {
+    const n = this.chart.node(), here = n.id === this.chart.ctx.here;
+    $('.ccap', this.mapEl).textContent = line || (here ? text('ui.chart.here', { name: n.name }) : n.state === 'fog' && n.line ? n.name + ' · ' + text(n.line) : n.name);
+  }
+  /** a land picked on the chart (S-081 sails to an open one) */
+  chartPick() { this.chartLine(); uiSfx('uiMove'); }
   /** drop the map marker at (x, z) through the map card's waypoint code (placeWaypoint, as its confirm does), without
    *  the confirm's "again on it removes it": the journal's Show on map → the marker, or null outside the island */
   setWaypoint(x, z) {
@@ -1119,12 +1196,14 @@ export class UI {
     if (m === 'settings') this.settingsCard.hide();
     if (m === 'skyride') this.rideMenu.close();
     if (m === 'fitting') this.fitting.close();
+    if (m === 'bench') this.benchCard.close();
+    if (m === 'map') this.chart.close();
     if (m === 'journal') {
       this.journal.hide();
       const from = this.journalFrom; this.journalFrom = null;
       if (from === 'pause' && !silent) { this.menu = 'pause'; this.showOverlay(this.pauseEl, true); this.syncPause(); uiSfx('uiBack'); return; }
       // back on the map card (its own way back to the pause menu, mapFromPause, is kept)
-      if (from === 'map' && !silent && G.game) { const g = G.game; this.openMap(g.player.pos, g.view.yaw, g.S); return; }
+      if (from === 'map' && !silent && G.game) { const g = G.game; this.openMap(g.player.pos, g.view.yaw, g.S, this.mapTab); return; }
     }
     if (m === 'log' && !silent) { this.menu = 'pause'; this.showOverlay(this.pauseEl, true); this.syncPause(); uiSfx('uiBack'); return; }
     if (m === 'map' && this.mapFromPause && !silent) { this.mapFromPause = false; this.menu = 'pause'; this.showOverlay(this.pauseEl, true); this.syncPause(); uiSfx('uiBack'); return; }
@@ -1137,6 +1216,8 @@ export class UI {
       this.fitting.input(input, dt);
     } else if (m === 'skyride') {
       this.rideMenu.input(input, dt);
+    } else if (m === 'bench') {
+      this.benchCard.input(input, dt);
     } else if (m === 'pause') {
       const nav = input.menuNav();
       if (nav) this.pauseList.move(nav);
@@ -1148,7 +1229,16 @@ export class UI {
       if (performance.now() - this.controlsT > 200) this.controlsCard.input(input, dt);
     } else if (m === 'map') {
       if (input.menuPressed('map') || input.menuPressed('pause') || input.menuPressed('dash')) { this.closeMenu(); return; }
-      if (this.menuNav.read(input, dt).next) { this.openJournal('quests', 'map'); return; }   // {tabNext}: the Field Notes tab
+      // the tabs' own buttons, and Q / E between the two maps (on This land E stays Use: it drops the marker)
+      // (Q or E bound to walking moves the cursor instead)
+      const o = this.menuNav.read(input, dt), world = this.mapTab === 'world', free = !['up', 'down', 'left', 'right'].some((a) => input.menuPressed(a));
+      if (o.next || (world && free && input.keyPressed('KeyE'))) { this.setMapTab(world ? 'land' : 'journal'); return; }
+      if (o.prev || (free && input.keyPressed('KeyQ'))) { if (!world && chartKnown(G.game.S)) this.setMapTab('world'); return; }
+      if (world) {
+        if ((o.x || o.y) && this.chart.move(o.x, o.y)) { this.chartLine(); uiSfx('uiMove'); }
+        if (o.ok) this.chart.pick();
+        return;
+      }
       const a = input.axis();
       if (a.l > 0.05) this.mapCard.nudge(a.x, a.y, dt);
       if (input.menuPressed('interact') || input.menuPressed('jump') || (input.menuPressed('attack') && input.lastDevice !== 'mouse')) this.mapCard.confirm();
@@ -1197,9 +1287,19 @@ export class UI {
     if (a === this.fadeA) return;
     if ((a > 0) !== (this.fadeA > 0)) this.fadeEl.classList.toggle('lit', a > 0);
     this.fadeA = a;
+    if (!a) this.setLeaves(false);
     this.fadeEl.style.opacity = String(a);
     const pe = a > 0.5 ? 'auto' : 'none';
     if (pe !== this.fadePE) { this.fadePE = pe; this.fadeEl.style.pointerEvents = pe; }
+  }
+  /** S-080: this fade is drifting leaves on cream (fast travel), not the plain brown one; it is over with the fade (setFade 0) */
+  setLeaves(on) {
+    if (!!this.leaves === !!on) return;
+    this.leaves = !!on;
+    this.fadeEl.classList.toggle('leafy', this.leaves);
+    let h = '';
+    if (on) for (let i = 0; i < 26; i++) h += `<i style="left:${(i * 37) % 104 - 4}%;top:${(i * 61) % 108 - 8}%;--s:${(0.7 + ((i * 7) % 10) / 9).toFixed(2)};--r:${(i * 83) % 360}deg;background:${['#8aa83c', '#b9c95a', '#e0a63c', '#c9793c'][i % 4]}"></i>`;
+    this.fadeEl.innerHTML = h;
   }
   setDizzy(on) { this.dizzyEl.classList.toggle('show', on); }
   /** "Click to play" (a tap on touch screens): the pointer lock is wanted but missing; a press on it asks again */

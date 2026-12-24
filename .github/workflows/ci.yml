@@ -127,6 +127,7 @@ jobs:
           - { id: dungeons-3, args: 'dungeons:3/4' }
           - { id: dungeons-4, args: 'dungeons:4/4' }
           - { id: act-home, args: 'act-home' }
+          - { id: travel, args: 'travel' }
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/browser
@@ -137,6 +138,9 @@ jobs:
         env:
           INPAGE_VIEWPORT: 390x844
           INPAGE_QUERY: noassets=all
+      - name: Travel layout at 1920x1080 and on a portrait phone (390x844)
+        if: matrix.id == 'travel' && !cancelled()
+        run: INPAGE_VIEWPORT=1920x1080 node tests/inpage.mjs travel-layout && INPAGE_VIEWPORT=390x844 node tests/inpage.mjs travel-layout
       - name: Upload failure screenshot
         if: failure()
         uses: actions/upload-artifact@v4

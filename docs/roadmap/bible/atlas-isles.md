@@ -2366,3 +2366,24 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     `./cast.md#kinako` supplies one.
 29. **Vista names and Hoot's captions** for all eleven isle vistas.
 30. **Wickhaven, Acornet Hollow, the Raft and Haybury door lines** (each with a restored-state second line).
+32. **The bench, the beacon and the Spiral as built** (2026-12-23, S-082a). "Right-handed" is read as clockwise from the centre, as
+    `./art-audio.md` rule 9 says; the painting turned the other way and is mirrored. From behind a bench it turns the other way, since the slab
+    is pierced through. The Spiral's first fill waits until the player can see it: in first person Pip sits with his back to it. The
+    pooled light of a lit beacon is held only from dusk to dawn (or indoors): by day it lights nothing one can see, and it would
+    keep the whole pool in every shader. By day the glow is a fifth of its strength, at night 55 %, so that the cage stays readable
+    inside it. The lit panes are drawn in the lamp's own colours, not at emissive 2.2 through the tone mapping, which made them white. The
+    jetty lamp's little beacon has simpler glass (258 triangles with the post) and comes on at dusk by itself. The glow fades to nothing at
+    the ground, or the ground would cut it off in a line. A kindling waits under a menu, as the rest of the world does. On a portrait phone the
+    seated camera looks lower, so that Pip and the whole bench, its Spiral filling, stand over the card.
+33. **The rest of the kit as built** (2026-12-23, S-082b). *The pillar* is stretched to its three heights, so it stays 0.7 m across, and has
+    a flat strip in front: the Spiral lies on it at 1 m, whole, on the lowest one too. *The ruins* carry the Spiral on the pillar and the
+    ring only: the arch and the lamp-stand lead nowhere. *The root-gate's door* is in the end that looks the way the land's `rootgate` spawn
+    faces, since that is how Pip comes out of it: away from home on Duskwick (157°, home at 337.5°), toward home on Pinewhistle (157°),
+    Archwater (292°) and Threemills (67°); a record may name the end itself (`door`). Its earth is heaped against the lower half, so that
+    the door and its Spiral can be seen while it is sealed. Open, light shows in the seams of the boards and faintly through them; a door
+    all in `#ffcf7a` hid the Spiral. It has a third solid, the arch itself from 1.2 m up, a ceiling for a hop and for the first-person eye
+    (creatures walk under it as he does, or it would be a safe spot), and a fourth, its earth, until it opens. *The ring* lies on the slope
+    of the ground with its slab 2 cm out of it: Pip's feet are on the ground, and a higher slab hid his boots. *A Hollow door* that stands
+    free is entered from its front only. *The star door's* slate is drawn lighter than `#2a3358` alone, which was black in its own shade.
+    *The unread log's* page and the gate's earth are pieces of their own. *A curio* with a `sign` answers from its front only, like a sign;
+    one with the arch where its post is.

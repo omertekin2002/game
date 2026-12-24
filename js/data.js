@@ -1,6 +1,7 @@
 // Tunables + content tables: regions, enemies, bosses, NPC dialogue, shop, signs.
 import { THORNS, thornCut } from './gates.js';
 import { BOSS_DEFS, hpMax } from './boss/rules.js';
+import { KEEPSAKES, keepsakeRealm, landKeepsake } from './content/keepsakes.js';
 
 export const CFG = {
   seed: 7151,
@@ -325,14 +326,21 @@ export const REASONS = [
 ];
 /** the REASONS entry a W.reasons item answers Look with (only the middle night-light of Grumble's three), or null */
 export const reasonFor = (it) => (it && (it.kind !== 'nightlight' || it.id === 'home:reason-grumble-2') ? REASONS.find((r) => r.kind === it.kind) || null : null);
-/** landmark keepsake rules, pure so `bun test` covers them (interact.js applies a find) */
+/** keepsake rules, home's landmark ones and every other land's (S-082b, js/content/keepsakes.js), pure so `bun test` covers them
+ *  (interact.js applies a find) */
 export const secrets = {
-  /** the SECRETS entry with this id, or null */
-  get: (id) => SECRETS.find((s) => s.id === id) || null,
+  /** the SECRETS or KEEPSAKES entry with this id, or null (the latter's texts are text ids: js/text/index.js txt) */
+  get: (id) => SECRETS.find((s) => s.id === id) || landKeepsake(id),
   /** has Pip found this keepsake */
   got: (S, id) => isObj(S && S.secrets) && S.secrets[id] === true,
-  /** keepsakes found (the tracker's row): only SECRETS ids, only true flags */
+  /** home's keepsakes found (the tracker's row): only SECRETS ids, only true flags */
   count: (S) => SECRETS.filter((s) => secrets.got(S, s.id)).length,
+  /** the count a find says, "Secret found n/N" → { n, total }: of every land's that a player can look for now, `open(realm)`
+   *  (a land nobody may enter yet is not in it), and any he has found all the same */
+  tally(S, open = () => false) {
+    const all = [...SECRETS, ...KEEPSAKES].filter((s) => { const r = keepsakeRealm(s.id); return r === 'home' || open(r) || secrets.got(S, s.id); });
+    return { n: all.filter((s) => secrets.got(S, s.id)).length, total: all.length };
+  },
   /** Pip finds a keepsake: the first time sets S.secrets[id] and adds its gems to S.coins → the gems given (0 on a
    *  repeat or an unknown id, which change nothing). Mutates S */
   find(S, id) {

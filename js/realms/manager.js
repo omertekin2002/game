@@ -230,9 +230,9 @@ export class RealmManager {
       this.resident = this.residentParts = null;
       this.attach(built);
     } else {
-      // (attachPost returns the colliders it added, not the World: home is generated, then its post-pass solids attached)
+      // (attachPost returns the colliders it added, not the World: it is generated, then its post-pass solids attached)
       W = id === 'home' ? generateRealm('home', { seed: g.homeSeed }) : generateRealm(id);
-      if (id === 'home') attachPost(W);
+      attachPost(W);
       // S-054: an interior entered by a door: its way out leads back there
       const out = o.from && W.portals.find((q) => q.door === true && q.id === id + ':exit');
       if (out) { out.to = { ...o.from }; out.name = REALMS[prev].name; out.bundle = prev; }

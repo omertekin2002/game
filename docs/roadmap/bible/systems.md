@@ -489,7 +489,8 @@ game code to decide what is unlocked.
 | `lanterns>=<n>` | crown lanterns lit (0-8), see [Crown lanterns](#crown-lanterns) | `lanterns>=4` |
 | `boss:<key>` | `S.bosses[key]` | `boss:whistlehollow:mossmantle` |
 | `collect:<kind>>=<n>` | count of keys in `S.collect[kind]` | `collect:acorn>=50` |
-| `secrets>=<n>` | keepsakes found | `secrets>=4` |
+| `secrets>=<n>` | keepsakes found, in every land | `secrets>=4` |
+| `secretsHome>=<n>` | home's four landmark keepsakes found (S-082b) | `secretsHome>=4` |
 | `realm:<id>.visited` | any `visited` key of that realm, or `chart:<id>` | `realm:kettle.visited` |
 | `in:<realm>` / `in:<realm>.<region>` | Pip is in that realm (and region) now | `in:home.village` |
 | `met:<npc>` | shorthand for `flag:met:<npc>` | `met:nell` |
@@ -1909,3 +1910,28 @@ CANON left these open; this file decides them. A later writer who needs a differ
 39. **The tracker's nine chips are the island's** (2026-12-23, review of M08) wherever Pip pauses; the Nook and a dungeon have no chest of the island's, and "0 of 0" was ticked.
 40. **Watch again is offered where the scene happened** (2026-12-23, review of M08): nowhere else is there anyone to show. The row stays, and says where to go.
 41. **Atoms for the plushies beyond the three guardians'** (2026-12-23, review of M08): `plushiesNew>=<n>` (bought) and `plushStockNew>=<n>` (on sale); `rematch:<id>` takes a realm's boss (`rematch:under_roots:rollo`).
+50. **Benches, travel and the chart as built** (2026-12-23, S-080). *The World tab* is there from `flag:jettyOpen` (or with the
+    chart): before the jetty nobody in the story has named Duskwick, and Nell is not home, so its caption would give both away.
+    *Tabs*: Q and E go between the two maps, but on This land E stays Use (it drops the marker, as shipped); LB / RB and R / V run
+    through World, This land and Field Notes. *Fog lines* and the land's name show under the chart, where the player is looking,
+    not as a toast behind the card. *Sitting* is a menu (the world waits), so the card opens by itself and every way of closing it
+    is standing up; `{interact}` picks the chosen row. *Refusals* got two more lines
+    than the step's: "Not in the middle of a hop." and "Not just now." *Other lands' benches* need a name and a spawn without their
+    World: `REALMS[id].benches` and `bench_<n>`. *The camera* in third person looks down over a bench at Pip's back.
+    After the step's reviews (2026-12-23): *the seated card* opens on "Get up" and its buttons sleep for 0.25 s, so {interact} stands him up as
+    `#benches` has it and nobody who taps Use to sit down is whisked away unread; a row is one press of ↑ / ↓ off. *The painted Pip* sits on
+    the edge of the seat with his boots before it, since his legs are one piece with him. *Isles nobody has named yet* lie under a wide bank with
+    no name that cannot be picked: the painting shows them all, and a clear one is a land the game does not have. *Driftholm* follows its row and
+    `atlas-far.md`: painted from the start, in the clear and unlabelled, and a node of the chart only once Pip can climb to it. *The bench and root-gate
+    icons* stand right and left of a node (`S.travel` `bench:<land>:*`, `gate:<land>`; S-182 writes the second). *The hints* name the tab keys
+    as {tabPrev} / {tabNext} on the keyboard too; Q and E work beside them.
+    *Chased* (2026-12-23, S-082a) is not S-080's "the scene runner's `calm` test fails (an enemy within 24 m)": the spawner keeps up to seven
+    creatures 16-30 m round Pip everywhere outside the village, so four of home's five benches refused nearly every trip (38 of 40 sits,
+    measured) with nothing after him. It is a fight, a creature that has noticed him (up to the same 24 m), or any awake within 10 m. Scenes keep `calm`.
+    *The map's bar* goes where it hides no found bench (its foot, its head, or off it over the legend).
+51. **Keepsakes of every land** (2026-12-23, S-082b). *N in "Secret found n/N"* counts home's four, the keepsakes of each land that is no
+    longer `hidden` and of the land Pip is in: a hidden land's four must not turn home's 1/4 into 1/8 before anybody can go there. *The
+    shimmer* is a cue, once an approach at the twinkle's 6 m; home's four keep the silence they shipped with. *Digby's thank-you* for "what
+    every tall thing on this isle was keeping" asks for home's four (`secretsHome>=4`), as four finds of any land would now have
+    triggered it. *Field Notes* lists a land's keepsakes once Pip has been there. *A star door's line* is said by day only,
+    while none of its stars shines (they come up with the dusk, from a fifth of the night on).

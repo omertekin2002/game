@@ -1627,3 +1627,9 @@ CANON left these open; this file decides them. Writers of the other bible files 
     cottages keep the drawn sky.
 48. **Where Pip comes out** (2026-12-23, review of M08). `nook_door` stands 2.7 m from the root door (its apron, tested as before, is 1.5 m out), and the Nook's `entry` 1 m past its
     `@` (`entryIn`), as Under the Roots' does: over the shoulder the camera hung on his back at both. On 7151 the spot is (−0.181, −10.7), on all tested seeds it is dry, clear and reached.
+49. **The five benches as built** (2026-12-23, S-082a). They keep their systems ids `b1`-`b5` (`bench:home:b1`…; the `home:bench-1` names of
+    the table are the same benches). Besides `near()` and `ok()`, a bench wants level ground (0.18 m under it), a metre free at both ends
+    and an open 2.6 m ahead, where Pip stands up. Shellby's Bench stands on his side of the z = 9 line, as "beside
+    Shellby's spot by the altar" says. The Peaks, Shores and Meadow Benches have a wide view, so nothing
+    taller than 1 m stands within 0.5 m of the first 15 m of its line of sight, and no trunk within 1.5 m (a pine stood in the middle of the river). On 7151: b1 (-7.1, 6.7), b2 (3.7, -65.0), b3 (63.0, 8.0), b4 (-10.4, 121.5), b5 (-103.8, -0.5). The pass is row 9 but runs after row 11, which shipped first and must not move. Until Nell's Jetty is placed, b4
+    uses the jetty's anchor (-14, 126); its deck runs due south, so the view stays right.

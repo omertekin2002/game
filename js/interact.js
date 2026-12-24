@@ -3,7 +3,7 @@
 // freeze) run on sim time (later / tickLater), so they hold while a menu or the shop pauses the world.
 import * as THREE from 'three';
 import { sfx } from './core.js';
-import { BOSSES, CFG, SEED_ORDER, SEEDS, ERRANDS, SECRETS, HANDOVER, CATCHER_TALK, progress, errands, secrets, reasonFor } from './data.js';
+import { BOSSES, CFG, SEED_ORDER, SEEDS, ERRANDS, HANDOVER, CATCHER_TALK, progress, errands, secrets, reasonFor } from './data.js';
 import { test as condTest } from './cond.js';
 import { NPC } from './npcs.js';
 import { Boss } from './bosses.js';
@@ -17,7 +17,9 @@ import { portalState, doorPortal, doorSeen } from './portals.js';
 import { HOME_REALM } from './save.js';
 import { plaqueOf } from './shelves.js';
 import { afterTalk, introLines, pick as pickDialogue, textOf } from './dialogue.js';
-import { t as text } from './text/index.js';
+import { t as text, txt } from './text/index.js';
+import { keepsakeRealm } from './content/keepsakes.js';
+import { REALMS } from './realms/index.js';
 import { combat as TC, actors as TA } from './tune.js';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3();
@@ -196,6 +198,7 @@ export const InteractMixin = {
     if (t.kind === 'skybell') return this.skyride.board();
     if (t.kind === 'market') return this.market.use(o);
     if (t.kind === 'sled') return this.sled.use(o);   // the sled run's posts and its board (S-158a)
+    if (t.kind === 'bench') return this.travel.sit(o.bench);   // S-080, js/travel-mod.js
     if (t.kind === 'portal') return this.usePortal(o);
     if (t.kind === 'gate') return this.openGate(o);   // S-048: a gate object with a Use verb (gates-mod.js)
     this.faceSubject(t.px ?? t.x, t.py ?? (t.y ?? pl.pos.y) + 0.8, t.pz ?? t.z); // FP eases onto the aim point (NPC face, sign board, lid…)
@@ -223,7 +226,8 @@ export const InteractMixin = {
       case 'bed':                                   // Pip's, in his Nook (S-056a)
       case 'shutdoor': sfx('talk'); this.ui.say([text(o.say)], {}); break;   // a dungeon `D` with a line, while shut
       case 'plaque': { const p = plaqueOf(this.S, o.land); if (p) { sfx('talk'); this.ui.say([p.line], { frame: p.frame }); } break; }   // a keepsake shelf's (S-056b)
-      case 'secret': this.findSecret(o); break;   // a landmark keepsake
+      case 'secret': this.findSecret(o); break;   // a keepsake
+      case 'curio': sfx('talk'); this.ui.say(o.lines.map((l) => txt(l)), {}); break;   // S-082b: its line or two; no reward, nothing saved
       case 'pouch': this.openPouch(o); break;     // the gem pouch in a cut thornvine ring (S-013)
       default: { const e = errands.forItem(o.kind); if (e && e.how === 'use') this.findErrandItem(e, o); }   // a rainbow shell
     }
@@ -398,26 +402,29 @@ export const InteractMixin = {
       }
     }
   },
-  /** the landmark keepsakes from the save: the found ones gone (an opened bottle stays, without its cork) */
+  /** the world's keepsakes from the save: the found ones gone (an opened bottle stays, without its cork) */
   syncSecrets() {
+    if (this._keepNear) this._keepNear.clear();   // (a new session or land: every shimmer is still to be heard)
     if (!this.scenery.setSecret) return;
     for (const it of this.world.secrets || []) { const s = secrets.get(it.id); this.scenery.setSecret(it.id, !!this.S && secrets.got(this.S, it.id), !!(s && s.keep)); }
   },
-  /** Pip reads a landmark keepsake with Use: its lines like a sign, and the first time its gems (the usual gem feedback)
-   *  and a save. A found one is no longer offered, so a repeat never happens in play; secrets.find gives 0 then anyway */
+  /** Pip reads a keepsake with Use, home's or another land's (S-082b): its lines like a sign, and the first time its gems (the usual gem
+   *  feedback) and a save. A found one is no longer offered, so a repeat never happens in play; secrets.find gives 0 then anyway.
+   *  "Secret found n/N": N counts the keepsakes of the lands open to players, and of the one he is in */
   findSecret(it) {
     const S = this.S, s = secrets.get(it.id);
     if (!s) return false;
     const gems = secrets.find(S, s.id);
     sfx('talk');
-    this.ui.say(s.lines, { name: s.name });
+    this.ui.say(s.lines.map((l) => txt(l)), { name: txt(s.name) });
     if (!gems) return false;
     this.scenery.setSecret(s.id, true, !!s.keep);
     sfx('sparkle', { x: it.x, y: it.y + 0.3, z: it.z });
     const k = this.calmFx() ? 3 : 8;
     for (let i = 0; i < k; i++) this.fx.sparkle(it.x + rand(-0.15, 0.15), it.y + rand(0.15, 0.45), it.z + rand(-0.15, 0.15), pick([0xfff4a0, 0xb8fff0, 0xffc8f0]), 1, 0.5);
     this.events.emit(EV.COLLECT, { kind: 'gem', value: gems });   // the feed's "+25 gems" line and the gem sound
-    this.ui.selfFloater('Secret found ' + secrets.count(S) + '/' + SECRETS.length, '#c8fbff');   // the gems are the feed's (EV.COLLECT)
+    const here = this.world.realm || HOME_REALM, { n, total } = secrets.tally(S, (id) => id === here || (Object.hasOwn(REALMS, id) && !REALMS[id].hidden));
+    this.ui.selfFloater('Secret found ' + n + '/' + total, '#c8fbff');   // the gems are the feed's (EV.COLLECT)
     this.ui.updateHud(S);
     this.save(true);
     return true;
@@ -441,16 +448,20 @@ export const InteractMixin = {
     return true;
   },
   /** a faint twinkle over each keepsake not found yet, only within TUNE.combat.secretFx m (a secret from afar), fewer
-   *  with Motion comfort. Called with tickErrandFx (each render frame, skipped while the clock holds or a dialogue is up) */
+   *  with Motion comfort; another land's (S-082b) also shimmers, two notes, once as Pip comes that near (home's four are as they
+   *  shipped). Called with tickErrandFx (each render frame, skipped while the clock holds or a dialogue is up) */
   tickSecretFx(dt) {
     const W = this.world, S = this.S, pl = this.player, R = TC.secretFx || 6;
     if (!S || !(W.secrets && W.secrets.length)) return;
     this._secretT = (this._secretT || 0) - dt;
     if (this._secretT > 0) return;
     this._secretT = 0.4;
-    const calm = this.calmFx();
+    const calm = this.calmFx(), near = this._keepNear || (this._keepNear = new Set());
     for (const it of W.secrets) {
-      if (secrets.got(S, it.id) || len2(it.x - pl.pos.x, it.z - pl.pos.z) > R) continue;
+      const d = secrets.got(S, it.id) ? Infinity : len2(it.x - pl.pos.x, it.z - pl.pos.z);
+      if (d > R + TC.secretRearm) near.delete(it.id);
+      if (d > R) continue;
+      if (!near.has(it.id) && keepsakeRealm(it.id) !== HOME_REALM) { near.add(it.id); sfx('keepShimmer', { x: it.x, y: it.y + 0.3, z: it.z, vol: 1.6 }); }
       if (Math.random() < (calm ? 0.25 : 0.7)) this.fx.sparkle(it.x + rand(-0.15, 0.15), it.y + rand(0.3, 0.6), it.z + rand(-0.15, 0.15), pick([0xfff4a0, 0xb8fff0]), 1, 0.25);
     }
   },

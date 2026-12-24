@@ -4,6 +4,8 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GB, outlineGeometry } from './toon.js';
 import { treeRound, treePine, treePalm } from './grove.js';
 import { mushroomGills, crownJewels, iceSpire, beaconTrim, millTrim } from './landmark-art.js';
+import { gateStarDoor, kitBeacon, kitBench, kitHollowDoor, kitJettyLamp, kitLogNiche, kitRootgate, kitRootgatePlug, kitRuinArch, kitRuinLampstump, kitRuinPillar, kitRuinRing } from './props-kit.js';
+import { landKeepsake } from './content/keepsakes.js';
 import { TAU, hash2 } from './util.js';
 import { world as TW } from './tune.js';
 
@@ -254,10 +256,11 @@ function secretPouch() {
   return { main: b.build() };
 }
 const SECRET_MODELS = { acorn: secretAcorn, stone: secretStone, bottle: secretBottle, pouch: secretPouch };
-/** a keepsake's model parts ({ main, lid? }), cached; null for an unknown id */
+/** a keepsake's model parts ({ main, lid? }), cached; null for an unknown id. Another land's (S-082b, js/content/keepsakes.js) has a
+ *  builder of its own here under its id, or its row's `model` names one of these */
 export function secretModel(id) {
-  const k = 'secret_' + id;
-  return cache[k] || (SECRET_MODELS[id] ? (cache[k] = SECRET_MODELS[id]()) : null);
+  if (!SECRET_MODELS[id]) { const k = landKeepsake(id); if (!k || !SECRET_MODELS[k.model]) return null; id = k.model; }
+  return cache['secret_' + id] || (cache['secret_' + id] = SECRET_MODELS[id]());
 }
 // ---------------------------------------------------------------- the Catchers' reasons (S-004, world.js placeReasons)
 // Code-built fallbacks for the reason_* model slots (assets/manifest.js); model units ≈ m, standing on the origin and
@@ -715,6 +718,11 @@ const PROP_BUILDERS = {
   pebble: () => pebble(), shell: () => shell(), crystal: () => crystal(), glowshroom: () => glowshroom(),
   fence: () => fence(), lamp: () => lamp(), sign: () => sign(), pot: () => pot(), well: () => well(), pedestal: () => pedestal(),
   sunflower: () => sunflower(), leaf_flag: () => leafFlag(), house_front: () => houseFront(),
+  kit_bench: () => kitBench(), kit_beacon: () => kitBeacon(), kit_jetty_lamp: () => kitJettyLamp(),   // S-082a (js/props-kit.js)
+  // S-082b: the ruins, the log niche and its page, the doors (a root-gate's plug of earth is a type of its own: it goes when it opens)
+  kit_ruin_pillar: () => kitRuinPillar(), kit_ruin_arch: () => kitRuinArch(), kit_ruin_lampstump: () => kitRuinLampstump(), kit_ruin_ring: () => kitRuinRing(),
+  kit_log_niche: () => kitLogNiche().niche, kit_log_page: () => kitLogNiche().page, kit_hollow_door: () => kitHollowDoor(),
+  kit_rootgate: () => kitRootgate(), kit_rootgate_plug: () => kitRootgatePlug(), gate_star_door: () => gateStarDoor(),
 };
 export function waymarkerModel() { return cache.waymarker || (cache.waymarker = waymarker()); }
 // material kind per type
@@ -724,6 +732,9 @@ export const PROP_KIND = {
   // WP9: no `lamp` here: world-mod.js draws every lamp as one island-wide instanced mesh (2 draw calls, not 2 per chunk)
   fence: 'solid', sign: 'solid', pot: 'solid', well: 'big', pedestal: 'solid',
   sunflower: 'bush', house_front: 'big',
+  kit_bench: 'solid', kit_beacon: 'big', kit_jetty_lamp: 'solid',
+  kit_ruin_pillar: 'solid', kit_ruin_arch: 'solid', kit_ruin_lampstump: 'solid', kit_ruin_ring: 'solid', kit_log_niche: 'solid', kit_log_page: 'solid',
+  kit_hollow_door: 'big', kit_rootgate: 'big', kit_rootgate_plug: 'solid', gate_star_door: 'big',
 };
 const cache = {};
 
@@ -731,12 +742,14 @@ const cache = {};
 // transform only lays out the studio shot. Keep the worker's world generation
 // independent of asset loading by installing the kit just before scene assembly.
 const kit = new Map();
+const LAMPLIGHTER = ['kit_bench', 'kit_beacon', 'kit_jetty_lamp',   // S-082a: each a GLB slot whose mesh carries the slot's name
+  'kit_ruin_pillar', 'kit_ruin_arch', 'kit_ruin_lampstump', 'kit_ruin_ring', 'kit_log_niche', 'kit_log_page', 'kit_hollow_door', 'kit_rootgate', 'kit_rootgate_plug', 'gate_star_door'];   // S-082b
 export function installPropModels(models) {
   kit.clear();
-  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip']) {
+  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', ...LAMPLIGHTER]) {
     models[key]?.scene?.traverse(o => { if (o.isMesh) kit.set(o.name, o.geometry); });
   }
-  for (const key of ['well', 'pedestal', 'pot', 'lamp']) delete cache[key];
+  for (const key of ['well', 'pedestal', 'pot', 'lamp', ...LAMPLIGHTER]) delete cache[key];
 }
 
 export function paintedPart(name) {
@@ -782,7 +795,9 @@ export function propModel(type) {
   if (cache[type]) return cache[type];
   const f = PROP_BUILDERS[type];
   if (!f) return null;
-  return (cache[type] = paintedPart(type) || f());
+  const painted = paintedPart(type);
+  // (a painted piece of the Lamplighter kit keeps the proxy its builder made, outline range and all: none is fitted to a few instances)
+  return (cache[type] = !painted ? f() : LAMPLIGHTER.includes(type) ? { ...painted, lod: f().lod } : painted);
 }
 
 // ---------------------------------------------------------------- village buildings

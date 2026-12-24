@@ -203,3 +203,29 @@ test('audio never draws from Math.random (#184: the tests seed it for the simula
   expect(box.__draws).toBe(0);
   expect(SRC).not.toMatch(/Math\.random\s*\(/);
 });
+
+/** what sound `name` plays → [[seconds after its start, Hz], …] of its oscillators, in order: rendered (G.audio.render, the real sound code)
+ *  on an offline context that only writes down what it is asked for */
+async function notesOf(name) {
+  const out = [], param = () => ({ value: 0, setValueAtTime(v) { this.value = v; }, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} });
+  const node = (more) => new Proxy({ connect: () => {}, disconnect: () => {}, ...more }, { get: (o, k) => (k in o ? o[k] : (o[k] = param())) });
+  class Offline {
+    constructor(ch, n, sr) { this.sampleRate = 800; this.currentTime = 0; this.destination = node(); this.sr = sr; }
+    createOscillator() { const f = param(); return node({ frequency: f, start: (t) => out.push([t, f.value]), stop: () => {} }); }
+    createBufferSource() { return node({ start: () => {}, stop: () => {} }); }
+    createBuffer(ch, n) { const d = Array.from({ length: ch }, () => new Float32Array(n)); return { sampleRate: 800, length: n, numberOfChannels: ch, getChannelData: (i) => d[i] }; }
+    startRendering() { return Promise.resolve(this.createBuffer(2, 8)); }
+  }
+  for (const k of ['Gain', 'DynamicsCompressor', 'Delay', 'Convolver', 'BiquadFilter', 'StereoPanner']) Offline.prototype['create' + k] = () => node();
+  const box = { console, setTimeout, clearTimeout, setInterval, clearInterval, OfflineAudioContext: Offline };
+  vm.createContext(box); vm.runInContext(SRC, box);
+  const r = await box.G.audio.render(name);
+  expect([name, r && r.played]).toEqual([name, 1]);
+  const t0 = Math.min(...out.map(([t]) => t));
+  return out.map(([t, f]) => [+(t - t0).toFixed(3), Math.round(f)]);
+}
+test('S-082b: keepShimmer, a keepsake near by, is two bells: C6, and G6 0.12 s later', async () => {
+  const n = await notesOf('keepShimmer'), at = (t) => Math.min(...n.filter((q) => q[0] === t).map((q) => q[1]));   // (a bell: its note and two overtones)
+  expect([...new Set(n.map((q) => q[0]))]).toEqual([0, 0.12]);
+  expect([at(0), at(0.12)]).toEqual([1047, 1568]);
+});

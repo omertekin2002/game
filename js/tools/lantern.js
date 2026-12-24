@@ -37,7 +37,7 @@ export const LANTERN = { r: 6, bright: 9, colour: 0xffd98a, power: 8, day: 0.12,
 /** Kindle raises it this long (s) */
 export const KINDLE_T = 1.0;
 /** the states in which Pip's hands are busy: it hangs on his belt (its light stays) */
-const BUSY = ['dash', 'dizzy', 'sled', 'frozen'];
+const BUSY = ['dash', 'dizzy', 'sled', 'sit', 'frozen'];
 const ID = 'lantern';
 
 /** is it dark where Pip is (the auto-raise rule)? realm: its REALMS entry, hour 0-24 */
@@ -188,8 +188,9 @@ const mod = {
     if (!this.body) this.body = this.buildBody(pl);
     const G3 = this.body.group, k = this.k, H = LANTERN.hand, B = LANTERN.belt;
     G3.visible = (equipped(S) === ID || on || k > 0.05) && pl.state !== 'item';
-    const run = clamp(pl.vel.length() / 4.4, 0, 1), ph = pl.stride ? pl.stride.at(alpha) : 0, sw = Math.sin(ph) * run;
+    const run = clamp(pl.vel.length() / 4.4, 0, 1), seat = g.travel ? g.travel.shift : null, ph = pl.stride ? pl.stride.at(alpha) : 0, sw = Math.sin(ph) * run;
     G3.position.set(lerp(B[0], H[0], k), lerp(B[1], H[1], k) + (Math.abs(sw) * 0.045 + Math.sin(g.time * 2.1) * 0.008) * k, lerp(B[2], H[2], k));
+    if (seat) { G3.position.y += seat.y; G3.position.z += seat.z; }   // (up on a bench with him, S-080)
     G3.rotation.set(0.25 * k + sw * 0.16, 0, -0.6 * k + 0.1 * sw);
     for (const v of this.body.glow) v.x = lerp(LANTERN.glow[0], LANTERN.glow[1], this.lit);
     this.hold(up);

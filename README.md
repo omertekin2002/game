@@ -226,10 +226,10 @@ stay within their size limits, atlas JSON cells fit their images, realm tags mat
 a fallback in `js/realms/fallbacks.js`.
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
-(`.github/workflows/ci.yml`) runs 20 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
-only): `unit`, three `e2e` jobs (`smoke`, `opening`, `skyride`), `pwa`, `playthrough`, and 14 `inpage` jobs (`core-wp1-wp3`,
+(`.github/workflows/ci.yml`) runs 21 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
+only): `unit`, three `e2e` jobs (`smoke`, `opening`, `skyride`), `pwa`, `playthrough`, and 15 `inpage` jobs (`core-wp1-wp3`,
 `wp4-wp7`, `wp8-wp9-act1`, `bosses`, `story-species-journal` plus `journal-layout` once more at `390x844` with
-`?noassets=all`, `realm` in three shards, `tools`, `dungeons` in four, and `act-home`); heavy suites stay out of CI. Shards are balanced
+`?noassets=all`, `realm` in three shards, `tools`, `dungeons` in four, `act-home`, and `travel` with `travel-layout` at two sizes); heavy suites stay out of CI. Shards are balanced
 by the tests' measured times (`tests/inpage-times.json`; `node tests/inpage-times.mjs <CI log>` rewrites it). Software WebGL's time is
 mostly pixels, so all but `e2e` and the `wp` jobs set `TEST_DPR=0.5`, which draws the 3D canvas (and the map card) at half its resolution.
 The push of a PR's merge commit to `main` runs only `unit`
@@ -292,6 +292,11 @@ Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it); `G.de
 `G.debug.realm('under_roots')`, `?debug=1&realm=under_roots`) leads into the first dungeon, Under the Roots: `G.debug.give('lantern')`, then
 `G.debug.dungeon.warp('r7')` stands Pip in the Glow Pit, and `G.debug.dungeon.open('r8:D1')` opens the door its boss will.
 `await G.debug.dungeon.solve('under_roots', { to: 'r10:s1' })` plays the solution up to the Wick Wheel, for a look at what it does (leave `to` out for all of it).
+`G.debug.travel.sit('b1')` sits Pip on Shellby's Bench, `b2` to `b5` on the other four Lamplighter benches of the island (from where he
+stands), and `.go('b2')` travels to a found one. `G.debug.realm('sandbox')` has two more, and a beacon: `G.debug.kit.beacon(true)` kindles it, `false`
+puts it out. Along its shore stand one of each other piece of the kit, a curio to Look at and a practice keepsake; `G.debug.kit.open(true)` opens the
+root-gate, `.read(true)` takes the page from the log niche. `G.debug.flags.set('jettyOpen', true)` puts the World tab on the map card, `G.debug.give('chart')`
+its painted chart, and the flags `ch7`, `ch8`, `ch13`, `ch14` list the lands on it.
 
 In-page tests (`docs/ARCHITECTURE.md` §18) run in the page itself, with `?debug=1`, from the browser console:
 
@@ -302,8 +307,8 @@ await G.debug.test.list()           // suite names, test counts, which are heavy
 ```
 
 `'all'` runs `smoke`, `look`, `feel-basic`, `save-migrate`, `wp1` … `wp9`, `act1`, `story`, `journal`, `realm`, `species`, `bosses`,
-`tools`, `dungeons` and `act-home`. Heavy /
-opt-in suites run only by name: `journal-layout`, `wp1-heavy`, `wp2-heavy`, `wp3-heavy`, `wp4-matrix`, `wp5-heavy`,
+`tools`, `dungeons`, `act-home` and `travel`. Heavy /
+opt-in suites run only by name: `journal-layout`, `travel-layout`, `wp1-heavy`, `wp2-heavy`, `wp3-heavy`, `wp4-matrix`, `wp5-heavy`,
 `wp6-heavy`, `wp7-hitch` (first thing in a fresh page), `wp7-sweep`, `wp8-perf`, `wp9-heavy`, `bosses-perf`, `bosses-heavy` (Sir Rollo's balance: 50 fights by bots); the GPU
 ones are meant for a 1920×1080 window. The tests restore your save and settings when they finish. A few timing checks
 (`wp7-hitch`, the viewmodel GPU time) can fail on a busy machine; rerun them on an idle one. A perf checkpoint runs them

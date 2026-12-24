@@ -307,7 +307,7 @@ export class NearGrass {
       let inside = false;
       for (let k = 0; k < near.length; k++) {
         const c = near[k];
-        if (c.active === false) continue;
+        if (c.active === false || c.bare === false) continue;   // (bare: false: something to walk under)
         const dx = c.x - x, dz = c.z - z, rr = c.r + 0.05;
         if (dx * dx + dz * dz < rr * rr) { inside = true; break; }
       }

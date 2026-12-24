@@ -295,12 +295,16 @@ export const combat = {
   fxNear: 0.6,                // FP: sparks never spawn inside this distance of the eye
   // crosshair interaction (feel §9.1): aim point height (NPC: fraction of its height) and radius per kind
   // guardian: a napping rematch guardian, [fraction of its height, m] (the others: [m above the base, m])
-  aimPts: { plaque: [0.9, 0.8], harp: [1.65, 1.15], gardenbell: [1.56, 1], npc: [0.62, 0.35], sign: [1.05, 0.45], door: [1.1, 0.55], portal: [1.1, 0.55], chest: [0.45, 0.55], pedestal: [0.75, 1.0], well: [0.9, 1.1], shell: [0.25, 0.5], guardian: [0.4, 1.0], secret: [0.25, 0.5], pouch: [0.42, 0.35], lock: [1.3, 0.6], bigdoor: [1.5, 0.9], shutdoor: [0.9, 0.6], lever: [0.7, 0.45], bed: [0.5, 0.8] },
+  aimPts: { plaque: [0.9, 0.8], harp: [1.65, 1.15], gardenbell: [1.56, 1], npc: [0.62, 0.35], sign: [1.05, 0.45], door: [1.1, 0.55], portal: [1.1, 0.55], chest: [0.45, 0.55], pedestal: [0.75, 1.0], well: [0.9, 1.1], shell: [0.25, 0.5], guardian: [0.4, 1.0], secret: [0.25, 0.5], pouch: [0.42, 0.35], lock: [1.3, 0.6], bigdoor: [1.5, 0.9], shutdoor: [0.9, 0.6], lever: [0.7, 0.45], bed: [0.5, 0.8], bench: [0.6, 0.7],
+    // a curio by its prop ([m up, radius, prompt m up]): anything else at knee height (S-082b)
+    curio: [0.35, 0.5, 0.9], 'curio:kit_ruin_lampstump': [0.8, 0.45, 1.4], 'curio:kit_ruin_pillar': [1.0, 0.5, 1.5], 'curio:kit_ruin_arch': [1.0, 0.5, 1.5], 'curio:sign': [1.05, 0.45, 1.5], 'curio:pot': [0.4, 0.4, 0.9] },
   shellRange: 1.6,            // a rainbow shell (Clover's errand) is offered within this + rangeAdd (XZ)
   secretRange: 1.6,           // a landmark keepsake (data.js SECRETS) is offered within this + rangeAdd (XZ)
+  curioRange: 1.3,            // a curio (W.curios, S-082b) within this of its solid's edge, + rangeAdd (XZ)
   pouchRange: 1.6,            // a thornvine ring's gem pouch (S-013) is offered within this + rangeAdd (XZ)
   portalRange: 1.6,           // a use portal on no interactable (the lighthouse door, the root-gate; S-026) is offered within this + rangeAdd (XZ)
   secretFx: 6,                // a keepsake not found yet twinkles only while Pip is within this many m (XZ): a secret from afar
+  secretRearm: 2,             // …and one of another land shimmers (keepShimmer) once as he comes that near; again after he was this much farther off (S-082b)
   guardianRange: 1.6,         // a napping rematch guardian is offered within its radius + this + rangeAdd (XZ, from its centre)
   // accept: angle ≤ clamp(atan(R/d) + add, min, cap) (touch × touchTol), XZ distance to the aim point ≤ range + 0.6
   npcRange: 1.9, rangeAdd: 0.6, tolAdd: 6, tolMin: 8, tolCap: 25, touchTol: 1.6,

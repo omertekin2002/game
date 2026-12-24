@@ -6,9 +6,10 @@
 //    hidden, and the tab is hidden when every section is. This step registers three:
 //    The Myth (10): one row per instalment Shellby told (flags inst:1-3), its text under "Elder Shellby told you"; .3b
 //      when the post-bloom wording was the one heard (seen:home.shellby.inst3b, js/dialogue.js seenKey), else .3.
-//    Keepsakes (20): the four landmark SECRETS (js/data.js) in table order. A found one shows its shipped name and, in
-//      the letter frame (.frame-letter), its shipped lines word for word with the landmark's name under them; an
-//      unfound one shows "Keepsake {n} · ???" and nothing else.
+//    Keepsakes (20): the four landmark SECRETS (js/data.js) in table order, then those of each other land Pip has been to
+//      (js/content/keepsakes.js, S-082b; a found one always). A found one shows its name and, in the letter frame
+//      (.frame-letter), its lines word for word with the landmark's or the land's name under them; an unfound one shows
+//      "Keepsake {n} · ???" and nothing else.
 //    Scenes (90): every replayable scene the player has seen (js/scenes.js replayable, sceneSeen), in table order, with
 //      its realm chip. Its detail has Watch again: the journal closes silently, game.replayScene(id) plays it changing
 //      nothing, and on its SCENE_END (watched or skipped) the journal reopens on Lore with that scene's row selected and
@@ -21,7 +22,9 @@ import { REGIONS, SECRETS, secrets } from '../data.js';
 import { test } from '../cond.js';
 import { EV } from '../events.js';
 import { allScenes, replayable, sceneSeen } from '../scenes.js';
-import { has, t } from '../text/index.js';
+import { has, t, txt } from '../text/index.js';
+import { KEEPSAKES, keepsakeRealm } from '../content/keepsakes.js';
+import { REALMS } from '../realms/index.js';
 import { esc } from './keys.js';
 import { iconHtml } from './icons.js';
 import { REALM_TEXT, registerTab } from './journal.js';
@@ -66,16 +69,19 @@ registerLoreSection({
 // ------------------------------------------------------------------ Keepsakes
 /** a landmark's display name (G.world.landmarks by id, else the region name) */
 const landmarkName = (id) => (((G.world && G.world.landmarks) || []).find((l) => l.id === id) || REGIONS.find((r) => r.id === id) || {}).name || id;
+/** has Pip been to realm `id` (a debug realm is no land of his) */
+const beenTo = (S, id) => Object.hasOwn(REALMS, id) && !REALMS[id].debug && test(S, `realm:${id}.visited`);
 registerLoreSection({
   id: 'keepsakes', order: 20, title: 'ui.lore.keepsakes',
-  rows: (S) => SECRETS.map((s, i) => {
+  rows: (S) => [...SECRETS, ...KEEPSAKES.filter((s) => secrets.got(S, s.id) || beenTo(S, keepsakeRealm(s.id)))].map((s, i) => {
     const found = secrets.got(S, s.id);
-    return { id: s.id, n: i + 1, found, dim: !found, title: found ? s.name : t('ui.lore.unfound', { n: i + 1 }) };
+    return { id: s.id, n: i + 1, found, dim: !found, title: found ? txt(s.name) : t('ui.lore.unfound', { n: i + 1 }) };
   }),
   detail(r, el) {
     const s = secrets.get(r.id);
     if (!r.found || !s) { el.innerHTML = `<h3 class="jdt">${esc(r.title)}</h3>`; return; }
-    el.innerHTML = `<h3 class="jdt">${esc(s.name)}</h3><div class="frame-letter jletter">${s.lines.map((l) => `<p>${esc(l)}</p>`).join('')}<p class="jlm">${esc(landmarkName(s.landmark))}</p></div>`;
+    const where = s.landmark ? landmarkName(s.landmark) : (REALMS[keepsakeRealm(s.id)] || {}).name || keepsakeRealm(s.id);
+    el.innerHTML = `<h3 class="jdt">${esc(txt(s.name))}</h3><div class="frame-letter jletter">${s.lines.map((l) => `<p>${esc(txt(l))}</p>`).join('')}<p class="jlm">${esc(where)}</p></div>`;
   },
 });
 

@@ -9,6 +9,12 @@
 // A lands on the ground or, floating, on B.
 // S-054: the house front whose door leads into the test cottage (SANDBOX.house, .cottage): placed after every draw but the
 // decoration's, which skips its footprint (the draws themselves are unchanged). Not in the 'gap' layout.
+// S-080: two Lamplighter benches (W.waystones, js/travel.js), 1.8 m in from the step's (∓20, 0), where two rocks of the ring
+// stand; S-082a: a beacon (W.beacons, js/kit-mod.js), dark, in sight of all four views (G.debug.kit.beacon(on) lights it). A record is
+// no prop, collider or interactable: the frozen print is unchanged. Not in the 'gap' layout.
+// S-082b: one of each other piece of the kit, outside the ring of rocks, where no test stands: three pillars, the arch with a log niche
+// on its post, the ring, a lamp-stand to Look at (W.curios), a Hollow door (it leads to the test dungeon), a star door, a root-gate
+// (G.debug.kit.open(on)), and a keepsake behind the tallest pillar. All records, as above.
 import { RealmWorld, RECIPES } from '../world-realm.js';
 import { lerp, smoothstep, TAU } from '../../util.js';
 
@@ -23,6 +29,22 @@ export const SANDBOX = {
   // the test cottage. `door: true`: the portal is a door (js/portals.js); its back spawn 1.5 m out
   house: { x: 10.8, z: 0, rot: -Math.PI / 2, w: 4, d: 1.6, h: 3 },
   cottage: { id: 'sandbox:cottage', x: 10, z: 0, r: 1.2, facing: -Math.PI / 2, to: { realm: 'sandbox_cottage', spawn: 'entry' }, how: 'use', verb: 'Enter', name: 'A Test Cottage', back: 'cottage', door: true, debug: true },
+  benches: [
+    { id: 'b1', name: 'West Bench', region: 'sandbox', x: -18.2, z: 0, facing: Math.PI / 2 },
+    { id: 'b2', name: 'East Bench', region: 'sandbox', x: 18.2, z: 0, facing: -Math.PI / 2 },
+  ],
+  beacons: [{ id: 'sandbox', kind: 'beacon', x: -9, z: -12 }],
+  // (each of these faces the centre)
+  ruins: [
+    { id: 'pillar3', kind: 'kit_ruin_pillar', x: 8.6, z: -23.5, h: 3.2 }, { id: 'pillar2', kind: 'kit_ruin_pillar', x: 19.2, z: -17.2, h: 2.2 }, { id: 'pillar1', kind: 'kit_ruin_pillar', x: 25.2, z: 4.6, h: 1.2 },
+    { id: 'ring', kind: 'kit_ruin_ring', x: 14.5, z: -20.5 }, { id: 'arch', kind: 'kit_ruin_arch', x: 22.6, z: -12 },
+  ],
+  niche: { on: 'arch', at: [-0.82, 0.93, 0.405] },   // on the arch's post, its foot on the band round it
+  curio: { id: 'sandbox:curio', prop: 'kit_ruin_lampstump', verb: 'Look', label: 'ui.sandbox.curio.label', lines: ['ui.sandbox.curio.1', 'ui.sandbox.curio.2'], x: 24.6, z: -6.8 },
+  keepsake: { id: 'sandbox:k1', x: 8.91, z: -24.36, rot: Math.PI - 0.35 },
+  hollow: { id: 'sandbox:hollow', x: 22.5, z: 11.5, r: 1.2, to: { realm: 'sandbox_dungeon', spawn: 'entry' }, how: 'use', verb: 'Enter', name: 'Spiral door', back: 'centre', piece: 'kit_hollow_door', debug: true },
+  star: { id: 'star', type: 'star_door', x: 17.5, z: 18.5 },
+  rootgate: { id: 'sandbox:rootgate', x: -20.5, z: -15, home: 37, door: 'away' },   // (along the shore: home lies nowhere from here)
   grass: { n: 300, r: 28, s: [0.8, 1.5] },      // scales: the home scatter's grass and flower ranges
   flowers: { n: 40, r: 24, s: [0.7, 1.15] },
 };
@@ -95,6 +117,17 @@ export class SandboxWorld extends RealmWorld {
     this.portals.push({ ...C.portal, to: { ...C.portal.to }, needs: null, locked: null, bundle: 'home' });
     this.spawns.cottage = { x: C.cottage.x - 1.5, z: C.cottage.z, facing: C.cottage.facing, name: 'cottage door' };
     this.portals.push({ ...C.cottage, to: { ...C.cottage.to }, needs: null, locked: null, bundle: C.cottage.to.realm });
+    this.waystones = C.benches.map((b) => ({ ...b }));
+    this.beacons = C.beacons.map((b) => ({ ...b }));
+    const inward = (o) => Math.atan2(-o.x, -o.z);
+    this.ruins = C.ruins.map((b) => ({ ...b, rot: inward(b) }));
+    const post = this.ruins.find((b) => b.id === C.niche.on), [nx, ny, nz] = C.niche.at, cs = Math.cos(post.rot), sn = Math.sin(post.rot);
+    this.ruins.push({ id: 'niche', kind: 'kit_log_niche', x: post.x + nx * cs + nz * sn, y: this.ground(post.x, post.z) + ny, z: post.z - nx * sn + nz * cs, rot: post.rot });
+    this.curios = [{ ...C.curio, lines: [...C.curio.lines], rot: inward(C.curio) }];
+    this.secrets = [{ ...C.keepsake }];
+    this.portals.push({ ...C.hollow, to: { ...C.hollow.to }, facing: inward(C.hollow), needs: null, locked: null, bundle: C.hollow.to.realm });
+    this.gates.push({ ...C.star, rot: inward(C.star) });
+    this.rootGates = [{ ...C.rootgate }];
     // a ring of rocks, one every 30°
     for (let k = 0; k < C.rocks.n; k++) {
       const a = (k / C.rocks.n) * TAU + R.range(-C.rocks.jitter, C.rocks.jitter), s = R.range(C.rocks.s[0], C.rocks.s[1]);

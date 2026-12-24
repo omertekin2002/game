@@ -10,6 +10,10 @@ import { worldAll } from './lib/world-cache.js';
 import { LIGHTHOUSE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, healMossModel, healSpringModel, MOSS, SPRING, thornRingModel, gemPouchModel, propModel } from '../js/props.js';
 import { THORNS, THORN_RING } from '../js/gates.js';
 import { HOME_PORTALS, ROOT_DOOR } from '../js/content/portals.js';
+import { BENCH_LEVEL, HOME_BENCHES, JETTY } from '../js/content/benches.js';
+import { generateRealm } from '../js/realms/index.js';
+import { attachPost } from '../js/world-post.js';
+import { villagePlan } from '../js/village-layout.js';
 import PRINTS from './fixtures/world-prints.json';
 import POSTPASS from './fixtures/postpass-prints.json';
 
@@ -358,7 +362,7 @@ describe('generation-only arrays (S-016)', () => {
     const portals = w.portalAnchors, spawns = JSON.stringify(w.spawns);
     w.postReach();
     for (const k of POST_PASSES) {
-      w['place' + k[0].toUpperCase() + k.slice(1)]();
+      w[k === 'waystones' ? 'placeBenches' : 'place' + k[0].toUpperCase() + k.slice(1)]();
       expect(w[k]).not.toBe(first[k]);   // it ran again
       expect({ seed: w.seed, k, list: w[k] }).toEqual({ seed: w.seed, k, list: first[k] });
     }
@@ -659,3 +663,93 @@ test('the root door on 7151: at the Great Tree\'s north side, facing north, its 
 test('on seeds 1–12 and 23 the root door stands within 0.6 m of its anchor, its apron dry, clear and reached', () => {
   expect(SWEEP.map((seed) => [seed, rootDoorFaults(worldAll(seed))]).filter(([, bad]) => bad.length)).toEqual([]);
 }, SWEEP_SLOW);
+
+// ---------------------------------------------------------------- the Lamplighter benches (S-082a, atlas-home.md#benches)
+/** each bench's point and ring (HOME_BENCHES), worked out here from the atlas's words rather than the pass's own table */
+function benchAnchors(w) {
+  const b = w.bridges.find((q) => q.id === 'peaks'), h = w.npcSpots.hoot, m = w.landmarks.find((l) => l.id === 'meadow'), a = (150 * Math.PI) / 180, d = m.prop.r + 5;
+  const east = Math.max(b.ax, b.bx), ez = b.ax > b.bx ? b.az : b.bz;
+  return { b1: [-6.5, 9.5, 0, 3], b2: [h.x + 4, h.z, 2, 6], b3: [east + 6, ez, 2, 8], b4: [JETTY.x, JETTY.z - 3, 0, 4], b5: [m.x + Math.sin(a) * d, m.z - Math.cos(a) * d, 0, 5] };
+}
+/** what a bench must look at → [x, z] */
+function benchView(w, b) {
+  const near = (pts) => pts.reduce((q, p) => (Math.hypot(p.x - b.x, p.z - b.z) < Math.hypot(q.x - b.x, q.z - b.z) ? p : q));
+  const lm = (id) => w.landmarks.find((l) => l.id === id);
+  return { b1: () => lm('great_tree'), b2: () => near(w.paths.woods), b3: () => near(w.river), b4: () => ({ x: JETTY.x, z: JETTY.z + 12 }), b5: () => lm('meadow') }[b.id]();
+}
+const boxOf = (b) => ({ shape: 'obb', x: b.x, z: b.z, hx: 0.9, hz: 0.275, rot: b.facing });
+const spotAt = (b, d, u = 0) => [b.x + Math.sin(b.facing) * d + Math.cos(b.facing) * u, b.z + Math.cos(b.facing) * d - Math.sin(b.facing) * u];
+/** the problems with world w's benches → [] */
+function benchFaults(w, reach) {
+  const bad = [], A = benchAnchors(w), L = w.waystones;
+  if (L.map((b) => b.id).join() !== 'b1,b2,b3,b4,b5') return [['ids', L.map((b) => b.id)]];
+  const others = [...w.shells, ...w.lanterns, ...w.secrets, ...w.reasons, ...w.thorns, ...w.courses, ...w.portalAnchors, w.rootDoor].filter((q) => q.x != null);
+  for (const [i, b] of L.entries()) {
+    const say = (m) => bad.push([b.id, m]), R = HOME_BENCHES[i], [ax, az, r0, r1] = A[b.id], d = Math.hypot(b.x - ax, b.z - az), v = benchView(w, b), box = boxOf(b);
+    if (b.name !== R.name || b.region !== R.region || w.regionAt(b.x, b.z) !== REGION[R.region.toUpperCase()]) say('record');
+    if (d < r0 - 0.01 || d > r1 * 2 + 4.01) say(`${d.toFixed(1)} m from its point`);
+    if (Math.abs(b.y - w.hAt(b.x, b.z)) > 0.001 || JSON.stringify(b.solid) !== '{"hx":0.9,"hz":0.275,"h":1.35}') say('y or solid');
+    if (!w.postOk(b.x, b.z, reach)) say('default rule');
+    if (Math.abs(Math.sin((b.facing - Math.atan2(v.x - b.x, v.z - b.z)) / 2)) > 0.001) say('does not face its view');
+    if (others.some((q) => Math.hypot(q.x - b.x, q.z - b.z) < 2)) say('on an earlier pass\'s item');
+    // the ground under it is level, its ends have room, and the way out in front of it is open
+    const h = [[0.275, 0.9], [0.275, -0.9], [-0.275, 0.9], [-0.275, -0.9]].map(([f, u]) => w.hAt(...spotAt(b, f, u)));
+    if (Math.max(...h) - Math.min(...h) > BENCH_LEVEL) say('tilted');
+    if (w.collidersNear(b.x, b.z, 3, () => true).some((c) => shapeDist(c, ...spotAt(b, 0, 0.9)) < 1 || shapeDist(c, ...spotAt(b, 0, -0.9)) < 1)) say('an end by a solid');
+    for (const f of [1.2, 1.9, 2.6]) {
+      const [x, z] = spotAt(b, f);
+      if (!w.walkable(x, z) || w.hAt(x, z) < 0.3 || !w.isReached(reach, x, z, false) || w.colliders.some((c) => shapeDist(c, x, z) < 0.6)) say(`shut in ${f} m ahead`);
+    }
+    // the wide views (the river, the sea, the windmill): 15 m of the line of sight, or as far as what it looks at, with nothing tall in
+    // its middle and no trunk so near that its crown hangs over it
+    if (['b3', 'b4', 'b5'].includes(b.id)) for (let f = 0.5; f <= Math.min(15, Math.hypot(v.x - b.x, v.z - b.z) - (b.id === 'b5' ? v.prop.r + 0.5 : 0)); f += 0.25) {
+      const [x, z] = spotAt(b, f), c = w.collidersNear(x, z, 1.5, (q) => q.y1 > b.y + 1.01 && shapeDist(q, x, z) < (q.kind.startsWith('tree_') ? 1.4 : 0.45))[0];
+      if (c) { say(`a ${c.kind} in its view, ${f} m ahead`); break; }
+    }
+    if (b.id === 'b1') for (let x = -13.8; x <= 13.8; x += 0.1) if (shapeDist(box, x, 9) < 1.19 || b.z > 9) { say('by the z = 9 test line, or not on Shellby\'s side of it'); break; }
+    for (const c of w.courses) if ((c.line || []).some(([x, z]) => shapeDist(box, x, z) < 2.9)) say('on the sled run');
+  }
+  return bad;
+}
+/** the reach grid with every solid of the passes stamped in, the benches' own too */
+const benchReach = (w, own = false) => w.postWalkWith(w.postSolids(['reasons', 'thorns', 'courses', ...(own ? ['waystones'] : [])]));
+
+test('five benches on 7151, each by its point, in its region, facing its view, the first ring kept', () => {
+  const w = world(CFG.seed), A = benchAnchors(w);
+  expect(benchFaults(w, benchReach(w))).toEqual([]);
+  expect(w.waystones.map((b) => b.name)).toEqual(['Shellby\'s Bench', 'Woods Bench', 'Peaks Bench', 'Shores Bench', 'Meadow Bench']);
+  for (const b of w.waystones) expect({ id: b.id, near: Math.hypot(b.x - A[b.id][0], b.z - A[b.id][1]) <= A[b.id][3] }).toEqual({ id: b.id, near: true });
+  expect(Object.keys(w.genT)).toContain('waystones');
+}, SLOW);
+test('on seeds 1–12 and 23 all five benches obey their rules, and Pip can stand up from every one', () => {
+  const off = [];
+  for (const seed of SWEEP) {
+    const w = worldAll(seed), bad = benchFaults(w, benchReach(w)), after = benchReach(w, true);
+    for (const b of w.waystones) if (!w.isReached(after, ...spotAt(b, 1.2), false)) bad.push([b.id, 'shut in by the benches themselves']);
+    if (bad.length) off.push([seed, bad]);
+  }
+  expect(off).toEqual([]);
+}, SWEEP_SLOW);
+test('the benches as solids: a box each, turned with it; everything stays reachable, the village keeps every prop it had', () => {
+  const w = generateRealm('home', { seed: CFG.seed }), before = w.bfs(w.buildWalk()), added = attachPost(w).filter((c) => c.kind === 'bench');
+  expect(added.map((c) => c.post)).toEqual(['b1', 'b2', 'b3', 'b4', 'b5']);
+  for (const [i, c] of added.entries()) {
+    const b = w.waystones[i];
+    for (const [f, u, inside] of [[0, 0.85, true], [0, -0.85, true], [0.23, 0, true], [0.33, 0, false], [0, 0.95, false], [0.6, 0.6, false]]) {
+      expect({ id: b.id, f, u, inside: w.colliderDist(c, ...spotAt(b, f, u)) < 0 }).toEqual({ id: b.id, f, u, inside });
+    }
+    expect(c.y1).toBeCloseTo(b.y + 1.35, 5);
+    expect(c.y0).toBeLessThanOrEqual(b.y);
+    // its arrival spawn is where he stands up
+    const s = w.spawns['bench_' + b.id.slice(1)], [x, z] = spotAt(b, 1.2);
+    expect(Math.hypot(s.x - x, s.z - z)).toBeLessThan(0.001);
+    expect([s.facing, s.name]).toEqual([b.facing, b.name]);
+  }
+  expect(attachPost(w)).toEqual([]);   // once only
+  const after = w.bfs(w.buildWalk());
+  expect(w.reachTargets().filter((t) => w.isReached(before, t.x, t.z, t.adj) && !w.isReached(after, t.x, t.z, t.adj))).toEqual([]);
+  const plain = generateRealm('home', { seed: CFG.seed, waystones: false });
+  attachPost(plain);
+  const props = (q) => villagePlan(q).props.map((p) => [p.kind, p.x, p.z]);
+  expect(props(w)).toEqual(props(plain));
+}, SLOW);

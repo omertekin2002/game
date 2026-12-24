@@ -3,3 +3,19 @@
 export const SIZE = 360, HALF = 180, N = SIZE + 1;
 export const CHUNK = 40;
 export const NCH = Math.ceil(SIZE / CHUNK);
+/** the Lamplighter kit's solids (S-082a; docs/roadmap/bible/atlas-isles.md#shared): the `solid` a record of W.waystones or
+ *  W.beacons carries, which world-post.js attachPost makes a collider. Half length, half depth and height of a bench; a
+ *  beacon's plinth and height at scale 1; a jetty lamp's post */
+export const KIT_SOLID = { bench: { hx: 0.9, hz: 0.275, h: 1.35 }, beacon: { r: 0.5, h: 1.6 }, lamp: { r: 0.14, h: 3.2 } };
+/** the same for the pieces of S-082b and the shipped props a curio may bring, by prop type (js/props-kit.js; a piece's own frame, +z
+ *  its front). `parts`: several solids; `over` (m): one that starts that high, to walk under; `body: false`: nothing to bump into,
+ *  only no grass through the slab and its kerb; `cover`: there only while what covers the piece is (a root-gate's earth, kit-mod.js) */
+export const PIECE_SOLID = {
+  kit_ruin_pillar: { r: 0.45, h: 2.2 }, kit_ruin_arch: { parts: [{ x: -0.82, r: 0.44, h: 2.8 }] }, kit_ruin_lampstump: { r: 0.36, h: 1.1 },
+  kit_ruin_ring: { r: 1.75, h: 0.1, body: false }, kit_log_niche: { hx: 0.225, hz: 0.175, h: 0.6 },
+  kit_hollow_door: { hx: 1.3, hz: 0.27, h: 2.6 }, gate_star_door: { hx: 1, hz: 0.17, h: 2.8 },
+  kit_rootgate: { parts: [{ z: 4.5, r: 1.5, h: 2.7 }, { z: -4.95, r: 1.3, h: 1.9 }, { z: -0.2, hx: 0.72, hz: 3.1, h: 2.8, over: 1.2 }, { z: 5.5, r: 1.05, h: 0.95, cover: true }] },
+  sign: { hx: 0.5, hz: 0.1, h: 1.3 }, pot: { r: 0.3, h: 0.57 },
+};
+/** Pip arrives, and stands up, this far (m) in front of a bench */
+export const BENCH_FRONT = 1.2;

@@ -8,7 +8,7 @@
 // and the boss room as a spiral.
 import { SEED_ORDER, SEEDS, BOSSES, HANDOVER } from '../data.js';
 import { hud as TH } from '../tune.js';
-import { drawIcon, iconImg, iconUrl } from './icons.js';
+import { drawIcon, iconImg, iconUrl, sheetReady } from './icons.js';
 import { hudObjective, questMarker } from '../quests.js';
 import { labelChart } from '../cloudbell/chart.js';
 import { gardenGoal } from '../cloudbell/gardens.js';
@@ -18,7 +18,7 @@ const TAU = Math.PI * 2, D2R = Math.PI / 180;
 const wrap = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
 const C = { cream: '#fff6e2', brown: '#7a4b2a', brownD: '#4a2c1a', tick: '#b48a5a', north: '#e0607a', gold: '#f5c040', coral: '#ff7a6a', green: '#5fae3e', ink: '#5a3a24' };
 const ARENA_ICON = { woods: 'icon_woods', peaks: 'icon_peaks', shores: 'icon_shores' };
-const FB = { tree: '✿', altar: '✿', arena: '!', shop: '$', waypoint: '★', landmark: '◆', chest: '▣', via: '!', quest: '!', exit: '⌂' };
+const FB = { tree: '✿', altar: '✿', arena: '!', shop: '$', waypoint: '★', landmark: '◆', chest: '▣', via: '!', quest: '!', exit: '⌂', bench: '@' };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** the next thing to do as { id (marker id), x, z, text, short } or null (the isle is blooming). S-036: a quest answers
@@ -357,24 +357,45 @@ export class MapCard {
     this.cv = card.querySelector('canvas');
     this.x = this.cv.getContext('2d');
     this.cursor = null;          // keyboard / pad cursor (world x, z) or null
+    this.sel = null;             // S-080: the found bench chosen on it (ctx.benches), for fast travel
     this.cv.addEventListener('pointerdown', (e) => { e.preventDefault(); this.click(e); });
   }
   /** world ↔ canvas (CSS px) */
   toWorld(cx, cy) { const s = this.sc; return { x: (cx - this.cw / 2) / s, z: (cy - this.cw / 2) / s }; }
   open(ctx) {
-    this.ctx = ctx;   // { mapImg, labels, W, S, pl, facing, halfFov, list, obj }
+    this.ctx = ctx;   // { mapImg, labels, W, S, pl, facing, halfFov, list, obj, benches: [{ id, x, z, name }] }
     this.cursor = null;
+    this.select(null);
+    iconImg('icon_chest');
+    this.fit();
+    sheetReady('icons_hud').then(() => { if (this.ctx === ctx) this.draw(); });   // the benches' marker
+  }
+  /** the canvas at its size on screen, drawn (again whenever its tab shows it) */
+  fit() {
+    const ctx = this.ctx;
     const cw = this.cv.clientWidth || 600, d = Math.min(2, window.devicePixelRatio || 1);
     this.cw = cw; this.d = d; this.sc = cw / (ctx.W.size * 0.92);
     this.cv.width = this.cv.height = Math.round(cw * d);
-    iconImg('icon_chest');
     this.draw();
   }
   click(e) {
     if (!this.ctx) return;
     const r = this.cv.getBoundingClientRect();
     const p = this.toWorld(((e.clientX - r.left) / r.width) * this.cw, ((e.clientY - r.top) / r.height) * this.cw);
-    this.place(p.x, p.z);
+    this.at(p.x, p.z);
+  }
+  /** the found bench drawn at (x, z), or null */
+  benchAt(x, z) {
+    let best = null, bd = 16 / this.sc;
+    for (const b of this.ctx.benches || []) { const d = Math.hypot(b.x - x, b.z - z); if (d < bd) { bd = d; best = b; } }
+    return best;
+  }
+  select(b) { if (b === this.sel) return; this.sel = b; this.onSelect && this.onSelect(b); }
+  /** a click, a tap or a confirm at (x, z): it chooses the bench there, else moves the marker */
+  at(x, z) {
+    const b = this.benchAt(x, z);
+    this.select(b);
+    if (b) this.draw(); else this.place(x, z);
   }
   /** place a waypoint (or remove it when placed on the current one) */
   place(x, z) {
@@ -389,12 +410,19 @@ export class MapCard {
   nudge(ax, ay, dt) {
     if (!this.ctx) return;
     if (!this.cursor) this.cursor = { x: this.ctx.pl.x, z: this.ctx.pl.z };
-    const half = this.ctx.W.half;
-    this.cursor.x = Math.max(-half, Math.min(half, this.cursor.x + ax * 120 * dt));
-    this.cursor.z = Math.max(-half, Math.min(half, this.cursor.z - ay * 120 * dt));
+    const half = this.ctx.W.half, v = (this.ctx.W.size / 3) * dt;   // the whole map in three seconds, whatever the land's size
+    this.cursor.x = Math.max(-half, Math.min(half, this.cursor.x + ax * v));
+    this.cursor.z = Math.max(-half, Math.min(half, this.cursor.z - ay * v));
+    if (this.sel && this.benchAt(this.cursor.x, this.cursor.z) !== this.sel) this.select(null);
     this.draw();
   }
-  confirm() { if (this.cursor) this.place(this.cursor.x, this.cursor.z); else if (this.ctx) { this.cursor = { x: this.ctx.pl.x, z: this.ctx.pl.z }; this.draw(); } }
+  /** the cursor appears, then acts where it is; on the bench it has chosen it travels */
+  confirm() {
+    if (!this.ctx) return;
+    if (!this.cursor) { this.cursor = { x: this.ctx.pl.x, z: this.ctx.pl.z }; this.draw(); return; }
+    const { x, z } = this.cursor;
+    if (this.sel && this.benchAt(x, z) === this.sel) this.onTravel && this.onTravel(this.sel); else this.at(x, z);
+  }
   draw() {
     const c = this.ctx;
     if (!c) return;
@@ -405,6 +433,7 @@ export class MapCard {
     if (c.W.dungeon) this.drawDungeon(c, s);
     else this.drawLand(c, s, w);
     for (const m of c.list) badge(x, m, m.x * s, m.z * s, m.kind === 'landmark' ? 9 : 12, { ring: c.obj && c.obj.id === m.id ? C.gold : m.kind === 'arena' && !m.beaten ? C.coral : null });
+    if (!c.W.dungeon) for (const b of c.benches || []) badge(x, { kind: 'bench', icon: 'icons_hud:marker_bench' }, b.x * s, b.z * s, b === this.sel ? 14 : 11, { ring: b === this.sel ? C.gold : null });
     this.drawPip(c, s);
     x.restore();
   }
@@ -417,11 +446,12 @@ export class MapCard {
     // off the names already placed (visited names first; a '???' with no free spot is left out rather than drawn over one)
     const fpx = Math.round(Math.max(13, 18 * (w / 600)));
     x.font = `700 ${fpx}px Fredoka, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const marks = c.benches && c.benches.length ? [...c.list, ...c.benches] : c.list;
     const placed = [], seen = (r) => !!(c.S && c.S.visited && r.key != null && c.S.visited[r.key]);   // r.key: ui.setMap (S-027)
     for (const r of (c.labels || []).slice().sort((a, b) => seen(b) - seen(a))) {
       const vis = seen(r), t = vis ? r.name : '???';
       const tw = x.measureText(t).width, lx = r.x * s;
-      const freeOfMarks = (ly) => !c.list.some((m) => { const br = (m.kind === 'landmark' ? 9 : 12) + 3; return Math.abs(m.x * s - lx) < tw / 2 + br && Math.abs(m.z * s - ly) < fpx / 2 + br; });
+      const freeOfMarks = (ly) => !marks.some((m) => { const br = (m.kind === 'landmark' ? 9 : 12) + 3; return Math.abs(m.x * s - lx) < tw / 2 + br && Math.abs(m.z * s - ly) < fpx / 2 + br; });
       const freeOfNames = (ly) => !placed.some((p) => Math.abs(p.x - lx) < (p.w + tw) / 2 + 6 && Math.abs(p.y - ly) < fpx + 4);
       let ly = null;
       for (const dy of [-22, -46, 20, -70, 44]) if (freeOfMarks(r.z * s + dy) && freeOfNames(r.z * s + dy)) { ly = r.z * s + dy; break; }

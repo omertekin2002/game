@@ -35,6 +35,8 @@ import { GATES, gateFlag } from './gates.js';
 import { REALMS } from './realms/index.js';
 import { ENTRANCE_KINDS } from './realms/place.js';
 import { t as text } from './text/index.js';
+import { wakeBench, benchFront, benchNum } from './travel.js';
+import { decoCovered } from './world-post.js';
 import { paramsOf } from './ai/index.js';
 
 const _v = new THREE.Vector3(), _q = new THREE.Vector3(), _hb = {}, _aim = {}, _probe = {}, _kd = { x: 0, z: 0 }, _near = [], _cuts = [];
@@ -161,9 +163,10 @@ export function hudFields(e) {
 
 /** where Pip wakes after "Pip got dizzy!" (docs/roadmap/bible/systems.md#dizzy-rules) → { x, z, facing, spawn, toast }:
  *  home by the Great Tree (LOCKED line); a dungeon or Hollow at its entrance (`entry`, bible dungeons.md#rules R3: every
- *  puzzle state is kept), "Pip woke up at the entrance."; any other realm at its arrival spawn, "Pip woke up by the
+ *  puzzle state is kept), "Pip woke up at the entrance."; any other realm in front of the last bench he sat on there
+ *  (S-080, save S), "Pip woke up by the bench.", else at its arrival spawn ("… on the jetty."), "Pip woke up by the
  *  <spawn name>." */
-export function wakeSpot(W) {
+export function wakeSpot(W, S = null) {
   const id = (W && W.realm) || 'home';
   if (id === 'home') return { x: W.spawn.x, z: W.spawn.z, facing: Math.PI, spawn: null, toast: 'Pip woke up by the Great Tree.' };
   const R = REALMS[id];
@@ -172,7 +175,9 @@ export function wakeSpot(W) {
     return { x: s.x, z: s.z, facing: s.facing ?? Math.PI, spawn: key, toast: text('ui.dizzy.entrance') };
   }
   const key = R && W.spawns && W.spawns[R.arrive] ? R.arrive : null, s = key ? W.spawns[key] : W.spawn;
-  return { x: s.x, z: s.z, facing: s.facing ?? Math.PI, spawn: key, toast: `Pip woke up by the ${s.name || 'start'}.` };
+  const b = wakeBench(S, W), at = b && 'bench_' + benchNum(b.id);   // (a land with spawns for its benches: the save names that one)
+  if (b) return { ...benchFront(W, b), spawn: W.spawns && W.spawns[at] ? at : key, toast: text('ui.dizzy.bench') };
+  return { x: s.x, z: s.z, facing: s.facing ?? Math.PI, spawn: key, toast: key === 'jetty' ? text('ui.dizzy.jetty') : `Pip woke up by the ${s.name || 'start'}.` };
 }
 
 export const CombatMixin = {
@@ -186,7 +191,8 @@ export const CombatMixin = {
       if (!a) this.cutHash.set(key, (a = []));
       a.push(o);
     };
-    for (const d of W.deco) if (d.type === 'tallgrass') add(d, 'grass');
+    const covered = decoCovered(W);   // (what Scenery does not draw)
+    for (const d of W.deco) if (d.type === 'tallgrass' && !covered(d)) add(d, 'grass');
     for (const p of W.props) {
       if (p.removed) continue;
       if (p.type === 'bush') add(p, 'bush');
@@ -614,7 +620,7 @@ export const CombatMixin = {
         for (const p of this.projectiles) p.pop(false);
         this.enemies = []; this.projectiles = [];
         S.hp = S.maxHp;
-        const w = wakeSpot(this.world), at = ret || w;
+        const w = wakeSpot(this.world, S), at = ret || w;
         wakeToast = at.toast;
         pl.place(at.x, at.z, at.facing);
         pl.iframes = 1.5;
@@ -625,7 +631,7 @@ export const CombatMixin = {
         this.updateMusic(true);
         if (this.realms && !ret) this.realms.lastSpawn = w.spawn;
         this.events.emit(EV.RESPAWN, {});
-      }, () => this.ui.toast(wakeToast || wakeSpot(this.world).toast));
+      }, () => this.ui.toast(wakeToast || wakeSpot(this.world, this.S).toast));
     }
   },
   killEnemy(e) {

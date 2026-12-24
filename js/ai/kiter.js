@@ -8,6 +8,7 @@ import { G, sfx } from '../core.js';
 import { dampAngle, rand, TAU } from '../util.js';
 import { actors as TA } from '../tune.js';
 import { throwSnowball } from './lobber.js';
+import { goesUnder } from '../phys.js';
 
 const LEDGE = 0.6;              // a retreat step never drops (or climbs) more than this (m)
 const FAN = [0, 0.5, -0.5, 1.05, -1.05];   // retreat bearings tried, off straight away from Pip (rad; ±60°)
@@ -15,13 +16,13 @@ const STUCK = 0.35;             // a retreat that makes less than this share of 
 const _near = [];
 
 /** a free step for it toward bearing a: walkable land above the water line, no ledge, no arena (e.canGo), clear of
- *  every body collider */
+ *  every body collider it cannot walk under */
 export function freeAhead(W, e, a, L = e.r + 0.5) {
   const x = e.pos.x + Math.sin(a) * L, z = e.pos.z + Math.cos(a) * L;
   if (!W.walkable(x, z) || W.hAt(x, z) < 0.05 || !e.canGo(x, z)) return false;
   if (Math.abs(W.ground(x, z) - e.pos.y) > LEDGE) return false;
   W.nearColliders(x, z, e.r + 1.5, _near);
-  for (const c of _near) if (c.body !== false && W.colliderDist(c, x, z) < e.r) return false;
+  for (const c of _near) if (c.body !== false && !goesUnder(c, e.pos.y) && W.colliderDist(c, x, z) < e.r) return false;
   return true;
 }
 function shoot(e, d, toP) {

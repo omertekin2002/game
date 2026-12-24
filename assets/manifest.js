@@ -110,6 +110,8 @@ window.ASSET_MANIFEST = {
     nook_window_night: { src: 'assets/sprites/nook_window_night.webp', deferred: true },   // ... by night
     decal_glowbud_door: { src: 'assets/realms/under_roots/decal_glowbud_door.webp', realm: 'under_roots' },   // S-062: the glowbud door's painted face (fallback: the code bud)
     fx_drip: { src: 'assets/realms/under_roots/fx_drip.webp', frames: 8, fps: 12, realm: 'under_roots' },     // S-062: a drop falling (5 frames), its gold ring (3), 64² each
+    kit_spiral: { src: 'assets/sprites/kit_spiral.webp', lo: 'assets/sprites/kit_spiral_lo.webp', deferred: true },   // S-082a: the Lamplighters' Spiral, a carved groove of gold in pale stone (js/kit-mod.js)
+    fx_beacon_glow: { src: 'assets/sprites/fx_beacon_glow.webp', deferred: true },         // S-082a: a lamp's round glow (additive)
     // prop_sled_board: { src: 'assets/sprites/prop_sled_board.webp' },   // S-158a: the painted slate of the Sledding Times board; fallback: drawn (js/sled/models.js)
   },
   models: {
@@ -230,6 +232,26 @@ window.ASSET_MANIFEST = {
     // nook_frame: { src: 'assets/models/nook_frame.glb', height: 1 },
     // nook_sconce: { src: 'assets/models/nook_sconce.glb', height: 1 },
     // nook_shelf: { src: 'assets/models/nook_shelf.glb', height: 1 },   // S-056b: its niches and plaque where SHELF has them
+    // S-082a the Lamplighter kit (code-built in js/props-kit.js; ART BRIEFs: docs/roadmap/bible/atlas-isles.md#kit-bench, #kit-beacon,
+    // #kit-jetty). One mesh, named after its slot, in local metres with kit_village's vertex data (js/props.js paintedPart); its
+    // Spiral, its panes and its light stay the game's own, so it leaves the round hole and the eight round windows open:
+    // kit_bench: { src: 'assets/models/kit_bench.glb', height: 1.35 },
+    // kit_beacon: { src: 'assets/models/kit_beacon.glb', height: 1.6 },
+    // kit_jetty_lamp: { src: 'assets/models/kit_jetty_lamp.glb', height: 3.24 },
+    // S-082b the rest of the kit (js/props-kit.js; ART BRIEFs: atlas-isles.md#kit-ruins, #kit-log-niche, #kit-hollow-door, #kit-root-gate,
+    // systems.md#brief-gates). Their Spirals and what shines on them stay the game's own, so each keeps the places in SPIRALS, HOLLOW_DOOR,
+    // ROOT_DOOR and STAR_DOOR. The pillar is stretched to 1.2-3.2 m and has a flat strip in front; the root-gate's long axis is z, its
+    // door looks along +z, and the earth that seals it is a slot of its own, like the log's page; the origin is each one's bottom centre:
+    // kit_ruin_pillar: { src: 'assets/models/kit_ruin_pillar.glb', height: 2.2 },
+    // kit_ruin_arch: { src: 'assets/models/kit_ruin_arch.glb', height: 2.8 },
+    // kit_ruin_lampstump: { src: 'assets/models/kit_ruin_lampstump.glb', height: 1.1 },
+    // kit_ruin_ring: { src: 'assets/models/kit_ruin_ring.glb', height: 0.27 },
+    // kit_log_niche: { src: 'assets/models/kit_log_niche.glb', height: 0.6 },
+    // kit_log_page: { src: 'assets/models/kit_log_page.glb', height: 0.18 },
+    // kit_hollow_door: { src: 'assets/models/kit_hollow_door.glb', height: 2.98 },   // (2.6 without its lamp)
+    // kit_rootgate: { src: 'assets/models/kit_rootgate.glb', height: 2.8 },
+    // kit_rootgate_plug: { src: 'assets/models/kit_rootgate_plug.glb', height: 1.0 },
+    // gate_star_door: { src: 'assets/models/gate_star_door.glb', height: 2.8 },
   },
   ui: {
     title: { src: 'assets/ui/title.jpg' },
@@ -279,6 +301,11 @@ window.ASSET_MANIFEST = {
     // S-052b the item icons' atlas (8 × 6 cells of 128² when whole; a row per sheet of 8, appended with pack_atlas.py
     // --append, so cells never move): row 4, keys and dungeon, came first. Read as 'icons_items:<cell>' (js/hud/icons.js)
     icons_items: { src: 'assets/ui/icons_items.webp', atlas: 'assets/ui/icons_items.json' },
+    // S-080 the map card: the World tab's painting (1600 × 1000: js/chart.js's node units; loaded on the first chart opened with
+    // the item; fallback: drawn parchment), a roundel per land and the map markers (16 cells of 128² each)
+    ui_chart_world: { src: 'assets/ui/ui_chart_world.webp' },
+    icons_lands: { src: 'assets/ui/icons_lands.webp', atlas: 'assets/ui/icons_lands.json' },
+    icons_hud: { src: 'assets/ui/icons_hud.webp', atlas: 'assets/ui/icons_hud.json' },
     // S-046 the Bestiary's painted cards (384², core; js/hud/journal-best.js; fallback: a cream disc with the sprite)
     card_slime: { src: 'assets/ui/cards/card_slime.webp' },
     card_mushroom: { src: 'assets/ui/cards/card_mushroom.webp' },

@@ -1,29 +1,12 @@
 // The realm swap's pure parts (S-021, docs/roadmap/bible/systems.md#realm-swap): where Pip lands, which realm a save or
 // the ?realm= debug flag asks for, and what a save stores of the realm Pip is in. No Three.js, no DOM: unit-tested in
 // tests/realm-swap.test.js; js/realms/manager.js and js/game.js use them.
-import { TAU } from '../util.js';
 import { test as condTest } from '../cond.js';
+export { standable, walkableNear, benchFront, rootGateYaw, rootGateDoor, dressKit } from './dress.js';
 
 const num = (v) => (v != null && v !== '' && Number.isFinite(+v) ? +v : null);
 /** realm kinds whose save stores the entrance spawn, not Pip's spot (bible: dungeons and Hollows restart at the door) */
 export const ENTRANCE_KINDS = new Set(['dungeon', 'hollow']);
-
-/** may Pip be put down at (x, z) on W: walkable, and clear of an interior's furniture (W.clearAt, S-054) */
-export const standable = (W, x, z) => W.walkable(x, z) && (!W.clearAt || W.clearAt(x, z));
-
-/** (x, z) when it is standable on W, else the nearest standable point within maxR m (rings every `step` m, each ring
- *  walked clockwise from +Z), else null */
-export function walkableNear(W, x, z, maxR = 6, step = 0.5) {
-  if (standable(W, x, z)) return { x, z };
-  for (let r = step; r <= maxR + 1e-9; r += step) {
-    const n = Math.max(8, Math.ceil((TAU * r) / step));
-    for (let k = 0; k < n; k++) {
-      const a = (k / n) * TAU, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r;
-      if (standable(W, px, pz)) return { x: px, z: pz };
-    }
-  }
-  return null;
-}
 
 /** the realm a save Continues in, when it is not home → { id, spawn, at: { x, z, facing, pitch } | null } or null (home,
  *  no realm, an id this build lacks (S-024's shape-only rule: kept in the save, Pip plays at home), or, without ?debug=1, a

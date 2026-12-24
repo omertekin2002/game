@@ -37,6 +37,9 @@ export function walkOK(W, x, z) {
   return true;
 }
 
+/** does an overhead part (c.over) start above the head of a walker at height y, `tall` m high? (creatures that look before they
+ *  step ask it too) */
+export const goesUnder = (c, y, tall = HEAD) => c.over === true && c.y0 > y + tall - 0.02;
 /** a collider a walker with feet at o.feetY may pass: the standable top it stands on (o.on) or one whose top its feet
  *  are already at (reached by jumping: tops are never stepped onto, so there is no threshold to flicker at), or an
  *  overhead part (c.over: eaves, awnings, a declared overhead) that starts above its head — only those: a prop on a
@@ -44,14 +47,16 @@ export function walkOK(W, x, z) {
  *  and a walk downhill along a boulder flickered it solid / passable). An overhead part (bottom above a step) the
  *  walker already overlapped at the start of the step (o.x0 / o.z0) stays passable while it does: the feet height only
  *  decides on the way in, so terrain that rises under the part can't flicker it either (a jump under it is stopped by
- *  the ceiling instead: headroom). Every other collider blocks at every height */
+ *  the ceiling instead: headroom). The same goes for walkers that pass no feet (creatures, villagers: o.y, the height they
+ *  walk at, and o.tall when they are not HEAD high), or the arch of a root-gate would be a wall to all but Pip. Every other
+ *  collider blocks at every height */
 function passable(c, o) {
-  if (o.feetY == null) return false;
   if (c.over) {
-    if (c.y0 > o.feetY + HEAD - 0.02) return true;
-    if (c.y0 > o.feetY + OVER && o.x0 != null && shapeDist(c, o.x0, o.z0, _po) < o.r - 0.005) return true;
+    const y = o.feetY ?? o.y;
+    if (goesUnder(c, y, o.tall)) return true;
+    if (c.y0 > y + OVER && o.x0 != null && shapeDist(c, o.x0, o.z0, _po) < o.r - 0.005) return true;
   }
-  if (!c.stand || TM.standOnProps === false) return false;
+  if (o.feetY == null || !c.stand || TM.standOnProps === false) return false;
   return c === o.on || c.y1 <= o.feetY + 0.05;
 }
 /** the highest feet y a walker of radius r at (x, z) with feet at feetY may rise to: the bottom of the lowest overhead
@@ -71,14 +76,15 @@ function deckWall(W, b, x, z, o) {
 
 /**
  * Move entity e (with e.pos Vector3) by (dx, dz). o: { r, flying, collideProps, extra: [{x, z, r}], custom(x, z) → bool,
- * arena: {x, z, r}, feetY (enables standable tops, overheads, deck walls), grounded (false: airborne), on (the standable
- * collider the walker stands on), slide (collide-and-slide along unwalkable edges) }. Returns true if the movement was
+ * arena: {x, z, r}, feetY (enables standable tops, deck walls and the hop's rules), grounded (false: airborne), on (the standable
+ * collider the walker stands on), slide (collide-and-slide along unwalkable edges), tall (without feetY: its height, HEAD m
+ * unless given: what is over it is no wall) }. Returns true if the movement was
  * (partially) blocked.
  */
 export function moveCircle(W, e, dx, dz, o) {
   const r = o.r;
   const x0 = e.pos.x, z0 = e.pos.z;
-  if (o.feetY != null) { o.x0 = x0; o.z0 = z0; }   // the step's start: overhead parts already overlapped stay passable
+  o.x0 = x0; o.z0 = z0; o.y = e.pos.y;   // the step's start: overhead parts already overlapped stay passable
   let nx = x0 + dx, nz = z0 + dz;
   let blocked = false;
   if (!standOK(W, nx, nz, o)) {
