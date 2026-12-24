@@ -355,7 +355,9 @@ test('S-085: what hangs in the air: steam over each hot pool and off each Chimne
 test('what the ground sounds and dusts like: bare basalt is stone, coral rubble is sand, planks are wood to feet on them only', () => {
   const T = LAGOON.tube, at = (x, z) => W.surfaceAt(x, z, W.hAt(x, z));
   for (const s of [0.2, 0.5, 0.8, 1]) { const x = T.x + (T.bx - T.x) * s, z = T.z + (T.bz - T.z) * s; expect([at(x, z), W.dustColor(x, z)]).toEqual(['stone', 0xb9adc6]); }
-  let rock = 0;
+  let rock = 0, dark = 0;
+  for (let i = 0; i < size * size; i++) if (W.walk[i] && W.dark[i]) { const x = (i % size) - half + 0.5, z = ((i / size) | 0) - half + 0.5; dark++; expect([x, z, at(x, z), W.dustColor(x, z)]).toEqual([x, z, 'stone', 0xb9adc6]); }   // (the Cupboard's floor too, though the reef's sand runs in there: js/terrain.js draws it as rock)
+  expect(dark).toBeGreaterThan(100);
   for (let i = 0; i < size * size; i++) if (W.walk[i]) {
     const x = (i % size) - half + 0.5, z = ((i / size) | 0) - half + 0.5;
     if (W.splatB[W.splatK(x, z) * 4 + 2] > 0.6 && W.bridgeAt(x, z) === null) { rock++; expect(['stone', 'water']).toContain(at(x, z)); }
@@ -823,6 +825,9 @@ describe('the landmarks (S-084b)', () => {
       'duskwick_stilt_house', 'flowers', 'grass', 'kit_bench', 'kit_hollow_door', 'kit_jetty_post', 'kit_ruin_lampstump', 'pot', 'rock', 'shell', 'sign', 'tree_palm']);
     expect(W.scatterTypes).toHaveLength(22);
     for (const t of ONCE) expect([t, of(t).length]).toEqual([t, 1]);
+    // (the rule, systems.md #brief-gates: a type of which a land has one is not counted, so each of these must stand but once)
+    const kit = [...W.ruins.map((r) => r.kind), ...W.beacons.map((b) => (b.kind === 'lamp' ? 'kit_jetty_lamp' : 'kit_beacon')), ...W.rootGates.flatMap(() => ['kit_rootgate', 'kit_rootgate_plug']), ...W.gates.filter((g) => g.type === 'star_door').map(() => 'gate_star_door')];
+    expect(kit.sort()).toEqual(ONE_OF.slice().sort());
     const drawn = new Set([...W.props, ...W.deco].map((p) => p.type).concat(W.ruins.map((r) => r.kind), 'kit_beacon', 'kit_jetty_lamp', 'duskwick_moth_lantern', 'kit_bench', 'kit_rootgate', 'kit_rootgate_plug', W.portals.flatMap((p) => p.piece || []), W.curios.flatMap((c) => c.prop || []), W.gates.flatMap((g) => (g.type === 'star_door' ? 'gate_star_door' : []))));
     expect([...drawn].sort()).toEqual([...W.scatterTypes, ...ONCE, ...ONE_OF].sort());
   });

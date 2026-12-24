@@ -736,7 +736,7 @@ The steps (`systems.md#realm-swap`):
    How `sail` (S-081): the sailing card (`load_sailing`, with a tip: `showRealmCard(name, 'sailing', tip)`), up for `CROSSING.min` (4 s) at least; the
    rest of what 9a.9 says of a crossing.
 3. Save (`S.realm = { id, spawn }` of the realm left, Pip's spot there; `realmSave`, §12).
-4. Teardown: `resetEntities`; the view disposed, or kept as the resident parent (9a.3). Then `keepAssets(id, prev)`
+4. Teardown: `resetEntities` (the gems a chest threw and Pip left lying were paid in step 3, before the save: `game.payOwed`); the view disposed, or kept as the resident parent (9a.3). Then `keepAssets(id, prev)`
    (S-029): every loaded realm's assets except `id`'s and, when one is the other's parent, `prev`'s are freed
    (`Assets.unloadRealm`), so the sandbox's art stays back home and goes when a third realm enters.
 5. (Ahead of 3 and 4, under the card: the world is never half gone while the network works) `requestBundle(id)` asks
@@ -898,7 +898,7 @@ that dress the land read the same coordinates.
 - **What grows and lies there** (S-084a). `dress()` runs at the end of `places()` on `RNG(seed × 5 + 1)`: first what has a place of its own, from
   `LAGOON` and `TOWN` (the pools' rings of stones, the coconuts, the Coco Grove's 14 palms, the Lamp Hooks along the top terrace's lip, the pots,
   the pilings of the jetty and the pier), then the table `SCATTER`: how many of each kind for 100 m² of a region's free ground. Fifteen instanced types, and
-  S-084b's seven (`W.scatterTypes`: 22 of the 24 a land may have; the four landmarks that stand but once, `ONCE`, are not counted). It asks the splat what covers a spot, so it has `splat()` run early.
+  S-084b's; with the finds (9a.11) `W.scatterTypes` is 22 of the 24 a land may have. A type of which the land has one is not counted: the four landmarks, `ONCE`, and seven of the Lamplighters' pieces, `ONE_OF` (the rule: `systems.md#brief-gates`). It asks the splat what covers a spot, so it has `splat()` run early.
   - **`scatterTable(W, R, { kinds, table, free })`** (`js/realms/scatter-table.js`, for any land): `free(q)` says which cells are free ground at all,
     a kind's `ok(q)` where in it that kind stands (a log on the beach: as many as the table gives the region, and the denser there), `clump` that it comes in
     patches, `q.s` the size drawn. Only ground Pip reaches gets anything; a solid that would shut a spot off is taken away again. `bareMask(W)`: a cell mask of discs and strips to
@@ -1048,7 +1048,9 @@ in the kit's palette (`KIT`).
   `level` parts stop only who is at their height, not who walks on the terrace above). `lamplighterChestParts` is the shipped chest, painted or built, with `lamplighterTrim` on it.
 - **Module `finds`.** Behind soft earth and thornglass the save decides, each step: gate open or not → mound or heap shown and solid, chest under earth hidden and not solid, or the reverse. So a tool's step only has to
   call `game.openGate(g)` and play its motion. `game.keptBy(chest)` → the gate that keeps it from whoever stands before it, or null: targeting offers none under earth or rock, and `Look · Something in the
-  dark` for one in a dark zone without the Lantern. In a dark zone (`js/dark.js`) the Lantern raises itself by day too, at full strength.
+  dark` for one in a dark zone without the Lantern. The picture agrees: a chest behind a `dark_mouth` has a material of its own, and `Scenery.setChestLit(id, k)` draws it from almost black (0: no Lantern) over dim (he has it,
+  its light is elsewhere) to its own colours (1: `game.litAt`); the ground of a dark zone is bare rock whatever its splat says (`darkVertex`, `js/terrain.js`; it sounds like stone too). Over a chest that lies under water
+  (`tide_stone`) the sea is clear: the water's `uClear` (x, z, its depth, the radius; one spot, the nearest). In a dark zone (`js/dark.js`) the Lantern raises itself by day too, at full strength.
 - **Prizes.** `prizeIn(chest id)` (`js/content/prizes.js`) → that chest gives its item with `prizeLines(p)` instead of gems (`openChest`). The 24 are items already (`PRIZE_ITEMS`, `PRIZE_TEXT`); kind `sticker` shows in the
   corner of its land's map card (`stickerOf`, `js/hud/nav.js`; painting `ui` `sticker_<land>`, else drawn). `G.debug.prizes()` lists them.
 - **S-086b's passes** run after those, whatever their number `c`: acorns, vistas, bottle, logs, sites, curios, fill. (An acorn lies under the root-gate, a log behind the star door.)

@@ -167,6 +167,8 @@ const KIND = {
   glow: { mat: { glow: true, nightGlow: true, glowBase: 0.25, nightGlowAmt: 1.8 }, ol: 'prop', cast: true },
   canopy: { mat: { sway: 0.01, swayBase: 7, occ: true, glow: true }, ol: { ...TP.outline.big, occ: true, sway: 0.01, swayBase: 7 }, cast: true },
 };
+/** what is left of a chest's colours in a dark zone (setChestLit 0): about as dark as the basalt round it */
+const CHEST_DARK = [0.1, 0.09, 0.13];
 let MATS = null;
 const olMats = new Map(), variants = new Map();
 function olFor(k) { const ol = KIND[k].ol; if (!ol) return null; if (typeof ol === 'string') return sharedOutline(ol); if (!olMats.has(k)) olMats.set(k, outlineMat(ol)); return olMats.get(k); }
@@ -1063,15 +1065,18 @@ export class Scenery {
       const g = new THREE.Group();
       g.position.set(c.x, c.y, c.z);
       g.rotation.y = c.rot;
-      const body = meshWithOutline(p.body, solid.m, solid.ol, { receive: true });
+      // S-086a: one in a dark zone has a material of its own, for setChestLit
+      const shade = c.gate && (this.W.gates || []).some((q) => q.id === c.gate && q.type === 'dark_mouth') ? this.own(toonMat(KIND.solid.mat)) : null, mat = shade || solid.m;
+      if (shade) shade.color.setRGB(...CHEST_DARK);
+      const body = meshWithOutline(p.body, mat, solid.ol, { receive: true });
       const lidPivot = new THREE.Group();
       lidPivot.position.fromArray(CHEST.hinge);
-      const lid = meshWithOutline(p.lid, solid.m, solid.ol);
+      const lid = meshWithOutline(p.lid, mat, solid.ol);
       lidPivot.add(lid);
       g.add(body, lidPivot);
       if (c.kind === 'heart') g.scale.setScalar(CHEST.heartScale);
       this.root.add(g);
-      this.chests.set(c.id, { group: g, lid: lidPivot, data: c, open: 0, target: 0 });
+      this.chests.set(c.id, { group: g, lid: lidPivot, data: c, open: 0, target: 0, shade });
     }
   }
   /** one small group per rainbow shell, hidden (game.syncErrands shows the ones that are out). Model and procedural
@@ -1217,6 +1222,8 @@ export class Scenery {
   }
   /** show / hide one of buildFinds' groups. (group.visible also reads false while the distance culler hides it) */
   setFind(id, on) { const f = this.finds.get(id); if (f) f.group.visible = !!on; }
+  /** S-086a: how much of a chest in a dark zone one sees: 0 hardly more than its outline (dark as the rock round it) … 1 its own colours */
+  setChestLit(id, k) { const c = this.chests.get(id); if (c && c.shade) c.shade.color.setRGB(...CHEST_DARK.map((v) => v + (1 - v) * k)); }
   setChestShown(id, on) { const c = this.chests.get(id); if (c) c.group.visible = !!on; }
   /** the Catchers' reasons (W.reasons, world.js placeReasons, S-004): one group per placed item, code-built (props.js),
    *  culled beyond 90 m. The fairy rings are data only here (S-011 draws their glow). The tally is a decal quad on the

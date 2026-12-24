@@ -828,8 +828,8 @@ hundred dark lamps shows at the foot of the north cliff. Rock closes over the Tu
 
 Finds on Duskwick (S-086a). Five Lamplighter benches, each looking at its region's landmark: Jetty Bench on the town's square, Knoll, Tower, Pool and Fan Bench.
 Ten chests with brass corners and a spiral lock plate, 30 gems in each but three. Two can be opened at once: one in the Black Cove behind the Chimneys, one in the middle of the ring on Candle Knoll. Two stand in the
-dark, in the Tube and in the sea cave; without the Lantern they are only `Look · Something in the dark`, and the Lantern raises itself in there by day too. The other six are promises, seen long before they can be reached: one glimmers on
-the lagoon's bed beside the Long House (the Tide Bell), one stands on Gull Stack under a giant thistle (the Thistle Hook), one on the Lantern Stack beside a leaf-flag (the Leaf Glider, from the Tower's
+dark, in the Tube and in the sea cave; without the Lantern they are only `Look · Something in the dark`, hardly lighter than the rock round them, and the Lantern raises itself in there by day too. The other six are promises, seen long before they can be reached: one lies under
+clear water on the lagoon's bed beside the Long House, to be seen from its deck and from the walk before it (the Tide Bell), one stands on Gull Stack under a giant thistle (the Thistle Hook), one on the Lantern Stack beside a leaf-flag (the Leaf Glider, from the Tower's
 balcony), two lie under twinkling mounds of soft earth (the Digging Paws), and one shines out of a heap of old coral (the Starsteel Sword). Behind the four landmarks lie four keepsakes, 25 gems each: a coil of candle-wick, a paper
 lantern folded from sums, a warm pebble with a map on it and a lamp hook grown into the coral. All four together light Duskwick's shelf in the Nook, and its plaque reads their fifth line.
 A round Spiral door is set in a bank of the dunes and another in the cliff of the third terrace, both shut until their Hollows are built. On the north plain one of the Great Tree's roots breaks out of the ground in an arch

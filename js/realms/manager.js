@@ -227,7 +227,7 @@ export class RealmManager {
     const g = this.game, R = REALMS[id], prevW = g.world, prev = realmOf(prevW);
     const t0 = now();
     registerRealmAudio(R);                                      // its tracks and beds, before the region plays one
-    if (o.save !== false) g.save(true);                         // 3: the realm Pip leaves, his spot there
+    if (o.save !== false) { g.payOwed(); g.save(true); }        // 3: the realm Pip leaves, his spot there (a chest's gems he left on its floor are his)
     // 4: teardown, unless the realm left is the new one's parent (then it is kept, out of the scene)
     g.resetEntities();
     for (const P of [g.fx.norm, g.fx.add]) { P.free.push(...P.list); P.list.length = 0; }   // S-054: its motes, petals and fireflies stay behind

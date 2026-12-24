@@ -14,7 +14,7 @@ import { rand, pick, len2, LAYER, setLayer, angDiff, yawOf } from './util.js';
 import { EV } from './events.js';
 import { GATES, thornCut } from './gates.js';
 import { prizeIn, prizeLines } from './content/prizes.js';
-import { builtFor, iconKey } from './tool-run.js';
+import { builtFor, portraitOf } from './tool-run.js';
 import { give, item } from './items.js';
 import { portalState, doorPortal, doorSeen } from './portals.js';
 import { HOME_REALM } from './save.js';
@@ -551,7 +551,7 @@ export const InteractMixin = {
   givePrize(p) {
     give(this.S, p.item, 1);
     sfx('fanfare');
-    this.itemGet(builtFor(p.item), iconKey(item(p.item).icon) || p.item, prizeLines(p));
+    this.itemGet(builtFor(p.item), portraitOf(item(p.item)), prizeLines(p));
   },
   usePedestal() {
     const S = this.S;

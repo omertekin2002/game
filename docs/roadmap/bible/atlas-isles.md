@@ -766,12 +766,12 @@ slow hand-drum. Ambience beds: `lagoon` (lapping, paper-wing rustle, chimes), `c
 
 ### Duskwick: prop kit and ART BRIEFs (S-084)
 
-Instanced types (≤ 24): palm (reused `tree_palm`, recoloured trunk `#7a5a3e`, leaves `#3fa79a`), basalt rock (reused
+Instanced types (≤ 24, counted by the rule of `./systems.md#brief-gates`: a type of which the land has one is none): palm (reused `tree_palm`, recoloured trunk `#7a5a3e`, leaves `#3fa79a`), basalt rock (reused
 `rock`, `#3b3540`), coral bush (reused `bush`, flowers `#ff8f7a`), coral shrub, small coral fan, driftwood, grass card,
 flower card, shell deco, stilt house, moth lantern string, lamp-hook post, hot-pool rim, coconut pile, jetty post,
-pot, `kit_bench`, `kit_ruin_pillar`, `kit_ruin_lampstump`, `kit_ruin_ring`, `kit_ruin_arch`, `kit_log_niche` = **22**.
-Unique meshes: the Tower, the Wick Mast, the Three Chimneys, the Old Fan, the Long House, the Bazaar boat, Hollow
-doors, the root-gate. New material programs: coral, basalt, moth-glass emissive, brass, limestone, plank, steam
+pot, boulder, the Chimneys, `kit_bench`, `kit_hollow_door`, `kit_ruin_lampstump`, sign = **22** (as built, 36 and 37 below).
+Unique meshes: the Tower, the Wick Mast, the Old Fan, the Long House, the Bazaar boat, the root-gate with its earth, `kit_ruin_ring`,
+`kit_ruin_arch`, the beacon, the jetty's lamp, the star door. New material programs: coral, basalt, moth-glass emissive, brass, limestone, plank, steam
 (additive), lagoon water tint = **8** (≤ 12).
 
 Prefix every image prompt with `./art-audio.md#style`. Manifest keys carry `realm: 'duskwick'`.
@@ -2476,7 +2476,8 @@ CANON leaves these open; this file decides them. Each is a default a later step 
       Chest-7's glide.
     - Save & Quit up on the stair or the ledge, or under a boardwalk, keeps the height of his feet (`py`, an optional save field; no new save version), so Continue finds him on that floor. An older save there puts him on the ground.
 36. **Duskwick's finds, as built** (2026-12-24, S-086a; R8, R29, R32 and R39 of the M09-M12 step file apply):
-    - `keep-hook` moved from (142, 44) to (138.5, 41.5) r 2: the first lies 3 m under the Old Fan's terrace, at the foot of the riser. `keep-wick`'s second line says "Wrapped round it", not "Wound round it": the gentle-words lint
+    - `keep-hook` moved from (142, 44) r 4 to (138.5, 41.5) r 2 (R44 of the step file). A choice, not a must: the first has good ground too, but 3 m under the Old Fan's terrace, at the foot of the riser, where nobody takes it for the
+      Fan's. `keep-wick`'s second line says "Wrapped round it", not "Wound round it": the gentle-words lint
       reads "wound" as the other word.
     - The root-gate wants level ground before its door, both ends in the earth and room to walk through under it. Of the 6 m round (52, −112), a hillside, only the west has that: it stands at (47.5, −108.5). The recipe's spawn `rootgate` (52, −104)
       would be beside the root's end, so it moves with the gate, to 2.7 m before its door. One bush there makes way: the only thing of the recipe's that a find removes.
@@ -2484,10 +2485,14 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     - A find keeps 1.3 m from every pool, hot or tidal: chest-9's mound had come to lie in one.
     - chest-7's leap, the two dark mouths and the thornglass are gate records like the others (`gap-1`, `dark-1`, `dark-2`, `thorn-1`), so the solver reads one list: nine gates. Until S-233 a heap of coral stands for the thornglass: `Look · A heap of coral` "Old coral,
       grown shut like a fist. There is something in the middle, and it catches the light." It opens on the thornglass's flag.
-    - Without the Lantern a chest in a dark zone offers `Look · Something in the dark` and says the dark mouth's line, so the game keeps what the solver says. The Lantern raises itself in a dark zone by day too.
-    - A chest on the lagoon's bed can be made out from the Long House's deck, not from farther off: the water over it glimmers now and then, as the mounds of soft earth twinkle.
+    - Without the Lantern a chest in a dark zone offers `Look · Something in the dark` and says the dark mouth's line, so the game keeps what the solver says. It is drawn as dark as the rock behind it until he has the Lantern, at any hour, and in its
+      own colours in the Lantern's light. The reef's pale sand ran into the Cupboard: inside a dark zone the ground is drawn as bare rock. The Lantern raises itself in a dark zone by day too.
+    - The lagoon's water hides its bed from anyone who does not look straight down. Over `chest-5` it is clear, 2 m round, so the chest shows from the Long House's deck (5 m) and from the walks 8 m off, by day and
+      night; the water over it glimmers now and then besides, as the mounds of soft earth twinkle.
     - Prize furnishings are listed under Keepsakes in the Field Notes until the Nook can show them (S-302a). The sticker's painting was not made: it is drawn, in the land's colours with the first letter of what it shows.
-    - Twenty instanced types: the Lamplighters' single pieces (beacon, jetty lamp, ring, arch, root-gate with its earth, star door) are counted with the one-off landmarks. The gates' stand-ins and the rock are single groups.
+    - Twenty instanced types: the Lamplighters' single pieces (beacon, jetty lamp, ring, arch, root-gate with its earth, star door) are counted with the one-off landmarks, by the rule now in `./systems.md#brief-gates`. The gates'
+      stand-ins (tide stone, hookbloom, soft earth) and the rock are single groups, no types. By the older reading, every kind of piece one type, it would be 26: the views' draw calls and triangles are what the budget is for, and they are measured.
+    - Gems a chest threw and Pip left on the floor are his when he goes to another land (`game.payOwed`), as they were at a Save & Quit.
 37. **Duskwick's finds II, as built** (2026-12-24, S-086b; R7, R8 and R32 of the M09-M12 step file apply):
     - The passes run after S-086a's, not in the order of their numbers: `acorn-5` lies under the root-gate (17) and Log 10 behind the star door (23), and nothing that stood already had to
       move for the new ones. The fill pass is the last, as the rule has it.

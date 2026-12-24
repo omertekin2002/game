@@ -2,11 +2,13 @@
 // js/debug/tests/duskwick.js. Where they lie and what the solver says of them is tests/isle-finds.test.js; here Pip goes to them with the stick and uses them.
 //   on foot          from the nearest path or plank to each bench, open chest, keepsake and the root-gate, in both cameras by turns: its prompt, a real Use, what it gives and what
 //                    is saved; under the root's arch and out before its door
-//   in the dark      the two chests of the Tube and the Cupboard: `Look` and a line without the Lantern; with it the Lantern raises itself there by day, and they open
+//   in the dark      the two chests of the Tube and the Cupboard: `Look` and a line without the Lantern, and as dark as the rock behind them; with it the Lantern raises itself there by day, they
+//                    are in their own colours, and they open
 //   out of reach     c5 to c10 from every place near them: no prompt; the earth, the heap and the banks are as solid as they look
 //   once a tool opens them   the earth's and the heap's gates in the save: the chest stands there and opens, and does after a Continue; not before
 //   the prizes       the Lantern String, the trim and the sticker, each with its box; the sticker on the map card's corner, in the Field Notes' Keepsakes; G.debug.prizes
-//   seen             each group drawn (pixels: there and not there), the round doors silent, the star door's line by day
+//   seen             each group drawn (pixels: there and not there), the round doors silent, the star door's line by day; the chest on the lagoon's bed from two decks, by day and night
+//   left lying       a chest's gems he has not picked up are his when he goes to another land
 //   letters          S-086b: on foot to the bottle and Logs 4 and 9, each read and saved, Oona's hand, "(1/2)"; Log 10 silent and out of reach while the star door is shut
 //   easels           v2 on foot, v1 up on the ledge and not from the ground under it; both cameras, sketched, paid once, on their cards
 //   acorns           on foot to all six: a snore every 4 s within 10 m with a z over it, no prompt, breathing; gone once the save has it awake
@@ -59,6 +61,18 @@ function lookAt(t, x, y, z) { t.D.move(0, 0); t.frames(6); t.D.lookAt(x, y, z); 
 function till(t, fn, n = 300) { for (let i = 0; i < n; i++) { if (fn()) return true; t.frames(1); } return fn(); }
 /** the boxes of the dialogue that is up, read to its end */
 function read(t) { const d = t.ui.dlg, out = d ? d.lines.slice() : []; t.dlgDone(); t.frames(4); return out; }
+/** a chest on the screen, the frame with it against the one without: px, the share of the picture it covers, luma its mean luminance there and behind what is there without it (0-1),
+ *  far the mean difference (0-255). (A difference of 1.5 or less is noise) */
+function onScreen(t, id) {
+  t.frames(2, { draw: true });
+  const { game } = t, gl = game.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, g = game.scenery.chests.get(id).group, was = g.visible;
+  const px = (on) => { g.visible = on; game.renderer.render(game.scene, game.camera); const b = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
+  const a = px(true), b = px(false), L = (q, i) => (0.2126 * q[i] + 0.7152 * q[i + 1] + 0.0722 * q[i + 2]) / 255;
+  g.visible = was;
+  let n = 0, luma = 0, behind = 0, far = 0;
+  for (let i = 0; i < a.length; i += 4) { const d = (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2])) / 3; if (d > 1.5) { n++; far += d; luma += L(a, i); behind += L(b, i); } }
+  return { px: n / (w * h), luma: luma / Math.max(1, n), behind: behind / Math.max(1, n), far: far / Math.max(1, n) };
+}
 /** every gem on the ground picked up */
 function gather(t) { t.frames(40); for (let i = 0; i < 40 && t.game.pickups.length; i++) { const p = t.game.pickups[0]; t.D.teleport(p.pos.x, p.pos.z, 0, 0); t.frames(6); } }
 
@@ -169,6 +183,8 @@ export function findsTests({ enter, put, putUp, walk, settle }) {
         D.setView(cam, { instant: true });
         t.eq(JSON.stringify(goTo(t, W, fx, fz, 0.75)), 'null', `c${n} by ${cam}: on foot`);
         t.eq(lookAt(t, c.x, c.y + 0.45, c.z), 'Look · Something in the dark', `c${n}: without the Lantern`);
+        const dim = onScreen(t, c.id);
+        t.ok(dim.px > 0.005 && dim.luma < 0.14 && dim.luma < dim.behind * 1.25, `c${n}: and so it looks, at noon: no lighter than the rock behind it`, dim);
         t.press('interact'); t.frames(2); t.eq(read(t).join(), text('ui.gate.dark_mouth.no'), `c${n}: and a line`);
         t.frames(60); t.ok(!S.chests[c.id], `c${n}: shut`);
         D.give('lantern'); t.frames(3);
@@ -177,6 +193,8 @@ export function findsTests({ enter, put, putUp, walk, settle }) {
         const i = D.lantern().light;
         t.frames(20, { draw: true }); t.ok(D.lantern().light && D.lantern().light.i > 4, `c${n}: at its full strength`, [i, D.lantern().light]);
         t.eq(lookAt(t, c.x, c.y + 0.45, c.z), 'Open · Chest', `c${n}: now it is a chest`);
+        t.frames(20); const lit = onScreen(t, c.id);
+        t.ok(lit.luma > 0.3 && lit.luma > dim.luma * 3, `c${n}: and looks like one`, [dim, lit]);
         t.press('interact'); t.ok(till(t, () => S.chests[c.id] === true), `c${n}: opened`);
         gather(t); t.eq(S.coins - coins, 30, `c${n}: 30 gems`);
         put(t, 0, 20); t.frames(3); t.ok(!L.on, `c${n}: outside it goes down again`);
@@ -256,17 +274,17 @@ export function findsTests({ enter, put, putUp, walk, settle }) {
       t.eq(D.prizes().length + ' ' + rows().map((p) => [p.opened, p.owned]).join(), '24 false,false,false,false,false,false', 'G.debug.prizes: the 24, none of these owned');
       for (const [n, item, lines] of [[4, 'nook:lantern-string', ['You found Wickhaven Lantern String!', 'Moth-made! Every lantern hand-folded.']], [6, 'trim_candle', ['You found Candle Gold!', 'A trim for your hood, warm as a candle in a window.']],
         [7, 'sticker_duskwick', ['You found a sticker for Hoot\'s Field Notes! "Lit Tower"', 'It goes in the corner of this land\'s map.']]]) {
-        const c = chestAt(W, n), coins = S.coins, stats = ui.toast;
+        const c = chestAt(W, n), coins = S.coins;
         D.setView(n === 6 ? 'tp' : 'fp', { instant: true });
         t.eq(before(t, c), 'Open · Chest', `c${n}: its prompt, from beside it`);
         D.clearEvents(); t.press('interact'); t.ok(till(t, () => ui.dlg), `c${n}: a box`);
         t.ok(game.heldItem && game.player.state === 'item' && t.events(EV.ITEM_GET).length === 1, `c${n}: he holds it up`);
         t.frames(2, { draw: true });
+        t.eq([ui.dlgEl.classList.contains('noportrait'), ui.dlgEl.querySelector('.portrait').textContent].join(), 'true,', `c${n}: no frame round a picture there is not`);
         t.eq(read(t).join(' / '), lines.join(' / '), `c${n}: in its own words`);
         t.frames(30);
         t.ok(has(S, item) && count(S, item) === 1 && S.coins === coins && !game.pickups.length && !game.heldItem && game.player.state === 'normal', `c${n}: his, no gems, and he goes on`, [S.items, game.pickups.length]);
         t.ok(store.get(SAVE_KEY).items[item] === 1 && store.get(SAVE_KEY).chests[c.id] === true, `c${n}: both saved together`);
-        ui.toast = stats;
       }
       t.eq(rows().map((p) => [p.opened, p.owned]).join(), 'true,true,true,true,true,true', 'and prizes() says so');
       // the map card: the sticker in the corner of this land's page, drawn; on no other's; not without it
@@ -296,8 +314,31 @@ export function findsTests({ enter, put, putUp, walk, settle }) {
         t.ok(n / (on.length / 4) > 0.002, `${id}: seen`, n / (on.length / 4));
         t.view.clearShot(shot, { cut: true });
       }
+      // the chest on the lagoon's bed: through the water, from the Long House's deck and from the walk 8 m off
+      const c5 = chestAt(W, 5);
+      for (const [x, z, cam, hour] of [[-40.4, 112.5, 'fp', 12], [-48.6, 105.5, 'fp', 12], [-48.6, 105.5, 'fp', 23], [-40.4, 112.5, 'tp', 17]]) {
+        D.setTime(hour); D.setView(cam, { instant: true });
+        put(t, x, z, c5.x, c5.z); t.ok(W.bridgeAt(x, z) !== null, 'on the planks'); lookAt(t, c5.x, c5.y + 0.4, c5.z);
+        const q = onScreen(t, c5.id);
+        t.ok(q.px > 0.004 && q.far > 14, `c5 from (${x}, ${z}) by ${cam} at ${hour}:00: one sees that a chest lies there`, q);
+      }
+      D.setTime(12); D.setView('fp', { instant: true });
       const m = gateAt(W, 'dig-1'), put0 = game.fx.sparkle; let near = 0; game.fx.sparkle = function (x, y, z, ...r) { if (Math.hypot(x - m.x, z - m.z) < 1) near++; return put0.call(this, x, y, z, ...r); };
       try { put(t, m.x + 5, m.z + 3); t.frames(200); const by = near; near = 0; put(t, -8, 100); t.frames(200); t.ok(by >= 3 && near === 0, 'the mound twinkles while he is near', [by, near]); } finally { game.fx.sparkle = put0; }
+    })],
+
+    ['gems left lying (S-086a): what a chest threw and he has not picked up is his when he goes to another land, once, in the save too', run(async (t, W, S) => {
+      const { game, D } = t, c = chestAt(W, 1), coins = S.coins, saved = () => { const s = store.get(SAVE_KEY); return [s.coins - coins, s.owed || 0, s.realm.id].join(); };
+      D.setView('fp', { instant: true });
+      t.eq(before(t, c), 'Open · Chest', 'c1 is offered'); t.press('interact'); t.ok(till(t, () => S.chests[c.id]), 'and opens');
+      put(t, ...ahead(c, 9)); t.frames(60);
+      const left = game.pickups.filter((p) => p.alive).length;
+      if (!t.ok(left === 6 && S.coins === coins, 'he stands off: six gems on the floor', [left, S.coins - coins])) return;
+      game.save(true); t.eq(saved(), '0,30,duskwick', 'the save has them as owed');
+      await D.realm('home'); await settle(t); t.frames(3);
+      t.eq([game.S.coins - coins, game.pickups.length].join(), '30,0', 'at home: they are his'); t.eq(saved(), '30,0,home', 'and saved so');
+      await D.realm(ID); await settle(t); t.frames(3);
+      t.eq([game.S.coins - coins, game.pickups.length].join(), '30,0', 'back again: no more of them');
     })],
 
     ['its letters (S-086b): the bottle and Lamp Logs 4 and 9 on foot with no tool, read and saved; Log 10 neither heard nor offered while the star door is shut', run(async (t, W, S) => {

@@ -809,12 +809,13 @@ export class LagoonWorld extends RealmWorld {
   surfaceAt(x, z, y) {
     const s = super.surfaceAt(x, z, y);
     if (s === 'wood') return s;
+    if (this.darkAt(x, z) && s !== 'dirt') return 'stone';   // (bare rock, as it is drawn: js/terrain.js)
     if (this.tidePools.some((p) => p.kind === 'hot' && len2(x - p.x, z - p.z) < p.r)) return 'water';
     return s === 'snow' ? 'sand' : s === 'grass' && this.splatB[this.splatK(x, z) * 4 + 2] > 0.5 ? 'stone' : s;
   }
   dustColor(x, z) {
     const k = this.splatK(x, z) * 4, B = this.splatB;
-    return B[k] > 0.5 ? 0xf6ddcf : B[k + 2] > 0.5 ? 0xb9adc6 : super.dustColor(x, z);
+    return B[k] > 0.5 && !this.darkAt(x, z) ? 0xf6ddcf : B[k] > 0.5 || B[k + 2] > 0.5 ? 0xb9adc6 : super.dustColor(x, z);
   }
 }
 

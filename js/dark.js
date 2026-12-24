@@ -10,6 +10,11 @@ export function darkAt(W, x, z) {
   const w = D.length === W.size * W.size ? W.size : W.n, r = w === W.size ? Math.floor : Math.round, i = r(x + W.half), j = r(z + W.half);
   return i >= 0 && j >= 0 && i < w && j < w && !!D[j * w + i];
 }
+/** is grid point (i, j) of the ground inside one: dark in all four cells round it? What is pale there is drawn as bare rock (js/terrain.js) */
+export function darkVertex(W, i, j) {
+  const D = W.dark, w = W.size;
+  return D.length === w * w && i > 0 && j > 0 && i < w && j < w && !!(D[j * w + i] && D[j * w + i - 1] && D[(j - 1) * w + i] && D[(j - 1) * w + i - 1]);
+}
 const cellsOf = new WeakMap();
 /** the centres of W's dark cells, [{ x, z }] (listed once per W.dark) */
 export function darkCells(W) {

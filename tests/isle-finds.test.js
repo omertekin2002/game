@@ -6,7 +6,7 @@ import { REALMS, generateRealm } from '../js/realms/index.js';
 import { LAGOON } from '../js/realms/recipes/lagoon.js';
 import { duskwickFinds } from '../js/realms/duskwick/finds.js';
 import { CHEST_GEMS, PASSES, isleFinds } from '../js/realms/isle-finds.js';
-import { attachPost } from '../js/world-post.js';
+import { attachPost, decoCovered } from '../js/world-post.js';
 import { shapeDist } from '../js/world-collide.js';
 import { graphFromLand, solve, walkFaults } from '../js/progress-graph.js';
 import { ABILITIES } from '../js/abilities.js';
@@ -43,7 +43,7 @@ describe('where they lie', () => {
   test('each within its radius of the atlas\'s anchor (atlas-isles.md, steps/M09-M12.md S-086a)', () => {
     const C = W.sites.coralCupboard;
     const want = { b1: [-2, 97, 2], b2: [24, -26, 4], b3: [80, -88, 4], b4: [-108, -44, 4], b5: [126, 30, 4], c1: [-138, -34, 10], c2: [-86, -58, 5], c3: [C.x, C.z, 4], c4: [20, -32, 6], c5: [-46, 112, 6], c6: [160, -98, 3], c7: [98, -176, 4],
-      c8: [150, 70, 8], c9: [-104, -66, 8], c10: [120, 4, 8], k1: [131, -130, 4], k2: [-8, 82, 2], k3: [-156, -15, 4], k4: [142, 44, 4.5], hollow1: [-96, 4, 8], hollow2: [128, 92, 8], rootgate: [52, -112, 6], 'tide-1': [-24, 156, 6], 'star-1': [170, 80, 8] };
+      c8: [150, 70, 8], c9: [-104, -66, 8], c10: [120, 4, 8], k1: [131, -130, 4], k2: [-8, 82, 2], k3: [-156, -15, 4], k4: [138.5, 41.5, 2], hollow1: [-96, 4, 8], hollow2: [128, 92, 8], rootgate: [52, -112, 6], 'tide-1': [-24, 156, 6], 'star-1': [170, 80, 8] };
     const at = Object.fromEntries([...W.waystones, ...W.chests, ...W.secrets, ...W.portals.filter((p) => p.piece), ...W.rootGates, ...W.gates].map((q) => [q.id.replace('duskwick:', ''), q]));
     for (const [k, [x, z, r]] of Object.entries(want)) expect([k, at[k] !== undefined, far(at[k], [x, z]) <= r]).toEqual([k, true, true]);
   });
@@ -217,6 +217,25 @@ describe('the doors, the root-gate, the gates', () => {
     for (const p of W.paths.P1.concat(W.paths.P2, W.paths.P2b, W.paths.P3, W.paths.P4, W.paths.P5)) expect(solid.filter((c) => c.kind !== 'beacon' && shapeDist(c, p.x, p.z) < 0.35).map((c) => c.post)).toEqual([]);
     for (const [k, s] of Object.entries(W.spawns)) expect([k, solid.filter((c) => shapeDist(c, s.x, s.z) < 0.5).map((c) => c.post)]).toEqual([k, []]);
     for (const c of solid) for (const q of solid) if (c.post < q.post && !c.post.startsWith(q.post) && !q.post.startsWith(c.post) && !/dig|heap|thorn|:c\d|knoll|star|hollow/.test(c.post + q.post)) expect([c.post, q.post, Math.hypot(c.x - q.x, c.z - q.z) > c.r + q.r]).toEqual([c.post, q.post, true]);
+  });
+  test('no chest, mound, gate or acorn lies in a pool or at its edge', () => {
+    expect(W.tidePools.length).toBeGreaterThan(5);
+    for (const q of [...W.chests, ...W.gates, ...W.waystones, ...W.acorns]) for (const p of W.tidePools) expect([q.id, far(q, [p.x, p.z]) >= p.r + 1.3]).toEqual([q.id, true]);
+  });
+  test('the rock round a door is solid at its own height only: nothing to whoever is on the terrace over it', () => {
+    for (const r of W.rocks.filter((q) => q.kind === 'bank' || q.kind === 'alcove')) {
+      const cs = P.colliders.filter((c) => c.post === r.id && !c.over), h = ROCK_SOLID[r.kind].parts.filter((s) => !s.over).map((s) => s.h);
+      expect(cs).toHaveLength(3);
+      cs.forEach((c, i) => { expect([r.id, c.level]).toEqual([r.id, true]); expect(c.y1).toBeCloseTo(r.y + h[i], 5); expect(c.y0).toBeCloseTo(r.y - 0.6, 5); });
+    }
+    const r = W.rocks.find((q) => q.id === id('hollow2:bank')), up = [-2.6, -3].map((d) => ahead(r, d));   // (the terrace right above that door)
+    for (const [x, z] of up) { const y = P.hAt(x, z); expect(y).toBeGreaterThan(r.y + 2.2); expect(P.colliders.filter((c) => c.post === r.id && c.y1 > y + 0.6)).toEqual([]); }
+  });
+  test('no grass and no flower grows through a chest, a rock or a gate', () => {
+    const hid = decoCovered(W);
+    for (const q of [...W.chests, ...W.rocks.filter((r) => r.kind !== 'alcove'), gate('tide-1'), gate('dig-1')]) { const [x, z] = q.kind === 'bank' ? ahead(q, -1.6) : [q.x, q.z]; expect([q.id, hid({ x, z })]).toEqual([q.id, true]); }
+    const a = W.rocks.find((r) => r.kind === 'alcove'); expect(hid({ x: ahead(a, -0.95, 1.65)[0], z: ahead(a, -0.95, 1.65)[1] })).toBe(true);
+    expect(hid({ x: chest(1).x + 3, z: chest(1).z })).toBe(false);
   });
   test('the star door shuts an alcove 2 m wide and 2.8 m high, with a floor behind it for S-086b\'s log', () => {
     const g = gate('star-1'), A = W.rocks.find((r) => r.id === id('star-1:alcove'));

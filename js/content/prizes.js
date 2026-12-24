@@ -5,7 +5,7 @@
 // takes the 24 out of the planned gem chests, and counts the furnishings and trims as found, never sold.
 //  { chest: its id in S.chests (`<realm>:c<n>`, the atlas's chest-<n> or c0<n>), item: the item id, kind, name, line: what the item-get says
 //    under "You found <name>!" }. A furnishing's line is Kinako's sale line (side-content.md#nook-furnishings) said calmly: "!!" is his alone.
-//    A trim's hex is its colour (art-audio.md). A sticker's name is what is painted on it: it is said as `A sticker for Hoot's Field Notes! "<name>"`.
+//    A trim's hex is its colour (art-audio.md). A sticker's name is what is painted on it; its box has words of its own (prizeLines).
 const furnishing = (chest, slug, name, line) => ({ chest, item: 'nook:' + slug, kind: 'furnishing', name, line });
 const trim = (chest, id, hex, name, line) => ({ chest, item: 'trim_' + id, kind: 'trim', name, line, hex });
 const sticker = (chest, name) => ({ chest, item: 'sticker_' + chest.split(':')[0], kind: 'sticker', name, line: 'A sticker for Hoot\'s Field Notes!' });

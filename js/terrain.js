@@ -5,6 +5,7 @@ import { gradientTex, patchDaylight, U } from './toon.js';
 import { groundOcclusion, inlay } from './ground-art.js';
 import { Assets } from './assets.js';
 import { clamp, smoothstep } from './util.js';
+import { darkVertex } from './dark.js';
 import { grainPixels, noisePixels } from './terrain-noise.js';
 import { atmo as TA } from './tune.js';
 import { ATMO_GLSL } from './sky.js';
@@ -716,6 +717,7 @@ export function buildTerrain(W, scene) {
         const l = Math.sqrt(nx * nx + ny * ny + nz * nz);
         nor[v * 3] = nx / l; nor[v * 3 + 1] = ny / l; nor[v * 3 + 2] = nz / l;
         for (let c = 0; c < 4; c++) { sa[v * 4 + c] = W.splatA[k * 4 + c]; sb[v * 4 + c] = W.splatB[k * 4 + c]; }
+        if (W.dark && darkVertex(W, gi, gj)) { sa.fill(0, v * 4, v * 4 + 4); sb[v * 4] = 0; sb[v * 4 + 2] = 1 - sb[v * 4 + 1]; }   // (S-086a: no pale sand in a place the game calls dark)
         sb[v * 4 + 3] = Math.min(W.pathD[k], 3.5); // fourth slot is free, interpolate distance to the trail
       }
       const g = new THREE.BufferGeometry();
@@ -822,6 +824,8 @@ export function waterGeometry(side, inner, N = 9) {
   return geo;
 }
 
+/** how much of the bed the water covers where it is clear (uClear): over a chest that lies there (S-086a) */
+const CLEAR_WATER = 0.34;
 /** the sea / river surface of W added to `scene` (named 'water': atmo.js finds it by name) → { mesh, material,
  *  dispose() }. dispose() (S-019) removes the mesh and frees its water geometry, its material, the height texture made
  *  from W, the texture clones its uniforms hold and its water-art listener (the shared water, foam and noise textures stay) */
@@ -847,6 +851,7 @@ export function buildWater(W, scene) {
     uFres: { value: new THREE.Vector4(TA.fresnelMax, TA.glint, TA.glintPow, TA.foamTile) },
     uRip: { value: Array.from({ length: TA.ripples }, () => new THREE.Vector4(0, 0, -99, 0)) },
     uRipK: { value: new THREE.Vector2(TA.rippleLife, TA.rippleSpeed) },
+    uClear: { value: new THREE.Vector4() },   // S-086a: x, z of what is to be seen on the bed, how deep it lies, the radius of the clear water round it (0: none). js/finds-mod.js
     uRipCount: { value: 0 },   // ripples that may still show (wp8-atmo): 0 skips the ring loop
     uHalf: { value: W.half },
     uSize: { value: W.size },
@@ -885,6 +890,7 @@ export function buildWater(W, scene) {
       uniform vec3 uShallow, uDeep, uFoam, uLight, uSunCol, uSunVis, uSunGlint, uMoonVis, uMoonGlint;
       uniform vec4 uFres; uniform vec4 uRip[${TA.ripples}]; uniform vec2 uRipK;
       uniform float uTime, uNight, uHalf, uSize, uHasFoam, uRipCount;
+      uniform vec4 uClear;
       varying vec3 vW;
       // a fetch with its gradients (dx, dy: per-pixel uv steps) given, the anisotropy held to WATER_ANISO:1 by widening the
       // minor axis to the major / WATER_ANISO (what the sampler itself does past its own limit). The water art's and the
@@ -1036,6 +1042,8 @@ export function buildWater(W, scene) {
         // the ray would otherwise see past the sea floor (deep chunks are not built) and a chunk outline showed through
         float path = depth / max(V.y, 0.12);
         float alpha = mix(0.58, 1.0, smoothstep(0.0, 2.6, path));
+        // clear water over a chest on the bed: asked where this line of sight comes to its depth, so the patch lies on it from every side
+        if (uClear.w > 0.0) alpha = mix(alpha, ${CLEAR_WATER.toFixed(2)}, 1.0 - smoothstep(uClear.w * 0.35, uClear.w, length(vW.xz - V.xz * (uClear.z / max(V.y, 0.12)) - uClear.xy)));
         alpha = max(max(alpha, foam), max(F * 1.2, rip * 0.7));
         gl_FragColor = vec4(c, alpha);
         #include <fog_fragment>

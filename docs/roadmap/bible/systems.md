@@ -1730,7 +1730,9 @@ triangles each; one toon material plus at most one glow material. Each tool also
 ### Gate objects
 
 Poly budgets are for the full model; each also needs a ≤ 180-triangle LOD proxy (`js/perf/lod.js`) when it is taller
-than 2 m. All are instanced per realm (one type each in the ≤ 24-type budget only when the realm uses them).
+than 2 m. **What counts as an instanced type** (≤ 24 a realm): a kind of prop or kit piece the realm draws more than one of from one instanced
+layer (`W.scatterTypes`). What stands but once (a landmark, the beacon, a lone ring, arch or star door) and what is drawn as a group
+of its own (the rock round a find, a gate's stand-in) is no type; the view budgets hold it.
 
 | Key | Gate | Silhouette and size | Palette | Materials, pose, states | Tris | Image prompt (after STYLE) | 3D prompt | Fallback |
 |---|---|---|---|---|---|---|---|---|
@@ -1915,7 +1917,8 @@ CANON left these open; this file decides them. A later writer who needs a differ
 35. **The prompt verbs' list** (2026-12-22, S-057) is `PROMPT_VERBS` in `js/content/registry.js`; `tests/content.test.js` holds
     it to the charter's two tables. `js/interact.js` never had a verb set: the verbs of targets are `js/targeting.js`'s.
 36. **What a chest threw is never lost** (2026-12-23, review of M08). A chest is saved open as soon as its lid is up, its gems still in the air. The stored save says how many
-    lay on the floor (`owed`, no version bump: absent when none), and `normalize` adds them to `coins`. Home's chests too.
+    lay on the floor (`owed`, no version bump: absent when none), and `normalize` adds them to `coins`. Home's chests too. Going to another
+    realm pays them on the spot (`game.payOwed`, 2026-12-24, S-086a): the swap clears the floor, and the save on arriving would have forgotten them.
 37. **A realm still hidden is no place to Continue in** (2026-12-23, review of M08) without `?debug=1`: a real save opened with `?realm=under_roots` was shut in there,
     since its ways out lead to a realm just as hidden. On a debug load those ways out are open to whoever stands in such a realm.
 38. **Ask the Tree in a dungeon** (2026-12-23, review of M08) remembers what was asked by the puzzle, not by the quest's step, which spans many of them: the next one starts unasked.

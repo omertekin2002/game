@@ -458,6 +458,16 @@ export class Game {
     if (f && f.boss && !f.counted && (f.boss.sitting || (f.boss.rematch && f.boss.bursting)) && bestKey(f.boss.id)) { f.counted = true; bump(S, f.boss.id); }
     return out();
   }
+  /** the gems of a chest that still lie on the floor are Pip's (the save counts them as `owed` already): paid now, before the world they lie in goes (RealmManager.swap) */
+  payOwed() {
+    let n = 0;
+    if (this.state !== 'play' || !this.S) return 0;
+    for (const p of this.pickups) if (p.alive && p.owed) { n += p.value; p.remove(); }
+    if (!n) return 0;
+    this.S.coins += n;
+    this.events.emit(EV.COLLECT, { kind: 'gem', value: n });   // the feed's "+<n> gems" line and the gem sound
+    return n;
+  }
   save(quiet) {
     if (this.state !== 'play' || !this.S || (this.realms && this.realms.saveHold)) return;
     if (this.cutscene && this.cutscene.whole) return;   // S-066: a scene that is all or nothing saves at its end (cutscenes.js startScene)
