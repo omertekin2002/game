@@ -952,7 +952,7 @@ Links whose anchor is cited by a step (INDEX Appendix B) are enforced from S-001
 | Bottles (the Bottle Chain) | 12 letters | C | [lore.md#bottles](./lore.md#bottles) |
 | Mote's unsent letters | 12 letters in Moonmere | C | [lore.md#mote-letters](./lore.md#mote-letters) |
 | Dormy's night stories | 7 stories | C | [lore.md#dormy-stories](./lore.md#dormy-stories) |
-| Heart petals | 24; four make a heart | C | [systems.md#hearts](./systems.md#hearts) |
+| Heart petals | 24; six make a heart | C | [systems.md#hearts](./systems.md#hearts) |
 | Vistas | 30 sketch spots | C | [systems.md#collectibles](./systems.md#collectibles) |
 | Fish Log | 24 species | C | [side-content.md#act-fishing](./side-content.md#act-fishing) |
 | Plushies | 16 stitched guardians | L (kind) | [side-content.md#plushies](./side-content.md#plushies) |

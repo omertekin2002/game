@@ -1093,7 +1093,7 @@ export default function register(suite) {
       } finally { D.manual(true); delete ui.frame; delete ui.menuInput; ui.closeMenu(true); t.frames(2); }
       t.note('rows', rows);
       t.ok(lt, 'PerformanceObserver supports longtask');
-      t.eq(rows.map((r) => r.tab).join(','), 'quests,items,bestiary,lore', 'the four tabs, in TAB_ORDER');
+      t.eq(rows.map((r) => r.tab).join(','), 'quests,items,bestiary,lore,completion', 'the five tabs, in TAB_ORDER');
       for (const r of rows) {
         t.ok(r.open && r.frames === N, `${r.tab}: open for ${N} frames`, r);
         t.ok(r.p95 <= 0.3, `${r.tab}: HUD CPU p95 ${r.p95} ms ≤ 0.3 ms`, r);

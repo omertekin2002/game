@@ -139,6 +139,12 @@ Times board goes up on the plaza. **Use** the post to ride down through eight fl
 A missed gate adds two seconds. Your best time and the three rewards are saved; hopping off or quitting half-way costs
 nothing. The post at the bottom takes Pip back to the top.
 
+### Hoot's vistas
+
+Three little easels with an owl on top stand where a view opens: past the Peaks bridge, on the first islet off the Shores and by the
+pond in the Woods. Stand by one, look past it at the view and press **Use** (E, gamepad Y, touch Use) to sketch it: five gems, once
+each. Every sketch is pinned to Hoot's Board at the edge of the plaza, with his caption, and kept in the Field Notes' Lore tab.
+
 ### Sprout Village market
 
 Two finches keep stalls beside the plaza. Fig gives Pip a sunpear once per in-game day, which restores one heart. If
@@ -199,8 +205,9 @@ Open Settings from the pause menu or the title.
 - A completion tracker on the pause menu and the map card: chests opened, heart containers (the four heart chests and
   Miso's shop heart), guardians beaten, regions visited, Starseeds home, errands done, Miso's guardian plushies bought, guardian rematches won and landmark secrets found (0/4), each as found /
   total with a ✓ when full,
-  plus an overall percentage (★ 100% when everything is found). Totals come from the island, so any `?seed=` counts
-  its own chests.
+  plus the whole game's percentage (★ 100% when everything is found). The Field Notes' Completion tab lists what is left land
+  by land, from totals generated out of every realm (`js/realms/stats.js`; run `node tools/realm-stats.mjs` after a change
+  that adds something to find).
 - Art: 2D sprites and painted cards in `assets/`, GLB models listed in `assets/manifest.js`; anything missing falls back
   to a procedural version.
 
@@ -211,8 +218,8 @@ Roadmap and game bible: docs/roadmap/README.md.
 
 ```sh
 bun install
-bun test             # unit tests: world generation, content tables, shop stock, save schema, completion tally, settings, key bindings, dynamic resolution, music track validation
-bun run test:smoke   # headless Chromium: New Game, completion tracker, Continue a v2 save (migration + untouched backup), stored settings, no service worker; fails on any error
+bun test             # unit tests: world generation, content tables, shop stock, save schema, completion tally and the generated totals (`js/realms/stats.js`), settings, key bindings, dynamic resolution, music track validation
+bun run test:smoke   # headless Chromium: New Game, completion tracker, Continue a v2 save (migration + untouched backup) and a v8 save in Pip's Nook, stored settings, no service worker; fails on any error
 bun run test:skyride # keyboard and touch flight, pause, landing, Save & Quit, perfect lap and persistent crown
 bun run test:pwa     # headless Chromium on the Pages build under /game/: install, offline play, an update, ?nosw=1
 bun run test:opening # headless Chromium, real input only: New Game, Shellby's intro, then look, walk and swing until the first-run coach marks are done; desktop (keyboard + mouse) and a portrait phone (taps, swipe, stick, Swing); checks the portrait objective line keeps "N m" whole; fails on any error
@@ -226,10 +233,10 @@ stay within their size limits, atlas JSON cells fit their images, realm tags mat
 a fallback in `js/realms/fallbacks.js`.
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
-(`.github/workflows/ci.yml`) runs 20 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
-only): `unit`, three `e2e` jobs (`smoke`, `opening`, `skyride`), `pwa`, `playthrough`, and 14 `inpage` jobs (`core-wp1-wp3`,
-`wp4-wp7`, `wp8-wp9-act1`, `bosses`, `story-species-journal` plus `journal-layout` once more at `390x844` with
-`?noassets=all`, `realm` in three shards, `tools`, `dungeons` in four, and `act-home`); heavy suites stay out of CI. Shards are balanced
+(`.github/workflows/ci.yml`) runs 22 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
+only): `unit`, three `e2e` jobs (`smoke`, `opening`, `skyride`), `pwa`, `playthrough`, and 16 `inpage` jobs (`core-wp1-wp3`,
+`wp4-wp7`, `wp8-wp9-act1`, `bosses`, `story-species-journal` plus `journal-layout` again at `390x844` with
+`?noassets=all` and at `667x375`, `realm` in three shards, `tools`, `dungeons` in four, `act-home`, and `collect` at `1920x1080` and at `390x844`); heavy suites stay out of CI. Shards are balanced
 by the tests' measured times (`tests/inpage-times.json`; `node tests/inpage-times.mjs <CI log>` rewrites it). Software WebGL's time is
 mostly pixels, so all but `e2e` and the `wp` jobs set `TEST_DPR=0.5`, which draws the 3D canvas (and the map card) at half its resolution.
 The push of a PR's merge commit to `main` runs only `unit`
@@ -302,7 +309,7 @@ await G.debug.test.list()           // suite names, test counts, which are heavy
 ```
 
 `'all'` runs `smoke`, `look`, `feel-basic`, `save-migrate`, `wp1` … `wp9`, `act1`, `story`, `journal`, `realm`, `species`, `bosses`,
-`tools`, `dungeons` and `act-home`. Heavy /
+`tools`, `dungeons`, `act-home` and `collect`. Heavy /
 opt-in suites run only by name: `journal-layout`, `wp1-heavy`, `wp2-heavy`, `wp3-heavy`, `wp4-matrix`, `wp5-heavy`,
 `wp6-heavy`, `wp7-hitch` (first thing in a fresh page), `wp7-sweep`, `wp8-perf`, `wp9-heavy`, `bosses-perf`, `bosses-heavy` (Sir Rollo's balance: 50 fights by bots); the GPU
 ones are meant for a 1920×1080 window. The tests restore your save and settings when they finish. A few timing checks

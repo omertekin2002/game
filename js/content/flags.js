@@ -69,6 +69,8 @@ export const FLAGS = [
   { pattern: 'stoneHeld:*', kind: 'family', setBy: 'ch15-17 Warden', doc: 'Pip carries that Stair Stone (story.md: cleared when set)', rewritable: true },
   // activity tiers (S-158a; js/content/activities.js): each paid once
   ...n('act.sled.t', 1, 3).map((key) => ({ key, kind: 'family', setBy: 'Sledding with Frostbun, S-158a', doc: 'that Sledding tier was earned and paid' })),
+  // the pages of Hoot's Sketchbook (S-076; js/content/vistas.js)
+  ...n('vista:ch', 1, 3).map((key) => ({ key, kind: 'family', setBy: 'sketching a vista, S-076', doc: 'that page of Hoot\'s Sketchbook is open: 10, 20 and 30 sketches' })),
   // knot:<n> is not stored (systems.md#flags): its count condition is the knot
 
   // ---- counters, toggles and choices

@@ -3,6 +3,9 @@
 // The quest rows (kind 'activity') are js/content/quests/*.js; the runtimes are each activity's own module.
 //  SLED (S-158a, js/sled/sled.js): under k × Frostbun's time (the run's par). `best` holds the best time in ms, `told` how
 //  many tiers have had their beats (a tier is saved at the finish line; a player who quits before its beats gets them later).
+//  Vista Sketches (S-076): js/content/vistas.js, what a sketch pays and the pages at 10, 20 and 30.
+import { vistaEffects } from './vistas.js';
+
 export const SLED_GEMS = 80;
 export const SLED_TIERS = [
   { id: 't1', flag: 'act.sled.t1', k: 1.4, effects: ['gems:+' + SLED_GEMS, 'set:act.sled.t1'] },
@@ -15,4 +18,4 @@ export const SLED_BEST = 'act.sled.best', SLED_TOLD = 'act.sled.told', SLED_TRAY
 export const tiersFor = (S, ms, par) => SLED_TIERS.filter((t) => ms < par * t.k && !(S.flags && S.flags[t.flag]));
 
 /** every activity effect with the row it sits on, for the content lint */
-export const activityEffects = () => [...SLED_TIERS.flatMap((t) => t.effects.map((e) => [e, 'activity sled ' + t.id])), [SLED_TRAY, 'activity sled']];
+export const activityEffects = () => [...vistaEffects(), ...SLED_TIERS.flatMap((t) => t.effects.map((e) => [e, 'activity sled ' + t.id])), [SLED_TRAY, 'activity sled']];

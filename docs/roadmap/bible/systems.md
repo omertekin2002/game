@@ -386,8 +386,8 @@ Also in v8 `normalize`:
 ### v9: collect maps (S-071)
 
 `MIGRATIONS[8]` adds `collect: { acorn:{}, bottle:{}, log:{}, petal:{}, vista:{}, fish:{}, hollow:{}, dash:{},
-dream:{} }`, and, **if `secrets.bottle === true`**, sets `collect.bottle['home:12'] = true` (the shipped bottle is #12
-of 12).
+dream:{} }`, nine empty maps and nothing else. The shipped bottle, #12 of 12, is `normalize`'s: on every load,
+**if `secrets.bottle === true`**, it sets `collect.bottle['home:12'] = true` (decision 45).
 
 | Map | Key | Value |
 |---|---|---|
@@ -400,6 +400,9 @@ of 12).
 | `hollow` | Hollow realm id | `true` (cleared and reward taken) |
 | `dash` | `dash:<realm>` | best time in **tenths of a second**, integer 1-36000 |
 | `dream` | `dream_<boss>` | `true` (first clear) |
+
+`COLLECT` in `js/save.js` has the exact key patterns; `normalize` and `mark` (`js/content/collect.js`) both read it, so what
+is marked is what the next load keeps. Unlike the v8 containers, a key or value outside them is dropped.
 
 The same bump widens the `maxHp` clamp 20 → 32 (`CFG.maxHp`), per INDEX §3's clamp-widening rule.
 
@@ -513,7 +516,7 @@ game code to decide what is unlocked.
 | `heart` | `maxHp += 2`, `hp = maxHp`, the shipped container toast | containers only |
 | `ability:<id>` | grants an ability | tools only |
 | `quest:<id>.start` / `.next` / `.done` | quest progress | any quest |
-| `collect:<kind>:<key>` | marks a collectible | the collectible's own pickup |
+| `collect:<kind>:<key>` | marks a collectible (not `fish` or `dash`, which need a number); an event only the first time; every sixth `petal` is a whole heart as well (S-072) | the collectible's own pickup |
 | `travel:<key>` | marks a bench, gate or chart node | travel anchors |
 | `scene:<id>` | queues a scene | any |
 | `toast:<textId>` | shows a feed toast (✿ prefix for good news) | any |
@@ -1404,9 +1407,11 @@ their land's pattern tier ([creatures.md#tiers](./creatures.md#tiers)), so the f
 
 Typical: 8 at the end of Act I, 10 at the end of Act II, 12 at the end of Act III, 14 at 100 %.
 
-**HUD.** Hearts in rows of 7; a second row starts at the 8th heart, 26 px below the first at 1080p (heart 22 px).
-At phone width (≤ 640 px) hearts scale to 0.8 and rows stay 7 wide. A **petal ring** (a small six-petal flower, one
-petal filled per petal held, `petals mod 6`) sits right of the last heart. `G.debug.hud.audit()` must show no overlap
+**HUD.** Hearts in rows of 7; a second row starts at the 8th heart. The heart keeps its shipped size, 36 px × the HUD scale
+(40 px at 1080p), and is 18 px on phones (16 px on a portrait one under 372 px wide, 14 px under 350 px, so that the ring clears
+the Notes button); a desktop window too narrow for seven beside the compass has rows of 4. A **petal
+ring** (a small six-petal flower, one petal filled per petal held, `petals mod 6`, hidden at 0) sits right of the last heart,
+in its row. `G.debug.hud.audit()` must show no overlap
 at 1080p and 390 × 844 with 14 hearts and a boss bar.
 
 **Healing.** Potion: every heart (25 gems; carry 3, 4 or 5). Bun: half a heart (10 gems; carry 5). Bench: full
@@ -1800,7 +1805,7 @@ than 2 m. All are instanced per realm (one type each in the ≤ 24-type budget o
   `#efe3c8`.
 - **`ui_chart_clover`** (1600 × 1000 webp, alpha): "STYLE. A playful hand-painted border for a map, bunny paw prints,
   little flowers and doodled stars around the edge, empty middle, transparent centre." Fallback: none (the plain chart).
-- **`icon_petal_ring`** (128 px, alpha): "a small four-petal pink flower icon, each petal separate, flat, cream outline"
+- **`icon_petal_ring`** (128 px, alpha): "a small six-petal pink flower icon, each petal separate, flat, cream outline"
   (canvas draws the filled petals). **`icon_chime_bell`** (128 px): "a little golden hand bell icon with a leaf
   ribbon". **`icon_acorn_ear`** (128 px, S-161c): "a small dented brass ear-trumpet with a leather strap and a tiny
   acorn charm, as a round game icon on a cream disc, soft shadow"; fallback a canvas cone `#c99a4a` with a `#8a5a32`
@@ -1859,7 +1864,7 @@ CANON left these open; this file decides them. A later writer who needs a differ
 21. **Ask the Tree** speaks in Wenna's voice in every realm after `wennaAwake`; with no reachable main step it names the
     land with the emptiest completion group, never a single collectible.
 22. **Completion rows**: Rematches total 14 (Pelagia's Bell Duel and Scarabelle's Exam Retake count as theirs);
-    Activities count the top tier; Hearts row is 16; dungeon, Hollow and variant finds roll up into their land.
+    Activities count the top tier; Hearts row is 14; dungeon, Hollow and variant finds roll up into their land.
 23. **Economy additions**: the home thornvine caches (+60) enter the ledger (11,645 / 10,710 = 108.7 %); who sells
     what (Miso, Kinako, Hazel, Nell, Scoria, Ribbit) and every stock condition; Kinako's potions cost 30; the
     *Dandelion* upgrades' effects; a per-act availability check that warns but does not fail.
@@ -1909,3 +1914,39 @@ CANON left these open; this file decides them. A later writer who needs a differ
 39. **The tracker's nine chips are the island's** (2026-12-23, review of M08) wherever Pip pauses; the Nook and a dungeon have no chest of the island's, and "0 of 0" was ticked.
 40. **Watch again is offered where the scene happened** (2026-12-23, review of M08): nowhere else is there anyone to show. The row stays, and says where to go.
 41. **Atoms for the plushies beyond the three guardians'** (2026-12-23, review of M08): `plushiesNew>=<n>` (bought) and `plushStockNew>=<n>` (on sale); `rematch:<id>` takes a realm's boss (`rematch:under_roots:rollo`).
+45. **The collect maps at runtime** (2026-12-23, S-071). `mark(S, kind, key, v)` answers "did this change the save": false for a
+    find marked before and for a key or value the save would drop. The two kinds with a number only improve: `fish` keeps the
+    higher count, `dash` the faster time, and a `mark` that is no better is false. `collect:` with an unknown kind or a malformed
+    key is an unknown atom or effect, so the content lint fails it. The bottle's carry-over runs on every load
+    (`normalize`), not in the migration: a bottle opened in a v9 game becomes `home:12` at the next Continue, and S-075a, which
+    first shows it, may mark it at once.
+46. **Heart petals at runtime** (2026-12-23, S-072). The heart comes with the sixth petal's mark, in the save before its box
+    opens; the effect `collect:petal:<key>` does the same as a pickup, so an activity's tier needs nothing more. The step's "40 % of
+    the heart size" is each petal of the ring: a whole flower of 40 % would be 7 px on a phone. The ring is as tall as a heart and
+    counts as one more place in its row. The sixth petal shows only "✿ Your max hearts grew by one!", as the step says, not "6/6"
+    before it. A petal is taken on the ground only, walked, rolled or swung into: an item-get in mid-air would drop Pip into the pit
+    under it. Its box lets presses by for 0.8 s, since the sword key turns pages too. A petal or an item given while Pip is dizzy is
+    held up once he has woken. Seven hearts of the step's 18 px and the ring do not fit beside the Notes button on a portrait phone
+    under 372 px: the hearts are 16 px there and 14 px under 350 px, and under 359 px the counters stand below the button's row.
+    Its record in the world
+    may give a wider reach, because a dungeon's pedestal keeps him 1 m from its middle. The heart sources and the 24 keys are data
+    (`HEARTS`, `PETALS` in `js/content/collect.js`); a unit test adds them up to 14 hearts and fails when a realm holds a heart chest
+    or a petal pedestal they lack. The model is a puffed fan of 40 triangles, not an extruded shape, which had ten corners at that
+    budget; its colours lie round the brief's `#ff9fc0`, because a `#fff0f5` rim turned most of so small a heart white.
+47. **Completion v2 at runtime** (2026-12-23, S-074). `STATS.home.chests` holds the four thornvine pouches besides the 14
+    chests (they are containers in `S.chests`), so home shows 18 where the tracker's chip, unchanged, shows 14; the Tool finds
+    row waits for the first real tool find, as in the step's example. One Chests row per land, as the step and the table above have
+    it: dungeons.md R9's "Dungeon chests" are in it, `c` chests only. A hidden dungeon, Hollow or house of a land that is out counts
+    nothing until it is unhidden or its `hiddenTill` holds. Cloudbell Gardens is a land like any other (one row, its region), so
+    a save that read 100 % before does not until Pip has been there. A beacon or a stone counts in Story once the realm it is earned in is out, which for
+    the Tower's beacon and the three stones is a dungeon that opens after its land: 100 % is never out of reach. Hearts shows all
+    the hearts Pip has (3 of 8 today, 14 in the end); the three he starts with add nothing to a percentage. "Distinct things" is
+    taken at its word: a heart chest is one thing in two rows, and so are the keepsake bottle (Bottle 12) and a calmed guardian
+    (Guardians and Bestiary). An activity is full when its quest is done, whose last step is the top tier. Ask the Tree's "all yours"
+    now wants every row of the lands Pip has been to and of the whole game, in whatever realm he asks; short of that it names the
+    emptiest of those lands. The tab strip shows only the open tab's name where five names do not fit beside the title (1280 × 720, phones).
+    After its reviews (2026-12-23): a guardian in `S.bosses` is done in the Bestiary row as well, whenever he was calmed. Older saves have an
+    empty `S.bestiary`, and 100 % would else need three rematches won a second time. The save is not touched: the Bestiary tab still says "???" of him
+    until Pip meets him again, as S-046 decided. A variant's finds go to its `variantOf` and not up its `parent`: the Remembered Isle hangs from the
+    Rootdeep and counts for home. A land's page lists how many are still to go in two columns, and pictures and text go by the size of the card,
+    so nothing on a Completion page is cut from 1024 × 768 up or on a phone from 360 px; on a smaller phone a page scrolls under the finger.

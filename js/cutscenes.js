@@ -32,6 +32,7 @@ import { EV } from './events.js';
 import { view as TV } from './tune.js';
 import { STEP } from './clock.js';
 import { apply, test } from './cond.js';
+import { beatKey } from './tool-run.js';
 import { t } from './text/index.js';
 import { makeModel } from './assets.js';
 import { shotIn, shotOut } from './view/shots.js';
@@ -920,12 +921,12 @@ export const SceneMixin = {
     if (!replay) this.save(true);
     if (beats) this.sceneBeats(c, beats);   // a give: in `after` shows its item-get once the scene is over
   },
-  /** the events a scene's effects returned → their item-get beats (tool-run.js itemBeats), each item at most once per
-   *  scene: a skip that applies the unrun steps, or a give: and an emit: item of the same item, never shows it twice */
+  /** the events a scene's effects returned → their item-get beats (tool-run.js itemBeats), each item (or petal) at most once
+   *  per scene: a skip that applies the unrun steps, or a give: and an emit: item of the same item, never shows it twice */
   sceneBeats(c, evs) {
     const seen = c ? (c.beats || (c.beats = new Set())) : new Set();
-    const list = (evs || []).filter((e) => e && e.ev === 'ITEM_BEAT' && !seen.has(e.id));
-    for (const e of list) seen.add(e.id);
+    const list = (evs || []).filter((e) => { const k = beatKey(e); return k && !seen.has(k); });
+    for (const e of list) seen.add(beatKey(e));
     return list.length ? this.itemBeats(list) : 0;
   },
   /** skip (Use held, G.debug.scene.skip): close the open line, apply every unrun flag step and `after` in order, give the

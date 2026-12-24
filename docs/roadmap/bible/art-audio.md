@@ -2189,7 +2189,7 @@ last column. `LIM` entries default to `[3, 0.05]`.
 | `bottleBob` (**cue**, emitter within 15 m of a washed-up bottle) | `bubble` at 0.4 every 1.8 s + `tink` | `glassway_card_bottle_glint` |
 | `chimeBell` (**cue**, within 30 m) | `bell(t, 2093, 0.6, 0.25)`; interval 3.0 s at 30 m to 0.6 s at 2 m | HUD `icons_hud:chime` pulses at the same rate |
 | `keepsakeTwinkle` (shipped cue) | unchanged | shipped twinkle |
-| `vistaSketch` | `ambPencil` × 2 + `ambPage` | the sketch card appears |
+| `vistaSketch` (S-076 ships it as `sketch`, with its step's recipe) | `N({d: 1.2, v: 0.04, type: 'bandpass', f: 3200, f1: 2600})` | the pencil goes over the sketch card |
 | `memoryTouch` | `bell` 523 / 659 / 784 / 1047 arpeggio, slow attack, rev 0.6 | screen warms to sepia |
 | `questStep` | `bell(t, 1319, 0.8, 0.4)` + `bell(t+0.1, 1760, 1.0, 0.4)` | toast |
 | `journalOpen` / `journalTab` / `journalClose` | `ambPage` / `uiTab` / `ambPage` at rate 0.8 | notebook animates |

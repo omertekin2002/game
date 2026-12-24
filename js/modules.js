@@ -30,7 +30,9 @@ import dungeon from './dungeon-mod.js';       // S-050 dungeon realms: the place
 import shelves from './shelves-mod.js';       // S-056b the Keepsake Hollow's shelves: keepsakes, dotted rings, plaques
 import lantern from './tools/lantern.js';     // S-057 the Glowbud Lantern: game.lantern, its light, Kindle
 import sled from './sled/sled.js';            // S-158a Sledding with Frostbun: the run, the ride, the Sledding Times board
+import collect from './collect-mod.js';       // S-072 W.pickups: the heart petals in the world, their chime and glint
+import vistas from './vistas-mod.js';         // S-076 Hoot's vista posts and his Board: sketching a view, the sheet they show
 
-export const MODULES = [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, quests, portals, lights, bestiary, skyride, cloudbell, market, abilities, gates, dungeon, shelves, lantern, sled];
+export const MODULES = [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, quests, portals, lights, bestiary, skyride, cloudbell, market, abilities, gates, dungeon, shelves, lantern, sled, collect, vistas];
 
 export const HOOKS = ['attach', 'onSession', 'onTitle', 'onModal', 'onResize', 'frameInput', 'beforeStep', 'intent', 'afterStep', 'beforeCamera', 'afterCamera', 'afterRender', 'onWorld'];

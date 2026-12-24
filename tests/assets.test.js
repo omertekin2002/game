@@ -95,6 +95,15 @@ describe('the manifest\'s ui atlases', () => {
     const glyphs = FALLBACKS['ui.icons_items'].slice('F-glyph:'.length).trim().split(/\s+/);
     expect(glyphs).toEqual(Object.keys(j.cells).map((k) => CELL_GLYPH['icons_items:' + k]));
   });
+  test('icons_collect (S-074): the sixteen cells of 128² in a 1024 × 256 sheet, core, ≤ 90 KB, each with its glyph', () => {
+    const e = M.ui.icons_collect, j = JSON.parse(readFileSync(join(ROOT, e.atlas), 'utf8')), cells = Object.keys(j.cells);
+    expect(e.realm).toBe(undefined);
+    expect(cells).toEqual(['acorn', 'keepsake', 'bottle', 'lamp_log', 'petal', 'vista', 'fish', 'plushie_shelf', 'hollow', 'region', 'bench', 'chest', 'gem_bag', 'crown_lantern', 'beacon', 'dream']);
+    expect(j.size).toEqual([1024, 256]);
+    expect(Object.values(j.cells).every((c, i) => c.w === 128 && c.h === 128 && c.x === (i % 8) * 128 && c.y === Math.floor(i / 8) * 128)).toBe(true);
+    expect(FALLBACKS['ui.icons_collect']).toBe('F-glyph:' + cells.map((k) => CELL_GLYPH['icons_collect:' + k]).join(' '));
+    expect(FALLBACKS['ui.icons_collect']).toBe('F-glyph:▣ ❖ ✉ ✎ ♥ ✐ ◓ ♡ ◎ ⚑ ⌂ ▣ ◈ ✺ ☼ ◡');
+  });
 });
 
 describe('size limits (art-audio.md: the generated keys of each art step)', () => {
@@ -102,7 +111,7 @@ describe('size limits (art-audio.md: the generated keys of each art step)', () =
   const CARDS = ['card_slime', 'card_mushroom', 'card_bat', 'card_bee', 'card_crab', 'card_snowpuff', 'card_boss_shroom', 'card_boss_crab', 'card_boss_frost',
     'card_dimling',   // S-058
     'card_boss_rollo'];   // S-062
-  const LIMITS = { icons_journal: 70 * 1024, ui_journal_cover: 160 * 1024, ...Object.fromEntries(CARDS.map((k) => [k, 40 * 1024])) };
+  const LIMITS = { icons_journal: 70 * 1024, icons_collect: 90 * 1024, ui_journal_cover: 160 * 1024, ...Object.fromEntries(CARDS.map((k) => [k, 40 * 1024])) };
   test('every generated key is in the manifest and within its byte limit', () => {
     const M = manifest();
     const over = Object.entries(LIMITS).flatMap(([k, max]) => {

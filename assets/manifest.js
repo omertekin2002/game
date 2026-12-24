@@ -71,6 +71,7 @@ window.ASSET_MANIFEST = {
     fx_atlas: { src: 'assets/textures/fx_atlas.webp', lo: 'assets/textures/fx_atlas_lo.webp', atlas: 'assets/textures/fx_atlas.json', loAtlas: 'assets/textures/fx_atlas_lo.json', wrap: 'clamp', deferred: true },
     fx_foam: { src: 'assets/textures/fx_foam.webp', deferred: true },                              // seamless white foam lace (shoreline)
     interiors: { src: 'assets/textures/interiors.jpg', atlas: 'assets/textures/interiors.json', wrap: 'clamp', deferred: true },   // 2×2 room cards behind windows
+    prop_home_hoots_board: { src: 'assets/textures/prop_home_hoots_board.webp', wrap: 'clamp', deferred: true },   // S-076 the cork of Hoot's Board: read by a canvas (js/vista-models.js), never uploaded itself
     surf_detail: { src: 'assets/textures/surf_detail.jpg', atlas: 'assets/textures/surf_detail.json', deferred: true, srgb: false }, // 6 greyscale 512² detail layers in a vertical strip (each tiles alone)
     // realm bundles (S-029)
     sandbox_lilac_hd: { src: 'assets/realms/sandbox/sandbox_lilac_hd.ktx2', avg: [0.5475, 0.45133, 0.8402], realm: 'sandbox' },   // debug only: the sandbox's slot-0 ground (procedural, docs/art/prompts.md); fallback home's grass_hd
@@ -230,6 +231,10 @@ window.ASSET_MANIFEST = {
     // nook_frame: { src: 'assets/models/nook_frame.glb', height: 1 },
     // nook_sconce: { src: 'assets/models/nook_sconce.glb', height: 1 },
     // nook_shelf: { src: 'assets/models/nook_shelf.glb', height: 1 },   // S-056b: its niches and plaque where SHELF has them
+    // S-076 Hoot's vista post and his Board (code-built in js/vista-models.js; ART BRIEFs: atlas-isles.md#kit-vista, atlas-home.md#vistas).
+    // The card and the cork are pictures the game draws (EASEL.card, HOOTS_BOARD.cork): a GLB leaves those faces out, in their place:
+    // kit_vista: { src: 'assets/models/kit_vista.glb', height: 1.3 },
+    // hoots_board: { src: 'assets/models/hoots_board.glb', height: 2.3 },
   },
   ui: {
     title: { src: 'assets/ui/title.jpg' },
@@ -279,6 +284,8 @@ window.ASSET_MANIFEST = {
     // S-052b the item icons' atlas (8 × 6 cells of 128² when whole; a row per sheet of 8, appended with pack_atlas.py
     // --append, so cells never move): row 4, keys and dungeon, came first. Read as 'icons_items:<cell>' (js/hud/icons.js)
     icons_items: { src: 'assets/ui/icons_items.webp', atlas: 'assets/ui/icons_items.json' },
+    // S-074 the collectible kinds (8 × 2 cells of 128²): the Field Notes' Completion tab, the heart petal's item-get
+    icons_collect: { src: 'assets/ui/icons_collect.webp', atlas: 'assets/ui/icons_collect.json' },
     // S-046 the Bestiary's painted cards (384², core; js/hud/journal-best.js; fallback: a cream disc with the sprite)
     card_slime: { src: 'assets/ui/cards/card_slime.webp' },
     card_mushroom: { src: 'assets/ui/cards/card_mushroom.webp' },
@@ -295,5 +302,10 @@ window.ASSET_MANIFEST = {
     portrait_rollo: { src: 'assets/ui/portraits/portrait_rollo.webp' },
     // S-062 loading cards (js/ui.js showRealmCard; fallback: loading_bg)
     load_under_roots: { src: 'assets/realms/under_roots/load_under_roots.webp', lo: 'assets/realms/under_roots/load_under_roots_lo.webp', realm: 'under_roots' },
+    // S-076 Hoot's vistas (512 × 288, core; js/hud/sketches.js, js/vistas-mod.js; fallback: a cream page with the view's name)
+    sketch_home_1: { src: 'assets/ui/sketches/sketch_home_1.webp' },
+    sketch_home_2: { src: 'assets/ui/sketches/sketch_home_2.webp' },
+    sketch_home_3: { src: 'assets/ui/sketches/sketch_home_3.webp' },
+    sketch_home_4: { src: 'assets/ui/sketches/sketch_home_4.webp' },   // (its post: S-248)
   },
 };

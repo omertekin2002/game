@@ -774,6 +774,24 @@ export function heartBuilt() {
     return b.build();
   });
 }
+/** a heart petal (S-072, the ART BRIEF col_petal, bible/systems.md#brief-collect): a soft little heart 0.3 m across, puffed a
+ *  few cm either way, pink, paling to its glowing rim. 40 triangles: a fan of 20 on each side */
+export function petalBuilt() {
+  return cached('petal', () => {
+    const b = new GB(), edge = heartShape(0.3).getPoints(5).slice(0, 20), c = [0, 0.005], puff = 0.035, pos = [], nor = [];
+    for (const side of [1, -1]) edge.forEach((p, i) => {
+      const q = edge[(i + 1) % edge.length], [u, v] = side > 0 ? [p, q] : [q, p];
+      pos.push(c[0], c[1], side * puff, u.x, u.y, 0, v.x, v.y, 0);
+      nor.push(0, 0, side);
+      for (const e of [u, v]) { const n = new THREE.Vector3(e.x - c[0], e.y - c[1], 0).normalize().multiplyScalar(0.8); nor.push(n.x, n.y, side * 0.6); }
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    // round the brief's #ff9fc0: with its #fff0f5 at the edge the fan made most of the heart white; the glow and the rim light pale it
+    b.add(g, 0, { colorFn: (x, y, z) => (z ? 0xff7aa8 : 0xffb4cd), glow: 0.4 });
+    return b.build();
+  });
+}
 export function seedBuilt(color) {
   return cached('seed' + color, () => {
     const b = new GB();

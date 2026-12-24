@@ -130,8 +130,8 @@ export const InteractMixin = {
     return true;
   },
   /** item-get: Pip holds the item up. FP never turns the view: the item is presented in front of the eye (viewmodel.js);
-   *  TP turns the body to the camera and raises it overhead */
-  itemGet(built, portrait, lines, after) {
+   *  TP turns the body to the camera and raises it overhead. o: more of ui.say's options (hold) */
+  itemGet(built, portrait, lines, after, o = {}) {
     const pl = this.player;
     pl.state = 'item';
     pl.vel.set(0, 0);
@@ -149,7 +149,7 @@ export const InteractMixin = {
     else { const e = this.view.simEye(_a), f = this.view.forward(); this.fx.burst(e.x + f.x * 1.6, e.y + 0.35, e.z + f.z * 1.6, 0xfff4a0, 18, 4); }
     const ev = { built, portrait, kind: portrait };   // itemDone carries the same payload, so overlapping item-gets stay apart
     this.events.emit(EV.ITEM_GET, ev);
-    this.ui.say(lines, { portrait, onDone: () => { this.clearHeldItem(); pl.state = 'normal'; this.ui.updateHud(this.S); this.events.emit(EV.ITEM_DONE, ev); if (after) after(); if (this.beatQ && this.beatQ.length && !this.ui.dlg && !this.ui.shop && !this.ui.menu && pl.state !== 'item') this.nextBeat(); } });
+    this.ui.say(lines, { ...o, portrait, onDone: () => { this.clearHeldItem(); pl.state = 'normal'; this.ui.updateHud(this.S); this.events.emit(EV.ITEM_DONE, ev); if (after) after(); if (this.beatQ && this.beatQ.length && !this.ui.dlg && !this.ui.shop && !this.ui.menu && pl.state !== 'item') this.nextBeat(); } });
   },
   /** after the session fade-in: Shellby's intro (new game / intro not done), else the controls card once or a greeting */
   sessionIntro(isNew) {
@@ -196,6 +196,8 @@ export const InteractMixin = {
     if (t.kind === 'skybell') return this.skyride.board();
     if (t.kind === 'market') return this.market.use(o);
     if (t.kind === 'sled') return this.sled.use(o);   // the sled run's posts and its board (S-158a)
+    if (t.kind === 'vista') return this.vistas.sketch(o);   // S-076 (js/vistas-mod.js): a view, and Hoot's Board
+    if (t.kind === 'hootsboard') return this.vistas.read(o);
     if (t.kind === 'portal') return this.usePortal(o);
     if (t.kind === 'gate') return this.openGate(o);   // S-048: a gate object with a Use verb (gates-mod.js)
     this.faceSubject(t.px ?? t.x, t.py ?? (t.y ?? pl.pos.y) + 0.8, t.pz ?? t.z); // FP eases onto the aim point (NPC face, sign board, lid…)

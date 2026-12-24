@@ -661,6 +661,9 @@
     // flip changed), and a stone bar lifted off a door, somewhere (a scrape and a deep double knock)
     oil_run: function (t) { for (var i = 0; i < 5; i++) { var f = [330, 280, 300, 240, 210][i]; T({ t: t + i * 0.08, f: f * 0.62, f1: f * 1.35, d: 0.09, v: 0.15, a: 0.008, rev: 0.2 }); } N({ t: t, d: 0.42, v: 0.05, a: 0.05, type: 'lowpass', f: 700, f1: 380 }); return 0.5; },
     latch_clunk: function (t) { N({ t: t, d: 0.3, v: 0.12, a: 0.05, type: 'bandpass', f: 260, f1: 420, q: 1 }); for (var i = 0; i < 2; i++) { T({ t: t + 0.3 + i * 0.13, f: [120, 92][i], f1: [74, 56][i], d: 0.2, v: 0.18, a: 0.003, rev: 0.25 }); N({ t: t + 0.3 + i * 0.13, d: 0.06, v: 0.12, a: 0.002, type: 'lowpass', f: 900 }); } return 0.7; },
+    // S-072: a heart petal near by (js/collect-mod.js, once per approach within 8 m)
+    petalChime: function (t) { bell(t, 1319, 0.9, 0.5); bell(t + 0.1, 1760, 1.1, 0.45); return 1.3; },
+    sketch: function (t) { N({ t: t, d: 1.2, v: 0.04, type: 'bandpass', f: 3200, f1: 2600 }); return 1.3; },   // S-076: Pip's pencil on Hoot's paper
     // S-057 (art-audio.md #sfx 14.1): the Lantern raised (a short sweep up and a sparkle) and lowered (the sweep back), and
     // something kindled with it: three rising bells over a breath of light
     lanternOn: function (t) { T({ t: t, f: 660, f1: 990, d: 0.18, v: 0.1, type: 'triangle' }); SFX.sparkle(t + 0.06); return 0.6; },
@@ -744,7 +747,7 @@
     alert: [3, 0.08], announce: [2, 0.12], heartbeat: [1, 0.3], uiMove: [2, 0.03], uiTick: [2, 0.02], uiSlider: [2, 0.03],
     ambBird: [3, 0.2], ambCricket: [4, 0.05], ambGull: [2, 0.5], ambOwl: [1, 1], ambChime: [1, 2], ambTinkle: [2, 0.4], rumble: [3, 0.1], whistle: [3, 0.05],
     cairnHum: [1, 3], thornRustle: [1, 2], fall_whoops: [1, 0.3], splash_paddle: [1, 0.3], door_open: [2, 0.1], block_slide: [2, 0.1], switch_on: [2, 0.1], switch_off: [2, 0.1], bridge_rise: [1, 0.3], oil_run: [2, 0.2], latch_clunk: [1, 0.3],
-    lanternOn: [1, 0.15], lanternOff: [1, 0.15], lantern_pop: [2, 0.1]
+    lanternOn: [1, 0.15], lanternOff: [1, 0.15], lantern_pop: [2, 0.1], petalChime: [2, 0.3], sketch: [1, 0.5]
   };
   var DEF_LIM = [6, 0.02];
   var LOW_PRI = { step: 1, talk: 1, swing: 1, menu: 1, bubble: 1, snow: 1, bush: 1, tink: 1, ambBird: 1, ambCricket: 1, ambGull: 1, ambTinkle: 1, ambChime: 1, ambOwl: 1,

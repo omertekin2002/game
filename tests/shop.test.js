@@ -166,3 +166,11 @@ describe('Sir Rollo\'s plushie', () => {
     expect([has({}), has(nap), has({ ...nap, rematches: ALL }), has({ ...nap, rematches: { [KEY]: true } })]).toEqual([false, true, true, false]);
   });
 });
+
+test('the Heart Container is on her shelf whatever hearts the petals gave (S-072): sold once, never full', () => {
+  const heart = SHOP.find((it) => it.id === 'heart');
+  for (const maxHp of [CFG.startHp, 14, 26]) {
+    expect(shop.state(heart, save({ maxHp, hp: maxHp, coins: 500 }))).toBe('ok');
+    expect(shop.state(heart, save({ maxHp, hp: maxHp, coins: 500, shopHeart: true }))).toBe('sold');
+  }
+});
