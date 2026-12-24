@@ -24,8 +24,8 @@
 //    (UI.menuInput); {tabPrev} / {tabNext} switch tabs, and {tabPrev} on the first tab goes back to the map card when
 //    the journal was opened from it. Mouse: hover selects, click picks; touch taps tabs, rows and buttons, and the list
 //    scrolls natively. A detail too long for its page with no button on it is scrolled by left / right, and the hints say so.
-//  Hoot's margin note: the tab's margin(row, S) when it has one to give, else t('hoot.margin.<tab>.<act>') (js/cond.js act); none
-//    when that id is missing. It stands at the page's foot while the detail fits above it, else it follows the detail's text (fitPage).
+//  Hoot's margin note: the tab's margin(row, S) when it has one to give, else js/hints.js marginNote: hoot.margin.<tab>.<act> or the
+//    act's before it; none for a tab that never had one. It stands at the page's foot while the detail fits above it, else it follows the detail's text (fitPage).
 //  Ask the Tree (S-038b, js/hints.js): every quest row that is not done has the button. The first press drops a leaf card
 //    (.jask: the voice's portrait and name, its `pre` line, the nudge; a 0.8 s flutter-down skipped under #ui.calm) and
 //    the button reads Ask again; the second shows the answer too and drops the map marker on the step's target (when it
@@ -33,15 +33,21 @@
 //    source answers instead of the quest (a dungeon's puzzles, js/dungeon-hints.js), by its nudge's text id as well: the next
 //    puzzle has not been asked about yet. It survives redraws, resets when the step changes or a new game / a load replaces
 //    the save, and is never saved or counted. Asking writes nothing to the save.
+//    Once Wenna is awake she answers (S-065): the card wears her frame with a gold leaf for the portrait, and her music plays
+//    from the asking until the journal closes (js/wenna-mod.js).
+//  To be continued (S-068b, js/chart.js tbc): while every land across the sea is behind fog, chapter 8 is a greyed row at the end of the
+//    main quests that says so and offers nothing (mq-ch8-tbc in js/content/quests/home.js). S-091 takes it out.
 import { G, spriteUrl } from '../core.js';
 import { BOSSES, NPCS } from '../data.js';
-import { act } from '../cond.js';
-import { JOURNAL_SECTIONS, doneSteps, journalQuests, setTracked, stepVars, targetPos, tracked } from '../quests.js';
-import { HINT_VOICES, askCtx, askHint } from '../hints.js';
+import { JOURNAL_SECTIONS, doneSteps, journalQuests, setTracked, stepPos, stepText, stepVars, tracked } from '../quests.js';
+import { HINT_VOICES, askCtx, askHint, hintVoice, marginNote } from '../hints.js';
 import { has, t } from '../text/index.js';
 import { fmtKeys, deviceKind, esc } from './keys.js';
 import { Assets } from '../assets.js';
-import { iconHtml, loadSheet } from './icons.js';
+import { tbc } from '../chart.js';
+import { REALMS } from '../realms/index.js';
+import { wayTo } from '../realms/route.js';
+import { iconHtml, leafHtml, loadSheet } from './icons.js';
 import { Nav } from './menus.js';
 import { uiSfx } from './sound.js';
 
@@ -63,10 +69,13 @@ export const journalTabs = () => TABS.slice();
 
 /** a realm's display name for the journal's realm chip (ui.realm.<id>, else the id) */
 export const REALM_TEXT = (r) => (has('ui.realm.' + r) ? t('ui.realm.' + r) : r);
+/** Wenna's portrait wherever the journal shows a face (S-065): a gold leaf */
+const leafPortrait = () => `<span class="jpor">${leafHtml()}</span>`;
 /** a quest owner's portrait: the NPC's sprite (data.js NPCS key, else a Catcher's by his cast id, S-158a, else npc_<id>),
  *  else a cream disc with the initial */
 function portrait(owner) {
   if (!owner) return '<span class="jpor nop"></span>';
+  if (owner === 'wenna') return leafPortrait();
   const npc = NPCS.find((n) => n.id === owner) || Object.values(BOSSES).find((b) => b.name.toLowerCase().split(' ').includes(owner)), name = npc ? npc.name : owner;
   const ini = esc((String(name).split(' ').pop() || '?')[0].toUpperCase());
   const u = (npc && spriteUrl(npc.key)) || spriteUrl('npc_' + owner);
@@ -92,8 +101,9 @@ function askKey(S, q, step) {
 }
 /** the asked level of quest q at step in save S (0: not asked) */
 export function askedLevel(S, q, step) { return asked(S).get(askKey(S, q, step)) || 0; }
-/** the hint voice's portrait (its sprite, else a cream disc with the initial) */
+/** the hint voice's portrait (its sprite, else a cream disc with the initial; Wenna's gold leaf) */
 function voicePortrait(V) {
+  if (V.frame === 'wenna') return leafPortrait();
   const ini = esc((String(V.name).split(' ').pop() || '?')[0].toUpperCase()), u = spriteUrl(V.portrait);
   return u ? `<span class="jpor"><img src="${u}" alt="" draggable="false" onerror="this.parentNode.classList.add('nop');this.remove()"><b>${ini}</b></span>`
     : `<span class="jpor nop"><b>${ini}</b></span>`;
@@ -103,7 +113,7 @@ function askCard(S, q, step, level, key) {
   const a1 = askHint(S, ctxOf(S, q, 1)), V = HINT_VOICES[a1.voice] || HINT_VOICES.shellby;
   const line = (h, icon, glyph, cls) => `<p class="${cls}">${iconHtml('icons_journal:' + icon, glyph, 'jaico')}<span class="jat">${esc(fmtKeys(h.text))}</span></p>`;
   const a2 = level >= 2 ? askHint(S, ctxOf(S, q, 2)) : null;
-  return `<div class="jask${fly === key ? ' fly' : ''}"><div class="jasph">${voicePortrait(V)}<b class="jasn">${esc(V.name)}</b></div><p class="jpre">${esc(a1.pre)}</p>${line(a1, 'nudge', '❦', 'jnudge')}${a2 ? line(a2, 'answer', '✔', 'janswer') : ''}</div>`;
+  return `<div class="jask${fly === key ? ' fly' : ''}${V.frame === 'default' ? '' : ' frame-' + V.frame}"><div class="jasph">${voicePortrait(V)}<b class="jasn">${esc(V.name)}</b></div><p class="jpre">${esc(a1.pre)}</p>${line(a1, 'nudge', '❦', 'jnudge')}${a2 ? line(a2, 'answer', '✔', 'janswer') : ''}</div>`;
 }
 
 // ------------------------------------------------------------------ the Quests tab
@@ -113,13 +123,14 @@ registerTab({
   glyph: '✎',
   visible: () => true,
   render(S, el) {
-    const secs = journalQuests(S), rows = [], tr = tracked(S);
+    const secs = journalQuests(S, tbc(S, REALMS)), rows = [], tr = tracked(S);
     let html = '';
     for (const sec of JOURNAL_SECTIONS) {
       if (!secs[sec].length) continue;
       html += `<div class="jsec">${esc(t('ui.journal.sec.' + sec))}</div>`;
       for (const r of secs[sec]) {
         const q = r.quest, i = rows.push(r) - 1;
+        if (r.step === 'tbc') { html += `<div class="jrow tbc" data-i="${i}" role="button">${portrait(null)}<span class="jrt"><span class="jtt">${esc(t(q.title))}</span><span class="jchips"><span class="jchip">${esc(t('ui.tbc'))}</span></span></span></div>`; continue; }
         const chips = (q.kind === 'errand' ? `<span class="jchip errand">${esc(t('ui.journal.errand'))}</span>` : '') + `<span class="jchip realm">${esc(REALM_TEXT(q.realm))}</span>`;
         html += `<div class="jrow${r.step === 'done' ? ' done' : ''}${tr && tr === q.n && r.step !== 'done' ? ' tracked' : ''}" data-i="${i}" role="button">${portrait(q.owner)}<span class="jrt"><span class="jtt">${esc(t(q.title))}</span><span class="jchips">${chips}</span></span><i class="jpin" aria-hidden="true">★</i></div>`;
       }
@@ -128,18 +139,19 @@ registerTab({
     return rows;
   },
   select(r, el, S, J) {
+    if (r.step === 'tbc') { el.innerHTML = `<h3 class="jdt">${esc(t(r.quest.title))}</h3><p class="jstep">${esc(t('ui.tbc'))}</p>`; return; }
     const q = r.quest, done = r.step === 'done', st = done ? null : q.steps[r.step];
     const past = doneSteps(q, r.step, 3).map((s) => `<li>${esc(fmtKeys(t(s.text, stepVars(S, s))))}</li>`).join('');
-    // A coordinate target belongs to its quest's map. Never project a
-    // village errand onto a different realm's chart.
-    const local = (q.realm || 'home') === (G.world?.realm || 'home');
-    const pos = local && st && st.target ? targetPos(st.target, { W: G.world, npcs: G.game && G.game.npcs }) : null;
+    // a target belongs to its own realm's map; from another realm it is the way there (S-067: the root door, a stair), or nothing: a village
+    // errand is never projected onto another isle's chart
+    const here = G.world?.realm || 'home', where = () => stepPos(q, st, here, { W: G.world, npcs: G.game && G.game.npcs, way: (id) => wayTo(G.world, S, id, G.game && G.game.player.pos) });
+    const pos = st && st.target ? where() : null;
     const on = !done && tracked(S) === q.n;
     const key = done ? '' : askKey(S, q, r.step), A = asked(S), lv = A.get(key) || 0, at = q.id + ':' + r.step;
     for (const k of A.keys()) if (k !== at && k.startsWith(q.id + ':') && !k.startsWith(at + ':')) A.delete(k);   // the step moved on: reset
     const card = lv ? askCard(S, q, r.step, lv, key) : '';
     fly = null;
-    el.innerHTML = `<h3 class="jdt">${esc(t(q.title))}</h3>${st ? `<p class="jstep">${esc(fmtKeys(t(st.text, stepVars(S, st))))}</p>` : ''}${past ? `<ul class="jpast">${past}</ul>` : ''}
+    el.innerHTML = `<h3 class="jdt">${esc(t(q.title))}</h3>${st ? `<p class="jstep">${esc(fmtKeys(t(stepText(S, st, 'text'), stepVars(S, st))))}</p>` : ''}${past ? `<ul class="jpast">${past}</ul>` : ''}
       ${done ? '' : `<div class="jbtns"><button class="btn sm jtrack${on ? ' on' : ''}" data-a="track">${esc(t(on ? 'ui.journal.tracking' : 'ui.journal.track'))}</button>${pos ? `<button class="btn sm" data-a="showmap">${esc(t('ui.journal.showmap'))}</button>` : ''}<button class="btn sm jaskb" data-a="ask">${iconHtml('icons_journal:ask_tree', '✿', 'jbico')}<span class="jbl">${esc(t(lv ? 'ui.ask.again' : 'ui.ask.button'))}</span></button></div>`}${card}`;
     const b = el.querySelector('[data-a="track"]');
     if (b) b.addEventListener('click', () => { setTracked(S, tracked(S) === q.n ? 0 : q.n); uiSfx(tracked(S) ? 'waypoint' : 'uiBack'); J.changed(); });
@@ -150,11 +162,12 @@ registerTab({
       const next = Math.min(2, askedLevel(S, q, r.step) + 1);
       A.set(key, next);
       fly = next > lv ? key : null;
-      if (local && next === 2) {
-        const h = askHint(S, ctxOf(S, q, 2)), p = h.target ? targetPos(h.target, { W: G.world, npcs: G.game && G.game.npcs }) : null;
+      if (next === 2) {
+        const p = askHint(S, ctxOf(S, q, 2)).target ? where() : null;
         if (p) J.ui.setWaypoint(p.x, p.z);
       }
       uiSfx(next > lv ? 'uiOpen' : 'uiMove');
+      if (hintVoice(S) === 'wenna' && G.game && G.game.wennaAsked) G.game.wennaAsked();
       J.redetail();
       // a short page (the painted cover) shows the card below the fold: bring it up, then the answer when there is one
       for (const e of [J.detEl.querySelector('.jask'), J.detEl.querySelector('.jask .janswer')]) if (e && e.scrollIntoView) e.scrollIntoView({ block: 'nearest' });
@@ -280,8 +293,7 @@ export class Journal {
     this.detEl.innerHTML = '';
     if (moved) this.detEl.scrollTop = 0;
     if (d && r) d.select(r, this.detEl, this.S, this);
-    const k = `hoot.margin.${this.tab}.${act(this.S || {})}`;
-    this.marginEl.textContent = (d && r && d.margin && d.margin(r, this.S)) || (has(k) ? t(k) : '');
+    this.marginEl.textContent = (d && r && d.margin && d.margin(r, this.S)) || marginNote(this.S, this.tab);
     this.btns = [...this.detEl.querySelectorAll('button.btn')];
     if (this.f >= this.btns.length) this.f = this.btns.length - 1;
     this.mark();

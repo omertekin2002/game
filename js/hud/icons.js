@@ -30,8 +30,15 @@ export function iconImg(key) {
 }
 /** 'ok' (loaded) | 'loading' | 'none' (absent or failed) */
 export function iconState(key) { iconImg(key); const im = cache.get(key); return !im ? 'none' : im.complete && im.naturalWidth > 0 ? 'ok' : 'loading'; }
-/** draw an icon centred at (cx, cy) with size s on a 2D context; false when it is not available (draw a fallback) */
+/** draw an icon (a key or an atlas cell, 'sheet:cell') centred at (cx, cy) with size s on a 2D context; false when it is not
+ *  available (draw a fallback) */
 export function drawIcon(x, key, cx, cy, s) {
+  const sp = splitKey(key);
+  if (sp && sp[0] !== 'sprites') {
+    const r = loadSheet(sp[0]), c = r.state === 'ok' && Object.hasOwn(r.atlas.cells, sp[1]) ? r.atlas.cells[sp[1]] : null;
+    if (c) x.drawImage(r.img, c.x, c.y, c.w, c.h, cx - s / 2, cy - s / 2, s, s);
+    return !!c;
+  }
   const im = iconImg(key);
   if (!im) return false;
   x.drawImage(im, cx - s / 2, cy - s / 2, s, s);
@@ -50,15 +57,15 @@ export function loadSheet(sheet) {
   let r = sheets.get(sheet);
   if (r) return r;
   const e = Assets.entry('ui', sheet);
-  r = { state: 'none', atlas: null, url: null, done: null };
+  r = { state: 'none', atlas: null, url: null, img: null, done: null };
   sheets.set(sheet, r);
   if (!e || !e.src || !e.atlas || typeof fetch !== 'function' || typeof Image === 'undefined') return r;
   r.state = 'loading'; r.url = e.src;
   const img = new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('image')); im.src = e.src; });
   const json = fetch(e.atlas).then((x) => { if (!x.ok) throw new Error(String(x.status)); return x.json(); });
-  r.done = Promise.all([json, img]).then(([a]) => {
+  r.done = Promise.all([json, img]).then(([a, im]) => {
     if (!a || !a.cells || typeof a.cells !== 'object' || !Array.isArray(a.size)) throw new Error('bad atlas');
-    r.atlas = a; r.state = 'ok';
+    r.atlas = a; r.img = im; r.state = 'ok';
   }).catch((err) => {
     r.state = 'none';
     Assets.missing.push('ui.' + sheet + ' atlas (' + (err && err.message) + ')');
@@ -107,5 +114,7 @@ export function iconHtml(key, fallback = '', cls = '') {
   const h = picture(key);
   return `<span class="ico ${cls}${h ? '' : ' noimg'}">${h}${fb}</span>`;
 }
+/** Wenna's place where a portrait would be (S-065): a drawn gold leaf. She has no portrait */
+export const leafHtml = () => '<svg class="wleaf" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 40C5 21 17 7 42 6c1 25-13 36-31 32" fill="#f0c95a" stroke="#a8792e" stroke-width="2.4" stroke-linejoin="round"/><path d="M8 42C14 31 22 22 34 14M17 29l1-9M24 22l9 1M14 34l11-1" fill="none" stroke="#a8792e" stroke-width="2" stroke-linecap="round"/></svg>';
 /** warm the browser cache for icons shown later (compass, map, touch buttons); a 'sheet:cell' key loads its sheet */
 export function preloadIcons(keys) { for (const k of keys) { const sp = splitKey(k); if (sp && sp[0] !== 'sprites') loadSheet(sp[0]); else iconImg(sp ? sp[1] : k); } }

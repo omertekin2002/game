@@ -397,7 +397,7 @@ function rootDoor() {
   b.tube([[-half - 0.02, 0.5, 0.2], [-0.86, 1.75, 0.2], [-0.2, 2.34, 0.22], [0.62, 2.1, 0.17]], 0.07, 0x8a5a34, { tseg: 6, rs: 3, outline: false, glow: 0.2 });
   for (const s of [-1, 1]) b.tube([[s * half, 0.22, 0.1], [s * (half + 0.12), 0.06, 0.34], [s * (half + 0.05), -0.02, 0.62]], 0.1, BARK, { tseg: 3, rs: 3, glow: 0.2 });
   b.box(w + 0.28, 0.08, 0.34, 0x8a5a34, { y: 0.04, z: 0.42, glow: 0.15 }).box(w + 0.1, 0.16, 0.26, 0x9a6a3e, { y: 0.08, z: 0.14, glow: 0.15 });          // the steps
-  b.add(new THREE.ShapeGeometry(arched(THREE.Shape, r, sill, sill + h), seg), 0xffcf8a, { z: -deep + 0.03, glow: 0.5, outline: false });          // the hollow's warm light
+  b.add(new THREE.ShapeGeometry(arched(THREE.Shape, r, sill, sill + h), seg), 0xffb45c, { z: -deep + 0.03, glow: 0.34, outline: false });         // the hollow's warm light
   const l = new GB(), x0 = r, wy = h - 0.5;
   slab(l, arched(THREE.Shape, r - 0.01, 0, h), 0.09, GREEN, { x: x0, z: -0.09, glow: 0.2 });
   for (const x of [-0.24, 0.24]) l.box(0.025, h - 0.25, 0.015, 0x5f8a2c, { x: x0 + x, y: (h - 0.25) / 2, z: 0.004, glow: 0.12, outline: false });
@@ -1322,6 +1322,86 @@ export function bridgeGeo(br) {
     }
   }
   return b.build();
+}
+
+// ---------------------------------------------------------------- the Dandelion (S-068b; docs/roadmap/bible/systems.md#brief-boat)
+/** Nell's boat, in metres: length, beam, the deck, the gunwale amidships and the mast's top over the water; the bow points to +z */
+export const DANDELION = { len: 5.5, beam: 2.0, deck: 0.34, rim: 0.62, mast: 6.0, sail: { z: 0.62, foot: 1.35, top: 5.75, aft: -2.35, belly: 0.42 } };
+/** the boat → { body: a GB's build (hull, deck, mast, tiller, bow lantern hook), cloth: the geometry of what is painted (the sail, and her name on both bows; uv: dandelionCloth's picture) } */
+export function dandelionModel() {
+  const D = DANDELION, b = new GB(), L = D.len / 2, B = D.beam / 2, WOOD = 0x9b7a52;
+  /** a round-bellied lathe pulled out to a boat: pointed a little at the bow, and rising to both ends */
+  const hull = (pts, color, o = {}) => {
+    const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 22), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const k = p.getZ(i), y = p.getY(i), up = Math.max(0, y + 0.1);
+      p.setXYZ(i, p.getX(i) * B * (1 - 0.3 * Math.max(0, k) ** 3), y + up * (k > 0 ? 0.75 : 0.35) * k * k, k * L);
+    }
+    g.computeVertexNormals();
+    return b.add(g, color, o);
+  };
+  hull([[0, -0.55], [0.5, -0.5], [0.84, -0.22], [0.96, 0.12], [0.985, 0.24]], 0xf3e3c3);
+  hull([[0.985, 0.24], [1.0, 0.42]], 0x7aa63a);                                                           // the leaf-green stripe
+  hull([[1.0, 0.42], [1.0, D.rim]], 0xf3e3c3);
+  hull([[1.0, D.rim], [1.03, D.rim + 0.05], [0.93, D.rim + 0.05], [0.91, D.rim - 0.02]], WOOD);              // the gunwale
+  hull([[0.91, D.rim - 0.02], [0.88, D.deck]], 0xe6d2ac, { outline: false });                               // her inside
+  hull([[0.9, D.deck], [0, D.deck + 0.02]], 0xc9a06b, { outline: false });
+  b.box(1.2, 0.3, 0.7, 0xc9a06b, { y: D.deck + 0.15, z: 1.15 });                                          // the deck box, with its lid
+  b.box(1.28, 0.06, 0.78, 0xb0875a, { y: D.deck + 0.32, z: 1.15, outline: false });
+  b.box(1.5, 0.07, 0.34, 0xb0875a, { y: D.deck + 0.3, z: -0.55 });                                         // the little bench
+  const S = D.sail;
+  b.cyl(0.055, 0.08, D.mast - D.deck, WOOD, { y: (D.mast + D.deck) / 2, z: S.z, seg: 7 });
+  b.sphere(0.09, 0xf6d36b, { y: D.mast, z: S.z, ws: 7, hs: 5 });
+  b.cyl(0.04, 0.045, S.z - S.aft + 0.25, WOOD, { x: 0.02, y: S.foot - 0.07, z: (S.z + S.aft) / 2 - 0.05, rx: Math.PI / 2, seg: 6 });   // the boom
+  b.tube([[0, D.deck + 0.1, -2.5], [0, D.deck + 0.55, -2.35], [0.05, D.deck + 0.62, -1.75]], 0.045, WOOD, { tseg: 6, rs: 5 });              // the tiller
+  b.box(0.07, 0.85, 0.36, 0xb0875a, { y: 0.15, z: -L - 0.1 });                                             // and the rudder
+  b.tube([[0, 1.0, 2.55], [0, 1.5, 2.62], [0, 1.68, 2.86], [0, 1.54, 3.02], [0, 1.44, 2.96]], 0.024, 0x4a4a52, { tseg: 8, rs: 4 });       // the lantern hook on the bow
+  for (const [p, q] of [[[0, D.mast - 0.1, S.z], [0, 1.02, 2.62]], [[0, D.mast - 0.1, S.z], [0, 0.95, -2.62]]]) b.tube([p, q], 0.014, 0xb8894a, { tseg: 1, rs: 3, outline: false });   // the stays
+  b.cyl(0.06, 0.06, 0.16, 0x4a4a52, { x: -0.93, y: D.rim + 0.1, z: 0.1, seg: 6, outline: false });            // a cleat to tie her by
+  // the sail: a triangle from the mast aft, bellied to one side; then her name on the cream under the gunwale, twice
+  const pos = [], uv = [], n = 7, sail = (u, v) => [S.belly * Math.sin(Math.PI * Math.min(1, u * 1.1)) * Math.sin(Math.PI * (0.12 + v * 0.88)) * (1 - v), S.foot + (S.top - S.foot) * v, S.z + (S.aft - S.z) * u * (1 - v)];
+  const put = (P, U) => { pos.push(...P); uv.push(...U); };
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, c]) => [a / n, c / n]), at = ([u, v]) => put(sail(u, v), [u * (1 - v) * 0.5, v]);
+    at(q[0]); at(q[1]); at(q[2]);
+    if (j < n - 1) { at(q[0]); at(q[2]); at(q[3]); }
+  }
+  for (const s of [1, -1]) {
+    const P = (k, up) => { const z = 0.9 + k * 0.5, t = z / L, x = Math.sqrt(1 - t * t) * B * (1 - 0.3 * Math.max(0, t) ** 3) + 0.012, y = 0.445 + up * 0.165; return [s * x, y + (y + 0.1) * 0.75 * t * t, z]; };
+    const c = [[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([k, up]) => [P(-k * s, up), [0.52 + 0.46 * (k + 1) / 2, 0.02 + 0.1 * up]]);
+    for (const k of [0, 1, 2, 0, 2, 3]) put(...c[k]);
+  }
+  const cloth = new THREE.BufferGeometry();
+  cloth.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  cloth.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  cloth.computeVertexNormals(); cloth.computeBoundingSphere();
+  return { body: b.build(), cloth };
+}
+/** what is painted on her: the yellow sail with a white dandelion clock on the left half, her name along the foot of the right one → a canvas, or null without a DOM */
+export function dandelionCloth() {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const x = c.getContext('2d');
+  if (!x) return null;
+  x.fillStyle = '#f6d36b'; x.fillRect(0, 0, 512, 512);
+  x.strokeStyle = 'rgba(190,140,50,0.35)'; x.lineWidth = 3;
+  for (let i = 1; i < 6; i++) { x.beginPath(); x.moveTo(0, 512 - i * 86); x.lineTo(512, 512 - i * 86 + 14); x.stroke(); }   // the cloth's seams
+  // the clock of seeds: a ring of little parachutes round a heart, two of them already on their way
+  const cx = 158, cy = 322, R = 92;
+  x.strokeStyle = x.fillStyle = '#fffbe8'; x.lineCap = 'round'; x.lineWidth = 7;
+  const seed = (a, r0, r1) => {
+    const p = (r, d = 0) => [cx + Math.cos(a + d) * r, cy + Math.sin(a + d) * r];
+    x.beginPath(); x.moveTo(...p(r0)); x.lineTo(...p(r1)); x.stroke();
+    for (const d of [-0.16, 0, 0.16]) { x.beginPath(); x.moveTo(...p(r1)); x.lineTo(...p(r1 + 22, d)); x.stroke(); }
+  };
+  for (let i = 0; i < 14; i++) if (i !== 10 && i !== 12) seed((i / 14) * Math.PI * 2, 24, R - 16);
+  seed(-1.32, R + 34, R + 66); seed(-0.72, R + 44, R + 74);
+  x.beginPath(); x.arc(cx, cy, 21, 0, Math.PI * 2); x.fill();
+  x.lineWidth = 10; x.beginPath(); x.moveTo(cx - 6, cy + 26); x.quadraticCurveTo(cx - 26, cy + 100, cx - 6, cy + 182); x.stroke();
+  x.fillStyle = '#f3e3c3'; x.fillRect(512, 0, 512, 512);
+  x.fillStyle = '#7a4a2e'; x.font = "700 50px 'Fredoka', 'Nunito', ui-rounded, system-ui, sans-serif"; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText('Dandelion', 768, 512 - 0.07 * 512);
+  return c;
 }
 
 // ---------------------------------------------------------------- chest (body + lid separately)

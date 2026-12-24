@@ -2402,3 +2402,6 @@ file without touching anything else.
     origin and its middle over it. That suits what stands on the floor in the middle of its tile, and nothing that hangs on a wall, turns about a hinge, joins
     its neighbour or lies flat. For those the brief gives the box in the piece's own frame, the GLB is exported in metres without the normaliser, and
     the waiting manifest slot has `height: 1`. Tried with all 61 slots filled by GLBs exported from the code models.
+39. **Nell's portrait** (2026-12-23, S-068a) lies with the others in `assets/ui/portraits/portrait_<id>.webp` (S-062) and not in `assets/portraits/`. Her painted
+    ground fades to white, so the white is taken out round the disc only, and the picture is set in a 24 px margin: her head is then the size of the others'.
+    The disc that stands in for it is her scarf's red, since her first colour is the box's own cream.

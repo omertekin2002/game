@@ -181,7 +181,7 @@ Open Settings from the pause menu or the title.
   guardian Pip has beaten (80 gems each), and every one bought sits on her counter.
 - The Catchers' handover: the first win over each guardian (Grumble Shroom, Captain Pinch, Frostbun) ends with it
   sitting down, dizzy, to say why it kept its Starseed and hand it over (the seed item-get follows). Each stays sitting in
-  its open arena until the bloom, with `Talk` for a word or two; the scene can be skipped by holding Use. At the bloom
+  its open arena until the bloom, with `Talk` for a word or two; the scene can be skipped by holding Use (on a touch screen, a finger anywhere). At the bloom
   the three stand at the plaza edge and watch the Great Tree flower, then nap in their arenas for the rematches.
 - Guardian rematches after the bloom: the three guardians nap in their arenas again. Walking in wakes nobody; aim at one
   and press Use (`Wake`) for a friendly but harder rematch: 1.25× HP, enraged sooner, the same moves. The first win
@@ -230,13 +230,14 @@ bun run test:chapter <id> | --group <g>  # headless Chromium: a chapter played f
 
 `tests/assets.test.js` audits `assets/manifest.js` in pure JS (no Python/Pillow required): every key's files exist and
 stay within their size limits, atlas JSON cells fit their images, realm tags match the files' folders, and every key has
-a fallback in `js/realms/fallbacks.js`.
+a fallback in `js/realms/fallbacks.js`. `SMOKE_QUERY='noassets=all' bun run test:smoke` is the smoke test with no art.
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
-(`.github/workflows/ci.yml`) runs 22 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
-only): `unit`, three `e2e` jobs (`smoke`, `opening`, `skyride`), `pwa`, `playthrough`, and 16 `inpage` jobs (`core-wp1-wp3`,
+(`.github/workflows/ci.yml`) runs 26 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
+only): `unit`, four `e2e` jobs (`smoke`, `opening`, `skyride`, `chapters`), `pwa`, `playthrough`, and 19 `inpage` jobs (`core-wp1-wp3`,
 `wp4-wp7`, `wp8-wp9-act1`, `bosses`, `story-species-journal` plus `journal-layout` again at `390x844` with
-`?noassets=all` and at `667x375`, `realm` in three shards, `tools`, `dungeons` in four, `act-home`, and `collect` at `1920x1080` and at `390x844`); heavy suites stay out of CI. Shards are balanced
+`?noassets=all` and at `667x375`, `realm` in three shards, `tools`, `dungeons` in four, `act-home`, `collect` at `1920x1080` and at `390x844`, and `wenna` in three shards
+with `wenna-layout`, the latter again on the same two phones); heavy suites stay out of CI. Shards are balanced
 by the tests' measured times (`tests/inpage-times.json`; `node tests/inpage-times.mjs <CI log>` rewrites it). Software WebGL's time is
 mostly pixels, so all but `e2e` and the `wp` jobs set `TEST_DPR=0.5`, which draws the 3D canvas (and the map card) at half its resolution.
 The push of a PR's merge commit to `main` runs only `unit`
@@ -248,8 +249,9 @@ save fixture), `realm`, `spawn`, `steps`, `expect`). The runner loads the start 
 `expect` with the saved end state; a mismatch prints one line per field. A passing run writes its end save to
 `test-results/chapters/<id>-end.json`; committed as `tests/fixtures/chapters/<id>-end.json`, `bun test`
 (`tests/chapters.test.js`) checks it equals the next chapter's start (`ORDER.json` order) on flags, items, quests, seeds,
-collect and realm. Today only the `sandbox` chapter exists (what it plays, a realm swap and the walk-in portal home, is the `realm` in-page
-suite's too), so CI runs no chapter; `node tests/chapter.mjs sandbox` runs it by hand.
+collect and realm. Today there are the `sandbox` chapter (what it plays, a realm swap and the walk-in portal home, is the `realm` in-page
+suite's too) and `ch7`, the whole of chapter 7: its banner, the Nook, the Lantern, Sir Rollo, the Heartwood, the root lift, Nell, Mayor Ribbit's speech and the sea chart. CI's `chapters` job runs
+both (`node tests/chapter.mjs --group act1`).
 
 `test:inpage` runs the in-page tests described in the next section, which also run by hand from the browser console.
 
@@ -295,7 +297,12 @@ Sir Rollo waits in Under the Roots: `G.debug.realm('under_roots')`, `dungeon.ope
 handover and come back, and he naps: Use wakes him for his rematch.
 `G.debug.realm('sandbox_cottage')` goes inside the test cottage (a home interior); its door is the house front in
 `G.debug.realm('sandbox', 'cottage')`. `G.debug.flags.set('wennaAwake', true)` shows the root door on the Great
-Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it); `G.debug.realm('nook')` goes straight into Pip's Nook;
+Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it) and wakes her: Talk at the pedestal, Ask the Tree in her
+voice, her hum near by (`G.debug.wenna()` reads the state; `lanternGot` and `ch8` move her lines on). To see her wake (I.6), stand in the village on a bloomed
+save and `G.debug.setTime(17.3)`: the first dusk comes a moment later (`G.debug.scene.skip()` skips it, the Lore tab plays it again). `G.debug.flags.set('nellHome', true)` brings Nell to her door
+(`G.debug.standAt('nell')`; `G.debug.give('lantern')` and `G.debug.quest.set('mq-ch7', 1)` give her something to look at). One step on (`quest.set('mq-ch7', 2)`) Mayor Ribbit
+calls Pip to the beach, and `G.debug.warpTo('jetty')` starts his speech; `G.debug.flags.set('jettyOpen', true)` puts up Nell's Jetty without it (`G.debug.jetty()` reads what is in the picture,
+`G.debug.realm('home', 'jetty_end')` stands at its end, by the mooring post that opens the sea chart); `G.debug.realm('nook')` goes straight into Pip's Nook;
 `G.debug.flags.set('lanternGot', true)` opens the Keepsake Hollow beside it and the lighthouse's door on the Sunny Shores
 (`G.debug.realm('home', 'lighthouse_door')` stands before it, `G.debug.realm('lighthouse')` goes in: up the stair is the bottle
 shelf, filled from `G.game.S.collect.bottle`), and the open stair (or
@@ -315,7 +322,7 @@ await G.debug.test.list()           // suite names, test counts, which are heavy
 ```
 
 `'all'` runs `smoke`, `look`, `feel-basic`, `save-migrate`, `wp1` … `wp9`, `act1`, `story`, `journal`, `realm`, `species`, `bosses`,
-`tools`, `dungeons`, `act-home` and `collect`. Heavy /
+`tools`, `dungeons`, `act-home`, `collect`, `wenna` and `wenna-layout`. Heavy /
 opt-in suites run only by name: `journal-layout`, `wp1-heavy`, `wp2-heavy`, `wp3-heavy`, `wp4-matrix`, `wp5-heavy`,
 `wp6-heavy`, `wp7-hitch` (first thing in a fresh page), `wp7-sweep`, `wp8-perf`, `wp9-heavy`, `bosses-perf`, `bosses-heavy` (Sir Rollo's balance: 50 fights by bots); the GPU
 ones are meant for a 1920×1080 window. The tests restore your save and settings when they finish. A few timing checks

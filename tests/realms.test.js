@@ -11,7 +11,7 @@ import { perfLocations } from '../js/perf/locations.js';
 import { angDiff, TAU } from '../js/util.js';
 import { fnv, placementPrint, realmPrint } from './lib/world-print.js';
 import { worldAll } from './lib/world-cache.js';
-import { HOLLOW_DOORS, HOME_PORTALS, ROOT_DOOR } from '../js/content/portals.js';
+import { HOLLOW_DOORS, HOME_PORTALS, JETTY_PORTAL, ROOT_DOOR } from '../js/content/portals.js';
 import PRINTS from './fixtures/world-prints.json';
 import SANDBOX_PRINT from './fixtures/realm-prints/sandbox.json';
 import GATES_PRINT from './fixtures/realm-prints/sandbox_gates.json';
@@ -63,11 +63,11 @@ describe('home', () => {
     expect(fnv(W.H)).toBe(fnv(plain.H));
     expect(fnv(W.reg)).toBe(fnv(plain.reg));
     expect(W.realm).toBe('home');
-    // the Tree first, then the portals' back spawns (S-026 placePortals, S-056a placeRootDoor, S-073 placeHollowDoors); W.portals is the passes' records
-    expect(Object.keys(W.spawns)).toEqual(['tree', ...HOME_PORTALS.map((r) => r.back), ROOT_DOOR.back, ...HOLLOW_DOORS.map((r) => r.back)]);
+    // the Tree first, then the portals' back spawns (S-026 placePortals, S-056a placeRootDoor, S-073 placeHollowDoors, S-068b placeJetty), as the passes run; W.portals is the passes' records
+    expect(Object.keys(W.spawns)).toEqual(['tree', ...HOME_PORTALS.map((r) => r.back), ROOT_DOOR.back, ...HOLLOW_DOORS.map((r) => r.back), JETTY_PORTAL.back]);
     expect(W.spawns.tree).toEqual({ x: W.spawn.x, z: W.spawn.z, facing: Math.PI });
-    expect(W.portals.map((p) => p.id)).toEqual([...HOME_PORTALS.map((r) => r.id), ROOT_DOOR.id, ...HOLLOW_DOORS.map((r) => r.portal)]);
-    expect(W.portals).toEqual([...plain.portalAnchors, plain.rootDoor.portal, ...plain.hollowDoors.map((d) => d.portal)]);
+    expect(W.portals.map((p) => p.id)).toEqual([...HOME_PORTALS.map((r) => r.id), ROOT_DOOR.id, JETTY_PORTAL.id, ...HOLLOW_DOORS.map((r) => r.portal)]);
+    expect(W.portals).toEqual([...plain.portalAnchors, plain.rootDoor.portal, plain.jetty.portal, ...plain.hollowDoors.map((d) => d.portal)]);
     expect(W.spawns[REALMS.home.arrive]).toBeDefined();
     // S-027: the shipped palette and data.js REGIONS itself (W.reg holds its indices)
     expect(W.palette).toBe(PALETTES.home);

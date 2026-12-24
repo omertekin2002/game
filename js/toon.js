@@ -648,7 +648,7 @@ export class GB {
     for (const g0 of other.parts) {
       const g = g0.clone();
       _e.set(o.rx || 0, o.ry || 0, o.rz || 0); _q.setFromEuler(_e);
-      _p.set(o.x || 0, o.y || 0, o.z || 0); const s = o.s ?? 1; _s.set(s, s, s);
+      _p.set(o.x || 0, o.y || 0, o.z || 0); const s = o.s ?? 1; _s.set(o.sx ?? s, o.sy ?? s, o.sz ?? s);
       _m.compose(_p, _q, _s); g.applyMatrix4(_m);
       this.parts.push(g);
       if (other.ol.includes(g0)) this.ol.push(g);

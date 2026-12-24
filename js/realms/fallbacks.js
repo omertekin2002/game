@@ -115,6 +115,11 @@ export const FALLBACKS = {
   'billboards.horizon_isle_b': 'F-none',
   'billboards.horizon_isle_c': 'F-none',
   'billboards.horizon_isle_d': 'F-none',
+  'billboards.horizon_isle_e': 'F-none',
+  'billboards.horizon_isle_f': 'F-none',
+  'billboards.horizon_window': 'F-canvas:radial gradient #ffd98a (js/sky.js drawFallback)',   // S-064
+  'billboards.boat_far': 'F-canvas:a warm dot #ffd36b in its glow (js/scene-fx.js)',   // S-066
+  'billboards.fx_streak': 'F-canvas:vertical gradient #fff1c4 (js/scene-fx.js)',   // S-066
   'billboards.sun': 'F-canvas:rayed gold disc (js/sky.js drawFallback)',
   'billboards.moon': 'F-canvas:cream crescent (js/sky.js drawFallback)',
   'billboards.sky_isle': 'F-none',
@@ -148,6 +153,7 @@ export const FALLBACKS = {
   'models.great_tree_bloom': MESH,
   'models.npc_turtle': MESH,
   'models.npc_cat': MESH,
+  'models.npc_nell': MESH,                        // S-068a (js/models.js birdDef)
   'models.kit_npc_frog': MESH,
   'models.kit_npc_bunny': MESH,
   'models.kit_npc_owl': MESH,
@@ -162,6 +168,7 @@ export const FALLBACKS = {
   'models.reason_cradle': MESH,
   'models.prop_tea_tray': MESH,                   // S-158a (js/sled/models.js trayGeo)
   'models.prop_sled_flag': MESH,                  // S-158a (js/sled/models.js flagGeo)
+  'models.model_dandelion': MESH,                 // S-068b (js/props.js dandelionModel)
   'models.tree_bough': MESH,                   // S-009 (js/scatter.js buildBoughs)
   'models.dimling': MESH,                         // S-058 (js/models.js enemyDef 'dimling')
   'models.boss_rollo': MESH,                      // S-061a (js/models.js rolloRig)
@@ -283,6 +290,9 @@ export const FALLBACKS = {
   'ui.action_icons': 'F-none',                 // nothing reads the sheet: the act_* keys are used one by one
   'ui.pictos': 'F-none',                       // as action_icons, for the pic_* keys
   'ui.icons_journal': 'F-glyph:✎ ◆ ♞ ❦ ⌖ ✿ ✲ · ‥ ✉ ✺ ↺',   // S-037b: one per cell, each caller's glyph (js/hud/icons.js)
+  'ui.ui_wenna_glow': 'F-canvas:CSS radial gradient #ffe9a8 (styles.css #wenna-glow)',   // S-065
+  'ui.portrait_nell': 'F-canvas:a #c2563f disc with an N in Fredoka (js/hud/portraits.js)',   // S-068a
+  'ui.ui_frame_wenna_corner': 'F-none',        // S-065: her frame without the ornament
   'ui.ui_journal_cover': 'F-canvas:CSS two-page spread (js/hud/journal.js)',   // S-037b
   'ui.ui_letter_paper': 'F-canvas:CSS sheet in the bottle\'s paper colour with an inset border (styles.css #lettercard)',   // S-075a
   'ui.ui_logpage': 'F-canvas:CSS ruled page (styles.css #lettercard .lpage)',

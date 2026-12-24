@@ -45,8 +45,8 @@ import { SKETCH } from './content/vistas.js';
 import { has as hasFound } from './content/collect.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
-const VERB = { sign: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', lock: 'Unlock', bigdoor: 'Unlock', shutdoor: 'Look', kindle: 'Kindle', bottle: 'Open', log: 'Read', look: 'Look', shelfbottle: 'Read' };
-const NAME = { sign: 'Sign', door: 'Door', chest: 'Chest', pedestal: 'Starseed Pedestal', well: 'Well', shell: 'Rainbow shell', pouch: 'Gem pouch', lock: 'Door', bigdoor: 'Big door', lever: 'Lever', bed: 'Bed', shutdoor: 'Door' };
+const VERB = { sign: 'Read', mooring: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', lock: 'Unlock', bigdoor: 'Unlock', shutdoor: 'Look', kindle: 'Kindle', bottle: 'Open', log: 'Read', look: 'Look', shelfbottle: 'Read' };
+const NAME = { sign: 'Sign', mooring: 'Mooring post', door: 'Door', chest: 'Chest', pedestal: 'Starseed Pedestal', well: 'Well', shell: 'Rainbow shell', pouch: 'Gem pouch', lock: 'Door', bigdoor: 'Big door', lever: 'Lever', bed: 'Bed', shutdoor: 'Door' };
 /** S-052 (js/dungeon-mod.js): a dungeon's locked door and boss door say Unlock with the key in Pip's pocket, else Look
  *  ('Look · Locked door', 'Look · Big door') */
 const LOCKS = { lock: ['Door', 'Locked door'], bigdoor: ['Big door', 'Big door'] };
@@ -108,6 +108,11 @@ export const TargetingMixin = {
     if (bell && S?.introDone && !this.fight && !pl.frozen && pl.grounded && Math.abs(pl.pos.x - bell.x) < 4 && Math.abs(pl.pos.z - bell.z) < 4) {
       cand(out, bell, 'skybell', bell.x, bell.y + 1.26, bell.z, 0.75, 2.3, bell.x, bell.y, bell.z, 2.4);
     }
+    // Nell's note on the old mooring post (S-068b, js/jetty-mod.js)
+    if (this.jetty) for (const s of this.jetty.spots) {
+      if (Math.abs(s.x - pl.pos.x) > 5 || Math.abs(s.z - pl.pos.z) > 5) continue;
+      cand(out, s, 'mooring', s.x, s.y + s.h, s.z, 0.4, 1.6, s.x, s.y, s.z, s.h + 0.5);
+    }
     // the sled run's start and finish posts and the Sledding Times board (S-158a; none before the ending or mid-run)
     if (this.sled && !this.fight && pl.grounded) for (const s of this.sled.spots) {
       if (Math.abs(s.x - pl.pos.x) > 5 || Math.abs(s.z - pl.pos.z) > 5) continue;
@@ -122,7 +127,7 @@ export const TargetingMixin = {
       const b = this.world.hootsBoard;
       if (b && Math.abs(b.x - pl.pos.x) < 5 && Math.abs(b.z - pl.pos.z) < 5) { const a = A.hootsboard; cand(out, b, 'hootsboard', b.x, b.y + a[0], b.z, a[1], TC.boardRange, b.x, b.y, b.z, 2.5); }
     }
-    // use portals (S-026, W.portals how 'use'): offered while open or locked (js/portals.js portalState). One standing on
+    // use portals (S-026, W.portals how 'use'; how 'sail', S-068b): offered while open or locked (js/portals.js portalState). One standing on
     // an interactable (the well, a door) takes its place, aim and reach; while hidden, that interactable is as shipped.
     // A house door's (S-054, DOOR_PORTALS) also waits until the door has said its line (flag seen:door:<n>)
     const ports = this._ports || (this._ports = []);
@@ -130,7 +135,7 @@ export const TargetingMixin = {
     if (S) {
       let ctx = null;
       for (const p of this.world.portals || []) {
-        if (p.how !== 'use' || Number.isInteger(p.door) || Math.abs(p.x - pl.pos.x) > 5 || Math.abs(p.z - pl.pos.z) > 5) continue;
+        if ((p.how !== 'use' && p.how !== 'sail') || Number.isInteger(p.door) || Math.abs(p.x - pl.pos.x) > 5 || Math.abs(p.z - pl.pos.z) > 5) continue;
         if (portalState(p, S, ctx || (ctx = this.talkCtx())) !== 'hidden') ports.push(p);
       }
     }
@@ -155,7 +160,7 @@ export const TargetingMixin = {
     // a use portal on nothing (the lighthouse door, the root-gate): aimed like a door
     for (const p of ports) {
       const a = A.portal || A.door, y = p.y ?? this.world.ground(p.x, p.z);
-      cand(out, p, 'portal', p.x, y + (p.aim ?? a[0]), p.z, a[1], TC.portalRange || 1.6, p.x, y, p.z, 2.2);
+      cand(out, p, 'portal', p.x, y + (p.aim ?? a[0]), p.z, a[1], TC.portalRange || 1.6, p.x, y, p.z, p.h ?? 2.2);
     }
     ports.length = 0;
     // a boss napping for a rematch (fight.js): woken with Use, never by walking in; or a boss sitting after its handover
@@ -308,7 +313,7 @@ export const TargetingMixin = {
         if (this.rayAngle(c, _o, _d) < this.rayAngle(p, _o, _d) + hold * D2R) { c.ang = p.ang; c.dist = p.dist; pick = c; }
       }
     }
-    if (cur && cur.o === pick.o) { copyCand(cur, pick); cur.lostAt = -1; if (LOCKS[cur.kind] || cur.kind === 'plaque' || cur.kind === 'kindle' || cur.kind === 'stair') this.labelTarget(cur); return cur; }   // a key picked up meanwhile: Look → Unlock
+    if (cur && cur.o === pick.o) { copyCand(cur, pick); cur.lostAt = -1; if (LOCKS[cur.kind] || cur.kind === 'plaque' || cur.kind === 'kindle' || cur.kind === 'stair' || cur.kind === 'pedestal') this.labelTarget(cur); return cur; }   // a key picked up meanwhile: Look → Unlock
     const t = copyCand({ o: null, kind: '', px: 0, py: 0, pz: 0, R: 0, range: 0, x: 0, y: 0, z: 0, h: 0, ang: 0, dist: 0, lostAt: -1, since: now, verb: '', name: '', label: '', key: '' }, pick);
     return (this._tgt = this.labelTarget(t));
   },
@@ -352,6 +357,7 @@ export const TargetingMixin = {
     else if (t.kind === 'bottle' || t.kind === 'log') { t.verb = VERB[t.kind]; t.name = text('ui.letter.' + t.kind); }   // 'Open · A bottle', 'Read · Lamp Log' (S-075a)
     else if (t.kind === 'look') { t.verb = VERB.look; t.name = text(o.name); }   // 'Look · Hammock' (S-075b)
     else if (t.kind === 'shelfbottle') { t.verb = VERB[t.kind]; t.name = text('ui.letter.shelf', { n: o.n }); }   // 'Read · Bottle 12'
+    else if (t.kind === 'pedestal' && this.S.flags.wennaAwake && !(progress.carried(this.S) > 0)) { t.verb = 'Talk'; t.name = text('home.wenna.prompt'); }   // 'Talk · the Great Tree' (S-065)
     else {
       t.verb = t.kind === 'pedestal' ? (progress.carried(this.S) > 0 ? 'Place' : 'Look') : VERB[t.kind] || 'Use';
       t.name = NAME[t.kind] || o.name || t.kind;

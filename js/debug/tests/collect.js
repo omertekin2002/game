@@ -603,7 +603,7 @@ export default function register(suite) {
         t.eq(r.groups.map((g) => [g.id, g.title, g.sub, g.open].join('|')).join(' '), 'home|Starseed Isle||true cloudbell|Cloudbell Gardens|Not yet visited|false game|Whole game||true', 'home unfolded, the gardens he has not seen folded, the whole game');
         t.eq(JSON.stringify(r.groups[0].rows), JSON.stringify({ Chests: '10/21', Keepsakes: '2/4', Hollows: '0/2', Vistas: '0/3', Regions: '✓5/5', Guardians: '✓3/3', Errands: '1/2' }), 'home, row by row');
         t.eq(JSON.stringify(r.groups[2].rows), JSON.stringify({ Story: '✓3/3', Hearts: '6/8', Activities: '0/1', Plushies: '0/4', Rematches: '0/4', Bestiary: '✓11/11', Bottles: '✓1/1' }), 'and the whole game');
-        t.eq(ui.journalEl.querySelector('.jmargin').textContent, text('hoot.margin.completion.1').slice(0, S.flags.ch7 ? 0 : undefined), 'Hoot has a word in the margin');
+        t.eq(ui.journalEl.querySelector('.jmargin').textContent, text('hoot.margin.completion.1'), 'Hoot has a word in the margin (act 2 brings none of its own: js/hints.js marginNote)');
         t.eq(J.sel, 0, 'on the first heading');
         const left = [...ui.journalEl.querySelectorAll('.jcleft li')].map((e) => e.textContent.replace(/^[^A-Za-z]+/, ''));
         t.eq([ui.journalEl.querySelector('.jctogo').textContent, ...left].join('|'), 'Still to go|Chests11|Keepsakes2|Hollows2|Vistas3|Errands1', 'whose page says what is left', left);

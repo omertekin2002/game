@@ -4,24 +4,30 @@
 import * as THREE from 'three';
 import { sfx } from './core.js';
 import { BOSSES, CFG, SEED_ORDER, SEEDS, ERRANDS, SECRETS, HANDOVER, CATCHER_TALK, progress, errands, secrets, reasonFor } from './data.js';
-import { test as condTest } from './cond.js';
+import { apply, test as condTest } from './cond.js';
 import { NPC } from './npcs.js';
 import { Boss } from './bosses.js';
 import { Pickup } from './entities.js';
 import { toonMat, sharedOutline, meshWithOutline } from './toon.js';
 import { seedBuilt, heartContainerBuilt } from './models.js';
-import { rand, pick, len2, LAYER, setLayer } from './util.js';
+import { rand, pick, len2, LAYER, setLayer, angDiff, yawOf } from './util.js';
 import { EV } from './events.js';
 import { thornCut } from './gates.js';
 import { portalState, doorPortal, doorSeen } from './portals.js';
 import { HOME_REALM } from './save.js';
 import { plaqueOf } from './shelves.js';
 import { mark } from './content/collect.js';
+import { tbc } from './chart.js';
+import { REALMS } from './realms/index.js';
+import { wennaName, wennaNight, wennaPick, wennaText, wennaTold } from './content/wenna.js';
 import { afterTalk, introLines, pick as pickDialogue, textOf } from './dialogue.js';
 import { t as text } from './text/index.js';
 import { combat as TC, actors as TA } from './tune.js';
 
-const _v = new THREE.Vector3(), _a = new THREE.Vector3();
+const _v = new THREE.Vector3(), _a = new THREE.Vector3(), D2R = Math.PI / 180;
+/** degrees: how far round the pedestal from her front, and how far a turn, the look still goes up to Wenna's face (S-065); how
+ *  much of the player's own turning it takes along before it is his */
+const WENNA_LOOK = { cone: 60, give: 15 };
 
 export const InteractMixin = {
   gameplayInput(input) {
@@ -121,13 +127,21 @@ export const InteractMixin = {
   /** Talk to a non-Catcher boss sitting after its handover (S-045): its handover scene from its first line while
    *  handover:<key> is unset, else its def's after.talk lines in turn (a runtime counter, not saved) */
   talkSatBoss(b) {
-    const S = this.S, id = b.id, def = b.def, lines = (def && def.after && def.after.talk) || [];
+    const S = this.S, id = b.id, def = b.def, lines = ((def && def.after && def.after.talk) || []).map((l) => (typeof l === 'string' ? { t: l } : l)).filter((l) => condTest(S, l.when ?? null));
     if (def && def.handover && S.bosses[id] && !condTest(S, 'flag:handover:' + id)) return this.startHandover(b, { resume: true });
     if (!lines.length) return false;
     const n = (this.catcherTalks || (this.catcherTalks = {}))[id] || 0;
     this.catcherTalks[id] = n + 1;
     sfx('talk');
-    this.ui.say([text(lines[n % lines.length])], { name: def.name, portrait: def.portrait || def.model });
+    this.ui.say([text(lines[n % lines.length].t)], { name: def.name, portrait: def.portrait || def.model });
+    return true;
+  },
+  /** Use on a napping boss: the rematch (fight.js wakeRematch), after what it has to say first, if its def has something (S-067: after.wake, each line once) */
+  wakeBoss(b) {
+    const S = this.S, def = b.def, l = ((def && def.after && def.after.wake) || []).find((q) => !condTest(S, 'flag:seen:' + q.t) && condTest(S, q.when ?? null));
+    if (!l || !b.rematch || b.state !== 'sleep') return this.wakeRematch(b);
+    sfx('talk');
+    this.ui.say([text(l.t)], { name: def.name, portrait: def.portrait || def.model, onDone: () => { apply(S, 'set:seen:' + l.t); this.save(true); this.wakeRematch(b); } });
     return true;
   },
   /** item-get: Pip holds the item up. FP never turns the view: the item is presented in front of the eye (viewmodel.js);
@@ -199,17 +213,18 @@ export const InteractMixin = {
     if (t.kind === 'sled') return this.sled.use(o);   // the sled run's posts and its board (S-158a)
     if (t.kind === 'vista') return this.vistas.sketch(o);   // S-076 (js/vistas-mod.js): a view, and Hoot's Board
     if (t.kind === 'hootsboard') return this.vistas.read(o);
+    if (t.kind === 'mooring') return this.jetty.read(o);   // Nell's note on the old mooring post (S-068b)
     if (t.kind === 'portal') return this.usePortal(o);
     if (t.kind === 'gate') return this.openGate(o);   // S-048: a gate object with a Use verb (gates-mod.js)
     this.faceSubject(t.px ?? t.x, t.py ?? (t.y ?? pl.pos.y) + 0.8, t.pz ?? t.z); // FP eases onto the aim point (NPC face, sign board, lid…)
     this.events.emit(EV.INTERACT, { kind: o instanceof NPC ? (o.def.shop ? 'shop' : 'npc') : o instanceof Boss ? 'guardian' : t.kind === 'reason' || t.kind === 'pouch' ? t.kind : o.kind, target: o });
     if (o instanceof NPC) return this.talkTo(o);
-    if (o instanceof Boss) return o.sat ? this.talkCatcher(o) : this.wakeRematch(o);   // a sat Catcher, or a napping rematch guardian (fight.js)
+    if (o instanceof Boss) return o.sat ? this.talkCatcher(o) : this.wakeBoss(o);   // a sat Catcher, or a napping rematch guardian (fight.js)
     switch (t.kind === 'reason' || t.kind === 'pouch' ? t.kind : o.kind) {
       case 'reason': { const r = reasonFor(o); if (r) { sfx('talk'); this.ui.say([r.text], {}); } break; }   // a Catcher's reason: no flag, no gems
       case 'sign': sfx('talk'); this.ui.say(o.lines, { name: 'Sign' }); break;
       case 'door':
-        sfx('door'); this.ui.say(o.lines, {});
+        sfx('door'); this.ui.say(this.doorLines(o), {});
         // S-054: a house door whose portal is offered: its line was heard, so from the next Use on it is the portal
         if (doorPortal(o, this.S, this.talkCtx())) { this.S.flags[doorSeen(o.n)] = true; this.save(true); }
         break;
@@ -235,8 +250,10 @@ export const InteractMixin = {
       default: { const e = errands.forItem(o.kind); if (e && e.how === 'use') this.findErrandItem(e, o); }   // a rainbow shell
     }
   },
+  /** a door's line: its own (js/data.js DOOR_LINES at home), but the second cottage's note is Nell's new one once she is home (I.6, S-066) */
+  doorLines(o) { return o.n === 1 && this.S.flags.nellHome && (this.world.realm || HOME_REALM) === HOME_REALM ? [text('home.door.nell.back')] : o.lines; },
   /** Use on a portal (S-026, js/portals.js): an open one goes straight into the realm swap (no look assist: the swap sets
-   *  the look); a locked one says its locked.say line; one hidden since it was targeted does nothing */
+   *  the look); a jetty's opens the sea chart (S-068b); a locked one says its locked.say line; one hidden since it was targeted does nothing */
   usePortal(p) {
     const st = portalState(p, this.S, this.talkCtx());
     if (st === 'hidden') return;
@@ -248,6 +265,7 @@ export const InteractMixin = {
       this.ui.say([p.locked.say], {});
       return;
     }
+    if (p.how === 'sail') { this.ui.openChart(this.S, (this.world.realm || HOME_REALM)); return; }
     if (!this.realms) return;
     if (p.door != null && !this.realms.refuse()) sfx('door');   // (a refused swap, in mid-air say, opens nothing)
     this.realms.usePortal(p);
@@ -255,11 +273,11 @@ export const InteractMixin = {
   /** the ctx dialogue conditions read (js/cond.js in:, tod:, hour): the realm Pip is in (the save says so only from its next
    *  save on: ?realm=, a save from a realm this build lacks), the current region (at home a
    *  REGIONS index, -1 before the first region check; elsewhere the region's id in the world's own table, S-027, or null)
-   *  and the game hour */
+   *  and the game hour; and tbc (S-068b), asked only by a line that reads it */
   talkCtx() {
     const S = this.S, realm = (this.world && this.world.realm) || HOME_REALM;
     const RS = (this.world && this.world.regions) || [], R = RS[this.curRegion];
-    return { realm, region: realm === HOME_REALM ? this.curRegion : R ? R.id : null, hour: ((S && S.tod) || 0) * 24 };
+    return { realm, region: realm === HOME_REALM ? this.curRegion : R ? R.id : null, hour: ((S && S.tod) || 0) * 24, get tbc() { return tbc(S, REALMS); } };
   },
   talkTo(npc) {
     sfx('talk');
@@ -272,7 +290,7 @@ export const InteractMixin = {
         this.ui.openShop(S, (it) => this.buy(it), () => { npc.talkEnd(); this.events.emit(EV.SHOP_CLOSE, {}); this.events.emit(EV.TALK_END, { npc }); this.ui.updateHud(S); this.save(true); });
         this.events.emit(EV.SHOP_OPEN, {});
       } else { npc.talkEnd(); this.events.emit(EV.TALK_END, { npc }); }
-      const e = errands.forNpc(npc.id);
+      const e = picked && picked.main.errand === false ? null : errands.forNpc(npc.id);   // (S-068b: his call to the beach is no Talk about the parade)
       if (e && this.state === 'play' && !this.leaving) this.errandTalk(npc, e);
     };
     // an NPC with `talk` (a realm short) speaks from the dialogue tables (js/dialogue.js, S-032b): the picked entry's
@@ -282,7 +300,7 @@ export const InteractMixin = {
     const picked = npc.def.talk ? pickDialogue(npc.id, S, this.talkCtx()) : null;
     if (picked && picked.lines.length) {
       this.ui.say(textOf(picked), {
-        name: npc.name, portrait: npc.key, frame: picked.main.frame,
+        name: npc.name, portrait: npc.def.portrait || npc.key, frame: picked.main.frame,
         onDone: () => {
           const evs = afterTalk(picked, S);
           if (evs.length) this.save(true);
@@ -490,7 +508,12 @@ export const InteractMixin = {
       c._opening = false;
       this.player.frozen = false;
       if (this.state !== 'play' || this.leaving) return;
+      // what a scene gives (S-067, js/scenes.js `chest`): it starts before the chest counts as open, and until its end nothing is saved, so a player who quits
+      // in the middle finds the chest shut again. Should something else have the stage, the lid falls shut and the next Use opens it
+      const scene = this.chestScene(c);
+      if (scene && !this.startChestScene(scene)) { if (!c.setOpen) this.scenery.setChestOpen(c.id, false); return; }
       S.chests[c.id] = true;
+      if (scene) return;
       if (c.reward) c.reward(this);   // a dungeon's story chest: the map, the Chime Stone, the Root Key, a `$` item (S-052)
       else if (c.kind === 'heart') {
         sfx('fanfare');
@@ -513,10 +536,44 @@ export const InteractMixin = {
     const carried = SEED_ORDER.filter((id) => S.seeds[id] === 1);
     const placed = progress.placed(S);
     if (!carried.length) {
+      if (S.flags.wennaAwake) return this.talkWenna();
       if (placed >= 3) this.ui.say(['The three Starseeds hum happily in their sockets. The Great Tree is thriving!'], { name: 'Pedestal' });
       else this.ui.say(['A mossy stone pedestal with three little star-shaped sockets.', placed + ' of 3 Starseeds are home. ' + (placed === 0 ? 'The grumpy guardians still have them...' : 'Find the rest, Pip!')], { name: 'Pedestal' });
       return;
     }
     this.startPlace(carried);   // cutscenes.js: staging, camera and the placing itself
+  },
+  /** Talk at the pedestal once Wenna is awake (S-065, js/content/wenna.js): her line for where the story stands, in her frame.
+   *  The first Talk of a game night opens with the night line (which night, and her last line: runtime only, js/wenna-mod.js
+   *  forgets both with the session). What the Talk changes is saved after the last box, as a villager's is. Where her face is
+   *  in sight (wennaFace) the look goes up to it, over the seeds, and comes back down to the pedestal after, unless the player
+   *  has turned WENNA_LOOK.give from it meanwhile; elsewhere it stays on the pedestal */
+  talkWenna() {
+    const S = this.S, pick = wennaPick(S, this.wennaLast), night = wennaNight(S, this.talkCtx().hour);
+    const view = this.view, P = this.world.pedestal, face = this.wennaFace(_v);
+    if (face) view.faceTo(face.x, face.y, face.z, { dur: 0.6, hold: Infinity, give: WENNA_LOOK.give * D2R });
+    const up = view.assist;
+    const lines = [text(wennaText(pick.line))];
+    if (night !== null && night !== this.wennaNight) lines.unshift(text('home.wenna.night'));
+    sfx('talk');
+    this.ui.say(lines, {
+      name: wennaName(S), frame: 'wenna',
+      onDone: () => {
+        if (night !== null) this.wennaNight = night;
+        this.wennaLast = pick.line;
+        wennaTold(S, pick.line);
+        this.save(true);
+        if (face && view.assist === up) view.faceTo(P.x, P.y + P.top, P.z, { dur: 0.4, give: Infinity });
+      },
+    });
+  },
+  /** Wenna's face, when the look may go up to it from where Pip stands → out, or null. It looks out over the pedestal: from
+   *  beside or behind that there is only bark to see, a long turn away. Motion comfort and "Look at whoever is talking" off
+   *  leave the look alone */
+  wennaFace(out) {
+    const s = this.settings, P = this.world.pedestal, T = this.world.greatTree, p = this.player.pos;
+    if (s.get('dialogueLookAt') === false || s.get('reduceMotion') || !T || !this.sceneAnchor(null, 'w:greatTree.face', out)) return null;
+    const from = (a, b) => Math.abs(angDiff(a, b)) <= WENNA_LOOK.cone * D2R;
+    return from(yawOf(P.x - T.x, P.z - T.z), yawOf(p.x - P.x, p.z - P.z)) && from(this.view.yaw, yawOf(out.x - p.x, out.z - p.z)) ? out : null;
   },
 };

@@ -8,7 +8,8 @@ import { world as TW } from './tune.js';
 import { WorldCollide, shapeDist, TERRAIN_BASE, CellGrid } from './world-collide.js';
 import { SIZE } from './world-const.js';   // the home island's grid size: the default when no dims.size is given
 import { HOUSE_DRESSING, LANDMARK_R, PARADE_PAPER, LIGHTHOUSE } from './props.js';
-import { HOME_PORTALS, ROOT_DOOR, ROOT_BACK_D, HOLLOW_DOORS, PANEL_D, PORTAL_R, BACK_D } from './content/portals.js';
+import { HOME_PORTALS, ROOT_DOOR, ROOT_BACK_D, JETTY_PORTAL, HOLLOW_DOORS, PANEL_D, PORTAL_R, BACK_D } from './content/portals.js';
+import { JETTY } from './content/jetty.js';
 import { sledRoute, sledSides, gateAt, GATES, LEN as SLED_LEN } from './sled/route.js';
 import { SLED, makeRun, placeAt, careful } from './sled/ride.js';
 import { VISTAS, VISTA_SOLID } from './content/vistas.js';
@@ -81,6 +82,8 @@ export class World {
     this.hollowDoors = [];     // the Hollow doors in the Woods' fairy rings (placeHollowDoors, a post-pass, S-073)
     this.portals = [];    // every pass's portal records, assembled at the end of generate() (S-026)
     this.courses = [];    // the activity courses and their boards (placeCourses, a post-pass, S-158a)
+    this.jetty = null;    // Nell's Jetty, its boat and its stage (placeJetty, a post-pass, S-068b)
+    this.spots = [];      // where the villagers who move in later stand (placeSpots, a post-pass, S-068a)
     this.vistas = [];     // Hoot's vista posts (placeVistas, a post-pass, S-076; js/vistas-mod.js)
     this.hootsBoard = null;   // and his board in the plaza (the same pass)
     this.carved = 0;
@@ -139,7 +142,8 @@ export class World {
   /** o.shells = false skips the rainbow-shell post-pass, o.lanterns = false the parade-lantern one, o.secrets = false
    *  the landmark-keepsake one, o.reasons = false the Catchers' reasons, o.thorns = false the thornvine rings and
    *  o.portals = false the home portals, o.placeRootDoor = false the Great Tree's root door, o.hollowDoors = false the
-   *  fairy rings' Hollow doors, o.courses = false the activity courses, o.vistas = false Hoot's Board and vista posts (tests compare
+   *  fairy rings' Hollow doors, o.courses = false the activity courses, o.jetty = false Nell's Jetty, o.spots = false the
+   *  newcomers' spots, o.vistas = false Hoot's Board and vista posts (tests compare
    *  the island with and without them);
    *  o.postPasses = false skips every post-pass. The post-passes share one walk grid and BFS (postReach, S-016). The
    *  generation-only arrays (RW, pathH, flatF, trailD, D) are dropped at the end: nothing reads them after generate() */
@@ -188,10 +192,12 @@ export class World {
       if (o.placeRootDoor !== false) { this.placeRootDoor(); lap('rootDoor'); }
       if (o.hollowDoors !== false) { this.placeHollowDoors(); lap('hollowDoors'); }
       if (o.courses !== false) { this.placeCourses(); lap('courses'); }
+      if (o.jetty !== false) { this.placeJetty(); lap('jetty'); }
+      if (o.spots !== false) { this.placeSpots(); lap('spots'); }
       if (o.vistas !== false) { this.placeVistas(); lap('vistas'); }
     }
     // W.portals: every pass's portal records in pass-table order (atlas-home.md #passes rule 8)
-    this.portals = [...this.portalAnchors, ...(this.rootDoor ? [this.rootDoor.portal] : []), ...this.hollowDoors.map((d) => d.portal)];
+    this.portals = [...this.portalAnchors, ...(this.rootDoor ? [this.rootDoor.portal] : []), ...(this.jetty ? [this.jetty.portal] : []), ...this.hollowDoors.map((d) => d.portal)];
     this.RW = this.pathH = this.flatF = this.trailD = this.D = null;   // generation-only (S-016): no reader after this
     this._post = null;
     this._gen = false; this._arenaL = this._wm = this._cq = null;
@@ -2269,6 +2275,87 @@ export class World {
     if (p) out.push({ id: 'home:sled-board', kind: 'sledboard', x: p.x, y: r3(this.hAt(p.x, p.z)), z: p.z, rot: +Math.atan2(-p.x, -p.z).toFixed(4), solid: { r: 0.5, h: 1.2 } });
   }
 
+  /** Nell's Jetty on the beach below the lighthouse (S-068b; docs/roadmap/bible/atlas-home.md #placeJetty, pass row 5; its measures: content/jetty.js):
+   *  W.jetty = { id: 'home:jetty', x, y, z (the root: where the deck begins on the sand), head: { x, y, z } (the middle of the T-head), items, boat,
+   *    stage (where the speech has everybody stand, js/content/scenes/home.js), portal (content/portals.js JETTY_PORTAL, the last of W.portals) } and the spawn W.spawns.jetty_end on
+   *    the T-head, facing the island.
+   *   items: [{ id, kind, x, y, z, rot?, when, deck?, solid? }], append-only: the ramp from the sand, the run and the T-head (`deck`: { ax, az, bx, bz, w, h0, h1, rails? }), the pilings
+   *    every 3 m down both sides (`old`: the three on the east that still stand of the jetty before), the T-head's corners (the south-east one is the mooring post Sail hangs on) and the deck's mouth, the old
+   *    mooring post, two bollards and the crate. `when`: a condition: js/world-post.js makes them, solid or not, and js/jetty-mod.js draws them while it holds
+   *   boat: where the Dandelion lies, bow south, [{ x, z, rot, when, solid? }]: by the old posts, then at the T-head
+   *  The root: near(JETTY.at) where the default rule holds (postOk); the 26 m due south of it cross no bridge, chest, interactable or arena ring, keep ≥ 6 m from the lighthouse and ≥ 2 m
+   *  from every collider and every earlier pass's item, stay under the deck, and end in 6 m of water deeper than 1.2 m; and the sand before it is open, dry and walkable where the ramp
+   *  comes down and the stage is. A post-pass like placeReasons: its own RNG stream, nothing added to the world's lists, W.walk / W.reach put back. Reach: the walk grid with the earlier passes' solids
+   *  stamped in */
+  placeJetty() {
+    const R = new RNG(this.seed * 79 + 23), reach = this.postWalkWith(this.postSolids(['reasons', 'thorns', 'courses'])), J = JETTY, r3 = (v) => +v.toFixed(3);
+    const len = J.run + J.head, light = this.landmarks.find((l) => l.id === 'shores');
+    const earlier = [this.shells, this.lanterns, this.secrets, this.reasons, this.thorns, this.courses].flatMap((l) => l || []).filter((q) => q && q.x != null);
+    const off = (q, x, z) => distToSeg(q.x, q.z, x, z, x, z + len);
+    const spots = Object.values(J.stage).filter((q) => q.length === 2);
+    const open = (x, z, m) => this.hAt(x, z) > 0.3 && this.walkable(x, z) && this.isReached(reach, x, z, false) && !this.solidNear(x, z, m) && !this.collidersSome(x, z, m, (c) => shapeDist(c, x, z) < m);
+    const ok = (x, z) => {
+      if (!this.postOk(x, z, reach)) return false;
+      if (light && off(light, x, z) < 6 + (light.prop ? light.prop.r : 0)) return false;
+      if ([...this.chests, ...this.interact, ...Object.values(this.npcSpots), ...earlier].some((q) => off(q, x, z) < 2.5)) return false;
+      for (let k = 0; k <= len; k++) {
+        if (this.bridgeAt(x, z + k) !== null || this.inArena(x, z + k, 5) || this.hAt(x, z + k) > J.top - 0.15 || (k > len - 6 && this.hAt(x, z + k) > -1.2) || this.collidersSome(x, z + k, 2 + J.w / 2, (c) => shapeDist(c, x, z + k) < 2 + J.w / 2)) return false;
+      }
+      for (let k = 1; k <= J.ramp + 1; k++) if (!open(x, z - k, 1.6) || this.hAt(x, z - k) > J.top - 0.05) return false;
+      return spots.every(([a, b]) => open(x + a, z + b, 0.8));
+    };
+    this.jetty = null;
+    const p = this.postNear(R, J.at[0], J.at[1], 0, J.near[0], ok) || this.postNear(R, J.at[0], J.at[1], 0, J.near[1], ok);
+    if (!p) return;
+    const { x, z } = p, H = (a, b) => r3(this.hAt(a, b)), items = [], at = (dx, dz) => ({ x: r3(x + dx), z: r3(z + dz) });
+    const add = (id, kind, dx, dz, o) => { const q = at(dx, dz); items.push({ id: 'home:jetty-' + id, kind, x: q.x, y: H(q.x, q.z), z: q.z, when: J.built, ...o }); };
+    const deck = (id, a, b, w, h0, h1, o) => { const s = at(0, a), e = at(0, b); add(id, 'deck', 0, a, { deck: { ax: s.x, az: s.z, bx: e.x, bz: e.z, w, h0, h1, ...o } }); };
+    deck('ramp', -J.ramp, 0, J.w, r3(this.hAt(x, z - J.ramp) + 0.05), J.top);
+    deck('deck', 0, J.run, J.w, J.top, J.top, { rails: true });
+    deck('head', J.run, len, J.head, J.top, J.top);
+    // the pilings: the deck's, west and east in turn, then JETTY.corners. One that Pip can wade up to (the water over the sand there: 0.4 m is as deep as he goes) is solid; the rest
+    // stand in deep water
+    const pile = (id, dx, dz, o) => { const q = at(dx, dz); add(id, 'pile', dx, dz, { ...(this.hAt(q.x, q.z) > -0.8 ? { solid: { r: J.pile, h: J.post } } : null), ...o }); };
+    let n = 0;
+    for (let k = J.every; k < J.run; k += J.every) for (const s of [-1, 1]) { const old = s > 0 && k <= J.every * J.old; pile('pile-' + ++n, s * (J.w / 2 + 0.1), k, old ? { old: true, when: J.shown } : null); }
+    for (const [dx, dz] of J.corners) pile('pile-' + ++n, dx, dz);
+    add('note', 'note', 0, J.note, { when: J.waiting, solid: { r: J.pile, h: J.post } });
+    add('mooring', 'mooring', J.mooring[0], J.mooring[1], { y: J.top, solid: { r: J.pile, h: J.post } });
+    J.bollards.forEach(([dx, dz], i) => add('bollard-' + (i + 1), 'bollard', dx, dz, { y: J.top, solid: { r: 0.24, h: 0.5 } }));
+    add('crate', 'crate', J.crate[0], J.crate[1], { y: J.top, rot: J.crate[2], solid: { hx: 0.42, hz: 0.34, h: 0.62 } });
+    const boat = [[J.boat.old, J.waiting], [J.boat.head, J.built]].map(([[dx, dz], when], i) => ({ ...at(dx, dz), rot: 0, when, ...(i ? null : { solid: { hx: 0.8, hz: 2.4, h: 1.2 } }) }));
+    const head = { ...at(0, J.run + J.head / 2), y: J.top }, m = at(...J.mooring), D = JETTY_PORTAL;
+    const stage = Object.fromEntries(Object.entries(J.stage).map(([k, [dx, dz, up]]) => { const q = at(dx, dz); return [k, up === undefined ? q : { ...q, y: r3(this.hAt(q.x, q.z) + up) }]; }));
+    if (light) {   // Captain Pinch, up on the gallery of his lighthouse on the jetty's side of it
+      const s = light.height / LIGHTHOUSE.H, d = len2(x - light.x, z - light.z), [r, up] = J.gallery;
+      stage.pinch = { x: r3(light.x + ((x - light.x) / d) * r * s), y: r3(light.y + (LIGHTHOUSE.deck + up) * s), z: r3(light.z + ((z - light.z) / d) * r * s) };
+    }
+    this.jetty = { id: 'home:jetty', x, y: H(x, z), z, head, items, boat, stage, portal: { id: D.id, ...m, y: J.top, r: PORTAL_R, facing: Math.PI, to: null, how: D.how, verb: D.verb, name: D.name,
+      needs: D.needs, locked: null, bundle: null, back: D.back, aim: J.aim, h: J.aim + 0.5 } };
+    (this.spawns = this.spawns || {})[D.back] = { x: head.x, z: head.z, facing: Math.PI };
+  }
+
+  /** where the villagers who move in after the bloom stand outdoors (S-068a; docs/roadmap/bible/atlas-home.md #spots, pass row 6): W.spots =
+   *  [{ id, x, y, z, rot }], append-only (js/content/folk.js names them). `home:spot-nell-door`: near(2 m out from the second cottage's door on the
+   *  side it faces, 0, 3), facing the plaza. ok(): the default rule (postOk: 2.5 m from the door's own prompt, so a good metre from where the door
+   *  lets Pip out), ≥ 3 m from every NPC spot and other spot, off the z = 9 test line, ≥ 2 m from every earlier pass's item (the sled's posts and
+   *  board too). `home:spot-nell-jetty` (S-068b): on the jetty's deck, by its west rope 3 m short of the T-head, facing the land; no draws. A post-pass like placeReasons: its own RNG stream, nothing added to the world's lists, W.walk / W.reach put back. Of the
+   *  passes only Hoot's vistas run after it. Reach: the walk grid with the earlier passes' solids stamped in */
+  placeSpots() {
+    const R = new RNG(this.seed * 83 + 29), reach = this.postWalkWith(this.postSolids(['reasons', 'thorns', 'courses']));
+    const out = [], earlier = [this.shells, this.lanterns, this.secrets, this.reasons, this.thorns, this.courses, this.courses.map((c) => c.finish)].flatMap((l) => l || []).filter((q) => q && q.x != null);
+    const ok = (x, z) => this.postOk(x, z, reach) && !(Math.abs(z - 9) < 1.2 && Math.abs(x) < 14) && !this.npcSome((q) => len2(q.x - x, q.z - z) < 3)
+      && !out.some((q) => len2(q.x - x, q.z - z) < 3) && !earlier.some((q) => len2(q.x - x, q.z - z) < 2);
+    const door = this.interact.filter((it) => it.kind === 'door')[1], house = this.houses[1];
+    if (door && house) {
+      const p = this.postNear(R, door.x + Math.sin(house.rot) * 2, door.z + Math.cos(house.rot) * 2, 0, 3, ok);
+      if (p) out.push({ id: 'home:spot-nell-door', x: p.x, y: +this.hAt(p.x, p.z).toFixed(3), z: p.z, rot: +Math.atan2(-p.x, -p.z).toFixed(4) });
+    }
+    const Q = this.jetty, [dx, dz] = JETTY.nell;
+    if (Q) out.push({ id: 'home:spot-nell-jetty', x: +(Q.x + dx).toFixed(3), y: JETTY.top, z: +(Q.z + dz).toFixed(3), rot: +Math.PI.toFixed(4) });
+    this.spots = out;
+  }
+
   /** Hoot's Board and his vista posts (S-076; docs/roadmap/bible/atlas-home.md#vistas, pass row 8):
    *   W.hootsBoard = { id: 'home:hoots-board', x, y, z, rot, solid: { hx, hz, h } }: at the plaza's edge on bearing 300°, r 13-17 m,
    *     facing the middle: the valid spot nearest to r 15 (no draws), where the default rule holds, both its ends are clear, the
@@ -2281,13 +2368,13 @@ export class World {
    *     camera behind him, if its ring has one; else in the clear spot with the most of that room (home:v3 on 7151, among the
    *     Woods' bushes). home:v4 has no post yet (S-248).
    *  A post-pass like placeReasons: its own RNG stream, nothing added to the world's lists, W.walk / W.reach put back, ≥ 2 m from every
-   *  earlier pass item, portal and arrival spawn. Reach: the walk grid with the earlier passes' solids stamped in. (`spots` and
-   *  `hollowDoors` are the passes of rows 6 and 7: they run before this one and are heeded once they exist) */
+   *  earlier pass item, portal and arrival spawn. Reach: the walk grid with the earlier passes' solids stamped in. (The passes
+   *  of rows 5 to 7, the jetty, `spots` and `hollowDoors`, run before this one) */
   placeVistas() {
     const lists = ['shells', 'lanterns', 'secrets', 'reasons', 'thorns', 'courses', 'spots', 'hollowDoors'];
     const R = new RNG(this.seed * 97 + 37), reach = this.postWalkWith(this.postSolids(lists)), r3 = (v) => +v.toFixed(3), D2R = Math.PI / 180;
     const doors = (this.portalAnchors || []).concat(this.rootDoor ? [this.rootDoor.portal] : []);
-    const earlier = [...lists.flatMap((k) => this[k] || []), ...(this.courses || []).map((c) => c.finish || {}), ...doors, ...doors.map((p) => (this.spawns || {})[p.back] || {})].filter((q) => q.x != null);
+    const earlier = [...lists.flatMap((k) => this[k] || []), ...(this.jetty ? this.jetty.items : []), ...(this.courses || []).map((c) => c.finish || {}), ...doors, ...doors.map((p) => (this.spawns || {})[p.back] || {})].filter((q) => q.x != null);
     const snow = (this.courses || []).flatMap((c) => c.line || []), out = [];
     const roomy = (x, z, m) => !this.solidNear(x, z, m) && !this.collidersSome(x, z, m, (c) => shapeDist(c, x, z) < m);
     const open = (x, z, m) => this.walkable(x, z) && this.hAt(x, z) > 0.3 && this.isReached(reach, x, z, false) && roomy(x, z, m);

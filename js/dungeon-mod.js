@@ -76,7 +76,7 @@
 //   - S-075b: a house's stair (js/realms/recipes/interior.js STAIRS) is one of these: Use · Climb, his steps on the treads, onto the tile it opens to,
 //     looking the way that end faces, or along its `look` (a solid piece at his back leaves the third-person camera no room). It has no lid:
 //     while its `when` does not hold it offers nothing.
-// - S-062: the data's `dress` (js/props-interior.js) and its drips (js/dungeon-drips.js).
+// - S-062: the data's `dress` (js/props-interior.js) and its drips (js/dungeon-drips.js). S-067: the light a scene lets run along its roots (js/dungeon-roots.js).
 // - S-073, Hollows (`kind: 'hollow'`; their prize and their name are js/hollow-mod.js's):
 //   - a `live` bridge follows its condition both ways: down again (creak) as its plate comes up, and then a pit at once. Its plate
 //     sends the vein. Its deck is never the last safe tile of R4.
@@ -106,6 +106,7 @@ import { standable } from './realms/place.js';
 import { drawRooms } from './terrain.js';
 import { InteriorKit, KIT, layoutDungeon } from './props-interior.js';
 import { Drips } from './dungeon-drips.js';
+import { RootLights } from './dungeon-roots.js';
 import './props-interior-home.js';   // S-054: the house furniture, for the home interiors
 import { LID_TIP } from './props-dungeon.js';   // S-060: the dungeons' own pieces
 import { TOD_EDGES } from './cond.js';
@@ -240,6 +241,7 @@ export default {
     });
     game.events.on(EV.HIT, (p) => { if (p && p.kind === 'switch') this.hitSwitch(p.target); });
     registerHintSource((S, ctx) => dungeonHint(S, { room: this.room >= 0 && this.W ? this.W.dungeon.rooms[this.room].id : null, ...ctx }));
+    game.rootLight = (piece, s) => !!(this.view && this.view.roots) && this.view.roots.run(piece, s);   // S-067: Wenna's light along a root (js/cutscenes.js)
     game.dungeonUse = (o) => this.use(o);   // interact.js: Use on a locked or boss door
     game.dungeonPress = (id, on = true) => this.press(id, on);   // S-060: a boss holds a pit-plate down (true), or lets it up (null)
     game.settleHollow = () => this.settle();   // S-073: js/hollow-mod.js, as the prize is taken
@@ -265,6 +267,8 @@ export default {
     g.switches = this.pz.switches;
     this.view.vines = this.buildVines(W);
     this.view.veins = this.buildVeins(W);
+    const roots = (W.dungeon.dress && W.dungeon.dress.roots) || [];   // S-067
+    if (roots.length) this.view.roots = new RootLights(g.scene, roots, this.view.veinMat || (this.view.veinMat = toonMat({ glow: true, nightGlow: false, glowBase: 1 })));
     // R1: the name card on the first entry only (no room of this dungeon visited yet), once the swap has faded in
     const S = g.S, pre = W.realm + ':', c0 = W.dungeon;
     if (S && c0.kind !== 'hollow' && !Object.keys(S.visited || {}).some((k) => String(k).startsWith(pre))) {
@@ -314,7 +318,7 @@ export default {
   /** the kit's group: the realm swap's warm-up compiles and uploads it with the new view (no first-sight hitch) */
   warmRoots() {
     if (!this.view) return [];
-    return [this.view.kit.root, ...(this.view.drips ? [this.view.drips.root] : []), ...[...this.view.vines.values()].map((x) => x.g), ...this.view.veins.map((v) => v.mesh), ...this.warmWaves()];
+    return [this.view.kit.root, ...(this.view.drips ? [this.view.drips.root] : []), ...[...this.view.vines.values()].map((x) => x.g), ...this.view.veins.map((v) => v.mesh), ...(this.view.roots ? this.view.roots.meshes : []), ...this.warmWaves()];
   },
   /** S-052b: one stand-in of each wave species this dungeon spawns, and a gem (hearts share its material), at its entry,
    *  for the swap's warm-up to draw under the dungeon's lights (the boot's warm actors were lit as home is); the next step
@@ -358,6 +362,7 @@ export default {
     }
     if (v.vineMat) v.vineMat.dispose();
     for (const n of v.veins || []) { if (n.mesh.parent) n.mesh.parent.remove(n.mesh); n.mesh.geometry.dispose(); }
+    if (v.roots) v.roots.dispose();
     if (v.veinMat) v.veinMat.dispose();
     // the chunks get their own material and uvs back (a terrain the swap already disposed keeps no reference to ours)
     for (const [m, mat, uv, idx] of v.chunks) {
@@ -396,6 +401,7 @@ export default {
       const at = W && this.room >= 0 ? W.dungeon.rooms[this.room].id : null;
       this.view.kit.update(dt, at);
       if (this.view.drips) this.view.drips.update(dt, at, g.camera.position);
+      if (this.view.roots) this.view.roots.step(dt);
       const h = ((g.realmTod ?? (g.S ? g.S.tod : 0.5)) * 24) % 24;
       this.view.kit.setNight(h >= TOD_EDGES.night || h < TOD_EDGES.dawn);   // S-054: a home's windows, by the clock
     }

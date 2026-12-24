@@ -126,7 +126,7 @@ empty).
 | 2 | `placeThorns` | 71, 17 | S-013 | `thorns` | always ([#placeThorns](#placeThorns)) |
 | 3 | `placePortals` | 61, 11 | S-026 | `portalAnchors` | per flag ([#placePortals](#placePortals)) |
 | 4 | `placeRootDoor` | 73, 19 | S-056 | `rootDoor` | `wennaAwake` ([#pips-nook](#pips-nook)) |
-| 5 | `placeJetty` | 79, 23 | S-068 | `jetty` | `wennaAwake` ([#placeJetty](#placeJetty)) |
+| 5 | `placeJetty` | 79, 23 | S-068b | `jetty` | `wennaAwake` ([#placeJetty](#placeJetty)) |
 | 6 | `placeSpots` | 83, 29 | S-068 | `spots` (new NPC outdoor spots) | per NPC ([#spots](#spots)) |
 | 7 | `placeHollowDoors` | 89, 31 | S-073 | `hollowDoors` | Lantern ([#hollows](#hollows)) |
 | 8 | `placeVistas` | 97, 37 | S-076 | `vistas`, `hootsBoard` | always ([#vistas](#vistas)) |
@@ -374,11 +374,11 @@ unchanged at `az` 2.30, R 900, y 135, w 92).
 | Card key | Land | Bearing θ | `az` | Width (m) | Night windows (u, v, size on the card, 0-1) | Fog until |
 |---|---|---|---|---|---|---|
 | `horizon_isle_a` (shipped) | Pinewhistle | 330° | 3.665 | 190 | the pine's knot-holes: (0.52, 0.30, 0.03), (0.55, 0.42, 0.03), (0.50, 0.55, 0.03) | - |
-| `horizon_isle_b` (shipped) | Archwater | 112.5° | 1.178 | 165 | the arch beacon: (0.47, 0.28, 0.05) | - |
-| `horizon_isle_c` (shipped) | Duskwick | 157.5° | 0.393 | 140 | the tower window: measured on the shipped painting (lit spot) | - |
-| `horizon_isle_d` (shipped) | Threemills | 247.5° | −1.178 | 190 | mill windows: one per windmill, measured on the painting | - |
-| `horizon_isle_e` (new) | Kettle Isle | 67.5° | 1.963 | 165 | forge glow at the cone's foot (0.38, 0.78, 0.06); spout glow (0.50, 0.08, 0.04) | `act2done` |
-| `horizon_isle_f` (new) | Saltglass Flats | 202.5° | −0.393 | 210 | Academy bell-tower window (0.62, 0.40, 0.03) | `act2done` |
+| `horizon_isle_b` (shipped) | Archwater | 112.5° | 1.178 | 165 | the arch's keystone: (0.53, 0.36, 0.05) | - |
+| `horizon_isle_c` (shipped) | Duskwick | 157.5° | 0.393 | 140 | the tower window (0.69, 0.32, 0.04); Wickhaven (0.30, 0.70, 0.02), (0.42, 0.72, 0.02) | - |
+| `horizon_isle_d` (shipped) | Threemills | 247.5° | −1.178 | 190 | one per windmill: (0.37, 0.43, 0.03), (0.49, 0.30, 0.03), (0.63, 0.43, 0.03) | - |
+| `horizon_isle_e` (new) | Kettle Isle | 67.5° | 1.963 | 165 | forge glow at the cone's foot (0.36, 0.89, 0.06); spout glow (0.68, 0.31, 0.04) | `act2done` |
+| `horizon_isle_f` (new) | Saltglass Flats | 202.5° | −0.393 | 210 | Academy bell-tower window (0.63, 0.57, 0.03) | `act2done` |
 
 Pinewhistle sits at 330°, not 337.5°, so the card stays 0.52 rad clear of the plaza-to-Tree line the shipped code
 protects (`az` π ± 0.32). A window offset marked "measured" is read off the painting in the PR and recorded in
@@ -418,7 +418,7 @@ alpha · `#ffd98a` core fading to transparent · Fallback: a canvas radial gradi
 | State | Condition | What shows | Draw |
 |---|---|---|---|
 | Mote's light (early) | from New Game until `moteNamed`, at night (21:00-04:00), one night in three (`dayIndex % 3 === 0`, the first night included; S-011b) | the same glow, waypoints and speed as the row below; Hoot remarks on it once ([story.md#act-I-sky](./story.md#act-I-sky)) | in the sky buffer |
-| Mote's light | `moteNamed` and not `mainEnding`, at night, two nights in three (`(dayIndex * 7 + 3) % 3 !== 0`) | a 6 m additive glow (`horizon_window`, tint `#fff0b0`) drifting along three waypoints on the sky isle's rim at 0.03 sprite-widths per second | in the sky buffer |
+| Mote's light | `moteNamed` and not `mainEnding`, at night, two nights in three (`(dayIndex * 7 + 3) % 3 !== 0`) | a 6 m additive glow (its own cell `mote_light`, drawn in code: white core, `#fff0b0` rim) drifting along three waypoints on the sky isle's rim at 0.03 sprite-widths per second | in the sky buffer |
 | Scrap lamps | `ch18` or later | 12 tiny steady glows (2 m) scattered over the sky isle's meadow at night | sky buffer |
 | The Ladder (far) | `act2done` until `ch19` | `sky_ladder` billboard at `az` 2.40, R 900, from y 0 up to y 420, width 6 m, a ribbon of lamp-lights shimmering upward at 0.1 Hz | sky buffer |
 | The Ladder's foot | `ch19` until `mainEnding` | a world-space column of camera-facing quads (the same `sky_ladder` texture) centred on the Tree (0, −1.5) from Y 24 to Y 260, fogged; canopy leaves drift upward around it (40 particles) | 1 draw + particles |
@@ -508,7 +508,7 @@ Pass row 5, `new RNG(7151 * 79 + 23)`. Anchor (−14, 126): dry sand south of th
   reads `[E] Read · Mooring post`: "Nell's mooring. A note: 'Back... eventually. No sailing without a lamp. — N.'"
 - **The *Dandelion*** moored on the T-head's east side, bow south, no collider (boarding is the Sail prompt). Its
   model and brief live with the boat in [systems.md#boat](./systems.md#boat); here it is placed only.
-- **Spots**: Nell's day spot on the deck 3 m short of the T-head (`home:spot-nell-jetty`, written by `placeSpots`);
+- **Spots**: Nell's day spot on the deck 3 m short of the T-head, by its west rope (`home:spot-nell-jetty`, written by `placeSpots`);
   the Shores bench `home:bench-4` at the root ([#benches](#benches)); the fish spot `home:fish-jetty` off the T-head
   ([#fish-spots](#fish-spots)).
 - **The moonpath** (appended entry, S-218): a 2.0 m wide, 27 m long `deck` from the T-head's south edge due south
@@ -517,8 +517,9 @@ Pass row 5, `new RNG(7151 * 79 + 23)`. Anchor (−14, 126): dry sand south of th
   It renders as a shimmering silver ribbon of moonlight (`moonpath_strip`, additive, scrolling). Walking off its far
   end (a 3 m walk-in trigger) enters Moonmere. Feed on opening: "✿ The moon lays a path on the water."
 
-Visible: the jetty, post and boat appear with `wennaAwake` (Nell comes home in I.6 and ties up that night); before
-that the post-deck is inactive and not drawn.
+Visible (steps/M09-M12.md R3): from `wennaAwake` (Nell comes home in I.6 and ties up that night) three old posts, the old mooring post with
+her note and the boat; from `jettyOpen` the jetty. Before that its decks are inactive and not drawn. As built:
+[decision 56](#decisions-made-here).
 
 **ART BRIEF `home_jetty`** · a plain sun-bleached plank jetty on round pilings with rope rails, a T-head with two
 bollards and a crate of nets · deck 2.4 m wide, 22 m + 4 × 4 m head, 1.3 m above sea · `#c8a878` planks, `#8a6a48`
@@ -1627,6 +1628,9 @@ CANON left these open; this file decides them. Writers of the other bible files 
     cottages keep the drawn sky.
 48. **Where Pip comes out** (2026-12-23, review of M08). `nook_door` stands 2.7 m from the root door (its apron, tested as before, is 1.5 m out), and the Nook's `entry` 1 m past its
     `@` (`entryIn`), as Under the Roots' does: over the shoulder the camera hung on his back at both. On 7151 the spot is (−0.181, −10.7), on all tested seeds it is dry, clear and reached.
+50. **`placeSpots` as built** (2026-12-23, S-068a). It runs after `placeCourses` (row 11), which shipped first, and keeps 2 m off the sled's posts and board as off
+    every earlier item. A spot is ≥ 2.5 m from every prompt, so Nell stands 3.9 m from her own door on seed 7151, at (11.99, −10.42), on the grass beside the
+    garden walk, whose middle stays clear of the 1.22 m Pip is kept off her (cast.md decision 33). Until the jetty (S-068b) she stands there at every hour. The pass's rules hold on seeds 1-40.
 51. **Pinch's Lighthouse as built** (2026-12-23, S-075b). The two rooms are square maps with every corner cut across, so they read as the
     inside of a round tower. The stair is a spiral up through the Keeper's Room ceiling and a roped well in the Lamp Room's floor; both are
     solid, and Pip climbs from beside them by Use (`Climb · Stairs`), as at the Nook's stair, so a fade never takes him by surprise.
@@ -1647,6 +1651,12 @@ CANON left these open; this file decides them. Writers of the other bible files 
     the Board's names in pencil for the views whose easels he can reach. Pinned sketches keep their place in id order (row by row), so none moves
     when another is found. The first and the last word on the Board are side-content's `hoot.vista.1` and `.2` (`home.hoot.board.none`, `.all`). `act-vistas` is no
     quest yet: its top tier needs all thirty posts, and Completion's Activities row would be out of reach until then.
+53. **The horizon as built** (2026-12-23, S-064). The windows of Threemills, Kettle Isle and Saltglass Flats sit where the paintings
+    have them, which is a little lower than the step's table (its Threemills points were on the mills' caps, its Kettle spout beside
+    the painted vent). `js/sky-home.js` `SKY_HOME` and the table in [#sky](#sky) agree. Mote's light keeps its own paler glow
+    (atlas cell `mote_light`, drawn in code) and does not take the warm `horizon_window` sprite, so the two never look alike. The clouds
+    keep the places they had. Duskwick's window follows `beacon:duskwick`, the flag ch12 sets with `ch12`. A scene's own window light
+    (`winT`) ends with the session and the realm. Other realms show the same six isles, windows dark, until they have a sky table.
 54. **The great lamp and the shelf** (2026-12-23, S-075b). The lamp burns by the rule of the lamp seen from outside (the beam's: with the night, and by
     day while `dayLamp`, js/act1-mod.js), so the two never disagree; out, it neither glows, turns nor lights the room. A found bottle whose
     letter has no text in this build stands on the shelf without a prompt. The bottle keeps its glass and its message, washed with
@@ -1664,3 +1674,9 @@ CANON left these open; this file decides them. Writers of the other bible files 
     nothing else tells the player to. A solved Hollow's gold is on the back of the open doorway, since the panel itself is down in the stump.
     Both prompts are offered from before the panel only: the hood is blank bark on its other sides. In third person the camera goes through the hood,
     which fades out while it stands between the camera and Pip, since `hollow_1` / `hollow_2` put him 1.5 m before it with the camera behind it.
+56. **Nell's Jetty as built** (2026-12-23, S-068b). The deck stands 1.3 m over the sea, 0.8 m over the sand at its root, which nobody can step up: a **3 m ramp** comes down to the sand
+    north of the root. The root is `near((−14, 126), 0, 1)`, then the wider rings of rule 5, so on seed 7151 it is the pass's first draw, (−13.215, 125.876), 0.8 m from the anchor; the pass also wants the
+    sand before it open for the ramp and the speech. Three of the first 150 seeds have no such beach and no jetty. The run has rails as a shipped bridge has (the ropes); the T-head has none, because the sea
+    round it is too deep to step into. Two more posts stand at the deck's mouth and three under the T-head's corners; the fourth corner is the mooring post. Nell stands 0.62 m west of the deck's middle: in the
+    middle she would shut a 2.4 m deck. At the old posts the *Dandelion* does have a body, though the step gives her none, because Pip can wade to her stern there and stood inside the hull. `placeSpots`' print changed
+    with its second row; no earlier spot moved.

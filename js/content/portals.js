@@ -42,6 +42,10 @@ export const HOLLOW_DOORS = [
 /** how far the front of a stump's panel is from the middle of its stump (m) */
 export const PANEL_D = 1.0;
 
+/** the mooring post at the end of Nell's Jetty (S-068b, pass row 5: js/world.js placeJetty puts it on W.jetty and its record after the root door's on W.portals). It leads to no realm of its own:
+ *  `how: 'sail'` opens the sea chart (js/hud/chart-card.js) */
+export const JETTY_PORTAL = { id: 'home:jetty', verb: 'Sail', name: 'the Dandelion', how: 'sail', needs: 'flag:jettyOpen', back: 'jetty_end' };
+
 /** the portal record's defaults (systems.md#portals): radius 1.2 m, no lock, the destination realm's bundle */
 export const PORTAL_R = 1.2;
 /** how far out from a portal, on its facing side, its `back` spawn stands (atlas-home.md#placePortals) */

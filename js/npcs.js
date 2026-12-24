@@ -7,10 +7,13 @@
 // Follow mode (an errand with `follow`: Mayor Ribbit's parade, set by interact.js): the villager trails a little behind
 // Pip with small hops and stops when he stops; far behind or stuck, he hops to a spot just behind Pip; with Pip out of
 // the village circle (TUNE.world.paradeR) he waits at its edge. Leaving it (goHome) walks him back to his spot.
+// S-068a: the newcomers (js/content/folk.js) are NPCs like the six; one built from a look record (js/content/looks.js) stands as tall as it says.
+// A `cue` is a sound of their own and its visual twin (tickCue): Nell's reel clicks, and the tip of her rod twitches with it.
 import * as THREE from 'three';
 import { G, sfx } from './core.js';
 import { Assets, makeModel } from './assets.js';
 import { villagerRig } from './models.js';
+import { NPC_LOOKS } from './content/looks.js';
 import { moveCircle, penetration } from './phys.js';
 import { dampAngle, wrapAngle, rand, len2, TAU, angDiff, clamp, damp } from './util.js';
 import { actors as TA, world as TW } from './tune.js';
@@ -40,7 +43,8 @@ export class NPC {
     this.prev = this.pos.clone();
     this.facing = spot.rot ?? 0;
     this.prevFacing = this.facing;
-    this.r = 0.38;
+    this.r = def.r ?? 0.38;
+    this.berth = def.berth ?? this.r;       // what Pip's body keeps out of (game.dynamicColliders): Nell's bill reaches far past her body
     this.state = 'idle'; this.st = rand(1, 3);
     this.talking = false;
     this.scenePose = null;                  // scene script pose (S-034, cutscenes.js scenePose)
@@ -54,6 +58,9 @@ export class NPC {
     this.followT = 0; this.stuckT = 0;      // follow: time to the next little hop; time spent blocked (s)
     this.catchT = 0;                        // follow: time before the next catch-up attempt (s)
     this.catchUps = 0;                      // follow: catch-up hops so far (tests read it)
+    this.cueWait = 0; this.cueT = 1e3;      // the cue: time to the next, time since the last (s)
+    const look = Object.hasOwn(NPC_LOOKS, def.id) ? NPC_LOOKS[def.id] : null;
+    this.wings = !!look && look.rig === 'bird';
     this.root = new THREE.Group();
     const glb = makeModel(def.key);
     if (glb) { this.root.add(glb.group); this.nodes = {}; this.mats = glb.materials; this.glbGroup = glb.group; }
@@ -64,7 +71,7 @@ export class NPC {
       this.mats = r.mats;
       this.painted = !!r.painted;
     }
-    if (!glb) this.root.scale.setScalar(def.id === 'shellby' ? 1.1 : 1.05);
+    if (!glb && !look) this.root.scale.setScalar(def.id === 'shellby' ? 1.1 : 1.05);   // (a look record's rig has its height built in)
     G.scene.add(this.root);
     // model height (once): hurtbox top and the face point the crosshair aims at
     this.root.position.copy(this.pos);
@@ -82,7 +89,7 @@ export class NPC {
     return out;
   }
   /** blob shadow (render; arch §8.2 extension point) */
-  blob(out) { out.x = this.root.position.x; out.y = this.pos.y; out.z = this.root.position.z; out.r = 0.45; return out; }
+  blob(out) { out.x = this.root.position.x; out.y = this.pos.y; out.z = this.root.position.z; out.r = Math.max(0.45, this.r); return out; }
   talkStart() {
     this.talking = true;
     this.hopV = 2.6;
@@ -108,6 +115,8 @@ export class NPC {
     this.facing = this.prevFacing = this.homeRot;
     this.hop = 0; this.hopV = 0; this.state = 'idle'; this.st = rand(1, 3);
   }
+  /** he lives at another spot from now on, and is there (S-068b, js/game.js syncFolk) */
+  moveTo(spot) { this.home.x = spot.x; this.home.z = spot.z; this.homeRot = spot.rot ?? this.homeRot; this.resetHome(); }
   /** a scene script's pose step (S-034, cutscenes.js scenePose): hold a pose until pose(null) / scene end */
   pose(anim) {
     this.scenePose = anim || null;
@@ -196,6 +205,14 @@ export class NPC {
     this.stepToward(dt, this.home.x, this.home.z, 0.4, pl);
     return true;
   }
+  /** her cue (js/content/folk.js): with Pip near, free to play and not in a talk with her, the sound at her and her part's kicks (render) */
+  tickCue(dt, d) {
+    const c = this.def.cue;
+    this.cueWait = Math.max(0, this.cueWait - dt); this.cueT += dt;
+    if (!c || this.cueWait > 0 || d > c.r || this.talking || !G.game || !G.game.playing) return;
+    this.cueWait = c.every; this.cueT = 0;
+    sfx(c.sfx, { x: this.pos.x, y: this.pos.y + this.height * 0.8, z: this.pos.z });
+  }
   update(dt) {
     this.prev.copy(this.pos);
     this.prevFacing = this.facing;
@@ -207,6 +224,7 @@ export class NPC {
     if (this.scenePose) return;   // scene script directs pose and facing until clearSceneParts
     const pl = G.player;
     const d = len2(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z), toP = Math.atan2(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z);
+    this.tickCue(dt, d);
     // eye contact within npcLook: the head turns to Pip (clamped ±60°), the rest of the turn is the body's job
     const sees = this.talking || d < TA.npcLook;
     this.look = damp(this.look, sees ? 1 : 0, 6, dt);
@@ -239,7 +257,7 @@ export class NPC {
       if (away > 0.02) {
         const a = Math.atan2(this.home.x - this.pos.x, this.home.z - this.pos.z), s = Math.min(away, TA.npcHome * dt);
         const nx = this.pos.x + Math.sin(a) * s, nz = this.pos.z + Math.cos(a) * s;
-        if (len2(pl.pos.x - nx, pl.pos.z - nz) >= this.r + pl.r) { this.pos.x = nx; this.pos.z = nz; }
+        if (len2(pl.pos.x - nx, pl.pos.z - nz) >= this.berth + pl.r) { this.pos.x = nx; this.pos.z = nz; }
         this.pos.y = G.world.ground(this.pos.x, this.pos.z);
         homing = true;
         if (d >= TA.npcWave) { this.state = 'walk'; this.facing = dampAngle(this.facing, a, 6, dt); return; }
@@ -276,6 +294,11 @@ export class NPC {
   render(alpha, time) {
     const p = this.root.position;
     p.lerpVectors(this.prev, this.pos, alpha);
+    // nobody is drawn past TA.npcFar m of the camera, where he is a few pixels (S-068b: from the end of Nell's Jetty the whole village lies behind the Shores). Asked here, by where he is this
+    // frame: a scene may just have brought him from afar
+    const C = G.camera ? G.camera.position : p;
+    this.root.visible = (p.x - C.x) ** 2 + (p.z - C.z) ** 2 < TA.npcFar * TA.npcFar;
+    if (!this.root.visible) return;
     p.y += this.hop;
     this.root.rotation.y = this.prevFacing + wrapAngle(this.facing - this.prevFacing) * alpha;
     const n = this.nodes;
@@ -296,17 +319,21 @@ export class NPC {
     }
     // eye contact: the head turns toward Pip (and tilts a little while listening)
     if (n.head) n.head.rotation.set(this.scenePose === 'lookUp' ? -0.35 : this.talking ? Math.sin(time * 8) * 0.06 : 0, this.lookYaw * this.look, this.talking ? Math.sin(time * 3) * 0.08 : Math.sin(time * 0.9 + this.ph) * 0.05 + wave * 0.12);
+    // a pelican's pouch wobbles as she talks
+    if (n.pouch) n.pouch.scale.set(1, 1 + (this.talking ? 0.09 * Math.sin(time * 13) : 0.02 * Math.sin(time * 2.4 + this.ph)), 1);
+    const cue = this.def.cue;
+    if (cue && n[cue.part]) n[cue.part].rotation.z = -cue.deg * Math.PI / 180 * Math.exp(-(this.cueT - Math.min(cue.kicks - 1, Math.floor(this.cueT / cue.gap)) * cue.gap) / 0.06);
     if (n.armL) {
       // A held book or spade has a longer lever than an empty paw.
       const holding = this.painted && (this.id === 'digby' || this.id === 'hoot');
       n.armL.rotation.x = walking ? -Math.sin(ph) * (holding ? 0.16 : 0.5) : 0;
       n.armR.rotation.x = walking ? Math.sin(ph) * 0.5 : 0;
       // Gesture away from the satchel or cape. Keep a held prop near the chest.
-      const gesture = holding ? -0.12 : this.painted ? 0.28 : -0.4;
+      const gesture = holding ? -0.12 : this.painted || this.wings ? 0.28 : -0.4;
       n.armL.rotation.z = this.talking ? gesture * (1 + Math.abs(Math.sin(time * 6))) : 0;
       // The painted sleeves already flare out. Keep the wave beside the cheek.
       if (this.painted) n.armR.rotation.x += wave * 0.32;
-      n.armR.rotation.z = wave > 0 ? -wave * ((this.painted ? 1.64 : 2.3) + Math.sin(time * 14) * 0.35) : 0;
+      n.armR.rotation.z = wave > 0 ? -wave * ((this.painted ? 1.64 : this.wings ? 1.9 : 2.3) + Math.sin(time * 14) * 0.35) : 0;
     }
   }
 }

@@ -2366,3 +2366,7 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     `./cast.md#kinako` supplies one.
 29. **Vista names and Hoot's captions** for all eleven isle vistas.
 30. **Wickhaven, Acornet Hollow, the Raft and Haybury door lines** (each with a restored-state second line).
+34. **The jetty kit's first pieces** (2026-12-23, S-068b; 31-33 are other tracks'). `js/props-kit.js`: a plank piece is 1.8 m, four planks of 0.45 m over a dark board (60 triangles), and stretches up to a tenth either way
+    to fill a run; a post is one piling from the sea bed to 1.0 m over the deck, 0.3 m thick, with a turn of rope (35); a bollard 0.5 m (70); a crate of nets (111). Rope rails are drawn from post to post. Home's planks
+    take the sun-bleached `#c8a878` of `home_jetty`, not the kit's old plank `#9b7b56`. Home's whole jetty is under 2,400 triangles.
+    The planks have no ink of their own: a line round each ran together into one black slab from 8 m on, looking along the deck. The dark board draws the seams, and one line goes round the deck's outer edge (`deckInk`).

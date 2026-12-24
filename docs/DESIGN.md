@@ -159,7 +159,7 @@ Pip off and finishes the attack. Below half health a boss is enraged: faster, wi
 the Catchers: each caught a falling Starseed and kept it for a kind reason, and the first win is a handover, not a
 defeat (below).
 
-**Sir Rollo** (S-061a; built, not yet open to players) is the boss of Under the Roots: a pill-bug 2.4 m long with seven slate-blue plates, a
+**Sir Rollo** (S-061a) is the boss of Under the Roots: a pill-bug 2.4 m long with seven slate-blue plates, a
 sleepy face and a big red plume, who has rolled the tunnels flat for forty years because nobody told him to stop. He is the first
 puzzle-boss, with 44 HP, in a hall of 38 × 30 m. He sleeps in the middle, curled up; the fight starts two tiles inside the big door, and
 the vines close it.
@@ -213,7 +213,7 @@ seed with the usual item-get text and fanfare. Lines (`HANDOVER` in `js/data.js`
 | Captain Pinch | "My lamp went dark the night she wilted, and Nell Pelliwick's boat is still out past the reef. A skipper doesn't let a lamp go out with a boat at sea." |
 | Frostbun | "It was shivering when it landed. Seeds catch cold. Everyone knows that. I hugged it all night." |
 
-The scene can be skipped (hold Use 0.8 s) and leaves the same save state as a watched one: the seed, plus the flags
+The scene can be skipped (hold Use, or a finger on a touch screen, 0.8 s) and leaves the same save state as a watched one: the seed, plus the flags
 `calm:<id>` (1, 2, 3 in the order the Catchers were calmed) and `handover:<id>`. No seed is left lying in the arena;
 the vines drop as before. After it, the Catcher stays sitting in its arena, 3 m from the centre toward the entrance,
 until the bloom, and Use on it reads `Talk · Grumble Shroom`: two "before" lines in turn while its seed is carried, one
@@ -290,7 +290,8 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   the isle's past and the Great Tree) and gives **25 gems once**, with the usual gem feed line and a "Secret found 1/4"
   note. Then it is gone, or for the bottle, left opened. It works before and after the bloom. Digby's hint, once the first
   Starseed is home: "Every tall thing on this isle keeps something tucked round its back. Digby's dug near all of them."
-  With all four found he thanks Pip instead. The tracker's Secrets chip counts them.
+  With all four found he thanks Pip instead (until he has a story beat to talk about: the village on the Lantern, below). The tracker's Secrets chip
+  counts them.
 - **Shop (Miso)**: Potion 25 gems (carry 3), Heart Container 120 (once), Shiny Sword 150 (once: double damage, longer
   reach, sparkly). In first person the purchase is held up in Pip's paws. Once the heart and the sword are both sold,
   Miso's keepsakes give spare gems a use: a guardian plushie (Grumble Shroom, Captain Pinch, Frostbun; `PLUSHIES` in
@@ -315,10 +316,62 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   Bushes, pots and tall grass can be cut and sometimes hide them; they grow back out of view.
 - **Pedestal and ending**: at the altar by the Great Tree each carried Starseed flies into its star socket. With all
   three, the view looks up the trunk, the tree blooms, the camera cranes up and around it, and the card "✿ Starseed Isle
-  is blooming again! ✿ — Thanks for playing" appears. Free roaming continues; the village music becomes the ending theme.
+  is blooming again! ✿ — End of Act One · The Sneeze — But far across the water, the lights are going out..." appears (S-067: the end of an act, not of the game). Free roaming continues; the village music becomes the ending theme.
+- **Wenna wakes** (S-066, scene `i6-wenna-wakes`, `js/content/scenes/home.js`; bible: docs/roadmap/bible/story.md#I.6): after the bloom the
+  compass reads "Visit the Great Tree at dusk". At the first dusk after it (17:24; a bloom that falls in the evening gets the next one, and the
+  compass, the journal and Ask the Tree say "tomorrow" until that evening and its night are over), or
+  at once when a bloomed save is Continued at dusk or at night, the scene starts by itself as soon as Pip is in Sprout Village and nothing is
+  going on; enemies kept out at the village's edge do not hold it up. About 75 s, skippable, watchable again from the Lore tab. It plays
+  in the evening light of 19:30 (or later, at the clock's own hour), and the clock stands there when it ends. The Tree speaks: "...Pip. Little Pip. I
+  can see you." The view rises over her crown to the isles on the horizon, whose windows go out one isle after the other: Threemills, Pinewhistle,
+  Archwater, then Duskwick's Tower, a light from each flying to the sky isle, the last one brightest. Down at the lighthouse the *Dandelion*
+  comes in with her lamp lit: "✿ Nell is home! The lighthouse brought her in." Elder Shellby greets the Tree by her name, she asks Pip to find out
+  who is putting out the lights, and a green door opens in her roots, on the north side. With Motion comfort the view cuts from isle to isle
+  instead of turning. **After it**: Act One's quest is done and chapter 7, *Under the Roots*, begins (compass: Under the Roots, the root door);
+  the near isles stay dark at night, the lighthouse sleeps by day again, and the note on the second cottage's door reads "Back! ...Told you.
+  — N." On a touch screen, where a scene hides the buttons, any scene is skipped by holding a finger anywhere; "Hold to skip" says so as it
+  begins, and again after a tap with no line to read. Skipped, watched or cut off by quitting, the save comes to the same: nothing is saved while it runs, so a scene the player quits in the middle of
+  starts again on the next Continue.
+- **Chapter 7, Under the Roots** (S-067, `js/content/scenes/under_roots.js`; bible: docs/roadmap/bible/story.md#ch7). It opens with a banner under the compass, "Chapter 7 / Under the Roots", three
+  seconds long; every chapter from here on has one, once. Its scenes are short, in Wenna's voice, skippable, and in the Lore tab after. **The Nook**, the first time: "Your room's grown, little sprout.", a look at the bed and at the stair.
+  **The Lantern**: the big chest in the Bud Chamber opens, "Hold still. This might tickle.", a gold spark runs down the root behind it onto the lid, and Pip holds up the Glowbud Lantern. Then
+  **Sir Rollo** (§8), and as Pip steps into **the Heartwood** she tells him the rest: every isle has a beacon that burns with a little of her light, someone has gathered them up, and his Lantern holds that light too; gold runs
+  out along a root with a spiral carved over its end. "You'll need a boat." The root lift takes him up to the Nook, and there **his keepsakes** pop into their niches one after the other: "✿ Your
+  keepsakes found a home in the Nook" (with none found yet: "✿ The Nook has shelves for every keepsake you find"). The chapter goes on above ground with Nell and her jetty (below). The line under the compass names each step, and while that is in another
+  realm it points at the way there: the root door, the stair in the Nook, the lift or the stair back up. What the Lantern's chest gives is safe: a player who quits in the middle finds the chest shut again, and watched, skipped or
+  cut off the save comes to the same. Sir Rollo sits and talks until Pip leaves ("Forty years of rolling..."), and naps after that; once the jetty stands he says something new the first time he is woken: he rolls Digby's tunnels now. "He asked nicely."
+- **Wenna at the pedestal** (S-065, `js/content/wenna.js`; bible: docs/roadmap/bible/story.md#wenna-lines): once the Great Tree is
+  awake (`wennaAwake`, I.6 above) the empty-handed prompt there is **Talk · the Great Tree**, and from the front of it the look goes up to
+  her face and comes back down after, unless the player has turned away meanwhile (from beside or behind, and with Motion comfort, it stays on the
+  pedestal). She says one line for where the story stands, four each for the Interlude, the Lantern and the start of Act Two; the ones Pip has
+  not heard come first, then they take turns, never the same twice running. A line the story has moved past is not said again. The first
+  Talk of a game night (21:00 to 06:00) wakes her: "Oh. Is it morning? ...No. Hello anyway." Her box is cream and soft gold with a gold
+  leaf where a portrait would be; gold light rims the screen, and her own tune, a slow bell waltz, takes the place of the music while she speaks.
+  Within 12 m of the pedestal she hums two low notes every 9 s, and the three star sockets light up with it.
+- **Nell Pelliwick** (S-068a, `js/content/folk.js`; bible: docs/roadmap/bible/cast.md#nell): a tall, calm pelican in a mustard rain hat and a thick
+  teal jumper with a dandelion on it, home from past the reef since I.6. She stands by the second cottage's door, facing the plaza; Pip
+  stops a good step before her, clear of her long bill. Near her the reel on her back clicks now and then, and the tip of her rod twitches with it. Dry and unhurried: "Pelliwick. Out past the reef longer than I
+  meant." Her boat is sound but has no lamp, and nobody sails the Wide Blue at night without one. Chapter 7's step after the roots is
+  **Show Nell your Lantern**: "Now that's a lamp." She still wants a jetty, which Mayor Ribbit has been "about to build" for years.
+- **Nell's Jetty** (S-068b, `js/content/jetty.js`; bible: docs/roadmap/bible/atlas-home.md#placeJetty). From I.6 on her boat, the *Dandelion*, lies off the beach below the lighthouse, tied to the three posts
+  that are left of the old jetty: a round-bellied little thing with a green stripe and a yellow sail with a dandelion clock on it, bobbing. On the post before them hangs a note (**Read · Mooring post**): "Back... eventually. No sailing
+  without a lamp." With the Lantern Pip's, a new one: "Lamp: found. Jetty: Ribbit." Chapter 7's last step is **Meet Ribbit below the lighthouse**: Mayor Ribbit has been about to build it for years, and there will be a speech. Once
+  Pip has turned his back he is off to the beach himself. The speech (`ch7-jetty`, about 40 s, skippable, in the Lore tab after) begins as Pip comes up to the old posts, crabs or no crabs (only one that is just going for him holds it up, and they are all gone when the picture comes back): Ribbit, Nell, Clover and five ducks on the sand, Captain Pinch up on
+  his gallery. "I hereby declare this jetty... jettied. RIBBIT!", and there it is: 22 m of planks on pilings with rope rails, a square end with bollards and a crate of nets, the *Dandelion* alongside. With it the chapter is done. Nell is on the
+  jetty from five in the morning to six in the evening, else at her door.
+- **The sea chart** (S-068b, `js/chart.js`, `js/hud/chart-card.js`; bible: docs/roadmap/bible/systems.md#chart): **Sail · the Dandelion** on the mooring post at the jetty's end opens it. For now it is a sketch, "Nell knows the way to Duskwick.":
+  Starseed Isle, and Duskwick under a bank of fog. Arrows, the stick, a click or a tap choose a land; picking Duskwick says "Nell won't risk the fog yet.". Nobody sails anywhere until a land across the sea is open.
+- **To be continued** (S-068b): with chapter 7 done and every land still behind the fog, the line under the compass reads "To be continued ✿", the Field Notes end their main quests with a greyed "Chapter 8", and Nell says "The fog's thick past
+  the reef this season. When it lifts, we sail. I'll know before you do."
+- **The village on the Lantern** (S-068a; bible: docs/roadmap/bible/story.md#act-II-reactions): once Pip has it, and until chapter 8 is done, each of the
+  six villagers has a line about it, over their everyday lines. What they still point at comes after it, every time, because nothing else in the game says it: Shellby's offer
+  of a rematch until all three are won, and that Sir Rollo can be woken too, Miso's plushies in stock and the thornvine still uncut, Digby's four heart chests and his keepsake hint until all are found. With nothing
+  left, the Lantern line is the whole Talk; their greetings, thanks and general advice rest meanwhile. While Ribbit's parade or Clover's shells are still to do, it comes first,
+  once, and their errand's own lines follow.
 - **After the ending**: the three guardians nap in their arenas again for an opt-in, harder rematch (§8); Elder Shellby
   says so ("Wake one if you fancy a friendly rematch!"), and each guardian's tip-giver (Hoot, Clover, Digby) has one
-  short line once its rematch is won. The arenas keep their ✓ on the map and the compass shows no rematch markers.
+  short line once its rematch is won. From the Lantern on (above) Shellby still offers it after his line about the Lantern, and the lines for a win are not said.
+  The arenas keep their ✓ on the map and the compass shows no rematch markers.
 
 - **Sledding with Frostbun** (S-158a, `js/sled/`; bible: docs/roadmap/bible/side-content.md#act-sledding): the first
   activity, open after the ending; before it nothing of the run is there. A post with a rack of trays stands by the way
@@ -350,7 +403,7 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
 ### 9.1 Hoot's Field Notes
 
 The journal (M05, S-037a – S-038b) is **Professor Hoot's Field Notes**: Hoot writes the headings and one cheerfully
-wrong margin note per tab (`hoot.margin.<tab>.<act>`). It is a list of what Pip is doing, has and has heard, never a
+wrong margin note per tab and act (`hoot.margin.<tab>.<act>`; in an act without one the last one stays). It is a list of what Pip is doing, has and has heard, never a
 checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and #hints.
 
 - **Opening it**: the rebindable `journal` action (default **L**; Settings → Controls → Keys), the pause menu's **Field
@@ -380,22 +433,23 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
 - **Items**: Tools (ten slots in the order they are earned; an empty slot is a leaf outline), Key items (the Starseeds
   while carried, Frostbun's Tea Tray), Consumables (potions with their count), Upgrades (the sword's level) and
   Keepsakes (shown once one is owned: the Sled Plaque). Picking an owned tool that the `tool` action uses equips it, and the HUD's tool slot changes at once.
-  - The first tool is the **Glowbud Lantern** (built in S-057; no player can get it until Under the Roots opens). The Tool
+  - The first tool is the **Glowbud Lantern** (S-057, from the big chest of Under the Roots). The Tool
     button holds it up or lowers it, and it lights 6 m round Pip. In a dark room and at night it comes up by itself, and
     goes down when the dark ends; pressing Tool in between wins until then. Up, it glows at the lower left of the
     first-person view or in Pip's left hand; down, it hangs on his belt. With it, Use on a dark wall-lantern or on a
     closed glowbud door reads **Kindle**: the lantern stays lit, the bud folds its petals out on the floor, for good.
     Without it they only say they are waiting for a light.
-  - The first creature of the dark is the **Dimling** (built in S-058; no player meets one until Under the Roots opens): a
+  - The first creature of the dark is the **Dimling** (S-058, in the dark rooms of Under the Roots): a
     shy lilac wisp 0.6 m tall with a round pale face and an unlit wick, floating 0.4-1.2 m up. Outside light it is a quarter
     opaque and the sword goes through it; the first light makes it start back a metre with a squeak, and in light two
     wooden-sword swings poof it. It chimes and brightens for 0.65 s before it bumps, lit or not. As it poofs its wick
     lights gold and floats up: it was only looking for a light. It is made of the dark and afraid of it; nothing the
     player reads calls it a ghost. Its Bestiary page appears once Wenna is awake, or once Pip has seen one.
-- **Lore**: The Myth (each of Elder Shellby's instalments once he has told it), Keepsakes (the four landmark keepsakes:
+- **Lore**: The Myth (each of Elder Shellby's instalments once he has told it), Wenna said (every line she has said at the
+  pedestal, S-065), Keepsakes (the four landmark keepsakes:
   a found one shows its lines word for word in the letter frame with its landmark; an unfound one only "Keepsake n ·
   ???"), Bottles (the twelve letters of the Bottle Chain: a found one names its writer, an unfound one only its number), Hoot's Sketchbook (S-076, once there is a sketch: each one large with Hoot's caption, then his page for every ten, with his
-  note on it in the margin) and Scenes (every scene seen, today the three handovers). **Watch again** replays a scene: the journal closes,
+  note on it in the margin) and Scenes (every scene seen: the three handovers, Wenna Wakes). **Watch again** replays a scene: the journal closes,
   the scene plays changing nothing in the save, and the journal reopens on its row. While the world behind the journal
   is not calm (a fight, enemies near) the button is disabled with "Not right now. Somewhere quieter?", and anywhere but in
   the land it happened in with "This one plays again where it happened: <the land>."
@@ -422,9 +476,10 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
   flutter, none with Motion comfort) with the nudge; the button then reads **Ask again**, and the second press adds the
   plain answer and drops the map marker on the step's target when it has one. It is free: nothing is counted or saved,
   and the reveal resets when the step changes, a dungeon has its next puzzle for him, or a save is loaded. The voice is Elder Shellby's ("Hmm, let me think,
-  dear...") until Wenna wakes (S-065). With no quest to help with he says "There's still plenty asleep on Starseed
+  dear...") until Wenna wakes, then hers ("My roots reach a long way, little sprout."), on a card in her gold frame and with her
+  tune until the notes close (S-065). With no quest to help with he says "There's still plenty asleep on Starseed
   Isle, dear.", or names another land Pip has been to when that one is the emptiest, and once all of it is complete "The
-  isle is all yours, dear. Go and enjoy it." A nudge names a place or
+  isle is all yours, dear. Go and enjoy it."; she says the same without his "dear". A nudge names a place or
   a person, never a button; only the answer may.
 - **The Errands chip** on the completion tracker stays as shipped: errands done out of two.
 
@@ -463,6 +518,12 @@ Act I deepened (milestone M02, S-008 – S-014) makes the first act read as a st
   - Peaks: a warm spring with steam grows in over 1.5 s by the Peaks arena (≥ 20 m from it; `home:heal-spring`), and at
     night (night amount > 0.5) the Summit Cairn crystal pulses 0.7–1.0 at 0.25 Hz and hums every 4 s within 40 m.
   `G.debug.heal()` reads them.
+- **The isles on the horizon** (S-064, `js/sky-home.js` `SKY_HOME`): six painted isles stand at their true compass bearings, the
+  same ones the chart and the story use: Pinewhistle (north-north-west), Archwater and Kettle Isle (east), Duskwick (south-south-east),
+  Saltglass Flats (south-south-west) and Threemills (west). At night the four near ones have lit windows: the old pine, the arch,
+  Duskwick's Tower and village, the three mills. They go out when Wenna wakes (I.6) and come back one isle at a time
+  as its beacon is kindled. Kettle Isle and Saltglass Flats are only pale shapes in the mist until Act Two ends; their windows wait for
+  their Stair Stones. The scene I.6 (§9, Wenna wakes) is the first to point at them.
 - **The sky-isle light** (S-011b, `js/sky-home.js`): a small moving light on the sky isle on night 0 and every third
   night, 21:00–04:00, counted by the `clock.day` flag (+1 at 05:00 of the running clock). Once a seed is home, a Talk
   with Hoot at night starts with his star line, once (`seen:hoot.star`). Nothing explains it in Act I.
@@ -477,7 +538,8 @@ Act I deepened (milestone M02, S-008 – S-014) makes the first act read as a st
   bounces off ("Too tough for this sword.", in the feed at most every 3 s); the Shiny Sword cuts one in 3 hits (the count
   resets after 4 s without a hit), and it withers over 0.8 s and stops blocking. That sets `gate:home:thorn-<region>`.
   The pouch inside (`Open · Gem pouch`) gives 15 gems once (`S.chests[id]`). In first person a dry rustle plays at the
-  nearest uncut ring within 8 m every 5 s, and Miso hints at them while Pip has the Shiny Sword and a ring is uncut.
+  nearest uncut ring within 8 m every 5 s, and Miso hints at them while Pip has the Shiny Sword and a ring is uncut
+  (after her line about the Lantern too).
   Rings are hidden past 45 m and pouches past 25 m.
 
 ## 10. HUD and menus
@@ -554,7 +616,7 @@ furnished room or two: a fire, windows that show day or night by the clock, a qu
 passing. The door leads back out to its own doorstep at once. No door opens yet in this build: each opens with its
 resident's story. A hidden test cottage stands behind the debug sandbox's house front.
 
-**Pip's Nook** (S-056a; built, not yet open to players). Once Wenna wakes, a little leaf-green door shows in the roots on the
+**Pip's Nook** (S-056a; open from I.6 on, S-066). Once Wenna wakes, a little leaf-green door shows in the roots on the
 Great Tree's north side: `Enter · Pip's Nook`. Inside is Pip's own room, all root ribs and warm earth, with his bed ("Not
 sleepy. Too much to do."), a desk, an empty cabinet, hooks and frames waiting for what he will bring home, two knot-hole
 windows on the Woods path (one painting by day, one by night) and glowroot lights. A door leads on to the Keepsake Hollow,
@@ -564,7 +626,7 @@ and nothing to notice.
 
 **The Keepsake Hollow** (S-056b) has a shelf for each of the eleven lands, carved into the roots: four round niches over a brass
 plaque. A keepsake Pip has found stands in its niche (home's are the four landmark secrets, the bottle opened); an empty
-niche shows a faint dotted ring. A plaque carries its land's name only once Pip has been there; until then it is blank brass and
+niche shows a faint dotted ring. Until he comes back from the bottom of Under the Roots (S-067) they are all empty, whatever he has found. A plaque carries its land's name only once Pip has been there; until then it is blank brass and
 offers nothing. `Look · Plaque` counts: "Starseed Isle · 2 of 4". With all four the plaque lights up as he walks in, and
 `Read · Plaque` shows the land's fifth line on letter paper; Starseed Isle's is "Something kept awake, something carried up,
 something written down, something planted. That is how a home is kept."
@@ -580,8 +642,7 @@ own niche, and `Read · Bottle 12` opens its letter again; an empty niche says n
 ## 11a. Dungeons
 
 A dungeon is a small world of its own under an isle: rooms joined by doors, no sky, its own music, and in every room one thing to
-work out or see off. The first, **Under the Roots**, is built and waits for Wenna to wake (milestone M09); until then no player
-can get in. Ten more lie on the story's way and four off it, all still to come.
+work out or see off. The first, **Under the Roots**, is chapter 7 (S-067), open from the evening Wenna wakes on (I.6), as Pip's Nook over it is. Ten more lie on the story's way and four off it, all still to come.
 
 **What is in one**
 
@@ -658,7 +719,8 @@ heartwood, a knot of roots in the shape of a heart, its amber veins glowing slow
 
 *The look.* Its walls are packed brown earth threaded with roots (S-062; the Nook's are the same), and the Bud Chamber's and the Heartwood's have veins of
 soft gold light. Roots hang from the ceilings of four rooms and sway a little, in the Drip Hall the sleeping bats among them; somewhere in every room a
-drop falls now and then and leaves a small gold ring. A bud door is a round root door with a closed flower on it, in two halves that
+drop falls now and then and leaves a small gold ring. One thick root comes down behind the Lantern's chest and lies over its lid; another leaves the
+heartwood's foot, runs along the floor and goes out through the wall under a carved spiral (S-067: Wenna's light runs along both). A bud door is a round root door with a closed flower on it, in two halves that
 swing aside.
 
 **The fairy rings and their Hollows** (S-073; built, for whoever has the Lantern). Two of the three fairy rings in the Whispering Woods have a round-topped
@@ -703,7 +765,7 @@ The third ring is just a ring.
 | Music, effects, ambience; mute (Sound) | 0–100 % each |
 | Motion comfort (Comfort) | one switch for a calm camera: no head bob, no roll, no FOV pulses or speed lines, no dizzy wobble; shake × 0.25, dips smaller. The full-screen hurt and white flashes stay at or under 20 % opacity (the low-health tint is steady and stays), and nothing in the scene flickers faster than 3 times a second: Pip's invulnerability shimmer (hands in first person, rim in third), the enemies' and guardians' wind-up glow and a guardian's dying flicker hold a steady glow instead. On by default when the system asks for reduced motion; while the system asks, the HUD's part (no bobbing, the capped flashes) stays calm even with the switch off |
 | Head bob, camera shake, speed effects, camera roll (Comfort) | each 0–100 % (roll on / off) |
-| Look at whoever is talking; text speed (Comfort) | the view eases to the speaker in first person; slow / normal / fast typewriter |
+| Look at whoever is talking; text speed (Comfort) | the view eases to the speaker in first person, and to Wenna's face at the pedestal in both cameras; slow / normal / fast typewriter |
 
 Settings are stored per device, separate from the save, and survive a new game.
 

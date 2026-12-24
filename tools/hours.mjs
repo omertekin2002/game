@@ -118,6 +118,8 @@ export const BUILT_IN = {
   'home/chests': ['M00', 'I'], 'home/keepsakes': ['M00', 'I'], 'home/regions': ['M00', 'I'], 'cloudbell/regions': ['M00', 'exploration'],
   'handover-woods': ['M01', 'I'], 'handover-peaks': ['M01', 'I'], 'handover-shores': ['M01', 'I'], 'home/reasons': ['M01', 'I'], 'home/thorns': ['M02', 'I'], 'home/instalments': ['M02', 'I'],
   'act-sledding': ['M07', 'activities'], under_roots: ['M08', 'Interlude'],
+  'mq-act1:dusk': ['M09', 'I'], 'i6-wenna-wakes': ['M09', 'I'], 'mq-ch7': ['M09', 'Interlude'],
+  'ch7-nook': ['M09', 'Interlude'], 'ch7-lantern': ['M09', 'Interlude'], 'ch7-wenna-bottom': ['M09', 'Interlude'], 'ch7-keepsakes': ['M09', 'Interlude'], 'ch7-jetty': ['M09', 'Interlude'],
   hollow_home_1: ['M10', 'optional'], hollow_home_2: ['M10', 'optional'], 'home/hollows': ['M10', 'exploration'], 'home/vistas': ['M10', 'activities'],
 };
 
@@ -127,13 +129,6 @@ export const BUILT_IN = {
  *  path picks up and the Lamp Log that each Deep Hollow takes in; a region is its card and its landmark. An id with a `+` adds to a list that is
  *  there already. The steps that add no play are in NO_ROW */
 export const PLANNED_HOURS = {
-  M09: [
-    ['S-066', 'I', steps('mq-act1', 'dusk~110'), scene('i6-wenna-wakes', 75)],
-    ['S-066', 'Interlude', steps('mq-ch7', 'nook~20'), scene('ch7-nook', 12)],
-    ['S-067', 'Interlude', scene('ch7-lantern', 12), scene('ch7-wenna-bottom', 45), scene('ch7-keepsakes', 6)],
-    ['S-068a', 'Interlude', steps('mq-ch7', 'nell*~60')],
-    ['S-068b', 'Interlude', steps('mq-ch7', 'jetty~130'), scene('ch7-jetty', 40)],
-  ],
   M10: [['S-077', 'side', story('ss-07', 20)]],
   M11: [
     ['S-083', 'exploration', finds('duskwick', { regions: 4 })],
@@ -306,7 +301,7 @@ export const PLANNED_HOURS = {
 /** the steps from M09 on that have no row above: they add no play of their own (engine, looks, people, tests, close-outs, shops), or they are built. A step
  *  that leaves PLANNED_HOURS comes here; tests/hours.test.js wants every step of INDEX.md in one of the two, so a new or split step is modelled */
 export const NO_ROW = `
-  S-064 S-065 S-069 S-070 S-071 S-072 S-073 S-074 S-075a S-075b S-076 S-078 S-078b S-079 S-080 S-081 S-082a S-082b S-084a S-084b S-085 S-087 S-088 S-089
+  S-064 S-065 S-066 S-067 S-068a S-068b S-069 S-070 S-071 S-072 S-073 S-074 S-075a S-075b S-076 S-078 S-078b S-079 S-080 S-081 S-082a S-082b S-084a S-084b S-085 S-087 S-088 S-089
   S-090b S-092 S-094 S-095a S-095b S-097a S-097b S-098 S-099a S-100 S-102a S-108 S-109 S-116 S-118a S-118b S-119 S-120a S-121 S-122a S-127d S-130 S-133b
   S-137 S-139a S-139b S-140 S-142 S-143a S-150 S-151 S-157a S-157b S-159 S-160 S-161b S-161c S-162a S-166 S-170 S-173 S-174 S-176 S-177 S-178 S-179
   S-181a S-182 S-187 S-188 S-189 S-196 S-197 S-198 S-199 S-201a S-201b S-202 S-204 S-205b S-213 S-218b S-221 S-223a S-223b S-224 S-225 S-226 S-227a
@@ -320,7 +315,7 @@ const listed = (table) => Object.entries(table).flatMap(([milestone, L]) => L.fl
 /** the way to the steps of built quests and what is to be worked out there, in the notation of steps(): the data does not say it. A quest's list moves
  *  here from PLANNED_HOURS; a step that is in none counts as 120 m and nothing to work out. Act I's `seeds` is six walks, to each of the three
  *  corners and back with its Starseed */
-const WAYS = { 'mq-act1': 'talk*~10 seeds~125^6 bloom~10', 'errand-clover': 'return*~60', 'errand-ribbit': 'return*~60' };
+const WAYS = { 'mq-act1': 'talk*~10 seeds~125^6 bloom~10 dusk~110', 'mq-ch7': 'nook~20 nell*~60 jetty~130', 'errand-clover': 'return*~60', 'errand-ribbit': 'return*~60' };
 const WAY = new Map(Object.entries(WAYS).flatMap(([q, list]) => steps(q, list)).map((r) => [r.id, r]));
 /** what is built and no table of the game can say, as in PLANNED_HOURS: a land's gates, the memories' minutes */
 const BY_HAND = {};

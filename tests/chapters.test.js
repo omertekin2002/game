@@ -2,8 +2,8 @@
 // chapter in play order; each has a well-formed spec (tests/fixtures/chapters/<id>.json) and a start save fixture that
 // loads; GROUPS.json puts each in exactly one CI group; and for consecutive chapters, the first one's committed end save
 // (tests/fixtures/chapters/<id>-end.json, copied from a passing run's test-results/chapters/) deep-equals the next one's
-// start save on flags, items, quests, seeds, collect and realm, so the chapters chain into one game. With one chapter
-// only the files are checked. Also the runner's `expect` comparison (tests/lib/chapters.mjs), which reads a planted wrong
+// start save on flags, items, quests, seeds, collect and realm, so the chapters chain into one game (the sandbox, first in
+// the list, is no part of the story and chains to nothing). Also the runner's `expect` comparison (tests/lib/chapters.mjs), which reads a planted wrong
 // expect back as one readable line per mismatch. Run with `bun test`.
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
@@ -29,7 +29,7 @@ describe('ORDER.json and GROUPS.json', () => {
     const listed = Object.values(groups).flat();
     expect(listed.slice().sort()).toEqual(order.slice().sort());
     expect(new Set(listed).size).toBe(listed.length);
-    expect(groupChapters('act1', groups, order)).toEqual(['sandbox']);
+    expect(groupChapters('act1', groups, order)).toEqual(['sandbox', 'ch7']);
     for (const g of GROUPS.slice(1)) expect(groupChapters(g, groups, order)).toEqual([]);
   });
   test('a group runs its chapters in ORDER sequence; an unknown group or an id ORDER lacks throws', () => {
@@ -51,7 +51,8 @@ describe('every chapter in ORDER', () => {
 });
 
 describe('the chain', () => {
-  const pairs = order.slice(1).map((b, i) => [order[i], b]);
+  // (the sandbox is no chapter of the story: nothing follows from it)
+  const story = order.slice(1), pairs = story.slice(1).map((b, i) => [story[i], b]);
   for (const [a, b] of pairs) {
     test(`${a} → ${b}: ${a}'s end save equals ${b}'s start on ${CHAIN_FIELDS.join(', ')}`, () => {
       expect(existsSync(endFixture(a))).toBe(true);
@@ -59,6 +60,10 @@ describe('the chain', () => {
       expect(chainDiff(end, start)).toEqual([]);
     });
   }
+  test('chapter 7 starts from what I.6 leaves: act1-bloomed, the scene\'s flags and hour, the quest at its first step', () => {
+    const start = loadStart(loadSpec('ch7')), bloomed = JSON.parse(readFileSync(new URL('./fixtures/saves/act1-bloomed.json', import.meta.url), 'utf8'));
+    expect(start).toEqual({ ...bloomed, tod: 19.5 / 24, pz: 10.5, quests: { 'mq-ch7': 0 }, flags: { ...bloomed.flags, bloomDusk: true, nellHome: true, wennaAwake: true, 'scene:i6-wenna-wakes': true } });
+  });
   test('chainDiff names each field that differs', () => {
     const s = { flags: { a: true }, items: {}, quests: {}, seeds: { woods: 1 }, realm: { id: 'home', spawn: null } };
     expect(chainDiff(s, structuredClone(s))).toEqual([]);

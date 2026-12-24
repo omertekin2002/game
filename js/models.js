@@ -4,6 +4,7 @@ import { GB, toonMat, sharedOutline, outlineGeometry } from './toon.js';
 import { starShape, heartShape, CHEST, chestParts, paintedPart } from './props.js';
 import { TAU, clamp } from './util.js';
 import { ENEMY } from './data.js';
+import { NPC_LOOKS } from './content/looks.js';
 
 const INK = 0x2a1a12;
 
@@ -19,6 +20,9 @@ function face(b, o) {
   }
   if (smile) b.torus(mouthR, mouthR * 0.28, INK, { y: mouthY, z: z + 0.005, arc: Math.PI, rz: Math.PI, ts: 10, rs: 4, outline: false, s });
 }
+
+/** a shallow round facing +z (an eye, a cheek, a face disc: S-089): r wide, `deep` m thick, its flat back at (x, y, z) */
+const dome = (b, r, color, o = {}) => b.sphere(r, color, { ...o, rx: Math.PI / 2, sx: o.sx ?? 1, sz: o.sy ?? 1, sy: (o.deep ?? r * 0.5) / r, ws: o.ws ?? 8, hs: o.hs ?? 2, t1: Math.PI / 2, outline: false });
 
 export function buildRig(spec) {
   const parts = spec.map((p) => ({ name: p.name, parent: p.parent || null, pivot: p.pivot || [0, 0, 0], built: p.b.build(), noShadow: p.noShadow, transparent: p.transparent }));
@@ -336,8 +340,159 @@ export function villagerRig(def, scene) {
   return { root, nodes, mats: [cloth, face], painted: true };
 }
 
+// ---------------------------------------------------------------- the rig families (S-068a on; cast.md "Rig families")
+/** the bird rig family: a pear of a body on two webbed feet, a round head, wings for arms. `look`: a js/content/looks.js record. It is built
+ *  about 1.3 m tall and scaled to look.h. Nodes: body > head > pouch (a pelican's, which bobs as she talks), armL, armR, extra (the rod on her
+ *  back) > tip (its top, which twitches as the reel clicks: js/npcs.js) */
+export function birdDef(look) {
+  const hex = (c) => new THREE.Color(c).getHex(), P = Object.fromEntries(Object.entries(look.pal).map(([k, c]) => [k, hex(c)])), wears = (x) => look.acc.includes(x);
+  const c1 = new THREE.Color(), c2 = new THREE.Color(), mix = (a, b, k) => c1.set(a).lerp(c2.set(b), clamp(k, 0, 1)).getHex();
+  const body = new GB(), head = new GB(), pouch = new GB(), armL = new GB(), armR = new GB(), extra = new GB(), tip = new GB();
+  const SHADE = mix(P.body, 0xa99ac0, 0.42), DOWN = mix(P.body, 0xffffff, 0.35), LINE = 0x7a4630;
+  const Y0 = 0.075, H = 0.58 * (look.tall ?? 1), YT = Y0 + H, HR = 0.225, HY = YT + (look.neck ?? 0) + HR * 0.78;   // the body's foot and shoulders, the head
+  // ---- the body: a pear, widest low down; at(t) its radius from the foot (0) to the shoulders (1)
+  const PEAR = [[0, 0.1], [0.05, 0.21], [0.17, 0.285], [0.34, 0.302], [0.55, 0.272], [0.75, 0.22], [0.92, 0.168], [1, 0.135]];
+  const at = (t) => { let i = 1; while (i < PEAR.length - 1 && t > PEAR[i][0]) i++; const [a, b] = [PEAR[i - 1], PEAR[i]], k = clamp((t - a[0]) / (b[0] - a[0]), 0, 1); return a[1] + (b[1] - a[1]) * k; };
+  const wool = wears('jumper'), HEM = 0.2, rows = wool ? PEAR.slice(0, 4) : PEAR;
+  body.lathe(rows.map(([t, r]) => [r, Y0 + t * H]), 0, { seg: wool ? 12 : 14, colorFn: (x, y, z, nx, ny) => mix(SHADE, DOWN, (y - Y0) / (H * 0.5) + ny * 0.3) });
+  body.cone(0.1, 0.22, 0, { y: Y0 + H * 0.22, z: -0.32, rx: -1.15, sz: 0.5, seg: 6, colorFn: (x, y, z) => mix(DOWN, SHADE, (-z - 0.3) / 0.12) });   // the tail
+  /** a flat geometry laid on the body at bearing a (0 the front) and height t, `off` m proud of it */
+  const lay = (g, a, t, off, color, o = {}) => {
+    const q = g.index ? g.toNonIndexed() : g, p = q.attributes.position, y0 = Y0 + t * H, r0 = at(t);
+    for (let i = 0; i < p.count; i++) { const y = y0 + p.getY(i), w = a + p.getX(i) / r0, r = at((y - Y0) / H) + off + p.getZ(i); p.setXYZ(i, Math.sin(w) * r, y, Math.cos(w) * r); }
+    q.computeVertexNormals();
+    return body.add(q, color, o);
+  };
+  if (wool) {
+    // thick ribs, light and dark by turns, over a rolled hem
+    const N = 16, dark = mix(P.jumper, 0x1f4a66, 0.42), light = mix(P.jumper, 0xd8ffe8, 0.08);
+    const row = [[HEM - 0.005, -0.006], [HEM + 0.01, 0.034], [HEM + 0.075, 0.034], [HEM + 0.115, 0.014], [0.55, 0.02], [0.8, 0.022], [1, 0.02]];
+    const g = new THREE.LatheGeometry(row.map(([t, d]) => new THREE.Vector2(at(t) + d, Y0 + t * H)), N), p = g.attributes.position;
+    const rib = (x, z) => Math.cos(Math.atan2(x, z) * N / 2);
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), k = 1 + 0.022 * rib(x, z); p.setX(i, x * k); p.setZ(i, z * k); }
+    g.computeVertexNormals();
+    body.add(g, 0, { colorFn: (x, y, z) => { const hem = (y - Y0) / H < HEM + 0.08; return mix(mix(dark, light, 0.5 + 0.5 * rib(x, z)), hem ? 0x1f4a66 : light, hem ? 0.2 : (y - Y0) / H * 0.25 - 0.05); } });
+  }
+  if (wears('patch')) {
+    // a dandelion sewn on over her heart
+    const A = 0.46, T = 0.63, OFF = wool ? 0.034 : 0.012, star = (n, r, k) => { const g = new THREE.CircleGeometry(r, n), p = g.attributes.position; for (let i = 1; i < p.count; i += 2) { p.setX(i, p.getX(i) * k); p.setY(i, p.getY(i) * k); } return g; };
+    lay(new THREE.PlaneGeometry(0.014, 0.1).translate(0, -0.075, 0), A, T, OFF - 0.004, 0x6f9a3a, { outline: false });
+    for (const sd of [-1, 1]) lay(new THREE.CircleGeometry(0.03, 6).scale(1.25, 0.55, 1).rotateZ(sd * 0.55).translate(sd * 0.036, -0.094, 0), A, T, OFF - 0.002, 0x86b04a, { outline: false });
+    lay(star(18, 0.062, 0.8), A, T, OFF, P.patch, { outline: false, glow: 0.12 });
+    lay(star(10, 0.034, 0.75), A, T, OFF + 0.004, mix(P.patch, 0xf08a20, 0.5), { outline: false, glow: 0.12 });
+  }
+  if (wears('scarf')) {
+    // two thick loops and one end hanging down in front, with its fringe
+    const lo = mix(P.scarf, 0x5a1a30, 0.4), hi = mix(P.scarf, 0xffb090, 0.32), N = 12, R = wool ? 0.135 : 0.1;
+    const g = new THREE.LatheGeometry([[0.03, -0.065], [0.088, -0.028], [0.068, 0.022], [0.09, 0.062], [0.05, 0.105], [0, 0.11]].map(([r, y]) => new THREE.Vector2(R + r, YT + y)), N);
+    body.add(g, 0, { colorFn: (x, y, z) => mix(lo, hi, 0.45 + 0.42 * Math.cos(Math.atan2(x, z) * N / 2 + (y > YT + 0.03 ? Math.PI : 0)) + (y - YT) * 1.6) });
+    const S = [-0.36, 0.98, wool ? 0.044 : 0.022], end = new THREE.BoxGeometry(0.094, 0.24, 0.04, 1, 4, 1).translate(0, -0.14, 0);
+    lay(end, ...S, 0, { colorFn: (x, y) => mix(lo, hi, Math.round((YT - y) / 0.06) % 2 ? 0.85 : 0.3) });
+    for (const k of [-1, 0, 1]) lay(new THREE.BoxGeometry(0.024, 0.05, 0.028).translate(k * 0.034, -0.282, 0), ...S, lo);
+  }
+  // ---- the feet: three webbed toes each, on short legs
+  for (const sd of [-1, 1]) {
+    const rim = [[0.03, -0.045], [0.07, 0.02], [0.098, 0.105], [0.052, 0.108], [0, 0.148], [-0.052, 0.108], [-0.098, 0.105], [-0.07, 0.02], [-0.03, -0.045]], n = rim.length, pos = [0, 0.062, -0.008], idx = [];
+    for (const [x, z] of rim) pos.push(x, 0, z, x * 0.94, 0.02, z * 0.95);
+    for (let i = 0; i < n; i++) { const a = 1 + i * 2, b = 1 + ((i + 1) % n) * 2; idx.push(0, b + 1, a + 1, a, a + 1, b + 1, a, b + 1, b); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    body.add(g, 0, { x: sd * 0.112, z: 0.03, ry: sd * 0.2, colorFn: (x, y) => mix(mix(P.feet, 0xa04a18, 0.35), P.feet, y / 0.02) });
+    body.cyl(0.027, 0.03, 0.09, P.feet, { x: sd * 0.112, y: 0.08, z: 0.015, seg: 5, open: true });
+  }
+  // ---- the wings: soft plates, their tips dipped in the wing colour
+  for (const [b, sd] of [[armL, 1], [armR, -1]]) {
+    const g = new THREE.SphereGeometry(0.17, 8, 6), p = g.attributes.position, tipC = P.wingtip ?? SHADE;
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 0.17, z = p.getZ(i) / 0.17, low = clamp(0.35 - y, 0, 1.3); p.setY(i, 0.17 * (y * 1.12 - low * 0.1 * (0.5 + 0.5 * Math.cos(z * 7)))); }
+    g.computeVertexNormals();
+    b.add(g, 0, { x: sd * (at(0.62) + 0.035), y: YT - 0.225, z: -0.02, sx: 0.36, sz: 0.78, sy: Math.min(1, H / 0.6 + 0.12), rz: sd * 0.3, rx: 0.12, colorFn: (x, y, z) => (y < YT - 0.27 + 0.03 * Math.cos(z * 38) ? mix(tipC, 0x5d6478, (YT - 0.32 - y) * 3) : DOWN) });
+  }
+  // ---- the head
+  if ((look.neck ?? 0) > 0.1) body.cyl(0.105, 0.125, look.neck + 0.1, 0, { y: YT + look.neck / 2, seg: 10, open: true, colorFn: (x, y) => mix(SHADE, DOWN, (y - YT) / look.neck) });
+  head.sphere(HR, 0, { y: HY, sy: 1.02, ws: 14, hs: 8, colorFn: (x, y, z, nx, ny) => mix(SHADE, DOWN, 0.75 + ny * 0.6) });
+  const on = (a, y, off = 0) => { const h = Math.sqrt(Math.max(0, HR * HR - y * y)) + off; return { x: Math.sin(a) * h, y: HY + y, z: Math.cos(a) * h }; };   // a place on the head
+  const long = look.beak === 'pouch', EA = long ? 0.56 : 0.42, EY = long ? 0.048 : 0.035, er = long ? 0.045 : 0.038;
+  for (const sd of [-1, 1]) {
+    // a big dark eye with two glints; the pelican's has a calm lid resting on it, and one lash
+    const e = new GB(), low = long ? 0.012 : 0;
+    dome(e, er, INK, { sy: 1.25, deep: 0.026, ws: 9 });
+    e.add(new THREE.CircleGeometry(er * 0.3, 6), 0xffffff, { x: er * 0.28, y: er * 0.38 - low, z: 0.0255, glow: 1, outline: false });
+    e.add(new THREE.CircleGeometry(er * 0.15, 5), 0xffffff, { x: -er * 0.32, y: -er * 0.42, z: 0.025, glow: 1, outline: false });
+    if (long) {
+      e.sphere(er * 1.14, mix(P.body, 0xc9a6b6, 0.5), { sy: 1.24, sz: 0.8, rz: -sd * 0.26, ws: 8, hs: 2, t1: Math.PI * 0.34, outline: false });
+      e.tube([[-0.95, 0.66], [-0.45, 0.72], [0.15, 0.62], [0.72, 0.36], [1.2, 0.02], [1.5, 0.12]].map(([u, v]) => [sd * u * er, v * er, 0.031 - 0.022 * Math.max(0, Math.abs(u) - 0.45)]), 0.0046, INK, { tseg: 6, rs: 3, outline: false });
+    }
+    const p = on(sd * EA, EY, -0.012);
+    head.merge(e, { ...p, ry: sd * EA * 0.82, rx: -0.12 });
+    const q = on(sd * (EA + 0.26), EY - 0.085, 0.002);
+    head.add(new THREE.CircleGeometry(0.036, 8), 0xff9f9f, { ...q, ry: sd * (EA + 0.26), rx: 0.2, sy: 0.7, outline: false });
+  }
+  // ---- the beak
+  const root = HR * 0.86, bill = (pts, y, o) => head.lathe(pts, 0, { y, z: root, rx: Math.PI / 2 + (o.tilt ?? 0), sz: o.flat, seg: o.seg ?? 9, colorFn: o.colorFn });
+  if (long) {
+    const L = 0.45, y = HY - 0.036, T = 0.08, deep = mix(P.bill, 0xd8663a, 0.4), z0 = root;
+    bill([[0.072, -0.07], [0.09, 0.03], [0.077, 0.17], [0.07, 0.35], [0.05, L - 0.02], [0, L]], y, { flat: 0.5, tilt: T, seg: 10, colorFn: (x, yy, z) => mix(mix(deep, P.bill, 0.7 + (yy - y) * 9), deep, (z - z0 - 0.36) * 4) });
+    head.sphere(0.03, deep, { y: y - Math.sin(T) * L - 0.01, z: z0 + L - 0.016, sx: 0.85, sy: 1.1, sz: 0.9, ws: 5, hs: 3, outline: false });   // the little hook at its end
+    // the smile: the line where the bill meets the pouch, turning up at the cheek
+    for (const sd of [-1, 1]) head.tube([[0.128, 0.034, -0.05], [0.106, 0.002, -0.008], [0.086, -0.012, 0.12], [0.078, -0.026, 0.3], [0.05, -0.036, 0.42]].map(([x, dy, z]) => [sd * x, y - 0.006 + dy, z0 + z]), 0.006, LINE, { tseg: 5, rs: 3, outline: false });
+    // the pouch: a soft bag under the bill
+    const g = new THREE.SphereGeometry(1, 10, 5, 0, TAU, Math.PI * 0.47, Math.PI * 0.53), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const z = p.getZ(i), v = p.getY(i); p.setXYZ(i, p.getX(i) * (0.084 - 0.012 * z), v * (0.145 - 0.066 * z) - 0.004, z0 + 0.175 + z * 0.235 - v * 0.02); }
+    g.computeVertexNormals();
+    pouch.add(g, 0, { y: y - 0.012, colorFn: (x, yy) => mix(mix(P.pouch ?? P.bill, 0xe08a5a, 0.35), P.pouch ?? P.bill, (yy - (y - 0.13)) / 0.09) });
+  } else if (look.beak === 'flat') {
+    const y = HY - 0.045, lo = mix(P.bill, 0xd87a20, 0.35);
+    bill([[0, 0], [0.062, 0], [0.06, 0.05], [0.078, 0.11], [0.06, 0.15], [0, 0.165]], y, { flat: 0.34, tilt: 0.05, colorFn: (x, yy) => mix(lo, P.bill, (yy - y) * 30 + 0.6) });
+    bill([[0, 0], [0.055, 0], [0.064, 0.1], [0, 0.135]], y - 0.026, { flat: 0.22, tilt: 0.16, seg: 7, colorFn: () => lo });
+  } else if (look.beak === 'parrot') {
+    head.sphere(0.07, P.bill, { y: HY - 0.03, z: root + 0.02, sx: 0.8, sy: 1.05, ws: 9, hs: 6 });
+    head.cone(0.045, 0.11, mix(P.bill, 0x402010, 0.25), { y: HY - 0.095, z: root + 0.055, rx: Math.PI - 0.35, seg: 7 });
+  } else {   // 'cone', or 'chisel': longer, its end cut straight
+    const c = look.beak === 'chisel', L = c ? 0.22 : 0.13;
+    bill(c ? [[0, 0], [0.045, 0], [0.03, 0.12], [0.017, L], [0, L]] : [[0, 0], [0.052, 0], [0.032, 0.07], [0, L]], HY - 0.035, { flat: 0.85, tilt: 0.06, seg: 7, colorFn: (x, yy) => mix(mix(P.bill, 0x503010, 0.3), P.bill, (yy - HY + 0.07) * 14) });
+  }
+  if (wears('rainhat')) {
+    // oilcloth: a round crown and a brim that turns up over her eyes and slopes far down behind
+    const dark = mix(P.hat, 0x8a4a18, 0.42), light = mix(P.hat, 0xfff0a0, 0.3), y = HY + 0.112, N = 16;
+    head.lathe([[0.206, -0.02], [0.204, 0.045], [0.184, 0.115], [0.115, 0.17], [0, 0.188]], 0, { y, z: -0.012, rx: -0.1, seg: 12, colorFn: (x, yy) => (yy < y + 0.04 ? dark : mix(P.hat, light, (yy - y - 0.06) * 6)) });
+    const edge = (a) => { const b = 0.5 - 0.5 * Math.cos(a); return [0.315 + 0.175 * b * b, 0.03 - 0.03 * Math.sin(a) ** 2 - 0.19 * b ** 1.6]; };   // [how far out, how high] at bearing a
+    for (const [under, nv] of [[false, 2], [true, 1]]) {
+      const pos = [], idx = [];
+      for (let j = 0; j <= nv; j++) for (let i = 0; i <= N; i++) { const a = (i / N) * TAU, v = j / nv, [r, h] = edge(a), q = 0.185 + (r - 0.185) * v; pos.push(Math.sin(a) * q, h * v ** 1.2 - (under ? 0.022 * (1 - v) : 0), Math.cos(a) * q); }
+      for (let j = 0; j < nv; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; idx.push(...(under ? [a, a + 1, b, a + 1, b + 1, b] : [a, b, a + 1, a + 1, b, b + 1])); }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+      head.add(g, 0, { y: y + 0.004, z: -0.012, rx: -0.06, colorFn: (x, yy, z) => (under ? mix(dark, P.hat, 0.25) : mix(P.hat, light, Math.hypot(x, z) * 3 - 0.55)) });
+    }
+  }
+  if (wears('rod')) {
+    // slung across her back, the reel at her hip, over the left shoulder; `tip` is its last third
+    const a = new THREE.Vector3(-0.21, 0.27, -0.29), b = new THREE.Vector3(0.6, 1.16, -0.2), d = b.clone().sub(a), L = d.length(), rz = -Math.atan2(d.x, d.y), rx = Math.asin(d.z / L), p = new THREE.Vector3(), K = 0.62;
+    const along = (g, k, len, r0, r1, c, o) => { p.copy(a).addScaledVector(d, k); g.cyl(r1, r0, len * L, c, { x: p.x, y: p.y, z: p.z, rx, rz, seg: 5, ...o }); };
+    along(extra, K / 2, K, 0.021, 0.016, P.rod); along(tip, (1 + K) / 2, 1 - K, 0.016, 0.0095, mix(P.rod, 0xe8b070, 0.35));
+    along(extra, 0.1, 0.17, 0.028, 0.028, mix(P.rod, 0x3a2010, 0.5), { seg: 6 });
+    for (const k of [0.36, K]) along(extra, k, 0.03, 0.026, 0.026, 0xf0e4c8, { seg: 6, open: true, outline: false });
+    p.copy(a).addScaledVector(d, 0.24);
+    extra.cyl(0.05, 0.05, 0.034, 0x9aa4ae, { x: p.x + 0.035, y: p.y - 0.035, z: p.z - 0.01, rx: Math.PI / 2, seg: 9 });
+    extra.sphere(0.017, 0x5a4030, { x: p.x + 0.068, y: p.y - 0.035, z: p.z - 0.04, ws: 5, hs: 3 });
+    tip.torus(0.021, 0.005, 0xc8ccd0, { x: b.x + 0.012, y: b.y - 0.02, z: b.z, ts: 6, rs: 3, outline: false });
+  }
+  // to its height, feet on the ground
+  const all = [['body', null, [0, 0, 0], body], ['head', 'body', [0, YT + (look.neck ?? 0) * 0.6, 0], head], ['pouch', 'head', [0, HY - 0.04, root + 0.05], pouch], ['armL', 'body', [at(0.8) + 0.02, YT - 0.09, 0], armL], ['armR', 'body', [-at(0.8) - 0.02, YT - 0.09, 0], armR],
+    ['extra', 'body', [0, YT * 0.6, -0.28], extra], ['tip', 'extra', [-0.21 + 0.81 * 0.62, 0.27 + 0.89 * 0.62, -0.29 + 0.09 * 0.62], tip]].filter((q) => !q[3].empty);
+  let top = 0;
+  for (const q of all) for (const g of q[3].parts) { g.computeBoundingBox(); top = Math.max(top, g.boundingBox.max.y); }
+  const s = look.h / top;
+  for (const q of all) for (const g of q[3].parts) g.scale(s, s, s);
+  return buildRig(all.map(([name, parent, pivot, b]) => ({ name, parent, pivot: pivot.map((v) => v * s), b })));
+}
+/** rig family → (look) → a rig def; npcDef builds every id in NPC_LOOKS with one of these */
+const LOOK_RIGS = { bird: birdDef };
+
 export function npcDef(id) {
   return cached('npc_' + id, () => {
+    const look = Object.hasOwn(NPC_LOOKS, id) ? NPC_LOOKS[id] : null;
+    if (look && LOOK_RIGS[look.rig]) return LOOK_RIGS[look.rig](look);
     const body = new GB(), head = new GB(), armL = new GB(), armR = new GB(), extra = new GB();
     let headPivot = [0, 0.55, 0];
     switch (id) {

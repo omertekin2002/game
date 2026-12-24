@@ -34,7 +34,7 @@ export function placementPrint(w) {
 
 // the home post-passes (world.js generate(), after publishAnchors()), in the order their steps came. S-016's fixture
 // (tests/fixtures/postpass-prints.json, tools/postpass-print.mjs) hashes each one's list
-export const POST_PASSES = ['shells', 'lanterns', 'secrets', 'reasons', 'thorns', 'courses', 'vistas', 'hollowDoors'];
+export const POST_PASSES = ['shells', 'lanterns', 'secrets', 'reasons', 'thorns', 'courses', 'spots', 'vistas', 'hollowDoors'];
 
 /** { shells, lanterns, … }: FNV-1a of JSON.stringify of each post-pass list the world has */
 export function postpassPrint(w) {
@@ -42,6 +42,7 @@ export function postpassPrint(w) {
   for (const k of POST_PASSES) if (Array.isArray(w[k])) out[k] = fnvStr(JSON.stringify(w[k]));
   if (w.rootDoor) out.rootDoor = fnvStr(JSON.stringify(w.rootDoor));   // S-056a: one record, not a list
   if (w.hootsBoard) out.hootsBoard = fnvStr(JSON.stringify(w.hootsBoard));   // S-076: the vistas pass's other record
+  if (w.jetty) out.jetty = fnvStr(JSON.stringify(w.jetty));   // S-068b: one record too
   return out;
 }
 

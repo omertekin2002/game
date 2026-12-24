@@ -135,6 +135,7 @@ const ACT1_DONE = {
   introDone: { introDone: true },
   'seeds>=3': { seeds: Object.fromEntries(SEED_ORDER.map((k) => [k, 2])) },
   ending: { ending: true },
+  'flag:wennaAwake': {},   // the scene I.6 sets it (S-066)
 };
 /** what else a step needs besides the step before it: placing the Starseeds needs all three carried (each guardian's) */
 const ACT1_NEEDS = { 'seeds>=3': SEED_ORDER.map((k) => 'carried:' + k) };
@@ -150,7 +151,7 @@ export function graphFromContent(W) {
     const v6 = ACT1_DONE[st.done];
     if (!v6) throw new Error(`graphFromContent: no model for mq-act1 step ${st.id} (done ${st.done})`);
     const needs = [...(prev ? [prev] : []), ...(ACT1_NEEDS[st.done] || [])];
-    items.push({ id: `${q.id}:${st.id}`, at: 'home', needs: needs.length ? needs : null, effects: [], v6, main: true, land: 'home' });
+    items.push({ id: `${q.id}:${st.id}`, at: 'home', needs: needs.length ? needs : null, effects: st.done.startsWith('flag:') ? ['set:' + st.done.slice(5)] : [], v6, main: true, land: 'home' });
     prev = st.done;
     // after the talk: the three guardians (each hands over its Starseed, carried) and Miso's Shiny Sword (150 gems,
     // earned in play: the graph does not count gems)

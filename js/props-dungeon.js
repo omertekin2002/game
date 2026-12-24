@@ -11,6 +11,10 @@
 //   sealed_hatch  a root lid 2 m square, its origin the hinge at its back edge: js/dungeon-mod.js tips it up when it opens
 //   stair_up      the other end: steps up into a shaft lit from above, +z the side they start from
 //   oil_pipe      a metre of flat brass pipe along the floor (its +z), from a lantern to what it opens
+//  S-067, two roots of Under the Roots a light of Wenna's runs along (ROOTS, js/dungeon-roots.js), part of the dressing (`dress.roots` in the data), so
+//   they have no GLB slot: their line is the light's. Both in the frame of the thing they belong to, +x east and +z south whatever way that faces
+//   spark_root    comes down out of the dark behind the Lantern's chest and lies over its lid
+//   spiral_root   leaves the heartwood's foot along the floor and goes out through a hole in the chamber's east wall, a spiral carved over it
 //   wick_wheel, wick_rim   Under the Roots' flip prop: a post with two oil pipes, and the brass hand wheel on it (its origin its hub)
 import * as THREE from 'three';
 import { addPieces, parts, mix, KIT } from './props-interior.js';
@@ -131,6 +135,36 @@ function wickRim() {
   return o;
 }
 
+/** S-067: the roots a light runs along. pts: the root's line (m, in the piece's frame); r: how thick it is at its ends; light: the glow's
+ *  radius, `over`: where it lies against the root's middle; tail: how much of the root it covers; head: its spark (m); lands: it stops there with a glow */
+export const ROOTS = {
+  spark_root: { pts: [[0.8, 4, 1.4], [0.7, 3.2, 1.28], [0.42, 2.6, 1.02], [0.02, 2.1, 0.86], [-0.22, 1.66, 0.7], [-0.12, 1.3, 0.46], [0, 1.08, 0.16]], r: [0.17, 0.06], light: 0.04, over: [0, 0.03, -0.12], tail: 0.35, head: 0.5, lands: true },
+  spiral_root: { pts: [[0.3, 0.12, -0.25], [1.5, 0.05, -0.95], [2.85, 0.07, -1.6], [3.5, -0.2, -1.95], [5.4, -0.25, -2.7], [7.4, -0.2, -3.6], [8.5, -0.02, -3.98], [9.1, 0.26, -4]], r: [0.2, 0.14], light: 0.07, over: [0, 0.13, 0], tail: 0.45, head: 0.8 },
+};
+function sparkRoot(P) {
+  // (its upper end is the void's own colour, and no ink: nothing closes a room above its walls, and the cut would show; as the hanging roots', props-interior.js)
+  const o = parts(), Q = ROOTS.spark_root, up = (y) => Math.max(0, Math.min(1, (y - 2.2) / 1.5)), look = { colorFn: (x, y) => mix(R.light, P.dark, up(y)), glowFn: (x, y) => 0.6 * up(y), ...plain };
+  limb(o.prop, Q.pts, Q.r[0], Q.r[1], 0, { tseg: 12, ...look });
+  limb(o.prop, [[1.02, 4, 1.5], [0.86, 3, 1.4], [0.75, 1.9, 1.22], [0.5, 1.45, 1.0], [0.56, 1.2, 0.86]], 0.08, 0.02, 0, { tseg: 7, rs: 4, ...look });
+  return o;
+}
+function spiralRoot() {
+  const o = parts(), b = o.prop, Q = ROOTS.spiral_root, [ex, , ez] = Q.pts.at(-1), wall = ex - 0.13;
+  limb(b, Q.pts, Q.r[0], Q.r[1], R.light, { tseg: 14 });
+  b.disc(0.5, R.pit, { seg: 14, ry: -Math.PI / 2, x: wall, y: 0.22, z: ez, ...plain });   // out into the dark
+  b.torus(0.5, 0.1, R.bark, { rs: 4, ts: 14, ry: Math.PI / 2, x: wall, y: 0.22, z: ez });
+  const curl = [];
+  for (let i = 0; i <= 12; i++) { const a = i * 0.95, r = 0.36 - i * 0.026; curl.push([wall - 0.02, 1.32 + Math.sin(a) * r, ez + Math.cos(a) * r]); }
+  limb(b, curl, 0.05, 0.03, R.day, { tseg: 18, rs: 4, glow: 0.35, ...plain });   // the spiral
+  return o;
+}
+
+/** … as pieces of the dressing: merged with it, so no draw call of their own */
+export const ROOT_PIECES = {
+  spark_root: { size: [1.5, 4.2, 1.7], tris: 180, occ: false, build: sparkRoot },
+  spiral_root: { size: [9.4, 2.1, 4.8], tris: 480, occ: false, build: spiralRoot },
+};
+
 export const DUNGEON_PIECES = {
   bridge_root: { size: [2, 0.3, 2], tris: 220, occ: false, build: bridgeRoot },
   bridge_stub: { size: [2.2, 0.6, 1.2], tris: 170, occ: false, build: bridgeStub },
@@ -145,3 +179,4 @@ export const DUNGEON_PIECES = {
   wick_rim: { size: [1.02, 1.02, 0.25], tris: 92, occ: false, build: wickRim },
 };
 addPieces(DUNGEON_PIECES);
+addPieces(ROOT_PIECES);

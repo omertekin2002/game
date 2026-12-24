@@ -75,9 +75,9 @@ describe('graphFromContent: the shipped game (home, Act I)', () => {
     expect(r.errors).toEqual([]);
     expect(r.ok).toBe(true);
     expect(r.unreached).toEqual([]);
-    // the graph's shape: one node, mq-act1's three steps as main items in order, every chest and pouch a find
+    // the graph's shape: one node, mq-act1's four steps as main items in order, every chest and pouch a find
     expect(g.nodes).toEqual(['home']);
-    expect(g.items.filter((it) => it.main).map((it) => it.id)).toEqual(['mq-act1:talk', 'mq-act1:seeds', 'mq-act1:bloom']);
+    expect(g.items.filter((it) => it.main).map((it) => it.id)).toEqual(['mq-act1:talk', 'mq-act1:seeds', 'mq-act1:bloom', 'mq-act1:dusk']);
     const finds = g.items.filter((it) => it.find).map((it) => it.id);
     expect(finds).toEqual([...W.chests.map((c) => 'chest:' + c.id), ...W.thorns.map((t) => 'pouch:' + t.id)]);
     expect(W.thorns).toHaveLength(4);
@@ -86,6 +86,7 @@ describe('graphFromContent: the shipped game (home, Act I)', () => {
     const at = (id) => r.order.indexOf(id);
     expect(at('mq-act1:talk')).toBeLessThan(at('mq-act1:seeds'));
     expect(at('mq-act1:seeds')).toBeLessThan(at('mq-act1:bloom'));
+    expect(at('mq-act1:bloom')).toBeLessThan(at('mq-act1:dusk'));
     expect(at('shop:sword')).toBeLessThan(at('gate:home:thorn-woods'));
     expect(at('gate:home:thorn-woods')).toBeLessThan(at('pouch:home:thorn-woods'));
     // the Shiny Sword opens the four pouches

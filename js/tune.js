@@ -412,6 +412,7 @@ export const actors = {
   echoWarn: 0.3,              // enraged Shroom's echo ring: its own hop tell this long before
   // NPCs (art §10)
   npcLook: 4.0, npcWave: 2.6, npcBackHop: 1.1,
+  npcFar: 100,                // a villager is drawn this near the camera (m)
   npcHome: 0.9,               // a stay-at-home villager the back-hop moved walks back to her spot at this speed (m/s)
   // Mayor Ribbit's parade (npcs.js follow mode, interact.js tickErrands): he trails followGap m behind Pip (past the TP
   // camera's 2.6 m boom) and stops inside followStop m, at followK × (distance − gap) m/s up to followSpeed (faster than
@@ -460,6 +461,7 @@ export const hud = {
   coachLook: 45, coachWalk: 4, coachHold: 0.9, hintT: 4.5, hintGap: 60, // coach marks: look (deg; r4 45, was 90), walk (m), done pause (s); hint life (s), repeat gap (s)
   keyHintsT: 10, keyHintSessions: 3,    // bottom-right key chips: seconds shown, first N sessions
   stickR: 55, stickDead: 8, stickHome: 1.0, // touch stick: full deflection (px), dead zone (px), return home after (s)
+  holdSlop: 24, // a finger that has moved this far (px) is a drag, not held still (touch.js fingerHeld)
 };
 
 // WP7 rendering performance
@@ -550,7 +552,7 @@ export const atmo = {
   capTreeR: 9, capY0: 1.2,    // Great Tree cylinder radius ≥ capTreeR (else 0.55 × height); caps start capY0 m over the ground
   // sky layer
   hazeK: 0.55, hazeNightK: 0.25,
-  clouds: 18, cirrus: 6, isles: 6,
+  clouds: 18, cirrus: 6, isles: 6,   // isles: superseded by js/sky-home.js (S-064)
   sunSize: 105, sunDusk: 125, moonSize: 78, skyR: 650, // billboard widths at the virtual distance skyR (m): ≈ 9° / 7°
   starTile: 2.6,              // stars texture repeats across the stereographic dome
   starsLum: [0.30, 0.50],     // stars fade out as the zenith's displayed luminance rises over this band (× night)

@@ -10,6 +10,7 @@ import { SEED_ORDER, SEEDS, BOSSES, HANDOVER } from '../data.js';
 import { hud as TH } from '../tune.js';
 import { drawIcon, iconImg, iconUrl } from './icons.js';
 import { hudObjective, questMarker } from '../quests.js';
+import { wayTo } from '../realms/route.js';
 import { labelChart } from '../cloudbell/chart.js';
 import { gardenGoal } from '../cloudbell/gardens.js';
 import { mapModel, MAP_DOOR_PLAIN, MAP_ROOM, MAP_WALL, solvedHollow } from '../dungeon-puzzle.js';
@@ -29,7 +30,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export function objective(W, S, pl, npcs = null) {
   if (!W || !S) return null;
   if (W.realm === 'cloudbell') return gardenGoal(S, pl);
-  const q = hudObjective(S, (S.realm && S.realm.id) || 'home', { W, npcs, pl });
+  const q = hudObjective(S, W.realm || 'home', { W, npcs, way: (r) => wayTo(W, S, r, pl) });   // (S-067: a step in another realm: the way there)
   if (q && q !== 'legacy') return q;
   if (S.ending) return null;
   // carrying a seed: the altar (its own marker, so the compass badge, its pill, the minimap ring and the map all point

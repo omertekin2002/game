@@ -111,7 +111,7 @@ describe('size limits (art-audio.md: the generated keys of each art step)', () =
   const CARDS = ['card_slime', 'card_mushroom', 'card_bat', 'card_bee', 'card_crab', 'card_snowpuff', 'card_boss_shroom', 'card_boss_crab', 'card_boss_frost',
     'card_dimling',   // S-058
     'card_boss_rollo'];   // S-062
-  const LIMITS = { icons_journal: 70 * 1024, icons_collect: 90 * 1024, ui_journal_cover: 160 * 1024, ui_letter_paper: 90 * 1024, ui_logpage: 90 * 1024, ...Object.fromEntries(CARDS.map((k) => [k, 40 * 1024])) };
+  const LIMITS = { icons_journal: 70 * 1024, icons_collect: 90 * 1024, ui_journal_cover: 160 * 1024, ui_letter_paper: 90 * 1024, ui_logpage: 90 * 1024, ui_frame_wenna_corner: 12 * 1024, ui_wenna_glow: 40 * 1024, ...Object.fromEntries(CARDS.map((k) => [k, 40 * 1024])) };
   test('every generated key is in the manifest and within its byte limit', () => {
     const M = manifest();
     const over = Object.entries(LIMITS).flatMap(([k, max]) => {
@@ -122,6 +122,25 @@ describe('size limits (art-audio.md: the generated keys of each art step)', () =
     });
     expect(over).toEqual([]);
   });
+});
+
+test('S-066 what I.6 draws: the Dandelion 256² ≤ 16 KB, the streak 64 × 512 ≤ 20 KB, core files with a drawn stand-in each', () => {
+  const M = manifest();
+  for (const [k, size, max] of [['boat_far', [256, 256], 16], ['fx_streak', [64, 512], 20]]) {
+    const e = M.billboards[k];
+    expect([k, !!e, e && e.realm, FALLBACKS['billboards.' + k].slice(0, 8)]).toEqual([k, true, undefined, 'F-canvas']);
+    expect([k, imageSize(join(ROOT, e.src))]).toEqual([k, size]);
+    expect(statSync(join(ROOT, e.src)).size).toBeLessThanOrEqual(max * 1024);
+  }
+});
+
+test('S-068a: Nell\'s portrait: core, 512², ≤ 60 KB, a drawn disc in its place, its prompt logged; her model slot waits, commented, at 1.35 m', () => {
+  const M = manifest(), e = M.ui.portrait_nell;
+  expect([!!e, e && e.realm, e && imageSize(join(ROOT, e.src)), FALLBACKS['ui.portrait_nell'].slice(0, 8), FALLBACKS['models.npc_nell']]).toEqual([true, undefined, [512, 512], 'F-canvas', FALLBACKS['models.npc_cat']]);
+  expect(statSync(join(ROOT, e.src)).size).toBeLessThanOrEqual(60 * 1024);
+  expect(readFileSync(join(ROOT, 'docs', 'art', 'prompts.md'), 'utf8')).toContain('<a id="portrait_nell"></a>');
+  expect(readFileSync(join(ROOT, 'assets', 'manifest.js'), 'utf8')).toMatch(/^ {4}\/\/ npc_nell: \{ src: 'assets\/models\/npc_nell\.glb', height: 1\.35 \},/m);
+  expect(M.models.npc_nell).toBeUndefined();
 });
 
 test('S-075a: the letter card\'s two papers are core, 768 × 1024 each', () => {
