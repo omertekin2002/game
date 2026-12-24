@@ -14,7 +14,7 @@ import { compile, replay } from '../realms/dungeon-compile.js';
 import { REALMS } from '../realms/index.js';
 import { DUNGEON_DATA } from '../realms/recipes/dungeon.js';
 import { STEP } from '../clock.js';
-import { dstate } from '../dungeon-puzzle.js';
+import { dstate, solvedHollow } from '../dungeon-puzzle.js';
 import { abilityOf } from '../abilities.js';
 import * as items from '../items.js';
 import { store } from '../core.js';
@@ -24,12 +24,15 @@ import { BOSS_DEFS, handoverSceneId } from '../boss/rules.js';
 /** the boss of dungeon `id` (js/boss/defs.js: the def whose realm it is), or null */
 const bossOf = (id) => Object.values(BOSS_DEFS).find((d) => d.realm === id) || null;
 
+/** a Hollow's prize (S-073: taken, it has solved the Hollow) */
+const isPrize = (e) => e.glyph === '+' || e.glyph === '*';
+
 /** save S as solver view v of dungeon c has it: nothing else of the dungeon's is kept */
 export function seat(S, id, c, v) {
   const on = (o) => Object.fromEntries(Object.entries(o).filter(([, x]) => x).map(([k]) => [k, true])), E = c.ents, got = Object.keys(on(v.chests));
   // (a door that follows a live trigger holds no mark; every other open one does)
   const doors = Object.keys(on(v.doors)).filter((k) => E[k].glyph !== 'D' || !/plate|switch|always/.test(JSON.stringify(E[k].when ?? 'always')));
-  S.dungeons[id] = { keys: v.keys, open: on({ ...Object.fromEntries(doors.map((k) => [k, true])), ...Object.fromEntries(Object.entries(v.hatches).filter(([k]) => !E[k].up)), ...v.bridges, ...v.taken }), lit: on(v.lit),
+  S.dungeons[id] = { keys: v.keys, open: on({ ...Object.fromEntries(doors.map((k) => [k, true])), ...Object.fromEntries(Object.entries(v.hatches).filter(([k]) => !E[k].up)), ...Object.fromEntries(Object.entries(v.bridges).filter(([k]) => !E[k].live)), ...v.taken }), lit: on(v.lit),
     blocks: { ...v.blocks }, state: v.flip ? { flip: true } : {}, rooms: {} };
   for (const k of Object.keys(S.chests)) if (k.startsWith(id + ':')) delete S.chests[k];
   for (const e of Object.values(E)) if (e.glyph === '$' && e.item && !v.chests[e.id]) {   // a tool he has not found yet
@@ -53,7 +56,7 @@ export function seat(S, id, c, v) {
 export function look(game, mod, v) {
   const s = mod.state(), D = dstate(game.S, mod.W.realm) || {}, pick = (keys, fn) => Object.fromEntries(Object.keys(keys).map((k) => [k, !!fn(k)]));
   return { doors: pick(v.doors, (k) => s.doors[k]), hatches: pick(v.hatches, (k) => mod.pz.ways.find((w) => w.e.id === k).open), lit: pick(v.lit, (k) => D.lit && D.lit[k]), bridges: pick(v.bridges, (k) => s.bridges[k] === 1),
-    chests: pick(v.chests, (k) => s.chests[k]), taken: pick(v.taken, (k) => D.open && D.open[k]), keys: D.keys || 0, flip: s.flip, blocks: s.blocks };
+    chests: pick(v.chests, (k) => s.chests[k] || (isPrize(mod.W.dungeon.ents[k]) && solvedHollow(game.S, mod.W.realm))), taken: pick(v.taken, (k) => D.open && D.open[k]), keys: D.keys || 0, flip: s.flip, blocks: s.blocks };
 }
 /** where the two differ → 'doors r3:g1: game true, solver false' …, or '' */
 export function differ(a, v) {
@@ -109,7 +112,11 @@ export async function playSolution(game, mod, id, o = {}) {
       else if (act === 'pull') did = mod.pull(P.levers.find((x) => x.e.id === ent));
       else if (act === 'unlock') did = mod.use(P.doors.find((d) => d.e.id === ent).use);
       else if (act === 'open') { game.openChest(P.chests.find((x) => x.ent.id === ent)); did = until(() => S.chests[id + ':' + ent] === true); }
-      else if (act === 'take') did = until(() => dstate(S, id).open?.[ent] === true);
+      else if (act === 'take' && isPrize(c.ents[ent])) {   // (up to the pedestal: from the middle of the next tile he does not reach it)
+        const e = c.ents[ent], p = game.player, [x, z] = xz(t.pos), d = Math.hypot(x - e.x, z - e.z);
+        p.place(e.x + ((x - e.x) / d) * 1.1, e.z + ((z - e.z) / d) * 1.1, p.facing);
+        did = until(() => solvedHollow(S, id));
+      } else if (act === 'take') did = until(() => dstate(S, id).open?.[ent] === true);
       else if (act === 'clear') {
         const M = Object.values(c.ents).find((e) => e.glyph === 'M' && e.room === ent), boss = M && bossOf(id);
         if (boss) {

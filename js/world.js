@@ -8,16 +8,22 @@ import { world as TW } from './tune.js';
 import { WorldCollide, shapeDist, TERRAIN_BASE, CellGrid } from './world-collide.js';
 import { SIZE, KIT_SOLID, PIECE_SOLID, BENCH_FRONT } from './world-const.js';   // SIZE: the home island's grid size: the default when no dims.size is given
 import { HOUSE_DRESSING, LANDMARK_R, PARADE_PAPER, LIGHTHOUSE } from './props.js';
-import { HOME_PORTALS, ROOT_DOOR, ROOT_BACK_D, PORTAL_R, BACK_D } from './content/portals.js';
+import { HOME_PORTALS, ROOT_DOOR, ROOT_BACK_D, HOLLOW_DOORS, PANEL_D, PORTAL_R, BACK_D } from './content/portals.js';
 import { HOME_BENCHES, JETTY, BENCH_LEVEL, BENCH_VIEW } from './content/benches.js';
 import { solidShapesOf } from './world-post.js';
 import { sledRoute, sledSides, gateAt, GATES, LEN as SLED_LEN } from './sled/route.js';
 import { SLED, makeRun, placeAt, careful } from './sled/ride.js';
+import { VISTAS, VISTA_SOLID } from './content/vistas.js';
+import { STALLS, STALL_ROOM } from './village-layout.js';
 
 // placeSecrets: how far out from a landmark's collider ring a keepsake may sit (m). The near rings (≤ 3 m) are the rule;
 // the far ones are for the Summit Crystal Cairn, whose needle summit is too steep to walk up to on most seeds, so its
 // keepsake sits where the climb ends, as close below the cairn as Pip can stand
 const SECRET_RING = [0.6, 0.8, 1.0, 1.3, 1.6, 2.0, 2.5, 3.0, 3.5, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40];
+// placeVistas: the first metres of a view that have nothing tall in them if they can; the third person's camera behind the sketcher
+// (js/view/rig-tp.js): how far back it needs room (m), on which lines beside his own, how clear of a solid; and how far (m) down the
+// river home:v3 looks, the farthest first
+const VIEW_CLEAR = 16, CAM_ROOM = 2.6, CAM_LINES = [-1.4, -0.7, 0, 0.7, 1.4], CAM_GAP = 0.4, RIVER_VIEW = [45, 40, 35, 30, 25];
 const SOLID = {
   tree_round: 0.72, tree_pine: 0.6, tree_snow: 0.6, tree_palm: 0.42, bush: 0.62, rock: 0.55, boulder: 1.25,
   stump: 0.45, pot: 0.3, lamp: 0.22, sign: 0.28, well: 1.15, chest: 0.6, pedestal: 0.95,
@@ -73,10 +79,14 @@ export class World {
     this.reasons = [];    // the Catchers' kind reasons by their arenas (placeReasons, a post-pass)
     this.thorns = [];     // thornvine rings round small gem caches (placeThorns, a post-pass)
     this.gates = [];      // S-048 gate object records { id, type, x, z, rot, flag? } (js/gates.js; js/gates-mod.js runs them)
+    this.pickups = [];    // S-072 finds Pip walks over: { kind: 'petal', key, x, z, y?, off? } (js/collect-mod.js draws and gives them)
     this.portalAnchors = [];   // the home portals' records (placePortals, a post-pass, S-026)
     this.rootDoor = null; // the door in the Great Tree's roots (placeRootDoor, a post-pass, S-056a)
+    this.hollowDoors = [];     // the Hollow doors in the Woods' fairy rings (placeHollowDoors, a post-pass, S-073)
     this.portals = [];    // every pass's portal records, assembled at the end of generate() (S-026)
     this.courses = [];    // the activity courses and their boards (placeCourses, a post-pass, S-158a)
+    this.vistas = [];     // Hoot's vista posts (placeVistas, a post-pass, S-076; js/vistas-mod.js)
+    this.hootsBoard = null;   // and his board in the plaza (the same pass)
     this.carved = 0;
     this.terrainV = 0;    // bumped by every terrain edit that goes through computeSlope (walkMask keys on it)
     // WP9 foundation shadow (scatter()): what the foundation had and WP9 does not (ghost solids and colliders, reservations
@@ -132,10 +142,11 @@ export class World {
   // ------------------------------------------------------------------ generation
   /** o.shells = false skips the rainbow-shell post-pass, o.lanterns = false the parade-lantern one, o.secrets = false
    *  the landmark-keepsake one, o.reasons = false the Catchers' reasons, o.thorns = false the thornvine rings and
-   *  o.portals = false the home portals, o.placeRootDoor = false the Great Tree's root door, o.courses = false the activity
-   *  courses, o.waystones = false the Lamplighter benches (tests compare the island with and without them); o.postPasses = false skips every post-pass. The post-passes share one
-   *  walk grid and BFS (postReach, S-016). The generation-only arrays (RW, pathH, flatF, trailD, D) are dropped at the
-   *  end: nothing reads them after generate() */
+   *  o.portals = false the home portals, o.placeRootDoor = false the Great Tree's root door, o.hollowDoors = false the
+   *  fairy rings' Hollow doors, o.courses = false the activity courses, o.vistas = false Hoot's Board and vista posts,
+   *  o.waystones = false the Lamplighter benches (tests compare the island with and without them);
+   *  o.postPasses = false skips every post-pass. The post-passes share one walk grid and BFS (postReach, S-016). The
+   *  generation-only arrays (RW, pathH, flatF, trailD, D) are dropped at the end: nothing reads them after generate() */
   generate(o = {}) {
     const t0 = performance.now();
     const T = (this.genT = {});
@@ -180,11 +191,13 @@ export class World {
       if (o.thorns !== false) { this.placeThorns(); lap('thorns'); }
       if (o.portals !== false) { this.placePortals(); lap('portals'); }
       if (o.placeRootDoor !== false) { this.placeRootDoor(); lap('rootDoor'); }
+      if (o.hollowDoors !== false) { this.placeHollowDoors(); lap('hollowDoors'); }
       if (o.courses !== false) { this.placeCourses(); lap('courses'); }
+      if (o.vistas !== false) { this.placeVistas(); lap('vistas'); }
       if (o.waystones !== false) { this.placeBenches(); lap('waystones'); }
     }
     // W.portals: every pass's portal records in pass-table order (atlas-home.md #passes rule 8)
-    this.portals = [...this.portalAnchors, ...(this.rootDoor ? [this.rootDoor.portal] : [])];
+    this.portals = [...this.portalAnchors, ...(this.rootDoor ? [this.rootDoor.portal] : []), ...this.hollowDoors.map((d) => d.portal)];
     this.RW = this.pathH = this.flatF = this.trailD = this.D = null;   // generation-only (S-016): no reader after this
     this._post = null;
     this._gen = false; this._arenaL = this._wm = this._cq = null;
@@ -1964,8 +1977,8 @@ export class World {
   }
   /** a post-pass's placement (atlas-home.md 1.1 rule 5): the nearest valid spot to (ax, az) in the ring r0..r1, drawn
    *  from the pass's own stream R: 160 random tries, a 0.5 m scan nearest the centre, then the ring doubled (r1 * 2 + 4)
-   *  the same way. Positions are checked as stored (rounded to 0.001 m). null when nothing is valid */
-  postNear(R, ax, az, r0, r1, valid) {
+   *  the same way (not with `twice` false). Positions are checked as stored (rounded to 0.001 m). null when nothing is valid */
+  postNear(R, ax, az, r0, r1, valid, twice = true) {
     const r3 = (v) => +v.toFixed(3);
     // the 0.5 m grid's valid point nearest (ax, az) in the ring, ties to the first in row order (dz outer, dx inner, the
     // offsets accumulated as the row scan always did). The cells are visited nearest first (binned by distance, each bin
@@ -1989,7 +2002,7 @@ export class World {
       }
       return null;
     };
-    for (const hi of [r1, r1 * 2 + 4]) {
+    for (const hi of twice ? [r1, r1 * 2 + 4] : [r1]) {
       for (let t = 0; t < 160; t++) {
         const ang = R.range(0, TAU), d = Math.sqrt(R.range(r0 * r0, hi * hi));
         const x = r3(ax + Math.sin(ang) * d), z = r3(az + Math.cos(ang) * d);
@@ -2036,7 +2049,7 @@ export class World {
    *  but for what Pip walks over or under */
   postSolids(lists) {
     const out = [];
-    for (const key of lists) for (const it of this[key] || []) for (const c of solidShapesOf(it)) if (c.s.body !== false && !c.s.over) out.push(c);
+    for (const key of lists) for (const it of [].concat(this[key] || [])) for (const c of solidShapesOf(it)) if (c.s.body !== false && !c.s.over) out.push(c);
     return out;
   }
 
@@ -2131,7 +2144,7 @@ export class World {
       if (!at) continue;
       const back = at.back || backOf(at.x, at.z, at.facing);
       out.push({ id: row.id, x: at.x, y: r3(this.hAt(at.x, at.z)), z: at.z, r: PORTAL_R, facing: r4(at.facing), to: { ...row.to }, how: 'use',
-        verb: row.verb, name: row.name, needs: row.needs, locked: null, bundle: row.to.realm, back: row.back, ...(kind === 'door' ? { door: +n } : null) });
+        verb: row.verb, name: row.name, needs: row.needs, locked: null, bundle: row.to.realm, back: row.back, ...(kind === 'door' ? { door: +n } : kind === 'lighthouse' ? { door: true } : null), ...(row.aim != null ? { aim: row.aim } : null) });
       if (back) spawns[row.back] = { x: back.x, z: back.z, facing: r4(at.facing) };
     }
     // 10 (reserved, S-300): Hoot's study, only if atlas-isles.md#hoots-margins puts it on home
@@ -2162,6 +2175,47 @@ export class World {
       const out = r3(z - ROOT_BACK_D);
       (this.spawns = this.spawns || {})[D.back] = { x, z: ok(x, out) ? out : az, facing: Math.PI };
       break;
+    }
+  }
+
+  /** the Hollow doors (S-073; docs/roadmap/bible/atlas-home.md#hollows, pass row 7): W.hollowDoors = [{ id, kind: 'hollowdoor', x, y, z,
+   *  rot, portal }] in HOLLOW_DOORS order (js/content/portals.js), each a bark panel PANEL_D out from the middle of a fairy ring's
+   *  stump, facing `rot`; its portal records follow the root door's on W.portals, and its back spawn is W.spawns[hollow_<n>],
+   *  BACK_D (1.5 m) before the panel. Which ring: the nearest to the entry's `ring`, one door a ring. Which side: one of the two
+   *  quarters that face the ring's game trail (0-90° to its left or its right), picked by the pass's one draw a door when both are
+   *  clear; when neither is, the clear bearing nearest the trail's. In a quarter it looks out between two mushrooms of the ring,
+   *  the pair nearest the quarter's middle. Clear: the way from the panel to its spawn is dry, walkable, reached (the walk grid with
+   *  the earlier passes' solids stamped in), slope < 0.5, ≥ 0.8 m from other solids and colliders and ≥ 1.5 m from every earlier
+   *  pass's item. Adds nothing to the world's lists: js/hollow-mod.js draws it, and makes it solid, once Pip has the Lantern.
+   *  W.walk / W.reach are put back */
+  placeHollowDoors() {
+    const R = new RNG(this.seed * 89 + 31), reach = this.postWalkWith(this.postSolids(['reasons', 'thorns']));
+    const r3 = (v) => +v.toFixed(3), D2R = Math.PI / 180, out = (this.hollowDoors = []);
+    const earlier = (this.shells || []).concat(this.lanterns || [], this.secrets || [], (this.reasons || []).filter((q) => q.x != null), this.thorns || []);
+    const G = this.woodsGaps || { clearings: [], trails: [] }, rings = G.clearings.map((c, i) => ({ ...c.ring, trail: G.trails[i] })).filter((c) => c.x != null);
+    for (const D of HOLLOW_DOORS) {
+      const left = R.next() < 0.5;   // drawn whichever way it goes, so one door never moves another
+      const ring = rings.filter((c) => !c.taken).sort((a, b) => len2(a.x - D.ring[0], a.z - D.ring[1]) - len2(b.x - D.ring[0], b.z - D.ring[1]))[0];
+      if (!ring) continue;
+      const at = (a, d) => [r3(ring.x + Math.sin(a) * d), r3(ring.z + Math.cos(a) * d)];
+      const clear = (a) => a !== undefined && [0.8, 1.15, BACK_D].every((d) => {
+        const [x, z] = at(a, PANEL_D + d);
+        return this.hAt(x, z) > 0.3 && this.walkable(x, z) && this.slopeAt(x, z) < 0.5 && this.isReached(reach, x, z, false) && !earlier.some((q) => len2(q.x - x, q.z - z) < 1.5)
+          && !this.collidersSome(x, z, 0.8, (c) => shapeDist(c, x, z) < 0.8 && len2(c.x - ring.x, c.z - ring.z) > 0.1);
+      });
+      const q = ring.trail.find((p) => len2(p.x - ring.x, p.z - ring.z) >= 5) || ring.trail.at(-1), b = Math.atan2(q.x - ring.x, q.z - ring.z);
+      // the gaps between the ring's mushrooms, as bearings off the trail's
+      const caps = this.deco.filter((c) => c.type === 'glowshroom' && len2(c.x - ring.x, c.z - ring.z) <= 2.2).map((c) => angDiff(b, Math.atan2(c.x - ring.x, c.z - ring.z))).sort((x, y) => x - y);
+      const gaps = caps.map((a, i) => (i ? (caps[i - 1] + a) / 2 : angDiff(0, (caps.at(-1) + a + TAU) / 2)));
+      const quarter = (m) => { const g = gaps.filter((a) => a * m > 0 && Math.abs(a) < 90 * D2R).sort((x, y) => Math.abs(x - m * 45 * D2R) - Math.abs(y - m * 45 * D2R))[0]; return b + (g ?? m * 45 * D2R); };
+      let a = (left ? [1, -1] : [-1, 1]).map(quarter).find(clear);
+      for (let k = 0; k <= 12 && a === undefined; k++) a = [b + k * 15 * D2R, b - k * 15 * D2R].find(clear);
+      if (a === undefined) continue;
+      ring.taken = true;
+      const rot = +angDiff(0, a).toFixed(4), [x, z] = at(rot, PANEL_D), y = r3(this.hAt(x, z));
+      out.push({ id: D.id, kind: 'hollowdoor', x, y, z, rot, portal: { id: D.portal, x, y, z, r: PORTAL_R, aim: 0.65, facing: rot, to: { ...D.to }, how: 'use', verb: D.verb, name: D.name,
+        needs: [...D.needs], locked: null, bundle: D.to.realm, back: D.back } });
+      (this.spawns = this.spawns || {})[D.back] = { x: r3(x + Math.sin(rot) * BACK_D), z: r3(z + Math.cos(rot) * BACK_D), facing: rot };
     }
   }
 
@@ -2216,6 +2270,102 @@ export class World {
     if (p) out.push({ id: 'home:sled-board', kind: 'sledboard', x: p.x, y: r3(this.hAt(p.x, p.z)), z: p.z, rot: +Math.atan2(-p.x, -p.z).toFixed(4), solid: { r: 0.5, h: 1.2 } });
   }
 
+  /** Hoot's Board and his vista posts (S-076; docs/roadmap/bible/atlas-home.md#vistas, pass row 8):
+   *   W.hootsBoard = { id: 'home:hoots-board', x, y, z, rot, solid: { hx, hz, h } }: at the plaza's edge on bearing 300°, r 13-17 m,
+   *     facing the middle: the valid spot nearest to r 15 (no draws), where the default rule holds, both its ends are clear, the
+   *     ground is level, and the reader's place in front of it is open and reached;
+   *   W.vistas = [{ id, x, y, z, rot, look: { yaw, pitch }, to: [x, y, z], solid }] in content/vistas.js order (append-only, the ids
+   *     are save keys): `look` is the view (radians), `to` the top of what is to be seen, `rot` where the easel's card faces: the
+   *     sketcher, who stands on this side of it and looks past it. Each is postNear() its anchor, where the default rule holds,
+   *     a ray from 1.5 m up reaches `to` over the ground, from there and from the sketcher's place a step back, and that place is open and
+   *     reached; in a spot with no tree, bush or boulder in the first VIEW_CLEAR m of the view and room for the third person's
+   *     camera behind him, if its ring has one; else in the clear spot with the most of that room (home:v3 on 7151, among the
+   *     Woods' bushes). home:v4 has no post yet (S-248).
+   *  A post-pass like placeReasons: its own RNG stream, nothing added to the world's lists, W.walk / W.reach put back, ≥ 2 m from every
+   *  earlier pass item, portal and arrival spawn. Reach: the walk grid with the earlier passes' solids stamped in. (`spots` and
+   *  `hollowDoors` are the passes of rows 6 and 7: they run before this one and are heeded once they exist) */
+  placeVistas() {
+    const lists = ['shells', 'lanterns', 'secrets', 'reasons', 'thorns', 'courses', 'spots', 'hollowDoors'];
+    const R = new RNG(this.seed * 97 + 37), reach = this.postWalkWith(this.postSolids(lists)), r3 = (v) => +v.toFixed(3), D2R = Math.PI / 180;
+    const doors = (this.portalAnchors || []).concat(this.rootDoor ? [this.rootDoor.portal] : []);
+    const earlier = [...lists.flatMap((k) => this[k] || []), ...(this.courses || []).map((c) => c.finish || {}), ...doors, ...doors.map((p) => (this.spawns || {})[p.back] || {})].filter((q) => q.x != null);
+    const snow = (this.courses || []).flatMap((c) => c.line || []), out = [];
+    const roomy = (x, z, m) => !this.solidNear(x, z, m) && !this.collidersSome(x, z, m, (c) => shapeDist(c, x, z) < m);
+    const open = (x, z, m) => this.walkable(x, z) && this.hAt(x, z) > 0.3 && this.isReached(reach, x, z, false) && roomy(x, z, m);
+
+    // the Board, in the plaza
+    const S = VISTA_SOLID.board, a = 300 * D2R, ax = Math.sin(a) * 15, az = -Math.cos(a) * 15, box = { shape: 'obb', x: 0, z: 0, hx: S.hx, hz: S.hz, rot: 0 };
+    const at = (d, u) => [box.x + Math.sin(box.rot) * d + Math.cos(box.rot) * u, box.z + Math.cos(box.rot) * d - Math.sin(box.rot) * u];
+    const stands = (x, z) => {
+      const r = len2(x, z);
+      if (r < 13 || r > 17 || !this.postOk(x, z, reach)) return false;
+      box.x = x; box.z = z; box.rot = Math.atan2(-x, -z);
+      if (earlier.some((q) => shapeDist(box, q.x, q.z) < 2) || STALLS.some(([, u, v]) => shapeDist(box, u, v) < STALL_ROOM)) return false;
+      const h = [[S.hz, S.hx], [S.hz, -S.hx], [-S.hz, S.hx], [-S.hz, -S.hx]].map(([d, u]) => this.hAt(...at(d, u)));
+      return Math.max(...h) - Math.min(...h) < 0.2 && [S.hx, -S.hx].every((u) => roomy(...at(0, u), 0.8)) && [1.2, 1.8].every((d) => [-0.5, 0, 0.5].every((u) => open(...at(d, u), 0.5)));
+    };
+    const ring = [];
+    for (let i = -16; i <= 16; i++) for (let j = -16; j <= 16; j++) ring.push([r3(ax + i * 0.25), r3(az + j * 0.25), i * i + j * j]);
+    const p = ring.sort((q, w) => q[2] - w[2]).find(([x, z]) => stands(x, z));
+    this.hootsBoard = p ? { id: 'home:hoots-board', x: p[0], y: r3(this.hAt(p[0], p[1])), z: p[1], rot: +Math.atan2(-p[0], -p[1]).toFixed(4), solid: { ...S } } : null;
+
+    // the posts: [anchor, ring, what is looked at]
+    const lm = (id) => this.landmarks.find((l) => l.id === id), top = (l) => l && [l.x, r3(l.y + l.height), l.z];
+    const bridge = this.bridges.find((b) => b.id === 'peaks'), isle = this.islets[0], pond = this.ponds[0], river = this.river || [];
+    const east = bridge && (bridge.ax > bridge.bx ? [bridge.ax, bridge.az] : [bridge.bx, bridge.bz]);
+    const down = (m) => { let l = 0; for (let i = 1; i < river.length; i++) if ((l += len2(river[i].x - river[i - 1].x, river[i].z - river[i - 1].z)) >= m) return [river[i].x, 0, river[i].z]; return null; };
+    const posts = {
+      'home:v1': east && [east[0] + 3, east[1], 0, 4, [top(lm('great_tree'))]],
+      'home:v2': isle && [isle.x, isle.z, 0, 5, [top(lm('shores'))]],
+      'home:v3': pond && [pond.x, pond.z + pond.r, 6, 9, RIVER_VIEW.map(down)],   // (not at the bridge, 70 m off behind the Woods' bushes and trees)
+    };
+    const wide = { bush: 1.3, boulder: 1.7 }, tall = this.props.filter((q) => q.solid && !q.removed && (wide[q.type] || /^tree_/.test(q.type)));   // (a crown's half width at scale 1: 2.4)
+    const reaches = (x, z, t) => {   // the ray from 1.5 m over (x, z) to t, over the ground and the bridges
+      const y = this.hAt(x, z) + 1.5, dx = t[0] - x, dz = t[2] - z, l = len2(dx, dz);
+      for (let d = 1; d < l - 1; d++) if (this.ground(x + (dx * d) / l, z + (dz * d) / l) > y + ((t[1] - y) * d) / l) return false;
+      return true;
+    };
+    const clear = (near, x, z, t) => { const dx = t[0] - x, dz = t[2] - z, l = len2(dx, dz); return !near.some((q) => { const u = ((q.x - x) * dx + (q.z - z) * dz) / l; return u > 0 && u < Math.min(l, VIEW_CLEAR) && Math.abs(((q.x - x) * dz - (q.z - z) * dx) / l) < (wide[q.type] || 2.4) * (q.s || 1); }); };
+    // how far back (m, at most CAM_ROOM, the mean of CAM_LINES) there is nothing solid and no bank behind who sketches t at a post at (x, z)
+    const room = (x, z, t) => {
+      const l = len2(t[0] - x, t[2] - z), dx = (t[0] - x) / l, dz = (t[2] - z) / l, y = this.hAt(x - dx * 1.1, z - dz * 1.1) + 0.6;
+      let sum = 0;
+      for (const u of CAM_LINES) for (let d = 0.2; d < CAM_ROOM + 0.01; d += 0.2) {
+        const px = x - dx * (1.1 + d) - dz * u, pz = z - dz * (1.1 + d) + dx * u;
+        if (this.ground(px, pz) > y + d * 0.35 || !roomy(px, pz, CAM_GAP)) break;   // (the camera rides up a slope with him, not a bank)
+        sum += 0.2;
+      }
+      return sum / CAM_LINES.length;
+    };
+    for (const V of VISTAS) {
+      const P = posts[V.id];
+      if (!P) continue;
+      const [x0, z0, r0, r1, views] = P, spot = (x, z) => this.postOk(x, z, reach) && !earlier.some((e) => len2(e.x - x, e.z - z) < 2) && !snow.some(([u, v]) => len2(u - x, v - z) < SLED.half + 1);
+      const before = (x, z, t) => { const l = len2(t[0] - x, t[2] - z), sx = x - ((t[0] - x) / l) * 1.1, sz = z - ((t[2] - z) / l) * 1.1; return open(sx, sz, 0.4) && reaches(sx, sz, t); };   // the sketcher's place, a step back
+      const near = tall.filter((t) => len2(t.x - x0, t.z - z0) < r1 + VIEW_CLEAR + 4);
+      let q = null, to = null;
+      const first = (ok, twice) => {   // the best view first
+        for (const t of views) if (!q && t && (q = this.postNear(R, x0, z0, r0, r1, (x, z) => spot(x, z) && ok(x, z, t) && reaches(x, z, t) && before(x, z, t), twice))) to = t;
+      };
+      // in its ring with nothing tall near in the view and room for the camera at the sketcher's back
+      first((x, z, t) => clear(near, x, z, t) && room(x, z, t) > CAM_ROOM - 0.01, false);
+      if (!q) {   // else there with the most room, whichever the view
+        let best = -1;
+        for (let dz = -r1; dz <= r1; dz += 0.125) for (let dx = -r1; dx <= r1; dx += 0.125) {
+          const x = r3(x0 + dx), z = r3(z0 + dz), d = len2(dx, dz);
+          if (d < r0 || d > r1 || !spot(x, z)) continue;
+          for (const t of views) if (t && clear(near, x, z, t) && reaches(x, z, t) && before(x, z, t)) { const m = room(x, z, t); if (m > best) { best = m; q = { x, z }; to = t; } }
+        }
+      }
+      first(() => true, false);   // else anywhere in its ring, else as near as the rule allows
+      first(() => true, true);
+      if (!q) continue;
+      const yaw = Math.atan2(to[0] - q.x, to[2] - q.z);
+      out.push({ id: V.id, x: q.x, y: r3(this.hAt(q.x, q.z)), z: q.z, rot: +Math.atan2(q.x - to[0], q.z - to[2]).toFixed(4), look: { yaw: +yaw.toFixed(4), pitch: +(V.pitch * D2R).toFixed(4) }, to: to.map(r3), solid: { ...VISTA_SOLID.post } });
+    }
+    this.vistas = out;
+  }
+
   /** home's five Lamplighter benches (S-082a; docs/roadmap/bible/atlas-home.md#benches, pass row 9): W.waystones = [{ id: 'b1',
    *  name, region, x, y, z, facing, solid: { hx, hz, h } }] in content/benches.js HOME_BENCHES order (append-only, save-stable
    *  ids). A post-pass like placeReasons: its own RNG stream, nothing added to the world's lists (attachPost makes each a solid
@@ -2224,13 +2374,13 @@ export class World {
    *  BENCH_LEVEL; ahead of it, where Pip stands up (BENCH_FRONT) and out to 2.6 m, is open, walkable and reached; ≥ 2 m
    *  from every earlier pass item, portal and arrival spawn and 1 m off the sled run's snow; a row with an `open` view has
    *  no tree and nothing tall in the middle of it (BENCH_VIEW). b1 stands on
-   *  Shellby's side of the z = 9 test line ("beside Shellby's spot by the altar"), its whole box 1.2 m off it. (It runs after placeCourses, which shipped first; a pass that comes later, Nell's Jetty
+   *  Shellby's side of the z = 9 test line ("beside Shellby's spot by the altar"), its whole box 1.2 m off it. (It runs after placeVistas, row 8; a pass that comes later, Nell's Jetty
    *  of row 5 among them, goes before this one and joins `earlier`.) */
   placeBenches() {
-    const R = new RNG(this.seed * 101 + 41), reach = this.postWalkWith(this.postSolids(['reasons', 'thorns', 'courses']));
+    const R = new RNG(this.seed * 101 + 41), reach = this.postWalkWith(this.postSolids(['reasons', 'thorns', 'courses', 'vistas', 'hootsBoard']));
     const out = [], S = KIT_SOLID.bench, r3 = (v) => +v.toFixed(3), lm = (id) => this.landmarks.find((l) => l.id === id);
-    const earlier = [].concat(this.shells || [], this.lanterns || [], this.secrets || [], this.reasons || [], this.thorns || [], this.courses || [],
-      (this.courses || []).flatMap((c) => (c.finish ? [c.finish] : [])), this.portalAnchors || [], this.rootDoor ? [this.rootDoor] : [], (this.portalAnchors || []).concat(this.rootDoor ? [this.rootDoor.portal] : []).map((p) => (this.spawns || {})[p.back] || {})).filter((q) => q.x != null);
+    const earlier = [].concat(this.shells || [], this.lanterns || [], this.secrets || [], this.reasons || [], this.thorns || [], this.courses || [], this.vistas || [], this.hootsBoard || [], this.hollowDoors || [],
+      (this.courses || []).flatMap((c) => (c.finish ? [c.finish] : [])), this.portalAnchors || [], this.rootDoor ? [this.rootDoor] : [], (this.portalAnchors || []).concat(this.rootDoor ? [this.rootDoor.portal] : [], (this.hollowDoors || []).map((d) => d.portal)).map((p) => (this.spawns || {})[p.back] || {})).filter((q) => q.x != null);
     const snow = (this.courses || []).flatMap((c) => c.line || []);
     const nearest = (pts, x, z) => pts.reduce((a, p) => (len2(p.x - x, p.z - z) < len2(a.x - x, a.z - z) ? p : a), pts[0]);
     const bridge = this.bridges.find((b) => b.id === 'peaks'), hoot = this.npcSpots.hoot, mill = lm('meadow'), b150 = (150 * Math.PI) / 180;

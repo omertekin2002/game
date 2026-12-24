@@ -39,7 +39,7 @@ export const EV = {
   SAVE: 'save',                 // save                 { quiet }
   VIEW_MODE: 'viewMode',        // view (F2)            { mode, prev }
   FOV: 'fov',                   // view (F2)            { v, h, px }
-  MODAL: 'modal',               // game.frame tracker   { modal: null|'dlg'|'shop'|'pause'|'controls'|'map'|'log'|'ending'|'settings'|'journal', prev }
+  MODAL: 'modal',               // game.frame tracker   { modal: null|'dlg'|'shop'|'pause'|'controls'|'map'|'log'|'ending'|'settings'|'journal'|'letter'|'board', prev }
   POINTER_LOCK: 'pointerLock',  // lock (F2)            { locked }
   DEVICE: 'device',             // input (F2)           { device }
   SETTINGS: 'settings',         // settings.set         { key, value }
@@ -51,6 +51,7 @@ export const EV = {
   QUEST: 'quest',               // quests module (S-036)  { id, step (integer | 'done'), done }  a quest started or moved on
   BENCH: 'bench',               // sitting on a Lamplighter bench (S-080, js/travel-mod.js)  { id, realm, first }  first: it was not found before
   HINT: 'hint',                 // ask the HUD for a hint (any package → WP6 queues it)  { id, text }
+  SKETCH: 'sketch',             // a vista sketched (S-076, js/vistas-mod.js)  { id, first, n }  first: it is new, n: views sketched so far
   PUZZLE: 'puzzle',             // a dungeon puzzle entity changed (S-052, js/dungeon-mod.js)  { dungeon, id, on }  a plate down / up, a door open / shut, a key taken; S-053: a switch on / off, a lantern lit, a block pushed / sent home, a lever pulled
 };
 

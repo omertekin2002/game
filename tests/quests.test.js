@@ -59,15 +59,17 @@ describe('the adapters on every save fixture', () => {
     'sandbox-start': 1,                 // S-030: the sandbox chapter's start, a copy of act1-fresh
     'act1-3carried': 1,                 // two placed, one still carried: seeds stays active until all three are placed
     'act1-bloomed': 'done', 'v6-bloomed': 'done',
+    'v8-ch7': 'done',                   // S-071: the end of chapter 7, with quests of its own in the save
   };
   test('every fixture is listed', () => {
     expect(readdirSync(FIXTURES).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort()).toEqual(Object.keys(ACT1).sort());
   });
   test('every fixture: mq-act1 is at its step, active unless done, and no adapter writes S.quests', () => {
     for (const [name, want] of Object.entries(ACT1)) {
-      const S = fixture(name);
+      const S = fixture(name), quests = JSON.parse(readFileSync(new URL(name + '.json', FIXTURES), 'utf8')).quests ?? {};
+      expect([name, Object.keys(quests).filter((id) => QUESTS[id]?.adapter)]).toEqual([name, []]);
       expect({ name, step: stepOf(S, 'mq-act1'), active: ids(active(S)).includes('mq-act1'), quests: S.quests })
-        .toEqual({ name, step: want, active: want !== 'done', quests: {} });
+        .toEqual({ name, step: want, active: want !== 'done', quests });
     }
   });
   test('a new game: mq-act1 at talk until the intro is done; bloom once all three are placed', () => {

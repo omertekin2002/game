@@ -513,6 +513,11 @@ describe('the lint catches a planted typo (one brief case per lint function)', (
       ['lintEffect', () => ['set:wenaAwake', 'gems:-80', 'heart', 'give:potion', 'take:lantern'].flatMap((e) => lintEffect(e)), [
         'set:wenaAwake: unknown flag wenaAwake', 'gems:-80: gems are taken only by a shop', 'heart: heart is for containers only',
         'give:potion: a view item mirrors a save field and is never given', 'take:lantern: take: is for consumable and delivery items only']],
+      // S-071: a collectible's kind and key are held to the save's own maps (js/save.js COLLECT)
+      ['lintCond', () => lintCond(['collect:acorn>=50', 'collect:acrn>=50']), ['cond: unknown atom collect:acrn>=50']],
+      ['lintEffect', () => ['collect:log:duskwick:1', 'collect:log:duskwick:31', 'collect:acrn:home:a1', 'collect:hollow:archwater:1'].flatMap((e) => lintEffect(e, { kind: 'collectible' })), [
+        'cond: unknown effect collect:log:duskwick:31', 'cond: unknown effect collect:acrn:home:a1', 'cond: unknown effect collect:hollow:archwater:1']],
+      ['lintEffect', () => lintEffect('collect:log:duskwick:1'), ["collect:log:duskwick:1: collect: is for the collectible's own pickup"]],
       ['lintDialogue', () => lintDialogue([{ ...ok, id: 'a.pri', priority: 120 }]), ['a.pri: 7f priority 120 outside 10-100']],
       ['lintStorySources', () => lintStorySources([['set:wennaAwake', 'scene i6'], ['set:wennaAwake', 'quest ch7']]), ['story flag wennaAwake is set from scene i6, quest ch7']],
     ];
@@ -642,6 +647,8 @@ test('every NPCS line and every M01-M02 table line: ≤ 220 characters, known {t
 const TOKEN_CHARS = 8;   // a {token} or {var} counts as 8 characters (charter decision 7: the longest glyph label)
 const BUILD_IMPORT = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["']/;   // what tools/build-pages.mjs reads as an import
 
+/** 7b: a spoken line fits the dialogue box; a letter is one scrollable page (lore.md#rules 3, S-075a) */
+const lengthLimit = (id) => (/^lore\.bottle\.\d+\.body$/.test(id) ? 450 : /^lore\.log\.\d+\.body$/.test(id) ? 560 : 220);
 /** the prefixes a table's header comment lists → [] when it has none */
 const headerPrefixes = (src) => ((src.match(/^\/\/ text ids: (.*)$/m) || [])[1] || '').split(',').map((s) => s.trim().replace(/\.\*$/, '')).filter(Boolean);
 
@@ -664,7 +671,7 @@ function lintText(tables) {
       else seen.set(id, file);
       if (typeof text !== 'string' || !text.length) { bad(id, '7b empty or not a string'); continue; }
       const len = text.replace(/\{[A-Za-z]+\}/g, 'x'.repeat(TOKEN_CHARS)).length;
-      if (len > 220) bad(id, `7b length ${len} (each {token} counts ${TOKEN_CHARS})`);
+      if (len > lengthLimit(id)) bad(id, `7b length ${len} (each {token} counts ${TOKEN_CHARS})`);
       for (const m of text.matchAll(/\{([A-Za-z]+)\}/g)) if (!KEY_TOKENS.includes(m[1]) && !TEXT_VARS.includes(m[1])) bad(id, '7c unknown ' + m[0]);
       if (/[{}]/.test(text.replace(/\{[A-Za-z]+\}/g, ''))) bad(id, '7c stray brace');
       if (BUILD_IMPORT.test(text)) bad(id, '7d reads as an import to tools/build-pages.mjs');
@@ -725,6 +732,8 @@ describe('the text lint catches a bad table (tests/fixtures/text/bad.js)', () =>
     const ok = (id, text) => ({ file: 'ok.js', table: { [id]: text }, src: '// text ids: ui.*' });
     expect(lintText([ok('ui.x.edge', 'x'.repeat(220))])).toEqual([]);
     expect(lintText([ok('ui.x.edge', 'x'.repeat(221))])).toEqual(['ok.js: ui.x.edge: 7b length 221 (each {token} counts 8)']);
+    const lore = (id, n) => lintText([{ file: 'ok.js', table: { [id]: 'x'.repeat(n) }, src: '// text ids: lore.*' }]).length;
+    expect([lore('lore.bottle.3.body', 450), lore('lore.bottle.3.body', 451), lore('lore.log.30.body', 560), lore('lore.log.30.body', 561), lore('lore.log.30.sign', 221), lore('lore.myth.1', 221)]).toEqual([0, 1, 0, 1, 1, 1]);
     expect(lintText([ok('ui.x.vars', TEXT_VARS.map((v) => `{${v}}`).join(' ') + ' {tabNext}')])).toEqual([]);
     expect(lintText([ok('ui.x.from', 'A gift from Wenna, from the "old" days... imported goods.')])).toEqual([]);
     expect(lintText([ok('ui.x.from', 'From "here" on.')])).toEqual([]);   // \bfrom is case-sensitive, as the build's regex is

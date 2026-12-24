@@ -17,7 +17,7 @@ import { QUESTS, advance, quest, start, stepOf, targetPos } from './quests.js';
 import { t } from './text/index.js';
 
 /** the events that advance quests: EV key names (a quest step's `on`) */
-export const ADVANCE_ON = ['TALK_END', 'ITEM_GET', 'KILL', 'CHEST_OPEN', 'BOSS_DEFEATED', 'COLLECT', 'SCENE_END', 'REALM', 'PUZZLE'];
+export const ADVANCE_ON = ['TALK_END', 'ITEM_GET', 'KILL', 'CHEST_OPEN', 'BOSS_DEFEATED', 'COLLECT', 'SCENE_END', 'REALM', 'PUZZLE', 'SKETCH'];
 /** the feed line of a finished quest, or null (activities and errands have their own beats) */
 export function doneToast(q) {
   if (q.kind === 'main') return '✿ ' + t(q.title);

@@ -2188,9 +2188,11 @@ last column. `LIM` entries default to `[3, 0.05]`.
 | `acornWake` | `T({f: 400, f1: 800, d: 0.2, v: 0.1, type: 'triangle'})` (a yawn) + `sparkle` | sapling sprouts |
 | `saplingGrow` | `rootGrow` at rate 1.5 + `leaves` | sapling scales up over 1.2 s |
 | `bottleBob` (**cue**, emitter within 15 m of a washed-up bottle) | `bubble` at 0.4 every 1.8 s + `tink` | `glassway_card_bottle_glint` |
+| `bottleClink` (**cue**, once as Pip comes within 15 m of a Bottle Chain bottle; S-075a) | `bell(t, 2349, 0.4, 0.3)`, `bell(t+0.07, 2793, 0.5, 0.25)`, played at 4 × to carry | a bright glint on the glass |
+| `logChime` (**cue**, once as Pip comes within 8 m of a waiting Lamp Log; S-075a) | `bell(t, 784, 0.6, 0.3)`, `bell(t+0.15, 988, 0.6, 0.28)`, `bell(t+0.3, 1175, 0.8, 0.26)`, played at 2 × | the niche's spiral glows up |
 | `chimeBell` (**cue**, within 30 m) | `bell(t, 2093, 0.6, 0.25)`; interval 3.0 s at 30 m to 0.6 s at 2 m | HUD `icons_hud:chime` pulses at the same rate |
 | `keepsakeTwinkle` (shipped cue) | unchanged | shipped twinkle |
-| `vistaSketch` | `ambPencil` × 2 + `ambPage` | the sketch card appears |
+| `vistaSketch` (S-076 ships it as `sketch`, with its step's recipe) | `N({d: 1.2, v: 0.04, type: 'bandpass', f: 3200, f1: 2600})` | the pencil goes over the sketch card |
 | `memoryTouch` | `bell` 523 / 659 / 784 / 1047 arpeggio, slow attack, rev 0.6 | screen warms to sepia |
 | `questStep` | `bell(t, 1319, 0.8, 0.4)` + `bell(t+0.1, 1760, 1.0, 0.4)` | toast |
 | `journalOpen` / `journalTab` / `journalClose` | `ambPage` / `uiTab` / `ambPage` at rate 0.8 | notebook animates |

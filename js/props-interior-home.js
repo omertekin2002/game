@@ -236,7 +236,7 @@ function nookSconce() {
  *  the middle, `back` m off the wall to `depth`) at niches [x, y] left to right, a brass plaque (its face at z) under them */
 export const SHELF = { r: 0.205, sill: 0.14, back: 0.012, depth: 0.3, niches: [[-0.69, 0.92], [-0.25, 1.24], [0.25, 1.24], [0.69, 0.92]], plaque: { y: 0.42, w: 1.24, h: 0.174, z: 0.348 } };
 /** the triangles of non-indexed geometry g whose normal's z passes keep(nz), as a geometry of their own */
-function faces(g, keep) {
+export function faces(g, keep) {
   const p = g.attributes.position, m = g.attributes.normal, pos = [], nor = [];
   for (let i = 0; i < p.count; i += 3) if (keep(m.getZ(i))) for (let k = i; k < i + 3; k++) { pos.push(p.getX(k), p.getY(k), p.getZ(k)); nor.push(m.getX(k), m.getY(k), m.getZ(k)); }
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -304,16 +304,23 @@ function nookKnothole() {
  *  floor, a warm glow from the arch at the bottom. js/dungeon-mod.js cuts the floor over it: the whole tile, so the well is as
  *  wide (half), a sill closes the floor's edge on the open side and the roots round the others lie on theirs */
 const WELL = { half: 1, deep: 1.2, steps: 6 };
-function nookStairwell() {
-  const o = parts(), b = o.prop, { half: h, deep: D, steps: n } = WELL, run = (h * 2) / n, warm = (y) => Math.max(0, Math.min(1, -y / D));
-  const wall = (w, x, z, ry) => b.quad(w, D, 0, { x, y: -D / 2, z, ry, colorFn: (px, y) => mix(N.rootDark, N.glow, warm(y) * 0.45), glowFn: (px, y) => 0.45 * warm(y), ...plain });
+/** such a well's three walls, its steps, the lit way on at the bottom and the sill, onto b (S-075b: every house's). c: the wall's
+ *  shade, the glow, the steps' and the sill's colours */
+export function stairWell(b, { shade, glow, step, sill }) {
+  const { half: h, deep: D, steps: n } = WELL, run = (h * 2) / n, warm = (y) => Math.max(0, Math.min(1, -y / D));
+  const wall = (w, x, z, ry) => b.quad(w, D, 0, { x, y: -D / 2, z, ry, colorFn: (px, y) => mix(shade, glow, warm(y) * 0.45), glowFn: (px, y) => 0.45 * warm(y), ...plain });
   wall(h * 2, -h, 0, Math.PI / 2); wall(h * 2, h, 0, -Math.PI / 2); wall(h * 2, 0, -h, 0);
   for (let i = 0; i < n; i++) {
     const y = -(D / n) * (i + 1) + 0.06, k = (i + 1) / n;
-    b.box(h * 2, 0.5, run + 0.02, 0, { y: y - 0.25, z: h - run * (i + 0.5), colorFn: () => mix(H.light, N.glow, k * 0.3), glow: 0.04 + 0.2 * k * k, ...plain });
+    b.box(h * 2, 0.5, run + 0.02, 0, { y: y - 0.25, z: h - run * (i + 0.5), colorFn: () => mix(step, glow, k * 0.3), glow: 0.04 + 0.2 * k * k, ...plain });
   }
-  b.disc(0.62, N.glow, { y: -D + 0.26, z: -h + 0.02, seg: 14, glow: 0.6, ...plain });   // the lit way on, under the wall
-  b.box(h * 2, 0.24, 0.1, H.wood, { y: -0.11, z: h - 0.03, ...plain });   // the sill, a hair over the floor
+  b.disc(0.62, glow, { y: -D + 0.26, z: -h + 0.02, seg: 14, glow: 0.6, ...plain });   // the lit way on, under the wall
+  b.box(h * 2, 0.24, 0.1, sill, { y: -0.11, z: h - 0.03, ...plain });   // the sill, a hair over the floor
+}
+/** Pip's Nook's: roots round it */
+function nookStairwell() {
+  const o = parts(), b = o.prop, h = WELL.half;
+  stairWell(b, { shade: N.rootDark, glow: N.glow, step: H.light, sill: H.wood });
   // roots round the hole, half sunk in the floor, open on Pip's side, where the two ends dive into it
   for (const s of [-1, 1]) root(b, [[s * 0.98, -0.1, h + 0.24], [s * 0.96, 0.04, h - 0.02], [s * 0.93, 0.06, 0.4], [s * 0.96, 0.05, -0.35], [s * 0.94, 0.045, -h]], 0.09, N.rootLight, { tseg: 7 });
   root(b, [[-h, 0.045, -0.95], [0, 0.06, -0.94], [h, 0.045, -0.95]], 0.09, N.rootLight, { tseg: 5 });

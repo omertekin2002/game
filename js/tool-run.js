@@ -11,13 +11,16 @@
 //    once when the button comes up or gameplay stops (a menu, dialogue, a cutscene).
 //  itemGetFor(id): the shipped item-get (interact.js itemGet) for a registered item: builtFor(id) (ITEM_MODELS, else a
 //    plain gift box), its icon as the portrait, the lines item.get.<id>.1 / .2 (else its name and description).
-//  itemBeats(evs): what cond.apply returned → each ITEM_BEAT as itemGetFor, queued one after another. The callers are
-//    the scene runner (cutscenes.js sceneBeats: flag steps, `after`, a skip, emit: item) and a Talk's effects
-//    (interact.js); S-036's quest rewards call it too.
+//  itemBeats(evs): what cond.apply returned → each ITEM_BEAT as itemGetFor, queued one after another, and each heart
+//    petal (S-072) as petalGet. The callers are the scene runner (cutscenes.js sceneBeats: flag steps, `after`, a skip,
+//    emit: item) and a Talk's effects (interact.js); S-036's quest rewards call it too. beatKey(ev): what the beat of ev
+//    shows (an item's id, 'petal:<key>'), or null when it has none.
+//  givePetal(key): a heart petal walked into (js/collect-mod.js) or won: the save first, then its beat.
 import { EV } from './events.js';
 import * as items from './items.js';
 import { t, has as hasText } from './text/index.js';
-import { giftBoxBuilt } from './models.js';
+import { giftBoxBuilt, petalBuilt } from './models.js';
+import { PETALS_PER_HEART, givePetal } from './content/collect.js';
 
 /** id → { use(game), hold?(game, dt), release?(game) } */
 export const TOOL_USE = {};
@@ -48,6 +51,12 @@ export function itemGetLines(S, id) {
   return [name ? 'You got the ' + t(name) + '!' : 'You got something!', ...(desc && hasText(desc) ? [t(desc)] : [])];
 }
 
+/** what the item-get beat of a cond.apply event shows: the item's id, 'petal:<key>', or null (no beat) */
+export const beatKey = (e) => (!e ? null : e.ev === 'ITEM_BEAT' && items.item(e.id) ? e.id : e.ev === 'collect' && e.kind === 'petal' ? 'petal:' + e.key : null);
+
+/** seconds a heart petal's box lets presses by (petalGet) */
+const BEAT_HOLD = 0.8;
+
 export const ToolMixin = {
   /** the tool a press uses now: the context tool (game.toolTarget.needs, owned), else the equipped one, else null */
   activeTool() {
@@ -73,7 +82,7 @@ export const ToolMixin = {
   },
   /** each frame (game.frame): drain any queued item-get beat once play is free; run the held tool's hold / release */
   toolFrame(input, dt) {
-    if (this.beatQ && this.beatQ.length && this.playing && this.player.state !== 'item') this.nextBeat();
+    if (this.beatQ && this.beatQ.length && this.playing && this.beatFree()) this.nextBeat();
     const id = this.toolHeld;
     if (!id) return;
     const h = TOOL_USE[id];
@@ -89,20 +98,43 @@ export const ToolMixin = {
     this.itemGet(builtFor(id), iconKey(it.icon) || id, itemGetLines(this.S, id), after);
     return true;
   },
-  /** the events cond.apply returned → plays each { ev: 'ITEM_BEAT', id } as an item-get. Beats queue: one shows at a
-   *  time, waiting while another item-get, dialogue, shop or menu is open, the next when it closes → the number queued */
-  itemBeats(evs) {
-    const ids = (evs || []).filter((e) => e && e.ev === 'ITEM_BEAT' && items.item(e.id)).map((e) => e.id);
-    if (!ids.length) return 0;
-    const q = this.beatQ || (this.beatQ = []);
-    q.push(...ids);
-    if (!this.ui.dlg && !this.ui.shop && !this.ui.menu && this.player.state !== 'item') this.nextBeat();
-    return ids.length;
+  /** heart petal `key` is Pip's (S-072): marked, every sixth a whole heart, saved at once, then its beat → { key, n, heart }
+   *  (js/content/collect.js givePetal), or null when he had it already */
+  givePetal(key) {
+    const r = givePetal(this.S, key);
+    if (!r) return null;
+    this.itemBeats([{ ev: 'collect', kind: 'petal', ...r }]);
+    this.events.emit(EV.COLLECT, { kind: 'petal', key });   // (after its beat is up or queued: a quest reward's comes behind it)
+    this.save(true);
+    return r;
   },
+  /** Pip holds up a heart petal (one box), then the count toward the next heart, or the heart it made. p: givePetal's.
+   *  He may be swinging as he walks into it, and the sword key turns pages: presses count after BEAT_HOLD s */
+  petalGet(p, after) {
+    this.itemGet(petalBuilt(), 'icons_collect:petal', [t('ui.petal.get')], () => {
+      if (p.heart) { this.ui.toast(t('ui.petal.heart')); this.ui.bumpHearts(); }
+      else { this.ui.feed.push(t('ui.petal.count', { n: p.n, total: PETALS_PER_HEART }), { kind: 'gain' }); this.ui.bumpPetals(); }
+      if (after) after();
+    }, { hold: BEAT_HOLD });
+  },
+  /** the events cond.apply returned → plays each { ev: 'ITEM_BEAT', id } as an item-get, and each new heart petal. Beats
+   *  queue: one shows at a time, waiting while another item-get, dialogue, shop or menu is open or Pip is dizzy, the next
+   *  when that is over → the number queued */
+  itemBeats(evs) {
+    const list = (evs || []).filter(beatKey);
+    if (!list.length) return 0;
+    const q = this.beatQ || (this.beatQ = []);
+    q.push(...list);
+    if (!this.ui.dlg && !this.ui.shop && !this.ui.menu && this.beatFree()) this.nextBeat();
+    return list.length;
+  },
+  /** may Pip hold something up now: not while he does already, nor dizzy (it would end the state that wakes him at the Tree) */
+  beatFree() { const s = this.player.state; return s !== 'item' && s !== 'dizzy'; },
   /** show the next queued item-get beat, if any */
   nextBeat() {
-    const id = this.beatQ && this.beatQ.shift();
-    this.beatOn = !!id;
-    if (id) this.itemGetFor(id, () => this.nextBeat());
+    const e = this.beatQ && this.beatQ.shift(), next = () => this.nextBeat();
+    this.beatOn = !!e;
+    if (!e) return;
+    if (e.ev === 'collect') this.petalGet(e, next); else this.itemGetFor(e.id, next);
   },
 };

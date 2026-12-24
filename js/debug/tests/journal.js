@@ -8,11 +8,14 @@
 //            tab selects a tool and equips it (S-037b); the Lore tab lists the keepsakes found, the myth instalments heard
 //            and the three handovers, and Watch again replays each with the save deep-equal (S-038a); Ask the Tree drops the
 //            leaf card with a nudge, then the answer, and changes no save and no HUD marker (S-038b); the Bestiary counts
-//            sightings and poofs (S-046); closing leaves no menu, the world running, and the closing press never swings.
+//            sightings and poofs (S-046); a page too long for the book with no button on it is scrolled by left and right, Hoot's note
+//            after its text (S-074); closing leaves no menu, the world running, and the closing press never swings.
 //   journal-layout  what depends on the viewport or the art: the tab icons from icons_journal (or the glyphs), the HUD audit
-//            with the journal open (the card's size, the list over the detail on a phone, the tab strip beside the title),
+//            with the journal open (the card's size, the list over the detail on a phone, the tab strip beside the title), every
+//            page of the Completion tab whole, whatever is chosen (S-074; run on a sideways phone too, 667x375),
 //            touch: Notes among the top buttons with the audit clean, the letter frame's 4.5:1 contrast and the audit with a
-//            keepsake open, and the bestiary's painted card (or the cream disc).
+//            keepsake open, and the bestiary's painted card (or the cream disc); the map card's title clear of its ✕ (S-075b);
+//            the letter card (S-075a, letters.js).
 import { Assets } from '../../assets.js';
 import { EV } from '../../events.js';
 import { audit, frameContrast } from '../../hud/hud.js';
@@ -21,6 +24,10 @@ import { fmtKeys } from '../../hud/keys.js';
 import { forgetAsked } from '../../hud/journal.js';
 import { addQuests, removeQuests, start as startQuest } from '../../quests.js';
 import { SECRETS } from '../../data.js';
+import { REALMS } from '../../realms/index.js';
+import { STATS } from '../../realms/stats.js';
+import { letterLayoutTests } from './letters.js';
+import { HOME_PORTALS } from '../../content/portals.js';
 import { t as text } from '../../text/index.js';
 
 /** a save fixture by name (fetched from the served repo) → a fresh copy */
@@ -142,7 +149,7 @@ export default function register(suite) {
       t.ok(game.clock.hold, 'the world pauses like under any menu');
       t.eq(ui.journalEl.querySelector('h2').textContent, 'Hoot\'s Field Notes', 'the title');
       let r = read(ui);
-      t.eq(r.tabs.join(), 'quests*,items,bestiary,lore', 'Quests (on), then Items, Bestiary (its ??? entries) and Lore (its keepsake slots)');
+      t.eq(r.tabs.join(), 'quests*,items,bestiary,lore,completion', 'Quests (on), then Items, Bestiary (its ??? entries), Lore (its keepsake slots) and Completion');
       t.eq(JSON.stringify(r.rows.map((x) => [x.title, x.sec, x.chips.join('+')])), JSON.stringify([['The Sneeze', 'Main', 'Starseed Isle']]), 'Act I under Main with its realm chip', r.rows);
       t.eq(r.step, 'Bring the three Starseeds home to the pedestal (0 of 3).', 'act1-fresh (intro done): the seeds step');
       t.eq(r.margin, 'Every quest ends somewhere. I have checked most of them.', 'Hoot\'s margin note for act 1');
@@ -308,8 +315,8 @@ export default function register(suite) {
       try {
         openLore(t);
         let r = readLore(ui);
-        t.eq(r.secs.join('|'), 'Keepsakes', 'act1-fresh: no myth heard, no scene seen, only the keepsakes');
-        t.eq(JSON.stringify(r.rows.map((x) => x.title)), JSON.stringify(['Glowing acorn', 'Keepsake 2 · ???', 'Message in a bottle', 'Keepsake 4 · ???']), 'found ones by their shipped name, the others by slot', r.rows);
+        t.eq(r.secs.join('|'), 'Keepsakes|Bottles', 'act1-fresh: no myth heard, no scene seen, only the keepsakes and the bottles');
+        t.eq(JSON.stringify(r.rows.filter((x) => x.sec === 'Keepsakes').map((x) => x.title)), JSON.stringify(['Glowing acorn', 'Keepsake 2 · ???', 'Message in a bottle', 'Keepsake 4 · ???']), 'found ones by their shipped name, the others by slot', r.rows);
         t.eq(r.margin, 'History is just yesterday with better handwriting.', 'Hoot\'s margin note');
         for (const [i, s] of [[0, SECRETS[0]], [2, SECRETS[2]]]) {
           J(ui).select(i); t.frames(1);
@@ -331,7 +338,7 @@ export default function register(suite) {
         S.flags['inst:1'] = true; S.flags['inst:3'] = true;
         openLore(t);
         let r = readLore(ui);
-        t.eq(r.secs.join('|'), 'The Myth|Keepsakes', 'The Myth first, then the keepsakes');
+        t.eq(r.secs.join('|'), 'The Myth|Keepsakes|Bottles', 'The Myth first, then the keepsakes and the bottles');
         t.eq(JSON.stringify(r.rows.filter((x) => x.sec === 'The Myth').map((x) => x.title)), JSON.stringify([`The sky she came from`, 'Someone very small']), 'exactly the instalments whose flags are set', r.rows);
         t.eq([r.title, r.told, r.myth].join('|'), [`The sky she came from`, 'Elder Shellby told you', text('home.npc.shellby.inst.1')].join('|'), 'the first: its title, "Elder Shellby told you" and its text');
         J(ui).select(1); t.frames(1);
@@ -618,6 +625,34 @@ export default function register(suite) {
         t.eq(r.rows.find((x) => x.key === 'woods').title, '???', 'Grumble Shroom, beaten before the Bestiary, waits to be met again');
       } finally { if (ui.menu) ui.closeMenu(true); t.frames(1); }
     }],
+    ['a page too long for the book: Hoot\'s note follows its text, and with nothing to press left and right scroll it (S-074)', async (t) => {
+      const { game, ui, D } = t;
+      load(t, await fixture('act1-fresh'));
+      const S = game.S, j = J(ui), C = j.card, note = () => (j.marginEl.parentNode === j.detEl ? 'after the text' : 'at the foot'), foot = () => j.footEl.textContent;
+      S.bestiary = { slime: 1 };
+      try {
+        C.style.maxHeight = 'none'; C.style.height = '1000px';
+        openBest(t, 'slime'); j.fitTabs();
+        t.ok(note() === 'at the foot' && !j.long && /buttons/.test(foot()), 'a tall book: the page fits over the note', [note(), foot()]);
+        D.press('right', 0); t.frames(1);
+        t.eq(j.detEl.scrollTop, 0, 'and right does nothing');
+        C.style.height = '380px'; j.fitTabs();
+        const last = () => j.detEl.getBoundingClientRect().bottom - j.marginEl.getBoundingClientRect().bottom;
+        t.ok(note() === 'after the text' && last() < -20, 'a short one: the note is under the text, out of sight', last());
+        t.ok(/scroll/.test(foot()) && !/buttons/.test(foot()), 'and the hints say how to get there', foot());
+        for (let i = 0; i < 12; i++) { D.press('right', 0); t.frames(1); }
+        t.ok(last() >= -1, 'right, to its end', last());
+        for (let i = 0; i < 12; i++) { D.press('left', 0); t.frames(1); }
+        t.eq(j.detEl.scrollTop, 0, 'left, back to the top');
+        D.press('right', 0); t.frames(1); D.press('down', 0); t.frames(1);
+        t.eq(j.detEl.scrollTop, 0, 'the next row starts at its top');
+        j.setTab('quests'); t.frames(1);
+        t.ok(/buttons/.test(foot()), 'a page with buttons: left and right are theirs', foot());
+        const at = j.detEl.scrollTop;
+        D.press('right', 0); t.frames(1);
+        t.ok(j.f === 0 && j.detEl.scrollTop === at, 'right goes to the first', j.f);
+      } finally { C.style.height = C.style.maxHeight = ''; if (ui.menu) ui.closeMenu(true); S.bestiary = {}; t.frames(1); }
+    }],
     ['closing: no menu, the world runs again, and the closing press never swings', async (t) => {
       const { game, ui, D } = t;
       load(t, await fixture('act1-fresh'));
@@ -647,11 +682,34 @@ export default function register(suite) {
         const ico = b.querySelector('.ico.jtico'), cell = ico && ico.querySelector('.icell');
         return { t: b.dataset.t, img: !!cell && !ico.classList.contains('noimg'), glyph: ico ? ico.querySelector('.ifb').textContent : '', shown: ico ? getComputedStyle(ico.querySelector('.ifb')).display !== 'none' : false, bg: cell ? cell.style.backgroundImage : '' };
       });
-      t.eq(tabs.map((x) => x.t + ':' + x.glyph).join(), 'quests:✎,items:▣,bestiary:♞,lore:❦', 'each tab has its icon box with its fallback glyph', tabs);
+      t.eq(tabs.map((x) => x.t + ':' + x.glyph).join(), 'quests:✎,items:▣,bestiary:♞,lore:❦,completion:✿', 'each tab has its icon box with its fallback glyph', tabs);
       if (icons) t.ok(tabs.every((x) => x.img && !x.shown && /icons_journal\.webp/.test(x.bg)), 'the icons_journal cells show; the glyphs hide', tabs);
       else t.ok(tabs.every((x) => !x.img && x.shown), 'without the sheet the glyphs show', tabs);
       if (innerWidth > 640) t.eq(ui.journalEl.querySelector('.card').classList.contains('jcover'), !!cover, 'the painted cover class follows the art');
       ui.closeMenu(true); t.frames(1);
+    }],
+    ['the tab strip is fitted again when the painted cover arrives under an open card (S-074)', async (t) => {
+      const { ui, D } = t, j = J(ui), C = j.card, tight = () => j.tabsEl.classList.contains('jtight');
+      load(t, await fixture('act1-fresh'));
+      if (!art('ui_journal_cover') || innerWidth <= 640) { t.ok(j.cover === 'none' || innerWidth <= 640, 'no painted pages to fit here'); return; }
+      const ready = async () => { for (let i = 0; i < 100 && j.cover === 'loading'; i++) await t.wait(50); };
+      try {
+        D.press('journal', 0); t.frames(2); await ready();
+        // a card whose tabs fit on the plain page and not inside the painted one, whose margins are wider
+        let w = 0;
+        for (let x = 600; x < 1250 && !w; x += 10) {
+          C.style.width = x + 'px';
+          C.classList.remove('jcover'); j.fitTabs(); const plain = tight();
+          C.classList.add('jcover'); j.fitTabs(); if (!plain && tight()) w = x;
+        }
+        t.ok(w > 0, 'there is such a width', w);
+        C.style.width = w + 'px'; C.classList.remove('jcover'); j.fitTabs();
+        t.ok(!tight(), 'before the painting: every tab has its name');
+        j.cover = 'idle'; j.loadCover(); await ready();
+        t.ok(C.classList.contains('jcover') && tight(), 'with it: only the open one');
+        const h2 = C.querySelector('h2').getBoundingClientRect(), tb = j.tabsEl.getBoundingClientRect();
+        t.ok(tb.left >= h2.right && tb.top < h2.bottom, 'and the strip is still beside the title', [h2.right, h2.bottom, tb.left, tb.top]);
+      } finally { C.style.width = ''; ui.closeMenu(true); t.frames(1); }
     }],
     ['hud.audit() is clean with the journal open (this viewport); the card keeps its size', async (t) => {
       const { ui, D } = t;
@@ -661,6 +719,7 @@ export default function register(suite) {
       D.press('journal', 0); t.frames(2); await A('journal-play');
       J(ui).setTab('items'); t.frames(1); await A('journal-items');
       J(ui).setTab('bestiary'); t.frames(1); await A('journal-bestiary');
+      J(ui).setTab('completion'); t.frames(1); await A('journal-completion');
       J(ui).setTab('quests'); t.frames(1);
       const r = ui.journalEl.querySelector('.card').getBoundingClientRect(), W = innerWidth, H = innerHeight;
       t.note('card', [Math.round(r.width), Math.round(r.height), W, H, ui.u]);
@@ -669,16 +728,71 @@ export default function register(suite) {
       const L = ui.journalEl.querySelector('.jlist').getBoundingClientRect(), Dt = ui.journalEl.querySelector('.jdetail').getBoundingClientRect();
       if (W <= 640) t.ok(L.bottom <= Dt.top + 1 && L.height <= H * 0.4 + 1, 'the list sits over the detail, at most 40 % high', [L.top, L.bottom, Dt.top, H]);
       else t.ok(L.right <= Dt.left + 1, 'the list page left of the detail page', [L.right, Dt.left]);
-      if (W > 640) {   // S-046: four tabs still sit beside the title (a wrapped strip steals the detail page's height)
-        const h2 = ui.journalEl.querySelector('.jhead h2').getBoundingClientRect(), tb = ui.journalEl.querySelector('.jtabs').getBoundingClientRect();
-        t.ok(tb.left >= h2.right && tb.top < h2.bottom, 'the tab strip shares the title\'s line', [h2.right, h2.bottom, tb.left, tb.top]);
-      }
+      // S-046, S-074: the tabs sit beside the title (a wrapped strip steals the detail page's height), on an upright phone under it;
+      // whichever is open, the strip stays on the card, and the open tab has its name. The narrowest upright phone too
+      const strip = ui.journalEl.querySelector('.jtabs'), C = ui.journalEl.querySelector('.card');
+      try {
+        for (const width of W <= 640 && H > W ? ['', '320px'] : ['']) {
+          C.style.width = width; J(ui).fitTabs();
+          const head = strip.parentNode.getBoundingClientRect();
+          for (const { id } of J(ui).tabs) {
+            J(ui).setTab(id); t.frames(1);
+            const d = id + (width && ' at ' + width), h2 = ui.journalEl.querySelector('.jhead h2').getBoundingClientRect(), tb = strip.getBoundingClientRect(), on = strip.querySelector('.jtab.on > span:not(.ico)');
+            if (W > 640 || W > H) t.ok(tb.left >= h2.right && tb.top < h2.bottom, d + ': the tab strip shares the title\'s line', [h2.right, h2.bottom, tb.left, tb.top]);
+            t.ok(tb.left >= head.left - 0.5 && tb.right <= head.right + 0.5, d + ': the strip is on the card', [head.left, head.right, tb.left, tb.right]);
+            t.ok(on && on.offsetWidth > 20 && on.getBoundingClientRect().right < tb.right, d + ': the open tab shows its name', on && on.offsetWidth);
+          }
+        }
+      } finally { C.style.width = ''; J(ui).fitTabs(); }
+      J(ui).setTab('quests'); t.frames(1);
       ui.closeMenu(true); t.frames(1);
       ui.openPause(); ui.onPauseChoice(4); t.frames(1); await A('journal-pause');
       ui.closeMenu(true); t.frames(1);
       const total = out.reduce((s, x) => s + x[1], 0);
       if (total) t.note('list', out.filter((x) => x[1]));
       t.eq(total, 0, 'forbidden overlaps');
+    }],
+    ['the Completion pages: whatever is chosen, its text and what is to go stand whole on the page, and no name is cut (S-074)', async (t) => {
+      const { game, ui } = t, j = J(ui), D = j.detEl, q = (e) => e.getBoundingClientRect(), cut = (e) => e.scrollWidth > e.clientWidth + 1;
+      const low = (e) => { const R = document.createRange(); R.selectNodeContents(e); return Math.max(...[...R.getClientRects()].map((r) => r.bottom)); };
+      /** every page of the save in play → what is wrong; `room`: each has to fit (else one that scrolls will do) */
+      const look = (what, room = true) => {
+        const out = [];
+        if (ui.menu) ui.closeMenu(true);
+        t.D.press('journal', 0); t.frames(2); j.setTab('completion');
+        for (const h of j.listEl.querySelectorAll('.jcgroup[aria-expanded="false"]')) j.listEl.querySelector(`[data-g="${h.dataset.g}"]`).click();
+        for (const e of j.listEl.querySelectorAll('.jtt')) if (cut(e) || q(e).right > q(e.closest('.jrow').querySelector('.jcn')).left + 0.5) out.push([what, 'the list', e.textContent]);
+        for (let i = 0; i < j.rows.length; i++) {
+          j.select(i);
+          const r = j.rows[i], name = r.row ? r.row.k : r.group.id, text = [...D.querySelectorAll('.jdt, .jstat, .jstep, .jcleft li > span:not(.ico)')], over = Math.max(...text.map(low)) - q(D).bottom;
+          if (text.length < 2 || !!r.row !== !!D.querySelector('.jstep') || (!r.row && !r.group.full) !== !!D.querySelector('.jcleft li')) out.push([what, name, 'is not all there']);
+          if (over > 1 && (room || !j.long)) out.push([what, name, 'runs off the page', Math.round(over)]);
+          for (const e of text) if (cut(e)) out.push([what, name, 'cut', e.textContent]);
+          for (const e of D.querySelectorAll('.ico')) if (!q(e).width || (e.classList.contains('noimg') && !e.querySelector('.ifb').textContent)) out.push([what, name, 'no picture']);
+        }
+        return out;
+      };
+      const home = STATS.home, was = { ...home };
+      try {
+        load(t, await fixture('act1-fresh'));
+        t.eq(JSON.stringify(look('a new game')), '[]', 'a new game, where every row has something to go');
+        t.ok(j.rows.length > 12, 'all of it was looked at', j.rows.length);
+        load(t, { ...(await fixture('v8-ch7')), realm: { id: 'home', spawn: null }, px: null, pz: null });
+        (await import(new URL('../../../tests/lib/finished-save.js', import.meta.url).href)).finishSave(game.S);
+        t.eq(JSON.stringify(look('all found')), '[]', 'a finished one, with a tick in every heading');
+        t.ok(j.rows.every((r) => (r.row || r.group).full), 'it is finished');
+        // the kinds of find that later steps bring: each row has its picture, its name and its text; a page may have to scroll
+        load(t, await fixture('act1-fresh'));
+        Object.assign(home, { acorns: ['home:a1'], hollows: ['hollow_home_1'], benches: ['bench:home:b1'], toolFinds: ['gate:home:test'], logs: ['home:14'], fish: ['fish:minnow'] });
+        REALMS.dream_test = { id: 'dream_test', name: 'Test Dream', kind: 'dungeon', parent: 'home', hidden: false };
+        addQuests([{ id: 'ss-99', n: 152, kind: 'side', title: 'qt.errand-ribbit.title', steps: [{ id: 'a', text: 'ui.comp.side' }] }]);
+        t.eq(JSON.stringify(look('everything', false)), '[]', 'with a find of every kind');
+        t.eq(['home', 'game'].map((id) => j.rows.filter((r) => r.row && r.group.id === id).length).join(), '10,11', 'every row there will be');
+      } finally {
+        for (const k of Object.keys(home)) if (!Object.hasOwn(was, k)) delete home[k];
+        Object.assign(home, was); delete REALMS.dream_test; removeQuests(['ss-99']);
+        if (ui.menu) ui.closeMenu(true); t.frames(1);
+      }
     }],
     ['touch: Notes sits in the top buttons, the HUD audit stays clean with the touch controls, and a tap opens it', async (t) => {
       const { ui, input } = t;
@@ -763,5 +877,22 @@ export default function register(suite) {
         } else t.ok(!i3, 'no art: the drawing alone');
       } finally { if (ui.menu) ui.closeMenu(true); S.bestiary = {}; t.frames(1); }
     }],
+    ['the map card: every realm\'s name, and every name on a door that leads to one, fits its title clear of the ✕ (S-075b)', async (t) => {
+      const { game, ui } = t;
+      load(t, await fixture('act1-fresh'));
+      try {
+        ui.openMap(game.player.pos, game.view.yaw, game.S); t.frames(2);
+        await t.nextFrame(); t.settle();
+        const h2 = ui.mapEl.querySelector('.mhead h2'), x = ui.mapEl.querySelector('.mhead .x').getBoundingClientRect(), card = ui.mapEl.querySelector('.card').getBoundingClientRect(), R = document.createRange(), near = [];
+        for (const name of new Set([...Object.values(REALMS), ...HOME_PORTALS].map((r) => r.name))) {
+          h2.textContent = name; R.selectNodeContents(h2);
+          const q = R.getBoundingClientRect(), free = Math.max(x.left - q.right, q.top - x.bottom);
+          near.push([name, Math.round(free)]);
+          t.ok(free >= 4 && q.left >= card.left + 4, `${name}: clear of the ✕, on the card`, [q.left, q.right, x.left, card.left]);
+        }
+        t.note('closest', near.sort((a, b) => a[1] - b[1]).slice(0, 3));
+      } finally { if (ui.menu) ui.closeMenu(true); t.frames(1); }
+    }],
+    ...letterLayoutTests,   // S-075a: the letter card
   ], { desc: 'Hoot\'s Field Notes layout: the tab icons, the HUD audit with the journal open, touch Notes, the letter frame contrast and the painted bestiary card (run on a phone and with ?noassets)', heavy: true, prepare: { view: 'fp', pose: 'spawn', god: true } });
 }

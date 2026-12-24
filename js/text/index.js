@@ -3,7 +3,7 @@
 //  addText(table) merges { id: 'text' } into the one map; an id already there with different text throws.
 //  t(id, vars) → the text, each {name} that vars has as its own key filled in (numbers become String(n)); key tokens
 //    ({interact} ...) stay for fmtKeys. A missing id returns the id itself, never throws, and under ?debug=1 warns once.
-//  has(id), txt(s) (an id's text, or plain text as it is), allText() (a copy of the map, for the lint), loadText(short) → loads js/text/en/<short>.js (a realm's table,
+//  has(id), txt(s) (an id's text, or plain text as it is), allText() (a copy of the map, for the lint), dropText(ids) (a test's own texts, taken out again), loadText(short) → loads js/text/en/<short>.js (a realm's table,
 //    loaded with the realm) and adds it.
 // The core tables below load with the game. Pages build rule: tools/build-pages.mjs checks every import it finds by
 // regex, so no string or comment in js/text/** may put a quote mark right after the words from or import (the content
@@ -32,6 +32,9 @@ export function addText(table) {
   for (const [id, text] of rows) TEXT.set(id, text);
   return rows.length;
 }
+
+/** take text ids out of the map again (what a test planted) */
+export function dropText(ids) { for (const id of ids) TEXT.delete(id); }
 
 function missing(id) {
   const G = globalThis.G;

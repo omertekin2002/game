@@ -139,6 +139,12 @@ Times board goes up on the plaza. **Use** the post to ride down through eight fl
 A missed gate adds two seconds. Your best time and the three rewards are saved; hopping off or quitting half-way costs
 nothing. The post at the bottom takes Pip back to the top.
 
+### Hoot's vistas
+
+Three little easels with an owl on top stand where a view opens: past the Peaks bridge, on the first islet off the Shores and by the
+pond in the Woods. Stand by one, look past it at the view and press **Use** (E, gamepad Y, touch Use) to sketch it: five gems, once
+each. Every sketch is pinned to Hoot's Board at the edge of the plaza, with his caption, and kept in the Field Notes' Lore tab.
+
 ### Sprout Village market
 
 Two finches keep stalls beside the plaza. Fig gives Pip a sunpear once per in-game day, which restores one heart. If
@@ -199,8 +205,9 @@ Open Settings from the pause menu or the title.
 - A completion tracker on the pause menu and the map card: chests opened, heart containers (the four heart chests and
   Miso's shop heart), guardians beaten, regions visited, Starseeds home, errands done, Miso's guardian plushies bought, guardian rematches won and landmark secrets found (0/4), each as found /
   total with a ✓ when full,
-  plus an overall percentage (★ 100% when everything is found). Totals come from the island, so any `?seed=` counts
-  its own chests.
+  plus the whole game's percentage (★ 100% when everything is found). The Field Notes' Completion tab lists what is left land
+  by land, from totals generated out of every realm (`js/realms/stats.js`; run `node tools/realm-stats.mjs` after a change
+  that adds something to find).
 - Art: 2D sprites and painted cards in `assets/`, GLB models listed in `assets/manifest.js`; anything missing falls back
   to a procedural version.
 
@@ -211,8 +218,8 @@ Roadmap and game bible: docs/roadmap/README.md.
 
 ```sh
 bun install
-bun test             # unit tests: world generation, content tables, shop stock, save schema, completion tally, settings, key bindings, dynamic resolution, music track validation
-bun run test:smoke   # headless Chromium: New Game, completion tracker, Continue a v2 save (migration + untouched backup), stored settings, no service worker; fails on any error
+bun test             # unit tests: world generation, content tables, shop stock, the gem ledger (prints what the game pays against what it sells), the playtime model (`node tools/hours.mjs` prints the hours, `--planned` for the whole roadmap), save schema, completion tally and the generated totals (`js/realms/stats.js`), settings, key bindings, dynamic resolution, music track validation
+bun run test:smoke   # headless Chromium: New Game, completion tracker, Continue a v2 save (migration + untouched backup) and a v8 save in Pip's Nook, stored settings, no service worker; fails on any error
 bun run test:skyride # keyboard and touch flight, pause, landing, Save & Quit, perfect lap and persistent crown
 bun run test:pwa     # headless Chromium on the Pages build under /game/: install, offline play, an update, ?nosw=1
 bun run test:opening # headless Chromium, real input only: New Game, Shellby's intro, then look, walk and swing until the first-run coach marks are done; desktop (keyboard + mouse) and a portrait phone (taps, swipe, stick, Swing); checks the portrait objective line keeps "N m" whole; fails on any error
@@ -226,10 +233,10 @@ stay within their size limits, atlas JSON cells fit their images, realm tags mat
 a fallback in `js/realms/fallbacks.js`.
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
-(`.github/workflows/ci.yml`) runs 24 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
-only): `unit`, three `e2e` jobs (`smoke`, `opening`, `skyride`), `pwa`, `playthrough`, and 18 `inpage` jobs (`core-wp1-wp3`,
-`wp4-wp7`, `wp8-wp9-act1`, `bosses`, `story-species-journal` plus `journal-layout` once more at `390x844` with
-`?noassets=all`, `realm` in three shards, `tools`, `dungeons` in four, `act-home`, `duskwick` in three, and `travel` with `travel-layout` at two sizes); heavy suites stay out of CI. Shards are balanced
+(`.github/workflows/ci.yml`) runs 26 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
+only): `unit`, three `e2e` jobs (`smoke`, `opening`, `skyride`), `pwa`, `playthrough`, and 20 `inpage` jobs (`core-wp1-wp3`,
+`wp4-wp7`, `wp8-wp9-act1`, `bosses`, `story-species-journal` plus `journal-layout` again at `390x844` with
+`?noassets=all` and at `667x375`, `realm` in three shards, `tools`, `dungeons` in four, `act-home`, `duskwick` in three, `travel` with `travel-layout` at two sizes, and `collect` at `1920x1080` and at `390x844`); heavy suites stay out of CI. Shards are balanced
 by the tests' measured times (`tests/inpage-times.json`; `node tests/inpage-times.mjs <CI log>` rewrites it). Software WebGL's time is
 mostly pixels, so all but `e2e` and the `wp` jobs set `TEST_DPR=0.5`, which draws the 3D canvas (and the map card) at half its resolution.
 The push of a PR's merge commit to `main` runs only `unit`
@@ -271,6 +278,7 @@ Console helpers live on `G.debug` (full list in `docs/ARCHITECTURE.md` §17), fo
 `standAt('secret', i)` puts Pip in front of keepsake `i` of `G.world.secrets` (0 acorn, 1 stone, 2 bottle, 3 pouch) aimed
 at it, so Use reads it; `G.game.S.secrets` holds the ones found (the tracker's Secrets chip counts them).
 `standAt('reason', id)` does the same for a guardian's reason (`G.world.reasons`, e.g. `'home:reason-grumble-2'`).
+`collect.place('bottle', 1, x, z)` or `collect.place('log', 4, x, z)` puts a Bottle Chain letter or a Lamp Log there to be found.
 `thorns()` lists each thornvine ring of `G.world.thorns` (cut, hits, blocking, pouch opened, position).
 To write a dungeon or a house interior, follow `docs/ARCHITECTURE.md` §9b.10.
 In a dungeon (`G.debug.realm('sandbox_dungeon')`), `dungeon.state()` shows its keys, doors, plates and chests,
@@ -291,7 +299,9 @@ on what it returns makes him jump, `G.debug.mote.clear()` takes him away).
 `G.debug.realm('sandbox_cottage')` goes inside the test cottage (a home interior); its door is the house front in
 `G.debug.realm('sandbox', 'cottage')`. `G.debug.flags.set('wennaAwake', true)` shows the root door on the Great
 Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it); `G.debug.realm('nook')` goes straight into Pip's Nook;
-`G.debug.flags.set('lanternGot', true)` opens the Keepsake Hollow beside it, and the open stair (or
+`G.debug.flags.set('lanternGot', true)` opens the Keepsake Hollow beside it and the lighthouse's door on the Sunny Shores
+(`G.debug.realm('home', 'lighthouse_door')` stands before it, `G.debug.realm('lighthouse')` goes in: up the stair is the bottle
+shelf, filled from `G.game.S.collect.bottle`), and the open stair (or
 `G.debug.realm('under_roots')`, `?debug=1&realm=under_roots`) leads into the first dungeon, Under the Roots: `G.debug.give('lantern')`, then
 `G.debug.dungeon.warp('r7')` stands Pip in the Glow Pit, and `G.debug.dungeon.open('r8:D1')` opens the door its boss will.
 `await G.debug.dungeon.solve('under_roots', { to: 'r10:s1' })` plays the solution up to the Wick Wheel, for a look at what it does (leave `to` out for all of it).
@@ -300,6 +310,9 @@ stands), and `.go('b2')` travels to a found one. `G.debug.realm('sandbox')` has 
 puts it out. Along its shore stand one of each other piece of the kit, a curio to Look at and a practice keepsake; `G.debug.kit.open(true)` opens the
 root-gate, `.read(true)` takes the page from the log niche. `G.debug.flags.set('jettyOpen', true)` puts the World tab on the map card, `G.debug.give('chart')`
 its painted chart, and the flags `ch7`, `ch8`, `ch13`, `ch14` list the lands on it.
+With the Lantern (`G.debug.give('lantern')`) two fairy rings in the Woods have a door in their stump: `G.debug.realm('home', 'hollow_1')` stands before the
+first, and the lit Lantern opens it. `G.debug.realm('hollow_home_1')` and `'hollow_home_2'` go straight into the Hollows; `G.debug.hollow.state()` shows their
+doors and the prize.
 
 In-page tests (`docs/ARCHITECTURE.md` §18) run in the page itself, with `?debug=1`, from the browser console:
 
@@ -310,7 +323,7 @@ await G.debug.test.list()           // suite names, test counts, which are heavy
 ```
 
 `'all'` runs `smoke`, `look`, `feel-basic`, `save-migrate`, `wp1` … `wp9`, `act1`, `story`, `journal`, `realm`, `species`, `bosses`,
-`tools`, `dungeons`, `act-home`, `duskwick` and `travel`. Heavy /
+`tools`, `dungeons`, `act-home`, `duskwick`, `travel` and `collect`. Heavy /
 opt-in suites run only by name: `journal-layout`, `travel-layout`, `wp1-heavy`, `wp2-heavy`, `wp3-heavy`, `wp4-matrix`, `wp5-heavy`,
 `wp6-heavy`, `wp7-hitch` (first thing in a fresh page), `wp7-sweep`, `wp8-perf`, `wp9-heavy`, `bosses-perf`, `bosses-heavy` (Sir Rollo's balance: 50 fights by bots); the GPU
 ones are meant for a 1920×1080 window. The tests restore your save and settings when they finish. A few timing checks

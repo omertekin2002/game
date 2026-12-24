@@ -14,8 +14,9 @@
 //    One leading `!` negates any atom (S-032b): parse sets `neg` and test inverts it. `!!x` is an unknown atom.
 //  setQuestStep(fn): the `quest:` atoms read a quest's step through fn(S, id) (S-036: js/quests.js stepOf, so an adapter
 //    quest's derived step counts; quests.js imports this module, so it hands the hook in rather than being imported).
-import { CFG, REGIONS, SEED_ORDER, errands, progress, rematch, secrets, setCondTest, shop } from './data.js';
-import { TRAVEL_KEY } from './save.js';
+import { REGIONS, SEED_ORDER, errands, progress, rematch, secrets, setCondTest, shop } from './data.js';
+import { COLLECT, TRAVEL_KEY, isCollect } from './save.js';
+import { addHeart, count as collected, givePetal, mark } from './content/collect.js';
 import { matchFlag } from './content/flags.js';
 import { count as itemCount, give as giveItem, take as takeItem, takeable } from './items.js';
 import { has as hasAbility } from './abilities.js';
@@ -85,6 +86,7 @@ const ID = '([a-z0-9_-]+(?::[a-z0-9_.-]+)*)';        // an ID_RE id
 const BARE = '([a-z0-9_-]+)';                        // a bare global id (quests, abilities, NPCs)
 const NUM = '(-?\\d+(?:\\.\\d+)?)';
 const INT = '(\\d+)';
+const KIND = `(${Object.keys(COLLECT).join('|')})`;    // a collectible kind (save v9): any other is an unknown atom or effect
 // [regex, (match) → parsed], tried in order
 const ATOMS = [
   [new RegExp(`^flag:${KEY}$`), (m) => ({ kind: 'flag', key: m[1], neg: false })],
@@ -97,7 +99,7 @@ const ATOMS = [
   [new RegExp(`^quest:${BARE}\\.active$`), (m) => ({ kind: 'quest', id: m[1], op: 'active' })],
   [new RegExp(`^(${Object.keys(COUNTS).join('|')})>=${INT}$`), (m) => ({ kind: 'count', name: m[1], n: +m[2] })],
   [new RegExp(`^boss:${ID}$`), (m) => ({ kind: 'boss', key: m[1] })],
-  [new RegExp(`^collect:([a-z_]+)>=${INT}$`), (m) => ({ kind: 'collect', collect: m[1], n: +m[2] })],
+  [new RegExp(`^collect:${KIND}>=${INT}$`), (m) => ({ kind: 'collect', collect: m[1], n: +m[2] })],
   [/^realm:([a-z_]+)\.visited$/, (m) => ({ kind: 'realm', realm: m[1] })],
   [/^in:([a-z_]+)(?:\.([a-z0-9_-]+))?$/, (m) => ({ kind: 'in', realm: m[1], region: m[2] || null })],
   [new RegExp(`^met:${BARE}$`), (m) => ({ kind: 'flag', key: 'met:' + m[1], neg: false })],
@@ -147,7 +149,8 @@ const EFFECTS = [
   [/^heart$/, () => ({ kind: 'heart' })],
   [new RegExp(`^ability:${BARE}$`), (m) => ({ kind: 'ability', id: m[1] })],
   [new RegExp(`^quest:${BARE}\\.(start|next|done)$`), (m) => ({ kind: 'quest', id: m[1], step: m[2] })],
-  [new RegExp(`^collect:([a-z_]+):${ID}$`), (m) => ({ kind: 'collect', collect: m[1], key: m[2] })],
+  // (a key its map would not keep is unknown; so is any fish: or dash: one, whose number only the activity knows)
+  [new RegExp(`^collect:${KIND}:${ID}$`), (m) => (isCollect(m[1], m[2]) ? { kind: 'collect', collect: m[1], key: m[2] } : null)],
   [/^travel:(.+)$/, (m) => (TRAVEL_KEY.test(m[1]) ? { kind: 'travel', key: m[1] } : null)],
   [/^scene:([A-Za-z0-9_.-]+)$/, (m) => ({ kind: 'scene', id: m[1] })],
   [/^toast:([A-Za-z0-9_.:-]+)$/, (m) => ({ kind: 'toast', id: m[1] })],
@@ -194,7 +197,7 @@ function holdsAtom(S, p, ctx) {
     }
     case 'count': return COUNTS[p.name](S) >= p.n;
     case 'boss': return !!obj(S.bosses)[p.key];
-    case 'collect': return Object.keys(obj(obj(S.collect)[p.collect])).length >= p.n;   // S.collect arrives in v9
+    case 'collect': return collected(S, p.collect) >= p.n;
     case 'realm': return realmVisited(S, p.realm);
     case 'in': {
       const realm = ctx.realm || obj(S.realm).id || 'home';
@@ -273,11 +276,7 @@ export function apply(S, effects, ctx = {}) {
         ev({ ev: 'gems', n: S.coins - had });
         break;
       }
-      case 'heart':
-        S.maxHp = Math.min(CFG.maxHp, (S.maxHp || CFG.startHp) + 2);
-        S.hp = S.maxHp;
-        ev({ ev: 'heart', maxHp: S.maxHp });
-        break;
+      case 'heart': ev({ ev: 'heart', maxHp: addHeart(S) }); break;
       case 'ability': {
         const A = S.abilities = obj(S.abilities);
         if (A[p.id] !== true) { A[p.id] = true; ev({ ev: 'ability', id: p.id }); }
@@ -292,7 +291,12 @@ export function apply(S, effects, ctx = {}) {
         if (next !== q) { Q[p.id] = next; ev({ ev: 'quest', id: p.id, step: next }); }
         break;
       }
-      case 'collect': ev({ ev: 'collect', kind: p.collect, key: p.key }); break;   // a no-op until save v9 (S-071)
+      case 'collect': {   // a second time says nothing
+        const petal = p.collect === 'petal' ? givePetal(S, p.key) : null;   // S-072: every sixth is a heart (its beat: tool-run.js itemBeats)
+        if (petal) { ev({ ev: 'collect', kind: 'petal', ...petal }); if (petal.heart) ev({ ev: 'heart', maxHp: S.maxHp }); }
+        else if (mark(S, p.collect, p.key)) ev({ ev: 'collect', kind: p.collect, key: p.key });
+        break;
+      }
       case 'travel': {
         const T = S.travel = obj(S.travel);
         if (T[p.key] !== true) { T[p.key] = true; ev({ ev: 'travel', key: p.key }); }

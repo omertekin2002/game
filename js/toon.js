@@ -311,6 +311,7 @@ export function toonMat(o = {}) {
   m.userData.sway = sway;
   m.userData.glowK = glowK;
   m.userData.glowLum = glowLum;
+  if (nearM !== U.uNearFade) m.userData.nearFade = nearM;   // (its own band: S-073's fading hood moves it)
   m.userData.instFade = instFade;
   m.userData.lodBand = lodBand;
   m.userData.px = !!o.px;

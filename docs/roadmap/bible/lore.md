@@ -2274,3 +2274,14 @@ this list.
     people gives light at once.
 33. **New flags** for [systems.md](./systems.md)'s dictionary: `moteLetter:<n>` (read), `dormyNight` (day number of the
     last new story), and `seen:dormy.<n>`. No save version bump.
+34. **Bottles and Lamp Logs at play** (2026-12-23, S-075a). A letter is marked and saved as it is opened and its toast comes when the
+    card is folded up, so quitting with the card up loses nothing. A letter counts as one to find (the N of "(n/N)") once its text is in
+    the game. The Lamp Logs section of the Lore tab waits for the first page there is to find; the Bottles section shows from the start,
+    because Bottle 12 is there. An opened bottle is gone; a read niche stays, empty, its spiral dark. A cue is ready again once Pip is 3 m beyond
+    its reach. The letter paper is cut out along its torn edge and washed toward the bottle's paper colour; a log's lines stand
+    on the painted rules. A hand falls back on the game's own rounded font, not the browser's `cursive`, which on some phones is a
+    script a child cannot read. Pressing Use turns a long page down before it closes, and the
+    key hint says so ("read on"). The painted page is drawn on to the end of a longer page, its lower corner always last. A log's chime has a light
+    and sparks at the keystone as its visual twin, and the keystone is darker than the niche, so the spiral shows by day. The pickup feed waits
+    while a card is up. A cue that starts close to Pip plays as soft as it was written. `lore.log.1.body` does not exist: the first page's paragraphs are
+    `lore.myth.1`-`.8` themselves.

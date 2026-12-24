@@ -1,0 +1,196 @@
+{
+  "v": 8,
+  "seed": 7151,
+  "hp": 12,
+  "maxHp": 12,
+  "coins": 236,
+  "potions": 2,
+  "swordLevel": 2,
+  "seeds": {
+    "woods": 2,
+    "peaks": 2,
+    "shores": 2
+  },
+  "chests": {
+    "coin_0": true,
+    "coin_1": true,
+    "coin_2": true,
+    "coin_3": true,
+    "coin_4": true,
+    "hc_meadow": true,
+    "hc_woods": true,
+    "under_roots:r3:&1": true,
+    "under_roots:r4:c1": true,
+    "under_roots:r5:$1": true,
+    "under_roots:r6:%1": true,
+    "under_roots:r6:c1": true,
+    "under_roots:r7:K1": true,
+    "under_roots:r7:c1": true
+  },
+  "bosses": {
+    "woods": true,
+    "peaks": true,
+    "shores": true,
+    "under_roots:rollo": true
+  },
+  "shopHeart": true,
+  "ending": true,
+  "tod": 0.5618055555555574,
+  "visited": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true,
+    "4": true,
+    "nook:n1": true,
+    "under_roots:r1": true,
+    "under_roots:r2": true,
+    "under_roots:r3": true,
+    "under_roots:r4": true,
+    "under_roots:r5": true,
+    "under_roots:r6": true,
+    "under_roots:r7": true,
+    "under_roots:r8": true,
+    "under_roots:r9": true
+  },
+  "introDone": true,
+  "controlsSeen": true,
+  "playTime": 11381.549999999395,
+  "px": -7.31981221333415,
+  "pz": -2.5440763219004254,
+  "facing": 0.6000000000000001,
+  "errands": {
+    "clover": 2
+  },
+  "shells": {
+    "shell1": true,
+    "shell2": true,
+    "shell3": true,
+    "shell4": true,
+    "shell5": true
+  },
+  "plushies": {},
+  "rematches": {},
+  "secrets": {
+    "bottle": true,
+    "acorn": true
+  },
+  "flags": {
+    "calm:woods": 1,
+    "calm:peaks": 2,
+    "calm:shores": 3,
+    "handover:woods": true,
+    "handover:peaks": true,
+    "handover:shores": true,
+    "bloom": true,
+    "wennaAwake": true,
+    "nellHome": true,
+    "scene:i6-wenna-wakes": true,
+    "seen:banner.mq-ch7": true,
+    "scene:ch7-nook": true,
+    "scene:ch7-lantern": true,
+    "lanternGot": true,
+    "scene:ch7-wenna-bottom": true,
+    "rolloCalm": true,
+    "handover:under_roots:rollo": true,
+    "scene:ch7-keepsakes": true,
+    "met:nell": true,
+    "seen:home.nell.lantern": true,
+    "scene:ch7-jetty": true,
+    "jettyOpen": true,
+    "ch7": true,
+    "equip": 1
+  },
+  "realm": {
+    "id": "nook",
+    "spawn": "lift"
+  },
+  "items": {
+    "lantern": 1
+  },
+  "quests": {
+    "act-sledding": 0,
+    "mq-ch7": "done"
+  },
+  "abilities": {
+    "lantern": true
+  },
+  "travel": {},
+  "bestiary": {
+    "slime": 16,
+    "mushroom": 6,
+    "bat": 7,
+    "bee": 3,
+    "snowpuff": 4,
+    "crab": 7,
+    "woods": 1,
+    "peaks": 1,
+    "shores": 1,
+    "dimling": 3,
+    "under_roots:rollo": 1
+  },
+  "dungeons": {
+    "nook": {
+      "rooms": {
+        "n1": true
+      },
+      "open": {
+        "n1:D1": true
+      }
+    },
+    "under_roots": {
+      "rooms": {
+        "r1": true,
+        "r2": true,
+        "r3": true,
+        "r4": true,
+        "r5": true,
+        "r6": true,
+        "r7": true,
+        "r8": true,
+        "r9": true
+      },
+      "state": {
+        "r2:s1": true,
+        "r4:s1": true,
+        "r4:s2": true
+      },
+      "lit": {
+        "r2:l1": true,
+        "r2:l2": true,
+        "r4:l1": true,
+        "r4:l2": true,
+        "r4:l3": true,
+        "r7:l2": true,
+        "r7:l1": true,
+        "r7:l3": true,
+        "r7:l4": true
+      },
+      "open": {
+        "r3:g1": true,
+        "r3:k1": true,
+        "r2:L1": true,
+        "r4:D1": true,
+        "r6:g1": true,
+        "r6:k1": true,
+        "r7:L1": true,
+        "r7:bridge": true,
+        "r7:B1": true,
+        "r8:D1": true
+      },
+      "map": true,
+      "blocks": {
+        "r3:b1": [
+          4,
+          14
+        ]
+      },
+      "keys": 0,
+      "compass": true,
+      "bigKey": true,
+      "done": true
+    }
+  },
+  "controlsV": 2,
+  "pitch": -0.05
+}

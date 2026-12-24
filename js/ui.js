@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { G, sfx, spriteUrl, isMuted, toggleMute } from './core.js';
 import { FACES, isFace, faceHtml } from './hud/portraits.js';
 import { SEED_ORDER, SEEDS, CFG, shop } from './data.js';
+import { PETALS_PER_HEART, petalsHeld } from './content/collect.js';
 import { clamp } from './util.js';
 import { project, refreshViewport } from './hud/projector.js';
 import { settings } from './settings.js';
@@ -25,13 +26,17 @@ import { MenuList, SettingsCard, ControlsCard, Nav } from './hud/menus.js';
 import { trackerHtml } from './hud/tracker.js';
 import { ChartCard } from './hud/chart-card.js';
 import { chartHere, chartKnown, setLandProgress } from './chart.js';
-import { completion } from './completion.js';
+import { completionV2 } from './completion.js';
 import { benchLabel, foundBenches, travelBlock } from './travel.js';
 import { REALMS } from './realms/index.js';
+import { STATS } from './realms/stats.js';
 import { Journal } from './hud/journal.js';
 import './hud/journal-items.js';   // registers the journal's Items tab (S-037b)
 import './hud/journal-best.js';    // registers the journal's Bestiary tab (S-046)
 import './hud/journal-lore.js';    // registers the journal's Lore tab (S-038a)
+import './hud/journal-completion.js';   // registers the journal's Completion tab (S-074)
+import { BoardCard, SketchCard } from './hud/sketches.js';
+import { LetterCard } from './hud/letter.js';
 import { equipped, item as itemDef, itemText } from './items.js';
 import { t as text } from './text/index.js';
 
@@ -67,18 +72,31 @@ const graphemes = (() => { try { const g = new Intl.Segmenter(undefined, { granu
 /** this frame's dt (the clock's clamped, snapped frame time; 1/60 before the clock exists) */
 const frameDt = () => { const c = G.clock; return c && c.dt > 0 ? Math.min(c.dt, 0.1) : 1 / 60; };
 const reduceQ = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
-/** the desktop top-row fit (pure, so tests can try any viewport): hearts columns, compass size, boss bar width (0 = CSS).
+/** hearts to a row (S-072: 14 hearts are two of them), and on a window too narrow for that */
+export const HEART_COLS = 7, HEART_COLS_NARROW = 4;
+/** where the petal ring stands among n hearts in rows of c: right of the last one → [column, row], from 0 */
+export const ringAt = (n, c) => [((n - 1) % c) + 1, Math.floor((n - 1) / c)];
+/** the top-row fit (pure, so tests can try any viewport): hearts columns, compass size, boss bar width (0 = CSS).
  *  lay, w (CSS px), u (scale unit), n (heart containers), mini (minimap shown), hs (HUD size), cnt (the gem + potion
- *  counters' width in px; they sit just under one row of hearts, level with the compass's lower edge)
+ *  counters' width in px; they sit just under one row of hearts, level with the compass's lower edge), ring (the petal ring
+ *  is shown: one more place right of the last heart), left (px from the left edge to the hearts, on a sideways phone), right (px
+ *  from the right edge that a sideways phone's top row of touch buttons takes, 0 without them)
  *  → { cols, cw, ch, bw } */
-export function topFit(lay, w, u, n, mini, hs = 1, cnt = 160 * u) {
-  if (lay !== 'desk') return { cols: 5, cw: lay === 'land' ? 360 * hs : Math.min(w - 28, 420), ch: 28 * hs, bw: 0 };
-  const full = TH.compassW * u, hw = 39 * u, left = 24 * u, right = mini ? (24 + TH.miniSize) * u : 0, gap = 12;
-  const heartsW = (c) => Math.min(n, c) * hw;
+export function topFit(lay, w, u, n, mini, hs = 1, cnt = 160 * u, ring = false, left = 24 * u, right = 0) {
+  // a portrait phone's compass is a row of its own, under two rows of hearts
+  if (lay === 'port') return { cols: HEART_COLS, cw: Math.min(w - 28, 420), ch: 28 * hs, bw: 0 };
+  const land = lay === 'land', hw = land ? 20 : 39 * u, gap = land ? 10 : 12;   // (styles.css --hw + --hg)
+  const full = land ? 360 * hs : TH.compassW * u, minimap = mini && !land ? (24 + TH.miniSize) * u : 0, min = land ? 160 : 200 * u;
+  const heartsW = (c) => Math.max(Math.min(n, c), ring ? ringAt(n, c)[0] + 1 : 0) * hw;
   // the widest centred compass that fits: beside one row of hearts and the counters under it (two rows of hearts push
   // the counters below the compass), and the minimap
-  const room = (c) => (w / 2 - Math.max(left + Math.max(heartsW(c), n > c ? 0 : cnt), right) - gap) * 2;
-  const cols = room(10) >= full ? 10 : 5;
+  const room = (c) => (w / 2 - Math.max(left + Math.max(heartsW(c), n > c ? 0 : cnt), land ? right : minimap) - gap) * 2;
+  if (land) {
+    // the boss bar is level with the counters here too, whatever the hearts do, and with the lower edge of the touch buttons
+    const bar = (w / 2 - Math.max(left + Math.max(heartsW(HEART_COLS), cnt), right) - gap) * 2;
+    return { cols: HEART_COLS, cw: Math.max(min, Math.min(full, room(HEART_COLS))), ch: 28 * hs, bw: Math.max(min, Math.min(360, bar)) };
+  }
+  const cols = room(HEART_COLS) >= full ? HEART_COLS : HEART_COLS_NARROW;
   const cw = Math.max(200 * u, Math.min(full, room(cols)));
   // the boss bar sits a row lower: beside the counters and a second row of hearts
   const bw = Math.max(200 * u, Math.min(640 * u, w - 32, (w / 2 - left - Math.max(heartsW(cols), cnt) - gap) * 2));
@@ -91,8 +109,8 @@ export class UI {
     this.floaters = [];
     this.dlg = null;
     this.shop = null;
-    this.menu = null; // 'pause' | 'settings' | 'controls' | 'map' | 'log' | 'journal' | 'bench' | 'ending' | null
-    this.shown = { hp: -1, maxHp: -1, coins: -1, potions: -1, seeds: -1, tool: -1 };
+    this.menu = null; // 'pause' | 'settings' | 'controls' | 'map' | 'log' | 'journal' | 'letter' | 'board' | 'bench' | 'ending' | null
+    this.shown = { hp: -1, maxHp: -1, petals: -1, coins: -1, potions: -1, seeds: -1, tool: -1 };
     this.vw = window.innerWidth; this.vh = window.innerHeight;
     this.frameMs = []; this.markers = [];
     this.build();
@@ -109,7 +127,9 @@ export class UI {
     this.hud = el('div', 'off', null, R); this.hud.id = 'hud';
     const tl = el('div', 'col', null, this.hud); tl.id = 'tl';
     this.hearts = el('div', '', null, tl); this.hearts.id = 'hearts';
-    this.counters = el('div', '', `<div class="counter gems">${cimg('coin', gemFb)}<b>0</b></div><div class="counter pots">${cimg('potion', potFb)}<b>0</b></div>`, tl); this.counters.id = 'counters';
+    // the petals held toward the next heart (S-072): a six-petal flower right of the last heart, hidden with none
+    this.petalRing = el('div', 'hidden', '<div></div>'.repeat(PETALS_PER_HEART), tl); this.petalRing.id = 'petalring';
+    this.counters = el('div', '', `<div class="counter gems">${cimg('coin', gemFb)}<b>0</b></div><div class="counter pots">${cimg('potion', potFb)}<b>0/${CFG.potionMax}</b></div>`, tl); this.counters.id = 'counters';
     this.feedEl = el('div', '', null, tl); this.feedEl.id = 'feed';
     this.feed = new Feed(this.feedEl);
     const tc = el('div', 'col', null, this.hud); tc.id = 'tc';
@@ -125,6 +145,8 @@ export class UI {
     this.keyHintsEl = el('div', '', null, this.hud); this.keyHintsEl.id = 'keyhints';
     // the equipped-tool slot (S-035b): bottom right above the key hints; hidden with no tool owned (updateHud)
     this.toolEl = el('div', 'hidden', null, this.hud); this.toolEl.id = 'toolslot';
+    // a view being sketched (S-076, js/vistas-mod.js): a paper card in the lower right
+    this.sketchCard = new SketchCard(el('div', '', null, this.hud), R); this.sketchCard.el.id = 'sketchcard';
     // ---- world-anchored + overlays (DOM order = stacking, ARCHITECTURE §6)
     this.promptEl = el('div', 'prompt hidden', '<span class="pk"></span><span class="pv"></span><span class="pn"></span>', R);
     this.promptEl.id = 'prompt';
@@ -167,6 +189,9 @@ export class UI {
     this.journalEl = this.overlay('journal', `<div class="card panel journal"><div class="jhead"><h2></h2><div class="jtabs" role="tablist"></div></div>
       <div class="jbody"><div class="jlist"></div><div class="jdetail"><div class="jdbody"></div><div class="jmargin"></div></div></div>
       <div class="cfoot"><span class="small fkeys"></span><button class="btn sm" data-close>Back</button></div></div>`);
+    this.boardEl = this.overlay('board', '<div class="card panel bcard"></div>');   // Hoot's Board (S-076, js/hud/sketches.js)
+    // a letter or a page of the Lamplighters' Book (S-075a, js/hud/letter.js): one sheet of paper
+    this.letterEl = this.overlay('lettercard', `<div class="card lcard"><div class="lview"></div><div class="lfoot"><span class="small fkeys"></span><button class="btn sm" data-close>${esc(text('ui.letter.close'))}</button></div></div>`);
     this.endingEl = this.overlay('ending', `<div class="eart"></div><div class="card panel"><div class="et">✿ Starseed Isle is blooming again! ✿</div><div class="es">Thanks for playing</div>
       <div class="ex"></div></div>`);
     this.fadeEl = el('div', '', null, R); this.fadeEl.id = 'fade';
@@ -201,12 +226,14 @@ export class UI {
     this.mapCard = new MapCard($('.card', this.mapEl));
     this.mapCard.onChange = (wp) => { uiSfx(wp ? 'waypoint' : 'uiBack'); this.markersDirty = true; };
     this.journal = new Journal($('.card', this.journalEl), this);
+    this.board = new BoardCard($('.card', this.boardEl), this);
+    this.letter = new LetterCard($('.card', this.letterEl), this);
     // S-080: the found benches on it, and the chart on its World tab
     this.mapCard.onSelect = () => this.mapBar();
     $('[data-travel]', this.mapEl).addEventListener('click', () => this.travelTo(this.mapCard.sel));
     this.mapCard.onTravel = (b) => this.travelTo(b);
     this.chart = new ChartCard($('.cchart', this.mapEl), () => this.chartPick());
-    setLandProgress((S, id) => (id === 'home' && G.game.homeFinds ? completion(G.game.homeFinds, S).pct / 100 : null));
+    setLandProgress((S, id) => { const g = completionV2(S, STATS, REALMS).groups.find((q) => q.id === id); return g && g.visited && g.total ? g.found / g.total : null; });   // S-074: the share of a land's finds
     $('.mtabs', this.mapEl).addEventListener('click', (e) => { const b = e.target.closest('[data-mt]'); if (b) this.setMapTab(b.dataset.mt); });
     this.pauseList = new MenuList([...this.pauseEl.querySelectorAll('.menu button')], (i) => this.onPauseChoice(i));
     this.menuNav = new Nav();
@@ -280,22 +307,29 @@ export class UI {
     this.promptSized = false;                   // the pill's size is measured again at the new scale (placePrompt)
     if (this.settingsCard && this.settingsCard.open) this.settingsCard.cue();
     if (this.menu === 'map' && this.mapTab === 'land') { this.mapCard.fit(); this.placeBar(); }   // (a phone turned with the map open)
+    if (this.journal && this.journal.open) this.journal.fitTabs();
     if (G.input && G.input.layoutTouch) G.input.layoutTouch();
   }
-  /** the top row on a desktop layout: hearts (one row of up to 10) at the left, the compass centred, the minimap at the
-   *  right. On narrow windows (portrait tablets, split screens: 601–900 px) the hearts wrap to rows of 5 and the compass
-   *  and the boss bar narrow to the room between them, so late-game hearts never slide under the compass. Then the free
+  /** the top row on a desktop layout: hearts (rows of 7) at the left, the compass centred, the minimap at the right. On
+   *  narrow windows (portrait tablets, split screens: 601–900 px) the hearts wrap to rows of 4, and there and on a sideways
+   *  phone the compass and the boss bar narrow to the room between them, so late-game hearts and the petal ring (one more
+   *  place in their last row, S-072) never slide under the compass, nor on that phone the compass under the touch buttons. Then the free
    *  band under the compass + objective line is measured (safeTop: edge indicators, pips, the anchored prompt and the
    *  coach's top slot stay below it). Runs on resize, on a new heart container and when the minimap setting changes */
   fitTop(force) {
     const lay = this.lay, u = this.u, w = this.vw, hs = settings.get('hudScale') || 1;
-    const S = G.game && G.game.S, n = Math.max(3, Math.round((S && S.maxHp ? S.maxHp : 6) / 2)), mini = this.miniMode !== 'off';
+    const S = G.game && G.game.S, n = Math.max(3, Math.round((S && S.maxHp ? S.maxHp : 6) / 2)), mini = this.miniMode !== 'off', ring = !!(S && petalsHeld(S));
+    const I = G.input, touch = lay === 'land' && !!(I && I.touchVisible && I.lockBtn);
     // everything the fit depends on, checked before the counters are measured: a settings change that moves none of it
     // (a volume slider dragged: applySettings on every input event) returns here without forcing a layout
-    const pre = lay + '|' + w + '|' + u + '|' + n + '|' + mini + '|' + hs + '|' + this.coinDigits;
+    const pre = lay + '|' + w + '|' + u + '|' + n + '|' + mini + '|' + hs + '|' + this.coinDigits + '|' + ring + '|' + touch;
     if (!force && pre === this.fitPre) return;
     this.fitPre = pre;
-    const f = topFit(lay, w, u, n, mini, hs, lay === 'desk' ? this.counters.offsetWidth || 160 * u : 0);
+    const f = lay === 'port' ? topFit(lay, w, u, n, mini, hs) : topFit(lay, w, u, n, mini, hs, this.counters.offsetWidth || 160 * u, ring, lay === 'land' ? this.hearts.parentNode.offsetLeft : undefined,
+      touch ? (parseFloat(getComputedStyle(I.lockBtn).right) || 0) + 40 : 0);   // (the Lock button is the row's last: it comes with a fight, and the compass keeps its size)
+
+    const at = ringAt(n, f.cols), rs = this.petalRing.style;
+    rs.setProperty('--rx', at[0]); rs.setProperty('--ry', at[1]);
     const cols = Math.min(n, f.cols), key = cols + '|' + f.cw.toFixed(1) + '|' + f.bw.toFixed(1) + '|' + f.ch.toFixed(1);
     if (!force && key === this.fitKey) return;
     this.fitKey = key; this.fit = f;
@@ -504,7 +538,7 @@ export class UI {
     if (pt && !busy) this.setPrompt(_v.set(pt.x, pt.y + Math.min(pt.h, 1.6), pt.z), pt, cam, v.bodyOut ? 'world' : 'fp', tt ? 'tool' : 'interact');
     else this.setPrompt(null);
     this.updateHud(S);
-    this.feed.frame();
+    this.feed.frame(this.menu === 'letter');
     this.updateFloaters(dt, cam);
     // way-finding: markers (rebuilt when something changed), compass every frame it changes, objective 4×/s
     const pl = g.player.root.position;
@@ -617,6 +651,15 @@ export class UI {
       }
       sh.hp = S.hp; sh.maxHp = S.maxHp;
     }
+    const pt = petalsHeld(S);
+    if (force || sh.petals !== pt) {
+      const R = this.petalRing;
+      R.classList.toggle('hidden', !pt);
+      [...R.children].forEach((e, i) => e.classList.toggle('on', i < pt));
+      this.fitTop();                             // one more place beside the hearts, or one less
+      if (!force && pt) this.bumpPetals();
+      sh.petals = pt;
+    }
     if (force || sh.coins !== S.coins) {
       const c = $('.gems', this.counters);
       $('b', c).textContent = S.coins;
@@ -657,6 +700,8 @@ export class UI {
       sh.seeds = sk;
     }
   }
+  /** the petal ring pops: one more petal in it */
+  bumpPetals() { const R = this.petalRing; if (R.animate) R.animate([{ transform: 'scale(1.4)' }, { transform: 'scale(1)' }], { duration: 350, easing: 'cubic-bezier(.3,1.8,.6,1)' }); }
   bumpHearts() { [...this.hearts.children].forEach((h, i) => { setTimeout(() => { if (h.animate) h.animate([{ transform: 'scale(1.5)' }, { transform: 'scale(1)' }], { duration: 350, easing: 'cubic-bezier(.3,1.8,.6,1)' }); }, i * 30); }); }
 
   // ---------------------------------------------------------------- minimap & map
@@ -710,7 +755,7 @@ export class UI {
     this.showOverlay(this.mapEl, true);
     const g = G.game, v = G.view, garden = this.W.realm === 'cloudbell', dng = this.W.dungeon || null;
     // S-052b: a dungeon's card is titled with its name (dungeons.md R8), its legend the rooms' colours; a house's
-    // (S-054: one to three rooms, never a boss) has none
+    // (S-054: one to three rooms, never a boss) and a Hollow's (S-073: one room, nothing locked) have none
     const home = !this.W.realm || this.W.realm === 'home';
     this.landTitle = dng ? dng.name || (this.W.R && this.W.R.name) || this.W.realm : home ? 'Starseed Isle' : this.W.R.name;
     this.obj = objective(this.W, S, pl, g && g.npcs);
@@ -721,7 +766,7 @@ export class UI {
     if (this.mapCard.ctx.benches.length) L.push(['icons_hud:marker_bench', '@', text('ui.map.bench')]);
     const has = (g) => Object.values(dng.ents).some((e) => e.glyph === g);
     const swatch = (col, n, cls = '') => `<span><i class="lsw ${cls}" style="background:${col}"></i>${esc(text('ui.map.dungeon.' + n))}</span>`;
-    $('.legend', this.mapEl).innerHTML = dng ? this.W.R && this.W.R.kind === 'interior' ? '' : [swatch(MAP_ROOM, 'room'), swatch(MAP_DOOR.L, 'locked'), has('g') ? swatch(MAP_DOOR.g, 'bud', 'bud') : '', swatch(MAP_DOOR.B, 'boss'), has('^') ? swatch(STAIRS[0], 'stairs', 'stairs') : '', `<span><i class="lsw star">★</i>${esc(text('ui.map.dungeon.treasure'))}</span>`].join('')
+    $('.legend', this.mapEl).innerHTML = dng ? this.W.R && ['interior', 'hollow'].includes(this.W.R.kind) ? '' : [swatch(MAP_ROOM, 'room'), swatch(MAP_DOOR.L, 'locked'), has('g') ? swatch(MAP_DOOR.g, 'bud', 'bud') : '', swatch(MAP_DOOR.B, 'boss'), has('^') ? swatch(STAIRS[0], 'stairs', 'stairs') : '', `<span><i class="lsw star">★</i>${esc(text('ui.map.dungeon.treasure'))}</span>`].join('')
       : garden ? esc(this.obj.text) : L.map(([k, f, n]) => `<span>${iconHtml(k, f, 'lico')}${esc(n)}</span>`).join('');
     $('.mtrack', this.mapEl).innerHTML = garden || dng ? '' : trackerHtml((g && g.homeFinds) || this.W, S);   // (the island's nine rows, on another land's map too)
     this.setMapTab(this.mapTab, true);
@@ -909,9 +954,10 @@ export class UI {
   }
 
   // ---------------------------------------------------------------- dialogue
+  /** open the dialogue box: o = { name?, portrait?, frame?, onDone?, hold?: seconds at its start in which a press does nothing } */
   say(lines, o = {}) {
     const frame = typeof o.frame === 'string' && /^[a-z]+$/.test(o.frame) ? o.frame : 'default';
-    this.dlg = { lines: lines.slice(), i: 0, chars: 0, t: 0, blip: 0, onDone: o.onDone || null, name: o.name || null, portrait: o.portrait || null, frame, shown: -1, parts: null, dev: '' };
+    this.dlg = { lines: lines.slice(), i: 0, chars: 0, t: 0, blip: 0, onDone: o.onDone || null, name: o.name || null, portrait: o.portrait || null, frame, hold: o.hold || 0, shown: -1, parts: null, dev: '' };
     // a dialogue frame (S-032b; systems.md#dialogue): any but default adds frame-<name> to #dialogue, and the last
     // box's frame never carries over to the next
     for (const c of [...this.dlgEl.classList]) if (c.startsWith('frame-')) this.dlgEl.classList.remove(c);
@@ -961,7 +1007,7 @@ export class UI {
     const dev = deviceKind();
     if (!d.parts || d.dev !== dev) { d.parts = keyParts(d.lines[d.i] || '', dev); d.dev = dev; d.len = d.parts.reduce((a, p) => a + (p.html ? 1 : p.s.length), 0); d.shown = -1; }
     const len = d.len;
-    const adv = input.confirm() || this.dlgClick;
+    const adv = (input.confirm() || this.dlgClick) && d.t >= d.hold;
     this.dlgClick = false;
     if (d.chars < len) {
       d.chars = Math.min(len, d.chars + dt * (settings.get('textSpeed') || 52));
@@ -1183,7 +1229,31 @@ export class UI {
     this.journalFrom = from === 'pause' || from === 'map' ? from : 'play';
     this.journal.show(tab, S, this.journalFrom);
     this.showOverlay(this.journalEl, true);
+    this.journal.fitTabs();                   // measured once the card is displayed
     uiSfx('uiOpen');
+  }
+  /** Hoot's Board (S-076), read in the plaza */
+  openBoard() {
+    const S = G.game && G.game.S;
+    if (!S) return;
+    this.menu = 'board';
+    this.board.show(S);
+    this.showOverlay(this.boardEl, true);
+    this.board.top();
+    uiSfx('uiOpen');
+  }
+  /** the letter card (S-075a) with letter n of 'bottle' or 'log', from play or over the journal, which waits under it and
+   *  comes back as it was; onClose runs once it is closed (not on a silent close) → false without its text */
+  openLetter(kind, n, { onClose = null } = {}) {
+    if (!this.letter.show(kind, n)) return false;
+    this.letterFrom = this.menu === 'journal' ? 'journal' : 'play';
+    this.letterDone = onClose;
+    if (this.menu === 'journal') this.showOverlay(this.journalEl, false);
+    this.menu = 'letter';
+    this.showOverlay(this.letterEl, true);
+    this.letter.hints();
+    sfx('ambPage');
+    return true;
   }
   openEnding() {
     this.menu = 'ending';
@@ -1201,12 +1271,19 @@ export class UI {
   closeMenu(silent) {
     const m = this.menu;
     this.menu = null;
-    for (const o of [this.pauseEl, this.mapEl, this.settingsEl, this.controlsEl, this.logEl, this.journalEl]) if (o.classList.contains('show') || !o.classList.contains('hidden')) this.showOverlay(o, false);
+    for (const o of [this.pauseEl, this.mapEl, this.settingsEl, this.controlsEl, this.logEl, this.journalEl, this.letterEl, this.boardEl]) if (o.classList.contains('show') || !o.classList.contains('hidden')) this.showOverlay(o, false);
     if (m === 'settings') this.settingsCard.hide();
     if (m === 'skyride') this.rideMenu.close();
     if (m === 'fitting') this.fitting.close();
     if (m === 'bench') this.benchCard.close();
     if (m === 'map') this.chart.close();
+    if (m === 'letter') {
+      const done = this.letterDone, back = this.letterFrom === 'journal';
+      this.letterDone = this.letterFrom = null;
+      if (back && !silent) { this.menu = 'journal'; this.showOverlay(this.journalEl, true); uiSfx('uiBack'); return; }
+      if (back) { this.journal.hide(); this.journalFrom = null; }
+      if (done && !silent) done();
+    }
     if (m === 'journal') {
       this.journal.hide();
       const from = this.journalFrom; this.journalFrom = null;
@@ -1253,6 +1330,10 @@ export class UI {
       if (input.menuPressed('interact') || input.menuPressed('jump') || (input.menuPressed('attack') && input.lastDevice !== 'mouse')) this.mapCard.confirm();
     } else if (m === 'journal') {
       if (this.journal.input(input, dt)) this.closeMenu();   // 'close', or 'map' ({tabPrev} on the first tab: back to it)
+    } else if (m === 'board') {
+      if (this.board.input(input, dt)) this.closeMenu();
+    } else if (m === 'letter') {
+      if (this.letter.input(input, dt)) this.closeMenu();
     } else if (m === 'log') {
       if (input.cancel() || input.menuPressed('interact') || input.menuPressed('jump') || input.menuPressed('pause')) { this.closeMenu(); return; }
       const nav = input.menuNav(); if (nav) $('.lbody', this.logEl).scrollTop += nav * 70;

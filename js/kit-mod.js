@@ -11,7 +11,7 @@
 //    how a new world or session starts it).
 //  One pooled light at most (sky.reserveLight): the nearest lit one's, while Pip is within LIGHT.near m of it and it is dark enough to
 //    show (from dusk on, or indoors): held by day too it would keep all four lights of the pool in every shader for nothing.
-//  bindSpiral(m): the Spiral on a material's map: the painted kit_spiral once it has landed, the drawn one until then (S-073's doors).
+//  bindSpiral(m): the Spiral on a material's map: the painted kit_spiral once it has landed, the drawn one until then (or `drawn()`: a door in bark has its own, S-073).
 //  S-082b, the rest of the kit (js/scatter.js buildKit draws it from W.ruins, W.rootGates, W.portals and W.gates; a recipe's own
 //    W.props count too): the Spiral on each piece that has one (js/props-kit.js SPIRALS), and what each shows of its state:
 //    a root-gate: game.kit.rootGate(id).setOpen(on, animate): the plug of earth goes, its Spiral fills, its door and the strip under
@@ -57,9 +57,9 @@ const CAP = 16, CARDS = 40, ID = 'kit';
 const canvasTex = (c) => { if (!c) return null; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 let spiralFb = null;
 const spiral = () => Assets.billboards.kit_spiral || spiralFb || (spiralFb = canvasTex(spiralCanvas()));
-/** put the Spiral on material m's map (see the header) → off(), for a material that is disposed */
-export function bindSpiral(m) {
-  m.map = spiral();
+/** put the Spiral on material m's map (see the header), `drawn()` until the painted one lands → off(), for a material that is disposed */
+export function bindSpiral(m, drawn = null) {
+  m.map = Assets.billboards.kit_spiral || (drawn || spiral)();
   return Assets.onTex((k, t) => { if (k === 'kit_spiral' && t) m.map = t; });
 }
 

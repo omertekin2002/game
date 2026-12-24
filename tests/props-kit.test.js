@@ -3,7 +3,8 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import * as THREE from 'three';
 import { BEACON, BENCH, JETTY_LAMP, LOG_NICHE, PILLAR_H, RING_TOP, ROOT_DOOR, SPIRALS, gateStarDoor, inlayGeo, kitBeacon, kitBench, kitHollowDoor, kitJettyLamp, kitLogNiche, kitRootgate, kitRootgatePlug,
-  kitRuinArch, kitRuinLampstump, kitRuinPillar, kitRuinRing, layOn, litGeo, panesGeo, paneYaw, spiralPoints } from '../js/props-kit.js';
+  kitRuinArch, kitRuinLampstump, kitRuinPillar, kitRuinRing, layOn, litGeo, panesGeo, paneYaw } from '../js/props-kit.js';
+import { spiralPoints } from '../js/spiral.js';
 import { installPropModels, propModel, PROP_KIND } from '../js/props.js';
 import { dressKit, rootGateYaw } from '../js/realms/place.js';
 import { attachPost, decoCovered } from '../js/world-post.js';
@@ -330,5 +331,5 @@ describe('S-082b: what every land may bring', () => {
       for (const k of W.secrets || []) { keeps++; expect(secrets.get(k.id)).toBeTruthy(); expect(secretModel(k.id).main.geo).toBeDefined(); expect(id === 'home' || k.id.startsWith(id + ':')).toBe(true); }
     }
     expect([curios >= 1, keeps >= 5]).toEqual([true, true]);
-  });
+  }, 30000);   // (it generates every realm there is)
 });

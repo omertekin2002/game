@@ -4,9 +4,9 @@
 // `solid: { parts: [{ x?, z?, … }] }` (S-082b), in their own record instead;
 // attachPost(W) turns them into colliders after the world is generated (main.js, the world worker, RealmManager.swap: any
 // realm, S-082a). Tests and the prints never call it.
-export const POST_LISTS = ['reasons', 'thorns', 'courses', 'waystones', 'beacons', 'ruins', 'curios', 'rootGates', 'portals', 'gates'];
+export const POST_LISTS = ['reasons', 'thorns', 'courses', 'vistas', 'hootsBoard', 'waystones', 'beacons', 'ruins', 'curios', 'rootGates', 'portals', 'gates'];   // (the Board is one record, not a list)
 /** the collider kind (world-collide.js COLLIDER_H) of a list, or of a post-pass item kind; anything else is a 'post' (the scarf rock) */
-const LIST_KIND = { waystones: 'bench', beacons: 'beacon', ruins: 'ruin', curios: 'ruin', rootGates: 'ruin', portals: 'ruin', gates: 'ruin' };
+const LIST_KIND = { vistas: 'easel', hootsBoard: 'noticeboard', waystones: 'bench', beacons: 'beacon', ruins: 'ruin', curios: 'ruin', rootGates: 'ruin', portals: 'ruin', gates: 'ruin' };
 const POST_KIND = { thornvine: 'thornvine', sled: 'sledpost', sledboard: 'sledpost' };
 
 /** the solids of a post-pass item, in the world: circles { x, z, r } and boxes { shape: 'obb', x, z, hx, hz, rot, r }, each with
@@ -43,7 +43,7 @@ export function attachPost(W) {
   const added = [];
   if (W._postAttached) return added;
   W._postAttached = true;
-  for (const key of POST_LISTS) for (const it of W[key] || []) for (const { s, ...c } of solidShapesOf(it)) {
+  for (const key of POST_LISTS) for (const it of [].concat(W[key] || [])) for (const { s, ...c } of solidShapesOf(it)) {
     Object.assign(c, { kind: LIST_KIND[key] || POST_KIND[it.kind] || 'post', post: it.id });
     if (s.body === false) c.body = false;
     if (s.cover) c.cover = true;   // (module kit takes it away and puts it back with what it stands for)

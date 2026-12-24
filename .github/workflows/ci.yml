@@ -100,9 +100,9 @@ jobs:
     # the in-page suites (js/debug/tests.js, js/debug/tests/*.js), one job a row. A new suite is one more row, and draws at
     # half resolution unless it says `dpr: 1` (the wpN suites read pixels). `suite:k/n` is one shard, balanced by the
     # tests' measured times (tests/inpage-times.json): when a suite is the slowest job, raise n and add a row; every shard
-    # of a suite has the same n (tests/shards.test.js). The compact journal-layout suite runs once more in the
-    # story job, on a portrait phone with no art (390x844 and ?noassets=all in one run: each differs from the desktop run
-    # with art in what it covers)
+    # of a suite has the same n (tests/shards.test.js). `view` is the browser's size (1280x720 without it). The compact
+    # journal-layout suite runs twice more in the story job: on a portrait phone with no art (390x844 and ?noassets=all in
+    # one run: each differs from the desktop run with art in what it covers) and on a small phone held sideways (667x375)
     name: In-page suite (${{ matrix.id }})
     if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Merge pull request ')
     runs-on: ubuntu-latest
@@ -131,10 +131,14 @@ jobs:
           - { id: duskwick-2, args: 'duskwick:2/3' }
           - { id: duskwick-3, args: 'duskwick:3/3' }
           - { id: travel, args: 'travel' }
+          - { id: collect, args: 'collect', view: 1920x1080 }
+          - { id: collect-phone, args: 'collect', view: 390x844 }
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/browser
       - run: node tests/inpage.mjs ${{ matrix.args }}
+        env:
+          INPAGE_VIEWPORT: ${{ matrix.view }}
       - name: Journal layout on a portrait phone (390x844) with no art (?noassets=all)
         if: matrix.id == 'story-species-journal'
         run: node tests/inpage.mjs journal-layout
@@ -144,6 +148,11 @@ jobs:
       - name: Travel layout at 1920x1080 and on a portrait phone (390x844)
         if: matrix.id == 'travel' && !cancelled()
         run: INPAGE_VIEWPORT=1920x1080 node tests/inpage.mjs travel-layout && INPAGE_VIEWPORT=390x844 node tests/inpage.mjs travel-layout
+      - name: Journal layout on a small phone held sideways (667x375)
+        if: matrix.id == 'story-species-journal' && !cancelled()
+        run: node tests/inpage.mjs journal-layout
+        env:
+          INPAGE_VIEWPORT: 667x375
       - name: Upload failure screenshot
         if: failure()
         uses: actions/upload-artifact@v4

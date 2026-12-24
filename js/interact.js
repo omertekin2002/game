@@ -16,6 +16,7 @@ import { thornCut } from './gates.js';
 import { portalState, doorPortal, doorSeen } from './portals.js';
 import { HOME_REALM } from './save.js';
 import { plaqueOf } from './shelves.js';
+import { mark } from './content/collect.js';
 import { afterTalk, introLines, pick as pickDialogue, textOf } from './dialogue.js';
 import { t as text, txt } from './text/index.js';
 import { keepsakeRealm } from './content/keepsakes.js';
@@ -132,8 +133,8 @@ export const InteractMixin = {
     return true;
   },
   /** item-get: Pip holds the item up. FP never turns the view: the item is presented in front of the eye (viewmodel.js);
-   *  TP turns the body to the camera and raises it overhead */
-  itemGet(built, portrait, lines, after) {
+   *  TP turns the body to the camera and raises it overhead. o: more of ui.say's options (hold) */
+  itemGet(built, portrait, lines, after, o = {}) {
     const pl = this.player;
     pl.state = 'item';
     pl.vel.set(0, 0);
@@ -151,7 +152,7 @@ export const InteractMixin = {
     else { const e = this.view.simEye(_a), f = this.view.forward(); this.fx.burst(e.x + f.x * 1.6, e.y + 0.35, e.z + f.z * 1.6, 0xfff4a0, 18, 4); }
     const ev = { built, portrait, kind: portrait };   // itemDone carries the same payload, so overlapping item-gets stay apart
     this.events.emit(EV.ITEM_GET, ev);
-    this.ui.say(lines, { portrait, onDone: () => { this.clearHeldItem(); pl.state = 'normal'; this.ui.updateHud(this.S); this.events.emit(EV.ITEM_DONE, ev); if (after) after(); if (this.beatQ && this.beatQ.length && !this.ui.dlg && !this.ui.shop && !this.ui.menu && pl.state !== 'item') this.nextBeat(); } });
+    this.ui.say(lines, { ...o, portrait, onDone: () => { this.clearHeldItem(); pl.state = 'normal'; this.ui.updateHud(this.S); this.events.emit(EV.ITEM_DONE, ev); if (after) after(); if (this.beatQ && this.beatQ.length && !this.ui.dlg && !this.ui.shop && !this.ui.menu && pl.state !== 'item') this.nextBeat(); } });
   },
   /** after the session fade-in: Shellby's intro (new game / intro not done), else the controls card once or a greeting */
   sessionIntro(isNew) {
@@ -199,6 +200,8 @@ export const InteractMixin = {
     if (t.kind === 'market') return this.market.use(o);
     if (t.kind === 'sled') return this.sled.use(o);   // the sled run's posts and its board (S-158a)
     if (t.kind === 'bench') return this.travel.sit(o.bench);   // S-080, js/travel-mod.js
+    if (t.kind === 'vista') return this.vistas.sketch(o);   // S-076 (js/vistas-mod.js): a view, and Hoot's Board
+    if (t.kind === 'hootsboard') return this.vistas.read(o);
     if (t.kind === 'portal') return this.usePortal(o);
     if (t.kind === 'gate') return this.openGate(o);   // S-048: a gate object with a Use verb (gates-mod.js)
     this.faceSubject(t.px ?? t.x, t.py ?? (t.y ?? pl.pos.y) + 0.8, t.pz ?? t.z); // FP eases onto the aim point (NPC face, sign board, lid…)
@@ -225,10 +228,14 @@ export const InteractMixin = {
       case 'kindle': if (this.kindle) this.kindle(o); break;   // S-057: a lantern or a glowbud door (js/tools/lantern.js)
       case 'pedestal': this.usePedestal(); break;
       case 'bed':                                   // Pip's, in his Nook (S-056a)
+      case 'look':                                  // a piece of furniture with a line (S-075b)
       case 'shutdoor': sfx('talk'); this.ui.say([text(o.say)], {}); break;   // a dungeon `D` with a line, while shut
       case 'plaque': { const p = plaqueOf(this.S, o.land); if (p) { sfx('talk'); this.ui.say([p.line], { frame: p.frame }); } break; }   // a keepsake shelf's (S-056b)
       case 'secret': this.findSecret(o); break;   // a keepsake
       case 'curio': sfx('talk'); this.ui.say(o.lines.map((l) => txt(l)), {}); break;   // S-082b: its line or two; no reward, nothing saved
+      case 'bottle':
+      case 'log': if (this.openLetter) this.openLetter(o); break;   // the Bottle Chain, a Lamp Log (S-075a, js/letters-mod.js)
+      case 'shelfbottle': this.ui.openLetter('bottle', o.n); break;   // on the shelf in Pinch's Lamp Room (S-075b): read again, no more
       case 'pouch': this.openPouch(o); break;     // the gem pouch in a cut thornvine ring (S-013)
       default: { const e = errands.forItem(o.kind); if (e && e.how === 'use') this.findErrandItem(e, o); }   // a rainbow shell
     }
@@ -419,6 +426,7 @@ export const InteractMixin = {
     sfx('talk');
     this.ui.say(s.lines.map((l) => txt(l)), { name: txt(s.name) });
     if (!gems) return false;
+    if (s.id === 'bottle') mark(S, 'bottle', 'home:12');   // it is Bottle 12 of the chain (S-075a): in the Lore tab at once, its lines and toast as shipped
     this.scenery.setSecret(s.id, true, !!s.keep);
     sfx('sparkle', { x: it.x, y: it.y + 0.3, z: it.z });
     const k = this.calmFx() ? 3 : 8;

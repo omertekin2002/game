@@ -3,6 +3,9 @@
 // the market. A rebuilt or returning world reuses its plan and its colliders.
 const { sin, cos, hypot, atan2 } = Math;
 const toward = (x, z) => atan2(-x, -z);
+/** the market carts' first pitches: [kind, x, z, yaw]. A post-pass keeps STALL_ROOM m of them clear, or a cart moves (world.js placeVistas) */
+export const STALLS = [['produce', -13.42, -4.15, 0.9], ['flowers', 13.98, -6.62, -0.85]];
+export const STALL_ROOM = 2.5;
 const dims = {
   produce: [1.66, 0.74, 2.62], flowers: [1.41, 0.68, 2.56],
   bench: [1.22, 0.42, 1.02], box: [1.2, 0.43, 0.46], plot: [1.52, 0.84, 0.52],
@@ -122,8 +125,7 @@ export function villagePlan(W) {
       }
     }
   }
-  stall('produce', -13.42, -4.15, 0.9);
-  stall('flowers', 13.98, -6.62, -0.85);
+  for (const pitch of STALLS) stall(...pitch);
 
   // Pink plum blossom, orange fruit and little gold-green pears. Let
   // buildings, the four exits and the parade lanterns have first pick.

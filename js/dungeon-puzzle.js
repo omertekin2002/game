@@ -26,19 +26,27 @@
 //  - The flip (S-060b): state.flip === true for good once its switch is hit (flipNow: what it shuts loses its marks in the same
 //    breath). After it an entity is its e.after (now()), so every rule here reads the one that holds. A hatch `^` is open for good once
 //    Lantern light or its condition has opened it (open[ent]: hatchWants). The boss door may have a condition beside its key (barred).
+//  - Hollows (S-073): a solved one (S.collect.hollow[id]) keeps nothing in S.dungeons. dstate answers with the state it rests in
+//    instead (setRest, restOf), so everything below reads and marks that, and none of it is ever saved.
 //  - The map card in a dungeon (S-052b; dungeons.md R8): mapModel(c, half, D, chests) → what to draw, from the save.
-import { doorOpen, budWhen, now, pushTo, pushFrom, heldFrom, TILE, MARGIN, WALL, DOOR, FLOOR } from './realms/dungeon-compile.js';
+import { doorOpen, budWhen, now, pushTo, pushFrom, heldFrom, LIVE, TILE, MARGIN, WALL, DOOR, FLOOR } from './realms/dungeon-compile.js';
+import { has as collected } from './content/collect.js';
 
 export const PLATE_HALF = 0.8, PIP_R = 0.32, KEY_REACH = 0.9, PLATE_DY = 0.5, DOOR_NEAR = 4;
 /** the condition kinds that open a door for good (the rest follow their trigger live) */
 export const FOR_GOOD = ['clear', 'lit', 'boss', 'flag', 'flip'];
-const LIVE = ['plate', 'plates', 'switch'];
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const kinds = (w) => (w == null ? [] : Array.isArray(w) ? w.flatMap(kinds) : [String(w).split(':')[0]]);
 
-/** S.dungeons[id] (a new empty entry when `make`, else null when there is none) */
+/** is Hollow id solved (its prize taken)? */
+export const solvedHollow = (S, id) => !!S && collected(S, 'hollow', id);
+const REST = new Map();
+/** the state D solved Hollow id rests in from now on (js/dungeon-mod.js: as Pip comes in, and as he takes the prize) */
+export const setRest = (id, D) => { REST.set(id, D); };
+/** S.dungeons[id] (a new empty entry when `make`, else null when there is none); of a solved Hollow, what it rests in */
 export function dstate(S, id, make = false) {
   if (!S) return null;
+  if (REST.has(id) && solvedHollow(S, id)) return REST.get(id);
   const all = isObj(S.dungeons) ? S.dungeons : make ? (S.dungeons = {}) : null;
   if (!all) return null;
   if (isObj(all[id])) return all[id];
@@ -108,7 +116,8 @@ export function doorWants(e0, D, q, near = false) {
   return doorOpen(e.when, q);
 }
 
-/** is hidden bridge e up (S-060)? For good, once its condition has held: a plate in it need not stay down */
+/** is hidden bridge e up (S-060)? For good, once its condition has held: a plate in it need not stay down (S-073: unless it is
+ *  `live`, which js/dungeon-mod.js never marks open) */
 export const bridgeUp = (e, D, q) => isOpen(D, e.id) || doorOpen(now(e, flipped(D)).when, q);
 
 /** is small key entity e out (its condition holds and it is not taken)? */
@@ -186,6 +195,19 @@ export function blockHeld(c, e, t, from, { cleared, live = null, done = false })
   const i = c.tiles.room[t], r = i >= 0 ? i : c.rooms.findIndex((R) => R.id === e.room), room = c.rooms[r].id, inside = heldFrom(c, from, r);
   if (c.waves && c.waves[room] && c.waves[room].length && !cleared.has(room) && (inside || !!(live && live.has(room)))) return true;
   return !done && inside && Object.values(c.ents).some((x) => x.glyph === 'M' && x.room === room);
+}
+/** how compiled Hollow c rests once it is solved (S-073): its bridges up and its lanterns lit, its blocks and switches where its
+ *  solution leaves them */
+export function restOf(c) {
+  const D = { open: {}, lit: {}, blocks: {}, state: {} }, at = new Map(), E = Object.values(c.ents);
+  for (const e of E) { if (e.kind === 'bridge') D.open[e.id] = true; if (e.glyph === 'l') D.lit[e.id] = true; }
+  for (const [act, id, dir] of c.solution || []) {
+    if (act === 'hit') D.state[id] = !D.state[id];
+    else if (act === 'pull') { for (const b of blockEnts(c)) if (b.room === c.ents[id].room) at.delete(b.id); }
+    else if (act === 'push') { const t = at.get(id) ?? c.ents[id].t; at.set(id, 2 * t - pushFrom(c, t, dir)); }   // (as far the other way as he stands)
+  }
+  for (const [id, t] of at) D.blocks[id] = cellOf(c, t);
+  return D;
 }
 /** where block i of bl goes when Pip, standing behind it, pushes it `dir`, or −1 (held, or the shared rule refuses).
  *  o: { pass(tile): may a block enter that door now?, cleared, live, done } */
@@ -278,7 +300,7 @@ const CHESTS = 'c&%K$H';
 
 /** what the dungeon map card draws (pure; world metres, the tile's centre): c the compiled dungeon (W.dungeon), half
  *  the World's half size, D its save entry (S.dungeons[id] or null), chests S.chests, id the dungeon's id.
- *  → { rooms: [{ id, cells: [[x, z]] }] (visited ones; every room with the map), walls: [[x, z]] (the wall tiles
+ *  → { rooms: [{ id, cells: [[x, z]] }] (visited ones; every room with the map, and in a Hollow, which has none), walls: [[x, z]] (the wall tiles
  *  beside a room drawn), doors: [{ id, x, z, colour, bud? }] (beside a room drawn; coloured by kind with the map, else plain; bud: a
  *  shut glowbud's, drawn round),
  *  stars: [{ id, x, z }] (with the Chime Stone: the unopened chests but the Root Key's), gold: [{ id, x, z }] (with it:
@@ -288,7 +310,7 @@ const CHESTS = 'c&%K$H';
 export function mapModel(c, half, D, chests = {}, id = c && c.id) {
   const T = c.tiles, xz = (t) => [(t % T.w) * TILE + 1 - half, Math.floor(t / T.w) * TILE + 1 - half];
   const map = !!(D && D.map === true), compass = !!(D && D.compass === true);
-  const seen = (R) => map || !!(D && isObj(D.rooms) && D.rooms[R.id] === true);
+  const seen = (R) => map || c.kind === 'hollow' || !!(D && isObj(D.rooms) && D.rooms[R.id] === true);
   const shown = new Set(), rooms = [];
   c.rooms.forEach((R, i) => { if (seen(R)) { shown.add(i); rooms.push({ id: R.id, cells: R.cells.map(xz) }); } });
   const walls = [], doors = [], wallSeen = new Set();

@@ -119,7 +119,7 @@ export const TouchMixin = {
   },
   /** left-handed mirror (setting); positions per layout live in styles.css */
   layoutTouch() { this.stickBox = null; if (this.touchRoot) this.touchRoot.classList.toggle('lefty', !!settings.get('touchLeftHanded')); },
-  showTouch() { if (this.touchRoot && !this.touchVisible) { this.touchVisible = true; this.touchRoot.classList.remove('hidden'); this.setDevice('touch'); } },
+  showTouch() { if (this.touchRoot && !this.touchVisible) { this.touchVisible = true; this.touchRoot.classList.remove('hidden'); this.setDevice('touch'); if (G.ui && G.ui.fitTop) G.ui.fitTop(); } },   // (a sideways phone's compass makes room for the top buttons)
   /** Game calls it every frame with: 'play' (state 'play' without a modal) | 'dialogue' (ui.dlg: a quick tap anywhere
    *  advances it) | 'modal' (a cursor menu or the shop owns the screen) | 'hidden' (not in play: the title). A 'play'
    *  that is really a cinematic (a cutscene, a fade, the boss intro, the HUD switched off) becomes 'cinema'. Only 'play'

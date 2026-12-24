@@ -4,7 +4,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { GB, outlineGeometry } from './toon.js';
 import { treeRound, treePine, treePalm } from './grove.js';
 import { mushroomGills, crownJewels, iceSpire, beaconTrim, millTrim } from './landmark-art.js';
-import { gateStarDoor, kitBeacon, kitBench, kitHollowDoor, kitJettyLamp, kitJettyPost, kitLogNiche, kitRootgate, kitRootgatePlug, kitRuinArch, kitRuinLampstump, kitRuinPillar, kitRuinRing } from './props-kit.js';
+import { LOG_NICHE, gateStarDoor, kitBeacon, kitBench, kitHollowDoor, kitJettyLamp, kitJettyPost, kitLogNiche, kitRootgate, kitRootgatePlug, kitRuinArch, kitRuinLampstump, kitRuinPillar, kitRuinRing } from './props-kit.js';
 import { landKeepsake } from './content/keepsakes.js';
 import * as DUSKWICK from './realms/props/duskwick.js';
 import { MODELS as DUSKWICK_LANDMARKS } from './realms/props/duskwick-landmarks.js';
@@ -235,14 +235,14 @@ function secretStone() {
   b.add(new THREE.OctahedronGeometry(0.05, 0), 0xb8ecff, { x: 0.06, y: 0.16, z: 0.08, sy: 1.6, rx: 0.5, flat: true, glow: 0.8 });
   return { main: b.build() };
 }
-function secretBottle() {
+function secretBottle(sand = true) {
   const b = new GB(), l = new GB();
   // lying on its side along X, half sunk in the sand
   b.cyl(0.08, 0.08, 0.28, 0x9fe0d8, { y: 0.07, rz: Math.PI / 2, seg: 12, glow: 0.25 });
   b.sphere(0.08, 0x9fe0d8, { x: -0.14, y: 0.07, sx: 0.5, ws: 12, hs: 8, glow: 0.25 });
-  b.cyl(0.035, 0.07, 0.08, 0x9fe0d8, { x: 0.18, y: 0.07, rz: Math.PI / 2, seg: 10, glow: 0.25 });
+  b.cyl(0.035, 0.07, 0.08, 0x9fe0d8, { x: 0.18, y: 0.07, rz: -Math.PI / 2, seg: 10, glow: 0.25 });   // its shoulder, narrowing to the neck
   b.cyl(0.034, 0.034, 0.06, 0x9fe0d8, { x: 0.25, y: 0.07, rz: Math.PI / 2, seg: 10, glow: 0.25 });
-  b.sphere(0.07, 0xf6e4b8, { x: 0.04, y: 0.005, sx: 2.6, sy: 0.35, ws: 10, hs: 5, outline: false });   // a little sand drift
+  if (sand) b.sphere(0.07, 0xf6e4b8, { x: 0.04, y: 0.005, sx: 2.6, sy: 0.35, ws: 10, hs: 5, outline: false });   // a little sand drift
   l.cyl(0.03, 0.026, 0.05, 0xb07a48, { x: 0.3, y: 0.07, rz: Math.PI / 2, seg: 8 });                  // the cork
   l.cyl(0.04, 0.04, 0.16, 0xfff4d8, { x: -0.01, y: 0.07, rz: Math.PI / 2, seg: 10, outline: false, glow: 0.3 });   // the rolled message
   l.cyl(0.042, 0.042, 0.02, 0xd0503a, { x: -0.01, y: 0.07, rz: Math.PI / 2, seg: 10, outline: false });           // its ribbon
@@ -264,6 +264,23 @@ export function secretModel(id) {
   if (!SECRET_MODELS[id]) { const k = landKeepsake(id); if (!k || !SECRET_MODELS[k.model]) return null; id = k.model; }
   return cache['secret_' + id] || (cache['secret_' + id] = SECRET_MODELS[id]());
 }
+/** a Bottle Chain bottle (col_bottle, S-075a): the keepsake's own model, corked; `afloat` without its drift of sand */
+export const chainBottleModel = (afloat) => (afloat ? cache.bottleAfloat || (cache.bottleAfloat = secretBottle(false)) : secretModel('bottle'));
+/** a Lamp Log's niche for js/letters-mod.js: the kit's arched one (S-082b, js/props-kit.js kitLogNiche: the niche, and the rolled page
+ *  that is gone once it is read) with a Spiral of its own on the keystone, a ribbon that glows while the page waits (S-075a).
+ *  { niche, page, spiral }, ≤ 200 tris in all */
+function logNiche() {
+  const N = LOG_NICHE, s = new GB();
+  // the Spiral: a flat ribbon of two turns on the keystone's face
+  const n = 20, pos = [], at = (k, r) => { const a = (k / n) * 2 * TAU, q = 0.012 + (k / n) * 0.05 + r; return [Math.sin(a) * q, Math.cos(a) * q, 0]; };
+  for (let i = 0; i < n; i++) { const A = at(i, -0.006), B = at(i, 0.006), C = at(i + 1, -0.006), E = at(i + 1, 0.006); pos.push(...A, ...C, ...B, ...B, ...C, ...E); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  s.add(g, 0xffd27a, { x: N.spiral[0], y: N.spiral[1], z: N.spiral[2], outline: false, flat: true, glow: 1 });
+  return { ...kitLogNiche(), spiral: s.build() };
+}
+export function logNicheModel() { return cache.logNiche || (cache.logNiche = logNiche()); }
 // ---------------------------------------------------------------- the Catchers' reasons (S-004, world.js placeReasons)
 // Code-built fallbacks for the reason_* model slots (assets/manifest.js); model units ≈ m, standing on the origin and
 // facing +Z. ART BRIEFs: docs/roadmap/bible/atlas-home.md #placeReasons
@@ -388,6 +405,51 @@ function rootDoor() {
   return { frame: b.build(), leaf: l.build(), hinge: [-r, sill, -0.05] };
 }
 export function rootDoorBuilt() { return cache.rootDoor || (cache.rootDoor = rootDoor()); }
+
+// ---------------------------------------------------------------- the Hollow doors (S-073, world.js placeHollowDoors)
+/** the door in a fairy ring's stump (the ART BRIEF kit_spiral_door_stump, docs/roadmap/bible/dungeons.md#hollows): a round-topped
+ *  bark panel 0.9 × 1.1 m under a low hood of root that grows out of the stump's side. In metres, on the ground, facing +z, the
+ *  panel's front at z = 0 and the stump's middle PANEL_D behind it. { frame, panel }: the panel sinks HOLLOW_DOOR.sink m into the
+ *  stump's foot to open. The Spirals (js/hollow-mod.js: a card on the panel, one on the back of the doorway behind it) lie at
+ *  HOLLOW_DOOR.spiral / .back: [y, z, half their size]. ≤ 300 tris in all */
+export const HOLLOW_DOOR = { w: 0.9, h: 1.1, half: 0.66, top: 1.42, deep: 0.95, sink: 1.24, spiral: [0.6, 0.012, 0.33], back: [0.68, -0.36, 0.25] };
+function hollowDoor() {
+  const { w, h, half, top, deep } = HOLLOW_DOOR, back = 0.375, BARK = 0x6e4526, DARK = 0x4a2e1b, LIGHT = 0x8a5a3c, MOSS = 0x7aa63a;
+  const slab = (b, shape, d, c, o = {}) => b.add(new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: 2 }), c, o);
+  /** a round-topped outline: hw wide each side of 0, from y0 up to y1 */
+  const arched = (S, hw, y0, y1, r = hw - 0.02) => { const s = new S(); s.moveTo(-hw, y0); s.lineTo(hw, y0); s.lineTo(hw, y1 - r); s.absarc(hw - r, y1 - r, r, 0, Math.PI / 2, false); s.absarc(-hw + r, y1 - r, r, Math.PI / 2, Math.PI, false); s.lineTo(-hw, y0); return s; };
+  const b = new GB(), hood = arched(THREE.Shape, half - 0.05, -0.12, top - 0.1);
+  hood.holes.push(arched(THREE.Path, w / 2 + 0.015, 0, h + 0.015));
+  slab(b, hood, back, 0, { z: -back, glow: 0.08, colorFn: (x, y, z, nx, ny, nz) => (nz > 0.5 ? BARK : ny > 0.3 ? LIGHT : DARK) });
+  // the rest of it, shrinking down to the stump; its front is the back of the doorway: dark, lit a little from below
+  const rear = new THREE.ExtrudeGeometry(arched(THREE.Shape, half - 0.05, -0.12, top - 0.1), { depth: deep - back, bevelEnabled: false, curveSegments: 2 }), pos = rear.attributes.position;
+  for (let i = 0; i < pos.count; i++) if (pos.getZ(i) < 0.01) pos.setXY(i, pos.getX(i) * 0.7, pos.getY(i) * 0.6);
+  rear.computeVertexNormals();
+  b.add(rear, 0, { z: -deep, glow: 0.2, colorFn: (x, y, z, nx, ny, nz) => (nz > 0.9 ? (y < 0.3 ? 0x7a4c2c : 0x24170e) : ny > 0.3 ? LIGHT : BARK) });
+  // the hood's edge: one root up, over and down again, its toes on the ground; a cushion of moss on its shoulder
+  b.tube([[-half - 0.02, -0.08, 0.1], [-half + 0.02, 0.7, 0.03], [-0.42, 1.18, 0.02], [0.02, top - 0.07, 0.05], [0.44, 1.16, 0.02], [half - 0.03, 0.68, 0.03], [half + 0.03, -0.08, 0.12]], 0.105, LIGHT, { tseg: 9, rs: 3, glow: 0.1 });
+  for (const s of [-1, 1]) b.tube([[s * half, 0.16, 0.08], [s * (half + 0.1), 0.04, 0.28], [s * (half + 0.02), -0.04, 0.5]], 0.075, BARK, { tseg: 2, rs: 3, glow: 0.1 });
+  b.ico(0.16, MOSS, { x: -0.36, y: top - 0.16, z: 0.02, detail: 0, rz: 0.6, sx: 1.5, sy: 0.5, outline: false });
+  // a root for a step in the doorway (the stump's own come through here)
+  b.box(w, 0.24, 0.24, DARK, { y: 0.07, z: -0.26, glow: 0.12, outline: false });
+  const p = new GB();
+  slab(p, arched(THREE.Shape, w / 2, 0, h), 0.09, 0, { z: -0.09, glow: 0.12, colorFn: (x, y, z, nx, ny, nz) => (nz > 0.9 ? BARK : LIGHT) });
+  return { frame: b.build(), panel: p.build() };
+}
+export function hollowDoorBuilt() { return cache.hollowDoor || (cache.hollowDoor = hollowDoor()); }
+
+/** a Hollow's 60-gem bag (S-073; the glyph `*`): a fat cloth pouch 0.4 m tall, tied, three gems at its neck. It stands on its
+ *  own foot */
+function gemBag() {
+  const b = new GB(), T = THORN;
+  b.sphere(0.19, T.cloth, { y: 0.14, sy: 0.78, ws: 10, hs: 6 });
+  b.cyl(0.05, 0.1, 0.1, T.cloth, { y: 0.29, seg: 8 });
+  b.cone(0.1, 0.1, T.cloth, { y: 0.37, seg: 7, rx: Math.PI });
+  b.torus(0.06, 0.016, T.string, { y: 0.31, rx: Math.PI / 2, ts: 10, rs: 3, outline: false });
+  for (const [x, y, z, k] of [[0.02, 0.43, 0, 1], [-0.05, 0.41, 0.03, 0.75], [0.04, 0.4, -0.04, 0.7]]) b.add(new THREE.OctahedronGeometry(0.055 * k, 0), T.gem, { x, y, z, sy: 1.4, outline: false, glow: 0.6 });
+  return b.build();
+}
+export function gemBagModel() { return cache.gemBag || (cache.gemBag = gemBag()); }
 
 // ---------------------------------------------------------------- healed states (S-011, atlas-home #healed-states)
 // Code-built fallbacks for the heal_glowmoss and heal_spring model slots (assets/manifest.js); no outlines (one draw

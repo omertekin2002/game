@@ -19,7 +19,7 @@ export const hudMem = {
 
 // ------------------------------------------------------------------ pickup feed
 export class Feed {
-  constructor(el) { this.el = el; this.lines = []; }
+  constructor(el) { this.el = el; this.lines = []; this.at = performance.now(); }
   /** text (may hold key tokens); o = { key (merge lines with the same key), n (merged count), kind: 'gain'|'note'|'warn', life } */
   push(text, o = {}) {
     const now = performance.now(), life = (o.life || TH.feedLife) * 1000;
@@ -42,7 +42,12 @@ export class Feed {
     return l;
   }
   retire(l) { if (!l || l.out) return; l.out = true; l.e.classList.add('out'); setTimeout(() => { l.e.remove(); this.lines = this.lines.filter((q) => q !== l); }, 320); }
-  frame() { const now = performance.now(); for (const l of this.lines) if (!l.out && now - l.t0 > l.life) this.retire(l); }
+  /** held: a letter card is up over the feed (js/hud/letter.js), so its lines keep the time they have left for when it closes */
+  frame(held = false) {
+    const now = performance.now(), dt = now - this.at;
+    this.at = now;
+    for (const l of this.lines) if (held) l.t0 = Math.min(now, l.t0 + dt); else if (!l.out && now - l.t0 > l.life) this.retire(l);
+  }
   clear() { for (const l of this.lines) l.e.remove(); this.lines = []; }
 }
 

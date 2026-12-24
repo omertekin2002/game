@@ -1909,7 +1909,8 @@ Pinewhistle 3, Archwater 3, Threemills 3, Rootdeep 2, Glassway 3, Kettle 3, Salt
 Tiers: **every 10 sketches** a Field Notes chapter (10: "I. Near Shores", 20: "II. High Places", 30: "III. Far
 Lights", each a Lore page of Hoot's prose); **each sketch** 5 gems (150 in all); **all 30** a framed print of all
 thirty sketches for Pip's Nook (gift `nook_gift_print`). S-076 builds the gems and the three pages generically;
-S-302a hangs the print. The pages' prose (one text id each, `lore.vista.ch1`..`ch3`):
+S-302a hangs the print. (As built: the look stays the player's own and the sketch is drawn on a card in the lower right,
+steps/M09-M12.md S-076; the rest is atlas-home.md decision 52.) The pages' prose (one text id each, `lore.vista.ch1`..`ch3`):
 I. Near Shores "Chapter I: Near Shores. Ten views, all within a good flap of home. A view, I have decided, is a place that agrees to hold still while you look at it." · II. High Places "Chapter II: High Places. Twenty views. Pip climbs; I stay below and imagine. From up high, the paths must look like doodles. I suspect the Lamplighters doodled them." · III. Far Lights "Chapter III: Far Lights. Thirty views, and a small light far off in every one: a beacon, a window, a star. The Wide Blue is mostly water, Pip. Lights hold it together."
 
 Lines: `hoot.vista.1` "A view! Sketch it, Pip, and I'll pin it up. I'll add the wrong caption myself." · `hoot.vista.2`
@@ -2142,14 +2143,14 @@ from this file; this table is what the tables must contain.
 
 | Sink in this file | Gems | Detail |
 |---|---|---|
-| 24 Nook furnishings | **1,920** | 24 × 80 ([§8](#nook)) |
+| 16 bought Nook furnishings | **1,280** | 16 × 80 ([§8](#nook)); the other 8 are found in prize chests |
 | 13 new plushies | **1,300** | 13 × 100 ([§9](#plushies)); the 3 shipped plushies (3 × 80) are in "home today" |
 | Village Works | **2,000** | 8 × 250 ([§10](#village-works)) |
 | Starsteel forging | **600** | [ss-38](#ss-38) |
 
 Items and unlocks this file hands out (definitions in [systems.md#items-tools](./systems.md#items-tools)): the Chime
-Bell (ss-10), the Starsteel Sword (ss-38), the Snowdrift hood trim (ss-12, free; it is not one of the six 80-gem
-trims), Nell's spare rod (act-fishing), the herald's horn (ss-27, key item, kept as a keepsake of the festival), the
+Bell (ss-10), the Starsteel Sword (ss-38), the Snowdrift hood trim (ss-12, free, as every
+trim is), Nell's spare rod (act-fishing), the herald's horn (ss-27, key item, kept as a keepsake of the festival), the
 Sling quick-draw discount (act-sling-gallery). Key items used inside a story are removed from the Items tab when the
 story ends, except the horn and the rod.
 

@@ -3269,7 +3269,7 @@ Flurry's Hollow (ceiling 12): arena 19 × 15 tiles, boss spawn `M` (10,30) aslee
 heart petal `+` (10,38) rises on a snow pedestal; `X` (10,40) to Frostcap.
 
 **Ledger.** `r4:k1` → L (10,12); `K` → B (15,24). Gem chests `r3:c1`, `r9:c2` = 80 gems. Petal 1 (`collect.petal
-'snowglobe:1'`).
+'snowglobe:p1'`).
 
 **Solver notes.** r1 → r2 (Z S) → r3 (`&`, `c1`, melt) → r4 (Z1 S; Z2 E, S; `k1`) → r5 (Z1 W; Z2 S, W; `%`) → unlock →
 r6 (melt) → r7 (Z S, E) → r8 (melt) → r9 (`K`, `c2`) → r8 → B → r10. The solver models sliding blocks and pit filling.
@@ -3743,7 +3743,7 @@ are one-way down until F10).
   8 (east); a cloud bridge (row 6): rose (2-3), lamp post (4,6), gold (5-6), stone (7,6), sky (8-9), lamp post (10,6),
   rose (11-12), **solo** (one colour at a time); ivy `i` (4,10) and (10,10) up onto the corner ledges (digit 9).
   Lamps (1,1), (13,1), (3,2), (11,2), (4,6), (10,6), (4,9), (10,9), (2,10), (12,10). The **heart petal** `+` (7,9)
-  rises on a root pedestal when all ten are lit (the 24th petal, `collect.petal 'hundred_lamps:1'`). Harder: lanes and
+  rises on a root pedestal when all ten are lit (the 24th petal, `collect.petal 'hundred_lamps:p1'`). Harder: lanes and
   solo clouds together; Dust Puff ×2, Sandsnoot ×2, Gust Kite ×1.
 - **F10 The Jamboree Floor** (ceiling 14). Arena 21 × 17 tiles. Ten wall-lanterns at (1,1), (6,1), (16,1), (21,1),
   (1,9), (21,9), (1,17), (6,17), (16,17), (21,17) light one by one as the Jamboree goes (creatures.md decides which
@@ -3815,7 +3815,7 @@ Rules shared by all 24:
 
 | # | Realm id | Name | Land (step) | Tools | Prize | Dark |
 |---|---|---|---|---|---|---|
-| 1 | `hollow_home_1` | The Glow-Ring Hollow | home, fairy ring (−36.1, −44.8) (S-073; stage 2: S-093b) | Lantern; stage 2 block | petal | yes |
+| 1 | `hollow_home_1` | The Glow-Ring Hollow | home, fairy ring (−16.9, −86.7) (S-073; stage 2: S-093b) | Lantern; stage 2 block | petal | yes |
 | 2 | `hollow_home_2` | The Moonring Hollow | home, fairy ring (23.6, −106.9) (S-073; stage 2: S-093b) | Lantern | petal | yes |
 | 3 | `hollow_duskwick_1` | The Ember-Sand Hollow **(Deep)** | Duskwick (S-093; Deep: S-093b) | Lantern | petal | yes |
 | 4 | `hollow_duskwick_2` | The Coral Shelf Hollow | Duskwick (S-093; stage 2: S-093b) | Lantern | gem bag | - |
@@ -3844,6 +3844,12 @@ Totals: **16 petals, 8 gem bags (480 gems)**, matching CANON §10.3 and §10.4. 
 16 min ≈ **3.15 h** of real play (the old 3.2 h budget priced 24 one-step rooms that played in 2-3 min each). Per land: home 2 (2 petals) ·
 Duskwick 2 (1 + 1) · Pinewhistle 3 (2 + 1) · Archwater 3 (2 + 1) · Threemills 3 (2 + 1) · Rootdeep 3 (2 + 1) ·
 Glassway 2 (1 + 1) · Kettle 2 (1 + 1) · Saltglass 3 (2 + 1) · Driftholm 1 (1 + 0) · Starmeadow 0.
+
+**ART BRIEF `kit_spiral_door_stump`** (S-073; home's two doors) · a round-topped bark panel set into the side of a tree stump under a low
+hood of root, a two-and-a-half-turn spiral ending in an outward tick carved in it · the panel 0.9 × 1.1 m, the hood 1.42 m tall and 0.95 m
+deep · bark `#6e4526`, `#8a5a3c`, moss `#7aa63a`, spiral `#c9a24a` / glow `#ffcf7a` · toon bark + emissive inlay · slides into the stump in
+0.8 s · ≤ 300 tris · 3D prompt: "low-poly toon bark door panel set into a tree stump, carved glowing spiral, 300 tris" · Fallback: the
+code model (`js/props.js` `hollowDoorBuilt`), its Spiral a canvas until `kit_spiral` (S-082b).
 
 <a id="h01"></a>
 ### H01 The Glow-Ring Hollow
@@ -4529,7 +4535,7 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
     (F8), lanes with solo clouds (F9), and later-land enemy mixes. Its hood trim is named **"Lamplighter's Gold"**.
 22. **Hollow prizes per Hollow** as in the §7 table; Hollow tools never exceed what exists when the Hollow's step
     ships. Archwater's "mirror pool" Hollow is a reflection-sequence plate puzzle (no beam mirrors exist before S-162).
-23. **Hollow ids** `hollow_<land>_<n>`, files `js/realms/hollows/<land>_<n>.js`, grid 48 m.
+23. **Hollow ids** `hollow_<land>_<n>`, files `js/realms/hollows/<the id>.js` (S-073), grid 48 m.
 24. **Room and sign names** in this file (every room name, sign text and the minor props named in them, e.g. "the
     Clam Choir", Mote's "KEEP OUT. (Please.)" sign) are new canon at the "minor" level; the charter's glossary
     index should list each dungeon file's room names under "dungeons.md".
@@ -4653,3 +4659,18 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
 61. **The map card tells what is left to open** (2026-12-23, review of M08): a lock or a bud open for good is drawn plain, a shut bud round, and the legend names buds and stairs where a dungeon has any.
     The boss's door keeps his colour: it says where he is.
 62. **A door shows its lock on both sides** (2026-12-23, review of M08), a plain one its knob: r7:L1 is met from the back.
+63. **Hollows at runtime** (2026-12-23, S-073). A hidden bridge `=` is S-060's entity (`'r1:bridge': { kind: 'bridge', when, tiles }`); `live: true` is
+    new: up while its condition holds, for the game and the solver, and never marked open. When the prize is taken the save drops the
+    puzzle at once, so what a solved Hollow looks like comes from its data: the lanterns lit, the bridges up (a live one too, or Pip
+    would be cut off on the far side) and the blocks where the solution leaves them. He may still push them about; it is never saved.
+    The Dimlings rise once a visit (R5) until the Hollow is solved, then no more. A Hollow writes no `rooms`; its map card shows its room at once.
+    The bible's "kept in `S.dungeons` until solved" covers the lanterns and the bridge of H01 as well as blocks.
+    A Hollow's gold veins stay lit while their lantern burns or their plate is held, and a light lies over the raised bridge (its deck and the buds
+    at its ends): the 0.6 s of a dungeon's vein passed behind Pip's back, who faces a side wall or the stone, and from `@` a bridge that was up
+    looked like one that was not (R7). Its map card has no legend: it has no locked door, boss or chest.
+64. **The prize** (2026-12-23, S-073) is there from the start. A soft light of its own (pink for a petal, pale blue for gems) lies over it, and
+    the dark of the room dims that light only in part: from `@`, 16 m away in a fog that closes at 14, it is the one thing to go for (R7). Pip walks up to
+    it (its tile is solid: within 1.3 m of its middle). Petal keys are `<realm>:p<n>` by the map's reading order.
+65. **What the join of S-073 and S-075b with S-060b settled** (2026-12-24). A `^` is one thing everywhere (decision 48): a house's stair (`STAIRS`, S-075b) differs only in having
+    no lid, saying `Climb · Stairs`, sounding his treads and turning Pip the way it faces; its `when` shuts it without a word. The Hollows and the lighthouse put him 1 m past their `@`
+    (`entryIn`), as Under the Roots does; from there a Hollow's near buds show faintly before the bridge is up, and four times as much gold, with the line over the deck, once it is. The light over a prize is dimmed by the dark, never tinted by it. The solver's player (`G.debug.dungeon.solve`) plays Hollows too, `live` bridges included.

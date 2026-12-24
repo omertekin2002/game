@@ -23,9 +23,11 @@ import { HOME_LAYERS, PALETTES, hexOf } from '../palettes.js';
 import SANDBOX_DUNGEON from '../dungeons/sandbox_dungeon.js';
 import SANDBOX_DARK from '../dungeons/sandbox_dark.js';
 import UNDER_ROOTS from '../dungeons/under_roots.js';
+import HOLLOW_HOME_1 from '../hollows/hollow_home_1.js';
+import HOLLOW_HOME_2 from '../hollows/hollow_home_2.js';
 
-/** dungeon data by id (REALMS[id].data names one) */
-export const DUNGEON_DATA = { sandbox_dungeon: SANDBOX_DUNGEON, sandbox_dark: SANDBOX_DARK, under_roots: UNDER_ROOTS };
+/** dungeon data by id (REALMS[id].data names one); S-073: the Hollows' too */
+export const DUNGEON_DATA = { sandbox_dungeon: SANDBOX_DUNGEON, sandbox_dark: SANDBOX_DARK, under_roots: UNDER_ROOTS, hollow_home_1: HOLLOW_HOME_1, hollow_home_2: HOLLOW_HOME_2 };
 
 /** the interior light profile (bible R6, R11; R10 of the M05-M08 reconciliations: dark rooms at ambient 0.22) */
 //   hemi: a room has no sky: its hemisphere is warm light from above over the stone's bounce, `full` at ambient 1 (the

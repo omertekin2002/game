@@ -71,6 +71,7 @@ window.ASSET_MANIFEST = {
     fx_atlas: { src: 'assets/textures/fx_atlas.webp', lo: 'assets/textures/fx_atlas_lo.webp', atlas: 'assets/textures/fx_atlas.json', loAtlas: 'assets/textures/fx_atlas_lo.json', wrap: 'clamp', deferred: true },
     fx_foam: { src: 'assets/textures/fx_foam.webp', deferred: true },                              // seamless white foam lace (shoreline)
     interiors: { src: 'assets/textures/interiors.jpg', atlas: 'assets/textures/interiors.json', wrap: 'clamp', deferred: true },   // 2×2 room cards behind windows
+    prop_home_hoots_board: { src: 'assets/textures/prop_home_hoots_board.webp', wrap: 'clamp', deferred: true },   // S-076 the cork of Hoot's Board: read by a canvas (js/vista-models.js), never uploaded itself
     surf_detail: { src: 'assets/textures/surf_detail.jpg', atlas: 'assets/textures/surf_detail.json', deferred: true, srgb: false }, // 6 greyscale 512² detail layers in a vertical strip (each tiles alone)
     // realm bundles (S-029)
     sandbox_lilac_hd: { src: 'assets/realms/sandbox/sandbox_lilac_hd.ktx2', avg: [0.5475, 0.45133, 0.8402], realm: 'sandbox' },   // debug only: the sandbox's slot-0 ground (procedural, docs/art/prompts.md); fallback home's grass_hd
@@ -287,6 +288,24 @@ window.ASSET_MANIFEST = {
     // prop_duskwick_old_fan: { src: 'assets/realms/duskwick/prop_duskwick_old_fan.glb', height: 15, realm: 'duskwick' },
     // prop_duskwick_stilt_house: { src: 'assets/realms/duskwick/prop_duskwick_stilt_house.glb', height: 6.5, realm: 'duskwick' },
     // prop_duskwick_long_house: { src: 'assets/realms/duskwick/prop_duskwick_long_house.glb', height: 9, realm: 'duskwick' },
+    // S-076 Hoot's vista post and his Board (code-built in js/vista-models.js; ART BRIEFs: atlas-isles.md#kit-vista, atlas-home.md#vistas).
+    // The card and the cork are pictures the game draws (EASEL.card, HOOTS_BOARD.cork): a GLB leaves those faces out, in their place:
+    // kit_vista: { src: 'assets/models/kit_vista.glb', height: 1.3 },
+    // hoots_board: { src: 'assets/models/hoots_board.glb', height: 2.3 },
+    // S-075b Pinch's Lighthouse inside (js/props-interior-lighthouse.js, ART BRIEF lighthouse_inside in atlas-home.md#lighthouse):
+    // lh_hammock: { src: 'assets/models/lh_hammock.glb', height: 1.48 },
+    // lh_ship: { src: 'assets/models/lh_ship.glb', height: 1.37 },
+    // lh_lantern: { src: 'assets/models/lh_lantern.glb', height: 2.12 },
+    // lh_rope: { src: 'assets/models/lh_rope.glb', height: 0.4 },
+    // lh_corner: { src: 'assets/models/lh_corner.glb', height: 3 },
+    // lh_porthole: { src: 'assets/models/lh_porthole.glb', height: 2.17 }, // the pane is the game's own card
+    // lh_stair: { src: 'assets/models/lh_stair.glb', height: 2.9 },
+    // lh_well: { src: 'assets/models/lh_well.glb', height: 0.96 },
+    // lh_lamp: { src: 'assets/models/lh_lamp.glb', height: 1.6 },          // its glass stays the game's own: it turns and is lit
+    // lh_shelf: { src: 'assets/models/lh_shelf.glb', height: 1.76 },       // its niches where BOTTLE_SLOTS has them
+    // S-073 the Hollow door in a fairy ring's stump (code-built in js/props.js hollowDoorBuilt; ART BRIEF: dungeons.md#hollows): facing +z,
+    // the panel's front at z = 0; its node `panel` is the part that sinks; the Spirals stay the game's own cards (HOLLOW_DOOR)
+    // kit_spiral_door_stump: { src: 'assets/models/kit_spiral_door_stump.glb', height: 1.42 },
   },
   ui: {
     title: { src: 'assets/ui/title.jpg' },
@@ -333,6 +352,10 @@ window.ASSET_MANIFEST = {
     // js/hud/icons.js; fallback: each caller's glyph) and its cover painting (js/hud/journal.js; fallback: the CSS spread)
     icons_journal: { src: 'assets/ui/icons_journal.webp', atlas: 'assets/ui/icons_journal.json' },
     ui_journal_cover: { src: 'assets/ui/ui_journal_cover.webp' },
+    // S-075a the letter card's papers (js/hud/letter.js; 768 × 1024): a bottle's letter, cut out along its torn edge, and a
+    // page of the Lamplighters' Book, whose rules styles.css sets the lines on (fallback: plain CSS sheets)
+    ui_letter_paper: { src: 'assets/ui/ui_letter_paper.webp' },
+    ui_logpage: { src: 'assets/ui/ui_logpage.webp' },
     // S-052b the item icons' atlas (8 × 6 cells of 128² when whole; a row per sheet of 8, appended with pack_atlas.py
     // --append, so cells never move): row 4, keys and dungeon, came first. Read as 'icons_items:<cell>' (js/hud/icons.js)
     icons_items: { src: 'assets/ui/icons_items.webp', atlas: 'assets/ui/icons_items.json' },
@@ -341,6 +364,8 @@ window.ASSET_MANIFEST = {
     ui_chart_world: { src: 'assets/ui/ui_chart_world.webp' },
     icons_lands: { src: 'assets/ui/icons_lands.webp', atlas: 'assets/ui/icons_lands.json' },
     icons_hud: { src: 'assets/ui/icons_hud.webp', atlas: 'assets/ui/icons_hud.json' },
+    // S-074 the collectible kinds (8 × 2 cells of 128²): the Field Notes' Completion tab, the heart petal's item-get
+    icons_collect: { src: 'assets/ui/icons_collect.webp', atlas: 'assets/ui/icons_collect.json' },
     // S-046 the Bestiary's painted cards (384², core; js/hud/journal-best.js; fallback: a cream disc with the sprite)
     card_slime: { src: 'assets/ui/cards/card_slime.webp' },
     card_mushroom: { src: 'assets/ui/cards/card_mushroom.webp' },
@@ -370,5 +395,10 @@ window.ASSET_MANIFEST = {
     // land by tools/maps/duskwick.py: run it again when the ground, a path or a deck moves)
     load_duskwick: { src: 'assets/realms/duskwick/load_duskwick.webp', lo: 'assets/realms/duskwick/load_duskwick_lo.webp', realm: 'duskwick' },
     map_duskwick: { src: 'assets/realms/duskwick/map_duskwick.webp', realm: 'duskwick' },
+    // S-076 Hoot's vistas (512 × 288, core; js/hud/sketches.js, js/vistas-mod.js; fallback: a cream page with the view's name)
+    sketch_home_1: { src: 'assets/ui/sketches/sketch_home_1.webp' },
+    sketch_home_2: { src: 'assets/ui/sketches/sketch_home_2.webp' },
+    sketch_home_3: { src: 'assets/ui/sketches/sketch_home_3.webp' },
+    sketch_home_4: { src: 'assets/ui/sketches/sketch_home_4.webp' },   // (its post: S-248)
   },
 };

@@ -674,6 +674,9 @@
     // flip changed), and a stone bar lifted off a door, somewhere (a scrape and a deep double knock)
     oil_run: function (t) { for (var i = 0; i < 5; i++) { var f = [330, 280, 300, 240, 210][i]; T({ t: t + i * 0.08, f: f * 0.62, f1: f * 1.35, d: 0.09, v: 0.15, a: 0.008, rev: 0.2 }); } N({ t: t, d: 0.42, v: 0.05, a: 0.05, type: 'lowpass', f: 700, f1: 380 }); return 0.5; },
     latch_clunk: function (t) { N({ t: t, d: 0.3, v: 0.12, a: 0.05, type: 'bandpass', f: 260, f1: 420, q: 1 }); for (var i = 0; i < 2; i++) { T({ t: t + 0.3 + i * 0.13, f: [120, 92][i], f1: [74, 56][i], d: 0.2, v: 0.18, a: 0.003, rev: 0.25 }); N({ t: t + 0.3 + i * 0.13, d: 0.06, v: 0.12, a: 0.002, type: 'lowpass', f: 900 }); } return 0.7; },
+    // S-072: a heart petal near by (js/collect-mod.js, once per approach within 8 m)
+    petalChime: function (t) { bell(t, 1319, 0.9, 0.5); bell(t + 0.1, 1760, 1.1, 0.45); return 1.3; },
+    sketch: function (t) { N({ t: t, d: 1.2, v: 0.04, type: 'bandpass', f: 3200, f1: 2600 }); return 1.3; },   // S-076: Pip's pencil on Hoot's paper
     // S-057 (art-audio.md #sfx 14.1): the Lantern raised (a short sweep up and a sparkle) and lowered (the sweep back), and
     // something kindled with it: three rising bells over a breath of light
     lanternOn: function (t) { T({ t: t, f: 660, f1: 990, d: 0.18, v: 0.1, type: 'triangle' }); SFX.sparkle(t + 0.06); return 0.6; },
@@ -681,6 +684,9 @@
     lantern_pop: function (t) { bell(t, 523, 1.2, 0.5); bell(t + 0.12, 784, 1.4, 0.45); bell(t + 0.24, 1047, 1.8, 0.4); N({ t: t, d: 0.5, v: 0.06, type: 'bandpass', f: 3000, f1: 6000 }); return 2.0; },
     splashBig: function (t) { N({ t: t, d: 0.6, v: 0.36, a: 0.02, type: 'bandpass', f: 1200, f1: 380, q: 0.6, rev: 0.2 }); T({ t: t + 0.06, f: 300, f1: 760, d: 0.12, v: 0.12 }); T({ t: t + 0.16, f: 420, f1: 980, d: 0.1, v: 0.1 }); return 0.65; },
     leaves: function (t) { var p = rv(0.1); N({ t: t, d: 0.14, v: 0.1, a: 0.02, type: 'bandpass', f: 3200 * p, f1: 4800 * p, q: 0.7 }); N({ t: t + 0.07, d: 0.14, v: 0.08, a: 0.02, type: 'bandpass', f: 2800 * p, f1: 4200 * p, q: 0.7 }); return 0.25; },
+    // S-075a: a bottle near the shore (a glassy clink), a Lamp Log in its niche (three soft notes)
+    bottleClink: function (t) { bell(t, 2349, 0.4, 0.3); bell(t + 0.07, 2793, 0.5, 0.25); return 0.6; },
+    logChime: function (t) { bell(t, 784, 0.6, 0.3); bell(t + 0.15, 988, 0.6, 0.28); bell(t + 0.3, 1175, 0.8, 0.26); return 1.1; },
     bell: function (t) { bell(t, 1046.5, 1.2, 0.8, null, 0.3); return 1.2; },
     skyBell: function (t) {
       // A quick brass attack and a softer, long glass overtone. The course
@@ -757,7 +763,7 @@
     alert: [3, 0.08], announce: [2, 0.12], heartbeat: [1, 0.3], uiMove: [2, 0.03], uiTick: [2, 0.02], uiSlider: [2, 0.03],
     ambBird: [3, 0.2], ambCricket: [4, 0.05], ambGull: [2, 0.5], ambOwl: [1, 1], ambChime: [1, 2], ambTinkle: [2, 0.4], rumble: [3, 0.1], whistle: [3, 0.05],
     cairnHum: [1, 3], thornRustle: [1, 2], moteTinkle: [2, 0.1], fall_whoops: [1, 0.3], splash_paddle: [1, 0.3], door_open: [2, 0.1], block_slide: [2, 0.1], switch_on: [2, 0.1], switch_off: [2, 0.1], bridge_rise: [1, 0.3], oil_run: [2, 0.2], latch_clunk: [1, 0.3],
-    lanternOn: [1, 0.15], lanternOff: [1, 0.15], lantern_pop: [2, 0.1]
+    lanternOn: [1, 0.15], lanternOff: [1, 0.15], lantern_pop: [2, 0.1], petalChime: [2, 0.3], sketch: [1, 0.5], bottleClink: [1, 0.5], logChime: [1, 0.5]
   };
   var DEF_LIM = [6, 0.02];
   var LOW_PRI = { step: 1, talk: 1, swing: 1, menu: 1, bubble: 1, snow: 1, bush: 1, tink: 1, ambBird: 1, ambCricket: 1, ambGull: 1, ambTinkle: 1, ambChime: 1, ambOwl: 1,
@@ -1406,6 +1412,16 @@
       comp: { pat: '1 . . 3 . . 2 .', voice: 'harp', vol: 0.3, oct: 1 },
       pad: { voice: 'pad', vol: 0.8 },
       perc: [{ pat: 'd . . . . . d .', vol: 0.3 }], sparkle: false
+    },
+    hollow: {   // S-073: every Hollow (art-audio.md #track-data)
+      bpm: 90, bpb: 4, sp: 8, swing: 0, rev: 0.45, delay: { beats: 0.75, fb: 0.35, mix: 0.25 },
+      chords: 'Am F G Em Am F G E',
+      melody: ['E5:2 A5:2 C6:4', 'C6:2 A5:2 F5:4', 'D5:2 G5:2 B5:4', 'B5:2 G5:2 E5:4',
+        'A5:2 C6:2 E6:4', 'F6:2 C6:2 A5:4', 'G5:2 B5:2 D6:4', 'G#5:4 B5:2 -:2'],
+      lead: 'harp', leadVol: 1,
+      bass: { pat: 'r . . . r . . .', voice: 'bassSoft', vol: 0.6 },
+      comp: { pat: '1 . . . 3 . . .', voice: 'glock', vol: 0.3, oct: 1 },
+      pad: { voice: 'pad', vol: 0.45 }, sparkle: false
     },
     ending: {
       bpm: 92, bpb: 4, sp: 8, swing: 0, rev: 0.4,

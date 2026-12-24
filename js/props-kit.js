@@ -10,6 +10,7 @@
 // The Spiral turns clockwise from its centre as the front shows it, two and a half turns and a short tick outward.
 import * as THREE from 'three';
 import { GB } from './toon.js';
+import { drawSpiral } from './spiral.js';
 
 const TAU = Math.PI * 2;
 export const KIT = { stone: 0xd9cdb4, stoneDark: 0xa89a80, moss: 0x7f9a5a, brass: 0xb08a45, brassDark: 0x6e5530, glass: 0x6b6478, lamp: 0xffd27a, core: 0xfff1c4, inlay: 0xc9a24a,
@@ -453,26 +454,13 @@ export function litGeo(kind) {
   return g;
 }
 
-/** the points of the Spiral, centred on 0: clockwise with y down (a canvas), 2.5 turns out to r, then the tick */
-export function spiralPoints(r = 1, n = 90) {
-  const pts = [];
-  for (let i = 0; i <= n; i++) { const k = i / n, a = Math.PI * 0.5 + k * 2.5 * TAU, q = r * (0.08 + 0.8 * k); pts.push([Math.cos(a) * q, Math.sin(a) * q]); }
-  const a = Math.PI * 0.5 + 2.5 * TAU + 0.16;
-  pts.push([Math.cos(a) * r, Math.sin(a) * r]);
-  return pts;
-}
 /** the fallback of kit_spiral: a gold line in a groove of pale stone → a canvas, or null without a DOM */
 export function spiralCanvas(size = 256) {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas'); c.width = c.height = size;
   const x = c.getContext('2d');
   if (!x) return null;
-  const P = spiralPoints(size * 0.47), k = size / 256;
-  x.translate(size / 2, size / 2); x.lineCap = x.lineJoin = 'round';
-  for (const [w, col] of [[17, '#a89a80'], [14, '#d9cdb4'], [6, '#c9a24a']]) {
-    x.beginPath(); P.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b)));
-    x.lineWidth = w * k; x.strokeStyle = col; x.stroke();
-  }
+  drawSpiral(x, size / 2, size / 2, size * 0.47, [[17, '#a89a80'], [14, '#d9cdb4'], [6, '#c9a24a']].map(([w, col]) => [(w * size) / 256, col]));
   return c;
 }
 /** the fallback of fx_beacon_glow: a soft round glow → a canvas, or null without a DOM */
