@@ -208,8 +208,10 @@ const overrun = (L) => Math.max(...L.map((e, i) => (e.classList.contains('on') &
 async function boardFrame(t) {
   const { f, doc } = await frame(1280, 720), root = document.implementation.createHTMLDocument('').importNode(t.game.ui.root, false);
   root.className = 'lay-desk';
-  root.append(doc.importNode(t.game.ui.boardEl, true));
-  for (const e of root.querySelectorAll('img')) e.remove();   // (a picture still on its way when the frame goes is a failed request; the page under it has its size)
+  // (by way of the page that loads nothing, like phoneFrame's: copied straight into the frame, a picture asks for its file there, and one still on its way when the frame
+  // goes is a failed request; the page under it has its size)
+  root.append(root.ownerDocument.importNode(t.game.ui.boardEl, true));
+  for (const e of root.querySelectorAll('img')) e.remove();
   root.querySelector('.bgrid').style.backgroundImage = '';
   doc.body.append(root);
   await doc.fonts.load('600 15px Fredoka', 'abc'); await doc.fonts.load('400 15px Fredoka', 'abc'); await doc.fonts.ready;

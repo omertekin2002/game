@@ -140,7 +140,9 @@ export default function register(suite) {
       }
       D.setView('fp', { instant: true }); D.aimAt(p.x, p.y + p.aim, p.z); t.frames(4); t.press('interact'); t.frames(2);
       const C = ui.sailChart; t.eq([ui.menu, C.ctx && C.ctx.here, C.view.nodes.map((q) => q.id + ' ' + q.state).join()].join(' | '), 'chart | duskwick | home home,duskwick open', 'the chart, and he is in Duskwick');
+      t.eq(ui.sailEl.querySelector('.ccap').textContent, 'Duskwick · Pip is here', 'the line says where he is, not that Nell knows the way there');
       C.sel = 'home'; C.pick(); t.eq(ui.sailTo && ui.sailTo.id, 'home', 'home may be sailed to'); ui.closeMenu(true); t.frames(2);
+      ui.openMap(game.player.pos, game.view.yaw, game.S); ui.setMapTab('world'); t.eq(ui.mapEl.querySelector('.ccap').textContent, 'Duskwick · Pip is here', 'and so does the map card\'s World tab'); ui.closeMenu(true); t.frames(2);
       for (const h of [12, 23]) { D.setTime(h); t.frames(40); t.ok(n() && Math.hypot(n().pos.x - at.x, n().pos.z - at.z) < 0.05 && Math.abs(n().pos.y - 1.6) < 0.01, `Nell on the planks at ${h}:00`, n() && n().pos.toArray()); }
       D.setTime(12); D.standAt('nell'); t.frames(10); t.press('interact'); t.frames(2); t.eq(ui.dlg && ui.dlg.lines.join(), text('home.npc.nell.away.1'), 'her line'); t.dlgDone();
       const boat = () => { let o = null; game.scene.traverse((q) => { if (q.name === 'the Dandelion' && !o) o = q; }); return o; }, V = p.x === -6 && boat().getWorldPosition(new t.THREE.Vector3());

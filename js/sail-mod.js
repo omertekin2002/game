@@ -8,7 +8,7 @@
 //    land whose decks do not have it) }, a recipe's word (addBerth, js/realms/berth.js, with the portal `<land>:jetty` and Nell's spot).
 //  A caption for the card in place of its own: go(id, { tip: '<text id>' }) (S-155's Ribbit aboard).
 //  G.debug.chart: open(id) (that land open on the chart whatever its rule says, this page only) · shut(id) · list() → [{ id, state, sail }] · sail(id) →
-//    Promise of what enter() gives · state() → { want, crossing, boat, nell }
+//    go()'s promise · state() → { want, crossing, boat, nell }
 import * as THREE from 'three';
 import { sfx } from './core.js';
 import { chartView, forceOpen, portOf, sailable } from './chart.js';
@@ -36,47 +36,49 @@ export default {
   attach(game) {
     this.game = game;
     game.sail = this;
-    this.want = null; this.t = 0; this.last = null;
+    this.want = null; this.t = 0;
     this.wood = toonMat({ glow: true });
     const chart = () => chartView(game.S, REALMS, game.world.realm || 'home').nodes;
     if (game.registerDebug) game.registerDebug('chart', {
       open: (id) => (Object.hasOwn(REALMS, id) ? forceOpen(id) : null),
       shut: (id = null) => forceOpen(id, false),
       list: () => chart().map((n) => ({ id: n.id, state: n.state, sail: sailable(n, game.world.realm || 'home') })),
-      sail: (id) => { this.go(id); return this.last; },
+      sail: (id) => this.go(id),
       state: () => ({ want: this.want && this.want.id, crossing: game.realms.crossing, boat: this.boat ? this.boat.position.toArray() : null, nell: (game.npcs.find((n) => n.id === 'nell') || { pos: null }).pos }),
     });
     this.onWorld(game.world);
   },
 
   // ---------------------------------------------------------------- the crossing
-  /** sail to land `id`: at once, or as soon as Pip is on his feet */
+  /** sail to land `id`: at once, or as soon as Pip is on his feet → Promise of what enter() gives, once he is there; { ok: false, why } when it is refused or given
+   *  up, or ('dropped') when another is asked for, the session ends or he is in another land before it began */
   go(id, o = {}) {
     const g = this.game;
     if (g.ui.menu === 'chart') g.ui.closeMenu(true);
     g.clearPresses(); g.releaseLock();
-    this.want = { id, o, t: WAIT };
-    this.cast();
+    this.drop();
+    return new Promise((done) => { this.want = { id, o, t: WAIT, done }; this.cast(); });
   },
+  drop() { const w = this.want; this.want = null; if (w) w.done({ ok: false, why: 'dropped' }); },
   cast() {
-    const g = this.game, { id, o } = this.want, why = g.realms.refuse();
+    const g = this.game, { id, o, done } = this.want, why = g.realms.refuse();
     if (why && SOON.includes(why) && this.want.t > 0) return;
     this.want = null;
-    if (why) { sfx('error'); g.ui.toast(text(/fight|boss/.test(why) ? 'ui.travel.no.chased' : 'ui.travel.no.busy')); this.last = Promise.resolve({ ok: false, why }); return; }
+    if (why) { sfx('error'); g.ui.toast(text(/fight|boss/.test(why) ? 'ui.travel.no.chased' : 'ui.travel.no.busy')); done({ ok: false, why }); return; }
     sfx('whoosh');
-    this.last = g.realms.enter(id, portOf(g.S, id, REALMS), 'sail', o);
+    done(g.realms.enter(id, portOf(g.S, id, REALMS), 'sail', o));
   },
   afterStep(dt) {
     if (!this.want) return;
     this.want.t -= dt;
     this.cast();
   },
-  onSession() { this.want = null; },
-  onTitle() { this.want = null; },
+  onSession() { this.drop(); },
+  onTitle() { this.drop(); },
 
   // ---------------------------------------------------------------- her berth
   onWorld(W) {
-    this.want = null;
+    this.drop();
     if (this.group) { this.group.removeFromParent(); for (const o of this.own) o.dispose(); }
     this.group = this.boat = null;
     const B = (this.at = W.berth || null);

@@ -2,8 +2,9 @@
 // sea: G.debug.chart.open puts it on the chart, its bollard on the south beach leads home.
 //   home → sandbox → home, twice: Use on the mooring post, the land picked by a click, by the keys and by a pad, "Sail to {land}?" (Not yet, back, a press too soon), the
 //     card from its first frame to its last (4 to 6 s and what the work took), its painting, tip and tune, the world held behind it; Pip at the jetty, the land's mark on
-//     the chart in the save, the event, Nell by the bollard with her line; no leak, no module error
-//   what holds it up: in the middle of a hop he lands first; a fight; the land he is in; a land in the fog, all of them
+//     the chart in the save, the event, Nell by the bollard with her line; no leak, no module error. The tune is measured too: how far its notes are with the audio thread
+//     as the swap begins (G.audio.ahead), for the page plays none while it works. Its painting: the small file on a phone and at low quality
+//   what holds it up: in the middle of a hop he lands first, and who asked hears of this crossing, not the last; a fight; the land he is in; a land in the fog, all of them
 //   a page closed under the card, before the swap and after it: the save is whole either way, and Continue finds him on that jetty
 //   the card and the question at a phone's and a desktop's size are `wenna-layout`'s
 import { store } from '../../core.js';
@@ -36,12 +37,20 @@ function toChart(t) {
   t.press('interact'); t.frames(2);
   return label;
 }
-/** the page as it is while the card is up, looked at every few ms until the crossing is over → { up, whole, tracks, held, ... } */
+/** listens to what is handed to the audio thread → { ahead(): how far (s) past the clock the last sound starts, off() } */
+function notes() {
+  let far = 0, cx = null;
+  const P = [AudioScheduledSourceNode, AudioBufferSourceNode].map((C) => C.prototype).filter((p) => Object.hasOwn(p, 'start')), was = P.map((p) => p.start);
+  P.forEach((p, i) => { p.start = function (at = 0, ...a) { if (this.context instanceof AudioContext) { cx = this.context; far = Math.max(far, at); } return was[i].call(this, at, ...a); }; });
+  return { ahead: () => (cx ? far - cx.currentTime : 0), off() { P.forEach((p, i) => { p.start = was[i]; }); } };
+}
+/** the page as it is while the card is up, looked at every few ms until the crossing is over → { up, whole, tracks, held, ahead (s of the tune there as the swap begins), ... } */
 async function crossing(t) {
-  const { game, ui } = t, C = ui.realmCardEl, A = t.G.audio, o = { up: null, down: null, tracks: new Set(), banners: 0, card: null }, t0 = performance.now();
+  const { game, ui } = t, C = ui.realmCardEl, A = t.G.audio, o = { up: null, down: null, tracks: new Set(), banners: 0, card: null, ahead: null }, t0 = performance.now();
   const seen = new MutationObserver(() => { const on = C.classList.contains('show'); if (on && o.up === null) o.up = performance.now(); if (!on && o.up !== null && o.down === null) o.down = performance.now(); });
   seen.observe(C, { attributes: true, attributeFilter: ['class'] });
   const banner = ui.showBanner; ui.showBanner = function (...a) { if (game.realms.crossing) o.banners++; return banner.apply(this, a); };
+  const heard = notes(), R = game.realms; R.swap = function (...a) { o.ahead = heard.ahead(); return Object.getPrototypeOf(this).swap.apply(this, a); };
   const clock = () => [game.S.playTime, game.S.tod].join();
   let held = null, moved = false;
   try {
@@ -53,7 +62,7 @@ async function crossing(t) {
         await t.wait(15);
       } else if (game.trans && game.trans.phase !== 'hold') t.frames(1); else await t.wait(0);
     }
-  } finally { ui.showBanner = banner; seen.takeRecords(); seen.disconnect(); }
+  } finally { ui.showBanner = banner; delete R.swap; heard.off(); seen.takeRecords(); seen.disconnect(); }
   o.held = held !== null && !moved; o.s = (o.down - o.up) / 1000;
   return o;
 }
@@ -65,11 +74,11 @@ export const sailTests = [
     const btns = () => [...ui.sailEl.querySelectorAll('.sask .btn')], pickAt = (id) => { const n = C.node(id), r = C.cv.getBoundingClientRect(), k = r.width / C.cw; C.cv.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: r.left + n.x * C.s * k, clientY: r.top + n.y * C.s * k })); t.frames(1); };
     const landed = async (id, how) => {
       const o = await crossing(t), L = game.realms.last, work = L.ms / 1000, ev = t.events(EV.REALM).at(-1);
-      t.note(how, { card: +o.s.toFixed(2), work: +work.toFixed(2), gen: L.genMs });
+      t.note(how, { card: +o.s.toFixed(2), work: +work.toFixed(2), gen: L.genMs, ahead: o.ahead });
       t.ok(o.s >= CROSSING.min - 0.02 && o.s <= CROSSING.max + work, `${how}: the card is up ${o.s.toFixed(2)} s: 4 at least, 6 and the work (${work.toFixed(2)} s) at most`);
       t.eq([o.card.name, o.card.tip, o.card.tipped].join(' | '), [REALMS[id].name, 'Nell hums. The Dandelion creaks happily.', true].join(' | '), how + ': the land\'s name and the tip');
       const file = ui.cardUrl('sailing') || ui.cardUrl(null); t.ok(!file || o.card.art.includes(file), how + ': its painting', [o.card.art, file]);
-      t.eq([...o.tracks].join(), 'sailing', how + ': the shanty, from the first frame of it to the last'); t.ok(o.held && o.banners === 0, how + ': the world waits behind it', [o.held, o.banners]);
+      t.eq([...o.tracks].join(), 'sailing', how + ': the shanty, from the first frame of it to the last'); if (t.G.audio && !t.G.audio.stub) t.ok(o.ahead > CROSSING.ahead - 1, how + ': seconds of it are with the audio thread before the page is busy', o.ahead); t.ok(o.held && o.banners === 0, how + ': the world waits behind it', [o.held, o.banners]);
       t.eq([game.realms.id, ev.id, ev.how, ev.spawn].join(), [id, id, 'sail', id === 'home' ? 'jetty_end' : 'jetty'].join(), how + ': there, by sail');
       const sp = game.world.spawns[ev.spawn]; t.ok(dist(pl.pos, sp) < 0.6 && game.world.walkable(pl.pos.x, pl.pos.z, pl.pos.y) && pl.pos.y > 0.3, how + ': on dry ground at the jetty', [pl.pos.toArray(), sp]);
       const saved = store.get(SAVE_KEY); t.ok(S.travel['chart:' + id] === true && saved.travel['chart:' + id] === true && saved.realm.id === id, how + ': marked on the chart, and saved', [saved.realm, saved.travel]);
@@ -77,6 +86,7 @@ export const sailTests = [
       if (t.G.audio && !t.G.audio.stub) t.eq(t.G.audio.track(), id === 'home' ? 'shores' : 'sandbox', how + ': the place\'s own track after it');
     };
     try {
+      if (t.G.audio && !t.G.audio.stub) t.ok(t.G.audio.init(), 'there is sound to listen to');
       for (let round = 0; round < 2; round++) {
         t.eq(toChart(t), 'Sail · the Dandelion', 'the prompt'); t.eq(ui.menu, 'chart', 'Use opens the chart');
         t.eq(C.view.nodes.map((n) => n.id + ' ' + n.state).join(), 'home home,duskwick fog,sandbox open', 'the sandbox is open');
@@ -112,6 +122,18 @@ export const sailTests = [
       t.eq(errs(game), e0, 'no module error');
     } finally { off(); input.setDevice(was || 'keyboard'); if (game.realms.id !== 'home') await D.realm('home'); }
   }],
+  ['the sailing card is the small file on a phone and at low quality, the full one elsewhere (S-081)', async (t) => {
+    const A = t.G.assets, was = A.lowRes, own = Object.hasOwn(window, 'matchMedia'), mm = window.matchMedia, got = {};
+    if (!A.entry('ui', 'load_sailing')) { t.eq(t.ui.cardUrl('sailing'), null, 'no art, no file'); return; }
+    try {
+      for (const coarse of [false, true]) for (const low of [false, true]) {
+        window.matchMedia = (q) => (q === '(pointer: coarse)' ? { matches: coarse } : mm.call(window, q)); A.lowRes = low;
+        got[(coarse ? 'thumb' : 'mouse') + (low ? ' low' : '')] = t.ui.cardUrl('sailing');
+      }
+    } finally { A.lowRes = was; if (own) window.matchMedia = mm; else delete window.matchMedia; }
+    const full = 'assets/ui/load_sailing.webp', lo = 'assets/ui/load_sailing_lo.webp';
+    t.eq(JSON.stringify(got), JSON.stringify({ mouse: full, 'mouse low': lo, thumb: lo, 'thumb low': lo }), 'which file');
+  }],
   ['what holds a crossing up: he lands from his hop first; a fight says so; the land he is in closes the chart; no hidden land is sailed to (S-081)', async (t) => {
     const { game, ui, pl, D } = t, { S, off } = ready(t), C = ui.sailChart, swaps = () => t.events(EV.REALM).length, over = async () => { for (let i = 0; i < 3000 && (game.realms.busy || game.trans); i++) { if (game.trans && game.trans.phase !== 'hold') t.frames(1); else await t.wait(10); } };
     const go = async () => { C.sel = 'sandbox'; C.draw(); C.pick(); t.frames(1); await t.wait(270); ui.sailAnswer(true); };
@@ -127,10 +149,16 @@ export const sailTests = [
       ui.openChart(S, 'home'); t.frames(1); await go();
       t.ok(!game.realms.busy && game.sail.want && game.sail.want.id === 'sandbox', 'not from the middle of a hop', game.realms.busy);
       let f = 0; for (; f < WAIT * 60 && !game.realms.busy; f++) t.frames(1);
-      t.ok(game.realms.busy && pl.grounded && game.sail.want === null, `down after ${f} frames, and they sail`); await over(); t.eq(game.realms.id, 'sandbox', 'there'); await D.realm('home'); t.clearEnemies(); game.spawnT = 1e9;
+      t.ok(game.realms.busy && pl.grounded && game.sail.want === null, `down after ${f} frames, and they sail`); await over(); t.eq(game.realms.id, 'sandbox', 'there');
+      // who asked from the air hears of the crossing he asked for, once it is over, not of the one before
+      let r = null; await t.wait(130); D.press('jump', 0); t.frames(8); t.ok(!pl.grounded, 'in the air again'); D.chart.sail('home').then((v) => { r = v; }); await t.wait(0);
+      t.ok(r === null && game.sail.want && game.sail.want.id === 'home', 'no answer before they sail', r);
+      for (f = 0; f < WAIT * 60 && !game.realms.busy; f++) t.frames(1);
+      await over(); await t.wait(0); t.eq([game.realms.id, r && r.ok, r && r.id, r && r.prev].join(), 'home,true,home,sandbox', 'and then this crossing\'s'); t.clearEnemies(); game.spawnT = 1e9;
       // what does not end in a moment: given up, with a word
-      ui.feed.clear(); pl.frozen = true; game.sail.go('sandbox'); for (let i = 0; i < WAIT * 60 + 5; i++) t.frames(1); pl.frozen = false;
+      const no = []; ui.feed.clear(); pl.frozen = true; for (let i = 0; i < 2; i++) D.chart.sail('sandbox').then((v) => no.push(v.ok + ' ' + v.why)); for (let i = 0; i < WAIT * 60 + 5; i++) t.frames(1); pl.frozen = false;
       t.ok(!game.realms.busy && game.sail.want === null && ui.feedEl.textContent.includes(text('ui.travel.no.busy')), 'given up after a while', ui.feedEl.textContent);
+      await t.wait(0); t.eq(no.join(), 'false dropped,false beat', 'and whoever asked is told: the first when the second was asked for');
       // every hidden land, on the full chart
       D.chart.shut(); Object.assign(S.flags, { ch8: true, ch13: true, ch14: true, act2done: true, act3done: true }); S.items.chart = 1; n = swaps(); toChart(t);
       for (const q of C.view.nodes) if (q.id !== 'home' && !(REALMS[q.id] && !REALMS[q.id].hidden)) { C.sel = q.id; ui.feed.clear(); C.pick(); t.ok(q.state === 'fog' && ui.sailTo === null && ui.menu === 'chart', q.id + ': fog, and no question', q); if (q.line) t.ok(ui.feedEl.textContent.includes(text(q.line)), q.id + ': why'); }
@@ -146,6 +174,8 @@ export const sailTests = [
       for (let i = 0; i < 4000 && game.realms.id !== 'sandbox'; i++) await t.wait(2);
       t.ok(game.realms.crossing, 'the card is still up'); const after = close(), sp = game.world.spawns.jetty;
       t.ok(after.realm.id === 'sandbox' && after.realm.spawn === 'jetty' && dist({ x: after.px, z: after.pz }, sp) < 0.6 && after.travel['chart:sandbox'] === true, 'after it: on the sandbox\'s, marked', [after.realm, after.px, after.pz]);
+      for (let i = 0; i < 4000 && (game.realms.busy || game.trans); i++) { if (game.trans && game.trans.phase !== 'hold') t.frames(1); else await t.wait(5); }
+      let r = null; t.pl.frozen = true; D.chart.sail('home').then((v) => { r = v; }); D.loadSave(after); await t.wait(0); t.eq(r && r.ok + ' ' + r.why, 'false dropped', 'a session\'s end lets go of one that waits');
       for (let i = 0; i < 4000 && (game.realms.busy || game.trans); i++) { if (game.trans && game.trans.phase !== 'hold') t.frames(1); else await t.wait(5); }
       for (const [s, id, at] of [[after, 'sandbox', sp], [before, 'home', J]]) {
         D.loadSave(s); for (let i = 0; i < 4000 && (game.realms.busy || game.trans); i++) { if (game.trans && game.trans.phase !== 'hold') t.frames(1); else await t.wait(5); }

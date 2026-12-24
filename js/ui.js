@@ -812,8 +812,7 @@ export class UI {
     this.showTab();
     if (world) {
       this.chart.open({ S, realms: REALMS, here: chartHere(this.W.realm || 'home', REALMS) });
-      const c = this.chart.view.caption;
-      this.chartLine(c ? text(c) : null);
+      this.chartLine(this.chartCap(this.chart));
     } else { this.chart.close(); this.mapCard.fit(); this.placeBar(); }
     $('.mhead h2', this.mapEl).textContent = world ? text(this.chart.view.title) : this.landTitle;
     $('.mhint', this.mapEl).innerHTML = fmtKeys(text(`ui.map.hint.${tab}.${dev}`) + (!world && known && dev !== 'touch' ? ' · ' + text('ui.map.hint.chart.' + dev) : ''), { html: true });
@@ -851,6 +850,8 @@ export class UI {
     const n = C.node(), here = n.id === C.ctx.here;
     $('.ccap', el).textContent = line || (here ? text('ui.chart.here', { name: n.name }) : n.state === 'fog' && n.line ? n.name + ' · ' + text(n.line) : n.name);
   }
+  /** a chart's caption, for landLine: at home only. "Nell knows the way to Duskwick" says nothing to whoever stands in Duskwick: there it is where he is */
+  chartCap(C) { return C.ctx.here === 'home' && C.view.caption ? text(C.view.caption) : null; }
   chartLine(line = null) { this.landLine(this.chart, this.mapEl, line); }
   /** a land picked on the map card's chart: named, and no more (Pip sails from a jetty) */
   chartPick() { this.chartLine(); uiSfx('uiMove'); }
@@ -863,7 +864,7 @@ export class UI {
     C.sel = null;
     C.open({ S, realms: REALMS, here: realm, at: realm });
     $('.mhead h2', this.sailEl).textContent = text(C.view.title);
-    this.sailLine(C.view.caption && text(C.view.caption));
+    this.sailLine(this.chartCap(C));
     $('.mhint', this.sailEl).innerHTML = fmtKeys(text('ui.sail.hint.' + dev), { html: true });
     this.cardArt('sailing');   // (on its way before the crossing starts)
     uiSfx('uiOpen');

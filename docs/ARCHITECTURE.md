@@ -983,7 +983,8 @@ is 9a.10's. Home has five (§9.2), the sandbox two.
 - **Sailing** (S-081). `sailable(node, here)`: any open land with the lane `sail`, and home always, from another land. Picked on a jetty's chart (`ui.sailPick`) it asks
   "Sail to {land}?" in the caption's place (`ui.sailAsk`: opens on Yes, deaf for its first 0.25 s; back takes only the question away). Yes is `game.sail.go(id, { tip })`:
   `realms.enter(id, portOf(S, id, REALMS), 'sail')`, to the land's `arrive`, at home to `jetty_end`. What ends by itself (a hop, a fade, a beat) it waits for, `WAIT` (1.5 s) at most;
-  a fight or anything else refuses with a line. **The crossing** (`RealmManager.run`): the card comes up whole first (`CROSSING.rise`), then the page does the swap's work, then
+  a fight or anything else refuses with a line. Its promise is that crossing's own: `enter()`'s result once Pip is there, or `{ ok: false, why }` (`'dropped'`: another was
+  asked for, or the session ended, before it began). **The crossing** (`RealmManager.run`): the card comes up whole first (`CROSSING.rise`), then the page does the swap's work, then
   the card stays until it has been there 4 s. What the files and the generation take is never cut short, so 6 s is only what it comes to on a quick enough machine. While
   `realms.crossing` holds, no step runs and the clock holds, on both sides of the swap: nothing comes at Pip under the card, and the arrival's region card
   waits for him. `updateMusic` plays `sailing`; `G.audio.ahead(6)` hands the tune over before the page is busy, or it would stop for the length of the generation.
