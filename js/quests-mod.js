@@ -3,21 +3,32 @@
 //     EV names exist) calls advance(S, { ...payload, type: <EV key>, payload }, talkCtx). Every moved quest emits EV.QUEST
 //     { id, step, done }; a finished one shows "✿ {title}" (main) or "✿ Side story done: {title}" (side) in the feed, its
 //     reward's item-get beats (game.itemBeats) and saves.
+//   reopen (S-066): a finished quest a later version gave more steps goes on, on every session.
 //   start: every data main quest whose `start` holds, and every activity with a `start` that holds (S-158a), starts on each
 //     EV.SAVE and onSession (EV.QUEST { id, step: 0 }; a feed line for the activity).
 //   G.debug.quest.list() → [{ id, n, step, done }]; set(id, step) a data quest's step (an integer, 'done', or null to
 //     clear) → the step, or false (unknown or adapter quest, bad step); advance(ev) → the QUEST results of an event (an
 //     EV key name or { type, ... }).
+//   chapter banners (S-067; story.md #act-cards): the first time a main quest of chapter 7 or later is active, the region card says "Chapter {n}" and its title for
+//     CHAPTER_T s, once nothing else is going on (chapterDue): no scene, box, menu, fade, other card or critter after him. It counts as shown (flag seen:banner.<quest>) when
+//     its time is up: cut short by an enemy, a swap or a quit, it comes again.
 // The objective line asks js/quests.js through js/hud/nav.js objective().
 //   naps (S-045): on EV.REALM { prev }, every boss of the realm Pip left whose handover is done starts napping for its
 //     rematch (data.js rematch.napOnLeave sets nap:<key>), so it is at its after spot when he comes back.
 import { EV } from './events.js';
 import { rematch } from './data.js';
-import { QUESTS, advance, quest, start, stepOf, targetPos } from './quests.js';
+import { QUESTS, active, advance, quest, reopen, start, stepOf, targetPos } from './quests.js';
 import { t } from './text/index.js';
+import { apply, test } from './cond.js';
 
 /** the events that advance quests: EV key names (a quest step's `on`) */
 export const ADVANCE_ON = ['TALK_END', 'ITEM_GET', 'KILL', 'CHEST_OPEN', 'BOSS_DEFEATED', 'COLLECT', 'SCENE_END', 'REALM', 'PUZZLE', 'SKETCH'];
+/** the first chapter with a banner, and how long it stands (s) */
+export const CHAPTER_FROM = 7, CHAPTER_T = 3;
+/** a region's card has been read by then (s: tune.js hud.bannerT, its first visit and its fade) */
+const REGION_T = 4;
+/** the active main quest whose chapter has not been announced on save S, or null */
+export const chapterDue = (S) => active(S).find((q) => q.kind === 'main' && q.n >= CHAPTER_FROM && !test(S, 'flag:seen:banner.' + q.id)) || null;
 /** the feed line of a finished quest, or null (activities and errands have their own beats) */
 export function doneToast(q) {
   if (q.kind === 'main') return '✿ ' + t(q.title);
@@ -29,6 +40,7 @@ export default {
   name: 'quests',
   attach(game) {
     this.game = game;
+    this.banner = null;    // the chapter banner on the screen: { id, t: s left }
     game.quests = this;   // cutscenes.js SCENE_EVENTS.quest, game.save (starts before serialization), interact.js openChest
     for (const k of ADVANCE_ON) if (EV[k]) game.events.on(EV[k], (p) => this.step({ ...(p || {}), type: k, payload: p }));
     game.events.on(EV.SAVE, () => this.starts());
@@ -41,12 +53,34 @@ export default {
       });
     }
   },
-  onSession() { this.starts(); },
+  /** the chapter banner: up, kept up for its time (sim seconds: it waits with the world), and then in the save */
+  afterStep(dt) {
+    const g = this.game, S = g.S, N = g.ui && g.ui.notices, b = this.banner;
+    if (!S || !N) return;
+    if (b) {
+      if (!N.held || !N.bannerUp) { this.banner = null; return; }   // (something took it off)
+      if (g.cutscene) { this.banner = null; N.hideBanner(); return; }
+      if ((b.t -= dt) > 0) return;
+      this.banner = null;
+      apply(S, 'set:seen:banner.' + b.id);
+      N.releaseBanner();
+      g.save(true);
+      return;
+    }
+    this.cardT = N.bannerUp ? (this.cardT || 0) + dt : 0;   // (a region's card has its own clock, the wall's; after REGION_T of the game's it gives way)
+    if ((this.lookT = (this.lookT || 0) - dt) > 0) return;
+    this.lookT = 0.25;
+    const q = chapterDue(S), pl = g.player;
+    if (!q || !g.playing || g.cutscene || g.fight || g.trans || g.ui.dlg || g.ui.menu || g.ui.shop || g.sceneQueue.length || pl.state !== 'normal' || (N.bannerUp && this.cardT < REGION_T) || N.bossUp || g.view.shotW > 0.01 || N.threat(g)) return;
+    if (N.showBanner(t('ui.chapter', { n: q.n }), t(q.title), { held: true })) this.banner = { id: q.id, t: CHAPTER_T };
+  },
+  onTitle() { this.banner = null; },
+  onSession() { this.banner = null; if (this.game.S) reopen(this.game.S, this.ctx()); this.starts(); },
   ctx() { const g = this.game; return g && typeof g.talkCtx === 'function' ? g.talkCtx() : {}; },
   /** set a data quest's step (an integer, 'done', or null to clear) → the step, or false (unknown, adapter, bad step) */
   set(id, step) {
     const g = this.game, q = quest(id), S = g && g.S;
-    if (!q || q.adapter || !S) return false;
+    if (!q || q.adapter || q.placeholder || !S) return false;
     if (step !== null && step !== 'done' && !(Number.isInteger(step) && step >= 0 && step < q.steps.length)) return false;
     S.quests = S.quests || {};
     if (step === null) delete S.quests[id]; else S.quests[id] = step;

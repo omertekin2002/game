@@ -6,7 +6,7 @@
 //   [x, z]      that point
 //   'hoot'      Professor Hoot's spot + 4 m east
 //   'bridge'    the east end of the Peaks bridge + 6 m east
-//   'jetty'     Nell's Jetty's root + 3 m north (its atlas anchor while no jetty is placed: JETTY)
+//   'jetty'     Nell's Jetty's root + 3 m north (js/content/jetty.js JETTY.at on an island with no beach for one)
 //   'windmill'  the Meadow Windmill + (its collider's r + 5) m on bearing 150°
 // r: the ring round that point (m); Shellby's Bench keeps to his side of the z = 9 test line. faces: the Great Tree, the nearest bend of the Woods path, the nearest water of the river,
 // the jetty's middle, the windmill. open: that view is a wide one, so nothing tall may stand in the middle of it (BENCH_VIEW)
@@ -17,8 +17,6 @@ export const HOME_BENCHES = [
   { id: 'b4', name: 'Shores Bench', region: 'shores', near: 'jetty', r: [0, 4], faces: 'jetty', open: true },
   { id: 'b5', name: 'Meadow Bench', region: 'meadow', near: 'windmill', r: [0, 5], faces: 'windmill', open: true },
 ];
-/** the atlas's anchor of Nell's Jetty (atlas-home.md#placeJetty): its root lands within 1 m of it on seed 7151, its deck runs due south */
-export const JETTY = { x: -14, z: 126 };
 /** the ground under a bench rises and falls at most this much (m) */
 export const BENCH_LEVEL = 0.18;
 /** an `open` view (m): over its first `far` nothing that rises more than `tall` over the bench's foot comes within `side` of the

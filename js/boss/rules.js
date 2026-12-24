@@ -5,7 +5,8 @@
 // - handover: { scene?, lines?: [3 text ids], title?, speaker?, reward: { seed?, flag?, open?, item? }, sit: 'dizzy' }: a
 //   first win sits down instead of bursting (bosses.js startDying). `scene` names the script that plays (the Catchers'
 //   handover-<id>, js/content/scenes/home.js); with `lines` and no scene, handoverScene(def) builds handover-<short>
-// - after: { anchor, talk: [text ids] }: what Talk says while it sits (interact.js talkCatcher), and where it naps for
+// - after: { anchor, talk: [text ids], wake }: what Talk says while it sits (interact.js talkCatcher; S-067: a line may be { t, when }, and `wake` lists
+//   what it says as it is woken, before the rematch begins, each once: flag seen:<text id>), and where it naps for
 //   its rematch once Pip has left its realm (fight.js napSpot; its arena centre without an anchor)
 // - plushie: { key?, id?, name, price?, desc, got, icon?, when? }: Miso's row (data.js plushieRows): key (the S.plushies
 //   key) defaults to the boss key, price to 100, icon (a sprite or a `ui` picture; a ♡ without either) to the def's model, when (a

@@ -1,0 +1,7 @@
+{ "id": "ch6", "start": "saves/ch6-start.json", "startWith": { "tod": 0.7708333333333334 }, "realm": "home",
+  "steps": [
+    { "do": "wait", "s": 1 },
+    { "do": "scene.skip" },
+    { "do": "assert", "cond": ["ending", "flag:scene:i6-wenna-wakes", "tod:dusk|night"] },
+    { "do": "see", "windows": { "pinewhistle": 0, "archwater": 0, "duskwick": 0, "threemills": 0 }, "hour": 23 } ],
+  "expect": { "flags": { "bloom": true, "bloomDusk": true, "nellHome": true, "wennaAwake": true, "calm:woods": 1, "calm:peaks": 2, "calm:shores": 3, "handover:woods": true, "handover:peaks": true, "handover:shores": true }, "seeds": { "woods": 2, "peaks": 2, "shores": 2 }, "quests": { "mq-act1": "done", "mq-ch7": 0 }, "realm": { "id": "home" }, "lanterns": 0 } }

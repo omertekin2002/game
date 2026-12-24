@@ -100,6 +100,11 @@ window.ASSET_MANIFEST = {
     horizon_isle_b: { src: 'assets/sprites/horizon_isle_b.webp', deferred: true },
     horizon_isle_c: { src: 'assets/sprites/horizon_isle_c.webp', deferred: true },
     horizon_isle_d: { src: 'assets/sprites/horizon_isle_d.webp', deferred: true },
+    horizon_isle_e: { src: 'assets/sprites/horizon_isle_e.webp', deferred: true },   // S-064: Kettle Isle
+    horizon_isle_f: { src: 'assets/sprites/horizon_isle_f.webp', deferred: true },   // S-064: Saltglass Flats
+    horizon_window: { src: 'assets/sprites/horizon_window.webp', deferred: true },   // S-064: the glow of a lit window on the isles, additive
+    boat_far: { src: 'assets/sprites/boat_far.webp', deferred: true },             // S-066: the Dandelion coming home, far out (js/scene-fx.js)
+    fx_streak: { src: 'assets/sprites/fx_streak.webp', deferred: true },           // S-066: a stolen light flying up, its head on top, additive (js/scene-fx.js)
     sun: { src: 'assets/sprites/sun.webp', deferred: true },
     moon: { src: 'assets/sprites/moon.webp', deferred: true },
     sky_isle: { src: 'assets/sprites/sky_isle.webp', deferred: true },
@@ -144,6 +149,7 @@ window.ASSET_MANIFEST = {
     great_tree_bloom: { src: 'assets/models/great_tree_bloom.glb', height: 9.5, deferred: true },
     npc_turtle: { src: 'assets/models/npc_turtle.glb', height: 1.15 },
     npc_cat: { src: 'assets/models/npc_cat.glb', height: 1.1 },
+    // npc_nell: { src: 'assets/models/npc_nell.glb', height: 1.35 },   // S-068a: built in code until then (js/models.js birdDef)
     kit_npc_frog: { src: 'assets/models/kit_npc_frog.glb' },
     kit_npc_bunny: { src: 'assets/models/kit_npc_bunny.glb' },
     kit_npc_owl: { src: 'assets/models/kit_npc_owl.glb' },
@@ -157,6 +163,8 @@ window.ASSET_MANIFEST = {
     // reason_spyglass: { src: 'assets/models/reason_spyglass.glb', height: 0.7 },
     // reason_scarf: { src: 'assets/models/reason_scarf.glb', height: 0.45 },
     // reason_cradle: { src: 'assets/models/reason_cradle.glb', height: 0.25 },
+    // S-068b Nell's boat (code-built in js/props.js dandelionModel until a GLB from the ART BRIEF in docs/roadmap/bible/systems.md #brief-boat lands here; its bow to +z, its waterline at y 0):
+    // model_dandelion: { src: 'assets/models/dandelion.glb', height: 6.0 },
     // S-158a the sled run (code-built in js/sled/models.js until a GLB from the ART BRIEF lands here):
     // prop_tea_tray: { src: 'assets/models/prop_tea_tray.glb', height: 0.09 },
     // prop_sled_flag: { src: 'assets/models/prop_sled_flag.glb', height: 1.8 },
@@ -321,6 +329,9 @@ window.ASSET_MANIFEST = {
     vista_shores: { src: 'assets/ui/vista_shores.jpg' },
     vista_meadow: { src: 'assets/ui/vista_meadow.jpg' },
     ui_vignette_hurt: { src: 'assets/ui/ui_vignette_hurt.webp' },
+    ui_wenna_glow: { src: 'assets/ui/ui_wenna_glow.webp' },               // S-065: round the screen while Wenna speaks (js/ui.js loadWennaArt)
+    portrait_nell: { src: 'assets/ui/portraits/portrait_nell.webp' },    // S-068a (js/hud/portraits.js)
+    ui_frame_wenna_corner: { src: 'assets/ui/ui_frame_wenna_corner.webp' },   // S-065: the curl of leaves on her frame's corner
     ui_cursor: { src: 'assets/ui/ui_cursor.png' },
     ui_paper: { src: 'assets/textures/ui_paper.jpg' },               // seamless parchment
     icon_tree: { src: 'assets/ui/icon_tree.webp' },

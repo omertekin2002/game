@@ -313,7 +313,7 @@ export class RealmManager {
     const pl = g.player.pos;
     let ctx = null;
     for (const p of W.portals) {
-      if (this.seen.has(p.id) || Math.hypot(p.x - pl.x, p.z - pl.z) > SEEN_R) continue;
+      if (p.how === 'sail' || this.seen.has(p.id) || Math.hypot(p.x - pl.x, p.z - pl.z) > SEEN_R) continue;
       if (portalState(p, g.S, ctx || (ctx = g.talkCtx())) !== 'open') continue;
       _pt.x = p.x; _pt.y = (p.y ?? W.ground(p.x, p.z)) + 1; _pt.z = p.z;
       if (!g.frustum || !g.frustum.containsPoint(_pt)) continue;

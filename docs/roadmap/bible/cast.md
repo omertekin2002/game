@@ -274,13 +274,15 @@ Mochi · cottage 5 house_a (−25, −3), door (−22.5, −2.7), the Thistledow
 - **Face states (decal textures):** `sleep` (Act I and night after bedtime), `awake` (default after `wennaAwake`),
   `scrunch` (the sneeze wind-up: eyes squeezed, nose wrinkled; shown 2 s before every sneeze so the player learns it),
   `smile` (count beats, blossom, endings), `tired` (half-open eyes; Act II end to ch21 while the Ladder pulls at her).
+  The bloom's GLB already has her awake face, so no decal is there yet: the sheet ships with the first scene that needs another state, ch12, and until then a scene's `face` event does nothing (R18, reconciled S-070).
 - **Voice:** gentle, tired, funny when rested; asks, never commands ("Will you find out for me?"). Tic: opens a thought
   with "Oh." and notices one small thing about Pip. Signature lines (CANON): "...Pip. Little Pip. I can see you." /
   "Someone is putting out the lights. I don't know who. Will you find out for me?" / "I'm still here." Her ~60
   pedestal lines are in [story.md#wenna-lines](./story.md#wenna-lines). She voices Ask the Tree after `wennaAwake`.
 - **Sound cue:** a low two-note hum when Pip is within 12 m of the pedestal after `wennaAwake`, with a soft gold
   shimmer on the face decal (visual twin).
-- **Spots:** `home.pedestal` (0, 7.3): `[E] Talk · the Great Tree` at any hour after `wennaAwake`. In the Crown
+- **Spots:** `home.pedestal` (0, 7.3): `[E] Talk · the Great Tree` at any hour after `wennaAwake`. That is the prompt, for the whole game; the name
+  plate of her box says "Wenna" once I.6 has named her ([story.md#wenna-lines](./story.md#wenna-lines); R34, reconciled S-070). In the Crown
   (ch20-21) her voice comes from the four bough lanterns. In the Hundred-Year Night she speaks from the pedestal.
 - **Schedule:** none (a tree). Face state by hour: 06-21 `awake`, 21-06 `sleep` (talking at night wakes her: first
   line "Oh. Is it morning? ...No. Hello anyway.").
@@ -1982,8 +1984,20 @@ CANON leaves these open; this file decides them. A later owner decision override
     nudge a coordinate by ≤ 2 m if a prop already sits there.
 31. **Act II glimpses of the Lamp Thief:** on each isle's first night after Pip arrives, a moving light sits high on the
     landmark and leaves when Pip comes within 40 m (no scene, no line), so the thief is felt between ch8 and II.M.
+32. **Wenna's hum as built** (2026-12-23, S-065). Its visual twin is the three sockets of the pedestal and not her face: no face decal exists
+    before ch12 (steps/M09-M12.md R18). A placed Starseed is already near white, so 0.3 more glow on it cannot be seen: behind it the
+    socket's own star of light swells to the rim and back.
 33. **Mote's figure as built** (2026-12-23, S-090; number 32 is S-065's). At most 1,500 triangles are drawn in any form (1,296 cloaked, 1,370 open). Light is
     drawn unlit in its own colours, its outline gold instead of ink; the cloak is cloth, so it is shaded, with a little light of its own
     (0.3). The 0.3 m bob goes round the 0.2 m hover (0.05-0.35 m). The hooded face is at 0.15 as the eye sees it. `bright` turns his mouth into a smile, drops the
     worried brows and wears the star for the brooch, as the painted portrait has it. Dimmer light turns redder, like an ember. With motion comfort the 9 Hz
     flicker is one slow dip.
+34. **Nell's own lines round the chapter's** (2026-12-23, S-068a). With the Lantern in his paws but the chapter not there yet she says only her first line: she
+    must not say that she has no lamp, nor what the step is for. After "Now that's a lamp" and until the jetty stands (S-068b) she says her second line of
+    that Talk again. `met:nell` is set by her first Talk, whichever entry it is.
+36. **The bird rig as built** (2026-12-23, S-068a). `birdDef` in `js/models.js` builds Nell and the ducks from `NPC_LOOKS`; `tall` (how high the pear is for
+    its width) and `neck` are records' fields beside `beak`, for the ducks, Goody Gander and Rook. The wings are flattened balls and not `rbox` plates,
+    the feet a webbed fan and not cones: both looked like boards beside the painted villagers. The pouch hangs on its own node and wobbles as she
+    talks; the rod's last third is the node `tip`, which her reel twitches. Her bill's end is 0.74 m
+    in front of her, so Pip is kept 1.22 m off (`berth` 0.9 in `js/content/folk.js` and his own 0.32): nearer, the bill was in his hood in third person, and in first person it and her face
+    dissolved in the near fade. She does not step back in a Talk as the wandering villagers do. On the jetty this leaves him 9 cm to walk past her: enough, he slides along, but no more.

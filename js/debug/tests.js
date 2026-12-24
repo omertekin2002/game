@@ -53,6 +53,7 @@ import actHome from './tests/act-home.js';
 import duskwick from './tests/duskwick.js';
 import travel from './tests/travel.js';
 import collect from './tests/collect.js';
+import wenna from './tests/wenna.js';
 
 const D2R = Math.PI / 180;
 const SUITES = new Map();
@@ -186,7 +187,7 @@ async function prepare(t, o = {}) {
   game.npcs.forEach((n, i) => {
     const sp = game.world.npcSpots[n.id];
     n.pos.set(n.home.x, game.world.ground(n.home.x, n.home.z), n.home.z); n.prev.copy(n.pos);
-    n.facing = n.prevFacing = sp && sp.rot != null ? sp.rot : 0;
+    n.facing = n.prevFacing = sp && sp.rot != null ? sp.rot : n.def.spot ? n.homeRot : 0;
     n.state = 'idle'; n.st = 2; n.talking = false; n.hop = n.hopV = 0; n.ph = i * 1.3;
     n.follow = false; n.homing = false; n.stuckT = 0;   // out of Ribbit's parade follow mode
   });
@@ -783,6 +784,6 @@ suite('save-migrate', [
 ], { desc: 'save v2 + optional fields, migration, realm fallback (S-024)' });
 
 // ------------------------------------------------------------------ work packages (one file each, no shared edits)
-for (const reg of [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, story, journal, realm, species, bosses, tools, dungeons, actHome, duskwick, travel, collect]) {
+for (const reg of [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, story, journal, realm, species, bosses, tools, dungeons, actHome, duskwick, travel, collect, wenna]) {
   try { reg(suite, testFn); } catch (e) { console.error('[Starseed] test registration', e); }
 }

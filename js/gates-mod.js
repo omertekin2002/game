@@ -90,7 +90,7 @@ export default {
     const g = this.game, W = g && g.world, S = g && g.S, list = W && W.gates;
     if (!g || !S || g.state !== 'play' || !list || !list.length) { this.setTarget(null); return; }
     const pl = g.player, p = pl.pos, fp = !g.view.bodyOut, play = g.playing && !g.cutscene && !g.ui.dlg && !g.ui.menu;
-    const dark = nightAmount((S.tod || 0) * 24), night = dark > 0.5;
+    const dark = nightAmount(g.shownHour), night = dark > 0.5;
     let best = null, bestScore = Infinity;
     for (const gate of list) {
       const T = GATES[gate.type];

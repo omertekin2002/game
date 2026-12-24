@@ -34,6 +34,11 @@ import { t as text } from '../../text/index.js';
 async function fixture(name) {
   return (await fetch(new URL(`../../../tests/fixtures/saves/${name}.json`, import.meta.url))).json();
 }
+/** act1-bloomed with I.6 and chapter 7 behind it (S-066): every main quest done, none active */
+async function quiet() {
+  const f = await fixture('act1-bloomed');
+  return { ...f, flags: { ...f.flags, bloomDusk: true, nellHome: true, wennaAwake: true, ch7: true }, quests: { 'mq-ch7': 'done' } };
+}
 /** Continue `obj` (G.debug.loadSave) and run the session fade-in and its greeting out */
 function load(t, obj) {
   const { D, game } = t;
@@ -213,12 +218,12 @@ export default function register(suite) {
     }],
     ['Track on Clover\'s errand sets track = 301 and the objective line shows its obj; again clears it', async (t) => {
       const { game, ui, D } = t;
-      load(t, await fixture('act1-bloomed'));
+      load(t, await quiet());   // (an active main quest's line comes before the tracked one's)
       const S = game.S;
       S.errands = { ...S.errands, clover: 1 };
       game.syncErrands();
       t.frames(1);
-      t.eq(objLine(t), 'The isle is blooming ✿', 'nothing tracked: today\'s line');
+      t.eq(objLine(t), 'To be continued ✿', 'nothing tracked: today\'s line');   // (chapter 7 done, every land behind fog: S-068b)
       D.press('journal', 0); t.frames(2);
       let r = read(ui);
       const row = r.rows.find((x) => x.title === 'Rainbow shells');
@@ -243,7 +248,7 @@ export default function register(suite) {
       t.eq(S.flags.track, 0, 'pressed again: track = 0');
       t.eq(read(ui).btns[0], 'Track', 'and it reads Track');
       ui.closeMenu(true); t.frames(1);
-      t.eq(objLine(t), 'The isle is blooming ✿', 'untracked: today\'s line again');
+      t.eq(objLine(t), 'To be continued ✿', 'untracked: today\'s line again');
     }],
     ['Show on map drops the map marker on a step\'s target (the map card\'s waypoint code)', async (t) => {
       const { game, ui, D } = t;
@@ -502,7 +507,7 @@ export default function register(suite) {
     }],
     ['ask changes no save', async (t) => {
       const { game, ui, D } = t;
-      load(t, await fixture('act1-bloomed'));
+      load(t, await quiet());
       const S = game.S;
       S.errands = { ...S.errands, clover: 1 };
       game.syncErrands();
@@ -511,7 +516,7 @@ export default function register(suite) {
       try {
         D.press('journal', 0); t.frames(2);
         game.autosaveT = 999;
-        const S0 = JSON.stringify(S), row = read(ui).rows.find((x) => x.sec !== 'Done');
+        const S0 = JSON.stringify(S), row = read(ui).rows.find((x) => x.sec !== 'Done' && x.title !== 'Chapter 8');   // (that one only says what is to come: S-068b)
         t.ok(!!row, 'a quest to ask about');
         D.clearEvents();
         J(ui).select(row.i); t.frames(1);
@@ -532,7 +537,7 @@ export default function register(suite) {
         t.eq(au.count, 0, 'hud.audit() is clean with the leaf card open', au);
         // a new session (a load replaces the save object) starts with every hint unrevealed, without a page reload
         ui.closeMenu(true); t.frames(1);
-        load(t, await fixture('act1-bloomed'));
+        load(t, await quiet());
         t.ok(game.S !== S, 'the load made a new save object');
         game.S.errands = { ...game.S.errands, clover: 1 };
         game.syncErrands(); t.frames(1);

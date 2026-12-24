@@ -34,12 +34,15 @@ export class ChartCard {
   close() { this.ctx = null; }
   node(id = this.sel) { return (this.view && this.view.nodes.find((n) => n.id === id)) || null; }
   paint() {
-    if (painting) return;
-    const u = Assets.url('ui', 'ui_chart_world');
-    if (!u) return;
-    painting = { im: new Image(), ok: false };
-    painting.im.onload = () => { painting.ok = true; if (this.ctx) this.draw(); };
-    painting.im.src = u;
+    if (painting && painting.ok) return;
+    if (!painting) {
+      const u = Assets.url('ui', 'ui_chart_world');
+      if (!u) return;
+      painting = { im: new Image(), ok: false };
+      painting.im.onload = () => { painting.ok = true; };
+      painting.im.src = u;
+    }
+    painting.im.addEventListener('load', () => { if (this.ctx) this.draw(); }, { once: true });   // (each card that waits for it: the map's and the jetty's)
   }
   /** the picture under the lands: 'art' (the painting) or 'drawn' (tests) */
   get ground() { return this.view && this.view.mode === 'chart' && painting && painting.ok ? 'art' : 'drawn'; }

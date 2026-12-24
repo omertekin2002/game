@@ -60,6 +60,7 @@ export const COLLIDER_H = {
   ruin: { h: 1.1, eyeAdd: 0.1 },                                  // the rest of the kit: ruins, curios, root-gates, Hollow and star doors (S-082b; heights from world-const.js PIECE_SOLID)
   easel: { h: 1.3, eyeAdd: 0.1 },                                 // Hoot's vista posts, W.vistas (world-post.js, S-076)
   noticeboard: { h: 2.3, eyeAdd: 0.1 },                           // Hoot's Board in the plaza, W.hootsBoard (S-076)
+  jetty: { h: 1.0, eyeAdd: 0.06 },                                // Nell's Jetty's posts, bollards and crate, and her boat by the old posts (world-post.js)
   sledpost: { h: 1.2, eyeAdd: 0.1 },                              // the sled run's start post and the Sledding Times board (world-post.js)
 };
 const HOUSE_H = { house_a: 4.86, house_b: 4.55, shop: 4.89 };

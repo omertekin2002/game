@@ -4,7 +4,20 @@
 //  rig 'starkin' (S-090, js/models.js starkinDef, js/starkin.js): `hover` m between the ground and his lowest point, `state` how he
 //    first shows (js/starkin.js STATES), acc: 'cloak', 'hood', 'jars', 'brooch', 'pendant'. pal: core the light he is made of, glow its
 //    halo, face, ink the dot eyes, mouth, cloth, patches in the order they are sewn on, stitch, jar, lens and its crack.
+//  rig 'bird' (S-068a, js/models.js birdDef): beak 'pouch' | 'flat' | 'cone' | 'chisel' | 'parrot'; tall (1: how high the pear of the body
+//    is for its width), neck (m of neck between the shoulders and the head at rig scale, 0); acc: 'rainhat', 'scarf', 'jumper', 'patch', 'rod'.
+//    pal: body, bill, feet, and where it has them wingtip, pouch, hat, scarf, jumper, patch, rod.
 export const NPC_LOOKS = {
+  // bible/cast.md#nell: the pelican of the "Gone fishing" cottage, skipper of the Dandelion
+  nell: {
+    rig: 'bird', h: 1.35, beak: 'pouch', neck: 0.06, acc: ['rainhat', 'scarf', 'jumper', 'patch', 'rod'],
+    pal: {
+      body: '#f7f4ec', wingtip: '#8f97a3', bill: '#f2b48a', pouch: '#f6c9a4', feet: '#f29b38', hat: '#e2b33c', jumper: '#3fa79a', patch: '#f2c94c',
+      scarf: '#c2563f', rod: '#9b7a52',
+    },
+  },
+  // the five Quackenbush ducks (S-136 names them; until then they are scene actors, S-068b)
+  duck: { rig: 'bird', h: 0.5, beak: 'flat', tall: 0.6, pal: { body: '#f6f1e4', bill: '#f2b45a', feet: '#f2b45a' }, acc: [] },
   // bible/cast.md#mote: Wenna's little brother, called the Lamp Thief until he says his name (flag moteNamed). Nobody ever hits him
   // (charter.md A5): js/starkin.js makes no Starkin hittable or lockable
   mote: {

@@ -181,16 +181,14 @@ export function thiefTests(arrive) {
     } finally { game.settings.set('view', had); D.freezeAI(false); }
   })],
   ['the Lamp Thief: motion comfort keeps the look from going nearer; the blade is out of the picture; the eyes ease down after; a streak crosses the sky', run(async (t, P) => {
-    const { game, D } = t, A = game.fx.add, look = (calm) => {
+    const { game, D } = t, look = (calm) => {
       game.settings.set('reduceMotion', calm); fresh(t, true); D.setView('fp', { instant: true }); t.frames(60);
       t.ok(climb(t, P) >= 0, 'it starts'); t.frames(5);
-      const R = { base: game.view.baseFov(), fov: 99, poses: new Set(), tip: -9, streak: 0, before: 0, down: [] }, spawn = A.spawn;
+      const R = { base: game.view.baseFov(), fov: 99, poses: new Set(), tip: -9, streak: 0, up: 0, to: null, down: [] };
       let left = false, high = 0;
-      // the streak: big sparks of no figure's (js/starkin.js skyStreak), or the painted one S-066 brings (game.sceneFx)
-      const sfx = game.sceneFx, streak = sfx && sfx.streak;
-      A.spawn = function (o) { if (!o.tag && o.life >= 1 && o.size > 0.9) R.streak++; return spawn.call(this, o); };
-      if (streak) sfx.streak = function (...a) { R.streak += 10; return streak.apply(this, a); };
-      try { play(t, (n) => { if (game.starkin.length) { R.fov = Math.min(R.fov, game.camera.fov); if (n > 45) { const v = D.vm(); R.poses.add(v.mode); R.tip = Math.max(R.tip, v.tip[1]); } } if (game.cutscene) high = game.view.pitch; else left = true; }); } finally { A.spawn = spawn; if (streak) sfx.streak = streak; }
+      const sfx = game.sceneFx, streak = sfx.streak;   // (S-066's, from where he is)
+      sfx.streak = function (from, to, bright, near) { R.streak++; R.near = near; R.up = from.y - game.camera.position.y; R.to = to.az; return streak.call(this, from, to, bright, near); };
+      try { play(t, (n) => { if (game.starkin.length) { R.fov = Math.min(R.fov, game.camera.fov); if (n > 45) { const v = D.vm(); R.poses.add(v.mode); R.tip = Math.max(R.tip, v.tip[1]); } } if (game.cutscene) high = game.view.pitch; else left = true; }); } finally { delete sfx.streak; }
       R.high = high; R.left = left;
       for (let i = 0; i < 60; i++) { R.down.push(game.view.pitch); t.frames(1); }
       return R;
@@ -201,11 +199,11 @@ export function thiefTests(arrive) {
     t.ok(R.fov < R.base - 10, 'it goes nearer', [R.fov, R.base]);
     t.ok(C.fov > C.base - 0.5, 'not with motion comfort', [C.fov, C.base]);
     t.ok([...R.poses].join() === 'intro' && R.tip < -1, 'the hand is lowered and the blade out of the picture as long as he is there', [[...R.poses], R.tip]);
-    t.ok(R.streak >= 10 && C.streak >= 10, 'a streak across the sky', [R.streak, C.streak]);
+    t.ok(R.streak === 1 && C.streak === 1 && R.up > 30 && Number.isFinite(R.to) && R.near > 1, 'one streak across the sky, from high over him to the sky isle, big where it leaves', [R.streak, C.streak, R.up, R.to, R.near]);
     // from high overhead down to the ledge in 0.7 s
     t.ok(R.high > 1.1 && R.down[2] > R.high - 0.15 && R.down[20] < R.high - 0.2 && R.down[20] > R.down[55] + 0.1 && R.down[55] < 0.65, 'the eyes come down slowly, not at once', [R.high, R.down[2], R.down[20], R.down[55]]);
   })],
-  ['the Lamp Thief: skipped at any time it leaves the save of the watched one; cut off in the middle it never happened, and waits for him', run(async (t, P) => {
+  ['the Lamp Thief: skipped at any time it leaves the save of the watched one; cut off in the middle it never happened, and begins again', run(async (t, P) => {
     const { game, D, ui } = t, S = () => game.S;
     fresh(t, true); t.ok(climb(t, P) >= 0, 'it starts'); play(t); t.frames(5);
     const want = core(S());
@@ -220,10 +218,15 @@ export function thiefTests(arrive) {
     }
     fresh(t, true); game.save(true);
     t.ok(climb(t, P) >= 0, 'again'); t.frames(150); t.eq(game.starkin.length, 1, 'he is there');
-    D.loadSave(structuredClone(store.get(SAVE_KEY)));
+    const cut = structuredClone(store.get(SAVE_KEY)), up = cut.py != null; t.ok(up || game.world.realm !== 'duskwick', 'saved on the top of the flight', cut.py);   // (the sandbox's stand-in for the Tower goes with its world)
+    D.loadSave(cut);
     for (let i = 0; i < 20000 && (game.realms.busy || game.trans || ui.dlg); i++) { if (ui.dlg) t.dlgDone(); else if (!game.trans || game.trans.phase !== 'hold') t.frames(1); else await t.wait(0); }
-    t.ok(!game.cutscene && !game.starkin.length, 'Continue in the middle of it: nothing of him is left');
-    t.ok(!S().flags.thiefSeen && !S().flags[PLAYED] && S().flags.towerKnocked, 'not seen yet', S().flags);
+    // (all or nothing, js/scenes.js `whole`: the save is the moment it began, so he Continues on the top of the flight, and it begins again)
+    t.ok(!S().flags.thiefSeen && !S().flags[PLAYED] && S().flags.towerKnocked, 'Continue in the middle of it: not seen yet', S().flags);
+    if (!up) { t.ok(!game.cutscene && !game.starkin.length, '… and nothing of him is left'); return; }
+    D.freezeAI(true); t.clearEnemies(); let n = 0; while (n < 120 && !on(game)) { t.frames(1); n++; }
+    t.ok(on(game) && game.cutscene.run.i < 5 && game.starkin.length <= 1, 'it begins again, from its beginning, with one of him', [n, game.cutscene && game.cutscene.run.i, game.starkin.length]);
+    play(t); t.frames(5); t.ok(!game.starkin.length && core(S()) === want, 'and comes to the same end'); D.freezeAI(false);
   })],
   ['the Lamp Thief: Watch again plays it at the Tower from anywhere in the land, changing nothing, and Pip is back where he stood; in another land the book says where', run(async (t, P) => {
     const { game, D, ui } = t, S = game.S, pl = game.player, W = game.world;

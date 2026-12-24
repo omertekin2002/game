@@ -77,6 +77,15 @@ art-audio.md §1.1, copied exactly; the kind suffix follows it, then the subject
 | <a id="prop_home_hoots_board"></a>`prop_home_hoots_board` | S-076 | GPT Sol (Codex `image_gen.imagegen`), 1774 × 887 PNG; The two blank paper corners continue off the board by design. The cork leans warmer than the swatch. | Preamble<br><br>A flat top-down texture swatch filling the whole canvas edge to edge, even lighting, no perspective, no horizon, no single focal object, no vignette, small repeating detail about one tenth of the image wide.<br><br>A cork pinboard surface with a few brass pins and paper corners, flat.<br><br>1024 × 512 PNG, 2:1 landscape. From atlas-home: palette #a8723e wood, #c9a06a cork, #c9a14a brass. This is the flat cork face texture, filling the canvas edge to edge; keep the warm cork field mostly empty, with two or three small off-white blank paper corner scraps and a few tiny round brass pinheads close to the perimeter, seen straight on. Fine even painterly cork grain, no text, no wooden frame, no posts, no shelves, no owl knob, minimal shadow only beneath pins. | Lanczos to 512 × 256 → webp q 82, method 6: 29 KB; not made seamless: the cork is shown once, whole, with its paper corners in the corners | 2026-12-23 |
 | <a id="ui_letter_paper"></a>`ui_letter_paper` | S-075a | GPT Sol (Codex `image_gen.imagegen`), 1086 × 1448 PNG | Preamble<br><br>A flat top-down texture swatch filling the whole canvas edge to edge, even lighting, no perspective, no horizon, no vignette.<br><br>A single sheet of old cream letter paper, soft deckled edges, faint water stain at one corner, a tiny spiral watermark in the centre, seen flat. Palette: #f6ecd2 #d9c49a #7fb6c9.<br><br>Portrait 3:4, 768 × 1024 PNG. Head-on view of one cream sheet filling almost all the canvas, its fine uneven paper edges just inside the image all the way around, tiny amount of complementary light cream beyond the deckle. Large usable quiet writing area, with only a very faint, tiny integral pressed spiral in the middle and a pale blue-grey water stain in a corner. No visible writing or printing, no creator watermark or logo, no objects or cast shadows. | [the `python3 -I -c` command below](#letter-papers-command): cut out along the torn edge (alpha), 768 × 1024 webp q82, 52 KB | 2026-12-23 |
 | <a id="ui_logpage"></a>`ui_logpage` | S-075a | GPT Sol (Codex `image_gen.imagegen`), 1086 × 1448 PNG | Preamble<br><br>A flat top-down texture swatch filling the whole canvas edge to edge, even lighting, no perspective, no horizon, no vignette.<br><br>A single ruled logbook page with a brass-cornered binding edge on the left, faint moth-wing watermark in the centre, seen flat. Palette: #efe6d0 #c9a24a #7fb6c9.<br><br>768 × 1024 PNG, portrait 3:4. Blank cream logbook sheet, flat orthographic top-down surface, occupying the whole canvas. Fine pale blue-grey horizontal rules, even spacing, unbroken blank writing space. Slim left binding with small brass hardware just inside its upper and lower corners. One extremely faint tone-on-tone moth-wing mark pressed into the paper at the middle. No writing, numbers, extra symbols, logos or creator watermark. | [the same command](#letter-papers-command): 768 × 1024 webp q82, 57 KB; its rules lie every 44 px from y 63 (styles.css `--rule`) | 2026-12-23 |
+| <a id="horizon_isle_e"></a>`horizon_isle_e` | S-064 | GPT Sol (Codex `image_gen.imagegen`), 2171 × 724 PNG (its size for a 2048 × 614 ask); the second generation (the first gave the volcano a kettle's handle and knob) | Preamble<br><br>A far-away island silhouette seen from sea level across 2 km of water, hazy and pale, low contrast, blue-lilac atmospheric haze, no outline, the island sits on a flat horizon line along the bottom edge, plain white background above.<br><br>A far-away volcanic island shaped like a round teakettle, a single soft plume of white steam from its spout-like peak, a few dark trees on its terraced flank, a tiny warm-lit forge village at its foot, black sand at its foot. Palette: #3b3540 #e66f4f #f4d1a6 #8fc7a0.<br><br>2048 × 614 PNG, 3.34:1 panoramic. Round cone with a spout-like side vent breathing one thin curl of steam, terraced green flanks, little forge town with warm chimneys and a small black-sand beach. Match shipped references for distant pale blue-lilac colour, painterly finish and flat base geometry only. Paint a single cutout island with one perfectly horizontal base along the bottom, without any painted water, sky colour, horizon stripe, frame, or other objects. Uniform pure white outside the silhouette. Keep the entire steam curl in frame; shade it very faintly in lilac so the white key can preserve it.<br><br>Make the silhouette geologically natural. The resemblance to a teakettle comes entirely from the broad rounded volcanic cone and one little rock vent on its shoulder; omit any handle, knob, lid, or smooth manufactured geometry. Attach the thin lilac-white steam curl visibly to the vent so it keys as part of one contiguous cutout. Feature the village at about 38 percent of the width, and make its buildings tiny, as seen at a distance. Use absolutely flat pure white (#FFFFFF) outside the island, with no paper grain in that white. | [the horizon commands below](#horizon-command): white key, slice, scaled to fit 1016 × 299 and stood on row 303 of the 1024 × 307 card as the shipped four are (stretching it to the card would have made it 4 % wider) → webp q 82: 21 KB | 2026-12-23 |
+| <a id="horizon_isle_f"></a>`horizon_isle_f` | S-064 | GPT Sol (Codex `image_gen.imagegen`), 2172 × 724 PNG (its size for a 2048 × 614 ask) | Preamble<br><br>A far-away island silhouette seen from sea level across 2 km of water, hazy and pale, low contrast, blue-lilac atmospheric haze, no outline, the island sits on a flat horizon line along the bottom edge, plain white background above.<br><br>A far-away long flat pale desert island with low wind-shaped dunes, a single half-buried old bell tower standing up in the middle, a few glints of glass in the sand. Palette: #efe3c8 #c9a46b #8ec9d8 #b55d4c.<br><br>2048 × 614 PNG. Salt dunes with glinting glassy ridges and a half-buried old stone bell tower, about 62 percent from left with one tiny window. Shipped reference is for scale, muted distant lilac haze, and long straight base only. Keep all the island in frame with its base as one straight horizontal line near the bottom. Solid plain pure #FFFFFF background outside the island, completely untextured. No painted sky or water. | as `horizon_isle_e` (this one is longer and lower: stretching it to the card would have made the tower a fifth taller): 19 KB | 2026-12-23 |
+| <a id="horizon_window"></a>`horizon_window` | S-064 | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask) | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects.<br><br>A soft round warm glow with a faint four-point twinkle, a bright creamy core fading to nothing. Palette: #ffd98a #f2b45a.<br><br>1024 × 1024 PNG. Paint one continuous soft warm light, slightly gold around the core and gently fading into completely flat pure white. Extremely faint short twinkle points, no hard outline, no other marks, no visible paper texture. | [the horizon commands below](#horizon-command): the plain white key left a hole in the pale core and a flat white disc round it, so the alpha is how much gold covers the paper (the blue channel), and along each ray from the centre never less than farther out → 60² in a 64² file, webp q 90: 3 KB. Drawn additive | 2026-12-23 |
+| <a id="ui_frame_wenna_corner"></a>`ui_frame_wenna_corner` | S-065 | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask) | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects.<br><br>A small curl of golden leaves and one pink blossom, painted. Palette: #e8c66a #f7b6c8 #9bd46a.<br><br>1024 × 1024 PNG. One compact connected decoration bent to sit in an upper-left UI corner, a soft thin stem with rounded golden leaves and exactly one muted pink blossom. Give it breathing room on every side and make the entire exterior absolutely flat pure #FFFFFF. No ground shadow, extra petals, paper texture outside the motif, border or other objects. | [Wenna's commands below](#wenna-command): white key, cut out, 126 px at its longest in a 128² file, against the upper left corner (the frame draws it mirrored, on its upper right), webp q 90: 6 KB | 2026-12-23 |
+| <a id="ui_wenna_glow"></a>`ui_wenna_glow` | S-065 | GPT Sol (Codex `image_gen.imagegen`), 1672 × 941 PNG (its size for a 1024 × 576 ask) | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects.<br><br>A soft golden light vignette: empty centre, a warm gold glow toward the edges and corners. Palette: #ffe9a8 #f2b45a.<br><br>1024 × 576 PNG, widescreen 16:9. For this inverted white-key overlay, the entire central half of the image is featureless flat pure white. Smooth pale golden tint slowly increases outwards to touch all four outside edges, strongest in the corners. Continuous even vignette, no objects, visible outline or paper texture. | [Wenna's commands below](#wenna-command): the white middle keyed out by how much gold covers it (the blue channel), no more than 50 % opaque in the corners, so the world stays readable by day and warm by night; the paper's grain blurred away; 1024 × 576 webp q 60 with lossless alpha: 32 KB | 2026-12-23 |
+| <a id="boat_far"></a>`boat_far` | S-066 | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask) | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects.<br><br>A tiny sailing boat seen from far away at night, one small triangular sail, a warm lantern glowing at the masthead, a soft light reflection on dark water. Palette: #ffd36b #f3e3c3 #2a3358.<br><br>1024 × 1024 PNG. One little boat, side-on, sail lit softly in cream, gentle indigo hull and tiny amber masthead light. Include just a narrow indigo patch under the hull for the reflected light, touching the hull to form one connected silhouette. Surround the entire silhouette with uninterrupted flat pure #FFFFFF, no painted sky, horizon or disconnected marks. Fit boat, mast light and reflection within broad white margins. | [The Dandelion and the streak](#i6-command): the paper cut away from the outside in, so the pale sail stays whole; the boat 248 px high in 256 × 256 webp (11 KB) | 2026-12-23 |
+| <a id="fx_streak"></a>`fx_streak` | S-066 | GPT Sol (Codex `image_gen.imagegen`), 724 × 2172 PNG (its size for a 1:3 ask) | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects.<br><br>A thin vertical streak of soft golden light with a bright head and a fading tail, for additive blending. Palette: #fff1c4 #ffd36b.<br><br>PNG, tall portrait 1:3, with the streak itself very narrow (about 1:9) and centred. One rounded luminous head at the top and a slim straight tail fading smoothly down, all fully in view with generous pure white space around it. Use a warm gold body and pale yellow core. No texture in the white, no particles or secondary streaks. | [The Dandelion and the streak](#i6-command): alpha by how much gold covers the paper, solid through the pale core, slightly softened (the pencil rim goes); 64 × 512 webp (6 KB), head on top, laid on as light | 2026-12-23 |
+| <a id="portrait_nell"></a>`portrait_nell` | S-068a | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask) | Preamble<br><br>Head-and-shoulders character portrait, three-quarter view facing left, friendly expression, soft round background disc in the palette's light colour fading to white at the edges, centred, the character fills 70 % of the height.<br><br>A tall, calm white pelican sailor woman with a long peach bill and soft pouch, a mustard-yellow rain hat with a wide back brim, a chunky teal fisherman's jumper with a little yellow dandelion patch, a red knitted scarf, a fishing rod over her shoulder, a dry knowing half-smile. Palette: #f7f4ec #f2b48a #e2b33c #3fa79a.<br><br>1024 × 1024 PNG. Standing anthropomorphic bird, toy-like pear-shaped body, round head, wing arms with grey #8f97a3 tips rather than human hands, a long distinctly horizontal peach bill with a large soft rounded #f6c9a4 throat pouch. Mustard oilcloth rain hat has a notably longer brim behind the head. Scarf red #c2563f. A single yellow dandelion patch #f2c94c on the chest and one slender wooden fishing rod diagonally across her back. Framed as a bust with the full bill, hat, chest patch and visible rod tip intact, feet and tail out of view. No eyebrows made of plumage, no human hair, no labels or props beyond the rod. | [the portrait command below](#portrait-nell-command) (the white round the painted ground taken out, set at 464 px in 512²; webp q 82, method 6): 38 KB | 2026-12-23 |
+
 ## Procedural commands
 
 <a id="sandbox_lilac_hd-command"></a>`sandbox_lilac_hd` (S-029a):
@@ -552,4 +561,123 @@ C[y:y + size[1], x:x + size[0], 3] = A[..., 0] * 255
 Image.fromarray(C.round().clip(0, 255).astype('uint8'), 'RGBA').save(out, 'WEBP', quality=82, method=6, exact=True)
 print(out, os.path.getsize(out), box, size, cloud.sum())
 " raw/card_fx_zpuff.png assets/sprites/card_fx_zpuff.webp
+```
+
+<a id="horizon-command"></a>The horizon (S-064), run with the raw PNGs in `raw/` (outside the repo). The two isles: art-audio.md's white-key one-liner
+(`raw/<key>.png` → `raw/<key>_a.png`), then
+
+```sh
+python3 -I tools/slice_sheet.py raw/horizon_isle_e_a.png raw/horizon_isle_e --alpha 40 --down 4 --grow 3 --min 2000   # and _f
+python3 -I card.py raw/horizon_isle_e/part_00.png assets/sprites/horizon_isle_e.webp
+python3 -I glow.py raw/horizon_window.png assets/sprites/horizon_window.webp
+```
+
+```py
+# card.py
+import sys
+from PIL import Image
+src,out=sys.argv[1:3]
+im=Image.open(src).convert('RGBA'); im=im.crop(im.getbbox()); s=min(1016/im.width,299/im.height)
+im=im.resize((round(im.width*s),round(im.height*s)),Image.LANCZOS)
+cv=Image.new('RGBA',(1024,307)); cv.paste(im,((1024-im.width)//2,303-im.height)); cv.save(out,quality=82,method=6)
+
+# glow.py
+import sys,numpy as np;from PIL import Image
+n=512;a=np.asarray(Image.open(sys.argv[1]).convert('RGB').resize((n,n),Image.LANCZOS)).astype(np.float32)
+k=np.clip((249-a[...,2])/84,0,1)                      # how much gold covers the paper: blue 249 (the paper) -> 165 (the ring round the core)
+y,x=np.mgrid[:n,:n];c=(n-1)/2;r=np.hypot(x-c,y-c)
+for q in range(int(c),-1,-1):                          # from the rim in: never fainter than the ray just outside it (the pale core stays solid)
+    m=(r>=q)&(r<q+1);f=(r[m]+1.5)/np.maximum(r[m],1e-3)
+    k[m]=np.maximum(k[m],k[np.clip(np.rint(c+(y[m]-c)*f),0,n-1).astype(int),np.clip(np.rint(c+(x[m]-c)*f),0,n-1).astype(int)])
+k*=np.clip((c-r)/24,0,1)
+rgb=np.clip((a-255*(1-k[...,None]))/np.maximum(k[...,None],1e-3),0,255)
+im=Image.fromarray(np.dstack([rgb,k*255]).astype(np.uint8),'RGBA')
+b=im.getchannel('A').point(lambda v:255 if v>5 else 0).getbbox();s=max(b[2]-b[0],b[3]-b[1]);m=((b[0]+b[2])//2,(b[1]+b[3])//2)
+im=im.crop((m[0]-s//2,m[1]-s//2,m[0]+s//2,m[1]+s//2)).resize((60,60),Image.LANCZOS)
+o=Image.new('RGBA',(64,64));o.paste(im,(2,2));o.save(sys.argv[2],quality=90,method=6)
+```
+
+<a id="wenna-command"></a>Wenna's frame and glow (S-065), run with the raw PNGs in `raw/` (outside the repo). The corner: art-audio.md's white-key
+one-liner (`raw/ui_frame_wenna_corner.png` → `raw/corner_a.png`), then
+
+```sh
+python3 -I tools/slice_sheet.py raw/corner_a.png raw/corner --alpha 40 --down 4 --grow 3 --min 2000
+python3 -I corner.py raw/corner/part_00.png assets/ui/ui_frame_wenna_corner.webp
+python3 -I vignette.py raw/ui_wenna_glow.png assets/ui/ui_wenna_glow.webp
+```
+
+```py
+# corner.py
+import sys
+from PIL import Image
+im=Image.open(sys.argv[1]).convert('RGBA'); im=im.crop(im.getbbox()); s=126/max(im.size)
+im=im.resize((round(im.width*s),round(im.height*s)),Image.LANCZOS)
+cv=Image.new('RGBA',(128,128)); cv.paste(im,(1,1)); cv.save(sys.argv[2],quality=90,method=6)
+
+# vignette.py
+import sys,numpy as np;from PIL import Image,ImageFilter
+im=Image.open(sys.argv[1]).convert('RGB').resize((1024,576),Image.LANCZOS)
+w=im.resize((1144,696));w.paste(im,(60,60))                                         # (a margin, so the blur does not pull the rim in)
+a=np.asarray(w.filter(ImageFilter.GaussianBlur(14)).crop((60,60,1084,636))).astype(np.float32)   # it is light: no paper grain
+p=np.median(a[238:338,462:562].reshape(-1,3),0)                                    # the white middle
+k=np.clip(((p-a)/p).max(2)/0.68,0,1)                                                # how much gold covers it: the blue it takes away, 1 in the corners
+u=np.maximum(k[...,None],0.05)**0.5
+rgb=np.clip((a-p*(1-u))/u,0,255)                                                    # its own soft gold, half un-mixed from the white
+al=np.clip(k-0.03,0,1)**1.35*0.62*255
+Image.fromarray(np.dstack([rgb,al]).round().astype(np.uint8),'RGBA').save(sys.argv[2],quality=60,alpha_quality=100,method=6)
+```
+
+<a id="i6-command"></a>The Dandelion and the streak of I.6 (S-066), run with the raw PNGs in `raw/` (outside the repo):
+
+```sh
+python3 -I boat.py raw/boat_far.png assets/sprites/boat_far.webp
+python3 -I streak.py raw/fx_streak.png assets/sprites/fx_streak.webp
+```
+
+```py
+# boat.py: the white ground out from the outside in (the pale sail stays whole), then the boat fitted into 256 x 256
+import sys, numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+im = Image.open(sys.argv[1]).convert('RGB'); W, H = im.size
+f = im.copy()
+for p in [(0, 0), (W - 1, 0), (0, H - 1), (W - 1, H - 1)]: ImageDraw.floodfill(f, p, (255, 0, 255), thresh=26)
+out = (np.asarray(f) == (255, 0, 255)).all(-1)                       # the paper round the boat, the gap under the sail with it
+a = np.asarray(im).astype(np.float32); k = np.clip((765 - a.sum(2)) / 130, 0, 1)
+near = np.asarray(Image.fromarray((out * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(7))) > 0
+al = np.where(out, 0, np.where(near, k, 1))
+rgb = np.clip((a - 255 * (1 - al[..., None])) / np.maximum(al[..., None], 1e-3), 0, 255)
+o = Image.fromarray(np.dstack([rgb, al * 255]).astype(np.uint8), 'RGBA')
+b = o.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox(); print(b)
+o = o.crop(b); s = 248 / max(o.size); o = o.resize((round(o.width * s), round(o.height * s)), Image.LANCZOS)
+cv = Image.new('RGBA', (256, 256)); cv.paste(o, ((256 - o.width) // 2, 4)); cv.save(sys.argv[2], quality=82, method=6); print(o.size)
+
+# streak.py: how much gold covers the paper is the alpha, never fainter toward the middle of a row (the pale core stays solid)
+import sys, numpy as np
+from PIL import Image, ImageFilter
+im = Image.open(sys.argv[1]).convert('RGB').filter(ImageFilter.GaussianBlur(2.2))      # it is light: no pencil rim, no grain
+a = np.asarray(im).astype(np.float32); H, W = a.shape[:2]
+k = np.clip((248 - a[..., 2]) / 84, 0, 1)
+c = int(np.average(np.arange(W), weights=k.sum(0)))
+k[:, :c] = np.maximum.accumulate(k[:, :c], 1); k[:, c:] = np.maximum.accumulate(k[:, c:][:, ::-1], 1)[:, ::-1]
+rgb = np.clip((a - 255 * (1 - k[..., None])) / np.maximum(k[..., None], 1e-3), 0, 255)
+rgb[k < 0.02] = (255, 211, 107)
+o = Image.fromarray(np.dstack([rgb, k * 255]).astype(np.uint8), 'RGBA')
+b = o.getchannel('A').point(lambda v: 255 if v > 8 else 0).getbbox(); print(b, c)
+h = b[3] - b[1]; w = max(b[2] - b[0] + 8, h / 7.8); o = o.crop((round(c - w / 2), b[1], round(c + w / 2), b[3])).resize((62, 508), Image.LANCZOS)
+cv = Image.new('RGBA', (64, 512)); cv.paste(o, (1, 2)); cv.save(sys.argv[2], quality=88, method=6)
+```
+
+<a id="portrait-nell-command"></a>`portrait_nell` (S-068a), saved as `portrait.py` and run as `python3 -I portrait.py raw/portrait_nell.png assets/ui/portraits/portrait_nell.webp`:
+
+```python
+import sys, numpy as np
+from PIL import Image
+src, out = sys.argv[1:3]
+a = np.asarray(Image.open(src).convert('RGB')).astype(float) / 255; n = a.shape[0]
+y, x = np.mgrid[0:n, 0:n]; r = np.hypot(x - n / 2, y - n / 2) / (n / 2)
+k = np.clip((0.99 - a.min(2)) / 0.09, 0, 1)              # how far a pixel is from the white paper
+k = np.where(r < 0.86, 1, k)                               # only round the painted disc: nothing white of hers goes
+a = np.clip((a - (1 - k[..., None])) / np.maximum(k[..., None], 1e-3), 0, 1)   # the paper taken out of the fading edge
+im = Image.fromarray((np.dstack([a, k]) * 255).round().astype('uint8'), 'RGBA').resize((464, 464), Image.LANCZOS)
+c = Image.new('RGBA', (512, 512)); c.paste(im, (24, 24)); c.save(out, 'WEBP', quality=82, method=6)
 ```

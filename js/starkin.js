@@ -215,20 +215,6 @@ export class Starkin {
   }
 }
 
-/** a light leaves the world point `from` for the sky isle, over the rim of the sky (js/sky.js puts its card there): one bright spark and the
- *  short trail it leaves. Particles of the game's pool, so there is nothing to clear */
-const ISLE = { az: 2.3, el: 0.2, D: 200, s: 1.4, k: 3 };   // s: how long it takes, faster and faster (k)
-export function skyStreak(game, from) {
-  const c = game.camera.position, e = Math.cos(ISLE.el) * ISLE.D, A = game.fx.add;
-  const v = _w.set(c.x + Math.sin(ISLE.az) * e, c.y + Math.sin(ISLE.el) * ISLE.D, c.z + Math.cos(ISLE.az) * e).sub(from).multiplyScalar(ISLE.k / (Math.exp(ISLE.k * ISLE.s) - 1));
-  for (let i = 0; i < 22; i++) {
-    const o = particleOpt(), k = i / 21, q = 1 - 0.3 * k;    // the head first, then its tail: each a little slower and smaller, so it draws out
-    o.x = from.x; o.y = from.y; o.z = from.z; o.vx = v.x * q; o.vy = v.y * q; o.vz = v.z * q; o.drag = -ISLE.k;
-    o.life = ISLE.s; o.size = lerp(4.5, 1, k); o.size1 = o.size * 1.6; o.color = i ? 0xffc96a : 0xfff4d0; o.alpha = i ? lerp(0.22, 0.08, k) : 0.95; o.shape = SHAPE.SOFT; o.fadeIn = 0.04 + k * 0.12;
-    A.spawn(o);
-  }
-}
-
 /** the Starkin a scene of realm `id` brings (js/scenes.js `spawn` steps) */
 const cast = (id) => [...new Set(allScenes().filter((d) => d.realm === id).flatMap((d) => d.steps.filter((x) => x.emit === 'spawn' && starkinLook(x.model)).map((x) => starkinLook(x.model).id)))];
 

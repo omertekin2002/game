@@ -2504,3 +2504,7 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     - Points of interest: 74 as #duskwick-poi counts them (the Long House's door in place of the Vault's, which is a site already), 91 with the seventeen.
     - A letter counts as one to find once its text is in the game, hidden land or not (R21, lore.md decision 34), so from this step on the Lore tab at home lists the Lamp Logs' thirty empty slots and the shipped bottle reads "(1/2)".
     - Twenty-two instanced types: the lamp-stand and the sign came to the twenty of 36. The niches, the slabs, the kites and the beds of the acorns are single groups.
+38. **The jetty kit's first pieces** (2026-12-23, S-068b; the wenna track's 34). `js/props-kit.js`: a plank piece is 1.8 m, four planks of 0.45 m over a dark board (56 triangles; the board has a face only at an end in the open), and stretches up to a tenth either way
+    to fill a run; a post is one piling from the sea bed to 1.0 m over the deck, 0.3 m thick, with a turn of rope (35); a bollard 0.5 m (70); a crate of nets (111). Rope rails are drawn from post to post. Home's planks
+    take the sun-bleached `#c8a878` of `home_jetty`, not the kit's old plank `#9b7b56`. Home's whole jetty is under 2,400 triangles. The post is S-084a's, its rope closed at the top (34): one piling for every land.
+    The planks have no ink of their own: a line round each ran together into one black slab from 8 m on, looking along the deck. The dark board draws the seams, and one line goes round the deck's outer edge (`deckInk`).

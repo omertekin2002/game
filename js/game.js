@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { G, music, musicLayer, audioInit, store } from './core.js';
 import { CFG, SAVE_KEY, SAVE_BAK_KEY, NPCS, SEED_ORDER, SEEDS, HANDOVER, progress, rematch } from './data.js';
+import { FOLK, personSpot } from './content/folk.js';
+import { syncPost } from './world-post.js';
 import { HOME_REALM, SAVE_VERSION, freshState, loadSave } from './save.js';
 import { REALMS } from './realms/index.js';
 import { RealmManager } from './realms/manager.js';
@@ -17,7 +19,7 @@ import { Boss } from './bosses.js';
 import { U } from './toon.js';
 import { Halos } from './fx.js';
 import { buildMapCanvas } from './terrain.js';
-import { clamp, Ease } from './util.js';
+import { clamp, Ease, len2 } from './util.js';
 import { BENCH_TP_PITCH } from './travel.js';
 import { view as TV } from './tune.js';
 import { Emitter, EV } from './events.js';
@@ -194,10 +196,11 @@ export class Game {
   /** the core's world-bound state, each old part disposed first and built again from W (the constructor: prev null;
    *  setWorld): the Great Tree's colliders from the built tree, the cut hash (combat.js), the pedestal and tree seeds
    *  (cutscenes.js: none without W.pedestal / W.greatTree), the vine walls per arena (fight.js), the lamp halos and the
-   *  villagers (W.npcSpots). The same W again (G.debug.world.rebuild): the vines' rise carries over and the villagers
+   *  villagers (W.npcSpots; the newcomers of js/content/folk.js at their W.spots). The same W again (G.debug.world.rebuild): the vines' rise carries over and the villagers
    *  stay the same objects; with a session running, the view shows the world state again (applyWorldState) */
   rebuildWorldState(W, prev = null) {
     const same = prev === W, gt = this.scenery && this.scenery.greatTree;
+    this.syncPost(W);        // before anybody is stood on it
     // trunk/root circles + their height from the built tree (once per built tree: a realm swap back to the resident parent
     // brings the same tree, already fitted)
     if (W.fitTreeColliders && (W.treeFitFor !== gt || !gt)) { W.fitTreeColliders(gt && gt.footprint, gt && gt.height); W.treeFitFor = gt; }
@@ -220,8 +223,8 @@ export class Game {
     const old = this.npcs || [], kept = !same && W.keptNpcs ? W.keptNpcs : null;
     this.npcs = [];
     W.keptNpcs = null;
-    for (const def of NPCS) {
-      const sp = W.npcSpots && W.npcSpots[def.id];
+    for (const def of [...NPCS, ...FOLK]) {
+      const sp = personSpot(W, def, this.S);
       if (!sp) continue;
       const o = (same && old.find((q) => q.id === def.id)) || (kept && kept.find((q) => q.id === def.id));
       if (o && kept) this.scene.add(o.root);
@@ -247,14 +250,48 @@ export class Game {
    *  the props cut now (they regrow on their own timers, spawn.js) */
   applyWorldState(rebuild = false) {
     const S = this.S, W = this.world;
+    this.syncPost();
     for (const c of W.chests || []) this.scenery.setChestOpen(c.id, !!S.chests[c.id], true);
     this.syncErrands();      // errand items (Clover's rainbow shells that are out, Ribbit's parade lanterns; interact.js)
     this.syncPlushies();     // Miso's counter: the guardian plushies bought (interact.js)
     this.syncSecrets();      // the landmark keepsakes: the found ones gone, an opened bottle (interact.js)
+    this.syncFolk(true);
     this.scenery.setBloom(!!S.ending);
     this.treeSeeds.forEach((g) => (g.visible = !!S.ending && this.treeSeedsWanted()));
     this.pedSeeds.forEach((g, i) => (g.visible = S.seeds[SEED_ORDER[i]] === 2));
     if (rebuild) for (const arr of this.cutHash.values()) for (const o of arr) if (o.cut) this.scenery.hide(o);
+  }
+
+  /** the post-pass decks and solids that come and go with the story (js/world-post.js; Nell's Jetty, S-068b): each there while its condition holds for the save. At every step, and
+   *  before anybody is put on them; a deck that came or went is on the map too */
+  syncPost(W = this.world) {
+    const S = this.S;
+    if (!syncPost(W, (when) => !!S && condTest(S, when)) || W !== this.world) return;
+    W.mapCanvas = null;
+    if (this.ui && this.ui.setMap && this.ui.W === W) this.ui.setMap(() => W.mapCanvas || (W.mapCanvas = buildMapCanvas(W)), W);
+  }
+  /** the newcomers (S-068a, js/content/folk.js): each stands at his spot while his `when` holds for the save, and only then. With the session's
+   *  start, and a few times a second in play: a scene or a talk may have brought somebody home, who is there once it is over.
+   *  And whoever's place is another one now (PLACES, S-068b) goes there: `now` at once, else when the player sees neither him nor the place */
+  syncFolk(now = false) {
+    const ctx = { hour: ((this.S && this.S.tod) || 0) * 24 };
+    for (const n of this.npcs) {
+      const sp = personSpot(this.world, n.def, this.S, ctx);
+      if (sp && (sp.x !== n.home.x || sp.z !== n.home.z) && (now || (!this.watched(n.pos.x, n.pos.z) && !this.watched(sp.x, sp.z)))) n.moveTo(sp);
+    }
+    for (const def of FOLK) {
+      const sp = personSpot(this.world, def, this.S, ctx), i = this.npcs.findIndex((n) => n.id === def.id);
+      if (sp && i < 0) this.npcs.push(new NPC(def, sp));
+      else if (!sp && i >= 0) this.npcs.splice(i, 1)[0].dispose();
+    }
+  }
+  /** would the player see somebody come or go at (x, z): in the picture and not a speck far off, or within two steps of Pip? */
+  watched(x, z) {
+    const p = this.player.pos, d = len2(x - p.x, z - p.z);
+    if (d < 2) return true;
+    if (d > 90) return false;
+    _ball.center.set(x, this.world.ground(x, z) + 0.7, z);
+    return this.frustum.intersectsSphere(_ball);
   }
 
   // ------------------------------------------------------------------ session
@@ -423,6 +460,7 @@ export class Game {
   }
   save(quiet) {
     if (this.state !== 'play' || !this.S || (this.realms && this.realms.saveHold)) return;
+    if (this.cutscene && this.cutscene.whole) return;   // S-066: a scene that is all or nothing saves at its end (cutscenes.js startScene)
     if (this.quests) this.quests.starts();
     const ok = store.set(SAVE_KEY, this.saveData());
     if (ok && !quiet) this.ui.toast('✿ Saved');
@@ -481,7 +519,7 @@ export class Game {
     // a villager following Pip (Ribbit's parade) is not solid for him: he trails right behind, so Pip turning back in a
     // narrow spot would find the way out blocked (he also steps aside, npcs.js followUpdate)
     const high = this.world.highDecks;   // (S-084b: nor one on the ground under a stair Pip is up on)
-    for (const n of this.npcs) if (!n.follow && !(high && Math.abs(n.pos.y - pl.pos.y) > 2)) out.push(rec(pool, out.length, n.pos.x, n.pos.z, n.r));
+    for (const n of this.npcs) if (!n.follow && !(high && Math.abs(n.pos.y - pl.pos.y) > 2)) out.push(rec(pool, out.length, n.pos.x, n.pos.z, n.berth));
     // r2 actors: the boss body stays solid while it dies (until it is gone), sized to keep the FP eye out of its mesh
     const fb = this.fight && this.fight.boss;
     if (fb && !fb.dead && fb.lift < 1) out.push(rec(pool, out.length, fb.pos.x, fb.pos.z, fb.colliderR ?? fb.r * 0.85));
@@ -509,6 +547,8 @@ export class Game {
   get inControl() { return this.state === 'play' && !this.ui.dlg && !this.ui.shop && !this.ui.menu && !this.cutscene && !this.trans; }
   get skyScene() { return this.skyride?.flight || this.cloudbell?.concert; }
   get playing() { return this.inControl && !this.skyScene; }
+  /** the hour (0..24) the world is drawn at: a scene's own (S-066), a realm's frozen one, or the clock's */
+  get shownHour() { return (this.sceneTod ?? this.realmTod ?? this.S.tod) * 24; }
 
   // ------------------------------------------------------------------ frame update
   frame(dt, rawDt) {
@@ -582,6 +622,7 @@ export class Game {
       return;
     }
     this._call('beforeStep', dt);
+    this.syncPost();
     if (!this.cutscene && !this.todFrozen && this.realmTod === null) {   // todFrozen: G.debug.freezeTime; realmTod: frozen-time realm
       const h0 = S.tod * 24;
       S.tod = (S.tod + dt / CFG.dayLength) % 1;
@@ -617,6 +658,7 @@ export class Game {
       for (const p of this.pickups) settle(p);
       for (const id in this.bosses) settle(this.bosses[id]);
     }
+    if (!this.cutscene && !this.ui.dlg && (this.folkT = (this.folkT || 0) - dt) <= 0) { this.folkT = 0.25; this.syncFolk(); }
     for (const n of this.npcs) n.update(dt);
     this.tickErrands();   // parade lanterns Pip walks past with Ribbit close behind (interact.js)
     if (this.cutscene) this.updateCutscene(dt);
@@ -677,6 +719,7 @@ export class Game {
     // S-085: a land that can be dim (REALMS `lit`) plays its track's signature voice (layer 1) only once it is lit
     if (this.S) musicLayer(this.world.R && this.world.R.lit ? (this.landDim ? 0 : 1) : this.S.ending ? 3 : progress.placed(this.S));
     if (this.fight && this.fight.phase !== 'won') return;
+    if (this.wennaTalks) { music('wenna'); return; }   // S-065: hers while she speaks (js/wenna-mod.js), wherever that is
     // S-028: the region's own track (W.regions, S-027; a realm registers its tracks at load), else the realm palette's,
     // else the village theme. The bloomed village plays the ending theme (home only)
     const W = this.world, home = !W.realm || W.realm === HOME_REALM;
@@ -714,7 +757,7 @@ export class Game {
     // camera: eye / TP boom / shot blend, FOV, layers, occluder uniforms (the view owns all of it)
     this.view.update(alpha, dt);
     // sky & lights
-    const h = (this.realmTod ?? this.S.tod) * 24;   // a realm with a frozen time of day renders at it
+    const h = this.shownHour;
     this.sky.update(h, pl.root.position, this.camera, this.world.lamps, dt, t, this.view.shadowFocus());
     this.sky.updateMote(this.S, h, this.clock.hold || this.ui.menu || this.ui.shop ? 0 : dt);   // S-011b: holds with the world
     // WP8: the water's light / reflections / glints moved to the wp8-atmo module (afterCamera)
@@ -739,6 +782,7 @@ Object.assign(Game.prototype, CombatMixin, TargetingMixin, InteractMixin, FightM
 
 const _m = new THREE.Matrix4();
 const _blob = { x: 0, y: 0, z: 0, r: 0 };
+const _ball = new THREE.Sphere(new THREE.Vector3(), 0.8);
 /** the pooled collider record i of pool, set to (x, z, r) */
 function rec(pool, i, x, z, r) {
   let o = pool[i];

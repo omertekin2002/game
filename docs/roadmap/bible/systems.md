@@ -271,7 +271,7 @@ conditions. "Verb · Name" is the prompt pill.
 | `home:miso_back` | home → `miso_back` | Enter · Miso's back room | `quest:ss-03>=1` | S-134 |
 | `home:hoot_study` | home → `hoot_study` | Enter · Hoot's study | `flag:ch8` | S-110 |
 | `home:fairyring1`, `home:fairyring2` | home → `hollow_home_1`, `_2` | Enter · Fairy ring | `item:lantern` | S-073 |
-| `home:jetty` | home → chart | Sail · the *Dandelion* | `flag:jettyOpen` | S-068 |
+| `home:jetty` | home → chart | Sail · the *Dandelion* | `flag:jettyOpen` | S-068b |
 | `home:windmill_gate` | home → `rootdeep` | Enter · Root-gate | `flag:act2done` | S-182 / S-191 |
 | `home:storm_cave` | home → `storm_cave` | Enter · Storm Cave | `ability:tide` and `tide:home` low | S-122 |
 | `home:bell_hollow` | home → `bell_hollow` | Enter · The Bell Hollow | `flag:bells:home` (all 4 bell targets rung) | S-227 |
@@ -502,6 +502,7 @@ game code to decide what is unlocked.
 | `sword>=<n>` | `S.swordLevel ≥ n` | `sword>=2` |
 | `gems>=<n>` | `S.coins ≥ n` | `gems>=250` |
 | `ending` / `mainEnding` / `trueEnding` | the bloom (v6 `S.ending`) / `flag:mainEnding` / `flag:trueEnding` | `ending` |
+| `tbc` | runtime, S-068b until S-091: `flag:ch7` and every land but home still fog on the chart | `tbc` |
 | `act>=<n>` | derived act: 1 until `flag:ch7`, 2 until `flag:act2done`, 3 until `flag:act3done`, 4 until `flag:mainEnding`, 5 after | `act>=3` |
 
 **Effects.** An array of strings applied in order by `apply(S, effects)`; it returns the list of events to emit.
@@ -591,7 +592,7 @@ entry, and on any `set:` of a `story` flag from two different places.
 | `tide:glassway` | toggle | 0 low, 1 high; absent = high | the Sandbars and the Sunken Bell's mouth are walkable at low |
 | `tide:home` | toggle | 0 low, 1 high; absent = high | the Storm Cave mouth on the Shores islets |
 | `starCount` | counter | 0-12 | Hoot's star-count lines told (one per night visit after `beat:beacon1`) |
-| `wennaLine` | counter | 0-60 | Wenna's pedestal lines heard ([story.md#wenna-lines](./story.md#wenna-lines)) |
+| `wennaLine` | counter | 0 up | Talks with Wenna at the pedestal ([story.md#wenna-lines](./story.md#wenna-lines); the lines heard are `seen:wenna.w<n>`) |
 | `track` | choice (rewritable) | a quest's numeric `n` | the quest the player pinned in the journal; 0 = none |
 | `planting` | choice | 1-4 | where Wenna's new seed was planted (ss-53) |
 | `letter.1`, `letter.2`, `letter.3` | choice | phrase index | the three phrases of the 13th letter (ch22) |
@@ -690,7 +691,8 @@ one marked `persist`). Everything else a scene does is an `emit` event the runti
 | `sky` overlay states | `emit: 'sky.windowsOut'` and the other `sky.*` events |
 
 An event name lands in `SCENE_EVENT_NAMES` with the step that first needs it; today it holds `item`, `fx.dizzyStars`,
-`music`, `toast`, `spawn`, `despawn`, `face`, `quest`, `open`, from S-090 `sky.streak` and `actor.path`, and any `sfx.<id>`.
+`music`, `toast`, `spawn`, `despawn`, `face`, `quest`, `open`, from S-066 `warp`, `label`, `sky.windowsOn`, `sky.windowsOut`, `sky.streak`, `fx.skyGlint`,
+`actor.path`, `fx.rootDoorOpen`, `light`, and any `sfx.<id>`.
 
 **Triggers:** `{ on: 'talk', npc }`, `{ on: 'enter', realm, region | area: [x,z,r] }`, `{ on: 'flag', key }` (a flag
 just set), `{ on: 'count', what: 'beacons', n }`, `{ on: 'tod', band, realm, area }` (e.g. I.6 at the first dusk in
@@ -728,7 +730,7 @@ save-changing `emit` dropped. Every scene is replayable (tone rule 8) except the
 - **Advancing.** The `quests` module listens to `TALK_END, ITEM_GET, KILL, CHEST_OPEN, REALM, PUZZLE, BOSS_DEFEATED,
   BEACON, STONE, COLLECT, SCENE_END, GATE, FISH, SKETCH` and calls `advance(S, event)`: for each active quest, if the
   current step's `on` matches (or is omitted) and its `done` holds, move to the next step (several in a row if they all
-  hold). A step can never be failed. The last step applies `reward` and `set`, marks `'done'`, emits `QUEST`, and shows
+  hold). A step can never be failed. A quest that ships in parts has `doneWhen`, what the whole of it leaves true: stored `'done'` while that fails, it opens again at its first unfinished step (`mq-ch7`; R31, reconciled S-070). The last step applies `reward` and `set`, marks `'done'`, emits `QUEST`, and shows
   "✿ {title}" in the feed (side: "✿ Side story done: {title}").
 - **Objective line and compass.** `objective(S, realm)` returns, in order: (1) the active **main** quest's current step
   if its target is in this realm or reachable from it; (2) the **tracked** quest (`track`); (3) today's rules
@@ -745,9 +747,9 @@ save-changing `emit` dropped. Every scene is replayable (tone rule 8) except the
 
 | Quest | n | Title | Starts | Steps (ids) | On done |
 |---|---|---|---|---|---|
-| `mq-act1` | 1 | The Sneeze | New Game | `talk`, `seeds`, `bloom` ([story.md#act-I](./story.md#act-I); S-066 appends `dusk`) | `ending` (v6), I.5 |
-| `mq-ch7` | 7 | Under the Roots | `flag:wennaAwake` | `nook`, `lantern`, `rollo`, `wenna` | `ch7`, `jettyOpen` |
-| `mq-ch8` | 8 | Duskwick | `flag:ch7` | `arrive`, `meet`, `chart`, `stair` | `ch8` |
+| `mq-act1` | 1 | The Sneeze | New Game | `talk`, `seeds`, `bloom`, `dusk` ([story.md#act-I](./story.md#act-I); `dusk` since S-066) | `ending` (v6), I.5; `wennaAwake`, I.6 |
+| `mq-ch7` | 7 | Under the Roots | `flag:wennaAwake` | `nook`, `lantern`, `rollo`, `wenna`, `nell`, `jetty` ([story.md#ch7](./story.md#ch7); R1, reconciled S-070) | `ch7` (`jettyOpen` is the speech's) |
+| `mq-ch8` | 8 | Duskwick | `flag:ch7` | `arrive`, `meet`, `door`, `stair`, `report` ([story.md#ch8](./story.md#ch8); R1, reconciled S-070) | `ch8` |
 | `mq-pinewhistle` | 9 | The Whistling Pine | `flag:ch8` | `arrive`, `people` (3 region steps), `depths`, `warden`, `kindle` | `beacon:pinewhistle` |
 | `mq-archwater` | 10 | The Great Arch | `flag:ch8` | same shape | `beacon:archwater` |
 | `mq-threemills` | 11 | Three Mills, One Hill | `flag:ch8` | same shape | `beacon:threemills` |
@@ -1640,8 +1642,8 @@ Every step is verified headlessly on this machine: `bun test` for pure modules a
 ```
 
 Step verbs: `talk`, `use` (an interactable id), `warpTo`, `realm`, `give`, `killBoss`, `flag`, `tool` (use the tool at
-an anchor), `wait`, `scene.skip`, `sail` (chart node), `assert` (a condition string). The runner fails on any
-`modErrs`, any uncaught error, or an `expect` mismatch. One CI matrix job per chapter, ≤ 15 min each. A unit test
+an anchor), `wait`, `scene.skip`, `sail` (chart node), `card` (an act card), `see` (boughs, music layer, windows), `assert` (a condition string). The runner fails on any
+`modErrs`, any uncaught error, or an `expect` mismatch. One CI matrix job per chapter group or shard of one (decision 53), ≤ 15 min each. A unit test
 checks the **chain**: each chapter's end fixture deep-equals the next chapter's start fixture on `flags`, `items`,
 `quests`, `seeds`, `collect` and `realm`. `test:playthrough` stays as chapter `ch0` (home Act I, unchanged). Order
 tests: S-069 (Act I in 3 seed orders), S-150 (six Act II isle orders), S-256 (six Stair Stone orders), S-310 (New Game
@@ -1920,6 +1922,21 @@ CANON left these open; this file decides them. A later writer who needs a differ
 39. **The tracker's nine chips are the island's** (2026-12-23, review of M08) wherever Pip pauses; the Nook and a dungeon have no chest of the island's, and "0 of 0" was ticked.
 40. **Watch again is offered where the scene happened** (2026-12-23, review of M08): nowhere else is there anyone to show. The row stays, and says where to go.
 41. **Atoms for the plushies beyond the three guardians'** (2026-12-23, review of M08): `plushiesNew>=<n>` (bought) and `plushStockNew>=<n>` (on sale); `rematch:<id>` takes a realm's boss (`rematch:under_roots:rollo`).
+42. **Ask the Tree with nothing to ask about, in Wenna's voice** (2026-12-23, S-065): she says Shellby's two lines without his "dear",
+    which together with her "little sprout" is his reserved marker (charter.md#reserved-markers).
+43. **Scenes and quests as I.6 needed them** (2026-12-23, S-066). A scene with `start: 'auto'` is all or nothing: the game saves once before it and not
+    again until its end, so one cut off by quitting starts over instead of leaving half of its flags. A scene may have an evening `hour`: it is played
+    at it when the clock is earlier, and the clock is there when it ends. In a town, an enemy that stands outside and cannot come in does not break
+    `calm`. A quest step's target may be `{ anchor: '<W field>' }`, and a quest has `doneWhen` when its later steps ship later. The compass label may be
+    15 characters ("Under the Roots"). Text ids follow the shipped quests: `qt.mq-ch7.<step>`, `ht.mq-ch7.<step>.n / .a`, not the step's `qt.ch7.s1`.
+    A finger held still anywhere skips a scene as {interact} does: the touch buttons are hidden in it. The ring says "Hold to skip" for the first 5 s and for 2.5 s after a tap with no line
+    up; a finger that was down before the scene does not count. A step may have `textIf: [[condition, { text, obj, short }]]`, other words while the condition holds, as `hintIf` has for the hint.
+44. **The sea chart, sailing portals and "To be continued"** (2026-12-23, S-068b). `CHART_NODES` holds [the chart](#chart)'s table, `chartView` says which lands are listed and which are fog. The
+    view (`ChartCard`) is the one S-080 puts on the map card's World tab, so lands look the same in both: a land is a round badge in its own colour (a painted roundel once `icons_lands` is there), a bank of fog lies over one nobody can
+    sail to, and names are as large on a phone as on a desk, which a 1600 × 1000 picture scaled to fit could not do. Under the chart a line says why nobody sails to the chosen land; picking it puts that in the feed too. A portal with `how: 'sail'` has
+    `to: null` and is open whenever its `needs` hold. `tbc` is a runtime condition atom like `calm`: chapter 7 is done and every land but home is fog; S-091 takes it out with the placeholder quest `mq-ch8-tbc`, Nell's fog line and the
+    objective line's words. A villager may have other places by condition (`js/content/folk.js PLACES`): he goes there when neither he nor the place is in the picture, until schedules (S-174) do it.
+    Hoot's margin notes: chapter 7 ends act 1, so the four tabs have an act 2 note each; in an act that brings none, the last one he wrote stays (`js/hints.js marginNote`), so the foot of a page is never bare.
 45. **The collect maps at runtime** (2026-12-23, S-071). `mark(S, kind, key, v)` answers "did this change the save": false for a
     find marked before and for a key or value the save would drop. The two kinds with a number only improve: `fish` keeps the
     higher count, `dash` the faster time, and a `mark` that is no better is false. `collect:` with an unknown kind or a malformed
@@ -1966,6 +1983,9 @@ CANON left these open; this file decides them. A later writer who needs a differ
     (640, S-302a) and a village project (250) are on sale from chapter 7. It is a warning, as rule 2 has it; the acts after it are over 100 %.
     Prize chest ids are `<realm>:c<n>` without a leading zero ([Ids](#ids)), whatever the atlas label (`chest-4`, `c04`). The line under a found furnishing is
     Kinako's sale line said calmly, since "!!" is his alone.
+49. **Scenes that start with a place or a chest, and a realm open from a flag on** (2026-12-24, S-067). `enter:<realm>` and `enter:room:<id>` join `enter:w:<anchor>`; `chest` names the chest whose gift a scene gives. `REALMS.under_roots` keeps `hidden: true` with
+    `hiddenTill: 'flag:wennaAwake'`, as the Nook does (decision 33), in place of the step's `hidden: false`: a save from before I.6 must not Continue in there, and a tester who went ahead with `?realm=` needs his ways out. For a player it is the same: open from I.6 on. The guard
+    the step asks for (a portal into a hidden realm is never offered) is S-026's `portalState`, tested again in `tests/chapter7.test.js`.
 50. **Benches, travel and the chart as built** (2026-12-23, S-080). *The World tab* is there from `flag:jettyOpen` (or with the
     chart): before the jetty nobody in the story has named Duskwick, and Nell is not home, so its caption would give both away.
     *Tabs*: Q and E go between the two maps, but on This land E stays Use (it drops the marker, as shipped); LB / RB and R / V run
@@ -1999,4 +2019,7 @@ CANON left these open; this file decides them. A later writer who needs a differ
     §5A.2), on the main path's steps (the knot-holes, the Old Sluice) and at the finds an atlas table gates, so a gated find is 5.5 min; (d) a region is one find, its card and its landmark; benches, curios, shops and villagers' talk count
     nothing; (e) Act I is the home island as it shipped, its chests, keepsakes, errands and rematches included, since CANON's 4.0 h is that game and its exploration row lists only what later tools open; (f) vistas are 1.5 min and only under Activities, as in CANON;
     (g) a rematch is a fight, in the post-game (CANON's mop-up; its other hours there are not modelled); (h) a side story counts whole at the step that begins it; (i) lines that wait for a press are read at 12 characters a second, which puts the built scenes at the lengths story.md gives;
-    (j) `hours.json` has a `base`, the 2.8 h of the game before M01. The gem ledger's drops count the model's hours of the built game (5.4 h today, 81 gems, 145.2 %) and no longer INDEX's budget.
+    (j) `hours.json` has a `base`, the 2.8 h of the game before M01. The gem ledger's drops count the model's hours of the built game (7.5 h with chapter 7 and the finds of Duskwick in, 112 gems, 202.9 %) and no longer INDEX's budget.
+53. **Chapters 1-6 and the order runs as built** (2026-12-24, S-069). `killBoss` already plays the win and skips the handover, so no `scene.skip` follows it; `use pedestal` stands Pip there itself. ch1 is a real New Game (`new: true`), whose
+    state must be `freshState`, every field of it. Each play must come to its committed end save (all of it but Pip's place and look, `playTime` and `tod`), not only to `expect`, and `--record` writes the chain anew: without that the chain test compares two files that may both be old. `ch7-start` is ch6's end save now (story.md's `act1-end`): a
+    Pip who bought nothing, with Act I's `scene:handover-*`, `inst:*` and `seen:*` flags and Sledding begun. The seven chapters are not a CI job each: a chapter is half a minute, nearly all of it the page's start, so group `act1` is two jobs (`--shard`), and a chapter still joins by `GROUPS.json` alone.

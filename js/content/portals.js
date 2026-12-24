@@ -28,11 +28,11 @@ export const HOME_PORTALS = [
 ];
 
 /** the root door of the Great Tree (S-056a, pass row 4: js/world.js placeRootDoor puts it on W.rootDoor and its record
- *  last on W.portals). Its realm stays `hidden` until Wenna wakes: REALMS.nook.hiddenTill is the same flag */
+ *  on W.portals after the nine above). Its realm stays `hidden` until Wenna wakes: REALMS.nook.hiddenTill is the same flag */
 export const ROOT_DOOR = { id: 'home:rootdoor', verb: 'Enter', name: 'Pip\'s Nook', to: { realm: 'nook', spawn: 'entry' }, needs: 'flag:wennaAwake', back: 'nook_door' };
 
 /** the Hollow doors in the stumps of the Woods' fairy rings (S-073, pass row 7: js/world.js placeHollowDoors puts them on
- *  W.hollowDoors and their records after the root door's on W.portals). ring: about where its ring lies on the island (the
+ *  W.hollowDoors and their records last on W.portals). ring: about where its ring lies on the island (the
  *  nearest one is it; the third ring stays plain, atlas-home.md#hollows). Each is offered once its panel is open: the flag
  *  js/hollow-mod.js sets when the lit Lantern comes near. Append-only */
 export const HOLLOW_DOORS = [
@@ -41,6 +41,10 @@ export const HOLLOW_DOORS = [
 ];
 /** how far the front of a stump's panel is from the middle of its stump (m) */
 export const PANEL_D = 1.0;
+
+/** the mooring post at the end of Nell's Jetty (S-068b, pass row 5: js/world.js placeJetty puts it on W.jetty and its record after the root door's on W.portals). It leads to no realm of its own:
+ *  `how: 'sail'` opens the sea chart (js/hud/chart-card.js) */
+export const JETTY_PORTAL = { id: 'home:jetty', verb: 'Sail', name: 'the Dandelion', how: 'sail', needs: 'flag:jettyOpen', back: 'jetty_end' };
 
 /** the portal record's defaults (systems.md#portals): radius 1.2 m, no lock, the destination realm's bundle */
 export const PORTAL_R = 1.2;

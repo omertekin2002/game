@@ -413,7 +413,7 @@ export default {
     const pip = g.player.pos;
     let best = null, bd = LIGHT.near + (this.light ? 2 : 0);
     for (const b of this.beacons) {
-      if (b.rec.needs && this.stand(b, !!S && condTest(S, b.rec.needs, NOCTX)) === false) continue;
+      if (b.rec.needs && this.stand(b, !!S && condTest(S, b.rec.needs, NOCTX) && !(g.jetty && g.jetty.without(b.id))) === false) continue;
       b.update(wdt, night);
       const r = b.rec, s = r.s, k = s * (b.small ? JETTY_LAMP.s : 1), y = r.y + (b.small ? JETTY_LAMP.glass : BEACON.glass) * s;
       const breath = 1 + GLOW.breath * Math.sin((this.t / GLOW.period) * TAU);

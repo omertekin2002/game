@@ -11,7 +11,7 @@ What WP8 adds or changes, for folding into `docs/ARCHITECTURE.md` after the merg
   on a darkened sky — night × (1 − smoothstep over `starsLum` of the zenith's displayed luminance), so none at 5.5–6.5 h /
   18–18.5 h when the sky is still light and sunlit although night is 0.16–0.72 there, full from ≈ 19.5 h), painted
   `sun` and `moon` billboards, 18 cumulus (`cloud_a,b,c,d,f`, 520–680 m out, tinted by the hour, drifting) + 6 cirrus
-  (`cloud_e`), 6 `horizon_isle_a…d` on the sea horizon at 760 m (none on the spawn → Great Tree line), one `sky_isle` far
+  (`cloud_e`), 6 horizon isles on the sea horizon at 760 m (none on the spawn → Great Tree line; since S-064 `horizon_isle_a…f` at fixed bearings, with lit windows at night: ARCHITECTURE §14.3), one `sky_isle` far
   in the north-east. The old 22-instance 3D puff-cloud ring is gone. The moon rides low (17°–32°) so it sits in an
   eye-level view; on the sea it makes a shimmer on the near water under it (at that height its reflection lands a few
   metres out: there is no moon path to the horizon). The painted sun sets into the horizon at dusk / dawn while the

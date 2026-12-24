@@ -135,5 +135,5 @@ registerBoss({
   },
 }, pinch);
 
-// S-061a: the first boss that is no Catcher, in his dungeon's hall (hidden until Under the Roots opens)
+// S-061a: the first boss that is no Catcher, in his dungeon's hall
 registerBoss(ROLLO, rollo);

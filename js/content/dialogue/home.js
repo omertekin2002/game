@@ -6,20 +6,40 @@
 // instalments (S-008, js/data.js INSTALMENTS) are prepend entries in the COUNT band (60-69): before the bloom the first
 // unheard one whose seed count holds, after it the first unheard one, with the post-bloom wording for the third. Their
 // `when` carries the inst:N flag, because saves from S-008 hold only inst:N, not seen:<entry id>.
+// Nell Pelliwick (js/content/folk.js) and the villagers' words on each beat of Act II (reactions) are S-068a's.
+import { atStep } from '../quests/home.js';
 const S = (k) => 'home.npc.shellby.' + k, R = (k) => 'home.npc.ribbit.' + k, M = (k) => 'home.npc.miso.' + k;
 const C = (k) => 'home.npc.clover.' + k, H = (k) => 'home.npc.hoot.' + k, D = (k) => 'home.npc.digby.' + k;
+const N = (k) => 'home.npc.nell.' + k;
 const RIBBIT_HINT = 'home.errand.ribbit.hint', CLOVER_HINT = 'home.errand.clover.hint';
 /** Digby's four heart chests (js/world.js, S.chests) */
 const HEARTS = ['hc_meadow', 'hc_shores', 'hc_peaks', 'hc_woods'];
 /** a thornvine ring is still uncut (js/gates.js THORNS, gateFlag) */
 const THORN_LEFT = { any: ['!flag:gate:home:thorn-woods', '!flag:gate:home:thorn-peaks', '!flag:gate:home:thorn-shores', '!flag:gate:home:thorn-meadow'] };
+/** what a villager still has to point at, that nothing else in the game says: in his everyday lines, and after his line on a story beat (reactions) */
+const POINTS = {
+  shellby: [
+    { t: S('rematch.nap'), when: '!rematches>=3' },
+    { t: S('rematch.rollo'), when: ['flag:nap:under_roots:rollo', '!rematch:under_roots:rollo'] },   // (nobody else says that he can be woken)
+  ],
+  miso: [
+    { t: M('plush.first'), when: ['plushStock>=1', '!plushies>=1', '!plushStockNew>=1'] },
+    { t: M('plush.any'), when: ['plushStockNew>=1', '!plushies>=1'] },
+    { t: M('plush.more'), when: ['plushStock>=1', 'plushies>=1'] },
+    { t: M('plush.basket'), when: 'plushiesNew>=1' },
+    { t: M('thorn'), when: ['sword>=2', THORN_LEFT] },
+  ],
+  digby: [
+    { t: D('hearts'), when: { any: HEARTS.map((k) => '!chest:' + k) } },
+    { t: D('keep'), when: ['!secretsHome>=4', 'seeds>=1'] },
+  ],
+};
 
 export default [
   // ---- Elder Shellby
   {
     id: 'home.shellby.bloom', npc: 'shellby', when: 'ending', port: true, priority: 24,
-    lines: [S('bloom.1'), S('bloom.2'), { t: S('rematch.all'), when: 'rematches>=3' }, { t: S('rematch.nap'), when: '!rematches>=3' },
-      { t: S('rematch.rollo'), when: ['flag:nap:under_roots:rollo', '!rematch:under_roots:rollo'] }],   // (nobody else says that he can be woken)
+    lines: [S('bloom.1'), S('bloom.2'), { t: S('rematch.all'), when: 'rematches>=3' }, ...POINTS.shellby],
   },
   { id: 'home.shellby.carried', npc: 'shellby', when: 'carried>=1', port: true, priority: 23, lines: [S('carried.1')] },
   { id: 'home.shellby.placed', npc: 'shellby', when: 'seeds>=1', port: true, priority: 22, lines: [S('placed.1'), S('placed.2')], vars: ['seedsLeft'] },
@@ -41,6 +61,12 @@ export default [
     id: 'home.shellby.inst3b', npc: 'shellby', prepend: true, once: true, port: true, priority: 60, set: ['set:inst:3'],
     when: ['!flag:inst:3', 'ending'], lines: [S('inst.3b')],
   },
+
+  // ---- Mayor Ribbit's call to the beach (S-068b, chapter 7's step `jetty`), and from it on he waits there (js/content/folk.js PLACES). errand: false: this Talk neither
+  // begins nor ends his parade, whose own words are for another time
+  { id: 'home.ribbit.jetty', npc: 'ribbit', when: [atStep('mq-ch7', 'jetty'), '!flag:jettyOpen'], priority: 80, set: ['set:seen:home.ribbit.jetty'], errand: false, lines: [R('jetty.1')] },
+  // ...and there, should Pip get to talk to him before it begins (js/scenes.js shoo: only a critter that is just going for Pip holds it up), what he is waiting for
+  { id: 'home.ribbit.jettyWait', npc: 'ribbit', when: [atStep('mq-ch7', 'jetty'), '!flag:jettyOpen', 'in:home.shores'], priority: 82, errand: false, lines: [R('jetty.wait')] },
 
   // ---- Mayor Ribbit: after the bloom, the parade (ERRANDS 'ribbit'), as it stands before the Talk advances it
   { id: 'home.ribbit.paradeDone', npc: 'ribbit', when: ['ending', 'errand:ribbit=2'], port: true, priority: 27, lines: [R('parade.done.1'), R('parade.done.2')] },
@@ -72,12 +98,8 @@ export default [
       { t: M('hello.bloom'), when: 'ending' },
       { t: M('hello'), when: '!ending' },
       { t: M('plush.all'), when: ['plushies>=3', '!plushStock>=1'] },
-      { t: M('plush.first'), when: ['plushStock>=1', '!plushies>=1', '!plushStockNew>=1'] },
-      { t: M('plush.any'), when: ['plushStockNew>=1', '!plushies>=1'] },
-      { t: M('plush.more'), when: ['plushStock>=1', 'plushies>=1'] },
       { t: M('plush.kept'), when: ['!plushies>=3', '!plushStock>=1', 'plushies>=1'] },
-      { t: M('plush.basket'), when: 'plushiesNew>=1' },
-      { t: M('thorn'), when: ['sword>=2', THORN_LEFT] },
+      ...POINTS.miso,
     ],
   },
 
@@ -119,14 +141,29 @@ export default [
       D('hello'),
       { t: D('rematch'), when: 'rematch:peaks' },
       { t: D('frost'), when: '!boss:peaks' },
-      { t: D('hearts'), when: { any: HEARTS.map((k) => '!chest:' + k) } },
       { t: D('heartsAll'), when: HEARTS.map((k) => 'chest:' + k) },
+      ...POINTS.digby,
       { t: D('keepAll'), when: 'secretsHome>=4' },
-      { t: D('keep'), when: ['!secretsHome>=4', 'seeds>=1'] },
       D('chests'),
       D('bushes'),
     ],
   },
+
+  // ---- Nell Pelliwick (S-068a). Her first Talk, whichever it is, is where Pip has met her
+  ...[
+    // chapter 7's step `nell`: said once, and that is the step
+    { id: 'home.nell.lantern', once: true, when: [atStep('mq-ch7', 'nell'), 'item:lantern'], priority: 80, lines: [N('lantern.1'), N('lantern.2')] },
+    // the jetty stands: she is on it by day (S-068b). S-091 takes the fog line out, and `ready` is all she says
+    { id: 'home.nell.sail', when: ['flag:jettyOpen', '!flag:ch8'], priority: 50, lines: [{ t: N('fog'), when: 'tbc' }, { t: N('ready'), when: '!tbc' }] },
+    // what she waits for, until then
+    { id: 'home.nell.jetty', when: ['flag:seen:home.nell.lantern', '!flag:jettyOpen'], priority: 21, lines: [N('lantern.2')] },
+    { id: 'home.nell.home', when: ['flag:nellHome', '!item:lantern'], priority: 20, lines: [N('home.1'), N('home.2')] },
+    // with the Lantern in hand, before the Great Tree has sent him to her
+    { id: 'home.nell.back', when: null, priority: 10, lines: [N('home.1')] },
+  ].map((e) => ({ npc: 'nell', set: ['set:met:nell'], ...e })),
+
+  // ---- Act II, beat by beat (story.md #act-II-reactions): a villager's top line from its beat until the next
+  ...reactions('ch7', ['flag:lanternGot', '!flag:ch8']),
 
   // ---- the villagers' Act I memory lines (story.md #memory-lines, S-012): MEMORY-band prepends, one box before the
   // lines, said once and marked in mem:<npc>:1. Act I is !wennaAwake, and a line is offered only once a guardian is
@@ -140,6 +177,16 @@ export default [
     ['digby', ['secrets>=1', 'boss:peaks']],
   ].map(([npc, facts]) => memoryEntry(npc, facts)),
 ];
+
+/** the six villagers' lines on a beat (home.npc.<id>.<beat>), while `when` holds: priority 50, over their everyday lines, but for what they still
+ *  have to point at (POINTS), which comes after it. Mayor Ribbit's parade and Clover's shells start and end with a Talk, so until such an errand is
+ *  done its own lines still have to be said: there the beat's line is one box before them, once */
+function reactions(beat, when) {
+  return ['shellby', 'ribbit', 'miso', 'clover', 'hoot', 'digby'].flatMap((npc) => {
+    const e = { id: `home.${npc}.${beat}`, npc, when, priority: 50, lines: [`home.npc.${npc}.${beat}`, ...(POINTS[npc] || [])] }, errand = npc === 'ribbit' || npc === 'clover';
+    return errand ? [{ ...e, when: [...when, `errand:${npc}=2`] }, { ...e, id: e.id + '.first', when: [...when, `!errand:${npc}=2`], prepend: true, once: true }] : [e];
+  });
+}
 
 /** a villager's Act I memory line: one row per fact in S-012's order, then the default row. Each row's `when` also says
  *  no earlier fact holds, so exactly one row is said (the first fact that holds, as MEMORY_LINES picks) */

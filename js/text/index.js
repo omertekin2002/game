@@ -17,6 +17,7 @@ import lore from './en/lore.js';
 import best from './en/best.js';
 import cc from './en/cc.js';
 import { PRIZE_TEXT } from '../content/prizes.js';
+import underRoots from './en/under_roots.js';
 
 const TEXT = new Map();
 const KEYS = new Set(KEY_TOKENS);
@@ -65,4 +66,4 @@ export async function loadText(short) {
   return addText(mod.default);
 }
 
-for (const table of [home, ui, quests, items, lore, best, cc, PRIZE_TEXT]) addText(table);
+for (const table of [home, ui, quests, items, lore, best, cc, underRoots, PRIZE_TEXT]) addText(table);

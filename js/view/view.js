@@ -194,7 +194,9 @@ export class ViewController {
       this.runMods(this.lookMods, 'lookMod', L);
       if (Number.isFinite(L.dyaw) && Number.isFinite(L.dpitch)) { dyaw = L.dyaw; dpitch = L.dpitch; }
     }
-    if (this.assist && !this.assist.lock && (Math.abs(m.x) + Math.abs(m.y) > 2 || (st && st.m > 0.3) || Math.abs(tc.x) + Math.abs(tc.y) > 2)) this.assist = null;
+    const A = this.assist;
+    if (A && A.give) { A.dy += dyaw; A.dp += dpitch; if (hyp2(A.dy, A.dp) > A.give) this.assist = null; }   // (it leaves the look where it is, his turn in it)
+    else if (A && !A.lock && (Math.abs(m.x) + Math.abs(m.y) > 2 || (st && st.m > 0.3) || Math.abs(tc.x) + Math.abs(tc.y) > 2)) this.assist = null;
     this.yaw += dyaw; this.pitch += dpitch;
     if (this.assist) this.runAssist(dt);
     this.clampLook();
@@ -205,8 +207,8 @@ export class ViewController {
     a.t += dt;
     const e = this.simEye(_v), dx = a.x - e.x, dz = a.z - e.z;
     const k = Ease.inOutSine(clamp(a.t / a.dur, 0, 1));
-    this.yaw = a.yaw0 + angDiff(a.yaw0, yawOf(dx, dz)) * k;
-    if (a.pitch) this.pitch = lerp(a.p0, clamp(Math.atan2(a.y - e.y, hyp2(dx, dz)), -a.max, a.max), k);
+    this.yaw = a.yaw0 + angDiff(a.yaw0, yawOf(dx, dz)) * k + a.dy;
+    if (a.pitch) this.pitch = lerp(a.p0, clamp(Math.atan2(a.y - e.y, hyp2(dx, dz)), -a.max, a.max), k) + a.dp;
     if (a.t >= a.dur + a.hold) this.assist = null;   // hold: keep tracking the point after the ease
   }
   /** instant absolute look (cancels assists); also refreshes this frame's frozen aim */
@@ -222,9 +224,11 @@ export class ViewController {
     const e = this.simEye(_v), dx = x - e.x, dz = z - e.z;
     return this.setLook(yawOf(dx, dz), clamp(Math.atan2(y - e.y, hyp2(dx, dz)), -maxPitch, maxPitch));
   }
-  /** eased look assist toward a point; any real look input cancels it unless lock; hold (s) keeps tracking it after; max: the steepest pitch (rad) */
-  faceTo(x, y, z, { dur = 0.3, pitch = true, lock = false, hold = 0, max = 0.6 } = {}) {
-    this.assist = { x, y, z, dur: Math.max(0.01, dur), pitch, lock, hold, max, t: 0, yaw0: this.yaw, p0: this.pitch };
+  /** eased look assist toward a point; any real look input cancels it unless lock; hold (s) keeps tracking it after; max: the steepest pitch (rad).
+   *  give (rad): it takes the player's look input along instead, on top of its own turn, and ends once that has come to
+   *  more than give (a look the game lends for a while and takes back: js/interact.js talkWenna) */
+  faceTo(x, y, z, { dur = 0.3, pitch = true, lock = false, hold = 0, max = 0.6, give = 0 } = {}) {
+    this.assist = { x, y, z, dur: Math.max(0.01, dur), pitch, lock, hold, max, give, dy: 0, dp: 0, t: 0, yaw0: this.yaw, p0: this.pitch };
   }
   /** move the running faceTo assist's point (a subject that moves while it is tracked); no-op without an assist */
   retarget(x, y, z) { const a = this.assist; if (a) { a.x = x; a.y = y; a.z = z; } }

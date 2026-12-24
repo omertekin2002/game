@@ -118,5 +118,7 @@ export function iconHtml(key, fallback = '', cls = '') {
   const h = picture(key);
   return `<span class="ico ${cls}${h ? '' : ' noimg'}">${h}${fb}</span>`;
 }
+/** Wenna's place where a portrait would be (S-065): a drawn gold leaf. She has no portrait */
+export const leafHtml = () => '<svg class="wleaf" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 40C5 21 17 7 42 6c1 25-13 36-31 32" fill="#f0c95a" stroke="#a8792e" stroke-width="2.4" stroke-linejoin="round"/><path d="M8 42C14 31 22 22 34 14M17 29l1-9M24 22l9 1M14 34l11-1" fill="none" stroke="#a8792e" stroke-width="2" stroke-linecap="round"/></svg>';
 /** warm the browser cache for icons shown later (compass, map, touch buttons); a 'sheet:cell' key loads its sheet */
 export function preloadIcons(keys) { for (const k of keys) { const sp = splitKey(k); if (sp && sp[0] !== 'sprites') loadSheet(sp[0]); else iconImg(sp ? sp[1] : k); } }

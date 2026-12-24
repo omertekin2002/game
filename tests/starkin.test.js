@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { NPC_LOOKS } from '../js/content/looks.js';
 import { FRIENDS, friend, friends } from '../js/content/friends.js';
 import { TOWER_DOOR } from '../js/realms/duskwick/tower.js';
-import { ANCHOR_RE, SceneRun, allScenes, bound, canStart, getScene, walkIns } from '../js/scenes.js';
+import { ANCHOR_RE, SceneRun, allScenes, canStart, getScene, staged, walkIns } from '../js/scenes.js';
 import { apply, parseEffect, test as cond } from '../js/cond.js';
 import { matchFlag } from '../js/content/flags.js';
 import { entries, tally } from '../js/bestiary.js';
@@ -198,7 +198,7 @@ describe('the glimpse (ch8-thief)', () => {
   const def = getScene('ch8-thief');
   test('starts at the top of the Tower\'s fourth flight, once, after the knock; its save is one flag and a page', () => {
     expect(def).toMatchObject({ realm: 'duskwick', start: 'enter:w:site:towerF4', r: 2, when: ['flag:towerKnocked', '!flag:thiefSeen', 'calm'], after: ['set:thiefSeen', 'journal:thief'], skippable: true, replay: true });
-    expect(walkIns()).toEqual([def]);
+    expect(walkIns().filter((d) => d.realm === 'duskwick')).toEqual([def]);
     const s = { ...freshState(CFG.seed), flags: {} }, ctx = { calm: true };
     expect(canStart(def, s, ctx)).toBe(false);
     apply(s, TOWER_DOOR.set); expect(s.flags.towerKnocked).toBe(true);
@@ -215,7 +215,7 @@ describe('the glimpse (ch8-thief)', () => {
     expect(def.steps[1]).toMatchObject({ model: 'mote', at: 'w:site:towerLedge', state: 'cloaked' });
     expect(def.steps[5]).toMatchObject({ to: 'xyz:+0,+60,+0', dur: 2.5, go: true });
     expect(t(def.steps[9].t)).toBe('A little cloaked light, and then nothing. It went straight up.');
-    expect(bound(def)).toBe(true); expect(bound(getScene('handover-woods'))).toBe(false);
+    expect(staged(def)).toBe(false);   // (it takes Pip where he stands)
     for (const a of ['xyz:+0,+60,+0', 'xyz:1,-2,3.5', 'w:site:towerLedge']) expect(ANCHOR_RE.test(a)).toBe(true);
     for (const a of ['xyz:++1,2,3', 'xyz:1,2']) expect(ANCHOR_RE.test(a)).toBe(false);
     // time to read the card: at the shipped 52 characters a second, then at least three seconds

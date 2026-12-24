@@ -3,9 +3,11 @@
 // registerTab); js/ui.js imports this module. Read-only over the save: nothing here writes S.
 //  Sections: registerLoreSection({ id, order, title, rows(S), detail(row, el, S, journal), margin?(row, S) }). rows gives the section's
 //    rows (objects with at least `title`, a shown string, and optionally `chips` and `dim`); a section with no rows is
-//    hidden, and the tab is hidden when every section is. This step registers three:
+//    hidden, and the tab is hidden when every section is. S-038a registers three, S-065 one:
 //    The Myth (10): one row per instalment Shellby told (flags inst:1-3), its text under "Elder Shellby told you"; .3b
 //      when the post-bloom wording was the one heard (seen:home.shellby.inst3b, js/dialogue.js seenKey), else .3.
+//    Wenna said (15, S-065): one row per line she has said at the pedestal (flags seen:wenna.w<n>), in number order; its detail
+//      shows the line in her frame (.frame-wenna). A line her stage has moved past is only here (js/content/wenna.js).
 //    Keepsakes (20): the four landmark SECRETS (js/data.js) in table order, then those of each other land Pip has been to
 //      (js/content/keepsakes.js, S-082b; a found one always). A found one shows its name and, in the letter frame
 //      (.frame-letter), its lines word for word with the landmark's or the land's name under them; an unfound one shows
@@ -28,6 +30,7 @@
 import { G } from '../core.js';
 import { REGIONS, SECRETS, secrets } from '../data.js';
 import { test } from '../cond.js';
+import { wennaHeard, wennaText } from '../content/wenna.js';
 import { EV } from '../events.js';
 import { allScenes, getScene, replayable, sceneSeen } from '../scenes.js';
 import { has, t, txt } from '../text/index.js';
@@ -75,6 +78,13 @@ registerLoreSection({
   detail(r, el, S) {
     el.innerHTML = `<h3 class="jdt">${esc(r.title)}</h3><p class="jhint jtold">${esc(t('ui.lore.toldby'))}</p><p class="jstep jmyth">${esc(t(mythText(S, r.n)))}</p>`;
   },
+});
+
+// ------------------------------------------------------------------ Wenna said (S-065)
+registerLoreSection({
+  id: 'wenna', order: 15, title: 'ui.lore.wenna',
+  rows: (S) => wennaHeard(S).map((line) => ({ line, title: t(wennaText(line)) })),
+  detail(r, el) { el.innerHTML = `<h3 class="jdt">${esc(t('ui.lore.wenna'))}</h3><div class="frame-wenna jwenna"><p>${esc(r.title)}</p></div>`; },
 });
 
 // ------------------------------------------------------------------ Keepsakes
@@ -176,7 +186,7 @@ registerLoreSection({
   id: 'scenes', order: 90, title: 'ui.lore.scenes',
   rows: (S) => allScenes().filter((d) => replayable(d) && sceneSeen(d, S)).map((d) => ({ id: d.id, realm: d.realm || 'home', title: sceneTitle(d), chips: [REALM_TEXT(d.realm)] })),
   detail(r, el, S, J) {
-    const game = G.game, here = !game || !game.sceneHere || game.sceneHere(getScene(r.id)), calm = here && !!(game && game.replayCalm && game.replayCalm());
+    const game = G.game, here = !!(game && game.sceneHere && game.sceneHere(getScene(r.id))), calm = here && !!(game.replayCalm && game.replayCalm());   // (only in the scene's own realm)
     el.innerHTML = `<h3 class="jdt">${esc(r.title)}</h3><div class="jbtns"><button class="btn sm jreplay" data-a="replay"${calm ? '' : ' disabled'}>${iconHtml('icons_journal:replay', '↺', 'jbico')}<span class="jbl">${esc(t('ui.lore.replay'))}</span></button></div>`
       + (calm ? '' : `<p class="jhint jbusy">${esc(here ? t('ui.lore.busy') : t('ui.lore.away', { name: REALM_TEXT(r.realm) }))}</p>`);
     const b = el.querySelector('[data-a="replay"]');

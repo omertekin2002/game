@@ -1,4 +1,4 @@
-// The sea chart (S-068b's js/chart.js, built with the map card's World tab, S-080; docs/roadmap/bible/systems.md#chart):
+// The sea chart (S-068b, S-080; docs/roadmap/bible/systems.md#chart; the card at a jetty, js/ui.js openChart, and the map card's World tab):
 // which lands are on it, where, and which are still behind fog. Pure: tests/chart.test.js. js/hud/chart-card.js draws it.
 //  CHART_NODES: x / y in chart units (the painting is 1600 × 1000), `listed` the condition it is on the chart from, `line` what
 //    a fog bank says when it is picked, `dot` its colour while icons_lands has no roundel for it, `isle` the box [x, y, w, h] its
@@ -10,6 +10,8 @@
 //    nobody has named yet: a bank with no name lies right over each, and it cannot be picked (Hidden until whole).
 //  chartKnown(S): is there a chart to look at yet? From Nell's Jetty on (or with the item): before it nobody in the story has
 //    spoken of the lands across the sea, and the map card has no World tab.
+//  tbc(S, REALMS) (S-068b, until S-091): chapter 7 is done and every land but home is still fog, so the story waits: the objective line and
+//    a greyed Chapter 8 in the journal say "To be continued ✿", and Nell that the fog is thick.
 //  landProgress(S, id) → 0..1 or null: how much of a visited land is found (the ring round its node). js/ui.js hands in what
 //    counts it, setLandProgress(fn): the land's group in completionV2 (S-074), as the Field Notes' Completion tab shows it.
 //  landFinds(S, id) → { bench, gate }: has Pip found a bench there, has he opened its root-gate (S-182 writes gate:<realm>)?
@@ -42,6 +44,8 @@ export function chartView(S, realms) {
   const veiled = chart ? CHART_NODES.filter((n) => n.isle && !on(n)).map(({ id, isle }) => ({ id, isle })) : [];
   return { mode, title: 'ui.chart.title.' + (chart && condTest(S, 'mainEnding') ? 'clover' : mode), caption: chart ? null : 'ui.chart.caption.sketch', nodes, veiled };
 }
+
+export const tbc = (S, realms) => condTest(S, 'flag:ch7') && !CHART_NODES.some((n) => n.id !== 'home' && openTo(S, Object.hasOwn(realms, n.id) ? realms[n.id] : null));
 
 /** the chart node Pip is at: his realm's, else its parent's (a dungeon, a house), else none */
 export function chartHere(realm, realms) {

@@ -37,6 +37,7 @@ import { audit } from '../../hud/hud.js';
 import { sheetReady } from '../../hud/icons.js';
 import { EV } from '../../events.js';
 import { LANTERN } from '../../tools/lantern.js';
+import { awake } from './awake.js';
 import { Pickup } from '../../entities.js';
 
 const FIX = {};
@@ -547,7 +548,7 @@ export default function register(suite) {
       const held = () => sky.lampHeld.filter((h) => h === 'lantern').length, sconces = () => sky.lampLights.filter((l, i) => sky.lampHeld[i] === null && l.intensity > 0).length;
       const progs = () => game.renderer.info.programs.map((q) => q.name + '#' + q.id);
       try {
-        own(t); D.flags.set('wennaAwake', true); D.flags.set('lanternGot', true);
+        own(t); awake(D); D.flags.set('lanternGot', true);
         D.freezeTime(true); D.setTime(12);
         await D.realm('nook'); await settleSwap(t); D.setView('fp', { instant: true }); t.frames(60, { draw: true });
         t.eq(game.world.lamps.length, 4, 'four sconces');
@@ -563,7 +564,7 @@ export default function register(suite) {
         D.setTime(12); t.frames(30);
         t.ok(!game.lantern.on && held() === 0 && sconces() === 4, 'by day the light is the sconces\' again', [held(), sconces()]);
       } finally {
-        own(t, false); D.flags.set('wennaAwake', null); D.flags.set('lanternGot', null);
+        own(t, false); awake(D, null); D.flags.set('lanternGot', null);
         game.S.tod = tod; D.freezeTime(false); D.setView('fp', { instant: true }); if (game.realms.id !== 'home') await D.realm('home');
       }
     }],

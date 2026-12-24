@@ -4,6 +4,7 @@
 // labelled with its verb) and small buttons (Pause, Map, View, Potion, Lock — Lock only near enemies / in fights — and
 // Tool, S-035b, shown once a tool is equipped — and Notes, S-037a: Hoot's Field Notes, beside Map).
 // A quick tap anywhere is a 'click' (advances dialogue) and a 'tap' (interacts with the crosshair target).
+// A finger held still anywhere is what skips a scene (fingerHeld, S-066): a scene hides the buttons, Use with them.
 // Game sends the mode every frame (setTouchMode): only 'play' shows the controls; dialogue, shop, menus, the title and
 // cinematics (cutscenes, fades, the boss intro) hide them (the old stick-over-dialogue overlap). Safe-area insets come
 // from CSS. Layout per #ui.lay-* in styles.css.
@@ -105,6 +106,11 @@ export const TouchMixin = {
     };
     this.canvas.addEventListener('pointerup', tEnd);
     this.canvas.addEventListener('pointercancel', tEnd);
+    // ---- a finger held still, wherever it is, the dialogue box included (seen on the way down: the box and the buttons keep their presses to themselves)
+    const F = this.fingers;
+    window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') F.set(e.pointerId, { x: e.clientX, y: e.clientY }); }, true);
+    window.addEventListener('pointermove', (e) => { const f = F.get(e.pointerId); if (f && Math.hypot(e.clientX - f.x, e.clientY - f.y) > TH.holdSlop) F.delete(e.pointerId); }, true);
+    for (const k of ['pointerup', 'pointercancel']) window.addEventListener(k, (e) => F.delete(e.pointerId), true);
     window.addEventListener('touchstart', () => this.showTouch(), { once: true, passive: true });
     settings.on('touchLeftHanded', () => this.layoutTouch());
     this.layoutTouch();
@@ -117,6 +123,10 @@ export const TouchMixin = {
     const travel = Math.min(l, R);
     nub.style.transform = `translate(${(ux * travel).toFixed(1)}px, ${(uy * travel).toFixed(1)}px)`;
   },
+  /** is a finger held still on the screen, one that went down after the last dropFingers()? */
+  fingerHeld() { return this.fingers.size > 0; },
+  /** the fingers down now count no more (a scene begins under a thumb on the stick: js/cutscenes.js startScene) */
+  dropFingers() { this.fingers.clear(); },
   /** left-handed mirror (setting); positions per layout live in styles.css */
   layoutTouch() { this.stickBox = null; if (this.touchRoot) this.touchRoot.classList.toggle('lefty', !!settings.get('touchLeftHanded')); },
   showTouch() { if (this.touchRoot && !this.touchVisible) { this.touchVisible = true; this.touchRoot.classList.remove('hidden'); this.setDevice('touch'); if (G.ui && G.ui.fitTop) G.ui.fitTop(); } },   // (a sideways phone's compass makes room for the top buttons)

@@ -168,6 +168,7 @@ export function trySpawnEnemy(game) {
     const r2 = W.regionAt(x, z);
     if (home ? r2 === REGION.VILLAGE || len2(x, z) < 38 : !RS[r2] || !RS[r2].enemies.length || darkAt(W, x, z) || nearTown(W, x, z, TC.townGap)) continue;
     if (W.inArena(x, z, 6)) continue;
+    if (game.jetty && game.jetty.quiet(x, z)) continue;   // S-068b: none on the beach while Mayor Ribbit waits there with his speech
     if (!landOK(W, x, z)) continue;
     // type by region table (+bats at night)
     // S-042: turrets and mimics are placed by maps, never rolled (a table that names one skips it; the content lint fails it)

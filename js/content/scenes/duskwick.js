@@ -17,7 +17,7 @@ export default [
       { pose: 'actor:thief', anim: 'startle' },
       { emit: 'actor.path', actor: 'thief', to: 'xyz:+0,+60,+0', dur: 2.5, go: true },
       { shot: 'look', at: 'actor:thief', dur: 2.5 },
-      { emit: 'sky.streak', from: 'actor:thief', to: 'sky:skyIsle', go: true },
+      { emit: 'sky.streak', from: 'actor:thief', to: 'sky:skyIsle', bright: true, go: true },
       { emit: 'despawn', actor: 'thief' },
       { say: 'card', t: 'cc.scene.thief.1', wait: 5 },
     ],

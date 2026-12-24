@@ -1,0 +1,75 @@
+{
+  "v": 9,
+  "seed": 7151,
+  "hp": 6,
+  "maxHp": 6,
+  "coins": 0,
+  "potions": 0,
+  "swordLevel": 1,
+  "seeds": {
+    "woods": 2,
+    "peaks": 2,
+    "shores": 0
+  },
+  "chests": {},
+  "bosses": {
+    "woods": true,
+    "peaks": true
+  },
+  "shopHeart": false,
+  "ending": false,
+  "tod": 0.43694444444445024,
+  "visited": {
+    "0": true,
+    "1": true,
+    "2": true
+  },
+  "introDone": true,
+  "controlsSeen": false,
+  "playTime": 21.566666666666723,
+  "px": -5.7066967732801706,
+  "pz": 5.069928160428212,
+  "facing": 0.9378536776316908,
+  "errands": {},
+  "shells": {},
+  "plushies": {},
+  "rematches": {},
+  "secrets": {},
+  "flags": {
+    "calm:woods": 1,
+    "handover:woods": true,
+    "scene:handover-woods": true,
+    "inst:1": true,
+    "seen:home.shellby.inst1": true,
+    "calm:peaks": 2,
+    "handover:peaks": true,
+    "scene:handover-peaks": true,
+    "inst:2": true,
+    "seen:home.shellby.inst2": true
+  },
+  "realm": {
+    "id": "home",
+    "spawn": null
+  },
+  "items": {},
+  "quests": {},
+  "abilities": {},
+  "travel": {},
+  "bestiary": {
+    "woods": 1,
+    "peaks": 1
+  },
+  "dungeons": {},
+  "collect": {
+    "acorn": {},
+    "bottle": {},
+    "log": {},
+    "petal": {},
+    "vista": {},
+    "fish": {},
+    "hollow": {},
+    "dash": {},
+    "dream": {}
+  },
+  "pitch": -0.0602
+}

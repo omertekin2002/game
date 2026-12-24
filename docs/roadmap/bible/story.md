@@ -171,7 +171,8 @@ and `out` for a Starkin such as `mote`: its form, and how far from the anchor it
    then `after`, in order, so a skipped scene leaves exactly the save state of a watched one.
 2. **Replayable.** `replay: true` scenes are listed in the journal's Lore tab once seen; a replay runs with flags
    and `after` disabled and restores Pip where he stood; a save made meanwhile (the page closed) has him there too.
-3. **Never mid-fight.** `when` always includes `calm` (no enemy within 24 m that is less than 8 m above or below Pip, no boss fight, no modal open). An
+3. **Never mid-fight.** `when` always includes `calm` (no enemy within 24 m that is less than 8 m above or below Pip, no boss fight, no modal open; a scene with `shoo` waits only
+   for one that is just attacking Pip, and sends the critters home in its first dark, [decision 32](#decisions)). An
    `auto` scene whose `when` becomes true during a fight waits.
 4. **Never more than 90 s** unskipped, except the finale's Given Light (180 s) and ch22 (150 s).
 5. **First person.** At scene start the runner remembers the view mode, shows Pip's GLB for every shot except `pov`
@@ -208,8 +209,7 @@ as the content behind it (CANON §14). Art briefs: [#art](#art).
 
 | Card id | When | `.et` | `.es` | `.ex` | Art key |
 |---|---|---|---|---|---|
-| `act1-shipped` | I.5 until ch7 ships (today's card, unchanged) | ✿ Starseed Isle is blooming again! ✿ | Thanks for playing | The isle is yours to explore. | `ending_art` (shipped) |
-| `act1` | I.5, from the release with ch7 (S-067) | ✿ Starseed Isle is blooming again! ✿ | End of Act One · The Sneeze | But far across the water, the lights are going out... | `ending_art` (shipped) |
+| `act1` | I.5 (since S-067; until then the shipped card said "Thanks for playing") | ✿ Starseed Isle is blooming again! ✿ | End of Act One · The Sneeze | But far across the water, the lights are going out... | `ending_art` (shipped) |
 | `act2` | ch12, end of the Tower scene | End of Act Two · The Dimming | The Ladder is going up. | (none) | `card_act2` |
 | `act3` | ch18, end of the arch scene | End of Act Three · The Remembering | Above the clouds, the stars are waiting. | (none) | `card_act3` |
 | `act4` | ch21, end of Given Light | ✿ The lights are home ✿ | End of Act Four · The Lantern Sky | Mote's star is the new one, just above the Tree. | `card_act4` |
@@ -245,7 +245,7 @@ gives pedestal-placement advice) and `bloom` on `ending`.
 | 2 `bloom` | `ending` | Watch the Great Tree bloom. | You're holding all three. Where do they go? | Walk up to the pedestal under the Tree and press {interact} to place each Starseed. |
 | 3 `dusk` | `flag:wennaAwake` | Visit the Great Tree at dusk. | She's been sleepy all day. Maybe evening suits her. | Be in Sprout Village when the sky turns orange. Wait by the Tree if you like. |
 
-Before the ch7 release ships, step 3 does not exist and the quest completes at the bloom (the shipped game).
+Step 3 came with S-066 (R1, reconciled S-070). A save from before it, bloomed and done, is at step 3 again: the quest is read from the save, never stored.
 
 <a id="I.1"></a>
 ### I.1 The Morning After (KEEP)
@@ -381,9 +381,7 @@ real bosses stay in their arenas. Marks (nearest walkable cell, at least 3 m fro
 | Frostbun | (11, 4) | ears up, a happy hop |
 | Captain Pinch | (−8, 18) | doffs his hat |
 
-The card is `act1-shipped` until the ch7 release, then `act1` ([#act-cards](#act-cards)). In the same PR that
-switches the card (S-067), `test:playthrough`, `test:opening` and the ending-art caption are updated (owner
-decision 7).
+The card is `act1` ([#act-cards](#act-cards)), since S-067, the release with chapter 7 (owner decision 7).
 
 <a id="I.6"></a>
 ### I.6 Wenna Wakes (NEW, chapter 6)
@@ -391,13 +389,14 @@ decision 7).
 *Trigger:* flag `bloomDusk` (set the first time the clock crosses into dusk after the bloom card closes, or at once
 when a bloomed save is Continued at dusk or night) and Pip is in Sprout Village and `calm`. If Pip is elsewhere, the
 scene starts the moment he enters the village at dusk or night. It cannot be missed: the compass reads
-"Visit the Great Tree at dusk" until it plays. *Sets:* `nellHome`, `wennaAwake`. *Starts:* quest `q:ch7`. *Hours:* 0.1.
+"Visit the Great Tree at dusk" until it plays. *Sets:* `nellHome`, `wennaAwake`. *Starts:* quest `mq-ch7`. *Hours:* 0.1.
 
 **Scene `i6-wenna-wakes`** (about 75 s; replayable):
 
 ```js
 steps: [
   { fade: 'out', dur: 0.4 },
+  { emit: 'jetty.none' },                                    // watched again: her boat is not there yet
   { emit: 'warp', who: 'pip', at: 'xyz:0,0,10.5', face: 'w:greatTree.face' },
   { emit: 'face', who: 'wenna', state: 'awake' },
   { shot: 'two', at: 'w:greatTree.face', from: 'pip', dur: 0 },
@@ -448,7 +447,7 @@ steps: [
   { emit: 'fx.rootDoorOpen', at: 'w:rootDoor' }, { emit: 'light', id: 'rootDoor', on: true },
   { say: 'wenna', frame: 'wenna', t: 'home.scene.i6.08', text: 'There. A door in my roots, on the north side. It goes down to your room, little Pip, and further than that. Come and see.' },
 ],
-after: ['set:wennaAwake', 'quest:q:ch7.start'],
+after: ['set:wennaAwake', 'quest:mq-ch7.start'],
 endFace: 'w:rootDoor'
 ```
 
@@ -462,8 +461,8 @@ dark at night; the root door shows (`placeRootDoor`, [atlas-home.md#pips-nook](.
 burning the whole time, bless his shell." / "The *Dandelion*'s sound. Her lamp's not. Nobody sails the Wide Blue at
 night without a lamp, and the nights are getting darker out there."
 
-**Act I end state** (chapter fixture `act1-end`): `S.ending`, `bloom`, `wennaAwake`, `nellHome`, three `calm:*`,
-three `handover:*`, `mq-act1` done, `q:ch7` at step 0, `lanterns == 0`.
+**Act I end state** (chapter fixture `ch6-end`, S-069): `S.ending`, `bloom`, `wennaAwake`, `nellHome`, three `calm:*`,
+three `handover:*`, `mq-act1` done, `mq-ch7` at step 0, `lanterns == 0`.
 
 ---
 
@@ -473,7 +472,8 @@ three `handover:*`, `mq-act1` done, `q:ch7` at step 0, `lanterns == 0`.
 *Trigger:* `wennaAwake`. *Sets:* `lanternGot`, `rolloCalm`, `jettyOpen`. Emotional target: wonder turning to
 purpose. The act card `act1` and I.6 ship in the same release as this chapter (CANON §14).
 
-Quest `q:ch7` "Under the Roots":
+Quest `mq-ch7` "Under the Roots", steps `nook`, `lantern`, `rollo`, `wenna`, `nell`, `jetty`; done, it sets `ch7` (ids are systems.md's, steps/M09-M12.md R1; reconciled S-070). It
+shipped in four parts (R31): `nook` with I.6 (S-066), `lantern`, `rollo` and `wenna` (S-067), `nell` (S-068a), `jetty` (S-068b); `doneWhen: 'flag:ch7'` opens again a quest a save had finished with fewer steps.
 
 | Step | Done when | Journal text | Hint nudge | Hint answer |
 |---|---|---|---|---|
@@ -534,11 +534,12 @@ At line 3: `fade white 0.3`, the jetty planks appear (the `placeJetty` built sta
 a ripple (`sfx.duckRipple`). `after: ['set:jettyOpen']`. `[E] Sail · the Dandelion` now works at the jetty
 ([systems.md#travel](./systems.md#travel)).
 
-**Before Duskwick ships**, every isle on the chart is a fog bank and Nell says "Nell won't risk the fog yet." as a
-toast; the compass reads "The isle is blooming ✿". From the Duskwick release on, the compass reads "Sail to
+**Before Duskwick ships**, every isle on the chart is a fog bank and picking one shows "Nell won't risk the fog yet." as a
+toast; the compass reads "To be continued ✿", the journal ends with a greyed "Chapter 8 · To be continued ✿", and Nell says the fog
+is thick past the reef (S-068b; [decision 32](#decisions)). From the Duskwick release on, the compass reads "Sail to
 Duskwick" and the chart shows Duskwick clear.
 
-*End state* (`ch7-end`): `lanternGot`, `rolloCalm`, `jettyOpen`, item `lantern`, `q:ch7` done, `q:ch8` active.
+*End state* (`ch7-end`): `lanternGot`, `rolloCalm`, `jettyOpen`, item `lantern`, `mq-ch7` done (`ch7`), `mq-ch8` active once Duskwick has shipped.
 
 ---
 <a id="act-II"></a>
@@ -553,7 +554,7 @@ Duskwick first, the three isles in any order, the Tower last. Count: 3 beacons +
 *Trigger:* `jettyOpen` and Duskwick shipped. *Sets:* `thiefSeen`, `ch8`. *Gives:* item `chart` (the Lamplighter's
 Chart), Lamp Log 1 ([lore.md#lamp-logs](./lore.md#lamp-logs)). Place: [atlas-isles.md#duskwick](./atlas-isles.md#duskwick).
 
-Quest `q:ch8` "Duskwick":
+Quest `mq-ch8` "Duskwick", steps `arrive`, `meet`, `door`, `stair`, `report`; done, it sets `ch8` (R1, reconciled S-070):
 
 | Step | Done when | Journal text | Hint nudge | Hint answer |
 |---|---|---|---|---|
@@ -596,7 +597,7 @@ steps: [
   { pose: 'actor:thief', anim: 'startle' },
   { emit: 'actor.path', actor: 'thief', to: 'xyz:+0,+60,+0', dur: 2.5, go: true },   // straight up from the ledge
   { shot: 'look', at: 'actor:thief', dur: 2.5 },
-  { emit: 'sky.streak', from: 'actor:thief', to: 'sky:skyIsle', go: true },
+  { emit: 'sky.streak', from: 'actor:thief', to: 'sky:skyIsle', bright: true, go: true },
   { emit: 'despawn', actor: 'thief' },
   { say: 'card', t: 'cc.scene.thief.1', text: 'A little cloaked light, and then nothing. It went straight up.', wait: 5 },
 ],
@@ -610,7 +611,7 @@ hundred years." / "The Tower can wait; whoever locked it isn't coming out today.
 lights should be enough to wake the old lamp." Flag `ch8`. Compass: "Relight a beacon" (nearest of the three isles on
 the chart). Granny Wick's later lines: [#act-II-reactions](#act-II-reactions).
 
-*End state* (`ch8-end`): `ch8`, `thiefSeen`, items `chart`, `log:1`, `q:ch8` done, three isle quests offered.
+*End state* (`ch8-end`): `ch8`, `thiefSeen`, items `chart`, `log:1`, `mq-ch8` done, three isle quests offered.
 
 <a id="ch9-11"></a>
 ### Chapters 9-11: Pinewhistle, Archwater, Threemills (any order, 4.0 h each)
@@ -1435,7 +1436,8 @@ numbers: `letter:1`, `letter:2`, `letter:3` = phrase number. The letter text is 
 <a id="wenna-lines"></a>
 ## Wenna's pedestal lines (60)
 
-After `wennaAwake`, `[E] Talk · Wenna` at the pedestal (when Pip carries no seed) shows one line in the `wenna` frame.
+After `wennaAwake`, `[E] Talk · the Great Tree` at the pedestal (when Pip carries no seed) shows one line in the `wenna` frame. The prompt keeps that name for the whole game; the
+frame's name plate says "The Great Tree" until I.6's label beat and "Wenna" from then on (R34, reconciled S-070).
 **Pick rule:** the lowest-numbered unseen line of the current stage (then `seen:w<n>`); when the stage's lines are all
 seen, the next one in rotation. Lines of a stage the player has moved past are not shown later (the Lore tab keeps a
 "Wenna said" list of every line heard). The side-story lines w58-w60 outrank the stage once, the first Talk after
@@ -1734,6 +1736,39 @@ radial gradient in the listed colours.
 27. **Act IV attack lock:** Pip's attack input is disabled within 12 m of Mote throughout Act IV (Pip never hits Mote).
 28. **Before the true-ending threshold**, Shellby states the numbers plainly (8 letters, 50 acorns) and the journal
     shows both counts.
+29. **Wenna at the pedestal as built** (2026-12-23, S-065). Her name on the plate is `#8a6230`, the same brown a little darker than `#b8894a`,
+    which reads at only 2.8:1 on `#fff1c9` (the step asks for 4.5:1). The game has no dark theme, so the frame's dark values wait
+    for one. **Turn rule:** when a stage's lines are all heard and `lines[wennaLine % n]` is the line she said last, she says the next
+    one, so no line comes twice running. **Night line:** the night is numbered by the running clock's day (`clock.day`, +1 at 05:00)
+    and not by `floor(playTime / 480)`, which drifts into the night as scenes hold the clock and would wake her twice. The look goes up to
+    her face for a Talk and back to the pedestal after, in both cameras, but only from within 60° of the pedestal's front and for a
+    turn of 60° at most: from beside or behind it the view would swing round to bare bark. With Motion comfort it stays on the pedestal.
+    It takes up to 15° of the player's own turning along and still comes back; past that the look is the player's. `wennaLine` counts the
+    Talks and has no upper end (the step's 0-60 took it for the lines heard). In a scene her music lasts from her first box to the
+    scene's end.
+30. **I.6 as built** (2026-12-23, S-066). It plays at 19:30 when the clock is earlier: at 17:24, when it may first start, the sky is still light and the
+    isles' windows, the lighthouse beam and the streaks could not be seen. The evening has come when it ends, watched or skipped. The streaks fly
+    the short way round the sky, not in a straight line over the Tree, so each leaves its isle in the picture. The view on the isles is narrow (27° wide)
+    and opens on the long turns; with Motion comfort it cuts. The wide shot of Shellby and Wenna stands behind Pip and Shellby, both in the picture under
+    her face. The camera cuts to the root door and back to Pip (behind a blink): the straight way goes through the Tree. While the door stands open the root that
+    reached into its hollow is cut away. In a replay her name plate reads as it first did. Shellby walks home after it. A bloom that itself falls at
+    dusk or at night has that evening to itself; until it is over the step says "Visit the Great Tree tomorrow at dusk." (`qt.mq-act1.dusk.wait`), and
+    its hint is "She's only just bloomed. Let the Tree have tonight to herself, dear." / "Nothing more tonight. Be in Sprout Village tomorrow, when the sky
+    turns orange." Nell's new note has the charter's single quotes inside the line; the shipped `DOOR_LINES` keep their double ones.
+31. **The village on a beat, and what they still point at** (2026-12-23, S-068a). [The Act II reactions](#act-II-reactions) are a villager's top line from the beat on, every Talk, over the
+    everyday lines. Directions that nothing else in the game gives are not lost to it: they come after the beat's line, every Talk, while there is something left to find. These are
+    Shellby's offer of a rematch (until all three are won), Miso's plushies in stock and her thornvine hint (a ring uncut, the Shiny Sword in hand), Digby's four heart chests and his
+    keepsake hint (`POINTS` in `js/content/dialogue/home.js`; a later beat gets them by itself, so a line that must stand alone, as Shellby's on Mote, has to leave them out). With nothing left the beat's line is the whole Talk; greetings, thanks, the lines for a
+    rematch won and Digby's general advice about gem chests and bushes rest. Mayor Ribbit's parade and Clover's shells begin and end with a Talk and their directions are in it: until such
+    an errand is done the beat's line is one box before the errand's own, once. Shellby's untold instalments still come before it.
+32. **The speech on the beach as built** (2026-12-23, S-068b). `ch7-jetty` starts as Pip steps within 8 m of the old posts, at any hour, and is all or nothing like I.6: one the player quits in the
+    middle of starts again. It does not need Ribbit's call; whoever walks straight to the beach meets the speech there. On the Shores `calm` would hardly ever hold (a walk that stopped now and then found a crab within 24 m every other time, and Pip
+    stood there with nothing to tell him why), so the scene has `shoo`: only a critter that is just going for him holds it up, and in the first dark all of them go home. No new one comes up within 34 m of the posts while it waits. Should Pip get
+    to talk to Ribbit there first, he says what he is waiting for (`home.npc.ribbit.jetty.wait`), not his call again. Pip is put behind the ducks (0.9 m east, 8.6 m north of the root) in the dark. Ribbit, Nell and Clover are the villagers themselves, so nobody is there twice; the ducks and
+    Captain Pinch (at half his size, up on the railing: his gallery is narrower than he is, and the step's spot hung in the air beside it) are the scene's. No shot of the scene had him in it, so after "...and the treasury..." the picture cuts to him on his gallery for 1.6 s, and cuts back; the one asleep in his arena, which the same beach overlooks, is
+    out of the picture as long as this one is up. I.6 watched again shows nothing of the jetty nor of her moored boat, which is only just coming home in it. Each duck
+    hops with its quack. Ribbit's call neither begins nor ends his parade; one under way goes on at his next Talk after the speech. New lines, from the step: his call (`home.npc.ribbit.jetty.1`), Nell's two
+    after the jetty and the two notes on her old post.
 33. **The glimpse as built** (2026-12-23, S-090; 29 to 32 are the wenna track's). The ledge's middle is 3.1 m to the side of the trigger and 6 m up, and right over the
     trigger are the walkway to it and the sixth flight (steps/M09-M12.md R40), so a figure standing on the ledge is hidden from the stair, and one that rises plumb goes
     behind the walkway. He hovers beside the ledge instead, leaning over to look down, at the place nearest to it where Pip sees all of him and all of his way up from where he
@@ -1743,4 +1778,16 @@ radial gradient in the listed colours.
     step's `s: 2.5` is `dur: 2.5` here: S-066 made `s` metres a second, and at that he would still be under the Tower's cap. Afterwards the eyes come
     down to the ledge. Enemies more than 8 m below or above Pip keep no scene waiting, or a beetle at the Tower's foot could hold this one back.
     The view key rests while any scene plays: pressed in the look it swung the camera under the ledge, and the setting it stored was not the view the scene gave back.
-    The sky isle is north-east, behind the Tower as seen from the stair: of the streak only the first flash shows there. Whoever joins S-066's painted one looks at it again.
+    The sky isle is north-east, behind the Tower as seen from the stair: of the streak only the first flash shows there. With S-066's painted light in its place (2026-12-24, join of M09 and M11) it is `bright` and leaves 2.6 times its size, since he is close by: about a quarter of a second of it shows before it is behind the Tower. Like every scene that starts where Pip steps it is all or nothing now: cut off, it begins again as he Continues on the stair.
+34. **Banners and the way to a step** (2026-12-24, S-067). A chapter's banner stands three seconds of the game's time and counts as shown when they are over; whatever cuts it short, it comes again. It waits for whatever else is going on, so after I.6 it comes when the
+    root door's scene is over. While a step lies in another realm that Pip can walk to, the objective line and the compass point at the way there (the root door, the stair, the lift): the step only asked for the first of them, and without the others the line went blank
+    in the Nook. `lantern` has no point inside the dungeon: finding it is the step. On the compass its badge has no distance either, for it would be the door's. No banner is tried while a critter near by has noticed Pip.
+35. **Chapter 7 skipped and watched again** (2026-12-24, S-067, after its reviews). A skip leaves a scene's last item-get up until it is read: the Lantern's box is the only one that says which button raises it, and a player who held Use through her first line never saw
+    it. While such a box is up, holding Use does not skip. The Nook's and the Lantern's scenes look out of Pip's eye; watched again from another room they are seen from where he stood (`eye`). The Heartwood's scene does not wait for the Dimlings of r6, which cannot
+    leave their room. Until the keepsakes come home, the plaque of a shelf he has found some for reads the land's name alone, since "0 of 4" would deny what he has found.
+36. **Chapter 7 under the roots as built** (2026-12-24, S-067). All four scenes are all or nothing like I.6, the Lantern's too: its chest counts as open only with the scene's end, so a quit in the middle can neither lose the Lantern nor give it twice.
+    The Lantern's scene does not wait for a calm moment (nothing hurts Pip in a scene, and a chest that opened and gave nothing would be worse). In `ch7-wenna-bottom` Pip is put west of the heartwood, not south of it as the step had it: the knot shows its heart to
+    the door he comes in by (S-060), and from the south he saw its side; behind it stand the lift and the root with the spiral. Wenna's five lines are one box of four pages and one of one, story rule 8's limit. `ch7-keepsakes` plays however he comes home from there, by the lift or on foot, with a view of the shelf from inside the Hollow, because its
+    doorway hides the north wall from where the lift lets him out. A Pip who has found no keepsake yet hears "✿ The Nook has shelves for every keepsake you find" instead of being told that they found a home. The spark and the gold run along two real
+    roots, new in the dressing of r5 and r9 (the bible has the bud on a wall root; S-052's chest stands in the middle of the room, so the root comes down to it). The steps `lantern`, `rollo` and `wenna` move on with any event, not on `ITEM_GET` and `BOSS_DEFEATED`: those come before the flag
+    they wait for is set, and a player may quit between Sir Rollo's word and the end of his scene. Sir Rollo sits only until Pip leaves the dungeon, so his line from `jettyOpen` on could never be heard sitting; he says it, once, as he is first woken after it. The item-get is one page (`item.get.lantern.1`), as the scene has it.

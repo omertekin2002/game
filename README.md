@@ -34,7 +34,7 @@ stay relative. Neither `js/`'s source modules nor `vendor/three/` ship: `bun run
 `tools/sw-template.js`, with the core precache list, one bundle per `assets/realms/<realmId>/` directory and a version
 hashed from their contents), adds the marker that lets `js/pwa.js` register it to `_site/index.html`, and fails if a
 web-manifest icon or a precache entry is missing or root-absolute, a file is in neither core nor exactly one bundle,
-core is over 40.0 MB or a bundle over 2.5 MB. It prints core's size (about 21 MB) and each bundle's. A realm's bundle is
+core is over 40.0 MB or a bundle over 2.5 MB. It prints core's size (about 31 MB) and each bundle's. A realm's bundle is
 cached when the game first sees a portal to it or enters it, not at install. Pull requests run the same build and checks
 without deploying. The repo's Pages source must be set to **GitHub Actions**.
 
@@ -43,7 +43,7 @@ without deploying. The repo's Pages source must be set to **GitHub Actions**.
 The published game is an installable web app: Chrome, Edge and Android offer *Install*, and Safari offers *Add to
 Home Screen*. It opens full screen with the starseed icon (`manifest.webmanifest`; the icons in `assets/ui/app-icon-*.png`
 come from `node tools/make-app-icons.mjs`). After one online visit, the whole game is stored in the browser (about
-21 MB), so it loads without a network, `?seed=` and the other URL flags included. A new deploy reaches players on
+31 MB), so it loads without a network, `?seed=` and the other URL flags included. A new deploy reaches players on
 their next load at the latest. Only files that changed are downloaded again, and the old copy is deleted. Only the
 Pages build has a service worker: `bun run start` and the tests never register one, so local development never serves
 stale files. `?nosw=1` skips the service worker and removes an installed one with its stored files, as an escape hatch
@@ -99,6 +99,16 @@ The compass at the top points at the next guardian (over the bridge first while 
 by the Great Tree while you carry a Starseed), with the distance; that goal, your map marker and the Great Tree stay pinned at its edge while they are behind you. Red
 chevrons at the screen edge warn of an attack winding up off screen. On touch the controls step aside during dialogue,
 menus and cutscenes, and a tap anywhere continues.
+
+## After the bloom
+
+Act One now ends at the bloom, with a question on its last card: far across the water, the lights are going out. At
+dusk the Great Tree wakes. She remembers her name, asks Pip to find out who is putting the lights out, and opens a green
+door in her roots, on the north side. Behind it lies chapter 7, **Under the Roots**: Pip's own room, a stair down into the
+first dungeon with its keys, blocks and shy creatures of the dark, a big chest with the **Glowbud Lantern** in it, and Sir
+Rollo, who has rolled the tunnels flat for forty years because nobody told him to stop. Nell Pelliwick is home from past the
+reef, and Mayor Ribbit has a speech to make about her jetty. An island that has already bloomed goes on from there: come to Sprout
+Village in the evening. Where the *Dandelion* sails is still behind the fog. To be continued ✿
 
 ## Fly with Nori
 
@@ -172,7 +182,7 @@ Open Settings from the pause menu or the title.
 
 - A deterministic 360 m island: Sprout Village with the 19.8 m Great Tree, Whispering Woods (north), Frostcap Peaks
   (east), Sunny Shores (south) and Bloom Meadow (west), each with a landmark you can see over the trees.
-- Six enemy types that always telegraph their attacks, three boss fights, six villagers, a shop, 14 chests (4 heart
+- Seven enemy types that always telegraph their attacks, four boss fights, seven villagers, a dungeon, a shop, 14 chests (4 heart
   containers), a day / night cycle, positional sound, autosave.
 - Two villager errands: once Captain Pinch is beaten, Clover asks Pip to find five rainbow shells on the Sunny Shores, and
   rewards him when he brings them back; after the bloom, Mayor Ribbit's parade has Pip lead him around Sprout Village
@@ -181,7 +191,7 @@ Open Settings from the pause menu or the title.
   guardian Pip has beaten (80 gems each), and every one bought sits on her counter.
 - The Catchers' handover: the first win over each guardian (Grumble Shroom, Captain Pinch, Frostbun) ends with it
   sitting down, dizzy, to say why it kept its Starseed and hand it over (the seed item-get follows). Each stays sitting in
-  its open arena until the bloom, with `Talk` for a word or two; the scene can be skipped by holding Use. At the bloom
+  its open arena until the bloom, with `Talk` for a word or two; the scene can be skipped by holding Use (on a touch screen, a finger anywhere). At the bloom
   the three stand at the plaza edge and watch the Great Tree flower, then nap in their arenas for the rematches.
 - Guardian rematches after the bloom: the three guardians nap in their arenas again. Walking in wakes nobody; aim at one
   and press Use (`Wake`) for a friendly but harder rematch: 1.25× HP, enraged sooner, the same moves. The first win
@@ -225,18 +235,19 @@ bun run test:pwa     # headless Chromium on the Pages build under /game/: instal
 bun run test:opening # headless Chromium, real input only: New Game, Shellby's intro, then look, walk and swing until the first-run coach marks are done; desktop (keyboard + mouse) and a portrait phone (taps, swipe, stick, Swing); checks the portrait objective line keeps "N m" whole; fails on any error
 bun run test:playthrough  # headless Chromium: New Game → three guardians (Clover's shell errand after Captain Pinch) → Starseeds on the pedestal → ending → free roam → Ribbit's lantern parade → Miso's plushies bought through the shop → a guardian rematch (Wake with Use, win) → the four landmark keepsakes (one before the bloom) → Save & Quit, reload and Continue; fails on any error
 bun run test:inpage [suite[:k/n] …]  # headless Chromium: the in-page suites (next section) by name (optional :k/n shard; --list prints the tests instead), or every non-heavy one with no names; one line per test, fails on any failing test or error
-bun run test:chapter <id> | --group <g>  # headless Chromium: a chapter played from its start save (tests/fixtures/chapters/<id>.json), or every chapter of a CI group; ch0 is test:playthrough
+bun run test:chapter <id> | --group <g> [--shard k/n] | --record  # headless Chromium: a chapter played from its start save (tests/fixtures/chapters/<id>.json), or every chapter of a CI group; --record writes the chain of saves anew; ch0 is test:playthrough
 ```
 
 `tests/assets.test.js` audits `assets/manifest.js` in pure JS (no Python/Pillow required): every key's files exist and
 stay within their size limits, atlas JSON cells fit their images, realm tags match the files' folders, and every key has
-a fallback in `js/realms/fallbacks.js`.
+a fallback in `js/realms/fallbacks.js`. `SMOKE_QUERY='noassets=all' bun run test:smoke` is the smoke test with no art.
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
-(`.github/workflows/ci.yml`) runs 26 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
-only): `unit`, three `e2e` jobs (`smoke`, `opening`, `skyride`), `pwa`, `playthrough`, and 20 `inpage` jobs (`core-wp1-wp3`,
+(`.github/workflows/ci.yml`) runs 31 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
+only): `unit`, five `e2e` jobs (`smoke`, `opening`, `skyride`, and `chapters` in two shards), `pwa`, `playthrough`, and 23 `inpage` jobs (`core-wp1-wp3`,
 `wp4-wp7`, `wp8-wp9-act1`, `bosses`, `story-species-journal` plus `journal-layout` again at `390x844` with
-`?noassets=all` and at `667x375`, `realm` in three shards, `tools`, `dungeons` in four, `act-home`, `duskwick` in three, `travel` with `travel-layout` at two sizes, and `collect` at `1920x1080` and at `390x844`); heavy suites stay out of CI. Shards are balanced
+`?noassets=all` and at `667x375`, `realm` in three shards, `tools`, `dungeons` in four, `act-home`, `duskwick` in three, `travel` with `travel-layout` at two sizes, `collect` at `1920x1080` and at `390x844`, and `wenna` in three shards
+with `wenna-layout`, the latter again on the same two phones); heavy suites stay out of CI. Shards are balanced
 by the tests' measured times (`tests/inpage-times.json`; `node tests/inpage-times.mjs <CI log>` rewrites it). Software WebGL's time is
 mostly pixels, so all but `e2e` and the `wp` jobs set `TEST_DPR=0.5`, which draws the 3D canvas (and the map card) at half its resolution.
 The push of a PR's merge commit to `main` runs only `unit`
@@ -244,12 +255,14 @@ The push of a PR's merge commit to `main` runs only `unit`
 
 Chapters (`tests/chapter.mjs`, S-030): each chapter is a spec in `tests/fixtures/chapters/<id>.json` (`id`, `start` (a
 save fixture), `realm`, `spawn`, `steps`, `expect`). The runner loads the start save, Continues, runs the steps (`talk`,
-`use`, `warpTo`, `realm`, `killBoss`, `flag`, `wait`, `scene.skip`, `assert`) through the real frame loop, and compares
+`use`, `warpTo`, `realm`, `killBoss`, `flag`, `wait`, `scene.skip`, `card`, `see`, `assert`) through the real frame loop, and compares
 `expect` with the saved end state; a mismatch prints one line per field. A passing run writes its end save to
-`test-results/chapters/<id>-end.json`; committed as `tests/fixtures/chapters/<id>-end.json`, `bun test`
-(`tests/chapters.test.js`) checks it equals the next chapter's start (`ORDER.json` order) on flags, items, quests, seeds,
-collect and realm. Today only the `sandbox` chapter exists (what it plays, a realm swap and the walk-in portal home, is the `realm` in-page
-suite's too), so CI runs no chapter; `node tests/chapter.mjs sandbox` runs it by hand.
+`test-results/chapters/<id>-end.json` and holds it (all but Pip's place, his look and the clocks) to the committed `tests/fixtures/chapters/<id>-end.json`, which `bun test`
+(`tests/chapters.test.js`) checks against the next chapter's start (`ORDER.json` order) on flags, items, quests, seeds,
+collect and realm. A change that is meant to move them writes the chain anew with `--record`. Today there are the `sandbox` chapter (what it plays, a realm swap and the walk-in portal home, is the `realm` in-page
+suite's too), Act I as `ch1` (New Game and Shellby's intro), `ch2`-`ch4` (a Catcher each, in the order Woods, Frost, Sea), `ch5` (the bloom and its card) and
+`ch6` (I.6 at dusk), `act1-orders` (the other two orders in which each Catcher comes first once), and `ch7`, the whole of chapter 7: its banner, the Nook, the Lantern, Sir Rollo, the Heartwood, the root lift, Nell, Mayor Ribbit's speech and the sea chart. CI's two `chapters` jobs run
+them all (`node tests/chapter.mjs --group act1 --shard 1/2` and `2/2`).
 
 `test:inpage` runs the in-page tests described in the next section, which also run by hand from the browser console.
 
@@ -300,7 +313,12 @@ handover and come back, and he naps: Use wakes him for his rematch.
 on what it returns makes him jump, `G.debug.mote.clear()` takes him away).
 `G.debug.realm('sandbox_cottage')` goes inside the test cottage (a home interior); its door is the house front in
 `G.debug.realm('sandbox', 'cottage')`. `G.debug.flags.set('wennaAwake', true)` shows the root door on the Great
-Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it); `G.debug.realm('nook')` goes straight into Pip's Nook;
+Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it) and wakes her: Talk at the pedestal, Ask the Tree in her
+voice, her hum near by (`G.debug.wenna()` reads the state; `lanternGot` and `ch8` move her lines on). To see her wake (I.6), stand in the village on a bloomed
+save and `G.debug.setTime(17.3)`: the first dusk comes a moment later (`G.debug.scene.skip()` skips it, the Lore tab plays it again). `G.debug.flags.set('nellHome', true)` brings Nell to her door
+(`G.debug.standAt('nell')`; `G.debug.give('lantern')` and `G.debug.quest.set('mq-ch7', 4)` give her something to look at). One step on (`quest.set('mq-ch7', 5)`) Mayor Ribbit
+calls Pip to the beach, and `G.debug.warpTo('jetty')` starts his speech; `G.debug.flags.set('jettyOpen', true)` puts up Nell's Jetty without it (`G.debug.jetty()` reads what is in the picture,
+`G.debug.realm('home', 'jetty_end')` stands at its end, by the mooring post that opens the sea chart); `G.debug.realm('nook')` goes straight into Pip's Nook;
 `G.debug.flags.set('lanternGot', true)` opens the Keepsake Hollow beside it and the lighthouse's door on the Sunny Shores
 (`G.debug.realm('home', 'lighthouse_door')` stands before it, `G.debug.realm('lighthouse')` goes in: up the stair is the bottle
 shelf, filled from `G.game.S.collect.bottle`), and the open stair (or
@@ -325,7 +343,7 @@ await G.debug.test.list()           // suite names, test counts, which are heavy
 ```
 
 `'all'` runs `smoke`, `look`, `feel-basic`, `save-migrate`, `wp1` … `wp9`, `act1`, `story`, `journal`, `realm`, `species`, `bosses`,
-`tools`, `dungeons`, `act-home`, `duskwick`, `travel` and `collect`. Heavy /
+`tools`, `dungeons`, `act-home`, `duskwick`, `travel`, `collect`, `wenna` and `wenna-layout`. Heavy /
 opt-in suites run only by name: `journal-layout`, `travel-layout`, `wp1-heavy`, `wp2-heavy`, `wp3-heavy`, `wp4-matrix`, `wp5-heavy`,
 `wp6-heavy`, `wp7-hitch` (first thing in a fresh page), `wp7-sweep`, `wp8-perf`, `wp9-heavy`, `bosses-perf`, `bosses-heavy` (Sir Rollo's balance: 50 fights by bots); the GPU
 ones are meant for a 1920×1080 window. The tests restore your save and settings when they finish. A few timing checks

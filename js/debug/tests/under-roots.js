@@ -44,6 +44,7 @@
 //   the pit's width   no roll or run with a hop takes him from an island to the west bank; the hop to the island works from both
 import { TILE, MARGIN } from '../../realms/dungeon-compile.js';
 import { store } from '../../core.js';
+import { awake } from './awake.js';
 import { SAVE_KEY } from '../../data.js';
 import { move as TM } from '../../tune.js';
 import { PULSE_GLOW, PULSE_T } from '../../props-interior.js';
@@ -366,7 +367,7 @@ const tests = [
 
   ['Under the Roots, the ways in over the shoulder: at the Nook\'s door, at the dungeon\'s and out by the Great Tree the camera has room behind Pip', async (t) => {
     const { game, D } = t, p = game.player.pos, cam = game.camera.position, rows = [];
-    D.flags.set('wennaAwake', true); D.setView('tp', { instant: true });
+    awake(D); D.setView('tp', { instant: true });
     try {
       for (const [realm, spawn] of [['nook', 'entry'], [ID, 'entry'], ['nook', 'stair'], ['nook', 'lift'], ['home', 'nook_door']]) {
         await D.realm(realm, spawn); let near = 9;
@@ -376,7 +377,7 @@ const tests = [
       }
       // out of the root door the camera stands on the apron, not in the Tree's roots
       t.ok(cam.z < game.world.rootDoor.z - 0.3, 'before the door', [cam.x, cam.z]);
-    } finally { t.note('rows', rows); D.setView('fp', { instant: true }); D.flags.set('wennaAwake', null); }
+    } finally { t.note('rows', rows); D.setView('fp', { instant: true }); awake(D, null); }
   }],
 
   ['Under the Roots, the cellars\' marks as they are drawn: the Wick Wheel turns with its hit, a hatch\'s lid tips up, the map card has a stair at either end of each', async (t) => {
@@ -495,7 +496,7 @@ const tests = [
   ['Under the Roots, the stair: with Wenna awake, down from the Nook and back up by Use; a way out marked `done` finishes the dungeon, unless the swap is refused', async (t) => {
     const { game, D } = t;
     const settle = async () => { for (let i = 0; i < 20000 && (game.realms.busy || game.trans); i++) { if (game.trans && game.trans.phase !== 'hold') t.frames(1); else await t.wait(0); } t.frames(3); };
-    D.flags.set('wennaAwake', true);
+    awake(D);
     try {
       await D.realm('nook', 'stair'); t.frames(3);
       D.look(-Math.PI / 2, -0.4); t.frames(3);
@@ -518,7 +519,7 @@ const tests = [
       await settle();
       const s = game.world.spawns.stair;
       t.ok(game.realms.id === 'nook' && Math.hypot(p.x - s.x, p.z - s.z) < 0.1, 'up beside the well');
-    } finally { D.flags.set('wennaAwake', null); if (game.S.dungeons[ID]) delete game.S.dungeons[ID].done; }
+    } finally { awake(D, null); if (game.S.dungeons[ID]) delete game.S.dungeons[ID].done; }
   }],
 
   ['Under the Roots, rooms 6-9 by real inputs: with the Lantern from the Bud Chamber to the root lift on foot; the lift finishes the dungeon', async (t) => {
@@ -539,7 +540,7 @@ const tests = [
       return D.dungeon.waves().cleared.includes(id);
     };
     const kindle = (id) => { face(t, mod(game).pz.lanterns.find((l) => l.e.id === id).glass, 0); return label(game); };
-    D.give('lantern'); D.flags.set('wennaAwake', true); D.freezeAI(false);
+    D.give('lantern'); awake(D); D.freezeAI(false);
     for (const id of ['r3:g1', 'r2:L1', 'r4:D1']) D.dungeon.open(id);   // (the way he came)
     try {
       D.teleport(...at(W, 22.5, 20), WEST, 0); t.frames(3);
@@ -654,7 +655,7 @@ const tests = [
       // down again: he naps in his hall, his door open for good
       await D.realm(ID); t.frames(5);
       t.ok(S.flags['nap:' + ROLLO] && game.bosses[ROLLO] && game.bosses[ROLLO].state === 'sleep' && door('r8:D1').open && door('r7:B1').open, 'back below: he naps, both doors open');
-    } finally { off(); D.move(0, 0); D.flags.set('wennaAwake', null); if (game.S.dungeons[ID]) delete game.S.dungeons[ID].done; }
+    } finally { off(); D.move(0, 0); awake(D, null); if (game.S.dungeons[ID]) delete game.S.dungeons[ID].done; }
   }],
 
   ['Under the Roots, the dark rooms: at each way in the frame reads with the Lantern down and more with it up, in both cameras; from the pit\'s door a lit lantern stands out from an unlit one', async (t) => {

@@ -6,11 +6,14 @@
   "reasons": 4061364431,
   "thorns": 2375423520,
   "courses": 1947613349,
+  "spots": 1696553428,
   "vistas": 1414196355,
   "hollowDoors": 2024425721,
-  "waystones": 3922686050,
+  "waystones": 1531112191,
   "rootDoor": 634479983,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2352583284,
+  "beacons": 935360522
  },
  "2": {
   "shells": 1835483634,
@@ -19,11 +22,14 @@
   "reasons": 373575689,
   "thorns": 3568249814,
   "courses": 1947613349,
+  "spots": 3544701135,
   "vistas": 3273439690,
   "hollowDoors": 3200047007,
-  "waystones": 265812173,
+  "waystones": 472885206,
   "rootDoor": 84741669,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3993212802,
+  "beacons": 1499074898
  },
  "3": {
   "shells": 903600378,
@@ -32,11 +38,14 @@
   "reasons": 1872343920,
   "thorns": 422148953,
   "courses": 1947613349,
+  "spots": 1894208942,
   "vistas": 1212426943,
   "hollowDoors": 2999039885,
-  "waystones": 3034040667,
+  "waystones": 903736460,
   "rootDoor": 4204836145,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1374124624,
+  "beacons": 2902884048
  },
  "4": {
   "shells": 4114291873,
@@ -45,11 +54,14 @@
   "reasons": 469519367,
   "thorns": 2172781252,
   "courses": 3399115077,
+  "spots": 2902370590,
   "vistas": 1350979504,
   "hollowDoors": 2459112491,
-  "waystones": 568566163,
+  "waystones": 2205178007,
   "rootDoor": 3542186673,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2349381808,
+  "beacons": 1539562793
  },
  "5": {
   "shells": 693031555,
@@ -58,11 +70,14 @@
   "reasons": 3160084748,
   "thorns": 2474271682,
   "courses": 1947613349,
+  "spots": 437851162,
   "vistas": 2540495911,
   "hollowDoors": 2788978169,
-  "waystones": 3393736681,
+  "waystones": 3755374086,
   "rootDoor": 3502251941,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1972650978,
+  "beacons": 2166838337
  },
  "6": {
   "shells": 3745847858,
@@ -71,11 +86,14 @@
   "reasons": 670830662,
   "thorns": 366175724,
   "courses": 1947613349,
+  "spots": 24685476,
   "vistas": 3732826967,
   "hollowDoors": 2528679105,
-  "waystones": 3852131934,
+  "waystones": 1575160218,
   "rootDoor": 2003019027,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1073202358,
+  "beacons": 4278282310
  },
  "7": {
   "shells": 4114166501,
@@ -84,11 +102,14 @@
   "reasons": 4197058064,
   "thorns": 1191213704,
   "courses": 1947613349,
+  "spots": 2763051961,
   "vistas": 180892556,
   "hollowDoors": 1185562949,
-  "waystones": 1931894440,
+  "waystones": 2142689885,
   "rootDoor": 3845490695,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2482908224,
+  "beacons": 2793871873
  },
  "8": {
   "shells": 1457325561,
@@ -97,11 +118,14 @@
   "reasons": 1569148528,
   "thorns": 413663959,
   "courses": 3482079251,
+  "spots": 2335587292,
   "vistas": 99284935,
   "hollowDoors": 2956037749,
-  "waystones": 3520570570,
+  "waystones": 3383593803,
   "rootDoor": 4097725737,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1193367261,
+  "beacons": 4291929689
  },
  "9": {
   "shells": 3798815139,
@@ -110,11 +134,14 @@
   "reasons": 983492989,
   "thorns": 1955239932,
   "courses": 1947613349,
+  "spots": 1492264922,
   "vistas": 3898712449,
   "hollowDoors": 3512646043,
-  "waystones": 2594630192,
+  "waystones": 1686432718,
   "rootDoor": 3582844631,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 860119671,
+  "beacons": 190583690
  },
  "10": {
   "shells": 3942011276,
@@ -123,11 +150,14 @@
   "reasons": 4284578598,
   "thorns": 3826395078,
   "courses": 1947613349,
+  "spots": 3968872955,
   "vistas": 951411188,
   "hollowDoors": 3921588851,
-  "waystones": 1459597656,
+  "waystones": 1088424881,
   "rootDoor": 2581982197,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2690641479,
+  "beacons": 1278202029
  },
  "11": {
   "shells": 3606991384,
@@ -136,11 +166,14 @@
   "reasons": 3125423934,
   "thorns": 3425112386,
   "courses": 1947613349,
+  "spots": 1703539408,
   "vistas": 835979809,
   "hollowDoors": 262356481,
-  "waystones": 1633908868,
+  "waystones": 1275935698,
   "rootDoor": 1373800173,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 123825093,
+  "beacons": 2648975793
  },
  "12": {
   "shells": 3864691614,
@@ -149,11 +182,14 @@
   "reasons": 3491285331,
   "thorns": 1091130025,
   "courses": 1947613349,
+  "spots": 3962102435,
   "vistas": 2220625966,
   "hollowDoors": 1638084965,
-  "waystones": 911741216,
+  "waystones": 1728223303,
   "rootDoor": 1552253595,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 974012851,
+  "beacons": 2667543728
  },
  "13": {
   "shells": 1140733836,
@@ -162,11 +198,14 @@
   "reasons": 2353720012,
   "thorns": 147553401,
   "courses": 1947613349,
+  "spots": 320894788,
   "vistas": 4249664895,
   "hollowDoors": 2317178851,
-  "waystones": 1561245109,
+  "waystones": 190854746,
   "rootDoor": 1100848837,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2358813894,
+  "beacons": 1258202157
  },
  "14": {
   "shells": 2376084986,
@@ -175,11 +214,14 @@
   "reasons": 900686982,
   "thorns": 3663025276,
   "courses": 1947613349,
+  "spots": 3065027143,
   "vistas": 4105563278,
   "hollowDoors": 729065213,
-  "waystones": 1913411129,
+  "waystones": 90277772,
   "rootDoor": 32482103,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 999943804,
+  "beacons": 2273373892
  },
  "15": {
   "shells": 207209815,
@@ -188,11 +230,14 @@
   "reasons": 300431037,
   "thorns": 3635009942,
   "courses": 1947613349,
+  "spots": 961998030,
   "vistas": 3290626087,
   "hollowDoors": 2392227949,
-  "waystones": 933498223,
+  "waystones": 2898006841,
   "rootDoor": 837976521,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 568387541,
+  "beacons": 839931704
  },
  "16": {
   "shells": 2949810315,
@@ -201,11 +246,14 @@
   "reasons": 1318927497,
   "thorns": 3105024649,
   "courses": 1947613349,
+  "spots": 2767729080,
   "vistas": 1756316647,
   "hollowDoors": 3945999449,
-  "waystones": 4271440747,
+  "waystones": 173854592,
   "rootDoor": 4184448925,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3792710913,
+  "beacons": 12564082
  },
  "17": {
   "shells": 463293399,
@@ -214,11 +262,14 @@
   "reasons": 2400472092,
   "thorns": 3951642811,
   "courses": 1947613349,
+  "spots": 889628414,
   "vistas": 3678022732,
   "hollowDoors": 2587617781,
-  "waystones": 550117758,
+  "waystones": 1883142155,
   "rootDoor": 2693055145,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3949719802,
+  "beacons": 1095832453
  },
  "18": {
   "shells": 2538610749,
@@ -227,11 +278,14 @@
   "reasons": 1001083010,
   "thorns": 824757360,
   "courses": 1947613349,
+  "spots": 3331383151,
   "vistas": 4143527732,
   "hollowDoors": 1561745815,
-  "waystones": 2893969097,
+  "waystones": 588463957,
   "rootDoor": 3132886945,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 4123643535,
+  "beacons": 159149179
  },
  "19": {
   "shells": 4249624831,
@@ -240,11 +294,14 @@
   "reasons": 380881615,
   "thorns": 2262589892,
   "courses": 1947613349,
+  "spots": 1512092142,
   "vistas": 2467238955,
   "hollowDoors": 1516342757,
-  "waystones": 3945008834,
+  "waystones": 2469070461,
   "rootDoor": 1728329133,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1678009928,
+  "beacons": 3619598958
  },
  "20": {
   "shells": 2133015124,
@@ -253,11 +310,14 @@
   "reasons": 829256854,
   "thorns": 1078157143,
   "courses": 1947613349,
+  "spots": 2793197364,
   "vistas": 1757736058,
   "hollowDoors": 646402737,
-  "waystones": 4179286253,
+  "waystones": 1982391728,
   "rootDoor": 1822527025,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 601201034,
+  "beacons": 3691280678
  },
  "21": {
   "shells": 3964021411,
@@ -266,11 +326,14 @@
   "reasons": 1963387614,
   "thorns": 1998873670,
   "courses": 1947613349,
+  "spots": 1486298415,
   "vistas": 1140402896,
   "hollowDoors": 2509780909,
-  "waystones": 2794059924,
+  "waystones": 311011370,
   "rootDoor": 3067840097,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2073887829,
+  "beacons": 942937757
  },
  "22": {
   "shells": 324093104,
@@ -279,11 +342,14 @@
   "reasons": 3902037525,
   "thorns": 4093092938,
   "courses": 1947613349,
+  "spots": 3019789759,
   "vistas": 1676834185,
   "hollowDoors": 3406445771,
-  "waystones": 1304165252,
+  "waystones": 1147013688,
   "rootDoor": 2803978853,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3347227118,
+  "beacons": 1051409301
  },
  "23": {
   "shells": 2660183604,
@@ -292,11 +358,14 @@
   "reasons": 1163872530,
   "thorns": 1473870051,
   "courses": 1947613349,
+  "spots": 2323850115,
   "vistas": 1932704014,
   "hollowDoors": 1008465567,
-  "waystones": 400870907,
+  "waystones": 152023874,
   "rootDoor": 4236705825,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 652490595,
+  "beacons": 2274410038
  },
  "24": {
   "shells": 2993147681,
@@ -305,11 +374,14 @@
   "reasons": 805492295,
   "thorns": 1615372335,
   "courses": 2876175115,
+  "spots": 1820375340,
   "vistas": 3274917191,
   "hollowDoors": 1322506123,
-  "waystones": 2362425791,
+  "waystones": 205527044,
   "rootDoor": 3947018705,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1616206102,
+  "beacons": 3035997317
  },
  "25": {
   "shells": 2310028900,
@@ -318,11 +390,14 @@
   "reasons": 806990299,
   "thorns": 1411248661,
   "courses": 1947613349,
+  "spots": 896513430,
   "vistas": 2881027825,
   "hollowDoors": 682602693,
-  "waystones": 3844534532,
+  "waystones": 837364548,
   "rootDoor": 2136613137,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1260423611,
+  "beacons": 1370052186
  },
  "26": {
   "shells": 3622213301,
@@ -331,11 +406,14 @@
   "reasons": 759758410,
   "thorns": 667497488,
   "courses": 1947613349,
+  "spots": 596112458,
   "vistas": 744865321,
   "hollowDoors": 2386233365,
-  "waystones": 2147271119,
+  "waystones": 2229905954,
   "rootDoor": 2136613137,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2837396875,
+  "beacons": 2557400089
  },
  "27": {
   "shells": 769686738,
@@ -344,11 +422,14 @@
   "reasons": 3521777659,
   "thorns": 550836926,
   "courses": 1947613349,
+  "spots": 4129386635,
   "vistas": 658735991,
   "hollowDoors": 2011918271,
-  "waystones": 2915335455,
+  "waystones": 194916321,
   "rootDoor": 231456405,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2549585076,
+  "beacons": 3954660803
  },
  "28": {
   "shells": 3220626890,
@@ -357,11 +438,14 @@
   "reasons": 521458610,
   "thorns": 3215228255,
   "courses": 1947613349,
+  "spots": 4222167503,
   "vistas": 1105177898,
   "hollowDoors": 507913883,
-  "waystones": 3358233248,
+  "waystones": 3928216721,
   "rootDoor": 4279656369,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2458997561,
+  "beacons": 2156579208
  },
  "29": {
   "shells": 4253090820,
@@ -370,11 +454,14 @@
   "reasons": 4021391467,
   "thorns": 3120040789,
   "courses": 1947613349,
+  "spots": 3653371055,
   "vistas": 2229742765,
   "hollowDoors": 528421449,
-  "waystones": 2718316098,
+  "waystones": 3876075503,
   "rootDoor": 2127516673,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 4276735503,
+  "beacons": 2239413467
  },
  "30": {
   "shells": 4150559993,
@@ -383,11 +470,14 @@
   "reasons": 526111423,
   "thorns": 1538479874,
   "courses": 1947613349,
+  "spots": 2593888423,
   "vistas": 244264660,
   "hollowDoors": 3430746085,
-  "waystones": 3900234092,
+  "waystones": 1857112701,
   "rootDoor": 1025772041,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1780310500,
+  "beacons": 603647483
  },
  "31": {
   "shells": 2207446022,
@@ -396,11 +486,14 @@
   "reasons": 911149766,
   "thorns": 3755205796,
   "courses": 1947613349,
+  "spots": 4123052112,
   "vistas": 3033370265,
   "hollowDoors": 1329546893,
-  "waystones": 140786497,
+  "waystones": 2201352799,
   "rootDoor": 2204205167,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 4201300028,
+  "beacons": 1541635103
  },
  "32": {
   "shells": 3419652107,
@@ -409,11 +502,14 @@
   "reasons": 743866636,
   "thorns": 3401795606,
   "courses": 1947613349,
+  "spots": 2505056237,
   "vistas": 4109279093,
   "hollowDoors": 4277755373,
-  "waystones": 2311748397,
+  "waystones": 3679820450,
   "rootDoor": 2774292465,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1659002865,
+  "beacons": 2531255933
  },
  "33": {
   "shells": 3011388740,
@@ -422,11 +518,14 @@
   "reasons": 3580906594,
   "thorns": 3589643814,
   "courses": 1947613349,
+  "spots": 3740883505,
   "vistas": 1202519614,
   "hollowDoors": 3996501187,
-  "waystones": 2170963000,
+  "waystones": 2074064239,
   "rootDoor": 388130613,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3639710337,
+  "beacons": 2633464549
  },
  "34": {
   "shells": 1029119088,
@@ -435,11 +534,14 @@
   "reasons": 3363036064,
   "thorns": 1608362223,
   "courses": 1947613349,
+  "spots": 3744409026,
   "vistas": 2954178212,
   "hollowDoors": 562406093,
-  "waystones": 1668463430,
+  "waystones": 1542596262,
   "rootDoor": 2370094521,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1410547195,
+  "beacons": 2707069638
  },
  "35": {
   "shells": 728519865,
@@ -448,11 +550,14 @@
   "reasons": 2913222024,
   "thorns": 2223882270,
   "courses": 1947613349,
+  "spots": 3261831005,
   "vistas": 2508756178,
   "hollowDoors": 2073467511,
-  "waystones": 378284781,
+  "waystones": 3843969285,
   "rootDoor": 2581982197,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3973629215,
+  "beacons": 2042094212
  },
  "36": {
   "shells": 3396245118,
@@ -461,11 +566,14 @@
   "reasons": 2306054404,
   "thorns": 1362069866,
   "courses": 1947613349,
+  "spots": 2284304731,
   "vistas": 2406388194,
   "hollowDoors": 1200099853,
-  "waystones": 1645355902,
+  "waystones": 1652298069,
   "rootDoor": 1063274629,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3519494246,
+  "beacons": 81628139
  },
  "37": {
   "shells": 282869183,
@@ -474,11 +582,14 @@
   "reasons": 144189756,
   "thorns": 2834565573,
   "courses": 1947613349,
+  "spots": 2554191734,
   "vistas": 469665828,
   "hollowDoors": 1218608973,
-  "waystones": 643660304,
+  "waystones": 1348560802,
   "rootDoor": 1348376885,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1840750542,
+  "beacons": 3232484377
  },
  "38": {
   "shells": 2287491303,
@@ -487,11 +598,14 @@
   "reasons": 51848375,
   "thorns": 3519045979,
   "courses": 1947613349,
+  "spots": 615806551,
   "vistas": 744445407,
   "hollowDoors": 3688597789,
-  "waystones": 2958106340,
+  "waystones": 73498171,
   "rootDoor": 1063274629,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3231580010,
+  "beacons": 3480276183
  },
  "39": {
   "shells": 122767242,
@@ -500,11 +614,14 @@
   "reasons": 4062945871,
   "thorns": 2740004149,
   "courses": 1947613349,
+  "spots": 4258801074,
   "vistas": 3799020217,
   "hollowDoors": 4081565009,
-  "waystones": 3655540495,
+  "waystones": 499443621,
   "rootDoor": 64925517,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2204138929,
+  "beacons": 988106707
  },
  "40": {
   "shells": 2814010752,
@@ -513,11 +630,14 @@
   "reasons": 373359276,
   "thorns": 3602714667,
   "courses": 1947613349,
+  "spots": 1150711538,
   "vistas": 3151991876,
   "hollowDoors": 1371584881,
-  "waystones": 1133512820,
+  "waystones": 1700387612,
   "rootDoor": 3304256121,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3778997502,
+  "beacons": 1195247554
  },
  "41": {
   "shells": 4060592687,
@@ -526,11 +646,14 @@
   "reasons": 119406190,
   "thorns": 2787552380,
   "courses": 1947613349,
+  "spots": 1646750848,
   "vistas": 1552933086,
   "hollowDoors": 2489570929,
-  "waystones": 2158231188,
+  "waystones": 85660207,
   "rootDoor": 4105397295,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3958327055,
+  "beacons": 354035490
  },
  "42": {
   "shells": 2307699173,
@@ -539,11 +662,14 @@
   "reasons": 2873854817,
   "thorns": 3059402068,
   "courses": 1947613349,
+  "spots": 539399812,
   "vistas": 1061917083,
   "hollowDoors": 161373011,
-  "waystones": 4137230199,
+  "waystones": 3090794641,
   "rootDoor": 750603171,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3534697991,
+  "beacons": 225789947
  },
  "43": {
   "shells": 59685748,
@@ -552,11 +678,14 @@
   "reasons": 2143179933,
   "thorns": 3007804387,
   "courses": 1947613349,
+  "spots": 3204084343,
   "vistas": 3081421016,
   "hollowDoors": 3996804515,
-  "waystones": 118256438,
+  "waystones": 489803544,
   "rootDoor": 1937101389,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3313736364,
+  "beacons": 1191732563
  },
  "44": {
   "shells": 2918998239,
@@ -565,11 +694,14 @@
   "reasons": 1201460781,
   "thorns": 697098037,
   "courses": 1947613349,
+  "spots": 2277313545,
   "vistas": 4138102765,
   "hollowDoors": 2792478721,
-  "waystones": 1294051939,
+  "waystones": 1028612284,
   "rootDoor": 2025658785,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2973914897,
+  "beacons": 1444148143
  },
  "45": {
   "shells": 2617481298,
@@ -578,11 +710,14 @@
   "reasons": 2933624430,
   "thorns": 3224119804,
   "courses": 1947613349,
+  "spots": 869615019,
   "vistas": 1696609139,
   "hollowDoors": 2577324327,
-  "waystones": 3981576920,
+  "waystones": 1016657032,
   "rootDoor": 2344096991,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 836834551,
+  "beacons": 278352684
  },
  "46": {
   "shells": 3308341597,
@@ -591,11 +726,14 @@
   "reasons": 2159379117,
   "thorns": 4137768571,
   "courses": 1947613349,
+  "spots": 942715487,
   "vistas": 58634662,
   "hollowDoors": 2043281443,
-  "waystones": 3488278421,
+  "waystones": 1632059162,
   "rootDoor": 1829322323,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 4007075858,
+  "beacons": 1867673429
  },
  "47": {
   "shells": 1047501019,
@@ -604,11 +742,14 @@
   "reasons": 410226459,
   "thorns": 869812326,
   "courses": 1947613349,
+  "spots": 1185672571,
   "vistas": 353174428,
   "hollowDoors": 291142895,
-  "waystones": 2459018582,
+  "waystones": 3278761908,
   "rootDoor": 2972713057,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3894684515,
+  "beacons": 2331895928
  },
  "48": {
   "shells": 2703375952,
@@ -617,11 +758,14 @@
   "reasons": 277736517,
   "thorns": 2690525083,
   "courses": 1947613349,
+  "spots": 3655851715,
   "vistas": 3588163107,
   "hollowDoors": 97914413,
-  "waystones": 144642482,
+  "waystones": 1787025633,
   "rootDoor": 2254011085,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 4097718712,
+  "beacons": 805525214
  },
  "49": {
   "shells": 3090236307,
@@ -630,11 +774,14 @@
   "reasons": 3708265099,
   "thorns": 3033110202,
   "courses": 1947613349,
+  "spots": 880503336,
   "vistas": 1994281934,
   "hollowDoors": 2397605121,
-  "waystones": 4063410078,
+  "waystones": 839714908,
   "rootDoor": 1543266253,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1195616986,
+  "beacons": 3533385158
  },
  "50": {
   "shells": 1309443123,
@@ -643,11 +790,14 @@
   "reasons": 4218895523,
   "thorns": 2718603658,
   "courses": 1947613349,
+  "spots": 724314943,
   "vistas": 2722908539,
   "hollowDoors": 2480256097,
-  "waystones": 352816163,
+  "waystones": 767448003,
   "rootDoor": 1672975133,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2371562272,
+  "beacons": 126213074
  },
  "51": {
   "shells": 849122380,
@@ -656,11 +806,14 @@
   "reasons": 3471866419,
   "thorns": 1295079154,
   "courses": 1947613349,
+  "spots": 3698381827,
   "vistas": 325838380,
   "hollowDoors": 2144554147,
-  "waystones": 3835356463,
+  "waystones": 2016166523,
   "rootDoor": 1348376885,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2630255469,
+  "beacons": 3442389958
  },
  "52": {
   "shells": 1560966518,
@@ -669,11 +822,14 @@
   "reasons": 930674538,
   "thorns": 557484224,
   "courses": 1947613349,
+  "spots": 2446044080,
   "vistas": 3510211813,
   "hollowDoors": 4042536265,
-  "waystones": 274254514,
+  "waystones": 2575576441,
   "rootDoor": 3582440801,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1492500903,
+  "beacons": 554780163
  },
  "53": {
   "shells": 1328932169,
@@ -682,11 +838,14 @@
   "reasons": 3458186295,
   "thorns": 1651329026,
   "courses": 1947613349,
+  "spots": 3514434717,
   "vistas": 1708661848,
   "hollowDoors": 3382976805,
-  "waystones": 880215084,
+  "waystones": 1463745262,
   "rootDoor": 2110102331,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1341187924,
+  "beacons": 1751394807
  },
  "54": {
   "shells": 1257979135,
@@ -695,11 +854,14 @@
   "reasons": 2409784531,
   "thorns": 312621132,
   "courses": 1947613349,
+  "spots": 3244145936,
   "vistas": 3302186449,
   "hollowDoors": 3173567929,
-  "waystones": 86749574,
+  "waystones": 1415048986,
   "rootDoor": 2929255569,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2968684041,
+  "beacons": 1629136930
  },
  "55": {
   "shells": 1589650262,
@@ -708,11 +870,14 @@
   "reasons": 2788384184,
   "thorns": 1229701833,
   "courses": 1947613349,
+  "spots": 2866716667,
   "vistas": 451752164,
   "hollowDoors": 1251167401,
-  "waystones": 2318263414,
+  "waystones": 3608330647,
   "rootDoor": 2008672321,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 24639738,
+  "beacons": 2850127877
  },
  "56": {
   "shells": 237663756,
@@ -721,11 +886,14 @@
   "reasons": 1075364805,
   "thorns": 1595988994,
   "courses": 1947613349,
+  "spots": 2782448550,
   "vistas": 941682820,
   "hollowDoors": 2731618687,
-  "waystones": 1888065434,
+  "waystones": 1473954392,
   "rootDoor": 2953230217,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2532073512,
+  "beacons": 2228881165
  },
  "57": {
   "shells": 3651068405,
@@ -734,11 +902,14 @@
   "reasons": 1938660913,
   "thorns": 2271151707,
   "courses": 1947613349,
+  "spots": 1379860189,
   "vistas": 1863692940,
   "hollowDoors": 2372948411,
-  "waystones": 2421751444,
+  "waystones": 1057796163,
   "rootDoor": 1201596625,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 657103311,
+  "beacons": 905317542
  },
  "58": {
   "shells": 4065851628,
@@ -747,11 +918,14 @@
   "reasons": 343541554,
   "thorns": 2465230723,
   "courses": 1947613349,
+  "spots": 1476557798,
   "vistas": 198666733,
   "hollowDoors": 3317071549,
-  "waystones": 1805407480,
+  "waystones": 4113731645,
   "rootDoor": 2524069429,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2830969165,
+  "beacons": 165090528
  },
  "59": {
   "shells": 3984615326,
@@ -760,11 +934,14 @@
   "reasons": 1427662965,
   "thorns": 624526325,
   "courses": 1947613349,
+  "spots": 276917442,
   "vistas": 2536424699,
   "hollowDoors": 2048947121,
-  "waystones": 3937287922,
+  "waystones": 4097392751,
   "rootDoor": 2545657073,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1536240172,
+  "beacons": 1403643655
  },
  "60": {
   "shells": 1291062676,
@@ -773,11 +950,14 @@
   "reasons": 1080594982,
   "thorns": 267520683,
   "courses": 1947613349,
+  "spots": 506826945,
   "vistas": 2433184780,
   "hollowDoors": 1958836645,
-  "waystones": 1395693931,
+  "waystones": 3777562916,
   "rootDoor": 1791835729,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1869683739,
+  "beacons": 3232203098
  },
  "61": {
   "shells": 41069847,
@@ -786,11 +966,14 @@
   "reasons": 3530290300,
   "thorns": 2723455415,
   "courses": 1947613349,
+  "spots": 1701471476,
   "vistas": 4286973607,
   "hollowDoors": 3961442063,
-  "waystones": 1330422822,
+  "waystones": 1322744240,
   "rootDoor": 3388361793,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2117132184,
+  "beacons": 2362397286
  },
  "62": {
   "shells": 614728789,
@@ -799,11 +982,14 @@
   "reasons": 3219766907,
   "thorns": 2311658283,
   "courses": 1947613349,
+  "spots": 2084229884,
   "vistas": 318867340,
   "hollowDoors": 2600288915,
-  "waystones": 3891770971,
+  "waystones": 2128056939,
   "rootDoor": 3096344463,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2331467187,
+  "beacons": 1426244432
  },
  "63": {
   "shells": 3290753333,
@@ -812,11 +998,14 @@
   "reasons": 2330711389,
   "thorns": 3394023144,
   "courses": 1947613349,
+  "spots": 4149109314,
   "vistas": 3300419707,
   "hollowDoors": 3511557569,
-  "waystones": 4034303117,
+  "waystones": 2233968228,
   "rootDoor": 3640679463,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3127870406,
+  "beacons": 817901802
  },
  "64": {
   "shells": 1919392302,
@@ -825,11 +1014,14 @@
   "reasons": 2256999554,
   "thorns": 3721731870,
   "courses": 1947613349,
+  "spots": 2620908568,
   "vistas": 1591536732,
   "hollowDoors": 755281941,
-  "waystones": 2913139447,
+  "waystones": 1047593502,
   "rootDoor": 3624352779,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2670667527,
+  "beacons": 1467337270
  },
  "65": {
   "shells": 4067312351,
@@ -838,11 +1030,14 @@
   "reasons": 2012073185,
   "thorns": 72114896,
   "courses": 1947613349,
+  "spots": 1143875241,
   "vistas": 3769165399,
   "hollowDoors": 2521113731,
-  "waystones": 962796696,
+  "waystones": 1826301254,
   "rootDoor": 3804895409,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1337055386,
+  "beacons": 2384881198
  },
  "66": {
   "shells": 818786391,
@@ -851,11 +1046,14 @@
   "reasons": 2107179246,
   "thorns": 1917281280,
   "courses": 1947613349,
+  "spots": 3199555656,
   "vistas": 3447750310,
   "hollowDoors": 1510566801,
-  "waystones": 4177844354,
+  "waystones": 2013212479,
   "rootDoor": 936868193,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 318763111,
+  "beacons": 1509727034
  },
  "67": {
   "shells": 1836155528,
@@ -864,11 +1062,14 @@
   "reasons": 1053256213,
   "thorns": 2964497632,
   "courses": 1947613349,
+  "spots": 3504671791,
   "vistas": 3346354127,
   "hollowDoors": 2787586315,
-  "waystones": 4143575160,
+  "waystones": 2248247229,
   "rootDoor": 1100848837,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2461924364,
+  "beacons": 2598287413
  },
  "68": {
   "shells": 3155890063,
@@ -877,11 +1078,14 @@
   "reasons": 3973775674,
   "thorns": 878749612,
   "courses": 1947613349,
+  "spots": 3569971627,
   "vistas": 749419662,
   "hollowDoors": 1648092473,
-  "waystones": 4218728798,
+  "waystones": 3424550032,
   "rootDoor": 1012393841,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 907413049,
+  "beacons": 471340119
  },
  "69": {
   "shells": 57736459,
@@ -890,11 +1094,14 @@
   "reasons": 1432509913,
   "thorns": 693941708,
   "courses": 1947613349,
+  "spots": 1538396179,
   "vistas": 3336359580,
   "hollowDoors": 3028823269,
-  "waystones": 4032637107,
+  "waystones": 664526927,
   "rootDoor": 452906257,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 278292569,
+  "beacons": 1405536558
  },
  "70": {
   "shells": 4121082353,
@@ -903,11 +1110,14 @@
   "reasons": 4107116367,
   "thorns": 1843522135,
   "courses": 1947613349,
+  "spots": 932692012,
   "vistas": 3768715504,
   "hollowDoors": 1583753757,
-  "waystones": 599010442,
+  "waystones": 1872395081,
   "rootDoor": 369191909,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3008989543,
+  "beacons": 1228709813
  },
  "71": {
   "shells": 3909248179,
@@ -916,11 +1126,14 @@
   "reasons": 2741783457,
   "thorns": 3203492289,
   "courses": 1947613349,
+  "spots": 848741034,
   "vistas": 315065765,
   "hollowDoors": 4251632373,
-  "waystones": 2973886629,
+  "waystones": 806130869,
   "rootDoor": 421230413,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3146966433,
+  "beacons": 2437671057
  },
  "72": {
   "shells": 185750734,
@@ -929,11 +1142,14 @@
   "reasons": 374891788,
   "thorns": 328491618,
   "courses": 1947613349,
+  "spots": 2520958974,
   "vistas": 4227747535,
   "hollowDoors": 4081585867,
-  "waystones": 3723429499,
+  "waystones": 153067283,
   "rootDoor": 2773538461,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 384472022,
+  "beacons": 620724031
  },
  "73": {
   "shells": 939363876,
@@ -942,11 +1158,14 @@
   "reasons": 2262236096,
   "thorns": 87432365,
   "courses": 1947613349,
+  "spots": 538346736,
   "vistas": 1797261249,
   "hollowDoors": 107894879,
-  "waystones": 1076073982,
+  "waystones": 1987182088,
   "rootDoor": 791437813,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1971548838,
+  "beacons": 1288513765
  },
  "74": {
   "shells": 3467693882,
@@ -955,11 +1174,14 @@
   "reasons": 3454624410,
   "thorns": 1652506955,
   "courses": 1947613349,
+  "spots": 1244865304,
   "vistas": 3989284135,
   "hollowDoors": 2993515109,
-  "waystones": 1815072655,
+  "waystones": 921609038,
   "rootDoor": 2057666785,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 4098574989,
+  "beacons": 2276969465
  },
  "75": {
   "shells": 2086966829,
@@ -968,11 +1190,14 @@
   "reasons": 3321369464,
   "thorns": 2547822154,
   "courses": 1947613349,
+  "spots": 788770207,
   "vistas": 1845917055,
   "hollowDoors": 2269999683,
-  "waystones": 558942316,
+  "waystones": 767785226,
   "rootDoor": 2194142993,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1802210173,
+  "beacons": 3587692612
  },
  "76": {
   "shells": 136035886,
@@ -981,11 +1206,14 @@
   "reasons": 1366392935,
   "thorns": 2113891443,
   "courses": 1947613349,
+  "spots": 2488907477,
   "vistas": 2993964240,
   "hollowDoors": 1169477567,
-  "waystones": 1955924247,
+  "waystones": 1801713469,
   "rootDoor": 423142693,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1117446904,
+  "beacons": 2371739240
  },
  "77": {
   "shells": 2293577140,
@@ -994,11 +1222,14 @@
   "reasons": 3443288873,
   "thorns": 213615080,
   "courses": 1947613349,
+  "spots": 2241085457,
   "vistas": 1903365892,
   "hollowDoors": 1718668101,
-  "waystones": 2187966332,
+  "waystones": 3763381967,
   "rootDoor": 2676097711,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2315093657,
+  "beacons": 1548580636
  },
  "78": {
   "shells": 1191928714,
@@ -1007,11 +1238,14 @@
   "reasons": 3588769531,
   "thorns": 1064246156,
   "courses": 1947613349,
+  "spots": 2786256849,
   "vistas": 1990842506,
   "hollowDoors": 1788282545,
-  "waystones": 3139555648,
+  "waystones": 3235369570,
   "rootDoor": 1880935929,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2690017774,
+  "beacons": 2155641437
  },
  "79": {
   "shells": 1809009788,
@@ -1020,11 +1254,14 @@
   "reasons": 3133309636,
   "thorns": 1876725177,
   "courses": 1947613349,
+  "spots": 2340495874,
   "vistas": 3254800760,
   "hollowDoors": 1000535345,
-  "waystones": 2403280461,
+  "waystones": 2520905043,
   "rootDoor": 3023002891,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 621923087,
+  "beacons": 4108970132
  },
  "80": {
   "shells": 2000454032,
@@ -1033,11 +1270,14 @@
   "reasons": 3614924190,
   "thorns": 1890146736,
   "courses": 1947613349,
+  "spots": 38230832,
   "vistas": 1100812395,
   "hollowDoors": 2327664445,
-  "waystones": 4113183546,
+  "waystones": 2982683318,
   "rootDoor": 2225519341,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3441730464,
+  "beacons": 2476590528
  },
  "81": {
   "shells": 3155818018,
@@ -1046,11 +1286,14 @@
   "reasons": 690311361,
   "thorns": 113673719,
   "courses": 1947613349,
+  "spots": 2791181693,
   "vistas": 712231476,
   "hollowDoors": 2654395983,
-  "waystones": 2080672941,
+  "waystones": 3360658525,
   "rootDoor": 2080516979,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2384376017,
+  "beacons": 3396646929
  },
  "82": {
   "shells": 1204484817,
@@ -1059,11 +1302,14 @@
   "reasons": 2202526108,
   "thorns": 1540494678,
   "courses": 1947613349,
+  "spots": 3517586297,
   "vistas": 2003990710,
   "hollowDoors": 1207471381,
-  "waystones": 3359360170,
+  "waystones": 3381970258,
   "rootDoor": 3592200465,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2458249865,
+  "beacons": 1133327070
  },
  "83": {
   "shells": 623557011,
@@ -1072,11 +1318,14 @@
   "reasons": 2058632738,
   "thorns": 3753375771,
   "courses": 312725714,
+  "spots": 544738939,
   "vistas": 3683340830,
   "hollowDoors": 1039967929,
-  "waystones": 2018399243,
+  "waystones": 3127154698,
   "rootDoor": 4041630983,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2555958605,
+  "beacons": 3599899819
  },
  "84": {
   "shells": 1827010965,
@@ -1085,11 +1334,14 @@
   "reasons": 326641061,
   "thorns": 1584959166,
   "courses": 1947613349,
+  "spots": 4034575971,
   "vistas": 1481897239,
   "hollowDoors": 3414979521,
-  "waystones": 1733264753,
+  "waystones": 7560153,
   "rootDoor": 679100937,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2424288064,
+  "beacons": 2219290130
  },
  "85": {
   "shells": 2670530543,
@@ -1098,11 +1350,14 @@
   "reasons": 99714894,
   "thorns": 2124706208,
   "courses": 1947613349,
+  "spots": 1522385964,
   "vistas": 2923287009,
   "hollowDoors": 2720319753,
-  "waystones": 1493907633,
+  "waystones": 807042672,
   "rootDoor": 275569793,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 836948461,
+  "beacons": 2754730369
  },
  "86": {
   "shells": 2537282463,
@@ -1111,11 +1366,14 @@
   "reasons": 1629118779,
   "thorns": 817393608,
   "courses": 1947613349,
+  "spots": 406628544,
   "vistas": 3888002786,
   "hollowDoors": 4098143893,
-  "waystones": 2839775364,
+  "waystones": 4177479349,
   "rootDoor": 2581982197,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1644086564,
+  "beacons": 885618624
  },
  "87": {
   "shells": 4206454065,
@@ -1124,11 +1382,14 @@
   "reasons": 3745651474,
   "thorns": 1740112918,
   "courses": 1947613349,
+  "spots": 2724287266,
   "vistas": 1838453226,
   "hollowDoors": 129949385,
-  "waystones": 1526993045,
+  "waystones": 1466087267,
   "rootDoor": 2870295387,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3896867032,
+  "beacons": 4192608403
  },
  "88": {
   "shells": 4189323286,
@@ -1137,11 +1398,14 @@
   "reasons": 379340120,
   "thorns": 2602980676,
   "courses": 1947613349,
+  "spots": 985182761,
   "vistas": 3650368735,
   "hollowDoors": 226223741,
-  "waystones": 1719777651,
+  "waystones": 2792768711,
   "rootDoor": 3265707057,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2650706987,
+  "beacons": 1058353562
  },
  "89": {
   "shells": 1363642522,
@@ -1150,11 +1414,14 @@
   "reasons": 62552186,
   "thorns": 3743046235,
   "courses": 1947613349,
+  "spots": 503258236,
   "vistas": 2831687971,
   "hollowDoors": 1130234607,
-  "waystones": 642902845,
+  "waystones": 1608657275,
   "rootDoor": 596551551,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2004716548,
+  "beacons": 812586470
  },
  "90": {
   "shells": 1977676160,
@@ -1163,11 +1430,14 @@
   "reasons": 3604880537,
   "thorns": 4009556146,
   "courses": 1947613349,
+  "spots": 2388016621,
   "vistas": 2956361104,
   "hollowDoors": 176476801,
-  "waystones": 1273047185,
+  "waystones": 3650621344,
   "rootDoor": 2295839961,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 385149387,
+  "beacons": 2840443528
  },
  "91": {
   "shells": 2729554264,
@@ -1176,11 +1446,14 @@
   "reasons": 2378236172,
   "thorns": 1357479831,
   "courses": 517585422,
+  "spots": 854524462,
   "vistas": 3938969000,
   "hollowDoors": 262968101,
-  "waystones": 2218142733,
+  "waystones": 2414238612,
   "rootDoor": 3624352779,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2015147651,
+  "beacons": 1578886579
  },
  "92": {
   "shells": 1677544306,
@@ -1189,11 +1462,14 @@
   "reasons": 359953544,
   "thorns": 3805567767,
   "courses": 1947613349,
+  "spots": 2869592680,
   "vistas": 58667391,
   "hollowDoors": 1748965989,
-  "waystones": 771539266,
+  "waystones": 3076439435,
   "rootDoor": 2145566709,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1743798608,
+  "beacons": 1474693070
  },
  "93": {
   "shells": 1399729040,
@@ -1202,11 +1478,14 @@
   "reasons": 3262521849,
   "thorns": 744579514,
   "courses": 1947613349,
+  "spots": 1467809572,
   "vistas": 287758417,
   "hollowDoors": 314512883,
-  "waystones": 3605595721,
+  "waystones": 2064529895,
   "rootDoor": 909508233,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1049732166,
+  "beacons": 2061078884
  },
  "94": {
   "shells": 1387603235,
@@ -1215,11 +1494,14 @@
   "reasons": 3843112092,
   "thorns": 1431347052,
   "courses": 1947613349,
+  "spots": 1030793941,
   "vistas": 199705003,
   "hollowDoors": 4162296571,
-  "waystones": 1484595763,
+  "waystones": 2621020959,
   "rootDoor": 2513148127,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 699988175,
+  "beacons": 2049975875
  },
  "95": {
   "shells": 2768941477,
@@ -1228,11 +1510,14 @@
   "reasons": 3443738003,
   "thorns": 2566320867,
   "courses": 1947613349,
+  "spots": 539380589,
   "vistas": 2588933738,
   "hollowDoors": 3572687625,
-  "waystones": 2472234900,
+  "waystones": 3478322122,
   "rootDoor": 3793984793,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2458246939,
+  "beacons": 1355596624
  },
  "96": {
   "shells": 381962813,
@@ -1241,11 +1526,14 @@
   "reasons": 2945599843,
   "thorns": 1292149289,
   "courses": 1947613349,
+  "spots": 3239160327,
   "vistas": 3053948325,
   "hollowDoors": 441409321,
-  "waystones": 62541304,
+  "waystones": 2733905895,
   "rootDoor": 457056933,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1763863222,
+  "beacons": 2099545301
  },
  "97": {
   "shells": 2664006188,
@@ -1254,11 +1542,14 @@
   "reasons": 2186188115,
   "thorns": 2917668753,
   "courses": 1947613349,
+  "spots": 4263921601,
   "vistas": 1958128899,
   "hollowDoors": 454967805,
-  "waystones": 2156091168,
+  "waystones": 1669976256,
   "rootDoor": 2333687081,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2495607260,
+  "beacons": 2502026088
  },
  "98": {
   "shells": 1668262775,
@@ -1267,11 +1558,14 @@
   "reasons": 1494880306,
   "thorns": 3943987488,
   "courses": 1947613349,
+  "spots": 1136609815,
   "vistas": 2802822240,
   "hollowDoors": 3268044387,
-  "waystones": 2351444812,
+  "waystones": 3841485532,
   "rootDoor": 1100548831,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 4464367,
+  "beacons": 756952931
  },
  "99": {
   "shells": 3798731330,
@@ -1280,11 +1574,14 @@
   "reasons": 2023177147,
   "thorns": 3190339906,
   "courses": 1947613349,
+  "spots": 1117996425,
   "vistas": 315814118,
   "hollowDoors": 1029188811,
-  "waystones": 1712317787,
+  "waystones": 408155598,
   "rootDoor": 3552844533,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 4085582073,
+  "beacons": 4213888672
  },
  "100": {
   "shells": 2075286883,
@@ -1293,11 +1590,14 @@
   "reasons": 101919825,
   "thorns": 4145981573,
   "courses": 1947613349,
+  "spots": 3145898872,
   "vistas": 583149386,
   "hollowDoors": 790873547,
-  "waystones": 1308553619,
+  "waystones": 1153193673,
   "rootDoor": 465516123,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2381499029,
+  "beacons": 1667384492
  },
  "101": {
   "shells": 465778378,
@@ -1306,11 +1606,14 @@
   "reasons": 1190230812,
   "thorns": 2253363995,
   "courses": 1947613349,
+  "spots": 1229050945,
   "vistas": 3329486093,
   "hollowDoors": 23567237,
-  "waystones": 2877253267,
+  "waystones": 416978107,
   "rootDoor": 2201474765,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2339559479,
+  "beacons": 1532447756
  },
  "102": {
   "shells": 3997617451,
@@ -1319,6 +1622,7 @@
   "reasons": 2268325961,
   "thorns": 3055459379,
   "courses": 1947613349,
+  "spots": 2647547383,
   "vistas": 4014352711,
   "hollowDoors": 1927343589,
   "waystones": 1787011616,
@@ -1332,11 +1636,14 @@
   "reasons": 926031567,
   "thorns": 1875048790,
   "courses": 1947613349,
+  "spots": 2395821681,
   "vistas": 2619050937,
   "hollowDoors": 3250282955,
-  "waystones": 407142613,
+  "waystones": 2014626832,
   "rootDoor": 2632220317,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 252905735,
+  "beacons": 1627638879
  },
  "104": {
   "shells": 165659220,
@@ -1345,11 +1652,14 @@
   "reasons": 4239201128,
   "thorns": 1202246191,
   "courses": 1947613349,
+  "spots": 237748660,
   "vistas": 3567973260,
   "hollowDoors": 3368772141,
-  "waystones": 1163030494,
+  "waystones": 2823268934,
   "rootDoor": 65721405,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1349104445,
+  "beacons": 2196577118
  },
  "105": {
   "shells": 90343158,
@@ -1358,11 +1668,14 @@
   "reasons": 3440190664,
   "thorns": 2623445505,
   "courses": 1947613349,
+  "spots": 3484956738,
   "vistas": 3673556057,
   "hollowDoors": 2501994941,
-  "waystones": 2668706928,
+  "waystones": 3325867166,
   "rootDoor": 2037052561,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2673504049,
+  "beacons": 1102887338
  },
  "106": {
   "shells": 3242100053,
@@ -1371,11 +1684,14 @@
   "reasons": 2092888956,
   "thorns": 2363148517,
   "courses": 1947613349,
+  "spots": 1193409919,
   "vistas": 3472465494,
   "hollowDoors": 3149543425,
-  "waystones": 164169674,
+  "waystones": 2525487645,
   "rootDoor": 2707238167,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2022814748,
+  "beacons": 2291306316
  },
  "107": {
   "shells": 4147671264,
@@ -1384,11 +1700,14 @@
   "reasons": 3193227567,
   "thorns": 915687809,
   "courses": 441082489,
+  "spots": 2686630362,
   "vistas": 2661176217,
   "hollowDoors": 4285797311,
-  "waystones": 2210939431,
+  "waystones": 2837511018,
   "rootDoor": 972642453,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2029442858,
+  "beacons": 1966402533
  },
  "108": {
   "shells": 1172330555,
@@ -1397,11 +1716,14 @@
   "reasons": 633464859,
   "thorns": 1224796687,
   "courses": 1947613349,
+  "spots": 2470038162,
   "vistas": 1278790771,
   "hollowDoors": 2099849033,
-  "waystones": 2840046393,
+  "waystones": 3657050783,
   "rootDoor": 2396914629,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 842954522,
+  "beacons": 2128361995
  },
  "109": {
   "shells": 2093835711,
@@ -1410,11 +1732,14 @@
   "reasons": 2262282211,
   "thorns": 2757940359,
   "courses": 1947613349,
+  "spots": 1436329844,
   "vistas": 40892210,
   "hollowDoors": 3918702049,
-  "waystones": 3803033786,
+  "waystones": 1208371915,
   "rootDoor": 1552253595,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3383984626,
+  "beacons": 1956103833
  },
  "110": {
   "shells": 3956078610,
@@ -1423,11 +1748,14 @@
   "reasons": 3284009266,
   "thorns": 3440644514,
   "courses": 1947613349,
+  "spots": 1116407553,
   "vistas": 2999222378,
   "hollowDoors": 142315825,
-  "waystones": 2750419209,
+  "waystones": 697339099,
   "rootDoor": 1100548831,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 809797003,
+  "beacons": 3216198469
  },
  "111": {
   "shells": 2013975019,
@@ -1436,11 +1764,14 @@
   "reasons": 1176669394,
   "thorns": 522606846,
   "courses": 1947613349,
+  "spots": 1786634568,
   "vistas": 1955400921,
   "hollowDoors": 3651065649,
-  "waystones": 4292041903,
+  "waystones": 924167631,
   "rootDoor": 2025652053,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 492612576,
+  "beacons": 2817536662
  },
  "112": {
   "shells": 1849685126,
@@ -1449,11 +1780,14 @@
   "reasons": 2672712369,
   "thorns": 3737424507,
   "courses": 1947613349,
+  "spots": 395647327,
   "vistas": 4242048485,
   "hollowDoors": 1978372905,
-  "waystones": 706316728,
+  "waystones": 1995657359,
   "rootDoor": 99063029,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1456705562,
+  "beacons": 2580792138
  },
  "113": {
   "shells": 304635670,
@@ -1462,11 +1796,14 @@
   "reasons": 170736473,
   "thorns": 1323282165,
   "courses": 1947613349,
+  "spots": 4293884435,
   "vistas": 16935889,
   "hollowDoors": 3606694483,
-  "waystones": 3986724469,
+  "waystones": 1715940612,
   "rootDoor": 770553537,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 407733788,
+  "beacons": 1991427536
  },
  "114": {
   "shells": 3902497729,
@@ -1475,11 +1812,14 @@
   "reasons": 572406208,
   "thorns": 2177288919,
   "courses": 1947613349,
+  "spots": 3246270694,
   "vistas": 82744375,
   "hollowDoors": 1527994785,
-  "waystones": 3038001842,
+  "waystones": 243645395,
   "rootDoor": 110344583,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2605075803,
+  "beacons": 2305078698
  },
  "115": {
   "shells": 2809128878,
@@ -1488,11 +1828,14 @@
   "reasons": 4166342134,
   "thorns": 2371130231,
   "courses": 1947613349,
+  "spots": 3651874030,
   "vistas": 3723782216,
   "hollowDoors": 3343517401,
-  "waystones": 2413329879,
+  "waystones": 3544268226,
   "rootDoor": 2874517713,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1467227597,
+  "beacons": 2734674051
  },
  "116": {
   "shells": 3306228507,
@@ -1501,11 +1844,14 @@
   "reasons": 1606984438,
   "thorns": 2625384353,
   "courses": 1947613349,
+  "spots": 3320741178,
   "vistas": 1459025439,
   "hollowDoors": 3296957989,
-  "waystones": 3834777925,
+  "waystones": 2055648388,
   "rootDoor": 2531880337,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 418814881,
+  "beacons": 486491957
  },
  "117": {
   "shells": 938123612,
@@ -1514,11 +1860,14 @@
   "reasons": 3882839192,
   "thorns": 44607594,
   "courses": 1947613349,
+  "spots": 3786365668,
   "vistas": 4080886847,
   "hollowDoors": 96128553,
-  "waystones": 152636294,
+  "waystones": 4219413356,
   "rootDoor": 1697534245,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2778475487,
+  "beacons": 3770548223
  },
  "118": {
   "shells": 3036494157,
@@ -1527,11 +1876,14 @@
   "reasons": 3847354181,
   "thorns": 2919715032,
   "courses": 1947613349,
+  "spots": 1727915364,
   "vistas": 3948596619,
   "hollowDoors": 99053889,
-  "waystones": 2206557689,
+  "waystones": 2125675298,
   "rootDoor": 1778432769,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1576990883,
+  "beacons": 243019721
  },
  "119": {
   "shells": 78944144,
@@ -1540,6 +1892,7 @@
   "reasons": 2694378199,
   "thorns": 2929400716,
   "courses": 1947613349,
+  "spots": 2690389023,
   "vistas": 2448029967,
   "hollowDoors": 3987379121,
   "waystones": 2058948120,
@@ -1553,11 +1906,14 @@
   "reasons": 924253089,
   "thorns": 3144757307,
   "courses": 1947613349,
+  "spots": 3905745237,
   "vistas": 1356832395,
   "hollowDoors": 4253236667,
-  "waystones": 887584100,
+  "waystones": 1260729541,
   "rootDoor": 2716463089,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2839668398,
+  "beacons": 397279534
  },
  "121": {
   "shells": 1073277695,
@@ -1566,11 +1922,14 @@
   "reasons": 2806878232,
   "thorns": 338246190,
   "courses": 1947613349,
+  "spots": 1988751290,
   "vistas": 2487808285,
   "hollowDoors": 1710110549,
-  "waystones": 2128062402,
+  "waystones": 2489642506,
   "rootDoor": 4264371953,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 363944907,
+  "beacons": 1141942159
  },
  "122": {
   "shells": 849752263,
@@ -1579,11 +1938,14 @@
   "reasons": 3827236547,
   "thorns": 817694473,
   "courses": 1645105431,
+  "spots": 1184213880,
   "vistas": 3959845636,
   "hollowDoors": 1526166021,
-  "waystones": 3130441560,
+  "waystones": 704967282,
   "rootDoor": 3197651633,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 485347930,
+  "beacons": 1045342342
  },
  "123": {
   "shells": 3324404314,
@@ -1592,11 +1954,14 @@
   "reasons": 2511595165,
   "thorns": 3618724253,
   "courses": 1947613349,
+  "spots": 2249883137,
   "vistas": 8507976,
   "hollowDoors": 3534173369,
-  "waystones": 918393020,
+  "waystones": 519190190,
   "rootDoor": 2698002333,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1234756480,
+  "beacons": 1265704952
  },
  "124": {
   "shells": 3786965500,
@@ -1605,11 +1970,14 @@
   "reasons": 3437218957,
   "thorns": 1254122929,
   "courses": 1947613349,
+  "spots": 3301097633,
   "vistas": 4200685675,
   "hollowDoors": 675195803,
-  "waystones": 507339419,
+  "waystones": 318535094,
   "rootDoor": 1645016481,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2234675052,
+  "beacons": 1350566067
  },
  "125": {
   "shells": 755087060,
@@ -1618,11 +1986,14 @@
   "reasons": 2421120774,
   "thorns": 1554004809,
   "courses": 60035479,
+  "spots": 872568417,
   "vistas": 1757978311,
   "hollowDoors": 2131773001,
-  "waystones": 1360292509,
+  "waystones": 1321757290,
   "rootDoor": 2970914509,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 223631482,
+  "beacons": 1296732842
  },
  "126": {
   "shells": 2321161536,
@@ -1631,11 +2002,14 @@
   "reasons": 4237227722,
   "thorns": 2762697550,
   "courses": 1947613349,
+  "spots": 2433831409,
   "vistas": 846881747,
   "hollowDoors": 2931749393,
-  "waystones": 2268609,
+  "waystones": 949174137,
   "rootDoor": 4184448925,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 604690661,
+  "beacons": 600561532
  },
  "127": {
   "shells": 3774676085,
@@ -1644,11 +2018,14 @@
   "reasons": 2982783412,
   "thorns": 2131715849,
   "courses": 1947613349,
+  "spots": 2708288700,
   "vistas": 981155379,
   "hollowDoors": 1977641885,
-  "waystones": 453963890,
+  "waystones": 612702703,
   "rootDoor": 240641425,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1606647425,
+  "beacons": 199694152
  },
  "128": {
   "shells": 90956284,
@@ -1657,11 +2034,14 @@
   "reasons": 3467243680,
   "thorns": 2735157311,
   "courses": 1947613349,
+  "spots": 2648174809,
   "vistas": 1243379292,
   "hollowDoors": 1831171217,
-  "waystones": 161660233,
+  "waystones": 1037886695,
   "rootDoor": 1945907541,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 793164373,
+  "beacons": 1970093266
  },
  "129": {
   "shells": 488173240,
@@ -1670,6 +2050,7 @@
   "reasons": 2923772322,
   "thorns": 1270013055,
   "courses": 1947613349,
+  "spots": 3868704347,
   "vistas": 594675108,
   "hollowDoors": 1578788897,
   "waystones": 1050616694,
@@ -1683,11 +2064,14 @@
   "reasons": 804133397,
   "thorns": 1127908354,
   "courses": 1947613349,
+  "spots": 1680582609,
   "vistas": 2592879543,
   "hollowDoors": 758481881,
-  "waystones": 954024681,
+  "waystones": 3449772724,
   "rootDoor": 3672716641,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3349308821,
+  "beacons": 3811684321
  },
  "131": {
   "shells": 4091841493,
@@ -1696,11 +2080,14 @@
   "reasons": 3647192690,
   "thorns": 1071905184,
   "courses": 1947613349,
+  "spots": 3299991477,
   "vistas": 52259599,
   "hollowDoors": 4155844579,
-  "waystones": 1900304786,
+  "waystones": 2218356406,
   "rootDoor": 1327990293,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3390407554,
+  "beacons": 2517234829
  },
  "132": {
   "shells": 1583913827,
@@ -1709,11 +2096,14 @@
   "reasons": 1313258644,
   "thorns": 2318846034,
   "courses": 1947613349,
+  "spots": 481414817,
   "vistas": 829407921,
   "hollowDoors": 1121145661,
-  "waystones": 4030910988,
+  "waystones": 3405900834,
   "rootDoor": 3317977591,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3122324933,
+  "beacons": 632310954
  },
  "133": {
   "shells": 2517102267,
@@ -1722,11 +2112,14 @@
   "reasons": 962566278,
   "thorns": 1778209742,
   "courses": 1947613349,
+  "spots": 9682963,
   "vistas": 2335067673,
   "hollowDoors": 1717283833,
-  "waystones": 2360241447,
+  "waystones": 2095342049,
   "rootDoor": 3272609457,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3786209063,
+  "beacons": 77340372
  },
  "134": {
   "shells": 172078728,
@@ -1735,11 +2128,14 @@
   "reasons": 67435374,
   "thorns": 3631050182,
   "courses": 1947613349,
+  "spots": 3170526457,
   "vistas": 3368133577,
   "hollowDoors": 2946393953,
-  "waystones": 207269356,
+  "waystones": 3809260983,
   "rootDoor": 1205683857,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 4138343450,
+  "beacons": 569087891
  },
  "135": {
   "shells": 3939110173,
@@ -1748,11 +2144,14 @@
   "reasons": 2329154473,
   "thorns": 286868546,
   "courses": 155453341,
+  "spots": 99413258,
   "vistas": 1939372987,
   "hollowDoors": 3917586861,
-  "waystones": 4048641793,
+  "waystones": 3640234878,
   "rootDoor": 314505617,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1092934540,
+  "beacons": 577583362
  },
  "136": {
   "shells": 547048165,
@@ -1761,11 +2160,14 @@
   "reasons": 3888756388,
   "thorns": 869979461,
   "courses": 2265829977,
+  "spots": 2726433353,
   "vistas": 3237721306,
   "hollowDoors": 3507458657,
-  "waystones": 500756101,
+  "waystones": 2845141625,
   "rootDoor": 2923903919,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3303446478,
+  "beacons": 83102212
  },
  "137": {
   "shells": 3899070473,
@@ -1774,11 +2176,14 @@
   "reasons": 3278688133,
   "thorns": 1369791691,
   "courses": 3231417110,
+  "spots": 543222371,
   "vistas": 24223173,
   "hollowDoors": 1132549777,
-  "waystones": 3818960016,
+  "waystones": 3942042128,
   "rootDoor": 3923104021,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2190370579,
+  "beacons": 267026855
  },
  "138": {
   "shells": 2043109699,
@@ -1787,11 +2192,14 @@
   "reasons": 3748436973,
   "thorns": 2213745428,
   "courses": 1947613349,
+  "spots": 2407469461,
   "vistas": 2780125741,
   "hollowDoors": 3869824931,
-  "waystones": 766301179,
+  "waystones": 2185549314,
   "rootDoor": 3552844533,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2514161767,
+  "beacons": 251911080
  },
  "139": {
   "shells": 2635179544,
@@ -1800,11 +2208,14 @@
   "reasons": 358292554,
   "thorns": 1018766073,
   "courses": 1947613349,
+  "spots": 469760783,
   "vistas": 1124929752,
   "hollowDoors": 939816515,
-  "waystones": 1077175228,
+  "waystones": 3975579967,
   "rootDoor": 3816800609,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1642870579,
+  "beacons": 3818829206
  },
  "140": {
   "shells": 2826504928,
@@ -1813,11 +2224,14 @@
   "reasons": 101184374,
   "thorns": 3352387765,
   "courses": 1947613349,
+  "spots": 2637543544,
   "vistas": 39736819,
   "hollowDoors": 519519553,
-  "waystones": 3233978580,
+  "waystones": 2615569526,
   "rootDoor": 3390365897,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3469237696,
+  "beacons": 1384876652
  },
  "141": {
   "shells": 1292794745,
@@ -1826,11 +2240,14 @@
   "reasons": 1876131399,
   "thorns": 4113401325,
   "courses": 1947613349,
+  "spots": 1486679143,
   "vistas": 3106337980,
   "hollowDoors": 3442708399,
-  "waystones": 2087098925,
+  "waystones": 2625929169,
   "rootDoor": 2193760841,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1560151694,
+  "beacons": 1710579485
  },
  "142": {
   "shells": 1975535488,
@@ -1839,11 +2256,14 @@
   "reasons": 3000709896,
   "thorns": 2190423465,
   "courses": 1947613349,
+  "spots": 3929285460,
   "vistas": 3539026539,
   "hollowDoors": 1979020397,
-  "waystones": 383126534,
+  "waystones": 1089185399,
   "rootDoor": 4122450169,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2029176915,
+  "beacons": 1701101880
  },
  "143": {
   "shells": 3910672819,
@@ -1852,11 +2272,14 @@
   "reasons": 2879333901,
   "thorns": 1394083795,
   "courses": 1947613349,
+  "spots": 127408997,
   "vistas": 1194489632,
   "hollowDoors": 94664357,
-  "waystones": 1039994601,
+  "waystones": 868347531,
   "rootDoor": 1273167753,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 942554034,
+  "beacons": 3598414904
  },
  "144": {
   "shells": 2449223811,
@@ -1865,11 +2288,14 @@
   "reasons": 1005830011,
   "thorns": 1048165658,
   "courses": 1947613349,
+  "spots": 2579710319,
   "vistas": 3484448055,
   "hollowDoors": 2859433941,
-  "waystones": 1130068498,
+  "waystones": 3753586460,
   "rootDoor": 2661911749,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 3555255535,
+  "beacons": 3088567861
  },
  "145": {
   "shells": 4229866869,
@@ -1878,11 +2304,14 @@
   "reasons": 887797470,
   "thorns": 2965955502,
   "courses": 1947613349,
+  "spots": 4200659576,
   "vistas": 142552602,
   "hollowDoors": 3239666897,
-  "waystones": 1270770404,
+  "waystones": 3861206475,
   "rootDoor": 2316230369,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1145075313,
+  "beacons": 3915620600
  },
  "146": {
   "shells": 977216492,
@@ -1891,11 +2320,14 @@
   "reasons": 2280687729,
   "thorns": 1796101736,
   "courses": 1947613349,
+  "spots": 3390724562,
   "vistas": 2521977803,
   "hollowDoors": 704565367,
-  "waystones": 3028883009,
+  "waystones": 3868296957,
   "rootDoor": 2959789095,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 608986048,
+  "beacons": 2880222190
  },
  "147": {
   "shells": 4091919404,
@@ -1904,11 +2336,14 @@
   "reasons": 712284856,
   "thorns": 1797926440,
   "courses": 1947613349,
+  "spots": 3263236237,
   "vistas": 2938679626,
   "hollowDoors": 1472468237,
-  "waystones": 1880866748,
+  "waystones": 1677112582,
   "rootDoor": 3347607601,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 1811990934,
+  "beacons": 3580963193
  },
  "148": {
   "shells": 811876744,
@@ -1917,11 +2352,14 @@
   "reasons": 1690660162,
   "thorns": 2050333343,
   "courses": 1947613349,
+  "spots": 549918921,
   "vistas": 755003780,
   "hollowDoors": 1002938581,
-  "waystones": 1973497956,
+  "waystones": 140264186,
   "rootDoor": 1692915835,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 649695284,
+  "beacons": 2249478734
  },
  "149": {
   "shells": 3047704584,
@@ -1930,11 +2368,14 @@
   "reasons": 921646058,
   "thorns": 791977413,
   "courses": 1947613349,
+  "spots": 1091550284,
   "vistas": 3351604854,
   "hollowDoors": 3814209781,
-  "waystones": 2725370513,
+  "waystones": 2792576123,
   "rootDoor": 2830302251,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 2174505811,
+  "beacons": 2121233086
  },
  "150": {
   "shells": 1099077428,
@@ -1943,10 +2384,13 @@
   "reasons": 4121533076,
   "thorns": 684864158,
   "courses": 1947613349,
+  "spots": 2048409937,
   "vistas": 1908946835,
   "hollowDoors": 2935902683,
-  "waystones": 1606587741,
+  "waystones": 1919056075,
   "rootDoor": 1344172847,
-  "hootsBoard": 3104714613
+  "hootsBoard": 3104714613,
+  "jetty": 219425645,
+  "beacons": 742534850
  }
 }

@@ -87,6 +87,7 @@ import { MAP_ROOM, MAP_WALL } from '../../dungeon-puzzle.js';
 import { DOOR_PORTALS, fillDoorPortals, portalState } from '../../portals.js';
 import { trySpawnEnemy } from '../../spawn.js';
 import { store } from '../../core.js';
+import { awake } from './awake.js';
 import underRoots from './under-roots.js';
 import underRootsArt from './under-roots-art.js';
 
@@ -166,14 +167,14 @@ async function inHollow(t, found, fn) {
   const S0 = game.S.secrets;
   try {
     game.S.secrets = Object.fromEntries(found.map((id) => [id, true]));
-    D.flags.set('wennaAwake', true); D.flags.set('lanternGot', true);
+    awake(D); D.flags.set('lanternGot', true); D.flags.set('scene:ch7-keepsakes', true);   // (they stand there once he is back from the bottom: S-067, js/debug/tests/wenna-roots.js)
     D.setTime(12); D.setView('fp', { instant: true }); t.frames(60);
     const W = game.world, stand = (land) => {
       const f = game.world.furniture.find((q) => q.land === land), s = Math.sin(f.rot), c = Math.cos(f.rot);
       D.teleport(f.x + s * 1.9, f.z + c * 1.9, Math.atan2(-s, -c), 0); t.frames(20);
     };
     await fn({ W, v: game.modules.find((m) => m.name === 'shelves').view, at: (c, r) => tileXZ(W, c, r), stand });
-  } finally { game.S.secrets = S0; D.flags.set('wennaAwake', null); D.flags.set('lanternGot', null); if (game.ui.dlg) t.dlgDone(); }
+  } finally { game.S.secrets = S0; awake(D, null); D.flags.set('lanternGot', null); D.flags.set('scene:ch7-keepsakes', null); if (game.ui.dlg) t.dlgDone(); }
 }
 /** the scale entity `id`'s piece is drawn at (its instance matrix) */
 function drawn(game, id, piece) {
@@ -1350,7 +1351,7 @@ export default function register(suite) {
       const banners = [], banner = game.ui.showBanner;
       game.ui.showBanner = function (...a) { banners.push(a.slice(0, 2)); return banner.apply(this, a); };
       try {
-        D.flags.set('wennaAwake', true);
+        awake(D);
         D.teleport(out.x, out.z, 0, 0);
         t.frames(3, { draw: true });
         t.ok(d.g.visible && d.col.active, 'the door is drawn, and solid');
@@ -1397,20 +1398,20 @@ export default function register(suite) {
         t.ok(Math.min(...back) < 100, `back in ${Math.min(...back)} ms < 100`, back);
         // the I.6 scene's hands on it: shown whatever the save says, and swung open
         await D.realm('home');
-        D.flags.set('wennaAwake', null); t.frames(2);
+        awake(D, null); t.frames(2);
         const r = D.wp9.objects().rootDoor;
         t.eq(r.g.visible, false, 'Wenna asleep again: gone');
         D.wp9.rootDoor({ show: true, open: 1 }); t.frames(60);
         t.ok(r.g.visible && r.k === 1 && r.leaf.rotation.y > 1.5, 'the scene shows it and opens it');
         D.wp9.rootDoor({ show: null, open: 0 }); t.frames(2);
         t.eq(r.g.visible, false, 'and lets go');
-      } finally { off(); game.ui.showBanner = banner; D.wp9.rootDoor({ show: null, open: 0 }); D.flags.set('wennaAwake', null); }
+      } finally { off(); game.ui.showBanner = banner; D.wp9.rootDoor({ show: null, open: 0 }); awake(D, null); }
     }],
 
     ['Pip\'s Nook: the bed\'s line, the lid on the stair until its realm can be entered, the Hollow\'s door on lanternGot, Continue in the room', async (t) => {
       const { game, D } = t;
       await loadBloomed(t);
-      D.flags.set('wennaAwake', true);
+      awake(D);
       try {
         await D.realm('nook'); t.frames(3);
         const W = game.world, m = mod(game), at = (col, row) => tileXZ(W, col, row), p = game.player.pos;
@@ -1484,7 +1485,7 @@ export default function register(suite) {
         await useDoor(t);
         const o = game.world.spawns.nook_door;
         t.ok(game.realms.id === 'home' && Math.hypot(game.player.pos.x - o.x, game.player.pos.z - o.z) < 0.05, 'and its door leads to the Tree');
-      } finally { D.portals.unforce(); D.flags.set('wennaAwake', null); D.flags.set('lanternGot', null); }
+      } finally { D.portals.unforce(); awake(D, null); D.flags.set('lanternGot', null); }
     }],
 
     ['Nook cameras: both stay in the rooms, under the ceiling and out of the walls and tall furniture; Pip walks into no piece', async (t) => {

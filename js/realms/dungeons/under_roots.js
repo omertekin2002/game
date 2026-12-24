@@ -5,7 +5,7 @@
 // bridge grows once four lanterns are lit, Sir Rollo's hall (S-061a: js/boss/rollo.js) and the heartwood, where a root lift goes up to
 // the Nook. Between them lie the Lamplighters' cellars (LA, S-060b; dungeons.md#d1-depth): r10 under a hatch in r4, r11 under one in
 // r3. The Wick Wheel in r10 is the `flip`: r2's lanterns go out and its bud shuts, r3's dry lantern has oil and opens the way to r11,
-// where the Root Key is. Hidden (REALMS.under_roots) until Wenna wakes. Ids are in saves: append, never renumber.
+// where the Root Key is. Its story is chapter 7's (S-067: js/content/scenes/under_roots.js). Hidden (REALMS.under_roots) until Wenna wakes. Ids are in saves: append, never renumber.
 export default {
   id: 'under_roots', name: 'Under the Roots', sub: 'beneath the Great Tree', kind: 'dungeon', tile: 2,
   size: 124,
@@ -134,7 +134,8 @@ export default {
   },
   // S-062: what is only looked at
   dress: { drips: true, walls: { r5: 'wall_glowroot_hd', r9: 'wall_glowroot_hd' },
-    curtains: { r1: [[13, 6], [17, 6]], r2: [[12, 10], [18, 10]], r6: [[12, 19], [18, 19]], r9: [[24, 26], [24, 30]] } },
+    curtains: { r1: [[13, 6], [17, 6]], r2: [[12, 10], [18, 10]], r6: [[12, 19], [18, 19]], r9: [[24, 26], [24, 30]] },
+    roots: [{ piece: 'spark_root', ent: 'r5:$1' }, { piece: 'spiral_root', ent: 'r9:I1' }] },   // S-067: what Wenna's light runs along in the chapter's scenes
   hints: [
     { id: 'under_roots.1', until: ['r3:g1', 'r10:s1'] },
     { id: 'under_roots.2', after: ['r3:g1'], until: ['r3:k1', 'r2:L1'] },

@@ -1,7 +1,7 @@
 // What a stilt town's decks look like (S-083; the data: js/realms/decks.js): weathered boards, stilts down to the bed, rope rails on
 // posts, a bollard, still pools above the sea and a lattice gate. Every deck of a group is one mesh with one outline, so a whole
-// town is a handful of draws. js/scatter.js (Scenery.buildDecks) owns the geometry it gets from here. S-068b's jetty kit has the same
-// planks, posts and rope: once both are on one branch the pieces can be shared.
+// town is a handful of draws. js/scatter.js (Scenery.buildDecks) owns the geometry it gets from here. The jetty kit's round
+// pilings (js/props-kit.js kitJettyPost, S-068b) stand on the jetty and the pier; the boards, the thin posts and the rope are drawn here.
 import * as THREE from 'three';
 import { GB } from '../toon.js';
 import { hash2, len2, TAU } from '../util.js';

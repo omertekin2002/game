@@ -9,6 +9,7 @@ import { HALL_IN, alongPath, arrowLine, entered, holdIn, knockPath, offPlates, p
 import { matchFlag } from '../js/content/flags.js';
 import { has, t as text } from '../js/text/index.js';
 import { freshState } from '../js/save.js';
+import { test as condTest } from '../js/cond.js';
 import ROOTS from '../js/realms/dungeons/under_roots.js';
 
 const KEY = 'under_roots:rollo', NAMES = ['window', 'location'];
@@ -49,7 +50,10 @@ describe('the def', () => {
     expect(sc.steps.slice(i, i + 3)).toEqual([{ flag: 'handover:' + KEY }, { emit: 'open', id: 'r8:D1' }, { flag: 'rolloCalm' }]);
     expect(sc.steps.slice(i + 3).every((s) => s.wait || s.shot)).toBe(true);
     expect(has(ROOTS.entities['r8:D1'].opened)).toBe(true);
-    expect(text(d.after.talk[0])).toBe('Forty years of rolling, and all anybody had to say was \'stop\'. ...Nobody did, you know. Not once.');
+    // what he says sitting: until the jetty stands, and from then on (S-067), when it is also the first thing he says as he is woken
+    const said = (S, l) => l.filter((q) => condTest(S, q.when)).map((q) => text(q.t)), jetty = 'I\'m rolling Digby\'s tunnels now. He asked nicely. Nobody\'s ever asked nicely.';
+    expect([said({ flags: { jettyOpen: true } }, d.after.talk), said({ flags: {} }, d.after.wake), said({ flags: { jettyOpen: true } }, d.after.wake)]).toEqual([[jetty], [], [jetty]]);
+    expect(said({ flags: {} }, d.after.talk).join()).toBe('Forty years of rolling, and all anybody had to say was \'stop\'. ...Nobody did, you know. Not once.');
     expect(['sulk', 'unsulk', 'hint.roll', 'hint.pebbles', 'hint.sulk', 'hint.plate'].filter((k) => !has('home.rollo.' + k))).toEqual([]);
     expect(matchFlag('rolloCalm')).toMatchObject({ key: 'rolloCalm', kind: 'story' });
   });

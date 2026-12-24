@@ -173,7 +173,7 @@ describe('the keepsakes', () => {
     expect(Math.abs(k4.y - 12)).toBeLessThan(0.3);   // on the Fan's own terrace
   });
   test('found: 25 gems once each, and the shelf in the Nook reads its fifth line after all four', () => {
-    const S = freshState(CFG.seed), c0 = S.coins || 0; S.visited['duskwick:wickhaven'] = true;
+    const S = freshState(CFG.seed), c0 = S.coins || 0; S.visited['duskwick:wickhaven'] = S.flags['scene:ch7-keepsakes'] = true;   // (the shelves count from that scene on, S-067)
     for (const [i, k] of W.secrets.entries()) { expect(plaqueOf(S, 'duskwick')).toMatchObject({ verb: 'Look', line: `Duskwick · ${i} of 4` }); expect([secrets.find(S, k.id), secrets.find(S, k.id)]).toEqual([25, 0]); }
     expect(S.coins - c0).toBe(100);
     expect(plaqueOf(S, 'duskwick')).toEqual({ verb: 'Read', frame: 'letter', line: 'A wick, a paper lantern, a warm pebble and an empty hook. Duskwick used to light the way for everyone. It still remembers how.' });

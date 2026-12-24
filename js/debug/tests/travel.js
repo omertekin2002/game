@@ -759,7 +759,7 @@ export default function register(suite) {
       K.beacon(true, false); t.frames(3); t.eq(held(), 1, '(held)');
       await D.realm('home'); t.frames(2);
       t.eq(sky.lampHeld.includes('kit'), false, 'home: no light kept');
-      t.eq(K.beacon(true), null, 'home has no beacon');
+      t.eq(K.state().beacons.map((b) => b.id).join(), 'home:jetty-lamp', 'home has only the jetty\'s lamp');
       game.S.tod = tod;
     }],
     ['a jetty lamp: dark by day, lit from dusk; one that needs a flag is neither there nor solid without it', async (t) => {

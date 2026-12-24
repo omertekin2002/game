@@ -217,7 +217,8 @@ describe('the Keepsake Hollow (S-056b)', () => {
   const LANDS = ['home', 'duskwick', 'pinewhistle', 'archwater', 'threemills', 'rootdeep', 'glassway', 'kettle', 'saltglass', 'driftholm', 'starmeadow'];
   const NAMES = ['Duskwick', 'Pinewhistle', 'Archwater', 'Threemills', 'Rootdeep', 'Glassway', 'Kettle Isle', 'Saltglass Flats', 'Driftholm', 'Starmeadow'];
   const shelves = W.furniture.filter((f) => f.piece === 'nook_shelf'), home = KEEPSAKE_SHELVES[0];
-  const save = (found = [], more = {}) => ({ ...freshState(), secrets: Object.fromEntries(found.map((id) => [id, true])), ...more });
+  // (back from the bottom of Under the Roots: from then on they stand on their shelves, S-067)
+  const save = (found = [], more = {}) => ({ ...freshState(), secrets: Object.fromEntries(found.map((id) => [id, true])), flags: { 'scene:ch7-keepsakes': true }, ...more });
   /** fn with a stand-in realm `id` in the registry (the lands are not built yet) */
   const withLand = (id, name, fn) => { if (REALMS[id]) return fn(); REALMS[id] = { id, name }; try { return fn(); } finally { delete REALMS[id]; } };
 
@@ -253,6 +254,15 @@ describe('the Keepsake Hollow (S-056b)', () => {
     const S = save(home.ids);
     expect(shelfState(S, home).lit).toBe(true);
     expect(plaqueOf(S, 'home')).toEqual({ verb: 'Read', frame: 'letter', line: 'Something kept awake, something carried up, something written down, something planted. That is how a home is kept.' });
+  });
+  test('S-067: until the scene ch7-keepsakes has played, nothing stands on a shelf, whatever has been found; the plaque does not say that he has found none', () => {
+    const S = save(home.ids, { flags: { wennaAwake: true, lanternGot: true, 'scene:ch7-wenna-bottom': true } });
+    expect(shelfState(S, home)).toEqual({ found: [false, false, false, false], n: 0, visited: true, lit: false, name: 'Starseed Isle' });
+    expect(plaqueOf(S, 'home')).toEqual({ verb: 'Look', line: 'Starseed Isle', frame: 'default' });
+    expect(plaqueOf(save([], { flags: S.flags }), 'home').line).toBe('Starseed Isle · 0 of 4');
+    expect(shelfState(S, home, true).n).toBe(4);   // (the scene's own hand on them: js/shelves-mod.js show)
+    S.flags['scene:ch7-keepsakes'] = true;
+    expect(shelfState(S, home)).toMatchObject({ n: 4, lit: true });
   });
   test('a land not visited is blank, whatever the save holds; visited, it shows its own name and count', () => {
     const all = save(KEEPSAKE_SHELVES.flatMap((s) => s.ids));
